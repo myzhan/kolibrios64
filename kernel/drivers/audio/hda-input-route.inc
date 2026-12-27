@@ -1,56 +1,142 @@
-; ESI candidate NID, R13 requested source. 1 = exact match, 0 = no path.
-hda_capture_pin_match:
+; R12 points at one ADC, selector or mixer record. The search stack
+; becomes the selected route, separate from the playback walk.
+HDA_INPUT_LIMIT = 16
+IN_CAPS = 0
+IN_NID = 4
+IN_COUNT = 5
+IN_INDEX = 6
+IN_GAIN = 7
+IN_EDGES = 8
+HDA_INPUT_STEP = IN_EDGES + 16
+
+; ECX NID. Exclude the entire configured playback graph, including
+; currently muted outputs. A jack change can make them live again.
+hda_input_available:
+        test    ecx,ecx
+        jz      .busy
+        cmp     ecx,128
+        jae     .busy
+        cmp     word [hda_route_input+rcx*2],0
+        jne     .busy
+        cmp     ecx,[hda_speaker]
+        je      .busy
+        cmp     ecx,[hda_headphone]
+        je      .busy
+        cmp     ecx,[hda_line_pin]
+        je      .busy
+        clc
+        ret
+.busy:
+        stc
+        ret
+
+; EBX validated ADC, EBP widget caps, R13 requested source.
+; Depth-first in firmware order. A shorter prefix may revisit a node
+; that previously ran out of depth. Back edges always increase depth.
+hda_capture_route:
         app_enter
-        cmp     esi,[hda_first_node]
-        jb      .next
-        cmp     esi,[hda_end_node]
-        jae     .next
-        cmp     word [hda_route_input+rsi*2],0
-        jne     .next
-        cmp     esi,[hda_speaker]
-        je      .next
-        cmp     esi,[hda_headphone]
-        je      .next
+        lea     rdi,[hda_input_seen]
+        mov     ecx,128/8
+        mov     rax,-1
+        rep stosq
+        lea     r12,[hda_input_path]
+        xor     r15d,r15d
+        mov     dword [hda_input_depth],0
+        mov     ecx,ebx
+        call    hda_input_available
+        jc      .miss
+.stage:
+        mov     [hda_input_seen+rbx],r15b
+        mov     [r12+IN_NID],bl
+        mov     [r12+IN_CAPS],ebp
+        call    hda_input_connections
+        test    eax,eax
+        js      .io
+        jz      .back
+        mov     [r12+IN_COUNT],al
+        mov     byte [r12+IN_INDEX],0
+        test    ebp,2
+        jnz     .amp
+        test    ebp,0100000h           ; ADC or selector
+        jnz     .try
+        cmp     al,1                   ; no isolation needed for one input
+        jne     .back
+        jmp     .try
+.amp:
+        mov     ecx,ebx
+        test    ebp,8
+        cmovz   ecx,[hda_group]
+        mov     edx,HDA_GET_PARAMETER+0dh
+        call    hda_verb
+        jc      .io
+        cmp     eax,-1
+        je      .io
+        test    r15d,r15d
+        jnz     .intermediate
+        mov     [hda_input_adc_caps],eax
+        jmp     .gain
+.intermediate:
+        test    ebp,0100000h
+        jnz     .gain
+        cmp     byte [r12+IN_COUNT],1
+        je      .gain
+        test    eax,eax                ; multi-input mixer needs mute
+        jns     .back
+.gain:
+        and     al,7fh
+        mov     [r12+IN_GAIN],al
+.try:
+        movzx   edi,byte [r12+IN_INDEX]
+        movzx   esi,byte [r12+IN_EDGES+rdi]
+        mov     ecx,esi
+        call    hda_input_available
+        jc      .next
+        lea     eax,[r15+1]
+        cmp     [hda_input_seen+rsi],al
+        jbe     .next
         mov     ecx,esi
         mov     edx,HDA_GET_PARAMETER+9
         call    hda_verb
         jc      .io
         mov     ebp,eax
-        and     eax,0f00200h
-        cmp     eax,0400000h
+        test    eax,200h               ; digital
+        jnz     .next
+        and     eax,0f00100h
+        cmp     eax,0300100h
+        je      .descend
+        cmp     eax,0200100h
+        je      .descend
+        and     eax,0f00000h
+        cmp     eax,0400000h           ; never follow a pin or second ADC
         jne     .next
-        mov     ecx,esi
-        mov     edx,HDA_GET_PARAMETER+0ch
-        call    hda_verb
-        jc      .io
-        test    al,20h
-        jz      .next
-        mov     edi,eax
-        mov     ecx,esi
-        mov     edx,HDA_GET_PIN_DEFAULT
-        call    hda_verb
-        jc      .io
-        mov     edx,eax
-        shr     edx,30
-        cmp     edx,1
-        je      .next
-        shr     eax,20
-        and     eax,15
-        mov     edx,10                  ; microphone
-        cmp     r13,PCM_CAPTURE_MIC
-        je      .match
-        mov     edx,8                   ; line in
-.match:
-        cmp     eax,edx
-        jne     .next
-        mov     [hda_capture_pin],esi
-        mov     [hda_input_pin_wcaps],ebp
-        mov     [hda_input_pin_caps],edi
-        cmp     r13,PCM_CAPTURE_MIC
-        sete    [hda_input_mic]
+        call    hda_capture_pin_match
+        test    eax,eax
+        js      .io
+        jnz     .found
+.next:
+        inc     byte [r12+IN_INDEX]
+        mov     al,[r12+IN_INDEX]
+        cmp     al,[r12+IN_COUNT]
+        jb      .try
+.back:
+        test    r15d,r15d
+        jz      .miss
+        dec     r15d
+        sub     r12,HDA_INPUT_STEP
+        jmp     .next
+.descend:
+        cmp     r15d,HDA_INPUT_LIMIT-1
+        jae     .next
+        inc     r15d
+        add     r12,HDA_INPUT_STEP
+        mov     ebx,esi
+        jmp     .stage
+.found:
+        inc     r15d
+        mov     [hda_input_depth],r15d
         mov     eax,1
         jmp     .out
-.next:
+.miss:
         xor     eax,eax
         jmp     .out
 .io:
@@ -59,60 +145,46 @@ hda_capture_pin_match:
         app_leave
         ret
 
-; One intermediate widget. Reject shared output routes and nested paths;
-; an ambiguous source must not silently pick up microphone data.
-hda_capture_route:
+; CODEC.INC snd_hda_get_connections. Validate the complete list before
+; trying any edge. GET uses the encoded position, amps the expanded one.
+hda_input_connections:
         app_enter
-        mov     dword [hda_input_widget],0
-        mov     byte [hda_input_saved],0
-        cmp     esi,[hda_first_node]
-        jb      .miss
-        cmp     esi,[hda_end_node]
-        jae     .miss
-        cmp     word [hda_route_input+rsi*2],0
-        jne     .miss
-        mov     ecx,esi
-        mov     edx,HDA_GET_PARAMETER+9
-        call    hda_verb
-        jc      .io
-        mov     ebp,eax
-        and     eax,0f00300h
-        cmp     eax,0300100h           ; analog selector
-        je      .widget
-        cmp     eax,0200100h           ; analog mixer
-        jne     .direct
-        test    ebp,2                  ; need independent input mutes
-        jz      .miss
-.widget:
-        mov     ebx,esi
-        mov     [hda_input_caps],ebp
         mov     ecx,ebx
         mov     edx,HDA_GET_PARAMETER+0eh
         call    hda_verb
         jc      .io
-        movzx   edi,al
+        mov     edi,3                  ; packed short entries
+        test    al,80h
+        jz      .length
+        mov     edi,1                  ; packed long entries
+.length:
         and     eax,7fh
         jz      .miss
-        cmp     eax,16                 ; HDA amplifier index is four bits
+        cmp     eax,16
         ja      .miss
-        mov     r12d,eax
-        xor     r15d,r15d              ; expanded count
-        xor     ebp,ebp                ; encoded index
-        xor     esi,esi                ; previous NID
+        mov     r15d,eax
+        xor     ebp,ebp
+        xor     esi,esi
+        xor     r13d,r13d
 .edge:
+        test    ebp,edi
+        jnz     .unpack
         mov     ecx,ebx
         lea     edx,[rbp+HDA_GET_CONNECTION]
         call    hda_verb
         jc      .io
-        ; Like CODEC.INC snd_hda_get_connections, expand encoded ranges
-        ; before matching the selector index or input amp number.
+        mov     [rsp+32],eax
+.unpack:
+        mov     eax,[rsp+32]
+        cmp     edi,1
+        je      .long
+        shr     dword [rsp+32],8
         movzx   edx,al
         and     edx,7fh
-        test    edi,80h
-        jnz     .long
         test    al,80h
         jmp     .range
 .long:
+        shr     dword [rsp+32],16
         movzx   edx,ax
         and     edx,7fffh
         test    ax,8000h
@@ -131,54 +203,19 @@ hda_capture_route:
         jb      .miss
         cmp     esi,[hda_end_node]
         jae     .miss
-        cmp     r15d,16
+        cmp     r13d,16
         jae     .miss
-        mov     [hda_input_pins+r15],sil
-        inc     r15d
+        mov     [r12+IN_EDGES+r13],sil
+        inc     r13d
         cmp     esi,edx
         je      .next
         inc     esi
         jmp     .emit
 .next:
         inc     ebp
-        cmp     ebp,r12d
+        cmp     ebp,r15d
         jb      .edge
-        mov     [hda_input_count],r15d
-        xor     edi,edi
-.try:
-        movzx   esi,byte [hda_input_pins+rdi]
-        call    hda_capture_pin_match
-        test    eax,eax
-        js      .io
-        jnz     .found
-        inc     edi
-        cmp     edi,r15d
-        jb      .try
-        jmp     .miss
-.found:
-        mov     ebp,[hda_input_caps]
-        test    ebp,2
-        jz      .ready
-        mov     ecx,ebx
-        test    ebp,8
-        cmovz   ecx,[hda_group]
-        mov     edx,HDA_GET_PARAMETER+0dh
-        call    hda_verb
-        jc      .io
-        test    ebp,0100000h
-        jnz     .gain
-        test    eax,eax
-        jns     .miss                  ; mixer without per-input mute
-.gain:
-        and     al,7fh
-        mov     [hda_input_gain],al
-.ready:
-        mov     [hda_input_widget],ebx
-        mov     [hda_input_index],edi
-        mov     eax,1
-        jmp     .out
-.direct:
-        call    hda_capture_pin_match
+        mov     eax,r13d
         jmp     .out
 .miss:
         xor     eax,eax
@@ -189,98 +226,64 @@ hda_capture_route:
         app_leave
         ret
 
-; Read back source changes before arming DMA. Take a stereo snapshot
-; first so even partial failures use the same rollback path as STOP.
-hda_input_apply:
+; ESI analog pin, EBP widget caps. Match only the requested source.
+hda_capture_pin_match:
         app_enter
-        mov     ebx,[hda_input_widget]
-        test    ebx,ebx
-        jz      .ok
-        mov     ebp,[hda_input_caps]
-        test    ebp,0100000h
-        jz      .snapshot
-        cmp     dword [hda_input_count],1
-        je      .snapshot
-        mov     ecx,ebx
-        mov     edx,0f0100h
+        mov     ecx,esi
+        mov     edx,HDA_GET_PARAMETER+0ch
         call    hda_verb
         jc      .io
-        mov     [hda_input_selector],al
-.snapshot:
-        test    ebp,2
-        jz      .apply
-        xor     edi,edi
-.save:
-        mov     ecx,ebx
-        lea     edx,[rdi+0a2000h]
+        cmp     eax,-1
+        je      .io
+        test    al,20h
+        jz      .next
+        mov     edi,eax
+        mov     ecx,esi
+        mov     edx,HDA_GET_PIN_DEFAULT
         call    hda_verb
         jc      .io
-        mov     [hda_input_amps+rdi*2],al
-        mov     ecx,ebx
-        lea     edx,[rdi+0a0000h]
-        call    hda_verb
-        jc      .io
-        mov     [hda_input_amps+rdi*2+1],al
-        inc     edi
-        cmp     edi,[hda_input_count]
-        jb      .save
-.apply:
-        mov     byte [hda_input_saved],1
-        test    ebp,0100000h
-        jz      .mixer
-        cmp     dword [hda_input_count],1
-        je      .enable
-        mov     ecx,ebx
-        mov     edx,[hda_input_index]
-        or      edx,HDA_SET_CONNECTION
-        call    hda_verb
-        jc      .io
-        mov     ecx,ebx
-        mov     edx,0f0100h
-        call    hda_verb
-        jc      .io
-        movzx   eax,al
-        cmp     eax,[hda_input_index]
-        jne     .io
-        jmp     .enable
-.mixer:
-        xor     edi,edi
-.mute:
-        cmp     edi,[hda_input_index]
+        mov     edx,eax
+        mov     ebx,eax
+        shr     edx,30
+        cmp     edx,1
         je      .next
-        mov     ecx,ebx
-        mov     edx,edi
-        shl     edx,8
-        or      edx,HDA_SET_AMP+7080h
-        call    hda_verb
+        shr     eax,20
+        and     eax,15
+        mov     edx,10                  ; microphone
+        cmp     r13,PCM_CAPTURE_MIC
+        je      .match
+        mov     edx,8                   ; line in
+.match:
+        cmp     eax,edx
+        jne     .next
+        cmp     r13,PCM_CAPTURE_MIC
+        jne     .accept
+        test    edi,4
+        jz      .unsensed
+        test    ebx,100h               ; firmware jack-detect override
+        jnz     .unsensed
+        shr     ebx,30
+        cmp     ebx,2                  ; fixed microphone
+        je      .unsensed
+        cmp     byte [hda_input_prefer_jack],0
+        je      .next
+        call    hda_input_sense
         jc      .io
-        mov     ecx,ebx
-        lea     edx,[rdi+0a2000h]
-        call    hda_verb
-        jc      .io
-        test    al,80h
-        jz      .io
-        mov     ecx,ebx
-        lea     edx,[rdi+0a0000h]
-        call    hda_verb
-        jc      .io
-        test    al,80h
-        jz      .io
+        test    eax,eax
+        jns     .next
+        jmp     .accept
+.unsensed:
+        cmp     byte [hda_input_prefer_jack],0
+        jne     .next
+.accept:
+        mov     [hda_capture_pin],esi
+        mov     [hda_input_pin_wcaps],ebp
+        mov     [hda_input_pin_caps],edi
+        cmp     r13,PCM_CAPTURE_MIC
+        sete    [hda_input_mic]
+        mov     eax,1
+        jmp     .out
 .next:
-        inc     edi
-        cmp     edi,[hda_input_count]
-        jb      .mute
-.enable:
-        test    ebp,2
-        jz      .ok
-        mov     ecx,ebx
-        mov     edx,[hda_input_index]
-        shl     edx,8
-        or      edx,HDA_SET_AMP+7000h
-        or      dl,[hda_input_gain]
-        call    hda_verb
-        jc      .io
-.ok:
         xor     eax,eax
         jmp     .out
 .io:
@@ -289,48 +292,40 @@ hda_input_apply:
         app_leave
         ret
 
-hda_input_restore:
+; Triggered jack measurement can need D0 before a route exists. Use a
+; one-entry local log so even an absent jack or failed GET is put back
+; before trying another ADC or returning to descriptor preparation.
+; ESI pin, EBP widget caps, EDI pin caps.
+hda_input_sense:
         app_enter
-        xor     esi,esi
-        cmp     byte [hda_input_saved],0
-        je      .done
-        mov     byte [hda_input_saved],0
-        mov     ebx,[hda_input_widget]
-        test    dword [hda_input_caps],0100000h
-        jz      .amps
-        cmp     dword [hda_input_count],1
-        je      .amps
-        movzx   edx,[hda_input_selector]
-        or      edx,HDA_SET_CONNECTION
-        call    .write
-.amps:
-        test    dword [hda_input_caps],2
-        jz      .done
-        xor     edi,edi
-.next:
-        mov     edx,edi
-        shl     edx,8
-        or      edx,HDA_SET_AMP+6000h
-        mov     dl,[hda_input_amps+rdi*2]
-        call    .write
-        mov     edx,edi
-        shl     edx,8
-        or      edx,HDA_SET_AMP+5000h
-        mov     dl,[hda_input_amps+rdi*2+1]
-        call    .write
-        inc     edi
-        cmp     edi,[hda_input_count]
-        jb      .next
-.done:
-        mov     eax,esi
+        mov     dword [rsp+32],0100h
+        mov     ebx,-1                 ; same failure sentinel as an invalid GET
+        test    ebp,400h
+        jz      .sense
+        mov     ecx,esi
+        xor     edx,edx
+        lea     r8,[rsp+32]
+        call    hda_power_wake
+        jc      .restore
+.sense:
+        mov     ecx,esi
+        test    edi,2
+        setnz   dl
+        call    hda_pin_sense
+        jc      .restore
+        mov     ebx,eax
+.restore:
+        lea     rcx,[rsp+32]
+        call    hda_power_restore
+        test    eax,eax
+        jnz     .error
+        cmp     ebx,-1
+        je      .error
+        mov     eax,ebx
         app_leave
+        clc
         ret
-.write:
-        sub     rsp,40
-        mov     ecx,ebx
-        call    hda_verb
-        jnc     .return
-        mov     esi,FS_EIO
-.return:
-        add     rsp,40
+.error:
+        app_leave
+        stc
         ret

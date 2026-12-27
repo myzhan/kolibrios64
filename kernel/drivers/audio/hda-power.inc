@@ -7,12 +7,43 @@ HDA_POWER_ERROR = 1 shl 8
 ; ECX NID, EDX additional settle time in microseconds for the audio group.
 ; CF set on a failed verb, a power error, or an expired 500-sample budget.
 hda_power_d0:
+        xor     r8d,r8d
+hda_power_output:
+; R8 points at the owning route's count, capacity and (NID, PS-Set) pairs.
+hda_power_wake:
         app_enter
         mov     ebx,ecx
         mov     esi,edx
+        test    r8,r8
+        jz      .set
+        mov     r12,r8
+        mov     edx,HDA_GET_POWER
+        call    hda_verb
+        jc      .fail
+        test    eax,HDA_POWER_ERROR
+        jnz     .fail
+        test    al,al
+        jnz     .snapshot
+        test    esi,esi
+        jz      .ready
+        jmp     .wait
+.snapshot:
+        and     eax,0fh
+        jz      .wait
+        cmp     eax,3
+        ja      .fail
+        movzx   ecx,byte [r12]
+        cmp     cl,[r12+1]
+        jae     .fail
+        mov     [r12+rcx*2+2],bl
+        mov     [r12+rcx*2+3],al
+        inc     byte [r12]
+.set:
+        mov     ecx,ebx
         mov     edx,HDA_SET_POWER
         call    hda_verb
         jc      .fail
+.wait:
         mov     edi,HDA_POWER_POLLS
         test    esi,esi
         jz      .sample
@@ -42,35 +73,91 @@ hda_power_d0:
         clc
         ret
 
-; Only an explicit capture request reaches this path. Wait for the
-; selected ADC, optional selector/mixer and pin before touching the amps.
-hda_power_input:
-        sub     rsp,40
-        mov     ecx,[hda_capture_adc]
-        call    .widget
-        jc      .out
-        mov     ecx,[hda_input_widget]
-        test    ecx,ecx
-        jz      .pin
-        call    .widget
-        jc      .out
-.pin:
-        mov     ecx,[hda_capture_pin]
-        call    .widget
-.out:
-        lea     rsp,[rsp+40]
-        ret
-.widget:
-        sub     rsp,40
-        mov     [rsp+32],ecx
-        mov     edx,HDA_GET_PARAMETER+9
-        call    hda_verb
-        mov     ecx,[rsp+32]
-        lea     rsp,[rsp+40]
-        jc      .done
-        test    eax,400h               ; AC_WCAP_POWER
+hda_power_restore:
+        app_enter
+        mov     rdi,rcx
+        xor     r12d,r12d
+.next:
+        movzx   eax,byte [rdi]
+        test    eax,eax
         jz      .done
-        xor     edx,edx
-        jmp     hda_power_d0
+        dec     byte [rdi]
+        movzx   ebx,byte [rdi+rax*2]
+        movzx   esi,byte [rdi+rax*2+1]
+        mov     ebp,2
+.try:
+        mov     ecx,ebx
+        lea     edx,[rsi+HDA_SET_POWER]
+        call    hda_verb
+        jc      .error
+        mov     ecx,ebx
+        mov     edx,HDA_GET_POWER
+        call    hda_verb
+        jc      .error
+        test    eax,HDA_POWER_ERROR
+        jnz     .error
+        and     eax,0fh
+        cmp     eax,esi
+        je      .next
+        cmp     eax,3
+        ja      .error
+        dec     ebp
+        jnz     .try
+.error:
+        mov     r12d,FS_EIO
+        jmp     .next
 .done:
+        mov     eax,r12d
+        app_leave
+        ret
+
+; Recheck ownership after DMA preparation, before touching any stage.
+; Each power-capable capture node has its own entry, independent of
+; the playback and DP logs. The playback-owned AFG stays awake.
+hda_power_input:
+        app_enter
+        lea     r12,[hda_input_path]
+        mov     edi,[hda_input_depth]
+        test    edi,edi
+        jz      .fail
+        cmp     edi,HDA_INPUT_LIMIT
+        ja      .fail
+        mov     ecx,[hda_capture_pin]
+        call    hda_input_available
+        jc      .fail
+        mov     rsi,r12
+        mov     ebx,edi
+.check:
+        movzx   ecx,byte [rsi+IN_NID]
+        call    hda_input_available
+        jc      .fail
+        add     rsi,HDA_INPUT_STEP
+        dec     ebx
+        jnz     .check
+.stage:
+        test    dword [r12+IN_CAPS],400h
+        jz      .next
+        movzx   ecx,byte [r12+IN_NID]
+        xor     edx,edx
+        lea     r8,[hda_input_power]
+        call    hda_power_wake
+        jc      .fail
+.next:
+        add     r12,HDA_INPUT_STEP
+        dec     edi
+        jnz     .stage
+        test    dword [hda_input_pin_wcaps],400h
+        jz      .ready
+        mov     ecx,[hda_capture_pin]
+        xor     edx,edx
+        lea     r8,[hda_input_power]
+        call    hda_power_wake
+        jc      .fail
+.ready:
+        app_leave
+        clc
+        ret
+.fail:
+        app_leave
+        stc
         ret

@@ -16,20 +16,34 @@ hda_init:
         test    eax,eax
         jnz     .cached
         xor     r12d,r12d
+        mov     byte [rsp+38],0         ; after the six PCI rollback bytes
         mov     r15d,APP_ENOENT
 .scan:
+        cmp     byte [rsp+38],2
+        je      .finish
         mov     ecx,r12d
         call    pci_next_function
         test    eax,eax
+        jnz     .function
+        cmp     byte [rsp+38],1
+        jne     .finish
+        ; No later HDA controller had an analog route. Reacquire 00:1f.3
+        ; once, with fresh BAR, DMA buffers, presence mask and codec IDs.
+        mov     byte [rsp+38],2
+        mov     ecx,0xfb
+        call    pci_next_function
+        test    eax,eax
         jz      .finish
+        cmp     edx,0xfb
+        jne     .finish
+.function:
         lea     r12d,[rdx+1]
         mov     ebx,r8d
         mov     esi,eax               ; PCI device/vendor ID
         lea     ecx,[rbx+8]
         call    pci_cfg_read
-        shr     eax,16
-        cmp     eax,0403h
-        jne     .scan
+        call    hda_pci_match
+        jc      .scan
         lea     ecx,[rbx+10h]
         call    pci_cfg_read
         test    al,1
@@ -57,17 +71,38 @@ hda_init:
         lea     ecx,[rbx+4]
         call    pci_cfg_read
         movzx   r13d,ax
+        mov     eax,esi
+        mov     [hda_controller_id],eax
+        mov     [hda_controller_bdf],ebx
+        call    hda_pci_profile
+        lea     rdi,[rsp+32]           ; 4 profile bytes, PMCSR offset and state
+        call    hda_pci_wake
+        jc      .power_failed
+        lea     ecx,[rbx+4]
         mov     edx,r13d
         or      edx,406h
         call    pci_cfg_write
-        mov     eax,esi
-        call    hda_pci_profile
-        lea     rdi,[rsp+32]           ; app_enter leaves 8 bytes after shadow space
+        call    pci_cfg_read
+        and     eax,6
+        cmp     eax,6
+        jne     .command_failed
         call    hda_pci_apply
         mov     r14,HDA_MMIO
         call    hda_controller_start
         test    eax,eax
-        jz      .ready
+        jnz     .failed
+        cmp     byte [hda_dp_only],0
+        je      .ready
+        cmp     byte [rsp+38],2
+        je      .ready
+        call    hda_more_controllers
+        jnc     .ready
+        mov     byte [rsp+38],1
+        mov     byte [hda_dp_only],0
+        mov     byte [hda_dp_port],0
+        mov     byte [hda_dp_state],DP_OFF
+        mov     eax,FS_EIO
+.failed:
         mov     r15d,eax
         ; Reset the controller before releasing anything visible to DMA.
         mov     dword [r14+8],0
@@ -78,13 +113,17 @@ hda_init:
         call    pci_cfg_write
         call    hda_free_buffers
         call    hda_pci_restore
+.command_failed:
         lea     ecx,[rbx+4]
         mov     edx,r13d
         call    pci_cfg_write
+.power_failed:
+        call    hda_pci_sleep
         mov     rcx,HDA_MMIO
         call    vmm_unmap_page
         jmp     .scan
 .ready:
+        call    hda_pci_finish
         mov     r15d,1
 .finish:
         mov     [hda_probed],r15d
@@ -97,10 +136,35 @@ hda_init:
         app_leave
         ret
 
+; CF = another HDA candidate exists. Avoid a second reset on single-HDA
+; machines and keep the original PCI order for all analog outputs.
+hda_more_controllers:
+        app_enter
+.next:
+        mov     ecx,r12d
+        call    pci_next_function
+        test    eax,eax
+        jz      .none
+        lea     r12d,[rdx+1]
+        mov     esi,eax
+        lea     ecx,[r8+8]
+        call    pci_cfg_read
+        call    hda_pci_match
+        jc      .next
+        app_leave
+        stc
+        ret
+.none:
+        app_leave
+        clc
+        ret
+
 ; R14 MMIO base. All allocated pages are tracked for rollback.
 hda_controller_start:
         app_enter
         movzx   eax,word [r14]          ; GCAP
+        cmp     ax,0ffffh
+        je      .io
         test    eax,0f000h              ; dedicated output streams
         jz      .io
         shr     eax,8
@@ -150,6 +214,7 @@ hda_controller_start:
 .presence:
         movzx   r13d,word [r14+0eh]
         and     r13d,7fffh
+        mov     [hda_codec_mask],r13d
         jz      .io
         mov     dword [r14+20h],0
         mov     dword [r14+70h],0
@@ -166,17 +231,9 @@ hda_controller_start:
         call    hda_command_rings
         test    eax,eax
         jnz     .out
-        ; A controller may expose HDMI and analog codecs concurrently.
-.codec:
-        bsf     eax,r13d
-        btr     r13d,eax
-        mov     [hda_codec],eax
-        call    hda_codec_setup
+        call    hda_select_codec
         test    eax,eax
-        jz      .bdl
-        test    r13d,r13d
-        jnz     .codec
-        jmp     .io
+        jnz     .out
 .bdl:
         mov     rdi,[hda_dma]
         add     rdi,HDA_BDL
@@ -199,6 +256,52 @@ hda_controller_start:
         app_leave
         ret
 
+; A display codec can precede a working analog codec, or a later analog
+; probe can fail after programming part of its route. Keep the candidate
+; local to this controller until all analog options have been exhausted.
+hda_select_codec:
+        app_enter
+        mov     r13d,[hda_codec_mask]
+        mov     ebp,-1
+.codec:
+        bsf     eax,r13d
+        jz      .fallback
+        btr     r13d,eax
+        mov     [hda_codec],eax
+        call    hda_codec_setup
+        test    eax,eax
+        jz      .out
+        cmp     eax,HDA_DP_CODEC
+        jne     .codec
+        mov     ebp,[hda_codec]
+        jmp     .codec
+.fallback:
+        cmp     ebp,-1
+        je      .io
+        call    hda_dp_supported
+        jc      .io
+        mov     [hda_codec],ebp
+        mov     dword [hda_codec_id],HDA_DP_CODEC
+        xor     eax,eax
+        mov     [hda_speaker],eax
+        mov     [hda_headphone],eax
+        mov     [hda_line_pin],eax
+        mov     [hda_jack_active],al
+        mov     [hda_jack_ctl],eax
+        mov     [hda_line_detect],al
+        mov     [hda_group],eax
+        mov     [hda_first_node],eax
+        mov     [hda_end_node],eax
+        mov     byte [hda_dp_only],1
+        call    hda_dp_start
+        xor     eax,eax
+        jmp     .out
+.io:
+        mov     eax,FS_EIO
+.out:
+        app_leave
+        ret
+
 hda_free_buffers:
         app_enter
         xor     ebp,ebp
@@ -217,6 +320,14 @@ hda_free_buffers:
 
 ; Return outstanding blocks. Silence is left in unqueued parts of the ring.
 hda_pending:
+        cmp     byte [hda_dp_only],0
+        je      .queue
+        sub     rsp,40
+        call    hda_dp_ready
+        add     rsp,40
+        test    eax,eax
+        jnz     .return
+.queue:
         cmp     qword [hda_owner],0
         je      .idle
         mov     rdx,[hda_stream]
@@ -266,12 +377,15 @@ hda_pending:
         mov     qword [hda_owner],0
 .idle:
         xor     eax,eax
+.return:
         ret
 
 ; RSI user data, R13D byte count, R14D channels, R15 owner.
 hda_write:
         app_enter
         call    hda_pending
+        test    eax,eax
+        js      .out                    ; retry unchanged data after DP sync
         cmp     qword [hda_owner],0
         je      .stage
         cmp     [hda_owner],r15
@@ -323,8 +437,17 @@ hda_write:
         mov     [hda_owner],r15
         mov     rdx,[hda_stream]
         mov     byte [rdx],2
+        test    byte [rdx],2
+        jz      .failed
+        test    byte [rdx+3],18h
+        jnz     .failed
 .accepted:
         mov     eax,r13d
+        jmp     .out
+.failed:
+        mov     byte [rdx],0
+        mov     qword [hda_owner],0
+        mov     eax,FS_EIO
         jmp     .out
 .busy:  mov     eax,FS_EBUSY
 .out:
@@ -336,7 +459,8 @@ hda_stream_reset:
         call    hda_reset_descriptor
         test    eax,eax
         jnz     .io
-        mov     byte [rdx+2],HDA_TAG shl 4
+        call    hda_output_tag
+        mov     [rdx+2],al
         mov     rax,[hda_dma]
         add     rax,HDA_BDL
         call    hda_program_descriptor
@@ -355,6 +479,16 @@ hda_stream_reset:
         ret
 .io:
         mov     eax,FS_EIO
+        ret
+
+; A failed analog probe may already have tagged a DAC. Never send the
+; digital-only stream to that DAC, even if its pin was enabled.
+hda_output_tag:
+        mov     eax,HDA_TAG shl 4
+        cmp     byte [hda_dp_only],0
+        je      .out
+        mov     eax,3 shl 4
+.out:
         ret
 
 ; RDX selects an independent input or output descriptor.

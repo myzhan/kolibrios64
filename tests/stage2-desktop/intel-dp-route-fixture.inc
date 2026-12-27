@@ -1,0 +1,504 @@
+; Firmware last selected entry two. SST controls belong to entry zero.
+fixture_device db 2
+
+; Independent byte-addressed codec image. Preserve ECX for the power
+; model, which checks the whole image before every power-down verb.
+fixture_dp_original:
+        cmp     byte [fixture_device],2
+        jne     .out
+        push    rcx
+        push    rsi
+        push    rdi
+        lea     rsi,[fixture_controls]
+        lea     rdi,[fixture_original]
+        mov     ecx,32
+        repe    cmpsb
+        pop     rdi
+        pop     rsi
+        pop     rcx
+.out:
+        ret
+
+fixture_dp_active:
+        cmp     byte [fixture_device],0
+        jne     .out
+        cmp     dword [fixture_controls],0xc0400013
+        jne     .out
+        mov     al,[fixture_sel]
+        cmp     [fixture_mux],al
+        jne     .out
+        cmp     byte [fixture_tag],16
+        jne     .out
+        cmp     dword [fixture_format],0x01010011
+        jne     .out
+        mov     rax,0xf0f0f0f0f0f01000
+        cmp     qword [fixture_slots],rax
+        jne     .out
+        cmp     qword [fixture_packet],0x01441b84
+        jne     .out
+        cmp     qword [fixture_packet+6],0
+        jne     .out
+        cmp     word [fixture_dp_gain],0x707
+.out:
+        ret
+
+fixture_dp_settle:
+        cmp     byte [fixture_in_test],0
+        je      pcm_io_delay
+        cmp     eax,1000
+        jne     fixture_dp_control_verb.bad
+        mov     byte [fixture_settled],1
+        clc
+        ret
+
+; Mode 1 loses the response after applying a command, 2 ignores the
+; first write, 3 returns all ones, 4 ignores all writes, 5 drops HPD,
+; 6 reports an out-of-range device index, 7 loses Naud during attach.
+fixture_dp_control_verb:
+        xor     r9d,r9d
+        cmp     edx,[fixture_fail_verb]
+        jne     .decode
+        cmp     byte [fixture_fail_skip],0
+        je      .inject
+        dec     byte [fixture_fail_skip]
+        jmp     .decode
+.inject:
+        inc     byte [fixture_hits]
+        mov     r9b,[fixture_fail_mode]
+        cmp     r9b,4
+        je      .ok
+        cmp     byte [fixture_hits],1
+        jne     .normal
+        cmp     r9b,2
+        je      .ok
+        mov     eax,-1
+        cmp     r9b,3
+        je      .ok
+        mov     eax,3
+        cmp     r9b,6
+        je      .ok
+        cmp     r9b,7
+        jne     .hpd
+        mov     rax,[cfl_regs]
+        xor     dword [rax+0x65000],0x100000
+        jmp     .normal
+.hpd:
+        cmp     r9b,5
+        jne     .decode
+        mov     rax,[cfl_regs]
+        mov     dword [rax+0xc4000],0
+.normal:
+        xor     r9d,r9d
+.decode:
+        mov     eax,edx
+        and     eax,0x7ff00
+        lea     r8,[fixture_vendor]
+        cmp     eax,0x78100
+        jne     .other
+        cmp     ecx,8
+        jne     .bad
+        jmp     .byte
+.other:
+        cmp     eax,0x73500
+        jne     .route
+        cmp     cl,[fixture_pin]
+        jne     .bad
+        cmp     byte [fixture_fixed],0
+        jne     .bad
+        lea     r8,[fixture_device]
+        jmp     .byte
+.route:
+        ; Converter controls remain accessible if the pin is stuck on
+        ; another device. Reject any access through the wrong pin window.
+        cmp     cl,[fixture_cvt]
+        je      .converter
+        cmp     byte [fixture_device],0
+        jne     .bad
+.converter:
+        mov     r10d,edx
+        and     r10d,0x70000
+        cmp     r10d,0x20000
+        je      .format
+        lea     r8,[fixture_tag]
+        cmp     eax,0x70600
+        je      .tag
+        lea     r8,[fixture_channels]
+        cmp     eax,0x72d00
+        je      .cvt
+        lea     r8,[fixture_digital]
+        cmp     eax,0x70d00
+        je      .cvt
+        cmp     cl,[fixture_pin]
+        jne     .bad
+        lea     r8,[fixture_ctl]
+        cmp     eax,0x70700
+        je      .byte
+        lea     r8,[fixture_index]
+        cmp     eax,0x73000
+        je      .byte
+        cmp     eax,0x70100
+        jne     .dip
+        cmp     byte [fixture_fixed],0
+        jne     .bad
+        lea     r8,[fixture_mux]
+        jmp     .byte
+.dip:
+        cmp     eax,0x73400
+        je      .slot
+        cmp     eax,0x73100
+        je      .data
+        cmp     eax,0x73200
+        jne     .bad
+        cmp     byte [fixture_index],0
+        jne     .bad
+        lea     r8,[fixture_xmit]
+        cmp     edx,0x732c0
+        jne     .byte
+        cmp     byte [fixture_reject],0
+        je      .byte
+        mov     byte [fixture_reject],0
+        jmp     .lost
+.slot:
+        mov     eax,edx
+        and     eax,15
+        cmp     eax,8
+        jae     .bad
+        lea     r8,[fixture_slots+rax]
+        and     dl,0xf0                     ; no slot echo on GET
+        jmp     .byte
+.data:
+        movzx   eax,byte [fixture_index]
+        cmp     eax,14
+        jae     .bad
+        lea     r8,[fixture_packet+rax]
+        inc     byte [fixture_index]
+        jmp     .byte
+.format:
+        cmp     cl,[fixture_cvt]
+        jne     .bad
+        test    edx,0x80000
+        jnz     .read_format
+        cmp     byte [fixture_settled],1
+        jne     .bad
+        mov     byte [fixture_settled],0
+        inc     dword [fixture_bind_writes]
+        mov     [fixture_format],dx
+        jmp     .reply
+.read_format:
+        movzx   eax,word [fixture_format]
+        cmp     ax,HDA_FORMAT
+        jne     .reply
+        xor     al,[fixture_bad_format]
+        jmp     .reply
+.tag:
+        test    edx,0x80000
+        jnz     .cvt
+        mov     byte [fixture_settled],0
+        inc     dword [fixture_bind_writes]
+.cvt:
+        cmp     cl,[fixture_cvt]
+        jne     .bad
+.byte:
+        test    edx,0x80000
+        jnz     .read
+        mov     [r8],dl
+.read:
+        movzx   eax,byte [r8]
+.reply:
+        cmp     r9b,1
+        je      .lost
+.ok:
+        clc
+        ret
+.bad:
+        inc     dword [fixture_error]
+.lost:
+        stc
+        ret
+
+; Each case starts with a nonzero stream and first channel, a different
+; format and source, an enabled pin, a different DIP cursor and packet.
+fixture_dp_route_faults:
+        sub     rsp,40
+        mov     ebp,47
+        lea     rdi,[.cases]
+        lea     rax,[r14+0x100]
+        mov     [hda_stream],rax
+        mov     byte [rax],2
+        mov     qword [hda_owner],42
+.next:
+        mov     eax,[rdi]
+        mov     [fixture_fail_verb],eax
+        mov     ax,[rdi+4]
+        mov     word [fixture_fail_skip],ax
+        mov     byte [fixture_hits],0
+        mov     ecx,1
+        call    hda_dp_control
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        mov     al,[rdi+6]
+        cmp     [hda_dp_state],al
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        mov     dword [r14+0xc4000],1 shl 21
+        mov     al,[rdi+7]
+        cmp     [fixture_hits],al
+        jne     .bad
+        cmp     byte [fixture_fail_mode],4
+        jne     .restored
+        ; The exhausted field alone is allowed to remain changed.
+        cmp     byte [fixture_channels],1
+        jne     .bad
+        mov     byte [fixture_channels],5
+.restored:
+        call    fixture_dp_original
+        jne     .bad
+        cmp     word [fixture_dp_gain],0x8582
+        jne     .bad
+        cmp     dword [hda_dp_dirty],0
+        jne     .bad
+        cmp     byte [hda_dp_enabling],0
+        jne     .bad
+        cmp     byte [hda_dp_busy],0
+        jne     .bad
+        cmp     dword [hda_codec],0
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x40
+        jne     .bad
+        cmp     dword [r14+0x65000],0x10000000
+        jne     .bad
+        cmp     dword [r14+0x65028],0
+        jne     .bad
+        cmp     qword [hda_owner],42
+        jne     .bad
+        cmp     byte [r14+0x100],2
+        jne     .bad
+        cmp     dword [fixture_error],0
+        jne     .bad
+        add     rdi,8
+        inc     ebp
+        cmp     dword [rdi],0
+        jne     .next
+
+        ; A fixed route needs no SELECT, matching stream fields no SET.
+        mov     dword [fixture_fail_verb],0
+        call    fixture_dp_live
+        jc      .bad
+        mov     byte [fixture_fixed],1
+        mov     byte [fixture_device],0
+        mov     byte [fixture_tag],16
+        mov     word [fixture_format],HDA_FORMAT
+        mov     dword [fixture_bind_writes],0
+        mov     ecx,1
+        call    hda_dp_control
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        add     qword [fixture_time],IRQ_TICK_HZ/4
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        cmp     dword [fixture_bind_writes],0
+        jne     .bad
+        cmp     dword [fixture_error],0
+        jne     .bad
+        mov     byte [fixture_fixed],0
+        mov     byte [fixture_device],2
+        mov     byte [fixture_tag],0x52
+        mov     word [fixture_format],0x4011
+        call    fixture_dp_original
+        jne     .bad
+        mov     qword [hda_owner],0
+        mov     qword [hda_stream],0
+        mov     byte [r14+0x100],0
+        add     rsp,40
+        clc
+        ret
+.bad:
+        add     rsp,40
+        stc
+        ret
+.cases:
+        ; Verb, matches to skip, fault mode, expected state, total hits.
+        dd 0x78113
+        db 0,1,DP_NO_HDA,1
+        dd 0xf3500
+        db 0,3,DP_NO_HDA,1
+        dd 0xf3500
+        db 0,6,DP_NO_HDA,1
+        dd 0x73500
+        db 0,1,DP_NO_HDA,1
+        dd 0x73500
+        db 0,2,DP_NO_HDA,1
+        dd 0x73502
+        db 0,2,DP_ON,2
+        dd 0xf0100
+        db 0,3,DP_NO_HDA,1
+        dd 0xf0600
+        db 0,1,DP_NO_HDA,1
+        dd 0xa0000
+        db 0,3,DP_NO_HDA,1
+        dd 0xf0700
+        db 0,3,DP_NO_HDA,1
+        dd 0xf3100
+        db 5,1,DP_NO_HDA,1
+        dd 0x73000
+        db 0,1,DP_NO_HDA,1
+        dd 0x70101
+        db 0,1,DP_NO_HDA,1
+        dd 0x70610
+        db 0,1,DP_NO_HDA,1
+        dd 0x20011
+        db 0,1,DP_NO_HDA,1
+        dd 0x72d01
+        db 0,2,DP_NO_HDA,1
+        dd 0x70d01
+        db 0,2,DP_NO_HDA,1
+        dd 0x734f5
+        db 0,2,DP_NO_HDA,1
+        dd 0x73144
+        db 0,1,DP_NO_HDA,1
+        dd 0x7311b
+        db 0,2,DP_NO_HDA,1
+        dd 0x70740
+        db 0,1,DP_NO_HDA,1
+        dd 0x70740
+        db 0,2,DP_NO_HDA,1
+        dd 0x70740
+        db 0,5,DP_WAIT,1
+        dd 0x70740
+        db 0,7,DP_NO_HDA,1
+        dd 0x70600
+        db 0,1,DP_ON,1
+        dd 0x24011
+        db 0,1,DP_ON,1
+        dd 0x70652
+        db 0,2,DP_ON,2
+        dd 0x72d05
+        db 0,4,DP_ON,2
+        dd 0x73107
+        db 0,1,DP_ON,1
+        dd 0x70100
+        db 0,1,DP_ON,1
+        dd 0x70745
+        db 0,2,DP_ON,2
+        dd 0
+
+; HPD, scanout, audio presence and clocks stay intact throughout. The
+; analog descriptor must keep running across every mirror failure.
+fixture_dp_live:
+        sub     rsp,40
+        mov     ebp,89
+        lea     rdi,[.fields]
+.next:
+        mov     ecx,1
+        call    hda_dp_control
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        call    fixture_dp_active
+        jne     .bad
+        mov     dword [fixture_fail_verb],0xf0600
+        mov     word [fixture_fail_skip],0
+        mov     byte [fixture_hits],0
+        add     qword [fixture_time],23
+        call    fixture_dp_poll
+        cmp     byte [fixture_hits],0
+        jne     .bad
+        call    fixture_dp_poll
+        cmp     byte [fixture_hits],1
+        jne     .bad
+        call    fixture_dp_active
+        jne     .bad
+        mov     dword [fixture_fail_verb],0
+        movzx   eax,byte [rdi]
+        cmp     al,0xff
+        je      .timeout
+        cmp     al,0xfe
+        je      .device
+        xor     byte [fixture_controls+rax],1
+        jmp     .check
+.timeout:
+        mov     dword [fixture_fail_verb],0xa0000
+        jmp     .inject
+.device:
+        mov     byte [fixture_device],1
+        mov     dword [fixture_fail_verb],0x73500
+.inject:
+        mov     byte [fixture_fail_mode],1  ; lost GET or lost reselect reply
+        mov     byte [fixture_hits],0
+.check:
+        add     qword [fixture_time],24
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        cmp     byte [hda_dp_attempt],1
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        cmp     dword [hda_codec],0
+        jne     .bad
+        cmp     byte [hda_dp_busy],0
+        jne     .bad
+        cmp     qword [hda_owner],42
+        jne     .bad
+        cmp     byte [r14+0x100],2
+        jne     .bad
+        mov     dword [fixture_fail_verb],0
+        mov     ecx,2
+        call    hda_dp_control
+        inc     ebp
+        inc     rdi
+        cmp     byte [rdi],0
+        jne     .next
+
+        ; A stuck selector must not route any pin writes to entry one.
+        mov     ecx,1
+        call    hda_dp_control
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        call    fixture_dp_active
+        jne     .bad
+        mov     byte [fixture_device],1
+        mov     dword [fixture_fail_verb],0x73500
+        mov     byte [fixture_fail_mode],4
+        mov     byte [fixture_hits],0
+        mov     ecx,2
+        call    hda_dp_control
+        cmp     byte [fixture_hits],2
+        jne     .bad
+        cmp     byte [fixture_device],2
+        jne     .bad
+        cmp     byte [fixture_vendor],0x10
+        jne     .bad
+        cmp     byte [fixture_tag],0x52
+        jne     .bad
+        cmp     dword [fixture_format],0xa1054011
+        jne     .bad
+        cmp     word [fixture_dp_gain],0x0707
+        jne     .bad
+        cmp     dword [fixture_error],0
+        jne     .bad
+        mov     dword [fixture_fail_verb],0
+        mov     word [fixture_dp_gain],0x8582
+        lea     rsi,[fixture_original]
+        lea     rdi,[fixture_controls]
+        mov     ecx,4
+        rep     movsq
+        add     rsp,40
+        clc
+        ret
+.bad:
+        add     rsp,40
+        stc
+        ret
+.fields:
+        db fixture_ctl-fixture_controls,fixture_mux-fixture_controls
+        db fixture_tag-fixture_controls,fixture_format-fixture_controls+1
+        db fixture_channels-fixture_controls,fixture_digital-fixture_controls
+        db 0xff,0xfe,0

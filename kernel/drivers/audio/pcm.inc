@@ -158,6 +158,70 @@ pcm_pending:
         xor     edx, edx
         ret
 
+; Original DEV_GET_POS returns the offset inside the current playback
+; block in stereo frames. Refresh the ring cursors before sampling them.
+pcm_position:
+        call    pcm_pending
+        test    eax,eax
+        jle     .out
+        movzx   ecx,byte [pcm_backend]
+        cmp     ecx,PCM_AC97
+        je      .ich
+        mov     eax,[hda_read_pos]
+        cmp     ecx,PCM_HDA
+        je      .bytes
+        mov     eax,[es137x_play_pos]
+        cmp     ecx,PCM_ES137X
+        je      .bytes
+        mov     eax,[cmi_play_pos]
+        cmp     ecx,PCM_CMI8X38
+        je      .bytes
+        mov     eax,[fm801_play_pos]
+        cmp     ecx,PCM_FM801
+        je      .bytes
+        mov     eax,[via_play_pos]
+        cmp     ecx,PCM_VIA_AC97
+        je      .bytes
+        cmp     ecx,PCM_SB16           ; ISA exposes completed halves only
+        je      .zero
+        mov     eax,[pcm_dma_read_pos]
+.bytes:
+        shr     eax,2
+        and     eax,1023
+.out:
+        ret
+.ich:
+        ; PICB is a remaining sample count on ICH and a byte count
+        ; on SiS. Reject a mixed snapshot if CIV changed under us.
+        mov     rdx,[ac97_bus]
+        add     rdx,14h
+        ac97_in al
+        movzx   r8d,al
+        cmp     r8d,AC97_SLOTS
+        jae     .zero
+        movzx   ecx,byte [ac97_sis]
+        add     rdx,4
+        sub     rdx,rcx
+        sub     rdx,rcx
+        ac97_in ax
+        movzx   r9d,ax
+        mov     rdx,[ac97_bus]
+        add     rdx,14h
+        ac97_in al
+        cmp     al,r8b
+        jne     .zero
+        mov     rdx,[ac97_pages]
+        movzx   eax,word [rdx+r8*8+4]
+        sub     eax,r9d
+        jbe     .zero
+        inc     ecx
+        shr     eax,cl
+        and     eax,1023
+        ret
+.zero:
+        xor     eax,eax
+        ret
+
 pcm_write:
         cmp     byte [pcm_backend], PCM_AC97
         je      ac97_write

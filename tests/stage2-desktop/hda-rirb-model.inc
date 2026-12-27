@@ -110,6 +110,9 @@ hda_model_unsol_test:
         inc     bl
         cmp     bl,[hda_model_reads]
         jne     .fail
+        cmp     word [hda_model_pins],0040h
+        jne     .fail
+        call    hda_model_confirm
         cmp     word [hda_model_pins],0c000h
         jne     .fail
         ; Simulate ring overflow and an output mute failure. No reliable
@@ -118,6 +121,9 @@ hda_model_unsol_test:
         mov     byte [hda_model_fail_disable],1
         mov     byte [r14+5dh],4
         call    hda_jack_service
+        cmp     word [hda_model_pins],0c000h
+        jne     .fail
+        call    hda_model_confirm
         cmp     word [hda_model_pins],0c040h
         jne     .fail
         mov     byte [hda_model_fail_disable],0

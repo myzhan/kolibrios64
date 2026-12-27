@@ -1,0 +1,525 @@
+; CAD 3 follows the Intel display codec. Analog AFG 1 has a fixed speaker
+; on pin 3, connected to DAC 2. Fail after tagging the DAC on request.
+fixture_analog_verb:
+        cmp     dword [hda_codec],3
+        jne     .bad
+        cmp     byte [hda_dp_busy],0
+        jne     .bad
+        mov     eax,0x10ec0256
+        cmp     edx,HDA_GET_PARAMETER
+        je      .ok
+        cmp     edx,HDA_GET_PARAMETER+4
+        je      .bounds
+        mov     eax,1
+        cmp     edx,HDA_GET_PARAMETER+5
+        je      .ok
+        cmp     edx,HDA_GET_PARAMETER+14
+        je      .ok
+        cmp     edx,HDA_GET_PARAMETER+9
+        je      .widget
+        mov     eax,0x80100000
+        cmp     edx,HDA_GET_PIN_DEFAULT
+        je      .ok
+        mov     eax,0x10
+        cmp     edx,HDA_GET_PARAMETER+12
+        je      .ok
+        mov     eax,2
+        cmp     edx,HDA_GET_CONNECTION
+        je      .ok
+        mov     eax,0x20040
+        cmp     edx,HDA_GET_PARAMETER+10
+        je      .ok
+        xor     eax,eax
+        cmp     edx,HDA_SET_POWER
+        je      .ok
+        cmp     edx,HDA_GET_POWER
+        je      .ok
+        cmp     edx,HDA_SET_FORMAT+HDA_FORMAT
+        je      .ok
+        mov     eax,11h
+        cmp     edx,0a0000h             ; GET_STREAM_FORMAT
+        je      .ok
+        movzx   eax,byte [fixture_analog_tag]
+        cmp     edx,0f0600h             ; GET_CONV
+        je      .ok
+        cmp     edx,HDA_SET_TAG+16
+        je      .tag
+        cmp     edx,HDA_SET_TAG
+        je      .detach
+        cmp     edx,HDA_SET_PIN
+        je      .close
+        cmp     edx,HDA_SET_PIN+25h
+        je      .restore
+        mov     eax,64
+        cmp     edx,0f0700h             ; GET_PIN_WIDGET_CONTROL
+        je      .control
+        cmp     edx,HDA_SET_PIN+64
+        jne     .bad
+        cmp     byte [fixture_analog_fail],0
+        je      .ok
+        inc     byte [fixture_analog_fail] ; prove the failed probe reached SET_PIN
+        stc
+        ret
+.control:
+        cmp     byte [fixture_analog_fail],0
+        je      .ok
+        cmp     byte [fixture_analog_fail],2
+        je      .ok
+        xor     eax,eax
+        cmp     byte [fixture_analog_fail],3
+        je      .ok
+        mov     eax,25h                 ; original input and VREF
+        jmp     .ok
+.close:
+        cmp     byte [fixture_analog_fail],2
+        jne     .bad
+        cmp     byte [fixture_analog_tag],16
+        jne     .bad
+        inc     byte [fixture_analog_fail]
+        jmp     .ok
+.restore:
+        cmp     byte [fixture_analog_fail],3
+        jne     .bad
+        cmp     byte [fixture_analog_tag],0
+        jne     .bad
+        inc     byte [fixture_analog_fail]
+        jmp     .ok
+.detach:
+        cmp     byte [fixture_analog_tag],16
+        jne     .bad
+.tag:
+        mov     [fixture_analog_tag],dl
+        jmp     .ok
+.bounds:
+        mov     eax,0x10001
+        test    ecx,ecx
+        jz      .ok
+        mov     eax,0x20002
+        jmp     .ok
+.widget:
+        cmp     ecx,2
+        je      .ok
+        mov     eax,0x400100
+.ok:
+        clc
+        ret
+.bad:
+        inc     dword [fixture_error]
+        stc
+        ret
+
+; Substitute just the user address translation during the boot fixture.
+fixture_dp_copy:
+        cmp     byte [fixture_in_test],0
+        je      app_copy_from_user
+        inc     dword [fixture_copies]
+        mov     eax,[rcx]
+        mov     [rdx],eax
+        xor     eax,eax
+        ret
+
+fixture_dp_write:
+        app_enter
+        lea     rsi,[fixture_sample]
+        mov     r13d,4
+        mov     r14d,2
+        mov     r15d,42
+        call    pcm_write
+        app_leave
+        ret
+
+fixture_dp_pcm:
+        sub     rsp,40
+        mov     ebp,35
+        mov     byte [fixture_pin],5
+        mov     byte [fixture_cvt],2
+        mov     byte [fixture_sel],1
+        mov     dword [hda_codec_mask],4
+        mov     dword [hda_controller_id],0x26688086
+        call    hda_select_codec
+        cmp     eax,FS_EIO
+        jne     .bad
+        mov     dword [hda_controller_id],HDA_CNL_LP
+        mov     dword [hda_controller_bdf],0x8000fa00
+        call    hda_select_codec
+        cmp     eax,FS_EIO
+        jne     .bad
+        mov     dword [hda_controller_bdf],0x8000fb00
+        mov     byte [cfl_active],0
+        call    hda_select_codec
+        cmp     eax,FS_EIO
+        jne     .bad
+        mov     byte [cfl_active],1
+        cmp     byte [hda_dp_state],DP_OFF
+        jne     .bad
+
+        mov     ebp,36
+        mov     dword [hda_codec_mask],12
+        call    hda_select_codec
+        test    eax,eax
+        jnz     .bad
+        cmp     dword [hda_codec],3
+        jne     .bad
+        cmp     dword [hda_speaker],3
+        jne     .bad
+        cmp     byte [fixture_analog_tag],16
+        jne     .bad
+        cmp     byte [hda_dp_only],0
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_OFF
+        jne     .bad
+        call    pcm_pending
+        test    eax,eax
+        jnz     .bad
+
+        ; A fresh desktop waits for link lock before mirroring the
+        ; analog stream. Query must not disarm it. Explicit off must.
+        mov     byte [hda_dp_auto],1
+        xor     ecx,ecx
+        call    hda_dp_control
+        mov     byte [cfl_sink],0
+        call    hda_dp_autostart
+        cmp     byte [hda_dp_state],DP_OFF
+        jne     .bad
+        mov     byte [cfl_sink],7
+        call    hda_dp_autostart
+        cmp     byte [hda_dp_state],DP_WAIT
+        jne     .bad
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        cmp     byte [fixture_tag],16
+        jne     .bad
+        cmp     byte [fixture_analog_tag],16
+        jne     .bad
+        cmp     dword [hda_codec],3
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        call    hda_dp_autostart
+        cmp     byte [hda_dp_state],DP_OFF
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+
+        mov     ebp,37
+        mov     byte [fixture_analog_fail],1
+        mov     byte [fixture_analog_tag],0 ; no pre-existing analog stream
+        mov     dword [hda_controller_id],HDA_CNL_H
+        call    hda_select_codec
+        test    eax,eax
+        jnz     .bad
+        cmp     byte [fixture_analog_fail],4
+        jne     .bad
+        cmp     byte [fixture_analog_tag],0 ; detached before DP-only playback
+        jne     .bad
+        cmp     byte [hda_dp_only],1
+        jne     .bad
+        cmp     dword [hda_codec],2
+        jne     .bad
+        cmp     dword [hda_codec_id],0x8086280b
+        jne     .bad
+        mov     eax,[hda_speaker]
+        or      eax,[hda_line_pin]
+        or      eax,[hda_headphone]
+        or      al,[hda_jack_active]
+        jnz     .bad
+        mov     byte [hda_mute_retries],1
+        call    hda_jack_tick
+        mov     byte [hda_mute_retries],0
+        mov     ecx,42
+        mov     edx,PCM_CAPTURE_START
+        mov     r8d,PCM_CAPTURE_MIC
+        call    pcm_capture_control
+        cmp     eax,APP_ENOENT
+        jne     .bad
+        cmp     qword [hda_capture_owner],0
+        jne     .bad
+
+        ; No user copy or stream access until the first frame after EDID.
+        mov     ebp,38
+        call    pcm_pending
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        call    fixture_dp_write
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        ; The final AUX read advances to 0xffffffff. Only the wrap to
+        ; zero below is a new frame since enabling audio presence.
+        mov     dword [r14+0x70040],-2
+        call    fixture_dp_scan
+        cmp     dword [r14+0x70040],-1
+        jne     .bad
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        call    pcm_pending
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        call    fixture_dp_write
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        cmp     dword [fixture_copies],0
+        jne     .bad
+        cmp     qword [hda_owner],0
+        jne     .bad
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        cmp     byte [fixture_tag],48
+        jne     .bad
+
+        ; Use the unused low pages of the modeled BAR for DMA memory.
+        mov     ebp,39
+        lea     rax,[r14+0x100]
+        mov     [hda_stream],rax
+        lea     rax,[r14+0x1000]
+        xor     ecx,ecx
+.pages:
+        mov     [hda_dma+rcx*8],rax
+        add     rax,4096
+        inc     ecx
+        cmp     ecx,1+HDA_SLOTS
+        jb      .pages
+        mov     eax,[pcm_volume_level]
+        mov     [rsp+32],eax
+        mov     dword [pcm_volume_level],10
+        call    fixture_dp_write
+        cmp     eax,4
+        jne     .bad
+        cmp     dword [fixture_copies],1
+        jne     .bad
+        cmp     dword [r14+0x2000],0x76541234
+        jne     .bad
+        cmp     byte [r14+0x100],2
+        jne     .bad
+        cmp     byte [r14+0x102],48
+        jne     .bad
+        cmp     word [r14+0x112],HDA_FORMAT
+        jne     .bad
+        call    pcm_pending
+        cmp     eax,1
+        jne     .bad
+        cmp     rdx,42
+        jne     .bad
+
+        ; Lose only Maud between polls while presence and HPD stay high.
+        ; Reject the write before copying, release DMA, then re-arm.
+        mov     ebp,85
+        xor     dword [r14+0x65028],1
+        call    fixture_dp_write
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        cmp     dword [fixture_copies],1
+        jne     .bad
+        cmp     byte [r14+0x100],0
+        jne     .bad
+        cmp     qword [hda_owner],0
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        cmp     dword [r14+0x65028],0
+        jne     .bad
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        call    fixture_dp_write
+        cmp     eax,4
+        jne     .bad
+        cmp     dword [fixture_copies],2
+        jne     .bad
+
+        ; Lose just the starting channel between desktop polls. A due
+        ; WRITE must detect this before copying, even with a live clock.
+        mov     ebp,98
+        mov     byte [fixture_tag],0x31
+        add     qword [fixture_time],25
+        call    fixture_dp_write
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        cmp     dword [fixture_copies],2
+        jne     .bad
+        cmp     byte [r14+0x100],0
+        jne     .bad
+        cmp     qword [hda_owner],0
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [fixture_tag],0x30
+        jne     .bad
+        call    fixture_dp_write
+        cmp     eax,4
+        jne     .bad
+        cmp     dword [fixture_copies],3
+        jne     .bad
+
+        ; HPD drops between desktop polls. Stop, forget the old queue,
+        ; reprobe and restart at byte zero. F7 off must stay off.
+        mov     ebp,40
+        mov     dword [r14+0xc4000],0
+        call    fixture_dp_write
+        cmp     eax,APP_ENOENT
+        jne     .bad
+        cmp     byte [r14+0x100],0
+        jne     .bad
+        cmp     qword [hda_owner],0
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        mov     dword [r14+0xc4000],1 shl 21
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        neg     dword [fixture_sample]
+        call    fixture_dp_write
+        cmp     eax,4
+        jne     .bad
+        mov     eax,[fixture_sample]
+        cmp     [r14+0x2000],eax
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        call    fixture_dp_poll
+        call    fixture_dp_write
+        cmp     eax,APP_ENOENT
+        jne     .bad
+        cmp     byte [r14+0x100],0
+        jne     .bad
+
+        ; Only the Intel codec, no analog CAD. Exhaust both failure paths.
+        mov     ebp,41
+        mov     byte [hda_dp_only],0
+        mov     dword [hda_codec_mask],4
+        call    hda_select_codec
+        test    eax,eax
+        jnz     .bad
+        cmp     byte [hda_dp_state],DP_WAIT
+        jne     .bad
+        lea     rax,[fixture_empty]
+        mov     [fixture_data],rax
+        mov     ebx,DP_ROUTE_ATTEMPTS
+.empty:
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        dec     ebx
+        jnz     .empty
+        call    fixture_dp_write
+        cmp     eax,APP_ENOENT
+        jne     .bad
+        mov     ebp,42
+        mov     ecx,2
+        call    hda_dp_control
+        mov     ecx,1
+        call    hda_dp_control
+        lea     rax,[fixture_single]
+        mov     [fixture_data],rax
+        mov     byte [fixture_bad_format],1
+        mov     ebx,DP_ROUTE_ATTEMPTS
+.failed_readback:
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        dec     ebx
+        jnz     .failed_readback
+        call    pcm_pending
+        cmp     eax,FS_EIO
+        jne     .bad
+        call    fixture_dp_write
+        cmp     eax,FS_EIO
+        jne     .bad
+        cmp     dword [fixture_copies],4
+        jne     .bad
+
+        ; A fresh single-CAD sink can play. Suppressing audio presence
+        ; without dropping HPD must not reset the retry count indefinitely.
+        mov     ebp,43
+        mov     byte [fixture_bad_format],0
+        mov     byte [fixture_dp_fault],1
+        mov     dword [r14+0xc4000],0
+        call    fixture_dp_poll
+        mov     dword [r14+0xc4000],1 shl 21
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        call    fixture_dp_write
+        cmp     eax,FS_EBUSY               ; right still muted, preserve first sample
+        jne     .bad
+        cmp     dword [fixture_copies],4
+        jne     .bad
+        cmp     qword [hda_owner],0
+        jne     .bad
+        cmp     word [fixture_dp_gain],0x8582
+        jne     .bad
+        mov     byte [fixture_dp_fault],0
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        call    fixture_dp_write
+        cmp     eax,4
+        jne     .bad
+        cmp     byte [fixture_tag],48
+        jne     .bad
+        and     dword [r14+DP_AUD_PIN],not 4
+        call    fixture_dp_write
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        cmp     byte [r14+0x100],0
+        jne     .bad
+        cmp     qword [hda_owner],0
+        jne     .bad
+        mov     ebx,DP_ROUTE_ATTEMPTS-2    ; amp mismatch and presence loss
+.dropped:
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        and     dword [r14+DP_AUD_PIN],not 4
+        call    fixture_dp_poll
+        dec     ebx
+        jnz     .dropped
+        call    fixture_dp_write
+        cmp     eax,FS_EIO
+        jne     .bad
+        cmp     dword [fixture_copies],5
+        jne     .bad
+        cmp     dword [fixture_error],0
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        mov     eax,[rsp+32]
+        mov     [pcm_volume_level],eax
+        xor     eax,eax
+        mov     [hda_dp_only],al
+        mov     [hda_codec],eax
+        mov     [hda_codec_id],eax
+        mov     [hda_stream],rax
+        mov     [hda_write_pos],eax
+        mov     [r14+0x70040],eax
+        lea     rdi,[hda_dma]
+        mov     ecx,1+HDA_SLOTS
+        rep     stosq
+        add     rsp,40
+        clc
+        ret
+.bad:
+        add     rsp,40
+        stc
+        ret

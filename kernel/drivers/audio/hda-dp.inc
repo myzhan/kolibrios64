@@ -1,0 +1,917 @@
+; Coffee Lake SST. Optional analog mirror or sole PCM output. All access
+; is serialized with analog verbs on the desktop BSP.
+HDA_DP_CODEC = 0x8086280b
+DP_OFF = 0
+DP_WAIT = 1
+DP_SYNC = 2
+DP_ON = 3
+DP_NO_PCM = 4
+DP_NO_HDA = 5
+DP_AUD_PIN = 0x650c0
+DP_AUD_CFG = 0x65000
+DP_AUD_M = 0x28                       ; relative to this pipe's AUD_CFG
+DP_N_MODE = 0x300f0000                ; DP index, program enable, HDMI clock
+DP_N_FIELDS = DP_N_MODE or 0x0ff0fff0
+DP_M_FIELDS = 0x003fffff              ; index, program enable, 20-bit M
+DP_BLOCK_ATTEMPTS = 3
+DP_ROUTE_ATTEMPTS = 3
+DP_CHECK_TICKS = IRQ_TICK_HZ / 4
+
+; Start the same asynchronous scan as F7 once the firmware SST link
+; is stable. The poller owns subsequent retries, hotplug and retraining.
+hda_dp_autostart:
+        cmp     byte [hda_dp_auto],0
+        je      .out
+        cmp     byte [cfl_active],1
+        jne     .out
+        cmp     byte [cfl_phase],CFL_IDLE
+        jne     .out
+        cmp     byte [cfl_sink],7
+        jne     .out
+        cmp     word [cfl_link_config],0
+        je      .out
+        sub     rsp,40
+        call    hda_dp_display
+        jc      .done
+        mov     ecx,1
+        call    hda_dp_control
+.done:
+        add     rsp,40
+.out:
+        ret
+
+hda_dp_control:
+        test    rcx,rcx
+        jz      .query
+        cmp     rcx,2
+        je      .off
+        cmp     rcx,1
+        jne     .invalid
+        mov     byte [hda_dp_auto],0
+        cmp     byte [hda_dp_state],DP_OFF
+        jne     .query
+        cmp     byte [cfl_active],1
+        jne     .invalid
+        sub     rsp,40
+        call    pcm_prepare
+        add     rsp,40
+        cmp     byte [hda_dp_state],DP_OFF   ; first probe may have armed DP
+        jne     .query
+        mov     byte [hda_dp_state],DP_NO_HDA
+        cmp     byte [pcm_backend],PCM_HDA
+        jne     .query
+        call    hda_dp_supported
+        jc      .query
+        sub     rsp,40
+        call    hda_dp_start
+        add     rsp,40
+.query:
+        movzx   eax,byte [hda_dp_state]
+        ret
+.off:
+        mov     byte [hda_dp_auto],0
+        sub     rsp,40
+        call    hda_dp_release
+        add     rsp,40
+        mov     byte [hda_dp_port],0
+        mov     byte [hda_dp_state],DP_OFF
+        xor     eax,eax
+        ret
+.invalid:
+        mov     eax,APP_EINVAL
+        ret
+
+hda_dp_supported:
+        cmp     dword [hda_controller_bdf],0x8000fb00  ; 00:1f.3
+        jne     hda_dp_display.bad
+        mov     eax,[hda_controller_id]
+        call    hda_is_cnp
+        jne     hda_dp_display.bad
+hda_dp_display:
+        cmp     byte [cfl_active],1
+        jne     .bad
+        cmp     qword [cfl_regs],0
+        je      .bad
+        cmp     qword [cfl_pipe_base],0
+        je      .bad
+        movzx   eax,byte [cfl_port]
+        dec     eax
+        cmp     eax,2
+        ja      .bad
+        cmp     byte [cfl_pipe],2
+        ja      .bad
+        clc
+        ret
+.bad:
+        stc
+        ret
+
+hda_dp_start:
+        mov     qword [hda_dp_next],0
+; Forget the old sink, including a partially read extension and any
+; exhausted retry budget. Only external ports B..D (1..3) are eligible.
+hda_dp_restart:
+        mov     al,[cfl_port]
+        mov     [hda_dp_port],al
+        mov     al,[cfl_pipe]
+        mov     [hda_dp_pipe],al
+        mov     byte [hda_dp_attempt],0
+hda_dp_rescan:
+        mov     byte [hda_dp_block_no],0
+        mov     byte [hda_dp_block_tries],0
+        mov     byte [hda_dp_state],DP_WAIT
+        ret
+
+; Check live HPD even between desktop polls. R14 = display registers,
+; EDX = frame number on success. On CF, distinguish a changed link from
+; failed audio enable readback on the same sink (bounded retry budget).
+hda_dp_link:
+        ; HPD and Maud/Naud can survive a lost codec binding. Share one
+        ; deadline between desktop polls and DP-only PENDING / WRITE.
+        cmp     byte [hda_dp_state],DP_ON
+        jne     hda_dp_link_status
+        mov     rax,[irq_tick_count]
+        cmp     rax,[hda_dp_ticks]
+        jb      hda_dp_link_status
+        sub     rsp,40
+        call    hda_dp_link_status
+        lea     rsp,[rsp+40]
+        jc      .return
+        app_enter
+        call    hda_dp_begin
+        mov     eax,[hda_dp_address]
+        mov     [hda_codec],eax
+        call    hda_dp_verify
+        setc    bl
+        call    hda_dp_end
+        call    hda_dp_schedule_check
+        mov     al,bl
+        app_leave
+        test    al,al
+        jnz     hda_dp_link_status.fault
+        jmp     hda_dp_link_status         ; HPD may fall during the verbs
+.return:
+        ret
+
+hda_dp_schedule_check:
+        mov     rax,[irq_tick_count]
+        add     rax,DP_CHECK_TICKS
+        mov     [hda_dp_ticks],rax
+        ret
+
+hda_dp_link_status:
+        call    hda_dp_display
+        jc      .lost
+        call    cfl_frame
+        test    eax,eax
+        jz      .lost
+        mov     r9d,edx
+        mov     r14,[cfl_regs]
+        cmp     byte [cfl_phase],CFL_IDLE
+        jne     .lost
+        cmp     byte [cfl_sink],7
+        jne     .lost
+        cmp     word [cfl_link_config],0
+        je      .lost
+        call    cfl_connected
+        test    eax,eax
+        jz      .lost
+        mov     al,[cfl_port]
+        cmp     al,[hda_dp_port]
+        jne     .lost
+        mov     al,[cfl_pipe]
+        cmp     al,[hda_dp_pipe]
+        jne     .lost
+        cmp     byte [hda_dp_owned],0
+        je      .valid
+        movzx   ecx,al
+        shl     ecx,2
+        add     ecx,2
+        mov     eax,[r14+DP_AUD_PIN]
+        cmp     eax,-1
+        je      .fault
+        bt      eax,ecx
+        jnc     .fault
+        ; Presence alone doesn't prove that the programmed clock survived
+        ; codec power-up, or that it is still usable between desktop polls.
+        mov     r10d,[hda_dp_n_mask]
+        test    r10d,r10d
+        jz      .valid
+        movzx   ecx,byte [hda_dp_pipe]
+        shl     ecx,8
+        lea     rcx,[r14+rcx+DP_AUD_CFG]
+        mov     eax,[rcx]
+        and     eax,r10d
+        cmp     eax,[hda_dp_n_target]
+        jne     .fault
+        mov     eax,[rcx+DP_AUD_M]
+        and     eax,DP_M_FIELDS
+        cmp     eax,[hda_dp_m_target]
+        jne     .fault
+.valid:
+        mov     edx,r9d
+        clc
+        ret
+.lost:
+        mov     eax,APP_ENOENT
+        stc
+        ret
+.fault:
+        mov     eax,FS_EIO
+        stc
+        ret
+
+; Both PENDING (before the mixer renders) and WRITE (direct clients)
+; must backpressure the caller without accepting data or starting DMA.
+hda_dp_ready:
+        cmp     byte [hda_dp_state],DP_OFF
+        je      .missing
+        push    r14
+        sub     rsp,32
+        call    hda_dp_link
+        jnc     .live
+        cmp     eax,FS_EIO
+        jne     .lost
+        call    hda_dp_error
+        jmp     .live
+.lost:
+        call    hda_dp_release
+        call    hda_dp_restart
+        add     rsp,32
+        pop     r14
+.missing:
+        mov     eax,APP_ENOENT
+        ret
+.live:
+        add     rsp,32
+        pop     r14
+        xor     eax,eax
+        cmp     byte [hda_dp_state],DP_ON
+        je      .out
+        mov     eax,FS_EBUSY
+        cmp     byte [hda_dp_attempt],DP_ROUTE_ATTEMPTS
+        jb      .out
+        cmp     byte [hda_dp_state],DP_NO_PCM
+        je      .missing
+        mov     eax,FS_EIO
+.out:
+        ret
+
+; Wait for an actual scanout frame after asserting audio presence. Never
+; block the desktop waiting for a vblank, or issue verbs during retraining.
+hda_dp_poll:
+        cmp     byte [hda_dp_port],0       ; disabled or unsupported controller
+        je      .return
+        mov     rax,[irq_tick_count]
+        cmp     [hda_dp_next],rax
+        ja      .return
+        inc     rax
+        mov     [hda_dp_next],rax
+        app_enter
+        call    hda_dp_link
+        jc      .lost
+        cmp     byte [hda_dp_state],DP_WAIT
+        je      .probe
+        cmp     byte [hda_dp_state],DP_ON
+        je      .out
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .retry
+        cmp     edx,[hda_dp_frame]
+        jne     .configure
+        mov     rax,[irq_tick_count]
+        cmp     rax,[hda_dp_ticks]
+        jb      .out
+        jmp     .error
+.retry:
+        cmp     byte [hda_dp_attempt],DP_ROUTE_ATTEMPTS
+        jae     .out
+        mov     rax,[irq_tick_count]
+        cmp     rax,[hda_dp_ticks]
+        jb      .out
+        call    hda_dp_rescan
+.probe:
+        call    hda_dp_edid_pcm
+        test    eax,eax
+        js      .out
+        jz      .no_pcm
+        call    hda_dp_link                 ; AUX may outlast the active link
+        jc      .lost
+        movzx   ecx,byte [hda_dp_pipe]
+        shl     ecx,2
+        add     ecx,2
+        cmp     dword [r14+DP_AUD_PIN],-1
+        je      .error
+        bts     dword [r14+DP_AUD_PIN],ecx
+        mov     byte [hda_dp_owned],1
+        mov     eax,[r14+DP_AUD_PIN]
+        cmp     eax,-1
+        je      .error
+        bt      eax,ecx
+        jnc     .error
+        ; A frame during the EDID transfer cannot satisfy the wait.
+        ; Sample only after the presence write has reached the display.
+        call    cfl_frame
+        test    eax,eax
+        jz      .lost
+        mov     [hda_dp_frame],edx
+        mov     rax,[irq_tick_count]
+        add     rax,IRQ_TICK_HZ
+        mov     [hda_dp_ticks],rax
+        mov     byte [hda_dp_state],DP_SYNC
+        jmp     .out
+.configure:
+        cmp     dword [r14+DP_AUD_PIN],-1
+        je      .error
+        movzx   ecx,byte [hda_dp_pipe]
+        mov     eax,ecx
+        shl     eax,8
+        shl     ecx,2
+        btr     dword [r14+DP_AUD_PIN],ecx    ; software EDID, no hardware ELD
+        lea     rsi,[r14+rax+DP_AUD_CFG]
+        call    hda_dp_clock
+        jc      .error
+        call    hda_dp_link                 ; flush and verify before any verb
+        jc      .lost
+        call    hda_dp_attach
+        test    eax,eax
+        jz      .error
+        call    hda_dp_link                 ; HPD can fall during power-up
+        jc      .lost
+        call    hda_dp_schedule_check
+        mov     byte [hda_dp_state],DP_ON
+        jmp     .out
+.lost:
+        cmp     eax,FS_EIO
+        je      .error
+        call    hda_dp_release
+        call    hda_dp_restart
+        jmp     .out
+.no_pcm:
+        mov     byte [hda_dp_state],DP_NO_PCM
+        call    hda_dp_backoff
+        jmp     .out
+.error:
+        call    hda_dp_error
+.out:
+        app_leave
+.return:
+        ret
+
+hda_dp_error:
+        sub     rsp,40
+        call    hda_dp_release
+        add     rsp,40
+        mov     byte [hda_dp_state],DP_NO_HDA
+hda_dp_backoff:
+        inc     byte [hda_dp_attempt]
+        mov     rax,[irq_tick_count]
+        add     rax,IRQ_TICK_HZ
+        mov     [hda_dp_ticks],rax
+        ret
+
+; RSI = pipe AUD_CFG. Linux i915 dp_aud_n_m at 48 kHz:
+; link_Hz * Maud / Naud = 512 * 48000. Keep automatic mode for
+; other firmware clocks, leaving the unused split N value untouched.
+hda_dp_clock:
+        mov     eax,[rsi]
+        cmp     eax,-1
+        je      .bad
+        mov     edx,[rsi+DP_AUD_M]
+        cmp     edx,-1
+        je      .bad
+        mov     [hda_dp_n_old],eax
+        mov     [hda_dp_m_old],edx
+        mov     ecx,[cfl_clock]
+        mov     r8d,3375
+        cmp     ecx,162000
+        je      .fixed
+        mov     r8d,5625
+        cmp     ecx,270000
+        je      .fixed
+        mov     r8d,11250
+        cmp     ecx,540000
+        je      .fixed
+        mov     ecx,DP_N_MODE
+        mov     r8d,1 shl 29
+        xor     r9d,r9d
+        jmp     .apply
+.fixed:
+        mov     ecx,DP_N_FIELDS
+        mov     r9d,r8d
+        and     r8d,0xfff
+        shl     r8d,4                      ; N[11:0] in bits 15:4
+        shr     r9d,12
+        shl     r9d,20                     ; N[19:12] in bits 27:20
+        or      r8d,r9d
+        or      r8d,3 shl 28
+        mov     r9d,(3 shl 20) or 512
+.apply:
+        mov     [hda_dp_n_mask],ecx
+        mov     [hda_dp_n_target],r8d
+        mov     [hda_dp_m_target],r9d
+        not     ecx
+        and     eax,ecx
+        or      eax,r8d
+        mov     [rsi],eax
+        and     edx,not DP_M_FIELDS
+        or      edx,r9d
+        mov     [rsi+DP_AUD_M],edx
+        clc
+        ret
+.bad:
+        stc
+        ret
+
+; Like drm_do_probe_ddc_edid, omit the segment write for blocks 0 and 1.
+; Each new transaction (including a retry) selects its own segment. MOT
+; spans the segment, offset and all but the last 16-byte read.
+hda_dp_block:
+        app_enter
+        lea     rdi,[hda_dp_edid]
+        movzx   edx,byte [hda_dp_block_no]
+        shr     edx,1
+        jz      .offset
+        mov     eax,0x40003000
+        call    cfl_aux_write
+        test    eax,eax
+        jnz     .abort
+.offset:
+        movzx   edx,byte [hda_dp_block_no]
+        and     edx,1
+        shl     edx,7
+        mov     eax,0x40005000
+        call    cfl_aux_write
+        test    eax,eax
+        jnz     .abort
+        mov     ebx,8
+.next:
+        mov     eax,0x5000500f
+        cmp     ebx,1
+        jne     .read
+        mov     eax,0x1000500f
+.read:
+        call    cfl_aux_read
+        cmp     eax,-1
+        je      .abort
+        mov     [rdi],eax
+        mov     ecx,8
+.copy:
+        mov     edx,[rsi+rcx]
+        bswap   edx
+        mov     [rdi+rcx-5],edx
+        add     ecx,4
+        cmp     ecx,20
+        jb      .copy
+        mov     eax,[rsi+20]
+        shr     eax,24
+        mov     [rdi+15],al
+        add     rdi,16
+        dec     ebx
+        jnz     .next
+        xor     eax,eax
+        mov     ecx,128
+.sum:
+        add     al,[rdi+rcx-129]
+        loop    .sum
+        jmp     .out
+.abort:
+        mov     eax,0x10005000             ; release the I2C bus
+        call    cfl_aux_read
+        mov     eax,-1
+.out:
+        app_leave
+        ret
+
+; One 128-byte transfer per desktop tick, even for 255 extensions. EAX
+; is -1 while scanning, 0 without usable PCM, 1 on a validated match.
+hda_dp_edid_pcm:
+        app_enter
+        movzx   esi,byte [hda_dp_port]
+        shl     esi,8
+        lea     rsi,[r14+rsi+CFL_AUX]
+        call    hda_dp_block
+        test    eax,eax
+        jnz     .retry
+        lea     rdi,[hda_dp_edid]
+        cmp     byte [hda_dp_block_no],0
+        jne     .extension
+        mov     rax,0x00ffffffffffff00
+        cmp     [rdi],rax
+        jne     .retry
+        cmp     byte [rdi+18],1
+        jne     .retry
+        mov     al,[rdi+126]
+        mov     [hda_dp_last_block],al
+        jmp     .advance
+.extension:
+        cmp     byte [rdi],0
+        je      .retry
+        call    hda_dp_extension_pcm
+        test    eax,eax
+        jnz     .done
+.advance:
+        mov     al,[hda_dp_block_no]
+        cmp     al,[hda_dp_last_block]
+        jae     .none
+        inc     byte [hda_dp_block_no]
+        mov     byte [hda_dp_block_tries],0
+.pending:
+        mov     eax,-1
+        jmp     .done
+.retry:
+        inc     byte [hda_dp_block_tries]
+        cmp     byte [hda_dp_block_tries],DP_BLOCK_ATTEMPTS
+        jb      .pending
+        cmp     byte [hda_dp_block_no],0
+        jne     .advance                   ; a bad extension needn't hide later CTA
+.none:
+        xor     eax,eax
+.done:
+        app_leave
+        ret
+
+; RDI = checksummed EDID extension. As in DRM's CTA iterator, a DisplayID
+; CTA block contains just the collection, without a Basic Audio flag.
+; R8D accumulates matches until the entire extension has been validated.
+hda_dp_extension_pcm:
+        app_enter
+        xor     r8d,r8d
+        xor     r9d,r9d                    ; no enclosing DisplayID section
+        cmp     byte [rdi],0x70
+        je      .displayid
+        cmp     byte [rdi],2
+        jne     .bad
+        cmp     byte [rdi+1],3
+        jb      .bad
+        movzx   r8d,byte [rdi+3]
+        and     r8d,0x40
+        movzx   ebp,byte [rdi+2]
+        test    ebp,ebp
+        jz      .result
+        cmp     ebp,4
+        jb      .bad
+        cmp     ebp,127
+        ja      .bad
+        mov     ebx,4
+        jmp     .next
+.displayid:
+        mov     al,[rdi+1]
+        and     al,0xf0
+        cmp     al,0x10
+        je      .section
+        cmp     al,0x20
+        jne     .bad
+.section:
+        movzx   r9d,byte [rdi+2]
+        add     r9d,5                      ; inner checksum, before EDID byte 127
+        cmp     r9d,126
+        ja      .bad
+        mov     ecx,r9d
+        xor     eax,eax
+.sum:
+        add     al,[rdi+rcx]               ; exclude extension tag and padding
+        loop    .sum
+        test    al,al
+        jnz     .bad
+        mov     ebx,5
+.block:
+        cmp     ebx,r9d
+        je      .result
+        lea     eax,[rbx+3]                ; tag, revision, payload length
+        cmp     eax,r9d
+        ja      .bad
+        movzx   ebp,byte [rdi+rbx+2]
+        add     ebp,eax
+        cmp     ebp,r9d
+        ja      .bad
+        cmp     byte [rdi+rbx],0x81
+        mov     ebx,eax
+        je      .next
+        mov     ebx,ebp
+        jmp     .block
+; Shared CTA collection in [EBX, EBP). Never borrow bytes from the
+; following DisplayID block, even if a matching SAD was already found.
+.next:
+        cmp     ebx,ebp
+        jae     .end_collection
+        movzx   eax,byte [rdi+rbx]
+        inc     ebx
+        mov     ecx,eax
+        and     ecx,31
+        lea     edx,[rbx+rcx]
+        cmp     edx,ebp
+        ja      .bad
+        and     eax,0xe0
+        cmp     eax,0x20
+        jne     .skip
+        test    ecx,ecx
+        jz      .bad
+.sad:
+        cmp     ecx,3
+        jb      .bad
+        mov     al,[rdi+rbx]
+        sub     al,9                       ; LPCM, at least two channels
+        cmp     al,6
+        ja      .more
+        mov     ax,[rdi+rbx+1]
+        and     ax,0xf984                  ; reserved bits clear, 16 bit, 48 kHz
+        cmp     ax,0x0104
+        jne     .more
+        mov     r8d,1
+.more:
+        add     ebx,3
+        sub     ecx,3
+        jnz     .sad
+.skip:
+        mov     ebx,edx
+        jmp     .next
+.end_collection:
+        test    r9d,r9d
+        jnz     .block
+.result:
+        test    r8d,r8d
+        setnz   al
+        movzx   eax,al
+        jmp     .done
+.bad:
+        xor     eax,eax
+.done:
+        app_leave
+        ret
+
+hda_dp_begin:
+        mov     eax,[hda_codec]
+        mov     [hda_dp_saved],eax
+        mov     byte [hda_dp_busy],1
+        mov     r14,HDA_MMIO
+        ret
+hda_dp_end:
+        mov     ecx,[hda_dp_saved]
+        mov     [hda_codec],ecx
+        mov     byte [hda_dp_busy],0
+        ret
+
+; Check the KBL display codec and the actual short connection list. Port
+; B/C/D uses NID 5/6/7. Select the converter matching the SST pipe.
+hda_dp_attach:
+        app_enter
+        call    hda_dp_begin
+        mov     byte [hda_dp_power],0
+        mov     ebp,[hda_codec_mask]
+        mov     ecx,[hda_dp_saved]
+        cmp     byte [hda_dp_only],0
+        je      .mirror
+        mov     eax,1
+        shl     eax,cl
+        and     ebp,eax                    ; revalidate only the selected CAD
+        jmp     .scan
+.mirror:
+        btr     ebp,ecx
+.scan:
+        bsf     eax,ebp
+        jz      .bad
+        btr     ebp,eax
+        mov     [hda_codec],eax
+        xor     ecx,ecx
+        mov     edx,HDA_GET_PARAMETER
+        call    hda_verb
+        jc      .scan
+        cmp     eax,HDA_DP_CODEC
+        jne     .scan
+        mov     eax,[hda_codec]
+        mov     [hda_dp_address],eax
+        ; Intel haswell_set_power_state enables all pins/converters
+        ; and DP 1.2 before requesting AFG D0. Own the vendor snapshot
+        ; even if the first power verb fails.
+        mov     byte [hda_dp_owned],2
+        call    hda_dp_vendor
+        jc      .bad
+        mov     ecx,1
+        xor     edx,edx
+        lea     r8,[hda_dp_power]
+        call    hda_power_output
+        jc      .bad
+        call    hda_dp_vendor_awake
+        jc      .bad
+        movzx   ebx,byte [hda_dp_port]
+        add     ebx,4
+        mov     [hda_dp_pin],ebx
+        mov     ecx,ebx
+        mov     edx,HDA_GET_PARAMETER+9
+        call    hda_verb
+        jc      .bad
+        mov     ebp,eax
+        mov     r12d,eax
+        and     eax,0xf00200
+        cmp     eax,0x400200
+        jne     .bad
+        mov     ecx,ebx
+        mov     edx,HDA_GET_PARAMETER+12
+        call    hda_verb
+        jc      .bad
+        cmp     eax,-1
+        je      .bad
+        and     eax,0x1000010
+        cmp     eax,0x1000010              ; DP and output
+        jne     .bad
+        call    .wake
+        jc      .bad
+        call    hda_dp_sst_device
+        jc      .bad
+        mov     ebx,[hda_dp_pin]
+        mov     ecx,ebx
+        mov     edx,HDA_GET_PARAMETER+14
+        call    hda_verb
+        jc      .bad
+        movzx   esi,al
+        test    esi,esi
+        jz      .bad
+        cmp     esi,4
+        ja      .bad
+        mov     ecx,ebx
+        mov     edx,HDA_GET_CONNECTION
+        call    hda_verb
+        jc      .bad
+        movzx   ebx,byte [hda_dp_pipe]
+        add     ebx,2
+        mov     [hda_dp_cvt],ebx
+        xor     edi,edi
+.find:
+        cmp     edi,esi
+        jae     .bad
+        cmp     al,bl
+        je      .found
+        shr     eax,8
+        inc     edi
+        jmp     .find
+.found:
+        mov     ecx,ebx
+        mov     edx,HDA_GET_PARAMETER+9
+        call    hda_verb
+        jc      .bad
+        mov     ebp,eax
+        and     eax,0xf00201
+        cmp     eax,0x201
+        jne     .bad
+        mov     ecx,1
+        test    ebp,0x10
+        cmovnz  ecx,ebx
+        mov     r13d,ecx
+        mov     edx,HDA_GET_PARAMETER+11    ; AC_PAR_STREAM, PCM
+        call    hda_verb
+        jc      .bad
+        cmp     eax,-1
+        je      .bad
+        test    al,1
+        jz      .bad
+        mov     ecx,r13d
+        mov     edx,HDA_GET_PARAMETER+10
+        call    hda_verb
+        jc      .bad
+        cmp     eax,-1
+        je      .bad
+        and     eax,0x20040
+        cmp     eax,0x20040
+        jne     .bad
+        call    .wake
+        jc      .bad
+        call    hda_dp_snapshot
+        jc      .bad
+        test    r12d,4                      ; Intel pin output amp
+        jz      .stream
+        mov     ebx,[hda_dp_pin]
+        mov     ebp,r12d
+        mov     ecx,1                       ; AFG unless the pin overrides it
+        test    ebp,8
+        cmovnz  ecx,ebx
+        mov     edx,HDA_GET_PARAMETER+0x12
+        call    hda_verb
+        jc      .bad
+        cmp     eax,-1
+        je      .bad
+        and     eax,0x7f7f
+        cmp     al,ah                       ; 0 dB must be a supported step
+        ja      .bad
+        mov     ah,al
+        mov     r13d,eax
+        mov     edx,HDA_GET_AMP+0x8000
+        call    hda_input_read_amp
+        jc      .bad
+        cmp     ax,r13w
+        je      .stream
+        ; A timed-out SET may still have reached the codec. Keep this
+        ; snapshot separate from both analog jack and capture state.
+        mov     [hda_dp_amp_saved],ax
+        mov     byte [hda_dp_amp_channels],1
+        mov     edx,HDA_SET_AMP+0xa000
+        test    ebp,1
+        jz      .set_amp
+        inc     byte [hda_dp_amp_channels]
+        or      edx,0x1000
+.set_amp:
+        mov     dl,r13b
+        mov     ecx,ebx
+        call    hda_verb
+        jc      .bad
+.stream:
+        call    hda_dp_program
+        jc      .bad
+        test    r12d,4
+        jz      .ready
+        mov     ebx,[hda_dp_pin]
+        mov     ebp,r12d
+        mov     edx,HDA_GET_AMP+0x8000
+        call    hda_input_read_amp
+        jc      .bad
+        cmp     ax,r13w                     ; both channels, including mute
+        jne     .bad
+.ready:
+        mov     eax,1
+        jmp     .done
+.bad:
+        xor     eax,eax
+.done:
+        call    hda_dp_end
+        app_leave
+        ret
+.wake:
+        test    ebp,0x400
+        jz      .awake
+        mov     ecx,ebx
+        xor     edx,edx
+        lea     r8,[hda_dp_power]
+        jmp     hda_power_output
+.awake:
+        clc
+        ret
+
+; A failed verb must not prevent best-effort cleanup of the other node.
+hda_dp_release:
+        cmp     byte [hda_dp_only],0
+        je      .route
+        cmp     qword [hda_owner],0
+        je      .route
+        mov     rdx,[hda_stream]
+        mov     byte [rdx],0
+        mov     qword [hda_owner],0
+.route:
+        cmp     byte [hda_dp_owned],0
+        je      .return
+        app_enter
+        cmp     byte [hda_dp_owned],2
+        jne     .pin
+        call    hda_dp_begin
+        mov     eax,[hda_dp_address]
+        mov     [hda_codec],eax
+        call    hda_dp_restore
+        lea     rcx,[hda_dp_power]
+        call    hda_power_restore
+        call    hda_dp_end
+.pin:
+        mov     byte [hda_dp_owned],0
+        call    hda_dp_display
+        jc      .out
+        call    cfl_frame
+        test    eax,eax
+        jz      .out
+        movzx   ecx,byte [hda_dp_pipe]
+        shl     ecx,2
+        mov     r14,[cfl_regs]
+        cmp     dword [r14+DP_AUD_PIN],-1
+        je      .out
+        mov     eax,5
+        shl     eax,cl
+        not     eax
+        and     [r14+DP_AUD_PIN],eax
+        ; Restore only the fields owned on the old pipe. A missing
+        ; register needn't prevent restoration of its accessible peer.
+        mov     edx,[hda_dp_n_mask]
+        test    edx,edx
+        jz      .out
+        shl     ecx,6                       ; pipe * 4 -> pipe * 256
+        lea     rsi,[r14+rcx+DP_AUD_CFG]
+        mov     eax,[rsi+DP_AUD_M]
+        cmp     eax,-1
+        je      .restore_n
+        mov     ecx,[hda_dp_m_old]
+        and     ecx,DP_M_FIELDS
+        and     eax,not DP_M_FIELDS
+        or      eax,ecx
+        mov     [rsi+DP_AUD_M],eax
+.restore_n:
+        mov     eax,[rsi]
+        cmp     eax,-1
+        je      .out
+        mov     ecx,[hda_dp_n_old]
+        and     ecx,edx
+        not     edx
+        and     eax,edx
+        or      eax,ecx
+        mov     [rsi],eax
+.out:
+        mov     dword [hda_dp_n_mask],0
+        app_leave
+.return:
+        ret
+
+include 'hda-dp-route.inc'

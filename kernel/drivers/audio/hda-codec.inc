@@ -1,6 +1,10 @@
 ; Codec discovery and routing. Only one solicited verb is outstanding.
 HDA_GET_PARAMETER = 0f0000h
 HDA_GET_CONNECTION = 0f0200h
+HDA_GET_SELECT = 0f0100h
+HDA_GET_FORMAT = 0a0000h
+HDA_GET_CONV = 0f0600h
+HDA_GET_PIN_CONTROL = 0f0700h
 HDA_GET_PIN_SENSE = 0f0900h
 HDA_GET_PIN_DEFAULT = 0f1c00h
 HDA_SET_CONNECTION = 070100h
@@ -10,14 +14,21 @@ HDA_SET_PIN = 070700h
 HDA_SET_PIN_SENSE = 070900h
 HDA_GET_EAPD = 0f0c00h
 HDA_SET_EAPD = 070c00h
+HDA_PINCAP_EAPD = 1 shl 16
+HDA_EAPD_ENABLE = 2
+HDA_EAPD_MASK = 7                  ; balanced, external amp, L/R swap
 HDA_SET_FORMAT = 020000h
 HDA_SET_AMP = 030000h
 HDA_ROUTE_LIMIT = 16
 HDA_JACK_LINE_OUT = 0
 HDA_JACK_SPEAKER = 1
 HDA_JACK_HP_OUT = 2
-HDA_JACK_ANY = -1
+HDA_JACK_OTHER = 15
+HDA_FIXED_SPEAKER = 100h + HDA_JACK_SPEAKER
 HDA_JACK_INTERVAL = 2400000        ; 100 ms at the controller's 24 MHz WALLCLK
+HDA_JACK_CONFIRM = HDA_JACK_INTERVAL / 4
+HDA_JACK_WATCHDOG = HDA_JACK_INTERVAL * 10
+HDA_SENSE_RECHECKS = 3
 
 include 'hda-power.inc'
 include 'hda-rirb.inc'
@@ -205,8 +216,30 @@ hda_single_command:
         stc
         ret
 
+; The probe and each jack switch have separate pin logs. The probe
+; appends route records after the header. Each widget can bind a DAC
+; or select a connection, then change an output and an input amp.
+HDA_OUTPUT_PINS = 3
+HDA_OUTPUT_POWER_NODES = 1 + HDA_OUTPUT_PINS * HDA_ROUTE_LIMIT
+HDA_OUTPUT_RECORDS = HDA_OUTPUT_PINS * HDA_ROUTE_LIMIT * 3
+OUT_COUNT = 1
+PIN_NID = 0
+PIN_OLD = 1
+PIN_EAPD = 2
+OUT_HEADER = 4 + HDA_OUTPUT_PINS * 4
+OUT_SELECT = 1
+OUT_AMP = 8
+OUT_OLD_GAIN = 2                       ; left and right gain/mute bytes
+OUT_AMP_SET = 4                        ; direction, channels and index
+OUT_AMP_GET = 6                        ; direction and index
+
 hda_codec_setup:
         app_enter
+        ; The 16-level route walk already uses much of the syscall stack.
+        ; Reset the log for each candidate, alongside the single codec state.
+        lea     r15,[hda_output_undo]
+        mov     qword [r15],0
+        mov     byte [hda_output_power],0
         xor     ecx,ecx
         mov     edx,HDA_GET_PARAMETER+4
         call    hda_verb
@@ -219,6 +252,9 @@ hda_codec_setup:
         mov     edx,HDA_GET_PARAMETER    ; vendor and device
         call    hda_verb
         jc      .io
+        mov     [hda_codec_id],eax       ; published only after successful probe
+        cmp     eax,HDA_DP_CODEC
+        je      .out                     ; remember CAD, keep looking for analog
         shr     eax,16
         mov     ebp,eax
 .group:
@@ -235,7 +271,8 @@ hda_codec_setup:
         jne     .power
         mov     edx,10000
 .power:
-        call    hda_power_d0
+        lea     r8,[hda_output_power]
+        call    hda_power_output
         jc      .next_group
         mov     ecx,ebx
         mov     edx,HDA_GET_PARAMETER+4
@@ -250,22 +287,44 @@ hda_codec_setup:
         mov     ecx,128*2/8
         rep stosq
         lea     rdi,[hda_mute_gain]
-        mov     ecx,128/8
+        mov     ecx,128*2/8
         rep stosq
+        mov     qword [hda_pin_muted],rax
+        mov     qword [hda_pin_muted+8],rax
         mov     byte [hda_mute_retries],0
         mov     al,byte [pcm_volume_mute]
         mov     [hda_mute_target],al
         xor     eax,eax
         mov     [hda_jack_ctl],eax
-        mov     [hda_jack_trigger],al
-        mov     byte [hda_jack_active],0
+        mov     [hda_line_pin],eax
+        mov     [hda_line_detect],al
+        mov     [hda_jack_active],al
+        mov     [hda_jack_candidate],al
+        mov     [hda_sense_nid],al
+        mov     [hda_jack_retry],al
+        mov     [hda_jack_unsol],al
         ; intel_hda/hda_generic.inc parse_output: prefer a routable line
         ; output even when a built-in speaker has a lower node number.
         mov     ecx,HDA_JACK_LINE_OUT
         call    hda_find_output
         test    eax,eax
         js      .io
+        jz      .speaker
+        ; A rear line jack does not replace a built-in speaker. Keep
+        ; the original line-only policy for non-fixed speaker jacks.
+        mov     [hda_line_pin],eax
+        mov     eax,[hda_primary_ctl]
+        mov     [hda_line_ctl],eax
+        mov     ecx,HDA_FIXED_SPEAKER
+        call    hda_find_output
+        test    eax,eax
+        js      .io
         jnz     .primary
+        mov     eax,[hda_line_pin]
+        mov     dword [hda_line_pin],0
+        mov     byte [hda_line_detect],0
+        jmp     .primary
+.speaker:
         mov     ecx,HDA_JACK_SPEAKER
         call    hda_find_output
         test    eax,eax
@@ -281,29 +340,75 @@ hda_codec_setup:
         jnz     .configured
         ; Some firmware labels the only output "Other". Still require
         ; a physical, analog, output-capable pin and a working DAC route.
-        mov     ecx,HDA_JACK_ANY
+        mov     ecx,HDA_JACK_OTHER
         call    hda_find_output
         test    eax,eax
         js      .io
         jz      .next_group
         mov     [hda_speaker],eax
 .configured:
+        mov     byte [hda_output_power],0
         call    hda_jack_subscribe
         call    hda_jack_poll
         xor     eax,eax
         jmp     .out
 .next_group:
+        lea     rcx,[hda_output_power]
+        call    hda_power_restore
+        test    eax,eax
+        jnz     .out
         inc     ebx
         cmp     ebx,r12d
         jb      .group
 .io:
+        ; A later pin can fail after earlier amps were enabled. Shut down
+        ; in reverse order before another codec can receive the same tag.
+        ; Continue even if a cleanup verb times out.
+        movzx   r13d,byte [r15]
+.undo:
+        test    r13d,r13d
+        jz      .routes
+        lea     rdi,[r15+r13*4]
+        dec     r13d
+        movzx   ebx,byte [rdi+PIN_NID]
+        mov     esi,HDA_SET_PIN
+        mov     ebp,HDA_GET_PIN_CONTROL
+        call    hda_output_restore_control
+        movzx   edx,byte [rdi+PIN_EAPD]
+        cmp     dl,0ffh
+        je      .undo
+        mov     ecx,ebx
+        or      edx,HDA_SET_EAPD
+        call    hda_verb
+        jmp     .undo
+.routes:
+        call    hda_output_restore
+        ; Only reconnect a firmware output after undoing our DAC tags.
+        ; Zero snapshots were already restored by the shutdown pass.
+        movzx   r13d,byte [r15]
+.pins:
+        test    r13d,r13d
+        jz      .failed
+        lea     rdi,[r15+r13*4]
+        dec     r13d
+        cmp     byte [rdi+PIN_OLD],0
+        je      .pins
+        movzx   ebx,byte [rdi+PIN_NID]
+        call    hda_restore_pin
+        jmp     .pins
+.failed:
+        lea     rcx,[hda_output_power]
+        call    hda_power_restore
         mov     eax,FS_EIO
 .out:
         app_leave
         ret
 
-; ECX selects the default device type or HDA_JACK_ANY. Return the configured
-; pin, zero if absent, or a negative transport error.
+include 'hda-converter.inc'
+include 'hda-output.inc'
+
+; ECX selects the default device type or HDA_FIXED_SPEAKER. Return the configured
+; pin, zero if absent, or a negative error. R15 points to the setup undo log.
 hda_find_output:
         app_enter
         mov     r12d,ecx
@@ -320,6 +425,8 @@ hda_find_output:
         mov     edx,HDA_GET_PIN_DEFAULT
         call    hda_verb
         jc      .io
+        cmp     eax,-1                  ; not a physical "Other" output
+        je      .next_pin
         mov     r13d,eax
         mov     esi,eax
         shr     eax,30
@@ -327,15 +434,20 @@ hda_find_output:
         je      .next_pin
         shr     esi,20
         and     esi,15
-        cmp     r12d,HDA_JACK_ANY
-        je      .capabilities
-        cmp     esi,r12d
+        cmp     r12d,HDA_FIXED_SPEAKER
+        jne     .type
+        cmp     eax,2                   ; fixed function
+        jne     .next_pin
+.type:
+        cmp     sil,r12b
         jne     .next_pin
 .capabilities:
         mov     ecx,ebp
         mov     edx,HDA_GET_PARAMETER+0ch
         call    hda_verb
         jc      .io
+        cmp     eax,-1                  ; cannot infer output or EAPD support
+        je      .io
         test    eax,10h
         jz      .next_pin
         mov     edi,eax
@@ -354,9 +466,14 @@ hda_find_output:
         or      dl,80h
 .set_pin:
         mov     ebx,edx
-        call    hda_verb
+        call    hda_save_pin
         jc      .io
-        test    edi,10000h
+        mov     r15,rax
+        mov     ecx,ebp
+        mov     edx,ebx
+        call    hda_write_output_pin
+        jc      .io
+        test    edi,HDA_PINCAP_EAPD
         jz      .ready
         mov     ecx,ebp
         ; hda_generic.inc set_eapd, preserving firmware BTL and LR_SWAP
@@ -364,25 +481,49 @@ hda_find_output:
         mov     edx,HDA_GET_EAPD
         call    hda_verb
         jc      .io
-        test    al,2
+        cmp     eax,-1
+        je      .io
+        test    al,HDA_EAPD_ENABLE
         jnz     .ready
-        and     eax,5
-        lea     edx,[rax+HDA_SET_EAPD+2]
+        and     eax,HDA_EAPD_MASK
+        mov     [r15+PIN_EAPD],al       ; even a timed-out SET may have latched
+        or      eax,HDA_EAPD_ENABLE
+        mov     esi,eax
+        lea     edx,[rax+HDA_SET_EAPD]
         mov     ecx,ebp
         call    hda_verb
         jc      .io
+        mov     ecx,ebp
+        mov     edx,HDA_GET_EAPD
+        call    hda_verb
+        jc      .io
+        cmp     eax,-1
+        je      .io
+        and     eax,HDA_EAPD_MASK
+        cmp     eax,esi
+        jne     .io
 .ready:
         cmp     r12d,HDA_JACK_HP_OUT
         je      .detect
         mov     [hda_primary_ctl],ebx
-        jmp     .found
+        cmp     r12d,HDA_JACK_LINE_OUT
+        jne     .found
 .detect:
+        mov     eax,r13d
+        shr     eax,30
+        cmp     eax,2                  ; no removable plug on a fixed pin
+        je      .found
         test    edi,4                  ; presence detection supported by the pin
         jz      .found
         test    r13d,100h              ; firmware says this jack lacks a detector
         jnz     .found
-        test    edi,2                  ; AC_PINCAP_TRIG_REQ
-        setnz   [hda_jack_trigger]
+        cmp     r12d,HDA_JACK_LINE_OUT
+        jne     .hp
+        mov     byte [hda_line_detect],1
+        mov     [hda_line_sense_caps],dil
+        jmp     .found
+.hp:
+        mov     [hda_jack_sense_caps],dil
         mov     [hda_jack_ctl],ebx
 .found:
         mov     eax,ebp
@@ -404,6 +545,8 @@ hda_find_output:
 hda_jack_tick:
         cmp     byte [pcm_backend],PCM_HDA
         jne     .done
+        cmp     byte [hda_dp_only],0
+        jne     .done
         push    r14
         mov     r14,HDA_MMIO
         call    hda_mute_tick
@@ -413,30 +556,50 @@ hda_jack_tick:
         ret
 
 hda_jack_service:
-        cmp     dword [hda_jack_ctl],0
-        je      .done
         cmp     dword [hda_speaker],0
         je      .done
+        cmp     dword [hda_jack_ctl],0
+        jne     .check
+        cmp     byte [hda_line_detect],0
+        je      .done
+.check:
         cmp     byte [hda_jack_unsol],0
-        je      .periodic
+        je      .timer
         xor     r8d,r8d
         call    hda_rirb_scan
+.timer:
+        ; Events may coalesce, but cannot shorten a confirmation or
+        ; restart an outstanding measurement on every desktop tick.
+        mov     edx,HDA_JACK_CONFIRM
+        cmp     byte [hda_sense_nid],0
+        jne     .periodic
+        cmp     byte [hda_jack_retry],0
+        jne     .retry
+        cmp     byte [hda_jack_candidate],0
+        jne     .periodic
+        mov     edx,HDA_JACK_INTERVAL
+        cmp     byte [hda_jack_unsol],0
+        je      .periodic
         cmp     byte [hda_jack_pending],0
         jne     hda_jack_poll
-        cmp     byte [hda_jack_retry],0
-        je      .done
+        cmp     byte [hda_line_detect],0
+        jne     .periodic
+        mov     edx,HDA_JACK_WATCHDOG   ; a latched tag can still lose an event
+        jmp     .periodic
+.retry:
+        mov     edx,HDA_JACK_INTERVAL
 .periodic:
         mov     eax,[r14+30h]
         sub     eax,[hda_jack_polled]
-        cmp     eax,HDA_JACK_INTERVAL
+        cmp     eax,edx
         jae     hda_jack_poll
 .done:
         ret
 
 ; intel_hda/hdaudio.asm set_master_vol, put_volume_mute. The PCM mixer
 ; scales new samples. Mute the output amplifiers too, including samples
-; already queued for DMA. One stereo verb per NID handles shared routes.
-; R14 = HDA MMIO. Retry a timeout at most twice, at 100 ms intervals.
+; already queued for DMA. Visit each shared output only once per pass.
+; R14 = HDA MMIO. Retry failed passes twice, at 100 ms intervals.
 hda_mute_tick:
         mov     al,byte [pcm_volume_mute]
         cmp     al,[hda_mute_target]
@@ -456,79 +619,343 @@ hda_mute_tick:
         mov     eax,[r14+30h]
         mov     [hda_mute_polled],eax
         dec     byte [hda_mute_retries]
+        xor     edi,edi
         mov     ebx,[hda_first_node]
 .next:
-        movzx   edx,byte [hda_mute_gain+rbx]
-        test    edx,edx
-        jz      .skip
-        cmp     byte [hda_mute_target],0
-        jne     .write
-        and     edx,7fh
-.write:
-        or      edx,HDA_SET_AMP+0b000h
-        mov     ecx,ebx
-        call    hda_verb
-        jc      .out
-.skip:
+        call    hda_output_mute
+        adc     edi,0                  ; still update downstream amps on failure
         inc     ebx
         cmp     ebx,[hda_end_node]
         jb      .next
+        test    edi,edi
+        jnz     .out
         mov     byte [hda_mute_retries],0
 .out:
         app_leave
 .done:
         ret
 
+; EBX = NID. Only endpoint pins receive a route mute. An acknowledged
+; stereo SET can leave one side muted or at the wrong gain. Verify both
+; bytes against the same target for jack changes and master volume.
+hda_mute_pin:
+        bts     [hda_pin_muted],rbx
+hda_output_mute:
+        movzx   edx,word [hda_mute_gain+rbx*2]
+        test    edx,edx
+        jz      .done                   ; CF clear, no mute-capable output amp
+        cmp     byte [hda_mute_target],0
+        jne     .write
+        bt      [hda_pin_muted],rbx
+        jc      .write
+        and     dl,7fh
+.write:
+        push    rbp
+        sub     rsp,48
+        mov     [rsp+32],dl
+        mov     [rsp+33],dl
+        mov     ebp,edx
+        shr     ebp,12                 ; SET_RIGHT becomes the stereo flag
+        or      edx,HDA_SET_AMP
+        mov     ecx,ebx
+        call    hda_verb
+        jc      .return
+        mov     edx,HDA_GET_AMP+8000h
+        call    hda_input_read_amp
+        jc      .return
+        xor     ax,[rsp+32]
+        neg     ax                     ; CF = at least one wrong gain or mute
+.return:
+        lea     rsp,[rsp+48]
+        pop     rbp
+.done:
+        ret
+
+; ECX NID, DL low pin capabilities. HDA 7.3.3.15 defines the low
+; 31 bits only on impedance-capable pins. After Execute, all ones in
+; that field may mean busy with either presence bit. Defer GET without
+; spinning in the desktop or restarting the measurement. While waiting
+; for line out, recheck HP presence first without a second Execute.
+hda_jack_sense:
+        sub     rsp,40
+        mov     [rsp+32],cl
+        and     dl,3                    ; AC_PINCAP_TRIG_REQ | AC_PINCAP_IMP_SENSE
+        mov     [rsp+33],dl
+        and     dl,2
+        cmp     byte [hda_sense_nid],0
+        je      .read
+        xor     edx,edx
+.read:
+        call    hda_pin_sense
+        jc      .invalid
+        cmp     byte [rsp+33],3
+        jne     .presence
+        mov     edx,eax
+        and     edx,7fffffffh
+        cmp     edx,7fffffffh
+        jne     .ready
+        mov     cl,[rsp+32]
+        cmp     byte [hda_sense_nid],0
+        jne     .again
+        mov     [hda_sense_nid],cl
+        mov     byte [hda_sense_left],HDA_SENSE_RECHECKS
+        jmp     .defer
+.again:
+        cmp     [hda_sense_nid],cl
+        jne     .invalid
+        dec     byte [hda_sense_left]
+        jnz     .defer
+.invalid:
+        mov     byte [hda_sense_nid],0
+        mov     byte [hda_jack_candidate],0
+.defer:
+        stc
+        jmp     .out
+.presence:
+        cmp     eax,-1
+        je      .invalid
+.ready:
+        mov     cl,[rsp+32]
+        cmp     [hda_sense_nid],cl
+        jne     .ok
+        mov     byte [hda_sense_nid],0
+.ok:
+        clc
+.out:
+        lea     rsp,[rsp+40]
+        ret
+
 hda_jack_poll:
-        cmp     dword [hda_jack_ctl],0
-        je      .done
         cmp     dword [hda_speaker],0
-        je      .done                   ; headphone-only codec
+        je      .done
+        cmp     dword [hda_jack_ctl],0
+        jne     .poll
+        cmp     byte [hda_line_detect],0
+        je      .done
+.poll:
         app_enter
+        sub     rsp,OUT_HEADER
+        lea     r15,[rsp+32]
+        mov     byte [r15],0
         mov     eax,[r14+30h]
         mov     [hda_jack_polled],eax
         mov     byte [hda_jack_pending],0
+        mov     bpl,[hda_jack_retry]
         mov     byte [hda_jack_retry],1
-        ; intel_hda/CODEC.INC snd_hda_read_pin_sense. A triggered pin
-        ; can return its previous measurement until explicitly sampled.
-        ; On timeout leave the current route intact until the next poll.
-        cmp     byte [hda_jack_trigger],0
-        je      .sense
-        mov     ecx,[hda_headphone]
-        mov     edx,HDA_SET_PIN_SENSE
-        call    hda_verb
-        jc      .out
-.sense:
-        mov     ecx,[hda_headphone]
-        mov     edx,HDA_GET_PIN_SENSE
-        call    hda_verb
-        jc      .out
+        ; Active mask: primary 1, detected headphones 2, extra line 4.
+        ; Complete all required measurements before switching any pin.
         mov     ebx,1
-        mov     esi,[hda_headphone]
-        mov     ecx,[hda_speaker]
-        mov     edx,[hda_primary_ctl]
+        cmp     dword [hda_jack_ctl],0
+        je      .line
+        mov     ecx,[hda_headphone]
+        mov     dl,[hda_jack_sense_caps]
+        call    hda_jack_sense
+        jc      .out
+        test    eax,eax
+        jns     .line
+        mov     ebx,2
+        jmp     .apply
+.line:
+        cmp     dword [hda_line_pin],0
+        je      .apply
+        mov     ebx,5                  ; no detector: leave both outputs on
+        cmp     byte [hda_line_detect],0
+        je      .apply
+        mov     ecx,[hda_line_pin]
+        mov     dl,[hda_line_sense_caps]
+        call    hda_jack_sense
+        jc      .out
+        ; An HP event interleaved with the line reply invalidates the
+        ; earlier HP absence. Do not briefly release the speaker mute.
+        cmp     byte [hda_jack_pending],0
+        jne     .stale
+        mov     ebx,1
         test    eax,eax
         jns     .apply
-        mov     ebx,2
-        xchg    esi,ecx
-        mov     edx,[hda_jack_ctl]
+        mov     ebx,4
 .apply:
+        mov     byte [hda_sense_nid],0  ; HP can supersede a pending line GET
         cmp     bl,[hda_jack_active]
         je      .sampled
+        ; Establish the initial route immediately. A verified route
+        ; stays live until two complete samples agree on its replacement.
+        cmp     bl,[hda_jack_candidate]
+        je      .switch
+        or      bpl,[hda_jack_candidate]
+        or      bpl,[hda_jack_active]
+        jz      .switch
+        mov     [hda_jack_candidate],bl
+        mov     byte [hda_jack_retry],0
+        jmp     .out
+.switch:
+        mov     [hda_jack_candidate],bl ; retry the verified target after rollback
         mov     byte [hda_jack_active],0
-        call    hda_verb                 ; enable destination before muting source
-        jc      .out
-        mov     ecx,esi
-        mov     edx,HDA_SET_PIN
-        call    hda_verb
-        jc      .out
+        mov     esi,ebx                ; enable destinations first
+        call    .pins
+        jc      .rollback
+        mov     esi,ebx
+        xor     esi,7                  ; then disable the remaining pins
+        call    .pins
+        jc      .rollback
         mov     [hda_jack_active],bl
 .sampled:
         mov     byte [hda_jack_retry],0
+.stale:
+        mov     byte [hda_jack_candidate],0
 .out:
+        add     rsp,OUT_HEADER
         app_leave
 .done:
         ret
+.rollback:
+        ; A partial unmute or a lost pin reply can expose the wrong
+        ; output. Keep touched endpoints muted until a verified switch.
+        movzx   r13d,byte [r15]
+.undo:
+        test    r13d,r13d
+        jz      .out
+        lea     rdi,[r15+r13*4]
+        dec     r13d
+        movzx   ebx,byte [rdi+PIN_NID]
+        call    hda_mute_pin
+        call    hda_restore_pin
+        jmp     .undo
+.pins:
+        sub     rsp,40
+        xor     r12d,r12d              ; still close other pins after a failure
+        mov     edi,HDA_SET_PIN
+        test    esi,1
+        jz      .hp
+        mov     ecx,[hda_speaker]
+        test    ebx,1
+        mov     edx,edi
+        cmovnz  edx,[hda_primary_ctl]
+        call    hda_switch_pin
+        adc     r12d,0
+.hp:
+        test    esi,2
+        jz      .extra
+        cmp     dword [hda_jack_ctl],0
+        je      .extra
+        mov     ecx,[hda_headphone]
+        test    ebx,2
+        mov     edx,edi
+        cmovnz  edx,[hda_jack_ctl]
+        call    hda_switch_pin
+        adc     r12d,0
+.extra:
+        test    esi,4
+        jz      .return
+        mov     ecx,[hda_line_pin]
+        test    ecx,ecx
+        jz      .return
+        test    ebx,4
+        mov     edx,edi
+        cmovnz  edx,[hda_line_ctl]
+        call    hda_switch_pin
+        adc     r12d,0
+.return:
+        neg     r12d                    ; CF = any failed pin
+        lea     rsp,[rsp+40]
+        ret
+
+; ECX pin, R15 log. Save the complete control byte (including IN/VREF)
+; before SET, even if the codec may never acknowledge the change.
+; Return the new record in RAX. Never log a failed snapshot.
+hda_save_pin:
+        sub     rsp,40
+        mov     [rsp+32],ecx
+        cmp     byte [r15],HDA_OUTPUT_PINS
+        jae     .bad
+        mov     edx,HDA_GET_PIN_CONTROL
+        call    hda_verb
+        jc      .bad
+        cmp     eax,-1
+        je      .bad
+        inc     byte [r15]
+        movzx   edx,byte [r15]
+        lea     rdx,[r15+rdx*4]
+        mov     ecx,[rsp+32]
+        mov     [rdx+PIN_NID],cl
+        mov     [rdx+PIN_OLD],al
+        mov     byte [rdx+PIN_EAPD],0ffh
+        mov     rax,rdx
+        clc
+        jmp     .out
+.bad:
+        stc
+.out:
+        lea     rsp,[rsp+40]
+        ret
+
+hda_restore_pin:
+        movzx   esi,byte [rdi+PIN_OLD]
+        or      esi,HDA_SET_PIN
+        mov     ebp,HDA_GET_PIN_CONTROL
+        jmp     hda_output_restore_control
+
+; ECX pin, EDX SET_PIN command. Verify fixed outputs during setup too,
+; before powering an external amp even when there is no jack detector.
+hda_write_output_pin:
+        sub     rsp,40
+        mov     [rsp+32],ecx
+        mov     [rsp+36],edx
+        call    hda_verb
+        jc      .out
+        mov     ecx,[rsp+32]
+        mov     edx,HDA_GET_PIN_CONTROL
+        call    hda_verb
+        jc      .out
+        cmp     eax,-1
+        je      .failed
+        xor     eax,[rsp+36]
+        test    al,0c0h                ; only OUT_EN and HP_EN belong to playback
+        jz      .out
+.failed:
+        stc
+.out:
+        lea     rsp,[rsp+40]
+        ret
+
+; ECX pin, EDX SET_PIN command. Mute a departing pin before disabling
+; it. Even a failed amp command must not prevent the pin write. On the
+; way back, verify the output driver before releasing the local mute.
+hda_switch_pin:
+        app_enter
+        mov     ebx,ecx
+        mov     esi,edx
+        call    hda_save_pin
+        jc      .unreadable
+        xor     edi,edi
+        test    sil,40h
+        jnz     .set
+        call    hda_mute_pin
+        setc    dil
+.set:
+        mov     ecx,ebx
+        mov     edx,esi
+        call    hda_write_output_pin
+        jc      .failed
+        test    edi,edi
+        jnz     .failed
+        test    sil,40h
+        jz      .ok
+        btr     [hda_pin_muted],rbx
+        call    hda_output_mute
+        jc      .failed
+.ok:
+        app_leave
+        clc
+        ret
+.unreadable:
+        ; No safe SET_PIN without an old value. Still isolate this amp.
+        call    hda_mute_pin
+.failed:
+        app_leave
+        stc
+        ret
+
+include 'hda-pin-sense.inc'
 
 ; Decode start/count, rejecting node IDs outside the supported 7-bit range.
 hda_node_bounds:
@@ -548,7 +975,7 @@ hda_node_bounds:
 
 ; Search backwards from a pin to a stereo analog DAC. On unwind program the
 ; selected selector input and the amplifiers at each widget in the route.
-; ECX node, EDX depth. EAX = 1 for a route, 0 for no route, or an error.
+; ECX node, EDX depth, R15 setup undo log. EAX = 1, 0 or an error.
 hda_codec_route:
         app_enter
         sub     rsp,32
@@ -577,6 +1004,10 @@ hda_codec_route:
         jb      .miss
         cmp     eax,4
         ja      .miss
+        jne     .connections
+        cmp     dword [rsp+32],0       ; never traverse a retaskable input pin
+        jne     .miss
+.connections:
         test    ebp,100h
         jz      .miss
         mov     ecx,ebx
@@ -593,7 +1024,7 @@ hda_codec_route:
         mov     [rsp+44],ecx
         xor     r12d,r12d               ; encoded list index
         xor     r13d,r13d               ; expanded connection index
-        xor     r15d,r15d               ; last encoded node
+        mov     dword [rsp+52],0        ; last encoded node
 .encoded:
         cmp     r12d,[rsp+40]
         jae     .miss
@@ -625,15 +1056,16 @@ hda_codec_route:
         jz      .single
         cmp     dword [rsp+40],1
         je      .single
-        test    r15d,r15d
+        mov     eax,[rsp+52]
+        test    eax,eax
         jz      .skip_encoded
-        cmp     r15d,esi
+        cmp     eax,esi
         jae     .skip_encoded
-        lea     edi,[r15+1]
+        lea     edi,[rax+1]
 .single:
         test    esi,esi
         jz      .miss
-        mov     r15d,esi
+        mov     [rsp+52],esi
 .edge:
         cmp     r13d,256
         jae     .miss
@@ -660,18 +1092,20 @@ hda_codec_route:
         inc     r12d
         jmp     .encoded
 .connect:
+        cmp     word [hda_route_input+rbx*2],0
+        jne     .found                   ; already configured along the same edge
         call    .power
         jc      .io
         cmp     dword [rsp+36],2         ; mixers enable inputs via their amps
         je      .remember
         cmp     dword [rsp+40],1        ; fixed connection, no selector control
         je      .remember
-        mov     ecx,ebx
-        lea     edx,[r13+HDA_SET_CONNECTION]
-        call    hda_verb
+        call    hda_output_select
         jc      .io
         jmp     .remember
 .dac:
+        cmp     word [hda_route_input+rbx*2],0
+        jne     .found                   ; shared DAC, keep the first snapshot
         test    ebp,1
         jz      .miss
         mov     ecx,ebx
@@ -680,21 +1114,16 @@ hda_codec_route:
         mov     edx,HDA_GET_PARAMETER+0ah
         call    hda_verb
         jc      .io
+        cmp     eax,-1
+        je      .io
         and     eax,020040h              ; 16-bit and 48 kHz
         cmp     eax,020040h
         jne     .miss
         call    .power
         jc      .io
-        mov     ecx,ebx
-        mov     edx,HDA_SET_FORMAT+HDA_FORMAT
-        call    hda_verb
-        jc      .io
-        mov     ecx,ebx
-        mov     edx,HDA_SET_TAG+(HDA_TAG shl 4)
-        call    hda_verb
+        call    hda_output_bind
         jc      .io
         xor     r13d,r13d
-        jmp     .amps
 .remember:
         lea     eax,[r13+1]
         mov     [hda_route_input+rbx*2],ax
@@ -702,8 +1131,8 @@ hda_codec_route:
         test    ebp,4
         jz      .input_amp
         mov     edx,HDA_GET_PARAMETER+12h
-        mov     edi,0b000h
-        call    .amp
+        mov     edi,8000h
+        call    hda_output_amp
         jc      .io
 .input_amp:
         test    ebp,2
@@ -712,9 +1141,9 @@ hda_codec_route:
         jae     .io
         mov     edi,r13d
         shl     edi,8
-        or      edi,7000h
+        or      edi,4000h
         mov     edx,HDA_GET_PARAMETER+0dh
-        call    .amp
+        call    hda_output_amp
         jc      .io
 .found:
         mov     eax,1
@@ -733,33 +1162,8 @@ hda_codec_route:
         jz      .already
         mov     ecx,ebx
         xor     edx,edx
-        jmp     hda_power_d0
+        lea     r8,[hda_output_power]
+        jmp     hda_power_output
 .already:
         clc
-        ret
-.amp:
-        sub     rsp,40
-        mov     ecx,ebx
-        test    ebp,8
-        cmovz   ecx,[hda_group]
-        call    hda_verb
-        jc      .amp_done
-        test    edi,8000h               ; output amp, not a mixer input
-        jz      .gain
-        test    eax,eax                 ; bit 31: mute implemented
-        jns     .gain
-        or      al,80h
-        mov     [hda_mute_gain+rbx],al
-        cmp     byte [hda_mute_target],0
-        jne     .muted
-.gain:
-        and     eax,7fh                 ; codec's 0 dB gain step
-.muted:
-        movzx   eax,al
-        or      eax,edi
-        lea     edx,[rax+HDA_SET_AMP]
-        mov     ecx,ebx
-        call    hda_verb
-.amp_done:
-        lea     rsp,[rsp+40]
         ret

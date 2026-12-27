@@ -7,6 +7,7 @@ org APP_BASE
         dq 0
 include '../../user/common/system.inc'
 include '../../user/common/events.inc'
+include '../../kernel/drivers/audio/capture-api.inc'
 
 virtual at 0x100600000
 samples rb PCM_CAPTURE_BYTES
@@ -62,6 +63,46 @@ end if
         jne     report
 if HDA_RECORD
         call    play
+        mov     byte [stage],'L'
+        mov     esi,PCM_CAPTURE_GAIN_CAPS
+        call    capture
+        test    rax,rax
+        js      report
+        test    eax,0fe808080h
+        jnz     report
+        movzx   ebp,ah                 ; maximum gain step
+        test    ebp,ebp
+        jz      report
+        and     eax,7fh
+        imul    ebx,eax,101h           ; startup at 0 dB
+        mov     byte [stage],'M'
+        call    get_gain
+        cmp     rax,rbx
+        jne     report
+        mov     byte [stage],'N'
+        lea     edx,[rbp+1]
+        xor     r10d,r10d
+        call    set_gain
+        cmp     rax,-1
+        jne     report
+        mov     rdx,100000001h
+        xor     r10d,r10d
+        call    set_gain
+        cmp     rax,-1
+        jne     report
+        mov     byte [stage],'O'
+        mov     edx,ebp
+        xor     r10d,r10d
+        call    set_gain
+        cmp     rax,rbp
+        jne     report
+        call    get_gain
+        cmp     rax,rbp
+        jne     report
+else
+        call    get_gain
+        cmp     rax,-1                 ; AC97 operation set is unchanged
+        jne     report
 end if
         mov     byte [stage],'C'
         lea     rdx,[compete]
@@ -97,6 +138,11 @@ end if
         call    read
         cmp     rax,-5
         jne     report
+if HDA_RECORD
+        call    get_gain
+        cmp     rax,-5
+        jne     report
+end if
         mov     byte [stage],'H'
         lea     rdx,[abandon_arg]
         call    child
@@ -145,12 +191,33 @@ competitor:
         call    stop
         cmp     rax,-5
         jne     fail
+if HDA_RECORD
+        call    get_gain
+        cmp     rax,-5
+        jne     fail
+        xor     edx,edx
+        xor     r10d,r10d
+        call    set_gain
+        cmp     rax,-5
+        jne     fail
+        mov     esi,PCM_CAPTURE_GAIN_CAPS
+        call    capture
+        cmp     rax,-5
+        jne     fail
+end if
         mov     edi,41
         jmp     exit
 abandon:
         call    begin_record
         test    rax,rax
         jnz     fail
+if HDA_RECORD
+        xor     edx,edx
+        mov     r10d,1
+        call    set_gain
+        cmp     rax,100h
+        jne     fail
+end if
         mov     edi,42                 ; deliberately exit without STOP
         jmp     exit
 fail:
@@ -223,6 +290,12 @@ end if
 begin_record:
         mov     esi,PCM_CAPTURE_START
         mov     edx,SOURCE
+        jmp     capture
+get_gain:
+        mov     esi,PCM_CAPTURE_GAIN_GET
+        jmp     capture
+set_gain:
+        mov     esi,PCM_CAPTURE_GAIN_SET
         jmp     capture
 stop:
         mov     esi,PCM_CAPTURE_STOP

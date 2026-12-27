@@ -1,0 +1,853 @@
+; Model an E-DDC sink. MOT states: idle, segment selected, reading.
+; A STOP discards the segment, including after a NACK or a short read.
+fixture_edid:
+        cmp     ebx,0x10005000
+        je      .abort
+        mov     eax,[rsi+8]
+        shr     eax,24
+        cmp     ebx,0x40003000
+        jne     .offset
+        cmp     r13d,0xde50023f
+        jne     .bad
+        cmp     byte [fixture_mot],0
+        jne     .bad
+        test    eax,eax
+        jz      .bad
+        mov     [fixture_segment],al
+        mov     byte [fixture_mot],1
+        inc     dword [fixture_segments]
+        cmp     byte [fixture_nack],0
+        je      .ack
+        dec     byte [fixture_nack]
+        mov     dword [rsi],0x40100000
+        mov     dword [rsi+4],0x40000000
+        ret
+.offset:
+        cmp     ebx,0x40005000
+        jne     .read
+        cmp     r13d,0xde50023f
+        jne     .bad
+        cmp     byte [fixture_mot],2
+        je      .bad
+        test    al,127
+        jnz     .bad
+        mov     ah,[fixture_segment]
+        mov     edx,eax
+        shr     edx,7
+        mov     r8,[fixture_data]
+        cmp     dl,[r8+126]
+        ja      .bad
+        cmp     edx,255
+        ja      .bad
+        mov     byte [fixture_mot],2
+        inc     dword [fixture_reads]
+        mov     [fixture_offset],eax
+.ack:
+        mov     dword [rsi],0x40100000
+        mov     dword [rsi+4],0
+        ret
+.abort:
+        cmp     byte [fixture_mot],0
+        je      .bad
+        inc     dword [fixture_aborts]
+        mov     byte [fixture_mot],0
+        mov     byte [fixture_segment],0
+        mov     dword [rsi],0x40200000
+        mov     dword [rsi+4],0
+        ret
+.read:
+        cmp     byte [fixture_mot],2
+        jne     .bad
+        cmp     r13d,0xde40023f
+        jne     .bad
+        mov     eax,[fixture_offset]
+        mov     ecx,0x5000500f
+        mov     edx,eax
+        and     edx,127
+        cmp     edx,112
+        jne     .verify
+        mov     ecx,0x1000500f
+        mov     byte [fixture_mot],0
+        mov     byte [fixture_segment],0
+.verify:
+        cmp     ecx,ebx
+        jne     .bad
+        mov     r8,[fixture_data]
+        add     r8,rax
+        add     dword [fixture_offset],16
+        mov     dword [rsi],0x41100000
+        cmp     eax,[fixture_short]
+        jne     .payload
+        mov     dword [fixture_short],-1
+        mov     dword [rsi],0x41000000
+.payload:
+        ; Scanout crosses a frame boundary during the final AUX read
+        ; of the single-CTA sink, before AUDIO_OUTPUT_ENABLE is set.
+        lea     rax,[fixture_single+240]
+        cmp     r8,rax
+        jne     .bytes
+        mov     rax,[cfl_pipe_base]
+        inc     dword [rax+0x40]
+.bytes:
+        mov     eax,[r8]
+        bswap   eax
+        shr     eax,8
+        mov     [rsi+4],eax
+        mov     ecx,8
+.copy:
+        mov     eax,[r8+rcx-5]
+        bswap   eax
+        mov     [rsi+rcx],eax
+        add     ecx,4
+        cmp     ecx,20
+        jb      .copy
+        movzx   eax,byte [r8+15]
+        shl     eax,24
+        mov     [rsi+20],eax
+        ret
+.bad:
+        inc     dword [fixture_error]
+        mov     dword [rsi],0
+        ret
+
+fixture_dp_verb:
+        cmp     dword [hda_codec],2
+        jne     fixture_analog_verb
+        xor     eax,eax
+        cmp     edx,HDA_GET_PARAMETER+4
+        je      .root
+        cmp     edx,HDA_GET_PARAMETER
+        je      .id
+        cmp     byte [hda_dp_busy],0
+        je      .failed
+        cmp     edx,0xf0500
+        je      .power_get
+        mov     eax,edx
+        and     eax,0xfff00
+        cmp     eax,0x70500
+        je      .power_set
+        xor     eax,eax
+        cmp     edx,HDA_GET_PARAMETER+9
+        je      .widget
+        cmp     edx,HDA_GET_PARAMETER+10
+        je      .pcm
+        cmp     edx,HDA_GET_PARAMETER+11
+        je      .linear
+        cmp     edx,HDA_GET_PARAMETER+12
+        je      .caps
+        cmp     edx,HDA_GET_PARAMETER+14
+        je      .count
+        cmp     edx,0xf0015
+        je      .devices
+        cmp     edx,HDA_GET_CONNECTION
+        je      .nodes
+        cmp     edx,0xf0012
+        je      .amp_caps
+        cmp     edx,0xba000
+        je      .left
+        cmp     edx,0xb8000
+        je      .right
+        mov     eax,edx
+        shr     eax,16
+        cmp     eax,3
+        je      .amp
+        jmp     fixture_dp_control_verb
+.root:  mov     eax,0x10001
+        jmp     .ok
+.id:    mov     eax,0x8086280b
+        jmp     .ok
+.power_get:
+        movzx   eax,byte [fixture_dp_power+rcx]
+        jmp     .ok
+.power_set:
+        shl     dword [fixture_dp_power_order],4
+        or      [fixture_dp_power_order],ecx
+        mov     byte [fixture_dp_power+rcx],dl
+        test    dl,dl
+        jz      .wake
+        call    fixture_dp_original
+        jne     .failed
+        cmp     word [fixture_dp_gain],0x8582
+        jne     .failed
+        cmp     byte [fixture_dp_power_fault],1
+        jne     .ok
+        cmp     ecx,5
+        je      .reject
+        jmp     .ok
+.wake:
+        cmp     byte [fixture_vendor],0x13  ; vendor enables before AFG D0
+        jne     .failed
+        cmp     ecx,1
+        jne     .widget_wake
+        cmp     byte [fixture_dp_power_fault],2
+        je      .reject                    ; D0 applied, response lost
+        and     byte [fixture_vendor],0xfc ; D0 reloaded power-on defaults
+        jmp     .ok
+.widget_wake:
+        cmp     byte [fixture_dp_power_fault],1
+        jne     .ok
+        cmp     ecx,2
+        je      .reject
+        jmp     .ok
+.widget:
+        cmp     byte [fixture_vendor],0x13
+        jne     .failed
+        mov     eax,[fixture_dp_wcap]
+        cmp     cl,[fixture_pin]
+        je      .ok
+        mov     eax,0x611
+        jmp     .ok
+.pcm:   mov     eax,0x20040
+        jmp     .ok
+.linear:
+        mov     eax,1
+        jmp     .check_cvt
+.caps:  mov     eax,0x1000010
+        jmp     .ok
+.devices:
+        cmp     byte [fixture_fixed],0
+        jne     .check_pin                 ; one device, no selector verbs
+        mov     eax,2                      ; zero-based last entry
+        jmp     .check_pin
+.count:
+        cmp     byte [fixture_device],0
+        jne     .failed
+        mov     eax,3
+        cmp     byte [fixture_fixed],0
+        je      .ok
+        mov     eax,1
+        jmp     .ok
+.nodes:
+        mov     eax,0x040203
+        cmp     byte [fixture_fixed],0
+        je      .ok
+        mov     eax,2
+        jmp     .ok
+.amp_caps:
+        test    byte [fixture_dp_wcap],4
+        jz      .failed
+        mov     eax,0x80000f07             ; 0 dB at step 7, not step 0
+        test    byte [fixture_dp_wcap],8
+        jnz     .check_pin
+        cmp     ecx,1
+        jne     .failed
+        jmp     .ok
+.left:
+        test    byte [fixture_dp_wcap],4
+        jz      .failed
+        movzx   eax,byte [fixture_dp_gain]
+        jmp     .check_pin
+.right:
+        test    byte [fixture_dp_wcap],1
+        jz      .failed
+        mov     eax,-1
+        cmp     byte [fixture_dp_fault],3
+        je      .check_pin
+        movzx   eax,byte [fixture_dp_gain+1]
+        jmp     .check_pin
+.amp:
+        test    byte [fixture_dp_wcap],4
+        jz      .failed
+        inc     byte [fixture_dp_sets]
+        cmp     dh,0x90
+        je      .write_right
+        cmp     dh,0xa0
+        je      .write_left
+        cmp     dh,0xb0
+        jne     .failed
+        mov     byte [fixture_dp_gain],dl
+        cmp     byte [fixture_dp_fault],1   ; ACK but leave right muted
+        je      .check_pin
+.write_right:
+        test    byte [fixture_dp_wcap],1
+        jz      .failed
+        mov     byte [fixture_dp_gain+1],dl
+        cmp     dh,0xb0
+        jne     .check_pin
+        cmp     byte [fixture_dp_fault],2   ; command applied, response lost
+        je      .reject
+        jmp     .check_pin
+.write_left:
+        mov     byte [fixture_dp_gain],dl
+        cmp     byte [fixture_dp_fault],2   ; recovery must still restore right
+        je      .reject
+        jmp     .check_pin
+.check_pin:
+        cmp     cl,[fixture_pin]
+        jne     .failed
+        jmp     .ok
+.check_cvt:
+        cmp     cl,[fixture_cvt]
+        jne     .failed
+.ok:    clc
+        ret
+.failed:
+        inc     dword [fixture_error]
+.reject:
+        stc
+        ret
+
+fixture_dp_poll:
+        inc     qword [fixture_time]
+        jmp     hda_dp_poll
+
+; Drive one scan to completion with a guard against block index wrap.
+fixture_dp_scan:
+        sub     rsp,40
+        mov     r12d,260
+.next:
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_WAIT
+        jne     .done
+        dec     r12d
+        jnz     .next
+        inc     dword [fixture_error]
+.done:
+        add     rsp,40
+        ret
+
+fixture_dp_audio:
+        sub     rsp,40
+        lea     rsi,[fixture_controls]
+        lea     rdi,[fixture_original]
+        mov     ecx,4
+        rep     movsq
+        mov     ebp,24
+        mov     byte [pcm_backend],PCM_HDA
+        mov     dword [hda_controller_id],HDA_CNL_H
+        mov     dword [hda_controller_bdf],0x8000fb00
+        mov     dword [hda_codec_mask],5
+        mov     dword [r14+DP_AUD_PIN],0x40
+        mov     ecx,1
+        call    hda_dp_control
+        inc     byte [fixture_single+255]     ; invalid checksum
+        call    fixture_dp_poll
+        cmp     dword [fixture_reads],1       ; base only
+        jne     .bad
+        call    fixture_dp_scan
+        cmp     byte [hda_dp_state],DP_NO_PCM
+        jne     .bad
+        cmp     dword [fixture_reads],4
+        jne     .bad
+        dec     byte [fixture_single+255]
+        call    fixture_dp_poll               ; still in backoff
+        cmp     dword [fixture_reads],4
+        jne     .bad
+        mov     ebp,25
+        or      dword [r14+DP_AUD_PIN],1    ; keep ELD valid until next frame
+        mov     dword [r14+0x65000],0x10000000
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        cmp     dword [fixture_segments],0
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x45
+        jne     .bad
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x45
+        jne     .bad
+        cmp     dword [r14+0x65000],0x10000000
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        mov     ebp,26
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x44
+        jne     .bad
+        call    fixture_dp_active
+        jne     .bad
+        cmp     byte [fixture_tag],16
+        jne     .bad
+        cmp     word [fixture_dp_gain],0x0707
+        jne     .bad
+        cmp     dword [r14+0x65000],0x3020bf20  ; 540 MHz, N = 11250
+        jne     .bad
+        cmp     dword [r14+0x65028],0x300200
+        jne     .bad
+        cmp     dword [hda_codec],0
+        jne     .bad
+        mov     ebp,27
+        mov     dword [r14+0xc4000],0
+        call    fixture_dp_poll
+        cmp     dword [r14+0x65000],0x10000000
+        jne     .bad
+        cmp     dword [r14+0x65028],0
+        jne     .bad
+        cmp     word [fixture_dp_gain],0x8582
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_WAIT
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        mov     dword [r14+0xc4000],1 shl 21
+        lea     rax,[fixture_multi]
+        mov     [fixture_data],rax
+        mov     byte [fixture_nack],1         ; first segment write fails
+        mov     dword [fixture_short],6*128+32
+        mov     dword [fixture_reads],0
+        call    fixture_dp_scan
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        cmp     dword [fixture_reads],10      ; 0..6, two bad sums, one short read
+        jne     .bad
+        cmp     dword [fixture_segments],9    ; every attempt on blocks 2..6
+        jne     .bad
+        cmp     dword [fixture_aborts],2
+        jne     .bad
+        cmp     dword [fixture_offset],7*128
+        jne     .bad
+        mov     ebp,28
+        mov     byte [fixture_reject],1
+        mov     dword [r14+0x70040],0
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        cmp     dword [hda_codec],0
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x40
+        jne     .bad
+        mov     ebp,29
+        mov     byte [fixture_reject],0
+        lea     rax,[fixture_basic]
+        mov     [fixture_data],rax
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        call    fixture_dp_active
+        jne     .bad
+
+        ; Switch from B/A to C/C without an intervening offline poll.
+        ; Detach the old nodes first, then require a fresh EDID.
+        mov     ebp,30
+        mov     byte [cfl_port],2
+        mov     byte [cfl_pipe],2
+        lea     rax,[r14+0x72000]
+        mov     [cfl_pipe_base],rax
+        mov     dword [r14+0x72008],0xc0000000
+        mov     dword [r14+0x64200],0x80000006
+        or      dword [r14+0x45404],1 shl 6
+        mov     dword [r14+0xc4000],1 shl 22
+        call    fixture_dp_poll
+        call    fixture_dp_original
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x40
+        jne     .bad
+        mov     byte [fixture_pin],6
+        mov     byte [fixture_cvt],4
+        mov     byte [fixture_sel],2
+        lea     rax,[fixture_invalid]
+        mov     [fixture_data],rax
+        call    fixture_dp_scan
+        cmp     byte [hda_dp_state],DP_NO_PCM
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x40
+        jne     .bad
+
+        mov     ebp,31
+        ; A valid checksum cannot rescue a corrupt base header.
+        lea     rax,[fixture_single]
+        mov     [fixture_data],rax
+        inc     byte [rax]
+        dec     byte [rax+127]
+        mov     dword [fixture_reads],0
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        cmp     dword [fixture_reads],3
+        jne     .bad
+        dec     byte [fixture_single]
+        inc     byte [fixture_single+127]
+        lea     rax,[fixture_empty]
+        mov     [fixture_data],rax
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_poll
+        cmp     dword [fixture_reads],4       ; exhausted, no fourth scan
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_NO_PCM
+        jne     .bad
+
+        mov     ebp,32
+        mov     byte [cfl_phase],CFL_CHECK
+        call    fixture_dp_poll
+        mov     byte [cfl_phase],CFL_IDLE
+        lea     rax,[fixture_max]
+        mov     [fixture_data],rax
+        mov     dword [fixture_reads],0
+        mov     dword [fixture_segments],0
+        call    fixture_dp_scan
+        cmp     byte [hda_dp_state],DP_NO_PCM
+        jne     .bad
+        cmp     dword [fixture_reads],256
+        jne     .bad
+        cmp     dword [fixture_segments],254
+        jne     .bad
+        cmp     dword [fixture_offset],32768
+        jne     .bad
+
+        ; Interrupt a scan after the base and disconnect during sync.
+        mov     ebp,33
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_poll
+        mov     dword [r14+0xc4000],0
+        call    fixture_dp_poll
+        lea     rax,[fixture_single]
+        mov     [fixture_data],rax
+        mov     dword [r14+0xc4000],1 shl 22
+        mov     dword [fixture_reads],0
+        call    fixture_dp_scan
+        cmp     dword [fixture_reads],2
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x440
+        jne     .bad
+        mov     dword [r14+0xc4000],0
+        call    fixture_dp_poll
+        cmp     dword [r14+DP_AUD_PIN],0x40
+        jne     .bad
+        mov     dword [r14+0xc4000],1 shl 22
+        call    fixture_dp_scan
+        mov     ebp,34
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_poll               ; stopped frame counter
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x40
+        jne     .bad
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        inc     dword [r14+0x72040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        cmp     dword [r14+0x65200],0x3020bf20
+        jne     .bad
+        cmp     dword [r14+0x65228],0x300200
+        jne     .bad
+        cmp     dword [r14+0x65000],0x10000000
+        jne     .bad
+        call    fixture_dp_active
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        call    fixture_dp_original
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x40
+        jne     .bad
+        cmp     dword [hda_codec],0
+        jne     .bad
+        cmp     dword [fixture_error],0
+        jne     .bad
+        mov     byte [cfl_port],1
+        mov     byte [cfl_pipe],0
+        lea     rax,[r14+0x70000]
+        mov     [cfl_pipe_base],rax
+        mov     dword [r14+0x70040],0
+        mov     dword [r14+0xc4000],1 shl 21
+        and     dword [r14+0x45404],not (1 shl 6)
+        mov     dword [r14+0x64200],0
+        mov     dword [r14+0x72008],0
+        mov     byte [fixture_pin],5
+        mov     byte [fixture_cvt],2
+        mov     byte [fixture_sel],1
+        ; A DisplayID-only sink plays. Swap it for a sink with valid
+        ; EDID checksums but no trustworthy embedded PCM descriptor.
+        mov     ebp,86
+        lea     rax,[fixture_displayid13]
+        mov     [fixture_data],rax
+        mov     ecx,1
+        call    hda_dp_control
+        call    fixture_dp_scan
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        call    fixture_dp_active
+        jne     .bad
+        mov     ebp,87
+        mov     dword [r14+0xc4000],0
+        call    fixture_dp_poll
+        call    fixture_dp_original
+        jne     .bad
+        lea     rax,[fixture_displayid_bad]
+        mov     [fixture_data],rax
+        mov     dword [fixture_reads],0
+        mov     dword [fixture_bind_writes],0
+        mov     dword [r14+0xc4000],1 shl 21
+        call    fixture_dp_scan
+        cmp     byte [hda_dp_state],DP_NO_PCM
+        jne     .bad
+        movzx   eax,byte [fixture_displayid_bad+126]
+        inc     eax
+        cmp     [fixture_reads],eax
+        jne     .bad
+        cmp     dword [fixture_bind_writes],0
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x40
+        jne     .bad
+        ; Retry past a bad section into a full-length DisplayID 2.0
+        ; section with a second CTA collection on the next DDC segment.
+        mov     ebp,88
+        lea     rax,[fixture_displayid20]
+        mov     [fixture_data],rax
+        mov     dword [fixture_reads],0
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        cmp     dword [fixture_reads],3
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        call    fixture_dp_active
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        call    fixture_dp_original
+        jne     .bad
+        lea     rax,[fixture_single]
+        mov     [fixture_data],rax
+        call    fixture_dp_clocks
+        jc      .bad
+        call    fixture_dp_amp
+        jc      .bad
+        call    fixture_dp_route_faults
+        jc      .bad
+        call    fixture_dp_pcm
+        jc      .bad
+        mov     byte [pcm_backend],0
+        mov     dword [hda_controller_id],0
+        mov     dword [hda_controller_bdf],0
+        mov     dword [hda_codec_mask],0
+        add     rsp,40
+        clc
+        ret
+.bad:
+        add     rsp,40
+        stc
+        ret
+
+; Literal register images independent of the driver's masks/packing.
+; Exercise the full scan, SYNC, codec attach and F7 release for each rate.
+fixture_dp_clocks:
+        sub     rsp,40
+        mov     ebp,80
+        lea     rdi,[.rates]
+.next:
+        mov     eax,[rdi]
+        mov     [cfl_clock],eax
+        mov     dword [r14+0x65000],0x9abcdef5
+        mov     dword [r14+0x65028],0x80434567
+        mov     ecx,1
+        call    hda_dp_control
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        mov     eax,[rdi+4]
+        cmp     [r14+0x65000],eax
+        jne     .bad
+        mov     eax,[rdi+8]
+        cmp     [r14+0x65028],eax
+        jne     .bad
+        ; Live unrelated bits must survive both polling and restore.
+        xor     dword [r14+0x65000],0x40000001
+        xor     dword [r14+0x65028],0x40000000
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        cmp     dword [r14+0x65000],0xdabcdef4
+        jne     .bad
+        cmp     dword [r14+0x65028],0xc0434567
+        jne     .bad
+        add     rdi,12
+        inc     ebp
+        cmp     dword [rdi],0
+        jne     .next
+        ; An inaccessible M must leave N alone and never start the codec.
+        mov     dword [r14+0x65028],-1
+        mov     dword [fixture_bind_writes],0
+        mov     ecx,1
+        call    hda_dp_control
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        cmp     dword [fixture_bind_writes],0
+        jne     .bad
+        cmp     dword [r14+0x65000],0xdabcdef4
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        mov     dword [r14+0x65000],0x10000000
+        mov     dword [r14+0x65028],0
+        add     rsp,40
+        clc
+        ret
+.bad:
+        add     rsp,40
+        stc
+        ret
+.rates:
+        dd 162000,0xb000d2f5,0x80700200
+        dd 270000,0xb0105f95,0x80700200
+        dd 324000,0xaab0def5,0x80400000     ; automatic, retain unused N
+        dd 540000,0xb020bf25,0x80700200
+        dd 0
+
+; Keep a running analog owner through failed mirror setup and F7 off.
+fixture_dp_amp:
+        sub     rsp,40
+        mov     ebp,44
+        lea     rax,[r14+0x100]
+        mov     [hda_stream],rax
+        mov     byte [rax],2
+        mov     qword [hda_owner],42
+        mov     word [fixture_dp_power+1],0x0103
+        mov     byte [fixture_dp_power+5],2
+        mov     byte [fixture_dp_fault],1
+        mov     ecx,1
+        call    hda_dp_control
+.retry:
+        mov     dword [fixture_dp_power_order],0
+        mov     byte [fixture_dp_sets],0
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        call    .power_restored
+        jc      .bad
+        cmp     word [fixture_dp_gain],0x8582
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x40
+        jne     .bad
+        cmp     dword [hda_codec],0
+        jne     .bad
+        cmp     byte [fixture_dp_fault],3
+        je      .invalid
+        cmp     byte [fixture_dp_sets],3    ; combined SET, two restores
+        jne     .bad
+        inc     byte [fixture_dp_fault]
+        jmp     .retry
+.invalid:
+        cmp     byte [fixture_dp_sets],0    ; invalid initial GET, no SET
+        jne     .bad
+        mov     byte [fixture_dp_fault],0
+        mov     ebp,46
+        mov     byte [fixture_dp_power_fault],1
+        mov     dword [fixture_dp_power_order],0
+        call    .reconnect
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        call    .power_restored
+        jc      .bad
+        mov     byte [fixture_dp_power_fault],2
+        mov     dword [fixture_dp_power_order],0
+        call    .reconnect
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        cmp     dword [fixture_dp_power_order],0x11
+        jne     .bad
+        cmp     byte [fixture_dp_power+1],3
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        mov     byte [fixture_dp_power_fault],0
+        mov     dword [fixture_dp_power_order],0
+        mov     ebp,45
+        mov     dword [fixture_dp_wcap],0x400604  ; mono, AFG amp caps
+        call    .reconnect
+        cmp     word [fixture_dp_gain],0x8507
+        jne     .bad
+        cmp     qword [fixture_dp_power],0
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        call    .power_restored
+        jc      .bad
+        cmp     word [fixture_dp_gain],0x8582
+        jne     .bad
+        cmp     byte [fixture_dp_sets],2
+        jne     .bad
+        mov     dword [fixture_dp_power_order],0
+        mov     dword [fixture_dp_wcap],0x400601  ; no amp
+        mov     ecx,1
+        call    hda_dp_control
+        call    .reconnect
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        mov     dword [r14+0xc4000],0
+        call    fixture_dp_poll
+        call    .power_restored
+        jc      .bad
+        mov     dword [r14+0xc4000],1 shl 21
+        mov     qword [fixture_dp_power],0
+        mov     ecx,2
+        call    hda_dp_control
+        cmp     byte [fixture_dp_sets],2
+        jne     .bad
+        cmp     qword [hda_owner],42
+        jne     .bad
+        cmp     byte [r14+0x100],2
+        jne     .bad
+        mov     qword [hda_owner],0
+        mov     qword [hda_stream],0
+        mov     byte [r14+0x100],0
+        mov     dword [fixture_dp_wcap],0x40060d
+        add     rsp,40
+        clc
+        ret
+.bad:
+        add     rsp,40
+        stc
+        ret
+.power_restored:
+        cmp     dword [fixture_dp_power_order],0x152251
+        jne     .wrong
+        cmp     word [fixture_dp_power+1],0x0103
+        jne     .wrong
+        cmp     byte [fixture_dp_power+5],2
+        jne     .wrong
+        cmp     byte [hda_dp_power],0
+        jne     .wrong
+        cmp     dword [hda_codec],0
+        jne     .wrong
+        cmp     dword [fixture_error],0
+        jne     .wrong
+        clc
+        ret
+.wrong:
+        stc
+        ret
+.reconnect:
+        sub     rsp,40
+        mov     dword [r14+0xc4000],0
+        call    fixture_dp_poll
+        mov     dword [r14+0xc4000],1 shl 21
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        add     rsp,40
+        ret

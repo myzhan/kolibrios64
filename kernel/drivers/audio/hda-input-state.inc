@@ -1,14 +1,19 @@
-; A capture route is exclusive. Keep its undo log separate from DAC routes.
-hda_input_widget dd 0
-hda_input_caps dd 0
-hda_input_count dd 0
-hda_input_index dd 0
+hda_input_depth dd 0
 hda_input_pin_wcaps dd 0
 hda_input_pin_caps dd 0
+hda_input_adc_caps dd 0
+hda_input_adc_index db 0
 hda_input_mic db 0
-hda_input_pin_amp rb 3
-hda_input_selector db 0
-hda_input_gain db 0
-hda_input_saved db 0
-hda_input_pins rb 16
-hda_input_amps rb 32
+hda_input_prefer_jack db 0
+align 4
+hda_input_seen rb 128
+hda_input_path rb HDA_INPUT_LIMIT * HDA_INPUT_STEP
+; Per stage: at most 16 stereo mixer inputs and one stereo output.
+; Selectors instead touch one input, one output and the connection.
+; The pin adds a stereo gain pair and one control byte. Keep the ADC
+; binding and power requests separate to restore them first and last.
+hda_input_pending dd 0
+hda_input_undo rd HDA_INPUT_LIMIT * 34 + 3
+hda_input_converter dq 0
+hda_input_power db 0,HDA_INPUT_LIMIT + 1
+                rw HDA_INPUT_LIMIT + 1

@@ -77,8 +77,51 @@ hda_stream dq 0
 hda_dma dq 0
 hda_samples rq HDA_SLOTS
 hda_visited dq 0,0
+hda_output_undo rq OUT_HEADER/8 + HDA_OUTPUT_RECORDS ; pin snapshots and per-widget changes
+hda_output_power db 0,HDA_OUTPUT_POWER_NODES
+                 rw HDA_OUTPUT_POWER_NODES
+hda_dp_power db 0,3
+             rw 3
+align 8
 hda_probed dd 0
 hda_codec dd 0
+hda_controller_id dd 0
+hda_controller_bdf dd 0
+hda_codec_mask dd 0
+hda_dp_saved dd 0
+hda_dp_address dd 0
+hda_dp_pin dd 0
+hda_dp_cvt dd 0
+hda_dp_frame dd 0
+hda_dp_n_mask dd 0                  ; nonzero while clock fields need restoring
+hda_dp_n_old dd 0
+hda_dp_m_old dd 0
+hda_dp_n_target dd 0
+hda_dp_m_target dd 0
+hda_dp_ticks dq 0
+hda_dp_next dq 0
+hda_dp_state db 0
+hda_dp_auto db 1                    ; cleared on probe or explicit user selection
+hda_dp_only db 0                    ; no analog route, even while DP is off
+hda_dp_busy db 0
+hda_dp_owned db 0
+hda_dp_pipe db 0
+hda_dp_port db 0
+hda_dp_attempt db 0
+hda_dp_block_no db 0
+hda_dp_last_block db 0
+hda_dp_block_tries db 0
+hda_dp_amp_channels db 0            ; channels to restore on the selected DP pin
+hda_dp_amp_saved dw 0               ; original left/right gain and mute
+hda_dp_enabling db 0                ; final XMIT / pin SETs attempted
+hda_dp_select db 0                  ; 0xff for a fixed connection
+hda_dp_multi db 0                   ; nonzero when SST needs device entry 0
+align 4
+hda_dp_dirty dd 0
+hda_dp_old rw DP_ROUTE_FIELDS
+align 4
+hda_dp_edid rb 128
+hda_codec_id dd 0
 hda_group dd 0
 hda_first_node dd 0
 hda_end_node dd 0
@@ -86,6 +129,11 @@ hda_corb_mask dd 0
 hda_rirb_mask dd 0
 hda_rirb_read dd 0
 hda_speaker dd 0
+hda_line_pin dd 0
+hda_line_ctl dd 0
+hda_line_detect db 0
+hda_line_sense_caps db 0
+align 4
 hda_headphone dd 0
 hda_primary_ctl dd 0
 hda_jack_ctl dd 0
@@ -94,12 +142,16 @@ hda_route_input rw 128
 hda_mute_polled dd 0
 hda_mute_target db 0
 hda_mute_retries db 0
-hda_mute_gain rb 128               ; bit 7: output amp with mute, bits 6:0: gain
+hda_mute_gain rw 128               ; muted SET_AMP payload, zero if unsupported
+hda_pin_muted rq 2                 ; per-NID jack policy, independent of master mute
 hda_jack_active db 0
-hda_jack_trigger db 0
+hda_jack_sense_caps db 0
 hda_jack_unsol db 0
 hda_jack_pending db 0
 hda_jack_retry db 0
+hda_jack_candidate db 0            ; output mask awaiting a second sample
+hda_sense_nid db 0                 ; triggered measurement awaiting GET
+hda_sense_left db 0
 hda_immediate db 0
 align 4
 hda_read_pos dd 0

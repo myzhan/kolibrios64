@@ -74,7 +74,14 @@ hda_rirb_scan:
         ret
 .event:
         and     eax,15
+        ; A DP verb can drain a pending event from the analog codec.
+        cmp     byte [hda_dp_busy],0
+        je      .analog
+        cmp     eax,[hda_dp_saved]
+        jmp     .check
+.analog:
         cmp     eax,[hda_codec]
+.check:
         jne     .advance
         mov     eax,[r9+HDA_RIRB+rdx*8]
         shr     eax,26

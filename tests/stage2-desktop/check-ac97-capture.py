@@ -20,11 +20,12 @@ launcher = serial['launcher']
 def check(work, bin_dir, hda=False):
     if hda:
         serial["check_serial_fixture"](work / "model", "hda-input-model.asm",
-                                       "HDA microphone bias, pin gain, selectors, mixer isolation, shared playback and rollback")
+                                       "HDA pin direction and bias, ADC format and stream/channel readback, multi-stage routing, shared and indexed live gain, caps, stereo readback, cycles, power, mixer isolation, shared playback and rollback")
         for index, codec in enumerate(('hda-duplex', 'hda-micro', 'hda-output'), 1):
             (work / codec).mkdir()
             run_probe(work / codec, bin_dir, index, codec)
-            print(f'PASS {codec}: capture source selection and playback')
+            gain = ', owner-only gain controls' if index != 3 else ''
+            print(f'PASS {codec}: capture source selection and playback{gain}')
         return
     serial["check_serial_fixture"](work / "model", "ac97-capture-model.asm",
                                    "ICH/SiS PCM-in register offsets, DMA bytes, FIFO faults, reset timeout and scrubbing")
@@ -56,8 +57,7 @@ def run_probe(work, bin_dir, mode, codec):
         try:
             ui = serial['desktop']['Desktop'](work)
             ui.wait('desktop', lambda _: 'K64-FOUNDATION-OK' in (work / 'serial.log').read_text())
-            ui.click(32, 754)
-            ui.click(100, 699)
+            ui.open_run()
             for key in 'recprobe':
                 ui.key(key)
             ui.key('ret')
@@ -79,7 +79,8 @@ def run_probe(work, bin_dir, mode, codec):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, required=True)
+    parser.add_argument('--work-dir', type=Path, default=Path('/tmp'))
     parser.add_argument('--hda', action='store_true')
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='k64-record-', dir='/tmp') as tmp:
+    with tempfile.TemporaryDirectory(prefix='k64-record-', dir=args.work_dir.resolve()) as tmp:
         check(Path(tmp), args.bin_dir.resolve(), args.hda)

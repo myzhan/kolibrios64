@@ -5,6 +5,7 @@ HDA_IN_TAG = 2
 HDA_IN_BDL = HDA_BDL + HDA_SLOTS * 16
 assert HDA_IN_BDL + HDA_SLOTS * 16 <= 4096
 assert PCM_CAPTURE_BYTES = HDA_BUF_BYTES
+include 'capture-api.inc'
 
 hda_capture_control:
         app_enter
@@ -14,7 +15,7 @@ hda_capture_control:
         lea     r15,[r14+80h]           ; first dedicated input stream
         test    rcx,rcx
         jz      .denied
-        cmp     rdx,PCM_CAPTURE_STOP
+        cmp     rdx,PCM_CAPTURE_GAIN_CAPS
         ja      .invalid
         cmp     rdx,PCM_CAPTURE_START
         je      .start
@@ -22,6 +23,7 @@ hda_capture_control:
         jne     .denied
         cmp     rdx,PCM_CAPTURE_STOP
         je      .stop
+        ja      .gain
         cmp     r9,PCM_CAPTURE_BYTES
         jb      .invalid
         mov     rcx,r13
@@ -85,12 +87,18 @@ hda_capture_control:
 .empty:
         xor     eax,eax
         jmp     .out
+.gain:
+        call    hda_input_gain
+        jc      .fault                  ; could not confirm rollback
+        jmp     .out
 .start:
         cmp     r13,PCM_CAPTURE_MIC
         je      .claim
         cmp     r13,PCM_CAPTURE_LINE
         jne     .invalid
 .claim:
+        cmp     byte [hda_dp_only],0
+        jne     .missing                ; no analog group or ADC to search
         cmp     qword [hda_capture_owner],0
         jne     .busy
         cmp     byte [hda_capture_dead],0
@@ -170,106 +178,11 @@ hda_capture_control:
         app_leave
         ret
 
-; R13 requested source. Accept ADC -> pin or ADC -> selector/mixer -> pin.
-; Inspect all capabilities before changing pin control or amplifier gain.
-hda_capture_find:
-        app_enter
-        mov     ebx,[hda_first_node]
-.adc:
-        mov     ecx,ebx
-        mov     edx,HDA_GET_PARAMETER+9
-        call    hda_verb
-        jc      .io
-        mov     ebp,eax
-        and     eax,0f00301h
-        cmp     eax,0100101h            ; stereo analog ADC with connection list
-        jne     .next
-        mov     ecx,ebx
-        test    ebp,10h
-        cmovz   ecx,[hda_group]
-        mov     edx,HDA_GET_PARAMETER+0ah
-        call    hda_verb
-        jc      .io
-        and     eax,020040h
-        cmp     eax,020040h
-        jne     .next
-        mov     ecx,ebx
-        mov     edx,HDA_GET_PARAMETER+0eh
-        call    hda_verb
-        jc      .io
-        and     eax,7fh
-        cmp     eax,1
-        jne     .next
-        mov     ecx,ebx
-        mov     edx,HDA_GET_CONNECTION
-        call    hda_verb
-        jc      .io
-        movzx   esi,ax
-        call    hda_capture_route
-        test    eax,eax
-        js      .io
-        jz      .next
-        mov     [hda_capture_adc],ebx
-        mov     byte [hda_capture_amp],0
-        mov     byte [hda_input_pin_amp],0
-        call    hda_power_input
-        jc      .io
-        mov     ecx,[hda_capture_pin]
-        mov     edx,0f0700h             ; GET_PIN_WIDGET_CONTROL in D0
-        call    hda_verb
-        jc      .io
-        mov     [hda_capture_ctl],al
-        xor     eax,eax
-        jmp     .out
-.next:
-        inc     ebx
-        cmp     ebx,[hda_end_node]
-        jb      .adc
-        mov     eax,APP_ENOENT
-        jmp     .out
-.io:
-        mov     eax,FS_EIO
-.out:
-        app_leave
-        ret
-
+include 'hda-input-find.inc'
 include 'hda-input-route.inc'
+include 'hda-input-apply.inc'
+include 'hda-input-gain.inc'
 include 'hda-input-pin.inc'
-
-hda_capture_connect:
-        app_enter
-        call    hda_input_apply
-        test    eax,eax
-        jnz     .io
-        mov     ebx,[hda_capture_adc]
-        mov     ecx,ebx
-        mov     edx,HDA_GET_PARAMETER+9
-        call    hda_verb
-        jc      .io
-        mov     edx,eax
-        mov     ecx,ebx
-        lea     r8,[hda_capture_amp]
-        call    hda_input_amp_enable
-        test    eax,eax
-        jnz     .io
-        call    hda_input_pin_enable
-        test    eax,eax
-        jnz     .io
-        mov     ecx,ebx
-        mov     edx,HDA_SET_FORMAT+HDA_FORMAT
-        call    hda_verb
-        jc      .io
-        mov     ecx,ebx
-        mov     edx,HDA_SET_TAG+(HDA_IN_TAG shl 4)
-        call    hda_verb
-        jc      .io
-        xor     eax,eax
-        jmp     .out
-.io:
-        mov     eax,FS_EIO
-.out:
-        app_leave
-        ret
 
 hda_capture_release:
         test    rcx,rcx
@@ -284,21 +197,6 @@ hda_capture_release:
         test    eax,eax
         setnz   [hda_capture_dead]
         mov     esi,eax
-        mov     ebx,[hda_capture_adc]
-        mov     ecx,ebx
-        mov     edx,HDA_SET_TAG
-        call    hda_verb
-        jnc     .pin
-        mov     esi,FS_EIO
-.pin:
-        call    hda_input_pin_restore
-        test    eax,eax
-        cmovnz  esi,eax
-        mov     ecx,ebx
-        lea     r8,[hda_capture_amp]
-        call    hda_input_amp_restore
-        test    eax,eax
-        cmovnz  esi,eax
         call    hda_input_restore
         test    eax,eax
         cmovnz  esi,eax

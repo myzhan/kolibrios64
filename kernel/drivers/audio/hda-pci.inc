@@ -1,8 +1,42 @@
 ; Port of drivers/audio/intel_hda/hdaudio.asm devices and azx_init_pci.
 ; Match complete IDs: unknown class 0403 controllers can use generic HDA
 ; but must not receive chipset-specific PCI writes.
+HDA_CNL_H  = 0xa3488086
+HDA_CNL_LP = 0x9dc88086
+
+; ESI device/vendor, EAX class/revision. Some Intel firmware advertises
+; the DSP as 040100. Only probe its legacy BAR0 on known functions.
+hda_pci_match:
+        shr     eax,8
+        cmp     eax,040100h
+        jne     .hd
+        mov     eax,esi
+        call    hda_is_cnp
+        je      .ok
+        jmp     .reject
+.hd:
+        shr     eax,8
+        cmp     eax,0403h
+        jne     .reject
+.ok:
+        clc
+        ret
+.reject:
+        stc
+        ret
+
+hda_is_cnp:
+        cmp     eax,HDA_CNL_H
+        je      .done
+        cmp     eax,HDA_CNL_LP
+.done:
+        ret
+
 hda_pci_profile:
         cld
+        lea     rsi,[hda_cnp_setup]
+        call    hda_is_cnp
+        je      .found
         lea     rdi,[hda_intel_ids]
         mov     ecx,HDA_INTEL_COUNT
         lea     rsi,[hda_intel_setup]
@@ -30,11 +64,97 @@ hda_pci_profile:
 
 ; Configuration byte offset, mask, replacement. Up to four saved bytes.
 ; TCSEL = traffic class 0. On Intel, bit 11 of Device Control is No Snoop.
+; Keep MISCBDCGE clear through controller reset and ring setup. The
+; first saved byte is temporary even on a successful probe.
+hda_cnp_setup:   db 0x48,0x40,0
 hda_intel_setup: db 0x44,7,0, 0x79,8,0, 0
+hda_cnp_clock:   db 0x48,0x40,0, 0
 hda_nv_setup:    db 0x44,7,0, 0x4e,15,15, 0x4d,1,1, 0x4c,1,1, 0
 hda_ati_setup:   db 0x44,7,0, 0x42,7,2, 0
 hda_other_setup: db 0x44,7,0
 hda_no_setup:    db 0
+
+; RBP mapped BAR0 physical address. Only touch the low PMCSR byte so
+; PME status (W1C) survives. Do not use a stale BAR after a D3hot reset.
+hda_pci_wake:
+        mov     byte [rdi+4],0
+        lea     rax,[hda_cnp_setup]
+        cmp     rsi,rax
+        jne     .ok
+        sub     rsp,40
+        mov     r8d,1
+        call    pci_find_capability
+        jc      .ready
+        cmp     cl,0f8h
+        ja      .fail
+        add     ecx,4
+        call    pci_cfg_read
+        mov     r9d,eax
+        and     al,3
+        jz      .ready
+        mov     [rdi+4],cl
+        mov     [rdi+5],al
+        and     r9b,not 3
+        mov     r8d,1
+        call    pci_cfg_write_sized
+        mov     eax,10000
+        call    pcm_io_delay
+        jc      .fail
+        movzx   ecx,byte [rdi+4]
+        add     ecx,ebx
+        call    pci_cfg_read
+        test    al,3
+        jnz     .fail
+        lea     ecx,[rbx+10h]
+        call    pci_cfg_read
+        test    al,1
+        jnz     .fail
+        mov     edx,eax
+        and     eax,-16
+        and     edx,6
+        jz      .check
+        cmp     edx,4
+        jne     .fail
+        mov     r9d,eax
+        add     ecx,4
+        call    pci_cfg_read
+        shl     rax,32
+        or      rax,r9
+.check:
+        cmp     rax,rbp
+        jne     .fail
+.ready:
+        add     rsp,40
+.ok:
+        clc
+        ret
+.fail:
+        add     rsp,40
+        stc
+        ret
+
+hda_pci_sleep:
+        movzx   ecx,byte [rdi+4]
+        test    ecx,ecx
+        jz      .done
+        add     ecx,ebx
+        call    pci_cfg_read
+        mov     r9d,eax
+        and     r9b,not 3
+        or      r9b,[rdi+5]
+        mov     r8d,1
+        jmp     pci_cfg_write_sized
+.done:
+        ret
+
+hda_pci_finish:
+        lea     rax,[hda_cnp_setup]
+        cmp     rsi,rax
+        jne     .done
+        lea     rsi,[hda_cnp_clock]
+        jmp     hda_pci_restore
+.done:
+        ret
 
 ; EBX PCI address, RSI profile, RDI caller's saved bytes. Use byte accesses
 ; to avoid echoing adjacent write-one-to-clear status bits on rollback.

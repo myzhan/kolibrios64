@@ -37,6 +37,17 @@ hda_model_immediate:
         ret
 
 hda_model_verb:
+        cmp     byte [hda_gain_fault],0
+        je      .normal_verb
+        mov     eax,edx
+        and     eax,0f0000h
+        cmp     eax,030000h
+        je      hda_gain_verb
+        cmp     eax,0b0000h
+        je      hda_gain_verb
+        cmp     edx,0f000dh
+        je      hda_gain_caps
+.normal_verb:
         sub     edx,HDA_GET_PARAMETER
         jz      .vendor
         cmp     edx,4
@@ -66,29 +77,42 @@ hda_model_verb:
         je      .trigger
         cmp     edx,HDA_GET_PIN_SENSE
         je      .sense
+        cmp     edx,0f0700h
+        je      .pin_control
+        cmp     edx,0ba000h             ; output amp left, index zero
+        je      .read_amp
+        cmp     edx,0b8000h             ; output amp right
+        je      .right_amp
         cmp     edx,0f0c00h
-        je      .get_eapd
+        je      hda_model_get_eapd
         mov     eax,edx
         and     eax,0fff00h
-        cmp     eax,HDA_SET_EAPD
-        je      .eapd
-        mov     eax,edx
-        and     eax,0fff00h
-        cmp     eax,HDA_SET_AMP+0b000h
+        cmp     eax,070c00h
+        je      hda_model_set_eapd
+        cmp     eax,03a000h
+        je      .mono_amp
+        cmp     eax,03b000h
         je      .amp
         cmp     eax,HDA_SET_PIN
         je      .pin
         cmp     eax,HDA_SET_CONNECTION
         je      .select
+        cmp     byte [hda_power_case],0
+        je      .plain_power
+        cmp     eax,HDA_SET_POWER
+        je      hda_power_model_set
+        cmp     edx,HDA_GET_POWER
+        je      hda_power_model_get
+.plain_power:
+        cmp     edx,HDA_SET_POWER+3
+        je      .power_down
         cmp     edx,HDA_SET_POWER
         je      .power_set
         cmp     edx,0f0500h
         je      .power_status
-        cmp     edx,HDA_SET_FORMAT+HDA_FORMAT
-        je      .ok
-        cmp     edx,HDA_SET_TAG+(HDA_TAG shl 4)
-        jne     .error
-        inc     byte [hda_model_tags]
+        cmp     edx,0f0100h
+        je      .selected
+        jmp     hda_model_dac
 .ok:
         xor     eax,eax
         ret
@@ -97,17 +121,26 @@ hda_model_verb:
         jnz     .error
         mov     eax,[hda_model_vendor]
         jmp     .reply
+.power_down:
+        btr     [hda_model_power_writes],ecx
+        jmp     .ok
 .power_set:
         bts     [hda_model_power_writes],ecx
         jmp     .ok
 .power_status:
-        bt      [hda_model_power_writes],ecx
-        jnc     .error
         inc     dword [hda_model_power_reads]
-        cmp     byte [hda_model_power_mode],1
-        je      .busy
+        cmp     ecx,5
+        jne     .power_mode
+        cmp     byte [hda_model_eapd_fault],7
+        je      .power_error            ; preceding pins are already powered
+.power_mode:
         cmp     byte [hda_model_power_mode],2
         je      .power_error
+        mov     eax,33h
+        bt      [hda_model_power_writes],ecx
+        jnc     .reply
+        cmp     byte [hda_model_power_mode],1
+        je      .busy
         cmp     byte [hda_model_power_mode],3
         jne     .ready
         cmp     dword [hda_model_power_ticks],2
@@ -124,9 +157,19 @@ hda_model_verb:
 .children:
         mov     eax,00020005h
         test    ecx,ecx
-        jnz     .reply
+        jz      .root
+        cmp     ecx,7
+        je      .ok
+        cmp     byte [hda_model_output_fault],10
+        jne     .reply
+        mov     eax,00020041h           ; second DAC at NID 66
+        jmp     .reply
+.root:
+        mov     eax,00070002h
+        cmp     byte [hda_power_case],16
+        jae     .reply
         mov     eax,00010001h
-        ret
+        jmp     .reply
 .group:
         mov     eax,1
         clc
@@ -135,18 +178,56 @@ hda_model_verb:
         mov     eax,80012017h           ; DAC override, step 23, mute
         cmp     ecx,2
         je      .reply
+        mov     eax,8001200bh           ; pin override, step 11, mute
+        cmp     ecx,4
+        jae     .reply
         mov     eax,00012008h           ; group default, step 8, no mute
         cmp     ecx,1
         jne     .error
         jmp     .reply
+.mono_amp:
+        cmp     ecx,4                   ; mono speaker
+        je      .pin_amp
+        cmp     ecx,3
+        jne     .error
+        mov     [hda_model_sel_gain],dl
+        jmp     .ok
 .amp:
         cmp     ecx,2
         je      .dac_amp
-        cmp     ecx,3
-        jne     .error
-        cmp     dl,8
-        jne     .error
+        cmp     ecx,5                   ; stereo headphone and line
+        jb      .error
+        cmp     ecx,6
+        ja      .error
+.pin_amp:
+        cmp     byte [hda_model_pin_amps],0
+        je      .error
+        cmp     cl,[hda_model_amp_timeout]
+        je      .error
+        mov     byte [hda_model_pin_gain+rcx-4],dl
         jmp     .ok
+.right_amp:
+        cmp     ecx,3
+        je      .error
+        cmp     ecx,4                   ; mono speaker has no right channel
+        je      .error
+        cmp     cl,[hda_model_stuck_right]
+        jne     .read_amp
+        mov     eax,8bh
+        jmp     .reply
+.read_amp:
+        movzx   eax,byte [hda_model_amp_gain]
+        cmp     ecx,2
+        je      .reply
+        movzx   eax,byte [hda_model_sel_gain]
+        cmp     ecx,3
+        je      .reply
+        cmp     ecx,4
+        jb      .error
+        cmp     ecx,6
+        ja      .error
+        movzx   eax,byte [hda_model_pin_gain+rcx-4]
+        jmp     .reply
 .dac_amp:
         inc     dword [hda_model_amp_writes]
         mov     [hda_model_amp_gain],dl
@@ -166,16 +247,33 @@ hda_model_verb:
         movzx   eax,[hda_model_latch]
         jmp     .reply
 .widget:
+        mov     eax,1
+        cmp     ecx,66
+        je      .reply
+        mov     eax,0f00000h
+        cmp     ecx,6
+        ja      .reply
         mov     eax,40dh
         cmp     ecx,2
         je      .reply
         mov     eax,0300504h
+        cmp     byte [hda_gain_fault],0
+        je      .selector
+        or      eax,3                   ; stereo selector with indexed input
+.selector:
         cmp     ecx,3
         je      .reply
         mov     eax,[hda_model_extra_widget]
         cmp     ecx,6
         je      .reply
         mov     eax,0400100h
+        cmp     byte [hda_model_pin_amps],0
+        je      .pin_type
+        or      eax,0ch
+        cmp     ecx,5
+        jne     .reply
+        or      eax,1
+.pin_type:
         cmp     ecx,5
         jne     .reply
         or      eax,400h
@@ -184,6 +282,9 @@ hda_model_verb:
         or      eax,80h
         jmp     .reply
 .pcm:
+        mov     eax,-1
+        cmp     byte [hda_model_output_fault],9
+        je      .reply
         mov     eax,020040h
         jmp     .reply
 .pin_caps:
@@ -197,21 +298,79 @@ hda_model_verb:
         cmp     byte [hda_model_trigger_required],0
         je      .reply
         or      eax,2
+        cmp     byte [hda_model_trigger_required],2
+        jne     .reply
+        or      eax,1                   ; trigger plus impedance sensing
         ret
 .list_length:
         mov     eax,1
+        cmp     ecx,4
+        jne     .selector_length
+        cmp     byte [hda_model_output_fault],20
+        jb      .reply
+        mov     eax,2
+        jmp     .reply
+.selector_length:
         cmp     ecx,3
         cmove   eax,[hda_model_list_length]
         jmp     .reply
 .select:
+        cmp     ecx,4
+        je      hda_model_pin_select
         ; Fixed pin connections do not implement SET_CONNECT_SEL.
         cmp     ecx,3
         jne     .error
         cmp     dword [hda_model_list_length],1
         je      .error
+        inc     byte [hda_model_select_sets]
+        cmp     byte [hda_model_output_fault],7
+        je      .ok
+        cmp     byte [hda_model_output_fault],21
+        jne     .store_sel
+        cmp     byte [hda_model_select_sets],2
+        je      .ok                     ; first restore silently ignored
+.store_sel:
         mov     [hda_model_selected],dl
+        cmp     dl,1
+        jne     .ok
+        cmp     byte [hda_model_output_fault],16
+        je      .error                  ; latched but lost SET reply
         jmp     .ok
+.selected:
+        cmp     ecx,4
+        je      hda_model_pin_selected
+        cmp     ecx,3
+        jne     .error
+        cmp     dword [hda_model_list_length],1
+        je      .error
+        mov     eax,-1
+        cmp     byte [hda_model_output_fault],8
+        je      .reply
+        cmp     byte [hda_model_output_fault],15
+        je      .error
+        cmp     byte [hda_model_select_sets],1
+        jne     .read_sel
+        cmp     byte [hda_model_output_fault],17
+        je      .error
+        cmp     byte [hda_model_output_fault],18
+        je      .reply
+.read_sel:
+        movzx   eax,byte [hda_model_selected]
+        jmp     .reply
 .connection:
+        cmp     ecx,4
+        jne     .headphone
+        cmp     byte [hda_model_output_fault],20
+        jb      .normal
+        mov     eax,0304h              ; pin skips itself, selects selector 3
+        jmp     .reply
+.headphone:
+        cmp     ecx,5
+        jne     .normal
+        mov     eax,66
+        cmp     byte [hda_model_output_fault],10
+        je      .reply
+.normal:
         mov     eax,3
         cmp     ecx,3
         jne     .reply
@@ -221,6 +380,8 @@ hda_model_verb:
         mov     eax,[hda_model_speaker_default+rcx*4-16]
         jmp     .reply
 .trigger:
+        cmp     ecx,6
+        je      hda_model_line_trigger
         inc     byte [hda_model_triggers]
         cmp     ecx,5
         jne     .error
@@ -231,43 +392,41 @@ hda_model_verb:
         mov     byte [hda_model_trigger_armed],1
         jmp     .ok
 .sense:
+        cmp     ecx,6
+        je      hda_model_line_sense
         inc     byte [hda_model_reads]
         cmp     ecx,5
         jne     .error
         mov     al,[hda_model_trigger_required]
+        cmp     al,2
+        je      .measuring
         cmp     al,[hda_model_trigger_armed]
         jne     .error
         mov     byte [hda_model_trigger_armed],0
+.measuring:
         mov     eax,[hda_model_presence]
         jmp     .reply
-.get_eapd:
-        mov     eax,1                  ; speaker in balanced mode
+.pin_control:
         cmp     ecx,4
+        jb      .error
+        cmp     ecx,6
+        ja      .error
+        mov     eax,-1
+        cmp     cl,[hda_model_bad_read]
         je      .reply
-        mov     eax,4                  ; headphone channels swapped
-        cmp     ecx,5
-        je      .reply
-        mov     eax,2                  ; already powered, no write allowed
+        cmp     byte [hda_pin_fault],0
+        jne     hda_pin_model_get
+        movzx   eax,byte [hda_model_pins+rcx-4]
         jmp     .reply
-.eapd:
-        cmp     ecx,4
-        jne     .hp_eapd
-        cmp     dl,3
-        jne     .error
-        jmp     .record_eapd
-.hp_eapd:
-        cmp     ecx,5
-        jne     .error
-        cmp     dl,6
-        jne     .error
-.record_eapd:
-        bts     dword [hda_model_eapd],ecx
-        jmp     .ok
 .pin:
         cmp     ecx,4
         jb      .error
         cmp     ecx,6
         ja      .error
+        cmp     byte [hda_pin_fault],0
+        jne     hda_pin_model_set
+        cmp     cl,[hda_model_ignore_pin]
+        je      .ok                     ; acknowledges SET without latching it
         cmp     byte [hda_model_fail_disable],1
         jne     .write
         test    dl,dl
@@ -421,14 +580,18 @@ hda_model_probe:
         jne     .fail
         cmp     dword [hda_model_amp_writes],5
         jne     .fail
-        cmp     byte [hda_model_tags],2
+        cmp     byte [hda_model_tags],1 ; shared DAC programmed only once
         jne     .fail
-        cmp     dword [hda_model_eapd],30h
+        cmp     dword [hda_model_eapd],020603h
+        jne     .fail
+        cmp     dword [hda_model_eapd_reads],0202h
+        jne     .fail
+        cmp     dword [hda_model_eapd_writes],0101h
         jne     .fail
         cmp     word [hda_route_input+3*2],1
         jne     .fail
         mov     dword [hda_model_presence],80000000h
-        call    hda_jack_poll
+        call    hda_model_change
         cmp     word [hda_model_pins],0c000h
         jne     .fail
         mov     bl,[hda_model_writes]
@@ -437,17 +600,17 @@ hda_model_probe:
         jne     .fail
         mov     dword [hda_model_presence],0
         mov     byte [hda_model_fail_disable],1
-        call    hda_jack_poll
-        cmp     word [hda_model_pins],0c040h
+        call    hda_model_change
+        cmp     word [hda_model_pins],0c040h ; rollback to zero also blocked
         jne     .fail
         ; The jack is reinserted before a failed mute can be retried.
         mov     dword [hda_model_presence],80000000h
         mov     byte [hda_model_fail_disable],0
-        call    hda_jack_poll
+        call    hda_model_change
         cmp     word [hda_model_pins],0c000h
         jne     .fail
         mov     dword [hda_model_presence],0
-        call    hda_jack_poll
+        call    hda_model_change
         cmp     word [hda_model_pins],0040h
         jne     .fail
         ; Ordinary pins never get SET_PIN_SENSE. For a trigger-required
@@ -478,8 +641,8 @@ hda_model_probe:
         cmp     word [hda_model_pins],0c000h
         jne     .fail
         mov     byte [hda_model_trigger_error],0
-        call    hda_jack_poll
-        cmp     byte [hda_model_triggers],3
+        call    hda_model_change
+        cmp     byte [hda_model_triggers],4
         jne     .fail
         cmp     word [hda_model_pins],0040h
         jne     .fail
@@ -536,13 +699,65 @@ hda_model_probe:
         cmp     dword [hda_model_pins],00c00000h
         jne     .fail
         mov     dword [hda_model_presence],80000000h
-        call    hda_jack_poll
+        call    hda_model_change
         cmp     dword [hda_model_pins],0000c000h
         jne     .fail
         mov     dword [hda_model_presence],0
-        call    hda_jack_poll
+        call    hda_model_change
         cmp     dword [hda_model_pins],00c00000h
         jne     .fail
+
+        ; Fixed speaker, removable line and headphone on the same DAC.
+        ; Poll line changes even without a headphone notification.
+        mov     dword [hda_model_speaker_default],80100010h
+        mov     dword [hda_model_extra_caps],1001ch
+        call    hda_codec_setup
+        test    eax,eax
+        jnz     .fail
+        cmp     dword [hda_model_pins],40h
+        jne     .fail
+        mov     dword [hda_model_line_presence],80000000h
+        add     dword [r14+30h],HDA_JACK_INTERVAL
+        call    hda_jack_service
+        call    hda_model_confirm
+        cmp     dword [hda_model_pins],00c00000h
+        jne     .fail
+        mov     dword [hda_model_presence],80000000h
+        call    hda_model_change
+        cmp     dword [hda_model_pins],0c000h
+        jne     .fail
+        mov     dword [hda_model_presence],0
+        mov     dword [hda_model_line_presence],-1
+        call    hda_jack_poll
+        cmp     dword [hda_model_pins],0c000h
+        jne     .fail
+        mov     dword [hda_model_line_presence],0
+        call    hda_model_change
+        cmp     dword [hda_model_pins],40h
+        jne     .fail
+        ; A machine without a headphone pin still needs line polling.
+        mov     dword [hda_model_headphone_default],40200000h
+        call    hda_codec_setup
+        test    eax,eax
+        jnz     .fail
+        mov     dword [hda_model_line_presence],80000000h
+        add     dword [r14+30h],HDA_JACK_INTERVAL
+        call    hda_jack_service
+        call    hda_model_confirm
+        cmp     dword [hda_model_pins],00c00000h
+        jne     .fail
+        mov     dword [hda_model_headphone_default],0200000h
+        mov     dword [hda_model_extra_default],100h
+        call    hda_codec_setup
+        test    eax,eax
+        jnz     .fail
+        cmp     dword [hda_model_pins],00c00040h
+        jne     .fail
+        mov     dword [hda_model_presence],80000000h
+        call    hda_model_change
+        cmp     dword [hda_model_pins],0c000h
+        jne     .fail
+        mov     dword [hda_model_presence],0
 
         ; An output labelled Other must not compete with headphones.
         mov     dword [hda_model_speaker_default],40100000h
@@ -566,6 +781,12 @@ hda_model_probe:
         ; Never fall back to an input-only pin, a digital output, or a
         ; disconnected jack, even when that leaves the codec unusable.
         mov     dword [hda_model_pins],0
+        mov     dword [hda_model_extra_default],00a00000h
+        mov     dword [hda_model_extra_caps],30h
+        call    hda_codec_setup
+        cmp     eax,FS_EIO
+        jne     .fail
+        mov     dword [hda_model_extra_default],00f00000h
         mov     dword [hda_model_extra_caps],20h
         call    hda_codec_setup
         cmp     eax,FS_EIO
@@ -577,10 +798,31 @@ hda_model_probe:
         jne     .fail
         cmp     dword [hda_model_pins],0
         jne     .fail
+        call    hda_model_output_test
+        test    eax,eax
+        jnz     .fail
+        call    hda_gain_test
+        test    eax,eax
+        jnz     .fail
+        call    hda_model_eapd_test
+        test    eax,eax
+        jnz     .fail
+        call    hda_model_pin_mute_test
+        test    eax,eax
+        jnz     .fail
+        call    hda_pin_rollback_test
+        test    eax,eax
+        jnz     .fail
         call    hda_model_power_test
         test    eax,eax
         jnz     .fail
+        call    hda_power_rollback_test
+        test    eax,eax
+        jnz     .fail
         call    hda_model_unsol_test
+        test    eax,eax
+        jnz     .fail
+        call    hda_model_stable_test
         test    eax,eax
         jnz     .fail
         lea     rsi,[hda_model_ok]
