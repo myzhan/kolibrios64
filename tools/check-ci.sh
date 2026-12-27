@@ -213,6 +213,7 @@ run_qemu_desktop() {
     run_check ktcc-access python3 -B tests/stage2-desktop/check-ktcc-access.py --bin-dir "$bin"
     run_check ktcc-drawlimits python3 -B tests/stage2-desktop/check-ktcc-drawlimits.py --bin-dir "$bin"
     run_check ktcc-blitter python3 -B tests/stage2-desktop/check-ktcc-blitter.py --bin-dir "$bin"
+    run_check ktcc-dirkey python3 -B tests/stage2-desktop/check-ktcc-dirkey.py --bin-dir "$bin"
     run_check ktcc-shm python3 -B tests/stage2-desktop/check-ktcc-shm.py --bin-dir "$bin"
     run_check ktcc-memory64 python3 -B tests/stage2-desktop/check-ktcc-memory64.py --bin-dir "$bin"
     run_check ktcc-impdef python3 -B tests/stage2-desktop/check-ktcc-impdef.py --bin-dir "$bin"

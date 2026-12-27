@@ -230,6 +230,7 @@ app_h_system:
         jne     .aux_legacy
         mov     rcx,[r12+CPU_FRAME_RSI]
         mov     rdx,[r12+CPU_FRAME_RDX]
+        mov     r8,[r12+CPU_FRAME_R10]
         call    fsys_bind_directory
         jmp     .signed
 .aux_legacy:

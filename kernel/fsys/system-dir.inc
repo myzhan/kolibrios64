@@ -283,6 +283,7 @@ fsys_bind_directory:
         fsys_enter
         cmp     byte [fs_alias_path],0
         jne     .busy
+        mov     r14,r8                   ; optional SearchAP selector
         mov     r15,rdx
         call    fsys_copy_string
         test    eax,eax
@@ -336,6 +337,13 @@ fsys_bind_directory:
         jne     .skip
         test    al,al
         jnz     .compare
+        ; Only the second reserved name matches the original SearchAP
+        ; table. The stock /k and k:/ aliases keep their original target.
+        cmp     r14,DIRECTORY_BIND_SEARCHAP
+        jne     .exists
+        lea     rax,[.after_searchap]
+        cmp     rsi,rax
+        je      .prepare
         jmp     .exists
 .skip:
         test    al,al
@@ -374,6 +382,7 @@ fsys_bind_directory:
         jz      .exists
         cmp     eax,FS_ENOENT
         jne     .out
+.prepare:
         mov     rcx,r15
         call    fsys_prepare_system_dir
         test    eax,eax
@@ -395,4 +404,5 @@ fsys_bind_directory:
 .out:
         fsys_leave
         ret
-.reserved db 'k',0,'kolibrios',0,'sys',0,'programs',0,'settings',0,0
+.reserved db 'k',0,'kolibrios',0
+.after_searchap db 'sys',0,'programs',0,'settings',0,0

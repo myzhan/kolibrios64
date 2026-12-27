@@ -45,7 +45,10 @@ SYSTEM_PROCESS_CONSOLE = 4
 ; letters, digits, '-' and '_' or non-ASCII), RDX = absolute physical
 ; directory path (optional encoding tag). Match ASCII case-insensitively.
 ; Returns 0, -4 for a name collision, -12 if already mounted, or -errno.
-; Retired with its source volume. /k and /kolibrios are independent.
+; Retired with its source volume. Original SearchAP supplies the key
+; "kolibrios" to bind /kolibrios independently of /k. Only the explicit
+; R10 selector below permits this stock name. Other collisions still fail.
+DIRECTORY_BIND_SEARCHAP = 0x3033444b
 SYSTEM_BIND_DIRECTORY = 186
 DIRECTORY_ALIAS_MAX = 63
 SYSTEM_SET_AUX_DIR = 59        ; RSI = existing physical directory, binds /k and /kolibrios
