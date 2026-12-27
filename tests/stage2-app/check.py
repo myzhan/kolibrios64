@@ -2381,8 +2381,8 @@ FIXTURES = [
      'app_program_path:\n', 'check'),
     # defect class: table budget. The +3 adjudication is frozen
     ('budget-guard-removed', 'kernel/app/app.inc',
-     '        cmp     rax, APP_TABLE_BUDGET\n        jne     .fail_eio\n',
-     '', 'check'),
+     '        cmp     rax, APP_TABLE_BUDGET\nend if\n        jne     .fail_eio\n',
+     'end if\n', 'check:launch.budget_compare_is_three'),
     # defect class: the 16 KiB code domain gate
     ('size-gate-removed', 'kernel/app/app.inc',
      '        cmp     rax, APP_USER_CODE_SIZE\n        ja      .early_eio\n',
