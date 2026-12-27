@@ -37,19 +37,26 @@ void SDL_MixAudio(Uint8 *dst,const Uint8 *src,Uint32 len,int volume) {
         sample_write(dst,fmt,sample_read(dst,fmt)+sample_read(src,fmt)*volume/128);
 }
 
-static unsigned audio_status(void) {
-    return __atomic_load_n(&device.status,__ATOMIC_ACQUIRE);
-}
-static void audio_set(unsigned value) {
-    __atomic_store_n(&device.status,value,__ATOMIC_RELEASE);
-}
+#ifdef __TINYC__
+/* KTCC 0.9.26 has no __atomic intrinsics. The guest glue implements
+ * acquire/release on the aligned status and lock words. */
+static unsigned audio_load(unsigned *);
+static unsigned audio_exchange(unsigned *);
+static void audio_store(unsigned *,unsigned);
+#else
+#define audio_load(p) __atomic_load_n(p,__ATOMIC_ACQUIRE)
+#define audio_store(p,v) __atomic_store_n(p,v,__ATOMIC_RELEASE)
+#define audio_exchange(p) __atomic_exchange_n(p,1,__ATOMIC_ACQUIRE)
+#endif
+static unsigned audio_status(void) { return audio_load(&device.status); }
+static void audio_set(unsigned value) { audio_store(&device.status,value); }
 SDL_audiostatus SDL_GetAudioStatus(void) { return (SDL_audiostatus)audio_status(); }
 void SDL_LockAudio(void) {
     if (!device.tid) return;
-    while (__atomic_exchange_n(&device.lock,1,__ATOMIC_ACQUIRE)) SDL_Delay(10);
+    while (audio_exchange(&device.lock)) SDL_Delay(10);
 }
 void SDL_UnlockAudio(void) {
-    __atomic_store_n(&device.lock,0,__ATOMIC_RELEASE);
+    audio_store(&device.lock,0);
 }
 
 // Keep both interpolation endpoints across mixer blocks and callback boundaries.
@@ -84,11 +91,14 @@ static void audio_render(void) {
         }
     }
 }
+#ifdef __TINYC__
+extern void k64_worker(void);
+#else
 extern void sdl_audio_entry(void);
+#endif
 void sdl_audio_worker(void) {
     while (audio_status()!=SDL_AUDIO_STOPPED) {
-        if (audio_status()!=SDL_AUDIO_PLAYING ||
-            __atomic_exchange_n(&device.lock,1,__ATOMIC_ACQUIRE)) {
+        if (audio_status()!=SDL_AUDIO_PLAYING || audio_exchange(&device.lock)) {
             SDL_Delay(10);
             continue;
         }
@@ -148,7 +158,13 @@ int SDL_OpenAudio(SDL_AudioSpec *desired,SDL_AudioSpec *obtained) {
     device.stack=stack;
     device.lock=0;
     audio_set(SDL_AUDIO_PAUSED);
+#ifdef __TINYC__
+    /* KTCC's startup.inc enters the callback passed to CREATE_IDENTIFIED
+     * in RDX, aligns the pinned stack and exits the worker on return. */
+    long tid=OS(10,55,k64_worker,sdl_audio_worker,stack,0).value;
+#else
     long tid=OS(10,55,sdl_audio_entry,0,stack,0).value;
+#endif
     if (tid<=0) {
         audio_set(SDL_AUDIO_STOPPED);
         OS(10,49,stack,0,0,0);
@@ -243,3 +259,9 @@ SDL_AudioSpec *SDL_LoadWAV(const char *path,SDL_AudioSpec *spec,Uint8 **out,Uint
 void SDL_FreeWAV(Uint8 *data) {
     if (data) OS(10,49,data,0,0,0);
 }
+
+#ifndef __TINYC__
+#undef audio_load
+#undef audio_store
+#undef audio_exchange
+#endif

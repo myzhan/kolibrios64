@@ -3,7 +3,11 @@
 
 /* Source-compatible SDL 1.2 video and input subset for freestanding K64 C.
  * Define K64_SDL_AUDIO and include audio-entry.inc for PCM callbacks.
- * Link SDL.c and include k64.inc once in the application image. */
+ * Link SDL.c and include k64.inc once in the application image.
+ * KTCC supplies both the startup trampoline and the audio implementation. */
+#if defined(__TINYC__) && defined(__KOLIBRIOS64__) && !defined(K64_SDL_AUDIO)
+#define K64_SDL_AUDIO 1
+#endif
 typedef unsigned char Uint8;
 typedef unsigned short Uint16;
 typedef short Sint16;
