@@ -11,3 +11,15 @@ user/bcc_examples/[12].txt -text -whitespace
 
 # Preserve the bundled upstream FLAC decoder header byte for byte.
 user/dr_flac/dr_flac.h -text -whitespace
+
+# The compiler SDK embeds these upstream inputs verbatim, including CRLF.
+user/ktcc/cryptal/library/memory.h -text -whitespace
+user/ktcc/mbedtls/include/mbedtls/debug.h -text -whitespace
+user/ktcc/mbedtls/include/mbedtls/ecp_internal.h -text -whitespace
+user/ktcc/source/tccgen.c -text -whitespace
+user/ktcc/source/tccpp.c -text -whitespace
+user/ob07/lib/**/*.ob07 -text -whitespace
+user/ob07/source/*.ob07 -text -whitespace
+user/xdpk/examples/**/*.pas -text -whitespace
+user/xdpk/projects2026/*.pas -text -whitespace
+user/xdpk/units/*.pas -text -whitespace
