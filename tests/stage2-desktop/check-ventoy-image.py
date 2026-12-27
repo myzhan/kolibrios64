@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the packaged UEFI disk against the inputs used by the desktop build."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import runpy
@@ -74,17 +75,30 @@ def check_links(desktop, manifest, importing_apps):
     print(f'PASS {len(exports)} native library paths, {len(requests)} static imports across installed paths')
 
 
-def check_programs(desktop):
+def check_programs(desktop, diagnostic=False):
     manifest = json.loads((ROOT / 'user/desktop-manifest.json').read_text())
     importing_apps = set()
     installed = {}
+    total = 0
     for path, source in manifest.items():
+        host = ROOT / source
+        if host.is_dir():
+            for child in host.rglob('*'):
+                if child.is_file():
+                    name = path.rstrip('/') + '/' + child.relative_to(host).as_posix().upper()
+                    assert desktop.read(name) == child.read_bytes(), name
+                    total += 1
+            continue
+        expected = host.read_bytes()
+        if diagnostic and path == '/SETTINGS/AUTORUN.DAT':
+            expected = host.read_text().rstrip().encode() + b'\n/PROGRAMS/TERM.BIN "--exec /programs/hwprobe.bin --audio" 0\n'
+        data = desktop.read(path)
+        assert data == expected, path
+        total += 1
         if not (source.startswith('build/user-') and source.endswith('.bin')):
             continue
         entry = desktop.resolve(path)
         assert not entry.is_dir and entry.attr & 1, path
-        data = desktop.read(path)
-        assert data == (ROOT / source).read_bytes(), path
         # Mirror the native image checks in kernel/app/app.inc.
         assert len(data) >= 24 and data[:8] == b'K64APP01', path
         size, start, flags = struct.unpack_from('<IIQ', data, 8)
@@ -93,10 +107,41 @@ def check_programs(desktop):
         if flags & 2:
             importing_apps.add(path)
         installed[path.upper()] = source
+    print(f'PASS {total} manifest files including expanded directories')
     check_links(desktop, manifest, importing_apps)
     for path in ('/SYS/CPU', '/SYS/DEVELOP/MENU', '/SYS/MEDIA/PIANO',
                  '/SYS/DEMOS/EYES', '/SYS/SHELL', '/KOLIBRIOS/UTILS/FSPEED'):
         assert path in installed, path
+    for alias in ('/SYS/DEVELOP/XDPK', '/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX'):
+        assert installed[alias] == installed['/PROGRAMS/XDPK.BIN']
+    native = '/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/'
+    assert native+'X64.KEX' in installed
+    compiler = desktop.read(native+'X64.KEX')
+    startup = desktop.read(native+'UNITS/STARTUP.BIN')
+    assert len(startup) == 2048 and startup[24:40] == bytes(16)
+    assert struct.unpack_from('<I', startup, 40)[0] == 1
+    assert compiler[:24] == startup[:24] and compiler[40:2048] == startup[40:]
+    main, initialized, total_data, code = struct.unpack_from('<4I', compiler, 24)
+    assert main < code and initialized <= total_data and 2048+code+initialized == len(compiler)
+    fp = '/KOLIBRIOS/DEVELOP/FP/'
+    assert installed['/SYS/DEVELOP/EXE2KOS'] == installed['/PROGRAMS/EXE2KOS.BIN'] == installed[fp+'BIN/EXE2KOS.KEX']
+    stub = desktop.read(fp+'BIN/START64.BIN')
+    assert len(stub) == 160 and stub[:8] == b'K64APP01' and stub[36:40] == b'FP64'
+    for name, source in (('BIN/EXE2KOS', 'UTILS/EXE2KOS/EXE2KOS'),
+                         ('EXAMPLES/EXAMPLE', 'EXAMPLES/EXAMPLE'), ('EXAMPLES/RAY', 'EXAMPLES/RAY')):
+        assert desktop.read(fp+source+'.PAS')
+        app = desktop.read(fp+name+'.KEX')
+        assert app[:24] == startup[:24] and app[40:2048] == startup[40:]
+        entry, init, data_size, code_size = struct.unpack_from('<4I', app, 24)
+        assert entry < code_size and init <= data_size and len(app) == 2048+code_size+init
+    for source in ('COMMON', 'PARSER', 'SCANNER', 'CODEGEN', 'LINKER', 'XDPK',
+                   'UNITS/SYSTEM', 'UNITS/SYSUTILS', 'UNITS/CRT', 'UNITS/KOLIBRIOS', 'UNITS/TINYGL',
+                   'UNITS/LIBS', 'UNITS/LIBINI', 'UNITS/NETWORK', 'UNITS/LIBIMG',
+                   'UNITS/PROCLIB', 'UNITS/OPENDLG', 'UNITS/COLORDLG'):
+        assert desktop.read(native+source+'.PAS')
+    assert '/LIB/LIBIMG.K64' in manifest
+    assert desktop.read('/KOLIBRIOS/DEVELOP/TCC/LIB/LIBIMG.DEF').startswith(b'LIBRARY LIBIMG.K64\n')
+    print('PASS native XD Pascal compiler, runtime and self-hosting sources')
     assert installed['/SYS/DEVELOP/FASM'] == installed['/PROGRAMS/FASM.BIN']
     assert not desktop.resolve('/KOLIBRIOS/UTILS/TEDIT/T_EDIT.INI').attr & 1
     for alias, command in [('/SYS/FORMAT', 'FORMAT'),
@@ -175,9 +220,15 @@ def check_programs(desktop):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
+    parser.add_argument('--bin-dir', type=Path)
+    parser.add_argument('--nec8', action='store_true', help='check the NEC8 diagnostic image and automatic report')
     args = parser.parse_args()
-    disk = (args.bin_dir / 'KolibriOS64.img').read_bytes()
+    if args.bin_dir is None:
+        args.bin_dir = ROOT / ('build/nec8' if args.nec8 else 'build/fasm2')
+    image = args.bin_dir / 'KolibriOS64.img'
+    disk = image.read_bytes()
+    digest = image.with_suffix('.img.sha256').read_text().split()
+    assert digest == [hashlib.sha256(disk).hexdigest(), image.name], image
     assert disk[510:512] == b'\x55\xaa' and disk[450] == 0xef
     lba, sectors = struct.unpack_from('<II', disk, 454)
     assert lba > 0 and (lba + sectors) * 512 == len(disk)
@@ -191,9 +242,10 @@ def main():
     ]:
         assert esp.read(path) == host.read_bytes(), path
     ramdisk = esp.read('/EFI/RAMDISK.IMG')
-    assert ramdisk == (ROOT / 'build/fs-v1/disk-desktop.img').read_bytes()
+    payload = args.bin_dir / 'disk-probe.img' if args.nec8 else ROOT / 'build/fs-v1/disk-desktop.img'
+    assert ramdisk == payload.read_bytes()
     desktop = Fat32(ramdisk, long_names=True)
-    check_programs(desktop)
+    check_programs(desktop, args.nec8)
     for directory, pattern, target in [
         ('meforth', '*.f', '/SYS/'),
         ('kol_f_edit', '*.ced', '/KOLIBRIOS/DEVELOP/KOL_F_EDIT/'),

@@ -49,7 +49,7 @@ DESKTOP_SIZE_MIB = 42  # minimum for automatic desktop images
 # Replacing a full-screen wallpaper keeps the previous cache until commit.
 # Include both KBG headers, cluster rounding and space for settings.
 DESKTOP_RESERVE_BYTES = 2 * (1024 * 768 * 4 + 512) + 64 * 1024
-BOOT_LIMIT_MIB = 64
+BOOT_LIMIT_MIB = 92
 
 
 class BuildError(Exception):

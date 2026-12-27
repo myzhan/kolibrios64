@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise Piton 0.3.1 through PS/2 input and QEMU framebuffer captures."""
+"""Exercise Piton 0.3.1 through USB HID input and QEMU framebuffer captures."""
 import argparse
 from pathlib import Path
 import runpy

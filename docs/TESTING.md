@@ -33,7 +33,7 @@ UEFI 引导器加载 64 位内核，传递固件内存图和显示信息。内�
 K64_NATIVE_TEST=1 OUTDIR=build/test-bin ./build_fasm2.sh
 ```
 
-构建会生成普通内核、FAT32 的 `disk.img`、`disk-big.img`、`disk-app.img`、`disk-desktop.img` 和 `build/native-test/disk.img`。桌面盘从 42 MiB 起按簇占用自动扩容，上限 64 MiB。`python3 tests/stage2-fs/check-desktop-size.py` 检查默认容量、显式容量、自动扩容和引导上限。自动扩容时保留 6 MiB 加 65 KiB，供两份壁纸和设置写入。打包检查验证至少能容纳两份带头部的壁纸。基础文件系统布局测试仍使用 34 MiB 的固定几何参数。APP 检查生成 QEMU 诊断所用的 CHIP-8 模型证据。各 QEMU 用例都应从生成的镜像复制一份独立磁盘，复验写入用例时需要重新复制。
+构建会生成普通内核、FAT32 的 `disk.img`、`disk-big.img`、`disk-app.img`、`disk-desktop.img` 和 `build/native-test/disk.img`。桌面盘从 42 MiB 起按簇占用自动扩容，上限 92 MiB。UEFI 优先申请连续内存。分段加载时，首段为 36 MiB，后续最多七段。总容量不超过 64 MiB 时每段 4 MiB，更大时每段 8 MiB，末段按实际长度读取。完整镜像的常规启动测试使用 160 MiB 内存，缩放和编译模块测试使用 256 MiB。`python3 tests/stage2-fs/check-desktop-size.py` 检查默认容量、显式容量、自动扩容和引导上限。自动扩容时保留 6 MiB 加 65 KiB，供两份壁纸和设置写入。打包检查验证至少能容纳两份带头部的壁纸。基础文件系统布局测试仍使用 34 MiB 的固定几何参数。APP 检查生成 QEMU 诊断所用的 CHIP-8 模型证据。各 QEMU 用例都应从生成的镜像复制一份独立磁盘，复验写入用例时需要重新复制。
 
 ## GitHub Actions
 
@@ -170,7 +170,7 @@ python3 tests/stage2-desktop/check-native.py --near-full "$art" "$art/disk.img"
 
 同一用例装载 `K64LIB02`，验证按名称和序号调用、代码指针与数据指针的重定位、独立实例的数据及零填充页、进程退出释放和地址复用。探针还检查文件读入只能写进数据页，并让子进程尝试执行零填充页，确认内核报告执行权限错误并保留父进程的数据。
 
-`K64LIB03` 用例装载两个分支依赖同一个 `K64LIB02` 底层库的四模块依赖图。通过两次调用的返回值确认分支共用同一份底层状态。用例还检查循环依赖、缺失导出后的槽位回收、容量耗尽，以及关闭后重新打开时状态复位。失败阶段为 `K`。
+`K64LIB03` 用例装载两个分支依赖同一个 `K64LIB02` 底层库的四模块依赖图。通过两次调用的返回值确认分支共用同一份底层状态。再装载四个库占满八个槽位，检查第九次装载返回 ENOMEM。用例还检查循环依赖、缺失导出后的槽位回收，以及关闭后重新打开时状态复位。失败阶段为 `K`。
 
 可执行文件导入用例通过 `PROCESS_SPAWN_CHECKED` 启动带导入表的 `K64APP01`。子程序从第二页的导入槽调用库函数并读写库的 BSS，连续启动两次都须读到全零的初始数据。缺失导出返回 `-3`，磁盘映像中已写入非零值的导入槽返回 `-1`，两种情况均在进入用户态前被拒绝。失败阶段为 `!`。
 
@@ -261,6 +261,8 @@ python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 2 ut
 
 ## C-- 源码编译
 
+`python3 -B tests/stage2-desktop/check-cmm-language.py --bin-dir build/fasm2` 编译运行原版 RGB 类，检查成员解析、同名参数、同类方法调用、二进制字面量、隐式返回、未对齐访问和交换操作数的副作用，另验证错误输入保留旧文件。
+
 `python3 -B tests/stage2-desktop/check-cmm-experiments.py --bin-dir build/fasm2` 在临时 FAT32 盘放入输入文件，再从“运行”打开四个程序。检查 ARM 示例的两个寄存器结果、内存分配示例复用四个块、Lisp 的文件及交互求值、异常括号和深度限制。BrainF*ck 用例检查循环跳转、两侧越界、Esc 中止和键盘输入。Shell 还会启动 kernprobe 并检查退出状态，确认未注册的 81 号调用返回 -6。CI 中的任务名为 `cmm-experiments`。
 
 在同一命令末尾加 `--guest` 可验证系统内编译。测试从镜像的 `/KOLIBRIOS/DEVELOP/C--/EXPERIMENTAL` 依次读取这五个程序的源文件，运行系统内的 CMM 编译器并检查退出状态和输出文件头，再对新生成的 `/test.bin` 执行相同检查。CI 任务为 `cmm-experiments-guest`。
@@ -303,6 +305,8 @@ C-- 图像测试还读取 Pillow 生成的 LZW TIFF，检查旋转后的尺寸�
 
 ## TextEdit 和开发工具
 
+`python3 -B tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 fasm` 在系统内驱动 FASM 源文件、结果和路径编辑框，检查鼠标拖选、插入和覆盖、剪贴板、长路径滚动、子目录输出、DBG、KolDbg 单步和 Tinypad 联动。
+
 下面的脚本各自构造临时 FAT32 盘并启动 QEMU，互相独立。需要已完成的桌面构建。
 
 ```sh
@@ -315,7 +319,7 @@ python3 -B tests/stage2-desktop/check-meforth.py --bin-dir build/fasm2
 - TextEdit 逐像素核对 ASM、HTML、C++、自定义 CFG、压缩常量表和俄文词典。检查 F1 插入、F5 重载、撤销重做、CRLF 保存及共用代码的 CEdit 配色。
 - TE_Syntax 先在宿主机把九份 SYN 转成汇编并用 fasm2 还原，逐字节比较。加 `--host-only` 可只运行这部分。虚拟机内测试损坏文件、KPCK 解包、编辑、保存、F9 调用 FASM，以及 F6 写入关联后 TextEdit 的高亮。
 - Kol F Edit 验证控件布局与属性、撤销重做、项目往返和损坏文件处理，再由系统内 C-- 编译器编译导出的窗体，启动程序核对标签位置。
-- meForth 执行原版启动脚本和局部变量库，检查 64 位运算、递归、循环、嵌套文件和交互错误恢复。图形示例还检查窗口、按键、控制台切换和扬声器录音频率。
+- meForth 执行原版启动脚本和局部变量库，检查 64 位运算、递归、循环、嵌套文件和交互错误恢复。编译词测试包含原版 `$"`、`ENDOF`、`ENDCASE`、词典查询、延后编译、执行令牌和字面量复制。图形示例还检查窗口、按键、控制台切换和扬声器录音频率。
 
 ## TinyTextEditor
 
@@ -361,7 +365,7 @@ python3 -B tests/stage2-desktop/check-meforth.py --bin-dir build/fasm2
 | `format` | 临时卷、裸镜像、MBR、两份 FAT、卷标、写入中取消和空间不足 |
 | `3detx60b` | 宿主渲染参考帧和虚拟机画面、移动、纹理及暂停 |
 | `free3d` | 原版 0.6 纹理采样和键鼠控制 |
-| `keyzxtst` | 键盘矩阵、多键、共享触点和 Num Lock。加 `--usb` 检查关闭 i8042 的 USB 配置 |
+| `keyzxtst` | xHCI 键盘矩阵、多键、共享触点和 Num Lock |
 
 ## NetSurf 安装启动器
 
@@ -549,6 +553,8 @@ MOV 的 A-law 和 μ-law 用例覆盖两种音频描述版本，检查套用音�
 同一夹具验证 SMBIOS 2.x／3.x 的主板厂商读取、校验和失败及截断，以及 Abit uGuru 的温度、风扇、11 路电压记录、超时上限和再次采样恢复。
 
 ## AC’97 和 HDA 输入
+
+[NEC8 板载音频](NEC8-AUDIO.md)列出 Cannon Point PCI 模型、三路输出、双 ADC 和实际播放波形的验证命令。诊断镜像用 QEMU hda-output 启动，核对 HWPROBE 中的编解码器标识、地址、模拟输出和自动切换掩码。普通 HWPROBE 测试不初始化音频。
 
 `python3 tests/stage2-desktop/check-ac97-capture.py --bin-dir build/fasm2` 先用寄存器模型检查 ICH 和 SiS 输入寄存器、DMA 内容、FIFO 错误、复位超时和缓冲清理。再用 QEMU AC’97 静音输入验证描述符环回绕、暂停读取后继续、缓冲区校验、进程互斥、退出释放和线路输入重启。此用例不使用宿主麦克风，无法判断实体录音的音量和音质。
 
@@ -890,6 +896,12 @@ cc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined tests/stage2-desk
 
 运行 `python3 tests/stage2-desktop/run-app-checks.py --jobs 2 man2html unrtf`。Shell 在独立 FAT32 镜像中转换手册页，测试读回标题、粗体、转义、链接、跨目录引用、索引和跨块输出，检查循环引用、无效输入以及源文件保护。随后通过 Open 打开含空格的 `.man` 路径，用 WebView 标签文字确认临时 HTML 已加载。两个程序共用的运行库有改动时，先重新生成两个程序的汇编并构建镜像。
 
+## Free Pascal 转换工具和示例
+
+`python3 tests/stage2-desktop/check-exe2kos.py --bin-dir build/fasm2` 在客机内用 X64 和 XDPK 分别编译随盘 Pascal 源码。检查 PE32 节顺序、跨 64 KiB 的零填充、BSS、参数、路径、栈和默认去扩展名规则。PE32+ 样本运行时写入数据并检查两个零填充区域。错误样本覆盖截断、导入、基址、机器类型、越界、入口和节重叠。转换失败后检查原件和已有结果。
+
+`python3 tests/stage2-desktop/check-fp-examples.py --bin-dir build/fasm2` 在 QEMU 内重新编译两份 Pascal 示例并逐字节比对随盘程序。检查俄文标题和提示、按键音高、地形调色板、预览、移动、旋转及退出。
+
 ## SPEDump
 
 `python3 tests/stage2-desktop/check-spedump.py --bin-dir build/fasm2` 先在宿主检查合成样本中的文件头、节名、导入名称、导入序号和导出名称，再检查截断文件及越界符号。QEMU 用例从 Run 打开包含空格的文件路径，核对 Terminal 的报告和成功退出码，另用截断文件验证诊断与非零退出码。
@@ -983,6 +995,124 @@ MTDBG 的宿主机测试填满两页命令历史，模拟下一页分配失败�
 KolDbg 从暂停的子进程进入帮助测试，检查三个分组、带多行用法的命令、未知主题和 Shift+PgUp/PgDn 日志翻页。随后在同一会话中用 PgUp/PgDn 翻看内存，验证两套操作互不干扰。
 
 多地址跟踪覆盖 256 个执行断点加一个临时地址，检查空列表、超限、跨入未映射页的请求、不可执行的末项、提交后改写父进程缓冲和指令数上限。KolDbg 用例检查断点标记、重复命令、批量启停、非法编号整批拒绝、跨系统调用命中、循环重复命中及重载清理。
+
+## XD Pascal 编译器
+
+运行 `python3 -B tools/gen-ktcc.py --check`，对照 32 位仓库的 `projects2025`，逐字节检查全部 18 份 Pascal 示例、配套 PNG、两个单元及四份未改动的编译器源码，再验证原生输出、语法诊断和错误时的文件保护。客机测试使用 fasm2 生成的 XDPK，从镜像清单读取这些示例，编译并启动原生可执行文件。
+
+```sh
+python3 -B tests/stage2-desktop/check-xdpk.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-arrays.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-files.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-gui.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-pascal.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-cross.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-native.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-native-abi.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-native-crt.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-files.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-gui.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-arrays.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-methods.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-units.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-libimg.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-dialogs.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-tinygl.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-2026.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-2026.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-crt.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-units.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-methods.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-dialogs.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-libimg.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-tinygl.py --bin-dir build/fasm2
+```
+
+用 `python3 -B tests/stage2-desktop/check-packaged-desktop.py build/check-pascal --bin-dir build/fasm2 --pascal` 直接启动成品盘。测试在随盘目录中调用 X64.KEX，编译并执行 INI_file_Read 和 SpiralMat，核对系统设置中的鼠标速度与螺旋矩阵的一行。QEMU 使用快照，生成的 KEX 不写回发布镜像。
+
+原生自举用例只安装 Run、TERM、X64.KEX、单元、启动模板和源码。连续两次编译 XDPK.PAS，核对两个产物和随盘编译器的全部字节。用最后一代编译器生成并运行控制台程序，检查错误输入不会覆盖已有程序。宿主生成器还对照原版 `projects2026` 的 11 个文件，分别按默认模式和 `-nosmart` 编译。客机的 2026 用例检查每个窗口的图像及退出，另对 XDRUSH 检查按键按下和松开、暂停、恢复和提示音。
+
+`native-abi` 用 fasm2 构建 K64LIB02 模块，核对混合传参中 9 个普通参数和 10 个浮点参数的值、5 个溢出栈槽、16 字节栈对齐、指针、var 回写、返回值、同步回调及 Pascal 的直接与间接调用。`native-crt` 验证原版两个 CRT 程序、颜色、光标、扩展键和缓冲输入。带 `--native` 的测试使用原生 Pascal 编译器及对应单元和库。默认版本继续验证原有 XDPK 前端。`check-spedump-pascal.py` 使用两条编译路径测试同一源码。
+
+生成器对比七个原生 Pascal 库单元与上游的 136 项公开声明和常量。原生后端在宿主编译 18 个 2025 示例、11 个 2026 示例与 SPEDump。另测 12 个非法输入和旧版启动模板，验证失败时保留原输出。`native-abi` 让外部模块在回调前改写 R12 到 R15，验证 Pascal 全局变量可访问且模块寄存器已恢复。`units --native` 测试内存和导入回调、嵌套 INI 枚举、配置写回、DNS 成功和失败应答，以及异步请求的取消与重试。用 `python3 -B user/xdpk/img/build.py --check` 核对图像库的 C 源码与生成文件。
+
+第一组检查终端、参数、输入编辑、调试映射和未使用过程的裁剪。第二组检查矩阵、排序回调、字符串、读入数字和运行时越界退出。第三组检查窗口外观、键盘事件、客户区坐标与鼠标三键。第四组检查源文件单元、私有符号、循环依赖、嵌套过程、指针、集合、变体记录和二进制文件。第五组在客机编译六份 Pascal 编译器源码，运行生成的 64 位交叉编译器，再检查它输出的 32 位 Hello 程序头和字符串。测试未执行该 32 位程序。第六组检查 CRT 光标、按键、清行和 15 色函数图。第七组检查 INI 读写、快捷键及隔离网络中的 IPv4 地址解析、异步取消和域名不存在的返回值。
+
+| 客机测试 | 验证内容 |
+| --- | --- |
+| `arrays` | 上下界越界退出 201、开放数组长度转发。原生路径另测分组参数、嵌套和间接调用、值参数副本、C 调用的显式长度及跨 256 字节的重叠移动 |
+| `methods` | 同名方法、接口签名、接收者只求值一次、修改原对象。用原版 raytracer 每像素采样一次，检查 640×480 PPM、天空和球体颜色 |
+| `dialogs` | 扩展名过滤、目录选择、取消、颜色回传和重绘 |
+| `libimg` | 原始 4 位索引 PNG、调色板、格式转换、裁剪、编码和 30,000 个双线性插值像素。另测 GIF 交错扫描、透明、帧处置、延时、超过 256 色时转 24 位及链表释放。PNM 覆盖 P1 至 P6、16 位大端采样、注释、行尾补位、二进制和 ASCII 往返及截断输入 |
+| `tinygl` | 透视投影、颜色插值、持续旋转、缓冲区重建、客户区偏移、深度遮挡、二次曲面方向和纹理 |
+| `files` | 文件属性、偏移和短读、文本输入、读写错误、目录枚举和当前目录 |
+
+详见 [XDPK 运行说明](../user/xdpk/README.md)。
+
+运行 `python3 -B tests/stage2-desktop/check-ventoy-image.py` 验证标准盘。在同一命令末尾加 `--nec8` 验证诊断盘。两者都会核对 SHA-256、EFI 和内核文件、内嵌 RAM 盘、展开目录后的所有清单文件及程序导入表。诊断盘另检查自动启动项中 HWPROBE 的音频参数。
+
+## 录音电平
+
+`python3 -B tests/stage2-desktop/check-reclevel.py --bin-dir build/fasm2` 在 QEMU 中使用静音输入。测试从运行窗口启动安装版 RECLEVEL，分别覆盖麦克风、线路输入和纯输出设备。麦克风用例还在客机内用 KTCC 重新编译随盘 C 源码。测试检查增益回读、声道顺序、采样帧数、静音峰值和错误返回。真实输入电平需另做[实机测试](NEC8-AUDIO.md)。
+
+## KTCC 客机自举
+
+运行 `python3 -B tests/stage2-desktop/check-ktcc-bootstrap.py --bin-dir build/fasm2`。测试盘只预装 TCC、Run、TERM、源码和所需 SDK 文件。用随盘 TCC 编译第一代，再用第一代重新编译相同源码，逐字节比较两代程序。第二代负责构建 C 示例、XD Pascal 和 C-- 编译器。用新编译器构建并运行原版 Hello.pas 和 Base64 示例，检查输出。另检查编译失败是否保留上次产物。
+
+## KTCC 分离编译、静态库、共享库和 C 接口
+
+先执行 `./build_fasm2.sh`。以下专项已加入 qemu-desktop 分组，分别用独立 FAT32 盘启动双核 QEMU。若宿主无法绑定 Unix socket，使用 `export K64_QEMU_MONITOR_PIPE=1` 可让使用 `tools/run-qemu-debug.py` 的桌面会话通过命名管道发送 HMP 命令。启动程序和检查程序需使用相同的环境变量，每个虚拟机使用独立的工件目录。
+
+```sh
+python3 -B tools/gen-ktcc.py --check
+python3 -B tools/gen-ktcc-defs.py --check
+python3 -B tests/stage2-desktop/check-packaged-desktop.py build/ktcc-packaged --bin-dir build/fasm2 --ktcc-module
+python3 -B drivers/audio/generate.py --check
+python3 -B tests/stage2-desktop/check-ktcc-sound.py --device hda --bin-dir build/fasm2
+for test in cli run options stdio tcclib libc object import shared clayer-libs ini dialog boxlib tree menubar filebrowser tooltip ted ted-syntax ted-ui libimg tmpdisk samples socket sdl sound sdl-audio buf2d inputbox
+do
+    python3 -B "tests/stage2-desktop/check-ktcc-$test.py" --bin-dir build/fasm2 || exit 1
+done
+```
+
+| 专项 | 验证内容 |
+| --- | --- |
+| options | 编译选项、字符符号、头文件选择、C99 扩展、GNU 汇编预处理、ELF COMMON 合并、无标准库入口及 10 个错误路径。 |
+| run | 编译并前台运行 C 源码，传递空参数、含空格参数、长参数和字面量 @。验证键盘、退出码、-bench、警告选项及各类失败后的 FAT 簇和目录。 |
+| tcclib | 执行随盘五个 TinyCC 示例，分别用隐式运行库和显式 -lc 检查分配式格式化、管道权限、双向流、模块作用域、引用计数、逐线程错误和重复卸载。 |
+| stdio | 覆盖行缓冲、全缓冲、无缓冲、文件定位、刷新失败、流重定向、临时文件、退出回调及控制台输入。 |
+| libc | 单独编译引用原版 libc.def 全部 175 个唯一导出名的翻译单元，链接后逐一检查地址，并运行字符串、路径和错误变量用例。 |
+| object | 客机预处理 C、写依赖文件、分离编译、混合链接，拒绝截断的对象。编译运行 tiny_libmaker，检查归档符号索引、按需取出间接依赖、运行结果和出错后的文件保留。链接 fasm2 生成的原版 sprintf_test，核对混合参数的格式化输出。 |
+| import | 链接 .def，核对 K64APP01 导入表、依赖文件、别名、序号零和八个模块的并存。测试函数指针、丢失的依赖及无效定义。 |
+| shared | 用 -shared 生成带 Unicode 依赖的 K64LIB03 和 .def，核对内部指针重定位、静态初始化的外部数据指针、父子进程私有状态，以及失败时保留已有文件。再用原版 C 示例 defgen 从根目录模块重建另一份定义，独立链接并运行第二个客户端。 |
+| clayer-libs | 先省略再指定 -lbox_lib、-limg，核对归档依赖、控件状态、BMP 和 PNM 像素及跨块 PNG 往返。第三个客户端同时调用对话框、INI、RasterWorks 和 MsgBox。第四个客户端用 -lconsole -lm -lc，检查控制字符回调、按键轮询和读取。 |
+| dialog | 文件及颜色选择、取消、另存为、扩展名、目录选择、对话框复用。 |
+| boxlib | 输入和全选、隐藏及恢复文本、滚轮、滚动条点击与拖动、进度条同步。 |
+| ted | 在客机编译 C 编辑器，验证反向选区、跨行剪贴板、CP866、分组撤销与重做、保存后改写历史、大小写转换及搜索替换。宿主从 FAT32 逐字节核对 7 个输出，含空文件、跨块写入及两类 KPCK 分支还原。 |
+| ted-syntax | 从桌面卷读取 9 份语法表并核对摘要。存在原版源码时同时解析 8251 条记录。客机验证词法边界、转义、词典和损坏文件恢复。 |
+| ted-ui | 用 USB 鼠标键盘驱动编辑、拖选、滚动、覆盖及回调。按像素检查 ASM.SYN 的着色、F1 关键词和 CP866 说明。 |
+| libimg | 异常输入、像素格式转换、裁剪和边界。用独立 PNG 解码及缩放结果核对完整的 384×256 画面。 |
+| tmpdisk | 两个客户端依次创建、访问和删除临时盘。核对服务版本、IOCTL 布局、容量边界、跨扇区读写、打开文件时的删除保护及槽位复用。 |
+| samples | 客机在桌面盘副本上执行 build_all.sh，按样例目录核对 27 个不同程序的文件名、入口、分段长度、标志及 logo.png，等待 Eolite 窗口出现。 |
+| socket | 无网卡环境分离编译 C 客户端，验证名称解析、内联汇编间接写入、128 轮双向 socketpair、UDP 和阻塞与非阻塞 TCP。 |
+| sdl | 用 -lSDL 链接原版动画。另测按需链接、全屏恢复、键鼠、调色板、像素转换、裁剪及局部刷新。 |
+| sound | 宿主逐帧检查 36 种 PCM、跨帧分包、流式回卷、队列满和退出回收。客机用 -lsound 编译，验证主音量持久化、跨进程隔离、环形信号和播放计时。对 AC97 和 HDA 录音核对定位、声道增益、重采样及两个进程叠加的帧数与幅值。 |
+| sdl-audio | 客机分别用 -lSDL -lsound 和按需链接，检查 WAV、回调、锁、暂停、恢复和饱和混音。核对 AC97 录音中 24 kHz 大端双声道和 8 kHz 单声道脉冲的形状和间距。 |
+| buf2d | 30 个原生二维导出、像素所有权、变换、透明混合、抖动及文字，逐像素比对 160×96 画面。 |
+| inputbox | 七参数调用、重绘回调、编辑确认、取消恢复、UTF-8 截断、数值上下限及过短缓冲区。 |
+
+HDA 用例将 QEMU WAV 定时器周期设为 1 毫秒，等测试脉冲播完再截屏核对终端。高负荷时可用 QEMU 的 `-trace enable=hda_audio*` 观察 `hda_audio_overrun`。AC97 与 HDA 的录音断言使用相同的帧数、增益和插值要求。
+
+object 还从默认库目录链接 -lgb，核对依赖文件和八个绘图函数。ktcc-format 用 -lshell 和 -ltcc1 验证控制台交互以及高位为 1 的无符号 64 位整数与浮点数的转换。
+
+object 用 `ktcc-headers.c` 测试 setjmp/longjmp 的嵌套、重复跳转、零值和负值，检查自动载入的 setjmp.o、语法错误后已有文件的保护、LP64 整数格式、浮点极值及非数。生成器在宿主只编译此用例，在客机运行后核对结果。
+
+以下两项在 qemu-network 分组运行，不访问公网。network 使用隔离的以太网对端，检查 -lnetwork、DNS、HTTP 及 WHOIS 转介与报告。http 使用 QEMU 用户网络连接宿主回环 HTTP 服务，检查 GET、HEAD、分次发送 POST、二进制分块、两种流式缓冲及非法响应头。
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-network.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-http.py --bin-dir build/fasm2
+```
 
 ## 线程通信与 Thread Info
 
@@ -1082,19 +1212,15 @@ python3 tests/stage2-desktop/check-large-window.py --bin-dir build/fasm2
 
 ## 原生键盘映射
 
-`python3 tests/stage2-desktop/check-keyboard-map.py --bin-dir build/fasm2` 在双核 QEMU 中运行原生探针，检查三张 128 字节键盘表、拒绝无效地址和表号、替换保留扫描码、输出零字节、左右 Alt、Shift、Caps Lock、Ctrl 及切换布局后恢复。追加 `--usb` 可关闭 i8042 并通过 xHCI Boot 键盘重复同一用例。
+`python3 tests/stage2-desktop/check-keyboard-map.py --bin-dir build/fasm2` 在双核 QEMU 中运行原生探针，检查三张 128 字节键盘表、拒绝无效地址和表号、替换保留扫描码、输出零字节、左右 Alt、Shift、Caps Lock、Ctrl 及切换布局后恢复。默认通过 xHCI 传送输入。
 
-键盘探针第 5 阶段等待德语布局的分号键入队，再切换到俄语布局读取，检查得到 ö 和原始扫描码。下一次按 A 应得到 ф。随后分别用 Shift、右 Ctrl、左 Win、右 Win 和无修饰键按 F6，检查入队快照。第 6 阶段发布带终止符的 CP866 文本，检查 UTF-8 转换结果为 Жё。默认和 `--usb` 模式共用这些检查。KFM 桌面用例另查名称编辑框的 Ctrl+X、Ctrl+A 和 Ctrl+V，通过 FAT32 实际目录验证最终文件名。
+键盘探针第 5 阶段等待德语布局的分号键入队，再切换到俄语布局读取，检查得到 ö 和原始扫描码。下一次按 A 应得到 ф。随后分别用 Shift、右 Ctrl、左 Win、右 Win 和无修饰键按 F6，检查入队快照。第 6 阶段发布带终止符的 CP866 文本，检查 UTF-8 转换结果为 Жё。KFM 桌面用例另查名称编辑框的 Ctrl+X、Ctrl+A 和 Ctrl+V，通过 FAT32 实际目录验证最终文件名。
 
 ## 输入诊断工具
 
 `python3 tests/stage2-desktop/check-input-tools.py --bin-dir build/fasm2` 从桌面 FAT32 镜像启动 Keyboard ASCII codes 和 MouseState，检查前台窗口滚轮累计值，核对 Shift、CP866、扩展键和 Esc 的读数，以及各鼠标键分别或同时按下时的掩码与高亮。
 
-`python3 tests/stage2-desktop/check-ps2-explorer.py --bin-dir build/fasm2` 在双核 QEMU 中通过 QMP 注入 Explorer 侧键、左右滚动和连续两步竖滚，核对侧键状态、两轴独立事件、滚动方向和客户区坐标。探针同时等待 `EVENT_EXT_BUTTONS`，按顺序读取 `SYSTEM_POINTER_EXT`。核对两个侧键单独按下、组合、同时或分开释放后的变化掩码和完整按键状态，并检查最后一次读取返回空队列。`--usb-reports` 将第五键映射到第 32 键，拔出鼠标后检查其释放事件。WebView 的完整回归另用 QMP 注入前进和后退，核对 History 和 Welcome notes 页面标题。
-
-追加 `--legacy` 使用带 `ps2_legacy_wheels=1` 的启动卷，检查旧式双滚轮的正负偶数横向位移、奇数竖向位移及参数范围。Mouse 设置面板用例还检查 F3 保存和重启恢复。
-
-追加 `--usb-reports` 使用关闭 i8042 的 xHCI 夹具，把鼠标的运动、按键及双轴滚轮分到三个报告 ID。用例核对第 32 键、侧键保持、横滚和竖滚的方向、窗口内坐标及按住按键拔出设备后的状态清除。
+`python3 tests/stage2-desktop/check-usb-pointer-reports.py --bin-dir build/fasm2` 使用关闭 i8042 的 xHCI 夹具，把鼠标的运动、按键及双轴滚轮分到三个报告 ID。用例核对第 32 键、侧键保持、横滚和竖滚的方向、窗口内坐标及按住按键拔出设备后的状态清除。
 
 ## Tinypad 长行滚动
 
@@ -1126,7 +1252,7 @@ python3 tests/stage2-desktop/check-large-window.py --bin-dir build/fasm2
 
 ## 桌面全局快捷键
 
-`python3 tests/stage2-desktop/check-classic-hotkeys.py --bin-dir build/fasm2` 通过 QMP 保持 Alt 按下，核对橙色任务栏预选和松开 Alt 才提交的窗口焦点。用例还检查主菜单、Run、最小化、关闭窗口和关机对话框，从 FAT32 读回直接截图的 PNG，并用数字键盘移动光标、点击任务栏及切换 NumLock。追加 `--usb` 可关闭 i8042，改用 xHCI Boot 键鼠执行同样的检查。
+`python3 tests/stage2-desktop/check-classic-hotkeys.py --bin-dir build/fasm2` 通过 QMP 保持 Alt 按下，核对橙色任务栏预选和松开 Alt 才提交的窗口焦点。用例还检查主菜单、Run、最小化、关闭窗口和关机对话框，从 FAT32 读回直接截图的 PNG，并用数字键盘移动光标、点击任务栏及切换 NumLock。默认通过 xHCI 传送输入。
 
 ## Open 和 Beep
 
@@ -1302,11 +1428,16 @@ GPT 用例在超过 2 TiB 偏移处放置 FAT32 数据分区。首次启动写�
 
 运行 `python3 tests/stage2-desktop/check-intel-i218.py --bin-dir build/fasm2` 验证 I218-V (2) 的 D0 启动及 SMBus 恢复。两份隔离内核使用 QEMU `e1000e` 的 EEPROM、MAC 和 DMA，夹具模拟 PCH PHY 的 MDIO 地址、分页及协议切换，检查软件信号量、OEM 位、MDI／MDIX、自协商和恢复后的完整收发。
 
+#### Cannon Point I219
+
+执行 `python3 -B tests/stage2-desktop/check-intel-i218.py --i219 --bin-dir build/fasm2`。需要同一次构建生成的内核和桌面卷，NetStat 和 NetConfig 使用新的驱动编号 37。两份隔离内核将 QEMU 82574L 的设备标识分别替换为 15be 与 15bb，经过实际 PCI 分发。测试模拟 PCH PHY 页、SMBus 和集成闪存状态。第一份验证固件预载 MAC 和 SMBus 恢复，第二份校验从空白第一存储区切到有效第二存储区、32 位对齐读取、错误重试和板级 PHY 表。两份都核对千兆、百兆全双工、十兆半双工及断链时的间隔和页选择。实际网络收发使用 e1000e 的描述符与 DMA，验证 ARP、IPv4、持续近 MTU 流量、Ping、设备名称和载波切换。PHY 电气状态和物理网速仍需在实机测量。
+
+
 同一脚本也覆盖 PCH Flash 回退。加 `--flash-only` 可单独运行。夹具清除 autoload 的 MAC，模拟带错误校验和的首个 bank 和有效的第二个 bank，中途注入一次可重试的读错误。用例确认第二个 bank 的 MAC 和 PHY 配置写入生效，并以该 MAC 执行网络收发和载波切换。
 
 ## 真机反馈
 
-普通构建可从 UEFI 预载的 RAM 磁盘启动。支持的 GOP 帧缓冲会在 VMM 可用后显示启动错误。串口可选，诊断构建仍使用串口和宿主注入事件。普通内核会分别探测 8042 键盘和鼠标。两者都缺失时仍可进入桌面查看提示。只有 PS/2 键盘可用时，按住左 Alt 再按方向键移动指针，按左 Alt+Enter 左击。USB 支持 xHCI 根端口和 USB 2.0 Hub 下游设备。存储已接入 PCI IDE、SATA AHCI、VirtIO、USB BOT 和 PCI SDHCI。SATA AHCI 端口插拔仍待真机验证，NVMe 待支持。
+普通构建可从 UEFI 预载的 RAM 磁盘启动。支持的 GOP 帧缓冲会在 VMM 可用后显示启动错误。串口可选，诊断构建仍使用串口和宿主注入事件。普通内核检测 USB HID 键鼠。两者都缺失时仍可进入桌面查看提示。只有 USB 键盘可用时，按住左 Alt 再按方向键移动指针，按左 Alt+Enter 左击。USB 支持 xHCI 根端口和 USB 2.0 Hub 下游设备。存储已接入 PCI IDE、SATA AHCI、VirtIO、USB BOT 和 PCI SDHCI。SATA AHCI 端口插拔仍待真机验证，NVMe 待支持。
 
 **统一桌面镜像**。QEMU 的 `--desktop` 默认直接启动 `build/fasm2/KolibriOS64.img`，分配 256 MiB 客户机内存以容纳高分辨率输出。需要验证磁盘写入和重启持久化时，使用 `--desktop --disk <测试盘>`。
 
@@ -1352,14 +1483,14 @@ python3 tests/stage2-desktop/check-hardware-boot.py build/test-gop/session \
 
 ### Keyboard Indicators
 
-`python3 tests/stage2-desktop/check-keybi.py --bin-dir build/fasm2` 在 Key Indicators 保持可见时把焦点交给 Tinypad，然后用 PS/2 键盘切换三种锁定状态并恢复原值。加上 `--usb` 改用 xHCI USB 键鼠，并关闭虚拟机的 8042 控制器。
+`python3 tests/stage2-desktop/check-keybi.py --bin-dir build/fasm2` 在 Key Indicators 保持可见时把焦点交给 Tinypad，然后用 USB 键盘切换三种锁定状态并恢复原值。
 
-### PS/2 缺失与单设备回归
+### USB 键鼠缺失与单设备回归
 
-测试使用无 COM1、无 VirtIO 的普通 EFI 启动路径。第一个场景关闭 QEMU 的 8042 控制器，检查桌面提示。后两个场景在临时内核中分别模拟鼠标和键盘握手超时，核对单设备提示，并用可用的设备打开开始菜单。
+测试使用普通 EFI 启动路径，检查无输入控制器时的桌面提示。分别启动仅有键盘和仅有鼠标的配置，拔出并重新接入设备，用恢复后的设备打开开始菜单。
 
 ```sh
-python3 tests/stage2-desktop/check-input-fallback.py build/test-ps2/input \
+python3 tests/stage2-desktop/check-input-fallback.py build/test-usb/input \
     --bin-dir build/fasm2
 ```
 
@@ -1391,19 +1522,23 @@ python3 tests/stage2-desktop/check-input-fallback.py build/test-ps2/input \
 
 真机在 UEFI 菜单有鼠标、进入 KolibriOS64 后鼠标无响应时，保持鼠标插在主机上冷启动，优先比较同一端口在固件菜单和桌面的行为。若桌面缺少鼠标，拍下顶部的 `USB xHCI: ...` 状态行；有 COM1 则保存 `K64-USB-HOST`、`K64-USB-PORTS` 和 `K64-USB-DEVICE`。主控记录的阶段为 `00` 未发现 PCI xHCI、`01` BAR0、`02` 寄存器、`03` 固件交接、`04` 就绪/复位、`05` DMA/启动、`06` 命令环、`07` 枚举、`08` 就绪。端口记录的 `total`、`pp`、`conn`、`oc` 分别为根端口总数、PORTSC 报告已供电、已连接、过流的数量（十六进制），`ppc` 表示主控是否支持独立控制根端口电源。`pp` 是寄存器读数，不是实测 USB 口的 5 V 电压。
 
-诊断版发现两块控制器时，前六行每三行为一组，随后是各自的 HID 端口诊断行。首行开头的 `USB 0018` 等标识对应串口 `K64-USB-HOST` 的 PCI BDF。两组各自统计端口和 HID，没有第二块时保留原来的 `USB-DIAG`。两块型号相同也可识别。运行 `python3 tests/stage2-desktop/check-xhci.py build/test-xhci/dual-diag --bin-dir build/usb-only --dual-diagnostic-only` 可单独验证。
+诊断版发现两块控制器时，前六行每三行为一组，随后是各自的 HID 端口诊断行。首行开头的 `USB 0018` 等标识对应串口 `K64-USB-HOST` 的 PCI BDF。两组各自统计端口和 HID，没有第二块时保留原来的 `USB-DIAG`。两块型号相同也可识别。运行 `python3 tests/stage2-desktop/check-xhci.py build/test-xhci/dual-diag --bin-dir build/nec8 --dual-diagnostic-only` 可单独验证。
 
-没有 COM1 或普通镜像没有状态行时，使用诊断镜像。顶端的 `USB-DIAG`、`ROOT32` 和 `LINK32` 与 PS/2 探测结果无关。先冷启动拍一次，再移动鼠标或拔插后拍一次。`S` 是主控阶段，`PP` 是 PORTSC 报告已供电数/端口总数，`C` 是连接数，`OC` 是过流数，`HID` 和 `PS2` 分别是 USB 和 PS/2 已匹配的输入位掩码（`01` 键盘、`02` 鼠标），`RX=1` 表示当前 USB 鼠标端点收到过非空数据包。普通镜像支持同时使用 PS/2 与 USB 键鼠。两套键鼠均就绪时显示 `HID=03 PS2=03`。
+诊断镜像在启动时显示 USB 主控信息。S 表示主控阶段，PP 表示已供电端口数和总端口数，C 表示连接数，OC 表示过流数。HID 是本主控已匹配的输入位掩码，USB 是所有控制器的合并值。01 表示键盘，02 表示指针，03 表示两者都有。RX=1 表示鼠标端点收到过非空报告。
 
-排查 PS/2 与 USB 键鼠路径的相互影响时，可构建跳过 8042 探测的 Ventoy 镜像。此构建的 `PS2` 字段始终为 `00`。用例让 QEMU 保留 8042，同时用 xHCI 键鼠打开 Tinypad、输入文字，并验证鼠标拔插。
+[NEC 小主机诊断步骤](NEC8.md)包含 4K 显示与 USB 键鼠实机检查表。
+
+`python3 -B tests/stage2-desktop/check-intel-cfl.py --bin-dir build/fasm2` 使用隔离的 fasm2 内核和四核 QEMU，在显示驱动边界模拟 Coffee Lake PCI 配置、寄存器映射和 AUX 回复。验证部分映射回滚、非线性平面、错误行距、无效分母、忙和延迟回复、通道未锁定、电源关闭与帧计数回绕及停滞。模拟 HPD 拔插、三次写入被拒后的回滚及停止重试，核对跨通道电平请求和 TPS1、TPS3、空闲、正常输出的转换。模拟音频路由在 DP 链路锁定后自动启用镜像，检查两个转换器的流标签和 F7 关闭效果。两次 3840×2160 启动分别核对 HWPROBE 和 VMODE 的显示像素。寄存器检查完成后，测试内核提供模拟的 DP 就绪状态，保留 QEMU HDA 的实际 DMA 和播放时钟。发送 F8 后检查左右声道分离、播放顺序和 750 Hz 波形，并检查 F7 关闭和设备不可用提示。测试使用 QEMU VGA 扫描输出，实际集显、DP 电气链路和主板接线仍需硬件验证。
 
 ```sh
-K64_NO_PS2=1 K64_USB_DIAG=1 OUTDIR=build/usb-only ./build_fasm2.sh
+K64_GOP_4K=1 K64_USB_DIAG=1 OUTDIR=build/nec8 ./build_fasm2.sh --no-image
+python3 tools/build-nec8-image.py
+python3 -B tests/stage2-desktop/check-nec8-image.py build/nec-report4k
 python3 tests/stage2-desktop/check-xhci.py build/test-xhci/usb-only \
-    --bin-dir build/usb-only --no-ps2-build
+    --bin-dir build/nec8 --diagnostic-only
 ```
 
-真机测试使用 `build/usb-only/KolibriOS64.img`。如果桌面仍无法使用鼠标，请拍下顶部所有 USB 诊断行，包括 `HID1` 和出现的 `HID2`、`HUB1`、`HUB2`，尤其是 `S`、`HID` 和移动鼠标后的 `RX`。
+真机测试使用 `build/nec8/KolibriOS64.img`。如果桌面仍无法使用鼠标，请拍下顶部所有 USB 诊断行，包括 `HID1` 和出现的 `HID2`、`HUB1`、`HUB2`，尤其是 `S`、`HID` 和移动鼠标后的 `RX`。
 
 `USB-DIAG` 的 `F` 是请求固件交接前的 PORTSC.PP 端口数，`P` 是主控复位前和复位后尚未补电时的端口数。数值使用十六进制，`100` 表示该阶段尚未采样。`PP` 显示最近一次采样。有串口时，`K64-USB-RESET-POWER` 的 `fw` 和 `pp` 对应 `F` 和 `P`。如果进桌面时鼠标灯熄灭，请保持鼠标插在原端口拍下全部诊断行，再分别在拔下鼠标和插回原口后拍照，记录灯是否恢复。端口位只能反映主控报告的状态，判断 USB 供电电压需要测量 VBUS。
 
@@ -1455,15 +1590,13 @@ python3 tests/stage2-desktop/check-xhci.py build/test-xhci/root-power \
     --bin-dir build/fasm2 --root-power-only
 ```
 
-固件接管夹具在 xHCI 交接前模拟一个可工作的 PS/2 键鼠。原生驱动取得控制权后，该模拟输入消失；用例关闭 QEMU 的 i8042，并用真正经过 xHCI 的 USB 键鼠打开 Tinypad 和输入文字。
+固件接管夹具模拟 BIOS 释放 xHCI 所有权，检查 OS 在控制器复位前完成交接，再用 USB 鼠标打开 Tinypad 并用键盘输入文字。
 
-QEMU 将 USB 键盘、鼠标、平板和 UAS 控制器直接接到 xHCI 根端口。关闭 8042 时，普通构建应完成命令往返，读取设备和配置描述符，并在串口逐条报告端口、VID、PID 和接口类型。用例核对 USB 3 根端口上的 UAS、USB 2 根端口上的键鼠，以及平板的普通 HID 接口。纯 USB 场景用鼠标双击打开 Tinypad，经键盘输入带 Shift 和方向键的文本。输入跨过传输环与事件环边界。平板用例只保留 USB 键盘和绝对指针，在 1280×768 的输出中，通过 QMP 发送带左右边距的绝对坐标并双击打开 Tinypad。移除平板和鼠标后检查提示，并用左 Alt 和方向键移动指针、左 Alt+Enter 打开开始菜单。启用 8042 时，用例会显式切换 QEMU 的鼠标输入，确认 USB 与 PS/2 两只鼠标都能操作。另一场景会把测得的 LAPIC 频率减半，并发送无效的 Disable Slot 命令，检查失败提示和桌面启动。
-
-混合输入用例在启用 8042 的 QEMU 中同时挂接 USB 键鼠。测试先用 USB 鼠标打开 Tinypad，再用 PS/2 鼠标移动指针。QEMU 一次只向一把键盘发送按键，夹具在真实 USB 报告之间向 PS/2 解码入口注入 Shift、相同按键、E0/E1 前缀和 Ctrl，检查重复按键与左右 Ctrl 的释放。文本应为 `ABcd`。移除 USB 键盘后用 PS/2 输入 `E`，重新接入 USB 键盘后再输入 `A`。
+QEMU 将 USB 键盘、鼠标、平板和 UAS 控制器直接接到 xHCI 根端口。关闭 8042 时，普通构建应完成命令往返，读取设备和配置描述符，并在串口逐条报告端口、VID、PID 和接口类型。用例核对 USB 3 根端口上的 UAS、USB 2 根端口上的键鼠，以及平板的普通 HID 接口。纯 USB 场景用鼠标双击打开 Tinypad，经键盘输入带 Shift 和方向键的文本。输入跨过传输环与事件环边界。平板用例只保留 USB 键盘和绝对指针，在 1280×768 的输出中，通过 QMP 发送带左右边距的绝对坐标并双击打开 Tinypad。移除平板和鼠标后检查提示，并用左 Alt 和方向键移动指针、左 Alt+Enter 打开开始菜单。另一场景会把测得的 LAPIC 频率减半，并发送无效的 Disable Slot 命令，检查失败提示和桌面启动。
 
 ```sh
-python3 tests/stage2-desktop/check-xhci.py build/test-xhci/mixed \
-    --bin-dir build/fasm2 --coexistence-only
+python3 tests/stage2-desktop/check-xhci.py build/test-xhci/handoff \
+    --bin-dir build/fasm2 --handoff-only
 ```
 
 输入恢复用例让键盘指示灯请求在 QEMU 的控制端点上触发 STALL，再对键鼠中断输入注入停滞与事务错误。检查鼠标能重新打开 Tinypad、丢失的组合键不会留下 Shift、连续错误只尝试恢复一次、鼠标停用后键盘仍然可用，以及拒绝清除停滞后重新插入键盘可以输入。串口 `K64-HID-RECOVERY` 记录设备槽、端点上下文索引和完成码。`cc=06` 表示停滞，`cc=04` 表示事务错误。`rearm=1` 表示驱动准备重新提交传输，后续输入是否到达还需结合应用操作判断。
@@ -1576,7 +1709,7 @@ python3 tests/stage2-desktop/check-xhci.py build/test-xhci/session \
 ### HID over I²C
 
 - `python3 tests/stage2-desktop/check-i2chid.py --host-only` 在宿主模拟两项深度的接收 FIFO，验证 Intel 和 AMD 时序、重复起始、短帧和超长帧处理、断开、重复报告、超时及寄存器恢复。
-- `python3 tests/stage2-desktop/check-i2chid.py --bin-dir build/fasm2` 还会构建隔离内核，模拟 PCI 配置、4 GiB 以上的 BAR 和 DesignWare 寄存器。QEMU 禁用 PS/2，未接入 USB 输入设备，通过带编号的报告双击打开 TinyPad。需要 Clang 和 fasm2。修改驱动 C 文件后运行 `python3 tools/gen-i2chid.py` 更新汇编。
+- `python3 tests/stage2-desktop/check-i2chid.py --bin-dir build/fasm2` 还会构建隔离内核，模拟 PCI 配置、4 GiB 以上的 BAR 和 DesignWare 寄存器。QEMU 关闭 i8042，未接入 USB 输入设备，通过带编号的报告双击打开 TinyPad。需要 Clang 和 fasm2。修改驱动 C 文件后运行 `python3 tools/gen-i2chid.py` 更新汇编。
 - `python3 tests/stage2-desktop/check-i2chid.py --bin-dir build/fasm2 --touchpad` 模拟精密触摸板，检查模式切换、按触点 ID 跟踪、滚动、轻触和拖动。在 QEMU 中用触摸板双击打开 TinyPad，再用 USB 键盘启动 tpreload 和调试板，核对重载结果。测试不覆盖物理总线和固件。
 
 ### USB 1.x 输入和周期调度
@@ -1600,7 +1733,7 @@ python3 tests/stage2-desktop/check-xhci.py build/test-xhci/session \
 
 ### USB 2.0 Hub
 
-运行 `python3 tests/stage2-desktop/check-xhci.py /tmp/k64-hub-power --bin-dir build/fasm2 --hub-power-only`。夹具模拟独立端口开关。启动时四个端口分别已供电、未供电、有过流变化、正在过流，只有第二个端口应收到上电请求。随后注入鼠标持续掉电、键盘单次采样抖动和排队重连期间的过流，检查启动期过流锁定仍然生效，且过流端口不再占用重连队列。核对实际供电请求、等待时间、设备槽释放次数和诊断行，再通过鼠标打开 Tinypad 并用同一 Hub 上的键盘输入。使用 `--bin-dir build/usb-only --dual-diagnostic-only` 验证双主控诊断行及第二块控制器的 Hub 热插拔。
+运行 `python3 tests/stage2-desktop/check-xhci.py /tmp/k64-hub-power --bin-dir build/fasm2 --hub-power-only`。夹具模拟独立端口开关。启动时四个端口分别已供电、未供电、有过流变化、正在过流，只有第二个端口应收到上电请求。随后注入鼠标持续掉电、键盘单次采样抖动和排队重连期间的过流，检查启动期过流锁定仍然生效，且过流端口不再占用重连队列。核对实际供电请求、等待时间、设备槽释放次数和诊断行，再通过鼠标打开 Tinypad 并用同一 Hub 上的键盘输入。使用 `--bin-dir build/nec8 --dual-diagnostic-only` 验证双主控诊断行及第二块控制器的 Hub 热插拔。
 
 `python3 tests/stage2-desktop/check-xhci.py /tmp/k64-hub-tt --bin-dir build/fasm2 --multi-tt-only` 给 QEMU 的全速 Hub 加入高速 Multi‑TT 描述符夹具，检查发出的接口请求与 xHCI Slot Context。两个会话分别覆盖接受切换和产生真实 STALL 后退回共享 TT，两级 Hub 用例在启动和热插拔时分别注入首次识别失败，检查重试路由、上游 TT 和鼠标双击。共享 TT 用例在启动及前两次运行时采样注入过流标志，提前复位会让用例失败。标志清除后，鼠标应能双击打开 Tinypad。
 
@@ -1646,6 +1779,19 @@ python3 tests/stage2-desktop/check-usb-storage.py build/test-usb/removable \
 多 LUN 夹具用 QEMU 的 `usb-bot` 接口连接三个 SCSI 逻辑单元。它检查前两个 LUN 分别落盘、第三个 LUN 保持只读，以及拔掉接口后两个 LUN 的旧句柄失效。[QEMU USB 文档](https://www.qemu.org/docs/master/system/devices/usb.html)
 大磁盘用例创建稀疏 GPT 镜像，唯一可挂载的 FAT32 分区从 LBA 2³² 之后开始。用例从该 USB 磁盘引导并写入文件，再只读取宿主镜像的分区范围做字节核对，最后冷启动回读。
 换卡用例以空槽和另一块有数据的 LUN 启动。保留 USB 接口，用 QEMU 监控命令插卡、弹出及直接换卡。检查 `/usbhd0` 恢复后的内容、旧卷的文件和目录句柄失效，以及同接口另一 LUN 的旧句柄仍可读取。[QEMU Monitor 文档](https://www.qemu.org/docs/master/system/monitor.html)
+
+### PCI NVMe
+
+```sh
+python3 -B tests/stage2-desktop/check-nvme.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-nvme-recovery.py --bin-dir build/fasm2
+```
+
+两个用例仅访问临时镜像。第一个需要支持稀疏文件的宿主文件系统。按照 [QEMU NVMe 文档](https://www.qemu.org/docs/master/system/devices/nvme.html)配置独立命名空间。使用无桌面 RAM 盘的固件启动，跳过空命名空间，再用 ID 9 的 SSD 进入桌面。在 HDD Info 查看序列号、队列深度、命名空间和健康日志，随后用 Tinypad 保存文件。两次启动分别使用 512 字节 MBR 盘和 4 KiB GPT 盘，后者的 FAT32 分区在 2 TiB 以后。FAT32 卷本身仍采用 512 字节扇区。
+
+用四核 RAM 盘启动第三次，接入两个控制器、三个命名空间，按 /nvmeN/1/ 的路径读回文件并另存到第三个卷。宿主独立检查各分区文件和保护区。检查 QEMU 队列跟踪时，跳过固件自身的命令，验证内核建立 I/O 队列、读取健康日志、绕回队列及最后一次写入后的 Flush。
+
+第二个用例使用单独构建的测试内核，模拟从 PCI D3hot 返回 D0 时丢失 BAR。用真实 QEMU 设备检查 4 KiB MBR、跨四个逻辑块的非对齐写入、前后扇区保留、只读拒写、边界及错误恢复。错误分支只放宽一次读取的内核容量检查，要求设备拒绝请求，用户缓冲不变，随后正常读取。不会向越界地址发写命令。
 
 ### PCI SDHCI
 
@@ -2041,7 +2187,7 @@ python3 tests/stage2-desktop/check-widgets.py --bin-dir build/fasm2
 
 运行 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 mgb`，通过文件关联加载 104 字节基准记录，编辑两列注释并复制结果。QEMU 执行全部 15 项，测试从 FAT32 读回保存的分数和注释，再重新打开文件、取消第二次测试并检查截断记录的提示。测试只要求每项完成至少一次，避免把宿主或虚拟机的速度当作固定阈值。`check-dock.py` 另测重新启动后从 KGB 图标打开 MGB。
 
-运行 `python3 tests/stage2-desktop/check-bbench.py --bin-dir build/fasm2`，从系统面板进入 BirdBench，先单选整数测试并取消，再执行全部 17 项。随机读写使用另外预留 8 MiB 的测试盘。128 MiB 内存启动用例使用发行桌面盘。测试在独立的 FAT32 镜像中核对临时目录清理、HTML 报告数量、各项速率、校准导出值和对照表，同时检查 WebView 页签。此用例不设性能门槛。随后使用 128 MiB 内存、启动内存盘和 2048×1536 VirtIO 显卡重新启动，检查系统面板启动 BirdBench、内存复制与打开报告的完整流程。
+运行 `python3 tests/stage2-desktop/check-bbench.py --bin-dir build/fasm2`，从系统面板进入 BirdBench，先单选整数测试并取消，再执行全部 17 项。随机读写使用另外预留 8 MiB 的测试盘。128 MiB 内存启动用例使用发行桌面盘。测试在独立的 FAT32 镜像中核对临时目录清理、HTML 报告数量、各项速率、校准导出值和对照表，同时检查 WebView 页签。此用例不设性能门槛。随后使用 160 MiB 内存、启动内存盘和 2048×1536 VirtIO 显卡重新启动，检查系统面板启动 BirdBench、内存复制与打开报告的完整流程。
 
 运行 `python3 tests/stage2-desktop/check-appearance.py --bin-dir build/fasm2`，从系统面板打开 Appearance，切换 AreaSq 和 Dawn，验证临时壁纸的取消删除、确认删除及默认项保护，拖动屏保滑块至两端，检查 FAT32 配置和壁纸缓存。再次启动后核对拉伸后的桌面像素和屏保时间，再禁用屏保。测试使用独立可写磁盘。
 
@@ -2280,7 +2426,7 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 3 snake tetris flpybird
 
 `usb-wheel` 还检查 WebView 滑块拖到页首和页尾、松开后的滚轮滚动。
 
-`mousecfg` 先启动 MouseMul 和 Mad Mouse，检查驻留状态、F1 和点击关闭以及原有 INI 内容。随后驱动 PS/2 鼠标，通过面板像素和磁盘上的 INI 检查按键、滚轮、速度、小键盘和重启恢复。`mousecfg-serial` 给第二个 UART 接入 QEMU Microsoft Mouse，检查三键和相对移动。`usb-wheel` 关闭 i8042，从 xHCI 键鼠打开 Welcome，检查滚轮向下滚出标题，再向上返回标题。
+`mousecfg` 先启动 MouseMul 和 Mad Mouse，检查驻留状态、F1 和点击关闭以及原有 INI 内容。随后驱动 USB 鼠标，通过面板像素和磁盘上的 INI 检查按键、滚轮、速度、小键盘和重启恢复。`mousecfg-serial` 给第二个 UART 接入 QEMU Microsoft Mouse，检查三键和相对移动。`usb-wheel` 关闭 i8042，从 xHCI 键鼠打开 Welcome，检查滚轮向下滚出标题，再向上返回标题。
 
 `dino` 从桌面启动，按原版图集识别跳跃和下蹲姿态，等待碰撞后重开并检查最高分。`telnet` 在宿主回环地址起临时服务，从 Network 菜单连接，核对分段协商、实际回复字节、屏幕颜色和正常断开。
 
@@ -2373,7 +2519,7 @@ UEFI 安装测试加 `--qemu` 会在临时目录构建模拟 U 盘和硬盘，�
 
 `tools/gen-ktcc.py --check` 在宿主机运行编译器探针，检查多文件链接、无法解析的符号、超大数据段及禁止覆盖输入。它还会用本地 Clang 重新生成汇编并比对，编译器版本会影响生成结果。
 
-`rdsave` 用例在 128 MiB 内存下启动。源盘预置 Docky 配置，避免第一次进入桌面自动写入配置。测试先尝试保存到源盘，再导出到另一块 FAT32 盘，逐字节比较整个镜像，包括空闲扇区。
+`rdsave` 用例在 160 MiB 内存下启动。源盘预置 Docky 配置，避免第一次进入桌面自动写入配置。测试先尝试保存到源盘，再导出到另一块 FAT32 盘，逐字节比较整个镜像，包括空闲扇区。
 
 `python3 tests/stage2-blk/check-image-runs.py` 覆盖 RAM 盘连续和分段访问、跨段写入及导出。配合 `python3 tests/stage2-mm/check.py` 检查 BootInfo 中分段地址的范围、类型、对齐和重叠。
 
@@ -2991,3 +3137,182 @@ UTILS 验证原版示例、科学计数法、极小值和错误输入。Files �
 ### KTCC 格式化输出
 
 运行 `python3 -B tests/stage2-desktop/check-ktcc-format.py --bin-dir build/fasm2`。宿主使用 clang（可通过 CLANG 指定）将固定种子的 12000 个有限浮点数与系统 snprintf 逐字节对比。随后用已组装的内核、RUN、TERM 和 KTCC 在双核 QEMU 临时盘内编译十个程序。ktcc-dll.c 循环装载 Unicode 库、查符号、调用计数函数并卸载，defgen.c 生成的定义文件按字节核对四个导出名和顺序。shell_test.c 查询终端 PID，输入 ab、退格、c 和回车后核对 ac，再检查单键读取。file_io.c 检查追加、分块写入、定位回读和退出清理，默认写入 131585 字节。ktcc-math.c 另测无符号 64 位整数与三种浮点类型互转。math_test.c 和 ktcc-math.c 覆盖 31 个数学函数、x87 控制字恢复、次正规数、带符号零、无穷和 NaN。libc_test.c 和 ktcc-scan.c 覆盖十进制浮点输入、字段宽度、指数、x87 常量、整数极值与 LP64 除法。ktcc-format.c 检查参数传递、舍入、截断及含零字节的文件输出，stdio_test.c 自动输入四行。该项已加入 qemu-desktop。
+
+### 原版 TinyCC 测试和 libtcc
+
+从仓库根目录运行。测试使用同级 `kolibrios/programs/develop/ktcc/source/tests` 和 `fasm2`，也可用 `FASM2_DIR` 和 `FASMG` 指定汇编器。先完成 `./build_fasm2.sh`。
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-upstream.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-libtcc.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ar-mri.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-symbols.py --bin-dir build/fasm2
+```
+
+[批处理程序](../tests/stage2-desktop/ktcc-batch.asm)在同一台 QEMU 中依次创建独立控制台会话。每条记录含有符号的 64 位退出状态、32 位输出字节数和原始输出。宿主等待完整记录再比较结果。
+
+- `check-ktcc-upstream.py` 运行 tests2 的 79 个用例、pp 的 13 个用例、vla_test.c 和两个 main 返回路径。按原版 Makefile 排除非标准数组赋值和 ARM64 专项。000 没有参考输出，按 binary32 转换计算。46 会读取自己的源码，测试盘使用 LF 换行。83 旧参考把 0.1 写为一位小数，源码中的 %f 要求六位，已用 Clang 核对。比较时按行归并水平空白，忽略最后一行的终止换行。另核对 FRED.TXT 和临时文件清理。
+- `check-ktcc-libtcc.py` 运行原版 libtcc_test.c 和 abitest.c 中启用的 19 项。核对原版重定义 EXIT_FAILURE 的警告、每项返回结果、回调、可写数据、诊断、跨上下文加载对象、tcc_run 和重建后的编译器。另验证普通 -ltcc 链接和直接启动程序。
+- `check-ar-mri.py` 检查脚本和交互输入，使用普通 ar 重读保存的库。`check-objcopy-symbols.py` 检查 ELF64 绑定、ELF64 与 COFF 名称映射、重定位和 KTCC 链接结果。两组均检查错误时的文件保护。
+
+四核原生探针中的 [check_memory_library](../tests/stage2-desktop/library-probe.inc) 覆盖无效地址、长度上限、连续 16 次截断输入、匿名模块加载、源缓冲区清零后按名称调用和卸载。
+
+### TinyCC 综合测试与归档互操作
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-tcctest.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-libtcc.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ar-coff.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-archive.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-kpck-exec.py --bin-dir build/fasm2
+```
+
+- 综合测试以原版 tests/tcctest.c 的原始字节构建参考程序和客机输入。需要能运行 x86-64 程序的 Clang 环境，Apple Silicon 使用 Rosetta。参考头仅将 GNU 整数格式 %Ld、%Lu、%Lx 转成宿主接受的 ll 写法。五行 %p 保留指针值并统一十六进制表示。其余输出逐字节核对。默认、GCC_MAJOR=4、先生成 ELF64 再链接、两代自举和静态链接共六条路径。自举产物另作二进制比较。
+- [libtcc 输出用例](../tests/stage2-desktop/ktcc-outputs.c)覆盖五种输出类型、普通与无 CRT 启动、外部数据地址、按需和整库链接、生成动态库并加载、预处理字符串与文件，以及错误输出保护。预处理保留原版 -P 生成的行间空白。
+- [ar COFF](../tests/stage2-desktop/check-ar-coff.py)默认使用 fasm2、Clink 和 KTCC。将 K64_COFF_CLANG 和 K64_COFF_LLD 指向 clang 和 lld-link 可额外检查 MSVC 目标文件和宿主链接器能否使用客机索引。[objcopy 归档测试](../tests/stage2-desktop/check-objcopy-archive.py)覆盖整库变换、重定位、长成员名、未索引归档、映射重建和输出保护。
+- [KPCK 探针](../tests/stage2-desktop/kpck-exec-probe.asm)在只读映像中嵌入压缩 K64LIB03，检查解压后大小越界、数据截断、压缩依赖损坏九次后的槽位回收，再按内存和路径两种方式打开并调用模块。
+
+### KTCC 外部目标文件与嵌入式选项
+
+在完成 fasm2 全量构建后运行以下客机测试。
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-archives.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-liboptions.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ar-coff.py --bin-dir build/fasm2
+```
+
+- [归档链接](../tests/stage2-desktop/check-ktcc-archives.py)调用 Clang 交叉编译带调试和展开信息的 x86-64 ELF 文件。检查 GOT、可合并字符串、递归提取、整库链接、部分链接和运行结果。固定样本包含 64 位 GNU 和有序 BSD 目录。设置 `LLVM_AR` 或安装可发现的 llvm-ar 后还会生成 GNU、BSD 和 Darwin 三组普通目录。
+- [嵌入式编译](../tests/stage2-desktop/check-ktcc-liboptions.py)用命令行和库接口构建同一份 C 程序。比较映像、调试文件、依赖清单及退出值。依赖清单仅替换输出目标名。另检查选项重置、延迟解析库、动态库导出和错误保护。用目录占用最终输出路径，验证调试、模块定义和依赖文件回滚。
+- [归档改写](../tests/stage2-desktop/check-objcopy-bsd.py)在 QEMU 里运行 C 版 objcopy 与 strip，并用 KTCC 链接结果。可将 `LLVM_BIN` 指向含 llvm-ar、llvm-nm 的目录，添加 `--require-llvm` 强制启用宿主复核。这里验证的是归档容器及其中的 ELF64 和 AMD64 COFF 成员，未验证 Mach-O。
+- [COFF 索引](../tests/stage2-desktop/check-ar-coff.py)可将 `K64_COFF_CLANG`、`K64_COFF_DLLTOOL`、`K64_COFF_AR` 和 `K64_COFF_LLD` 分别指向 clang、llvm-dlltool、llvm-ar 和 lld-link，复核 BigObj、短导入和真实导入库。
+
+[原版 KTCC 导出检查](../tests/stage2-desktop/check-ktcc-sdk-exports.py)直接读取 32 位仓库的 `programs/develop/ktcc/bin/lib/*.def`。按库去掉重复行和注释。针对每个已接入的库生成一个独立的 C 文件，引用全部导出名，在客机里链接并检查解析出的地址。RasterWorks 的 `cntUTF-8` 用链接器提供的 C 名称 `cntUTF_8`。测试打印尚未接入的定义文件及名称数。它仅检查链接和加载，参数布局与调用结果仍由各库专项验证。
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-sdk-exports.py --bin-dir build/fasm2
+```
+
+### KTCC 归档、调试信息和 Mbed TLS
+
+下列用例均使用 fasm2 构建的程序。生成器需要相邻目录的原版 KolibriOS 源码。检查归档时可将 `LLVM_BIN` 指向 LLVM 18 的 bin 目录。
+
+```sh
+python3 -B tools/gen-ktcc.py --check
+python3 -B tools/gen-ktcc-mbedtls.py --check
+python3 -B tests/stage2-desktop/check-ar-bsd.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-clang.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-mbedtls.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-network.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-packaged-desktop.py build/test-tls --bin-dir build/fasm2 --ktcc-mbedtls
+```
+
+- `check-ar-bsd.py` 检查成员名、32 位和 64 位索引、MRI 合并，以及遇到损坏归档时保留原文件。
+- `check-objcopy-clang.py` 检查 Clang 可重定位对象、独立调试文件、调试文件名填充和校验值。KTCC 直接链接、部分链接和归档链接后都运行测试程序。
+- `check-ktcc-mbedtls.py` 在开启和关闭 RDRAND 的虚拟 CPU 上执行 C 程序。检查用户区间、只读页、长度上限、七个兼容回调、原版自测、证书解析、48 KiB 文件和内存中双端 TLS 1.2 通信。关闭 RDRAND 时要求随机数读取失败，检查目标缓冲区保持原值。
+- `check-ktcc-network.py` 在隔离虚拟网卡上测试 Mbed TLS 的五个套接字入口，包括 DNS、分段 TCP 响应、EOF、重复关闭和域名不存在。该测试不访问公网。
+- 成品盘测试先启动随盘的 TLS 示例，再从盘上的 C 源码和静态库重新构建并运行。模型中的随机指令只用于检查接口行为。
+
+### USB 输入快速回归
+
+```sh
+python3 -B tests/stage2-desktop/check-xhci.py build/usb-input-only --bin-dir build/fasm2 --input-only
+python3 -B tests/stage2-desktop/check-xhci.py build/usb-input-diag --bin-dir build/nec8 --input-only
+```
+
+`--input-only` 直接使用指定目录的内核，测试 USB 2 和 USB 3 枚举、键鼠操作、拔插及运行中接入的集线器。该用例使用标准 VGA 显示和桌面内存盘。4K 分辨率由 `check-nec8-image.py` 用诊断成品盘单独检查。双控制器和首控制器失败用例可用 `--dual-hosts-only` 单独执行。省略模式参数运行完整故障注入套件，需为多个内核、磁盘和帧缓冲快照预留空间。
+
+### KTCC 节组与薄归档联动
+
+```sh
+python3 -B tests/stage2-desktop/check-ar-thin.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-group.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-groups.py --bin-dir build/fasm2
+```
+
+[联动测试](../tests/stage2-desktop/check-ktcc-groups.py)在同一台客机中运行 ar、objcopy、strip、KTCC 和链接生成的程序。Clang 的 C++ 输入只用于生成内联函数和静态变量的 ELF64 节组。交换对象顺序后，程序应分别返回 42 和 50。丢弃重复的组时，另一份定义独有的未解析引用也应消失。对部分链接产物逐项验证组签名、成员、重定位和帧描述项。
+
+单独的 C 输入开启覆盖率插桩，验证保留完整映射后直接链接及再次链接都能运行。另一条 PC64 重定位带非零加数，程序通过地址运算核实其值。可用 `LLVM_AR` 指定 llvm-ar，另测相对路径、缺失的未选中成员、错误代理和 llvm-readelf 的组表。包含这些 LLVM 用例时合计 47 条命令。
+
+完整构建会在应用程序全部成功后重新生成 KPM 目录。如果单独重建编译器或工具，请在重新生成 FAT32 桌面盘之前同步包大小和 CRC32。
+
+```sh
+python3 -B user/kpm/generate.py --catalog-only build/user-kpm/packages.xml
+```
+
+
+### VMODE 双声道试听和 KTCC 启动对象
+
+```sh
+python3 -B tests/stage2-desktop/check-vmode-dp.py
+python3 -B tests/stage2-desktop/check-ktcc-crt.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-cryptal.py --bin-dir build/fasm2
+```
+
+VMODE 宿主测试以 10 ms 为一步执行 C 事件循环，验证键盘和鼠标、48 个立体声块、左右静音隔离、峰值、过零次数、等待、超时、静音、播放权及中断。实际显示器能否发声请按 [NEC8 听测步骤](NEC8.md#dp-独立播放与镜像)确认。
+
+KTCC 启动测试检查 ELF64 符号、参数和引号、启动与退出、部分链接、自定义入口以及显式链接 libc。Cryptal 测试在客机执行随盘库的 C 自检，重编 10 个源文件后用 tiny_libmaker 重新归档，比对字节，再链接自检。测试覆盖兼容性和功能。
+
+## 高地址物理内存与原生编译器
+
+使用已构建的标准盘目录和 NEC8 诊断盘目录。常规 CI 运行高地址内存基本用例和 Oberon-07 自举。完整堆用例会实际写入 1 GiB，运行前应为 QEMU 预留足够内存。
+
+```sh
+python3 -B tests/stage2-desktop/check-highmem.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-highmem.py --bin-dir build/fasm2 --full-heap
+python3 -B tests/stage2-desktop/check-nec8-image.py build/check-nec8-high --bin-dir build/nec8 --highmem
+python3 -B tests/stage2-desktop/check-ob07.py --bin-dir build/fasm2
+```
+
+基本用例在 5121 MiB 客机中申请 96 MiB。完整用例在 8193 MiB 客机中申请 1 GiB，覆盖两个 PDPT 表项。两种用例还会启动以下配置。
+
+- 1088 MiB 客机将 64 MiB 放在物理地址 4 GiB 以上。申请 96 MiB 时高端空闲计数必须降到零，剩余部分来自低端。校验所有字节并释放后，计数必须完全恢复。
+- 192 MiB 客机完全使用低端内存，高端总量和空闲计数应始终为零。
+
+探针逐步检查镜像环形缓冲区、单页共享内存、1 MiB 共享区、futex 对象、管道、本地套接字和剪贴板。完整分配共占用 270 个物理页。释放后再检查堆首次清零、跨页文件读写、缩小再扩展、越界拒绝和释放计数。高端内存可用时，宿主从物理地址 `0x100000000` 起读取 24 MiB，核对至少 3000 页完整标记。
+
+在 `check-native.py` 中同时使用 `--boot-bin-dir build/fasm2 --cpus 4 --memory-mib 5121 --library-sharing`。宿主从两个进程的 CR3 逐级读取页表，核对代码、数据、用户栈、同步页和三个库地址的物理页号及权限。同步页与内容相同的只读库页必须共享，私有数据与重定位后内容不同的库页必须分开。
+
+诊断盘用例从 8192 MiB 客机的 4K 桌面读取 HWPROBE 报告。
+
+Oberon-07 用例在客机中从随盘源码自举两次，逐字节比较种子和两次产物，并执行示例、错误定位、文件与堆复用检查。手工运行方法见[编译器说明](../user/ob07/README.md)。
+
+## C 私有块、导出定义与目标文件工具
+
+以下用例在临时目录运行，退出时回收测试磁盘。内存用例为 QEMU 配置 5121 MiB，普通分配会实际写入物理内存。稀疏区只提交访问过的页。请区分虚拟地址跨度、已提交容量和单个可执行文件的装载上限。
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-memory64.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-impdef.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-patterns.py --bin-dir build/fasm2
+```
+
+首项在客机中编译 C 程序并执行两次，覆盖跨 4 GiB 的范围、丢弃、首次访问、重新分配、失败保护和退出清理，再检查含 9 MiB 数据的 ELF64 目标文件和部分链接结果。第二项从随盘 C 源码构建工具，并用预装版本处理 PE32+ 和原生模块。第三项检查通配符、列表、节、符号和重定位的对应关系。
+
+## 大程序、归档和顺序读取
+
+在仓库根目录运行下列用例。每项自动回收临时测试盘。最后一条使用 LLVM 校验分离的调试信息，未安装 LLVM 时可省略 `--require-llvm`。
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-segments.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-fat-stream.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ar-large.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2 --require-llvm
+```
+
+装载用例使用 5121 MiB 客机，检查普通及压缩文件、错误头、页保护、导入数据、工作线程和重复启动。顺序读用例在计时区间外校验全部字节，另查跨簇短读、文件尾、定位失败和描述符复用。比较性能时单独运行同一用例，记录三次客机 TSC 计数的中位数。归档用例比较解包前后的字节，检查符号目录并用 KTCC 链接和执行。
+
+
+## Clink 与 Obj2Def
+
+在原版源码与本仓库并列放置时，可以运行以下命令。最后一项检查 `../kolibrios/data/common/lib` 中的四个原版对象，移除 `--require-upstream` 可单独运行本地夹具。
+
+```sh
+python3 -B tools/gen-coff-tools.py --check
+python3 -B tests/stage2-desktop/check-clink.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-obj2def.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-obj2def-objects.py --bin-dir build/fasm2 --require-upstream
+```
+
+Clink 探针构造超过 65535 节的 AMD64 BigObj 和超过 65535 个符号的 COFF 文件，检查重定位、局部符号、弱引用和归档目录。Obj2Def 探针生成 ELF64 和 COFF 导出表，检查输出、非法输入时的原文件保护，以及 KTCC 使用导出定义链接和执行。

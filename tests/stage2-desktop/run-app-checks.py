@@ -115,7 +115,9 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
             opts.rtc_base = '2024-02-29T12:34:00'
         if name == 'passwordgen':
             opts.cpu += ',+rdrand'
-        # Exercise RAM-disk export on the same 128 MiB guest as the desktop.
+        # Match the packaged desktop's memory budget for the full boot volume.
+        if name == 'rdsave':
+            opts.mem = 160
         if name == 'appplus-volume':
             opts.mem = 256
         if name in ('httpget', 'dl', 'webview', 'telnet', 'vncc', 'ircc', 'ftpc'):
@@ -129,7 +131,7 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
         if name in ('numcalc', 'midamp', 'madmouse', 'webview', 'fnav'):
             argv.extend(('-qmp', f'unix:{art / "qmp.sock"},server=on,wait=off'))
         if name == 'madmouse':
-            argv.extend(('-device', 'qemu-xhci,id=usb', '-device', 'usb-tablet,bus=usb.0'))
+            argv.extend(('-device', 'usb-tablet,bus=k64usb.0,port=3'))
         if name.startswith('atapi-'):
             argv.extend(('-drive', f'if=none,id=opticalide,file={art / "ide.iso"},format=raw,media=cdrom,readonly=on',
                          '-device', 'ide-cd,drive=opticalide,bus=ide.1,unit=0'))
@@ -154,10 +156,6 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
             argv.extend(('-device', audio_device+',audiodev=pcm'))
             if name == 'playnote-sb16-alt':
                 argv.extend(('-device', 'intel-hda'))  # no codec: fall back to SB16
-        if name == 'usb-wheel':
-            machine = 'q35' if cpus > 255 else 'pc'
-            argv.extend(('-machine', f'{machine},i8042=off', '-device', 'qemu-xhci,id=usb',
-                         '-device','usb-kbd,bus=usb.0','-device','usb-mouse,bus=usb.0'))
         if name == 'mousecfg-serial':
             argv.extend(('-serial','msmouse'))
         if name in ('reboot','shell-reboot','mousecfg'):

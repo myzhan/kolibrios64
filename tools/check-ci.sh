@@ -58,6 +58,7 @@ run_qemu_desktop() {
     run_check lasertank-bomber python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 lasertank bomber
     run_check arkanoid-invaders python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 arkanoid invaders
     run_check notify python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 notify thashview marble heliothryx event-apps
+    run_check h2d2b python3 tests/stage2-desktop/check-h2d2b.py --bin-dir "$bin"
     run_check colorref python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 colorref
     run_check asciivju python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 asciivju
     run_check fb2reader python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 fb2read fb2-config
@@ -105,6 +106,8 @@ run_qemu_desktop() {
     run_check diff python3 tests/stage2-desktop/check-diff.py --bin-dir "$bin"
     run_check notes-clipview python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 notes clipview
     run_check cmm-tools python3 tests/stage2-desktop/check-cmm-tools.py --bin-dir "$bin"
+    run_check cmm-source python3 tests/stage2-desktop/check-cmm-source.py --bin-dir "$bin"
+    run_check cmm-language python3 tests/stage2-desktop/check-cmm-language.py --bin-dir "$bin"
     run_check imgedit python3 tests/stage2-desktop/check-imgedit.py --bin-dir "$bin"
     run_check liza python3 tests/stage2-desktop/check-liza.py --bin-dir "$bin"
     run_check cmm-experiments-guest python3 tests/stage2-desktop/check-cmm-experiments.py --bin-dir "$bin" --guest
@@ -142,7 +145,68 @@ run_qemu_desktop() {
     run_check rainbow python3 tests/stage2-desktop/check-rainbow.py --bin-dir "$bin"
     run_check objconv python3 tests/stage2-desktop/check-objconv.py --bin-dir "$bin"
     run_check ktcc python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 ktcc ktcc-streams cmm-compiler cmm-containers cmm-graphics cmm-helpers cmm-pipet
+    run_check ar python3 tests/stage2-desktop/check-ar.py --bin-dir "$bin"
+    run_check ar-large python3 tests/stage2-desktop/check-ar-large.py --bin-dir "$bin"
+    run_check ar-mri python3 tests/stage2-desktop/check-ar-mri.py --bin-dir "$bin"
+    run_check ar-coff python3 tests/stage2-desktop/check-ar-coff.py --bin-dir "$bin"
+    run_check ar-bsd python3 tests/stage2-desktop/check-ar-bsd.py --bin-dir "$bin"
+    run_check ar-thin python3 tests/stage2-desktop/check-ar-thin.py --bin-dir "$bin"
+    run_check objcopy python3 tests/stage2-desktop/check-objcopy.py --bin-dir "$bin"
+    run_check objcopy-large python3 tests/stage2-desktop/check-objcopy-large.py --bin-dir "$bin"
+    run_check objcopy-symbols python3 tests/stage2-desktop/check-objcopy-symbols.py --bin-dir "$bin"
+    run_check objcopy-archive python3 tests/stage2-desktop/check-objcopy-archive.py --bin-dir "$bin"
+    run_check objcopy-bsd python3 tests/stage2-desktop/check-objcopy-bsd.py --bin-dir "$bin"
+    run_check objcopy-clang python3 tests/stage2-desktop/check-objcopy-clang.py --bin-dir "$bin"
+    run_check objcopy-group python3 tests/stage2-desktop/check-objcopy-group.py --bin-dir "$bin"
+    run_check xdpk python3 tests/stage2-desktop/check-xdpk.py --bin-dir "$bin"
+    run_check xdpk-arrays python3 tests/stage2-desktop/check-xdpk-arrays.py --bin-dir "$bin"
+    run_check xdpk-pascal python3 tests/stage2-desktop/check-xdpk-pascal.py --bin-dir "$bin"
+    run_check xdpk-cross python3 tests/stage2-desktop/check-xdpk-cross.py --bin-dir "$bin"
+    run_check xdpk-crt python3 tests/stage2-desktop/check-xdpk-crt.py --bin-dir "$bin"
+    run_check xdpk-units python3 tests/stage2-desktop/check-xdpk-units.py --bin-dir "$bin"
+    run_check xdpk-gui python3 tests/stage2-desktop/check-xdpk-gui.py --bin-dir "$bin"
+    run_check xdpk-methods python3 tests/stage2-desktop/check-xdpk-methods.py --bin-dir "$bin"
+    run_check xdpk-dialogs python3 tests/stage2-desktop/check-xdpk-dialogs.py --bin-dir "$bin"
+    run_check xdpk-libimg python3 tests/stage2-desktop/check-xdpk-libimg.py --bin-dir "$bin"
+    run_check xdpk-tinygl python3 tests/stage2-desktop/check-xdpk-tinygl.py --bin-dir "$bin"
+    run_check xdpk-files python3 tests/stage2-desktop/check-xdpk-files.py --bin-dir "$bin"
+    run_check xdpk-2026 python3 tests/stage2-desktop/check-xdpk-2026.py --bin-dir "$bin"
+    run_check xdpk-native python3 tests/stage2-desktop/check-xdpk-native.py --bin-dir "$bin"
+    run_check xdpk-native-abi python3 tests/stage2-desktop/check-xdpk-native-abi.py --bin-dir "$bin"
+    run_check xdpk-native-crt python3 tests/stage2-desktop/check-xdpk-native-crt.py --bin-dir "$bin"
+    run_check xdpk-native-files python3 tests/stage2-desktop/check-xdpk-files.py --native --bin-dir "$bin"
+    run_check xdpk-native-gui python3 tests/stage2-desktop/check-xdpk-gui.py --native --bin-dir "$bin"
+    run_check xdpk-native-arrays python3 tests/stage2-desktop/check-xdpk-arrays.py --native --bin-dir "$bin"
+    run_check xdpk-native-methods python3 tests/stage2-desktop/check-xdpk-methods.py --native --bin-dir "$bin"
+    run_check xdpk-native-units python3 tests/stage2-desktop/check-xdpk-units.py --native --bin-dir "$bin"
+    run_check xdpk-native-libimg python3 tests/stage2-desktop/check-xdpk-libimg.py --native --bin-dir "$bin"
+    run_check xdpk-native-dialogs python3 tests/stage2-desktop/check-xdpk-dialogs.py --native --bin-dir "$bin"
+    run_check xdpk-native-tinygl python3 tests/stage2-desktop/check-xdpk-tinygl.py --native --bin-dir "$bin"
+    run_check xdpk-native-2026 python3 tests/stage2-desktop/check-xdpk-2026.py --native --bin-dir "$bin"
+    run_check ktcc-linker python3 tests/stage2-desktop/check-ktcc-linker.py --bin-dir "$bin"
+    run_check ob07 python3 -B tests/stage2-desktop/check-ob07.py --bin-dir "$bin"
+    run_check highmem python3 -B tests/stage2-desktop/check-highmem.py --bin-dir "$bin"
+    run_check ktcc-crt python3 tests/stage2-desktop/check-ktcc-crt.py --bin-dir "$bin"
+    run_check ktcc-cryptal python3 tests/stage2-desktop/check-ktcc-cryptal.py --bin-dir "$bin"
+    run_check vmode-dp python3 tests/stage2-desktop/check-vmode-dp.py
+    run_check ktcc-archives python3 tests/stage2-desktop/check-ktcc-archives.py --bin-dir "$bin"
+    run_check ktcc-groups python3 tests/stage2-desktop/check-ktcc-groups.py --bin-dir "$bin"
+    run_check ktcc-tcclib python3 tests/stage2-desktop/check-ktcc-tcclib.py --bin-dir "$bin"
+    run_check ktcc-upstream python3 tests/stage2-desktop/check-ktcc-upstream.py --bin-dir "$bin"
+    run_check ktcc-tcctest python3 tests/stage2-desktop/check-ktcc-tcctest.py --bin-dir "$bin"
+    run_check ktcc-libtcc python3 tests/stage2-desktop/check-ktcc-libtcc.py --bin-dir "$bin"
+    run_check ktcc-liboptions python3 tests/stage2-desktop/check-ktcc-liboptions.py --bin-dir "$bin"
+    run_check ktcc-sdk-exports python3 tests/stage2-desktop/check-ktcc-sdk-exports.py --bin-dir "$bin"
+    run_check ktcc-mbedtls python3 tests/stage2-desktop/check-ktcc-mbedtls.py --bin-dir "$bin"
+    run_check fat-stream python3 -B tests/stage2-desktop/check-fat-stream.py --bin-dir "$bin"
+    run_check ktcc-segments python3 -B tests/stage2-desktop/check-ktcc-segments.py --bin-dir "$bin"
+    run_check ktcc-memory64 python3 -B tests/stage2-desktop/check-ktcc-memory64.py --bin-dir "$bin"
+    run_check ktcc-impdef python3 -B tests/stage2-desktop/check-ktcc-impdef.py --bin-dir "$bin"
+    run_check objcopy-patterns python3 -B tests/stage2-desktop/check-objcopy-patterns.py --bin-dir "$bin"
+    run_check ktcc-bootstrap python3 tests/stage2-desktop/check-ktcc-bootstrap.py --bin-dir "$bin"
     run_check obj2def python3 tests/stage2-desktop/check-obj2def.py --bin-dir "$bin"
+    run_check clink python3 -B tests/stage2-desktop/check-clink.py --bin-dir "$bin"
+    run_check obj2def-objects python3 -B tests/stage2-desktop/check-obj2def-objects.py --bin-dir "$bin"
     run_check socket-tools python3 tests/stage2-desktop/check-socket-tools.py --bin-dir "$bin"
     run_check launch python3 tests/stage2-desktop/check-launch.py --bin-dir "$bin"
     run_check kobra python3 tests/stage2-desktop/check-kobra.py --bin-dir "$bin"
@@ -151,8 +215,7 @@ run_qemu_desktop() {
     run_check rdinfo python3 tests/stage2-desktop/check-rdinfo.py --bin-dir "$bin"
     run_check weather python3 tests/stage2-desktop/check-weather.py --bin-dir "$bin"
     run_check services-fontconv python3 tests/stage2-desktop/check-services-fontconv.py --bin-dir "$bin"
-    run_check keybi-ps2 python3 tests/stage2-desktop/check-keybi.py --bin-dir "$bin"
-    run_check keybi-usb python3 tests/stage2-desktop/check-keybi.py --bin-dir "$bin" --usb
+    run_check keybi-usb python3 tests/stage2-desktop/check-keybi.py --bin-dir "$bin"
     run_check ircc python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 ircc
     run_check midamp python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 midamp
     run_check tinypad-clipboard python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 3 classic clipboard tinypad utilities calendar-ru personal numcalc copy2
@@ -206,7 +269,10 @@ run_qemu_desktop() {
     run_check runod python3 tests/stage2-desktop/check-runod.py --bin-dir "$bin"
     run_check files-nav python3 tests/stage2-desktop/check-files-navigation.py --bin-dir "$bin"
     run_check cpuspeed python3 tests/stage2-desktop/check-cpuspeed.py --bin-dir "$bin"
+    run_check exe2kos python3 tests/stage2-desktop/check-exe2kos.py --bin-dir "$bin"
+    run_check fp-examples python3 tests/stage2-desktop/check-fp-examples.py --bin-dir "$bin"
     run_check spedump python3 tests/stage2-desktop/check-spedump.py --bin-dir "$bin"
+    run_check spedump-pascal python3 tests/stage2-desktop/check-spedump-pascal.py --bin-dir "$bin"
     run_check search python3 tests/stage2-desktop/check-search.py --bin-dir "$bin"
     run_check searchap python3 tests/stage2-desktop/check-searchap.py --bin-dir "$bin"
     run_check autorun python3 tests/stage2-desktop/check-autorun.py --bin-dir "$bin"
@@ -284,14 +350,11 @@ run_qemu_desktop() {
     run_check taskbar-tray python3 tests/stage2-desktop/check-taskbar-tray.py --bin-dir "$bin"
     run_check mousecfg python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 mousecfg mousecfg-serial
     run_check keyboard-map python3 tests/stage2-desktop/check-keyboard-map.py --bin-dir "$bin"
-    run_check keyboard-map-usb python3 tests/stage2-desktop/check-keyboard-map.py --usb --bin-dir "$bin"
     run_check input-tools python3 tests/stage2-desktop/check-input-tools.py --bin-dir "$bin"
-    run_check ps2-explorer python3 tests/stage2-desktop/check-ps2-explorer.py --bin-dir "$bin"
-    run_check ps2-dual-wheel python3 tests/stage2-desktop/check-ps2-explorer.py --legacy --bin-dir "$bin"
-    run_check usb-pointer-reports python3 tests/stage2-desktop/check-ps2-explorer.py --usb-reports --bin-dir "$bin"
+    run_check usb-pointer-reports python3 tests/stage2-desktop/check-usb-pointer-reports.py --bin-dir "$bin"
+    run_check input-fallback python3 tests/stage2-desktop/check-input-fallback.py "$art/usb-input" --bin-dir "$bin"
+    run_check usb-handoff python3 tests/stage2-desktop/check-xhci.py "$art/usb-handoff" --bin-dir "$bin" --handoff-only
     run_check usb-dual-hosts python3 tests/stage2-desktop/check-xhci.py "$art/usb-dual-hosts" --bin-dir "$bin" --dual-hosts-only
-    run_check mixed-keyboards python3 tests/stage2-desktop/check-xhci.py "$art/mixed-keyboards" \
-        --bin-dir "$bin" --coexistence-only
     run_check usb-hid-recovery python3 tests/stage2-desktop/check-xhci.py "$art/usb-hid-recovery" --bin-dir "$bin" --hid-recovery-only
     run_check usb-receiver python3 tests/stage2-desktop/check-xhci.py "$art/usb-receiver" --bin-dir "$bin" --receiver-only
     run_check usb-keyboard-media python3 tests/stage2-desktop/check-xhci.py "$art/usb-keyboard-media" --bin-dir "$bin" --keyboard-media-only
@@ -326,10 +389,10 @@ run_qemu_desktop() {
     run_check rewrite-file python3 tests/stage2-desktop/check-rewrite-file.py --bin-dir "$bin"
     run_check rename-local python3 tests/stage2-desktop/check-rename-local.py --bin-dir "$bin"
     run_check classic-hotkeys python3 tests/stage2-desktop/check-classic-hotkeys.py --bin-dir "$bin"
-    run_check classic-hotkeys-usb python3 tests/stage2-desktop/check-classic-hotkeys.py --usb --bin-dir "$bin"
     run_check scrshoot python3 tests/stage2-desktop/check-scrshoot.py --bin-dir "$bin"
     run_check ac97-capture python3 tests/stage2-desktop/check-ac97-capture.py --bin-dir "$bin"
     run_check hda-capture python3 tests/stage2-desktop/check-ac97-capture.py --bin-dir "$bin" --hda
+    run_check reclevel python3 tests/stage2-desktop/check-reclevel.py --bin-dir "$bin"
     run_check dl python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" dl
     run_check webview python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 1 webview
     run_check console-examples python3 tests/stage2-desktop/check-console-examples.py --bin-dir "$bin"
@@ -343,7 +406,42 @@ run_qemu_desktop() {
     run_check console15 python3 tests/stage2-desktop/check-console15.py --bin-dir "$bin"
     run_check stock-games python3 tests/stage2-desktop/check-stock-games.py --bin-dir "$bin"
     run_check goexample python3 tests/stage2-desktop/check-goexample.py --bin-dir "$bin"
+    run_check xdpk-img-generated python3 -B user/xdpk/img/build.py --check
+    run_check ktcc-defs python3 -B tools/gen-ktcc-defs.py --check
+    run_check xdpk-packaged python3 -B tests/stage2-desktop/check-packaged-desktop.py "$art/xdpk-packaged" --bin-dir "$bin" --pascal
+    run_check ktcc-packaged python3 -B tests/stage2-desktop/check-packaged-desktop.py "$art/ktcc-packaged" --bin-dir "$bin" --ktcc-module
+    run_check mbedtls-packaged python3 -B tests/stage2-desktop/check-packaged-desktop.py "$art/mbedtls-packaged" --bin-dir "$bin" --ktcc-mbedtls
     run_check ktcc-clayer python3 tests/stage2-desktop/check-ktcc-clayer.py --bin-dir "$bin"
+    run_check ktcc-object python3 tests/stage2-desktop/check-ktcc-object.py --bin-dir "$bin"
+    run_check ktcc-import python3 tests/stage2-desktop/check-ktcc-import.py --bin-dir "$bin"
+    run_check ktcc-shared python3 tests/stage2-desktop/check-ktcc-shared.py --bin-dir "$bin"
+    run_check ktcc-clayer-libs python3 tests/stage2-desktop/check-ktcc-clayer-libs.py --bin-dir "$bin"
+    run_check ktcc-ini python3 tests/stage2-desktop/check-ktcc-ini.py --bin-dir "$bin"
+    run_check ktcc-tree python3 tests/stage2-desktop/check-ktcc-tree.py --bin-dir "$bin"
+    run_check ktcc-menubar python3 tests/stage2-desktop/check-ktcc-menubar.py --bin-dir "$bin"
+    run_check ktcc-filebrowser python3 tests/stage2-desktop/check-ktcc-filebrowser.py --bin-dir "$bin"
+    run_check ktcc-tooltip python3 tests/stage2-desktop/check-ktcc-tooltip.py --bin-dir "$bin"
+    run_check ktcc-ted python3 tests/stage2-desktop/check-ktcc-ted.py --bin-dir "$bin"
+    run_check ktcc-ted-syntax python3 tests/stage2-desktop/check-ktcc-ted-syntax.py --bin-dir "$bin"
+    run_check ktcc-ted-ui python3 tests/stage2-desktop/check-ktcc-ted-ui.py --bin-dir "$bin"
+    run_check ktcc-cli python3 tests/stage2-desktop/check-ktcc-cli.py --bin-dir "$bin"
+    run_check ktcc-run python3 tests/stage2-desktop/check-ktcc-run.py --bin-dir "$bin"
+    run_check ktcc-options python3 tests/stage2-desktop/check-ktcc-options.py --bin-dir "$bin"
+    run_check ktcc-debug python3 tests/stage2-desktop/check-ktcc-debug.py --bin-dir "$bin"
+    run_check ktcc-stdio python3 tests/stage2-desktop/check-ktcc-stdio.py --bin-dir "$bin"
+    run_check ktcc-libc python3 tests/stage2-desktop/check-ktcc-libc.py --bin-dir "$bin"
+    run_check ktcc-sdl python3 tests/stage2-desktop/check-ktcc-sdl.py --bin-dir "$bin"
+    run_check ktcc-sdl-audio python3 tests/stage2-desktop/check-ktcc-sdl-audio.py --bin-dir "$bin"
+    run_check ktcc-sound python3 tests/stage2-desktop/check-ktcc-sound.py --bin-dir "$bin"
+    run_check ktcc-sound-hda python3 tests/stage2-desktop/check-ktcc-sound.py --device hda --bin-dir "$bin"
+    run_check ktcc-samples python3 tests/stage2-desktop/check-ktcc-samples.py --bin-dir "$bin"
+    run_check ktcc-socket python3 tests/stage2-desktop/check-ktcc-socket.py --bin-dir "$bin"
+    run_check ktcc-buf2d python3 tests/stage2-desktop/check-ktcc-buf2d.py --bin-dir "$bin"
+    run_check ktcc-inputbox python3 tests/stage2-desktop/check-ktcc-inputbox.py --bin-dir "$bin"
+    run_check ktcc-dialog python3 tests/stage2-desktop/check-ktcc-dialog.py --bin-dir "$bin"
+    run_check ktcc-boxlib python3 tests/stage2-desktop/check-ktcc-boxlib.py --bin-dir "$bin"
+    run_check ktcc-libimg python3 tests/stage2-desktop/check-ktcc-libimg.py --bin-dir "$bin"
+    run_check ktcc-tmpdisk python3 tests/stage2-desktop/check-ktcc-tmpdisk.py --bin-dir "$bin"
     run_check ktcc-format python3 tests/stage2-desktop/check-ktcc-format.py --bin-dir "$bin"
     run_check ktcc-dir python3 tests/stage2-desktop/check-ktcc-dir.py --bin-dir "$bin"
     run_check ktcc-thread python3 tests/stage2-desktop/check-ktcc-thread.py --bin-dir "$bin"
@@ -430,7 +528,7 @@ run_qemu_storage() {
     mkdir -p "$art/native-library-sharing"
     cp build/native-test/disk.img "$art/native-library-sharing/disk.img"
     run_check native-library-sharing python3 tests/stage2-desktop/check-native.py "$art/native-library-sharing" \
-        "$art/native-library-sharing/disk.img" --boot-bin-dir "$bin" --cpus 4 --library-sharing
+        "$art/native-library-sharing/disk.img" --boot-bin-dir "$bin" --cpus 4 --memory-mib 5121 --library-sharing
     for cpu_count in 2 4; do
         parallel_art="$art/native-smp-parallel-$cpu_count"
         mkdir -p "$parallel_art"
@@ -468,6 +566,8 @@ run_qemu_storage() {
     run_check ahci-boot python3 tests/stage2-desktop/check-ahci-boot.py --bin-dir "$bin"
     run_check ahci-hotplug python3 tests/stage2-desktop/check-ahci-hotplug.py "$art/ahci-hotplug" --bin-dir "$bin"
     run_check sdhci python3 tests/stage2-desktop/check-sdhci.py --bin-dir "$bin"
+    run_check nvme python3 tests/stage2-desktop/check-nvme.py --bin-dir "$bin"
+    run_check nvme-recovery python3 tests/stage2-desktop/check-nvme-recovery.py --bin-dir "$bin"
     run_check gpt python3 tests/stage2-desktop/check-ata.py --bin-dir "$bin" --ahci --external --gpt
 }
 
@@ -504,6 +604,12 @@ run_qemu_platform() {
 }
 
 run_qemu_network() {
+    run_check ktcc-network python3 tests/stage2-desktop/check-ktcc-network.py --bin-dir "$bin"
+    run_check ktcc-stream-scan python3 tests/stage2-desktop/check-ktcc-stream-scan.py --bin-dir "$bin"
+    run_check hwprobe python3 tests/stage2-desktop/check-hwprobe.py --bin-dir "$bin"
+    run_check intel-cfl python3 tests/stage2-desktop/check-intel-cfl.py --bin-dir "$bin"
+    run_check nec8-inventory python3 tests/stage2-desktop/check-nec8-inventory.py
+    run_check ktcc-http python3 tests/stage2-desktop/check-ktcc-http.py --bin-dir "$bin"
     run_check network python3 tests/stage2-desktop/check-network.py "$art/network" --bin-dir "$bin" --config
     run_check usb-rndis python3 tests/stage2-desktop/check-network.py "$art/usb-rndis" --bin-dir "$bin" --nic usb-net
     run_check usb-ecm python3 tests/stage2-desktop/check-network.py "$art/usb-ecm" --bin-dir "$bin" --nic usb-ecm
@@ -551,6 +657,7 @@ run_qemu_network() {
     run_check intel-fiber python3 tests/stage2-desktop/check-intel-fiber.py --bin-dir "$bin"
     run_check intel-copper python3 tests/stage2-desktop/check-intel-copper.py --bin-dir "$bin"
     run_check intel-i218 python3 tests/stage2-desktop/check-intel-i218.py --bin-dir "$bin"
+    run_check intel-i219 python3 tests/stage2-desktop/check-intel-i218.py --bin-dir "$bin" --i219
     run_check ping python3 tests/stage2-desktop/check-ping.py --bin-dir "$bin"
     run_check pppoe python3 tests/stage2-desktop/check-pppoe.py --bin-dir "$bin"
 }

@@ -11,7 +11,7 @@
 
 ## 1:1 复刻验收范围
 
-以同一工作区内的 32 位版源码、发行配置和实际行为为基准。目标是用 fork 的 fasm2 构建原生 x86-64 系统，保留 FAT32、UEFI 和 Ventoy 启动、SMP 以及自适应显示。排除纯 32 位执行环境和 FAT16。原本用 C-- 编写的程序优先保留 C-- 源码，明确记录仍依赖的 C 和汇编后端。
+以同一工作区内的 32 位版源码、发行配置和实际行为为基准。1:1 指功能对等，容量、尺寸等参数可按原生环境合理调整，记录影响用户的差异。目标是用 fork 的 fasm2 构建原生 x86-64 系统，保留 FAT32、UEFI 和 Ventoy 启动、SMP 以及自适应显示。排除纯 32 位执行环境和 FAT16。应用优先移植编译器和工具链。原版 C 应用保留 C 源码，生成的汇编包含文件随源码和生成器维护。原本用 C-- 编写的程序优先保留 C-- 源码，明确记录仍依赖的 C 和汇编后端。
 
 | 范围 | 验收依据 |
 | --- | --- |
@@ -9794,3 +9794,762 @@ uFMOD 实测第二个测试音每 50 毫秒有 26 次正向过零，但峰峰值
 移入 clayer/msgbox.c、rasterworks.c 和对应头文件。给 KTCC 的 x86-64 内联汇编指令表补上 SYSCALL。消息框沿用原版的文本和按钮布局，补齐原示例遗漏的 NULL 结尾，使用内核分配的线程栈。MSGBOX.K64 保留原有三个导出及顺序，追加创建时一并登记回调的接口，防止首个按键早于回调注册。主线程等待工作线程退出后再卸载模块和释放记录。
 
 RasterWorks 通过原生库调用计数、测宽和绘制接口。补入原版 7 和 65 的 C 接口，支持紧密排列的 BGR 数据、调色板和有符号行偏移。生成器自检、KTCC 和 C-- 组装、原 USE_MB 专项通过。新增双核 QEMU 的 ktcc-clayer 专项，通过客机编译的三个程序验证回调、记录复用、非法输入和正负行偏移，并逐像素比对两个客户端的 768×256 画布。两个客户端共用同一字体库。未重打发布镜像，未跑本地全量回归。
+
+## 1228. KTCC 分离编译与预处理
+
+沿用原版 TinyCC 0.9.26 的 C 前端、预处理器、符号解析及重定位。新增 `user/ktcc/object.c`，用 ELF64 ET_REL 交换 x86-64 目标文件，按 RELA 约定归并指令中的加数。单独编译时只写目标文件。最终链接组合 C 源码和目标文件，补入启动代码及运行库并输出 K64APP01。支持 `-E`、`-P`、`-C`、`-c`、`-MD`、`-MF` 及 `-dumpversion`。输出前检查输入文件、已包含头文件和依赖文件路径。支持的节及重定位类型见 `user/ktcc/README.md`。
+
+修正 LP64 静态初始化中指针转等宽整数的重定位。生成器将超长字节常量每 64 字节分行，在本机对同一版 KTCC 两次组装，分行前后产物逐字节相同。宿主生成器检查和双核 QEMU 的 ktcc-object 专项验证了依赖文件、预处理结果再次编译、fasm2 混合链接、错误输入保留旧输出。直接启动重新打包的镜像后，客机从 hello.c 生成 hello.o，再链接并运行，得到 sum = 55。
+
+## 1229. 原版 clayer 其余三个 C 示例
+
+移入 `libc.obj/samples/clayer` 的 boxlib、dialog、libimg 及原图。通过 BOXLIB.K64 操作控件。内核新增 SYSTEM_CONTROL_KEYS，按原版 66.3 的位序返回左右修饰键和锁定键状态。文件和颜色对话框使用 PROC_LIB.K64，窗口位置由原生对话框选择。图像适配层通过 CNV_PNG.K64 解码单层 8 位 RGB、RGBA PNG，支持 BGR、BGRA 转换、混合和双线性缩放。其他格式和多帧尚待移植。
+
+在双核 QEMU 中用客机 KTCC 编译运行全部五个 clayer 示例。新增 ktcc-boxlib、ktcc-dialog、ktcc-libimg 专项检查键鼠交互、选择结果、取消与记录复用，并逐像素比对 384×256 画面。
+
+## 1230. TmpDisk 可加载驱动和 C 接口
+
+对照 `kolibrios/drivers/disk/tmpdisk.asm`，新增同路径的原生服务，复用内核 FAT32 临时盘。支持查询版本、创建和删除，保留五字节创建记录、扇区单位、原版状态返回和既有 MiB 接口。新增按 512 字节扇区创建及查询容量的内核操作。范围为 67584 至 2097152 个扇区。原版 tmpdisk_work.c 的 10 MiB 调整为符合本系统 FAT32 下限的 33 MiB。
+
+双核 QEMU 的 ktcc-tmpdisk 专项验证两个客户端共用服务、非整 MiB 容量、边界、读写和忙碌盘保护。原有 TmpDisk 应用及 DRV_TEST 的汇编与 C 驱动调用回归通过。
+
+## 1231. KTCC 静态库和原版 sprintf 汇编示例
+
+移植 `ktcc/source/win32/tools/tiny_libmaker.c`，保留 C、原版命令行用法和 15 字节成员名上限。在客机内收集 ELF64 符号，写入 System V 归档及大端 32 位索引，验证全部输入后再提交。单个文件上限为 4 MiB 减 32 字节。KTCC 支持直接指定 .a 或用 `-L`、`-l` 搜索库。对照原版 tccelf.c 的按需链接逻辑，按参数顺序解析未定义符号，重复扫描同一库直到没有新增成员。无索引库载入全部成员。链接时拒绝无法表示的 32 位绝对地址。
+
+将原版 `libc.obj/samples/fasm/sprintf_test.asm` 改为 fasm2 汇编的 ELF64 main，按 SysV AMD64 约定传递可变参数，缓冲区多分配一个终止字节。客机 KTCC 静态链接原生 C 运行库。此示例尚未覆盖原版 KX 动态装载行为。
+
+生成器自检和双核 QEMU 验证 C 与 fasm2 目标文件归档、间接依赖、跳过无关成员、损坏输入保护和链接后运行。直接启动 92 MiB 镜像，客机编译 tiny_libmaker.c，链接并运行 sprintf_test.o，核对输出 `Test 463 -26.432100 0x9d81` 和成功结果。尚未跑全量回归或真机验证。
+
+## 1232. KTCC 网络接口和内核端口绑定
+
+对照原版 `libc.obj/include/sys/socket.h` 和 `clayer/network.h`，用 C 接入 IPv4 TCP、已连接 UDP、本地双向 socketpair、阻塞与非阻塞读写、TTL 和地址查询。保留 MSG_PEEK 返回可读字节数的语义。每进程使用 3 到 255 号描述符，内部保留完整的 64 位句柄。解析器经 NETWORK.K64 提供同步和异步接口，addrinfo 按 LP64 布局占 48 字节。尚缺原始套接字、IPv6 和 SO_BINDTODEVICE，errno 仍由线程共享。
+
+新增 SYS_SYSTEM 210 至 214。TCP 支持先占用端口再监听或发起连接，查询本地和对端地址。保留端口期间不收发报文。UDP 可绑定指定本地地址。原有直接打开套接字的接口继续可用。修正 KTCC 内联汇编间接操作数错误地按目标整数宽度载入地址的问题。双核客机在 4 GiB 以上地址验证寄存器输出与原地修改，并检查相邻单元未变。
+
+原版 http_tcp_demo.c 和 whois.c 保持 C 实现。隔离网络用例验证 DNS、HTTP 分段响应、WHOIS 两次转介和报告写入。查询失败保留旧文件。VirtIO 和 Tulip 驱动通过 65507 字节 UDP 往返、分片、短缓冲区、队列回绕和过滤检查。TCP 测试覆盖已绑定主动连接、非阻塞建立连接、双向传输、关闭、重传和拥塞控制。
+
+## 1233. KTCC 示例目录和批量构建
+
+以原版 `data/Tupfile.lua` 及 `programs/develop/ktcc/libc.obj/samples` 为准，保留原有根目录快捷路径，在 samples 及其 clayer 子目录放齐 27 个 C 示例。生成器逐项核对原版文件名和镜像清单，并用 -Werror 编译全部示例。原版 sdltest.c 复用原生 SDL 视频和输入代码，双核客机验证 640×480 动画、全屏退出、调色板、RGB565、裁剪和键鼠。KTCC 侧尚未接入音频回调。
+
+客机 Shell 执行 `/kolibrios/develop/tcc/samples/build_all.sh`，将程序和 logo.png 写入可写桌面盘的 `/tcc_samples`，最后启动 Eolite。额外编译原脚本跳过的 assert_test.c。采用 .bin 后缀和原生 K64APP01 文件头。批量构建只验证产物及文件管理器启动，各程序的运行行为由对应专项检查。
+
+## 1234. KTCC 的 clayer 接口和本机静态库
+
+按原版目录补齐十个 clayer 头文件的安装路径。Buf2D 直接调用 BUF2D.K64 的 30 个二维接口。InputBox 保留七参数 C 入口，通过应用内的线程入口调用原生对话框。HTTP 支持 GET、HEAD、POST、分块响应、流式读取及缓冲区复用。HTTP.K64 每进程同时只处理一个默认连接，暂不支持保持连接。POST 的头和正文总长受请求缓冲区限制，重建响应头时只保留版本、状态码和字段。
+
+移植原版 `lib/libgb/gb.c` 的八个 BGR 绘图接口，保留画线步进规则并裁剪越界写入。用 KTCC 的 x86-64 后端生成 ELF64，复用 tiny_libmaker 写入带索引的 System V 归档，日常构建用 fasm2 从生成文件组装。镜像提供 libgb、libnetwork、libSDL、libshell 和 libtcc1。libtcc1 目前提供六个无符号 64 位浮点转换函数。图形控件等仍采用 C 头文件封装及 K64 模块，原版 .def 导入库和 32 位 KX 装载流程尚未完整覆盖。
+
+在宿主上把原版 gb.c 与移植版编入同一程序，对 11×11 位图遍历两端点各坐标从 -3 至 13 的 83521 组直线，逐字节比较像素，结果相同。双核 QEMU 另测颜色键复制、越界裁剪和图像前后的保护字节。
+
+## 1235. KTCC 基础头文件和非局部跳转
+
+以 `ktcc/libc.obj/include` 为准，补入 float.h、inttypes.h 和 setjmp.h。生成器核对顶层 19 个、sys 目录 4 个和 clayer 目录 10 个原版头文件的安装路径。这项检查不覆盖 SDL、cryptal 子目录，也不代表头文件声明的所有接口已逐项验证。
+
+64 位整数、最大宽度整数及指针的格式宏按 LP64 使用 l 长度前缀。KTCC 解析带 L 后缀的十六进制浮点数时，直接用 64 位有效数与扩展精度计算指数，避免先经过 binary64 引起的上下溢。Apple Silicon 宿主机的 long double 精度与客机不同，x87 边界由客机检查。
+
+对照 `libc.obj/source/setjmp/` 的两个汇编例程，以 fasm2 编写 SysV AMD64 版本。保存非易失寄存器、返回后的栈顶、指令地址、MXCSR 和 x87 控制字。只支持同一线程内仍有效的调用帧，不保存信号掩码。KTCC 自身的解析错误回收和客机程序共用同一段实现。客机链接时仅在引用未解析的 setjmp 或 longjmp 时载入 `lib/setjmp.o`，并将该文件加入 -MD 依赖。
+
+双核 QEMU 的 `check-ktcc-object.py` 通过多层栈帧、同一上下文两次跳转、零值转 1、负值返回和外层恢复。另测 LP64 打印与扫描、x87 有限最大值、最小正规与次正规数、无穷、非数及语法错误后的原文件保护。KTCC、标准流及 C-- 编译器的三个应用回归通过。
+
+本轮增量构建使用 fasm2。逐字节对照 FAT32 盘内的 103 个相关文件，核对五个静态库的符号索引。直接启动 93 MiB 的 KolibriOS64.img，在客机用 -Werror 和 -lnetwork 编译 HTTP、WHOIS，用 -Werror 和 -lSDL 编译并运行 SDL 动画。尚未跑完整回归或真机测试。
+
+## 1236. KTCC 音频 SDK、INFINITY 混音与 SDL 回调
+
+对照原版 `contrib/sdk/sources/sound` 和 `drivers/audio/infinity`，移植 sound.h 和 libsound.a。构建生成器读取原版 symbols，核对全部 24 个公开名称在 ELF64 归档索引中可用。保留原版声道音量、声像和时间基准接口。另加 DrainBuffer 等待流式队列排空。SDK 向驱动传递分包后的内容，原生系统调用使用 64 位句柄和指针。
+
+内核在驱动接收时提供调用者的生命周期 TID，允许服务主线程非阻塞接收。新 INFINITY.SYS 按 PID 隔离缓冲区，通过创建线程接收环形补数信号。服务按采样率保留分数相位，线性插值至 48 kHz，以 32 位累加并饱和输出有符号 16 位双声道。各路播放时间按 DMA 完成的帧数累计，SOUND.SYS 操作 9 读取当前块内进度。HDA 建议提前排队四块，其他后端两块。SB16 目前只报告整块进度。服务最多维护 32 路，单个静态缓冲限制为 32 MiB，受可用内存影响。
+
+KTCC 可按需编入 SDL 音频代码或链接 libSDL.a，C 代码与预编译 SDL 程序共用。使用原生工作线程执行回调，通过原子交换保护应用与音频线程的共享状态。SDL 仍直接使用原生 PCM 队列，和其他直连客户端互斥。INFINITY 的跨进程混音覆盖使用 libsound 的程序。原版 SOUND 的驱动内回调、旧版二进制 IOCTL 布局和所有实体声卡尚未验证兼容。
+
+宿主通过地址及未定义行为检测器，逐帧检查全部 36 种格式、非对齐分包、队列满、回卷及退出回收。客机检查主音量读写与恢复、句柄隔离、环形信号交替、静态定位、流式排空和两进程混音。12 kHz 后台流与 48 kHz 前台流叠加 16384 帧，前台销毁后后台继续播放。SDL 分别按需链接和用 -lSDL -lsound 链接，验证大小端转换、回调锁、暂停恢复及 WAV 错误处理。
+
+本批使用 fasm2 增量构建，核对 FAT32 中 108 个工具链和声音驱动文件。驱动服务、KTCC 客机批量构建 27 个原版 C 示例、SDL 图形输入和预编译 SDL 音频回归通过。完整 CI 和实体设备测试仍待执行。
+
+以 QEMU 的 AC97 和 HDA 两个后端录制相同的非音乐测试脉冲，两者均通过非零 DMA 游标、排空归零、声道增益、脉冲顺序、宽度及末尾插值检查。HDA 在默认 WAV 定时和频繁截屏下曾出现 hda_audio_overrun。测试使用 1 毫秒的 WAV 定时器周期并延后截屏，录音判定标准保持一致。最终 93 MiB 镜像在双核 QEMU 启动，客机用 -Werror -lSDL -lsound 编译并运行原版 SDL 示例。
+
+## 1237. KTCC 共享库生成、模块导入与内核装载
+
+按原版 KTCC 中 .def 的用途实现原生链接。-l 在每个搜索目录依次查找 libNAME.a、NAME.def 和 libNAME.def，末尾搜索 /KOLIBRIOS/DEVELOP/TCC/LIB。也能直接传入 .def。支持 LIBRARY 的原版 .obj 简写、绝对路径、EXPORTS prefix、名称别名及从零开始的序号。包含点或连字符的导出另有 C 标识符形式。只在实际引用歧义符号时报告冲突。构建时从 43 个原生模块提取 522 个具名导出，另为 -ldialog 安装 PROC_LIB 的定义副本。
+
+KTCC 在原版 C 前端和 ELF64 重定位的基础上支持 -shared。输出 K64LIB03 及同名 .def，按名称排序公开函数和数据。内部指针用基址重定位，外部调用使用保持参数寄存器的间接跳转。外部数据通过 GOT 读取，静态指针可指向导入变量的起始地址。使用导入表的应用采用扩展 K64APP01 头，普通程序保留原有的入口布局。链接失败会保留之前的输出。模块及其定义分两次写盘，第二次写入遇到磁盘错误时尚不能把两个文件一起回滚。
+
+内核每进程的库槽位从四个扩到八个，计入间接依赖。装载时每层独立保存依赖地址。原生测试保留四库菱形依赖图，再填满剩余槽位并验证第九个库失败。四核 QEMU 下原生回归和共享映射检查通过，另测了 KPCK 压缩库及导入失败回收。模块的映射跨度含 BSS 最多 64 KiB，应用导入元数据最多占第一页。共享模块需要自行提供运行时依赖。当前为 x86-64 原生调用约定，尚未覆盖全部原版库的初始化流程。
+
+## 1238. 原版 KTCC 示例链接参数及 C 归档
+
+逐项对照原版 libc.obj/samples/build_all.sh，保留全部九条带库参数的命令所用的 -l 选项。客机 Shell 构建 27 个不同的原生程序并复制 logo.png。独立 C 客户端在省略库时应链接失败，再从 ELF64 归档中解析外部符号。-lbox_lib 目前覆盖 15 个原版入口和三个 C 别名，其余控件如树形列表和文本编辑器仍待移植。-limg 提供原版 img.def 的全部 18 个名称，支持 BGR、BGRA 两种像素布局，解码依赖现有 PNG、BMP、JPEG 转换器，编码支持 BMP、P6 PNM 和使用存储块的 PNG。入口名称齐全仍有格式和选项的差距。
+
+-lconsole、-lm 和 -lc 分别安装终端、数学和核心 C 运行时归档。旧的按需编入路径继续可用。轮询读取的一个字节暂存在 stdin 的回推缓冲，con_getch2 只返回终端字符，未提供 BIOS 扫描码。defgen.c 对 /LIB 外的库写入绝对路径，保留系统库短名，支持引用有空格的路径。随盘 MODULE/COUNTER.C 和 MODULE/CLIENT.C 示例演示自建库、Unicode 间接依赖以及导入全局变量。
+
+本批直接对照原版 bin/lib 下的导出清单，核对 console.def 中 20 个名称的 12 个、box_lib.def 中 95 个名称的 15 个和 img.def 的 18 个名称。生成器同时加载全部 43 份模块定义检查重复名称。客机用例通过两份独立的定义文件编译并运行两个共享库客户端。另测了两次键盘轮询后仍能读回按键、控制字符回调、跨 DEFLATE 存储块的 PNG 编解码往返、BMP 和 PNM 像素顺序。KTCC 分离编译、静态归档、格式化、线程和 C-- 编译器用例通过。
+
+用 fasm2 增量构建，更新 KPM 软件目录后打包。镜像校验覆盖 927 条程序路径、487 份不同的程序文件、49 条库路径和 835 项静态导入。逐字节核对 163 个工具链、应用和音频驱动文件。上述路径计数只描述镜像校验规模。未执行完整 CI 或真机验证。
+
+主要实现见 user/ktcc/{def,module,main,object,defgen}.c、user/ktcc/include/clayer/libimg.h、kernel/app/library-link.inc、kernel/mm/api.inc、tools/gen-ktcc.py 和 tools/gen-ktcc-defs.py。专项测试见 tests/stage2-desktop 下的 check-ktcc-import.py、check-ktcc-shared.py、check-ktcc-clayer-libs.py、check-ktcc-samples.py、check-packaged-desktop.py 和 check-ventoy-image.py。
+
+最终 94 MiB KolibriOS64.img 的双核 QEMU 快照成功编译、链接并运行计数示例，返回 7 个 Unicode 码点。发布镜像桌面检查通过 140 次键盘事件、动态分辨率切换、窗口焦点及后台任务继续运行的验证。
+
+## 1239. USB 输入、NEC 小主机启动与 KTCC 运行库
+
+原版应用使用的按键扫描码、鼠标按键与滚轮事件继续有效。按目标硬件要求，64 位内核删除 i8042 初始化与运行时驱动、IRQ1 和 IRQ12 路由、应答重试和 PS/2 数据包解析。移除 K64_NO_PS2 构建开关、MouseCfg 对应选项及专用测试。上文带 PS/2 的章节仅记录历史版本。USB HID、I²C HID、串口鼠标和按键控制指针继续保留。QEMU 默认禁用 i8042 并接入 xHCI 键鼠。烟雾测试的内部事件与设备枚举、收发报告的测试分开运行。
+
+NEC 系列按控制器能力适配。xHCI 交接前检查 PCI 电源状态，恢复到 D0 并保护固件分配的 BAR。SYS_SYSTEM 217 和 HWPROBE 可查询两台控制器的初始化阶段、供电、连接、过流与键鼠状态。引导器扩大 GOP 模式搜索范围，检查颜色掩码和 CTA 时序。K64_GOP_4K=1 允许在没有可用首选时序时先试 3840×2160。诊断镜像自动打开硬件报告。硬件依据、构建和真机验收步骤见 [NEC8.md](NEC8.md)。
+
+对照原版 KTCC 的 bin/lib 定义与本次 ELF64 归档的已定义全局符号，console 覆盖 20/20，http 覆盖 10/10，box_lib 覆盖 20/95。名称覆盖率不能代替行为验证。终端保存字符对应的扫描码，con_getch2 返回高字节扫描码和低字节字符，con_gets2 支持编辑回调。增加 scanf、vscanf、fscanf、vfscanf 的流读取和回推，HTTP 支持头文件及 -lhttp 两种用法。相关 C 接口保留 C 实现。控件、终端尺寸管理及网络行为仍有差距。
+
+fasm2 全量构建生成 94 MiB 标准镜像。核对 928 个程序路径、488 份程序文件、49 个库路径和 835 项静态导入。输入、IRQ、应用、桌面及图形检查分别通过 89、305、742、752 和 206 项。QEMU 验证无键鼠、单设备、拔插、双控制器、固件交接与模拟 D3hot 后 BAR 恢复。诊断镜像核对 1421 个普通文件，在四核 QEMU 显示 3840×2160、32 bpp BGRX、行跨度 15360 字节和 K+M+。客机 KTCC 的 27 个 C 示例、流扫描、HTTP、控件和控制台专项通过，打包镜像内共享库示例返回 7 个 Unicode 码点。尚未完成 NEC 实机和全量 CI 验证。
+
+标准镜像在关闭 i8042 的 QEMU 中通过 140 个键盘事件、USB 鼠标拖动、文件浏览、五次动态分辨率切换、窗口焦点和后台任务回归。动态切换测试使用 VirtIO，未覆盖 Intel DP 的硬件模式切换。
+
+## 1240. PCI NVMe、4 KiB 逻辑块与 HDD Info
+
+NEC 小主机选件包含 PCIe SSD。为适配这类设备，64 位内核在 PCI 类别 01:08:02 上增加 NVM Express 驱动。现有 512 字节块接口继续用于文件系统访问。内核根据命名空间的 LBA 格式转换 GPT、MBR 和 EBR 所用的原生地址，非对齐写入先读回两端块。设备名 /nvme0/1/ 表示第一个 NVMe 命名空间的第一个已挂载分区。空光驱不会改变这个编号。系统盘筛选跳过没有支持的文件系统的命名空间。
+
+各控制器独立保留管理队列、I/O 队列和一个 4 KiB 数据页，检查 PCI 电源状态、BAR 大小、门铃间距、完成项阶段和命令编号。超时后隔离该控制器的页。同步写入结束时刷新缓存。SYS_SYSTEM 29 在原有记录的空闲位置提供 NSID 及原生逻辑块大小。SYS_SYSTEM 218 只读控制器健康页。HDD Info 的 F6 可切换磁盘，按 3 查看命名空间、温度、备用空间、寿命用量、通电小时、异常关机及介质错误。寄存器和健康页字段参照 [NVMe 接口定义](https://github.com/torvalds/linux/blob/master/include/linux/nvme.h)。
+
+首轮启动暴露出 NVMe 与 GOP 映射重叠。已分离地址，同时修正 SDHCI 和 VirtIO 网卡原有的地址冲突，用汇编断言检查各区域边界。[QEMU NVMe 测试](TESTING.md#pci-nvme)已覆盖 512 字节及 4 KiB 命名空间、超过 2 TiB 的 GPT 分区、双控制器三个命名空间、模拟 D3hot 后 BAR 丢失、读命令出错后的恢复和非对齐写入。另测了 ATA 诊断、AHCI 的 GPT 备份恢复和 SD 卡热换。尚未进行实体 NVMe 控制器、电源循环或断电可靠性验证。当前驱动依赖直接 DMA，单次传输上限 4 KiB，未支持元数据、保护信息、热拔插和多路径。4096 字节 LBA 的测试使用 512 字节 FAT32 卷扇区。
+
+## 1241. KTCC 批量编译、部分链接、INI 和 BoxLib
+
+对照原版 KTCC 的参数解析和库导出清单，继续使用 C 实现编译器及 C 客户端。-c 可以在一次调用中独立编译多个源文件，-r 将多个源文件、目标文件及静态库合并为 ELF64 可重定位文件。增加嵌套 @ 参数列表、-B、-isystem、-nostdinc、搜索路径显示和多文件依赖规则。客机测试覆盖每个源文件的宏隔离、未解析外部符号、重复定义、重定位、输出冲突和最终程序执行。当前一次最多 64 个输入，列表最多嵌套八层。
+
+新增 clayer/ini.h 和原版 INI.DEF 路径，覆盖十个函数。LibINI 修正短缓冲返回值，快捷键解析采用 KEYMAP.KEY，检查了回调嵌套读取和长行更新。libbox_lib.a 的原版符号由 20 个增加到 67 个，包含控件版本值。新增树形列表、菜单栏、文件浏览器和悬停提示。原版文本编辑器的 27 个函数和版本号尚缺。FileBrowser 当前使用 CP866 的 304 字节目录记录，扩展图标需设置 icon_count。弹出菜单和提示框使用合成画面保存背景，局部被遮挡时仍有还原限制。
+
+客机编译 27 个原版 C 示例，原生模块和静态库测试通过。TreeList 测试逐字节核对原版二进制格式，并通过 USB 键鼠执行折叠、编辑、翻页和回调。MenuBar 验证选择、取消和背景恢复。FileBrowser 测试目录、搜索、标记、滚轮和双击。悬停提示的双倍字号用例按原版字形斜线补点计算期望像素，覆盖多行文本、裁剪和释放。标准镜像及自动诊断镜像各 94 MiB，每个桌面卷核对 1428 个普通文件，其中 164 个属于 TCC 目录。
+
+按 tools/compare-program-paths.py 对照原版 data/Tupfile.lua 的字面安装目标，243 条中有 241 条路径匹配，剩余 MTLDR 和 MTLD_F32 为旧式引导目标。此统计排除了通配符、库和部分动态构建目标，无法推导功能完成率。标准镜像中 488 个独立程序文件也包括原版以外的工具和辅助程序。
+
+本轮阶段检查通过块设备 672 项、文件系统 547 项。应用检查首次发现清理旧键鼠说明时遗漏了 A1 标题。按 app_h_poll 的实现补回诊断和运行时唤醒行为说明后，711 项基础检查通过，另将 31 个故障用例分四路在独立源码副本中复测，全部检出预期错误。上述结果仅覆盖所列专项，尚未运行全量 CI 或 NEC 真机测试。
+
+## 1242. KTCC BoxLib 6 文本编辑器
+
+以原版 t_edit.asm、box_lib.mac 和 box_lib.def 为准，用 C 补齐 ted_ 的 27 个函数及 version_text_edit。静态库索引现覆盖 95 个原版导出名称。原版通过寄存器传入的参数改用明确的 C 参数，指针使用本机宽度，接口说明见 [KTCC README](../user/ktcc/README.md)。文本内部按 CP866 字节定位，CR 分行。编辑历史存储发生变更的字节，支持将多次替换合并为一次撤销。保存后回退再分叉会丢弃重做链并使原保存点失效。文件读取共用 KPack 的解码器与分支还原，保存输出未压缩的 CR 文本。系统剪贴板快照同时返回类型和编码，粘贴按历史逆序查找 CP866 文本。
+
+[回归测试](TESTING.md#ktcc-分离编译静态库共享库和-c-接口)覆盖客机分离编译、共享模块、原版 27 个 C 示例、树形控件和编辑器三项专项。九份语法表共 8251 条记录与原版关键字及标志一致，另按像素核对 ASM 词法着色、F1 说明、动态编辑及清除。宿主独立核对 FAT32 上七个保存结果。导出名称覆盖不代表每个边界行为都与原版一致。控件尚未逐一验证所有语法表的显示及每个第三方客户端。
+
+## 1243. Cannon Point I219 网卡及镜像集成
+
+[NEC8 适配说明](NEC8.md#cannon-point-有线网卡)列出 4 个 PCI ID 和硬件依据。内核新增网络驱动编号 37，沿用 I218 的 MDIO 所有权和 Intel 的收发队列。I219 通过 BAR0 的集成闪存窗口执行 32 位只读事务，根据 STRAP 计算两个存储区的边界，验证标记与校验和后回读站点地址和板级初始化表。链路变化时更新发送间隔与 PHY 页 776 的指针间隔。两组 I219 夹具和三组 I218 回归通过。I219 用例注入 15bb 和 15be，覆盖两个设备系列，另外两个 ID 共用同一分支。测试使用模拟 PCH 寄存器及 QEMU e1000e 的实际收发队列。仍需验证物理链路、低功耗恢复及 ME 固件交接。
+
+完整 fasm2 构建后，标准镜像和 NEC8 自动诊断镜像各 94 MiB。展开清单内三个目录后，两份镜像分别核对了 1612 个文件，其中 165 个是 KTCC 文件。打包工具同步写入 SHA-256 文件。标准镜像能在客机生成、加载共享模块。诊断镜像在四核 QEMU 的 3840×2160 GOP 下显示 USB 键鼠和硬件报告。尚未运行全量 CI，未完成 NEC8 实机、Intel DP 4K 刷新率、无线和音频的整机测试。
+
+## 1244. KTCC 前台编译运行与 C 运行库
+
+继续使用 C 实现编译器和运行库。新增 -run、-bench 和 -W[no-] 警告设置。前台子进程继承终端输入并返回完整的 32 位退出结果。临时映像在工作目录独占创建，常规退出和加载失败均会回收。断电或强制终止编译器仍可能留下临时文件。
+
+补充标准流缓冲、重定向、临时文件、perror、字符串整理和路径函数。返回 main 及 exit 在退出回调之后关闭流。_Exit、_exit 和 abort 跳过这一步。客机测试将原版 libc.def 去重后的 175 个名字全部用作外部引用，链接 -lconsole -lm -lc 及自动运行库，逐一检查地址并抽查字符串、路径和 errno 别名。原版导出名已能解析，仍需逐函数对照边界行为。接口使用本机 64 位 ABI。
+
+## 1245. Coffee Lake 外接 DisplayPort 与 NEC8 镜像
+
+内核在确认固件的线性主平面与 GOP 对应后，读取单流 DP 管线、时钟及启动时 DPCD 状态。增加硬件帧号驱动的提前显示和定时回退，在 HWPROBE 和 C 版 VMODE 中显示诊断信息。详见 [NEC8 适配说明](NEC8.md#coffee-lake-显示链路)。
+
+四核 QEMU 使用模拟寄存器验证 3840×2160、60 Hz、四通道 HBR2 的识别和故障回退，逐像素核对两个工具的诊断文字。标准和 NEC8 诊断镜像均为 94 MiB。每份镜像核对 1612 个文件，其中 165 个属于 KTCC。标准镜像完成客机共享模块生成和加载，诊断镜像在 4K GOP 下自动显示 USB 键鼠状态。尚未进行 NEC 真机验收、DP 自主训练、热插拔重设、主动切换刷新率或 DP 音频验证。
+
+本轮并行回归通过 13 个客机专项，覆盖 KTCC 的 libc、run、stdio、stream-scan、cli、format、thread、object、shared、samples、ted 及 HWPROBE、VMODE。客机编译了 27 个原版 C 示例。另行通过 Coffee Lake 模拟寄存器专项、两种成品镜像启动测试和 SHA-256 校验。尚未运行全量 CI。原版 243 个字面安装目标中仍有 241 项路径匹配，缺少的两个旧引导目标见第 1241 节。
+
+## 1246. KTCC 编译选项、C-- 方法与 FASM 界面
+
+按原版 libtcc.c 实现八种 -f 开关、-x 源语言选择、C99 与 GNU99 扩展开关。ELF64 COMMON 合并取最大的尺寸和对齐，强定义优先。-nostdlib 允许提供 _start 或 __k64_start，不自动引入运行库。保留 K64APP01 启动和系统调用入口。语言和链接限制见 [KTCC 说明](../user/ktcc/README.md#language-and-linking-options)。
+
+C-- 前端现可编译原版 RGB 类，支持简单命名结构体的方法、成员与参数遮蔽、calc、二进制后缀、直线 EAX 隐式返回、DS/ES 字节寻址和独立交换语句。FASM 的 C 前端复用 BoxLib 编辑框，支持鼠标拖选、插入和覆盖模式、剪贴板及长路径横向滚动。保留 UTF-8 路径，当前字体无法表示的字符显示为问号。工程汇编仍使用 fasm2。
+
+## 1247. NEC8 板载模拟音频及诊断
+
+[板载音频](NEC8-AUDIO.md)新增 Cannon Point 控制器的 D0 恢复、BAR 校验、时钟门控和失败回滚。依照固件插针和模拟转换器能力选择耳机、额外线路输出和固定扬声器。录音开始时跨 ADC 优先选择已接入的外置麦克风。SYSTEM_HDA_INFO 提供选定设备的编解码器和输出节点快照。诊断盘自动执行 HWPROBE --audio，普通 HWPROBE 保留只读行为。
+
+PCI 和模拟拓扑测试覆盖电源、时钟门控、回滚、插孔优先级和双 ADC 选源。QEMU 三种音频设备完成录放测试，PlayNote 在 ICH6 和 ICH9 上核对了输出波形。尚无 NEC 实机听录验证，未完成 DSP 数字麦克风和厂商特定功放控制。当前机器没有无线网卡，验收使用有线以太网。
+
+## 1248. Coffee Lake 外接 DP 重连
+
+[显示驱动](NEC8.md#coffee-lake-显示链路)现在按 HPD 和 DPCD 状态复查已建立的链路，掉线后在原有固件时序、速率和通道数下分步执行时钟恢复及通道均衡。HWPROBE 和 VMODE 显示恢复状态。模拟测试包含拒绝写入、寄存器回滚、三次失败后停止重试、重新拔插、多通道电平请求和重训后恢复输出。尚未验证真实物理链路，不能从未启用的端口独立建立新模式。DP 音频尚缺。
+
+本轮完成 fasm2 全构建。标准盘和 NEC8 自动诊断盘各 95 MiB，每盘核对 1612 个文件及 SHA-256。诊断盘在四核 QEMU 下自动显示 4K、USB 键鼠、HDA 编解码器和模拟输出节点，标准盘在客机生成并加载共享模块。另通过 KTCC 选项、175 个 libc 外部引用、27 个原版 C 示例、C-- 原版 RGB 类、FASM 图形操作和调试器联动、HWPROBE、VMODE、模拟 DP 重训以及两种 HDA 控制器的播放波形专项。
+
+并行测试中曾出现纯输出 HDA 用例没有写回结果。独立重跑通过。把录音用例和 KTCC 的启动操作统一为等待“运行”输入框绘制完成后再键入命令，再次并行通过三种 HDA 设备、AC’97 和 KTCC libc 回归。尚未跑全量 CI，未在 NEC8 实机上验收。
+
+## 1249. KTCC 与 KolDbg 源码行断点
+
+原版 TinyCC 在函数和源码行变化处记录调试位置。64 位 KTCC 在可重定位对象中保留局部标签，经 `-r` 合并后按最终地址导出同名 `.dbg`，供已有的 KolDbg 直接加载。保留全局函数优先级，静态名用源文件限定，重名加序号后缀。符号数上限 2000，文件最多 128 KiB。该路径支持定位执行地址，不含 DWARF 类型和自动变量信息。
+
+见 [KTCC 参数与用法](../user/ktcc/README.md#source-breakpoints-in-koldbg)及 [客机调试测试](../tests/stage2-desktop/check-ktcc-debug.py)。测试包括同名源文件和静态变量、已初始化数据、BSS、输出冲突和失败回滚，并在 KolDbg 中依次命中 main、helper 和 main.c:9。
+
+## 1250. C-- 原版 Base64 及 HTTP 连接复用
+
+客机 C-- 编译器可以直接包含原版 `cmm_apps/lib/base64.h`，处理相对路径嵌套引用、字符串表和常见地址计算。镜像携带 [ENCODE.C](../user/cmm_base64/encode.c) 和该头文件。在 FAT32 上分块编码并独占提交新文件，支持空输入。显式宽度要求和使用方式见 [C-- 说明](CMM64.md#客机-base64-示例)。
+
+原版 HTTP 客户端可以复用消息对象。64 位 HTTP.K64 保留既有导出序号，KTCC 内联和 libhttp.a 两种调用均可请求同源 HTTP/1.1 持久连接，保留最后一个响应的状态行和重复字段。默认仍关闭连接。无法确定消息边界或对端请求关闭时不继续复用。见 [本地服务及离线测试](../tests/stage2-desktop/check-ktcc-http.py)。
+
+## 1251. NEC8 多级模拟录音与 DP 音频
+
+沿用 32 位 Intel HDA 对连接范围的展开方式，从 ADC 经多级选择器和混音器查找实际输入，避开播放节点。退出、停止和失败按相反顺序恢复。EFI 模型覆盖带出口的环、共享节点、增益、选源、静音和逐级回滚。QEMU 录音使用静音输入，实际电平和串音仍待实机测量。见[模拟声卡验证](NEC8-AUDIO.md)。
+
+[DP 音频镜像](NEC8.md#dp-独立播放与镜像)作为外接 4K 屏幕的可选输出，不改变默认模拟播放。VMODE 仍使用 C。F7 通过系统服务 220 启停同一播放流的数字副本。仅支持已识别的 Coffee Lake 单流链路、Cannon Point HDA 与 Intel 8086:280b。模拟测试执行生产驱动的 EDID 校验、等待帧变化、引脚与转换器配置、断开和失败清理。另在没有对应声卡的客机上用 USB 键盘按 F7，核对不可用提示以及关闭后的界面。尚未在 NEC8 上确认真实出声。
+
+本轮使用 fasm2 构建。标准盘和 NEC8 诊断盘各 95 MiB，逐盘核对 EFI、内核、RAM 盘、1614 个文件及镜像 SHA-256。标准盘中 928 个程序路径对应 488 个程序文件。12 组集中回归通过，覆盖诊断盘四核 4K 启动、标准盘 KTCC 共享模块、Ventoy 镜像结构、KTCC HTTP、表单、压缩下载、USB 多键盘、多指针、HDA 录音、FASM 和两种 PlayNote HDA 播放、C-- 源码及 KTCC 调试。另通过 DP 模拟测试和生成器检查。没有跑全量 CI。未装无线网卡的目标机暂不安排 Wi-Fi 适配或验收。
+
+## 1252. 原生 binutils 命令与 KTCC 链接
+
+32 位发行树的 `programs/develop/binutils/bin` 提供 ar、objcopy 和 strip。该目录的 README 说明发行二进制来自 binutils-kex 分支。64 位版参考这些命令的行为及仓库内 binutils 的 C 源码，用 C 实现客机操作，复用控制台入口，使用 fasm2 汇编。三个工具各有 `/PROGRAMS/名称.BIN` 和 `/SYS/DEVELOP/名称` 两个安装路径。
+
+- [ar](../user/ar/README.md) 可创建、替换、追加、提取和删除成员，列目录和输出成员内容，重建 System V 符号索引，支持 GNU 长文件名。通过[客机归档测试](../tests/stage2-desktop/check-ar.py)核对成员对齐、符号偏移、同名成员和出错时原库内容，再由 KTCC 按需取出成员并链接运行。
+- [objcopy 与 strip](../user/objcopy/README.md) 共享一套 C 实现。原版构建脚本用 `-O binary -j .all` 从链接结果提取数据，也用 `-X --strip-unneeded` 清理目标文件。新工具可提取节，嵌入二进制资源，调整 ELF64 与 AMD64 COFF 的节、符号和重定位表。链接仍需的符号被显式删除时，拒绝改写。见[客机目标文件测试](../tests/stage2-desktop/check-objcopy.py)。单文件上限 4 MiB，不包含完整 BFD 后端、通配符和归档内批量重写。
+- [KTCC 链接选项](../user/ktcc/README.md#linker-options) 参考原版 libtcc.c 的 `-Wl,`、静态库查找、模块名、文本地址与节对齐。64 位版另提供显式入口、强制未定义符号、整数绝对符号及整库范围控制。地址和对齐受原生进程布局约束。见[链接器测试](../tests/stage2-desktop/check-ktcc-linker.py)。
+
+## 1253. 多块 EDID 与 DP 音频重新探测
+
+上一版只识别首个 CTA 扩展。部分显示器在块映射或其他扩展后才声明音频能力。现在按基础块计数逐块读取，第三块起写入 DDC 段指针，校验各块和完整 CTA 数据边界。每个节拍只处理一个块。单块读取和整条路由分别限制重试次数，端口、管线或链路改变后重新探测。见 [DP 音频说明](NEC8.md#dp-独立播放与镜像)及[模拟测试](../tests/stage2-desktop/check-intel-cfl.py)。
+
+模拟覆盖 255 个扩展边界、损坏扩展后仍能识别后续音频、短读、NACK、超时和切换后的清理。保持 HPD、链路、端口和管线不变的外部切换器可能需手动关闭再开启 F7。尚未验证 NEC8 实际声卡和显示器，无线网卡仍不在当前验收范围内。
+
+本轮通过 fasm2 构建标准盘和 NEC8 诊断盘，每盘 95 MiB，均核对 1620 个清单文件及 SHA-256。标准盘含 934 条原生程序路径和 491 个独立程序文件。两盘启动、Ventoy 镜像检查、objcopy 与 strip、KTCC 的链接器、编译选项、调试和混合目标文件专项通过。另通过 ar 四组客机检查，包括 SDK libc.a 两次重建和逐字节提取，以及 DP 音频模型回归。未跑全量 CI，未在 NEC8 真机验收。
+
+## 1254. XD Pascal 原生编译与窗口程序
+
+[XDPK](../user/xdpk/README.md) 参考原版 `programs/develop/XDPascal/xdpk`，提供可在客机中直接运行的编译器。Pascal 前端使用 C 实现，和 KTCC、C-- 共用 x86-64 代码生成器、链接器和 fasm2 构建流程。运行时无需安装 TCC 头文件。默认输出扩展名为 `.kex`，文件采用 K64APP01 格式。`-g` 生成 KolDbg 源行映射，`-nosmart` 保留未被调用的 Pascal 过程，`-o` 可指定输出路径。
+
+镜像中 `/KOLIBRIOS/DEVELOP/XDPASCAL/PROJECTS2025` 的九个源文件与原版 projects2025 逐字节相同。可从 Run 执行以下命令。
+
+```text
+xdpk /kolibrios/develop/xdpascal/projects2025/hello.pas -o /hello.kex
+term --exec /hello.kex
+xdpk /kolibrios/develop/xdpascal/projects2025/mouse_test.pas -o /mouse.kex
+/mouse.kex
+```
+
+| 客机检查 | 原版程序 | 核对内容 |
+| --- | --- | --- |
+| [控制台](../tests/stage2-desktop/check-xdpk.py) | hello、CmdLineArgs、EnterNumber | 参数引号、带退格的数字输入、调试映射、错误后保留旧文件 |
+| [数组和子程序](../tests/stage2-desktop/check-xdpk-arrays.py) | Sierpinski、SpiralMat、sort、factor | 短字符串、记录常量、矩阵返回值、嵌套递归、回调、引用参数、开放数组跨过程传参和越界退出 |
+| [窗口](../tests/stage2-desktop/check-xdpk-gui.py) | Just_Window、Mouse_Test | 标题、客户区、键盘、关闭事件、按钮命中、鼠标三键和坐标分支 |
+
+这批程序覆盖 Pascal 语言和 KolibriOS 单元的一部分。尚不能从原版 Pascal 编译器源码自举。用户单元、指针、外层局部变量捕获、CRT、图像、INI、网络、对话框和 TinyGL 仍有缺口。窗口外框和标题拖动使用现有桌面行为。
+
+## 1255. NEC8 独立 DP 音频
+
+[HDA 驱动](../kernel/drivers/audio/hda.inc) 优先使用可用的模拟输出。只有 Intel 显示音频或模拟路由初始化失败时，受支持的 Cannon Point 控制器可在外接 DP 上独立播放 48 kHz、16 位双声道 PCM。探测期间调用者保留首段数据。拔线或手动关闭会停止 DMA，重新接入后探测链路。纯数字模式下禁用模拟插孔轮询和录音。硬件范围与返回码见 [NEC8 验证说明](NEC8.md)。
+
+[4K 显示模型](../tests/stage2-desktop/check-intel-cfl.py) 已检查模拟优先、模拟初始化中途失败、纯数字播放、第一段样本、回读失败、有限重试和重连。另在 QEMU 检查 HDA PCI、插孔、三种 HDA 录放音和两种 PlayNote 播放配置。尚未在 NEC 实机听测，物理热插拔和电源时序待验，暂不支持 MST。当前机器未安装无线网卡，Wi-Fi 不列入验收。
+
+本轮用 fasm2 构建标准盘和 NEC8 诊断盘，各 96 MiB。[镜像检查](../tests/stage2-desktop/check-ventoy-image.py) 对两盘分别复核 SHA-256、引导器、内核、RAM 盘及 1633 个清单文件。两盘各有 937 条原生程序路径，对应 492 个独立程序文件。该数量统计安装内容，不能用于推算与 32 位原版的功能一致率。
+
+诊断盘在 QEMU 四核、4K GOP、USB 键鼠和 HDA 配置下启动并显示报告。三组 XDPK、KTCC 调试、C-- 源码、USB 指针报告、多键盘、多指针和 HID 出错恢复测试均通过。HID 恢复覆盖键盘指示灯控制端点、鼠标和键盘重新提交请求以及连续失败后的重试上限。
+
+## 1256. XD Pascal 源码单元、CRT 与交叉编译
+
+[原生 XDPK](../user/xdpk/README.md) 的 C 前端支持 Pascal 单元、接口和实现的可见范围、初始化、循环引用诊断、前向声明、默认参数、指针、集合、变体记录、文件读写及嵌套过程访问外层变量。字符串改为最多 255 字节加零结尾。嵌套过程可以使用外层开放数组及其长度，尚不支持在外层过程返回后继续调用依赖其局部变量的回调。
+
+随盘的 13 个原版示例增加了 ClrEOL_CRT、ExpSinGraph_CRT、INI_file_Read 和 GetIPAddr。TERM 支持保留光标位置的三种行清除操作。INI 和网络单元复用现有 64 位模块。客机验证覆盖 15 色图形、键盘、INI 回调和写入、IPv4、隔离 DNS 的域名不存在响应、异步取消与重试。IPv6 和部分图形库仍有缺口。
+
+随盘还安装原版 System 和 SysUtils 单元及六份编译器源码。Common 和 Parser 显式使用 i386 目标类型宽度，Parser 在最外层没有过程标识符时跳过对应的栈帧索引。其余四份编译器源码保持上游字节。客机可以用 XDPK 编译这些源码，运行得到的 64 位交叉编译器，输出 32 位 MENUET01 文件。测试核对 Hello 的程序头、段范围和字符串，尚未运行 32 位输出。生成原生 64 位程序的编译器仍使用 TinyCC 后端，自举尚未完成。
+
+[KTCC 文件流](../user/ktcc/streams.c) 保留执行路径中的卷号，避免把当前目录重复加在 `0:/` 前。客机回归使用安装目录中的完整路径编译并运行交叉编译器，确认它能从相邻的 `units/` 目录读取 System.pas。C 文件流测试也用带卷号的路径重新打开文件并核对二进制内容。
+
+## 1257. NEC8 模拟录音增益
+
+[HDA 录音路径](../kernel/drivers/audio/hda-input-apply.inc) 修正了放大器增益回读命令。Realtek 和 Conexant CX5045 的 ADC 共享增益使用索引 0，信号源选择仍按连接表执行。设置后分别回读左右声道，失败时回滚。EFI 模型覆盖共享及独立增益、无效读数和单侧写入失败。QEMU 验证了 PCI 初始化、插孔切换、双工、麦克风和输出配置，以及 ICH6、ICH9 的 PlayNote 波形。尚未确认 NEC 实机的编解码器、实际录音电平与插孔切换，详见[板载音频说明](NEC8-AUDIO.md)。本轮未添加用户态录音增益控件。当前机器没有无线网卡，Wi-Fi 暂不在验收范围内。
+
+## 1258. 桌面容量和分段加载
+
+桌面 FAT32 盘现为 65 MiB，保留两次壁纸写入和设置的空间。引导器优先分配连续页。内存不连续时仍用 36 MiB 首段和 BootInfo 的七个地址槽。总容量不超过 64 MiB 时沿用 4 MiB 分段，超过后用 8 MiB 分段，上限 92 MiB。内核按同一规则检查重叠、固定物理页、读写扇区及导出完整镜像。末段只使用实际需要的长度。
+
+在本次 OVMF 配置下，128 MiB 客机分配完整桌面盘失败，实验中缩小到 1 MiB 分段仍差 3 MiB。完整镜像启动和 RDsave 测试改用 160 MiB，保留小镜像的 128 MiB 用例。标准盘已通过 160 MiB 桌面交互测试，RDsave 拒绝写回源盘，并向第二块 FAT32 盘导出 68,157,440 字节，逐字节比对通过。另用临时引导器强制进入分段分支，在 256 MiB 客机加载 65 MiB 桌面盘和尾部补零到 92 MiB 的测试镜像，均到达 K64-FOUNDATION-OK。内存检查共通过 2,230 项，块设备测试覆盖两种段长的七个地址槽、跨段读写和导出。
+
+标准盘与 NEC8 诊断盘均用 fasm2 汇编，打包后各为 97 MiB。两张盘分别检查 SHA-256、EFI、内核、内嵌 FAT32 盘、1,645 项清单文件、49 条动态库路径和 835 个静态导入项。937 条原生程序路径对应 492 个独立程序文件。该统计不代表原版功能覆盖率。
+
+## 1259. XD Pascal 的 18 个原版示例
+
+已对照相邻 32 位源码树，收齐 projects2025 下全部 18 个顶层 Pascal 程序和 background.png，保留原文件字节。生成器核对文件集合、内容和安装路径。[语言前端](../user/xdpk/frontend.c) 支持数组和记录方法、按接收类型查找同名方法、接口签名检查和实例分派。方法调用会保留接收对象，临时聚合值按调用帧分配，嵌套调用使用各自的临时变量。接口引用的源对象须在调用时仍然有效。随附的 raytracer 在客机进行完整的单次采样渲染，检查 P6 头、640×480 图像长度和材质颜色。
+
+[图形接口](../user/xdpk/README.md) 使用现有 64 位模块。文件和颜色选择器通过 PROC_LIB 返回选中值，按键释放不再重复打开颜色对话框。KTCC 在打开文件时解析相对路径中的点和父目录，切换工作目录后已打开的文件仍保持原位置。原版 PNG 从 4 位索引图转换到 BGR，再双线性缩放至 200×150，逐像素比对通过。旋转金字塔验证了透视和插值，额外检查深度遮挡、奇数宽度和偏移。TinyGL 当前同时维护一个活动上下文，尚缺两个二次曲面调用。LibImg 的格式支持和原生编译器自举仍不完整。
+
+## 1260. 实时录音增益与电平检查
+
+[HDA 输入增益](../kernel/drivers/audio/hda-input-gain.inc) 新增录音期间的能力查询、左右声道回读和分开调节。控制权限限于当前录音所有者。写入后核验两个声道，失败时恢复刚才的状态，回滚也失败时关闭录音。停止或进程退出时恢复会话之前的增益。EFI 模型、PCI、插孔、HDA 三种编解码器配置、AC’97 和 ICH6、ICH9 播放回归通过。
+
+[C 电平工具](../user/reclevel/reclevel.c) 随盘安装了源文件和可直接启动的 RECLEVEL.BIN。使用 KTCC 生成程序代码并由 fasm2 封装。通过[录音测试](../tests/stage2-desktop/check-reclevel.py) 验证启动终端、客机重新编译、增益回读、静音输入和纯输出设备的错误提示。QEMU 使用空音频后端，未验证 NEC 实机电平、物理插孔或实际听感。
+
+本轮标准盘和 NEC8 诊断盘各为 97 MiB，内含 65 MiB 桌面盘。两张盘均通过 SHA-256 校验，并逐项核对了 1,653 个文件、49 条原生动态库路径和 835 个静态导入项。938 条原生程序路径对应 493 个独立程序文件。标准盘通过 160 MiB 客机的桌面交互测试，诊断盘通过四核、4K GOP、USB 键鼠和 HDA 枚举测试。
+
+[路径对照工具](../tools/compare-program-paths.py) 在原版清单中提取出 243 条固定程序路径，匹配 241 条。剩余两条是 HD_LOAD 下的 MTLDR 和 MTLD_F32 引导程序。此项只检查路径，无法据此计算功能复刻进度。
+
+## 1261. KTCC 在 64 位客机中自举
+
+桌面盘的 `/KOLIBRIOS/DEVELOP/TCC/SOURCE` 包含 33 个文件，涵盖 TinyCC 0.9.26 的 x86-64 后端、预处理器、汇编器、原生链接器、C-- 和 XD Pascal 前端以及内嵌运行库。随盘的 [BOOT.TXT](../user/ktcc/bootstrap.txt) 选择 [C 入口](../user/ktcc/bootstrap.c)、fasm2 生成的 SETJMP.O 和 libtcc1.a。生成程序沿用引导编译器的启动代码。原版的另一套命令行解析器和宿主 ELF 文件装载、输出例程不参与客机编译。工具链使用本项目的原生程序写入和目标文件处理实现。
+
+[自举测试](../tests/stage2-desktop/check-ktcc-bootstrap.py) 的测试盘只预装 TCC、Run 和 TERM 三个可执行程序。随盘 TCC 编译第一代程序，第一代用相同的 C 源码生成第二代。两个文件均为 784,608 字节，逐字节相同。第二代编译运行 C 示例，保留失败前的产物，报告预处理错误并传回子程序退出码 37。随后由第二代编译器分别从 C 构建两个前端，新生成的 XD Pascal 和 C-- 编译器成功编译并运行原版 Hello.pas 和 Base64 示例。操作说明见 [KTCC](../user/ktcc/README.md#rebuilding-the-compilers-inside-kolibrios64)。用 Pascal 编写的原版编译器仍生成 i386 目标，尚未实现 Pascal 源码直接自举到 x86-64。
+
+## 1262. XD Pascal 文件接口与 TinyGL
+
+[文件测试](../tests/stage2-desktop/check-xdpk-files.py) 在客机编译并运行三个 Pascal 程序。System 的四个文件调用支持读写偏移高低位和实际传输字节数。测试覆盖跨 64 KiB 读写、4 GiB 偏移处的文件尾、截断、只读错误和混合行结束符。KolibriOS 单元增加长文件名、目录枚举、工作目录、文件大小和属性操作。文件日期使用两个 Byte 和一个 Word，时间使用四个 Byte，文件信息结构共 40 字节。
+
+[原生二次曲面](../user/tinygl/quadrics.c) 按对象保存方向和纹理开关，改变球、柱、盘的绕序、法线和纹理坐标。生成器核对原版 TinyGL.pas 的 112 个函数签名和 458 个常量。另提供 gluDisk 和五个 GLU 常量。[客机图形测试](../tests/stage2-desktop/check-xdpk-tinygl.py) 验证内外方向、背面剔除、光照和纹理，原有 GLU0、GLU1、GLU2 也经过回归。签名核对不覆盖每个函数的全部运行行为。当前只支持一个活动上下文。
+
+## 1263. NEC8 模拟音频输出切换
+
+[HDA 驱动](../kernel/drivers/audio/hda-codec.inc) 切换输出时先静音离开的插针，再关闭输出。重新启用时先核对输出控制位，再按总静音和当前路由恢复插针放大器。共享的 DAC 仍可服务其他输出。模型覆盖单声道和双声道、总静音切换、设备忽略写入、异常回读和超时重试。另验证 PCI 配置、HDA 与 AC’97 录音和 ICH6、ICH9 的播放波形。NEC8 物理插孔、扬声器是否漏音和 DP 显示器音频仍需实机确认，详见 [NEC8 音频](NEC8-AUDIO.md)。
+
+两张 fasm2 成品镜像各为 99 MiB，内含 67 MiB 桌面盘。两张盘均通过 SHA-256 校验和 1,687 个清单文件的内容比对，覆盖 49 条动态库路径和 835 个静态导入项。标准盘在 160 MiB 客机内通过桌面交互测试，直接从镜像编译两代 TCC 后用第二代运行 Hello.c，求和结果为 55。RDsave 在单独测试中拒绝覆盖源盘，向第二块 FAT32 盘导出 70,254,592 字节，逐字节核对通过。NEC8 诊断镜像在 QEMU 下报告四核在线、4K GOP、USB 键鼠和 HDA 编解码器。
+
+## 1264. XD Pascal 原生 x86-64 自编译
+
+新增[原生 Pascal 编译器](../user/xdpk/native/XDPK.pas)。沿用原版扫描器和解析器，代码生成器按 64 位指针、8 字节栈槽和 32 位 Integer 生成机器码。链接器写入 K64APP01 头、fasm2 汇编的[启动模板](../user/xdpk/amd64/runtime.asm)、代码和初始数据。System 单元支持控制台行编辑、文件偏移读写和私有堆。启动模板清零控制台调用的模式参数，避免上次文件传输的长度干扰终端输出。
+
+桌面盘目录为 `/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/`。编译器 X64.KEX 需要旁边的 UNITS 目录。构建种子时，[生成脚本](../tools/xdpk_native.py)使用宿主 XDPK 前端和 Clang 执行 Pascal 编译器，再用 fasm2 重建其输出。普通构建直接汇编已生成的文件。修改后端请编辑 Pascal 源文件并运行 `python3 -B tools/gen-ktcc.py`。
+
+[客机自编译测试](../tests/stage2-desktop/check-xdpk-native.py)只提供 Run、TERM、X64.KEX、单元、模板和源码。随盘编译器、第一代和第二代的 203,634 字节完全相同。最后一代通过递归、浮点、重叠复制、负下标、动态指针、原版命令行参数和退格编辑测试。编译错误保留原输出，目标为 Pascal 源码时拒绝覆盖。原生后端尚缺图形单元和原 i386 外部调用约定。原有 32 位交叉编译器单独保留。
+
+## 1265. 原版 2026 示例与开发工具
+
+[11 份 Pascal 示例](../user/xdpk/projects2026)逐字节保留原版源码。随盘 XDPK 的 C 前端检查两段内嵌 i386 指令的完整常量和过程签名，分别绑定键盘模式和扬声器接口。[客机测试](../tests/stage2-desktop/check-xdpk-2026.py)逐个编译并检查窗口、绘制和退出，另检查 XDRUSH 暂停、恢复、加速、松键和 80 Hz 提示音。
+
+新增 [Pascal 版 SPEDump](../user/spedump/SPEDump.pas)，保留现有 C 程序。通过随盘 XDPK 编译，检查头、节表、导入导出、截断文件、非法偏移和缺少终止符。文件上限为 63 MiB，给运行库预留堆空间。路径上限为 255 字节。h2d2b 补齐拖选、越界选择、Shift 选区和 Insert 覆写，增加双击全选及小键盘回车。USB 键鼠专项和既有进制转换测试均通过。
+
+## 1266. NEC8 外置功放控制
+
+[HDA 模拟输出](../kernel/drivers/audio/hda-codec.inc)对声明 EAPD 能力的插针执行写后回读，保留平衡输出与左右互换位。遇到全 1 应答、控制位丢失和超时，逆序关闭输出，尝试恢复先前状态。插孔和外置功放模型、PCI、录放音、DP 回退及两种 PlayNote 配置通过。实机的板级供电、插孔布线和声音仍待确认。当前机器未装无线网卡，验收范围见 [NEC8](NEC8.md)。
+
+本轮 fasm2 标准盘和 NEC8 诊断盘各 99 MiB，内含 67 MiB 桌面盘。两盘均通过 SHA-256、1,709 个清单文件、49 条库路径、835 个静态导入项及原生 Pascal 启动模板的校验。939 条原生路径对应 494 个程序文件，路径数不代表功能完成比例。标准盘在 160 MiB QEMU 中通过 USB 输入、文件浏览、多窗口和焦点切换。诊断盘在四核 QEMU 中通过 4K GOP、USB 键鼠和 HDA 插针报告检查。TinyCC 客机自编译连续两代结果相同，并能重建 XD Pascal 前端和 C-- 编译器。
+
+## 1267. Pascal 编译器调用 x86-64 模块
+
+[代码生成器](../user/xdpk/native/CodeGen.pas)将 stdcall 和 cdecl 声明映射到 SysV AMD64。标量参数按类型分配到通用寄存器、XMM 寄存器和调用栈。Pascal 过程入口将参数转换到本地栈帧。修复一字节和两字节记录的返回指针截断，以及 Double 返回值占用多余栈槽的问题。支持有符号步长的 Inc、Dec 和按元素大小调整的指针步长。扫描器新增圆括号星号注释，并拒绝未闭合注释、源码内的 NUL 和程序结束后的多余文本。
+
+[ABI 客机测试](../tests/stage2-desktop/check-xdpk-native-abi.py)由 fasm2 构建独立模块。跨模块和本地 Pascal 测试都覆盖 9 个普通参数、10 个浮点参数、栈上的 5 个溢出参数、16 字节对齐、var 写回和浮点返回。另验证模块同步回调 Pascal。结构体按值传递及任意外部线程回调仍不支持。
+
+## 1268. 原生 Pascal 的文件、控制台与窗口
+
+[System](../user/xdpk/native/units/System.pas)通过 [fasm2 启动模板](../user/xdpk/amd64/runtime.asm)保留完整 64 位寄存器。文件读写按 64 KiB 分块，同次请求核对同一介质代数。文件测试包含大偏移、短读、错误状态、行尾、数值和布尔文本。原生 X64 和 XDPK 均能编译并执行同一份 [SPEDump](../user/spedump/SPEDump.pas)，检查正常与损坏的 SPE 输入。
+
+[CRT](../user/xdpk/native/units/CRT.pas)与 System 共用缓冲输入。原版 ClrEOL 和 ExpSinGraph 检查清行、光标、15 色和绘点，另测扩展键与缓冲混读。[KolibriOS](../user/xdpk/native/units/KolibriOS.pas)接入窗口绘制、计时等待、键鼠事件、线程信息和模块符号查询。Just_Window 与 Mouse_Test 在只装原生编译器的客机中编译运行，检查窗口外观、键盘、客户区坐标和鼠标三键。
+
+## 1269. 原生 Pascal 的 TinyGL 及 2026 示例
+
+[TinyGL 单元](../user/xdpk/native/units/TinyGL.pas)沿用原版接口，通过原生模块和 Pascal 适配过程连接现有 C 渲染器。测试覆盖 Pyramid 旋转、奇数行距、切换缓冲区、深度、纹理和二次曲面。当前只有一个活动上下文，部分 Double 图元参数在模块边界转为 Single。
+
+[2026 测试](../tests/stage2-desktop/check-xdpk-2026.py)增加 `--native`。11 个原版程序全部在 QEMU 内编译、绘制动画并关闭。XDRUSH 两个 i386 系统调用包装按完整字节和类型签名绑定，验证暂停、恢复、加速键的按下与松开和 80 Hz 提示音。宿主生成器另用原生后端编译 13 个 2025 示例、11 个 2026 示例和 SPEDump，检查 8 种错误输入不会破坏上次产物。原生编译器的 LibImg、INI、网络和对话框单元仍待移植。
+
+## 1270. NEC8 外接 DisplayPort 数字声道
+
+[数字输出驱动](../kernel/drivers/audio/hda-dp.inc)按插针和音频功能组的能力选择 0 dB 档。写入前保存原增益和静音状态，启用后逐声道核对。配置失败、拔线和关闭时分别恢复。镜像播放失败保留模拟输出，纯数字重试期间保留首批 PCM 样本。4K 显示与 DP 音频模型、PCI、模拟插孔、录放音和 ICH6、ICH9 播放用例通过。硬件范围与未验证事项见 [NEC8 音频](NEC8-AUDIO.md)。
+
+本轮 X64.KEX 大小 213,481 字节。QEMU 中连续两代自编译产物与该种子逐字节一致。生成器核对 TinyGL 的 112 个绑定和初始化过程、458 个常量、84 个原生模块符号。两张 fasm2 镜像各 99 MiB，通过 SHA-256、1,712 个文件、49 条库路径、835 个静态导入项及启动模板校验。标准镜像通过 160 MiB 桌面交互和多窗口测试。诊断镜像在四核 QEMU 中通过 4K GOP、USB 键鼠、HDA 和模拟插针报告测试。此结果未覆盖 NEC 真机。
+
+## 1271. 原生 Pascal 调用模块和嵌套回调
+
+[启动模板](../user/xdpk/amd64/runtime.asm)将程序上下文写入进程私有区。[原生过程入口](../user/xdpk/native/CodeGen.pas)保存外部调用者的 R12 到 R15，加载 Pascal 上下文，返回时还原寄存器。[ABI 测试](../tests/stage2-desktop/check-xdpk-native-abi.py)用独立模块改写四个寄存器后回调 Pascal，核对全局计数及寄存器恢复。链接器拒绝缺少回调入口的旧模板，保留已有目标文件。仅支持全局过程的同步回调。
+
+新增 [Libs](../user/xdpk/native/units/Libs.pas)、[LibINI](../user/xdpk/native/units/LibINI.pas) 和 [Network](../user/xdpk/native/units/Network.pas)。[客机测试](../tests/stage2-desktop/check-xdpk-units.py)验证堆分配、扩容、释放、按名字解析旧式导入表和缺失符号处理。原版 INI 示例在枚举节时逐节枚举键，保留调用者路径，并在文件缺失时从 /SYS/SETTINGS 回退到 /SETTINGS。有线网络测试覆盖 IPv4、DNS 正常与不存在的域名、异步查询、取消和重试。
+
+## 1272. 图像库、系统对话框与原版示例
+
+[图像模块](../user/xdpk/img/bridge.c)复用 KTCC 和 XD Pascal 的 C 实现。普通构建用 fasm2 汇编生成文件，输出 8 KiB 的 LIBIMG.K64。Pascal 侧绑定 12 个接口。[图像测试](../tests/stage2-desktop/check-xdpk-libimg.py)逐点对照原版索引 PNG 缩放后的 30,000 个像素，验证旋转、翻转、PNG 和 BMP 往返及 PNM 编码。支持 PNG、BMP、JPEG 读取和 PNG、BMP、PNM 编码，其他格式保留常量。[KTCC 测试](../tests/stage2-desktop/check-ktcc-libimg.py)在静态库同盘时用 `-llibimg` 链接 8 个命名导入并执行。完整 clayer API 仍用 `-limg`。
+
+[对话框测试](../tests/stage2-desktop/check-xdpk-dialogs.py)验证 OpenDlg、ColorDlg 和 ProcLib 的文件过滤、打开、保存草稿、选目录、选色、取消和重绘。系统选择器自行决定窗口尺寸、位置和启动程序。兼容字段暂不控制这些参数。
+
+原生 X64.KEX 为 213,766 字节。QEMU 中连续两代自编译产物均与种子逐字节一致。原版 2025 年 18 个、2026 年 11 个示例均由原生编译器在客机内编译运行。原版 raytracer 每像素一条光线，检验 640×480 PPM 和场景颜色。原生开放数组重映射下标并支持转发和原位写回，需显式传长度。动态长度和越界退出 201 由原有 C 前端测试覆盖。宿主检查另编译 SPEDump 并拒绝 8 个错误输入和旧版模板。
+
+## 1273. NEC8 模拟录音启动检查
+
+[录音驱动](NEC8-AUDIO.md)检查插针方向、偏压、ADC 格式、流标签和起始通道。旧版模型复现插针快照无效、线路输入偏压未撤、起始通道错误和格式错误。新版在回读不符时返回 EIO、回滚路由并阻止 DMA 启动。EFI 模型、三类 QEMU HDA 设备、PCI、插孔与功耗、4K DP 和两种 ICH 配置的 PlayNote 通过。I219 模型检查固件配置回退、SMBus 恢复、PHY 协商和双向收发。当前机器未装无线网卡，Wi-Fi 不在验收范围。实际板级接线、录音信号、DP 链路和物理 USB 端口仍需实机验收。
+
+七个新增 Pascal 单元逐项对照原版 136 项公开声明和常量。KTCC 从 44 个库生成含 543 个命名导出的定义文件。两张 fasm2 镜像各 99 MiB，内含 67 MiB 桌面盘，均通过 SHA-256 和 1,721 个清单文件的内容校验。50 条动态库路径、835 项静态导入和 939 条原生程序路径对应的 494 个独立程序通过检查。程序数量用于核对打包范围，功能一致性按具体用例验收。
+
+标准盘在 160 MiB QEMU 中通过桌面启动、USB 输入、窗口焦点、拖动、最小化和文件浏览。NEC8 诊断盘在四核 QEMU 中以 3840×2160 GOP 启动，自动显示 USB 键鼠、HDA 编解码器与模拟插针报告。独立 USB 用例覆盖键盘 LED 控制端点恢复、键鼠重新接收报告、拔插鼠标、热插拔集线器和跨 xHCI 控制器重新接入。注入首个控制器命令失败后，第二个控制器仍可处理键鼠输入和设备重接。
+
+## 1274. 原生 Pascal 数组长度和下标检查
+
+[参数布局](../user/xdpk/native/Common.pas)为每个 Pascal 开放数组传递地址和元素数。数组在接收方从 0 开始编号。[解析器](../user/xdpk/native/Parser.pas)支持通过嵌套过程、过程变量和多次转发查询 Low、High、Length 和 SizeOf。字符串按结束符计算长度，固定字符数组返回声明的元素数。var 参数写回原数组，值参数在被调用方复制并在正常返回或 Exit 时释放。cdecl 和 stdcall 的数组引用仍按原生指针传递，调用者显式传长度。
+
+[下标计算](../user/xdpk/native/CodeGen.pas)先减去下界，再用无符号比较检查固定数组和开放数组。越界时以 201 退出。裸指针没有长度信息。[系统单元](../user/xdpk/native/units/System.pas)将 Move 和 FillChar 改为按字节访问，消除对 256 字节字符串的错误依赖。[客机测试](../tests/stage2-desktop/check-xdpk-arrays.py)覆盖不同长度的同组参数、负下界、嵌套访问、间接调用、值副本、原位写回、跨 256 字节的重叠移动、原生 C 调用和上下界错误。宿主生成器编译 30 个程序，拒绝 12 个错误输入和旧启动模板。
+
+## 1275. GIF 多帧解码和 meForth 编译词
+
+[图像实现](../user/xdpk/libimg.h)通过 CNV_GIF.K64 读取 GIF87a 和 GIF89a。按画布合并局部帧，处理交错扫描、透明、保留上一帧、恢复背景、恢复前一画面和零延时过渡。Delay 的单位为百分之一秒。合成图像超过 256 色时从索引转为 BGR24。原生 LIBIMG.K64 为 12 KiB。[测试](../tests/stage2-desktop/check-xdpk-libimg.py)核对逐帧像素、延时、前后指针、257 色回退、图层释放及原版 PNG 缩放结果。原版 libimg/gif/gif.asm 的编码入口直接返回失败，复刻范围内只需 GIF 解码。
+
+[meForth](../user/meforth/README.md)用现有 C-- 实现加入 POSTPONE、[COMPILE]、COMPILE,、STATE、?COMP、FIND、SFIND、@EXECUTE 及双单元和字符串字面量。fasm2 汇编的程序为 30,045 字节。[客机用例](../tests/stage2-desktop/check-meforth.py)执行原版 MEFORTH.F 的计数字符串宏和 picture.f 的 ENDOF、ENDCASE，验证编译错误恢复和既有窗口、键盘与扬声器行为。完整 picture.f 仍依赖未移植的图形接口。
+
+## 1276. NEC8 录音电源状态
+
+[输入电源控制](../kernel/drivers/audio/hda-power.inc)在录音流和缓冲区准备完成后才唤醒独占部件。旧版在选路、停止、ADC 绑定回读超时三种情况下都可能留下四个 D0 请求。新版在停止、退出或启动失败后逆序恢复 ADC、选择器、混音器和输入插针的原电源请求，逐个回读并在个别部件出错时继续清理。EFI 模型验证 D3、D1、D2、D3 请求的恢复。PCI、插孔和功耗、4K DP 与两种 ICH 配置的音频回归通过。三种 QEMU HDA 录音测试首次并行运行等待桌面超时，隔离重跑全部通过。实机电源状态、实际功耗和信号质量尚未验证。
+
+## 1277. 编译器交叉验证
+
+新 X64.KEX 为 233,690 字节。在 QEMU 内连续两代自编译都与种子逐字节一致。13 组原生 Pascal 测试通过，覆盖全部 18 个 2025 示例、11 个 2026 示例，以及文件、控制台、窗口、库调用和回调。原版排序和矩阵程序未改源码。检查包含 640×480 光线追踪场景、30,000 个 PNG 缩放像素及 XDRUSH 的暂停、恢复、加速和扬声器输出。
+
+[KTCC 自举测试](../tests/stage2-desktop/check-ktcc-bootstrap.py)从随盘 C 源码生成两代各 792,912 字节的编译器，两份程序逐字节一致。第二代编译运行 C 示例并验证错误保护，随后从源码构建 XD Pascal 和 C-- 前端。生成的两个前端分别编译运行原版 hello.pas 与 Base64 编码示例。
+
+标准盘和 NEC8 诊断盘均由 fasm2 构建，各 99 MiB，内含 67 MiB 桌面盘。两盘通过 SHA-256、1,721 个文件、50 条库路径和 835 个静态导入项检查，939 条原生程序路径对应 494 个程序文件。标准盘通过桌面交互回归，并[直接使用成品盘](../tests/stage2-desktop/check-packaged-desktop.py)编译运行 INI_file_Read 和 SpiralMat，核对系统鼠标速度和矩阵输出。KTCC 在成品盘上生成共享库及调用程序，通过 Unicode 计数检查。诊断盘在四核 QEMU 中以 4K GOP 启动并显示 USB 键鼠、HDA 编解码器及模拟插针报告。
+
+## 1278. Free Pascal 工具和示例
+
+[EXE2KOS](../user/fp/exe2kos/EXE2KOS.pas)保留原版 i386 PE32 转 MENUET01 的布局。按映像基址和节 RVA 放置原始数据，按虚拟节末尾计算参数区、路径区和栈。可省略输出名，拒绝覆盖输入或内容完全相同的文件。扩展的 PE32+ 转换仅接受按 K64 ABI 静态链接的程序。[fasm2 启动代码](../user/fp/exe2kos/start64.asm)将可写节装入私有数据区并清零 BSS。没有 Windows 加载器。
+
+[客机测试](../tests/stage2-desktop/check-exe2kos.py)用 X64 和 XDPK 分别从同一份 Pascal 源码编译。对乱序节和超过 64 KiB 的空洞逐字节核对 32 位输出。两个转换器产出的 64 位程序都在 QEMU 中运行，读取初始化数据、写入可写节并检查 BSS。八种错误样本均保留已有输出。输入和 32 位输出上限为 16 MiB，原生输出上限为 2 MiB。
+
+[示例](../user/fp/examples/README.md)沿用 Pascal。EXAMPLE 的窗口增宽 16 像素以容纳完整俄文标题。RAY 保留 320×200 高度图和 128 色调色板，与另一份同名应用分开安装。[客机回归](../tests/stage2-desktop/check-fp-examples.py)核对俄文显示、两种按键音高、地形投影、旋转、移动和退出。EXE2KOS、EXAMPLE 和 RAY 分别为 40,732、44,204 和 51,994 字节。客机 X64 编译结果与 fasm2 预装版本逐字节一致。当前使用 XD Pascal，完整 Free Pascal 编译器及 RTL 尚未移植。
+
+## 1279. LibImg 的 PBM、PGM 和 PPM
+
+[C 图像实现](../user/xdpk/libimg.h)在 XD Pascal 两条路径中提供 P1 至 P6 读写。PBM 每行独立补位，灰度和 RGB 样本按最大值归一化。16 位输入按大端读取，内部保存为 8 位。默认编码为二进制，另支持原版预留的 ASCII 选项。[测试](../tests/stage2-desktop/xdpk-libimg-pnm.pas)覆盖注释、CRLF、二进制首字节为空格或井号、非整字节行宽、坏样本和往返。两套客机回归均通过，LIBIMG.K64 保持 12 KiB。
+
+## 1280. NEC8 模拟播放的 DAC 回读
+
+[播放模型](../tests/stage2-desktop/hda-output-model.inc)复现旧版 DAC 忽略格式写入时仍开启扬声器的问题。[驱动](../kernel/drivers/audio/hda-codec.inc)在开针前检查 DAC 格式、流标签、起始通道和多连接选源。回读不符或超时会尝试解绑本轮涉及的 DAC。共享和双 DAC 回滚、故障重试、4K DP 音频回退、三类 QEMU HDA 录放音和 ICH6、ICH9 WAV 播放通过。失联设备无法保证解绑成功，清理不恢复原有格式、选源、增益和电源。实机模拟输出、耳机插拔和显示器音频仍需[真机验收](NEC8-AUDIO.md)。未装无线网卡，Wi-Fi 暂不纳入。
+
+## 1281. 成品盘与编译器回归
+
+标准盘和 NEC8 诊断盘经 fasm2 重建，各 100 MiB，含 68 MiB 桌面盘。两盘通过 SHA-256 和 1,730 个清单文件内容检查。944 条原生程序路径对应 497 个程序文件，50 条动态库路径和 835 项静态导入检查通过。程序文件数包含工具和示例，不代表移植完成比例。
+
+[标准盘](../tests/stage2-desktop/check-packaged-desktop.py)通过 USB 键鼠、文件浏览、焦点、拖放、最小化和多任务回归。盘内 KTCC 编译并运行共享模块和客户端，X64 编译运行 INI 和矩阵示例。[诊断盘](../tests/stage2-desktop/check-nec8-image.py)在四核 QEMU 以 3840×2160 启动，自动显示 USB 键鼠、HDA 编解码器和模拟插针信息。独立 KTCC 自举产生两代完全相同的 799,424 字节程序，继续从源码构建 XD Pascal 和 C-- 并运行示例。
+
+## 1282. TinyCC 自带示例和 tcclib.h
+
+[五个示例](../user/ktcc/examples)对应原版 `programs/develop/ktcc/source/examples`。EX1、EX3、EX5 与原文件逐字节一致。EX2 拒绝超出数组容量的输入。EX4 改用系统调用 175 读取桌面宽度、高度和色深。五个程序都用随盘 C 编译器的 `-run` 在客机执行通过。
+
+[生成器](../tools/gen-ktcc.py)从原版 tcclib.h 提取 47 个函数，分别用隐式运行库和显式 libc.a 链接检查。新增分配式格式化、描述符输出和[动态加载接口](../user/ktcc/dlfcn.c)。K64LIB 查找使用精确的导出名。同一规范化路径复用模块并计数。全局作用域按加载顺序搜索通过此接口公开的模块。RTLD_LAZY 和 RTLD_NOW 都在打开时绑定依赖。错误信息按线程隔离。[客机专项](../tests/stage2-desktop/check-ktcc-tcclib.py)检查两种链接方式、参数跨寄存器与栈、嵌入零字节、引用计数、重复卸载、线程错误和失效句柄。原有 175 项 libc.def 链接、缓冲、定位、重定向、临时文件、scanf 与 vscanf 回归通过。
+
+## 1283. 内核管道访问模式和 C 流
+
+[SYS_PROCESS 89](../user/common/pipe.inc)查询当前进程拥有的端点，读端返回 1、写端返回 2、本地双向端点返回 3。未知、已关闭或已转给其他进程的端点返回 -3。管道句柄从 4 开始分配，避开标准流 0 至 2。四核 [Ring 3 测试](../tests/stage2-desktop/pipe-probe.inc)检查访问方向、所有权转移和双向端点，原有进程、文件系统及模块加载回归通过。
+
+[fdopen](../user/ktcc/streams.c)检查模式并接管原生端点，拒绝对同一端点重复包装。关闭时刷新输出并释放端点。管道输入避免预读阻塞，支持 EOF、ungetc 和双向通信。网络库的 socket 索引属于独立表，磁盘文件仍用路径打开。
+
+## 1284. ar 成员顺序与重复成员
+
+[ar](../user/ar/README.md)保留 C 实现，按原版 binutils 逐个处理成员。增加 m 移动、a/b/i 相对定位、dN/xN 指定同名成员的序号。缺失定位成员时追加。删除或提取前验证所有指定序号。[客机回归](../tests/stage2-desktop/check-ar.py)覆盖长名、成员顺序、重复成员、索引重建及错误保护，移动后由 KTCC 链接并运行程序。
+
+## 1285. NEC8 播放选源和 DAC 回滚
+
+[模拟输出驱动](../kernel/drivers/audio/hda-output.inc)记录本次探测改写的选源、DAC 格式、流标签和起始通道。共享节点只配置一次。按原版写入格式前等待 1 ms。失败时按相反顺序恢复修改，回读确认不符时重试一次。旧版在选源设置生效但应答丢失时将格式、流和通道、选源由 4011/52/02 留在 0011/00/01。新驱动在相同模型下恢复原值。
+
+[故障模型](../tests/stage2-desktop/hda-output-model.inc)共 27 例通过。另验证 PCI、4K DP 镜像与回退、三类 HDA 录放音和 ICH6、ICH9 播放。模型验证了延时请求和次序。真实时序和 NEC8 声音仍需实机确认。失联时无法保证恢复，模拟播放增益、电源及原插针控制值尚未纳入回滚。
+
+## 1286. objcopy 节操作和 fasm2 对象
+
+[原生 objcopy](../user/objcopy/README.md)用 C 增加 ELF64 的 --add-section、--update-section 和 --dump-section。支持 fasm2 将节名和符号名放在同一字符串表。导出读取原输入，拒绝更新后会截断重定位写入的节。[五组客机检查](../tests/stage2-desktop/check-objcopy.py)全部通过，包含新增 24 条命令。修改 .text 并添加 .rodata.objcopy 后由 KTCC 链接并运行。多输出逐文件提交，后续 I/O 错误不会撤销已完成的导出。路径冲突检查不能识别所有 FAT 长短文件名别名。
+
+## 1287. 编译器自举和成品盘
+
+KTCC 在客机中连续编译两代，均为 808,336 字节，逐字节一致。重建结果编译运行 C 示例、XD Pascal 和 C-- 前端，通过错误保护和子程序退出状态检查。标准盘直接编译 counter.k64 及两个 C 客户端。[运行时加载示例](../user/ktcc/module/dynamic.c)按名称查找函数和可写计数器，核对重复打开时共享状态、最后一次关闭后重新加载清零。另通过 Pascal INI、矩阵、USB 输入、文件浏览和多窗口回归。
+
+标准盘和 NEC8 诊断盘均由 fasm2 构建，各 100 MiB，含 68 MiB 桌面盘。两盘通过 SHA-256 和 1,738 个文件内容校验，含 50 条库路径、835 个静态导入、944 条原生程序路径和 497 个程序文件。新增 TinyCC 示例以 C 源码随盘安装。标准内核、KTCC、libc.a、ar、objcopy、strip 与隔离测试产物逐字节一致。诊断盘在四核 QEMU 下以 3840×2160 GOP 启动，自动显示 USB 键鼠、HDA 编解码器和模拟插针报告。
+
+## 1288. TinyCC 原版回归与 x87 精度
+
+[客机批处理](../tests/stage2-desktop/check-ktcc-upstream.py)首轮 92 项有 6 项差异。修正 int main 自然结束时的退出状态，原有显式 return 仍直接跳至函数尾声。[数字格式化](../user/ktcc/format-number.c)按 SysV 从栈读取 long double，用 64 位尾数和扩展指数直接生成十进制，支持 %Lf、%Le、%Lg 和大写形式。其余差异来自源码换行、文件末尾换行和 UTF-8 示例的旧参考值，详见[测试说明](TESTING.md)。
+
+补充测试发现长十六进制尾数会丢失高位。[常量解析](../user/ktcc/binary-float.c)保留最高 64 位、舍入位和后续非零标记，分别按 binary32、binary64、x87 精度处理半数取偶、进位和次正规数。原例 0x1.0000000000000002p63L 现输出 9223372036854775809。原版 tests2 和 pp、变长数组、显式和隐式退出共 95 项通过。另核对 12,000 组 binary64 与宿主 snprintf，原版 stdio、libc、文件和数学示例通过。
+
+## 1289. 内存模块和嵌入式 KTCC
+
+[SYS_PROCESS 90](../user/common/library.inc)接受 RSI 指向的未压缩 K64LIB 及 RDX 字节数。内核检查用户地址，复制到私有缓冲区，复用现有校验、递归依赖、回滚和 RX、RW/NX 分页。四核[原生探针](../tests/stage2-desktop/library-probe.inc)已覆盖错误恢复和源缓冲区独立性。
+
+[libtcc.a](../user/ktcc/embed.c)复用原 C 前端、目标文件读写和模块链接器。库索引与原头文件 19 个接口一一对应。外部函数通过跳转桩调用。原版 libtcc_test.c 在运行时编译字符串、回调 add 并计算 fib(32)。另通过原版 ABI 测试启用的 19 项、连续创建和释放 12 个上下文、错误回调、ELF64 目标文件读写与 tcc_run。
+
+同进程仅支持一个活跃上下文，调用方需串行使用。内存重定位由系统分配地址，单模块上限为 64 KiB。调用方指定可执行地址、全部命令行选项、预处理输出和直接生成可执行文件尚未接入库接口。生成代码可使用所在进程的权限。
+
+## 1290. 归档与符号编辑
+
+[C 版 ar](../user/ar/README.md) 支持 MRI 交互及脚本输入，涵盖建库、合并、替换、删除、目录、提取和保存。[专项测试](../tests/stage2-desktop/check-ar-mri.py)验证 SDK 归档成员、顺序、索引及失败保护，普通 ar 可重读和修改新库。
+
+[objcopy](../user/objcopy/README.md) 补充 ELF64 局部化、全局化和弱绑定，支持 ELF64 与 AMD64 COFF 的单项改名、批量映射及前缀。objcopy 和 strip 均能保留文件记录。[35 条客机命令](../tests/stage2-desktop/check-objcopy-symbols.py)检查原始重定位、交换名称、冲突保护以及 KTCC 实际链接运行。规则总数限 128，映射文件合计限 64 KiB。保护检查仍无法识别所有 FAT 长短文件名别名。
+
+## 1291. NEC8 模拟播放增益与静音恢复
+
+[声卡驱动](../kernel/drivers/audio/hda-output.inc)逐声道保存原增益及静音位，核对写入，发生错误时逆序恢复。新增 [16 组故障模型](../tests/stage2-desktop/hda-gain-model.inc)和原有 27 组播放路由模型通过。旧版对照复现了 EAPD 读取失败后增益被改写的问题。录音、PCI、AC’97、4K DP 模型及回退回归通过。ICH9 首次 WAV 相似度 0.972，低于 0.98，按原门槛连续复测三次通过。首次偏差原因未确认。
+
+通信失效或硬件持续忽略写入时，驱动无法保证还原。播放电源和原插针控制值尚未纳入回滚。NEC8 未安装无线网卡，当前验收跳过 Wi-Fi。模拟器结果不能确认实机声音、DP 刷新率或所有主板选件的兼容性。
+
+## 1292. 编译器自举与两种成品盘
+
+随盘源码在客机中自举两代 KTCC，各 810,080 字节且逐字节相同。第二代重建并运行 XD Pascal 与 C--。原版 libtcc_test.c 使用随盘静态库以及从 EMBED.C 重建的目标文件均得到 fib(32) = 2178309 和 add(32, 64) = 96。标准盘直接通过 -ltcc 链接并执行该示例。动态计数器、Pascal INI 和矩阵、文件浏览、USB 键鼠和多窗口回归通过。
+
+标准盘与 NEC8 诊断盘使用 fasm2 构建，各 100 MiB。两份 SHA-256 均通过校验。1,543 项清单展开为 1,742 个文件，含 50 条原生动态库路径、835 个静态导入、944 条原生程序路径和 497 份程序文件。标准内核、KTCC、libc.a、libtcc.a、ar、objcopy 和 strip 与各自专项测试的产物逐字节相同。四核 QEMU 用诊断盘启动至 3840×2160 GOP，自动报告 USB 键鼠、HDA 编解码器和模拟插针。
+
+后续需核对原版 tcctest.c 综合测试、库接口的其他输出模式、静态库选择和自定义外部数据引用。当前程序路径数包含别名，不能据此推算原版功能覆盖率。
+
+## 1293. libtcc 输出模式与静态库选择
+
+[嵌入式编译器](../user/ktcc/embed.c)现支持原头文件的五种输出类型。可执行文件复用[命令行链接器](../user/ktcc/main.c)的入口选择、导入表、分段与重定位，并嵌入由 fasm2 生成的 224 字节启动代码。预处理可接收字符串和文件，直接写标准输出。库调用返回链接错误后，已有输出文件仍可执行。静态库支持按未定义符号提取或整库加入。
+
+[客机专项](../tests/stage2-desktop/check-ktcc-libtcc.py)调用了全部 19 个公开接口。普通程序经 CRT 输出 answer=42 并返回 37，无 CRT 的 _start 返回 91。另验证自定义外部变量的直接访问和静态指针、按名字加载新生成的 K64LIB03、头文件搜索路径、宏定义及取消、原版 ABI 测试、原版 libtcc_test.c 和从随盘源码重建。单活跃上下文、64 KiB 内存模块、有限选项和系统指定映射地址等约束仍在。
+
+## 1294. TinyCC 综合测试与运行库
+
+参照原版 lib/alloca86_64.S，用 [fasm2](../user/ktcc/fasm/alloca.asm) 实现 SysV 栈分配，按 16 字节对齐，放入 libtcc1.a。[C 格式化实现](../user/ktcc/format-print.c)补充 GNU 长整数格式、%C、%S、%lc 与 %ls。宽字符按 Unicode 标量编码为 UTF-8，针对字符串的精度不会切断一个字符。
+
+[原版 tcctest.c](../tests/stage2-desktop/check-ktcc-tcctest.py)默认 622 行，GCC_MAJOR=4 启用额外 C99 用例后 644 行。直接执行、扩展配置、ELF64 中间文件、两代自举编译器和静态链接全部通过与 x86-64 Clang 的比较。宿主整数长度修饰符和指针表示处理见[测试说明](TESTING.md)。95 项 tests2、pp 与附加用例、12,000 组 binary64 格式化对照通过。两代自举编译器均为 812,224 字节，逐字节一致。第二代能重建和运行 XD Pascal 及 C--。
+
+## 1295. 归档索引和整库编辑
+
+[C 版 ar](../user/ar/README.md)能为普通 AMD64 COFF 与 ELF64 混合库生成 GNU 符号目录，验证辅助记录、长名、重定位溢出计数及弱外部回退链。[专项](../tests/stage2-desktop/check-ar-coff.py)覆盖 21 种损坏输入、Clink、MRI、KTCC 选择性提取以及宿主 Clang MSVC 对象和 lld-link 消费客机归档。暂不支持 BigObj、短导入对象及微软双索引库。
+
+[C 版 objcopy 与 strip](../user/objcopy/README.md)支持逐成员编辑普通归档。改名或调整绑定后重建原有索引，保留长名、同名成员和普通数据。32 条归档命令与 35 条符号命令在客机通过。整库上限 4 MiB、4096 个成员。薄归档、BSD 扩展名、64 位目录和直接对整库执行 --dump-section 或 -O binary 仍未接入。
+
+## 1296. 内核解压内存模块
+
+[SYS_PROCESS 90](../kernel/app/library.inc)现接受原始和 KPCK 压缩的模块。用户缓冲区经过范围检查和私有复制后，复用按路径加载的解压、布局校验和依赖解析。压缩输入和解压后模块均限 64 KiB。双核 KPCK 探针验证损坏输入、连续失败回滚和嵌套压缩依赖。四核原生进程、文件系统与库回归通过。
+
+## 1297. NEC8 模拟输出插针恢复
+
+[声卡驱动](../kernel/drivers/audio/hda-codec.inc)在初始化和切换输出路径时先保存各插针完整控制值。原值读取失败时跳过写入。写入后失去应答也会尝试还原。某针恢复失败时继续处理其余插针，并尝试对失败节点局部静音。[15 组新增故障](../tests/stage2-desktop/hda-pin-rollback-model.inc)、既有 27 组路由和 16 组增益测试均通过。PCI、4K DP 回退、HDA 与 AC’97 录放音、ICH6 和 ICH9 WAV 验证通过。
+
+未在 NEC8 实机听测。控制器失联、硬件拒绝写入或缺少独立静音能力时，驱动无法保证完全恢复。播放电源状态回滚及实机板级功放、插孔和 DP 音频仍需继续核对。
+
+## 1298. 工具链更新后的成品盘回归
+
+fasm2 构建的标准盘与 NEC8 诊断盘各 101 MiB，桌面内存盘为 69 MiB。两份镜像均通过 SHA-256 和分区内容校验。清单展开为 1,743 个文件，包含 50 条原生动态库路径、835 个静态导入、944 条原生程序路径和 497 份程序文件。路径包含别名。标准内核、KTCC、libc.a、libtcc.a、libtcc1.a、ar、objcopy 和 strip 的打包输入与专项验证产物逐字节相同。
+
+| 本轮镜像 | SHA-256 |
+| --- | --- |
+| 标准盘 | `add3ccf16f16f75324ecb4890f4c67169af860726d191530bcc741a5d8033a48` |
+| NEC8 诊断盘 | `263acdfe591ef46590b767950507f46b0447cb6a955ce946a3a3407bed47e9f5` |
+
+[标准盘回归](../tests/stage2-desktop/check-packaged-desktop.py)在 QEMU 中验证文件浏览和翻页、多窗口焦点与最小化、后台任务推进、Pascal 读取 INI 和矩阵运算、动态计数器重载及原版 libtcc 示例。示例返回 add(32, 64) = 96。[诊断盘回归](../tests/stage2-desktop/check-nec8-image.py)在四核 QEMU 上验证 3840×2160 GOP、USB 键鼠、HDA 编解码器和模拟插针报告。NEC8 实机的 DP 输出与音频仍待验证。当前机器未安装无线网卡，Wi-Fi 暂不列入移植与验收范围。
+
+## 1299. KTCC 外部目标文件和归档链接
+
+[ELF64 读取器](../user/ktcc/object.c)保留 Clang 的 .eh_frame 和关联重定位，拼接可合并常量，将 GOTPCRELX 和 REX_GOTPCRELX 按无需指令优化的 GOTPCREL 处理。非装载的 .debug_*、.comment、非执行栈声明和 LLVM 地址标记不进入运行映像。指向已丢弃节的运行时引用会导致链接失败。仍不接收 ELF 动态库、TLS 和 COMDAT 组。
+
+[客机测试](../tests/stage2-desktop/check-ktcc-archives.py)使用 Clang 的 x86-64 PIC 目标、llvm-ar 的 GNU、BSD 和 Darwin 库，另构造 GNU 64 位目录及有序 BSD 64 位目录。先定义被依赖成员，后定义调用方，验证二次扫描。检查整库与按需提取、部分链接后保留展开信息、客机回调与全局变量取址。8 个坏归档和 4 个不兼容目标文件均未替换已有程序，原程序仍返回 42。
+
+## 1300. 归档工具与外部链接器互操作
+
+[C 版 ar](../user/ar/README.md)新增 AMD64 BigObj 与短导入对象索引，并修复 MRI 读取长名库时误用已有成员数的问题。[专项](../tests/stage2-desktop/check-ar-coff.py)通过 65,536 个节、32 位 COMDAT 关联、五种导入名称模式和 47 个损坏样本。llvm-dlltool 导入库在客机重建后保持描述符、IAT 和跳板索引偏移。lld-link 成功解析 BigObj 入口以及具名、数据、序号导入。按原版 BFD 行为跳过未定义的弱别名。暂未实现微软双索引和匿名扩展元数据。
+
+[C 版 objcopy 和 strip](../user/objcopy/README.md)能读写小端 BSD、Darwin 和 GNU 64 位目录。重建索引时保留长文件名、同名条目和数据。旧式 BSD 名称转为对齐扩展记录。[新专项](../tests/stage2-desktop/check-objcopy-bsd.py)通过 39 条命令，另验证原有归档命令。LLVM 18 复核名称和符号目录，KTCC 链接并执行四种容器中的目标。尚不支持 Mach-O 对象、薄归档和大端 BSD 目录。
+
+## 1301. libtcc 选项与多文件输出
+
+[命令行](../user/ktcc/main.c)与[嵌入接口](../user/ktcc/embed.c)共用编译选项、链接选项、调试符号及依赖清单生成逻辑。库接口支持带空格的双引号路径、分开的选项值、C 方言、字符符号性、警告开关、指定入口和段位置。-iwithprefix 以 -B 为基准。与原版相同，数字 -O 仅控制 __OPTIMIZE__ 宏。选项中的 -l 保留各自的整库标志，推迟到最终链接。显式 tcc_add_library 仍按调用时的未定义引用选择成员。
+
+[对照测试](../tests/stage2-desktop/check-ktcc-liboptions.py)从同一 C 文件构建两次，程序文件和调试符号逐字节相同，依赖清单仅目标名不同，运行均返回 42。另检查按声明的模块名生成 DEF、14 种无效组合和目标被目录占用时旧文件的恢复。恢复依赖底层写入成功，不能保证掉电时跨文件原子性。原版 tcctest.c 六条路径与 x86-64 Clang 对照通过，两代自举产物各 816,912 字节且完全相同。第二代编译器成功重建并运行 XD Pascal 和 C--。
+
+## 1302. 原版 KTCC 库入口核对
+
+用[原版 DEF 探针](../tests/stage2-desktop/check-ktcc-sdk-exports.py)发现只指定 -lc 时仍缺少 20 个控制台符号。[SDK 生成器](../tools/gen-ktcc.py)现在把已有 C 版 console.o 作为 libc.a 的独立成员，需要时才提取。-lc 配合按需提供的运行库单元可解析原版 libc.def 的 175 个不同名称，原有 -lconsole -lm -lc 组合和 C 运行库行为测试也通过。
+
+| 原版定义文件 | 客机解析的不同名称数 |
+| --- | ---: |
+| box_lib.def | 95 |
+| console.def | 20 |
+| dialog.def | 8 |
+| http.def | 10 |
+| img.def | 18 |
+| ini.def | 10 |
+| libc.def | 175 |
+| msgbox.def | 3 |
+| network.def | 4 |
+| rasterworks.def | 4 |
+
+10 个程序分别在 QEMU 里编译和启动，347 个按库统计的引用均取得非空地址。同一名称在不同库中分别计数。没有逐函数验证所有参数和返回语义。mbedtls.def 的 748 个名称尚未接入。路径清单另核对了 26 个 develop 类固定安装目标，全部有文件。原版两个 BIOS 引导文件 MTLDR 与 MTLD_F32 仍未匹配。
+
+## 1303. NEC8 模拟与 DP 播放电源恢复
+
+[HDA 电源处理](../kernel/drivers/audio/hda-power.inc)在写入前记录功能组和路径部件原有的 D1 至 D3 请求。已请求 D0 时等待实际到达 D0。模拟路径配置失败时，先还原插针、放大器、选源和 DAC，再逆序恢复电源。DP 有独立的记录，配置失败、换链路、拔线或关闭时在原编解码器上恢复。详见[电源恢复顺序与边界](NEC8-AUDIO.md#播放电源回滚)。
+
+[17 个模拟电源用例](../tests/stage2-desktop/hda-power-model.inc)覆盖共享节点、应答丢失、忽略还原、跳过不可用功能组和插孔重试。Coffee Lake 4K 模型通过 DP 插拔、独立播放、镜像、回退、功放读回和恢复检查。PCI、ICH6 与 ICH9 播放、HDA 和 AC’97 录音回归通过。恢复操作核对的是电源请求值。实际降电完成时间、硬件持续拒绝写入时的最终状态以及 NEC8 实际板级音频仍需实机验证。
+
+## 1304. 成品盘与 USB 回归
+
+标准盘和 NEC8 诊断盘各 101 MiB，桌面内存盘 69 MiB。两份镜像的分区、引导文件、内核、文件清单及 SHA-256 校验均通过。清单展开为 1,743 个文件，含 50 个原生库路径、835 个静态导入、944 个原生程序路径和 497 份程序文件。标准内核与声卡专项内核相同。提取桌面内存盘中的 KTCC、ar、objcopy、strip、libc.a、libtcc.a、libtcc1.a 后，逐字节核对各专项产物。用提取的 SDK 重跑 347 项地址解析，全部通过。
+
+| 本轮镜像 | SHA-256 |
+| --- | --- |
+| 标准盘 | `14758664f9b9dcccfa31dc342cd8088e36915b74249d8a727418cd68216634e1` |
+| NEC8 诊断盘 | `1fc4de7047e73ae69fa477aa80bdd6ddb8b08541842b3c31fd310cd78428d17c` |
+
+标准盘验证多窗口操作、文件浏览、Pascal 的 INI 和矩阵、动态计数器重载及 libtcc 示例。诊断盘在四核 QEMU 上启动 3840×2160 GOP，报告 USB 键鼠、HDA codec 和模拟插针。另用标准内核执行 [xHCI 测试](../tests/stage2-desktop/check-xhci.py)中的 USB 2/3 描述符和 exercise_hid 用例。关闭 i8042 后，鼠标能打开 Tinypad，键盘连续输入跨过事件环边界。拔出鼠标后键盘能操作指针。更换鼠标和热插入下挂鼠标的集线器后，设备重新绑定。这些结果未覆盖实机各个接口的接线和供电。
+
+## 1305. 原版 KTCC 的最后一份库定义
+
+[生成器](../tools/gen-ktcc-mbedtls.py)读取 32 位源码树中的 kos_mbedtls 2.16.6 和 Tupfile.lua，用 KTCC 编译 79 个 C 文件，使用 tiny_libmaker 生成 1,449,060 字节的静态库。fasm2 从生成文件组装归档和两个原生程序。安装内容包含对应 C 源码、配置头和 GPL 许可。库和客户端使用相同的 32 位 MPI 字长配置。VIA PadLock 查询报告无硬件支持，直接调用走原库的便携 AES 路径。
+
+[导出检查](../tests/stage2-desktop/check-ktcc-sdk-exports.py)已覆盖原版 11 份定义，按库统计 1,095 个引用。其中 mbedtls.def 新增 748 个。每份定义在客机里单独编译、链接和启动，所有引用都解析到非空地址。这项检查只统计符号，可调用行为另有抽样测试。仍需逐个核对原版函数语义。旧版库用于移植兼容性测试，未评估生产网络安全性。
+
+## 1306. 内核随机数接口及原版 C 程序
+
+[进程服务 91](../kernel/app/random.inc)检查长度及目标区间，检查 CPUID 标志后按字读取 RDRAND。每次最多 256 字节，先在内核栈收齐样本，返回前清除暂存区。CPU 缺少该指令时返回 -6，重试耗尽时返回 -7。指令的成功标志和重试依据 [Intel DRNG 指南](https://cdrdv2-public.intel.com/864722/drng-software-implementation-guide.pdf#page=21)。[库绑定](../user/ktcc/mbedtls/library/kolibri.c)保留原版七个四字节观察接口，默认只登记硬件回调。
+
+[原版 gen_entropy.c](../user/ktcc/mbedtls/gen_entropy.c)在客机写出 48 KiB 文件。[TLS 示例](../user/ktcc/mbedtls/tlsloop.c)使用每次运行新生成的共享密钥，完成内存中的 TLS 1.2 握手、双向消息和关闭通知。关闭 RDRAND 时两个程序均报错退出。独立测试通过原库 AES、SHA-256、Base64 自测和内置 PEM 证书链解析。隔离有线网卡验证了套接字的 DNS、收发、EOF 和清理，不需要无线网卡。
+
+## 1307. C 版归档和调试工具
+
+[ar](../user/ar/)支持 BSD 和 Darwin 归档读写、重建索引及 MRI 跨格式合并。保留 32 位和 64 位索引及排序标志。18 个损坏归档和 47 个异常 COFF 输入保持原文件不变。自然对齐的 BSD 成员有时无法与 Darwin 填充区分。大端 BSD 索引和 Mach-O 符号索引尚未支持。
+
+[objcopy 和 strip](../user/objcopy/)处理 Clang x86-64 可重定位对象，保留 .eh_frame 和 GOTPCRELX 重定位，更新 .llvm_addrsig 索引。支持 --only-keep-debug 和 --add-gnu-debuglink。KTCC 忽略不装入内存的 .gnu_debuglink 元数据。四组 QEMU 用例通过 143 条命令，LLVM 18 交叉检查调试信息和归档。尚未支持 ELF 节组和已链接程序的调试信息拆分。
+
+KTCC 客机连续自举两次，生成相同的编译器，随后重建 XD Pascal 和 C-- 并运行示例。tcctest.c 的普通配置 622 行和 GCC_MAJOR=4 配置 644 行输出均与 x86-64 Clang 对照一致。
+
+## 1308. NEC8 的 DP 音频
+
+[数字音频驱动](../kernel/drivers/audio/hda-dp-route.inc)在改动前记录转换器、插针、连接选源、流、格式、通道槽和信息帧。失败、拔线和 F7 关闭时尝试恢复。25 组故障注入及 HDA PCI、模拟插孔、录放音和 PlayNote 回归通过。[验证记录](NEC8-AUDIO.md)说明了测试时序限制。Coffee Lake 模型运行在桌面定时器启动前，只检查是否请求了 1 ms 延时。实际时序、显示器出声、不同主板接线和设备持续失联后的行为仍待真机验证。
+
+## 1309. 成品盘、USB 与剩余范围
+
+fasm2 标准盘和 NEC8 诊断盘各 107 MiB，桌面内存盘 75 MiB。两份成品盘均通过 SHA-256、分区、引导文件、内核和文件清单检查。展开后各有 1,906 个清单文件、50 个原生库路径、835 项静态导入、946 个程序路径和 499 份不同程序。36 个快捷方式均有安装目标。原版固定安装路径匹配 241/243，未匹配的两项是 MTLDR 和 MTLD_F32。路径统计不能衡量功能完成率。
+
+| 镜像 | SHA-256 |
+| --- | --- |
+| 标准盘 | `92671dadf64b1fe1e0449f729683348be3e6ee28a1defd4e5a3ea11e3001673f` |
+| NEC8 诊断盘 | `d0c2e3a59326b3be31f2e7b7f6783d1e1504a8332d9201b33b7656ea38d35036` |
+
+标准盘通过 TLS 示例运行和重编译、动态模块、libtcc、Pascal、文件浏览与多窗口交互。修正桌面测试启动时机，等待 Docky 临时窗口及其任务按钮消失后才记录空闲画面，随后检查 140 次按键事件。诊断盘在四核 QEMU 上报告 3840×2160 GOP、USB 键鼠、HDA codec 和模拟插针。
+
+两版内核均通过标准 VGA 下的 USB 2/3 枚举、键鼠输入、替换鼠标和热插集线器。标准内核另测双控制器及首个控制器命令失败后由第二个控制器提供输入。本轮在这几项之后停止扩展故障注入，未跑完整 xHCI 套件。NEC8 物理端口、DP 画面和声音仍需实机验证。当前机器没有无线网卡，Wi-Fi 暂不在验收范围。
+
+## 1310. 归档、节组和 KTCC 链接
+
+- [C 版 ar](../user/ar/)接入 GNU thin 归档的创建、更新、重建索引、全路径选择与 MRI 实体化。[KTCC 链接器](../user/ktcc/object.c)使用归档所在目录解析相对引用，按需加载外部对象和普通归档中的嵌套成员。已测试从 LLVM 18 到客机及反方向的互操作。格式依据 [GNU ar 说明](https://sourceware.org/binutils/docs/binutils/ar.html)。当前 ar 引用路径最多 255 字节，外部成员快照和名称共用略低于 4 MiB 的工作区。
+- [objcopy 和 strip](../user/objcopy/)支持 ELF64 普通节组、COMDAT、分组重定位和初始化数组，更新成员索引、组签名和 SHF_GROUP。用两版 Clang 生成的输入分别通过 41 条客机命令，另通过 104 条既有回归。
+- KTCC 按 [ELF 节组规则](https://gabi.xinuos.com/elf/03-sheader.html#section-groups)以签名选择首个 COMDAT，保留普通组和部分链接结果中的分组关系。删除重复函数时也移除 Clang 对应的帧描述项。客机验证了直接链接、交换输入顺序、归档选择、嵌套引用、丢弃组的独有依赖、损坏输入保护和再次链接。
+- 追加 R_X86_64_PC64 及 Clang 覆盖率节支持。无需删掉分析数据即可链接测试对象。客机保留了三处 PC64 重定位并执行了带加数的地址核对。这里验证对象文件互操作，未移植 C++ 前端或运行库，也未提供覆盖率报告工具。帧信息清理限本轮已验证的 x86-64 常规 .eh_frame 记录。
+
+## 1311. NEC8 录音通路恢复
+
+[录音实现](NEC8-AUDIO.md)在测量休眠插孔之前临时唤醒，测量后恢复原电源请求。绑定前检查播放是否占用路径中的任何节点。[ADC 与 DAC 共用的转换器代码](../kernel/drivers/audio/hda-converter.inc)保存原流标签、起始通道和 16 位格式。录音停止、进程退出及连接失败时，先恢复模拟控制和转换器，再逆序恢复电源请求。
+
+EFI 故障模型、QEMU 录放音与插孔切换、ICH6 和 ICH9 立体声播放、Coffee Lake DP 模型均通过。QEMU 录音输入为静音，实际麦克风电平、偏压、串音和物理电源状态仍需 NEC8 真机验证。
+
+## 1312. 并行构建及镜像
+
+独立应用的 fasm2 构建默认按四个一组并行，失败时等待同组进程退出并停止打包。可用 K64_APP_JOBS 设为 1 至 16。本轮整盘构建后又增量重建了共享 KTCC 核心的 TCC、C--、XD Pascal 和 libtcc.a，按最新程序重新生成 KPM 目录、75 MiB 桌面内存盘和两份 107 MiB 镜像。两盘均通过 1,906 个清单文件、引导分区、内核和 SHA-256 校验。诊断盘在四核 QEMU 下通过 4K GOP、USB 键鼠、HDA codec 和模拟插针报告检查。
+
+| 镜像 | SHA-256 |
+| --- | --- |
+| 标准盘 | `a7455b63c5a4b481992085a8ba635419d3551d4ef4a6e7f1d67f0c19e5479239` |
+| NEC8 诊断盘 | `442536c2b073919f52e31df1903406cdaaf9c50e393b1ef9193f413d20a78b47` |
+
+最终版本的[联动测试](../tests/stage2-desktop/check-ktcc-groups.py)在一次 QEMU 启动中执行 47 条命令，全部通过。客机从安装的 C 源码生成 828,016 字节的 KTCC，再次自举得到逐字节相同的程序。重建的 XD Pascal 和 C-- 分别编译并运行原版 Hello 和 Base64 示例。tcctest.c 的 622 行和 644 行配置与 x86-64 Clang 输出一致。更新软件包目录后的标准成品盘通过动态计数器重载及 libtcc 示例。
+
+## 1313. NEC8 的 DP 音频与插孔切换
+
+[桌面循环](../kernel/desktop/desktop.inc)在外接 DP 链路锁定后启动[显示音频探测](../kernel/drivers/audio/hda-dp.inc)。支持 48 kHz、16 位立体声的显示器可与模拟 HDA 共用播放流。没有可用模拟路由时使用独立数字输出。手动关闭后重新插线仍保持关闭。诊断盘的 HWPROBE 显示启动时的路由状态。
+
+在 [VMODE](../user/vmode/vmode.c) 中按 F7 开关数字输出。按 F8 或点试听按钮可依次检查左、右声道，播放期间再次操作可取消。程序等待输出就绪，保留系统音量和静音状态，避免抢占已有播放者。模拟插孔切换增加两次一致采样确认，测量忙时按 25 ms 间隔复读，丢失通知时每秒复查。
+
+[Coffee Lake 模型](../tests/stage2-desktop/check-intel-cfl.py)通过自动镜像、双输出标签、纯数字首帧、EDID、断线与重训检查。界面测试使用模拟的就绪状态，通过 USB 键盘触发随盘 VMODE，QEMU HDA 录音测得 750 Hz，左声道先于右声道。另通过 17 个 C 事件循环用例、插孔故障模型、三种 HDA 录放配置和 ICH6、ICH9 播放检查。显示器实际发声、NEC8 插孔和不同机型接线仍待[实机听测](NEC8.md#dp-独立播放与镜像)。
+
+## 1314. KTCC 启动对象和 C 库
+
+- 通过 fasm2 生成 [CRT0.O 和 TINY.O](../user/ktcc/fasm/)，采用 64 位入口和可写的路径、参数缓冲区。将调用 main 的适配器拆到 libc.a 的独立成员 crtmain.o。自定义入口可按需使用 C 库。客机覆盖 30 项编译、链接和执行检查，另通过编译选项与错误诊断测试。
+- [Cryptal](../user/ktcc/cryptal/)保留原版 10 个 C 编译单元，修正部分头文件声明。客机用 tiny_libmaker 重建 80,598 字节的静态库，逐字节比对并运行两次功能自检。另验证 Mbed TLS 在启用和禁用 RDRAND 时的行为。
+- 客机从随盘源码编译 829,936 字节的 TinyCC，第二次自举结果逐字节一致。自举编译器成功生成 XD Pascal 和 C--，分别编译、运行原版 Hello 和 Base64 示例。
+
+## 1315. 镜像验收
+
+两份 107 MiB 镜像均通过校验，展开清单后各有 1,931 个文件，包含 499 个应用程序文件。此数目不代表原版功能覆盖率。标准盘另通过桌面交互、动态模块及 libtcc 检查，诊断盘在四核 QEMU 上通过 3840×2160 GOP、USB 键鼠及模拟音频引脚报告检查。
+
+| 镜像 | SHA-256 |
+| --- | --- |
+| 标准盘 | `49642e7f61b67be23c328d96f0c556a2be466d0e9f2fb6bc2f7b9d4749356c62` |
+| NEC8 诊断盘 | `2797fc617a49d6c9af1212921bd9b9da2856f93904ac7cd696fd346ea23d4578` |
+
+## 1316. 原版功能与 64 位收益的验收标准
+
+功能按原版操作、输入输出和错误行为验收。保留 C 应用的 C 实现，汇编部分使用 fasm2。容量和内部布局按 64 位系统需要调整。每次扩展都记录原有限制、实测范围、回退路径和仍然存在的限制。
+
+- 内存以物理页读回、应用可用容量、释放后的计数和跨进程隔离为准。内核保留设备所需的低地址页，按控制器的 DMA 寻址能力选择缓冲区。
+- 文件与块设备用跨 4 GiB 边界的定位、读写和截断验证 64 位偏移，保留磁盘格式原有字段宽度。
+- 编译器优先验证在系统内编译、链接、执行和自举。多核、4K 合成及编译速度采用同机、同输入、同配置的前后对照，单独记录耗时、吞吐量和内存开销。容量增加不能直接推算加速比。
+
+## 1317. 高地址物理页与 1 GiB 应用堆
+
+原先物理分配器只管理低 4 GiB。新增[高地址页池](../kernel/mm/highmem.inc)，在创建任务前读取 UEFI 内存图，跳过保留区和 GOP 帧缓冲。每个有合格页的 64 MiB 区段使用一页位图。内核私有的可写、不可执行映射在对齐的完整区段使用 2 MiB 大页，边界使用 4 KiB 页。当前映射窗口的物理地址上界是 512 GiB，实测客机最大为 8193 MiB。
+
+应用堆、工作区、私有分配块和线程栈优先使用高地址页，分配时清零，耗尽时回退到低地址池。启动、页表和现有设备缓冲仍使用低地址池。SYSTEM_MEMORY 和 SYSTEM_RAM_INFO 汇总两池，SYSTEM_HIGH_MEMORY（221）用 RAX、RDX 返回高地址池总字节数和空闲字节数。
+
+SYSTEM_HEAP_RESIZE 保留堆起点，单进程连续虚拟堆上限由 64 MiB 增至 1 GiB，按需建立页表。各语言运行库的分配器仍有各自的限制。[实测](../tests/stage2-desktop/check-highmem.py)在 8193 MiB 客机上管理 8,556,724,224 字节，其中 6145 MiB 位于 4 GiB 及以上。完整堆测试期间高地址池空闲量由 6145 MiB 降至 5121 MiB，释放后恢复至 6145 MiB。另通过 192 MiB 低内存回退、四核原生程序、共享库隔离和大文件复制测试。
+
+## 1318. Oberon-07 自举与 DP 音频
+
+[Akron Oberon-07](../user/ob07/README.md)沿用原版指定的 07f0da0 源码，增加 kos64exe 输出。镜像包含编译器、源码、运行库和示例。客机用随盘源码连续生成两代编译器，两份 317,792 字节的程序均与种子逐字节一致。独立程序可在 TERM 中运行。原 i386 系统库仍需逐项移植。
+
+Coffee Lake 单流 DP 输出在音频使能回读成功后采样显示帧号，避免读取 EDID 期间的跨帧被误计为音频同步完成。通过模型的帧号回绕和左右声道播放检查，仍需在 NEC 主机上确认显示器实际发声。
+
+## 1319. 镜像验收
+
+两份镜像各 109 MiB，展开后各有 2,060 个文件、500 个程序文件和 50 个原生库路径。标准盘通过 KTCC 动态模块编译、卸载与重载。四核 8192 MiB QEMU 的诊断盘画面显示 8082 MiB，另核对了 3840×2160 GOP、USB 键鼠和 HDA 引脚报告。
+
+| 镜像 | SHA-256 |
+| --- | --- |
+| 标准盘 | `a016cfbcee6fe9e0aadc5cf217e967cd3ec93713c6db336f944712d185666176` |
+| NEC8 诊断盘 | `cd7a6595f3cbb80125a5068d82675762ab661592094df519b77e27d22ced6919` |
+
+## 1320. 原生 C 的大块分配
+
+C 的 malloc、realloc 和 free 走独立的私有块分配器。原先每个进程有 34 MiB 虚拟区，块头用 16 位页数。现在保留原起点，扩至 8 GiB，块头记录 32 位页数，地址、字节数和偏移使用 64 位。每个任务按需分配[索引页](../kernel/app/block-index.inc)，一个索引页覆盖 2 MiB 虚拟空间，最后一个块头和保留页移除后回收索引页。线程栈检查、跨页文件读写、稀疏搬移和进程退出均使用这套索引。回收地址空间前检查所有私有 PDPT 表项。
+
+- 普通 malloc 立即分配物理页。新接口 PROCESS_BLOCK_RESERVE（92）只为保留区建立索引，首次读写或作为系统调用缓冲区时按页分配并清零。若届时内存不足，访问仍可能触发异常。8 GiB 是每进程虚拟容量，物理可用量仍受设备、系统和其他进程占用影响。
+- [客机 C 用例](../tests/stage2-desktop/ktcc-memory64.c)连续运行两次，覆盖 4 GiB 加 12 KiB 的稀疏区，在 4 GiB 以上偏移释放物理页、读回零值、跨边界读取文件、操作第二块分配和进程退出回收。另实际将 260 MiB 加 1 字节的普通分配扩大至 272 MiB。
+- 全文件加载遇到 KPCK 时，压缩输入和解压输出分别限制在 256 MiB，避免根据文件头内的异常长度直接申请数 GiB 内存。四核原生回归包含声明解压长度为 0xffffffff 的损坏样本。
+
+## 1321. KTCC、tiny_impdef 和二进制工具
+
+KTCC 对大于 32 KiB 的含头分配改用独立页块，扩容使用内核 realloc。预处理输出按倍数扩容。可重定位目标文件上限从 4 MiB 减 32 字节提高至 64 MiB。客机实际生成并部分链接了含 9 MiB 数据的 ELF64 目标文件，宿主检查两份数据段的全部内容。最终 K64APP01 装载器的代码和可写区仍有独立限制。客机自举两次得到相同的 830,448 字节编译器。
+
+[原版 tiny_impdef 的 C 移植](../user/ktcc/tiny_impdef.c)随盘提供源码和 IMPDEF.BIN。22 条客机命令覆盖 PE32、PE32+、K64LIB02/03、损坏输入与生成 .def 后重新链接。原版 libpng16.dll 提取 241 个命名导出。objcopy 和 strip 增加通配符和排除模式，objcopy 支持七类列表文件，31 条客机命令覆盖 ELF64、AMD64 COFF 与混合归档。
+
+## 1322. 音频及发行盘
+
+Intel 显示音频在功能组上电前设置厂商控制位，并在进入 D0 后复查。SST 在有多个设备条目的引脚上选择条目 0，结束后恢复原选择。模拟声卡解除静音后回读左右增益和静音状态。通过 Coffee Lake 寄存器模型、4K 界面、QEMU HDA 左右声道 750 Hz 播放及插孔模型。真实 NEC 主机和 DP 显示器仍待听测。
+
+两份 109 MiB 发行盘通过布局与内容检查，各包含 2,063 个文件、501 个程序文件和 50 个原生库路径。程序文件数包含工具入口，不能据此计算原版覆盖率。
+
+| 镜像 | SHA-256 |
+| --- | --- |
+| 标准盘 | `8b54c914f4a24cc0f7104d4308711d650f7059482ba835694022de18f8369e19` |
+| NEC8 诊断盘 | `958a4f5aae6bbd6db84376a3c2c37ab34ced174405a36237b9190fa1e53ec06d` |
+
+## 1323. KTCC 大程序与内核装载
+
+KTCC 对超出旧格式容量的程序自动选择 48 字节的 K64APP01 头，保留原有小程序布局。扩展格式允许最大 64 MiB 的文件和 256 MiB 的可写全局区，后者包含 BSS。程序从虚拟地址 `0x400000000` 映射，初始化数据只读且不可执行。内核处理导入后，将初值复制到 `0x408000000` 起的可写、不可执行区域。固定 `-Ttext` 仍受旧布局限制。装载器按需增加页帧索引，异常退出只撤销实际建立的映射。
+
+客机两次运行带 9 MiB 初始化数据和 12 MiB BSS 的 C 程序，核对高偏移量导入、线程和文件读写。5 MiB 代码段的普通文件和 KPCK 压缩文件都能从尾部入口返回 42。另测了纯 BSS 扩容、写代码页、在数据页执行和错误头回滚。容量上限来自格式检查，尚未在客机中装载达到两个上限的程序。
+
+## 1324. FAT32 顺序读和 C 工具链
+
+FAT32 的每个文件描述符记录上次成功读到的簇。定位成功时清除记录，读失败时保留旧位置和簇号。装载器合并连续的页，单次最多读取 1 MiB。同机串行启动 QEMU，分别在启用簇记录前后读取 4,194,427 字节，每次读取后逐字节检查。三次客机 TSC 计数的中位数从 2,479,603,000 降至 469,955,000，耗时指标降低约 81%。这组数据仅反映该模拟环境中的顺序读。
+
+C 版 `ar`、`objcopy` 和 `strip` 支持最大 64 MiB 的输入归档。`ar` 支持嵌套参数文件，实测归档、重建索引、解包并链接 9,699,992 字节的 ELF64 目标文件。`objcopy` 和 `strip` 在 128 MiB 客机中处理超过 9 MiB 的文件和归档，分离的 DWARF 通过 LLVM 校验。客机从随盘 C 源码自举得到的两份 KTCC 均为 831,792 字节，逐字节相同。
+
+## 1325. NEC8 显示音频与本轮镜像
+
+Coffee Lake 的 DP 音频路径为 162、270 和 540 MHz 链路设置 48 kHz 时钟参数，并在写入后回读。寄存器模型和 QEMU HDA 声道测试通过。诊断盘在 8 GiB、四核 QEMU 中启动，检查 4K GOP、USB 键鼠、HDA 编解码器与模拟引脚报告。NEC8 真机 DP 出声、持续播放和热插拔恢复仍待验证，详见[音频记录](NEC8-AUDIO.md)。
+
+| 镜像 | SHA-256 |
+| --- | --- |
+| 标准盘 | `83776e35ea9b8c44c79c8e7874934fc5b05439e32dc6976fe1240ebb4346b9f2` |
+| NEC8 诊断盘 | `646e78cfc689c95b42e4e33fed6a0b6b3f701df49f3e4948cce00ebaa6c6311d` |
+
+## 1326. 普通程序和进程间缓冲区使用高端物理内存
+
+此前每个程序最前面的 1024 个页帧槽只从低端分配，包括普通程序的整个代码区和固定数据区。现在装载器、共享库缓存、共享页、共享区、双重映射的环形缓冲区优先使用 4 GiB 以上的物理页。剪贴板、管道、本地套接字和 futex 对象通过内核专用映射访问这些页。物理地址用于安装页表，内核指针用于读写，两者分别保存。页表和有低地址限制的设备仍能使用低端分配器。
+
+权限检查按虚拟区域执行，两个物理内存池均检查页帧归属。四核客机中，宿主遍历两个进程的页表，确认普通代码、固定数据、用户栈、同步共享页、共享库只读代码、库私有数据与重定位代码使用了 4 GiB 以上的物理页。只读库页和同步页在两进程间共享，私有数据和内容不同的重定位页各自独立。
+
+| QEMU 内存配置 | 实际检查 |
+| --- | --- |
+| 8193 MiB | 1 GiB 堆全部写入，释放后高端空闲字节数从 5,367,656,448 恢复至 6,441,398,272 |
+| 5121 MiB | 96 MiB 堆、两个进程的页表和库卸载，另测跨 4 GiB 稀疏区及 272 MiB 实际分配 |
+| 1088 MiB，其中 64 MiB 位于高端 | 96 MiB 堆用完高端空闲页后继续使用低端页，释放后恢复 65,007,616 字节高端空闲空间 |
+| 192 MiB | 全部使用低端内存，通过相同缓冲区操作、堆测试和双进程库共享检查 |
+
+以上用例覆盖了分配和回收路径。内存总量仍取决于固件可用内存图、CPU 物理地址位宽和内核 39 位高端物理窗口。连续堆、独立内存块、应用镜像和共享区另有各自的容量限制。
+
+## 1327. C 版 Clink 与 Obj2Def
+
+[Clink](../user/clink/README.md) 支持混合链接普通 AMD64 COFF 和 BigObj v2，保留本地符号的输入来源并重写节关联和辅助符号索引。为保留分步链接能力，默认允许未解析引用，使用 `--no-undefined` 可严格检查。客机验证超过 9 MiB 的输入、65,538 条符号记录和 65,537 个输出节，LLVM 可读取两种输出。
+
+[Obj2Def](../user/obj2def/README.md) 从原版 `iconv`、`kmenu`、`pixlib`、`string` 压缩对象中读取 i386 导出表，也支持 x86-64 ELF 与 COFF。通过 `--library` 可将导出表对应到随盘原生库。KTCC 已用生成的定义链接并执行客户端。32 位库仅提取元数据，实际运行依赖兼容的原生库。两项工具均保留 C 源码，使用 fasm2 生成最终程序。64 MiB 容量上限尚未在客机中跑满。
+
+## 1328. DisplayID 与发行镜像
+
+Coffee Lake DP 新增识别 DisplayID 1.x 和 2.x 中的 CTA 音频块，按单条描述核对 48 kHz 双声道 16 位 LPCM。新增模拟用例覆盖跨段读取、内部校验失败、错误块长和拔插恢复。真实 NEC 主机、显示器和线缆仍需实测。当前显示音频路径面向 SST，详见[驱动记录](NEC8-AUDIO.md)。
+
+| 镜像 | SHA-256 |
+| --- | --- |
+| 标准盘 | `24164d24bab7566603759a99ba840ceb4e143bf6b41f3ca7ad4443d9fb5e71ca` |
+| NEC8 诊断盘 | `42537eecac385e7fa7d098ee188adc34d618df49fcc073cd4ede7478f0e6a7af` |

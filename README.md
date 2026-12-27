@@ -24,6 +24,8 @@ volume last until reboot.
 
 [Install directly on a mounted FAT32 EFI partition](docs/UEFI-INSTALL.md)
 
+The desktop uses USB HID keyboards and mice. See the [NEC small PC guide](docs/NEC8.md) for USB diagnostics and 4K DisplayPort checks.
+
 ## Desktop features
 
 - The desktop follows the original English layout with the Home wallpaper, shortcut grid, bottom taskbar and grouped Menu.
