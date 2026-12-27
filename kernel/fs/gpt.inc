@@ -27,6 +27,12 @@ fs_gpt_scan:
         fs_enter
         mov     r12, rdx
         mov     r13, r8
+        call    fs_partition_scale
+        mov     r15,rax
+        mov     rax,rcx
+        xor     edx,edx
+        div     r15
+        mov     rcx,rax
         lea     r14, [rcx - 1]          ; Backup header LBA
         cmp     rcx, 6
         jb      .invalid
@@ -64,6 +70,8 @@ fs_gpt_scan:
         mov     rdx, [rsi + 40]
         sub     rdx, rcx
         inc     rdx
+        imul    rcx,r15
+        imul    rdx,r15
         mov     r8, r12
         call    r13
         test    eax, eax
@@ -84,7 +92,9 @@ fs_gpt_scan:
 ; Preserve callback state. Leave the validated entry array in scratch.
 fs_gpt_load:
         fs_enter
+        mov     [rsp+32],r15          ; sectors per native LBA
         mov     rcx, rbp
+        imul    rcx,r15
         lea     rsi, [fs_gpt_header]
         mov     rdx, rsi
         mov     r8d, 1
@@ -140,8 +150,12 @@ fs_gpt_load:
         jb      .bad
         lea     r8, [rbx + FS_SECTOR_SIZE - 1]
         shr     r8, 9
-        mov     rax, rcx
-        add     rax, r8                ; Exclusive table end
+        mov     rax,r8
+        add     rax,[rsp+32]
+        dec     rax
+        xor     edx,edx
+        div     qword [rsp+32]
+        add     rax,rcx                ; Exclusive table end in native LBAs
         jc      .bad
         cmp     rbp, 1
         jne     .backup
@@ -154,6 +168,7 @@ fs_gpt_load:
         cmp     rax, r14
         ja      .bad
 .read:
+        imul    rcx,[rsp+32]
         lea     rdx, [fs_gpt_entries]
         call    r12
         test    eax, eax

@@ -70,6 +70,10 @@ BLK_BOOTINFO_INITRAMFS_SIZE    = 136
 BLK_BOOTINFO_INITRAMFS_TAIL_ADDR = 152
 BLK_RAMDISK_SPLIT_BYTES = 36 * 1024 * 1024
 BLK_RAMDISK_CHUNK_BYTES = 4 * 1024 * 1024
+; Image size selects the tail layout without changing BootInfo v1.
+; All previously valid split disks keep their 4 MiB boundaries.
+BLK_RAMDISK_SMALL_LIMIT = 64 * 1024 * 1024
+BLK_RAMDISK_LARGE_CHUNK = 8 * 1024 * 1024
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; PCI configuration space access, the frozen CF8/CFC mechanism

@@ -55,6 +55,7 @@ include '../drivers/block/ata-pio-state.inc'
 include '../drivers/block/ata-dma-state.inc'
 include '../drivers/block/ahci-state.inc'
 include '../drivers/block/sdhci-state.inc'
+include '../drivers/block/nvme-state.inc'
 blk_write_backend:      dq 0
 blk_ramdisk_base:       dq 0
 blk_ramdisk_tail:       dq 7 dup 0    ; unused BootInfo chunk addresses stay zero

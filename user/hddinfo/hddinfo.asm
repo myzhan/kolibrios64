@@ -61,6 +61,8 @@ live_id     rb 1
 live_smart  rb 1
 smart_action rd 1
 health      rd 1
+nvme_ok     rb 1
+nvme_log    rb NVME_HEALTH_BYTES
 end virtual
 
 start:
@@ -420,6 +422,7 @@ start:
         ud2
 
 read_disk:
+        mov     byte [nvme_ok],0
         mov     dword [health],-1
         cmp     byte [live_id],0
         je      .smart_state
@@ -444,6 +447,17 @@ read_disk:
         lea     rdi, [serial]
         mov     ecx, DISK_SERIAL_BYTES
         call    copy_bounded_text
+        cmp     dword [disk+DISK_TRANSPORT],DISK_TRANSPORT_NVME
+        jne     .ata
+        mov     edi,SYSTEM_NVME_HEALTH
+        lea     rsi,[nvme_log]
+        mov     edx,[disk_index]
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    eax,eax
+        sete    [nvme_ok]
+        ret
+.ata:
         mov     esi,ATA_DIAG_IDENTIFY
         lea     r10,[identify]
         call    ata_diag
@@ -737,6 +751,9 @@ draw_live:
         cmovnz  rax, rdx
         cmp     dword [disk + DISK_TRANSPORT], DISK_TRANSPORT_SDHCI
         cmove   rcx, rax
+        lea     rax,[transport_nvme]
+        cmp     dword [disk + DISK_TRANSPORT],DISK_TRANSPORT_NVME
+        cmove   rcx,rax
         mov     edi, 232
         mov     esi, 70
         mov     edx, INK
@@ -897,7 +914,16 @@ decimal_at:
         canvas_text 232, r14d, INK, number
         ret
 
+include 'nvme.inc'
+
 draw_smart:
+        cmp     byte [have_smart],0
+        jne     .ata
+        cmp     byte [disk_ok],0
+        je      .ata
+        cmp     dword [disk+DISK_TRANSPORT],DISK_TRANSPORT_NVME
+        je      draw_nvme_health
+.ata:
         mov     eax,[health]
         cmp     eax,ATA_HEALTH_DISABLED
         ja      .data
@@ -1006,6 +1032,7 @@ transport_ide_optical db 'PCI IDE (ATAPI)', 0
 transport_ramdisk  db 'Firmware RAM disk (volatile)', 0
 transport_usb      db 'USB Mass Storage (BOT)', 0
 transport_sd       db 'SD card (SDHCI PIO)', 0
+transport_nvme     db 'PCI Express NVMe', 0
 transport_sd_adma  db 'SD card (SDHCI ADMA2)', 0
 serial_label       db 'Serial number', 0
 sectors_label      db 'Capacity (512 B sectors)', 0

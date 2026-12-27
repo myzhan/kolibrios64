@@ -13,6 +13,13 @@ fs_mbr_scan:
         mov     rbp, rcx
         mov     r12, rdx
         mov     r13, r8
+        call    fs_partition_scale
+        mov     [rsp+32+FS_MBR_RECORDS*FS_MBR_RECORD_SIZE],rax
+        mov     rcx,rax
+        mov     rax,rbp
+        xor     edx,edx
+        div     rcx
+        mov     rbp,rax
         add     rsi, FS_MBR_TABLE_OFFSET
         lea     rdi, [rsp + 32]
         mov     ecx, FS_MBR_RECORDS * FS_MBR_RECORD_SIZE / 8
@@ -66,6 +73,8 @@ fs_mbr_scan:
         mov     r8, r12
         test    ebx, ebx
         jnz     .logical
+        imul    rcx,[rsp+32+FS_MBR_RECORDS*FS_MBR_RECORD_SIZE]
+        imul    rdx,[rsp+32+FS_MBR_RECORDS*FS_MBR_RECORD_SIZE]
         call    r13
         jmp     .visited
 .logical:
@@ -144,8 +153,11 @@ fs_ebr_scan:
         mov     r14, rcx
         lea     r15, [rcx + rdx]
         mov     ebx, FS_EBR_LIMIT
+        call    fs_partition_scale
+        mov     [rsp+32+FS_SECTOR_SIZE],rax
 .sector:
         mov     rcx, r14
+        imul    rcx,[rsp+32+FS_SECTOR_SIZE]
         lea     rdx, [rsp + 32]
         mov     r8d, 1
         call    r12
@@ -204,6 +216,8 @@ fs_ebr_scan:
         mov     [rsp + 32], r10
         mov     rcx, r8
         mov     rdx, r9
+        imul    rcx,[rsp+32+FS_SECTOR_SIZE]
+        imul    rdx,[rsp+32+FS_SECTOR_SIZE]
         mov     r8, r12
         call    r13
         test    eax, eax

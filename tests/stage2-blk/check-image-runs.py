@@ -148,35 +148,35 @@ def ramdisk_probe(mem, base):
         assert resolve(split+1, 13, ctypes.byref(n)) == head_end+gap+1 and n.value == 13
     # Seven physically reversed allocations with guard bytes. Stream from
     # the end of the head to the second tail, then touch all six tail cuts.
-    chunk = 4 << 20
-    backing = ctypes.create_string_buffer(7 * (chunk + 1024))
-    tails = [ctypes.addressof(backing) + i*(chunk+1024) for i in reversed(range(7))]
-    boot[136//8] = split + 7*chunk
-    boot[152//8:] = tails
-    assert initialize(boot) == 0
-    boot[152//8:] = [0]*7  # The driver must own its copy of the table.
-    stream = ctypes.create_string_buffer(chunk+1024)
-    stream.raw = b'H'*512 + b'X'*chunk + b'Y'*512
-    before = struct.unpack_from('<Q', mem, generation)[0]
-    assert transfer(lba-1, len(stream)//512, stream, 1) == 0
-    assert struct.unpack_from('<Q', mem, generation)[0] == before+1
-    assert ctypes.string_at(head_end-512, 512) == b'H'*512
-    assert ctypes.string_at(tails[0], chunk) == b'X'*chunk
-    assert ctypes.string_at(tails[1], 512) == b'Y'*512
-    for i in range(1,7):
-        cut = split + i*chunk
-        buf.raw = bytes([i])*512 + bytes([i+1])*512 + bytes(1024)
-        assert transfer(cut//512-1, 2, buf, 1) == 0
-        assert ctypes.string_at(tails[i-1]+chunk-512, 512) == buf.raw[:512]
-        assert ctypes.string_at(tails[i], 512) == buf.raw[512:1024]
-        assert ctypes.string_at(tails[i-1]+chunk, 1024) == bytes(1024)
-        assert resolve(cut-5, 20, ctypes.byref(n)) == tails[i-1]+chunk-5 and n.value == 5
-        assert resolve(cut, 15, ctypes.byref(n)) == tails[i] and n.value == 15
-        expected = buf.raw
-        buf.raw = bytes(2048)
-        assert transfer(cut//512-1, 2, buf, 0) == 0
-        assert buf.raw == expected
-    print('PASS RAM disk contiguous and seven-chunk reads, writes, generation and export spans')
+    for chunk in (4 << 20, 8 << 20):
+        backing = ctypes.create_string_buffer(7 * (chunk + 1024))
+        tails = [ctypes.addressof(backing) + i*(chunk+1024) for i in reversed(range(7))]
+        boot[136//8] = split + 7*chunk
+        boot[152//8:] = tails
+        assert initialize(boot) == 0
+        boot[152//8:] = [0]*7  # The driver must own its copy of the table.
+        stream = ctypes.create_string_buffer(chunk+1024)
+        stream.raw = b'H'*512 + b'X'*chunk + b'Y'*512
+        before = struct.unpack_from('<Q', mem, generation)[0]
+        assert transfer(lba-1, len(stream)//512, stream, 1) == 0
+        assert struct.unpack_from('<Q', mem, generation)[0] == before+1
+        assert ctypes.string_at(head_end-512, 512) == b'H'*512
+        assert ctypes.string_at(tails[0], chunk) == b'X'*chunk
+        assert ctypes.string_at(tails[1], 512) == b'Y'*512
+        for i in range(1,7):
+            cut = split + i*chunk
+            buf.raw = bytes([i])*512 + bytes([i+1])*512 + bytes(1024)
+            assert transfer(cut//512-1, 2, buf, 1) == 0
+            assert ctypes.string_at(tails[i-1]+chunk-512, 512) == buf.raw[:512]
+            assert ctypes.string_at(tails[i], 512) == buf.raw[512:1024]
+            assert ctypes.string_at(tails[i-1]+chunk, 1024) == bytes(1024)
+            assert resolve(cut-5, 20, ctypes.byref(n)) == tails[i-1]+chunk-5 and n.value == 5
+            assert resolve(cut, 15, ctypes.byref(n)) == tails[i] and n.value == 15
+            expected = buf.raw
+            buf.raw = bytes(2048)
+            assert transfer(cut//512-1, 2, buf, 0) == 0
+            assert buf.raw == expected
+    print('PASS RAM disk contiguous and 4/8 MiB seven-chunk reads, writes, generation and export spans')
 
 
 def probe(path):

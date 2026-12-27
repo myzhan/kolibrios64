@@ -33,20 +33,31 @@ blk_ramdisk_span:
         jz      .head
         cmp     rcx, BLK_RAMDISK_SPLIT_BYTES
         jb      .head_limit
-        ; The MM validator has checked each required 4 MiB chunk address.
-if BLK_RAMDISK_CHUNK_BYTES <> (1 shl 22)
-        err 'RAM disk tail chunk shift must match BootInfo'
+        ; Select the same tail layout as EFI and MM. R10 limits a
+        ; transfer to the current extent even across nonadjacent pages.
+if BLK_RAMDISK_CHUNK_BYTES <> (1 shl 22) | BLK_RAMDISK_LARGE_CHUNK <> (1 shl 23)
+        err 'RAM disk tail chunk shifts must match BootInfo'
 end if
         mov     eax, ecx
         sub     eax, BLK_RAMDISK_SPLIT_BYTES
         mov     r10d, eax
+        cmp     qword [blk_ramdisk_bytes], BLK_RAMDISK_SMALL_LIMIT
+        ja      .large
         shr     eax, 22
         and     r10d, BLK_RAMDISK_CHUNK_BYTES - 1
+        mov     r11d, BLK_RAMDISK_CHUNK_BYTES
+        jmp     .tail
+.large:
+        shr     eax, 23
+        and     r10d, BLK_RAMDISK_LARGE_CHUNK - 1
+        mov     r11d, BLK_RAMDISK_LARGE_CHUNK
+.tail:
+        sub     r11d, r10d
+        push    r11
         lea     r11, [blk_ramdisk_tail]
         mov     rax, [r11 + rax*8]
         add     rax, r10
-        neg     r10d
-        add     r10d, BLK_RAMDISK_CHUNK_BYTES
+        pop     r10
         cmp     r10, r8
         cmova   r10, r8
         ret

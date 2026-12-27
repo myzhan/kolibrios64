@@ -381,6 +381,11 @@ include 'cpu/smp.inc'
 include 'cpu/smp-user-probe.inc'
 include 'drivers/usb/hosts.inc'
 include 'drivers/i2chid/i2chid.inc'
+
+; Block and network register windows lie immediately below GOP scanout.
+assert NET_MMIO_NOTIFY_VA + MM_PAGE_SIZE <= SDHCI_VA
+assert SDHCI_VA + MM_PAGE_SIZE <= NVME_VA
+assert NVME_VA + BLK_MAX_MEDIA * NVME_VA_STEP <= VIDEO_GOP_VA
 end if
 
 include 'core/contracts.inc'

@@ -13,6 +13,7 @@ FS_DEVICE_SATA = 0x20000
 FS_DEVICE_USB = 0x30000
 FS_DEVICE_VIRTIO = 0x40000
 FS_DEVICE_MMC = 0x50000
+FS_DEVICE_NVME = 0x60000
 
 fs_init:
         fs_enter
@@ -69,12 +70,20 @@ fs_init:
         mov     edx, 1
         call    ata_find
         test    eax, eax
-        jnz     .sdcard
+        jnz     .nvme
         ; An accepted IDE candidate has its own slot, even if the full
         ; filesystem mount rejects its geometry. Advance past the disk.
         call    fs_scan_medium
         call    .next_medium
         jnc     .ide
+        jmp     .first
+.nvme:
+        call    nvme_find
+        test    eax,eax
+        jnz     .sdcard
+        call    fs_scan_medium
+        call    .next_medium
+        jnc     .nvme
         jmp     .first
 .sdcard:
         cmp     r13, sdhci_read
@@ -143,6 +152,58 @@ fs_find_virtio_disk:
 .out:
         add     rsp, FS_SECTOR_SIZE
         fs_leave
+        ret
+
+; Boot discovery probes a whole filesystem or partition without publishing
+; it. Unformatted namespaces must not hide the next usable boot namespace.
+fs_find_nvme_disk:
+        fs_enter
+        sub     rsp,FS_SECTOR_SIZE
+.next:
+        call    nvme_find
+        test    eax,eax
+        jnz     .out
+        xor     ecx,ecx
+        lea     rdx,[rsp+32]
+        mov     r8d,1
+        call    nvme_read
+        test    eax,eax
+        jnz     .discard
+        lea     rdx,[rsp+32]
+        lea     r8,[nvme_read]
+        mov     r9,[blk_capacity]
+        call    fs_ata_candidate
+        test    eax,eax
+        jnz     .found
+.discard:
+        mov     qword [blk_ready],0
+        mov     qword [blk_backend],0
+        mov     qword [blk_write_backend],0
+        jmp     .next
+.found:
+        xor     eax,eax
+.out:
+        add     rsp,FS_SECTOR_SIZE
+        fs_leave
+        ret
+
+; Partition records use native device LBAs, filesystem APIs use 512-byte
+; sectors. R12 is the reader. A file-backed image has its own geometry.
+fs_partition_scale:
+        mov     eax,1
+        cmp     r12,nvme_read
+        je      .nvme
+        cmp     r12,blk_read
+        jne     .done
+        cmp     qword [blk_backend],nvme_read
+        jne     .done
+.nvme:
+        push    rcx
+        imul    ecx,[blk_active_medium],NVME_MEDIA_SIZE
+        mov     ecx,[nvme_media+rcx+nm_shift]
+        shl     eax,cl
+        pop     rcx
+.done:
         ret
 
 ; A device without supported data partitions is not a USB boot volume.
@@ -487,6 +548,22 @@ fs_save_geometry:
         ; medium index, shared by every partition on the same disk.
         cmp     qword [blk_backend],blk_virtio_read
         je      .virtio_name
+        cmp     qword [blk_backend],nvme_read
+        jne     .mmc_name
+        ; As with optical devices, number published NVMe namespaces
+        ; independently of the boot disk and empty removable slots.
+        mov     ecx,FS_DEVICE_NVME
+        xor     edx,edx
+.nvme_index:
+        cmp     edx,[blk_active_medium]
+        jae     .store
+        imul    r8d,edx,BLK_MEDIUM_BYTES
+        inc     edx
+        cmp     qword [blk_media+r8+BLK_MEDIUM_READ],nvme_read
+        jne     .nvme_index
+        inc     ecx
+        jmp     .nvme_index
+.mmc_name:
         cmp     qword [blk_backend],sdhci_read
         jne     .store
         mov     ecx,FS_DEVICE_MMC

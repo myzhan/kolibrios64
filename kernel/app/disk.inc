@@ -42,6 +42,24 @@ app_h_disk_info:
         mov     ecx, DISK_TRANSPORT_AHCI
         cmp     [blk_backend], rdx
         cmove   eax, ecx
+        cmp     qword [blk_backend],nvme_read
+        jne     .sd_type
+        imul    ebx,r14d,NVME_MEDIA_SIZE
+        mov     ecx,[nvme_media+rbx+nm_id]
+        mov     [r13+DISK_NVME_NSID],ecx
+        mov     ecx,[nvme_media+rbx+nm_shift]
+        mov     eax,BLK_SECTOR_SIZE
+        shl     eax,cl
+        mov     [r13+DISK_NVME_LBA_BYTES],eax
+        mov     rbx,[nvme_media+rbx+nm_host]
+        mov     ecx,[rbx+nh_pci]
+        shr     ecx,8
+        and     ecx,0xffff
+        mov     [r13+DISK_BDF],ecx
+        mov     dword [r13+DISK_QUEUE],NVME_DEPTH
+        mov     eax,DISK_TRANSPORT_NVME
+        jmp     .transport
+.sd_type:
         cmp     qword [blk_backend], sdhci_read
         jne     .optical_type
         mov     eax, DISK_TRANSPORT_SDHCI
@@ -131,6 +149,17 @@ app_h_disk_info:
 
 .serial:
         mov     eax, [r13 + DISK_TRANSPORT]
+        cmp     eax,DISK_TRANSPORT_NVME
+        jne     .other_serial
+        imul    ebx,r14d,NVME_MEDIA_SIZE
+        mov     rsi,[nvme_media+rbx+nm_host]
+        add     rsi,nh_serial
+        lea     rdi,[r13+DISK_SERIAL]
+        mov     ecx,DISK_SERIAL_BYTES
+        rep     movsb
+        mov     ecx,DISK_SERIAL_BYTES
+        jmp     .trim
+.other_serial:
         cmp     eax, DISK_TRANSPORT_ATA
         je      .ata_serial
         cmp     eax, DISK_TRANSPORT_AHCI
@@ -499,5 +528,44 @@ app_h_ata_diag:
         mov     ecx,r15d
         call    blk_select_medium
         add     rsp,2*BLK_SECTOR_SIZE
+        app_leave
+        ret
+
+; Return only the fixed-size controller health log. No caller-selected
+; opcode, DMA address or admin command parameters cross this interface.
+app_h_nvme_health:
+        app_enter
+        mov     r14,[rcx+CPU_FRAME_RSI]
+        mov     rbx,[rcx+CPU_FRAME_RDX]
+        mov     eax,APP_ENOTREADY
+        cmp     rbx,BLK_MAX_MEDIA
+        jae     .out
+        cmp     ebx,[blk_active_medium]
+        jne     .saved
+        cmp     qword [blk_backend],nvme_read
+        jne     .out
+        jmp     .validate
+.saved:
+        imul    edx,ebx,BLK_MEDIUM_BYTES
+        cmp     qword [blk_media+rdx+BLK_MEDIUM_READ],nvme_read
+        jne     .out
+.validate:
+        mov     rcx,r14
+        mov     edx,NVME_HEALTH_BYTES
+        mov     r8d,1
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .out
+        imul    ebx,NVME_MEDIA_SIZE
+        mov     r12,[nvme_media+rbx+nm_host]
+        call    nvme_read_health
+        test    eax,eax
+        jnz     .out
+        mov     rcx,r14
+        mov     rdx,[r12+nh_buffer]
+        mov     r8d,NVME_HEALTH_BYTES
+        call    fsys_copy_to_user
+.out:
+        cdqe
         app_leave
         ret

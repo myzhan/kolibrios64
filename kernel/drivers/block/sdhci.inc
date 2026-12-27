@@ -1,5 +1,5 @@
 ; PCI SD Host Controller. One native SD memory card, polled ADMA2 or PIO.
-SDHCI_VA = 0xffffc00027000000
+SDHCI_VA = 0xffffc00027010000
 SDHCI_PRESENT = 0x24
 SDHCI_STATUS = 0x30
 SDHCI_RESPONSE = 0x10

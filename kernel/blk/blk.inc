@@ -63,6 +63,9 @@ blk_can_flush:
         lea     rcx,[blk_usb_write]
         cmp     rdx,rcx
         je      .usb
+        lea     rcx,[nvme_write]
+        cmp     rdx,rcx
+        je      .synchronous
         lea     rcx,[ata_write]
         cmp     rdx,rcx
         je      .ata
@@ -76,6 +79,7 @@ blk_can_flush:
         ret
 .usb:
         ; Writable BOT LUNs have passed a synchronous cache flush probe.
+.synchronous:
         mov     eax,1
         ret
 .virtio:
@@ -97,6 +101,9 @@ blk_flush:
         lea     rcx,[blk_usb_write]
         cmp     [blk_write_backend],rcx
         je      blk_usb_flush
+        lea     rcx,[nvme_write]
+        cmp     [blk_write_backend],rcx
+        je      nvme_flush
         ret
 .unsupported:
         mov     eax,BLK_ENOTSUP
@@ -112,6 +119,7 @@ include '../drivers/block/atapi.inc'
 include '../drivers/block/atapi-pio.inc'
 include '../drivers/block/ahci.inc'
 include '../drivers/block/sdhci.inc'
+include '../drivers/block/nvme.inc'
 include '../drivers/block/ramdisk.inc'
 include '../drivers/block/tmpdisk.inc'
 include '../drivers/block/image.inc'

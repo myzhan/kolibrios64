@@ -49,12 +49,14 @@ def fixtures(art):
 
 
 @contextmanager
-def machine(art, bin_dir, disk, wav=None, pcm_device=None):
+def machine(art, bin_dir, disk, wav=None, pcm_device=None, *, pcm_timer_us=None):
     art.mkdir(parents=True, exist_ok=True)
     esp = runner['make_esp'](str(art), str(bin_dir))
     options = SimpleNamespace(qemu='qemu-system-x86_64', mem=128, cpu='qemu64,+popcnt',
                               disk=str(disk), desktop=True, display='none', hold_power=True,
                               pcm_device=pcm_device, pcm_audio=f'wav,path={wav},out.frequency={rate}' if wav else None)
+    if wav and pcm_timer_us:
+        options.pcm_audio += f',timer-period={pcm_timer_us}'
     command = runner['qemu_argv'](options, str(art), esp)
     with (art / 'qemu.log').open('w') as log:
         proc = subprocess.Popen(command, cwd=art, stdout=log, stderr=subprocess.STDOUT)
