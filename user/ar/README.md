@@ -233,13 +233,21 @@ END
   width and sort information. Reindexing then uses an unsorted 32-bit map.
   An empty unindexed archive has no format marker beyond the signature
   and defaults to System V.
-- Indexing accepts x86-64 ELF64 relocatable objects with ordinary section
-  numbers, AMD64 COFF, BigObj and AMD64 short import objects. They can share an
-  archive. The map contains defined external, weak, absolute and COMMON
+- Indexing accepts x86-64 ELF64 relocatable objects with ordinary or
+  extended section numbers, AMD64 COFF, BigObj and AMD64 short import
+  objects. They can share an archive. The map contains defined external,
+  weak, absolute and COMMON
   symbols. Local names, undefined references, unresolved weak aliases and
   auxiliary records are omitted. This follows the original GNU BFD rule
   for undefined `SEARCH_ALIAS` weak externals. LLVM 18 also indexes
   the alias itself. Plain data members contribute no symbols.
+- For ELF64, section zero supplies extended section counts and section
+  name table indices. The optional `SHT_SYMTAB_SHNDX` must link to the
+  symbol table and contain one 32-bit word per symbol. Only symbols
+  marked `SHN_XINDEX` can have a nonzero word. The word must name a
+  real section at or above 0xff00, even for section numbers 0xfff1
+  and 0xfff2. Direct 16-bit values at those two numbers still mean
+  ABS and COMMON. Rebuilding validates all entries before publication.
 - Standard COFF uses a 20-byte header and 18-byte records. BigObj v2
   uses a 56-byte header, 20-byte records and 32-bit section numbers.
   The reader validates the BigObj class ID, section ranges, long names,
@@ -284,6 +292,7 @@ python3 -B tools/gen-ar.py
 python3 -B tools/gen-ar.py --check
 python3.12 -Bu tests/stage2-desktop/check-ar.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-large.py --bin-dir build/fasm2
+python3.12 -Bu tests/stage2-desktop/check-ar-xindex.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-mri.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-coff.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-bsd.py --bin-dir build/fasm2
@@ -301,6 +310,11 @@ nested response files, checks the guest's partial link, runs a program
 linked to another member, and compares the extracted bytes in the
 guest and on the host. It also checks that an oversized update leaves
 the prior archive intact.
+The extended-index regression archives a Clang object with more than
+65,536 sections, reindexes its KTCC partial link, runs the linked client
+and checks that malformed updates leave the old library intact. Use
+`CLANG` to choose the host compiler and `--require-llvm` to require
+independent `llvm-ar` and `llvm-nm` comparisons.
 The COFF regression also builds fasm2 objects and runs Clink and KTCC
 in the guest. It covers 65,536 BigObj sections and all five short import
 name modes. Set `K64_COFF_CLANG`, `K64_COFF_DLLTOOL`, `K64_COFF_AR`

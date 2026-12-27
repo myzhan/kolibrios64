@@ -820,6 +820,8 @@ static int is_coff(const Member *m) {
 }
 
 static int exports(Member *m,Index *idx) {
+    enum { SHN_LORESERVE=0xff00, SHN_ABS=0xfff1, SHN_COMMON=0xfff2,
+           SHN_XINDEX=0xffff, SHT_SYMTAB_SHNDX=18 };
     if(is_coff(m)) return coff_exports(m,idx);
     const byte *data=m->data;
     unsigned size=m->size;
@@ -828,37 +830,62 @@ static int exports(Member *m,Index *idx) {
     const Ehdr *e=(const Ehdr *)data;
     if(size<sizeof(*e) || !equal(data,elf,7) || e->type!=1 || e->machine!=62 ||
        e->version!=1 || e->ehsize!=sizeof(*e) || e->shentsize!=sizeof(Section) ||
-       !e->shnum || e->names>=e->shnum || e->shoff<sizeof(*e) ||
-       e->shoff>size || e->shnum>(size-e->shoff)/sizeof(Section)) return 0;
-    const Section *sh=(const Section *)(data+e->shoff), *tab=0;
-    if(sh->type || (e->names && sh[e->names].type!=3)) return 0;
-    for(unsigned i=1;i<e->shnum;i++) {
+       e->shoff<sizeof(*e) || e->shoff>size || sizeof(Section)>size-e->shoff) return 0;
+    const Section *sh=(const Section *)(data+e->shoff), *tab=0, *extended=0;
+    /* The null header holds the full count and/or section name index.
+       Check the 64-bit count against the member before narrowing it. */
+    uint64_t total=e->shnum;
+    unsigned names_index=e->names;
+    if(!total) {
+        total=sh->size;
+        if(total<SHN_LORESERVE) return 0;
+    } else if(total>=SHN_LORESERVE || sh->size) return 0;
+    if(total>(size-e->shoff)/sizeof(Section)) return 0;
+    unsigned sections=total;
+    if(names_index==SHN_XINDEX) {
+        names_index=sh->link;
+        if(names_index<SHN_LORESERVE) return 0;
+    } else if(names_index>=SHN_LORESERVE || sh->link) return 0;
+    if(sh->type || names_index>=sections || (names_index && sh[names_index].type!=3)) return 0;
+    for(unsigned i=1;i<sections;i++) {
         const Section *s=sh+i;
         if(s->type!=8 && (s->off>size || s->size>size-s->off)) return 0;
-        if(e->names && s->name>=sh[e->names].size) return 0;
+        if(names_index && s->name>=sh[names_index].size) return 0;
         if(s->type==3 && (!s->size || data[s->off] || data[s->off+s->size-1])) return 0;
         if(s->type==2) {
-            if(tab || !s->link || s->link>=e->shnum || sh[s->link].type!=3 ||
+            if(tab || !s->link || s->link>=sections || sh[s->link].type!=3 ||
                !s->size || s->entsize!=sizeof(Symbol) || s->size%sizeof(Symbol) ||
                s->info>s->size/sizeof(Symbol)) return 0;
             tab=s;
+        } else if(s->type==SHT_SYMTAB_SHNDX) {
+            if(extended || s->flags || s->info || s->entsize!=4 || (s->off&3)) return 0;
+            extended=s;
         }
         if(s->type==4 || s->type==9) {
             unsigned stride=s->type==4?24:16;
-            if(s->link>=e->shnum || sh[s->link].type!=2 || s->info>=e->shnum ||
+            if(s->link>=sections || sh[s->link].type!=2 || s->info>=sections ||
                s->entsize!=stride || s->size%stride) return 0;
             for(unsigned j=0;j<s->size;j+=stride)
                 if((uint32_t)u32(data+s->off+j+12)>=sh[s->link].size/sizeof(Symbol)) return 0;
         }
     }
-    if(!tab) return 1;
+    if(!tab) return !extended;
+    unsigned symbols=tab->size/sizeof(Symbol);
+    if(extended && (extended->link!=tab-sh || extended->size!=4u*symbols)) return 0;
     const Section *str=sh+tab->link;
     const Symbol *sym=(const Symbol *)(data+tab->off);
-    for(unsigned i=1;i<tab->size/sizeof(*sym);i++) {
+    for(unsigned i=0;i<symbols;i++) {
         const Symbol *s=sym+i;
         unsigned bind=s->info>>4,type=s->info&15;
-        if(s->name>=str->size || (s->section>=e->shnum &&
-           s->section!=0xfff1 && s->section!=0xfff2)) return 0;
+        unsigned extra=extended?u32(data+extended->off+4u*i):0;
+        if(s->name>=str->size || (!i && s->section)) return 0;
+        /* A real section numbered 0xfff1 or 0xfff2 is encoded through
+           XINDEX. Only a direct 16-bit value denotes ABS or COMMON.
+           Check the parallel words even for non-exported symbols. */
+        if(s->section==SHN_XINDEX) {
+            if(extra<SHN_LORESERVE || extra>=sections) return 0;
+        } else if(extra || (s->section!=SHN_ABS && s->section!=SHN_COMMON &&
+                            (s->section>=SHN_LORESERVE || s->section>=sections))) return 0;
         if(!s->section || !s->name || (bind!=1 && bind!=2 && bind!=10) ||
            type==3 || type==4) continue;
         const char *name=(const char *)data+str->off+s->name;

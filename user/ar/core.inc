@@ -6585,19 +6585,19 @@ exports:
         je ar_LBB51_180
         xor r13d, r13d
         cmp r14d, 20
-        jb ar_LBB51_245
-        mov qword[rbp - 104], r12
+        jb ar_LBB51_274
+        mov qword[rbp - 112], r12
         movzx r12d, word[rbx]
         test r12w, r12w
         je ar_LBB51_3
         cmp word[rbx + 16], 0
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         movzx eax, word[rbx + 18]
         test ax, 8194
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         movzx eax, word[rbx + 2]
         cmp ax, -257
-        ja ar_LBB51_245
+        ja ar_LBB51_274
         push 20
         pop r9
         lea rcx, [rbx + 12]
@@ -6605,10 +6605,10 @@ exports:
         movzx r8d, ax
         push 18
         pop r10
-        mov dword[rbp - 72], 65534
+        mov dword[rbp - 64], 65534
 ar_LBB51_45:
         test r8d, r8d
-        je ar_LBB51_245
+        je ar_LBB51_274
         mov eax, r14d
         sub eax, r9d
         xor r13d, r13d
@@ -6617,45 +6617,45 @@ ar_LBB51_45:
         xor edx, edx
         div edi
         cmp r8d, eax
-        ja ar_LBB51_245
+        ja ar_LBB51_274
         mov eax, dword[rsi]
         mov esi, dword[rcx]
-        mov qword[rbp - 64], rax
+        mov qword[rbp - 56], rax
         test rax, rax
         jne ar_LBB51_49
         test esi, esi
-        jne ar_LBB51_245
+        jne ar_LBB51_274
 ar_LBB51_49:
         imul ecx, r8d, 40
         add ecx, r9d
-        mov rdx, qword[rbp - 64]
+        mov rdx, qword[rbp - 56]
         test rdx, rdx
         je ar_LBB51_50
         lea eax, [r14 - 4]
         xor r13d, r13d
         cmp edx, eax
-        ja ar_LBB51_245
-        mov dword[rbp - 92], ecx
+        ja ar_LBB51_274
+        mov dword[rbp - 100], ecx
         cmp edx, ecx
-        jb ar_LBB51_245
+        jb ar_LBB51_274
         mov ecx, r14d
-        mov rdi, qword[rbp - 64]
+        mov rdi, qword[rbp - 56]
         sub ecx, edi
         lea eax, [rcx - 4]
         xor r13d, r13d
         xor edx, edx
         div r10d
         cmp esi, eax
-        ja ar_LBB51_245
+        ja ar_LBB51_274
         lea rdx, [rbx + rdi]
         mov eax, esi
         imul eax, r10d
         mov edi, dword[rax + rdx]
         cmp edi, 4
-        jb ar_LBB51_245
+        jb ar_LBB51_274
         sub ecx, eax
         cmp edi, ecx
-        ja ar_LBB51_245
+        ja ar_LBB51_274
         add rdx, rax
         cmp edi, 4
         mov qword[rbp - 152], rdx
@@ -6665,9 +6665,8 @@ ar_LBB51_49:
         mov qword[rbp - 136], rax
         jmp ar_LBB51_59
 ar_LBB51_180:
-        mov qword[rbp - 104], r12
         push 1
-        pop r12
+        pop r13
         mov rax, 282584257676671
         mov qword[rbp - 168], rax
         cmp r14d, 4
@@ -6681,58 +6680,47 @@ ar_LBB51_180:
         je ar_LBB51_181
         xor r13d, r13d
         cmp r14d, 64
-        jb ar_LBB51_245
+        jb ar_LBB51_274
         lea rsi, [rbp - 168]
         push 7
         pop rdx
         mov rdi, rbx
         call equal
         test eax, eax
-        je ar_LBB51_245
+        je ar_LBB51_274
         cmp word[rbx + 16], 1
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         cmp word[rbx + 18], 62
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         cmp dword[rbx + 20], 1
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         cmp word[rbx + 52], 64
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         cmp word[rbx + 58], 64
-        jne ar_LBB51_245
-        movzx edi, word[rbx + 60]
-        test rdi, rdi
-        je ar_LBB51_245
-        movzx edx, word[rbx + 62]
-        cmp dx, di
-        jae ar_LBB51_245
-        mov rcx, qword[rbx + 40]
-        cmp rcx, 64
-        jb ar_LBB51_245
+        jne ar_LBB51_274
+        mov rsi, qword[rbx + 40]
         mov rax, r14
-        sub rax, rcx
-        jb ar_LBB51_245
-        mov qword[rbp - 72], rdx
-        shr rax, 6
-        cmp rax, rdi
-        jb ar_LBB51_245
-        mov qword[rbp - 48], rcx
-        cmp dword[rbx + rcx + 4], 0
-        jne ar_LBB51_245
-        add qword[rbp - 48], rbx
-        xor r13d, r13d
-        cmp qword[rbp - 72], 0
-        je ar_LBB51_197
-        mov rdx, qword[rbp - 72]
-        mov eax, edx
-        shl eax, 6
-        mov rcx, qword[rbp - 48]
-        cmp dword[rcx + rax + 4], 3
-        mov rax, rdx
-        jne ar_LBB51_245
-        jmp ar_LBB51_199
+        sub rax, rsi
+        setb cl
+        cmp rsi, 64
+        jb ar_LBB51_274
+        test cl, cl
+        jne ar_LBB51_274
+        cmp rax, 64
+        jb ar_LBB51_274
+        mov qword[rbp - 112], r12
+        add rsi, rbx
+        movzx r12d, word[rbx + 60]
+        movzx edi, word[rbx + 62]
+        test r12, r12
+        je ar_LBB51_194
+        cmp r12w, -257
+        ja ar_LBB51_274
+        cmp qword[rsi + 32], 0
+        jne ar_LBB51_274
+        jmp ar_LBB51_197
 ar_LBB51_181:
-        mov r13d, r12d
-ar_LBB51_245:
+ar_LBB51_274:
         mov eax, r13d
         add rsp, 136
         pop rbx
@@ -6744,29 +6732,29 @@ ar_LBB51_245:
         ret
 ar_LBB51_3:
         cmp word[rbx + 6], -31132
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         movzx eax, word[rbx + 4]
         test ax, ax
         je ar_LBB51_5
         cmp r14d, 56
-        jb ar_LBB51_245
+        jb ar_LBB51_274
         cmp ax, 1
-        je ar_LBB51_245
+        je ar_LBB51_274
         lea rdi, [rbx + 12]
         lea rsi, [coff_exports.big_uuid]
         push 16
         pop rdx
         call equal
         test eax, eax
-        je ar_LBB51_245
+        je ar_LBB51_274
         cmp dword[rbx + 28], 0
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         cmp dword[rbx + 32], 0
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         cmp dword[rbx + 36], 0
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         cmp dword[rbx + 40], 0
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         mov r8d, dword[rbx + 44]
         lea rsi, [rbx + 48]
         lea rcx, [rbx + 52]
@@ -6776,22 +6764,22 @@ ar_LBB51_3:
         pop r10
         push -2
         pop rax
-        mov dword[rbp - 72], eax
+        mov dword[rbp - 64], eax
         jmp ar_LBB51_45
 ar_LBB51_5:
         mov eax, dword[rbx + 12]
         lea ecx, [r14 - 20]
         cmp eax, ecx
-        ja ar_LBB51_245
+        ja ar_LBB51_274
         add rax, 20
         cmp r14d, eax
         jbe ar_LBB51_12
         test r14b, 7
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         mov ecx, r14d
         sub ecx, eax
         cmp ecx, 7
-        ja ar_LBB51_245
+        ja ar_LBB51_274
         mov rcx, rax
 ar_LBB51_10:
         cmp r14, rcx
@@ -6799,19 +6787,19 @@ ar_LBB51_10:
         cmp byte[rbx + rcx], 10
         lea rcx, [rcx + 1]
         je ar_LBB51_10
-        jmp ar_LBB51_245
+        jmp ar_LBB51_274
 ar_LBB51_12:
         movzx edx, word[rbx + 18]
         cmp edx, 19
-        ja ar_LBB51_245
+        ja ar_LBB51_274
         mov r12d, edx
         and r12d, 3
         cmp r12d, 3
-        je ar_LBB51_245
+        je ar_LBB51_274
         cmp dx, 3
         ja ar_LBB51_16
         cmp word[rbx + 16], 0
-        je ar_LBB51_245
+        je ar_LBB51_274
 ar_LBB51_16:
         and edx, -4
         xor ecx, ecx
@@ -6852,7 +6840,7 @@ ar_LBB51_29:
         mov edi, r8d
         jmp ar_LBB51_17
 ar_LBB51_50:
-        mov dword[rbp - 92], ecx
+        mov dword[rbp - 100], ecx
         xor eax, eax
         mov qword[rbp - 136], rax
         xor eax, eax
@@ -6860,9 +6848,9 @@ ar_LBB51_50:
 ar_LBB51_59:
         mov rax, qword[coff_marks]
         test rax, rax
-        mov dword[rbp - 96], r8d
-        mov dword[rbp - 108], r9d
-        mov dword[rbp - 120], r10d
+        mov dword[rbp - 104], r8d
+        mov dword[rbp - 116], r9d
+        mov dword[rbp - 128], r10d
         jne ar_LBB51_61
         mov edi, 12116878
         mov r13, rsi
@@ -6870,12 +6858,12 @@ ar_LBB51_59:
         mov rsi, r13
         mov qword[coff_marks], rax
         test rax, rax
-        je ar_LBB51_244
+        je ar_LBB51_273
 ar_LBB51_61:
         lea edi, [r14 + 7]
         shr edi, 3
         xor ecx, ecx
-        mov edx, dword[rbp - 92]
+        mov edx, dword[rbp - 100]
 ar_LBB51_62:
         cmp rdi, rcx
         je ar_LBB51_63
@@ -6883,35 +6871,35 @@ ar_LBB51_62:
         inc rcx
         jmp ar_LBB51_62
 ar_LBB51_63:
-        mov qword[rbp - 48], rax
-        mov qword[rbp - 128], rsi
+        mov qword[rbp - 88], rax
+        mov qword[rbp - 80], rsi
         xor r13d, r13d
         mov edi, r14d
         xor esi, esi
         call claim
         test eax, eax
-        je ar_LBB51_245
-        mov rax, qword[rbp - 128]
+        je ar_LBB51_274
+        mov rax, qword[rbp - 80]
         mov edx, eax
-        imul edx, dword[rbp - 120]
+        imul edx, dword[rbp - 128]
         add edx, dword[rbp - 136]
         mov edi, r14d
-        mov rsi, qword[rbp - 64]
+        mov rsi, qword[rbp - 56]
         call claim
-        mov r11d, dword[rbp - 120]
+        mov r11d, dword[rbp - 128]
         test eax, eax
-        mov r10, qword[rbp - 48]
-        mov r8d, dword[rbp - 96]
-        mov ecx, dword[rbp - 108]
-        je ar_LBB51_245
-        mov rdi, qword[rbp - 64]
+        mov r10, qword[rbp - 88]
+        mov r8d, dword[rbp - 104]
+        mov ecx, dword[rbp - 116]
+        je ar_LBB51_274
+        mov rdi, qword[rbp - 56]
         add rdi, rbx
         mov esi, r11d
         xor r9d, r9d
-        mov qword[rbp - 64], rdi
+        mov qword[rbp - 56], rdi
         mov qword[rbp - 144], rsi
 ar_LBB51_66:
-        mov rax, qword[rbp - 128]
+        mov rax, qword[rbp - 80]
         mov edx, eax
         sub edx, r9d
         jbe ar_LBB51_67
@@ -6926,80 +6914,80 @@ ar_LBB51_66:
 ar_LBB51_76:
         mov r8d, dword[rax + 12]
 ar_LBB51_78:
-        mov dword[rbp - 56], r8d
+        mov dword[rbp - 48], r8d
         movzx r8d, byte[rax + rsi - 1]
         xor r13d, r13d
         mov r11, r8
-        mov qword[rbp - 80], r8
+        mov qword[rbp - 96], r8
         cmp edx, r8d
-        jbe ar_LBB51_245
+        jbe ar_LBB51_274
         movzx esi, byte[rax + rsi - 2]
         mov edx, dword[rax + 8]
-        mov r8d, dword[rbp - 56]
+        mov r8d, dword[rbp - 48]
         cmp r8d, ecx
         jbe ar_LBB51_81
         mov ecx, r8d
-        cmp r8d, dword[rbp - 72]
-        jb ar_LBB51_245
+        cmp r8d, dword[rbp - 64]
+        jb ar_LBB51_274
 ar_LBB51_81:
         mov edi, r9d
         mov byte[r10 + rdi + 8388608], 1
-        mov qword[rbp - 88], r9
+        mov qword[rbp - 72], r9
         lea r8d, [r9 + 1]
         xor r9d, r9d
 ar_LBB51_82:
-        cmp qword[rbp - 80], r9
+        cmp qword[rbp - 96], r9
         je ar_LBB51_83
         lea r10d, [r8 + r9]
-        mov r11, qword[rbp - 48]
+        mov r11, qword[rbp - 88]
         mov byte[r11 + r10 + 8388608], 0
-        mov r10, qword[rbp - 48]
+        mov r10, qword[rbp - 88]
         inc r9
         jmp ar_LBB51_82
 ar_LBB51_83:
         mov r8d, dword[rax]
         mov rcx, rax
         test r8d, r8d
-        mov r11d, dword[rbp - 120]
+        mov r11d, dword[rbp - 128]
         jne ar_LBB51_87
         mov r8d, dword[rax + 4]
         cmp r8, 4
-        jb ar_LBB51_245
+        jb ar_LBB51_274
         cmp r8d, dword[rbp - 136]
-        jae ar_LBB51_245
+        jae ar_LBB51_274
         mov r9, qword[rbp - 152]
         lea rcx, [r9 + r8]
         mov r8b, byte[r9 + r8]
 ar_LBB51_87:
         mov qword[rbp - 160], rcx
         test r8b, r8b
-        mov ecx, dword[rbp - 108]
-        mov r9, qword[rbp - 88]
-        je ar_LBB51_245
+        mov ecx, dword[rbp - 116]
+        mov r9, qword[rbp - 72]
+        je ar_LBB51_274
         cmp esi, 105
         jne ar_LBB51_95
-        cmp dword[rbp - 56], 0
+        cmp dword[rbp - 48], 0
         jne ar_LBB51_95
         test edx, edx
         jne ar_LBB51_95
-        cmp dword[rbp - 80], 1
-        mov r8d, dword[rbp - 96]
-        jne ar_LBB51_245
-        mov rsi, qword[rbp - 128]
+        cmp dword[rbp - 96], 1
+        mov r8d, dword[rbp - 104]
+        jne ar_LBB51_274
+        mov rsi, qword[rbp - 80]
         mov r9, qword[rbp - 144]
         cmp dword[rax + r9], esi
-        jae ar_LBB51_245
+        jae ar_LBB51_274
         mov esi, dword[rax + r9 + 4]
         add esi, -5
         cmp esi, -4
-        mov r9, qword[rbp - 88]
-        jb ar_LBB51_245
+        mov r9, qword[rbp - 72]
+        jb ar_LBB51_274
         mov byte[r10 + rdi + 8388608], 2
 ar_LBB51_107:
-        mov esi, dword[rbp - 56]
+        mov esi, dword[rbp - 48]
         or edx, esi
         setne dl
-        cmp esi, dword[rbp - 72]
+        cmp esi, dword[rbp - 64]
         je ar_LBB51_118
         test dl, dl
         je ar_LBB51_118
@@ -7013,13 +7001,13 @@ ar_LBB51_107:
         jmp ar_LBB51_117
 ar_LBB51_95:
         cmp esi, 3
-        mov r8d, dword[rbp - 96]
+        mov r8d, dword[rbp - 104]
         jne ar_LBB51_104
-        cmp dword[rbp - 56], 0
+        cmp dword[rbp - 48], 0
         je ar_LBB51_104
-        cmp dword[rbp - 56], r8d
+        cmp dword[rbp - 48], r8d
         ja ar_LBB51_118
-        cmp byte[rbp - 80], 1
+        cmp byte[rbp - 96], 1
         jne ar_LBB51_118
         mov rdx, qword[rbp - 144]
         cmp byte[rax + rdx + 14], 5
@@ -7035,10 +7023,10 @@ ar_LBB51_95:
 ar_LBB51_102:
         lea eax, [rdx - 1]
         cmp eax, r8d
-        jae ar_LBB51_245
-        cmp edx, dword[rbp - 56]
+        jae ar_LBB51_274
+        cmp edx, dword[rbp - 48]
         jne ar_LBB51_118
-        jmp ar_LBB51_245
+        jmp ar_LBB51_274
 ar_LBB51_104:
         cmp esi, 2
         je ar_LBB51_107
@@ -7064,22 +7052,22 @@ ar_LBB51_113:
         mov rdx, qword[rbp - 160]
 ar_LBB51_117:
         xor r13d, r13d
-        mov rdi, qword[rbp - 104]
+        mov rdi, qword[rbp - 112]
         mov rsi, r15
         xor r8d, r8d
         call add_symbol
         test eax, eax
-        mov r10, qword[rbp - 48]
-        mov r8d, dword[rbp - 96]
-        mov ecx, dword[rbp - 108]
-        mov r11d, dword[rbp - 120]
-        mov r9, qword[rbp - 88]
-        je ar_LBB51_245
+        mov r10, qword[rbp - 88]
+        mov r8d, dword[rbp - 104]
+        mov ecx, dword[rbp - 116]
+        mov r11d, dword[rbp - 128]
+        mov r9, qword[rbp - 72]
+        je ar_LBB51_274
 ar_LBB51_118:
-        mov rax, qword[rbp - 80]
+        mov rax, qword[rbp - 96]
         add r9d, eax
         inc r9d
-        mov rdi, qword[rbp - 64]
+        mov rdi, qword[rbp - 56]
         mov rsi, qword[rbp - 144]
         jmp ar_LBB51_66
 ar_LBB51_18:
@@ -7090,25 +7078,25 @@ ar_LBB51_30:
 ar_LBB51_19:
         xor r13d, r13d
         cmp edx, ecx
-        jb ar_LBB51_245
+        jb ar_LBB51_274
         cmp edi, eax
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         add rbx, 20
         push 1
         pop r8
-        mov rdi, qword[rbp - 104]
+        mov rdi, qword[rbp - 112]
         mov rsi, r15
         mov rdx, rbx
         mov ecx, r14d
         call add_symbol
         test eax, eax
-        je ar_LBB51_245
+        je ar_LBB51_274
         push 1
         pop rax
         mov r13d, eax
         cmp r12d, 1
-        je ar_LBB51_245
-        mov rdi, qword[rbp - 104]
+        je ar_LBB51_274
+        mov rdi, qword[rbp - 112]
         mov rsi, r15
         mov rdx, rbx
         mov ecx, r14d
@@ -7125,13 +7113,28 @@ ar_LBB51_58:
         mov qword[rbp - 136], rdi
         lea eax, [rdi - 1]
         cmp byte[rdx + rax], 0
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         jmp ar_LBB51_59
+ar_LBB51_194:
+        mov r12, qword[rsi + 32]
+        cmp r12, 65280
+        jb ar_LBB51_274
+ar_LBB51_197:
+        shr rax, 6
+        cmp r12, rax
+        ja ar_LBB51_274
+        cmp edi, 65535
+        je ar_LBB51_199
+        cmp di, -257
+        ja ar_LBB51_274
+        cmp dword[rsi + 40], 0
+        jne ar_LBB51_274
+        jmp ar_LBB51_202
 ar_LBB51_67:
         mov r9d, ecx
         xor eax, eax
 ar_LBB51_68:
-        cmp rax, qword[rbp - 128]
+        cmp rax, qword[rbp - 80]
         je ar_LBB51_121
         cmp byte[r10 + rax + 8388608], 2
         jne ar_LBB51_120
@@ -7149,7 +7152,7 @@ ar_LBB51_71:
         jmp ar_LBB51_71
 ar_LBB51_72:
         cmp esi, 1
-        jne ar_LBB51_244
+        jne ar_LBB51_273
 ar_LBB51_73:
         mov ecx, ecx
         cmp byte[r10 + rcx + 8388608], 3
@@ -7162,38 +7165,56 @@ ar_LBB51_73:
 ar_LBB51_120:
         inc rax
         jmp ar_LBB51_68
+ar_LBB51_199:
+        mov edi, dword[rsi + 40]
+        cmp edi, 65280
+        jb ar_LBB51_274
+ar_LBB51_202:
+        cmp dword[rsi + 4], 0
+        jne ar_LBB51_274
+        cmp edi, r12d
+        jae ar_LBB51_274
+        xor r13d, r13d
+        test edi, edi
+        je ar_LBB51_205
+        mov eax, edi
+        mov rcx, rax
+        shl rcx, 6
+        cmp dword[rsi + rcx + 4], 3
+        jne ar_LBB51_274
+        jmp ar_LBB51_207
 ar_LBB51_121:
         mov ecx, r9d
         add rcx, rbx
         mov eax, r8d
-        mov qword[rbp - 88], rax
+        mov qword[rbp - 72], rax
         lea rax, [rbx + 4]
-        mov qword[rbp - 120], rax
+        mov qword[rbp - 128], rax
         xor eax, eax
-        mov qword[rbp - 56], rax
-        mov qword[rbp - 72], rcx
-        mov qword[rbp - 104], rcx
-ar_LBB51_122:
-        mov rax, qword[rbp - 56]
-        cmp rax, qword[rbp - 88]
-        je ar_LBB51_123
-        imul rcx, qword[rbp - 56], 40
-        mov rax, qword[rbp - 72]
+        mov qword[rbp - 48], rax
         mov qword[rbp - 64], rcx
+        mov qword[rbp - 112], rcx
+ar_LBB51_122:
+        mov rax, qword[rbp - 48]
+        cmp rax, qword[rbp - 72]
+        je ar_LBB51_123
+        imul rcx, qword[rbp - 48], 40
+        mov rax, qword[rbp - 64]
+        mov qword[rbp - 56], rcx
         mov al, byte[rax + rcx]
         test al, al
         je ar_LBB51_124
-        mov rcx, qword[rbp - 72]
-        mov rdx, qword[rbp - 64]
+        mov rcx, qword[rbp - 64]
+        mov rdx, qword[rbp - 56]
         mov r15d, dword[rcx + rdx + 36]
         mov ecx, r15d
         and ecx, 15728640
         cmp ecx, 15728640
         je ar_LBB51_124
-        mov rcx, qword[rbp - 72]
-        mov rdx, qword[rbp - 64]
+        mov rcx, qword[rbp - 64]
+        mov rdx, qword[rbp - 56]
         mov esi, dword[rcx + rdx + 16]
-        mov dword[rbp - 80], esi
+        mov dword[rbp - 96], esi
         mov esi, dword[rcx + rdx + 20]
         cmp al, 47
         jne ar_LBB51_136
@@ -7203,7 +7224,7 @@ ar_LBB51_122:
 ar_LBB51_129:
         cmp rcx, 8
         je ar_LBB51_133
-        mov rdx, qword[rbp - 104]
+        mov rdx, qword[rbp - 112]
         movzx edx, byte[rdx + rcx]
         test edx, edx
         je ar_LBB51_133
@@ -7233,16 +7254,16 @@ ar_LBB51_136:
         jne ar_LBB51_140
 ar_LBB51_138:
         mov edi, r14d
-        mov edx, dword[rbp - 80]
+        mov edx, dword[rbp - 96]
         call claim
         test eax, eax
         je ar_LBB51_124
-        mov rax, qword[rbp - 72]
-        mov rcx, qword[rbp - 64]
+        mov rax, qword[rbp - 64]
+        mov rcx, qword[rbp - 56]
         mov eax, dword[rax + rcx + 36]
 ar_LBB51_140:
-        mov rcx, qword[rbp - 72]
-        mov rdx, qword[rbp - 64]
+        mov rcx, qword[rbp - 64]
+        mov rdx, qword[rbp - 56]
         mov esi, dword[rcx + rdx + 24]
         movzx r13d, word[rcx + rdx + 32]
         bt eax, 24
@@ -7259,7 +7280,7 @@ ar_LBB51_141:
         setb cl
         cmp r13d, 65535
         jne ar_LBB51_124
-        cmp esi, dword[rbp - 92]
+        cmp esi, dword[rbp - 100]
         jb ar_LBB51_124
         test cl, cl
         jne ar_LBB51_124
@@ -7275,7 +7296,7 @@ ar_LBB51_141:
         dec r13d
         lea r12d, [rsi + 10]
 ar_LBB51_149:
-        cmp r12d, dword[rbp - 92]
+        cmp r12d, dword[rbp - 100]
         jb ar_LBB51_124
         cmp r14d, r12d
         jb ar_LBB51_124
@@ -7343,12 +7364,12 @@ ar_LBB51_164:
 ar_LBB51_166:
         cmp r8w, 16
         ja ar_LBB51_124
-        cmp esi, dword[rbp - 128]
+        cmp esi, dword[rbp - 80]
         jae ar_LBB51_124
-        mov r8d, dword[rbp - 80]
+        mov r8d, dword[rbp - 96]
         sub r8d, edi
         setb dil
-        mov r9, qword[rbp - 48]
+        mov r9, qword[rbp - 88]
         cmp byte[r9 + rsi + 8388608], 0
         je ar_LBB51_124
         test dil, dil
@@ -7359,8 +7380,8 @@ ar_LBB51_171:
         add rdx, 10
         jmp ar_LBB51_157
 ar_LBB51_172:
-        mov rax, qword[rbp - 72]
-        mov rcx, qword[rbp - 64]
+        mov rax, qword[rbp - 64]
+        mov rcx, qword[rbp - 56]
         movzx r12d, word[rax + rcx + 34]
         mov r15d, dword[rax + rcx + 28]
         imul edx, r12d, 6
@@ -7369,7 +7390,7 @@ ar_LBB51_172:
         call claim
         test eax, eax
         je ar_LBB51_124
-        add r15, qword[rbp - 120]
+        add r15, qword[rbp - 128]
         imul rax, r12, 6
         xor ecx, ecx
 ar_LBB51_174:
@@ -7378,222 +7399,275 @@ ar_LBB51_174:
         cmp word[r15 + rcx], 0
         jne ar_LBB51_178
         mov edx, dword[r15 + rcx - 4]
-        cmp edx, dword[rbp - 128]
+        cmp edx, dword[rbp - 80]
         jae ar_LBB51_124
-        mov rsi, qword[rbp - 48]
+        mov rsi, qword[rbp - 88]
         cmp byte[rsi + rdx + 8388608], 0
         je ar_LBB51_124
 ar_LBB51_178:
         add rcx, 6
         jmp ar_LBB51_174
 ar_LBB51_179:
-        inc qword[rbp - 56]
-        add qword[rbp - 104], 40
+        inc qword[rbp - 48]
+        add qword[rbp - 112], 40
         jmp ar_LBB51_122
-ar_LBB51_197:
+ar_LBB51_205:
         xor eax, eax
-ar_LBB51_199:
-        shl eax, 6
-        mov rcx, qword[rbp - 48]
-        add rax, rcx
+ar_LBB51_207:
+        shl rax, 6
+        add rax, rsi
         add rax, 32
-        mov qword[rbp - 88], rax
-        push 1
-        pop r11
-        xor eax, eax
+        mov qword[rbp - 48], rax
+        mov eax, r12d
         mov qword[rbp - 56], rax
-        push 24
-        pop r8
-ar_LBB51_200:
-        cmp r11, rdi
-        jae ar_LBB51_230
-        mov qword[rbp - 64], r11
+        push 1
+        pop rax
+        mov qword[rbp - 64], rax
+        xor eax, eax
+        mov qword[rbp - 72], rax
+        xor eax, eax
+        mov qword[rbp - 80], rax
+ar_LBB51_208:
+        mov rax, qword[rbp - 64]
+        cmp rax, qword[rbp - 56]
+        jae ar_LBB51_244
+        mov r11, qword[rbp - 64]
         shl r11, 6
-        mov rax, qword[rbp - 48]
-        mov eax, dword[rax + r11 + 4]
+        mov eax, dword[rsi + r11 + 4]
         cmp eax, 8
-        je ar_LBB51_204
+        je ar_LBB51_212
         xor r13d, r13d
         mov rcx, r14
-        mov rdx, qword[rbp - 48]
-        sub rcx, qword[rdx + r11 + 24]
-        jb ar_LBB51_245
-        mov rdx, qword[rbp - 48]
-        cmp qword[rdx + r11 + 32], rcx
-        ja ar_LBB51_245
-ar_LBB51_204:
-        mov rcx, qword[rbp - 48]
-        add rcx, r11
-        cmp qword[rbp - 72], 0
-        je ar_LBB51_206
+        sub rcx, qword[rsi + r11 + 24]
+        jb ar_LBB51_274
+        cmp qword[rsi + r11 + 32], rcx
+        ja ar_LBB51_274
+ar_LBB51_212:
+        lea rcx, [rsi + r11]
+        test edi, edi
+        je ar_LBB51_214
         mov edx, dword[rcx]
-        mov rsi, qword[rbp - 88]
-        cmp qword[rsi], rdx
-        jbe ar_LBB51_244
-ar_LBB51_206:
+        mov r8, qword[rbp - 48]
+        cmp qword[r8], rdx
+        jbe ar_LBB51_273
+ar_LBB51_214:
         cmp eax, 2
-        je ar_LBB51_213
-        cmp eax, 9
         je ar_LBB51_222
+        cmp eax, 18
+        je ar_LBB51_230
         cmp eax, 4
-        je ar_LBB51_222
+        je ar_LBB51_236
+        cmp eax, 9
+        je ar_LBB51_236
         cmp eax, 3
-        jne ar_LBB51_221
-        mov rax, qword[rbp - 48]
-        mov rax, qword[rax + r11 + 32]
+        jne ar_LBB51_235
+        mov rax, qword[rsi + r11 + 32]
         xor r13d, r13d
         test rax, rax
-        je ar_LBB51_245
-        mov rcx, qword[rbp - 48]
-        mov rcx, qword[rcx + r11 + 24]
+        je ar_LBB51_274
+        mov rcx, qword[rsi + r11 + 24]
         cmp byte[rbx + rcx], 0
-        jne ar_LBB51_245
+        jne ar_LBB51_274
         add rcx, rbx
         cmp byte[rcx + rax - 1], 0
-        je ar_LBB51_221
-        jmp ar_LBB51_245
-ar_LBB51_222:
+        je ar_LBB51_235
+        jmp ar_LBB51_274
+ar_LBB51_236:
         xor ecx, ecx
         cmp eax, 4
         sete al
-        mov rdx, qword[rbp - 48]
-        mov r10d, dword[rdx + r11 + 40]
+        mov r8d, dword[rsi + r11 + 40]
         xor r13d, r13d
-        cmp r10d, edi
-        jae ar_LBB51_245
-        shl r10, 6
-        mov rdx, qword[rbp - 48]
-        cmp dword[rdx + r10 + 4], 2
-        jne ar_LBB51_245
-        mov rdx, qword[rbp - 48]
-        cmp dword[rdx + r11 + 44], edi
-        jae ar_LBB51_245
+        cmp r8d, r12d
+        jae ar_LBB51_274
+        shl r8, 6
+        cmp dword[rsi + r8 + 4], 2
+        jne ar_LBB51_274
+        cmp dword[rsi + r11 + 44], r12d
+        jae ar_LBB51_274
         mov cl, al
         lea ecx, [8*rcx + 16]
-        mov rax, qword[rbp - 48]
-        mov r9, qword[rax + r11 + 56]
+        mov r9, qword[rsi + r11 + 56]
         mov rax, rcx
-        mov qword[rbp - 80], rcx
+        mov qword[rbp - 88], rcx
         mov eax, ecx
         cmp r9, rax
-        jne ar_LBB51_245
-        mov rax, qword[rbp - 48]
-        mov rcx, qword[rax + r11 + 32]
+        jne ar_LBB51_274
+        mov rcx, qword[rsi + r11 + 32]
         xor r13d, r13d
         mov rax, rcx
         xor edx, edx
         div r9
         test rdx, rdx
-        jne ar_LBB51_245
-        mov rax, qword[rbp - 48]
-        add r11, rax
-        add r11, 24
-        add r10, rax
-        add r10, 32
+        jne ar_LBB51_274
+        lea rax, [rsi + r11]
+        add rax, 24
+        mov qword[rbp - 96], rax
+        add r8, rsi
+        add r8, 32
         xor edx, edx
-ar_LBB51_228:
+ar_LBB51_242:
         mov r9d, edx
         cmp rcx, r9
-        jbe ar_LBB51_221
-        mov rax, qword[r11]
+        jbe ar_LBB51_235
+        mov rax, qword[rbp - 96]
+        mov rax, qword[rax]
         add rax, rbx
-        mov esi, dword[r9 + rax + 12]
-        mov rax, qword[r10]
-        xor r13d, r13d
-        xor edx, edx
-        div r8
-        mov rdx, qword[rbp - 80]
-        add edx, r9d
-        cmp rax, rsi
-        ja ar_LBB51_228
-        jmp ar_LBB51_245
-ar_LBB51_213:
-        xor r13d, r13d
-        cmp qword[rbp - 56], 0
-        jne ar_LBB51_245
-        mov rax, qword[rbp - 48]
-        mov eax, dword[rax + r11 + 40]
-        test rax, rax
-        je ar_LBB51_245
-        cmp eax, edi
-        jae ar_LBB51_245
-        shl rax, 6
-        mov rdx, qword[rbp - 48]
-        cmp dword[rdx + rax + 4], 3
-        jne ar_LBB51_245
-        mov rax, qword[rbp - 48]
-        mov rax, qword[rax + r11 + 32]
-        test rax, rax
-        je ar_LBB51_245
+        mov r10d, dword[r9 + rax + 12]
+        mov rax, qword[r8]
         xor r13d, r13d
         xor edx, edx
         push 24
-        pop rsi
-        div rsi
-        test rdx, rdx
-        jne ar_LBB51_245
-        mov rdx, qword[rbp - 48]
-        cmp qword[rdx + r11 + 56], 24
-        jne ar_LBB51_245
-        mov rdx, qword[rbp - 48]
-        mov edx, dword[rdx + r11 + 44]
-        mov qword[rbp - 56], rcx
-        cmp rax, rdx
-        jb ar_LBB51_245
-ar_LBB51_221:
-        mov r11, qword[rbp - 64]
-        inc r11
-        jmp ar_LBB51_200
-ar_LBB51_244:
-        xor r13d, r13d
-        jmp ar_LBB51_245
+        pop r11
+        div r11
+        mov rdx, qword[rbp - 88]
+        add edx, r9d
+        cmp rax, r10
+        ja ar_LBB51_242
+        jmp ar_LBB51_274
 ar_LBB51_230:
-        mov r13d, r12d
-        cmp qword[rbp - 56], 0
-        je ar_LBB51_245
-        mov rcx, qword[rbp - 56]
-        mov eax, dword[rcx + 40]
-        mov rcx, qword[rcx + 24]
-        add rcx, rbx
-        mov qword[rbp - 80], rcx
+        xor r13d, r13d
+        cmp qword[rbp - 72], 0
+        jne ar_LBB51_274
+        cmp qword[rsi + r11 + 8], 0
+        jne ar_LBB51_274
+        cmp dword[rsi + r11 + 44], 0
+        jne ar_LBB51_274
+        cmp qword[rsi + r11 + 56], 4
+        jne ar_LBB51_274
+        test byte[rsi + r11 + 24], 3
+        mov qword[rbp - 72], rcx
+        je ar_LBB51_235
+        jmp ar_LBB51_274
+ar_LBB51_222:
+        xor r13d, r13d
+        cmp qword[rbp - 80], 0
+        jne ar_LBB51_274
+        mov eax, dword[rsi + r11 + 40]
+        test rax, rax
+        je ar_LBB51_274
+        cmp eax, r12d
+        jae ar_LBB51_274
         shl rax, 6
-        mov rcx, qword[rbp - 48]
-        add rax, rcx
-        add rax, 32
-        mov qword[rbp - 48], rax
-        push 1
-        pop r12
-ar_LBB51_232:
-        mov r12d, r12d
-        mov rax, qword[rbp - 56]
+        cmp dword[rsi + rax + 4], 3
+        jne ar_LBB51_274
+        mov rax, qword[rsi + r11 + 32]
+        test rax, rax
+        je ar_LBB51_274
+        xor r13d, r13d
+        xor edx, edx
+        push 24
+        pop r8
+        div r8
+        test rdx, rdx
+        jne ar_LBB51_274
+        cmp qword[rsi + r11 + 56], 24
+        jne ar_LBB51_274
+        mov edx, dword[rsi + r11 + 44]
+        mov qword[rbp - 80], rcx
+        cmp rax, rdx
+        jb ar_LBB51_274
+ar_LBB51_235:
+        inc qword[rbp - 64]
+        jmp ar_LBB51_208
+ar_LBB51_244:
+        cmp qword[rbp - 80], 0
+        je ar_LBB51_245
+        mov rax, qword[rbp - 80]
         mov rax, qword[rax + 32]
+        xor r13d, r13d
         xor edx, edx
         push 24
         pop rcx
         div rcx
-        mov r14, rax
-        cmp rax, r12
-        jbe ar_LBB51_243
-        imul rdx, r12, 24
-        mov rax, qword[rbp - 80]
-        mov eax, dword[rax + rdx]
-        mov rcx, qword[rbp - 48]
+        mov qword[rbp - 48], rax
+        cmp qword[rbp - 72], 0
+        je ar_LBB51_249
+        mov rax, qword[rbp - 72]
+        mov eax, dword[rax + 40]
+        mov rcx, qword[rbp - 80]
+        sub rcx, rsi
+        sar rcx, 6
+        cmp rcx, rax
+        jne ar_LBB51_274
+        mov rax, qword[rbp - 48]
+        lea eax, [4*rax]
+        mov rcx, qword[rbp - 72]
+        cmp qword[rcx + 32], rax
+        jne ar_LBB51_274
+ar_LBB51_249:
+        mov rcx, qword[rbp - 80]
+        mov eax, dword[rcx + 40]
+        mov rcx, qword[rcx + 24]
+        add rcx, rbx
+        mov qword[rbp - 96], rcx
+        shl rax, 6
+        add rax, rsi
+        add rax, 32
+        mov qword[rbp - 56], rax
+        mov dword[rbp - 64], 0
+        mov dword[rbp - 88], 0
+ar_LBB51_250:
+        mov eax, dword[rbp - 88]
+        cmp dword[rbp - 48], eax
+        je ar_LBB51_251
+        mov edx, 0
+        cmp qword[rbp - 72], 0
+        je ar_LBB51_254
+        mov rax, qword[rbp - 72]
+        mov rax, qword[rax + 24]
+        add rax, rbx
+        mov ecx, dword[rbp - 64]
+        mov edx, dword[rcx + rax]
+ar_LBB51_254:
+        mov eax, dword[rbp - 88]
+        imul rsi, rax, 24
+        mov rax, qword[rbp - 96]
+        add rax, rsi
+        mov eax, dword[rax]
+        mov rcx, qword[rbp - 56]
         cmp qword[rcx], rax
-        jbe ar_LBB51_243
-        mov rsi, qword[rbp - 80]
-        movzx ecx, byte[rsi + rdx + 4]
-        movzx edx, word[rsi + rdx + 6]
-        cmp dx, word[rbx + 60]
-        jb ar_LBB51_236
-        mov esi, edx
-        add esi, 15
-        cmp si, 1
-        ja ar_LBB51_243
-ar_LBB51_236:
+        jbe ar_LBB51_273
+        mov rdi, qword[rbp - 96]
+        movzx ecx, byte[rdi + rsi + 4]
+        movzx esi, word[rdi + rsi + 6]
+        cmp dword[rbp - 88], 0
+        je ar_LBB51_256
+        cmp si, -1
+        je ar_LBB51_265
+        movzx r13d, si
+        jmp ar_LBB51_257
+ar_LBB51_256:
+        xor r13d, r13d
+        test si, si
+        mov esi, 0
+        jne ar_LBB51_274
+ar_LBB51_257:
+        test edx, edx
+        jne ar_LBB51_273
+        lea edx, [rsi + 15]
+        cmp dx, 2
+        jb ar_LBB51_267
+        cmp si, -257
+        ja ar_LBB51_273
+        cmp r13d, r12d
+        mov r13d, 0
+        jae ar_LBB51_274
         test rax, rax
-        je ar_LBB51_242
-        test dx, dx
-        je ar_LBB51_242
+        je ar_LBB51_272
+        test si, si
+        jne ar_LBB51_268
+        jmp ar_LBB51_272
+ar_LBB51_265:
+        cmp edx, 65280
+        jb ar_LBB51_273
+        mov r13d, 0
+        cmp edx, r12d
+        jae ar_LBB51_274
+ar_LBB51_267:
+        test rax, rax
+        je ar_LBB51_272
+ar_LBB51_268:
         mov edx, ecx
         shr edx, 4
         lea esi, [rdx - 3]
@@ -7602,44 +7676,54 @@ ar_LBB51_236:
         cmp edx, 10
         setne dl
         test dl, sil
-        jne ar_LBB51_242
+        jne ar_LBB51_272
         and ecx, 15
         add ecx, -3
         cmp ecx, 2
-        jb ar_LBB51_242
-        mov rcx, qword[rbp - 48]
-        mov r13, qword[rcx - 8]
-        add r13, rbx
-        cmp byte[rax + r13], 0
-        je ar_LBB51_242
-        add r13, rax
-        mov rdi, r13
+        jb ar_LBB51_272
+        mov rcx, qword[rbp - 56]
+        mov r14, qword[rcx - 8]
+        add r14, rbx
+        cmp byte[rax + r14], 0
+        je ar_LBB51_272
+        add r14, rax
+        mov rdi, r14
         call length
-        mov rdi, qword[rbp - 104]
+        xor r13d, r13d
+        mov rdi, qword[rbp - 112]
         mov rsi, r15
-        mov rdx, r13
+        mov rdx, r14
         mov ecx, eax
         xor r8d, r8d
         call add_symbol
         test eax, eax
-        je ar_LBB51_243
-ar_LBB51_242:
-        inc r12d
-        jmp ar_LBB51_232
-ar_LBB51_243:
+        je ar_LBB51_274
+ar_LBB51_272:
+        inc dword[rbp - 88]
+        add dword[rbp - 64], 4
+        jmp ar_LBB51_250
+ar_LBB51_273:
         xor r13d, r13d
-        cmp r14, r12
-        setbe r13b
-        jmp ar_LBB51_245
+        jmp ar_LBB51_274
 ar_LBB51_123:
-        mov rax, qword[rbp - 88]
-        mov qword[rbp - 56], rax
+        mov rax, qword[rbp - 72]
+        mov qword[rbp - 48], rax
 ar_LBB51_124:
         xor r13d, r13d
-        mov rax, qword[rbp - 56]
-        cmp rax, qword[rbp - 88]
+        mov rax, qword[rbp - 48]
+        cmp rax, qword[rbp - 72]
         setae r13b
-        jmp ar_LBB51_245
+        jmp ar_LBB51_274
+ar_LBB51_245:
+        xor r13d, r13d
+        cmp qword[rbp - 72], 0
+        sete r13b
+        jmp ar_LBB51_274
+ar_LBB51_251:
+        push 1
+        pop rax
+        mov r13d, eax
+        jmp ar_LBB51_274
 is_coff:
         mov edx, dword[rdi + 16]
         xor eax, eax

@@ -151,6 +151,7 @@ run_qemu_desktop() {
     run_check ar-large python3 tests/stage2-desktop/check-ar-large.py --bin-dir "$bin"
     run_check ar-mri python3 tests/stage2-desktop/check-ar-mri.py --bin-dir "$bin"
     run_check ar-coff python3 tests/stage2-desktop/check-ar-coff.py --bin-dir "$bin"
+    run_check ar-xindex python3 tests/stage2-desktop/check-ar-xindex.py --bin-dir "$bin"
     run_check ar-bsd python3 tests/stage2-desktop/check-ar-bsd.py --bin-dir "$bin"
     run_check ar-paths python3 tests/stage2-desktop/check-ar-paths.py --bin-dir "$bin"
     run_check ar-thin python3 tests/stage2-desktop/check-ar-thin.py --bin-dir "$bin"
