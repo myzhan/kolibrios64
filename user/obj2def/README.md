@@ -25,8 +25,12 @@ words are quoted. Quoted command-line paths may contain spaces.
 - AMD64 COFF uses ADDR64 references and 64-bit pairs. Both COFF formats
   support auxiliary symbol records and extended relocation counts.
 - KTCC and Clang ELF64 x86-64 relocatables use R_X86_64_64 with explicit
-  RELA addends. Name pointers must resolve to bytes in the same object.
-  Linked executables and archives are outside this interface.
+  RELA addends. The converter accepts extended section counts and
+  section-name table indices. It resolves SHN_XINDEX on both the table
+  and the name pointers through the linked SHT_SYMTAB_SHNDX section.
+  Absolute and common symbols cannot supply name bytes, even when the
+  object has real sections numbered 0xfff1 and 0xfff2. Name pointers must
+  resolve to bytes in the same object. Linked executables and archives are outside this interface.
 - Native `.k64` modules use the system loader's named export enumeration.
   Anonymous slots are skipped. A module with no named exports is rejected.
 
@@ -44,6 +48,7 @@ python3 -B tools/gen-coff-tools.py --tool obj2def
 mkdir -p build/user-obj2def
 INCLUDE=../fasm2/include ../fasm2/build/fasm2-bootstrap/fasmg-macos-x64 "-iInclude 'fasm2.inc'" user/obj2def/obj2def.asm build/user-obj2def/obj2def.bin
 python3 -B tests/stage2-desktop/check-obj2def-objects.py --bin-dir build/fasm2 --require-upstream
+python3 -B tests/stage2-desktop/check-obj2def-xindex.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-obj2def.py --bin-dir build/fasm2
 ```
 
@@ -52,3 +57,8 @@ The first test checks the four original KPCK objects under
 runs on checkouts missing those fixtures. It creates large ELF and COFF
 objects with a host Clang, then runs the converter, compiler, linker
 and clients inside a 128 MiB guest.
+
+The extended-index test runs in a 256 MiB guest. It reads a Clang
+object and a KTCC partial link with EXPORTS above section 65,535.
+Clients linked with both definitions call the installed Unicode module.
+Malformed index tables must leave writable definitions intact.

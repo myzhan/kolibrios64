@@ -5,7 +5,8 @@
 #include "coff-tools.h"
 
 enum { LIMIT=64*1024*1024, I386=0x14c, AMD64=0x8664 };
-enum { PROGBITS=1, SYMTAB=2, STRTAB=3, RELA=4, NOBITS=8, REL=9 };
+enum { PROGBITS=1, SYMTAB=2, STRTAB=3, RELA=4, NOBITS=8, REL=9, SYMTAB_SHNDX=18 };
+enum { LORESERVE=0xff00, ABS=0xfff1, COMMON=0xfff2, XINDEX=0xffff };
 typedef struct { long address; uint64_t size; } Loaded;
 extern Loaded object_load(const char *);
 extern long object_reserve(unsigned);
@@ -72,7 +73,7 @@ static int native_exports(const char *path) {
 }
 
 static uint64_t u64(const byte *p) { return u32(p) | (uint64_t)u32(p+4)<<32; }
-static const byte *object,*symbols,*section_headers,*rows;
+static const byte *object,*symbols,*section_headers,*section_indices,*rows;
 static unsigned file_size,sections,count,width,slots;
 static byte *primary;
 static unsigned *refs;
@@ -164,23 +165,52 @@ static const byte *elf_section(unsigned index) {
     if(!index || index>=sections) return 0;
     return section_headers+index*64;
 }
+// Only the 16-bit field has reserved values. A word in the parallel
+// table is always a real section number, even when it equals SHN_ABS.
+static unsigned elf_symbol_section(unsigned i) {
+    unsigned k=u16(symbols+24*i+6);
+    if(k==XINDEX) return u32(section_indices+4*i);
+    return k<LORESERVE?k:0;
+}
 static int elf_table(void) {
     if(file_size<64 || u32(object)!=0x464c457f || u16(object+4)!=0x0102 ||
        object[6]!=1 || u16(object+16)!=1 || u16(object+18)!=62 || u32(object+20)!=1 ||
        u16(object+52)!=64 || u16(object+56) || u16(object+58)!=64) return 0;
     sections=u16(object+60);
     uint64_t off=u64(object+40);
-    if(off<64 || !fits(off,64*sections)) return 0;
+    if(sections>=LORESERVE || off<64 || (off&7) || !fits(off,64)) return 0;
     section_headers=object+off;
+    if(u32(section_headers+4)) return 0;
+    uint64_t large_count=u64(section_headers+32);
+    if(!sections) {
+        if(large_count<LORESERVE || large_count>LIMIT/64) return 0;
+        sections=large_count;
+    } else if(large_count) return 0;
+    if(sections<2 || !fits(off,64ull*sections)) return 0;
+    unsigned names=u16(object+62),extended_names=u32(section_headers+40);
+    if(names==XINDEX) {
+        if(extended_names<LORESERVE) return 0;
+        names=extended_names;
+    } else if(names>=LORESERVE || extended_names) return 0;
+    if(names>=sections) return 0;
+    const byte *indices=0;
     unsigned symtab=0;
     for(unsigned i=1;i<sections;i++) {
         const byte *s=elf_section(i);
         unsigned type=u32(s+4);
         if(type!=NOBITS && !fits(u64(s+24),u64(s+32))) return 0;
         if(type==SYMTAB) {
-            if(symtab || u64(s+56)!=24 || u64(s+32)%24) return 0;
+            if(symtab || u64(s+56)!=24 || (u64(s+24)&7) || u64(s+32)%24) return 0;
             symtab=i;
+        } else if(type==SYMTAB_SHNDX) {
+            if(indices || u64(s+8) || u32(s+44) || u64(s+56)!=4 || (u64(s+24)&3)) return 0;
+            indices=s;
         }
+    }
+    if(names) {
+        const byte *s=elf_section(names);
+        uint64_t offset=u64(s+24),size=u64(s+32);
+        if(u32(s+4)!=STRTAB || !size || object[offset] || object[offset+size-1]) return 0;
     }
     if(!symtab) return 0;
     const byte *syms=elf_section(symtab),*str=elf_section(u32(syms+40));
@@ -190,17 +220,28 @@ static int elf_table(void) {
     if(*strings || strings[bytes-1]) return 0;
     symbols=object+u64(syms+24);
     count=u64(syms+32)/24;
-    for(unsigned i=1;i<count;i++) {
+    if(!count || u32(syms+44)>count) return 0;
+    section_indices=0;
+    if(indices) {
+        if(u32(indices+40)!=symtab || u64(indices+32)!=4ull*count) return 0;
+        section_indices=object+u64(indices+24);
+    }
+    unsigned index=0;
+    for(unsigned i=0;i<count;i++) {
         const byte *sym=symbols+24*i;
-        unsigned name=u32(sym);
-        if(name>=bytes) return 0;
-        if(u16(sym+6) && is_table(strings+name,bytes-name)) {
-            if(table) return 0;
+        unsigned name=u32(sym),k=u16(sym+6);
+        unsigned extra=section_indices?u32(section_indices+4*i):0;
+        if(name>=bytes || (!i && k)) return 0;
+        if(k==XINDEX) {
+            if(extra<LORESERVE || extra>=sections) return 0;
+        } else if(extra || (k!=ABS && k!=COMMON && (k>=LORESERVE || k>=sections))) return 0;
+        if(k && is_table(strings+name,bytes-name)) {
+            index=elf_symbol_section(i);
+            if(table || !index) return 0;
             table=sym;
         }
     }
     if(!table) return 0;
-    unsigned index=u16(table+6);
     const byte *sec=elf_section(index);
     if(!sec || u32(sec+4)!=PROGBITS || u64(table+8)>=u64(sec+32)) return 0;
     unsigned pos=u64(table+8),len=u64(sec+32)-pos;
@@ -235,8 +276,9 @@ static int export_rows(int elf) {
         unsigned limit;
         uint64_t base,add;
         if(elf) {
-            const byte *sym=symbols+24*u32(r+12);
-            const byte *sec=elf_section(u16(sym+6));
+            unsigned k=u32(r+12);
+            const byte *sym=symbols+24*k;
+            const byte *sec=elf_section(elf_symbol_section(k));
             if(!sec || u32(sec+4)!=PROGBITS) return 0;
             data=object+u64(sec+24);
             limit=u64(sec+32);

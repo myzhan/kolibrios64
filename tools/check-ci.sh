@@ -234,6 +234,7 @@ run_qemu_desktop() {
     run_check obj2def python3 tests/stage2-desktop/check-obj2def.py --bin-dir "$bin"
     run_check clink python3 -B tests/stage2-desktop/check-clink.py --bin-dir "$bin"
     run_check obj2def-objects python3 -B tests/stage2-desktop/check-obj2def-objects.py --bin-dir "$bin"
+    run_check obj2def-xindex python3 -B tests/stage2-desktop/check-obj2def-xindex.py --bin-dir "$bin"
     run_check socket-tools python3 tests/stage2-desktop/check-socket-tools.py --bin-dir "$bin"
     run_check launch python3 tests/stage2-desktop/check-launch.py --bin-dir "$bin"
     run_check kobra python3 tests/stage2-desktop/check-kobra.py --bin-dir "$bin"
