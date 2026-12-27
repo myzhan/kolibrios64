@@ -10,3 +10,8 @@ INPUT_SESSION_KEY     = 4       ; EDX Set 1, bit 8 E0, bit 7 break
 INPUT_SESSION_WHEEL   = 5       ; EDX up, R10D right (-127..127)
 INPUT_SESSION_QUERY   = 6       ; zero only for current owner
 INPUT_SESSION_RESET   = 7       ; release keys and buttons, retain session
+; Original 18.19.4/5. No OPEN is needed. A foreground caller can move
+; once, or hold a synthetic button mask until release, Escape or exit.
+; An implicit hold never grants access to keyboard or wheel operations.
+INPUT_SESSION_POSITION = 8      ; EDX x, R10D y
+INPUT_SESSION_SIMULATE = 9      ; EDX L/R/M/back/forward

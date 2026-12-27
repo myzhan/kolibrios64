@@ -9,22 +9,66 @@ app_cursor_file:
         mov     rcx,r14
         test    r15,r15
         jz      .path
+        cmp     r13,CURSOR_LENGTH_FROM_CUR
+        jne     .memory
+        ; 37.4 supplies no byte count. Read the header, then the bounded
+        ; directory to determine the end of the selected 32x32 resource.
+        ; Decode below revalidates the final snapshot independently.
+        mov     r13d,6
+        call    .fetch
+        test    eax,eax
+        jnz     .out
+        cmp     dword [app_cursor_staging],00020000h
+        jne     .invalid
+        movzx   r13d,word [app_cursor_staging+4]
+        test    r13d,r13d
+        jz      .invalid
+        shl     r13d,4
+        add     r13d,6
+        cmp     r13d,CURSOR_FILE_MAX
+        ja      .invalid
+        call    .fetch
+        test    eax,eax
+        jnz     .out
+        lea     rsi,[app_cursor_staging+6]
+        lea     rdi,[app_cursor_staging+r13]
+.search:
+        cmp     word [rsi],2020h
+        je      .extent
+        add     rsi,16
+        cmp     rsi,rdi
+        jb      .search
+        jmp     .invalid
+.extent:
+        mov     eax,[rsi+12]
+        cmp     rax,r13
+        jb      .invalid
+        mov     r13d,[rsi+8]
+        add     r13,rax                ; no dword wrap of offset + length
+.memory:
         cmp     r13,CURSOR_FILE_MAX
         ja      .invalid
         cmp     r13,22
         jb      .invalid
+        call    .fetch
+        test    eax,eax
+        jnz     .out
+        jmp     .decode
+.fetch:
+        sub     rsp,40
+        mov     rcx,r14
         mov     rdx,r13
         xor     r8d,r8d
         call    app_check_range
         test    eax,eax
-        jnz     .out
+        jnz     .fetched
         mov     rcx,r14
         lea     rdx,[app_cursor_staging]
         mov     r8,r13
         call    app_copy_from_user
-        test    eax,eax
-        jnz     .out
-        jmp     .decode
+.fetched:
+        add     rsp,40
+        ret
 .path:
         cmp     r13,FILE_PATH_UTF8
         ja      .invalid

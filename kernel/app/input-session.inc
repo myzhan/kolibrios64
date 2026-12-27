@@ -4,12 +4,18 @@ app_input_session:
         app_enter
         mov     rbp,[app_task_running]
         mov     rsi,[r12+CPU_FRAME_RSI]
-        cmp     rsi,INPUT_SESSION_OPEN
-        je      .open
-        cmp     [input_session_owner],rbp
-        jne     .denied
         mov     edx,[r12+CPU_FRAME_RDX]
         mov     ecx,[r12+CPU_FRAME_R10]
+        cmp     rsi,INPUT_SESSION_OPEN
+        je      .open
+        cmp     rsi,INPUT_SESSION_POSITION
+        je      .pointer
+        cmp     rsi,INPUT_SESSION_SIMULATE
+        je      .pointer
+        cmp     [input_session_owner],rbp
+        jne     .denied
+        cmp     byte [input_session_pointer_only],0
+        jne     .denied
         test    rsi,rsi
         jz      .close
         cmp     rsi,INPUT_SESSION_QUERY
@@ -87,6 +93,20 @@ app_input_session:
 .publish:
         call    input_key.session
         jmp     .ok
+; A drag can move the focus away from its owner. The owner must still
+; be able to release the buttons. Keep the USB and keypad masks intact.
+.pointer:
+        cmp     [input_session_owner],rbp
+        jne     .open
+        cmp     rsi,INPUT_SESSION_POSITION
+        je      .move
+        test    edx,edx
+        jnz     .buttons
+        cmp     byte [input_session_pointer_only],0
+        je      .buttons
+        mov     byte [input_session_pointer_only],0
+        mov     qword [input_session_owner],0
+        jmp     .buttons
 .open:
         mov     rcx,[app_window_running]
         cmp     [app_window_front],rcx
@@ -101,6 +121,19 @@ app_input_session:
         jnz     .denied
         cmp     qword [input_session_owner],0
         jne     .busy
+        cmp     rsi,INPUT_SESSION_OPEN
+        je      .claim
+        mov     ecx,[r12+CPU_FRAME_R10]
+        cmp     rsi,INPUT_SESSION_POSITION
+        je      .move
+        cmp     edx,31
+        ja      .invalid
+        test    edx,edx
+        jz      .ok
+        mov     [input_session_owner],rbp
+        mov     byte [input_session_pointer_only],1
+        jmp     .buttons
+.claim:
         mov     [input_session_owner],rbp
         jmp     .ok
 .close:

@@ -1,6 +1,7 @@
 ; Local shutdown, task exit and client leave share one cleanup path.
 ; Replay only breaks owned by this source, including E0 modifiers.
 input_session_cancel:
+        mov     byte [input_session_pointer_only],0
         mov     qword [input_session_owner],0
 input_session_reset:
         input_enter

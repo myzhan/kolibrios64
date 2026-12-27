@@ -188,6 +188,7 @@ SYSTEM_CURSOR_SELECT = 178      ; RSI handle, RAX previous handle (0 for direct 
 SYSTEM_CURSOR_DELETE = 179      ; RSI handle, RAX 0, resets windows using it
 CURSOR_LOAD_FILE = 0            ; NUL-terminated path, R10 FILE_PATH_* or 0
 CURSOR_LOAD_MEMORY = 1          ; CUR data, R10 file length
+CURSOR_LENGTH_FROM_CUR = -1     ; optional R10 for 37.4 callers without a length
 CURSOR_LOAD_INDIRECT = 2        ; 32x32 BGRA, RDX = 0xXXYY0002
 CURSOR_FILE_MAX = 16383
 CURSOR_HANDLE_LIMIT = 8

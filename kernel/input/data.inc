@@ -57,6 +57,7 @@ if defined K64_RUNTIME
 input_session_owner:       dq 0
 input_session_buttons:     db 0
 input_session_held:        db 0
+input_session_pointer_only: db 0
 input_key_sources:         db (INPUT_RAW_E0_FLAG + 128) dup 0
 align 8
 input_pointer_settings:    dq 4,3,64,0,0,0
