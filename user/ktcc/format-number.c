@@ -39,16 +39,10 @@ static size_t _ntoa_format(out_fct_type out,char *dst,size_t at,size_t cap,
     return field(out,dst,at,cap,prefix,pre,s,len,prec>len?prec-len:0,width,flags);
 }
 
-/* A finite binary64 is m * 2^e. For negative e, form m * 5^-e and
-   move the decimal point. At most 768 significant decimal digits.
-   Integer conversion avoids a libm dependency and double rounding. */
-static int decimal_digits(unsigned long bits,char *digits,int *point) {
-    int e=(bits>>52)&2047;
-    unsigned long m=bits&0xfffffffffffffUL;
-    if(e) m|=1UL<<52;
+/* A finite binary64 or x87 number is m * 2^e. For negative e, form
+   m * 5^-e and move the decimal point. Avoid rounding via double. */
+static int decimal_digits(unsigned long m,int e,unsigned *blocks,char *digits,int *point) {
     if(!m) { digits[0]='0'; *point=1; return 1; }
-    e=(e?e:1)-1075;
-    unsigned blocks[86];
     int n=0,scale=e<0?-e:0;
     while(m) { blocks[n++]=m%1000000000; m/=1000000000; }
     int steps=e<0?-e:e;
@@ -97,17 +91,47 @@ static int round_digits(char *s,int n,int keep,int *point) {
     return keep;
 }
 static size_t decimal_field(out_fct_type out,char *dst,size_t at,size_t cap,
-                            double value,unsigned prec,unsigned width,unsigned flags,int exp) {
-    union { double f; unsigned long u; } v;
-    v.f=value;
-    char sign=number_sign(v.u>>63,flags);
+                            va_list va,unsigned prec,unsigned width,unsigned flags,int exp) {
+    unsigned long m;
+    int e,negative,special,nan;
+    if(flags&FLAGS_LONG_DOUBLE) {
+        /* x86-64 SysV passes the padded 80-bit value on the stack. */
+        union { long double ld; struct { unsigned long mant; unsigned short se; } x; } v;
+        v.ld=va_arg(va,long double);
+        m=v.x.mant;
+        negative=v.x.se>>15;
+        e=v.x.se&32767;
+        special=e==32767;
+        nan=m!=0x8000000000000000UL;
+        e=(e?e:1)-16446;
+    } else {
+        union { double f; unsigned long u; } v;
+        v.f=va_arg(va,double);
+        m=v.u&0xfffffffffffffUL;
+        negative=v.u>>63;
+        e=(v.u>>52)&2047;
+        special=e==2047;
+        nan=m!=0;
+        if(e) m|=1UL<<52;
+        e=(e?e:1)-1075;
+    }
+    char sign=number_sign(negative,flags);
     int upper=flags&FLAGS_UPPERCASE;
-    if(((v.u>>52)&2047)==2047) {
-        const char *word=(v.u&0xfffffffffffffUL)?(upper?"NAN":"nan"):(upper?"INF":"inf");
+    if(special) {
+        const char *word=nan?(upper?"NAN":"nan"):(upper?"INF":"inf");
         return field(out,dst,at,cap,&sign,!!sign,word,3,0,width,flags&~FLAGS_ZEROPAD);
     }
-    char digits[770],text[1440];
-    int point,len=decimal_digits(v.u,digits,&point);
+    /* Common range fits on the stack. x87 extremes require at most
+       11515 significant digits or 4933 integer digits plus precision. */
+    unsigned small[86],*large=0;
+    char buf[780],tmp[1440],*digits=buf,*text=tmp;
+    if(m && (e < -1074 || e > 971)) {
+        large=malloc(1280*sizeof(unsigned)+11520+6040);
+        if(!large) return (size_t)-1;
+        digits=(char *)(large+1280);
+        text=digits+11520;
+    }
+    int point,len=decimal_digits(m,e,large?large:small,digits,&point);
     int general=flags&FLAGS_ADAPT_EXP;
     int p=(flags&FLAGS_PRECISION)?prec:6;
     if(general && !p) p=1;
@@ -131,9 +155,12 @@ static size_t decimal_field(out_fct_type out,char *dst,size_t at,size_t cap,
         text[n++]=upper?'E':'e';
         text[n++]=e<0?'-':'+';
         if(e<0) e=-e;
-        if(e>=100) text[n++]='0'+e/100;
+        if(e>=1000) text[n++]='0'+e/1000;
+        if(e>=100) text[n++]='0'+e/100%10;
         text[n++]='0'+e/10%10;
         text[n++]='0'+e%10;
     }
-    return field(out,dst,at,cap,&sign,!!sign,text,n,0,width,flags);
+    at=field(out,dst,at,cap,&sign,!!sign,text,n,0,width,flags);
+    if(large) free(large);
+    return at;
 }

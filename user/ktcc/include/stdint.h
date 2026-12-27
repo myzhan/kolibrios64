@@ -1,18 +1,106 @@
+/* Adapted from ktcc/libc.obj/include/stdint.h for native LP64. */
 #ifndef K64_STDINT_H
 #define K64_STDINT_H
+#define _STDINT_H_
+
+#include <stddef.h>
+#include <limits.h>
+
+#ifndef __int8_t_defined
+#define __int8_t_defined
 typedef signed char int8_t;
 typedef unsigned char uint8_t;
 typedef short int16_t;
 typedef unsigned short uint16_t;
 typedef int int32_t;
-typedef unsigned uint32_t;
+typedef unsigned int uint32_t;
 typedef long int64_t;
 typedef unsigned long uint64_t;
+typedef int64_t intmax_t;
+typedef uint64_t uintmax_t;
+#endif
+
 typedef long intptr_t;
 typedef unsigned long uintptr_t;
-#define INT32_MAX 2147483647
-#define UINT32_MAX 4294967295U
-#define INT64_MAX 9223372036854775807LL
-#define UINT64_MAX 18446744073709551615ULL
-#define SIZE_MAX UINT64_MAX
-#endif
+
+typedef int8_t int_least8_t;
+typedef uint8_t uint_least8_t;
+typedef int16_t int_least16_t;
+typedef uint16_t uint_least16_t;
+typedef int32_t int_least32_t;
+typedef uint32_t uint_least32_t;
+typedef int64_t int_least64_t;
+typedef uint64_t uint_least64_t;
+
+/* Match the original SCN*FAST formats, including int for the 16-bit case. */
+typedef int8_t int_fast8_t;
+typedef uint8_t uint_fast8_t;
+typedef int32_t int_fast16_t;
+typedef uint32_t uint_fast16_t;
+typedef int32_t int_fast32_t;
+typedef uint32_t uint_fast32_t;
+typedef int64_t int_fast64_t;
+typedef uint64_t uint_fast64_t;
+
+#define INT8_MIN    SCHAR_MIN
+#define INT8_MAX    SCHAR_MAX
+#define UINT8_MAX   UCHAR_MAX
+#define INT16_MIN   SHRT_MIN
+#define INT16_MAX   SHRT_MAX
+#define UINT16_MAX  USHRT_MAX
+#define INT32_MIN   INT_MIN
+#define INT32_MAX   INT_MAX
+#define UINT32_MAX  UINT_MAX
+#define INT64_MIN   LONG_MIN
+#define INT64_MAX   LONG_MAX
+#define UINT64_MAX  ULONG_MAX
+
+#define INT_LEAST8_MIN    INT8_MIN
+#define INT_LEAST8_MAX    INT8_MAX
+#define UINT_LEAST8_MAX   UINT8_MAX
+#define INT_LEAST16_MIN   INT16_MIN
+#define INT_LEAST16_MAX   INT16_MAX
+#define UINT_LEAST16_MAX  UINT16_MAX
+#define INT_LEAST32_MIN   INT32_MIN
+#define INT_LEAST32_MAX   INT32_MAX
+#define UINT_LEAST32_MAX  UINT32_MAX
+#define INT_LEAST64_MIN   INT64_MIN
+#define INT_LEAST64_MAX   INT64_MAX
+#define UINT_LEAST64_MAX  UINT64_MAX
+
+#define INT_FAST8_MIN    INT8_MIN
+#define INT_FAST8_MAX    INT8_MAX
+#define UINT_FAST8_MAX   UINT8_MAX
+#define INT_FAST16_MIN   INT32_MIN
+#define INT_FAST16_MAX   INT32_MAX
+#define UINT_FAST16_MAX  UINT32_MAX
+#define INT_FAST32_MIN   INT32_MIN
+#define INT_FAST32_MAX   INT32_MAX
+#define UINT_FAST32_MAX  UINT32_MAX
+#define INT_FAST64_MIN   INT64_MIN
+#define INT_FAST64_MAX   INT64_MAX
+#define UINT_FAST64_MAX  UINT64_MAX
+
+#define INTPTR_MIN   INT64_MIN
+#define INTPTR_MAX   INT64_MAX
+#define UINTPTR_MAX  UINT64_MAX
+#define INTMAX_MIN   INT64_MIN
+#define INTMAX_MAX   INT64_MAX
+#define UINTMAX_MAX  UINT64_MAX
+#define PTRDIFF_MIN  INT64_MIN
+#define PTRDIFF_MAX  INT64_MAX
+#define SIZE_MAX     UINT64_MAX
+
+/* Integer promotions make both 8- and 16-bit constants fit in int. */
+#define INT8_C(n)    n
+#define UINT8_C(n)   n
+#define INT16_C(n)   n
+#define UINT16_C(n)  n
+#define INT32_C(n)   n
+#define UINT32_C(n)  n##U
+#define INT64_C(n)   n##L
+#define UINT64_C(n)  n##UL
+#define INTMAX_C(n)  INT64_C(n)
+#define UINTMAX_C(n) UINT64_C(n)
+
+#endif /* K64_STDINT_H */

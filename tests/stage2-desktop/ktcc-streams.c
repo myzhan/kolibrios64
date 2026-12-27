@@ -124,7 +124,7 @@ int main(void) {
     f=fopen("/KSTREAM.TMP","ab+");
     CHECK(f && !fseek(f,0,SEEK_SET) && fputc(255,f)==255 && ftell(f)==15);
     CHECK(!fclose(f) && !rename("/KSTREAM.TMP","/KSTREAM.BIN"));
-    f=fopen("/KSTREAM.BIN","rb");
+    f=fopen("0:/KSTREAM.BIN","rb");
     CHECK(f && !fwrite("!",1,1,f) && ferror(f));
     clearerr(f);
     CHECK(!ferror(f) && !fread(buf,0,100,f));

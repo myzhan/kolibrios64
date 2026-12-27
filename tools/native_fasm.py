@@ -16,7 +16,8 @@ def compile_c(source, clang, *, extra_flags=()):
     return (source.parent / 'native.s').read_text()
 
 
-def fasm_source(assembly, prefix, bss_base, *, read_only_tables=False, initialized_data=False):
+def fasm_source(assembly, prefix, bss_base, *, read_only_tables=False, initialized_data=False,
+                literal_chunk=None):
     text, bss, initial, constructors = [], [], [], []
     dest = text
     section = ".text"
@@ -63,6 +64,13 @@ def fasm_source(assembly, prefix, bss_base, *, read_only_tables=False, initializ
                 line += ', ' + (fill or '0x90')
         elif op in ('.asciz', '.ascii'):
             literal = ast.literal_eval('b' + arg) + (bytes(1) if op == '.asciz' else b'')
+            # fasm2's db macro repeatedly matches the unconsumed tail.
+            # Bound that work for embedded sources with tens of thousands
+            # of bytes while keeping one terminating zero per .asciz.
+            if literal_chunk and len(literal)>literal_chunk:
+                for i in range(0,len(literal),literal_chunk):
+                    dest.append('        db '+','.join(map(str,literal[i:i+literal_chunk])))
+                continue
             line = 'db ' + ','.join(str(b) for b in literal)
         elif op == '.zero':
             count, separator, fill = arg.partition(',')

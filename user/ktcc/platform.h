@@ -6,9 +6,11 @@ typedef long time_t;
 struct tm {int tm_sec,tm_min,tm_hour,tm_mday,tm_mon,tm_year;};
 struct stat { long st_size, st_mode, st_dev, st_ino; };
 typedef long off_t;
-typedef int jmp_buf;
-#define setjmp(x) 0
-#define longjmp(x,y) exit(y)
+#ifdef K64_BOOTSTRAP
+#include <setjmp.h>
+#else
+#include "include/setjmp.h"
+#endif
 #define O_RDONLY 0
 #define O_WRONLY 1
 #define O_CREAT 2
@@ -20,6 +22,7 @@ typedef int jmp_buf;
 #define stdout ((FILE*)1)
 #define stderr ((FILE*)2)
 #define EOF (-1)
+#define ENOENT 3
 #define alloca __builtin_alloca
 void *malloc(size_t),*realloc(void *,size_t);
 void free(void*);

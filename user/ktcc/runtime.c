@@ -1,7 +1,7 @@
 /* This source is compiled by the guest compiler together with the inputs. */
 typedef unsigned long size_t;
 long k64_call(long,long,long,long,long);
-void _Exit(int status) { k64_call(0,status,0,0,0); for (;;) {} }
+void _Exit(int status) { k64_call(0,(unsigned)status,0,0,0); for (;;) {} }
 void _exit(int status) { _Exit(status); }
 void *malloc(size_t n) {
     long p=k64_call(10,48,n,0,0);
@@ -9,7 +9,8 @@ void *malloc(size_t n) {
 }
 void free(void *p) { if (p) k64_call(10,49,(long)p,0,0); }
 /* K64_ATEXIT */
-void exit(int status) { __run_atexit(); _Exit(status); }
+void __k64_close_streams(void);
+void exit(int status) { __run_atexit(); __k64_close_streams(); _Exit(status); }
 void *realloc(void *p,size_t n) {
     long v=k64_call(10,50,(long)p,n,0);
     return v>0?(void *)v:0;
@@ -47,35 +48,10 @@ int k64_write(const char *p,size_t n) {
     return 0;
 }
 /* K64_STREAMS */
-int putchar(int ch) {
-    char c=ch;
-    return k64_write(&c,1)?-1:ch;
-}
-int puts(const char *s) {if(k64_write(s,strlen(s))) return -1;return k64_write("\r\n",2);}
-int main(int argc,char **argv);
-int __k64_start(char *args) {
-    char *argv[130],path[4096];
-    int argc=1;
-    if (k64_call(10,31,(long)path,sizeof(path),0)<0) path[0]=0;
-    argv[0]=path;
-    while(args&&*args&&argc<129) {
-        while(*args==' '||*args=='\t') args++;
-        if(!*args) break;
-        int quoted=0;
-        char *d=args;
-        argv[argc++]=d;
-        while(*args&&(quoted||(*args!=' '&&*args!='\t'))) {
-            if (*args=='"') quoted=!quoted;
-            else *d++=*args;
-            args++;
-        }
-        if (*args) args++;
-        *d=0;
-    }
-    argv[argc]=0;
-    int status=main(argc,argv);
-    __run_atexit();
-    return status;
+long k64_clip_count(unsigned long *revision) {
+    Transfer r=k64_call6(13,4,0,0,0,0,0);
+    if (revision) *revision=r.bytes;
+    return r.status;
 }
 
 void abort(void) { _Exit(1); }
@@ -146,6 +122,75 @@ int sprintf(char *dst,const char *fmt,...) {
     __va_list_struct ap;
     __va_start(&ap,__builtin_frame_address(0));
     return vsprintf(dst,fmt,&ap);
+}
+
+int vasprintf(char **out,const char *fmt,__va_list_struct *ap) {
+    if(!out || !fmt) { errno=EINVAL; return -1; }
+    *out=0;
+    __va_list_struct measure=*ap;
+    int length=render(0,0,0,fmt,&measure);
+    if(length<0) { errno=EOVERFLOW; return -1; }
+    size_t size=(size_t)length+1;
+    char *text=malloc(size);
+    if(!text) { errno=ENOMEM; return -1; }
+    if(render(0,text,size,fmt,ap)!=length) {
+        free(text);
+        errno=EOVERFLOW;
+        return -1;
+    }
+    *out=text;
+    return length;
+}
+int asprintf(char **out,const char *fmt,...) {
+    __va_list_struct ap;
+    __va_start(&ap,__builtin_frame_address(0));
+    return vasprintf(out,fmt,&ap);
+}
+
+/* A descriptor write does not take ownership. Keep messages within the
+   kernel's atomic pipe limit together, including embedded zero bytes. */
+int vdprintf(int fd,const char *fmt,__va_list_struct *ap) {
+    FILE endpoint;
+    FILE *f=standard_stream(fd);
+    if(!f) {
+        long mode=k64_call(10,89,fd,0,0);
+        if(mode<0 || !(mode&WR)) { errno=EBADF; return -1; }
+        memset(&endpoint,0,sizeof(endpoint));
+        endpoint.flags=ENDPOINT|WR;
+        endpoint.endpoint=fd;
+        f=&endpoint;
+    }
+    if(!(f->flags&WR)) { errno=EBADF; return -1; }
+    char *text;
+    int length=vasprintf(&text,fmt,ap);
+    if(length<0) return -1;
+    if(fwrite(text,1,length,f)!=length) length=-1;
+    free(text);
+    return length;
+}
+int dprintf(int fd,const char *fmt,...) {
+    __va_list_struct ap;
+    __va_start(&ap,__builtin_frame_address(0));
+    return vdprintf(fd,fmt,&ap);
+}
+
+/* Keep both 64-bit results of THREAD_REGION_OPEN. Legacy callers
+ * distinguish errors from byte counts by the returned pointer. */
+int _ksys_shm_open(const char *name,int mode,int size,char **area) {
+    if(!area) return 33;
+    Transfer r=k64_call6(10,67,(long)name,mode,size,0,0);
+    if(r.status<0) {
+        *area=0;
+        if(r.status==-3) return 5;
+        if(r.status==-4 || r.status==-5) return 10;
+        if(r.status==-2) return 30;
+        return 33;
+    }
+    *area=(char *)r.status;
+    return (int)((r.bytes+4095)&~4095UL);
+}
+void _ksys_shm_close(const char *name) {
+    k64_call(10,68,(long)name,0,0);
 }
 
 /* K64_DRIVER_TYPES */

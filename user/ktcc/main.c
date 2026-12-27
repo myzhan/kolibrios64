@@ -1,5 +1,8 @@
 /* Original TinyCC frontend, C generator, assembler and ELF relocator.
  * Only the final image writer and driver are specific to KolibriOS64. */
+/* Bound input and output sizes before TinyCC's int-sized section math.
+ * This limit is independent of the executable loader's RX/RW layout. */
+#define KT_OBJECT_LIMIT (64U*1024*1024)
 #ifdef K64_HOST
 #include "host.h"
 #else
@@ -10,7 +13,7 @@
  * bytes of CValue or host ABI padding into an executable. */
 static void store_x87(void *out,long double value) {
     memset(out,0,16);
-#if __LDBL_MANT_DIG__ == 64
+#if defined(K64_BOOTSTRAP) || __LDBL_MANT_DIG__ == 64
     memcpy(out,&value,10);
 #elif __LDBL_MANT_DIG__ == 53
     unsigned long bits;
@@ -32,14 +35,32 @@ static void store_x87(void *out,long double value) {
 #error Unsupported host long double representation
 #endif
 }
+struct Sym;
+static void k64_put_common(struct Sym *sym,int align,int size);
+static int k64_debug_lines;
+static void k64_debug_line(void);
 #include "libtcc.c"
 #include "runtime.inc"
+enum { DRIVER_TCC, DRIVER_CMM, DRIVER_XDPK };
+#ifdef K64_EMBEDDED
+static const unsigned char *startup_template(void) {
+    static const unsigned char bytes[]={
+#include "host-startup.inc"
+    };
+    return bytes;
+}
+#else
 #include "frontend.c"
 
 extern const unsigned char *startup_template(void);
+#endif
 enum { STARTUP_BYTES=224, WORKER_OFFSET=208, CLIP_READ_OFFSET=160, GENERATION_OFFSET=144, CALL_OFFSET=104, CALL6_OFFSET=118, RX_LIMIT=0x200000, RW_LIMIT=0x1ef000 };
 #define RX_BASE 0x100400000UL
 #define RW_BASE 0x100600000UL
+#define SEGMENT_RX 0x400000000UL
+#define SEGMENT_RW 0x408000000UL
+#define SEGMENT_RW_LIMIT (256UL*1024*1024)
+#define SEGMENT_HEADER 48
 
 static int publish(const char *path, const unsigned char *p, unsigned n) {
     if (call(11,6,path,0,0)!=0) return -1;
@@ -54,26 +75,305 @@ fail:
     return -1;
 }
 
+#include "object.c"
+#include "def.c"
+#include "module.c"
+/* KolDbg reads at most 128 KiB and stores 2048 symbols including its
+ * builtins and register names. Keep labels short enough for a command. */
+enum { DBG_NAMES=2000, DBG_BYTES=128*1024, DBG_NAME=80, DBG_HASH=4096 };
+#define DBG_LINE ".k64.line."
+typedef struct {
+    const char *path;
+    unsigned count,bytes,omitted;
+    unsigned short slots[DBG_HASH];
+    struct { char *name; unsigned symbol,line_unit; } row[DBG_NAMES];
+} DebugMap;
+
+/* KolDbg expressions split tokens at spaces and arithmetic operators. */
+static void debug_name(char *dst,const char *p,unsigned cap) {
+    while(*p && cap--) {
+        unsigned char c=*p++;
+        *dst++=((c>='a' && c<='z') || (c>='A' && c<='Z') ||
+                (c>='0' && c<='9') || strchr("_$.:",c))?c:'_';
+    }
+    *dst=0;
+}
+
+/* Called at TinyCC's function and statement debug sites. Local NOTYPE
+ * labels follow section offsets across -c, archives and partial links. */
+static void k64_debug_line(void) {
+    if(nocode_wanted || !file || !cur_text_section || file->line_num<=0) return;
+    char unit[49],name[DBG_NAME+1];
+    debug_name(unit,tcc_basename(file->filename),sizeof(unit)-1);
+    snprintf(name,sizeof(name),DBG_LINE "%s:%d",unit,file->line_num);
+    put_elf_sym(symtab_section,ind,0,ELF64_ST_INFO(STB_LOCAL,STT_NOTYPE),
+                0,cur_text_section->sh_num,name);
+}
+
+static int debug_reserved(const char *name) {
+    static const char *const names[]={
+        "base","entry","size","$","rip","rsp","rflags","rax","rbx","rcx","rdx",
+        "rsi","rdi","rbp","r8","r9","r10","r11","r12","r13","r14","r15",
+        "al","bl","cl","dl","ah","bh","ch","dh","ax","bx","cx","dx","si","di",
+        "bp","sp","eax","ebx","ecx","edx","esi","edi","ebp","esp","eip",NULL
+    };
+    for(int i=0;names[i];i++) if(!strcmp(name,names[i])) return 1;
+    return 0;
+}
+
+static void debug_add(DebugMap *m,const char *raw,unsigned index,unsigned line_unit) {
+    char name[DBG_NAME+1];
+    debug_name(name,raw,DBG_NAME);
+    if(!*name) return;
+    unsigned slot;
+    for(unsigned suffix=2;;suffix++) {
+        slot=elf_hash((const unsigned char *)name)%DBG_HASH;
+        while(m->slots[slot] && strcmp(m->row[m->slots[slot]-1].name,name))
+            slot=(slot+1)%DBG_HASH;
+        if(!m->slots[slot]) break;
+        /* The function and first statement often share a line. Keep the
+         * first stop per translation unit, and retain different units
+         * that happen to share the same basename. */
+        if(line_unit && m->row[m->slots[slot]-1].line_unit==line_unit) return;
+        debug_name(name,raw,DBG_NAME-12);
+        sprintf(name+strlen(name),".%u",suffix);
+    }
+    unsigned length=21+strlen(name); /* 0x, 16 hex digits, space, CRLF */
+    if(m->count==DBG_NAMES || m->bytes+length>DBG_BYTES) { m->omitted++; return; }
+    m->bytes+=length;
+    m->row[m->count].name=tcc_strdup(name);
+    m->row[m->count].symbol=index;
+    m->row[m->count].line_unit=line_unit;
+    m->slots[slot]=++m->count;
+}
+
+/* Capture user definitions before the implicit runtime is linked. Keep
+ * symbol indices until RX/RW layout, GOT and COMMON allocation are final. */
+static DebugMap *collect_debug(TCCState *s,const char *path) {
+    DebugMap *m=tcc_mallocz(sizeof(*m));
+    m->path=path;
+    Elf64_Sym *tab=(Elf64_Sym *)symtab_section->data,*sym;
+    /* A large data table must not crowd main out of the map. */
+    for(int pass=0;pass<4;pass++) {
+        char unit[49]="local";
+        unsigned owner=1;
+        for_each_elem(symtab_section,1,sym,Elf64_Sym) {
+            unsigned type=ELF64_ST_TYPE(sym->st_info),part=sym->st_shndx;
+            const char *name=native_symbol_name(sym);
+            if(type==STT_FILE) {
+                owner=1+(sym-tab);
+                debug_name(unit,tcc_basename(name),sizeof(unit)-1);
+                continue;
+            }
+            if(!*name || !part || (type!=STT_FUNC && type!=STT_OBJECT && type!=STT_NOTYPE))
+                continue;
+            if(part!=SHN_COMMON && (part>=s->nb_sections ||
+               !(s->sections[part]->sh_flags&SHF_ALLOC) ||
+               sym->st_value>=s->sections[part]->data_offset)) continue;
+            int local=ELF64_ST_BIND(sym->st_info)==STB_LOCAL;
+            int line=local && type==STT_NOTYPE && !strncmp(name,DBG_LINE,sizeof(DBG_LINE)-1);
+            if(pass!=(line?3:local?2:type==STT_FUNC?0:1)) continue;
+            if(local && !strncmp(name,"L.",2) && name[2]>='0' && name[2]<='9') continue;
+            char full[DBG_NAME+1];
+            if(line) name+=sizeof(DBG_LINE)-1;
+            else if(local || debug_reserved(name)) {
+                snprintf(full,sizeof(full),"%s.%s",local?unit:"sym",name);
+                name=full;
+            }
+            debug_add(m,name,sym-tab,line?owner:0);
+        }
+    }
+    return m;
+}
+
+static void publish_debug(TCCState *s,const char *path,unsigned char *image,
+                          unsigned len,DebugMap *map,const char *tool);
+static void publish_link(TCCState *s,const char *path,unsigned char *image,unsigned len,
+                         const char *sidecar,unsigned char *data,unsigned bytes);
+
+#ifndef K64_EMBEDDED
+/* Pass a length-delimited argv to the child in its private argument page.
+ * There is no second shell parse, argv[0] keeps the source spelling and
+ * the scratch executable contains neither arguments nor generated C from
+ * the command line. Match __k64_start's shutdown and let the normal entry
+ * template zero-extend the 32-bit return code. Loader errors are negative
+ * 64-bit values, so WAIT can still distinguish them from main returning -1. */
+static char *run_arguments(TCCState *s,char **argv) {
+    char *args=tcc_malloc(4096);
+    size_t pos=0;
+    for(int i=0;argv[i];i++) {
+        if(i>=129) tcc_error("too many -run arguments");
+        size_t len=strlen(argv[i]);
+        /* Two nonzero base-127 digits plus a writable terminator. */
+        if(pos+len+3>=4096) tcc_error("-run arguments too long");
+        args[pos++]=1+len/127;
+        args[pos++]=1+len%127;
+        memcpy(args+pos,argv[i],len);
+        pos+=len;
+        args[pos++]=' ';
+    }
+    args[pos]=0;
+    if(tcc_compile_string(s,
+            "int main(int,char **); void __run_atexit(void); void __k64_close_streams(void);"
+            "extern int __argc; extern char __path[],__argv[];"
+            "int __k64_run_start(char *p) {"
+            " char *v[130],*d=__path; int n=0;"
+            " while(p && *p) {"
+            "  if(n==129 || !p[1]) return 1;"
+            "  int len=((unsigned char)p[0]-1)*127+(unsigned char)p[1]-1;"
+            "  p+=2; v[n++]=d;"
+            "  while(len-- && *p) *d++=*p++;"
+            "  if(*p++!=' ') return 1;"
+            "  *d++=0; if(n==1) d=__argv;"
+            " }"
+            " if(!n) return 1;"
+            " v[n]=0; __argc=n; int status=main(n,v);"
+            " __run_atexit(); __k64_close_streams(); return status;"
+            "}")) exit(1);
+    return args;
+}
+
+static int run_native(const unsigned char *image,unsigned size,const char *args) {
+#ifdef K64_HOST
+    tcc_error("-run requires a KolibriOS64 guest");
+    return 1;
+#else
+    /* SYS_MUTATE 5 is an atomic create-only write. Never overwrite a
+     * previous run or a user file, even if the PID has been reused. */
+    char path[24];
+    unsigned pid=call(10,1,0,0,0);
+    long rc=-4;
+    for(unsigned i=0;i<64 && rc==-4;i++) {
+        snprintf(path,sizeof(path),"KT%06X.TMP",(pid+i)&0xffffff);
+        rc=call(11,5,path,image,size);
+    }
+    if(rc) tcc_error("-run cannot create temporary image (%ld)",rc);
+    /* Foreground spawn loads lazily. Pin the directory entry until the
+     * child exits, then release it before unlinking on every return path. */
+    long fd=call(4,path,0,0,0);
+    long child=fd<0?fd:call(10,30,path,args,0);
+    NativeResult result={child,0};
+    if(child>0) result=native_call(10,11,child,0,0);
+    if(fd>=0) call(6,fd,0,0,0);
+    if(call(11,2,path,0,0)) tcc_error("-run cannot remove '%s'",path);
+    if(child<=0) tcc_error("-run cannot start program (%ld)",child);
+    if(result.status) tcc_error("-run cannot wait for program (%ld)",result.status);
+    if(result.value<0) tcc_error("-run program failed (%ld)",result.value);
+    return (int)result.value;
+#endif
+}
+
+#endif
+
+static int startup_symbol(const char *name) {
+    int i=find_elf_sym(symtab_section,name);
+    Elf64_Sym *tab=(Elf64_Sym *)symtab_section->data;
+    return i && tab[i].st_shndx!=SHN_UNDEF?i:0;
+}
+
+/* Explicit CRT0 owns the main adapter even if -lc supplied the default
+ * __k64_start as well. TINY leaves the entry to the caller. The original
+ * KolibriOS linker looks up start, and K64 also accepts _start. */
+static const char *startup_override(void) {
+    if(startup_symbol("__k64_crt0")) return "_start";
+    if(startup_symbol("__k64_tiny_init")) {
+        if(startup_symbol("start")) return "start";
+        if(startup_symbol("_start")) return "_start";
+    }
+    return 0;
+}
+
+static void startup_alias(const char *name,int source) {
+    Elf64_Sym *tab=(Elf64_Sym *)symtab_section->data;
+    if(!source || startup_symbol(name)) tcc_error("invalid startup binding '%s'",name);
+    add_elf_sym(symtab_section,tab[source].st_value,tab[source].st_size,
+                tab[source].st_info,0,tab[source].st_shndx,name);
+}
+
+/* The template calls an ordinary SysV int entry(char *raw_args).
+ * Resolve it before import stubs can turn an undefined symbol into code.
+ * Assembly labels often have no STT_FUNC annotation. */
+static int native_entry(TCCState *s,int run,const char *custom) {
+    const char *override=custom || run?0:startup_override();
+    const char *name=custom?custom:run?"__k64_run_start":override?override:"__k64_start";
+    Elf64_Sym *tab=(Elf64_Sym *)symtab_section->data;
+    int index=find_elf_sym(symtab_section,name);
+    if(s->nostdlib && !custom && !override) {
+        int start=find_elf_sym(symtab_section,"_start");
+        if(start && tab[start].st_shndx!=SHN_UNDEF) {
+            if(index && tab[index].st_shndx!=SHN_UNDEF)
+                tcc_error("ambiguous -nostdlib entry: _start and __k64_start");
+            index=start;
+            name="_start";
+        }
+        if(!index || tab[index].st_shndx==SHN_UNDEF)
+            tcc_error("-nostdlib requires _start or __k64_start");
+    }
+    Elf64_Sym *sym=tab+index;
+    unsigned part=sym->st_shndx,type=ELF64_ST_TYPE(sym->st_info);
+    if(!part || part>=s->nb_sections || (type!=STT_FUNC && type!=STT_NOTYPE) ||
+       (s->sections[part]->sh_flags&(SHF_ALLOC|SHF_EXECINSTR))!=(SHF_ALLOC|SHF_EXECINSTR) ||
+       sym->st_value>=s->sections[part]->data_offset)
+        tcc_error("invalid native entry '%s'",name);
+    return index;
+}
+
 /* K64APP01 has an RX file image and an initially zeroed RW region.
  * Relocate initialized data at its final RW address before serializing it.
  * Uninitialized sections consume virtual space but no image bytes. */
-static void emit_native(TCCState *s,const char *path,int cmm) {
-    add_elf_sym(symtab_section,RX_BASE+WORKER_OFFSET,0,
-                ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"k64_worker");
-    add_elf_sym(symtab_section,RX_BASE+CALL_OFFSET,0,
-                ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"k64_call");
-    add_elf_sym(symtab_section,RX_BASE+CALL6_OFFSET,0,
-                ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"k64_call6");
-    add_elf_sym(symtab_section,RX_BASE+GENERATION_OFFSET,0,
-                ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"k64_generation");
-    if (cmm) add_elf_sym(symtab_section,RX_BASE+CLIP_READ_OFFSET,0,
-                ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"cmm_clip_read");
+static unsigned char *native_image(TCCState *s,int mode,DefTable *defs,int run,
+                                   const char *custom,unsigned *size) {
+    int entry=native_entry(s,run,custom);
+    if(startup_symbol("__k64_crt0") && !startup_symbol("exit"))
+        startup_alias("exit",startup_symbol("__k64_crt_exit"));
+    int tiny=startup_symbol("__k64_tiny_init");
+    if(tiny) {
+        if(entry==tiny) tcc_error("recursive tiny startup");
+        startup_alias("__k64_tiny_target",entry);
+        entry=native_entry(s,0,"__k64_tiny_init");
+    }
     relocate_common_syms();
+    /* The original libc exports the integer __errno. Resolve references
+     * to it at the same BSS offset as the native CRT's errno, including
+     * when libc.a supplied the runtime. Leave explicit definitions alone. */
+    int alias=find_elf_sym(symtab_section,"__errno");
+    int err=find_elf_sym(symtab_section,"errno");
+    if(alias && err) {
+        ElfW(Sym) *tab=(ElfW(Sym) *)symtab_section->data;
+        if(tab[alias].st_shndx==SHN_UNDEF && tab[err].st_shndx!=SHN_UNDEF)
+            add_elf_sym(symtab_section,tab[err].st_value,tab[err].st_size,
+                        tab[err].st_info,0,tab[err].st_shndx,"__errno");
+    }
+    NativeImports *m=native_imports(s,defs,0);
+    unsigned metadata=m->count ? 40+native_import_bytes(m):0;
+    if(metadata>4096) tcc_error("application import table exceeds one page");
+    unsigned prefix=(metadata+15)&~15u;
+    unsigned long startup=RX_BASE+prefix;
+    int stub[6], stub_count=0;
+    stub[stub_count++]=add_elf_sym(symtab_section,startup+WORKER_OFFSET,0,
+                ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"k64_worker");
+    stub[stub_count++]=add_elf_sym(symtab_section,startup+CALL_OFFSET,0,
+                ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"k64_call");
+    stub[stub_count++]=add_elf_sym(symtab_section,startup+CALL6_OFFSET,0,
+                ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"k64_call6");
+    stub[stub_count++]=add_elf_sym(symtab_section,startup+GENERATION_OFFSET,0,
+                ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"k64_generation");
+    stub[stub_count++]=add_elf_sym(symtab_section,startup+CLIP_READ_OFFSET,0,
+                ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"k64_clip_read");
+    if (mode==DRIVER_CMM) stub[stub_count++]=add_elf_sym(symtab_section,startup+CLIP_READ_OFFSET,0,
+                ELFW(ST_INFO)(STB_GLOBAL,STT_FUNC),0,SHN_ABS,"cmm_clip_read");
     ElfW(Sym) *sym;
     for_each_elem(symtab_section,1,sym,ElfW(Sym))
         if (sym->st_shndx!=SHN_UNDEF) sym->st_other=STV_HIDDEN;
     build_got_entries(s);
-    size_t rx=STARTUP_BYTES,rw=0,copy=0;
+    size_t rx,rw,copy;
+    unsigned header=40;
+    unsigned long rx_base=RX_BASE,rw_base=RW_BASE;
+    /* The final GOT size is known. Try the compact ABI first. Only
+     * relayout unrelocated sections if the program actually outgrows it. */
+layout:
+    rx=prefix+STARTUP_BYTES;
+    rw=copy=0;
     for (int part=0;part<3;part++) {
         for(int i=1;i<s->nb_sections;i++) {
             Section *sec=s->sections[i];
@@ -84,38 +384,93 @@ static void emit_native(TCCState *s,const char *path,int cmm) {
                 tcc_error("writable executable section '%s'",sec->name);
             size_t *pos=part?&rw:&rx,align=sec->sh_addralign;
             if (align<16) align=16;
+            if (align<s->section_align) align=s->section_align;
             if (align>RX_LIMIT||(align&(align-1))) tcc_error("bad section alignment");
+            if(sec==text_section && s->has_text_addr) {
+                if(s->text_addr<RX_BASE+rx || s->text_addr>=RX_BASE+RX_LIMIT ||
+                   (s->text_addr&(align-1))) tcc_error("invalid K64APP01 text address");
+                rx=s->text_addr-RX_BASE;
+            }
             *pos=(*pos+align-1)&-align;
-            sec->sh_addr=(part?RW_BASE:RX_BASE)+*pos;
+            sec->sh_addr=(part?rw_base:rx_base)+*pos;
             *pos+=sec->data_offset;
-            if(rx>RX_LIMIT||rw>RW_LIMIT) tcc_error("image too large for K64APP01");
+            if(rx>KT_OBJECT_LIMIT||rw>SEGMENT_RW_LIMIT) tcc_error("image too large for K64APP01");
         }
         if(part==1) copy=rw;
     }
     rx=(rx+15)&~15UL;
-    if(rx+copy>RX_LIMIT) tcc_error("initialized data exceeds file image");
+    if(header==40 && (rx+copy>RX_LIMIT || rw>RW_LIMIT)) {
+        if(s->has_text_addr) tcc_error("fixed text address requires compact K64APP01");
+        header=SEGMENT_HEADER;
+        metadata=header+(m->count?native_import_bytes(m):0);
+        if(metadata>4096) tcc_error("application import table exceeds one page");
+        prefix=(metadata+15)&~15u;
+        rx_base=SEGMENT_RX;
+        rw_base=SEGMENT_RW;
+        ElfW(Sym) *tab=(ElfW(Sym)*)symtab_section->data;
+        for(int j=0;j<stub_count;j++)
+            tab[stub[j]].st_value+=rx_base+prefix-startup;
+        goto layout;
+    }
+    if(header==SEGMENT_HEADER) rx=(rx+4095)&~4095UL;
+    if(rx+copy>KT_OBJECT_LIMIT) tcc_error("initialized data exceeds file image");
     relocate_syms(s,0);
-    if (s->nb_errors) exit(1);
-    int entry=find_elf_sym(symtab_section,"__k64_start");
+    if (s->nb_errors) tcc_error(NULL);
     ElfW(Sym) *symbols=(ElfW(Sym)*)symtab_section->data;
-    if(!entry||symbols[entry].st_value<RX_BASE||symbols[entry].st_value>=RX_BASE+rx)
+    if(!entry||symbols[entry].st_value<rx_base||symbols[entry].st_value>=rx_base+rx)
         tcc_error("bad entry point");
     unsigned char *image=tcc_mallocz(rx+copy);
-    memcpy(image,startup_template(),STARTUP_BYTES);
-    write64le(image+24,symbols[entry].st_value);
-    write32le(image+32,rx);
-    write32le(image+36,copy);
+    if(prefix) {
+        memcpy(image,"K64APP01",8);
+        write32le(image+8,header);
+        write32le(image+12,prefix+40);
+        write64le(image+16,1|(m->count?2:0)|(header==SEGMENT_HEADER?4:0));
+        if(header==SEGMENT_HEADER) {
+            write32le(image+40,rx);
+            write32le(image+44,rw);
+        }
+        if(m->count) {
+            write32le(image+24,m->deps);
+            write32le(image+28,m->count);
+            write32le(image+32,metadata);
+            unsigned cursor=header+m->deps*4+m->count*12;
+            native_write_imports(m,image,header,&cursor,rx);
+            assert(cursor==metadata);
+        }
+    }
+    /* The template's RIP-relative LEA points at the template itself. */
+    memcpy(image+prefix,startup_template(),STARTUP_BYTES);
+    write64le(image+prefix+24,symbols[entry].st_value);
+    write32le(image+prefix+32,rx-prefix);
+    /* The segment loader has already initialized globals before entry. */
+    write32le(image+prefix+36,header==SEGMENT_HEADER?0:copy);
     for(int i=1;i<s->nb_sections;i++) {
         Section *sec=s->sections[i];
         if(!(sec->sh_flags&SHF_ALLOC)||sec->sh_type==SHT_NOBITS||!sec->data_offset) continue;
         if(sec->reloc) relocate_section(s,sec);
-        size_t off=sec->sh_addr>=RW_BASE?rx+sec->sh_addr-RW_BASE:sec->sh_addr-RX_BASE;
+        size_t off=sec->sh_addr>=rw_base?rx+sec->sh_addr-rw_base:sec->sh_addr-rx_base;
         memcpy(image+off,sec->data,sec->data_offset);
     }
-    if(s->nb_errors) exit(1);
-    if (publish(path,image,rx+copy)) tcc_error("cannot save '%s'",path);
-    printf("%s: %s (%u bytes)\r\n",cmm?"C--":"TCC",path,(unsigned)(rx+copy));
+    if(s->nb_errors) tcc_error(NULL);
+    *size=rx+copy;
+    return image;
 }
+
+#ifndef K64_EMBEDDED
+static int emit_native(TCCState *s,const char *path,int mode,DefTable *defs,char **run_argv,
+                       DebugMap *map,const char *custom) {
+    const char *tool=mode==DRIVER_XDPK?"XDPK":mode==DRIVER_CMM?"C--":"TCC";
+    char *args=run_argv?run_arguments(s,run_argv):NULL;
+    unsigned size;
+    unsigned char *image=native_image(s,mode,defs,args!=NULL,custom,&size);
+    if(args) return run_native(image,size,args);
+    if(map) publish_debug(s,path,image,size,map,tool);
+    else publish_link(s,path,image,size,NULL,NULL,0);
+    printf("%s: %s (%u bytes)\r\n",tool,path,size);
+    return 0;
+}
+
+#endif
 
 static char *argument(char **cursor) {
     char *p=*cursor;
@@ -143,6 +498,7 @@ static const char *canonical(const char *src,char *dst) {
     if (*src!='/') {
         if(!getcwd(base,4096)) tcc_error("cannot read working directory");
         end+=strlen(base);
+        for(char *q=base;q<end;q++) if(*q>='a' && *q<='z') *q-=32;
         if (end>base && end[-1]=='/') --end;
     }
     while(*src) {
@@ -165,53 +521,657 @@ static const char *canonical(const char *src,char *dst) {
     return dst;
 }
 
+static void check_outputs(TCCState *s,const char *dest) {
+    static char out[4100],input[4100],dep[4100];
+    if(dest) canonical(dest,out);
+    if(s->gen_deps) {
+        canonical(s->deps_outfile,dep);
+        if(dest&&!strcmp(out,dep)) tcc_error("dependency file would replace the output");
+    }
+    for(int i=0;i<s->nb_target_deps;i++) {
+        canonical(s->target_deps[i],input);
+        if((dest&&!strcmp(out,input)) || (s->gen_deps&&!strcmp(dep,input)))
+            tcc_error("output would replace the input");
+    }
+}
+
+static void add_input(TCCState *s,const char *path) {
+    dynarray_add((void ***)&s->target_deps,&s->nb_target_deps,tcc_strdup(path));
+}
+
+#ifndef K64_EMBEDDED
+/* As in KTCC's tcc_parse_args1(), list files have one argument per
+ * line. Embedded spaces and quotes are part of the argument. Expand once
+ * so every translation unit sees the same options and list contents. */
+enum { LIST_DEPTH=8, LIST_BYTES=256*1024, LIST_COUNT=128, ARG_COUNT=4096 };
+typedef struct {
+    int argc,nlists;
+    int run,operand,program_args;
+    unsigned bytes;
+    char **argv,**lists;
+    char *active[LIST_DEPTH];
+} Arguments;
+
+static void expand_argument(Arguments *args,char *value,int depth) {
+    if(value[0]!='@' || !value[1] || depth<0 || args->program_args) {
+        if(args->argc==ARG_COUNT) tcc_error("too many arguments");
+        /* The first input after -run is argv[0]. From there on even @file
+         * and -options are literal program arguments, including in a list.
+         * A separate compiler option operand isn't an input file. */
+        if(depth>=0 && !args->program_args) {
+            if(args->operand) args->operand=0;
+            else if(value[0]!='-') args->program_args=args->run;
+            else if(!strcmp(value,"-run")) args->run=1;
+            else args->operand=(value[1]&&!value[2]&&strchr("oIDUBLlxue",value[1])) ||
+                               !strcmp(value,"-soname") || !strcmp(value,"--soname") ||
+                               !strcmp(value,"--entry") || !strcmp(value,"--undefined") ||
+                               !strcmp(value,"--defsym") || !strcmp(value,"--Ttext") ||
+                               !strcmp(value,"--section-alignment") ||
+                               !strcmp(value,"-isystem") || !strcmp(value,"-MF");
+        }
+        dynarray_add((void ***)&args->argv,&args->argc,value);
+        return;
+    }
+    char *path=value+1;
+    if(depth==LIST_DEPTH) tcc_error("list files nested too deeply");
+    if(args->nlists==LIST_COUNT) tcc_error("too many list files");
+    static char full[4100];
+    canonical(path,full);
+    for(int i=0;i<depth;i++)
+        if(!strcmp(args->active[i],full)) tcc_error("recursive list file '%s'",path);
+    args->active[depth]=tcc_strdup(full);
+    dynarray_add((void ***)&args->lists,&args->nlists,path);
+    struct stat st;
+    if(stat(path,&st)<0 || S_ISDIR(st.st_mode)) tcc_error("cannot open list file '%s'",path);
+    if(st.st_size<0 || st.st_size>LIST_BYTES-args->bytes) tcc_error("list files too large");
+    unsigned size=st.st_size;
+    args->bytes+=size;
+    char *data=tcc_malloc(size+1);
+    int fd=open(path,O_RDONLY);
+    if(fd<0) tcc_error("cannot open list file '%s'",path);
+    for(unsigned pos=0;pos<size;) {
+        unsigned n=size-pos;
+        long got=read(fd,data+pos,n>4096?4096:n);
+        if(got<=0) {close(fd);tcc_error("cannot read list file '%s'",path);}
+        pos+=got;
+    }
+    close(fd);
+    data[size]=0;
+    if(strlen(data)!=size) tcc_error("NUL in list file '%s'",path);
+    char *p=data;
+    if(size>=3&&!memcmp(p,"\xef\xbb\xbf",3)) p+=3;
+    while(*p) {
+        char *line=p;
+        while(*p&&*p!='\r'&&*p!='\n') p++;
+        char *end=p;
+        if(*p) p++;
+        while(line<end&&(*line==' '||*line=='\t')) line++;
+        while(end>line&&(end[-1]==' '||end[-1]=='\t')) end--;
+        *end=0;
+        if(*line&&*line!=';') expand_argument(args,line,depth+1);
+    }
+    tcc_free(args->active[depth]);
+}
+
+#endif
+
+static char *with_suffix(const char *src,const char *suffix) {
+    char *out=tcc_malloc(strlen(src)+strlen(suffix)+1);
+    strcpy(out,src);
+    char *dot=strrchr(out,'.'),*slash=strrchr(out,'/');
+    if(dot&&(!slash||slash<dot)) *dot=0;
+    return strcat(out,suffix);
+}
+
+static char *debug_output_path(TCCState *s,const char *dest) {
+    char *path=with_suffix(dest,".dbg");
+    char *a=tcc_malloc(4100),*b=tcc_malloc(4100);
+    if(!strcmp(canonical(dest,a),canonical(path,b)))
+        tcc_error("debug file would replace the executable");
+    check_outputs(s,path);
+    tcc_free(a);
+    tcc_free(b);
+    return path;
+}
+
+static void make_name(CString *rule,const char *name) {
+    for(;*name;name++) {
+        if(*name=='$') cstr_ccat(rule,'$');
+        if(strchr(" \t#:\\",*name)) cstr_ccat(rule,'\\');
+        cstr_ccat(rule,*name);
+    }
+}
+
+/* CString storage belongs to one TinyCC instance. Keep combined -MF
+ * output in a separate buffer across tcc_delete() calls. */
+typedef struct { unsigned char *data; size_t size; } DependencyFile;
+
+static void append_dependencies(TCCState *s,const char *dest,DependencyFile *all) {
+    CString rule;
+    cstr_new(&rule);
+    make_name(&rule,dest);
+    cstr_ccat(&rule,':');
+    for(int i=0;i<s->nb_target_deps;i++) {
+        cstr_cat(&rule," \\\n ",-1);
+        make_name(&rule,s->target_deps[i]);
+    }
+    cstr_ccat(&rule,'\n');
+    if(rule.size>OBJECT_LIMIT-all->size) tcc_error("dependency file too large");
+    all->data=tcc_realloc(all->data,all->size+rule.size);
+    memcpy(all->data+all->size,rule.data,rule.size);
+    all->size+=rule.size;
+    cstr_free(&rule);
+}
+
+typedef struct {
+    const char *path;
+    unsigned char *data,*old;
+    unsigned bytes,old_bytes;
+} OutputFile;
+
+static void save_sidecar(OutputFile *out) {
+    struct stat st;
+    if(stat(out->path,&st)<0) {
+        if(errno==ENOENT) return;
+        tcc_error("cannot check '%s'",out->path);
+    }
+    if(S_ISDIR(st.st_mode) || st.st_size<0 || st.st_size>OBJECT_LIMIT)
+        tcc_error("cannot preserve '%s'",out->path);
+    out->old_bytes=st.st_size;
+    out->old=tcc_malloc(st.st_size+1);
+    int fd=open(out->path,O_RDONLY);
+    if(fd<0) tcc_error("cannot open '%s'",out->path);
+    unsigned pos=0;
+    while(pos<out->old_bytes) {
+        unsigned left=out->old_bytes-pos;
+        long n=read(fd,out->old+pos,left>4096?4096:left);
+        if(n<=0) { close(fd); tcc_error("cannot read '%s'",out->path); }
+        pos+=n;
+    }
+    close(fd);
+}
+
+/* A stream commit is atomic for one file. Prepare all sidecars first and
+ * publish the executable last. Restore committed sidecars if a later write
+ * fails. A device failure during rollback gets a separate diagnostic. */
+static void publish_files(OutputFile *files,int count,const char *path,
+                          unsigned char *image,unsigned len) {
+    for(int i=0;i<count;i++) save_sidecar(&files[i]);
+    files[count++]=(OutputFile){path,image,NULL,len};
+    for(int i=0;i<count;i++) {
+        if(!publish(files[i].path,files[i].data,files[i].bytes)) continue;
+        for(int j=i-1;j>=0;j--) {
+            OutputFile *out=&files[j];
+            if(out->old?publish(out->path,out->old,out->old_bytes):call(11,2,out->path,0,0))
+                fprintf(stderr,"tcc: cannot restore '%s'\r\n",out->path);
+        }
+        tcc_error("cannot save '%s'",files[i].path);
+    }
+}
+
+static void publish_object(TCCState *s,const char *path,DependencyFile *combined,int last) {
+    unsigned size;
+    unsigned char *image=object_image(s,&size);
+    DependencyFile single={0},*dep=combined?combined:&single;
+    if(s->gen_deps) append_dependencies(s,path,dep);
+    OutputFile files[2]={{s->deps_outfile,dep->data,NULL,dep->size}};
+    publish_files(files,s->gen_deps && last,path,image,size);
+    tcc_free(image);
+    tcc_free(single.data);
+#ifndef K64_EMBEDDED
+    printf("TCC: %s (%u bytes)\r\n",path,size);
+#endif
+}
+
+static void publish_link(TCCState *s,const char *path,unsigned char *image,unsigned len,
+                         const char *sidecar,unsigned char *data,unsigned bytes) {
+    OutputFile files[3]={{sidecar,data,NULL,bytes}};
+    int count=sidecar?1:0;
+    if(s->gen_deps) {
+        DependencyFile dep={0};
+        append_dependencies(s,path,&dep);
+        files[count++]=(OutputFile){s->deps_outfile,dep.data,NULL,dep.size};
+    }
+    publish_files(files,count,path,image,len);
+}
+
+static void publish_module(TCCState *s,DefTable *defs,const char *path,int write_def) {
+    char *module_name=tcc_malloc(4100);
+    canonical(path,module_name);
+    if(!def_module(module_name)) tcc_error("invalid module path");
+    char *defpath=write_def?with_suffix(path,".def"):NULL;
+    if(defpath) {
+        check_outputs(s,defpath);
+        char *other=tcc_malloc(4100);
+        if(!strcmp(module_name,canonical(defpath,other)))
+            tcc_error("definition file would replace the module");
+    }
+    CString def={0};
+    unsigned char *image=emit_module(s,defs,defpath?&def:NULL,s->soname?s->soname:module_name);
+    unsigned size=read32le(image+8);
+    publish_link(s,path,image,size,defpath,def.data,def.size);
+#ifndef K64_EMBEDDED
+    printf("TCC: %s (%u bytes)\r\n",path,size);
+#endif
+}
+
+static void publish_debug(TCCState *s,const char *path,unsigned char *image,
+                          unsigned len,DebugMap *map,const char *tool) {
+    Elf64_Sym *tab=(Elf64_Sym *)symtab_section->data;
+    unsigned char *buf=tcc_malloc(map->bytes+1);
+    unsigned pos=0;
+    for(unsigned i=0;i<map->count;i++) {
+        unsigned long addr=tab[map->row[i].symbol].st_value;
+        pos+=sprintf((char *)buf+pos,"0x%016lX %s\r\n",addr,map->row[i].name);
+    }
+    assert(pos==map->bytes);
+    publish_link(s,path,image,len,map->path,buf,pos);
+    if(!tool) return;
+    printf("%s: %s (%u symbols)\r\n",tool,map->path,map->count);
+    if(map->omitted) printf("%s: KolDbg limit, omitted %u symbols\r\n",tool,map->omitted);
+}
+
+#ifndef K64_EMBEDDED
+/* Reject ambiguous output names before publishing the first object. */
+static void check_batch(TCCState *s,char **files,unsigned count) {
+    static char first[4100];
+    char *outputs[64];
+    for(unsigned i=0;i<count;i++) {
+        const char *ext=strrchr(files[i],'.');
+        if(ext&&(def_equal(ext,".def")||def_equal(ext,".o")||def_equal(ext,".a")))
+            tcc_error("expected a C source file");
+        add_input(s,files[i]);
+    }
+    char *explicit_dep=s->deps_outfile;
+    for(unsigned i=0;i<count;i++) {
+        char *out=with_suffix(files[i],".o");
+        if(s->gen_deps&&!explicit_dep) s->deps_outfile=with_suffix(out,".d");
+        check_outputs(s,out);
+        canonical(out,first);
+        for(unsigned j=0;j<i;j++)
+            if(!strcmp(first,outputs[j])) tcc_error("duplicate output '%s'",out);
+        outputs[i]=tcc_strdup(first);
+        if(!explicit_dep) tcc_free(s->deps_outfile);
+        tcc_free(out);
+    }
+    for(unsigned i=0;i<count;i++) tcc_free(outputs[i]);
+    s->deps_outfile=explicit_dep;
+    dynarray_reset(&s->target_deps,&s->nb_target_deps);
+}
+
+static void print_paths(const char *label,char **paths,int count) {
+    printf("%s:\r\n",label);
+    for(int i=0;i<count;i++) if(paths[i]) printf("  %s\r\n",paths[i]);
+}
+
+/* The freestanding compiler's printf supports integer conversions. Keep
+ * the original -bench fields and precision without pulling in float I/O. */
+static void print_bench(unsigned long start) {
+    unsigned long ms=bench_ms()-start;
+    if(!ms) ms=1;
+    unsigned long rate=(total_bytes+50*ms)/(100*ms);
+    printf("%d idents, %d lines, %d bytes, %lu.%03lu s, %lu lines/s, %lu.%lu MB/s\r\n",
+           tok_ident-TOK_IDENT,total_lines,total_bytes,ms/1000,ms%1000,
+           total_lines*1000UL/ms,rate/10,rate%10);
+}
+
+#endif
+
+/* KTCC's C grammar targets C99. Restrict the dialect selector to the
+ * modes with real parser switches in this version of TinyCC. */
+static void set_dialect(TCCState *s,const char *name) {
+    int strict=!strcmp(name,"c99") || !strcmp(name,"c9x");
+    if(!strict && strcmp(name,"gnu99") && strcmp(name,"gnu9x"))
+        tcc_error("unsupported C standard '%s'",name);
+    gnu_ext=tcc_ext=!strict;
+    tcc_undefine_symbol(s,"__STRICT_ANSI__");
+    if(strict) tcc_define_symbol(s,"__STRICT_ANSI__",NULL);
+}
+
+/* Keep the driver and the embedded compiler on the same parser. A
+ * separate operand is consumed only for an option that expects one. */
+static int compiler_option(TCCState *s,char *arg,char ***cursor) {
+    if(!strcmp(arg,"-nostdinc")) s->nostdinc=1;
+    else if(!strcmp(arg,"-nostdlib")) s->nostdlib=1;
+    else if(!strcmp(arg,"-P")) s->Pflag=LINE_MACRO_OUTPUT_FORMAT_NONE;
+    else if(!strcmp(arg,"-C")) s->option_C=1;
+    else if(!strcmp(arg,"-w")) s->warn_none=1;
+    else if(!strcmp(arg,"-MD")) s->gen_deps=1;
+    else if(!strcmp(arg,"-fPIC") || !strcmp(arg,"-fpic")) return 1;
+    else if(!strncmp(arg,"-std=",5)) set_dialect(s,arg+5);
+    else if(arg[1]=='f') {
+        if(tcc_set_flag(s,arg+2,1)<0) tcc_error("unsupported option '%s'",arg);
+    } else if(arg[1]=='W') {
+        if(!strncmp(arg,"-Wl",3)) tcc_error("expected -Wl,<options>");
+        if(tcc_set_warning(s,arg+2,1)<0 && s->warn_unsupported)
+            tcc_warning("unsupported option '%s'",arg);
+    } else if(arg[1]=='O') {
+        /* Upstream changes the preprocessor environment only. */
+        const char *level=arg+2;
+        int enabled=0;
+        for(;*level;level++) {
+            if(*level<'0' || *level>'9') tcc_error("invalid -O level");
+            enabled|=*level!='0';
+        }
+        tcc_undefine_symbol(s,"__OPTIMIZE__");
+        if(enabled) tcc_define_symbol(s,"__OPTIMIZE__",NULL);
+    } else {
+        int prefix=!strncmp(arg,"-iwithprefix",12);
+        int system_dir=!strncmp(arg,"-isystem",8);
+        int dep=!strncmp(arg,"-MF",3);
+        if(!prefix && !system_dir && !dep && (!arg[1] || !strchr("IDUB",arg[1]))) return 0;
+        char *value=arg+(prefix?12:system_dir?8:dep?3:2);
+        if(!*value) value=*(*cursor)++;
+        if(!value || !*value) tcc_error("missing argument for '%s'",arg);
+        if(prefix) {
+            char *path=tcc_malloc(strlen(value)+5);
+            strcpy(path,"{B}/");
+            tcc_add_sysinclude_path(s,strcat(path,value));
+            tcc_free(path);
+        } else if(system_dir) tcc_add_sysinclude_path(s,value);
+        else if(dep) {
+            tcc_free(s->deps_outfile);
+            s->deps_outfile=tcc_strdup(value);
+        } else if(arg[1]=='I') tcc_add_include_path(s,value);
+        else if(arg[1]=='B') tcc_set_lib_path(s,value);
+        else if(arg[1]=='U') tcc_undefine_symbol(s,value);
+        else {
+            char *eq=strchr(value,'=');
+            if(eq) *eq=0;
+            tcc_define_symbol(s,value,eq?eq+1:NULL);
+            if(eq) *eq='=';
+        }
+    }
+    return 1;
+}
+
+#ifndef K64_EMBEDDED
+static int input_language(const char *name) {
+    if(!strcmp(name,"none")) return 0;
+    if(!strcmp(name,"c")) return TCC_FILETYPE_C;
+    if(!strcmp(name,"assembler") || !strcmp(name,"assembler-with-cpp"))
+        return TCC_FILETYPE_ASM_PP;
+    tcc_error("unsupported language '%s'",name);
+    return 0;
+}
+
+#endif
+
+/* Linker operands are parsed separately from -W warnings. The original
+ * tcc_set_linker also accepts options with one or two dashes and values
+ * following '=' or ','. Keep whole-archive state at each input position. */
+typedef struct {
+    char *pending,*entry;
+    int whole,used;
+} LinkOptions;
+
+static unsigned long linker_number(const char *text,unsigned base) {
+    const char *p=text;
+    if(p[0]=='0' && (p[1]=='x'||p[1]=='X')) { base=16; p+=2; }
+    if(!*p) tcc_error("missing linker number");
+    unsigned long n=0;
+    for(;*p;p++) {
+        int ch=*p|32;
+        unsigned d=ch>='0'&&ch<='9'?ch-'0':ch>='a'&&ch<='f'?ch-'a'+10:16;
+        if(d>=base || n>(~0UL-d)/base) tcc_error("invalid linker number '%s'",text);
+        n=n*base+d;
+    }
+    return n;
+}
+
+static void linker_symbol(const char *name,unsigned section,unsigned long value) {
+    for(const char *p=name;;p++) {
+        if((*p>='a'&&*p<='z')||(*p>='A'&&*p<='Z')||
+           (*p>='0'&&*p<='9'&&p!=name)||*p=='_'||*p=='.'||*p=='$') continue;
+        if(*p || p==name || p-name>255) tcc_error("invalid linker symbol '%s'",name);
+        break;
+    }
+    add_elf_sym(symtab_section,value,0,ELF64_ST_INFO(STB_GLOBAL,STT_NOTYPE),0,section,name);
+}
+
+static void linker_value(TCCState *s,LinkOptions *options,char *val) {
+    const char *key=options->pending;
+    options->pending=NULL;
+    if(!val || !*val || *val=='-') tcc_error("missing argument for linker option '%s'",key);
+    if(!strcmp(key,"u") || !strcmp(key,"undefined")) {
+        linker_symbol(val,SHN_UNDEF,0);
+    } else if(!strcmp(key,"e") || !strcmp(key,"entry")) {
+        if(options->entry) tcc_error("multiple entry points");
+        options->entry=val;
+        linker_symbol(val,SHN_UNDEF,0);
+    } else if(!strcmp(key,"defsym")) {
+        char *eq=strchr(val,'=');
+        if(!eq) tcc_error("--defsym expects name=number");
+        *eq++=0;
+        linker_symbol(val,SHN_ABS,linker_number(eq,10));
+    } else if(!strcmp(key,"soname")) {
+        if(s->soname) tcc_error("multiple module names");
+        if(strchr(val,'"') || !def_module(val)) tcc_error("invalid module name '%s'",val);
+        s->soname=tcc_strdup(val);
+    } else if(!strcmp(key,"section-alignment")) {
+        unsigned long align=linker_number(val,16);
+        if(align<16 || align>RX_LIMIT || (align&(align-1)))
+            tcc_error("invalid section alignment '%s'",val);
+        s->section_align=align;
+    } else if(!strcmp(key,"Ttext")) {
+        s->text_addr=linker_number(val,16);
+        s->has_text_addr=1;
+    }
+}
+
+static void linker_token(TCCState *s,LinkOptions *options,char *arg) {
+    if(options->pending) { linker_value(s,options,arg); return; }
+    if(*arg!='-') tcc_error("expected linker option, got '%s'",arg);
+    char *key=arg+(arg[1]=='-'?2:1);
+    char *val=strchr(key,'=');
+    if(val) *val++=0;
+    options->used=1;
+    if(!val && !strcmp(key,"whole-archive")) options->whole=1;
+    else if(!val && !strcmp(key,"no-whole-archive")) options->whole=0;
+    else if(!val && !strcmp(key,"nostdlib")) s->nostdlib=1;
+    else if(!val && !strcmp(key,"static")) s->static_link=1;
+    else if(!strcmp(key,"e") || !strcmp(key,"entry") || !strcmp(key,"u") ||
+            !strcmp(key,"undefined") || !strcmp(key,"defsym") || !strcmp(key,"soname") ||
+            !strcmp(key,"section-alignment") || !strcmp(key,"Ttext")) {
+        options->pending=key;
+        if(val) linker_value(s,options,val);
+    } else tcc_error("unsupported linker option '%s'",arg);
+}
+
+static void linker_list(TCCState *s,LinkOptions *options,const char *arg) {
+    char *part=tcc_strdup(arg);
+    while(part) {
+        char *next=strchr(part,',');
+        if(next) *next++=0;
+        if(!*part) tcc_error("empty -Wl argument");
+        linker_token(s,options,part);
+        part=next;
+    }
+}
+
+static int unresolved(const char *name) {
+    int index=find_elf_sym(symtab_section,name);
+    return index && ((ElfW(Sym)*)symtab_section->data)[index].st_shndx==SHN_UNDEF;
+}
+
+/* Compiling the bundled CRT installs its own parse recovery point.
+ * Restore the surrounding library job before any further linker errors. */
+static int link_source(TCCState *s,const char *source) {
+#ifdef K64_EMBEDDED
+    jmp_buf outer;
+    memcpy(outer,s->error_jmp_buf,sizeof(outer));
+    int rc=core_compile_string(s,source);
+    memcpy(s->error_jmp_buf,outer,sizeof(outer));
+    s->error_set_jmp_enabled=1;
+    return rc;
+#else
+    return tcc_compile_string(s,source);
+#endif
+}
+
 static int link_optional(TCCState *s,const char *const *names,const char *source) {
     for(;*names;names++) {
-        int index=find_elf_sym(symtab_section,*names);
-        if(index && ((ElfW(Sym)*)symtab_section->data)[index].st_shndx==SHN_UNDEF)
-            return tcc_compile_string(s,source);
+        if(unresolved(*names)) return link_source(s,source);
     }
     return 0;
 }
 
-int compiler_main(const char *cmd,int cmm) {
-    TCCState *s=tcc_new();
+static int link_runtime(TCCState *s,const char *entry) {
+    /* Treat the embedded CRT like a prebuilt library. Source dialect and
+     * code generation switches belong only to the user's inputs. */
+    gnu_ext=tcc_ext=1;
+    s->nocommon=1;
+    if(s->char_is_unsigned) tcc_undefine_symbol(s,"__CHAR_UNSIGNED__");
+    tcc_undefine_symbol(s,"__STRICT_ANSI__");
+    s->char_is_unsigned=s->old_struct_init_code=s->ms_extensions=s->dollars_in_identifiers=0;
+    /* Either half may already have been pulled from an explicit libc.a.
+     * Only the default C entry needs an adapter that calls main. */
+    if(!startup_symbol("__k64_close_streams") && link_source(s,runtime_source)) return 1;
+    if(!entry && !startup_override() && !startup_symbol("__k64_start") &&
+       link_source(s,crtmain_source)) return 1;
+    /* Link optional libc units only when the input has an unresolved
+       reference. Keep the formatter out of small C and C-- executables. */
+    static const char *const date_symbols[]={"strftime","asctime","asctime_r","ctime","ctime_r",0};
+    static const char *const dir_symbols[]={"getcwd","setcwd","chdir","mkdir","rmdir",
+        "opendir","readdir","closedir","telldir","seekdir","rewinddir","strerror","perror",0};
+    static const char *const loader_symbols[]={"dlopen","dlclose","dlsym","dlerror",0};
+    if(link_optional(s,loader_symbols,loader_source) ||
+       link_optional(s,dir_symbols,directory_source) ||
+       link_optional(s,date_symbols,timefmt_source) ||
+       link_optional(s,pipe_symbols,pipe_source) ||
+       link_optional(s,shell_symbols,shell_source) ||
+       link_optional(s,network_symbols,network_source) ||
+       link_optional(s,socket_symbols,socket_source) ||
+       link_optional(s,sdl_symbols,sdl_source) ||
+       link_optional(s,math_symbols,math_source) ||
+       link_optional(s,gui_symbols,gui_source) ||
+       link_optional(s,conversion_symbols,conversion_source)) return 1;
+    if(unresolved("alloca")) {
+        char *path=tcc_malloc(strlen(s->tcc_lib_path)+sizeof("/LIB/LIBTCC1.A"));
+        strcpy(path,s->tcc_lib_path);
+        strcat(path,"/LIB/LIBTCC1.A");
+        add_input(s,path);
+        load_object(s,path,1);
+    }
+    if(unresolved("setjmp") || unresolved("longjmp")) {
+        char *context=tcc_malloc(strlen(s->tcc_lib_path)+sizeof("/LIB/SETJMP.O"));
+        strcpy(context,s->tcc_lib_path);
+        strcat(context,"/LIB/SETJMP.O");
+        add_input(s,context);
+        load_object(s,context,0);
+    }
+    return 0;
+}
+
+static void compiler_target(TCCState *s) {
     s->output_type=TCC_OUTPUT_OBJ;
-    s->nostdlib=1;
+    gnu_ext=tcc_ext=1;
     tcc_undefine_symbol(s,"__STDC_HOSTED__");
     tcc_define_symbol(s,"__STDC_HOSTED__","0");
     tcc_undefine_symbol(s,"__unix__");
     tcc_undefine_symbol(s,"__unix");
     tcc_undefine_symbol(s,"unix");
     tcc_define_symbol(s,"__KOLIBRIOS64__","1");
-    char *args=tcc_strdup(cmd?cmd:""),*p,*dest=NULL;
+    tcc_set_lib_path(s,"/KOLIBRIOS/DEVELOP/TCC");
+}
+
+#ifndef K64_EMBEDDED
+static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
+                       unsigned *jobs,DependencyFile *rules) {
+    compiler_target(s);
+    char **argv=args->argv,*p,*dest=NULL,**run_argv=NULL;
     char *files[64];
+    unsigned char library[64]={0},language[64]={0},whole[64]={0};
+    LinkOptions link={0};
+    int forced=0;
+    int compile_only=0,preprocess=0,shared=0,merge=0,run=0,debug=0;
+    DefTable defs={0};
     unsigned count=0;
-    while((p=argument(&args))) {
+    while((p=*argv++)) {
+        if(!cmm && !strncmp(p,"-Wl,",4)) {
+            linker_list(s,&link,p+4);
+            continue;
+        }
+        if(link.pending) tcc_error("missing linker argument for '%s'",link.pending);
         if (cmm && (!strncmp(p,"/OPATH=",7) || !strncmp(p,"-OPATH=",7))) {
             dest=p+7;
             if (!*dest) tcc_error("missing /OPATH destination");
         } else if (*p!='-') {
             if(count>=64) tcc_error("too many source files");
+            language[count]=forced;
+            whole[count]=link.whole;
             files[count++]=p;
-        } else if(p[1]&&strchr("oIDU",p[1])) {
-            char *value=p[2]?p+2:argument(&args);
-            if (!value||!*value) tcc_error("missing argument for '%s'",p);
-            if (p[1]=='o') dest=value;
-            if (p[1]=='I') tcc_add_include_path(s,value);
-            if (p[1]=='U') tcc_undefine_symbol(s,value);
-            if (p[1]=='D') {
-                char *v=strchr(value,'=');
-                if (v) *v++=0;
-                tcc_define_symbol(s,value,v);
+            if(run) { run_argv=argv-1; break; }
+        } else if(!cmm && ((!strncmp(p,"--",2) && strcmp(p,"--help")) ||
+                  !strcmp(p,"-static") || !strcmp(p,"-u") || !strcmp(p,"-e") ||
+                  !strcmp(p,"-soname") || !strncmp(p,"-soname=",8))) {
+            linker_token(s,&link,tcc_strdup(p));
+            if(link.pending) linker_value(s,&link,*argv++);
+        } else if((!cmm || (p[1] && strchr("IDU",p[1])) || !strcmp(p,"-w") ||
+                   !strcmp(p,"-Wall") || !strcmp(p,"-Werror")) && compiler_option(s,p,&argv)) {
+            continue;
+        } else if(!cmm && p[1]=='x') {
+            char *value=p[2]?p+2:*argv++;
+            if(!value||!*value) tcc_error("missing argument for '-x'");
+            forced=input_language(value);
+        } else if(!cmm && (p[1]=='L'||p[1]=='l')) {
+            char *value=p[2]?p+2:*argv++;
+            if(!value || !*value) tcc_error("missing argument for '%s'",p);
+            if(p[1]=='L') {
+                dynarray_add((void ***)&s->library_paths,&s->nb_library_paths,tcc_strdup(value));
+            } else {
+                if(count>=64) tcc_error("too many source files");
+                library[count]=1;
+                whole[count]=link.whole;
+                files[count++]=value;
             }
-        } else if(!strcmp(p,"-v")) s->verbose++;
-        else if(!strcmp(p,"-Wall")) s->warn_implicit_function_declaration=1;
-        else if(!strcmp(p,"-Werror")) s->warn_error=1;
-        else if(!strcmp(p,"-w")) s->warn_none=1;
+        } else if(p[1]=='o') {
+            dest=p[2]?p+2:*argv++;
+            if(!dest || !*dest) tcc_error("missing argument for '%s'",p);
+        } else if(!cmm&&!strcmp(p,"-run")) run=1;
+        else if(!cmm&&!strcmp(p,"-bench")) s->do_bench=1;
+        else if(!cmm&&!strcmp(p,"-g")) debug=1;
+        else if(!cmm&&!strcmp(p,"-c")) compile_only=1;
+        else if(!cmm&&!strcmp(p,"-shared")) shared=1;
+        else if(!cmm&&!strcmp(p,"-r")) merge=1;
+        else if(!cmm&&!strcmp(p,"-print-search-dirs")) s->print_search_dirs=1;
+        else if(!cmm&&!strcmp(p,"-vv")) s->verbose+=2;
+        else if(!cmm&&!strcmp(p,"-E")) preprocess=1;
+        else if(!cmm&&!strcmp(p,"-dumpversion")) {printf(TCC_VERSION "\n");return 0;}
+        else if(!strcmp(p,"-v")) s->verbose++;
         else if(!strcmp(p,"-h")||!strcmp(p,"--help")) {count=0;break;}
         else tcc_error("unsupported option '%s'",p);
     }
+    if(link.pending) tcc_error("missing linker argument for '%s'",link.pending);
+    if(link.used && (compile_only || preprocess)) tcc_error("linker options require a link");
+    if(link.entry && (run || shared || merge)) tcc_error("-e requires an executable output");
+    if(s->static_link && shared) tcc_error("-static conflicts with -shared");
+    if(s->soname && !shared) tcc_error("-soname requires -shared");
+    if((s->section_align || s->has_text_addr) && (shared || merge))
+        tcc_error("section layout requires a native executable");
+    if(s->nb_errors) return 1;
+    if(debug && (run || preprocess || shared))
+        tcc_error("-g conflicts with -run, -E or -shared");
+    if(run) {
+        if(!run_argv||!**run_argv) tcc_error("-run requires an input file");
+        if(s->nostdlib) tcc_error("-run requires the standard runtime");
+        if(compile_only||merge||shared||preprocess||dest||s->gen_deps||s->deps_outfile)
+            tcc_error("-run conflicts with file output options");
+    }
+    if(!cmm) tcc_add_library_path(s,"{B}/LIB");
+    if(!s->nostdinc) tcc_add_sysinclude_path(s,"{B}/INCLUDE");
+    if(s->normalize_inc_dirs) tcc_normalize_inc_dirs(s);
+    if(s->char_is_unsigned) tcc_define_symbol(s,"__CHAR_UNSIGNED__",NULL);
+    if(!cmm&&s->verbose&&!unit)
+        printf("tcc version " TCC_VERSION " (x86-64 KolibriOS64)\r\n");
+    if(s->print_search_dirs||(!cmm&&s->verbose>=2&&!count)) {
+        printf("install: %s\r\n",s->tcc_lib_path);
+        print_paths("include",s->include_paths,s->nb_include_paths);
+        print_paths("system include",s->sysinclude_paths,s->nb_sysinclude_paths);
+        print_paths("libraries",s->library_paths,s->nb_library_paths);
+        return 0;
+    }
+    if(!count&&!cmm&&s->verbose) return 0;
     if(!count) {
         if(cmm) {
             printf("C-- for KolibriOS64 x86-64\r\ncmm [-I dir] [-D name=value] [-o output] source.c\r\n"
@@ -219,43 +1179,235 @@ int compiler_main(const char *cmd,int cmm) {
             return 0;
         }
         printf("TinyCC " TCC_VERSION " for KolibriOS64 x86-64\r\n"
-               "tcc [-I dir] [-D name=value] [-U name] [-o output] file.c ...\r\n"
+               "tcc [-I dir] [-D name=value] [-U name] [-o output] file.c|file.o|file.a ...\r\n"
+               "tcc [options] -run infile [arguments...]\r\n"
+               "tcc [-iwithprefix dir] [-Olevel] (sets __OPTIMIZE__ only)\r\n"
+               "tcc [-g] [-bench] [-W[no-]warning] file.c\r\n"
+               "tcc [-std=c99|gnu99] [-f[no-]flag] [-x c|assembler|none] infile\r\n"
+               "tcc -nostdlib file.c (entry: int _start(char *raw_args) or __k64_start)\r\n"
+               "tcc main.o [module.def] -L dir -l name -o output\r\n"
+               "tcc [-static] [-Wl,options] [-u symbol] [-e entry] files...\r\n"
+               "tcc -shared -o module.k64 file.c|file.o ...\r\n"
+               "tcc -c [-MD [-MF file.d]] file.c ... (one -o for one file)\r\n"
+               "tcc -r -o combined.o file.c|file.o|file.a ...\r\n"
+               "tcc @args.txt (one argument per line)\r\n"
+               "tcc [-B dir] [-isystem dir] [-nostdinc] -print-search-dirs\r\n"
+               "tcc -E [-P] [-C] [-o file.i] file.c\r\n"
                "tcc -o /hello.bin /kolibrios/develop/tcc/hello.c\r\n");
         return 0;
     }
-    if (!dest) {
-        dest=tcc_malloc(strlen(files[0])+5);
-        strcpy(dest,files[0]);
-        char *dot=strrchr(dest,'.'),*slash=strrchr(dest,'/');
-        if(dot&&(!slash||slash<dot)) *dot=0;
-        strcat(dest,".bin");
-    }
+    if(compile_only && count!=1 && dest) tcc_error("multiple files with -c and -o");
+    if(s->leading_underscore && !(compile_only||merge||shared||preprocess))
+        tcc_error("-fleading-underscore is incompatible with the native executable ABI");
+    if(merge && (compile_only||shared||preprocess)) tcc_error("-r conflicts with -c, -shared or -E");
+    if(shared && (compile_only||preprocess)) tcc_error("-shared conflicts with -c or -E");
+    if(preprocess && (count!=1||compile_only||s->gen_deps))
+        tcc_error("-E expects one source without -c or -MD");
+    if(!preprocess && (s->option_C||s->Pflag)) tcc_error("-C and -P require -E");
+    if(s->deps_outfile&&!s->gen_deps) tcc_error("-MF requires -MD");
     if(cmm && count!=1) tcc_error("expected one C-- source file");
-    static char dest_path[4100],input_path[4100];
-    canonical(dest,dest_path);
-    tcc_add_sysinclude_path(s,"/KOLIBRIOS/DEVELOP/TCC/INCLUDE");
     for(unsigned i=0;i<count;i++) {
-        if(!strcmp(dest_path,canonical(files[i],input_path))) tcc_error("output would replace the input");
+        if(library[i]) {
+            if(compile_only) tcc_error("cannot specify libraries with -c");
+            files[i]=find_library_file(s,files[i]);
+        }
+    }
+    int combined=compile_only&&count>1&&s->deps_outfile;
+    if(compile_only&&count>1) {
+        if(!unit) {
+            for(int i=0;i<args->nlists;i++) add_input(s,args->lists[i]);
+            check_batch(s,files,count);
+            *jobs=count;
+        }
+        files[0]=files[unit];
+        language[0]=language[unit];
+        count=1;
+    }
+    if(!dest && !preprocess && !run)
+        dest=merge?"a.out":with_suffix(files[0],compile_only?".o":shared?".k64":".bin");
+    if(s->gen_deps&&!s->deps_outfile) s->deps_outfile=with_suffix(dest,".d");
+    for(unsigned i=0;i<count;i++) add_input(s,files[i]);
+    for(int i=0;i<args->nlists;i++) add_input(s,args->lists[i]);
+    check_outputs(s,dest);
+    char *debug_path=debug && !compile_only && !merge?debug_output_path(s,dest):NULL;
+    for(unsigned i=0;i<count;i++) {
+        if(!cmm&&s->verbose==1) printf("-> %s\r\n",files[i]);
         if(cmm) {
             if(cmm_compile(s,files[i])) return 1;
             continue;
         }
+        const char *ext=language[i]?NULL:strrchr(files[i],'.');
+        if(ext && def_equal(ext,".def")) {
+            if(compile_only||preprocess) tcc_error("expected a C source file");
+            if(s->static_link) tcc_error("-static does not accept module definitions");
+            if(merge) tcc_error("-r does not accept module definitions");
+            read_def(&defs,files[i]);
+            continue;
+        }
+        int archive=ext && (!strcmp(ext,".a") || !strcmp(ext,".A"));
+        if(archive || (ext && (!strcmp(ext,".o") || !strcmp(ext,".O")))) {
+            if(compile_only||preprocess) tcc_error("expected a C source file");
+            s->alacarte_link=!whole[i];
+            load_object(s,files[i],archive);
+            s->alacarte_link=1;
+            if(s->nb_errors) return 1;
+            continue;
+        }
+        int kind=language[i];
+        if(ext && !strcmp(ext,".S")) kind=TCC_FILETYPE_ASM_PP;
+        if(ext && !strcmp(ext,".s")) kind=TCC_FILETYPE_ASM;
+        int assembler=kind==TCC_FILETYPE_ASM || kind==TCC_FILETYPE_ASM_PP;
+        Sym *before=define_stack;
+        parse_flags=0;
+        if(assembler) {
+            tcc_define_symbol(s,"__ASSEMBLER__",NULL);
+            parse_flags=PARSE_FLAG_ASM_FILE;
+        }
         if(tcc_open(s,files[i])<0) tcc_error("cannot open '%s'",files[i]);
-        if(tcc_compile(s)) return 1;
+        if(preprocess) {
+            char *buf=NULL;
+            size_t length=0;
+            s->output_type=TCC_OUTPUT_PREPROCESS;
+            s->ppfp=dest?open_memstream(&buf,&length):stdout;
+            if(!s->ppfp) tcc_error("cannot open preprocessor stream");
+            int result=tcc_preprocess(s);
+            tcc_close();
+            FILE *stream=s->ppfp;
+            s->ppfp=NULL;
+            if(dest && fclose(stream)) tcc_error("cannot finish preprocessor stream");
+            if(result || s->nb_errors) return 1;
+            if(dest) {
+                check_outputs(s,dest);
+                if(length>OBJECT_LIMIT||publish(dest,(unsigned char *)buf,length))
+                    tcc_error("cannot save '%s'",dest);
+                printf("TCC: %s (%u bytes)\r\n",dest,(unsigned)length);
+            }
+            return 0;
+        }
+        k64_debug_lines=debug && !assembler;
+        int result=assembler?tcc_assemble(s,kind==TCC_FILETYPE_ASM_PP):tcc_compile(s);
+        k64_debug_lines=0;
         tcc_close();
+        if(assembler) {
+            free_defines(before);
+            parse_flags=0;
+        }
+        if(result || s->nb_errors) return 1;
     }
-    if(tcc_compile_string(s,runtime_source)) return 1;
-    /* Link optional libc units only when the input has an unresolved
-       reference. Keep the formatter out of small C and C-- executables. */
-    static const char *const date_symbols[]={"strftime","asctime","asctime_r","ctime","ctime_r",0};
-    static const char *const dir_symbols[]={"getcwd","setcwd","chdir","mkdir","rmdir",
-        "opendir","readdir","closedir","telldir","seekdir","rewinddir","strerror",0};
-    if(link_optional(s,dir_symbols,directory_source) ||
-       link_optional(s,date_symbols,timefmt_source) ||
-       link_optional(s,pipe_symbols,pipe_source) ||
-       link_optional(s,math_symbols,math_source) ||
-       link_optional(s,gui_symbols,gui_source) ||
-       link_optional(s,conversion_symbols,conversion_source)) return 1;
-    emit_native(s,dest,cmm);
+    check_outputs(s,dest);
+    if(compile_only||merge) {
+        publish_object(s,dest,combined?rules:NULL,!combined||unit+1==*jobs);
+        if(*jobs>1) tcc_free(dest);
+        return 0;
+    }
+    if(shared) {
+        publish_module(s,&defs,dest,1);
+        return 0;
+    }
+    DebugMap *map=debug_path?collect_debug(s,debug_path):NULL;
+    if(!s->nostdlib && link_runtime(s,link.entry)) return 1;
+    check_outputs(s,dest);
+    if(debug_path) check_outputs(s,debug_path);
+    int status=emit_native(s,dest,cmm,&defs,run_argv,map,link.entry);
+    return status;
+}
+
+/* The Pascal translator returns one complete C translation unit. Keep its
+ * command-line grammar independent of TinyCC and C-- linker switches. */
+#include "xp_frontend.c"
+
+static int compile_xdpk(TCCState *s,char **argv) {
+    const char *path=NULL,*dest=NULL;
+    int nosmart=0,debug=0,help=0;
+    while(*argv) {
+        const char *opt=*argv++;
+        if(!strcmp(opt,"-h") || !strcmp(opt,"--help")) help=1;
+        else if(!strcmp(opt,"-nosmart")) nosmart=1;
+        else if(!strcmp(opt,"-g")) debug=1;
+        else if(!strcmp(opt,"-o")) {
+            if(dest) tcc_error("XDPK: multiple output files");
+            dest=*argv++;
+            if(!dest || !*dest || *dest=='-') tcc_error("XDPK: missing output path");
+        } else if(*opt=='-') tcc_error("XDPK: unsupported option '%s'",opt);
+        else if(path || !*opt) tcc_error("XDPK: expected one Pascal source");
+        else path=opt;
+    }
+    if(help || !path) {
+        printf("XD Pascal for KolibriOS64 x86-64\r\n"
+               "Usage: xdpk <file.pas> [-nosmart] [-g] [-o output]\r\n");
+        return !help;
+    }
+    compiler_target(s);
+#ifdef K64_HOST_INCLUDE
+    tcc_add_sysinclude_path(s,K64_HOST_INCLUDE);
+#else
+    tcc_add_sysinclude_path(s,"{B}/INCLUDE");
+#endif
+    if(!dest) dest=with_suffix(path,".kex");
+    add_input(s,path);
+    check_outputs(s,dest);
+    char *debug_path=debug?debug_output_path(s,dest):NULL;
+    /* Keep the source pinned across publication. FAT long names and
+     * their 8.3 aliases can identify the same directory entry. */
+    int input=open(path,O_RDONLY);
+    if(input<0) tcc_error("XDPK: cannot open '%s'",path);
+#ifdef K64_HOST
+    /* POSIX allows replacement of open paths, including names reached
+     * through different symbolic links to the parent directory. */
+    struct stat original,out;
+    if(fstat(input,&original)) tcc_error("XDPK: cannot inspect '%s'",path);
+    for(int i=0;i<=debug;i++) {
+        if(!stat(i?debug_path:dest,&out) && out.st_dev==original.st_dev &&
+           out.st_ino==original.st_ino) tcc_error("output would replace the input");
+    }
+#endif
+    char *source=xp_translate(s,path,input,nosmart);
+    if(!source || !*source) tcc_error("XDPK: empty translation");
+#ifdef K64_HOST
+    if(emit_xdpk_c) {
+        int failed=fputs(source,stdout)==EOF || fflush(stdout);
+        tcc_free(source);
+        return failed;
+    }
+#endif
+    k64_debug_lines=debug;
+    int result=tcc_compile_string(s,source);
+    k64_debug_lines=0;
+    tcc_free(source);
+    if(result || s->nb_errors) return 1;
+    DebugMap *map=debug?collect_debug(s,debug_path):NULL;
+    if(link_runtime(s,NULL)) return 1;
+    /* Translation, preprocessing and runtime linking may add inputs. */
+    check_outputs(s,dest);
+    if(debug) check_outputs(s,debug_path);
+    DefTable defs={0};
+    result=emit_native(s,dest,DRIVER_XDPK,&defs,NULL,map,NULL);
+    close(input);
+    return result;
+}
+
+int compiler_main(const char *cmd,int mode) {
+    TCCState *s=tcc_new();
+    Arguments args={0};
+    char *cursor=tcc_strdup(cmd?cmd:""),*value;
+    while((value=argument(&cursor))) expand_argument(&args,value,mode==DRIVER_TCC?0:-1);
+    dynarray_add((void ***)&args.argv,&args.argc,NULL);
+    if(mode==DRIVER_XDPK) return compile_xdpk(s,args.argv);
+    unsigned jobs=1;
+    unsigned long start=bench_ms();
+    DependencyFile rules={0};
+    for(unsigned unit=0;unit<jobs;unit++) {
+        /* TinyCC keeps tokens and some symbol state globally. Recreate
+           the compiler and replay the options for each separate object. */
+        if(unit) {
+            tcc_delete(s);
+            s=tcc_new();
+        }
+        int result=compile_job(s,&args,mode==DRIVER_CMM,unit,&jobs,&rules);
+        if(s->do_bench && unit+1==jobs) print_bench(start);
+        if(result) return result;
+    }
+    tcc_free(rules.data);
     return 0;
 }
+#endif

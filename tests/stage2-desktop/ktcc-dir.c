@@ -16,6 +16,12 @@ int main(void) {
     CHECK(!strcmp(strerror(errno),"File not found"));
     CHECK(mkdir("NEW")==0);
     CHECK(mkdir("NEW")<0 && errno==EEXIST);
+    CHECK(chdir("./NEW")==0);
+    FILE *opened=fopen(".././A.TXT","rb");
+    CHECK(opened && chdir("/")==0);
+    CHECK(fgetc(opened)!=EOF && !fclose(opened));
+    CHECK(!fopen("../WORK/A.TXT","rb") && errno==EINVAL);
+    CHECK(chdir("/WORK")==0);
     DIR *empty=opendir("NEW");
     CHECK(empty && !readdir(empty) && !closedir(empty));
     for(int pass=0;pass<32;pass++) {

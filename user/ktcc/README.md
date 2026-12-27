@@ -7,15 +7,636 @@ tcc -DLIMIT=20 -o /test.bin /kolibrios/develop/tcc/hello.c
 /test.bin guest
 ```
 
-The compiler accepts C source files, include paths (`-I`), macro definitions
-(`-D` and `-U`) and an output name (`-o`). It statically links the sources
+The compiler accepts C sources, ELF64 objects, include paths (`-I`), macro definitions
+(`-D` and `-U`) and an output name (`-o`). By default it links the sources
 into a native x86-64 K64APP01 executable. The target uses 64-bit pointers
 and longs. Its header set and C runtime cover a subset of the C library.
 See `include/` for the available calls. The runtime formats integers,
-characters, pointers, strings and binary64 values (`%f`, `%e`, `%g` and
-their uppercase variants). Field widths above 4096 and precisions above
-1074 return an error. External libraries and the original 32-bit KX format
-are unsupported.
+characters, pointers, strings, binary64 values (`%f`, `%e`, `%g`) and x87
+long doubles (`%Lf`, `%Le`, `%Lg`), including uppercase variants. Field widths above 4096 and precisions above
+1074 return an error. Shared ELF libraries and the original 32-bit KX format
+are unsupported. The `%C` and `%S` conversions and their `%lc` and `%ls`
+equivalents encode Unicode scalars as UTF-8. A string precision counts bytes
+and stops before a partial character. GNU `%Ld`, `%Lu` and `%Lx` read
+64-bit integer arguments.
+
+## Embedding TinyCC
+
+The SDK ships `libtcc.h`, `libtcc.a` and the original C example.
+
+```text
+tcc /kolibrios/develop/tcc/libtcc_test.c -ltcc -o /libtest.bin
+term --exec /libtest.bin
+```
+
+The example compiles a string, registers an application function with
+`tcc_add_symbol`, calls `tcc_relocate(s, TCC_RELOCATE_AUTO)` and looks up
+`foo`. The output includes `fib(32) = 2178309` and `add(32, 64) = 96`.
+Release the context with `tcc_delete` after the last call into the module.
+
+One compiler context can be live per process. Use it from one thread.
+Choose the output type before submitting source code.
+
+- `TCC_OUTPUT_EXE` builds a K64APP01 executable. Call `tcc_output_file`
+  after adding source files, strings, objects or libraries. Use `-nostdlib`
+  with a custom `_start` to omit the C runtime.
+- `TCC_OUTPUT_OBJ` writes ELF64. `TCC_OUTPUT_DLL` writes a K64LIB03 module.
+- `TCC_OUTPUT_PREPROCESS` writes directly to standard output during each
+  `tcc_add_file` or `tcc_compile_string` call. Use `-P` to omit line markers.
+- `TCC_OUTPUT_MEMORY` loads the code into the caller's process.
+
+Memory output uses SYS_PROCESS 90 and the standard 64 KiB
+module limit. The kernel assigns the base and separates RX from RW/NX.
+A NULL relocation argument reports the memory span. Caller-supplied
+addresses are unsupported. Memory code runs in the calling process and
+can use its full privileges. Only compile trusted inputs.
+
+The adapter binds common C functions such as `printf` and `malloc`.
+Register other callbacks explicitly. Pass space-separated options to
+`tcc_set_options`. Double quotes group paths with spaces. The compiler
+accepts joined and separate operands for `-D`, `-U`, `-B`, `-I`, `-L`,
+`-l`, `-isystem`, `-iwithprefix` and `-MF`. Configure the search paths
+and `-nostdinc` before choosing the output type. Source dialect, warning,
+`-f`, `-O`, `-P` and `-C` switches follow the driver rules below.
+
+Use `-static`, `-nostdlib`, `-u`, `-e` and `-Wl,` with the applicable output
+types. The library queues `-l` until final link and remembers the
+whole-archive setting at each request. The API call `tcc_add_library`
+resolves references immediately, so submit callers first. For a DLL,
+`-soname` requests a sibling definition file naming the installed module.
+Use `-g` with objects or executables and `-MD` with file outputs. The
+compiler restores previous debug, dependency and definition files if
+the final output fails to commit. A storage failure during restoration
+can still prevent recovery.
+
+`<stdlib.h>` declares `alloca`. Its fasm2 implementation in `libtcc1.a`
+aligns stack allocations to 16 bytes. The executable linker pulls it in
+on demand. For memory output, call `tcc_add_library(s,"tcc1")` if needed.
+
+## Running C source
+
+```text
+tcc -run /kolibrios/develop/tcc/hello.c guest
+```
+
+The first input after `-run` becomes `argv[0]`. The remaining words are
+program arguments, including empty strings and literal `@names`. Put extra
+translation units before `-run`. The encoded argument block must fit in
+4096 bytes with at most 129 entries including the source name. File output
+options conflict with this mode.
+
+The compiler exclusively creates a temporary KTxxxxxx.TMP in the working
+directory. This requires a writable directory. It waits for the foreground
+child, removes the file and returns the child's 32-bit exit status. Use
+`-bench` for compilation statistics and `-Wname` or `-Wno-name` to select
+individual TinyCC warnings.
+
+### TinyCC examples and tcclib.h
+
+The compiler examples live in `/KOLIBRIOS/DEVELOP/TCC/EXAMPLES`.
+Use the guest compiler directly from Run or the terminal.
+
+```text
+tcc -run /kolibrios/develop/tcc/examples/ex1.c
+tcc -run /kolibrios/develop/tcc/examples/ex2.c 42 6 7
+tcc -run /kolibrios/develop/tcc/examples/ex3.c 12
+tcc -run /kolibrios/develop/tcc/examples/ex4.c
+tcc -run /kolibrios/develop/tcc/examples/ex5.c
+```
+
+EX1 and EX5 print a greeting through different headers. EX2 searches for
+an arithmetic expression using at most 20 numbers. EX3 computes Fibonacci
+numbers recursively. EX4 queries the logical desktop size and pixel depth
+through system function 175. The port uses the native desktop in place of
+the X11 display connection in the upstream example.
+
+`<tcclib.h>` includes the native stdlib, stdio, string, stdarg and dlfcn
+interfaces. The implicit CRT and the explicit `-lc` archive both supply
+the C entry points. The generator checks all 47 function names against
+the upstream TinyCC header.
+
+## Language and linking options
+
+`-std=c99` and `-std=c9x` disable TinyCC and GNU extensions and define
+`__STRICT_ANSI__`. Use `-std=gnu99` or `-std=gnu9x` to enable extensions.
+These switches control the TinyCC 0.9.26 parser. They do not check every
+ISO C constraint.
+
+As in the original compiler, a nonzero numeric `-O` level defines
+`__OPTIMIZE__` and `-O0` removes it. This only affects preprocessing.
+Use `-iwithprefix dir` for a system include directory under the current
+`-B` path.
+
+Use `-f` or `-fno-` with `unsigned-char`, `signed-char`, `common`,
+`leading-underscore`, `ms-extensions`, `old-struct-init-code`,
+`dollars-in-identifiers` and `normalize-inc-dirs`. The signedness of
+plain char also selects CHAR_MIN and CHAR_MAX. The native executable ABI
+requires unprefixed names, so use `-fleading-underscore` only with
+`-c`, `-r` or `-shared`. With `-fcommon`, partial links retain ELF COMMON
+symbols, including the largest size and alignment from tentative definitions.
+
+`-x c` selects C input regardless of suffix. `-x none` restores detection.
+By default, `.s` selects raw GNU assembly and `.S` also runs the preprocessor.
+Both `-x assembler` and `-x assembler-with-cpp` enable preprocessing as
+in the original KTCC. These guest options use TinyCC's assembler syntax.
+The operating system and native assembly applications build with fasm2.
+
+`-nostdlib` skips automatic C runtime and library inclusion. Without an
+explicit entry name, define exactly
+one global function `int _start(char *raw_args)` or
+`int __k64_start(char *raw_args)`. The minimal K64APP01 entry template
+passes the raw argument string and exits with the returned status. The
+system call stubs remain available. This mode cannot be combined with
+`-run`.
+
+## Linker options
+
+Use `-Wl,` to pass comma-separated linker options. Long names can have
+one or two leading dashes. The value may follow a comma or an equals
+sign. For example, `-Wl,-soname=/lib/math.k64` and
+`-Wl,--soname,/lib/math.k64` select the same runtime library name.
+Unsupported linker options are errors.
+
+```text
+tcc -static /app.o -L/libs -lcalc -o /app.bin
+tcc -shared -soname /lib/math.k64 /math.o -o /stage/math.k64
+tcc -Wl,-nostdlib,-Ttext=100402000,--section-alignment=1000 -e boot /boot.c
+```
+
+`-static` restricts every `-l` lookup to `libNAME.a` and rejects explicit
+module definitions and `-shared`. The normal C runtime is still available.
+For shared modules, `-soname NAME` changes the `LIBRARY` line in the generated
+definition. Install the module at that location before starting its clients.
+
+As in the original KTCC linker, `-Ttext` and `-section-alignment` take
+hexadecimal values. They apply to native executables. The text address
+must follow the K64APP01 startup and import tables, satisfy section
+alignment and fit in the RX range from 0x100400000 to 0x1005FFFFF.
+The minimum section alignment must be a power of two between 0x10 and
+0x200000. The loader's RX and RW bases remain fixed.
+
+The native linker also provides these ELF64 controls.
+
+- `-e NAME` or `--entry=NAME` selects a global function with signature
+  `int NAME(char *raw_args)`. It receives the original argument string.
+  The default adapter for `main` is omitted. To run exit handlers or
+  flush buffered streams, call `exit(status)` explicitly. The entry must
+  be defined in executable code. This option requires an executable
+  output and cannot be used with `-run`.
+- `-u NAME` or `--undefined=NAME` adds an unresolved global before archive
+  selection. A partial link may carry the reference to the next link.
+  An explicit entry name also triggers archive extraction.
+- `--whole-archive` includes all members of subsequent archives until
+  `--no-whole-archive` restores selection by unresolved references.
+- `--defsym=NAME=NUMBER` defines an absolute ELF symbol. Use unsigned
+  decimal or `0x` hexadecimal integers up to 64 bits. Expressions are
+  unsupported. In C, declare `extern char NAME[]` and use its address
+  as the value. This definition does not allocate storage.
+
+```text
+tcc -r -u init -Wl,--defsym,limit=0x10000002a /libcalc.a -o /part.o
+tcc -r -Wl,--whole-archive /libcalc.a -Wl,--no-whole-archive /libutil.a -o /all.o
+```
+
+## Source breakpoints in KolDbg
+
+Use `tcc -g -o /demo.bin /main.c`. Open `/demo.bin` in KolDbg, which
+loads `/demo.dbg` automatically. Set a breakpoint by function name or
+by a source location such as `main.c:9`. Use `-g` on each C compilation
+and on the final link. Object files and partial links retain line labels.
+The text map contains relocated addresses. Static names have a source
+prefix, duplicate labels get numeric suffixes and reserved names use
+the `sym.` prefix. Functions take priority when the map reaches its
+2000-label or 128 KiB limit. The driver rejects `-g` with `-run`, `-E`
+or `-shared`. This format supplies symbols and line addresses to KolDbg.
+It does not implement DWARF type or local-variable inspection.
+
+## Separate compilation
+
+To build the entire C sample set, enter this command in Run on a
+writable desktop disk. The script writes into `/tcc_samples`, replacing
+previous outputs with matching names, and opens the directory in Eolite.
+It uses the guest Shell's #SHS format.
+
+```text
+term --exec /programs/shell.bin /kolibrios/develop/tcc/samples/build_all.sh
+```
+
+Compile one or more C files with `-c`. Each source gets a fresh compiler
+state and a separate `.o` beside the source. A single source also accepts
+`-o` to choose the destination. A batch stops on the first error and keeps
+previously completed objects. Only the final link adds the startup and C
+runtime. Use `-r` to combine C files, ELF64 objects and static archives
+into one relocatable ELF64 object. Remaining external references are
+resolved on the next link. The default output for `-r` is `a.out`.
+
+```text
+tcc -c -MD /alpha.c /beta.c
+tcc -r -o /pair.o /alpha.o /beta.o
+tcc /pair.o /main.c -o /pair.bin
+```
+
+To compile and run the installed example, enter the following commands.
+
+```text
+tcc -c -DLIMIT=20 -o /hello.o /kolibrios/develop/tcc/hello.c
+tcc /hello.o -o /hello.bin
+term --exec /hello.bin guest
+```
+
+Use `-E` to preprocess a single file. Output goes to the terminal unless
+`-o` names a file. Add `-P` to omit line markers or `-C` to keep comments.
+For example, run `tcc -E -P -o /hello.i /kolibrios/develop/tcc/hello.c`
+and then `tcc -c /hello.i`. Add `-MD` when compiling or linking to generate a
+Make dependency rule for the sources and included headers. The default
+dependency file has the target's name with extension `.d`. Override it
+with `-MF path`. In a batch, `-MD` writes one rule per object in separate
+`.d` files. Adding `-MF path` collects all rules in a single file and
+writes it after the last successful compilation.
+
+## Argument lists and search paths
+
+`tcc @/build.txt` reads one argument per line, as in the original KTCC.
+Use separate lines for an option and its value, or the joined form such
+as `-DCOUNT=20`. Leave paths containing spaces unquoted. Leading and
+trailing whitespace, empty lines and lines starting with a semicolon are
+ignored. Relative paths are resolved from the working directory. Lists
+can reference other lists and are included in `-MD` dependencies.
+
+The following list builds two objects with the same macro settings.
+
+```text
+-c
+-MD
+-DCOUNT=20
+-I
+/project/include files
+/project/alpha.c
+/project/beta.c
+```
+
+Lists are limited to eight nested levels, 128 expansions and 256 KiB in
+total. The expanded command can contain 4096 arguments, including up to
+64 input files and library requests.
+
+Use `-I` for project headers and `-isystem` for additional system
+directories, which are searched after project headers. `-nostdinc` omits
+the default include directory. `-B /sdk` selects `/sdk/INCLUDE` and
+`/sdk/LIB` instead of the installed SDK tree. `-print-search-dirs` shows
+the active paths. `-v` reports the version and input names. `-vv` lists
+opened source files and headers during compilation, or prints the search
+paths when used alone.
+
+## Large private allocations
+
+The kernel provides an 8 GiB virtual arena per process for malloc, realloc
+and free. Ordinary allocations commit physical pages immediately. Available
+RAM, fragmentation and the other allocations in this process limit the
+largest request. The separate 1 GiB contiguous heap uses SYSTEM_HEAP_RESIZE.
+
+Include <kolibri.h> to use k64_block_capacity(), k64_reserve(bytes) and
+k64_discard(base, offset, bytes). Reservations initially consume metadata
+only. The first data access commits a zeroed page and can fault if RAM is
+exhausted. Discard rounds the offset down and the length up separately to
+4 KiB. Use page-aligned ranges. Both free and realloc take the original
+base. Growth commits the new tail. Existing holes survive relocation.
+
+## Export definitions
+
+Run `term --exec /programs/impdef.bin /example.dll -o /example.def -v`
+to extract named exports from PE32, PE32+ or unpacked K64LIB02/03 files.
+The utility reads the export table without executing the library. KTCC
+can link the resulting definitions for native libraries. Input is limited
+to 16 MiB and output to 4 MiB minus 32 bytes. To rebuild the C utility use
+`tcc /kolibrios/develop/tcc/tiny_impdef.c -o /impdef.bin`.
+
+## Object format
+
+Use x86-64 ELF relocatable objects with SysV AMD64 calling conventions.
+For fasm2, select `format ELF64` and explicitly declare code sections
+executable and data sections writable. Supported sections contain code,
+initialized data, BSS, strings, symbols and RELA relocations. The linker
+accepts 64, 32, 32S, PC32, PC64, PLT32 and GOTPCREL relocations. It resolves
+GOTPCRELX and REX_GOTPCRELX via the GOT without instruction relaxation.
+Mergeable constants are concatenated. The linker keeps .eh_frame data,
+drops non-allocated .debug_* sections and ignores Clang address
+significance metadata. A freestanding Clang build can use
+`-target x86_64-unknown-linux-gnu -fPIC -ffreestanding -c` with the K64
+ABI and headers. The compiler accepts relocatable objects up to 64 MiB with at
+most 256 sections. Small K64APP01 programs keep the compact layout (2 MiB
+image and 0x1ef000 writable bytes). When either limit is exceeded, KTCC
+automatically selects a 48-byte header with flag 4, except when a fixed
+compact address is requested with `-Ttext`. The segmented format allows
+a 64 MiB file and 256 MiB of writable globals including BSS. The RX
+prefix starts at 0x400000000 and ends on a 4 KiB boundary. The kernel
+resolves imports, copies the read-only NX initializer into RW/NX storage
+at 0x408000000, and zero-fills the remaining globals. ELF shared objects and thread-local storage are unsupported.
+
+The linker keeps ELF section groups in partial links. For COMDAT it keeps
+the first group with each signature, including data and relocations.
+Clang's ordinary x86-64 frame records for discarded functions are removed
+from the combined .eh_frame. This does not add a C++ frontend or runtime.
+
+GNU thin archives keep member paths and optionally an index. KTCC resolves
+relative names from the directory of the archive. Rebuild the index after
+changing exported symbols. A nested reference can also select a member
+inside an ordinary archive. Keep the referenced files available.
+
+```text
+tcc -c /first.c /second.c
+ar rcsT /libdemo.a /first.o /second.o
+tcc /client.c /libdemo.a -o /client.bin
+```
+
+## Native shared libraries
+
+Try the following commands in the guest terminal on a writable disk.
+The first command builds a counter backed by the native Unicode library.
+The second links a client against the generated definition file. The
+program counts seven Unicode code points across two calls.
+
+```text
+tcc -shared -o /counter.k64 /kolibrios/develop/tcc/module/counter.c -lunicode
+tcc /kolibrios/develop/tcc/module/client.c /counter.def -o /counter.bin
+/counter.bin
+```
+
+To reconstruct an import file, build the ported C sample and run it
+against the module. The destination must be a new file.
+
+```text
+tcc -o /gen.bin /kolibrios/develop/tcc/samples/defgen.c
+/gen.bin /counter.k64 /other.def
+tcc /kolibrios/develop/tcc/module/client.c /other.def -o /other.bin
+```
+
+Use `-shared` to build a freestanding K64LIB03 module from C, ELF64
+objects or archive members. The linker accepts `-fPIC`. There is no
+implicit C runtime or startup function. Public functions and data are
+exported in lexical order. Use `static` for private symbols. The linker
+writes the module and then its sibling `.def` file with the absolute
+module path or the name selected by `-soname`. If you move the module,
+update the definition and relink
+its clients. A disk error during the second write can leave the pair
+out of sync.
+
+For `-lfoo`, KTCC looks for `libfoo.a`, `foo.def` and `libfoo.def` in
+each search directory in that order. Pass the full definition file
+path to select a specific module. For example, the following file
+declares two ways of calling the same Unicode function.
+
+```text
+LIBRARY unicode.obj
+EXPORTS
+utf8.count_codepoints
+length=utf8.count_codepoints
+```
+
+A bare module name with an optional .obj, .dll or .k64 extension maps
+to `/LIB/name.K64`. Absolute paths are used as written. KTCC also
+accepts `EXPORTS prefix` to strip the module name and underscore from
+the external spelling, and `local @0 NONAME` for a zero-based ordinal.
+An export such as `utf8.count_codepoints` gains a C alias named
+`utf8_count_codepoints`. Use explicit aliases for ambiguous names.
+Declare matching LP64 types in the client. An initialized pointer to
+imported data must be eight-byte aligned and have zero offset.
+
+Each module fits in 64 KiB including metadata, alignment and BSS.
+The loader supports eight distinct modules per process including indirect
+dependencies. An image can have up to 256 import patches and a module
+up to 256 exports. Application import metadata must fit in the first
+4096 bytes. Only referenced symbols produce imports.
+
+### Opening a module at runtime
+
+After building `/counter.k64` above, run the dynamic client.
+
+```text
+tcc -run /kolibrios/develop/tcc/module/dynamic.c
+```
+
+This client accesses both the function and its writable counter by name.
+It opens the same module twice, checks that the two handles share data,
+closes the last reference and verifies that a reload resets the counter.
+For a direct call to a system module, use the Unicode export as follows.
+
+```c
+#include <tcclib.h>
+int main(void) {
+    void *h = dlopen("unicode.k64", RTLD_NOW);
+    if (!h) { puts(dlerror()); return 1; }
+    unsigned long (*count)(const char *) = dlsym(h, "utf8.count_codepoints");
+    if (!count) { puts(dlerror()); dlclose(h); return 1; }
+    printf("%lu\n", count("Hello"));
+    return dlclose(h) != 0;
+}
+```
+
+Use the exact export name, including punctuation. Bare names search
+`/LIB`. Include a slash for an explicit path. The kernel binds dependencies
+at open time for both RTLD_NOW and RTLD_LAZY. Reopening a normalized path
+shares the module and increments a reference count. Each successful open
+requires a close. Do not use a function or data pointer after the last
+close. RTLD_GLOBAL makes the module visible to `dlsym(RTLD_DEFAULT, name)`
+and the search handle returned by `dlopen(NULL, RTLD_NOW)`. This scope
+covers modules opened with this interface in load order. It excludes the
+main executable and implicit imports. `dlerror()` consumes the most recent
+error for the calling thread. The kernel has eight library slots including
+dependencies.
+
+## Static libraries
+
+The desktop includes [ar](../ar/README.md) to create and index archives
+directly. Use [objcopy and strip](../objcopy/README.md) to embed resources,
+extract sections and remove debug information before linking.
+
+```text
+tcc -g -c /calc.c -o /calc.o
+strip -S -o /lean.o /calc.o
+ar rcs /libcalc.a /lean.o
+tcc /main.c -L/ -lcalc -o /app.bin
+```
+
+Build the original C archive tool in the guest. The following commands
+assume that `main.o` calls a function defined in `util.o`.
+
+```text
+tcc -o /ar.bin /kolibrios/develop/tcc/tiny_libmaker.c
+term --exec /ar.bin rcs /libdemo.a /util.o
+tcc /main.o -L/ -ldemo -o /demo.bin
+```
+
+Place the archive after its callers. Use a direct path or pass `-L dir`
+and `-l name` for `dir/libname.a`. The last search directory is
+`/kolibrios/develop/tcc/lib`. Each archive has the same size limit as
+one object. The linker reads 32-bit and 64-bit GNU symbol directories
+and little-endian BSD and Darwin ranlib tables, including sorted tables.
+It accepts both GNU and BSD extended member names. It extracts ELF64
+objects for unresolved references and rescans for dependencies. An
+archive without an index contributes all its members. The sample
+`tiny_libmaker.c` truncates member names to 15 bytes. Use the installed
+`ar` for long names. Thin archives and Mach-O objects are unsupported.
+
+The SDK installs native ELF64 archives in that directory. Link with
+`-lgb` for the eight packed BGR drawing and blit functions in
+`<clayer/gb.h>`. The bitmap contains three bytes per pixel. Coordinates
+are clipped and the separate alpha plane stays unchanged. The ported
+source is installed as `/kolibrios/develop/tcc/lib/gb.c`.
+
+Use `-lnetwork` for the IPv4 resolver and socket API, `-lSDL` for video,
+input and audio callbacks, `-lshell` for the foreground console, and
+`-ltcc1` for six unsigned 64-bit floating-point conversions. KTCC can also
+compile those four units on demand when their archives are omitted.
+The resolver and Shell fallback need the installed development headers.
+
+Use `-lconsole -lm -lc` for the console, math and core C runtime
+archives. The compiler still provides its built-in runtime for ordinary
+programs. Define `K64_CONSOLE_EXTERNAL` before including `<conio.h>`
+to request external bindings. `con_kbhit` polls the terminal without
+discarding the next byte. `con_getch2` returns the Set 1 scan code
+in the high byte and the character in the low byte. `con_gets2` passes
+unhandled control keys to the line editing callback.
+
+Define `K64_HTTP_EXTERNAL` before including `<clayer/http.h>` and
+link with `-lhttp` to use the C archive for HTTP requests and URI
+helpers. The header also supports standalone builds.
+
+The clayer samples use the original link flags. `-lbox_lib` and `-limg`
+provide C wrappers in ELF64 archives. Define `K64_LIBIMG_EXTERNAL`
+before including `<clayer/libimg.h>` to use the image archive. The
+default header still supports standalone builds. `-ldialog` selects
+PROC_LIB.K64. `-lmsgbox` and `-lrasterworks` select the corresponding
+native modules. Use their native signatures for direct imports.
+
+For the subset shared with XD Pascal, define `K64_LIBIMG_EXTERNAL`
+and link with `-llibimg`. KTCC reads `LIBIMG.DEF` and imports functions
+from `/LIB/LIBIMG.K64`. The [shared library example](../../tests/stage2-desktop/ktcc-libimg-shared.c)
+uses creation, layer counting, scaling, flipping, rotation, conversion,
+BGR output and destruction. The module's decode and encode options use
+the [Pascal ABI](../xdpk/img/bridge.c). Use the C archive for the full
+clayer API and its integer codec options.
+
+Include `<clayer/ini.h>` and link with `-lini` to read, enumerate and
+edit INI sections, strings, numbers, colors and keyboard shortcuts.
+The compiler accepts both `ini.def` and `libini.def`.
+
+The C archive `-lbox_lib` also supplies these controls.
+
+| Header | Interface |
+| --- | --- |
+| `<clayer/tree_list.h>` | Tree traversal, node editing, undo and redo, keyboard and mouse navigation, and the original binary tree format |
+| `<clayer/menubar.h>` | Direct commands and popup menus with keyboard navigation |
+| `<clayer/filebrowser.h>` | Directory records, selection, file icons, search and scrolling |
+| `<clayer/tooltip.h>` | Timed tooltips, multiline text and dismissal |
+| `<clayer/t_edit.h>` | BoxLib 6 text editor, multiline selection, undo and redo, clipboard, search, syntax colors and F1 descriptions |
+
+Keep the underlying window layout stable while a popup or tooltip is
+visible. These controls restore a copy of the displayed pixels. A window
+partly covering the saved area can affect the result.
+
+The archive supplies all 95 names from the original KTCC `box_lib.def`,
+including version constants. Recompile C clients for the native pointer
+width and calling convention. TextEditor uses a contiguous CP866 buffer
+with CR between lines. Pass an initially zeroed `tedit` to `ted_init`,
+which returns nonzero on success. Set the window rectangle, cell size and
+panel offsets before initialization. Provide `max_chars` and a nonzero
+`increase_size` to control growth. The defaults allocate 4096 cells and
+grow by 4096. Call `ted_delete` to free editor storage.
+
+`ted_open_file(t, NULL, path)` accepts plain and KPCK inputs. Both open
+and save return zero on success. Save writes the current uncompressed
+document with CR line endings. `ted_go_to_position` takes one-based row
+and column numbers. Use `TED_CHANGE_TIME | TED_MOVE_CURSOR` to insert text
+as a new undoable edit and advance the cursor. Omit `TED_CHANGE_TIME`
+to join the previous operation. Pass `_ksys_get_key().val` as the fourth
+argument of `ted_key` in place of the original implicit register argument.
+
+To use a table in `/KOLIBRIOS/UTILS/TEDIT/INFO`, set `syntax_file_size`
+before init to reserve enough space, read into `syntax_file`, update
+`syntax_file_size` to the bytes read and call `ted_init_syntax_file`.
+Set `mode_color` to display colors. The clipboard uses CP866 with CRLF
+and skips history entries with other encodings. The default copy buffer
+has 65536 bytes, including a 12-byte header and terminator.
+
+Use `<inttypes.h>` for LP64 formatting and scanning, and `<float.h>`
+for the binary32, binary64 and x87 extended precision limits.
+`<setjmp.h>` supports non-local returns within the calling thread.
+The linker pulls in the fasm2-built `lib/setjmp.o` on demand. Keep
+the function that saved the context active until the last jump.
+The context does not include a signal mask.
+
+The original assembly sample ships with its fasm2-built ELF64 object.
+Link it against the guest C runtime to exercise variadic calls with
+a double in XMM0 and integers in general registers.
+
+```text
+tcc /kolibrios/develop/tcc/samples/fasm/sprintf_test.o -o /fmt.bin
+term --exec /fmt.bin
+```
+
+## Network clients and SDL
+
+Build the C samples in the guest with the installed headers. The
+network examples use DNS and TCP, so they require a configured IPv4
+interface. Substitute a reachable server and domain for the examples.
+
+```text
+tcc -o /http.bin /kolibrios/develop/tcc/samples/http_tcp_demo.c -lnetwork
+term --exec /http.bin example.org 80
+tcc -o /who.bin /kolibrios/develop/tcc/samples/whois.c -lnetwork
+term --exec /who.bin example.org -f /report.txt
+tcc -o /sdl.bin /kolibrios/develop/tcc/samples/sdltest.c -lSDL -lsound
+/sdl.bin
+```
+
+The HTTP demo requests `/en/` and reads through EOF. With no arguments
+it uses kolibrios.org on port 80. WHOIS follows up to two referrals
+from whois.iana.org and commits the report only after success.
+
+`<clayer/network.h>` uses the installed NETWORK.K64 resolver. Keep an
+asynchronous request at a stable address until completion or abort.
+Release returned lists with `freeaddrinfo`. The optional socket runtime
+supports IPv4 TCP, connected UDP, local duplex pairs and nonblocking
+I/O. Use `htons` for port numbers. As in KolibriOS, `MSG_PEEK` returns
+the unread byte count without copying. `socketpair` returns the first
+descriptor and stores both in its output arguments. There are 253
+socket descriptors per program. Raw sockets, IPv6 and SO_BINDTODEVICE
+are unsupported. The socket API uses the C runtime's shared errno.
+
+`<SDL.h>` exposes the native SDL 1.2 video, surface and input subset.
+The KTCC demo switches to fullscreen and exits on a key press.
+`<SDL_audio.h>` provides callbacks, pause, locking, mixing and PCM WAV
+loading. SDL uses a native worker thread and submits PCM directly.
+
+For shared playback, include `<sound.h>` and link with `-lsound`.
+`InitSound(&version)` loads SOUND.SYS and INFINITY.SYS. Use
+`PCM_STATIC` for samples, `PCM_OUT` for a FIFO fed by `WaveOut`, or
+`PCM_RING` for continuous playback. Ring signals arrive on the creating
+thread via `_ksys_wait_signal` in `<sys/ksys.h>`. The signal ID is
+`0xff000001`, with the handle at byte 8 and the refill offset at byte 12.
+`DrainBuffer` waits for queued samples to finish. Timestamps use milliseconds.
+See [the guest client](../../tests/stage2-desktop/ktcc-sound.c) for examples.
+
+The higher-level `<clayer/http.h>` wrapper uses HTTP.K64 for GET, HEAD
+and POST. Supply extra fields as CRLF-terminated lines. For POST, finish
+the declared body with `http_send` before receiving. Headers and body
+must fit the module's request buffer. Call `http_receive` until it returns
+zero and check the flags for completion or failure. In streaming mode a
+full 4096-byte buffer also returns zero. Consume it before continuing.
+Use `http_free` to release the message. The module supports one active
+connection per process. By default it closes the connection on completion.
+Set `HTTP_FLAG_KEEPALIVE` and reuse the completed message for another
+direct HTTP/1.1 request to the same origin. Check `HTTP_FLAG_CONNECTED`
+to see whether the connection was retained. The header includes the final
+status line with its reason phrase.
+
+## Temporary disks
+
+Compile `/kolibrios/develop/tcc/samples/tmpdisk_work.c` and launch it
+in Terminal. It loads `tmpdisk.sys` and creates `/tmp5/` on a free slot.
+The sample uses 33 MiB to fit the native FAT32 minimum. Open TmpDisk
+to browse or remove the volume. The functions in `<sys/tmpdisk.h>`
+use 512-byte sectors for sizes. Close open files before removing a disk.
 
 Compile the original stdio sample with
 `tcc -o /io.bin /kolibrios/develop/tcc/samples/stdio_test.c`.
@@ -42,7 +663,7 @@ in CMD and press 1 for asm_drv or 2 for c_drv.dll.
 `<sys/ksys.h>` provides native driver handles and a six-field, 48-byte
 IOCTL descriptor. `<stdarg.h>` uses the x86-64 SysV calling convention.
 The runtime supports one byte of pushback, fgetpos/fsetpos, variadic
-printf wrappers and sscanf/vsscanf for integers, pointers, byte strings,
+printf wrappers and scanf/vscanf, fscanf/vfscanf and sscanf/vsscanf for integers, pointers, byte strings,
 characters, scansets and decimal floating-point input. Use `%f` for
 `float *`, `%lf` for `double *` and `%Lf` for `long double *`. The
 `e` and `g` families and uppercase variants accept the same input.
@@ -149,11 +770,34 @@ expects the same ordering and returns a matching record or a null pointer.
 
 ## Standard I/O
 
-Use `<stdio.h>` for console I/O and unbuffered files. The runtime supports
+Use `<stdio.h>` for console and file I/O. Streams start unbuffered. The runtime supports
 read, write and append modes, update streams, byte offsets with `fseek`
 and `ftell`, and integer, floating-point and string formatting. Relative paths are anchored
 at open time. Each transfer uses the saved path, so an open stream cannot
 follow a renamed file. Reopen streams after a volume change.
+
+Use `setbuf` or `setvbuf` for full or line buffering. Use `fflush` to
+check for write errors before closing. `freopen` can redirect a stream.
+`tmpfile` creates a file exclusively under /tmp0/1 when available and
+uses the system volume root otherwise. Closing the stream deletes it.
+`tmpnam` only supplies a name. Use `fgets` for bounded input.
+
+`asprintf` and `vasprintf` allocate a terminated string. Free it with
+`free`. `dprintf` and `vdprintf` accept standard output, standard error and
+writable native pipe handles. `fdopen` accepts 0, 1 and 2 for the existing
+standard streams. For an endpoint from `_ksys_posix_pipe2`, it creates a
+stream that owns the handle until `fclose`. A second wrapper fails with
+EBUSY. Seek and tell fail with ESPIPE. Raw local socket pair handles from
+SYS_PROCESS 83 accept update mode. The descriptor indices returned by
+the network library belong to a separate table. Regular files use
+`fopen` with paths.
+
+The guest linker resolves all 175 distinct names from the original
+`libc.def` with `-lc` and the automatic runtime units. Console routines
+occupy a separate archive member so `-lconsole -lm -lc` also works.
+`__errno` shares storage with `errno` in native executables. String
+collation uses C locale byte order. This check covers external symbol
+resolution. The 64-bit calling convention and pointer sizes apply.
 
 ## C-- examples
 
@@ -188,7 +832,45 @@ then `/lisp.bin`. Enter `+ 7 5` to print 12. An empty line ends the session.
 Pass a file path to run a script instead. The C-- entry point
 `void main(char *args)` receives the command tail.
 
-## Rebuilding
+Simple named C-- structures now support method declarations and
+`Type::method` bodies, including implicit access to fields and calls
+to other methods on the same instance. The compiler accepts binary
+integer suffixes, `calc`, straight-line EAX return values and DS/ES
+memory operands. The `><` exchange operator is supported as a separate
+statement. See the guest RGB class test in
+[check-cmm-language.py](../../tests/stage2-desktop/check-cmm-language.py).
+
+## Rebuilding the compilers inside KolibriOS64
+
+Run the following from the desktop Run dialog, one command at a time.
+Close each terminal after the command finishes. Use a writable volume
+with at least 4 MiB free. Existing output files with these names can be
+replaced.
+
+```text
+tcc @/kolibrios/develop/tcc/boot.txt -o /tc1.bin
+term --exec /tc1.bin @/kolibrios/develop/tcc/boot.txt -o /tc2.bin
+term --exec /tc2.bin -run /kolibrios/develop/tcc/hello.c guest
+term --exec /tc2.bin -DXDPK_FRONTEND @/kolibrios/develop/tcc/boot.txt -o /xp.bin
+term --exec /tc2.bin -DCMM_FRONTEND @/kolibrios/develop/tcc/boot.txt -o /cm.bin
+```
+
+The [response file](bootstrap.txt) loads [bootstrap.c](bootstrap.c),
+the fasm2-built setjmp object and libtcc1 from the SDK. The guest
+compiles the C implementation of TinyCC, the native linker and the
+two language frontends. The startup code comes from the compiler
+that loads the response file. Keep the default startup layout when
+building the compiler. The guest sources in `/KOLIBRIOS/DEVELOP/TCC/SOURCE`
+include the patched x86-64 backend, runtime strings and bindings.
+Make a writable copy of this folder to edit the compiler. Update the
+source path in a copy of the response file accordingly.
+
+The two generated TCC executables should be identical. The original
+installed TCC uses Clang-generated code assembled with fasm2 and can
+differ in size. To run the guest regression from the checkout, use
+`python3 -B tests/stage2-desktop/check-ktcc-bootstrap.py`.
+
+## Rebuilding on the host
 
 The normal fasm2 build uses the checked-in `core.inc`. To regenerate it,
 place the original KolibriOS tree next to this repository and run the
@@ -199,7 +881,9 @@ python3 -B tools/gen-ktcc.py
 python3 -B tools/gen-ktcc.py --check
 ```
 
-The check compares the Clang output with `core.inc` and runs host probes.
+The generator also updates the [guest compiler sources](source).
+The check compares the Clang output with `core.inc`, checks the guest
+sources and compiles all three frontend selections from the install tree.
 Use the same Clang release for byte-for-byte comparison. The initial port
 used Apple Clang 21.0.0 (clang-2100.1.1.101). After rebuilding the desktop
 image, run `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc ktcc-streams cmm-compiler cmm-containers cmm-graphics cmm-helpers`
@@ -257,15 +941,17 @@ With a terminal attached, `<conio.h>` supplies `con_init`,
 `con_write_asciiz`, `con_cls`, `con_getch`, `con_gets` and
 `con_set_title`. Launch a compiled console program with
 `term --exec /test.bin`. Enter returns CR for single-key input and LF for
-line input. Line editing handles Backspace on individual bytes. Extended
-BIOS scan codes and console.obj cursor positioning are still unsupported.
+line input. Line editing handles Backspace, Delete, Home, End and the
+left and right arrows. The terminal reports cursor position, height and
+colour attributes after it processes pending output. TERM still owns
+window dimensions and scrollback capacity.
 The terminal accepts OSC 0 and 2 captions up to 63 bytes and restores its
 own title when the child exits.
 
 ## Program termination
 
-Returning from main or calling exit runs atexit callbacks in reverse order.
-_Exit, _exit and abort skip callbacks. The original atexit_test.c prints
+Returning from main or calling exit runs atexit callbacks in reverse order,
+then flushes and closes the streams. _Exit, _exit and abort skip both steps. The original atexit_test.c prints
 three lines. The original assert_test.c deliberately fails its second
 assertion and exits with status 1. Define NDEBUG to disable assertions.
 
@@ -328,14 +1014,31 @@ Compile samples/defgen.c and run it with two arguments, for example
 
 ## Graphics libraries
 
+Use `<clayer/buf2d.h>` for the native BUF2D drawing and conversion calls.
+Release heap descriptors from `buf2d_create` with `buf2d_destroy`.
+`buf2d_delete` releases only the pixels of a caller-owned record.
+`<clayer/inputbox.h>` provides the synchronous seven-argument InputBox
+call. Keep its redraw callback valid until the modal dialog returns.
+
 Compile the original clayer examples inside the guest.
 
 ```text
 tcc -o /msg.bin /kolibrios/develop/tcc/samples/clayer/msgbox.c
 tcc -o /font.bin /kolibrios/develop/tcc/samples/clayer/rasterworks.c
+tcc -o /box.bin /kolibrios/develop/tcc/samples/clayer/boxlib.c
+tcc -o /img.bin /kolibrios/develop/tcc/samples/clayer/libimg.c
+tcc -o /dialog.bin /kolibrios/develop/tcc/samples/clayer/dialog.c
+term --exec /dialog.bin
 ```
 
-Launch the resulting binaries from Run. Both need desktop windows.
+The dialog sample opens the file and color pickers and prints the
+selection in Terminal. The native pickers choose their own geometry.
+Launch the MsgBox and RasterWorks binaries from Run.
+BoxLib uses the native controls to edit text, hide its duplicate and
+move the progress bar with the scrollbar or mouse wheel. Libimg displays
+the bundled logo and a bilinear preview. Its C interface covers single
+layer RGB/RGBA PNG input, 24/32-bit conversion, blending and stretch
+scaling. It loads `logo.png` from the current directory first.
 For MsgBox, end the button list and callback array with NULL. Use one
 to eight buttons. A default of zero selects the close action. A positive
 return from kolibri_start_msgbox is a worker ID. Keep the record alive
@@ -346,3 +1049,44 @@ RasterWorks uses a canvas with two 32-bit dimensions followed by BGR
 pixels. The first call loads /LIB/RASTERWORKS.K64. The module stays
 mapped for the process lifetime. Use _ksys_draw_bitmap for packed BGR
 or ksys_draw_bitmap_palette for indexed images and signed row padding.
+
+## Mbed TLS compatibility library
+
+The original KolibriOS kos_mbedtls 2.16.6 C sources are in
+`mbedtls/library/`. The matching headers are in `include/mbedtls/`.
+This legacy version is provided for compatibility testing. It has
+not been assessed for production network use.
+
+```text
+tcc /kolibrios/develop/tcc/mbedtls/tlsloop.c -lmbedtls -o /tls.bin
+term --exec /tls.bin
+term --exec /kolibrios/develop/tcc/mbedtls/gen_entropy.bin /sample.dat
+```
+
+The first example performs a local TLS 1.2 handshake and exchanges
+messages in memory. The second writes 48 KiB to the specified file.
+Choose a new file because the program truncates an existing file.
+Both require RDRAND. In QEMU use `-cpu qemu64,+popcnt,+rdrand`.
+For socket clients, link with `-lmbedtls -lnetwork` after the C inputs.
+Use the installed configuration headers with this static library.
+The portable build uses 32-bit MPI limbs and software AES.
+
+## Startup objects
+
+Normal C programs can keep the built-in startup code. For an explicit
+ELF64 entry, link /kolibrios/develop/tcc/lib/crt0.o with main and the C
+runtime. It splits quoted arguments and calls exit after main returns.
+Use tiny.o with a custom start or _start to obtain the raw arguments
+without the main adapter. Both objects supply writable __path and
+__argv buffers. With -nostdlib, add -lc if the program uses libc.
+
+## Cryptal compatibility library
+
+Use -lcryptal after the C inputs. The original library sources and a
+self-test are installed under /kolibrios/develop/tcc/cryptal. Headers
+are under include/cryptal. This port is for legacy compatibility.
+
+```text
+tcc /kolibrios/develop/tcc/cryptal/selftest.c -lcryptal -o /ctest.bin
+term --exec /ctest.bin
+```

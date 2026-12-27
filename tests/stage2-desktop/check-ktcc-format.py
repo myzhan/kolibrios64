@@ -38,6 +38,9 @@ def check(work, bin_dir):
     manifest['/D.C']=files['/KOLIBRIOS/DEVELOP/TCC/SAMPLES/DEFGEN.C']
     manifest['/U.C']=HERE/'ktcc-dll.c'
     manifest['/H.C']=files['/KOLIBRIOS/DEVELOP/TCC/SAMPLES/SHELL_TEST.C']
+    for lib in ('SHELL','TCC1'):
+        path='/KOLIBRIOS/DEVELOP/TCC/LIB/LIB'+lib+'.A'
+        manifest[path]=files[path]
     manifest['/F.C']=files['/KOLIBRIOS/DEVELOP/TCC/SAMPLES/FILE_IO.C']
     manifest['/L.C']=files['/KOLIBRIOS/DEVELOP/TCC/SAMPLES/LIBC_TEST.C']
     manifest['/S.C']=HERE/'ktcc-scan.c'
@@ -50,7 +53,8 @@ def check(work, bin_dir):
     with setup['machine'](art,bin_dir,disk,pcie=True):
         ui,run,line,_ = ktcc['compiler_session'](art,disk)
         for stem in ('u','d','h','f','x','m','l','s','p','i'):
-            run(f'tcc -o /{stem}.bin /{stem}.c')
+            library={'h':' -lshell','p':' -ltcc1'}.get(stem,'')
+            run(f'tcc -o /{stem}.bin /{stem}.c'+library)
             line(f'TCC: /{stem}.bin')
             line('[Program exited] Status 0')
             ui.key('esc')

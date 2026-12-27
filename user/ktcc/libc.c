@@ -121,6 +121,28 @@ char *strtok(char *s,const char *delim) {
     return strtok_r(s,delim,&next);
 }
 
+/* C-locale collation uses byte order. As with the original KTCC routine,
+ * terminate a shortened key whenever space is available. */
+size_t strxfrm(char *dst,const char *src,size_t n) {
+    size_t len=strlen(src);
+    if(n) {
+        size_t copy=len<n?len:n-1;
+        memcpy(dst,src,copy);
+        dst[copy]=0;
+    }
+    return len;
+}
+char *strrev(char *s) {
+    if(!s || !*s) return s;
+    char *a=s,*b=s+strlen(s)-1;
+    while(a<b) {
+        char v=*a;
+        *a++=*b;
+        *b--=v;
+    }
+    return s;
+}
+
 int errno;
 static int digit_value(unsigned char c) {
     if(isdigit(c)) return c-'0';

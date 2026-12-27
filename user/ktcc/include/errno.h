@@ -1,6 +1,7 @@
 #ifndef K64_ERRNO_H
 #define K64_ERRNO_H
 extern int errno;
+extern int __errno;
 #define EINVAL 22
 #define ERANGE 34
 #define ENOTSUP   2  // Function is not supported
@@ -39,4 +40,7 @@ extern int errno;
 #define ENOENT ENOTFOUND
 #define EIO EFS
 #define EOVERFLOW 85
+#define EBADF 86
+#define ESPIPE 87
+#define EPIPE 88
 #endif

@@ -1,22 +1,49 @@
-/* Guest stdio. Each stream owns a byte position and a copy of its path.
-   File reads/writes go directly to SYS_MUTATE. No user buffer needs a flush. */
+/* Guest stdio. SYS_MUTATE takes absolute paths and byte offsets. Keep pos
+   at the first unwritten byte for output, the next unread byte for input.
+   A stream is unbuffered until setbuf/setvbuf requests a buffer. */
 typedef struct K64File {
     unsigned flags;
+    int endpoint;
     int eof, error, pushed; /* zero when empty, otherwise unsigned byte + 1 */
     long pos, generation;
-    char path[];
+    char *path, *buffer;
+    size_t capacity, used, next;
+    struct K64File *link;
 } FILE;
 typedef long fpos_t;
-enum { RD=1, WR=2, APP=4, CON=8 };
+enum { RD=1, WR=2, APP=4, CON=8, TEMP=16, OWNBUF=32, LINEBUF=64, DIRTY=128, ENDPOINT=256 };
+enum { IO_FULL=0, IO_LINE=1, IO_NONE=2, IO_SIZE=1024, TMP_SIZE=32 };
 static FILE console_in={RD|CON}, console_out={WR|CON}, console_err={WR|CON};
 FILE *stdin=&console_in, *stdout=&console_out, *stderr=&console_err;
+static FILE *open_files;
+static int console_scan;
 typedef struct { long status; size_t bytes; } Transfer;
 extern Transfer k64_call6(long,long,long,long,long,long,long);
 extern long k64_generation(void);
+int sprintf(char *,const char *,...);
 
-unsigned shell_get_pid(void) {
+unsigned k64_terminal_pid(void) {
     Transfer info=k64_call6(14,2,0,0,0,0,0);
     return info.status==1 && info.bytes<=0xffffffffUL?(unsigned)info.bytes:0;
+}
+
+/* Same kernel-to-libc errno mapping as directory.c. */
+static int stream_error(FILE *f,long status) {
+    if(f) f->error=1;
+    switch(status) {
+    case -1: errno=EINVAL; break;
+    case -2: errno=ENOMEM; break;
+    case -3: errno=ENOENT; break;
+    case -4: errno=EEXIST; break;
+    case -5: errno=EACCES; break;
+    case -6: errno=ENOTSUP; break;
+    case -10: errno=EOVERFLOW; break;
+    case -11: errno=EFAULT; break;
+    case -12: errno=EBUSY; break;
+    case -18: errno=EPIPE; break;
+    default: errno=EIO; break;
+    }
+    return -1;
 }
 
 static Transfer file_call(FILE *f,long op,const void *buf,size_t length) {
@@ -29,44 +56,82 @@ static long file_size(FILE *f) {
     /* Original 70.5 metadata, 40 bytes with a 64-bit size at offset 32. */
     unsigned long info[5];
     Transfer r=file_call(f,34,info,sizeof(info));
-    if(r.status || (info[0]&16)) return -1;
+    if(r.status) return stream_error(0,r.status);
+    if(info[0]&16) return stream_error(0,-5);
+    if((long)info[4]<0) return stream_error(0,-10);
     return (long)info[4];
 }
-FILE *fopen(const char *name,const char *mode) {
-    if(!name || !*name || !mode) return 0;
+
+int __k64_absolute_path(char *path,const char *name) {
+    /* Resolve relative names once, before the first I/O. The kernel
+       normalizes dot components only on relative paths. Preserve the
+       original volume and directory if chdir runs while the file is open. */
+    size_t used=0,root;
+    if(*name=='/' || name[1]==':') {
+        if(*name!='/') {
+            if(name[2]!='/') return stream_error(0,-1);
+            path[used++]=*name++;
+            path[used++]=*name++;
+        }
+        path[used++]='/';
+    } else {
+        long status=k64_call(10,75,(long)path,4096,0);
+        if(status<0) return stream_error(0,status);
+        used=strlen(path);
+        if(!used || used>=4096) return stream_error(0,-1);
+    }
+    root=used>=3 && path[1]==':'?3:1;
+    while(used>root && path[used-1]=='/') used--;
+    while(*name) {
+        if(*name=='/') { name++; continue; }
+        const char *part=name;
+        while(*name && *name!='/') name++;
+        size_t n=name-part;
+        if(n==1 && *part=='.') continue;
+        if(n==2 && part[0]=='.' && part[1]=='.') {
+            if(used<=root) return stream_error(0,-1);
+            while(used>root && path[used-1]!='/') used--;
+            if(used>root) used--;
+            continue;
+        }
+        if(n>=4096-used-(used>root)) return stream_error(0,-10);
+        if(used>root) path[used++]='/';
+        memcpy(path+used,part,n);
+        used+=n;
+    }
+    path[used]=0;
+    return used;
+}
+
+static int open_path(FILE *f,const char *name,const char *mode) {
+    if(!name || !*name || !mode) return stream_error(0,-1);
     char m=*mode++;
-    if(m!='r' && m!='w' && m!='a') return 0;
+    if(m!='r' && m!='w' && m!='a') return stream_error(0,-1);
     int plus=0,exclusive=0,binary=0;
     for(;*mode;mode++) {
         if(*mode=='+' && !plus) plus=1;
         else if(*mode=='b' && !binary) binary=1;
         else if(*mode=='x' && m=='w' && !exclusive) exclusive=1;
-        else return 0;
+        else return stream_error(0,-1);
     }
-    char cwd[4096];
-    size_t prefix=0,n=strlen(name);
-    if(*name!='/') {
-        if(k64_call(10,75,(long)cwd,sizeof(cwd),0)<0) return 0;
-        prefix=strlen(cwd);
-        if(!prefix || prefix>=sizeof(cwd)) return 0;
-        if(cwd[prefix-1]!='/') cwd[prefix++]='/';
-    }
-    if(n>=4096-prefix) return 0;
-    FILE *f=malloc(sizeof(FILE)+prefix+n+1);
-    if(!f) return 0;
-    memcpy(f->path,cwd,prefix);
-    memcpy(f->path+prefix,name,n+1);
+    char path[4096];
+    int used=__k64_absolute_path(path,name);
+    if(used<0) return -1;
+    f->path=malloc(used+1);
+    if(!f->path) return stream_error(0,-2);
+    memcpy(f->path,path,used);
+    f->path[used]=0;
     f->generation=k64_generation();
     f->flags=plus?(RD|WR):(m=='r'?RD:WR);
-    f->error=f->eof=f->pushed=0;
-    f->pos=0;
     if(m=='w') {
-        if(file_call(f,exclusive?5:36,"",0).status) goto failed;
+        long status=file_call(f,exclusive?5:36,"",0).status;
+        if(status) return stream_error(0,status);
     } else {
         long size=file_size(f);
         if(size<0) {
-            /* Exclusive creation cannot truncate an inaccessible file. */
-            if(m!='a' || file_call(f,5,"",0).status) goto failed;
+            if(m!='a' || errno!=ENOENT) return -1;
+            long status=file_call(f,5,"",0).status;
+            if(status) return stream_error(0,status);
             size=0;
         }
         if(m=='a') {
@@ -74,77 +139,80 @@ FILE *fopen(const char *name,const char *mode) {
             if(!plus) f->pos=size;
         }
     }
-    return f;
-failed:
-    free(f);
     return 0;
-}
-int fclose(FILE *f) {
-    if(!f || (f->flags&CON)) return -1;
-    free(f);
-    return 0;
-}
-int fflush(FILE *f) { return 0; }
-int feof(FILE *f) { return f->eof; }
-int ferror(FILE *f) { return f->error; }
-void clearerr(FILE *f) { f->error=f->eof=0; }
-long ftell(FILE *f) { return f->flags&CON?-1:f->pos; }
-int fgetpos(FILE *f,fpos_t *pos) {
-    if(!f || !pos || (f->flags&CON)) return -1;
-    *pos=f->pos;
-    return 0;
-}
-int fseek(FILE *f,long delta,int whence) {
-    if((f->flags&CON) || whence<0 || whence>2) return -1;
-    long base=whence==0?0:whence==1?f->pos:file_size(f);
-    if(base<0 || delta < -base || delta>0x7fffffffffffffffL-base) return -1;
-    f->pos=base+delta;
-    f->eof=f->pushed=0;
-    return 0;
-}
-int fsetpos(FILE *f,const fpos_t *pos) {
-    return f && pos ? fseek(f,*pos,0) : -1;
-}
-void rewind(FILE *f) { fseek(f,0,0); clearerr(f); }
-
-/* Like KTCC libc.obj, keep one virtual byte. The position always names
-   the next logical byte, including for ftell and SEEK_CUR. */
-int ungetc(int c,FILE *f) {
-    if(!f || !(f->flags&RD) || c==-1 || f->pushed) return -1;
-    if(!(f->flags&CON)) {
-        if(!f->pos) return -1;
-        --f->pos;
-    }
-    f->pushed=(unsigned char)c+1;
-    f->eof=0;
-    return (unsigned char)c;
 }
 
-static size_t transfer(FILE *f,void *buf,size_t size,size_t count,int writing) {
-    if(!size || !count) return 0;
-    if(!(f->flags&(writing?WR:RD)) || !buf || count>(size_t)-1/size) {
-        f->error=1;
+FILE *fopen(const char *name,const char *mode) {
+    FILE *f=malloc(sizeof(FILE));
+    if(!f) { errno=ENOMEM; return 0; }
+    memset(f,0,sizeof(FILE));
+    if(open_path(f,name,mode)) {
+        free(f->path);
+        free(f);
         return 0;
     }
-    if(!writing && f->eof) return 0;
-    size_t done=0,bytes=size*count;
-    if(f->pushed) {
-        if(!writing) {
-            *(unsigned char *)buf=f->pushed-1;
-            if(!(f->flags&CON)) ++f->pos;
-            ++done;
-        }
-        f->pushed=0;
+    f->link=open_files;
+    open_files=f;
+    return f;
+}
+
+static FILE *standard_stream(int fd) {
+    return fd==0?stdin:fd==1?stdout:fd==2?stderr:0;
+}
+
+/* Native pipes and local socket pairs share process-owned handles.
+   Query their access bits without a probe read or a zero-byte write. */
+FILE *fdopen(int fd,const char *mode) {
+    if(!mode || (*mode!='r' && *mode!='w' && *mode!='a')) { errno=EINVAL; return 0; }
+    int access=*mode++=='r'?RD:WR;
+    int plus=0,binary=0;
+    for(;*mode;mode++) {
+        if(*mode=='+' && !plus) plus=1;
+        else if(*mode=='b' && !binary) binary=1;
+        else { errno=EINVAL; return 0; }
     }
+    if(plus) access=RD|WR;
+    FILE *f=standard_stream(fd);
+    long allowed=f?(long)(f->flags&(RD|WR)):k64_call(10,89,fd,0,0);
+    if(allowed<=0) { errno=EBADF; return 0; }
+    if((allowed&access)!=access) { errno=EINVAL; return 0; }
+    if(f) return f;
+    for(f=open_files;f;f=f->link)
+        if((f->flags&ENDPOINT) && f->endpoint==fd) { errno=EBUSY; return 0; }
+    f=malloc(sizeof(*f));
+    if(!f) { errno=ENOMEM; return 0; }
+    memset(f,0,sizeof(*f));
+    f->flags=access|ENDPOINT;
+    f->endpoint=fd;
+    f->link=open_files;
+    open_files=f;
+    return f;
+}
+
+/* Return bytes transferred, even for a short final element. Read-ahead
+   requests must not set EOF until the caller actually asks past the end. */
+static size_t direct_io(FILE *f,char *buf,size_t bytes,int writing) {
+    size_t done=0;
     while(done<bytes) {
-        char *p=(char *)buf+done;
+        char *p=buf+done;
         size_t want=bytes-done;
         if(f->flags&CON) {
             if(want>512) want=512;
             long n=k64_call(14,writing,(long)p,want,0);
-            if(n<=0) {
+            if(n<=0 || n>want) {
                 if(!n && !writing) f->eof=1;
-                else f->error=1;
+                else stream_error(f,n);
+                break;
+            }
+            done+=n;
+            continue;
+        }
+        if(f->flags&ENDPOINT) {
+            long n=k64_call6(10,writing?20:19,f->endpoint,(long)p,want,0,0).status;
+            if(n<=0 || n>want) {
+                if(!writing && !n) f->eof=1;
+                else if(n==-3) { f->error=1; errno=EBADF; }
+                else stream_error(f,n);
                 break;
             }
             done+=n;
@@ -154,25 +222,290 @@ static size_t transfer(FILE *f,void *buf,size_t size,size_t count,int writing) {
         if(writing && (f->flags&APP)) {
             /* Append under one filesystem operation even after a seek. */
             Transfer a=file_call(f,14,p,want);
-            if(a.status) { f->error=1; break; }
+            if(a.status) { stream_error(f,a.status); break; }
             done+=want;
             long end=file_size(f);
             if(end<0) { f->error=1; break; }
             f->pos=end;
             continue;
         }
-        if(want>0x7fffffffffffffffL-f->pos) { f->error=1; break; }
+        if(want>0x7fffffffffffffffL-f->pos) { stream_error(f,-10); break; }
         Transfer r=file_call(f,writing?18:31,p,want);
-        if(r.bytes>want) { f->error=1; break; }
+        if(r.bytes>want) { stream_error(f,r.status); break; }
         done+=r.bytes;
         f->pos+=r.bytes;
         if(!writing && r.status==1) { f->eof=done<bytes; break; }
-        if(r.status || !r.bytes) { f->error=1; break; }
+        if(r.status || !r.bytes) { stream_error(f,r.status); break; }
     }
-    return done/size;
+    return done;
 }
-size_t fread(void *p,size_t s,size_t n,FILE *f) { return transfer(f,p,s,n,0); }
-size_t fwrite(const void *p,size_t s,size_t n,FILE *f) { return transfer(f,(void *)p,s,n,1); }
+
+static int flush_output(FILE *f) {
+    if(!(f->flags&DIRTY)) return 0;
+    size_t done=direct_io(f,f->buffer,f->used,1);
+    f->used-=done;
+    if(f->used) {
+        if(done) memmove(f->buffer,f->buffer+done,f->used);
+        return -1;
+    }
+    f->flags&=~DIRTY;
+    return 0;
+}
+
+int fflush(FILE *f) {
+    if(f) {
+        if(!f->flags) return stream_error(f,-1);
+        if(flush_output(f)) return -1;
+        if(!(f->flags&CON)) f->used=f->next=f->pushed=0;
+        return 0;
+    }
+    /* Flush every output stream, even if an earlier one failed. */
+    int result=flush_output(&console_in);
+    if(flush_output(&console_out)) result=-1;
+    if(flush_output(&console_err)) result=-1;
+    for(f=open_files;f;f=f->link) if(flush_output(f)) result=-1;
+    return result;
+}
+
+int setvbuf(FILE *f,char *buf,int mode,size_t size) {
+    if(!f || !f->flags || mode<IO_FULL || mode>IO_NONE) return stream_error(0,-1);
+    if(mode==IO_NONE) { buf=0; size=0; }
+    else if(!size || size>0x7fffffffffffffffUL) return stream_error(0,-1);
+    int own=size && !buf;
+    if(own) {
+        buf=malloc(size);
+        if(!buf) return stream_error(0,-2);
+    }
+    if(flush_output(f)) {
+        if(own) free(buf);
+        return -1;
+    }
+    if(f->flags&OWNBUF) free(f->buffer);
+    f->flags&=~(OWNBUF|LINEBUF);
+    if(own) f->flags|=OWNBUF;
+    if(mode==IO_LINE) f->flags|=LINEBUF;
+    f->buffer=buf;
+    f->capacity=size;
+    f->used=f->next=0;
+    return 0;
+}
+void setbuf(FILE *f,char *buf) {
+    setvbuf(f,buf,buf?IO_FULL:IO_NONE,IO_SIZE);
+}
+
+static int close_stream(FILE *f,int keep_path) {
+    int result=flush_output(f);
+    if(f->flags&ENDPOINT) {
+        if(k64_call(10,21,f->endpoint,0,0)<0) { errno=EBADF; result=-1; }
+    }
+    if((f->flags&TEMP) && !keep_path) {
+        long status=file_call(f,2,0,0).status;
+        if(status && status!=-3) result=stream_error(f,status);
+    }
+    if(f->flags&OWNBUF) free(f->buffer);
+    if(!keep_path) free(f->path);
+    if(f==&console_in) console_scan=0;
+    FILE *link=f->link;
+    memset(f,0,sizeof(FILE));
+    f->link=link;
+    return result;
+}
+static void release_stream(FILE *f) {
+    if(f==&console_in || f==&console_out || f==&console_err) return;
+    FILE **link=&open_files;
+    while(*link && *link!=f) link=&(*link)->link;
+    if(*link) *link=f->link;
+    free(f);
+}
+int fclose(FILE *f) {
+    if(!f || !f->flags) return stream_error(0,-1);
+    int result=close_stream(f,0);
+    release_stream(f);
+    return result;
+}
+
+FILE *freopen(const char *name,const char *mode,FILE *f) {
+    if(!f) { errno=EINVAL; return 0; }
+    /* Keep the old absolute path for a NULL-name mode change, including
+       deletion on close for a temporary stream. Never free static FILEs. */
+    char *old=name?0:f->path;
+    unsigned temp=old?(f->flags&TEMP):0;
+    long generation=f->generation;
+    int failed=close_stream(f,old!=0);
+    if(!failed && old && generation!=k64_generation()) failed=stream_error(0,-9);
+    if(!failed) failed=open_path(f,name?name:old,mode);
+    if(failed) {
+        if(temp) k64_call6(11,2|(1UL<<32),(long)old,0,0,generation,0);
+        free(f->path);
+        f->path=0;
+        f->flags=0;
+        release_stream(f);
+        f=0;
+    } else f->flags|=temp;
+    free(old);
+    return f;
+}
+
+/* Run after atexit callbacks, both for exit() and return from main(). */
+void __k64_close_streams(void) {
+    while(open_files) fclose(open_files);
+    if(console_in.flags) fclose(&console_in);
+    if(console_out.flags) fclose(&console_out);
+    if(console_err.flags) fclose(&console_err);
+}
+
+static char tmp_name[TMP_SIZE];
+static unsigned tmp_index;
+char *tmpnam(char *name) {
+    /* Original KTCC uses the per-thread PID and /tmp0/1. A machine
+       without the optional tmpdisk uses the root of its system volume. */
+    unsigned long info[5];
+    long tid=k64_call(10,33,0,0,0);
+    if(tid<0) { stream_error(0,tid); return 0; }
+    int ram=!k64_call(11,34,(long)"/tmp0/1",(long)info,sizeof(info)) && (info[0]&16);
+    if(!name) name=tmp_name;
+    for(unsigned tries=0;tries<4096;++tries) {
+        sprintf(name,ram?"/tmp0/1/%x_%x.tmp":"/KT%x_%x.TMP",(unsigned)tid,tmp_index++);
+        long status=k64_call(11,34,(long)name,(long)info,sizeof(info));
+        if(status==-3) return name;
+        if(status) { stream_error(0,status); return 0; }
+    }
+    errno=EEXIST;
+    return 0;
+}
+FILE *tmpfile(void) {
+    char name[TMP_SIZE];
+    /* A name probe cannot reserve the path. Only exclusive create can. */
+    for(unsigned tries=0;tries<128;++tries) {
+        if(!tmpnam(name)) return 0;
+        FILE *f=fopen(name,"wb+x");
+        if(f) { f->flags|=TEMP; return f; }
+        if(errno!=EEXIST) return 0;
+    }
+    return 0;
+}
+
+int feof(FILE *f) { return f->eof; }
+int ferror(FILE *f) { return f->error; }
+void clearerr(FILE *f) { f->error=f->eof=0; }
+long ftell(FILE *f) {
+    if(f && (f->flags&ENDPOINT)) { errno=ESPIPE; return -1; }
+    if(!f || !f->flags || (f->flags&CON)) return stream_error(0,-1);
+    return f->pos+((f->flags&DIRTY)?f->used:0);
+}
+int fgetpos(FILE *f,fpos_t *pos) {
+    if(!pos) return stream_error(0,-1);
+    long at=ftell(f);
+    if(at<0) return -1;
+    *pos=at;
+    return 0;
+}
+int fseek(FILE *f,long delta,int whence) {
+    if(f && (f->flags&ENDPOINT)) { errno=ESPIPE; return -1; }
+    if(!f || !f->flags || (f->flags&CON) || whence<0 || whence>2)
+        return stream_error(0,-1);
+    if(flush_output(f)) return -1;
+    long base=whence==0?0:whence==1?f->pos:file_size(f);
+    if(base<0) return -1;
+    if(delta < -base || delta>0x7fffffffffffffffL-base) return stream_error(0,-1);
+    f->pos=base+delta;
+    f->eof=f->pushed=0;
+    f->used=f->next=0;
+    return 0;
+}
+int fsetpos(FILE *f,const fpos_t *pos) {
+    return pos ? fseek(f,*pos,0) : stream_error(0,-1);
+}
+void rewind(FILE *f) { fseek(f,0,0); clearerr(f); }
+
+/* Like KTCC libc.obj, keep one virtual byte. The position always names
+   the next logical byte, including for ftell and SEEK_CUR. */
+int ungetc(int c,FILE *f) {
+    if(!f || !(f->flags&RD) || c==-1 || f->pushed || flush_output(f)) return -1;
+    if(!(f->flags&(CON|ENDPOINT))) {
+        if(!f->pos) return -1;
+        --f->pos;
+    }
+    f->pushed=(unsigned char)c+1;
+    f->eof=0;
+    return (unsigned char)c;
+}
+
+static size_t read_buffered(FILE *f,char *p,size_t bytes) {
+    if(flush_output(f) || f->eof) return 0;
+    size_t done=0;
+    if(f->pushed) {
+        p[done++]=f->pushed-1;
+        f->pushed=0;
+        if(!(f->flags&(CON|ENDPOINT))) ++f->pos;
+    }
+    while(done<bytes) {
+        if(f->next==f->used) {
+            f->next=f->used=0;
+            /* Never prefetch beyond the request on a blocking stream. */
+            if((f->flags&(CON|ENDPOINT)) || bytes-done>=f->capacity)
+                return done+direct_io(f,p+done,bytes-done,0);
+            f->used=direct_io(f,f->buffer,f->capacity,0);
+            if(!f->used) break;
+            f->pos-=f->used;
+            f->eof=0;
+        }
+        size_t n=f->used-f->next;
+        if(n>bytes-done) n=bytes-done;
+        memcpy(p+done,f->buffer+f->next,n);
+        f->next+=n;
+        f->pos+=n;
+        done+=n;
+    }
+    return done;
+}
+
+static size_t write_buffered(FILE *f,const char *p,size_t bytes) {
+    f->pushed=0;
+    if(!f->capacity) return direct_io(f,(char *)p,bytes,1);
+    if(!(f->flags&DIRTY)) {
+        f->used=f->next=0;
+        if(f->flags&APP) {
+            long end=file_size(f);
+            if(end<0) { f->error=1; return 0; }
+            f->pos=end;
+        }
+    }
+    size_t done=0;
+    while(done<bytes) {
+        size_t n=f->capacity-f->used;
+        if(n>bytes-done) n=bytes-done;
+        int line=0;
+        if(f->flags&LINEBUF) {
+            for(size_t i=0;i<n;++i) if(p[done+i]=='\n') {
+                n=i+1;
+                line=1;
+                break;
+            }
+        }
+        if(n+f->used>0x7fffffffffffffffL-f->pos) { stream_error(f,-10); break; }
+        memcpy(f->buffer+f->used,p+done,n);
+        f->used+=n;
+        f->flags|=DIRTY;
+        if((line || f->used==f->capacity) && flush_output(f)) break;
+        done+=n;
+    }
+    return done;
+}
+
+static int valid_transfer(FILE *f,const void *p,size_t size,size_t n,int required) {
+    if(!size || !n) return 0;
+    if(!f || !p || !(f->flags&required)) stream_error(f,-1);
+    else if(n>(size_t)-1/size) stream_error(f,-10);
+    else return 1;
+    return 0;
+}
+size_t fread(void *p,size_t s,size_t n,FILE *f) {
+    return valid_transfer(f,p,s,n,RD)?read_buffered(f,p,s*n)/s:0;
+}
+size_t fwrite(const void *p,size_t s,size_t n,FILE *f) {
+    return valid_transfer(f,p,s,n,WR)?write_buffered(f,p,s*n)/s:0;
+}
 int fgetc(FILE *f) {
     unsigned char c;
     return fread(&c,1,1,f)==1?c:-1;
@@ -184,8 +517,30 @@ int fputc(int c,FILE *f) {
 int getc(FILE *f) { return fgetc(f); }
 int putc(int c,FILE *f) { return fputc(c,f); }
 int getchar(void) { return fgetc(stdin); }
+int putchar(int c) { return fputc(c,stdout); }
+/* One shared second byte for con_getch across all compilation units.
+   Polling never removes either the character or its scan code. */
+int k64_console_pending(void) {
+    if(console_scan || stdin->pushed || stdin->eof) return 1;
+    if(!(stdin->flags&CON)) return ftell(stdin)<file_size(stdin);
+    return k64_call(14,8,0,0,0)!=0;
+}
+int k64_console_key(int split,int nonblock) {
+    if(console_scan) {
+        int code=console_scan;
+        console_scan=0;
+        return code;
+    }
+    if(stdin->eof) return -1;
+    long key=stdin->pushed || !(stdin->flags&CON) ? getchar() : k64_call(14,3,0,0,nonblock);
+    if(key<0) return -1;
+    if((key&255)==10) key=(key&0xff00)|13;
+    if(!split) return key;
+    if(!(key&255)) console_scan=key>>8;
+    return key&255;
+}
 char *fgets(char *dst,int limit,FILE *f) {
-    if(limit<1) return 0;
+    if(!dst || limit<1) { errno=EINVAL; return 0; }
     int n=0;
     while(n<limit-1) {
         int c=fgetc(f);
@@ -196,15 +551,40 @@ char *fgets(char *dst,int limit,FILE *f) {
     dst[n]=0;
     return dst;
 }
+char *gets(char *dst) {
+    /* Match libc.obj's STDIO_MAX_MEM limit for legacy sources. */
+    if(!fgets(dst,4096,stdin)) return 0;
+    size_t n=strlen(dst);
+    if(n && dst[n-1]=='\n') dst[n-1]=0;
+    return dst;
+}
 int fputs(const char *s,FILE *f) {
     size_t n=strlen(s);
     return fwrite(s,1,n,f)==n?0:-1;
 }
+int puts(const char *s) {
+    if(fputs(s,stdout)) return -1;
+    return fputs((stdout->flags&CON)?"\r\n":"\n",stdout);
+}
 int remove(const char *name) {
     unsigned long info[5];
-    if(k64_call(11,34,(long)name,(long)info,sizeof(info))) return -1;
-    return k64_call(11,(info[0]&16)?15:2,(long)name,0,0)?-1:0;
+    long status=k64_call(11,34,(long)name,(long)info,sizeof(info));
+    if(!status) status=k64_call(11,(info[0]&16)?15:2,(long)name,0,0);
+    return status?stream_error(0,status):0;
 }
 int rename(const char *from,const char *to) {
-    return k64_call(11,3,(long)from,(long)to,0)?-1:0;
+    long status=k64_call(11,3,(long)from,(long)to,0);
+    return status?stream_error(0,status):0;
+}
+
+/* K64_PERROR */
+/* Optional directory unit also contains the original strerror table. */
+typedef struct K64File FILE;
+extern FILE *stderr;
+int fprintf(FILE *,const char *,...);
+void perror(const char *prefix) {
+    int saved=errno;
+    if(prefix && *prefix) fprintf(stderr,"%s: %s\n",prefix,strerror(saved));
+    else fprintf(stderr,"%s\n",strerror(saved));
+    errno=saved;
 }

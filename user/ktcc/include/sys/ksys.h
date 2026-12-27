@@ -6,6 +6,37 @@
 #include <sys/futex.h>
 #include <sys/dll.h>
 
+/* Original services 68.22/23. Each successful open is owned by the
+ * calling thread. A new area returns zero, an existing area returns
+ * its page-rounded size. Errors leave *area null. */
+enum KSYS_SHM_MODE {
+    KSYS_SHM_OPEN = 0, KSYS_SHM_OPEN_ALWAYS = 4, KSYS_SHM_CREATE = 8,
+    KSYS_SHM_READ = 0, KSYS_SHM_WRITE = 1
+};
+int _ksys_shm_open(const char *name, int mode, int size, char **area);
+void _ksys_shm_close(const char *name);
+
+enum KSYS_CONTROL_KEYS {
+    KSYS_CONTROL_LSHIFT=1, KSYS_CONTROL_RSHIFT=2,
+    KSYS_CONTROL_LCTRL=4, KSYS_CONTROL_RCTRL=8,
+    KSYS_CONTROL_LALT=16, KSYS_CONTROL_RALT=32,
+    KSYS_CONTROL_CAPS=64, KSYS_CONTROL_NUM_LOCK=128, KSYS_CONTROL_SCROLL_LOCK=256
+};
+static inline unsigned _ksys_get_control_key_state(void) {
+    return k64_call(13,209,0,0,0);
+}
+
+typedef union {
+    uint8_t raw_data[24];
+    struct { uint32_t id; uint8_t data[20]; };
+} ksys_signal_info_t;
+static inline int _ksys_wait_signal_timeout(ksys_signal_info_t *signal,int ticks) {
+    return k64_call(10,57,(long)signal,ticks,0);
+}
+static inline void _ksys_wait_signal(ksys_signal_info_t *signal) {
+    _ksys_wait_signal_timeout(signal,-1);
+}
+
 /* Native equivalent of KTCC libc.obj/include/sys/ksys.h driver services.
  * The six fields follow user/common/drivers.inc, including 64-bit sizes. */
 typedef unsigned long ksys_drv_hand_t;
@@ -39,6 +70,31 @@ int _ksys_posix_read(int,void *,int);
 int _ksys_posix_write(int,const void *,int);
 int _ksys_posix_pipe2(int [2],int);
 int _ksys_posix_close(int);
+/* Native system service 197. The caller owns the input route until
+   STOP or process exit. READ returns zero until a whole period is ready.
+   A non-negative gain pair stores left in bits 0..7 and right in 8..15. */
+enum {
+    KSYS_CAPTURE_MIC=0, KSYS_CAPTURE_LINE=4, KSYS_PCM_CAPTURE_BYTES=4096,
+    KSYS_CAPTURE_MUTE=128, KSYS_CAPTURE_CAN_MUTE=1<<24
+};
+static inline int _ksys_capture_start(unsigned input) {
+    return k64_call(13,197,0,input,0);
+}
+static inline int _ksys_capture_read(void *pcm,size_t capacity) {
+    return k64_call(13,197,1,(long)pcm,capacity);
+}
+static inline int _ksys_capture_stop(void) {
+    return k64_call(13,197,2,0,0);
+}
+static inline int _ksys_capture_gain_get(void) {
+    return k64_call(13,197,3,0,0);
+}
+static inline int _ksys_capture_gain_set(unsigned left,unsigned right) {
+    return k64_call(13,197,4,left,right);
+}
+static inline int _ksys_capture_gain_caps(void) {
+    return k64_call(13,197,5,0,0);
+}
 /* Original functions 65 and 7. The high half of R9 carries the signed
    row adjustment. Reject values that would wrap in the packed fields. */
 static inline void ksys_draw_bitmap_palette(void *pixels,int x,int y,int w,int h,

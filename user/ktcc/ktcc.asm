@@ -1,8 +1,10 @@
 ; Native TinyCC 0.9.26, hosted by the KolibriOS64 console.
-if ~ defined CMM_FRONTEND
-        define tool_file 'TCC'
-else
+if defined XDPK_FRONTEND
+        define tool_file 'XDPK'
+else if defined CMM_FRONTEND
         define tool_file 'CMM'
+else
+        define tool_file 'TCC'
 end if
 include '../common/coff-entry.inc'
 include '../common/volumes.inc'
@@ -15,7 +17,9 @@ tool_main:
         mov ecx,ktcc_initial_end-ktcc_initial
         rep movsb
         mov rdi,r12
-if defined CMM_FRONTEND
+if defined XDPK_FRONTEND
+        mov esi,2
+else if defined CMM_FRONTEND
         mov esi,1
 else
         xor esi,esi
@@ -42,6 +46,7 @@ memset:
         rep stosb
         mov rax,r8
         ret
+include 'fasm/setjmp.inc'
 include 'core.inc'
 if ktcc_rw+ktcc_initial_end-ktcc_initial > 0x100780000
         err 'TinyCC data overlaps compiler stack'

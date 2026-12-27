@@ -2,8 +2,13 @@
 #define _LIMITS_H_
 
 #define CHAR_BIT   8
+#ifdef __CHAR_UNSIGNED__
+#define CHAR_MAX   255
+#define CHAR_MIN   0
+#else
 #define CHAR_MAX   127
 #define CHAR_MIN   (-128)
+#endif
 #define INT_MAX    2147483647
 #define INT_MIN    (-2147483647 - 1)
 #define LONG_MAX   9223372036854775807L

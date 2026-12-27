@@ -1,6 +1,10 @@
 #ifndef K64_STRING_H
 #define K64_STRING_H
 #include <stddef.h>
+void *memccpy(void *,const void *,int,size_t);
+char *strrev(char *);
+int strcoll(const char *,const char *);
+size_t strxfrm(char *,const char *,size_t);
 void *memcpy(void *,const void *,size_t);
 void *memmove(void *,const void *,size_t);
 void *memset(void *,int,size_t);

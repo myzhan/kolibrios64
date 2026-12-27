@@ -1,0 +1,4 @@
+-nostdlib
+/kolibrios/develop/tcc/source/bootstrap.c
+/kolibrios/develop/tcc/lib/setjmp.o
+-ltcc1

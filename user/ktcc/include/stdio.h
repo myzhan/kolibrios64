@@ -4,15 +4,28 @@
 #include <stdarg.h>
 typedef long fpos_t;
 #define FILENAME_MAX 4096
+#define FOPEN_MAX 16
+#define BUFSIZ 1024
+#define _IOFBF 0
+#define _IOLBF 1
+#define _IONBF 2
+#define L_tmpnam 32
+#define TMP_MAX 2147483647
 #define EOF (-1)
 #define SEEK_SET 0
 #define SEEK_CUR 1
 #define SEEK_END 2
 typedef struct K64File FILE;
 extern FILE *stdin, *stdout, *stderr;
+FILE *fdopen(int,const char *);
 FILE *fopen(const char *, const char *);
+FILE *freopen(const char *, const char *, FILE *);
+FILE *tmpfile(void);
+char *tmpnam(char *);
 int fclose(FILE *);
 int fflush(FILE *);
+void setbuf(FILE *,char *);
+int setvbuf(FILE *,char *,int,size_t);
 size_t fread(void *,size_t,size_t,FILE *);
 size_t fwrite(const void *,size_t,size_t,FILE *);
 int fseek(FILE *,long,int);
@@ -31,18 +44,29 @@ int putc(int,FILE *);
 int getchar(void);
 int putchar(int);
 char *fgets(char *,int,FILE *);
+/* Legacy KTCC compatibility. Use fgets for bounded input. */
+char *gets(char *);
 int fputs(const char *,FILE *);
 int puts(const char *);
+void perror(const char *);
 void debug_printf(const char *,...);
 int printf(const char *, ...);
 int fprintf(FILE *,const char *, ...);
+int scanf(const char *,...);
+int fscanf(FILE *,const char *,...);
 int sscanf(const char *,const char *,...);
+int vscanf(const char *,va_list);
+int vfscanf(FILE *,const char *,va_list);
 int vsscanf(const char *,const char *,va_list);
 int vprintf(const char *,va_list);
 int vfprintf(FILE *,const char *,va_list);
 int vsnprintf(char *,size_t,const char *,va_list);
 int vsprintf(char *,const char *,va_list);
 int sprintf(char *,const char *,...);
+int asprintf(char **,const char *,...);
+int vasprintf(char **,const char *,va_list);
+int dprintf(int,const char *,...);
+int vdprintf(int,const char *,va_list);
 int snprintf(char *,size_t,const char *, ...);
 int remove(const char *);
 int rename(const char *,const char *);

@@ -61,9 +61,7 @@ typedef void (*out_fct_type)(char,void *,size_t,size_t);
 #define FLAGS_PRECISION (1U << 10U)
 #define FLAGS_ADAPT_EXP (1U << 11U)
 
-#if defined(PRINTF_SUPPORT_FLOAT)
-
-#endif
+#define FLAGS_LONG_DOUBLE (1U << 12U)
 
 // internal buffer output
 static void _out_buffer(char character, void* buffer, size_t idx, size_t maxlen)
@@ -155,6 +153,44 @@ static size_t _ntoa_long_long(out_fct_type out, char* buffer, size_t idx, size_t
 }
 #endif  // PRINTF_SUPPORT_LONG_LONG
 
+// Native wchar_t holds one Unicode scalar. String precision limits bytes,
+// so measure complete UTF-8 characters before applying field padding.
+static unsigned encode_wide(char *b,unsigned u) {
+  if (u>0x10ffff || (u>=0xd800 && u<=0xdfff)) return 0;
+  if (u<128) { b[0]=(char)u; return 1; }
+  unsigned n=u<0x800?2:u<0x10000?3:4;
+  for (unsigned i=n-1;i;i--) {
+    b[i]=(char)(0x80|(u&63));
+    u>>=6;
+  }
+  b[0]=(char)((n==2?0xc0:n==3?0xe0:0xf0)|u);
+  return n;
+}
+
+static size_t wide_field(out_fct_type out,char *buffer,size_t idx,size_t cap,
+                         const int *s,int single,unsigned width,unsigned limit,unsigned flags) {
+  static const int missing[]={'(','n','u','l','l',')',0};
+  if (!s) s=missing;
+  char bytes[4];
+  unsigned len=0,count=0;
+  while (len<limit && (single || s[count])) {
+    unsigned n=encode_wide(bytes,s[count]);
+    if (!n) return (size_t)-1;
+    if (n>limit-len) break;
+    len+=n;
+    count++;
+    if (single) break;
+  }
+  unsigned pad=width>len?width-len:0;
+  if (!(flags&FLAGS_LEFT)) for (unsigned j=0;j<pad;j++) out(' ',buffer,idx++,cap);
+  for (unsigned i=0;i<count;i++) {
+    unsigned n=encode_wide(bytes,s[i]);
+    for (unsigned j=0;j<n;j++) out(bytes[j],buffer,idx++,cap);
+  }
+  if (flags&FLAGS_LEFT) for (unsigned j=0;j<pad;j++) out(' ',buffer,idx++,cap);
+  return idx;
+}
+
 // internal vsnprintf
 static int _vsnprintf(out_fct_type out, char* buffer, const size_t maxlen, const char* format, va_list va)
 {
@@ -229,6 +265,11 @@ static int _vsnprintf(out_fct_type out, char* buffer, const size_t maxlen, const
     if (width > 4096 || precision > 1074 || !*format) return -1;
     // evaluate length field
     switch (*format) {
+      case 'L' :
+        // GNU/TinyCC use L as an alias of ll for integer conversions.
+        flags |= FLAGS_LONG_DOUBLE | FLAGS_LONG_LONG;
+        format++;
+        break;
       case 'l' :
         flags |= FLAGS_LONG;
         format++;
@@ -263,6 +304,19 @@ static int _vsnprintf(out_fct_type out, char* buffer, const size_t maxlen, const
         break;
     }
 
+    if (*format=='C' || *format=='S' ||
+        ((flags&FLAGS_LONG) && (*format=='c' || *format=='s'))) {
+      int single=*format=='C' || *format=='c';
+      int wc;
+      const int *ws;
+      if (single) { wc=va_arg(va,int); ws=&wc; }
+      else ws=va_arg(va,const int *);
+      unsigned limit=!single && (flags&FLAGS_PRECISION)?precision:~0U;
+      idx=wide_field(out,buffer,idx,maxlen,ws,single,width,limit,flags);
+      if (idx==(size_t)-1) return -1;
+      format++;
+      continue;
+    }
     // evaluate specifier
     switch (*format) {
       case 'd' :
@@ -342,7 +396,8 @@ static int _vsnprintf(out_fct_type out, char* buffer, const size_t maxlen, const
       case 'f' :
       case 'F' :
         if (*format == 'F') flags |= FLAGS_UPPERCASE;
-        idx = decimal_field(out,buffer,idx,maxlen,va_arg(va,double),precision,width,flags,0);
+        idx = decimal_field(out,buffer,idx,maxlen,va,precision,width,flags,0);
+        if (idx == (size_t)-1) return -1;
         format++;
         break;
 #if defined(PRINTF_SUPPORT_EXPONENTIAL)
@@ -352,7 +407,8 @@ static int _vsnprintf(out_fct_type out, char* buffer, const size_t maxlen, const
       case 'G':
         if ((*format == 'g')||(*format == 'G')) flags |= FLAGS_ADAPT_EXP;
         if ((*format == 'E')||(*format == 'G')) flags |= FLAGS_UPPERCASE;
-        idx = decimal_field(out,buffer,idx,maxlen,va_arg(va,double),precision,width,flags,1);
+        idx = decimal_field(out,buffer,idx,maxlen,va,precision,width,flags,1);
+        if (idx == (size_t)-1) return -1;
         format++;
         break;
 #endif  // PRINTF_SUPPORT_EXPONENTIAL

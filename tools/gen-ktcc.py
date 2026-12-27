@@ -2,20 +2,59 @@
 """Translate the KolibriOS TinyCC 0.9.26 C sources to native fasm2."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 import struct
 import subprocess
 import tempfile
+from xdpk_native import bootstrap_native, check_native_tinygl, check_native_units
 from native_fasm import compile_c, fasm_source
+
+def check_pascal_tinygl(original, binding):
+    """Compare public TinyGL.pas types with the signatures used by xp_builtin."""
+    unit = original.read_text(encoding='latin1').lower()
+    table = binding.read_text()
+    types = {'longint':'i', 'glenum':'i', 'glsizei':'i', 'glint':'i', 'gluint':'i',
+             'glbitfield':'i', 'glboolean':'b', 'glubyte':'u', 'glfloat':'f',
+             'glclampf':'f', 'gldouble':'d', 'glclampd':'d', 'pointer':'p',
+             'glvoid':'p', 'gluquadricobj':'p', 'pglfloat':'F', 'pgldouble':'D',
+             'pglint':'I', 'pgluint':'I'}
+    references = {'tkosglcontext':'C', 'gluint':'V'}
+    declarations = re.findall(r'^\s*(\w+):\s*(?:procedure|function)\b(.*)stdcall;', unit, re.M)
+    signatures = dict(re.findall(r'\{"(\w+)","(\w+)"\}', table.split('functions[]={')[1]))
+    for name, args in declarations:
+        groups, result = re.fullmatch(r'(?:\((.*)\))?\s*(?::\s*(\w+))?\s*', args).groups()
+        sig = types[result] if result else 'v'
+        if groups:
+            for group in groups.split(';'):
+                names, typename = group.strip().split(':')
+                kinds = references if names.startswith('var ') else types
+                sig += kinds[typename.strip()] * (names.count(',')+1)
+        assert signatures.get(name) == sig, (name, sig, signatures.get(name))
+    constants = re.findall(r'^\s*(gl_\w+)\s*=\s*(.*?);', unit, re.M)
+    values = {key:int(val, 0) for key, val in re.findall(r'\{"(gl_\w+)",(\w+)\}', table)}
+    for key, val in constants:
+        if val in ('false', 'not gl_false'):
+            assert f'xp_define("{key}",XS_CONST,xp_constant(xp->boolean,{int(val!="false")}))' in table
+        else:
+            assert values.get(key) == int(val.replace('$','0x'), 0), (key, val, values.get(key))
+    assert len(declarations)==112 and len(constants)==458
+    print('PASS TinyGL.pas function signatures and constants', len(declarations), len(constants))
+
 
 root = Path(__file__).resolve().parents[1]
 app = root / 'user/ktcc'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--source', type=Path, default=root.parent/'kolibrios')
 parser.add_argument('--clang', default='clang')
-parser.add_argument('--check', action='store_true')
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument('--check', action='store_true')
+mode.add_argument('--host-only', type=Path, metavar='PATH',
+                  help='write a standalone development compiler and skip shared build products')
+mode.add_argument('--xdpk', metavar='COMMAND',
+                  help='compile one Pascal command line in the current directory and exit')
 args = parser.parse_args()
 src = args.source/'programs/develop/ktcc/source'
 with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
@@ -39,6 +78,16 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 def patch_asm(old,new):
                     assert s.count(old)==1, old
                     return s.replace(old,new)
+                # A VT_LLOCAL slot contains the address of an indirect
+                # operand, even for an 8/16/32-bit pointee. Reload that
+                # address at pointer width before a memory access or store.
+                s=patch_asm('                    load(op->reg, &sv);\n                } else if (i >= nb_outputs',
+                            '                    sv.type.t = VT_PTR;\n'
+                            '                    load(op->reg, &sv);\n                } else if (i >= nb_outputs')
+                s=patch_asm('                        load(out_reg, &sv);',
+                            '                        sv.type.t = VT_PTR;\n'
+                            '                        load(out_reg, &sv);\n'
+                            '                        sv.type = op->vt->type;')
                 s=patch_asm('asm_modrm(int reg, Operand *op)',
                             'asm_modrm(int reg, Operand *op, int *rip_end)')
                 s=patch_asm("""            g(0x05 + (reg << 3));
@@ -90,7 +139,81 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
         pic = is64_type(bt) ? 0x49 : 0x41;
     }
 """ + store_marker)
+            if f.name=='tccelf.c':
+                # SHT_GROUP sh_info references the symbol table, just like
+                # RELA records. Remap it when locals move ahead of globals.
+                marker='        if (sr->sh_type == SHT_RELX && sr->link == s) {'
+                pos=s.index(marker,s.index('static void sort_syms('))
+                s=s[:pos]+"""        if (sr->sh_type == SHT_GROUP && sr->link == s)
+            sr->sh_info = old_to_new_syms[sr->sh_info];
+"""+s[pos:]
+                # x86-64 instrumentation records use signed PC-relative
+                # 64-bit offsets between data sections.
+                pos=s.index('        case R_X86_64_64:',s.index('ST_FUNC void relocate_section('))
+                s=s[:pos]+'''        case R_X86_64_PC64:
+            write64le(ptr, read64le(ptr) + val - addr);
+            break;
+'''+s[pos:]
+                # K64APP01 lives above 4 GiB. A 32-bit absolute relocation
+                # to a normal function cannot represent its address.
+                start=s.index('        case R_X86_64_32S:',s.index('ST_FUNC void relocate_section('))
+                pos=s.index('            write32le(ptr, read32le(ptr) + val);',start)
+                s=s[:pos]+"""            if (type == R_X86_64_32 ? val != (unsigned)val :
+                val != (addr_t)(int)val)
+                tcc_error("absolute relocation exceeds 32 bits");
+"""+s[pos:]
+            if f.name=='tccpp.c':
+                first=s.index('/* we use 64 bit numbers */')
+                last=s.index('/* parse number in null terminated string',first)
+                s=s[:first]+(app/'binary-float.c').read_text()+'\n'+s[last:]
+                s=s.replace('unsigned int bn[BN_SIZE];','BinaryLiteral bn={0};')
+                s=s.replace('            bn_zero(bn);\n','')
+                s=s.replace('bn_lshift(bn, shift, t);','binary_digit(&bn, shift, t);')
+                s=s.replace("exp_val = exp_val * 10 + ch - '0';",
+                            "if (exp_val < 100000) exp_val = exp_val * 10 + ch - '0';")
+                first=s.index('            /* now we can generate the number */')
+                last=s.index('            /* decimal floats */',first)
+                s=s[:first]+'''            t = toup(ch);
+            long double value = binary_value(&bn, exp_val - frac_bits, t);
+            if (t == 'F') {
+                ch = *p++;
+                tok = TOK_CFLOAT;
+                tokc.f = (float)value;
+            } else if (t == 'L') {
+                ch = *p++;
+                tok = TOK_CLDOUBLE;
+                tokc.ld = value;
+            } else {
+                tok = TOK_CDOUBLE;
+                tokc.d = (double)value;
+            }
+        } else {
+'''+s[last:]
             if f.name=='tccgen.c':
+                # C99 5.1.2.2.3. Every explicit return already jumps to
+                # rsym, so only the fallthrough path executes this assignment.
+                marker='    gsym(rsym);'
+                assert s.count(marker)==1
+                s=s.replace(marker, """    if ((func_vt.t & VT_BTYPE) == VT_INT && !strcmp(funcname, "main")) {
+        vpushi(0);
+        gv(RC_IRET);
+        vpop();
+    }
+"""+marker)
+                # Tentative definitions need the same ELF COMMON resolution
+                # as imported objects. Internal-linkage objects stay in BSS.
+                old='else if (tcc_state->nocommon)'
+                assert s.count(old)==1
+                s=s.replace(old,'else if (tcc_state->nocommon || (type->t & (VT_STATIC | VT_WEAK)))')
+                start=s.index('ElfW(Sym) *esym;\n                /* put a common area */')
+                end=s.index('esym->st_shndx = SHN_COMMON;',start)+len('esym->st_shndx = SHN_COMMON;')
+                s=s[:start]+'k64_put_common(sym, align, size);'+s[end:]
+                # The original N_FUN and N_SLINE sites have both the active
+                # source location and the section-relative instruction offset.
+                # Keep the latter in ELF64 local labels, not 32-bit STABS.
+                for marker in ('/* put debug symbol */', '/* generate line number info */'):
+                    assert s.count(marker)==1
+                    s=s.replace(marker,marker+'\n    if (k64_debug_lines) k64_debug_line();')
                 # Both expression constants and static initializers need
                 # target x87 encoding even on binary64 long double hosts.
                 first=s.index('            /* XXX: not portable yet */',s.index('/* CPUs usually cannot'))
@@ -101,6 +224,18 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
             size >>= 2;
 """+s[last:]
                 s=s.replace('*(long double *)ptr = vtop->c.ld;', 'store_x87(ptr,vtop->c.ld);')
+                # The upstream guard rejects symbolic 64-bit integers. On
+                # LP64 a uintptr_t initializer needs the same 8-byte RELA
+                # record as a pointer. Never emit one into a narrow field.
+                old='             bt == VT_LLONG ||\n             (bt == VT_INT && bit_size != 32)'
+                assert s.count(old)==1
+                s=s.replace(old,'             bt == VT_INT ||\n             (bt == VT_LLONG && (type->t & VT_BITFIELD))')
+                old='            *(long long *)ptr |= (vtop->c.i & bit_mask) << bit_pos;'
+                assert s.count(old)==1
+                s=s.replace(old,'''            if (vtop->r & VT_SYM)
+                greloca(sec, vtop->sym, c, R_DATA_PTR, vtop->c.i);
+            else
+    '''+old)
                 # force_charshort_cast shifts in the source register width.
                 # A 32-bit shift pair leaves bits 16..31 of a long intact.
                 old='bits = 32 - bits;'
@@ -113,13 +248,31 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
 #define TCC_TARGET_X86_64
 #define TCC_UCLIBC
 #define ONE_SOURCE
+#ifndef K64_EMBEDDED
 #define LIBTCCAPI static
+#endif
 #define PUB_FUNC static
 ''')
-    for f in ('platform.h','platform.c','main.c','host.h','strntold.c'):
+    for f in ('platform.h','platform.c','main.c','object.c','def.c','module.c','host.h','strntold.c'):
         shutil.copyfile(app/f,d/f)
     frontend = root/'user/cmm_compiler'
     shutil.copyfile(frontend/'frontend.c',d/'frontend.c')
+    pascal = root/'user/xdpk'
+    shutil.copyfile(pascal/'frontend.c',d/'xp_frontend.c')
+    for name in ('dialog','libimg','tinygl'):
+        shutil.copyfile(pascal/(name+'.inc'),d/(name+'.inc'))
+    def xp_header(name):
+        text=(pascal/(name+'.h')).read_text()
+        if name=='libimg':
+            image=(app/'include/clayer/libimg.h').read_text()
+            text=text.replace('/* XDPK_KTCC_LIBIMG */',re.sub(r'^#include.*$', '', image, flags=re.M))
+        if name=='dialog':
+            native=(root/'user/proc_lib/dialog.h').read_text()
+            native=native.replace('#include "color-dialog.h"',(root/'user/common/color-dialog.h').read_text())
+            text=text.replace('/* XDPK_PROC_LIB */',native.replace('#pragma once',''))
+        return f'static const char xp_{name}[] = '+json.dumps(text)+';\n'
+    (d/'xp_runtime.inc').write_text(''.join(xp_header(name) for name in
+        ('runtime','kolibri','crt','network','libini','files','sets','dialog','libimg','tinygl')))
     bindings = (frontend/'bindings.h').read_text()
     bindings = bindings.replace('/* K64_BACKGROUND */',(root/'tools/cmm64/background.hpp').read_text())
     bindings = bindings.replace('/* K64_SCREEN */',(root/'tools/cmm64/screen.h').read_text())
@@ -136,8 +289,10 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     assert len(conversion_names)==6
     first = lib.index('enum __va_arg_type {')
     varargs = lib[first:lib.index('#endif /* __x86_64__ */',first)]
+    crtmain = (app/'crtmain.c').read_text()
     runtime = (app/'runtime.c').read_text().replace('/* TCC_VARARGS */',varargs)
-    runtime = runtime.replace('/* K64_STREAMS */',(app/'streams.c').read_text())
+    streams, perror_source = (app/'streams.c').read_text().split('/* K64_PERROR */')
+    runtime = runtime.replace('/* K64_STREAMS */',(app/'include/errno.h').read_text()+'\n'+streams)
     driver_header = (app/'include/sys/ksys.h').read_text()
     driver_types = driver_header[driver_header.index('typedef unsigned long'):driver_header.index('ksys_drv_hand_t _ksys_load_driver')]
     runtime = runtime.replace('/* K64_DRIVER_TYPES */',driver_types)
@@ -180,8 +335,12 @@ void __run_atexit(void) {
     runtime += calendar[calendar.index('typedef long time_t'):calendar.index('#endif')]
     runtime += (app/'calendar.c').read_text()
     for unit in ('ctype/tolower.c','ctype/toupper.c','stdlib/abs.c','stdlib/labs.c',
-                 'stdlib/llabs.c','stdlib/rand.c'):
+                 'stdlib/llabs.c','stdlib/rand.c','string/memccpy.c','string/strcoll.c'):
         runtime += libc_source(unit)
+    # Also export the libgen entry points for separately compiled clients
+    # that declare the functions without including the inline versions.
+    gen = (app/'include/libgen.h').read_text()
+    runtime += gen[gen.index('static inline'):gen.rindex('#endif')].replace('static inline ', '')
     # Only ship the configured C-locale implementation, stripping the
     # optional platform sections before the guest sees the source.
     fmt = libc_source('time/strftime.c')
@@ -212,7 +371,9 @@ int sprintf(char *,const char *,...);
         directory += libc_source('sys/'+unit+'.c')
     directory += libc_source('string/strerror.c').replace('int __errno;', '').replace(
         'default:', 'case EEXIST: return "File exists"; case EBUSY: return "Resource busy"; '
-        'case EOVERFLOW: return "Value too large"; default:')
+        'case EBADF: return "Bad descriptor"; case ESPIPE: return "Illegal seek"; '
+        'case EPIPE: return "Broken pipe"; case EOVERFLOW: return "Value too large"; default:')
+    directory += '\n' + perror_source
     # Translate the original single-argument x87 bodies to memory operands.
     math_header=(app/'include/math.h').read_text()
     math_names=re.findall(r'^(?:long )?double (\w+)\(',math_header,re.M)
@@ -243,7 +404,29 @@ int sprintf(char *,const char *,...);
             body=body.replace('{','{\n    if(fabs(x)>709) return '+
                 ('math_signed(exp(fabs(x)-M_LN2),x);' if name=='sinh' else 'exp(fabs(x)-M_LN2);'),1)
         math_source+=body
+    loader=(app/'dlfcn.c').read_text().replace('#include <dlfcn.h>',(app/'include/dlfcn.h').read_text())
     pipe_source=(app/'posix-pipe.c').read_text()
+    socket_header=(app/'include/sys/socket.h').read_text()
+    socket_names=re.findall(r'^int (\w+)\(',socket_header,re.M)
+    socket_source='typedef unsigned long size_t;\n'+(app/'include/errno.h').read_text()
+    socket_source+=re.sub(r'^#include .*$', '', socket_header+'\n'+(app/'socket.c').read_text(),flags=re.M)
+    network_source=(app/'network.c').read_text()
+    network_names=re.findall(r'^(?:unsigned |char \*|int |void )(\w+)\(',network_source,re.M)
+    assert len(network_names)==7
+    shell_source=(app/'shell.c').read_text()
+    shell_names=re.findall(r'^(?:unsigned |char \*|int |void |size_t )(shell_\w+)\(',shell_source,re.M)
+    assert len(shell_names)==10
+    sdl=root/'user/lib/sdl'
+    # Keep the embedded compiler and libSDL.a on the same source. KTCC's
+    # in-memory runtime compilation has no source directory for local includes.
+    audio_header=(sdl/'SDL_audio.h').read_text().replace('#include "SDL.h"','')
+    sdl_header=(sdl/'SDL.h').read_text().replace('#include "SDL_audio.h"',audio_header)
+    audio_source=(sdl/'SDL_audio.c').read_text().replace('#include "SDL_audio.h"','')
+    sdl_names=re.findall(r'\b(SDL_\w+)\([^;{}]*\);',sdl_header)
+    assert {'SDL_OpenAudio','SDL_MixAudio','SDL_LoadWAV','SDL_LockAudio'} <= set(sdl_names)
+    sdl_source=(sdl/'SDL.c').read_text().replace('#include "SDL.h"',sdl_header)
+    sdl_source=sdl_source.replace('#include "SDL_audio.c"',audio_source)
+    sdl_source+='\n'+(app/'sdl.c').read_text()
     pipe_names=re.findall(r'^int (_ksys_posix_\w+)\(',driver_header,re.M)
     assert len(pipe_names)==4
     gui_header = (app/'include/sys/gui.h').read_text()
@@ -251,12 +434,26 @@ int sprintf(char *,const char *,...);
     names.remove('_ksys_clear_window_title') # macro
     gui = gui_header + '\n' + (app/'gui.c').read_text()
     (d/'runtime.inc').write_text('static const char runtime_source[] = '+json.dumps(runtime)+';\n'
+                                 'static const char crtmain_source[] = '+json.dumps(crtmain)+';\n'
                                  'static const char timefmt_source[] = '+json.dumps(fmt)+';\n'
                                  'static const char directory_source[] = '+json.dumps(directory)+';\n'
                                  'static const char conversion_source[] = '+json.dumps(conversions)+';\n'
                                  'static const char *const conversion_symbols[] = {'+
                                  ','.join(map(json.dumps,conversion_names))+',0};\n'
+                                 'static const char loader_source[] = '+json.dumps(loader)+';\n'
                                  'static const char pipe_source[] = '+json.dumps(pipe_source)+';\n'
+                                 'static const char shell_source[] = '+json.dumps(shell_source)+';\n'
+                                 'static const char *const shell_symbols[] = {'+
+                                 ','.join(map(json.dumps,shell_names))+',0};\n'
+                                 'static const char network_source[] = '+json.dumps(network_source)+';\n'
+                                 'static const char *const network_symbols[] = {'+
+                                 ','.join(map(json.dumps,network_names))+',0};\n'
+                                 'static const char socket_source[] = '+json.dumps(socket_source)+';\n'
+                                 'static const char *const socket_symbols[] = {'+
+                                 ','.join(map(json.dumps,socket_names))+',0};\n'
+                                 'static const char sdl_source[] = '+json.dumps(sdl_source)+';\n'
+                                 'static const char *const sdl_symbols[] = {'+
+                                 ','.join(map(json.dumps,sdl_names))+',0};\n'
                                  'static const char *const pipe_symbols[] = {'+
                                  ','.join(map(json.dumps,pipe_names))+',0};\n'
                                  'static const char math_source[] = '+json.dumps(math_source)+';\n'
@@ -265,10 +462,211 @@ int sprintf(char *,const char *,...);
                                  'static const char gui_source[] = '+json.dumps(gui)+';\n'
                                  'static const char *const gui_symbols[] = {'+
                                  ','.join(map(json.dumps,names))+',0};')
-    subprocess.run([args.clang, '-DK64_HOST', '-std=gnu11', '-Wno-pointer-sign',
+    # Both the standalone driver and the embedded compiler must start
+    # their output with the exact fasm2-generated native entry stubs.
+    fork=Path(os.environ.get('FASM2_DIR',root.parent/'fasm2')).resolve()
+    fasmg=Path(os.environ.get('FASMG',fork/'build/fasm2-bootstrap/fasmg-macos-x64')).resolve()
+    for include in ('process.inc','volumes.inc','clipboard.inc'):
+        shutil.copyfile(root/'user/common'/include,d/include)
+    shutil.copyfile(app/'startup.inc',d/'startup.inc')
+    (d/'startup.asm').write_text("""use64
+org 0x100400000
+include 'process.inc'
+include 'volumes.inc'
+include 'clipboard.inc'
+include 'startup.inc'
+""")
+    subprocess.run([fasmg,"-iInclude 'fasm2.inc'",'startup.asm','startup.bin'],
+                   env=dict(os.environ,INCLUDE=str(fork/'include')),cwd=d,check=True)
+    startup=(d/'startup.bin').read_bytes()
+    assert len(startup)==224 and startup[:8]==b'K64APP01'
+    (d/'host-startup.inc').write_text(','.join(map(str,startup)))
+    # Install the patched upstream x86-64 source and embedded runtime
+    # sources. The manifest maps our handwritten driver and frontends
+    # directly so edits cannot leave behind a second, stale implementation.
+    if not (args.host_only or args.xdpk):
+        mem=runtime[runtime.index('void *memset('):runtime.index('void *memmove(')]
+        va=varargs[:varargs.index('//This should')] + varargs[varargs.index('#undef __va_start'):]
+        va=va.replace('enum __va_arg_type arg_type','int arg_type').replace('enum __va_arg_type {','enum {')
+        (d/'support.inc').write_text(mem+'\n'+va)
+        generated = ('config.h libtcc.h libtcc.c tcc.h tccpp.c tccgen.c tccelf.c '
+                     'tcctok.h tccasm.c x86_64-gen.c i386-asm.c i386-tok.h '
+                     'x86_64-asm.h elf.h stab.h stab.def support.inc '
+                     'runtime.inc xp_runtime.inc bindings.inc host-startup.inc').split()
+        target=app/'source'
+        # Unlike Clang, this TinyCC revision emits every static function.
+        # Leave out the alternate driver and OS ELF loader/writer, whose
+        # stdio and process APIs are supplied only on a POSIX host. main.c,
+        # object.c and module.c implement these operations for KolibriOS64.
+        def guest_source(name):
+            text=(d/name).read_text()
+            if name=='libtcc.c':
+                # Use the compiler's pooled allocator inside libtcc, while
+                # its caller and any generated code use ordinary libc.
+                first=text.index('#undef realloc')+len('#undef realloc')
+                last=text.index('#define free(p)',first)
+                text=text[:first]+'''
+#ifdef K64_EMBEDDED
+#define malloc kt_alloc
+#define free kt_free
+#define realloc kt_resize
+#endif
+'''+text[first:last]+'''
+#ifdef K64_EMBEDDED
+#undef malloc
+#undef free
+#undef realloc
+#endif
+'''+text[last:]
+                for first,after in (
+                    ('ST_FUNC int tcc_add_file_internal(', 'LIBTCCAPI int tcc_add_library_path('),
+                    ('static int tcc_add_library_internal(', 'LIBTCCAPI int tcc_add_symbol('),
+                    ('LIBTCCAPI int tcc_set_output_type(', 'LIBTCCAPI void tcc_set_lib_path(')):
+                    start=text.index(first)
+                    text=text[:start]+text[text.index(after,start):]
+                text=text[:text.index('static int strstart(')]
+                # Let the library adapter enforce the lifetime of the
+                # single TinyCC state and its associated executable mapping.
+                for method in ('new','delete','compile_string','add_symbol'):
+                    signature=next(x for x in text.splitlines()
+                                   if x.startswith('LIBTCCAPI ') and 'tcc_'+method+'(' in x)
+                    private=signature.replace('LIBTCCAPI','static').replace('tcc_'+method,'core_'+method)
+                    text=text.replace(signature,'#ifdef K64_EMBEDDED\n'+private+
+                                      '\n#else\n'+signature+'\n#endif',1)
+            if name=='tccelf.c':
+                start=text.index('LIBTCCAPI void *tcc_get_symbol(')
+                end=text.index('\n}',start)+2
+                text=text[:start]+'#ifndef K64_EMBEDDED\n'+text[start:end]+'\n#endif'+text[end:]
+                merge=text[text.index('typedef struct SectionMergeInfo {'):
+                           text.index('} SectionMergeInfo;')+len('} SectionMergeInfo;')]
+                start=text.index('static int get_be32(')
+                be32=text[start:text.index('\n}',start)+2]
+                text=text[:text.index('/* put dynamic tag */')]+merge+'\n'+be32
+            # Several upstream helpers have external linkage even in
+            # ONE_SOURCE mode. Keep them private in the SDK archive.
+            text=re.sub(r'^(int|void) (get_file_info|is_dir|is_same_file|parse_string|paste_tokens|gen_le64|orex)\(',
+                        r'ST_FUNC \1 \2(',text,flags=re.M)
+            return text
+        if not args.check:
+            target.mkdir(exist_ok=True)
+        for name in generated:
+            data='\n'.join(line.rstrip() for line in guest_source(name).split('\n')).rstrip()+'\n'
+            if args.check:
+                if (target/name).read_text()!=data:
+                    raise SystemExit(f'guest compiler source {name} is stale')
+            else:
+                (target/name).write_text(data)
+        if {p.name for p in target.iterdir()} != set(generated):
+            raise SystemExit('unexpected files in guest compiler source directory')
+    host_flags=['-DK64_HOST', '-DK64_HOST_INCLUDE='+json.dumps(str(app/'include'))]
+    standalone=args.host_only is not None or args.xdpk is not None
+    if standalone:
+        host_flags.append('-DK64_HOST_STANDALONE')
+    subprocess.run([args.clang, *host_flags, '-std=gnu11', '-Wno-pointer-sign',
                     '-fno-strict-aliasing', '-fwrapv', '-O1', 'main.c', '-o', 'host', '-lm'],
                    cwd=d, check=True)
+    if args.host_only is not None:
+        shutil.copy2(d/'host',args.host_only)
+        raise SystemExit(0)
+    if args.xdpk is not None:
+        raise SystemExit(subprocess.run([d/'host','--xdpk',args.xdpk]).returncode)
     shutil.copytree(app/'include', d/'include')
+    (d/'include/SDL').mkdir(exist_ok=True)
+    for folder in (d/'include',d/'include/SDL'):
+        for header in ('SDL.h','SDL_audio.h'):
+            shutil.copyfile(sdl/header,folder/header)
+    shutil.copyfile(root/'user/proc_lib/dialog.h',d/'include/clayer/proc_lib.h')
+    shutil.copyfile(root/'user/common/color-dialog.h',d/'include/clayer/color-dialog.h')
+    shutil.copyfile(root/'user/boxlib/box.h',d/'include/clayer/box.h')
+    shutil.copyfile(root/'user/libhttp/http.h',d/'include/clayer/k64_http.h')
+    shutil.copyfile(root/'user/inputbox/inputbox.h',d/'include/clayer/inputbox_native.h')
+
+    # Use the same target compiler and archive writer as the guest. Keep
+    # generated fasm2 inputs so a normal build needs no host C compiler.
+    subprocess.run([args.clang,'-DK64_HOST','-std=c11','-O2',app/'tiny_libmaker.c',
+                    '-o','libmaker'],cwd=d,check=True)
+    def sdk_library(name,units,extra=()):
+        objects=[]
+        for unit,source in units.items():
+            (d/(unit+'.c')).write_text(source)
+            subprocess.run([d/'host',f'-Werror -Iinclude -c {unit}.c'],cwd=d,check=True)
+            objects.append(unit+'.o')
+        objects.extend(extra)
+        archive='lib'+name+'.a'
+        subprocess.run([d/'libmaker','rcs',archive,*objects],cwd=d,check=True)
+        blob=(d/archive).read_bytes()
+        assert blob[:10]==b'!<arch>\n/ ' and struct.unpack_from('>I',blob,68)[0]>0
+        if name=='tcc':
+            count=struct.unpack_from('>I',blob,68)[0]
+            exported=set(blob[72+4*count:68+int(blob[56:66])].rstrip(b'\0').split(b'\0'))
+            api=set(re.findall(rb'\b(tcc_[a-z_]+)\(',(app/'source/libtcc.h').read_bytes()))
+            assert len(api)==19 and api==exported, api^exported
+        if name in ('sound','img','network','console','box_lib','http'):
+            if name=='sound':
+                symbols=args.source/'contrib/sdk/sources/sound/symbols'
+                names={line.split()[-1] for line in symbols.read_bytes().splitlines() if line.strip()}
+            else:
+                symbols=src.parent/'bin/lib'/(name+'.def')
+                rows=symbols.read_bytes().split(b'EXPORTS',1)[1].splitlines()
+                names={row.split(b';',1)[0].strip() for row in rows}-{b''}
+                if name=='http':
+                    names.remove(b'prefix')
+                if name=='box_lib':
+                    assert len(names)==95, sorted(names)
+            count=struct.unpack_from('>I',blob,68)[0]
+            exported=set(blob[72+4*count:68+int(blob[56:66])].split(b'\0'))
+            assert names and names<=exported, names-exported
+            if args.check:
+                print('PASS',archive,len(names),'upstream entry points in the symbol index')
+        lines=['; Generated by tools/gen-ktcc.py from '+', '.join(units)+' for '+archive]
+        for offset in range(0,len(blob),48):
+            lines.append('db '+','.join(map(str,blob[offset:offset+48])))
+        output='\n'.join(lines)+'\n'
+        target=app/'lib'/('lib'+name.lower()+'.inc')
+        if args.check:
+            if target.read_text()!=output:
+                raise SystemExit(f'{target} differs from generated output')
+        else:
+            target.parent.mkdir(exist_ok=True)
+            target.write_text(output)
+
+    sdk_library('gb',{'gb':(app/'gb.c').read_text()})
+    sdk_library('network',{'network':network_source,'socket':(app/'socket.c').read_text()})
+    sdk_library('SDL',{'sdl':sdl_source})
+    sdk_library('sound',{'sound':(app/'sound.c').read_text()})
+    # Original libc.def includes the console interfaces. Keep this as its
+    # own member so programs already using -lconsole do not load it twice.
+    # A freestanding TINY.O entry can call libc without supplying main.
+    sdk_library('c',{'crt':runtime,'crtmain':crtmain,'dlfcn':loader,
+                     'console':(app/'console.c').read_text()})
+    sdk_library('m',{'math':math_source})
+    for name in ('box_lib','img','console','http'):
+        units={name:(app/(name+'.c')).read_text()}
+        if name=='box_lib':
+            for widget in ('tree_list','menubar','filebrowser','tooltip','t_edit','ted_ui','ted_syntax'):
+                units[widget]=(app/(widget+'.c')).read_text()
+            # Use the same 7-Zip SDK and KPCK decoder as the KPack application.
+            decoder=args.source/'contrib/other/kpm/7z'
+            for header in ('7zTypes.h', 'LzmaDec.h'):
+                shutil.copyfile(decoder/header,d/header)
+            shutil.copyfile(root/'user/kpack/filters.h',d/'filters.h')
+            code=(decoder/'LzmaDec.c').read_text().replace('#include "Precomp.h"','')
+            code=code.replace('#include <stdio.h>', '#define printf(...) ((void)0)')
+            units['ted_kpck']=code+'\n'+(root/'user/kpack/decoder.c').read_text()+'\n'+(app/'ted_kpck.c').read_text()
+        sdk_library(name,units)
+    sdk_library('shell',{'shell':shell_source})
+    subprocess.run([fasmg,"-iInclude 'fasm2.inc'",app/'fasm/alloca.asm',d/'alloca.o'],
+                   env=dict(os.environ,INCLUDE=str(fork/'include')),cwd=d,check=True)
+    sdk_library('tcc1',{'conversions':conversions},['alloca.o'])
+    shutil.copytree(app/'source',d/'compiler')
+    for name in ('platform.h','platform.c','main.c','object.c','def.c','module.c','embed.c'):
+        shutil.copyfile(app/name,d/'compiler'/name)
+    shutil.copyfile(app/'source/libtcc.h',d/'include/libtcc.h')
+    sdk_library('tcc',{'embed':'#include "compiler/embed.c"\n'})
+    shutil.copyfile(src/'tests/libtcc_test.c',d/'libtcc_test.c')
+    subprocess.run([fasmg,"-iInclude 'fasm2.inc'",app/'fasm/setjmp.asm',d/'setjmp.o'],
+                   env=dict(os.environ,INCLUDE=str(fork/'include')),cwd=d,check=True)
+    subprocess.run([d/'host','-Iinclude -L. libtcc_test.c -ltcc setjmp.o -o libtest.bin'],cwd=d,check=True)
     def verify(name):
         blob = (d/name).read_bytes()
         magic, header, start, flags, entry, data, count = struct.unpack_from('<8sIIQQII',blob)
@@ -297,44 +695,185 @@ int sprintf(char *,const char *,...);
         else:
             target.write_text(output)
 
+    bootstrap_native(root, d/'native', d/'host', args.clang, args.check)
+    compile_client('reclevel')
     compile_client('drv_test')
     compile_client('backy')
+    compile_client('tiny_impdef','ktcc','tiny_impdef.inc')
     compile_client('binclock','bcc_lib','binclock.inc')
     if args.check:
+        original_pascal = args.source/'programs/develop/XDPascal/xdpk/projects2025'
+        check_pascal_tinygl(original_pascal.parent/'units/TinyGL.pas', pascal/'tinygl.inc')
+        check_native_units(original_pascal.parent/'units', pascal/'native/units')
+        check_native_tinygl(original_pascal.parent/'units/TinyGL.pas',
+                            pascal/'native/units/TinyGL.pas', app.parent/'tinygl/exports.inc')
+        installed=json.loads((app.parent/'desktop-manifest.json').read_text())
+        examples=pascal/'examples'
+        originals={f.name for f in original_pascal.glob('*.pas')}
+        assert originals=={f.name for f in examples.glob('*.pas')}
+        for name in sorted(originals|{'background.png'}):
+            path='/KOLIBRIOS/DEVELOP/XDPASCAL/PROJECTS2025/'+name.upper()
+            assert installed[path]=='user/xdpk/examples/'+name,path
+            assert (examples/name).read_bytes()==(original_pascal/name).read_bytes(),name
+        for example in sorted(examples.glob('*.pas')):
+            shutil.copyfile(example,d/example.name)
+            subprocess.run([d/'host','--xdpk',example.name],cwd=d,check=True)
+            verify(example.stem+'.kex')
+        demos = pascal/'projects2026'
+        upstream = original_pascal.parent/'projects2026'
+        assert {p.name for p in demos.glob('*.pas')}=={p.name for p in upstream.glob('*.pas')}
+        for example in sorted(demos.glob('*.pas')):
+            path='/KOLIBRIOS/DEVELOP/XDPASCAL/PROJECTS2026/'+example.name.upper()
+            assert installed[path]=='user/xdpk/projects2026/'+example.name,path
+            assert example.read_bytes()==(upstream/example.name).read_bytes(),example
+            shutil.copyfile(example,d/example.name)
+            for flags in ('', ' -nosmart'):
+                subprocess.run([d/'host','--xdpk',example.name+flags],cwd=d,check=True)
+                verify(example.stem+'.kex')
+        rush = (d/'XDRUSH.pas').read_bytes()
+        saved = verify('XDRUSH.kex')
+        for original, invalid in ((b'$56, $B8, $37', b'$56, $B8, $38'),
+                                  (b'$8B, $4C, $24, $08', b'$8B, $4C, $24, $0C'),
+                                  (b'NoteBuf: Pointer', b'NoteBuf: Integer'),
+                                  (b'ModeVal: Integer', b'ModeVal: Pointer')):
+            assert rush.count(original)==1
+            (d/'invalid.pas').write_bytes(rush.replace(original, invalid))
+            result = subprocess.run([d/'host','--xdpk','invalid.pas -o XDRUSH.kex'],
+                                    cwd=d,capture_output=True)
+            assert result.returncode==1 and b'error:' in result.stderr, result
+            assert (d/'XDRUSH.kex').read_bytes()==saved
+        print('PASS 2026 projects, i386 wrapper signatures and output preservation')
+        for source in sorted((pascal/'examples/Compiler').glob('*.pas')):
+            # The upstream backend emits i386 instructions. Its Pascal port
+            # uses explicit 32-bit target sizes in Common and Parser.
+            if source.stem not in ('Common','Parser'):
+                assert source.read_bytes()==(original_pascal/'Compiler'/source.name).read_bytes(), source
+            shutil.copyfile(source,d/source.name)
+        subprocess.run([d/'host','--xdpk','XDPK.pas -o cross.kex'],cwd=d,check=True)
+        verify('cross.kex')
+        for unit in sorted((pascal/'units').glob('*.pas')):
+            assert unit.read_bytes()==(original_pascal.parent/'units'/unit.name).read_bytes(), unit
+        (d/'useunit.pas').write_text("program Test; uses SysUtils; begin WriteLn(IntToStr(21)) end.")
+        subprocess.run([d/'host','--xdpk','useunit.pas -nosmart'],cwd=d,check=True)
+        verify('useunit.kex')
+        saved=verify('hello.kex')
+        for bad in ('program p; uses unknown; begin end.',
+                    'program p; var a: array[-2..2] of integer; begin a[3]:=0 end.',
+                    'program p; begin WriteLn(#256) end.',
+                    'program p; begin {unfinished',
+                    'program p; begin end. trailing',
+                    'program p; begin '+('('*100)+'0'+(')'*100)+' end.',
+                    'program p; begin end.\\0'):
+            (d/'bad.pas').write_bytes(bad.encode())
+            result=subprocess.run([d/'host','--xdpk','bad.pas -o hello.kex'],cwd=d,capture_output=True)
+            assert result.returncode==1 and b'error:' in result.stderr, result
+            assert (d/'hello.kex').read_bytes()==saved
+        print('PASS XD Pascal original samples, diagnostics and output preservation')
         shutil.copyfile(root/'tests/stage2-desktop/ktcc-thread-stack.c',d/'stack.c')
         subprocess.run([d/'host','-Werror -Iinclude stack.c -o stack.bin'],cwd=d,check=True)
         verify('stack.bin')
-        shutil.copyfile(app/'multithread_io.c',d/'multi.c')
-        subprocess.run([d/'host','-Werror -Iinclude multi.c -o multi.bin'],cwd=d,check=True)
-        verify('multi.bin')
-        for sample in ('clayer/msgbox','clayer/rasterworks','defgen','shell_test','file_io','pipe','consoleio','math_test','libc_test','stdio_test','abort_test','string_test','strftime_test'):
+        # Mirror data/Tupfile.lua's sample paths and check the complete C
+        # inventory of the supplied 32-bit checkout, including subdirectories.
+        original=src.parent/'libc.obj/samples'
+        samples=sorted(f.relative_to(original).with_suffix('').as_posix()
+                       for f in original.rglob('*.c'))
+        manifest=json.loads((app.parent/'desktop-manifest.json').read_text())
+        # Reconstruct the same include tree that will be installed on
+        # FAT32. Compile from this tree, never from Clang's build folder.
+        kit=d/'kit'
+        kit.mkdir()
+        base='/KOLIBRIOS/DEVELOP/TCC/SOURCE'
+        for path,source in manifest.items():
+            if path==base:
+                shutil.copytree(root/source,kit,dirs_exist_ok=True)
+            elif path.startswith(base+'/'):
+                shutil.copyfile(root/source,kit/path[len(base)+1:].lower())
+        for mode in ('', '-DXDPK_FRONTEND', '-DCMM_FRONTEND'):
+            subprocess.run([d/'host',f'-Werror -nostdlib -Iinclude {mode} -c kit/bootstrap.c -o boot.o'],
+                           cwd=d,check=True)
+            assert (d/'boot.o').read_bytes()[:6]==b'\x7fELF\x02\x01'
+        print('PASS guest C compiler sources and both language frontends')
+        shipped={p.split('/SAMPLES/')[1].lower()[:-2]:v for p,v in manifest.items()
+                 if p.startswith('/KOLIBRIOS/DEVELOP/TCC/SAMPLES/') and p.endswith('.C')}
+        assert set(samples)==set(shipped),sorted(set(samples)^set(shipped))
+        def sample_links(script):
+            links={}
+            for line in script.read_text().splitlines():
+                tokens=line.split()
+                flags=[word for word in tokens if word.startswith('-l')]
+                if flags:
+                    source,=[word for word in tokens if word.endswith('.c')]
+                    links[source.split('/samples/')[-1]]=flags
+            return links
+        original_links=sample_links(original/'build_all.sh')
+        assert original_links and sample_links(app/'build_all.sh')==original_links
+        includes=src.parent/'libc.obj/include'
+        for group in ('','sys','clayer'):
+            headers=sorted((includes/group).glob('*.h'))
+            for header in headers:
+                filename=header.relative_to(includes).as_posix()
+                path='/KOLIBRIOS/DEVELOP/TCC/INCLUDE/'+filename.upper()
+                assert manifest[path]=='user/ktcc/include/'+filename,filename
+            print('PASS all',len(headers),'upstream',group or 'top-level','header paths')
+        shutil.copyfile(root/'tests/stage2-desktop/ktcc-headers.c',d/'headers.c')
+        subprocess.run([d/'host','-Werror -Iinclude -c headers.c'],cwd=d,check=True)
+        for sample in samples+['tiny_libmaker']:
+            if sample in shipped:
+                assert shipped[sample]=='user/ktcc/'+sample+'.c',sample
             shutil.copyfile(app/(sample+'.c'),d/'sample.c')
             subprocess.run([d/'host','-Werror -Iinclude sample.c -o sample.bin'],cwd=d,check=True)
-            assert (b'File exists' in verify('sample.bin')) == (sample=='stdio_test')
+            image=verify('sample.bin')
+            assert (b'File exists' in image)==(sample in ('stdio_test','dir_example','defgen')),sample
+            if sample=='thread_work': assert b'Create thread!' in image
+            if sample=='basic_gui': assert b'POP pressed' in image
+        print('PASS all',len(samples),'upstream KTCC C samples and desktop paths')
+        # Mirror the TinyCC compiler's own examples in addition to the
+        # separate Kolibri libc.obj sample tree. Resolve every public
+        # tcclib.h function, even ones the five examples never call.
+        sdk='/KOLIBRIOS/DEVELOP/TCC/'
+        for header in ('tcclib.h','dlfcn.h'):
+            assert manifest[sdk+'INCLUDE/'+header.upper()]=='user/ktcc/include/'+header
+        examples=sorted((src/'examples').glob('*.c'))
+        assert len(examples)==5
+        for original in examples:
+            path=app/'examples'/original.name
+            assert manifest[sdk+'EXAMPLES/'+path.name.upper()]==str(path.relative_to(root))
+            if path.name in ('ex1.c','ex3.c','ex5.c'):
+                assert path.read_bytes()==original.read_bytes()
+            shutil.copyfile(path,d/'example.c')
+            subprocess.run([d/'host','-Iinclude example.c -o example.bin'],cwd=d,check=True)
+            verify('example.bin')
+        api=re.findall(r'^[A-Za-z][^();\n]*?\b([a-z_][a-z_0-9]*)\([^;]*\);',
+                       (src/'tcclib.h').read_text(),re.M)
+        assert len(set(api))==47 and 'fdopen' in api and 'vasprintf' in api
+        (d/'tcclib.c').write_text('#include <tcclib.h>\nvoid *api[]={'+
+            ','.join('(void *)&'+fn for fn in api)+'};\nint main(void){return !api[0];}\n')
+        for flags in ('',' -L. -lc'):
+            subprocess.run([d/'host','-Werror -Iinclude tcclib.c -o api.bin'+flags],cwd=d,check=True)
+            verify('api.bin')
+        print('PASS TinyCC examples and all',len(api),'tcclib.h functions')
+        for probe in ('socket','sdl','sound','sdl-audio','dialog','tmpdisk','libimg','gb','http',
+                      'buf2d','inputbox','box-archive','img-archive','console-archive','stream-scan'):
+            shutil.copyfile(root/f'tests/stage2-desktop/ktcc-{probe}.c',d/'probe.c')
+            lib={'gb':'gb','socket':'network','sdl':'SDL','sound':'sound','sdl-audio':'SDL -lsound',
+                 'box-archive':'box_lib','img-archive':'img','console-archive':'console -lm -lc',
+                 'stream-scan':'c'}.get(probe)
+            options=' -L. -l'+lib if lib else ''
+            subprocess.run([d/'host','-Werror -Iinclude probe.c -o probe.bin'+options],cwd=d,check=True)
+            verify('probe.bin')
         shutil.copyfile(root/'tests/stage2-desktop/ktcc-msgbox.c',d/'msgcheck.c')
         subprocess.run([d/'host','-Werror -Iinclude msgcheck.c -o msgcheck.bin'],cwd=d,check=True)
         assert b'\x0f\x05\x0f\x0b' in verify('msgcheck.bin')
         shutil.copyfile(root/'tests/stage2-desktop/ktcc-math.c',d/'mathcheck.c')
         subprocess.run([d/'host','-Werror -Iinclude mathcheck.c -o mathcheck.bin'],cwd=d,check=True)
         assert b'math OK' in verify('mathcheck.bin')
-        shutil.copyfile(app/'dir_example.c',d/'dir.c')
-        subprocess.run([d/'host','-Werror -Iinclude dir.c -o dir.bin'],cwd=d,check=True)
-        assert b'File exists' in verify('dir.bin')
-        shutil.copyfile(app/'futex.c',d/'futex.c')
-        subprocess.run([d/'host','-Werror -Iinclude futex.c -o futex.bin'],cwd=d,check=True)
-        verify('futex.bin')
-        shutil.copyfile(app/'thread_work.c',d/'threads.c')
-        subprocess.run([d/'host','-Werror -Iinclude threads.c -o threads.bin'],cwd=d,check=True)
-        assert b'Create thread!' in verify('threads.bin')
-        shutil.copyfile(app/'basic_gui.c',d/'basic_gui.c')
-        subprocess.run([d/'host','-Werror -Iinclude basic_gui.c -o gui.bin'],cwd=d,check=True)
-        assert b'POP pressed' in verify('gui.bin')
         shutil.copyfile(app/'hello.c', d/'hello.c')
         subprocess.run([d/'host','-Iinclude -DLIMIT=20 hello.c -o hello.bin'],cwd=d, check=True)
         # The date formatter should appear only for consumers of that unit.
         assert b'Wednesday\0' not in verify('hello.bin')
         # Including GUI declarations alone must not pull in the window runtime.
-        for prefix in ('', '#include <math.h>\n', '#include <sys/ksys.h>\n'):
+        for prefix in ('', '#include <math.h>\n', '#include <sys/ksys.h>\n',
+                       '#include <clayer/network.h>\n', '#include <SDL.h>\n'):
             (d/'plain.c').write_text(prefix+'int main(void){return 0;}')
             subprocess.run([d/'host','-Werror -Iinclude plain.c -o plain.bin'],cwd=d,check=True)
             if not prefix:
@@ -390,8 +929,144 @@ int sprintf(char *,const char *,...);
         (d/'main source.c').write_text('extern long calc(long); int main(void){return calc(1)!=43;}')
         subprocess.run([d/'host','"main source.c" library.c -o app.bin'],cwd=d,check=True)
         app_image = verify('app.bin')
+        # Store each unit without the startup or runtime. Check resolution
+        # both between two objects and with a source following an object.
+        for command in ('-c library.c', '-c "main source.c" -o main.o',
+                        'main.o library.o -o linked.bin',
+                        'library.o "main source.c" -o mixed.bin'):
+            subprocess.run([d/'host',command],cwd=d,check=True)
+        verify('linked.bin')
+        verify('mixed.bin')
+        (d/'detail.h').write_text('#define VALUE (BASE + 2)\n')
+        (d/'expand.c').write_text('#include "detail.h"\n/* keep this */\nint main(void){return VALUE;}\n')
+        def host(command):
+            return subprocess.run([d/'host',command],cwd=d,capture_output=True,check=True).stdout
+        # All installed generated definitions must parse together. Unused
+        # common names such as version need no conflict resolution.
+        defs=sorted(set(value for name,value in manifest.items()
+                        if name.startswith('/KOLIBRIOS/DEVELOP/TCC/LIB/') and name.endswith('.DEF')))
+        if all((root/path).is_file() for path in defs):
+            for path in defs:
+                shutil.copyfile(root/path,d/Path(path).name)
+            (d/'noimports.c').write_text('int main(void){return 0;}')
+            host('noimports.c '+' '.join(Path(path).name for path in defs)+' -o none.bin')
+            verify('none.bin')
+            print('PASS KTCC parsing',len(defs),'native module definitions together')
+        # Exercise guest link layouts with the upstream compiler on the host.
+        # A DLL has no main, and can itself import other K64 libraries.
+        (d/'unicode.def').write_bytes(b'LIBRARY unicode.obj\r\nEXPORTS\r\nutf8.count_codepoints\r\n')
+        for stem in ('math','main'):
+            shutil.copyfile(root/f'tests/stage2-desktop/ktcc-shared-{stem}.c', d/f'mod-{stem}.c')
+        host('-c -fPIC mod-math.c')
+        host('-shared -MD -o mod.k64 mod-math.o -L. -lunicode')
+        mod=(d/'mod.k64').read_bytes()
+        magic,size,nexp,rw,span,relocs,end,ndep,nimp=struct.unpack_from('<8s8I',mod)
+        assert (magic,size,nexp,ndep,nimp)==(b'K64LIB03',len(mod),2,1,1)
+        assert end<rw<size<span<=65536 and relocs and rw%4096==0
+        assert b'/LIB/unicode.K64\0' in mod[:end] and b'utf8.count_codepoints\0' in mod[:end]
+        assert b'./unicode.def' in (d/'mod.d').read_bytes()
+        definition=(d/'mod.def').read_bytes()
+        assert definition.splitlines()[-2:]==[b'advance',b'balance']
+        host('-Werror -Iinclude mod-main.c mod.def -o use.bin')
+        app_import=(d/'use.bin').read_bytes()
+        magic,header,start,flags,deps,count,end,unused=struct.unpack_from('<8sIIQIIII',app_import)
+        assert (magic,header,flags,deps,count,unused)==(b'K64APP01',40,3,1,3,0)
+        assert start==((end+15)&~15)+40 and end<=4096
+        for i in range(count):
+            slot,index,name=struct.unpack_from('<III',app_import,44+i*12)
+            assert index==0 and 44+12*count<=name<end and slot%8==0 and app_import[slot:slot+8]==bytes(8)
+        # Reject incompatible input and malformed metadata before publishing.
+        for bad in ('LIBRARY bad\nEXPORTS\na @256 NONAME\n', 'LIBRARY bad\nEXPORTS\nf=x\nf=y',
+                    'LIBRARY /lib/../x\nEXPORTS\nf', 'LIBRARY bad\nEXPORTS\nbad\0name'):
+            (d/'invalid.def').write_bytes(bad.encode())
+            result=subprocess.run([d/'host','mod-math.o -shared -o mod.k64 invalid.def unicode.def'],
+                                  cwd=d,capture_output=True)
+            assert result.returncode==1 and (d/'mod.k64').read_bytes()==mod and (d/'mod.def').read_bytes()==definition
+        print('PASS KTCC shared ELF64 input, K64 imports and module output protection')
+        assert host('-dumpversion').strip()==b'0.9.26'
+        expanded=host('-E -DBASE=40 expand.c')
+        assert b'detail.h' in expanded and b'keep this' not in expanded and b'(40 + 2)' in expanded
+        host('-E -P -C -DBASE=40 expand.c -o expand.i')
+        result=(d/'expand.i').read_bytes()
+        assert b'keep this' in result and b'#' not in result and b'(40 + 2)' in result
+        host('expand.i -o expand.bin')
+        verify('expand.bin')
+        host('-c -MD -DBASE=40 expand.c library.c')
+        assert 'library.c' in (d/'library.d').read_text()
+        deps=(d/'expand.d').read_text()
+        assert deps.startswith('expand.o:') and 'expand.c' in deps and 'detail.h' in deps
+        host('-MD -MF deps.mk "main source.c" library.o -o app.bin')
+        assert 'main\\ source.c' in (d/'deps.mk').read_text()
+        app_image=verify('app.bin')
+        def member(name,data):
+            header=f'{name:16}{0:<12}{0:<6}{0:<6}{"100644":8}{len(data):<10}`\n'.encode()
+            assert len(header)==60
+            return header+data+(b'\n' if len(data)%2 else b'')
+        magic=b'!<arch>\n'
+        payload=member('library.o/',(d/'library.o').read_bytes())
+        (d/'all.a').write_bytes(magic+payload)
+        host('main.o all.a -o all.bin')
+        verify('all.bin')
+        # A second copy of main must stay unreferenced. Use a GNU name
+        # table with odd size to exercise ar padding and ELF alignment.
+        longnames=member('//',b'long_library_name.o/\n')
+        names=b'calc\0answer\0main\0'
+        start=8+len(member('/',bytes(16)+names))+len(longnames)
+        index=struct.pack('>4I',3,start,start,start+len(payload))+names
+        archive=magic+member('/',index)+longnames+payload+member('main.o/',(d/'main.o').read_bytes())
+        (d/'libtest.a').write_bytes(archive)
+        host('main.o -Lmissing -L . -ltest -MD -o fromlib.bin')
+        verify('fromlib.bin')
+        assert './libtest.a' in (d/'fromlib.d').read_text()
+        for bad in (archive[:-1],archive[:72]+bytes(4)+archive[76:],
+                    magic+member('/',b'\xff'*4),magic+member('/',index[:-1])):
+            (d/'bad.a').write_bytes(bad)
+            result=subprocess.run([d/'host','main.o bad.a -o app.bin'],cwd=d,capture_output=True)
+            assert result.returncode==1 and b'invalid static archive' in result.stderr, result
+            assert (d/'app.bin').read_bytes()==app_image
+        for command in ('-L. -ltest main.o','main.o -lmissing','-c libtest.a',
+                        'main.o -L. -ltest -o LIBTEST.A'):
+            result=subprocess.run([d/'host',command],cwd=d,capture_output=True)
+            assert result.returncode==1 and b'error:' in result.stderr, result
+            assert (d/'libtest.a').read_bytes()==archive
+        for command in ('-E -o DETAIL.H expand.c','-MD -MF detail.h -c expand.c',
+                        '-MD -MF app.bin -o app.bin hello.c','-E -c hello.c',
+                        '-MF file.d hello.c','-E -o expand.i bad-input.c'):
+            result=subprocess.run([d/'host',command],cwd=d,capture_output=True)
+            assert result.returncode==1 and b'error:' in result.stderr, result
+            assert (d/'detail.h').read_text()=='#define VALUE (BASE + 2)\n'
+            assert (d/'app.bin').read_bytes()==app_image
+            assert b'keep this' in (d/'expand.i').read_bytes()
+        obj=(d/'main.o').read_bytes()
+        assert obj[:7]==b'\x7fELF\x02\x01\x01' and struct.unpack_from('<HH',obj,16)==(1,62)
+        assert b'__k64_start' not in obj and b'calc\0' in obj
+        shoff=struct.unpack_from('<Q',obj,40)[0]
+        sections=list(struct.iter_unpack('<IIQQQQIIQQ',obj[shoff:]))
+        rela=next(sh for sh in sections if sh[1]==4)
+        assert struct.unpack_from('<q',obj,rela[4]+16)[0]==-4
+        for kind in (10,11):
+            narrow=bytearray(obj)
+            struct.pack_into('<I',narrow,rela[4]+8,kind)
+            (d/'bad.o').write_bytes(narrow)
+            result=subprocess.run([d/'host','bad.o library.o -o app.bin'],cwd=d,capture_output=True)
+            assert result.returncode==1 and b'exceeds 32 bits' in result.stderr, result
+            assert (d/'app.bin').read_bytes()==app_image
+        for off,fmt,value in ((4,'B',1),(18,'H',3),(40,'Q',2**64-8),(62,'H',65535),
+                              (rela[4],'Q',2**64-1),(rela[4]+12,'I',0xffffffff),
+                              (shoff+64*sections.index(rela)+44,'I',0xffffffff)):
+            bad=bytearray(obj)
+            struct.pack_into('<'+fmt,bad,off,value)
+            (d/'bad.o').write_bytes(bad)
+            result=subprocess.run([d/'host','bad.o library.o -o app.bin'],cwd=d,capture_output=True)
+            assert result.returncode==1 and b'invalid ELF64 object' in result.stderr, result
+            assert (d/'app.bin').read_bytes()==app_image
+        for command in ('-c library.c hello.c -o app.bin','-c main.o -o app.bin',
+                        'main.o library.o library.o -o app.bin','main.o -o app.bin'):
+            result=subprocess.run([d/'host',command],cwd=d,capture_output=True)
+            assert result.returncode==1 and b'error:' in result.stderr, result
+            assert (d/'app.bin').read_bytes()==app_image
         for source in ('int main( {', 'int missing(void); int main(void){return missing();}',
-                       'char bad[0x1ef001]; int main(void){return bad[0];}'):
+                       'char bad[0x10000001]; int main(void){return bad[0];}'):
             (d/'bad.c').write_text(source)
             result = subprocess.run([d/'host','bad.c -o app.bin'],cwd=d,capture_output=True)
             assert result.returncode == 1 and b'error:' in result.stderr, result
@@ -399,7 +1074,7 @@ int sprintf(char *,const char *,...);
         result = subprocess.run([d/'host','hello.c -o ./HELLO.C'],cwd=d,capture_output=True)
         assert result.returncode == 1 and b'would replace' in result.stderr, result
     asm = compile_c(d/'main.c',args.clang,extra_flags=('-std=gnu11','-Dfile=kt_file','-Dload=kt_load','-Dstore=kt_store','-Dinc=kt_inc','-Dch=kt_ch','-fno-strict-aliasing','-fwrapv','-Wno-pointer-sign','-Wno-incompatible-pointer-types','-Wno-unused-function','-Wno-int-conversion','-Wno-format','-ferror-limit=0'))
-    out = fasm_source(asm,'ktcc','tool_bss',initialized_data=True)
+    out = fasm_source(asm,'ktcc','tool_bss',initialized_data=True,literal_chunk=64)
     if args.check:
         if (app/'core.inc').read_text()!=out:
             raise SystemExit('core.inc differs from generated output. Check the Clang version.')

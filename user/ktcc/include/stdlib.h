@@ -42,6 +42,7 @@ long double strtold(const char *,char **);
 double strtod(const char *,char **);
 float strtof(const char *,char **);
 double atof(const char *);
+void *alloca(size_t);
 void *malloc(size_t);
 void *realloc(void *,size_t);
 void free(void *);

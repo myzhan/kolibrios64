@@ -3,6 +3,8 @@
 #include <string.h>
 #include <stdarg.h>
 static char out[1536];
+extern double __floatundidf(unsigned long long);
+extern unsigned long long __fixunsdfdi(double);
 static int same(const char *expected,const char *fmt,...) {
     va_list ap;
     va_start(ap,fmt);
@@ -12,6 +14,15 @@ static int same(const char *expected,const char *fmt,...) {
 }
 #define CHECK(x) do { if(!(x)) { printf("format error %d\n%s\n",__LINE__,out); return 1; } } while(0)
 int main(void) {
+    CHECK(__floatundidf(0xc000000000000000ULL)==13835058055282163712.0);
+    CHECK(__fixunsdfdi(13835058055282163712.0)==0xc000000000000000ULL);
+    const int wide[]={0x4e2d,0x1f680,'!',0};
+    CHECK(same("a 0x1234 c","%C 0x%lx %lc",L'a',0x1234UL,L'c'));
+    CHECK(same("  \xe4\xb8\xad|\xe4\xb8\xad\xf0\x9f\x9a\x80  |\xc3\xa9", "%5.6ls|%-9.7S|%lc",wide,wide,0xe9));
+    CHECK(snprintf(out,sizeof(out),"%lc",0xd800)<0);
+    CHECK(snprintf(out,sizeof(out),"%C",0x110000)<0);
+    CHECK(snprintf(out,sizeof(out),"a%lcb",0)==3 && !memcmp(out,"a\0b",4));
+    CHECK(same("-9223372036854775808 ffffffffffffffff","%Ld %Lx",LONG_MIN,ULONG_MAX));
     CHECK(same("345.358980","%f",345.35898));
     CHECK(same("2 4 0.12 0.38 10.00","%.0f %.0f %.2f %.2f %.2f",2.5,3.5,0.125,0.375,9.999));
     CHECK(same("-0000.00|+1.250E+01|0.0012|2e+06","%08.2f|%+.3E|%g|%.1g",-0.0,12.5,0.0012,1999999.0));
