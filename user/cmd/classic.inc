@@ -222,8 +222,6 @@ classic_ls:
         call    write_z
         jmp     newline
 .directory:
-        mov     dword [list_column],0
-        mov     dword [list_stride],0
         jmp     cmd_ls.open
 
 classic_delete_file:

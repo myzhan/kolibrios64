@@ -822,6 +822,13 @@ case ${1:-} in
             "${CC:-cc}" -std=c11 -Wall -Wextra -Werror tests/stage2-desktop/file-navigation-host.c -o "$1/file-navigation-model" &&
                 "$1/file-navigation-model"
         ' _ "$art"
+        run_check shell-list bash -c '
+            linker=-Wl,--gc-sections
+            if [[ $(uname -s) == Darwin ]]; then linker=-Wl,-dead_strip; fi
+            "${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Werror -ffunction-sections -fdata-sections "$linker" \
+                tests/stage2-desktop/shell-list.c -o "$1/shell-list" &&
+                "$1/shell-list"
+        ' _ "$art"
         run_check kfm-batch-model bash -c '
             linker=-Wl,--gc-sections
             if [[ $(uname -s) == Darwin ]]; then linker=-Wl,-dead_strip; fi

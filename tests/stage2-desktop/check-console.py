@@ -43,6 +43,8 @@ def prepare(disk):
         manifest['/NAMES/Журнал.txt'] = str(sample)
         manifest['/COLUMNS/A.TXT'] = str(sample)
         manifest['/COLUMNS/BETA.TXT'] = str(sample)
+        for i in range(35):
+            manifest[f'/BATCH/ITEM{i:02}.TXT'] = str(sample)
         manifest['/RD/1/SHADOW.TXT'] = str(sample)
         scripts = {
             '/SETTINGS/.shell': b'#SHS\necho profile-start\nalias fromprofile=echo alias-from-profile\n',
@@ -361,7 +363,9 @@ def check(art, disk):
     terminal_text('quoted-lfn-open', 'long-path-contents')
     command('ls /columns')
     terminal_text('directory-columns','A.TXT     BETA.TXT')
-    print('PASS: UTF-8 long filenames, quoted paths, and single or multiple columns')
+    command('ls -1 /batch')
+    terminal_text('directory-third-batch', 'ITEM34.TXT')
+    print('PASS: UTF-8 long filenames, quoted paths, single or multiple columns and batched reads')
 
     command('clear')
     command('echo history-one')

@@ -38,8 +38,6 @@ file_info       rb 64
 data            rb UTF8_DIRENT_LONG_SIZE
 line            rb UTF8_DIRENT_LONG_SIZE
 decimal         rb 21
-list_stride     rd 1
-list_column     rd 1
 driver_details  rb DRIVER_RECORD_LIMIT*DRIVER_RECORD_SIZE
 ram_info        rq RAM_INFO_SIZE/8
 task_switches   rq 1

@@ -253,3 +253,5 @@ void shell_main(char *args, int classic)
 #include "script.c"
 
 #include "process.c"
+
+#include "list.c"
