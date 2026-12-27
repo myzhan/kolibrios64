@@ -207,8 +207,9 @@ by a source location such as `main.c:9`. Use `-g` on each C compilation
 and on the final link. Object files and partial links retain line labels.
 The text map contains relocated addresses. Static names have a source
 prefix, duplicate labels get numeric suffixes and reserved names use
-the `sym.` prefix. Functions take priority when the map reaches its
-2000-label or 128 KiB limit. The driver rejects `-g` with `-run`, `-E`
+the `sym.` prefix. KTCC and libtcc grow the label table as needed.
+Functions take priority when the map reaches 64 MiB. The command-line
+driver reports the number of omitted labels at that limit. The driver rejects `-g` with `-run`, `-E`
 or `-shared`. This format supplies symbols and line addresses to KolDbg.
 It does not implement DWARF type or local-variable inspection.
 

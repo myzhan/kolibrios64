@@ -33,7 +33,8 @@ int main(void) {
     return seen;
 }
 ''',
-    '/other/a.c': 'static int state=42;\nint other(void) { return state; }\n',
+    '/other/a.c': 'static int state=42;\nint other(void) { return state; }\n'
+                  + ''.join(f'int extra{i};\n' for i in range(6000)),
     '/ok.c': 'int main(void) { return 42; }\n',
     '/err.c': '#error expected\n',
     '/inc.c': '#include "inc.dbg"\nint main(void) { return ONE; }\n',
@@ -45,7 +46,7 @@ int main(void) {
     '/skip.dbg/keep': 'directory prevents symbol publication',
     '/skip.bin': 'previous executable',
     '/out.v1/keep': 'directory with dotted name',
-    '/many.c': ''.join(f'int symbol{i};\n' for i in range(2048)) + 'int main(void){return 1;}\n',
+    '/many.c': ''.join(f'int symbol{i};\n' for i in range(65540)) + 'int main(void){return 1;}\n',
 }
 
 # Each line is one compiler argument, including paths with spaces.
@@ -69,7 +70,7 @@ ERRORS = {
 
 
 def parse(data):
-    assert 0 < len(data) <= 128*1024 and data.endswith(b'\r\n')
+    assert 0 < len(data) <= 64*1024*1024 and data.endswith(b'\r\n')
     labels = {}
     for row in data[:-2].split(b'\r\n'):
         match = re.fullmatch(rb'0x([0-9A-F]{16}) ([_$.:a-zA-Z0-9]+)', row)
@@ -77,7 +78,6 @@ def parse(data):
         name = match[2].decode()
         assert name not in labels, name
         labels[name] = int(match[1], 16)
-    assert len(labels) <= 2000
     return labels
 
 
@@ -139,9 +139,13 @@ def check(work, bin_dir):
 
         compile_job('dot', 'TCC: /out.v1/a b.dbg')
         assert 'main' in parse(volume().read('/out.v1/a b.dbg'))
-        compile_job('many', 'TCC: KolDbg limit')
+        compile_job('many', 'TCC: /many.dbg')
         many = parse(volume().read('/many.dbg'))
-        assert len(many) == 2000 and 'main' in many
+        assert 'main' in many and len(many)>65540
+        addresses = {many[f'symbol{i}'] for i in range(65540)}
+        assert len(addresses)==65540 and min(addresses)>=0x100600000
+        assert max(addresses)<0x1007ef000
+        print('PASS all 65540 data labels, main and source line after index growth')
         for job, (_, message) in ERRORS.items():
             compile_job(job, message, 1)
         fs = volume()
@@ -162,6 +166,9 @@ def check(work, bin_dir):
         def log(text):
             ui.wait(text, lambda f: dbg['log'](f, text))
 
+        assert len(original.read('/probe.dbg'))>128*1024
+        command('? extra5999')
+        log(f"= {labels['extra5999']:016X}h")
         command('? value')
         log(f"= {labels['value']:016X}h")
         targets = ('main', 'helper', 'main.c:9')

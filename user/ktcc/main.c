@@ -99,16 +99,36 @@ fail:
 #include "object.c"
 #include "def.c"
 #include "module.c"
-/* KolDbg reads at most 128 KiB and stores 2048 symbols including its
- * builtins and register names. Keep labels short enough for a command. */
-enum { DBG_NAMES=2000, DBG_BYTES=128*1024, DBG_NAME=80, DBG_HASH=4096 };
+/* Keep the command token short enough for the debugger. The file
+ * limit includes full addresses and line endings, independent of how
+ * many labels fit. Entries and their hash slots grow together. */
+enum { DBG_BYTES=KT_OBJECT_LIMIT, DBG_NAME=80 };
 #define DBG_LINE ".k64.line."
 typedef struct {
     const char *path;
-    unsigned count,bytes,omitted;
-    unsigned short slots[DBG_HASH];
-    struct { char *name; unsigned symbol,line_unit; } row[DBG_NAMES];
+    unsigned count,bytes,omitted,capacity;
+    unsigned *slots;
+    struct { char *name; unsigned symbol,line_unit; } *row;
 } DebugMap;
+
+static unsigned debug_slot(DebugMap *m,const char *name) {
+    unsigned hash=2166136261u,mask=2*m->capacity-1;
+    for(const unsigned char *p=(const unsigned char *)name;*p;p++)
+        hash=(hash^*p)*16777619u;
+    unsigned slot=hash&mask;
+    while(m->slots[slot] && strcmp(m->row[m->slots[slot]-1].name,name))
+        slot=(slot+1)&mask;
+    return slot;
+}
+
+static void grow_debug_map(DebugMap *m) {
+    m->capacity=m->capacity?2*m->capacity:256;
+    m->row=tcc_realloc(m->row,m->capacity*sizeof(*m->row));
+    tcc_free(m->slots);
+    m->slots=tcc_mallocz(2*m->capacity*sizeof(*m->slots));
+    for(unsigned i=0;i<m->count;i++)
+        m->slots[debug_slot(m,m->row[i].name)]=i+1;
+}
 
 /* KolDbg expressions split tokens at spaces and arithmetic operators. */
 static void debug_name(char *dst,const char *p,unsigned cap) {
@@ -146,11 +166,10 @@ static void debug_add(DebugMap *m,const char *raw,unsigned index,unsigned line_u
     char name[DBG_NAME+1];
     debug_name(name,raw,DBG_NAME);
     if(!*name) return;
+    if(m->count==m->capacity) grow_debug_map(m);
     unsigned slot;
     for(unsigned suffix=2;;suffix++) {
-        slot=elf_hash((const unsigned char *)name)%DBG_HASH;
-        while(m->slots[slot] && strcmp(m->row[m->slots[slot]-1].name,name))
-            slot=(slot+1)%DBG_HASH;
+        slot=debug_slot(m,name);
         if(!m->slots[slot]) break;
         /* The function and first statement often share a line. Keep the
          * first stop per translation unit, and retain different units
@@ -160,7 +179,7 @@ static void debug_add(DebugMap *m,const char *raw,unsigned index,unsigned line_u
         sprintf(name+strlen(name),".%u",suffix);
     }
     unsigned length=21+strlen(name); /* 0x, 16 hex digits, space, CRLF */
-    if(m->count==DBG_NAMES || m->bytes+length>DBG_BYTES) { m->omitted++; return; }
+    if(m->bytes+length>DBG_BYTES) { m->omitted++; return; }
     m->bytes+=length;
     m->row[m->count].name=tcc_strdup(name);
     m->row[m->count].symbol=index;
@@ -204,6 +223,8 @@ static DebugMap *collect_debug(TCCState *s,const char *path) {
             debug_add(m,name,sym-tab,line?owner:0);
         }
     }
+    tcc_free(m->slots);
+    m->slots=NULL;
     return m;
 }
 
