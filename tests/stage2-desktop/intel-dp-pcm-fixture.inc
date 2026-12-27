@@ -475,6 +475,50 @@ fixture_dp_pcm:
         cmp     byte [r14+0x100],0
         jne     .bad
 
+        ; Duplicate left into the right slot without changing the stream,
+        ; amp or clocks. The due write must not consume the next sample.
+        mov     ebp,110
+        mov     ecx,1
+        call    hda_dp_control
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        call    fixture_dp_write
+        cmp     eax,4
+        jne     .bad
+        mov     byte [fixture_slots+1],0
+        add     qword [fixture_time],24
+        call    pcm_pending
+        cmp     eax,1
+        jne     .bad
+        inc     qword [fixture_time]
+        call    fixture_dp_write
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        cmp     dword [fixture_copies],7
+        jne     .bad
+        cmp     byte [r14+0x100],0
+        jne     .bad
+        cmp     qword [hda_owner],0
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     word [fixture_slots],0x1000
+        jne     .bad
+        call    fixture_dp_write
+        cmp     eax,4
+        jne     .bad
+        cmp     byte [r14+0x100],2
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        call    fixture_dp_original
+        jne     .bad
+
         ; Only the Intel codec, no analog CAD. Exhaust both failure paths.
         mov     ebp,41
         mov     byte [hda_dp_only],0
@@ -521,7 +565,7 @@ fixture_dp_pcm:
         call    fixture_dp_write
         cmp     eax,FS_EIO
         jne     .bad
-        cmp     dword [fixture_copies],6
+        cmp     dword [fixture_copies],8
         jne     .bad
 
         ; A fresh single-CAD sink can play. Suppressing audio presence
@@ -538,7 +582,7 @@ fixture_dp_pcm:
         call    fixture_dp_write
         cmp     eax,FS_EBUSY               ; right still muted, preserve first sample
         jne     .bad
-        cmp     dword [fixture_copies],6
+        cmp     dword [fixture_copies],8
         jne     .bad
         cmp     qword [hda_owner],0
         jne     .bad
@@ -575,7 +619,7 @@ fixture_dp_pcm:
         call    fixture_dp_write
         cmp     eax,FS_EIO
         jne     .bad
-        cmp     dword [fixture_copies],7
+        cmp     dword [fixture_copies],9
         jne     .bad
         cmp     dword [fixture_error],0
         jne     .bad

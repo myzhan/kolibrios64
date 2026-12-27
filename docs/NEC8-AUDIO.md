@@ -12,6 +12,16 @@
 
 ## 外接 DP 数字引脚
 
+### 立体声通道槽配置与失配恢复
+
+原先驱动在选择音源和设置通道数之前保存通道槽，配置时会跳过快照中已匹配的槽。若此间映射改变，或者播放中右槽改接左声道，即使流标签、通道数和放大器都正确，F7 仍可能显示立体声就绪。
+
+Linux v6.6 的 [hdmi_setup_audio_infoframe](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L719-L732) 在设置通道数后每次都配置映射。[标准映射函数](https://github.com/torvalds/linux/blob/v6.6/sound/hda/hdmi_chmap.c#L321-L367)按[立体声表项](https://github.com/torvalds/linux/blob/v6.6/sound/hda/hdmi_chmap.c#L86-L88)写入全部八个槽，[GET 只取高四位](https://github.com/torvalds/linux/blob/v6.6/sound/hda/hdmi_chmap.c#L173-L187)。命令号也与原版 KolibriOS 的 `../kolibrios/drivers/audio/intel_hda/CODEC_H.INC` 一致。
+
+[DP 路由](../kernel/drivers/audio/hda-dp-route.inc)每次连接都写入并回读八个槽。槽 0、1 分别选择流通道 0、1，槽 2–7 设为禁用值 `0xf`。快照仍用于回滚。开针后和每次到期的路由检查各增加八条 `GET_HDMI_CHAN_SLOT`，正常轮询不写槽，也不移动信息帧游标。定期检查是本驱动的恢复策略。超时、全 1 或映射错误沿用下述释放和退避流程。
+
+`check-intel-cfl.py` 的[路由模型](../tests/stage2-desktop/intel-dp-route-fixture.inc)在设置通道数时重置原已匹配的映射，另在开针后模拟右槽超时和末槽全 1，播放中逐槽注入失配并检查模拟镜像继续运行。[纯 DP 模型](../tests/stage2-desktop/intel-dp-pcm-fixture.inc)把右槽改接左声道，检查第 24 个节拍查询仍正常，第 25 个节拍的写入未复制样本、DMA 停止，退避后恢复左右映射和播放。尚未在 NEC8 上确认槽位会重置，也未测量新增命令的延迟。实机应在显示器休眠唤醒和重新插拔后用 F8 核对左右声道，并检查持续播放有无停顿。
+
 ### PCM 播放前清除残留的 IEC 编码类型
 
 Intel `8086:280b` 使用 Linux v6.6 的 [Haswell 系列处理路径](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L4322)。[hdmi_setup_stream](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L902-L920) 在绑定流之前为高码率非 PCM 音频（HBR）设置 IEC Coding Type（ICT）为 1，其他格式清零。原先本驱动只写数字转换器控制的第一字节，若第三字节留有 HBR 设置，转换器的编码类型就与本机的 48 kHz 立体声 PCM 不符。

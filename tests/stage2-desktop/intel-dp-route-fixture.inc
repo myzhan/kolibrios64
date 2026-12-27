@@ -59,7 +59,8 @@ fixture_dp_settle:
 
 ; Mode 1 loses the response after applying a command, 2 ignores the
 ; first write, 3 returns all ones, 4 ignores all writes, 5 drops HPD,
-; 6 reports an out-of-range device index, 7 loses Naud during attach.
+; 6 reports an out-of-range device index, 7 loses Naud during attach,
+; 8 resets the slot map after the snapshot.
 fixture_dp_control_verb:
         xor     r9d,r9d
         cmp     edx,[fixture_fail_verb]
@@ -83,6 +84,12 @@ fixture_dp_control_verb:
         mov     eax,3
         cmp     r9b,6
         je      .ok
+        cmp     r9b,8
+        jne     .clock
+        mov     rax,0x0010203040506070
+        mov     qword [fixture_slots],rax
+        jmp     .normal
+.clock:
         cmp     r9b,7
         jne     .hpd
         mov     rax,[cfl_regs]
@@ -331,17 +338,40 @@ fixture_dp_route_faults:
         mov     byte [fixture_dig3_sets],0
         mov     word [fixture_format],HDA_FORMAT
         mov     dword [fixture_bind_writes],0
+        ; Initially correct, then reset when changing the channel count.
+        ; The fixed route must program the map again before opening.
+        mov     rax,0xf0f0f0f0f0f01000
+        mov     qword [fixture_slots],rax
+        mov     dword [fixture_fail_verb],0x72d01
+        mov     word [fixture_fail_skip],0x0800
+        mov     byte [fixture_hits],0
         mov     ecx,1
         call    hda_dp_control
         call    fixture_dp_scan
         inc     dword [r14+0x70040]
         call    fixture_dp_poll
+        cmp     byte [fixture_hits],1
+        jne     .bad
+        mov     dword [fixture_fail_verb],0x73411
+        mov     word [fixture_fail_skip],0
+        mov     byte [fixture_hits],0
         add     qword [fixture_time],IRQ_TICK_HZ/4
         call    fixture_dp_poll
         cmp     byte [hda_dp_state],DP_ON
         jne     .bad
+        cmp     byte [fixture_hits],0       ; no periodic reprogramming
+        jne     .bad
+        mov     dword [fixture_fail_verb],0
+        mov     rax,0xf0f0f0f0f0f01000
+        cmp     qword [fixture_slots],rax
+        jne     .bad
         mov     ecx,2
         call    hda_dp_control
+        mov     rax,0xf0f0f0f0f0f01000
+        cmp     qword [fixture_slots],rax
+        jne     .bad
+        mov     rax,qword [fixture_original+fixture_slots-fixture_controls]
+        mov     qword [fixture_slots],rax
         cmp     dword [fixture_bind_writes],0
         jne     .bad
         cmp     byte [fixture_dig3_sets],0
@@ -439,6 +469,12 @@ fixture_dp_route_faults:
         db 0,2,DP_ON,2
         dd 0x73e81
         db 0,1,DP_ON,1
+        ; Skip snapshot and SET readback. Fail the post-open GET, then
+        ; count the successful rollback readback as the second hit.
+        dd 0xf3401
+        db 2,1,DP_NO_HDA,2
+        dd 0xf3407
+        db 2,3,DP_NO_HDA,2
         dd 0
 
 ; HPD, scanout, audio presence and clocks stay intact throughout. The
@@ -475,6 +511,17 @@ fixture_dp_live:
         je      .device
         cmp     al,0xfd
         je      .ict
+        cmp     al,fixture_slots-fixture_controls
+        jb      .control
+        ; Disconnect active slots or route the left channel to an unused one.
+        xor     edx,edx
+        cmp     al,fixture_slots-fixture_controls+2
+        jae     .slot
+        mov     dl,0xf0
+.slot:
+        mov     [fixture_controls+rax],dl
+        jmp     .check
+.control:
         xor     byte [fixture_controls+rax],1
         jmp     .check
 .ict:
@@ -561,4 +608,7 @@ fixture_dp_live:
         db fixture_ctl-fixture_controls,fixture_mux-fixture_controls
         db fixture_tag-fixture_controls,fixture_format-fixture_controls+1
         db fixture_channels-fixture_controls,fixture_digital-fixture_controls
+        repeat 8
+                db fixture_slots-fixture_controls+%-1
+        end repeat
         db 0xff,0xfe,0xfd,0

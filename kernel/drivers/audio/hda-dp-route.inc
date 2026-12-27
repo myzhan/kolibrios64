@@ -320,7 +320,17 @@ hda_dp_program:
 .next:
         inc     ebx
         movzx   esi,byte [hda_dp_pcm_values+rbx-DP_FORMAT]
+        ; As in hdmi_setup_audio_infoframe, program the entire slot map.
+        ; The snapshot predates source selection and channel count setup.
+        cmp     ebx,DP_SLOT
+        jb      .change
+        cmp     ebx,DP_DATA
+        jae     .change
+        call    hda_dp_write
+        jmp     .checked
+.change:
         call    hda_dp_change
+.checked:
         jc      .bad
         cmp     ebx,DP_ROUTE_FIELDS-1
         jb      .next
@@ -375,12 +385,19 @@ hda_dp_verify:
         jc      .bad
         cmp     eax,esi
         jne     .bad
-        inc     ebx
-        movzx   esi,byte [hda_dp_pcm_values+rbx-DP_FORMAT]
         cmp     ebx,DP_DIGITAL
-        jbe     .verify
+        jne     .next
         test    edx,DP_DIG3_ICT shl 16      ; same GET as the enable byte
         jnz     .bad
+.next:
+        ; Include both stereo channels and all six disabled slots.
+        ; Stop before DIP data, whose GET would move the cursor.
+        inc     ebx
+        cmp     ebx,DP_DATA
+        je      .amp
+        movzx   esi,byte [hda_dp_pcm_values+rbx-DP_FORMAT]
+        jmp     .verify
+.amp:
         ; A pin can lose one channel while the converter remains bound.
         ; Check after opening and on the same deadline as the stream.
         movzx   ebp,byte [hda_dp_amp_channels]
