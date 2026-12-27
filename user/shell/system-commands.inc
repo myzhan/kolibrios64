@@ -254,75 +254,6 @@ write_memory_row:
         dec     rdi
         jmp     write_system_line
 
-cmd_ps:
-        call    next_arg
-        mov     r12,rax
-        cmp     byte [rsi],0
-        jne     command_usage
-        call    process_snapshot
-        test    rax,rax
-        js      file_error
-        mov     r13d,eax
-        lea     r14,[process_details]
-        lea     rsi,[process_heading]
-        call    write_z
-.next:
-        test    r13d,r13d
-        jz      .done
-        test    r12,r12
-        jz      .row
-        mov     rdi,r12
-        lea     rsi,[r14+SYSTEM_PROCESS_NAME]
-        call    process_name_matches
-        jne     .advance
-        mov     rax,[r14+SYSTEM_PROCESS_PID]
-        mov     [last_pid],rax
-.row:
-        lea     rdi,[line]
-        mov     rax,[r14+SYSTEM_PROCESS_PID]
-        call    format_decimal
-        dec     rdi
-        mov     ecx,10
-        call    process_pad
-        lea     rsi,[r14+SYSTEM_PROCESS_NAME]
-        call    copy_string
-        dec     rdi
-        mov     ecx,44
-        call    process_pad
-        mov     rax,[r14+SYSTEM_PROCESS_PRIVATE_KIB]
-        call    format_decimal
-        dec     rdi
-        call    write_system_line
-.advance:
-        add     r14,SYSTEM_PROCESS_DETAILS_SIZE
-        dec     r13d
-        jmp     .next
-.done:
-        ret
-
-process_name_matches:
-        lodsb
-        mov     dl,[rdi]
-        inc     rdi
-        cmp     al,dl
-        jne     .fold
-        test    al,al
-        jnz     process_name_matches
-        ret
-.fold:
-        or      al,32
-        or      dl,32
-        cmp     al,'a'
-        jb      .mismatch
-        cmp     al,'z'
-        ja      .mismatch
-        cmp     al,dl
-        je      process_name_matches
-        ret
-.mismatch:
-        or      al,1
-        ret
-
 ; Pad to a byte column, keeping a separator for unusually long fields.
 process_pad:
         lea     rax,[line]
@@ -332,38 +263,6 @@ process_pad:
         cmovle  ecx,eax
         mov     al,' '
         rep stosb
-        ret
-
-cmd_sleep:
-        call    next_arg
-        test    rax,rax
-        jz      command_usage
-        cmp     byte [rsi],0
-        jne     command_usage
-        mov     rsi,rax
-        cmp     byte [rsi],0
-        je      command_usage
-        xor     ecx,ecx
-.digit:
-        lodsb
-        test    al,al
-        jz      .wait
-        movzx   eax,al
-        sub     eax,'0'
-        cmp     eax,9
-        ja      command_usage
-        imul    rcx,10
-        add     rcx,rax
-        cmp     rcx,0x7fffffff
-        ja      command_usage
-        jmp     .digit
-.wait:
-        mov     rsi,rcx
-        mov     edi,PROC_SLEEP
-        mov     eax,SYS_PROCESS
-        syscall
-        test    rax,rax
-        js      file_error
         ret
 
 append_two_digits:
@@ -413,7 +312,6 @@ memory_fields:
 .largest_alloc  db 'Largest allocation (bytes): ',0
 .switches       db 'Task switches: ',0
 memory_separator db ' / ',0
-process_heading  db 'PID       NAME                              RAM KiB',10,0
 driver_heading   db 'Name',29 dup ' ','Class',7 dup ' ','Instances',10,0
 driver_classes   dq .platform,.display,.input,.storage,.network,.audio,.usb,.serial
 .platform       db 'Platform',0

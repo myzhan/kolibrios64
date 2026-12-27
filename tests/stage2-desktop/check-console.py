@@ -388,6 +388,7 @@ def check(art, disk):
     terminal_text('process-heading','PID       NAME')
     wait_frame('process-details',lambda f:any(
         text_at(f,'SHELL.BIN',204+10*8,234+16*row) for row in range(17)))
+    terminal_text('process-stats','  CPU ')
     command('sleep 1')
     command('sleep -1')
     terminal_text('invalid-sleep','Invalid or missing arguments.')

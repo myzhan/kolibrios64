@@ -59,27 +59,27 @@ path_device:
         push rbx
         push rax
         mov rbx, rdi
-        lea rsi, [shell_L_str_13]
+        lea rsi, [shell_L_str_19]
         call path_name
         mov cl, 1
         test eax, eax
         jne shell_LBB2_19
-        lea rsi, [shell_L_str_14]
+        lea rsi, [shell_L_str_20]
         mov rdi, rbx
         call path_prefix
         test rax, rax
         jne shell_LBB2_5
-        lea rsi, [shell_L_str_15]
+        lea rsi, [shell_L_str_21]
         mov rdi, rbx
         call path_prefix
         test rax, rax
         jne shell_LBB2_5
-        lea rsi, [shell_L_str_16]
+        lea rsi, [shell_L_str_22]
         mov rdi, rbx
         call path_prefix
         test rax, rax
         jne shell_LBB2_5
-        lea rsi, [shell_L_str_17]
+        lea rsi, [shell_L_str_23]
         mov rdi, rbx
         call path_prefix
         test rax, rax
@@ -97,32 +97,32 @@ shell_LBB2_5:
         or cl, dl
         jmp shell_LBB2_19
 shell_LBB2_8:
-        lea rsi, [shell_L_str_18]
+        lea rsi, [shell_L_str_24]
         mov rdi, rbx
         call path_prefix
         test rax, rax
         jne shell_LBB2_14
-        lea rsi, [shell_L_str_19]
+        lea rsi, [shell_L_str_25]
         mov rdi, rbx
         call path_prefix
         test rax, rax
         jne shell_LBB2_14
-        lea rsi, [shell_L_str_20]
+        lea rsi, [shell_L_str_26]
         mov rdi, rbx
         call path_prefix
         test rax, rax
         jne shell_LBB2_14
-        lea rsi, [shell_L_str_21]
+        lea rsi, [shell_L_str_27]
         mov rdi, rbx
         call path_prefix
         test rax, rax
         jne shell_LBB2_14
-        lea rsi, [shell_L_str_22]
+        lea rsi, [shell_L_str_28]
         mov rdi, rbx
         call path_prefix
         test rax, rax
         jne shell_LBB2_14
-        lea rsi, [shell_L_str_23]
+        lea rsi, [shell_L_str_29]
         mov rdi, rbx
         call path_prefix
         test rax, rax
@@ -1051,7 +1051,7 @@ shell_LBB17_45:
         je shell_LBB17_45
 shell_LBB17_47:
         mov byte[rax + rdx], 0
-        lea rdi, [shell_L_str_24]
+        lea rdi, [shell_L_str_30]
         call print
         jmp shell_LBB17_13
 shell_LBB17_51:
@@ -1344,7 +1344,7 @@ shell_LBB19_4:
         mov eax, dword[active_scripts]
         cmp eax, 6
         jb shell_LBB19_22
-        lea rdi, [shell_L_str_26]
+        lea rdi, [shell_L_str_32]
         jmp shell_LBB19_21
 shell_LBB19_1:
         xor r14d, r14d
@@ -1395,7 +1395,7 @@ shell_LBB19_15:
         je shell_LBB19_4
         cmp eax, 13
         je shell_LBB19_4
-        lea rdi, [shell_L_str_25]
+        lea rdi, [shell_L_str_31]
         jmp shell_LBB19_21
 shell_LBB19_22:
         inc eax
@@ -1451,7 +1451,7 @@ shell_LBB19_29:
         jmp shell_LBB19_30
 shell_LBB19_37:
         dec dword[active_scripts]
-        lea rdi, [shell_L_str_27]
+        lea rdi, [shell_L_str_33]
 shell_LBB19_21:
         call print
 shell_LBB19_30:
@@ -1470,14 +1470,616 @@ shell_LBB19_32:
         pop r15
         pop rbp
         ret
+shell_proc_background:
+        push rbp
+        mov rbp, rsp
+        call shell_proc_spawn
+        test rax, rax
+        js shell_LBB20_1
+        mov qword[proc_last_pid], rax
+        lea rdi, [shell_L_str_13]
+        mov rsi, rax
+        pop rbp
+        jmp proc_message
+shell_LBB20_1:
+        pop rbp
+        jmp shell_error
+proc_message:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        mov rbx, rsi
+        call print
+        mov rdi, rbx
+        call proc_decimal
+        lea rdi, [shell_L_str_6]
+        add rsp, 8
+        pop rbx
+        pop rbp
+        jmp print
+shell_proc_kill:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        call shell_argument
+        test rax, rax
+        je shell_LBB22_7
+        cmp byte[rdx], 0
+        je shell_LBB22_2
+shell_LBB22_7:
+        add rsp, 8
+        pop rbx
+        pop rbp
+        jmp shell_usage
+shell_LBB22_2:
+        mov rbx, rax
+        lea rsi, [shell_L_str_14]
+        mov rdi, rax
+        call equal
+        test eax, eax
+        je shell_LBB22_3
+        xor edi, edi
+        add rsp, 8
+        pop rbx
+        pop rbp
+        jmp proc_terminate_matches
+shell_LBB22_3:
+        push -1
+        pop rsi
+        lea rdx, [rbp - 16]
+        mov rdi, rbx
+        call proc_number
+        test eax, eax
+        je shell_LBB22_7
+        mov rdi, qword[rbp - 16]
+        test rdi, rdi
+        je shell_LBB22_7
+        call shell_proc_terminate
+        add rsp, 8
+        test rax, rax
+        js shell_LBB22_9
+        pop rbx
+        pop rbp
+        ret
+shell_LBB22_9:
+        pop rbx
+        pop rbp
+        jmp shell_error
+proc_terminate_matches:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 24
+        mov rbx, rdi
+        lea rdi, [proc_rows]
+        lea rsi, [rbp - 64]
+        call proc_snapshot
+        test eax, eax
+        js shell_LBB23_1
+        mov r15d, eax
+        xor r14d, r14d
+        test rbx, rbx
+        je shell_LBB23_4
+        xor eax, eax
+        jmp shell_LBB23_5
+shell_LBB23_1:
+        call shell_error
+        jmp shell_LBB23_10
+shell_LBB23_4:
+        call shell_proc_self
+shell_LBB23_5:
+        mov qword[rbp - 48], rax
+        mov r13d, r15d
+        lea r15, [proc_rows+8]
+shell_LBB23_6:
+        sub r13, 1
+        jb shell_LBB23_7
+        mov r12, qword[r15 - 8]
+        test rbx, rbx
+        je shell_LBB23_13
+        mov rdi, rbx
+        mov rsi, r15
+        call proc_matches
+        test eax, eax
+        jne shell_LBB23_14
+        jmp shell_LBB23_18
+shell_LBB23_13:
+        cmp r12, qword[rbp - 48]
+        je shell_LBB23_18
+shell_LBB23_14:
+        mov rdi, r12
+        call shell_proc_terminate
+        push 1
+        pop rcx
+        mov r14d, ecx
+        test rbx, rbx
+        je shell_LBB23_18
+        lea rdi, [shell_L_str_34]
+        test rax, rax
+        js shell_LBB23_17
+        lea rdi, [shell_L_str_35]
+shell_LBB23_17:
+        mov rsi, r12
+        call proc_message
+        push 1
+        pop rax
+        mov r14d, eax
+shell_LBB23_18:
+        add r15, 64
+        jmp shell_LBB23_6
+shell_LBB23_7:
+        test rbx, rbx
+        je shell_LBB23_10
+        test r14d, r14d
+        jne shell_LBB23_10
+        lea rdi, [shell_L_str_36]
+        call print
+shell_LBB23_10:
+        add rsp, 24
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+proc_number:
+        xor eax, eax
+        test rdi, rdi
+        je shell_LBB24_10
+        mov r9b, byte[rdi]
+        test r9b, r9b
+        je shell_LBB24_10
+        push rbp
+        mov rbp, rsp
+        mov rcx, rdx
+        push 10
+        pop r8
+        mov rax, rsi
+        xor edx, edx
+        div r8
+        mov rsi, rax
+        xor eax, eax
+        inc rdi
+        xor r8d, r8d
+shell_LBB24_3:
+        movsx r9d, r9b
+        add r9d, -48
+        cmp r9d, 9
+        ja shell_LBB24_9
+        cmp r8, rsi
+        ja shell_LBB24_9
+        mov r9d, r9d
+        jne shell_LBB24_7
+        cmp rdx, r9
+        jb shell_LBB24_9
+shell_LBB24_7:
+        imul r8, r8, 10
+        add r8, r9
+        mov r9b, byte[rdi]
+        inc rdi
+        test r9b, r9b
+        jne shell_LBB24_3
+        mov qword[rcx], r8
+        push 1
+        pop rax
+shell_LBB24_9:
+        pop rbp
+shell_LBB24_10:
+        ret
+shell_proc_pkill:
+        push rbp
+        mov rbp, rsp
+        call shell_argument
+        test rax, rax
+        je shell_LBB25_3
+        cmp byte[rax], 0
+        je shell_LBB25_3
+        cmp byte[rdx], 0
+        je shell_LBB25_4
+shell_LBB25_3:
+        pop rbp
+        jmp shell_usage
+shell_LBB25_4:
+        mov rdi, rax
+        pop rbp
+        jmp proc_terminate_matches
+shell_proc_waitfor:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r12
+        push rbx
+        sub rsp, 32
+        mov rbx, qword[proc_last_pid]
+        mov qword[rbp - 40], rbx
+        cmp byte[rdi], 0
+        je shell_LBB26_4
+        call shell_argument
+        cmp byte[rdx], 0
+        jne shell_LBB26_17
+        push -1
+        pop rsi
+        lea rdx, [rbp - 40]
+        mov rdi, rax
+        call proc_number
+        test eax, eax
+        je shell_LBB26_17
+        mov rbx, qword[rbp - 40]
+shell_LBB26_4:
+        test rbx, rbx
+        je shell_LBB26_17
+        call shell_proc_self
+        cmp rbx, rax
+        jne shell_LBB26_6
+        add rsp, 32
+        pop rbx
+        pop r12
+        pop r14
+        pop r15
+        pop rbp
+        jmp shell_error
+shell_LBB26_17:
+        add rsp, 32
+        pop rbx
+        pop r12
+        pop r14
+        pop r15
+        pop rbp
+        jmp shell_usage
+shell_LBB26_6:
+        lea rdi, [shell_L_str_15]
+        mov rsi, rbx
+        call proc_message
+        lea r14, [proc_rows]
+        lea r15, [rbp - 56]
+        push 10
+        pop r12
+shell_LBB26_7:
+        mov rdi, r14
+        mov rsi, r15
+        call proc_snapshot
+        test eax, eax
+        js shell_LBB26_14
+        mov ecx, eax
+        mov rax, r14
+        mov rdx, rcx
+shell_LBB26_9:
+        sub rdx, 1
+        jb shell_LBB26_15
+        cmp qword[rax], rbx
+        je shell_LBB26_12
+        add rax, 64
+        mov rcx, rdx
+        jmp shell_LBB26_9
+shell_LBB26_12:
+        test ecx, ecx
+        je shell_LBB26_15
+        mov rdi, r12
+        call shell_proc_pause
+        test rax, rax
+        jns shell_LBB26_7
+shell_LBB26_14:
+        call shell_error
+        jmp shell_LBB26_16
+shell_LBB26_15:
+        mov rdi, rbx
+        call shell_proc_reap
+shell_LBB26_16:
+        add rsp, 32
+        pop rbx
+        pop r12
+        pop r14
+        pop r15
+        pop rbp
+        ret
+proc_snapshot:
+        push rbp
+        mov rbp, rsp
+        mov rdx, rsi
+        mov esi, 704
+        call shell_proc_snapshot
+        cmp rax, 12
+        push -1
+        pop rcx
+        cmovae eax, ecx
+        pop rbp
+        ret
+shell_proc_sleep:
+        push rbp
+        mov rbp, rsp
+        sub rsp, 16
+        call shell_argument
+        cmp byte[rdx], 0
+        je shell_LBB28_1
+shell_LBB28_4:
+        add rsp, 16
+        pop rbp
+        jmp shell_usage
+shell_LBB28_1:
+        lea rdx, [rbp - 8]
+        mov esi, 2147483647
+        mov rdi, rax
+        call proc_number
+        test eax, eax
+        je shell_LBB28_4
+        mov rdi, qword[rbp - 8]
+        call shell_proc_pause
+        add rsp, 16
+        test rax, rax
+        js shell_LBB28_5
+        pop rbp
+        ret
+shell_LBB28_5:
+        pop rbp
+        jmp shell_error
+shell_proc_ps:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 72
+        mov r14, rdi
+        call shell_argument
+        cmp byte[rdx], 0
+        jne shell_LBB29_30
+        mov r13, rax
+        cmp byte[r14], 0
+        je shell_LBB29_3
+        test r13, r13
+        jne shell_LBB29_3
+shell_LBB29_30:
+        add rsp, 72
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        jmp shell_usage
+shell_LBB29_3:
+        test r13, r13
+        je shell_LBB29_4
+        lea rdi, [proc_before]
+        lea rsi, [rbp - 112]
+        call proc_snapshot
+        test eax, eax
+        js shell_LBB29_28
+        mov r15d, eax
+        push 10
+        pop rdi
+        call shell_proc_pause
+        test rax, rax
+        jns shell_LBB29_7
+        jmp shell_LBB29_28
+shell_LBB29_4:
+        xor r15d, r15d
+shell_LBB29_7:
+        lea rdi, [proc_rows]
+        lea rsi, [rbp - 96]
+        call proc_snapshot
+        test eax, eax
+        js shell_LBB29_28
+        mov r12d, eax
+        test r13, r13
+        je shell_LBB29_9
+        mov rax, qword[rbp - 88]
+        cmp rax, qword[rbp - 104]
+        jne shell_LBB29_9
+        mov rcx, qword[rbp - 96]
+        sub rcx, qword[rbp - 112]
+        jbe shell_LBB29_9
+        imul rcx, rax
+        mov qword[rbp - 48], rcx
+        jmp shell_LBB29_13
+shell_LBB29_28:
+        call shell_error
+shell_LBB29_29:
+        add rsp, 72
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+shell_LBB29_9:
+        xor eax, eax
+        mov qword[rbp - 48], rax
+shell_LBB29_13:
+        lea rdi, [shell_L_str_16]
+        call print
+        mov eax, r15d
+        mov ecx, r12d
+        mov qword[rbp - 72], rcx
+        mov r12, rax
+        shl r12, 6
+        add r12, 64
+        xor ebx, ebx
+        lea r15, [proc_rows]
+        mov qword[rbp - 64], r13
+        mov qword[rbp - 56], r12
+shell_LBB29_14:
+        cmp rbx, qword[rbp - 72]
+        je shell_LBB29_29
+        mov qword[rbp - 80], rbx
+        shl rbx, 6
+        test r13, r13
+        je shell_LBB29_17
+        lea rsi, [rbx + r15]
+        add rsi, 8
+        mov rdi, r13
+        call proc_matches
+        test eax, eax
+        je shell_LBB29_27
+shell_LBB29_17:
+        lea r14, [r15 + rbx]
+        mov rdi, qword[r14]
+        call proc_decimal
+        mov r12d, eax
+        mov edi, eax
+        push 10
+        pop rsi
+        call proc_pad
+        lea r13, [rbx + r15]
+        add r13, 8
+        mov rdi, r13
+        call print
+        lea r15d, [r12 + 1]
+        cmp r12d, 10
+        mov r12, qword[rbp - 56]
+        push 10
+        pop rax
+        cmovb r15d, eax
+        mov rdi, r13
+        call length
+        add r15d, eax
+        mov edi, r15d
+        lea r15, [proc_rows]
+        push 44
+        pop rsi
+        call proc_pad
+        mov rdi, qword[r13 + 40]
+        mov r13, qword[rbp - 64]
+        call proc_decimal
+        lea rdi, [shell_L_str_6]
+        call print
+        test r13, r13
+        je shell_LBB29_27
+        mov rax, qword[r14]
+        mov qword[proc_last_pid], rax
+        lea rdi, [shell_L_str_17]
+        call print
+        mov rsi, qword[rbp - 48]
+        test rsi, rsi
+        je shell_LBB29_19
+        xor ecx, ecx
+        lea rdi, [proc_before]
+shell_LBB29_21:
+        lea rax, [rcx + 64]
+        cmp r12, rax
+        je shell_LBB29_19
+        mov rdx, qword[rcx + rdi]
+        mov rcx, rax
+        cmp rdx, qword[r14]
+        jne shell_LBB29_21
+        mov rcx, qword[rbx + r15 + 56]
+        sub rcx, qword[rax + rdi - 8]
+        jae shell_LBB29_24
+shell_LBB29_19:
+        xor eax, eax
+shell_LBB29_26:
+        add rbx, r15
+        add rbx, 48
+        mov edi, eax
+        call proc_decimal
+        lea rdi, [shell_L_str_18]
+        call print
+        mov rdi, qword[rbx]
+        shl rdi, 10
+        call proc_decimal
+        lea rdi, [shell_L_str_6]
+        call print
+shell_LBB29_27:
+        mov rbx, qword[rbp - 80]
+        inc rbx
+        jmp shell_LBB29_14
+shell_LBB29_24:
+        push 100
+        pop rax
+        cmp rcx, rsi
+        jae shell_LBB29_26
+        imul rax, rcx, 100
+        xor edx, edx
+        div rsi
+        jmp shell_LBB29_26
+proc_matches:
+        push rbp
+        mov rbp, rsp
+        xor ecx, ecx
+        xor eax, eax
+shell_LBB30_1:
+        mov r8b, byte[rdi + rcx]
+        mov dl, byte[rsi + rcx]
+        test r8b, r8b
+        je shell_LBB30_6
+        cmp r8b, dl
+        je shell_LBB30_5
+        or r8b, 32
+        lea r9d, [r8 - 97]
+        cmp r9b, 25
+        ja shell_LBB30_7
+        or dl, 32
+        cmp r8b, dl
+        jne shell_LBB30_7
+shell_LBB30_5:
+        inc rcx
+        jmp shell_LBB30_1
+shell_LBB30_6:
+        xor eax, eax
+        test dl, dl
+        sete al
+shell_LBB30_7:
+        pop rbp
+        ret
+proc_decimal:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        sub rsp, 24
+        mov rcx, rdi
+        lea rdi, [rbp - 12]
+        xor esi, esi
+        push 10
+        pop r8
+shell_LBB31_1:
+        mov rax, rcx
+        xor edx, edx
+        div r8
+        or dl, 48
+        mov byte[rbp + rsi - 13], dl
+        dec rsi
+        cmp rcx, 9
+        mov rcx, rax
+        ja shell_LBB31_1
+        mov ebx, esi
+        neg ebx
+        add rdi, rsi
+        mov esi, ebx
+        call shell_write
+        mov eax, ebx
+        add rsp, 24
+        pop rbx
+        pop rbp
+        ret
+proc_pad:
+        push rbp
+        mov rbp, rsp
+        sub esi, edi
+        push 1
+        pop rax
+        cmovbe esi, eax
+        lea rdi, [proc_pad.spaces]
+        pop rbp
+        jmp shell_write
 path_prefix:
         push rbp
         mov rbp, rsp
         mov rax, rdi
-shell_LBB20_1:
+shell_LBB33_1:
         mov cl, byte[rsi]
         test cl, cl
-        je shell_LBB20_4
+        je shell_LBB33_4
         movzx edx, byte[rax]
         inc rax
         lea edi, [rdx - 65]
@@ -1488,9 +2090,9 @@ shell_LBB20_1:
         cmovae edi, edx
         inc rsi
         cmp dil, cl
-        je shell_LBB20_1
+        je shell_LBB33_1
         xor eax, eax
-shell_LBB20_4:
+shell_LBB33_4:
         pop rbp
         ret
 script_byte:
@@ -1501,31 +2103,31 @@ script_byte:
         mov rbx, rdi
         mov eax, dword[rdi + 8]
         cmp eax, dword[rdi + 12]
-        jne shell_LBB21_7
+        jne shell_LBB34_7
         mov rdi, qword[rbx]
         lea rsi, [rbx + 16]
         mov edx, 512
         call shell_read_file
         test rax, rax
-        je shell_LBB21_4
+        je shell_LBB34_4
         cmp rax, 512
-        jbe shell_LBB21_6
+        jbe shell_LBB34_6
         push -2
-        jmp shell_LBB21_5
-shell_LBB21_4:
+        jmp shell_LBB34_5
+shell_LBB34_4:
         push -1
-shell_LBB21_5:
+shell_LBB34_5:
         pop rax
-        jmp shell_LBB21_8
-shell_LBB21_6:
+        jmp shell_LBB34_8
+shell_LBB34_6:
         mov dword[rbx + 12], eax
         xor eax, eax
-shell_LBB21_7:
+shell_LBB34_7:
         lea ecx, [rax + 1]
         mov dword[rbx + 8], ecx
         mov eax, eax
         movzx eax, byte[rbx + rax + 16]
-shell_LBB21_8:
+shell_LBB34_8:
         add rsp, 8
         pop rbx
         pop rbp
@@ -1557,35 +2159,56 @@ shell_L_str_11:
 shell_L_str_12:
         db 48,58,0
 shell_L_str_13:
-        db 114,100,0
+        db 83,116,97,114,116,101,100,32,80,73,68,58,32,0
 shell_L_str_14:
-        db 118,100,0
+        db 97,108,108,0
 shell_L_str_15:
-        db 99,100,0
+        db 87,97,105,116,105,110,103,32,102,111,114,32,80,73,68,58,32,0
 shell_L_str_16:
-        db 115,114,0
+        db 80,73,68,32,32,32,32,32,32,32,78,65,77,69,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,82,65,77,32,75,105,66,10,0
 shell_L_str_17:
-        db 116,109,112,0
+        db 32,32,67,80,85,32,0
 shell_L_str_18:
-        db 104,100,0
+        db 37,32,82,65,77,32,0
 shell_L_str_19:
-        db 115,100,0
+        db 114,100,0
 shell_L_str_20:
-        db 117,115,98,104,100,0
+        db 118,100,0
 shell_L_str_21:
-        db 110,118,109,101,0
+        db 99,100,0
 shell_L_str_22:
-        db 118,98,108,107,0
+        db 115,114,0
 shell_L_str_23:
-        db 109,109,99,0
+        db 116,109,112,0
 shell_L_str_24:
-        db 8,0
+        db 104,100,0
 shell_L_str_25:
-        db 73,110,118,97,108,105,100,32,35,83,72,83,32,104,101,97,100,101,114,46,10,0
+        db 115,100,0
 shell_L_str_26:
-        db 83,104,101,108,108,32,115,99,114,105,112,116,32,110,101,115,116,105,110,103,32,108,105,109,105,116,32,114,101,97,99,104,101,100,46,10,0
+        db 117,115,98,104,100,0
 shell_L_str_27:
+        db 110,118,109,101,0
+shell_L_str_28:
+        db 118,98,108,107,0
+shell_L_str_29:
+        db 109,109,99,0
+shell_L_str_30:
+        db 8,0
+shell_L_str_31:
+        db 73,110,118,97,108,105,100,32,35,83,72,83,32,104,101,97,100,101,114,46,10,0
+shell_L_str_32:
+        db 83,104,101,108,108,32,115,99,114,105,112,116,32,110,101,115,116,105,110,103,32,108,105,109,105,116,32,114,101,97,99,104,101,100,46,10,0
+shell_L_str_33:
         db 67,97,110,110,111,116,32,114,101,97,100,32,115,99,114,105,112,116,32,108,105,110,101,46,32,67,104,101,99,107,32,105,116,115,32,108,101,110,103,116,104,32,97,110,100,32,85,84,70,45,56,32,101,110,99,111,100,105,110,103,46,10,0
+shell_L_str_34:
+        db 67,97,110,110,111,116,32,116,101,114,109,105,110,97,116,101,32,80,73,68,58,32,0
+shell_L_str_35:
+        db 84,101,114,109,105,110,97,116,105,111,110,32,114,101,113,117,101,115,116,101,100,32,102,111,114,32,80,73,68,58,32,0
+shell_L_str_36:
+        db 78,111,32,109,97,116,99,104,105,110,103,32,112,114,111,99,101,115,115,46,10,0
+        align 16
+proc_pad.spaces:
+        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,0
 virtual at (shell_common_end + 16) and -16
         align 4
 shortcut_count:
@@ -1599,6 +2222,15 @@ saved_line:
         align 4
 stored:
         rb 4
+        align 8
+proc_last_pid:
+        rb 8
+        align 16
+proc_rows:
+        rb 704
+        align 16
+proc_before:
+        rb 704
         align 4
 active_scripts:
         dd 0
