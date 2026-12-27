@@ -5,7 +5,7 @@
 typedef unsigned long Cell;
 static_assert(sizeof(Cell)==8,"meForth needs 64-bit cells");
 enum { Stack=1024, Calls=256, MaxLoops=128, MaxWords=768, MaxCode=16384,
-       Memory=131072, Radix=8, Pad=16, WordBuf=1040, DataStart=1304,
+       Memory=131072, Radix=8, Pad=16, WordBuf=1040, StateAddr=1296, DataStart=1304,
        FileLimit=65536, Sources=6, MaxName=47 };
 enum Operation {
     Dup,Drop,Swap,Over,Rot,MinusRot,Tuck,Nip,TwoDup,TwoSwap,TwoDrop,TwoOver,
@@ -19,12 +19,14 @@ enum Operation {
     Base,Decimal,Hex,Binary,TrueFlag,FalseFlag,Blank,CellSize,Cells,CellPlus,
     Here,Allot,Comma,CComma,Align,Aligned,Fetch,Store,CStore,CFetch,PlusStore,
     TwoFetch,TwoStore,Move,Fill,Erase,Count,Word,PadAddr,Chars,CharPlus,
-    Constant,Variable,Create,Value,To,Tick,BracketTick,Execute,Char,BracketChar,
+    Constant,Variable,Create,Value,To,Tick,BracketTick,Execute,FetchExecute,Char,BracketChar,
+    Find,SFind,State,CheckCompile,CompileXt,LitComma,DLitComma,SLitComma,CLitComma,
     Str,Counted,Print,Include,Included,Evaluate,Recurse,Definition,Noname,Finish,
     Condition,Otherwise,Then,Begin,Again,Until,While,Repeat,Do,QDo,Loop,PlusLoop,
-    Leave,Index,OuterIndex,Unloop,Exit,Does,Immediate,Literal,CompileOff,CompileOn,
+    Leave,Index,OuterIndex,Unloop,Exit,Does,Immediate,Literal,TwoLiteral,SLiteral,CLiteral,
+    Postpone,BracketCompile,CompileOff,CompileOn,
     // Private instructions.
-    Number,Colon,Body,Assignment,Jump,JumpZero,EnterLoop,EnterQ,Step,StepBy,BreakLoop,Dispatch
+    Number,Colon,Body,Assignment,Jump,JumpZero,EnterLoop,EnterQ,Step,StepBy,BreakLoop,Dispatch,CompileLater
 };
 struct Builtin { char name[16]; int op,need; };
 static const Builtin builtins[]={
@@ -58,7 +60,10 @@ static const Builtin builtins[]={
     {"ERASE",Erase,2},{"COUNT",Count,1},{"WORD",Word,1},{"PAD",PadAddr,0},
     {"CONSTANT",Constant,1},{"VARIABLE",Variable,0},{"CREATE",Create,0},
     {"VALUE",Value,1},{"TO",To,0},{"'",Tick,0},{"[']",BracketTick,0},
-    {"EXECUTE",Execute,1},{"CHAR",Char,0},{"[CHAR]",BracketChar,0},
+    {"EXECUTE",Execute,1},{"@EXECUTE",FetchExecute,1},{"CHAR",Char,0},{"[CHAR]",BracketChar,0},
+    {"FIND",Find,1},{"SFIND",SFind,2},{"STATE",State,0},{"?COMP",CheckCompile,0},
+    {"COMPILE,",CompileXt,1},{"LIT,",LitComma,1},{"DLIT,",DLitComma,2},
+    {"SLIT,",SLitComma,2},{"CLIT,",CLitComma,1},
     {"S\"",Str,0},{"C\"",Counted,0},{"$\"",Counted,0},{".\"",Print,0},
     {"INCLUDE",Include,0},{"INCLUDED",Included,2},{"EVALUATE",Evaluate,2},
     {"RECURSE",Recurse,0},{":",Definition,0},{":NONAME",Noname,0},{";",Finish,0},
@@ -67,7 +72,8 @@ static const Builtin builtins[]={
     {"DO",Do,0},{"?DO",QDo,0},{"LOOP",Loop,0},{"+LOOP",PlusLoop,0},
     {"LEAVE",Leave,0},{"I",Index,0},{"J",OuterIndex,0},{"UNLOOP",Unloop,0},
     {"EXIT",Exit,0},{"DOES>",Does,0},{"IMMEDIATE",Immediate,0},
-    {"LITERAL",Literal,0},{"[",CompileOff,0},{"]",CompileOn,0}
+    {"LITERAL",Literal,0},{"2LITERAL",TwoLiteral,0},{"SLITERAL",SLiteral,0},{"CLITERAL",CLiteral,0},
+    {"POSTPONE",Postpone,0},{"[COMPILE]",BracketCompile,0},{"[",CompileOff,0},{"]",CompileOn,0}
 };
 struct Entry { char name[MaxName+1]; int op,need,tail; bool immediate; Cell arg; };
 struct Instruction { int op; Cell arg; };
@@ -83,7 +89,7 @@ static Mark marks[MaxLoops];
 static byte memory[Memory];
 static int sp,rp,lp,cp,mp,here,words,used,building,savedHere,savedUsed;
 static int inputDepth,comments,budget,outputLeft,workingDir;
-static bool bracket,quit;
+static bool quit;
 static const char *problem,*input;
 static char token[MaxName+1];
 static char sourceFiles[Sources][FileLimit+1],pathname[4096];
@@ -172,14 +178,25 @@ static bool nextToken() {
     }
     return false;
 }
-static int lookup() {
+static int lookupName(const char *s,Cell n) {
+    if (!n || n>MaxName) return 0;
     for (int i=words;i;i--) {
         if (i==building) continue;
         int k=0;
-        while (token[k] && upper(token[k])==dictionary[i].name[k]) k++;
-        if (token[k]==dictionary[i].name[k]) return i;
+        while (k<(int)n && dictionary[i].name[k] && upper(s[k])==dictionary[i].name[k]) k++;
+        if (k==(int)n && !dictionary[i].name[k]) return i;
     }
     return 0;
+}
+static int lookup() {
+    int n=0;
+    while (token[n]) n++;
+    return lookupName(token,n);
+}
+static bool compilerImmediate(int op) {
+    return op==BracketChar || op==BracketTick || op==To || (op>=Str && op<=Print) ||
+           op==Recurse || op==Finish || (op>=Condition && op<=Leave) || op==Exit ||
+           op==Does || (op>=Literal && op<=CompileOff);
 }
 static int add(const char *name,int op,int need,Cell arg) {
     if (words+1==MaxWords) {fail("dictionary full");return 0;}
@@ -194,8 +211,45 @@ static void emitOp(int op,Cell arg) {
     if (used==MaxCode) {fail("code space full");return;}
     code[used++]={op,arg};
 }
+static bool compiling() {return building && fetch(StateAddr);}
 static void literal(Cell n) {
-    if (building && !bracket) emitOp(Number,n);else push(n);
+    if (compiling()) emitOp(Number,n);else push(n);
+}
+static bool validToken(Cell xt) {
+    if (!xt || xt>(Cell)words || xt==(Cell)building) {fail("invalid token");return false;}
+    return true;
+}
+static void compileToken(Cell xt) {
+    if (!building) fail("no definition");
+    else if (validToken(xt)) emitOp(Dispatch,xt);
+}
+static void copyData(Cell src,Cell dst,Cell n) {
+    for (int i=0;i<(int)n;i++) {
+        int k=dst>src ? (int)n-1-i : i;memory[dst+k]=memory[src+k];
+    }
+}
+// LIT, and friends emit even between [ and ]. Their immediate counterparts
+// leave the stack alone in interpretation state, as in spf_immed_lit.f.
+static void compileLiteral(int op) {
+    if (!building) {fail("no definition");return;}
+    bool pair=op==DLitComma || op==SLitComma;
+    if (sp<(pair?2:1)) {fail("stack underflow");return;}
+    Cell top=pop();
+    if (op==LitComma || op==DLitComma) {
+        if (pair) emitOp(Number,pop());
+        emitOp(Number,top);
+        return;
+    }
+    Cell addr=pair?pop():top;
+    if (!pair && !valid(addr,1)) return;
+    Cell size=pair?top:memory[addr]+1;
+    if (!valid(addr,size)) return;
+    int dst=allot(size+1);
+    if (problem) return;
+    copyData(addr,dst,size);
+    memory[dst+size]=0;
+    emitOp(Number,dst);
+    if (pair) emitOp(Number,size);
 }
 static void evaluate(const char *s);
 static void includeSource(const char *path,bool optional);
@@ -345,15 +399,34 @@ static void primitive(int op) {
         case TwoStore: a=pop();if (valid(a,16)) {store(a,pop());store(a+8,pop());}break;
         case Move:
             n=pop();b=pop();a=pop();
-            if (valid(a,n) && valid(b,n)) for (int i=0;i<(int)n;i++) {
-                int k=b>a ? (int)n-1-i : i;memory[b+k]=memory[a+k];
-            }
+            if (valid(a,n) && valid(b,n)) copyData(a,b,n);
             break;
         case Fill: case Erase:
             b=op==Fill?pop():0;n=pop();a=pop();
             if (valid(a,n)) for (int i=0;i<(int)n;i++) memory[a+i]=(byte)b;
             break;
         case Count: a=pop();if (valid(a,1)) {push(a+1);push(memory[a]);}break;
+        case Find: case SFind: {
+            // On failure SFIND retains both string cells, FIND retains its
+            // counted-string address. Do not overwrite the parser's token.
+            a=data[sp-(op==Find?1:2)];
+            if (op==Find) {
+                if (!valid(a,1)) break;
+                n=memory[a++];
+            } else n=data[sp-1];
+            if (!valid(a,n)) break;
+            int xt=lookupName((const char*)memory+a,n);
+            if (!xt) push(0);
+            else {
+                sp-=op==Find?1:2;
+                push(xt);push(dictionary[xt].immediate?1:-1);
+            }
+            break;
+        }
+        case State: push(StateAddr);break;
+        case CheckCompile: if (!compiling()) fail("compile-only word");break;
+        case CompileXt: compileToken(pop());break;
+        case LitComma: case DLitComma: case SLitComma: case CLitComma: compileLiteral(op);break;
         case PadAddr: push(Pad);break;
         case Word: {
             char sep=(char)pop();int i=0;
@@ -392,6 +465,7 @@ static void primitive(int op) {
 
 // The Forth return stack is separate from interpreter continuations and
 // DO indices. Nested INCLUDED/EVALUATE cannot return into their caller.
+static void compilerWord(int op);
 static void run(int id) {
     int pc=-1,base=cp,oldLoops=lp,created=0;
     while (!problem && !quit) {
@@ -404,7 +478,7 @@ static void run(int id) {
         int op=inst.op;
         Cell a=inst.arg;
         if (op==Dispatch) {
-            if (!a || a>(Cell)words || a==(Cell)building) {fail("invalid token");break;}
+            if (!validToken(a)) break;
             Entry *e=dictionary+a;
             if (sp<e->need) {fail("stack underflow");break;}
             op=e->op;
@@ -417,16 +491,18 @@ static void run(int id) {
                 calls[cp++]={pc,lp};
                 pc=op==Body?e->tail:(int)e->arg;
             } else if (op==Number || (op==Value && !e->need)) push(e->arg);
-            else if (op==Execute) {
+            else if (op==Execute || op==FetchExecute) {
                 Cell xt=pop();
-                if (!xt || xt>(Cell)words) fail("invalid token");else id=(int)xt;
-            } else if ((op>=BracketChar && op<=Print) || (op>=Recurse && op<=Leave) || op>=Exit || op==To || op==BracketTick)
-                fail("compile-only word");
+                if (op==FetchExecute) xt=fetch(xt);
+                if (validToken(xt)) id=(int)xt;
+            } else if (compilerImmediate(op) || op==Definition || op==Noname ||
+                       op==Immediate || op==CompileOn) compilerWord(op);
             else {
                 primitive(op);
                 if (op==Create) created=words;
             }
-        } else if (op==Number) push(a);
+        } else if (op==CompileLater) compileToken(a);
+        else if (op==Number) push(a);
         else if (op==Assignment) {
             if (!sp) fail("stack underflow");
             else dictionary[a].arg=pop();
@@ -473,15 +549,14 @@ static void resolveLeaves(int pos) {
     }
 }
 static void control(int op) {
-    if (!building || bracket) {fail("compile-only word");return;}
+    if (!compiling()) {fail("compile-only word");return;}
     int kind=mp ? marks[mp-1].kind : -1;
     if (op==Finish && !mp) {
         emitOp(Exit,0);
         if (problem) return;
         if (!dictionary[building].name[0]) push(building);
-        building=0;
+        building=0;store(StateAddr,0);
     } else if (op==Recurse) emitOp(Dispatch,building);
-    else if (op==Literal) emitOp(Number,pop());
     else if (op==Exit || op==Does) emitOp(op,0);
     else if (op==Condition) {mark(op,used);emitOp(JumpZero,0);}
     else if (op==Otherwise && kind==Condition) {
@@ -525,7 +600,7 @@ static void quoted(int op) {
     while (*input && *input!='"') input++;
     if (!*input) {fail("missing quote");return;}
     int n=(int)(input-begin);input++;
-    if (op==Print && (!building || bracket)) {say(begin,n);return;}
+    if (op==Print && !compiling()) {say(begin,n);return;}
     if (op==Counted && n>255) {fail("string too long");return;}
     int a=allot(op==Counted?256:n+1);
     if (problem) return;
@@ -542,6 +617,49 @@ static void quoted(int op) {
     }
 }
 
+// Compiler words are executable tokens too. A macro can invoke IF, a
+// quoted string parser or another macro while its caller is being built.
+static void compilerWord(int op) {
+    if (op==Definition || op==Noname) {
+        if (building) {fail("nested definition");return;}
+        if (op==Definition) requireName();
+        if (problem) return;
+        savedHere=here;savedUsed=used;
+        building=add(op==Definition ? token : "",Colon,0,used);
+        if (building) store(StateAddr,-1);
+    } else if (op==Immediate) {
+        if (building || words<=(int)(sizeof builtins/sizeof *builtins)) fail("no definition");
+        else dictionary[words].immediate=true;
+    } else if (op==CompileOff || op==CompileOn) {
+        if (!building) fail("no definition");
+        else store(StateAddr,op==CompileOff?0:-1);
+    } else if (op==Postpone || op==BracketCompile) {
+        if (!compiling()) {fail("compile-only word");return;}
+        requireName();
+        if (problem) return;
+        int xt=lookup();
+        if (!xt) {fail("unknown word");return;}
+        // spf_immed_transl.f: POSTPONE emits xt COMPILE, for ordinary
+        // words. For immediate words and [COMPILE] it calls xt directly.
+        emitOp(op==Postpone && !dictionary[xt].immediate?CompileLater:Dispatch,xt);
+    } else if (op==BracketTick || op==BracketChar || op==To) {
+        requireName();
+        if (problem) return;
+        int target=lookup();
+        if (op==BracketChar) literal((byte)token[0]);
+        else if (!target) fail("unknown word");
+        else if (op==BracketTick) literal(target);
+        else if (dictionary[target].op!=Value || dictionary[target].need) fail("not a value");
+        else if (compiling()) emitOp(Assignment,target);
+        else if (sp) dictionary[target].arg=pop();
+        else fail("stack underflow");
+    } else if (op==Str || op==Counted || op==Print) quoted(op);
+    else if (op>=Literal && op<=CLiteral) {
+        if (compiling()) compileLiteral(op==Literal?LitComma:op==TwoLiteral?DLitComma:
+                                       op==SLiteral?SLitComma:CLitComma);
+    } else control(op);
+}
+
 static void evaluate(const char *s) {
     const char *outer=input;
     input=s;
@@ -555,34 +673,10 @@ static void evaluate(const char *s) {
             continue;
         }
         Entry *e=dictionary+id;
-        int op=e->op;
-        if (op==Definition || op==Noname) {
-            if (building) {fail("nested definition");break;}
-            if (op==Definition) requireName();
-            if (problem) break;
-            savedHere=here;savedUsed=used;
-            building=add(op==Definition ? token : "",Colon,0,used);
-        } else if (op==Immediate) {
-            if (building || words<=(int)(sizeof builtins/sizeof *builtins)) fail("no definition");
-            else dictionary[words].immediate=true;
-        } else if (op==CompileOff || op==CompileOn) {
-            if (!building) fail("no definition");else bracket=op==CompileOff;
-        } else if (op==BracketTick || op==BracketChar || op==To) {
-            requireName();
-            if (problem) break;
-            int target=lookup();
-            if (op==BracketChar) literal((byte)token[0]);
-            else if (!target) fail("unknown word");
-            else if (op==BracketTick) literal(target);
-            else if (dictionary[target].op!=Value || dictionary[target].need) fail("not a value");
-            else if (building && !bracket) emitOp(Assignment,target);
-            else if (sp) dictionary[target].arg=pop();
-            else fail("stack underflow");
-        } else if (op==Str || op==Counted || op==Print) quoted(op);
-        else if (op==Recurse || op==Finish || (op>=Condition && op<=Leave) ||
-                 op==Exit || op==Does || op==Literal) control(op);
-        else if (building && !bracket && !e->immediate) emitOp(Dispatch,id);
-        else run(id);
+        if (compiling() && !e->immediate) {
+            if (e->op==Definition || e->op==Noname) fail("nested definition");
+            else emitOp(Dispatch,id);
+        } else run(id);
     }
     input=outer;
 }
@@ -615,11 +709,14 @@ static void resetBudget() {budget=1000000;outputLeft=65536;}
 static void recover() {
     if (building) {words=building-1;used=savedUsed;here=savedHere;}
     sp=rp=cp=lp=mp=building=comments=0;
-    bracket=false;problem=0;
+    store(StateAddr,0);problem=0;
 }
 static void initForth() {
     here=DataStart;store(Radix,10);
-    for (const Builtin &b:builtins) add(b.name,b.op,b.need,0);
+    for (const Builtin &b:builtins) {
+        int id=add(b.name,b.op,b.need,0);
+        dictionary[id].immediate=compilerImmediate(b.op);
+    }
     resetBudget();
 }
 

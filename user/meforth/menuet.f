@@ -16,4 +16,3 @@ VARIABLE reg_struc
 : sys_print ( color addr len x y -- ) K-PRINT ;
 : sys_button ( color id x y width height -- ) K-BUTTON ;
 : sys_wnd ( background -- ) reg_struc @ 3 CELLS + DUP @ SWAP CELL+ @ K-WND ;
-: @EXECUTE @ EXECUTE ;

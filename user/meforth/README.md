@@ -14,6 +14,20 @@ sum .
 
 三次输出依次为 144、3628800 和 42。启动时加载原版 `/SYS/AUTOLOAD.F`，随后修正其中相对路径会重复拼接的问题。`pwd` 显示脚本目录，`cd work` 让 `INCLUDE more.f` 从该目录下的 `work/` 读取文件。
 
+## 自定义编译词
+
+下面的 `unless` 在定义 `test` 时把 `0= IF` 编入当前定义。两次调用分别输出 42 和 17。
+
+```forth
+: unless POSTPONE 0= [COMPILE] IF ; IMMEDIATE
+: test unless 42 ELSE 17 THEN ;
+0 test . 1 test .
+```
+
+`POSTPONE` 对普通词延后编译，对立即词延后执行。`[COMPILE]` 直接编入指定词的调用。`COMPILE,` 接受执行令牌，`@EXECUTE` 从数据地址取出令牌并调用。`FIND` 接受计数字符串，`SFIND` 接受地址和长度。找到时返回令牌及标志，立即词为 1，普通词为 -1。未找到时保留输入并追加 0。
+
+`STATE @` 在编译时为真，`?COMP` 可要求调用方处于编译状态。`LITERAL`、`2LITERAL`、`SLITERAL`、`CLITERAL` 分别编入一个单元、两个单元、地址加长度的字符串、计数字符串。字符串会复制到数据区。`LIT,`、`DLIT,`、`SLIT,`、`CLIT,` 在定义内的 `[ ... ]` 中也能直接写入这些字面量。
+
 ## 图形与声音示例
 
 从桌面启动 meForth 后输入以下两行。
