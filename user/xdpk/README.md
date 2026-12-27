@@ -1,0 +1,260 @@
+# XD Pascal on KolibriOS64
+
+Use Run to compile a Pascal source file and then launch the result. For a console
+program use TERM so its output stays visible.
+
+```text
+xdpk /kolibrios/develop/xdpascal/projects2025/hello.pas -o /hello.kex
+term --exec /hello.kex
+xdpk /kolibrios/develop/xdpascal/projects2025/mouse_test.pas -g -o /mouse.kex
+/mouse.kex
+```
+
+With no `-o`, XDPK replaces the source suffix with `.kex`. The output is a
+native x86-64 K64APP01 program. Use `-g` for a sibling `.dbg` map with
+KolDbg symbols and Pascal source line labels. XDPK follows calls and routine
+addresses from the main program and global initializers. Use `-nosmart` to
+keep unreferenced Pascal routines. A syntax error leaves the previous program
+and map in place.
+
+## Implementation
+
+The [examples](examples) are byte-for-byte copies of all 18 programs from
+`programs/develop/XDPascal/xdpk/projects2025` in the 32-bit source tree.
+The [2026 examples](projects2026) preserve all 11 additional programs from
+`projects2026`. Run `xdpk /kolibrios/develop/xdpascal/projects2026/xdrush.pas -o /rush.kex`
+and then `/rush.kex`. The frontend recognizes the two specific original
+i386 keyboard and speaker wrappers by their signatures and complete byte
+sequences. It emits calls to [native bindings](kolibri.h).
+Their [license](LICENSE.md) is installed beside the compiler.
+[frontend.c](frontend.c) implements a subset of their Pascal dialect and
+lowers it to C in memory. The embedded [TinyCC backend](../ktcc/README.md)
+generates native code and links the runtime. Each source file can be up to
+1 MiB.
+
+* The [System routines](runtime.h) handle command line arguments, NUL-terminated
+  strings, formatted output, console editing and numeric operations.
+  Strings hold up to 255 bytes. [File operations](files.h) include binary I/O and
+  formatted text input and output. The System calls CreateFile, ReadFile,
+  WriteFile and GetFileAttributes expose the original status codes.
+  KolibriOS adds directory enumeration and current directory operations.
+* Fixed arrays preserve each dimension's lower bound. Open-array arguments
+  start at zero and pass a separate length, including when forwarded to another
+  routine. Invalid constant subscripts on fixed arrays fail at compile time.
+  Out-of-range runtime subscripts terminate the program with status 201.
+* The [KolibriOS bindings](kolibri.h) support the drawing, events, buttons
+  and mouse operations used by Just_Window and Mouse_Test. The desktop
+  supplies its own frame style and caption dragging behavior.
+* For a source unit, XDPK searches beside the importing file, then its
+  `units/` directory, then `/KOLIBRIOS/DEVELOP/XDPASCAL/UNITS/`. It checks
+  interface visibility and import cycles and runs unit initialization code.
+  [SysUtils.pas](units/SysUtils.pas) comes from the original tree.
+* Nested routines can access enclosing variables and open arrays while
+  the parent is active. The compiler also handles pointers, default
+  arguments, sets, packed variant records and multiple `with` targets.
+* [CRT](crt.h) uses TERM for color, key input, cursor movement and line
+  clearing. [LibINI](libini.h) and [Network](network.h) use the installed
+  `/LIB/LIBINI.K64` and `/LIB/NETWORK.K64` modules. The resolver supports
+  IPv4 and asynchronous DNS requests with cancellation.
+* Record and array methods receive the original object by reference. Each
+  interface stores a pointer to the object and a set of checked method
+  pointers. Keep the object alive for as long as the interface is used.
+* [OpenDlg and ColorDlg](dialog.h) use `/LIB/PROC_LIB.K64` for file,
+  directory and RGB selection. The native pickers control their own size.
+  The Pascal keyboard API filters release events so closing a picker does
+  not immediately reopen it.
+* [LibImg](libimg.h) uses the KTCC image routines and native converters.
+  GIF87a and GIF89a use `/LIB/CNV_GIF.K64`. Frames retain delays in
+  hundredths of a second. Transparent rectangles and disposal actions
+  operate on the logical canvas. A frame with over 256 colors uses BGR24.
+  PNM supports PBM, PGM and PPM, including ASCII and binary files.
+  Samples up to 65535 are scaled to eight bits. The default encoder uses
+  binary P4–P6. Pass an eight-byte Encode_PNM record with Mode 1 for ASCII.
+  Run Draw_Scaled_PNG_Image with `background.png` in the working directory.
+  The program opens `./Background.png` and scales the indexed PNG to 200×150.
+* [TinyGL](tinygl.h) loads `/LIB/TINYGL.K64`. Pyramid_TinyGL uses a color
+  buffer and a depth buffer sized to the window's client area.
+
+## Running the ray tracer
+
+```text
+xdpk /kolibrios/develop/xdpascal/projects2025/raytracer.pas -o /ray.kex
+term --exec /ray.kex
+```
+
+Enter a positive number of rays per pixel. Start with 1 under emulation.
+The example overwrites `scene.ppm` in the current directory with a 640×480
+binary PPM. It prints the elapsed time and waits for Enter.
+
+## Building the original i386 compiler in the guest
+
+Run these commands from the desktop. Place the new compiler beside the
+installed `units/` directory so it finds [System.pas](units/System.pas).
+
+```text
+xdpk /kolibrios/develop/xdpascal/projects2025/compiler/xdpk.pas -o /kolibrios/develop/xdpascal/cross.kex
+term --exec /kolibrios/develop/xdpascal/cross.kex /kolibrios/develop/xdpascal/projects2025/hello.pas
+```
+
+XDPK builds the six [compiler sources](examples/Compiler) into a native
+x86-64 `cross.kex`. Common and Parser specify i386 target widths and
+Parser guards the outermost stack frame. The other four files match
+upstream. The resulting compiler emits a 32-bit `MENUET01` file next to
+`hello.pas`, replacing any previous `hello.kex` there. The test inspects
+the output header and data. Running this file requires a 32-bit system.
+
+Callbacks that outlive their enclosing routine, IPv6 and parts of the
+system and graphics APIs remain open.
+LibImg has partial format support. TinyGL supports one active context.
+Quadric orientation and texture coordinates are per object.
+
+To build the native frontend from C inside the guest, follow the
+[KTCC instructions](../ktcc/README.md#rebuilding-the-compilers-inside-kolibrios64).
+This produces a separate x86-64 compiler from the Pascal i386 compiler above.
+
+## Self-hosting XD Pascal on x86-64
+
+The [Pascal sources](native) include the scanner, parser, x86-64 code
+generator and K64APP01 linker. The installed X64.KEX compiles Pascal
+directly to machine code. Use TERM to see its diagnostics. An optional
+second operand specifies the output file.
+
+```text
+term --exec /kolibrios/develop/xdpascal/native/x64.kex /kolibrios/develop/xdpascal/projects2025/hello.pas /hello.kex
+term --exec /hello.kex
+term --exec /kolibrios/develop/xdpascal/native/x64.kex /kolibrios/develop/xdpascal/native/xdpk.pas /next.kex
+```
+
+Keep a copy of the native `UNITS` directory beside each new compiler.
+It contains the [native units](native/units), SysUtils.pas and the 2 KiB
+[startup template](amd64/runtime.asm). The compiler searches the input
+directory first for Pascal units. The linker reads the template
+from the compiler's own units directory. A new executable contains its
+own startup code. Console programs can run without the compiler files.
+
+The native backend uses 64-bit pointers and eight-byte stack slots,
+32-bit Integer values and one-byte Boolean values. R14 holds the code
+base and R15 addresses a private allocation for initialized and zeroed
+data. `Inc` and `Dec` accept signed steps and scale pointer steps by
+the referenced element size. The scanner accepts `(* ... *)` comments.
+
+### Native units and library calls
+
+Run these examples from the desktop, one command at a time.
+
+```text
+term --exec /kolibrios/develop/xdpascal/native/x64.kex /kolibrios/develop/xdpascal/projects2026/xdrush.pas /rush.kex
+/rush.kex
+term --exec /kolibrios/develop/xdpascal/native/x64.kex /kolibrios/develop/spedump/spedump.pas /dump.kex
+term --exec /dump.kex /sample.spe
+```
+
+Supply a stripped PE file for the last command. SPEDump accepts files up
+to 63 MiB. Both compilers can build the same [Pascal source](../spedump/SPEDump.pas).
+
+* System provides 64-bit file offsets and byte counts per transfer. Its
+  `K64Call` zero-extends 32-bit arguments. Use `K64Invoke` and `TK64Regs`
+  for pointers, signed 64-bit arguments or multiple return registers.
+* [CRT](native/units/CRT.pas) uses TERM's keyboard queue, cursor position
+  and colors. Buffered input is shared with System.Read.
+* [KolibriOS](native/units/KolibriOS.pas) manages window placement, drawing,
+  timed waits, mouse presses, scan codes and native library lookup.
+* [Libs](native/units/Libs.pas) supplies allocation, resizing, release and
+  import callbacks. The loader resolves names such as `network.obj` to
+  `/LIB/network.K64` and replaces import names with 64-bit addresses.
+* [LibINI](native/units/LibINI.pas) preserves the supplied path in nested
+  enumeration callbacks. Missing `/SYS/SETTINGS/` files fall back to
+  `/SETTINGS/`. [Network](native/units/Network.pas) uses the IPv4 resolver.
+  Keep a pending DNS request at the same address until completion or abort.
+* [LibImg](native/units/LibImg.pas) calls 12 exports from `/LIB/LIBIMG.K64`.
+  Its [C implementation](img/bridge.c) shares the XDPK and KTCC image
+  routines. It reads GIF, PNG, BMP, PNM and JPEG and writes PNG, BMP and PNM.
+* [OpenDlg](native/units/OpenDlg.pas) and [ColorDlg](native/units/ColorDlg.pas)
+  share [ProcLib](native/units/ProcLib.pas) for synchronous redraw callbacks.
+  The system picker controls its own placement, size and executable path.
+* [TinyGL](native/units/TinyGL.pas) loads `/LIB/TINYGL.K64` at runtime.
+  It uses the existing C renderer, one current context and a padded
+  framebuffer. Some Double arguments are converted to Single at the
+  module boundary. All 11 original 2026 examples run through this unit.
+  In XDRUSH only the exact two known byte arrays and matching signatures
+  select native speaker and keyboard routines.
+
+For x86-64 modules, `cdecl` and `stdcall` select the SysV AMD64 ABI.
+Scalar and pointer arguments use six general registers and eight XMM
+registers, then stack slots. The caller aligns the stack to 16 bytes.
+Aggregate parameters require `var` or `const`. Use a `var` output
+parameter for an aggregate result. Synchronous callbacks into global
+Pascal procedures save the caller's R12 through R15 and reload the
+Pascal context from private process memory. The linker checks the
+startup ABI tag before writing output. Nested procedures with captured
+variables and arbitrary 32-bit machine code remain unsupported as native
+callbacks.
+
+### Native Pascal arrays
+
+A fixed array retains its declared bounds. Passing it as an open array
+rebases the first element to zero. Each Pascal open parameter occupies
+two eight-byte slots, one for the address and one for the element count.
+The count travels with the address through nested and indirect calls.
+`Length` returns the count, `High` the last index and `SizeOf` the byte
+size. A string still uses its NUL terminator for `Length`. An explicit
+array of Char uses the declared count, even when it contains zero bytes.
+
+A `var` argument writes through to the caller. A value argument receives a
+private copy, released on return or `Exit`. A subscript outside a fixed or
+open Pascal array terminates the program with status 201. Pointer indexing
+has no bounds metadata. For a `cdecl` or `stdcall` module, pass an array by
+reference with a separate length argument to match the native C signature.
+
+To regenerate the seed, [the bootstrap script](../../tools/xdpk_native.py)
+uses the existing XDPK frontend and Clang to run the Pascal compiler on
+the build host. That compiler generates the native image. The script
+writes [x64.asm](amd64/x64.asm) and checks that fasm2 reconstructs the
+image exactly. Edit the Pascal sources and runtime, then regenerate with
+`tools/gen-ktcc.py`. The guest test rebuilds the compiler twice from
+Pascal alone and compares both executables with the installed seed.
+
+## Build and test
+
+The regular fasm2 build uses the checked-in generated code shared by TCC,
+C-- and XDPK. After changes to the compiler or its embedded headers,
+regenerate the code from the repository root with the 32-bit checkout
+available at `../kolibrios`.
+
+```sh
+python3 -B tools/gen-ktcc.py
+python3 -B tools/gen-ktcc.py --check
+python3 -B user/xdpk/img/build.py
+python3 -B user/xdpk/img/build.py --check
+./build_fasm2.sh
+python3 -B tests/stage2-desktop/check-xdpk.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-arrays.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-files.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-gui.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-pascal.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-cross.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-native.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-native-abi.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-native-crt.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-files.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-gui.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-arrays.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-methods.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-units.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-libimg.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-dialogs.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-tinygl.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-2026.py --native --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-2026.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-crt.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-units.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-methods.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-dialogs.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-libimg.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-tinygl.py --bin-dir build/fasm2
+```
+
+For a standalone host build, run
+`python3 -B tools/gen-ktcc.py --host-only /tmp/k64cc`, then
+`/tmp/k64cc --xdpk user/xdpk/examples/hello.pas -o /tmp/hello.kex`.
+The resulting executable runs in KolibriOS64.
