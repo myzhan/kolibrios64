@@ -3223,6 +3223,9 @@ python3 -B tests/stage2-desktop/check-kpck-exec.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-archives.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-sizes.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-sections.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-libmaker.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ar-xindex.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objcopy-coff.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-sections.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-liboptions.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
@@ -3231,8 +3234,11 @@ python3 -B tests/stage2-desktop/check-ar-coff.py --bin-dir build/fasm2
 
 - [归档链接](../tests/stage2-desktop/check-ktcc-archives.py)调用 Clang 交叉编译带调试和展开信息的 x86-64 ELF 文件。检查 GOT、可合并字符串、递归提取、整库链接、部分链接和运行结果。固定样本包含 64 位 GNU 目录和两种字节序的 BSD 目录。大端测试覆盖 32 位、64 位、有序和无序目录，另有一个首个长度在两种字节序下均可落入文件范围的样本。设置 `LLVM_AR` 或安装可发现的 llvm-ar 后还会生成 GNU、BSD 和 Darwin 三组普通目录。
 - [符号大小](../tests/stage2-desktop/check-ktcc-sizes.py)把 fasm2 生成的两个 ELF64 引用改为 SIZE32 和 SIZE64，检查部分链接保留带符号加数、程序和模块运行结果、32 位下溢和上溢，以及缺少大小的动态导入拒绝。
-- [大节表链接](../tests/stage2-desktop/check-ktcc-sections.py)使用 400 组 Clang COMDAT 及同一低字节的不同组号。客机读入 65,279 个节，写出同样达到普通节号上限的独立文件，再次链接并逐字节核对。超限时保留已有的可写目标文件。
-- [大节表改写](../tests/stage2-desktop/check-objcopy-sections.py)验证 objcopy 和 strip 在 ELF64 上限附近新增、删除和重排节，检查符号、重定位和组成员映射。用 KTCC 链接并执行结果，再处理大小不同的归档成员。
+- [大节表链接](../tests/stage2-desktop/check-ktcc-sections.py)覆盖 400 组 Clang COMDAT、65,279 个普通节和跨过普通编号上限的首个输出。测试用 64 MiB 临时盘存放多份大对象。Clang 另生成实际节号超过 65,535 的 ELF64，KTCC 和 libtcc 先后部分链接，核对输出字节、重定位和执行结果。非法节表和符号索引不得破坏旧文件。
+- [tiny_libmaker](../tests/stage2-desktop/check-ktcc-libmaker.py)分别在宿主和客机编译原 C 工具，比较超过 4 MiB 的归档、符号索引及错误输入后的文件内容。再核对前 15 字节相同的两个长文件名、填充字节与最终链接。
+- [ar 扩展编号](../tests/stage2-desktop/check-ar-xindex.py)检查来自 Clang 和 KTCC 的目标，核对 GNU 索引、特殊符号、损坏输入和客机执行结果。LLVM 复核成员和符号。
+- [COFF 大节表](../tests/stage2-desktop/check-objcopy-coff.py)在 128 MiB 客机中验证普通 COFF、BigObj v2、PE32 与 PE32+、混合归档和坏表处理，使用 llvm-readobj 核对重定位和关联节。两项带 `--require-llvm` 的命令均可省略该选项来允许跳过不可用的 LLVM 检查。
+- [大节表改写](../tests/stage2-desktop/check-objcopy-sections.py)验证 objcopy 和 strip 在 ELF64 普通编号上限附近新增、删除和重排节，检查符号、重定位和组成员映射。用 KTCC 链接并执行结果，再处理大小不同的归档成员。
 - [嵌入式编译](../tests/stage2-desktop/check-ktcc-liboptions.py)用命令行和库接口构建同一份 C 程序。比较映像、调试文件、依赖清单及退出值。依赖清单仅替换输出目标名。另检查选项重置、延迟解析库、动态库导出和错误保护。用目录占用最终输出路径，验证调试、模块定义和依赖文件回滚。
 - [归档改写](../tests/stage2-desktop/check-objcopy-bsd.py)在 QEMU 里运行 C 版 objcopy 与 strip，并用 KTCC 链接结果。可将 `LLVM_BIN` 指向含 llvm-ar、llvm-nm 的目录，添加 `--require-llvm` 强制启用宿主复核。这里验证的是归档容器及其中的 ELF64 和 AMD64 COFF 成员，未验证 Mach-O。
 - [COFF 索引](../tests/stage2-desktop/check-ar-coff.py)可将 `K64_COFF_CLANG`、`K64_COFF_DLLTOOL`、`K64_COFF_AR` 和 `K64_COFF_LLD` 分别指向 clang、llvm-dlltool、llvm-ar 和 lld-link，复核 BigObj、短导入和真实导入库。
