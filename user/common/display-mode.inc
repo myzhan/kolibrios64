@@ -29,6 +29,9 @@ DISPLAY_LOGICAL_FOLLOW = 7     ; RDX zero, follow effective scanout until next S
 ; 0 monitoring, 1 unplugged, 2 checking, 3 clock recovery, 4 channel
 ; equalization, 5 verification, 6 error. Bit 6 indicates retraining success.
 DISPLAY_DP_LINK = 8
+; Original 18.24. Set logical desktop and visible output bounds together.
+; Both axes must fit the current physical mode and desktop canvas range.
+DISPLAY_DRAW_LIMITS = 9
 DISPLAY_INTEL_DP = 0x1000
 DISPLAY_FOLLOWING = 0x800
 DISPLAY_LOGICAL_MIN_WIDTH = 800

@@ -401,6 +401,7 @@
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/TERMINATE.H": "user/ktcc/include/sys/terminate.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/POWER.H": "user/ktcc/include/sys/power.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/ACCESS.H": "user/ktcc/include/sys/access.h",
+    "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/DRAWLIMITS.H": "user/ktcc/include/sys/drawlimits.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/KSYS.H": "user/ktcc/include/sys/ksys.h",
     "/KOLIBRIOS/DEVELOP/TCC/BACKY.C": "user/backy/backy.c",
     "/KOLIBRIOS/DEVELOP/TCC/DRV_TEST.C": "user/drv_test/drv_test.c",

@@ -57,6 +57,8 @@ video_display_mode:
         je      .limits
         cmp     rax,DISPLAY_LIMIT_SET
         je      .limits
+        cmp     rax,DISPLAY_DRAW_LIMITS
+        je      .limits
         cmp     rax,DISPLAY_LOGICAL_SET
         je      .limits
         cmp     rax,DISPLAY_LOGICAL_FOLLOW
@@ -159,6 +161,8 @@ video_display_mode:
         je      .follow
         movzx   ecx,ax
         shr     edx,16
+        cmp     qword [r12+CPU_FRAME_RSI],DISPLAY_DRAW_LIMITS
+        je      .draw_limits
         cmp     qword [r12+CPU_FRAME_RSI],DISPLAY_LOGICAL_SET
         je      .logical
         cmp     ecx,0xffff
@@ -190,6 +194,16 @@ video_display_mode:
         call    video_request_full_redraw
         xor     eax,eax
         jmp     .out
+; Original 18.24 changes both visible bounds and the size reported
+; to applications. Publish neither if validation or allocation fails.
+.draw_limits:
+        cmp     ecx,r13d
+        ja      .invalid
+        cmp     edx,r14d
+        ja      .invalid
+        cmp     qword [app_fullscreen_owner],0
+        jne     .busy
+        jmp     .desktop_bounds
 .logical:
         cmp     qword [app_fullscreen_owner],0
         jne     .busy
@@ -203,6 +217,7 @@ video_display_mode:
         cmovz   edx,eax
         cmp     edx,0xffff
         cmove   edx,[video_desktop_height]
+.desktop_bounds:
         cmp     ecx,DISPLAY_LOGICAL_MIN_WIDTH
         jb      .invalid
         cmp     ecx,DISPLAY_MAX_WIDTH
@@ -215,7 +230,11 @@ video_display_mode:
         test    eax,eax
         jnz     .status
         mov     dword [video_follow_output],0
-        jmp     .out
+        cmp     qword [r12+CPU_FRAME_RSI],DISPLAY_DRAW_LIMITS
+        jne     .out
+        mov     ecx,[video_desktop_width]
+        mov     edx,[video_desktop_height]
+        jmp     .save_limits
 .follow:
         test    edx,edx
         jnz     .invalid
