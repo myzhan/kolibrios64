@@ -64,6 +64,12 @@ def check(work, bin_dir):
     assert len(payload) > 9*1024*1024
     add('/blob', payload)
     add('/large.asm', b"db 'K64'\nfile '/blob'\ndb 123\n")
+    # Force multiple passes and map growth beyond the old 512 KiB buffer.
+    count = 18000
+    large = b'use64\norg 400000000h\njmp last_label\n'
+    large += b''.join(f'large_namespace_{i}: db 0\n'.encode() for i in range(count))
+    large += b'last_label:\n.endmark: ret\n'
+    add('/labels.asm', large)
     cases = [
         (FASM+'--help', 0),
         (FASM+'-i "BASE = 11" -i"delta = BASE + 4" --include "/my dir" --include /other '
@@ -87,6 +93,8 @@ def check(work, bin_dir):
         (FASM+'-n src/piece.asm', 0),
         (FASM+'-n /src/show.asm', 0),
         (FASM+'-n -m 131072 /large.asm /big.bin', 0),
+        (FASM+'-s /labels.dbg /labels.asm /labels.bin', 0),
+        (FASM+'-s /labels.dbg /src/bad.asm /labels.bin', 2),
     ]
     answers = suite['run_batch'](work, bin_dir, extra, [cmd for cmd, _ in cases], memory=256)
     for (cmd, expected), (rc, log) in zip(cases, answers):
@@ -109,6 +117,15 @@ def check(work, bin_dir):
     assert read('/src/piece.dat') == b'part'
     assert read('/src/copy.asm') == extra['/src/copy.asm'].read_bytes()
     print('PASS comma fields, KolDbg symbols, format extensions, quiet mode and binary console output')
+    labels = read('/labels.dbg')
+    assert len(labels) > 512*1024 and labels.endswith(b'\r\n')
+    rows = labels[:-2].split(b'\r\n')
+    expected = [f'0x{0x400000005+i:X} large_namespace_{i}'.encode() for i in range(count)]
+    expected.extend(f'0x{0x400000005+count:X} last_label{suffix}'.encode()
+                    for suffix in ('', '.endmark'))
+    assert sorted(rows) == sorted(expected), (len(rows), rows[:2], rows[-2:])
+    assert read('/labels.bin') == b'\xe9'+count.to_bytes(4, 'little')+bytes(count)+b'\xc3'
+    print('PASS complete large 64-bit map, qualified labels, final pass and failed rebuild preservation')
     assert read('/big.bin') == b'K64'+payload+b'{'
     print('PASS error statuses, resource limits, protected paths and >9 MiB file inclusion')
 

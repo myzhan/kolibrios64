@@ -29,7 +29,9 @@ tcc /main.c "/src/guest code.o" -o /proof.bin
   `-v 2` also traces display directives. `-n` suppresses the banner and
   summary. `--` ends option parsing.
 - `-d` writes a sibling `.dbg` map. `-s path` chooses its filename. The
-  format is KolDbg text, limited to 512 KiB, with absolute label addresses.
+  format is KolDbg text, with absolute label addresses. A separate private block
+  grows on demand up to 64 MiB. It is reused across assembly passes and
+  released when the build finishes.
   It differs from the binary FASM 1 symbol dump.
 - Double quotes group arguments containing spaces. Inside quotes, use
   two double quotes for a literal quote. Use `--cli` to bypass legacy

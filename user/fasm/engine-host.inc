@@ -17,6 +17,8 @@ run:
         mov [out_name],esi
         mov [timestamp],rdx
         mov [debug_path],ecx
+        mov qword [debug_area],0
+        mov dword [debug_capacity],0
         mov r15,engine_bias
         ; EngineOptions in frontend.c. Save inputs outside the core BSS.
         mov eax,[r8]
@@ -124,6 +126,13 @@ finish:
         syscall
         jmp .cleanup
 .free:
+        mov rsi,[debug_area]
+        test rsi,rsi
+        jz .heap
+        mov edi,PROCESS_BLOCK_FREE
+        mov eax,10
+        syscall
+.heap:
         mov edi,57
         xor esi,esi
         mov eax,13
@@ -406,6 +415,9 @@ include_dir rd 1
 include_bytes rd 1
 debug_path rd 1
 debug_size rd 1
+debug_capacity rd 1
+align 8
+debug_area rq 1
 fds rq 1
 host_stack rq 1
 in_name rd 1
