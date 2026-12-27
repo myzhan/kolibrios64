@@ -1,0 +1,55 @@
+# FASM on KolibriOS64
+
+The original development form uses the fork's x86-64 fasmg engine with
+the fasm2 macro headers in `/FASM`. Desktop launches keep the three edit
+fields, Compile, Run, Debug and the KolDbg label checkbox. The classic
+`-d input,output,directory,run` and `,dbg` forms are supported.
+
+In a console session the same application assembles a single file,
+writes diagnostics and exits. From Run, use `/PROGRAMS/FASM.BIN --cli`
+followed by the command arguments to launch a terminal.
+
+```text
+fasm /src/example.asm
+fasm -n -p 100 -e 5 -s /trace.dbg /src/example.asm /trace.bin
+fasm -i "BASE = 11" -i "delta = BASE + 4" --include "/my dir" "/src/guest code.asm"
+tcc /main.c "/src/guest code.o" -o /proof.bin
+```
+
+- The assembler infers the extension from the source format when the
+  output path is omitted. For example, `format ELF64` produces `.o`.
+- `-i` and `-I` insert initial assembly commands in order after the
+  standard fasm2 header. Use repeated `--include directory` options for
+  additional search directories. They precede `/FASM` in the INCLUDE list.
+- `-p` controls passes (default 100, maximum 65536), `-e` the error count
+  (default 100), `-r` the engine stack depth (default and maximum 10000),
+  and `-m` the heap budget in KiB (up to 1048576, subject to available
+  memory). The engine stack occupies the first 1024 KiB of the budget.
+- `-v 0` reports normal diagnostics, `-v 1` adds the error stack, and
+  `-v 2` also traces display directives. `-n` suppresses the banner and
+  summary. `--` ends option parsing.
+- `-d` writes a sibling `.dbg` map. `-s path` chooses its filename. The
+  format is KolDbg text, limited to 512 KiB, with absolute label addresses.
+  It differs from the binary FASM 1 symbol dump.
+- Double quotes group arguments containing spaces. Inside quotes, use
+  two double quotes for a literal quote. Use `--cli` to bypass legacy
+  comma parsing when a filename contains commas.
+
+Exit status is 0 for success, 1 for invalid command lines, 2 for assembly
+errors and 3 for memory or output failures. Outputs are staged individually.
+A failed label write can leave a successfully assembled binary in place.
+Source and output comparisons cover slash direction, ASCII case and dot
+components. Avoid filesystem aliases such as a short FAT alias for a long
+filename.
+
+## Build and verify
+
+```sh
+mkdir -p build/user-fasm
+python3 -B tools/gen-fasm.py ../fasm2 build/user-fasm/engine.inc --refresh-ui
+INCLUDE=../fasm2/include ../fasm2/build/fasm2-bootstrap/fasmg-macos-x64 "-iInclude 'fasm2.inc'" user/fasm/fasm.asm build/user-fasm/fasm.bin
+python3 -B tests/stage2-desktop/check-fasm-cli.py --bin-dir build/fasm2
+```
+
+After updating the desktop image, run the graphical regression with
+`python3 -B tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 fasm`.

@@ -18,6 +18,20 @@ run:
         mov [timestamp],rdx
         mov [debug_path],ecx
         mov r15,engine_bias
+        ; EngineOptions in frontend.c. Save inputs outside the core BSS.
+        mov eax,[r8]
+        mov [pass_limit],eax
+        mov eax,[r8+16]
+        mov [memory_limit],eax
+        mov eax,[r8+20]
+        mov [include_bytes],eax
+        mov eax,[r8+24]
+        mov [initial_commands],eax
+        mov eax,[r8+32]
+        mov [include_dir],eax
+        mov eax,[r8+40]
+        mov [console_mode],eax
+        mov r12,r8
         mov edi,engine_data_offset
         add rdi,r15
         mov ecx,engine_data_end-engine_data_offset
@@ -28,6 +42,8 @@ run:
         mov qword [fds],0
         mov byte [log_data],0
         mov dword [log_used],0
+        cmp dword [memory_limit],0x100000
+        jb out_of_memory
         mov edi,57
         mov esi,0x100000
         mov eax,13
@@ -36,20 +52,27 @@ run:
         js out_of_memory
         mov dword [heap_used],0x100000
         lea rsp,[rax+0x100000]
-        mov [maximum_number_of_errors],8
-        mov [maximum_depth_of_stack],2000
-        mov al,TRACE_ERROR_STACK or TRACE_DISPLAY
+        mov eax,[r12+4]
+        mov [maximum_number_of_errors],eax
+        mov eax,[r12+8]
+        mov [maximum_depth_of_stack],eax
+        mov al,[r12+12]
         call assembly_init
 .pass:
         mov dword [debug_size],0
-        mov esi,startup_commands
+        mov esi,[initial_commands]
         mov edx,[in_name]
         call assembly_pass
         jc .done
-        cmp [current_pass],100
+        mov eax,[current_pass]
+        cmp eax,[pass_limit]
         jb .pass
+        call show_display_data
         mov esi,too_many
-        jmp fatal
+        xor ecx,ecx
+        call display_error_string
+        mov rax,-1
+        jmp finish
 .done:
         call show_display_data
         cmp [first_error],0
@@ -83,7 +106,7 @@ fatal:
         cld
         xor ecx,ecx
         call display_error_string
-        mov rax,-1
+        mov rax,-3
 finish:
         cld
         mov rsp,[host_stack]
@@ -161,7 +184,20 @@ create:
         push rdi
         call adapt_path
         jc io_error
-        mov rsi,rdi
+        ; The engine computes format-dependent and auxiliary filenames
+        ; after assembly. Guard each before starting its transaction.
+        push rbp
+        mov rbp,rsp
+        and rsp,-16
+        xor esi,esi
+        cmp edx,[debug_path]
+        sete sil
+        call fasm_guard-engine_bias
+        mov rsp,rbp
+        pop rbp
+        test eax,eax
+        jz io_error
+        lea rsi,[path_buffer]
         mov edi,6
         xor edx,edx
         xor r10d,r10d
@@ -245,6 +281,40 @@ get_timestamp:
         ret
 display_error_string:
 display_string:
+        cmp dword [console_mode],0
+        je .window
+        ; Send exact byte counts, including embedded NULs, to TERM. The
+        ; graphical log stays bounded independently of console output.
+        push rsi
+        push rdi
+        push rdx
+        lea rsi,[r15+rsi]
+        mov edx,ecx
+        test edx,edx
+        jnz .send
+.measure:
+        cmp byte [rsi+rdx],0
+        je .send
+        inc edx
+        jmp .measure
+.send:
+        test edx,edx
+        jz .return
+        mov edi,CONSOLE_WRITE
+        xor r10d,r10d
+        mov eax,SYS_CONSOLE
+        syscall
+        test rax,rax
+        jle .return
+        add rsi,rax
+        sub edx,eax
+        jmp .send
+.return:
+        pop rdx
+        pop rdi
+        pop rsi
+        ret
+.window:
         push rsi
         push rdi
         push rbx
@@ -278,8 +348,9 @@ get_environment_variable:
         jne .empty
         cmp dword [rsi+4],'UDE'
         jne .empty
-        lea rsi,[include_dir]
-        mov eax,include_dir.end-include_dir
+        mov esi,[include_dir]
+        add rsi,r15
+        mov eax,[include_bytes]
         jmp .copy
 .empty: lea rsi,[empty]
         mov eax,1
@@ -302,6 +373,9 @@ valloc:
         and ecx,-4096
         mov ebx,[heap_used]
         lea rsi,[rbx+rcx]
+        mov eax,[memory_limit]
+        cmp rsi,rax
+        ja .bad
         push rcx
         mov eax,13
         mov edi,57
@@ -318,15 +392,18 @@ valloc:
         pop rsi
         pop rbx
         ret
-startup_commands db "include '/FASM/FASM2.INC'",10,0
-include_dir db '/FASM',0
-.end:
 empty db 0
 no_memory db 'Out of memory.',0
 too_many db 'Maximum assembly passes exceeded.',0
 write_failed db 'Cannot write output.',0
 bad_engine db 'Assembler internal error.',0
 virtual at 0x738000
+memory_limit rd 1
+pass_limit rd 1
+console_mode rd 1
+initial_commands rd 1
+include_dir rd 1
+include_bytes rd 1
 debug_path rd 1
 debug_size rd 1
 fds rq 1

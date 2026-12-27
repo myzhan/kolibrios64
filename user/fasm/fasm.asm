@@ -2,6 +2,7 @@
 use64
 APP_BASE = 0x100400000
 include '../common/process.inc'
+include '../common/console.inc'
 org APP_BASE
         db 'K64APP01'
         dd 24,start-APP_BASE
@@ -23,6 +24,13 @@ start:
         cld
         and rsp,-16
         mov r12,rdi
+        call fasm_start
+        test eax,eax
+        js .graphical
+        mov edi,eax
+        mov eax,SYS_EXIT
+        syscall
+.graphical:
         set_native_caption caption
         mov edi,SYSTEM_WINDOW_PLACE
         mov esi,450 or (326 shl 16)
@@ -44,6 +52,30 @@ log_text:
         mov rax,engine.log_data+engine_bias
         ret
 include '../common/native-calls.inc'
+include '../common/clipboard.inc'
+include '../common/clipboard-text.inc'
+include '../common/utf8.inc'
+include '../common/text-input.inc'
+; Keep the assembler usable on standalone development disks too.
+include '../boxlib/library.inc'
+; Low dword = Unicode scalar, then Set 1 code and queued modifiers.
+field_key:
+        mov edi,SYSTEM_READ_KEY_EVENT
+        mov eax,SYS_SYSTEM
+        syscall
+        shl rdx,32
+        shl r9,48
+        or rax,rdx
+        or rax,r9
+        ret
+field_pointer:
+        mov edi,POLL_CLIENT
+        mov eax,SYS_POLL
+        syscall
+        mov eax,eax
+        shl rdx,32
+        or rax,rdx
+        ret
 include '../common/decimal.inc'
 include '../common/open-dialog.inc'
 picker_pid:

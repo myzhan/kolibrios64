@@ -253,6 +253,7 @@ run_qemu_desktop() {
     run_check mp3info python3 tests/stage2-desktop/check-mp3info.py "$art/mp3info" --bin-dir "$bin"
     run_check ac97snd python3 tests/stage2-desktop/check-ac97snd.py "$art/ac97snd" --bin-dir "$bin"
     run_check libini python3 tests/stage2-desktop/check-libini.py --bin-dir "$bin"
+    run_check fasm-cli python3 -B tests/stage2-desktop/check-fasm-cli.py --bin-dir "$bin"
     run_check guest-tools python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 fasm kpack
     run_check e80 python3 tests/stage2-desktop/check-e80.py --bin-dir "$bin"
     run_check uxn python3 tests/stage2-desktop/check-uxn.py --bin-dir "$bin"

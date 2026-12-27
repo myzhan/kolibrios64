@@ -60,8 +60,8 @@ def check(art,disk):
         return True
     def msg(s,y=119): d.wait(s,lambda f:text(f,s,158,174+y),timeout=60)
     def field(i,name):
-        d.click(275,187+i*25);d.key('delete')
-        for c in name: d.key('dot' if c=='.' else c)
+        d.click(275,187+i*25);d.key('ctrl-a')
+        for c in name: d.key({'.':'dot','/':'slash'}.get(c,c))
     def read(name): return model['Fat32'](disk.read_bytes(),long_names=True).read('/'+name)
     debug=runpy.run_path(str(Path(__file__).with_name('check-koldbg.py')))
     def keys(*names):
@@ -110,6 +110,31 @@ def check(art,disk):
     d.click(555,237)
     d.move(942,670)
     debugger('/EXAMPLE.BIN')
+    # Change just the stems, keeping both default extensions. The first
+    # text cell is at client x=77, and each character occupies six pixels.
+    d.drag((227,187),(269,187))
+    d.move(708,550)
+    d.wait('InFile stem selected, .ASM untouched',lambda f:
+           h['pixels'](f,[(228,192),(267,192),(270,192)])==
+           ((164,196,228),(164,196,228),(255,255,255)))
+    keys(*'trxxe')
+    d.click(239,187)
+    keys('delete','a','insert','c','insert','right','shift-home','ctrl-c')
+    d.drag((269,212),(227,212))
+    d.move(708,550)
+    keys('ctrl-v','tab','end',*'src','shift-left','shift-left','shift-left','ctrl-x','home')
+    d.wait('cut only the directory name',lambda f:text(f,'/   ',227,233))
+    keys('end','ctrl-v','slash','f5')
+    msg('Assembly successful')
+    assert read('SRC/TRACE.BIN')==bytes.fromhex('90 fc c3')
+    assert b'0x100400001 begin64.step\r\n' in read('SRC/TRACE.DBG')
+    # Scroll a long directory in both directions, then restore the root.
+    keys('ctrl-a','ctrl-c','end',*(['ctrl-v']*9),'home')
+    d.wait('Path scrolled to the first cell',lambda f:text(f,'/src//src/',227,233))
+    keys('end')
+    d.wait('Path scrolled to the last cell',lambda f:text(f,'//src//src/',227,233))
+    field(2,'/')
+    print('PASS: FASM drag selection, insert/overwrite, clipboard, long Path and subdirectory build')
     field(0,'custom.asm');field(1,'result.bin');d.key('f5');msg('Assembly successful')
     assert read('RESULT.BIN')==expected
     custom_map=read('RESULT.DBG')
