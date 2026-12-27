@@ -96,6 +96,9 @@ net_device_name:
         lea     rcx, [net_name_i82576]
         cmp     eax, NET_CARD_I82576
         je      .out
+        lea     rcx, [net_name_i219]
+        cmp     eax, NET_CARD_I219
+        je      .out
         lea     rcx, [net_name_i218]
         cmp     eax, NET_CARD_I218
         je      .out
@@ -138,6 +141,7 @@ net_name_i82542  db 'Intel 82542 Fiber', 0
 net_name_intel_fiber db 'Intel 8254x 1000BASE-X', 0
 net_name_i82574  db 'Intel 82574L Ethernet', 0
 net_name_i82576  db 'Intel 82576 Ethernet', 0
+net_name_i219    db 'Intel I219 Ethernet', 0
 net_name_i218    db 'Intel I218-V Ethernet', 0
 net_name_virtio  db 'VirtIO Ethernet', 0
 net_name_ecm     db 'USB CDC-ECM', 0

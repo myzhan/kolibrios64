@@ -80,6 +80,7 @@ NET_ARP_LIMIT = 20
 NET_DIAG_SIZE = NET_DIAG_TABLE + NET_ARP_SIZE * NET_ARP_LIMIT
 NET_FLAG_LOOPBACK = 4
 NET_CARD_LOOPBACK = 36
+NET_CARD_I219 = 37
 NET_IF_RX_BYTES = 40           ; qword bytes delivered to the stack
 NET_IF_TX_BYTES = 48           ; qword bytes submitted to the driver
 NET_IF_MASK = 56
@@ -187,6 +188,15 @@ SYSTEM_NET_STREAM_SEND = 53
 SYSTEM_NET_STREAM_RECV = 54
 SYSTEM_NET_STREAM_CLOSE = 55
 SYSTEM_NET_STREAM_STATUS = 56
+
+; BIND reserves RSI local port (0 = ephemeral), RDX local IPv4 (0 = any).
+; RAX = owned handle, RDX = assigned port. Ports use host order.
+SYSTEM_NET_STREAM_BIND = 210
+SYSTEM_NET_STREAM_LISTEN = 211  ; R10 bound handle, RDX backlog
+SYSTEM_NET_STREAM_CONNECT = 212 ; R10 bound handle, RSI peer IPv4, RDX port
+SYSTEM_NET_STREAM_ENDPOINT = 213 ; R10 handle, RSI 0 local or 1 peer
+                                 ; RAX = IPv4 | (port << 32)
+SYSTEM_NET_DGRAM_BIND = 214     ; like STREAM_BIND, returns a DGRAM handle
 
 ; Listener shares the stream handle namespace. Close with STREAM_CLOSE.
 SYSTEM_NET_TCP_LISTEN = 66      ; RSI local port (1..65535), RDX backlog (clamped to 20)

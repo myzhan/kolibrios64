@@ -201,6 +201,8 @@ net_ipv4ll_reset_flows:
         mov     r14,[r13+tcp_next]
         cmp     byte [r13+tcp_state],TCP_LISTEN
         je      .stream
+        cmp     byte [r13+tcp_state],TCP_BOUND
+        je      .stream
         call    tcp_fail
         jmp     .stream
 .streams_done:

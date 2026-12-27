@@ -22,6 +22,7 @@ TCP_FAILED = 4
 TCP_TIME_WAIT = 5
 TCP_LISTEN = 6
 TCP_SYN_RECV = 7
+TCP_BOUND = 8                   ; reserved port, no packets or pending opens
 TCP_FIN = 1
 TCP_SYN = 2
 TCP_RST = 4
@@ -117,6 +118,9 @@ app_h_tcp:
         mov     rbp, [app_task_running]
         xor     r11d,r11d
         mov     rax,[r12+CPU_FRAME_RDI]
+        cmp     eax,SYSTEM_NET_STREAM_BIND
+        je      .bind
+        ja      .bound_op
         cmp     eax,SYSTEM_NET_TCP_TRANSFER
         je      .transfer
         cmp     eax,SYSTEM_NET_STREAM_OPEN
@@ -212,9 +216,75 @@ app_h_tcp:
 .count:
         mov     rax, r14
         jmp     .out
+.bind:
+        mov     r14,[r12+CPU_FRAME_RDX]
+        mov     eax,r14d
+        cmp     rax,r14
+        jne     .invalid
+        test    eax,eax
+        jz      .bind_port
+        cmp     eax,IP_LOOPBACK
+        je      .bind_port
+        cmp     eax,[net_ipv4]
+        jne     .invalid
+.bind_port:
+        mov     r15,[r12+CPU_FRAME_RSI]
+        cmp     r15,65535
+        ja      .invalid
+        call    tcp_init_slot
+        test    r13,r13
+        jz      .nomem
+        mov     [r13+tcp_local_ip],r14d
+        mov     byte [r13+tcp_state],TCP_BOUND
+        test    r15d,r15d
+        jz      .auto_port
+        mov     eax,r15d
+        xor     r9d,r9d               ; no retries for a specific port
+        jmp     .check_port
+.bound_op:
+        mov     r11,[r12+CPU_FRAME_R10]
+        test    r11,r11
+        jz      .invalid
+        call    net_tcp_lookup
+        test    r13,r13
+        jz      .missing
+        cmp     eax,SYSTEM_NET_STREAM_ENDPOINT
+        je      .endpoint
+        cmp     byte [r13+tcp_state],TCP_BOUND
+        jne     .invalid
+        cmp     eax,SYSTEM_NET_STREAM_CONNECT
+        je      .destination
+        mov     rdx,[r12+CPU_FRAME_RDX]
+        mov     eax,TCP_MAX_BACKLOG
+        cmp     rdx,rax
+        cmova   edx,eax
+        mov     [r13+tcp_backlog],dl
+        mov     byte [r13+tcp_state],TCP_LISTEN
+        xor     eax,eax
+        jmp     .out
+.endpoint:
+        mov     rdx,[r12+CPU_FRAME_RSI]
+        test    rdx,rdx
+        jz      .local_endpoint
+        cmp     rdx,1
+        jne     .invalid
+        movzx   eax,word [r13+tcp_remote_port]
+        test    eax,eax
+        jz      .unreachable
+        mov     edx,[r13+tcp_remote]
+        jmp     .pack_endpoint
+.local_endpoint:
+        movzx   eax,word [r13+tcp_local_port]
+        mov     edx,[r13+tcp_local_ip]
+.pack_endpoint:
+        xchg    al,ah
+        shl     rax,32
+        or      rax,rdx
+        jmp     .out
 .open:
         test    r13, r13
         jnz     .again
+.destination:
         mov     r14, [r12 + CPU_FRAME_RSI]
         mov     eax, r14d
         cmp     rax, r14
@@ -241,9 +311,24 @@ app_h_tcp:
         lea     rax, [r15-1]
         cmp     rax, 65534
         ja      .invalid
+        test    r13,r13
+        jz      .new_socket
+        ; Keep a failed connect bound. Validate before changing the tuple.
+        mov     eax,[net_ipv4]
+        cmp     r14b,127
+        jne     .check_source
+        mov     eax,IP_LOOPBACK
+.check_source:
+        cmp     dword [r13+tcp_local_ip],0
+        je      .allocate
+        cmp     [r13+tcp_local_ip],eax
+        jne     .invalid
+        jmp     .allocate
+.new_socket:
         call    tcp_init_slot
         test    r13,r13
         jnz     .allocate
+.nomem:
         mov     eax,APP_ENOMEM
         jmp     .signed
 .allocate:
@@ -252,6 +337,9 @@ app_h_tcp:
         mov     eax, r15d
         xchg    al, ah
         mov     [r13 + tcp_remote_port], ax
+        cmp     byte [r13+tcp_state],TCP_BOUND
+        je      .activate
+.auto_port:
         mov     r9d,16384
 .port:
         dec     r9d
@@ -262,6 +350,7 @@ app_h_tcp:
         mov     ax, [net_tcp_port_next]
         inc     word [net_tcp_port_next]
         or      word [net_tcp_port_next], 0xc000
+.check_port:
         xchg    al, ah
         mov     rdi,[net_tcp_sockets]
 .used:
@@ -276,6 +365,14 @@ app_h_tcp:
         jc      .port
         mov     [r13 + tcp_local_port], ax
         mov     [r13 + tcp_owner], rbp
+        cmp     byte [r13+tcp_state],TCP_BOUND
+        jne     .activate
+        xchg    al,ah
+        movzx   eax,ax
+        mov     [r12+CPU_FRAME_RDX],rax
+        call    tcp_assign_handle
+        jmp     .out
+.activate:
         mov     eax, [net_ipv4]
         mov     byte [r13 + tcp_state], TCP_ARP
         test    ebx, ebx
@@ -455,6 +552,8 @@ net_tcp_receive:
         cmp     byte [r13 + tcp_state], TCP_SYN_SENT
         jb      .next
         cmp     byte [r13 + tcp_state], TCP_LISTEN
+        je      .next
+        cmp     byte [r13 + tcp_state], TCP_BOUND
         je      .next
         mov     ax, [r12 + 2]
         cmp     ax, [r13 + tcp_local_port]
@@ -739,6 +838,8 @@ net_tcp_tick:
         cmp     byte [r13 + tcp_state], TCP_FAILED
         je      .advance
         cmp     byte [r13 + tcp_state], TCP_LISTEN
+        je      .advance
+        cmp     byte [r13 + tcp_state], TCP_BOUND
         je      .advance
         cmp     qword [r13 + tcp_parent], 0
         jne     .check_linger

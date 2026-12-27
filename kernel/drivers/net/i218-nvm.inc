@@ -9,6 +9,7 @@ I218_FLASH_BUSY = 1 shl 5
 I218_FLASH_DESC_VALID = 1 shl 14
 I218_FLASH_READ_WORD = 0x0101        ; byte count 2, read cycle, go
 I218_NVM_NEEDS_MAC = 0
+I218_NVM_INTEGRATED = 1
 I218_NVM_TABLE_DWORD = 4
 I218_NVM_TABLE_COUNT = 8
 I218_NVM_TABLE = 12
@@ -21,6 +22,8 @@ I218_WAKE_PAGE = 800 shl 5
 i218_load_board_nvm:
         app_enter
         mov     r15, rcx
+        cmp     r14d, NET_CARD_I219
+        sete    byte [r15 + I218_NVM_INTEGRATED]
         xor     ecx, ecx
         test    dword [rdi + I218_FWSM], I218_FW_VALID
         jnz     .plan
@@ -109,6 +112,12 @@ i218_load_board_nvm:
 
 i218_map_flash:
         sub     rsp, 40
+        cmp     byte [r15 + I218_NVM_INTEGRATED], 0
+        je      .separate
+        ; RSI retains the decoded physical base of the 128 KiB MAC BAR.
+        lea     r9, [rsi + 0xe000]
+        jmp     .map
+.separate:
         lea     ecx, [rbx + 0x10]
         call    pci_cfg_read
         test    eax, 4                  ; BAR1 must not be BAR0's upper word
@@ -146,6 +155,18 @@ i218_map_flash:
 ; R8D/R9W return the checked station address.
 i218_flash_bank:
         sub     rsp, 40
+        cmp     byte [r15 + I218_NVM_INTEGRATED], 0
+        je      .gfpreg
+        ; STRAP.NVMS encodes the whole GbE region in 4 KiB sectors.
+        ; Integrated NVM addresses start at zero, with two equal banks.
+        xor     r12d, r12d
+        mov     eax, [rdi + 0x0c]
+        shr     eax, 1
+        and     eax, 31
+        inc     eax
+        shl     eax, 11
+        jmp     .banks
+.gfpreg:
         mov     eax, [r14 + I218_FLASH_GFPREG]
         mov     r12d, eax
         and     r12d, 0x1fff
@@ -161,6 +182,7 @@ i218_flash_bank:
         shr     eax, 1
         cmp     eax, 4096
         jb      .bad
+.banks:
         mov     r13d, eax
         call    i218_flash_check_bank
         jc      .out
@@ -225,6 +247,8 @@ i218_flash_check_bank:
 ; R14 = flash registers, EDX = checked linear address. No write or erase
 ; cycles are issued. Wait for the sequencer without stealing a live cycle.
 i218_flash_word:
+        cmp     byte [r15 + I218_NVM_INTEGRATED], 0
+        jne     i219_flash_word
         sub     rsp, 40
         mov     r11d, edx
         mov     r10d, 3

@@ -30,6 +30,7 @@ virtual at 0
         udp_ttl        db ?
         udp_next_mac   rb 6
         align 4
+        udp_local_ip   dd ?     ; zero for wildcard binding
         udp_peer_ip    dd ?     ; persistent filter, independent of TX/ARP state
         udp_peer_port  dw ?
         align 4
@@ -55,6 +56,21 @@ app_h_udp:
         mov     rbp, [app_task_running]
         mov     r15, [r12 + CPU_FRAME_RDI]
         xor     r11d,r11d
+        cmp     r15d,SYSTEM_NET_DGRAM_BIND
+        jne     .default
+        mov     rax,[r12+CPU_FRAME_RDX]
+        mov     edx,eax
+        cmp     rax,rdx
+        jne     .invalid
+        test    eax,eax
+        jz      .bound
+        cmp     eax,IP_LOOPBACK
+        je      .bound
+        cmp     eax,[net_ipv4]
+        jne     .invalid
+.bound:
+        mov     r15d,SYSTEM_NET_DGRAM_OPEN
+.default:
         cmp     r15d,SYSTEM_NET_DGRAM_OPEN
         jb      .lookup
         jne     .handle
@@ -134,6 +150,16 @@ app_h_udp:
         test    al, al
         jz      .invalid
 .port:
+        mov     eax,[net_ipv4]
+        cmp     r15b,127
+        jne     .source_ip
+        mov     eax,IP_LOOPBACK
+.source_ip:
+        cmp     dword [r13+udp_local_ip],0
+        je      .check_destination
+        cmp     eax,[r13+udp_local_ip]
+        jne     .invalid
+.check_destination:
         lea     rax, [rbx - 1]
         cmp     rax, 65534
         ja      .invalid
@@ -277,6 +303,16 @@ app_h_udp:
         jz      .invalid
         cmp     al,224
         jae     .invalid
+        cmp     dword [r13+udp_local_ip],0
+        je      .route
+        mov     edx,[net_ipv4]
+        cmp     al,127
+        jne     .check_local
+        mov     edx,IP_LOOPBACK
+.check_local:
+        cmp     edx,[r13+udp_local_ip]
+        jne     .invalid
+.route:
         cmp     al,127
         je      .set_peer
         movzx   edx,byte [net_dhcp_state]
@@ -325,6 +361,11 @@ app_h_udp:
         jmp     .out
 .publish:
         mov     r13,rdx
+        cmp     qword [r12+CPU_FRAME_RDI],SYSTEM_NET_DGRAM_BIND
+        jne     .port_ready
+        mov     eax,[r12+CPU_FRAME_RDX]
+        mov     [r13+udp_local_ip],eax
+.port_ready:
         mov     [r13 + udp_port], bx
         mov     byte [r13+udp_ttl],NET_SOCKET_TTL
         mov     eax,ebx
@@ -608,6 +649,12 @@ net_udp_receive:
         mov     rbx,[rbx+udp_next]
         jmp     .find
 .deliver:
+        mov     eax,[rbx+udp_local_ip]
+        test    eax,eax
+        jz      .peer
+        cmp     eax,[r12+16]
+        jne     .out
+.peer:
         mov     eax,[rbx+udp_peer_ip]
         test    eax,eax
         jz      .enqueue

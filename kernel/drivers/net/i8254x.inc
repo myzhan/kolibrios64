@@ -37,6 +37,8 @@ i8254x_init:
         call    i8254x_match_copper
         jmp     .variant
 .optical_variant:
+        cmp     r14d, NET_CARD_I219
+        je      .wake
         cmp     r14d, NET_CARD_I218
         je      .wake
         cmp     r14d, NET_CARD_I8254X_FIBER
@@ -82,6 +84,8 @@ i8254x_init:
         add     ebp, 4096
         cmp     ebp, r15d
         jb      .page
+        cmp     r14d, NET_CARD_I219
+        je      .pch
         cmp     r14d, NET_CARD_I218
         je      .pch
         mov     dword [rdi + 0xd8], -1 ; mask interrupts before resetting firmware state
@@ -345,8 +349,11 @@ i8254x_init:
         btr     eax, 26                ; old fiber MACs deliver FCS to software
 .enable_rx:
         mov     [rdi + 0x100], eax
+        cmp     r14d, NET_CARD_I219
+        je      .mark_loaded
         cmp     r14d, NET_CARD_I218
         jne     .pci_quirks
+.mark_loaded:
         or      dword [rdi + 0x18], 1 shl 28 ; CTRL_EXT.DRV_LOAD
 .pci_quirks:
         mov     byte [intel_pcix_82544], 0
@@ -496,6 +503,10 @@ i8254x_pump:
         call    i82543_update_link
         jmp     .next
 .mac_status:
+        cmp     dword [net_driver_kind], NET_CARD_I219
+        jne     .read_status
+        call    i219_update_link
+.read_status:
         mov     rax, I8254X_VA
         test    dword [rax + 8], 2      ; STATUS.LU
         setz    cl
@@ -576,4 +587,5 @@ include 'i82543-mdio.inc'
 include 'i82541-igp.inc'
 include 'i82547.inc'
 include 'i218.inc'
+include 'i219.inc'
 include 'i8254x-nvm.inc'

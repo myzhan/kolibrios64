@@ -1,4 +1,4 @@
-; Lynx Point integrated MAC with I218-V (2) PHY.
+; Lynx Point I218-V (2) and Cannon Point I219-LM/V integrated MACs.
 I218_EXTCNF = 0x0f00
 I218_SWFLAG = 1 shl 5
 I218_FWSM = 0x5b54
@@ -41,6 +41,14 @@ i218_init:
         jnz     .bad
         mov     dword [rdi + 0xd8], -1
         mov     eax, [rdi + 0xc0]
+        cmp     r14d, NET_CARD_I219
+        jne     .station
+        ; Keep the IOSF sideband awake while the driver polls the MAC.
+        or      dword [rdi + 0xe4], 4
+        or      dword [rdi + 0x5bb4], 0x1800
+        mov     byte [i219_link_mode], 0
+        mov     qword [intel_phy_due], 0
+.station:
         call    i8254x_read_loaded_station ; RAL0/RAH0 populated by the PCH flash
         setc    byte [rsp + 32 + I218_NVM_NEEDS_MAC]
         lea     rcx, [rsp + 32]

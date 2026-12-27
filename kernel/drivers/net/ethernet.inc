@@ -29,6 +29,10 @@ net_init:
         cmp     ax, 0x8086
         jne     .other_vendor
         shr     eax, 16
+        ; Cannon Point I219-LM/V (7) 15bb/15bc and (6) 15bd/15be.
+        lea     ecx, [rax - 0x15bb]
+        cmp     ecx, 3
+        jbe     .i219
         mov     ecx, eax
         call    i8254x_match_fiber
         test    eax, eax
@@ -164,6 +168,9 @@ net_init:
         jmp     .intel_ops
 .i82576:
         mov     r14d, NET_CARD_I82576
+        jmp     .intel_ops
+.i219:
+        mov     r14d, NET_CARD_I219
         jmp     .intel_ops
 .i218:
         mov     r14d, NET_CARD_I218
@@ -486,36 +493,8 @@ net_dma_base:
         add     rsp, 104
         ret
 
-; ECX microseconds. Runtime NIC recovery must leave PIT channel 2 to the
-; speaker service. Use the calibrated TSC with an independent spin limit.
 net_delay_us:
-        mov     rax,[irq_tsc_hz]
-        test    rax,rax
-        jnz     .calibrated
-        mov     eax,4000000000
-.calibrated:
-        imul    rax,rcx
-        xor     edx,edx
-        mov     ecx,1000000
-        div     rcx
-        mov     r8,rax
-        rdtsc
-        shl     rdx,32
-        or      rax,rdx
-        add     r8,rax
-.wait:
-        pause
-        rdtsc
-        shl     rdx,32
-        or      rax,rdx
-        cmp     rax,r8
-        jae     .ok
-        loop    .wait
-        stc
-        ret
-.ok:
-        clc
-        ret
+include '../platform/tsc-delay.inc'
 
 ; RBX = PCI function config address. Walk the conventional PM capability.
 net_pci_wake:

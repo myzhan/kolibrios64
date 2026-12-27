@@ -804,7 +804,7 @@ def check(art, bin_dir, dns=False, tftp=False, config=False, tcp=False, nic='vir
         host.listen(1)
         host.settimeout(25)
         addr, port = host.getsockname()
-        argv = launcher['qemu_argv'](args, str(art), esp)
+        argv = launcher['qemu_argv'](args, str(art), esp, input_devices=nic not in USB_NICS)
         index = argv.index('-nic')
         del argv[index:index + 2]
         device = nic + (',disable-modern=on' if nic == 'virtio-net-pci' else '')
@@ -812,6 +812,8 @@ def check(art, bin_dir, dns=False, tftp=False, config=False, tcp=False, nic='vir
         if nic in USB_NICS:
             argv.extend(['-device', 'qemu-xhci,id=usbnet', '-device', 'qemu-xhci,id=usbnext',
                          '-device', 'usb-net,id=usbnic,netdev=knet,bus=usbnet.0,port=1,mac=52:54:00:12:34:56'])
+            for hid in launcher['usb_input_devices']('usbnet', first_port=3):
+                argv.extend(['-device', hid])
         else:
             argv.extend(['-device', device + ',netdev=knet,mac=52:54:00:12:34:56,romfile='])
         proc = subprocess.Popen(argv, cwd=art, stdout=log, stderr=subprocess.STDOUT)

@@ -73,6 +73,7 @@ intel_fifo_head:  dd 0
 intel_fifo_pending: dd 0
 intel_rx_split:   db 0
 intel_gpio_mdio:  db 0
+i219_link_mode:   db 0
 intel_pcix_82544: db 0
 intel_fifo_guard: db 0
 ne_word_mode:     db 0

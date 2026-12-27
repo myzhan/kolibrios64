@@ -139,6 +139,12 @@ tcp_receive_listener:
         mov     r13,[r13+tcp_next]
         jmp     .find
 .found:
+        mov     eax,[r13+tcp_local_ip]
+        test    eax,eax
+        jz      .wildcard
+        cmp     eax,[rbp+16]
+        jne     .reject
+.wildcard:
         mov     rbx,r13
         mov     rdx,[rbx+tcp_handle]
         movzx   r8d,byte [rbx+tcp_backlog]
