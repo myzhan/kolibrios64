@@ -90,7 +90,47 @@ static int round_digits(char *s,int n,int keep,int *point) {
     if(keep<=0) { s[0]='0'; *point=1; return 1; }
     return keep;
 }
-static size_t decimal_field(out_fct_type out,char *dst,size_t at,size_t cap,
+/* binary64 has 52 fraction bits. The explicit integer bit of the
+   x87 significand shares its leading hex digit with three fraction bits.
+   Keep the minimum normal exponent for subnormals. */
+static size_t hex_field(out_fct_type out,char *dst,size_t at,size_t cap,
+                        unsigned long m,int e,char sign,unsigned prec,
+                        unsigned width,unsigned flags) {
+    int upper=flags&FLAGS_UPPERCASE;
+    const char *hex=upper?"0123456789ABCDEF":"0123456789abcdef";
+    unsigned digits=flags&FLAGS_LONG_DOUBLE?15:13;
+    e=m?e+4*(int)digits:0;
+    if(!(flags&FLAGS_PRECISION)) {
+        while(digits && !(m&15)) { m>>=4; --digits; }
+        prec=digits;
+    } else if(prec<digits) {
+        unsigned drop=4*(digits-prec);
+        unsigned long half=1UL<<(drop-1),tail=m&((1UL<<drop)-1);
+        m>>=drop;
+        if(tail>half || (tail==half && (m&1))) ++m;
+        digits=prec;
+        /* A rounded x87 leading digit can carry past f. */
+        if((m>>(4*digits))==16) { m>>=4; e+=4; }
+    }
+    char prefix[3],text[1074+10];
+    unsigned pre=0,n=0;
+    if(sign) prefix[pre++]=sign;
+    prefix[pre++]='0';
+    prefix[pre++]=upper?'X':'x';
+    text[n++]=hex[m>>(digits*4)];
+    if(prec || (flags&FLAGS_HASH)) text[n++]='.';
+    for(unsigned i=0;i<prec;i++)
+        text[n++]=i<digits?hex[(m>>(4*(digits-i-1)))&15]:'0';
+    text[n++]=upper?'P':'p';
+    text[n++]=e<0?'-':'+';
+    if(e<0) e=-e;
+    int div=1;
+    while(div<=e/10) div*=10;
+    for(;div;div/=10) text[n++]='0'+e/div%10;
+    return field(out,dst,at,cap,prefix,pre,text,n,0,width,flags);
+}
+
+static size_t float_field(out_fct_type out,char *dst,size_t at,size_t cap,
                             va_list va,unsigned prec,unsigned width,unsigned flags,int exp) {
     unsigned long m;
     int e,negative,special,nan;
@@ -121,6 +161,8 @@ static size_t decimal_field(out_fct_type out,char *dst,size_t at,size_t cap,
         const char *word=nan?(upper?"NAN":"nan"):(upper?"INF":"inf");
         return field(out,dst,at,cap,&sign,!!sign,word,3,0,width,flags&~FLAGS_ZEROPAD);
     }
+    if(flags&FLAGS_HEX_FLOAT)
+        return hex_field(out,dst,at,cap,m,e,sign,prec,width,flags);
     /* Common range fits on the stack. x87 extremes require at most
        11515 significant digits or 4933 integer digits plus precision. */
     unsigned small[86],*large=0;

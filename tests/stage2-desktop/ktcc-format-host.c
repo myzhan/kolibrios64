@@ -38,5 +38,22 @@ int main(void) {
             return 1;
         }
     }
+    /* A conforming host may normalize hexadecimal exponents differently.
+       For normal values with no rounding carry, compare the exact output. */
+    for(unsigned i=0;i<4096;i++) {
+        uint64_t bits=next_word();
+        bits=(bits&0x800fffffffffffffULL)|((1+next_word()%2046)<<52);
+        double x;
+        memcpy(&x,&bits,sizeof(x));
+        snprintf(fmt,sizeof(fmt),"%%%s%u.%u%c",flags[next_word()%5],
+                 (unsigned)(1+next_word()%39),13+(unsigned)(next_word()%10),i&1?'a':'A');
+        int n=snprintf(expected,sizeof(expected),fmt,x);
+        int m=render_host(actual,sizeof(actual),fmt,x);
+        if(n!=m || strcmp(actual,expected)) {
+            fprintf(stderr,"%a %s expected %s got %s\\n",x,fmt,expected,actual);
+            return 1;
+        }
+    }
+    puts("PASS 4096 hexadecimal binary64 formats vs host snprintf");
     puts("PASS 12000 binary64 formats vs host snprintf");
 }

@@ -62,6 +62,7 @@ typedef void (*out_fct_type)(char,void *,size_t,size_t);
 #define FLAGS_ADAPT_EXP (1U << 11U)
 
 #define FLAGS_LONG_DOUBLE (1U << 12U)
+#define FLAGS_HEX_FLOAT (1U << 13U)
 
 // internal buffer output
 static void _out_buffer(char character, void* buffer, size_t idx, size_t maxlen)
@@ -393,10 +394,14 @@ static int _vsnprintf(out_fct_type out, char* buffer, const size_t maxlen, const
         break;
       }
 #if defined(PRINTF_SUPPORT_FLOAT)
+      case 'a' :
+      case 'A' :
+        flags |= FLAGS_HEX_FLOAT;
+        /* fall through */
       case 'f' :
       case 'F' :
-        if (*format == 'F') flags |= FLAGS_UPPERCASE;
-        idx = decimal_field(out,buffer,idx,maxlen,va,precision,width,flags,0);
+        if (*format == 'F' || *format == 'A') flags |= FLAGS_UPPERCASE;
+        idx = float_field(out,buffer,idx,maxlen,va,precision,width,flags,0);
         if (idx == (size_t)-1) return -1;
         format++;
         break;
@@ -407,7 +412,7 @@ static int _vsnprintf(out_fct_type out, char* buffer, const size_t maxlen, const
       case 'G':
         if ((*format == 'g')||(*format == 'G')) flags |= FLAGS_ADAPT_EXP;
         if ((*format == 'E')||(*format == 'G')) flags |= FLAGS_UPPERCASE;
-        idx = decimal_field(out,buffer,idx,maxlen,va,precision,width,flags,1);
+        idx = float_field(out,buffer,idx,maxlen,va,precision,width,flags,1);
         if (idx == (size_t)-1) return -1;
         format++;
         break;

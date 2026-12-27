@@ -12,8 +12,10 @@ The compiler accepts C sources, ELF64 objects, include paths (`-I`), macro defin
 into a native x86-64 K64APP01 executable. The target uses 64-bit pointers
 and longs. Its header set and C runtime cover a subset of the C library.
 See `include/` for the available calls. The runtime formats integers,
-characters, pointers, strings, binary64 values (`%f`, `%e`, `%g`) and x87
-long doubles (`%Lf`, `%Le`, `%Lg`), including uppercase variants. Field widths above 4096 and precisions above
+characters, pointers, strings, binary64 values (`%f`, `%e`, `%g`, `%a`) and x87
+long doubles (`%Lf`, `%Le`, `%Lg`, `%La`), including uppercase variants.
+Hexadecimal formatting preserves all significant bits by default. Explicit
+precision rounds to nearest with ties to even. Field widths above 4096 and precisions above
 1074 return an error. Shared ELF libraries and the original 32-bit KX format
 are unsupported. The `%C` and `%S` conversions and their `%lc` and `%ls`
 equivalents encode Unicode scalars as UTF-8. A string precision counts bytes
