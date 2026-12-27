@@ -6,6 +6,15 @@
 #include <sys/futex.h>
 #include <sys/dll.h>
 
+/* Original 18.4/5 expose low 32 bits of the last complete one-second
+ * idle sample and boot-calibrated TSC rate, respectively. */
+static inline uint32_t _ksys_get_idle(void) {
+    return (uint32_t)k64_call(13,174,0,0,0);
+}
+static inline uint32_t _ksys_get_cpu_clock(void) {
+    return (uint32_t)k64_call(13,118,0,0,0);
+}
+
 /* Original 18.16/17 return KiB. K64 counts all managed physical pools. */
 size_t _ksys_get_ram_size(void);
 static inline size_t _ksys_get_full_ram(void) {

@@ -44,6 +44,11 @@ int main(void) {
 #else
 static int private_blocks(void) {
     static const unsigned short wide[]={'/','p','x','.','d','a','t',0};
+    CHECK(_ksys_get_cpu_clock()==(uint32_t)k64_call(13,118,0,0,0));
+    /* A 100-tick sample can change between consecutive system calls. */
+    uint32_t previous=(uint32_t)k64_call(13,174,0,0,0);
+    uint32_t idle=_ksys_get_idle();
+    CHECK(idle==previous || idle==(uint32_t)k64_call(13,174,0,0,0));
     size_t available=_ksys_get_ram_size();
     CHECK(available==free_bytes(85)/1024 && available>0);
     CHECK(_ksys_get_full_ram()==k64_call(13,85,0,0,0)/1024);
