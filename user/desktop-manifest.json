@@ -397,6 +397,7 @@
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/BACKGROUND.H": "user/ktcc/include/sys/background.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/KEYBOARD.H": "user/ktcc/include/sys/keyboard.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/MOUSE.H": "user/ktcc/include/sys/mouse.h",
+    "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/RTC.H": "user/ktcc/include/sys/rtc.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/KSYS.H": "user/ktcc/include/sys/ksys.h",
     "/KOLIBRIOS/DEVELOP/TCC/BACKY.C": "user/backy/backy.c",
     "/KOLIBRIOS/DEVELOP/TCC/DRV_TEST.C": "user/drv_test/drv_test.c",
