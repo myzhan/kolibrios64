@@ -44,7 +44,8 @@ extern long native_call(long,long,long,long,long);
     s=(decoder/'LzmaDec.c').read_text().replace('#include "Precomp.h"','')
     s=s.replace('#include <string.h>','').replace('#include <stdio.h>', '#define printf(...) ((void)0)')
     emit(tmp,'decode',declarations+s+'\n'+(APP/'decoder.c').read_text(),'kp_decode_bss',clang)
-    emit(tmp,'client',(APP/'kpack.c').read_text(),'kp_decode_end',clang)
+    client=(APP/'kpack.c').read_text().replace('#include "filters.h"', (APP/'filters.h').read_text())
+    emit(tmp,'client',client,'kp_decode_end',clang)
 
 
 if __name__=='__main__':
