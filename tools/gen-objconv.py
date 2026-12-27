@@ -46,6 +46,77 @@ def cof2elf(text):
                """ + text[j:]
 
 
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError(f'Objconv source changed near {old!r}')
+    return text.replace(old, new)
+
+
+def patch_unit(name, text):
+    if name == 'containers.cpp':
+        return replace_once(text, 'uint32 namelen = FileName ?', '''
+    if (!obj_prepare(Buf(), DataSize)) {
+        err.submit(2110);
+        return 0;
+    }
+    uint32 namelen = FileName ?''')
+    if name == 'elf2cof.cpp':
+        return elf2cof(text)
+    # Use the same extended count in the disassembler, dump and ELF converter.
+    if name == 'cof2elf.cpp':
+        text = cof2elf(text)
+        text = replace_once(text, '// Make new relocation entry and set to zero',
+                            'if (!OldReloc.p->Type) continue; // COFF padding')
+    if name == 'coff.cpp':
+        text = replace_once(text, r'printf("\nRelocation entries: %i", SectionHeader->NRelocations);',
+                            r'printf("\nRelocation entries: %i", objCount);')
+    line = ('OldReloc' if name == 'cof2elf.cpp' else 'Reloc') + '.b = Buf() + SectionHeader->PRelocations;'
+    if name == 'coff.cpp':
+        key = r'printf("\nRelocation entries: %i", objCount);'
+    else:
+        key = line
+    text = replace_once(text, key, '''uint32 objOffset;
+            uint32 objCount = obj_relocations(Buf(), GetDataSize(), SectionHeader, objOffset);
+            ''' + key)
+    text = replace_once(text, line, line.replace('SectionHeader->PRelocations', 'objOffset'))
+    return replace_once(text, '< SectionHeader->NRelocations;', '< objCount;')
+
+
+def elf2cof(text):
+    text = replace_once(text, '// Find relocation table for this section by searching through all sections',
+                        'uint32 objCount = 0;')
+    i = text.index('// Found the right relocation table. Get pointer')
+    j = text.index('// Loop through relocation table entries', i)
+    text = text[:i] + '''
+               uint32 entrysize = sizeof(TELF_Relocation);
+               if (OldRelHeader.sh_type == SHT_REL) entrysize -= this->WordSize/8;
+               if (OldRelHeader.sh_entsize != entrysize || OldRelHeader.sh_size % entrysize ||
+                   OldRelHeader.sh_offset > this->GetDataSize() ||
+                   OldRelHeader.sh_size > this->GetDataSize() - OldRelHeader.sh_offset) {
+                  err.submit(2033);
+                  continue;
+               }
+               int8 *reltab = this->Buf() + OldRelHeader.sh_offset;
+               int8 *reltabend = reltab + OldRelHeader.sh_size;
+               if (!objCount) NewHeader.PRelocations = NewRawData.GetDataSize() + RawDataOffset;
+               ''' + text[j:]
+    text = replace_once(text, 'if (InlinePosition >= this->GetDataSize()) {', '''
+                  if (!OldRelocation.r_type) continue;
+                  uint32 width = this->WordSize == 64 && OldRelocation.r_type == R_X86_64_64 ? 8 : 4;
+                  if (OldHeader.sh_type == SHT_NOBITS || OldRelocation.r_offset > OldHeader.sh_size ||
+                      width > OldHeader.sh_size - OldRelocation.r_offset) {''')
+    text = replace_once(text, 'NewRelocation.SymbolTableIndex = 0; // Symbol table index out of range',
+                        'err.submit(2031); continue;')
+    text = replace_once(text, 'NewHeader.NRelocations++;', '++objCount;')
+    text = replace_once(text, 'SymbolsUsed[NewRelocation.SymbolTableIndex]++;',
+                        'SymbolsUsed[NewRelocation.SymbolTableIndex] = 1;')
+    text = replace_once(text, '// Align raw data for next section',
+                        'obj_finish_relocations(NewRawData, NewHeader, RawDataOffset, objCount);')
+    return replace_once(text, 'AuxSym.section.NumberOfRelocations = (uint16)(uint32(OldSecHdr[1].sh_size) / uint32(OldSecHdr[1].sh_entsize));',
+                        '''uint64 n = OldSecHdr[1].sh_size / OldSecHdr[1].sh_entsize;
+                     AuxSym.section.NumberOfRelocations = n > 65535 ? 65535 : uint16(n);''')
+
+
 def generate(source, clang):
     stdafx = (source/'stdafx.h').read_text()
     stdafx = re.sub(r'^#include <(?:stdlib|stdio|string|time)\.h>$', '', stdafx, flags=re.M)
@@ -54,7 +125,7 @@ def generate(source, clang):
         raise ValueError('Objconv module list has changed')
     # Amalgamation enables template inlining without an external C++ linker.
     # Two source files originally define the same translation-unit local table.
-    parts = [(APP/'platform.cpp').read_text(), stdafx]
+    parts = [(APP/'platform.cpp').read_text(), stdafx, (APP/'coff64.inc').read_text()]
     for name in files:
         if name == 'omf2cof.cpp':
             parts.append('#define OMFAlignTranslate OMFTablePrivate')
@@ -64,7 +135,8 @@ def generate(source, clang):
     with tempfile.TemporaryDirectory() as work:
         path = Path(work)/'objconv.cpp'
         path.write_text('\n'.join(parts)+'\n')
-        (path.parent/'cof2elf.cpp').write_text(cof2elf((source/'cof2elf.cpp').read_text()))
+        for name in ('containers.cpp', 'coff.cpp', 'cof2asm.cpp', 'cof2elf.cpp', 'elf2cof.cpp'):
+            (path.parent/name).write_text(patch_unit(name, (source/name).read_text()))
         asm = compile_c(path, clang, extra_flags=(
             '-I'+str(source), '-fno-strict-aliasing', '-Wno-nontrivial-memcall',
             '-Wno-write-strings', '-Wno-deprecated-declarations'))

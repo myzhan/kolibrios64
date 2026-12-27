@@ -144,6 +144,7 @@ run_qemu_desktop() {
     run_check qrtool python3 tests/stage2-desktop/check-qrtool.py --bin-dir "$bin"
     run_check rainbow python3 tests/stage2-desktop/check-rainbow.py --bin-dir "$bin"
     run_check objconv python3 tests/stage2-desktop/check-objconv.py --bin-dir "$bin"
+    run_check objconv-large python3 -B tests/stage2-desktop/check-objconv-large.py --bin-dir "$bin"
     run_check ktcc python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 ktcc ktcc-streams cmm-compiler cmm-containers cmm-graphics cmm-helpers cmm-pipet
     run_check ar python3 tests/stage2-desktop/check-ar.py --bin-dir "$bin"
     run_check ar-large python3 tests/stage2-desktop/check-ar-large.py --bin-dir "$bin"

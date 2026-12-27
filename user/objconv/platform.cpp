@@ -169,7 +169,7 @@ int fseek(FILE *f,long offset,int whence) {
 void rewind(FILE *f) { fseek(f,0,0); }
 long ftell(FILE *f) { return OS(7,f->fd,0,1,0); }
 size_t fread(void *out,size_t width,size_t count,FILE *f) {
-    if (!width) return 0;
+    if (!width || count > size_t(-1)/width) return 0;
     size_t n=width*count, done=0;
     while (done<n) {
         long rc=OS(5,f->fd,(char *)out+done,n-done,0);
@@ -180,9 +180,10 @@ size_t fread(void *out,size_t width,size_t count,FILE *f) {
 }
 size_t fwrite(const void *in,size_t width,size_t count,FILE *f) {
     if (!width) return 0;
+    if (count > size_t(-1)/width) { f->failed=true; return 0; }
     size_t n=width*count,done=0;
     while (done<n) {
-        size_t block=n-done<32768 ? n-done : 32768;
+        size_t block=n-done<16384 ? n-done : 16384;
         if (OS(11,7,(const char *)in+done,block,0)) {
             f->failed=true;
             break;
