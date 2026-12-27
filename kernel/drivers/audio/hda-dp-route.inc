@@ -17,6 +17,7 @@ DP_ROUTE_FIELDS = DP_DATA + 14
 DP_CVT_MASK = (1 shl DP_SLOT) - (1 shl DP_TAG)
 DP_GLOBAL_MASK = (1 shl DP_VENDOR) or (1 shl DP_DEVICE)
 DP_DIG3_ICT = 0x0f
+DP_XMIT_BEST = 0xc0
 assert DP_ROUTE_FIELDS <= 32
 
 hda_dp_get:
@@ -320,12 +321,11 @@ hda_dp_program:
 .next:
         inc     ebx
         movzx   esi,byte [hda_dp_pcm_values+rbx-DP_FORMAT]
-        ; As in hdmi_setup_audio_infoframe, program the entire slot map.
+        ; Program the entire slot map and Audio InfoFrame. A byte that
+        ; matched before selecting the source need not match afterwards.
         ; The snapshot predates source selection and channel count setup.
         cmp     ebx,DP_SLOT
         jb      .change
-        cmp     ebx,DP_DATA
-        jae     .change
         call    hda_dp_write
         jmp     .checked
 .change:
@@ -336,7 +336,7 @@ hda_dp_program:
         jb      .next
         mov     byte [hda_dp_enabling],1
         mov     ebx,DP_XMIT
-        mov     esi,0xc0
+        mov     esi,DP_XMIT_BEST
         call    hda_dp_write
         jc      .bad
         mov     byte [hda_dp_enabling],2
@@ -367,6 +367,20 @@ hda_dp_verify:
         call    hda_dp_read
         jc      .bad
         cmp     eax,0x40
+        jne     .bad
+        ; XMIT applies to the selected packet, independent of byte index.
+        ; hda_dp_read(DP_XMIT) would issue a SET_INDEX. Instead make sure
+        ; packet zero is selected and query it without moving the cursor.
+        mov     ebx,DP_INDEX
+        call    hda_dp_read
+        jc      .bad
+        test    al,0xe0
+        jnz     .bad
+        mov     ecx,[hda_dp_pin]
+        mov     edx,[hda_dp_get+DP_XMIT*4]
+        call    hda_verb
+        jc      .bad
+        cmp     al,DP_XMIT_BEST
         jne     .bad
         mov     ebx,DP_SELECT
         movzx   esi,byte [hda_dp_select]

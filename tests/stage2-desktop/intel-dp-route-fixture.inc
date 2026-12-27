@@ -40,11 +40,16 @@ fixture_dp_active:
         mov     rax,0xf0f0f0f0f0f01000
         cmp     qword [fixture_slots],rax
         jne     .out
+        cmp     word [fixture_dp_gain],0x707
+        jne     .out
+        jmp     fixture_dp_packet_ok
+.out:
+        ret
+
+fixture_dp_packet_ok:
         cmp     qword [fixture_packet],0x01441b84
         jne     .out
         cmp     qword [fixture_packet+6],0
-        jne     .out
-        cmp     word [fixture_dp_gain],0x707
 .out:
         ret
 
@@ -60,7 +65,7 @@ fixture_dp_settle:
 ; Mode 1 loses the response after applying a command, 2 ignores the
 ; first write, 3 returns all ones, 4 ignores all writes, 5 drops HPD,
 ; 6 reports an out-of-range device index, 7 loses Naud during attach,
-; 8 resets the slot map after the snapshot.
+; 8 resets the slot map and packet after the snapshot.
 fixture_dp_control_verb:
         xor     r9d,r9d
         cmp     edx,[fixture_fail_verb]
@@ -88,6 +93,8 @@ fixture_dp_control_verb:
         jne     .clock
         mov     rax,0x0010203040506070
         mov     qword [fixture_slots],rax
+        mov     qword [fixture_packet],-1
+        mov     qword [fixture_packet+6],-1
         jmp     .normal
 .clock:
         cmp     r9b,7
@@ -166,8 +173,15 @@ fixture_dp_control_verb:
         je      .data
         cmp     eax,0x73200
         jne     .bad
+        cmp     edx,0xf3200
+        jne     .set_xmit
+        test    byte [fixture_index],0xe0   ; byte offset does not select a packet
+        jnz     .bad
+        jmp     .xmit
+.set_xmit:
         cmp     byte [fixture_index],0
         jne     .bad
+.xmit:
         lea     r8,[fixture_xmit]
         cmp     edx,0x732c0
         jne     .byte
@@ -339,9 +353,12 @@ fixture_dp_route_faults:
         mov     word [fixture_format],HDA_FORMAT
         mov     dword [fixture_bind_writes],0
         ; Initially correct, then reset when changing the channel count.
-        ; The fixed route must program the map again before opening.
+        ; The fixed route must program both the map and the complete
+        ; packet again, including all the initially matching zeroes.
         mov     rax,0xf0f0f0f0f0f01000
         mov     qword [fixture_slots],rax
+        mov     qword [fixture_packet],0x01441b84
+        mov     qword [fixture_packet+6],0
         mov     dword [fixture_fail_verb],0x72d01
         mov     word [fixture_fail_skip],0x0800
         mov     byte [fixture_hits],0
@@ -352,6 +369,8 @@ fixture_dp_route_faults:
         call    fixture_dp_poll
         cmp     byte [fixture_hits],1
         jne     .bad
+        call    fixture_dp_packet_ok
+        jne     .bad
         mov     dword [fixture_fail_verb],0x73411
         mov     word [fixture_fail_skip],0
         mov     byte [fixture_hits],0
@@ -360,6 +379,18 @@ fixture_dp_route_faults:
         cmp     byte [hda_dp_state],DP_ON
         jne     .bad
         cmp     byte [fixture_hits],0       ; no periodic reprogramming
+        jne     .bad
+        ; A harmless nonzero byte offset in packet zero must survive a
+        ; periodic check. Neither a SET_INDEX nor a data GET is needed.
+        mov     byte [fixture_index],13
+        mov     dword [fixture_fail_verb],0x73000
+        add     qword [fixture_time],IRQ_TICK_HZ/4
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        cmp     byte [fixture_hits],0
+        jne     .bad
+        cmp     byte [fixture_index],13
         jne     .bad
         mov     dword [fixture_fail_verb],0
         mov     rax,0xf0f0f0f0f0f01000
@@ -372,6 +403,12 @@ fixture_dp_route_faults:
         jne     .bad
         mov     rax,qword [fixture_original+fixture_slots-fixture_controls]
         mov     qword [fixture_slots],rax
+        call    fixture_dp_packet_ok
+        jne     .bad
+        lea     rsi,[fixture_original+fixture_packet-fixture_controls]
+        lea     rdi,[fixture_packet]
+        mov     ecx,14
+        rep     movsb
         cmp     dword [fixture_bind_writes],0
         jne     .bad
         cmp     byte [fixture_dig3_sets],0
@@ -475,6 +512,12 @@ fixture_dp_route_faults:
         db 2,1,DP_NO_HDA,2
         dd 0xf3407
         db 2,3,DP_NO_HDA,2
+        ; Skip snapshot, disable and enable readbacks. Lose the first
+        ; post-open GET, then count both successful restore readbacks.
+        dd 0xf3200
+        db 3,1,DP_NO_HDA,3
+        dd 0xf3200
+        db 3,3,DP_NO_HDA,3
         dd 0
 
 ; HPD, scanout, audio presence and clocks stay intact throughout. The
@@ -511,6 +554,14 @@ fixture_dp_live:
         je      .device
         cmp     al,0xfd
         je      .ict
+        cmp     al,0xfc
+        je      .packet
+        cmp     al,0xfb
+        je      .single
+        cmp     al,0xfa
+        je      .lost_index
+        cmp     al,0xf9
+        je      .lost_xmit
         cmp     al,fixture_slots-fixture_controls
         jb      .control
         ; Disconnect active slots or route the left channel to an unused one.
@@ -527,6 +578,18 @@ fixture_dp_live:
 .ict:
         or      byte [fixture_dig3],8      ; all four ICT bits matter
         jmp     .check
+.packet:
+        mov     byte [fixture_index],0x20  ; do not query packet one
+        jmp     .check
+.single:
+        mov     byte [fixture_xmit],0x80   ; send once instead of repeating
+        jmp     .check
+.lost_index:
+        mov     dword [fixture_fail_verb],0xf3000
+        jmp     .inject
+.lost_xmit:
+        mov     dword [fixture_fail_verb],0xf3200
+        jmp     .inject
 .timeout:
         mov     dword [fixture_fail_verb],0xa0000
         jmp     .inject
@@ -611,4 +674,4 @@ fixture_dp_live:
         repeat 8
                 db fixture_slots-fixture_controls+%-1
         end repeat
-        db 0xff,0xfe,0xfd,0
+        db 0xff,0xfe,0xfd,0xfc,0xfb,0xfa,0xf9,0
