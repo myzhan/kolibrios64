@@ -55,6 +55,11 @@ shell_control   db 1
 out_buffer      rb CONSOLE_CHUNK
 decimal         rb 21
 tail_row        rq 1
+write_row       rq 1
+cursor_height   db 1
+key_mode        db 1
+literal_output  db 1
+exit_mode       db 1
 column          rd 1
 scroll_rows     rd 1
 child_pid       rq 1
@@ -64,7 +69,7 @@ close_success   db 1
 pass_escape     db 1
 edit_keys       db 1
 program_path    rb PROCESS_ARGUMENT_BYTES
-pending_key     db 1
+pending_key     dw 1
 finished        db 1
 redraw          db 1
 serial_origin   rd 1
@@ -175,21 +180,21 @@ start:
         call    start_shell
 .main:
         call    read_output
+        call    shell_report
         cmp     byte [redraw], 0
         je      .input
         call    paint_terminal
 .input:
-        cmp     byte [pending_key], 0
+        cmp     word [pending_key], 0
         je      .paste_input
-        mov     edi, CONSOLE_WRITE
-        lea     rsi, [pending_key]
-        mov     edx, 1
+        mov     edi, CONSOLE_WRITE_KEY
+        movzx   esi, word [pending_key]
         mov     r10d, CONSOLE_NONBLOCK
         mov     eax, SYS_CONSOLE
         syscall
         cmp     rax, CONSOLE_BUSY
         je      .park
-        mov     byte [pending_key],0
+        mov     word [pending_key],0
 .paste_input:
         mov     eax,[paste_offset]
         cmp     eax,[paste_size]
@@ -207,12 +212,56 @@ start:
 .key_press:
         test    dl,0x80
         jnz     .main
+        cmp     byte [key_mode],0
+        je      .normal_key
+        ; An attached conio reader owns function and navigation keys.
+        ; Preserve the ordinary terminal shortcuts for byte-stream clients.
+        cmp     dl,1
+        je      .escape_key
+        cmp     dl,0x0f
+        je      .tab_key
+        cmp     dl,0x1c
+        je      .enter
+        cmp     dl,0x0e
+        je      .backspace
+        cmp     dl,0x3b
+        jb      .character
+        cmp     dl,0x44
+        jbe     .extended_key
+        cmp     dl,0x57
+        je      .extended_key
+        cmp     dl,0x58
+        je      .extended_key
+        cmp     edx,0x147
+        jb      .character
+        cmp     edx,0x153
+        jbe     .extended_key
+.character:
+        cmp     byte [shell_control],0
+        je      .text
+        cmp     dl,0x2f
+        je      .paste_key
+        or      al,32
+        cmp     al,'a'
+        jb      .main
+        cmp     al,'z'
+        ja      .main
+        sub     al,96
+        jmp     .queue
+.extended_key:
+        xor     eax,eax
+        jmp     .queue
+.tab_key:
+        mov     al,9
+        jmp     .queue
+.normal_key:
         cmp     edx, 1
         jne     .function
         cmp     byte [pass_escape],0
         je      .exit
         cmp     byte [finished],0
         jne     .exit
+.escape_key:
         mov     al,27
         jmp     .queue
 .function:
@@ -298,7 +347,8 @@ start:
 .backspace:
         mov     al, 8
 .queue:
-        mov     [pending_key], al
+        mov     byte [pending_key], al
+        mov     byte [pending_key+1], dl
         mov     dword [scroll_rows], 0
         mov     byte [redraw], 1
         jmp     .main
@@ -414,7 +464,10 @@ parse_program:
 
 start_shell:
         mov     dword [paste_size],0
-        mov     byte [pending_key],0
+        mov     word [pending_key],0
+        mov     byte [cursor_height],2
+        mov     byte [exit_mode],0
+        mov     byte [key_mode],0
         call    clear_history
         mov     edi, PROC_SPAWN_CONSOLE
         lea     rsi,[shell_path]
@@ -471,6 +524,11 @@ read_output:
         syscall
         test    rax, rax
         jnz     .out
+        cmp     byte [program_mode],0
+        je      .exit_status
+        cmp     byte [exit_mode],2
+        je      start.exit
+.exit_status:
         test    rdx,rdx
         jnz     .show_exit
         cmp     byte [close_success],0
@@ -478,6 +536,12 @@ read_output:
 .show_exit:
         mov     r14, rdx
         call    shell_restore_caption
+        cmp     byte [exit_mode],1
+        jne     .exit_text
+        set_native_caption finished_caption
+.exit_text:
+        mov     byte [key_mode],0
+        mov     byte [literal_output],0
         mov     byte [shell_escape],0
         mov     byte [finished], 1
         lea     rsi, [exit_prefix]
@@ -503,6 +567,7 @@ read_output:
 include '../common/encode-scalar.inc'
 include 'shell-text.inc'
 include 'shell-color.inc'
+include 'shell-cursor.inc'
 
 paint_terminal:
         call    clear_canvas
@@ -534,6 +599,7 @@ paint_terminal:
         jbe     .row
         cmp     byte [finished], 0
         jne     .finished
+        call    shell_paint_cursor
         cmp     byte [edit_keys],0
         je      .normal_help
         canvas_text 12, 298, COLOR_MUTED, edit_help
@@ -555,6 +621,8 @@ paint_terminal:
 serial_path   db '/sys/terminal'
 shell_path    db '/PROGRAMS/SHELL.BIN', 0
 launch_failed db 'Could not launch Shell.', 0
+finished_caption db 'Terminal [Finished]'
+.end:
 program_failed db 'Could not launch console program.', 0
 exit_prefix   db 10, '[Shell exited] Status ', 0
 program_exit  db 10, '[Program exited] Status ', 0

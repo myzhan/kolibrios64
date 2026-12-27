@@ -11,13 +11,18 @@ app_h_console:
         mov     r12, rcx
         mov     rbp, [app_task_running]
         mov     rax, [r12 + CPU_FRAME_RDI]
-        cmp     rax, CONSOLE_INFO
+        cmp     rax, CONSOLE_PENDING
         ja      .invalid
         mov     ebx, eax
+        cmp     ebx, CONSOLE_READ_KEY
+        je      .check_mode
         cmp     ebx, CONSOLE_INFO
-        je      .resolve
+        jae     .resolve
+.check_mode:
         cmp     qword [r12 + CPU_FRAME_R10], CONSOLE_NONBLOCK
         ja      .invalid
+        cmp     ebx, CONSOLE_READ_KEY
+        je      .resolve
         cmp     qword [r12 + CPU_FRAME_RDX], 0
         je      .zero
 .resolve:
@@ -32,7 +37,16 @@ app_h_console:
         mov     r14, rax
         cmp     ebx, CONSOLE_INFO
         je      .attached
+        cmp     ebx, CONSOLE_KEY_MODE
+        je      .key_mode
+        cmp     ebx, CONSOLE_STATE
+        je      .state
         lea     r15, [r13 + task_console_input]
+        cmp     ebx, CONSOLE_PENDING
+        je      .pending
+        cmp     ebx, CONSOLE_READ_KEY
+        je      .read_key
+        ja      .invalid
         cmp     ebx, CONSOLE_READ
         je      .transfer
         lea     r15, [r13 + task_console_output]
@@ -46,12 +60,18 @@ app_h_console:
         mov     r14, rax
         cmp     ebx, CONSOLE_INFO
         je      .owner
+        cmp     ebx, CONSOLE_REPORT
+        je      .report
         lea     r15, [r13 + task_console_output]
         cmp     ebx, CONSOLE_READ
         je      .transfer
         test    r14, r14
         jz      .closed
         lea     r15, [r13 + task_console_input]
+        cmp     ebx, CONSOLE_WRITE_KEY
+        je      .write_key
+        cmp     ebx, CONSOLE_WRITE
+        jne     .invalid
 .transfer:
         mov     rax, [r15 + console_used]
         cmp     ebx, CONSOLE_READ
@@ -76,6 +96,18 @@ app_h_console:
         mov     rcx, [rsp + 32]
         cmp     ebx, CONSOLE_READ
         je      .read
+        cmp     r13, rbp
+        jne     .output
+        ; Paste and byte-stream frontends supply no physical scan codes.
+        lea     rdi, [r13 + task_console_scans]
+        add     rdi, [r15 + console_used]
+        mov     rcx, [rsp + 32]
+        xor     eax, eax
+        rep     stosb
+        jmp     .write
+.output:
+        mov     qword [r13 + task_console_state], CONSOLE_BUSY
+.write:
         lea     rdi, [r15 + console_data]
         add     rdi, [r15 + console_used]
         mov     rsi, [r12 + CPU_FRAME_RSI]
@@ -88,8 +120,15 @@ app_h_console:
         mov     rdi, [r12 + CPU_FRAME_RSI]
         rep     movsb
         mov     rax, [rsp + 32]
+.consume:
         sub     [r15 + console_used], rax
         lea     rdi, [r15 + console_data]
+        mov     rcx, [r15 + console_used]
+        rep     movsb
+        cmp     r13, rbp
+        je      .wake
+        lea     rdi, [r13 + task_console_scans]
+        lea     rsi, [rdi + rax]
         mov     rcx, [r15 + console_used]
         rep     movsb
 .wake:
@@ -109,6 +148,52 @@ app_h_console:
         mov     byte [rax + thread_blocked], APP_THREAD_LINK_WAIT
         call    app_task_yield
         jmp     .resolve
+.key_mode:
+        mov     rax, [r12 + CPU_FRAME_RSI]
+        cmp     rax, 1
+        ja      .invalid
+        xchg    [rbp + task_console_key_mode], rax
+        jmp     .out
+.report:
+        ; A report only acknowledges bytes the frontend has drained.
+        ; A concurrent write after its last read keeps queries busy.
+        cmp     qword [r13 + task_console_output + console_used], 0
+        jne     .mode
+        mov     rax, [r12 + CPU_FRAME_RSI]
+        test    rax, rax
+        js      .invalid
+        mov     [r13 + task_console_state], rax
+.mode:
+        test    r14, r14
+        jz      .zero
+        mov     rax, [r14 + task_console_key_mode]
+        jmp     .out
+.state:
+        mov     rax, [r13 + task_console_state]
+        jmp     .out
+.pending:
+        mov     rax, [r15 + console_used]
+        jmp     .out
+.read_key:
+        cmp     qword [r15 + console_used], 0
+        je      .empty
+        movzx   eax, byte [r13 + task_console_scans]
+        shl     eax, 8
+        mov     al, [r15 + console_data]
+        mov     [rsp + 32], rax
+        mov     eax, 1
+        jmp     .consume
+.write_key:
+        mov     rcx, [r15 + console_used]
+        cmp     rcx, CONSOLE_CAPACITY
+        jae     .busy
+        mov     eax, [r12 + CPU_FRAME_RSI]
+        mov     [r15 + console_data + rcx], al
+        shr     eax, 8
+        mov     [r13 + task_console_scans + rcx], al
+        inc     qword [r15 + console_used]
+        mov     qword [rsp + 32], 1
+        jmp     .wake
 .attached:
         mov     rdx, [r13 + task_pid]
         mov     [r12 + CPU_FRAME_RDX], rdx

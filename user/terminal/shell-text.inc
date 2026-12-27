@@ -7,12 +7,14 @@ clear_history:
         mov     ecx,HISTORY_ROWS
         rep stosb
         mov     [tail_row],rax
+        mov     [write_row],rax
         mov     [column],eax
         mov     [row_bytes],eax
         mov     [scroll_rows],eax
         mov     [utf8_needed],al
         mov     [utf8_count],al
         mov     [shell_escape],al
+        mov     [literal_output],al
         call    shell_reset_color
         mov     byte [redraw],1
         ret
@@ -80,6 +82,13 @@ append_byte:
 .done:
         ret
 .control:
+        cmp     byte [literal_output],0
+        je      .normal
+        cmp     al,27
+        je      shell_start_escape
+        cmp     al,32
+        jb      .replacement
+.normal:
         cmp     al,27
         je      shell_start_escape
         cmp     al,12
@@ -137,6 +146,48 @@ append_byte:
         mov     [r10+rdx*8],eax
         mov     [r10+rdx*8+4],ecx
         mov     eax,[row_bytes]
+        ; A cursor move can put us in the middle of a UTF-8 row. Move
+        ; only the suffix after the overwritten scalar, including its NUL.
+        cmp     byte [rdi+rax],0
+        je      .append
+        mov     ecx,eax
+.skip_scalar:
+        inc     ecx
+        mov     dl,[rdi+rcx]
+        and     dl,0xc0
+        cmp     dl,0x80
+        je      .skip_scalar
+        lea     r8d,[rax+r9]
+        cmp     r8d,ecx
+        je      .write
+        jb      .shrink
+        mov     edx,ecx
+.find_end:
+        cmp     byte [rdi+rdx],0
+        je      .expand
+        inc     edx
+        inc     r8d
+        jmp     .find_end
+.expand:
+        mov     r11b,[rdi+rdx]
+        mov     [rdi+r8],r11b
+        dec     r8d
+        dec     edx
+        cmp     edx,ecx
+        jae     .expand
+        jmp     .write
+.shrink:
+        mov     dl,[rdi+rcx]
+        mov     [rdi+r8],dl
+        inc     ecx
+        inc     r8d
+        test    dl,dl
+        jnz     .shrink
+        jmp     .write
+.append:
+        lea     ecx,[rax+r9]
+        mov     byte [rdi+rcx],0
+.write:
         lea     r8,[utf8_bytes]
         xor     ecx,ecx
 .copy:
@@ -146,7 +197,6 @@ append_byte:
         inc     ecx
         cmp     ecx,r9d
         jb      .copy
-        mov     byte [rdi+rax],0
         mov     [row_bytes],eax
         inc     dword [column]
         ret
@@ -155,19 +205,27 @@ append_byte:
         je      .done
         call    .address
         mov     eax,[row_bytes]
+        mov     r8b,[rdi+rax]
 .previous:
         dec     eax
         mov     dl,[rdi+rax]
         and     dl,0xc0
         cmp     dl,0x80
         je      .previous
-        mov     byte [rdi+rax],0
         mov     [row_bytes],eax
         dec     dword [column]
+        test    r8b,r8b
+        jnz     .erase_inside
+        mov     byte [rdi+rax],0
+        cmp     dword [column],0
         jnz     .done
         lea     rdi,[wrapped_rows]
         cmp     byte [rdi+rcx],0
         je      .done
+        mov     rax,[write_row]
+        cmp     rax,[tail_row]
+        jne     .done
+        dec     qword [write_row]
         dec     qword [tail_row]
         cmp     dword [scroll_rows],0
         je      .restore
@@ -184,9 +242,19 @@ append_byte:
 .restored:
         mov     [row_bytes],eax
         ret
+.erase_inside:
+        mov     al,' '
+        call    .ascii
+        dec     dword [column]
+        dec     dword [row_bytes]
+        ret
 .newline:
         xor     edx,edx
 .next_row:
+        inc     qword [write_row]
+        mov     rax,[write_row]
+        cmp     rax,[tail_row]
+        jbe     .return
         inc     qword [tail_row]
         cmp     dword [scroll_rows],0
         je      .reset
@@ -208,7 +276,7 @@ append_byte:
         pop     rsi
         ret
 .address:
-        mov     rcx,[tail_row]
+        mov     rcx,[write_row]
         and     ecx,HISTORY_ROWS-1
         imul    edi,ecx,TEXT_PITCH
         lea     rax,[history]

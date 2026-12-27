@@ -11,6 +11,13 @@ SYS_CONSOLE = 14
 CONSOLE_READ = 0
 CONSOLE_WRITE = 1
 CONSOLE_INFO = 2              ; ATTACHED returns frontend PID in RDX
+; Byte streams and keyboard events consume the same ordered input queue.
+CONSOLE_READ_KEY = 3          ; child receives scan:byte, R10 = NONBLOCK or 0
+CONSOLE_WRITE_KEY = 4         ; frontend supplies scan:byte in SI
+CONSOLE_REPORT = 5            ; frontend publishes state in RSI, returns key mode
+CONSOLE_STATE = 6             ; child reads state after pending output is rendered
+CONSOLE_KEY_MODE = 7          ; child opts in to extended keyboard events in RSI
+CONSOLE_PENDING = 8           ; input count, no side effects
 CONSOLE_NONBLOCK = 1
 CONSOLE_ATTACHED = 1
 CONSOLE_OWNER = 2

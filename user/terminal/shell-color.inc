@@ -120,10 +120,10 @@ shell_escape_byte:
         ret
 .final:
         mov     byte [shell_escape],0
-        cmp     al,'m'
-        jne     .done
         cmp     dl,SHELL_CSI
         jne     .done
+        cmp     al,'m'
+        jne     shell_cursor_command
         movzx   ecx,byte [shell_sgr_index]
         inc     ecx
         lea     rdi,[shell_sgr]
