@@ -112,6 +112,51 @@ static const char *scan_set(const char *p,unsigned long *map) {
     return p+1;
 }
 
+/* Decode one scalar, keeping its bytes for a possible scanset mismatch.
+   A non-continuation after a bad prefix belongs to the next read. */
+static int scan_utf8(ScanInput *in,unsigned char *raw) {
+    int c=scan_peek(in);
+    if(c<0) return -1;
+    raw[0]=c;
+    scan_take(in);
+    if(c<128) return c;
+    if(c<0xc2 || c>0xf4) return -1;
+    int n=c<0xe0?2:c<0xf0?3:4;
+    int value=c&(0x7f>>n);
+    for(int i=1;i<n;++i) {
+        c=scan_peek(in);
+        if((c&0xc0)!=0x80) return -1;
+        raw[i]=c;
+        scan_take(in);
+        value=(value<<6)|(c&63);
+    }
+    if((n==3 && value<0x800) || (n==4 && value<0x10000) ||
+       (value>=0xd800 && value<=0xdfff) || value>0x10ffff) return -1;
+    return value;
+}
+
+/* Walk ranges in the format instead of allocating a Unicode bitmap.
+   Validate the complete set once before consuming any input. */
+static int scan_wide_set(const char *set,const char **after,int scalar) {
+    int inverse=*set=='^',found=0;
+    ScanInput fmt={0,(const unsigned char *)set+inverse,0,scan_empty};
+    unsigned char raw[4];
+    do {
+        int first=scan_utf8(&fmt,raw),last=first;
+        if(first<0) return -1;
+        if(scan_peek(&fmt)=='-' && fmt.text[fmt.used+1]!=']') {
+            size_t mark=fmt.used;
+            scan_take(&fmt);
+            last=scan_utf8(&fmt,raw);
+            if(last<0) return -1;
+            if(last<first) { fmt.used=mark; last=first; }
+        }
+        if(first<=scalar && scalar<=last) found=1;
+    } while(scan_peek(&fmt)!=']');
+    if(after) *after=(const char *)fmt.text+fmt.used+1;
+    return found!=inverse;
+}
+
 static int scan_fields(ScanInput *in,const char *format,__va_list_struct *ap) {
     const char *p=format;
     int converted=0;
@@ -144,10 +189,45 @@ static int scan_fields(ScanInput *in,const char *format,__va_list_struct *ap) {
             if(!suppress) scan_store(scan_arg(ap),rank,in->used);
             continue;
         }
+        if(ch=='C' || ch=='S') { ch+='a'-'A'; rank=rank_long; }
         if(!width) width=ch=='c'?1:~0U;
+        if(rank==rank_long && (ch=='c' || ch=='s' || ch=='[')) {
+            const char *set=p;
+            if(ch=='[' && scan_wide_set(set,&p,-1)<0) break;
+            if(ch=='s') scan_space(in);
+            if(scan_peek(in)<0) goto input_failure;
+            int *dst=suppress?0:scan_arg(ap);
+            unsigned count=0;
+            while(count<width && scan_peek(in)>=0) {
+                if(ch=='s' && isspace(scan_peek(in))) break;
+                unsigned char raw[4];
+                size_t mark=in->used;
+                int scalar=scan_utf8(in,raw);
+                if(scalar<0) {
+                    errno=EILSEQ;
+                    if(in->file) in->file->error=1;
+                    goto input_failure;
+                }
+                if(ch=='[' && !scan_wide_set(set,0,scalar)) {
+                    if(in->file && !stream_unread(in->file,raw,in->used-mark))
+                        goto input_failure;
+                    in->used=mark;
+                    break;
+                }
+                if(dst) dst[count]=scalar;
+                ++count;
+            }
+            if(ch=='c' && count<width) goto input_failure;
+            if(!count) break;
+            if(!suppress) {
+                if(ch!='c') dst[count]=0;
+                ++converted;
+            }
+            continue;
+        }
         if(ch=='c' || ch=='s' || ch=='[') {
             unsigned long map[4];
-            if(rank!=rank_int) break; /* no wide-character runtime */
+            if(rank!=rank_int) break;
             if(ch=='[') {
                 p=scan_set(p,map);
                 if(!p) break;
@@ -213,7 +293,10 @@ input_failure:
 int vfscanf(FILE *file,const char *format,__va_list_struct *ap) {
     ScanInput in={file,0,0,scan_empty};
     int result=scan_fields(&in,format,ap);
-    if(in.pending>=0) ungetc(in.pending,file);
+    if(in.pending>=0) {
+        unsigned char byte=in.pending;
+        stream_unread(file,&byte,1);
+    }
     return result;
 }
 int vscanf(const char *format,__va_list_struct *ap) {

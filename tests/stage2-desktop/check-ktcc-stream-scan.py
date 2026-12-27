@@ -52,9 +52,22 @@ def check(work, bin_dir):
         print('PASS guest scanf and vscanf read live keys across lines and preserve the delimiter')
 
 
+def check_wide(work, bin_dir):
+    suite = runpy.run_path(str(HERE / 'check-ktcc-upstream.py'))
+    files = {'/WIDE.C': HERE / 'ktcc-wide-scan.c', TCC + 'LIB/LIBC.A': ROOT / 'build/user-ktcc/libc.a'}
+    commands = ['-Werror /wide.c -o /w.bin', '!/w.bin', '-Werror /wide.c -lc -o /w.bin', '!/w.bin']
+    for cmd, (status, log) in zip(commands, suite['run_batch'](work, bin_dir, files, commands)):
+        assert status == 0, (cmd, status, log)
+        if cmd.startswith('!'):
+            assert log == b'wide scan OK\r\n', log
+    print('PASS guest UTF-8 wide fields, ranges, delimiter pushback and EILSEQ with embedded and archive libc')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-ktcc-stream-scan.', dir='/tmp') as tmp:
         check(Path(tmp), args.bin_dir.resolve())
+    with tempfile.TemporaryDirectory(prefix='k64-ktcc-wide-scan.', dir='/tmp') as tmp:
+        check_wide(Path(tmp), args.bin_dir.resolve())

@@ -691,7 +691,12 @@ parser. Hexadecimal input rounds to nearest, ties to even, at the
 destination precision. A NaN payload is consumed without preserving its
 bits. Decimal conversion retains 19 significant digits. Correct rounding
 and range-error reporting for every decimal input are not guaranteed.
-Wide-character scans are unsupported.
+Wide fields `%lc`, `%ls`, `%l[...]`, `%C` and `%S` decode UTF-8 into
+32-bit wchar_t values. Width counts Unicode scalars and `%n` counts bytes.
+Whitespace follows the C locale. A scanset can contain UTF-8 ranges. An
+unmatched character remains readable in full, even on a nonseekable
+stream. Invalid or truncated sequences raise EILSEQ and set the stream
+error indicator for file input.
 
 Run `tcc -o /libc.bin /kolibrios/develop/tcc/samples/libc_test.c` then
 `term --exec /libc.bin`. The sample prints the local time and ends with

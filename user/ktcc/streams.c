@@ -4,11 +4,12 @@
 typedef struct K64File {
     unsigned flags;
     int endpoint;
-    int eof, error, pushed; /* zero when empty, otherwise unsigned byte + 1 */
+    int eof, error, pushed;
     long pos, generation;
     char *path, *buffer;
     size_t capacity, used, next;
     struct K64File *link;
+    unsigned char lookahead[4]; /* one UTF-8 scalar, in reverse order */
 } FILE;
 typedef long fpos_t;
 enum { RD=1, WR=2, APP=4, CON=8, TEMP=16, OWNBUF=32, LINEBUF=64, DIRTY=128, ENDPOINT=256 };
@@ -418,25 +419,29 @@ int fsetpos(FILE *f,const fpos_t *pos) {
 }
 void rewind(FILE *f) { fseek(f,0,0); clearerr(f); }
 
-/* Like KTCC libc.obj, keep one virtual byte. The position always names
-   the next logical byte, including for ftell and SEEK_CUR. */
-int ungetc(int c,FILE *f) {
-    if(!f || !(f->flags&RD) || c==-1 || f->pushed || flush_output(f)) return -1;
+/* A failed wide scanset match must leave the entire scalar available,
+   even on a pipe or terminal. pos always names the next logical byte. */
+static int stream_unread(FILE *f,const unsigned char *bytes,unsigned n) {
+    if(!f || !(f->flags&RD) || n>sizeof(f->lookahead)-f->pushed || flush_output(f)) return 0;
     if(!(f->flags&(CON|ENDPOINT))) {
-        if(!f->pos) return -1;
-        --f->pos;
+        if(f->pos<n) return 0;
+        f->pos-=n;
     }
-    f->pushed=(unsigned char)c+1;
+    while(n) f->lookahead[f->pushed++]=bytes[--n];
     f->eof=0;
-    return (unsigned char)c;
+    return 1;
+}
+int ungetc(int c,FILE *f) {
+    unsigned char byte=c;
+    if(!f || c==-1 || f->pushed || !stream_unread(f,&byte,1)) return -1;
+    return byte;
 }
 
 static size_t read_buffered(FILE *f,char *p,size_t bytes) {
     if(flush_output(f) || f->eof) return 0;
     size_t done=0;
-    if(f->pushed) {
-        p[done++]=f->pushed-1;
-        f->pushed=0;
+    while(done<bytes && f->pushed) {
+        p[done++]=f->lookahead[--f->pushed];
         if(!(f->flags&(CON|ENDPOINT))) ++f->pos;
     }
     while(done<bytes) {
