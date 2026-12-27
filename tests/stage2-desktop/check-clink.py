@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Exercise Clink's AMD64 standard and BigObj links on a private guest disk."""
+import argparse
+import os
+from pathlib import Path
+import runpy
+import shutil
+import struct
+import subprocess
+import tempfile
+
+from fixture_manifest import fixture_manifest
+
+HERE = Path(__file__).resolve().parent
+suite = runpy.run_path(str(HERE/'check-ktcc-upstream.py'))
+coff = runpy.run_path(str(HERE/'check-ar-coff.py'))
+ROOT = suite['ROOT']
+HEADER, SECTION, SYM, BIG, UUID = (coff[k] for k in ('HEADER', 'SECTION', 'SYMBOL', 'BIG_SYMBOL', 'BIG_UUID'))
+DATA = 0xc0100040
+CODE = 0x60100020
+SIZE = 9*1024*1024+17
+LINK = '!/programs/clink.bin '
+
+
+def standard(payload, symbols, relocations=(), section=b'.data', flags=DATA):
+    rel = b''.join(struct.pack('<IIH', *r) for r in relocations)
+    h = HEADER.pack(0x8664, 1, 41, 60+len(payload)+len(rel), len(symbols), 0, 0)
+    sec = SECTION.pack(section, 0, 0, len(payload), 60, 60+len(payload) if rel else 0,
+                       0, len(relocations), 0, flags)
+    return h+sec+payload+rel+b''.join(symbols)+struct.pack('<I', 4)
+
+
+def large():
+    # Force both the pre-link and post-link relocation target above 65535.
+    records = [SYM.pack(b'private', 0, 1, 0, 3, 0)]
+    records.extend(SYM.pack(f's{i:06x}'.encode(), i, 1, 0, 2, 0) for i in range(1, 65537))
+    data = b'first'+bytes(SIZE-9)+b'last'
+    return standard(data, records, [(8, 65536, 1), (24, 0, 1)])
+
+
+def bigobj():
+    # A surviving 32-bit associative COMDAT edge and a forward weak alias.
+    count = 65536
+    first = 56+40*count
+    records = [
+        BIG.pack(b'.meta', 0, 1, 0, 3, 1), struct.pack('<12xHBBH2x', 0, 5, 0, 1),
+        BIG.pack(b'weakref', 0, 0, 0, 105, 1), struct.pack('<II12x', 6, 3),
+        BIG.pack(b'.text', 0, count, 0, 3, 1), struct.pack('<I8xHBBH2x', 1, 0, 2, 0, 1),
+        BIG.pack(b'high', 0, count, 32, 2, 0), BIG.pack(b'abs', 17, -1, 0, 2, 0),
+    ]
+    h = struct.pack('<HHHHI16s16xIII', 0, 65535, 2, 0x8664, 72, UUID, count, first+2, len(records))
+    sections = [SECTION.pack(b'.meta', 0, 0, 1, first, 0, 0, 0, 0, DATA|0x1000)]
+    sections.extend(SECTION.pack(f'.p${i:05x}'.encode(), 0, 0, 0, 0, 0, 0, 0, 0, DATA)
+                    for i in range(1, count-1))
+    sections.append(SECTION.pack(b'.text', 0, 0, 1, first+1, 0, 0, 0, 0, CODE|0x1000))
+    return h+b''.join(sections)+b'A\xc3'+b''.join(records)+struct.pack('<I', 4)
+
+
+def verify_large(obj, original):
+    machine, sections, stamp, sym, count, _, _ = HEADER.unpack_from(obj)
+    assert (machine, sections, stamp, count) == (0x8664, 1, 41, 65538)
+    sec = SECTION.unpack_from(obj, 20)
+    assert sec[3] == SIZE+16 and sec[7] == 4
+    assert obj[sec[4]:sec[4]+16] == bytes(16)
+    assert obj[sec[4]+16:sec[4]+16+SIZE] == original[60:60+SIZE]
+    assert list(struct.iter_unpack('<IIH', obj[sec[5]:sec[5]+40])) == [
+        (0, 65537, 1), (8, 0, 1), (24, 65537, 1), (40, 1, 1)]
+    assert SYM.unpack_from(obj, sym+65537*18)[0:3] == (b's010000\0', 65536+16, 1)
+    table = sym+18*count
+    assert table+struct.unpack_from('<I', obj, table)[0] == len(obj)
+    for i, (name, offset) in enumerate(((b'private@/start.obj', 0), (b'private@/huge.obj', 16))):
+        raw, value, sec, _, storage, _ = SYM.unpack_from(obj, sym+18*i)
+        pos = table+struct.unpack_from('<I', raw, 4)[0]
+        assert obj[pos:obj.index(0, pos)] == name
+        assert (value, sec, storage) == (offset, 1, 3)
+
+
+def verify_big(obj):
+    head = struct.unpack_from('<HHHHI16s16xIII', obj)
+    assert head[:7] == (0, 65535, 2, 0x8664, 72, UUID, 65537)
+    sym, count = head[7:]
+    assert (count, len(obj)) == (9, sym+9*20+4)
+    data = SECTION.unpack_from(obj, 56)
+    assert data[7] == 2
+    assert list(struct.iter_unpack('<IIH', obj[data[5]:data[5]+20])) == [(0, 6, 1), (8, 7, 1)]
+    assert BIG.unpack_from(obj, sym+20)[2] == 2
+    assert struct.unpack_from('<HBBH', obj, sym+2*20+12) == (1, 5, 0, 1)
+    assert struct.unpack_from('<HBBH', obj, sym+4*20+12) == (1, 2, 0, 1)
+    assert BIG.unpack_from(obj, sym+5*20)[0:3] == (b'high\0\0\0\0', 0, 65537)
+    assert BIG.unpack_from(obj, sym+6*20)[0:3] == (b'abs\0\0\0\0\0', 17, -1)
+    assert BIG.unpack_from(obj, sym+7*20)[4:] == (105, 1)
+    assert struct.unpack_from('<II', obj, sym+8*20) == (5, 3)
+    text = SECTION.unpack_from(obj, 56+40*65536)
+    assert obj[text[4]] == 0xc3 and text[9] & 0x1000
+
+
+def check(work, bin_dir):
+    files = fixture_manifest(suite['builder'], ROOT/'user/desktop-manifest.json')
+    extra = {p: files[p] for p in ('/PROGRAMS/CLINK.BIN', '/PROGRAMS/AR.BIN')}
+    fork = Path(os.environ.get('FASM2_DIR', ROOT.parent/'fasm2')).resolve()
+    asm = os.environ.get('FASMG', fork/'build/fasm2-bootstrap/fasmg-macos-x64')
+    for name, flags in [('refs', []), ('defs', ['-iPROVIDER = 1'])]:
+        path = work/(name+'.obj')
+        subprocess.run([asm, "-iInclude 'fasm2.inc'", *flags, HERE/'clink-probe.asm', path],
+                       env=dict(os.environ, INCLUDE=str(fork/'include')), check=True)
+        extra['/'+path.name] = path
+    tower, huge = bigobj(), large()
+    # The first function refers to the second one's symbol table record.
+    funcs = standard(b'\xc3\xc3', [
+        SYM.pack(b'fn1', 0, 1, 32, 2, 1), struct.pack('<IIII2x', 0, 1, 0, 2),
+        SYM.pack(b'fn2', 1, 1, 32, 2, 1), struct.pack('<II10x', 0, 1),
+    ], section=b'.text', flags=CODE)
+    base = standard(bytes(16), [SYM.pack(b'entry', 0, 1, 0, 2, 0),
+                               SYM.pack(b'abs', 0, 0, 0, 2, 0),
+                               SYM.pack(b'weakref', 0, 0, 0, 2, 0)], [(0, 1, 1), (8, 2, 1)])
+    start = standard(bytes(16), [SYM.pack(b'private', 0, 1, 0, 3, 0),
+                                SYM.pack(b's010000', 0, 0, 0, 2, 0)], [(0, 1, 1), (8, 0, 1)])
+    bad = bytearray(coff['bigobj']())
+    bad[12] ^= 1
+    overlap = bytearray(start)
+    struct.pack_into('<I', overlap, 44, 60)
+    sources = {'/huge.obj': huge, '/wide.obj': tower, '/start.obj': start, '/base.obj': base,
+               '/func.obj': funcs, '/bad.obj': bad, '/over.obj': overlap,
+               '/pad.obj': standard(bytes(16), [SYM.pack(b'cin', 0, 1, 0, 2, 0)],
+                                    [(0, 0, 0), (4, 0, 14), (0, 43, 15), (8, 0, 16)]),
+               '/pair.obj': standard(bytes(8), [SYM.pack(b'x', 0, 1, 0, 2, 0)], [(0, 7, 15)])}
+    for i, (name, raw) in enumerate(sources.items()):
+        path = work/f'source-{i}'
+        path.write_bytes(raw)
+        extra[name] = path
+    commands = [
+        LINK+'-v --no-undefined /start.obj /huge.obj -o /large.obj',
+        LINK+'-v --no-undefined /base.obj /wide.obj -o /mix.obj',
+        '!/programs/ar.bin rcs /mix.a /mix.obj',
+        LINK+'/refs.obj -o /step.obj',
+        LINK+'--no-undefined /step.obj /defs.obj -o /ok.obj',
+        LINK+'--no-undefined /refs.obj -o /ok.obj',
+        LINK+'--no-undefined /defs.obj /func.obj -o /aux.obj',
+        LINK+'/pad.obj -o /padded.obj',
+        LINK+'/pair.obj -o /ok.obj',
+        LINK+'/over.obj -o /ok.obj',
+        LINK+'/bad.obj -o /ok.obj',
+        LINK+'-o /./STEP.OBJ /step.obj',
+    ]
+    results = suite['run_batch'](work, bin_dir, extra, commands, memory=512)
+    for cmd, (status, out) in zip(commands, results, strict=True):
+        expected = int(cmd.endswith('/ok.obj') and '/step.obj' not in cmd or '/./STEP.OBJ' in cmd)
+        assert status == expected, (cmd, status, out[:240])
+    assert b'65538 symbol records' in results[0][1] and b'65537 sections' in results[1][1]
+    assert b'external_function' in results[5][1] and b'external_name' in results[5][1]
+    read = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True).read
+    verify_large(read('/large.obj'), huge)
+    print('PASS >9 MiB AMD64 COFF, 65538 symbols, private labels and 32-bit relocation targets')
+    mix = read('/mix.obj')
+    verify_big(mix)
+    records, exports = coff['inspect'](read('/mix.a'))
+    assert records == [('mix.obj', mix)] and exports == [(s, 'mix.obj') for s in ('entry','high','abs')]
+    print('PASS BigObj v2 with 65537 sections, COMDAT association, weak fallback and ar index')
+    runpy.run_path(str(HERE/'check-obj2def.py'))['check_link'](read('/ok.obj'), False)
+    aux = read('/aux.obj')
+    pos, count = struct.unpack_from('<II', aux, 8)
+    fn = next(i for i in range(count) if aux[pos+18*i:pos+18*i+8]==b'fn1'+bytes(5))
+    assert struct.unpack_from('<I', aux, pos+18*(fn+1)+12)[0] == fn+2
+    padded = read('/padded.obj')
+    assert padded[76:116] == sources['/pad.obj'][76:116]
+    assert read('/huge.obj') == huge and read('/wide.obj') == tower
+    print('PASS deferred and strict resolution, function auxiliaries, PAIR, invalid input rollback')
+    paths = [Path(os.environ['LLVM_BIN'])] if 'LLVM_BIN' in os.environ else []
+    if shutil.which('llvm-readobj'):
+        paths.append(Path(shutil.which('llvm-readobj')).parent)
+    paths.extend(Path('/opt/homebrew/opt').glob('llvm*/bin'))
+    for folder in paths:
+        if (folder/'llvm-readobj').is_file():
+            for name in ('mix.obj', 'large.obj'):
+                path = work/name
+                path.write_bytes(read('/'+name))
+                output = subprocess.check_output([folder/'llvm-readobj', '--file-headers', path])
+                assert b'COFF-x86-64' in output
+            print('PASS LLVM reads the wide and standard COFF outputs')
+            break
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bin-dir', type=Path, default=ROOT/'build/fasm2')
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix='k64-clink.', dir='/tmp') as tmp:
+        check(Path(tmp), args.bin_dir.resolve())

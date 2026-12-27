@@ -226,15 +226,19 @@ def check(art, bin_dir):
         assert fs.read('/'+stem+'.def') == b'preserve', stem
     for stem in ('Long Name','longsym'):
         assert fs.read('/'+stem+'.def') == f'LIBRARY /{stem}.obj\n\nEXPORTS\nalpha\nbeta\n'.encode()
-    for stem, count in [('unicode',4),('tinygl',88)]:
+    for stem, minimum in [('unicode',4),('tinygl',90)]:
         module = fs.read('/lib/'+stem+'.k64')
         base = {b'K64LIB02':32,b'K64LIB03':40}[module[:8]]
-        assert struct.unpack_from('<I',module,12)[0] == count
+        # Compare every current export, including new GLU functions.
+        count, = struct.unpack_from('<I',module,12)
+        assert count >= minimum
         expected = f'LIBRARY /lib/{stem}.k64\n\nEXPORTS\n'.encode()
         for i in range(count):
             off = struct.unpack_from('<I',module,base+8*i+4)[0]
             assert off
             expected += module[off:module.index(0,off)]+b'\n'
+        if stem == 'tinygl':
+            assert b'gluQuadricOrientation\n' in expected and b'gluQuadricTexture\n' in expected
         assert fs.read('/lib/'+stem+'.def') == expected, stem
     assert fs.read('/defs.obj') == (art/'defs.obj').read_bytes()
     assert fs.read('/invalid.obj') == b'preserve'

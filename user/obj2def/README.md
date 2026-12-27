@@ -1,0 +1,54 @@
+# Obj2Def
+
+The C port of `programs/develop/obj2def/main.c` generates one import
+definition per input, replacing its extension with `.def`. It follows
+the named `EXPORTS` or `_EXPORTS` table in declaration order. Each entry
+is a pair of pointers to a name and a value. The last pair is zero.
+Constant values such as a version number are also accepted.
+
+```text
+obj2def -v /demo.obj /lib/unicode.k64
+obj2def --library /lib/unicode.k64 /api.o
+tcc /client.c /api.def -o /client.bin
+```
+
+The default `LIBRARY` line contains the input path just as in the original.
+Use `--library` when one or more object tables describe an installed
+native module with a different path. KTCC can then import the named
+functions from that module. Names containing DEF syntax and reserved
+words are quoted. Quoted command-line paths may contain spaces.
+
+- Original i386 COFF uses DIR32 references and 32-bit pairs. The optional
+  `START` initializer may be zero in the first row, as in the original
+  packed iconv and kmenu libraries. Reading an old library extracts metadata
+  only. A runnable client still requires a compatible native implementation.
+- AMD64 COFF uses ADDR64 references and 64-bit pairs. Both COFF formats
+  support auxiliary symbol records and extended relocation counts.
+- KTCC and Clang ELF64 x86-64 relocatables use R_X86_64_64 with explicit
+  RELA addends. Name pointers must resolve to bytes in the same object.
+  Linked executables and archives are outside this interface.
+- Native `.k64` modules use the system loader's named export enumeration.
+  Anonymous slots are skipped. A module with no named exports is rejected.
+
+The system file loader handles KPCK. Decoded `.o` and `.obj` files and
+resulting definitions each have a 64 MiB limit. Workspaces are demand
+paged. Malformed tables and failed conversions leave the corresponding
+output intact. Other input files are processed independently.
+
+## Build and verify
+
+Run from the repository root to regenerate only Obj2Def's C core.
+
+```sh
+python3 -B tools/gen-coff-tools.py --tool obj2def
+mkdir -p build/user-obj2def
+INCLUDE=../fasm2/include ../fasm2/build/fasm2-bootstrap/fasmg-macos-x64 "-iInclude 'fasm2.inc'" user/obj2def/obj2def.asm build/user-obj2def/obj2def.bin
+python3 -B tests/stage2-desktop/check-obj2def-objects.py --bin-dir build/fasm2 --require-upstream
+python3 -B tests/stage2-desktop/check-obj2def.py --bin-dir build/fasm2
+```
+
+The first test checks the four original KPCK objects under
+`../kolibrios/data/common/lib/`. Without `--require-upstream` it also
+runs on checkouts missing those fixtures. It creates large ELF and COFF
+objects with a host Clang, then runs the converter, compiler, linker
+and clients inside a 128 MiB guest.

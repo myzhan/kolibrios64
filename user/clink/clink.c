@@ -1,11 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Relocatable AMD64 COFF linker, after programs/develop/clink.
 #include "coff-tools.h"
-enum { INPUT=768*1024, OUTPUT=768*1024, MAX_PARTS=1024, MAX_SECS=256,
-       MAX_SYMS=16384, HASH=8192 };
-static byte inputs[INPUT],result[OUTPUT];
-static unsigned in_used,out_used,nparts,nsecs,nsym,nmap,str_start;
-static unsigned mapping[MAX_SYMS],buckets[HASH];
+extern long process_call(long,long,long,long);
+extern long clink_mutate(long,const void *,long,long);
+extern long clink_cwd(char *,long);
+enum { INPUT=64*1024*1024, OUTPUT=64*1024*1024, MAX_PARTS=262144, MAX_SYMS=1048576 };
+static byte *inputs,*result,*weak_state,*regions;
+static unsigned in_used,out_used,nparts,nsecs,nsym,nmap,str_start,out_stride=18;
+static unsigned *mapping,*buckets,*comdats,*by_name,symbol_mask,part_mask;
+static int strict,verbose;
+static const byte big_uuid[]={0xc7,0xa1,0xba,0xd1,0xee,0xba,0xa9,0x4b,
+                              0xaf,0x20,0xfa,0xf6,0x6a,0xa4,0xdc,0xb8};
+
+// Stable addresses are needed while interning names and assigning sections.
+// PROCESS_BLOCK_RESERVE commits zero-filled pages on demand.
+static void *workspace(unsigned bytes) {
+    long p=process_call(92,bytes?bytes:1,0,0);
+    return p>0?(void *)p:0;
+}
+static unsigned table_mask(unsigned n) {
+    unsigned cap=4;
+    while(cap<2*n) cap*=2;
+    return cap-1;
+}
+static unsigned name_hash(const char *s,unsigned n) {
+    unsigned h=2166136261u;
+    while(n--) h=(h^(byte)*s++)*16777619u;
+    return h^(h>>16);
+}
 typedef struct {
     unsigned size,flags,data,rel,rel_count;
     const char *name;
@@ -15,14 +37,15 @@ typedef struct {
     const byte *data,*rel;
     const char *name,*key;
     unsigned name_len,key_len,flags,selection,parent,discarded,stamp;
-    unsigned size,index,offset,nrel,map_base,sym_count;
+    unsigned size,index,offset,nrel,map_base,sym_count,visit;
 } Part;
 typedef struct {
     const byte *raw,*strings;
-    unsigned count,first,map_base,str_size;
+    const char *path;
+    unsigned count,first,map_base,str_size,stride;
 } Module;
-static Section groups[MAX_SECS];
-static Part parts[MAX_PARTS];
+static Section *groups;
+static Part *parts;
 static Module mods[256];
 
 static void put16(byte *p,unsigned x) { p[0]=x; p[1]=x>>8; }
@@ -47,27 +70,71 @@ static const char *long_name(Module *m,unsigned off,unsigned *len) {
     *len=bounded(p,n);
     return *len && *len<n ? p : 0;
 }
+// Standard COFF stores reserved section numbers in the top two slots.
+// Normalize them to the BigObj representation before handling definitions.
+static unsigned section_number(const byte *s,unsigned stride) {
+    if(stride==20) return u32(s+12);
+    unsigned n=u16(s+12);
+    return n>=0xfffe?n|0xffff0000u:n;
+}
+static void set_section(byte *s,unsigned n) {
+    if(out_stride==20) put32(s+12,n);
+    else put16(s+12,n);
+}
+// Reject overlapping headers, raw data, relocations and symbol tables.
+static int claim(unsigned size,unsigned off,unsigned n) {
+    if(!n) return 1;
+    if(off>size || n>size-off) return 0;
+    while(n) {
+        unsigned bits=8-(off&7);
+        if(bits>n) bits=n;
+        byte mask=((1u<<bits)-1)<<(off&7);
+        if(regions[off/8]&mask) return 0;
+        regions[off/8]|=mask;
+        off+=bits; n-=bits;
+    }
+    return 1;
+}
 static int read_module(Module *m,const char *path) {
+    uint64_t info[5];
+    if(clink_mutate(34,path,(long)info,sizeof info) || (info[0]&16) ||
+       info[4]<20 || info[4]>INPUT-in_used) return 0;
+    unsigned size=info[4];
     byte *p=inputs+in_used;
-    long loaded=load_bounded(path,p,INPUT-in_used);
-    if(loaded<20) return 0;
-    unsigned size=loaded;
-    if(u16(p)!=0x8664 || u16(p+16)) return 0;
+    if(load_bounded(path,p,size)!=size) return 0;
     in_used+=size;
-    unsigned n=u16(p+2),sym=u32(p+8),count=u32(p+12);
-    if(!n || n>MAX_PARTS-nparts || 20+40*n>size || count>MAX_SYMS-nmap) return 0;
-    if(sym && (sym<20+40*n || sym+18ull*count+4>size)) return 0;
+    int big=!u16(p);
+    unsigned n,sym,count,stamp,header=big?56:20;
+    if(big) {
+        if(size<56 || u16(p+2)!=65535 || u16(p+4)!=2 || u16(p+6)!=0x8664 ||
+           !equal_bytes((const char *)p+12,(const char *)big_uuid,16) ||
+           u32(p+28) || u32(p+32) || u32(p+36) || u32(p+40)) return 0;
+        stamp=u32(p+8);
+        n=u32(p+44); sym=u32(p+48); count=u32(p+52);
+        out_stride=20;
+    } else {
+        if(u16(p)!=0x8664 || u16(p+16) || (u16(p+18)&0x2002) || u16(p+2)>0xfeff) return 0;
+        stamp=u32(p+4);
+        n=u16(p+2); sym=u32(p+8); count=u32(p+12);
+    }
+    m->path=path;
+    m->stride=big?20:18;
+    if(!n || n>MAX_PARTS-nparts || n>(size-header)/40 || count>MAX_SYMS-nmap) return 0;
+    unsigned head=header+40*n;
+    if(sym && (sym<head || sym>size-4 || count>(size-sym-4)/m->stride)) return 0;
     if(!sym && count) return 0;
     m->raw=p+sym;
     m->count=count;
-    m->strings=m->raw+18*count;
+    m->strings=m->raw+m->stride*count;
     m->str_size=sym ? u32(m->strings) : 0;
     if(sym && (m->str_size<4 || m->str_size>size-(m->strings-p))) return 0;
+    for(unsigned i=0;i<(size+7)/8;i++) regions[i]=0;
+    if(!claim(size,0,head) || !claim(size,sym,m->stride*count+m->str_size)) return 0;
     m->map_base=nmap;
     m->first=nparts;
     nmap+=count;
     for(unsigned i=0;i<n;i++) {
-        const byte *h=p+20+40*i;
+        const byte *h=p+header+40*i;
         unsigned len=bounded((const char *)h,8);
         const char *name=(const char *)h;
         if(!len) return 0;
@@ -86,10 +153,11 @@ static int read_module(Module *m,const char *path) {
         part->name=name;
         part->name_len=len;
         part->flags=flags&~RELOC_OVERFLOW;
-        part->stamp=u32(p+4);
+        part->stamp=stamp;
         unsigned data=u32(h+20),rel,bytes=u32(h+16),nr;
-        if(bytes && !(flags&128) && (data<20+40*n || (uint64_t)data+bytes>size)) return 0;
-        if(!relocation_table(p,size,h,20+40*n,&rel,&nr) || (nr && (flags&128))) return 0;
+        if((data || !(flags&128)) && !claim(size,data,bytes)) return 0;
+        if(!relocation_table(p,size,h,head,&rel,&nr) || (nr && (flags&128)) ||
+           !claim(size,u32(h+24),10*(nr+!!(flags&RELOC_OVERFLOW)))) return 0;
         part->size=bytes;
         part->data=bytes && !(flags&128) ? p+data : 0;
         part->rel=nr ? p+rel : 0;
@@ -110,22 +178,24 @@ static const char *input_name(Module *m,const byte *s,unsigned *len) {
 // definition in a non-associative COMDAT supplies its key.
 static int collect_keys(Module *m,unsigned n) {
     for(unsigned i=0;i<m->count;) {
-        const byte *s=m->raw+18*i;
-        unsigned aux=s[17],sec=u16(s+12);
+        const byte *s=m->raw+m->stride*i;
+        unsigned aux=s[m->stride-1],sec=section_number(s,m->stride);
         if(aux>=m->count-i) return 0;
         i+=1+aux;
         if(!sec || sec>n) continue;
         Part *part=parts+m->first+sec-1;
         if(!(part->flags&COMDAT)) continue;
-        if(s[16]==3 && aux==1 && s[32]) {
-            if(part->selection || s[32]>NEWEST) return 0;
-            part->selection=s[32];
+        const byte *a=s+m->stride;
+        if(s[m->stride-2]==3 && aux==1 && a[14]) {
+            if(part->selection || a[14]>NEWEST) return 0;
+            part->selection=a[14];
             if(part->selection==ASSOCIATIVE) {
-                unsigned parent=u16(s+30);
+                unsigned parent=u16(a+12);
+                if(m->stride==20) parent|=u16(a+16)<<16;
                 if(!parent || parent>n || parent==sec) return 0;
                 part->parent=m->first+parent-1;
             }
-        } else if(s[16]==2 && !part->key) {
+        } else if(s[m->stride-2]==2 && !part->key) {
             part->key=input_name(m,s,&part->key_len);
             if(!part->key || !part->key_len) return 0;
         }
@@ -152,27 +222,36 @@ static int select_parts(unsigned count) {
         Part *p=parts+i;
         if(!(p->flags&COMDAT) || p->selection==ASSOCIATIVE) continue;
         if(!p->selection || !p->key) return 0;
-        for(unsigned j=0;j<i;j++) {
-            Part *q=parts+j;
-            if(q->discarded || q->selection==ASSOCIATIVE || q->key_len!=p->key_len ||
-               !equal_bytes(p->key,q->key,p->key_len)) continue;
+        for(unsigned h=name_hash(p->key,p->key_len);;h++) {
+            unsigned *slot=comdats+(h&part_mask);
+            if(!*slot) { *slot=i+1; break; }
+            Part *q=parts+(*slot-1);
+            if(q->key_len!=p->key_len || !equal_bytes(p->key,q->key,p->key_len)) continue;
             if(q->selection!=p->selection || p->selection==UNIQUE) return 0;
             if(p->selection==SAME_SIZE && p->size!=q->size) return 0;
             if(p->selection==EXACT && !same_contents(p,q)) return 0;
             if((p->selection==LARGEST && p->size>q->size) ||
-               (p->selection==NEWEST && p->stamp>q->stamp)) q->discarded=i+1;
-            else p->discarded=j+1;
+               (p->selection==NEWEST && p->stamp>q->stamp)) {
+                q->discarded=i+1;
+                *slot=i+1;
+            } else p->discarded=*slot;
             break;
         }
     }
+    // Walk each association at most twice, including deep BigObj chains.
     for(unsigned i=0;i<nparts;i++) {
         Part *p=parts+i,*root=p;
-        for(unsigned depth=0;root->selection==ASSOCIATIVE;depth++) {
-            if(depth>=nparts) return 0;
+        while(root->selection==ASSOCIATIVE && !root->visit) {
+            root->visit=1;
             root=parts+root->parent;
             if(!(root->flags&COMDAT)) return 0;
         }
-        if(root!=p) p->discarded=root->discarded;
+        if(root->visit==1) return 0;
+        while(p->visit==1) {
+            p->discarded=root->discarded;
+            p->visit=2;
+            p=parts+p->parent;
+        }
     }
     return 1;
 }
@@ -184,12 +263,16 @@ static int layout_parts(void) {
         unsigned flags=part->flags,a=(flags>>20)&15;
         if(!a) a=5;
         unsigned alignment=1u<<(a-1);
-        unsigned j=0;
-        if(flags&COMDAT) j=nsecs;
-        else while(j<nsecs && ((groups[j].flags&COMDAT) ||
-                 groups[j].name_len!=part->name_len ||
-                 !equal_bytes(groups[j].name,part->name,part->name_len))) j++;
-        if(j==MAX_SECS) return 0;
+        unsigned j=nsecs;
+        if(!(flags&COMDAT)) {
+            for(unsigned h=name_hash(part->name,part->name_len);;h++) {
+                unsigned *slot=by_name+(h&part_mask);
+                if(!*slot) { *slot=nsecs+1; break; }
+                Section *old=groups+(*slot-1);
+                if(old->name_len==part->name_len &&
+                   equal_bytes(old->name,part->name,part->name_len)) { j=*slot-1; break; }
+            }
+        }
         Section *g=groups+j;
         if(j==nsecs) {
             nsecs++;
@@ -232,132 +315,199 @@ static const char *sym_name(const byte *s,unsigned *n) {
     *n=length(p);
     return p;
 }
-// Allocate definitions before aliases and undefined references. A strong
-// definition occupies one record, a weak external needs two. Deciding the
-// winner first keeps all subsequent symbol and relocation indices stable.
-enum { DEFINITION, WEAK, REFERENCE };
+static void print_name(const char *s,unsigned len) {
+    while(len) {
+        long n=console_out(s,len);
+        if(n<=0 || n>len) break;
+        s+=n; len-=n;
+    }
+}
+static void print_num(unsigned n) {
+    char digits[10],*p=digits+10;
+    do { *--p='0'+n%10; } while((n/=10));
+    print_name(p,digits+10-p);
+}
+
+// Allocate definitions before COMMON declarations, aliases and references.
+// A winning definition can own an auxiliary record. Decide its index before
+// binding the other modules' references so no later records need to move.
+enum { DEFINITION, COMMON, WEAK, REFERENCE };
 static int add_symbols(Module *m,unsigned section_count,unsigned pass) {
+    static char local[4096];
+    unsigned stride=m->stride;
     for(unsigned i=0;i<m->count;) {
-        const byte *s=m->raw+18*i;
-        unsigned aux=s[17],sec=u16(s+12),value=u32(s+8),len;
-        if(aux>=m->count-i || (sec>section_count && sec<0xfffe)) return 0;
-        int weak=s[16]==105,external=weak || s[16]==2;
+        const byte *s=m->raw+stride*i,*a=s+stride;
+        unsigned aux=s[stride-1],kind=s[stride-2],sec=section_number(s,stride),value=u32(s+8),len;
+        if(aux>=m->count-i || (sec>section_count && sec<0xfffffffeu)) return 0;
+        int weak=kind==105,external=weak || kind==2;
         if(weak) {
-            if(aux!=1 || sec || value || u32(s+18)>=m->count ||
-               !u32(s+22) || u32(s+22)>3) return 0;
-        } else if(aux && s[16]!=103 && !(s[16]==3 && aux==1 && sec && sec<=section_count))
+            if(aux!=1 || sec || value || u32(a)>=m->count ||
+               !u32(a+4) || u32(a+4)>4) return 0;
+        } else if(aux && kind!=103 && !(aux==1 && sec && sec<=section_count &&
+                   (kind==3 || (kind==2 && (u16(s+stride-4)&0x30)==0x20 && !u32(a+8)))))
             return 0;
         int dropped=sec && sec<=section_count && parts[m->first+sec-1].discarded;
         if(dropped && !external) { i+=aux+1; continue; }
         if(dropped) sec=value=0;
-        unsigned phase=weak ? WEAK : external && !sec && !value ? REFERENCE : DEFINITION;
+        unsigned phase=weak?WEAK:external && !sec?(value?COMMON:REFERENCE):DEFINITION;
         if(pass!=phase) { i+=aux+1; continue; }
         const char *name=input_name(m,s,&len);
         if(!name || !len) return 0;
         if(len==8 && equal_bytes(name,"_EXPORTS",8)) { name++; len--; }
+        // The original Clink disambiguates private labels as label@object.
+        // Retain section symbols, file records and already qualified names.
+        if((kind==3 || kind==6) && !aux && sec && sec<=section_count) {
+            unsigned k=0;
+            while(k<len && name[k]!='@') k++;
+            if(k==len) {
+                unsigned suffix=length(m->path);
+                if(len+1+suffix>=sizeof local) return 0;
+                copy_bytes((byte *)local,(const byte *)name,len);
+                local[len++]='@';
+                copy_bytes((byte *)local+len,(const byte *)m->path,suffix);
+                len+=suffix;
+                name=local;
+            }
+        }
         unsigned idx=nsym;
         if(external) {
-            unsigned hash=0;
-            for(unsigned k=0;k<len;k++) hash=hash*31+(byte)name[k];
-            unsigned tries=0;
-            for(;;hash++) {
-                unsigned *slot=&buckets[hash%HASH];
+            for(unsigned h=name_hash(name,len);;h++) {
+                unsigned *slot=buckets+(h&symbol_mask);
                 if(!*slot) { *slot=idx+1; break; }
                 unsigned n;
-                const char *old=sym_name(symtab+18*(*slot-1),&n);
+                const char *old=sym_name(symtab+out_stride*(*slot-1),&n);
                 if(n==len && equal_bytes(name,old,n)) { idx=*slot-1; break; }
-                if(++tries==HASH) return 0;
             }
         }
         mapping[m->map_base+i]=idx+1;
         i+=aux+1;
-        byte *dest=symtab+18*idx;
+        byte *dest=symtab+out_stride*idx;
         if(idx!=nsym) {
             if(weak) continue;
             if(!sec) {
-                if(!u16(dest+12) && value>u32(dest+8)) put32(dest+8,value);
+                if(!section_number(dest,out_stride) && value>u32(dest+8)) put32(dest+8,value);
                 continue;
             }
-            if(u16(dest+12)) { print("clink: duplicate external definition\n"); return 0; }
-        } else nsym+=1+aux;
-        copy_bytes(dest,s,18*(1+aux));
-        if(dropped) { put16(dest+12,0); put32(dest+8,0); }
+            print("clink: duplicate external definition: "); print_name(name,len); print("\n");
+            return 0;
+        }
+        if(dropped) aux=0;
+        nsym+=1+aux;
         if(len<=8) {
-            for(unsigned k=0;k<8;k++) dest[k]=k<len?name[k]:0;
+            for(unsigned k=0;k<len;k++) dest[k]=name[k];
         } else {
             unsigned offset=add_string(name,len);
             if(!offset) return 0;
             put32(dest+4,offset);
         }
+        put32(dest+8,value);
+        set_section(dest,sec);
+        put16(dest+out_stride-4,u16(s+stride-4));
+        dest[out_stride-2]=kind;
+        dest[out_stride-1]=aux;
+        byte *d=dest+out_stride;
+        if(aux) copy_bytes(d,a,stride*aux);
         if(sec && sec<=section_count) {
             Part *part=parts+m->first+sec-1;
             if(value>part->size) return 0;
-            put16(dest+12,part->index+1);
+            set_section(dest,part->index+1);
             put32(dest+8,value+part->offset);
-            if(aux && s[16]==3) {
+            if(aux && kind==3) {
                 Section *g=groups+part->index;
-                put32(dest+18,g->size);
-                put16(dest+22,g->rel_count>65535 ? 65535 : g->rel_count);
-                if(!part->selection) put32(dest+26,0);
+                put32(d,g->size);
+                put16(d+4,g->rel_count>65535 ? 65535 : g->rel_count);
+                if(!part->selection) put32(d+8,0);
                 unsigned parent=part->selection==ASSOCIATIVE ? parts[part->parent].index : part->index;
-                put16(dest+30,parent+1);
+                put16(d+12,parent+1);
+                put16(d+16,(parent+1)>>16);
             }
         }
     }
     return 1;
 }
 
-// Resolve TagIndex only after all inputs have an output mapping. The
-// fallback may appear later in the input, or be defined in another object.
-static byte weak_state[MAX_SYMS];
+// Resolve auxiliary symbol table indices only after all modules are bound.
 static int resolve_aliases(unsigned count) {
     for(unsigned j=0;j<count;j++) {
         Module *m=mods+j;
         for(unsigned i=0;i<m->count;) {
-            const byte *s=m->raw+18*i;
-            if(s[16]==105) {
-                unsigned idx=mapping[m->map_base+i]-1;
-                unsigned tag=mapping[m->map_base+u32(s+18)];
-                if(!tag || tag==idx+1) return 0;
-                byte *dest=symtab+18*idx;
-                if(dest[16]==105) {
-                    if(weak_state[idx] && (u32(dest+18)!=tag-1 || u32(dest+22)!=u32(s+22)))
-                        return 0;
-                    put32(dest+18,tag-1);
-                    weak_state[idx]=1;
+            const byte *s=m->raw+m->stride*i,*a=s+m->stride;
+            unsigned idx=mapping[m->map_base+i],kind=s[m->stride-2],aux=s[m->stride-1];
+            i+=1+aux;
+            if(!idx || !aux || (kind!=105 && kind!=2)) continue;
+            byte *dest=symtab+out_stride*(idx-1),*d=dest+out_stride;
+            if(kind==2) {
+                // Function-definition TagIndex and PointerToNextFunction.
+                if(dest[out_stride-2]!=2 || !dest[out_stride-1] ||
+                   parts[m->first+section_number(s,m->stride)-1].discarded) continue;
+                for(unsigned off=0;off<=12;off+=12) {
+                    unsigned k=u32(a+off);
+                    if(!k) continue;
+                    if(k>=m->count || !mapping[m->map_base+k]) return 0;
+                    put32(d+off,mapping[m->map_base+k]-1);
                 }
+                continue;
             }
-            i+=1+s[17];
+            unsigned tag=mapping[m->map_base+u32(a)];
+            if(!tag || tag==idx) return 0;
+            if(dest[out_stride-2]==105) {
+                if(weak_state[idx-1] && (u32(d)!=tag-1 || u32(d+4)!=u32(a+4))) return 0;
+                put32(d,tag-1);
+                weak_state[idx-1]=1;
+            }
         }
     }
-    // Iterative three-colour traversal bounds stack use on long alias chains.
-    for(unsigned i=0;i<nsym;i++) {
+    // Detect cycles iteratively, caching undefined endpoints for strict links.
+    for(unsigned i=0;i<nsym;i+=1+symtab[out_stride*i+out_stride-1]) {
         unsigned j=i;
         while(weak_state[j]==1) {
             weak_state[j]=2;
-            j=u32(symtab+18*j+18);
+            j=u32(symtab+out_stride*(j+1));
         }
         if(weak_state[j]==2) return 0;
+        byte *s=symtab+j*out_stride;
+        byte state=weak_state[j]==4 || (s[out_stride-2]==2 &&
+                   !section_number(s,out_stride) && !u32(s+8)) ? 4:3;
+        weak_state[j]=state;
         j=i;
         while(weak_state[j]==2) {
-            weak_state[j]=3;
-            j=u32(symtab+18*j+18);
+            weak_state[j]=state;
+            j=u32(symtab+out_stride*(j+1));
         }
     }
     return 1;
 }
 
 static int link_objects(unsigned count) {
-    if(!select_parts(count) || !layout_parts()) return 0;
-    out_used=20+40*nsecs;
-    put16(result,0x8664);
-    put16(result+2,nsecs);
+    symbol_mask=table_mask(nmap);
+    part_mask=table_mask(nparts);
+    mapping=workspace(4*nmap);
+    weak_state=workspace(nmap);
+    groups=workspace(nparts*sizeof *groups);
+    buckets=workspace(4*(symbol_mask+1));
+    comdats=workspace(4*(part_mask+1));
+    by_name=workspace(4*(part_mask+1));
+    if(!mapping || !weak_state || !groups || !buckets || !comdats || !by_name ||
+       !select_parts(count) || !layout_parts()) return 0;
+    if(nsecs>0xfeff) out_stride=20;
+    int big=out_stride==20,missing=0;
+    unsigned header=big?56:20;
+    out_used=header+40*nsecs;
+    if(big) {
+        put16(result+2,65535); put16(result+4,2); put16(result+6,0x8664);
+        copy_bytes(result+12,big_uuid,16);
+        put32(result+44,nsecs);
+    } else {
+        put16(result,0x8664);
+        put16(result+2,nsecs);
+    }
+    byte *stamp=result+(big?8:4);
     // Retain the latest contributing timestamp for a subsequent NEWEST link.
     for(unsigned i=0;i<nparts;i++)
-        if(!parts[i].discarded && parts[i].stamp>u32(result+4)) put32(result+4,parts[i].stamp);
+        if(!parts[i].discarded && parts[i].stamp>u32(stamp)) put32(stamp,parts[i].stamp);
     for(unsigned i=0;i<nsecs;i++) {
         Section *g=groups+i;
-        byte *h=result+20+40*i;
+        byte *h=result+header+40*i;
         if(g->size && !(g->flags&128)) {
             g->data=reserve_bytes(g->size);
             if(!g->data) return 0;
@@ -380,18 +530,18 @@ static int link_objects(unsigned count) {
     }
     // Reserve the upper bound before symbol resolution. Compact the string
     // table once the number of coalesced external references is known.
-    put32(result+8,out_used);
+    put32(result+(big?48:8),out_used);
     symtab=result+out_used;
-    if(!reserve_bytes(18*nmap)) return 0;
+    if(!reserve_bytes(out_stride*nmap)) return 0;
     str_start=reserve_bytes(4);
     if(!str_start) return 0;
     for(unsigned i=0;i<nsecs;i++) {
         Section *g=groups+i;
-        byte *h=result+20+40*i;
+        byte *h=result+header+40*i;
         if(g->name_len<=8) copy_bytes(h,(const byte *)g->name,g->name_len);
         else {
             unsigned off=add_string(g->name,g->name_len),n=0;
-            if(!off) return 0;
+            if(!off || off>9999999) return 0;
             byte digits[8];
             while(off) { digits[n++]='0'+off%10; off/=10; }
             *h++='/';
@@ -423,21 +573,42 @@ static int link_objects(unsigned count) {
         for(unsigned k=0;k<part->nrel;k++) {
             const byte *r=part->rel+10*k;
             unsigned offset=u32(r),index=u32(r+4),type=u16(r+8);
-            unsigned width=type==1 ? 8 : type==10 ? 2 : type==12 ? 1 : 4;
-            if(!type || type>12 || offset>part->size || width>part->size-offset ||
-               index>=part->sym_count || !mapping[part->map_base+index]) return 0;
             byte *dest=result+g->rel;
-            put32(dest,part->offset+offset);
-            put32(dest+4,mapping[part->map_base+index]-1);
-            put16(dest+8,type);
             g->rel+=10;
+            if(!type || type==15) {
+                // ABSOLUTE is padding. PAIR carries a displacement, not a
+                // symbol index, and follows SREL32 without rebasing.
+                if(type==15 && (!k || u16(r-2)!=14)) return 0;
+                copy_bytes(dest,r,10);
+                continue;
+            }
+            unsigned width=type==1 ? 8 : type==10 ? 2 : type==12 ? 1 : 4;
+            if(type>16 || offset>part->size || width>part->size-offset ||
+               index>=part->sym_count || !mapping[part->map_base+index]) return 0;
+            unsigned idx=mapping[part->map_base+index]-1;
+            if(strict && weak_state[idx]==4) {
+                if(!missing) print("Undefined symbols found, aborting\nUndefined:\n");
+                unsigned len;
+                const char *name=sym_name(symtab+idx*out_stride,&len);
+                print_name(name,len); print("\n");
+                weak_state[idx]=5;
+                missing=1;
+            }
+            put32(dest,part->offset+offset);
+            put32(dest+4,idx);
+            put16(dest+8,type);
         }
     }
-    put32(result+12,nsym);
+    if(missing) return 0;
+    put32(result+(big?52:12),nsym);
     put32(result+str_start,out_used-str_start);
     if(nsym<nmap) {
-        copy_bytes(symtab+18*nsym,result+str_start,out_used-str_start);
-        out_used-=18*(nmap-nsym);
+        copy_bytes(symtab+out_stride*nsym,result+str_start,out_used-str_start);
+        out_used-=out_stride*(nmap-nsym);
+    }
+    if(verbose) {
+        print(big?"BigObj: ":"COFF: "); print_num(nsecs); print(" sections, ");
+        print_num(nsym); print(" symbol records, "); print_num(out_used); print(" bytes\n");
     }
     return 1;
 }
@@ -445,25 +616,70 @@ static int link_objects(unsigned count) {
 static unsigned fold(unsigned c) {
     return c>='A' && c<='Z' ? c+32 : c;
 }
+static int normalize(const char *path,char *out) {
+    static char cwd[4096];
+    if(path[0]=='0' && path[1]==':') path+=2;
+    unsigned n=0;
+    if(*path!='/') {
+        if(!*cwd && clink_cwd(cwd,sizeof cwd)<0) return 0;
+        n=length(cwd);
+        if(n && cwd[n-1]=='/') n--;
+        copy_bytes((byte *)out,(const byte *)cwd,n);
+    }
+    while(*path) {
+        if(*path=='/') { path++; continue; }
+        const char *p=path;
+        while(*path && *path!='/') path++;
+        unsigned len=path-p;
+        if(len==1 && *p=='.') continue;
+        if(len==2 && p[0]=='.' && p[1]=='.') {
+            if(!n) return 0;
+            while(n && out[--n]!='/') {}
+        } else {
+            if(n+1+len>=4096) return 0;
+            out[n++]='/';
+            copy_bytes((byte *)out+n,(const byte *)p,len);
+            n+=len;
+        }
+    }
+    for(unsigned i=0;i<n;i++) out[i]=fold((byte)out[i]);
+    out[n]=0;
+    return n!=0;
+}
 static int same_path(const char *a,const char *b) {
-    while(*a=='/') a++;
-    while(*b=='/') b++;
-    while(*a && fold((byte)*a)==fold((byte)*b)) { a++; b++; }
-    return !*a && !*b;
+    static char src[4096],dst[4096];
+    return !normalize(a,src) || !normalize(b,dst) || same(src,dst);
+}
+static int publish(const char *path) {
+    if(clink_mutate(6,path,0,0)) return 0;
+    for(unsigned pos=0;pos<out_used;) {
+        unsigned n=out_used-pos;
+        if(n>16384) n=16384;
+        if(clink_mutate(7,result+pos,n,0)) goto failed;
+        pos+=n;
+    }
+    if(!clink_mutate(8,0,0,0)) return 1;
+failed:
+    clink_mutate(9,0,0,0);
+    return 0;
 }
 static int usage(void) {
-    print("Usage: clink [-o output.obj] [-v|--verbose] file.obj ...\n"
-          "Link AMD64 COFF objects into one relocatable object.\n"
+    print("Usage: clink [-o output.obj] [-v|--verbose] [--no-undefined] file.obj ...\n"
+          "Link AMD64 COFF or BigObj inputs into one relocatable object.\n"
+          "--no-undefined diagnoses unresolved relocations before writing.\n"
           "Default output: a.out.obj\n");
     return 0;
 }
 int tool_main(const char *args) {
-    int argc=split_args(args),verbose=0;
+    int argc=split_args(args),end=0;
     unsigned count=0;
     const char *out=0;
     if(argc<0) return 1;
     for(int i=0;i<argc;i++) {
         const char *arg=paths[i];
+        if(end) { paths[count++]=paths[i]; continue; }
+        if(same(arg,"--")) { end=1; continue; }
+        if(same(arg,"--no-undefined")) { strict=1; continue; }
         if(same(arg,"-h") || same(arg,"-help") || same(arg,"--help")) return usage();
         if(same(arg,"-v") || same(arg,"-verbose") || same(arg,"--verbose")) verbose=1;
         else if(same(arg,"-o")) {
@@ -474,6 +690,11 @@ int tool_main(const char *args) {
     if(!count) return usage();
     if(!out) out="a.out.obj";
     if(count>256) return 1;
+    inputs=workspace(INPUT);
+    result=workspace(OUTPUT);
+    regions=workspace(INPUT/8);
+    parts=workspace(MAX_PARTS*sizeof *parts);
+    if(!inputs || !result || !regions || !parts) { print("clink: out of memory\n"); return 1; }
     for(unsigned i=0;i<count;i++) {
         if(same_path(out,paths[i]) || !read_module(mods+i,paths[i])) {
             print("clink: invalid input or output conflict: "); print(paths[i]); print("\n");
@@ -482,7 +703,7 @@ int tool_main(const char *args) {
         if(verbose) { print("Read "); print(paths[i]); print("\n"); }
     }
     if(!link_objects(count)) { print("clink: cannot merge objects\n"); return 1; }
-    if(save_output(out,(const char *)result,out_used)<0) { print("clink: write failed\n"); return 1; }
+    if(!publish(out)) { print("clink: write failed\n"); return 1; }
     if(verbose) { print("Wrote "); print(out); print("\n"); }
     return 0;
 }
