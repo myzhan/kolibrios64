@@ -321,13 +321,17 @@ An I/O error on a later output leaves earlier completed dumps in place.
 
 ## Limits and checks
 
-- The file limit is 64 MiB, with up to 128 rules. ELF64 supports the
-  ordinary section count through 65,279 (0xfeff), including section zero
-  and additions. Counts and indices using extended numbering are unsupported.
-  The demand-paged section workspace uses 157 bytes per ELF slot and
+- The file limit is 64 MiB, with up to 128 rules. ELF64 uses section zero
+  for counts at or above 65,280 and for name-table indices that require
+  `SHN_XINDEX`. The tools validate the linked `SHT_SYMTAB_SHNDX` table
+  and rebuild it in output symbol order when any retained symbol needs a
+  32-bit section index. Compaction can bring all symbols back into the
+  ordinary range and drop the table. Actual high-numbered sections remain
+  distinct from `SHN_ABS` and `SHN_COMMON`.
+- The demand-paged section workspace uses 161 bytes per ELF slot and
   101 bytes per COFF or PE slot. The tools reuse it across files and
-  archive members. At the ELF limit this requires under 10 MiB. Larger
-  BigObj tables use a separate demand-paged reservation. For large inputs,
+  archive members. Larger ELF and BigObj tables share a separate
+  demand-paged reservation. For large inputs,
   allow RAM for the active section table, source, rebuilt object,
   archive staging and enough disk space for atomic replacement.
   Added and updated payloads share a separate 64 MiB limit. Use these
@@ -341,8 +345,8 @@ An I/O error on a later output leaves earlier completed dumps in place.
   path components and editing Mach-O objects
   are unsupported. Extract individual members before using
   `--dump-section` or `-O binary`.
-- Rewriting supports x86-64 ELF relocatable files with ordinary section
-  indices, one optional symbol table and RELA relocations, and ordinary
+- Rewriting supports x86-64 ELF relocatable files with ordinary or extended
+  section indices, one optional symbol table and RELA relocations, and ordinary
   AMD64 COFF objects up to [65,279 addressable sections](https://learn.microsoft.com/en-us/cpp/build/reference/bigobj-increase-number-of-sections-in-dot-obj-file).
   BigObj v2 also supports 32-bit section numbers and 20-byte symbols
   within the file and memory limits. Rewrites preserve the input format,
@@ -378,6 +382,7 @@ python3 -B tests/stage2-desktop/check-objcopy-group.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-prefix.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-sections.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-coff.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-xindex.py --bin-dir build/fasm2
 ```
 
 The BSD test links and executes programs with KTCC using rewritten
@@ -407,6 +412,11 @@ The ELF section-count test uses Clang function and data sections, moves 400
 COMDAT groups into high-numbered slots, fills the last ordinary slot, and
 links and runs the compacted objects with KTCC. It also checks malformed
 indices, output protection and mixed-size archive members on a 128 MiB guest.
+
+The extended-index test uses a Clang object and a KTCC partial link on a
+256 MiB guest. It reorders local and global symbols, compacts high COMDAT
+groups, checks malformed tables and links the rewritten files and archive.
+Use `--require-llvm` to require an additional `llvm-readelf` check.
 
 The large-file test runs on a 128 MiB guest. It checks a Clang object
 and a GNU archive larger than 9 MiB, compares the retained sections and

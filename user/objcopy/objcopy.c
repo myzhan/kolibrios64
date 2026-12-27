@@ -7,14 +7,13 @@
 typedef uint64_t U64;
 typedef uint32_t U32;
 typedef uint16_t U16;
-// ELF reserves e_shnum values starting at SHN_LORESERVE (0xff00).
-// The ordinary count includes the mandatory null header at index zero.
-enum { LIMIT=64*1024*1024, MAXSEC=0xfeff, COFF_MAXSEC=0xfeff, MAXOPT=128, MAP_BYTES=64*1024 };
+// Extended ELF counts still have to fit complete 64-byte section headers.
+enum { LIMIT=64*1024*1024, MAXSEC=LIMIT/64, COFF_MAXSEC=0xfeff, MAXOPT=128, MAP_BYTES=64*1024 };
 enum { PROGBITS=1, SYMTAB=2, STRTAB=3, RELA=4, NOTE=7, NOBITS=8,
-       INIT_ARRAY=14, FINI_ARRAY=15, PREINIT_ARRAY=16, GROUP=17,
+       INIT_ARRAY=14, FINI_ARRAY=15, PREINIT_ARRAY=16, GROUP=17, SYMTAB_SHNDX=18,
        LLVM_ADDRSIG=0x6fff4c03, X86_64_UNWIND=0x70000001,
        WRITE=1, ALLOC=2, EXEC=4, MERGE=16, SHF_GROUP=0x200,
-       GRP_COMDAT=1, ABS=0xfff1, COMMON=0xfff2 };
+       GRP_COMDAT=1, LORESERVE=0xff00, ABS=0xfff1, COMMON=0xfff2, XINDEX=0xffff };
 enum { AUTO, RAW, ELF, COFF };
 enum { STB_LOCAL=0, STB_GLOBAL=1, STB_WEAK=2, STT_SECTION=3, STT_FILE=4 };
 typedef struct {
@@ -463,7 +462,8 @@ static Header hdr;
 static Section *sections,*new_sections,*section_storage;
 static const char **names;
 static const byte **payload;
-static U16 *new_index,*group_of,symtab,strtab;
+static U32 *new_index,*group_of;
+static unsigned sec_count,shstrings,symtab,strtab,shndx;
 static unsigned symcount;
 static Symbol *new_symbols;
 static U32 *sym_index;
@@ -476,26 +476,47 @@ static byte *updated;
 // Keep 8-byte columns first. Repartition for each archive member, including
 // any room needed for --add-section before remapping the output indices.
 enum { SECTION_BYTES=2*sizeof(Section)+sizeof(*names)+sizeof(*payload)+
-                     sizeof(*prior_size)+2*sizeof(U16)+sizeof(byte) };
-static void section_tables(void) {
+                     sizeof(*prior_size)+2*sizeof(U32)+sizeof(byte),
+       COFF_SLOT=sizeof(Section)+sizeof(*names)+sizeof(*payload)+
+                 sizeof(*names)+sizeof(U32)+9,
+       ORDINARY_STORAGE=LORESERVE*SECTION_BYTES,
+       WIDE_STORAGE=(LIMIT/40+1)*COFF_SLOT };
+_Static_assert(MAXSEC*SECTION_BYTES<=WIDE_STORAGE,"shared section workspace");
+
+// Reuse the same wide reservation across mixed ELF and BigObj members.
+// Only the pages touched by the active rows consume physical memory.
+static int section_workspace(unsigned bytes) {
+    static Section *large;
     sections=section_storage;
-    unsigned n=hdr.count;
+    if(bytes>ORDINARY_STORAGE) {
+        if(bytes>WIDE_STORAGE) return 0;
+        if(!large) large=(Section *)workspace(WIDE_STORAGE);
+        if(!large) return 0;
+        sections=large;
+    }
+    return 1;
+}
+
+static int section_tables(void) {
+    unsigned n=sec_count;
     if(editing) {
         n+=rule_count;
         if(n>MAXSEC) n=MAXSEC;
     }
+    if(!section_workspace(n*SECTION_BYTES)) return 0;
     new_sections=sections+n;
     names=(const char **)(new_sections+n);
     payload=(const byte **)(names+n);
     prior_size=(U64 *)(payload+n);
-    new_index=(U16 *)(prior_size+n);
+    new_index=(U32 *)(prior_size+n);
     group_of=new_index+n;
     updated=(byte *)(group_of+n);
     // Another member may have used these bytes for a different column.
     // Only the null header and the selection/ownership flags need clearing.
     memset(new_sections,0,sizeof(*new_sections));
-    memset(new_index,0,n*(2*sizeof(U16)+sizeof(byte)));
+    memset(new_index,0,n*(2*sizeof(U32)+sizeof(byte)));
     payload[0]=0;
+    return 1;
 }
 
 static int dump_only(void) {
@@ -505,7 +526,7 @@ static int dump_only(void) {
 }
 
 static int strings(unsigned idx) {
-    if(idx>=hdr.count) return 0;
+    if(idx>=sec_count) return 0;
     Section *s=sections+idx;
     return s->type==STRTAB && s->size && !payload[idx][0] && !payload[idx][s->size-1];
 }
@@ -525,32 +546,40 @@ static int pointer_array(unsigned type) {
     return type==INIT_ARRAY || type==FINI_ARRAY || type==PREINIT_ARRAY;
 }
 
+// Return only actual sections. SHN_ABS and SHN_COMMON are special
+// only in the 16-bit symbol field, never in the parallel 32-bit array.
+static unsigned symbol_section(const Symbol *table,unsigned i) {
+    unsigned k=table[i].index;
+    if(k==XINDEX) return u32(payload[shndx]+4*i);
+    return k<LORESERVE?k:0;
+}
+
 // A group describes sections by index, never by name. Clang frequently
 // emits several .group headers and several members with identical names.
 // Check ownership before any removal, including --strip-all.
 static int read_groups(void) {
-    for(unsigned i=1;i<hdr.count;i++) {
+    for(unsigned i=1;i<sec_count;i++) {
         const Section *s=sections+i;
         if(s->type!=GROUP) continue;
         if(!symtab || s->link!=symtab || !s->info || s->info>=symcount ||
-           s->size<8 || s->size>4u*hdr.count || s->size%4 || s->entsize!=4 ||
+           s->size<8 || s->size>4u*sec_count || s->size%4 || s->entsize!=4 ||
            s->alignment!=4 || (s->offset&3) || s->flags ||
            (u32(payload[i]) & ~GRP_COMDAT)) return 0;
         const Symbol *signature=(const Symbol *)payload[symtab]+s->info;
-        unsigned k=signature->index;
+        unsigned k=symbol_section((const Symbol *)payload[symtab],s->info);
         if((signature->info&15)==STT_FILE ||
-           (k<hdr.count && k!=i && sections[k].type==GROUP)) return 0;
+           (k<sec_count && k!=i && sections[k].type==GROUP)) return 0;
         if(!payload[strtab][signature->name] &&
-           ((signature->info&15)!=STT_SECTION || !k || k>=hdr.count || !*names[k])) return 0;
+           ((signature->info&15)!=STT_SECTION || !k || k>=sec_count || !*names[k])) return 0;
         for(unsigned j=4;j<s->size;j+=4) {
             unsigned member=u32(payload[i]+j);
-            if(member<=i || member>=hdr.count || group_of[member]) return 0;
+            if(member<=i || member>=sec_count || group_of[member]) return 0;
             unsigned type=sections[member].type;
-            if(type==GROUP || type==SYMTAB || type==STRTAB || type==LLVM_ADDRSIG) return 0;
+            if(type==GROUP || type==SYMTAB || type==STRTAB || type==SYMTAB_SHNDX || type==LLVM_ADDRSIG) return 0;
             group_of[member]=i;
         }
     }
-    for(unsigned i=1;i<hdr.count;i++) {
+    for(unsigned i=1;i<sec_count;i++) {
         const Section *s=sections+i;
         if(!!(s->flags&SHF_GROUP)!=!!group_of[i]) return 0;
         if(s->type==RELA && group_of[i]!=group_of[s->info]) return 0;
@@ -562,25 +591,44 @@ static int elf_read(void) {
     if(input_size<64) return 0;
     memcpy(&hdr,source_bytes,64);
     if(!starts((char*)hdr.ident,"\177ELF\2\1\1") || hdr.machine!=62 || hdr.version!=1 ||
-       hdr.header_size!=64 || hdr.section_size!=64 || hdr.count<2 || hdr.count>MAXSEC ||
-       hdr.sections<64 || !fits(hdr.sections,hdr.count*64) ||
+       hdr.header_size!=64 || hdr.section_size!=64 || hdr.count>=LORESERVE ||
+       hdr.sections<64 || (hdr.sections&7) || !fits(hdr.sections,64) ||
        (hdr.type!=1 && ((!dump_only() && output_format!=RAW) ||
                         (hdr.type!=2 && hdr.type!=3)))) return 0;
-    section_tables();
-    memcpy(sections,source_bytes+hdr.sections,hdr.count*64);
-    if(sections[0].type || !hdr.names) return 0;
-    for(unsigned i=1;i<hdr.count;i++) {
+    Section zero;
+    memcpy(&zero,source_bytes+hdr.sections,64);
+    if(zero.type) return 0;
+    sec_count=hdr.count;
+    if(!sec_count) {
+        if(zero.size<LORESERVE || zero.size>MAXSEC) return 0;
+        sec_count=zero.size;
+    } else if(zero.size) return 0;
+    shstrings=hdr.names;
+    if(shstrings==XINDEX) {
+        if(zero.link<LORESERVE) return 0;
+        shstrings=zero.link;
+    } else if(shstrings>=LORESERVE || zero.link) return 0;
+    if(sec_count<2 || !shstrings || shstrings>=sec_count ||
+       !fits(hdr.sections,64ull*sec_count) || !section_tables()) return 0;
+    memcpy(sections,source_bytes+hdr.sections,sec_count*64);
+    for(unsigned i=1;i<sec_count;i++) {
         Section *s=sections+i;
-        if(s->link>=hdr.count || (s->alignment && !power2(s->alignment))) return 0;
+        if(s->link>=sec_count || (s->alignment && !power2(s->alignment))) return 0;
         if(s->type!=NOBITS && !fits(s->offset,s->size)) return 0;
         payload[i]=s->type==NOBITS?0:source_bytes+s->offset;
     }
-    if(!strings(hdr.names)) return 0;
-    for(unsigned i=1;i<hdr.count;i++) {
+    if(!strings(shstrings)) return 0;
+    for(unsigned i=1;i<sec_count;i++) {
         Section *s=sections+i;
-        if(s->name>=sections[hdr.names].size) return 0;
-        names[i]=(const char *)payload[hdr.names]+s->name;
-        if(output_format==RAW || hdr.type!=1) continue;
+        if(s->name>=sections[shstrings].size) return 0;
+        names[i]=(const char *)payload[shstrings]+s->name;
+        if(hdr.type!=1) continue;
+        if(s->type==SYMTAB_SHNDX) {
+            if(shndx || s->flags || s->info || s->entsize!=4 || (s->offset&3)) return 0;
+            shndx=i;
+            continue;
+        }
+        if(output_format==RAW && s->type!=SYMTAB) continue;
         if((s->flags&MERGE) && (!s->entsize || s->size%s->entsize)) return 0;
         if(s->type==SYMTAB) {
             if(symtab || !strings(s->link) || !s->size ||
@@ -589,7 +637,7 @@ static int elf_read(void) {
             symcount=s->size/24;
             strtab=s->link;
         } else if(s->type==RELA) {
-            if(!s->info || s->info>=hdr.count || s->entsize!=24 || s->size%24 || (s->offset&7)) return 0;
+            if(!s->info || s->info>=sec_count || s->entsize!=24 || s->size%24 || (s->offset&7)) return 0;
         } else if(s->type==X86_64_UNWIND) {
             if(!ends(names[i],".eh_frame") || s->link || s->info || (s->flags&(WRITE|EXEC))) return 0;
         } else if(s->type==LLVM_ADDRSIG) {
@@ -600,19 +648,26 @@ static int elf_read(void) {
         } else if(s->type!=PROGBITS && s->type!=NOBITS && s->type!=NOTE &&
                   s->type!=STRTAB && s->type!=GROUP) return 0;
     }
-    if(output_format==RAW || hdr.type!=1) return 1;
+    if(hdr.type!=1) return 1;
     if(hdr.program_count || hdr.programs) return 0;
+    if(shndx && (!symtab || sections[shndx].link!=symtab ||
+                 sections[shndx].size!=4ull*symcount)) return 0;
     if(symtab) {
         const Symbol *tab=(const Symbol *)payload[symtab];
         for(unsigned i=0;i<symcount;i++) {
             unsigned k=tab[i].index;
-            if(tab[i].name>=sections[strtab].size ||
-               (k>=hdr.count && k!=ABS && k!=COMMON)) return 0;
+            unsigned extra=shndx?u32(payload[shndx]+4*i):0;
+            if(tab[i].name>=sections[strtab].size || (!i && k)) return 0;
+            if(k==XINDEX) {
+                if(extra<LORESERVE || extra>=sec_count) return 0;
+            } else if(extra || (k!=ABS && k!=COMMON &&
+                               (k>=LORESERVE || k>=sec_count))) return 0;
         }
     }
+    if(output_format==RAW) return 1;
     if(!read_groups()) return 0;
     // Validate references even when stripping the entire relocation table.
-    for(unsigned i=1;i<hdr.count;i++) {
+    for(unsigned i=1;i<sec_count;i++) {
         Section *s=sections+i;
         if(s->type==LLVM_ADDRSIG) {
             if(!symtab || s->link!=symtab) return 0;
@@ -641,13 +696,13 @@ static int elf_read(void) {
 static const char *resource_name[4];
 static Symbol resource_sym[4];
 static char resource_keys[3][4120];
-static void raw_read(const char *path) {
+static int raw_read(const char *path) {
     memset(&hdr,0,sizeof hdr);
     memcpy(hdr.ident,"\177ELF\2\1\1",7);
     hdr.type=1; hdr.machine=62; hdr.version=1;
     hdr.header_size=hdr.section_size=64;
-    hdr.count=5; hdr.names=4;
-    section_tables();
+    sec_count=5; shstrings=4;
+    if(!section_tables()) return 0;
     symtab=2; strtab=3; symcount=4;
     sections[1]=(Section){.type=PROGBITS,.size=input_size,.alignment=1,.flags=WRITE|ALLOC};
     sections[2]=(Section){.type=SYMTAB,.link=3,.info=1,.alignment=8,.entsize=24,.size=96};
@@ -667,6 +722,7 @@ static void raw_read(const char *path) {
         resource_name[i+1]=resource_keys[i];
         resource_sym[i+1]=(Symbol){.info=16,.index=i==2?ABS:1,.value=i?input_size:0};
     }
+    return 1;
 }
 
 // Linked PE and relocatable COFF inputs can be flattened without interpreting
@@ -678,17 +734,8 @@ static char (*coff_names)[9];
 static const char **coff_original;
 static U32 *coff_index;
 static unsigned coff_width,coff_header;
-enum { COFF_SLOT=sizeof(Section)+sizeof(*names)+sizeof(*payload)+
-                 sizeof(*coff_original)+sizeof(U32)+sizeof(*coff_names) };
-
 static int coff_tables(unsigned n) {
-    static Section *large;
-    sections=section_storage;
-    if(n>MAXSEC*SECTION_BYTES/COFF_SLOT) {
-        if(!large) large=(Section *)workspace((LIMIT/40+1)*COFF_SLOT);
-        if(!large) return 0;
-        sections=large;
-    }
+    if(!section_workspace(n*COFF_SLOT)) return 0;
     names=(const char **)(sections+n);
     payload=(const byte **)(names+n);
     coff_original=(const char **)(payload+n);
@@ -916,8 +963,8 @@ static const char *section_files(void) {
             updated[idx]=1;
             prior_size[idx]=sections[idx].size;
         } else {
-            if(hdr.count==MAXSEC) return "too many sections";
-            idx=hdr.count++;
+            if(sec_count==MAXSEC) return "too many sections";
+            idx=sec_count++;
             names[idx]=r->name;
             sections[idx]=(Section){.type=PROGBITS,.alignment=r->debuglink?4:1};
         }
@@ -930,7 +977,7 @@ static const char *section_files(void) {
 static int raw_part(unsigned i) {
     Section *s=sections+i;
     return s->type!=NOBITS && s->size && (only || (s->flags&ALLOC)) &&
-           i!=hdr.names && i!=symtab && i!=strtab && selected(names[i]);
+           i!=shstrings && i!=symtab && i!=strtab && i!=shndx && selected(names[i]);
 }
 static int flatten(void) {
     U64 base=~(U64)0;
@@ -976,10 +1023,10 @@ static int layout(void) {
     // Select data first, then its relocations. Preserve ordering even if
     // .rela.* precedes its target section in the source table.
     int any=0;
-    for(unsigned i=1;i<hdr.count;i++) {
+    for(unsigned i=1;i<sec_count;i++) {
         Section *s=sections+i;
-        if(s->type==RELA || s->type==GROUP || (s->type==LLVM_ADDRSIG && all)) continue;
-        if(i==hdr.names) new_index[i]=1;
+        if(i==shndx || s->type==RELA || s->type==GROUP || (s->type==LLVM_ADDRSIG && all)) continue;
+        if(i==shstrings) new_index[i]=1;
         else if(i==symtab || i==strtab) new_index[i]=dwo!=EXTRACT_DWO && (!all || keep);
         else if(i>=original_count || selected(names[i])) {
             new_index[i]=1;
@@ -987,7 +1034,7 @@ static int layout(void) {
         }
     }
     if(only && !any) return 0;
-    for(unsigned i=1;i<hdr.count;i++) {
+    for(unsigned i=1;i<sec_count;i++) {
         Section *s=sections+i;
         if(s->type==RELA && dwo!=EXTRACT_DWO && !all && new_index[s->info] && !find_rule(REMOVE,names[i]))
             new_index[i]=1;
@@ -996,8 +1043,8 @@ static int layout(void) {
     // original relocations, COMDAT signatures or symbols into the DWO.
     if(dwo!=EXTRACT_DWO && !select_groups()) return 0;
     unsigned n=1;
-    for(unsigned i=1;i<hdr.count;i++) if(new_index[i]) new_index[i]=n++;
-    for(unsigned i=1;i<hdr.count;i++) {
+    for(unsigned i=1;i<sec_count;i++) if(new_index[i]) new_index[i]=n++;
+    for(unsigned i=1;i<sec_count;i++) {
         if(!new_index[i]) continue;
         Section *out=new_sections+new_index[i];
         *out=sections[i];
@@ -1070,7 +1117,7 @@ static int add_string(const char *s) {
 // flags or renames the output. The specific prefix replaces the general
 // one, including an explicitly empty --prefix-alloc-sections=.
 static const char *prefix_for(unsigned i) {
-    if(i>=original_count || i==hdr.names || i==symtab || i==strtab) return 0;
+    if(i>=original_count || i==shstrings || i==symtab || i==strtab || i==shndx) return 0;
     return alloc_prefix && (sections[i].flags&ALLOC)?alloc_prefix:section_prefix;
 }
 static int add_prefixed(const char *prefix,const char *name) {
@@ -1127,8 +1174,8 @@ static int select_groups(void) {
     for(unsigned i=1;i<original_count;i++) {
         const Section *s=sections+i;
         if(s->type!=GROUP || !selected(names[i])) continue;
-        unsigned k=tab[s->info].index;
-        if(k && k<hdr.count && k!=i && !new_index[k]) continue;
+        unsigned k=symbol_section(tab,s->info);
+        if(k && k<sec_count && k!=i && !new_index[k]) continue;
         const char *name=output_name(symbol_name(tab,s->info));
         if(!name) return 0;
         if(find_rule(DROP,name) || (all && !find_rule(KEEP,name))) continue;
@@ -1158,7 +1205,7 @@ static unsigned symbol_binding(const Symbol *s,const char *name) {
     return binding;
 }
 
-static int assign_symbols(void) {
+static int assign_symbols(unsigned *count) {
     if(!symtab || !new_index[symtab]) return 1;
     Section *syms=new_sections+new_index[symtab],*str=new_sections+new_index[strtab];
     const Symbol *table=(const Symbol *)payload[symtab];
@@ -1186,8 +1233,8 @@ static int assign_symbols(void) {
             discard=1;
         }
         if((keep_files && file) || find_rule(KEEP,name)) discard=0;
-        if(s->index && s->index!=ABS && s->index!=COMMON &&
-           !new_index[s->index]) discard=1;
+        unsigned section=symbol_section(table,i);
+        if(section && !new_index[section]) discard=1;
         if(discard && required[i]) return 0;
         if(!discard && !reserve_name(original)) return 0;
         sym_index[i]=discard?0:1+symbol_binding(s,name);
@@ -1197,13 +1244,18 @@ static int assign_symbols(void) {
     // Stable partition. sh_info is the index of the first non-local symbol,
     // even when every retained definition has become local. Only after this
     // pass may emit_elf use sym_index to rewrite the high half of r_info.
-    unsigned local=1,external=first;
+    unsigned local=1,external=first,extended=0;
     for(unsigned i=1;i<symcount;i++) {
         if(!sym_index[i]) continue;
         Symbol v=table[i];
         unsigned binding=sym_index[i]-1;
         v.info=(binding<<4)|(v.info&15);
-        if(v.index<hdr.count) v.index=new_index[v.index];
+        unsigned section=symbol_section(table,i);
+        if(section) {
+            unsigned k=new_index[section];
+            if(k>=LORESERVE) { v.index=XINDEX; extended=1; }
+            else v.index=k;
+        }
         const char *name=output_name(symbol_name(table,i));
         if(!name) return 0;
         int off=*name?add_string(name):(int)str->offset;
@@ -1216,21 +1268,29 @@ static int assign_symbols(void) {
     str->size=used-str->offset;
     syms->size=external*24;
     syms->info=first;
-    payload[symtab]=(const byte *)new_symbols;
+    // Filtering can only lower section numbers. A high output index
+    // therefore always has an input SHNDX slot available. Rebuild it
+    // last, omitting it when no retained symbol needs the escape.
+    if(extended) {
+        if(!shndx || *count>=sec_count) return 0;
+        new_index[shndx]=(*count)++;
+        new_sections[new_index[shndx]]=(Section){.type=SYMTAB_SHNDX,
+            .link=new_index[symtab],.size=4ull*external,.alignment=4,.entsize=4};
+    }
     return 1;
 }
 
 static int emit_elf(void) {
-    int n=layout();
-    if(!n || reserve(64,1)<0 || !assign_symbols()) return 0;
-    Section *shstr=new_sections+new_index[hdr.names];
+    unsigned n=layout();
+    if(!n || reserve(64,1)<0 || !assign_symbols(&n)) return 0;
+    Section *shstr=new_sections+new_index[shstrings];
     // fasm2 shares a single string table between the symbols and the
     // section names. Append to its existing strings before writing data.
-    if(hdr.names!=strtab || !new_index[symtab]) {
+    if(shstrings!=strtab || !new_index[symtab]) {
         shstr->offset=used;
         if(add_string("")<0) return 0;
     }
-    for(unsigned i=1;i<hdr.count;i++) {
+    for(unsigned i=1;i<sec_count;i++) {
         unsigned k=new_index[i];
         if(!k) continue;
         // BFD synthesizes RELA names from the final target name. The
@@ -1239,7 +1299,7 @@ static int emit_elf(void) {
         const char *prefix=prefix_for(target);
         int p;
         if(target!=i && ((prefix && *prefix) ||
-           find_rule(RENAME,(const char *)payload[hdr.names]+sections[target].name))) {
+           find_rule(RENAME,(const char *)payload[shstrings]+sections[target].name))) {
             p=reserve(5,1);
             if(p<0) return 0;
             memcpy(result_bytes+p,".rela",5);
@@ -1248,21 +1308,36 @@ static int emit_elf(void) {
         if(p<0) return 0;
         // Additions follow input sections. Compare their final names,
         // including rebuilt .rela.* labels and prior additions.
-        if(i>=original_count) for(unsigned j=1;j<k;j++)
-            if(same(names[i],(char *)result_bytes+shstr->offset+new_sections[j].name))
-                return 0;
+        if(i>=original_count) {
+            if(new_index[shndx] && same(names[i],names[shndx])) return 0;
+            for(unsigned j=1;j<k;j++)
+                if(same(names[i],(char *)result_bytes+shstr->offset+new_sections[j].name))
+                    return 0;
+        }
         new_sections[k].name=p-shstr->offset;
     }
     shstr->size=used-shstr->offset;
-    for(unsigned i=1;i<hdr.count;i++) {
+    for(unsigned i=1;i<sec_count;i++) {
         unsigned k=new_index[i];
-        if(!k || i==strtab || i==hdr.names) continue;
+        if(!k || i==strtab || i==shstrings) continue;
         Section *s=new_sections+k;
         int pos=reserve(s->type==NOBITS || s->type==LLVM_ADDRSIG?0:s->size,s->alignment);
         if(pos<0) return 0;
         s->offset=pos;
         byte *data=result_bytes+pos;
-        if(s->type==RELA) {
+        if(i==symtab) {
+            memcpy(data,new_symbols,s->size);
+        } else if(i==shndx) {
+            // Apply both permutations. The parallel table has one word
+            // per output symbol, zero for every ordinary or special index.
+            memset(data,0,s->size);
+            const Symbol *table=(const Symbol *)payload[symtab];
+            for(unsigned j=1;j<symcount;j++) {
+                unsigned pos=sym_index[j];
+                if(pos && new_symbols[pos].index==XINDEX)
+                    put32(data+4*pos,new_index[symbol_section(table,j)]);
+            }
+        } else if(s->type==RELA) {
             const Reloc *r=(const Reloc *)payload[i];
             for(unsigned j=0;j<s->size/24;j++) {
                 Reloc v=r[j];
@@ -1302,8 +1377,11 @@ static int emit_elf(void) {
     int pos=reserve(n*64,8);
     if(pos<0) return 0;
     hdr.sections=pos;
-    hdr.names=new_index[hdr.names];
-    hdr.count=n;
+    unsigned strings_index=new_index[shstrings];
+    hdr.names=strings_index>=LORESERVE?XINDEX:strings_index;
+    if(hdr.names==XINDEX) new_sections[0].link=strings_index;
+    hdr.count=n>=LORESERVE?0:n;
+    if(!hdr.count) new_sections[0].size=n;
     memcpy(result_bytes,&hdr,64);
     memcpy(result_bytes+pos,new_sections,n*64);
     return 1;
@@ -1531,10 +1609,12 @@ static int emit_coff(void) {
 
 static const char *rewrite_object(const char *src) {
     for(int i=0;i<rule_count;i++) rules[i].matched=rules[i].occupied=0;
-    used=symcount=symtab=strtab=0;
+    used=symcount=symtab=strtab=shndx=shstrings=sec_count=0;
     int is_elf=fits(0,4) && u32(source_bytes)==0x464c457f;
     int coff=0;
-    if(input_format==RAW) raw_read(src);
+    if(input_format==RAW) {
+        if(!raw_read(src)) return "not enough memory";
+    }
     else if(input_format==ELF || (input_format==AUTO && is_elf)) {
         if(!elf_read()) return "invalid or unsupported ELF64 input";
     } else {
@@ -1547,7 +1627,7 @@ static const char *rewrite_object(const char *src) {
         return "split DWARF requires ELF64 input and output";
     if(debug_only && (coff || output_format==RAW || output_format==COFF))
         return "separate debug information requires ELF64 output";
-    if(!coff) original_count=hdr.count;
+    if(!coff) original_count=sec_count;
     if(only) {
         for(unsigned i=1;i<original_count;i++)
             if(find_rule(ONLY,names[i]) && find_rule(REMOVE,names[i]))
@@ -2049,7 +2129,7 @@ int object_main(const char *args,int strip) {
     // Keep immutable source bytes separate from the rebuilt symbol table.
     unsigned bytes=(3+editing+!!symbol_prefix)*LIMIT+(LIMIT/18)*5;
     bytes=(bytes+7)&~7u;
-    source_bytes=workspace(bytes+MAXSEC*SECTION_BYTES);
+    source_bytes=workspace(bytes+ORDINARY_STORAGE);
     if(!source_bytes) { print("Not enough memory\r\n"); return 1; }
     section_storage=(Section *)(source_bytes+bytes);
     result_bytes=source_bytes+LIMIT;

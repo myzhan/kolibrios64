@@ -97,7 +97,7 @@ def check(work, bin_dir):
         (COPY+'--add-section .extra=/note /high.o /full.o', 0),
         # Create a writable sentinel in the guest. Manifest inputs are read-only.
         (COPY+'--dump-section .extra=/guard /full.o', 0),
-        (COPY+'--add-section .over=/note /full.o /guard', 1),
+        (COPY+'--add-section .over=/note /full.o /over.o', 0),
         (STRIP+'-S -R .comment -R .extra -o /compact.o /full.o', 0),
         ('/main.c /clean.o /compact.o -o /test.bin', 0), ('!/test.bin', 42),
         (STRIP+'-S -o /slim.a /mixed.a', 0),
@@ -109,8 +109,7 @@ def check(work, bin_dir):
     for (cmd, expected), (status, log) in zip(cases, results):
         assert status == expected, (cmd, status, log[:300])
         if expected == 1:
-            msg = b'too many sections' if '.over' in cmd else b'invalid or unsupported ELF64 input'
-            assert msg in log, (cmd, log[:300])
+            assert b'invalid or unsupported ELF64 input' in log, (cmd, log[:300])
     read = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True).read
     assert read('/guard') == b'final slot' and read('/high.o') == high
     clean = Object(read('/clean.o'))
@@ -121,6 +120,12 @@ def check(work, bin_dir):
     full = Object(read('/full.o'))
     assert len(full.headers) == LIMIT and full.headers[0] == (0,)*10
     assert full.names[-1] == '.extra' and full.payload(LIMIT-1) == b'final slot'
+    over = read('/over.o')
+    table, = struct.unpack_from('<Q', over, 40)
+    assert struct.unpack_from('<H', over, 60) == (0,)
+    assert SECTION.unpack_from(over, table) == (0,)*5+(LIMIT+1,)+(0,)*4
+    added = SECTION.unpack_from(over, table+64*LIMIT)
+    assert over[added[4]:added[4]+added[5]] == b'final slot'
     assert min(full.owners) > 0x8000 and min(g[0] for g in full.groups.values()) > 0x8000
     compact = Object(read('/compact.o'))
     assert 1024 < len(compact.headers) < 2048
