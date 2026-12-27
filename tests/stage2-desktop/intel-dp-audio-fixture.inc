@@ -226,7 +226,7 @@ fixture_dp_verb:
 .amp_caps:
         test    byte [fixture_dp_wcap],4
         jz      .failed
-        mov     eax,0x80000f07             ; 0 dB at step 7, not step 0
+        mov     eax,[fixture_dp_amp_caps]
         test    byte [fixture_dp_wcap],8
         jnz     .check_pin
         cmp     ecx,1
@@ -248,6 +248,7 @@ fixture_dp_verb:
 .amp:
         test    byte [fixture_dp_wcap],4
         jz      .failed
+        mov     [fixture_dp_last_set],edx
         inc     byte [fixture_dp_sets]
         cmp     dh,0x90
         je      .write_right
@@ -783,6 +784,12 @@ fixture_dp_amp:
         jne     .bad
         cmp     qword [fixture_dp_power],0
         jne     .bad
+        ; Only the left amp exists. A gain change alone invalidates it.
+        mov     byte [fixture_dp_gain],6
+        add     qword [fixture_time],24
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
         mov     ecx,2
         call    hda_dp_control
         call    .power_restored
@@ -796,6 +803,8 @@ fixture_dp_amp:
         mov     ecx,1
         call    hda_dp_control
         call    .reconnect
+        add     qword [fixture_time],24
+        call    fixture_dp_poll             ; no amp verbs on a bare pin
         cmp     byte [hda_dp_state],DP_ON
         jne     .bad
         mov     dword [r14+0xc4000],0
@@ -808,6 +817,56 @@ fixture_dp_amp:
         call    hda_dp_control
         cmp     byte [fixture_dp_sets],2
         jne     .bad
+        ; Firmware reports both channels unmuted on a mute-only pin.
+        ; Each attachment still needs a stereo SET, healthy polls do not.
+        mov     ebp,99
+        mov     dword [fixture_dp_wcap],0x40060d
+        mov     dword [fixture_dp_amp_caps],0x80000000
+        mov     word [fixture_dp_gain],0
+        mov     byte [fixture_dp_sets],0
+        mov     ecx,1
+        call    hda_dp_control
+        call    .reconnect
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        cmp     dword [fixture_dp_last_set],0x3b000
+        jne     .bad
+        add     qword [fixture_time],24
+        call    fixture_dp_poll
+        cmp     byte [fixture_dp_sets],1
+        jne     .bad
+        mov     byte [fixture_dp_gain+1],0x80
+        add     qword [fixture_time],23
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        cmp     word [fixture_dp_gain],0
+        jne     .bad
+        cmp     byte [fixture_dp_sets],3
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        cmp     byte [fixture_dp_sets],4
+        jne     .bad
+        cmp     dword [fixture_dp_last_set],0x3b000
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        cmp     word [fixture_dp_gain],0
+        jne     .bad
+        cmp     dword [fixture_error],0
+        jne     .bad
+        mov     dword [fixture_dp_amp_caps],0x80000f07
+        mov     word [fixture_dp_gain],0x8582
         cmp     qword [hda_owner],42
         jne     .bad
         cmp     byte [r14+0x100],2
@@ -815,7 +874,6 @@ fixture_dp_amp:
         mov     qword [hda_owner],0
         mov     qword [hda_stream],0
         mov     byte [r14+0x100],0
-        mov     dword [fixture_dp_wcap],0x40060d
         add     rsp,40
         clc
         ret

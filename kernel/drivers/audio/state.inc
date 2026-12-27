@@ -113,6 +113,7 @@ hda_dp_last_block db 0
 hda_dp_block_tries db 0
 hda_dp_amp_channels db 0            ; channels to restore on the selected DP pin
 hda_dp_amp_saved dw 0               ; original left/right gain and mute
+hda_dp_amp_target dw 0              ; unmuted 0 dB, duplicated for mono reads
 hda_dp_enabling db 0                ; final XMIT / pin SETs attempted
 hda_dp_select db 0                  ; 0xff for a fixed connection
 hda_dp_multi db 0                   ; nonzero when SST needs device entry 0

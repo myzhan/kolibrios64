@@ -168,9 +168,11 @@ fixture_bind_writes dd 0
 fixture_settled db 0
 fixture_bad_format db 0
 fixture_dp_wcap dd 0x40060d
+fixture_dp_amp_caps dd 0x80000f07
 fixture_dp_gain dw 0x8582
 fixture_dp_fault db 0
 fixture_dp_sets db 0
+fixture_dp_last_set dd 0
 fixture_dp_power dq 0
 fixture_dp_power_order dd 0
 fixture_dp_power_fault db 0
@@ -292,7 +294,7 @@ fixture_regs rb 0xc5000'''),
     print('PASS simulated Coffee Lake DP, fallback, AUX, hotplug, retraining, multi-block EDID, '
           'DDC segments, malformed CTA, DisplayID 1.3/2.0 audio, retries, HDA mirror, '
           'DP route, format, packet, '
-          'amp readback and restore, lost responses, '
+          'amp reprogramming, live mute detection and restore, lost responses, '
           'analog priority, DP-only PCM, '
           'first sample, disconnect, capture rejection, rollback and route changes, '
           'frame pacing and 4K HWPROBE and VMODE pixels')

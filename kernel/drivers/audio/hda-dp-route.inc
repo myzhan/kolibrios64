@@ -334,6 +334,19 @@ hda_dp_verify:
         movzx   esi,byte [hda_dp_pcm_values+rbx-DP_FORMAT]
         cmp     ebx,DP_DIGITAL
         jbe     .verify
+        ; A pin can lose one channel while the converter remains bound.
+        ; Check after opening and on the same deadline as the stream.
+        movzx   ebp,byte [hda_dp_amp_channels]
+        test    ebp,ebp
+        jz      .ok
+        dec     ebp                         ; bit 0 = stereo for read_amp
+        mov     ebx,[hda_dp_pin]
+        mov     edx,HDA_GET_AMP+0x8000
+        call    hda_input_read_amp
+        jc      .bad
+        cmp     ax,[hda_dp_amp_target]
+        jne     .bad
+.ok:
         add     rsp,40
         clc
         ret

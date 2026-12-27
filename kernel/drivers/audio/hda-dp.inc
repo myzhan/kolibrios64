@@ -793,14 +793,13 @@ hda_dp_attach:
         cmp     al,ah                       ; 0 dB must be a supported step
         ja      .bad
         mov     ah,al
-        mov     r13d,eax
+        mov     [hda_dp_amp_target],ax
         mov     edx,HDA_GET_AMP+0x8000
         call    hda_input_read_amp
         jc      .bad
-        cmp     ax,r13w
-        je      .stream
-        ; A timed-out SET may still have reached the codec. Keep this
-        ; snapshot separate from both analog jack and capture state.
+        ; Like Linux hdmi_setup_audio_infoframe on HSW+, reissue unmute
+        ; on every setup even when GET already reports the target gain.
+        ; Save before SET since the codec may apply it and lose the reply.
         mov     [hda_dp_amp_saved],ax
         mov     byte [hda_dp_amp_channels],1
         mov     edx,HDA_SET_AMP+0xa000
@@ -809,23 +808,13 @@ hda_dp_attach:
         inc     byte [hda_dp_amp_channels]
         or      edx,0x1000
 .set_amp:
-        mov     dl,r13b
+        mov     dl,byte [hda_dp_amp_target]
         mov     ecx,ebx
         call    hda_verb
         jc      .bad
 .stream:
         call    hda_dp_program
         jc      .bad
-        test    r12d,4
-        jz      .ready
-        mov     ebx,[hda_dp_pin]
-        mov     ebp,r12d
-        mov     edx,HDA_GET_AMP+0x8000
-        call    hda_input_read_amp
-        jc      .bad
-        cmp     ax,r13w                     ; both channels, including mute
-        jne     .bad
-.ready:
         mov     eax,1
         jmp     .done
 .bad:

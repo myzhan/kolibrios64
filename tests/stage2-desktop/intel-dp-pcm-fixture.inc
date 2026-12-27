@@ -389,6 +389,43 @@ fixture_dp_pcm:
         mov     eax,[fixture_sample]
         cmp     [r14+0x2000],eax
         jne     .bad
+
+        ; A muted right channel is invisible to the clock and tag checks.
+        ; PENDING must stop DP-only DMA before the next mixer submission.
+        mov     ebp,100
+        or      byte [fixture_dp_gain+1],0x80
+        add     qword [fixture_time],25
+        call    pcm_pending
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        cmp     byte [r14+0x100],0
+        jne     .bad
+        cmp     qword [hda_owner],0
+        jne     .bad
+        cmp     word [fixture_dp_gain],0x8582
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        call    fixture_dp_write
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        cmp     dword [fixture_copies],4
+        jne     .bad
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     word [fixture_dp_gain],0x0707
+        jne     .bad
+        call    fixture_dp_write
+        cmp     eax,4
+        jne     .bad
+        cmp     byte [r14+0x100],2
+        jne     .bad
+        cmp     dword [fixture_copies],5
+        jne     .bad
         mov     ecx,2
         call    hda_dp_control
         call    fixture_dp_poll
@@ -444,7 +481,7 @@ fixture_dp_pcm:
         call    fixture_dp_write
         cmp     eax,FS_EIO
         jne     .bad
-        cmp     dword [fixture_copies],4
+        cmp     dword [fixture_copies],5
         jne     .bad
 
         ; A fresh single-CAD sink can play. Suppressing audio presence
@@ -461,7 +498,7 @@ fixture_dp_pcm:
         call    fixture_dp_write
         cmp     eax,FS_EBUSY               ; right still muted, preserve first sample
         jne     .bad
-        cmp     dword [fixture_copies],4
+        cmp     dword [fixture_copies],5
         jne     .bad
         cmp     qword [hda_owner],0
         jne     .bad
@@ -498,7 +535,7 @@ fixture_dp_pcm:
         call    fixture_dp_write
         cmp     eax,FS_EIO
         jne     .bad
-        cmp     dword [fixture_copies],5
+        cmp     dword [fixture_copies],6
         jne     .bad
         cmp     dword [fixture_error],0
         jne     .bad
