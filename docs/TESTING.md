@@ -3169,7 +3169,17 @@ UTILS 验证原版示例、科学计数法、极小值和错误输入。Files �
 
 ### KTCC 格式化输出
 
-运行 `python3 -B tests/stage2-desktop/check-ktcc-format.py --bin-dir build/fasm2`。宿主使用 clang（可通过 CLANG 指定）将固定种子的 12000 个有限浮点数与系统 snprintf 逐字节对比。随后用已组装的内核、RUN、TERM 和 KTCC 在双核 QEMU 临时盘内编译十个程序。ktcc-dll.c 循环装载 Unicode 库、查符号、调用计数函数并卸载，defgen.c 生成的定义文件按字节核对四个导出名和顺序。shell_test.c 查询终端 PID，输入 ab、退格、c 和回车后核对 ac，再检查单键读取。file_io.c 检查追加、分块写入、定位回读和退出清理，默认写入 131585 字节。ktcc-math.c 另测无符号 64 位整数与三种浮点类型互转。math_test.c 和 ktcc-math.c 覆盖 31 个数学函数、x87 控制字恢复、次正规数、带符号零、无穷和 NaN。libc_test.c 和 ktcc-scan.c 覆盖十进制浮点输入、字段宽度、指数、x87 常量、整数极值与 LP64 除法。ktcc-format.c 检查参数传递、舍入、截断及含零字节的文件输出，stdio_test.c 自动输入四行。该项已加入 qemu-desktop。
+运行 `python3 -B tests/stage2-desktop/check-ktcc-format.py --bin-dir build/fasm2`。宿主使用 clang（可通过 CLANG 指定）将固定种子生成的 12,000 个十进制格式和 4,096 个十六进制格式的 binary64 样本与系统 snprintf 逐字节对比。客机另测 `%a`、`%A` 和 x87 `long double` 的精度、舍入及极值。随后用已组装的内核、RUN、TERM 和 KTCC 在双核 QEMU 临时盘内编译十个程序。ktcc-dll.c 循环装载 Unicode 库、查符号、调用计数函数并卸载，defgen.c 生成的定义文件按字节核对四个导出名和顺序。shell_test.c 查询终端 PID，输入 ab、退格、c 和回车后核对 ac，再检查单键读取。file_io.c 检查追加、分块写入、定位回读和退出清理，默认写入 131585 字节。ktcc-math.c 另测无符号 64 位整数与三种浮点类型互转。math_test.c 和 ktcc-math.c 覆盖 31 个数学函数、x87 控制字恢复、次正规数、带符号零、无穷和 NaN。libc_test.c 和 ktcc-scan.c 覆盖十进制浮点输入、字段宽度、指数、x87 常量、整数极值与 LP64 除法。ktcc-format.c 检查参数传递、舍入、截断及含零字节的文件输出，stdio_test.c 自动输入四行。该项已加入 qemu-desktop。
+
+### KTCC 浮点和 UTF-8 输入
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-hexfloat.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-stream-scan.py --bin-dir build/fasm2
+```
+
+- `check-ktcc-hexfloat.py` 在 x86-64 或可运行 x86-64 程序的 macOS 宿主上，对照系统 `strtof`、`strtod` 和 `strtold` 完成 36,000 次十六进制输入转换。客机覆盖舍入边界、次正规数、无穷、NaN、字段宽度和文件分隔符。
+- `check-ktcc-stream-scan.py` 先用二进制文件和终端按键验证读取位置、宽度与跨行输入。随后用内置运行库和显式 `-lc` 各编译执行一次 `ktcc-wide-scan.c`，检查 UTF-8 字符范围、按字节计数的 `%n`、缓冲区边界、四字节分隔符回读、截断序列及 `EILSEQ`。
 
 ### 原版 TinyCC 测试和 libtcc
 
@@ -3261,6 +3271,16 @@ python3 -B tests/stage2-desktop/check-xhci.py build/usb-input-diag --bin-dir bui
 ```
 
 `--input-only` 直接使用指定目录的内核，测试 USB 2 和 USB 3 枚举、键鼠操作、拔插及运行中接入的集线器。该用例使用标准 VGA 显示和桌面内存盘。4K 分辨率由 `check-nec8-image.py` 用诊断成品盘单独检查。双控制器和首控制器失败用例可用 `--dual-hosts-only` 单独执行。省略模式参数运行完整故障注入套件，需为多个内核、磁盘和帧缓冲快照预留空间。
+
+### ar 成员路径与 objcopy 节名前缀
+
+```sh
+python3 -B tests/stage2-desktop/check-ar-paths.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objcopy-prefix.py --bin-dir build/fasm2 --require-llvm
+```
+
+- `ar` 用 66 条客机命令检查 `P` 选项、GNU 和 BSD 归档、薄归档、同名成员匹配、提取冲突与 KTCC 链接。LLVM 复核 GNU 文件名表和符号索引。
+- `objcopy` 用 20 条客机命令检查 `--prefix-sections` 和 `--prefix-alloc-sections`，核对重定位、节组、归档索引、COFF 和失败时的输出保护。LLVM 对照覆盖分配节前缀。移除 `--require-llvm` 后，未找到 LLVM 工具时仍可运行客机检查。
 
 ### KTCC 节组与薄归档联动
 
