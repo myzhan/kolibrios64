@@ -18,6 +18,18 @@ typedef unsigned char byte, bool;
 typedef unsigned short word;
 typedef unsigned int dword;
 typedef unsigned long qword, addr;
+/* SPHINX exchange is a statement. Evaluate each address exactly once,
+   left to right, including expressions with post-incremented indexes. */
+#define CMM_EXCHANGE(left,right) do { \
+    typedef char cmm_width_check[sizeof(left)==sizeof(right)?1:-1]; \
+    volatile byte *__cmm_l=(volatile byte *)&(left); \
+    volatile byte *__cmm_r=(volatile byte *)&(right); \
+    for (addr __cmm_i=0; __cmm_i<sizeof(left); ++__cmm_i) { \
+        byte __cmm_t=__cmm_l[__cmm_i]; \
+        __cmm_l[__cmm_i]=__cmm_r[__cmm_i]; \
+        __cmm_r[__cmm_i]=__cmm_t; \
+    } \
+} while (0)
 enum { false=0, true=1 };
 typedef struct { dword pid; int left,top,width,height; } proc_info;
 typedef struct {
@@ -107,7 +119,6 @@ static void DefineAndDrawWindow(int x,int y,int w,int h,int style,dword bg,
     if (title) CMM_SYSTEM(35,title,strlen(title),0);
     DrawBar(0,0,w,h,bg);
 }
-typedef struct { byte b,g,r; } _rgb;
 extern CmmResult k64_call6(long,long,long,long,long,long,long);
 #define cmm_call(n,a,b,c,d) (CMM_CALL(n,a,b,c,d).value)
 /* K64_SCREEN */
@@ -122,6 +133,8 @@ static void PutPixel(int x,int y,dword color) {
     if ((unsigned)x<(unsigned)cmm_w && (unsigned)y<(unsigned)cmm_h)
         CMM_SYSTEM(156,x,y,color);
 }
+#ifndef CMM_USER_RGB
+typedef struct { byte b,g,r; } _rgb;
 static _rgb rgb;
 static void _rgb_SetRgb(_rgb *c,dword r,dword g,dword b) {
     c->r=r; c->g=g; c->b=b;
@@ -140,6 +153,7 @@ static dword MixColors(dword base,dword over,dword a) {
     }
     return result;
 }
+#endif
 enum { SLOT_DATA_TYPE_TEXT, SLOT_DATA_TYPE_TEXT_BLOCK, SLOT_DATA_TYPE_IMAGE, SLOT_DATA_TYPE_RAW };
 typedef struct { dword type,encoding; } CmmClipMeta;
 extern long cmm_clip_read(dword,void *,qword,qword,CmmClipMeta *);

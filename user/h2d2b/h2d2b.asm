@@ -10,10 +10,13 @@ include '../common/window.inc'
 include '../common/events.inc'
 include '../common/system.inc'
 include '../common/clipboard.inc'
+include '../common/screen.inc'
+include '../common/pointer-config.inc'
 
 INPUT_MAX = 66                   ; sign + 64 binary digits + suffix
 INPUT_X = 32
 INPUT_Y = 174
+DOUBLE_CLICK_SLOP = 4
 SHIFT_MASK = 3
 CTRL_MASK = 12
 BUTTON_X = 24
@@ -25,10 +28,14 @@ BUTTON_H = 28
 virtual at 0x100600000
 frame           rd CLIENT_W * CLIENT_H
 number          rq 1
+last_click_tick rq 1
+last_click_xy   rd 1
 input_length    rd 1
 cursor          rd 1
 selection       rd 1
 modifiers       dd 0
+dragging        rb 1
+overwrite       rb 1
 typed_byte      rb 1
 paste_buffer    rb INPUT_MAX
 invalid_input   db 1
@@ -44,17 +51,35 @@ start:
 .paint:
         call    paint_converter
 .wait:
-        mov     edi, EVENT_MASK
+        mov     edi, EVENT_MASK or EVENT_FOCUS_LOST
         mov     rsi, EVENT_FOREVER
+        cmp     byte [dragging], 0
+        je      .sleep
+        ; The pointer may be released without another motion event.
+        or      edi, EVENT_POINTER_MOVE
+        mov     esi, 1
+.sleep:
         mov     eax, SYS_WAIT_EVENT
         syscall
+        test    eax, EVENT_FOCUS_LOST
+        jz      .focused
+        mov     dword [modifiers], 0
+        mov     byte [dragging], 0
+        mov     dword [last_click_xy], 0
+.focused:
         test    eax, EVENT_KEY
         jnz     .key
+        test    eax, EVENT_POINTER
+        jz      .drag
         mov     edi, POLL_CLIENT
         mov     eax, SYS_POLL
         syscall
         test    edx, POLL_PRESS
         jz      .wait
+        mov     byte [dragging], 0
+        mov     ebx, [last_click_xy]
+        mov     dword [last_click_xy], 0
+        mov     ebp, eax
         movzx   ecx, ax
         shr     eax, 16
         cmp     eax, INPUT_Y - 8
@@ -78,15 +103,79 @@ start:
         je      .convert
         jmp     .clear
 .edit_click:
+        cmp     ecx, INPUT_X - 8
+        jb      .wait
+        cmp     ecx, INPUT_X - 8 + 592
+        jae     .wait
+        mov     byte [dragging], 1
+        test    dword [modifiers], SHIFT_MASK
+        jnz     .anchor
+        ; Use the queued press position and tick, even if the user has
+        ; released the button before the event reaches this window.
+        mov     r9, r8
+        sub     r9, [last_click_tick]
+        mov     [last_click_tick], r8
+        mov     [last_click_xy], ebp
+        movzx   edx, bx
+        sub     edx, ecx
+        add     edx, DOUBLE_CLICK_SLOP
+        cmp     edx, DOUBLE_CLICK_SLOP * 2
+        ja      .anchor
+        shr     ebx, 16
+        sub     ebx, eax
+        add     ebx, DOUBLE_CLICK_SLOP
+        cmp     ebx, DOUBLE_CLICK_SLOP * 2
+        ja      .anchor
+        mov     edi, SYSTEM_POINTER_CONFIG
+        mov     esi, POINTER_DOUBLE_CLICK
+        mov     rdx, -1
+        mov     eax, SYS_SYSTEM
+        syscall
+        movzx   ecx, bp
+        cmp     r9, rax
+        ja      .anchor
+        mov     dword [last_click_xy], 0
+        mov     byte [dragging], 0
+        jmp     .select_all
+.anchor:
+        call    .mouse_index
+        jmp     .position
+.drag:
+        cmp     byte [dragging], 0
+        je      .wait
+        ; Signed coordinates remain available past the client edges. Map
+        ; the displayed client back to canvas pixels in a maximized window.
+        mov     edi, SYSTEM_POINTER_CLIENT
+        mov     eax, SYS_SYSTEM
+        syscall
+        test    rax, rax
+        js      .release
+        test    edx, 1
+        jz      .release
+        sar     eax, 16
+        imul    eax, CLIENT_W
+        cdq
+        movzx   ecx, r8w
+        idiv    ecx
+        mov     ecx, eax
+        call    .mouse_index
+        cmp     eax, [cursor]
+        je      .wait
+        mov     dword [last_click_xy], 0
+        jmp     .move_cursor
+.release:
+        mov     byte [dragging], 0
+        jmp     .wait
+.mouse_index:
         lea     eax, [rcx - INPUT_X + 4]
         cmp     ecx, INPUT_X - 4
-        jae     .mouse_index
+        jge     .clamp
         xor     eax, eax
-.mouse_index:
+.clamp:
         shr     eax, 3
         cmp     eax, [input_length]
         cmova   eax, [input_length]
-        jmp     .position
+        ret
 .key:
         mov     eax, SYS_READ_KEY
         syscall
@@ -102,11 +191,15 @@ start:
         je      .right_ctrl
         test    edx, 0x80
         jnz     .wait
+        mov     dword [last_click_xy], 0
+        mov     byte [dragging], 0
         cmp     edx, 1
         je      .exit
         test    dword [modifiers], CTRL_MASK
         jnz     .shortcut
         cmp     edx, 0x1c               ; Enter
+        je      .convert
+        cmp     edx, 0x11c              ; keypad Enter
         je      .convert
         cmp     edx, 0x147
         je      .home
@@ -118,14 +211,28 @@ start:
         je      .right
         cmp     edx, 0x153
         je      .delete
+        cmp     edx, 0x152
+        je      .insert
         cmp     edx, 0x0e
         je      .backspace
         call    match_input_byte
         jc      .wait
         mov     [typed_byte], al
+        cmp     byte [overwrite], 0
+        je      .write
+        mov     eax, [cursor]
+        cmp     eax, [selection]
+        jne     .write
+        cmp     eax, [input_length]
+        jae     .write
+        inc     dword [selection]
+.write:
         lea     rsi, [typed_byte]
         mov     edi, 1
         call    replace_selection
+        jmp     .paint
+.insert:
+        xor     byte [overwrite], 1
         jmp     .paint
 .left_shift:
         mov     ecx, 0
@@ -467,6 +574,10 @@ paint_converter:
         mov     eax, [cursor]
         lea     eax, [rax * 8 + INPUT_X]
         canvas_box eax, INPUT_Y + 16, 7, 2, COLOR_TITLE
+        cmp     byte [overwrite], 0
+        je      .normal
+        canvas_text 584, INPUT_Y, COLOR_TITLE, label_overwrite
+.normal:
         xor     ebx, ebx
 .buttons:
         imul    r12d, ebx, BUTTON_STEP
@@ -515,6 +626,7 @@ label_binary   db 'Binary', 0
 label_unsigned db 'Unsigned', 0
 label_signed   db 'Signed', 0
 label_hex      db 'Hex', 0
+label_overwrite db 'OVR', 0
 label_hint     db 'Enter or OK converts. Suffixes: B binary, D decimal, H hex.', 0
 label_invalid  db 'Invalid digits or number out of 64-bit range', 0
 button_shl     db 'SHL/SAL', 0

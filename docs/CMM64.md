@@ -510,6 +510,18 @@ python3 -B tools/cmm64.py user/cmm_collections/collections.c --emit asm -o user/
 
 `a >< b;` 交换相同宽度的两个可写值，支持变量、成员、数组元素和 DS/ES 访问。两个地址按从左到右的顺序各计算一次。Quark 用它整理反向选区，WebView 用 `DSBYTE[val-1] >< DSBYTE[fixeq];` 还原链接参数中的等号。DS/ES 可以嵌套，支持未对齐的 16、32、64 位读写。调用者负责检查字节地址和可用长度。
 
+## 客机 Base64 示例
+
+镜像保留原版 `cmm_apps/lib/base64.h` 的内容。用客机 C-- 编译器编译并运行示例。
+
+```text
+cmm -o /enc.bin /kolibrios/develop/c--/examples/encode.c
+term --exec /enc.bin
+term --exec /enc.bin /data.bin
+```
+
+无参数时输出示例字符串的编码。给出单个文件路径时，在可写 FAT32 卷上分块读入二进制数据并新建同路径加 `.b64` 的文件，已有输出保持原样。本地相对引用可嵌套 16 层，源码总量上限 1 MiB。支持 `:dword` 字符串表和 `inline`。直接作为 DS 或 ES 基址的 dword 形参、独立局部量和简单游标会按地址宽度处理。数组元素和结构成员仍按声明宽度存储，复杂指针关系需显式使用 `addr`。
+
 ## 迁移指针
 
 `byte`、`word`、`dword` 和 `qword` 分别占 1、2、4、8 字节。普通整数、颜色和定时器编号继续用 dword。地址和回调占 8 字节。原版源码常把地址也放进 dword，移植时须标出这些变量。可以查看翻译后的 C 代码核实。
