@@ -139,6 +139,14 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
         pic = is64_type(bt) ? 0x49 : 0x41;
     }
 """ + store_marker)
+            if f.name=='libtcc.c':
+                # Reserve the ELF special indices before sh_num can enter
+                # a 16-bit symbol field, including sections added by -r.
+                marker='        sec->sh_num = s1->nb_sections;'
+                assert s.count(marker)==1
+                s=s.replace(marker,'''        if (s1->nb_sections >= SHN_LORESERVE - 1)
+            tcc_error("too many ELF sections");
+'''+marker)
             if f.name=='tccelf.c':
                 # SHT_GROUP sh_info references the symbol table, just like
                 # RELA records. Remap it when locals move ahead of globals.

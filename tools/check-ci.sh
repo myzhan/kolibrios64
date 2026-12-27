@@ -193,6 +193,7 @@ run_qemu_desktop() {
     run_check vmode-dp python3 tests/stage2-desktop/check-vmode-dp.py
     run_check ktcc-archives python3 tests/stage2-desktop/check-ktcc-archives.py --bin-dir "$bin"
     run_check ktcc-sizes python3 tests/stage2-desktop/check-ktcc-sizes.py --bin-dir "$bin"
+    run_check ktcc-sections python3 tests/stage2-desktop/check-ktcc-sections.py --bin-dir "$bin"
     run_check ktcc-groups python3 tests/stage2-desktop/check-ktcc-groups.py --bin-dir "$bin"
     run_check ktcc-tcclib python3 tests/stage2-desktop/check-ktcc-tcclib.py --bin-dir "$bin"
     run_check ktcc-upstream python3 tests/stage2-desktop/check-ktcc-upstream.py --bin-dir "$bin"

@@ -1325,10 +1325,10 @@ ktcc_LBB30_34:
         pop rbp
         ret
 ktcc_LBB30_35:
-        lea rdi, [ktcc_L_str_290]
+        lea rdi, [ktcc_L_str_291]
         jmp ktcc_LBB30_37
 ktcc_LBB30_36:
-        lea rdi, [ktcc_L_str_289]
+        lea rdi, [ktcc_L_str_290]
 ktcc_LBB30_37:
         xor eax, eax
         call tcc_error
@@ -2103,7 +2103,7 @@ tcc_malloc:
         pop rbp
         ret
 ktcc_LBB44_2:
-        lea rdi, [ktcc_L_str_288]
+        lea rdi, [ktcc_L_str_289]
         xor eax, eax
         call tcc_error
 tcc_error:
@@ -3446,7 +3446,7 @@ ktcc_LBB53_196:
         lea rbx, [rbp - 2160]
         jne ktcc_LBB53_204
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_278]
+        lea rsi, [ktcc_L_str_279]
         call strcpy
         mov rsi, qword[kt_file]
         add rsi, 60
@@ -3527,7 +3527,7 @@ ktcc_LBB53_212:
         or byte[tok_flags], 4
         jmp ktcc_LBB53_239
 ktcc_LBB53_213:
-        lea rdi, [ktcc_L_str_277]
+        lea rdi, [ktcc_L_str_278]
         xor eax, eax
         call tcc_warning
         jmp ktcc_LBB53_238
@@ -3599,7 +3599,7 @@ ktcc_LBB53_226:
         mov edi, r14d
         lea rsi, [tokc]
         call get_tok_str
-        lea rdi, [ktcc_L_str_280]
+        lea rdi, [ktcc_L_str_281]
         mov rsi, rax
         jmp ktcc_LBB53_124
 ktcc_LBB53_228:
@@ -4338,7 +4338,7 @@ ktcc_LBB53_420:
         mov dword[tok], 10
         jmp ktcc_LBB53_376
 ktcc_LBB53_421:
-        lea rdi, [ktcc_L_str_276]
+        lea rdi, [ktcc_L_str_277]
         call expect
 ktcc_LBB53_422:
         mov dword[tok], 1
@@ -4396,7 +4396,7 @@ ktcc_LBB53_440:
         lea rdi, [ktcc_L_str_39]
         jmp ktcc_LBB53_437
 ktcc_LBB53_441:
-        lea rdi, [ktcc_L_str_281]
+        lea rdi, [ktcc_L_str_282]
         jmp ktcc_LBB53_437
 ktcc_LBB53_442:
         lea rdi, [ktcc_L_str_25]
@@ -4407,7 +4407,7 @@ ktcc_LBB53_443:
         lea rdi, [ktcc_L_str_38]
         jmp ktcc_LBB53_437
 ktcc_LBB53_444:
-        lea rdi, [ktcc_L_str_279]
+        lea rdi, [ktcc_L_str_280]
         jmp ktcc_LBB53_437
 tcc_close:
         push rbp
@@ -4703,11 +4703,6 @@ ktcc_LBB64_20:
         test r15, r15
         je ktcc_LBB64_52
         mov rdi, r15
-        lea rsi, [ktcc_L_str_344]
-        call strcmp
-        test eax, eax
-        je ktcc_LBB64_29
-        mov rdi, r15
         lea rsi, [ktcc_L_str_345]
         call strcmp
         test eax, eax
@@ -4716,14 +4711,19 @@ ktcc_LBB64_20:
         lea rsi, [ktcc_L_str_346]
         call strcmp
         test eax, eax
-        je ktcc_LBB64_30
+        je ktcc_LBB64_29
         mov rdi, r15
         lea rsi, [ktcc_L_str_347]
         call strcmp
         test eax, eax
-        je ktcc_LBB64_31
+        je ktcc_LBB64_30
         mov rdi, r15
         lea rsi, [ktcc_L_str_348]
+        call strcmp
+        test eax, eax
+        je ktcc_LBB64_31
+        mov rdi, r15
+        lea rsi, [ktcc_L_str_349]
         call strcmp
         test eax, eax
         je ktcc_LBB64_32
@@ -4767,7 +4767,7 @@ ktcc_LBB64_32:
         test eax, eax
         jne ktcc_LBB64_19
 ktcc_LBB64_36:
-        lea rdi, [ktcc_L_str_350]
+        lea rdi, [ktcc_L_str_351]
         jmp ktcc_LBB64_37
 ktcc_LBB64_38:
         lea rax, [rbp - 108]
@@ -4934,13 +4934,13 @@ ktcc_LBB64_52:
         je ktcc_LBB64_59
         mov rdi, rbx
         call compiler_target
-        lea rsi, [ktcc_L_str_354]
+        lea rsi, [ktcc_L_str_355]
         mov rdi, rbx
         call tcc_add_sysinclude_path
         mov r15, qword[rbp - 104]
         test r15, r15
         jne ktcc_LBB64_56
-        lea rsi, [ktcc_L_str_355]
+        lea rsi, [ktcc_L_str_356]
         mov rdi, r14
         call with_suffix
         mov r15, rax
@@ -4961,7 +4961,7 @@ ktcc_LBB64_58:
         xor r13d, r13d
         jmp ktcc_LBB64_145
 ktcc_LBB64_59:
-        lea rdi, [ktcc_L_str_353]
+        lea rdi, [ktcc_L_str_354]
         xor eax, eax
         call printf
         xor r13d, 1
@@ -4987,12 +4987,12 @@ ktcc_LBB64_61:
         mov dword[rbp - 132], r15d
         mov esi, r15d
         call xp_source
-        lea rsi, [ktcc_L_str_117]
+        lea rsi, [ktcc_L_str_118]
         xor edi, edi
         call xp_type
         mov rcx, qword[xp]
         mov qword[rcx + 272], rax
-        lea r12, [ktcc_L_str_121]
+        lea r12, [ktcc_L_str_122]
         push 1
         pop r13
         mov edi, r13d
@@ -5000,51 +5000,51 @@ ktcc_LBB64_61:
         call xp_type
         mov rcx, qword[xp]
         mov qword[rcx + 224], rax
-        lea rdi, [ktcc_L_str_393]
+        lea rdi, [ktcc_L_str_394]
         mov rsi, rax
         call xp_typename
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_394]
+        lea rdi, [ktcc_L_str_395]
         call xp_typename
-        lea rsi, [ktcc_L_str_395]
+        lea rsi, [ktcc_L_str_396]
         mov edi, r13d
         call xp_type
         mov r14, rax
-        lea rdi, [ktcc_L_str_396]
-        mov rsi, rax
-        call xp_typename
         lea rdi, [ktcc_L_str_397]
-        mov rsi, r14
+        mov rsi, rax
         call xp_typename
         lea rdi, [ktcc_L_str_398]
         mov rsi, r14
         call xp_typename
-        lea r15, [ktcc_L_str_400]
+        lea rdi, [ktcc_L_str_399]
+        mov rsi, r14
+        call xp_typename
+        lea r15, [ktcc_L_str_401]
         mov edi, r13d
         mov rsi, r15
         call xp_type
         mov rcx, qword[xp]
         mov qword[rcx + 232], rax
-        lea rdi, [ktcc_L_str_399]
+        lea rdi, [ktcc_L_str_400]
         mov rsi, rax
         call xp_typename
-        lea rsi, [ktcc_L_str_402]
+        lea rsi, [ktcc_L_str_403]
         mov edi, r13d
         call xp_type
-        lea rdi, [ktcc_L_str_401]
+        lea rdi, [ktcc_L_str_402]
         mov rsi, rax
         call xp_typename
-        lea rsi, [ktcc_L_str_120]
-        mov edi, r13d
-        call xp_type
-        lea rdi, [ktcc_L_str_403]
-        mov rsi, rax
-        call xp_typename
-        lea rsi, [ktcc_L_str_405]
+        lea rsi, [ktcc_L_str_121]
         mov edi, r13d
         call xp_type
         lea rdi, [ktcc_L_str_404]
+        mov rsi, rax
+        call xp_typename
+        lea rsi, [ktcc_L_str_406]
+        mov edi, r13d
+        call xp_type
+        lea rdi, [ktcc_L_str_405]
         mov rsi, rax
         call xp_typename
         push 2
@@ -5054,7 +5054,7 @@ ktcc_LBB64_61:
         call xp_type
         mov rcx, qword[xp]
         mov qword[rcx + 240], rax
-        lea rdi, [ktcc_L_str_406]
+        lea rdi, [ktcc_L_str_407]
         mov rsi, rax
         call xp_typename
         push 3
@@ -5063,10 +5063,10 @@ ktcc_LBB64_61:
         call xp_type
         mov rcx, qword[xp]
         mov qword[rcx + 248], rax
-        lea rdi, [ktcc_L_str_119]
+        lea rdi, [ktcc_L_str_120]
         mov rsi, rax
         call xp_typename
-        lea r15, [ktcc_L_str_125]
+        lea r15, [ktcc_L_str_126]
         push 4
         pop r12
         mov edi, r12d
@@ -5074,7 +5074,7 @@ ktcc_LBB64_61:
         call xp_type
         mov rcx, qword[xp]
         mov qword[rcx + 256], rax
-        lea rdi, [ktcc_L_str_407]
+        lea rdi, [ktcc_L_str_408]
         mov rsi, rax
         call xp_typename
         mov rax, qword[xp]
@@ -5083,12 +5083,12 @@ ktcc_LBB64_61:
         call xp_typename
         mov rax, qword[xp]
         mov rsi, qword[rax + 256]
-        lea rdi, [ktcc_L_str_408]
+        lea rdi, [ktcc_L_str_409]
         call xp_typename
         mov rax, qword[xp]
         mov rax, qword[rax + 224]
         mov qword[rbp - 96], rax
-        lea rdi, [ktcc_L_str_479]
+        lea rdi, [ktcc_L_str_480]
         mov esi, 255
         xor eax, eax
         call xp_fmt
@@ -5104,13 +5104,13 @@ ktcc_LBB64_61:
         movups dqword[rsp + 32], xmm2
         movups dqword[rsp + 16], xmm1
         movups dqword[rsp], xmm0
-        lea rdi, [ktcc_L_str_409]
+        lea rdi, [ktcc_L_str_410]
         mov esi, r14d
         call xp_define
         mov rax, qword[xp]
         mov rax, qword[rax + 256]
         mov qword[rbp - 96], rax
-        lea rax, [ktcc_L_str_411]
+        lea rax, [ktcc_L_str_412]
         mov qword[rbp - 88], rax
         and qword[rbp - 80], 0
         xorps xmm0, xmm0
@@ -5122,34 +5122,34 @@ ktcc_LBB64_61:
         movups dqword[rsp + 32], xmm2
         movups dqword[rsp + 16], xmm1
         movups dqword[rsp], xmm0
-        lea rdi, [ktcc_L_str_410]
+        lea rdi, [ktcc_L_str_411]
         mov esi, r14d
         call xp_define
-        lea rsi, [ktcc_L_str_124]
+        lea rsi, [ktcc_L_str_125]
         mov edi, r12d
         call xp_type
-        lea rdi, [ktcc_L_str_412]
+        lea rdi, [ktcc_L_str_413]
         mov rsi, rax
         call xp_typename
-        lea rsi, [ktcc_L_str_414]
+        lea rsi, [ktcc_L_str_415]
         push 5
         pop rdi
         call xp_type
         mov rcx, qword[xp]
         mov qword[rcx + 264], rax
-        lea rdi, [ktcc_L_str_413]
+        lea rdi, [ktcc_L_str_414]
         mov rsi, rax
         call xp_typename
         mov rax, qword[xp]
         mov rsi, qword[rax + 248]
-        lea rdi, [ktcc_L_str_415]
+        lea rdi, [ktcc_L_str_416]
         call xp_typename
         mov rax, qword[xp]
         mov rdi, qword[rax + 272]
         call xp_pointer
         mov rcx, qword[xp]
         mov qword[rcx + 288], rax
-        lea rdi, [ktcc_L_str_176]
+        lea rdi, [ktcc_L_str_177]
         mov rsi, rax
         call xp_typename
         mov rax, qword[xp]
@@ -5157,19 +5157,19 @@ ktcc_LBB64_61:
         call xp_pointer
         mov rcx, qword[xp]
         mov qword[rcx + 296], rax
-        lea rdx, [ktcc_L_str_416]
+        lea rdx, [ktcc_L_str_417]
         mov qword[rax + 8], rdx
         mov rsi, qword[rcx + 296]
-        lea rdi, [ktcc_L_str_417]
+        lea rdi, [ktcc_L_str_418]
         call xp_typename
         mov rax, qword[xp]
         mov rsi, qword[rax + 296]
-        lea rdi, [ktcc_L_str_418]
+        lea rdi, [ktcc_L_str_419]
         call xp_typename
         mov rax, qword[xp]
         mov rdi, qword[rax + 296]
         call xp_pointer
-        lea rdi, [ktcc_L_str_419]
+        lea rdi, [ktcc_L_str_420]
         mov rsi, rax
         call xp_typename
         mov rax, qword[xp]
@@ -5177,75 +5177,71 @@ ktcc_LBB64_61:
         call xp_pointer
         mov rcx, qword[xp]
         mov qword[rcx + 304], rax
-        lea rdi, [ktcc_L_str_420]
-        mov rsi, rax
-        call xp_typename
-        lea rsi, [ktcc_L_str_122]
-        mov edi, r13d
-        call xp_type
         lea rdi, [ktcc_L_str_421]
         mov rsi, rax
         call xp_typename
-        lea rsi, [ktcc_L_str_302]
+        lea rsi, [ktcc_L_str_123]
         mov edi, r13d
         call xp_type
         lea rdi, [ktcc_L_str_422]
         mov rsi, rax
         call xp_typename
-        lea rsi, [ktcc_L_str_424]
+        lea rsi, [ktcc_L_str_303]
+        mov edi, r13d
+        call xp_type
+        lea rdi, [ktcc_L_str_423]
+        mov rsi, rax
+        call xp_typename
+        lea rsi, [ktcc_L_str_425]
         push 12
         pop rdi
         call xp_type
         mov rcx, qword[xp]
         mov qword[rcx + 280], rax
-        lea rdi, [ktcc_L_str_423]
+        lea rdi, [ktcc_L_str_424]
         mov rsi, rax
         call xp_typename
         mov rax, qword[xp]
         mov rsi, qword[rax + 280]
-        lea rdi, [ktcc_L_str_425]
+        lea rdi, [ktcc_L_str_426]
         call xp_typename
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_426]
+        lea rdi, [ktcc_L_str_427]
         lea rdx, [ktcc_L_str_9]
         call xp_api
-        lea rdi, [ktcc_L_str_399]
+        lea rdi, [ktcc_L_str_400]
         call xp_find
         mov r12, qword[rax + 8]
-        lea rdi, [ktcc_L_str_427]
+        lea rdi, [ktcc_L_str_428]
         xor esi, esi
         xor edx, edx
         xor ecx, ecx
         call xp_api_record
         mov r14, rax
-        lea rdi, [ktcc_L_str_401]
+        lea rdi, [ktcc_L_str_402]
         call xp_find
         mov rdx, qword[rax + 8]
-        lea rsi, [ktcc_L_str_428]
+        lea rsi, [ktcc_L_str_429]
         mov rdi, r14
         call xp_member
-        lea rsi, [ktcc_L_str_429]
+        lea rsi, [ktcc_L_str_430]
         mov rdi, r14
         mov rdx, r12
         call xp_member
-        lea rsi, [ktcc_L_str_430]
+        lea rsi, [ktcc_L_str_431]
         mov qword[rbp - 128], r14
         mov rdi, r14
         mov rdx, r12
         call xp_member
-        lea rdi, [ktcc_L_str_431]
+        lea rdi, [ktcc_L_str_432]
         xor esi, esi
         xor edx, edx
         xor ecx, ecx
         call xp_api_record
         mov r15, rax
-        lea rsi, [ktcc_L_str_432]
-        mov rdi, rax
-        mov rdx, r12
-        call xp_member
         lea rsi, [ktcc_L_str_433]
-        mov rdi, r15
+        mov rdi, rax
         mov rdx, r12
         call xp_member
         lea rsi, [ktcc_L_str_434]
@@ -5256,15 +5252,19 @@ ktcc_LBB64_61:
         mov rdi, r15
         mov rdx, r12
         call xp_member
-        lea rdi, [ktcc_L_str_436]
-        lea rsi, [ktcc_L_str_437]
-        lea rdx, [ktcc_L_str_438]
-        lea rcx, [ktcc_L_str_439]
+        lea rsi, [ktcc_L_str_436]
+        mov rdi, r15
+        mov rdx, r12
+        call xp_member
+        lea rdi, [ktcc_L_str_437]
+        lea rsi, [ktcc_L_str_438]
+        lea rdx, [ktcc_L_str_439]
+        lea rcx, [ktcc_L_str_440]
         call xp_api_record
         mov r12, rax
         mov rax, qword[xp]
         mov rdx, qword[rax + 224]
-        lea rsi, [ktcc_L_str_440]
+        lea rsi, [ktcc_L_str_441]
         mov rdi, r12
         call xp_member
         xor r13d, r13d
@@ -5273,7 +5273,7 @@ ktcc_LBB64_63:
         je ktcc_LBB64_65
         lea rax, [ktcc_L__const_xp_system_stamps]
         mov r14, qword[r13 + rax]
-        lea rdi, [ktcc_L_str_444]
+        lea rdi, [ktcc_L_str_445]
         mov rsi, r14
         xor eax, eax
         call xp_fmt
@@ -5281,7 +5281,7 @@ ktcc_LBB64_63:
         mov rsi, rax
         mov rdx, qword[rbp - 128]
         call xp_member
-        lea rdi, [ktcc_L_str_445]
+        lea rdi, [ktcc_L_str_446]
         mov rsi, r14
         xor eax, eax
         call xp_fmt
@@ -5295,72 +5295,67 @@ ktcc_LBB64_65:
         mov rax, qword[xp]
         mov r15, qword[rax + 192]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_446]
-        lea rdx, [ktcc_L_str_447]
+        lea rdi, [ktcc_L_str_447]
+        lea rdx, [ktcc_L_str_448]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdx, [ktcc_L_str_448]
+        lea rdx, [ktcc_L_str_449]
         xor edi, edi
         call xp_api_type
         mov rcx, qword[rax + 40]
         mov rcx, qword[rcx + 40]
         mov qword[rcx + 16], r12
-        lea rdi, [ktcc_L_str_449]
+        lea rdi, [ktcc_L_str_450]
         mov rsi, rax
         call xp_builtin
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_450]
-        lea r14, [ktcc_L_str_451]
+        lea rdi, [ktcc_L_str_451]
+        lea r14, [ktcc_L_str_452]
         mov rdx, r14
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_452]
-        mov rdx, r14
-        call xp_api
-        mov rax, qword[xp]
-        mov rsi, qword[rax + 272]
         lea rdi, [ktcc_L_str_453]
-        lea rdx, [ktcc_L_str_454]
-        call xp_api
-        mov rax, qword[xp]
-        mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_455]
-        lea r14, [ktcc_L_str_456]
         mov rdx, r14
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_457]
+        lea rdi, [ktcc_L_str_454]
+        lea rdx, [ktcc_L_str_455]
+        call xp_api
+        mov rax, qword[xp]
+        mov rsi, qword[rax + 272]
+        lea rdi, [ktcc_L_str_456]
+        lea r14, [ktcc_L_str_457]
         mov rdx, r14
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
         lea rdi, [ktcc_L_str_458]
-        lea r14, [ktcc_L_str_459]
         mov rdx, r14
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_460]
-        lea rdx, [ktcc_L_str_461]
-        call xp_api
-        mov rax, qword[xp]
-        mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_462]
-        lea rdx, [ktcc_L_str_463]
-        call xp_api
-        mov rax, qword[xp]
-        mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_464]
-        lea rdx, [ktcc_L_str_465]
-        call xp_api
-        mov rax, qword[xp]
-        mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_466]
+        lea rdi, [ktcc_L_str_459]
+        lea r14, [ktcc_L_str_460]
         mov rdx, r14
+        call xp_api
+        mov rax, qword[xp]
+        mov rsi, qword[rax + 272]
+        lea rdi, [ktcc_L_str_461]
+        lea rdx, [ktcc_L_str_462]
+        call xp_api
+        mov rax, qword[xp]
+        mov rsi, qword[rax + 272]
+        lea rdi, [ktcc_L_str_463]
+        lea rdx, [ktcc_L_str_464]
+        call xp_api
+        mov rax, qword[xp]
+        mov rsi, qword[rax + 272]
+        lea rdi, [ktcc_L_str_465]
+        lea rdx, [ktcc_L_str_466]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
@@ -5368,13 +5363,18 @@ ktcc_LBB64_65:
         mov rdx, r14
         call xp_api
         mov rax, qword[xp]
-        mov rsi, qword[rax + 240]
+        mov rsi, qword[rax + 224]
         lea rdi, [ktcc_L_str_468]
         mov rdx, r14
         call xp_api
         mov rax, qword[xp]
-        mov rsi, qword[rax + 224]
+        mov rsi, qword[rax + 240]
         lea rdi, [ktcc_L_str_469]
+        mov rdx, r14
+        call xp_api
+        mov rax, qword[xp]
+        mov rsi, qword[rax + 224]
+        lea rdi, [ktcc_L_str_470]
         lea rdx, [ktcc_L_str_9]
         call xp_api
         mov rax, qword[xp]
@@ -5388,23 +5388,23 @@ ktcc_LBB64_66:
         jmp ktcc_LBB64_66
 ktcc_LBB64_68:
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_470]
-        lea rdx, [ktcc_L_str_471]
+        lea rdi, [ktcc_L_str_471]
+        lea rdx, [ktcc_L_str_472]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_472]
-        lea rdx, [ktcc_L_str_473]
+        lea rdi, [ktcc_L_str_473]
+        lea rdx, [ktcc_L_str_474]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_474]
-        lea rdx, [ktcc_L_str_475]
+        lea rdi, [ktcc_L_str_475]
+        lea rdx, [ktcc_L_str_476]
         call xp_api
         mov rax, qword[xp]
         mov rax, qword[rax + 240]
         mov qword[rbp - 96], rax
-        lea r14, [ktcc_L_str_479]
+        lea r14, [ktcc_L_str_480]
         push 1
         pop rsi
         mov rdi, r14
@@ -5422,7 +5422,7 @@ ktcc_LBB64_68:
         movups dqword[rsp + 32], xmm2
         movups dqword[rsp + 16], xmm1
         movups dqword[rsp], xmm0
-        lea rdi, [ktcc_L_str_476]
+        lea rdi, [ktcc_L_str_477]
         push 2
         pop r15
         mov esi, r15d
@@ -5445,7 +5445,7 @@ ktcc_LBB64_68:
         movups dqword[rsp + 32], xmm2
         movups dqword[rsp + 16], xmm1
         movups dqword[rsp], xmm0
-        lea rdi, [ktcc_L_str_477]
+        lea rdi, [ktcc_L_str_478]
         mov esi, r15d
         call xp_define
         mov rcx, qword[xp]
@@ -5459,7 +5459,7 @@ ktcc_LBB64_69:
         mov rax, qword[rax + 80]
         jmp ktcc_LBB64_69
 ktcc_LBB64_71:
-        lea rdi, [ktcc_L_str_365]
+        lea rdi, [ktcc_L_str_366]
         call xp_need
         push 120
         pop rdi
@@ -5470,18 +5470,18 @@ ktcc_LBB64_71:
         mov rcx, qword[xp]
         mov rcx, qword[rcx + 216]
         mov qword[rcx], rax
-        lea rdi, [ktcc_L_str_185]
+        lea rdi, [ktcc_L_str_186]
         call xp_need
         call xp_uses
         call xp_declarations
         mov rax, qword[xp]
         mov rcx, qword[rax + 216]
         mov qword[rax + 208], rcx
-        lea rdi, [ktcc_L_str_366]
-        call xp_need
         lea rdi, [ktcc_L_str_367]
+        call xp_need
+        lea rdi, [ktcc_L_str_368]
         call xp_block
-        lea rdi, [ktcc_L_str_291]
+        lea rdi, [ktcc_L_str_292]
         call xp_need
         mov rax, qword[xp]
         cmp dword[rax + 80], 0
@@ -5545,7 +5545,7 @@ ktcc_LBB64_88:
         movaps dqword[rbp - 96], xmm0
         cmp dword[rax + 40], 0
         je ktcc_LBB64_90
-        lea rsi, [ktcc_L_str_370]
+        lea rsi, [ktcc_L_str_371]
         lea rdi, [rbp - 96]
         call xp_put
 ktcc_LBB64_90:
@@ -5655,7 +5655,7 @@ ktcc_LBB64_108:
         mov r12, qword[xp]
 ktcc_LBB64_110:
         add r12, 200
-        lea r14, [ktcc_L_str_371]
+        lea r14, [ktcc_L_str_372]
         lea r15, [rbp - 96]
 ktcc_LBB64_111:
         mov r12, qword[r12]
@@ -5676,9 +5676,9 @@ ktcc_LBB64_114:
 ktcc_LBB64_115:
         mov r13d, 200
         add r13, qword[xp]
-        lea r14, [ktcc_L_str_372]
+        lea r14, [ktcc_L_str_373]
         lea r15, [rbp - 96]
-        lea r12, [ktcc_L_str_375]
+        lea r12, [ktcc_L_str_376]
 ktcc_LBB64_116:
         mov r13, qword[r13]
         test r13, r13
@@ -5697,10 +5697,10 @@ ktcc_LBB64_116:
         mov esi, dword[r13 + 116]
         inc esi
         cmp qword[r13 + 64], 0
-        lea rdx, [ktcc_L_str_374]
-        lea rax, [ktcc_L_str_358]
+        lea rdx, [ktcc_L_str_375]
+        lea rax, [ktcc_L_str_359]
         cmove rdx, rax
-        lea rdi, [ktcc_L_str_373]
+        lea rdi, [ktcc_L_str_374]
         xor eax, eax
         call xp_fmt
         mov rdi, r15
@@ -5726,7 +5726,7 @@ ktcc_LBB64_125:
         add r13, 56
         jmp ktcc_LBB64_116
 ktcc_LBB64_126:
-        lea rsi, [ktcc_L_str_376]
+        lea rsi, [ktcc_L_str_377]
         lea rdi, [rbp - 96]
         call xp_put
         mov rax, qword[xp]
@@ -5759,7 +5759,7 @@ ktcc_LBB64_132:
         lea rdi, [rbp - 96]
         call xp_put
 ktcc_LBB64_134:
-        lea rsi, [ktcc_L_str_377]
+        lea rsi, [ktcc_L_str_378]
         lea r14, [rbp - 96]
         mov rdi, r14
         call xp_put
@@ -5835,38 +5835,38 @@ ktcc_LBB64_145:
         pop rbp
         ret
 ktcc_LBB64_146:
-        lea rdi, [ktcc_L_str_323]
+        lea rdi, [ktcc_L_str_324]
         jmp ktcc_LBB64_37
 ktcc_LBB64_147:
-        lea rdi, [ktcc_L_str_351]
+        lea rdi, [ktcc_L_str_352]
         mov rsi, r15
 ktcc_LBB64_148:
         xor eax, eax
         call tcc_error
 ktcc_LBB64_149:
-        lea rdi, [ktcc_L_str_352]
+        lea rdi, [ktcc_L_str_353]
 ktcc_LBB64_37:
         xor eax, eax
         call tcc_error
 ktcc_LBB64_150:
         mov rsi, qword[rcx]
-        lea rdi, [ktcc_L_str_369]
+        lea rdi, [ktcc_L_str_370]
         xor eax, eax
         call xp_fmt
         mov rdi, rax
         call xp_error
 ktcc_LBB64_151:
-        lea rdi, [ktcc_L_str_357]
+        lea rdi, [ktcc_L_str_358]
         jmp ktcc_LBB64_37
 ktcc_LBB64_152:
-        lea rdi, [ktcc_L_str_349]
+        lea rdi, [ktcc_L_str_350]
         jmp ktcc_LBB64_37
 ktcc_LBB64_153:
-        lea rdi, [ktcc_L_str_356]
+        lea rdi, [ktcc_L_str_357]
         mov rsi, r14
         jmp ktcc_LBB64_148
 ktcc_LBB64_154:
-        lea rdi, [ktcc_L_str_368]
+        lea rdi, [ktcc_L_str_369]
         call xp_error
 tcc_new:
         push rbp
@@ -5882,7 +5882,7 @@ tcc_new:
         test rax, rax
         je ktcc_LBB65_19
         mov qword[tcc_state], rbx
-        lea rsi, [ktcc_L_str_291]
+        lea rsi, [ktcc_L_str_292]
         mov rdi, rbx
         call tcc_set_lib_path
         and dword[rbx + 56], 0
@@ -6001,21 +6001,17 @@ ktcc_LBB65_18:
         mov edx, 926
         xor eax, eax
         call sprintf
-        lea rsi, [ktcc_L_str_292]
+        lea rsi, [ktcc_L_str_293]
         mov rdi, rbx
         mov rdx, r14
         call tcc_define_symbol
-        lea rsi, [ktcc_L_str_293]
-        mov rdi, rbx
-        xor edx, edx
-        call tcc_define_symbol
         lea rsi, [ktcc_L_str_294]
-        lea rdx, [ktcc_L_str_295]
-        mov rdi, rbx
-        call tcc_define_symbol
-        lea rsi, [ktcc_L_str_296]
         mov rdi, rbx
         xor edx, edx
+        call tcc_define_symbol
+        lea rsi, [ktcc_L_str_295]
+        lea rdx, [ktcc_L_str_296]
+        mov rdi, rbx
         call tcc_define_symbol
         lea rsi, [ktcc_L_str_297]
         mov rdi, rbx
@@ -6034,32 +6030,36 @@ ktcc_LBB65_18:
         xor edx, edx
         call tcc_define_symbol
         lea rsi, [ktcc_L_str_301]
-        lea rdx, [ktcc_L_str_302]
         mov rdi, rbx
+        xor edx, edx
         call tcc_define_symbol
-        lea rsi, [ktcc_L_str_303]
-        lea rdx, [ktcc_L_str_122]
+        lea rsi, [ktcc_L_str_302]
+        lea rdx, [ktcc_L_str_303]
         mov rdi, rbx
         call tcc_define_symbol
         lea rsi, [ktcc_L_str_304]
-        lea rdx, [ktcc_L_str_121]
+        lea rdx, [ktcc_L_str_123]
         mov rdi, rbx
         call tcc_define_symbol
         lea rsi, [ktcc_L_str_305]
-        lea rdx, [ktcc_L_str_306]
+        lea rdx, [ktcc_L_str_122]
         mov rdi, rbx
         call tcc_define_symbol
-        lea rsi, [ktcc_L_str_307]
-        lea rdx, [ktcc_L_str_308]
+        lea rsi, [ktcc_L_str_306]
+        lea rdx, [ktcc_L_str_307]
         mov rdi, rbx
         call tcc_define_symbol
-        lea rsi, [ktcc_L_str_309]
-        lea rdx, [ktcc_L_str_310]
+        lea rsi, [ktcc_L_str_308]
+        lea rdx, [ktcc_L_str_309]
+        mov rdi, rbx
+        call tcc_define_symbol
+        lea rsi, [ktcc_L_str_310]
+        lea rdx, [ktcc_L_str_311]
         mov rdi, rbx
         call tcc_define_symbol
         lea rsi, [rbx + 224]
         lea rdx, [rbx + 232]
-        lea rcx, [ktcc_L_str_311]
+        lea rcx, [ktcc_L_str_312]
         mov rdi, rbx
         call tcc_split_path
         lea rdi, [rbx + 3184]
@@ -6067,7 +6067,7 @@ ktcc_LBB65_18:
         add rsi, 3192
         xor edx, edx
         call dynarray_add
-        lea rsi, [ktcc_L_str_312]
+        lea rsi, [ktcc_L_str_313]
         push 1
         pop r14
         push 6
@@ -6076,7 +6076,7 @@ ktcc_LBB65_18:
         mov edx, r14d
         call new_section
         mov qword[text_section], rax
-        lea rsi, [ktcc_L_str_313]
+        lea rsi, [ktcc_L_str_314]
         push 3
         pop r15
         mov rdi, rbx
@@ -6084,16 +6084,16 @@ ktcc_LBB65_18:
         mov ecx, r15d
         call new_section
         mov qword[data_section], rax
-        lea rsi, [ktcc_L_str_314]
+        lea rsi, [ktcc_L_str_315]
         push 8
         pop rdx
         mov rdi, rbx
         mov ecx, r15d
         call new_section
         mov qword[bss_section], rax
-        lea rsi, [ktcc_L_str_315]
-        lea rcx, [ktcc_L_str_316]
-        lea r8, [ktcc_L_str_317]
+        lea rsi, [ktcc_L_str_316]
+        lea rcx, [ktcc_L_str_317]
+        lea r8, [ktcc_L_str_318]
         mov rdi, rbx
         xor edx, edx
         call new_symtab
@@ -6101,9 +6101,9 @@ ktcc_LBB65_18:
         mov rcx, qword[rax + 88]
         mov qword[strtab_section], rcx
         mov qword[rbx + 3272], rax
-        lea rsi, [ktcc_L_str_318]
-        lea rcx, [ktcc_L_str_319]
-        lea r8, [ktcc_L_str_320]
+        lea rsi, [ktcc_L_str_319]
+        lea rcx, [ktcc_L_str_320]
+        lea r8, [ktcc_L_str_321]
         mov rdi, rbx
         mov edx, -2147483648
         call new_symtab
@@ -6193,7 +6193,7 @@ ktcc_LBB67_12:
         inc rbx
         test eax, eax
         jne ktcc_LBB67_12
-        lea rdi, [ktcc_L_str_338]
+        lea rdi, [ktcc_L_str_339]
         jmp ktcc_LBB67_24
 ktcc_LBB67_15:
         mov dword[rbp - 52], r14d
@@ -6250,7 +6250,7 @@ ktcc_LBB67_21:
         jne ktcc_LBB67_21
         mov edi, r13d
         call close
-        lea rdi, [ktcc_L_str_341]
+        lea rdi, [ktcc_L_str_342]
 ktcc_LBB67_24:
         mov rsi, qword[rbp - 48]
 ktcc_LBB67_67:
@@ -6268,7 +6268,7 @@ ktcc_LBB67_25:
         cmp r14, 3
         mov rbx, qword[rbp - 72]
         jb ktcc_LBB67_28
-        lea rsi, [ktcc_L_str_343]
+        lea rsi, [ktcc_L_str_344]
         push 3
         pop rdx
         mov rdi, r12
@@ -6351,7 +6351,7 @@ ktcc_LBB67_45:
 ktcc_LBB67_46:
         cmp al, 45
         jne ktcc_LBB67_59
-        lea rsi, [ktcc_L_str_325]
+        lea rsi, [ktcc_L_str_326]
         mov rdi, rbx
         call strcmp
         test eax, eax
@@ -6364,11 +6364,6 @@ ktcc_LBB67_46:
         cmp byte[rbx + 2], 0
         je ktcc_LBB67_61
 ktcc_LBB67_50:
-        lea rsi, [ktcc_L_str_327]
-        mov rdi, rbx
-        call strcmp
-        test eax, eax
-        je ktcc_LBB67_62
         lea rsi, [ktcc_L_str_328]
         mov rdi, rbx
         call strcmp
@@ -6407,6 +6402,11 @@ ktcc_LBB67_50:
         lea rsi, [ktcc_L_str_335]
         mov rdi, rbx
         call strcmp
+        test eax, eax
+        je ktcc_LBB67_62
+        lea rsi, [ktcc_L_str_336]
+        mov rdi, rbx
+        call strcmp
         xor r14d, r14d
         test eax, eax
         sete r14b
@@ -6419,7 +6419,7 @@ ktcc_LBB67_60:
         mov dword[r15 + 8], 1
         jmp ktcc_LBB67_63
 ktcc_LBB67_61:
-        lea rdi, [ktcc_L_str_326]
+        lea rdi, [ktcc_L_str_327]
         call strchr
         test rax, rax
         je ktcc_LBB67_50
@@ -6438,28 +6438,28 @@ ktcc_LBB67_63:
         pop rbp
         jmp dynarray_add
 ktcc_LBB67_64:
-        lea rdi, [ktcc_L_str_324]
+        lea rdi, [ktcc_L_str_325]
 ktcc_LBB67_65:
         xor eax, eax
         call tcc_error
 ktcc_LBB67_66:
-        lea rdi, [ktcc_L_str_339]
+        lea rdi, [ktcc_L_str_340]
         mov rsi, rbx
         jmp ktcc_LBB67_67
 ktcc_LBB67_68:
-        lea rdi, [ktcc_L_str_340]
+        lea rdi, [ktcc_L_str_341]
         jmp ktcc_LBB67_65
 ktcc_LBB67_69:
-        lea rdi, [ktcc_L_str_336]
-        jmp ktcc_LBB67_65
-ktcc_LBB67_70:
         lea rdi, [ktcc_L_str_337]
         jmp ktcc_LBB67_65
+ktcc_LBB67_70:
+        lea rdi, [ktcc_L_str_338]
+        jmp ktcc_LBB67_65
 ktcc_LBB67_71:
-        lea rdi, [ktcc_L_str_339]
+        lea rdi, [ktcc_L_str_340]
         jmp ktcc_LBB67_24
 ktcc_LBB67_72:
-        lea rdi, [ktcc_L_str_342]
+        lea rdi, [ktcc_L_str_343]
         jmp ktcc_LBB67_24
 dynarray_add:
         push rbp
@@ -6586,13 +6586,13 @@ ktcc_LBB70_2:
         test rsi, rsi
         jne ktcc_LBB70_968
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2175]
+        lea rsi, [ktcc_L_str_2176]
         mov rdx, r12
         call strncmp
         test eax, eax
         je ktcc_LBB70_91
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2176]
+        lea rsi, [ktcc_L_str_2177]
         mov rdx, r12
         call strncmp
         test eax, eax
@@ -6603,17 +6603,12 @@ ktcc_LBB70_2:
         movsx ebx, byte[r13 + 1]
         test ebx, ebx
         je ktcc_LBB70_10
-        lea rdi, [ktcc_L_str_2183]
+        lea rdi, [ktcc_L_str_2184]
         mov esi, ebx
         call strchr
         test rax, rax
         jne ktcc_LBB70_23
 ktcc_LBB70_10:
-        mov rdi, r13
-        lea rsi, [ktcc_L_str_2184]
-        call strcmp
-        test eax, eax
-        je ktcc_LBB70_23
         mov rdi, r13
         lea rsi, [ktcc_L_str_2185]
         call strcmp
@@ -6623,11 +6618,16 @@ ktcc_LBB70_10:
         lea rsi, [ktcc_L_str_2186]
         call strcmp
         test eax, eax
+        je ktcc_LBB70_23
+        mov rdi, r13
+        lea rsi, [ktcc_L_str_2187]
+        call strcmp
+        test eax, eax
         jne ktcc_LBB70_97
         jmp ktcc_LBB70_23
 ktcc_LBB70_13:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2173]
+        lea rsi, [ktcc_L_str_2174]
         push 4
         pop rdx
         call strncmp
@@ -6641,23 +6641,18 @@ ktcc_LBB70_13:
         jne ktcc_LBB70_94
         mov r12, rbx
         mov rdi, r13
-        lea rsi, [ktcc_L_str_1765]
+        lea rsi, [ktcc_L_str_1766]
         push 2
         pop rdx
         call strncmp
         test eax, eax
         jne ktcc_LBB70_18
         mov rdi, r13
-        lea rsi, [ktcc_L_str_345]
+        lea rsi, [ktcc_L_str_346]
         call strcmp
         test eax, eax
         jne ktcc_LBB70_92
 ktcc_LBB70_18:
-        mov rdi, r13
-        lea rsi, [ktcc_L_str_2179]
-        call strcmp
-        test eax, eax
-        je ktcc_LBB70_92
         mov rdi, r13
         lea rsi, [ktcc_L_str_2180]
         call strcmp
@@ -6669,12 +6664,17 @@ ktcc_LBB70_18:
         test eax, eax
         je ktcc_LBB70_92
         mov rdi, r13
-        lea rsi, [ktcc_L_str_327]
+        lea rsi, [ktcc_L_str_2182]
         call strcmp
         test eax, eax
         je ktcc_LBB70_92
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2182]
+        lea rsi, [ktcc_L_str_328]
+        call strcmp
+        test eax, eax
+        je ktcc_LBB70_92
+        mov rdi, r13
+        lea rsi, [ktcc_L_str_2183]
         push 8
         pop rdx
         call strncmp
@@ -6682,40 +6682,35 @@ ktcc_LBB70_18:
         je ktcc_LBB70_92
 ktcc_LBB70_23:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2273]
+        lea rsi, [ktcc_L_str_2274]
         call strcmp
         test eax, eax
         je ktcc_LBB70_36
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2274]
+        lea rsi, [ktcc_L_str_2275]
         call strcmp
         test eax, eax
         je ktcc_LBB70_37
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2275]
+        lea rsi, [ktcc_L_str_2276]
         call strcmp
         test eax, eax
         je ktcc_LBB70_45
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2276]
+        lea rsi, [ktcc_L_str_2277]
         call strcmp
         test eax, eax
         je ktcc_LBB70_46
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2184]
+        lea rsi, [ktcc_L_str_2185]
         call strcmp
         test eax, eax
         je ktcc_LBB70_47
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2277]
-        call strcmp
-        test eax, eax
-        je ktcc_LBB70_48
-        mov rdi, r13
         lea rsi, [ktcc_L_str_2278]
         call strcmp
         test eax, eax
-        je ktcc_LBB70_2
+        je ktcc_LBB70_48
         mov rdi, r13
         lea rsi, [ktcc_L_str_2279]
         call strcmp
@@ -6723,6 +6718,11 @@ ktcc_LBB70_23:
         je ktcc_LBB70_2
         mov rdi, r13
         lea rsi, [ktcc_L_str_2280]
+        call strcmp
+        test eax, eax
+        je ktcc_LBB70_2
+        mov rdi, r13
+        lea rsi, [ktcc_L_str_2281]
         push 5
         pop rdx
         call strncmp
@@ -6802,11 +6802,6 @@ ktcc_LBB70_48:
 ktcc_LBB70_49:
         add r13, 5
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2288]
-        call strcmp
-        test eax, eax
-        je ktcc_LBB70_54
-        mov rdi, r13
         lea rsi, [ktcc_L_str_2289]
         call strcmp
         test eax, eax
@@ -6815,9 +6810,14 @@ ktcc_LBB70_49:
         lea rsi, [ktcc_L_str_2290]
         call strcmp
         test eax, eax
-        je ktcc_LBB70_53
+        je ktcc_LBB70_54
         mov rdi, r13
         lea rsi, [ktcc_L_str_2291]
+        call strcmp
+        test eax, eax
+        je ktcc_LBB70_53
+        mov rdi, r13
+        lea rsi, [ktcc_L_str_2292]
         call strcmp
         test eax, eax
         jne ktcc_LBB70_1005
@@ -6825,14 +6825,14 @@ ktcc_LBB70_53:
         xor eax, eax
         mov byte[tcc_ext], al
         mov byte[gnu_ext], al
-        lea rdi, [ktcc_L_str_1900]
+        lea rdi, [ktcc_L_str_1901]
         call tcc_undefine_symbol
         jmp ktcc_LBB70_2
 ktcc_LBB70_54:
         mov al, 1
         mov byte[tcc_ext], al
         mov byte[gnu_ext], al
-        lea rbx, [ktcc_L_str_1900]
+        lea rbx, [ktcc_L_str_1901]
         mov rdi, rbx
         call tcc_undefine_symbol
 ktcc_LBB70_55:
@@ -6841,7 +6841,7 @@ ktcc_LBB70_55:
         jmp ktcc_LBB70_72
 ktcc_LBB70_56:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2281]
+        lea rsi, [ktcc_L_str_2282]
         push 3
         pop rdx
         call strncmp
@@ -6849,7 +6849,7 @@ ktcc_LBB70_56:
         je ktcc_LBB70_999
         lea rbx, [r13 + 2]
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2302]
+        lea rsi, [ktcc_L_str_2303]
         call strcmp
         test eax, eax
         je ktcc_LBB70_73
@@ -6864,7 +6864,7 @@ ktcc_LBB70_56:
         mov rax, qword[rbp - 64]
         cmp dword[rax + 92], 0
         je ktcc_LBB70_2
-        lea rdi, [ktcc_L_str_2199]
+        lea rdi, [ktcc_L_str_2200]
         mov rsi, r13
         xor eax, eax
         call tcc_warning
@@ -6888,7 +6888,7 @@ ktcc_LBB70_62:
 ktcc_LBB70_65:
         mov dword[rbp - 112], eax
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2285]
+        lea rsi, [ktcc_L_str_2286]
         push 12
         pop rdx
         call strncmp
@@ -6896,7 +6896,7 @@ ktcc_LBB70_65:
         test eax, eax
         sete byte[rbp - 256]
         mov rdi, r13
-        lea rsi, [ktcc_L_str_334]
+        lea rsi, [ktcc_L_str_335]
         push 8
         pop rdx
         call strncmp
@@ -6904,7 +6904,7 @@ ktcc_LBB70_65:
         test eax, eax
         sete byte[rbp - 280]
         mov rdi, r13
-        lea rsi, [ktcc_L_str_335]
+        lea rsi, [ktcc_L_str_336]
         push 3
         pop rdx
         call strncmp
@@ -6918,7 +6918,7 @@ ktcc_LBB70_65:
         test bl, bl
         je ktcc_LBB70_96
         mov dword[rbp - 256], edi
-        lea rdi, [ktcc_L_str_2286]
+        lea rdi, [ktcc_L_str_2287]
         mov esi, ebx
         call strchr
         mov edi, dword[rbp - 256]
@@ -6944,12 +6944,12 @@ ktcc_LBB70_68:
         mov rbx, r13
         jmp ktcc_LBB70_77
 ktcc_LBB70_70:
-        lea rdi, [ktcc_L_str_2284]
+        lea rdi, [ktcc_L_str_2285]
         call tcc_undefine_symbol
         test ebx, ebx
         je ktcc_LBB70_2
         mov rdi, qword[rbp - 64]
-        lea rsi, [ktcc_L_str_2284]
+        lea rsi, [ktcc_L_str_2285]
 ktcc_LBB70_72:
         xor edx, edx
         call tcc_define_symbol
@@ -6997,7 +6997,7 @@ ktcc_LBB70_84:
         call tcc_malloc
         mov r13, rax
         mov rdi, rax
-        lea rsi, [ktcc_L_str_2287]
+        lea rsi, [ktcc_L_str_2288]
         call strcpy
         mov rdi, r13
         mov rsi, rbx
@@ -7172,7 +7172,7 @@ ktcc_LBB70_107:
         jmp ktcc_LBB70_126
 ktcc_LBB70_109:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_325]
+        lea rsi, [ktcc_L_str_326]
         call strcmp
         mov ecx, dword[rbp - 120]
         push 1
@@ -7184,12 +7184,12 @@ ktcc_LBB70_109:
         test eax, eax
         je ktcc_LBB70_1
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2189]
+        lea rsi, [ktcc_L_str_2190]
         call strcmp
         test eax, eax
         je ktcc_LBB70_138
         mov rdi, r13
-        lea rsi, [ktcc_L_str_347]
+        lea rsi, [ktcc_L_str_348]
         call strcmp
         push 1
         pop rcx
@@ -7203,7 +7203,7 @@ ktcc_LBB70_109:
         test eax, eax
         je ktcc_LBB70_1
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2190]
+        lea rsi, [ktcc_L_str_2191]
         call strcmp
         mov ecx, dword[rbp - 120]
         mov edx, dword[rbp - 56]
@@ -7215,7 +7215,7 @@ ktcc_LBB70_109:
         test eax, eax
         je ktcc_LBB70_1
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2191]
+        lea rsi, [ktcc_L_str_2192]
         call strcmp
         mov ecx, dword[rbp - 120]
         mov edx, dword[rbp - 56]
@@ -7227,7 +7227,7 @@ ktcc_LBB70_109:
         test eax, eax
         je ktcc_LBB70_1
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2192]
+        lea rsi, [ktcc_L_str_2193]
         call strcmp
         mov ecx, dword[rbp - 120]
         mov edx, dword[rbp - 56]
@@ -7239,17 +7239,17 @@ ktcc_LBB70_109:
         test eax, eax
         je ktcc_LBB70_1
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2193]
+        lea rsi, [ktcc_L_str_2194]
         call strcmp
         test eax, eax
         je ktcc_LBB70_139
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2194]
+        lea rsi, [ktcc_L_str_2195]
         call strcmp
         test eax, eax
         je ktcc_LBB70_140
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2195]
+        lea rsi, [ktcc_L_str_2196]
         call strcmp
         mov ecx, dword[rbp - 120]
         mov edx, dword[rbp - 56]
@@ -7262,13 +7262,13 @@ ktcc_LBB70_109:
         test eax, eax
         je ktcc_LBB70_1
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2196]
+        lea rsi, [ktcc_L_str_2197]
         call strcmp
         test eax, eax
         je ktcc_LBB70_996
 ktcc_LBB70_119:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2198]
+        lea rsi, [ktcc_L_str_2199]
         call strcmp
         test eax, eax
         jne ktcc_LBB70_954
@@ -7329,7 +7329,7 @@ ktcc_LBB70_131:
         mov r14, r12
 ktcc_LBB70_134:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2308]
+        lea rsi, [ktcc_L_str_2309]
         call strcmp
         mov dword[rbp - 72], 0
         mov ecx, dword[rbp - 120]
@@ -7343,7 +7343,7 @@ ktcc_LBB70_134:
         test eax, eax
         je ktcc_LBB70_1
         mov rdi, r13
-        lea rsi, [ktcc_L_str_447]
+        lea rsi, [ktcc_L_str_448]
         call strcmp
         mov cl, 2
         mov dword[rbp - 72], ecx
@@ -7356,7 +7356,7 @@ ktcc_LBB70_134:
         test eax, eax
         je ktcc_LBB70_1
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2309]
+        lea rsi, [ktcc_L_str_2310]
         call strcmp
         mov cl, 4
         mov dword[rbp - 72], ecx
@@ -7369,7 +7369,7 @@ ktcc_LBB70_134:
         test eax, eax
         je ktcc_LBB70_1
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2310]
+        lea rsi, [ktcc_L_str_2311]
         call strcmp
         mov ecx, dword[rbp - 120]
         mov edx, dword[rbp - 56]
@@ -7458,7 +7458,7 @@ ktcc_LBB70_154:
         test al, cl
         je ktcc_LBB70_152
 ktcc_LBB70_155:
-        lea rdi, [ktcc_L_str_2204]
+        lea rdi, [ktcc_L_str_2205]
         jmp ktcc_LBB70_979
 ktcc_LBB70_156:
         cmp dword[rbp - 120], 0
@@ -7467,7 +7467,7 @@ ktcc_LBB70_156:
         or eax, dword[rbp - 152]
         or eax, r15d
         je ktcc_LBB70_167
-        lea rdi, [ktcc_L_str_2205]
+        lea rdi, [ktcc_L_str_2206]
         jmp ktcc_LBB70_979
 ktcc_LBB70_159:
         cmp dword[rbp - 56], 0
@@ -7493,7 +7493,7 @@ ktcc_LBB70_159:
 ktcc_LBB70_167:
         cmp dword[rbp - 176], 0
         jne ktcc_LBB70_169
-        lea rcx, [ktcc_L_str_2209]
+        lea rcx, [ktcc_L_str_2210]
         mov rdi, r13
         mov rsi, qword[rbp - 160]
         mov rdx, qword[rbp - 216]
@@ -7501,7 +7501,7 @@ ktcc_LBB70_167:
 ktcc_LBB70_169:
         cmp dword[r13 + 4], 0
         jne ktcc_LBB70_171
-        lea rsi, [ktcc_L_str_354]
+        lea rsi, [ktcc_L_str_355]
         mov rdi, r13
         call tcc_add_sysinclude_path
 ktcc_LBB70_171:
@@ -7555,7 +7555,7 @@ ktcc_LBB70_178:
 ktcc_LBB70_179:
         cmp dword[r13 + 64], 0
         je ktcc_LBB70_181
-        lea rsi, [ktcc_L_str_1899]
+        lea rsi, [ktcc_L_str_1900]
         mov rdi, r13
         xor edx, edx
         call tcc_define_symbol
@@ -7571,7 +7571,7 @@ ktcc_LBB70_183:
         jne ktcc_LBB70_186
         cmp dword[r13], 0
         je ktcc_LBB70_186
-        lea rdi, [ktcc_L_str_2210]
+        lea rdi, [ktcc_L_str_2211]
         xor eax, eax
         call printf
         mov edx, dword[rbp - 128]
@@ -7639,24 +7639,24 @@ ktcc_LBB70_197:
         cmp dword[r13 + 3336], 0
         je ktcc_LBB70_210
 ktcc_LBB70_202:
-        lea rdi, [ktcc_L_str_2221]
+        lea rdi, [ktcc_L_str_2222]
         jmp ktcc_LBB70_979
 ktcc_LBB70_203:
         mov rsi, qword[r13 + 32]
-        lea rdi, [ktcc_L_str_2211]
+        lea rdi, [ktcc_L_str_2212]
         xor eax, eax
         call printf
         mov rsi, qword[r13 + 176]
         mov edx, dword[r13 + 184]
-        lea rdi, [ktcc_L_str_2212]
+        lea rdi, [ktcc_L_str_2213]
         call print_paths
         mov rsi, qword[r13 + 192]
         mov edx, dword[r13 + 200]
-        lea rdi, [ktcc_L_str_2213]
+        lea rdi, [ktcc_L_str_2214]
         call print_paths
         mov rsi, qword[r13 + 208]
         mov edx, dword[r13 + 216]
-        lea rdi, [ktcc_L_str_2214]
+        lea rdi, [ktcc_L_str_2215]
         call print_paths
 ktcc_LBB70_204:
         xor eax, eax
@@ -7672,7 +7672,7 @@ ktcc_LBB70_205:
 ktcc_LBB70_206:
         cmp dword[rbp - 176], 0
         je ktcc_LBB70_236
-        lea rdi, [ktcc_L_str_2215]
+        lea rdi, [ktcc_L_str_2216]
         jmp ktcc_LBB70_237
 ktcc_LBB70_208:
         cmp dword[r13 + 3328], 0
@@ -7749,7 +7749,7 @@ ktcc_LBB70_223:
         cmp ebx, eax
         jae ktcc_LBB70_227
         cmp ebx, 1
-        lea rsi, [ktcc_L_str_2314]
+        lea rsi, [ktcc_L_str_2315]
         lea rax, [ktcc_L_str_9]
         cmove rsi, rax
         mov rdi, r12
@@ -7758,8 +7758,8 @@ ktcc_LBB70_223:
         mov rsi, r14
         call strcat
         test ebx, ebx
-        lea rsi, [ktcc_L_str_2232]
-        lea rax, [ktcc_L_str_2236]
+        lea rsi, [ktcc_L_str_2233]
+        lea rax, [ktcc_L_str_2237]
         cmove rsi, rax
         mov rdi, r15
         call strcat
@@ -7812,7 +7812,7 @@ ktcc_LBB70_235:
         mov dword[rbp - 260], 0
         jmp ktcc_LBB70_260
 ktcc_LBB70_236:
-        lea rdi, [ktcc_L_str_2216]
+        lea rdi, [ktcc_L_str_2217]
 ktcc_LBB70_237:
         xor eax, eax
         call printf
@@ -7821,7 +7821,7 @@ ktcc_LBB70_238:
         xor r15d, r15d
         push 46
         pop rbx
-        lea r12, [ktcc_L_str_2236]
+        lea r12, [ktcc_L_str_2237]
 ktcc_LBB70_239:
         cmp qword[rbp - 144], r15
         je ktcc_LBB70_245
@@ -7833,12 +7833,12 @@ ktcc_LBB70_239:
         je ktcc_LBB70_244
         mov r14, rax
         mov rdi, rax
-        lea rsi, [ktcc_L_str_2232]
+        lea rsi, [ktcc_L_str_2233]
         call def_equal
         test eax, eax
         jne ktcc_LBB70_988
         mov rdi, r14
-        lea rsi, [ktcc_L_str_2227]
+        lea rsi, [ktcc_L_str_2228]
         call def_equal
         test eax, eax
         jne ktcc_LBB70_988
@@ -7866,7 +7866,7 @@ ktcc_LBB70_246:
         test rbx, rbx
         setne bl
         mov rdi, qword[rbp + 8*r15 - 1328]
-        lea rsi, [ktcc_L_str_2227]
+        lea rsi, [ktcc_L_str_2228]
         call with_suffix
         mov r12, rax
         cmp dword[r13 + 3336], 0
@@ -7874,7 +7874,7 @@ ktcc_LBB70_246:
         or al, bl
         jne ktcc_LBB70_249
         mov rdi, r12
-        lea rsi, [ktcc_L_str_2230]
+        lea rsi, [ktcc_L_str_2231]
         call with_suffix
         mov qword[r13 + 3344], rax
 ktcc_LBB70_249:
@@ -7952,18 +7952,18 @@ ktcc_LBB70_260:
         setne dl
         or dl, cl
         or al, dl
-        lea rbx, [ktcc_L_str_2226]
+        lea rbx, [ktcc_L_str_2227]
         test dl, dl
         cmovne rbx, rsi
         test al, al
         jne ktcc_LBB70_262
         test r15d, r15d
-        lea rax, [ktcc_L_str_2228]
-        lea rcx, [ktcc_L_str_2229]
+        lea rax, [ktcc_L_str_2229]
+        lea rcx, [ktcc_L_str_2230]
         cmovne rcx, rax
         cmp dword[rbp - 128], 0
         mov rdi, qword[rbp - 1328]
-        lea rsi, [ktcc_L_str_2227]
+        lea rsi, [ktcc_L_str_2228]
         cmove rsi, rcx
         call with_suffix
         mov rbx, rax
@@ -7973,7 +7973,7 @@ ktcc_LBB70_262:
         je ktcc_LBB70_265
         cmp qword[r13 + 3344], 0
         jne ktcc_LBB70_265
-        lea rsi, [ktcc_L_str_2230]
+        lea rsi, [ktcc_L_str_2231]
         mov rdi, rbx
         call with_suffix
         mov ecx, dword[rbp - 48]
@@ -8085,7 +8085,7 @@ ktcc_LBB70_287:
         call cmm_name_end
         mov r12, rax
         mov rdi, r14
-        lea rsi, [ktcc_L_str_2373]
+        lea rsi, [ktcc_L_str_2374]
         call cmm_word
         test eax, eax
         je ktcc_LBB70_280
@@ -8376,7 +8376,7 @@ ktcc_LBB70_331:
         mov rsi, r14
         call cmm_put
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2381]
+        lea rsi, [ktcc_L_str_2382]
         call cmm_put
         mov rax, qword[rbp - 72]
         mov edx, dword[rax + 24]
@@ -8391,14 +8391,14 @@ ktcc_LBB70_331:
         mov r14, qword[rbp - 136]
         call cmm_put
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2382]
+        lea rsi, [ktcc_L_str_2383]
         call cmm_put
         mov rdi, qword[rbp - 96]
         mov qword[rbp - 160], r12
         cmp r14, r12
         je ktcc_LBB70_320
         mov rdi, r14
-        lea rsi, [ktcc_L_str_117]
+        lea rsi, [ktcc_L_str_118]
         call cmm_word
         mov rdi, qword[rbp - 96]
         mov qword[rbp - 160], r12
@@ -8562,14 +8562,14 @@ ktcc_LBB70_371:
         mov r14, rcx
         call cmm_put
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2381]
+        lea rsi, [ktcc_L_str_2382]
         call cmm_put
         mov edx, dword[r14 + 24]
         mov rdi, rbx
         mov rsi, r15
         call cmm_copy
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2383]
+        lea rsi, [ktcc_L_str_2384]
         call cmm_put
         inc r12
         mov rdi, r12
@@ -8603,7 +8603,7 @@ ktcc_LBB70_376:
         mov rdi, rax
         call cmm_skip
         cmp byte[rax], 40
-        lea rsi, [ktcc_L_str_2385]
+        lea rsi, [ktcc_L_str_2386]
         mov qword[rbp - 160], r15
         mov rcx, qword[rbp - 56]
         jne ktcc_LBB70_382
@@ -8613,7 +8613,7 @@ ktcc_LBB70_376:
         mov r14, rax
         call cmm_put
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2381]
+        lea rsi, [ktcc_L_str_2382]
         call cmm_put
         mov r12, qword[rbp - 136]
         mov rdi, r12
@@ -8624,7 +8624,7 @@ ktcc_LBB70_376:
         mov edx, eax
         call cmm_copy
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2384]
+        lea rsi, [ktcc_L_str_2385]
         call cmm_put
         mov rax, qword[rbp - 96]
         mov edx, dword[rax + 24]
@@ -8640,7 +8640,7 @@ ktcc_LBB70_376:
         mov r12, r14
         jmp ktcc_LBB70_375
 ktcc_LBB70_381:
-        lea rsi, [ktcc_L_str_2385]
+        lea rsi, [ktcc_L_str_2386]
         mov qword[rbp - 160], r15
 ktcc_LBB70_382:
         mov rdi, rbx
@@ -8653,7 +8653,7 @@ ktcc_LBB70_383:
         mov rdi, qword[rbp - 96]
         jmp ktcc_LBB70_320
 ktcc_LBB70_384:
-        lea rsi, [ktcc_L_str_2385]
+        lea rsi, [ktcc_L_str_2386]
         mov qword[rbp - 160], r15
         mov rcx, qword[rbp - 56]
         jmp ktcc_LBB70_382
@@ -8673,9 +8673,9 @@ ktcc_LBB70_386:
         call tcc_malloc
         mov qword[rbp - 336], rax
         and qword[rax], 0
-        lea rcx, [ktcc_L_str_2348]
-        mov qword[rax + 8], rcx
         lea rcx, [ktcc_L_str_2349]
+        mov qword[rax + 8], rcx
+        lea rcx, [ktcc_L_str_2350]
         mov qword[rax + 16], rcx
         mov qword[rax + 24], 3
         and dword[rbp - 424], 0
@@ -8696,12 +8696,12 @@ ktcc_LBB70_389:
         xorps xmm0, xmm0
         movaps dqword[rbp - 752], xmm0
         mov rdi, qword[rbp - 104]
-        lea rsi, [ktcc_L_str_2348]
+        lea rsi, [ktcc_L_str_2349]
         call cmm_class
         test rax, rax
         je ktcc_LBB70_391
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2350]
+        lea rsi, [ktcc_L_str_2351]
         call cmm_put
 ktcc_LBB70_391:
         mov rdi, r13
@@ -8761,7 +8761,7 @@ ktcc_LBB70_404:
         test r14d, r14d
         jne ktcc_LBB70_392
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2250]
+        lea rsi, [ktcc_L_str_2251]
         call cmm_word
         mov dword[rbp - 112], eax
         test eax, eax
@@ -8782,7 +8782,7 @@ ktcc_LBB70_408:
         mov dword[rbp - 96], r14d
 ktcc_LBB70_409:
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2373]
+        lea rsi, [ktcc_L_str_2374]
         call cmm_word
         test eax, eax
         je ktcc_LBB70_413
@@ -8801,7 +8801,7 @@ ktcc_LBB70_409:
         cmp byte[rax], 123
         jne ktcc_LBB70_413
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2388]
+        lea rsi, [ktcc_L_str_2389]
         call cmm_put
         mov rdx, qword[rbp - 48]
         sub edx, r14d
@@ -8810,14 +8810,14 @@ ktcc_LBB70_409:
         mov rsi, r14
         call cmm_copy
         mov rdi, r13
-        lea rsi, [ktcc_L_str_133]
+        lea rsi, [ktcc_L_str_134]
         call cmm_put
         mov rdi, r13
         mov rsi, r14
         mov rdx, qword[rbp - 48]
         call cmm_copy
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2389]
+        lea rsi, [ktcc_L_str_2390]
         call cmm_put
 ktcc_LBB70_413:
         mov rdi, r15
@@ -8924,14 +8924,14 @@ ktcc_LBB70_431:
         cmp byte[rax], 123
         mov rdi, qword[rbp - 208]
         jne ktcc_LBB70_392
-        lea rsi, [ktcc_L_str_235]
+        lea rsi, [ktcc_L_str_236]
         call cmm_word
         test eax, eax
         je ktcc_LBB70_435
         mov rdi, qword[rbp - 168]
         cmp rdi, qword[rbp - 48]
         je ktcc_LBB70_490
-        lea rsi, [ktcc_L_str_117]
+        lea rsi, [ktcc_L_str_118]
         call cmm_word
         xor eax, 1
         mov dword[rbp - 136], eax
@@ -8940,7 +8940,7 @@ ktcc_LBB70_435:
         cmp dword[rbp - 112], 0
         je ktcc_LBB70_437
         mov rdi, r13
-        lea rsi, [ktcc_L_str_1531]
+        lea rsi, [ktcc_L_str_1532]
         call cmm_put
 ktcc_LBB70_437:
         and qword[rbp - 560], 0
@@ -8985,7 +8985,7 @@ ktcc_LBB70_446:
         test rdi, rdi
         je ktcc_LBB70_451
         mov qword[rbp - 168], rdi
-        lea rsi, [ktcc_L_str_398]
+        lea rsi, [ktcc_L_str_399]
         call cmm_word
         mov rdi, qword[rbp - 168]
         test eax, eax
@@ -9059,7 +9059,7 @@ ktcc_LBB70_460:
         cmp r14d, 1
         jg ktcc_LBB70_468
         mov rdi, r12
-        lea rsi, [ktcc_L_str_398]
+        lea rsi, [ktcc_L_str_399]
         call cmm_word
         test eax, eax
         je ktcc_LBB70_468
@@ -9227,7 +9227,7 @@ ktcc_LBB70_492:
         jmp ktcc_LBB70_498
 ktcc_LBB70_497:
         mov rdi, qword[r14 + 16]
-        lea rsi, [ktcc_L_str_2390]
+        lea rsi, [ktcc_L_str_2391]
         push 5
         pop rdx
         call memcpy
@@ -9266,7 +9266,7 @@ ktcc_LBB70_502:
         xor r9d, r9d
         call cmm_signature
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2389]
+        lea rsi, [ktcc_L_str_2390]
         call cmm_put
 ktcc_LBB70_503:
         mov r12, qword[rbp - 200]
@@ -9295,7 +9295,7 @@ ktcc_LBB70_506:
         mov r15, rax
         sub r15d, r14d
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2391]
+        lea rsi, [ktcc_L_str_2392]
         call cmm_put
         mov rsi, qword[r12 + 16]
         mov rdi, r13
@@ -9315,7 +9315,7 @@ ktcc_LBB70_508:
         mov rdi, rbx
         push 24
         pop rsi
-        lea rdx, [ktcc_L_str_2392]
+        lea rdx, [ktcc_L_str_2393]
         mov r8d, r14d
         xor eax, eax
         call snprintf
@@ -9326,17 +9326,17 @@ ktcc_LBB70_508:
         jmp ktcc_LBB70_508
 ktcc_LBB70_510:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2393]
+        lea rsi, [ktcc_L_str_2394]
         call cmm_put
         mov rsi, qword[r12 + 16]
         mov rdi, r13
         mov edx, r15d
         call cmm_copy
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2394]
+        lea rsi, [ktcc_L_str_2395]
         call cmm_put
         xor r14d, r14d
-        lea r15, [ktcc_L_str_2396]
+        lea r15, [ktcc_L_str_2397]
 ktcc_LBB70_511:
         mov eax, dword[r12 + 32]
         cmp r14, rax
@@ -9351,7 +9351,7 @@ ktcc_LBB70_514:
         bt rax, r14
         jae ktcc_LBB70_516
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2395]
+        lea rsi, [ktcc_L_str_2396]
         call cmm_put
 ktcc_LBB70_516:
         mov rdi, rbx
@@ -9368,13 +9368,13 @@ ktcc_LBB70_516:
         jmp ktcc_LBB70_511
 ktcc_LBB70_517:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2397]
+        lea rsi, [ktcc_L_str_2398]
         call cmm_put
         mov r12, qword[r12]
         jmp ktcc_LBB70_506
 ktcc_LBB70_518:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2351]
+        lea rsi, [ktcc_L_str_2352]
         call cmm_put
         mov sil, 1
         mov qword[rbp - 112], 0
@@ -9482,7 +9482,7 @@ ktcc_LBB70_538:
         jmp ktcc_LBB70_531
 ktcc_LBB70_539:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2398]
+        lea rsi, [ktcc_L_str_2399]
         call cmm_put
 ktcc_LBB70_540:
         inc r14
@@ -9526,13 +9526,13 @@ ktcc_LBB70_546:
         mov qword[rbp - 232], r8
         lea rdi, [rdx + r14]
         inc rdi
-        lea rsi, [ktcc_L_str_2352]
+        lea rsi, [ktcc_L_str_2353]
         mov qword[rbp - 184], rdx
         call cmm_word
         test eax, eax
         je ktcc_LBB70_616
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2353]
+        lea rsi, [ktcc_L_str_2354]
         call cmm_put
         mov rcx, qword[rbp - 72]
         mov rax, qword[rbp - 184]
@@ -9620,7 +9620,7 @@ ktcc_LBB70_555:
         je ktcc_LBB70_578
 ktcc_LBB70_559:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_1611]
+        lea rsi, [ktcc_L_str_1612]
         call cmm_put
 ktcc_LBB70_560:
         xor esi, esi
@@ -9655,7 +9655,7 @@ ktcc_LBB70_563:
         lea r15, [rax + r14]
         inc r15
         mov rdi, r15
-        lea rsi, [ktcc_L_str_398]
+        lea rsi, [ktcc_L_str_399]
         call cmm_word
         mov rdx, r15
         mov rcx, qword[rbp - 72]
@@ -9697,7 +9697,7 @@ ktcc_LBB70_563:
         mov rcx, qword[rbp - 192]
         call cmm_register
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2355]
+        lea rsi, [ktcc_L_str_2356]
         call cmm_put
         mov rdi, r15
         call cmm_name_end
@@ -9707,7 +9707,7 @@ ktcc_LBB70_563:
         mov edx, eax
         call cmm_copy
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2356]
+        lea rsi, [ktcc_L_str_2357]
         call cmm_put
         xor esi, esi
         mov rcx, qword[rbp - 72]
@@ -9750,7 +9750,7 @@ ktcc_LBB70_570:
         je ktcc_LBB70_519
         mov rdi, r13
         mov r14, rdx
-        lea rsi, [ktcc_L_str_2357]
+        lea rsi, [ktcc_L_str_2358]
         call cmm_put
         mov rdx, r14
         mov rcx, qword[rbp - 72]
@@ -9767,7 +9767,7 @@ ktcc_LBB70_578:
         cmp eax, 91
         je ktcc_LBB70_559
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2354]
+        lea rsi, [ktcc_L_str_2355]
         mov r12, r15
         mov r15, rdx
         call cmm_put
@@ -9837,7 +9837,7 @@ ktcc_LBB70_591:
         cmp dword[rbp - 224], 0
         je ktcc_LBB70_606
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2358]
+        lea rsi, [ktcc_L_str_2359]
         call cmm_put
         and dword[rbp - 224], 0
         jmp ktcc_LBB70_607
@@ -9870,7 +9870,7 @@ ktcc_LBB70_597:
         cmp byte[rbp + rax - 560], 0
         je ktcc_LBB70_640
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2361]
+        lea rsi, [ktcc_L_str_2362]
         call cmm_put
         jmp ktcc_LBB70_641
 ktcc_LBB70_600:
@@ -9919,7 +9919,7 @@ ktcc_LBB70_600:
         cmp byte[r12 + 1], 61
         je ktcc_LBB70_519
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2359]
+        lea rsi, [ktcc_L_str_2360]
         call cmm_put
         mov rcx, qword[rbp - 72]
         xor esi, esi
@@ -10020,7 +10020,7 @@ ktcc_LBB70_616:
         cmp byte[rax], 59
         jne ktcc_LBB70_1031
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2364]
+        lea rsi, [ktcc_L_str_2365]
         call cmm_put
         jmp ktcc_LBB70_627
 ktcc_LBB70_624:
@@ -10043,22 +10043,22 @@ ktcc_LBB70_627:
         cmp dword[rbp - 208], 0
         jne ktcc_LBB70_635
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2365]
-        call cmm_word
-        test eax, eax
-        jne ktcc_LBB70_632
-        mov rdi, r15
-        lea rsi, [ktcc_L_str_1748]
-        call cmm_word
-        test eax, eax
-        jne ktcc_LBB70_632
-        mov rdi, r15
         lea rsi, [ktcc_L_str_2366]
         call cmm_word
         test eax, eax
         jne ktcc_LBB70_632
         mov rdi, r15
-        lea rsi, [ktcc_L_str_1767]
+        lea rsi, [ktcc_L_str_1749]
+        call cmm_word
+        test eax, eax
+        jne ktcc_LBB70_632
+        mov rdi, r15
+        lea rsi, [ktcc_L_str_2367]
+        call cmm_word
+        test eax, eax
+        jne ktcc_LBB70_632
+        mov rdi, r15
+        lea rsi, [ktcc_L_str_1768]
         call cmm_word
         test eax, eax
         je ktcc_LBB70_635
@@ -10108,13 +10108,13 @@ ktcc_LBB70_635:
         mov rax, qword[rbp - 232]
         mov byte[rbp + rax - 560], 1
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2368]
+        lea rsi, [ktcc_L_str_2369]
         call cmm_put
         mov rdi, r13
         mov rsi, r12
         call cmm_put
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2369]
+        lea rsi, [ktcc_L_str_2370]
         call cmm_put
         mov rdx, r14
         inc rdx
@@ -10150,7 +10150,7 @@ ktcc_LBB70_642:
         jmp ktcc_LBB70_608
 ktcc_LBB70_643:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2362]
+        lea rsi, [ktcc_L_str_2363]
         call cmm_put
         neg r12d
         mov rdi, r13
@@ -10180,16 +10180,16 @@ ktcc_LBB70_647:
         call free
 ktcc_LBB70_649:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2370]
+        lea rsi, [ktcc_L_str_2371]
         call cmm_put
         cmp dword[rbp - 136], 0
         je ktcc_LBB70_651
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2371]
+        lea rsi, [ktcc_L_str_2372]
         call cmm_put
 ktcc_LBB70_651:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2372]
+        lea rsi, [ktcc_L_str_2373]
         call cmm_put
         mov r14, qword[rbp - 752]
         mov rdi, qword[rbp - 144]
@@ -10209,7 +10209,7 @@ ktcc_LBB70_653:
         cmp dword[rax], 1
         jne ktcc_LBB70_655
         mov rsi, qword[rbp + 8*rcx - 1328]
-        lea rdi, [ktcc_L_str_2231]
+        lea rdi, [ktcc_L_str_2232]
         xor eax, eax
         call printf
         mov rcx, qword[rbp - 216]
@@ -10225,7 +10225,7 @@ ktcc_LBB70_656:
         cmp r15b, -2
         jb ktcc_LBB70_658
         mov rdi, qword[rbp - 64]
-        lea rsi, [ktcc_L_str_2241]
+        lea rsi, [ktcc_L_str_2242]
         xor edx, edx
         call tcc_define_symbol
         mov rcx, qword[rbp - 216]
@@ -10317,7 +10317,7 @@ ktcc_LBB70_669:
         je ktcc_LBB70_761
         mov r15, rax
         mov rdi, rax
-        lea rsi, [ktcc_L_str_2232]
+        lea rsi, [ktcc_L_str_2233]
         call def_equal
         test eax, eax
         je ktcc_LBB70_763
@@ -10376,7 +10376,7 @@ ktcc_LBB70_680:
         cmp r12, 2
         jbe ktcc_LBB70_682
         mov rdi, qword[rbp - 160]
-        lea rsi, [ktcc_L_str_343]
+        lea rsi, [ktcc_L_str_344]
         push 3
         pop rdx
         call memcmp
@@ -10507,12 +10507,12 @@ ktcc_LBB70_702:
         cmp r15b, 34
         je ktcc_LBB70_708
         lea rdi, [rbp - 5424]
-        lea rsi, [ktcc_L_str_2429]
+        lea rsi, [ktcc_L_str_2430]
         call def_equal
         test eax, eax
         jne ktcc_LBB70_970
         lea rdi, [rbp - 5424]
-        lea rsi, [ktcc_L_str_2430]
+        lea rsi, [ktcc_L_str_2431]
         call def_equal
         test eax, eax
         jne ktcc_LBB70_970
@@ -10612,7 +10612,7 @@ ktcc_LBB70_723:
         cmp byte[rax], 0
         je ktcc_LBB70_729
         mov rdi, rax
-        lea rsi, [ktcc_L_str_2433]
+        lea rsi, [ktcc_L_str_2434]
         call def_equal
         test eax, eax
         je ktcc_LBB70_970
@@ -10725,7 +10725,7 @@ ktcc_LBB70_748:
         cmp qword[rbp - 112], 0
         je ktcc_LBB70_754
         mov rdi, r12
-        lea rsi, [ktcc_L_str_2430]
+        lea rsi, [ktcc_L_str_2431]
         call def_equal
         test eax, eax
         je ktcc_LBB70_970
@@ -10739,7 +10739,7 @@ ktcc_LBB70_748:
         sete byte[rbp - 144]
         cmp byte[rbp - 104], 13
         sete byte[rbp - 136]
-        lea rsi, [ktcc_L_str_2431]
+        lea rsi, [ktcc_L_str_2432]
         call def_equal
         test eax, eax
         je ktcc_LBB70_970
@@ -10765,7 +10765,7 @@ ktcc_LBB70_754:
         cmp byte[rbp - 104], 13
         sete byte[rbp - 104]
         mov rdi, r12
-        lea rsi, [ktcc_L_str_2429]
+        lea rsi, [ktcc_L_str_2430]
         call def_equal
         test eax, eax
         je ktcc_LBB70_970
@@ -10810,7 +10810,7 @@ ktcc_LBB70_757:
         mov qword[rbp - 136], r15
         add r15, r12
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2381]
+        lea rsi, [ktcc_L_str_2382]
         call strcpy
         mov dword[rbp - 72], 0
         mov rdx, r14
@@ -10833,14 +10833,6 @@ ktcc_LBB70_762:
 ktcc_LBB70_763:
         mov r12, r14
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2236]
-        call strcmp
-        push 1
-        pop rcx
-        mov r14d, ecx
-        test eax, eax
-        je ktcc_LBB70_768
-        mov rdi, r15
         lea rsi, [ktcc_L_str_2237]
         call strcmp
         push 1
@@ -10849,24 +10841,32 @@ ktcc_LBB70_763:
         test eax, eax
         je ktcc_LBB70_768
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2227]
+        lea rsi, [ktcc_L_str_2238]
         call strcmp
-        xor r14d, r14d
+        push 1
+        pop rcx
+        mov r14d, ecx
         test eax, eax
         je ktcc_LBB70_768
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2238]
+        lea rsi, [ktcc_L_str_2228]
         call strcmp
+        xor r14d, r14d
         test eax, eax
         je ktcc_LBB70_768
         mov rdi, r15
         lea rsi, [ktcc_L_str_2239]
         call strcmp
         test eax, eax
+        je ktcc_LBB70_768
+        mov rdi, r15
+        lea rsi, [ktcc_L_str_2240]
+        call strcmp
+        test eax, eax
         sete r14b
         shl r14b, 2
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2240]
+        lea rsi, [ktcc_L_str_2241]
         call strcmp
         test eax, eax
         movzx r12d, r14b
@@ -10909,7 +10909,7 @@ ktcc_LBB70_770:
         sete al
 ktcc_LBB70_773:
         mov byte[rbp - 128], al
-        lea rsi, [ktcc_L_str_2437]
+        lea rsi, [ktcc_L_str_2438]
         push 3
         pop rdx
         xor ebx, ebx
@@ -10918,7 +10918,7 @@ ktcc_LBB70_773:
         call new_section
         movsxd rcx, dword[r14 + 3192]
         mov qword[rbp - 48], rcx
-        cmp rcx, 257
+        cmp rcx, 65280
         jge ktcc_LBB70_1015
         mov rdi, rax
         lea rsi, [ktcc_L_str_9]
@@ -11144,7 +11144,7 @@ ktcc_LBB70_811:
         mov qword[rbp - 56], rdi
         call tcc_mallocz
         mov r13, rax
-        lea rsi, [ktcc_L_str_2095]
+        lea rsi, [ktcc_L_str_2096]
         push 7
         pop rdx
         mov rdi, rax
@@ -11285,7 +11285,7 @@ ktcc_LBB70_833:
         call def_module
         test rax, rax
         je ktcc_LBB70_1021
-        lea rsi, [ktcc_L_str_2232]
+        lea rsi, [ktcc_L_str_2233]
         mov rdi, rbx
         call with_suffix
         mov r15, rax
@@ -11704,7 +11704,7 @@ ktcc_LBB70_891:
         mov rax, qword[rax + 8]
         mov qword[rbp - 56], rax
         xor esi, esi
-        lea r14, [ktcc_L_str_2435]
+        lea r14, [ktcc_L_str_2436]
 ktcc_LBB70_892:
         cmp rsi, qword[rbp - 128]
         je ktcc_LBB70_907
@@ -11730,14 +11730,14 @@ ktcc_LBB70_892:
         call append_metadata
         mov dword[r13 + r12 + 44], eax
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2429]
+        lea rsi, [ktcc_L_str_2430]
         call def_equal
         push 1
         pop r13
         test eax, eax
         jne ktcc_LBB70_897
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2430]
+        lea rsi, [ktcc_L_str_2431]
         call def_equal
         mov r13d, eax
 ktcc_LBB70_897:
@@ -11882,7 +11882,7 @@ ktcc_LBB70_921:
         call free
         mov rdi, qword[rbp - 48]
         call free
-        lea rdi, [ktcc_L_str_2244]
+        lea rdi, [ktcc_L_str_2245]
         mov rsi, rbx
         mov edx, r14d
         xor eax, eax
@@ -11985,7 +11985,7 @@ ktcc_LBB70_939:
         mov rdi, qword[rbp - 64]
         xor edx, edx
         call pp_line
-        lea rbx, [ktcc_L_str_133]
+        lea rbx, [ktcc_L_str_134]
 ktcc_LBB70_942:
         mov rax, qword[rbp - 64]
         mov rsi, qword[rax + 480]
@@ -12040,16 +12040,16 @@ ktcc_LBB70_951:
         test eax, eax
         jne ktcc_LBB70_1020
         mov edx, dword[rbp - 560]
-        lea rdi, [ktcc_L_str_2244]
+        lea rdi, [ktcc_L_str_2245]
         mov rsi, rbx
         jmp ktcc_LBB70_959
 ktcc_LBB70_954:
-        lea rsi, [ktcc_L_str_344]
+        lea rsi, [ktcc_L_str_345]
         mov rdi, r13
         call strcmp
         test eax, eax
         je ktcc_LBB70_956
-        lea rsi, [ktcc_L_str_345]
+        lea rsi, [ktcc_L_str_346]
         mov rdi, r13
         call strcmp
         test eax, eax
@@ -12074,7 +12074,7 @@ ktcc_LBB70_958:
         mov rsi, rbx
         mov ecx, r14d
         call publish_link
-        lea rdi, [ktcc_L_str_2244]
+        lea rdi, [ktcc_L_str_2245]
         mov rsi, rbx
         mov edx, r14d
 ktcc_LBB70_959:
@@ -12121,10 +12121,10 @@ ktcc_LBB70_966:
         call cstr_cat
         jmp ktcc_LBB70_891
 ktcc_LBB70_967:
-        lea rdi, [ktcc_L_str_2245]
+        lea rdi, [ktcc_L_str_2246]
         jmp ktcc_LBB70_979
 ktcc_LBB70_968:
-        lea rdi, [ktcc_L_str_2174]
+        lea rdi, [ktcc_L_str_2175]
         jmp ktcc_LBB70_1007
 ktcc_LBB70_969:
         lea rdi, [ktcc_L_str_2440]
@@ -12132,22 +12132,22 @@ ktcc_LBB70_979:
         xor eax, eax
         call tcc_error
 ktcc_LBB70_970:
-        lea rdi, [ktcc_L_str_2432]
+        lea rdi, [ktcc_L_str_2433]
         mov rsi, qword[rbp - 208]
         mov edx, dword[rbp - 56]
         xor eax, eax
         call tcc_error
 ktcc_LBB70_971:
-        lea rdi, [ktcc_L_str_2316]
+        lea rdi, [ktcc_L_str_2317]
         mov rsi, r12
         jmp ktcc_LBB70_1007
 ktcc_LBB70_972:
-        lea rdi, [ktcc_L_str_2315]
+        lea rdi, [ktcc_L_str_2316]
 ktcc_LBB70_973:
         mov rsi, r14
         jmp ktcc_LBB70_1007
 ktcc_LBB70_974:
-        lea rdi, [ktcc_L_str_2283]
+        lea rdi, [ktcc_L_str_2284]
         jmp ktcc_LBB70_979
 ktcc_LBB70_975:
         lea rdi, [ktcc_L_str_2447]
@@ -12155,26 +12155,26 @@ ktcc_LBB70_975:
 ktcc_LBB70_976:
         mov edi, r14d
         call close
-        lea rdi, [ktcc_L_str_2081]
+        lea rdi, [ktcc_L_str_2082]
 ktcc_LBB70_977:
         mov rsi, qword[rbp - 208]
 ktcc_LBB70_1007:
         xor eax, eax
         call tcc_error
 ktcc_LBB70_978:
-        lea rdi, [ktcc_L_str_2177]
+        lea rdi, [ktcc_L_str_2178]
         jmp ktcc_LBB70_979
 ktcc_LBB70_980:
-        lea rdi, [ktcc_L_str_2225]
+        lea rdi, [ktcc_L_str_2226]
         jmp ktcc_LBB70_979
 ktcc_LBB70_981:
-        lea rdi, [ktcc_L_str_2200]
+        lea rdi, [ktcc_L_str_2201]
         jmp ktcc_LBB70_979
 ktcc_LBB70_982:
-        lea rdi, [ktcc_L_str_2202]
+        lea rdi, [ktcc_L_str_2203]
         jmp ktcc_LBB70_979
 ktcc_LBB70_983:
-        lea rdi, [ktcc_L_str_2203]
+        lea rdi, [ktcc_L_str_2204]
         jmp ktcc_LBB70_979
 ktcc_LBB70_984:
         lea rdi, [ktcc_L_str_2448]
@@ -12183,106 +12183,106 @@ ktcc_LBB70_985:
         lea rdi, [ktcc_L_str_2446]
         jmp ktcc_LBB70_979
 ktcc_LBB70_986:
-        lea rdi, [ktcc_L_str_2178]
+        lea rdi, [ktcc_L_str_2179]
         jmp ktcc_LBB70_979
 ktcc_LBB70_987:
-        lea rdi, [ktcc_L_str_2079]
+        lea rdi, [ktcc_L_str_2080]
         jmp ktcc_LBB70_973
 ktcc_LBB70_988:
-        lea rdi, [ktcc_L_str_2233]
+        lea rdi, [ktcc_L_str_2234]
         jmp ktcc_LBB70_979
 ktcc_LBB70_989:
-        lea rdi, [ktcc_L_str_2201]
+        lea rdi, [ktcc_L_str_2202]
         jmp ktcc_LBB70_979
 ktcc_LBB70_990:
-        lea rdi, [ktcc_L_str_2317]
+        lea rdi, [ktcc_L_str_2318]
         jmp ktcc_LBB70_979
 ktcc_LBB70_991:
-        lea rdi, [ktcc_L_str_2128]
+        lea rdi, [ktcc_L_str_2129]
         jmp ktcc_LBB70_979
 ktcc_LBB70_992:
-        lea rdi, [ktcc_L_str_2208]
+        lea rdi, [ktcc_L_str_2209]
         jmp ktcc_LBB70_979
 ktcc_LBB70_993:
-        lea rdi, [ktcc_L_str_2206]
+        lea rdi, [ktcc_L_str_2207]
         jmp ktcc_LBB70_979
 ktcc_LBB70_994:
         lea rdi, [ktcc_L_str_2453]
         mov rsi, r15
         jmp ktcc_LBB70_1007
 ktcc_LBB70_995:
-        lea rdi, [ktcc_L_str_2188]
+        lea rdi, [ktcc_L_str_2189]
         jmp ktcc_LBB70_1006
 ktcc_LBB70_996:
-        lea rdi, [ktcc_L_str_2197]
+        lea rdi, [ktcc_L_str_2198]
         jmp ktcc_LBB70_237
 ktcc_LBB70_997:
-        lea rdi, [ktcc_L_str_2207]
+        lea rdi, [ktcc_L_str_2208]
         jmp ktcc_LBB70_979
 ktcc_LBB70_998:
-        lea rdi, [ktcc_L_str_2199]
+        lea rdi, [ktcc_L_str_2200]
         jmp ktcc_LBB70_1006
 ktcc_LBB70_999:
-        lea rdi, [ktcc_L_str_2282]
+        lea rdi, [ktcc_L_str_2283]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1000:
-        lea rdi, [ktcc_L_str_2217]
-        jmp ktcc_LBB70_979
-ktcc_LBB70_1001:
         lea rdi, [ktcc_L_str_2218]
         jmp ktcc_LBB70_979
-ktcc_LBB70_1002:
+ktcc_LBB70_1001:
         lea rdi, [ktcc_L_str_2219]
         jmp ktcc_LBB70_979
-ktcc_LBB70_1003:
+ktcc_LBB70_1002:
         lea rdi, [ktcc_L_str_2220]
         jmp ktcc_LBB70_979
+ktcc_LBB70_1003:
+        lea rdi, [ktcc_L_str_2221]
+        jmp ktcc_LBB70_979
 ktcc_LBB70_1004:
-        lea rdi, [ktcc_L_str_2224]
+        lea rdi, [ktcc_L_str_2225]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1005:
-        lea rdi, [ktcc_L_str_2292]
+        lea rdi, [ktcc_L_str_2293]
 ktcc_LBB70_1006:
         mov rsi, r13
         jmp ktcc_LBB70_1007
 ktcc_LBB70_1008:
-        lea rdi, [ktcc_L_str_2222]
+        lea rdi, [ktcc_L_str_2223]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1009:
-        lea rdi, [ktcc_L_str_2079]
+        lea rdi, [ktcc_L_str_2080]
         jmp ktcc_LBB70_977
 ktcc_LBB70_1010:
-        lea rdi, [ktcc_L_str_2428]
+        lea rdi, [ktcc_L_str_2429]
         jmp ktcc_LBB70_973
 ktcc_LBB70_1011:
-        lea rdi, [ktcc_L_str_2235]
+        lea rdi, [ktcc_L_str_2236]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1012:
-        lea rdi, [ktcc_L_str_2234]
+        lea rdi, [ktcc_L_str_2235]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1013:
-        lea rdi, [ktcc_L_str_2223]
+        lea rdi, [ktcc_L_str_2224]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1014:
         lea rdi, [ktcc_L_str_2444]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1015:
-        lea rdi, [ktcc_L_str_2438]
+        lea rdi, [ktcc_L_str_104]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1016:
         xor edi, edi
         jmp ktcc_LBB70_979
 ktcc_LBB70_1017:
-        lea rdi, [ktcc_L_str_2324]
+        lea rdi, [ktcc_L_str_2325]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1018:
-        lea rdi, [ktcc_L_str_2380]
+        lea rdi, [ktcc_L_str_2381]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1019:
-        lea rdi, [ktcc_L_str_2243]
+        lea rdi, [ktcc_L_str_2244]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1020:
-        lea rdi, [ktcc_L_str_2170]
+        lea rdi, [ktcc_L_str_2171]
         mov rsi, rbx
         jmp ktcc_LBB70_1007
 ktcc_LBB70_1021:
@@ -12300,23 +12300,23 @@ ktcc_LBB70_1025:
         lea rdi, [ktcc_L_str_2442]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1026:
-        lea rdi, [ktcc_L_str_2374]
+        lea rdi, [ktcc_L_str_2375]
         mov rsi, qword[rbp - 136]
         jmp ktcc_LBB70_1007
 ktcc_LBB70_1027:
-        lea rdi, [ktcc_L_str_2187]
+        lea rdi, [ktcc_L_str_2188]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1028:
-        lea rdi, [ktcc_L_str_2311]
+        lea rdi, [ktcc_L_str_2312]
         jmp ktcc_LBB70_1006
 ktcc_LBB70_1029:
-        lea rdi, [ktcc_L_str_2367]
+        lea rdi, [ktcc_L_str_2368]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1030:
-        lea rdi, [ktcc_L_str_2360]
+        lea rdi, [ktcc_L_str_2361]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1031:
-        lea rdi, [ktcc_L_str_2363]
+        lea rdi, [ktcc_L_str_2364]
         jmp ktcc_LBB70_979
 ktcc_LBB70_1032:
         lea rdi, [ktcc_L_str_2443]
@@ -12816,7 +12816,7 @@ ktcc_LBB81_3:
         pop rbp
         ret
 ktcc_LBB81_4:
-        lea rdi, [ktcc_L_str_285]
+        lea rdi, [ktcc_L_str_286]
         xor eax, eax
         call tcc_error
 tok_alloc:
@@ -13001,12 +13001,12 @@ ktcc_LBB83_28:
         pop rbp
         ret
 ktcc_LBB83_29:
-        lea rdi, [ktcc_L_str_286]
+        lea rdi, [ktcc_L_str_287]
         mov esi, ebx
         xor eax, eax
         call tcc_error
 ktcc_LBB83_30:
-        lea rdi, [ktcc_L_str_287]
+        lea rdi, [ktcc_L_str_288]
         call expect
 parse_comment:
         push rbp
@@ -13132,7 +13132,7 @@ ktcc_LBB84_16:
         pop rbp
         ret
 ktcc_LBB84_33:
-        lea rdi, [ktcc_L_str_284]
+        lea rdi, [ktcc_L_str_285]
         xor eax, eax
         call tcc_error
 handle_eob:
@@ -17449,7 +17449,7 @@ ktcc_LBB132_91:
         cmp ebx, 4
         jne ktcc_LBB132_95
         and dword[r15], 0
-        lea rdi, [ktcc_L_str_274]
+        lea rdi, [ktcc_L_str_275]
         xor eax, eax
         call tcc_warning
 ktcc_LBB132_95:
@@ -17495,7 +17495,7 @@ skip:
 ktcc_LBB134_1:
         lea rsi, [tokc]
         call get_tok_str
-        lea rdi, [ktcc_L_str_275]
+        lea rdi, [ktcc_L_str_276]
         mov esi, ebx
         mov rdx, rax
         xor eax, eax
@@ -18033,7 +18033,7 @@ indir:
         je ktcc_LBB144_3
         cmp eax, 6
         je ktcc_LBB144_8
-        lea rdi, [ktcc_L_str_176]
+        lea rdi, [ktcc_L_str_177]
         call expect
 ktcc_LBB144_3:
         test byte[rbx + 17], 1
@@ -18901,23 +18901,23 @@ ktcc_LBB149_143:
         pop r13
         jmp ktcc_LBB149_9
 ktcc_LBB149_147:
-        lea rdi, [ktcc_L_str_266]
+        lea rdi, [ktcc_L_str_267]
         jmp ktcc_LBB149_151
 ktcc_LBB149_148:
         call abort
 ktcc_LBB149_149:
-        lea rdi, [ktcc_L_str_267]
+        lea rdi, [ktcc_L_str_268]
         jmp ktcc_LBB149_151
 ktcc_LBB149_150:
-        lea rdi, [ktcc_L_str_268]
+        lea rdi, [ktcc_L_str_269]
 ktcc_LBB149_151:
         xor eax, eax
         call tcc_error
 ktcc_LBB149_152:
-        lea rdi, [ktcc_L_str_273]
+        lea rdi, [ktcc_L_str_274]
         jmp ktcc_LBB149_151
 ktcc_LBB149_153:
-        lea rdi, [ktcc_L_str_269]
+        lea rdi, [ktcc_L_str_270]
         jmp ktcc_LBB149_151
 expr_and:
         push rbp
@@ -20061,7 +20061,7 @@ ktcc_LBB156_204:
         lea rdi, [ktcc_L_str_93]
         call expect
 ktcc_LBB156_205:
-        lea rdi, [ktcc_L_str_264]
+        lea rdi, [ktcc_L_str_265]
         jmp ktcc_LBB156_216
 ktcc_LBB156_206:
         lea rdi, [ktcc_L_str_92]
@@ -20579,7 +20579,7 @@ ktcc_LBB159_90:
         lea rdi, [ktcc_L_str_97]
         jmp ktcc_LBB159_89
 ktcc_LBB159_91:
-        lea rdi, [ktcc_L_str_141]
+        lea rdi, [ktcc_L_str_142]
         jmp ktcc_LBB159_89
 ktcc_LBB159_92:
         mov edi, dword[rbp - 48]
@@ -20946,10 +20946,10 @@ ktcc_LBB160_84:
         pop rbp
         ret
 ktcc_LBB160_85:
-        lea rdi, [ktcc_L_str_142]
+        lea rdi, [ktcc_L_str_143]
         jmp ktcc_LBB160_86
 ktcc_LBB160_87:
-        lea rdi, [ktcc_L_str_143]
+        lea rdi, [ktcc_L_str_144]
 ktcc_LBB160_86:
         xor eax, eax
         call tcc_error
@@ -21411,7 +21411,7 @@ ktcc_LBB164_47:
         mov r15d, eax
         cmp eax, ebx
         jge ktcc_LBB164_52
-        lea rdi, [ktcc_L_str_174]
+        lea rdi, [ktcc_L_str_175]
         xor eax, eax
         call tcc_warning
 ktcc_LBB164_52:
@@ -21772,7 +21772,7 @@ ktcc_LBB164_92:
         mov rax, qword[rax + 48]
         cmp rax, rsi
         jne ktcc_LBB164_92
-        lea rdi, [ktcc_L_str_170]
+        lea rdi, [ktcc_L_str_171]
 ktcc_LBB164_95:
         xor eax, eax
         call tcc_error
@@ -21907,7 +21907,7 @@ ktcc_LBB164_119:
 ktcc_LBB164_120:
         cmp dword[tok], 125
         jne ktcc_LBB164_122
-        lea rdi, [ktcc_L_str_178]
+        lea rdi, [ktcc_L_str_179]
         xor eax, eax
         add rsp, 120
         pop rbx
@@ -21981,25 +21981,25 @@ ktcc_LBB164_132:
         lea rdi, [ktcc_L_str_88]
         call expect
 ktcc_LBB164_133:
-        lea rdi, [ktcc_L_str_173]
+        lea rdi, [ktcc_L_str_174]
         call expect
 ktcc_LBB164_134:
-        lea rdi, [ktcc_L_str_172]
+        lea rdi, [ktcc_L_str_173]
         jmp ktcc_LBB164_95
 ktcc_LBB164_135:
-        lea rdi, [ktcc_L_str_171]
+        lea rdi, [ktcc_L_str_172]
         jmp ktcc_LBB164_95
 ktcc_LBB164_136:
-        lea rdi, [ktcc_L_str_175]
+        lea rdi, [ktcc_L_str_176]
         jmp ktcc_LBB164_95
 ktcc_LBB164_137:
-        lea rdi, [ktcc_L_str_176]
+        lea rdi, [ktcc_L_str_177]
         call expect
 ktcc_LBB164_138:
         mov edi, dword[r14]
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_177]
+        lea rdi, [ktcc_L_str_178]
         mov rsi, rax
         xor eax, eax
         call tcc_error
@@ -22011,7 +22011,7 @@ test_lvalue:
 ktcc_LBB165_2:
         push rbp
         mov rbp, rsp
-        lea rdi, [ktcc_L_str_262]
+        lea rdi, [ktcc_L_str_263]
         call expect
 type_size:
         mov ecx, dword[rdi]
@@ -22190,7 +22190,7 @@ parse_type:
         pop rbp
         ret
 ktcc_LBB170_2:
-        lea rdi, [ktcc_L_str_263]
+        lea rdi, [ktcc_L_str_264]
         call expect
 is_compatible_types:
         push rbp
@@ -23178,7 +23178,7 @@ ktcc_LBB184_4:
         pop rbp
         ret
 ktcc_LBB184_5:
-        lea rdi, [ktcc_L_str_265]
+        lea rdi, [ktcc_L_str_266]
         xor eax, eax
         call tcc_error
 vstore:
@@ -23217,7 +23217,7 @@ vstore:
         mov r12w, 1024
         bt r15d, 11
         jae ktcc_LBB185_4
-        lea rdi, [ktcc_L_str_107]
+        lea rdi, [ktcc_L_str_108]
         xor eax, eax
         call tcc_warning
         jmp ktcc_LBB185_4
@@ -24297,7 +24297,7 @@ init_putv:
         and eax, 319
         cmp ax, 48
         je ktcc_LBB194_7
-        lea rdi, [ktcc_L_str_104]
+        lea rdi, [ktcc_L_str_105]
         jmp ktcc_LBB194_4
 ktcc_LBB194_5:
         call expr_eq
@@ -24464,7 +24464,7 @@ ktcc_LBB194_44:
         pop rbp
         ret
 ktcc_LBB194_45:
-        lea rdi, [ktcc_L_str_105]
+        lea rdi, [ktcc_L_str_106]
 ktcc_LBB194_4:
         xor eax, eax
         call tcc_error
@@ -24634,7 +24634,7 @@ ktcc_LBB195_31:
 ktcc_LBB195_33:
         cmp byte[gnu_ext], 1
         jne ktcc_LBB195_36
-        lea rdi, [ktcc_L_str_138]
+        lea rdi, [ktcc_L_str_139]
         call expect
 ktcc_LBB195_35:
         mov rax, qword[rbp - 64]
@@ -24700,22 +24700,22 @@ ktcc_LBB195_44:
         pop rbp
         ret
 ktcc_LBB195_45:
-        lea rdi, [ktcc_L_str_137]
+        lea rdi, [ktcc_L_str_138]
         call expect
 ktcc_LBB195_46:
-        lea rdi, [ktcc_L_str_135]
-        call expect
-ktcc_LBB195_47:
-        lea rdi, [ktcc_L_str_134]
-        call expect
-ktcc_LBB195_48:
         lea rdi, [ktcc_L_str_136]
         call expect
+ktcc_LBB195_47:
+        lea rdi, [ktcc_L_str_135]
+        call expect
+ktcc_LBB195_48:
+        lea rdi, [ktcc_L_str_137]
+        call expect
 ktcc_LBB195_49:
-        lea rdi, [ktcc_L_str_140]
+        lea rdi, [ktcc_L_str_141]
         jmp ktcc_LBB195_51
 ktcc_LBB195_50:
-        lea rdi, [ktcc_L_str_139]
+        lea rdi, [ktcc_L_str_140]
 ktcc_LBB195_51:
         xor eax, eax
         call tcc_error
@@ -25129,27 +25129,29 @@ new_section:
         mov dword[r14 + 32], r12d
         mov dword[r14 + 36], r15d
         cmp r12d, 11
-        ja ktcc_LBB207_10
+        ja ktcc_LBB207_11
         mov eax, 2676
         bt eax, r12d
-        jae ktcc_LBB207_8
+        jae ktcc_LBB207_9
         push 4
 ktcc_LBB207_3:
         pop rax
         mov dword[r14 + 44], eax
         test r15d, r15d
-        js ktcc_LBB207_6
-        lea rsi, [rbx + 3192]
+        js ktcc_LBB207_7
         mov eax, dword[rbx + 3192]
+        cmp eax, 65279
+        jge ktcc_LBB207_12
+        lea rsi, [rbx + 3192]
         mov dword[r14 + 28], eax
         add rbx, 3184
         mov rdi, rbx
-        jmp ktcc_LBB207_7
-ktcc_LBB207_6:
+        jmp ktcc_LBB207_8
+ktcc_LBB207_7:
         lea rdi, [rbx + 3200]
         add rbx, 3208
         mov rsi, rbx
-ktcc_LBB207_7:
+ktcc_LBB207_8:
         mov rdx, r14
         call dynarray_add
         mov rax, r14
@@ -25161,14 +25163,18 @@ ktcc_LBB207_7:
         pop r15
         pop rbp
         ret
-ktcc_LBB207_8:
+ktcc_LBB207_9:
         cmp r12d, 3
-        jne ktcc_LBB207_10
+        jne ktcc_LBB207_11
         push 1
         jmp ktcc_LBB207_3
-ktcc_LBB207_10:
+ktcc_LBB207_11:
         push 8
         jmp ktcc_LBB207_3
+ktcc_LBB207_12:
+        lea rdi, [ktcc_L_str_104]
+        xor eax, eax
+        call tcc_error
 gen_assign_cast:
         push rbp
         mov rbp, rsp
@@ -25194,7 +25200,7 @@ gen_assign_cast:
         mov rbx, rdi
         bt eax, 11
         jae ktcc_LBB208_3
-        lea rdi, [ktcc_L_str_107]
+        lea rdi, [ktcc_L_str_108]
         xor eax, eax
         call tcc_warning
 ktcc_LBB208_3:
@@ -25215,13 +25221,13 @@ ktcc_LBB208_3:
         mov eax, 4103
         bt eax, r12d
         jae ktcc_LBB208_11
-        lea rdi, [ktcc_L_str_108]
+        lea rdi, [ktcc_L_str_109]
         jmp ktcc_LBB208_24
 ktcc_LBB208_26:
         and r13d, 13
         cmp r13d, 4
         jne ktcc_LBB208_25
-        lea rdi, [ktcc_L_str_111]
+        lea rdi, [ktcc_L_str_112]
 ktcc_LBB208_24:
         xor eax, eax
         call tcc_warning
@@ -25264,7 +25270,7 @@ ktcc_LBB208_11:
         call is_compatible_types
         test eax, eax
         jne ktcc_LBB208_25
-        lea rdi, [ktcc_L_str_109]
+        lea rdi, [ktcc_L_str_110]
         jmp ktcc_LBB208_24
 ktcc_LBB208_16:
         mov r14, qword[r14 + 8]
@@ -25290,13 +25296,13 @@ ktcc_LBB208_16:
         call is_compatible_types
         test eax, eax
         jne ktcc_LBB208_20
-        lea rdi, [ktcc_L_str_109]
+        lea rdi, [ktcc_L_str_110]
         xor eax, eax
         call tcc_warning
         mov r12d, dword[r15]
 ktcc_LBB208_20:
         bt r12d, 11
-        lea rdi, [ktcc_L_str_110]
+        lea rdi, [ktcc_L_str_111]
         jb ktcc_LBB208_22
         test byte[r14 + 1], 8
         jne ktcc_LBB208_24
@@ -25307,7 +25313,7 @@ ktcc_LBB208_22:
         jne ktcc_LBB208_24
         jmp ktcc_LBB208_25
 ktcc_LBB208_30:
-        lea rdi, [ktcc_L_str_106]
+        lea rdi, [ktcc_L_str_107]
         xor eax, eax
         call tcc_error
 ktcc_LBB208_29:
@@ -25321,7 +25327,7 @@ ktcc_LBB208_29:
         mov rsi, rbx
         xor edx, edx
         call type_to_str
-        lea rdi, [ktcc_L_str_112]
+        lea rdi, [ktcc_L_str_113]
         mov rsi, r15
         mov rdx, r14
         xor eax, eax
@@ -25363,14 +25369,14 @@ type_to_str:
         mov byte[rdi], 0
         bt r12d, 11
         jae ktcc_LBB210_2
-        lea rdx, [ktcc_L_str_113]
+        lea rdx, [ktcc_L_str_114]
         mov rdi, rbx
         mov esi, 256
         call pstrcat
 ktcc_LBB210_2:
         bt r12d, 12
         jae ktcc_LBB210_4
-        lea rdx, [ktcc_L_str_114]
+        lea rdx, [ktcc_L_str_115]
         mov rdi, rbx
         mov esi, 256
         call pstrcat
@@ -25381,12 +25387,12 @@ ktcc_LBB210_4:
         not eax
         test ax, 8208
         jne ktcc_LBB210_6
-        lea rdx, [ktcc_L_str_115]
+        lea rdx, [ktcc_L_str_116]
         jmp ktcc_LBB210_8
 ktcc_LBB210_6:
         bt r12d, 13
         jae ktcc_LBB210_9
-        lea rdx, [ktcc_L_str_116]
+        lea rdx, [ktcc_L_str_117]
 ktcc_LBB210_8:
         mov rdi, rbx
         mov esi, 256
@@ -25420,7 +25426,7 @@ ktcc_LBB210_9:
         je ktcc_LBB210_47
         cmp r13d, 11
         jne ktcc_LBB210_52
-        lea rdx, [ktcc_L_str_118]
+        lea rdx, [ktcc_L_str_119]
         jmp ktcc_LBB210_51
 ktcc_LBB210_24:
         mov r15, qword[r15 + 8]
@@ -25434,7 +25440,7 @@ ktcc_LBB210_24:
         call pstrcat
         mov r12, qword[r15 + 40]
         lea r14, [rbp - 304]
-        lea r15, [ktcc_L_str_130]
+        lea r15, [ktcc_L_str_131]
 ktcc_LBB210_25:
         test r12, r12
         je ktcc_LBB210_28
@@ -25461,13 +25467,13 @@ ktcc_LBB210_28:
         call pstrcat
         jmp ktcc_LBB210_56
 ktcc_LBB210_29:
-        lea rdx, [ktcc_L_str_119]
+        lea rdx, [ktcc_L_str_120]
         jmp ktcc_LBB210_51
 ktcc_LBB210_30:
-        lea rdx, [ktcc_L_str_127]
+        lea rdx, [ktcc_L_str_128]
         jmp ktcc_LBB210_32
 ktcc_LBB210_31:
-        lea rdx, [ktcc_L_str_128]
+        lea rdx, [ktcc_L_str_129]
 ktcc_LBB210_32:
         mov rdi, rbx
         mov esi, 256
@@ -25477,7 +25483,7 @@ ktcc_LBB210_32:
         and edi, dword[rax]
         cmp edi, 268435455
         jle ktcc_LBB210_34
-        lea rdx, [ktcc_L_str_129]
+        lea rdx, [ktcc_L_str_130]
         jmp ktcc_LBB210_51
 ktcc_LBB210_34:
         xor esi, esi
@@ -25485,29 +25491,29 @@ ktcc_LBB210_34:
         mov rdx, rax
         jmp ktcc_LBB210_51
 ktcc_LBB210_35:
-        lea rdx, [ktcc_L_str_122]
+        lea rdx, [ktcc_L_str_123]
         jmp ktcc_LBB210_51
 ktcc_LBB210_36:
-        lea rdx, [ktcc_L_str_126]
+        lea rdx, [ktcc_L_str_127]
         jmp ktcc_LBB210_51
 ktcc_LBB210_37:
         mov r15, qword[r15 + 8]
         test r12b, 32
         jne ktcc_LBB210_54
-        lea rdx, [ktcc_L_str_132]
+        lea rdx, [ktcc_L_str_133]
         lea rdi, [rbp - 304]
         mov esi, 256
         call pstrcpy
         bt r12d, 11
         jae ktcc_LBB210_40
-        lea rdx, [ktcc_L_str_113]
+        lea rdx, [ktcc_L_str_114]
         lea rdi, [rbp - 304]
         mov esi, 256
         call pstrcat
 ktcc_LBB210_40:
         bt r12d, 12
         jae ktcc_LBB210_42
-        lea rdx, [ktcc_L_str_114]
+        lea rdx, [ktcc_L_str_115]
         lea rdi, [rbp - 304]
         mov esi, 256
         call pstrcat
@@ -25525,22 +25531,22 @@ ktcc_LBB210_44:
         mov rsi, r15
         jmp ktcc_LBB210_55
 ktcc_LBB210_45:
-        lea rdx, [ktcc_L_str_121]
+        lea rdx, [ktcc_L_str_122]
         jmp ktcc_LBB210_51
 ktcc_LBB210_46:
-        lea rdx, [ktcc_L_str_125]
+        lea rdx, [ktcc_L_str_126]
         jmp ktcc_LBB210_51
 ktcc_LBB210_47:
-        lea rdx, [ktcc_L_str_123]
-        jmp ktcc_LBB210_51
-ktcc_LBB210_48:
         lea rdx, [ktcc_L_str_124]
         jmp ktcc_LBB210_51
+ktcc_LBB210_48:
+        lea rdx, [ktcc_L_str_125]
+        jmp ktcc_LBB210_51
 ktcc_LBB210_49:
-        lea rdx, [ktcc_L_str_117]
+        lea rdx, [ktcc_L_str_118]
         jmp ktcc_LBB210_51
 ktcc_LBB210_50:
-        lea rdx, [ktcc_L_str_120]
+        lea rdx, [ktcc_L_str_121]
 ktcc_LBB210_51:
         mov rdi, rbx
         mov esi, 256
@@ -25548,7 +25554,7 @@ ktcc_LBB210_51:
 ktcc_LBB210_52:
         test r14, r14
         je ktcc_LBB210_56
-        lea rdx, [ktcc_L_str_133]
+        lea rdx, [ktcc_L_str_134]
         mov rdi, rbx
         mov esi, 256
         call pstrcat
@@ -25568,7 +25574,7 @@ ktcc_LBB210_54:
         lea rcx, [ktcc_L_str_9]
         cmovne rcx, r14
         mov r8, qword[r15 + 16]
-        lea rdx, [ktcc_L_str_131]
+        lea rdx, [ktcc_L_str_132]
         lea r14, [rbp - 304]
         mov esi, 256
         mov rdi, r14
@@ -25706,7 +25712,7 @@ ktcc_LBB214_4:
         mov eax, dword[rbp - 44]
         cmp dword[rbx + 24], eax
         je ktcc_LBB214_12
-        lea rdi, [ktcc_L_str_145]
+        lea rdi, [ktcc_L_str_146]
         jmp ktcc_LBB214_9
 ktcc_LBB214_10:
         mov rcx, r14
@@ -26081,37 +26087,37 @@ ktcc_LBB214_75:
         mov edi, r15d
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_148]
+        lea rdi, [ktcc_L_str_149]
         jmp ktcc_LBB214_81
 ktcc_LBB214_76:
         mov edi, ebx
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_152]
+        lea rdi, [ktcc_L_str_153]
         jmp ktcc_LBB214_81
 ktcc_LBB214_77:
         mov edi, ebx
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_151]
+        lea rdi, [ktcc_L_str_152]
         jmp ktcc_LBB214_81
 ktcc_LBB214_78:
         mov edi, ebx
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_154]
+        lea rdi, [ktcc_L_str_155]
         jmp ktcc_LBB214_81
 ktcc_LBB214_79:
         mov edi, ebx
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_150]
+        lea rdi, [ktcc_L_str_151]
         jmp ktcc_LBB214_81
 ktcc_LBB214_80:
         mov edi, ebx
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_149]
+        lea rdi, [ktcc_L_str_150]
 ktcc_LBB214_81:
         mov rsi, rax
         xor eax, eax
@@ -26120,7 +26126,7 @@ ktcc_LBB214_82:
         lea rdi, [ktcc_L_str_89]
         call expect
 ktcc_LBB214_83:
-        lea rdi, [ktcc_L_str_153]
+        lea rdi, [ktcc_L_str_154]
 ktcc_LBB214_9:
         xor eax, eax
         call tcc_error
@@ -26128,13 +26134,13 @@ ktcc_LBB214_84:
         mov edi, r12d
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_147]
+        lea rdi, [ktcc_L_str_148]
         jmp ktcc_LBB214_81
 ktcc_LBB214_85:
-        lea rdi, [ktcc_L_str_144]
+        lea rdi, [ktcc_L_str_145]
         call expect
 ktcc_LBB214_86:
-        lea rdi, [ktcc_L_str_146]
+        lea rdi, [ktcc_L_str_147]
         jmp ktcc_LBB214_9
 parse_btype_qualify:
         push rbp
@@ -26178,7 +26184,7 @@ parse_attribute:
         pop r14
         push 41
         pop r15
-        lea r12, [ktcc_L_str_159]
+        lea r12, [ktcc_L_str_160]
 ktcc_LBB216_1:
         mov eax, dword[tok]
         and eax, -2
@@ -26281,17 +26287,17 @@ ktcc_LBB216_23:
         test eax, eax
         je ktcc_LBB216_25
         mov rdi, r13
-        lea rsi, [ktcc_L_str_160]
+        lea rsi, [ktcc_L_str_161]
         call strcmp
         test eax, eax
         je ktcc_LBB216_27
         mov rdi, r13
-        lea rsi, [ktcc_L_str_161]
+        lea rsi, [ktcc_L_str_162]
         call strcmp
         test eax, eax
         je ktcc_LBB216_29
         mov rdi, r13
-        lea rsi, [ktcc_L_str_162]
+        lea rsi, [ktcc_L_str_163]
         call strcmp
         test eax, eax
         jne ktcc_LBB216_69
@@ -26349,7 +26355,7 @@ ktcc_LBB216_50:
         mov edi, r13d
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_165]
+        lea rdi, [ktcc_L_str_166]
         mov rsi, rax
         xor eax, eax
         call tcc_warning
@@ -26420,7 +26426,7 @@ ktcc_LBB216_62:
 ktcc_LBB216_47:
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_164]
+        lea rdi, [ktcc_L_str_165]
         mov rsi, rax
         xor eax, eax
         call tcc_warning
@@ -26441,19 +26447,19 @@ ktcc_LBB216_65:
         pop rbp
         ret
 ktcc_LBB216_66:
-        lea rdi, [ktcc_L_str_155]
-        call expect
-ktcc_LBB216_69:
-        lea rdi, [ktcc_L_str_158]
-        call expect
-ktcc_LBB216_67:
         lea rdi, [ktcc_L_str_156]
         call expect
-ktcc_LBB216_68:
+ktcc_LBB216_69:
+        lea rdi, [ktcc_L_str_159]
+        call expect
+ktcc_LBB216_67:
         lea rdi, [ktcc_L_str_157]
         call expect
+ktcc_LBB216_68:
+        lea rdi, [ktcc_L_str_158]
+        call expect
 ktcc_LBB216_70:
-        lea rdi, [ktcc_L_str_163]
+        lea rdi, [ktcc_L_str_164]
         xor eax, eax
         call tcc_error
 find_section:
@@ -26654,7 +26660,7 @@ ktcc_LBB218_26:
         mov r15d, dword[rax + 32]
         test r15d, r15d
         jns ktcc_LBB218_31
-        lea rdi, [ktcc_L_str_167]
+        lea rdi, [ktcc_L_str_168]
         jmp ktcc_LBB218_48
 ktcc_LBB218_29:
         mov eax, dword[rax]
@@ -26777,18 +26783,18 @@ ktcc_LBB218_45:
         lea rdi, [ktcc_L_str_89]
         call expect
 ktcc_LBB218_46:
-        lea rdi, [ktcc_L_str_166]
+        lea rdi, [ktcc_L_str_167]
         jmp ktcc_LBB218_48
 ktcc_LBB218_47:
-        lea rdi, [ktcc_L_str_145]
+        lea rdi, [ktcc_L_str_146]
         jmp ktcc_LBB218_48
 ktcc_LBB218_49:
-        lea rdi, [ktcc_L_str_169]
+        lea rdi, [ktcc_L_str_170]
 ktcc_LBB218_48:
         xor eax, eax
         call tcc_error
 ktcc_LBB218_50:
-        lea rdi, [ktcc_L_str_168]
+        lea rdi, [ktcc_L_str_169]
         jmp ktcc_LBB218_48
 convert_parameter_type:
         push rbp
@@ -26836,7 +26842,7 @@ k64_debug_line:
         mov rdi, r14
         mov rsi, rax
         call debug_name
-        lea rdx, [ktcc_L_str_179]
+        lea rdx, [ktcc_L_str_180]
         lea r15, [rbp - 192]
         push 81
         pop rsi
@@ -26938,7 +26944,7 @@ label_pop:
         mov rbx, rsi
         mov qword[rbp - 48], rdi
         mov r15, qword[rdi]
-        lea r12, [ktcc_L_str_181]
+        lea r12, [ktcc_L_str_182]
         mov r14d, -256
 ktcc_LBB225_1:
         cmp r15, rbx
@@ -26994,7 +27000,7 @@ ktcc_LBB225_9:
         mov edi, dword[r15]
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_182]
+        lea rdi, [ktcc_L_str_183]
         mov rsi, rax
         xor eax, eax
         call tcc_error
@@ -27135,7 +27141,7 @@ ktcc_LBB228_12:
         setl al
         or al, cl
         jne ktcc_LBB228_16
-        lea rdi, [ktcc_L_str_183]
+        lea rdi, [ktcc_L_str_184]
         xor eax, eax
         call tcc_warning
 ktcc_LBB228_16:
@@ -27629,7 +27635,7 @@ ktcc_LBB228_105:
 ktcc_LBB228_106:
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_233]
+        lea rdi, [ktcc_L_str_234]
 ktcc_LBB228_107:
         mov rsi, rax
         xor eax, eax
@@ -27637,30 +27643,30 @@ ktcc_LBB228_107:
 ktcc_LBB228_108:
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_234]
+        lea rdi, [ktcc_L_str_235]
         jmp ktcc_LBB228_107
 ktcc_LBB228_109:
-        lea rdi, [ktcc_L_str_189]
+        lea rdi, [ktcc_L_str_190]
 ktcc_LBB228_115:
         xor eax, eax
         call tcc_error
 ktcc_LBB228_110:
-        lea rdi, [ktcc_L_str_232]
+        lea rdi, [ktcc_L_str_233]
         call expect
 ktcc_LBB228_111:
         lea rdi, [ktcc_L_str_89]
         call expect
 ktcc_LBB228_112:
-        lea rdi, [ktcc_L_str_184]
+        lea rdi, [ktcc_L_str_185]
         jmp ktcc_LBB228_115
 ktcc_LBB228_113:
-        lea rdi, [ktcc_L_str_190]
-        jmp ktcc_LBB228_115
-ktcc_LBB228_114:
         lea rdi, [ktcc_L_str_191]
         jmp ktcc_LBB228_115
+ktcc_LBB228_114:
+        lea rdi, [ktcc_L_str_192]
+        jmp ktcc_LBB228_115
 ktcc_LBB228_116:
-        lea rdi, [ktcc_L_str_185]
+        lea rdi, [ktcc_L_str_186]
         call expect
 ktcc_LBB228_117:
         mov edi, dword[rbp - 132]
@@ -27673,19 +27679,19 @@ ktcc_LBB228_119:
         lea rdi, [ktcc_L_str_46]
         jmp ktcc_LBB228_107
 ktcc_LBB228_120:
-        lea rdi, [ktcc_L_str_186]
+        lea rdi, [ktcc_L_str_187]
         jmp ktcc_LBB228_115
 ktcc_LBB228_121:
-        lea rdi, [ktcc_L_str_187]
+        lea rdi, [ktcc_L_str_188]
         call expect
 ktcc_LBB228_122:
         mov edi, ebx
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_188]
+        lea rdi, [ktcc_L_str_189]
         jmp ktcc_LBB228_107
 ktcc_LBB228_123:
-        lea rdi, [ktcc_L_str_192]
+        lea rdi, [ktcc_L_str_193]
         call expect
 gtst:
         push rbp
@@ -27823,8 +27829,8 @@ ktcc_LBB230_2:
         call parse_asm_operands
         cmp dword[tok], 58
         jne ktcc_LBB230_15
-        lea r14, [ktcc_L_str_247]
-        lea r15, [ktcc_L_str_248]
+        lea r14, [ktcc_L_str_248]
+        lea r15, [ktcc_L_str_249]
 ktcc_LBB230_7:
         call next
         cmp dword[tok], 185
@@ -28396,7 +28402,7 @@ ktcc_LBB230_155:
         mov rdi, r12
         push 64
         pop rsi
-        lea rdx, [ktcc_L_str_257]
+        lea rdx, [ktcc_L_str_258]
         mov ecx, ebx
         xor eax, eax
         call snprintf
@@ -28427,7 +28433,7 @@ ktcc_LBB230_163:
         mov rdi, r12
         push 64
         pop rsi
-        lea rdx, [ktcc_L_str_259]
+        lea rdx, [ktcc_L_str_260]
         jmp ktcc_LBB230_173
 ktcc_LBB230_165:
         mov eax, 433
@@ -28469,7 +28475,7 @@ ktcc_LBB230_172:
         mov rdi, r12
         push 64
         pop rsi
-        lea rdx, [ktcc_L_str_261]
+        lea rdx, [ktcc_L_str_262]
 ktcc_LBB230_173:
         mov rcx, rax
         xor eax, eax
@@ -28550,49 +28556,49 @@ ktcc_LBB230_183:
         ret
 ktcc_LBB230_184:
         movsx esi, dl
-        lea rdi, [ktcc_L_str_255]
+        lea rdi, [ktcc_L_str_256]
         jmp ktcc_LBB230_185
 ktcc_LBB230_186:
-        lea rdi, [ktcc_L_str_250]
+        lea rdi, [ktcc_L_str_251]
         mov esi, r10d
         jmp ktcc_LBB230_193
 ktcc_LBB230_187:
-        lea rdi, [ktcc_L_str_251]
+        lea rdi, [ktcc_L_str_252]
         jmp ktcc_LBB230_191
 ktcc_LBB230_188:
-        lea rdi, [ktcc_L_str_256]
+        lea rdi, [ktcc_L_str_257]
         jmp ktcc_LBB230_191
 ktcc_LBB230_189:
-        lea rdi, [ktcc_L_str_252]
+        lea rdi, [ktcc_L_str_253]
         mov esi, eax
 ktcc_LBB230_185:
         xor eax, eax
         call tcc_error
 ktcc_LBB230_190:
-        lea rdi, [ktcc_L_str_254]
+        lea rdi, [ktcc_L_str_255]
         jmp ktcc_LBB230_191
 ktcc_LBB230_192:
-        lea rdi, [ktcc_L_str_253]
+        lea rdi, [ktcc_L_str_254]
 ktcc_LBB230_193:
         mov rdx, rbx
         xor eax, eax
         call tcc_error
 ktcc_LBB230_194:
-        lea rdi, [ktcc_L_str_258]
+        lea rdi, [ktcc_L_str_259]
 ktcc_LBB230_191:
         xor eax, eax
         call tcc_error
 ktcc_LBB230_195:
-        lea rdi, [ktcc_L_str_193]
+        lea rdi, [ktcc_L_str_194]
         call expect
 ktcc_LBB230_196:
-        lea rdi, [ktcc_L_str_192]
+        lea rdi, [ktcc_L_str_193]
         call expect
 ktcc_LBB230_197:
-        lea rdi, [ktcc_L_str_260]
+        lea rdi, [ktcc_L_str_261]
         jmp ktcc_LBB230_191
 ktcc_LBB230_198:
-        lea rdi, [ktcc_L_str_249]
+        lea rdi, [ktcc_L_str_250]
         mov rsi, rbx
         xor eax, eax
         call tcc_error
@@ -28623,7 +28629,7 @@ ktcc_LBB231_1:
         add al, -65
         cmp al, 26
         jb ktcc_LBB231_7
-        lea rdi, [ktcc_L_str_180]
+        lea rdi, [ktcc_L_str_181]
         mov esi, r12d
         call strchr
         test rax, rax
@@ -28869,7 +28875,7 @@ ktcc_LBB236_2:
         shr r8d, 3
         and r8d, 32
         or r8d, 70
-        lea rdx, [ktcc_L_str_236]
+        lea rdx, [ktcc_L_str_237]
         lea rbx, [rbp - 608]
         mov esi, 512
         mov rdi, rbx
@@ -29170,7 +29176,7 @@ ktcc_LBB236_42:
         test byte[func_vt], 15
         jne ktcc_LBB236_45
         mov rdi, qword[funcname]
-        lea rsi, [ktcc_L_str_235]
+        lea rsi, [ktcc_L_str_236]
         call strcmp
         test eax, eax
         jne ktcc_LBB236_45
@@ -29385,7 +29391,7 @@ ktcc_LBB238_4:
         pop rbp
         jmp cstr_ccat
 ktcc_LBB238_5:
-        lea rdi, [ktcc_L_str_193]
+        lea rdi, [ktcc_L_str_194]
         call expect
 tcc_assemble_inline:
         push rbp
@@ -29401,7 +29407,7 @@ tcc_assemble_inline:
         mov r15, rdi
         mov r12d, dword[parse_flags]
         mov r13, qword[macro_ptr]
-        lea rsi, [ktcc_L_str_194]
+        lea rsi, [ktcc_L_str_195]
         call tcc_open_bf
         mov edi, 1088
         add rdi, qword[kt_file]
@@ -29961,7 +29967,7 @@ ktcc_LBB240_131:
         xor esi, esi
         call get_tok_str
         mov rdi, r15
-        lea rsi, [ktcc_L_str_204]
+        lea rsi, [ktcc_L_str_205]
         mov rdx, rax
         mov ecx, r14d
         xor eax, eax
@@ -30305,7 +30311,7 @@ ktcc_LBB240_209:
         mov edi, r14d
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_208]
+        lea rdi, [ktcc_L_str_209]
         mov rsi, rax
         xor eax, eax
         call tcc_warning
@@ -30386,7 +30392,7 @@ ktcc_LBB240_223:
         call pstrcat
         cmp dword[rbx + 92], 0
         je ktcc_LBB240_236
-        lea rdi, [ktcc_L_str_205]
+        lea rdi, [ktcc_L_str_206]
         jmp ktcc_LBB240_235
 ktcc_LBB240_225:
         call next
@@ -30397,12 +30403,12 @@ ktcc_LBB240_226:
         mov r15, rax
 ktcc_LBB240_227:
         mov rdi, r15
-        lea rsi, [ktcc_L_str_209]
+        lea rsi, [ktcc_L_str_210]
         call strcmp
         test eax, eax
         je ktcc_LBB240_231
         mov rdi, r15
-        lea rsi, [ktcc_L_str_210]
+        lea rsi, [ktcc_L_str_211]
         call strcmp
         test eax, eax
         je ktcc_LBB240_231
@@ -30412,7 +30418,7 @@ ktcc_LBB240_227:
         xor esi, esi
         call get_tok_str
         mov edx, dword[r14 + 24]
-        lea rdi, [ktcc_L_str_211]
+        lea rdi, [ktcc_L_str_212]
         mov rsi, rax
         mov rcx, r15
         xor eax, eax
@@ -30434,7 +30440,7 @@ ktcc_LBB240_233:
         call pstrcat
         cmp dword[rbx + 92], 0
         je ktcc_LBB240_236
-        lea rdi, [ktcc_L_str_206]
+        lea rdi, [ktcc_L_str_207]
 ktcc_LBB240_235:
         mov rsi, r15
         xor eax, eax
@@ -31006,45 +31012,45 @@ ktcc_LBB240_373:
         pop rbp
         ret
 ktcc_LBB240_374:
-        lea rdi, [ktcc_L_str_195]
-        call expect
-ktcc_LBB240_375:
-        lea rdi, [ktcc_L_str_193]
-        call expect
-ktcc_LBB240_376:
-        lea rdi, [ktcc_L_str_228]
-        jmp ktcc_LBB240_384
-ktcc_LBB240_377:
-        lea rdi, [ktcc_L_str_221]
-        jmp ktcc_LBB240_384
-ktcc_LBB240_378:
-        lea rdi, [ktcc_L_str_198]
-        jmp ktcc_LBB240_384
-ktcc_LBB240_379:
         lea rdi, [ktcc_L_str_196]
         call expect
-ktcc_LBB240_380:
-        lea rdi, [ktcc_L_str_199]
+ktcc_LBB240_375:
+        lea rdi, [ktcc_L_str_194]
         call expect
-ktcc_LBB240_381:
-        lea rdi, [ktcc_L_str_223]
+ktcc_LBB240_376:
+        lea rdi, [ktcc_L_str_229]
         jmp ktcc_LBB240_384
-ktcc_LBB240_382:
+ktcc_LBB240_377:
         lea rdi, [ktcc_L_str_222]
         jmp ktcc_LBB240_384
+ktcc_LBB240_378:
+        lea rdi, [ktcc_L_str_199]
+        jmp ktcc_LBB240_384
+ktcc_LBB240_379:
+        lea rdi, [ktcc_L_str_197]
+        call expect
+ktcc_LBB240_380:
+        lea rdi, [ktcc_L_str_200]
+        call expect
+ktcc_LBB240_381:
+        lea rdi, [ktcc_L_str_224]
+        jmp ktcc_LBB240_384
+ktcc_LBB240_382:
+        lea rdi, [ktcc_L_str_223]
+        jmp ktcc_LBB240_384
 ktcc_LBB240_383:
-        lea rdi, [ktcc_L_str_202]
+        lea rdi, [ktcc_L_str_203]
 ktcc_LBB240_384:
         xor eax, eax
         call tcc_error
 ktcc_LBB240_385:
-        lea rdi, [ktcc_L_str_163]
+        lea rdi, [ktcc_L_str_164]
         jmp ktcc_LBB240_384
 ktcc_LBB240_386:
-        lea rdi, [ktcc_L_str_227]
+        lea rdi, [ktcc_L_str_228]
         jmp ktcc_LBB240_384
 ktcc_LBB240_387:
-        lea rdi, [ktcc_L_str_226]
+        lea rdi, [ktcc_L_str_227]
         jmp ktcc_LBB240_384
 ktcc_LBB240_388:
         mov edi, r12d
@@ -31052,40 +31058,40 @@ ktcc_LBB240_388:
         call get_tok_str
         cmp r12d, 1166
         ja ktcc_LBB240_396
-        lea rdi, [ktcc_L_str_224]
+        lea rdi, [ktcc_L_str_225]
         jmp ktcc_LBB240_397
 ktcc_LBB240_390:
-        lea rdi, [ktcc_L_str_197]
+        lea rdi, [ktcc_L_str_198]
         jmp ktcc_LBB240_384
 ktcc_LBB240_391:
-        lea rdi, [ktcc_L_str_203]
+        lea rdi, [ktcc_L_str_204]
         jmp ktcc_LBB240_384
 ktcc_LBB240_392:
-        lea rdi, [ktcc_L_str_200]
+        lea rdi, [ktcc_L_str_201]
         jmp ktcc_LBB240_384
 ktcc_LBB240_393:
-        lea rdi, [ktcc_L_str_212]
+        lea rdi, [ktcc_L_str_213]
         jmp ktcc_LBB240_384
 ktcc_LBB240_394:
         mov edi, r14d
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_207]
+        lea rdi, [ktcc_L_str_208]
         jmp ktcc_LBB240_397
 ktcc_LBB240_395:
         mov edi, r12d
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_213]
+        lea rdi, [ktcc_L_str_214]
         jmp ktcc_LBB240_397
 ktcc_LBB240_396:
-        lea rdi, [ktcc_L_str_225]
+        lea rdi, [ktcc_L_str_226]
 ktcc_LBB240_397:
         mov rsi, rax
         xor eax, eax
         call tcc_error
 ktcc_LBB240_398:
-        lea rdi, [ktcc_L_str_201]
+        lea rdi, [ktcc_L_str_202]
         jmp ktcc_LBB240_384
 asm_new_label:
         push rbp
@@ -31101,7 +31107,7 @@ asm_get_local_label_name:
         push rbx
         sub rsp, 72
         mov ecx, edi
-        lea rdx, [ktcc_L_str_219]
+        lea rdx, [ktcc_L_str_220]
         lea rbx, [rbp - 80]
         push 64
         pop rsi
@@ -31134,7 +31140,7 @@ asm_int_expr:
         pop rbp
         ret
 ktcc_LBB243_2:
-        lea rdi, [ktcc_L_str_199]
+        lea rdi, [ktcc_L_str_200]
         call expect
 asm_new_label1:
         push rbp
@@ -31182,7 +31188,7 @@ ktcc_LBB244_5:
         mov edi, r15d
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_220]
+        lea rdi, [ktcc_L_str_221]
         mov rsi, rax
         xor eax, eax
         call tcc_error
@@ -31308,7 +31314,7 @@ ktcc_LBB248_15:
         pop rbp
         ret
 ktcc_LBB248_14:
-        lea rdi, [ktcc_L_str_214]
+        lea rdi, [ktcc_L_str_215]
         xor eax, eax
         call tcc_error
 asm_expr_logic:
@@ -31364,7 +31370,7 @@ ktcc_LBB249_11:
         pop rbp
         ret
 ktcc_LBB249_12:
-        lea rdi, [ktcc_L_str_214]
+        lea rdi, [ktcc_L_str_215]
         xor eax, eax
         call tcc_error
 asm_expr_prod:
@@ -31442,10 +31448,10 @@ ktcc_LBB250_17:
         pop rbp
         ret
 ktcc_LBB250_18:
-        lea rdi, [ktcc_L_str_214]
+        lea rdi, [ktcc_L_str_215]
         jmp ktcc_LBB250_19
 ktcc_LBB250_20:
-        lea rdi, [ktcc_L_str_215]
+        lea rdi, [ktcc_L_str_216]
 ktcc_LBB250_19:
         xor eax, eax
         call tcc_error
@@ -31510,7 +31516,7 @@ ktcc_LBB251_10:
         test r15, r15
         jne ktcc_LBB251_36
 ktcc_LBB251_14:
-        lea rdi, [ktcc_L_str_216]
+        lea rdi, [ktcc_L_str_217]
         mov rsi, qword[rbp - 48]
         xor eax, eax
         call tcc_error
@@ -31639,7 +31645,7 @@ ktcc_LBB251_37:
         pop rbp
         ret
 ktcc_LBB251_38:
-        lea rdi, [ktcc_L_str_214]
+        lea rdi, [ktcc_L_str_215]
 ktcc_LBB251_41:
         xor eax, eax
         call tcc_error
@@ -31647,12 +31653,12 @@ ktcc_LBB251_39:
         lea rsi, [tokc]
         mov edi, r15d
         call get_tok_str
-        lea rdi, [ktcc_L_str_218]
+        lea rdi, [ktcc_L_str_219]
         mov rsi, rax
         xor eax, eax
         call tcc_error
 ktcc_LBB251_40:
-        lea rdi, [ktcc_L_str_217]
+        lea rdi, [ktcc_L_str_218]
         jmp ktcc_LBB251_41
 parse_operand:
         push rbp
@@ -31885,14 +31891,14 @@ ktcc_LBB252_55:
         pop rbp
         ret
 ktcc_LBB252_27:
-        lea rdi, [ktcc_L_str_229]
+        lea rdi, [ktcc_L_str_230]
         xor eax, eax
         call tcc_error
 ktcc_LBB252_56:
         lea rdi, [ktcc_L_str_52]
         call expect
 ktcc_LBB252_48:
-        lea rdi, [ktcc_L_str_231]
+        lea rdi, [ktcc_L_str_232]
         call expect
 asm_parse_reg:
         push rbp
@@ -31918,7 +31924,7 @@ ktcc_LBB253_3:
         pop rbp
         ret
 ktcc_LBB253_4:
-        lea rdi, [ktcc_L_str_230]
+        lea rdi, [ktcc_L_str_231]
         call expect
 check_vstack:
         mov rcx, qword[pvtop]
@@ -31934,7 +31940,7 @@ ktcc_LBB254_2:
         pop rcx
         cqo
         idiv rcx
-        lea rdi, [ktcc_L_str_237]
+        lea rdi, [ktcc_L_str_238]
         mov rsi, rax
         xor eax, eax
         call tcc_error
@@ -32294,7 +32300,7 @@ ktcc_LBB261_17:
         mov rax, qword[tcc_state]
         cmp rdi, qword[rax + 3256]
         je ktcc_LBB261_19
-        lea rdi, [ktcc_L_str_238]
+        lea rdi, [ktcc_L_str_239]
         mov rsi, qword[rbp - 48]
         xor eax, eax
         call tcc_error_noabort
@@ -32418,7 +32424,7 @@ ktcc_LBB264_1:
         add r12, 24
         jmp ktcc_LBB264_1
 ktcc_LBB264_11:
-        lea rdx, [ktcc_L_str_242]
+        lea rdx, [ktcc_L_str_243]
         lea rdi, [rbp - 2128]
         xor eax, eax
         call strcat_printf
@@ -32429,7 +32435,7 @@ ktcc_LBB264_4:
         lea rax, [r12 + 60]
         mov qword[rbp - 56], rax
         lea r14, [rbx + 520]
-        lea r13, [ktcc_L_str_239]
+        lea r13, [ktcc_L_str_240]
         lea r15, [rbp - 2128]
 ktcc_LBB264_5:
         cmp r14, qword[rbx + 776]
@@ -32447,14 +32453,14 @@ ktcc_LBB264_7:
         mov r8d, dword[r12 + 32]
         test r8d, r8d
         jle ktcc_LBB264_10
-        lea rdx, [ktcc_L_str_240]
+        lea rdx, [ktcc_L_str_241]
         lea rdi, [rbp - 2128]
         mov rcx, qword[rbp - 56]
         xor eax, eax
         call strcat_printf
         jmp ktcc_LBB264_9
 ktcc_LBB264_10:
-        lea rdx, [ktcc_L_str_241]
+        lea rdx, [ktcc_L_str_242]
         lea rdi, [rbp - 2128]
         mov rcx, qword[rbp - 56]
         xor eax, eax
@@ -32464,8 +32470,8 @@ ktcc_LBB264_9:
         mov r13, qword[rbp - 64]
 ktcc_LBB264_12:
         test r14d, r14d
-        lea rax, [ktcc_L_str_244]
-        lea rdx, [ktcc_L_str_243]
+        lea rax, [ktcc_L_str_245]
+        lea rdx, [ktcc_L_str_244]
         cmove rdx, rax
         lea r15, [rbp - 2128]
         mov rdi, r15
@@ -32490,7 +32496,7 @@ ktcc_LBB264_13:
         xor eax, eax
         call fprintf
 ktcc_LBB264_15:
-        lea rsi, [ktcc_L_str_245]
+        lea rsi, [ktcc_L_str_246]
         push 2
         pop rdi
         lea rdx, [rbp - 2128]
@@ -33562,11 +33568,11 @@ ktcc_LBB273_16:
         pop rbp
         ret
 ktcc_LBB273_17:
-        lea rdi, [ktcc_L_str_246]
+        lea rdi, [ktcc_L_str_247]
         xor eax, eax
         call tcc_error
 ktcc_LBB273_19:
-        lea rdi, [ktcc_L_str_193]
+        lea rdi, [ktcc_L_str_194]
         call expect
 ktcc_LBB273_18:
         lea rdi, [ktcc_L_str_89]
@@ -34011,7 +34017,7 @@ vpushv:
 ktcc_LBB279_2:
         push rbp
         mov rbp, rsp
-        lea rdi, [ktcc_L_str_265]
+        lea rdi, [ktcc_L_str_266]
         xor eax, eax
         call tcc_error
 vpushll:
@@ -34095,7 +34101,7 @@ ktcc_LBB281_12:
         jne ktcc_LBB281_22
         cmp ebx, 45
         je ktcc_LBB281_21
-        lea rdi, [ktcc_L_str_272]
+        lea rdi, [ktcc_L_str_273]
         jmp ktcc_LBB281_20
 ktcc_LBB281_4:
         cmp eax, 3
@@ -34109,7 +34115,7 @@ ktcc_LBB281_4:
 ktcc_LBB281_18:
         cmp ebx, 160
         jae ktcc_LBB281_22
-        lea rdi, [ktcc_L_str_270]
+        lea rdi, [ktcc_L_str_271]
 ktcc_LBB281_20:
         xor eax, eax
         add rsp, 40
@@ -34122,7 +34128,7 @@ ktcc_LBB281_21:
         mov edi, ebx
         xor esi, esi
         call get_tok_str
-        lea rdi, [ktcc_L_str_271]
+        lea rdi, [ktcc_L_str_272]
         mov rsi, rax
         xor eax, eax
         call tcc_error
@@ -34910,7 +34916,7 @@ ktcc_LBB284_165:
         pop rcx
         jmp ktcc_LBB284_92
 ktcc_LBB284_166:
-        lea rdi, [ktcc_L_str_273]
+        lea rdi, [ktcc_L_str_274]
         xor eax, eax
         call tcc_error
 gv2:
@@ -35236,8 +35242,8 @@ parse_print_comment:
         call pp_line
 ktcc_LBB291_2:
         test r15d, r15d
-        lea rax, [ktcc_L_str_282]
-        lea rdi, [ktcc_L_str_283]
+        lea rax, [ktcc_L_str_283]
+        lea rdi, [ktcc_L_str_284]
         cmovne rdi, rax
         mov rsi, r14
         call fputs
@@ -35282,7 +35288,7 @@ ktcc_LBB291_16:
 ktcc_LBB291_7:
         test r15d, r15d
         jne ktcc_LBB291_18
-        lea rdi, [ktcc_L_str_284]
+        lea rdi, [ktcc_L_str_285]
         xor eax, eax
         call tcc_error
 ktcc_LBB291_17:
@@ -35389,7 +35395,7 @@ tcc_define_symbol:
         mov r14, rsi
         mov r15, rdi
         test rdx, rdx
-        lea rbx, [ktcc_L_str_321]
+        lea rbx, [ktcc_L_str_322]
         cmovne rbx, rdx
         mov rdi, rsi
         call strlen
@@ -35399,7 +35405,7 @@ tcc_define_symbol:
         mov r13, rax
         lea edx, [r12 + rax]
         inc edx
-        lea rsi, [ktcc_L_str_322]
+        lea rsi, [ktcc_L_str_323]
         mov rdi, r15
         call tcc_open_bf
         mov edi, 1088
@@ -35675,24 +35681,24 @@ compiler_target:
         xor eax, eax
         mov byte[tcc_ext], al
         mov byte[gnu_ext], al
-        lea r14, [ktcc_L_str_296]
+        lea r14, [ktcc_L_str_297]
         mov rdi, r14
         call tcc_undefine_symbol
-        lea rdx, [ktcc_L_str_358]
+        lea rdx, [ktcc_L_str_359]
         mov rdi, rbx
         mov rsi, r14
         call tcc_define_symbol
-        lea rdi, [ktcc_L_str_298]
-        call tcc_undefine_symbol
         lea rdi, [ktcc_L_str_299]
         call tcc_undefine_symbol
         lea rdi, [ktcc_L_str_300]
         call tcc_undefine_symbol
-        lea rsi, [ktcc_L_str_359]
-        lea rdx, [ktcc_L_str_321]
+        lea rdi, [ktcc_L_str_301]
+        call tcc_undefine_symbol
+        lea rsi, [ktcc_L_str_360]
+        lea rdx, [ktcc_L_str_322]
         mov rdi, rbx
         call tcc_define_symbol
-        lea rsi, [ktcc_L_str_360]
+        lea rsi, [ktcc_L_str_361]
         mov rdi, rbx
         pop rbx
         pop r14
@@ -35839,12 +35845,12 @@ ktcc_LBB304_12:
         pop rbp
         ret
 ktcc_LBB304_13:
-        lea rdi, [ktcc_L_str_362]
+        lea rdi, [ktcc_L_str_363]
 ktcc_LBB304_15:
         xor eax, eax
         call tcc_error
 ktcc_LBB304_14:
-        lea rdi, [ktcc_L_str_361]
+        lea rdi, [ktcc_L_str_362]
         jmp ktcc_LBB304_15
 debug_output_path:
         push rbp
@@ -35857,7 +35863,7 @@ debug_output_path:
         push rax
         mov r13, rsi
         mov r14, rdi
-        lea rsi, [ktcc_L_str_363]
+        lea rsi, [ktcc_L_str_364]
         mov rdi, r13
         call with_suffix
         mov rbx, rax
@@ -35895,7 +35901,7 @@ debug_output_path:
         pop rbp
         ret
 ktcc_LBB305_2:
-        lea rdi, [ktcc_L_str_364]
+        lea rdi, [ktcc_L_str_365]
         xor eax, eax
         call tcc_error
 tcc_compile_string:
@@ -35910,7 +35916,7 @@ tcc_compile_string:
         mov rdi, rsi
         call strlen
         mov r15, rax
-        lea rsi, [ktcc_L_str_1846]
+        lea rsi, [ktcc_L_str_1847]
         mov rdi, r14
         mov edx, r15d
         call tcc_open_bf
@@ -36037,7 +36043,7 @@ ktcc_LBB307_10:
         jmp ktcc_LBB307_13
 ktcc_LBB307_14:
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1848]
+        lea rsi, [ktcc_L_str_1849]
         push 10
         pop rdx
         call strncmp
@@ -36056,7 +36062,7 @@ ktcc_LBB307_17:
         cmp r15b, 15
         ja ktcc_LBB307_23
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1849]
+        lea rsi, [ktcc_L_str_1850]
         push 2
         pop rdx
         call strncmp
@@ -36093,14 +36099,14 @@ ktcc_LBB307_25:
         add rbx, 8
         test eax, eax
         jne ktcc_LBB307_25
-        lea rcx, [ktcc_L_str_1851]
+        lea rcx, [ktcc_L_str_1852]
 ktcc_LBB307_29:
         mov dword[rbp - 44], 0
         lea rbx, [rbp - 352]
         mov rdi, rbx
         push 81
         pop rsi
-        lea rdx, [ktcc_L_str_1850]
+        lea rdx, [ktcc_L_str_1851]
         mov r8, r12
         xor eax, eax
         call snprintf
@@ -36167,7 +36173,7 @@ ktcc_LBB307_37:
         call strlen
         lea rdi, [rax + rbp]
         add rdi, -256
-        lea rsi, [ktcc_L_str_1898]
+        lea rsi, [ktcc_L_str_1899]
         mov ebx, dword[rbp - 60]
         mov edx, ebx
         xor eax, eax
@@ -36234,15 +36240,15 @@ link_runtime:
         mov dword[rdi + 12], 1
         cmp dword[rdi + 64], 0
         je ktcc_LBB308_2
-        lea rdi, [ktcc_L_str_1899]
+        lea rdi, [ktcc_L_str_1900]
         call tcc_undefine_symbol
 ktcc_LBB308_2:
-        lea rdi, [ktcc_L_str_1900]
+        lea rdi, [ktcc_L_str_1901]
         call tcc_undefine_symbol
         and dword[rbx + 80], 0
         and qword[rbx + 72], 0
         and dword[rbx + 64], 0
-        lea rdi, [ktcc_L_str_1901]
+        lea rdi, [ktcc_L_str_1902]
         call startup_symbol
         push 1
         pop r14
@@ -36259,7 +36265,7 @@ ktcc_LBB308_4:
         call startup_override
         test rax, rax
         jne ktcc_LBB308_8
-        lea rdi, [ktcc_L_str_1902]
+        lea rdi, [ktcc_L_str_1903]
         call startup_symbol
         test eax, eax
         je ktcc_LBB308_7
@@ -36330,7 +36336,7 @@ ktcc_LBB308_8:
         call link_optional
         test eax, eax
         jne ktcc_LBB308_25
-        lea rdi, [ktcc_L_str_1925]
+        lea rdi, [ktcc_L_str_1926]
         call unresolved
         test eax, eax
         je ktcc_LBB308_21
@@ -36342,7 +36348,7 @@ ktcc_LBB308_8:
         mov rsi, qword[rbx + 32]
         mov rdi, rax
         call strcpy
-        lea rsi, [ktcc_L_str_1926]
+        lea rsi, [ktcc_L_str_1927]
         mov rdi, r14
         call strcat
         mov rdi, rbx
@@ -36354,11 +36360,11 @@ ktcc_LBB308_8:
         mov rsi, r14
         call load_object
 ktcc_LBB308_21:
-        lea rdi, [ktcc_L_str_1927]
+        lea rdi, [ktcc_L_str_1928]
         call unresolved
         test eax, eax
         jne ktcc_LBB308_24
-        lea rdi, [ktcc_L_str_1928]
+        lea rdi, [ktcc_L_str_1929]
         call unresolved
         test eax, eax
         je ktcc_LBB308_23
@@ -36371,7 +36377,7 @@ ktcc_LBB308_24:
         mov rsi, qword[rbx + 32]
         mov rdi, rax
         call strcpy
-        lea rsi, [ktcc_L_str_1929]
+        lea rsi, [ktcc_L_str_1930]
         mov rdi, r15
         call strcat
         mov rdi, rbx
@@ -36414,12 +36420,12 @@ emit_native:
         mov qword[rbp - 208], rsi
         mov r12, rdi
         cmp edx, 1
-        lea rax, [ktcc_L_str_2109]
-        lea rcx, [ktcc_L_str_2110]
+        lea rax, [ktcc_L_str_2110]
+        lea rcx, [ktcc_L_str_2111]
         cmove rcx, rax
         mov dword[rbp - 48], edx
         cmp edx, 2
-        lea rax, [ktcc_L_str_2108]
+        lea rax, [ktcc_L_str_2109]
         cmovne rax, rcx
         mov qword[rbp - 200], rax
         test r8, r8
@@ -36473,7 +36479,7 @@ ktcc_LBB309_6:
         mov rax, qword[rbp - 112]
         mov byte[rax + rbx], 0
         mov rbx, rax
-        lea rsi, [ktcc_L_str_2114]
+        lea rsi, [ktcc_L_str_2115]
         mov rdi, r12
         call tcc_compile_string
         test eax, eax
@@ -36491,21 +36497,21 @@ ktcc_LBB309_9:
         mov rdi, r12
         call native_entry
         mov dword[rbp - 96], eax
-        lea rdi, [ktcc_L_str_1930]
+        lea rdi, [ktcc_L_str_1931]
         call startup_symbol
         test eax, eax
         je ktcc_LBB309_12
-        lea rdi, [ktcc_L_str_1777]
+        lea rdi, [ktcc_L_str_1778]
         call startup_symbol
         test eax, eax
         jne ktcc_LBB309_12
-        lea rdi, [ktcc_L_str_2115]
+        lea rdi, [ktcc_L_str_2116]
         call startup_symbol
-        lea rdi, [ktcc_L_str_1777]
+        lea rdi, [ktcc_L_str_1778]
         mov esi, eax
         call startup_alias
 ktcc_LBB309_12:
-        lea rdi, [ktcc_L_str_1932]
+        lea rdi, [ktcc_L_str_1933]
         call startup_symbol
         test eax, eax
         mov qword[rbp - 112], rbx
@@ -36513,9 +36519,9 @@ ktcc_LBB309_12:
         mov esi, dword[rbp - 96]
         cmp esi, eax
         je ktcc_LBB309_118
-        lea rdi, [ktcc_L_str_2117]
+        lea rdi, [ktcc_L_str_2118]
         call startup_alias
-        lea rdx, [ktcc_L_str_1932]
+        lea rdx, [ktcc_L_str_1933]
         mov rdi, r12
         xor esi, esi
         call native_entry
@@ -36523,12 +36529,12 @@ ktcc_LBB309_12:
 ktcc_LBB309_15:
         call relocate_common_syms
         mov r15, qword[symtab_section]
-        lea r13, [ktcc_L_str_2118]
+        lea r13, [ktcc_L_str_2119]
         mov rdi, r15
         mov rsi, r13
         call find_elf_sym
         mov r14d, eax
-        lea rsi, [ktcc_L_str_2119]
+        lea rsi, [ktcc_L_str_2120]
         mov rdi, r15
         call find_elf_sym
         test r14d, r14d
@@ -36582,7 +36588,7 @@ ktcc_LBB309_21:
         mov r14, 4299161600
         lea rsi, [rbx + r14]
         add rsi, 208
-        lea rax, [ktcc_L_str_2121]
+        lea rax, [ktcc_L_str_2122]
         mov qword[rsp], rax
         push 18
         pop r15
@@ -36595,7 +36601,7 @@ ktcc_LBB309_21:
         mov rdi, qword[symtab_section]
         lea rsi, [rbx + r14]
         add rsi, 104
-        lea rax, [ktcc_L_str_2122]
+        lea rax, [ktcc_L_str_2123]
         mov qword[rsp], rax
         xor edx, edx
         mov ecx, r15d
@@ -36606,7 +36612,7 @@ ktcc_LBB309_21:
         mov rdi, qword[symtab_section]
         lea rsi, [rbx + r14]
         add rsi, 118
-        lea rax, [ktcc_L_str_2123]
+        lea rax, [ktcc_L_str_2124]
         mov qword[rsp], rax
         xor edx, edx
         mov ecx, r15d
@@ -36617,7 +36623,7 @@ ktcc_LBB309_21:
         mov rdi, qword[symtab_section]
         lea rsi, [rbx + r14]
         add rsi, 144
-        lea rax, [ktcc_L_str_2124]
+        lea rax, [ktcc_L_str_2125]
         mov qword[rsp], rax
         xor edx, edx
         mov ecx, r15d
@@ -36629,7 +36635,7 @@ ktcc_LBB309_21:
         mov qword[rbp - 64], rbx
         add rbx, r14
         add rbx, 160
-        lea rax, [ktcc_L_str_2125]
+        lea rax, [ktcc_L_str_2126]
         mov qword[rsp], rax
         mov rsi, rbx
         xor edx, edx
@@ -36644,7 +36650,7 @@ ktcc_LBB309_21:
         pop rax
         mov qword[rbp - 120], rax
         mov rdi, qword[symtab_section]
-        lea rax, [ktcc_L_str_2126]
+        lea rax, [ktcc_L_str_2127]
         mov qword[rsp], rax
         push 18
         pop rcx
@@ -36889,7 +36895,7 @@ ktcc_LBB309_60:
         je ktcc_LBB309_71
         mov qword[rbp - 96], r13
         mov r13, r15
-        lea rsi, [ktcc_L_str_2134]
+        lea rsi, [ktcc_L_str_2135]
         push 8
         pop rdx
         mov rdi, rax
@@ -37085,7 +37091,7 @@ ktcc_LBB309_83:
         mov rdi, r12
         push 24
         pop rsi
-        lea rdx, [ktcc_L_str_2157]
+        lea rdx, [ktcc_L_str_2158]
         xor eax, eax
         call snprintf
         mov rdi, rbx
@@ -37166,7 +37172,7 @@ ktcc_LBB309_93:
         mov edi, r13d
         add rdi, qword[rbp - 72]
         mov rcx, qword[rbx - 8]
-        lea rsi, [ktcc_L_str_2163]
+        lea rsi, [ktcc_L_str_2164]
         xor eax, eax
         call sprintf
         mov rcx, qword[rbp - 168]
@@ -37190,7 +37196,7 @@ ktcc_LBB309_95:
         call publish_link
         mov rdx, qword[rbx]
         mov ecx, dword[rbx + 8]
-        lea rdi, [ktcc_L_str_2164]
+        lea rdi, [ktcc_L_str_2165]
         mov r15, qword[rbp - 200]
         mov rsi, r15
         xor eax, eax
@@ -37198,7 +37204,7 @@ ktcc_LBB309_95:
         mov edx, dword[rbx + 16]
         test edx, edx
         je ktcc_LBB309_105
-        lea rdi, [ktcc_L_str_2165]
+        lea rdi, [ktcc_L_str_2166]
         mov rsi, r15
         xor eax, eax
         call printf
@@ -37222,7 +37228,7 @@ ktcc_LBB309_99:
         jne ktcc_LBB309_125
         test rbx, rbx
         jns ktcc_LBB309_106
-        lea rdi, [ktcc_L_str_2162]
+        lea rdi, [ktcc_L_str_2163]
         mov rsi, rbx
         jmp ktcc_LBB309_122
 ktcc_LBB309_104:
@@ -37238,7 +37244,7 @@ ktcc_LBB309_104:
         call publish_link
         mov r15, qword[rbp - 200]
 ktcc_LBB309_105:
-        lea rdi, [ktcc_L_str_2111]
+        lea rdi, [ktcc_L_str_2112]
         xor ebx, ebx
         mov rsi, r15
         mov rdx, r14
@@ -37256,62 +37262,62 @@ ktcc_LBB309_106:
         pop rbp
         ret
 ktcc_LBB309_107:
-        lea rdi, [ktcc_L_str_2128]
+        lea rdi, [ktcc_L_str_2129]
         jmp ktcc_LBB309_119
 ktcc_LBB309_108:
-        lea rdi, [ktcc_L_str_2130]
+        lea rdi, [ktcc_L_str_2131]
 ktcc_LBB309_119:
         xor eax, eax
         call tcc_error
 ktcc_LBB309_109:
         add rsi, 120
-        lea rdi, [ktcc_L_str_2127]
+        lea rdi, [ktcc_L_str_2128]
 ktcc_LBB309_122:
         xor eax, eax
         call tcc_error
 ktcc_LBB309_110:
-        lea rdi, [ktcc_L_str_2129]
+        lea rdi, [ktcc_L_str_2130]
         jmp ktcc_LBB309_119
 ktcc_LBB309_111:
-        lea rdi, [ktcc_L_str_2112]
-        jmp ktcc_LBB309_119
-ktcc_LBB309_112:
         lea rdi, [ktcc_L_str_2113]
         jmp ktcc_LBB309_119
+ktcc_LBB309_112:
+        lea rdi, [ktcc_L_str_2114]
+        jmp ktcc_LBB309_119
 ktcc_LBB309_113:
-        lea rdi, [ktcc_L_str_2131]
+        lea rdi, [ktcc_L_str_2132]
         jmp ktcc_LBB309_119
 ktcc_LBB309_114:
-        lea rdi, [ktcc_L_str_2120]
+        lea rdi, [ktcc_L_str_2121]
         jmp ktcc_LBB309_119
 ktcc_LBB309_115:
-        lea rdi, [ktcc_L_str_2133]
+        lea rdi, [ktcc_L_str_2134]
         jmp ktcc_LBB309_119
 ktcc_LBB309_116:
         xor edi, edi
         jmp ktcc_LBB309_119
 ktcc_LBB309_117:
-        lea rdi, [ktcc_L_str_2132]
+        lea rdi, [ktcc_L_str_2133]
         jmp ktcc_LBB309_119
 ktcc_LBB309_118:
-        lea rdi, [ktcc_L_str_2116]
+        lea rdi, [ktcc_L_str_2117]
         jmp ktcc_LBB309_119
 ktcc_LBB309_120:
         call abort
 ktcc_LBB309_121:
-        lea rdi, [ktcc_L_str_2158]
+        lea rdi, [ktcc_L_str_2159]
         mov rsi, rax
         jmp ktcc_LBB309_122
 ktcc_LBB309_123:
-        lea rdi, [ktcc_L_str_2159]
+        lea rdi, [ktcc_L_str_2160]
         lea rsi, [rbp - 160]
         jmp ktcc_LBB309_122
 ktcc_LBB309_124:
-        lea rdi, [ktcc_L_str_2160]
+        lea rdi, [ktcc_L_str_2161]
         mov rsi, r15
         jmp ktcc_LBB309_122
 ktcc_LBB309_125:
-        lea rdi, [ktcc_L_str_2161]
+        lea rdi, [ktcc_L_str_2162]
         mov rsi, r14
         jmp ktcc_LBB309_122
 tcc_undefine_symbol:
@@ -37396,7 +37402,7 @@ ktcc_LBB311_9:
         mov qword[rbx + 48], r14
         cmp r12d, 3
         jl ktcc_LBB311_12
-        lea rsi, [ktcc_L_str_343]
+        lea rsi, [ktcc_L_str_344]
         push 3
         pop rdx
         mov rdi, r15
@@ -37459,17 +37465,17 @@ ktcc_LBB311_22:
         pop rbp
         jmp xp_next
 ktcc_LBB311_3:
-        lea rdi, [ktcc_L_str_378]
+        lea rdi, [ktcc_L_str_379]
 ktcc_LBB311_4:
         mov rsi, qword[rbp - 48]
         xor eax, eax
         call tcc_error
 ktcc_LBB311_21:
-        lea rdi, [ktcc_L_str_379]
+        lea rdi, [ktcc_L_str_380]
         xor eax, eax
         call tcc_error
 ktcc_LBB311_10:
-        lea rdi, [ktcc_L_str_380]
+        lea rdi, [ktcc_L_str_381]
         jmp ktcc_LBB311_4
 xp_need:
         push rbp
@@ -37485,7 +37491,7 @@ xp_need:
         pop rbp
         ret
 ktcc_LBB312_2:
-        lea rdi, [ktcc_L_str_483]
+        lea rdi, [ktcc_L_str_484]
         mov rsi, rbx
         xor eax, eax
         call xp_fmt
@@ -37507,7 +37513,7 @@ xp_id:
         pop rbp
         ret
 ktcc_LBB313_2:
-        lea rdi, [ktcc_L_str_484]
+        lea rdi, [ktcc_L_str_485]
         call xp_error
 xp_uses:
         push rbp
@@ -37518,12 +37524,12 @@ xp_uses:
         push r12
         push rbx
         sub rsp, 1112
-        lea rdi, [ktcc_L_str_485]
+        lea rdi, [ktcc_L_str_486]
         call xp_take
         test eax, eax
         je ktcc_LBB314_97
-        lea r15, [ktcc_L_str_486]
-        lea r13, [ktcc_L_str_479]
+        lea r15, [ktcc_L_str_487]
+        lea r13, [ktcc_L_str_480]
         lea r12, [ktcc_L_str_51]
 ktcc_LBB314_2:
         mov rdi, r15
@@ -37546,7 +37552,7 @@ ktcc_LBB314_5:
         add rbx, 8
         jmp ktcc_LBB314_5
 ktcc_LBB314_13:
-        lea rdi, [ktcc_L_str_487]
+        lea rdi, [ktcc_L_str_488]
         call xp_take
         test eax, eax
         je ktcc_LBB314_17
@@ -37555,65 +37561,60 @@ ktcc_LBB314_13:
         test cl, 2
         jne ktcc_LBB314_16
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_602]
-        lea rdx, [ktcc_L_str_603]
+        lea rdi, [ktcc_L_str_603]
+        lea rdx, [ktcc_L_str_604]
         call xp_api_type
         mov rcx, qword[xp]
         mov qword[rcx + 336], rax
         mov rsi, qword[rcx + 272]
-        lea rdi, [ktcc_L_str_604]
-        lea rbx, [ktcc_L_str_248]
+        lea rdi, [ktcc_L_str_605]
+        lea rbx, [ktcc_L_str_249]
         mov rdx, rbx
         call xp_api_type
         mov rcx, qword[xp]
         mov qword[rcx + 344], rax
         mov rsi, qword[rcx + 336]
-        lea rdi, [ktcc_L_str_605]
-        call xp_typename
-        mov rax, qword[xp]
-        mov rsi, qword[rax + 344]
         lea rdi, [ktcc_L_str_606]
         call xp_typename
         mov rax, qword[xp]
-        mov rsi, qword[rax + 272]
+        mov rsi, qword[rax + 344]
         lea rdi, [ktcc_L_str_607]
+        call xp_typename
+        mov rax, qword[xp]
+        mov rsi, qword[rax + 272]
+        lea rdi, [ktcc_L_str_608]
         lea rdx, [ktcc_L_str_9]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_608]
-        lea rdx, [ktcc_L_str_609]
+        lea rdi, [ktcc_L_str_609]
+        lea rdx, [ktcc_L_str_610]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_610]
-        lea rdx, [ktcc_L_str_611]
+        lea rdi, [ktcc_L_str_611]
+        lea rdx, [ktcc_L_str_612]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_612]
-        lea rdx, [ktcc_L_str_613]
+        lea rdi, [ktcc_L_str_613]
+        lea rdx, [ktcc_L_str_614]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_614]
-        lea r14, [ktcc_L_str_615]
-        mov rdx, r14
-        call xp_api
-        mov rax, qword[xp]
-        mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_616]
+        lea rdi, [ktcc_L_str_615]
+        lea r14, [ktcc_L_str_616]
         mov rdx, r14
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
         lea rdi, [ktcc_L_str_617]
-        lea rdx, [ktcc_L_str_618]
+        mov rdx, r14
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_619]
-        mov rdx, r14
+        lea rdi, [ktcc_L_str_618]
+        lea rdx, [ktcc_L_str_619]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
@@ -37623,11 +37624,16 @@ ktcc_LBB314_13:
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
         lea rdi, [ktcc_L_str_621]
-        lea rdx, [ktcc_L_str_622]
+        mov rdx, r14
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_623]
+        lea rdi, [ktcc_L_str_622]
+        lea rdx, [ktcc_L_str_623]
+        call xp_api
+        mov rax, qword[xp]
+        mov rsi, qword[rax + 224]
+        lea rdi, [ktcc_L_str_624]
         mov rdx, rbx
         call xp_api
         mov rax, qword[xp]
@@ -37640,13 +37646,13 @@ ktcc_LBB314_16:
 ktcc_LBB314_6:
         push 10
         pop rdi
-        lea rsi, [ktcc_L_str_121]
+        lea rsi, [ktcc_L_str_122]
         call xp_type
         mov rbx, rax
         push 1
         pop r12
         mov qword[rax + 32], r12
-        lea rdi, [ktcc_L_str_531]
+        lea rdi, [ktcc_L_str_532]
         mov rsi, rax
         call xp_typename
         mov qword[rbp - 1104], rbx
@@ -37666,7 +37672,7 @@ ktcc_LBB314_6:
         movups dqword[rsp + 32], xmm2
         movups dqword[rsp + 16], xmm1
         movups dqword[rsp], xmm0
-        lea rdi, [ktcc_L_str_532]
+        lea rdi, [ktcc_L_str_533]
         push 2
         pop r15
         mov esi, r15d
@@ -37687,40 +37693,35 @@ ktcc_LBB314_6:
         movups dqword[rsp + 32], xmm2
         movups dqword[rsp + 16], xmm1
         movups dqword[rsp], xmm0
-        lea rdi, [ktcc_L_str_533]
+        lea rdi, [ktcc_L_str_534]
         mov esi, r15d
         call xp_define
-        lea rdi, [ktcc_L_str_534]
-        lea rsi, [ktcc_L_str_535]
-        lea rdx, [ktcc_L_str_536]
-        lea r15, [ktcc_L_str_537]
+        lea rdi, [ktcc_L_str_535]
+        lea rsi, [ktcc_L_str_536]
+        lea rdx, [ktcc_L_str_537]
+        lea r15, [ktcc_L_str_538]
         mov rcx, r15
         call xp_api_record
         mov rbx, rax
         mov rax, qword[xp]
         mov rdx, qword[rax + 224]
         mov rdi, rbx
-        lea r13, [ktcc_L_str_538]
+        lea r13, [ktcc_L_str_539]
         mov rsi, r13
         call xp_member
-        lea rdi, [ktcc_L_str_539]
-        lea rsi, [ktcc_L_str_540]
+        lea rdi, [ktcc_L_str_540]
+        lea rsi, [ktcc_L_str_541]
         lea rdx, [ktcc_L_str_89]
-        lea rcx, [ktcc_L_str_541]
+        lea rcx, [ktcc_L_str_542]
         call xp_api_record
         mov r14, rax
         mov rdi, rax
-        lea rsi, [ktcc_L_str_542]
-        mov rdx, rbx
-        call xp_member
-        mov rdi, r14
         lea rsi, [ktcc_L_str_543]
         mov rdx, rbx
         call xp_member
-        mov rax, qword[xp]
-        mov rdx, qword[rax + 224]
         mov rdi, r14
         lea rsi, [ktcc_L_str_544]
+        mov rdx, rbx
         call xp_member
         mov rax, qword[xp]
         mov rdx, qword[rax + 224]
@@ -37737,77 +37738,77 @@ ktcc_LBB314_6:
         mov rdi, r14
         lea rsi, [ktcc_L_str_547]
         call xp_member
-        lea rbx, [ktcc_L_str_422]
-        mov rdi, rbx
-        call xp_find
-        mov rdx, qword[rax + 8]
+        mov rax, qword[xp]
+        mov rdx, qword[rax + 224]
         mov rdi, r14
         lea rsi, [ktcc_L_str_548]
         call xp_member
+        lea rbx, [ktcc_L_str_423]
         mov rdi, rbx
         call xp_find
         mov rdx, qword[rax + 8]
         mov rdi, r14
         lea rsi, [ktcc_L_str_549]
         call xp_member
+        mov rdi, rbx
+        call xp_find
+        mov rdx, qword[rax + 8]
+        mov rdi, r14
+        lea rsi, [ktcc_L_str_550]
+        call xp_member
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
         xor edi, edi
-        lea rdx, [ktcc_L_str_550]
+        lea rdx, [ktcc_L_str_551]
         call xp_api_type
         mov rcx, qword[rax + 40]
         mov rcx, qword[rcx + 40]
         mov qword[rcx + 16], r14
-        lea rdi, [ktcc_L_str_551]
+        lea rdi, [ktcc_L_str_552]
         mov rsi, rax
         call xp_builtin
-        lea rdi, [ktcc_L_str_553]
-        lea rsi, [ktcc_L_str_554]
-        lea rdx, [ktcc_L_str_555]
-        lea rcx, [ktcc_L_str_556]
+        lea rdi, [ktcc_L_str_554]
+        lea rsi, [ktcc_L_str_555]
+        lea rdx, [ktcc_L_str_556]
+        lea rcx, [ktcc_L_str_557]
         call xp_api_record
-        lea rdi, [ktcc_L_str_552]
+        lea rdi, [ktcc_L_str_553]
         mov rsi, rax
         lea r12, [ktcc_L_str_9]
         mov rdx, r12
         call xp_api
-        lea rdi, [ktcc_L_str_558]
+        lea rdi, [ktcc_L_str_559]
         mov rsi, r15
         mov rdx, r13
         xor ecx, ecx
         call xp_api_record
-        lea rdi, [ktcc_L_str_557]
+        lea rdi, [ktcc_L_str_558]
         mov rsi, rax
         mov rdx, r12
         call xp_api
+        lea rdi, [ktcc_L_str_561]
+        lea rsi, [ktcc_L_str_562]
+        lea rdx, [ktcc_L_str_563]
+        lea rcx, [ktcc_L_str_473]
+        call xp_api_record
         lea rdi, [ktcc_L_str_560]
-        lea rsi, [ktcc_L_str_561]
-        lea rdx, [ktcc_L_str_562]
-        lea rcx, [ktcc_L_str_472]
-        call xp_api_record
-        lea rdi, [ktcc_L_str_559]
         mov rsi, rax
         mov rdx, r12
         call xp_api
+        lea rdi, [ktcc_L_str_565]
+        lea rsi, [ktcc_L_str_566]
+        lea rdx, [ktcc_L_str_567]
+        lea rcx, [ktcc_L_str_568]
+        call xp_api_record
         lea rdi, [ktcc_L_str_564]
-        lea rsi, [ktcc_L_str_565]
-        lea rdx, [ktcc_L_str_566]
-        lea rcx, [ktcc_L_str_567]
-        call xp_api_record
-        lea rdi, [ktcc_L_str_563]
         mov rsi, rax
         mov rdx, r12
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_568]
-        lea rbx, [ktcc_L_str_569]
+        lea rdi, [ktcc_L_str_569]
+        lea rbx, [ktcc_L_str_570]
         mov rdx, rbx
-        call xp_api
-        mov rax, qword[xp]
-        mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_570]
-        mov rdx, r12
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
@@ -37822,22 +37823,22 @@ ktcc_LBB314_6:
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
         lea rdi, [ktcc_L_str_573]
-        mov rdx, rbx
+        mov rdx, r12
         call xp_api
         mov rax, qword[xp]
-        mov rsi, qword[rax + 272]
+        mov rsi, qword[rax + 224]
         lea rdi, [ktcc_L_str_574]
-        mov rdx, r12
+        mov rdx, rbx
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
         lea rdi, [ktcc_L_str_575]
-        mov rdx, rbx
+        mov rdx, r12
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
         lea rdi, [ktcc_L_str_576]
-        mov rdx, r12
+        mov rdx, rbx
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
@@ -37847,22 +37848,27 @@ ktcc_LBB314_6:
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
         lea rdi, [ktcc_L_str_578]
-        lea rdx, [ktcc_L_str_579]
+        mov rdx, r12
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_580]
-        lea rdx, [ktcc_L_str_581]
+        lea rdi, [ktcc_L_str_579]
+        lea rdx, [ktcc_L_str_580]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_582]
-        lea rdx, [ktcc_L_str_583]
+        lea rdi, [ktcc_L_str_581]
+        lea rdx, [ktcc_L_str_582]
         call xp_api
-        lea rdi, [ktcc_L_str_436]
+        mov rax, qword[xp]
+        mov rsi, qword[rax + 272]
+        lea rdi, [ktcc_L_str_583]
+        lea rdx, [ktcc_L_str_584]
+        call xp_api
+        lea rdi, [ktcc_L_str_437]
         call xp_find
         mov rbx, qword[rax + 8]
-        lea rdi, [ktcc_L_str_584]
+        lea rdi, [ktcc_L_str_585]
         xor esi, esi
         xor edx, edx
         xor ecx, ecx
@@ -37871,38 +37877,33 @@ ktcc_LBB314_6:
         mov rax, qword[xp]
         mov rdx, qword[rax + 264]
         mov rdi, r14
-        lea rsi, [ktcc_L_str_585]
+        lea rsi, [ktcc_L_str_586]
         call xp_member
         mov rdi, r14
-        lea rsi, [ktcc_L_str_586]
+        lea rsi, [ktcc_L_str_587]
         mov rdx, rbx
         call xp_member
         mov rax, qword[xp]
         mov r15, qword[rax + 192]
         mov rsi, qword[rax + 224]
         xor edi, edi
-        lea rdx, [ktcc_L_str_448]
+        lea rdx, [ktcc_L_str_449]
         call xp_api_type
         mov rcx, qword[rax + 40]
         mov rcx, qword[rcx + 40]
         mov qword[rcx + 16], rbx
-        lea rdi, [ktcc_L_str_587]
+        lea rdi, [ktcc_L_str_588]
         mov rsi, rax
         call xp_builtin
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_588]
-        lea rdx, [ktcc_L_str_589]
-        call xp_api
-        mov rax, qword[xp]
-        mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_590]
-        lea r13, [ktcc_L_str_447]
-        mov rdx, r13
+        lea rdi, [ktcc_L_str_589]
+        lea rdx, [ktcc_L_str_590]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
         lea rdi, [ktcc_L_str_591]
+        lea r13, [ktcc_L_str_448]
         mov rdx, r13
         call xp_api
         mov rax, qword[xp]
@@ -37913,12 +37914,12 @@ ktcc_LBB314_6:
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
         lea rdi, [ktcc_L_str_593]
-        lea rdx, [ktcc_L_str_248]
+        mov rdx, r13
         call xp_api
         mov rax, qword[xp]
-        mov rsi, qword[rax + 240]
+        mov rsi, qword[rax + 224]
         lea rdi, [ktcc_L_str_594]
-        mov rdx, r13
+        lea rdx, [ktcc_L_str_249]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 240]
@@ -37926,34 +37927,39 @@ ktcc_LBB314_6:
         mov rdx, r13
         call xp_api
         mov rax, qword[xp]
+        mov rsi, qword[rax + 240]
+        lea rdi, [ktcc_L_str_596]
+        mov rdx, r13
+        call xp_api
+        mov rax, qword[xp]
         mov rsi, qword[rax + 224]
         xor edi, edi
-        lea rdx, [ktcc_L_str_596]
+        lea rdx, [ktcc_L_str_597]
         call xp_api_type
         mov rbx, rax
         mov rax, qword[rax + 40]
         mov rax, qword[rax + 40]
         mov rax, qword[rax + 40]
         mov qword[rax + 16], r14
-        lea rdi, [ktcc_L_str_597]
+        lea rdi, [ktcc_L_str_598]
         mov rsi, rbx
         call xp_builtin
-        lea rdi, [ktcc_L_str_598]
+        lea rdi, [ktcc_L_str_599]
         mov rsi, rbx
         call xp_builtin
         mov rax, qword[xp]
         mov rsi, qword[rax + 264]
-        lea rdi, [ktcc_L_str_599]
+        lea rdi, [ktcc_L_str_600]
         mov rdx, r12
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 240]
-        lea rdi, [ktcc_L_str_600]
+        lea rdi, [ktcc_L_str_601]
         mov rdx, r13
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 240]
-        lea rdi, [ktcc_L_str_601]
+        lea rdi, [ktcc_L_str_602]
         mov rdx, r12
         call xp_api
         mov rax, qword[xp]
@@ -37968,9 +37974,9 @@ ktcc_LBB314_7:
         jmp ktcc_LBB314_7
 ktcc_LBB314_9:
         mov ecx, dword[rax + 36]
-        lea r13, [ktcc_L_str_479]
+        lea r13, [ktcc_L_str_480]
         lea r12, [ktcc_L_str_51]
-        lea r15, [ktcc_L_str_486]
+        lea r15, [ktcc_L_str_487]
 ktcc_LBB314_10:
         or ecx, 1
         mov dword[rax + 36], ecx
@@ -37982,7 +37988,7 @@ ktcc_LBB314_11:
         jne ktcc_LBB314_2
         jmp ktcc_LBB314_12
 ktcc_LBB314_17:
-        lea rdi, [ktcc_L_str_488]
+        lea rdi, [ktcc_L_str_489]
         call xp_take
         test eax, eax
         je ktcc_LBB314_24
@@ -38002,7 +38008,7 @@ ktcc_LBB314_20:
         add rbx, 8
         jmp ktcc_LBB314_20
 ktcc_LBB314_24:
-        lea rdi, [ktcc_L_str_489]
+        lea rdi, [ktcc_L_str_490]
         call xp_take
         test eax, eax
         je ktcc_LBB314_31
@@ -38045,159 +38051,159 @@ ktcc_LBB314_27:
         add r15, 4
         jmp ktcc_LBB314_27
 ktcc_LBB314_22:
-        lea rdi, [ktcc_L_str_401]
+        lea rdi, [ktcc_L_str_402]
         call xp_find
         mov r12, qword[rax + 8]
-        lea rdi, [ktcc_L_str_399]
+        lea rdi, [ktcc_L_str_400]
         call xp_find
         mov r14, qword[rax + 8]
-        lea rdi, [ktcc_L_str_646]
-        lea rsi, [ktcc_L_str_647]
+        lea rdi, [ktcc_L_str_647]
+        lea rsi, [ktcc_L_str_648]
         xor edx, edx
         xor ecx, ecx
         call xp_api_record
         mov rbx, rax
         mov rdi, rax
-        lea rsi, [ktcc_L_str_648]
+        lea rsi, [ktcc_L_str_649]
         mov rdx, r12
         call xp_member
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_649]
+        lea rsi, [ktcc_L_str_650]
         mov rdx, r12
         call xp_member
         push 6
         pop rdi
-        lea rsi, [ktcc_L_str_650]
+        lea rsi, [ktcc_L_str_651]
         call xp_type
         mov qword[rax + 16], r14
         mov qword[rax + 32], 7
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_651]
+        lea rsi, [ktcc_L_str_652]
         mov rdx, rax
         call xp_member
         mov rdi, rbx
         call xp_pointer
         mov rbx, rax
-        lea rdi, [ktcc_L_str_652]
+        lea rdi, [ktcc_L_str_653]
         mov rsi, rax
         call xp_typename
-        lea rdi, [ktcc_L_str_653]
-        lea rsi, [ktcc_L_str_654]
-        lea rdx, [ktcc_L_str_655]
-        lea rcx, [ktcc_L_str_656]
+        lea rdi, [ktcc_L_str_654]
+        lea rsi, [ktcc_L_str_655]
+        lea rdx, [ktcc_L_str_656]
+        lea rcx, [ktcc_L_str_657]
         call xp_api_record
         mov r15, rax
         mov rdi, rax
         call xp_pointer
         mov rcx, qword[xp]
         mov qword[rcx + 320], rax
-        lea rdi, [ktcc_L_str_657]
+        lea rdi, [ktcc_L_str_658]
         mov rsi, rax
         call xp_typename
         mov rax, qword[xp]
         mov rdx, qword[rax + 224]
         mov rdi, r15
-        lea rsi, [ktcc_L_str_658]
+        lea rsi, [ktcc_L_str_659]
         call xp_member
         mov rax, qword[xp]
         mov rdx, qword[rax + 224]
         mov rdi, r15
-        lea rsi, [ktcc_L_str_659]
+        lea rsi, [ktcc_L_str_660]
         call xp_member
         mov rdi, r15
-        lea rsi, [ktcc_L_str_660]
+        lea rsi, [ktcc_L_str_661]
         mov rdx, rbx
         call xp_member
         mov rax, qword[xp]
         mov rdx, qword[rax + 296]
         mov rdi, r15
-        lea rsi, [ktcc_L_str_642]
+        lea rsi, [ktcc_L_str_643]
         call xp_member
         mov rax, qword[xp]
         mov rdx, qword[rax + 320]
         mov rdi, r15
-        lea rsi, [ktcc_L_str_661]
+        lea rsi, [ktcc_L_str_662]
         call xp_member
-        lea rdi, [ktcc_L_str_662]
-        lea rsi, [ktcc_L_str_663]
-        lea rdx, [ktcc_L_str_664]
-        lea rcx, [ktcc_L_str_438]
+        lea rdi, [ktcc_L_str_663]
+        lea rsi, [ktcc_L_str_664]
+        lea rdx, [ktcc_L_str_665]
+        lea rcx, [ktcc_L_str_439]
         call xp_api_record
         mov rcx, qword[xp]
         mov qword[rcx + 328], rax
         mov rdi, rax
-        lea rsi, [ktcc_L_str_665]
-        mov rdx, r12
-        lea r15, [ktcc_L_str_486]
-        lea r13, [ktcc_L_str_479]
-        lea r12, [ktcc_L_str_51]
-        call xp_member
-        mov rax, qword[xp]
-        mov rdi, qword[rax + 328]
         lea rsi, [ktcc_L_str_666]
-        mov rdx, r14
+        mov rdx, r12
+        lea r15, [ktcc_L_str_487]
+        lea r13, [ktcc_L_str_480]
+        lea r12, [ktcc_L_str_51]
         call xp_member
         mov rax, qword[xp]
         mov rdi, qword[rax + 328]
         lea rsi, [ktcc_L_str_667]
         mov rdx, r14
         call xp_member
+        mov rax, qword[xp]
+        mov rdi, qword[rax + 328]
+        lea rsi, [ktcc_L_str_668]
+        mov rdx, r14
+        call xp_member
         push 6
         pop rdi
-        lea rsi, [ktcc_L_str_668]
+        lea rsi, [ktcc_L_str_669]
         call xp_type
         mov qword[rax + 16], r14
         mov qword[rax + 32], 15
         mov rcx, qword[xp]
         mov rdi, qword[rcx + 328]
-        lea rsi, [ktcc_L_str_669]
+        lea rsi, [ktcc_L_str_670]
         mov rdx, rax
         call xp_member
         mov rax, qword[xp]
         mov rdi, qword[rax + 328]
         call xp_pointer
-        lea rdi, [ktcc_L_str_670]
+        lea rdi, [ktcc_L_str_671]
         mov rsi, rax
         call xp_typename
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_671]
+        lea rdi, [ktcc_L_str_672]
         lea rdx, [ktcc_L_str_9]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 296]
-        lea rdi, [ktcc_L_str_672]
-        lea rdx, [ktcc_L_str_569]
-        call xp_api
-        mov rax, qword[xp]
-        mov rsi, qword[rax + 224]
         lea rdi, [ktcc_L_str_673]
-        lea rdx, [ktcc_L_str_447]
+        lea rdx, [ktcc_L_str_570]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
         lea rdi, [ktcc_L_str_674]
-        lea rdx, [ktcc_L_str_675]
-        call xp_api
-        mov rax, qword[xp]
-        mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_676]
-        lea rdx, [ktcc_L_str_677]
+        lea rdx, [ktcc_L_str_448]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_678]
-        lea rdx, [ktcc_L_str_679]
-        call xp_api
-        mov rax, qword[xp]
-        mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_680]
-        lea rdx, [ktcc_L_str_681]
+        lea rdi, [ktcc_L_str_675]
+        lea rdx, [ktcc_L_str_676]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_682]
-        lea rdx, [ktcc_L_str_683]
+        lea rdi, [ktcc_L_str_677]
+        lea rdx, [ktcc_L_str_678]
+        call xp_api
+        mov rax, qword[xp]
+        mov rsi, qword[rax + 224]
+        lea rdi, [ktcc_L_str_679]
+        lea rdx, [ktcc_L_str_680]
+        call xp_api
+        mov rax, qword[xp]
+        mov rsi, qword[rax + 224]
+        lea rdi, [ktcc_L_str_681]
+        lea rdx, [ktcc_L_str_682]
+        call xp_api
+        mov rax, qword[xp]
+        mov rsi, qword[rax + 272]
+        lea rdi, [ktcc_L_str_683]
+        lea rdx, [ktcc_L_str_684]
         call xp_api
         mov rax, qword[xp]
         mov ecx, dword[rax + 36]
@@ -38207,7 +38213,7 @@ ktcc_LBB314_23:
         mov dword[rax + 116], 1
         jmp ktcc_LBB314_11
 ktcc_LBB314_31:
-        lea rdi, [ktcc_L_str_490]
+        lea rdi, [ktcc_L_str_491]
         call xp_take
         test eax, eax
         je ktcc_LBB314_36
@@ -38223,9 +38229,9 @@ ktcc_LBB314_34:
         or ecx, 16
         jmp ktcc_LBB314_35
 ktcc_LBB314_29:
-        lea rdi, [ktcc_L_str_700]
-        lea rsi, [ktcc_L_str_701]
-        lea rdx, [ktcc_L_str_567]
+        lea rdi, [ktcc_L_str_701]
+        lea rsi, [ktcc_L_str_702]
+        lea rdx, [ktcc_L_str_568]
         xor ecx, ecx
         call xp_api_record
         mov r14, rax
@@ -38238,24 +38244,19 @@ ktcc_LBB314_29:
         mov qword[rcx + 16], rax
         mov rdi, r14
         call xp_pointer
-        lea rdi, [ktcc_L_str_702]
+        lea rdi, [ktcc_L_str_703]
         mov rsi, rax
         call xp_typename
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_703]
+        lea rdi, [ktcc_L_str_704]
         lea rbx, [ktcc_L_str_9]
         mov rdx, rbx
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_704]
-        lea rdx, [ktcc_L_str_705]
-        call xp_api
-        mov rax, qword[xp]
-        mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_706]
-        mov rdx, rbx
+        lea rdi, [ktcc_L_str_705]
+        lea rdx, [ktcc_L_str_706]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
@@ -38270,18 +38271,18 @@ ktcc_LBB314_29:
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
         lea rdi, [ktcc_L_str_709]
-        lea r15, [ktcc_L_str_569]
-        mov rdx, r15
+        mov rdx, rbx
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
         lea rdi, [ktcc_L_str_710]
+        lea r15, [ktcc_L_str_570]
         mov rdx, r15
         call xp_api
         mov rax, qword[xp]
-        mov rsi, qword[rax + 272]
+        mov rsi, qword[rax + 224]
         lea rdi, [ktcc_L_str_711]
-        mov rdx, rbx
+        mov rdx, r15
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
@@ -38289,45 +38290,50 @@ ktcc_LBB314_29:
         mov rdx, rbx
         call xp_api
         mov rax, qword[xp]
-        mov rsi, qword[rax + 240]
+        mov rsi, qword[rax + 272]
         lea rdi, [ktcc_L_str_713]
         mov rdx, rbx
         call xp_api
         mov rax, qword[xp]
-        mov rsi, qword[rax + 248]
+        mov rsi, qword[rax + 240]
         lea rdi, [ktcc_L_str_714]
         mov rdx, rbx
         call xp_api
+        mov rax, qword[xp]
+        mov rsi, qword[rax + 248]
         lea rdi, [ktcc_L_str_715]
+        mov rdx, rbx
+        call xp_api
+        lea rdi, [ktcc_L_str_716]
         mov rsi, r14
         mov rdx, rbx
         call xp_api
-        lea rdi, [ktcc_L_str_401]
+        lea rdi, [ktcc_L_str_402]
         call xp_find
         mov rsi, qword[rax + 8]
-        lea rdi, [ktcc_L_str_716]
+        lea rdi, [ktcc_L_str_717]
         mov rdx, rbx
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_717]
-        lea rdx, [ktcc_L_str_718]
+        lea rdi, [ktcc_L_str_718]
+        lea rdx, [ktcc_L_str_719]
         call xp_api
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_719]
+        lea rdi, [ktcc_L_str_720]
         mov rdx, r15
         call xp_api
         mov rax, qword[xp]
         mov ecx, dword[rax + 36]
-        lea r15, [ktcc_L_str_486]
+        lea r15, [ktcc_L_str_487]
 ktcc_LBB314_30:
         or ecx, 8
         mov dword[rax + 36], ecx
         mov dword[rax + 108], 1
         jmp ktcc_LBB314_11
 ktcc_LBB314_36:
-        lea rdi, [ktcc_L_str_491]
+        lea rdi, [ktcc_L_str_492]
         call xp_take
         test eax, eax
         je ktcc_LBB314_40
@@ -38347,7 +38353,7 @@ ktcc_LBB314_35:
         mov dword[rax + 120], 1
         jmp ktcc_LBB314_11
 ktcc_LBB314_40:
-        lea rdi, [ktcc_L_str_492]
+        lea rdi, [ktcc_L_str_493]
         call xp_take
         test eax, eax
         je ktcc_LBB314_51
@@ -38389,7 +38395,7 @@ ktcc_LBB314_43:
         add r15, 16
         jmp ktcc_LBB314_43
 ktcc_LBB314_51:
-        lea rdi, [ktcc_L_str_493]
+        lea rdi, [ktcc_L_str_494]
         call xp_take
         mov rcx, qword[xp]
         test eax, eax
@@ -38397,17 +38403,17 @@ ktcc_LBB314_51:
         mov eax, dword[rcx + 36]
         test al, al
         js ktcc_LBB314_72
-        lea rdi, [ktcc_L_str_412]
+        lea rdi, [ktcc_L_str_413]
         call xp_find
         mov r14, qword[rax + 8]
-        lea rdi, [ktcc_L_str_399]
+        lea rdi, [ktcc_L_str_400]
         call xp_find
         mov rax, qword[rax + 8]
         mov qword[rbp - 48], rax
-        lea rdi, [ktcc_L_str_875]
-        lea rsi, [ktcc_L_str_876]
-        lea rdx, [ktcc_L_str_726]
-        lea rcx, [ktcc_L_str_727]
+        lea rdi, [ktcc_L_str_876]
+        lea rsi, [ktcc_L_str_877]
+        lea rdx, [ktcc_L_str_727]
+        lea rcx, [ktcc_L_str_728]
         call xp_api_record
         mov rcx, qword[xp]
         mov rdx, qword[rcx + 288]
@@ -38438,16 +38444,16 @@ ktcc_LBB314_54:
 ktcc_LBB314_44:
         push 8
         pop rdi
-        lea rsi, [ktcc_L_str_816]
+        lea rsi, [ktcc_L_str_817]
         call xp_type
         mov r12, rax
         mov rdi, rax
         call xp_pointer
         mov r13, rax
-        lea rdi, [ktcc_L_str_817]
+        lea rdi, [ktcc_L_str_818]
         mov rsi, r12
         call xp_typename
-        lea rdi, [ktcc_L_str_818]
+        lea rdi, [ktcc_L_str_819]
         mov rsi, r13
         call xp_typename
         lea rbx, [xp_libimg_symbols.fields]
@@ -38482,28 +38488,28 @@ ktcc_LBB314_48:
         add rbx, 8
         jmp ktcc_LBB314_45
 ktcc_LBB314_49:
-        lea rdi, [ktcc_L_str_836]
-        lea rsi, [ktcc_L_str_837]
-        lea rdx, [ktcc_L_str_838]
+        lea rdi, [ktcc_L_str_837]
+        lea rsi, [ktcc_L_str_838]
+        lea rdx, [ktcc_L_str_839]
         xor ecx, ecx
         call xp_api_record
         mov rdi, rax
         call xp_pointer
         mov rbx, rax
-        lea rdi, [ktcc_L_str_839]
+        lea rdi, [ktcc_L_str_840]
         mov rsi, rax
         call xp_typename
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
-        lea rdi, [ktcc_L_str_840]
-        lea rdx, [ktcc_L_str_410]
+        lea rdi, [ktcc_L_str_841]
+        lea rdx, [ktcc_L_str_411]
         mov rcx, r13
         mov r8, rbx
         call xp_img_signature
         mov r15, rax
-        lea rdi, [ktcc_L_str_841]
+        lea rdi, [ktcc_L_str_842]
         mov rsi, r13
-        lea rdx, [ktcc_L_str_842]
+        lea rdx, [ktcc_L_str_843]
         mov rcx, r13
         mov r8, rbx
         mov qword[rbp - 56], rbx
@@ -38511,49 +38517,49 @@ ktcc_LBB314_49:
         mov r12, rax
         mov rax, qword[xp]
         mov rsi, qword[rax + 288]
-        lea rdi, [ktcc_L_str_843]
-        lea rdx, [ktcc_L_str_844]
+        lea rdi, [ktcc_L_str_844]
+        lea rdx, [ktcc_L_str_845]
         mov rcx, r13
         mov r8, rbx
         call xp_img_signature
         mov r14, rax
-        lea rdi, [ktcc_L_str_845]
+        lea rdi, [ktcc_L_str_846]
         mov rsi, r15
         mov qword[rbp - 48], r15
         call xp_typename
-        lea rdi, [ktcc_L_str_846]
+        lea rdi, [ktcc_L_str_847]
         mov rsi, r12
         call xp_typename
-        lea rdi, [ktcc_L_str_847]
+        lea rdi, [ktcc_L_str_848]
         mov rsi, r14
         call xp_typename
-        lea rdi, [ktcc_L_str_848]
-        lea rsi, [ktcc_L_str_849]
-        lea rdx, [ktcc_L_str_850]
+        lea rdi, [ktcc_L_str_849]
+        lea rsi, [ktcc_L_str_850]
+        lea rdx, [ktcc_L_str_851]
         xor ecx, ecx
         call xp_api_record
         mov rbx, rax
         mov rdi, rax
-        lea rsi, [ktcc_L_str_851]
+        lea rsi, [ktcc_L_str_852]
         mov rdx, r15
         call xp_member
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_852]
+        lea rsi, [ktcc_L_str_853]
         mov rdx, r12
         call xp_member
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_853]
+        lea rsi, [ktcc_L_str_854]
         mov rdx, r14
         call xp_member
         mov rdi, rbx
         call xp_pointer
-        lea rdi, [ktcc_L_str_854]
+        lea rdi, [ktcc_L_str_855]
         mov rsi, rax
         call xp_typename
         mov rax, qword[xp]
         mov rax, qword[rax + 288]
         mov qword[rbp - 1104], rax
-        lea rax, [ktcc_L_str_855]
+        lea rax, [ktcc_L_str_856]
         mov qword[rbp - 1096], rax
         xorps xmm0, xmm0
         movups dqword[rbp - 1080], xmm0
@@ -38565,53 +38571,53 @@ ktcc_LBB314_49:
         movups dqword[rsp + 32], xmm2
         movups dqword[rsp + 16], xmm1
         movups dqword[rsp], xmm0
-        lea rdi, [ktcc_L_str_856]
+        lea rdi, [ktcc_L_str_857]
         push 1
         pop rsi
         call xp_define
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_857]
+        lea rdi, [ktcc_L_str_858]
         lea rdx, [ktcc_L_str_9]
         call xp_api
-        lea rdi, [ktcc_L_str_858]
+        lea rdi, [ktcc_L_str_859]
         mov rsi, qword[rbp - 48]
         call xp_builtin
-        lea rdi, [ktcc_L_str_859]
+        lea rdi, [ktcc_L_str_860]
         mov rsi, r12
         call xp_builtin
-        lea rdi, [ktcc_L_str_860]
+        lea rdi, [ktcc_L_str_861]
         mov rsi, r14
         call xp_builtin
         mov rax, qword[xp]
         mov rsi, qword[rax + 224]
         xor edi, edi
-        lea rbx, [ktcc_L_str_862]
+        lea rbx, [ktcc_L_str_863]
         mov rdx, rbx
         mov rcx, r13
         mov r14, qword[rbp - 56]
         mov r8, r14
         call xp_img_signature
-        lea rdi, [ktcc_L_str_861]
+        lea rdi, [ktcc_L_str_862]
         mov rsi, rax
         call xp_builtin
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
         xor edi, edi
-        lea rdx, [ktcc_L_str_864]
+        lea rdx, [ktcc_L_str_865]
         mov rcx, r13
         mov r8, r14
         call xp_img_signature
-        lea rdi, [ktcc_L_str_863]
+        lea rdi, [ktcc_L_str_864]
         mov rsi, rax
         call xp_builtin
         xor edi, edi
         mov rsi, r13
-        lea rdx, [ktcc_L_str_866]
+        lea rdx, [ktcc_L_str_867]
         mov rcx, r13
         mov r8, r14
         call xp_img_signature
-        lea rdi, [ktcc_L_str_865]
+        lea rdi, [ktcc_L_str_866]
         mov rsi, rax
         call xp_builtin
         mov rax, qword[xp]
@@ -38621,41 +38627,41 @@ ktcc_LBB314_49:
         mov rcx, r13
         mov r8, r14
         call xp_img_signature
-        lea rdi, [ktcc_L_str_867]
+        lea rdi, [ktcc_L_str_868]
         mov rsi, rax
         call xp_builtin
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
         xor edi, edi
-        lea rdx, [ktcc_L_str_869]
+        lea rdx, [ktcc_L_str_870]
         mov rcx, r13
         mov r8, r14
         call xp_img_signature
-        lea rdi, [ktcc_L_str_868]
+        lea rdi, [ktcc_L_str_869]
         mov rsi, rax
         call xp_builtin
         xor edi, edi
         mov rsi, r13
-        lea rdx, [ktcc_L_str_871]
+        lea rdx, [ktcc_L_str_872]
         mov rcx, r13
         mov r8, r14
         call xp_img_signature
-        lea rdi, [ktcc_L_str_870]
+        lea rdi, [ktcc_L_str_871]
         mov rsi, rax
         call xp_builtin
         xor edi, edi
         mov rsi, r13
-        lea rdx, [ktcc_L_str_873]
+        lea rdx, [ktcc_L_str_874]
         mov rcx, r13
         mov r8, r14
         call xp_img_signature
-        lea rdi, [ktcc_L_str_872]
+        lea rdi, [ktcc_L_str_873]
         mov rsi, rax
         call xp_builtin
         mov rax, qword[xp]
         mov ecx, dword[rax + 36]
-        lea r15, [ktcc_L_str_486]
-        lea r13, [ktcc_L_str_479]
+        lea r15, [ktcc_L_str_487]
+        lea r13, [ktcc_L_str_480]
         lea r12, [ktcc_L_str_51]
 ktcc_LBB314_50:
         or ecx, 64
@@ -38702,7 +38708,7 @@ ktcc_LBB314_56:
         mov rdi, rbx
         mov rsi, r15
         call xp_typename
-        lea rdi, [ktcc_L_str_894]
+        lea rdi, [ktcc_L_str_895]
         mov rsi, rbx
         xor eax, eax
         call xp_fmt
@@ -38717,16 +38723,16 @@ ktcc_LBB314_56:
 ktcc_LBB314_57:
         mov rax, qword[xp]
         mov rsi, qword[rax + 288]
-        lea rdi, [ktcc_L_str_895]
+        lea rdi, [ktcc_L_str_896]
         call xp_typename
         xor r15d, r15d
-        lea r12, [ktcc_L_str_479]
+        lea r12, [ktcc_L_str_480]
 ktcc_LBB314_58:
         cmp r15, 24
         je ktcc_LBB314_59
         lea rax, [xp_tinygl_symbols.arrays]
         mov rbx, qword[r15 + rax]
-        lea rdi, [ktcc_L_str_481]
+        lea rdi, [ktcc_L_str_482]
         mov rsi, rbx
         xor eax, eax
         call xp_fmt
@@ -38771,7 +38777,7 @@ ktcc_LBB314_59:
         movups dqword[rsp + 32], xmm2
         movups dqword[rsp + 16], xmm1
         movups dqword[rsp], xmm0
-        lea rdi, [ktcc_L_str_899]
+        lea rdi, [ktcc_L_str_900]
         push 2
         pop r15
         mov esi, r15d
@@ -38795,7 +38801,7 @@ ktcc_LBB314_59:
         movups dqword[rsp + 32], xmm2
         movups dqword[rsp + 16], xmm1
         movups dqword[rsp], xmm0
-        lea rdi, [ktcc_L_str_900]
+        lea rdi, [ktcc_L_str_901]
         mov esi, r15d
         call xp_define
         push 8
@@ -38809,7 +38815,7 @@ ktcc_LBB314_60:
         mov rax, qword[rax + 224]
         mov r15d, dword[r12 + rcx]
         mov qword[rbp - 1104], rax
-        lea rdi, [ktcc_L_str_479]
+        lea rdi, [ktcc_L_str_480]
         mov rsi, r15
         xor eax, eax
         call xp_fmt
@@ -38912,8 +38918,8 @@ ktcc_LBB314_70:
 ktcc_LBB314_71:
         mov rcx, qword[xp]
         mov eax, dword[rcx + 36]
-        lea r15, [ktcc_L_str_486]
-        lea r13, [ktcc_L_str_479]
+        lea r15, [ktcc_L_str_487]
+        lea r13, [ktcc_L_str_480]
         lea r12, [ktcc_L_str_51]
 ktcc_LBB314_72:
         or eax, 128
@@ -38947,11 +38953,11 @@ ktcc_LBB314_78:
         mov rsi, rax
 ktcc_LBB314_80:
         mov qword[rbp - 1104], rsi
-        lea rdi, [ktcc_L_str_1514]
+        lea rdi, [ktcc_L_str_1515]
         xor eax, eax
         call xp_fmt
         mov qword[rbp - 1096], rax
-        lea rax, [ktcc_L_str_1513]
+        lea rax, [ktcc_L_str_1514]
         mov qword[rbp - 1088], rax
         xor ebx, ebx
         push -1
@@ -38964,7 +38970,7 @@ ktcc_LBB314_81:
         test r12d, r12d
         jns ktcc_LBB314_83
         mov rsi, qword[rbp + 8*rbx - 1104]
-        lea rdi, [ktcc_L_str_1515]
+        lea rdi, [ktcc_L_str_1516]
         mov rdx, r15
         xor eax, eax
         call xp_fmt
@@ -38998,13 +39004,13 @@ ktcc_LBB314_83:
         call xp_source
         mov edi, r12d
         call close
-        lea rdi, [ktcc_L_str_1517]
+        lea rdi, [ktcc_L_str_1518]
         call xp_need
         mov rdi, qword[r14]
         call xp_need
-        lea rdi, [ktcc_L_str_185]
+        lea rdi, [ktcc_L_str_186]
         call xp_need
-        lea rdi, [ktcc_L_str_1518]
+        lea rdi, [ktcc_L_str_1519]
         call xp_need
         call xp_uses
         mov rax, qword[xp]
@@ -39016,15 +39022,15 @@ ktcc_LBB314_83:
         and dword[rax + 32], 0
         mov rax, qword[rax + 192]
         mov qword[r14 + 8], rax
-        lea rdi, [ktcc_L_str_1519]
+        lea rdi, [ktcc_L_str_1520]
         call xp_need
         call xp_uses
         call xp_declarations
-        lea rdi, [ktcc_L_str_366]
+        lea rdi, [ktcc_L_str_367]
         call xp_take
         test eax, eax
         jne ktcc_LBB314_88
-        lea rdi, [ktcc_L_str_1520]
+        lea rdi, [ktcc_L_str_1521]
         call xp_take
         test eax, eax
         je ktcc_LBB314_89
@@ -39037,7 +39043,7 @@ ktcc_LBB314_88:
         movups dqword[rcx + 32], xmm0
         mov rcx, qword[rax + 216]
         mov qword[rax + 208], rcx
-        lea rdi, [ktcc_L_str_367]
+        lea rdi, [ktcc_L_str_368]
         call xp_block
         mov rax, qword[xp]
         and qword[rax + 208], 0
@@ -39047,11 +39053,11 @@ ktcc_LBB314_88:
         movaps xmm0, dqword[rbp - 80]
         movups dqword[rcx + 32], xmm0
 ktcc_LBB314_90:
-        lea rdi, [ktcc_L_str_291]
+        lea rdi, [ktcc_L_str_292]
         call xp_need
         mov rax, qword[xp]
         cmp dword[rax + 80], 0
-        lea r13, [ktcc_L_str_479]
+        lea r13, [ktcc_L_str_480]
         jne ktcc_LBB314_104
         mov dword[r14 + 24], 1
         mov rdi, qword[rax]
@@ -39092,7 +39098,7 @@ ktcc_LBB314_95:
         je ktcc_LBB314_96
 ktcc_LBB314_92:
         lea rbx, [r14 + 8]
-        lea r15, [ktcc_L_str_486]
+        lea r15, [ktcc_L_str_487]
 ktcc_LBB314_93:
         mov rbx, qword[rbx]
         cmp rbx, qword[r14 + 16]
@@ -39111,11 +39117,11 @@ ktcc_LBB314_93:
         add rbx, 80
         jmp ktcc_LBB314_93
 ktcc_LBB314_89:
-        lea rdi, [ktcc_L_str_367]
+        lea rdi, [ktcc_L_str_368]
         call xp_need
         jmp ktcc_LBB314_90
 ktcc_LBB314_12:
-        lea rdi, [ktcc_L_str_185]
+        lea rdi, [ktcc_L_str_186]
         add rsp, 1112
         pop rbx
         pop r12
@@ -39134,16 +39140,16 @@ ktcc_LBB314_97:
         pop rbp
         ret
 ktcc_LBB314_102:
-        lea rdi, [ktcc_L_str_1511]
+        lea rdi, [ktcc_L_str_1512]
         call xp_error
 ktcc_LBB314_84:
-        lea rdi, [ktcc_L_str_1516]
+        lea rdi, [ktcc_L_str_1517]
         jmp ktcc_LBB314_85
 ktcc_LBB314_104:
-        lea rdi, [ktcc_L_str_1521]
+        lea rdi, [ktcc_L_str_1522]
         call xp_error
 ktcc_LBB314_96:
-        lea rdi, [ktcc_L_str_1512]
+        lea rdi, [ktcc_L_str_1513]
 ktcc_LBB314_85:
         mov rsi, r15
         xor eax, eax
@@ -39159,14 +39165,14 @@ xp_declarations:
         push r12
         push rbx
         sub rsp, 120
-        lea r12, [ktcc_L_str_366]
-        lea r13, [ktcc_L_str_1520]
+        lea r12, [ktcc_L_str_367]
+        lea r13, [ktcc_L_str_1521]
 ktcc_LBB315_1:
         mov rdi, r12
         call xp_is
         test eax, eax
         jne ktcc_LBB315_52
-        lea rdi, [ktcc_L_str_1519]
+        lea rdi, [ktcc_L_str_1520]
         call xp_is
         test eax, eax
         jne ktcc_LBB315_52
@@ -39174,17 +39180,17 @@ ktcc_LBB315_1:
         call xp_is
         test eax, eax
         jne ktcc_LBB315_52
-        lea rdi, [ktcc_L_str_367]
+        lea rdi, [ktcc_L_str_368]
         call xp_is
         test eax, eax
         jne ktcc_LBB315_52
-        lea rdi, [ktcc_L_str_209]
+        lea rdi, [ktcc_L_str_210]
         call xp_take
         push 1
         pop rdi
         test eax, eax
         jne ktcc_LBB315_6
-        lea rdi, [ktcc_L_str_1523]
+        lea rdi, [ktcc_L_str_1524]
         call xp_take
         xor edi, edi
         test eax, eax
@@ -39193,7 +39199,7 @@ ktcc_LBB315_6:
         call xp_routine
         jmp ktcc_LBB315_1
 ktcc_LBB315_8:
-        lea rdi, [ktcc_L_str_1524]
+        lea rdi, [ktcc_L_str_1525]
         call xp_take
         mov dword[rbp - 100], eax
         test eax, eax
@@ -39202,7 +39208,7 @@ ktcc_LBB315_11:
         mov dword[rbp - 44], 0
         jmp ktcc_LBB315_12
 ktcc_LBB315_9:
-        lea rdi, [ktcc_L_str_263]
+        lea rdi, [ktcc_L_str_264]
         call xp_take
         mov cl, 1
         mov dword[rbp - 44], ecx
@@ -39214,7 +39220,7 @@ ktcc_LBB315_12:
         xor edi, edi
         call xp_group
         mov rbx, rax
-        lea rdi, [ktcc_L_str_138]
+        lea rdi, [ktcc_L_str_139]
         call xp_take
         test eax, eax
         je ktcc_LBB315_14
@@ -39236,7 +39242,7 @@ ktcc_LBB315_17:
         add r12, rax
         mov rax, qword[rbx + 16]
         mov rsi, qword[rax + 8]
-        lea rdi, [ktcc_L_str_1526]
+        lea rdi, [ktcc_L_str_1527]
         mov rdx, r15
         mov rcx, r14
         xor eax, eax
@@ -39250,7 +39256,7 @@ ktcc_LBB315_32:
         mov r13, rax
         cmp byte[rbp - 44], 0
         je ktcc_LBB315_34
-        lea rdi, [ktcc_L_str_138]
+        lea rdi, [ktcc_L_str_139]
         call xp_need
         call xp_read_type
         mov rdi, r13
@@ -39261,13 +39267,13 @@ ktcc_LBB315_14:
         xor r15d, r15d
         jmp ktcc_LBB315_19
 ktcc_LBB315_34:
-        lea rdi, [ktcc_L_str_1534]
+        lea rdi, [ktcc_L_str_1535]
         call xp_take
         test eax, eax
         je ktcc_LBB315_36
         call xp_read_type
         mov r14, rax
-        lea rdi, [ktcc_L_str_138]
+        lea rdi, [ktcc_L_str_139]
         call xp_need
         call xp_unique
         and qword[rbp - 112], 0
@@ -39279,7 +39285,7 @@ ktcc_LBB315_34:
         mov rdi, r14
         lea rsi, [rbp - 112]
         call xp_literal
-        lea rdi, [ktcc_L_str_1526]
+        lea rdi, [ktcc_L_str_1527]
         mov rsi, rbx
         mov rdx, r15
         mov rcx, rax
@@ -39341,7 +39347,7 @@ ktcc_LBB315_20:
         cmp r13, qword[r12 + 280]
         lea rsi, [ktcc_L_str_9]
         mov r8, rsi
-        lea rcx, [ktcc_L_str_1532]
+        lea rcx, [ktcc_L_str_1533]
         cmove r8, rcx
         mov r12, rax
         jmp ktcc_LBB315_28
@@ -39361,7 +39367,7 @@ ktcc_LBB315_21:
 ktcc_LBB315_25:
         add r12, 144
         mov rsi, qword[r13 + 8]
-        lea rdi, [ktcc_L_str_1527]
+        lea rdi, [ktcc_L_str_1528]
         mov rdx, r14
         xor eax, eax
         call xp_fmt
@@ -39372,7 +39378,7 @@ ktcc_LBB315_25:
         mov eax, 160
         add r12, rax
         mov rdx, qword[r13 + 8]
-        lea rdi, [ktcc_L_str_1528]
+        lea rdi, [ktcc_L_str_1529]
         mov rsi, r14
         mov rcx, r14
         mov r8, rdx
@@ -39381,7 +39387,7 @@ ktcc_LBB315_25:
         mov rdi, r12
         mov rsi, rax
         call xp_put
-        lea rdi, [ktcc_L_str_1529]
+        lea rdi, [ktcc_L_str_1530]
         mov rsi, r14
         xor eax, eax
         call xp_fmt
@@ -39390,11 +39396,11 @@ ktcc_LBB315_25:
         jmp ktcc_LBB315_29
 ktcc_LBB315_26:
         add r12, 144
-        lea rsi, [ktcc_L_str_1531]
+        lea rsi, [ktcc_L_str_1532]
         lea r8, [ktcc_L_str_9]
 ktcc_LBB315_28:
         mov rdx, qword[r13 + 8]
-        lea rdi, [ktcc_L_str_1530]
+        lea rdi, [ktcc_L_str_1531]
         mov rcx, r14
         xor eax, eax
         call xp_fmt
@@ -39420,7 +39426,7 @@ ktcc_LBB315_29:
         add r12, 176
         test rax, rax
         cmovne r12, rcx
-        lea rdi, [ktcc_L_str_1533]
+        lea rdi, [ktcc_L_str_1534]
         mov rsi, r14
         mov rdx, r15
         xor eax, eax
@@ -39434,19 +39440,19 @@ ktcc_LBB315_19:
         test rbx, rbx
         jne ktcc_LBB315_20
 ktcc_LBB315_37:
-        lea rdi, [ktcc_L_str_185]
+        lea rdi, [ktcc_L_str_186]
         call xp_need
-        lea rdi, [ktcc_L_str_1519]
+        lea rdi, [ktcc_L_str_1520]
         call xp_is
         test eax, eax
-        lea r12, [ktcc_L_str_366]
-        lea r13, [ktcc_L_str_1520]
+        lea r12, [ktcc_L_str_367]
+        lea r13, [ktcc_L_str_1521]
         jne ktcc_LBB315_47
         mov rdi, r13
         call xp_is
         test eax, eax
         jne ktcc_LBB315_47
-        lea rdi, [ktcc_L_str_367]
+        lea rdi, [ktcc_L_str_368]
         call xp_is
         test eax, eax
         jne ktcc_LBB315_47
@@ -39454,23 +39460,23 @@ ktcc_LBB315_37:
         call xp_is
         test eax, eax
         jne ktcc_LBB315_47
-        lea rdi, [ktcc_L_str_1524]
-        call xp_is
-        test eax, eax
-        jne ktcc_LBB315_47
-        lea rdi, [ktcc_L_str_263]
-        call xp_is
-        test eax, eax
-        jne ktcc_LBB315_47
         lea rdi, [ktcc_L_str_1525]
         call xp_is
         test eax, eax
         jne ktcc_LBB315_47
-        lea rdi, [ktcc_L_str_1523]
+        lea rdi, [ktcc_L_str_264]
         call xp_is
         test eax, eax
         jne ktcc_LBB315_47
-        lea rdi, [ktcc_L_str_209]
+        lea rdi, [ktcc_L_str_1526]
+        call xp_is
+        test eax, eax
+        jne ktcc_LBB315_47
+        lea rdi, [ktcc_L_str_1524]
+        call xp_is
+        test eax, eax
+        jne ktcc_LBB315_47
+        lea rdi, [ktcc_L_str_210]
         call xp_is
         test eax, eax
         jne ktcc_LBB315_47
@@ -39479,7 +39485,7 @@ ktcc_LBB315_37:
         je ktcc_LBB315_12
         jmp ktcc_LBB315_47
 ktcc_LBB315_36:
-        lea rdi, [ktcc_L_str_138]
+        lea rdi, [ktcc_L_str_139]
         call xp_need
         lea rdi, [rbp - 96]
         push 1
@@ -39516,7 +39522,7 @@ ktcc_LBB315_48:
         mov qword[r14 + 312], r15
         jmp ktcc_LBB315_48
 ktcc_LBB315_10:
-        lea rdi, [ktcc_L_str_1525]
+        lea rdi, [ktcc_L_str_1526]
         call xp_need
         jmp ktcc_LBB315_11
 ktcc_LBB315_52:
@@ -39529,7 +39535,7 @@ ktcc_LBB315_52:
         pop rbp
         ret
 ktcc_LBB315_53:
-        lea rdi, [ktcc_L_str_1744]
+        lea rdi, [ktcc_L_str_1745]
         mov rsi, rbx
         xor eax, eax
         call xp_fmt
@@ -39541,7 +39547,7 @@ xp_block:
         push r14
         push rbx
         mov rbx, rdi
-        lea r14, [ktcc_L_str_185]
+        lea r14, [ktcc_L_str_186]
 ktcc_LBB316_1:
         mov rdi, rbx
         call xp_is
@@ -39559,7 +39565,7 @@ ktcc_LBB316_1:
         call xp_is
         test eax, eax
         jne ktcc_LBB316_1
-        lea rdi, [ktcc_L_str_1746]
+        lea rdi, [ktcc_L_str_1747]
         call xp_error
 ktcc_LBB316_6:
         pop rbx
@@ -39567,7 +39573,7 @@ ktcc_LBB316_6:
         pop rbp
         jmp xp_next
 ktcc_LBB316_7:
-        lea rdi, [ktcc_L_str_1745]
+        lea rdi, [ktcc_L_str_1746]
         call xp_error
 xp_error:
         push rbp
@@ -39580,7 +39586,7 @@ xp_error:
         test rax, rax
         lea r8, [ktcc_L_str_9]
         cmovne r8, rax
-        lea rdi, [ktcc_L_str_1843]
+        lea rdi, [ktcc_L_str_1844]
         xor eax, eax
         call tcc_error
 xp_fmt:
@@ -39654,7 +39660,7 @@ ktcc_LBB318_4:
         pop rbp
         ret
 ktcc_LBB318_5:
-        lea rdi, [ktcc_L_str_1844]
+        lea rdi, [ktcc_L_str_1845]
         call xp_error
 xp_put:
         push rbp
@@ -39701,7 +39707,7 @@ ktcc_LBB319_3:
         pop rbp
         ret
 ktcc_LBB319_4:
-        lea rdi, [ktcc_L_str_1845]
+        lea rdi, [ktcc_L_str_1846]
         call xp_error
 xp_next:
         push rbp
@@ -39829,7 +39835,7 @@ ktcc_LBB320_45:
         inc rcx
         jmp ktcc_LBB320_42
 ktcc_LBB320_8:
-        lea rcx, [ktcc_L_str_382]
+        lea rcx, [ktcc_L_str_383]
         mov qword[rax + 64], rcx
         and dword[rax + 80], 0
         mov qword[rax + 56], rbx
@@ -39925,11 +39931,11 @@ ktcc_LBB320_69:
         xorps xmm0, xmm0
         lea r14, [rbp - 64]
         movaps dqword[r14], xmm0
-        lea rsi, [ktcc_L_str_387]
+        lea rsi, [ktcc_L_str_388]
         mov rdi, r14
         call xp_put
         mov r13b, byte[rbx]
-        lea r15, [ktcc_L_str_392]
+        lea r15, [ktcc_L_str_393]
         xor r12d, r12d
 ktcc_LBB320_70:
         inc rbx
@@ -39998,7 +40004,7 @@ ktcc_LBB320_87:
         mov r13d, eax
         cmp ecx, 39
         je ktcc_LBB320_70
-        lea rsi, [ktcc_L_str_387]
+        lea rsi, [ktcc_L_str_388]
         lea r14, [rbp - 64]
         mov rdi, r14
         call xp_put
@@ -40080,7 +40086,7 @@ ktcc_LBB320_65:
         inc rbx
         test rsi, rsi
         je ktcc_LBB320_65
-        lea rdi, [ktcc_L_str_386]
+        lea rdi, [ktcc_L_str_387]
         call xp_error
 ktcc_LBB320_66:
         mov qword[rcx + 136], rdx
@@ -40115,31 +40121,31 @@ ktcc_LBB320_102:
         pop rbp
         ret
 ktcc_LBB320_82:
-        lea rdi, [ktcc_L_str_390]
-        call xp_error
-ktcc_LBB320_106:
-        lea rdi, [ktcc_L_str_388]
-        call xp_error
-ktcc_LBB320_108:
         lea rdi, [ktcc_L_str_391]
         call xp_error
-ktcc_LBB320_25:
-        lea rdi, [ktcc_L_str_381]
-        call xp_error
-ktcc_LBB320_107:
+ktcc_LBB320_106:
         lea rdi, [ktcc_L_str_389]
         call xp_error
+ktcc_LBB320_108:
+        lea rdi, [ktcc_L_str_392]
+        call xp_error
+ktcc_LBB320_25:
+        lea rdi, [ktcc_L_str_382]
+        call xp_error
+ktcc_LBB320_107:
+        lea rdi, [ktcc_L_str_390]
+        call xp_error
 ktcc_LBB320_103:
-        lea rdi, [ktcc_L_str_383]
+        lea rdi, [ktcc_L_str_384]
         call xp_error
 ktcc_LBB320_47:
-        lea rdi, [ktcc_L_str_384]
+        lea rdi, [ktcc_L_str_385]
         call xp_error
 ktcc_LBB320_105:
         lea rdi, [ktcc_L_str_67]
         call xp_error
 ktcc_LBB320_104:
-        lea rdi, [ktcc_L_str_385]
+        lea rdi, [ktcc_L_str_386]
         call xp_error
 xp_span:
         push rbp
@@ -40247,7 +40253,7 @@ ktcc_LBB324_3:
         pop rbp
         ret
 ktcc_LBB324_4:
-        lea rdi, [ktcc_L_str_478]
+        lea rdi, [ktcc_L_str_479]
         mov rsi, rbx
         xor eax, eax
         call xp_fmt
@@ -40261,7 +40267,7 @@ xp_constant:
         mov rbx, rdx
         mov r14, rdi
         mov qword[rdi], rsi
-        lea rdi, [ktcc_L_str_479]
+        lea rdi, [ktcc_L_str_480]
         mov rsi, rdx
         xor eax, eax
         call xp_fmt
@@ -40296,7 +40302,7 @@ ktcc_LBB326_2:
         jne ktcc_LBB326_5
 ktcc_LBB326_4:
         mov rsi, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_480]
+        lea rdi, [ktcc_L_str_481]
         xor eax, eax
         call xp_fmt
         push 11
@@ -40361,7 +40367,7 @@ xp_api_record:
         mov r14, rdx
         mov r12, rsi
         mov r13, rdi
-        lea rdi, [ktcc_L_str_481]
+        lea rdi, [ktcc_L_str_482]
         xor r15d, r15d
         mov rsi, r13
         xor eax, eax
@@ -40452,7 +40458,7 @@ xp_api_type:
         mov qword[rax + 16], r15
         push 48
         pop r15
-        lea r12, [ktcc_L_str_321]
+        lea r12, [ktcc_L_str_322]
 ktcc_LBB331_1:
         cmp byte[rbx], 0
         je ktcc_LBB331_35
@@ -40570,7 +40576,7 @@ ktcc_LBB331_35:
         pop rbp
         ret
 ktcc_LBB331_36:
-        lea rdi, [ktcc_L_str_482]
+        lea rdi, [ktcc_L_str_483]
         call xp_error
 xp_builtin:
         push rbp
@@ -40580,7 +40586,7 @@ xp_builtin:
         sub rsp, 96
         mov rbx, rsi
         mov r14, rdi
-        lea rdi, [ktcc_L_str_481]
+        lea rdi, [ktcc_L_str_482]
         mov rsi, r14
         xor eax, eax
         call xp_fmt
@@ -40648,28 +40654,28 @@ xp_dialog_symbols:
         test edi, edi
         setne cl
         mov qword[rbp - 72], rcx
-        lea rcx, [ktcc_L_str_721]
-        lea rdi, [ktcc_L_str_720]
+        lea rcx, [ktcc_L_str_722]
+        lea rdi, [ktcc_L_str_721]
         cmove rdi, rcx
-        lea rsi, [ktcc_L_str_722]
-        lea rcx, [ktcc_L_str_725]
-        lea r13, [ktcc_L_str_724]
+        lea rsi, [ktcc_L_str_723]
+        lea rcx, [ktcc_L_str_726]
+        lea r13, [ktcc_L_str_725]
         cmove r13, rcx
-        lea rcx, [ktcc_L_str_733]
-        lea r12, [ktcc_L_str_732]
+        lea rcx, [ktcc_L_str_734]
+        lea r12, [ktcc_L_str_733]
         cmove r12, rcx
-        lea rcx, [ktcc_L_str_736]
-        lea rdx, [ktcc_L_str_735]
+        lea rcx, [ktcc_L_str_737]
+        lea rdx, [ktcc_L_str_736]
         cmove rdx, rcx
         mov qword[rbp - 64], rdx
-        lea rdx, [ktcc_L_str_723]
+        lea rdx, [ktcc_L_str_724]
         push 6
         pop rbx
         cmove rbx, rax
         xor ecx, ecx
         call xp_api_record
         mov r15, rax
-        lea r14, [ktcc_L_str_401]
+        lea r14, [ktcc_L_str_402]
         mov rdi, rax
         call xp_pointer
         mov rdi, r13
@@ -40678,30 +40684,30 @@ xp_dialog_symbols:
         mov rdi, r14
         call xp_find
         mov r14, qword[rax + 8]
-        lea rdi, [ktcc_L_str_403]
+        lea rdi, [ktcc_L_str_404]
         call xp_find
         mov r13, qword[rax + 8]
-        lea rsi, [ktcc_L_str_726]
-        mov rdi, r15
-        mov rdx, r14
-        call xp_member
-        mov rdi, r15
         lea rsi, [ktcc_L_str_727]
+        mov rdi, r15
         mov rdx, r14
         call xp_member
         mov rdi, r15
         lea rsi, [ktcc_L_str_728]
-        mov rdx, r13
+        mov rdx, r14
         call xp_member
         mov rdi, r15
         lea rsi, [ktcc_L_str_729]
         mov rdx, r13
         call xp_member
+        mov rdi, r15
+        lea rsi, [ktcc_L_str_730]
+        mov rdx, r13
+        call xp_member
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
-        lea rdi, [ktcc_L_str_730]
+        lea rdi, [ktcc_L_str_731]
         lea r14, [ktcc_L_str_9]
-        lea r13, [ktcc_L_str_578]
+        lea r13, [ktcc_L_str_579]
         mov rdx, r14
         call xp_api_type
         mov rdi, r15
@@ -40709,13 +40715,13 @@ xp_dialog_symbols:
         mov rdx, rax
         call xp_member
         mov rdi, r15
-        lea rsi, [ktcc_L_str_731]
+        lea rsi, [ktcc_L_str_732]
         mov rdx, r12
         mov rcx, r14
         call xp_dialog_method
         mov qword[rbp - 56], r15
         mov rdi, r15
-        lea rsi, [ktcc_L_str_734]
+        lea rsi, [ktcc_L_str_735]
         mov rdx, qword[rbp - 64]
         mov rcx, r14
         call xp_dialog_method
@@ -40748,7 +40754,7 @@ ktcc_LBB335_7:
         mov rcx, qword[rcx + 224]
         movsxd r13, eax
         mov qword[rbp - 120], rcx
-        lea rdi, [ktcc_L_str_479]
+        lea rdi, [ktcc_L_str_480]
         mov rsi, r13
         xor eax, eax
         call xp_fmt
@@ -40774,8 +40780,8 @@ ktcc_LBB335_7:
 ktcc_LBB335_2:
         mov ebx, dword[rbp - 44]
         test ebx, ebx
-        lea rax, [ktcc_L_str_749]
-        lea rdi, [ktcc_L_str_748]
+        lea rax, [ktcc_L_str_750]
+        lea rdi, [ktcc_L_str_749]
         cmove rdi, rax
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
@@ -40785,13 +40791,13 @@ ktcc_LBB335_2:
         test ebx, ebx
         je ktcc_LBB335_8
         mov rdx, qword[rax + 224]
-        lea rsi, [ktcc_L_str_750]
+        lea rsi, [ktcc_L_str_751]
         mov rbx, qword[rbp - 56]
         mov rdi, rbx
         call xp_member
         mov rax, qword[xp]
         mov rdx, qword[rax + 224]
-        lea rsi, [ktcc_L_str_751]
+        lea rsi, [ktcc_L_str_752]
         mov rdi, rbx
         add rsp, 136
         pop rbx
@@ -40803,13 +40809,8 @@ ktcc_LBB335_2:
         jmp xp_member
 ktcc_LBB335_8:
         mov rdx, qword[rax + 296]
-        lea rsi, [ktcc_L_str_752]
-        mov rbx, qword[rbp - 56]
-        mov rdi, rbx
-        call xp_member
-        mov rax, qword[xp]
-        mov rdx, qword[rax + 296]
         lea rsi, [ktcc_L_str_753]
+        mov rbx, qword[rbp - 56]
         mov rdi, rbx
         call xp_member
         mov rax, qword[xp]
@@ -40822,9 +40823,14 @@ ktcc_LBB335_8:
         lea rsi, [ktcc_L_str_755]
         mov rdi, rbx
         call xp_member
+        mov rax, qword[xp]
+        mov rdx, qword[rax + 296]
         lea rsi, [ktcc_L_str_756]
-        lea rdx, [ktcc_L_str_757]
-        lea rcx, [ktcc_L_str_447]
+        mov rdi, rbx
+        call xp_member
+        lea rsi, [ktcc_L_str_757]
+        lea rdx, [ktcc_L_str_758]
+        lea rcx, [ktcc_L_str_448]
         mov rdi, rbx
         add rsp, 136
         pop rbx
@@ -40884,7 +40890,7 @@ xp_method_key:
         mov rbp, rsp
         mov rdx, rsi
         mov rsi, qword[rdi + 8]
-        lea rdi, [ktcc_L_str_758]
+        lea rdi, [ktcc_L_str_759]
         xor eax, eax
         pop rbp
         jmp xp_fmt
@@ -40949,7 +40955,7 @@ ktcc_LBB338_10:
         pop rbp
         ret
 ktcc_LBB338_7:
-        lea rdi, [ktcc_L_str_874]
+        lea rdi, [ktcc_L_str_875]
         call xp_error
 xp_enter:
         mov rax, qword[xp]
@@ -40962,7 +40968,7 @@ xp_enter:
 ktcc_LBB339_2:
         push rbp
         mov rbp, rsp
-        lea rdi, [ktcc_L_str_1522]
+        lea rdi, [ktcc_L_str_1523]
         call xp_error
 xp_routine:
         push rbp
@@ -40985,7 +40991,7 @@ xp_routine:
         call xp_id
         mov r15, rax
         mov qword[r13], rax
-        lea rdi, [ktcc_L_str_1535]
+        lea rdi, [ktcc_L_str_1536]
         call xp_take
         test eax, eax
         je ktcc_LBB340_1
@@ -40993,7 +40999,7 @@ xp_routine:
         jne ktcc_LBB340_50
         call xp_id
         mov qword[rbp - 120], rax
-        lea rdi, [ktcc_L_str_1534]
+        lea rdi, [ktcc_L_str_1535]
         call xp_need
         call xp_read_type
         mov r12, rax
@@ -41024,7 +41030,7 @@ ktcc_LBB340_6:
         mov qword[rbp - 96], rax
         test r14d, r14d
         je ktcc_LBB340_8
-        lea rdi, [ktcc_L_str_1534]
+        lea rdi, [ktcc_L_str_1535]
         call xp_need
         call xp_read_type
         jmp ktcc_LBB340_9
@@ -41039,14 +41045,14 @@ ktcc_LBB340_9:
         mov rax, qword[r13 + 24]
         mov rax, qword[rax + 16]
         mov qword[rbp - 128], rax
-        lea rdi, [ktcc_L_str_1538]
+        lea rdi, [ktcc_L_str_1539]
         call xp_take
         test eax, eax
         jne ktcc_LBB340_11
-        lea rdi, [ktcc_L_str_1539]
+        lea rdi, [ktcc_L_str_1540]
         call xp_take
 ktcc_LBB340_11:
-        lea rdi, [ktcc_L_str_185]
+        lea rdi, [ktcc_L_str_186]
         call xp_need
         mov r14, r13
         mov rdi, qword[r13]
@@ -41056,11 +41062,11 @@ ktcc_LBB340_11:
         mov r13b, 1
         cmp dword[rax + 32], 0
         jne ktcc_LBB340_15
-        lea rdi, [ktcc_L_str_1540]
+        lea rdi, [ktcc_L_str_1541]
         call xp_take
         test eax, eax
         je ktcc_LBB340_13
-        lea rdi, [ktcc_L_str_185]
+        lea rdi, [ktcc_L_str_186]
         call xp_need
         jmp ktcc_LBB340_15
 ktcc_LBB340_13:
@@ -41122,33 +41128,33 @@ ktcc_LBB340_24:
         mov rax, qword[rbx + 24]
         cmp qword[rax + 40], 0
         je ktcc_LBB340_26
-        lea rdi, [ktcc_L_str_1542]
+        lea rdi, [ktcc_L_str_1543]
         mov rsi, rcx
         xor eax, eax
         call xp_fmt
         mov rcx, rax
         jmp ktcc_LBB340_28
 ktcc_LBB340_26:
-        lea rcx, [ktcc_L_str_1543]
+        lea rcx, [ktcc_L_str_1544]
 ktcc_LBB340_28:
         test r12, r12
         je ktcc_LBB340_32
         mov rax, qword[rbx + 24]
         cmp qword[rax + 40], 0
         je ktcc_LBB340_30
-        lea rdi, [ktcc_L_str_1544]
+        lea rdi, [ktcc_L_str_1545]
         mov rsi, rcx
         xor eax, eax
         call xp_fmt
         mov rcx, rax
         jmp ktcc_LBB340_32
 ktcc_LBB340_30:
-        lea rcx, [ktcc_L_str_1545]
+        lea rcx, [ktcc_L_str_1546]
 ktcc_LBB340_32:
         mov rax, qword[rbp - 128]
         mov rsi, qword[rax + 8]
         mov rdx, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_1546]
+        lea rdi, [ktcc_L_str_1547]
         xor eax, eax
         call xp_fmt
         mov qword[rbx + 16], rax
@@ -41159,7 +41165,7 @@ ktcc_LBB340_32:
         test r12, r12
         je ktcc_LBB340_34
         mov rsi, qword[r12 + 8]
-        lea rdi, [ktcc_L_str_1547]
+        lea rdi, [ktcc_L_str_1548]
         xor eax, eax
         call xp_fmt
         mov qword[rbp - 88], r12
@@ -41181,10 +41187,10 @@ ktcc_LBB340_32:
 ktcc_LBB340_34:
         mov qword[rbp - 96], rbx
         mov r13, qword[rbx + 24]
-        lea r15, [ktcc_L_str_1548]
+        lea r15, [ktcc_L_str_1549]
         push 1
         pop rbx
-        lea r12, [ktcc_L_str_1529]
+        lea r12, [ktcc_L_str_1530]
 ktcc_LBB340_35:
         mov r13, qword[r13 + 40]
         test r13, r13
@@ -41232,7 +41238,7 @@ ktcc_LBB340_36:
         je ktcc_LBB340_38
         mov rbx, qword[rbp - 128]
         mov qword[rbp - 88], rbx
-        lea rax, [ktcc_L_str_1549]
+        lea rax, [ktcc_L_str_1550]
         mov qword[rbp - 80], rax
         xorps xmm0, xmm0
         movups dqword[rbp - 64], xmm0
@@ -41244,12 +41250,12 @@ ktcc_LBB340_36:
         movups dqword[rsp + 32], xmm2
         movups dqword[rsp + 16], xmm1
         movups dqword[rsp], xmm0
-        lea rdi, [ktcc_L_str_1550]
+        lea rdi, [ktcc_L_str_1551]
         push 1
         pop rsi
         call xp_define
         mov rsi, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_1551]
+        lea rdi, [ktcc_L_str_1552]
         xor eax, eax
         call xp_fmt
         mov rdi, rax
@@ -41263,15 +41269,15 @@ ktcc_LBB340_38:
         je ktcc_LBB340_40
         call xp_emit
 ktcc_LBB340_40:
-        lea rdi, [ktcc_L_str_366]
-        call xp_need
         lea rdi, [ktcc_L_str_367]
+        call xp_need
+        lea rdi, [ktcc_L_str_368]
         call xp_block
-        lea rdi, [ktcc_L_str_185]
+        lea rdi, [ktcc_L_str_186]
         call xp_need
         test r14d, r14d
         je ktcc_LBB340_42
-        lea rdi, [ktcc_L_str_1552]
+        lea rdi, [ktcc_L_str_1553]
         call xp_emit
 ktcc_LBB340_42:
         mov rax, qword[xp]
@@ -41302,13 +41308,13 @@ ktcc_LBB340_20:
         mov rax, qword[rbp - 104]
         jmp ktcc_LBB340_24
 ktcc_LBB340_50:
-        lea rdi, [ktcc_L_str_1536]
-        call xp_error
-ktcc_LBB340_51:
         lea rdi, [ktcc_L_str_1537]
         call xp_error
+ktcc_LBB340_51:
+        lea rdi, [ktcc_L_str_1538]
+        call xp_error
 ktcc_LBB340_52:
-        lea rdi, [ktcc_L_str_1541]
+        lea rdi, [ktcc_L_str_1542]
         call xp_error
 xp_group:
         push rbp
@@ -41322,13 +41328,13 @@ xp_group:
         mov ebx, edi
         test edi, edi
         je ktcc_LBB341_1
-        lea rdi, [ktcc_L_str_1524]
+        lea rdi, [ktcc_L_str_1525]
         call xp_take
         mov dl, 1
         mov cl, 1
         test eax, eax
         jne ktcc_LBB341_5
-        lea rdi, [ktcc_L_str_1525]
+        lea rdi, [ktcc_L_str_1526]
         call xp_take
         xor edx, edx
         jmp ktcc_LBB341_4
@@ -41355,7 +41361,7 @@ ktcc_LBB341_6:
         call xp_unique
         jmp ktcc_LBB341_9
 ktcc_LBB341_8:
-        lea rdi, [ktcc_L_str_1555]
+        lea rdi, [ktcc_L_str_1556]
         mov rsi, rax
         xor eax, eax
         call xp_fmt
@@ -41373,19 +41379,19 @@ ktcc_LBB341_9:
         je ktcc_LBB341_12
         mov rax, qword[xp]
         mov r14, qword[rax + 272]
-        lea rdi, [ktcc_L_str_1534]
+        lea rdi, [ktcc_L_str_1535]
         call xp_is
         test eax, eax
         je ktcc_LBB341_13
 ktcc_LBB341_12:
-        lea rdi, [ktcc_L_str_1534]
+        lea rdi, [ktcc_L_str_1535]
         call xp_need
         call xp_read_type
         mov r14, rax
 ktcc_LBB341_13:
         cmp byte[rbp - 52], 0
         jne ktcc_LBB341_17
-        lea rdi, [ktcc_L_str_138]
+        lea rdi, [ktcc_L_str_139]
         call xp_take
         test eax, eax
         je ktcc_LBB341_17
@@ -41439,10 +41445,10 @@ ktcc_LBB341_20:
         pop rbp
         ret
 ktcc_LBB341_22:
-        lea rdi, [ktcc_L_str_1557]
+        lea rdi, [ktcc_L_str_1558]
         call xp_error
 ktcc_LBB341_26:
-        lea rdi, [ktcc_L_str_1556]
+        lea rdi, [ktcc_L_str_1557]
         call xp_error
 xp_literal:
         push rbp
@@ -41457,14 +41463,14 @@ xp_literal:
         mov r12, rdi
         cmp dword[rdi], 13
         jne ktcc_LBB342_16
-        lea rdi, [ktcc_L_str_1558]
+        lea rdi, [ktcc_L_str_1559]
         call xp_take
         test eax, eax
         je ktcc_LBB342_16
         xorps xmm0, xmm0
         movaps dqword[rbp - 64], xmm0
         movaps dqword[rbp - 80], xmm0
-        lea rdi, [ktcc_L_str_1559]
+        lea rdi, [ktcc_L_str_1560]
         call xp_take
         xor edi, edi
         mov r11d, 0
@@ -41479,7 +41485,7 @@ xp_literal:
         lea rbx, [rbp - 136]
         push 1
         pop r14
-        lea r15, [ktcc_L_str_1560]
+        lea r15, [ktcc_L_str_1561]
         lea r12, [ktcc_L_str_51]
         lea r13, [rbp - 192]
 ktcc_LBB342_4:
@@ -41529,7 +41535,7 @@ ktcc_LBB342_12:
         call xp_take
         test eax, eax
         jne ktcc_LBB342_4
-        lea rdi, [ktcc_L_str_1559]
+        lea rdi, [ktcc_L_str_1560]
         call xp_need
         mov esi, dword[rbp - 80]
         mov edx, dword[rbp - 76]
@@ -41543,7 +41549,7 @@ ktcc_LBB342_14:
         mov dword[rsp + 16], edi
         mov dword[rsp + 8], r11d
         mov dword[rsp], r10d
-        lea rdi, [ktcc_L_str_1562]
+        lea rdi, [ktcc_L_str_1563]
         xor eax, eax
         call xp_fmt
         jmp ktcc_LBB342_15
@@ -41554,7 +41560,7 @@ ktcc_LBB342_16:
         cmp dword[rax + 80], 4
         jne ktcc_LBB342_19
         mov rsi, qword[rax + 64]
-        lea rdi, [ktcc_L_str_1563]
+        lea rdi, [ktcc_L_str_1564]
         xor eax, eax
         call xp_fmt
         mov rbx, rax
@@ -41592,7 +41598,7 @@ ktcc_LBB342_22:
         setb r13b
 ktcc_LBB342_27:
         mov qword[rbp - 144], rdx
-        lea rsi, [ktcc_L_str_1564]
+        lea rsi, [ktcc_L_str_1565]
         lea r15, [rbp - 80]
         mov rdi, r15
         call xp_put
@@ -41652,12 +41658,12 @@ ktcc_LBB342_40:
         inc rbx
         jmp ktcc_LBB342_28
 ktcc_LBB342_47:
-        lea rsi, [ktcc_L_str_1566]
+        lea rsi, [ktcc_L_str_1567]
         lea rbx, [rbp - 80]
         mov rdi, rbx
         call xp_put
         add r12, 40
-        lea r15, [ktcc_L_str_1534]
+        lea r15, [ktcc_L_str_1535]
         lea r13, [ktcc_L_str_51]
         mov r14, r12
 ktcc_LBB342_48:
@@ -41666,7 +41672,7 @@ ktcc_LBB342_48:
         je ktcc_LBB342_49
         cmp r14, qword[r12]
         je ktcc_LBB342_53
-        lea rdi, [ktcc_L_str_185]
+        lea rdi, [ktcc_L_str_186]
         call xp_need
         mov rdi, rbx
         mov rsi, r13
@@ -41685,7 +41691,7 @@ ktcc_LBB342_53:
         add r14, 40
         jmp ktcc_LBB342_48
 ktcc_LBB342_29:
-        lea rsi, [ktcc_L_str_1565]
+        lea rsi, [ktcc_L_str_1566]
         lea rdi, [rbp - 80]
         call xp_put
         test r13d, r13d
@@ -41703,11 +41709,11 @@ ktcc_LBB342_29:
         call memcmp
         test eax, eax
         jne ktcc_LBB342_32
-        lea r14, [ktcc_L_str_1568]
-        lea rdx, [ktcc_L_str_1497]
+        lea r14, [ktcc_L_str_1569]
+        lea rdx, [ktcc_L_str_1498]
         jmp ktcc_LBB342_45
 ktcc_LBB342_49:
-        lea rsi, [ktcc_L_str_1567]
+        lea rsi, [ktcc_L_str_1568]
         lea rdi, [rbp - 80]
         call xp_put
         jmp ktcc_LBB342_50
@@ -41739,8 +41745,8 @@ ktcc_LBB342_32:
         xor eax, eax
         jmp ktcc_LBB342_46
 ktcc_LBB342_44:
-        lea r14, [ktcc_L_str_1569]
-        lea rdx, [ktcc_L_str_569]
+        lea r14, [ktcc_L_str_1570]
+        lea rdx, [ktcc_L_str_570]
 ktcc_LBB342_45:
         mov rax, qword[xp]
         mov rsi, qword[rax + 272]
@@ -41772,7 +41778,7 @@ ktcc_LBB342_15:
         pop rbp
         ret
 ktcc_LBB342_54:
-        lea rdi, [ktcc_L_str_1561]
+        lea rdi, [ktcc_L_str_1562]
         call xp_error
 xp_unique:
         push rbp
@@ -41781,7 +41787,7 @@ xp_unique:
         mov esi, dword[rax + 104]
         inc esi
         mov dword[rax + 104], esi
-        lea rdi, [ktcc_L_str_1570]
+        lea rdi, [ktcc_L_str_1571]
         xor eax, eax
         pop rbp
         jmp xp_fmt
@@ -41809,7 +41815,7 @@ xp_cast:
         mov rsi, r15
         test eax, eax
         jne ktcc_LBB344_16
-        lea rdi, [ktcc_L_str_1571]
+        lea rdi, [ktcc_L_str_1572]
         call xp_error
 ktcc_LBB344_4:
         cmp r12d, 14
@@ -41855,7 +41861,7 @@ ktcc_LBB344_33:
         mov rax, qword[r14 + 16]
         cmp rax, qword[rbx + 16]
         je ktcc_LBB344_45
-        lea rdi, [ktcc_L_str_1577]
+        lea rdi, [ktcc_L_str_1578]
         call xp_error
 ktcc_LBB344_50:
         add rsp, 72
@@ -41880,7 +41886,7 @@ ktcc_LBB344_7:
         xorps xmm0, xmm0
         lea rax, [rbp - 64]
         movaps dqword[rax], xmm0
-        lea rdi, [ktcc_L_str_1584]
+        lea rdi, [ktcc_L_str_1585]
         mov rsi, r15
         mov rdx, r12
         xor eax, eax
@@ -41912,14 +41918,14 @@ ktcc_LBB344_8:
         call xp_link
         mov rdx, qword[r14 + 8]
         mov rcx, qword[r12 + 16]
-        lea rdi, [ktcc_L_str_1586]
+        lea rdi, [ktcc_L_str_1587]
         mov rsi, r15
         xor eax, eax
         call xp_fmt
         jmp ktcc_LBB344_8
 ktcc_LBB344_13:
         mov rsi, qword[rbp - 64]
-        lea rdi, [ktcc_L_str_1587]
+        lea rdi, [ktcc_L_str_1588]
         mov rdx, r15
 ktcc_LBB344_41:
         xor eax, eax
@@ -41953,7 +41959,7 @@ ktcc_LBB344_21:
         cmp dword[rbx], 7
         mov rsi, qword[r14 + 8]
         jne ktcc_LBB344_26
-        lea rdi, [ktcc_L_str_1573]
+        lea rdi, [ktcc_L_str_1574]
         jmp ktcc_LBB344_25
 ktcc_LBB344_36:
         mov rax, qword[rbx + 16]
@@ -41970,7 +41976,7 @@ ktcc_LBB344_36:
         test rdx, rdx
         je ktcc_LBB344_53
         mov rsi, qword[rsi + 8]
-        lea rdi, [ktcc_L_str_1580]
+        lea rdi, [ktcc_L_str_1581]
         jmp ktcc_LBB344_41
 ktcc_LBB344_43:
         cmp dword[rbx], 0
@@ -41993,7 +41999,7 @@ ktcc_LBB344_42:
         mov rdx, qword[rbx + 32]
         sub rdx, qword[rbx + 24]
         inc rdx
-        lea rdi, [ktcc_L_str_1581]
+        lea rdi, [ktcc_L_str_1582]
         jmp ktcc_LBB344_41
 ktcc_LBB344_27:
         movups xmm0, dqword[r14]
@@ -42003,11 +42009,11 @@ ktcc_LBB344_27:
         movups dqword[rsp + 16], xmm1
         movups dqword[rsp], xmm0
         call xp_as_string
-        lea rdi, [ktcc_L_str_1575]
+        lea rdi, [ktcc_L_str_1576]
         mov rsi, rax
         jmp ktcc_LBB344_25
 ktcc_LBB344_26:
-        lea rdi, [ktcc_L_str_1574]
+        lea rdi, [ktcc_L_str_1575]
 ktcc_LBB344_25:
         xor eax, eax
         add rsp, 72
@@ -42020,28 +42026,28 @@ ktcc_LBB344_25:
         jmp xp_fmt
 ktcc_LBB344_48:
         mov rsi, qword[r14]
-        lea rdi, [ktcc_L_str_1585]
+        lea rdi, [ktcc_L_str_1586]
         xor eax, eax
         call xp_fmt
         mov rdi, rax
         call xp_error
 ktcc_LBB344_52:
-        lea rdi, [ktcc_L_str_1578]
+        lea rdi, [ktcc_L_str_1579]
         call xp_error
 ktcc_LBB344_47:
-        lea rdi, [ktcc_L_str_1583]
+        lea rdi, [ktcc_L_str_1584]
         call xp_error
 ktcc_LBB344_49:
-        lea rdi, [ktcc_L_str_1572]
+        lea rdi, [ktcc_L_str_1573]
         call xp_error
 ktcc_LBB344_54:
-        lea rdi, [ktcc_L_str_1582]
+        lea rdi, [ktcc_L_str_1583]
         call xp_error
 ktcc_LBB344_51:
-        lea rdi, [ktcc_L_str_1576]
+        lea rdi, [ktcc_L_str_1577]
         call xp_error
 ktcc_LBB344_53:
-        lea rdi, [ktcc_L_str_1579]
+        lea rdi, [ktcc_L_str_1580]
         call xp_error
 xp_expression:
         push rbp
@@ -42057,7 +42063,7 @@ xp_expression:
         call xp_enter
         mov rdi, rbx
         call xp_primary
-        lea r13, [ktcc_L_str_1593]
+        lea r13, [ktcc_L_str_1594]
         push 1
         pop r12
         mov qword[rbp - 72], rbx
@@ -42067,17 +42073,12 @@ ktcc_LBB345_1:
         mov r14d, r12d
         test eax, eax
         jne ktcc_LBB345_19
-        lea rdi, [ktcc_L_str_138]
+        lea rdi, [ktcc_L_str_139]
         call xp_is
         mov r14d, r12d
         test eax, eax
         jne ktcc_LBB345_19
-        lea rdi, [ktcc_L_str_1602]
-        call xp_is
-        mov r14d, r12d
-        test eax, eax
-        jne ktcc_LBB345_19
-        lea rdi, [ktcc_L_str_1715]
+        lea rdi, [ktcc_L_str_1603]
         call xp_is
         mov r14d, r12d
         test eax, eax
@@ -42087,17 +42088,22 @@ ktcc_LBB345_1:
         mov r14d, r12d
         test eax, eax
         jne ktcc_LBB345_19
-        lea rdi, [ktcc_L_str_1599]
+        lea rdi, [ktcc_L_str_1717]
         call xp_is
         mov r14d, r12d
         test eax, eax
         jne ktcc_LBB345_19
-        lea rdi, [ktcc_L_str_1601]
+        lea rdi, [ktcc_L_str_1600]
         call xp_is
         mov r14d, r12d
         test eax, eax
         jne ktcc_LBB345_19
-        lea rdi, [ktcc_L_str_1597]
+        lea rdi, [ktcc_L_str_1602]
+        call xp_is
+        mov r14d, r12d
+        test eax, eax
+        jne ktcc_LBB345_19
+        lea rdi, [ktcc_L_str_1598]
         call xp_is
         push 2
         pop rcx
@@ -42111,21 +42117,21 @@ ktcc_LBB345_1:
         mov r14d, ecx
         test eax, eax
         jne ktcc_LBB345_19
-        lea rdi, [ktcc_L_str_1612]
+        lea rdi, [ktcc_L_str_1613]
         call xp_is
         push 2
         pop rcx
         mov r14d, ecx
         test eax, eax
         jne ktcc_LBB345_19
-        lea rdi, [ktcc_L_str_1615]
+        lea rdi, [ktcc_L_str_1616]
         call xp_is
         push 2
         pop rcx
         mov r14d, ecx
         test eax, eax
         jne ktcc_LBB345_19
-        lea rdi, [ktcc_L_str_132]
+        lea rdi, [ktcc_L_str_133]
         call xp_is
         push 3
         pop rcx
@@ -42139,13 +42145,6 @@ ktcc_LBB345_1:
         mov r14d, ecx
         test eax, eax
         jne ktcc_LBB345_19
-        lea rdi, [ktcc_L_str_1617]
-        call xp_is
-        push 3
-        pop rcx
-        mov r14d, ecx
-        test eax, eax
-        jne ktcc_LBB345_19
         lea rdi, [ktcc_L_str_1618]
         call xp_is
         push 3
@@ -42153,21 +42152,28 @@ ktcc_LBB345_1:
         mov r14d, ecx
         test eax, eax
         jne ktcc_LBB345_19
-        lea rdi, [ktcc_L_str_1609]
+        lea rdi, [ktcc_L_str_1619]
         call xp_is
         push 3
         pop rcx
         mov r14d, ecx
         test eax, eax
         jne ktcc_LBB345_19
-        lea rdi, [ktcc_L_str_1620]
+        lea rdi, [ktcc_L_str_1610]
         call xp_is
         push 3
         pop rcx
         mov r14d, ecx
         test eax, eax
         jne ktcc_LBB345_19
-        lea rdi, [ktcc_L_str_1622]
+        lea rdi, [ktcc_L_str_1621]
+        call xp_is
+        push 3
+        pop rcx
+        mov r14d, ecx
+        test eax, eax
+        jne ktcc_LBB345_19
+        lea rdi, [ktcc_L_str_1623]
         call xp_is
         lea r14d, [rax + 2*rax]
 ktcc_LBB345_19:
@@ -42194,10 +42200,10 @@ ktcc_LBB345_19:
         cmp ebx, 13
         jne ktcc_LBB345_96
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1597]
+        lea rsi, [ktcc_L_str_1598]
         call strcmp
         test eax, eax
-        lea r13, [ktcc_L_str_1593]
+        lea r13, [ktcc_L_str_1594]
         je ktcc_LBB345_46
         mov rdi, r12
         lea rsi, [ktcc_L_str_76]
@@ -42205,28 +42211,28 @@ ktcc_LBB345_19:
         test eax, eax
         je ktcc_LBB345_46
         mov rdi, r12
-        lea rsi, [ktcc_L_str_132]
+        lea rsi, [ktcc_L_str_133]
         call strcmp
         test eax, eax
         je ktcc_LBB345_46
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1599]
+        lea rsi, [ktcc_L_str_1600]
         call strcmp
         test eax, eax
         mov rbx, qword[rbp - 72]
         je ktcc_LBB345_59
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1601]
+        lea rsi, [ktcc_L_str_1602]
         call strcmp
         test eax, eax
         je ktcc_LBB345_80
         mov rdi, r12
-        lea rsi, [ktcc_L_str_138]
+        lea rsi, [ktcc_L_str_139]
         call strcmp
         test eax, eax
         je ktcc_LBB345_30
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1602]
+        lea rsi, [ktcc_L_str_1603]
         call strcmp
         test eax, eax
         jne ktcc_LBB345_99
@@ -42234,13 +42240,13 @@ ktcc_LBB345_30:
         mov rax, qword[xp]
         mov r15, qword[rax + 240]
         cmp byte[r12], 61
-        lea rsi, [ktcc_L_str_1604]
+        lea rsi, [ktcc_L_str_1605]
         lea rax, [ktcc_L_str_9]
         cmove rsi, rax
         mov rdx, qword[rbx + 8]
         mov rcx, qword[rbp - 120]
         xor r14d, r14d
-        lea rdi, [ktcc_L_str_1603]
+        lea rdi, [ktcc_L_str_1604]
         xor eax, eax
         call xp_fmt
         jmp ktcc_LBB345_82
@@ -42255,7 +42261,7 @@ ktcc_LBB345_31:
         mov rsi, qword[rbx + 8]
         mov rdx, qword[rbp - 120]
         xor r14d, r14d
-        lea rdi, [ktcc_L_str_1595]
+        lea rdi, [ktcc_L_str_1596]
         xor eax, eax
         call xp_fmt
         mov rcx, r15
@@ -42265,7 +42271,7 @@ ktcc_LBB345_33:
         cmp ebx, 13
         je ktcc_LBB345_96
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1597]
+        lea rsi, [ktcc_L_str_1598]
         call strcmp
         mov rsi, qword[xp]
         test eax, eax
@@ -42291,48 +42297,48 @@ ktcc_LBB345_35:
         mov qword[rbp - 56], rax
         mov r15, rdx
         mov rdi, r12
-        lea rsi, [ktcc_L_str_138]
+        lea rsi, [ktcc_L_str_139]
         call strcmp
         test eax, eax
         je ktcc_LBB345_54
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1602]
+        lea rsi, [ktcc_L_str_1603]
         call strcmp
         test eax, eax
         je ktcc_LBB345_55
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1609]
+        lea rsi, [ktcc_L_str_1610]
         call strcmp
         test eax, eax
         mov rbx, qword[rbp - 72]
         je ktcc_LBB345_58
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1612]
+        lea rsi, [ktcc_L_str_1613]
         call strcmp
         test eax, eax
         je ktcc_LBB345_60
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1615]
+        lea rsi, [ktcc_L_str_1616]
         call strcmp
         test eax, eax
         je ktcc_LBB345_85
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1617]
+        lea rsi, [ktcc_L_str_1618]
         call strcmp
         test eax, eax
         je ktcc_LBB345_86
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1618]
+        lea rsi, [ktcc_L_str_1619]
         call strcmp
         test eax, eax
         je ktcc_LBB345_91
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1620]
+        lea rsi, [ktcc_L_str_1621]
         call strcmp
         test eax, eax
         je ktcc_LBB345_92
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1622]
+        lea rsi, [ktcc_L_str_1623]
         call strcmp
         test eax, eax
         je ktcc_LBB345_93
@@ -42348,7 +42354,7 @@ ktcc_LBB345_46:
         mov rsi, qword[rbx + 8]
         mov rdx, qword[rbp - 120]
         xor r14d, r14d
-        lea rdi, [ktcc_L_str_1598]
+        lea rdi, [ktcc_L_str_1599]
         mov rcx, r12
         xor eax, eax
         call xp_fmt
@@ -42402,21 +42408,21 @@ ktcc_LBB345_53:
         movups dqword[rsp], xmm0
         call xp_as_string
         xor r14d, r14d
-        lea rdi, [ktcc_L_str_1606]
+        lea rdi, [ktcc_L_str_1607]
         mov rsi, r15
         mov rdx, rax
         xor eax, eax
         call xp_fmt
         mov rcx, qword[rbp - 64]
         xor r15d, r15d
-        lea r13, [ktcc_L_str_1593]
+        lea r13, [ktcc_L_str_1594]
         jmp ktcc_LBB345_83
 ktcc_LBB345_54:
-        lea r12, [ktcc_L_str_1607]
+        lea r12, [ktcc_L_str_1608]
         jmp ktcc_LBB345_56
 ktcc_LBB345_55:
         mov r15, qword[rbp - 48]
-        lea r12, [ktcc_L_str_1608]
+        lea r12, [ktcc_L_str_1609]
 ktcc_LBB345_56:
         mov rbx, qword[rbp - 72]
 ktcc_LBB345_57:
@@ -42426,8 +42432,8 @@ ktcc_LBB345_57:
 ktcc_LBB345_58:
         mov dl, byte[rbp - 64]
         test dl, dl
-        lea r12, [ktcc_L_str_1611]
-        lea rax, [ktcc_L_str_1610]
+        lea r12, [ktcc_L_str_1612]
+        lea rax, [ktcc_L_str_1611]
         jmp ktcc_LBB345_61
 ktcc_LBB345_59:
         mov rax, qword[xp]
@@ -42438,8 +42444,8 @@ ktcc_LBB345_59:
 ktcc_LBB345_60:
         mov dl, byte[rbp - 64]
         test dl, dl
-        lea r12, [ktcc_L_str_1614]
-        lea rax, [ktcc_L_str_1613]
+        lea r12, [ktcc_L_str_1615]
+        lea rax, [ktcc_L_str_1614]
 ktcc_LBB345_61:
         cmovne r12, rax
         mov r15, qword[rbp - 48]
@@ -42469,7 +42475,7 @@ ktcc_LBB345_70:
         mov rsi, qword[rbx + 8]
         mov rcx, qword[rbp - 120]
         xor r14d, r14d
-        lea rdi, [ktcc_L_str_1627]
+        lea rdi, [ktcc_L_str_1628]
         mov rdx, r12
         xor eax, eax
         call xp_fmt
@@ -42497,7 +42503,7 @@ ktcc_LBB345_71:
         movups dqword[rsp], xmm0
         call xp_as_string
         xor r14d, r14d
-        lea rdi, [ktcc_L_str_1626]
+        lea rdi, [ktcc_L_str_1627]
         mov rsi, r15
         mov rdx, rax
         mov rcx, r12
@@ -42508,12 +42514,12 @@ ktcc_LBB345_71:
         pop r12
         mov rcx, r13
 ktcc_LBB345_73:
-        lea r13, [ktcc_L_str_1593]
+        lea r13, [ktcc_L_str_1594]
         jmp ktcc_LBB345_84
 ktcc_LBB345_74:
         mov qword[rbp - 48], r13
         mov rdi, r12
-        lea rsi, [ktcc_L_str_1597]
+        lea rsi, [ktcc_L_str_1598]
         call strcmp
         test eax, eax
         je ktcc_LBB345_77
@@ -42523,7 +42529,7 @@ ktcc_LBB345_74:
         test eax, eax
         je ktcc_LBB345_77
         mov rdi, r12
-        lea rsi, [ktcc_L_str_132]
+        lea rsi, [ktcc_L_str_133]
         call strcmp
         mov r13, qword[rbp - 48]
         test eax, eax
@@ -42537,7 +42543,7 @@ ktcc_LBB345_77:
         cmp edx, 43
         push 1
         pop r12
-        lea r13, [ktcc_L_str_1593]
+        lea r13, [ktcc_L_str_1594]
         jne ktcc_LBB345_88
         add rax, rcx
         jmp ktcc_LBB345_89
@@ -42548,7 +42554,7 @@ ktcc_LBB345_80:
         mov rdx, qword[rbx + 8]
 ktcc_LBB345_81:
         xor r14d, r14d
-        lea rdi, [ktcc_L_str_1600]
+        lea rdi, [ktcc_L_str_1601]
         xor eax, eax
         call xp_fmt
 ktcc_LBB345_82:
@@ -42568,7 +42574,7 @@ ktcc_LBB345_84:
         jmp ktcc_LBB345_1
 ktcc_LBB345_85:
         mov r15, qword[rbp - 48]
-        lea r12, [ktcc_L_str_1616]
+        lea r12, [ktcc_L_str_1617]
         jmp ktcc_LBB345_57
 ktcc_LBB345_86:
         mov r15, qword[rbp - 48]
@@ -42579,13 +42585,13 @@ ktcc_LBB345_87:
         mov rax, rcx
         push 1
         pop r12
-        lea r13, [ktcc_L_str_1593]
+        lea r13, [ktcc_L_str_1594]
         jmp ktcc_LBB345_89
 ktcc_LBB345_88:
         imul rax, rcx
 ktcc_LBB345_89:
         movsxd r15, eax
-        lea rdi, [ktcc_L_str_479]
+        lea rdi, [ktcc_L_str_480]
         mov rsi, r15
         xor eax, eax
         call xp_fmt
@@ -42593,20 +42599,20 @@ ktcc_LBB345_89:
         jmp ktcc_LBB345_90
 ktcc_LBB345_91:
         mov r15, qword[rbp - 48]
-        lea r12, [ktcc_L_str_1619]
+        lea r12, [ktcc_L_str_1620]
         jmp ktcc_LBB345_57
 ktcc_LBB345_92:
         mov r15, qword[rbp - 48]
-        lea r12, [ktcc_L_str_1621]
+        lea r12, [ktcc_L_str_1622]
         jmp ktcc_LBB345_57
 ktcc_LBB345_93:
         mov r15, qword[rbp - 48]
-        lea r12, [ktcc_L_str_1623]
+        lea r12, [ktcc_L_str_1624]
         jmp ktcc_LBB345_57
 ktcc_LBB345_94:
         mov r15, qword[r13 + 256]
         mov rsi, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_1624]
+        lea rdi, [ktcc_L_str_1625]
         xor eax, eax
         call xp_fmt
         mov qword[rbx], r15
@@ -42631,16 +42637,16 @@ ktcc_LBB345_95:
         pop rbp
         ret
 ktcc_LBB345_96:
-        lea rdi, [ktcc_L_str_1596]
+        lea rdi, [ktcc_L_str_1597]
         call xp_error
 ktcc_LBB345_97:
-        lea rdi, [ktcc_L_str_1594]
+        lea rdi, [ktcc_L_str_1595]
         call xp_error
 ktcc_LBB345_98:
-        lea rdi, [ktcc_L_str_1625]
+        lea rdi, [ktcc_L_str_1626]
         call xp_error
 ktcc_LBB345_99:
-        lea rdi, [ktcc_L_str_1605]
+        lea rdi, [ktcc_L_str_1606]
         call xp_error
 xp_read_type:
         push rbp
@@ -42652,10 +42658,10 @@ xp_read_type:
         push rbx
         sub rsp, 296
         call xp_enter
-        lea rdi, [ktcc_L_str_1717]
+        lea rdi, [ktcc_L_str_1718]
         call xp_take
         mov r14d, eax
-        lea rdi, [ktcc_L_str_1616]
+        lea rdi, [ktcc_L_str_1617]
         call xp_take
         test eax, eax
         je ktcc_LBB346_4
@@ -42668,7 +42674,7 @@ xp_read_type:
         cmp dword[rax + 88], 0
         je ktcc_LBB346_21
 ktcc_LBB346_3:
-        lea rsi, [ktcc_L_str_1718]
+        lea rsi, [ktcc_L_str_1719]
         push 11
         pop rdi
         call xp_type
@@ -42680,11 +42686,11 @@ ktcc_LBB346_3:
         mov qword[rax + 312], rbx
         jmp ktcc_LBB346_43
 ktcc_LBB346_4:
-        lea rdi, [ktcc_L_str_1719]
+        lea rdi, [ktcc_L_str_1720]
         call xp_take
         test eax, eax
         je ktcc_LBB346_22
-        lea rdi, [ktcc_L_str_1558]
+        lea rdi, [ktcc_L_str_1559]
         call xp_take
         test eax, eax
         je ktcc_LBB346_26
@@ -42717,7 +42723,7 @@ ktcc_LBB346_12:
         lea rdi, [rbp - 216]
         mov esi, r14d
         call xp_expression
-        lea rdi, [ktcc_L_str_1560]
+        lea rdi, [ktcc_L_str_1561]
         call xp_need
         mov rdi, r12
         mov esi, r14d
@@ -42740,13 +42746,13 @@ ktcc_LBB346_15:
         inc r15
         test eax, eax
         jne ktcc_LBB346_7
-        lea rdi, [ktcc_L_str_1559]
+        lea rdi, [ktcc_L_str_1560]
         call xp_need
-        lea rdi, [ktcc_L_str_1723]
+        lea rdi, [ktcc_L_str_1724]
         call xp_need
         call xp_read_type
         mov rbx, rax
-        lea r14, [ktcc_L_str_1724]
+        lea r14, [ktcc_L_str_1725]
 ktcc_LBB346_19:
         cmp r15, -1
         je ktcc_LBB346_43
@@ -42783,15 +42789,15 @@ ktcc_LBB346_21:
         mov rbx, rax
         jmp ktcc_LBB346_43
 ktcc_LBB346_22:
-        lea rdi, [ktcc_L_str_1725]
+        lea rdi, [ktcc_L_str_1726]
         call xp_take
         test eax, eax
         je ktcc_LBB346_27
         mov rax, qword[xp]
         mov dword[rax + 44], 1
-        lea rdi, [ktcc_L_str_1723]
+        lea rdi, [ktcc_L_str_1724]
         call xp_need
-        lea rsi, [ktcc_L_str_1631]
+        lea rsi, [ktcc_L_str_1632]
         push 13
         pop rdi
         call xp_type
@@ -42805,15 +42811,15 @@ ktcc_LBB346_22:
         bt ecx, eax
         jb ktcc_LBB346_43
 ktcc_LBB346_25:
-        lea rdi, [ktcc_L_str_1726]
+        lea rdi, [ktcc_L_str_1727]
         call xp_error
 ktcc_LBB346_26:
-        lea rdi, [ktcc_L_str_1723]
+        lea rdi, [ktcc_L_str_1724]
         call xp_need
         call xp_read_type
         mov r14, rax
         mov rsi, qword[rax + 8]
-        lea rdi, [ktcc_L_str_480]
+        lea rdi, [ktcc_L_str_481]
         xor eax, eax
         call xp_fmt
         push 7
@@ -42824,7 +42830,7 @@ ktcc_LBB346_26:
         mov qword[rax + 16], r14
         jmp ktcc_LBB346_43
 ktcc_LBB346_27:
-        lea rdi, [ktcc_L_str_1518]
+        lea rdi, [ktcc_L_str_1519]
         call xp_take
         test eax, eax
         je ktcc_LBB346_44
@@ -42841,7 +42847,7 @@ ktcc_LBB346_27:
         movaps dqword[rcx], xmm0
         mov qword[rbp - 48], r12
 ktcc_LBB346_29:
-        lea rdi, [ktcc_L_str_367]
+        lea rdi, [ktcc_L_str_368]
         call xp_take
         test eax, eax
         jne ktcc_LBB346_39
@@ -42854,14 +42860,14 @@ ktcc_LBB346_29:
         mov qword[r12], rax
         call xp_unique
         mov qword[r12 + 8], rax
-        lea rdi, [ktcc_L_str_1534]
+        lea rdi, [ktcc_L_str_1535]
         call xp_need
-        lea rdi, [ktcc_L_str_209]
+        lea rdi, [ktcc_L_str_210]
         call xp_take
         mov r13d, eax
         test eax, eax
         jne ktcc_LBB346_32
-        lea rdi, [ktcc_L_str_1523]
+        lea rdi, [ktcc_L_str_1524]
         call xp_need
 ktcc_LBB346_32:
         push 9
@@ -42875,7 +42881,7 @@ ktcc_LBB346_32:
         mov r14, rax
         test r13d, r13d
         je ktcc_LBB346_34
-        lea rdi, [ktcc_L_str_1534]
+        lea rdi, [ktcc_L_str_1535]
         call xp_need
         call xp_read_type
         jmp ktcc_LBB346_35
@@ -42884,7 +42890,7 @@ ktcc_LBB346_34:
         mov rax, qword[rax + 272]
 ktcc_LBB346_35:
         mov qword[r15 + 16], rax
-        lea rdi, [ktcc_L_str_185]
+        lea rdi, [ktcc_L_str_186]
         call xp_need
         mov r13, qword[rbp - 48]
 ktcc_LBB346_36:
@@ -42907,7 +42913,7 @@ ktcc_LBB346_38:
         lea rax, [ktcc_L_str_9]
         cmove rcx, rax
         cmove r14, rax
-        lea rdi, [ktcc_L_str_1728]
+        lea rdi, [ktcc_L_str_1729]
         mov r8, r14
         xor eax, eax
         call xp_fmt
@@ -42926,7 +42932,7 @@ ktcc_LBB346_39:
         add r14, qword[xp]
         mov rsi, qword[rbp - 112]
         mov rdx, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_1730]
+        lea rdi, [ktcc_L_str_1731]
         xor eax, eax
         call xp_fmt
         mov rdi, r14
@@ -42947,7 +42953,7 @@ ktcc_LBB346_43:
         pop rbp
         ret
 ktcc_LBB346_44:
-        lea rdi, [ktcc_L_str_1731]
+        lea rdi, [ktcc_L_str_1732]
         call xp_take
         test eax, eax
         je ktcc_LBB346_48
@@ -42961,7 +42967,7 @@ ktcc_LBB346_44:
         lea r15, [rbp - 112]
         movaps dqword[r15], xmm0
         lea rdi, [rax + 40]
-        lea r12, [ktcc_L_str_367]
+        lea r12, [ktcc_L_str_368]
         mov rsi, r15
         mov rdx, r12
         call xp_record_fields
@@ -42974,21 +42980,21 @@ ktcc_LBB346_44:
         add r12, r15
         test r14d, r14d
         je ktcc_LBB346_52
-        lea rsi, [ktcc_L_str_1733]
+        lea rsi, [ktcc_L_str_1734]
         mov rdi, r12
         call xp_put
         mov r14, qword[xp]
         add r14, r15
         mov rsi, qword[rbp - 112]
         mov rdx, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_1734]
+        lea rdi, [ktcc_L_str_1735]
         xor eax, eax
         call xp_fmt
         mov rdi, r14
         mov rsi, rax
         call xp_put
         add r15, qword[xp]
-        lea rsi, [ktcc_L_str_1735]
+        lea rsi, [ktcc_L_str_1736]
         mov rdi, r15
         jmp ktcc_LBB346_42
 ktcc_LBB346_48:
@@ -42996,7 +43002,7 @@ ktcc_LBB346_48:
         call xp_take
         test eax, eax
         je ktcc_LBB346_53
-        lea rsi, [ktcc_L_str_121]
+        lea rsi, [ktcc_L_str_122]
         push 10
         pop rdi
         call xp_type
@@ -43011,7 +43017,7 @@ ktcc_LBB346_50:
         call xp_id
         mov r15, rax
         mov qword[rbp - 112], rbx
-        lea rdi, [ktcc_L_str_479]
+        lea rdi, [ktcc_L_str_480]
         mov rsi, r14
         xor eax, eax
         call xp_fmt
@@ -43041,18 +43047,18 @@ ktcc_LBB346_50:
 ktcc_LBB346_52:
         mov rsi, qword[rbp - 112]
         mov rdx, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_1734]
+        lea rdi, [ktcc_L_str_1735]
         xor eax, eax
         call xp_fmt
         mov rdi, r12
         jmp ktcc_LBB346_41
 ktcc_LBB346_53:
-        lea rdi, [ktcc_L_str_209]
+        lea rdi, [ktcc_L_str_210]
         call xp_is
         mov r15d, eax
         test eax, eax
         jne ktcc_LBB346_55
-        lea rdi, [ktcc_L_str_1523]
+        lea rdi, [ktcc_L_str_1524]
         call xp_is
         test eax, eax
         je ktcc_LBB346_61
@@ -43069,7 +43075,7 @@ ktcc_LBB346_55:
         mov r14, rax
         test r15d, r15d
         je ktcc_LBB346_57
-        lea rdi, [ktcc_L_str_1534]
+        lea rdi, [ktcc_L_str_1535]
         call xp_need
         call xp_read_type
         jmp ktcc_LBB346_58
@@ -43078,11 +43084,11 @@ ktcc_LBB346_57:
         mov rax, qword[rax + 272]
 ktcc_LBB346_58:
         mov qword[rbx + 16], rax
-        lea rdi, [ktcc_L_str_1538]
+        lea rdi, [ktcc_L_str_1539]
         call xp_take
         test eax, eax
         jne ktcc_LBB346_60
-        lea rdi, [ktcc_L_str_1539]
+        lea rdi, [ktcc_L_str_1540]
         call xp_take
 ktcc_LBB346_60:
         mov r15d, 144
@@ -43090,7 +43096,7 @@ ktcc_LBB346_60:
         mov rdx, qword[rbx + 8]
         mov rax, qword[rbx + 16]
         mov rsi, qword[rax + 8]
-        lea rdi, [ktcc_L_str_1736]
+        lea rdi, [ktcc_L_str_1737]
         mov rcx, r14
         xor eax, eax
         call xp_fmt
@@ -43112,25 +43118,25 @@ ktcc_LBB346_65:
         call xp_next
         jmp ktcc_LBB346_43
 ktcc_LBB346_66:
-        lea rdi, [ktcc_L_str_1727]
+        lea rdi, [ktcc_L_str_1728]
         call xp_error
 ktcc_LBB346_67:
-        lea rdi, [ktcc_L_str_1720]
-        call xp_error
-ktcc_LBB346_68:
-        lea rdi, [ktcc_L_str_1722]
-        call xp_error
-ktcc_LBB346_69:
         lea rdi, [ktcc_L_str_1721]
         call xp_error
+ktcc_LBB346_68:
+        lea rdi, [ktcc_L_str_1723]
+        call xp_error
+ktcc_LBB346_69:
+        lea rdi, [ktcc_L_str_1722]
+        call xp_error
 ktcc_LBB346_70:
-        lea rdi, [ktcc_L_str_1729]
+        lea rdi, [ktcc_L_str_1730]
         call xp_error
 ktcc_LBB346_71:
-        lea rdi, [ktcc_L_str_1732]
+        lea rdi, [ktcc_L_str_1733]
         call xp_error
 ktcc_LBB346_72:
-        lea rdi, [ktcc_L_str_1737]
+        lea rdi, [ktcc_L_str_1738]
         call xp_error
 xp_signature:
         push rbp
@@ -43157,8 +43163,8 @@ ktcc_LBB347_1:
         jmp ktcc_LBB347_13
 ktcc_LBB347_3:
         add r13, 40
-        lea rbx, [ktcc_L_str_132]
-        lea r15, [ktcc_L_str_1553]
+        lea rbx, [ktcc_L_str_133]
+        lea r15, [ktcc_L_str_1554]
         lea r12, [rbp - 64]
 ktcc_LBB347_4:
         push 1
@@ -43192,7 +43198,7 @@ ktcc_LBB347_8:
         cmp dword[rax], 7
         jne ktcc_LBB347_10
         mov rsi, qword[r14 + 8]
-        lea rdi, [ktcc_L_str_1554]
+        lea rdi, [ktcc_L_str_1555]
         xor eax, eax
         call xp_fmt
         mov rdi, r12
@@ -43204,7 +43210,7 @@ ktcc_LBB347_10:
         add r13, 40
         jmp ktcc_LBB347_5
 ktcc_LBB347_11:
-        lea rdi, [ktcc_L_str_185]
+        lea rdi, [ktcc_L_str_186]
         call xp_take
         test eax, eax
         jne ktcc_LBB347_4
@@ -43213,7 +43219,7 @@ ktcc_LBB347_11:
         mov rcx, qword[rbp - 64]
 ktcc_LBB347_13:
         test rcx, rcx
-        lea rax, [ktcc_L_str_117]
+        lea rax, [ktcc_L_str_118]
         cmovne rax, rcx
         add rsp, 24
         pop rbx
@@ -43290,7 +43296,7 @@ xp_as_string:
         mov rsi, qword[r14 + 8]
         jne ktcc_LBB350_6
         mov rdx, qword[r14 + 32]
-        lea rdi, [ktcc_L_str_1590]
+        lea rdi, [ktcc_L_str_1591]
         jmp ktcc_LBB350_5
 ktcc_LBB350_8:
         mov rax, qword[r14 + 8]
@@ -43300,7 +43306,7 @@ ktcc_LBB350_8:
         ret
 ktcc_LBB350_9:
         mov rsi, qword[r14 + 8]
-        lea rdi, [ktcc_L_str_1589]
+        lea rdi, [ktcc_L_str_1590]
         xor eax, eax
         pop rbx
         pop r14
@@ -43310,7 +43316,7 @@ ktcc_LBB350_6:
         mov rdx, qword[rbx + 32]
         sub rdx, qword[rbx + 24]
         inc rdx
-        lea rdi, [ktcc_L_str_1591]
+        lea rdi, [ktcc_L_str_1592]
 ktcc_LBB350_5:
         xor eax, eax
         pop rbx
@@ -43318,7 +43324,7 @@ ktcc_LBB350_5:
         pop rbp
         jmp xp_fmt
 ktcc_LBB350_7:
-        lea rdi, [ktcc_L_str_1592]
+        lea rdi, [ktcc_L_str_1593]
         call xp_error
 xp_char_array:
         mov ecx, dword[rdi]
@@ -43354,7 +43360,7 @@ xp_temp:
 ktcc_LBB352_2:
         add r14, 88
         mov rsi, qword[r15 + 8]
-        lea rdi, [ktcc_L_str_1588]
+        lea rdi, [ktcc_L_str_1589]
         mov rdx, rbx
         xor eax, eax
         call xp_fmt
@@ -43408,17 +43414,17 @@ xp_primary:
         mov rax, qword[xp]
         mov r14, qword[rax + 64]
         mov rbx, qword[rax + 136]
-        lea rdi, [ktcc_L_str_1558]
+        lea rdi, [ktcc_L_str_1559]
         call xp_take
         mov rcx, qword[xp]
         test eax, eax
         je ktcc_LBB354_3
         mov dword[rcx + 44], 1
-        lea rdi, [ktcc_L_str_1559]
+        lea rdi, [ktcc_L_str_1560]
         call xp_take
         test eax, eax
         je ktcc_LBB354_8
-        lea r14, [ktcc_L_str_1628]
+        lea r14, [ktcc_L_str_1629]
         jmp ktcc_LBB354_14
 ktcc_LBB354_3:
         mov eax, dword[rcx + 80]
@@ -43438,11 +43444,11 @@ ktcc_LBB354_7:
         jmp ktcc_LBB354_17
 ktcc_LBB354_8:
         mov qword[rbp - 48], r13
-        lea r14, [ktcc_L_str_1628]
+        lea r14, [ktcc_L_str_1629]
         lea r15, [rbp - 96]
         push 1
         pop r12
-        lea r13, [ktcc_L_str_1560]
+        lea r13, [ktcc_L_str_1561]
         lea rbx, [ktcc_L_str_51]
 ktcc_LBB354_9:
         mov rdi, r15
@@ -43457,14 +43463,14 @@ ktcc_LBB354_9:
         call xp_expression
         mov rdx, qword[rbp - 88]
         mov rcx, qword[rbp - 136]
-        lea rdi, [ktcc_L_str_1629]
+        lea rdi, [ktcc_L_str_1630]
         mov rsi, r14
         xor eax, eax
         call xp_fmt
         jmp ktcc_LBB354_12
 ktcc_LBB354_11:
         mov rdx, qword[rbp - 88]
-        lea rdi, [ktcc_L_str_1630]
+        lea rdi, [ktcc_L_str_1631]
         mov rsi, r14
         xor eax, eax
         call xp_fmt
@@ -43474,11 +43480,11 @@ ktcc_LBB354_12:
         call xp_take
         test eax, eax
         jne ktcc_LBB354_9
-        lea rdi, [ktcc_L_str_1559]
+        lea rdi, [ktcc_L_str_1560]
         call xp_need
         mov r13, qword[rbp - 48]
 ktcc_LBB354_14:
-        lea rsi, [ktcc_L_str_1631]
+        lea rsi, [ktcc_L_str_1632]
         push 13
         pop rdi
         call xp_type
@@ -43539,7 +43545,7 @@ ktcc_LBB354_23:
         jmp ktcc_LBB354_17
 ktcc_LBB354_24:
         mov rbx, qword[rax + 264]
-        lea rdi, [ktcc_L_str_1632]
+        lea rdi, [ktcc_L_str_1633]
         mov rsi, r14
         mov rdx, r14
         xor eax, eax
@@ -43553,7 +43559,7 @@ ktcc_LBB354_25:
         mov qword[r13 + 40], r14
         jmp ktcc_LBB354_17
 ktcc_LBB354_26:
-        lea rdi, [ktcc_L_str_1633]
+        lea rdi, [ktcc_L_str_1634]
         call xp_take
         test eax, eax
         je ktcc_LBB354_30
@@ -43572,7 +43578,7 @@ ktcc_LBB354_26:
         movups xmm2, dqword[rax + 32]
         jmp ktcc_LBB354_43
 ktcc_LBB354_30:
-        lea rdi, [ktcc_L_str_1638]
+        lea rdi, [ktcc_L_str_1639]
         call xp_is
         test eax, eax
         jne ktcc_LBB354_33
@@ -43580,7 +43586,7 @@ ktcc_LBB354_30:
         call xp_is
         test eax, eax
         jne ktcc_LBB354_33
-        lea rdi, [ktcc_L_str_1597]
+        lea rdi, [ktcc_L_str_1598]
         call xp_is
         test eax, eax
         je ktcc_LBB354_53
@@ -43590,7 +43596,7 @@ ktcc_LBB354_33:
         push 4
         pop rsi
         call xp_expression
-        lea rsi, [ktcc_L_str_1638]
+        lea rsi, [ktcc_L_str_1639]
         mov rdi, r14
         call strcmp
         test eax, eax
@@ -43598,8 +43604,8 @@ ktcc_LBB354_33:
         mov rax, qword[rbp - 96]
         mov rcx, qword[xp]
         cmp rax, qword[rcx + 240]
-        lea rax, [ktcc_L_str_1604]
-        lea r14, [ktcc_L_str_1639]
+        lea rax, [ktcc_L_str_1605]
+        lea r14, [ktcc_L_str_1640]
         cmove r14, rax
 ktcc_LBB354_35:
         cmp dword[rbp - 76], 0
@@ -43634,7 +43640,7 @@ ktcc_LBB354_43:
         jmp ktcc_LBB354_17
 ktcc_LBB354_44:
         mov rdx, qword[rbp - 88]
-        lea rdi, [ktcc_L_str_1640]
+        lea rdi, [ktcc_L_str_1641]
         mov rsi, r14
         xor eax, eax
         call xp_fmt
@@ -43649,7 +43655,7 @@ ktcc_LBB354_45:
         call xp_pointer
         mov rbx, rax
         mov rsi, qword[rbp - 88]
-        lea rdi, [ktcc_L_str_1637]
+        lea rdi, [ktcc_L_str_1638]
 ktcc_LBB354_47:
         xor eax, eax
         call xp_fmt
@@ -43674,7 +43680,7 @@ ktcc_LBB354_52:
 ktcc_LBB354_53:
         call xp_id
         mov r14, rax
-        lea rsi, [ktcc_L_str_1641]
+        lea rsi, [ktcc_L_str_1642]
         mov rdi, rax
         call strcmp
         test eax, eax
@@ -43750,7 +43756,7 @@ ktcc_LBB354_68:
         mov rbx, qword[rbx + 8]
         jmp ktcc_LBB354_97
 ktcc_LBB354_69:
-        lea rsi, [ktcc_L_str_1646]
+        lea rsi, [ktcc_L_str_1647]
         mov rdi, r14
         call strcmp
         test eax, eax
@@ -43760,18 +43766,18 @@ ktcc_LBB354_69:
         test eax, eax
         je ktcc_LBB354_103
 ktcc_LBB354_71:
-        lea rsi, [ktcc_L_str_1648]
+        lea rsi, [ktcc_L_str_1649]
         mov rdi, r14
         call strcmp
         test eax, eax
         je ktcc_LBB354_99
         mov qword[rbp - 48], r13
-        lea rsi, [ktcc_L_str_1649]
+        lea rsi, [ktcc_L_str_1650]
         mov rdi, r14
         call strcmp
         test eax, eax
         je ktcc_LBB354_100
-        lea rsi, [ktcc_L_str_1651]
+        lea rsi, [ktcc_L_str_1652]
         mov rdi, r14
         call strcmp
         mov ebx, eax
@@ -43785,22 +43791,17 @@ ktcc_LBB354_71:
         push 1
         pop rsi
         call xp_expression
-        lea rsi, [ktcc_L_str_1654]
+        lea rsi, [ktcc_L_str_1655]
         mov rdi, r14
         call strcmp
         test eax, eax
         je ktcc_LBB354_114
         lea rdi, [ktcc_L_str_52]
         call xp_need
-        lea rsi, [ktcc_L_str_1656]
-        mov rdi, r14
-        call strcmp
-        mov r15d, eax
-        test eax, eax
-        je ktcc_LBB354_109
         lea rsi, [ktcc_L_str_1657]
         mov rdi, r14
         call strcmp
+        mov r15d, eax
         test eax, eax
         je ktcc_LBB354_109
         lea rsi, [ktcc_L_str_1658]
@@ -43808,16 +43809,16 @@ ktcc_LBB354_71:
         call strcmp
         test eax, eax
         je ktcc_LBB354_109
-        lea rsi, [ktcc_L_str_1662]
+        lea rsi, [ktcc_L_str_1659]
+        mov rdi, r14
+        call strcmp
+        test eax, eax
+        je ktcc_LBB354_109
+        lea rsi, [ktcc_L_str_1663]
         mov rdi, r14
         call strcmp
         test eax, eax
         je ktcc_LBB354_161
-        lea rsi, [ktcc_L_str_1664]
-        mov rdi, r14
-        call strcmp
-        test eax, eax
-        je ktcc_LBB354_154
         lea rsi, [ktcc_L_str_1665]
         mov rdi, r14
         call strcmp
@@ -43843,47 +43844,52 @@ ktcc_LBB354_71:
         call strcmp
         test eax, eax
         je ktcc_LBB354_154
-        lea rsi, [ktcc_L_str_1673]
+        lea rsi, [ktcc_L_str_1670]
+        mov rdi, r14
+        call strcmp
+        test eax, eax
+        je ktcc_LBB354_154
+        lea rsi, [ktcc_L_str_1674]
         mov rdi, r14
         call strcmp
         test eax, eax
         je ktcc_LBB354_170
-        lea rsi, [ktcc_L_str_1675]
+        lea rsi, [ktcc_L_str_1676]
         mov rdi, r14
         call strcmp
         test eax, eax
         je ktcc_LBB354_171
-        lea rsi, [ktcc_L_str_1677]
+        lea rsi, [ktcc_L_str_1678]
         mov rdi, r14
         call strcmp
         test eax, eax
         je ktcc_LBB354_172
-        lea rsi, [ktcc_L_str_1679]
+        lea rsi, [ktcc_L_str_1680]
         mov rdi, r14
         call strcmp
         test eax, eax
         je ktcc_LBB354_174
-        lea rsi, [ktcc_L_str_1646]
+        lea rsi, [ktcc_L_str_1647]
         mov rdi, r14
         call strcmp
         test eax, eax
         je ktcc_LBB354_175
-        lea rsi, [ktcc_L_str_1684]
+        lea rsi, [ktcc_L_str_1685]
         mov rdi, r14
         call strcmp
         test eax, eax
         je ktcc_LBB354_177
-        lea rsi, [ktcc_L_str_1686]
-        mov rdi, r14
-        call strcmp
-        test eax, eax
-        je ktcc_LBB354_176
         lea rsi, [ktcc_L_str_1687]
         mov rdi, r14
         call strcmp
         test eax, eax
         je ktcc_LBB354_176
-        lea rsi, [ktcc_L_str_1689]
+        lea rsi, [ktcc_L_str_1688]
+        mov rdi, r14
+        call strcmp
+        test eax, eax
+        je ktcc_LBB354_176
+        lea rsi, [ktcc_L_str_1690]
         mov rdi, r14
         call strcmp
         test eax, eax
@@ -43891,7 +43897,7 @@ ktcc_LBB354_71:
         mov rax, qword[xp]
         mov rbx, qword[rax + 248]
         mov rsi, qword[rbp - 88]
-        lea rdi, [ktcc_L_str_1690]
+        lea rdi, [ktcc_L_str_1691]
         jmp ktcc_LBB354_163
 ktcc_LBB354_96:
         mov rax, qword[rax + 8]
@@ -43902,7 +43908,7 @@ ktcc_LBB354_97:
         call xp_need
         mov rax, qword[xp]
         mov r14, qword[rax + 224]
-        lea rdi, [ktcc_L_str_1642]
+        lea rdi, [ktcc_L_str_1643]
         mov rsi, rbx
         xor eax, eax
         call xp_fmt
@@ -43927,13 +43933,13 @@ ktcc_LBB354_102:
         mov rax, qword[rax + 224]
         mov r13, qword[rbp - 48]
         mov qword[r13], rax
-        lea rax, [ktcc_L_str_1650]
+        lea rax, [ktcc_L_str_1651]
         jmp ktcc_LBB354_49
 ktcc_LBB354_103:
         mov rax, qword[xp]
         mov rax, qword[rax + 256]
         mov qword[r13], rax
-        lea rax, [ktcc_L_str_1647]
+        lea rax, [ktcc_L_str_1648]
         jmp ktcc_LBB354_49
 ktcc_LBB354_104:
         test eax, eax
@@ -43945,7 +43951,7 @@ ktcc_LBB354_106:
         mov rax, qword[rax + 272]
         mov r13, qword[rbp - 48]
         mov qword[r13], rax
-        lea rax, [ktcc_L_str_1652]
+        lea rax, [ktcc_L_str_1653]
         jmp ktcc_LBB354_49
 ktcc_LBB354_107:
         mov esi, dword[r12 + 116]
@@ -43953,7 +43959,7 @@ ktcc_LBB354_107:
         mov dword[r12 + 116], esi
         mov dword[r15 + 96], esi
         lea rbx, [r12 + 72]
-        lea rdi, [ktcc_L_str_1707]
+        lea rdi, [ktcc_L_str_1708]
         xor eax, eax
         call xp_fmt
         mov rdi, rbx
@@ -43964,7 +43970,7 @@ ktcc_LBB354_107:
         mov esi, dword[r12 + 116]
         inc esi
         mov dword[r12 + 116], esi
-        lea rdi, [ktcc_L_str_1707]
+        lea rdi, [ktcc_L_str_1708]
         xor r13d, r13d
         mov rdx, r14
         xor eax, eax
@@ -43988,12 +43994,12 @@ ktcc_LBB354_109:
         mov r12, qword[rax + 224]
         test r15d, r15d
         je ktcc_LBB354_156
-        lea rsi, [ktcc_L_str_1657]
+        lea rsi, [ktcc_L_str_1658]
         mov rdi, r14
         call strcmp
         test eax, eax
         jne ktcc_LBB354_113
-        lea rdi, [ktcc_L_str_1659]
+        lea rdi, [ktcc_L_str_1660]
         mov rsi, rbx
         xor eax, eax
         call xp_fmt
@@ -44036,7 +44042,7 @@ ktcc_LBB354_114:
         call xp_as_string
         mov rdx, qword[rbx + 8]
         mov rcx, qword[r14 + 8]
-        lea rdi, [ktcc_L_str_1655]
+        lea rdi, [ktcc_L_str_1656]
         mov rsi, rax
         xor eax, eax
         call xp_fmt
@@ -44044,7 +44050,7 @@ ktcc_LBB354_114:
         mov qword[rcx], r15
         jmp ktcc_LBB354_168
 ktcc_LBB354_115:
-        lea rsi, [ktcc_L_str_1658]
+        lea rsi, [ktcc_L_str_1659]
         mov rdi, r14
         call strcmp
         test eax, eax
@@ -44053,7 +44059,7 @@ ktcc_LBB354_115:
         jne ktcc_LBB354_182
         mov rax, qword[xp]
         mov rbx, qword[rax + 224]
-        lea rsi, [ktcc_L_str_1656]
+        lea rsi, [ktcc_L_str_1657]
         mov rdi, r14
         call strcmp
         xor ecx, ecx
@@ -44070,7 +44076,7 @@ ktcc_LBB354_119:
         mov rax, qword[rbp - 200]
         mov rsi, qword[rax + 8]
         mov ecx, dword[r15 + 96]
-        lea rdi, [ktcc_L_str_1708]
+        lea rdi, [ktcc_L_str_1709]
         mov rdx, rbx
         xor eax, eax
         call xp_fmt
@@ -44079,7 +44085,7 @@ ktcc_LBB354_119:
         jne ktcc_LBB354_121
         mov edx, dword[r15 + 96]
         inc edx
-        lea rdi, [ktcc_L_str_1709]
+        lea rdi, [ktcc_L_str_1710]
         mov rsi, rbx
         xor eax, eax
         call xp_fmt
@@ -44182,11 +44188,11 @@ ktcc_LBB354_137:
         mov rax, qword[rbp - 144]
         cmp dword[rax], 11
         jne ktcc_LBB354_144
-        lea rdi, [ktcc_L_str_421]
+        lea rdi, [ktcc_L_str_422]
         call xp_find
         mov rbx, qword[rax + 8]
         mov rsi, qword[rbp - 136]
-        lea rdi, [ktcc_L_str_1644]
+        lea rdi, [ktcc_L_str_1645]
         jmp ktcc_LBB354_47
 ktcc_LBB354_140:
         mov rcx, qword[rbp - 96]
@@ -44198,7 +44204,7 @@ ktcc_LBB354_140:
         test eax, eax
         jne ktcc_LBB354_129
         mov qword[rbp - 144], r14
-        lea rax, [ktcc_L_str_1549]
+        lea rax, [ktcc_L_str_1550]
         mov qword[rbp - 136], rax
         xorps xmm0, xmm0
         movups dqword[rbp - 120], xmm0
@@ -44215,7 +44221,7 @@ ktcc_LBB354_144:
 ktcc_LBB354_145:
         mov rsi, qword[r14 + 8]
         mov rdx, qword[rbp - 136]
-        lea rdi, [ktcc_L_str_1645]
+        lea rdi, [ktcc_L_str_1646]
         xor eax, eax
         call xp_fmt
         jmp ktcc_LBB354_150
@@ -44250,29 +44256,29 @@ ktcc_LBB354_151:
         movups xmm2, dqword[rbp - 160]
         jmp ktcc_LBB354_23
 ktcc_LBB354_152:
-        lea rdi, [ktcc_L_str_1616]
+        lea rdi, [ktcc_L_str_1617]
         call xp_take
         mov rcx, qword[xp]
         test eax, eax
         je ktcc_LBB354_137
         mov rbx, qword[rcx + 264]
         mov rsi, qword[rbp - 136]
-        lea rdi, [ktcc_L_str_1643]
+        lea rdi, [ktcc_L_str_1644]
         xor eax, eax
         call xp_fmt
         mov qword[rbp - 192], rbx
         jmp ktcc_LBB354_151
 ktcc_LBB354_154:
-        lea rsi, [ktcc_L_str_1668]
-        mov rdi, r14
-        call strcmp
-        test eax, eax
-        je ktcc_LBB354_164
         lea rsi, [ktcc_L_str_1669]
         mov rdi, r14
         call strcmp
         test eax, eax
-        lea rax, [ktcc_L_str_1671]
+        je ktcc_LBB354_164
+        lea rsi, [ktcc_L_str_1670]
+        mov rdi, r14
+        call strcmp
+        test eax, eax
+        lea rax, [ktcc_L_str_1672]
         cmove r14, rax
         jmp ktcc_LBB354_165
 ktcc_LBB354_156:
@@ -44298,7 +44304,7 @@ ktcc_LBB354_161:
         mov rax, qword[xp]
         mov rbx, qword[rax + 248]
         mov rsi, qword[rbp - 88]
-        lea rdi, [ktcc_L_str_1663]
+        lea rdi, [ktcc_L_str_1664]
         jmp ktcc_LBB354_163
 ktcc_LBB354_162:
         movups xmm0, dqword[rbp - 96]
@@ -44308,19 +44314,19 @@ ktcc_LBB354_162:
         movups dqword[rsp + 16], xmm1
         movups dqword[rsp], xmm0
         call xp_as_string
-        lea rdi, [ktcc_L_str_1661]
+        lea rdi, [ktcc_L_str_1662]
         mov rsi, rax
 ktcc_LBB354_163:
         xor eax, eax
         call xp_fmt
         jmp ktcc_LBB354_167
 ktcc_LBB354_164:
-        lea r14, [ktcc_L_str_1670]
+        lea r14, [ktcc_L_str_1671]
 ktcc_LBB354_165:
         mov rax, qword[xp]
         mov rbx, qword[rax + 256]
         mov rdx, qword[rbp - 88]
-        lea rdi, [ktcc_L_str_1672]
+        lea rdi, [ktcc_L_str_1673]
         mov rsi, r14
 ktcc_LBB354_166:
         xor eax, eax
@@ -44341,58 +44347,58 @@ ktcc_LBB354_170:
         mov rax, qword[xp]
         mov rbx, qword[rax + 264]
         mov rsi, qword[rbp - 88]
-        lea rdi, [ktcc_L_str_1674]
+        lea rdi, [ktcc_L_str_1675]
         jmp ktcc_LBB354_163
 ktcc_LBB354_171:
         mov rax, qword[xp]
         mov rbx, qword[rax + 224]
         mov rsi, qword[rbp - 88]
-        lea rdi, [ktcc_L_str_1676]
+        lea rdi, [ktcc_L_str_1677]
         jmp ktcc_LBB354_163
 ktcc_LBB354_172:
         mov rbx, qword[rbp - 96]
         mov rdx, qword[rbp - 88]
         mov rsi, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_1678]
+        lea rdi, [ktcc_L_str_1679]
         jmp ktcc_LBB354_166
 ktcc_LBB354_173:
-        lea rdi, [ktcc_L_str_1635]
+        lea rdi, [ktcc_L_str_1636]
         call xp_error
 ktcc_LBB354_174:
         mov rbx, qword[rbp - 96]
         mov rdx, qword[rbp - 88]
         cmp dword[rbx], 4
-        lea rax, [ktcc_L_str_1681]
-        lea rsi, [ktcc_L_str_1682]
+        lea rax, [ktcc_L_str_1682]
+        lea rsi, [ktcc_L_str_1683]
         cmove rsi, rax
-        lea rdi, [ktcc_L_str_1680]
+        lea rdi, [ktcc_L_str_1681]
         jmp ktcc_LBB354_166
 ktcc_LBB354_175:
         mov rax, qword[xp]
         mov rbx, qword[rax + 224]
         mov rsi, qword[rbp - 88]
-        lea rdi, [ktcc_L_str_1683]
+        lea rdi, [ktcc_L_str_1684]
         jmp ktcc_LBB354_163
 ktcc_LBB354_176:
         mov rax, qword[xp]
         mov rbx, qword[rax + 224]
         mov rsi, qword[rbp - 88]
-        lea rdi, [ktcc_L_str_1688]
+        lea rdi, [ktcc_L_str_1689]
         jmp ktcc_LBB354_163
 ktcc_LBB354_177:
         mov rax, qword[xp]
         mov rbx, qword[rax + 240]
         mov rsi, qword[rbp - 88]
-        lea rdi, [ktcc_L_str_1685]
+        lea rdi, [ktcc_L_str_1686]
         jmp ktcc_LBB354_163
 ktcc_LBB354_178:
-        lea rdi, [ktcc_L_str_1634]
+        lea rdi, [ktcc_L_str_1635]
         call xp_error
 ktcc_LBB354_179:
-        lea rdi, [ktcc_L_str_1636]
+        lea rdi, [ktcc_L_str_1637]
         call xp_error
 ktcc_LBB354_180:
-        lea rdi, [ktcc_L_str_1653]
+        lea rdi, [ktcc_L_str_1654]
 ktcc_LBB354_181:
         mov rsi, r14
         xor eax, eax
@@ -44400,10 +44406,10 @@ ktcc_LBB354_181:
         mov rdi, rax
         call xp_error
 ktcc_LBB354_182:
-        lea rdi, [ktcc_L_str_1660]
+        lea rdi, [ktcc_L_str_1661]
         call xp_error
 ktcc_LBB354_183:
-        lea rdi, [ktcc_L_str_1691]
+        lea rdi, [ktcc_L_str_1692]
         jmp ktcc_LBB354_181
 xp_postfix:
         push rbp
@@ -44416,7 +44422,7 @@ xp_postfix:
         sub rsp, 168
         mov qword[rbp - 104], rdi
         lea r13, [rbp + 16]
-        lea r14, [ktcc_L_str_1558]
+        lea r14, [ktcc_L_str_1559]
         push 1
         pop r12
         lea r15, [ktcc_L_str_51]
@@ -44425,16 +44431,16 @@ ktcc_LBB355_1:
         call xp_is
         test eax, eax
         jne ktcc_LBB355_4
-        lea rdi, [ktcc_L_str_291]
+        lea rdi, [ktcc_L_str_292]
         call xp_is
         test eax, eax
         jne ktcc_LBB355_4
-        lea rdi, [ktcc_L_str_1616]
+        lea rdi, [ktcc_L_str_1617]
         call xp_is
         test eax, eax
         je ktcc_LBB355_44
 ktcc_LBB355_4:
-        lea rdi, [ktcc_L_str_1616]
+        lea rdi, [ktcc_L_str_1617]
         call xp_take
         test eax, eax
         je ktcc_LBB355_9
@@ -44449,7 +44455,7 @@ ktcc_LBB355_4:
         je ktcc_LBB355_48
         mov rsi, qword[rbx + 8]
         mov rdx, qword[r13 + 8]
-        lea rdi, [ktcc_L_str_1693]
+        lea rdi, [ktcc_L_str_1694]
         xor eax, eax
         call xp_fmt
         mov qword[r13], rbx
@@ -44491,7 +44497,7 @@ ktcc_LBB355_11:
         jmp ktcc_LBB355_21
 ktcc_LBB355_17:
         mov rdx, qword[rbp - 88]
-        lea rdi, [ktcc_L_str_1694]
+        lea rdi, [ktcc_L_str_1695]
         mov rsi, r14
         xor eax, eax
         call xp_fmt
@@ -44510,7 +44516,7 @@ ktcc_LBB355_18:
         cmp eax, 7
         jne ktcc_LBB355_21
         mov rdx, qword[rbp - 88]
-        lea rdi, [ktcc_L_str_1696]
+        lea rdi, [ktcc_L_str_1697]
         mov rsi, r14
         mov rcx, r13
         xor eax, eax
@@ -44520,7 +44526,7 @@ ktcc_LBB355_21:
         mov rdx, qword[rbp - 88]
         mov rcx, qword[rbx + 24]
         mov r8, qword[rbx + 32]
-        lea rdi, [ktcc_L_str_1697]
+        lea rdi, [ktcc_L_str_1698]
         mov rsi, r14
         xor eax, eax
         call xp_fmt
@@ -44536,11 +44542,11 @@ ktcc_LBB355_23:
         lea r13, [rbp + 16]
         mov qword[r13 + 8], r14
         mov qword[r13], rbx
-        lea rdi, [ktcc_L_str_1559]
+        lea rdi, [ktcc_L_str_1560]
         call xp_need
         jmp ktcc_LBB355_39
 ktcc_LBB355_25:
-        lea rdi, [ktcc_L_str_291]
+        lea rdi, [ktcc_L_str_292]
         call xp_need
         call xp_id
         mov r14, rax
@@ -44590,7 +44596,7 @@ ktcc_LBB355_36:
         add r13, 88
         mov rax, qword[rbp - 48]
         mov rsi, qword[rax + 8]
-        lea rdi, [ktcc_L_str_1699]
+        lea rdi, [ktcc_L_str_1700]
         mov rdx, r14
         xor eax, eax
         call xp_fmt
@@ -44599,7 +44605,7 @@ ktcc_LBB355_36:
         call xp_put
         mov rdx, qword[rbx + 8]
         mov rbx, qword[rbx + 16]
-        lea rdi, [ktcc_L_str_1700]
+        lea rdi, [ktcc_L_str_1701]
         mov rsi, r14
         xor eax, eax
         call xp_fmt
@@ -44609,7 +44615,7 @@ ktcc_LBB355_36:
         xorps xmm0, xmm0
         movups dqword[rbp - 72], xmm0
         and qword[rbp - 56], 0
-        lea rdi, [ktcc_L_str_1701]
+        lea rdi, [ktcc_L_str_1702]
         mov rsi, r14
         xor eax, eax
         call xp_fmt
@@ -44633,7 +44639,7 @@ ktcc_LBB355_36:
         movups dqword[rsp], xmm0
         call xp_address
         mov rcx, qword[rbp - 144]
-        lea rdi, [ktcc_L_str_1702]
+        lea rdi, [ktcc_L_str_1703]
         mov rsi, r14
         mov rdx, rax
         xor eax, eax
@@ -44668,7 +44674,7 @@ ktcc_LBB355_38:
         mov rdx, rax
         call xp_invoke
 ktcc_LBB355_39:
-        lea r14, [ktcc_L_str_1558]
+        lea r14, [ktcc_L_str_1559]
 ktcc_LBB355_40:
         and dword[r13 + 20], 0
         jmp ktcc_LBB355_1
@@ -44676,14 +44682,14 @@ ktcc_LBB355_41:
         lea r13, [rbp + 16]
         mov rsi, qword[r13 + 8]
         mov rdx, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_1703]
+        lea rdi, [ktcc_L_str_1704]
         xor eax, eax
         call xp_fmt
         mov qword[r13 + 8], rax
         mov rax, qword[rbx + 16]
         mov qword[r13], rax
         cmp dword[rax], 9
-        lea r14, [ktcc_L_str_1558]
+        lea r14, [ktcc_L_str_1559]
         jne ktcc_LBB355_40
         lea rdi, [ktcc_L_str_49]
         call xp_is
@@ -44723,19 +44729,19 @@ ktcc_LBB355_44:
         pop rbp
         ret
 ktcc_LBB355_45:
-        lea rdi, [ktcc_L_str_1698]
+        lea rdi, [ktcc_L_str_1699]
         call xp_error
 ktcc_LBB355_46:
-        lea rdi, [ktcc_L_str_1695]
+        lea rdi, [ktcc_L_str_1696]
         call xp_error
 ktcc_LBB355_47:
-        lea rdi, [ktcc_L_str_1579]
+        lea rdi, [ktcc_L_str_1580]
         call xp_error
 ktcc_LBB355_48:
-        lea rdi, [ktcc_L_str_1692]
+        lea rdi, [ktcc_L_str_1693]
         call xp_error
 ktcc_LBB355_49:
-        lea rdi, [ktcc_L_str_1706]
+        lea rdi, [ktcc_L_str_1707]
         mov rsi, r14
         xor eax, eax
         call xp_fmt
@@ -44877,7 +44883,7 @@ ktcc_LBB356_26:
         test rax, rax
         lea rdx, [ktcc_L_str_9]
         cmovne rdx, rax
-        lea rdi, [ktcc_L_str_1680]
+        lea rdi, [ktcc_L_str_1681]
         xor eax, eax
         call xp_fmt
         mov qword[r12], rbx
@@ -44896,13 +44902,13 @@ ktcc_LBB356_26:
         pop rbp
         ret
 ktcc_LBB356_29:
-        lea rdi, [ktcc_L_str_1714]
+        lea rdi, [ktcc_L_str_1715]
         call xp_error
 ktcc_LBB356_27:
-        lea rdi, [ktcc_L_str_324]
+        lea rdi, [ktcc_L_str_325]
         call xp_error
 ktcc_LBB356_28:
-        lea rdi, [ktcc_L_str_1713]
+        lea rdi, [ktcc_L_str_1714]
         call xp_error
 xp_address:
         push rbp
@@ -44913,7 +44919,7 @@ xp_address:
         cmp dword[rbx + 16], 0
         je ktcc_LBB357_2
         mov rsi, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_1704]
+        lea rdi, [ktcc_L_str_1705]
         xor eax, eax
         add rsp, 8
         pop rbx
@@ -44923,7 +44929,7 @@ ktcc_LBB357_2:
         mov rdi, qword[rbx]
         call xp_temp
         mov rdx, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_1705]
+        lea rdi, [ktcc_L_str_1706]
         mov rsi, rax
         mov rcx, rax
         xor eax, eax
@@ -44943,8 +44949,8 @@ xp_frame_for:
         cmp r15, rdi
         je ktcc_LBB358_1
         mov rbx, rdi
-        lea rax, [ktcc_L_str_374]
-        lea r14, [ktcc_L_str_1712]
+        lea rax, [ktcc_L_str_375]
+        lea r14, [ktcc_L_str_1713]
 ktcc_LBB358_4:
         mov r15, qword[r15 + 64]
         cmp r15, rbx
@@ -44957,7 +44963,7 @@ ktcc_LBB358_4:
         call xp_fmt
         jmp ktcc_LBB358_4
 ktcc_LBB358_1:
-        lea rax, [ktcc_L_str_1710]
+        lea rax, [ktcc_L_str_1711]
 ktcc_LBB358_2:
         add rsp, 8
         pop rbx
@@ -44966,7 +44972,7 @@ ktcc_LBB358_2:
         pop rbp
         ret
 ktcc_LBB358_7:
-        lea rdi, [ktcc_L_str_1711]
+        lea rdi, [ktcc_L_str_1712]
         call xp_error
 xp_record_fields:
         push rbp
@@ -44981,9 +44987,9 @@ xp_record_fields:
         mov r14, rsi
         mov rbx, rdi
         call xp_enter
-        lea r15, [ktcc_L_str_1738]
-        lea r12, [ktcc_L_str_185]
-        lea r13, [ktcc_L_str_1588]
+        lea r15, [ktcc_L_str_1739]
+        lea r12, [ktcc_L_str_186]
+        lea r13, [ktcc_L_str_1589]
 ktcc_LBB359_1:
         mov rdi, qword[rbp - 48]
         call xp_is
@@ -45021,7 +45027,7 @@ ktcc_LBB359_16:
 ktcc_LBB359_3:
         call xp_id
         mov r15, rax
-        lea rdi, [ktcc_L_str_1534]
+        lea rdi, [ktcc_L_str_1535]
         call xp_take
         test eax, eax
         je ktcc_LBB359_5
@@ -45030,7 +45036,7 @@ ktcc_LBB359_3:
         call tcc_mallocz
         mov r12, rax
         mov qword[rax], r15
-        lea rdi, [ktcc_L_str_1555]
+        lea rdi, [ktcc_L_str_1556]
         mov rsi, r15
         xor eax, eax
         call xp_fmt
@@ -45042,7 +45048,7 @@ ktcc_LBB359_3:
         mov rdx, qword[r12 + 8]
         mov rax, qword[r12 + 16]
         mov rsi, qword[rax + 8]
-        lea rdi, [ktcc_L_str_1588]
+        lea rdi, [ktcc_L_str_1589]
         xor eax, eax
         call xp_fmt
         mov rdi, r14
@@ -45057,9 +45063,9 @@ ktcc_LBB359_5:
         cmp dword[rax + 88], 0
         jne ktcc_LBB359_18
 ktcc_LBB359_7:
-        lea rdi, [ktcc_L_str_1723]
+        lea rdi, [ktcc_L_str_1724]
         call xp_need
-        lea rsi, [ktcc_L_str_1740]
+        lea rsi, [ktcc_L_str_1741]
         mov rdi, r14
         call xp_put
         lea r12, [rbp - 96]
@@ -45076,12 +45082,12 @@ ktcc_LBB359_8:
         call xp_take
         test eax, eax
         jne ktcc_LBB359_8
-        lea rdi, [ktcc_L_str_1534]
+        lea rdi, [ktcc_L_str_1535]
         call xp_need
         lea rdi, [ktcc_L_str_49]
         call xp_need
         mov rdi, r14
-        lea rsi, [ktcc_L_str_1742]
+        lea rsi, [ktcc_L_str_1743]
         call xp_put
         mov rdi, rbx
         mov rsi, r14
@@ -45089,11 +45095,11 @@ ktcc_LBB359_8:
         call xp_record_fields
         mov rbx, rax
         mov rdi, r14
-        lea rsi, [ktcc_L_str_1743]
+        lea rsi, [ktcc_L_str_1744]
         call xp_put
         lea rdi, [ktcc_L_str_52]
         call xp_need
-        lea rdi, [ktcc_L_str_185]
+        lea rdi, [ktcc_L_str_186]
         call xp_take
         test eax, eax
         je ktcc_LBB359_12
@@ -45102,7 +45108,7 @@ ktcc_LBB359_8:
         test eax, eax
         je ktcc_LBB359_8
 ktcc_LBB359_12:
-        lea rsi, [ktcc_L_str_1743]
+        lea rsi, [ktcc_L_str_1744]
         mov rdi, r14
         call xp_put
 ktcc_LBB359_17:
@@ -45118,10 +45124,10 @@ ktcc_LBB359_17:
         pop rbp
         ret
 ktcc_LBB359_19:
-        lea rdi, [ktcc_L_str_1741]
+        lea rdi, [ktcc_L_str_1742]
         call xp_error
 ktcc_LBB359_18:
-        lea rdi, [ktcc_L_str_1739]
+        lea rdi, [ktcc_L_str_1740]
         call xp_error
 xp_statement:
         push rbp
@@ -45137,21 +45143,21 @@ xp_statement:
         mov r14, qword[rax + 64]
         mov rdx, qword[rax + 72]
         mov esi, dword[rax + 88]
-        lea rdi, [ktcc_L_str_1747]
+        lea rdi, [ktcc_L_str_1748]
         xor eax, eax
         call xp_fmt
         mov rdi, rax
         call xp_emit
-        lea rdi, [ktcc_L_str_366]
+        lea rdi, [ktcc_L_str_367]
         call xp_take
         test eax, eax
         je ktcc_LBB360_5
-        lea rdi, [ktcc_L_str_1566]
+        lea rdi, [ktcc_L_str_1567]
         call xp_emit
-        lea rdi, [ktcc_L_str_367]
+        lea rdi, [ktcc_L_str_368]
         call xp_block
 ktcc_LBB360_2:
-        lea rdi, [ktcc_L_str_1567]
+        lea rdi, [ktcc_L_str_1568]
 ktcc_LBB360_3:
         call xp_emit
 ktcc_LBB360_4:
@@ -45166,7 +45172,7 @@ ktcc_LBB360_4:
         pop rbp
         ret
 ktcc_LBB360_5:
-        lea rdi, [ktcc_L_str_1748]
+        lea rdi, [ktcc_L_str_1749]
         call xp_take
         test eax, eax
         je ktcc_LBB360_8
@@ -45175,27 +45181,27 @@ ktcc_LBB360_5:
         pop rsi
         mov rdi, rbx
         call xp_expression
-        lea rdi, [ktcc_L_str_1749]
+        lea rdi, [ktcc_L_str_1750]
         call xp_need
         mov rsi, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_1750]
+        lea rdi, [ktcc_L_str_1751]
         xor eax, eax
         call xp_fmt
         mov rdi, rax
         call xp_emit
         call xp_statement
-        lea rdi, [ktcc_L_str_1567]
+        lea rdi, [ktcc_L_str_1568]
         call xp_emit
-        lea rdi, [ktcc_L_str_1751]
+        lea rdi, [ktcc_L_str_1752]
         call xp_take
         test eax, eax
         je ktcc_LBB360_4
-        lea rdi, [ktcc_L_str_1752]
+        lea rdi, [ktcc_L_str_1753]
         call xp_emit
         call xp_statement
         jmp ktcc_LBB360_2
 ktcc_LBB360_8:
-        lea rdi, [ktcc_L_str_1738]
+        lea rdi, [ktcc_L_str_1739]
         call xp_take
         test eax, eax
         je ktcc_LBB360_25
@@ -45205,12 +45211,12 @@ ktcc_LBB360_8:
         mov rdi, r15
         mov esi, ebx
         call xp_expression
-        lea rdi, [ktcc_L_str_1723]
+        lea rdi, [ktcc_L_str_1724]
         call xp_need
         call xp_unique
         mov r14, rax
         mov rdx, qword[r15 + 8]
-        lea rdi, [ktcc_L_str_1812]
+        lea rdi, [ktcc_L_str_1813]
         mov dword[rbp - 48], 0
         mov rsi, rax
         xor eax, eax
@@ -45218,24 +45224,24 @@ ktcc_LBB360_8:
         mov rdi, rax
         call xp_emit
         lea r13, [rbp - 152]
-        lea r12, [ktcc_L_str_1560]
+        lea r12, [ktcc_L_str_1561]
         lea r15, [ktcc_L_str_51]
         mov dword[rbp - 52], ebx
 ktcc_LBB360_10:
-        lea rdi, [ktcc_L_str_367]
+        lea rdi, [ktcc_L_str_368]
         call xp_is
         test eax, eax
         jne ktcc_LBB360_22
-        lea rdi, [ktcc_L_str_1751]
+        lea rdi, [ktcc_L_str_1752]
         call xp_is
         test eax, eax
         jne ktcc_LBB360_22
         test byte[rbp - 48], 1
         je ktcc_LBB360_14
-        lea rdi, [ktcc_L_str_1813]
+        lea rdi, [ktcc_L_str_1814]
         call xp_emit
 ktcc_LBB360_14:
-        lea rdi, [ktcc_L_str_1814]
+        lea rdi, [ktcc_L_str_1815]
         call xp_emit
 ktcc_LBB360_15:
         mov rdi, r13
@@ -45250,7 +45256,7 @@ ktcc_LBB360_15:
         call xp_expression
         mov rdx, qword[rbp - 144]
         mov r8, qword[rbp - 192]
-        lea rdi, [ktcc_L_str_1815]
+        lea rdi, [ktcc_L_str_1816]
         mov rsi, r14
         mov rcx, r14
         xor eax, eax
@@ -45258,7 +45264,7 @@ ktcc_LBB360_15:
         jmp ktcc_LBB360_18
 ktcc_LBB360_17:
         mov rdx, qword[rbp - 144]
-        lea rdi, [ktcc_L_str_1816]
+        lea rdi, [ktcc_L_str_1817]
         mov rsi, r14
         xor eax, eax
         call xp_fmt
@@ -45269,21 +45275,21 @@ ktcc_LBB360_18:
         call xp_is
         test eax, eax
         je ktcc_LBB360_20
-        lea rdi, [ktcc_L_str_1613]
+        lea rdi, [ktcc_L_str_1614]
         call xp_emit
 ktcc_LBB360_20:
         mov rdi, r15
         call xp_take
         test eax, eax
         jne ktcc_LBB360_15
-        lea rdi, [ktcc_L_str_1534]
+        lea rdi, [ktcc_L_str_1535]
         call xp_need
-        lea rdi, [ktcc_L_str_1817]
+        lea rdi, [ktcc_L_str_1818]
         call xp_emit
         call xp_statement
-        lea rdi, [ktcc_L_str_1567]
+        lea rdi, [ktcc_L_str_1568]
         call xp_emit
-        lea rdi, [ktcc_L_str_185]
+        lea rdi, [ktcc_L_str_186]
         call xp_take
         mov cl, 1
         mov dword[rbp - 48], ecx
@@ -45291,31 +45297,31 @@ ktcc_LBB360_20:
         test eax, eax
         jne ktcc_LBB360_10
 ktcc_LBB360_22:
-        lea rdi, [ktcc_L_str_1751]
+        lea rdi, [ktcc_L_str_1752]
         call xp_take
         test eax, eax
         je ktcc_LBB360_40
         cmp dword[rbp - 52], 0
         jne ktcc_LBB360_98
-        lea rdi, [ktcc_L_str_1752]
+        lea rdi, [ktcc_L_str_1753]
         call xp_emit
-        lea rdi, [ktcc_L_str_367]
+        lea rdi, [ktcc_L_str_368]
         call xp_block
-        lea rdi, [ktcc_L_str_1567]
+        lea rdi, [ktcc_L_str_1568]
 ktcc_LBB360_163:
         call xp_emit
         jmp ktcc_LBB360_2
 ktcc_LBB360_25:
-        lea rdi, [ktcc_L_str_1753]
+        lea rdi, [ktcc_L_str_1754]
         call xp_take
         test eax, eax
         je ktcc_LBB360_41
         mov rax, qword[xp]
         mov rax, qword[rax + 192]
         mov qword[rbp - 48], rax
-        lea rdi, [ktcc_L_str_1566]
+        lea rdi, [ktcc_L_str_1567]
         call xp_emit
-        lea r12, [ktcc_L_str_1758]
+        lea r12, [ktcc_L_str_1759]
 ktcc_LBB360_27:
         lea rdi, [rbp - 104]
         push 1
@@ -45330,8 +45336,8 @@ ktcc_LBB360_27:
         mov rax, qword[rbp - 104]
         mov rcx, qword[rbp - 96]
         mov rsi, qword[rax + 8]
-        lea rdi, [ktcc_L_str_1755]
-        lea rax, [ktcc_L_str_1756]
+        lea rdi, [ktcc_L_str_1756]
+        lea rax, [ktcc_L_str_1757]
         cmove rdi, rax
         mov rdx, rbx
         xor eax, eax
@@ -45365,7 +45371,7 @@ ktcc_LBB360_29:
         cmp dword[rbp - 88], 0
         mov rax, rbx
         jne ktcc_LBB360_33
-        lea rdi, [ktcc_L_str_1757]
+        lea rdi, [ktcc_L_str_1758]
         mov rsi, rbx
         xor eax, eax
         call xp_fmt
@@ -45399,7 +45405,7 @@ ktcc_LBB360_36:
         cmp dword[rbp - 88], 0
         mov r13, qword[r15 + 16]
         lea rdx, [ktcc_L_str_80]
-        lea rax, [ktcc_L_str_291]
+        lea rax, [ktcc_L_str_292]
         cmove rdx, rax
         mov rdi, r12
         mov rsi, rbx
@@ -45421,7 +45427,7 @@ ktcc_LBB360_38:
         call xp_take
         test eax, eax
         jne ktcc_LBB360_27
-        lea rdi, [ktcc_L_str_1759]
+        lea rdi, [ktcc_L_str_1760]
         call xp_need
         call xp_statement
         mov rax, qword[xp]
@@ -45429,11 +45435,11 @@ ktcc_LBB360_38:
         mov qword[rax + 192], rcx
         jmp ktcc_LBB360_2
 ktcc_LBB360_40:
-        lea rdi, [ktcc_L_str_367]
+        lea rdi, [ktcc_L_str_368]
         call xp_need
         jmp ktcc_LBB360_2
 ktcc_LBB360_41:
-        lea rdi, [ktcc_L_str_1535]
+        lea rdi, [ktcc_L_str_1536]
         call xp_take
         test eax, eax
         je ktcc_LBB360_45
@@ -45442,21 +45448,21 @@ ktcc_LBB360_41:
         call xp_primary
         cmp dword[rbx + 16], 0
         je ktcc_LBB360_102
-        lea rdi, [ktcc_L_str_1761]
+        lea rdi, [ktcc_L_str_1762]
         call xp_need
         lea rdi, [rbp - 152]
         push 1
         pop rsi
         call xp_expression
-        lea rdi, [ktcc_L_str_1762]
+        lea rdi, [ktcc_L_str_1763]
         call xp_take
         test eax, eax
         je ktcc_LBB360_47
-        lea r15, [ktcc_L_str_1601]
-        lea r12, [ktcc_L_str_1765]
+        lea r15, [ktcc_L_str_1602]
+        lea r12, [ktcc_L_str_1766]
         jmp ktcc_LBB360_48
 ktcc_LBB360_45:
-        lea rdi, [ktcc_L_str_1767]
+        lea rdi, [ktcc_L_str_1768]
         call xp_take
         test eax, eax
         je ktcc_LBB360_49
@@ -45465,10 +45471,10 @@ ktcc_LBB360_45:
         pop rsi
         mov rdi, rbx
         call xp_expression
-        lea rdi, [ktcc_L_str_1759]
+        lea rdi, [ktcc_L_str_1760]
         call xp_need
         mov rsi, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_1768]
+        lea rdi, [ktcc_L_str_1769]
         xor eax, eax
         call xp_fmt
         mov rdi, rax
@@ -45480,17 +45486,17 @@ ktcc_LBB360_45:
         dec dword[rax + 96]
         jmp ktcc_LBB360_2
 ktcc_LBB360_47:
-        lea rdi, [ktcc_L_str_1763]
+        lea rdi, [ktcc_L_str_1764]
         call xp_need
-        lea r15, [ktcc_L_str_1599]
-        lea r12, [ktcc_L_str_1766]
+        lea r15, [ktcc_L_str_1600]
+        lea r12, [ktcc_L_str_1767]
 ktcc_LBB360_48:
         lea rbx, [rbp - 200]
         push 1
         pop rsi
         mov rdi, rbx
         call xp_expression
-        lea rdi, [ktcc_L_str_1759]
+        lea rdi, [ktcc_L_str_1760]
         call xp_need
         call xp_unique
         mov r14, rax
@@ -45498,7 +45504,7 @@ ktcc_LBB360_48:
         mov rcx, rax
         mov rdx, qword[rbp - 144]
         mov r8, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_1764]
+        lea rdi, [ktcc_L_str_1765]
         mov rsi, r14
         mov r9, r14
         xor eax, eax
@@ -45517,18 +45523,18 @@ ktcc_LBB360_48:
         call xp_statement
         mov rax, qword[xp]
         dec dword[rax + 96]
-        lea rdi, [ktcc_L_str_1565]
+        lea rdi, [ktcc_L_str_1566]
         jmp ktcc_LBB360_3
 ktcc_LBB360_49:
-        lea rdi, [ktcc_L_str_1769]
+        lea rdi, [ktcc_L_str_1770]
         call xp_take
         test eax, eax
         je ktcc_LBB360_51
-        lea rdi, [ktcc_L_str_1770]
+        lea rdi, [ktcc_L_str_1771]
         call xp_emit
         mov rax, qword[xp]
         inc dword[rax + 96]
-        lea rdi, [ktcc_L_str_1771]
+        lea rdi, [ktcc_L_str_1772]
         call xp_block
         mov rax, qword[xp]
         dec dword[rax + 96]
@@ -45538,14 +45544,14 @@ ktcc_LBB360_49:
         mov rdi, rbx
         call xp_expression
         mov rsi, qword[rbx + 8]
-        lea rdi, [ktcc_L_str_1772]
+        lea rdi, [ktcc_L_str_1773]
         jmp ktcc_LBB360_55
 ktcc_LBB360_51:
-        lea rdi, [ktcc_L_str_1773]
+        lea rdi, [ktcc_L_str_1774]
         call xp_take
         test eax, eax
         jne ktcc_LBB360_53
-        lea rdi, [ktcc_L_str_1774]
+        lea rdi, [ktcc_L_str_1775]
         call xp_take
         test eax, eax
         je ktcc_LBB360_57
@@ -45553,7 +45559,7 @@ ktcc_LBB360_53:
         mov rax, qword[xp]
         cmp dword[rax + 96], 0
         je ktcc_LBB360_119
-        lea rdi, [ktcc_L_str_1776]
+        lea rdi, [ktcc_L_str_1777]
         mov rsi, r14
 ktcc_LBB360_55:
         xor eax, eax
@@ -45562,7 +45568,7 @@ ktcc_LBB360_56:
         mov rdi, rax
         jmp ktcc_LBB360_3
 ktcc_LBB360_57:
-        lea rdi, [ktcc_L_str_1777]
+        lea rdi, [ktcc_L_str_1778]
         call xp_take
         test eax, eax
         je ktcc_LBB360_60
@@ -45573,16 +45579,16 @@ ktcc_LBB360_57:
         mov rcx, qword[rcx + 24]
         mov rcx, qword[rcx + 16]
         cmp rcx, qword[rax + 272]
-        lea rax, [ktcc_L_str_1779]
-        lea rdi, [ktcc_L_str_1552]
+        lea rax, [ktcc_L_str_1780]
+        lea rdi, [ktcc_L_str_1553]
         cmove rdi, rax
         jmp ktcc_LBB360_3
 ktcc_LBB360_60:
-        lea rdi, [ktcc_L_str_1780]
+        lea rdi, [ktcc_L_str_1781]
         call xp_take
         test eax, eax
         jne ktcc_LBB360_62
-        lea rbx, [ktcc_L_str_1781]
+        lea rbx, [ktcc_L_str_1782]
         mov rdi, rbx
         call xp_take
         test eax, eax
@@ -45611,18 +45617,18 @@ ktcc_LBB360_62:
         jne ktcc_LBB360_68
         mov rsi, qword[rbp - 144]
         mov rdx, qword[rbp - 96]
-        lea rdi, [ktcc_L_str_1783]
+        lea rdi, [ktcc_L_str_1784]
 ktcc_LBB360_66:
         xor eax, eax
         call xp_fmt
         jmp ktcc_LBB360_73
 ktcc_LBB360_67:
-        lea rdi, [ktcc_L_str_1778]
+        lea rdi, [ktcc_L_str_1779]
         jmp ktcc_LBB360_3
 ktcc_LBB360_68:
         lea rdi, [ktcc_L_str_51]
         call xp_take
-        lea rbx, [ktcc_L_str_358]
+        lea rbx, [ktcc_L_str_359]
         mov r14, rbx
         test eax, eax
         je ktcc_LBB360_70
@@ -45646,7 +45652,7 @@ ktcc_LBB360_70:
 ktcc_LBB360_72:
         mov rsi, qword[rbp - 144]
         mov rdx, qword[rbp - 96]
-        lea rdi, [ktcc_L_str_1784]
+        lea rdi, [ktcc_L_str_1785]
         mov rcx, r14
         mov r8, rbx
         xor eax, eax
@@ -45658,10 +45664,6 @@ ktcc_LBB360_73:
         call xp_need
         jmp ktcc_LBB360_4
 ktcc_LBB360_74:
-        lea rdi, [ktcc_L_str_1785]
-        call xp_take
-        test eax, eax
-        jne ktcc_LBB360_78
         lea rdi, [ktcc_L_str_1786]
         call xp_take
         test eax, eax
@@ -45671,6 +45673,10 @@ ktcc_LBB360_74:
         test eax, eax
         jne ktcc_LBB360_78
         lea rdi, [ktcc_L_str_1788]
+        call xp_take
+        test eax, eax
+        jne ktcc_LBB360_78
+        lea rdi, [ktcc_L_str_1789]
         call xp_take
         test eax, eax
         je ktcc_LBB360_89
@@ -45696,7 +45702,7 @@ ktcc_LBB360_78:
         jne ktcc_LBB360_85
 ktcc_LBB360_83:
         mov rdx, qword[rbp - 96]
-        lea rdi, [ktcc_L_str_1790]
+        lea rdi, [ktcc_L_str_1791]
         mov rsi, rdx
         jmp ktcc_LBB360_66
 ktcc_LBB360_84:
@@ -45715,23 +45721,23 @@ ktcc_LBB360_85:
         cmp rax, qword[rcx + 272]
         je ktcc_LBB360_179
         mov rsi, qword[rax + 8]
-        lea rdi, [ktcc_L_str_1791]
+        lea rdi, [ktcc_L_str_1792]
         xor eax, eax
         call xp_fmt
         mov rdx, rax
 ktcc_LBB360_87:
         mov rsi, qword[rbp - 96]
-        lea rdi, [ktcc_L_str_1792]
+        lea rdi, [ktcc_L_str_1793]
         jmp ktcc_LBB360_66
 ktcc_LBB360_88:
-        lea rdi, [ktcc_L_str_1754]
+        lea rdi, [ktcc_L_str_1755]
         call xp_error
 ktcc_LBB360_89:
-        lea rdi, [ktcc_L_str_1793]
+        lea rdi, [ktcc_L_str_1794]
         call xp_take
         test eax, eax
         jne ktcc_LBB360_91
-        lea rdi, [ktcc_L_str_1794]
+        lea rdi, [ktcc_L_str_1795]
         call xp_take
         test eax, eax
         je ktcc_LBB360_99
@@ -45764,13 +45770,13 @@ ktcc_LBB360_91:
         jne ktcc_LBB360_94
         cmp dword[rbp - 136], 0
         je ktcc_LBB360_182
-        lea rdi, [ktcc_L_str_1796]
+        lea rdi, [ktcc_L_str_1797]
         jmp ktcc_LBB360_96
 ktcc_LBB360_94:
         cmp dword[rbp - 88], 0
         je ktcc_LBB360_183
         mov rax, r12
-        lea rdi, [ktcc_L_str_1798]
+        lea rdi, [ktcc_L_str_1799]
         lea r12, [rbp - 96]
         mov qword[rbp - 48], r13
         mov r13, rax
@@ -45784,10 +45790,10 @@ ktcc_LBB360_97:
         call xp_fmt
         jmp ktcc_LBB360_56
 ktcc_LBB360_98:
-        lea rdi, [ktcc_L_str_1818]
+        lea rdi, [ktcc_L_str_1819]
         call xp_error
 ktcc_LBB360_99:
-        lea rdi, [ktcc_L_str_1799]
+        lea rdi, [ktcc_L_str_1800]
         call xp_take
         test eax, eax
         je ktcc_LBB360_103
@@ -45805,14 +45811,14 @@ ktcc_LBB360_99:
         call xp_need
         jmp ktcc_LBB360_109
 ktcc_LBB360_102:
-        lea rdi, [ktcc_L_str_1760]
+        lea rdi, [ktcc_L_str_1761]
         call xp_error
 ktcc_LBB360_103:
-        lea rdi, [ktcc_L_str_1801]
+        lea rdi, [ktcc_L_str_1802]
         call xp_take
         test eax, eax
         jne ktcc_LBB360_105
-        lea rdi, [ktcc_L_str_1802]
+        lea rdi, [ktcc_L_str_1803]
         call xp_take
         test eax, eax
         je ktcc_LBB360_112
@@ -45838,29 +45844,25 @@ ktcc_LBB360_105:
         mov rbx, qword[rbx + 8]
         jmp ktcc_LBB360_111
 ktcc_LBB360_108:
-        lea rbx, [ktcc_L_str_358]
+        lea rbx, [ktcc_L_str_359]
 ktcc_LBB360_109:
-        lea rdi, [ktcc_L_str_1800]
+        lea rdi, [ktcc_L_str_1801]
         mov rsi, rbx
         jmp ktcc_LBB360_55
 ktcc_LBB360_110:
-        lea rbx, [ktcc_L_str_321]
+        lea rbx, [ktcc_L_str_322]
 ktcc_LBB360_111:
         lea rdi, [ktcc_L_str_52]
         call xp_need
         mov rsi, qword[rbp - 96]
         cmp byte[r14], 105
-        lea rax, [ktcc_L_str_1597]
+        lea rax, [ktcc_L_str_1598]
         lea rdx, [ktcc_L_str_76]
         cmove rdx, rax
-        lea rdi, [ktcc_L_str_1804]
+        lea rdi, [ktcc_L_str_1805]
         mov rcx, rbx
         jmp ktcc_LBB360_97
 ktcc_LBB360_112:
-        lea rdi, [ktcc_L_str_1805]
-        call xp_take
-        test eax, eax
-        jne ktcc_LBB360_116
         lea rdi, [ktcc_L_str_1806]
         call xp_take
         test eax, eax
@@ -45870,6 +45872,10 @@ ktcc_LBB360_112:
         test eax, eax
         jne ktcc_LBB360_116
         lea rdi, [ktcc_L_str_1808]
+        call xp_take
+        test eax, eax
+        jne ktcc_LBB360_116
+        lea rdi, [ktcc_L_str_1809]
         call xp_take
         test eax, eax
         je ktcc_LBB360_170
@@ -45892,7 +45898,7 @@ ktcc_LBB360_118:
         xor r13d, r13d
         jmp ktcc_LBB360_159
 ktcc_LBB360_119:
-        lea rdi, [ktcc_L_str_1775]
+        lea rdi, [ktcc_L_str_1776]
         call xp_error
 ktcc_LBB360_120:
         mov r14b, 1
@@ -45916,16 +45922,16 @@ ktcc_LBB360_121:
         mov rdx, rbx
         cmp rax, rsi
         je ktcc_LBB360_154
-        lea rdx, [ktcc_L_str_119]
+        lea rdx, [ktcc_L_str_120]
         cmp rax, qword[rcx + 248]
         je ktcc_LBB360_154
-        lea rdx, [ktcc_L_str_1823]
+        lea rdx, [ktcc_L_str_1824]
         cmp rax, qword[rcx + 240]
         je ktcc_LBB360_154
         mov eax, dword[rax]
         cmp eax, 1
         je ktcc_LBB360_153
-        lea rdx, [ktcc_L_str_407]
+        lea rdx, [ktcc_L_str_408]
         cmp eax, 4
         je ktcc_LBB360_154
         jmp ktcc_LBB360_186
@@ -45941,13 +45947,13 @@ ktcc_LBB360_130:
         mov rdx, qword[rbp - 96]
         cmp byte[rbp - 48], 114
         jne ktcc_LBB360_136
-        lea rdi, [ktcc_L_str_1820]
+        lea rdi, [ktcc_L_str_1821]
         jmp ktcc_LBB360_137
 ktcc_LBB360_133:
-        lea rdi, [ktcc_L_str_1534]
+        lea rdi, [ktcc_L_str_1535]
         call xp_take
-        lea r14, [ktcc_L_str_358]
-        lea r12, [ktcc_L_str_1831]
+        lea r14, [ktcc_L_str_359]
+        lea r12, [ktcc_L_str_1832]
         test eax, eax
         je ktcc_LBB360_143
         lea rdi, [rbp - 152]
@@ -45955,7 +45961,7 @@ ktcc_LBB360_133:
         pop rsi
         call xp_expression
         mov r14, qword[rbp - 144]
-        lea rdi, [ktcc_L_str_1534]
+        lea rdi, [ktcc_L_str_1535]
         call xp_take
         test eax, eax
         je ktcc_LBB360_142
@@ -45966,32 +45972,32 @@ ktcc_LBB360_133:
         mov r12, qword[rbp - 144]
         jmp ktcc_LBB360_143
 ktcc_LBB360_136:
-        lea rdi, [ktcc_L_str_1821]
+        lea rdi, [ktcc_L_str_1822]
 ktcc_LBB360_137:
         mov rsi, r13
         xor eax, eax
         call xp_fmt
         jmp ktcc_LBB360_156
 ktcc_LBB360_138:
-        lea rdx, [ktcc_L_str_1826]
+        lea rdx, [ktcc_L_str_1827]
         cmp rax, rsi
         je ktcc_LBB360_141
-        lea rdx, [ktcc_L_str_1827]
+        lea rdx, [ktcc_L_str_1828]
         cmp rax, qword[rcx + 248]
         je ktcc_LBB360_141
         cmp dword[rax], 1
-        lea rdx, [ktcc_L_str_1828]
+        lea rdx, [ktcc_L_str_1829]
         jne ktcc_LBB360_188
 ktcc_LBB360_141:
         mov rsi, qword[rbp - 96]
-        lea rdi, [ktcc_L_str_1830]
+        lea rdi, [ktcc_L_str_1831]
         xor eax, eax
         call xp_fmt
         mov rdi, rax
         xor r13d, r13d
         jmp ktcc_LBB360_157
 ktcc_LBB360_142:
-        lea r12, [ktcc_L_str_1831]
+        lea r12, [ktcc_L_str_1832]
 ktcc_LBB360_143:
         mov r15, qword[rbp - 104]
         mov rdi, r15
@@ -46020,37 +46026,37 @@ ktcc_LBB360_145:
         cmp eax, 4
         jne ktcc_LBB360_147
         mov rsi, qword[rbp - 96]
-        lea rdi, [ktcc_L_str_1832]
+        lea rdi, [ktcc_L_str_1833]
         mov rdx, r14
         mov rcx, r12
         jmp ktcc_LBB360_155
 ktcc_LBB360_147:
         mov rcx, qword[xp]
-        lea rsi, [ktcc_L_str_1833]
+        lea rsi, [ktcc_L_str_1834]
         cmp r15, qword[rcx + 264]
         je ktcc_LBB360_152
-        lea rsi, [ktcc_L_str_1834]
+        lea rsi, [ktcc_L_str_1835]
         cmp r15, qword[rcx + 248]
         je ktcc_LBB360_152
-        lea rsi, [ktcc_L_str_1835]
+        lea rsi, [ktcc_L_str_1836]
         cmp r15, qword[rcx + 240]
         je ktcc_LBB360_152
-        lea rsi, [ktcc_L_str_1836]
+        lea rsi, [ktcc_L_str_1837]
         cmp eax, 1
         je ktcc_LBB360_152
-        lea rsi, [ktcc_L_str_1836]
+        lea rsi, [ktcc_L_str_1837]
         cmp eax, 10
         jne ktcc_LBB360_189
 ktcc_LBB360_152:
         mov rdx, qword[rbp - 96]
-        lea rdi, [ktcc_L_str_1838]
+        lea rdi, [ktcc_L_str_1839]
         mov rcx, r14
         jmp ktcc_LBB360_155
 ktcc_LBB360_153:
-        lea rdx, [ktcc_L_str_121]
+        lea rdx, [ktcc_L_str_122]
 ktcc_LBB360_154:
         mov rsi, qword[rbp - 96]
-        lea rdi, [ktcc_L_str_1825]
+        lea rdi, [ktcc_L_str_1826]
         mov rcx, r13
 ktcc_LBB360_155:
         xor eax, eax
@@ -46073,7 +46079,7 @@ ktcc_LBB360_159:
         jne ktcc_LBB360_166
         test r13, r13
         je ktcc_LBB360_168
-        lea rdi, [ktcc_L_str_1840]
+        lea rdi, [ktcc_L_str_1841]
         mov rsi, r13
         xor eax, eax
         call xp_fmt
@@ -46086,41 +46092,41 @@ ktcc_LBB360_164:
         je ktcc_LBB360_2
         jmp ktcc_LBB360_167
 ktcc_LBB360_166:
-        lea rdi, [ktcc_L_str_1839]
+        lea rdi, [ktcc_L_str_1840]
         call xp_emit
         test r13, r13
         je ktcc_LBB360_4
 ktcc_LBB360_167:
-        lea rdi, [ktcc_L_str_1842]
+        lea rdi, [ktcc_L_str_1843]
         mov rsi, r13
         jmp ktcc_LBB360_55
 ktcc_LBB360_168:
-        lea rdi, [ktcc_L_str_1841]
+        lea rdi, [ktcc_L_str_1842]
         jmp ktcc_LBB360_3
 ktcc_LBB360_169:
-        lea rdi, [ktcc_L_str_1782]
+        lea rdi, [ktcc_L_str_1783]
         call xp_error
 ktcc_LBB360_170:
-        lea rdi, [ktcc_L_str_185]
+        lea rdi, [ktcc_L_str_186]
         call xp_is
         test eax, eax
         jne ktcc_LBB360_4
-        lea rdi, [ktcc_L_str_1751]
+        lea rdi, [ktcc_L_str_1752]
         call xp_is
         test eax, eax
         jne ktcc_LBB360_4
-        lea rdi, [ktcc_L_str_367]
+        lea rdi, [ktcc_L_str_368]
         call xp_is
         test eax, eax
         jne ktcc_LBB360_4
-        lea rdi, [ktcc_L_str_1771]
+        lea rdi, [ktcc_L_str_1772]
         call xp_is
         test eax, eax
         jne ktcc_LBB360_4
         lea rbx, [rbp - 104]
         mov rdi, rbx
         call xp_primary
-        lea rdi, [ktcc_L_str_1761]
+        lea rdi, [ktcc_L_str_1762]
         call xp_take
         mov ecx, dword[rbx + 16]
         test eax, eax
@@ -46146,53 +46152,53 @@ ktcc_LBB360_170:
         movups dqword[rsp], xmm0
         call xp_cast
         add rsp, 48
-        lea rdi, [ktcc_L_str_1810]
+        lea rdi, [ktcc_L_str_1811]
         mov rsi, r14
         mov rdx, rax
         xor eax, eax
         call xp_fmt
         jmp ktcc_LBB360_56
 ktcc_LBB360_178:
-        lea rdi, [ktcc_L_str_1789]
+        lea rdi, [ktcc_L_str_1790]
         call xp_error
 ktcc_LBB360_179:
-        lea rdi, [ktcc_L_str_1692]
+        lea rdi, [ktcc_L_str_1693]
         call xp_error
 ktcc_LBB360_180:
         or ecx, dword[rbp - 84]
         jne ktcc_LBB360_191
         mov rsi, qword[rbp - 96]
-        lea rdi, [ktcc_L_str_1776]
+        lea rdi, [ktcc_L_str_1777]
         jmp ktcc_LBB360_55
 ktcc_LBB360_182:
-        lea rdi, [ktcc_L_str_1795]
+        lea rdi, [ktcc_L_str_1796]
         call xp_error
 ktcc_LBB360_183:
-        lea rdi, [ktcc_L_str_1797]
+        lea rdi, [ktcc_L_str_1798]
         call xp_error
 ktcc_LBB360_184:
-        lea rdi, [ktcc_L_str_1803]
+        lea rdi, [ktcc_L_str_1804]
         call xp_error
 ktcc_LBB360_185:
-        lea rdi, [ktcc_L_str_1822]
+        lea rdi, [ktcc_L_str_1823]
         call xp_error
 ktcc_LBB360_186:
-        lea rdi, [ktcc_L_str_1824]
+        lea rdi, [ktcc_L_str_1825]
         call xp_error
 ktcc_LBB360_187:
-        lea rdi, [ktcc_L_str_1819]
+        lea rdi, [ktcc_L_str_1820]
         call xp_error
 ktcc_LBB360_188:
-        lea rdi, [ktcc_L_str_1829]
+        lea rdi, [ktcc_L_str_1830]
         call xp_error
 ktcc_LBB360_189:
-        lea rdi, [ktcc_L_str_1837]
+        lea rdi, [ktcc_L_str_1838]
         call xp_error
 ktcc_LBB360_190:
-        lea rdi, [ktcc_L_str_1809]
+        lea rdi, [ktcc_L_str_1810]
         call xp_error
 ktcc_LBB360_191:
-        lea rdi, [ktcc_L_str_1811]
+        lea rdi, [ktcc_L_str_1812]
         call xp_error
 tcc_compile:
         push rbp
@@ -46418,7 +46424,7 @@ ktcc_LBB361_21:
         pop rbp
         ret
 ktcc_LBB361_22:
-        lea rdi, [ktcc_L_str_1847]
+        lea rdi, [ktcc_L_str_1848]
         call expect
 preprocess_init:
         push rbp
@@ -46477,23 +46483,23 @@ startup_override:
         mov rbp, rsp
         push rbx
         push rax
-        lea rdi, [ktcc_L_str_1930]
+        lea rdi, [ktcc_L_str_1931]
         call startup_symbol
         test eax, eax
         je ktcc_LBB364_2
-        lea rbx, [ktcc_L_str_1931]
+        lea rbx, [ktcc_L_str_1932]
         jmp ktcc_LBB364_6
 ktcc_LBB364_2:
-        lea rdi, [ktcc_L_str_1932]
+        lea rdi, [ktcc_L_str_1933]
         call startup_symbol
         test eax, eax
         je ktcc_LBB364_5
-        lea rbx, [ktcc_L_str_734]
+        lea rbx, [ktcc_L_str_735]
         mov rdi, rbx
         call startup_symbol
         test eax, eax
         jne ktcc_LBB364_6
-        lea rbx, [ktcc_L_str_1931]
+        lea rbx, [ktcc_L_str_1932]
         mov rdi, rbx
         call startup_symbol
         test eax, eax
@@ -46591,7 +46597,7 @@ load_object:
         mov qword[rbp - 56], rcx
         cmp rcx, 8
         jb ktcc_LBB367_65
-        lea rsi, [ktcc_L_str_2082]
+        lea rsi, [ktcc_L_str_2083]
         push 8
         pop rbx
         mov rdi, qword[rbp - 96]
@@ -46600,7 +46606,7 @@ load_object:
         mov dword[rbp - 48], eax
         test eax, eax
         je ktcc_LBB367_4
-        lea rsi, [ktcc_L_str_2083]
+        lea rsi, [ktcc_L_str_2084]
         push 8
         pop rdx
         mov rdi, qword[rbp - 96]
@@ -46970,7 +46976,7 @@ ktcc_LBB367_64:
         pop rbp
         jmp free
 ktcc_LBB367_65:
-        lea rdi, [ktcc_L_str_2084]
+        lea rdi, [ktcc_L_str_2085]
         mov rsi, qword[rbp - 72]
         xor eax, eax
         call tcc_error
@@ -47021,7 +47027,7 @@ ktcc_LBB368_4:
         jne ktcc_LBB368_4
         mov edi, r13d
         call close
-        lea rdi, [ktcc_L_str_2081]
+        lea rdi, [ktcc_L_str_2082]
 ktcc_LBB368_7:
         mov rsi, qword[rbp - 48]
 ktcc_LBB368_12:
@@ -47042,15 +47048,15 @@ ktcc_LBB368_8:
         pop rbp
         ret
 ktcc_LBB368_9:
-        lea rdi, [ktcc_L_str_2079]
+        lea rdi, [ktcc_L_str_2080]
         jmp ktcc_LBB368_11
 ktcc_LBB368_10:
-        lea rdi, [ktcc_L_str_2080]
+        lea rdi, [ktcc_L_str_2081]
 ktcc_LBB368_11:
         mov rsi, rbx
         jmp ktcc_LBB368_12
 ktcc_LBB368_13:
-        lea rdi, [ktcc_L_str_2079]
+        lea rdi, [ktcc_L_str_2080]
         jmp ktcc_LBB368_7
 merge_object:
         push rbp
@@ -47060,134 +47066,133 @@ merge_object:
         push r13
         push r12
         push rbx
-        sub rsp, 808
-        mov qword[rbp - 48], rdx
-        mov qword[rbp - 272], rsi
-        mov qword[rbp - 80], rdi
+        sub rsp, 328
+        mov qword[rbp - 64], rdx
+        mov qword[rbp - 320], rsi
+        mov qword[rbp - 224], rdi
         cmp rcx, 64
-        jb ktcc_LBB369_289
-        mov rdi, qword[rbp - 48]
+        jb ktcc_LBB369_293
+        mov r15, rcx
+        mov rdi, qword[rbp - 64]
         movzx ebx, word[rdi + 60]
-        lea rsi, [ktcc_L_str_2095]
+        lea rsi, [ktcc_L_str_2096]
         push 7
         pop rdx
-        mov qword[rbp - 96], rcx
         call memcmp
-        mov rsi, qword[rbp - 96]
         test eax, eax
-        jne ktcc_LBB369_289
-        mov rax, qword[rbp - 48]
+        jne ktcc_LBB369_293
+        mov rax, qword[rbp - 64]
         cmp word[rax + 16], 1
-        jne ktcc_LBB369_289
-        mov rax, qword[rbp - 48]
+        jne ktcc_LBB369_293
+        mov rax, qword[rbp - 64]
         cmp word[rax + 18], 62
-        jne ktcc_LBB369_289
-        mov rax, qword[rbp - 48]
+        jne ktcc_LBB369_293
+        mov rax, qword[rbp - 64]
         cmp dword[rax + 20], 1
-        jne ktcc_LBB369_289
-        mov rax, qword[rbp - 48]
+        jne ktcc_LBB369_293
+        mov rax, qword[rbp - 64]
         cmp word[rax + 52], 64
-        jne ktcc_LBB369_289
-        mov rax, qword[rbp - 48]
+        jne ktcc_LBB369_293
+        mov rax, qword[rbp - 64]
         cmp word[rax + 58], 64
-        jne ktcc_LBB369_289
+        jne ktcc_LBB369_293
         mov rdx, rbx
-        lea eax, [rbx - 257]
-        cmp ax, -255
-        jb ktcc_LBB369_289
-        mov rax, qword[rbp - 48]
+        lea eax, [rbx + 256]
+        cmp ax, 258
+        jb ktcc_LBB369_293
+        mov rax, qword[rbp - 64]
         cmp word[rax + 62], dx
-        jae ktcc_LBB369_289
-        mov rax, qword[rbp - 48]
+        jae ktcc_LBB369_293
+        mov rax, qword[rbp - 64]
         mov rcx, qword[rax + 40]
-        mov rax, rsi
+        mov rax, r15
         sub rax, rcx
-        jb ktcc_LBB369_289
+        jb ktcc_LBB369_293
         and ecx, 7
-        jne ktcc_LBB369_289
-        mov r15d, edx
-        shl r15d, 6
-        cmp r15, rax
-        ja ktcc_LBB369_289
-        mov rdi, r15
-        mov qword[rbp - 56], rdx
+        jne ktcc_LBB369_293
+        mov ebx, edx
+        shl ebx, 6
+        cmp rbx, rax
+        ja ktcc_LBB369_293
+        mov rdi, rbx
+        mov qword[rbp - 48], rdx
         call tcc_malloc
-        mov rbx, rax
-        mov rax, qword[rbp - 48]
+        mov r14, rax
+        mov rax, qword[rbp - 64]
         mov rsi, qword[rax + 40]
         add rsi, rax
-        mov rdi, rbx
-        mov rdx, r15
+        mov rdi, r14
+        mov rdx, rbx
         call memcpy
-        mov r10, qword[rbp - 96]
-        mov r8, qword[rbp - 56]
-        push 64
-        pop rcx
-        lea rdi, [rbp - 832]
-        xor eax, eax
-        rep stosd
-        cmp dword[rbx + 4], 0
-        jne ktcc_LBB369_289
-        mov r9, rbx
         mov rax, qword[rbp - 48]
+        lea edi, [rax + rax]
+        call tcc_mallocz
+        mov rdi, qword[rbp - 48]
+        mov qword[rbp - 152], rax
+        cmp dword[r14 + 4], 0
+        jne ktcc_LBB369_293
+        mov rax, qword[rbp - 64]
         movzx eax, word[rax + 62]
         shl eax, 6
-        add rax, rbx
-        mov qword[rbp - 192], rax
+        add rax, r14
+        mov qword[rbp - 136], rax
         cmp dword[rax + 4], 3
-        jne ktcc_LBB369_289
-        push 64
-        pop rcx
-        lea rdi, [rbp - 576]
-        xor eax, eax
-        rep stosd
-        mov rax, qword[rbp - 192]
-        mov r11, qword[rax + 32]
-        test r11, r11
-        je ktcc_LBB369_289
-        mov rax, qword[rbp - 192]
-        mov r12, qword[rax + 24]
-        mov rax, r10
-        sub rax, r12
-        jb ktcc_LBB369_289
-        cmp r11, rax
-        ja ktcc_LBB369_289
-        add r12, qword[rbp - 48]
-        cmp byte[r11 + r12 - 1], 0
-        jne ktcc_LBB369_289
-        lea r13, [r9 + 64]
+        jne ktcc_LBB369_293
+        mov qword[rbp - 72], r14
+        call tcc_mallocz
+        mov r9, qword[rbp - 72]
+        mov r8, qword[rbp - 48]
+        mov qword[rbp - 88], rax
+        mov rax, qword[rbp - 136]
+        mov rax, qword[rax + 32]
+        test rax, rax
+        je ktcc_LBB369_293
+        mov rcx, qword[rbp - 136]
+        mov rcx, qword[rcx + 24]
+        mov rdx, r15
+        sub rdx, rcx
+        jb ktcc_LBB369_293
+        cmp rax, rdx
+        ja ktcc_LBB369_293
+        add rcx, qword[rbp - 64]
+        cmp byte[rax + rcx - 1], 0
+        jne ktcc_LBB369_293
+        lea r14, [r9 + 64]
         push 1
-        pop rbx
-        xor r14d, r14d
-        mov qword[rbp - 64], r9
-        mov qword[rbp - 112], r11
+        pop r12
+        mov qword[rbp - 120], 0
+        lea r13, [ktcc_L_str_2101]
+        mov r10d, 131346
 ktcc_LBB369_19:
-        cmp r8, rbx
+        cmp r8, r12
         je ktcc_LBB369_56
-        mov rax, qword[r13 + 32]
+        mov rax, qword[r14 + 32]
         cmp rax, 67108864
         ja ktcc_LBB369_56
-        mov rcx, qword[r13 + 24]
-        mov rsi, r10
+        mov rcx, qword[r14 + 24]
+        mov rsi, r15
         sub rsi, rcx
         jb ktcc_LBB369_56
-        mov edx, dword[r13 + 4]
+        mov edx, dword[r14 + 4]
         cmp edx, 8
         setne dil
         cmp rax, rsi
         seta sil
         test sil, dil
         jne ktcc_LBB369_56
-        mov r15d, dword[r13]
-        cmp r11, r15
+        mov esi, dword[r14]
+        mov rdi, qword[rbp - 136]
+        cmp qword[rdi + 32], rsi
         jbe ktcc_LBB369_56
-        add r15, r12
-        test byte[r13 + 8], 7
+        mov rdi, qword[rbp - 136]
+        mov rbx, qword[rdi + 24]
+        add rbx, qword[rbp - 64]
+        add rbx, rsi
+        test byte[r14 + 8], 7
         je ktcc_LBB369_30
         cmp edx, 17
         ja ktcc_LBB369_29
-        mov esi, 131346
-        bt esi, edx
+        bt r10d, edx
         jb ktcc_LBB369_55
         cmp edx, 2
         je ktcc_LBB369_42
@@ -47214,1062 +47219,1070 @@ ktcc_LBB369_30:
         je ktcc_LBB369_53
         cmp edx, 1
         jne ktcc_LBB369_56
-        mov rdi, r15
-        lea rsi, [ktcc_L_str_2096]
-        call strcmp
-        mov r11, qword[rbp - 112]
-        mov r10, qword[rbp - 96]
-        mov r9, qword[rbp - 64]
-        mov r8, qword[rbp - 56]
-        test eax, eax
-        je ktcc_LBB369_54
-        mov rdi, r15
+        mov rdi, rbx
         lea rsi, [ktcc_L_str_2097]
         call strcmp
-        mov r11, qword[rbp - 112]
-        mov r10, qword[rbp - 96]
-        mov r9, qword[rbp - 64]
-        mov r8, qword[rbp - 56]
+        mov r10d, 131346
+        mov r9, qword[rbp - 72]
+        mov r8, qword[rbp - 48]
         test eax, eax
         je ktcc_LBB369_54
-        mov rdi, r15
+        mov rdi, rbx
         lea rsi, [ktcc_L_str_2098]
         call strcmp
-        mov r11, qword[rbp - 112]
-        mov r10, qword[rbp - 96]
-        mov r9, qword[rbp - 64]
-        mov r8, qword[rbp - 56]
+        mov r10d, 131346
+        mov r9, qword[rbp - 72]
+        mov r8, qword[rbp - 48]
         test eax, eax
         je ktcc_LBB369_54
-        mov rdi, r15
+        mov rdi, rbx
         lea rsi, [ktcc_L_str_2099]
+        call strcmp
+        mov r10d, 131346
+        mov r9, qword[rbp - 72]
+        mov r8, qword[rbp - 48]
+        test eax, eax
+        je ktcc_LBB369_54
+        mov rdi, rbx
+        lea rsi, [ktcc_L_str_2100]
         push 7
         pop rdx
         call strncmp
-        mov r11, qword[rbp - 112]
-        mov r10, qword[rbp - 96]
-        mov r9, qword[rbp - 64]
-        mov r8, qword[rbp - 56]
+        mov r10d, 131346
+        mov r9, qword[rbp - 72]
+        mov r8, qword[rbp - 48]
         test eax, eax
         je ktcc_LBB369_54
         jmp ktcc_LBB369_55
 ktcc_LBB369_42:
-        test r14, r14
+        cmp qword[rbp - 120], 0
         jne ktcc_LBB369_56
-        mov edx, dword[r13 + 40]
+        mov edx, dword[r14 + 40]
         cmp edx, r8d
-        jae ktcc_LBB369_289
+        jae ktcc_LBB369_293
         shl rdx, 6
         cmp dword[r9 + rdx + 4], 3
-        jne ktcc_LBB369_289
+        jne ktcc_LBB369_293
         test rax, rax
-        je ktcc_LBB369_289
+        je ktcc_LBB369_293
         xor edx, edx
         push 24
         pop rsi
         div esi
         test edx, edx
-        jne ktcc_LBB369_289
-        cmp qword[r13 + 56], 24
-        jne ktcc_LBB369_289
-        mov r14, r13
+        jne ktcc_LBB369_293
+        cmp qword[r14 + 56], 24
+        jne ktcc_LBB369_293
+        mov qword[rbp - 120], r14
         and ecx, 7
         je ktcc_LBB369_55
-        jmp ktcc_LBB369_289
+        jmp ktcc_LBB369_293
 ktcc_LBB369_49:
         test rax, rax
         je ktcc_LBB369_56
-        add rcx, qword[rbp - 48]
+        add rcx, qword[rbp - 64]
         cmp byte[rax + rcx - 1], 0
         je ktcc_LBB369_55
         jmp ktcc_LBB369_56
 ktcc_LBB369_51:
-        mov rdi, r15
-        lea rsi, [ktcc_L_str_2101]
+        mov rdi, rbx
+        lea rsi, [ktcc_L_str_2102]
         call strcmp
-        mov r11, qword[rbp - 112]
-        mov r10, qword[rbp - 96]
-        mov r9, qword[rbp - 64]
-        mov r8, qword[rbp - 56]
+        mov r10d, 131346
+        mov r9, qword[rbp - 72]
+        mov r8, qword[rbp - 48]
         test eax, eax
         jne ktcc_LBB369_56
-        mov dword[r13 + 4], 1
+        mov dword[r14 + 4], 1
         jmp ktcc_LBB369_55
 ktcc_LBB369_53:
-        mov rdi, r15
-        lea rsi, [ktcc_L_str_2100]
+        mov rdi, rbx
+        mov rsi, r13
         call strcmp
-        mov r11, qword[rbp - 112]
-        mov r10, qword[rbp - 96]
-        mov r9, qword[rbp - 64]
-        mov r8, qword[rbp - 56]
+        mov r10d, 131346
+        mov r9, qword[rbp - 72]
+        mov r8, qword[rbp - 48]
         test eax, eax
         jne ktcc_LBB369_56
 ktcc_LBB369_54:
-        mov byte[rbp + rbx - 576], 1
+        mov rax, qword[rbp - 88]
+        mov byte[rax + r12], 1
 ktcc_LBB369_55:
-        inc rbx
-        add r13, 64
+        inc r12
+        add r14, 64
         jmp ktcc_LBB369_19
 ktcc_LBB369_56:
-        cmp rbx, r8
-        jb ktcc_LBB369_289
-        test r14, r14
-        je ktcc_LBB369_289
+        cmp r12, r8
+        jb ktcc_LBB369_293
+        cmp qword[rbp - 120], 0
+        je ktcc_LBB369_293
         imul rdi, r8, 24
+        mov rbx, r8
+        mov r14, r9
         call tcc_mallocz
-        mov qword[rbp - 120], rax
-        mov ecx, dword[r14 + 40]
-        shl rcx, 6
-        mov rax, qword[rbp - 64]
-        add rax, rcx
-        mov qword[rbp - 216], rax
-        mov rdi, qword[r14 + 24]
-        mov rax, qword[r14 + 32]
-        mov rsi, qword[rbp - 48]
-        mov qword[rbp - 288], rdi
-        lea rdx, [rsi + rdi]
-        mov qword[rbp - 96], rdx
-        mov qword[rbp - 240], 0
-        push 24
-        pop rdi
-        xor edx, edx
-        div rdi
-        mov rdx, rax
-        mov rax, qword[rbp - 64]
-        mov rax, qword[rax + rcx + 24]
-        add rax, rsi
         mov qword[rbp - 104], rax
-        mov qword[rbp - 112], rdx
-        mov edi, edx
-        mov qword[rbp - 256], rdi
+        mov rdx, qword[rbp - 120]
+        mov ecx, dword[rdx + 40]
+        shl rcx, 6
+        lea rax, [r14 + rcx]
+        mov qword[rbp - 144], rax
+        mov rax, qword[rdx + 24]
+        mov qword[rbp - 264], rax
+        mov rax, qword[rdx + 32]
+        push 24
+        pop rsi
+        xor edx, edx
+        div rsi
+        mov rcx, qword[r14 + rcx + 24]
+        mov qword[rbp - 80], rcx
+        mov qword[rbp - 248], rax
+        mov edi, eax
+        mov qword[rbp - 288], rdi
         call tcc_mallocz
-        mov r10, qword[rbp - 64]
-        mov r11, qword[rbp - 56]
-        mov qword[rbp - 176], rax
-        sub r14, r10
-        sar r14, 6
-        mov qword[rbp - 200], r14
-        lea eax, [4*r11]
-        mov qword[rbp - 136], rax
-        lea rax, [r10 + 108]
-        mov qword[rbp - 152], rax
-        push 1
-        pop r13
+        mov qword[rbp - 168], rax
+        mov r13, qword[rbp - 224]
+        mov eax, dword[r13 + 3192]
+        add eax, ebx
+        add eax, eax
+        push 16
+        pop rcx
 ktcc_LBB369_59:
-        cmp r13, r11
-        jae ktcc_LBB369_104
-        mov rdx, r13
-        shl rdx, 6
-        cmp dword[r10 + rdx + 4], 17
-        jne ktcc_LBB369_103
-        add rdx, r10
-        cmp qword[rdx + 8], 0
-        jne ktcc_LBB369_289
-        mov eax, dword[rdx + 40]
-        cmp qword[rbp - 200], rax
-        jne ktcc_LBB369_289
-        mov eax, dword[rdx + 44]
-        test rax, rax
-        je ktcc_LBB369_289
-        cmp eax, dword[rbp - 112]
-        jae ktcc_LBB369_289
-        cmp qword[rdx + 56], 4
-        jne ktcc_LBB369_289
-        mov rdi, qword[rdx + 32]
-        cmp rdi, 8
-        jb ktcc_LBB369_289
-        mov ecx, edi
-        and ecx, 3
-        jne ktcc_LBB369_289
-        cmp rdi, qword[rbp - 136]
-        ja ktcc_LBB369_289
-        imul rax, rax, 24
-        mov rcx, qword[rbp - 96]
-        mov r8d, dword[rcx + rax]
-        mov rax, qword[rbp - 216]
-        cmp qword[rax + 32], r8
-        jbe ktcc_LBB369_289
-        mov r12, qword[rdx + 24]
-        mov rax, qword[rbp - 48]
-        mov eax, dword[rax + r12]
-        mov dword[rbp - 72], eax
-        cmp eax, 1
-        ja ktcc_LBB369_289
-        add r8, qword[rbp - 104]
-        mov esi, dword[rbp - 72]
-        test esi, esi
-        mov qword[rbp - 88], r8
-        mov qword[rbp - 144], rdx
-        mov qword[rbp - 160], rdi
-        je ktcc_LBB369_81
-        cmp byte[r8], 0
-        je ktcc_LBB369_289
-        mov r15, qword[symtab_section]
-        mov rax, qword[r15 + 8]
-        mov qword[rbp - 128], rax
-        mov rax, qword[rbp - 80]
-        movsxd rbx, dword[rax + 3192]
+        mov edx, ecx
+        lea ecx, [rdx + rdx]
+        cmp edx, eax
+        jb ktcc_LBB369_59
+        mov edi, edx
+        dec edx
+        mov qword[rbp - 232], rdx
+        shl rdi, 4
+        call tcc_mallocz
+        mov qword[rbp - 192], rax
+        mov rbx, qword[symtab_section]
+        mov r14, qword[rbx + 8]
         push 1
-        pop r14
-ktcc_LBB369_74:
-        cmp r14, rbx
-        jge ktcc_LBB369_80
-        mov rax, qword[rbp - 80]
-        mov rax, qword[rax + 3184]
-        mov rcx, qword[rax + 8*r14]
-        cmp dword[rcx + 32], 17
-        jne ktcc_LBB369_79
-        movsxd rax, dword[rcx + 40]
-        test rax, rax
-        je ktcc_LBB369_79
-        mov rcx, qword[rcx + 8]
-        cmp dword[rcx], 1
-        jne ktcc_LBB369_79
-        mov rcx, qword[r15 + 88]
-        imul rax, rax, 24
-        mov rdx, qword[rbp - 128]
-        mov edi, dword[rdx + rax]
-        add rdi, qword[rcx + 8]
-        mov rsi, r8
-        call strcmp
-        mov r8, qword[rbp - 88]
-        mov r10, qword[rbp - 64]
-        mov r11, qword[rbp - 56]
-        test eax, eax
-        je ktcc_LBB369_80
-ktcc_LBB369_79:
-        inc r14
-        jmp ktcc_LBB369_74
-ktcc_LBB369_80:
-        xor r15d, r15d
-        cmp r14, rbx
-        setl r15b
-        mov esi, dword[rbp - 72]
-        jmp ktcc_LBB369_82
-ktcc_LBB369_81:
-        xor r15d, r15d
-ktcc_LBB369_82:
-        add r12, qword[rbp - 48]
-        mov r14, qword[rbp - 152]
+        pop r15
+        mov r11, qword[rbp - 48]
+        mov r10, qword[rbp - 72]
+ktcc_LBB369_61:
+        movsxd rax, dword[r13 + 3192]
+        cmp r15, rax
+        jge ktcc_LBB369_71
+        mov rax, qword[r13 + 3184]
+        mov r12, qword[rax + 8*r15]
+        test byte[r12 + 37], 2
+        jne ktcc_LBB369_70
+        xor ecx, ecx
+        cmp dword[r12 + 32], 17
+        sete al
+        jne ktcc_LBB369_67
+        movsxd rdx, dword[r12 + 40]
+        test rdx, rdx
+        je ktcc_LBB369_70
+        mov rsi, qword[r12 + 8]
+        cmp dword[rsi], 1
+        jne ktcc_LBB369_70
+        mov rsi, qword[rbx + 88]
+        imul rdx, rdx, 24
+        mov edx, dword[r14 + rdx]
+        add rdx, qword[rsi + 8]
+        jmp ktcc_LBB369_68
+ktcc_LBB369_67:
+        lea rdx, [r12 + 120]
+ktcc_LBB369_68:
+        mov cl, al
+        mov rdi, qword[rbp - 192]
+        mov rsi, qword[rbp - 232]
+        call section_key
+        cmp qword[rax + 8], 0
+        mov r11, qword[rbp - 48]
+        mov r10, qword[rbp - 72]
+        jne ktcc_LBB369_70
+        mov qword[rax + 8], r12
+ktcc_LBB369_70:
+        inc r15
+        jmp ktcc_LBB369_61
+ktcc_LBB369_71:
+        mov rax, qword[rbp - 64]
+        mov rcx, qword[rbp - 264]
+        add rcx, rax
+        mov qword[rbp - 240], rcx
+        add qword[rbp - 80], rax
+        mov rax, qword[rbp - 120]
+        sub rax, r10
+        sar rax, 6
+        mov qword[rbp - 120], rax
+        lea r14d, [4*r11]
+        mov dword[rbp - 172], 0
         push 1
         pop rbx
-ktcc_LBB369_83:
-        test esi, esi
-        je ktcc_LBB369_89
-        cmp rbx, r13
-        jae ktcc_LBB369_89
-        cmp dword[r14 - 40], 17
-        jne ktcc_LBB369_88
-        mov rax, qword[r14 - 20]
-        mov rcx, qword[rbp - 48]
-        cmp dword[rcx + rax], 1
-        jne ktcc_LBB369_88
-        mov eax, dword[r14]
+        mov r13d, 274
+        mov qword[rbp - 112], r14
+ktcc_LBB369_72:
+        cmp rbx, r11
+        jae ktcc_LBB369_107
+        mov r15, rbx
+        shl r15, 6
+        cmp dword[r10 + r15 + 4], 17
+        jne ktcc_LBB369_106
+        add r15, r10
+        cmp qword[r15 + 8], 0
+        jne ktcc_LBB369_293
+        mov eax, dword[r15 + 40]
+        cmp qword[rbp - 120], rax
+        jne ktcc_LBB369_293
+        mov eax, dword[r15 + 44]
+        test rax, rax
+        je ktcc_LBB369_293
+        cmp eax, dword[rbp - 248]
+        jae ktcc_LBB369_293
+        cmp qword[r15 + 56], 4
+        jne ktcc_LBB369_293
+        mov rcx, qword[r15 + 32]
+        cmp rcx, 8
+        jb ktcc_LBB369_293
+        mov edx, ecx
+        and edx, 3
+        jne ktcc_LBB369_293
+        cmp rcx, r14
+        ja ktcc_LBB369_293
         imul rax, rax, 24
-        mov rcx, qword[rbp - 96]
-        mov esi, dword[rcx + rax]
-        add rsi, qword[rbp - 104]
-        mov rdi, r8
-        call strcmp
-        mov r8, qword[rbp - 88]
-        mov esi, dword[rbp - 72]
-        mov r10, qword[rbp - 64]
-        mov r11, qword[rbp - 56]
-        test eax, eax
+        mov rcx, qword[rbp - 240]
+        mov edx, dword[rcx + rax]
+        mov rax, qword[rbp - 144]
+        cmp qword[rax + 32], rdx
+        jbe ktcc_LBB369_293
+        mov rax, qword[r15 + 24]
+        mov rcx, qword[rbp - 64]
+        mov r12d, dword[rcx + rax]
+        cmp r12d, 1
+        ja ktcc_LBB369_293
+        mov r8b, 1
+        test r12d, r12d
+        je ktcc_LBB369_88
+        add rdx, qword[rbp - 80]
+        cmp byte[rdx], 0
+        je ktcc_LBB369_293
+        mov rdi, qword[rbp - 192]
+        mov rsi, qword[rbp - 232]
         push 1
-        pop rax
-        cmove r15d, eax
-ktcc_LBB369_88:
-        inc rbx
-        add r14, 64
-        jmp ktcc_LBB369_83
-ktcc_LBB369_89:
-        push 4
-        pop rax
-        mov esi, 274
-        mov rbx, qword[rbp - 144]
-        mov rdi, qword[rbp - 160]
-ktcc_LBB369_90:
-        mov eax, eax
-        cmp rdi, rax
-        jbe ktcc_LBB369_100
-        mov ecx, dword[r12 + rax]
-        cmp r13, rcx
-        jae ktcc_LBB369_289
-        cmp ecx, r11d
-        jae ktcc_LBB369_289
-        mov rdx, rcx
-        shl rdx, 6
-        test byte[r10 + rdx + 9], 2
-        je ktcc_LBB369_289
-        cmp byte[rbp + rcx - 832], 0
-        jne ktcc_LBB369_289
-        add rdx, r10
-        mov edx, dword[rdx + 4]
-        cmp edx, 8
-        ja ktcc_LBB369_289
-        bt esi, edx
-        jae ktcc_LBB369_289
-        mov byte[rbp + rcx - 832], r13b
-        test r15d, r15d
-        je ktcc_LBB369_99
-        mov byte[rbp + rcx - 576], 2
-ktcc_LBB369_99:
-        add eax, 4
+        pop rcx
+        call section_key
+        test rax, rax
+        je ktcc_LBB369_89
+        cmp qword[rax + 8], 0
+        setne r9b
+        xor r8d, r8d
+        mov r11, qword[rbp - 48]
+        mov r10, qword[rbp - 72]
         jmp ktcc_LBB369_90
+ktcc_LBB369_88:
+        xor eax, eax
+        xor r9d, r9d
+        jmp ktcc_LBB369_90
+ktcc_LBB369_89:
+        xor eax, eax
+        xor r9d, r9d
+        mov r11, qword[rbp - 48]
+        mov r10, qword[rbp - 72]
+        mov r8b, 1
+ktcc_LBB369_90:
+        push 4
+        pop rcx
+ktcc_LBB369_91:
+        mov ecx, ecx
+        cmp qword[r15 + 32], rcx
+        jbe ktcc_LBB369_101
+        mov rdx, qword[r15 + 24]
+        add rdx, qword[rbp - 64]
+        mov edx, dword[rcx + rdx]
+        cmp rbx, rdx
+        jae ktcc_LBB369_293
+        cmp edx, r11d
+        jae ktcc_LBB369_293
+        mov rsi, rdx
+        shl rsi, 6
+        test byte[r10 + rsi + 9], 2
+        je ktcc_LBB369_293
+        mov rdi, qword[rbp - 152]
+        cmp word[rdi + 2*rdx], 0
+        jne ktcc_LBB369_293
+        add rsi, r10
+        mov esi, dword[rsi + 4]
+        cmp esi, 8
+        ja ktcc_LBB369_293
+        bt r13d, esi
+        jae ktcc_LBB369_293
+        mov rsi, qword[rbp - 152]
+        mov word[rsi + 2*rdx], bx
+        test r9b, r9b
+        je ktcc_LBB369_100
+        mov rsi, qword[rbp - 88]
+        mov byte[rsi + rdx], 2
 ktcc_LBB369_100:
-        test r15d, r15d
-        je ktcc_LBB369_102
-        mov byte[rbp + r13 - 576], 2
+        add ecx, 4
+        jmp ktcc_LBB369_91
+ktcc_LBB369_101:
+        test r9b, r9b
+        je ktcc_LBB369_103
+        mov rax, qword[rbp - 88]
+        mov byte[rax + rbx], 2
         push 1
         pop rax
-        mov qword[rbp - 240], rax
-        jmp ktcc_LBB369_103
-ktcc_LBB369_102:
-        mov rdi, qword[rbp - 80]
-        lea rsi, [ktcc_L_str_2102]
+        mov dword[rbp - 172], eax
+        jmp ktcc_LBB369_106
+ktcc_LBB369_103:
+        mov qword[rbp - 128], rax
+        mov dword[rbp - 56], r12d
+        mov rdi, qword[rbp - 224]
+        lea rsi, [ktcc_L_str_2103]
         push 17
         pop rdx
         xor ecx, ecx
+        mov r12d, r8d
         call new_section
-        mov r15, rax
+        mov r14, rax
+        test r12b, r12b
+        jne ktcc_LBB369_105
+        mov rax, qword[rbp - 128]
+        mov qword[rax + 8], r14
+ktcc_LBB369_105:
         mov rax, qword[symtab_section]
-        mov qword[r15 + 88], rax
+        mov qword[r14 + 88], rax
         mov rax, 17179869188
-        mov qword[r15 + 44], rax
-        mov rdi, r15
+        mov qword[r14 + 44], rax
+        mov rdi, r14
         push 4
         pop rsi
         call section_ptr_add
-        mov r10, qword[rbp - 64]
-        mov r11, qword[rbp - 56]
-        mov ecx, dword[rbp - 72]
+        mov ecx, dword[rbp - 56]
         mov byte[rax], cl
         and word[rax + 1], 0
         mov byte[rax + 3], 0
-        imul rax, r13, 24
-        mov rcx, qword[rbp - 120]
-        mov qword[rcx + rax], r15
-        mov eax, dword[rbx + 44]
-        mov rcx, qword[rbp - 176]
+        imul rax, rbx, 24
+        mov rcx, qword[rbp - 104]
+        mov qword[rcx + rax], r14
+        mov eax, dword[r15 + 44]
+        mov rcx, qword[rbp - 168]
         or byte[rcx + rax], 1
-ktcc_LBB369_103:
-        inc r13
-        jmp ktcc_LBB369_59
-ktcc_LBB369_104:
-        mov rax, qword[rbp - 48]
+        mov r11, qword[rbp - 48]
+        mov r10, qword[rbp - 72]
+        mov r14, qword[rbp - 112]
+ktcc_LBB369_106:
+        inc rbx
+        jmp ktcc_LBB369_72
+ktcc_LBB369_107:
+        mov rax, qword[rbp - 64]
         add rax, 8
-        mov qword[rbp - 296], rax
+        mov qword[rbp - 328], rax
         mov qword[rbp - 184], 0
         push 1
         pop rcx
-        mov qword[rbp - 128], 0
-        mov dword[rbp - 136], 0
-ktcc_LBB369_105:
+        mov qword[rbp - 112], 0
+        mov dword[rbp - 92], 0
+ktcc_LBB369_108:
         cmp rcx, r11
-        jae ktcc_LBB369_162
-        mov rdx, rcx
-        shl rdx, 6
-        mov qword[rbp - 104], rcx
-        mov sil, byte[rbp + rcx - 832]
-        test sil, sil
+        jae ktcc_LBB369_165
+        mov rbx, rcx
+        shl rbx, 6
+        mov rax, qword[rbp - 152]
+        mov qword[rbp - 56], rcx
+        movzx edi, word[rax + 2*rcx]
+        test di, di
         setne al
-        test byte[r10 + rdx + 9], 2
+        test byte[r10 + rbx + 9], 2
         sete cl
         cmp al, cl
-        je ktcc_LBB369_289
-        mov rdi, rdx
-        add rdi, r10
-        cmp dword[rdi + 4], 4
-        jne ktcc_LBB369_127
-        mov qword[rbp - 88], rdi
-        mov eax, dword[rdi + 40]
-        cmp qword[rbp - 200], rax
-        jne ktcc_LBB369_289
-        mov rax, qword[rbp - 88]
-        mov edi, dword[rax + 44]
-        test edi, edi
-        je ktcc_LBB369_289
-        cmp edi, r11d
-        jae ktcc_LBB369_289
-        mov rax, qword[rbp - 88]
-        cmp qword[rax + 56], 24
-        jne ktcc_LBB369_289
-        mov rax, qword[rbp - 88]
-        mov rcx, qword[rax + 32]
+        je ktcc_LBB369_293
+        add rbx, r10
+        cmp dword[rbx + 4], 4
+        jne ktcc_LBB369_130
+        mov eax, dword[rbx + 40]
+        cmp qword[rbp - 120], rax
+        jne ktcc_LBB369_293
+        mov esi, dword[rbx + 44]
+        test esi, esi
+        je ktcc_LBB369_293
+        cmp esi, r11d
+        jae ktcc_LBB369_293
+        cmp qword[rbx + 56], 24
+        jne ktcc_LBB369_293
+        mov rcx, qword[rbx + 32]
         mov rax, rcx
         xor edx, edx
         push 24
         pop r8
         div r8
-        mov qword[rbp - 144], rax
+        mov qword[rbp - 128], rax
         test rdx, rdx
-        jne ktcc_LBB369_289
-        mov rax, qword[rbp - 88]
-        mov rax, qword[rax + 24]
+        jne ktcc_LBB369_293
+        mov rax, qword[rbx + 24]
         test al, 7
-        jne ktcc_LBB369_289
-        cmp sil, byte[rbp + rdi - 832]
-        jne ktcc_LBB369_289
-        mov rdx, rdi
+        jne ktcc_LBB369_293
+        mov rdx, qword[rbp - 152]
+        cmp di, word[rdx + 2*rsi]
+        jne ktcc_LBB369_293
+        mov rdx, rsi
         shl rdx, 6
-        mov qword[rbp - 152], rdx
+        mov qword[rbp - 200], rdx
         cmp dword[r10 + rdx + 4], 1
-        mov dl, byte[rbp + rdi - 576]
-        je ktcc_LBB369_117
+        mov rdx, qword[rbp - 88]
+        mov dl, byte[rdx + rsi]
+        je ktcc_LBB369_120
         test dl, dl
-        je ktcc_LBB369_289
-ktcc_LBB369_117:
+        je ktcc_LBB369_293
+ktcc_LBB369_120:
         cmp dl, 1
-        je ktcc_LBB369_127
-        add qword[rbp - 152], r10
-        mov rsi, qword[rbp - 48]
-        lea r13, [rsi + rax]
-        cmp dl, 1
-        mov sil, 2
-        sbb sil, 0
-        add rax, qword[rbp - 296]
-        mov rdi, qword[rbp - 144]
-ktcc_LBB369_119:
-        sub rdi, 1
-        jb ktcc_LBB369_122
-        mov r8, qword[rax]
-        shr r8, 32
-        cmp r8d, dword[rbp - 112]
-        jae ktcc_LBB369_289
-        mov r9, qword[rbp - 176]
-        or byte[r9 + r8], sil
-        add rax, 24
-        jmp ktcc_LBB369_119
+        je ktcc_LBB369_130
+        add qword[rbp - 200], r10
+        mov rdx, qword[rbp - 64]
+        lea r13, [rdx + rax]
+        add rax, qword[rbp - 328]
+        mov rdx, qword[rbp - 128]
 ktcc_LBB369_122:
-        cmp dword[rbp - 240], 0
-        je ktcc_LBB369_127
+        sub rdx, 1
+        jb ktcc_LBB369_125
+        mov rdi, qword[rax]
+        shr rdi, 32
+        cmp edi, dword[rbp - 248]
+        jae ktcc_LBB369_293
+        mov r8, qword[rbp - 88]
+        cmp byte[r8 + rsi], 1
+        mov r8b, 2
+        sbb r8b, 0
+        mov r9, qword[rbp - 168]
+        or byte[r9 + rdi], r8b
+        add rax, 24
+        jmp ktcc_LBB369_122
+ktcc_LBB369_125:
+        cmp dword[rbp - 172], 0
+        je ktcc_LBB369_130
         cmp rcx, 24
-        jb ktcc_LBB369_127
-        test dl, dl
-        jne ktcc_LBB369_127
-        mov rax, qword[rbp - 192]
+        jb ktcc_LBB369_130
+        mov rax, qword[rbp - 88]
+        cmp byte[rax + rsi], 0
+        jne ktcc_LBB369_130
+        mov rax, qword[rbp - 136]
         mov rax, qword[rax + 24]
-        add rax, qword[rbp - 48]
-        mov rcx, qword[rbp - 152]
+        add rax, qword[rbp - 64]
+        mov rcx, qword[rbp - 200]
         mov edi, dword[rcx]
         add rdi, rax
-        lea rsi, [ktcc_L_str_2101]
+        lea rsi, [ktcc_L_str_2102]
         call strcmp
         test eax, eax
-        je ktcc_LBB369_129
-        mov r11, qword[rbp - 56]
-        mov r10, qword[rbp - 64]
-ktcc_LBB369_127:
-        mov rcx, qword[rbp - 104]
-ktcc_LBB369_128:
+        je ktcc_LBB369_132
+        mov r11, qword[rbp - 48]
+        mov r10, qword[rbp - 72]
+ktcc_LBB369_130:
+        mov rcx, qword[rbp - 56]
+ktcc_LBB369_131:
         inc rcx
-        jmp ktcc_LBB369_105
-ktcc_LBB369_129:
-        cmp qword[rbp - 128], 0
-        jne ktcc_LBB369_289
-        mov r12, qword[rbp - 152]
+        jmp ktcc_LBB369_108
+ktcc_LBB369_132:
+        cmp qword[rbp - 112], 0
+        jne ktcc_LBB369_293
+        mov r12, qword[rbp - 200]
         mov rdi, qword[r12 + 32]
         inc rdi
         call tcc_malloc
-        mov r14, rax
-        mov r15, qword[rbp - 88]
-        mov rdi, qword[r15 + 32]
+        mov r15, rax
+        mov rdi, qword[rbx + 32]
         call tcc_malloc
-        mov rbx, rax
+        mov r14, rax
         mov rsi, qword[r12 + 24]
-        add rsi, qword[rbp - 48]
+        add rsi, qword[rbp - 64]
         mov rdx, qword[r12 + 32]
-        mov qword[rbp - 128], r14
-        mov rdi, r14
+        mov qword[rbp - 112], r15
+        mov rdi, r15
         call memcpy
-        mov rdx, qword[r15 + 32]
-        mov rdi, rbx
+        mov rdx, qword[rbx + 32]
+        mov rdi, r14
         mov rsi, r13
         call memcpy
-        mov r10, qword[rbp - 64]
-        mov r11, qword[rbp - 56]
+        mov r10, qword[rbp - 72]
+        mov r11, qword[rbp - 48]
         mov rax, qword[r12 + 32]
-        mov qword[rbp - 248], rax
-        mov qword[rbp - 184], rbx
-        add rbx, 8
-        mov qword[rbp - 320], rbx
-        mov qword[rbp - 208], 0
+        mov qword[rbp - 272], rax
+        mov qword[rbp - 184], r14
+        add r14, 8
+        mov qword[rbp - 352], r14
+        mov qword[rbp - 216], 0
+        xor r9d, r9d
         xor ecx, ecx
-        xor r15d, r15d
-        xor r12d, r12d
-        xor r14d, r14d
-        xor eax, eax
         xor r13d, r13d
-ktcc_LBB369_131:
-        mov qword[rbp - 168], rax
-ktcc_LBB369_132:
-        mov rdx, qword[rbp - 248]
-        sub rdx, r13
-        jbe ktcc_LBB369_160
-        mov rbx, r15
-        mov qword[rbp - 136], rcx
-        mov qword[rbp - 160], rbx
-        mov qword[rbp - 72], r14
+        xor r15d, r15d
+        xor eax, eax
+        xor r12d, r12d
+ktcc_LBB369_134:
+        mov qword[rbp - 160], rax
+ktcc_LBB369_135:
+        mov rdx, qword[rbp - 272]
+        sub rdx, r12
+        jbe ktcc_LBB369_163
+        mov r14d, r13d
+        mov r13, rcx
+        mov dword[rbp - 92], r14d
+        mov qword[rbp - 280], r9
+        mov qword[rbp - 208], r13
+        mov qword[rbp - 80], r15
         cmp rdx, 4
-        jb ktcc_LBB369_289
-        mov rax, r13
-        mov rcx, qword[rbp - 128]
-        mov ecx, dword[rcx + r13]
+        jb ktcc_LBB369_293
+        mov rax, r12
+        mov rcx, qword[rbp - 112]
+        mov ecx, dword[rcx + r12]
         test rcx, rcx
-        je ktcc_LBB369_158
+        je ktcc_LBB369_161
         cmp ecx, 4
-        jb ktcc_LBB369_289
+        jb ktcc_LBB369_293
         add rdx, -4
         cmp rdx, rcx
-        jb ktcc_LBB369_289
-        mov rdx, qword[rbp - 128]
+        jb ktcc_LBB369_293
+        mov rdx, qword[rbp - 112]
         lea rsi, [rdx + rax]
-        mov ebx, dword[rsi + 4]
+        mov r14d, dword[rsi + 4]
         lea rdx, [rax + 4]
-        mov qword[rbp - 304], rdx
-        lea r13, [rax + rcx + 4]
+        mov qword[rbp - 336], rdx
+        lea r12, [rax + rcx + 4]
         lea rdx, [rax + 8]
-        mov r14, qword[rbp - 144]
-        mov r8, qword[rbp - 72]
-        cmp r8, r14
-        cmova r14, r8
+        mov r15, qword[rbp - 128]
+        mov r8, qword[rbp - 80]
+        cmp r8, r15
+        cmova r15, r8
         imul rdi, r8, 24
-        mov rcx, qword[rbp - 320]
-        mov qword[rbp - 312], rdi
+        mov rcx, qword[rbp - 352]
+        mov qword[rbp - 344], rdi
         add rdi, rcx
         xor ecx, ecx
-ktcc_LBB369_138:
-        cmp r14, r8
-        je ktcc_LBB369_148
+ktcc_LBB369_141:
+        cmp r15, r8
+        je ktcc_LBB369_151
         mov r9, qword[rdi - 8]
-        cmp r9, r13
-        jae ktcc_LBB369_147
+        cmp r9, r12
+        jae ktcc_LBB369_150
         cmp r9, rdx
-        jb ktcc_LBB369_289
-        mov r15, rbx
+        jb ktcc_LBB369_293
+        mov r13, r14
         mov r10d, dword[rdi + 4]
         imul r10, r10, 24
-        mov rbx, qword[rbp - 96]
-        movzx r10d, word[rbx + r10 + 6]
+        mov r14, qword[rbp - 240]
+        movzx r10d, word[r14 + r10 + 6]
         cmp r11w, r10w
-        jbe ktcc_LBB369_145
-        cmp byte[rbp + r10 - 576], 2
-        mov r10, qword[rbp - 64]
-        jne ktcc_LBB369_146
-        test r15, r15
-        je ktcc_LBB369_289
+        jbe ktcc_LBB369_148
+        mov r14, qword[rbp - 88]
+        cmp byte[r14 + r10], 2
+        mov r10, qword[rbp - 72]
+        jne ktcc_LBB369_149
+        test r13, r13
+        je ktcc_LBB369_293
         push 1
         pop rcx
         cmp r9, rdx
-        jne ktcc_LBB369_289
-        jmp ktcc_LBB369_146
-ktcc_LBB369_145:
-        mov r10, qword[rbp - 64]
-ktcc_LBB369_146:
+        jne ktcc_LBB369_293
+        jmp ktcc_LBB369_149
+ktcc_LBB369_148:
+        mov r10, qword[rbp - 72]
+ktcc_LBB369_149:
         inc r8
         add rdi, 24
-        mov rbx, r15
-        jmp ktcc_LBB369_138
-ktcc_LBB369_147:
-        mov r14, r8
-ktcc_LBB369_148:
-        test rbx, rbx
-        mov rdi, qword[rbp - 136]
-        cmove rdi, rax
-        mov r15, qword[rbp - 160]
-        mov r8, qword[rbp - 168]
-        cmove r15, r8
-        mov r9d, r12d
+        mov r14, r13
+        jmp ktcc_LBB369_141
+ktcc_LBB369_150:
+        mov r15, r8
+ktcc_LBB369_151:
+        test r14, r14
+        mov r9, qword[rbp - 280]
+        cmove r9, rax
+        mov rdi, qword[rbp - 208]
+        mov r8, qword[rbp - 160]
+        cmove rdi, r8
+        mov r13d, dword[rbp - 92]
         push 1
         pop rdx
-        cmove r12d, edx
+        cmove r13d, edx
         test ecx, ecx
         mov rcx, rdi
-        mov rdi, qword[rbp - 72]
-        jne ktcc_LBB369_132
-        mov qword[rbp - 280], rcx
-        mov qword[rbp - 232], rbx
-        mov dword[rbp - 220], r9d
-        mov rbx, r8
-        sub rbx, rax
-        je ktcc_LBB369_154
-        mov rcx, qword[rbp - 128]
+        mov rdi, qword[rbp - 80]
+        jne ktcc_LBB369_135
+        mov qword[rbp - 312], rcx
+        mov qword[rbp - 256], r14
+        mov r14, r8
+        sub r14, rax
+        je ktcc_LBB369_157
+        mov rcx, qword[rbp - 112]
         lea rdi, [rcx + r8]
-        mov rdx, r13
+        mov rdx, r12
         sub rdx, rax
-        mov qword[rbp - 264], rdi
+        mov qword[rbp - 296], rdi
+        mov qword[rbp - 304], r9
         call memmove
-        mov rdi, qword[rbp - 72]
-        mov r10, qword[rbp - 64]
-        mov r11, qword[rbp - 56]
-        cmp qword[rbp - 232], 0
-        je ktcc_LBB369_154
-        cmp dword[rbp - 220], 0
-        je ktcc_LBB369_289
-        mov rax, qword[rbp - 304]
-        sub rax, qword[rbp - 136]
-        cmp rax, qword[rbp - 232]
-        jne ktcc_LBB369_289
-        mov rax, qword[rbp - 168]
-        sub eax, dword[rbp - 160]
+        mov r9, qword[rbp - 304]
+        mov eax, dword[rbp - 92]
+        mov rdi, qword[rbp - 80]
+        mov r10, qword[rbp - 72]
+        mov r11, qword[rbp - 48]
+        cmp qword[rbp - 256], 0
+        je ktcc_LBB369_157
+        test eax, eax
+        je ktcc_LBB369_293
+        mov rax, qword[rbp - 336]
+        sub rax, qword[rbp - 280]
+        cmp rax, qword[rbp - 256]
+        jne ktcc_LBB369_293
+        mov rax, qword[rbp - 160]
+        sub eax, dword[rbp - 208]
         add eax, 4
-        mov rcx, qword[rbp - 264]
+        mov rcx, qword[rbp - 296]
         mov dword[rcx + 4], eax
-        mov rdi, qword[rbp - 72]
-ktcc_LBB369_154:
-        mov rsi, qword[rbp - 208]
+        mov rdi, qword[rbp - 80]
+ktcc_LBB369_157:
+        mov rsi, qword[rbp - 216]
         imul rax, rsi, 24
         mov rcx, qword[rbp - 184]
-        mov r8, qword[rbp - 312]
-ktcc_LBB369_155:
-        cmp rdi, r14
-        jae ktcc_LBB369_157
+        mov r8, qword[rbp - 344]
+ktcc_LBB369_158:
+        cmp rdi, r15
+        jae ktcc_LBB369_160
         movups xmm0, dqword[rcx + r8]
         movups dqword[rcx + rax], xmm0
         mov rdx, qword[rcx + r8 + 16]
-        add qword[rcx + rax], rbx
+        add qword[rcx + rax], r14
         mov qword[rcx + rax + 16], rdx
         inc rsi
         inc rdi
         add rcx, 24
-        jmp ktcc_LBB369_155
-ktcc_LBB369_157:
-        mov qword[rbp - 208], rsi
-        add rbx, r13
-        mov rax, rbx
-        mov rcx, qword[rbp - 280]
-        jmp ktcc_LBB369_131
-ktcc_LBB369_158:
+        jmp ktcc_LBB369_158
+ktcc_LBB369_160:
+        mov qword[rbp - 216], rsi
+        add r14, r12
+        mov rax, r14
+        mov rcx, qword[rbp - 312]
+        jmp ktcc_LBB369_134
+ktcc_LBB369_161:
         add rax, 4
-        cmp rax, qword[rbp - 248]
-        jne ktcc_LBB369_289
-        mov rax, qword[rbp - 128]
-        mov rcx, qword[rbp - 168]
+        cmp rax, qword[rbp - 272]
+        jne ktcc_LBB369_293
+        mov rax, qword[rbp - 112]
+        mov rcx, qword[rbp - 160]
         and dword[rax + rcx], 0
         add rcx, 4
-        mov qword[rbp - 168], rcx
-        mov r14, qword[rbp - 72]
-ktcc_LBB369_160:
-        cmp r14, qword[rbp - 144]
-        jne ktcc_LBB369_289
-        mov rax, qword[rbp - 152]
-        mov rcx, qword[rbp - 168]
+        mov qword[rbp - 160], rcx
+        mov r15, qword[rbp - 80]
+ktcc_LBB369_163:
+        cmp r15, qword[rbp - 128]
+        jne ktcc_LBB369_293
+        mov rax, qword[rbp - 200]
+        mov rcx, qword[rbp - 160]
         mov qword[rax + 32], rcx
-        imul rax, qword[rbp - 208], 24
-        mov rcx, qword[rbp - 88]
-        mov qword[rcx + 32], rax
-        mov rcx, qword[rbp - 104]
-        mov dword[rbp - 136], ecx
-        jmp ktcc_LBB369_128
-ktcc_LBB369_162:
-        mov eax, dword[rbp - 136]
-        mov qword[rbp - 160], rax
+        imul rax, qword[rbp - 216], 24
+        mov qword[rbx + 32], rax
+        mov rcx, qword[rbp - 56]
+        mov dword[rbp - 92], ecx
+        jmp ktcc_LBB369_131
+ktcc_LBB369_165:
+        mov eax, dword[rbp - 92]
+        mov qword[rbp - 120], rax
         shl rax, 6
         add rax, r10
         add rax, 44
-        mov qword[rbp - 200], rax
+        mov qword[rbp - 208], rax
+        lea r14, [r10 + 64]
+        mov rax, qword[rbp - 104]
+        lea r13, [rax + 32]
         push 1
         pop rbx
-ktcc_LBB369_163:
-        cmp rbx, r11
-        jae ktcc_LBB369_207
-        cmp byte[rbp + rbx - 576], 0
-        je ktcc_LBB369_166
-ktcc_LBB369_165:
-        inc rbx
-        jmp ktcc_LBB369_163
 ktcc_LBB369_166:
-        mov r15, rbx
-        shl r15, 6
-        add r15, r10
-        mov edx, dword[r15 + 4]
-        cmp edx, 8
-        je ktcc_LBB369_172
-        cmp edx, 1
-        jne ktcc_LBB369_165
-        mov rcx, qword[r15 + 8]
+        cmp rbx, r11
+        jae ktcc_LBB369_212
+        mov rax, qword[rbp - 88]
+        cmp byte[rax + rbx], 0
+        je ktcc_LBB369_169
+ktcc_LBB369_168:
+        inc rbx
+        add r14, 64
+        add r13, 24
+        jmp ktcc_LBB369_166
+ktcc_LBB369_169:
+        mov r12d, dword[r14 + 4]
+        cmp r12d, 8
+        je ktcc_LBB369_175
+        cmp r12d, 1
+        jne ktcc_LBB369_168
+        mov rcx, qword[r14 + 8]
         test cl, 16
-        je ktcc_LBB369_172
-        mov rsi, qword[r15 + 56]
+        je ktcc_LBB369_175
+        mov rsi, qword[r14 + 56]
         test rsi, rsi
-        je ktcc_LBB369_289
-        mov edi, edx
-        mov rax, qword[r15 + 32]
+        je ktcc_LBB369_293
+        mov rax, qword[r14 + 32]
         xor edx, edx
         div rsi
         test rdx, rdx
-        jne ktcc_LBB369_289
+        jne ktcc_LBB369_293
         and rcx, -49
-        mov qword[r15 + 8], rcx
-        and qword[r15 + 56], 0
-        mov edx, edi
-ktcc_LBB369_172:
-        mov rax, qword[rbp - 192]
-        mov rax, qword[rax + 24]
-        add rax, qword[rbp - 48]
-        mov r12d, dword[r15]
-        add r12, rax
-        mov r13, qword[r15 + 48]
-        cmp r13, 1
-        mov rax, r13
-        adc rax, 0
-        cmp edx, 1
-        mov dword[rbp - 88], edx
-        mov r14, rax
-        jne ktcc_LBB369_174
-        test byte[r15 + 8], 7
-        je ktcc_LBB369_202
-ktcc_LBB369_174:
-        mov dword[rbp - 72], 0
+        mov qword[r14 + 8], rcx
+        and qword[r14 + 56], 0
 ktcc_LBB369_175:
-        cmp byte[r12], 0
-        je ktcc_LBB369_289
-        mov rdi, r12
+        mov qword[rbp - 128], r13
+        mov rax, qword[rbp - 136]
+        mov rax, qword[rax + 24]
+        add rax, qword[rbp - 64]
+        mov edi, dword[r14]
+        add rdi, rax
+        mov r13, qword[r14 + 48]
+        cmp r13, 1
+        mov r15, r13
+        adc r15, 0
+        cmp r12d, 1
+        jne ktcc_LBB369_177
+        test byte[r14 + 8], 7
+        je ktcc_LBB369_190
+ktcc_LBB369_177:
+        mov dword[rbp - 80], 0
+ktcc_LBB369_178:
+        cmp byte[rdi], 0
+        je ktcc_LBB369_293
+        mov qword[rbp - 56], rdi
         call strlen
+        mov r8, qword[rbp - 56]
         cmp r13, 2097152
-        ja ktcc_LBB369_289
+        ja ktcc_LBB369_293
         cmp rax, 240
-        ja ktcc_LBB369_289
-        lea rax, [r14 - 1]
-        mov qword[rbp - 104], r14
-        and rax, r14
-        jne ktcc_LBB369_289
-        mov r14, qword[r15 + 8]
-        test r14, -2097672
-        jne ktcc_LBB369_289
-        mov eax, r14d
-        and eax, 2
-        shr eax, 1
-        or al, byte[rbp - 72]
+        ja ktcc_LBB369_293
+        lea rax, [r15 - 1]
+        and rax, r15
+        jne ktcc_LBB369_293
+        mov rax, qword[r14 + 8]
+        test rax, -2097672
+        jne ktcc_LBB369_293
+        mov ecx, eax
+        and ecx, 2
+        shr ecx, 1
+        or cl, byte[rbp - 80]
+        test cl, 1
+        je ktcc_LBB369_293
+        cmp r12d, 8
+        sete cl
         test al, 1
-        je ktcc_LBB369_289
-        cmp dword[rbp - 88], 8
         sete al
-        test r14b, 1
-        sete dl
-        test al, dl
-        jne ktcc_LBB369_289
-        mov rsi, r12
-        mov qword[rbp - 144], r15
-        mov qword[rbp - 72], rbx
-        cmp byte[rbp + rbx - 832], 0
-        je ktcc_LBB369_197
-ktcc_LBB369_183:
-        mov rdi, qword[rbp - 80]
-        mov edx, dword[rbp - 88]
-        mov ecx, r14d
-        call new_section
-        mov r10, qword[rbp - 64]
-        mov r11, qword[rbp - 56]
-        mov r13, rax
-        mov r15, qword[rbp - 144]
-        mov eax, dword[r15 + 4]
-ktcc_LBB369_184:
-        cmp dword[r13 + 32], eax
-        mov rbx, qword[rbp - 72]
-        jne ktcc_LBB369_289
-        movsxd rax, dword[r13 + 36]
-        cmp qword[r15 + 8], rax
-        jne ktcc_LBB369_289
-        movsxd rax, dword[r13 + 44]
-        mov rdx, qword[rbp - 104]
-        cmp rdx, rax
-        jbe ktcc_LBB369_188
-        mov dword[r13 + 44], edx
-ktcc_LBB369_188:
-        mov rax, qword[r13]
-        add rax, rdx
-        dec rax
-        neg rdx
-        and rdx, rax
-        cmp rdx, 67108864
-        ja ktcc_LBB369_290
-        mov eax, 67108864
-        sub rax, rdx
-        cmp qword[r15 + 32], rax
-        ja ktcc_LBB369_290
-        imul rax, rbx, 24
-        mov rcx, qword[rbp - 120]
-        mov qword[rcx + rax], r13
-        mov qword[rcx + rax + 8], rdx
-        mov qword[r13], rdx
-        cmp dword[r15 + 4], 8
-        mov rsi, qword[r15 + 32]
-        jne ktcc_LBB369_192
-        add rsi, rdx
-        mov qword[r13], rsi
-        jmp ktcc_LBB369_165
+        test cl, al
+        jne ktcc_LBB369_293
+        mov r13b, 1
+        mov rax, qword[rbp - 152]
+        cmp word[rax + 2*rbx], 0
+        je ktcc_LBB369_187
+        xor r12d, r12d
+        jmp ktcc_LBB369_194
+ktcc_LBB369_187:
+        mov rdi, qword[rbp - 192]
+        mov rsi, qword[rbp - 232]
+        mov rdx, r8
+        xor ecx, ecx
+        call section_key
+        test rax, rax
+        je ktcc_LBB369_192
+        mov r12, rax
+        mov rax, qword[rax + 8]
+        test rax, rax
+        mov r11, qword[rbp - 48]
+        jne ktcc_LBB369_197
+        xor r13d, r13d
+        jmp ktcc_LBB369_193
+ktcc_LBB369_190:
+        mov dword[rbp - 56], r12d
+        lea rsi, [ktcc_L_str_2104]
+        mov r12, rdi
+        call strcmp
+        test eax, eax
+        je ktcc_LBB369_210
+        mov rdi, r12
+        lea rsi, [ktcc_L_str_2105]
+        call strcmp
+        test eax, eax
+        sete al
+        jmp ktcc_LBB369_211
 ktcc_LBB369_192:
-        test rsi, rsi
-        je ktcc_LBB369_165
-        mov rdi, r13
-        call section_ptr_add
-        cmp dword[rbp - 136], 0
-        je ktcc_LBB369_195
-        mov rcx, qword[rbp - 200]
-        mov ecx, dword[rcx]
-        mov rsi, qword[rbp - 128]
-        cmp rbx, rcx
-        je ktcc_LBB369_196
-ktcc_LBB369_195:
-        mov rsi, qword[r15 + 24]
-        add rsi, qword[rbp - 48]
+        xor r12d, r12d
+ktcc_LBB369_193:
+        mov r8, qword[rbp - 56]
+ktcc_LBB369_194:
+        mov edx, dword[r14 + 4]
+        mov ecx, dword[r14 + 8]
+        mov rdi, qword[rbp - 224]
+        mov rsi, r8
+        call new_section
+        test r13b, r13b
+        jne ktcc_LBB369_196
+        mov qword[r12 + 8], rax
 ktcc_LBB369_196:
-        mov rdx, qword[r15 + 32]
+        mov r11, qword[rbp - 48]
+ktcc_LBB369_197:
+        mov ecx, dword[rax + 32]
+        cmp ecx, dword[r14 + 4]
+        jne ktcc_LBB369_293
+        movsxd rcx, dword[rax + 36]
+        cmp qword[r14 + 8], rcx
+        jne ktcc_LBB369_293
+        movsxd rcx, dword[rax + 44]
+        cmp r15, rcx
+        jbe ktcc_LBB369_201
+        mov dword[rax + 44], r15d
+ktcc_LBB369_201:
+        mov rcx, qword[rax]
+        add rcx, r15
+        dec rcx
+        neg r15
+        and r15, rcx
+        cmp r15, 67108864
+        mov r13, qword[rbp - 128]
+        ja ktcc_LBB369_294
+        mov ecx, 67108864
+        sub rcx, r15
+        cmp qword[r14 + 32], rcx
+        ja ktcc_LBB369_294
+        mov qword[r13 - 8], rax
+        mov qword[r13], r15
+        mov qword[rax], r15
+        cmp dword[r14 + 4], 8
+        mov rsi, qword[r14 + 32]
+        jne ktcc_LBB369_205
+        add rsi, r15
+        mov qword[rax], rsi
+        jmp ktcc_LBB369_168
+ktcc_LBB369_205:
+        test rsi, rsi
+        je ktcc_LBB369_168
+        mov rdi, rax
+        call section_ptr_add
+        cmp dword[rbp - 92], 0
+        je ktcc_LBB369_208
+        mov rcx, qword[rbp - 208]
+        mov ecx, dword[rcx]
+        mov rsi, qword[rbp - 112]
+        cmp rbx, rcx
+        je ktcc_LBB369_209
+ktcc_LBB369_208:
+        mov rsi, qword[r14 + 24]
+        add rsi, qword[rbp - 64]
+ktcc_LBB369_209:
+        mov rdx, qword[r14 + 32]
         mov rdi, rax
         call memcpy
-        mov r11, qword[rbp - 56]
-        mov r10, qword[rbp - 64]
-        jmp ktcc_LBB369_165
-ktcc_LBB369_197:
-        mov rax, qword[rbp - 80]
-        movsxd r15, dword[rax + 3192]
-        push 1
-        pop rbx
-ktcc_LBB369_198:
-        cmp rbx, r15
-        jge ktcc_LBB369_183
-        mov rax, qword[rbp - 80]
-        mov rax, qword[rax + 3184]
-        mov r13, qword[rax + 8*rbx]
-        test byte[r13 + 37], 2
-        jne ktcc_LBB369_201
-        lea rdi, [r13 + 120]
-        mov rsi, r12
-        call strcmp
-        mov rsi, r12
-        mov r10, qword[rbp - 64]
-        mov r11, qword[rbp - 56]
-        test eax, eax
-        je ktcc_LBB369_204
-ktcc_LBB369_201:
-        inc rbx
-        jmp ktcc_LBB369_198
-ktcc_LBB369_202:
-        mov rdi, r12
-        lea rsi, [ktcc_L_str_2103]
-        call strcmp
-        test eax, eax
-        je ktcc_LBB369_205
-        mov rdi, r12
-        lea rsi, [ktcc_L_str_2104]
-        call strcmp
-        test eax, eax
-        sete al
-        jmp ktcc_LBB369_206
-ktcc_LBB369_204:
-        mov r15, qword[rbp - 144]
-        mov eax, dword[rbp - 88]
-        jmp ktcc_LBB369_184
-ktcc_LBB369_205:
+        mov r11, qword[rbp - 48]
+        jmp ktcc_LBB369_168
+ktcc_LBB369_210:
         mov al, 1
-ktcc_LBB369_206:
-        mov dword[rbp - 72], eax
-        jmp ktcc_LBB369_175
-ktcc_LBB369_207:
-        mov rax, qword[rbp - 256]
+ktcc_LBB369_211:
+        mov dword[rbp - 80], eax
+        mov rdi, r12
+        mov r12d, dword[rbp - 56]
+        jmp ktcc_LBB369_178
+ktcc_LBB369_212:
+        mov rdi, qword[rbp - 192]
+        call free
+        mov rax, qword[rbp - 288]
         lea rdi, [4*rax]
         call tcc_mallocz
-        mov rsi, qword[rbp - 56]
-        mov qword[rbp - 80], rax
-        mov rax, qword[rbp - 48]
-        mov rcx, qword[rbp - 288]
-        lea r12, [rcx + rax]
-        add r12, 40
+        mov rsi, qword[rbp - 48]
+        mov qword[rbp - 56], rax
+        mov rax, qword[rbp - 64]
+        mov rcx, qword[rbp - 264]
+        lea r15, [rcx + rax]
+        add r15, 40
         push 1
-        pop r15
-ktcc_LBB369_208:
-        cmp r15, qword[rbp - 256]
-        mov r8, qword[rbp - 64]
-        jae ktcc_LBB369_240
-        mov eax, dword[r12 - 16]
-        mov rcx, qword[rbp - 216]
+        pop r13
+ktcc_LBB369_213:
+        cmp r13, qword[rbp - 288]
+        mov r8, qword[rbp - 72]
+        jae ktcc_LBB369_245
+        mov eax, dword[r15 - 16]
+        mov rcx, qword[rbp - 144]
         cmp qword[rcx + 32], rax
-        jbe ktcc_LBB369_289
-        movzx r9d, word[r12 - 10]
-        mov r14, qword[r12 - 8]
-        mov rcx, qword[rbp - 216]
+        jbe ktcc_LBB369_293
+        movzx r9d, word[r15 - 10]
+        mov r14, qword[r15 - 8]
+        mov rcx, qword[rbp - 144]
         mov rbx, qword[rcx + 24]
-        add rbx, qword[rbp - 48]
+        add rbx, qword[rbp - 64]
         test r9, r9
-        jne ktcc_LBB369_212
-        mov rcx, qword[rbp - 176]
-        cmp byte[rcx + r15], 2
-        je ktcc_LBB369_232
-ktcc_LBB369_212:
+        jne ktcc_LBB369_217
+        mov rcx, qword[rbp - 168]
+        cmp byte[rcx + r13], 2
+        je ktcc_LBB369_237
+ktcc_LBB369_217:
         add rbx, rax
         cmp r9w, si
-        jae ktcc_LBB369_219
-        cmp byte[rbp + r9 - 576], 2
-        jne ktcc_LBB369_219
-        mov rax, qword[rbp - 80]
-        or dword[rax + 4*r15], -1
-        cmp byte[r12 - 12], 16
-        jb ktcc_LBB369_239
-        mov rax, qword[rbp - 176]
-        test byte[rax + r15], 1
-        je ktcc_LBB369_239
+        jae ktcc_LBB369_224
+        mov rax, qword[rbp - 88]
+        cmp byte[rax + r9], 2
+        jne ktcc_LBB369_224
+        mov rax, qword[rbp - 56]
+        or dword[rax + 4*r13], -1
+        cmp byte[r15 - 12], 16
+        jb ktcc_LBB369_244
+        mov rax, qword[rbp - 168]
+        test byte[rax + r13], 1
+        je ktcc_LBB369_244
         cmp byte[rbx], 0
-        je ktcc_LBB369_289
+        je ktcc_LBB369_293
         mov r14, qword[symtab_section]
         mov rdi, r14
         mov rsi, rbx
         call find_elf_sym
-        mov rsi, qword[rbp - 56]
-        mov rcx, qword[rbp - 80]
-        mov dword[rcx + 4*r15], eax
+        mov rsi, qword[rbp - 48]
+        mov rcx, qword[rbp - 56]
+        mov dword[rcx + 4*r13], eax
         test eax, eax
-        jne ktcc_LBB369_239
-        movzx ecx, byte[r12 - 12]
-        movzx r8d, byte[r12 - 11]
+        jne ktcc_LBB369_244
+        movzx ecx, byte[r15 - 12]
+        movzx r8d, byte[r15 - 11]
         mov qword[rsp], rbx
         mov rdi, r14
         xor esi, esi
         xor edx, edx
         xor r9d, r9d
         call add_elf_sym
-        mov rsi, qword[rbp - 56]
-        mov rcx, qword[rbp - 80]
-        mov dword[rcx + 4*r15], eax
-        jmp ktcc_LBB369_239
-ktcc_LBB369_219:
+        mov rsi, qword[rbp - 48]
+        mov rcx, qword[rbp - 56]
+        mov dword[rcx + 4*r13], eax
+        jmp ktcc_LBB369_244
+ktcc_LBB369_224:
         test r9d, r9d
-        je ktcc_LBB369_237
+        je ktcc_LBB369_242
         cmp r9d, 65521
-        je ktcc_LBB369_237
+        je ktcc_LBB369_242
         cmp r9d, 65522
-        jne ktcc_LBB369_229
+        jne ktcc_LBB369_234
         cmp byte[rbx], 0
-        je ktcc_LBB369_289
-        movzx ecx, byte[r12 - 12]
+        je ktcc_LBB369_293
+        movzx ecx, byte[r15 - 12]
         mov eax, ecx
         and eax, -16
         cmp eax, 16
-        jne ktcc_LBB369_289
+        jne ktcc_LBB369_293
         mov eax, ecx
         and eax, 15
         cmp eax, 1
-        jne ktcc_LBB369_289
+        jne ktcc_LBB369_293
         lea rax, [r14 - 1]
         cmp rax, 2097151
-        ja ktcc_LBB369_289
+        ja ktcc_LBB369_293
         and rax, r14
-        jne ktcc_LBB369_289
-        cmp qword[r12], 67108864
-        ja ktcc_LBB369_289
+        jne ktcc_LBB369_293
+        cmp qword[r15], 67108864
+        ja ktcc_LBB369_293
         mov rdi, qword[symtab_section]
-        movzx r8d, byte[r12 - 11]
+        movzx r8d, byte[r15 - 11]
         mov qword[rsp], rbx
         xor esi, esi
         xor edx, edx
         xor r9d, r9d
         call add_elf_sym
-        mov rcx, qword[rbp - 80]
-        mov dword[rcx + 4*r15], eax
-        mov edx, dword[r12]
+        mov rcx, qword[rbp - 56]
+        mov dword[rcx + 4*r13], eax
+        mov edx, dword[r15]
         mov edi, eax
         mov esi, r14d
         call merge_common
-        jmp ktcc_LBB369_238
-ktcc_LBB369_229:
+        jmp ktcc_LBB369_243
+ktcc_LBB369_234:
         cmp r9w, si
-        mov rdx, qword[rbp - 64]
-        jae ktcc_LBB369_289
-        cmp byte[rbp + r9 - 576], 0
-        je ktcc_LBB369_233
-        cmp byte[r12 - 12], 15
-        ja ktcc_LBB369_233
-ktcc_LBB369_232:
-        mov rax, qword[rbp - 80]
-        or dword[rax + 4*r15], -1
-        jmp ktcc_LBB369_239
-ktcc_LBB369_233:
+        mov rdx, qword[rbp - 72]
+        jae ktcc_LBB369_293
+        mov rax, qword[rbp - 88]
+        cmp byte[rax + r9], 0
+        je ktcc_LBB369_238
+        cmp byte[r15 - 12], 15
+        ja ktcc_LBB369_238
+ktcc_LBB369_237:
+        mov rax, qword[rbp - 56]
+        or dword[rax + 4*r13], -1
+        jmp ktcc_LBB369_244
+ktcc_LBB369_238:
         imul rax, r9, 24
-        mov rcx, qword[rbp - 120]
+        mov rcx, qword[rbp - 104]
         mov rcx, qword[rcx + rax]
         test rcx, rcx
-        je ktcc_LBB369_289
+        je ktcc_LBB369_293
         shl r9d, 6
         mov rdx, qword[rdx + r9 + 32]
         sub rdx, r14
-        jb ktcc_LBB369_289
-        cmp qword[r12], rdx
-        ja ktcc_LBB369_289
-        add rax, qword[rbp - 120]
+        jb ktcc_LBB369_293
+        cmp qword[r15], rdx
+        ja ktcc_LBB369_293
+        add rax, qword[rbp - 104]
         add r14, qword[rax + 8]
         mov r9d, dword[rcx + 28]
-ktcc_LBB369_237:
+ktcc_LBB369_242:
         mov rdi, qword[symtab_section]
-        mov rdx, qword[r12]
-        movzx ecx, byte[r12 - 12]
-        movzx r8d, byte[r12 - 11]
+        mov rdx, qword[r15]
+        movzx ecx, byte[r15 - 12]
+        movzx r8d, byte[r15 - 11]
         mov qword[rsp], rbx
         mov rsi, r14
         call add_elf_sym
-        mov rcx, qword[rbp - 80]
-        mov dword[rcx + 4*r15], eax
-ktcc_LBB369_238:
-        mov rsi, qword[rbp - 56]
-ktcc_LBB369_239:
-        inc r15
-        add r12, 24
-        jmp ktcc_LBB369_208
-ktcc_LBB369_240:
+        mov rcx, qword[rbp - 56]
+        mov dword[rcx + 4*r13], eax
+ktcc_LBB369_243:
+        mov rsi, qword[rbp - 48]
+ktcc_LBB369_244:
+        inc r13
+        add r15, 24
+        jmp ktcc_LBB369_213
+ktcc_LBB369_245:
         push 1
         pop rax
-ktcc_LBB369_241:
+ktcc_LBB369_246:
         cmp rax, rsi
-        jae ktcc_LBB369_268
-        mov qword[rbp - 104], rax
+        jae ktcc_LBB369_273
+        mov qword[rbp - 128], rax
         shl rax, 6
         cmp dword[r8 + rax + 4], 4
-        jne ktcc_LBB369_244
+        jne ktcc_LBB369_249
         mov rcx, rax
         add rcx, r8
-        mov qword[rbp - 88], rcx
-        mov eax, dword[rcx + 44]
-        cmp byte[rbp + rax - 576], 0
-        je ktcc_LBB369_245
-ktcc_LBB369_244:
-        mov rax, qword[rbp - 104]
-        inc rax
-        jmp ktcc_LBB369_241
-ktcc_LBB369_245:
-        mov rcx, rax
-        imul r15, rax, 24
-        mov rax, qword[rbp - 120]
-        cmp qword[rax + r15], 0
-        je ktcc_LBB369_289
-        shl rcx, 6
-        mov qword[rbp - 72], rcx
-        cmp dword[r8 + rcx + 4], 1
-        jne ktcc_LBB369_289
-        mov r13, qword[rbp - 184]
-        mov rax, qword[rbp - 104]
-        cmp rax, qword[rbp - 160]
-        je ktcc_LBB369_249
+        mov qword[rbp - 144], rcx
+        mov edx, dword[rcx + 44]
         mov rax, qword[rbp - 88]
-        mov r13, qword[rax + 24]
-        add r13, qword[rbp - 48]
+        cmp byte[rax + rdx], 0
+        je ktcc_LBB369_250
 ktcc_LBB369_249:
-        add r15, qword[rbp - 120]
-        add qword[rbp - 72], r8
-        add r13, 16
-        xor r12d, r12d
+        mov rax, qword[rbp - 128]
+        inc rax
+        jmp ktcc_LBB369_246
 ktcc_LBB369_250:
-        mov rax, qword[rbp - 88]
+        mov rcx, rdx
+        imul r12, rdx, 24
+        mov rax, qword[rbp - 104]
+        cmp qword[rax + r12], 0
+        je ktcc_LBB369_293
+        shl rcx, 6
+        mov qword[rbp - 80], rcx
+        cmp dword[r8 + rcx + 4], 1
+        jne ktcc_LBB369_293
+        mov r14, qword[rbp - 184]
+        mov rax, qword[rbp - 128]
+        cmp rax, qword[rbp - 120]
+        je ktcc_LBB369_254
+        mov rax, qword[rbp - 144]
+        mov r14, qword[rax + 24]
+        add r14, qword[rbp - 64]
+ktcc_LBB369_254:
+        add r12, qword[rbp - 104]
+        add qword[rbp - 80], r8
+        add r14, 16
+        xor r13d, r13d
+ktcc_LBB369_255:
+        mov rax, qword[rbp - 144]
         mov rax, qword[rax + 32]
         xor edx, edx
         push 24
         pop rcx
         div rcx
-        cmp r12, rax
-        jae ktcc_LBB369_244
-        mov rbx, qword[r13 - 8]
-        mov r14, rbx
-        shr r14, 32
+        cmp r13, rax
+        jae ktcc_LBB369_249
+        mov rbx, qword[r14 - 8]
+        mov r15, rbx
+        shr r15, 32
         lea eax, [rbx - 41]
         cmp eax, 2
         push 9
@@ -48277,54 +48290,54 @@ ktcc_LBB369_250:
         cmovb ebx, eax
         mov edi, ebx
         call relocation_width
-        mov rdi, qword[rbp - 56]
-        cmp r14d, dword[rbp - 112]
-        jae ktcc_LBB369_289
+        mov rdi, qword[rbp - 48]
+        cmp r15d, dword[rbp - 248]
+        jae ktcc_LBB369_293
+        mov rcx, qword[rbp - 56]
+        cmp dword[rcx + 4*r15], 0
+        js ktcc_LBB369_293
         mov rcx, qword[rbp - 80]
-        cmp dword[rcx + 4*r14], 0
-        js ktcc_LBB369_289
-        mov rcx, qword[rbp - 72]
         mov rcx, qword[rcx + 32]
         mov edx, eax
         sub rcx, rdx
-        jb ktcc_LBB369_289
-        mov rdx, qword[r13 - 16]
+        jb ktcc_LBB369_293
+        mov rdx, qword[r14 - 16]
         cmp rdx, rcx
-        ja ktcc_LBB369_289
-        mov rcx, qword[r15]
+        ja ktcc_LBB369_293
+        mov rcx, qword[r12]
         test byte[rcx + 36], 2
-        je ktcc_LBB369_259
-        imul rsi, r14, 24
-        mov r8, qword[rbp - 96]
+        je ktcc_LBB369_264
+        imul rsi, r15, 24
+        mov r8, qword[rbp - 240]
         movzx esi, word[r8 + rsi + 6]
         cmp si, di
-        jae ktcc_LBB369_259
+        jae ktcc_LBB369_264
         imul rsi, rsi, 24
-        mov rdi, qword[rbp - 120]
+        mov rdi, qword[rbp - 104]
         mov rsi, qword[rdi + rsi]
         test rsi, rsi
-        je ktcc_LBB369_259
+        je ktcc_LBB369_264
         test byte[rsi + 36], 2
-        je ktcc_LBB369_289
-ktcc_LBB369_259:
-        add rdx, qword[r15 + 8]
+        je ktcc_LBB369_293
+ktcc_LBB369_264:
+        add rdx, qword[r12 + 8]
         mov rcx, qword[rcx + 8]
         add rcx, rdx
         cmp eax, 8
-        jne ktcc_LBB369_261
+        jne ktcc_LBB369_266
         and dword[rcx], 0
         and word[rcx + 4], 0
         mov byte[rcx + 6], 0
         xor eax, eax
         push 7
-        jmp ktcc_LBB369_264
-ktcc_LBB369_261:
+        jmp ktcc_LBB369_269
+ktcc_LBB369_266:
         xor eax, eax
         cmp ebx, 9
-        jne ktcc_LBB369_263
-        mov eax, dword[r13]
+        jne ktcc_LBB369_268
+        mov eax, dword[r14]
         add eax, 4
-ktcc_LBB369_263:
+ktcc_LBB369_268:
         mov byte[rcx], al
         mov byte[rcx + 1], ah
         mov esi, eax
@@ -48332,124 +48345,126 @@ ktcc_LBB369_263:
         mov byte[rcx + 2], sil
         shr eax, 24
         push 3
-ktcc_LBB369_264:
+ktcc_LBB369_269:
         pop rsi
         mov byte[rcx + rsi], al
         mov rdi, qword[symtab_section]
-        mov rsi, qword[r15]
-        mov rax, qword[rbp - 80]
-        mov r8d, dword[rax + 4*r14]
+        mov rsi, qword[r12]
+        mov rax, qword[rbp - 56]
+        mov r8d, dword[rax + 4*r15]
         push -4
         pop r9
         cmp ebx, 9
-        je ktcc_LBB369_267
-        mov r9, qword[r13]
-ktcc_LBB369_267:
+        je ktcc_LBB369_272
+        mov r9, qword[r14]
+ktcc_LBB369_272:
         mov ecx, ebx
         call put_elf_reloca
-        inc r12
-        add r13, 24
-        mov rsi, qword[rbp - 56]
-        mov r8, qword[rbp - 64]
-        jmp ktcc_LBB369_250
-ktcc_LBB369_268:
-        mov rax, qword[rbp - 120]
-        add rax, 24
-        mov qword[rbp - 112], rax
-        lea rax, [r8 + 108]
-        mov qword[rbp - 48], rax
+        inc r13
+        add r14, 24
+        mov rsi, qword[rbp - 48]
+        mov r8, qword[rbp - 72]
+        jmp ktcc_LBB369_255
+ktcc_LBB369_273:
         push 1
-        pop r13
-ktcc_LBB369_269:
-        cmp r13, rsi
-        jae ktcc_LBB369_288
-        mov rax, r13
-        shl rax, 6
-        cmp dword[r8 + rax + 4], 17
-        jne ktcc_LBB369_287
-        cmp byte[rbp + r13 - 576], 0
-        jne ktcc_LBB369_287
-        add rax, r8
-        mov eax, dword[rax + 44]
-        mov rcx, qword[rbp - 80]
+        pop r14
+ktcc_LBB369_274:
+        cmp r14, rsi
+        jae ktcc_LBB369_292
+        mov r12, r14
+        shl r12, 6
+        cmp dword[r8 + r12 + 4], 17
+        jne ktcc_LBB369_291
+        mov rax, qword[rbp - 88]
+        cmp byte[rax + r14], 0
+        jne ktcc_LBB369_291
+        add r12, r8
+        mov eax, dword[r12 + 44]
+        mov rcx, qword[rbp - 56]
         mov eax, dword[rcx + 4*rax]
         test eax, eax
-        jle ktcc_LBB369_289
-        imul rcx, r13, 24
-        mov rdx, qword[rbp - 120]
+        jle ktcc_LBB369_293
+        imul rcx, r14, 24
+        mov rdx, qword[rbp - 104]
+        mov rbx, qword[rdx + rcx]
+        mov dword[rbx + 40], eax
+        push 4
+        pop rax
+        mov r13d, eax
+ktcc_LBB369_279:
+        mov r13d, r13d
+        cmp qword[r12 + 32], r13
+        jbe ktcc_LBB369_290
+        mov rax, qword[r12 + 24]
+        add rax, qword[rbp - 64]
+        mov ecx, dword[r13 + rax]
+        mov rax, qword[rbp - 88]
+        cmp byte[rax + rcx], 0
+        jne ktcc_LBB369_289
+        mov rax, rcx
+        shl rax, 6
+        cmp dword[r8 + rax + 4], 4
+        jne ktcc_LBB369_287
+        add rax, r8
+        mov ecx, dword[rax + 44]
+        imul rcx, rcx, 24
+        mov rdx, qword[rbp - 104]
         mov rcx, qword[rdx + rcx]
-        mov qword[rbp - 96], rcx
-        mov dword[rcx + 40], eax
-        mov r12, qword[rbp - 48]
-        mov r14, qword[rbp - 112]
-        push 1
-        pop rbx
-ktcc_LBB369_274:
-        cmp rsi, rbx
-        je ktcc_LBB369_286
-        movzx eax, byte[rbp + rbx - 832]
-        cmp r13, rax
-        jne ktcc_LBB369_285
-        cmp byte[rbp + rbx - 576], 0
-        jne ktcc_LBB369_285
-        cmp dword[r12 - 40], 4
-        jne ktcc_LBB369_283
-        mov eax, dword[r12]
-        imul rax, rax, 24
-        mov rcx, qword[rbp - 120]
-        mov rax, qword[rcx + rax]
-        test rax, rax
-        je ktcc_LBB369_285
-        cmp qword[r12 - 12], 0
-        je ktcc_LBB369_285
-        mov r15, qword[rax + 96]
-        test r15, r15
+        test rcx, rcx
         je ktcc_LBB369_289
+        cmp qword[rax + 32], 0
+        je ktcc_LBB369_289
+        mov r15, qword[rcx + 96]
+        test r15, r15
+        je ktcc_LBB369_293
         mov eax, dword[r15 + 36]
         bt eax, 9
-        jb ktcc_LBB369_289
+        jb ktcc_LBB369_293
         or eax, 512
         mov dword[r15 + 36], eax
-        jmp ktcc_LBB369_284
-ktcc_LBB369_283:
-        mov r15, qword[r14]
+        jmp ktcc_LBB369_288
+ktcc_LBB369_287:
+        imul rax, rcx, 24
+        mov rcx, qword[rbp - 104]
+        mov r15, qword[rcx + rax]
         test r15, r15
-        je ktcc_LBB369_289
-ktcc_LBB369_284:
-        mov rdi, qword[rbp - 96]
+        je ktcc_LBB369_293
+ktcc_LBB369_288:
+        mov rdi, rbx
         push 4
         pop rsi
         call section_ptr_add
-        mov r8, qword[rbp - 64]
-        mov rsi, qword[rbp - 56]
+        mov r8, qword[rbp - 72]
+        mov rsi, qword[rbp - 48]
         mov ecx, dword[r15 + 28]
         mov dword[rax], ecx
-ktcc_LBB369_285:
-        inc rbx
-        add r14, 24
-        add r12, 64
+ktcc_LBB369_289:
+        add r13d, 4
+        jmp ktcc_LBB369_279
+ktcc_LBB369_290:
+        cmp qword[rbx], 4
+        je ktcc_LBB369_293
+ktcc_LBB369_291:
+        inc r14
         jmp ktcc_LBB369_274
-ktcc_LBB369_286:
-        mov rax, qword[rbp - 96]
-        cmp qword[rax], 4
-        je ktcc_LBB369_289
-ktcc_LBB369_287:
-        inc r13
-        jmp ktcc_LBB369_269
-ktcc_LBB369_288:
-        mov rdi, qword[rbp - 128]
+ktcc_LBB369_292:
+        mov rdi, qword[rbp - 152]
         mov rbx, r8
+        call free
+        mov rdi, qword[rbp - 88]
+        call free
+        mov rdi, qword[rbp - 112]
         call free
         mov rdi, qword[rbp - 184]
         call free
-        mov rdi, qword[rbp - 176]
+        mov rdi, qword[rbp - 168]
         call free
         mov rdi, rbx
         call free
-        mov rdi, qword[rbp - 80]
+        mov rdi, qword[rbp - 56]
         call free
-        mov rdi, qword[rbp - 120]
-        add rsp, 808
+        mov rdi, qword[rbp - 104]
+        add rsp, 328
         pop rbx
         pop r12
         pop r13
@@ -48457,13 +48472,13 @@ ktcc_LBB369_288:
         pop r15
         pop rbp
         jmp free
-ktcc_LBB369_289:
-        lea rdi, [ktcc_L_str_2106]
-        mov rsi, qword[rbp - 272]
+ktcc_LBB369_293:
+        lea rdi, [ktcc_L_str_2107]
+        mov rsi, qword[rbp - 320]
         xor eax, eax
         call tcc_error
-ktcc_LBB369_290:
-        lea rdi, [ktcc_L_str_2105]
+ktcc_LBB369_294:
+        lea rdi, [ktcc_L_str_2106]
         xor eax, eax
         call tcc_error
 thin_header:
@@ -48482,7 +48497,7 @@ thin_header:
         mov r15, rdx
         mov r12, rdi
         add rdi, 58
-        lea rsi, [ktcc_L_str_2085]
+        lea rsi, [ktcc_L_str_2086]
         push 2
         pop rdx
         call memcmp
@@ -48664,7 +48679,7 @@ ktcc_LBB371_4:
         pop rbp
         ret
 ktcc_LBB371_6:
-        lea rdi, [ktcc_L_str_2086]
+        lea rdi, [ktcc_L_str_2087]
         xor eax, eax
         call tcc_error
 ar_member:
@@ -48683,7 +48698,7 @@ ar_member:
         mov r12, rsi
         mov r15, rdi
         add rdi, 58
-        lea rsi, [ktcc_L_str_2085]
+        lea rsi, [ktcc_L_str_2086]
         push 2
         pop rdx
         call memcmp
@@ -48744,7 +48759,7 @@ ktcc_LBB372_6:
         mov dword[rbx + 48], 4
         jmp ktcc_LBB372_45
 ktcc_LBB372_13:
-        lea rsi, [ktcc_L_str_282]
+        lea rsi, [ktcc_L_str_283]
         push 2
         pop rdx
         mov rdi, r15
@@ -48754,7 +48769,7 @@ ktcc_LBB372_13:
         mov dword[rbx + 56], 1
         jmp ktcc_LBB372_45
 ktcc_LBB372_15:
-        lea rsi, [ktcc_L_str_2087]
+        lea rsi, [ktcc_L_str_2088]
         push 7
         pop rdx
         mov rdi, r15
@@ -48762,7 +48777,7 @@ ktcc_LBB372_15:
         test eax, eax
         je ktcc_LBB372_32
 ktcc_LBB372_16:
-        lea rsi, [ktcc_L_str_2088]
+        lea rsi, [ktcc_L_str_2089]
         push 3
         pop rdx
         mov rdi, r15
@@ -48785,7 +48800,7 @@ ktcc_LBB372_18:
         je ktcc_LBB372_34
         cmp r12, 9
         jne ktcc_LBB372_44
-        lea rsi, [ktcc_L_str_2089]
+        lea rsi, [ktcc_L_str_2090]
         push 9
         jmp ktcc_LBB372_35
 ktcc_LBB372_24:
@@ -48829,11 +48844,11 @@ ktcc_LBB372_32:
         mov dword[rbx + 48], 8
         jmp ktcc_LBB372_45
 ktcc_LBB372_33:
-        lea rsi, [ktcc_L_str_2092]
+        lea rsi, [ktcc_L_str_2093]
         push 19
         jmp ktcc_LBB372_39
 ktcc_LBB372_34:
-        lea rsi, [ktcc_L_str_2090]
+        lea rsi, [ktcc_L_str_2091]
         push 16
 ktcc_LBB372_35:
         pop rdx
@@ -48844,7 +48859,7 @@ ktcc_LBB372_35:
         push 4
         jmp ktcc_LBB372_42
 ktcc_LBB372_38:
-        lea rsi, [ktcc_L_str_2091]
+        lea rsi, [ktcc_L_str_2092]
         push 12
 ktcc_LBB372_39:
         pop rdx
@@ -48895,7 +48910,7 @@ merge_thin:
         mov qword[rbp - 64], r15
         cmp r14, 8
         jb ktcc_LBB373_14
-        lea rsi, [ktcc_L_str_2083]
+        lea rsi, [ktcc_L_str_2084]
         push 8
         pop r15
         mov rdi, r12
@@ -48957,7 +48972,7 @@ ktcc_LBB373_13:
         pop rbp
         jmp free
 ktcc_LBB373_14:
-        lea rdi, [ktcc_L_str_2093]
+        lea rdi, [ktcc_L_str_2094]
         mov rsi, qword[rbp - 56]
         xor eax, eax
         call tcc_error
@@ -48993,7 +49008,7 @@ merge_member:
         pop rbp
         jmp free
 ktcc_LBB374_1:
-        lea rdi, [ktcc_L_str_2094]
+        lea rdi, [ktcc_L_str_2095]
         mov rsi, rbx
         xor eax, eax
         call tcc_error
@@ -49192,28 +49207,84 @@ ktcc_LBB377_13:
 ktcc_LBB377_14:
         pop rbp
         ret
+section_key:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        mov r14d, ecx
+        mov r15d, esi
+        mov r12, rdi
+        mov ebx, -2128831035
+        mov qword[rbp - 48], rdx
+        mov rax, rdx
+ktcc_LBB378_1:
+        movzx ecx, byte[rax]
+        test ecx, ecx
+        je ktcc_LBB378_3
+        xor ebx, ecx
+        imul ebx, ebx, 16777619
+        inc rax
+        jmp ktcc_LBB378_1
+ktcc_LBB378_6:
+        mov rax, qword[r13 + 8]
+        xor ecx, ecx
+        cmp dword[rax + 32], 17
+        sete cl
+        cmp r14d, ecx
+        jne ktcc_LBB378_8
+        mov rsi, qword[rbp - 48]
+        call strcmp
+        test eax, eax
+        je ktcc_LBB378_5
+ktcc_LBB378_8:
+        inc ebx
+ktcc_LBB378_3:
+        and ebx, r15d
+        mov rax, rbx
+        shl rax, 4
+        lea r13, [r12 + rax]
+        mov rdi, qword[r12 + rax]
+        test rdi, rdi
+        jne ktcc_LBB378_6
+        mov rax, qword[rbp - 48]
+        mov qword[r13], rax
+ktcc_LBB378_5:
+        mov rax, r13
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
 relocation_width:
         mov esi, edi
         cmp edi, 33
-        ja ktcc_LBB378_6
+        ja ktcc_LBB379_6
         mov eax, esi
         mov rcx, 4294970900
         bt rcx, rax
-        jae ktcc_LBB378_3
+        jae ktcc_LBB379_3
         push 4
-        jmp ktcc_LBB378_5
-ktcc_LBB378_3:
+        jmp ktcc_LBB379_5
+ktcc_LBB379_3:
         mov rcx, 8606711810
         bt rcx, rax
-        jae ktcc_LBB378_6
+        jae ktcc_LBB379_6
         push 8
-ktcc_LBB378_5:
+ktcc_LBB379_5:
         pop rax
         ret
-ktcc_LBB378_6:
+ktcc_LBB379_6:
         push rbp
         mov rbp, rsp
-        lea rdi, [ktcc_L_str_2107]
+        lea rdi, [ktcc_L_str_2108]
         xor eax, eax
         call tcc_error
 write64le:
@@ -49248,7 +49319,7 @@ publish_link:
         test r8, r8
         setne al
         cmp dword[rdi + 3336], 0
-        je ktcc_LBB380_1
+        je ktcc_LBB381_1
         mov r12, rdi
         xor ebx, ebx
         test r8, r8
@@ -49270,10 +49341,10 @@ publish_link:
         and qword[rbp + rbx - 128], 0
         mov dword[rbp + rbx - 120], edx
         and dword[rbp + rbx - 116], 0
-        jmp ktcc_LBB380_3
-ktcc_LBB380_1:
+        jmp ktcc_LBB381_3
+ktcc_LBB381_1:
         mov sil, al
-ktcc_LBB380_3:
+ktcc_LBB381_3:
         lea rdi, [rbp - 144]
         mov rdx, r15
         mov r8d, r14d
@@ -49303,18 +49374,18 @@ native_entry:
         test esi, esi
         setne cl
         or cl, al
-        je ktcc_LBB381_2
+        je ktcc_LBB382_2
         xor r13d, r13d
-        jmp ktcc_LBB381_3
-ktcc_LBB381_2:
+        jmp ktcc_LBB382_3
+ktcc_LBB382_2:
         call startup_override
         mov r13, rax
-ktcc_LBB381_3:
+ktcc_LBB382_3:
         test r13, r13
-        lea rax, [ktcc_L_str_1902]
+        lea rax, [ktcc_L_str_1903]
         cmovne rax, r13
         test r14d, r14d
-        lea r14, [ktcc_L_str_2135]
+        lea r14, [ktcc_L_str_2136]
         cmove r14, rax
         test r12, r12
         cmovne r14, r12
@@ -49325,65 +49396,65 @@ ktcc_LBB381_3:
         call find_elf_sym
         test r12, r12
         mov rdx, qword[rbp - 48]
-        jne ktcc_LBB381_12
+        jne ktcc_LBB382_12
         test r13, r13
-        jne ktcc_LBB381_12
+        jne ktcc_LBB382_12
         cmp dword[rdx + 8], 0
-        je ktcc_LBB381_12
+        je ktcc_LBB382_12
         mov r13d, eax
-        lea r12, [ktcc_L_str_1931]
+        lea r12, [ktcc_L_str_1932]
         mov rdi, rbx
         mov rsi, r12
         call find_elf_sym
         test eax, eax
-        je ktcc_LBB381_13
+        je ktcc_LBB382_13
         movsxd rcx, eax
         imul rdx, rcx, 24
         cmp word[r15 + rdx + 6], 0
-        je ktcc_LBB381_13
+        je ktcc_LBB382_13
         test r13d, r13d
-        je ktcc_LBB381_21
+        je ktcc_LBB382_21
         movsxd rdx, r13d
         imul rdx, rdx, 24
         cmp word[r15 + rdx + 6], 0
         mov r14, r12
         mov rdx, qword[rbp - 48]
-        je ktcc_LBB381_15
-        lea rdi, [ktcc_L_str_2136]
-        jmp ktcc_LBB381_11
-ktcc_LBB381_12:
+        je ktcc_LBB382_15
+        lea rdi, [ktcc_L_str_2137]
+        jmp ktcc_LBB382_11
+ktcc_LBB382_12:
         movsxd rcx, eax
-        jmp ktcc_LBB381_15
-ktcc_LBB381_13:
+        jmp ktcc_LBB382_15
+ktcc_LBB382_13:
         test r13d, r13d
         mov rdx, qword[rbp - 48]
-        je ktcc_LBB381_23
+        je ktcc_LBB382_23
         mov eax, r13d
         movsxd rcx, r13d
         imul rsi, rcx, 24
         cmp word[r15 + rsi + 6], 0
-        je ktcc_LBB381_23
-ktcc_LBB381_15:
+        je ktcc_LBB382_23
+ktcc_LBB382_15:
         imul rcx, rcx, 24
         movzx esi, word[r15 + rcx + 6]
         test esi, esi
-        je ktcc_LBB381_22
+        je ktcc_LBB382_22
         cmp dword[rdx + 3192], esi
-        jbe ktcc_LBB381_22
+        jbe ktcc_LBB382_22
         add r15, rcx
         mov cl, byte[r15 + 4]
         and cl, 13
-        jne ktcc_LBB381_22
+        jne ktcc_LBB382_22
         mov rcx, qword[rdx + 3184]
         mov edx, esi
         mov rdx, qword[rcx + 8*rdx]
         mov ecx, dword[rdx + 36]
         not ecx
         test cl, 6
-        jne ktcc_LBB381_22
+        jne ktcc_LBB382_22
         mov rcx, qword[r15 + 8]
         cmp rcx, qword[rdx]
-        jae ktcc_LBB381_22
+        jae ktcc_LBB382_22
         add rsp, 8
         pop rbx
         pop r12
@@ -49392,18 +49463,18 @@ ktcc_LBB381_15:
         pop r15
         pop rbp
         ret
-ktcc_LBB381_21:
+ktcc_LBB382_21:
         mov r14, r12
         mov rdx, qword[rbp - 48]
-        jmp ktcc_LBB381_15
-ktcc_LBB381_22:
-        lea rdi, [ktcc_L_str_2138]
+        jmp ktcc_LBB382_15
+ktcc_LBB382_22:
+        lea rdi, [ktcc_L_str_2139]
         mov rsi, r14
         xor eax, eax
         call tcc_error
-ktcc_LBB381_23:
-        lea rdi, [ktcc_L_str_2137]
-ktcc_LBB381_11:
+ktcc_LBB382_23:
+        lea rdi, [ktcc_L_str_2138]
+ktcc_LBB382_11:
         xor eax, eax
         call tcc_error
 startup_alias:
@@ -49416,14 +49487,14 @@ startup_alias:
         sub rsp, 16
         mov rbx, rdi
         test esi, esi
-        je ktcc_LBB382_3
+        je ktcc_LBB383_3
         mov r15d, esi
         mov r14, qword[symtab_section]
         mov r12, qword[r14 + 8]
         mov rdi, rbx
         call startup_symbol
         test eax, eax
-        jne ktcc_LBB382_3
+        jne ktcc_LBB383_3
         movsxd rax, r15d
         imul rax, rax, 24
         mov rsi, qword[r12 + rax + 8]
@@ -49441,8 +49512,8 @@ startup_alias:
         pop r15
         pop rbp
         ret
-ktcc_LBB382_3:
-        lea rdi, [ktcc_L_str_2139]
+ktcc_LBB383_3:
+        lea rdi, [ktcc_L_str_2140]
         mov rsi, rbx
         xor eax, eax
         call tcc_error
@@ -49453,16 +49524,16 @@ relocate_common_syms:
         mov rdx, qword[rax + 8]
         mov rcx, qword[bss_section]
         mov rdi, rdx
-ktcc_LBB383_1:
+ktcc_LBB384_1:
         add rdx, qword[rax]
         add rdi, 24
-ktcc_LBB383_2:
+ktcc_LBB384_2:
         cmp rdi, rdx
-        jae ktcc_LBB383_5
+        jae ktcc_LBB384_5
         lea rsi, [rdi + 24]
         cmp word[rdi + 6], -14
         mov rdi, rsi
-        jne ktcc_LBB383_2
+        jne ktcc_LBB384_2
         mov rdx, qword[rsi - 16]
         mov rdi, qword[rcx]
         add rdi, rdx
@@ -49477,8 +49548,8 @@ ktcc_LBB383_2:
         mov rdx, qword[rax + 8]
         add rsi, -24
         mov rdi, rsi
-        jmp ktcc_LBB383_1
-ktcc_LBB383_5:
+        jmp ktcc_LBB384_1
+ktcc_LBB384_5:
         pop rbp
         ret
 native_imports:
@@ -49498,7 +49569,7 @@ native_imports:
         mov r8, rax
         mov qword[rbp - 120], rbx
         cmp qword[rbx], 0
-        je ktcc_LBB384_56
+        je ktcc_LBB385_56
         mov r9, qword[symtab_section]
         mov rax, qword[r9 + 8]
         push 8
@@ -49513,19 +49584,19 @@ native_imports:
         mov r15, rax
         mov qword[rbp - 72], r14
         mov qword[rbp - 48], r8
-ktcc_LBB384_2:
+ktcc_LBB385_2:
         mov rbx, r15
         add r15, 24
         add rax, qword[r9]
         cmp r15, rax
         mov qword[rbp - 56], r9
-        jae ktcc_LBB384_31
+        jae ktcc_LBB385_31
         cmp word[rbx + 30], 0
-        je ktcc_LBB384_5
-ktcc_LBB384_4:
+        je ktcc_LBB385_5
+ktcc_LBB385_4:
         mov rax, qword[r9 + 8]
-        jmp ktcc_LBB384_2
-ktcc_LBB384_5:
+        jmp ktcc_LBB385_2
+ktcc_LBB385_5:
         mov rax, qword[r9 + 88]
         mov r13d, dword[r15]
         add r13, qword[rax + 8]
@@ -49533,33 +49604,33 @@ ktcc_LBB384_5:
         mov rsi, r13
         call def_lookup
         test rax, rax
-        je ktcc_LBB384_11
+        je ktcc_LBB385_11
         mov r12, rax
         mov qword[rbp - 64], rbx
         cmp dword[rax + 44], 0
         mov rdx, qword[rbp - 48]
-        jne ktcc_LBB384_61
+        jne ktcc_LBB385_61
         mov ebx, dword[rdx + 64]
         xor r13d, r13d
         mov qword[rbp - 88], r15
-ktcc_LBB384_8:
+ktcc_LBB385_8:
         cmp rbx, r13
-        je ktcc_LBB384_12
+        je ktcc_LBB385_12
         mov rdi, qword[rdx + 8*r13]
         mov rsi, qword[r12 + 16]
         call def_equal
         test eax, eax
-        jne ktcc_LBB384_14
+        jne ktcc_LBB385_14
         inc r13
         mov rdx, qword[rbp - 48]
-        jmp ktcc_LBB384_8
-ktcc_LBB384_11:
+        jmp ktcc_LBB385_8
+ktcc_LBB385_11:
         mov r8, qword[rbp - 48]
         mov r9, qword[rbp - 56]
-        jmp ktcc_LBB384_4
-ktcc_LBB384_12:
+        jmp ktcc_LBB385_4
+ktcc_LBB385_12:
         cmp ebx, dword[rbp - 76]
-        jae ktcc_LBB384_64
+        jae ktcc_LBB385_64
         mov rax, qword[r12 + 16]
         lea ecx, [rbx + 1]
         mov dword[rdx + 64], ecx
@@ -49572,48 +49643,48 @@ ktcc_LBB384_12:
         inc eax
         mov dword[r8 + 72], eax
         mov r13d, ebx
-        jmp ktcc_LBB384_15
-ktcc_LBB384_14:
+        jmp ktcc_LBB385_15
+ktcc_LBB385_14:
         mov r8, qword[rbp - 48]
-ktcc_LBB384_15:
+ktcc_LBB385_15:
         mov r9, qword[rbp - 56]
         mov r15d, dword[r8 + 68]
         mov qword[rbp - 112], r15
         shl r15, 4
         mov r14, qword[rbp - 104]
         xor ebx, ebx
-ktcc_LBB384_16:
+ktcc_LBB385_16:
         cmp r15, rbx
-        je ktcc_LBB384_22
+        je ktcc_LBB385_22
         cmp dword[r14], r13d
-        jne ktcc_LBB384_21
+        jne ktcc_LBB385_21
         mov rax, qword[r14 - 8]
         mov ecx, dword[rax + 24]
         cmp ecx, dword[r12 + 24]
-        jne ktcc_LBB384_21
+        jne ktcc_LBB385_21
         test ecx, ecx
-        jns ktcc_LBB384_28
+        jns ktcc_LBB385_28
         mov rdi, qword[rax + 8]
         mov rsi, qword[r12 + 8]
         call strcmp
         mov r9, qword[rbp - 56]
         mov r8, qword[rbp - 48]
         test eax, eax
-        je ktcc_LBB384_28
-ktcc_LBB384_21:
+        je ktcc_LBB385_28
+ktcc_LBB385_21:
         add rbx, 16
         add r14, 24
-        jmp ktcc_LBB384_16
-ktcc_LBB384_22:
+        jmp ktcc_LBB385_16
+ktcc_LBB385_22:
         cmp dword[rbp - 112], 256
-        je ktcc_LBB384_63
+        je ktcc_LBB385_63
         mov rdi, qword[r8 + 80]
         test rdi, rdi
         mov r14, qword[rbp - 72]
         mov r15, qword[rbp - 88]
-        jne ktcc_LBB384_25
+        jne ktcc_LBB385_25
         mov rdi, r14
-        lea rsi, [ktcc_L_str_2147]
+        lea rsi, [ktcc_L_str_2148]
         push 1
         pop rdx
         push 6
@@ -49623,7 +49694,7 @@ ktcc_LBB384_22:
         mov qword[rcx + 80], rax
         mov dword[rax + 44], 16
         mov rdi, qword[rcx + 80]
-ktcc_LBB384_25:
+ktcc_LBB385_25:
         push 16
         pop rbx
         mov rsi, rbx
@@ -49634,7 +49705,7 @@ ktcc_LBB384_25:
         call memcpy
         cmp dword[r12 + 24], 0
         mov r9, qword[symtab_section]
-        jns ktcc_LBB384_27
+        jns ktcc_LBB385_27
         mov rdi, qword[r12 + 8]
         mov rbx, r9
         call strlen
@@ -49644,7 +49715,7 @@ ktcc_LBB384_25:
         add eax, ecx
         inc eax
         mov dword[rdx + 72], eax
-ktcc_LBB384_27:
+ktcc_LBB385_27:
         mov r8, qword[rbp - 48]
         mov ebx, dword[r8 + 68]
         imul rax, rbx, 24
@@ -49658,11 +49729,11 @@ ktcc_LBB384_27:
         lea edx, [rbx + 8]
         mov dword[r8 + rax + 100], edx
         mov dword[r8 + 68], ecx
-        jmp ktcc_LBB384_29
-ktcc_LBB384_28:
+        jmp ktcc_LBB385_29
+ktcc_LBB385_28:
         mov r14, qword[rbp - 72]
         mov r15, qword[rbp - 88]
-ktcc_LBB384_29:
+ktcc_LBB385_29:
         mov eax, ebx
         mov rdx, qword[rbp - 64]
         mov qword[rdx + 32], rax
@@ -49672,38 +49743,38 @@ ktcc_LBB384_29:
         mov cl, byte[rdx + 28]
         and cl, 15
         cmp cl, 1
-        jne ktcc_LBB384_4
+        jne ktcc_LBB385_4
         or rax, 8
         mov qword[rdx + 32], rax
-        jmp ktcc_LBB384_4
-ktcc_LBB384_31:
+        jmp ktcc_LBB385_4
+ktcc_LBB385_31:
         cmp dword[r8 + 68], 0
-        je ktcc_LBB384_56
+        je ktcc_LBB385_56
         push 1
         pop rbx
         mov r10, -4294967296
         push -4
         pop r11
-ktcc_LBB384_33:
+ktcc_LBB385_33:
         movsxd rax, dword[r14 + 3192]
         cmp rbx, rax
-        jge ktcc_LBB384_56
+        jge ktcc_LBB385_56
         mov rax, qword[r14 + 3184]
         mov rax, qword[rax + 8*rbx]
         mov r13, qword[rax + 96]
         test r13, r13
-        je ktcc_LBB384_55
+        je ktcc_LBB385_55
         cmp qword[r13 + 88], r9
-        jne ktcc_LBB384_55
+        jne ktcc_LBB385_55
         mov rax, qword[r13 + 8]
         mov r12, rax
         mov r15, rax
         mov qword[rbp - 64], rbx
-ktcc_LBB384_37:
+ktcc_LBB385_37:
         mov rcx, qword[r13]
         lea rdx, [rax + rcx]
         cmp r12, rdx
-        jae ktcc_LBB384_53
+        jae ktcc_LBB385_53
         mov rcx, qword[r12 + 8]
         mov rdx, rcx
         shr rdx, 32
@@ -49712,33 +49783,33 @@ ktcc_LBB384_37:
         movzx esi, word[rax + rdx + 6]
         mov rdi, qword[r8 + 80]
         cmp dword[rdi + 28], esi
-        jne ktcc_LBB384_49
+        jne ktcc_LBB385_49
         add rax, rdx
         mov edx, ecx
         and edx, -2
         cmp edx, 32
-        je ktcc_LBB384_57
+        je ktcc_LBB385_57
         mov dl, byte[rax + 4]
         and dl, 15
         cmp dl, 1
-        jne ktcc_LBB384_49
+        jne ktcc_LBB385_49
         cmp ecx, 9
-        je ktcc_LBB384_52
+        je ktcc_LBB385_52
         cmp ecx, 1
-        jne ktcc_LBB384_59
+        jne ktcc_LBB385_59
         cmp qword[r12 + 16], 0
-        jne ktcc_LBB384_58
+        jne ktcc_LBB385_58
         mov rdx, qword[r12]
         test dl, 7
-        jne ktcc_LBB384_58
+        jne ktcc_LBB385_58
         mov rcx, qword[r14 + 3184]
         mov rcx, qword[rcx + 8*rbx]
         mov rsi, qword[rcx + 8]
         cmp qword[rsi + rdx], 0
-        jne ktcc_LBB384_58
+        jne ktcc_LBB385_58
         mov edx, dword[r8 + 68]
         cmp rdx, 256
-        je ktcc_LBB384_60
+        je ktcc_LBB385_60
         lea esi, [rdx + 1]
         mov dword[r8 + 68], esi
         imul rdx, rdx, 24
@@ -49753,7 +49824,7 @@ ktcc_LBB384_37:
         mov dword[rsi + rdx + 12], eax
         mov rax, qword[rsi + rdx]
         cmp dword[rax + 24], 0
-        jns ktcc_LBB384_51
+        jns ktcc_LBB385_51
         mov rdi, qword[rax + 8]
         mov r14, r10
         mov rbx, r11
@@ -49768,34 +49839,34 @@ ktcc_LBB384_37:
         add eax, ecx
         inc eax
         mov dword[r8 + 72], eax
-        jmp ktcc_LBB384_51
-ktcc_LBB384_49:
+        jmp ktcc_LBB385_51
+ktcc_LBB385_49:
         mov rax, qword[r12 + 16]
         mov qword[r15 + 16], rax
-ktcc_LBB384_50:
+ktcc_LBB385_50:
         movups xmm0, dqword[r12]
         movups dqword[r15], xmm0
         add r15, 24
-ktcc_LBB384_51:
+ktcc_LBB385_51:
         add r12, 24
         mov rax, qword[r13 + 8]
-        jmp ktcc_LBB384_37
-ktcc_LBB384_52:
+        jmp ktcc_LBB385_37
+ktcc_LBB385_52:
         and rcx, r10
         or rcx, 2
         mov qword[r12 + 8], rcx
         mov qword[r12 + 16], r11
         mov qword[r15 + 16], r11
-        jmp ktcc_LBB384_50
-ktcc_LBB384_53:
+        jmp ktcc_LBB385_50
+ktcc_LBB385_53:
         test rcx, rcx
-        je ktcc_LBB384_55
+        je ktcc_LBB385_55
         sub r15, rax
         mov qword[r13], r15
-ktcc_LBB384_55:
+ktcc_LBB385_55:
         inc rbx
-        jmp ktcc_LBB384_33
-ktcc_LBB384_56:
+        jmp ktcc_LBB385_33
+ktcc_LBB385_56:
         mov rax, r8
         add rsp, 88
         pop rbx
@@ -49805,39 +49876,39 @@ ktcc_LBB384_56:
         pop r15
         pop rbp
         ret
-ktcc_LBB384_57:
-        mov rcx, qword[r9 + 88]
-        mov esi, dword[rax]
-        add rsi, qword[rcx + 8]
-        lea rdi, [ktcc_L_str_2140]
-        jmp ktcc_LBB384_62
-ktcc_LBB384_58:
+ktcc_LBB385_57:
         mov rcx, qword[r9 + 88]
         mov esi, dword[rax]
         add rsi, qword[rcx + 8]
         lea rdi, [ktcc_L_str_2141]
-        jmp ktcc_LBB384_62
-ktcc_LBB384_59:
+        jmp ktcc_LBB385_62
+ktcc_LBB385_58:
         mov rcx, qword[r9 + 88]
         mov esi, dword[rax]
         add rsi, qword[rcx + 8]
-        lea rdi, [ktcc_L_str_2143]
-        jmp ktcc_LBB384_62
-ktcc_LBB384_60:
         lea rdi, [ktcc_L_str_2142]
-        jmp ktcc_LBB384_65
-ktcc_LBB384_61:
+        jmp ktcc_LBB385_62
+ktcc_LBB385_59:
+        mov rcx, qword[r9 + 88]
+        mov esi, dword[rax]
+        add rsi, qword[rcx + 8]
         lea rdi, [ktcc_L_str_2144]
+        jmp ktcc_LBB385_62
+ktcc_LBB385_60:
+        lea rdi, [ktcc_L_str_2143]
+        jmp ktcc_LBB385_65
+ktcc_LBB385_61:
+        lea rdi, [ktcc_L_str_2145]
         mov rsi, r13
-ktcc_LBB384_62:
+ktcc_LBB385_62:
         xor eax, eax
         call tcc_error
-ktcc_LBB384_63:
+ktcc_LBB385_63:
+        lea rdi, [ktcc_L_str_2147]
+        jmp ktcc_LBB385_65
+ktcc_LBB385_64:
         lea rdi, [ktcc_L_str_2146]
-        jmp ktcc_LBB384_65
-ktcc_LBB384_64:
-        lea rdi, [ktcc_L_str_2145]
-ktcc_LBB384_65:
+ktcc_LBB385_65:
         xor eax, eax
         call tcc_error
 build_got_entries:
@@ -49852,36 +49923,36 @@ build_got_entries:
         mov r15, rdi
         push 1
         pop rbx
-ktcc_LBB385_1:
+ktcc_LBB386_1:
         movsxd rax, dword[r15 + 3192]
         cmp rbx, rax
-        jge ktcc_LBB385_47
+        jge ktcc_LBB386_47
         mov rax, qword[r15 + 3184]
         mov rcx, qword[rax + 8*rbx]
         cmp dword[rcx + 32], 4
-        jne ktcc_LBB385_46
+        jne ktcc_LBB386_46
         mov rax, qword[rcx + 88]
         cmp rax, qword[symtab_section]
-        je ktcc_LBB385_4
-ktcc_LBB385_46:
+        je ktcc_LBB386_4
+ktcc_LBB386_46:
         inc rbx
-        jmp ktcc_LBB385_1
-ktcc_LBB385_4:
+        jmp ktcc_LBB386_1
+ktcc_LBB386_4:
         mov rax, qword[rcx + 8]
         mov rdx, rax
         mov qword[rbp - 80], rbx
         mov qword[rbp - 120], rcx
-ktcc_LBB385_5:
+ktcc_LBB386_5:
         add rax, qword[rcx]
         cmp rdx, rax
-        jae ktcc_LBB385_46
+        jae ktcc_LBB386_46
         mov r13, qword[rdx + 8]
         cmp r13d, 42
-        ja ktcc_LBB385_45
+        ja ktcc_LBB386_45
         mov r14d, r13d
         mov rax, 6597073961496
         bt rax, r14
-        jae ktcc_LBB385_45
+        jae ktcc_LBB386_45
         mov rax, qword[symtab_section]
         mov r12, r13
         sar r12, 32
@@ -49889,31 +49960,31 @@ ktcc_LBB385_5:
         mov rax, qword[rax + 8]
         add rax, rcx
         cmp r13d, 4
-        jne ktcc_LBB385_11
+        jne ktcc_LBB386_11
         test byte[rax + 5], 3
-        je ktcc_LBB385_11
+        je ktcc_LBB386_11
         mov rax, -4294967296
         and r13, rax
         or r13, 2
         mov qword[rdx + 8], r13
-        jmp ktcc_LBB385_45
-ktcc_LBB385_11:
+        jmp ktcc_LBB386_45
+ktcc_LBB386_11:
         mov qword[rbp - 56], rcx
         cmp qword[r15 + 3216], 0
         mov qword[rbp - 64], rdx
-        jne ktcc_LBB385_13
+        jne ktcc_LBB386_13
         mov rdi, r15
         call build_got
         mov rdx, qword[rbp - 64]
         mov rax, qword[symtab_section]
         mov rax, qword[rax + 8]
         add rax, qword[rbp - 56]
-ktcc_LBB385_13:
+ktcc_LBB386_13:
         cmp r13d, 42
-        ja ktcc_LBB385_45
+        ja ktcc_LBB386_45
         mov rcx, 6597069767192
         bt rcx, r14
-        jae ktcc_LBB385_45
+        jae ktcc_LBB386_45
         cmp r13d, 4
         sete byte[rbp - 41]
         mov rcx, qword[rax + 16]
@@ -49921,19 +49992,19 @@ ktcc_LBB385_13:
         movzx eax, byte[rax + 4]
         mov dword[rbp - 68], eax
         cmp qword[r15 + 3216], 0
-        jne ktcc_LBB385_17
+        jne ktcc_LBB386_17
         mov rdi, r15
         call build_got
         mov rdx, qword[rbp - 64]
-ktcc_LBB385_17:
+ktcc_LBB386_17:
         mov r14, r13
         shr r14, 32
         cmp r13d, 4
-        jne ktcc_LBB385_26
+        jne ktcc_LBB386_26
         cmp qword[r15 + 3224], 0
-        jne ktcc_LBB385_20
+        jne ktcc_LBB386_20
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2150]
+        lea rsi, [ktcc_L_str_2151]
         push 1
         pop rdx
         push 6
@@ -49942,34 +50013,34 @@ ktcc_LBB385_17:
         mov rdx, qword[rbp - 64]
         mov qword[r15 + 3224], rax
         mov dword[rax + 48], 4
-ktcc_LBB385_20:
+ktcc_LBB386_20:
         cmp dword[r15 + 3240], r14d
-        jle ktcc_LBB385_21
+        jle ktcc_LBB386_21
         mov rax, qword[r15 + 3232]
         shl r12, 4
         mov rcx, qword[rax + r12 + 8]
         test rcx, rcx
-        jne ktcc_LBB385_44
+        jne ktcc_LBB386_44
         add r12, rax
-        jmp ktcc_LBB385_30
-ktcc_LBB385_26:
+        jmp ktcc_LBB386_30
+ktcc_LBB386_26:
         cmp dword[r15 + 3240], r14d
-        jle ktcc_LBB385_21
+        jle ktcc_LBB386_21
         mov rax, qword[r15 + 3232]
         shl r12, 4
         cmp qword[rax + r12], 0
-        jne ktcc_LBB385_45
+        jne ktcc_LBB386_45
         add r12, rax
-        jmp ktcc_LBB385_29
-ktcc_LBB385_21:
+        jmp ktcc_LBB386_29
+ktcc_LBB386_21:
         mov rbx, r15
         push 1
         pop rax
-ktcc_LBB385_22:
+ktcc_LBB386_22:
         mov r15d, eax
         lea eax, [r15 + r15]
         cmp r15d, r14d
-        jle ktcc_LBB385_22
+        jle ktcc_LBB386_22
         mov rdi, qword[rbx + 3232]
         movsxd rsi, r15d
         shl rsi, 4
@@ -49990,12 +50061,12 @@ ktcc_LBB385_22:
         mov r15, rbx
         cmp r13d, 4
         mov rbx, qword[rbp - 80]
-        je ktcc_LBB385_30
-ktcc_LBB385_29:
+        je ktcc_LBB386_30
+ktcc_LBB386_29:
         mov rax, qword[r15 + 3216]
         mov rax, qword[rax]
         mov qword[r12], rax
-ktcc_LBB385_30:
+ktcc_LBB386_30:
         mov rax, qword[symtab_section]
         mov rcx, qword[rax + 8]
         mov rax, qword[rax + 88]
@@ -50005,14 +50076,14 @@ ktcc_LBB385_30:
         add r10, qword[rax + 8]
         mov rsi, qword[rcx + rdx + 8]
         cmp r13d, 4
-        jne ktcc_LBB385_31
+        jne ktcc_LBB386_31
         mov rdi, qword[r15 + 3224]
         cmp qword[rdi], 0
         mov qword[rbp - 104], r10
         mov qword[rbp - 96], r8
         mov qword[rbp - 88], rsi
         mov qword[rbp - 56], rdi
-        jne ktcc_LBB385_34
+        jne ktcc_LBB386_34
         mov rdi, qword[rbp - 56]
         push 16
         pop rsi
@@ -50021,24 +50092,24 @@ ktcc_LBB385_30:
         mov rcx, 2737907098465089023
         mov qword[rax], rcx
         mov dword[rax + 8], 16
-ktcc_LBB385_34:
+ktcc_LBB386_34:
         mov rax, qword[r15 + 3216]
         mov rax, qword[rax + 96]
         test rax, rax
-        je ktcc_LBB385_35
+        je ktcc_LBB386_35
         mov rax, qword[rax]
         xor edx, edx
         push 24
         pop rcx
         div rcx
         mov rbx, rax
-        jmp ktcc_LBB385_37
-ktcc_LBB385_31:
+        jmp ktcc_LBB386_37
+ktcc_LBB386_31:
         xor eax, eax
-        jmp ktcc_LBB385_39
-ktcc_LBB385_35:
+        jmp ktcc_LBB386_39
+ktcc_LBB386_35:
         xor ebx, ebx
-ktcc_LBB385_37:
+ktcc_LBB386_37:
         mov rax, qword[rdi]
         mov qword[r12 + 8], rax
         mov rdi, qword[rbp - 56]
@@ -50074,16 +50145,16 @@ ktcc_LBB385_37:
         mov eax, 0
         mov r10, qword[rbp - 104]
         mov rsi, qword[rbp - 88]
-        jne ktcc_LBB385_39
+        jne ktcc_LBB386_39
         mov rsi, qword[rdi]
         add rsi, -16
-ktcc_LBB385_39:
+ktcc_LBB386_39:
         mov cl, byte[rbp - 41]
         mov al, cl
         or eax, 6
         mov rdi, qword[r15 + 3264]
         test rdi, rdi
-        je ktcc_LBB385_41
+        je ktcc_LBB386_41
         movzx r9d, word[r8 + 6]
         mov qword[rsp], r10
         mov rdx, qword[rbp - 112]
@@ -50096,14 +50167,14 @@ ktcc_LBB385_39:
         mov rdx, qword[rsi]
         mov ecx, r14d
         mov r8d, eax
-        jmp ktcc_LBB385_42
-ktcc_LBB385_41:
+        jmp ktcc_LBB386_42
+ktcc_LBB386_41:
         mov rdi, qword[symtab_section]
         mov rsi, qword[r15 + 3216]
         mov rdx, qword[rsi]
         mov ecx, eax
         mov r8d, r14d
-ktcc_LBB385_42:
+ktcc_LBB386_42:
         call put_elf_reloc
         mov rdi, qword[r15 + 3216]
         push 8
@@ -50112,16 +50183,16 @@ ktcc_LBB385_42:
         and dword[rax], 0
         cmp r13d, 4
         mov rdx, qword[rbp - 64]
-        jne ktcc_LBB385_45
+        jne ktcc_LBB386_45
         mov rcx, qword[r12 + 8]
-ktcc_LBB385_44:
+ktcc_LBB386_44:
         add qword[rdx + 16], rcx
-ktcc_LBB385_45:
+ktcc_LBB386_45:
         add rdx, 24
         mov rcx, qword[rbp - 120]
         mov rax, qword[rcx + 8]
-        jmp ktcc_LBB385_5
-ktcc_LBB385_47:
+        jmp ktcc_LBB386_5
+ktcc_LBB386_47:
         add rsp, 88
         pop rbx
         pop r12
@@ -50143,61 +50214,61 @@ relocate_syms:
         mov r14, qword[symtab_section]
         mov rax, qword[r14 + 8]
         lea r15, [rax + 24]
-ktcc_LBB386_1:
+ktcc_LBB387_1:
         add rax, qword[r14]
         cmp r15, rax
-        jae ktcc_LBB386_13
+        jae ktcc_LBB387_13
         movzx eax, word[r15 + 6]
         test rax, rax
-        je ktcc_LBB386_3
+        je ktcc_LBB387_3
         cmp ax, -257
-        ja ktcc_LBB386_12
+        ja ktcc_LBB387_12
         mov rcx, qword[rbx + 3184]
         mov rax, qword[rcx + 8*rax]
         mov rax, qword[rax + 64]
         add qword[r15 + 8], rax
-        jmp ktcc_LBB386_12
-ktcc_LBB386_3:
+        jmp ktcc_LBB387_12
+ktcc_LBB387_3:
         mov rax, qword[strtab_section]
         mov r12d, dword[r15]
         add r12, qword[rax + 8]
         mov r13, qword[rbx + 3264]
         test r13, r13
-        je ktcc_LBB386_6
+        je ktcc_LBB387_6
         mov rdi, r13
         mov rsi, r12
         call find_elf_sym
         test eax, eax
-        je ktcc_LBB386_6
+        je ktcc_LBB387_6
         mov rcx, qword[r13 + 8]
         cdqe
         imul rax, rax, 24
         mov rax, qword[rcx + rax + 8]
         mov qword[r15 + 8], rax
-        jmp ktcc_LBB386_12
-ktcc_LBB386_6:
+        jmp ktcc_LBB387_12
+ktcc_LBB387_6:
         mov rdi, r12
-        lea rsi, [ktcc_L_str_2151]
+        lea rsi, [ktcc_L_str_2152]
         call strcmp
         test eax, eax
-        je ktcc_LBB386_12
+        je ktcc_LBB387_12
         mov al, byte[r15 + 4]
         and al, -16
         cmp al, 32
-        jne ktcc_LBB386_9
+        jne ktcc_LBB387_9
         and qword[r15 + 8], 0
-        jmp ktcc_LBB386_12
-ktcc_LBB386_9:
-        lea rdi, [ktcc_L_str_2152]
+        jmp ktcc_LBB387_12
+ktcc_LBB387_9:
+        lea rdi, [ktcc_L_str_2153]
         mov rsi, r12
         xor eax, eax
         call tcc_error_noabort
         mov r14, qword[symtab_section]
-ktcc_LBB386_12:
+ktcc_LBB387_12:
         mov rax, qword[r14 + 8]
         add r15, 24
-        jmp ktcc_LBB386_1
-ktcc_LBB386_13:
+        jmp ktcc_LBB387_1
+ktcc_LBB387_13:
         add rsp, 8
         pop rbx
         pop r12
@@ -50221,10 +50292,10 @@ native_write_imports:
         mov r12, rsi
         mov r13, rdi
         xor ebx, ebx
-ktcc_LBB387_1:
+ktcc_LBB388_1:
         mov eax, dword[r13 + 64]
         cmp rbx, rax
-        jae ktcc_LBB387_2
+        jae ktcc_LBB388_2
         mov r14d, r15d
         mov rdx, qword[r13 + 8*rbx]
         mov rdi, r12
@@ -50233,8 +50304,8 @@ ktcc_LBB387_1:
         mov dword[r12 + r14], eax
         inc rbx
         add r15d, 4
-        jmp ktcc_LBB387_1
-ktcc_LBB387_2:
+        jmp ktcc_LBB388_1
+ktcc_LBB388_2:
         mov rax, -4301258752
         mov rcx, -17314086912
         mov rdx, 17179869183
@@ -50254,10 +50325,10 @@ ktcc_LBB387_2:
         push 12
         pop r14
         mov qword[rbp - 112], r13
-ktcc_LBB387_3:
+ktcc_LBB388_3:
         mov eax, dword[r13 + 68]
         cmp rsi, rax
-        jae ktcc_LBB387_19
+        jae ktcc_LBB388_19
         mov qword[rbp - 56], rsi
         imul rax, rsi, 24
         mov rdx, qword[rbp - 72]
@@ -50265,18 +50336,18 @@ ktcc_LBB387_3:
         mov ebx, dword[rdx + rax + 12]
         add rbx, qword[rcx + 64]
         cmp dword[rbp - 44], 0
-        je ktcc_LBB387_7
+        je ktcc_LBB388_7
         mov rcx, 17179869183
         cmp rbx, rcx
-        jbe ktcc_LBB387_7
+        jbe ktcc_LBB388_7
         cmp rbx, qword[rbp - 88]
         mov rcx, qword[rbp - 104]
         cmova rcx, qword[rbp - 96]
         add rbx, rcx
-        jmp ktcc_LBB387_9
-ktcc_LBB387_7:
+        jmp ktcc_LBB388_9
+ktcc_LBB388_7:
         cmp dword[rbp - 44], 0
-        je ktcc_LBB387_9
+        je ktcc_LBB388_9
         mov rcx, rbx
         shr rcx, 21
         mov rdx, -4301258752
@@ -50284,7 +50355,7 @@ ktcc_LBB387_7:
         cmp rcx, 2051
         cmovae rdx, qword[rbp - 80]
         add rbx, rdx
-ktcc_LBB387_9:
+ktcc_LBB388_9:
         mov rcx, qword[rbp - 72]
         lea rdx, [rcx + rax]
         mov qword[rbp - 120], rdx
@@ -50292,23 +50363,23 @@ ktcc_LBB387_9:
         mov qword[rbp - 128], rax
         imul r13d, dword[rbp - 56], 12
         add r13d, r15d
-ktcc_LBB387_10:
+ktcc_LBB388_10:
         cmp r13d, r15d
         mov r13d, r13d
-        jbe ktcc_LBB387_14
+        jbe ktcc_LBB388_14
         mov eax, dword[r12 + r13 - 12]
         cmp rbx, rax
-        jae ktcc_LBB387_13
+        jae ktcc_LBB388_13
         lea rdi, [r12 + r13]
         lea rsi, [r12 + r13]
         add rsi, -12
         mov rdx, r14
         call memcpy
         add r13d, -12
-        jmp ktcc_LBB387_10
-ktcc_LBB387_13:
-        je ktcc_LBB387_20
-ktcc_LBB387_14:
+        jmp ktcc_LBB388_10
+ktcc_LBB388_13:
+        je ktcc_LBB388_20
+ktcc_LBB388_14:
         mov dword[r12 + r13], ebx
         mov rax, qword[rbp - 120]
         mov eax, dword[rax + 8]
@@ -50316,21 +50387,21 @@ ktcc_LBB387_14:
         mov rcx, qword[rbp - 128]
         mov eax, dword[rcx + 24]
         test eax, eax
-        js ktcc_LBB387_16
+        js ktcc_LBB388_16
         or eax, -2147483648
-        jmp ktcc_LBB387_17
-ktcc_LBB387_16:
+        jmp ktcc_LBB388_17
+ktcc_LBB388_16:
         mov rdx, qword[rcx + 8]
         mov rdi, r12
         mov rsi, qword[rbp - 64]
         call append_metadata
-ktcc_LBB387_17:
+ktcc_LBB388_17:
         mov rsi, qword[rbp - 56]
         mov dword[r12 + r13 + 8], eax
         inc rsi
         mov r13, qword[rbp - 112]
-        jmp ktcc_LBB387_3
-ktcc_LBB387_19:
+        jmp ktcc_LBB388_3
+ktcc_LBB388_19:
         add rsp, 88
         pop rbx
         pop r12
@@ -50339,8 +50410,8 @@ ktcc_LBB387_19:
         pop r15
         pop rbp
         ret
-ktcc_LBB387_20:
-        lea rdi, [ktcc_L_str_2153]
+ktcc_LBB388_20:
+        lea rdi, [ktcc_L_str_2154]
         xor eax, eax
         call tcc_error
 relocate_section:
@@ -50358,10 +50429,10 @@ relocate_section:
         mov rax, qword[r15 + 8]
         mov r12, rax
         mov r13, rax
-ktcc_LBB388_1:
+ktcc_LBB389_1:
         add rax, qword[r15]
         cmp r13, rax
-        jae ktcc_LBB388_40
+        jae ktcc_LBB389_40
         mov r8, qword[r13]
         mov rcx, qword[r13 + 8]
         mov rdi, qword[r14 + 8]
@@ -50374,37 +50445,37 @@ ktcc_LBB388_1:
         mov rsi, qword[r9 + r10 + 8]
         lea eax, [rcx - 6]
         cmp eax, 2
-        jb ktcc_LBB388_38
+        jb ktcc_LBB389_38
         mov rax, qword[r13 + 16]
         add rsi, rax
         lea r11d, [rcx - 10]
         cmp r11d, 2
-        jb ktcc_LBB388_17
+        jb ktcc_LBB389_17
         lea r11d, [rcx - 32]
         cmp r11d, 2
-        jb ktcc_LBB388_15
+        jb ktcc_LBB389_15
         mov r9, qword[r14 + 64]
         add r9, r8
         lea r10d, [rcx - 41]
         cmp r10d, 2
-        jb ktcc_LBB388_14
+        jb ktcc_LBB389_14
         cmp ecx, 1
-        je ktcc_LBB388_23
+        je ktcc_LBB389_23
         cmp ecx, 2
-        je ktcc_LBB388_29
+        je ktcc_LBB389_29
         cmp ecx, 3
-        je ktcc_LBB388_26
+        je ktcc_LBB389_26
         cmp ecx, 4
-        je ktcc_LBB388_21
+        je ktcc_LBB389_21
         cmp ecx, 9
-        je ktcc_LBB388_14
+        je ktcc_LBB389_14
         cmp ecx, 22
-        je ktcc_LBB388_22
+        je ktcc_LBB389_22
         cmp ecx, 24
-        jne ktcc_LBB388_39
+        jne ktcc_LBB389_39
         sub rsi, r9
-        jmp ktcc_LBB388_37
-ktcc_LBB388_14:
+        jmp ktcc_LBB389_37
+ktcc_LBB389_14:
         mov eax, dword[rdi]
         mov rcx, qword[rbx + 3216]
         mov rsi, qword[rbx + 3232]
@@ -50415,114 +50486,114 @@ ktcc_LBB388_14:
         add eax, ecx
         add eax, -4
         mov dword[rdi], eax
-        jmp ktcc_LBB388_39
-ktcc_LBB388_15:
+        jmp ktcc_LBB389_39
+ktcc_LBB389_15:
         add r9, r10
         add rax, qword[r9 + 16]
         cmp ecx, 33
-        jne ktcc_LBB388_27
+        jne ktcc_LBB389_27
         mov rsi, rax
-        jmp ktcc_LBB388_38
-ktcc_LBB388_17:
+        jmp ktcc_LBB389_38
+ktcc_LBB389_17:
         cmp dword[rbx + 56], 3
-        jne ktcc_LBB388_19
+        jne ktcc_LBB389_19
         mov qword[r12 + 8], 8
         movsxd rax, dword[rdi]
         add rax, rsi
         mov qword[r12 + 16], rax
         add r12, 24
-ktcc_LBB388_19:
+ktcc_LBB389_19:
         cmp ecx, 10
-        jne ktcc_LBB388_34
+        jne ktcc_LBB389_34
         mov rax, rsi
         shr rax, 32
-        je ktcc_LBB388_35
-        jmp ktcc_LBB388_43
-ktcc_LBB388_21:
+        je ktcc_LBB389_35
+        jmp ktcc_LBB389_43
+ktcc_LBB389_21:
         mov rcx, qword[rbx + 3224]
         add rax, qword[rcx + 64]
         mov rsi, rax
-        jmp ktcc_LBB388_33
-ktcc_LBB388_22:
+        jmp ktcc_LBB389_33
+ktcc_LBB389_22:
         add esi, dword[rdi]
         mov rax, qword[rbx + 3216]
         sub esi, dword[rax + 64]
         mov dword[rdi], esi
-        jmp ktcc_LBB388_39
-ktcc_LBB388_23:
+        jmp ktcc_LBB389_39
+ktcc_LBB389_23:
         cmp dword[rbx + 56], 3
-        jne ktcc_LBB388_37
+        jne ktcc_LBB389_37
         mov rax, qword[rbx + 3248]
         movsxd rax, dword[rax + 4*rdx]
         mov qword[r12], r8
         test rax, rax
-        je ktcc_LBB388_36
+        je ktcc_LBB389_36
         shl rax, 32
         inc rax
         mov qword[r12 + 8], rax
         mov rax, qword[r13 + 16]
-        jmp ktcc_LBB388_32
-ktcc_LBB388_26:
+        jmp ktcc_LBB389_32
+ktcc_LBB389_26:
         mov rax, qword[rbx + 3232]
         shl rdx, 4
         mov eax, dword[rax + rdx]
         add dword[rdi], eax
-        jmp ktcc_LBB388_39
-ktcc_LBB388_27:
+        jmp ktcc_LBB389_39
+ktcc_LBB389_27:
         mov rcx, rax
         shr rcx, 32
-        jne ktcc_LBB388_46
+        jne ktcc_LBB389_46
         mov dword[rdi], eax
-        jmp ktcc_LBB388_39
-ktcc_LBB388_29:
+        jmp ktcc_LBB389_39
+ktcc_LBB389_29:
         cmp dword[rbx + 56], 3
-        jne ktcc_LBB388_33
+        jne ktcc_LBB389_33
         mov rax, qword[rbx + 3248]
         movsxd rax, dword[rax + 4*rdx]
         test rax, rax
-        je ktcc_LBB388_33
+        je ktcc_LBB389_33
         mov qword[r12], r8
         shl rax, 32
         or rax, 2
         mov qword[r12 + 8], rax
         movsxd rax, dword[rdi]
-ktcc_LBB388_32:
+ktcc_LBB389_32:
         mov qword[r12 + 16], rax
         add r12, 24
-        jmp ktcc_LBB388_39
-ktcc_LBB388_33:
+        jmp ktcc_LBB389_39
+ktcc_LBB389_33:
         sub rsi, r9
         movsxd rax, esi
         cmp rax, rsi
-        je ktcc_LBB388_35
-        jmp ktcc_LBB388_45
-ktcc_LBB388_34:
+        je ktcc_LBB389_35
+        jmp ktcc_LBB389_45
+ktcc_LBB389_34:
         movsxd rax, esi
         cmp rax, rsi
-        jne ktcc_LBB388_43
-ktcc_LBB388_35:
+        jne ktcc_LBB389_43
+ktcc_LBB389_35:
         add dword[rdi], esi
-        jmp ktcc_LBB388_39
-ktcc_LBB388_36:
+        jmp ktcc_LBB389_39
+ktcc_LBB389_36:
         mov qword[r12 + 8], 8
         mov rax, qword[rdi]
         add rax, rsi
         mov qword[r12 + 16], rax
         add r12, 24
-ktcc_LBB388_37:
+ktcc_LBB389_37:
         add rsi, qword[rdi]
-ktcc_LBB388_38:
+ktcc_LBB389_38:
         call write64le
-ktcc_LBB388_39:
+ktcc_LBB389_39:
         add r13, 24
         mov rax, qword[r15 + 8]
-        jmp ktcc_LBB388_1
-ktcc_LBB388_40:
+        jmp ktcc_LBB389_1
+ktcc_LBB389_40:
         test byte[r15 + 36], 2
-        je ktcc_LBB388_42
+        je ktcc_LBB389_42
         mov rax, qword[rbx + 3264]
         mov qword[r15 + 88], rax
-ktcc_LBB388_42:
+ktcc_LBB389_42:
         add rsp, 8
         pop rbx
         pop r12
@@ -50531,15 +50602,15 @@ ktcc_LBB388_42:
         pop r15
         pop rbp
         ret
-ktcc_LBB388_43:
-        lea rdi, [ktcc_L_str_2155]
-        jmp ktcc_LBB388_44
-ktcc_LBB388_45:
+ktcc_LBB389_43:
         lea rdi, [ktcc_L_str_2156]
-        jmp ktcc_LBB388_44
-ktcc_LBB388_46:
-        lea rdi, [ktcc_L_str_2154]
-ktcc_LBB388_44:
+        jmp ktcc_LBB389_44
+ktcc_LBB389_45:
+        lea rdi, [ktcc_L_str_2157]
+        jmp ktcc_LBB389_44
+ktcc_LBB389_46:
+        lea rdi, [ktcc_L_str_2155]
+ktcc_LBB389_44:
         xor eax, eax
         call tcc_error
 def_lookup:
@@ -50549,26 +50620,26 @@ def_lookup:
         push rbx
         mov r14, qword[rdi]
         test r14, r14
-        je ktcc_LBB389_1
+        je ktcc_LBB390_1
         mov rbx, rsi
         mov rdi, rsi
         call elf_hash
         and eax, 1023
         lea r14, [r14 + 8*rax]
-ktcc_LBB389_4:
+ktcc_LBB390_4:
         mov r14, qword[r14]
         test r14, r14
-        je ktcc_LBB389_1
+        je ktcc_LBB390_1
         mov rsi, qword[r14]
         mov rdi, rbx
         call strcmp
         test eax, eax
-        je ktcc_LBB389_2
+        je ktcc_LBB390_2
         add r14, 32
-        jmp ktcc_LBB389_4
-ktcc_LBB389_1:
+        jmp ktcc_LBB390_4
+ktcc_LBB390_1:
         xor r14d, r14d
-ktcc_LBB389_2:
+ktcc_LBB390_2:
         mov rax, r14
         pop rbx
         pop r14
@@ -50578,13 +50649,13 @@ def_equal:
         push rbp
         mov rbp, rsp
         xor eax, eax
-ktcc_LBB390_1:
+ktcc_LBB391_1:
         mov dl, byte[rdi + rax]
         mov cl, byte[rsi + rax]
         test dl, dl
-        je ktcc_LBB390_5
+        je ktcc_LBB391_5
         test cl, cl
-        je ktcc_LBB390_5
+        je ktcc_LBB391_5
         lea r8d, [rdx - 97]
         lea r9d, [rdx - 32]
         cmp r8b, 26
@@ -50599,14 +50670,14 @@ ktcc_LBB390_1:
         cmovae edx, ecx
         inc rax
         cmp r8b, dl
-        je ktcc_LBB390_1
+        je ktcc_LBB391_1
         xor eax, eax
-        jmp ktcc_LBB390_6
-ktcc_LBB390_5:
+        jmp ktcc_LBB391_6
+ktcc_LBB391_5:
         xor eax, eax
         cmp dl, cl
         sete al
-ktcc_LBB390_6:
+ktcc_LBB391_6:
         pop rbp
         ret
 build_got:
@@ -50615,7 +50686,7 @@ build_got:
         push rbx
         push rax
         mov rbx, rdi
-        lea rsi, [ktcc_L_str_2148]
+        lea rsi, [ktcc_L_str_2149]
         push 1
         pop rdx
         push 3
@@ -50626,7 +50697,7 @@ build_got:
         mov rdi, qword[symtab_section]
         mov rax, qword[rbx + 3216]
         mov r9d, dword[rax + 28]
-        lea rax, [ktcc_L_str_2149]
+        lea rax, [ktcc_L_str_2150]
         mov qword[rsp], rax
         push 4
         pop rdx
@@ -50701,13 +50772,13 @@ append_dependencies:
         mov rdi, r15
         call cstr_ccat
         xor ebx, ebx
-        lea r12, [ktcc_L_str_2166]
+        lea r12, [ktcc_L_str_2167]
         push -1
         pop r13
-ktcc_LBB393_1:
+ktcc_LBB394_1:
         movsxd rax, dword[r14 + 512]
         cmp rbx, rax
-        jge ktcc_LBB393_2
+        jge ktcc_LBB394_2
         mov rdi, r15
         mov rsi, r12
         mov edx, r13d
@@ -50717,8 +50788,8 @@ ktcc_LBB393_1:
         mov rdi, r15
         call make_name
         inc rbx
-        jmp ktcc_LBB393_1
-ktcc_LBB393_2:
+        jmp ktcc_LBB394_1
+ktcc_LBB394_2:
         lea r14, [rbp - 80]
         push 10
         pop rsi
@@ -50730,7 +50801,7 @@ ktcc_LBB393_2:
         mov ecx, 67108864
         sub rcx, rsi
         cmp rcx, rax
-        jb ktcc_LBB393_5
+        jb ktcc_LBB394_5
         mov rdi, qword[rbx]
         add rsi, rax
         call tcc_realloc
@@ -50752,8 +50823,8 @@ ktcc_LBB393_2:
         pop r15
         pop rbp
         ret
-ktcc_LBB393_5:
-        lea rdi, [ktcc_L_str_2167]
+ktcc_LBB394_5:
+        lea rdi, [ktcc_L_str_2168]
         xor eax, eax
         call tcc_error
 publish_files:
@@ -50775,9 +50846,9 @@ publish_files:
         mov r15d, 4096
         xor r14d, r14d
         mov qword[rbp - 48], rdi
-ktcc_LBB394_1:
+ktcc_LBB395_1:
         cmp r14, qword[rbp - 64]
-        je ktcc_LBB394_12
+        je ktcc_LBB395_12
         mov rax, r14
         shl rax, 5
         lea r13, [rbx + rax]
@@ -50785,12 +50856,12 @@ ktcc_LBB394_1:
         lea rsi, [rbp - 120]
         call stat
         test eax, eax
-        js ktcc_LBB394_10
+        js ktcc_LBB395_10
         test byte[rbp - 111], 64
-        jne ktcc_LBB394_27
+        jne ktcc_LBB395_27
         mov rdi, qword[rbp - 120]
         cmp rdi, 67108865
-        jae ktcc_LBB394_27
+        jae ktcc_LBB395_27
         mov dword[r13 + 28], edi
         inc rdi
         call tcc_malloc
@@ -50799,13 +50870,13 @@ ktcc_LBB394_1:
         xor eax, eax
         call open
         test eax, eax
-        js ktcc_LBB394_28
+        js ktcc_LBB395_28
         mov r12d, eax
         xor ebx, ebx
-ktcc_LBB394_7:
+ktcc_LBB395_7:
         mov edx, dword[r13 + 28]
         sub edx, ebx
-        jbe ktcc_LBB394_9
+        jbe ktcc_LBB395_9
         mov esi, ebx
         add rsi, qword[r13 + 16]
         cmp edx, r15d
@@ -50814,20 +50885,20 @@ ktcc_LBB394_7:
         call read
         add ebx, eax
         test rax, rax
-        jne ktcc_LBB394_7
-        jmp ktcc_LBB394_17
-ktcc_LBB394_9:
+        jne ktcc_LBB395_7
+        jmp ktcc_LBB395_17
+ktcc_LBB395_9:
         mov edi, r12d
         call close
         mov rbx, qword[rbp - 48]
-        jmp ktcc_LBB394_11
-ktcc_LBB394_10:
+        jmp ktcc_LBB395_11
+ktcc_LBB395_10:
         cmp dword[errno], 3
-        jne ktcc_LBB394_29
-ktcc_LBB394_11:
+        jne ktcc_LBB395_29
+ktcc_LBB395_11:
         inc r14
-        jmp ktcc_LBB394_1
-ktcc_LBB394_12:
+        jmp ktcc_LBB395_1
+ktcc_LBB395_12:
         mov rcx, qword[rbp - 64]
         shl rcx, 5
         mov rax, qword[rbp - 72]
@@ -50842,19 +50913,19 @@ ktcc_LBB394_12:
         inc r14d
         add rbx, -32
         xor r13d, r13d
-ktcc_LBB394_13:
+ktcc_LBB395_13:
         cmp r14, r13
-        je ktcc_LBB394_16
+        je ktcc_LBB395_16
         mov rdi, qword[rbx + 32]
         mov rsi, qword[rbx + 40]
         mov edx, dword[rbx + 56]
         call publish
         test eax, eax
-        jne ktcc_LBB394_18
+        jne ktcc_LBB395_18
         inc r13
         add rbx, 32
-        jmp ktcc_LBB394_13
-ktcc_LBB394_16:
+        jmp ktcc_LBB395_13
+ktcc_LBB395_16:
         add rsp, 88
         pop rbx
         pop r12
@@ -50863,69 +50934,69 @@ ktcc_LBB394_16:
         pop r15
         pop rbp
         ret
-ktcc_LBB394_17:
+ktcc_LBB395_17:
         mov edi, r12d
         call close
         mov rsi, qword[r13]
-        lea rdi, [ktcc_L_str_2081]
-ktcc_LBB394_30:
+        lea rdi, [ktcc_L_str_2082]
+ktcc_LBB395_30:
         xor eax, eax
         call tcc_error
-ktcc_LBB394_18:
+ktcc_LBB395_18:
         push 11
         pop r14
         push 2
         pop r15
-        lea r12, [ktcc_L_str_2169]
+        lea r12, [ktcc_L_str_2170]
         mov qword[rbp - 48], rbx
-ktcc_LBB394_19:
+ktcc_LBB395_19:
         test r13, r13
-        jle ktcc_LBB394_26
+        jle ktcc_LBB395_26
         mov rax, qword[rbx]
         mov rsi, qword[rbx + 16]
         test rsi, rsi
-        je ktcc_LBB394_22
+        je ktcc_LBB395_22
         mov edx, dword[rbx + 28]
         mov rdi, rax
         call publish
         cdqe
-        jmp ktcc_LBB394_23
-ktcc_LBB394_22:
+        jmp ktcc_LBB395_23
+ktcc_LBB395_22:
         mov rdi, r14
         mov rsi, r15
         mov rdx, rax
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-ktcc_LBB394_23:
+ktcc_LBB395_23:
         test rax, rax
-        je ktcc_LBB394_25
+        je ktcc_LBB395_25
         mov rdx, qword[rbx]
         mov rdi, r15
         mov rsi, r12
         xor eax, eax
         call fprintf
-ktcc_LBB394_25:
+ktcc_LBB395_25:
         add rbx, -32
         dec r13
-        jmp ktcc_LBB394_19
-ktcc_LBB394_26:
+        jmp ktcc_LBB395_19
+ktcc_LBB395_26:
         mov rax, qword[rbp - 48]
         mov rsi, qword[rax + 32]
-        lea rdi, [ktcc_L_str_2170]
-        jmp ktcc_LBB394_30
-ktcc_LBB394_27:
+        lea rdi, [ktcc_L_str_2171]
+        jmp ktcc_LBB395_30
+ktcc_LBB395_27:
+        mov rsi, qword[r13]
+        lea rdi, [ktcc_L_str_2173]
+        jmp ktcc_LBB395_30
+ktcc_LBB395_28:
+        mov rsi, qword[r13]
+        lea rdi, [ktcc_L_str_2080]
+        jmp ktcc_LBB395_30
+ktcc_LBB395_29:
         mov rsi, qword[r13]
         lea rdi, [ktcc_L_str_2172]
-        jmp ktcc_LBB394_30
-ktcc_LBB394_28:
-        mov rsi, qword[r13]
-        lea rdi, [ktcc_L_str_2079]
-        jmp ktcc_LBB394_30
-ktcc_LBB394_29:
-        mov rsi, qword[r13]
-        lea rdi, [ktcc_L_str_2171]
-        jmp ktcc_LBB394_30
+        jmp ktcc_LBB395_30
 make_name:
         push rbp
         mov rbp, rsp
@@ -50937,40 +51008,40 @@ make_name:
         push rax
         mov rbx, rsi
         mov r14, rdi
-        lea r12, [ktcc_L_str_2168]
+        lea r12, [ktcc_L_str_2169]
         push 92
         pop r13
-ktcc_LBB395_1:
+ktcc_LBB396_1:
         movzx eax, byte[rbx]
         cmp eax, 36
-        je ktcc_LBB395_4
+        je ktcc_LBB396_4
         test eax, eax
-        je ktcc_LBB395_3
-        jmp ktcc_LBB395_5
-ktcc_LBB395_4:
+        je ktcc_LBB396_3
+        jmp ktcc_LBB396_5
+ktcc_LBB396_4:
         mov rdi, r14
         push 36
         pop rsi
         call cstr_ccat
         mov al, byte[rbx]
-ktcc_LBB395_5:
+ktcc_LBB396_5:
         movsx r15d, al
         mov rdi, r12
         mov esi, r15d
         call strchr
         test rax, rax
-        je ktcc_LBB395_7
+        je ktcc_LBB396_7
         mov rdi, r14
         mov esi, r13d
         call cstr_ccat
         movsx r15d, byte[rbx]
-ktcc_LBB395_7:
+ktcc_LBB396_7:
         mov rdi, r14
         mov esi, r15d
         call cstr_ccat
         inc rbx
-        jmp ktcc_LBB395_1
-ktcc_LBB395_3:
+        jmp ktcc_LBB396_1
+ktcc_LBB396_3:
         add rsp, 8
         pop rbx
         pop r12
@@ -51001,17 +51072,17 @@ publish:
         push -1
         pop rcx
         test rax, rax
-        je ktcc_LBB396_2
+        je ktcc_LBB397_2
         mov ebx, ecx
-        jmp ktcc_LBB396_7
-ktcc_LBB396_2:
+        jmp ktcc_LBB397_7
+ktcc_LBB397_2:
         push 11
         pop r15
         push 7
         pop r12
-ktcc_LBB396_3:
+ktcc_LBB397_3:
         test ebx, ebx
-        je ktcc_LBB396_5
+        je ktcc_LBB397_5
         mov eax, 16384
         cmp ebx, eax
         mov r13d, 16384
@@ -51025,9 +51096,9 @@ ktcc_LBB396_3:
         sub ebx, r13d
         add r14, r13
         test rax, rax
-        je ktcc_LBB396_3
-        jmp ktcc_LBB396_6
-ktcc_LBB396_5:
+        je ktcc_LBB397_3
+        jmp ktcc_LBB397_6
+ktcc_LBB397_5:
         xor ebx, ebx
         push 11
         pop rdi
@@ -51038,8 +51109,8 @@ ktcc_LBB396_5:
         xor r8d, r8d
         call native_call
         test rax, rax
-        je ktcc_LBB396_7
-ktcc_LBB396_6:
+        je ktcc_LBB397_7
+ktcc_LBB397_6:
         push 11
         pop rdi
         push 9
@@ -51051,7 +51122,7 @@ ktcc_LBB396_6:
         push -1
         pop rax
         mov ebx, eax
-ktcc_LBB396_7:
+ktcc_LBB397_7:
         mov eax, ebx
         add rsp, 8
         pop rbx
@@ -51080,14 +51151,14 @@ linker_token:
         mov r14, rsi
         mov r15, rdi
         cmp qword[rsi], 0
-        je ktcc_LBB398_3
+        je ktcc_LBB399_3
         mov rdi, r15
         mov rsi, r14
         mov rdx, rbx
-        jmp ktcc_LBB398_2
-ktcc_LBB398_3:
+        jmp ktcc_LBB399_2
+ktcc_LBB399_3:
         cmp byte[rbx], 45
-        jne ktcc_LBB398_4
+        jne ktcc_LBB399_4
         xor eax, eax
         cmp byte[rbx + 1], 45
         sete al
@@ -51098,60 +51169,60 @@ ktcc_LBB398_3:
         call strchr
         mov r13, rax
         test rax, rax
-        je ktcc_LBB398_8
+        je ktcc_LBB399_8
         lea rax, [r13 + 1]
         mov qword[rbp - 48], rax
         mov byte[r13], 0
         mov dword[r14 + 20], 1
-ktcc_LBB398_16:
-        lea rsi, [ktcc_L_str_2251]
-        mov rdi, r12
-        call strcmp
-        test eax, eax
-        je ktcc_LBB398_24
-        lea rsi, [ktcc_L_str_1853]
-        mov rdi, r12
-        call strcmp
-        test eax, eax
-        je ktcc_LBB398_24
+ktcc_LBB399_16:
         lea rsi, [ktcc_L_str_2252]
         mov rdi, r12
         call strcmp
         test eax, eax
-        je ktcc_LBB398_24
+        je ktcc_LBB399_24
+        lea rsi, [ktcc_L_str_1854]
+        mov rdi, r12
+        call strcmp
+        test eax, eax
+        je ktcc_LBB399_24
         lea rsi, [ktcc_L_str_2253]
         mov rdi, r12
         call strcmp
         test eax, eax
-        je ktcc_LBB398_24
+        je ktcc_LBB399_24
         lea rsi, [ktcc_L_str_2254]
         mov rdi, r12
         call strcmp
         test eax, eax
-        je ktcc_LBB398_24
+        je ktcc_LBB399_24
         lea rsi, [ktcc_L_str_2255]
         mov rdi, r12
         call strcmp
         test eax, eax
-        je ktcc_LBB398_24
+        je ktcc_LBB399_24
         lea rsi, [ktcc_L_str_2256]
         mov rdi, r12
         call strcmp
         test eax, eax
-        je ktcc_LBB398_24
+        je ktcc_LBB399_24
         lea rsi, [ktcc_L_str_2257]
         mov rdi, r12
         call strcmp
         test eax, eax
-        jne ktcc_LBB398_26
-ktcc_LBB398_24:
+        je ktcc_LBB399_24
+        lea rsi, [ktcc_L_str_2258]
+        mov rdi, r12
+        call strcmp
+        test eax, eax
+        jne ktcc_LBB399_26
+ktcc_LBB399_24:
         mov qword[r14], r12
         test r13, r13
-        je ktcc_LBB398_28
+        je ktcc_LBB399_28
         mov rdi, r15
         mov rsi, r14
         mov rdx, qword[rbp - 48]
-ktcc_LBB398_2:
+ktcc_LBB399_2:
         add rsp, 8
         pop rbx
         pop r12
@@ -51160,42 +51231,42 @@ ktcc_LBB398_2:
         pop r15
         pop rbp
         jmp linker_value
-ktcc_LBB398_8:
+ktcc_LBB399_8:
         mov dword[r14 + 20], 1
-        lea rsi, [ktcc_L_str_2247]
-        mov rdi, r12
-        call strcmp
-        test eax, eax
-        je ktcc_LBB398_9
         lea rsi, [ktcc_L_str_2248]
         mov rdi, r12
         call strcmp
         test eax, eax
-        je ktcc_LBB398_11
+        je ktcc_LBB399_9
         lea rsi, [ktcc_L_str_2249]
         mov rdi, r12
         call strcmp
         test eax, eax
-        je ktcc_LBB398_13
+        je ktcc_LBB399_11
         lea rsi, [ktcc_L_str_2250]
         mov rdi, r12
         call strcmp
         test eax, eax
-        je ktcc_LBB398_27
+        je ktcc_LBB399_13
+        lea rsi, [ktcc_L_str_2251]
+        mov rdi, r12
+        call strcmp
+        test eax, eax
+        je ktcc_LBB399_27
         mov qword[rbp - 48], 0
-        jmp ktcc_LBB398_16
-ktcc_LBB398_9:
+        jmp ktcc_LBB399_16
+ktcc_LBB399_9:
         mov dword[r14 + 16], 1
-        jmp ktcc_LBB398_28
-ktcc_LBB398_11:
+        jmp ktcc_LBB399_28
+ktcc_LBB399_11:
         and dword[r14 + 16], 0
-        jmp ktcc_LBB398_28
-ktcc_LBB398_13:
+        jmp ktcc_LBB399_28
+ktcc_LBB399_13:
         mov dword[r15 + 8], 1
-        jmp ktcc_LBB398_28
-ktcc_LBB398_27:
+        jmp ktcc_LBB399_28
+ktcc_LBB399_27:
         mov dword[r15 + 16], 1
-ktcc_LBB398_28:
+ktcc_LBB399_28:
         add rsp, 8
         pop rbx
         pop r12
@@ -51204,15 +51275,15 @@ ktcc_LBB398_28:
         pop r15
         pop rbp
         ret
-ktcc_LBB398_4:
-        lea rdi, [ktcc_L_str_2246]
-ktcc_LBB398_5:
+ktcc_LBB399_4:
+        lea rdi, [ktcc_L_str_2247]
+ktcc_LBB399_5:
         mov rsi, rbx
         xor eax, eax
         call tcc_error
-ktcc_LBB398_26:
-        lea rdi, [ktcc_L_str_2258]
-        jmp ktcc_LBB398_5
+ktcc_LBB399_26:
+        lea rdi, [ktcc_L_str_2259]
+        jmp ktcc_LBB399_5
 linker_value:
         push rbp
         mov rbp, rsp
@@ -51223,84 +51294,84 @@ linker_value:
         mov r15, qword[rsi]
         and qword[rsi], 0
         test rdx, rdx
-        je ktcc_LBB399_26
+        je ktcc_LBB400_26
         mov rbx, rdx
         movzx eax, byte[rdx]
         cmp eax, 45
-        je ktcc_LBB399_26
+        je ktcc_LBB400_26
         test eax, eax
-        je ktcc_LBB399_26
+        je ktcc_LBB400_26
         mov r12, rsi
         mov r14, rdi
-        lea rsi, [ktcc_L_str_2252]
-        mov rdi, r15
-        call strcmp
-        test eax, eax
-        je ktcc_LBB399_14
         lea rsi, [ktcc_L_str_2253]
         mov rdi, r15
         call strcmp
         test eax, eax
-        je ktcc_LBB399_14
-        lea rsi, [ktcc_L_str_2251]
-        mov rdi, r15
-        call strcmp
-        test eax, eax
-        je ktcc_LBB399_12
-        lea rsi, [ktcc_L_str_1853]
-        mov rdi, r15
-        call strcmp
-        test eax, eax
-        je ktcc_LBB399_12
+        je ktcc_LBB400_14
         lea rsi, [ktcc_L_str_2254]
         mov rdi, r15
         call strcmp
         test eax, eax
-        je ktcc_LBB399_16
+        je ktcc_LBB400_14
+        lea rsi, [ktcc_L_str_2252]
+        mov rdi, r15
+        call strcmp
+        test eax, eax
+        je ktcc_LBB400_12
+        lea rsi, [ktcc_L_str_1854]
+        mov rdi, r15
+        call strcmp
+        test eax, eax
+        je ktcc_LBB400_12
         lea rsi, [ktcc_L_str_2255]
         mov rdi, r15
         call strcmp
         test eax, eax
-        je ktcc_LBB399_18
+        je ktcc_LBB400_16
         lea rsi, [ktcc_L_str_2256]
         mov rdi, r15
         call strcmp
         test eax, eax
-        je ktcc_LBB399_22
+        je ktcc_LBB400_18
         lea rsi, [ktcc_L_str_2257]
         mov rdi, r15
         call strcmp
         test eax, eax
-        jne ktcc_LBB399_25
+        je ktcc_LBB400_22
+        lea rsi, [ktcc_L_str_2258]
+        mov rdi, r15
+        call strcmp
+        test eax, eax
+        jne ktcc_LBB400_25
         push 16
         pop rsi
         mov rdi, rbx
         call linker_number
         mov qword[r14 + 120], rax
         mov dword[r14 + 128], 1
-        jmp ktcc_LBB399_25
-ktcc_LBB399_12:
+        jmp ktcc_LBB400_25
+ktcc_LBB400_12:
         cmp qword[r12 + 8], 0
-        jne ktcc_LBB399_27
+        jne ktcc_LBB400_27
         mov qword[r12 + 8], rbx
-ktcc_LBB399_14:
+ktcc_LBB400_14:
         mov rdi, rbx
         xor esi, esi
         xor edx, edx
-ktcc_LBB399_15:
+ktcc_LBB400_15:
         pop rbx
         pop r12
         pop r14
         pop r15
         pop rbp
         jmp linker_symbol
-ktcc_LBB399_16:
+ktcc_LBB400_16:
         push 61
         pop rsi
         mov rdi, rbx
         call strchr
         test rax, rax
-        je ktcc_LBB399_30
+        je ktcc_LBB400_30
         mov rdi, rax
         inc rdi
         mov byte[rax], 0
@@ -51310,68 +51381,68 @@ ktcc_LBB399_16:
         mov rdi, rbx
         mov esi, 65521
         mov rdx, rax
-        jmp ktcc_LBB399_15
-ktcc_LBB399_18:
+        jmp ktcc_LBB400_15
+ktcc_LBB400_18:
         cmp qword[r14 + 40], 0
-        jne ktcc_LBB399_31
+        jne ktcc_LBB400_31
         push 34
         pop rsi
         mov rdi, rbx
         call strchr
         test rax, rax
-        jne ktcc_LBB399_29
+        jne ktcc_LBB400_29
         mov rdi, rbx
         call def_module
         test rax, rax
-        je ktcc_LBB399_29
+        je ktcc_LBB400_29
         mov rdi, rbx
         call tcc_strdup
         mov qword[r14 + 40], rax
-        jmp ktcc_LBB399_25
-ktcc_LBB399_22:
+        jmp ktcc_LBB400_25
+ktcc_LBB400_22:
         push 16
         pop rsi
         mov rdi, rbx
         call linker_number
         lea rcx, [rax - 16]
         cmp rcx, 2097136
-        ja ktcc_LBB399_32
+        ja ktcc_LBB400_32
         lea rcx, [rax - 1]
         and rcx, rax
-        jne ktcc_LBB399_32
+        jne ktcc_LBB400_32
         mov qword[r14 + 136], rax
-ktcc_LBB399_25:
+ktcc_LBB400_25:
         pop rbx
         pop r12
         pop r14
         pop r15
         pop rbp
         ret
-ktcc_LBB399_26:
-        lea rdi, [ktcc_L_str_2259]
-        mov rsi, r15
-ktcc_LBB399_34:
-        xor eax, eax
-        call tcc_error
-ktcc_LBB399_27:
+ktcc_LBB400_26:
         lea rdi, [ktcc_L_str_2260]
-ktcc_LBB399_28:
+        mov rsi, r15
+ktcc_LBB400_34:
         xor eax, eax
         call tcc_error
-ktcc_LBB399_29:
-        lea rdi, [ktcc_L_str_2263]
-        jmp ktcc_LBB399_33
-ktcc_LBB399_30:
+ktcc_LBB400_27:
         lea rdi, [ktcc_L_str_2261]
-        jmp ktcc_LBB399_28
-ktcc_LBB399_31:
-        lea rdi, [ktcc_L_str_2262]
-        jmp ktcc_LBB399_28
-ktcc_LBB399_32:
+ktcc_LBB400_28:
+        xor eax, eax
+        call tcc_error
+ktcc_LBB400_29:
         lea rdi, [ktcc_L_str_2264]
-ktcc_LBB399_33:
+        jmp ktcc_LBB400_33
+ktcc_LBB400_30:
+        lea rdi, [ktcc_L_str_2262]
+        jmp ktcc_LBB400_28
+ktcc_LBB400_31:
+        lea rdi, [ktcc_L_str_2263]
+        jmp ktcc_LBB400_28
+ktcc_LBB400_32:
+        lea rdi, [ktcc_L_str_2265]
+ktcc_LBB400_33:
         mov rsi, rbx
-        jmp ktcc_LBB399_34
+        jmp ktcc_LBB400_34
 print_paths:
         push rbp
         mov rbp, rsp
@@ -51382,27 +51453,27 @@ print_paths:
         mov ebx, edx
         mov r14, rsi
         mov rsi, rdi
-        lea rdi, [ktcc_L_str_2312]
+        lea rdi, [ktcc_L_str_2313]
         xor r15d, r15d
         xor eax, eax
         call printf
         test ebx, ebx
         cmovle ebx, r15d
-        lea r15, [ktcc_L_str_2313]
+        lea r15, [ktcc_L_str_2314]
         xor r12d, r12d
-ktcc_LBB400_1:
+ktcc_LBB401_1:
         cmp rbx, r12
-        je ktcc_LBB400_5
+        je ktcc_LBB401_5
         mov rsi, qword[r14 + 8*r12]
         test rsi, rsi
-        je ktcc_LBB400_4
+        je ktcc_LBB401_4
         mov rdi, r15
         xor eax, eax
         call printf
-ktcc_LBB400_4:
+ktcc_LBB401_4:
         inc r12
-        jmp ktcc_LBB400_1
-ktcc_LBB400_5:
+        jmp ktcc_LBB401_1
+ktcc_LBB401_5:
         pop rbx
         pop r12
         pop r14
@@ -51417,34 +51488,34 @@ linker_symbol:
         mov rsi, rdi
         xor eax, eax
         mov rcx, 576460752303424513
-ktcc_LBB401_1:
+ktcc_LBB402_1:
         movzx edi, byte[rsi + rax]
         mov r8d, edi
         and r8b, -33
         add r8b, -65
         cmp r8b, 26
-        jb ktcc_LBB401_10
+        jb ktcc_LBB402_10
         test rax, rax
-        je ktcc_LBB401_4
+        je ktcc_LBB402_4
         lea r8d, [rdi - 58]
         cmp r8b, -11
-        ja ktcc_LBB401_10
-ktcc_LBB401_4:
+        ja ktcc_LBB402_10
+ktcc_LBB402_4:
         lea r8d, [rdi - 36]
         cmp r8d, 59
-        ja ktcc_LBB401_5
+        ja ktcc_LBB402_5
         bt rcx, r8
-        jae ktcc_LBB401_5
-ktcc_LBB401_10:
+        jae ktcc_LBB402_5
+ktcc_LBB402_10:
         inc rax
-        jmp ktcc_LBB401_1
-ktcc_LBB401_5:
+        jmp ktcc_LBB402_1
+ktcc_LBB402_5:
         test edi, edi
-        jne ktcc_LBB401_11
+        jne ktcc_LBB402_11
         test rax, rax
-        je ktcc_LBB401_11
+        je ktcc_LBB402_11
         cmp rax, 256
-        jge ktcc_LBB401_11
+        jge ktcc_LBB402_11
         mov rdi, qword[symtab_section]
         mov qword[rsp], rsi
         push 16
@@ -51456,8 +51527,8 @@ ktcc_LBB401_5:
         add rsp, 16
         pop rbp
         ret
-ktcc_LBB401_11:
-        lea rdi, [ktcc_L_str_2265]
+ktcc_LBB402_11:
+        lea rdi, [ktcc_L_str_2266]
         xor eax, eax
         call tcc_error
 linker_number:
@@ -51468,69 +51539,69 @@ linker_number:
         push 16
         pop rdi
         cmp al, 48
-        jne ktcc_LBB402_1
+        jne ktcc_LBB403_1
         movzx eax, byte[r8 + 1]
         or eax, 32
         cmp eax, 120
-        jne ktcc_LBB402_3
+        jne ktcc_LBB403_3
         lea r9, [r8 + 2]
         mov al, byte[r8 + 2]
         mov esi, edi
-        jmp ktcc_LBB402_5
-ktcc_LBB402_1:
+        jmp ktcc_LBB403_5
+ktcc_LBB403_1:
         mov r9, r8
-ktcc_LBB402_5:
+ktcc_LBB403_5:
         test al, al
-        je ktcc_LBB402_15
-ktcc_LBB402_6:
+        je ktcc_LBB403_15
+ktcc_LBB403_6:
         mov esi, esi
         inc r9
         xor ecx, ecx
-ktcc_LBB402_7:
+ktcc_LBB403_7:
         test al, al
-        je ktcc_LBB402_14
+        je ktcc_LBB403_14
         or al, 32
         movsx eax, al
         lea edx, [rax - 48]
         cmp dl, 9
-        ja ktcc_LBB402_10
+        ja ktcc_LBB403_10
         add eax, -48
-        jmp ktcc_LBB402_11
-ktcc_LBB402_10:
+        jmp ktcc_LBB403_11
+ktcc_LBB403_10:
         lea edx, [rax - 97]
         add eax, -87
         cmp dl, 6
         cmovae eax, edi
-ktcc_LBB402_11:
+ktcc_LBB403_11:
         cmp eax, esi
-        jae ktcc_LBB402_16
+        jae ktcc_LBB403_16
         mov r10d, eax
         mov rax, r10
         not rax
         xor edx, edx
         div rsi
         cmp rcx, rax
-        ja ktcc_LBB402_16
+        ja ktcc_LBB403_16
         imul rcx, rsi
         add rcx, r10
         mov al, byte[r9]
         inc r9
-        jmp ktcc_LBB402_7
-ktcc_LBB402_14:
+        jmp ktcc_LBB403_7
+ktcc_LBB403_14:
         mov rax, rcx
         pop rbp
         ret
-ktcc_LBB402_3:
+ktcc_LBB403_3:
         mov al, 48
         mov r9, r8
-        jmp ktcc_LBB402_6
-ktcc_LBB402_16:
-        lea rdi, [ktcc_L_str_2267]
+        jmp ktcc_LBB403_6
+ktcc_LBB403_16:
+        lea rdi, [ktcc_L_str_2268]
         mov rsi, r8
         xor eax, eax
         call tcc_error
-ktcc_LBB402_15:
-        lea rdi, [ktcc_L_str_2266]
+ktcc_LBB403_15:
+        lea rdi, [ktcc_L_str_2267]
         xor eax, eax
         call tcc_error
 def_module:
@@ -51545,21 +51616,21 @@ def_module:
         mov rbx, rdi
         call strlen
         cmp byte[rbx], 34
-        jne ktcc_LBB403_5
+        jne ktcc_LBB404_5
         cmp rax, 3
-        jb ktcc_LBB403_2
+        jb ktcc_LBB404_2
         cmp byte[rbx + rax - 1], 34
-        jne ktcc_LBB403_2
+        jne ktcc_LBB404_2
         mov byte[rbx + rax - 1], 0
         inc rbx
         add rax, -2
-ktcc_LBB403_5:
+ktcc_LBB404_5:
         lea rcx, [rax - 4096]
         cmp rcx, -4095
-        jae ktcc_LBB403_6
-ktcc_LBB403_2:
+        jae ktcc_LBB404_6
+ktcc_LBB404_2:
         xor r15d, r15d
-ktcc_LBB403_26:
+ktcc_LBB404_26:
         mov rax, r15
         add rsp, 8
         pop rbx
@@ -51569,7 +51640,7 @@ ktcc_LBB403_26:
         pop r15
         pop rbp
         ret
-ktcc_LBB403_6:
+ktcc_LBB404_6:
         mov qword[rbp - 48], rax
         mov r13b, byte[rbx]
         xor r14d, r14d
@@ -51578,38 +51649,38 @@ ktcc_LBB403_6:
         add r14, rbx
         xor r15d, r15d
         mov r12, r14
-ktcc_LBB403_7:
+ktcc_LBB404_7:
         movzx eax, byte[r12]
         cmp eax, 47
-        je ktcc_LBB403_9
+        je ktcc_LBB404_9
         test eax, eax
-        jne ktcc_LBB403_15
-ktcc_LBB403_9:
+        jne ktcc_LBB404_15
+ktcc_LBB404_9:
         cmp r12, r14
-        je ktcc_LBB403_26
+        je ktcc_LBB404_26
         movzx ecx, byte[r12 - 1]
         cmp ecx, 32
-        je ktcc_LBB403_26
+        je ktcc_LBB404_26
         cmp ecx, 46
-        je ktcc_LBB403_26
+        je ktcc_LBB404_26
         test al, al
-        je ktcc_LBB403_17
+        je ktcc_LBB404_17
         cmp r13b, 47
-        jne ktcc_LBB403_26
+        jne ktcc_LBB404_26
         lea r14, [r12 + 1]
-        jmp ktcc_LBB403_16
-ktcc_LBB403_15:
+        jmp ktcc_LBB404_16
+ktcc_LBB404_15:
         movsx esi, al
-        lea rdi, [ktcc_L_str_2268]
+        lea rdi, [ktcc_L_str_2269]
         call strchr
         test rax, rax
-        jne ktcc_LBB403_26
-ktcc_LBB403_16:
+        jne ktcc_LBB404_26
+ktcc_LBB404_16:
         inc r12
-        jmp ktcc_LBB403_7
-ktcc_LBB403_17:
+        jmp ktcc_LBB404_7
+ktcc_LBB404_17:
         cmp r13b, 47
-        jne ktcc_LBB403_18
+        jne ktcc_LBB404_18
         mov rdi, rbx
         add rsp, 8
         pop rbx
@@ -51619,48 +51690,48 @@ ktcc_LBB403_17:
         pop r15
         pop rbp
         jmp tcc_strdup
-ktcc_LBB403_18:
+ktcc_LBB404_18:
         push 46
         pop rsi
         mov rdi, rbx
         call strrchr
         test rax, rax
-        je ktcc_LBB403_19
+        je ktcc_LBB404_19
         mov r15, rax
-        lea rsi, [ktcc_L_str_2269]
+        lea rsi, [ktcc_L_str_2270]
         mov rdi, rax
         call def_equal
         test eax, eax
         mov r14, qword[rbp - 48]
-        jne ktcc_LBB403_23
-        lea rsi, [ktcc_L_str_2270]
+        jne ktcc_LBB404_23
+        lea rsi, [ktcc_L_str_2271]
         mov rdi, r15
         call def_equal
         test eax, eax
-        jne ktcc_LBB403_23
-        lea rsi, [ktcc_L_str_2228]
+        jne ktcc_LBB404_23
+        lea rsi, [ktcc_L_str_2229]
         mov rdi, r15
         call def_equal
         test eax, eax
-        je ktcc_LBB403_24
-ktcc_LBB403_23:
+        je ktcc_LBB404_24
+ktcc_LBB404_23:
         sub r15, rbx
         mov r14, r15
-        jmp ktcc_LBB403_24
-ktcc_LBB403_19:
+        jmp ktcc_LBB404_24
+ktcc_LBB404_19:
         mov r14, qword[rbp - 48]
-ktcc_LBB403_24:
+ktcc_LBB404_24:
         test r14, r14
         sete al
         lea rcx, [r14 - 4087]
         cmp rcx, -4096
         setb cl
         or cl, al
-        jne ktcc_LBB403_2
+        jne ktcc_LBB404_2
         lea rdi, [r14 + 10]
         call tcc_malloc
         mov r15, rax
-        lea rsi, [ktcc_L_str_2271]
+        lea rsi, [ktcc_L_str_2272]
         push 5
         pop rdx
         mov rdi, rax
@@ -51671,9 +51742,9 @@ ktcc_LBB403_24:
         call memcpy
         lea rdi, [r15 + r14]
         add rdi, 5
-        lea rsi, [ktcc_L_str_2272]
+        lea rsi, [ktcc_L_str_2273]
         call strcpy
-        jmp ktcc_LBB403_26
+        jmp ktcc_LBB404_26
 set_flag:
         push rbp
         mov rbp, rsp
@@ -51689,35 +51760,35 @@ set_flag:
         push 1
         pop rax
         cmp byte[rcx], 110
-        jne ktcc_LBB404_1
+        jne ktcc_LBB405_1
         cmp byte[r15 + 1], 111
-        jne ktcc_LBB404_1
+        jne ktcc_LBB405_1
         cmp byte[r15 + 2], 45
-        jne ktcc_LBB404_1
+        jne ktcc_LBB405_1
         add r15, 3
         mov dword[rbp - 44], 0
         mov dword[rbp - 48], eax
-        jmp ktcc_LBB404_5
-ktcc_LBB404_1:
+        jmp ktcc_LBB405_5
+ktcc_LBB405_1:
         mov dword[rbp - 44], eax
         mov dword[rbp - 48], 0
-ktcc_LBB404_5:
+ktcc_LBB405_5:
         mov r13d, edx
         shl r13, 4
         xor ebx, ebx
         push -1
         pop r12
-ktcc_LBB404_6:
+ktcc_LBB405_6:
         cmp r13d, ebx
-        je ktcc_LBB404_10
+        je ktcc_LBB405_10
         mov rsi, qword[r14 + rbx + 8]
         mov rdi, r15
         call strcmp
         test eax, eax
-        je ktcc_LBB404_9
+        je ktcc_LBB405_9
         add rbx, 16
-        jmp ktcc_LBB404_6
-ktcc_LBB404_9:
+        jmp ktcc_LBB405_6
+ktcc_LBB405_9:
         movzx eax, word[r14 + rbx + 2]
         test al, 2
         mov edx, dword[rbp - 48]
@@ -51726,7 +51797,7 @@ ktcc_LBB404_9:
         mov rcx, qword[rbp - 56]
         mov dword[rcx + rax], edx
         xor r12d, r12d
-ktcc_LBB404_10:
+ktcc_LBB405_10:
         mov eax, r12d
         add rsp, 24
         pop rbx
@@ -51756,14 +51827,14 @@ tcc_normalize_inc_dirs_aux:
         mov rsi, r12
         call stat
         test eax, eax
-        jne ktcc_LBB405_8
+        jne ktcc_LBB406_8
         test byte[r12 + 9], 64
-        jne ktcc_LBB405_2
-ktcc_LBB405_8:
+        jne ktcc_LBB406_2
+ktcc_LBB406_8:
         mov rdi, qword[rbx]
         call free
         and qword[rbx], 0
-ktcc_LBB405_9:
+ktcc_LBB406_9:
         add rsp, 8
         pop rbx
         pop r12
@@ -51772,25 +51843,25 @@ ktcc_LBB405_9:
         pop r15
         pop rbp
         ret
-ktcc_LBB405_2:
+ktcc_LBB406_2:
         add r15, 24
         mov rax, r13
-ktcc_LBB405_3:
+ktcc_LBB406_3:
         sub rax, 1
-        jb ktcc_LBB405_7
+        jb ktcc_LBB406_7
         mov rcx, qword[r15 - 8]
         cmp rcx, qword[r12 + 16]
-        jne ktcc_LBB405_6
+        jne ktcc_LBB406_6
         mov rcx, qword[r15]
         cmp rcx, qword[r12 + 24]
-        je ktcc_LBB405_8
-ktcc_LBB405_6:
+        je ktcc_LBB406_8
+ktcc_LBB406_6:
         add r15, 32
-        jmp ktcc_LBB405_3
-ktcc_LBB405_7:
+        jmp ktcc_LBB406_3
+ktcc_LBB406_7:
         inc r13
         mov qword[r14], r13
-        jmp ktcc_LBB405_9
+        jmp ktcc_LBB406_9
 cmm_source:
         push rbp
         mov rbp, rsp
@@ -51801,7 +51872,7 @@ cmm_source:
         push rbx
         sub rsp, 120
         cmp ecx, 16
-        je ktcc_LBB406_55
+        je ktcc_LBB407_55
         mov r13d, ecx
         mov r15, rdx
         mov ebx, esi
@@ -51816,21 +51887,21 @@ cmm_source:
         mov dword[rbp - 48], r13d
         mov r15d, r13d
         xor r13d, r13d
-ktcc_LBB406_2:
+ktcc_LBB407_2:
         cmp r15, r13
-        je ktcc_LBB406_6
+        je ktcc_LBB407_6
         mov rdi, qword[r12 + 8*r13 + 32]
         mov rsi, r14
         call strcmp
         inc r13
         test eax, eax
-        jne ktcc_LBB406_2
-        lea rdi, [ktcc_L_str_2319]
-ktcc_LBB406_5:
+        jne ktcc_LBB407_2
+        lea rdi, [ktcc_L_str_2320]
+ktcc_LBB407_5:
         mov rsi, qword[rbp - 72]
         xor eax, eax
         call tcc_error
-ktcc_LBB406_6:
+ktcc_LBB407_6:
         mov qword[r12 + 8*r15 + 32], r14
         xorps xmm0, xmm0
         lea r15, [rbp - 160]
@@ -51838,124 +51909,124 @@ ktcc_LBB406_6:
         mov edi, 4096
         call tcc_malloc
         mov r13, rax
-ktcc_LBB406_7:
+ktcc_LBB407_7:
         mov edx, 4096
         mov edi, ebx
         mov rsi, r13
         call read
         test rax, rax
-        je ktcc_LBB406_10
+        je ktcc_LBB407_10
         mov ecx, dword[r12 + 24]
         add ecx, eax
         mov dword[r12 + 24], ecx
         cmp ecx, 1048577
-        jae ktcc_LBB406_54
+        jae ktcc_LBB407_54
         mov rdi, r15
         mov rsi, r13
         mov edx, eax
         call cmm_copy
-        jmp ktcc_LBB406_7
-ktcc_LBB406_10:
+        jmp ktcc_LBB407_7
+ktcc_LBB407_10:
         mov edi, ebx
         call close
         mov rdi, r13
         call free
         mov r15, qword[rbp - 160]
         test r15, r15
-        je ktcc_LBB406_13
+        je ktcc_LBB407_13
         mov rdi, r15
         call strlen
         mov ecx, dword[rbp - 152]
         cmp rax, rcx
         mov ebx, dword[rbp - 48]
-        jne ktcc_LBB406_57
+        jne ktcc_LBB407_57
         mov rdi, r15
         call cmm_strip_comments
-        jmp ktcc_LBB406_14
-ktcc_LBB406_13:
+        jmp ktcc_LBB407_14
+ktcc_LBB407_13:
         lea rdi, [ktcc_L_str_9]
         call tcc_strdup
         mov r15, rax
         mov ebx, dword[rbp - 48]
-ktcc_LBB406_14:
+ktcc_LBB407_14:
         lea rax, [r12 + 8]
         mov qword[rbp - 104], rax
         inc ebx
         mov dword[rbp - 48], ebx
         mov rbx, r15
         mov r13, r15
-ktcc_LBB406_15:
+ktcc_LBB407_15:
         movzx eax, byte[r13]
         cmp eax, 34
-        je ktcc_LBB406_17
+        je ktcc_LBB407_17
         cmp eax, 39
-        jne ktcc_LBB406_18
-ktcc_LBB406_17:
+        jne ktcc_LBB407_18
+ktcc_LBB407_17:
         mov rdi, r13
         call cmm_skip_literal
         mov r13, rax
-        jmp ktcc_LBB406_15
-ktcc_LBB406_18:
+        jmp ktcc_LBB407_15
+ktcc_LBB407_18:
         test eax, eax
-        je ktcc_LBB406_53
+        je ktcc_LBB407_53
         cmp r13, r15
-        je ktcc_LBB406_21
+        je ktcc_LBB407_21
         cmp byte[r13 - 1], 10
-        jne ktcc_LBB406_51
-ktcc_LBB406_21:
+        jne ktcc_LBB407_51
+ktcc_LBB407_21:
         mov qword[rbp - 64], r15
         mov rdi, r13
         call cmm_space
         cmp byte[rax], 35
-        jne ktcc_LBB406_50
+        jne ktcc_LBB407_50
         mov r15, rax
         mov qword[rbp - 56], rbx
         lea rbx, [rax + 1]
         mov rdi, rbx
         call cmm_space
         mov rdi, rax
-        lea rsi, [ktcc_L_str_2212]
+        lea rsi, [ktcc_L_str_2213]
         call cmm_word
         test eax, eax
-        je ktcc_LBB406_24
+        je ktcc_LBB407_24
         mov rdi, r15
         xor esi, esi
         call cmm_include
         cmp rax, r15
-        je ktcc_LBB406_26
-ktcc_LBB406_24:
+        je ktcc_LBB407_26
+ktcc_LBB407_24:
         mov r15, qword[rbp - 64]
-ktcc_LBB406_25:
+ktcc_LBB407_25:
         mov rbx, qword[rbp - 56]
-        jmp ktcc_LBB406_51
-ktcc_LBB406_26:
+        jmp ktcc_LBB407_51
+ktcc_LBB407_26:
         mov rdi, rbx
         call cmm_space
         lea rdi, [rax + 7]
         call cmm_space
         cmp byte[rax], 34
         mov r15, qword[rbp - 64]
-        jne ktcc_LBB406_25
+        jne ktcc_LBB407_25
         xor ebx, ebx
         xor esi, esi
         mov rcx, 17179870209
-ktcc_LBB406_28:
+ktcc_LBB407_28:
         movzx edx, byte[rax + rsi + 1]
         cmp rdx, 34
-        ja ktcc_LBB406_30
+        ja ktcc_LBB407_30
         bt rcx, rdx
-        jb ktcc_LBB406_31
-ktcc_LBB406_30:
+        jb ktcc_LBB407_31
+ktcc_LBB407_30:
         inc rsi
         inc ebx
-        jmp ktcc_LBB406_28
-ktcc_LBB406_31:
+        jmp ktcc_LBB407_28
+ktcc_LBB407_31:
         mov qword[rbp - 88], rax
         mov qword[rbp - 96], rsi
         test rsi, rsi
-        je ktcc_LBB406_59
+        je ktcc_LBB407_59
         cmp dl, 34
-        jne ktcc_LBB406_59
+        jne ktcc_LBB407_59
         mov edx, r13d
         mov rsi, qword[rbp - 56]
         sub edx, esi
@@ -51991,15 +52062,15 @@ ktcc_LBB406_31:
         push -1
         pop rcx
         mov qword[rbp - 112], rbx
-ktcc_LBB406_34:
+ktcc_LBB407_34:
         mov rax, qword[r12]
         cmp ecx, dword[rax + 184]
-        jge ktcc_LBB406_49
+        jge ktcc_LBB407_49
         mov rsi, qword[rbp - 72]
         mov rbx, qword[rbp - 128]
         test ecx, ecx
         mov dword[rbp - 56], ecx
-        js ktcc_LBB406_37
+        js ktcc_LBB407_37
         mov rax, qword[rax + 176]
         mov ecx, dword[rbp - 56]
         mov rbx, qword[rax + 8*rcx]
@@ -52007,7 +52078,7 @@ ktcc_LBB406_34:
         call strlen
         mov rsi, rbx
         mov rbx, rax
-ktcc_LBB406_37:
+ktcc_LBB407_37:
         cmp byte[rbp - 41], 0
         mov qword[rbp - 136], rbx
         mov eax, 0
@@ -52015,65 +52086,65 @@ ktcc_LBB406_37:
         mov rax, qword[rbp - 120]
         add eax, ebx
         cmp eax, -4098
-        jbe ktcc_LBB406_58
+        jbe ktcc_LBB407_58
         mov rdi, r15
         mov rdx, rbx
         call memcpy
         test rbx, rbx
-        je ktcc_LBB406_41
+        je ktcc_LBB407_41
         lea eax, [rbx - 1]
         cmp byte[r15 + rax], 47
         mov r8, qword[rbp - 88]
         mov rax, qword[rbp - 136]
-        je ktcc_LBB406_42
+        je ktcc_LBB407_42
         mov eax, ebx
         inc eax
         mov byte[r15 + rbx], 47
-        jmp ktcc_LBB406_42
-ktcc_LBB406_41:
+        jmp ktcc_LBB407_42
+ktcc_LBB407_41:
         xor eax, eax
         mov r8, qword[rbp - 88]
-ktcc_LBB406_42:
+ktcc_LBB407_42:
         mov eax, eax
         xor ecx, ecx
         push 47
         pop rdi
         mov rbx, qword[rbp - 112]
-ktcc_LBB406_43:
+ktcc_LBB407_43:
         cmp rbx, rcx
-        je ktcc_LBB406_45
+        je ktcc_LBB407_45
         movzx edx, byte[r8 + rcx + 1]
         cmp dl, 92
         cmove edx, edi
         lea esi, [rax + rcx]
         mov byte[r15 + rsi], dl
         inc rcx
-        jmp ktcc_LBB406_43
-ktcc_LBB406_45:
+        jmp ktcc_LBB407_43
+ktcc_LBB407_45:
         add eax, dword[rbp - 96]
         mov byte[r15 + rax], 0
         mov rdi, r15
         xor eax, eax
         call open
         test eax, eax
-        jns ktcc_LBB406_52
+        jns ktcc_LBB407_52
         cmp dword[rbp - 76], 47
         mov ecx, dword[rbp - 56]
-        je ktcc_LBB406_49
+        je ktcc_LBB407_49
         cmp dword[rbp - 76], 92
-        je ktcc_LBB406_49
+        je ktcc_LBB407_49
         inc ecx
-        jmp ktcc_LBB406_34
-ktcc_LBB406_49:
+        jmp ktcc_LBB407_34
+ktcc_LBB407_49:
         mov rdi, r15
         call free
         mov rbx, r13
-ktcc_LBB406_50:
+ktcc_LBB407_50:
         mov r15, qword[rbp - 64]
-ktcc_LBB406_51:
+ktcc_LBB407_51:
         inc r13
-        jmp ktcc_LBB406_15
-ktcc_LBB406_52:
+        jmp ktcc_LBB407_15
+ktcc_LBB407_52:
         mov rdi, r12
         mov esi, eax
         mov rdx, r15
@@ -52090,8 +52161,8 @@ ktcc_LBB406_52:
         add rbx, 2
         mov r13, rbx
         mov r15, qword[rbp - 64]
-        jmp ktcc_LBB406_15
-ktcc_LBB406_53:
+        jmp ktcc_LBB407_15
+ktcc_LBB407_53:
         sub r13d, ebx
         mov rdi, qword[rbp - 104]
         mov rsi, rbx
@@ -52108,50 +52179,50 @@ ktcc_LBB406_53:
         pop r15
         pop rbp
         jmp free
-ktcc_LBB406_54:
-        lea rdi, [ktcc_L_str_2321]
-ktcc_LBB406_56:
+ktcc_LBB407_54:
+        lea rdi, [ktcc_L_str_2322]
+ktcc_LBB407_56:
         xor eax, eax
         call tcc_error
-ktcc_LBB406_55:
-        lea rdi, [ktcc_L_str_2318]
-        jmp ktcc_LBB406_56
-ktcc_LBB406_57:
-        lea rdi, [ktcc_L_str_2322]
-        jmp ktcc_LBB406_5
-ktcc_LBB406_58:
-        lea rdi, [ktcc_L_str_2347]
-        jmp ktcc_LBB406_56
-ktcc_LBB406_59:
-        lea rdi, [ktcc_L_str_2320]
-        jmp ktcc_LBB406_56
+ktcc_LBB407_55:
+        lea rdi, [ktcc_L_str_2319]
+        jmp ktcc_LBB407_56
+ktcc_LBB407_57:
+        lea rdi, [ktcc_L_str_2323]
+        jmp ktcc_LBB407_5
+ktcc_LBB407_58:
+        lea rdi, [ktcc_L_str_2348]
+        jmp ktcc_LBB407_56
+ktcc_LBB407_59:
+        lea rdi, [ktcc_L_str_2321]
+        jmp ktcc_LBB407_56
 cmm_skip_literal:
         push rbp
         mov rbp, rsp
         mov cl, byte[rdi]
-ktcc_LBB407_1:
+ktcc_LBB408_1:
         mov rax, rdi
         mov dl, byte[rdi + 1]
         test dl, dl
-        je ktcc_LBB407_6
+        je ktcc_LBB408_6
         cmp dl, cl
-        je ktcc_LBB407_6
+        je ktcc_LBB408_6
         lea rdi, [rax + 1]
         cmp dl, 92
-        jne ktcc_LBB407_1
+        jne ktcc_LBB408_1
         cmp byte[rax + 2], 0
-        je ktcc_LBB407_1
+        je ktcc_LBB408_1
         add rax, 2
         mov rdi, rax
-        jmp ktcc_LBB407_1
-ktcc_LBB407_6:
+        jmp ktcc_LBB408_1
+ktcc_LBB408_6:
         test dl, dl
-        je ktcc_LBB407_8
+        je ktcc_LBB408_8
         add rax, 2
         pop rbp
         ret
-ktcc_LBB407_8:
-        lea rdi, [ktcc_L_str_2324]
+ktcc_LBB408_8:
+        lea rdi, [ktcc_L_str_2325]
         xor eax, eax
         call tcc_error
 cmm_space:
@@ -52159,15 +52230,15 @@ cmm_space:
         mov rbp, rsp
         mov rax, rdi
         mov rcx, 4294976000
-ktcc_LBB408_1:
+ktcc_LBB409_1:
         movzx edx, byte[rax]
         cmp rdx, 32
-        ja ktcc_LBB408_4
+        ja ktcc_LBB409_4
         bt rcx, rdx
-        jae ktcc_LBB408_4
+        jae ktcc_LBB409_4
         inc rax
-        jmp ktcc_LBB408_1
-ktcc_LBB408_4:
+        jmp ktcc_LBB409_1
+ktcc_LBB409_4:
         pop rbp
         ret
 cmm_word:
@@ -52189,11 +52260,11 @@ cmm_word:
         mov ecx, eax
         xor eax, eax
         test ecx, ecx
-        jne ktcc_LBB409_2
+        jne ktcc_LBB410_2
         movsx edi, byte[rbx + r14]
         call cmm_ident
         xor eax, 1
-ktcc_LBB409_2:
+ktcc_LBB410_2:
         add rsp, 8
         pop rbx
         pop r14
@@ -52214,16 +52285,16 @@ cmm_include:
         inc rdi
         call cmm_space
         mov rbx, rax
-        lea rsi, [ktcc_L_str_2212]
+        lea rsi, [ktcc_L_str_2213]
         mov rdi, rax
         call cmm_word
         test eax, eax
-        je ktcc_LBB410_21
+        je ktcc_LBB411_21
         add rbx, 7
         mov rdi, rbx
         call cmm_space
         cmp byte[rax], 34
-        jne ktcc_LBB410_21
+        jne ktcc_LBB411_21
         mov r15, rax
         mov dword[rbp - 44], r12d
         mov qword[rbp - 56], r14
@@ -52233,83 +52304,83 @@ cmm_include:
         mov rdi, r15
         call strchr
         test rax, rax
-        je ktcc_LBB410_22
+        je ktcc_LBB411_22
         mov r12, rax
-        lea r13, [ktcc_L_str_2326]
+        lea r13, [ktcc_L_str_2327]
         push 3
         pop r14
-        lea rbx, [ktcc_L_str_2327]
-ktcc_LBB410_4:
+        lea rbx, [ktcc_L_str_2328]
+ktcc_LBB411_4:
         mov rdi, r15
         mov rsi, r13
         mov rdx, r14
         call strncmp
         test eax, eax
-        je ktcc_LBB410_6
+        je ktcc_LBB411_6
         mov rdi, r15
         mov rsi, rbx
         mov rdx, r14
         call strncmp
         test eax, eax
-        jne ktcc_LBB410_7
-ktcc_LBB410_6:
+        jne ktcc_LBB411_7
+ktcc_LBB411_6:
         add r15, 3
-        jmp ktcc_LBB410_4
-ktcc_LBB410_7:
-        lea rsi, [ktcc_L_str_2328]
-        push 4
-        pop rdx
-        mov rdi, r15
-        call strncmp
-        test eax, eax
-        je ktcc_LBB410_10
+        jmp ktcc_LBB411_4
+ktcc_LBB411_7:
         lea rsi, [ktcc_L_str_2329]
         push 4
         pop rdx
         mov rdi, r15
         call strncmp
         test eax, eax
-        je ktcc_LBB410_10
+        je ktcc_LBB411_10
+        lea rsi, [ktcc_L_str_2330]
+        push 4
+        pop rdx
+        mov rdi, r15
+        call strncmp
+        test eax, eax
+        je ktcc_LBB411_10
         mov r14, qword[rbp - 56]
-        jmp ktcc_LBB410_21
-ktcc_LBB410_10:
+        jmp ktcc_LBB411_21
+ktcc_LBB411_10:
         lea r14, [r12 + 1]
         xor ecx, ecx
         lea rdx, [cmm_include.supported]
         push 47
         pop rsi
-ktcc_LBB410_11:
+ktcc_LBB411_11:
         cmp rcx, 16
-        je ktcc_LBB410_20
+        je ktcc_LBB411_20
         mov rdi, qword[rdx + 8*rcx]
         xor r8d, r8d
-ktcc_LBB410_13:
+ktcc_LBB411_13:
         lea r9, [r15 + r8]
         cmp r9, r12
-        jae ktcc_LBB410_17
+        jae ktcc_LBB411_17
         mov r10b, byte[rdi + r8]
         test r10b, r10b
-        je ktcc_LBB410_17
+        je ktcc_LBB411_17
         movzx r11d, byte[r9]
         cmp r11b, 92
         cmove r11d, esi
         cmp r11b, r10b
-        jne ktcc_LBB410_17
+        jne ktcc_LBB411_17
         inc r8
-        jmp ktcc_LBB410_13
-ktcc_LBB410_17:
+        jmp ktcc_LBB411_13
+ktcc_LBB411_17:
         cmp r9, r12
-        jne ktcc_LBB410_19
+        jne ktcc_LBB411_19
         cmp byte[rdi + r8], 0
-        je ktcc_LBB410_21
-ktcc_LBB410_19:
+        je ktcc_LBB411_21
+ktcc_LBB411_19:
         inc rcx
-        jmp ktcc_LBB410_11
-ktcc_LBB410_20:
+        jmp ktcc_LBB411_11
+ktcc_LBB411_20:
         cmp dword[rbp - 44], 0
         mov r14, qword[rbp - 56]
-        jne ktcc_LBB410_24
-ktcc_LBB410_21:
+        jne ktcc_LBB411_24
+ktcc_LBB411_21:
         mov rax, r14
         add rsp, 24
         pop rbx
@@ -52319,12 +52390,12 @@ ktcc_LBB410_21:
         pop r15
         pop rbp
         ret
-ktcc_LBB410_22:
-        lea rdi, [ktcc_L_str_2325]
-        jmp ktcc_LBB410_23
-ktcc_LBB410_24:
-        lea rdi, [ktcc_L_str_2346]
-ktcc_LBB410_23:
+ktcc_LBB411_22:
+        lea rdi, [ktcc_L_str_2326]
+        jmp ktcc_LBB411_23
+ktcc_LBB411_24:
+        lea rdi, [ktcc_L_str_2347]
+ktcc_LBB411_23:
         xor eax, eax
         call tcc_error
 cmm_copy:
@@ -52341,14 +52412,14 @@ cmm_copy:
         lea edx, [rcx + rbx]
         mov rax, qword[rdi]
         cmp edx, dword[rdi + 12]
-        jb ktcc_LBB411_2
+        jb ktcc_LBB412_2
         lea esi, [2*rdx + 2]
         mov dword[r14 + 12], esi
         mov rdi, rax
         call tcc_realloc
         mov qword[r14], rax
         mov ecx, dword[r14 + 8]
-ktcc_LBB411_2:
+ktcc_LBB412_2:
         mov edi, ecx
         add rdi, rax
         mov edx, ebx
@@ -52383,68 +52454,68 @@ cmm_put:
 cmm_strip_comments:
         push rbp
         mov rbp, rsp
-ktcc_LBB413_1:
+ktcc_LBB414_1:
         movzx eax, byte[rdi]
         cmp eax, 34
-        je ktcc_LBB413_6
+        je ktcc_LBB414_6
         cmp eax, 39
-        je ktcc_LBB413_6
+        je ktcc_LBB414_6
         cmp eax, 47
-        je ktcc_LBB413_7
+        je ktcc_LBB414_7
         test eax, eax
-        je ktcc_LBB413_21
-        jmp ktcc_LBB413_5
-ktcc_LBB413_6:
+        je ktcc_LBB414_21
+        jmp ktcc_LBB414_5
+ktcc_LBB414_6:
         call cmm_skip_literal
         mov rdi, rax
-        jmp ktcc_LBB413_1
-ktcc_LBB413_7:
+        jmp ktcc_LBB414_1
+ktcc_LBB414_7:
         movzx eax, byte[rdi + 1]
         cmp eax, 42
-        je ktcc_LBB413_12
+        je ktcc_LBB414_12
         cmp eax, 47
-        jne ktcc_LBB413_5
-ktcc_LBB413_9:
+        jne ktcc_LBB414_5
+ktcc_LBB414_9:
         movzx eax, al
         test al, al
-        je ktcc_LBB413_1
+        je ktcc_LBB414_1
         cmp eax, 10
-        je ktcc_LBB413_1
+        je ktcc_LBB414_1
         mov byte[rdi], 32
         mov al, byte[rdi + 1]
         inc rdi
-        jmp ktcc_LBB413_9
-ktcc_LBB413_5:
+        jmp ktcc_LBB414_9
+ktcc_LBB414_5:
         inc rdi
-        jmp ktcc_LBB413_1
-ktcc_LBB413_12:
+        jmp ktcc_LBB414_1
+ktcc_LBB414_12:
         mov word[rdi], 8224
         add rdi, 4
-ktcc_LBB413_13:
+ktcc_LBB414_13:
         movzx eax, byte[rdi - 2]
         cmp eax, 10
-        je ktcc_LBB413_19
+        je ktcc_LBB414_19
         cmp eax, 42
-        je ktcc_LBB413_17
+        je ktcc_LBB414_17
         test eax, eax
-        je ktcc_LBB413_16
-        jmp ktcc_LBB413_18
-ktcc_LBB413_17:
+        je ktcc_LBB414_16
+        jmp ktcc_LBB414_18
+ktcc_LBB414_17:
         cmp byte[rdi - 1], 47
-        je ktcc_LBB413_20
-ktcc_LBB413_18:
+        je ktcc_LBB414_20
+ktcc_LBB414_18:
         mov byte[rdi - 2], 32
-ktcc_LBB413_19:
+ktcc_LBB414_19:
         inc rdi
-        jmp ktcc_LBB413_13
-ktcc_LBB413_20:
+        jmp ktcc_LBB414_13
+ktcc_LBB414_20:
         mov word[rdi - 2], 8224
-        jmp ktcc_LBB413_1
-ktcc_LBB413_21:
+        jmp ktcc_LBB414_1
+ktcc_LBB414_21:
         pop rbp
         ret
-ktcc_LBB413_16:
-        lea rdi, [ktcc_L_str_2323]
+ktcc_LBB414_16:
+        lea rdi, [ktcc_L_str_2324]
         xor eax, eax
         call tcc_error
 cmm_ident:
@@ -52486,17 +52557,17 @@ cmm_class:
         push rbx
         mov r14, rsi
         mov rbx, rdi
-ktcc_LBB416_1:
+ktcc_LBB417_1:
         test rbx, rbx
-        je ktcc_LBB416_4
+        je ktcc_LBB417_4
         lea rsi, [rbx + 16]
         mov rdi, r14
         call cmm_word
         test eax, eax
-        jne ktcc_LBB416_4
+        jne ktcc_LBB417_4
         mov rbx, qword[rbx]
-        jmp ktcc_LBB416_1
-ktcc_LBB416_4:
+        jmp ktcc_LBB417_1
+ktcc_LBB417_4:
         mov rax, rbx
         pop rbx
         pop r14
@@ -52509,12 +52580,12 @@ cmm_name_end:
         push rax
         mov rbx, rdi
         dec rbx
-ktcc_LBB417_1:
+ktcc_LBB418_1:
         movsx edi, byte[rbx + 1]
         inc rbx
         call cmm_ident
         test eax, eax
-        jne ktcc_LBB417_1
+        jne ktcc_LBB418_1
         mov rax, rbx
         add rsp, 8
         pop rbx
@@ -52523,11 +52594,11 @@ ktcc_LBB417_1:
 cmm_skip:
         push rbp
         mov rbp, rsp
-ktcc_LBB418_1:
+ktcc_LBB419_1:
         call cmm_space
         lea rdi, [rax + 1]
         cmp byte[rax], 10
-        je ktcc_LBB418_1
+        je ktcc_LBB419_1
         pop rbp
         ret
 cmm_register:
@@ -52572,17 +52643,17 @@ cmm_pop_objects:
         push rbx
         mov ebx, esi
         mov r14, rdi
-ktcc_LBB420_1:
+ktcc_LBB421_1:
         mov rdi, qword[r14]
         test rdi, rdi
-        je ktcc_LBB420_4
+        je ktcc_LBB421_4
         cmp dword[rdi + 28], ebx
-        jb ktcc_LBB420_4
+        jb ktcc_LBB421_4
         mov rax, qword[rdi]
         mov qword[r14], rax
         call free
-        jmp ktcc_LBB420_1
-ktcc_LBB420_4:
+        jmp ktcc_LBB421_1
+ktcc_LBB421_4:
         pop rbx
         pop r14
         pop rbp
@@ -52596,30 +52667,30 @@ cmm_lvalue:
         movsx edi, byte[rdi]
         call cmm_letter
         test eax, eax
-        je ktcc_LBB421_9
+        je ktcc_LBB422_9
         mov rdi, r14
         call cmm_name_end
         push 93
         pop rbx
-ktcc_LBB421_2:
+ktcc_LBB422_2:
         mov rdi, rax
         call cmm_skip
         mov r14, rax
         movzx eax, byte[rax]
         cmp eax, 45
-        je ktcc_LBB421_6
+        je ktcc_LBB422_6
         cmp eax, 46
-        je ktcc_LBB421_7
+        je ktcc_LBB422_7
         cmp eax, 91
-        jne ktcc_LBB421_9
+        jne ktcc_LBB422_9
         mov rdi, r14
         mov esi, ebx
         call cmm_group
-        jmp ktcc_LBB421_2
-ktcc_LBB421_6:
+        jmp ktcc_LBB422_2
+ktcc_LBB422_6:
         cmp byte[r14 + 1], 62
-        jne ktcc_LBB421_9
-ktcc_LBB421_7:
+        jne ktcc_LBB422_9
+ktcc_LBB422_7:
         xor ecx, ecx
         cmp al, 46
         sete cl
@@ -52631,11 +52702,11 @@ ktcc_LBB421_7:
         movsx edi, byte[rax]
         call cmm_letter
         test eax, eax
-        je ktcc_LBB421_9
+        je ktcc_LBB422_9
         mov rdi, r14
         call cmm_name_end
-        jmp ktcc_LBB421_2
-ktcc_LBB421_9:
+        jmp ktcc_LBB422_2
+ktcc_LBB422_9:
         mov rax, r14
         pop rbx
         pop r14
@@ -52645,58 +52716,58 @@ cmm_memory:
         mov al, byte[rdi]
         and al, -2
         cmp al, 68
-        jne ktcc_LBB422_1
+        jne ktcc_LBB423_1
         push rbp
         mov rbp, rsp
         push rbx
         push rax
         mov rbx, rdi
         cmp byte[rdi + 1], 83
-        jne ktcc_LBB422_4
+        jne ktcc_LBB423_4
         add rbx, 2
-        lea rsi, [ktcc_L_str_2399]
-        mov rdi, rbx
-        call cmm_word
-        test eax, eax
-        je ktcc_LBB422_7
-        lea rax, [ktcc_L_str_399]
-        jmp ktcc_LBB422_12
-ktcc_LBB422_1:
-        xor eax, eax
-        ret
-ktcc_LBB422_4:
-        xor eax, eax
-ktcc_LBB422_12:
-        add rsp, 8
-        pop rbx
-        pop rbp
-        ret
-ktcc_LBB422_7:
         lea rsi, [ktcc_L_str_2400]
         mov rdi, rbx
         call cmm_word
         test eax, eax
-        je ktcc_LBB422_9
-        lea rax, [ktcc_L_str_401]
-        jmp ktcc_LBB422_12
-ktcc_LBB422_9:
+        je ktcc_LBB423_7
+        lea rax, [ktcc_L_str_400]
+        jmp ktcc_LBB423_12
+ktcc_LBB423_1:
+        xor eax, eax
+        ret
+ktcc_LBB423_4:
+        xor eax, eax
+ktcc_LBB423_12:
+        add rsp, 8
+        pop rbx
+        pop rbp
+        ret
+ktcc_LBB423_7:
         lea rsi, [ktcc_L_str_2401]
         mov rdi, rbx
         call cmm_word
         test eax, eax
-        je ktcc_LBB422_11
-        lea rax, [ktcc_L_str_398]
-        jmp ktcc_LBB422_12
-ktcc_LBB422_11:
+        je ktcc_LBB423_9
+        lea rax, [ktcc_L_str_402]
+        jmp ktcc_LBB423_12
+ktcc_LBB423_9:
         lea rsi, [ktcc_L_str_2402]
+        mov rdi, rbx
+        call cmm_word
+        test eax, eax
+        je ktcc_LBB423_11
+        lea rax, [ktcc_L_str_399]
+        jmp ktcc_LBB423_12
+ktcc_LBB423_11:
+        lea rsi, [ktcc_L_str_2403]
         mov rdi, rbx
         call cmm_word
         mov ecx, eax
         xor eax, eax
         test ecx, ecx
-        lea rcx, [ktcc_L_str_2386]
+        lea rcx, [ktcc_L_str_2387]
         cmovne rax, rcx
-        jmp ktcc_LBB422_12
+        jmp ktcc_LBB423_12
 cmm_token:
         push rbp
         mov rbp, rsp
@@ -52713,82 +52784,82 @@ cmm_token:
         mov r14, rsi
         mov qword[rbp - 64], rdi
         xor r15d, r15d
-ktcc_LBB423_1:
+ktcc_LBB424_1:
         movsx edi, byte[r14 + r15 + 1]
         call cmm_ident
         inc r15
         test eax, eax
-        jne ktcc_LBB423_1
+        jne ktcc_LBB424_1
         lea r12, [r14 + r15]
         mov rdi, r12
         call cmm_space
         mov r13, rax
-        lea rsi, [ktcc_L_str_2412]
-        mov rdi, r14
-        call cmm_word
-        test eax, eax
-        je ktcc_LBB423_4
-        cmp byte[r13], 40
-        je ktcc_LBB423_98
-ktcc_LBB423_4:
-        mov qword[rbp - 48], r13
-        mov qword[rbp - 112], rbx
         lea rsi, [ktcc_L_str_2413]
         mov rdi, r14
         call cmm_word
         test eax, eax
-        je ktcc_LBB423_9
+        je ktcc_LBB424_4
+        cmp byte[r13], 40
+        je ktcc_LBB424_98
+ktcc_LBB424_4:
+        mov qword[rbp - 48], r13
+        mov qword[rbp - 112], rbx
+        lea rsi, [ktcc_L_str_2414]
+        mov rdi, r14
+        call cmm_word
+        test eax, eax
+        je ktcc_LBB424_9
         mov rax, qword[rbp - 48]
         cmp byte[rax], 40
-        jne ktcc_LBB423_9
+        jne ktcc_LBB424_9
         mov rax, qword[rbp - 48]
         lea rbx, [rax + 1]
         mov rdi, rbx
         call cmm_space
         cmp byte[rax], 41
-        jne ktcc_LBB423_9
-        lea rsi, [ktcc_L_str_2414]
+        jne ktcc_LBB424_9
+        lea rsi, [ktcc_L_str_2415]
         mov rdi, qword[rbp - 64]
         call cmm_put
         mov rdi, rbx
-ktcc_LBB423_8:
+ktcc_LBB424_8:
         call cmm_space
         mov r12, rax
         inc r12
-        jmp ktcc_LBB423_98
-ktcc_LBB423_9:
+        jmp ktcc_LBB424_98
+ktcc_LBB424_9:
         cmp dword[rbp - 104], 0
-        jne ktcc_LBB423_51
+        jne ktcc_LBB424_51
         mov rax, qword[rbp - 112]
         cmp dword[rax], 0
-        je ktcc_LBB423_11
-ktcc_LBB423_51:
-        lea rsi, [ktcc_L_str_2415]
+        je ktcc_LBB424_11
+ktcc_LBB424_51:
+        lea rsi, [ktcc_L_str_2416]
         mov rdi, r14
         call cmm_word
         test eax, eax
         mov rbx, qword[rbp - 48]
-        je ktcc_LBB423_54
-        lea rsi, [ktcc_L_str_2416]
+        je ktcc_LBB424_54
+        lea rsi, [ktcc_L_str_2417]
         push 5
         pop rdx
         mov rdi, rbx
         call strncmp
         test eax, eax
-        je ktcc_LBB423_53
-ktcc_LBB423_54:
+        je ktcc_LBB424_53
+ktcc_LBB424_54:
         mov qword[rbp - 80], r12
         mov rdi, qword[rbp - 88]
         mov rsi, r14
         call cmm_object_type
         mov qword[rbp - 88], rax
         test rax, rax
-        je ktcc_LBB423_57
+        je ktcc_LBB424_57
         mov rdi, rbx
         call cmm_skip
         mov r12, rax
         cmp byte[rax], 123
-        jne ktcc_LBB423_58
+        jne ktcc_LBB424_58
         push 125
         pop rsi
         mov rdi, r12
@@ -52796,21 +52867,21 @@ ktcc_LBB423_54:
         mov rdi, rax
         call cmm_skip
         mov r12, rax
-        jmp ktcc_LBB423_58
-ktcc_LBB423_57:
+        jmp ktcc_LBB424_58
+ktcc_LBB424_57:
         mov rdi, r14
         call cmm_scalar
         mov r12, rbx
         test eax, eax
-        je ktcc_LBB423_71
-ktcc_LBB423_58:
+        je ktcc_LBB424_71
+ktcc_LBB424_58:
         push 93
         pop r13
-ktcc_LBB423_59:
+ktcc_LBB424_59:
         movsx edi, byte[r12]
         call cmm_letter
         test eax, eax
-        je ktcc_LBB423_71
+        je ktcc_LBB424_71
         mov rdi, r12
         call cmm_name_end
         mov rdi, rax
@@ -52818,12 +52889,12 @@ ktcc_LBB423_59:
         mov rbx, rax
         mov al, byte[rax]
         cmp al, 40
-        je ktcc_LBB423_71
+        je ktcc_LBB424_71
         cmp qword[rbp - 88], 0
-        jne ktcc_LBB423_63
+        jne ktcc_LBB424_63
         cmp al, 91
-        jne ktcc_LBB423_68
-ktcc_LBB423_63:
+        jne ktcc_LBB424_68
+ktcc_LBB424_63:
         mov rdx, qword[rbp - 88]
         test rdx, rdx
         sete byte[rbp - 72]
@@ -52840,41 +52911,41 @@ ktcc_LBB423_63:
         or al, byte[rbp - 72]
         or al, byte[rbp - 49]
         cmp al, 1
-        je ktcc_LBB423_68
+        je ktcc_LBB424_68
         cmp byte[rbx], 61
-        jne ktcc_LBB423_68
+        jne ktcc_LBB424_68
         mov r12, rbx
         inc r12
         mov rdi, r12
         call cmm_space
         mov rdi, rax
-        lea rsi, [ktcc_L_str_358]
+        lea rsi, [ktcc_L_str_359]
         call cmm_word
         test eax, eax
-        je ktcc_LBB423_68
-        jmp ktcc_LBB423_66
-ktcc_LBB423_67:
+        je ktcc_LBB424_68
+        jmp ktcc_LBB424_66
+ktcc_LBB424_67:
         mov rdi, rbx
         mov esi, r13d
         call cmm_group
         mov rdi, rax
         call cmm_skip
         mov rbx, rax
-ktcc_LBB423_68:
+ktcc_LBB424_68:
         movzx eax, byte[rbx]
         cmp eax, 91
-        je ktcc_LBB423_67
+        je ktcc_LBB424_67
         cmp eax, 44
-        jne ktcc_LBB423_71
+        jne ktcc_LBB424_71
         inc rbx
         mov rdi, rbx
         call cmm_skip
         mov r12, rax
-        jmp ktcc_LBB423_59
-ktcc_LBB423_71:
+        jmp ktcc_LBB424_59
+ktcc_LBB424_71:
         mov rdi, qword[rbp - 48]
         cmp byte[rdi], 46
-        jne ktcc_LBB423_89
+        jne ktcc_LBB424_89
         mov rax, qword[rbp - 96]
         mov r13, qword[rax]
         inc rdi
@@ -52891,61 +52962,61 @@ ktcc_LBB423_71:
         movsx edi, byte[rbx]
         call cmm_letter
         test eax, eax
-        je ktcc_LBB423_82
+        je ktcc_LBB424_82
         mov rax, qword[rbp - 48]
         cmp byte[rax], 40
-        jne ktcc_LBB423_82
+        jne ktcc_LBB424_82
         mov rdi, r14
         call cmm_name_end
         mov rbx, rax
         sub rbx, r14
         mov r12d, ebx
-ktcc_LBB423_75:
+ktcc_LBB424_75:
         test r13, r13
-        je ktcc_LBB423_82
+        je ktcc_LBB424_82
         cmp dword[r13 + 24], ebx
-        jne ktcc_LBB423_100
+        jne ktcc_LBB424_100
         mov rsi, qword[r13 + 16]
         mov rdi, r14
         mov rdx, r12
         call memcmp
         test eax, eax
-        je ktcc_LBB423_78
-ktcc_LBB423_100:
+        je ktcc_LBB424_78
+ktcc_LBB424_100:
         mov r13, qword[r13]
-        jmp ktcc_LBB423_75
-ktcc_LBB423_53:
-        lea rsi, [ktcc_L_str_2417]
+        jmp ktcc_LBB424_75
+ktcc_LBB424_53:
+        lea rsi, [ktcc_L_str_2418]
         mov rdi, qword[rbp - 64]
         call cmm_put
         add rbx, 5
         mov r12, rbx
-        jmp ktcc_LBB423_98
-ktcc_LBB423_11:
+        jmp ktcc_LBB424_98
+ktcc_LBB424_11:
         mov rdi, r14
         call cmm_scalar
         test eax, eax
-        je ktcc_LBB423_51
+        je ktcc_LBB424_51
         mov rax, qword[rbp - 48]
         movsx edi, byte[rax]
         call cmm_letter
         test eax, eax
-        je ktcc_LBB423_51
-        lea rsi, [ktcc_L_str_235]
+        je ktcc_LBB424_51
+        lea rsi, [ktcc_L_str_236]
         mov rdi, qword[rbp - 48]
         call cmm_word
         test eax, eax
-        jne ktcc_LBB423_51
+        jne ktcc_LBB424_51
         mov rdi, qword[rbp - 48]
         call cmm_name_end
         mov rdi, rax
         call cmm_skip
         cmp byte[rax], 40
-        jne ktcc_LBB423_51
+        jne ktcc_LBB424_51
         mov r13, rax
         mov qword[rbp - 80], r12
         mov rbx, rax
-ktcc_LBB423_16:
+ktcc_LBB424_16:
         inc rbx
         mov rdi, rbx
         call cmm_skip
@@ -52954,114 +53025,114 @@ ktcc_LBB423_16:
         mov edi, r12d
         call cmm_ident
         test eax, eax
-        jne ktcc_LBB423_16
+        jne ktcc_LBB424_16
         movzx eax, r12b
         cmp eax, 42
-        je ktcc_LBB423_16
+        je ktcc_LBB424_16
         cmp eax, 44
-        je ktcc_LBB423_16
+        je ktcc_LBB424_16
         cmp eax, 41
         mov r12, qword[rbp - 80]
-        jne ktcc_LBB423_51
+        jne ktcc_LBB424_51
         mov rdi, rbx
         inc rdi
         mov qword[rbp - 72], rdi
         call cmm_skip
         cmp byte[rax], 123
-        jne ktcc_LBB423_51
+        jne ktcc_LBB424_51
         mov r12, rax
-        lea rsi, [ktcc_L_str_398]
+        lea rsi, [ktcc_L_str_399]
         mov rdi, r14
         call cmm_word
         test eax, eax
-        je ktcc_LBB423_22
+        je ktcc_LBB424_22
         mov qword[rbp - 48], r13
         xor r13d, r13d
         mov rdi, r12
-ktcc_LBB423_25:
+ktcc_LBB424_25:
         inc rdi
         call cmm_skip
         cmp byte[rax], 125
-        je ktcc_LBB423_26
+        je ktcc_LBB424_26
         mov r12, rax
         mov rdi, rax
-        lea rsi, [ktcc_L_str_2425]
+        lea rsi, [ktcc_L_str_2426]
         call cmm_word
         test eax, eax
-        je ktcc_LBB423_28
+        je ktcc_LBB424_28
         add r12, 3
         mov rdi, r12
         call cmm_skip
         mov rdi, rax
         test r13b, 1
-        je ktcc_LBB423_31
+        je ktcc_LBB424_31
         movzx eax, byte[rdi]
         cmp eax, 60
         mov r12, qword[rbp - 64]
         mov r13, qword[rbp - 48]
-        je ktcc_LBB423_36
+        je ktcc_LBB424_36
         cmp eax, 62
-        je ktcc_LBB423_36
+        je ktcc_LBB424_36
         test eax, eax
-        je ktcc_LBB423_50
-        jmp ktcc_LBB423_35
-ktcc_LBB423_31:
+        je ktcc_LBB424_50
+        jmp ktcc_LBB424_35
+ktcc_LBB424_31:
         mov r12, qword[rbp - 64]
         mov r13, qword[rbp - 48]
-        jmp ktcc_LBB423_38
-ktcc_LBB423_36:
+        jmp ktcc_LBB424_38
+ktcc_LBB424_36:
         cmp byte[rdi + 1], al
-        jne ktcc_LBB423_35
+        jne ktcc_LBB424_35
         add rdi, 2
-        jmp ktcc_LBB423_38
-ktcc_LBB423_35:
+        jmp ktcc_LBB424_38
+ktcc_LBB424_35:
         movsx esi, al
         mov r15, rdi
-        lea rdi, [ktcc_L_str_2426]
+        lea rdi, [ktcc_L_str_2427]
         call strchr
         mov rdi, r15
         cmp rax, 1
         sbb rdi, -1
-ktcc_LBB423_38:
+ktcc_LBB424_38:
         cmp byte[rdi], 61
-        jne ktcc_LBB423_49
+        jne ktcc_LBB424_49
         mov al, byte[rdi + 1]
         cmp al, 61
-        je ktcc_LBB423_49
+        je ktcc_LBB424_49
         inc rdi
-ktcc_LBB423_41:
+ktcc_LBB424_41:
         cmp al, 34
-        je ktcc_LBB423_99
+        je ktcc_LBB424_99
         movzx eax, al
         cmp eax, 39
-        je ktcc_LBB423_99
+        je ktcc_LBB424_99
         test eax, eax
-        je ktcc_LBB423_49
+        je ktcc_LBB424_49
         cmp eax, 59
-        je ktcc_LBB423_24
+        je ktcc_LBB424_24
         cmp eax, 123
-        je ktcc_LBB423_49
+        je ktcc_LBB424_49
         cmp eax, 125
-        je ktcc_LBB423_49
+        je ktcc_LBB424_49
         inc rdi
-        jmp ktcc_LBB423_48
-ktcc_LBB423_99:
+        jmp ktcc_LBB424_48
+ktcc_LBB424_99:
         call cmm_skip_literal
         mov rdi, rax
-ktcc_LBB423_48:
+ktcc_LBB424_48:
         mov al, byte[rdi]
-        jmp ktcc_LBB423_41
-ktcc_LBB423_24:
+        jmp ktcc_LBB424_41
+ktcc_LBB424_24:
         mov r13b, 1
-        jmp ktcc_LBB423_25
-ktcc_LBB423_78:
+        jmp ktcc_LBB424_25
+ktcc_LBB424_78:
         mov rsi, qword[r13 + 8]
         test rsi, rsi
-        je ktcc_LBB423_82
+        je ktcc_LBB424_82
         mov r15, qword[rbp - 64]
         mov rdi, r15
         call cmm_put
-        lea rsi, [ktcc_L_str_2381]
+        lea rsi, [ktcc_L_str_2382]
         mov rdi, r15
         call cmm_put
         mov rsi, qword[rbp - 104]
@@ -53069,7 +53140,7 @@ ktcc_LBB423_78:
         sub edx, esi
         mov rdi, r15
         call cmm_copy
-        lea rsi, [ktcc_L_str_2427]
+        lea rsi, [ktcc_L_str_2428]
         mov rdi, r15
         call cmm_put
         mov rdi, r15
@@ -53081,100 +53152,100 @@ ktcc_LBB423_78:
         mov r12, rdi
         call cmm_skip
         cmp byte[rax], 41
-        je ktcc_LBB423_81
+        je ktcc_LBB424_81
         lea rsi, [ktcc_L_str_51]
         mov rdi, r15
         call cmm_put
-ktcc_LBB423_81:
+ktcc_LBB424_81:
         mov rax, qword[rbp - 112]
         inc dword[rax]
-        jmp ktcc_LBB423_98
-ktcc_LBB423_82:
-        lea rsi, [ktcc_L_str_2418]
+        jmp ktcc_LBB424_98
+ktcc_LBB424_82:
+        lea rsi, [ktcc_L_str_2419]
         mov rdi, r14
         call cmm_word
         test eax, eax
         mov r12, qword[rbp - 72]
-        je ktcc_LBB423_84
-        lea rsi, [ktcc_L_str_2419]
-        mov rdi, r12
-        call cmm_word
-        test eax, eax
-        jne ktcc_LBB423_95
-ktcc_LBB423_84:
+        je ktcc_LBB424_84
         lea rsi, [ktcc_L_str_2420]
-        mov rdi, r14
-        call cmm_word
-        test eax, eax
-        je ktcc_LBB423_86
-        lea rsi, [ktcc_L_str_2419]
         mov rdi, r12
         call cmm_word
         test eax, eax
-        jne ktcc_LBB423_95
-ktcc_LBB423_86:
+        jne ktcc_LBB424_95
+ktcc_LBB424_84:
         lea rsi, [ktcc_L_str_2421]
         mov rdi, r14
         call cmm_word
         test eax, eax
-        je ktcc_LBB423_88
-        lea rsi, [ktcc_L_str_2422]
+        je ktcc_LBB424_86
+        lea rsi, [ktcc_L_str_2420]
         mov rdi, r12
         call cmm_word
         test eax, eax
-        jne ktcc_LBB423_95
-ktcc_LBB423_88:
-        lea rsi, [ktcc_L_str_2415]
+        jne ktcc_LBB424_95
+ktcc_LBB424_86:
+        lea rsi, [ktcc_L_str_2422]
         mov rdi, r14
         call cmm_word
         test eax, eax
-        je ktcc_LBB423_89
+        je ktcc_LBB424_88
         lea rsi, [ktcc_L_str_2423]
         mov rdi, r12
         call cmm_word
         test eax, eax
-        jne ktcc_LBB423_95
+        jne ktcc_LBB424_95
+ktcc_LBB424_88:
+        lea rsi, [ktcc_L_str_2416]
+        mov rdi, r14
+        call cmm_word
+        test eax, eax
+        je ktcc_LBB424_89
         lea rsi, [ktcc_L_str_2424]
         mov rdi, r12
         call cmm_word
         test eax, eax
-        je ktcc_LBB423_89
-ktcc_LBB423_95:
+        jne ktcc_LBB424_95
+        lea rsi, [ktcc_L_str_2425]
+        mov rdi, r12
+        call cmm_word
+        test eax, eax
+        je ktcc_LBB424_89
+ktcc_LBB424_95:
         mov rbx, qword[rbp - 64]
         mov rdi, rbx
         mov rsi, r14
         mov edx, r15d
         call cmm_copy
-        lea rsi, [ktcc_L_str_2381]
+        lea rsi, [ktcc_L_str_2382]
         mov rdi, rbx
         call cmm_put
-        jmp ktcc_LBB423_98
-ktcc_LBB423_89:
+        jmp ktcc_LBB424_98
+ktcc_LBB424_89:
         xor ecx, ecx
         lea rbx, [cmm_token.words]
         mov r13, qword[rbp - 64]
-ktcc_LBB423_90:
+ktcc_LBB424_90:
         lea r12, [rcx + 16]
         cmp r12d, 208
-        je ktcc_LBB423_96
+        je ktcc_LBB424_96
         mov rsi, qword[rcx + rbx]
         mov rdi, r14
         call cmm_word
         mov rcx, r12
         test eax, eax
-        je ktcc_LBB423_90
+        je ktcc_LBB424_90
         mov rsi, qword[r12 + rbx - 8]
         mov rdi, r13
         call cmm_put
-        jmp ktcc_LBB423_97
-ktcc_LBB423_96:
+        jmp ktcc_LBB424_97
+ktcc_LBB424_96:
         mov rdi, r13
         mov rsi, r14
         mov edx, r15d
         call cmm_copy
-ktcc_LBB423_97:
+ktcc_LBB424_97:
         mov r12, qword[rbp - 80]
-ktcc_LBB423_98:
+ktcc_LBB424_98:
         mov rax, r12
         add rsp, 72
         pop rbx
@@ -53184,25 +53255,25 @@ ktcc_LBB423_98:
         pop r15
         pop rbp
         ret
-ktcc_LBB423_66:
+ktcc_LBB424_66:
         sub ebx, r14d
         mov r15, qword[rbp - 64]
         mov rdi, r15
         mov rsi, r14
         mov edx, ebx
         call cmm_copy
-        lea rsi, [ktcc_L_str_1532]
+        lea rsi, [ktcc_L_str_1533]
         mov rdi, r15
         call cmm_put
         mov rdi, r12
-        jmp ktcc_LBB423_8
-ktcc_LBB423_49:
+        jmp ktcc_LBB424_8
+ktcc_LBB424_49:
         xor eax, eax
-        jmp ktcc_LBB423_50
-ktcc_LBB423_22:
+        jmp ktcc_LBB424_50
+ktcc_LBB424_22:
         xor eax, eax
         mov r12, qword[rbp - 64]
-ktcc_LBB423_50:
+ktcc_LBB424_50:
         mov rcx, qword[rbp + 16]
         mov dword[rcx], eax
         push 1
@@ -53214,41 +53285,41 @@ ktcc_LBB423_50:
         mov r8, qword[rbp + 24]
         call cmm_signature
         mov r12, qword[rbp - 72]
-        jmp ktcc_LBB423_98
-ktcc_LBB423_26:
+        jmp ktcc_LBB424_98
+ktcc_LBB424_26:
         movzx eax, r13b
         and eax, 1
-        jmp ktcc_LBB423_29
-ktcc_LBB423_28:
+        jmp ktcc_LBB424_29
+ktcc_LBB424_28:
         xor eax, eax
-ktcc_LBB423_29:
+ktcc_LBB424_29:
         mov r12, qword[rbp - 64]
         mov r13, qword[rbp - 48]
-        jmp ktcc_LBB423_50
+        jmp ktcc_LBB424_50
 cmm_drop_classes:
         push rbp
         mov rbp, rsp
         push r14
         push rbx
         mov rbx, rdi
-ktcc_LBB424_1:
+ktcc_LBB425_1:
         test rbx, rbx
-        je ktcc_LBB424_6
+        je ktcc_LBB425_6
         mov r14, qword[rbx]
-ktcc_LBB424_3:
+ktcc_LBB425_3:
         mov rdi, qword[rbx + 8]
         test rdi, rdi
-        je ktcc_LBB424_5
+        je ktcc_LBB425_5
         mov rax, qword[rdi]
         mov qword[rbx + 8], rax
         call free
-        jmp ktcc_LBB424_3
-ktcc_LBB424_5:
+        jmp ktcc_LBB425_3
+ktcc_LBB425_5:
         mov rdi, rbx
         call free
         mov rbx, r14
-        jmp ktcc_LBB424_1
-ktcc_LBB424_6:
+        jmp ktcc_LBB425_1
+ktcc_LBB425_6:
         pop rbx
         pop r14
         pop rbp
@@ -53263,27 +53334,27 @@ cmm_object_type:
         mov rbx, rsi
         call cmm_class
         test rax, rax
-        je ktcc_LBB425_1
+        je ktcc_LBB426_1
         mov r14, rax
         add r14, 16
-        jmp ktcc_LBB425_5
-ktcc_LBB425_1:
+        jmp ktcc_LBB426_5
+ktcc_LBB426_1:
         lea r15, [cmm_objects]
         xor r12d, r12d
-ktcc_LBB425_2:
+ktcc_LBB426_2:
         cmp r12, 48
-        je ktcc_LBB425_3
+        je ktcc_LBB426_3
         mov r14, qword[r12 + r15]
         mov rdi, rbx
         mov rsi, r14
         call cmm_word
         add r12, 8
         test eax, eax
-        je ktcc_LBB425_2
-        jmp ktcc_LBB425_5
-ktcc_LBB425_3:
+        je ktcc_LBB426_2
+        jmp ktcc_LBB426_5
+ktcc_LBB426_3:
         xor r14d, r14d
-ktcc_LBB425_5:
+ktcc_LBB426_5:
         mov rax, r14
         pop rbx
         pop r12
@@ -53302,32 +53373,32 @@ cmm_group:
         movsx ebx, byte[rdi]
         push 1
         pop r15
-ktcc_LBB426_1:
+ktcc_LBB427_1:
         inc rdi
-ktcc_LBB426_2:
+ktcc_LBB427_2:
         movzx eax, byte[rdi]
         cmp eax, 34
-        je ktcc_LBB426_9
+        je ktcc_LBB427_9
         cmp eax, 39
-        jne ktcc_LBB426_4
-ktcc_LBB426_9:
+        jne ktcc_LBB427_4
+ktcc_LBB427_9:
         call cmm_skip_literal
         mov rdi, rax
-        jmp ktcc_LBB426_2
-ktcc_LBB426_4:
+        jmp ktcc_LBB427_2
+ktcc_LBB427_4:
         test eax, eax
-        je ktcc_LBB426_8
+        je ktcc_LBB427_8
         cmp al, r14b
-        jne ktcc_LBB426_7
+        jne ktcc_LBB427_7
         dec r15d
-        je ktcc_LBB426_10
-ktcc_LBB426_7:
+        je ktcc_LBB427_10
+ktcc_LBB427_7:
         xor ecx, ecx
         cmp al, bl
         sete cl
         add r15d, ecx
-        jmp ktcc_LBB426_1
-ktcc_LBB426_10:
+        jmp ktcc_LBB427_1
+ktcc_LBB427_10:
         inc rdi
         mov rax, rdi
         add rsp, 8
@@ -53336,8 +53407,8 @@ ktcc_LBB426_10:
         pop r15
         pop rbp
         ret
-ktcc_LBB426_8:
-        lea rdi, [ktcc_L_str_2379]
+ktcc_LBB427_8:
+        lea rdi, [ktcc_L_str_2380]
         mov esi, ebx
         xor eax, eax
         call tcc_error
@@ -53356,19 +53427,19 @@ cmm_member:
         sub r15, r14
         add rbx, 8
         mov r12d, r15d
-ktcc_LBB427_1:
+ktcc_LBB428_1:
         mov rbx, qword[rbx]
         test rbx, rbx
-        je ktcc_LBB427_4
+        je ktcc_LBB428_4
         cmp dword[rbx + 24], r15d
-        jne ktcc_LBB427_1
+        jne ktcc_LBB428_1
         mov rdi, qword[rbx + 8]
         mov rsi, r14
         mov rdx, r12
         call memcmp
         test eax, eax
-        jne ktcc_LBB427_1
-ktcc_LBB427_4:
+        jne ktcc_LBB428_1
+ktcc_LBB428_4:
         mov rax, rbx
         pop rbx
         pop r12
@@ -53386,17 +53457,17 @@ cmm_scalar:
         mov rbx, rdi
         xor ecx, ecx
         lea r14, [cmm_scalar.types]
-ktcc_LBB428_1:
+ktcc_LBB429_1:
         mov r15, rcx
         cmp rcx, 80
-        je ktcc_LBB428_3
+        je ktcc_LBB429_3
         mov rsi, qword[r15 + r14]
         mov rdi, rbx
         call cmm_word
         lea rcx, [r15 + 8]
         test eax, eax
-        je ktcc_LBB428_1
-ktcc_LBB428_3:
+        je ktcc_LBB429_1
+ktcc_LBB429_3:
         xor eax, eax
         cmp r15, 80
         setne al
@@ -53425,21 +53496,21 @@ cmm_signature:
         call cmm_skip
         mov r12, rax
         xor r13d, r13d
-ktcc_LBB429_1:
+ktcc_LBB430_1:
         test r15, r15
-        je ktcc_LBB429_2
+        je ktcc_LBB430_2
         cmp qword[r15 + 8], r14
-        je ktcc_LBB429_5
+        je ktcc_LBB430_5
         mov r15, qword[r15]
-        jmp ktcc_LBB429_1
-ktcc_LBB429_5:
+        jmp ktcc_LBB430_1
+ktcc_LBB430_5:
         mov r13, qword[r15 + 24]
         test r13, r13
         sete al
         cmp dword[rbp - 60], 0
         sete cl
         or cl, al
-        jne ktcc_LBB429_2
+        jne ktcc_LBB430_2
         mov edx, dword[r15 + 16]
         mov rsi, qword[rbp - 56]
         sub edx, esi
@@ -53458,29 +53529,29 @@ ktcc_LBB429_5:
         mov rdi, r15
         call cmm_put
         mov qword[rbp - 56], r14
-        jmp ktcc_LBB429_7
-ktcc_LBB429_2:
+        jmp ktcc_LBB430_7
+ktcc_LBB430_2:
         mov r15, qword[rbp - 48]
-ktcc_LBB429_7:
+ktcc_LBB430_7:
         xor r14d, r14d
-ktcc_LBB429_8:
+ktcc_LBB430_8:
         cmp r12, rbx
-        jae ktcc_LBB429_27
+        jae ktcc_LBB430_27
         mov r15, r12
-ktcc_LBB429_10:
+ktcc_LBB430_10:
         cmp r15, rbx
-        jae ktcc_LBB429_13
+        jae ktcc_LBB430_13
         cmp byte[r15], 44
-        je ktcc_LBB429_13
+        je ktcc_LBB430_13
         inc r15
-        jmp ktcc_LBB429_10
-ktcc_LBB429_13:
+        jmp ktcc_LBB430_10
+ktcc_LBB430_13:
         mov rdi, r12
         call cmm_scalar
         test eax, eax
-        je ktcc_LBB429_17
+        je ktcc_LBB430_17
         test r13b, 1
-        je ktcc_LBB429_15
+        je ktcc_LBB430_15
         mov edx, r12d
         mov rsi, qword[rbp - 56]
         sub edx, esi
@@ -53488,47 +53559,47 @@ ktcc_LBB429_13:
         mov rdi, r14
         call cmm_copy
         mov rdi, r14
-        lea rsi, [ktcc_L_str_2387]
+        lea rsi, [ktcc_L_str_2388]
         call cmm_put
         mov rdi, r12
         call cmm_name_end
         mov qword[rbp - 56], rax
-ktcc_LBB429_15:
+ktcc_LBB430_15:
         mov r14, r12
-        jmp ktcc_LBB429_25
-ktcc_LBB429_17:
+        jmp ktcc_LBB430_25
+ktcc_LBB430_17:
         test r14, r14
-        jne ktcc_LBB429_19
-ktcc_LBB429_18:
+        jne ktcc_LBB430_19
+ktcc_LBB430_18:
         xor r14d, r14d
-ktcc_LBB429_25:
+ktcc_LBB430_25:
         cmp r15, rbx
-        je ktcc_LBB429_26
+        je ktcc_LBB430_26
         shr r13, 1
         inc r15
         mov rdi, r15
         call cmm_skip
         mov r12, rax
         mov r15, qword[rbp - 48]
-        jmp ktcc_LBB429_8
-ktcc_LBB429_19:
+        jmp ktcc_LBB430_8
+ktcc_LBB430_19:
         movsx edi, byte[r12]
         call cmm_letter
         test eax, eax
-        je ktcc_LBB429_18
+        je ktcc_LBB430_18
         mov rdi, r12
         call cmm_name_end
         mov rdi, rax
         call cmm_skip
         cmp r15, rax
-        jne ktcc_LBB429_18
+        jne ktcc_LBB430_18
         mov edx, r12d
         mov rsi, qword[rbp - 56]
         sub edx, esi
         mov rdi, qword[rbp - 48]
         call cmm_copy
         test r13b, 1
-        jne ktcc_LBB429_22
+        jne ktcc_LBB430_22
         mov rdi, r14
         call cmm_name_end
         sub eax, r14d
@@ -53536,20 +53607,20 @@ ktcc_LBB429_19:
         mov rsi, r14
         mov edx, eax
         call cmm_copy
-        jmp ktcc_LBB429_24
-ktcc_LBB429_22:
+        jmp ktcc_LBB430_24
+ktcc_LBB430_22:
         mov rdi, qword[rbp - 48]
-        lea rsi, [ktcc_L_str_2387]
+        lea rsi, [ktcc_L_str_2388]
         call cmm_put
-ktcc_LBB429_24:
+ktcc_LBB430_24:
         mov rdi, qword[rbp - 48]
-        lea rsi, [ktcc_L_str_133]
+        lea rsi, [ktcc_L_str_134]
         call cmm_put
         mov qword[rbp - 56], r12
-        jmp ktcc_LBB429_25
-ktcc_LBB429_26:
+        jmp ktcc_LBB430_25
+ktcc_LBB430_26:
         mov r15, qword[rbp - 48]
-ktcc_LBB429_27:
+ktcc_LBB430_27:
         mov rsi, qword[rbp - 56]
         sub ebx, esi
         inc ebx
@@ -53612,21 +53683,21 @@ cmm_variable:
         mov r15, rax
         sub r15, r14
         mov r12d, r15d
-ktcc_LBB431_1:
+ktcc_LBB432_1:
         test rbx, rbx
-        je ktcc_LBB431_5
+        je ktcc_LBB432_5
         cmp dword[rbx + 24], r15d
-        jne ktcc_LBB431_4
+        jne ktcc_LBB432_4
         mov rdi, qword[rbx + 8]
         mov rsi, r14
         mov rdx, r12
         call memcmp
         test eax, eax
-        je ktcc_LBB431_5
-ktcc_LBB431_4:
+        je ktcc_LBB432_5
+ktcc_LBB432_4:
         mov rbx, qword[rbx]
-        jmp ktcc_LBB431_1
-ktcc_LBB431_5:
+        jmp ktcc_LBB432_1
+ktcc_LBB432_5:
         mov rax, rbx
         pop rbx
         pop r12
@@ -53638,16 +53709,16 @@ def_space:
         push rbp
         mov rbp, rsp
         mov rax, rdi
-ktcc_LBB432_1:
+ktcc_LBB433_1:
         movzx ecx, byte[rax]
         cmp ecx, 32
-        je ktcc_LBB432_3
+        je ktcc_LBB433_3
         cmp ecx, 9
-        jne ktcc_LBB432_4
-ktcc_LBB432_3:
+        jne ktcc_LBB433_4
+ktcc_LBB433_3:
         inc rax
-        jmp ktcc_LBB432_1
-ktcc_LBB432_4:
+        jmp ktcc_LBB433_1
+ktcc_LBB433_4:
         pop rbp
         ret
 def_symbol:
@@ -53665,7 +53736,7 @@ def_symbol:
         mov r15, qword[rdi]
         mov bl, byte[r15]
         cmp bl, 34
-        jne ktcc_LBB433_1
+        jne ktcc_LBB434_1
         inc r15
         push 34
         pop rsi
@@ -53673,48 +53744,48 @@ def_symbol:
         call strchr
         mov r13, rax
         test rax, rax
-        jne ktcc_LBB433_7
-        jmp ktcc_LBB433_3
-ktcc_LBB433_1:
+        jne ktcc_LBB434_7
+        jmp ktcc_LBB434_3
+ktcc_LBB434_1:
         mov qword[rbp - 48], r12
-        lea r14, [ktcc_L_str_2434]
-        lea r12, [ktcc_L_str_2435]
+        lea r14, [ktcc_L_str_2435]
+        lea r12, [ktcc_L_str_2436]
         mov r13, r15
-ktcc_LBB433_5:
+ktcc_LBB434_5:
         test bl, bl
-        je ktcc_LBB433_6
+        je ktcc_LBB434_6
         movsx esi, bl
         mov rdi, r14
         call strchr
         test rax, rax
-        jne ktcc_LBB433_6
+        jne ktcc_LBB434_6
         lea eax, [rbx - 48]
         cmp al, 10
-        jb ktcc_LBB433_4
+        jb ktcc_LBB434_4
         mov eax, ebx
         and al, -33
         add al, -65
         cmp al, 26
-        jb ktcc_LBB433_4
+        jb ktcc_LBB434_4
         movzx esi, bl
         mov rdi, r12
         call strchr
         test rax, rax
-        je ktcc_LBB433_3
-ktcc_LBB433_4:
+        je ktcc_LBB434_3
+ktcc_LBB434_4:
         mov bl, byte[r13 + 1]
         inc r13
-        jmp ktcc_LBB433_5
-ktcc_LBB433_6:
+        jmp ktcc_LBB434_5
+ktcc_LBB434_6:
         mov r12, qword[rbp - 48]
-ktcc_LBB433_7:
+ktcc_LBB434_7:
         mov r14, r13
         sub r14, r15
         sete al
         cmp r14, qword[rbp - 64]
         setae cl
         or cl, al
-        jne ktcc_LBB433_3
+        jne ktcc_LBB434_3
         mov rbx, qword[rbp - 56]
         mov rdi, rbx
         mov rsi, r15
@@ -53729,10 +53800,10 @@ ktcc_LBB433_7:
         mov qword[r12], rax
         push 1
         pop rax
-        jmp ktcc_LBB433_9
-ktcc_LBB433_3:
+        jmp ktcc_LBB434_9
+ktcc_LBB434_3:
         xor eax, eax
-ktcc_LBB433_9:
+ktcc_LBB434_9:
         add rsp, 24
         pop rbx
         pop r12
@@ -53757,7 +53828,7 @@ def_add:
         mov rsi, r12
         call def_lookup
         test rax, rax
-        je ktcc_LBB434_12
+        je ktcc_LBB435_12
         mov r15, rax
         mov eax, dword[rax + 40]
         test eax, eax
@@ -53765,38 +53836,38 @@ def_add:
         test r14d, r14d
         setne dl
         test dl, cl
-        jne ktcc_LBB434_18
+        jne ktcc_LBB435_18
         cmp eax, r14d
-        jne ktcc_LBB434_9
+        jne ktcc_LBB435_9
         mov rdi, qword[r15 + 16]
         mov rsi, qword[rbx + 16]
         call def_equal
         test eax, eax
-        je ktcc_LBB434_8
+        je ktcc_LBB435_8
         mov eax, dword[r15 + 24]
         cmp eax, dword[rbx + 24]
-        jne ktcc_LBB434_7
+        jne ktcc_LBB435_7
         test eax, eax
-        jns ktcc_LBB434_18
+        jns ktcc_LBB435_18
         mov rdi, qword[r15 + 8]
         mov rsi, qword[rbx + 8]
         call strcmp
         test eax, eax
-        je ktcc_LBB434_18
-ktcc_LBB434_7:
+        je ktcc_LBB435_18
+ktcc_LBB435_7:
         test r14d, r14d
-        je ktcc_LBB434_19
-ktcc_LBB434_8:
+        je ktcc_LBB435_19
+ktcc_LBB435_8:
         mov dword[r15 + 44], 1
-        jmp ktcc_LBB434_18
-ktcc_LBB434_12:
+        jmp ktcc_LBB435_18
+ktcc_LBB435_12:
         cmp qword[r13], 0
-        jne ktcc_LBB434_14
+        jne ktcc_LBB435_14
         mov edi, 8192
         call tcc_mallocz
         mov qword[r13], rax
         mov r12, qword[rbx]
-ktcc_LBB434_14:
+ktcc_LBB435_14:
         mov rdi, r12
         call elf_hash
         mov r12, rax
@@ -53811,18 +53882,18 @@ ktcc_LBB434_14:
         mov qword[r15 + 32], rax
         mov rax, qword[r13]
         mov qword[rax + r12], r15
-        jmp ktcc_LBB434_15
-ktcc_LBB434_9:
+        jmp ktcc_LBB435_15
+ktcc_LBB435_9:
         mov rdi, qword[r15]
         mov rax, qword[r15 + 8]
         cmp rax, rdi
-        je ktcc_LBB434_11
+        je ktcc_LBB435_11
         mov rdi, rax
         call free
         mov rdi, qword[r15]
-ktcc_LBB434_11:
+ktcc_LBB435_11:
         call free
-ktcc_LBB434_15:
+ktcc_LBB435_15:
         mov dword[r15 + 40], r14d
         and dword[r15 + 44], 0
         movups xmm0, dqword[rbx]
@@ -53834,11 +53905,11 @@ ktcc_LBB434_15:
         mov qword[r15], rax
         mov rdi, qword[rbx + 8]
         cmp rdi, qword[rbx]
-        je ktcc_LBB434_17
+        je ktcc_LBB435_17
         call tcc_strdup
-ktcc_LBB434_17:
+ktcc_LBB435_17:
         mov qword[r15 + 8], rax
-ktcc_LBB434_18:
+ktcc_LBB435_18:
         add rsp, 8
         pop rbx
         pop r12
@@ -53847,8 +53918,8 @@ ktcc_LBB434_18:
         pop r15
         pop rbp
         ret
-ktcc_LBB434_19:
-        lea rdi, [ktcc_L_str_2436]
+ktcc_LBB435_19:
+        lea rdi, [ktcc_L_str_2437]
         mov rsi, r12
         xor eax, eax
         call tcc_error
@@ -53868,16 +53939,16 @@ module_fixups:
         xor ebx, ebx
         test rsi, rsi
         mov qword[rbp - 64], rcx
-        je ktcc_LBB435_2
+        je ktcc_LBB436_2
         mov edi, ecx
         shr edi, 3
         call tcc_mallocz
         mov rcx, qword[rbp - 64]
         mov qword[rbp - 48], rax
-        jmp ktcc_LBB435_3
-ktcc_LBB435_2:
+        jmp ktcc_LBB436_3
+ktcc_LBB436_2:
         mov qword[rbp - 48], 0
-ktcc_LBB435_3:
+ktcc_LBB436_3:
         mov r13, qword[symtab_section]
         lea eax, [rcx - 8]
         mov qword[rbp - 88], rax
@@ -53890,93 +53961,93 @@ ktcc_LBB435_3:
         pop r10
         mov rcx, qword[rbp - 48]
         mov qword[rbp - 72], r14
-ktcc_LBB435_4:
+ktcc_LBB436_4:
         movsxd rdx, dword[r14 + 3192]
         cmp r8, rdx
-        jge ktcc_LBB435_27
+        jge ktcc_LBB436_27
         mov rdx, qword[r14 + 3184]
         mov rsi, qword[rdx + 8*r8]
         mov rdx, qword[rsi + 96]
         test rdx, rdx
-        je ktcc_LBB435_26
+        je ktcc_LBB436_26
         test byte[rsi + 36], 2
-        je ktcc_LBB435_26
+        je ktcc_LBB436_26
         mov rdi, qword[rdx + 8]
         mov r14, rdi
-ktcc_LBB435_8:
+ktcc_LBB436_8:
         mov r11, qword[rdx]
         add r11, rdi
         cmp r14, r11
-        jae ktcc_LBB435_25
+        jae ktcc_LBB436_25
         mov r15, qword[r14 + 8]
         cmp r15d, 33
-        ja ktcc_LBB435_38
+        ja ktcc_LBB436_38
         mov r11d, r15d
         bt r9, r11
-        jb ktcc_LBB435_24
+        jb ktcc_LBB436_24
         mov rax, qword[r13 + 8]
         shr r15, 32
         imul r15, r15, 24
         movzx r15d, word[rax + r15 + 6]
         bt r10, r11
-        jb ktcc_LBB435_15
+        jb ktcc_LBB436_15
         mov eax, 16777220
         bt rax, r11
-        jae ktcc_LBB435_38
+        jae ktcc_LBB436_38
         cmp r15d, 65521
-        je ktcc_LBB435_35
+        je ktcc_LBB436_35
         test r15d, r15d
-        jne ktcc_LBB435_24
-        jmp ktcc_LBB435_35
-ktcc_LBB435_15:
+        jne ktcc_LBB436_24
+        jmp ktcc_LBB436_35
+ktcc_LBB436_15:
         test r15d, r15d
-        je ktcc_LBB435_24
+        je ktcc_LBB436_24
         cmp r15d, 65521
-        je ktcc_LBB435_24
+        je ktcc_LBB436_24
         inc ebx
         cmp ebx, 1048577
-        jae ktcc_LBB435_40
+        jae ktcc_LBB436_40
         test r12, r12
-        je ktcc_LBB435_24
+        je ktcc_LBB436_24
         mov rdx, qword[r14]
         add rdx, qword[rsi + 64]
         cmp rdx, qword[rbp - 88]
-        ja ktcc_LBB435_37
+        ja ktcc_LBB436_37
         mov eax, edx
         and eax, 7
-        jne ktcc_LBB435_37
+        jne ktcc_LBB436_37
         mov rdi, rdx
         shr rdi, 3
         cmp byte[rcx + rdi], 0
-        jne ktcc_LBB435_37
+        jne ktcc_LBB436_37
         mov rax, qword[rbp - 80]
         cmp qword[r12 + rdx], rax
-        jae ktcc_LBB435_37
+        jae ktcc_LBB436_37
         mov byte[rcx + rdi], 1
         mov rdx, qword[rsi + 96]
         mov rdi, qword[rdx + 8]
-ktcc_LBB435_24:
+ktcc_LBB436_24:
         add r14, 24
-        jmp ktcc_LBB435_8
-ktcc_LBB435_25:
+        jmp ktcc_LBB436_8
+ktcc_LBB436_25:
         mov r14, qword[rbp - 72]
-ktcc_LBB435_26:
+ktcc_LBB436_26:
         inc r8
-        jmp ktcc_LBB435_4
-ktcc_LBB435_27:
+        jmp ktcc_LBB436_4
+ktcc_LBB436_27:
         test r12, r12
-        je ktcc_LBB435_34
+        je ktcc_LBB436_34
         mov rdi, qword[rbp - 64]
         shr edi, 3
         xor ecx, ecx
         xor edx, edx
         mov r8d, dword[rbp - 52]
-ktcc_LBB435_29:
+ktcc_LBB436_29:
         cmp rdi, rdx
-        je ktcc_LBB435_33
+        je ktcc_LBB436_33
         mov rax, qword[rbp - 48]
         cmp byte[rax + rdx], 0
-        je ktcc_LBB435_32
+        je ktcc_LBB436_32
         mov eax, r8d
         mov byte[r12 + rax], cl
         mov esi, edx
@@ -53989,14 +54060,14 @@ ktcc_LBB435_29:
         shr esi, 21
         mov byte[r12 + rax + 3], sil
         add r8d, 4
-ktcc_LBB435_32:
+ktcc_LBB436_32:
         inc rdx
         add cl, 8
-        jmp ktcc_LBB435_29
-ktcc_LBB435_33:
+        jmp ktcc_LBB436_29
+ktcc_LBB436_33:
         mov rdi, qword[rbp - 48]
         call free
-ktcc_LBB435_34:
+ktcc_LBB436_34:
         mov eax, ebx
         add rsp, 56
         pop rbx
@@ -54006,24 +54077,24 @@ ktcc_LBB435_34:
         pop r15
         pop rbp
         ret
-ktcc_LBB435_35:
+ktcc_LBB436_35:
         lea rdi, [ktcc_L_str_2454]
-ktcc_LBB435_36:
+ktcc_LBB436_36:
         xor eax, eax
         call tcc_error
-ktcc_LBB435_37:
+ktcc_LBB436_37:
         add rsi, 120
         lea rdi, [ktcc_L_str_2457]
-        jmp ktcc_LBB435_39
-ktcc_LBB435_38:
+        jmp ktcc_LBB436_39
+ktcc_LBB436_38:
         add rsi, 120
         lea rdi, [ktcc_L_str_2455]
-ktcc_LBB435_39:
+ktcc_LBB436_39:
         xor eax, eax
         call tcc_error
-ktcc_LBB435_40:
+ktcc_LBB436_40:
         lea rdi, [ktcc_L_str_2456]
-        jmp ktcc_LBB435_36
+        jmp ktcc_LBB436_36
 ktcc_L_str:
         db 116,99,99,58,32,105,110,116,101,114,110,97,108,32,99,111,109,112,105,108,101,114,32,101,114,114,111,114,10,0
 ktcc_L_str_1:
@@ -54252,246 +54323,248 @@ ktcc_L_str_102:
 ktcc_L_str_103:
         db 46,114,101,108,97,37,115,0
 ktcc_L_str_104:
-        db 105,110,105,116,105,97,108,105,122,101,114,32,101,108,101,109,101,110,116,32,105,115,32,110,111,116,32,99,111,110,115,116,97,110,116,0
+        db 116,111,111,32,109,97,110,121,32,69,76,70,32,115,101,99,116,105,111,110,115,0
 ktcc_L_str_105:
-        db 105,110,105,116,105,97,108,105,122,101,114,32,101,108,101,109,101,110,116,32,105,115,32,110,111,116,32,99,111,109,112,117,116,97,98,108,101,32,97,116,32,108,111,97,100,32,116,105,109,101,0
+        db 105,110,105,116,105,97,108,105,122,101,114,32,101,108,101,109,101,110,116,32,105,115,32,110,111,116,32,99,111,110,115,116,97,110,116,0
 ktcc_L_str_106:
-        db 99,97,110,110,111,116,32,99,97,115,116,32,102,114,111,109,47,116,111,32,118,111,105,100,0
+        db 105,110,105,116,105,97,108,105,122,101,114,32,101,108,101,109,101,110,116,32,105,115,32,110,111,116,32,99,111,109,112,117,116,97,98,108,101,32,97,116,32,108,111,97,100,32,116,105,109,101,0
 ktcc_L_str_107:
-        db 97,115,115,105,103,110,109,101,110,116,32,111,102,32,114,101,97,100,45,111,110,108,121,32,108,111,99,97,116,105,111,110,0
+        db 99,97,110,110,111,116,32,99,97,115,116,32,102,114,111,109,47,116,111,32,118,111,105,100,0
 ktcc_L_str_108:
-        db 97,115,115,105,103,110,109,101,110,116,32,109,97,107,101,115,32,112,111,105,110,116,101,114,32,102,114,111,109,32,105,110,116,101,103,101,114,32,119,105,116,104,111,117,116,32,97,32,99,97,115,116,0
+        db 97,115,115,105,103,110,109,101,110,116,32,111,102,32,114,101,97,100,45,111,110,108,121,32,108,111,99,97,116,105,111,110,0
 ktcc_L_str_109:
-        db 97,115,115,105,103,110,109,101,110,116,32,102,114,111,109,32,105,110,99,111,109,112,97,116,105,98,108,101,32,112,111,105,110,116,101,114,32,116,121,112,101,0
+        db 97,115,115,105,103,110,109,101,110,116,32,109,97,107,101,115,32,112,111,105,110,116,101,114,32,102,114,111,109,32,105,110,116,101,103,101,114,32,119,105,116,104,111,117,116,32,97,32,99,97,115,116,0
 ktcc_L_str_110:
-        db 97,115,115,105,103,110,109,101,110,116,32,100,105,115,99,97,114,100,115,32,113,117,97,108,105,102,105,101,114,115,32,102,114,111,109,32,112,111,105,110,116,101,114,32,116,97,114,103,101,116,32,116,121,112,101,0
+        db 97,115,115,105,103,110,109,101,110,116,32,102,114,111,109,32,105,110,99,111,109,112,97,116,105,98,108,101,32,112,111,105,110,116,101,114,32,116,121,112,101,0
 ktcc_L_str_111:
-        db 97,115,115,105,103,110,109,101,110,116,32,109,97,107,101,115,32,105,110,116,101,103,101,114,32,102,114,111,109,32,112,111,105,110,116,101,114,32,119,105,116,104,111,117,116,32,97,32,99,97,115,116,0
+        db 97,115,115,105,103,110,109,101,110,116,32,100,105,115,99,97,114,100,115,32,113,117,97,108,105,102,105,101,114,115,32,102,114,111,109,32,112,111,105,110,116,101,114,32,116,97,114,103,101,116,32,116,121,112,101,0
 ktcc_L_str_112:
-        db 99,97,110,110,111,116,32,99,97,115,116,32,39,37,115,39,32,116,111,32,39,37,115,39,0
+        db 97,115,115,105,103,110,109,101,110,116,32,109,97,107,101,115,32,105,110,116,101,103,101,114,32,102,114,111,109,32,112,111,105,110,116,101,114,32,119,105,116,104,111,117,116,32,97,32,99,97,115,116,0
 ktcc_L_str_113:
-        db 99,111,110,115,116,32,0
+        db 99,97,110,110,111,116,32,99,97,115,116,32,39,37,115,39,32,116,111,32,39,37,115,39,0
 ktcc_L_str_114:
-        db 118,111,108,97,116,105,108,101,32,0
+        db 99,111,110,115,116,32,0
 ktcc_L_str_115:
-        db 117,110,115,105,103,110,101,100,32,0
+        db 118,111,108,97,116,105,108,101,32,0
 ktcc_L_str_116:
-        db 115,105,103,110,101,100,32,0
+        db 117,110,115,105,103,110,101,100,32,0
 ktcc_L_str_117:
-        db 118,111,105,100,0
+        db 115,105,103,110,101,100,32,0
 ktcc_L_str_118:
-        db 95,66,111,111,108,0
+        db 118,111,105,100,0
 ktcc_L_str_119:
-        db 99,104,97,114,0
+        db 95,66,111,111,108,0
 ktcc_L_str_120:
-        db 115,104,111,114,116,0
+        db 99,104,97,114,0
 ktcc_L_str_121:
-        db 105,110,116,0
+        db 115,104,111,114,116,0
 ktcc_L_str_122:
-        db 108,111,110,103,0
+        db 105,110,116,0
 ktcc_L_str_123:
-        db 108,111,110,103,32,108,111,110,103,0
+        db 108,111,110,103,0
 ktcc_L_str_124:
-        db 102,108,111,97,116,0
+        db 108,111,110,103,32,108,111,110,103,0
 ktcc_L_str_125:
-        db 100,111,117,98,108,101,0
+        db 102,108,111,97,116,0
 ktcc_L_str_126:
-        db 108,111,110,103,32,100,111,117,98,108,101,0
+        db 100,111,117,98,108,101,0
 ktcc_L_str_127:
-        db 115,116,114,117,99,116,32,0
+        db 108,111,110,103,32,100,111,117,98,108,101,0
 ktcc_L_str_128:
-        db 101,110,117,109,32,0
+        db 115,116,114,117,99,116,32,0
 ktcc_L_str_129:
-        db 60,97,110,111,110,121,109,111,117,115,62,0
+        db 101,110,117,109,32,0
 ktcc_L_str_130:
-        db 44,32,0
+        db 60,97,110,111,110,121,109,111,117,115,62,0
 ktcc_L_str_131:
-        db 37,115,91,37,108,100,93,0
+        db 44,32,0
 ktcc_L_str_132:
-        db 42,0
+        db 37,115,91,37,108,100,93,0
 ktcc_L_str_133:
-        db 32,0
+        db 42,0
 ktcc_L_str_134:
-        db 97,114,114,97,121,32,116,121,112,101,0
+        db 32,0
 ktcc_L_str_135:
-        db 105,110,118,97,108,105,100,32,105,110,100,101,120,0
+        db 97,114,114,97,121,32,116,121,112,101,0
 ktcc_L_str_136:
-        db 115,116,114,117,99,116,47,117,110,105,111,110,32,116,121,112,101,0
+        db 105,110,118,97,108,105,100,32,105,110,100,101,120,0
 ktcc_L_str_137:
-        db 102,105,101,108,100,0
+        db 115,116,114,117,99,116,47,117,110,105,111,110,32,116,121,112,101,0
 ktcc_L_str_138:
-        db 61,0
+        db 102,105,101,108,100,0
 ktcc_L_str_139:
-        db 116,111,111,32,109,97,110,121,32,102,105,101,108,100,32,105,110,105,116,0
+        db 61,0
 ktcc_L_str_140:
-        db 114,97,110,103,101,32,105,110,105,116,32,110,111,116,32,115,117,112,112,111,114,116,101,100,32,121,101,116,32,102,111,114,32,100,121,110,97,109,105,99,32,115,116,111,114,97,103,101,0
+        db 116,111,111,32,109,97,110,121,32,102,105,101,108,100,32,105,110,105,116,0
 ktcc_L_str_141:
-        db 105,110,118,97,108,105,100,32,99,111,109,109,111,110,32,115,121,109,98,111,108,32,115,105,122,101,32,111,114,32,97,108,105,103,110,109,101,110,116,0
+        db 114,97,110,103,101,32,105,110,105,116,32,110,111,116,32,115,117,112,112,111,114,116,101,100,32,121,101,116,32,102,111,114,32,100,121,110,97,109,105,99,32,115,116,111,114,97,103,101,0
 ktcc_L_str_142:
-        db 116,111,111,32,109,97,110,121,32,98,97,115,105,99,32,116,121,112,101,115,0
+        db 105,110,118,97,108,105,100,32,99,111,109,109,111,110,32,115,121,109,98,111,108,32,115,105,122,101,32,111,114,32,97,108,105,103,110,109,101,110,116,0
 ktcc_L_str_143:
-        db 115,105,103,110,101,100,32,97,110,100,32,117,110,115,105,103,110,101,100,32,109,111,100,105,102,105,101,114,0
+        db 116,111,111,32,109,97,110,121,32,98,97,115,105,99,32,116,121,112,101,115,0
 ktcc_L_str_144:
-        db 115,116,114,117,99,116,47,117,110,105,111,110,47,101,110,117,109,32,110,97,109,101,0
+        db 115,105,103,110,101,100,32,97,110,100,32,117,110,115,105,103,110,101,100,32,109,111,100,105,102,105,101,114,0
 ktcc_L_str_145:
-        db 105,110,118,97,108,105,100,32,116,121,112,101,0
+        db 115,116,114,117,99,116,47,117,110,105,111,110,47,101,110,117,109,32,110,97,109,101,0
 ktcc_L_str_146:
-        db 115,116,114,117,99,116,47,117,110,105,111,110,47,101,110,117,109,32,97,108,114,101,97,100,121,32,100,101,102,105,110,101,100,0
+        db 105,110,118,97,108,105,100,32,116,121,112,101,0
 ktcc_L_str_147:
-        db 114,101,100,101,102,105,110,105,116,105,111,110,32,111,102,32,101,110,117,109,101,114,97,116,111,114,32,39,37,115,39,0
+        db 115,116,114,117,99,116,47,117,110,105,111,110,47,101,110,117,109,32,97,108,114,101,97,100,121,32,100,101,102,105,110,101,100,0
 ktcc_L_str_148:
-        db 102,108,101,120,105,98,108,101,32,97,114,114,97,121,32,109,101,109,98,101,114,32,39,37,115,39,32,110,111,116,32,97,116,32,116,104,101,32,101,110,100,32,111,102,32,115,116,114,117,99,116,0
+        db 114,101,100,101,102,105,110,105,116,105,111,110,32,111,102,32,101,110,117,109,101,114,97,116,111,114,32,39,37,115,39,0
 ktcc_L_str_149:
-        db 102,105,101,108,100,32,39,37,115,39,32,104,97,115,32,105,110,99,111,109,112,108,101,116,101,32,116,121,112,101,0
+        db 102,108,101,120,105,98,108,101,32,97,114,114,97,121,32,109,101,109,98,101,114,32,39,37,115,39,32,110,111,116,32,97,116,32,116,104,101,32,101,110,100,32,111,102,32,115,116,114,117,99,116,0
 ktcc_L_str_150:
-        db 105,110,118,97,108,105,100,32,116,121,112,101,32,102,111,114,32,39,37,115,39,0
+        db 102,105,101,108,100,32,39,37,115,39,32,104,97,115,32,105,110,99,111,109,112,108,101,116,101,32,116,121,112,101,0
 ktcc_L_str_151:
-        db 110,101,103,97,116,105,118,101,32,119,105,100,116,104,32,105,110,32,98,105,116,45,102,105,101,108,100,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,116,121,112,101,32,102,111,114,32,39,37,115,39,0
 ktcc_L_str_152:
-        db 122,101,114,111,32,119,105,100,116,104,32,102,111,114,32,98,105,116,45,102,105,101,108,100,32,39,37,115,39,0
+        db 110,101,103,97,116,105,118,101,32,119,105,100,116,104,32,105,110,32,98,105,116,45,102,105,101,108,100,32,39,37,115,39,0
 ktcc_L_str_153:
-        db 98,105,116,102,105,101,108,100,115,32,109,117,115,116,32,104,97,118,101,32,115,99,97,108,97,114,32,116,121,112,101,0
+        db 122,101,114,111,32,119,105,100,116,104,32,102,111,114,32,98,105,116,45,102,105,101,108,100,32,39,37,115,39,0
 ktcc_L_str_154:
-        db 119,105,100,116,104,32,111,102,32,39,37,115,39,32,101,120,99,101,101,100,115,32,105,116,115,32,116,121,112,101,0
+        db 98,105,116,102,105,101,108,100,115,32,109,117,115,116,32,104,97,118,101,32,115,99,97,108,97,114,32,116,121,112,101,0
 ktcc_L_str_155:
-        db 97,116,116,114,105,98,117,116,101,32,110,97,109,101,0
+        db 119,105,100,116,104,32,111,102,32,39,37,115,39,32,101,120,99,101,101,100,115,32,105,116,115,32,116,121,112,101,0
 ktcc_L_str_156:
-        db 115,101,99,116,105,111,110,32,110,97,109,101,0
+        db 97,116,116,114,105,98,117,116,101,32,110,97,109,101,0
 ktcc_L_str_157:
-        db 97,108,105,97,115,40,34,116,97,114,103,101,116,34,41,0
+        db 115,101,99,116,105,111,110,32,110,97,109,101,0
 ktcc_L_str_158:
-        db 118,105,115,105,98,105,108,105,116,121,40,34,100,101,102,97,117,108,116,124,104,105,100,100,101,110,124,105,110,116,101,114,110,97,108,124,112,114,111,116,101,99,116,101,100,34,41,0
+        db 97,108,105,97,115,40,34,116,97,114,103,101,116,34,41,0
 ktcc_L_str_159:
-        db 100,101,102,97,117,108,116,0
+        db 118,105,115,105,98,105,108,105,116,121,40,34,100,101,102,97,117,108,116,124,104,105,100,100,101,110,124,105,110,116,101,114,110,97,108,124,112,114,111,116,101,99,116,101,100,34,41,0
 ktcc_L_str_160:
-        db 104,105,100,100,101,110,0
+        db 100,101,102,97,117,108,116,0
 ktcc_L_str_161:
-        db 105,110,116,101,114,110,97,108,0
+        db 104,105,100,100,101,110,0
 ktcc_L_str_162:
-        db 112,114,111,116,101,99,116,101,100,0
+        db 105,110,116,101,114,110,97,108,0
 ktcc_L_str_163:
-        db 97,108,105,103,110,109,101,110,116,32,109,117,115,116,32,98,101,32,97,32,112,111,115,105,116,105,118,101,32,112,111,119,101,114,32,111,102,32,116,119,111,0
+        db 112,114,111,116,101,99,116,101,100,0
 ktcc_L_str_164:
-        db 95,95,109,111,100,101,95,95,40,37,115,41,32,110,111,116,32,115,117,112,112,111,114,116,101,100,10,0
+        db 97,108,105,103,110,109,101,110,116,32,109,117,115,116,32,98,101,32,97,32,112,111,115,105,116,105,118,101,32,112,111,119,101,114,32,111,102,32,116,119,111,0
 ktcc_L_str_165:
-        db 39,37,115,39,32,97,116,116,114,105,98,117,116,101,32,105,103,110,111,114,101,100,0
+        db 95,95,109,111,100,101,95,95,40,37,115,41,32,110,111,116,32,115,117,112,112,111,114,116,101,100,10,0
 ktcc_L_str_166:
-        db 112,97,114,97,109,101,116,101,114,32,100,101,99,108,97,114,101,100,32,97,115,32,118,111,105,100,0
+        db 39,37,115,39,32,97,116,116,114,105,98,117,116,101,32,105,103,110,111,114,101,100,0
 ktcc_L_str_167:
-        db 105,110,118,97,108,105,100,32,97,114,114,97,121,32,115,105,122,101,0
+        db 112,97,114,97,109,101,116,101,114,32,100,101,99,108,97,114,101,100,32,97,115,32,118,111,105,100,0
 ktcc_L_str_168:
-        db 115,105,122,101,32,111,102,32,118,97,114,105,97,98,108,101,32,108,101,110,103,116,104,32,97,114,114,97,121,32,115,104,111,117,108,100,32,98,101,32,97,110,32,105,110,116,101,103,101,114,0
+        db 105,110,118,97,108,105,100,32,97,114,114,97,121,32,115,105,122,101,0
 ktcc_L_str_169:
-        db 100,101,99,108,97,114,97,116,105,111,110,32,111,102,32,97,110,32,97,114,114,97,121,32,111,102,32,102,117,110,99,116,105,111,110,115,0
+        db 115,105,122,101,32,111,102,32,118,97,114,105,97,98,108,101,32,108,101,110,103,116,104,32,97,114,114,97,121,32,115,104,111,117,108,100,32,98,101,32,97,110,32,105,110,116,101,103,101,114,0
 ktcc_L_str_170:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,101,120,112,114,101,115,115,105,111,110,32,116,121,112,101,0
+        db 100,101,99,108,97,114,97,116,105,111,110,32,111,102,32,97,110,32,97,114,114,97,121,32,111,102,32,102,117,110,99,116,105,111,110,115,0
 ktcc_L_str_171:
-        db 99,97,110,110,111,116,32,98,114,101,97,107,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,101,120,112,114,101,115,115,105,111,110,32,116,121,112,101,0
 ktcc_L_str_172:
-        db 99,97,110,110,111,116,32,99,111,110,116,105,110,117,101,0
+        db 99,97,110,110,111,116,32,98,114,101,97,107,0
 ktcc_L_str_173:
-        db 115,119,105,116,99,104,0
+        db 99,97,110,110,111,116,32,99,111,110,116,105,110,117,101,0
 ktcc_L_str_174:
-        db 101,109,112,116,121,32,99,97,115,101,32,114,97,110,103,101,0
+        db 115,119,105,116,99,104,0
 ktcc_L_str_175:
-        db 116,111,111,32,109,97,110,121,32,39,100,101,102,97,117,108,116,39,0
+        db 101,109,112,116,121,32,99,97,115,101,32,114,97,110,103,101,0
 ktcc_L_str_176:
-        db 112,111,105,110,116,101,114,0
+        db 116,111,111,32,109,97,110,121,32,39,100,101,102,97,117,108,116,39,0
 ktcc_L_str_177:
-        db 100,117,112,108,105,99,97,116,101,32,108,97,98,101,108,32,39,37,115,39,0
+        db 112,111,105,110,116,101,114,0
 ktcc_L_str_178:
-        db 100,101,112,114,101,99,97,116,101,100,32,117,115,101,32,111,102,32,108,97,98,101,108,32,97,116,32,101,110,100,32,111,102,32,99,111,109,112,111,117,110,100,32,115,116,97,116,101,109,101,110,116,0
+        db 100,117,112,108,105,99,97,116,101,32,108,97,98,101,108,32,39,37,115,39,0
 ktcc_L_str_179:
-        db 46,107,54,52,46,108,105,110,101,46,37,115,58,37,100,0
+        db 100,101,112,114,101,99,97,116,101,100,32,117,115,101,32,111,102,32,108,97,98,101,108,32,97,116,32,101,110,100,32,111,102,32,99,111,109,112,111,117,110,100,32,115,116,97,116,101,109,101,110,116,0
 ktcc_L_str_180:
-        db 95,36,46,58,0
+        db 46,107,54,52,46,108,105,110,101,46,37,115,58,37,100,0
 ktcc_L_str_181:
-        db 108,97,98,101,108,32,39,37,115,39,32,100,101,99,108,97,114,101,100,32,98,117,116,32,110,111,116,32,117,115,101,100,0
+        db 95,36,46,58,0
 ktcc_L_str_182:
-        db 108,97,98,101,108,32,39,37,115,39,32,117,115,101,100,32,98,117,116,32,110,111,116,32,100,101,102,105,110,101,100,0
+        db 108,97,98,101,108,32,39,37,115,39,32,100,101,99,108,97,114,101,100,32,98,117,116,32,110,111,116,32,117,115,101,100,0
 ktcc_L_str_183:
-        db 117,110,110,97,109,101,100,32,115,116,114,117,99,116,47,117,110,105,111,110,32,116,104,97,116,32,100,101,102,105,110,101,115,32,110,111,32,105,110,115,116,97,110,99,101,115,0
+        db 108,97,98,101,108,32,39,37,115,39,32,117,115,101,100,32,98,117,116,32,110,111,116,32,100,101,102,105,110,101,100,0
 ktcc_L_str_184:
-        db 102,117,110,99,116,105,111,110,32,119,105,116,104,111,117,116,32,102,105,108,101,32,115,99,111,112,101,32,99,97,110,110,111,116,32,98,101,32,115,116,97,116,105,99,0
+        db 117,110,110,97,109,101,100,32,115,116,114,117,99,116,47,117,110,105,111,110,32,116,104,97,116,32,100,101,102,105,110,101,115,32,110,111,32,105,110,115,116,97,110,99,101,115,0
 ktcc_L_str_185:
-        db 59,0
+        db 102,117,110,99,116,105,111,110,32,119,105,116,104,111,117,116,32,102,105,108,101,32,115,99,111,112,101,32,99,97,110,110,111,116,32,98,101,32,115,116,97,116,105,99,0
 ktcc_L_str_186:
-        db 99,97,110,110,111,116,32,117,115,101,32,108,111,99,97,108,32,102,117,110,99,116,105,111,110,115,0
+        db 59,0
 ktcc_L_str_187:
-        db 102,117,110,99,116,105,111,110,32,100,101,102,105,110,105,116,105,111,110,0
+        db 99,97,110,110,111,116,32,117,115,101,32,108,111,99,97,108,32,102,117,110,99,116,105,111,110,115,0
 ktcc_L_str_188:
-        db 114,101,100,101,102,105,110,105,116,105,111,110,32,111,102,32,39,37,115,39,0
+        db 102,117,110,99,116,105,111,110,32,100,101,102,105,110,105,116,105,111,110,0
 ktcc_L_str_189:
-        db 117,110,101,120,112,101,99,116,101,100,32,101,110,100,32,111,102,32,102,105,108,101,0
+        db 114,101,100,101,102,105,110,105,116,105,111,110,32,111,102,32,39,37,115,39,0
 ktcc_L_str_190:
-        db 86,97,114,105,97,98,108,101,32,108,101,110,103,116,104,32,97,114,114,97,121,32,99,97,110,110,111,116,32,98,101,32,105,110,105,116,105,97,108,105,122,101,100,0
+        db 117,110,101,120,112,101,99,116,101,100,32,101,110,100,32,111,102,32,102,105,108,101,0
 ktcc_L_str_191:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,102,111,114,119,97,114,100,32,95,95,97,108,105,97,115,95,95,32,97,116,116,114,105,98,117,116,101,0
+        db 86,97,114,105,97,98,108,101,32,108,101,110,103,116,104,32,97,114,114,97,121,32,99,97,110,110,111,116,32,98,101,32,105,110,105,116,105,97,108,105,122,101,100,0
 ktcc_L_str_192:
-        db 39,59,39,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,102,111,114,119,97,114,100,32,95,95,97,108,105,97,115,95,95,32,97,116,116,114,105,98,117,116,101,0
 ktcc_L_str_193:
-        db 115,116,114,105,110,103,32,99,111,110,115,116,97,110,116,0
+        db 39,59,39,0
 ktcc_L_str_194:
-        db 58,97,115,109,58,0
+        db 115,116,114,105,110,103,32,99,111,110,115,116,97,110,116,0
 ktcc_L_str_195:
-        db 39,58,39,0
+        db 58,97,115,109,58,0
 ktcc_L_str_196:
-        db 101,110,100,32,111,102,32,108,105,110,101,0
+        db 39,58,39,0
 ktcc_L_str_197:
-        db 105,110,118,97,108,105,100,32,112,50,97,108,105,103,110,44,32,109,117,115,116,32,98,101,32,98,101,116,119,101,101,110,32,48,32,97,110,100,32,51,48,0
+        db 101,110,100,32,111,102,32,108,105,110,101,0
 ktcc_L_str_198:
-        db 54,52,32,98,105,116,32,99,111,110,115,116,97,110,116,0
+        db 105,110,118,97,108,105,100,32,112,50,97,108,105,103,110,44,32,109,117,115,116,32,98,101,32,98,101,116,119,101,101,110,32,48,32,97,110,100,32,51,48,0
 ktcc_L_str_199:
-        db 99,111,110,115,116,97,110,116,0
+        db 54,52,32,98,105,116,32,99,111,110,115,116,97,110,116,0
 ktcc_L_str_200:
-        db 114,101,112,101,97,116,32,60,32,48,59,32,46,102,105,108,108,32,105,103,110,111,114,101,100,0
+        db 99,111,110,115,116,97,110,116,0
 ktcc_L_str_201:
-        db 115,105,122,101,32,60,32,48,59,32,46,102,105,108,108,32,105,103,110,111,114,101,100,0
+        db 114,101,112,101,97,116,32,60,32,48,59,32,46,102,105,108,108,32,105,103,110,111,114,101,100,0
 ktcc_L_str_202:
-        db 119,101,32,97,116,32,101,110,100,32,111,102,32,102,105,108,101,44,32,46,101,110,100,114,32,110,111,116,32,102,111,117,110,100,0
+        db 115,105,122,101,32,60,32,48,59,32,46,102,105,108,108,32,105,103,110,111,114,101,100,0
 ktcc_L_str_203:
-        db 97,116,116,101,109,112,116,32,116,111,32,46,111,114,103,32,98,97,99,107,119,97,114,100,115,0
+        db 119,101,32,97,116,32,101,110,100,32,111,102,32,102,105,108,101,44,32,46,101,110,100,114,32,110,111,116,32,102,111,117,110,100,0
 ktcc_L_str_204:
-        db 37,115,37,100,0
+        db 97,116,116,101,109,112,116,32,116,111,32,46,111,114,103,32,98,97,99,107,119,97,114,100,115,0
 ktcc_L_str_205:
-        db 105,103,110,111,114,105,110,103,32,46,102,105,108,101,32,37,115,0
+        db 37,115,37,100,0
 ktcc_L_str_206:
-        db 105,103,110,111,114,105,110,103,32,46,105,100,101,110,116,32,37,115,0
+        db 105,103,110,111,114,105,110,103,32,46,102,105,108,101,32,37,115,0
 ktcc_L_str_207:
-        db 108,97,98,101,108,32,110,111,116,32,102,111,117,110,100,58,32,37,115,0
+        db 105,103,110,111,114,105,110,103,32,46,105,100,101,110,116,32,37,115,0
 ktcc_L_str_208:
-        db 105,103,110,111,114,105,110,103,32,46,115,105,122,101,32,37,115,44,42,0
+        db 108,97,98,101,108,32,110,111,116,32,102,111,117,110,100,58,32,37,115,0
 ktcc_L_str_209:
-        db 102,117,110,99,116,105,111,110,0
+        db 105,103,110,111,114,105,110,103,32,46,115,105,122,101,32,37,115,44,42,0
 ktcc_L_str_210:
-        db 83,84,84,95,70,85,78,67,0
+        db 102,117,110,99,116,105,111,110,0
 ktcc_L_str_211:
-        db 99,104,97,110,103,101,32,116,121,112,101,32,111,102,32,39,37,115,39,32,102,114,111,109,32,48,120,37,120,32,116,111,32,39,37,115,39,32,105,103,110,111,114,101,100,0
+        db 83,84,84,95,70,85,78,67,0
 ktcc_L_str_212:
-        db 110,111,32,112,114,101,118,105,111,117,115,32,115,101,99,116,105,111,110,32,114,101,102,101,114,101,110,99,101,100,0
+        db 99,104,97,110,103,101,32,116,121,112,101,32,111,102,32,39,37,115,39,32,102,114,111,109,32,48,120,37,120,32,116,111,32,39,37,115,39,32,105,103,110,111,114,101,100,0
 ktcc_L_str_213:
-        db 117,110,107,110,111,119,110,32,97,115,115,101,109,98,108,101,114,32,100,105,114,101,99,116,105,118,101,32,39,46,37,115,39,0
+        db 110,111,32,112,114,101,118,105,111,117,115,32,115,101,99,116,105,111,110,32,114,101,102,101,114,101,110,99,101,100,0
 ktcc_L_str_214:
-        db 105,110,118,97,108,105,100,32,111,112,101,114,97,116,105,111,110,32,119,105,116,104,32,108,97,98,101,108,0
+        db 117,110,107,110,111,119,110,32,97,115,115,101,109,98,108,101,114,32,100,105,114,101,99,116,105,118,101,32,39,46,37,115,39,0
 ktcc_L_str_215:
-        db 100,105,118,105,115,105,111,110,32,98,121,32,122,101,114,111,0
+        db 105,110,118,97,108,105,100,32,111,112,101,114,97,116,105,111,110,32,119,105,116,104,32,108,97,98,101,108,0
 ktcc_L_str_216:
-        db 108,111,99,97,108,32,108,97,98,101,108,32,39,37,100,39,32,110,111,116,32,102,111,117,110,100,32,98,97,99,107,119,97,114,100,0
+        db 100,105,118,105,115,105,111,110,32,98,121,32,122,101,114,111,0
 ktcc_L_str_217:
-        db 105,110,118,97,108,105,100,32,110,117,109,98,101,114,32,115,121,110,116,97,120,0
+        db 108,111,99,97,108,32,108,97,98,101,108,32,39,37,100,39,32,110,111,116,32,102,111,117,110,100,32,98,97,99,107,119,97,114,100,0
 ktcc_L_str_218:
-        db 98,97,100,32,101,120,112,114,101,115,115,105,111,110,32,115,121,110,116,97,120,32,91,37,115,93,0
+        db 105,110,118,97,108,105,100,32,110,117,109,98,101,114,32,115,121,110,116,97,120,0
 ktcc_L_str_219:
-        db 76,46,46,37,117,0
+        db 98,97,100,32,101,120,112,114,101,115,115,105,111,110,32,115,121,110,116,97,120,32,91,37,115,93,0
 ktcc_L_str_220:
-        db 97,115,115,101,109,98,108,101,114,32,108,97,98,101,108,32,39,37,115,39,32,97,108,114,101,97,100,121,32,100,101,102,105,110,101,100,0
+        db 76,46,46,37,117,0
 ktcc_L_str_221:
-        db 105,110,99,111,114,114,101,99,116,32,110,117,109,98,101,114,32,111,102,32,111,112,101,114,97,110,100,115,0
+        db 97,115,115,101,109,98,108,101,114,32,108,97,98,101,108,32,39,37,115,39,32,97,108,114,101,97,100,121,32,100,101,102,105,110,101,100,0
 ktcc_L_str_222:
+        db 105,110,99,111,114,114,101,99,116,32,110,117,109,98,101,114,32,111,102,32,111,112,101,114,97,110,100,115,0
+ktcc_L_str_223:
         db 105,110,99,111,114,114,101,99,116,32,112,114,101,102,105,120,0
 segment_prefixes:
         db 38,46,54,62,100,101
-ktcc_L_str_223:
+ktcc_L_str_224:
         db 115,101,103,109,101,110,116,32,112,114,101,102,105,120,32,109,117,115,116,32,98,101,32,102,111,108,108,111,119,101,100,32,98,121,32,109,101,109,111,114,121,32,114,101,102,101,114,101,110,99,101,0
         align 16
 asm_instrs:
@@ -56108,56 +56181,56 @@ op0_codes:
         dw 55753
         dw 57312
         dw 3959
-ktcc_L_str_224:
-        db 98,97,100,32,111,112,101,114,97,110,100,32,119,105,116,104,32,111,112,99,111,100,101,32,39,37,115,39,0
 ktcc_L_str_225:
+        db 98,97,100,32,111,112,101,114,97,110,100,32,119,105,116,104,32,111,112,99,111,100,101,32,39,37,115,39,0
+ktcc_L_str_226:
         db 117,110,107,110,111,119,110,32,111,112,99,111,100,101,32,39,37,115,39,0
 reg_to_size:
         db 0,0,1,0,2,0,0,0,3
-ktcc_L_str_226:
+ktcc_L_str_227:
         db 99,97,110,110,111,116,32,105,110,102,101,114,32,111,112,99,111,100,101,32,115,117,102,102,105,120,0
         align 16
 test_bits:
         db 0,1,2,2,2,3,3,3,4,4,5,5,6,6,7,7,8,9,10,10,11,11,12,12,13,13,14,14,15,15
-ktcc_L_str_227:
-        db 105,110,118,97,108,105,100,32,100,105,115,112,108,97,99,101,109,101,110,116,0
 ktcc_L_str_228:
-        db 99,97,110,110,111,116,32,114,101,108,111,99,97,116,101,0
+        db 105,110,118,97,108,105,100,32,100,105,115,112,108,97,99,101,109,101,110,116,0
 ktcc_L_str_229:
-        db 117,110,107,110,111,119,110,32,114,101,103,105,115,116,101,114,0
+        db 99,97,110,110,111,116,32,114,101,108,111,99,97,116,101,0
 ktcc_L_str_230:
-        db 114,101,103,105,115,116,101,114,0
+        db 117,110,107,110,111,119,110,32,114,101,103,105,115,116,101,114,0
 ktcc_L_str_231:
-        db 49,44,32,50,44,32,52,32,111,114,32,56,32,99,111,110,115,116,97,110,116,0
+        db 114,101,103,105,115,116,101,114,0
 ktcc_L_str_232:
-        db 100,101,99,108,97,114,97,116,105,111,110,32,108,105,115,116,0
+        db 49,44,32,50,44,32,52,32,111,114,32,56,32,99,111,110,115,116,97,110,116,0
 ktcc_L_str_233:
-        db 100,101,99,108,97,114,97,116,105,111,110,32,102,111,114,32,112,97,114,97,109,101,116,101,114,32,39,37,115,39,32,98,117,116,32,110,111,32,115,117,99,104,32,112,97,114,97,109,101,116,101,114,0
+        db 100,101,99,108,97,114,97,116,105,111,110,32,108,105,115,116,0
 ktcc_L_str_234:
-        db 115,116,111,114,97,103,101,32,99,108,97,115,115,32,115,112,101,99,105,102,105,101,100,32,102,111,114,32,39,37,115,39,0
+        db 100,101,99,108,97,114,97,116,105,111,110,32,102,111,114,32,112,97,114,97,109,101,116,101,114,32,39,37,115,39,32,98,117,116,32,110,111,32,115,117,99,104,32,112,97,114,97,109,101,116,101,114,0
 ktcc_L_str_235:
-        db 109,97,105,110,0
+        db 115,116,111,114,97,103,101,32,99,108,97,115,115,32,115,112,101,99,105,102,105,101,100,32,102,111,114,32,39,37,115,39,0
 ktcc_L_str_236:
+        db 109,97,105,110,0
+ktcc_L_str_237:
         db 37,115,58,37,99,49,0
 arg_regs:
         db 7,6,2,1,8,9
-ktcc_L_str_237:
-        db 105,110,116,101,114,110,97,108,32,99,111,109,112,105,108,101,114,32,101,114,114,111,114,58,32,118,115,116,97,99,107,32,108,101,97,107,32,40,37,100,41,0
 ktcc_L_str_238:
-        db 39,37,115,39,32,100,101,102,105,110,101,100,32,116,119,105,99,101,46,46,46,32,109,97,121,32,98,101,32,45,102,99,111,109,109,111,110,32,105,115,32,110,101,101,100,101,100,63,0
+        db 105,110,116,101,114,110,97,108,32,99,111,109,112,105,108,101,114,32,101,114,114,111,114,58,32,118,115,116,97,99,107,32,108,101,97,107,32,40,37,100,41,0
 ktcc_L_str_239:
-        db 73,110,32,102,105,108,101,32,105,110,99,108,117,100,101,100,32,102,114,111,109,32,37,115,58,37,100,58,10,0
+        db 39,37,115,39,32,100,101,102,105,110,101,100,32,116,119,105,99,101,46,46,46,32,109,97,121,32,98,101,32,45,102,99,111,109,109,111,110,32,105,115,32,110,101,101,100,101,100,63,0
 ktcc_L_str_240:
-        db 37,115,58,37,100,58,32,0
+        db 73,110,32,102,105,108,101,32,105,110,99,108,117,100,101,100,32,102,114,111,109,32,37,115,58,37,100,58,10,0
 ktcc_L_str_241:
-        db 37,115,58,32,0
+        db 37,115,58,37,100,58,32,0
 ktcc_L_str_242:
-        db 116,99,99,58,32,0
+        db 37,115,58,32,0
 ktcc_L_str_243:
-        db 119,97,114,110,105,110,103,58,32,0
+        db 116,99,99,58,32,0
 ktcc_L_str_244:
-        db 101,114,114,111,114,58,32,0
+        db 119,97,114,110,105,110,103,58,32,0
 ktcc_L_str_245:
+        db 101,114,114,111,114,58,32,0
+ktcc_L_str_246:
         db 37,115,10,0
         align 16
 reg_classes:
@@ -56186,157 +56259,157 @@ reg_classes:
         dd 262144
         dd 524288
         dd 128
-ktcc_L_str_246:
-        db 116,111,111,32,109,97,110,121,32,97,115,109,32,111,112,101,114,97,110,100,115,0
 ktcc_L_str_247:
-        db 109,101,109,111,114,121,0
+        db 116,111,111,32,109,97,110,121,32,97,115,109,32,111,112,101,114,97,110,100,115,0
 ktcc_L_str_248:
-        db 99,99,0
+        db 109,101,109,111,114,121,0
 ktcc_L_str_249:
-        db 105,110,118,97,108,105,100,32,99,108,111,98,98,101,114,32,114,101,103,105,115,116,101,114,32,39,37,115,39,0
+        db 99,99,0
 ktcc_L_str_250:
-        db 105,110,118,97,108,105,100,32,114,101,102,101,114,101,110,99,101,32,105,110,32,99,111,110,115,116,114,97,105,110,116,32,37,100,32,40,39,37,115,39,41,0
+        db 105,110,118,97,108,105,100,32,99,108,111,98,98,101,114,32,114,101,103,105,115,116,101,114,32,39,37,115,39,0
 ktcc_L_str_251:
-        db 99,97,110,110,111,116,32,114,101,102,101,114,101,110,99,101,32,116,119,105,99,101,32,116,104,101,32,115,97,109,101,32,111,112,101,114,97,110,100,0
+        db 105,110,118,97,108,105,100,32,114,101,102,101,114,101,110,99,101,32,105,110,32,99,111,110,115,116,114,97,105,110,116,32,37,100,32,40,39,37,115,39,41,0
 ktcc_L_str_252:
-        db 39,37,99,39,32,109,111,100,105,102,105,101,114,32,99,97,110,32,111,110,108,121,32,98,101,32,97,112,112,108,105,101,100,32,116,111,32,111,117,116,112,117,116,115,0
+        db 99,97,110,110,111,116,32,114,101,102,101,114,101,110,99,101,32,116,119,105,99,101,32,116,104,101,32,115,97,109,101,32,111,112,101,114,97,110,100,0
 ktcc_L_str_253:
-        db 97,115,109,32,99,111,110,115,116,114,97,105,110,116,32,37,100,32,40,39,37,115,39,41,32,99,111,117,108,100,32,110,111,116,32,98,101,32,115,97,116,105,115,102,105,101,100,0
+        db 39,37,99,39,32,109,111,100,105,102,105,101,114,32,99,97,110,32,111,110,108,121,32,98,101,32,97,112,112,108,105,101,100,32,116,111,32,111,117,116,112,117,116,115,0
 ktcc_L_str_254:
-        db 99,111,117,108,100,32,110,111,116,32,102,105,110,100,32,102,114,101,101,32,111,117,116,112,117,116,32,114,101,103,105,115,116,101,114,32,102,111,114,32,114,101,108,111,97,100,105,110,103,0
+        db 97,115,109,32,99,111,110,115,116,114,97,105,110,116,32,37,100,32,40,39,37,115,39,41,32,99,111,117,108,100,32,110,111,116,32,98,101,32,115,97,116,105,115,102,105,101,100,0
 ktcc_L_str_255:
-        db 117,110,107,110,111,119,110,32,99,111,110,115,116,114,97,105,110,116,32,39,37,99,39,0
+        db 99,111,117,108,100,32,110,111,116,32,102,105,110,100,32,102,114,101,101,32,111,117,116,112,117,116,32,114,101,103,105,115,116,101,114,32,102,111,114,32,114,101,108,111,97,100,105,110,103,0
 ktcc_L_str_256:
-        db 105,110,118,97,108,105,100,32,111,112,101,114,97,110,100,32,114,101,102,101,114,101,110,99,101,32,97,102,116,101,114,32,37,37,0
+        db 117,110,107,110,111,119,110,32,99,111,110,115,116,114,97,105,110,116,32,39,37,99,39,0
 ktcc_L_str_257:
-        db 37,100,40,37,37,101,98,112,41,0
+        db 105,110,118,97,108,105,100,32,111,112,101,114,97,110,100,32,114,101,102,101,114,101,110,99,101,32,97,102,116,101,114,32,37,37,0
 ktcc_L_str_258:
-        db 105,110,116,101,114,110,97,108,32,99,111,109,112,105,108,101,114,32,101,114,114,111,114,0
+        db 37,100,40,37,37,101,98,112,41,0
 ktcc_L_str_259:
-        db 40,37,37,37,115,41,0
+        db 105,110,116,101,114,110,97,108,32,99,111,109,112,105,108,101,114,32,101,114,114,111,114,0
 ktcc_L_str_260:
-        db 99,97,110,110,111,116,32,117,115,101,32,98,121,116,101,32,114,101,103,105,115,116,101,114,0
+        db 40,37,37,37,115,41,0
 ktcc_L_str_261:
+        db 99,97,110,110,111,116,32,117,115,101,32,98,121,116,101,32,114,101,103,105,115,116,101,114,0
+ktcc_L_str_262:
         db 37,37,37,115,0
 asm_gen_code.reg_saved:
         db 3,6,7
-ktcc_L_str_262:
-        db 108,118,97,108,117,101,0
 ktcc_L_str_263:
-        db 116,121,112,101,0
+        db 108,118,97,108,117,101,0
 ktcc_L_str_264:
-        db 116,111,111,32,109,97,110,121,32,97,114,103,117,109,101,110,116,115,32,116,111,32,102,117,110,99,116,105,111,110,0
+        db 116,121,112,101,0
 ktcc_L_str_265:
-        db 109,101,109,111,114,121,32,102,117,108,108,32,40,118,115,116,97,99,107,41,0
+        db 116,111,111,32,109,97,110,121,32,97,114,103,117,109,101,110,116,115,32,116,111,32,102,117,110,99,116,105,111,110,0
 ktcc_L_str_266:
-        db 99,97,110,110,111,116,32,117,115,101,32,112,111,105,110,116,101,114,115,32,104,101,114,101,0
+        db 109,101,109,111,114,121,32,102,117,108,108,32,40,118,115,116,97,99,107,41,0
 ktcc_L_str_267:
-        db 117,110,107,110,111,119,110,32,97,114,114,97,121,32,101,108,101,109,101,110,116,32,115,105,122,101,0
+        db 99,97,110,110,111,116,32,117,115,101,32,112,111,105,110,116,101,114,115,32,104,101,114,101,0
 ktcc_L_str_268:
-        db 105,110,118,97,108,105,100,32,111,112,101,114,97,110,100,115,32,102,111,114,32,98,105,110,97,114,121,32,111,112,101,114,97,116,105,111,110,0
+        db 117,110,107,110,111,119,110,32,97,114,114,97,121,32,101,108,101,109,101,110,116,32,115,105,122,101,0
 ktcc_L_str_269:
-        db 99,111,109,112,97,114,105,115,111,110,32,111,102,32,115,116,114,117,99,116,0
+        db 105,110,118,97,108,105,100,32,111,112,101,114,97,110,100,115,32,102,111,114,32,98,105,110,97,114,121,32,111,112,101,114,97,116,105,111,110,0
 ktcc_L_str_270:
-        db 99,111,109,112,97,114,105,115,111,110,32,98,101,116,119,101,101,110,32,112,111,105,110,116,101,114,32,97,110,100,32,105,110,116,101,103,101,114,0
+        db 99,111,109,112,97,114,105,115,111,110,32,111,102,32,115,116,114,117,99,116,0
 ktcc_L_str_271:
-        db 105,110,118,97,108,105,100,32,111,112,101,114,97,110,100,115,32,116,111,32,98,105,110,97,114,121,32,37,115,0
+        db 99,111,109,112,97,114,105,115,111,110,32,98,101,116,119,101,101,110,32,112,111,105,110,116,101,114,32,97,110,100,32,105,110,116,101,103,101,114,0
 ktcc_L_str_272:
-        db 99,111,109,112,97,114,105,115,111,110,32,111,102,32,100,105,115,116,105,110,99,116,32,112,111,105,110,116,101,114,32,116,121,112,101,115,32,108,97,99,107,115,32,97,32,99,97,115,116,0
+        db 105,110,118,97,108,105,100,32,111,112,101,114,97,110,100,115,32,116,111,32,98,105,110,97,114,121,32,37,115,0
 ktcc_L_str_273:
-        db 100,105,118,105,115,105,111,110,32,98,121,32,122,101,114,111,32,105,110,32,99,111,110,115,116,97,110,116,0
+        db 99,111,109,112,97,114,105,115,111,110,32,111,102,32,100,105,115,116,105,110,99,116,32,112,111,105,110,116,101,114,32,116,121,112,101,115,32,108,97,99,107,115,32,97,32,99,97,115,116,0
 ktcc_L_str_274:
-        db 110,111,110,112,111,114,116,97,98,108,101,32,99,111,110,118,101,114,115,105,111,110,32,102,114,111,109,32,112,111,105,110,116,101,114,32,116,111,32,99,104,97,114,47,115,104,111,114,116,0
+        db 100,105,118,105,115,105,111,110,32,98,121,32,122,101,114,111,32,105,110,32,99,111,110,115,116,97,110,116,0
 ktcc_L_str_275:
-        db 39,37,99,39,32,101,120,112,101,99,116,101,100,32,40,103,111,116,32,34,37,115,34,41,0
+        db 110,111,110,112,111,114,116,97,98,108,101,32,99,111,110,118,101,114,115,105,111,110,32,102,114,111,109,32,112,111,105,110,116,101,114,32,116,111,32,99,104,97,114,47,115,104,111,114,116,0
 ktcc_L_str_276:
-        db 35,101,110,100,105,102,0
+        db 39,37,99,39,32,101,120,112,101,99,116,101,100,32,40,103,111,116,32,34,37,115,34,41,0
 ktcc_L_str_277:
-        db 117,110,98,97,108,97,110,99,101,100,32,35,112,114,97,103,109,97,32,112,111,112,95,109,97,99,114,111,0
+        db 35,101,110,100,105,102,0
 ktcc_L_str_278:
-        db 35,79,78,67,69,35,0
+        db 117,110,98,97,108,97,110,99,101,100,32,35,112,114,97,103,109,97,32,112,111,112,95,109,97,99,114,111,0
 ktcc_L_str_279:
-        db 111,117,116,32,111,102,32,112,97,99,107,32,115,116,97,99,107,0
+        db 35,79,78,67,69,35,0
 ktcc_L_str_280:
-        db 35,112,114,97,103,109,97,32,37,115,32,105,115,32,105,103,110,111,114,101,100,0
+        db 111,117,116,32,111,102,32,112,97,99,107,32,115,116,97,99,107,0
 ktcc_L_str_281:
-        db 109,97,108,102,111,114,109,101,100,32,35,112,114,97,103,109,97,32,100,105,114,101,99,116,105,118,101,0
+        db 35,112,114,97,103,109,97,32,37,115,32,105,115,32,105,103,110,111,114,101,100,0
 ktcc_L_str_282:
-        db 47,47,0
+        db 109,97,108,102,111,114,109,101,100,32,35,112,114,97,103,109,97,32,100,105,114,101,99,116,105,118,101,0
 ktcc_L_str_283:
-        db 47,42,0
+        db 47,47,0
 ktcc_L_str_284:
-        db 117,110,101,120,112,101,99,116,101,100,32,101,110,100,32,111,102,32,102,105,108,101,32,105,110,32,99,111,109,109,101,110,116,0
+        db 47,42,0
 ktcc_L_str_285:
-        db 109,101,109,111,114,121,32,102,117,108,108,32,40,115,121,109,98,111,108,115,41,0
+        db 117,110,101,120,112,101,99,116,101,100,32,101,110,100,32,111,102,32,102,105,108,101,32,105,110,32,99,111,109,109,101,110,116,0
 ktcc_L_str_286:
-        db 109,105,115,115,105,110,103,32,116,101,114,109,105,110,97,116,105,110,103,32,37,99,32,99,104,97,114,97,99,116,101,114,0
+        db 109,101,109,111,114,121,32,102,117,108,108,32,40,115,121,109,98,111,108,115,41,0
 ktcc_L_str_287:
-        db 39,10,39,32,97,102,116,101,114,32,39,13,39,0
+        db 109,105,115,115,105,110,103,32,116,101,114,109,105,110,97,116,105,110,103,32,37,99,32,99,104,97,114,97,99,116,101,114,0
 ktcc_L_str_288:
-        db 109,101,109,111,114,121,32,102,117,108,108,32,40,109,97,108,108,111,99,41,0
+        db 39,10,39,32,97,102,116,101,114,32,39,13,39,0
 ktcc_L_str_289:
-        db 99,97,110,110,111,116,32,114,101,97,100,32,119,111,114,107,105,110,103,32,100,105,114,101,99,116,111,114,121,0
+        db 109,101,109,111,114,121,32,102,117,108,108,32,40,109,97,108,108,111,99,41,0
 ktcc_L_str_290:
-        db 112,97,116,104,32,116,111,111,32,108,111,110,103,0
+        db 99,97,110,110,111,116,32,114,101,97,100,32,119,111,114,107,105,110,103,32,100,105,114,101,99,116,111,114,121,0
 ktcc_L_str_291:
-        db 46,0
+        db 112,97,116,104,32,116,111,111,32,108,111,110,103,0
 ktcc_L_str_292:
-        db 95,95,84,73,78,89,67,95,95,0
+        db 46,0
 ktcc_L_str_293:
-        db 95,95,83,84,68,67,95,95,0
+        db 95,95,84,73,78,89,67,95,95,0
 ktcc_L_str_294:
-        db 95,95,83,84,68,67,95,86,69,82,83,73,79,78,95,95,0
+        db 95,95,83,84,68,67,95,95,0
 ktcc_L_str_295:
-        db 49,57,57,57,48,49,76,0
+        db 95,95,83,84,68,67,95,86,69,82,83,73,79,78,95,95,0
 ktcc_L_str_296:
-        db 95,95,83,84,68,67,95,72,79,83,84,69,68,95,95,0
+        db 49,57,57,57,48,49,76,0
 ktcc_L_str_297:
-        db 95,95,120,56,54,95,54,52,95,95,0
+        db 95,95,83,84,68,67,95,72,79,83,84,69,68,95,95,0
 ktcc_L_str_298:
-        db 95,95,117,110,105,120,95,95,0
+        db 95,95,120,56,54,95,54,52,95,95,0
 ktcc_L_str_299:
-        db 95,95,117,110,105,120,0
+        db 95,95,117,110,105,120,95,95,0
 ktcc_L_str_300:
-        db 117,110,105,120,0
+        db 95,95,117,110,105,120,0
 ktcc_L_str_301:
-        db 95,95,83,73,90,69,95,84,89,80,69,95,95,0
+        db 117,110,105,120,0
 ktcc_L_str_302:
-        db 117,110,115,105,103,110,101,100,32,108,111,110,103,0
+        db 95,95,83,73,90,69,95,84,89,80,69,95,95,0
 ktcc_L_str_303:
-        db 95,95,80,84,82,68,73,70,70,95,84,89,80,69,95,95,0
+        db 117,110,115,105,103,110,101,100,32,108,111,110,103,0
 ktcc_L_str_304:
-        db 95,95,87,67,72,65,82,95,84,89,80,69,95,95,0
+        db 95,95,80,84,82,68,73,70,70,95,84,89,80,69,95,95,0
 ktcc_L_str_305:
-        db 95,95,87,73,78,84,95,84,89,80,69,95,95,0
+        db 95,95,87,67,72,65,82,95,84,89,80,69,95,95,0
 ktcc_L_str_306:
-        db 117,110,115,105,103,110,101,100,32,105,110,116,0
+        db 95,95,87,73,78,84,95,84,89,80,69,95,95,0
 ktcc_L_str_307:
-        db 95,95,82,69,68,73,82,69,67,84,40,110,97,109,101,44,32,112,114,111,116,111,44,32,97,108,105,97,115,41,0
+        db 117,110,115,105,103,110,101,100,32,105,110,116,0
 ktcc_L_str_308:
-        db 110,97,109,101,32,112,114,111,116,111,32,95,95,97,115,109,95,95,32,40,35,97,108,105,97,115,41,0
+        db 95,95,82,69,68,73,82,69,67,84,40,110,97,109,101,44,32,112,114,111,116,111,44,32,97,108,105,97,115,41,0
 ktcc_L_str_309:
-        db 95,95,82,69,68,73,82,69,67,84,95,78,84,72,40,110,97,109,101,44,32,112,114,111,116,111,44,32,97,108,105,97,115,41,0
+        db 110,97,109,101,32,112,114,111,116,111,32,95,95,97,115,109,95,95,32,40,35,97,108,105,97,115,41,0
 ktcc_L_str_310:
-        db 110,97,109,101,32,112,114,111,116,111,32,95,95,97,115,109,95,95,32,40,35,97,108,105,97,115,41,32,95,95,84,72,82,79,87,0
+        db 95,95,82,69,68,73,82,69,67,84,95,78,84,72,40,110,97,109,101,44,32,112,114,111,116,111,44,32,97,108,105,97,115,41,0
 ktcc_L_str_311:
-        db 47,117,115,114,47,108,105,98,54,52,0
+        db 110,97,109,101,32,112,114,111,116,111,32,95,95,97,115,109,95,95,32,40,35,97,108,105,97,115,41,32,95,95,84,72,82,79,87,0
 ktcc_L_str_312:
-        db 46,116,101,120,116,0
+        db 47,117,115,114,47,108,105,98,54,52,0
 ktcc_L_str_313:
-        db 46,100,97,116,97,0
+        db 46,116,101,120,116,0
 ktcc_L_str_314:
-        db 46,98,115,115,0
+        db 46,100,97,116,97,0
 ktcc_L_str_315:
-        db 46,115,121,109,116,97,98,0
+        db 46,98,115,115,0
 ktcc_L_str_316:
-        db 46,115,116,114,116,97,98,0
+        db 46,115,121,109,116,97,98,0
 ktcc_L_str_317:
-        db 46,104,97,115,104,116,97,98,0
+        db 46,115,116,114,116,97,98,0
 ktcc_L_str_318:
-        db 46,100,121,110,115,121,109,116,97,98,0
+        db 46,104,97,115,104,116,97,98,0
 ktcc_L_str_319:
-        db 46,100,121,110,115,116,114,116,97,98,0
+        db 46,100,121,110,115,121,109,116,97,98,0
 ktcc_L_str_320:
+        db 46,100,121,110,115,116,114,116,97,98,0
+ktcc_L_str_321:
         db 46,100,121,110,104,97,115,104,116,97,98,0
         align 16
 tcc_keywords:
@@ -56430,106 +56503,106 @@ tcc_keywords:
         db 112,115,0,109,111,118,104,112,115,0,97,100,100,112,115,0,99,118,116,112,105,50,112,115,0,99,118,116,112,115,50,112,105,0,99,118,116,116,112,115,50,112,105,0,100,105,118,112,115,0,109,97,120,112,115,0,109,105,110,112,115,0,109,117
         db 108,112,115,0,112,97,118,103,98,0,112,97,118,103,119,0,112,109,97,120,115,119,0,112,109,97,120,117,98,0,112,109,105,110,115,119,0,112,109,105,110,117,98,0,114,99,112,115,115,0,114,115,113,114,116,112,115,0,115,113,114,116,112,115
         db 0,115,117,98,112,115,0,0
-ktcc_L_str_321:
-        db 49,0
 ktcc_L_str_322:
-        db 60,100,101,102,105,110,101,62,0
+        db 49,0
 ktcc_L_str_323:
-        db 117,110,116,101,114,109,105,110,97,116,101,100,32,113,117,111,116,101,0
+        db 60,100,101,102,105,110,101,62,0
 ktcc_L_str_324:
-        db 116,111,111,32,109,97,110,121,32,97,114,103,117,109,101,110,116,115,0
+        db 117,110,116,101,114,109,105,110,97,116,101,100,32,113,117,111,116,101,0
 ktcc_L_str_325:
-        db 45,114,117,110,0
+        db 116,111,111,32,109,97,110,121,32,97,114,103,117,109,101,110,116,115,0
 ktcc_L_str_326:
-        db 111,73,68,85,66,76,108,120,117,101,0
+        db 45,114,117,110,0
 ktcc_L_str_327:
-        db 45,115,111,110,97,109,101,0
+        db 111,73,68,85,66,76,108,120,117,101,0
 ktcc_L_str_328:
-        db 45,45,115,111,110,97,109,101,0
+        db 45,115,111,110,97,109,101,0
 ktcc_L_str_329:
-        db 45,45,101,110,116,114,121,0
+        db 45,45,115,111,110,97,109,101,0
 ktcc_L_str_330:
-        db 45,45,117,110,100,101,102,105,110,101,100,0
+        db 45,45,101,110,116,114,121,0
 ktcc_L_str_331:
-        db 45,45,100,101,102,115,121,109,0
+        db 45,45,117,110,100,101,102,105,110,101,100,0
 ktcc_L_str_332:
-        db 45,45,84,116,101,120,116,0
+        db 45,45,100,101,102,115,121,109,0
 ktcc_L_str_333:
-        db 45,45,115,101,99,116,105,111,110,45,97,108,105,103,110,109,101,110,116,0
+        db 45,45,84,116,101,120,116,0
 ktcc_L_str_334:
-        db 45,105,115,121,115,116,101,109,0
+        db 45,45,115,101,99,116,105,111,110,45,97,108,105,103,110,109,101,110,116,0
 ktcc_L_str_335:
-        db 45,77,70,0
+        db 45,105,115,121,115,116,101,109,0
 ktcc_L_str_336:
-        db 108,105,115,116,32,102,105,108,101,115,32,110,101,115,116,101,100,32,116,111,111,32,100,101,101,112,108,121,0
+        db 45,77,70,0
 ktcc_L_str_337:
-        db 116,111,111,32,109,97,110,121,32,108,105,115,116,32,102,105,108,101,115,0
+        db 108,105,115,116,32,102,105,108,101,115,32,110,101,115,116,101,100,32,116,111,111,32,100,101,101,112,108,121,0
 ktcc_L_str_338:
-        db 114,101,99,117,114,115,105,118,101,32,108,105,115,116,32,102,105,108,101,32,39,37,115,39,0
+        db 116,111,111,32,109,97,110,121,32,108,105,115,116,32,102,105,108,101,115,0
 ktcc_L_str_339:
-        db 99,97,110,110,111,116,32,111,112,101,110,32,108,105,115,116,32,102,105,108,101,32,39,37,115,39,0
+        db 114,101,99,117,114,115,105,118,101,32,108,105,115,116,32,102,105,108,101,32,39,37,115,39,0
 ktcc_L_str_340:
-        db 108,105,115,116,32,102,105,108,101,115,32,116,111,111,32,108,97,114,103,101,0
+        db 99,97,110,110,111,116,32,111,112,101,110,32,108,105,115,116,32,102,105,108,101,32,39,37,115,39,0
 ktcc_L_str_341:
-        db 99,97,110,110,111,116,32,114,101,97,100,32,108,105,115,116,32,102,105,108,101,32,39,37,115,39,0
+        db 108,105,115,116,32,102,105,108,101,115,32,116,111,111,32,108,97,114,103,101,0
 ktcc_L_str_342:
-        db 78,85,76,32,105,110,32,108,105,115,116,32,102,105,108,101,32,39,37,115,39,0
+        db 99,97,110,110,111,116,32,114,101,97,100,32,108,105,115,116,32,102,105,108,101,32,39,37,115,39,0
 ktcc_L_str_343:
-        db 239,187,191,0
+        db 78,85,76,32,105,110,32,108,105,115,116,32,102,105,108,101,32,39,37,115,39,0
 ktcc_L_str_344:
-        db 45,104,0
+        db 239,187,191,0
 ktcc_L_str_345:
-        db 45,45,104,101,108,112,0
+        db 45,104,0
 ktcc_L_str_346:
-        db 45,110,111,115,109,97,114,116,0
+        db 45,45,104,101,108,112,0
 ktcc_L_str_347:
-        db 45,103,0
+        db 45,110,111,115,109,97,114,116,0
 ktcc_L_str_348:
-        db 45,111,0
+        db 45,103,0
 ktcc_L_str_349:
-        db 88,68,80,75,58,32,109,117,108,116,105,112,108,101,32,111,117,116,112,117,116,32,102,105,108,101,115,0
+        db 45,111,0
 ktcc_L_str_350:
-        db 88,68,80,75,58,32,109,105,115,115,105,110,103,32,111,117,116,112,117,116,32,112,97,116,104,0
+        db 88,68,80,75,58,32,109,117,108,116,105,112,108,101,32,111,117,116,112,117,116,32,102,105,108,101,115,0
 ktcc_L_str_351:
-        db 88,68,80,75,58,32,117,110,115,117,112,112,111,114,116,101,100,32,111,112,116,105,111,110,32,39,37,115,39,0
+        db 88,68,80,75,58,32,109,105,115,115,105,110,103,32,111,117,116,112,117,116,32,112,97,116,104,0
 ktcc_L_str_352:
-        db 88,68,80,75,58,32,101,120,112,101,99,116,101,100,32,111,110,101,32,80,97,115,99,97,108,32,115,111,117,114,99,101,0
+        db 88,68,80,75,58,32,117,110,115,117,112,112,111,114,116,101,100,32,111,112,116,105,111,110,32,39,37,115,39,0
 ktcc_L_str_353:
+        db 88,68,80,75,58,32,101,120,112,101,99,116,101,100,32,111,110,101,32,80,97,115,99,97,108,32,115,111,117,114,99,101,0
+ktcc_L_str_354:
         db 88,68,32,80,97,115,99,97,108,32,102,111,114,32,75,111,108,105,98,114,105,79,83,54,52,32,120,56,54,45,54,52,13,10,85,115,97,103,101,58,32,120,100,112,107,32,60,102,105,108,101,46,112,97,115,62,32,91,45,110,111,115,109,97
         db 114,116,93,32,91,45,103,93,32,91,45,111,32,111,117,116,112,117,116,93,13,10,0
-ktcc_L_str_354:
-        db 123,66,125,47,73,78,67,76,85,68,69,0
 ktcc_L_str_355:
-        db 46,107,101,120,0
+        db 123,66,125,47,73,78,67,76,85,68,69,0
 ktcc_L_str_356:
-        db 88,68,80,75,58,32,99,97,110,110,111,116,32,111,112,101,110,32,39,37,115,39,0
+        db 46,107,101,120,0
 ktcc_L_str_357:
-        db 88,68,80,75,58,32,101,109,112,116,121,32,116,114,97,110,115,108,97,116,105,111,110,0
+        db 88,68,80,75,58,32,99,97,110,110,111,116,32,111,112,101,110,32,39,37,115,39,0
 ktcc_L_str_358:
-        db 48,0
+        db 88,68,80,75,58,32,101,109,112,116,121,32,116,114,97,110,115,108,97,116,105,111,110,0
 ktcc_L_str_359:
-        db 95,95,75,79,76,73,66,82,73,79,83,54,52,95,95,0
+        db 48,0
 ktcc_L_str_360:
-        db 47,75,79,76,73,66,82,73,79,83,47,68,69,86,69,76,79,80,47,84,67,67,0
+        db 95,95,75,79,76,73,66,82,73,79,83,54,52,95,95,0
 ktcc_L_str_361:
-        db 100,101,112,101,110,100,101,110,99,121,32,102,105,108,101,32,119,111,117,108,100,32,114,101,112,108,97,99,101,32,116,104,101,32,111,117,116,112,117,116,0
+        db 47,75,79,76,73,66,82,73,79,83,47,68,69,86,69,76,79,80,47,84,67,67,0
 ktcc_L_str_362:
-        db 111,117,116,112,117,116,32,119,111,117,108,100,32,114,101,112,108,97,99,101,32,116,104,101,32,105,110,112,117,116,0
+        db 100,101,112,101,110,100,101,110,99,121,32,102,105,108,101,32,119,111,117,108,100,32,114,101,112,108,97,99,101,32,116,104,101,32,111,117,116,112,117,116,0
 ktcc_L_str_363:
-        db 46,100,98,103,0
+        db 111,117,116,112,117,116,32,119,111,117,108,100,32,114,101,112,108,97,99,101,32,116,104,101,32,105,110,112,117,116,0
 ktcc_L_str_364:
-        db 100,101,98,117,103,32,102,105,108,101,32,119,111,117,108,100,32,114,101,112,108,97,99,101,32,116,104,101,32,101,120,101,99,117,116,97,98,108,101,0
+        db 46,100,98,103,0
 ktcc_L_str_365:
-        db 112,114,111,103,114,97,109,0
+        db 100,101,98,117,103,32,102,105,108,101,32,119,111,117,108,100,32,114,101,112,108,97,99,101,32,116,104,101,32,101,120,101,99,117,116,97,98,108,101,0
 ktcc_L_str_366:
-        db 98,101,103,105,110,0
+        db 112,114,111,103,114,97,109,0
 ktcc_L_str_367:
-        db 101,110,100,0
+        db 98,101,103,105,110,0
 ktcc_L_str_368:
-        db 116,101,120,116,32,97,102,116,101,114,32,112,114,111,103,114,97,109,0
+        db 101,110,100,0
 ktcc_L_str_369:
-        db 109,105,115,115,105,110,103,32,105,109,112,108,101,109,101,110,116,97,116,105,111,110,32,111,102,32,39,37,115,39,0
+        db 116,101,120,116,32,97,102,116,101,114,32,112,114,111,103,114,97,109,0
 ktcc_L_str_370:
+        db 109,105,115,115,105,110,103,32,105,109,112,108,101,109,101,110,116,97,116,105,111,110,32,111,102,32,39,37,115,39,0
+ktcc_L_str_371:
         db 35,100,101,102,105,110,101,32,88,80,95,70,73,76,69,83,32,49,10,0
         align 16
 xp_runtime:
@@ -58052,260 +58125,259 @@ xp_tinygl:
         db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,40,40,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,42,41,105,110,100,105,99,101,115,41,91,105,93,59,10,32,32,32,32,32,32,32,32,105,102,40,105
         db 110,100,101,120,60,61,48,120,55,102,102,102,102,102,102,102,41,32,120,112,95,103,108,97,114,114,97,121,101,108,101,109,101,110,116,40,105,110,100,101,120,41,59,10,32,32,32,32,125,10,32,32,32,32,120,112,95,103,108,101,110,100,40,41
         db 59,10,125,10,10,35,101,110,100,105,102,10,0
-ktcc_L_str_371:
-        db 37,115,59,10,0
 ktcc_L_str_372:
-        db 37,115,123,10,0
+        db 37,115,59,10,0
 ktcc_L_str_373:
-        db 118,111,105,100,32,42,120,112,95,102,114,97,109,101,91,37,100,93,61,123,37,115,125,59,0
+        db 37,115,123,10,0
 ktcc_L_str_374:
-        db 120,112,95,112,97,114,101,110,116,0
+        db 118,111,105,100,32,42,120,112,95,102,114,97,109,101,91,37,100,93,61,123,37,115,125,59,0
 ktcc_L_str_375:
-        db 125,10,0
+        db 120,112,95,112,97,114,101,110,116,0
 ktcc_L_str_376:
-        db 105,110,116,32,109,97,105,110,40,105,110,116,32,97,114,103,99,44,99,104,97,114,32,42,42,97,114,103,118,41,123,120,112,95,105,110,105,116,40,97,114,103,99,44,97,114,103,118,41,59,10,0
+        db 125,10,0
 ktcc_L_str_377:
-        db 114,101,116,117,114,110,32,48,59,125,10,0
+        db 105,110,116,32,109,97,105,110,40,105,110,116,32,97,114,103,99,44,99,104,97,114,32,42,42,97,114,103,118,41,123,120,112,95,105,110,105,116,40,97,114,103,99,44,97,114,103,118,41,59,10,0
 ktcc_L_str_378:
-        db 88,68,80,75,58,32,101,114,114,111,114,32,114,101,97,100,105,110,103,32,39,37,115,39,0
+        db 114,101,116,117,114,110,32,48,59,125,10,0
 ktcc_L_str_379:
-        db 88,68,80,75,58,32,115,111,117,114,99,101,32,108,97,114,103,101,114,32,116,104,97,110,32,49,32,77,105,66,0
+        db 88,68,80,75,58,32,101,114,114,111,114,32,114,101,97,100,105,110,103,32,39,37,115,39,0
 ktcc_L_str_380:
-        db 88,68,80,75,58,32,98,105,110,97,114,121,32,105,110,112,117,116,32,39,37,115,39,0
+        db 88,68,80,75,58,32,115,111,117,114,99,101,32,108,97,114,103,101,114,32,116,104,97,110,32,49,32,77,105,66,0
 ktcc_L_str_381:
-        db 117,110,116,101,114,109,105,110,97,116,101,100,32,99,111,109,109,101,110,116,0
+        db 88,68,80,75,58,32,98,105,110,97,114,121,32,105,110,112,117,116,32,39,37,115,39,0
 ktcc_L_str_382:
-        db 60,101,111,102,62,0
+        db 117,110,116,101,114,109,105,110,97,116,101,100,32,99,111,109,109,101,110,116,0
 ktcc_L_str_383:
-        db 105,100,101,110,116,105,102,105,101,114,32,116,111,111,32,108,111,110,103,0
+        db 60,101,111,102,62,0
 ktcc_L_str_384:
-        db 109,105,115,115,105,110,103,32,104,101,120,97,100,101,99,105,109,97,108,32,100,105,103,105,116,115,0
+        db 105,100,101,110,116,105,102,105,101,114,32,116,111,111,32,108,111,110,103,0
 ktcc_L_str_385:
-        db 109,105,115,115,105,110,103,32,101,120,112,111,110,101,110,116,0
+        db 109,105,115,115,105,110,103,32,104,101,120,97,100,101,99,105,109,97,108,32,100,105,103,105,116,115,0
 ktcc_L_str_386:
-        db 105,110,116,101,103,101,114,32,111,117,116,115,105,100,101,32,51,50,45,98,105,116,32,114,97,110,103,101,0
+        db 109,105,115,115,105,110,103,32,101,120,112,111,110,101,110,116,0
 ktcc_L_str_387:
-        db 34,0
+        db 105,110,116,101,103,101,114,32,111,117,116,115,105,100,101,32,51,50,45,98,105,116,32,114,97,110,103,101,0
 ktcc_L_str_388:
-        db 117,110,116,101,114,109,105,110,97,116,101,100,32,115,116,114,105,110,103,0
+        db 34,0
 ktcc_L_str_389:
-        db 101,120,112,101,99,116,101,100,32,99,104,97,114,97,99,116,101,114,32,99,111,100,101,0
+        db 117,110,116,101,114,109,105,110,97,116,101,100,32,115,116,114,105,110,103,0
 ktcc_L_str_390:
-        db 99,104,97,114,97,99,116,101,114,32,111,117,116,32,111,102,32,114,97,110,103,101,0
+        db 101,120,112,101,99,116,101,100,32,99,104,97,114,97,99,116,101,114,32,99,111,100,101,0
 ktcc_L_str_391:
-        db 115,116,114,105,110,103,32,101,120,99,101,101,100,115,32,50,53,53,32,99,104,97,114,97,99,116,101,114,115,0
+        db 99,104,97,114,97,99,116,101,114,32,111,117,116,32,111,102,32,114,97,110,103,101,0
 ktcc_L_str_392:
-        db 92,37,48,51,111,0
+        db 115,116,114,105,110,103,32,101,120,99,101,101,100,115,32,50,53,53,32,99,104,97,114,97,99,116,101,114,115,0
 ktcc_L_str_393:
-        db 105,110,116,101,103,101,114,0
+        db 92,37,48,51,111,0
 ktcc_L_str_394:
-        db 108,111,110,103,105,110,116,0
+        db 105,110,116,101,103,101,114,0
 ktcc_L_str_395:
-        db 117,110,115,105,103,110,101,100,0
+        db 108,111,110,103,105,110,116,0
 ktcc_L_str_396:
-        db 99,97,114,100,105,110,97,108,0
+        db 117,110,115,105,103,110,101,100,0
 ktcc_L_str_397:
-        db 108,111,110,103,119,111,114,100,0
+        db 99,97,114,100,105,110,97,108,0
 ktcc_L_str_398:
-        db 100,119,111,114,100,0
+        db 108,111,110,103,119,111,114,100,0
 ktcc_L_str_399:
-        db 98,121,116,101,0
+        db 100,119,111,114,100,0
 ktcc_L_str_400:
-        db 117,110,115,105,103,110,101,100,32,99,104,97,114,0
+        db 98,121,116,101,0
 ktcc_L_str_401:
-        db 119,111,114,100,0
+        db 117,110,115,105,103,110,101,100,32,99,104,97,114,0
 ktcc_L_str_402:
-        db 117,110,115,105,103,110,101,100,32,115,104,111,114,116,0
+        db 119,111,114,100,0
 ktcc_L_str_403:
-        db 115,109,97,108,108,105,110,116,0
+        db 117,110,115,105,103,110,101,100,32,115,104,111,114,116,0
 ktcc_L_str_404:
-        db 115,104,111,114,116,105,110,116,0
+        db 115,109,97,108,108,105,110,116,0
 ktcc_L_str_405:
-        db 115,105,103,110,101,100,32,99,104,97,114,0
+        db 115,104,111,114,116,105,110,116,0
 ktcc_L_str_406:
-        db 98,111,111,108,101,97,110,0
+        db 115,105,103,110,101,100,32,99,104,97,114,0
 ktcc_L_str_407:
-        db 114,101,97,108,0
+        db 98,111,111,108,101,97,110,0
 ktcc_L_str_408:
-        db 101,120,116,101,110,100,101,100,0
+        db 114,101,97,108,0
 ktcc_L_str_409:
-        db 109,97,120,115,116,114,108,101,110,103,116,104,0
+        db 101,120,116,101,110,100,101,100,0
 ktcc_L_str_410:
-        db 112,105,0
+        db 109,97,120,115,116,114,108,101,110,103,116,104,0
 ktcc_L_str_411:
-        db 51,46,49,52,49,53,57,50,54,53,51,53,56,57,55,57,51,50,51,56,52,54,0
+        db 112,105,0
 ktcc_L_str_412:
-        db 115,105,110,103,108,101,0
+        db 51,46,49,52,49,53,57,50,54,53,51,53,56,57,55,57,51,50,51,56,52,54,0
 ktcc_L_str_413:
-        db 115,116,114,105,110,103,0
+        db 115,105,110,103,108,101,0
 ktcc_L_str_414:
-        db 120,112,95,115,116,114,105,110,103,0
+        db 115,116,114,105,110,103,0
 ktcc_L_str_415:
-        db 97,110,115,105,99,104,97,114,0
+        db 120,112,95,115,116,114,105,110,103,0
 ktcc_L_str_416:
-        db 99,104,97,114,32,42,0
+        db 97,110,115,105,99,104,97,114,0
 ktcc_L_str_417:
-        db 112,99,104,97,114,0
+        db 99,104,97,114,32,42,0
 ktcc_L_str_418:
-        db 112,97,110,115,105,99,104,97,114,0
+        db 112,99,104,97,114,0
 ktcc_L_str_419:
-        db 112,112,97,110,115,105,99,104,97,114,0
+        db 112,97,110,115,105,99,104,97,114,0
 ktcc_L_str_420:
-        db 112,115,116,114,105,110,103,0
+        db 112,112,97,110,115,105,99,104,97,114,0
 ktcc_L_str_421:
-        db 110,97,116,105,118,101,105,110,116,0
+        db 112,115,116,114,105,110,103,0
 ktcc_L_str_422:
-        db 110,97,116,105,118,101,117,105,110,116,0
+        db 110,97,116,105,118,101,105,110,116,0
 ktcc_L_str_423:
-        db 102,105,108,101,0
+        db 110,97,116,105,118,101,117,105,110,116,0
 ktcc_L_str_424:
-        db 120,112,95,102,105,108,101,0
+        db 102,105,108,101,0
 ktcc_L_str_425:
-        db 116,101,120,116,0
+        db 120,112,95,102,105,108,101,0
 ktcc_L_str_426:
-        db 103,101,116,116,105,99,107,99,111,117,110,116,0
+        db 116,101,120,116,0
 ktcc_L_str_427:
-        db 116,102,105,108,101,100,97,116,101,0
+        db 103,101,116,116,105,99,107,99,111,117,110,116,0
 ktcc_L_str_428:
-        db 121,101,97,114,0
+        db 116,102,105,108,101,100,97,116,101,0
 ktcc_L_str_429:
-        db 109,111,110,116,104,0
+        db 121,101,97,114,0
 ktcc_L_str_430:
-        db 100,97,121,0
+        db 109,111,110,116,104,0
 ktcc_L_str_431:
-        db 116,102,105,108,101,116,105,109,101,0
+        db 100,97,121,0
 ktcc_L_str_432:
-        db 122,101,114,111,0
+        db 116,102,105,108,101,116,105,109,101,0
 ktcc_L_str_433:
-        db 104,111,117,114,115,0
+        db 122,101,114,111,0
 ktcc_L_str_434:
-        db 109,105,110,117,116,101,115,0
+        db 104,111,117,114,115,0
 ktcc_L_str_435:
-        db 115,101,99,111,110,100,115,0
+        db 109,105,110,117,116,101,115,0
 ktcc_L_str_436:
-        db 116,102,105,108,101,97,116,116,114,105,98,117,116,101,115,0
+        db 115,101,99,111,110,100,115,0
 ktcc_L_str_437:
-        db 97,116,116,114,105,98,117,116,101,115,0
+        db 116,102,105,108,101,97,116,116,114,105,98,117,116,101,115,0
 ktcc_L_str_438:
-        db 102,108,97,103,115,0
+        db 97,116,116,114,105,98,117,116,101,115,0
 ktcc_L_str_439:
-        db 115,105,122,101,108,111,0
+        db 102,108,97,103,115,0
 ktcc_L_str_440:
-        db 115,105,122,101,104,105,0
+        db 115,105,122,101,108,111,0
 ktcc_L_str_441:
-        db 99,114,101,97,116,105,111,110,0
+        db 115,105,122,101,104,105,0
 ktcc_L_str_442:
-        db 97,99,99,101,115,115,0
+        db 99,114,101,97,116,105,111,110,0
 ktcc_L_str_443:
+        db 97,99,99,101,115,115,0
+ktcc_L_str_444:
         db 109,111,100,105,102,121,0
         align 16
 ktcc_L__const_xp_system_stamps:
-        dq ktcc_L_str_441
         dq ktcc_L_str_442
         dq ktcc_L_str_443
-ktcc_L_str_444:
-        db 37,115,100,97,116,101,0
+        dq ktcc_L_str_444
 ktcc_L_str_445:
-        db 37,115,116,105,109,101,0
+        db 37,115,100,97,116,101,0
 ktcc_L_str_446:
-        db 99,114,101,97,116,101,102,105,108,101,0
+        db 37,115,116,105,109,101,0
 ktcc_L_str_447:
-        db 99,0
+        db 99,114,101,97,116,101,102,105,108,101,0
 ktcc_L_str_448:
-        db 99,98,0
+        db 99,0
 ktcc_L_str_449:
-        db 103,101,116,102,105,108,101,97,116,116,114,105,98,117,116,101,115,0
+        db 99,98,0
 ktcc_L_str_450:
-        db 114,101,97,100,102,105,108,101,0
+        db 103,101,116,102,105,108,101,97,116,116,114,105,98,117,116,101,115,0
 ktcc_L_str_451:
-        db 99,98,105,105,105,73,0
+        db 114,101,97,100,102,105,108,101,0
 ktcc_L_str_452:
-        db 119,114,105,116,101,102,105,108,101,0
+        db 99,98,105,105,105,73,0
 ktcc_L_str_453:
-        db 97,115,115,105,103,110,0
+        db 119,114,105,116,101,102,105,108,101,0
 ktcc_L_str_454:
-        db 70,115,0
+        db 97,115,115,105,103,110,0
 ktcc_L_str_455:
-        db 114,101,115,101,116,0
+        db 70,115,0
 ktcc_L_str_456:
-        db 70,49,0
+        db 114,101,115,101,116,0
 ktcc_L_str_457:
-        db 114,101,119,114,105,116,101,0
+        db 70,49,0
 ktcc_L_str_458:
-        db 99,108,111,115,101,0
+        db 114,101,119,114,105,116,101,0
 ktcc_L_str_459:
-        db 70,0
+        db 99,108,111,115,101,0
 ktcc_L_str_460:
-        db 98,108,111,99,107,119,114,105,116,101,0
+        db 70,0
 ktcc_L_str_461:
-        db 70,98,105,0
+        db 98,108,111,99,107,119,114,105,116,101,0
 ktcc_L_str_462:
-        db 98,108,111,99,107,114,101,97,100,0
+        db 70,98,105,0
 ktcc_L_str_463:
-        db 70,98,105,73,0
+        db 98,108,111,99,107,114,101,97,100,0
 ktcc_L_str_464:
-        db 115,101,101,107,0
+        db 70,98,105,73,0
 ktcc_L_str_465:
-        db 70,105,0
+        db 115,101,101,107,0
 ktcc_L_str_466:
-        db 102,105,108,101,115,105,122,101,0
+        db 70,105,0
 ktcc_L_str_467:
-        db 102,105,108,101,112,111,115,0
+        db 102,105,108,101,115,105,122,101,0
 ktcc_L_str_468:
-        db 101,111,102,0
+        db 102,105,108,101,112,111,115,0
 ktcc_L_str_469:
-        db 105,111,114,101,115,117,108,116,0
+        db 101,111,102,0
 ktcc_L_str_470:
-        db 105,118,97,108,0
+        db 105,111,114,101,115,117,108,116,0
 ktcc_L_str_471:
-        db 115,73,73,0
+        db 105,118,97,108,0
 ktcc_L_str_472:
-        db 118,97,108,0
+        db 115,73,73,0
 ktcc_L_str_473:
-        db 115,68,73,0
+        db 118,97,108,0
 ktcc_L_str_474:
-        db 115,101,116,108,101,110,103,116,104,0
+        db 115,68,73,0
 ktcc_L_str_475:
-        db 83,105,0
+        db 115,101,116,108,101,110,103,116,104,0
 ktcc_L_str_476:
-        db 116,114,117,101,0
+        db 83,105,0
 ktcc_L_str_477:
-        db 102,97,108,115,101,0
+        db 116,114,117,101,0
 ktcc_L_str_478:
-        db 100,117,112,108,105,99,97,116,101,32,105,100,101,110,116,105,102,105,101,114,32,39,37,115,39,0
+        db 102,97,108,115,101,0
 ktcc_L_str_479:
-        db 37,108,100,0
+        db 100,117,112,108,105,99,97,116,101,32,105,100,101,110,116,105,102,105,101,114,32,39,37,115,39,0
 ktcc_L_str_480:
-        db 37,115,32,42,0
+        db 37,108,100,0
 ktcc_L_str_481:
-        db 120,112,95,37,115,0
+        db 37,115,32,42,0
 ktcc_L_str_482:
-        db 105,110,118,97,108,105,100,32,110,97,116,105,118,101,32,102,117,110,99,116,105,111,110,32,100,101,99,108,97,114,97,116,105,111,110,0
+        db 120,112,95,37,115,0
 ktcc_L_str_483:
-        db 101,120,112,101,99,116,101,100,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,110,97,116,105,118,101,32,102,117,110,99,116,105,111,110,32,100,101,99,108,97,114,97,116,105,111,110,0
 ktcc_L_str_484:
-        db 105,100,101,110,116,105,102,105,101,114,32,101,120,112,101,99,116,101,100,0
+        db 101,120,112,101,99,116,101,100,32,39,37,115,39,0
 ktcc_L_str_485:
-        db 117,115,101,115,0
+        db 105,100,101,110,116,105,102,105,101,114,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_486:
-        db 107,111,108,105,98,114,105,111,115,0
+        db 117,115,101,115,0
 ktcc_L_str_487:
-        db 108,105,98,105,110,105,0
+        db 107,111,108,105,98,114,105,111,115,0
 ktcc_L_str_488:
-        db 110,101,116,119,111,114,107,0
+        db 108,105,98,105,110,105,0
 ktcc_L_str_489:
-        db 99,114,116,0
+        db 110,101,116,119,111,114,107,0
 ktcc_L_str_490:
-        db 111,112,101,110,100,108,103,0
+        db 99,114,116,0
 ktcc_L_str_491:
-        db 99,111,108,111,114,100,108,103,0
+        db 111,112,101,110,100,108,103,0
 ktcc_L_str_492:
-        db 108,105,98,105,109,103,0
+        db 99,111,108,111,114,100,108,103,0
 ktcc_L_str_493:
+        db 108,105,98,105,109,103,0
+ktcc_L_str_494:
         db 116,105,110,121,103,108,0
         align 16
 xp_gui_symbols.constants:
-        dq ktcc_L_str_494
         dq ktcc_L_str_495
         dq ktcc_L_str_496
         dq ktcc_L_str_497
@@ -58342,270 +58414,270 @@ xp_gui_symbols.constants:
         dq ktcc_L_str_528
         dq ktcc_L_str_529
         dq ktcc_L_str_530
+        dq ktcc_L_str_531
         dq 0
-ktcc_L_str_494:
-        db 119,105,110,100,111,119,95,98,111,114,100,101,114,95,115,105,122,101,0
 ktcc_L_str_495:
-        db 119,115,95,115,107,105,110,110,101,100,95,102,105,120,101,100,0
+        db 119,105,110,100,111,119,95,98,111,114,100,101,114,95,115,105,122,101,0
 ktcc_L_str_496:
-        db 119,115,95,115,107,105,110,110,101,100,95,115,105,122,97,98,108,101,0
+        db 119,115,95,115,107,105,110,110,101,100,95,102,105,120,101,100,0
 ktcc_L_str_497:
-        db 119,115,95,102,105,120,101,100,0
+        db 119,115,95,115,107,105,110,110,101,100,95,115,105,122,97,98,108,101,0
 ktcc_L_str_498:
-        db 119,115,95,115,105,122,97,98,108,101,0
+        db 119,115,95,102,105,120,101,100,0
 ktcc_L_str_499:
-        db 119,115,95,110,111,95,100,114,97,119,0
+        db 119,115,95,115,105,122,97,98,108,101,0
 ktcc_L_str_500:
-        db 119,115,95,116,114,97,110,115,112,97,114,101,110,116,95,102,105,108,108,0
+        db 119,115,95,110,111,95,100,114,97,119,0
 ktcc_L_str_501:
-        db 119,115,95,103,114,97,100,105,101,110,116,95,102,105,108,108,0
+        db 119,115,95,116,114,97,110,115,112,97,114,101,110,116,95,102,105,108,108,0
 ktcc_L_str_502:
-        db 119,115,95,99,108,105,101,110,116,95,99,111,111,114,100,115,0
+        db 119,115,95,103,114,97,100,105,101,110,116,95,102,105,108,108,0
 ktcc_L_str_503:
-        db 119,115,95,99,97,112,116,105,111,110,0
+        db 119,115,95,99,108,105,101,110,116,95,99,111,111,114,100,115,0
 ktcc_L_str_504:
-        db 99,97,112,116,105,111,110,95,109,111,118,97,98,108,101,0
+        db 119,115,95,99,97,112,116,105,111,110,0
 ktcc_L_str_505:
-        db 99,97,112,116,105,111,110,95,110,111,110,109,111,118,97,98,108,101,0
+        db 99,97,112,116,105,111,110,95,109,111,118,97,98,108,101,0
 ktcc_L_str_506:
-        db 114,101,100,114,97,119,95,101,118,101,110,116,0
+        db 99,97,112,116,105,111,110,95,110,111,110,109,111,118,97,98,108,101,0
 ktcc_L_str_507:
-        db 107,101,121,95,101,118,101,110,116,0
+        db 114,101,100,114,97,119,95,101,118,101,110,116,0
 ktcc_L_str_508:
-        db 98,117,116,116,111,110,95,101,118,101,110,116,0
+        db 107,101,121,95,101,118,101,110,116,0
 ktcc_L_str_509:
-        db 109,111,117,115,101,95,101,118,101,110,116,0
+        db 98,117,116,116,111,110,95,101,118,101,110,116,0
 ktcc_L_str_510:
-        db 101,109,95,114,101,100,114,97,119,0
+        db 109,111,117,115,101,95,101,118,101,110,116,0
 ktcc_L_str_511:
-        db 101,109,95,107,101,121,0
+        db 101,109,95,114,101,100,114,97,119,0
 ktcc_L_str_512:
-        db 101,109,95,98,117,116,116,111,110,0
+        db 101,109,95,107,101,121,0
 ktcc_L_str_513:
-        db 101,109,95,109,111,117,115,101,0
+        db 101,109,95,98,117,116,116,111,110,0
 ktcc_L_str_514:
-        db 100,116,95,120,49,0
+        db 101,109,95,109,111,117,115,101,0
 ktcc_L_str_515:
-        db 100,116,95,120,50,0
+        db 100,116,95,120,49,0
 ktcc_L_str_516:
-        db 100,116,95,120,51,0
+        db 100,116,95,120,50,0
 ktcc_L_str_517:
-        db 100,116,95,120,52,0
+        db 100,116,95,120,51,0
 ktcc_L_str_518:
-        db 100,116,95,120,53,0
+        db 100,116,95,120,52,0
 ktcc_L_str_519:
-        db 100,116,95,120,54,0
+        db 100,116,95,120,53,0
 ktcc_L_str_520:
-        db 100,116,95,120,55,0
+        db 100,116,95,120,54,0
 ktcc_L_str_521:
-        db 100,116,95,120,56,0
+        db 100,116,95,120,55,0
 ktcc_L_str_522:
-        db 100,116,95,99,112,56,54,54,95,54,120,57,0
+        db 100,116,95,120,56,0
 ktcc_L_str_523:
-        db 100,116,95,99,112,56,54,54,95,56,120,49,54,0
+        db 100,116,95,99,112,56,54,54,95,54,120,57,0
 ktcc_L_str_524:
-        db 100,116,95,117,116,102,49,54,108,101,95,56,120,49,54,0
+        db 100,116,95,99,112,56,54,54,95,56,120,49,54,0
 ktcc_L_str_525:
-        db 100,116,95,117,116,102,56,95,56,120,49,54,0
+        db 100,116,95,117,116,102,49,54,108,101,95,56,120,49,54,0
 ktcc_L_str_526:
-        db 100,116,95,116,114,97,110,115,112,97,114,101,110,116,95,102,105,108,108,0
+        db 100,116,95,117,116,102,56,95,56,120,49,54,0
 ktcc_L_str_527:
-        db 100,116,95,102,105,108,108,95,111,112,97,113,117,101,0
+        db 100,116,95,116,114,97,110,115,112,97,114,101,110,116,95,102,105,108,108,0
 ktcc_L_str_528:
-        db 100,116,95,122,115,116,114,105,110,103,0
+        db 100,116,95,102,105,108,108,95,111,112,97,113,117,101,0
 ktcc_L_str_529:
-        db 98,115,95,116,114,97,110,115,112,97,114,101,110,116,95,102,105,108,108,0
+        db 100,116,95,122,115,116,114,105,110,103,0
 ktcc_L_str_530:
-        db 98,115,95,110,111,95,102,114,97,109,101,0
+        db 98,115,95,116,114,97,110,115,112,97,114,101,110,116,95,102,105,108,108,0
 ktcc_L_str_531:
-        db 116,107,101,121,98,111,97,114,100,105,110,112,117,116,109,111,100,101,0
+        db 98,115,95,110,111,95,102,114,97,109,101,0
 ktcc_L_str_532:
-        db 107,109,99,104,97,114,0
+        db 116,107,101,121,98,111,97,114,100,105,110,112,117,116,109,111,100,101,0
 ktcc_L_str_533:
-        db 107,109,115,99,97,110,0
+        db 107,109,99,104,97,114,0
 ktcc_L_str_534:
-        db 116,98,111,120,0
+        db 107,109,115,99,97,110,0
 ktcc_L_str_535:
-        db 108,101,102,116,0
+        db 116,98,111,120,0
 ktcc_L_str_536:
-        db 116,111,112,0
+        db 108,101,102,116,0
 ktcc_L_str_537:
-        db 119,105,100,116,104,0
+        db 116,111,112,0
 ktcc_L_str_538:
-        db 104,101,105,103,104,116,0
+        db 119,105,100,116,104,0
 ktcc_L_str_539:
-        db 116,116,104,114,101,97,100,105,110,102,111,0
+        db 104,101,105,103,104,116,0
 ktcc_L_str_540:
-        db 99,112,117,117,115,97,103,101,0
+        db 116,116,104,114,101,97,100,105,110,102,111,0
 ktcc_L_str_541:
-        db 116,104,114,101,97,100,115,116,97,116,101,0
+        db 99,112,117,117,115,97,103,101,0
 ktcc_L_str_542:
-        db 99,108,105,101,110,116,0
+        db 116,104,114,101,97,100,115,116,97,116,101,0
 ktcc_L_str_543:
-        db 119,105,110,100,111,119,0
+        db 99,108,105,101,110,116,0
 ktcc_L_str_544:
-        db 119,105,110,115,116,97,99,107,112,111,115,0
+        db 119,105,110,100,111,119,0
 ktcc_L_str_545:
-        db 119,105,110,100,111,119,115,116,97,116,101,0
+        db 119,105,110,115,116,97,99,107,112,111,115,0
 ktcc_L_str_546:
-        db 101,118,101,110,116,109,97,115,107,0
+        db 119,105,110,100,111,119,115,116,97,116,101,0
 ktcc_L_str_547:
-        db 107,101,121,98,111,97,114,100,109,111,100,101,0
+        db 101,118,101,110,116,109,97,115,107,0
 ktcc_L_str_548:
-        db 109,101,109,97,100,100,114,101,115,115,0
+        db 107,101,121,98,111,97,114,100,109,111,100,101,0
 ktcc_L_str_549:
-        db 109,101,109,117,115,97,103,101,0
+        db 109,101,109,97,100,100,114,101,115,115,0
 ktcc_L_str_550:
-        db 105,98,0
+        db 109,101,109,117,115,97,103,101,0
 ktcc_L_str_551:
-        db 103,101,116,116,104,114,101,97,100,105,110,102,111,0
+        db 105,98,0
 ktcc_L_str_552:
-        db 103,101,116,98,117,116,116,111,110,0
+        db 103,101,116,116,104,114,101,97,100,105,110,102,111,0
 ktcc_L_str_553:
-        db 116,98,117,116,116,111,110,105,110,112,117,116,0
+        db 103,101,116,98,117,116,116,111,110,0
 ktcc_L_str_554:
-        db 105,100,0
+        db 116,98,117,116,116,111,110,105,110,112,117,116,0
 ktcc_L_str_555:
-        db 109,111,117,115,101,98,117,116,116,111,110,0
+        db 105,100,0
 ktcc_L_str_556:
-        db 104,105,105,100,0
+        db 109,111,117,115,101,98,117,116,116,111,110,0
 ktcc_L_str_557:
-        db 103,101,116,115,99,114,101,101,110,115,105,122,101,0
+        db 104,105,105,100,0
 ktcc_L_str_558:
-        db 116,115,105,122,101,0
+        db 103,101,116,115,99,114,101,101,110,115,105,122,101,0
 ktcc_L_str_559:
-        db 103,101,116,119,105,110,100,111,119,109,111,117,115,101,112,111,115,0
+        db 116,115,105,122,101,0
 ktcc_L_str_560:
-        db 116,112,111,105,110,116,0
+        db 103,101,116,119,105,110,100,111,119,109,111,117,115,101,112,111,115,0
 ktcc_L_str_561:
-        db 120,0
+        db 116,112,111,105,110,116,0
 ktcc_L_str_562:
-        db 121,0
+        db 120,0
 ktcc_L_str_563:
-        db 103,101,116,107,101,121,0
+        db 121,0
 ktcc_L_str_564:
-        db 116,107,101,121,98,111,97,114,100,105,110,112,117,116,0
+        db 103,101,116,107,101,121,0
 ktcc_L_str_565:
-        db 102,108,97,103,0
+        db 116,107,101,121,98,111,97,114,100,105,110,112,117,116,0
 ktcc_L_str_566:
-        db 99,111,100,101,0
+        db 102,108,97,103,0
 ktcc_L_str_567:
-        db 115,99,97,110,99,111,100,101,0
+        db 99,111,100,101,0
 ktcc_L_str_568:
-        db 115,101,116,101,118,101,110,116,109,97,115,107,0
+        db 115,99,97,110,99,111,100,101,0
 ktcc_L_str_569:
-        db 105,0
+        db 115,101,116,101,118,101,110,116,109,97,115,107,0
 ktcc_L_str_570:
-        db 103,101,116,109,111,117,115,101,98,117,116,116,111,110,115,0
+        db 105,0
 ktcc_L_str_571:
-        db 119,97,105,116,101,118,101,110,116,0
+        db 103,101,116,109,111,117,115,101,98,117,116,116,111,110,115,0
 ktcc_L_str_572:
-        db 99,104,101,99,107,101,118,101,110,116,0
+        db 119,97,105,116,101,118,101,110,116,0
 ktcc_L_str_573:
-        db 119,97,105,116,101,118,101,110,116,98,121,116,105,109,101,0
+        db 99,104,101,99,107,101,118,101,110,116,0
 ktcc_L_str_574:
-        db 101,120,105,116,116,104,114,101,97,100,0
+        db 119,97,105,116,101,118,101,110,116,98,121,116,105,109,101,0
 ktcc_L_str_575:
-        db 115,108,101,101,112,0
+        db 101,120,105,116,116,104,114,101,97,100,0
 ktcc_L_str_576:
-        db 98,101,103,105,110,100,114,97,119,0
+        db 115,108,101,101,112,0
 ktcc_L_str_577:
-        db 101,110,100,100,114,97,119,0
+        db 98,101,103,105,110,100,114,97,119,0
 ktcc_L_str_578:
-        db 100,114,97,119,119,105,110,100,111,119,0
+        db 101,110,100,100,114,97,119,0
 ktcc_L_str_579:
-        db 105,105,105,105,115,105,105,105,0
+        db 100,114,97,119,119,105,110,100,111,119,0
 ktcc_L_str_580:
-        db 100,114,97,119,98,117,116,116,111,110,0
+        db 105,105,105,105,115,105,105,105,0
 ktcc_L_str_581:
-        db 105,105,105,105,105,105,105,0
+        db 100,114,97,119,98,117,116,116,111,110,0
 ktcc_L_str_582:
-        db 100,114,97,119,116,101,120,116,0
+        db 105,105,105,105,105,105,105,0
 ktcc_L_str_583:
-        db 105,105,115,105,105,105,105,0
+        db 100,114,97,119,116,101,120,116,0
 ktcc_L_str_584:
-        db 116,100,105,114,101,99,116,111,114,121,101,110,116,114,121,0
+        db 105,105,115,105,105,105,105,0
 ktcc_L_str_585:
-        db 110,97,109,101,0
+        db 116,100,105,114,101,99,116,111,114,121,101,110,116,114,121,0
 ktcc_L_str_586:
-        db 105,110,102,111,0
+        db 110,97,109,101,0
 ktcc_L_str_587:
-        db 115,101,116,102,105,108,101,97,116,116,114,105,98,117,116,101,115,0
+        db 105,110,102,111,0
 ktcc_L_str_588:
-        db 115,101,116,102,105,108,101,115,105,122,101,0
+        db 115,101,116,102,105,108,101,97,116,116,114,105,98,117,116,101,115,0
 ktcc_L_str_589:
-        db 99,105,105,0
+        db 115,101,116,102,105,108,101,115,105,122,101,0
 ktcc_L_str_590:
-        db 99,114,101,97,116,101,100,105,114,101,99,116,111,114,121,0
+        db 99,105,105,0
 ktcc_L_str_591:
-        db 114,101,109,111,118,101,100,105,114,101,99,116,111,114,121,0
+        db 99,114,101,97,116,101,100,105,114,101,99,116,111,114,121,0
 ktcc_L_str_592:
-        db 100,101,108,101,116,101,102,105,108,101,0
+        db 114,101,109,111,118,101,100,105,114,101,99,116,111,114,121,0
 ktcc_L_str_593:
-        db 114,101,110,97,109,101,102,105,108,101,0
+        db 100,101,108,101,116,101,102,105,108,101,0
 ktcc_L_str_594:
-        db 102,105,108,101,101,120,105,115,116,115,0
+        db 114,101,110,97,109,101,102,105,108,101,0
 ktcc_L_str_595:
-        db 100,105,114,101,99,116,111,114,121,101,120,105,115,116,115,0
+        db 102,105,108,101,101,120,105,115,116,115,0
 ktcc_L_str_596:
-        db 99,105,98,73,0
+        db 100,105,114,101,99,116,111,114,121,101,120,105,115,116,115,0
 ktcc_L_str_597:
-        db 114,101,97,100,100,105,114,101,99,116,111,114,121,0
+        db 99,105,98,73,0
 ktcc_L_str_598:
-        db 114,101,97,100,102,111,108,100,101,114,0
+        db 114,101,97,100,100,105,114,101,99,116,111,114,121,0
 ktcc_L_str_599:
-        db 103,101,116,99,117,114,114,101,110,116,100,105,114,0
+        db 114,101,97,100,102,111,108,100,101,114,0
 ktcc_L_str_600:
-        db 115,101,116,99,117,114,114,101,110,116,100,105,114,0
+        db 103,101,116,99,117,114,114,101,110,116,100,105,114,0
 ktcc_L_str_601:
-        db 115,101,116,97,112,112,100,105,114,97,115,99,117,114,114,101,110,116,0
+        db 115,101,116,99,117,114,114,101,110,116,100,105,114,0
 ktcc_L_str_602:
-        db 120,112,95,116,105,110,105,107,101,121,99,97,108,108,98,97,99,107,0
+        db 115,101,116,97,112,112,100,105,114,97,115,99,117,114,114,101,110,116,0
 ktcc_L_str_603:
-        db 99,99,99,99,0
+        db 120,112,95,116,105,110,105,107,101,121,99,97,108,108,98,97,99,107,0
 ktcc_L_str_604:
-        db 120,112,95,116,105,110,105,115,101,99,116,105,111,110,99,97,108,108,98,97,99,107,0
+        db 99,99,99,99,0
 ktcc_L_str_605:
-        db 116,105,110,105,107,101,121,99,97,108,108,98,97,99,107,0
+        db 120,112,95,116,105,110,105,115,101,99,116,105,111,110,99,97,108,108,98,97,99,107,0
 ktcc_L_str_606:
-        db 116,105,110,105,115,101,99,116,105,111,110,99,97,108,108,98,97,99,107,0
+        db 116,105,110,105,107,101,121,99,97,108,108,98,97,99,107,0
 ktcc_L_str_607:
-        db 108,105,98,105,110,105,95,105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
+        db 116,105,110,105,115,101,99,116,105,111,110,99,97,108,108,98,97,99,107,0
 ktcc_L_str_608:
-        db 105,110,105,95,101,110,117,109,95,115,101,99,116,105,111,110,115,0
+        db 108,105,98,105,110,105,95,105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
 ktcc_L_str_609:
-        db 99,116,0
+        db 105,110,105,95,101,110,117,109,95,115,101,99,116,105,111,110,115,0
 ktcc_L_str_610:
-        db 105,110,105,95,101,110,117,109,95,107,101,121,115,0
+        db 99,116,0
 ktcc_L_str_611:
-        db 99,99,107,0
+        db 105,110,105,95,101,110,117,109,95,107,101,121,115,0
 ktcc_L_str_612:
-        db 105,110,105,95,103,101,116,95,115,116,114,0
+        db 99,99,107,0
 ktcc_L_str_613:
-        db 99,99,99,98,105,99,0
+        db 105,110,105,95,103,101,116,95,115,116,114,0
 ktcc_L_str_614:
-        db 105,110,105,95,103,101,116,95,105,110,116,0
+        db 99,99,99,98,105,99,0
 ktcc_L_str_615:
-        db 99,99,99,105,0
+        db 105,110,105,95,103,101,116,95,105,110,116,0
 ktcc_L_str_616:
-        db 105,110,105,95,103,101,116,95,99,111,108,111,114,0
+        db 99,99,99,105,0
 ktcc_L_str_617:
-        db 105,110,105,95,115,101,116,95,115,116,114,0
+        db 105,110,105,95,103,101,116,95,99,111,108,111,114,0
 ktcc_L_str_618:
-        db 99,99,99,98,105,0
+        db 105,110,105,95,115,101,116,95,115,116,114,0
 ktcc_L_str_619:
-        db 105,110,105,95,115,101,116,95,105,110,116,0
+        db 99,99,99,98,105,0
 ktcc_L_str_620:
-        db 105,110,105,95,115,101,116,95,99,111,108,111,114,0
+        db 105,110,105,95,115,101,116,95,105,110,116,0
 ktcc_L_str_621:
-        db 105,110,105,95,103,101,116,95,115,104,111,114,116,99,117,116,0
+        db 105,110,105,95,115,101,116,95,99,111,108,111,114,0
 ktcc_L_str_622:
-        db 99,99,99,105,73,0
+        db 105,110,105,95,103,101,116,95,115,104,111,114,116,99,117,116,0
 ktcc_L_str_623:
+        db 99,99,99,105,73,0
+ktcc_L_str_624:
         db 105,110,105,95,100,101,108,95,115,101,99,116,105,111,110,0
         align 16
 xp_network_symbols.constants:
-        dq ktcc_L_str_624
         dq ktcc_L_str_625
         dq ktcc_L_str_626
         dq ktcc_L_str_627
@@ -58627,130 +58699,130 @@ xp_network_symbols.constants:
         dq ktcc_L_str_643
         dq ktcc_L_str_644
         dq ktcc_L_str_645
+        dq ktcc_L_str_646
         dq 0
-ktcc_L_str_624:
-        db 115,111,99,107,95,115,116,114,101,97,109,0
 ktcc_L_str_625:
-        db 115,111,99,107,95,100,103,114,97,109,0
+        db 115,111,99,107,95,115,116,114,101,97,109,0
 ktcc_L_str_626:
-        db 115,111,99,107,95,114,97,119,0
+        db 115,111,99,107,95,100,103,114,97,109,0
 ktcc_L_str_627:
-        db 105,112,112,114,111,116,111,95,105,112,0
+        db 115,111,99,107,95,114,97,119,0
 ktcc_L_str_628:
-        db 105,112,112,114,111,116,111,95,105,99,109,112,0
+        db 105,112,112,114,111,116,111,95,105,112,0
 ktcc_L_str_629:
-        db 105,112,112,114,111,116,111,95,116,99,112,0
+        db 105,112,112,114,111,116,111,95,105,99,109,112,0
 ktcc_L_str_630:
-        db 105,112,112,114,111,116,111,95,117,100,112,0
+        db 105,112,112,114,111,116,111,95,116,99,112,0
 ktcc_L_str_631:
-        db 105,112,112,114,111,116,111,95,114,97,119,0
+        db 105,112,112,114,111,116,111,95,117,100,112,0
 ktcc_L_str_632:
-        db 105,112,95,116,116,108,0
+        db 105,112,112,114,111,116,111,95,114,97,119,0
 ktcc_L_str_633:
-        db 97,102,95,117,110,115,112,101,99,0
+        db 105,112,95,116,116,108,0
 ktcc_L_str_634:
-        db 97,102,95,108,111,99,97,108,0
+        db 97,102,95,117,110,115,112,101,99,0
 ktcc_L_str_635:
-        db 97,102,95,105,110,101,116,52,0
+        db 97,102,95,108,111,99,97,108,0
 ktcc_L_str_636:
-        db 97,102,95,105,110,101,116,54,0
+        db 97,102,95,105,110,101,116,52,0
 ktcc_L_str_637:
-        db 112,102,95,117,110,115,112,101,99,0
+        db 97,102,95,105,110,101,116,54,0
 ktcc_L_str_638:
-        db 112,102,95,108,111,99,97,108,0
+        db 112,102,95,117,110,115,112,101,99,0
 ktcc_L_str_639:
-        db 112,102,95,105,110,101,116,52,0
+        db 112,102,95,108,111,99,97,108,0
 ktcc_L_str_640:
-        db 112,102,95,105,110,101,116,54,0
+        db 112,102,95,105,110,101,116,52,0
 ktcc_L_str_641:
-        db 97,105,95,112,97,115,115,105,118,101,0
+        db 112,102,95,105,110,101,116,54,0
 ktcc_L_str_642:
-        db 97,105,95,99,97,110,111,110,110,97,109,101,0
+        db 97,105,95,112,97,115,115,105,118,101,0
 ktcc_L_str_643:
-        db 97,105,95,110,117,109,101,114,105,99,104,111,115,116,0
+        db 97,105,95,99,97,110,111,110,110,97,109,101,0
 ktcc_L_str_644:
-        db 97,105,95,110,117,109,101,114,105,99,115,101,114,118,0
+        db 97,105,95,110,117,109,101,114,105,99,104,111,115,116,0
 ktcc_L_str_645:
-        db 97,105,95,97,100,100,114,99,111,110,102,105,103,0
+        db 97,105,95,110,117,109,101,114,105,99,115,101,114,118,0
 ktcc_L_str_646:
-        db 116,115,111,99,107,97,100,100,114,0
+        db 97,105,95,97,100,100,114,99,111,110,102,105,103,0
 ktcc_L_str_647:
-        db 115,105,110,95,97,100,100,114,0
+        db 116,115,111,99,107,97,100,100,114,0
 ktcc_L_str_648:
-        db 115,105,110,95,102,97,109,105,108,121,0
+        db 115,105,110,95,97,100,100,114,0
 ktcc_L_str_649:
-        db 115,105,110,95,112,111,114,116,0
+        db 115,105,110,95,102,97,109,105,108,121,0
 ktcc_L_str_650:
-        db 120,112,95,115,111,99,107,112,97,100,100,105,110,103,0
+        db 115,105,110,95,112,111,114,116,0
 ktcc_L_str_651:
-        db 115,105,110,95,122,101,114,111,0
+        db 120,112,95,115,111,99,107,112,97,100,100,105,110,103,0
 ktcc_L_str_652:
-        db 112,115,111,99,107,97,100,100,114,0
+        db 115,105,110,95,122,101,114,111,0
 ktcc_L_str_653:
-        db 116,97,100,100,114,105,110,102,111,0
+        db 112,115,111,99,107,97,100,100,114,0
 ktcc_L_str_654:
-        db 97,105,95,102,108,97,103,115,0
+        db 116,97,100,100,114,105,110,102,111,0
 ktcc_L_str_655:
-        db 97,105,95,102,97,109,105,108,121,0
+        db 97,105,95,102,108,97,103,115,0
 ktcc_L_str_656:
-        db 97,105,95,115,111,99,107,116,121,112,101,0
+        db 97,105,95,102,97,109,105,108,121,0
 ktcc_L_str_657:
-        db 112,97,100,100,114,105,110,102,111,0
+        db 97,105,95,115,111,99,107,116,121,112,101,0
 ktcc_L_str_658:
-        db 97,105,95,112,114,111,116,111,99,111,108,0
+        db 112,97,100,100,114,105,110,102,111,0
 ktcc_L_str_659:
-        db 97,105,95,97,100,100,114,108,101,110,0
+        db 97,105,95,112,114,111,116,111,99,111,108,0
 ktcc_L_str_660:
-        db 97,105,95,97,100,100,114,0
+        db 97,105,95,97,100,100,114,108,101,110,0
 ktcc_L_str_661:
-        db 97,105,95,110,101,120,116,0
+        db 97,105,95,97,100,100,114,0
 ktcc_L_str_662:
-        db 116,114,101,113,100,97,116,97,0
+        db 97,105,95,110,101,120,116,0
 ktcc_L_str_663:
-        db 115,111,99,107,101,116,110,117,109,0
+        db 116,114,101,113,100,97,116,97,0
 ktcc_L_str_664:
-        db 115,101,114,118,105,99,101,0
+        db 115,111,99,107,101,116,110,117,109,0
 ktcc_L_str_665:
-        db 114,101,113,105,100,0
+        db 115,101,114,118,105,99,101,0
 ktcc_L_str_666:
-        db 115,111,99,107,116,121,112,101,0
+        db 114,101,113,105,100,0
 ktcc_L_str_667:
-        db 114,101,115,101,114,118,101,100,49,0
+        db 115,111,99,107,116,121,112,101,0
 ktcc_L_str_668:
-        db 120,112,95,114,101,113,112,97,100,100,105,110,103,0
+        db 114,101,115,101,114,118,101,100,49,0
 ktcc_L_str_669:
-        db 114,101,115,101,114,118,101,100,0
+        db 120,112,95,114,101,113,112,97,100,100,105,110,103,0
 ktcc_L_str_670:
-        db 112,114,101,113,100,97,116,97,0
+        db 114,101,115,101,114,118,101,100,0
 ktcc_L_str_671:
-        db 110,101,116,119,111,114,107,95,105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
+        db 112,114,101,113,100,97,116,97,0
 ktcc_L_str_672:
-        db 105,110,101,116,95,110,116,111,97,0
+        db 110,101,116,119,111,114,107,95,105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
 ktcc_L_str_673:
-        db 105,110,101,116,95,97,100,100,114,0
+        db 105,110,101,116,95,110,116,111,97,0
 ktcc_L_str_674:
-        db 103,101,116,97,100,100,114,105,110,102,111,0
+        db 105,110,101,116,95,97,100,100,114,0
 ktcc_L_str_675:
-        db 99,99,97,65,0
+        db 103,101,116,97,100,100,114,105,110,102,111,0
 ktcc_L_str_676:
-        db 102,114,101,101,97,100,100,114,105,110,102,111,0
+        db 99,99,97,65,0
 ktcc_L_str_677:
-        db 97,0
+        db 102,114,101,101,97,100,100,114,105,110,102,111,0
 ktcc_L_str_678:
-        db 103,101,116,97,100,100,114,105,110,102,111,95,115,116,97,114,116,0
+        db 97,0
 ktcc_L_str_679:
-        db 99,99,97,65,82,0
+        db 103,101,116,97,100,100,114,105,110,102,111,95,115,116,97,114,116,0
 ktcc_L_str_680:
-        db 103,101,116,97,100,100,114,105,110,102,111,95,112,114,111,99,101,115,115,0
+        db 99,99,97,65,82,0
 ktcc_L_str_681:
-        db 82,65,0
+        db 103,101,116,97,100,100,114,105,110,102,111,95,112,114,111,99,101,115,115,0
 ktcc_L_str_682:
-        db 103,101,116,97,100,100,114,105,110,102,111,95,97,98,111,114,116,0
+        db 82,65,0
 ktcc_L_str_683:
+        db 103,101,116,97,100,100,114,105,110,102,111,95,97,98,111,114,116,0
+ktcc_L_str_684:
         db 82,0
         align 4
 xp_crt_symbols.colors.rel:
-        dd ktcc_L_str_684-xp_crt_symbols.colors.rel
         dd ktcc_L_str_685-xp_crt_symbols.colors.rel
         dd ktcc_L_str_686-xp_crt_symbols.colors.rel
         dd ktcc_L_str_687-xp_crt_symbols.colors.rel
@@ -58766,115 +58838,115 @@ xp_crt_symbols.colors.rel:
         dd ktcc_L_str_697-xp_crt_symbols.colors.rel
         dd ktcc_L_str_698-xp_crt_symbols.colors.rel
         dd ktcc_L_str_699-xp_crt_symbols.colors.rel
-ktcc_L_str_684:
-        db 98,108,97,99,107,0
+        dd ktcc_L_str_700-xp_crt_symbols.colors.rel
 ktcc_L_str_685:
-        db 98,108,117,101,0
+        db 98,108,97,99,107,0
 ktcc_L_str_686:
-        db 103,114,101,101,110,0
+        db 98,108,117,101,0
 ktcc_L_str_687:
-        db 99,121,97,110,0
+        db 103,114,101,101,110,0
 ktcc_L_str_688:
-        db 114,101,100,0
+        db 99,121,97,110,0
 ktcc_L_str_689:
-        db 109,97,103,101,110,116,97,0
+        db 114,101,100,0
 ktcc_L_str_690:
-        db 98,114,111,119,110,0
+        db 109,97,103,101,110,116,97,0
 ktcc_L_str_691:
-        db 108,105,103,104,116,103,114,97,121,0
+        db 98,114,111,119,110,0
 ktcc_L_str_692:
-        db 100,97,114,107,103,114,97,121,0
+        db 108,105,103,104,116,103,114,97,121,0
 ktcc_L_str_693:
-        db 108,105,103,104,116,98,108,117,101,0
+        db 100,97,114,107,103,114,97,121,0
 ktcc_L_str_694:
-        db 108,105,103,104,116,103,114,101,101,110,0
+        db 108,105,103,104,116,98,108,117,101,0
 ktcc_L_str_695:
-        db 108,105,103,104,116,99,121,97,110,0
+        db 108,105,103,104,116,103,114,101,101,110,0
 ktcc_L_str_696:
-        db 108,105,103,104,116,114,101,100,0
+        db 108,105,103,104,116,99,121,97,110,0
 ktcc_L_str_697:
-        db 108,105,103,104,116,109,97,103,101,110,116,97,0
+        db 108,105,103,104,116,114,101,100,0
 ktcc_L_str_698:
-        db 121,101,108,108,111,119,0
+        db 108,105,103,104,116,109,97,103,101,110,116,97,0
 ktcc_L_str_699:
-        db 119,104,105,116,101,0
+        db 121,101,108,108,111,119,0
 ktcc_L_str_700:
-        db 116,107,101,121,0
+        db 119,104,105,116,101,0
 ktcc_L_str_701:
-        db 99,104,97,114,99,111,100,101,0
+        db 116,107,101,121,0
 ktcc_L_str_702:
-        db 112,107,101,121,0
+        db 99,104,97,114,99,111,100,101,0
 ktcc_L_str_703:
-        db 99,114,116,95,105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
+        db 112,107,101,121,0
 ktcc_L_str_704:
-        db 103,111,116,111,120,121,0
+        db 99,114,116,95,105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
 ktcc_L_str_705:
-        db 105,105,0
+        db 103,111,116,111,120,121,0
 ktcc_L_str_706:
-        db 119,104,101,114,101,120,0
+        db 105,105,0
 ktcc_L_str_707:
-        db 119,104,101,114,101,121,0
+        db 119,104,101,114,101,120,0
 ktcc_L_str_708:
-        db 110,111,114,109,118,105,100,101,111,0
+        db 119,104,101,114,101,121,0
 ktcc_L_str_709:
-        db 116,101,120,116,98,97,99,107,103,114,111,117,110,100,0
+        db 110,111,114,109,118,105,100,101,111,0
 ktcc_L_str_710:
-        db 116,101,120,116,99,111,108,111,114,0
+        db 116,101,120,116,98,97,99,107,103,114,111,117,110,100,0
 ktcc_L_str_711:
-        db 99,108,114,101,111,108,0
+        db 116,101,120,116,99,111,108,111,114,0
 ktcc_L_str_712:
-        db 99,108,114,115,99,114,0
+        db 99,108,114,101,111,108,0
 ktcc_L_str_713:
-        db 107,101,121,112,114,101,115,115,101,100,0
+        db 99,108,114,115,99,114,0
 ktcc_L_str_714:
-        db 114,101,97,100,107,101,121,0
+        db 107,101,121,112,114,101,115,115,101,100,0
 ktcc_L_str_715:
-        db 114,101,97,100,107,101,121,101,120,0
+        db 114,101,97,100,107,101,121,0
 ktcc_L_str_716:
-        db 114,101,97,100,107,101,121,119,111,114,100,0
+        db 114,101,97,100,107,101,121,101,120,0
 ktcc_L_str_717:
-        db 115,101,116,116,105,116,108,101,0
+        db 114,101,97,100,107,101,121,119,111,114,100,0
 ktcc_L_str_718:
-        db 115,0
+        db 115,101,116,116,105,116,108,101,0
 ktcc_L_str_719:
-        db 100,101,108,97,121,0
+        db 115,0
 ktcc_L_str_720:
-        db 116,99,111,108,111,114,100,105,97,108,111,103,0
+        db 100,101,108,97,121,0
 ktcc_L_str_721:
-        db 116,111,112,101,110,100,105,97,108,111,103,0
+        db 116,99,111,108,111,114,100,105,97,108,111,103,0
 ktcc_L_str_722:
-        db 109,111,100,101,0
+        db 116,111,112,101,110,100,105,97,108,111,103,0
 ktcc_L_str_723:
-        db 115,116,97,116,117,115,0
+        db 109,111,100,101,0
 ktcc_L_str_724:
-        db 112,99,111,108,111,114,100,105,97,108,111,103,0
+        db 115,116,97,116,117,115,0
 ktcc_L_str_725:
-        db 112,111,112,101,110,100,105,97,108,111,103,0
+        db 112,99,111,108,111,114,100,105,97,108,111,103,0
 ktcc_L_str_726:
-        db 120,115,105,122,101,0
+        db 112,111,112,101,110,100,105,97,108,111,103,0
 ktcc_L_str_727:
-        db 121,115,105,122,101,0
+        db 120,115,105,122,101,0
 ktcc_L_str_728:
-        db 120,115,116,97,114,116,0
+        db 121,115,105,122,101,0
 ktcc_L_str_729:
-        db 121,115,116,97,114,116,0
+        db 120,115,116,97,114,116,0
 ktcc_L_str_730:
-        db 120,112,95,114,101,100,114,97,119,0
+        db 121,115,116,97,114,116,0
 ktcc_L_str_731:
-        db 105,110,105,116,0
+        db 120,112,95,114,101,100,114,97,119,0
 ktcc_L_str_732:
-        db 120,112,95,99,111,108,111,114,95,105,110,105,116,0
+        db 105,110,105,116,0
 ktcc_L_str_733:
-        db 120,112,95,111,112,101,110,95,105,110,105,116,0
+        db 120,112,95,99,111,108,111,114,95,105,110,105,116,0
 ktcc_L_str_734:
-        db 115,116,97,114,116,0
+        db 120,112,95,111,112,101,110,95,105,110,105,116,0
 ktcc_L_str_735:
-        db 120,112,95,99,111,108,111,114,95,115,116,97,114,116,0
+        db 115,116,97,114,116,0
 ktcc_L_str_736:
+        db 120,112,95,99,111,108,111,114,95,115,116,97,114,116,0
+ktcc_L_str_737:
         db 120,112,95,111,112,101,110,95,115,116,97,114,116,0
         align 4
 xp_dialog_symbols.names.rel:
-        dd ktcc_L_str_737-xp_dialog_symbols.names.rel
         dd ktcc_L_str_738-xp_dialog_symbols.names.rel
         dd ktcc_L_str_739-xp_dialog_symbols.names.rel
         dd ktcc_L_str_740-xp_dialog_symbols.names.rel
@@ -58885,129 +58957,127 @@ xp_dialog_symbols.names.rel:
         dd ktcc_L_str_745-xp_dialog_symbols.names.rel
         dd ktcc_L_str_746-xp_dialog_symbols.names.rel
         dd ktcc_L_str_747-xp_dialog_symbols.names.rel
-ktcc_L_str_737:
-        db 111,100,109,95,111,112,101,110,0
+        dd ktcc_L_str_748-xp_dialog_symbols.names.rel
 ktcc_L_str_738:
-        db 111,100,109,95,115,97,118,101,0
+        db 111,100,109,95,111,112,101,110,0
 ktcc_L_str_739:
-        db 111,100,109,95,100,105,114,0
+        db 111,100,109,95,115,97,118,101,0
 ktcc_L_str_740:
-        db 111,100,115,95,99,97,110,99,101,108,0
+        db 111,100,109,95,100,105,114,0
 ktcc_L_str_741:
-        db 111,100,115,95,111,107,0
+        db 111,100,115,95,99,97,110,99,101,108,0
 ktcc_L_str_742:
-        db 111,100,115,95,97,108,116,101,114,0
+        db 111,100,115,95,111,107,0
 ktcc_L_str_743:
-        db 99,100,109,95,112,97,108,101,116,116,101,95,116,111,110,101,0
+        db 111,100,115,95,97,108,116,101,114,0
 ktcc_L_str_744:
-        db 99,100,99,116,95,114,103,98,0
+        db 99,100,109,95,112,97,108,101,116,116,101,95,116,111,110,101,0
 ktcc_L_str_745:
-        db 99,100,115,95,99,97,110,99,101,108,0
+        db 99,100,99,116,95,114,103,98,0
 ktcc_L_str_746:
-        db 99,100,115,95,111,107,0
+        db 99,100,115,95,99,97,110,99,101,108,0
 ktcc_L_str_747:
-        db 99,100,115,95,97,108,116,101,114,0
+        db 99,100,115,95,111,107,0
 ktcc_L_str_748:
-        db 99,111,108,111,114,100,108,103,95,105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
+        db 99,100,115,95,97,108,116,101,114,0
 ktcc_L_str_749:
-        db 111,112,101,110,100,108,103,95,105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
+        db 99,111,108,111,114,100,108,103,95,105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
 ktcc_L_str_750:
-        db 99,111,108,111,114,116,121,112,101,0
+        db 111,112,101,110,100,108,103,95,105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
 ktcc_L_str_751:
-        db 99,111,108,111,114,0
+        db 99,111,108,111,114,116,121,112,101,0
 ktcc_L_str_752:
-        db 100,105,114,100,101,102,97,117,108,116,112,97,116,104,0
+        db 99,111,108,111,114,0
 ktcc_L_str_753:
-        db 111,112,101,110,100,105,114,112,97,116,104,0
+        db 100,105,114,100,101,102,97,117,108,116,112,97,116,104,0
 ktcc_L_str_754:
-        db 111,112,101,110,102,105,108,101,112,97,116,104,0
+        db 111,112,101,110,100,105,114,112,97,116,104,0
 ktcc_L_str_755:
-        db 102,105,108,101,110,97,109,101,97,114,101,97,0
+        db 111,112,101,110,102,105,108,101,112,97,116,104,0
 ktcc_L_str_756:
-        db 115,101,116,102,105,108,116,101,114,0
+        db 102,105,108,101,110,97,109,101,97,114,101,97,0
 ktcc_L_str_757:
-        db 120,112,95,111,112,101,110,95,115,101,116,102,105,108,116,101,114,0
+        db 115,101,116,102,105,108,116,101,114,0
 ktcc_L_str_758:
+        db 120,112,95,111,112,101,110,95,115,101,116,102,105,108,116,101,114,0
+ktcc_L_str_759:
         db 64,37,115,46,37,115,0
         align 16
 xp_libimg_symbols.constants:
-        dq ktcc_L_str_759
-        dd 1
-        db 4 dup 0
         dq ktcc_L_str_760
-        dd 2
+        dd 1
         db 4 dup 0
         dq ktcc_L_str_761
-        dd 3
-        db 4 dup 0
-        dq ktcc_L_str_762
-        dd 4
-        db 4 dup 0
-        dq ktcc_L_str_763
-        dd 5
-        db 4 dup 0
-        dq ktcc_L_str_764
-        dd 6
-        db 4 dup 0
-        dq ktcc_L_str_765
-        dd 7
-        db 4 dup 0
-        dq ktcc_L_str_766
-        dd 8
-        db 4 dup 0
-        dq ktcc_L_str_767
-        dd 9
-        db 4 dup 0
-        dq ktcc_L_str_768
-        dd 10
-        db 4 dup 0
-        dq ktcc_L_str_769
-        dd 11
-        db 4 dup 0
-        dq ktcc_L_str_770
-        dd 12
-        db 4 dup 0
-        dq ktcc_L_str_771
-        dd 13
-        db 4 dup 0
-        dq ktcc_L_str_772
-        dd 14
-        db 4 dup 0
-        dq ktcc_L_str_773
-        dd 0
-        db 4 dup 0
-        dq ktcc_L_str_774
-        dd 1
-        db 4 dup 0
-        dq ktcc_L_str_775
         dd 2
         db 4 dup 0
-        dq ktcc_L_str_776
+        dq ktcc_L_str_762
         dd 3
+        db 4 dup 0
+        dq ktcc_L_str_763
+        dd 4
+        db 4 dup 0
+        dq ktcc_L_str_764
+        dd 5
+        db 4 dup 0
+        dq ktcc_L_str_765
+        dd 6
+        db 4 dup 0
+        dq ktcc_L_str_766
+        dd 7
+        db 4 dup 0
+        dq ktcc_L_str_767
+        dd 8
+        db 4 dup 0
+        dq ktcc_L_str_768
+        dd 9
+        db 4 dup 0
+        dq ktcc_L_str_769
+        dd 10
+        db 4 dup 0
+        dq ktcc_L_str_770
+        dd 11
+        db 4 dup 0
+        dq ktcc_L_str_771
+        dd 12
+        db 4 dup 0
+        dq ktcc_L_str_772
+        dd 13
+        db 4 dup 0
+        dq ktcc_L_str_773
+        dd 14
+        db 4 dup 0
+        dq ktcc_L_str_774
+        dd 0
+        db 4 dup 0
+        dq ktcc_L_str_775
+        dd 1
+        db 4 dup 0
+        dq ktcc_L_str_776
+        dd 2
         db 4 dup 0
         dq ktcc_L_str_777
         dd 3
         db 4 dup 0
         dq ktcc_L_str_778
-        dd 4
+        dd 3
         db 4 dup 0
         dq ktcc_L_str_779
         dd 4
         db 4 dup 0
         dq ktcc_L_str_780
-        dd 5
+        dd 4
         db 4 dup 0
         dq ktcc_L_str_781
-        dd 6
+        dd 5
         db 4 dup 0
         dq ktcc_L_str_782
-        dd 7
+        dd 6
         db 4 dup 0
         dq ktcc_L_str_783
-        dd 0
+        dd 7
         db 4 dup 0
         dq ktcc_L_str_784
-        dd 1
+        dd 0
         db 4 dup 0
         dq ktcc_L_str_785
         dd 1
@@ -59016,242 +59086,244 @@ xp_libimg_symbols.constants:
         dd 1
         db 4 dup 0
         dq ktcc_L_str_787
-        dd 2
+        dd 1
         db 4 dup 0
         dq ktcc_L_str_788
-        dd 3
+        dd 2
         db 4 dup 0
         dq ktcc_L_str_789
-        dd 4
-        db 4 dup 0
-        dq ktcc_L_str_790
-        dd 5
-        db 4 dup 0
-        dq ktcc_L_str_791
-        dd 6
-        db 4 dup 0
-        dq ktcc_L_str_792
-        dd 7
-        db 4 dup 0
-        dq ktcc_L_str_793
-        dd 8
-        db 4 dup 0
-        dq ktcc_L_str_794
-        dd 9
-        db 4 dup 0
-        dq ktcc_L_str_795
-        dd 10
-        db 4 dup 0
-        dq ktcc_L_str_796
-        dd 2
-        db 4 dup 0
-        dq ktcc_L_str_797
-        dd 1
-        db 4 dup 0
-        dq ktcc_L_str_798
-        dd 2
-        db 4 dup 0
-        dq ktcc_L_str_799
         dd 3
         db 4 dup 0
-        dq ktcc_L_str_800
+        dq ktcc_L_str_790
         dd 4
         db 4 dup 0
-        dq ktcc_L_str_801
+        dq ktcc_L_str_791
         dd 5
         db 4 dup 0
-        dq ktcc_L_str_802
+        dq ktcc_L_str_792
         dd 6
         db 4 dup 0
-        dq ktcc_L_str_803
+        dq ktcc_L_str_793
         dd 7
         db 4 dup 0
-        dq ktcc_L_str_804
+        dq ktcc_L_str_794
         dd 8
         db 4 dup 0
-        dq ktcc_L_str_805
+        dq ktcc_L_str_795
         dd 9
         db 4 dup 0
-        dq ktcc_L_str_806
+        dq ktcc_L_str_796
         dd 10
         db 4 dup 0
-        dq ktcc_L_str_807
+        dq ktcc_L_str_797
+        dd 2
+        db 4 dup 0
+        dq ktcc_L_str_798
         dd 1
+        db 4 dup 0
+        dq ktcc_L_str_799
+        dd 2
+        db 4 dup 0
+        dq ktcc_L_str_800
+        dd 3
+        db 4 dup 0
+        dq ktcc_L_str_801
+        dd 4
+        db 4 dup 0
+        dq ktcc_L_str_802
+        dd 5
+        db 4 dup 0
+        dq ktcc_L_str_803
+        dd 6
+        db 4 dup 0
+        dq ktcc_L_str_804
+        dd 7
+        db 4 dup 0
+        dq ktcc_L_str_805
+        dd 8
+        db 4 dup 0
+        dq ktcc_L_str_806
+        dd 9
+        db 4 dup 0
+        dq ktcc_L_str_807
+        dd 10
         db 4 dup 0
         dq ktcc_L_str_808
         dd 1
         db 4 dup 0
         dq ktcc_L_str_809
-        dd 2
-        db 4 dup 0
-        dq ktcc_L_str_810
-        dd 3
-        db 4 dup 0
-        dq ktcc_L_str_811
         dd 1
         db 4 dup 0
-        dq ktcc_L_str_812
+        dq ktcc_L_str_810
         dd 2
         db 4 dup 0
-        dq ktcc_L_str_813
+        dq ktcc_L_str_811
         dd 3
+        db 4 dup 0
+        dq ktcc_L_str_812
+        dd 1
+        db 4 dup 0
+        dq ktcc_L_str_813
+        dd 2
         db 4 dup 0
         dq ktcc_L_str_814
         dd 3
         db 4 dup 0
         dq ktcc_L_str_815
+        dd 3
+        db 4 dup 0
+        dq ktcc_L_str_816
         dd 1
         db 4 dup 0
         db 16 dup 0
-ktcc_L_str_759:
-        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,98,109,112,0
 ktcc_L_str_760:
-        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,105,99,111,0
+        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,98,109,112,0
 ktcc_L_str_761:
-        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,99,117,114,0
+        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,105,99,111,0
 ktcc_L_str_762:
-        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,103,105,102,0
+        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,99,117,114,0
 ktcc_L_str_763:
-        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,112,110,103,0
+        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,103,105,102,0
 ktcc_L_str_764:
-        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,106,112,101,103,0
+        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,112,110,103,0
 ktcc_L_str_765:
-        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,116,103,97,0
+        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,106,112,101,103,0
 ktcc_L_str_766:
-        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,112,99,120,0
+        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,116,103,97,0
 ktcc_L_str_767:
-        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,120,99,102,0
+        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,112,99,120,0
 ktcc_L_str_768:
-        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,116,105,102,102,0
+        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,120,99,102,0
 ktcc_L_str_769:
-        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,112,110,109,0
+        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,116,105,102,102,0
 ktcc_L_str_770:
-        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,119,98,109,112,0
+        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,112,110,109,0
 ktcc_L_str_771:
-        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,120,98,109,0
+        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,119,98,109,112,0
 ktcc_L_str_772:
-        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,122,56,48,0
+        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,120,98,109,0
 ktcc_L_str_773:
-        db 108,105,98,105,109,103,95,115,99,97,108,101,95,110,111,110,101,0
+        db 108,105,98,105,109,103,95,102,111,114,109,97,116,95,122,56,48,0
 ktcc_L_str_774:
-        db 108,105,98,105,109,103,95,115,99,97,108,101,95,105,110,116,101,103,101,114,0
+        db 108,105,98,105,109,103,95,115,99,97,108,101,95,110,111,110,101,0
 ktcc_L_str_775:
-        db 108,105,98,105,109,103,95,115,99,97,108,101,95,116,105,108,101,0
+        db 108,105,98,105,109,103,95,115,99,97,108,101,95,105,110,116,101,103,101,114,0
 ktcc_L_str_776:
-        db 108,105,98,105,109,103,95,115,99,97,108,101,95,115,116,114,101,116,99,104,0
+        db 108,105,98,105,109,103,95,115,99,97,108,101,95,116,105,108,101,0
 ktcc_L_str_777:
-        db 108,105,98,105,109,103,95,115,99,97,108,101,95,102,105,116,95,98,111,116,104,0
+        db 108,105,98,105,109,103,95,115,99,97,108,101,95,115,116,114,101,116,99,104,0
 ktcc_L_str_778:
-        db 108,105,98,105,109,103,95,115,99,97,108,101,95,102,105,116,95,109,105,110,0
+        db 108,105,98,105,109,103,95,115,99,97,108,101,95,102,105,116,95,98,111,116,104,0
 ktcc_L_str_779:
-        db 108,105,98,105,109,103,95,115,99,97,108,101,95,102,105,116,95,114,101,99,116,0
+        db 108,105,98,105,109,103,95,115,99,97,108,101,95,102,105,116,95,109,105,110,0
 ktcc_L_str_780:
-        db 108,105,98,105,109,103,95,115,99,97,108,101,95,102,105,116,95,119,105,100,116,104,0
+        db 108,105,98,105,109,103,95,115,99,97,108,101,95,102,105,116,95,114,101,99,116,0
 ktcc_L_str_781:
-        db 108,105,98,105,109,103,95,115,99,97,108,101,95,102,105,116,95,104,101,105,103,104,116,0
+        db 108,105,98,105,109,103,95,115,99,97,108,101,95,102,105,116,95,119,105,100,116,104,0
 ktcc_L_str_782:
-        db 108,105,98,105,109,103,95,115,99,97,108,101,95,102,105,116,95,109,97,120,0
+        db 108,105,98,105,109,103,95,115,99,97,108,101,95,102,105,116,95,104,101,105,103,104,116,0
 ktcc_L_str_783:
-        db 108,105,98,105,109,103,95,105,110,116,101,114,95,110,111,110,101,0
+        db 108,105,98,105,109,103,95,115,99,97,108,101,95,102,105,116,95,109,97,120,0
 ktcc_L_str_784:
-        db 108,105,98,105,109,103,95,105,110,116,101,114,95,98,105,108,105,110,101,97,114,0
+        db 108,105,98,105,109,103,95,105,110,116,101,114,95,110,111,110,101,0
 ktcc_L_str_785:
-        db 108,105,98,105,109,103,95,105,110,116,101,114,95,100,101,102,97,117,108,116,0
+        db 108,105,98,105,109,103,95,105,110,116,101,114,95,98,105,108,105,110,101,97,114,0
 ktcc_L_str_786:
-        db 108,105,98,105,109,103,95,101,114,114,111,114,95,111,117,116,95,111,102,95,109,101,109,111,114,121,0
+        db 108,105,98,105,109,103,95,105,110,116,101,114,95,100,101,102,97,117,108,116,0
 ktcc_L_str_787:
-        db 108,105,98,105,109,103,95,101,114,114,111,114,95,102,111,114,109,97,116,0
+        db 108,105,98,105,109,103,95,101,114,114,111,114,95,111,117,116,95,111,102,95,109,101,109,111,114,121,0
 ktcc_L_str_788:
-        db 108,105,98,105,109,103,95,101,114,114,111,114,95,99,111,110,100,105,116,105,111,110,115,0
+        db 108,105,98,105,109,103,95,101,114,114,111,114,95,102,111,114,109,97,116,0
 ktcc_L_str_789:
-        db 108,105,98,105,109,103,95,101,114,114,111,114,95,98,105,116,95,100,101,112,116,104,0
+        db 108,105,98,105,109,103,95,101,114,114,111,114,95,99,111,110,100,105,116,105,111,110,115,0
 ktcc_L_str_790:
-        db 108,105,98,105,109,103,95,101,114,114,111,114,95,101,110,99,111,100,101,114,0
+        db 108,105,98,105,109,103,95,101,114,114,111,114,95,98,105,116,95,100,101,112,116,104,0
 ktcc_L_str_791:
-        db 108,105,98,105,109,103,95,101,114,114,111,114,95,115,114,99,95,116,121,112,101,0
+        db 108,105,98,105,109,103,95,101,114,114,111,114,95,101,110,99,111,100,101,114,0
 ktcc_L_str_792:
-        db 108,105,98,105,109,103,95,101,114,114,111,114,95,115,99,97,108,101,0
+        db 108,105,98,105,109,103,95,101,114,114,111,114,95,115,114,99,95,116,121,112,101,0
 ktcc_L_str_793:
-        db 108,105,98,105,109,103,95,101,114,114,111,114,95,105,110,116,101,114,0
+        db 108,105,98,105,109,103,95,101,114,114,111,114,95,115,99,97,108,101,0
 ktcc_L_str_794:
-        db 108,105,98,105,109,103,95,101,114,114,111,114,95,110,111,116,95,105,110,112,108,101,109,101,110,116,101,100,0
+        db 108,105,98,105,109,103,95,101,114,114,111,114,95,105,110,116,101,114,0
 ktcc_L_str_795:
-        db 108,105,98,105,109,103,95,101,114,114,111,114,95,105,110,118,97,108,105,100,95,105,110,112,117,116,0
+        db 108,105,98,105,109,103,95,101,114,114,111,114,95,110,111,116,95,105,110,112,108,101,109,101,110,116,101,100,0
 ktcc_L_str_796:
-        db 108,105,98,105,109,103,95,101,110,99,111,100,101,95,115,116,114,105,99,116,95,98,105,116,95,100,101,112,116,104,0
+        db 108,105,98,105,109,103,95,101,114,114,111,114,95,105,110,118,97,108,105,100,95,105,110,112,117,116,0
 ktcc_L_str_797:
-        db 105,109,97,103,101,95,98,112,112,56,105,0
+        db 108,105,98,105,109,103,95,101,110,99,111,100,101,95,115,116,114,105,99,116,95,98,105,116,95,100,101,112,116,104,0
 ktcc_L_str_798:
-        db 105,109,97,103,101,95,98,112,112,50,52,0
+        db 105,109,97,103,101,95,98,112,112,56,105,0
 ktcc_L_str_799:
-        db 105,109,97,103,101,95,98,112,112,51,50,0
+        db 105,109,97,103,101,95,98,112,112,50,52,0
 ktcc_L_str_800:
-        db 105,109,97,103,101,95,98,112,112,49,53,0
+        db 105,109,97,103,101,95,98,112,112,51,50,0
 ktcc_L_str_801:
-        db 105,109,97,103,101,95,98,112,112,49,54,0
+        db 105,109,97,103,101,95,98,112,112,49,53,0
 ktcc_L_str_802:
-        db 105,109,97,103,101,95,98,112,112,49,0
+        db 105,109,97,103,101,95,98,112,112,49,54,0
 ktcc_L_str_803:
-        db 105,109,97,103,101,95,98,112,112,56,103,0
+        db 105,109,97,103,101,95,98,112,112,49,0
 ktcc_L_str_804:
-        db 105,109,97,103,101,95,98,112,112,50,105,0
+        db 105,109,97,103,101,95,98,112,112,56,103,0
 ktcc_L_str_805:
-        db 105,109,97,103,101,95,98,112,112,52,105,0
+        db 105,109,97,103,101,95,98,112,112,50,105,0
 ktcc_L_str_806:
-        db 105,109,97,103,101,95,98,112,112,56,97,0
+        db 105,109,97,103,101,95,98,112,112,52,105,0
 ktcc_L_str_807:
-        db 105,109,97,103,101,95,105,115,95,97,110,105,109,97,116,101,100,0
+        db 105,109,97,103,101,95,98,112,112,56,97,0
 ktcc_L_str_808:
-        db 102,108,105,112,95,118,101,114,116,105,99,97,108,0
+        db 105,109,97,103,101,95,105,115,95,97,110,105,109,97,116,101,100,0
 ktcc_L_str_809:
-        db 102,108,105,112,95,104,111,114,105,122,111,110,116,97,108,0
+        db 102,108,105,112,95,118,101,114,116,105,99,97,108,0
 ktcc_L_str_810:
-        db 102,108,105,112,95,98,111,116,104,0
+        db 102,108,105,112,95,104,111,114,105,122,111,110,116,97,108,0
 ktcc_L_str_811:
-        db 114,111,116,97,116,101,95,57,48,95,99,119,0
+        db 102,108,105,112,95,98,111,116,104,0
 ktcc_L_str_812:
-        db 114,111,116,97,116,101,95,49,56,48,0
+        db 114,111,116,97,116,101,95,57,48,95,99,119,0
 ktcc_L_str_813:
-        db 114,111,116,97,116,101,95,50,55,48,95,99,119,0
+        db 114,111,116,97,116,101,95,49,56,48,0
 ktcc_L_str_814:
-        db 114,111,116,97,116,101,95,57,48,95,99,99,119,0
+        db 114,111,116,97,116,101,95,50,55,48,95,99,119,0
 ktcc_L_str_815:
-        db 114,111,116,97,116,101,95,50,55,48,95,99,99,119,0
+        db 114,111,116,97,116,101,95,57,48,95,99,99,119,0
 ktcc_L_str_816:
-        db 120,112,95,116,105,109,97,103,101,0
+        db 114,111,116,97,116,101,95,50,55,48,95,99,99,119,0
 ktcc_L_str_817:
-        db 116,105,109,97,103,101,0
+        db 120,112,95,116,105,109,97,103,101,0
 ktcc_L_str_818:
+        db 116,105,109,97,103,101,0
+ktcc_L_str_819:
         db 112,105,109,97,103,101,0
         align 16
 xp_libimg_symbols.fields:
-        dq ktcc_L_str_819
-        dq ktcc_L_str_537
-        dq ktcc_L_str_538
         dq ktcc_L_str_820
+        dq ktcc_L_str_538
+        dq ktcc_L_str_539
         dq ktcc_L_str_821
         dq ktcc_L_str_822
         dq ktcc_L_str_823
         dq ktcc_L_str_824
-        dq ktcc_L_str_408
-        dq ktcc_L_str_438
-        dq ktcc_L_str_719
+        dq ktcc_L_str_825
+        dq ktcc_L_str_409
+        dq ktcc_L_str_439
+        dq ktcc_L_str_720
         dq 0
-ktcc_L_str_819:
-        db 99,104,101,99,107,115,117,109,0
 ktcc_L_str_820:
-        db 110,101,120,116,0
+        db 99,104,101,99,107,115,117,109,0
 ktcc_L_str_821:
-        db 112,114,101,118,105,111,117,115,0
+        db 110,101,120,116,0
 ktcc_L_str_822:
-        db 105,109,97,103,101,116,121,112,101,0
+        db 112,114,101,118,105,111,117,115,0
 ktcc_L_str_823:
-        db 100,97,116,97,0
+        db 105,109,97,103,101,116,121,112,101,0
 ktcc_L_str_824:
+        db 100,97,116,97,0
+ktcc_L_str_825:
         db 112,97,108,101,116,116,101,0
         align 4
 xp_libimg_symbols.code.rel:
-        dd ktcc_L_str_825-xp_libimg_symbols.code.rel
         dd ktcc_L_str_826-xp_libimg_symbols.code.rel
         dd ktcc_L_str_827-xp_libimg_symbols.code.rel
         dd ktcc_L_str_828-xp_libimg_symbols.code.rel
@@ -59262,2532 +59334,2532 @@ xp_libimg_symbols.code.rel:
         dd ktcc_L_str_833-xp_libimg_symbols.code.rel
         dd ktcc_L_str_834-xp_libimg_symbols.code.rel
         dd ktcc_L_str_835-xp_libimg_symbols.code.rel
-ktcc_L_str_825:
-        db 67,104,101,99,107,115,117,109,0
+        dd ktcc_L_str_836-xp_libimg_symbols.code.rel
 ktcc_L_str_826:
-        db 87,105,100,116,104,0
+        db 67,104,101,99,107,115,117,109,0
 ktcc_L_str_827:
-        db 72,101,105,103,104,116,0
+        db 87,105,100,116,104,0
 ktcc_L_str_828:
-        db 78,101,120,116,0
+        db 72,101,105,103,104,116,0
 ktcc_L_str_829:
-        db 80,114,101,118,105,111,117,115,0
+        db 78,101,120,116,0
 ktcc_L_str_830:
-        db 84,121,112,101,0
+        db 80,114,101,118,105,111,117,115,0
 ktcc_L_str_831:
-        db 68,97,116,97,0
+        db 84,121,112,101,0
 ktcc_L_str_832:
-        db 80,97,108,101,116,116,101,0
+        db 68,97,116,97,0
 ktcc_L_str_833:
-        db 69,120,116,101,110,100,101,100,0
+        db 80,97,108,101,116,116,101,0
 ktcc_L_str_834:
-        db 70,108,97,103,115,0
+        db 69,120,116,101,110,100,101,100,0
 ktcc_L_str_835:
-        db 68,101,108,97,121,0
+        db 70,108,97,103,115,0
 ktcc_L_str_836:
-        db 116,105,109,97,103,101,100,101,99,111,100,101,111,112,116,105,111,110,115,0
+        db 68,101,108,97,121,0
 ktcc_L_str_837:
-        db 117,115,101,100,115,105,122,101,0
+        db 116,105,109,97,103,101,100,101,99,111,100,101,111,112,116,105,111,110,115,0
 ktcc_L_str_838:
-        db 98,97,99,107,103,114,111,117,110,100,99,111,108,111,114,0
+        db 117,115,101,100,115,105,122,101,0
 ktcc_L_str_839:
-        db 112,105,109,97,103,101,100,101,99,111,100,101,111,112,116,105,111,110,115,0
+        db 98,97,99,107,103,114,111,117,110,100,99,111,108,111,114,0
 ktcc_L_str_840:
-        db 120,112,95,116,102,111,114,109,97,116,105,115,102,117,110,99,116,105,111,110,0
+        db 112,105,109,97,103,101,100,101,99,111,100,101,111,112,116,105,111,110,115,0
 ktcc_L_str_841:
-        db 120,112,95,116,102,111,114,109,97,116,100,101,99,111,100,101,102,117,110,99,116,105,111,110,0
+        db 120,112,95,116,102,111,114,109,97,116,105,115,102,117,110,99,116,105,111,110,0
 ktcc_L_str_842:
-        db 112,105,111,0
+        db 120,112,95,116,102,111,114,109,97,116,100,101,99,111,100,101,102,117,110,99,116,105,111,110,0
 ktcc_L_str_843:
-        db 120,112,95,116,102,111,114,109,97,116,101,110,99,111,100,101,102,117,110,99,116,105,111,110,0
+        db 112,105,111,0
 ktcc_L_str_844:
-        db 109,105,112,0
+        db 120,112,95,116,102,111,114,109,97,116,101,110,99,111,100,101,102,117,110,99,116,105,111,110,0
 ktcc_L_str_845:
-        db 116,102,111,114,109,97,116,105,115,102,117,110,99,116,105,111,110,0
+        db 109,105,112,0
 ktcc_L_str_846:
-        db 116,102,111,114,109,97,116,100,101,99,111,100,101,102,117,110,99,116,105,111,110,0
+        db 116,102,111,114,109,97,116,105,115,102,117,110,99,116,105,111,110,0
 ktcc_L_str_847:
-        db 116,102,111,114,109,97,116,101,110,99,111,100,101,102,117,110,99,116,105,111,110,0
+        db 116,102,111,114,109,97,116,100,101,99,111,100,101,102,117,110,99,116,105,111,110,0
 ktcc_L_str_848:
-        db 116,102,111,114,109,97,116,115,116,97,98,108,101,101,110,116,114,121,0
+        db 116,102,111,114,109,97,116,101,110,99,111,100,101,102,117,110,99,116,105,111,110,0
 ktcc_L_str_849:
-        db 102,111,114,109,97,116,105,100,0
+        db 116,102,111,114,109,97,116,115,116,97,98,108,101,101,110,116,114,121,0
 ktcc_L_str_850:
-        db 99,97,112,97,98,105,108,105,116,105,101,115,0
+        db 102,111,114,109,97,116,105,100,0
 ktcc_L_str_851:
-        db 105,115,102,111,114,109,97,116,0
+        db 99,97,112,97,98,105,108,105,116,105,101,115,0
 ktcc_L_str_852:
-        db 100,101,99,111,100,101,0
+        db 105,115,102,111,114,109,97,116,0
 ktcc_L_str_853:
-        db 101,110,99,111,100,101,0
+        db 100,101,99,111,100,101,0
 ktcc_L_str_854:
-        db 112,102,111,114,109,97,116,115,116,97,98,108,101,101,110,116,114,121,0
+        db 101,110,99,111,100,101,0
 ktcc_L_str_855:
-        db 120,112,95,104,108,105,98,105,109,103,0
+        db 112,102,111,114,109,97,116,115,116,97,98,108,101,101,110,116,114,121,0
 ktcc_L_str_856:
-        db 104,108,105,98,105,109,103,0
+        db 120,112,95,104,108,105,98,105,109,103,0
 ktcc_L_str_857:
-        db 108,105,98,105,109,103,95,105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
+        db 104,108,105,98,105,109,103,0
 ktcc_L_str_858:
-        db 105,109,103,95,105,115,95,105,109,103,0
+        db 108,105,98,105,109,103,95,105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
 ktcc_L_str_859:
-        db 105,109,103,95,100,101,99,111,100,101,0
+        db 105,109,103,95,105,115,95,105,109,103,0
 ktcc_L_str_860:
-        db 105,109,103,95,101,110,99,111,100,101,0
+        db 105,109,103,95,100,101,99,111,100,101,0
 ktcc_L_str_861:
-        db 105,109,103,95,99,111,117,110,116,0
+        db 105,109,103,95,101,110,99,111,100,101,0
 ktcc_L_str_862:
-        db 109,0
+        db 105,109,103,95,99,111,117,110,116,0
 ktcc_L_str_863:
-        db 105,109,103,95,100,114,97,119,0
+        db 109,0
 ktcc_L_str_864:
-        db 109,105,105,105,105,105,105,0
+        db 105,109,103,95,100,114,97,119,0
 ktcc_L_str_865:
-        db 105,109,103,95,99,114,101,97,116,101,0
+        db 109,105,105,105,105,105,105,0
 ktcc_L_str_866:
-        db 105,105,105,0
+        db 105,109,103,95,99,114,101,97,116,101,0
 ktcc_L_str_867:
-        db 105,109,103,95,100,101,115,116,114,111,121,0
+        db 105,105,105,0
 ktcc_L_str_868:
-        db 105,109,103,95,116,111,95,114,103,98,50,0
+        db 105,109,103,95,100,101,115,116,114,111,121,0
 ktcc_L_str_869:
-        db 109,112,0
+        db 105,109,103,95,116,111,95,114,103,98,50,0
 ktcc_L_str_870:
-        db 105,109,103,95,99,111,110,118,101,114,116,0
+        db 109,112,0
 ktcc_L_str_871:
-        db 109,109,105,105,105,0
+        db 105,109,103,95,99,111,110,118,101,114,116,0
 ktcc_L_str_872:
-        db 105,109,103,95,115,99,97,108,101,0
+        db 109,109,105,105,105,0
 ktcc_L_str_873:
-        db 109,105,105,105,105,109,105,105,105,105,0
+        db 105,109,103,95,115,99,97,108,101,0
 ktcc_L_str_874:
-        db 105,110,118,97,108,105,100,32,105,109,97,103,101,32,102,117,110,99,116,105,111,110,32,100,101,99,108,97,114,97,116,105,111,110,0
+        db 109,105,105,105,105,109,105,105,105,105,0
 ktcc_L_str_875:
-        db 116,107,111,115,103,108,99,111,110,116,101,120,116,0
+        db 105,110,118,97,108,105,100,32,105,109,97,103,101,32,102,117,110,99,116,105,111,110,32,100,101,99,108,97,114,97,116,105,111,110,0
 ktcc_L_str_876:
+        db 116,107,111,115,103,108,99,111,110,116,101,120,116,0
+ktcc_L_str_877:
         db 103,108,99,111,110,116,101,120,116,0
         align 16
 xp_tinygl_symbols.fields:
-        dq ktcc_L_str_877
         dq ktcc_L_str_878
-        dq ktcc_L_str_561
+        dq ktcc_L_str_879
         dq ktcc_L_str_562
+        dq ktcc_L_str_563
         dq 0
-ktcc_L_str_877:
-        db 100,120,0
 ktcc_L_str_878:
+        db 100,120,0
+ktcc_L_str_879:
         db 100,121,0
         align 16
 xp_tinygl_symbols.aliases:
-        dq ktcc_L_str_879
-        dq ktcc_L_str_394
         dq ktcc_L_str_880
-        dq ktcc_L_str_406
+        dq ktcc_L_str_395
         dq ktcc_L_str_881
-        dq ktcc_L_str_394
+        dq ktcc_L_str_407
         dq ktcc_L_str_882
-        dq ktcc_L_str_404
+        dq ktcc_L_str_395
         dq ktcc_L_str_883
-        dq ktcc_L_str_403
+        dq ktcc_L_str_405
         dq ktcc_L_str_884
-        dq ktcc_L_str_394
+        dq ktcc_L_str_404
         dq ktcc_L_str_885
-        dq ktcc_L_str_394
+        dq ktcc_L_str_395
         dq ktcc_L_str_886
-        dq ktcc_L_str_399
+        dq ktcc_L_str_395
         dq ktcc_L_str_887
-        dq ktcc_L_str_401
+        dq ktcc_L_str_400
         dq ktcc_L_str_888
-        dq ktcc_L_str_394
+        dq ktcc_L_str_402
         dq ktcc_L_str_889
-        dq ktcc_L_str_412
+        dq ktcc_L_str_395
         dq ktcc_L_str_890
-        dq ktcc_L_str_412
+        dq ktcc_L_str_413
         dq ktcc_L_str_891
-        dq ktcc_L_str_125
+        dq ktcc_L_str_413
         dq ktcc_L_str_892
-        dq ktcc_L_str_125
+        dq ktcc_L_str_126
         dq ktcc_L_str_893
-        dq ktcc_L_str_176
-ktcc_L_str_879:
-        db 103,108,101,110,117,109,0
+        dq ktcc_L_str_126
+        dq ktcc_L_str_894
+        dq ktcc_L_str_177
 ktcc_L_str_880:
-        db 103,108,98,111,111,108,101,97,110,0
+        db 103,108,101,110,117,109,0
 ktcc_L_str_881:
-        db 103,108,98,105,116,102,105,101,108,100,0
+        db 103,108,98,111,111,108,101,97,110,0
 ktcc_L_str_882:
-        db 103,108,98,121,116,101,0
+        db 103,108,98,105,116,102,105,101,108,100,0
 ktcc_L_str_883:
-        db 103,108,115,104,111,114,116,0
+        db 103,108,98,121,116,101,0
 ktcc_L_str_884:
-        db 103,108,105,110,116,0
+        db 103,108,115,104,111,114,116,0
 ktcc_L_str_885:
-        db 103,108,115,105,122,101,105,0
+        db 103,108,105,110,116,0
 ktcc_L_str_886:
-        db 103,108,117,98,121,116,101,0
+        db 103,108,115,105,122,101,105,0
 ktcc_L_str_887:
-        db 103,108,117,115,104,111,114,116,0
+        db 103,108,117,98,121,116,101,0
 ktcc_L_str_888:
-        db 103,108,117,105,110,116,0
+        db 103,108,117,115,104,111,114,116,0
 ktcc_L_str_889:
-        db 103,108,102,108,111,97,116,0
+        db 103,108,117,105,110,116,0
 ktcc_L_str_890:
-        db 103,108,99,108,97,109,112,102,0
+        db 103,108,102,108,111,97,116,0
 ktcc_L_str_891:
-        db 103,108,100,111,117,98,108,101,0
+        db 103,108,99,108,97,109,112,102,0
 ktcc_L_str_892:
-        db 103,108,99,108,97,109,112,100,0
+        db 103,108,100,111,117,98,108,101,0
 ktcc_L_str_893:
-        db 103,108,118,111,105,100,0
+        db 103,108,99,108,97,109,112,100,0
 ktcc_L_str_894:
-        db 112,37,115,0
+        db 103,108,118,111,105,100,0
 ktcc_L_str_895:
+        db 112,37,115,0
+ktcc_L_str_896:
         db 103,108,117,113,117,97,100,114,105,99,111,98,106,0
         align 16
 xp_tinygl_symbols.arrays:
-        dq ktcc_L_str_896
         dq ktcc_L_str_897
         dq ktcc_L_str_898
-ktcc_L_str_896:
-        db 116,103,108,97,114,114,97,121,105,52,0
+        dq ktcc_L_str_899
 ktcc_L_str_897:
-        db 116,103,108,97,114,114,97,121,102,51,0
+        db 116,103,108,97,114,114,97,121,105,52,0
 ktcc_L_str_898:
-        db 116,103,108,97,114,114,97,121,102,52,0
+        db 116,103,108,97,114,114,97,121,102,51,0
 ktcc_L_str_899:
-        db 103,108,95,102,97,108,115,101,0
+        db 116,103,108,97,114,114,97,121,102,52,0
 ktcc_L_str_900:
+        db 103,108,95,102,97,108,115,101,0
+ktcc_L_str_901:
         db 103,108,95,116,114,117,101,0
         align 16
 xp_tinygl_symbols.constants:
-        dq ktcc_L_str_901
+        dq ktcc_L_str_902
         dd 100010
         db 4 dup 0
-        dq ktcc_L_str_902
+        dq ktcc_L_str_903
         dd 100011
         db 4 dup 0
-        dq ktcc_L_str_903
+        dq ktcc_L_str_904
         dd 100012
         db 4 dup 0
-        dq ktcc_L_str_904
+        dq ktcc_L_str_905
         dd 100020
         db 4 dup 0
-        dq ktcc_L_str_905
+        dq ktcc_L_str_906
         dd 100021
         db 4 dup 0
-        dq ktcc_L_str_906
-        dd 0
-        db 4 dup 0
         dq ktcc_L_str_907
-        dd 1280
+        dd 0
         db 4 dup 0
         dq ktcc_L_str_908
-        dd 1281
+        dd 1280
         db 4 dup 0
         dq ktcc_L_str_909
-        dd 1282
+        dd 1281
         db 4 dup 0
         dq ktcc_L_str_910
-        dd 1283
+        dd 1282
         db 4 dup 0
         dq ktcc_L_str_911
-        dd 1284
+        dd 1283
         db 4 dup 0
         dq ktcc_L_str_912
-        dd 1285
+        dd 1284
         db 4 dup 0
         dq ktcc_L_str_913
-        dd 1
+        dd 1285
         db 4 dup 0
         dq ktcc_L_str_914
-        dd 2
+        dd 1
         db 4 dup 0
         dq ktcc_L_str_915
-        dd 4
-        db 4 dup 0
-        dq ktcc_L_str_916
-        dd 8
-        db 4 dup 0
-        dq ktcc_L_str_917
-        dd 16
-        db 4 dup 0
-        dq ktcc_L_str_918
-        dd 32
-        db 4 dup 0
-        dq ktcc_L_str_919
-        dd 64
-        db 4 dup 0
-        dq ktcc_L_str_920
-        dd 128
-        db 4 dup 0
-        dq ktcc_L_str_921
-        dd 256
-        db 4 dup 0
-        dq ktcc_L_str_922
-        dd 512
-        db 4 dup 0
-        dq ktcc_L_str_923
-        dd 1024
-        db 4 dup 0
-        dq ktcc_L_str_924
-        dd 2048
-        db 4 dup 0
-        dq ktcc_L_str_925
-        dd 4096
-        db 4 dup 0
-        dq ktcc_L_str_926
-        dd 8192
-        db 4 dup 0
-        dq ktcc_L_str_927
-        dd 16384
-        db 4 dup 0
-        dq ktcc_L_str_928
-        dd 32768
-        db 4 dup 0
-        dq ktcc_L_str_929
-        dd 65536
-        db 4 dup 0
-        dq ktcc_L_str_930
-        dd 131072
-        db 4 dup 0
-        dq ktcc_L_str_931
-        dd 262144
-        db 4 dup 0
-        dq ktcc_L_str_932
-        dd 524288
-        db 4 dup 0
-        dq ktcc_L_str_933
-        dd 1048575
-        db 4 dup 0
-        dq ktcc_L_str_934
-        dd 0
-        db 4 dup 0
-        dq ktcc_L_str_935
-        dd 1
-        db 4 dup 0
-        dq ktcc_L_str_936
         dd 2
         db 4 dup 0
-        dq ktcc_L_str_937
-        dd 3
-        db 4 dup 0
-        dq ktcc_L_str_938
+        dq ktcc_L_str_916
         dd 4
         db 4 dup 0
-        dq ktcc_L_str_939
-        dd 5
-        db 4 dup 0
-        dq ktcc_L_str_940
-        dd 6
-        db 4 dup 0
-        dq ktcc_L_str_941
-        dd 7
-        db 4 dup 0
-        dq ktcc_L_str_942
+        dq ktcc_L_str_917
         dd 8
         db 4 dup 0
-        dq ktcc_L_str_943
-        dd 9
+        dq ktcc_L_str_918
+        dd 16
         db 4 dup 0
-        dq ktcc_L_str_944
+        dq ktcc_L_str_919
+        dd 32
+        db 4 dup 0
+        dq ktcc_L_str_920
+        dd 64
+        db 4 dup 0
+        dq ktcc_L_str_921
+        dd 128
+        db 4 dup 0
+        dq ktcc_L_str_922
         dd 256
         db 4 dup 0
-        dq ktcc_L_str_945
-        dd 257
-        db 4 dup 0
-        dq ktcc_L_str_946
-        dd 258
-        db 4 dup 0
-        dq ktcc_L_str_947
-        dd 259
-        db 4 dup 0
-        dq ktcc_L_str_948
-        dd 260
-        db 4 dup 0
-        dq ktcc_L_str_949
+        dq ktcc_L_str_923
         dd 512
         db 4 dup 0
-        dq ktcc_L_str_950
-        dd 513
-        db 4 dup 0
-        dq ktcc_L_str_951
-        dd 514
-        db 4 dup 0
-        dq ktcc_L_str_952
-        dd 515
-        db 4 dup 0
-        dq ktcc_L_str_953
-        dd 516
-        db 4 dup 0
-        dq ktcc_L_str_954
-        dd 517
-        db 4 dup 0
-        dq ktcc_L_str_955
-        dd 518
-        db 4 dup 0
-        dq ktcc_L_str_956
-        dd 519
-        db 4 dup 0
-        dq ktcc_L_str_957
-        dd 0
-        db 4 dup 0
-        dq ktcc_L_str_958
-        dd 1
-        db 4 dup 0
-        dq ktcc_L_str_959
-        dd 768
-        db 4 dup 0
-        dq ktcc_L_str_960
-        dd 769
-        db 4 dup 0
-        dq ktcc_L_str_961
-        dd 770
-        db 4 dup 0
-        dq ktcc_L_str_962
-        dd 771
-        db 4 dup 0
-        dq ktcc_L_str_963
-        dd 772
-        db 4 dup 0
-        dq ktcc_L_str_964
-        dd 773
-        db 4 dup 0
-        dq ktcc_L_str_965
-        dd 774
-        db 4 dup 0
-        dq ktcc_L_str_966
-        dd 775
-        db 4 dup 0
-        dq ktcc_L_str_967
-        dd 776
-        db 4 dup 0
-        dq ktcc_L_str_968
-        dd 0
-        db 4 dup 0
-        dq ktcc_L_str_969
+        dq ktcc_L_str_924
         dd 1024
         db 4 dup 0
-        dq ktcc_L_str_970
-        dd 1025
-        db 4 dup 0
-        dq ktcc_L_str_971
-        dd 1026
-        db 4 dup 0
-        dq ktcc_L_str_972
-        dd 1027
-        db 4 dup 0
-        dq ktcc_L_str_973
-        dd 1028
-        db 4 dup 0
-        dq ktcc_L_str_974
-        dd 1029
-        db 4 dup 0
-        dq ktcc_L_str_975
-        dd 1030
-        db 4 dup 0
-        dq ktcc_L_str_976
-        dd 1031
-        db 4 dup 0
-        dq ktcc_L_str_977
-        dd 1032
-        db 4 dup 0
-        dq ktcc_L_str_978
-        dd 1033
-        db 4 dup 0
-        dq ktcc_L_str_979
-        dd 1034
-        db 4 dup 0
-        dq ktcc_L_str_980
-        dd 1035
-        db 4 dup 0
-        dq ktcc_L_str_981
-        dd 1036
-        db 4 dup 0
-        dq ktcc_L_str_982
-        dd 1536
-        db 4 dup 0
-        dq ktcc_L_str_983
-        dd 1537
-        db 4 dup 0
-        dq ktcc_L_str_984
-        dd 1538
-        db 4 dup 0
-        dq ktcc_L_str_985
-        dd 1539
-        db 4 dup 0
-        dq ktcc_L_str_986
-        dd 1540
-        db 4 dup 0
-        dq ktcc_L_str_987
-        dd 1792
-        db 4 dup 0
-        dq ktcc_L_str_988
-        dd 1793
-        db 4 dup 0
-        dq ktcc_L_str_989
-        dd 1794
-        db 4 dup 0
-        dq ktcc_L_str_990
-        dd 1795
-        db 4 dup 0
-        dq ktcc_L_str_991
-        dd 1796
-        db 4 dup 0
-        dq ktcc_L_str_992
-        dd 1797
-        db 4 dup 0
-        dq ktcc_L_str_993
-        dd 1798
-        db 4 dup 0
-        dq ktcc_L_str_994
-        dd 1799
-        db 4 dup 0
-        dq ktcc_L_str_995
+        dq ktcc_L_str_925
         dd 2048
         db 4 dup 0
-        dq ktcc_L_str_996
-        dd 2049
-        db 4 dup 0
-        dq ktcc_L_str_997
-        dd 2304
-        db 4 dup 0
-        dq ktcc_L_str_998
-        dd 2305
-        db 4 dup 0
-        dq ktcc_L_str_999
-        dd 2560
-        db 4 dup 0
-        dq ktcc_L_str_1000
-        dd 2561
-        db 4 dup 0
-        dq ktcc_L_str_1001
-        dd 2562
-        db 4 dup 0
-        dq ktcc_L_str_1002
-        dd 3184
-        db 4 dup 0
-        dq ktcc_L_str_1003
-        dd 3185
-        db 4 dup 0
-        dq ktcc_L_str_1004
-        dd 3186
-        db 4 dup 0
-        dq ktcc_L_str_1005
-        dd 3187
-        db 4 dup 0
-        dq ktcc_L_str_1006
-        dd 3188
-        db 4 dup 0
-        dq ktcc_L_str_1007
-        dd 3189
-        db 4 dup 0
-        dq ktcc_L_str_1008
-        dd 3190
-        db 4 dup 0
-        dq ktcc_L_str_1009
-        dd 3191
-        db 4 dup 0
-        dq ktcc_L_str_1010
-        dd 3192
-        db 4 dup 0
-        dq ktcc_L_str_1011
-        dd 3193
-        db 4 dup 0
-        dq ktcc_L_str_1012
-        dd 2816
-        db 4 dup 0
-        dq ktcc_L_str_1013
-        dd 2817
-        db 4 dup 0
-        dq ktcc_L_str_1014
-        dd 2818
-        db 4 dup 0
-        dq ktcc_L_str_1015
-        dd 2819
-        db 4 dup 0
-        dq ktcc_L_str_1016
-        dd 2820
-        db 4 dup 0
-        dq ktcc_L_str_1017
-        dd 2821
-        db 4 dup 0
-        dq ktcc_L_str_1018
-        dd 2822
-        db 4 dup 0
-        dq ktcc_L_str_1019
-        dd 2823
-        db 4 dup 0
-        dq ktcc_L_str_1020
-        dd 2824
-        db 4 dup 0
-        dq ktcc_L_str_1021
-        dd 2825
-        db 4 dup 0
-        dq ktcc_L_str_1022
-        dd 2832
-        db 4 dup 0
-        dq ktcc_L_str_1023
-        dd 2833
-        db 4 dup 0
-        dq ktcc_L_str_1024
-        dd 2834
-        db 4 dup 0
-        dq ktcc_L_str_1025
-        dd 2835
-        db 4 dup 0
-        dq ktcc_L_str_1026
-        dd 2848
-        db 4 dup 0
-        dq ktcc_L_str_1027
-        dd 2849
-        db 4 dup 0
-        dq ktcc_L_str_1028
-        dd 2850
-        db 4 dup 0
-        dq ktcc_L_str_1029
-        dd 2851
-        db 4 dup 0
-        dq ktcc_L_str_1030
-        dd 2852
-        db 4 dup 0
-        dq ktcc_L_str_1031
-        dd 2853
-        db 4 dup 0
-        dq ktcc_L_str_1032
-        dd 2854
-        db 4 dup 0
-        dq ktcc_L_str_1033
-        dd 2864
-        db 4 dup 0
-        dq ktcc_L_str_1034
-        dd 2865
-        db 4 dup 0
-        dq ktcc_L_str_1035
-        dd 2866
-        db 4 dup 0
-        dq ktcc_L_str_1036
-        dd 2867
-        db 4 dup 0
-        dq ktcc_L_str_1037
-        dd 2880
-        db 4 dup 0
-        dq ktcc_L_str_1038
-        dd 2881
-        db 4 dup 0
-        dq ktcc_L_str_1039
-        dd 2882
-        db 4 dup 0
-        dq ktcc_L_str_1040
-        dd 2883
-        db 4 dup 0
-        dq ktcc_L_str_1041
-        dd 2884
-        db 4 dup 0
-        dq ktcc_L_str_1042
-        dd 2885
-        db 4 dup 0
-        dq ktcc_L_str_1043
-        dd 2886
-        db 4 dup 0
-        dq ktcc_L_str_1044
-        dd 2896
-        db 4 dup 0
-        dq ktcc_L_str_1045
-        dd 2897
-        db 4 dup 0
-        dq ktcc_L_str_1046
-        dd 2898
-        db 4 dup 0
-        dq ktcc_L_str_1047
-        dd 2899
-        db 4 dup 0
-        dq ktcc_L_str_1048
-        dd 2900
-        db 4 dup 0
-        dq ktcc_L_str_1049
-        dd 2901
-        db 4 dup 0
-        dq ktcc_L_str_1050
-        dd 2902
-        db 4 dup 0
-        dq ktcc_L_str_1051
-        dd 2903
-        db 4 dup 0
-        dq ktcc_L_str_1052
-        dd 2912
-        db 4 dup 0
-        dq ktcc_L_str_1053
-        dd 2913
-        db 4 dup 0
-        dq ktcc_L_str_1054
-        dd 2914
-        db 4 dup 0
-        dq ktcc_L_str_1055
-        dd 2915
-        db 4 dup 0
-        dq ktcc_L_str_1056
-        dd 2916
-        db 4 dup 0
-        dq ktcc_L_str_1057
-        dd 2917
-        db 4 dup 0
-        dq ktcc_L_str_1058
-        dd 2918
-        db 4 dup 0
-        dq ktcc_L_str_1059
-        dd 2928
-        db 4 dup 0
-        dq ktcc_L_str_1060
-        dd 2929
-        db 4 dup 0
-        dq ktcc_L_str_1061
-        dd 2930
-        db 4 dup 0
-        dq ktcc_L_str_1062
-        dd 2931
-        db 4 dup 0
-        dq ktcc_L_str_1063
-        dd 2932
-        db 4 dup 0
-        dq ktcc_L_str_1064
-        dd 2944
-        db 4 dup 0
-        dq ktcc_L_str_1065
-        dd 2960
-        db 4 dup 0
-        dq ktcc_L_str_1066
-        dd 2961
-        db 4 dup 0
-        dq ktcc_L_str_1067
-        dd 2962
-        db 4 dup 0
-        dq ktcc_L_str_1068
-        dd 2963
-        db 4 dup 0
-        dq ktcc_L_str_1069
-        dd 2964
-        db 4 dup 0
-        dq ktcc_L_str_1070
-        dd 2965
-        db 4 dup 0
-        dq ktcc_L_str_1071
-        dd 2966
-        db 4 dup 0
-        dq ktcc_L_str_1072
-        dd 2967
-        db 4 dup 0
-        dq ktcc_L_str_1073
-        dd 2968
-        db 4 dup 0
-        dq ktcc_L_str_1074
-        dd 2976
-        db 4 dup 0
-        dq ktcc_L_str_1075
-        dd 2977
-        db 4 dup 0
-        dq ktcc_L_str_1076
-        dd 2978
-        db 4 dup 0
-        dq ktcc_L_str_1077
-        dd 2979
-        db 4 dup 0
-        dq ktcc_L_str_1078
-        dd 2980
-        db 4 dup 0
-        dq ktcc_L_str_1079
-        dd 2981
-        db 4 dup 0
-        dq ktcc_L_str_1080
-        dd 2982
-        db 4 dup 0
-        dq ktcc_L_str_1081
-        dd 2983
-        db 4 dup 0
-        dq ktcc_L_str_1082
-        dd 2984
-        db 4 dup 0
-        dq ktcc_L_str_1083
-        dd 2992
-        db 4 dup 0
-        dq ktcc_L_str_1084
-        dd 3008
-        db 4 dup 0
-        dq ktcc_L_str_1085
-        dd 3009
-        db 4 dup 0
-        dq ktcc_L_str_1086
-        dd 3010
-        db 4 dup 0
-        dq ktcc_L_str_1087
-        dd 3024
-        db 4 dup 0
-        dq ktcc_L_str_1088
-        dd 3040
-        db 4 dup 0
-        dq ktcc_L_str_1089
-        dd 3041
-        db 4 dup 0
-        dq ktcc_L_str_1090
-        dd 3042
-        db 4 dup 0
-        dq ktcc_L_str_1091
-        dd 3056
-        db 4 dup 0
-        dq ktcc_L_str_1092
-        dd 3057
-        db 4 dup 0
-        dq ktcc_L_str_1093
-        dd 3072
-        db 4 dup 0
-        dq ktcc_L_str_1094
-        dd 3073
-        db 4 dup 0
-        dq ktcc_L_str_1095
-        dd 3074
-        db 4 dup 0
-        dq ktcc_L_str_1096
-        dd 3088
-        db 4 dup 0
-        dq ktcc_L_str_1097
-        dd 3089
-        db 4 dup 0
-        dq ktcc_L_str_1098
-        dd 3104
-        db 4 dup 0
-        dq ktcc_L_str_1099
-        dd 3105
-        db 4 dup 0
-        dq ktcc_L_str_1100
-        dd 3106
-        db 4 dup 0
-        dq ktcc_L_str_1101
-        dd 3107
-        db 4 dup 0
-        dq ktcc_L_str_1102
-        dd 3120
-        db 4 dup 0
-        dq ktcc_L_str_1103
-        dd 3121
-        db 4 dup 0
-        dq ktcc_L_str_1104
-        dd 3122
-        db 4 dup 0
-        dq ktcc_L_str_1105
-        dd 3123
-        db 4 dup 0
-        dq ktcc_L_str_1106
-        dd 3136
-        db 4 dup 0
-        dq ktcc_L_str_1107
-        dd 3152
-        db 4 dup 0
-        dq ktcc_L_str_1108
-        dd 3153
-        db 4 dup 0
-        dq ktcc_L_str_1109
-        dd 3154
-        db 4 dup 0
-        dq ktcc_L_str_1110
-        dd 3155
-        db 4 dup 0
-        dq ktcc_L_str_1111
-        dd 3156
-        db 4 dup 0
-        dq ktcc_L_str_1112
-        dd 3168
-        db 4 dup 0
-        dq ktcc_L_str_1113
-        dd 3169
-        db 4 dup 0
-        dq ktcc_L_str_1114
-        dd 3170
-        db 4 dup 0
-        dq ktcc_L_str_1115
-        dd 3171
-        db 4 dup 0
-        dq ktcc_L_str_1116
-        dd 3248
-        db 4 dup 0
-        dq ktcc_L_str_1117
-        dd 3249
-        db 4 dup 0
-        dq ktcc_L_str_1118
-        dd 3250
-        db 4 dup 0
-        dq ktcc_L_str_1119
-        dd 3251
-        db 4 dup 0
-        dq ktcc_L_str_1120
-        dd 3252
-        db 4 dup 0
-        dq ktcc_L_str_1121
-        dd 3253
-        db 4 dup 0
-        dq ktcc_L_str_1122
-        dd 3254
-        db 4 dup 0
-        dq ktcc_L_str_1123
-        dd 3255
-        db 4 dup 0
-        dq ktcc_L_str_1124
-        dd 3256
-        db 4 dup 0
-        dq ktcc_L_str_1125
-        dd 3257
-        db 4 dup 0
-        dq ktcc_L_str_1126
-        dd 3312
-        db 4 dup 0
-        dq ktcc_L_str_1127
-        dd 3313
-        db 4 dup 0
-        dq ktcc_L_str_1128
-        dd 3314
-        db 4 dup 0
-        dq ktcc_L_str_1129
-        dd 3315
-        db 4 dup 0
-        dq ktcc_L_str_1130
-        dd 3316
-        db 4 dup 0
-        dq ktcc_L_str_1131
-        dd 3317
-        db 4 dup 0
-        dq ktcc_L_str_1132
-        dd 3328
-        db 4 dup 0
-        dq ktcc_L_str_1133
-        dd 3329
-        db 4 dup 0
-        dq ktcc_L_str_1134
-        dd 3330
-        db 4 dup 0
-        dq ktcc_L_str_1135
-        dd 3331
-        db 4 dup 0
-        dq ktcc_L_str_1136
-        dd 3332
-        db 4 dup 0
-        dq ktcc_L_str_1137
-        dd 3333
-        db 4 dup 0
-        dq ktcc_L_str_1138
-        dd 3344
-        db 4 dup 0
-        dq ktcc_L_str_1139
-        dd 3345
-        db 4 dup 0
-        dq ktcc_L_str_1140
-        dd 3346
-        db 4 dup 0
-        dq ktcc_L_str_1141
-        dd 3347
-        db 4 dup 0
-        dq ktcc_L_str_1142
-        dd 3348
-        db 4 dup 0
-        dq ktcc_L_str_1143
-        dd 3349
-        db 4 dup 0
-        dq ktcc_L_str_1144
-        dd 3350
-        db 4 dup 0
-        dq ktcc_L_str_1145
-        dd 3351
-        db 4 dup 0
-        dq ktcc_L_str_1146
-        dd 3352
-        db 4 dup 0
-        dq ktcc_L_str_1147
-        dd 3353
-        db 4 dup 0
-        dq ktcc_L_str_1148
-        dd 3354
-        db 4 dup 0
-        dq ktcc_L_str_1149
-        dd 3355
-        db 4 dup 0
-        dq ktcc_L_str_1150
-        dd 3356
-        db 4 dup 0
-        dq ktcc_L_str_1151
-        dd 3357
-        db 4 dup 0
-        dq ktcc_L_str_1152
-        dd 3358
-        db 4 dup 0
-        dq ktcc_L_str_1153
-        dd 3359
-        db 4 dup 0
-        dq ktcc_L_str_1154
-        dd 3376
-        db 4 dup 0
-        dq ktcc_L_str_1155
-        dd 3377
-        db 4 dup 0
-        dq ktcc_L_str_1156
-        dd 3378
-        db 4 dup 0
-        dq ktcc_L_str_1157
-        dd 3379
-        db 4 dup 0
-        dq ktcc_L_str_1158
-        dd 3380
-        db 4 dup 0
-        dq ktcc_L_str_1159
-        dd 3381
-        db 4 dup 0
-        dq ktcc_L_str_1160
-        dd 3382
-        db 4 dup 0
-        dq ktcc_L_str_1161
-        dd 3383
-        db 4 dup 0
-        dq ktcc_L_str_1162
-        dd 3384
-        db 4 dup 0
-        dq ktcc_L_str_1163
-        dd 3385
-        db 4 dup 0
-        dq ktcc_L_str_1164
-        dd 3386
-        db 4 dup 0
-        dq ktcc_L_str_1165
-        dd 3408
-        db 4 dup 0
-        dq ktcc_L_str_1166
-        dd 3409
-        db 4 dup 0
-        dq ktcc_L_str_1167
-        dd 3410
-        db 4 dup 0
-        dq ktcc_L_str_1168
-        dd 3411
-        db 4 dup 0
-        dq ktcc_L_str_1169
-        dd 3412
-        db 4 dup 0
-        dq ktcc_L_str_1170
-        dd 3413
-        db 4 dup 0
-        dq ktcc_L_str_1171
-        dd 3414
-        db 4 dup 0
-        dq ktcc_L_str_1172
-        dd 3415
-        db 4 dup 0
-        dq ktcc_L_str_1173
-        dd 3416
-        db 4 dup 0
-        dq ktcc_L_str_1174
-        dd 3417
-        db 4 dup 0
-        dq ktcc_L_str_1175
-        dd 3418
-        db 4 dup 0
-        dq ktcc_L_str_1176
-        dd 3419
-        db 4 dup 0
-        dq ktcc_L_str_1177
-        dd 3440
-        db 4 dup 0
-        dq ktcc_L_str_1178
-        dd 3456
-        db 4 dup 0
-        dq ktcc_L_str_1179
-        dd 3472
-        db 4 dup 0
-        dq ktcc_L_str_1180
-        dd 3473
-        db 4 dup 0
-        dq ktcc_L_str_1181
-        dd 3474
-        db 4 dup 0
-        dq ktcc_L_str_1182
-        dd 3475
-        db 4 dup 0
-        dq ktcc_L_str_1183
-        dd 3476
-        db 4 dup 0
-        dq ktcc_L_str_1184
-        dd 3477
-        db 4 dup 0
-        dq ktcc_L_str_1185
-        dd 3478
-        db 4 dup 0
-        dq ktcc_L_str_1186
-        dd 3479
-        db 4 dup 0
-        dq ktcc_L_str_1187
-        dd 3480
-        db 4 dup 0
-        dq ktcc_L_str_1188
-        dd 3504
-        db 4 dup 0
-        dq ktcc_L_str_1189
-        dd 3505
-        db 4 dup 0
-        dq ktcc_L_str_1190
-        dd 3506
-        db 4 dup 0
-        dq ktcc_L_str_1191
-        dd 3507
-        db 4 dup 0
-        dq ktcc_L_str_1192
-        dd 3508
-        db 4 dup 0
-        dq ktcc_L_str_1193
-        dd 3509
-        db 4 dup 0
-        dq ktcc_L_str_1194
-        dd 3510
-        db 4 dup 0
-        dq ktcc_L_str_1195
-        dd 3511
-        db 4 dup 0
-        dq ktcc_L_str_1196
-        dd 3512
-        db 4 dup 0
-        dq ktcc_L_str_1197
-        dd 3536
-        db 4 dup 0
-        dq ktcc_L_str_1198
-        dd 3537
-        db 4 dup 0
-        dq ktcc_L_str_1199
-        dd 3538
-        db 4 dup 0
-        dq ktcc_L_str_1200
-        dd 3539
-        db 4 dup 0
-        dq ktcc_L_str_1201
-        dd 3552
-        db 4 dup 0
-        dq ktcc_L_str_1202
-        dd 3553
-        db 4 dup 0
-        dq ktcc_L_str_1203
+        dq ktcc_L_str_926
         dd 4096
         db 4 dup 0
-        dq ktcc_L_str_1204
-        dd 4097
-        db 4 dup 0
-        dq ktcc_L_str_1205
-        dd 4099
-        db 4 dup 0
-        dq ktcc_L_str_1206
-        dd 4100
-        db 4 dup 0
-        dq ktcc_L_str_1207
-        dd 4101
-        db 4 dup 0
-        dq ktcc_L_str_1208
-        dd 4352
-        db 4 dup 0
-        dq ktcc_L_str_1209
-        dd 4353
-        db 4 dup 0
-        dq ktcc_L_str_1210
-        dd 4354
-        db 4 dup 0
-        dq ktcc_L_str_1211
-        dd 4608
-        db 4 dup 0
-        dq ktcc_L_str_1212
-        dd 4609
-        db 4 dup 0
-        dq ktcc_L_str_1213
-        dd 4610
-        db 4 dup 0
-        dq ktcc_L_str_1214
-        dd 4611
-        db 4 dup 0
-        dq ktcc_L_str_1215
-        dd 4612
-        db 4 dup 0
-        dq ktcc_L_str_1216
-        dd 4613
-        db 4 dup 0
-        dq ktcc_L_str_1217
-        dd 4614
-        db 4 dup 0
-        dq ktcc_L_str_1218
-        dd 4615
-        db 4 dup 0
-        dq ktcc_L_str_1219
-        dd 4616
-        db 4 dup 0
-        dq ktcc_L_str_1220
-        dd 4617
-        db 4 dup 0
-        dq ktcc_L_str_1221
-        dd 4864
-        db 4 dup 0
-        dq ktcc_L_str_1222
-        dd 4865
-        db 4 dup 0
-        dq ktcc_L_str_1223
-        dd 5120
-        db 4 dup 0
-        dq ktcc_L_str_1224
-        dd 5121
-        db 4 dup 0
-        dq ktcc_L_str_1225
-        dd 5122
-        db 4 dup 0
-        dq ktcc_L_str_1226
-        dd 5123
-        db 4 dup 0
-        dq ktcc_L_str_1227
-        dd 5124
-        db 4 dup 0
-        dq ktcc_L_str_1228
-        dd 5125
-        db 4 dup 0
-        dq ktcc_L_str_1229
-        dd 5126
-        db 4 dup 0
-        dq ktcc_L_str_1230
-        dd 5127
-        db 4 dup 0
-        dq ktcc_L_str_1231
-        dd 5128
-        db 4 dup 0
-        dq ktcc_L_str_1232
-        dd 5129
-        db 4 dup 0
-        dq ktcc_L_str_1233
-        dd 5376
-        db 4 dup 0
-        dq ktcc_L_str_1234
-        dd 5377
-        db 4 dup 0
-        dq ktcc_L_str_1235
-        dd 5378
-        db 4 dup 0
-        dq ktcc_L_str_1236
-        dd 5379
-        db 4 dup 0
-        dq ktcc_L_str_1237
-        dd 5380
-        db 4 dup 0
-        dq ktcc_L_str_1238
-        dd 5381
-        db 4 dup 0
-        dq ktcc_L_str_1239
-        dd 5382
-        db 4 dup 0
-        dq ktcc_L_str_1240
-        dd 5383
-        db 4 dup 0
-        dq ktcc_L_str_1241
-        dd 5384
-        db 4 dup 0
-        dq ktcc_L_str_1242
-        dd 5385
-        db 4 dup 0
-        dq ktcc_L_str_1243
-        dd 5386
-        db 4 dup 0
-        dq ktcc_L_str_1244
-        dd 5387
-        db 4 dup 0
-        dq ktcc_L_str_1245
-        dd 5388
-        db 4 dup 0
-        dq ktcc_L_str_1246
-        dd 5389
-        db 4 dup 0
-        dq ktcc_L_str_1247
-        dd 5390
-        db 4 dup 0
-        dq ktcc_L_str_1248
-        dd 5391
-        db 4 dup 0
-        dq ktcc_L_str_1249
-        dd 5632
-        db 4 dup 0
-        dq ktcc_L_str_1250
-        dd 5633
-        db 4 dup 0
-        dq ktcc_L_str_1251
-        dd 5634
-        db 4 dup 0
-        dq ktcc_L_str_1252
-        dd 5635
-        db 4 dup 0
-        dq ktcc_L_str_1253
-        dd 5888
-        db 4 dup 0
-        dq ktcc_L_str_1254
-        dd 5889
-        db 4 dup 0
-        dq ktcc_L_str_1255
-        dd 5890
-        db 4 dup 0
-        dq ktcc_L_str_1256
-        dd 6144
-        db 4 dup 0
-        dq ktcc_L_str_1257
-        dd 6145
-        db 4 dup 0
-        dq ktcc_L_str_1258
-        dd 6146
-        db 4 dup 0
-        dq ktcc_L_str_1259
-        dd 6400
-        db 4 dup 0
-        dq ktcc_L_str_1260
-        dd 6401
-        db 4 dup 0
-        dq ktcc_L_str_1261
-        dd 6402
-        db 4 dup 0
-        dq ktcc_L_str_1262
-        dd 6403
-        db 4 dup 0
-        dq ktcc_L_str_1263
-        dd 6404
-        db 4 dup 0
-        dq ktcc_L_str_1264
-        dd 6405
-        db 4 dup 0
-        dq ktcc_L_str_1265
-        dd 6406
-        db 4 dup 0
-        dq ktcc_L_str_1266
-        dd 6407
-        db 4 dup 0
-        dq ktcc_L_str_1267
-        dd 6408
-        db 4 dup 0
-        dq ktcc_L_str_1268
-        dd 6409
-        db 4 dup 0
-        dq ktcc_L_str_1269
-        dd 6410
-        db 4 dup 0
-        dq ktcc_L_str_1270
-        dd 6656
-        db 4 dup 0
-        dq ktcc_L_str_1271
-        dd 6912
-        db 4 dup 0
-        dq ktcc_L_str_1272
-        dd 6913
-        db 4 dup 0
-        dq ktcc_L_str_1273
-        dd 6914
-        db 4 dup 0
-        dq ktcc_L_str_1274
-        dd 7168
-        db 4 dup 0
-        dq ktcc_L_str_1275
-        dd 7169
-        db 4 dup 0
-        dq ktcc_L_str_1276
-        dd 7170
-        db 4 dup 0
-        dq ktcc_L_str_1277
-        dd 7424
-        db 4 dup 0
-        dq ktcc_L_str_1278
-        dd 7425
-        db 4 dup 0
-        dq ktcc_L_str_1279
-        dd 7680
-        db 4 dup 0
-        dq ktcc_L_str_1280
-        dd 7681
-        db 4 dup 0
-        dq ktcc_L_str_1281
-        dd 7682
-        db 4 dup 0
-        dq ktcc_L_str_1282
-        dd 7683
-        db 4 dup 0
-        dq ktcc_L_str_1283
-        dd 7936
-        db 4 dup 0
-        dq ktcc_L_str_1284
-        dd 7937
-        db 4 dup 0
-        dq ktcc_L_str_1285
-        dd 7938
-        db 4 dup 0
-        dq ktcc_L_str_1286
-        dd 7939
-        db 4 dup 0
-        dq ktcc_L_str_1287
+        dq ktcc_L_str_927
         dd 8192
         db 4 dup 0
-        dq ktcc_L_str_1288
-        dd 8193
-        db 4 dup 0
-        dq ktcc_L_str_1289
-        dd 8194
-        db 4 dup 0
-        dq ktcc_L_str_1290
-        dd 8195
-        db 4 dup 0
-        dq ktcc_L_str_1291
-        dd 8448
-        db 4 dup 0
-        dq ktcc_L_str_1292
-        dd 8449
-        db 4 dup 0
-        dq ktcc_L_str_1293
-        dd 8704
-        db 4 dup 0
-        dq ktcc_L_str_1294
-        dd 8705
-        db 4 dup 0
-        dq ktcc_L_str_1295
-        dd 8960
-        db 4 dup 0
-        dq ktcc_L_str_1296
-        dd 9216
-        db 4 dup 0
-        dq ktcc_L_str_1297
-        dd 9217
-        db 4 dup 0
-        dq ktcc_L_str_1298
-        dd 9218
-        db 4 dup 0
-        dq ktcc_L_str_1299
-        dd 9472
-        db 4 dup 0
-        dq ktcc_L_str_1300
-        dd 9473
-        db 4 dup 0
-        dq ktcc_L_str_1301
-        dd 9474
-        db 4 dup 0
-        dq ktcc_L_str_1302
-        dd 9728
-        db 4 dup 0
-        dq ktcc_L_str_1303
-        dd 9729
-        db 4 dup 0
-        dq ktcc_L_str_1304
-        dd 9984
-        db 4 dup 0
-        dq ktcc_L_str_1305
-        dd 9985
-        db 4 dup 0
-        dq ktcc_L_str_1306
-        dd 9986
-        db 4 dup 0
-        dq ktcc_L_str_1307
-        dd 9987
-        db 4 dup 0
-        dq ktcc_L_str_1308
-        dd 10240
-        db 4 dup 0
-        dq ktcc_L_str_1309
-        dd 10241
-        db 4 dup 0
-        dq ktcc_L_str_1310
-        dd 10242
-        db 4 dup 0
-        dq ktcc_L_str_1311
-        dd 10243
-        db 4 dup 0
-        dq ktcc_L_str_1312
-        dd 10496
-        db 4 dup 0
-        dq ktcc_L_str_1313
-        dd 10497
-        db 4 dup 0
-        dq ktcc_L_str_1314
-        dd 12288
-        db 4 dup 0
-        dq ktcc_L_str_1315
-        dd 12289
-        db 4 dup 0
-        dq ktcc_L_str_1316
-        dd 12290
-        db 4 dup 0
-        dq ktcc_L_str_1317
-        dd 12291
-        db 4 dup 0
-        dq ktcc_L_str_1318
-        dd 12292
-        db 4 dup 0
-        dq ktcc_L_str_1319
-        dd 12293
-        db 4 dup 0
-        dq ktcc_L_str_1320
+        dq ktcc_L_str_928
         dd 16384
         db 4 dup 0
+        dq ktcc_L_str_929
+        dd 32768
+        db 4 dup 0
+        dq ktcc_L_str_930
+        dd 65536
+        db 4 dup 0
+        dq ktcc_L_str_931
+        dd 131072
+        db 4 dup 0
+        dq ktcc_L_str_932
+        dd 262144
+        db 4 dup 0
+        dq ktcc_L_str_933
+        dd 524288
+        db 4 dup 0
+        dq ktcc_L_str_934
+        dd 1048575
+        db 4 dup 0
+        dq ktcc_L_str_935
+        dd 0
+        db 4 dup 0
+        dq ktcc_L_str_936
+        dd 1
+        db 4 dup 0
+        dq ktcc_L_str_937
+        dd 2
+        db 4 dup 0
+        dq ktcc_L_str_938
+        dd 3
+        db 4 dup 0
+        dq ktcc_L_str_939
+        dd 4
+        db 4 dup 0
+        dq ktcc_L_str_940
+        dd 5
+        db 4 dup 0
+        dq ktcc_L_str_941
+        dd 6
+        db 4 dup 0
+        dq ktcc_L_str_942
+        dd 7
+        db 4 dup 0
+        dq ktcc_L_str_943
+        dd 8
+        db 4 dup 0
+        dq ktcc_L_str_944
+        dd 9
+        db 4 dup 0
+        dq ktcc_L_str_945
+        dd 256
+        db 4 dup 0
+        dq ktcc_L_str_946
+        dd 257
+        db 4 dup 0
+        dq ktcc_L_str_947
+        dd 258
+        db 4 dup 0
+        dq ktcc_L_str_948
+        dd 259
+        db 4 dup 0
+        dq ktcc_L_str_949
+        dd 260
+        db 4 dup 0
+        dq ktcc_L_str_950
+        dd 512
+        db 4 dup 0
+        dq ktcc_L_str_951
+        dd 513
+        db 4 dup 0
+        dq ktcc_L_str_952
+        dd 514
+        db 4 dup 0
+        dq ktcc_L_str_953
+        dd 515
+        db 4 dup 0
+        dq ktcc_L_str_954
+        dd 516
+        db 4 dup 0
+        dq ktcc_L_str_955
+        dd 517
+        db 4 dup 0
+        dq ktcc_L_str_956
+        dd 518
+        db 4 dup 0
+        dq ktcc_L_str_957
+        dd 519
+        db 4 dup 0
+        dq ktcc_L_str_958
+        dd 0
+        db 4 dup 0
+        dq ktcc_L_str_959
+        dd 1
+        db 4 dup 0
+        dq ktcc_L_str_960
+        dd 768
+        db 4 dup 0
+        dq ktcc_L_str_961
+        dd 769
+        db 4 dup 0
+        dq ktcc_L_str_962
+        dd 770
+        db 4 dup 0
+        dq ktcc_L_str_963
+        dd 771
+        db 4 dup 0
+        dq ktcc_L_str_964
+        dd 772
+        db 4 dup 0
+        dq ktcc_L_str_965
+        dd 773
+        db 4 dup 0
+        dq ktcc_L_str_966
+        dd 774
+        db 4 dup 0
+        dq ktcc_L_str_967
+        dd 775
+        db 4 dup 0
+        dq ktcc_L_str_968
+        dd 776
+        db 4 dup 0
+        dq ktcc_L_str_969
+        dd 0
+        db 4 dup 0
+        dq ktcc_L_str_970
+        dd 1024
+        db 4 dup 0
+        dq ktcc_L_str_971
+        dd 1025
+        db 4 dup 0
+        dq ktcc_L_str_972
+        dd 1026
+        db 4 dup 0
+        dq ktcc_L_str_973
+        dd 1027
+        db 4 dup 0
+        dq ktcc_L_str_974
+        dd 1028
+        db 4 dup 0
+        dq ktcc_L_str_975
+        dd 1029
+        db 4 dup 0
+        dq ktcc_L_str_976
+        dd 1030
+        db 4 dup 0
+        dq ktcc_L_str_977
+        dd 1031
+        db 4 dup 0
+        dq ktcc_L_str_978
+        dd 1032
+        db 4 dup 0
+        dq ktcc_L_str_979
+        dd 1033
+        db 4 dup 0
+        dq ktcc_L_str_980
+        dd 1034
+        db 4 dup 0
+        dq ktcc_L_str_981
+        dd 1035
+        db 4 dup 0
+        dq ktcc_L_str_982
+        dd 1036
+        db 4 dup 0
+        dq ktcc_L_str_983
+        dd 1536
+        db 4 dup 0
+        dq ktcc_L_str_984
+        dd 1537
+        db 4 dup 0
+        dq ktcc_L_str_985
+        dd 1538
+        db 4 dup 0
+        dq ktcc_L_str_986
+        dd 1539
+        db 4 dup 0
+        dq ktcc_L_str_987
+        dd 1540
+        db 4 dup 0
+        dq ktcc_L_str_988
+        dd 1792
+        db 4 dup 0
+        dq ktcc_L_str_989
+        dd 1793
+        db 4 dup 0
+        dq ktcc_L_str_990
+        dd 1794
+        db 4 dup 0
+        dq ktcc_L_str_991
+        dd 1795
+        db 4 dup 0
+        dq ktcc_L_str_992
+        dd 1796
+        db 4 dup 0
+        dq ktcc_L_str_993
+        dd 1797
+        db 4 dup 0
+        dq ktcc_L_str_994
+        dd 1798
+        db 4 dup 0
+        dq ktcc_L_str_995
+        dd 1799
+        db 4 dup 0
+        dq ktcc_L_str_996
+        dd 2048
+        db 4 dup 0
+        dq ktcc_L_str_997
+        dd 2049
+        db 4 dup 0
+        dq ktcc_L_str_998
+        dd 2304
+        db 4 dup 0
+        dq ktcc_L_str_999
+        dd 2305
+        db 4 dup 0
+        dq ktcc_L_str_1000
+        dd 2560
+        db 4 dup 0
+        dq ktcc_L_str_1001
+        dd 2561
+        db 4 dup 0
+        dq ktcc_L_str_1002
+        dd 2562
+        db 4 dup 0
+        dq ktcc_L_str_1003
+        dd 3184
+        db 4 dup 0
+        dq ktcc_L_str_1004
+        dd 3185
+        db 4 dup 0
+        dq ktcc_L_str_1005
+        dd 3186
+        db 4 dup 0
+        dq ktcc_L_str_1006
+        dd 3187
+        db 4 dup 0
+        dq ktcc_L_str_1007
+        dd 3188
+        db 4 dup 0
+        dq ktcc_L_str_1008
+        dd 3189
+        db 4 dup 0
+        dq ktcc_L_str_1009
+        dd 3190
+        db 4 dup 0
+        dq ktcc_L_str_1010
+        dd 3191
+        db 4 dup 0
+        dq ktcc_L_str_1011
+        dd 3192
+        db 4 dup 0
+        dq ktcc_L_str_1012
+        dd 3193
+        db 4 dup 0
+        dq ktcc_L_str_1013
+        dd 2816
+        db 4 dup 0
+        dq ktcc_L_str_1014
+        dd 2817
+        db 4 dup 0
+        dq ktcc_L_str_1015
+        dd 2818
+        db 4 dup 0
+        dq ktcc_L_str_1016
+        dd 2819
+        db 4 dup 0
+        dq ktcc_L_str_1017
+        dd 2820
+        db 4 dup 0
+        dq ktcc_L_str_1018
+        dd 2821
+        db 4 dup 0
+        dq ktcc_L_str_1019
+        dd 2822
+        db 4 dup 0
+        dq ktcc_L_str_1020
+        dd 2823
+        db 4 dup 0
+        dq ktcc_L_str_1021
+        dd 2824
+        db 4 dup 0
+        dq ktcc_L_str_1022
+        dd 2825
+        db 4 dup 0
+        dq ktcc_L_str_1023
+        dd 2832
+        db 4 dup 0
+        dq ktcc_L_str_1024
+        dd 2833
+        db 4 dup 0
+        dq ktcc_L_str_1025
+        dd 2834
+        db 4 dup 0
+        dq ktcc_L_str_1026
+        dd 2835
+        db 4 dup 0
+        dq ktcc_L_str_1027
+        dd 2848
+        db 4 dup 0
+        dq ktcc_L_str_1028
+        dd 2849
+        db 4 dup 0
+        dq ktcc_L_str_1029
+        dd 2850
+        db 4 dup 0
+        dq ktcc_L_str_1030
+        dd 2851
+        db 4 dup 0
+        dq ktcc_L_str_1031
+        dd 2852
+        db 4 dup 0
+        dq ktcc_L_str_1032
+        dd 2853
+        db 4 dup 0
+        dq ktcc_L_str_1033
+        dd 2854
+        db 4 dup 0
+        dq ktcc_L_str_1034
+        dd 2864
+        db 4 dup 0
+        dq ktcc_L_str_1035
+        dd 2865
+        db 4 dup 0
+        dq ktcc_L_str_1036
+        dd 2866
+        db 4 dup 0
+        dq ktcc_L_str_1037
+        dd 2867
+        db 4 dup 0
+        dq ktcc_L_str_1038
+        dd 2880
+        db 4 dup 0
+        dq ktcc_L_str_1039
+        dd 2881
+        db 4 dup 0
+        dq ktcc_L_str_1040
+        dd 2882
+        db 4 dup 0
+        dq ktcc_L_str_1041
+        dd 2883
+        db 4 dup 0
+        dq ktcc_L_str_1042
+        dd 2884
+        db 4 dup 0
+        dq ktcc_L_str_1043
+        dd 2885
+        db 4 dup 0
+        dq ktcc_L_str_1044
+        dd 2886
+        db 4 dup 0
+        dq ktcc_L_str_1045
+        dd 2896
+        db 4 dup 0
+        dq ktcc_L_str_1046
+        dd 2897
+        db 4 dup 0
+        dq ktcc_L_str_1047
+        dd 2898
+        db 4 dup 0
+        dq ktcc_L_str_1048
+        dd 2899
+        db 4 dup 0
+        dq ktcc_L_str_1049
+        dd 2900
+        db 4 dup 0
+        dq ktcc_L_str_1050
+        dd 2901
+        db 4 dup 0
+        dq ktcc_L_str_1051
+        dd 2902
+        db 4 dup 0
+        dq ktcc_L_str_1052
+        dd 2903
+        db 4 dup 0
+        dq ktcc_L_str_1053
+        dd 2912
+        db 4 dup 0
+        dq ktcc_L_str_1054
+        dd 2913
+        db 4 dup 0
+        dq ktcc_L_str_1055
+        dd 2914
+        db 4 dup 0
+        dq ktcc_L_str_1056
+        dd 2915
+        db 4 dup 0
+        dq ktcc_L_str_1057
+        dd 2916
+        db 4 dup 0
+        dq ktcc_L_str_1058
+        dd 2917
+        db 4 dup 0
+        dq ktcc_L_str_1059
+        dd 2918
+        db 4 dup 0
+        dq ktcc_L_str_1060
+        dd 2928
+        db 4 dup 0
+        dq ktcc_L_str_1061
+        dd 2929
+        db 4 dup 0
+        dq ktcc_L_str_1062
+        dd 2930
+        db 4 dup 0
+        dq ktcc_L_str_1063
+        dd 2931
+        db 4 dup 0
+        dq ktcc_L_str_1064
+        dd 2932
+        db 4 dup 0
+        dq ktcc_L_str_1065
+        dd 2944
+        db 4 dup 0
+        dq ktcc_L_str_1066
+        dd 2960
+        db 4 dup 0
+        dq ktcc_L_str_1067
+        dd 2961
+        db 4 dup 0
+        dq ktcc_L_str_1068
+        dd 2962
+        db 4 dup 0
+        dq ktcc_L_str_1069
+        dd 2963
+        db 4 dup 0
+        dq ktcc_L_str_1070
+        dd 2964
+        db 4 dup 0
+        dq ktcc_L_str_1071
+        dd 2965
+        db 4 dup 0
+        dq ktcc_L_str_1072
+        dd 2966
+        db 4 dup 0
+        dq ktcc_L_str_1073
+        dd 2967
+        db 4 dup 0
+        dq ktcc_L_str_1074
+        dd 2968
+        db 4 dup 0
+        dq ktcc_L_str_1075
+        dd 2976
+        db 4 dup 0
+        dq ktcc_L_str_1076
+        dd 2977
+        db 4 dup 0
+        dq ktcc_L_str_1077
+        dd 2978
+        db 4 dup 0
+        dq ktcc_L_str_1078
+        dd 2979
+        db 4 dup 0
+        dq ktcc_L_str_1079
+        dd 2980
+        db 4 dup 0
+        dq ktcc_L_str_1080
+        dd 2981
+        db 4 dup 0
+        dq ktcc_L_str_1081
+        dd 2982
+        db 4 dup 0
+        dq ktcc_L_str_1082
+        dd 2983
+        db 4 dup 0
+        dq ktcc_L_str_1083
+        dd 2984
+        db 4 dup 0
+        dq ktcc_L_str_1084
+        dd 2992
+        db 4 dup 0
+        dq ktcc_L_str_1085
+        dd 3008
+        db 4 dup 0
+        dq ktcc_L_str_1086
+        dd 3009
+        db 4 dup 0
+        dq ktcc_L_str_1087
+        dd 3010
+        db 4 dup 0
+        dq ktcc_L_str_1088
+        dd 3024
+        db 4 dup 0
+        dq ktcc_L_str_1089
+        dd 3040
+        db 4 dup 0
+        dq ktcc_L_str_1090
+        dd 3041
+        db 4 dup 0
+        dq ktcc_L_str_1091
+        dd 3042
+        db 4 dup 0
+        dq ktcc_L_str_1092
+        dd 3056
+        db 4 dup 0
+        dq ktcc_L_str_1093
+        dd 3057
+        db 4 dup 0
+        dq ktcc_L_str_1094
+        dd 3072
+        db 4 dup 0
+        dq ktcc_L_str_1095
+        dd 3073
+        db 4 dup 0
+        dq ktcc_L_str_1096
+        dd 3074
+        db 4 dup 0
+        dq ktcc_L_str_1097
+        dd 3088
+        db 4 dup 0
+        dq ktcc_L_str_1098
+        dd 3089
+        db 4 dup 0
+        dq ktcc_L_str_1099
+        dd 3104
+        db 4 dup 0
+        dq ktcc_L_str_1100
+        dd 3105
+        db 4 dup 0
+        dq ktcc_L_str_1101
+        dd 3106
+        db 4 dup 0
+        dq ktcc_L_str_1102
+        dd 3107
+        db 4 dup 0
+        dq ktcc_L_str_1103
+        dd 3120
+        db 4 dup 0
+        dq ktcc_L_str_1104
+        dd 3121
+        db 4 dup 0
+        dq ktcc_L_str_1105
+        dd 3122
+        db 4 dup 0
+        dq ktcc_L_str_1106
+        dd 3123
+        db 4 dup 0
+        dq ktcc_L_str_1107
+        dd 3136
+        db 4 dup 0
+        dq ktcc_L_str_1108
+        dd 3152
+        db 4 dup 0
+        dq ktcc_L_str_1109
+        dd 3153
+        db 4 dup 0
+        dq ktcc_L_str_1110
+        dd 3154
+        db 4 dup 0
+        dq ktcc_L_str_1111
+        dd 3155
+        db 4 dup 0
+        dq ktcc_L_str_1112
+        dd 3156
+        db 4 dup 0
+        dq ktcc_L_str_1113
+        dd 3168
+        db 4 dup 0
+        dq ktcc_L_str_1114
+        dd 3169
+        db 4 dup 0
+        dq ktcc_L_str_1115
+        dd 3170
+        db 4 dup 0
+        dq ktcc_L_str_1116
+        dd 3171
+        db 4 dup 0
+        dq ktcc_L_str_1117
+        dd 3248
+        db 4 dup 0
+        dq ktcc_L_str_1118
+        dd 3249
+        db 4 dup 0
+        dq ktcc_L_str_1119
+        dd 3250
+        db 4 dup 0
+        dq ktcc_L_str_1120
+        dd 3251
+        db 4 dup 0
+        dq ktcc_L_str_1121
+        dd 3252
+        db 4 dup 0
+        dq ktcc_L_str_1122
+        dd 3253
+        db 4 dup 0
+        dq ktcc_L_str_1123
+        dd 3254
+        db 4 dup 0
+        dq ktcc_L_str_1124
+        dd 3255
+        db 4 dup 0
+        dq ktcc_L_str_1125
+        dd 3256
+        db 4 dup 0
+        dq ktcc_L_str_1126
+        dd 3257
+        db 4 dup 0
+        dq ktcc_L_str_1127
+        dd 3312
+        db 4 dup 0
+        dq ktcc_L_str_1128
+        dd 3313
+        db 4 dup 0
+        dq ktcc_L_str_1129
+        dd 3314
+        db 4 dup 0
+        dq ktcc_L_str_1130
+        dd 3315
+        db 4 dup 0
+        dq ktcc_L_str_1131
+        dd 3316
+        db 4 dup 0
+        dq ktcc_L_str_1132
+        dd 3317
+        db 4 dup 0
+        dq ktcc_L_str_1133
+        dd 3328
+        db 4 dup 0
+        dq ktcc_L_str_1134
+        dd 3329
+        db 4 dup 0
+        dq ktcc_L_str_1135
+        dd 3330
+        db 4 dup 0
+        dq ktcc_L_str_1136
+        dd 3331
+        db 4 dup 0
+        dq ktcc_L_str_1137
+        dd 3332
+        db 4 dup 0
+        dq ktcc_L_str_1138
+        dd 3333
+        db 4 dup 0
+        dq ktcc_L_str_1139
+        dd 3344
+        db 4 dup 0
+        dq ktcc_L_str_1140
+        dd 3345
+        db 4 dup 0
+        dq ktcc_L_str_1141
+        dd 3346
+        db 4 dup 0
+        dq ktcc_L_str_1142
+        dd 3347
+        db 4 dup 0
+        dq ktcc_L_str_1143
+        dd 3348
+        db 4 dup 0
+        dq ktcc_L_str_1144
+        dd 3349
+        db 4 dup 0
+        dq ktcc_L_str_1145
+        dd 3350
+        db 4 dup 0
+        dq ktcc_L_str_1146
+        dd 3351
+        db 4 dup 0
+        dq ktcc_L_str_1147
+        dd 3352
+        db 4 dup 0
+        dq ktcc_L_str_1148
+        dd 3353
+        db 4 dup 0
+        dq ktcc_L_str_1149
+        dd 3354
+        db 4 dup 0
+        dq ktcc_L_str_1150
+        dd 3355
+        db 4 dup 0
+        dq ktcc_L_str_1151
+        dd 3356
+        db 4 dup 0
+        dq ktcc_L_str_1152
+        dd 3357
+        db 4 dup 0
+        dq ktcc_L_str_1153
+        dd 3358
+        db 4 dup 0
+        dq ktcc_L_str_1154
+        dd 3359
+        db 4 dup 0
+        dq ktcc_L_str_1155
+        dd 3376
+        db 4 dup 0
+        dq ktcc_L_str_1156
+        dd 3377
+        db 4 dup 0
+        dq ktcc_L_str_1157
+        dd 3378
+        db 4 dup 0
+        dq ktcc_L_str_1158
+        dd 3379
+        db 4 dup 0
+        dq ktcc_L_str_1159
+        dd 3380
+        db 4 dup 0
+        dq ktcc_L_str_1160
+        dd 3381
+        db 4 dup 0
+        dq ktcc_L_str_1161
+        dd 3382
+        db 4 dup 0
+        dq ktcc_L_str_1162
+        dd 3383
+        db 4 dup 0
+        dq ktcc_L_str_1163
+        dd 3384
+        db 4 dup 0
+        dq ktcc_L_str_1164
+        dd 3385
+        db 4 dup 0
+        dq ktcc_L_str_1165
+        dd 3386
+        db 4 dup 0
+        dq ktcc_L_str_1166
+        dd 3408
+        db 4 dup 0
+        dq ktcc_L_str_1167
+        dd 3409
+        db 4 dup 0
+        dq ktcc_L_str_1168
+        dd 3410
+        db 4 dup 0
+        dq ktcc_L_str_1169
+        dd 3411
+        db 4 dup 0
+        dq ktcc_L_str_1170
+        dd 3412
+        db 4 dup 0
+        dq ktcc_L_str_1171
+        dd 3413
+        db 4 dup 0
+        dq ktcc_L_str_1172
+        dd 3414
+        db 4 dup 0
+        dq ktcc_L_str_1173
+        dd 3415
+        db 4 dup 0
+        dq ktcc_L_str_1174
+        dd 3416
+        db 4 dup 0
+        dq ktcc_L_str_1175
+        dd 3417
+        db 4 dup 0
+        dq ktcc_L_str_1176
+        dd 3418
+        db 4 dup 0
+        dq ktcc_L_str_1177
+        dd 3419
+        db 4 dup 0
+        dq ktcc_L_str_1178
+        dd 3440
+        db 4 dup 0
+        dq ktcc_L_str_1179
+        dd 3456
+        db 4 dup 0
+        dq ktcc_L_str_1180
+        dd 3472
+        db 4 dup 0
+        dq ktcc_L_str_1181
+        dd 3473
+        db 4 dup 0
+        dq ktcc_L_str_1182
+        dd 3474
+        db 4 dup 0
+        dq ktcc_L_str_1183
+        dd 3475
+        db 4 dup 0
+        dq ktcc_L_str_1184
+        dd 3476
+        db 4 dup 0
+        dq ktcc_L_str_1185
+        dd 3477
+        db 4 dup 0
+        dq ktcc_L_str_1186
+        dd 3478
+        db 4 dup 0
+        dq ktcc_L_str_1187
+        dd 3479
+        db 4 dup 0
+        dq ktcc_L_str_1188
+        dd 3480
+        db 4 dup 0
+        dq ktcc_L_str_1189
+        dd 3504
+        db 4 dup 0
+        dq ktcc_L_str_1190
+        dd 3505
+        db 4 dup 0
+        dq ktcc_L_str_1191
+        dd 3506
+        db 4 dup 0
+        dq ktcc_L_str_1192
+        dd 3507
+        db 4 dup 0
+        dq ktcc_L_str_1193
+        dd 3508
+        db 4 dup 0
+        dq ktcc_L_str_1194
+        dd 3509
+        db 4 dup 0
+        dq ktcc_L_str_1195
+        dd 3510
+        db 4 dup 0
+        dq ktcc_L_str_1196
+        dd 3511
+        db 4 dup 0
+        dq ktcc_L_str_1197
+        dd 3512
+        db 4 dup 0
+        dq ktcc_L_str_1198
+        dd 3536
+        db 4 dup 0
+        dq ktcc_L_str_1199
+        dd 3537
+        db 4 dup 0
+        dq ktcc_L_str_1200
+        dd 3538
+        db 4 dup 0
+        dq ktcc_L_str_1201
+        dd 3539
+        db 4 dup 0
+        dq ktcc_L_str_1202
+        dd 3552
+        db 4 dup 0
+        dq ktcc_L_str_1203
+        dd 3553
+        db 4 dup 0
+        dq ktcc_L_str_1204
+        dd 4096
+        db 4 dup 0
+        dq ktcc_L_str_1205
+        dd 4097
+        db 4 dup 0
+        dq ktcc_L_str_1206
+        dd 4099
+        db 4 dup 0
+        dq ktcc_L_str_1207
+        dd 4100
+        db 4 dup 0
+        dq ktcc_L_str_1208
+        dd 4101
+        db 4 dup 0
+        dq ktcc_L_str_1209
+        dd 4352
+        db 4 dup 0
+        dq ktcc_L_str_1210
+        dd 4353
+        db 4 dup 0
+        dq ktcc_L_str_1211
+        dd 4354
+        db 4 dup 0
+        dq ktcc_L_str_1212
+        dd 4608
+        db 4 dup 0
+        dq ktcc_L_str_1213
+        dd 4609
+        db 4 dup 0
+        dq ktcc_L_str_1214
+        dd 4610
+        db 4 dup 0
+        dq ktcc_L_str_1215
+        dd 4611
+        db 4 dup 0
+        dq ktcc_L_str_1216
+        dd 4612
+        db 4 dup 0
+        dq ktcc_L_str_1217
+        dd 4613
+        db 4 dup 0
+        dq ktcc_L_str_1218
+        dd 4614
+        db 4 dup 0
+        dq ktcc_L_str_1219
+        dd 4615
+        db 4 dup 0
+        dq ktcc_L_str_1220
+        dd 4616
+        db 4 dup 0
+        dq ktcc_L_str_1221
+        dd 4617
+        db 4 dup 0
+        dq ktcc_L_str_1222
+        dd 4864
+        db 4 dup 0
+        dq ktcc_L_str_1223
+        dd 4865
+        db 4 dup 0
+        dq ktcc_L_str_1224
+        dd 5120
+        db 4 dup 0
+        dq ktcc_L_str_1225
+        dd 5121
+        db 4 dup 0
+        dq ktcc_L_str_1226
+        dd 5122
+        db 4 dup 0
+        dq ktcc_L_str_1227
+        dd 5123
+        db 4 dup 0
+        dq ktcc_L_str_1228
+        dd 5124
+        db 4 dup 0
+        dq ktcc_L_str_1229
+        dd 5125
+        db 4 dup 0
+        dq ktcc_L_str_1230
+        dd 5126
+        db 4 dup 0
+        dq ktcc_L_str_1231
+        dd 5127
+        db 4 dup 0
+        dq ktcc_L_str_1232
+        dd 5128
+        db 4 dup 0
+        dq ktcc_L_str_1233
+        dd 5129
+        db 4 dup 0
+        dq ktcc_L_str_1234
+        dd 5376
+        db 4 dup 0
+        dq ktcc_L_str_1235
+        dd 5377
+        db 4 dup 0
+        dq ktcc_L_str_1236
+        dd 5378
+        db 4 dup 0
+        dq ktcc_L_str_1237
+        dd 5379
+        db 4 dup 0
+        dq ktcc_L_str_1238
+        dd 5380
+        db 4 dup 0
+        dq ktcc_L_str_1239
+        dd 5381
+        db 4 dup 0
+        dq ktcc_L_str_1240
+        dd 5382
+        db 4 dup 0
+        dq ktcc_L_str_1241
+        dd 5383
+        db 4 dup 0
+        dq ktcc_L_str_1242
+        dd 5384
+        db 4 dup 0
+        dq ktcc_L_str_1243
+        dd 5385
+        db 4 dup 0
+        dq ktcc_L_str_1244
+        dd 5386
+        db 4 dup 0
+        dq ktcc_L_str_1245
+        dd 5387
+        db 4 dup 0
+        dq ktcc_L_str_1246
+        dd 5388
+        db 4 dup 0
+        dq ktcc_L_str_1247
+        dd 5389
+        db 4 dup 0
+        dq ktcc_L_str_1248
+        dd 5390
+        db 4 dup 0
+        dq ktcc_L_str_1249
+        dd 5391
+        db 4 dup 0
+        dq ktcc_L_str_1250
+        dd 5632
+        db 4 dup 0
+        dq ktcc_L_str_1251
+        dd 5633
+        db 4 dup 0
+        dq ktcc_L_str_1252
+        dd 5634
+        db 4 dup 0
+        dq ktcc_L_str_1253
+        dd 5635
+        db 4 dup 0
+        dq ktcc_L_str_1254
+        dd 5888
+        db 4 dup 0
+        dq ktcc_L_str_1255
+        dd 5889
+        db 4 dup 0
+        dq ktcc_L_str_1256
+        dd 5890
+        db 4 dup 0
+        dq ktcc_L_str_1257
+        dd 6144
+        db 4 dup 0
+        dq ktcc_L_str_1258
+        dd 6145
+        db 4 dup 0
+        dq ktcc_L_str_1259
+        dd 6146
+        db 4 dup 0
+        dq ktcc_L_str_1260
+        dd 6400
+        db 4 dup 0
+        dq ktcc_L_str_1261
+        dd 6401
+        db 4 dup 0
+        dq ktcc_L_str_1262
+        dd 6402
+        db 4 dup 0
+        dq ktcc_L_str_1263
+        dd 6403
+        db 4 dup 0
+        dq ktcc_L_str_1264
+        dd 6404
+        db 4 dup 0
+        dq ktcc_L_str_1265
+        dd 6405
+        db 4 dup 0
+        dq ktcc_L_str_1266
+        dd 6406
+        db 4 dup 0
+        dq ktcc_L_str_1267
+        dd 6407
+        db 4 dup 0
+        dq ktcc_L_str_1268
+        dd 6408
+        db 4 dup 0
+        dq ktcc_L_str_1269
+        dd 6409
+        db 4 dup 0
+        dq ktcc_L_str_1270
+        dd 6410
+        db 4 dup 0
+        dq ktcc_L_str_1271
+        dd 6656
+        db 4 dup 0
+        dq ktcc_L_str_1272
+        dd 6912
+        db 4 dup 0
+        dq ktcc_L_str_1273
+        dd 6913
+        db 4 dup 0
+        dq ktcc_L_str_1274
+        dd 6914
+        db 4 dup 0
+        dq ktcc_L_str_1275
+        dd 7168
+        db 4 dup 0
+        dq ktcc_L_str_1276
+        dd 7169
+        db 4 dup 0
+        dq ktcc_L_str_1277
+        dd 7170
+        db 4 dup 0
+        dq ktcc_L_str_1278
+        dd 7424
+        db 4 dup 0
+        dq ktcc_L_str_1279
+        dd 7425
+        db 4 dup 0
+        dq ktcc_L_str_1280
+        dd 7680
+        db 4 dup 0
+        dq ktcc_L_str_1281
+        dd 7681
+        db 4 dup 0
+        dq ktcc_L_str_1282
+        dd 7682
+        db 4 dup 0
+        dq ktcc_L_str_1283
+        dd 7683
+        db 4 dup 0
+        dq ktcc_L_str_1284
+        dd 7936
+        db 4 dup 0
+        dq ktcc_L_str_1285
+        dd 7937
+        db 4 dup 0
+        dq ktcc_L_str_1286
+        dd 7938
+        db 4 dup 0
+        dq ktcc_L_str_1287
+        dd 7939
+        db 4 dup 0
+        dq ktcc_L_str_1288
+        dd 8192
+        db 4 dup 0
+        dq ktcc_L_str_1289
+        dd 8193
+        db 4 dup 0
+        dq ktcc_L_str_1290
+        dd 8194
+        db 4 dup 0
+        dq ktcc_L_str_1291
+        dd 8195
+        db 4 dup 0
+        dq ktcc_L_str_1292
+        dd 8448
+        db 4 dup 0
+        dq ktcc_L_str_1293
+        dd 8449
+        db 4 dup 0
+        dq ktcc_L_str_1294
+        dd 8704
+        db 4 dup 0
+        dq ktcc_L_str_1295
+        dd 8705
+        db 4 dup 0
+        dq ktcc_L_str_1296
+        dd 8960
+        db 4 dup 0
+        dq ktcc_L_str_1297
+        dd 9216
+        db 4 dup 0
+        dq ktcc_L_str_1298
+        dd 9217
+        db 4 dup 0
+        dq ktcc_L_str_1299
+        dd 9218
+        db 4 dup 0
+        dq ktcc_L_str_1300
+        dd 9472
+        db 4 dup 0
+        dq ktcc_L_str_1301
+        dd 9473
+        db 4 dup 0
+        dq ktcc_L_str_1302
+        dd 9474
+        db 4 dup 0
+        dq ktcc_L_str_1303
+        dd 9728
+        db 4 dup 0
+        dq ktcc_L_str_1304
+        dd 9729
+        db 4 dup 0
+        dq ktcc_L_str_1305
+        dd 9984
+        db 4 dup 0
+        dq ktcc_L_str_1306
+        dd 9985
+        db 4 dup 0
+        dq ktcc_L_str_1307
+        dd 9986
+        db 4 dup 0
+        dq ktcc_L_str_1308
+        dd 9987
+        db 4 dup 0
+        dq ktcc_L_str_1309
+        dd 10240
+        db 4 dup 0
+        dq ktcc_L_str_1310
+        dd 10241
+        db 4 dup 0
+        dq ktcc_L_str_1311
+        dd 10242
+        db 4 dup 0
+        dq ktcc_L_str_1312
+        dd 10243
+        db 4 dup 0
+        dq ktcc_L_str_1313
+        dd 10496
+        db 4 dup 0
+        dq ktcc_L_str_1314
+        dd 10497
+        db 4 dup 0
+        dq ktcc_L_str_1315
+        dd 12288
+        db 4 dup 0
+        dq ktcc_L_str_1316
+        dd 12289
+        db 4 dup 0
+        dq ktcc_L_str_1317
+        dd 12290
+        db 4 dup 0
+        dq ktcc_L_str_1318
+        dd 12291
+        db 4 dup 0
+        dq ktcc_L_str_1319
+        dd 12292
+        db 4 dup 0
+        dq ktcc_L_str_1320
+        dd 12293
+        db 4 dup 0
         dq ktcc_L_str_1321
-        dd 16385
+        dd 16384
         db 4 dup 0
         dq ktcc_L_str_1322
-        dd 16386
+        dd 16385
         db 4 dup 0
         dq ktcc_L_str_1323
-        dd 16387
+        dd 16386
         db 4 dup 0
         dq ktcc_L_str_1324
-        dd 16388
+        dd 16387
         db 4 dup 0
         dq ktcc_L_str_1325
-        dd 16389
+        dd 16388
         db 4 dup 0
         dq ktcc_L_str_1326
-        dd 16390
+        dd 16389
         db 4 dup 0
         dq ktcc_L_str_1327
-        dd 16391
+        dd 16390
         db 4 dup 0
         dq ktcc_L_str_1328
-        dd 1
+        dd 16391
         db 4 dup 0
         dq ktcc_L_str_1329
         dd 1
         db 4 dup 0
         dq ktcc_L_str_1330
-        dd 32884
+        dd 1
         db 4 dup 0
         dq ktcc_L_str_1331
-        dd 32885
+        dd 32884
         db 4 dup 0
         dq ktcc_L_str_1332
-        dd 32886
+        dd 32885
         db 4 dup 0
         dq ktcc_L_str_1333
-        dd 32887
+        dd 32886
         db 4 dup 0
         dq ktcc_L_str_1334
-        dd 32888
+        dd 32887
         db 4 dup 0
         dq ktcc_L_str_1335
-        dd 32889
+        dd 32888
         db 4 dup 0
         dq ktcc_L_str_1336
-        dd 32890
+        dd 32889
         db 4 dup 0
         dq ktcc_L_str_1337
-        dd 32891
+        dd 32890
         db 4 dup 0
         dq ktcc_L_str_1338
-        dd 32892
+        dd 32891
         db 4 dup 0
         dq ktcc_L_str_1339
-        dd 32893
+        dd 32892
         db 4 dup 0
         dq ktcc_L_str_1340
-        dd 32894
+        dd 32893
         db 4 dup 0
         dq ktcc_L_str_1341
-        dd 32895
+        dd 32894
         db 4 dup 0
         dq ktcc_L_str_1342
-        dd 32896
+        dd 32895
         db 4 dup 0
         dq ktcc_L_str_1343
-        dd 32897
+        dd 32896
         db 4 dup 0
         dq ktcc_L_str_1344
-        dd 32898
+        dd 32897
         db 4 dup 0
         dq ktcc_L_str_1345
-        dd 32899
+        dd 32898
         db 4 dup 0
         dq ktcc_L_str_1346
-        dd 32900
+        dd 32899
         db 4 dup 0
         dq ktcc_L_str_1347
-        dd 32901
+        dd 32900
         db 4 dup 0
         dq ktcc_L_str_1348
-        dd 32902
+        dd 32901
         db 4 dup 0
         dq ktcc_L_str_1349
-        dd 32903
+        dd 32902
         db 4 dup 0
         dq ktcc_L_str_1350
-        dd 32904
+        dd 32903
         db 4 dup 0
         dq ktcc_L_str_1351
-        dd 32905
+        dd 32904
         db 4 dup 0
         dq ktcc_L_str_1352
-        dd 32906
+        dd 32905
         db 4 dup 0
         dq ktcc_L_str_1353
-        dd 32907
+        dd 32906
         db 4 dup 0
         dq ktcc_L_str_1354
-        dd 32908
+        dd 32907
         db 4 dup 0
         dq ktcc_L_str_1355
-        dd 32909
+        dd 32908
         db 4 dup 0
         dq ktcc_L_str_1356
-        dd 32910
+        dd 32909
         db 4 dup 0
         dq ktcc_L_str_1357
-        dd 32911
+        dd 32910
         db 4 dup 0
         dq ktcc_L_str_1358
-        dd 32912
+        dd 32911
         db 4 dup 0
         dq ktcc_L_str_1359
-        dd 32913
+        dd 32912
         db 4 dup 0
         dq ktcc_L_str_1360
-        dd 32914
+        dd 32913
         db 4 dup 0
         dq ktcc_L_str_1361
+        dd 32914
+        db 4 dup 0
+        dq ktcc_L_str_1362
         dd 32915
         db 4 dup 0
-ktcc_L_str_901:
-        db 103,108,117,95,112,111,105,110,116,0
 ktcc_L_str_902:
-        db 103,108,117,95,108,105,110,101,0
+        db 103,108,117,95,112,111,105,110,116,0
 ktcc_L_str_903:
-        db 103,108,117,95,102,105,108,108,0
+        db 103,108,117,95,108,105,110,101,0
 ktcc_L_str_904:
-        db 103,108,117,95,111,117,116,115,105,100,101,0
+        db 103,108,117,95,102,105,108,108,0
 ktcc_L_str_905:
-        db 103,108,117,95,105,110,115,105,100,101,0
+        db 103,108,117,95,111,117,116,115,105,100,101,0
 ktcc_L_str_906:
-        db 103,108,95,110,111,95,101,114,114,111,114,0
+        db 103,108,117,95,105,110,115,105,100,101,0
 ktcc_L_str_907:
-        db 103,108,95,105,110,118,97,108,105,100,95,101,110,117,109,0
+        db 103,108,95,110,111,95,101,114,114,111,114,0
 ktcc_L_str_908:
-        db 103,108,95,105,110,118,97,108,105,100,95,118,97,108,117,101,0
+        db 103,108,95,105,110,118,97,108,105,100,95,101,110,117,109,0
 ktcc_L_str_909:
-        db 103,108,95,105,110,118,97,108,105,100,95,111,112,101,114,97,116,105,111,110,0
+        db 103,108,95,105,110,118,97,108,105,100,95,118,97,108,117,101,0
 ktcc_L_str_910:
-        db 103,108,95,115,116,97,99,107,95,111,118,101,114,102,108,111,119,0
+        db 103,108,95,105,110,118,97,108,105,100,95,111,112,101,114,97,116,105,111,110,0
 ktcc_L_str_911:
-        db 103,108,95,115,116,97,99,107,95,117,110,100,101,114,102,108,111,119,0
+        db 103,108,95,115,116,97,99,107,95,111,118,101,114,102,108,111,119,0
 ktcc_L_str_912:
-        db 103,108,95,111,117,116,95,111,102,95,109,101,109,111,114,121,0
+        db 103,108,95,115,116,97,99,107,95,117,110,100,101,114,102,108,111,119,0
 ktcc_L_str_913:
-        db 103,108,95,99,117,114,114,101,110,116,95,98,105,116,0
+        db 103,108,95,111,117,116,95,111,102,95,109,101,109,111,114,121,0
 ktcc_L_str_914:
-        db 103,108,95,112,111,105,110,116,95,98,105,116,0
+        db 103,108,95,99,117,114,114,101,110,116,95,98,105,116,0
 ktcc_L_str_915:
-        db 103,108,95,108,105,110,101,95,98,105,116,0
+        db 103,108,95,112,111,105,110,116,95,98,105,116,0
 ktcc_L_str_916:
-        db 103,108,95,112,111,108,121,103,111,110,95,98,105,116,0
+        db 103,108,95,108,105,110,101,95,98,105,116,0
 ktcc_L_str_917:
-        db 103,108,95,112,111,108,121,103,111,110,95,115,116,105,112,112,108,101,95,98,105,116,0
+        db 103,108,95,112,111,108,121,103,111,110,95,98,105,116,0
 ktcc_L_str_918:
-        db 103,108,95,112,105,120,101,108,95,109,111,100,101,95,98,105,116,0
+        db 103,108,95,112,111,108,121,103,111,110,95,115,116,105,112,112,108,101,95,98,105,116,0
 ktcc_L_str_919:
-        db 103,108,95,108,105,103,104,116,105,110,103,95,98,105,116,0
+        db 103,108,95,112,105,120,101,108,95,109,111,100,101,95,98,105,116,0
 ktcc_L_str_920:
-        db 103,108,95,102,111,103,95,98,105,116,0
+        db 103,108,95,108,105,103,104,116,105,110,103,95,98,105,116,0
 ktcc_L_str_921:
-        db 103,108,95,100,101,112,116,104,95,98,117,102,102,101,114,95,98,105,116,0
+        db 103,108,95,102,111,103,95,98,105,116,0
 ktcc_L_str_922:
-        db 103,108,95,97,99,99,117,109,95,98,117,102,102,101,114,95,98,105,116,0
+        db 103,108,95,100,101,112,116,104,95,98,117,102,102,101,114,95,98,105,116,0
 ktcc_L_str_923:
-        db 103,108,95,115,116,101,110,99,105,108,95,98,117,102,102,101,114,95,98,105,116,0
+        db 103,108,95,97,99,99,117,109,95,98,117,102,102,101,114,95,98,105,116,0
 ktcc_L_str_924:
-        db 103,108,95,118,105,101,119,112,111,114,116,95,98,105,116,0
+        db 103,108,95,115,116,101,110,99,105,108,95,98,117,102,102,101,114,95,98,105,116,0
 ktcc_L_str_925:
-        db 103,108,95,116,114,97,110,115,102,111,114,109,95,98,105,116,0
+        db 103,108,95,118,105,101,119,112,111,114,116,95,98,105,116,0
 ktcc_L_str_926:
-        db 103,108,95,101,110,97,98,108,101,95,98,105,116,0
+        db 103,108,95,116,114,97,110,115,102,111,114,109,95,98,105,116,0
 ktcc_L_str_927:
-        db 103,108,95,99,111,108,111,114,95,98,117,102,102,101,114,95,98,105,116,0
+        db 103,108,95,101,110,97,98,108,101,95,98,105,116,0
 ktcc_L_str_928:
-        db 103,108,95,104,105,110,116,95,98,105,116,0
+        db 103,108,95,99,111,108,111,114,95,98,117,102,102,101,114,95,98,105,116,0
 ktcc_L_str_929:
-        db 103,108,95,101,118,97,108,95,98,105,116,0
+        db 103,108,95,104,105,110,116,95,98,105,116,0
 ktcc_L_str_930:
-        db 103,108,95,108,105,115,116,95,98,105,116,0
+        db 103,108,95,101,118,97,108,95,98,105,116,0
 ktcc_L_str_931:
-        db 103,108,95,116,101,120,116,117,114,101,95,98,105,116,0
+        db 103,108,95,108,105,115,116,95,98,105,116,0
 ktcc_L_str_932:
-        db 103,108,95,115,99,105,115,115,111,114,95,98,105,116,0
+        db 103,108,95,116,101,120,116,117,114,101,95,98,105,116,0
 ktcc_L_str_933:
-        db 103,108,95,97,108,108,95,97,116,116,114,105,98,95,98,105,116,115,0
+        db 103,108,95,115,99,105,115,115,111,114,95,98,105,116,0
 ktcc_L_str_934:
-        db 103,108,95,112,111,105,110,116,115,0
+        db 103,108,95,97,108,108,95,97,116,116,114,105,98,95,98,105,116,115,0
 ktcc_L_str_935:
-        db 103,108,95,108,105,110,101,115,0
+        db 103,108,95,112,111,105,110,116,115,0
 ktcc_L_str_936:
-        db 103,108,95,108,105,110,101,95,108,111,111,112,0
+        db 103,108,95,108,105,110,101,115,0
 ktcc_L_str_937:
-        db 103,108,95,108,105,110,101,95,115,116,114,105,112,0
+        db 103,108,95,108,105,110,101,95,108,111,111,112,0
 ktcc_L_str_938:
-        db 103,108,95,116,114,105,97,110,103,108,101,115,0
+        db 103,108,95,108,105,110,101,95,115,116,114,105,112,0
 ktcc_L_str_939:
-        db 103,108,95,116,114,105,97,110,103,108,101,95,115,116,114,105,112,0
+        db 103,108,95,116,114,105,97,110,103,108,101,115,0
 ktcc_L_str_940:
-        db 103,108,95,116,114,105,97,110,103,108,101,95,102,97,110,0
+        db 103,108,95,116,114,105,97,110,103,108,101,95,115,116,114,105,112,0
 ktcc_L_str_941:
-        db 103,108,95,113,117,97,100,115,0
+        db 103,108,95,116,114,105,97,110,103,108,101,95,102,97,110,0
 ktcc_L_str_942:
-        db 103,108,95,113,117,97,100,95,115,116,114,105,112,0
+        db 103,108,95,113,117,97,100,115,0
 ktcc_L_str_943:
-        db 103,108,95,112,111,108,121,103,111,110,0
+        db 103,108,95,113,117,97,100,95,115,116,114,105,112,0
 ktcc_L_str_944:
-        db 103,108,95,97,99,99,117,109,0
+        db 103,108,95,112,111,108,121,103,111,110,0
 ktcc_L_str_945:
-        db 103,108,95,108,111,97,100,0
+        db 103,108,95,97,99,99,117,109,0
 ktcc_L_str_946:
-        db 103,108,95,114,101,116,117,114,110,0
+        db 103,108,95,108,111,97,100,0
 ktcc_L_str_947:
-        db 103,108,95,109,117,108,116,0
+        db 103,108,95,114,101,116,117,114,110,0
 ktcc_L_str_948:
-        db 103,108,95,97,100,100,0
+        db 103,108,95,109,117,108,116,0
 ktcc_L_str_949:
-        db 103,108,95,110,101,118,101,114,0
+        db 103,108,95,97,100,100,0
 ktcc_L_str_950:
-        db 103,108,95,108,101,115,115,0
+        db 103,108,95,110,101,118,101,114,0
 ktcc_L_str_951:
-        db 103,108,95,101,113,117,97,108,0
+        db 103,108,95,108,101,115,115,0
 ktcc_L_str_952:
-        db 103,108,95,108,101,113,117,97,108,0
+        db 103,108,95,101,113,117,97,108,0
 ktcc_L_str_953:
-        db 103,108,95,103,114,101,97,116,101,114,0
+        db 103,108,95,108,101,113,117,97,108,0
 ktcc_L_str_954:
-        db 103,108,95,110,111,116,101,113,117,97,108,0
+        db 103,108,95,103,114,101,97,116,101,114,0
 ktcc_L_str_955:
-        db 103,108,95,103,101,113,117,97,108,0
+        db 103,108,95,110,111,116,101,113,117,97,108,0
 ktcc_L_str_956:
-        db 103,108,95,97,108,119,97,121,115,0
+        db 103,108,95,103,101,113,117,97,108,0
 ktcc_L_str_957:
-        db 103,108,95,122,101,114,111,0
+        db 103,108,95,97,108,119,97,121,115,0
 ktcc_L_str_958:
-        db 103,108,95,111,110,101,0
+        db 103,108,95,122,101,114,111,0
 ktcc_L_str_959:
-        db 103,108,95,115,114,99,95,99,111,108,111,114,0
+        db 103,108,95,111,110,101,0
 ktcc_L_str_960:
-        db 103,108,95,111,110,101,95,109,105,110,117,115,95,115,114,99,95,99,111,108,111,114,0
+        db 103,108,95,115,114,99,95,99,111,108,111,114,0
 ktcc_L_str_961:
-        db 103,108,95,115,114,99,95,97,108,112,104,97,0
+        db 103,108,95,111,110,101,95,109,105,110,117,115,95,115,114,99,95,99,111,108,111,114,0
 ktcc_L_str_962:
-        db 103,108,95,111,110,101,95,109,105,110,117,115,95,115,114,99,95,97,108,112,104,97,0
+        db 103,108,95,115,114,99,95,97,108,112,104,97,0
 ktcc_L_str_963:
-        db 103,108,95,100,115,116,95,97,108,112,104,97,0
+        db 103,108,95,111,110,101,95,109,105,110,117,115,95,115,114,99,95,97,108,112,104,97,0
 ktcc_L_str_964:
-        db 103,108,95,111,110,101,95,109,105,110,117,115,95,100,115,116,95,97,108,112,104,97,0
+        db 103,108,95,100,115,116,95,97,108,112,104,97,0
 ktcc_L_str_965:
-        db 103,108,95,100,115,116,95,99,111,108,111,114,0
+        db 103,108,95,111,110,101,95,109,105,110,117,115,95,100,115,116,95,97,108,112,104,97,0
 ktcc_L_str_966:
-        db 103,108,95,111,110,101,95,109,105,110,117,115,95,100,115,116,95,99,111,108,111,114,0
+        db 103,108,95,100,115,116,95,99,111,108,111,114,0
 ktcc_L_str_967:
-        db 103,108,95,115,114,99,95,97,108,112,104,97,95,115,97,116,117,114,97,116,101,0
+        db 103,108,95,111,110,101,95,109,105,110,117,115,95,100,115,116,95,99,111,108,111,114,0
 ktcc_L_str_968:
-        db 103,108,95,110,111,110,101,0
+        db 103,108,95,115,114,99,95,97,108,112,104,97,95,115,97,116,117,114,97,116,101,0
 ktcc_L_str_969:
-        db 103,108,95,102,114,111,110,116,95,108,101,102,116,0
+        db 103,108,95,110,111,110,101,0
 ktcc_L_str_970:
-        db 103,108,95,102,114,111,110,116,95,114,105,103,104,116,0
+        db 103,108,95,102,114,111,110,116,95,108,101,102,116,0
 ktcc_L_str_971:
-        db 103,108,95,98,97,99,107,95,108,101,102,116,0
+        db 103,108,95,102,114,111,110,116,95,114,105,103,104,116,0
 ktcc_L_str_972:
-        db 103,108,95,98,97,99,107,95,114,105,103,104,116,0
+        db 103,108,95,98,97,99,107,95,108,101,102,116,0
 ktcc_L_str_973:
-        db 103,108,95,102,114,111,110,116,0
+        db 103,108,95,98,97,99,107,95,114,105,103,104,116,0
 ktcc_L_str_974:
-        db 103,108,95,98,97,99,107,0
+        db 103,108,95,102,114,111,110,116,0
 ktcc_L_str_975:
-        db 103,108,95,108,101,102,116,0
+        db 103,108,95,98,97,99,107,0
 ktcc_L_str_976:
-        db 103,108,95,114,105,103,104,116,0
+        db 103,108,95,108,101,102,116,0
 ktcc_L_str_977:
-        db 103,108,95,102,114,111,110,116,95,97,110,100,95,98,97,99,107,0
+        db 103,108,95,114,105,103,104,116,0
 ktcc_L_str_978:
-        db 103,108,95,97,117,120,48,0
+        db 103,108,95,102,114,111,110,116,95,97,110,100,95,98,97,99,107,0
 ktcc_L_str_979:
-        db 103,108,95,97,117,120,49,0
+        db 103,108,95,97,117,120,48,0
 ktcc_L_str_980:
-        db 103,108,95,97,117,120,50,0
+        db 103,108,95,97,117,120,49,0
 ktcc_L_str_981:
-        db 103,108,95,97,117,120,51,0
+        db 103,108,95,97,117,120,50,0
 ktcc_L_str_982:
-        db 103,108,95,50,100,0
+        db 103,108,95,97,117,120,51,0
 ktcc_L_str_983:
-        db 103,108,95,51,100,0
+        db 103,108,95,50,100,0
 ktcc_L_str_984:
-        db 103,108,95,51,100,95,99,111,108,111,114,0
+        db 103,108,95,51,100,0
 ktcc_L_str_985:
-        db 103,108,95,51,100,95,99,111,108,111,114,95,116,101,120,116,117,114,101,0
+        db 103,108,95,51,100,95,99,111,108,111,114,0
 ktcc_L_str_986:
-        db 103,108,95,52,100,95,99,111,108,111,114,95,116,101,120,116,117,114,101,0
+        db 103,108,95,51,100,95,99,111,108,111,114,95,116,101,120,116,117,114,101,0
 ktcc_L_str_987:
-        db 103,108,95,112,97,115,115,95,116,104,114,111,117,103,104,95,116,111,107,101,110,0
+        db 103,108,95,52,100,95,99,111,108,111,114,95,116,101,120,116,117,114,101,0
 ktcc_L_str_988:
-        db 103,108,95,112,111,105,110,116,95,116,111,107,101,110,0
+        db 103,108,95,112,97,115,115,95,116,104,114,111,117,103,104,95,116,111,107,101,110,0
 ktcc_L_str_989:
-        db 103,108,95,108,105,110,101,95,116,111,107,101,110,0
+        db 103,108,95,112,111,105,110,116,95,116,111,107,101,110,0
 ktcc_L_str_990:
-        db 103,108,95,112,111,108,121,103,111,110,95,116,111,107,101,110,0
+        db 103,108,95,108,105,110,101,95,116,111,107,101,110,0
 ktcc_L_str_991:
-        db 103,108,95,98,105,116,109,97,112,95,116,111,107,101,110,0
+        db 103,108,95,112,111,108,121,103,111,110,95,116,111,107,101,110,0
 ktcc_L_str_992:
-        db 103,108,95,100,114,97,119,95,112,105,120,101,108,95,116,111,107,101,110,0
+        db 103,108,95,98,105,116,109,97,112,95,116,111,107,101,110,0
 ktcc_L_str_993:
-        db 103,108,95,99,111,112,121,95,112,105,120,101,108,95,116,111,107,101,110,0
+        db 103,108,95,100,114,97,119,95,112,105,120,101,108,95,116,111,107,101,110,0
 ktcc_L_str_994:
-        db 103,108,95,108,105,110,101,95,114,101,115,101,116,95,116,111,107,101,110,0
+        db 103,108,95,99,111,112,121,95,112,105,120,101,108,95,116,111,107,101,110,0
 ktcc_L_str_995:
-        db 103,108,95,101,120,112,0
+        db 103,108,95,108,105,110,101,95,114,101,115,101,116,95,116,111,107,101,110,0
 ktcc_L_str_996:
-        db 103,108,95,101,120,112,50,0
+        db 103,108,95,101,120,112,0
 ktcc_L_str_997:
-        db 103,108,95,99,119,0
+        db 103,108,95,101,120,112,50,0
 ktcc_L_str_998:
-        db 103,108,95,99,99,119,0
+        db 103,108,95,99,119,0
 ktcc_L_str_999:
-        db 103,108,95,99,111,101,102,102,0
+        db 103,108,95,99,99,119,0
 ktcc_L_str_1000:
-        db 103,108,95,111,114,100,101,114,0
+        db 103,108,95,99,111,101,102,102,0
 ktcc_L_str_1001:
-        db 103,108,95,100,111,109,97,105,110,0
+        db 103,108,95,111,114,100,101,114,0
 ktcc_L_str_1002:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,105,0
+        db 103,108,95,100,111,109,97,105,110,0
 ktcc_L_str_1003:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,115,95,116,111,95,115,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,105,0
 ktcc_L_str_1004:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,114,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,115,95,116,111,95,115,0
 ktcc_L_str_1005:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,103,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,114,0
 ktcc_L_str_1006:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,98,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,103,0
 ktcc_L_str_1007:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,97,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,98,0
 ktcc_L_str_1008:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,114,95,116,111,95,114,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,97,0
 ktcc_L_str_1009:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,103,95,116,111,95,103,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,114,95,116,111,95,114,0
 ktcc_L_str_1010:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,98,95,116,111,95,98,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,103,95,116,111,95,103,0
 ktcc_L_str_1011:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,97,95,116,111,95,97,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,98,95,116,111,95,98,0
 ktcc_L_str_1012:
-        db 103,108,95,99,117,114,114,101,110,116,95,99,111,108,111,114,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,97,95,116,111,95,97,0
 ktcc_L_str_1013:
-        db 103,108,95,99,117,114,114,101,110,116,95,105,110,100,101,120,0
+        db 103,108,95,99,117,114,114,101,110,116,95,99,111,108,111,114,0
 ktcc_L_str_1014:
-        db 103,108,95,99,117,114,114,101,110,116,95,110,111,114,109,97,108,0
+        db 103,108,95,99,117,114,114,101,110,116,95,105,110,100,101,120,0
 ktcc_L_str_1015:
-        db 103,108,95,99,117,114,114,101,110,116,95,116,101,120,116,117,114,101,95,99,111,111,114,100,115,0
+        db 103,108,95,99,117,114,114,101,110,116,95,110,111,114,109,97,108,0
 ktcc_L_str_1016:
-        db 103,108,95,99,117,114,114,101,110,116,95,114,97,115,116,101,114,95,99,111,108,111,114,0
+        db 103,108,95,99,117,114,114,101,110,116,95,116,101,120,116,117,114,101,95,99,111,111,114,100,115,0
 ktcc_L_str_1017:
-        db 103,108,95,99,117,114,114,101,110,116,95,114,97,115,116,101,114,95,105,110,100,101,120,0
+        db 103,108,95,99,117,114,114,101,110,116,95,114,97,115,116,101,114,95,99,111,108,111,114,0
 ktcc_L_str_1018:
-        db 103,108,95,99,117,114,114,101,110,116,95,114,97,115,116,101,114,95,116,101,120,116,117,114,101,95,99,111,111,114,100,115,0
+        db 103,108,95,99,117,114,114,101,110,116,95,114,97,115,116,101,114,95,105,110,100,101,120,0
 ktcc_L_str_1019:
-        db 103,108,95,99,117,114,114,101,110,116,95,114,97,115,116,101,114,95,112,111,115,105,116,105,111,110,0
+        db 103,108,95,99,117,114,114,101,110,116,95,114,97,115,116,101,114,95,116,101,120,116,117,114,101,95,99,111,111,114,100,115,0
 ktcc_L_str_1020:
-        db 103,108,95,99,117,114,114,101,110,116,95,114,97,115,116,101,114,95,112,111,115,105,116,105,111,110,95,118,97,108,105,100,0
+        db 103,108,95,99,117,114,114,101,110,116,95,114,97,115,116,101,114,95,112,111,115,105,116,105,111,110,0
 ktcc_L_str_1021:
-        db 103,108,95,99,117,114,114,101,110,116,95,114,97,115,116,101,114,95,100,105,115,116,97,110,99,101,0
+        db 103,108,95,99,117,114,114,101,110,116,95,114,97,115,116,101,114,95,112,111,115,105,116,105,111,110,95,118,97,108,105,100,0
 ktcc_L_str_1022:
-        db 103,108,95,112,111,105,110,116,95,115,109,111,111,116,104,0
+        db 103,108,95,99,117,114,114,101,110,116,95,114,97,115,116,101,114,95,100,105,115,116,97,110,99,101,0
 ktcc_L_str_1023:
-        db 103,108,95,112,111,105,110,116,95,115,105,122,101,0
+        db 103,108,95,112,111,105,110,116,95,115,109,111,111,116,104,0
 ktcc_L_str_1024:
-        db 103,108,95,112,111,105,110,116,95,115,105,122,101,95,114,97,110,103,101,0
+        db 103,108,95,112,111,105,110,116,95,115,105,122,101,0
 ktcc_L_str_1025:
-        db 103,108,95,112,111,105,110,116,95,115,105,122,101,95,103,114,97,110,117,108,97,114,105,116,121,0
+        db 103,108,95,112,111,105,110,116,95,115,105,122,101,95,114,97,110,103,101,0
 ktcc_L_str_1026:
-        db 103,108,95,108,105,110,101,95,115,109,111,111,116,104,0
+        db 103,108,95,112,111,105,110,116,95,115,105,122,101,95,103,114,97,110,117,108,97,114,105,116,121,0
 ktcc_L_str_1027:
-        db 103,108,95,108,105,110,101,95,119,105,100,116,104,0
+        db 103,108,95,108,105,110,101,95,115,109,111,111,116,104,0
 ktcc_L_str_1028:
-        db 103,108,95,108,105,110,101,95,119,105,100,116,104,95,114,97,110,103,101,0
+        db 103,108,95,108,105,110,101,95,119,105,100,116,104,0
 ktcc_L_str_1029:
-        db 103,108,95,108,105,110,101,95,119,105,100,116,104,95,103,114,97,110,117,108,97,114,105,116,121,0
+        db 103,108,95,108,105,110,101,95,119,105,100,116,104,95,114,97,110,103,101,0
 ktcc_L_str_1030:
-        db 103,108,95,108,105,110,101,95,115,116,105,112,112,108,101,0
+        db 103,108,95,108,105,110,101,95,119,105,100,116,104,95,103,114,97,110,117,108,97,114,105,116,121,0
 ktcc_L_str_1031:
-        db 103,108,95,108,105,110,101,95,115,116,105,112,112,108,101,95,112,97,116,116,101,114,110,0
+        db 103,108,95,108,105,110,101,95,115,116,105,112,112,108,101,0
 ktcc_L_str_1032:
-        db 103,108,95,108,105,110,101,95,115,116,105,112,112,108,101,95,114,101,112,101,97,116,0
+        db 103,108,95,108,105,110,101,95,115,116,105,112,112,108,101,95,112,97,116,116,101,114,110,0
 ktcc_L_str_1033:
-        db 103,108,95,108,105,115,116,95,109,111,100,101,0
+        db 103,108,95,108,105,110,101,95,115,116,105,112,112,108,101,95,114,101,112,101,97,116,0
 ktcc_L_str_1034:
-        db 103,108,95,109,97,120,95,108,105,115,116,95,110,101,115,116,105,110,103,0
+        db 103,108,95,108,105,115,116,95,109,111,100,101,0
 ktcc_L_str_1035:
-        db 103,108,95,108,105,115,116,95,98,97,115,101,0
+        db 103,108,95,109,97,120,95,108,105,115,116,95,110,101,115,116,105,110,103,0
 ktcc_L_str_1036:
-        db 103,108,95,108,105,115,116,95,105,110,100,101,120,0
+        db 103,108,95,108,105,115,116,95,98,97,115,101,0
 ktcc_L_str_1037:
-        db 103,108,95,112,111,108,121,103,111,110,95,109,111,100,101,0
+        db 103,108,95,108,105,115,116,95,105,110,100,101,120,0
 ktcc_L_str_1038:
-        db 103,108,95,112,111,108,121,103,111,110,95,115,109,111,111,116,104,0
+        db 103,108,95,112,111,108,121,103,111,110,95,109,111,100,101,0
 ktcc_L_str_1039:
-        db 103,108,95,112,111,108,121,103,111,110,95,115,116,105,112,112,108,101,0
+        db 103,108,95,112,111,108,121,103,111,110,95,115,109,111,111,116,104,0
 ktcc_L_str_1040:
-        db 103,108,95,101,100,103,101,95,102,108,97,103,0
+        db 103,108,95,112,111,108,121,103,111,110,95,115,116,105,112,112,108,101,0
 ktcc_L_str_1041:
-        db 103,108,95,99,117,108,108,95,102,97,99,101,0
+        db 103,108,95,101,100,103,101,95,102,108,97,103,0
 ktcc_L_str_1042:
-        db 103,108,95,99,117,108,108,95,102,97,99,101,95,109,111,100,101,0
+        db 103,108,95,99,117,108,108,95,102,97,99,101,0
 ktcc_L_str_1043:
-        db 103,108,95,102,114,111,110,116,95,102,97,99,101,0
+        db 103,108,95,99,117,108,108,95,102,97,99,101,95,109,111,100,101,0
 ktcc_L_str_1044:
-        db 103,108,95,108,105,103,104,116,105,110,103,0
+        db 103,108,95,102,114,111,110,116,95,102,97,99,101,0
 ktcc_L_str_1045:
-        db 103,108,95,108,105,103,104,116,95,109,111,100,101,108,95,108,111,99,97,108,95,118,105,101,119,101,114,0
+        db 103,108,95,108,105,103,104,116,105,110,103,0
 ktcc_L_str_1046:
-        db 103,108,95,108,105,103,104,116,95,109,111,100,101,108,95,116,119,111,95,115,105,100,101,0
+        db 103,108,95,108,105,103,104,116,95,109,111,100,101,108,95,108,111,99,97,108,95,118,105,101,119,101,114,0
 ktcc_L_str_1047:
-        db 103,108,95,108,105,103,104,116,95,109,111,100,101,108,95,97,109,98,105,101,110,116,0
+        db 103,108,95,108,105,103,104,116,95,109,111,100,101,108,95,116,119,111,95,115,105,100,101,0
 ktcc_L_str_1048:
-        db 103,108,95,115,104,97,100,101,95,109,111,100,101,108,0
+        db 103,108,95,108,105,103,104,116,95,109,111,100,101,108,95,97,109,98,105,101,110,116,0
 ktcc_L_str_1049:
-        db 103,108,95,99,111,108,111,114,95,109,97,116,101,114,105,97,108,95,102,97,99,101,0
+        db 103,108,95,115,104,97,100,101,95,109,111,100,101,108,0
 ktcc_L_str_1050:
-        db 103,108,95,99,111,108,111,114,95,109,97,116,101,114,105,97,108,95,112,97,114,97,109,101,116,101,114,0
+        db 103,108,95,99,111,108,111,114,95,109,97,116,101,114,105,97,108,95,102,97,99,101,0
 ktcc_L_str_1051:
-        db 103,108,95,99,111,108,111,114,95,109,97,116,101,114,105,97,108,0
+        db 103,108,95,99,111,108,111,114,95,109,97,116,101,114,105,97,108,95,112,97,114,97,109,101,116,101,114,0
 ktcc_L_str_1052:
-        db 103,108,95,102,111,103,0
+        db 103,108,95,99,111,108,111,114,95,109,97,116,101,114,105,97,108,0
 ktcc_L_str_1053:
-        db 103,108,95,102,111,103,95,105,110,100,101,120,0
+        db 103,108,95,102,111,103,0
 ktcc_L_str_1054:
-        db 103,108,95,102,111,103,95,100,101,110,115,105,116,121,0
+        db 103,108,95,102,111,103,95,105,110,100,101,120,0
 ktcc_L_str_1055:
-        db 103,108,95,102,111,103,95,115,116,97,114,116,0
+        db 103,108,95,102,111,103,95,100,101,110,115,105,116,121,0
 ktcc_L_str_1056:
-        db 103,108,95,102,111,103,95,101,110,100,0
+        db 103,108,95,102,111,103,95,115,116,97,114,116,0
 ktcc_L_str_1057:
-        db 103,108,95,102,111,103,95,109,111,100,101,0
+        db 103,108,95,102,111,103,95,101,110,100,0
 ktcc_L_str_1058:
-        db 103,108,95,102,111,103,95,99,111,108,111,114,0
+        db 103,108,95,102,111,103,95,109,111,100,101,0
 ktcc_L_str_1059:
-        db 103,108,95,100,101,112,116,104,95,114,97,110,103,101,0
+        db 103,108,95,102,111,103,95,99,111,108,111,114,0
 ktcc_L_str_1060:
-        db 103,108,95,100,101,112,116,104,95,116,101,115,116,0
+        db 103,108,95,100,101,112,116,104,95,114,97,110,103,101,0
 ktcc_L_str_1061:
-        db 103,108,95,100,101,112,116,104,95,119,114,105,116,101,109,97,115,107,0
+        db 103,108,95,100,101,112,116,104,95,116,101,115,116,0
 ktcc_L_str_1062:
-        db 103,108,95,100,101,112,116,104,95,99,108,101,97,114,95,118,97,108,117,101,0
+        db 103,108,95,100,101,112,116,104,95,119,114,105,116,101,109,97,115,107,0
 ktcc_L_str_1063:
-        db 103,108,95,100,101,112,116,104,95,102,117,110,99,0
+        db 103,108,95,100,101,112,116,104,95,99,108,101,97,114,95,118,97,108,117,101,0
 ktcc_L_str_1064:
-        db 103,108,95,97,99,99,117,109,95,99,108,101,97,114,95,118,97,108,117,101,0
+        db 103,108,95,100,101,112,116,104,95,102,117,110,99,0
 ktcc_L_str_1065:
-        db 103,108,95,115,116,101,110,99,105,108,95,116,101,115,116,0
+        db 103,108,95,97,99,99,117,109,95,99,108,101,97,114,95,118,97,108,117,101,0
 ktcc_L_str_1066:
-        db 103,108,95,115,116,101,110,99,105,108,95,99,108,101,97,114,95,118,97,108,117,101,0
+        db 103,108,95,115,116,101,110,99,105,108,95,116,101,115,116,0
 ktcc_L_str_1067:
-        db 103,108,95,115,116,101,110,99,105,108,95,102,117,110,99,0
+        db 103,108,95,115,116,101,110,99,105,108,95,99,108,101,97,114,95,118,97,108,117,101,0
 ktcc_L_str_1068:
-        db 103,108,95,115,116,101,110,99,105,108,95,118,97,108,117,101,95,109,97,115,107,0
+        db 103,108,95,115,116,101,110,99,105,108,95,102,117,110,99,0
 ktcc_L_str_1069:
-        db 103,108,95,115,116,101,110,99,105,108,95,102,97,105,108,0
+        db 103,108,95,115,116,101,110,99,105,108,95,118,97,108,117,101,95,109,97,115,107,0
 ktcc_L_str_1070:
-        db 103,108,95,115,116,101,110,99,105,108,95,112,97,115,115,95,100,101,112,116,104,95,102,97,105,108,0
+        db 103,108,95,115,116,101,110,99,105,108,95,102,97,105,108,0
 ktcc_L_str_1071:
-        db 103,108,95,115,116,101,110,99,105,108,95,112,97,115,115,95,100,101,112,116,104,95,112,97,115,115,0
+        db 103,108,95,115,116,101,110,99,105,108,95,112,97,115,115,95,100,101,112,116,104,95,102,97,105,108,0
 ktcc_L_str_1072:
-        db 103,108,95,115,116,101,110,99,105,108,95,114,101,102,0
+        db 103,108,95,115,116,101,110,99,105,108,95,112,97,115,115,95,100,101,112,116,104,95,112,97,115,115,0
 ktcc_L_str_1073:
-        db 103,108,95,115,116,101,110,99,105,108,95,119,114,105,116,101,109,97,115,107,0
+        db 103,108,95,115,116,101,110,99,105,108,95,114,101,102,0
 ktcc_L_str_1074:
-        db 103,108,95,109,97,116,114,105,120,95,109,111,100,101,0
+        db 103,108,95,115,116,101,110,99,105,108,95,119,114,105,116,101,109,97,115,107,0
 ktcc_L_str_1075:
-        db 103,108,95,110,111,114,109,97,108,105,122,101,0
+        db 103,108,95,109,97,116,114,105,120,95,109,111,100,101,0
 ktcc_L_str_1076:
-        db 103,108,95,118,105,101,119,112,111,114,116,0
+        db 103,108,95,110,111,114,109,97,108,105,122,101,0
 ktcc_L_str_1077:
-        db 103,108,95,109,111,100,101,108,118,105,101,119,95,115,116,97,99,107,95,100,101,112,116,104,0
+        db 103,108,95,118,105,101,119,112,111,114,116,0
 ktcc_L_str_1078:
-        db 103,108,95,112,114,111,106,101,99,116,105,111,110,95,115,116,97,99,107,95,100,101,112,116,104,0
+        db 103,108,95,109,111,100,101,108,118,105,101,119,95,115,116,97,99,107,95,100,101,112,116,104,0
 ktcc_L_str_1079:
-        db 103,108,95,116,101,120,116,117,114,101,95,115,116,97,99,107,95,100,101,112,116,104,0
+        db 103,108,95,112,114,111,106,101,99,116,105,111,110,95,115,116,97,99,107,95,100,101,112,116,104,0
 ktcc_L_str_1080:
-        db 103,108,95,109,111,100,101,108,118,105,101,119,95,109,97,116,114,105,120,0
+        db 103,108,95,116,101,120,116,117,114,101,95,115,116,97,99,107,95,100,101,112,116,104,0
 ktcc_L_str_1081:
-        db 103,108,95,112,114,111,106,101,99,116,105,111,110,95,109,97,116,114,105,120,0
+        db 103,108,95,109,111,100,101,108,118,105,101,119,95,109,97,116,114,105,120,0
 ktcc_L_str_1082:
-        db 103,108,95,116,101,120,116,117,114,101,95,109,97,116,114,105,120,0
+        db 103,108,95,112,114,111,106,101,99,116,105,111,110,95,109,97,116,114,105,120,0
 ktcc_L_str_1083:
-        db 103,108,95,97,116,116,114,105,98,95,115,116,97,99,107,95,100,101,112,116,104,0
+        db 103,108,95,116,101,120,116,117,114,101,95,109,97,116,114,105,120,0
 ktcc_L_str_1084:
-        db 103,108,95,97,108,112,104,97,95,116,101,115,116,0
+        db 103,108,95,97,116,116,114,105,98,95,115,116,97,99,107,95,100,101,112,116,104,0
 ktcc_L_str_1085:
-        db 103,108,95,97,108,112,104,97,95,116,101,115,116,95,102,117,110,99,0
+        db 103,108,95,97,108,112,104,97,95,116,101,115,116,0
 ktcc_L_str_1086:
-        db 103,108,95,97,108,112,104,97,95,116,101,115,116,95,114,101,102,0
+        db 103,108,95,97,108,112,104,97,95,116,101,115,116,95,102,117,110,99,0
 ktcc_L_str_1087:
-        db 103,108,95,100,105,116,104,101,114,0
+        db 103,108,95,97,108,112,104,97,95,116,101,115,116,95,114,101,102,0
 ktcc_L_str_1088:
-        db 103,108,95,98,108,101,110,100,95,100,115,116,0
+        db 103,108,95,100,105,116,104,101,114,0
 ktcc_L_str_1089:
-        db 103,108,95,98,108,101,110,100,95,115,114,99,0
+        db 103,108,95,98,108,101,110,100,95,100,115,116,0
 ktcc_L_str_1090:
-        db 103,108,95,98,108,101,110,100,0
+        db 103,108,95,98,108,101,110,100,95,115,114,99,0
 ktcc_L_str_1091:
-        db 103,108,95,108,111,103,105,99,95,111,112,95,109,111,100,101,0
+        db 103,108,95,98,108,101,110,100,0
 ktcc_L_str_1092:
-        db 103,108,95,108,111,103,105,99,95,111,112,0
+        db 103,108,95,108,111,103,105,99,95,111,112,95,109,111,100,101,0
 ktcc_L_str_1093:
-        db 103,108,95,97,117,120,95,98,117,102,102,101,114,115,0
+        db 103,108,95,108,111,103,105,99,95,111,112,0
 ktcc_L_str_1094:
-        db 103,108,95,100,114,97,119,95,98,117,102,102,101,114,0
+        db 103,108,95,97,117,120,95,98,117,102,102,101,114,115,0
 ktcc_L_str_1095:
-        db 103,108,95,114,101,97,100,95,98,117,102,102,101,114,0
+        db 103,108,95,100,114,97,119,95,98,117,102,102,101,114,0
 ktcc_L_str_1096:
-        db 103,108,95,115,99,105,115,115,111,114,95,98,111,120,0
+        db 103,108,95,114,101,97,100,95,98,117,102,102,101,114,0
 ktcc_L_str_1097:
-        db 103,108,95,115,99,105,115,115,111,114,95,116,101,115,116,0
+        db 103,108,95,115,99,105,115,115,111,114,95,98,111,120,0
 ktcc_L_str_1098:
-        db 103,108,95,105,110,100,101,120,95,99,108,101,97,114,95,118,97,108,117,101,0
+        db 103,108,95,115,99,105,115,115,111,114,95,116,101,115,116,0
 ktcc_L_str_1099:
-        db 103,108,95,105,110,100,101,120,95,119,114,105,116,101,109,97,115,107,0
+        db 103,108,95,105,110,100,101,120,95,99,108,101,97,114,95,118,97,108,117,101,0
 ktcc_L_str_1100:
-        db 103,108,95,99,111,108,111,114,95,99,108,101,97,114,95,118,97,108,117,101,0
+        db 103,108,95,105,110,100,101,120,95,119,114,105,116,101,109,97,115,107,0
 ktcc_L_str_1101:
-        db 103,108,95,99,111,108,111,114,95,119,114,105,116,101,109,97,115,107,0
+        db 103,108,95,99,111,108,111,114,95,99,108,101,97,114,95,118,97,108,117,101,0
 ktcc_L_str_1102:
-        db 103,108,95,105,110,100,101,120,95,109,111,100,101,0
+        db 103,108,95,99,111,108,111,114,95,119,114,105,116,101,109,97,115,107,0
 ktcc_L_str_1103:
-        db 103,108,95,114,103,98,97,95,109,111,100,101,0
+        db 103,108,95,105,110,100,101,120,95,109,111,100,101,0
 ktcc_L_str_1104:
-        db 103,108,95,100,111,117,98,108,101,98,117,102,102,101,114,0
+        db 103,108,95,114,103,98,97,95,109,111,100,101,0
 ktcc_L_str_1105:
-        db 103,108,95,115,116,101,114,101,111,0
+        db 103,108,95,100,111,117,98,108,101,98,117,102,102,101,114,0
 ktcc_L_str_1106:
-        db 103,108,95,114,101,110,100,101,114,95,109,111,100,101,0
+        db 103,108,95,115,116,101,114,101,111,0
 ktcc_L_str_1107:
-        db 103,108,95,112,101,114,115,112,101,99,116,105,118,101,95,99,111,114,114,101,99,116,105,111,110,95,104,105,110,116,0
+        db 103,108,95,114,101,110,100,101,114,95,109,111,100,101,0
 ktcc_L_str_1108:
-        db 103,108,95,112,111,105,110,116,95,115,109,111,111,116,104,95,104,105,110,116,0
+        db 103,108,95,112,101,114,115,112,101,99,116,105,118,101,95,99,111,114,114,101,99,116,105,111,110,95,104,105,110,116,0
 ktcc_L_str_1109:
-        db 103,108,95,108,105,110,101,95,115,109,111,111,116,104,95,104,105,110,116,0
+        db 103,108,95,112,111,105,110,116,95,115,109,111,111,116,104,95,104,105,110,116,0
 ktcc_L_str_1110:
-        db 103,108,95,112,111,108,121,103,111,110,95,115,109,111,111,116,104,95,104,105,110,116,0
+        db 103,108,95,108,105,110,101,95,115,109,111,111,116,104,95,104,105,110,116,0
 ktcc_L_str_1111:
-        db 103,108,95,102,111,103,95,104,105,110,116,0
+        db 103,108,95,112,111,108,121,103,111,110,95,115,109,111,111,116,104,95,104,105,110,116,0
 ktcc_L_str_1112:
-        db 103,108,95,116,101,120,116,117,114,101,95,103,101,110,95,115,0
+        db 103,108,95,102,111,103,95,104,105,110,116,0
 ktcc_L_str_1113:
-        db 103,108,95,116,101,120,116,117,114,101,95,103,101,110,95,116,0
+        db 103,108,95,116,101,120,116,117,114,101,95,103,101,110,95,115,0
 ktcc_L_str_1114:
-        db 103,108,95,116,101,120,116,117,114,101,95,103,101,110,95,114,0
+        db 103,108,95,116,101,120,116,117,114,101,95,103,101,110,95,116,0
 ktcc_L_str_1115:
-        db 103,108,95,116,101,120,116,117,114,101,95,103,101,110,95,113,0
+        db 103,108,95,116,101,120,116,117,114,101,95,103,101,110,95,114,0
 ktcc_L_str_1116:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,105,95,115,105,122,101,0
+        db 103,108,95,116,101,120,116,117,114,101,95,103,101,110,95,113,0
 ktcc_L_str_1117:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,115,95,116,111,95,115,95,115,105,122,101,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,105,95,115,105,122,101,0
 ktcc_L_str_1118:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,114,95,115,105,122,101,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,115,95,116,111,95,115,95,115,105,122,101,0
 ktcc_L_str_1119:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,103,95,115,105,122,101,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,114,95,115,105,122,101,0
 ktcc_L_str_1120:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,98,95,115,105,122,101,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,103,95,115,105,122,101,0
 ktcc_L_str_1121:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,97,95,115,105,122,101,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,98,95,115,105,122,101,0
 ktcc_L_str_1122:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,114,95,116,111,95,114,95,115,105,122,101,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,105,95,116,111,95,97,95,115,105,122,101,0
 ktcc_L_str_1123:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,103,95,116,111,95,103,95,115,105,122,101,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,114,95,116,111,95,114,95,115,105,122,101,0
 ktcc_L_str_1124:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,98,95,116,111,95,98,95,115,105,122,101,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,103,95,116,111,95,103,95,115,105,122,101,0
 ktcc_L_str_1125:
-        db 103,108,95,112,105,120,101,108,95,109,97,112,95,97,95,116,111,95,97,95,115,105,122,101,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,98,95,116,111,95,98,95,115,105,122,101,0
 ktcc_L_str_1126:
-        db 103,108,95,117,110,112,97,99,107,95,115,119,97,112,95,98,121,116,101,115,0
+        db 103,108,95,112,105,120,101,108,95,109,97,112,95,97,95,116,111,95,97,95,115,105,122,101,0
 ktcc_L_str_1127:
-        db 103,108,95,117,110,112,97,99,107,95,108,115,98,95,102,105,114,115,116,0
+        db 103,108,95,117,110,112,97,99,107,95,115,119,97,112,95,98,121,116,101,115,0
 ktcc_L_str_1128:
-        db 103,108,95,117,110,112,97,99,107,95,114,111,119,95,108,101,110,103,116,104,0
+        db 103,108,95,117,110,112,97,99,107,95,108,115,98,95,102,105,114,115,116,0
 ktcc_L_str_1129:
-        db 103,108,95,117,110,112,97,99,107,95,115,107,105,112,95,114,111,119,115,0
+        db 103,108,95,117,110,112,97,99,107,95,114,111,119,95,108,101,110,103,116,104,0
 ktcc_L_str_1130:
-        db 103,108,95,117,110,112,97,99,107,95,115,107,105,112,95,112,105,120,101,108,115,0
+        db 103,108,95,117,110,112,97,99,107,95,115,107,105,112,95,114,111,119,115,0
 ktcc_L_str_1131:
-        db 103,108,95,117,110,112,97,99,107,95,97,108,105,103,110,109,101,110,116,0
+        db 103,108,95,117,110,112,97,99,107,95,115,107,105,112,95,112,105,120,101,108,115,0
 ktcc_L_str_1132:
-        db 103,108,95,112,97,99,107,95,115,119,97,112,95,98,121,116,101,115,0
+        db 103,108,95,117,110,112,97,99,107,95,97,108,105,103,110,109,101,110,116,0
 ktcc_L_str_1133:
-        db 103,108,95,112,97,99,107,95,108,115,98,95,102,105,114,115,116,0
+        db 103,108,95,112,97,99,107,95,115,119,97,112,95,98,121,116,101,115,0
 ktcc_L_str_1134:
-        db 103,108,95,112,97,99,107,95,114,111,119,95,108,101,110,103,116,104,0
+        db 103,108,95,112,97,99,107,95,108,115,98,95,102,105,114,115,116,0
 ktcc_L_str_1135:
-        db 103,108,95,112,97,99,107,95,115,107,105,112,95,114,111,119,115,0
+        db 103,108,95,112,97,99,107,95,114,111,119,95,108,101,110,103,116,104,0
 ktcc_L_str_1136:
-        db 103,108,95,112,97,99,107,95,115,107,105,112,95,112,105,120,101,108,115,0
+        db 103,108,95,112,97,99,107,95,115,107,105,112,95,114,111,119,115,0
 ktcc_L_str_1137:
-        db 103,108,95,112,97,99,107,95,97,108,105,103,110,109,101,110,116,0
+        db 103,108,95,112,97,99,107,95,115,107,105,112,95,112,105,120,101,108,115,0
 ktcc_L_str_1138:
-        db 103,108,95,109,97,112,95,99,111,108,111,114,0
+        db 103,108,95,112,97,99,107,95,97,108,105,103,110,109,101,110,116,0
 ktcc_L_str_1139:
-        db 103,108,95,109,97,112,95,115,116,101,110,99,105,108,0
+        db 103,108,95,109,97,112,95,99,111,108,111,114,0
 ktcc_L_str_1140:
-        db 103,108,95,105,110,100,101,120,95,115,104,105,102,116,0
+        db 103,108,95,109,97,112,95,115,116,101,110,99,105,108,0
 ktcc_L_str_1141:
-        db 103,108,95,105,110,100,101,120,95,111,102,102,115,101,116,0
+        db 103,108,95,105,110,100,101,120,95,115,104,105,102,116,0
 ktcc_L_str_1142:
-        db 103,108,95,114,101,100,95,115,99,97,108,101,0
+        db 103,108,95,105,110,100,101,120,95,111,102,102,115,101,116,0
 ktcc_L_str_1143:
-        db 103,108,95,114,101,100,95,98,105,97,115,0
+        db 103,108,95,114,101,100,95,115,99,97,108,101,0
 ktcc_L_str_1144:
-        db 103,108,95,122,111,111,109,95,120,0
+        db 103,108,95,114,101,100,95,98,105,97,115,0
 ktcc_L_str_1145:
-        db 103,108,95,122,111,111,109,95,121,0
+        db 103,108,95,122,111,111,109,95,120,0
 ktcc_L_str_1146:
-        db 103,108,95,103,114,101,101,110,95,115,99,97,108,101,0
+        db 103,108,95,122,111,111,109,95,121,0
 ktcc_L_str_1147:
-        db 103,108,95,103,114,101,101,110,95,98,105,97,115,0
+        db 103,108,95,103,114,101,101,110,95,115,99,97,108,101,0
 ktcc_L_str_1148:
-        db 103,108,95,98,108,117,101,95,115,99,97,108,101,0
+        db 103,108,95,103,114,101,101,110,95,98,105,97,115,0
 ktcc_L_str_1149:
-        db 103,108,95,98,108,117,101,95,98,105,97,115,0
+        db 103,108,95,98,108,117,101,95,115,99,97,108,101,0
 ktcc_L_str_1150:
-        db 103,108,95,97,108,112,104,97,95,115,99,97,108,101,0
+        db 103,108,95,98,108,117,101,95,98,105,97,115,0
 ktcc_L_str_1151:
-        db 103,108,95,97,108,112,104,97,95,98,105,97,115,0
+        db 103,108,95,97,108,112,104,97,95,115,99,97,108,101,0
 ktcc_L_str_1152:
-        db 103,108,95,100,101,112,116,104,95,115,99,97,108,101,0
+        db 103,108,95,97,108,112,104,97,95,98,105,97,115,0
 ktcc_L_str_1153:
-        db 103,108,95,100,101,112,116,104,95,98,105,97,115,0
+        db 103,108,95,100,101,112,116,104,95,115,99,97,108,101,0
 ktcc_L_str_1154:
-        db 103,108,95,109,97,120,95,101,118,97,108,95,111,114,100,101,114,0
+        db 103,108,95,100,101,112,116,104,95,98,105,97,115,0
 ktcc_L_str_1155:
-        db 103,108,95,109,97,120,95,108,105,103,104,116,115,0
+        db 103,108,95,109,97,120,95,101,118,97,108,95,111,114,100,101,114,0
 ktcc_L_str_1156:
-        db 103,108,95,109,97,120,95,99,108,105,112,95,112,108,97,110,101,115,0
+        db 103,108,95,109,97,120,95,108,105,103,104,116,115,0
 ktcc_L_str_1157:
-        db 103,108,95,109,97,120,95,116,101,120,116,117,114,101,95,115,105,122,101,0
+        db 103,108,95,109,97,120,95,99,108,105,112,95,112,108,97,110,101,115,0
 ktcc_L_str_1158:
-        db 103,108,95,109,97,120,95,112,105,120,101,108,95,109,97,112,95,116,97,98,108,101,0
+        db 103,108,95,109,97,120,95,116,101,120,116,117,114,101,95,115,105,122,101,0
 ktcc_L_str_1159:
-        db 103,108,95,109,97,120,95,97,116,116,114,105,98,95,115,116,97,99,107,95,100,101,112,116,104,0
+        db 103,108,95,109,97,120,95,112,105,120,101,108,95,109,97,112,95,116,97,98,108,101,0
 ktcc_L_str_1160:
-        db 103,108,95,109,97,120,95,109,111,100,101,108,118,105,101,119,95,115,116,97,99,107,95,100,101,112,116,104,0
+        db 103,108,95,109,97,120,95,97,116,116,114,105,98,95,115,116,97,99,107,95,100,101,112,116,104,0
 ktcc_L_str_1161:
-        db 103,108,95,109,97,120,95,110,97,109,101,95,115,116,97,99,107,95,100,101,112,116,104,0
+        db 103,108,95,109,97,120,95,109,111,100,101,108,118,105,101,119,95,115,116,97,99,107,95,100,101,112,116,104,0
 ktcc_L_str_1162:
-        db 103,108,95,109,97,120,95,112,114,111,106,101,99,116,105,111,110,95,115,116,97,99,107,95,100,101,112,116,104,0
+        db 103,108,95,109,97,120,95,110,97,109,101,95,115,116,97,99,107,95,100,101,112,116,104,0
 ktcc_L_str_1163:
-        db 103,108,95,109,97,120,95,116,101,120,116,117,114,101,95,115,116,97,99,107,95,100,101,112,116,104,0
+        db 103,108,95,109,97,120,95,112,114,111,106,101,99,116,105,111,110,95,115,116,97,99,107,95,100,101,112,116,104,0
 ktcc_L_str_1164:
-        db 103,108,95,109,97,120,95,118,105,101,119,112,111,114,116,95,100,105,109,115,0
+        db 103,108,95,109,97,120,95,116,101,120,116,117,114,101,95,115,116,97,99,107,95,100,101,112,116,104,0
 ktcc_L_str_1165:
-        db 103,108,95,115,117,98,112,105,120,101,108,95,98,105,116,115,0
+        db 103,108,95,109,97,120,95,118,105,101,119,112,111,114,116,95,100,105,109,115,0
 ktcc_L_str_1166:
-        db 103,108,95,105,110,100,101,120,95,98,105,116,115,0
+        db 103,108,95,115,117,98,112,105,120,101,108,95,98,105,116,115,0
 ktcc_L_str_1167:
-        db 103,108,95,114,101,100,95,98,105,116,115,0
+        db 103,108,95,105,110,100,101,120,95,98,105,116,115,0
 ktcc_L_str_1168:
-        db 103,108,95,103,114,101,101,110,95,98,105,116,115,0
+        db 103,108,95,114,101,100,95,98,105,116,115,0
 ktcc_L_str_1169:
-        db 103,108,95,98,108,117,101,95,98,105,116,115,0
+        db 103,108,95,103,114,101,101,110,95,98,105,116,115,0
 ktcc_L_str_1170:
-        db 103,108,95,97,108,112,104,97,95,98,105,116,115,0
+        db 103,108,95,98,108,117,101,95,98,105,116,115,0
 ktcc_L_str_1171:
-        db 103,108,95,100,101,112,116,104,95,98,105,116,115,0
+        db 103,108,95,97,108,112,104,97,95,98,105,116,115,0
 ktcc_L_str_1172:
-        db 103,108,95,115,116,101,110,99,105,108,95,98,105,116,115,0
+        db 103,108,95,100,101,112,116,104,95,98,105,116,115,0
 ktcc_L_str_1173:
-        db 103,108,95,97,99,99,117,109,95,114,101,100,95,98,105,116,115,0
+        db 103,108,95,115,116,101,110,99,105,108,95,98,105,116,115,0
 ktcc_L_str_1174:
-        db 103,108,95,97,99,99,117,109,95,103,114,101,101,110,95,98,105,116,115,0
+        db 103,108,95,97,99,99,117,109,95,114,101,100,95,98,105,116,115,0
 ktcc_L_str_1175:
-        db 103,108,95,97,99,99,117,109,95,98,108,117,101,95,98,105,116,115,0
+        db 103,108,95,97,99,99,117,109,95,103,114,101,101,110,95,98,105,116,115,0
 ktcc_L_str_1176:
-        db 103,108,95,97,99,99,117,109,95,97,108,112,104,97,95,98,105,116,115,0
+        db 103,108,95,97,99,99,117,109,95,98,108,117,101,95,98,105,116,115,0
 ktcc_L_str_1177:
-        db 103,108,95,110,97,109,101,95,115,116,97,99,107,95,100,101,112,116,104,0
+        db 103,108,95,97,99,99,117,109,95,97,108,112,104,97,95,98,105,116,115,0
 ktcc_L_str_1178:
-        db 103,108,95,97,117,116,111,95,110,111,114,109,97,108,0
+        db 103,108,95,110,97,109,101,95,115,116,97,99,107,95,100,101,112,116,104,0
 ktcc_L_str_1179:
-        db 103,108,95,109,97,112,49,95,99,111,108,111,114,95,52,0
+        db 103,108,95,97,117,116,111,95,110,111,114,109,97,108,0
 ktcc_L_str_1180:
-        db 103,108,95,109,97,112,49,95,105,110,100,101,120,0
+        db 103,108,95,109,97,112,49,95,99,111,108,111,114,95,52,0
 ktcc_L_str_1181:
-        db 103,108,95,109,97,112,49,95,110,111,114,109,97,108,0
+        db 103,108,95,109,97,112,49,95,105,110,100,101,120,0
 ktcc_L_str_1182:
-        db 103,108,95,109,97,112,49,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,49,0
+        db 103,108,95,109,97,112,49,95,110,111,114,109,97,108,0
 ktcc_L_str_1183:
-        db 103,108,95,109,97,112,49,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,50,0
+        db 103,108,95,109,97,112,49,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,49,0
 ktcc_L_str_1184:
-        db 103,108,95,109,97,112,49,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,51,0
+        db 103,108,95,109,97,112,49,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,50,0
 ktcc_L_str_1185:
-        db 103,108,95,109,97,112,49,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,52,0
+        db 103,108,95,109,97,112,49,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,51,0
 ktcc_L_str_1186:
-        db 103,108,95,109,97,112,49,95,118,101,114,116,101,120,95,51,0
+        db 103,108,95,109,97,112,49,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,52,0
 ktcc_L_str_1187:
-        db 103,108,95,109,97,112,49,95,118,101,114,116,101,120,95,52,0
+        db 103,108,95,109,97,112,49,95,118,101,114,116,101,120,95,51,0
 ktcc_L_str_1188:
-        db 103,108,95,109,97,112,50,95,99,111,108,111,114,95,52,0
+        db 103,108,95,109,97,112,49,95,118,101,114,116,101,120,95,52,0
 ktcc_L_str_1189:
-        db 103,108,95,109,97,112,50,95,105,110,100,101,120,0
+        db 103,108,95,109,97,112,50,95,99,111,108,111,114,95,52,0
 ktcc_L_str_1190:
-        db 103,108,95,109,97,112,50,95,110,111,114,109,97,108,0
+        db 103,108,95,109,97,112,50,95,105,110,100,101,120,0
 ktcc_L_str_1191:
-        db 103,108,95,109,97,112,50,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,49,0
+        db 103,108,95,109,97,112,50,95,110,111,114,109,97,108,0
 ktcc_L_str_1192:
-        db 103,108,95,109,97,112,50,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,50,0
+        db 103,108,95,109,97,112,50,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,49,0
 ktcc_L_str_1193:
-        db 103,108,95,109,97,112,50,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,51,0
+        db 103,108,95,109,97,112,50,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,50,0
 ktcc_L_str_1194:
-        db 103,108,95,109,97,112,50,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,52,0
+        db 103,108,95,109,97,112,50,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,51,0
 ktcc_L_str_1195:
-        db 103,108,95,109,97,112,50,95,118,101,114,116,101,120,95,51,0
+        db 103,108,95,109,97,112,50,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,52,0
 ktcc_L_str_1196:
-        db 103,108,95,109,97,112,50,95,118,101,114,116,101,120,95,52,0
+        db 103,108,95,109,97,112,50,95,118,101,114,116,101,120,95,51,0
 ktcc_L_str_1197:
-        db 103,108,95,109,97,112,49,95,103,114,105,100,95,100,111,109,97,105,110,0
+        db 103,108,95,109,97,112,50,95,118,101,114,116,101,120,95,52,0
 ktcc_L_str_1198:
-        db 103,108,95,109,97,112,49,95,103,114,105,100,95,115,101,103,109,101,110,116,115,0
+        db 103,108,95,109,97,112,49,95,103,114,105,100,95,100,111,109,97,105,110,0
 ktcc_L_str_1199:
-        db 103,108,95,109,97,112,50,95,103,114,105,100,95,100,111,109,97,105,110,0
+        db 103,108,95,109,97,112,49,95,103,114,105,100,95,115,101,103,109,101,110,116,115,0
 ktcc_L_str_1200:
-        db 103,108,95,109,97,112,50,95,103,114,105,100,95,115,101,103,109,101,110,116,115,0
+        db 103,108,95,109,97,112,50,95,103,114,105,100,95,100,111,109,97,105,110,0
 ktcc_L_str_1201:
-        db 103,108,95,116,101,120,116,117,114,101,95,49,100,0
+        db 103,108,95,109,97,112,50,95,103,114,105,100,95,115,101,103,109,101,110,116,115,0
 ktcc_L_str_1202:
-        db 103,108,95,116,101,120,116,117,114,101,95,50,100,0
+        db 103,108,95,116,101,120,116,117,114,101,95,49,100,0
 ktcc_L_str_1203:
-        db 103,108,95,116,101,120,116,117,114,101,95,119,105,100,116,104,0
+        db 103,108,95,116,101,120,116,117,114,101,95,50,100,0
 ktcc_L_str_1204:
-        db 103,108,95,116,101,120,116,117,114,101,95,104,101,105,103,104,116,0
+        db 103,108,95,116,101,120,116,117,114,101,95,119,105,100,116,104,0
 ktcc_L_str_1205:
-        db 103,108,95,116,101,120,116,117,114,101,95,99,111,109,112,111,110,101,110,116,115,0
+        db 103,108,95,116,101,120,116,117,114,101,95,104,101,105,103,104,116,0
 ktcc_L_str_1206:
-        db 103,108,95,116,101,120,116,117,114,101,95,98,111,114,100,101,114,95,99,111,108,111,114,0
+        db 103,108,95,116,101,120,116,117,114,101,95,99,111,109,112,111,110,101,110,116,115,0
 ktcc_L_str_1207:
-        db 103,108,95,116,101,120,116,117,114,101,95,98,111,114,100,101,114,0
+        db 103,108,95,116,101,120,116,117,114,101,95,98,111,114,100,101,114,95,99,111,108,111,114,0
 ktcc_L_str_1208:
-        db 103,108,95,100,111,110,116,95,99,97,114,101,0
+        db 103,108,95,116,101,120,116,117,114,101,95,98,111,114,100,101,114,0
 ktcc_L_str_1209:
-        db 103,108,95,102,97,115,116,101,115,116,0
+        db 103,108,95,100,111,110,116,95,99,97,114,101,0
 ktcc_L_str_1210:
-        db 103,108,95,110,105,99,101,115,116,0
+        db 103,108,95,102,97,115,116,101,115,116,0
 ktcc_L_str_1211:
-        db 103,108,95,97,109,98,105,101,110,116,0
+        db 103,108,95,110,105,99,101,115,116,0
 ktcc_L_str_1212:
-        db 103,108,95,100,105,102,102,117,115,101,0
+        db 103,108,95,97,109,98,105,101,110,116,0
 ktcc_L_str_1213:
-        db 103,108,95,115,112,101,99,117,108,97,114,0
+        db 103,108,95,100,105,102,102,117,115,101,0
 ktcc_L_str_1214:
-        db 103,108,95,112,111,115,105,116,105,111,110,0
+        db 103,108,95,115,112,101,99,117,108,97,114,0
 ktcc_L_str_1215:
-        db 103,108,95,115,112,111,116,95,100,105,114,101,99,116,105,111,110,0
+        db 103,108,95,112,111,115,105,116,105,111,110,0
 ktcc_L_str_1216:
-        db 103,108,95,115,112,111,116,95,101,120,112,111,110,101,110,116,0
+        db 103,108,95,115,112,111,116,95,100,105,114,101,99,116,105,111,110,0
 ktcc_L_str_1217:
-        db 103,108,95,115,112,111,116,95,99,117,116,111,102,102,0
+        db 103,108,95,115,112,111,116,95,101,120,112,111,110,101,110,116,0
 ktcc_L_str_1218:
-        db 103,108,95,99,111,110,115,116,97,110,116,95,97,116,116,101,110,117,97,116,105,111,110,0
+        db 103,108,95,115,112,111,116,95,99,117,116,111,102,102,0
 ktcc_L_str_1219:
-        db 103,108,95,108,105,110,101,97,114,95,97,116,116,101,110,117,97,116,105,111,110,0
+        db 103,108,95,99,111,110,115,116,97,110,116,95,97,116,116,101,110,117,97,116,105,111,110,0
 ktcc_L_str_1220:
-        db 103,108,95,113,117,97,100,114,97,116,105,99,95,97,116,116,101,110,117,97,116,105,111,110,0
+        db 103,108,95,108,105,110,101,97,114,95,97,116,116,101,110,117,97,116,105,111,110,0
 ktcc_L_str_1221:
-        db 103,108,95,99,111,109,112,105,108,101,0
+        db 103,108,95,113,117,97,100,114,97,116,105,99,95,97,116,116,101,110,117,97,116,105,111,110,0
 ktcc_L_str_1222:
-        db 103,108,95,99,111,109,112,105,108,101,95,97,110,100,95,101,120,101,99,117,116,101,0
+        db 103,108,95,99,111,109,112,105,108,101,0
 ktcc_L_str_1223:
-        db 103,108,95,98,121,116,101,0
+        db 103,108,95,99,111,109,112,105,108,101,95,97,110,100,95,101,120,101,99,117,116,101,0
 ktcc_L_str_1224:
-        db 103,108,95,117,110,115,105,103,110,101,100,95,98,121,116,101,0
+        db 103,108,95,98,121,116,101,0
 ktcc_L_str_1225:
-        db 103,108,95,115,104,111,114,116,0
+        db 103,108,95,117,110,115,105,103,110,101,100,95,98,121,116,101,0
 ktcc_L_str_1226:
-        db 103,108,95,117,110,115,105,103,110,101,100,95,115,104,111,114,116,0
+        db 103,108,95,115,104,111,114,116,0
 ktcc_L_str_1227:
-        db 103,108,95,105,110,116,0
+        db 103,108,95,117,110,115,105,103,110,101,100,95,115,104,111,114,116,0
 ktcc_L_str_1228:
-        db 103,108,95,117,110,115,105,103,110,101,100,95,105,110,116,0
+        db 103,108,95,105,110,116,0
 ktcc_L_str_1229:
-        db 103,108,95,102,108,111,97,116,0
+        db 103,108,95,117,110,115,105,103,110,101,100,95,105,110,116,0
 ktcc_L_str_1230:
-        db 103,108,95,50,95,98,121,116,101,115,0
+        db 103,108,95,102,108,111,97,116,0
 ktcc_L_str_1231:
-        db 103,108,95,51,95,98,121,116,101,115,0
+        db 103,108,95,50,95,98,121,116,101,115,0
 ktcc_L_str_1232:
-        db 103,108,95,52,95,98,121,116,101,115,0
+        db 103,108,95,51,95,98,121,116,101,115,0
 ktcc_L_str_1233:
-        db 103,108,95,99,108,101,97,114,0
+        db 103,108,95,52,95,98,121,116,101,115,0
 ktcc_L_str_1234:
-        db 103,108,95,97,110,100,0
+        db 103,108,95,99,108,101,97,114,0
 ktcc_L_str_1235:
-        db 103,108,95,97,110,100,95,114,101,118,101,114,115,101,0
+        db 103,108,95,97,110,100,0
 ktcc_L_str_1236:
-        db 103,108,95,99,111,112,121,0
+        db 103,108,95,97,110,100,95,114,101,118,101,114,115,101,0
 ktcc_L_str_1237:
-        db 103,108,95,97,110,100,95,105,110,118,101,114,116,101,100,0
+        db 103,108,95,99,111,112,121,0
 ktcc_L_str_1238:
-        db 103,108,95,110,111,111,112,0
+        db 103,108,95,97,110,100,95,105,110,118,101,114,116,101,100,0
 ktcc_L_str_1239:
-        db 103,108,95,120,111,114,0
+        db 103,108,95,110,111,111,112,0
 ktcc_L_str_1240:
-        db 103,108,95,111,114,0
+        db 103,108,95,120,111,114,0
 ktcc_L_str_1241:
-        db 103,108,95,110,111,114,0
+        db 103,108,95,111,114,0
 ktcc_L_str_1242:
-        db 103,108,95,101,113,117,105,118,0
+        db 103,108,95,110,111,114,0
 ktcc_L_str_1243:
-        db 103,108,95,105,110,118,101,114,116,0
+        db 103,108,95,101,113,117,105,118,0
 ktcc_L_str_1244:
-        db 103,108,95,111,114,95,114,101,118,101,114,115,101,0
+        db 103,108,95,105,110,118,101,114,116,0
 ktcc_L_str_1245:
-        db 103,108,95,99,111,112,121,95,105,110,118,101,114,116,101,100,0
+        db 103,108,95,111,114,95,114,101,118,101,114,115,101,0
 ktcc_L_str_1246:
-        db 103,108,95,111,114,95,105,110,118,101,114,116,101,100,0
+        db 103,108,95,99,111,112,121,95,105,110,118,101,114,116,101,100,0
 ktcc_L_str_1247:
-        db 103,108,95,110,97,110,100,0
+        db 103,108,95,111,114,95,105,110,118,101,114,116,101,100,0
 ktcc_L_str_1248:
-        db 103,108,95,115,101,116,0
+        db 103,108,95,110,97,110,100,0
 ktcc_L_str_1249:
-        db 103,108,95,101,109,105,115,115,105,111,110,0
+        db 103,108,95,115,101,116,0
 ktcc_L_str_1250:
-        db 103,108,95,115,104,105,110,105,110,101,115,115,0
+        db 103,108,95,101,109,105,115,115,105,111,110,0
 ktcc_L_str_1251:
-        db 103,108,95,97,109,98,105,101,110,116,95,97,110,100,95,100,105,102,102,117,115,101,0
+        db 103,108,95,115,104,105,110,105,110,101,115,115,0
 ktcc_L_str_1252:
-        db 103,108,95,99,111,108,111,114,95,105,110,100,101,120,101,115,0
+        db 103,108,95,97,109,98,105,101,110,116,95,97,110,100,95,100,105,102,102,117,115,101,0
 ktcc_L_str_1253:
-        db 103,108,95,109,111,100,101,108,118,105,101,119,0
+        db 103,108,95,99,111,108,111,114,95,105,110,100,101,120,101,115,0
 ktcc_L_str_1254:
-        db 103,108,95,112,114,111,106,101,99,116,105,111,110,0
+        db 103,108,95,109,111,100,101,108,118,105,101,119,0
 ktcc_L_str_1255:
-        db 103,108,95,116,101,120,116,117,114,101,0
+        db 103,108,95,112,114,111,106,101,99,116,105,111,110,0
 ktcc_L_str_1256:
-        db 103,108,95,99,111,108,111,114,0
+        db 103,108,95,116,101,120,116,117,114,101,0
 ktcc_L_str_1257:
-        db 103,108,95,100,101,112,116,104,0
+        db 103,108,95,99,111,108,111,114,0
 ktcc_L_str_1258:
-        db 103,108,95,115,116,101,110,99,105,108,0
+        db 103,108,95,100,101,112,116,104,0
 ktcc_L_str_1259:
-        db 103,108,95,99,111,108,111,114,95,105,110,100,101,120,0
+        db 103,108,95,115,116,101,110,99,105,108,0
 ktcc_L_str_1260:
-        db 103,108,95,115,116,101,110,99,105,108,95,105,110,100,101,120,0
+        db 103,108,95,99,111,108,111,114,95,105,110,100,101,120,0
 ktcc_L_str_1261:
-        db 103,108,95,100,101,112,116,104,95,99,111,109,112,111,110,101,110,116,0
+        db 103,108,95,115,116,101,110,99,105,108,95,105,110,100,101,120,0
 ktcc_L_str_1262:
-        db 103,108,95,114,101,100,0
+        db 103,108,95,100,101,112,116,104,95,99,111,109,112,111,110,101,110,116,0
 ktcc_L_str_1263:
-        db 103,108,95,103,114,101,101,110,0
+        db 103,108,95,114,101,100,0
 ktcc_L_str_1264:
-        db 103,108,95,98,108,117,101,0
+        db 103,108,95,103,114,101,101,110,0
 ktcc_L_str_1265:
-        db 103,108,95,97,108,112,104,97,0
+        db 103,108,95,98,108,117,101,0
 ktcc_L_str_1266:
-        db 103,108,95,114,103,98,0
+        db 103,108,95,97,108,112,104,97,0
 ktcc_L_str_1267:
-        db 103,108,95,114,103,98,97,0
+        db 103,108,95,114,103,98,0
 ktcc_L_str_1268:
-        db 103,108,95,108,117,109,105,110,97,110,99,101,0
+        db 103,108,95,114,103,98,97,0
 ktcc_L_str_1269:
-        db 103,108,95,108,117,109,105,110,97,110,99,101,95,97,108,112,104,97,0
+        db 103,108,95,108,117,109,105,110,97,110,99,101,0
 ktcc_L_str_1270:
-        db 103,108,95,98,105,116,109,97,112,0
+        db 103,108,95,108,117,109,105,110,97,110,99,101,95,97,108,112,104,97,0
 ktcc_L_str_1271:
-        db 103,108,95,112,111,105,110,116,0
+        db 103,108,95,98,105,116,109,97,112,0
 ktcc_L_str_1272:
-        db 103,108,95,108,105,110,101,0
+        db 103,108,95,112,111,105,110,116,0
 ktcc_L_str_1273:
-        db 103,108,95,102,105,108,108,0
+        db 103,108,95,108,105,110,101,0
 ktcc_L_str_1274:
-        db 103,108,95,114,101,110,100,101,114,0
+        db 103,108,95,102,105,108,108,0
 ktcc_L_str_1275:
-        db 103,108,95,102,101,101,100,98,97,99,107,0
+        db 103,108,95,114,101,110,100,101,114,0
 ktcc_L_str_1276:
-        db 103,108,95,115,101,108,101,99,116,0
+        db 103,108,95,102,101,101,100,98,97,99,107,0
 ktcc_L_str_1277:
-        db 103,108,95,102,108,97,116,0
+        db 103,108,95,115,101,108,101,99,116,0
 ktcc_L_str_1278:
-        db 103,108,95,115,109,111,111,116,104,0
+        db 103,108,95,102,108,97,116,0
 ktcc_L_str_1279:
-        db 103,108,95,107,101,101,112,0
+        db 103,108,95,115,109,111,111,116,104,0
 ktcc_L_str_1280:
-        db 103,108,95,114,101,112,108,97,99,101,0
+        db 103,108,95,107,101,101,112,0
 ktcc_L_str_1281:
-        db 103,108,95,105,110,99,114,0
+        db 103,108,95,114,101,112,108,97,99,101,0
 ktcc_L_str_1282:
-        db 103,108,95,100,101,99,114,0
+        db 103,108,95,105,110,99,114,0
 ktcc_L_str_1283:
-        db 103,108,95,118,101,110,100,111,114,0
+        db 103,108,95,100,101,99,114,0
 ktcc_L_str_1284:
-        db 103,108,95,114,101,110,100,101,114,101,114,0
+        db 103,108,95,118,101,110,100,111,114,0
 ktcc_L_str_1285:
-        db 103,108,95,118,101,114,115,105,111,110,0
+        db 103,108,95,114,101,110,100,101,114,101,114,0
 ktcc_L_str_1286:
-        db 103,108,95,101,120,116,101,110,115,105,111,110,115,0
+        db 103,108,95,118,101,114,115,105,111,110,0
 ktcc_L_str_1287:
-        db 103,108,95,115,0
+        db 103,108,95,101,120,116,101,110,115,105,111,110,115,0
 ktcc_L_str_1288:
-        db 103,108,95,116,0
+        db 103,108,95,115,0
 ktcc_L_str_1289:
-        db 103,108,95,114,0
+        db 103,108,95,116,0
 ktcc_L_str_1290:
-        db 103,108,95,113,0
+        db 103,108,95,114,0
 ktcc_L_str_1291:
-        db 103,108,95,109,111,100,117,108,97,116,101,0
+        db 103,108,95,113,0
 ktcc_L_str_1292:
-        db 103,108,95,100,101,99,97,108,0
+        db 103,108,95,109,111,100,117,108,97,116,101,0
 ktcc_L_str_1293:
-        db 103,108,95,116,101,120,116,117,114,101,95,101,110,118,95,109,111,100,101,0
+        db 103,108,95,100,101,99,97,108,0
 ktcc_L_str_1294:
-        db 103,108,95,116,101,120,116,117,114,101,95,101,110,118,95,99,111,108,111,114,0
+        db 103,108,95,116,101,120,116,117,114,101,95,101,110,118,95,109,111,100,101,0
 ktcc_L_str_1295:
-        db 103,108,95,116,101,120,116,117,114,101,95,101,110,118,0
+        db 103,108,95,116,101,120,116,117,114,101,95,101,110,118,95,99,111,108,111,114,0
 ktcc_L_str_1296:
-        db 103,108,95,101,121,101,95,108,105,110,101,97,114,0
+        db 103,108,95,116,101,120,116,117,114,101,95,101,110,118,0
 ktcc_L_str_1297:
-        db 103,108,95,111,98,106,101,99,116,95,108,105,110,101,97,114,0
+        db 103,108,95,101,121,101,95,108,105,110,101,97,114,0
 ktcc_L_str_1298:
-        db 103,108,95,115,112,104,101,114,101,95,109,97,112,0
+        db 103,108,95,111,98,106,101,99,116,95,108,105,110,101,97,114,0
 ktcc_L_str_1299:
-        db 103,108,95,116,101,120,116,117,114,101,95,103,101,110,95,109,111,100,101,0
+        db 103,108,95,115,112,104,101,114,101,95,109,97,112,0
 ktcc_L_str_1300:
-        db 103,108,95,111,98,106,101,99,116,95,112,108,97,110,101,0
+        db 103,108,95,116,101,120,116,117,114,101,95,103,101,110,95,109,111,100,101,0
 ktcc_L_str_1301:
-        db 103,108,95,101,121,101,95,112,108,97,110,101,0
+        db 103,108,95,111,98,106,101,99,116,95,112,108,97,110,101,0
 ktcc_L_str_1302:
-        db 103,108,95,110,101,97,114,101,115,116,0
+        db 103,108,95,101,121,101,95,112,108,97,110,101,0
 ktcc_L_str_1303:
-        db 103,108,95,108,105,110,101,97,114,0
+        db 103,108,95,110,101,97,114,101,115,116,0
 ktcc_L_str_1304:
-        db 103,108,95,110,101,97,114,101,115,116,95,109,105,112,109,97,112,95,110,101,97,114,101,115,116,0
+        db 103,108,95,108,105,110,101,97,114,0
 ktcc_L_str_1305:
-        db 103,108,95,108,105,110,101,97,114,95,109,105,112,109,97,112,95,110,101,97,114,101,115,116,0
+        db 103,108,95,110,101,97,114,101,115,116,95,109,105,112,109,97,112,95,110,101,97,114,101,115,116,0
 ktcc_L_str_1306:
-        db 103,108,95,110,101,97,114,101,115,116,95,109,105,112,109,97,112,95,108,105,110,101,97,114,0
+        db 103,108,95,108,105,110,101,97,114,95,109,105,112,109,97,112,95,110,101,97,114,101,115,116,0
 ktcc_L_str_1307:
-        db 103,108,95,108,105,110,101,97,114,95,109,105,112,109,97,112,95,108,105,110,101,97,114,0
+        db 103,108,95,110,101,97,114,101,115,116,95,109,105,112,109,97,112,95,108,105,110,101,97,114,0
 ktcc_L_str_1308:
-        db 103,108,95,116,101,120,116,117,114,101,95,109,97,103,95,102,105,108,116,101,114,0
+        db 103,108,95,108,105,110,101,97,114,95,109,105,112,109,97,112,95,108,105,110,101,97,114,0
 ktcc_L_str_1309:
-        db 103,108,95,116,101,120,116,117,114,101,95,109,105,110,95,102,105,108,116,101,114,0
+        db 103,108,95,116,101,120,116,117,114,101,95,109,97,103,95,102,105,108,116,101,114,0
 ktcc_L_str_1310:
-        db 103,108,95,116,101,120,116,117,114,101,95,119,114,97,112,95,115,0
+        db 103,108,95,116,101,120,116,117,114,101,95,109,105,110,95,102,105,108,116,101,114,0
 ktcc_L_str_1311:
-        db 103,108,95,116,101,120,116,117,114,101,95,119,114,97,112,95,116,0
+        db 103,108,95,116,101,120,116,117,114,101,95,119,114,97,112,95,115,0
 ktcc_L_str_1312:
-        db 103,108,95,99,108,97,109,112,0
+        db 103,108,95,116,101,120,116,117,114,101,95,119,114,97,112,95,116,0
 ktcc_L_str_1313:
-        db 103,108,95,114,101,112,101,97,116,0
+        db 103,108,95,99,108,97,109,112,0
 ktcc_L_str_1314:
-        db 103,108,95,99,108,105,112,95,112,108,97,110,101,48,0
+        db 103,108,95,114,101,112,101,97,116,0
 ktcc_L_str_1315:
-        db 103,108,95,99,108,105,112,95,112,108,97,110,101,49,0
+        db 103,108,95,99,108,105,112,95,112,108,97,110,101,48,0
 ktcc_L_str_1316:
-        db 103,108,95,99,108,105,112,95,112,108,97,110,101,50,0
+        db 103,108,95,99,108,105,112,95,112,108,97,110,101,49,0
 ktcc_L_str_1317:
-        db 103,108,95,99,108,105,112,95,112,108,97,110,101,51,0
+        db 103,108,95,99,108,105,112,95,112,108,97,110,101,50,0
 ktcc_L_str_1318:
-        db 103,108,95,99,108,105,112,95,112,108,97,110,101,52,0
+        db 103,108,95,99,108,105,112,95,112,108,97,110,101,51,0
 ktcc_L_str_1319:
-        db 103,108,95,99,108,105,112,95,112,108,97,110,101,53,0
+        db 103,108,95,99,108,105,112,95,112,108,97,110,101,52,0
 ktcc_L_str_1320:
-        db 103,108,95,108,105,103,104,116,48,0
+        db 103,108,95,99,108,105,112,95,112,108,97,110,101,53,0
 ktcc_L_str_1321:
-        db 103,108,95,108,105,103,104,116,49,0
+        db 103,108,95,108,105,103,104,116,48,0
 ktcc_L_str_1322:
-        db 103,108,95,108,105,103,104,116,50,0
+        db 103,108,95,108,105,103,104,116,49,0
 ktcc_L_str_1323:
-        db 103,108,95,108,105,103,104,116,51,0
+        db 103,108,95,108,105,103,104,116,50,0
 ktcc_L_str_1324:
-        db 103,108,95,108,105,103,104,116,52,0
+        db 103,108,95,108,105,103,104,116,51,0
 ktcc_L_str_1325:
-        db 103,108,95,108,105,103,104,116,53,0
+        db 103,108,95,108,105,103,104,116,52,0
 ktcc_L_str_1326:
-        db 103,108,95,108,105,103,104,116,54,0
+        db 103,108,95,108,105,103,104,116,53,0
 ktcc_L_str_1327:
-        db 103,108,95,108,105,103,104,116,55,0
+        db 103,108,95,108,105,103,104,116,54,0
 ktcc_L_str_1328:
-        db 103,108,95,101,120,116,95,118,101,114,116,101,120,95,97,114,114,97,121,0
+        db 103,108,95,108,105,103,104,116,55,0
 ktcc_L_str_1329:
-        db 103,108,95,119,105,110,95,115,119,97,112,95,104,105,110,116,0
+        db 103,108,95,101,120,116,95,118,101,114,116,101,120,95,97,114,114,97,121,0
 ktcc_L_str_1330:
-        db 103,108,95,118,101,114,116,101,120,95,97,114,114,97,121,95,101,120,116,0
+        db 103,108,95,119,105,110,95,115,119,97,112,95,104,105,110,116,0
 ktcc_L_str_1331:
-        db 103,108,95,110,111,114,109,97,108,95,97,114,114,97,121,95,101,120,116,0
+        db 103,108,95,118,101,114,116,101,120,95,97,114,114,97,121,95,101,120,116,0
 ktcc_L_str_1332:
-        db 103,108,95,99,111,108,111,114,95,97,114,114,97,121,95,101,120,116,0
+        db 103,108,95,110,111,114,109,97,108,95,97,114,114,97,121,95,101,120,116,0
 ktcc_L_str_1333:
-        db 103,108,95,105,110,100,101,120,95,97,114,114,97,121,95,101,120,116,0
+        db 103,108,95,99,111,108,111,114,95,97,114,114,97,121,95,101,120,116,0
 ktcc_L_str_1334:
-        db 103,108,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,97,114,114,97,121,95,101,120,116,0
+        db 103,108,95,105,110,100,101,120,95,97,114,114,97,121,95,101,120,116,0
 ktcc_L_str_1335:
-        db 103,108,95,101,100,103,101,95,102,108,97,103,95,97,114,114,97,121,95,101,120,116,0
+        db 103,108,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,97,114,114,97,121,95,101,120,116,0
 ktcc_L_str_1336:
-        db 103,108,95,118,101,114,116,101,120,95,97,114,114,97,121,95,115,105,122,101,95,101,120,116,0
+        db 103,108,95,101,100,103,101,95,102,108,97,103,95,97,114,114,97,121,95,101,120,116,0
 ktcc_L_str_1337:
-        db 103,108,95,118,101,114,116,101,120,95,97,114,114,97,121,95,116,121,112,101,95,101,120,116,0
+        db 103,108,95,118,101,114,116,101,120,95,97,114,114,97,121,95,115,105,122,101,95,101,120,116,0
 ktcc_L_str_1338:
-        db 103,108,95,118,101,114,116,101,120,95,97,114,114,97,121,95,115,116,114,105,100,101,95,101,120,116,0
+        db 103,108,95,118,101,114,116,101,120,95,97,114,114,97,121,95,116,121,112,101,95,101,120,116,0
 ktcc_L_str_1339:
-        db 103,108,95,118,101,114,116,101,120,95,97,114,114,97,121,95,99,111,117,110,116,95,101,120,116,0
+        db 103,108,95,118,101,114,116,101,120,95,97,114,114,97,121,95,115,116,114,105,100,101,95,101,120,116,0
 ktcc_L_str_1340:
-        db 103,108,95,110,111,114,109,97,108,95,97,114,114,97,121,95,116,121,112,101,95,101,120,116,0
+        db 103,108,95,118,101,114,116,101,120,95,97,114,114,97,121,95,99,111,117,110,116,95,101,120,116,0
 ktcc_L_str_1341:
-        db 103,108,95,110,111,114,109,97,108,95,97,114,114,97,121,95,115,116,114,105,100,101,95,101,120,116,0
+        db 103,108,95,110,111,114,109,97,108,95,97,114,114,97,121,95,116,121,112,101,95,101,120,116,0
 ktcc_L_str_1342:
-        db 103,108,95,110,111,114,109,97,108,95,97,114,114,97,121,95,99,111,117,110,116,95,101,120,116,0
+        db 103,108,95,110,111,114,109,97,108,95,97,114,114,97,121,95,115,116,114,105,100,101,95,101,120,116,0
 ktcc_L_str_1343:
-        db 103,108,95,99,111,108,111,114,95,97,114,114,97,121,95,115,105,122,101,95,101,120,116,0
+        db 103,108,95,110,111,114,109,97,108,95,97,114,114,97,121,95,99,111,117,110,116,95,101,120,116,0
 ktcc_L_str_1344:
-        db 103,108,95,99,111,108,111,114,95,97,114,114,97,121,95,116,121,112,101,95,101,120,116,0
+        db 103,108,95,99,111,108,111,114,95,97,114,114,97,121,95,115,105,122,101,95,101,120,116,0
 ktcc_L_str_1345:
-        db 103,108,95,99,111,108,111,114,95,97,114,114,97,121,95,115,116,114,105,100,101,95,101,120,116,0
+        db 103,108,95,99,111,108,111,114,95,97,114,114,97,121,95,116,121,112,101,95,101,120,116,0
 ktcc_L_str_1346:
-        db 103,108,95,99,111,108,111,114,95,97,114,114,97,121,95,99,111,117,110,116,95,101,120,116,0
+        db 103,108,95,99,111,108,111,114,95,97,114,114,97,121,95,115,116,114,105,100,101,95,101,120,116,0
 ktcc_L_str_1347:
-        db 103,108,95,105,110,100,101,120,95,97,114,114,97,121,95,116,121,112,101,95,101,120,116,0
+        db 103,108,95,99,111,108,111,114,95,97,114,114,97,121,95,99,111,117,110,116,95,101,120,116,0
 ktcc_L_str_1348:
-        db 103,108,95,105,110,100,101,120,95,97,114,114,97,121,95,115,116,114,105,100,101,95,101,120,116,0
+        db 103,108,95,105,110,100,101,120,95,97,114,114,97,121,95,116,121,112,101,95,101,120,116,0
 ktcc_L_str_1349:
-        db 103,108,95,105,110,100,101,120,95,97,114,114,97,121,95,99,111,117,110,116,95,101,120,116,0
+        db 103,108,95,105,110,100,101,120,95,97,114,114,97,121,95,115,116,114,105,100,101,95,101,120,116,0
 ktcc_L_str_1350:
-        db 103,108,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,97,114,114,97,121,95,115,105,122,101,95,101,120,116,0
+        db 103,108,95,105,110,100,101,120,95,97,114,114,97,121,95,99,111,117,110,116,95,101,120,116,0
 ktcc_L_str_1351:
-        db 103,108,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,97,114,114,97,121,95,116,121,112,101,95,101,120,116,0
+        db 103,108,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,97,114,114,97,121,95,115,105,122,101,95,101,120,116,0
 ktcc_L_str_1352:
-        db 103,108,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,97,114,114,97,121,95,115,116,114,105,100,101,95,101,120,116,0
+        db 103,108,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,97,114,114,97,121,95,116,121,112,101,95,101,120,116,0
 ktcc_L_str_1353:
-        db 103,108,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,97,114,114,97,121,95,99,111,117,110,116,95,101,120,116,0
+        db 103,108,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,97,114,114,97,121,95,115,116,114,105,100,101,95,101,120,116,0
 ktcc_L_str_1354:
-        db 103,108,95,101,100,103,101,95,102,108,97,103,95,97,114,114,97,121,95,115,116,114,105,100,101,95,101,120,116,0
+        db 103,108,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,97,114,114,97,121,95,99,111,117,110,116,95,101,120,116,0
 ktcc_L_str_1355:
-        db 103,108,95,101,100,103,101,95,102,108,97,103,95,97,114,114,97,121,95,99,111,117,110,116,95,101,120,116,0
+        db 103,108,95,101,100,103,101,95,102,108,97,103,95,97,114,114,97,121,95,115,116,114,105,100,101,95,101,120,116,0
 ktcc_L_str_1356:
-        db 103,108,95,118,101,114,116,101,120,95,97,114,114,97,121,95,112,111,105,110,116,101,114,95,101,120,116,0
+        db 103,108,95,101,100,103,101,95,102,108,97,103,95,97,114,114,97,121,95,99,111,117,110,116,95,101,120,116,0
 ktcc_L_str_1357:
-        db 103,108,95,110,111,114,109,97,108,95,97,114,114,97,121,95,112,111,105,110,116,101,114,95,101,120,116,0
+        db 103,108,95,118,101,114,116,101,120,95,97,114,114,97,121,95,112,111,105,110,116,101,114,95,101,120,116,0
 ktcc_L_str_1358:
-        db 103,108,95,99,111,108,111,114,95,97,114,114,97,121,95,112,111,105,110,116,101,114,95,101,120,116,0
+        db 103,108,95,110,111,114,109,97,108,95,97,114,114,97,121,95,112,111,105,110,116,101,114,95,101,120,116,0
 ktcc_L_str_1359:
-        db 103,108,95,105,110,100,101,120,95,97,114,114,97,121,95,112,111,105,110,116,101,114,95,101,120,116,0
+        db 103,108,95,99,111,108,111,114,95,97,114,114,97,121,95,112,111,105,110,116,101,114,95,101,120,116,0
 ktcc_L_str_1360:
-        db 103,108,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,97,114,114,97,121,95,112,111,105,110,116,101,114,95,101,120,116,0
+        db 103,108,95,105,110,100,101,120,95,97,114,114,97,121,95,112,111,105,110,116,101,114,95,101,120,116,0
 ktcc_L_str_1361:
+        db 103,108,95,116,101,120,116,117,114,101,95,99,111,111,114,100,95,97,114,114,97,121,95,112,111,105,110,116,101,114,95,101,120,116,0
+ktcc_L_str_1362:
         db 103,108,95,101,100,103,101,95,102,108,97,103,95,97,114,114,97,121,95,112,111,105,110,116,101,114,95,101,120,116,0
         align 16
 xp_tinygl_symbols.functions:
-        dq ktcc_L_str_1362
         dq ktcc_L_str_1363
         dq ktcc_L_str_1364
-        dq ktcc_L_str_1363
         dq ktcc_L_str_1365
+        dq ktcc_L_str_1364
         dq ktcc_L_str_1366
         dq ktcc_L_str_1367
         dq ktcc_L_str_1368
         dq ktcc_L_str_1369
-        dq ktcc_L_str_1368
         dq ktcc_L_str_1370
-        dq ktcc_L_str_1368
+        dq ktcc_L_str_1369
         dq ktcc_L_str_1371
-        dq ktcc_L_str_1368
+        dq ktcc_L_str_1369
         dq ktcc_L_str_1372
+        dq ktcc_L_str_1369
         dq ktcc_L_str_1373
         dq ktcc_L_str_1374
-        dq ktcc_L_str_1368
         dq ktcc_L_str_1375
-        dq ktcc_L_str_1363
+        dq ktcc_L_str_1369
         dq ktcc_L_str_1376
+        dq ktcc_L_str_1364
         dq ktcc_L_str_1377
         dq ktcc_L_str_1378
         dq ktcc_L_str_1379
@@ -61800,194 +61872,194 @@ xp_tinygl_symbols.functions:
         dq ktcc_L_str_1386
         dq ktcc_L_str_1387
         dq ktcc_L_str_1388
-        dq ktcc_L_str_1381
         dq ktcc_L_str_1389
-        dq ktcc_L_str_1383
+        dq ktcc_L_str_1382
         dq ktcc_L_str_1390
+        dq ktcc_L_str_1384
         dq ktcc_L_str_1391
         dq ktcc_L_str_1392
         dq ktcc_L_str_1393
         dq ktcc_L_str_1394
-        dq ktcc_L_str_1381
         dq ktcc_L_str_1395
-        dq ktcc_L_str_1383
+        dq ktcc_L_str_1382
         dq ktcc_L_str_1396
-        dq ktcc_L_str_1385
+        dq ktcc_L_str_1384
         dq ktcc_L_str_1397
-        dq ktcc_L_str_1387
+        dq ktcc_L_str_1386
         dq ktcc_L_str_1398
-        dq ktcc_L_str_1381
+        dq ktcc_L_str_1388
         dq ktcc_L_str_1399
-        dq ktcc_L_str_1383
+        dq ktcc_L_str_1382
         dq ktcc_L_str_1400
+        dq ktcc_L_str_1384
         dq ktcc_L_str_1401
         dq ktcc_L_str_1402
-        dq ktcc_L_str_1391
         dq ktcc_L_str_1403
-        dq ktcc_L_str_1393
+        dq ktcc_L_str_1392
         dq ktcc_L_str_1404
-        dq ktcc_L_str_1381
+        dq ktcc_L_str_1394
         dq ktcc_L_str_1405
-        dq ktcc_L_str_1383
+        dq ktcc_L_str_1382
         dq ktcc_L_str_1406
-        dq ktcc_L_str_1385
+        dq ktcc_L_str_1384
         dq ktcc_L_str_1407
-        dq ktcc_L_str_1387
+        dq ktcc_L_str_1386
         dq ktcc_L_str_1408
-        dq ktcc_L_str_1381
+        dq ktcc_L_str_1388
         dq ktcc_L_str_1409
-        dq ktcc_L_str_1383
+        dq ktcc_L_str_1382
         dq ktcc_L_str_1410
+        dq ktcc_L_str_1384
         dq ktcc_L_str_1411
         dq ktcc_L_str_1412
         dq ktcc_L_str_1413
         dq ktcc_L_str_1414
-        dq ktcc_L_str_1381
         dq ktcc_L_str_1415
-        dq ktcc_L_str_1383
+        dq ktcc_L_str_1382
         dq ktcc_L_str_1416
-        dq ktcc_L_str_1377
+        dq ktcc_L_str_1384
         dq ktcc_L_str_1417
-        dq ktcc_L_str_1379
+        dq ktcc_L_str_1378
         dq ktcc_L_str_1418
-        dq ktcc_L_str_1381
+        dq ktcc_L_str_1380
         dq ktcc_L_str_1419
-        dq ktcc_L_str_1383
+        dq ktcc_L_str_1382
         dq ktcc_L_str_1420
-        dq ktcc_L_str_1385
+        dq ktcc_L_str_1384
         dq ktcc_L_str_1421
-        dq ktcc_L_str_1387
+        dq ktcc_L_str_1386
         dq ktcc_L_str_1422
-        dq ktcc_L_str_1381
+        dq ktcc_L_str_1388
         dq ktcc_L_str_1423
-        dq ktcc_L_str_1383
+        dq ktcc_L_str_1382
         dq ktcc_L_str_1424
-        dq ktcc_L_str_1391
+        dq ktcc_L_str_1384
         dq ktcc_L_str_1425
-        dq ktcc_L_str_1393
+        dq ktcc_L_str_1392
         dq ktcc_L_str_1426
-        dq ktcc_L_str_1381
+        dq ktcc_L_str_1394
         dq ktcc_L_str_1427
-        dq ktcc_L_str_1383
+        dq ktcc_L_str_1382
         dq ktcc_L_str_1428
+        dq ktcc_L_str_1384
         dq ktcc_L_str_1429
         dq ktcc_L_str_1430
-        dq ktcc_L_str_1368
         dq ktcc_L_str_1431
-        dq ktcc_L_str_1381
+        dq ktcc_L_str_1369
         dq ktcc_L_str_1432
-        dq ktcc_L_str_1363
+        dq ktcc_L_str_1382
         dq ktcc_L_str_1433
-        dq ktcc_L_str_1381
+        dq ktcc_L_str_1364
         dq ktcc_L_str_1434
-        dq ktcc_L_str_1363
+        dq ktcc_L_str_1382
         dq ktcc_L_str_1435
-        dq ktcc_L_str_1363
+        dq ktcc_L_str_1364
         dq ktcc_L_str_1436
-        dq ktcc_L_str_1391
+        dq ktcc_L_str_1364
         dq ktcc_L_str_1437
-        dq ktcc_L_str_1385
+        dq ktcc_L_str_1392
         dq ktcc_L_str_1438
-        dq ktcc_L_str_1385
+        dq ktcc_L_str_1386
         dq ktcc_L_str_1439
+        dq ktcc_L_str_1386
         dq ktcc_L_str_1440
         dq ktcc_L_str_1441
         dq ktcc_L_str_1442
         dq ktcc_L_str_1443
-        dq ktcc_L_str_705
         dq ktcc_L_str_1444
+        dq ktcc_L_str_706
         dq ktcc_L_str_1445
         dq ktcc_L_str_1446
-        dq ktcc_L_str_1373
         dq ktcc_L_str_1447
-        dq ktcc_L_str_1363
+        dq ktcc_L_str_1374
         dq ktcc_L_str_1448
-        dq ktcc_L_str_1368
+        dq ktcc_L_str_1364
         dq ktcc_L_str_1449
-        dq ktcc_L_str_1368
+        dq ktcc_L_str_1369
         dq ktcc_L_str_1450
-        dq ktcc_L_str_1391
+        dq ktcc_L_str_1369
         dq ktcc_L_str_1451
-        dq ktcc_L_str_1413
+        dq ktcc_L_str_1392
         dq ktcc_L_str_1452
-        dq ktcc_L_str_705
+        dq ktcc_L_str_1414
         dq ktcc_L_str_1453
+        dq ktcc_L_str_706
         dq ktcc_L_str_1454
         dq ktcc_L_str_1455
-        dq ktcc_L_str_1363
         dq ktcc_L_str_1456
-        dq ktcc_L_str_1368
+        dq ktcc_L_str_1364
         dq ktcc_L_str_1457
-        dq ktcc_L_str_1363
+        dq ktcc_L_str_1369
         dq ktcc_L_str_1458
-        dq ktcc_L_str_1368
+        dq ktcc_L_str_1364
         dq ktcc_L_str_1459
+        dq ktcc_L_str_1369
         dq ktcc_L_str_1460
         dq ktcc_L_str_1461
-        dq ktcc_L_str_1454
         dq ktcc_L_str_1462
-        dq ktcc_L_str_1373
+        dq ktcc_L_str_1455
         dq ktcc_L_str_1463
+        dq ktcc_L_str_1374
         dq ktcc_L_str_1464
         dq ktcc_L_str_1465
         dq ktcc_L_str_1466
         dq ktcc_L_str_1467
-        dq ktcc_L_str_1466
         dq ktcc_L_str_1468
-        dq ktcc_L_str_1373
+        dq ktcc_L_str_1467
         dq ktcc_L_str_1469
+        dq ktcc_L_str_1374
         dq ktcc_L_str_1470
         dq ktcc_L_str_1471
         dq ktcc_L_str_1472
         dq ktcc_L_str_1473
-        dq ktcc_L_str_1373
         dq ktcc_L_str_1474
-        dq ktcc_L_str_1472
+        dq ktcc_L_str_1374
         dq ktcc_L_str_1475
-        dq ktcc_L_str_1470
+        dq ktcc_L_str_1473
         dq ktcc_L_str_1476
-        dq ktcc_L_str_1373
+        dq ktcc_L_str_1471
         dq ktcc_L_str_1477
+        dq ktcc_L_str_1374
         dq ktcc_L_str_1478
         dq ktcc_L_str_1479
-        dq ktcc_L_str_1363
         dq ktcc_L_str_1480
-        dq ktcc_L_str_1373
+        dq ktcc_L_str_1364
         dq ktcc_L_str_1481
-        dq ktcc_L_str_1454
+        dq ktcc_L_str_1374
         dq ktcc_L_str_1482
-        dq ktcc_L_str_1478
+        dq ktcc_L_str_1455
         dq ktcc_L_str_1483
-        dq ktcc_L_str_1368
+        dq ktcc_L_str_1479
         dq ktcc_L_str_1484
-        dq ktcc_L_str_1368
+        dq ktcc_L_str_1369
         dq ktcc_L_str_1485
-        dq ktcc_L_str_1368
+        dq ktcc_L_str_1369
         dq ktcc_L_str_1486
-        dq ktcc_L_str_1368
+        dq ktcc_L_str_1369
         dq ktcc_L_str_1487
-        dq ktcc_L_str_1466
+        dq ktcc_L_str_1369
         dq ktcc_L_str_1488
+        dq ktcc_L_str_1467
         dq ktcc_L_str_1489
         dq ktcc_L_str_1490
-        dq ktcc_L_str_1489
         dq ktcc_L_str_1491
-        dq ktcc_L_str_1489
+        dq ktcc_L_str_1490
         dq ktcc_L_str_1492
+        dq ktcc_L_str_1490
         dq ktcc_L_str_1493
         dq ktcc_L_str_1494
-        dq ktcc_L_str_1489
         dq ktcc_L_str_1495
-        dq ktcc_L_str_1377
+        dq ktcc_L_str_1490
         dq ktcc_L_str_1496
+        dq ktcc_L_str_1378
         dq ktcc_L_str_1497
         dq ktcc_L_str_1498
         dq ktcc_L_str_1499
         dq ktcc_L_str_1500
         dq ktcc_L_str_1501
         dq ktcc_L_str_1502
-        dq ktcc_L_str_1501
         dq ktcc_L_str_1503
+        dq ktcc_L_str_1502
         dq ktcc_L_str_1504
         dq ktcc_L_str_1505
         dq ktcc_L_str_1506
@@ -61995,417 +62067,418 @@ xp_tinygl_symbols.functions:
         dq ktcc_L_str_1508
         dq ktcc_L_str_1509
         dq ktcc_L_str_1510
-ktcc_L_str_1362:
-        db 116,105,110,121,103,108,95,105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
+        dq ktcc_L_str_1511
 ktcc_L_str_1363:
-        db 118,0
+        db 116,105,110,121,103,108,95,105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
 ktcc_L_str_1364:
-        db 107,111,115,103,108,115,119,97,112,98,117,102,102,101,114,115,0
+        db 118,0
 ktcc_L_str_1365:
-        db 107,111,115,103,108,109,97,107,101,99,117,114,114,101,110,116,0
+        db 107,111,115,103,108,115,119,97,112,98,117,102,102,101,114,115,0
 ktcc_L_str_1366:
-        db 105,105,105,105,105,67,0
+        db 107,111,115,103,108,109,97,107,101,99,117,114,114,101,110,116,0
 ktcc_L_str_1367:
-        db 103,108,101,110,97,98,108,101,0
+        db 105,105,105,105,105,67,0
 ktcc_L_str_1368:
-        db 118,105,0
+        db 103,108,101,110,97,98,108,101,0
 ktcc_L_str_1369:
-        db 103,108,100,105,115,97,98,108,101,0
+        db 118,105,0
 ktcc_L_str_1370:
-        db 103,108,115,104,97,100,101,109,111,100,101,108,0
+        db 103,108,100,105,115,97,98,108,101,0
 ktcc_L_str_1371:
-        db 103,108,99,117,108,108,102,97,99,101,0
+        db 103,108,115,104,97,100,101,109,111,100,101,108,0
 ktcc_L_str_1372:
-        db 103,108,112,111,108,121,103,111,110,109,111,100,101,0
+        db 103,108,99,117,108,108,102,97,99,101,0
 ktcc_L_str_1373:
-        db 118,105,105,0
+        db 103,108,112,111,108,121,103,111,110,109,111,100,101,0
 ktcc_L_str_1374:
-        db 103,108,98,101,103,105,110,0
+        db 118,105,105,0
 ktcc_L_str_1375:
-        db 103,108,101,110,100,0
+        db 103,108,98,101,103,105,110,0
 ktcc_L_str_1376:
-        db 103,108,118,101,114,116,101,120,50,102,0
+        db 103,108,101,110,100,0
 ktcc_L_str_1377:
-        db 118,102,102,0
+        db 103,108,118,101,114,116,101,120,50,102,0
 ktcc_L_str_1378:
-        db 103,108,118,101,114,116,101,120,50,100,0
+        db 118,102,102,0
 ktcc_L_str_1379:
-        db 118,100,100,0
+        db 103,108,118,101,114,116,101,120,50,100,0
 ktcc_L_str_1380:
-        db 103,108,118,101,114,116,101,120,50,102,118,0
+        db 118,100,100,0
 ktcc_L_str_1381:
-        db 118,70,0
+        db 103,108,118,101,114,116,101,120,50,102,118,0
 ktcc_L_str_1382:
-        db 103,108,118,101,114,116,101,120,50,100,118,0
+        db 118,70,0
 ktcc_L_str_1383:
-        db 118,68,0
+        db 103,108,118,101,114,116,101,120,50,100,118,0
 ktcc_L_str_1384:
-        db 103,108,118,101,114,116,101,120,51,102,0
+        db 118,68,0
 ktcc_L_str_1385:
-        db 118,102,102,102,0
+        db 103,108,118,101,114,116,101,120,51,102,0
 ktcc_L_str_1386:
-        db 103,108,118,101,114,116,101,120,51,100,0
+        db 118,102,102,102,0
 ktcc_L_str_1387:
-        db 118,100,100,100,0
+        db 103,108,118,101,114,116,101,120,51,100,0
 ktcc_L_str_1388:
-        db 103,108,118,101,114,116,101,120,51,102,118,0
+        db 118,100,100,100,0
 ktcc_L_str_1389:
-        db 103,108,118,101,114,116,101,120,51,100,118,0
+        db 103,108,118,101,114,116,101,120,51,102,118,0
 ktcc_L_str_1390:
-        db 103,108,118,101,114,116,101,120,52,102,0
+        db 103,108,118,101,114,116,101,120,51,100,118,0
 ktcc_L_str_1391:
-        db 118,102,102,102,102,0
+        db 103,108,118,101,114,116,101,120,52,102,0
 ktcc_L_str_1392:
-        db 103,108,118,101,114,116,101,120,52,100,0
+        db 118,102,102,102,102,0
 ktcc_L_str_1393:
-        db 118,100,100,100,100,0
+        db 103,108,118,101,114,116,101,120,52,100,0
 ktcc_L_str_1394:
-        db 103,108,118,101,114,116,101,120,52,102,118,0
+        db 118,100,100,100,100,0
 ktcc_L_str_1395:
-        db 103,108,118,101,114,116,101,120,52,100,118,0
+        db 103,108,118,101,114,116,101,120,52,102,118,0
 ktcc_L_str_1396:
-        db 103,108,99,111,108,111,114,51,102,0
+        db 103,108,118,101,114,116,101,120,52,100,118,0
 ktcc_L_str_1397:
-        db 103,108,99,111,108,111,114,51,100,0
+        db 103,108,99,111,108,111,114,51,102,0
 ktcc_L_str_1398:
-        db 103,108,99,111,108,111,114,51,102,118,0
+        db 103,108,99,111,108,111,114,51,100,0
 ktcc_L_str_1399:
-        db 103,108,99,111,108,111,114,51,100,118,0
+        db 103,108,99,111,108,111,114,51,102,118,0
 ktcc_L_str_1400:
-        db 103,108,99,111,108,111,114,51,117,98,0
+        db 103,108,99,111,108,111,114,51,100,118,0
 ktcc_L_str_1401:
-        db 118,117,117,117,0
+        db 103,108,99,111,108,111,114,51,117,98,0
 ktcc_L_str_1402:
-        db 103,108,99,111,108,111,114,52,102,0
+        db 118,117,117,117,0
 ktcc_L_str_1403:
-        db 103,108,99,111,108,111,114,52,100,0
+        db 103,108,99,111,108,111,114,52,102,0
 ktcc_L_str_1404:
-        db 103,108,99,111,108,111,114,52,102,118,0
+        db 103,108,99,111,108,111,114,52,100,0
 ktcc_L_str_1405:
-        db 103,108,99,111,108,111,114,52,100,118,0
+        db 103,108,99,111,108,111,114,52,102,118,0
 ktcc_L_str_1406:
-        db 103,108,110,111,114,109,97,108,51,102,0
+        db 103,108,99,111,108,111,114,52,100,118,0
 ktcc_L_str_1407:
-        db 103,108,110,111,114,109,97,108,51,100,0
+        db 103,108,110,111,114,109,97,108,51,102,0
 ktcc_L_str_1408:
-        db 103,108,110,111,114,109,97,108,51,102,118,0
+        db 103,108,110,111,114,109,97,108,51,100,0
 ktcc_L_str_1409:
-        db 103,108,110,111,114,109,97,108,51,100,118,0
+        db 103,108,110,111,114,109,97,108,51,102,118,0
 ktcc_L_str_1410:
-        db 103,108,116,101,120,99,111,111,114,100,49,102,0
+        db 103,108,110,111,114,109,97,108,51,100,118,0
 ktcc_L_str_1411:
-        db 118,102,0
+        db 103,108,116,101,120,99,111,111,114,100,49,102,0
 ktcc_L_str_1412:
-        db 103,108,116,101,120,99,111,111,114,100,49,100,0
+        db 118,102,0
 ktcc_L_str_1413:
-        db 118,100,0
+        db 103,108,116,101,120,99,111,111,114,100,49,100,0
 ktcc_L_str_1414:
-        db 103,108,116,101,120,99,111,111,114,100,49,102,118,0
+        db 118,100,0
 ktcc_L_str_1415:
-        db 103,108,116,101,120,99,111,111,114,100,49,100,118,0
+        db 103,108,116,101,120,99,111,111,114,100,49,102,118,0
 ktcc_L_str_1416:
-        db 103,108,116,101,120,99,111,111,114,100,50,102,0
+        db 103,108,116,101,120,99,111,111,114,100,49,100,118,0
 ktcc_L_str_1417:
-        db 103,108,116,101,120,99,111,111,114,100,50,100,0
+        db 103,108,116,101,120,99,111,111,114,100,50,102,0
 ktcc_L_str_1418:
-        db 103,108,116,101,120,99,111,111,114,100,50,102,118,0
+        db 103,108,116,101,120,99,111,111,114,100,50,100,0
 ktcc_L_str_1419:
-        db 103,108,116,101,120,99,111,111,114,100,50,100,118,0
+        db 103,108,116,101,120,99,111,111,114,100,50,102,118,0
 ktcc_L_str_1420:
-        db 103,108,116,101,120,99,111,111,114,100,51,102,0
+        db 103,108,116,101,120,99,111,111,114,100,50,100,118,0
 ktcc_L_str_1421:
-        db 103,108,116,101,120,99,111,111,114,100,51,100,0
+        db 103,108,116,101,120,99,111,111,114,100,51,102,0
 ktcc_L_str_1422:
-        db 103,108,116,101,120,99,111,111,114,100,51,102,118,0
+        db 103,108,116,101,120,99,111,111,114,100,51,100,0
 ktcc_L_str_1423:
-        db 103,108,116,101,120,99,111,111,114,100,51,100,118,0
+        db 103,108,116,101,120,99,111,111,114,100,51,102,118,0
 ktcc_L_str_1424:
-        db 103,108,116,101,120,99,111,111,114,100,52,102,0
+        db 103,108,116,101,120,99,111,111,114,100,51,100,118,0
 ktcc_L_str_1425:
-        db 103,108,116,101,120,99,111,111,114,100,52,100,0
+        db 103,108,116,101,120,99,111,111,114,100,52,102,0
 ktcc_L_str_1426:
-        db 103,108,116,101,120,99,111,111,114,100,52,102,118,0
+        db 103,108,116,101,120,99,111,111,114,100,52,100,0
 ktcc_L_str_1427:
-        db 103,108,116,101,120,99,111,111,114,100,52,100,118,0
+        db 103,108,116,101,120,99,111,111,114,100,52,102,118,0
 ktcc_L_str_1428:
-        db 103,108,101,100,103,101,102,108,97,103,0
+        db 103,108,116,101,120,99,111,111,114,100,52,100,118,0
 ktcc_L_str_1429:
-        db 118,98,0
+        db 103,108,101,100,103,101,102,108,97,103,0
 ktcc_L_str_1430:
-        db 103,108,109,97,116,114,105,120,109,111,100,101,0
+        db 118,98,0
 ktcc_L_str_1431:
-        db 103,108,108,111,97,100,109,97,116,114,105,120,102,0
+        db 103,108,109,97,116,114,105,120,109,111,100,101,0
 ktcc_L_str_1432:
-        db 103,108,108,111,97,100,105,100,101,110,116,105,116,121,0
+        db 103,108,108,111,97,100,109,97,116,114,105,120,102,0
 ktcc_L_str_1433:
-        db 103,108,109,117,108,116,109,97,116,114,105,120,102,0
+        db 103,108,108,111,97,100,105,100,101,110,116,105,116,121,0
 ktcc_L_str_1434:
-        db 103,108,112,117,115,104,109,97,116,114,105,120,0
+        db 103,108,109,117,108,116,109,97,116,114,105,120,102,0
 ktcc_L_str_1435:
-        db 103,108,112,111,112,109,97,116,114,105,120,0
+        db 103,108,112,117,115,104,109,97,116,114,105,120,0
 ktcc_L_str_1436:
-        db 103,108,114,111,116,97,116,101,102,0
+        db 103,108,112,111,112,109,97,116,114,105,120,0
 ktcc_L_str_1437:
-        db 103,108,116,114,97,110,115,108,97,116,101,102,0
+        db 103,108,114,111,116,97,116,101,102,0
 ktcc_L_str_1438:
-        db 103,108,115,99,97,108,101,102,0
+        db 103,108,116,114,97,110,115,108,97,116,101,102,0
 ktcc_L_str_1439:
-        db 103,108,118,105,101,119,112,111,114,116,0
+        db 103,108,115,99,97,108,101,102,0
 ktcc_L_str_1440:
-        db 118,105,105,105,105,0
+        db 103,108,118,105,101,119,112,111,114,116,0
 ktcc_L_str_1441:
-        db 103,108,102,114,117,115,116,117,109,0
+        db 118,105,105,105,105,0
 ktcc_L_str_1442:
-        db 118,100,100,100,100,100,100,0
+        db 103,108,102,114,117,115,116,117,109,0
 ktcc_L_str_1443:
-        db 103,108,103,101,110,108,105,115,116,115,0
+        db 118,100,100,100,100,100,100,0
 ktcc_L_str_1444:
-        db 103,108,105,115,108,105,115,116,0
+        db 103,108,103,101,110,108,105,115,116,115,0
 ktcc_L_str_1445:
-        db 98,105,0
+        db 103,108,105,115,108,105,115,116,0
 ktcc_L_str_1446:
-        db 103,108,110,101,119,108,105,115,116,0
+        db 98,105,0
 ktcc_L_str_1447:
-        db 103,108,101,110,100,108,105,115,116,0
+        db 103,108,110,101,119,108,105,115,116,0
 ktcc_L_str_1448:
-        db 103,108,99,97,108,108,108,105,115,116,0
+        db 103,108,101,110,100,108,105,115,116,0
 ktcc_L_str_1449:
-        db 103,108,99,108,101,97,114,0
+        db 103,108,99,97,108,108,108,105,115,116,0
 ktcc_L_str_1450:
-        db 103,108,99,108,101,97,114,99,111,108,111,114,0
+        db 103,108,99,108,101,97,114,0
 ktcc_L_str_1451:
-        db 103,108,99,108,101,97,114,100,101,112,116,104,0
+        db 103,108,99,108,101,97,114,99,111,108,111,114,0
 ktcc_L_str_1452:
-        db 103,108,114,101,110,100,101,114,109,111,100,101,0
+        db 103,108,99,108,101,97,114,100,101,112,116,104,0
 ktcc_L_str_1453:
-        db 103,108,115,101,108,101,99,116,98,117,102,102,101,114,0
+        db 103,108,114,101,110,100,101,114,109,111,100,101,0
 ktcc_L_str_1454:
-        db 118,105,73,0
+        db 103,108,115,101,108,101,99,116,98,117,102,102,101,114,0
 ktcc_L_str_1455:
-        db 103,108,105,110,105,116,110,97,109,101,115,0
+        db 118,105,73,0
 ktcc_L_str_1456:
-        db 103,108,112,117,115,104,110,97,109,101,0
+        db 103,108,105,110,105,116,110,97,109,101,115,0
 ktcc_L_str_1457:
-        db 103,108,112,111,112,110,97,109,101,0
+        db 103,108,112,117,115,104,110,97,109,101,0
 ktcc_L_str_1458:
-        db 103,108,108,111,97,100,110,97,109,101,0
+        db 103,108,112,111,112,110,97,109,101,0
 ktcc_L_str_1459:
-        db 103,108,103,101,110,116,101,120,116,117,114,101,115,0
+        db 103,108,108,111,97,100,110,97,109,101,0
 ktcc_L_str_1460:
-        db 118,105,86,0
+        db 103,108,103,101,110,116,101,120,116,117,114,101,115,0
 ktcc_L_str_1461:
-        db 103,108,100,101,108,101,116,101,116,101,120,116,117,114,101,115,0
+        db 118,105,86,0
 ktcc_L_str_1462:
-        db 103,108,98,105,110,100,116,101,120,116,117,114,101,0
+        db 103,108,100,101,108,101,116,101,116,101,120,116,117,114,101,115,0
 ktcc_L_str_1463:
-        db 103,108,116,101,120,105,109,97,103,101,50,100,0
+        db 103,108,98,105,110,100,116,101,120,116,117,114,101,0
 ktcc_L_str_1464:
-        db 118,105,105,105,105,105,105,105,105,112,0
+        db 103,108,116,101,120,105,109,97,103,101,50,100,0
 ktcc_L_str_1465:
-        db 103,108,116,101,120,101,110,118,105,0
+        db 118,105,105,105,105,105,105,105,105,112,0
 ktcc_L_str_1466:
-        db 118,105,105,105,0
+        db 103,108,116,101,120,101,110,118,105,0
 ktcc_L_str_1467:
-        db 103,108,116,101,120,112,97,114,97,109,101,116,101,114,105,0
+        db 118,105,105,105,0
 ktcc_L_str_1468:
-        db 103,108,112,105,120,101,108,115,116,111,114,101,105,0
+        db 103,108,116,101,120,112,97,114,97,109,101,116,101,114,105,0
 ktcc_L_str_1469:
-        db 103,108,109,97,116,101,114,105,97,108,102,0
+        db 103,108,112,105,120,101,108,115,116,111,114,101,105,0
 ktcc_L_str_1470:
-        db 118,105,105,102,0
+        db 103,108,109,97,116,101,114,105,97,108,102,0
 ktcc_L_str_1471:
-        db 103,108,109,97,116,101,114,105,97,108,102,118,0
+        db 118,105,105,102,0
 ktcc_L_str_1472:
-        db 118,105,105,70,0
+        db 103,108,109,97,116,101,114,105,97,108,102,118,0
 ktcc_L_str_1473:
-        db 103,108,99,111,108,111,114,109,97,116,101,114,105,97,108,0
+        db 118,105,105,70,0
 ktcc_L_str_1474:
-        db 103,108,108,105,103,104,116,102,118,0
+        db 103,108,99,111,108,111,114,109,97,116,101,114,105,97,108,0
 ktcc_L_str_1475:
-        db 103,108,108,105,103,104,116,102,0
+        db 103,108,108,105,103,104,116,102,118,0
 ktcc_L_str_1476:
-        db 103,108,108,105,103,104,116,109,111,100,101,108,105,0
+        db 103,108,108,105,103,104,116,102,0
 ktcc_L_str_1477:
-        db 103,108,108,105,103,104,116,109,111,100,101,108,102,118,0
+        db 103,108,108,105,103,104,116,109,111,100,101,108,105,0
 ktcc_L_str_1478:
-        db 118,105,70,0
+        db 103,108,108,105,103,104,116,109,111,100,101,108,102,118,0
 ktcc_L_str_1479:
-        db 103,108,102,108,117,115,104,0
+        db 118,105,70,0
 ktcc_L_str_1480:
-        db 103,108,104,105,110,116,0
+        db 103,108,102,108,117,115,104,0
 ktcc_L_str_1481:
-        db 103,108,103,101,116,105,110,116,101,103,101,114,118,0
+        db 103,108,104,105,110,116,0
 ktcc_L_str_1482:
-        db 103,108,103,101,116,102,108,111,97,116,118,0
+        db 103,108,103,101,116,105,110,116,101,103,101,114,118,0
 ktcc_L_str_1483:
-        db 103,108,102,114,111,110,116,102,97,99,101,0
+        db 103,108,103,101,116,102,108,111,97,116,118,0
 ktcc_L_str_1484:
-        db 103,108,101,110,97,98,108,101,99,108,105,101,110,116,115,116,97,116,101,0
+        db 103,108,102,114,111,110,116,102,97,99,101,0
 ktcc_L_str_1485:
-        db 103,108,100,105,115,97,98,108,101,99,108,105,101,110,116,115,116,97,116,101,0
+        db 103,108,101,110,97,98,108,101,99,108,105,101,110,116,115,116,97,116,101,0
 ktcc_L_str_1486:
-        db 103,108,97,114,114,97,121,101,108,101,109,101,110,116,0
+        db 103,108,100,105,115,97,98,108,101,99,108,105,101,110,116,115,116,97,116,101,0
 ktcc_L_str_1487:
-        db 103,108,100,114,97,119,97,114,114,97,121,115,0
+        db 103,108,97,114,114,97,121,101,108,101,109,101,110,116,0
 ktcc_L_str_1488:
-        db 103,108,100,114,97,119,101,108,101,109,101,110,116,115,0
+        db 103,108,100,114,97,119,97,114,114,97,121,115,0
 ktcc_L_str_1489:
-        db 118,105,105,105,112,0
+        db 103,108,100,114,97,119,101,108,101,109,101,110,116,115,0
 ktcc_L_str_1490:
-        db 103,108,118,101,114,116,101,120,112,111,105,110,116,101,114,0
+        db 118,105,105,105,112,0
 ktcc_L_str_1491:
-        db 103,108,99,111,108,111,114,112,111,105,110,116,101,114,0
+        db 103,108,118,101,114,116,101,120,112,111,105,110,116,101,114,0
 ktcc_L_str_1492:
-        db 103,108,110,111,114,109,97,108,112,111,105,110,116,101,114,0
+        db 103,108,99,111,108,111,114,112,111,105,110,116,101,114,0
 ktcc_L_str_1493:
-        db 118,105,105,112,0
+        db 103,108,110,111,114,109,97,108,112,111,105,110,116,101,114,0
 ktcc_L_str_1494:
-        db 103,108,116,101,120,99,111,111,114,100,112,111,105,110,116,101,114,0
+        db 118,105,105,112,0
 ktcc_L_str_1495:
-        db 103,108,112,111,108,121,103,111,110,111,102,102,115,101,116,0
+        db 103,108,116,101,120,99,111,111,114,100,112,111,105,110,116,101,114,0
 ktcc_L_str_1496:
-        db 103,108,117,110,101,119,113,117,97,100,114,105,99,0
+        db 103,108,112,111,108,121,103,111,110,111,102,102,115,101,116,0
 ktcc_L_str_1497:
-        db 112,0
+        db 103,108,117,110,101,119,113,117,97,100,114,105,99,0
 ktcc_L_str_1498:
-        db 103,108,117,100,101,108,101,116,101,113,117,97,100,114,105,99,0
+        db 112,0
 ktcc_L_str_1499:
-        db 118,112,0
+        db 103,108,117,100,101,108,101,116,101,113,117,97,100,114,105,99,0
 ktcc_L_str_1500:
-        db 103,108,117,113,117,97,100,114,105,99,100,114,97,119,115,116,121,108,101,0
+        db 118,112,0
 ktcc_L_str_1501:
-        db 118,112,105,0
+        db 103,108,117,113,117,97,100,114,105,99,100,114,97,119,115,116,121,108,101,0
 ktcc_L_str_1502:
-        db 103,108,117,113,117,97,100,114,105,99,111,114,105,101,110,116,97,116,105,111,110,0
+        db 118,112,105,0
 ktcc_L_str_1503:
-        db 103,108,117,113,117,97,100,114,105,99,116,101,120,116,117,114,101,0
+        db 103,108,117,113,117,97,100,114,105,99,111,114,105,101,110,116,97,116,105,111,110,0
 ktcc_L_str_1504:
-        db 118,112,98,0
+        db 103,108,117,113,117,97,100,114,105,99,116,101,120,116,117,114,101,0
 ktcc_L_str_1505:
-        db 103,108,117,100,105,115,107,0
+        db 118,112,98,0
 ktcc_L_str_1506:
-        db 118,112,100,100,105,105,0
+        db 103,108,117,100,105,115,107,0
 ktcc_L_str_1507:
-        db 103,108,117,99,121,108,105,110,100,101,114,0
+        db 118,112,100,100,105,105,0
 ktcc_L_str_1508:
-        db 118,112,100,100,100,105,105,0
+        db 103,108,117,99,121,108,105,110,100,101,114,0
 ktcc_L_str_1509:
-        db 103,108,117,115,112,104,101,114,101,0
+        db 118,112,100,100,100,105,105,0
 ktcc_L_str_1510:
-        db 118,112,100,105,105,0
+        db 103,108,117,115,112,104,101,114,101,0
 ktcc_L_str_1511:
-        db 117,110,105,116,32,110,97,109,101,32,101,120,112,101,99,116,101,100,0
+        db 118,112,100,105,105,0
 ktcc_L_str_1512:
-        db 99,105,114,99,117,108,97,114,32,117,110,105,116,32,114,101,102,101,114,101,110,99,101,32,39,37,115,39,0
+        db 117,110,105,116,32,110,97,109,101,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1513:
-        db 47,75,79,76,73,66,82,73,79,83,47,68,69,86,69,76,79,80,47,88,68,80,65,83,67,65,76,47,85,78,73,84,83,47,0
+        db 99,105,114,99,117,108,97,114,32,117,110,105,116,32,114,101,102,101,114,101,110,99,101,32,39,37,115,39,0
 ktcc_L_str_1514:
-        db 37,115,117,110,105,116,115,47,0
+        db 47,75,79,76,73,66,82,73,79,83,47,68,69,86,69,76,79,80,47,88,68,80,65,83,67,65,76,47,85,78,73,84,83,47,0
 ktcc_L_str_1515:
-        db 37,115,37,115,46,112,97,115,0
+        db 37,115,117,110,105,116,115,47,0
 ktcc_L_str_1516:
-        db 99,97,110,110,111,116,32,102,105,110,100,32,117,110,105,116,32,39,37,115,39,0
+        db 37,115,37,115,46,112,97,115,0
 ktcc_L_str_1517:
-        db 117,110,105,116,0
+        db 99,97,110,110,111,116,32,102,105,110,100,32,117,110,105,116,32,39,37,115,39,0
 ktcc_L_str_1518:
-        db 105,110,116,101,114,102,97,99,101,0
+        db 117,110,105,116,0
 ktcc_L_str_1519:
-        db 105,109,112,108,101,109,101,110,116,97,116,105,111,110,0
+        db 105,110,116,101,114,102,97,99,101,0
 ktcc_L_str_1520:
-        db 105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
+        db 105,109,112,108,101,109,101,110,116,97,116,105,111,110,0
 ktcc_L_str_1521:
-        db 116,101,120,116,32,97,102,116,101,114,32,117,110,105,116,0
+        db 105,110,105,116,105,97,108,105,122,97,116,105,111,110,0
 ktcc_L_str_1522:
-        db 110,101,115,116,105,110,103,32,108,105,109,105,116,32,101,120,99,101,101,100,101,100,0
+        db 116,101,120,116,32,97,102,116,101,114,32,117,110,105,116,0
 ktcc_L_str_1523:
-        db 112,114,111,99,101,100,117,114,101,0
+        db 110,101,115,116,105,110,103,32,108,105,109,105,116,32,101,120,99,101,101,100,101,100,0
 ktcc_L_str_1524:
-        db 118,97,114,0
+        db 112,114,111,99,101,100,117,114,101,0
 ktcc_L_str_1525:
-        db 99,111,110,115,116,0
+        db 118,97,114,0
 ktcc_L_str_1526:
-        db 115,116,97,116,105,99,32,99,111,110,115,116,32,37,115,32,37,115,61,37,115,59,10,0
+        db 99,111,110,115,116,0
 ktcc_L_str_1527:
-        db 115,116,97,116,105,99,32,37,115,32,42,37,115,59,10,0
+        db 115,116,97,116,105,99,32,99,111,110,115,116,32,37,115,32,37,115,61,37,115,59,10,0
 ktcc_L_str_1528:
-        db 37,115,61,120,112,95,97,108,108,111,99,97,116,101,40,115,105,122,101,111,102,40,37,115,41,41,59,109,101,109,115,101,116,40,37,115,44,48,44,115,105,122,101,111,102,40,37,115,41,41,59,10,0
+        db 115,116,97,116,105,99,32,37,115,32,42,37,115,59,10,0
 ktcc_L_str_1529:
-        db 40,42,37,115,41,0
+        db 37,115,61,120,112,95,97,108,108,111,99,97,116,101,40,115,105,122,101,111,102,40,37,115,41,41,59,109,101,109,115,101,116,40,37,115,44,48,44,115,105,122,101,111,102,40,37,115,41,41,59,10,0
 ktcc_L_str_1530:
-        db 37,115,37,115,32,37,115,37,115,59,10,0
+        db 40,42,37,115,41,0
 ktcc_L_str_1531:
-        db 115,116,97,116,105,99,32,0
+        db 37,115,37,115,32,37,115,37,115,59,10,0
 ktcc_L_str_1532:
-        db 61,123,48,125,0
+        db 115,116,97,116,105,99,32,0
 ktcc_L_str_1533:
-        db 37,115,61,37,115,59,10,0
+        db 61,123,48,125,0
 ktcc_L_str_1534:
-        db 58,0
+        db 37,115,61,37,115,59,10,0
 ktcc_L_str_1535:
-        db 102,111,114,0
+        db 58,0
 ktcc_L_str_1536:
-        db 110,101,115,116,101,100,32,109,101,116,104,111,100,32,100,101,99,108,97,114,97,116,105,111,110,0
+        db 102,111,114,0
 ktcc_L_str_1537:
-        db 114,101,99,111,114,100,32,111,114,32,97,114,114,97,121,32,114,101,99,101,105,118,101,114,32,101,120,112,101,99,116,101,100,0
+        db 110,101,115,116,101,100,32,109,101,116,104,111,100,32,100,101,99,108,97,114,97,116,105,111,110,0
 ktcc_L_str_1538:
-        db 115,116,100,99,97,108,108,0
+        db 114,101,99,111,114,100,32,111,114,32,97,114,114,97,121,32,114,101,99,101,105,118,101,114,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1539:
-        db 99,100,101,99,108,0
+        db 115,116,100,99,97,108,108,0
 ktcc_L_str_1540:
-        db 102,111,114,119,97,114,100,0
+        db 99,100,101,99,108,0
 ktcc_L_str_1541:
-        db 114,111,117,116,105,110,101,32,115,105,103,110,97,116,117,114,101,32,109,105,115,109,97,116,99,104,0
+        db 102,111,114,119,97,114,100,0
 ktcc_L_str_1542:
-        db 118,111,105,100,32,42,42,120,112,95,112,97,114,101,110,116,44,37,115,0
+        db 114,111,117,116,105,110,101,32,115,105,103,110,97,116,117,114,101,32,109,105,115,109,97,116,99,104,0
 ktcc_L_str_1543:
-        db 118,111,105,100,32,42,42,120,112,95,112,97,114,101,110,116,0
+        db 118,111,105,100,32,42,42,120,112,95,112,97,114,101,110,116,44,37,115,0
 ktcc_L_str_1544:
-        db 118,111,105,100,32,42,120,112,95,115,101,108,102,44,37,115,0
+        db 118,111,105,100,32,42,42,120,112,95,112,97,114,101,110,116,0
 ktcc_L_str_1545:
-        db 118,111,105,100,32,42,120,112,95,115,101,108,102,0
+        db 118,111,105,100,32,42,120,112,95,115,101,108,102,44,37,115,0
 ktcc_L_str_1546:
-        db 115,116,97,116,105,99,32,37,115,32,37,115,40,37,115,41,0
+        db 118,111,105,100,32,42,120,112,95,115,101,108,102,0
 ktcc_L_str_1547:
-        db 40,42,40,40,37,115,32,42,41,120,112,95,115,101,108,102,41,41,0
+        db 115,116,97,116,105,99,32,37,115,32,37,115,40,37,115,41,0
 ktcc_L_str_1548:
-        db 37,115,95,108,101,110,0
+        db 40,42,40,40,37,115,32,42,41,120,112,95,115,101,108,102,41,41,0
 ktcc_L_str_1549:
-        db 120,112,95,114,101,115,117,108,116,0
+        db 37,115,95,108,101,110,0
 ktcc_L_str_1550:
-        db 114,101,115,117,108,116,0
+        db 120,112,95,114,101,115,117,108,116,0
 ktcc_L_str_1551:
-        db 37,115,32,120,112,95,114,101,115,117,108,116,61,123,48,125,59,10,0
+        db 114,101,115,117,108,116,0
 ktcc_L_str_1552:
-        db 114,101,116,117,114,110,32,120,112,95,114,101,115,117,108,116,59,0
+        db 37,115,32,120,112,95,114,101,115,117,108,116,61,123,48,125,59,10,0
 ktcc_L_str_1553:
-        db 37,115,32,37,115,37,115,0
+        db 114,101,116,117,114,110,32,120,112,95,114,101,115,117,108,116,59,0
 ktcc_L_str_1554:
-        db 44,105,110,116,32,37,115,95,108,101,110,0
+        db 37,115,32,37,115,37,115,0
 ktcc_L_str_1555:
-        db 102,95,37,115,0
+        db 44,105,110,116,32,37,115,95,108,101,110,0
 ktcc_L_str_1556:
-        db 100,101,102,97,117,108,116,32,118,97,108,117,101,32,110,101,101,100,115,32,97,32,115,105,110,103,108,101,32,112,97,114,97,109,101,116,101,114,0
+        db 102,95,37,115,0
 ktcc_L_str_1557:
-        db 111,112,101,110,32,97,114,114,97,121,32,114,101,113,117,105,114,101,115,32,97,32,112,97,114,97,109,101,116,101,114,0
+        db 100,101,102,97,117,108,116,32,118,97,108,117,101,32,110,101,101,100,115,32,97,32,115,105,110,103,108,101,32,112,97,114,97,109,101,116,101,114,0
 ktcc_L_str_1558:
-        db 91,0
+        db 111,112,101,110,32,97,114,114,97,121,32,114,101,113,117,105,114,101,115,32,97,32,112,97,114,97,109,101,116,101,114,0
 ktcc_L_str_1559:
-        db 93,0
+        db 91,0
 ktcc_L_str_1560:
-        db 46,46,0
+        db 93,0
 ktcc_L_str_1561:
-        db 99,111,110,115,116,97,110,116,32,115,101,116,32,101,108,101,109,101,110,116,32,111,117,116,115,105,100,101,32,48,46,46,50,53,53,0
+        db 46,46,0
 ktcc_L_str_1562:
-        db 123,123,37,117,117,44,37,117,117,44,37,117,117,44,37,117,117,44,37,117,117,44,37,117,117,44,37,117,117,44,37,117,117,125,125,0
+        db 99,111,110,115,116,97,110,116,32,115,101,116,32,101,108,101,109,101,110,116,32,111,117,116,115,105,100,101,32,48,46,46,50,53,53,0
 ktcc_L_str_1563:
-        db 123,37,115,125,0
+        db 123,123,37,117,117,44,37,117,117,44,37,117,117,44,37,117,117,44,37,117,117,44,37,117,117,44,37,117,117,44,37,117,117,125,125,0
 ktcc_L_str_1564:
-        db 123,123,0
+        db 123,37,115,125,0
 ktcc_L_str_1565:
-        db 125,125,0
+        db 123,123,0
 ktcc_L_str_1566:
-        db 123,0
+        db 125,125,0
 ktcc_L_str_1567:
+        db 123,0
+ktcc_L_str_1568:
         db 125,0
         align 16
 xp_native_wrapper.notes:
@@ -62413,577 +62486,576 @@ xp_native_wrapper.notes:
         align 16
 xp_native_wrapper.mode:
         db 83,184,66,0,0,0,187,1,0,0,0,139,76,36,8,205,64,91,194,4,0
-ktcc_L_str_1568:
-        db 120,112,95,98,101,101,112,110,111,116,101,115,0
 ktcc_L_str_1569:
-        db 120,112,95,115,101,116,107,101,121,98,111,97,114,100,105,110,112,117,116,109,111,100,101,0
+        db 120,112,95,98,101,101,112,110,111,116,101,115,0
 ktcc_L_str_1570:
-        db 120,112,95,117,37,100,0
+        db 120,112,95,115,101,116,107,101,121,98,111,97,114,100,105,110,112,117,116,109,111,100,101,0
 ktcc_L_str_1571:
-        db 105,110,99,111,109,112,97,116,105,98,108,101,32,114,111,117,116,105,110,101,32,115,105,103,110,97,116,117,114,101,0
+        db 120,112,95,117,37,100,0
 ktcc_L_str_1572:
-        db 115,101,116,32,118,97,108,117,101,32,101,120,112,101,99,116,101,100,0
+        db 105,110,99,111,109,112,97,116,105,98,108,101,32,114,111,117,116,105,110,101,32,115,105,103,110,97,116,117,114,101,0
 ktcc_L_str_1573:
-        db 40,40,99,104,97,114,32,42,41,37,115,41,0
+        db 115,101,116,32,118,97,108,117,101,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1574:
-        db 40,40,99,104,97,114,32,42,41,40,37,115,41,46,118,41,0
+        db 40,40,99,104,97,114,32,42,41,37,115,41,0
 ktcc_L_str_1575:
-        db 40,40,99,104,97,114,32,42,41,40,37,115,41,46,100,97,116,97,41,0
+        db 40,40,99,104,97,114,32,42,41,40,37,115,41,46,118,41,0
 ktcc_L_str_1576:
-        db 112,111,105,110,116,101,114,32,101,120,112,101,99,116,101,100,0
+        db 40,40,99,104,97,114,32,42,41,40,37,115,41,46,100,97,116,97,41,0
 ktcc_L_str_1577:
-        db 105,110,99,111,109,112,97,116,105,98,108,101,32,112,111,105,110,116,101,114,32,116,121,112,101,115,0
+        db 112,111,105,110,116,101,114,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1578:
-        db 105,110,99,111,109,112,97,116,105,98,108,101,32,111,112,101,110,32,97,114,114,97,121,0
+        db 105,110,99,111,109,112,97,116,105,98,108,101,32,112,111,105,110,116,101,114,32,116,121,112,101,115,0
 ktcc_L_str_1579:
-        db 109,105,115,115,105,110,103,32,111,112,101,110,32,97,114,114,97,121,32,108,101,110,103,116,104,0
+        db 105,110,99,111,109,112,97,116,105,98,108,101,32,111,112,101,110,32,97,114,114,97,121,0
 ktcc_L_str_1580:
-        db 37,115,44,37,115,0
+        db 109,105,115,115,105,110,103,32,111,112,101,110,32,97,114,114,97,121,32,108,101,110,103,116,104,0
 ktcc_L_str_1581:
-        db 40,37,115,41,46,118,44,37,108,100,0
+        db 37,115,44,37,115,0
 ktcc_L_str_1582:
-        db 105,110,99,111,109,112,97,116,105,98,108,101,32,101,120,112,114,101,115,115,105,111,110,0
+        db 40,37,115,41,46,118,44,37,108,100,0
 ktcc_L_str_1583:
-        db 105,110,116,101,114,102,97,99,101,32,114,101,99,101,105,118,101,114,32,101,120,112,101,99,116,101,100,0
+        db 105,110,99,111,109,112,97,116,105,98,108,101,32,101,120,112,114,101,115,115,105,111,110,0
 ktcc_L_str_1584:
-        db 40,40,37,115,46,115,101,108,102,61,40,118,111,105,100,32,42,41,38,40,37,115,41,41,0
+        db 105,110,116,101,114,102,97,99,101,32,114,101,99,101,105,118,101,114,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1585:
-        db 109,105,115,115,105,110,103,32,111,114,32,105,110,99,111,109,112,97,116,105,98,108,101,32,109,101,116,104,111,100,32,39,37,115,39,0
+        db 40,40,37,115,46,115,101,108,102,61,40,118,111,105,100,32,42,41,38,40,37,115,41,41,0
 ktcc_L_str_1586:
-        db 44,40,37,115,46,37,115,61,37,115,41,0
+        db 109,105,115,115,105,110,103,32,111,114,32,105,110,99,111,109,112,97,116,105,98,108,101,32,109,101,116,104,111,100,32,39,37,115,39,0
 ktcc_L_str_1587:
-        db 37,115,44,37,115,41,0
+        db 44,40,37,115,46,37,115,61,37,115,41,0
 ktcc_L_str_1588:
-        db 37,115,32,37,115,59,0
+        db 37,115,44,37,115,41,0
 ktcc_L_str_1589:
-        db 120,112,95,99,104,114,115,116,114,40,37,115,41,0
+        db 37,115,32,37,115,59,0
 ktcc_L_str_1590:
-        db 120,112,95,98,121,116,101,115,40,40,99,111,110,115,116,32,99,104,97,114,32,42,41,37,115,44,37,115,41,0
+        db 120,112,95,99,104,114,115,116,114,40,37,115,41,0
 ktcc_L_str_1591:
-        db 120,112,95,98,121,116,101,115,40,40,99,111,110,115,116,32,99,104,97,114,32,42,41,40,37,115,41,46,118,44,37,108,100,41,0
+        db 120,112,95,98,121,116,101,115,40,40,99,111,110,115,116,32,99,104,97,114,32,42,41,37,115,44,37,115,41,0
 ktcc_L_str_1592:
-        db 115,116,114,105,110,103,32,111,114,32,99,104,97,114,97,99,116,101,114,32,101,120,112,101,99,116,101,100,0
+        db 120,112,95,98,121,116,101,115,40,40,99,111,110,115,116,32,99,104,97,114,32,42,41,40,37,115,41,46,118,44,37,108,100,41,0
 ktcc_L_str_1593:
-        db 105,110,0
+        db 115,116,114,105,110,103,32,111,114,32,99,104,97,114,97,99,116,101,114,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1594:
-        db 115,101,116,32,101,120,112,101,99,116,101,100,0
+        db 105,110,0
 ktcc_L_str_1595:
-        db 120,112,95,105,110,40,37,115,44,37,115,41,0
+        db 115,101,116,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1596:
-        db 115,101,116,32,111,112,101,114,97,110,100,115,32,101,120,112,101,99,116,101,100,0
+        db 120,112,95,105,110,40,37,115,44,37,115,41,0
 ktcc_L_str_1597:
-        db 43,0
+        db 115,101,116,32,111,112,101,114,97,110,100,115,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1598:
-        db 120,112,95,99,111,109,98,105,110,101,40,37,115,44,37,115,44,39,37,115,39,41,0
+        db 43,0
 ktcc_L_str_1599:
-        db 60,61,0
+        db 120,112,95,99,111,109,98,105,110,101,40,37,115,44,37,115,44,39,37,115,39,41,0
 ktcc_L_str_1600:
-        db 120,112,95,115,117,98,115,101,116,40,37,115,44,37,115,41,0
+        db 60,61,0
 ktcc_L_str_1601:
-        db 62,61,0
+        db 120,112,95,115,117,98,115,101,116,40,37,115,44,37,115,41,0
 ktcc_L_str_1602:
-        db 60,62,0
+        db 62,61,0
 ktcc_L_str_1603:
-        db 40,37,115,120,112,95,101,113,117,97,108,95,115,101,116,115,40,37,115,44,37,115,41,41,0
+        db 60,62,0
 ktcc_L_str_1604:
-        db 33,0
+        db 40,37,115,120,112,95,101,113,117,97,108,95,115,101,116,115,40,37,115,44,37,115,41,41,0
 ktcc_L_str_1605:
-        db 105,110,118,97,108,105,100,32,115,101,116,32,111,112,101,114,97,116,111,114,0
+        db 33,0
 ktcc_L_str_1606:
-        db 120,112,95,99,111,110,99,97,116,40,37,115,44,37,115,41,0
+        db 105,110,118,97,108,105,100,32,115,101,116,32,111,112,101,114,97,116,111,114,0
 ktcc_L_str_1607:
-        db 61,61,0
+        db 120,112,95,99,111,110,99,97,116,40,37,115,44,37,115,41,0
 ktcc_L_str_1608:
-        db 33,61,0
+        db 61,61,0
 ktcc_L_str_1609:
-        db 97,110,100,0
+        db 33,61,0
 ktcc_L_str_1610:
-        db 38,38,0
+        db 97,110,100,0
 ktcc_L_str_1611:
-        db 38,0
+        db 38,38,0
 ktcc_L_str_1612:
-        db 111,114,0
+        db 38,0
 ktcc_L_str_1613:
-        db 124,124,0
+        db 111,114,0
 ktcc_L_str_1614:
-        db 124,0
+        db 124,124,0
 ktcc_L_str_1615:
-        db 120,111,114,0
+        db 124,0
 ktcc_L_str_1616:
-        db 94,0
+        db 120,111,114,0
 ktcc_L_str_1617:
-        db 100,105,118,0
+        db 94,0
 ktcc_L_str_1618:
-        db 109,111,100,0
+        db 100,105,118,0
 ktcc_L_str_1619:
-        db 37,0
+        db 109,111,100,0
 ktcc_L_str_1620:
-        db 115,104,108,0
+        db 37,0
 ktcc_L_str_1621:
-        db 60,60,0
+        db 115,104,108,0
 ktcc_L_str_1622:
-        db 115,104,114,0
+        db 60,60,0
 ktcc_L_str_1623:
-        db 62,62,0
+        db 115,104,114,0
 ktcc_L_str_1624:
-        db 40,40,100,111,117,98,108,101,41,40,37,115,41,41,0
+        db 62,62,0
 ktcc_L_str_1625:
-        db 105,110,118,97,108,105,100,32,115,116,114,105,110,103,32,111,112,101,114,97,116,105,111,110,0
+        db 40,40,100,111,117,98,108,101,41,40,37,115,41,41,0
 ktcc_L_str_1626:
-        db 40,120,112,95,99,109,112,40,37,115,44,37,115,41,37,115,48,41,0
+        db 105,110,118,97,108,105,100,32,115,116,114,105,110,103,32,111,112,101,114,97,116,105,111,110,0
 ktcc_L_str_1627:
-        db 40,40,37,115,41,37,115,40,37,115,41,41,0
+        db 40,120,112,95,99,109,112,40,37,115,44,37,115,41,37,115,48,41,0
 ktcc_L_str_1628:
-        db 120,112,95,101,109,112,116,121,40,41,0
+        db 40,40,37,115,41,37,115,40,37,115,41,41,0
 ktcc_L_str_1629:
-        db 120,112,95,97,100,100,95,114,97,110,103,101,40,37,115,44,37,115,44,37,115,41,0
+        db 120,112,95,101,109,112,116,121,40,41,0
 ktcc_L_str_1630:
-        db 120,112,95,97,100,100,95,101,108,101,109,101,110,116,40,37,115,44,37,115,41,0
+        db 120,112,95,97,100,100,95,114,97,110,103,101,40,37,115,44,37,115,44,37,115,41,0
 ktcc_L_str_1631:
-        db 120,112,95,115,101,116,0
+        db 120,112,95,97,100,100,95,101,108,101,109,101,110,116,40,37,115,44,37,115,41,0
 ktcc_L_str_1632:
-        db 120,112,95,98,121,116,101,115,40,37,115,44,115,105,122,101,111,102,40,37,115,41,45,49,41,0
+        db 120,112,95,115,101,116,0
 ktcc_L_str_1633:
-        db 64,0
+        db 120,112,95,98,121,116,101,115,40,37,115,44,115,105,122,101,111,102,40,37,115,41,45,49,41,0
 ktcc_L_str_1634:
-        db 99,97,110,110,111,116,32,116,97,107,101,32,97,100,100,114,101,115,115,32,111,102,32,110,101,115,116,101,100,32,114,111,117,116,105,110,101,0
+        db 64,0
 ktcc_L_str_1635:
-        db 118,97,114,105,97,98,108,101,32,111,114,32,114,111,117,116,105,110,101,32,101,120,112,101,99,116,101,100,0
+        db 99,97,110,110,111,116,32,116,97,107,101,32,97,100,100,114,101,115,115,32,111,102,32,110,101,115,116,101,100,32,114,111,117,116,105,110,101,0
 ktcc_L_str_1636:
-        db 97,100,100,114,101,115,115,97,98,108,101,32,118,97,114,105,97,98,108,101,32,101,120,112,101,99,116,101,100,0
+        db 118,97,114,105,97,98,108,101,32,111,114,32,114,111,117,116,105,110,101,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1637:
-        db 40,38,40,37,115,41,41,0
+        db 97,100,100,114,101,115,115,97,98,108,101,32,118,97,114,105,97,98,108,101,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1638:
-        db 110,111,116,0
+        db 40,38,40,37,115,41,41,0
 ktcc_L_str_1639:
-        db 126,0
+        db 110,111,116,0
 ktcc_L_str_1640:
-        db 40,37,115,40,37,115,41,41,0
+        db 126,0
 ktcc_L_str_1641:
-        db 115,105,122,101,111,102,0
+        db 40,37,115,40,37,115,41,41,0
 ktcc_L_str_1642:
-        db 40,40,105,110,116,41,115,105,122,101,111,102,40,37,115,41,41,0
+        db 115,105,122,101,111,102,0
 ktcc_L_str_1643:
-        db 120,112,95,115,116,114,40,40,99,104,97,114,32,42,41,37,115,41,0
+        db 40,40,105,110,116,41,115,105,122,101,111,102,40,37,115,41,41,0
 ktcc_L_str_1644:
-        db 40,40,108,111,110,103,41,40,37,115,41,41,0
+        db 120,112,95,115,116,114,40,40,99,104,97,114,32,42,41,37,115,41,0
 ktcc_L_str_1645:
-        db 40,40,37,115,41,40,37,115,41,41,0
+        db 40,40,108,111,110,103,41,40,37,115,41,41,0
 ktcc_L_str_1646:
-        db 114,97,110,100,111,109,0
+        db 40,40,37,115,41,40,37,115,41,41,0
 ktcc_L_str_1647:
-        db 120,112,95,114,97,110,100,111,109,114,101,97,108,40,41,0
+        db 114,97,110,100,111,109,0
 ktcc_L_str_1648:
-        db 110,105,108,0
+        db 120,112,95,114,97,110,100,111,109,114,101,97,108,40,41,0
 ktcc_L_str_1649:
-        db 112,97,114,97,109,99,111,117,110,116,0
+        db 110,105,108,0
 ktcc_L_str_1650:
-        db 120,112,95,112,97,114,97,109,99,111,117,110,116,40,41,0
+        db 112,97,114,97,109,99,111,117,110,116,0
 ktcc_L_str_1651:
-        db 114,97,110,100,111,109,105,122,101,0
+        db 120,112,95,112,97,114,97,109,99,111,117,110,116,40,41,0
 ktcc_L_str_1652:
-        db 120,112,95,114,97,110,100,111,109,105,122,101,40,41,0
+        db 114,97,110,100,111,109,105,122,101,0
 ktcc_L_str_1653:
-        db 117,110,107,110,111,119,110,32,105,100,101,110,116,105,102,105,101,114,32,39,37,115,39,0
+        db 120,112,95,114,97,110,100,111,109,105,122,101,40,41,0
 ktcc_L_str_1654:
-        db 99,111,112,121,0
+        db 117,110,107,110,111,119,110,32,105,100,101,110,116,105,102,105,101,114,32,39,37,115,39,0
 ktcc_L_str_1655:
-        db 120,112,95,99,111,112,121,40,37,115,44,37,115,44,37,115,41,0
+        db 99,111,112,121,0
 ktcc_L_str_1656:
-        db 108,111,119,0
+        db 120,112,95,99,111,112,121,40,37,115,44,37,115,44,37,115,41,0
 ktcc_L_str_1657:
-        db 104,105,103,104,0
+        db 108,111,119,0
 ktcc_L_str_1658:
-        db 108,101,110,103,116,104,0
+        db 104,105,103,104,0
 ktcc_L_str_1659:
-        db 40,37,115,45,49,41,0
+        db 108,101,110,103,116,104,0
 ktcc_L_str_1660:
-        db 97,114,114,97,121,32,101,120,112,101,99,116,101,100,0
+        db 40,37,115,45,49,41,0
 ktcc_L_str_1661:
-        db 120,112,95,115,116,114,108,101,110,40,37,115,41,0
+        db 97,114,114,97,121,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1662:
-        db 117,112,99,97,115,101,0
+        db 120,112,95,115,116,114,108,101,110,40,37,115,41,0
 ktcc_L_str_1663:
-        db 120,112,95,117,112,99,97,115,101,40,37,115,41,0
+        db 117,112,99,97,115,101,0
 ktcc_L_str_1664:
-        db 101,120,112,0
+        db 120,112,95,117,112,99,97,115,101,40,37,115,41,0
 ktcc_L_str_1665:
-        db 115,105,110,0
+        db 101,120,112,0
 ktcc_L_str_1666:
-        db 99,111,115,0
+        db 115,105,110,0
 ktcc_L_str_1667:
-        db 115,113,114,116,0
+        db 99,111,115,0
 ktcc_L_str_1668:
-        db 108,110,0
+        db 115,113,114,116,0
 ktcc_L_str_1669:
-        db 97,114,99,116,97,110,0
+        db 108,110,0
 ktcc_L_str_1670:
-        db 108,111,103,0
+        db 97,114,99,116,97,110,0
 ktcc_L_str_1671:
-        db 97,116,97,110,0
+        db 108,111,103,0
 ktcc_L_str_1672:
-        db 37,115,40,40,100,111,117,98,108,101,41,40,37,115,41,41,0
+        db 97,116,97,110,0
 ktcc_L_str_1673:
-        db 112,97,114,97,109,115,116,114,0
+        db 37,115,40,40,100,111,117,98,108,101,41,40,37,115,41,41,0
 ktcc_L_str_1674:
-        db 120,112,95,112,97,114,97,109,115,116,114,40,37,115,41,0
+        db 112,97,114,97,109,115,116,114,0
 ktcc_L_str_1675:
-        db 114,111,117,110,100,0
+        db 120,112,95,112,97,114,97,109,115,116,114,40,37,115,41,0
 ktcc_L_str_1676:
-        db 120,112,95,114,111,117,110,100,40,37,115,41,0
+        db 114,111,117,110,100,0
 ktcc_L_str_1677:
-        db 97,98,115,0
+        db 120,112,95,114,111,117,110,100,40,37,115,41,0
 ktcc_L_str_1678:
-        db 40,40,37,115,41,120,112,95,97,98,115,40,37,115,41,41,0
+        db 97,98,115,0
 ktcc_L_str_1679:
-        db 115,113,114,0
+        db 40,40,37,115,41,120,112,95,97,98,115,40,37,115,41,41,0
 ktcc_L_str_1680:
-        db 37,115,40,37,115,41,0
+        db 115,113,114,0
 ktcc_L_str_1681:
-        db 120,112,95,115,113,114,95,114,0
+        db 37,115,40,37,115,41,0
 ktcc_L_str_1682:
-        db 120,112,95,115,113,114,95,105,0
+        db 120,112,95,115,113,114,95,114,0
 ktcc_L_str_1683:
-        db 120,112,95,114,97,110,100,111,109,40,37,115,41,0
+        db 120,112,95,115,113,114,95,105,0
 ktcc_L_str_1684:
-        db 111,100,100,0
+        db 120,112,95,114,97,110,100,111,109,40,37,115,41,0
 ktcc_L_str_1685:
-        db 40,40,37,115,41,38,49,41,0
+        db 111,100,100,0
 ktcc_L_str_1686:
-        db 111,114,100,0
+        db 40,40,37,115,41,38,49,41,0
 ktcc_L_str_1687:
-        db 116,114,117,110,99,0
+        db 111,114,100,0
 ktcc_L_str_1688:
-        db 40,40,105,110,116,41,40,37,115,41,41,0
+        db 116,114,117,110,99,0
 ktcc_L_str_1689:
-        db 99,104,114,0
+        db 40,40,105,110,116,41,40,37,115,41,41,0
 ktcc_L_str_1690:
-        db 40,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,40,37,115,41,41,0
+        db 99,104,114,0
 ktcc_L_str_1691:
-        db 117,110,107,110,111,119,110,32,102,117,110,99,116,105,111,110,32,39,37,115,39,0
+        db 40,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,40,37,115,41,41,0
 ktcc_L_str_1692:
-        db 116,121,112,101,100,32,112,111,105,110,116,101,114,32,101,120,112,101,99,116,101,100,0
+        db 117,110,107,110,111,119,110,32,102,117,110,99,116,105,111,110,32,39,37,115,39,0
 ktcc_L_str_1693:
-        db 40,42,40,40,37,115,32,42,41,40,37,115,41,41,41,0
+        db 116,121,112,101,100,32,112,111,105,110,116,101,114,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1694:
-        db 40,37,115,41,46,100,97,116,97,91,120,112,95,105,110,100,101,120,40,37,115,44,49,44,50,53,54,41,93,0
+        db 40,42,40,40,37,115,32,42,41,40,37,115,41,41,41,0
 ktcc_L_str_1695:
-        db 99,111,110,115,116,97,110,116,32,97,114,114,97,121,32,115,117,98,115,99,114,105,112,116,32,111,117,116,32,111,102,32,98,111,117,110,100,115,0
+        db 40,37,115,41,46,100,97,116,97,91,120,112,95,105,110,100,101,120,40,37,115,44,49,44,50,53,54,41,93,0
 ktcc_L_str_1696:
-        db 40,37,115,41,91,120,112,95,105,110,100,101,120,40,37,115,44,48,44,37,115,45,49,41,93,0
+        db 99,111,110,115,116,97,110,116,32,97,114,114,97,121,32,115,117,98,115,99,114,105,112,116,32,111,117,116,32,111,102,32,98,111,117,110,100,115,0
 ktcc_L_str_1697:
-        db 40,37,115,41,46,118,91,120,112,95,105,110,100,101,120,40,37,115,44,37,108,100,44,37,108,100,41,93,0
+        db 40,37,115,41,91,120,112,95,105,110,100,101,120,40,37,115,44,48,44,37,115,45,49,41,93,0
 ktcc_L_str_1698:
-        db 97,114,114,97,121,32,111,114,32,115,116,114,105,110,103,32,101,120,112,101,99,116,101,100,0
+        db 40,37,115,41,46,118,91,120,112,95,105,110,100,101,120,40,37,115,44,37,108,100,44,37,108,100,41,93,0
 ktcc_L_str_1699:
-        db 37,115,32,42,37,115,59,0
+        db 97,114,114,97,121,32,111,114,32,115,116,114,105,110,103,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1700:
-        db 37,115,45,62,37,115,0
+        db 37,115,32,42,37,115,59,0
 ktcc_L_str_1701:
-        db 37,115,45,62,115,101,108,102,0
+        db 37,115,45,62,37,115,0
 ktcc_L_str_1702:
-        db 40,40,37,115,61,37,115,41,44,37,115,41,0
+        db 37,115,45,62,115,101,108,102,0
 ktcc_L_str_1703:
-        db 40,37,115,41,46,37,115,0
+        db 40,40,37,115,61,37,115,41,44,37,115,41,0
 ktcc_L_str_1704:
-        db 38,40,37,115,41,0
+        db 40,37,115,41,46,37,115,0
 ktcc_L_str_1705:
-        db 40,40,37,115,61,40,37,115,41,41,44,38,37,115,41,0
+        db 38,40,37,115,41,0
 ktcc_L_str_1706:
-        db 117,110,107,110,111,119,110,32,102,105,101,108,100,32,39,37,115,39,0
+        db 40,40,37,115,61,40,37,115,41,41,44,38,37,115,41,0
 ktcc_L_str_1707:
-        db 120,112,95,102,114,97,109,101,91,37,100,93,61,38,40,37,115,41,59,0
+        db 117,110,107,110,111,119,110,32,102,105,101,108,100,32,39,37,115,39,0
 ktcc_L_str_1708:
-        db 40,42,40,40,37,115,32,42,41,37,115,91,37,100,93,41,41,0
+        db 120,112,95,102,114,97,109,101,91,37,100,93,61,38,40,37,115,41,59,0
 ktcc_L_str_1709:
-        db 40,42,40,105,110,116,32,42,41,37,115,91,37,100,93,41,0
+        db 40,42,40,40,37,115,32,42,41,37,115,91,37,100,93,41,41,0
 ktcc_L_str_1710:
-        db 120,112,95,102,114,97,109,101,0
+        db 40,42,40,105,110,116,32,42,41,37,115,91,37,100,93,41,0
 ktcc_L_str_1711:
-        db 105,110,118,97,108,105,100,32,101,110,99,108,111,115,105,110,103,32,115,99,111,112,101,0
+        db 120,112,95,102,114,97,109,101,0
 ktcc_L_str_1712:
-        db 40,40,118,111,105,100,32,42,42,41,37,115,91,48,93,41,0
+        db 105,110,118,97,108,105,100,32,101,110,99,108,111,115,105,110,103,32,115,99,111,112,101,0
 ktcc_L_str_1713:
-        db 118,97,114,32,97,114,103,117,109,101,110,116,32,104,97,115,32,105,110,99,111,109,112,97,116,105,98,108,101,32,116,121,112,101,0
+        db 40,40,118,111,105,100,32,42,42,41,37,115,91,48,93,41,0
 ktcc_L_str_1714:
-        db 109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,0
+        db 118,97,114,32,97,114,103,117,109,101,110,116,32,104,97,115,32,105,110,99,111,109,112,97,116,105,98,108,101,32,116,121,112,101,0
 ktcc_L_str_1715:
-        db 62,0
+        db 109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,0
 ktcc_L_str_1716:
-        db 60,0
+        db 62,0
 ktcc_L_str_1717:
-        db 112,97,99,107,101,100,0
+        db 60,0
 ktcc_L_str_1718:
-        db 118,111,105,100,32,42,0
+        db 112,97,99,107,101,100,0
 ktcc_L_str_1719:
-        db 97,114,114,97,121,0
+        db 118,111,105,100,32,42,0
 ktcc_L_str_1720:
-        db 116,111,111,32,109,97,110,121,32,97,114,114,97,121,32,100,105,109,101,110,115,105,111,110,115,0
+        db 97,114,114,97,121,0
 ktcc_L_str_1721:
-        db 99,111,110,115,116,97,110,116,32,98,111,117,110,100,115,32,101,120,112,101,99,116,101,100,0
+        db 116,111,111,32,109,97,110,121,32,97,114,114,97,121,32,100,105,109,101,110,115,105,111,110,115,0
 ktcc_L_str_1722:
-        db 105,110,118,97,108,105,100,32,97,114,114,97,121,32,98,111,117,110,100,115,0
+        db 99,111,110,115,116,97,110,116,32,98,111,117,110,100,115,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1723:
-        db 111,102,0
+        db 105,110,118,97,108,105,100,32,97,114,114,97,121,32,98,111,117,110,100,115,0
 ktcc_L_str_1724:
-        db 116,121,112,101,100,101,102,32,115,116,114,117,99,116,123,37,115,32,118,91,37,108,100,93,59,125,32,37,115,59,10,0
+        db 111,102,0
 ktcc_L_str_1725:
-        db 115,101,116,0
+        db 116,121,112,101,100,101,102,32,115,116,114,117,99,116,123,37,115,32,118,91,37,108,100,93,59,125,32,37,115,59,10,0
 ktcc_L_str_1726:
-        db 111,114,100,105,110,97,108,32,115,101,116,32,116,121,112,101,32,101,120,112,101,99,116,101,100,0
+        db 115,101,116,0
 ktcc_L_str_1727:
-        db 100,117,112,108,105,99,97,116,101,32,105,110,116,101,114,102,97,99,101,32,109,101,116,104,111,100,0
+        db 111,114,100,105,110,97,108,32,115,101,116,32,116,121,112,101,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1728:
-        db 37,115,32,40,42,37,115,41,40,118,111,105,100,32,42,37,115,37,115,41,59,0
+        db 100,117,112,108,105,99,97,116,101,32,105,110,116,101,114,102,97,99,101,32,109,101,116,104,111,100,0
 ktcc_L_str_1729:
-        db 101,109,112,116,121,32,105,110,116,101,114,102,97,99,101,0
+        db 37,115,32,40,42,37,115,41,40,118,111,105,100,32,42,37,115,37,115,41,59,0
 ktcc_L_str_1730:
-        db 116,121,112,101,100,101,102,32,115,116,114,117,99,116,123,118,111,105,100,32,42,115,101,108,102,59,37,115,125,32,37,115,59,10,0
+        db 101,109,112,116,121,32,105,110,116,101,114,102,97,99,101,0
 ktcc_L_str_1731:
-        db 114,101,99,111,114,100,0
+        db 116,121,112,101,100,101,102,32,115,116,114,117,99,116,123,118,111,105,100,32,42,115,101,108,102,59,37,115,125,32,37,115,59,10,0
 ktcc_L_str_1732:
-        db 101,109,112,116,121,32,114,101,99,111,114,100,0
+        db 114,101,99,111,114,100,0
 ktcc_L_str_1733:
-        db 10,35,112,114,97,103,109,97,32,112,97,99,107,40,112,117,115,104,44,49,41,10,0
+        db 101,109,112,116,121,32,114,101,99,111,114,100,0
 ktcc_L_str_1734:
-        db 116,121,112,101,100,101,102,32,115,116,114,117,99,116,123,37,115,125,32,37,115,59,10,0
+        db 10,35,112,114,97,103,109,97,32,112,97,99,107,40,112,117,115,104,44,49,41,10,0
 ktcc_L_str_1735:
-        db 35,112,114,97,103,109,97,32,112,97,99,107,40,112,111,112,41,10,0
+        db 116,121,112,101,100,101,102,32,115,116,114,117,99,116,123,37,115,125,32,37,115,59,10,0
 ktcc_L_str_1736:
-        db 116,121,112,101,100,101,102,32,37,115,32,40,42,37,115,41,40,37,115,41,59,10,0
+        db 35,112,114,97,103,109,97,32,112,97,99,107,40,112,111,112,41,10,0
 ktcc_L_str_1737:
-        db 116,121,112,101,32,101,120,112,101,99,116,101,100,0
+        db 116,121,112,101,100,101,102,32,37,115,32,40,42,37,115,41,40,37,115,41,59,10,0
 ktcc_L_str_1738:
-        db 99,97,115,101,0
+        db 116,121,112,101,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1739:
-        db 118,97,114,105,97,110,116,32,115,101,108,101,99,116,111,114,32,116,121,112,101,32,101,120,112,101,99,116,101,100,0
+        db 99,97,115,101,0
 ktcc_L_str_1740:
-        db 117,110,105,111,110,123,0
+        db 118,97,114,105,97,110,116,32,115,101,108,101,99,116,111,114,32,116,121,112,101,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1741:
-        db 99,111,110,115,116,97,110,116,32,118,97,114,105,97,110,116,32,108,97,98,101,108,32,101,120,112,101,99,116,101,100,0
+        db 117,110,105,111,110,123,0
 ktcc_L_str_1742:
-        db 115,116,114,117,99,116,123,0
+        db 99,111,110,115,116,97,110,116,32,118,97,114,105,97,110,116,32,108,97,98,101,108,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1743:
-        db 125,59,0
+        db 115,116,114,117,99,116,123,0
 ktcc_L_str_1744:
-        db 117,110,107,110,111,119,110,32,116,121,112,101,32,39,37,115,39,0
+        db 125,59,0
 ktcc_L_str_1745:
-        db 117,110,102,105,110,105,115,104,101,100,32,115,116,97,116,101,109,101,110,116,32,98,108,111,99,107,0
+        db 117,110,107,110,111,119,110,32,116,121,112,101,32,39,37,115,39,0
 ktcc_L_str_1746:
-        db 101,120,112,101,99,116,101,100,32,39,59,39,0
+        db 117,110,102,105,110,105,115,104,101,100,32,115,116,97,116,101,109,101,110,116,32,98,108,111,99,107,0
 ktcc_L_str_1747:
-        db 10,35,108,105,110,101,32,37,100,32,34,37,115,34,10,0
+        db 101,120,112,101,99,116,101,100,32,39,59,39,0
 ktcc_L_str_1748:
-        db 105,102,0
+        db 10,35,108,105,110,101,32,37,100,32,34,37,115,34,10,0
 ktcc_L_str_1749:
-        db 116,104,101,110,0
+        db 105,102,0
 ktcc_L_str_1750:
-        db 105,102,40,37,115,41,123,0
+        db 116,104,101,110,0
 ktcc_L_str_1751:
-        db 101,108,115,101,0
+        db 105,102,40,37,115,41,123,0
 ktcc_L_str_1752:
-        db 101,108,115,101,123,0
+        db 101,108,115,101,0
 ktcc_L_str_1753:
-        db 119,105,116,104,0
+        db 101,108,115,101,123,0
 ktcc_L_str_1754:
-        db 114,101,99,111,114,100,32,101,120,112,101,99,116,101,100,0
+        db 119,105,116,104,0
 ktcc_L_str_1755:
-        db 37,115,32,42,37,115,61,38,40,37,115,41,59,0
+        db 114,101,99,111,114,100,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1756:
-        db 37,115,32,37,115,61,37,115,59,0
+        db 37,115,32,42,37,115,61,38,40,37,115,41,59,0
 ktcc_L_str_1757:
-        db 38,37,115,0
+        db 37,115,32,37,115,61,37,115,59,0
 ktcc_L_str_1758:
-        db 37,115,37,115,37,115,0
+        db 38,37,115,0
 ktcc_L_str_1759:
-        db 100,111,0
+        db 37,115,37,115,37,115,0
 ktcc_L_str_1760:
-        db 108,111,111,112,32,118,97,114,105,97,98,108,101,32,101,120,112,101,99,116,101,100,0
+        db 100,111,0
 ktcc_L_str_1761:
-        db 58,61,0
+        db 108,111,111,112,32,118,97,114,105,97,98,108,101,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1762:
-        db 100,111,119,110,116,111,0
+        db 58,61,0
 ktcc_L_str_1763:
-        db 116,111,0
+        db 100,111,119,110,116,111,0
 ktcc_L_str_1764:
-        db 123,108,111,110,103,32,37,115,61,37,115,44,37,115,61,37,115,59,102,111,114,40,59,37,115,37,115,37,115,59,37,115,37,115,41,123,37,115,61,37,115,59,0
+        db 116,111,0
 ktcc_L_str_1765:
-        db 45,45,0
+        db 123,108,111,110,103,32,37,115,61,37,115,44,37,115,61,37,115,59,102,111,114,40,59,37,115,37,115,37,115,59,37,115,37,115,41,123,37,115,61,37,115,59,0
 ktcc_L_str_1766:
-        db 43,43,0
+        db 45,45,0
 ktcc_L_str_1767:
-        db 119,104,105,108,101,0
+        db 43,43,0
 ktcc_L_str_1768:
-        db 119,104,105,108,101,40,37,115,41,123,0
+        db 119,104,105,108,101,0
 ktcc_L_str_1769:
-        db 114,101,112,101,97,116,0
+        db 119,104,105,108,101,40,37,115,41,123,0
 ktcc_L_str_1770:
-        db 100,111,123,0
+        db 114,101,112,101,97,116,0
 ktcc_L_str_1771:
-        db 117,110,116,105,108,0
+        db 100,111,123,0
 ktcc_L_str_1772:
-        db 125,119,104,105,108,101,40,33,40,37,115,41,41,59,0
+        db 117,110,116,105,108,0
 ktcc_L_str_1773:
-        db 98,114,101,97,107,0
+        db 125,119,104,105,108,101,40,33,40,37,115,41,41,59,0
 ktcc_L_str_1774:
-        db 99,111,110,116,105,110,117,101,0
+        db 98,114,101,97,107,0
 ktcc_L_str_1775:
-        db 110,111,116,32,105,110,32,97,32,108,111,111,112,0
+        db 99,111,110,116,105,110,117,101,0
 ktcc_L_str_1776:
-        db 37,115,59,0
+        db 110,111,116,32,105,110,32,97,32,108,111,111,112,0
 ktcc_L_str_1777:
-        db 101,120,105,116,0
+        db 37,115,59,0
 ktcc_L_str_1778:
-        db 114,101,116,117,114,110,32,48,59,0
+        db 101,120,105,116,0
 ktcc_L_str_1779:
-        db 114,101,116,117,114,110,59,0
+        db 114,101,116,117,114,110,32,48,59,0
 ktcc_L_str_1780:
-        db 105,115,116,114,0
+        db 114,101,116,117,114,110,59,0
 ktcc_L_str_1781:
-        db 115,116,114,0
+        db 105,115,116,114,0
 ktcc_L_str_1782:
-        db 115,116,114,105,110,103,32,118,97,114,105,97,98,108,101,32,101,120,112,101,99,116,101,100,0
+        db 115,116,114,0
 ktcc_L_str_1783:
-        db 37,115,61,120,112,95,105,110,116,101,103,101,114,95,116,101,120,116,40,37,115,41,59,0
+        db 115,116,114,105,110,103,32,118,97,114,105,97,98,108,101,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1784:
-        db 37,115,61,120,112,95,114,101,97,108,95,116,101,120,116,40,37,115,44,37,115,44,37,115,41,59,0
+        db 37,115,61,120,112,95,105,110,116,101,103,101,114,95,116,101,120,116,40,37,115,41,59,0
 ktcc_L_str_1785:
-        db 110,101,119,0
+        db 37,115,61,120,112,95,114,101,97,108,95,116,101,120,116,40,37,115,44,37,115,44,37,115,41,59,0
 ktcc_L_str_1786:
-        db 100,105,115,112,111,115,101,0
+        db 110,101,119,0
 ktcc_L_str_1787:
-        db 103,101,116,109,101,109,0
+        db 100,105,115,112,111,115,101,0
 ktcc_L_str_1788:
-        db 102,114,101,101,109,101,109,0
+        db 103,101,116,109,101,109,0
 ktcc_L_str_1789:
-        db 112,111,105,110,116,101,114,32,118,97,114,105,97,98,108,101,32,101,120,112,101,99,116,101,100,0
+        db 102,114,101,101,109,101,109,0
 ktcc_L_str_1790:
-        db 102,114,101,101,40,37,115,41,59,37,115,61,48,59,0
+        db 112,111,105,110,116,101,114,32,118,97,114,105,97,98,108,101,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1791:
-        db 115,105,122,101,111,102,40,37,115,41,0
+        db 102,114,101,101,40,37,115,41,59,37,115,61,48,59,0
 ktcc_L_str_1792:
-        db 37,115,61,120,112,95,97,108,108,111,99,97,116,101,40,37,115,41,59,0
+        db 115,105,122,101,111,102,40,37,115,41,0
 ktcc_L_str_1793:
-        db 109,111,118,101,0
+        db 37,115,61,120,112,95,97,108,108,111,99,97,116,101,40,37,115,41,59,0
 ktcc_L_str_1794:
-        db 102,105,108,108,99,104,97,114,0
+        db 109,111,118,101,0
 ktcc_L_str_1795:
-        db 77,111,118,101,32,110,101,101,100,115,32,97,32,100,101,115,116,105,110,97,116,105,111,110,0
+        db 102,105,108,108,99,104,97,114,0
 ktcc_L_str_1796:
-        db 109,101,109,109,111,118,101,40,38,40,37,115,41,44,38,40,37,115,41,44,37,115,41,59,0
+        db 77,111,118,101,32,110,101,101,100,115,32,97,32,100,101,115,116,105,110,97,116,105,111,110,0
 ktcc_L_str_1797:
-        db 70,105,108,108,67,104,97,114,32,110,101,101,100,115,32,97,32,100,101,115,116,105,110,97,116,105,111,110,0
+        db 109,101,109,109,111,118,101,40,38,40,37,115,41,44,38,40,37,115,41,44,37,115,41,59,0
 ktcc_L_str_1798:
-        db 109,101,109,115,101,116,40,38,40,37,115,41,44,37,115,44,37,115,41,59,0
+        db 70,105,108,108,67,104,97,114,32,110,101,101,100,115,32,97,32,100,101,115,116,105,110,97,116,105,111,110,0
 ktcc_L_str_1799:
-        db 104,97,108,116,0
+        db 109,101,109,115,101,116,40,38,40,37,115,41,44,37,115,44,37,115,41,59,0
 ktcc_L_str_1800:
-        db 120,112,95,104,97,108,116,40,37,115,41,59,0
+        db 104,97,108,116,0
 ktcc_L_str_1801:
-        db 105,110,99,0
+        db 120,112,95,104,97,108,116,40,37,115,41,59,0
 ktcc_L_str_1802:
-        db 100,101,99,0
+        db 105,110,99,0
 ktcc_L_str_1803:
-        db 105,110,99,47,100,101,99,32,114,101,113,117,105,114,101,115,32,97,32,118,97,114,105,97,98,108,101,0
+        db 100,101,99,0
 ktcc_L_str_1804:
-        db 37,115,37,115,61,40,37,115,41,59,0
+        db 105,110,99,47,100,101,99,32,114,101,113,117,105,114,101,115,32,97,32,118,97,114,105,97,98,108,101,0
 ktcc_L_str_1805:
-        db 119,114,105,116,101,0
+        db 37,115,37,115,61,40,37,115,41,59,0
 ktcc_L_str_1806:
-        db 119,114,105,116,101,108,110,0
+        db 119,114,105,116,101,0
 ktcc_L_str_1807:
-        db 114,101,97,100,0
+        db 119,114,105,116,101,108,110,0
 ktcc_L_str_1808:
-        db 114,101,97,100,108,110,0
+        db 114,101,97,100,0
 ktcc_L_str_1809:
-        db 97,115,115,105,103,110,109,101,110,116,32,116,97,114,103,101,116,32,105,115,32,110,111,116,32,119,114,105,116,97,98,108,101,0
+        db 114,101,97,100,108,110,0
 ktcc_L_str_1810:
-        db 37,115,61,37,115,59,0
+        db 97,115,115,105,103,110,109,101,110,116,32,116,97,114,103,101,116,32,105,115,32,110,111,116,32,119,114,105,116,97,98,108,101,0
 ktcc_L_str_1811:
-        db 97,115,115,105,103,110,109,101,110,116,32,111,114,32,112,114,111,99,101,100,117,114,101,32,101,120,112,101,99,116,101,100,0
+        db 37,115,61,37,115,59,0
 ktcc_L_str_1812:
-        db 123,108,111,110,103,32,37,115,61,37,115,59,0
+        db 97,115,115,105,103,110,109,101,110,116,32,111,114,32,112,114,111,99,101,100,117,114,101,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1813:
-        db 101,108,115,101,32,0
+        db 123,108,111,110,103,32,37,115,61,37,115,59,0
 ktcc_L_str_1814:
-        db 105,102,40,0
+        db 101,108,115,101,32,0
 ktcc_L_str_1815:
-        db 40,37,115,62,61,40,37,115,41,38,38,37,115,60,61,40,37,115,41,41,0
+        db 105,102,40,0
 ktcc_L_str_1816:
-        db 37,115,61,61,40,37,115,41,0
+        db 40,37,115,62,61,40,37,115,41,38,38,37,115,60,61,40,37,115,41,41,0
 ktcc_L_str_1817:
-        db 41,123,0
+        db 37,115,61,61,40,37,115,41,0
 ktcc_L_str_1818:
-        db 99,97,115,101,32,108,97,98,101,108,32,101,120,112,101,99,116,101,100,0
+        db 41,123,0
 ktcc_L_str_1819:
-        db 102,105,114,115,116,32,97,114,103,117,109,101,110,116,32,109,117,115,116,32,98,101,32,97,32,102,105,108,101,32,118,97,114,105,97,98,108,101,0
+        db 99,97,115,101,32,108,97,98,101,108,32,101,120,112,101,99,116,101,100,0
 ktcc_L_str_1820:
-        db 123,120,112,95,102,105,108,101,32,42,37,115,61,38,40,37,115,41,59,0
+        db 102,105,114,115,116,32,97,114,103,117,109,101,110,116,32,109,117,115,116,32,98,101,32,97,32,102,105,108,101,32,118,97,114,105,97,98,108,101,0
 ktcc_L_str_1821:
-        db 123,120,112,95,102,105,108,101,32,42,37,115,61,120,112,95,111,117,116,112,117,116,59,120,112,95,111,117,116,112,117,116,61,38,40,37,115,41,59,0
+        db 123,120,112,95,102,105,108,101,32,42,37,115,61,38,40,37,115,41,59,0
 ktcc_L_str_1822:
-        db 114,101,97,100,32,114,101,113,117,105,114,101,115,32,97,32,118,97,114,105,97,98,108,101,0
+        db 123,120,112,95,102,105,108,101,32,42,37,115,61,120,112,95,111,117,116,112,117,116,59,120,112,95,111,117,116,112,117,116,61,38,40,37,115,41,59,0
 ktcc_L_str_1823:
-        db 98,111,111,108,0
+        db 114,101,97,100,32,114,101,113,117,105,114,101,115,32,97,32,118,97,114,105,97,98,108,101,0
 ktcc_L_str_1824:
-        db 105,110,118,97,108,105,100,32,102,105,108,101,32,114,101,97,100,32,116,121,112,101,0
+        db 98,111,111,108,0
 ktcc_L_str_1825:
-        db 37,115,61,120,112,95,102,105,108,101,95,114,101,97,100,37,115,40,37,115,41,59,0
+        db 105,110,118,97,108,105,100,32,102,105,108,101,32,114,101,97,100,32,116,121,112,101,0
 ktcc_L_str_1826:
-        db 120,112,95,114,101,97,100,115,116,114,0
+        db 37,115,61,120,112,95,102,105,108,101,95,114,101,97,100,37,115,40,37,115,41,59,0
 ktcc_L_str_1827:
-        db 120,112,95,114,101,97,100,99,104,97,114,0
+        db 120,112,95,114,101,97,100,115,116,114,0
 ktcc_L_str_1828:
-        db 120,112,95,114,101,97,100,105,110,116,0
+        db 120,112,95,114,101,97,100,99,104,97,114,0
 ktcc_L_str_1829:
-        db 105,110,118,97,108,105,100,32,114,101,97,100,32,116,121,112,101,0
+        db 120,112,95,114,101,97,100,105,110,116,0
 ktcc_L_str_1830:
-        db 37,115,61,37,115,40,41,59,0
+        db 105,110,118,97,108,105,100,32,114,101,97,100,32,116,121,112,101,0
 ktcc_L_str_1831:
-        db 45,49,0
+        db 37,115,61,37,115,40,41,59,0
 ktcc_L_str_1832:
-        db 120,112,95,112,117,116,114,101,97,108,40,37,115,44,37,115,44,37,115,41,59,0
+        db 45,49,0
 ktcc_L_str_1833:
-        db 120,112,95,112,117,116,115,116,114,0
+        db 120,112,95,112,117,116,114,101,97,108,40,37,115,44,37,115,44,37,115,41,59,0
 ktcc_L_str_1834:
-        db 120,112,95,112,117,116,99,104,97,114,0
+        db 120,112,95,112,117,116,115,116,114,0
 ktcc_L_str_1835:
-        db 120,112,95,112,117,116,98,111,111,108,0
+        db 120,112,95,112,117,116,99,104,97,114,0
 ktcc_L_str_1836:
-        db 120,112,95,112,117,116,105,110,116,0
+        db 120,112,95,112,117,116,98,111,111,108,0
 ktcc_L_str_1837:
-        db 105,110,118,97,108,105,100,32,119,114,105,116,101,32,116,121,112,101,0
+        db 120,112,95,112,117,116,105,110,116,0
 ktcc_L_str_1838:
-        db 37,115,40,37,115,44,37,115,41,59,0
+        db 105,110,118,97,108,105,100,32,119,114,105,116,101,32,116,121,112,101,0
 ktcc_L_str_1839:
-        db 120,112,95,110,101,119,108,105,110,101,40,41,59,0
+        db 37,115,40,37,115,44,37,115,41,59,0
 ktcc_L_str_1840:
-        db 120,112,95,102,105,108,101,95,114,101,97,100,108,110,40,37,115,41,59,0
+        db 120,112,95,110,101,119,108,105,110,101,40,41,59,0
 ktcc_L_str_1841:
-        db 120,112,95,114,101,97,100,108,110,40,41,59,0
+        db 120,112,95,102,105,108,101,95,114,101,97,100,108,110,40,37,115,41,59,0
 ktcc_L_str_1842:
-        db 120,112,95,102,108,117,115,104,95,116,101,120,116,40,41,59,120,112,95,111,117,116,112,117,116,61,37,115,59,125,0
+        db 120,112,95,114,101,97,100,108,110,40,41,59,0
 ktcc_L_str_1843:
-        db 37,115,40,37,100,41,58,32,37,115,32,110,101,97,114,32,39,37,46,51,54,115,39,0
+        db 120,112,95,102,108,117,115,104,95,116,101,120,116,40,41,59,120,112,95,111,117,116,112,117,116,61,37,115,59,125,0
 ktcc_L_str_1844:
-        db 101,120,112,114,101,115,115,105,111,110,32,116,111,111,32,108,97,114,103,101,0
+        db 37,115,40,37,100,41,58,32,37,115,32,110,101,97,114,32,39,37,46,51,54,115,39,0
 ktcc_L_str_1845:
-        db 103,101,110,101,114,97,116,101,100,32,99,111,100,101,32,116,111,111,32,108,97,114,103,101,0
+        db 101,120,112,114,101,115,115,105,111,110,32,116,111,111,32,108,97,114,103,101,0
 ktcc_L_str_1846:
-        db 60,115,116,114,105,110,103,62,0
+        db 103,101,110,101,114,97,116,101,100,32,99,111,100,101,32,116,111,111,32,108,97,114,103,101,0
 ktcc_L_str_1847:
-        db 100,101,99,108,97,114,97,116,105,111,110,0
+        db 60,115,116,114,105,110,103,62,0
 ktcc_L_str_1848:
-        db 46,107,54,52,46,108,105,110,101,46,0
+        db 100,101,99,108,97,114,97,116,105,111,110,0
 ktcc_L_str_1849:
-        db 76,46,0
+        db 46,107,54,52,46,108,105,110,101,46,0
 ktcc_L_str_1850:
-        db 37,115,46,37,115,0
+        db 76,46,0
 ktcc_L_str_1851:
+        db 37,115,46,37,115,0
+ktcc_L_str_1852:
         db 115,121,109,0
         align 16
 debug_reserved.names:
-        dq ktcc_L_str_1852
         dq ktcc_L_str_1853
         dq ktcc_L_str_1854
         dq ktcc_L_str_1855
@@ -63016,8 +63088,8 @@ debug_reserved.names:
         dq ktcc_L_str_1882
         dq ktcc_L_str_1883
         dq ktcc_L_str_1884
-        dq ktcc_L_str_877
         dq ktcc_L_str_1885
+        dq ktcc_L_str_878
         dq ktcc_L_str_1886
         dq ktcc_L_str_1887
         dq ktcc_L_str_1888
@@ -63030,106 +63102,107 @@ debug_reserved.names:
         dq ktcc_L_str_1895
         dq ktcc_L_str_1896
         dq ktcc_L_str_1897
+        dq ktcc_L_str_1898
         dq 0
-ktcc_L_str_1852:
-        db 98,97,115,101,0
 ktcc_L_str_1853:
-        db 101,110,116,114,121,0
+        db 98,97,115,101,0
 ktcc_L_str_1854:
-        db 115,105,122,101,0
+        db 101,110,116,114,121,0
 ktcc_L_str_1855:
-        db 36,0
+        db 115,105,122,101,0
 ktcc_L_str_1856:
-        db 114,105,112,0
+        db 36,0
 ktcc_L_str_1857:
-        db 114,115,112,0
+        db 114,105,112,0
 ktcc_L_str_1858:
-        db 114,102,108,97,103,115,0
+        db 114,115,112,0
 ktcc_L_str_1859:
-        db 114,97,120,0
+        db 114,102,108,97,103,115,0
 ktcc_L_str_1860:
-        db 114,98,120,0
+        db 114,97,120,0
 ktcc_L_str_1861:
-        db 114,99,120,0
+        db 114,98,120,0
 ktcc_L_str_1862:
-        db 114,100,120,0
+        db 114,99,120,0
 ktcc_L_str_1863:
-        db 114,115,105,0
+        db 114,100,120,0
 ktcc_L_str_1864:
-        db 114,100,105,0
+        db 114,115,105,0
 ktcc_L_str_1865:
-        db 114,98,112,0
+        db 114,100,105,0
 ktcc_L_str_1866:
-        db 114,56,0
+        db 114,98,112,0
 ktcc_L_str_1867:
-        db 114,57,0
+        db 114,56,0
 ktcc_L_str_1868:
-        db 114,49,48,0
+        db 114,57,0
 ktcc_L_str_1869:
-        db 114,49,49,0
+        db 114,49,48,0
 ktcc_L_str_1870:
-        db 114,49,50,0
+        db 114,49,49,0
 ktcc_L_str_1871:
-        db 114,49,51,0
+        db 114,49,50,0
 ktcc_L_str_1872:
-        db 114,49,52,0
+        db 114,49,51,0
 ktcc_L_str_1873:
-        db 114,49,53,0
+        db 114,49,52,0
 ktcc_L_str_1874:
-        db 97,108,0
+        db 114,49,53,0
 ktcc_L_str_1875:
-        db 98,108,0
+        db 97,108,0
 ktcc_L_str_1876:
-        db 99,108,0
+        db 98,108,0
 ktcc_L_str_1877:
-        db 100,108,0
+        db 99,108,0
 ktcc_L_str_1878:
-        db 97,104,0
+        db 100,108,0
 ktcc_L_str_1879:
-        db 98,104,0
+        db 97,104,0
 ktcc_L_str_1880:
-        db 99,104,0
+        db 98,104,0
 ktcc_L_str_1881:
-        db 100,104,0
+        db 99,104,0
 ktcc_L_str_1882:
-        db 97,120,0
+        db 100,104,0
 ktcc_L_str_1883:
-        db 98,120,0
+        db 97,120,0
 ktcc_L_str_1884:
-        db 99,120,0
+        db 98,120,0
 ktcc_L_str_1885:
-        db 115,105,0
+        db 99,120,0
 ktcc_L_str_1886:
-        db 100,105,0
+        db 115,105,0
 ktcc_L_str_1887:
-        db 98,112,0
+        db 100,105,0
 ktcc_L_str_1888:
-        db 115,112,0
+        db 98,112,0
 ktcc_L_str_1889:
-        db 101,97,120,0
+        db 115,112,0
 ktcc_L_str_1890:
-        db 101,98,120,0
+        db 101,97,120,0
 ktcc_L_str_1891:
-        db 101,99,120,0
+        db 101,98,120,0
 ktcc_L_str_1892:
-        db 101,100,120,0
+        db 101,99,120,0
 ktcc_L_str_1893:
-        db 101,115,105,0
+        db 101,100,120,0
 ktcc_L_str_1894:
-        db 101,100,105,0
+        db 101,115,105,0
 ktcc_L_str_1895:
-        db 101,98,112,0
+        db 101,100,105,0
 ktcc_L_str_1896:
-        db 101,115,112,0
+        db 101,98,112,0
 ktcc_L_str_1897:
-        db 101,105,112,0
+        db 101,115,112,0
 ktcc_L_str_1898:
-        db 46,37,117,0
+        db 101,105,112,0
 ktcc_L_str_1899:
-        db 95,95,67,72,65,82,95,85,78,83,73,71,78,69,68,95,95,0
+        db 46,37,117,0
 ktcc_L_str_1900:
-        db 95,95,83,84,82,73,67,84,95,65,78,83,73,95,95,0
+        db 95,95,67,72,65,82,95,85,78,83,73,71,78,69,68,95,95,0
 ktcc_L_str_1901:
+        db 95,95,83,84,82,73,67,84,95,65,78,83,73,95,95,0
+ktcc_L_str_1902:
         db 95,95,107,54,52,95,99,108,111,115,101,95,115,116,114,101,97,109,115,0
         align 16
 runtime_source:
@@ -64380,7 +64453,7 @@ runtime_source:
         db 32,32,32,32,32,32,32,32,105,102,32,40,33,105,41,10,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,34,46,34,59,10,32,32,32,32,102,111,114,32,40,59,32,115,91,105,93,32,61,61,32,39,47,39,59,32
         db 105,45,45,41,10,32,32,32,32,32,32,32,32,105,102,32,40,33,105,41,10,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,34,47,34,59,10,32,32,32,32,115,91,105,32,43,32,49,93,32,61,32,48,59,10,32
         db 32,32,32,114,101,116,117,114,110,32,115,59,10,125,10,0
-ktcc_L_str_1902:
+ktcc_L_str_1903:
         db 95,95,107,54,52,95,115,116,97,114,116,0
         align 16
 crtmain_source:
@@ -64407,25 +64480,24 @@ crtmain_source:
         db 10,32,32,32,32,114,101,116,117,114,110,32,115,116,97,116,117,115,59,10,125,10,0
         align 16
 link_runtime.date_symbols:
-        dq ktcc_L_str_1903
         dq ktcc_L_str_1904
         dq ktcc_L_str_1905
         dq ktcc_L_str_1906
         dq ktcc_L_str_1907
+        dq ktcc_L_str_1908
         dq 0
-ktcc_L_str_1903:
-        db 115,116,114,102,116,105,109,101,0
 ktcc_L_str_1904:
-        db 97,115,99,116,105,109,101,0
+        db 115,116,114,102,116,105,109,101,0
 ktcc_L_str_1905:
-        db 97,115,99,116,105,109,101,95,114,0
+        db 97,115,99,116,105,109,101,0
 ktcc_L_str_1906:
-        db 99,116,105,109,101,0
+        db 97,115,99,116,105,109,101,95,114,0
 ktcc_L_str_1907:
+        db 99,116,105,109,101,0
+ktcc_L_str_1908:
         db 99,116,105,109,101,95,114,0
         align 16
 link_runtime.dir_symbols:
-        dq ktcc_L_str_1908
         dq ktcc_L_str_1909
         dq ktcc_L_str_1910
         dq ktcc_L_str_1911
@@ -64438,47 +64510,48 @@ link_runtime.dir_symbols:
         dq ktcc_L_str_1918
         dq ktcc_L_str_1919
         dq ktcc_L_str_1920
+        dq ktcc_L_str_1921
         dq 0
-ktcc_L_str_1908:
-        db 103,101,116,99,119,100,0
 ktcc_L_str_1909:
-        db 115,101,116,99,119,100,0
+        db 103,101,116,99,119,100,0
 ktcc_L_str_1910:
-        db 99,104,100,105,114,0
+        db 115,101,116,99,119,100,0
 ktcc_L_str_1911:
-        db 109,107,100,105,114,0
+        db 99,104,100,105,114,0
 ktcc_L_str_1912:
-        db 114,109,100,105,114,0
+        db 109,107,100,105,114,0
 ktcc_L_str_1913:
-        db 111,112,101,110,100,105,114,0
+        db 114,109,100,105,114,0
 ktcc_L_str_1914:
-        db 114,101,97,100,100,105,114,0
+        db 111,112,101,110,100,105,114,0
 ktcc_L_str_1915:
-        db 99,108,111,115,101,100,105,114,0
+        db 114,101,97,100,100,105,114,0
 ktcc_L_str_1916:
-        db 116,101,108,108,100,105,114,0
+        db 99,108,111,115,101,100,105,114,0
 ktcc_L_str_1917:
-        db 115,101,101,107,100,105,114,0
+        db 116,101,108,108,100,105,114,0
 ktcc_L_str_1918:
-        db 114,101,119,105,110,100,100,105,114,0
+        db 115,101,101,107,100,105,114,0
 ktcc_L_str_1919:
-        db 115,116,114,101,114,114,111,114,0
+        db 114,101,119,105,110,100,100,105,114,0
 ktcc_L_str_1920:
+        db 115,116,114,101,114,114,111,114,0
+ktcc_L_str_1921:
         db 112,101,114,114,111,114,0
         align 16
 link_runtime.loader_symbols:
-        dq ktcc_L_str_1921
         dq ktcc_L_str_1922
         dq ktcc_L_str_1923
         dq ktcc_L_str_1924
+        dq ktcc_L_str_1925
         dq 0
-ktcc_L_str_1921:
-        db 100,108,111,112,101,110,0
 ktcc_L_str_1922:
-        db 100,108,99,108,111,115,101,0
+        db 100,108,111,112,101,110,0
 ktcc_L_str_1923:
-        db 100,108,115,121,109,0
+        db 100,108,99,108,111,115,101,0
 ktcc_L_str_1924:
+        db 100,108,115,121,109,0
+ktcc_L_str_1925:
         db 100,108,101,114,114,111,114,0
         align 16
 loader_source:
@@ -64880,10 +64953,10 @@ timefmt_source:
         db 32,123,32,114,101,116,117,114,110,32,99,116,105,109,101,95,114,40,115,116,97,109,112,44,100,97,116,101,95,115,116,114,105,110,103,41,59,32,125,10,0
         align 16
 pipe_symbols:
-        dq ktcc_L_str_1933
         dq ktcc_L_str_1934
         dq ktcc_L_str_1935
         dq ktcc_L_str_1936
+        dq ktcc_L_str_1937
         dq 0
         align 16
 pipe_source:
@@ -64909,7 +64982,6 @@ pipe_source:
         db 101,97,100,101,114,60,48,63,45,49,58,48,59,10,125,10,0
         align 16
 shell_symbols:
-        dq ktcc_L_str_1937
         dq ktcc_L_str_1938
         dq ktcc_L_str_1939
         dq ktcc_L_str_1940
@@ -64919,6 +64991,7 @@ shell_symbols:
         dq ktcc_L_str_1944
         dq ktcc_L_str_1945
         dq ktcc_L_str_1946
+        dq ktcc_L_str_1947
         dq 0
         align 16
 shell_source:
@@ -64944,13 +65017,13 @@ shell_source:
         db 101,120,105,116,46,32,42,47,10,118,111,105,100,32,115,104,101,108,108,95,101,120,105,116,40,118,111,105,100,41,32,123,32,102,102,108,117,115,104,40,115,116,100,111,117,116,41,59,32,125,10,0
         align 16
 network_symbols:
-        dq ktcc_L_str_673
-        dq ktcc_L_str_672
         dq ktcc_L_str_674
-        dq ktcc_L_str_678
-        dq ktcc_L_str_680
-        dq ktcc_L_str_682
-        dq ktcc_L_str_676
+        dq ktcc_L_str_673
+        dq ktcc_L_str_675
+        dq ktcc_L_str_679
+        dq ktcc_L_str_681
+        dq ktcc_L_str_683
+        dq ktcc_L_str_677
         dq 0
         align 16
 network_source:
@@ -64991,9 +65064,8 @@ network_source:
         db 110,102,111,34,41,59,10,32,32,32,32,105,102,32,40,99,97,108,108,41,32,99,97,108,108,40,108,105,115,116,41,59,10,125,10,0
         align 16
 socket_symbols:
-        dq ktcc_L_str_1947
-        dq ktcc_L_str_458
         dq ktcc_L_str_1948
+        dq ktcc_L_str_459
         dq ktcc_L_str_1949
         dq ktcc_L_str_1950
         dq ktcc_L_str_1951
@@ -65004,6 +65076,7 @@ socket_symbols:
         dq ktcc_L_str_1956
         dq ktcc_L_str_1957
         dq ktcc_L_str_1958
+        dq ktcc_L_str_1959
         dq 0
         align 16
 socket_source:
@@ -65224,7 +65297,6 @@ socket_source:
         db 100,97,116,97,44,110,44,102,108,97,103,115,44,48,41,59,10,125,10,0
         align 16
 sdl_symbols:
-        dq ktcc_L_str_1959
         dq ktcc_L_str_1960
         dq ktcc_L_str_1961
         dq ktcc_L_str_1962
@@ -65269,6 +65341,7 @@ sdl_symbols:
         dq ktcc_L_str_2001
         dq ktcc_L_str_2002
         dq ktcc_L_str_2003
+        dq ktcc_L_str_2004
         dq 0
         align 16
 sdl_source:
@@ -65856,29 +65929,28 @@ sdl_source:
         db 109,111,114,121,34,41,59,10,32,32,32,32,114,101,116,117,114,110,32,118,97,108,117,101,59,10,125,10,0
         align 16
 math_symbols:
-        dq ktcc_L_str_2004
         dq ktcc_L_str_2005
-        dq ktcc_L_str_1671
         dq ktcc_L_str_2006
+        dq ktcc_L_str_1672
         dq ktcc_L_str_2007
-        dq ktcc_L_str_1666
         dq ktcc_L_str_2008
-        dq ktcc_L_str_1664
+        dq ktcc_L_str_1667
         dq ktcc_L_str_2009
+        dq ktcc_L_str_1665
         dq ktcc_L_str_2010
         dq ktcc_L_str_2011
         dq ktcc_L_str_2012
         dq ktcc_L_str_2013
-        dq ktcc_L_str_1670
         dq ktcc_L_str_2014
+        dq ktcc_L_str_1671
         dq ktcc_L_str_2015
         dq ktcc_L_str_2016
         dq ktcc_L_str_2017
-        dq ktcc_L_str_1675
-        dq ktcc_L_str_1665
         dq ktcc_L_str_2018
-        dq ktcc_L_str_1667
+        dq ktcc_L_str_1676
+        dq ktcc_L_str_1666
         dq ktcc_L_str_2019
+        dq ktcc_L_str_1668
         dq ktcc_L_str_2020
         dq ktcc_L_str_2021
         dq ktcc_L_str_2022
@@ -65887,6 +65959,7 @@ math_symbols:
         dq ktcc_L_str_2025
         dq ktcc_L_str_2026
         dq ktcc_L_str_2027
+        dq ktcc_L_str_2028
         dq 0
         align 16
 math_source:
@@ -66068,7 +66141,6 @@ math_source:
         db 59,10,125,10,10,0
         align 16
 gui_symbols:
-        dq ktcc_L_str_2028
         dq ktcc_L_str_2029
         dq ktcc_L_str_2030
         dq ktcc_L_str_2031
@@ -66083,7 +66155,7 @@ gui_symbols:
         dq ktcc_L_str_2040
         dq ktcc_L_str_2041
         dq ktcc_L_str_2042
-        dq ktcc_L_str_2042
+        dq ktcc_L_str_2043
         dq ktcc_L_str_2043
         dq ktcc_L_str_2044
         dq ktcc_L_str_2045
@@ -66114,6 +66186,7 @@ gui_symbols:
         dq ktcc_L_str_2070
         dq ktcc_L_str_2071
         dq ktcc_L_str_2072
+        dq ktcc_L_str_2073
         dq 0
         align 16
 gui_source:
@@ -66494,12 +66567,12 @@ gui_source:
         db 114,40,102,105,114,115,116,44,32,95,107,115,121,115,95,115,99,114,101,101,110,95,115,105,122,101,40,41,41,59,10,125,10,0
         align 16
 conversion_symbols:
-        dq ktcc_L_str_2073
         dq ktcc_L_str_2074
         dq ktcc_L_str_2075
         dq ktcc_L_str_2076
         dq ktcc_L_str_2077
         dq ktcc_L_str_2078
+        dq ktcc_L_str_2079
         dq 0
         align 16
 conversion_source:
@@ -66563,385 +66636,385 @@ conversion_source:
         db 83,76,68,32,45,32,54,52,59,10,10,32,32,32,32,108,32,61,32,100,108,49,46,108,46,108,111,119,101,114,59,10,10,32,32,32,32,105,102,32,40,101,120,112,32,62,32,48,41,10,9,114,101,116,117,114,110,32,40,117,110,115,105,103
         db 110,101,100,32,108,111,110,103,32,108,111,110,103,41,45,49,59,10,32,32,32,32,101,108,115,101,32,105,102,32,40,101,120,112,32,62,61,32,45,54,51,41,32,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,108,32,62,62,32
         db 45,101,120,112,59,10,32,32,32,32,101,108,115,101,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,10,0
-ktcc_L_str_1925:
-        db 97,108,108,111,99,97,0
 ktcc_L_str_1926:
-        db 47,76,73,66,47,76,73,66,84,67,67,49,46,65,0
+        db 97,108,108,111,99,97,0
 ktcc_L_str_1927:
-        db 115,101,116,106,109,112,0
+        db 47,76,73,66,47,76,73,66,84,67,67,49,46,65,0
 ktcc_L_str_1928:
-        db 108,111,110,103,106,109,112,0
+        db 115,101,116,106,109,112,0
 ktcc_L_str_1929:
-        db 47,76,73,66,47,83,69,84,74,77,80,46,79,0
+        db 108,111,110,103,106,109,112,0
 ktcc_L_str_1930:
-        db 95,95,107,54,52,95,99,114,116,48,0
+        db 47,76,73,66,47,83,69,84,74,77,80,46,79,0
 ktcc_L_str_1931:
-        db 95,115,116,97,114,116,0
+        db 95,95,107,54,52,95,99,114,116,48,0
 ktcc_L_str_1932:
-        db 95,95,107,54,52,95,116,105,110,121,95,105,110,105,116,0
+        db 95,115,116,97,114,116,0
 ktcc_L_str_1933:
-        db 95,107,115,121,115,95,112,111,115,105,120,95,114,101,97,100,0
+        db 95,95,107,54,52,95,116,105,110,121,95,105,110,105,116,0
 ktcc_L_str_1934:
-        db 95,107,115,121,115,95,112,111,115,105,120,95,119,114,105,116,101,0
+        db 95,107,115,121,115,95,112,111,115,105,120,95,114,101,97,100,0
 ktcc_L_str_1935:
-        db 95,107,115,121,115,95,112,111,115,105,120,95,112,105,112,101,50,0
+        db 95,107,115,121,115,95,112,111,115,105,120,95,119,114,105,116,101,0
 ktcc_L_str_1936:
-        db 95,107,115,121,115,95,112,111,115,105,120,95,99,108,111,115,101,0
+        db 95,107,115,121,115,95,112,111,115,105,120,95,112,105,112,101,50,0
 ktcc_L_str_1937:
-        db 115,104,101,108,108,95,103,101,116,95,112,105,100,0
+        db 95,107,115,121,115,95,112,111,115,105,120,95,99,108,111,115,101,0
 ktcc_L_str_1938:
-        db 115,104,101,108,108,95,112,105,110,103,0
+        db 115,104,101,108,108,95,103,101,116,95,112,105,100,0
 ktcc_L_str_1939:
-        db 115,104,101,108,108,95,99,108,115,0
+        db 115,104,101,108,108,95,112,105,110,103,0
 ktcc_L_str_1940:
-        db 115,104,101,108,108,95,112,117,116,99,0
+        db 115,104,101,108,108,95,99,108,115,0
 ktcc_L_str_1941:
-        db 115,104,101,108,108,95,119,114,105,116,101,95,115,116,114,105,110,103,0
+        db 115,104,101,108,108,95,112,117,116,99,0
 ktcc_L_str_1942:
-        db 115,104,101,108,108,95,112,117,116,115,0
+        db 115,104,101,108,108,95,119,114,105,116,101,95,115,116,114,105,110,103,0
 ktcc_L_str_1943:
-        db 115,104,101,108,108,95,112,114,105,110,116,102,0
+        db 115,104,101,108,108,95,112,117,116,115,0
 ktcc_L_str_1944:
-        db 115,104,101,108,108,95,103,101,116,99,0
+        db 115,104,101,108,108,95,112,114,105,110,116,102,0
 ktcc_L_str_1945:
-        db 115,104,101,108,108,95,103,101,116,115,0
+        db 115,104,101,108,108,95,103,101,116,99,0
 ktcc_L_str_1946:
-        db 115,104,101,108,108,95,101,120,105,116,0
+        db 115,104,101,108,108,95,103,101,116,115,0
 ktcc_L_str_1947:
-        db 115,111,99,107,101,116,0
+        db 115,104,101,108,108,95,101,120,105,116,0
 ktcc_L_str_1948:
-        db 98,105,110,100,0
+        db 115,111,99,107,101,116,0
 ktcc_L_str_1949:
-        db 108,105,115,116,101,110,0
+        db 98,105,110,100,0
 ktcc_L_str_1950:
-        db 99,111,110,110,101,99,116,0
+        db 108,105,115,116,101,110,0
 ktcc_L_str_1951:
-        db 97,99,99,101,112,116,0
+        db 99,111,110,110,101,99,116,0
 ktcc_L_str_1952:
-        db 115,101,110,100,0
+        db 97,99,99,101,112,116,0
 ktcc_L_str_1953:
-        db 114,101,99,118,0
+        db 115,101,110,100,0
 ktcc_L_str_1954:
-        db 115,101,116,115,111,99,107,111,112,116,0
+        db 114,101,99,118,0
 ktcc_L_str_1955:
-        db 103,101,116,115,111,99,107,111,112,116,0
+        db 115,101,116,115,111,99,107,111,112,116,0
 ktcc_L_str_1956:
-        db 115,111,99,107,101,116,112,97,105,114,0
+        db 103,101,116,115,111,99,107,111,112,116,0
 ktcc_L_str_1957:
-        db 103,101,116,115,111,99,107,110,97,109,101,0
+        db 115,111,99,107,101,116,112,97,105,114,0
 ktcc_L_str_1958:
-        db 103,101,116,112,101,101,114,110,97,109,101,0
+        db 103,101,116,115,111,99,107,110,97,109,101,0
 ktcc_L_str_1959:
-        db 83,68,76,95,73,110,105,116,0
+        db 103,101,116,112,101,101,114,110,97,109,101,0
 ktcc_L_str_1960:
-        db 83,68,76,95,81,117,105,116,0
+        db 83,68,76,95,73,110,105,116,0
 ktcc_L_str_1961:
-        db 83,68,76,95,71,101,116,69,114,114,111,114,0
+        db 83,68,76,95,81,117,105,116,0
 ktcc_L_str_1962:
-        db 83,68,76,95,87,77,95,83,101,116,67,97,112,116,105,111,110,0
+        db 83,68,76,95,71,101,116,69,114,114,111,114,0
 ktcc_L_str_1963:
-        db 83,68,76,95,83,101,116,86,105,100,101,111,77,111,100,101,0
+        db 83,68,76,95,87,77,95,83,101,116,67,97,112,116,105,111,110,0
 ktcc_L_str_1964:
-        db 83,68,76,95,71,101,116,86,105,100,101,111,83,117,114,102,97,99,101,0
+        db 83,68,76,95,83,101,116,86,105,100,101,111,77,111,100,101,0
 ktcc_L_str_1965:
-        db 83,68,76,95,67,114,101,97,116,101,82,71,66,83,117,114,102,97,99,101,0
+        db 83,68,76,95,71,101,116,86,105,100,101,111,83,117,114,102,97,99,101,0
 ktcc_L_str_1966:
-        db 83,68,76,95,67,114,101,97,116,101,82,71,66,83,117,114,102,97,99,101,70,114,111,109,0
+        db 83,68,76,95,67,114,101,97,116,101,82,71,66,83,117,114,102,97,99,101,0
 ktcc_L_str_1967:
-        db 83,68,76,95,70,114,101,101,83,117,114,102,97,99,101,0
+        db 83,68,76,95,67,114,101,97,116,101,82,71,66,83,117,114,102,97,99,101,70,114,111,109,0
 ktcc_L_str_1968:
-        db 83,68,76,95,83,101,116,67,108,105,112,82,101,99,116,0
+        db 83,68,76,95,70,114,101,101,83,117,114,102,97,99,101,0
 ktcc_L_str_1969:
-        db 83,68,76,95,71,101,116,67,108,105,112,82,101,99,116,0
+        db 83,68,76,95,83,101,116,67,108,105,112,82,101,99,116,0
 ktcc_L_str_1970:
-        db 83,68,76,95,83,101,116,67,111,108,111,114,75,101,121,0
+        db 83,68,76,95,71,101,116,67,108,105,112,82,101,99,116,0
 ktcc_L_str_1971:
-        db 83,68,76,95,83,101,116,65,108,112,104,97,0
+        db 83,68,76,95,83,101,116,67,111,108,111,114,75,101,121,0
 ktcc_L_str_1972:
-        db 83,68,76,95,66,108,105,116,83,117,114,102,97,99,101,0
+        db 83,68,76,95,83,101,116,65,108,112,104,97,0
 ktcc_L_str_1973:
-        db 83,68,76,95,77,97,112,82,71,66,0
+        db 83,68,76,95,66,108,105,116,83,117,114,102,97,99,101,0
 ktcc_L_str_1974:
-        db 83,68,76,95,77,97,112,82,71,66,65,0
+        db 83,68,76,95,77,97,112,82,71,66,0
 ktcc_L_str_1975:
-        db 83,68,76,95,71,101,116,82,71,66,0
+        db 83,68,76,95,77,97,112,82,71,66,65,0
 ktcc_L_str_1976:
-        db 83,68,76,95,71,101,116,82,71,66,65,0
+        db 83,68,76,95,71,101,116,82,71,66,0
 ktcc_L_str_1977:
-        db 83,68,76,95,83,101,116,80,97,108,101,116,116,101,0
+        db 83,68,76,95,71,101,116,82,71,66,65,0
 ktcc_L_str_1978:
-        db 83,68,76,95,83,101,116,67,111,108,111,114,115,0
+        db 83,68,76,95,83,101,116,80,97,108,101,116,116,101,0
 ktcc_L_str_1979:
-        db 83,68,76,95,76,111,99,107,83,117,114,102,97,99,101,0
+        db 83,68,76,95,83,101,116,67,111,108,111,114,115,0
 ktcc_L_str_1980:
-        db 83,68,76,95,85,110,108,111,99,107,83,117,114,102,97,99,101,0
+        db 83,68,76,95,76,111,99,107,83,117,114,102,97,99,101,0
 ktcc_L_str_1981:
-        db 83,68,76,95,70,105,108,108,82,101,99,116,0
+        db 83,68,76,95,85,110,108,111,99,107,83,117,114,102,97,99,101,0
 ktcc_L_str_1982:
-        db 83,68,76,95,70,108,105,112,0
+        db 83,68,76,95,70,105,108,108,82,101,99,116,0
 ktcc_L_str_1983:
-        db 83,68,76,95,85,112,100,97,116,101,82,101,99,116,0
+        db 83,68,76,95,70,108,105,112,0
 ktcc_L_str_1984:
-        db 83,68,76,95,85,112,100,97,116,101,82,101,99,116,115,0
+        db 83,68,76,95,85,112,100,97,116,101,82,101,99,116,0
 ktcc_L_str_1985:
-        db 83,68,76,95,80,111,108,108,69,118,101,110,116,0
+        db 83,68,76,95,85,112,100,97,116,101,82,101,99,116,115,0
 ktcc_L_str_1986:
-        db 83,68,76,95,87,97,105,116,69,118,101,110,116,0
+        db 83,68,76,95,80,111,108,108,69,118,101,110,116,0
 ktcc_L_str_1987:
-        db 83,68,76,95,71,101,116,75,101,121,83,116,97,116,101,0
+        db 83,68,76,95,87,97,105,116,69,118,101,110,116,0
 ktcc_L_str_1988:
-        db 83,68,76,95,71,101,116,77,111,100,83,116,97,116,101,0
+        db 83,68,76,95,71,101,116,75,101,121,83,116,97,116,101,0
 ktcc_L_str_1989:
-        db 83,68,76,95,71,101,116,77,111,117,115,101,83,116,97,116,101,0
+        db 83,68,76,95,71,101,116,77,111,100,83,116,97,116,101,0
 ktcc_L_str_1990:
-        db 83,68,76,95,71,101,116,84,105,99,107,115,0
+        db 83,68,76,95,71,101,116,77,111,117,115,101,83,116,97,116,101,0
 ktcc_L_str_1991:
-        db 83,68,76,95,68,101,108,97,121,0
+        db 83,68,76,95,71,101,116,84,105,99,107,115,0
 ktcc_L_str_1992:
-        db 83,68,76,95,65,117,100,105,111,73,110,105,116,0
+        db 83,68,76,95,68,101,108,97,121,0
 ktcc_L_str_1993:
-        db 83,68,76,95,65,117,100,105,111,81,117,105,116,0
+        db 83,68,76,95,65,117,100,105,111,73,110,105,116,0
 ktcc_L_str_1994:
-        db 83,68,76,95,65,117,100,105,111,68,114,105,118,101,114,78,97,109,101,0
+        db 83,68,76,95,65,117,100,105,111,81,117,105,116,0
 ktcc_L_str_1995:
-        db 83,68,76,95,79,112,101,110,65,117,100,105,111,0
+        db 83,68,76,95,65,117,100,105,111,68,114,105,118,101,114,78,97,109,101,0
 ktcc_L_str_1996:
-        db 83,68,76,95,67,108,111,115,101,65,117,100,105,111,0
+        db 83,68,76,95,79,112,101,110,65,117,100,105,111,0
 ktcc_L_str_1997:
-        db 83,68,76,95,80,97,117,115,101,65,117,100,105,111,0
+        db 83,68,76,95,67,108,111,115,101,65,117,100,105,111,0
 ktcc_L_str_1998:
-        db 83,68,76,95,76,111,99,107,65,117,100,105,111,0
+        db 83,68,76,95,80,97,117,115,101,65,117,100,105,111,0
 ktcc_L_str_1999:
-        db 83,68,76,95,85,110,108,111,99,107,65,117,100,105,111,0
+        db 83,68,76,95,76,111,99,107,65,117,100,105,111,0
 ktcc_L_str_2000:
-        db 83,68,76,95,71,101,116,65,117,100,105,111,83,116,97,116,117,115,0
+        db 83,68,76,95,85,110,108,111,99,107,65,117,100,105,111,0
 ktcc_L_str_2001:
-        db 83,68,76,95,77,105,120,65,117,100,105,111,0
+        db 83,68,76,95,71,101,116,65,117,100,105,111,83,116,97,116,117,115,0
 ktcc_L_str_2002:
-        db 83,68,76,95,76,111,97,100,87,65,86,0
+        db 83,68,76,95,77,105,120,65,117,100,105,111,0
 ktcc_L_str_2003:
-        db 83,68,76,95,70,114,101,101,87,65,86,0
+        db 83,68,76,95,76,111,97,100,87,65,86,0
 ktcc_L_str_2004:
-        db 97,99,111,115,0
+        db 83,68,76,95,70,114,101,101,87,65,86,0
 ktcc_L_str_2005:
-        db 97,115,105,110,0
+        db 97,99,111,115,0
 ktcc_L_str_2006:
-        db 97,116,97,110,50,0
+        db 97,115,105,110,0
 ktcc_L_str_2007:
-        db 99,101,105,108,0
+        db 97,116,97,110,50,0
 ktcc_L_str_2008:
-        db 99,111,115,104,0
+        db 99,101,105,108,0
 ktcc_L_str_2009:
-        db 102,97,98,115,0
+        db 99,111,115,104,0
 ktcc_L_str_2010:
-        db 102,108,111,111,114,0
+        db 102,97,98,115,0
 ktcc_L_str_2011:
-        db 102,109,111,100,0
+        db 102,108,111,111,114,0
 ktcc_L_str_2012:
-        db 102,114,101,120,112,0
+        db 102,109,111,100,0
 ktcc_L_str_2013:
-        db 108,100,101,120,112,0
+        db 102,114,101,120,112,0
 ktcc_L_str_2014:
-        db 108,111,103,50,0
+        db 108,100,101,120,112,0
 ktcc_L_str_2015:
-        db 108,111,103,49,48,0
+        db 108,111,103,50,0
 ktcc_L_str_2016:
-        db 109,111,100,102,0
+        db 108,111,103,49,48,0
 ktcc_L_str_2017:
-        db 112,111,119,0
+        db 109,111,100,102,0
 ktcc_L_str_2018:
-        db 115,105,110,104,0
+        db 112,111,119,0
 ktcc_L_str_2019:
-        db 116,97,110,0
+        db 115,105,110,104,0
 ktcc_L_str_2020:
-        db 116,97,110,104,0
+        db 116,97,110,0
 ktcc_L_str_2021:
-        db 97,99,111,115,104,0
+        db 116,97,110,104,0
 ktcc_L_str_2022:
-        db 97,115,105,110,104,0
+        db 97,99,111,115,104,0
 ktcc_L_str_2023:
-        db 97,116,97,110,104,0
+        db 97,115,105,110,104,0
 ktcc_L_str_2024:
-        db 104,121,112,111,116,0
+        db 97,116,97,110,104,0
 ktcc_L_str_2025:
-        db 109,111,100,102,108,0
+        db 104,121,112,111,116,0
 ktcc_L_str_2026:
-        db 112,111,119,49,48,0
+        db 109,111,100,102,108,0
 ktcc_L_str_2027:
-        db 112,111,119,50,0
+        db 112,111,119,49,48,0
 ktcc_L_str_2028:
-        db 95,107,115,121,115,95,99,114,101,97,116,101,95,116,104,114,101,97,100,0
+        db 112,111,119,50,0
 ktcc_L_str_2029:
-        db 95,107,115,121,115,95,103,101,116,95,116,105,100,0
+        db 95,107,115,121,115,95,99,114,101,97,116,101,95,116,104,114,101,97,100,0
 ktcc_L_str_2030:
-        db 95,107,115,121,115,95,103,101,116,95,116,104,114,101,97,100,95,115,108,111,116,0
+        db 95,107,115,121,115,95,103,101,116,95,116,105,100,0
 ktcc_L_str_2031:
-        db 95,107,115,121,115,95,116,104,114,101,97,100,95,121,105,101,108,100,0
+        db 95,107,115,121,115,95,103,101,116,95,116,104,114,101,97,100,95,115,108,111,116,0
 ktcc_L_str_2032:
-        db 95,107,115,121,115,95,101,120,105,116,0
+        db 95,107,115,121,115,95,116,104,114,101,97,100,95,121,105,101,108,100,0
 ktcc_L_str_2033:
-        db 95,107,115,121,115,95,100,101,98,117,103,95,112,117,116,115,0
+        db 95,107,115,121,115,95,101,120,105,116,0
 ktcc_L_str_2034:
-        db 95,107,115,121,115,95,116,104,114,101,97,100,95,105,110,102,111,0
+        db 95,107,115,121,115,95,100,101,98,117,103,95,112,117,116,115,0
 ktcc_L_str_2035:
-        db 95,107,115,121,115,95,99,101,110,116,101,114,95,109,111,117,115,101,0
+        db 95,107,115,121,115,95,116,104,114,101,97,100,95,105,110,102,111,0
 ktcc_L_str_2036:
-        db 95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,0
+        db 95,107,115,121,115,95,99,101,110,116,101,114,95,109,111,117,115,101,0
 ktcc_L_str_2037:
-        db 95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,95,98,103,0
+        db 95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,0
 ktcc_L_str_2038:
-        db 95,107,115,121,115,95,115,116,97,114,116,95,100,114,97,119,0
+        db 95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,95,98,103,0
 ktcc_L_str_2039:
-        db 95,107,115,121,115,95,101,110,100,95,100,114,97,119,0
+        db 95,107,115,121,115,95,115,116,97,114,116,95,100,114,97,119,0
 ktcc_L_str_2040:
-        db 95,107,115,121,115,95,99,114,101,97,116,101,95,119,105,110,100,111,119,0
+        db 95,107,115,121,115,95,101,110,100,95,100,114,97,119,0
 ktcc_L_str_2041:
-        db 95,107,115,121,115,95,99,104,97,110,103,101,95,119,105,110,100,111,119,0
+        db 95,107,115,121,115,95,99,114,101,97,116,101,95,119,105,110,100,111,119,0
 ktcc_L_str_2042:
-        db 95,107,115,121,115,95,115,101,116,95,119,105,110,100,111,119,95,116,105,116,108,101,0
+        db 95,107,115,121,115,95,99,104,97,110,103,101,95,119,105,110,100,111,119,0
 ktcc_L_str_2043:
-        db 95,107,115,121,115,95,103,101,116,95,115,121,115,116,101,109,95,99,111,108,111,114,115,0
+        db 95,107,115,121,115,95,115,101,116,95,119,105,110,100,111,119,95,116,105,116,108,101,0
 ktcc_L_str_2044:
-        db 95,107,115,121,115,95,103,101,116,95,115,107,105,110,95,104,101,105,103,104,116,0
+        db 95,107,115,121,115,95,103,101,116,95,115,121,115,116,101,109,95,99,111,108,111,114,115,0
 ktcc_L_str_2045:
-        db 95,107,115,121,115,95,115,99,114,101,101,110,95,115,105,122,101,0
+        db 95,107,115,121,115,95,103,101,116,95,115,107,105,110,95,104,101,105,103,104,116,0
 ktcc_L_str_2046:
-        db 95,107,115,121,115,95,100,114,97,119,95,112,105,120,101,108,0
+        db 95,107,115,121,115,95,115,99,114,101,101,110,95,115,105,122,101,0
 ktcc_L_str_2047:
-        db 95,107,115,121,115,95,100,114,97,119,95,98,97,114,0
+        db 95,107,115,121,115,95,100,114,97,119,95,112,105,120,101,108,0
 ktcc_L_str_2048:
-        db 95,107,115,121,115,95,100,114,97,119,95,108,105,110,101,0
+        db 95,107,115,121,115,95,100,114,97,119,95,98,97,114,0
 ktcc_L_str_2049:
-        db 95,107,115,121,115,95,100,114,97,119,95,116,101,120,116,0
+        db 95,107,115,121,115,95,100,114,97,119,95,108,105,110,101,0
 ktcc_L_str_2050:
-        db 95,107,115,121,115,95,100,101,102,105,110,101,95,98,117,116,116,111,110,0
+        db 95,107,115,121,115,95,100,114,97,119,95,116,101,120,116,0
 ktcc_L_str_2051:
-        db 95,107,115,121,115,95,100,101,108,101,116,101,95,98,117,116,116,111,110,0
+        db 95,107,115,121,115,95,100,101,102,105,110,101,95,98,117,116,116,111,110,0
 ktcc_L_str_2052:
-        db 95,107,115,121,115,95,103,101,116,95,98,117,116,116,111,110,0
+        db 95,107,115,121,115,95,100,101,108,101,116,101,95,98,117,116,116,111,110,0
 ktcc_L_str_2053:
-        db 95,107,115,121,115,95,115,101,116,95,101,118,101,110,116,95,109,97,115,107,0
+        db 95,107,115,121,115,95,103,101,116,95,98,117,116,116,111,110,0
 ktcc_L_str_2054:
-        db 95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,95,116,105,109,101,111,117,116,0
+        db 95,107,115,121,115,95,115,101,116,95,101,118,101,110,116,95,109,97,115,107,0
 ktcc_L_str_2055:
-        db 95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,0
+        db 95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,95,116,105,109,101,111,117,116,0
 ktcc_L_str_2056:
-        db 95,107,115,121,115,95,99,104,101,99,107,95,101,118,101,110,116,0
+        db 95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,0
 ktcc_L_str_2057:
-        db 95,107,115,121,115,95,103,101,116,95,107,101,121,0
+        db 95,107,115,121,115,95,99,104,101,99,107,95,101,118,101,110,116,0
 ktcc_L_str_2058:
-        db 95,107,115,121,115,95,115,101,116,95,107,101,121,95,105,110,112,117,116,95,109,111,100,101,0
+        db 95,107,115,121,115,95,103,101,116,95,107,101,121,0
 ktcc_L_str_2059:
-        db 95,107,115,121,115,95,103,101,116,95,107,101,121,95,105,110,112,117,116,95,109,111,100,101,0
+        db 95,107,115,121,115,95,115,101,116,95,107,101,121,95,105,110,112,117,116,95,109,111,100,101,0
 ktcc_L_str_2060:
-        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,112,111,115,0
+        db 95,107,115,121,115,95,103,101,116,95,107,101,121,95,105,110,112,117,116,95,109,111,100,101,0
 ktcc_L_str_2061:
-        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,98,117,116,116,111,110,115,0
+        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,112,111,115,0
 ktcc_L_str_2062:
-        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,101,118,101,110,116,115,116,97,116,101,0
+        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,98,117,116,116,111,110,115,0
 ktcc_L_str_2063:
-        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,119,104,101,101,108,115,0
+        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,101,118,101,110,116,115,116,97,116,101,0
 ktcc_L_str_2064:
-        db 95,107,115,121,115,95,100,101,108,97,121,0
+        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,119,104,101,101,108,115,0
 ktcc_L_str_2065:
-        db 95,107,115,121,115,95,98,103,95,115,101,116,95,115,105,122,101,0
+        db 95,107,115,121,115,95,100,101,108,97,121,0
 ktcc_L_str_2066:
-        db 95,107,115,121,115,95,98,103,95,112,117,116,95,112,105,120,101,108,0
+        db 95,107,115,121,115,95,98,103,95,115,101,116,95,115,105,122,101,0
 ktcc_L_str_2067:
-        db 95,107,115,121,115,95,98,103,95,114,101,100,114,97,119,0
+        db 95,107,115,121,115,95,98,103,95,112,117,116,95,112,105,120,101,108,0
 ktcc_L_str_2068:
-        db 95,107,115,121,115,95,98,103,95,115,101,116,95,109,111,100,101,0
+        db 95,107,115,121,115,95,98,103,95,114,101,100,114,97,119,0
 ktcc_L_str_2069:
-        db 95,107,115,121,115,95,98,103,95,112,117,116,95,98,105,116,109,97,112,0
+        db 95,107,115,121,115,95,98,103,95,115,101,116,95,109,111,100,101,0
 ktcc_L_str_2070:
-        db 95,107,115,121,115,95,98,103,95,103,101,116,95,109,97,112,0
+        db 95,107,115,121,115,95,98,103,95,112,117,116,95,98,105,116,109,97,112,0
 ktcc_L_str_2071:
-        db 95,107,115,121,115,95,98,103,95,99,108,111,115,101,95,109,97,112,0
+        db 95,107,115,121,115,95,98,103,95,103,101,116,95,109,97,112,0
 ktcc_L_str_2072:
-        db 95,107,115,121,115,95,98,103,95,114,101,100,114,97,119,95,98,97,114,0
+        db 95,107,115,121,115,95,98,103,95,99,108,111,115,101,95,109,97,112,0
 ktcc_L_str_2073:
-        db 95,95,102,108,111,97,116,117,110,100,105,115,102,0
+        db 95,107,115,121,115,95,98,103,95,114,101,100,114,97,119,95,98,97,114,0
 ktcc_L_str_2074:
-        db 95,95,102,108,111,97,116,117,110,100,105,100,102,0
+        db 95,95,102,108,111,97,116,117,110,100,105,115,102,0
 ktcc_L_str_2075:
-        db 95,95,102,108,111,97,116,117,110,100,105,120,102,0
+        db 95,95,102,108,111,97,116,117,110,100,105,100,102,0
 ktcc_L_str_2076:
-        db 95,95,102,105,120,117,110,115,115,102,100,105,0
+        db 95,95,102,108,111,97,116,117,110,100,105,120,102,0
 ktcc_L_str_2077:
-        db 95,95,102,105,120,117,110,115,100,102,100,105,0
+        db 95,95,102,105,120,117,110,115,115,102,100,105,0
 ktcc_L_str_2078:
-        db 95,95,102,105,120,117,110,115,120,102,100,105,0
+        db 95,95,102,105,120,117,110,115,100,102,100,105,0
 ktcc_L_str_2079:
-        db 99,97,110,110,111,116,32,111,112,101,110,32,39,37,115,39,0
+        db 95,95,102,105,120,117,110,115,120,102,100,105,0
 ktcc_L_str_2080:
-        db 98,97,100,32,105,110,112,117,116,32,115,105,122,101,32,39,37,115,39,0
+        db 99,97,110,110,111,116,32,111,112,101,110,32,39,37,115,39,0
 ktcc_L_str_2081:
-        db 99,97,110,110,111,116,32,114,101,97,100,32,39,37,115,39,0
+        db 98,97,100,32,105,110,112,117,116,32,115,105,122,101,32,39,37,115,39,0
 ktcc_L_str_2082:
-        db 33,60,116,104,105,110,62,10,0
+        db 99,97,110,110,111,116,32,114,101,97,100,32,39,37,115,39,0
 ktcc_L_str_2083:
-        db 33,60,97,114,99,104,62,10,0
+        db 33,60,116,104,105,110,62,10,0
 ktcc_L_str_2084:
-        db 105,110,118,97,108,105,100,32,115,116,97,116,105,99,32,97,114,99,104,105,118,101,32,39,37,115,39,0
+        db 33,60,97,114,99,104,62,10,0
 ktcc_L_str_2085:
-        db 96,10,0
+        db 105,110,118,97,108,105,100,32,115,116,97,116,105,99,32,97,114,99,104,105,118,101,32,39,37,115,39,0
 ktcc_L_str_2086:
-        db 97,114,99,104,105,118,101,32,109,101,109,98,101,114,32,112,97,116,104,32,116,111,111,32,108,111,110,103,0
+        db 96,10,0
 ktcc_L_str_2087:
-        db 47,83,89,77,54,52,47,0
+        db 97,114,99,104,105,118,101,32,109,101,109,98,101,114,32,112,97,116,104,32,116,111,111,32,108,111,110,103,0
 ktcc_L_str_2088:
-        db 35,49,47,0
+        db 47,83,89,77,54,52,47,0
 ktcc_L_str_2089:
-        db 95,95,46,83,89,77,68,69,70,0
+        db 35,49,47,0
 ktcc_L_str_2090:
-        db 95,95,46,83,89,77,68,69,70,32,83,79,82,84,69,68,0
+        db 95,95,46,83,89,77,68,69,70,0
 ktcc_L_str_2091:
-        db 95,95,46,83,89,77,68,69,70,95,54,52,0
+        db 95,95,46,83,89,77,68,69,70,32,83,79,82,84,69,68,0
 ktcc_L_str_2092:
-        db 95,95,46,83,89,77,68,69,70,95,54,52,32,83,79,82,84,69,68,0
+        db 95,95,46,83,89,77,68,69,70,95,54,52,0
 ktcc_L_str_2093:
-        db 105,110,118,97,108,105,100,32,110,101,115,116,101,100,32,97,114,99,104,105,118,101,32,111,102,102,115,101,116,32,105,110,32,39,37,115,39,0
+        db 95,95,46,83,89,77,68,69,70,95,54,52,32,83,79,82,84,69,68,0
 ktcc_L_str_2094:
-        db 101,109,112,116,121,32,111,98,106,101,99,116,32,105,110,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,110,101,115,116,101,100,32,97,114,99,104,105,118,101,32,111,102,102,115,101,116,32,105,110,32,39,37,115,39,0
 ktcc_L_str_2095:
-        db 127,69,76,70,2,1,1,0
+        db 101,109,112,116,121,32,111,98,106,101,99,116,32,105,110,32,39,37,115,39,0
 ktcc_L_str_2096:
-        db 46,99,111,109,109,101,110,116,0
+        db 127,69,76,70,2,1,1,0
 ktcc_L_str_2097:
-        db 46,110,111,116,101,46,71,78,85,45,115,116,97,99,107,0
+        db 46,99,111,109,109,101,110,116,0
 ktcc_L_str_2098:
-        db 46,103,110,117,95,100,101,98,117,103,108,105,110,107,0
+        db 46,110,111,116,101,46,71,78,85,45,115,116,97,99,107,0
 ktcc_L_str_2099:
-        db 46,100,101,98,117,103,95,0
+        db 46,103,110,117,95,100,101,98,117,103,108,105,110,107,0
 ktcc_L_str_2100:
-        db 46,108,108,118,109,95,97,100,100,114,115,105,103,0
+        db 46,100,101,98,117,103,95,0
 ktcc_L_str_2101:
-        db 46,101,104,95,102,114,97,109,101,0
+        db 46,108,108,118,109,95,97,100,100,114,115,105,103,0
 ktcc_L_str_2102:
-        db 46,103,114,111,117,112,0
+        db 46,101,104,95,102,114,97,109,101,0
 ktcc_L_str_2103:
-        db 95,95,108,108,118,109,95,99,111,118,102,117,110,0
+        db 46,103,114,111,117,112,0
 ktcc_L_str_2104:
-        db 95,95,108,108,118,109,95,99,111,118,109,97,112,0
+        db 95,95,108,108,118,109,95,99,111,118,102,117,110,0
 ktcc_L_str_2105:
-        db 111,98,106,101,99,116,32,115,101,99,116,105,111,110,32,116,111,111,32,108,97,114,103,101,0
+        db 95,95,108,108,118,109,95,99,111,118,109,97,112,0
 ktcc_L_str_2106:
-        db 105,110,118,97,108,105,100,32,69,76,70,54,52,32,111,98,106,101,99,116,32,39,37,115,39,0
+        db 111,98,106,101,99,116,32,115,101,99,116,105,111,110,32,116,111,111,32,108,97,114,103,101,0
 ktcc_L_str_2107:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,120,56,54,45,54,52,32,114,101,108,111,99,97,116,105,111,110,32,37,117,0
+        db 105,110,118,97,108,105,100,32,69,76,70,54,52,32,111,98,106,101,99,116,32,39,37,115,39,0
 ktcc_L_str_2108:
-        db 88,68,80,75,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,120,56,54,45,54,52,32,114,101,108,111,99,97,116,105,111,110,32,37,117,0
 ktcc_L_str_2109:
-        db 67,45,45,0
+        db 88,68,80,75,0
 ktcc_L_str_2110:
-        db 84,67,67,0
+        db 67,45,45,0
 ktcc_L_str_2111:
-        db 37,115,58,32,37,115,32,40,37,117,32,98,121,116,101,115,41,13,10,0
+        db 84,67,67,0
 ktcc_L_str_2112:
-        db 116,111,111,32,109,97,110,121,32,45,114,117,110,32,97,114,103,117,109,101,110,116,115,0
+        db 37,115,58,32,37,115,32,40,37,117,32,98,121,116,101,115,41,13,10,0
 ktcc_L_str_2113:
-        db 45,114,117,110,32,97,114,103,117,109,101,110,116,115,32,116,111,111,32,108,111,110,103,0
+        db 116,111,111,32,109,97,110,121,32,45,114,117,110,32,97,114,103,117,109,101,110,116,115,0
 ktcc_L_str_2114:
+        db 45,114,117,110,32,97,114,103,117,109,101,110,116,115,32,116,111,111,32,108,111,110,103,0
+ktcc_L_str_2115:
         db 105,110,116,32,109,97,105,110,40,105,110,116,44,99,104,97,114,32,42,42,41,59,32,118,111,105,100,32,95,95,114,117,110,95,97,116,101,120,105,116,40,118,111,105,100,41,59,32,118,111,105,100,32,95,95,107,54,52,95,99,108,111,115,101
         db 95,115,116,114,101,97,109,115,40,118,111,105,100,41,59,101,120,116,101,114,110,32,105,110,116,32,95,95,97,114,103,99,59,32,101,120,116,101,114,110,32,99,104,97,114,32,95,95,112,97,116,104,91,93,44,95,95,97,114,103,118,91,93,59
         db 105,110,116,32,95,95,107,54,52,95,114,117,110,95,115,116,97,114,116,40,99,104,97,114,32,42,112,41,32,123,32,99,104,97,114,32,42,118,91,49,51,48,93,44,42,100,61,95,95,112,97,116,104,59,32,105,110,116,32,110,61,48,59,32
@@ -66951,215 +67024,215 @@ ktcc_L_str_2114:
         db 40,110,61,61,49,41,32,100,61,95,95,97,114,103,118,59,32,125,32,105,102,40,33,110,41,32,114,101,116,117,114,110,32,49,59,32,118,91,110,93,61,48,59,32,95,95,97,114,103,99,61,110,59,32,105,110,116,32,115,116,97,116,117,115
         db 61,109,97,105,110,40,110,44,118,41,59,32,95,95,114,117,110,95,97,116,101,120,105,116,40,41,59,32,95,95,107,54,52,95,99,108,111,115,101,95,115,116,114,101,97,109,115,40,41,59,32,114,101,116,117,114,110,32,115,116,97,116,117,115
         db 59,125,0
-ktcc_L_str_2115:
-        db 95,95,107,54,52,95,99,114,116,95,101,120,105,116,0
 ktcc_L_str_2116:
-        db 114,101,99,117,114,115,105,118,101,32,116,105,110,121,32,115,116,97,114,116,117,112,0
+        db 95,95,107,54,52,95,99,114,116,95,101,120,105,116,0
 ktcc_L_str_2117:
-        db 95,95,107,54,52,95,116,105,110,121,95,116,97,114,103,101,116,0
+        db 114,101,99,117,114,115,105,118,101,32,116,105,110,121,32,115,116,97,114,116,117,112,0
 ktcc_L_str_2118:
-        db 95,95,101,114,114,110,111,0
+        db 95,95,107,54,52,95,116,105,110,121,95,116,97,114,103,101,116,0
 ktcc_L_str_2119:
-        db 101,114,114,110,111,0
+        db 95,95,101,114,114,110,111,0
 ktcc_L_str_2120:
-        db 97,112,112,108,105,99,97,116,105,111,110,32,105,109,112,111,114,116,32,116,97,98,108,101,32,101,120,99,101,101,100,115,32,111,110,101,32,112,97,103,101,0
+        db 101,114,114,110,111,0
 ktcc_L_str_2121:
-        db 107,54,52,95,119,111,114,107,101,114,0
+        db 97,112,112,108,105,99,97,116,105,111,110,32,105,109,112,111,114,116,32,116,97,98,108,101,32,101,120,99,101,101,100,115,32,111,110,101,32,112,97,103,101,0
 ktcc_L_str_2122:
-        db 107,54,52,95,99,97,108,108,0
+        db 107,54,52,95,119,111,114,107,101,114,0
 ktcc_L_str_2123:
-        db 107,54,52,95,99,97,108,108,54,0
+        db 107,54,52,95,99,97,108,108,0
 ktcc_L_str_2124:
-        db 107,54,52,95,103,101,110,101,114,97,116,105,111,110,0
+        db 107,54,52,95,99,97,108,108,54,0
 ktcc_L_str_2125:
-        db 107,54,52,95,99,108,105,112,95,114,101,97,100,0
+        db 107,54,52,95,103,101,110,101,114,97,116,105,111,110,0
 ktcc_L_str_2126:
-        db 99,109,109,95,99,108,105,112,95,114,101,97,100,0
+        db 107,54,52,95,99,108,105,112,95,114,101,97,100,0
 ktcc_L_str_2127:
-        db 119,114,105,116,97,98,108,101,32,101,120,101,99,117,116,97,98,108,101,32,115,101,99,116,105,111,110,32,39,37,115,39,0
+        db 99,109,109,95,99,108,105,112,95,114,101,97,100,0
 ktcc_L_str_2128:
-        db 98,97,100,32,115,101,99,116,105,111,110,32,97,108,105,103,110,109,101,110,116,0
+        db 119,114,105,116,97,98,108,101,32,101,120,101,99,117,116,97,98,108,101,32,115,101,99,116,105,111,110,32,39,37,115,39,0
 ktcc_L_str_2129:
-        db 105,110,118,97,108,105,100,32,75,54,52,65,80,80,48,49,32,116,101,120,116,32,97,100,100,114,101,115,115,0
+        db 98,97,100,32,115,101,99,116,105,111,110,32,97,108,105,103,110,109,101,110,116,0
 ktcc_L_str_2130:
-        db 105,109,97,103,101,32,116,111,111,32,108,97,114,103,101,32,102,111,114,32,75,54,52,65,80,80,48,49,0
+        db 105,110,118,97,108,105,100,32,75,54,52,65,80,80,48,49,32,116,101,120,116,32,97,100,100,114,101,115,115,0
 ktcc_L_str_2131:
-        db 102,105,120,101,100,32,116,101,120,116,32,97,100,100,114,101,115,115,32,114,101,113,117,105,114,101,115,32,99,111,109,112,97,99,116,32,75,54,52,65,80,80,48,49,0
+        db 105,109,97,103,101,32,116,111,111,32,108,97,114,103,101,32,102,111,114,32,75,54,52,65,80,80,48,49,0
 ktcc_L_str_2132:
-        db 105,110,105,116,105,97,108,105,122,101,100,32,100,97,116,97,32,101,120,99,101,101,100,115,32,102,105,108,101,32,105,109,97,103,101,0
+        db 102,105,120,101,100,32,116,101,120,116,32,97,100,100,114,101,115,115,32,114,101,113,117,105,114,101,115,32,99,111,109,112,97,99,116,32,75,54,52,65,80,80,48,49,0
 ktcc_L_str_2133:
-        db 98,97,100,32,101,110,116,114,121,32,112,111,105,110,116,0
+        db 105,110,105,116,105,97,108,105,122,101,100,32,100,97,116,97,32,101,120,99,101,101,100,115,32,102,105,108,101,32,105,109,97,103,101,0
 ktcc_L_str_2134:
-        db 75,54,52,65,80,80,48,49,0
+        db 98,97,100,32,101,110,116,114,121,32,112,111,105,110,116,0
 ktcc_L_str_2135:
-        db 95,95,107,54,52,95,114,117,110,95,115,116,97,114,116,0
+        db 75,54,52,65,80,80,48,49,0
 ktcc_L_str_2136:
-        db 97,109,98,105,103,117,111,117,115,32,45,110,111,115,116,100,108,105,98,32,101,110,116,114,121,58,32,95,115,116,97,114,116,32,97,110,100,32,95,95,107,54,52,95,115,116,97,114,116,0
+        db 95,95,107,54,52,95,114,117,110,95,115,116,97,114,116,0
 ktcc_L_str_2137:
-        db 45,110,111,115,116,100,108,105,98,32,114,101,113,117,105,114,101,115,32,95,115,116,97,114,116,32,111,114,32,95,95,107,54,52,95,115,116,97,114,116,0
+        db 97,109,98,105,103,117,111,117,115,32,45,110,111,115,116,100,108,105,98,32,101,110,116,114,121,58,32,95,115,116,97,114,116,32,97,110,100,32,95,95,107,54,52,95,115,116,97,114,116,0
 ktcc_L_str_2138:
-        db 105,110,118,97,108,105,100,32,110,97,116,105,118,101,32,101,110,116,114,121,32,39,37,115,39,0
+        db 45,110,111,115,116,100,108,105,98,32,114,101,113,117,105,114,101,115,32,95,115,116,97,114,116,32,111,114,32,95,95,107,54,52,95,115,116,97,114,116,0
 ktcc_L_str_2139:
-        db 105,110,118,97,108,105,100,32,115,116,97,114,116,117,112,32,98,105,110,100,105,110,103,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,110,97,116,105,118,101,32,101,110,116,114,121,32,39,37,115,39,0
 ktcc_L_str_2140:
-        db 117,110,107,110,111,119,110,32,105,109,112,111,114,116,101,100,32,115,121,109,98,111,108,32,115,105,122,101,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,115,116,97,114,116,117,112,32,98,105,110,100,105,110,103,32,39,37,115,39,0
 ktcc_L_str_2141:
-        db 105,110,118,97,108,105,100,32,105,109,112,111,114,116,101,100,32,112,111,105,110,116,101,114,32,105,110,105,116,105,97,108,105,122,101,114,32,39,37,115,39,0
+        db 117,110,107,110,111,119,110,32,105,109,112,111,114,116,101,100,32,115,121,109,98,111,108,32,115,105,122,101,32,39,37,115,39,0
 ktcc_L_str_2142:
-        db 116,111,111,32,109,97,110,121,32,105,109,112,111,114,116,32,112,97,116,99,104,101,115,0
+        db 105,110,118,97,108,105,100,32,105,109,112,111,114,116,101,100,32,112,111,105,110,116,101,114,32,105,110,105,116,105,97,108,105,122,101,114,32,39,37,115,39,0
 ktcc_L_str_2143:
-        db 105,109,112,111,114,116,101,100,32,100,97,116,97,32,39,37,115,39,32,114,101,113,117,105,114,101,115,32,71,79,84,80,67,82,69,76,0
+        db 116,111,111,32,109,97,110,121,32,105,109,112,111,114,116,32,112,97,116,99,104,101,115,0
 ktcc_L_str_2144:
-        db 97,109,98,105,103,117,111,117,115,32,105,109,112,111,114,116,32,39,37,115,39,44,32,117,115,101,32,97,110,32,101,120,112,108,105,99,105,116,32,97,108,105,97,115,0
+        db 105,109,112,111,114,116,101,100,32,100,97,116,97,32,39,37,115,39,32,114,101,113,117,105,114,101,115,32,71,79,84,80,67,82,69,76,0
 ktcc_L_str_2145:
-        db 116,111,111,32,109,97,110,121,32,109,111,100,117,108,101,32,100,101,112,101,110,100,101,110,99,105,101,115,0
+        db 97,109,98,105,103,117,111,117,115,32,105,109,112,111,114,116,32,39,37,115,39,44,32,117,115,101,32,97,110,32,101,120,112,108,105,99,105,116,32,97,108,105,97,115,0
 ktcc_L_str_2146:
-        db 116,111,111,32,109,97,110,121,32,105,109,112,111,114,116,101,100,32,115,121,109,98,111,108,115,0
+        db 116,111,111,32,109,97,110,121,32,109,111,100,117,108,101,32,100,101,112,101,110,100,101,110,99,105,101,115,0
 ktcc_L_str_2147:
+        db 116,111,111,32,109,97,110,121,32,105,109,112,111,114,116,101,100,32,115,121,109,98,111,108,115,0
+ktcc_L_str_2148:
         db 46,107,54,52,46,105,109,112,111,114,116,115,0
         align 16
 native_slot.code:
         db 255,37,2,0,0,0,102,144
         db 8 dup 0
-ktcc_L_str_2148:
-        db 46,103,111,116,0
 ktcc_L_str_2149:
-        db 95,71,76,79,66,65,76,95,79,70,70,83,69,84,95,84,65,66,76,69,95,0
+        db 46,103,111,116,0
 ktcc_L_str_2150:
-        db 46,112,108,116,0
+        db 95,71,76,79,66,65,76,95,79,70,70,83,69,84,95,84,65,66,76,69,95,0
 ktcc_L_str_2151:
-        db 95,102,112,95,104,119,0
+        db 46,112,108,116,0
 ktcc_L_str_2152:
-        db 117,110,100,101,102,105,110,101,100,32,115,121,109,98,111,108,32,39,37,115,39,0
+        db 95,102,112,95,104,119,0
 ktcc_L_str_2153:
-        db 111,118,101,114,108,97,112,112,105,110,103,32,109,111,100,117,108,101,32,105,109,112,111,114,116,115,0
+        db 117,110,100,101,102,105,110,101,100,32,115,121,109,98,111,108,32,39,37,115,39,0
 ktcc_L_str_2154:
-        db 115,121,109,98,111,108,32,115,105,122,101,32,114,101,108,111,99,97,116,105,111,110,32,101,120,99,101,101,100,115,32,51,50,32,98,105,116,115,0
+        db 111,118,101,114,108,97,112,112,105,110,103,32,109,111,100,117,108,101,32,105,109,112,111,114,116,115,0
 ktcc_L_str_2155:
-        db 97,98,115,111,108,117,116,101,32,114,101,108,111,99,97,116,105,111,110,32,101,120,99,101,101,100,115,32,51,50,32,98,105,116,115,0
+        db 115,121,109,98,111,108,32,115,105,122,101,32,114,101,108,111,99,97,116,105,111,110,32,101,120,99,101,101,100,115,32,51,50,32,98,105,116,115,0
 ktcc_L_str_2156:
-        db 105,110,116,101,114,110,97,108,32,101,114,114,111,114,58,32,114,101,108,111,99,97,116,105,111,110,32,102,97,105,108,101,100,0
+        db 97,98,115,111,108,117,116,101,32,114,101,108,111,99,97,116,105,111,110,32,101,120,99,101,101,100,115,32,51,50,32,98,105,116,115,0
 ktcc_L_str_2157:
-        db 75,84,37,48,54,88,46,84,77,80,0
+        db 105,110,116,101,114,110,97,108,32,101,114,114,111,114,58,32,114,101,108,111,99,97,116,105,111,110,32,102,97,105,108,101,100,0
 ktcc_L_str_2158:
-        db 45,114,117,110,32,99,97,110,110,111,116,32,99,114,101,97,116,101,32,116,101,109,112,111,114,97,114,121,32,105,109,97,103,101,32,40,37,108,100,41,0
+        db 75,84,37,48,54,88,46,84,77,80,0
 ktcc_L_str_2159:
-        db 45,114,117,110,32,99,97,110,110,111,116,32,114,101,109,111,118,101,32,39,37,115,39,0
+        db 45,114,117,110,32,99,97,110,110,111,116,32,99,114,101,97,116,101,32,116,101,109,112,111,114,97,114,121,32,105,109,97,103,101,32,40,37,108,100,41,0
 ktcc_L_str_2160:
-        db 45,114,117,110,32,99,97,110,110,111,116,32,115,116,97,114,116,32,112,114,111,103,114,97,109,32,40,37,108,100,41,0
+        db 45,114,117,110,32,99,97,110,110,111,116,32,114,101,109,111,118,101,32,39,37,115,39,0
 ktcc_L_str_2161:
-        db 45,114,117,110,32,99,97,110,110,111,116,32,119,97,105,116,32,102,111,114,32,112,114,111,103,114,97,109,32,40,37,108,100,41,0
+        db 45,114,117,110,32,99,97,110,110,111,116,32,115,116,97,114,116,32,112,114,111,103,114,97,109,32,40,37,108,100,41,0
 ktcc_L_str_2162:
-        db 45,114,117,110,32,112,114,111,103,114,97,109,32,102,97,105,108,101,100,32,40,37,108,100,41,0
+        db 45,114,117,110,32,99,97,110,110,111,116,32,119,97,105,116,32,102,111,114,32,112,114,111,103,114,97,109,32,40,37,108,100,41,0
 ktcc_L_str_2163:
-        db 48,120,37,48,49,54,108,88,32,37,115,13,10,0
+        db 45,114,117,110,32,112,114,111,103,114,97,109,32,102,97,105,108,101,100,32,40,37,108,100,41,0
 ktcc_L_str_2164:
-        db 37,115,58,32,37,115,32,40,37,117,32,115,121,109,98,111,108,115,41,13,10,0
+        db 48,120,37,48,49,54,108,88,32,37,115,13,10,0
 ktcc_L_str_2165:
-        db 37,115,58,32,75,111,108,68,98,103,32,108,105,109,105,116,44,32,111,109,105,116,116,101,100,32,37,117,32,115,121,109,98,111,108,115,13,10,0
+        db 37,115,58,32,37,115,32,40,37,117,32,115,121,109,98,111,108,115,41,13,10,0
 ktcc_L_str_2166:
-        db 32,92,10,32,0
+        db 37,115,58,32,75,111,108,68,98,103,32,108,105,109,105,116,44,32,111,109,105,116,116,101,100,32,37,117,32,115,121,109,98,111,108,115,13,10,0
 ktcc_L_str_2167:
-        db 100,101,112,101,110,100,101,110,99,121,32,102,105,108,101,32,116,111,111,32,108,97,114,103,101,0
+        db 32,92,10,32,0
 ktcc_L_str_2168:
-        db 32,9,35,58,92,0
+        db 100,101,112,101,110,100,101,110,99,121,32,102,105,108,101,32,116,111,111,32,108,97,114,103,101,0
 ktcc_L_str_2169:
-        db 116,99,99,58,32,99,97,110,110,111,116,32,114,101,115,116,111,114,101,32,39,37,115,39,13,10,0
+        db 32,9,35,58,92,0
 ktcc_L_str_2170:
-        db 99,97,110,110,111,116,32,115,97,118,101,32,39,37,115,39,0
+        db 116,99,99,58,32,99,97,110,110,111,116,32,114,101,115,116,111,114,101,32,39,37,115,39,13,10,0
 ktcc_L_str_2171:
-        db 99,97,110,110,111,116,32,99,104,101,99,107,32,39,37,115,39,0
+        db 99,97,110,110,111,116,32,115,97,118,101,32,39,37,115,39,0
 ktcc_L_str_2172:
-        db 99,97,110,110,111,116,32,112,114,101,115,101,114,118,101,32,39,37,115,39,0
+        db 99,97,110,110,111,116,32,99,104,101,99,107,32,39,37,115,39,0
 ktcc_L_str_2173:
-        db 45,87,108,44,0
+        db 99,97,110,110,111,116,32,112,114,101,115,101,114,118,101,32,39,37,115,39,0
 ktcc_L_str_2174:
-        db 109,105,115,115,105,110,103,32,108,105,110,107,101,114,32,97,114,103,117,109,101,110,116,32,102,111,114,32,39,37,115,39,0
+        db 45,87,108,44,0
 ktcc_L_str_2175:
-        db 47,79,80,65,84,72,61,0
+        db 109,105,115,115,105,110,103,32,108,105,110,107,101,114,32,97,114,103,117,109,101,110,116,32,102,111,114,32,39,37,115,39,0
 ktcc_L_str_2176:
-        db 45,79,80,65,84,72,61,0
+        db 47,79,80,65,84,72,61,0
 ktcc_L_str_2177:
-        db 109,105,115,115,105,110,103,32,47,79,80,65,84,72,32,100,101,115,116,105,110,97,116,105,111,110,0
+        db 45,79,80,65,84,72,61,0
 ktcc_L_str_2178:
-        db 116,111,111,32,109,97,110,121,32,115,111,117,114,99,101,32,102,105,108,101,115,0
+        db 109,105,115,115,105,110,103,32,47,79,80,65,84,72,32,100,101,115,116,105,110,97,116,105,111,110,0
 ktcc_L_str_2179:
-        db 45,115,116,97,116,105,99,0
+        db 116,111,111,32,109,97,110,121,32,115,111,117,114,99,101,32,102,105,108,101,115,0
 ktcc_L_str_2180:
-        db 45,117,0
+        db 45,115,116,97,116,105,99,0
 ktcc_L_str_2181:
-        db 45,101,0
+        db 45,117,0
 ktcc_L_str_2182:
-        db 45,115,111,110,97,109,101,61,0
+        db 45,101,0
 ktcc_L_str_2183:
-        db 73,68,85,0
+        db 45,115,111,110,97,109,101,61,0
 ktcc_L_str_2184:
-        db 45,119,0
+        db 73,68,85,0
 ktcc_L_str_2185:
-        db 45,87,97,108,108,0
+        db 45,119,0
 ktcc_L_str_2186:
-        db 45,87,101,114,114,111,114,0
+        db 45,87,97,108,108,0
 ktcc_L_str_2187:
-        db 109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,32,102,111,114,32,39,45,120,39,0
+        db 45,87,101,114,114,111,114,0
 ktcc_L_str_2188:
-        db 109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,32,102,111,114,32,39,37,115,39,0
+        db 109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,32,102,111,114,32,39,45,120,39,0
 ktcc_L_str_2189:
-        db 45,98,101,110,99,104,0
+        db 109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,32,102,111,114,32,39,37,115,39,0
 ktcc_L_str_2190:
-        db 45,99,0
+        db 45,98,101,110,99,104,0
 ktcc_L_str_2191:
-        db 45,115,104,97,114,101,100,0
+        db 45,99,0
 ktcc_L_str_2192:
-        db 45,114,0
+        db 45,115,104,97,114,101,100,0
 ktcc_L_str_2193:
-        db 45,112,114,105,110,116,45,115,101,97,114,99,104,45,100,105,114,115,0
+        db 45,114,0
 ktcc_L_str_2194:
-        db 45,118,118,0
+        db 45,112,114,105,110,116,45,115,101,97,114,99,104,45,100,105,114,115,0
 ktcc_L_str_2195:
-        db 45,69,0
+        db 45,118,118,0
 ktcc_L_str_2196:
-        db 45,100,117,109,112,118,101,114,115,105,111,110,0
+        db 45,69,0
 ktcc_L_str_2197:
-        db 48,46,57,46,50,54,10,0
+        db 45,100,117,109,112,118,101,114,115,105,111,110,0
 ktcc_L_str_2198:
-        db 45,118,0
+        db 48,46,57,46,50,54,10,0
 ktcc_L_str_2199:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,111,112,116,105,111,110,32,39,37,115,39,0
+        db 45,118,0
 ktcc_L_str_2200:
-        db 108,105,110,107,101,114,32,111,112,116,105,111,110,115,32,114,101,113,117,105,114,101,32,97,32,108,105,110,107,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,111,112,116,105,111,110,32,39,37,115,39,0
 ktcc_L_str_2201:
-        db 45,101,32,114,101,113,117,105,114,101,115,32,97,110,32,101,120,101,99,117,116,97,98,108,101,32,111,117,116,112,117,116,0
+        db 108,105,110,107,101,114,32,111,112,116,105,111,110,115,32,114,101,113,117,105,114,101,32,97,32,108,105,110,107,0
 ktcc_L_str_2202:
-        db 45,115,116,97,116,105,99,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,115,104,97,114,101,100,0
+        db 45,101,32,114,101,113,117,105,114,101,115,32,97,110,32,101,120,101,99,117,116,97,98,108,101,32,111,117,116,112,117,116,0
 ktcc_L_str_2203:
-        db 45,115,111,110,97,109,101,32,114,101,113,117,105,114,101,115,32,45,115,104,97,114,101,100,0
+        db 45,115,116,97,116,105,99,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,115,104,97,114,101,100,0
 ktcc_L_str_2204:
-        db 115,101,99,116,105,111,110,32,108,97,121,111,117,116,32,114,101,113,117,105,114,101,115,32,97,32,110,97,116,105,118,101,32,101,120,101,99,117,116,97,98,108,101,0
+        db 45,115,111,110,97,109,101,32,114,101,113,117,105,114,101,115,32,45,115,104,97,114,101,100,0
 ktcc_L_str_2205:
-        db 45,103,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,114,117,110,44,32,45,69,32,111,114,32,45,115,104,97,114,101,100,0
+        db 115,101,99,116,105,111,110,32,108,97,121,111,117,116,32,114,101,113,117,105,114,101,115,32,97,32,110,97,116,105,118,101,32,101,120,101,99,117,116,97,98,108,101,0
 ktcc_L_str_2206:
-        db 45,114,117,110,32,114,101,113,117,105,114,101,115,32,97,110,32,105,110,112,117,116,32,102,105,108,101,0
+        db 45,103,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,114,117,110,44,32,45,69,32,111,114,32,45,115,104,97,114,101,100,0
 ktcc_L_str_2207:
-        db 45,114,117,110,32,114,101,113,117,105,114,101,115,32,116,104,101,32,115,116,97,110,100,97,114,100,32,114,117,110,116,105,109,101,0
+        db 45,114,117,110,32,114,101,113,117,105,114,101,115,32,97,110,32,105,110,112,117,116,32,102,105,108,101,0
 ktcc_L_str_2208:
-        db 45,114,117,110,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,102,105,108,101,32,111,117,116,112,117,116,32,111,112,116,105,111,110,115,0
+        db 45,114,117,110,32,114,101,113,117,105,114,101,115,32,116,104,101,32,115,116,97,110,100,97,114,100,32,114,117,110,116,105,109,101,0
 ktcc_L_str_2209:
-        db 123,66,125,47,76,73,66,0
+        db 45,114,117,110,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,102,105,108,101,32,111,117,116,112,117,116,32,111,112,116,105,111,110,115,0
 ktcc_L_str_2210:
-        db 116,99,99,32,118,101,114,115,105,111,110,32,48,46,57,46,50,54,32,40,120,56,54,45,54,52,32,75,111,108,105,98,114,105,79,83,54,52,41,13,10,0
+        db 123,66,125,47,76,73,66,0
 ktcc_L_str_2211:
-        db 105,110,115,116,97,108,108,58,32,37,115,13,10,0
+        db 116,99,99,32,118,101,114,115,105,111,110,32,48,46,57,46,50,54,32,40,120,56,54,45,54,52,32,75,111,108,105,98,114,105,79,83,54,52,41,13,10,0
 ktcc_L_str_2212:
-        db 105,110,99,108,117,100,101,0
+        db 105,110,115,116,97,108,108,58,32,37,115,13,10,0
 ktcc_L_str_2213:
-        db 115,121,115,116,101,109,32,105,110,99,108,117,100,101,0
+        db 105,110,99,108,117,100,101,0
 ktcc_L_str_2214:
-        db 108,105,98,114,97,114,105,101,115,0
+        db 115,121,115,116,101,109,32,105,110,99,108,117,100,101,0
 ktcc_L_str_2215:
+        db 108,105,98,114,97,114,105,101,115,0
+ktcc_L_str_2216:
         db 67,45,45,32,102,111,114,32,75,111,108,105,98,114,105,79,83,54,52,32,120,56,54,45,54,52,13,10,99,109,109,32,91,45,73,32,100,105,114,93,32,91,45,68,32,110,97,109,101,61,118,97,108,117,101,93,32,91,45,111,32,111,117,116
         db 112,117,116,93,32,115,111,117,114,99,101,46,99,13,10,99,109,109,32,45,111,32,47,100,101,109,111,46,98,105,110,32,47,107,111,108,105,98,114,105,111,115,47,100,101,118,101,108,111,112,47,99,45,45,47,116,101,109,112,108,97,116,101,47
         db 116,46,99,13,10,0
-ktcc_L_str_2216:
+ktcc_L_str_2217:
         db 84,105,110,121,67,67,32,48,46,57,46,50,54,32,102,111,114,32,75,111,108,105,98,114,105,79,83,54,52,32,120,56,54,45,54,52,13,10,116,99,99,32,91,45,73,32,100,105,114,93,32,91,45,68,32,110,97,109,101,61,118,97,108,117
         db 101,93,32,91,45,85,32,110,97,109,101,93,32,91,45,111,32,111,117,116,112,117,116,93,32,102,105,108,101,46,99,124,102,105,108,101,46,111,124,102,105,108,101,46,97,32,46,46,46,13,10,116,99,99,32,91,111,112,116,105,111,110,115,93
         db 32,45,114,117,110,32,105,110,102,105,108,101,32,91,97,114,103,117,109,101,110,116,115,46,46,46,93,13,10,116,99,99,32,91,45,105,119,105,116,104,112,114,101,102,105,120,32,100,105,114,93,32,91,45,79,108,101,118,101,108,93,32,40,115
@@ -67174,282 +67247,281 @@ ktcc_L_str_2216:
         db 45,66,32,100,105,114,93,32,91,45,105,115,121,115,116,101,109,32,100,105,114,93,32,91,45,110,111,115,116,100,105,110,99,93,32,45,112,114,105,110,116,45,115,101,97,114,99,104,45,100,105,114,115,13,10,116,99,99,32,45,69,32,91,45
         db 80,93,32,91,45,67,93,32,91,45,111,32,102,105,108,101,46,105,93,32,102,105,108,101,46,99,13,10,116,99,99,32,45,111,32,47,104,101,108,108,111,46,98,105,110,32,47,107,111,108,105,98,114,105,111,115,47,100,101,118,101,108,111,112
         db 47,116,99,99,47,104,101,108,108,111,46,99,13,10,0
-ktcc_L_str_2217:
-        db 109,117,108,116,105,112,108,101,32,102,105,108,101,115,32,119,105,116,104,32,45,99,32,97,110,100,32,45,111,0
 ktcc_L_str_2218:
+        db 109,117,108,116,105,112,108,101,32,102,105,108,101,115,32,119,105,116,104,32,45,99,32,97,110,100,32,45,111,0
+ktcc_L_str_2219:
         db 45,102,108,101,97,100,105,110,103,45,117,110,100,101,114,115,99,111,114,101,32,105,115,32,105,110,99,111,109,112,97,116,105,98,108,101,32,119,105,116,104,32,116,104,101,32,110,97,116,105,118,101,32,101,120,101,99,117,116,97,98,108,101,32
         db 65,66,73,0
-ktcc_L_str_2219:
-        db 45,114,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,99,44,32,45,115,104,97,114,101,100,32,111,114,32,45,69,0
 ktcc_L_str_2220:
-        db 45,115,104,97,114,101,100,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,99,32,111,114,32,45,69,0
+        db 45,114,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,99,44,32,45,115,104,97,114,101,100,32,111,114,32,45,69,0
 ktcc_L_str_2221:
-        db 45,69,32,101,120,112,101,99,116,115,32,111,110,101,32,115,111,117,114,99,101,32,119,105,116,104,111,117,116,32,45,99,32,111,114,32,45,77,68,0
+        db 45,115,104,97,114,101,100,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,99,32,111,114,32,45,69,0
 ktcc_L_str_2222:
-        db 45,67,32,97,110,100,32,45,80,32,114,101,113,117,105,114,101,32,45,69,0
+        db 45,69,32,101,120,112,101,99,116,115,32,111,110,101,32,115,111,117,114,99,101,32,119,105,116,104,111,117,116,32,45,99,32,111,114,32,45,77,68,0
 ktcc_L_str_2223:
-        db 45,77,70,32,114,101,113,117,105,114,101,115,32,45,77,68,0
+        db 45,67,32,97,110,100,32,45,80,32,114,101,113,117,105,114,101,32,45,69,0
 ktcc_L_str_2224:
-        db 101,120,112,101,99,116,101,100,32,111,110,101,32,67,45,45,32,115,111,117,114,99,101,32,102,105,108,101,0
+        db 45,77,70,32,114,101,113,117,105,114,101,115,32,45,77,68,0
 ktcc_L_str_2225:
-        db 99,97,110,110,111,116,32,115,112,101,99,105,102,121,32,108,105,98,114,97,114,105,101,115,32,119,105,116,104,32,45,99,0
+        db 101,120,112,101,99,116,101,100,32,111,110,101,32,67,45,45,32,115,111,117,114,99,101,32,102,105,108,101,0
 ktcc_L_str_2226:
-        db 97,46,111,117,116,0
+        db 99,97,110,110,111,116,32,115,112,101,99,105,102,121,32,108,105,98,114,97,114,105,101,115,32,119,105,116,104,32,45,99,0
 ktcc_L_str_2227:
-        db 46,111,0
+        db 97,46,111,117,116,0
 ktcc_L_str_2228:
-        db 46,107,54,52,0
+        db 46,111,0
 ktcc_L_str_2229:
-        db 46,98,105,110,0
+        db 46,107,54,52,0
 ktcc_L_str_2230:
-        db 46,100,0
+        db 46,98,105,110,0
 ktcc_L_str_2231:
-        db 45,62,32,37,115,13,10,0
+        db 46,100,0
 ktcc_L_str_2232:
-        db 46,100,101,102,0
+        db 45,62,32,37,115,13,10,0
 ktcc_L_str_2233:
-        db 101,120,112,101,99,116,101,100,32,97,32,67,32,115,111,117,114,99,101,32,102,105,108,101,0
+        db 46,100,101,102,0
 ktcc_L_str_2234:
-        db 45,115,116,97,116,105,99,32,100,111,101,115,32,110,111,116,32,97,99,99,101,112,116,32,109,111,100,117,108,101,32,100,101,102,105,110,105,116,105,111,110,115,0
+        db 101,120,112,101,99,116,101,100,32,97,32,67,32,115,111,117,114,99,101,32,102,105,108,101,0
 ktcc_L_str_2235:
-        db 45,114,32,100,111,101,115,32,110,111,116,32,97,99,99,101,112,116,32,109,111,100,117,108,101,32,100,101,102,105,110,105,116,105,111,110,115,0
+        db 45,115,116,97,116,105,99,32,100,111,101,115,32,110,111,116,32,97,99,99,101,112,116,32,109,111,100,117,108,101,32,100,101,102,105,110,105,116,105,111,110,115,0
 ktcc_L_str_2236:
-        db 46,97,0
+        db 45,114,32,100,111,101,115,32,110,111,116,32,97,99,99,101,112,116,32,109,111,100,117,108,101,32,100,101,102,105,110,105,116,105,111,110,115,0
 ktcc_L_str_2237:
-        db 46,65,0
+        db 46,97,0
 ktcc_L_str_2238:
-        db 46,79,0
+        db 46,65,0
 ktcc_L_str_2239:
-        db 46,83,0
+        db 46,79,0
 ktcc_L_str_2240:
-        db 46,115,0
+        db 46,83,0
 ktcc_L_str_2241:
+        db 46,115,0
+ktcc_L_str_2242:
         db 95,95,65,83,83,69,77,66,76,69,82,95,95,0
-ktcc_L_str_2243:
-        db 99,97,110,110,111,116,32,102,105,110,105,115,104,32,112,114,101,112,114,111,99,101,115,115,111,114,32,115,116,114,101,97,109,0
 ktcc_L_str_2244:
-        db 84,67,67,58,32,37,115,32,40,37,117,32,98,121,116,101,115,41,13,10,0
+        db 99,97,110,110,111,116,32,102,105,110,105,115,104,32,112,114,101,112,114,111,99,101,115,115,111,114,32,115,116,114,101,97,109,0
 ktcc_L_str_2245:
-        db 101,109,112,116,121,32,45,87,108,32,97,114,103,117,109,101,110,116,0
+        db 84,67,67,58,32,37,115,32,40,37,117,32,98,121,116,101,115,41,13,10,0
 ktcc_L_str_2246:
-        db 101,120,112,101,99,116,101,100,32,108,105,110,107,101,114,32,111,112,116,105,111,110,44,32,103,111,116,32,39,37,115,39,0
+        db 101,109,112,116,121,32,45,87,108,32,97,114,103,117,109,101,110,116,0
 ktcc_L_str_2247:
-        db 119,104,111,108,101,45,97,114,99,104,105,118,101,0
+        db 101,120,112,101,99,116,101,100,32,108,105,110,107,101,114,32,111,112,116,105,111,110,44,32,103,111,116,32,39,37,115,39,0
 ktcc_L_str_2248:
-        db 110,111,45,119,104,111,108,101,45,97,114,99,104,105,118,101,0
+        db 119,104,111,108,101,45,97,114,99,104,105,118,101,0
 ktcc_L_str_2249:
-        db 110,111,115,116,100,108,105,98,0
+        db 110,111,45,119,104,111,108,101,45,97,114,99,104,105,118,101,0
 ktcc_L_str_2250:
-        db 115,116,97,116,105,99,0
+        db 110,111,115,116,100,108,105,98,0
 ktcc_L_str_2251:
-        db 101,0
+        db 115,116,97,116,105,99,0
 ktcc_L_str_2252:
-        db 117,0
+        db 101,0
 ktcc_L_str_2253:
-        db 117,110,100,101,102,105,110,101,100,0
+        db 117,0
 ktcc_L_str_2254:
-        db 100,101,102,115,121,109,0
+        db 117,110,100,101,102,105,110,101,100,0
 ktcc_L_str_2255:
-        db 115,111,110,97,109,101,0
+        db 100,101,102,115,121,109,0
 ktcc_L_str_2256:
-        db 115,101,99,116,105,111,110,45,97,108,105,103,110,109,101,110,116,0
+        db 115,111,110,97,109,101,0
 ktcc_L_str_2257:
-        db 84,116,101,120,116,0
+        db 115,101,99,116,105,111,110,45,97,108,105,103,110,109,101,110,116,0
 ktcc_L_str_2258:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,108,105,110,107,101,114,32,111,112,116,105,111,110,32,39,37,115,39,0
+        db 84,116,101,120,116,0
 ktcc_L_str_2259:
-        db 109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,32,102,111,114,32,108,105,110,107,101,114,32,111,112,116,105,111,110,32,39,37,115,39,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,108,105,110,107,101,114,32,111,112,116,105,111,110,32,39,37,115,39,0
 ktcc_L_str_2260:
-        db 109,117,108,116,105,112,108,101,32,101,110,116,114,121,32,112,111,105,110,116,115,0
+        db 109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,32,102,111,114,32,108,105,110,107,101,114,32,111,112,116,105,111,110,32,39,37,115,39,0
 ktcc_L_str_2261:
-        db 45,45,100,101,102,115,121,109,32,101,120,112,101,99,116,115,32,110,97,109,101,61,110,117,109,98,101,114,0
+        db 109,117,108,116,105,112,108,101,32,101,110,116,114,121,32,112,111,105,110,116,115,0
 ktcc_L_str_2262:
-        db 109,117,108,116,105,112,108,101,32,109,111,100,117,108,101,32,110,97,109,101,115,0
+        db 45,45,100,101,102,115,121,109,32,101,120,112,101,99,116,115,32,110,97,109,101,61,110,117,109,98,101,114,0
 ktcc_L_str_2263:
-        db 105,110,118,97,108,105,100,32,109,111,100,117,108,101,32,110,97,109,101,32,39,37,115,39,0
+        db 109,117,108,116,105,112,108,101,32,109,111,100,117,108,101,32,110,97,109,101,115,0
 ktcc_L_str_2264:
-        db 105,110,118,97,108,105,100,32,115,101,99,116,105,111,110,32,97,108,105,103,110,109,101,110,116,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,109,111,100,117,108,101,32,110,97,109,101,32,39,37,115,39,0
 ktcc_L_str_2265:
-        db 105,110,118,97,108,105,100,32,108,105,110,107,101,114,32,115,121,109,98,111,108,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,115,101,99,116,105,111,110,32,97,108,105,103,110,109,101,110,116,32,39,37,115,39,0
 ktcc_L_str_2266:
-        db 109,105,115,115,105,110,103,32,108,105,110,107,101,114,32,110,117,109,98,101,114,0
+        db 105,110,118,97,108,105,100,32,108,105,110,107,101,114,32,115,121,109,98,111,108,32,39,37,115,39,0
 ktcc_L_str_2267:
-        db 105,110,118,97,108,105,100,32,108,105,110,107,101,114,32,110,117,109,98,101,114,32,39,37,115,39,0
+        db 109,105,115,115,105,110,103,32,108,105,110,107,101,114,32,110,117,109,98,101,114,0
 ktcc_L_str_2268:
-        db 92,58,34,60,62,124,63,42,9,0
+        db 105,110,118,97,108,105,100,32,108,105,110,107,101,114,32,110,117,109,98,101,114,32,39,37,115,39,0
 ktcc_L_str_2269:
-        db 46,111,98,106,0
+        db 92,58,34,60,62,124,63,42,9,0
 ktcc_L_str_2270:
-        db 46,100,108,108,0
+        db 46,111,98,106,0
 ktcc_L_str_2271:
-        db 47,76,73,66,47,0
+        db 46,100,108,108,0
 ktcc_L_str_2272:
-        db 46,75,54,52,0
+        db 47,76,73,66,47,0
 ktcc_L_str_2273:
-        db 45,110,111,115,116,100,105,110,99,0
+        db 46,75,54,52,0
 ktcc_L_str_2274:
-        db 45,110,111,115,116,100,108,105,98,0
+        db 45,110,111,115,116,100,105,110,99,0
 ktcc_L_str_2275:
-        db 45,80,0
+        db 45,110,111,115,116,100,108,105,98,0
 ktcc_L_str_2276:
-        db 45,67,0
+        db 45,80,0
 ktcc_L_str_2277:
-        db 45,77,68,0
+        db 45,67,0
 ktcc_L_str_2278:
-        db 45,102,80,73,67,0
+        db 45,77,68,0
 ktcc_L_str_2279:
-        db 45,102,112,105,99,0
+        db 45,102,80,73,67,0
 ktcc_L_str_2280:
-        db 45,115,116,100,61,0
+        db 45,102,112,105,99,0
 ktcc_L_str_2281:
-        db 45,87,108,0
+        db 45,115,116,100,61,0
 ktcc_L_str_2282:
-        db 101,120,112,101,99,116,101,100,32,45,87,108,44,60,111,112,116,105,111,110,115,62,0
+        db 45,87,108,0
 ktcc_L_str_2283:
-        db 105,110,118,97,108,105,100,32,45,79,32,108,101,118,101,108,0
+        db 101,120,112,101,99,116,101,100,32,45,87,108,44,60,111,112,116,105,111,110,115,62,0
 ktcc_L_str_2284:
-        db 95,95,79,80,84,73,77,73,90,69,95,95,0
+        db 105,110,118,97,108,105,100,32,45,79,32,108,101,118,101,108,0
 ktcc_L_str_2285:
-        db 45,105,119,105,116,104,112,114,101,102,105,120,0
+        db 95,95,79,80,84,73,77,73,90,69,95,95,0
 ktcc_L_str_2286:
-        db 73,68,85,66,0
+        db 45,105,119,105,116,104,112,114,101,102,105,120,0
 ktcc_L_str_2287:
-        db 123,66,125,47,0
+        db 73,68,85,66,0
 ktcc_L_str_2288:
-        db 99,57,57,0
+        db 123,66,125,47,0
 ktcc_L_str_2289:
-        db 99,57,120,0
+        db 99,57,57,0
 ktcc_L_str_2290:
-        db 103,110,117,57,57,0
+        db 99,57,120,0
 ktcc_L_str_2291:
-        db 103,110,117,57,120,0
+        db 103,110,117,57,57,0
 ktcc_L_str_2292:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,67,32,115,116,97,110,100,97,114,100,32,39,37,115,39,0
+        db 103,110,117,57,120,0
 ktcc_L_str_2293:
-        db 117,110,115,105,103,110,101,100,45,99,104,97,114,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,67,32,115,116,97,110,100,97,114,100,32,39,37,115,39,0
 ktcc_L_str_2294:
-        db 115,105,103,110,101,100,45,99,104,97,114,0
+        db 117,110,115,105,103,110,101,100,45,99,104,97,114,0
 ktcc_L_str_2295:
-        db 99,111,109,109,111,110,0
+        db 115,105,103,110,101,100,45,99,104,97,114,0
 ktcc_L_str_2296:
-        db 108,101,97,100,105,110,103,45,117,110,100,101,114,115,99,111,114,101,0
+        db 99,111,109,109,111,110,0
 ktcc_L_str_2297:
-        db 109,115,45,101,120,116,101,110,115,105,111,110,115,0
+        db 108,101,97,100,105,110,103,45,117,110,100,101,114,115,99,111,114,101,0
 ktcc_L_str_2298:
-        db 111,108,100,45,115,116,114,117,99,116,45,105,110,105,116,45,99,111,100,101,0
+        db 109,115,45,101,120,116,101,110,115,105,111,110,115,0
 ktcc_L_str_2299:
-        db 100,111,108,108,97,114,115,45,105,110,45,105,100,101,110,116,105,102,105,101,114,115,0
+        db 111,108,100,45,115,116,114,117,99,116,45,105,110,105,116,45,99,111,100,101,0
 ktcc_L_str_2300:
+        db 100,111,108,108,97,114,115,45,105,110,45,105,100,101,110,116,105,102,105,101,114,115,0
+ktcc_L_str_2301:
         db 110,111,114,109,97,108,105,122,101,45,105,110,99,45,100,105,114,115,0
         align 16
 flag_defs:
         dw 64
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2293
+        dq ktcc_L_str_2294
         dw 64
         dw 2
         db 4 dup 0
-        dq ktcc_L_str_2294
+        dq ktcc_L_str_2295
         dw 12
         dw 2
         db 4 dup 0
-        dq ktcc_L_str_2295
+        dq ktcc_L_str_2296
         dw 68
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2296
+        dq ktcc_L_str_2297
         dw 72
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2297
+        dq ktcc_L_str_2298
         dw 76
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2298
+        dq ktcc_L_str_2299
         dw 80
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2299
+        dq ktcc_L_str_2300
         dw 84
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2300
-ktcc_L_str_2302:
-        db 97,108,108,0
+        dq ktcc_L_str_2301
 ktcc_L_str_2303:
-        db 117,110,115,117,112,112,111,114,116,101,100,0
+        db 97,108,108,0
 ktcc_L_str_2304:
-        db 119,114,105,116,101,45,115,116,114,105,110,103,115,0
+        db 117,110,115,117,112,112,111,114,116,101,100,0
 ktcc_L_str_2305:
-        db 101,114,114,111,114,0
+        db 119,114,105,116,101,45,115,116,114,105,110,103,115,0
 ktcc_L_str_2306:
+        db 101,114,114,111,114,0
+ktcc_L_str_2307:
         db 105,109,112,108,105,99,105,116,45,102,117,110,99,116,105,111,110,45,100,101,99,108,97,114,97,116,105,111,110,0
         align 16
 warning_defs:
         dw 92
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2303
+        dq ktcc_L_str_2304
         dw 88
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2304
+        dq ktcc_L_str_2305
         dw 96
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2305
+        dq ktcc_L_str_2306
         dw 104
         dw 1
         db 4 dup 0
-        dq ktcc_L_str_2306
-ktcc_L_str_2308:
-        db 110,111,110,101,0
+        dq ktcc_L_str_2307
 ktcc_L_str_2309:
-        db 97,115,115,101,109,98,108,101,114,0
+        db 110,111,110,101,0
 ktcc_L_str_2310:
-        db 97,115,115,101,109,98,108,101,114,45,119,105,116,104,45,99,112,112,0
+        db 97,115,115,101,109,98,108,101,114,0
 ktcc_L_str_2311:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,108,97,110,103,117,97,103,101,32,39,37,115,39,0
+        db 97,115,115,101,109,98,108,101,114,45,119,105,116,104,45,99,112,112,0
 ktcc_L_str_2312:
-        db 37,115,58,13,10,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,108,97,110,103,117,97,103,101,32,39,37,115,39,0
 ktcc_L_str_2313:
-        db 32,32,37,115,13,10,0
+        db 37,115,58,13,10,0
 ktcc_L_str_2314:
-        db 108,105,98,0
+        db 32,32,37,115,13,10,0
 ktcc_L_str_2315:
-        db 99,97,110,110,111,116,32,102,105,110,100,32,108,105,98,114,97,114,121,32,39,37,115,39,0
+        db 108,105,98,0
 ktcc_L_str_2316:
-        db 100,117,112,108,105,99,97,116,101,32,111,117,116,112,117,116,32,39,37,115,39,0
+        db 99,97,110,110,111,116,32,102,105,110,100,32,108,105,98,114,97,114,121,32,39,37,115,39,0
 ktcc_L_str_2317:
-        db 105,110,118,97,108,105,100,32,67,45,45,32,115,111,117,114,99,101,0
+        db 100,117,112,108,105,99,97,116,101,32,111,117,116,112,117,116,32,39,37,115,39,0
 ktcc_L_str_2318:
-        db 67,45,45,58,32,105,110,99,108,117,100,101,32,110,101,115,116,105,110,103,32,116,111,111,32,100,101,101,112,0
+        db 105,110,118,97,108,105,100,32,67,45,45,32,115,111,117,114,99,101,0
 ktcc_L_str_2319:
-        db 67,45,45,58,32,114,101,99,117,114,115,105,118,101,32,105,110,99,108,117,100,101,32,39,37,115,39,0
+        db 67,45,45,58,32,105,110,99,108,117,100,101,32,110,101,115,116,105,110,103,32,116,111,111,32,100,101,101,112,0
 ktcc_L_str_2320:
-        db 67,45,45,58,32,105,110,118,97,108,105,100,32,105,110,99,108,117,100,101,0
+        db 67,45,45,58,32,114,101,99,117,114,115,105,118,101,32,105,110,99,108,117,100,101,32,39,37,115,39,0
 ktcc_L_str_2321:
-        db 67,45,45,32,115,111,117,114,99,101,32,101,120,99,101,101,100,115,32,49,32,77,105,66,0
+        db 67,45,45,58,32,105,110,118,97,108,105,100,32,105,110,99,108,117,100,101,0
 ktcc_L_str_2322:
-        db 67,45,45,58,32,78,85,76,32,105,110,32,39,37,115,39,0
+        db 67,45,45,32,115,111,117,114,99,101,32,101,120,99,101,101,100,115,32,49,32,77,105,66,0
 ktcc_L_str_2323:
-        db 67,45,45,58,32,117,110,116,101,114,109,105,110,97,116,101,100,32,99,111,109,109,101,110,116,0
+        db 67,45,45,58,32,78,85,76,32,105,110,32,39,37,115,39,0
 ktcc_L_str_2324:
-        db 67,45,45,58,32,117,110,116,101,114,109,105,110,97,116,101,100,32,108,105,116,101,114,97,108,0
+        db 67,45,45,58,32,117,110,116,101,114,109,105,110,97,116,101,100,32,99,111,109,109,101,110,116,0
 ktcc_L_str_2325:
-        db 67,45,45,58,32,109,105,115,115,105,110,103,32,99,108,111,115,105,110,103,32,113,117,111,116,101,32,105,110,32,105,110,99,108,117,100,101,0
+        db 67,45,45,58,32,117,110,116,101,114,109,105,110,97,116,101,100,32,108,105,116,101,114,97,108,0
 ktcc_L_str_2326:
-        db 46,46,47,0
+        db 67,45,45,58,32,109,105,115,115,105,110,103,32,99,108,111,115,105,110,103,32,113,117,111,116,101,32,105,110,32,105,110,99,108,117,100,101,0
 ktcc_L_str_2327:
-        db 46,46,92,0
+        db 46,46,47,0
 ktcc_L_str_2328:
-        db 108,105,98,47,0
+        db 46,46,92,0
 ktcc_L_str_2329:
+        db 108,105,98,47,0
+ktcc_L_str_2330:
         db 108,105,98,92,0
         align 16
 cmm_include.supported:
-        dq ktcc_L_str_2330
         dq ktcc_L_str_2331
         dq ktcc_L_str_2332
         dq ktcc_L_str_2333
@@ -67465,48 +67537,49 @@ cmm_include.supported:
         dq ktcc_L_str_2343
         dq ktcc_L_str_2344
         dq ktcc_L_str_2345
+        dq ktcc_L_str_2346
         dq 0
-ktcc_L_str_2330:
-        db 108,105,98,47,103,117,105,46,104,0
 ktcc_L_str_2331:
-        db 108,105,98,47,102,115,46,104,0
+        db 108,105,98,47,103,117,105,46,104,0
 ktcc_L_str_2332:
-        db 108,105,98,47,112,97,116,116,101,114,110,115,47,114,103,98,46,104,0
+        db 108,105,98,47,102,115,46,104,0
 ktcc_L_str_2333:
-        db 108,105,98,47,99,108,105,112,98,111,97,114,100,46,104,0
+        db 108,105,98,47,112,97,116,116,101,114,110,115,47,114,103,98,46,104,0
 ktcc_L_str_2334:
-        db 108,105,98,47,107,111,108,105,98,114,105,46,104,0
+        db 108,105,98,47,99,108,105,112,98,111,97,114,100,46,104,0
 ktcc_L_str_2335:
-        db 108,105,98,47,109,111,117,115,101,46,104,0
+        db 108,105,98,47,107,111,108,105,98,114,105,46,104,0
 ktcc_L_str_2336:
-        db 108,105,98,47,119,105,110,100,111,119,46,104,0
+        db 108,105,98,47,109,111,117,115,101,46,104,0
 ktcc_L_str_2337:
-        db 108,105,98,47,107,101,121,98,111,97,114,100,46,104,0
+        db 108,105,98,47,119,105,110,100,111,119,46,104,0
 ktcc_L_str_2338:
-        db 108,105,98,47,111,98,106,47,99,111,110,115,111,108,101,46,104,0
+        db 108,105,98,47,107,101,121,98,111,97,114,100,46,104,0
 ktcc_L_str_2339:
-        db 108,105,98,47,116,105,109,101,114,115,46,104,0
+        db 108,105,98,47,111,98,106,47,99,111,110,115,111,108,101,46,104,0
 ktcc_L_str_2340:
-        db 108,105,98,47,105,111,46,104,0
+        db 108,105,98,47,116,105,109,101,114,115,46,104,0
 ktcc_L_str_2341:
-        db 108,105,98,47,115,116,114,105,110,103,115,46,104,0
+        db 108,105,98,47,105,111,46,104,0
 ktcc_L_str_2342:
-        db 108,105,98,47,108,105,115,116,95,98,111,120,46,104,0
+        db 108,105,98,47,115,116,114,105,110,103,115,46,104,0
 ktcc_L_str_2343:
-        db 108,105,98,47,103,117,105,47,109,101,110,117,46,104,0
+        db 108,105,98,47,108,105,115,116,95,98,111,120,46,104,0
 ktcc_L_str_2344:
-        db 108,105,98,47,97,114,114,97,121,46,104,0
+        db 108,105,98,47,103,117,105,47,109,101,110,117,46,104,0
 ktcc_L_str_2345:
-        db 108,105,98,47,99,111,108,108,101,99,116,105,111,110,46,104,0
+        db 108,105,98,47,97,114,114,97,121,46,104,0
 ktcc_L_str_2346:
-        db 67,45,45,58,32,117,110,115,117,112,112,111,114,116,101,100,32,108,105,98,114,97,114,121,32,105,110,99,108,117,100,101,0
+        db 108,105,98,47,99,111,108,108,101,99,116,105,111,110,46,104,0
 ktcc_L_str_2347:
-        db 67,45,45,58,32,105,110,99,108,117,100,101,32,112,97,116,104,32,116,111,111,32,108,111,110,103,0
+        db 67,45,45,58,32,117,110,115,117,112,112,111,114,116,101,100,32,108,105,98,114,97,114,121,32,105,110,99,108,117,100,101,0
 ktcc_L_str_2348:
-        db 95,114,103,98,0
+        db 67,45,45,58,32,105,110,99,108,117,100,101,32,112,97,116,104,32,116,111,111,32,108,111,110,103,0
 ktcc_L_str_2349:
-        db 114,103,98,0
+        db 95,114,103,98,0
 ktcc_L_str_2350:
+        db 114,103,98,0
+ktcc_L_str_2351:
         db 35,100,101,102,105,110,101,32,67,77,77,95,85,83,69,82,95,82,71,66,10,0
         align 16
 cmm_bindings:
@@ -68277,231 +68350,229 @@ cmm_bindings:
         db 99,104,97,114,40,40,99,104,97,114,32,42,41,40,100,41,44,115,41,10,35,100,101,102,105,110,101,32,115,116,114,108,101,110,40,115,41,32,115,116,114,108,101,110,40,40,99,111,110,115,116,32,99,104,97,114,32,42,41,40,115,41,41,10
         db 35,100,101,102,105,110,101,32,109,97,108,108,111,99,40,110,41,32,40,40,97,100,100,114,41,109,97,108,108,111,99,40,110,41,41,10,35,100,101,102,105,110,101,32,102,114,101,101,40,112,41,32,102,114,101,101,40,40,118,111,105,100,32,42
         db 41,40,112,41,41,10,35,101,110,100,105,102,10,0
-ktcc_L_str_2351:
-        db 10,35,108,105,110,101,32,49,10,0
 ktcc_L_str_2352:
-        db 100,101,102,105,110,101,0
+        db 10,35,108,105,110,101,32,49,10,0
 ktcc_L_str_2353:
-        db 35,100,101,102,105,110,101,0
+        db 100,101,102,105,110,101,0
 ktcc_L_str_2354:
-        db 40,40,97,100,100,114,41,38,0
+        db 35,100,101,102,105,110,101,0
 ktcc_L_str_2355:
-        db 115,116,97,116,105,99,32,99,104,97,114,32,0
+        db 40,40,97,100,100,114,41,38,0
 ktcc_L_str_2356:
-        db 91,93,0
+        db 115,116,97,116,105,99,32,99,104,97,114,32,0
 ktcc_L_str_2357:
-        db 100,119,111,114,100,32,69,65,88,59,0
+        db 91,93,0
 ktcc_L_str_2358:
-        db 114,101,116,117,114,110,32,69,65,88,59,0
+        db 100,119,111,114,100,32,69,65,88,59,0
 ktcc_L_str_2359:
-        db 33,40,0
+        db 114,101,116,117,114,110,32,69,65,88,59,0
 ktcc_L_str_2360:
-        db 67,45,45,58,32,115,117,98,115,99,114,105,112,116,32,110,101,115,116,105,110,103,32,116,111,111,32,100,101,101,112,0
+        db 33,40,0
 ktcc_L_str_2361:
-        db 41,41,41,0
+        db 67,45,45,58,32,115,117,98,115,99,114,105,112,116,32,110,101,115,116,105,110,103,32,116,111,111,32,100,101,101,112,0
 ktcc_L_str_2362:
-        db 48,98,0
+        db 41,41,41,0
 ktcc_L_str_2363:
-        db 67,45,45,58,32,101,120,112,101,99,116,101,100,32,119,114,105,116,97,98,108,101,32,101,120,99,104,97,110,103,101,32,111,112,101,114,97,110,100,115,0
+        db 48,98,0
 ktcc_L_str_2364:
-        db 67,77,77,95,69,88,67,72,65,78,71,69,40,0
+        db 67,45,45,58,32,101,120,112,101,99,116,101,100,32,119,114,105,116,97,98,108,101,32,101,120,99,104,97,110,103,101,32,111,112,101,114,97,110,100,115,0
 ktcc_L_str_2365:
-        db 73,70,0
+        db 67,77,77,95,69,88,67,72,65,78,71,69,40,0
 ktcc_L_str_2366:
-        db 87,72,73,76,69,0
+        db 73,70,0
 ktcc_L_str_2367:
-        db 67,45,45,58,32,101,120,112,101,99,116,101,100,32,39,91,39,32,97,102,116,101,114,32,109,101,109,111,114,121,32,116,121,112,101,0
+        db 87,72,73,76,69,0
 ktcc_L_str_2368:
-        db 40,42,40,40,118,111,108,97,116,105,108,101,32,0
+        db 67,45,45,58,32,101,120,112,101,99,116,101,100,32,39,91,39,32,97,102,116,101,114,32,109,101,109,111,114,121,32,116,121,112,101,0
 ktcc_L_str_2369:
-        db 32,42,41,40,97,100,100,114,41,40,0
+        db 40,42,40,40,118,111,108,97,116,105,108,101,32,0
 ktcc_L_str_2370:
-        db 10,105,110,116,32,109,97,105,110,40,105,110,116,32,97,114,103,99,44,99,104,97,114,32,42,42,97,114,103,118,41,123,99,109,109,95,97,114,103,115,40,97,114,103,99,44,97,114,103,118,41,59,99,109,109,95,101,110,116,114,121,40,0
+        db 32,42,41,40,97,100,100,114,41,40,0
 ktcc_L_str_2371:
-        db 112,97,114,97,109,0
+        db 10,105,110,116,32,109,97,105,110,40,105,110,116,32,97,114,103,99,44,99,104,97,114,32,42,42,97,114,103,118,41,123,99,109,109,95,97,114,103,115,40,97,114,103,99,44,97,114,103,118,41,59,99,109,109,95,101,110,116,114,121,40,0
 ktcc_L_str_2372:
-        db 41,59,114,101,116,117,114,110,32,48,59,125,10,0
+        db 112,97,114,97,109,0
 ktcc_L_str_2373:
-        db 115,116,114,117,99,116,0
+        db 41,59,114,101,116,117,114,110,32,48,59,125,10,0
 ktcc_L_str_2374:
+        db 115,116,114,117,99,116,0
+ktcc_L_str_2375:
         db 67,45,45,58,32,117,110,115,117,112,112,111,114,116,101,100,32,99,108,97,115,115,32,109,101,109,98,101,114,32,105,110,32,39,37,115,39,0
         align 16
 cmm_objects:
-        dq ktcc_L_str_543
-        dq ktcc_L_str_2375
+        dq ktcc_L_str_544
         dq ktcc_L_str_2376
         dq ktcc_L_str_2377
         dq ktcc_L_str_2378
-        dq ktcc_L_str_2348
+        dq ktcc_L_str_2379
+        dq ktcc_L_str_2349
         dq 0
-ktcc_L_str_2375:
-        db 65,114,114,97,121,0
 ktcc_L_str_2376:
-        db 68,105,99,116,105,111,110,97,114,121,0
+        db 65,114,114,97,121,0
 ktcc_L_str_2377:
-        db 99,111,108,108,101,99,116,105,111,110,0
+        db 68,105,99,116,105,111,110,97,114,121,0
 ktcc_L_str_2378:
-        db 99,111,108,108,101,99,116,105,111,110,95,105,110,116,0
+        db 99,111,108,108,101,99,116,105,111,110,0
 ktcc_L_str_2379:
-        db 67,45,45,58,32,117,110,116,101,114,109,105,110,97,116,101,100,32,39,37,99,39,0
+        db 99,111,108,108,101,99,116,105,111,110,95,105,110,116,0
 ktcc_L_str_2380:
-        db 67,45,45,58,32,117,110,100,101,99,108,97,114,101,100,32,109,101,116,104,111,100,0
+        db 67,45,45,58,32,117,110,116,101,114,109,105,110,97,116,101,100,32,39,37,99,39,0
 ktcc_L_str_2381:
-        db 95,0
+        db 67,45,45,58,32,117,110,100,101,99,108,97,114,101,100,32,109,101,116,104,111,100,0
 ktcc_L_str_2382:
-        db 32,42,95,95,99,109,109,95,115,101,108,102,0
+        db 95,0
 ktcc_L_str_2383:
-        db 40,95,95,99,109,109,95,115,101,108,102,0
+        db 32,42,95,95,99,109,109,95,115,101,108,102,0
 ktcc_L_str_2384:
-        db 40,38,95,95,99,109,109,95,115,101,108,102,45,62,0
+        db 40,95,95,99,109,109,95,115,101,108,102,0
 ktcc_L_str_2385:
+        db 40,38,95,95,99,109,109,95,115,101,108,102,45,62,0
+ktcc_L_str_2386:
         db 95,95,99,109,109,95,115,101,108,102,45,62,0
         align 16
 cmm_scalar.types:
-        dq ktcc_L_str_117
-        dq ktcc_L_str_1823
+        dq ktcc_L_str_118
+        dq ktcc_L_str_1824
+        dq ktcc_L_str_400
+        dq ktcc_L_str_402
         dq ktcc_L_str_399
-        dq ktcc_L_str_401
-        dq ktcc_L_str_398
-        dq ktcc_L_str_2386
-        dq ktcc_L_str_121
-        dq ktcc_L_str_119
         dq ktcc_L_str_2387
-        dq ktcc_L_str_2348
+        dq ktcc_L_str_122
+        dq ktcc_L_str_120
+        dq ktcc_L_str_2388
+        dq ktcc_L_str_2349
         dq 0
-ktcc_L_str_2386:
-        db 113,119,111,114,100,0
 ktcc_L_str_2387:
-        db 97,100,100,114,0
+        db 113,119,111,114,100,0
 ktcc_L_str_2388:
-        db 116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,0
+        db 97,100,100,114,0
 ktcc_L_str_2389:
-        db 59,10,0
+        db 116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,0
 ktcc_L_str_2390:
-        db 97,100,100,114,32,0
+        db 59,10,0
 ktcc_L_str_2391:
-        db 35,100,101,102,105,110,101,32,0
+        db 97,100,100,114,32,0
 ktcc_L_str_2392:
-        db 37,115,95,95,97,37,117,0
+        db 35,100,101,102,105,110,101,32,0
 ktcc_L_str_2393:
-        db 41,32,40,0
+        db 37,115,95,95,97,37,117,0
 ktcc_L_str_2394:
-        db 41,40,0
+        db 41,32,40,0
 ktcc_L_str_2395:
-        db 40,97,100,100,114,41,0
+        db 41,40,0
 ktcc_L_str_2396:
-        db 40,95,95,97,37,117,41,0
+        db 40,97,100,100,114,41,0
 ktcc_L_str_2397:
-        db 41,10,0
+        db 40,95,95,97,37,117,41,0
 ktcc_L_str_2398:
-        db 92,110,0
+        db 41,10,0
 ktcc_L_str_2399:
-        db 66,89,84,69,0
+        db 92,110,0
 ktcc_L_str_2400:
-        db 87,79,82,68,0
+        db 66,89,84,69,0
 ktcc_L_str_2401:
-        db 68,87,79,82,68,0
+        db 87,79,82,68,0
 ktcc_L_str_2402:
+        db 68,87,79,82,68,0
+ktcc_L_str_2403:
         db 81,87,79,82,68,0
         align 16
 cmm_token.words:
-        dq ktcc_L_str_2365
-        dq ktcc_L_str_1748
-        dq ktcc_L_str_2403
-        dq ktcc_L_str_1751
         dq ktcc_L_str_2366
-        dq ktcc_L_str_1767
+        dq ktcc_L_str_1749
         dq ktcc_L_str_2404
+        dq ktcc_L_str_1752
+        dq ktcc_L_str_2367
+        dq ktcc_L_str_1768
         dq ktcc_L_str_2405
         dq ktcc_L_str_2406
-        dq ktcc_L_str_1773
         dq ktcc_L_str_2407
         dq ktcc_L_str_1774
         dq ktcc_L_str_2408
-        dq ktcc_L_str_173
+        dq ktcc_L_str_1775
         dq ktcc_L_str_2409
-        dq ktcc_L_str_1738
+        dq ktcc_L_str_174
         dq ktcc_L_str_2410
-        dq ktcc_L_str_1535
-        dq ktcc_L_str_1538
-        dq ktcc_L_str_9
+        dq ktcc_L_str_1739
+        dq ktcc_L_str_2411
+        dq ktcc_L_str_1536
         dq ktcc_L_str_1539
         dq ktcc_L_str_9
-        dq ktcc_L_str_235
-        dq ktcc_L_str_2411
+        dq ktcc_L_str_1540
+        dq ktcc_L_str_9
+        dq ktcc_L_str_236
+        dq ktcc_L_str_2412
         db 16 dup 0
-ktcc_L_str_2403:
-        db 69,76,83,69,0
 ktcc_L_str_2404:
-        db 82,69,84,85,82,78,0
+        db 69,76,83,69,0
 ktcc_L_str_2405:
-        db 114,101,116,117,114,110,0
+        db 82,69,84,85,82,78,0
 ktcc_L_str_2406:
-        db 66,82,69,65,75,0
+        db 114,101,116,117,114,110,0
 ktcc_L_str_2407:
-        db 67,79,78,84,73,78,85,69,0
+        db 66,82,69,65,75,0
 ktcc_L_str_2408:
-        db 83,87,73,84,67,72,0
+        db 67,79,78,84,73,78,85,69,0
 ktcc_L_str_2409:
-        db 67,65,83,69,0
+        db 83,87,73,84,67,72,0
 ktcc_L_str_2410:
-        db 70,79,82,0
+        db 67,65,83,69,0
 ktcc_L_str_2411:
-        db 99,109,109,95,101,110,116,114,121,0
+        db 70,79,82,0
 ktcc_L_str_2412:
-        db 99,97,108,99,0
+        db 99,109,109,95,101,110,116,114,121,0
 ktcc_L_str_2413:
-        db 108,111,111,112,0
+        db 99,97,108,99,0
 ktcc_L_str_2414:
-        db 102,111,114,40,59,59,41,0
+        db 108,111,111,112,0
 ktcc_L_str_2415:
-        db 105,111,0
+        db 102,111,114,40,59,59,41,0
 ktcc_L_str_2416:
-        db 46,100,105,114,46,0
+        db 105,111,0
 ktcc_L_str_2417:
-        db 99,109,109,95,100,105,114,95,0
+        db 46,100,105,114,46,0
 ktcc_L_str_2418:
-        db 115,99,0
+        db 99,109,109,95,100,105,114,95,0
 ktcc_L_str_2419:
-        db 103,101,116,0
+        db 115,99,0
 ktcc_L_str_2420:
-        db 109,111,117,115,101,0
+        db 103,101,116,0
 ktcc_L_str_2421:
-        db 84,105,109,101,114,0
+        db 109,111,117,115,101,0
 ktcc_L_str_2422:
-        db 114,101,118,105,115,101,0
+        db 84,105,109,101,114,0
 ktcc_L_str_2423:
-        db 114,117,110,0
+        db 114,101,118,105,115,101,0
 ktcc_L_str_2424:
-        db 114,101,97,100,95,112,97,116,104,0
+        db 114,117,110,0
 ktcc_L_str_2425:
-        db 69,65,88,0
+        db 114,101,97,100,95,112,97,116,104,0
 ktcc_L_str_2426:
-        db 43,45,42,47,37,38,124,94,0
+        db 69,65,88,0
 ktcc_L_str_2427:
-        db 40,38,0
+        db 43,45,42,47,37,38,124,94,0
 ktcc_L_str_2428:
-        db 105,110,118,97,108,105,100,32,100,101,102,105,110,105,116,105,111,110,32,102,105,108,101,32,39,37,115,39,0
+        db 40,38,0
 ktcc_L_str_2429:
-        db 76,73,66,82,65,82,89,0
+        db 105,110,118,97,108,105,100,32,100,101,102,105,110,105,116,105,111,110,32,102,105,108,101,32,39,37,115,39,0
 ktcc_L_str_2430:
-        db 69,88,80,79,82,84,83,0
+        db 76,73,66,82,65,82,89,0
 ktcc_L_str_2431:
-        db 112,114,101,102,105,120,0
+        db 69,88,80,79,82,84,83,0
 ktcc_L_str_2432:
-        db 105,110,118,97,108,105,100,32,100,101,102,105,110,105,116,105,111,110,32,102,105,108,101,32,39,37,115,39,32,97,116,32,108,105,110,101,32,37,100,0
+        db 112,114,101,102,105,120,0
 ktcc_L_str_2433:
-        db 78,79,78,65,77,69,0
+        db 105,110,118,97,108,105,100,32,100,101,102,105,110,105,116,105,111,110,32,102,105,108,101,32,39,37,115,39,32,97,116,32,108,105,110,101,32,37,100,0
 ktcc_L_str_2434:
-        db 32,9,61,64,0
+        db 78,79,78,65,77,69,0
 ktcc_L_str_2435:
-        db 95,46,36,63,45,0
+        db 32,9,61,64,0
 ktcc_L_str_2436:
-        db 99,111,110,102,108,105,99,116,105,110,103,32,105,109,112,111,114,116,32,39,37,115,39,0
+        db 95,46,36,63,45,0
 ktcc_L_str_2437:
-        db 46,115,104,115,116,114,116,97,98,0
+        db 99,111,110,102,108,105,99,116,105,110,103,32,105,109,112,111,114,116,32,39,37,115,39,0
 ktcc_L_str_2438:
-        db 116,111,111,32,109,97,110,121,32,69,76,70,32,115,101,99,116,105,111,110,115,0
+        db 46,115,104,115,116,114,116,97,98,0
 ktcc_L_str_2439:
         db 111,98,106,101,99,116,32,116,111,111,32,108,97,114,103,101,0
 ktcc_L_str_2440:

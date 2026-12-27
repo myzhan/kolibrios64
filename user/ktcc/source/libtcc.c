@@ -583,6 +583,8 @@ ST_FUNC Section *new_section(TCCState *s1, const char *name, int sh_type, int sh
     if (sh_flags & SHF_PRIVATE) {
         dynarray_add((void ***)&s1->priv_sections, &s1->nb_priv_sections, sec);
     } else {
+        if (s1->nb_sections >= SHN_LORESERVE - 1)
+            tcc_error("too many ELF sections");
         sec->sh_num = s1->nb_sections;
         dynarray_add((void ***)&s1->sections, &s1->nb_sections, sec);
     }

@@ -1,7 +1,7 @@
 /* ELF64 ET_REL interchange for the freestanding KTCC driver. Use TinyCC's
  * symbol resolution and relocation machinery. The guest only has sequential
  * input and transactional output, so work on a bounded snapshot per file. */
-enum { OBJECT_LIMIT=KT_OBJECT_LIMIT, OBJECT_SECTIONS=256 };
+enum { OBJECT_LIMIT=KT_OBJECT_LIMIT, OBJECT_SECTIONS=SHN_LORESERVE-1 };
 
 /* Merge tentative definitions from C and ET_REL the same way. A real
  * definition wins in either input order. Two COMMON declarations reserve
@@ -108,18 +108,46 @@ static unsigned char *object_image(TCCState *s,unsigned *length) {
     return buf;
 }
 
-/* Section groups belong to one link, including archive rescans. Keep
- * singleton groups in the section table so a partial link can take part
- * in a later COMDAT selection. Equal section names are not signatures. */
-static int known_group(TCCState *s,const char *signature) {
-    Elf64_Sym *sym=(Elf64_Sym *)symtab_section->data;
+/* Index ordinary sections by name and COMDAT groups by signature.
+ * Group members with equal names must keep separate storage. Pointers to
+ * signatures in the output string table are valid until symbol merging. */
+typedef struct {
+    const char *name;
+    Section *section;
+} SectionKey;
+
+static SectionKey *section_key(SectionKey *keys,unsigned mask,const char *name,int group) {
+    /* Mix the entire name into the low bits. The ELF symbol hash leaves
+     * long runs of numbered section names in the same few buckets. */
+    unsigned h=2166136261u;
+    for(const unsigned char *p=(const unsigned char *)name;*p;p++) h=(h^*p)*16777619u;
+    unsigned slot=h&mask;
+    for(;;slot=(slot+1)&mask) {
+        SectionKey *k=keys+slot;
+        if(!k->name) { k->name=name; return k; }
+        if((k->section->sh_type==SHT_GROUP)==group && !strcmp(k->name,name)) return k;
+    }
+}
+
+static SectionKey *section_keys(TCCState *s,unsigned count,unsigned *mask) {
+    unsigned slots=16;
+    while(slots<2*(s->nb_sections+count)) slots*=2;
+    *mask=slots-1;
+    SectionKey *keys=tcc_mallocz(slots*sizeof(*keys));
+    Elf64_Sym *symbols=(Elf64_Sym *)symtab_section->data;
     for(int j=1;j<s->nb_sections;j++) {
         Section *sec=s->sections[j];
-        if(sec->sh_type==SHT_GROUP && sec->sh_info && read32le(sec->data)==GRP_COMDAT &&
-           !strcmp((char *)symtab_section->link->data+sym[sec->sh_info].st_name,signature))
-            return 1;
+        if(sec->sh_flags&SHF_GROUP) continue;
+        int group=sec->sh_type==SHT_GROUP;
+        const char *name=sec->name;
+        if(group) {
+            if(!sec->sh_info || read32le(sec->data)!=GRP_COMDAT) continue;
+            name=(char *)symtab_section->link->data+symbols[sec->sh_info].st_name;
+        }
+        SectionKey *k=section_key(keys,*mask,name,group);
+        if(!k->section) k->section=sec;
     }
-    return 0;
+    return keys;
 }
 
 /* Clang emits FDEs for ordinary and grouped functions together. An FDE
@@ -190,13 +218,13 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
         goto invalid;
     Elf64_Shdr *table=tcc_malloc(count*sizeof(*table));
     memcpy(table,buf+eh->e_shoff,count*sizeof(*table));
-    unsigned char owner[OBJECT_SECTIONS]={0};
+    unsigned short *owner=tcc_mallocz(count*sizeof(*owner));
     unsigned frame_index=0;
     unsigned char *frame_data=NULL;
     Elf64_Rela *frame_relocs=NULL;
     Elf64_Shdr *names=table+eh->e_shstrndx,*symbols=NULL;
     if(table->sh_type!=SHT_NULL||names->sh_type!=SHT_STRTAB) goto invalid;
-    unsigned char discarded[OBJECT_SECTIONS]={0};
+    unsigned char *discarded=tcc_mallocz(count);
     if(!names->sh_size || names->sh_offset>size || names->sh_size>size-names->sh_offset ||
        buf[names->sh_offset+names->sh_size-1]) goto invalid;
     for(unsigned i=1;i<count;i++) {
@@ -236,6 +264,8 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
     unsigned nsyms=symbols->sh_size/sizeof(*sym);
     char *str=(char *)buf+strings->sh_offset;
     unsigned char *used=tcc_mallocz(nsyms);
+    unsigned mask;
+    SectionKey *keys=section_keys(s,count,&mask);
     int duplicates=0;
     for(unsigned i=1;i<count;i++) {
         Elf64_Shdr *g=table+i;
@@ -246,10 +276,8 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
         const char *signature=str+sym[g->sh_info].st_name;
         unsigned flags=read32le(buf+g->sh_offset);
         if(flags&~GRP_COMDAT || (flags && !*signature)) goto invalid;
-        int duplicate=flags && known_group(s,signature);
-        for(unsigned j=1;flags && j<i;j++)
-            if(table[j].sh_type==SHT_GROUP && read32le(buf+table[j].sh_offset)==GRP_COMDAT &&
-               !strcmp(signature,str+sym[table[j].sh_info].st_name)) duplicate=1;
+        SectionKey *key=flags?section_key(keys,mask,signature,1):NULL;
+        int duplicate=key && key->section;
         for(unsigned j=4;j<g->sh_size;j+=4) {
             unsigned k=read32le(buf+g->sh_offset+j);
             if(k<=i || k>=count || !(table[k].sh_flags&SHF_GROUP) || owner[k] ||
@@ -264,6 +292,7 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
             continue;
         }
         Section *out=new_section(s,".group",SHT_GROUP,0);
+        if(key) key->section=out;
         out->link=symtab_section;
         out->sh_addralign=out->sh_entsize=4;
         write32le(section_ptr_add(out,4),flags);
@@ -324,10 +353,12 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
            (!(sh->sh_flags&SHF_ALLOC) && !coverage) ||
            (sh->sh_flags&~(SHF_ALLOC|SHF_WRITE|SHF_EXECINSTR|SHF_GROUP|0x200000UL))||
            (sh->sh_type==SHT_NOBITS && !(sh->sh_flags&SHF_WRITE))) goto invalid;
-        Section *sec=NULL;
-        for(int j=1;!owner[i] && j<s->nb_sections;j++)
-            if(!(s->sections[j]->sh_flags&SHF_GROUP) && !strcmp(s->sections[j]->name,name)) {sec=s->sections[j];break;}
-        if(!sec) sec=new_section(s,name,sh->sh_type,sh->sh_flags);
+        SectionKey *key=owner[i]?NULL:section_key(keys,mask,name,0);
+        Section *sec=key?key->section:NULL;
+        if(!sec) {
+            sec=new_section(s,name,sh->sh_type,sh->sh_flags);
+            if(key) key->section=sec;
+        }
         if(sec->sh_type!=sh->sh_type||sec->sh_flags!=sh->sh_flags) goto invalid;
         if(align>sec->sh_addralign) sec->sh_addralign=align;
         size_t base=(sec->data_offset+align-1)&-align;
@@ -341,6 +372,7 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
                    frame_index && table[frame_index].sh_info==i?frame_data:buf+sh->sh_offset,
                    sh->sh_size);
     }
+    tcc_free(keys);
     int *indices=tcc_mallocz(nsyms*sizeof(int));
     for(unsigned i=1;i<nsyms;i++) {
         unsigned index=sym[i].st_shndx;
@@ -422,8 +454,11 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
         int signature=indices[table[i].sh_info];
         if(signature<=0) goto invalid;
         g->sh_info=signature;
-        for(unsigned j=1;j<count;j++) {
-            if(owner[j]!=i || discarded[j]) continue;
+        /* Each member was checked for a unique owner above. Follow the
+         * group's list directly instead of rescanning all sections. */
+        for(unsigned at=4;at<table[i].sh_size;at+=4) {
+            unsigned j=read32le(buf+table[i].sh_offset+at);
+            if(discarded[j]) continue;
             Section *member=map[j].s;
             if(table[j].sh_type==SHT_RELA) {
                 Section *target=map[table[j].sh_info].s;
@@ -437,6 +472,8 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
         }
         if(g->data_offset==4) goto invalid;
     }
+    tcc_free(owner);
+    tcc_free(discarded);
     tcc_free(frame_data);
     tcc_free(frame_relocs);
     tcc_free(used);

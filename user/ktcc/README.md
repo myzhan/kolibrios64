@@ -326,7 +326,9 @@ drops non-allocated .debug_* sections and ignores Clang address
 significance metadata. A freestanding Clang build can use
 `-target x86_64-unknown-linux-gnu -fPIC -ffreestanding -c` with the K64
 ABI and headers. The compiler accepts relocatable objects up to 64 MiB with at
-most 256 sections. Small K64APP01 programs keep the compact layout (2 MiB
+most 65,279 sections (the ordinary ELF index range). Partial links must
+also fit this limit after adding symbol, relocation and string tables.
+Extended indices via SHN_XINDEX are unsupported. Small K64APP01 programs keep the compact layout (2 MiB
 image and 0x1ef000 writable bytes). When either limit is exceeded, KTCC
 automatically selects a 48-byte header with flag 4, except when a fixed
 compact address is requested with `-Ttext`. The segmented format allows
