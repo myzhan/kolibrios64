@@ -14,7 +14,7 @@ from native_fasm import compile_c, fasm_source
 def generate(clang):
     with tempfile.TemporaryDirectory(prefix='k64-shell.') as directory:
         work = Path(directory)
-        for name in ('shell.c', 'path.c'):
+        for name in ('shell.c', 'path.c', 'echo.c'):
             (work/name).write_bytes((HERE/name).read_bytes())
         asm = compile_c(work/'shell.c', clang, extra_flags=('-Wall', '-Wextra', '-Werror'))
     # The two CMD flags occupy the first bytes after the common workspace.

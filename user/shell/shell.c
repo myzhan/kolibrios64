@@ -247,3 +247,5 @@ void shell_main(char *args, int classic)
         if (status > 0) shell_invoke(execute_line, 0, command);
     }
 }
+
+#include "echo.c"

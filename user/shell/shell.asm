@@ -163,7 +163,21 @@ cmd_pwd:
         call    write_z
         jmp     newline
 
-include 'echo.inc'
+cmd_echo:
+        mov     rdi,rsi
+        call_shell_c shell_echo
+        ret
+
+shell_mutate:
+        mov     r10,rcx
+        mov     eax,SYS_MUTATE
+        syscall
+        ret
+
+shell_usage:
+        jmp     command_usage
+shell_error:
+        jmp     file_error
 
 cmd_clear:
         lea     rsi, [formfeed]
