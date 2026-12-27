@@ -429,3 +429,164 @@ void check_box_mouse2(check_box *b,const BoxCanvas *c,int x,int y,unsigned butto
     b->flags^=ch_flag_en;
     check_box_draw2(b,c);
 }
+
+// Labels follow function 4: 6x9, 8x16 CP866, UTF-16LE or UTF-8.
+// The canvas consumes one encoded character at a time.
+static void box_label(const BoxCanvas *c,int x,int y,const char *text,unsigned length,
+                      unsigned ink,int opaque,unsigned background) {
+    unsigned font=(ink>>24)&0x37,encoding=font&0x30,scale=1+(font&7);
+    unsigned w=(encoding?8:6)*scale,h=(encoding?16:9)*scale;
+    while (text && length-- && x<=65535) {
+        unsigned bytes=1;
+        if (encoding==0x20) {
+            if (!(text[0] || text[1])) break;
+            bytes=2;
+        } else {
+            if (!*text) break;
+            if (encoding==0x30) {
+                unsigned code;
+                bytes=utf8_cell(text,4,&code);
+            }
+        }
+        char glyph[6];
+        for (unsigned i=0;i<bytes;++i) glyph[i]=text[i];
+        glyph[bytes]=glyph[bytes+1]=0;
+        if (opaque) c->fill(x,y,w,h,background&0xffffff);
+        c->glyph(x,y,font,ink&0xffffff,glyph);
+        x+=w;
+        text+=bytes;
+    }
+}
+
+// optionbox.asm draws all labels once. On mouse events only the square
+// marks change, including the old selection in each affected group.
+static void option_marks(option_box **list,const BoxCanvas *c) {
+    for (;*list;list++) {
+        option_box *o=*list;
+        if (o->size<3 || o->size>65535) continue;
+        unsigned inset=high(1,o->size/4),width=o->size-2*inset;
+        unsigned ink=o->selected && *o->selected==o ? o->border_color : o->color;
+        c->fill(o->posx+inset,o->posy+inset,width,width,ink);
+    }
+}
+
+void option_box_draw(option_box **list,const BoxCanvas *c) {
+    if (!list) return;
+    for (option_box **it=list;*it;it++) {
+        option_box *o=*it;
+        unsigned x=o->posx,y=o->posy,n=o->size;
+        if (!n || n>65535) continue;
+        c->fill(x,y,n,n,o->border_color);
+        if (n>2) c->fill(x+1,y+1,n-2,n-2,o->color);
+        if (o->text_margin>65535) continue;
+        unsigned count=o->text_color&0x80000000 ? 65535 : o->text_len;
+        box_label(c,x+n+o->text_margin,(int)(y+n/2)-3,o->text,count,o->text_color,0,0);
+    }
+    option_marks(list,c);
+}
+
+void option_box_mouse(option_box **list,const BoxCanvas *c,int x,int y,unsigned buttons) {
+    if (!list || !(buttons&0x71f)) return;
+    for (option_box **it=list;*it;it++) {
+        option_box *o=*it;
+        if (!o->selected || !o->size || o->size>65535) continue;
+        unsigned long width=o->size+(unsigned long)o->text_margin+6UL*o->text_len;
+        if (x>=o->posx && (unsigned)(x-o->posx)<=width &&
+            y>=o->posy && (unsigned)(y-o->posy)<=o->size) *o->selected=o;
+    }
+    option_marks(list,c);
+}
+
+// d_button.asm uses function 65. Convert each scanline to runs of one
+// color so the original two-callback canvas also works for picture buttons.
+static unsigned button_pixel(const unsigned char *row,unsigned x,unsigned bits,
+                             const unsigned *palette) {
+    if (bits<=8) {
+        unsigned bit=x*bits;
+        unsigned index=(row[bit/8]>>(8-bits-(bit&7)))&((1u<<bits)-1);
+        return palette[index]&0xffffff;
+    }
+    if (bits==9) return row[x]*0x010101u;
+    if (bits<=16) {
+        unsigned v=row[2*x]|(row[2*x+1]<<8);
+        unsigned blue=(v&31)<<3;
+        if (bits==15) return blue|((v&0x3e0)<<6)|((v&0x7c00)<<9);
+        return blue|((v&0x7e0)<<5)|((v&0xf800)<<8);
+    }
+    const unsigned char *p=row+x*(bits/8);
+    return p[0]|(p[1]<<8)|(p[2]<<16);
+}
+
+void dbutton_draw(pict_button *b,const BoxCanvas *c) {
+    unsigned x=b->x_w>>16,y=b->y_h>>16,w=b->x_w&65535,h=b->y_h&65535;
+    const unsigned char *image=b->select==2 ? b->click_raw :
+                               b->select==1 ? b->active_raw : b->passive_raw;
+    unsigned bits=b->resolution_raw;
+    if (!image || !w || !h) return;
+    if (bits<=8) {
+        if (!b->palette_raw || !bits || (bits&(bits-1))) return;
+    } else if (bits!=9 && bits!=15 && bits!=16 && bits!=24 && bits!=32) return;
+    unsigned storage=bits==9 ? 8 : bits==15 ? 16 : bits;
+    long stride=(long)((w*storage+7)/8)+(int)b->offset_raw;
+    for (unsigned j=0;j<h;++j) {
+        const unsigned char *row=image+j*stride;
+        unsigned start=0,color=button_pixel(row,0,bits,b->palette_raw);
+        for (unsigned i=1;i<w;i++) {
+            unsigned next=button_pixel(row,i,bits,b->palette_raw);
+            if (next==color) continue;
+            c->fill(x+start,y+j,i-start,1,color);
+            start=i;
+            color=next;
+        }
+        c->fill(x+start,y+j,w-start,1,color);
+    }
+}
+
+void dbutton_mouse(pict_button *b,const BoxCanvas *c,int x,int y,unsigned buttons,
+                   void (*delay)(unsigned)) {
+    b->mouse_keys_old=b->mouse_keys;
+    b->mouse_keys=(buttons&31)|((buttons>>8)&7);
+    b->mouse_pos=((unsigned)x<<16)|(unsigned short)y;
+    unsigned inside=(unsigned)x-(b->x_w>>16)<=(b->x_w&65535) &&
+                    (unsigned)y-(b->y_h>>16)<=(b->y_h&65535);
+    if (inside && (b->mouse_keys&1)) {
+        if (b->mouse_keys_old==b->mouse_keys) return;
+        b->select=2;
+        dbutton_draw(b,c);
+        if (delay) delay(25);
+        b->select=1;
+        dbutton_draw(b,c);
+        b->click=1; // The caller clears the latch after handling it.
+    } else if (b->select!=inside) {
+        b->select=inside;
+        dbutton_draw(b,c);
+    }
+}
+
+// frame.asm paints the bottom/right edges last, including the corners.
+static void frame_edges(const BoxCanvas *c,int x,int y,int w,int h,
+                        unsigned top,unsigned bottom) {
+    c->fill(x,y,w,1,top);
+    c->fill(x,y,1,h,top);
+    c->fill(x,y+h-1,w,1,bottom);
+    c->fill(x+w-1,y,1,h,bottom);
+}
+
+void frame_draw(box_frame *f,const BoxCanvas *c) {
+    int x=f->x_w>>16,y=f->y_h>>16,w=f->x_w&65535,h=f->y_h&65535;
+    if (w<2 || h<2) return;
+    unsigned style=f->flags&14,a=f->ext_col,b=f->int_col;
+    int outer=style==FR_SUNKEN || style==FR_ETCHED;
+    int inner=style==FR_SUNKEN || style==FR_RIDGED;
+    frame_edges(c,x,y,w,h,outer?b:a,outer || style==FR_DOUBLE ? a:b);
+    if (w>=4 && h>=4)
+        frame_edges(c,x+1,y+1,w-2,h-2,inner || style==FR_DOUBLE ? b:a,inner?a:b);
+    if ((f->flags&FR_FILLED) && w>4 && h>4)
+        c->fill(x+2,y+2,w-4,h-4,f->font_bg_color&0xffffff);
+    if (f->flags&FR_CAPTION) {
+        int baseline=y-(int)(f->font_size_y&65535)/2-!(f->font_size_y&1);
+        if (f->text_position) baseline+=h;
+        unsigned ink=(f->font_color&0xffffff)|((f->font_number&3)<<28);
+        box_label(c,x+10,baseline,f->text_pointer,65535,ink,1,f->font_bg_color);
+    }
+}

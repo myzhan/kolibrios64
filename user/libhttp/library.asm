@@ -13,13 +13,17 @@ include '../common/http-api.inc'
 base = 0x100400000
 org base
         dq LIBRARY_V2_MAGIC
-        dd image_end-base,6,image_end-base,memory_end-base,0,code_start-base
+        dd image_end-base,8,image_end-base,memory_end-base,0,code_start-base
         dd prepare-base,prepare_name-base
         dd start_transfer-base,start_name-base
         dd receive-base,receive_name-base
         dd stop_transfer-base,stop_name-base
         dd response_target-base,target_name-base
         dd adopt-base,adopt_name-base
+        dd prepare_ex-base,prepare_ex_name-base
+        dd response_status_line-base,status_name-base
+prepare_ex_name db 'prepare_ex',0
+status_name db 'response_status_line',0
 adopt_name db 'adopt',0
 target_name db 'response_target',0
 prepare_name db 'prepare',0
@@ -72,10 +76,26 @@ adopt:
         call    relay_begin
         jmp     success
 prepare:
+        xor     edx,edx
+prepare_ex:
+        test    rdi,rdi
+        jz      busy
+        test    rsi,rsi
+        jz      busy
         cmp     qword [owner],0
+        je      .ready
+        cmp     [owner],rdi
         jne     busy
+        cmp     dword [phase],COMPLETE
+        jne     busy
+        cmp     byte [tcp_open],0
+        je      busy
+.ready:
         preserve
+        test    edx,1 shl 8
+        setnz   [keep]
         mov     [owner],rdi
+        mov     qword [status_ptr],0
         mov     dword [phase],IDLE
         mov     dword [status_code],0
         mov     qword [rdi+FLAGS],0
@@ -94,6 +114,50 @@ prepare:
         call    load_http_proxy
         call    parse_url
         jc      reject
+        ; A WebView relay is a separate route. Never retain it or
+        ; confuse the proxy endpoint with a direct HTTP origin.
+        lea     rsi,[url]
+        call    link_http_scheme
+        cmp     eax,1
+        je      .direct
+        mov     byte [keep],0
+        jmp     .close
+.direct:
+        cmp     byte [tcp_open],0
+        je      .build
+        mov     eax,[remote_port]
+        cmp     eax,[saved_port]
+        jne     .close
+        lea     rsi,[hostname]          ; normalized by http_read_authority
+        lea     rdi,[saved_host]
+.compare:
+        lodsb
+        scasb
+        jne     .close
+        test    al,al
+        jnz     .compare
+        jmp     .build
+.close:
+        call    close_http_connection
+.build:
+        cmp     byte [keep],0
+        je      .publish
+        mov     eax,[remote_port]
+        mov     [saved_port],eax
+        lea     rsi,[hostname]
+        lea     rdi,[saved_host]
+        mov     ecx,254
+        rep movsb
+        mov     eax,[req_len]
+        sub     eax,http_close.end-http_close
+        lea     rdi,[request]
+        add     rdi,rax
+        lea     rsi,[http_keep]
+        mov     ecx,http_keep.end-http_keep
+        rep movsb
+        add     eax,http_keep.end-http_keep
+        mov     [req_len],eax
+.publish:
         mov     rdi,[owner]
         lea     rax,[request]
         mov     [rdi+REQUEST],rax
@@ -102,6 +166,7 @@ prepare:
         mov     [rdi+LENGTH],eax
         jmp     success
 reject:
+        call    close_http_connection
         mov     qword [owner],0
         jmp     failure
 busy:
@@ -119,10 +184,31 @@ start_transfer:
         ja      busy
         mov     [req_len],eax
         preserve
+        cmp     dword [request],'HEAD'
+        sete    [no_body]
+        cmp     byte [tcp_open],0
+        je      .new
+        ; Recheck after POST staging, before sending even one byte.
+        ; A FIN can be handled by reconnecting. Unsolicited bytes
+        ; are a framing error, never the reply to this request.
+        call    peek_http
+        je      .reuse
+        test    rax,rax
+        jg      .surplus
+        call    close_http_connection
+.new:
         call    begin_download
         cmp     dword [phase],FAILED
         je      failure
         jmp     success
+.reuse:
+        call    reset_http_response
+        mov     dword [phase],SENDING
+        call    refresh_deadline
+        jmp     success
+.surplus:
+        call    http_invalid_header
+        jmp     failure
 receive:
         test    rdi,rdi
         jz      busy
@@ -139,6 +225,13 @@ receive:
         call    relay_pump
         jmp     .update
 .socket:
+        cmp     dword [phase],RECEIVING
+        jne     .advance
+        cmp     qword [handoff_info],0
+        jne     .advance
+        call    read_response
+        jmp     .update
+.advance:
         call    advance_download
 .update:
         mov     rdi,[owner]
@@ -165,8 +258,11 @@ receive:
         mov     eax,1
         jmp     restore_regs
 .done:
-        and     dword [rdi+FLAGS],not 32
         or      dword [rdi+FLAGS],4
+        and     dword [rdi+FLAGS],not 32
+        cmp     byte [tcp_open],0
+        je      success
+        or      dword [rdi+FLAGS],32
         jmp     success
 stop_transfer:
         test    rdi,rdi
@@ -177,6 +273,9 @@ stop_transfer:
         call    relay_close
         mov     qword [handoff_info],0
         call    release_download
+        mov     rdi,[owner]
+        and     dword [rdi+FLAGS],not 32
+        mov     qword [status_ptr],0
         mov     qword [owner],0
 success:
         xor     eax,eax
@@ -200,8 +299,11 @@ restore_regs:
         pop     rbx
         ret
 
-; Header lines include a CRLF on the wire so NUL termination fits within
-; HTTP_HEADER_LIMIT. Ignore interim fields, chunk sizes and trailers.
+include 'session.inc'
+
+; Keep the ABI's NUL-separated fields at the front and the status line
+; at the far end. Both fit because every wire line costs two CRLF bytes
+; and consume_response bounds their combined size by HTTP_HEADER_LIMIT.
 http_capture_line:
         mov     rdi,[owner]
         cmp     dword [body_state],H_STATUS
@@ -211,22 +313,51 @@ http_capture_line:
         mov     qword [rdi+EXPECTED],0
         cmp     byte [rsi+7],'1'
         sete    byte [rdi+FLAGS]
-        ret
+        lea     rdi,[rdi+LINES+HTTP_HEADER_LIMIT-1]
+        sub     rdi,rcx
+        mov     [status_ptr],rdi
+        jmp     .copy
 .field:
-        cmp     dword [body_state],H_FIELDS
-        jne     .out
         test    ecx,ecx
         jz      .out
+        cmp     dword [body_state],H_TRAILERS
+        je      .connection
+        cmp     dword [body_state],H_FIELDS
+        jne     .out
+        cmp     dword [status_code],200
+        jb      .out
         mov     eax,[rdi+FIELDS]
         lea     edx,[rax+rcx+1]
         mov     [rdi+FIELDS],edx
         lea     rdi,[rdi+rax+LINES]
+.copy:
         push    rsi
         push    rcx
         inc     ecx
         rep movsb
         pop     rcx
         pop     rsi
+        cmp     dword [body_state],H_STATUS
+        je      .out
+.connection:
+        cmp     byte [keep],0
+        je      .out
+        push    rsi
+        push    rcx
+        call    check_connection
+        pop     rcx
+        pop     rsi
+.out:
+        ret
+response_status_line:
+        xor     eax,eax
+        test    rdi,rdi
+        jz      .out
+        cmp     [owner],rdi
+        jne     .out
+        test    dword [rdi+FLAGS],2
+        jz      .out
+        mov     rax,[status_ptr]
 .out:
         ret
 http_timeout:
@@ -240,7 +371,12 @@ http_invalid_header:
 http_output_begin:
         mov     rdi,[handoff_info]
         test    rdi,rdi
-        jz      .header
+        jnz     .handoff
+        cmp     dword [status_code],304
+        jne     .header
+        mov     byte [no_body],1
+        jmp     .header
+.handoff:
         mov     eax,[relay_kind]
         stosd
         lea     rsi,[url]
@@ -250,6 +386,17 @@ http_output_begin:
 .header:
         mov     rdi,[owner]
         or      dword [rdi+FLAGS],2
+        ; HEAD and 304 may advertise the representation length or
+        ; coding. There must be no payload in this or a later read.
+        cmp     qword [handoff_info],0
+        jne     http_output_commit
+        cmp     byte [no_body],0
+        je      http_output_commit
+        cmp     r12,r13
+        je      http_output_commit
+        or      dword [rdi+FLAGS],1 shl 16
+        mov     eax,-1
+        ret
 http_output_abort:
 http_output_commit:
         xor     eax,eax
@@ -316,6 +463,11 @@ image_end:
 virtual at image_end
 owner rq 1
 handoff_info rq 1
+status_ptr rq 1
+saved_port rd 1
+saved_host rb 254
+keep rb 1
+no_body rb 1
 webview_download_receiver
 http_client_storage
 memory_end:

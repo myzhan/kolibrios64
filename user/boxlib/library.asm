@@ -4,7 +4,7 @@ include '../common/library.inc'
 base = 0x100400000
 org base
         dq LIBRARY_V2_MAGIC
-        dd image_end-base,16,image_end-base,image_end-base,0,code_start-base
+        dd image_end-base,21,image_end-base,image_end-base,0,code_start-base
         dd edit_box_draw-base,draw_name-base
         dd edit_box_set_text-base,set_name-base
         dd edit_box_key-base,key_name-base
@@ -21,6 +21,16 @@ org base
         dd init_checkbox2-base,init_checkbox2_name-base
         dd check_box_draw2-base,check_box_draw2_name-base
         dd check_box_mouse2-base,check_box_mouse2_name-base
+        dd option_box_draw-base,option_box_draw_name-base
+        dd option_box_mouse-base,option_box_mouse_name-base
+        dd dbutton_draw-base,dbutton_draw_name-base
+        dd dbutton_mouse-base,dbutton_mouse_name-base
+        dd frame_draw-base,frame_draw_name-base
+option_box_draw_name db 'option_box_draw',0
+option_box_mouse_name db 'option_box_mouse',0
+dbutton_draw_name db 'dbutton_draw',0
+dbutton_mouse_name db 'dbutton_mouse',0
+frame_draw_name db 'frame_draw',0
 init_checkbox2_name db 'init_checkbox2',0
 check_box_draw2_name db 'check_box_draw2',0
 check_box_mouse2_name db 'check_box_mouse2',0

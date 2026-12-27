@@ -12,6 +12,7 @@ typedef struct {
     long pos,begin;
     char block[1024],line[LINE];
     int nl,last;
+    unsigned line_bytes;
 } File;
 static unsigned len(const char *s) {
     unsigned n=0;
@@ -59,6 +60,7 @@ static int line(File *f) {
         f->line[n++]=c;
     }
     f->line[n]=0;
+    f->line_bytes=n;
     return f->pos!=f->begin;
 }
 typedef struct {
@@ -109,6 +111,7 @@ static int scan(File *f,Query *q) {
     return status;
 }
 static int read_query(Query *q,char *buf,unsigned size) {
+    if(!q->path || (!q->each_section && !q->section)) return -1;
     File f;
     f.fd=OS(4,q->path,0,0,0);
     if(f.fd<0) return -1;
@@ -117,8 +120,13 @@ static int read_query(Query *q,char *buf,unsigned size) {
     OS(6,f.fd,0,0,0);
     if(rc<0 || (q->section && !q->found)) return -1;
     if(buf) {
-        if(!q->matched || len(q->value)>=size) return -1;
-        for(unsigned i=0;(buf[i]=q->value[i]);i++) {}
+        // Like libini._.low.read_value, a short buffer still reports success
+        // for an existing key. Trim blanks at the new end of the prefix.
+        if(!q->matched || !size) return -1;
+        unsigned i=0;
+        while(i+1<size && q->value[i]) { buf[i]=q->value[i]; i++; }
+        while(i && space(buf[i-1])) i--;
+        buf[i]=0;
     }
     return 0;
 }
@@ -155,6 +163,7 @@ static int copy(File *f,long start,long end) {
     return 1;
 }
 static int name_ok(const char *s,char delim) {
+    if(!s) return 0;
     unsigned n=len(s);
     if(!n || n>LINE-4 || space(*s) || space(s[n-1])) return 0;
     for(;*s;s++) if(*s==delim || *s=='\r' || *s=='\n') return 0;
@@ -162,6 +171,7 @@ static int name_ok(const char *s,char delim) {
 }
 // Stage a byte-exact splice, keeping comments, unrelated sections and EOLs.
 static int update(Query *q,const char *value,unsigned n) {
+    if(!q->path || !q->section) return -1;
     File f;
     f.fd=OS(4,q->path,0,0,0);
     f.at=f.end=f.pos=f.nl=0;
@@ -172,7 +182,7 @@ static int update(Query *q,const char *value,unsigned n) {
         if(size<0 || OS(7,f.fd,0,0,0)!=0 || scan(&f,q)<0) goto close;
     } else if(f.fd!=-3 || !value) return -1;
     if(!value && !q->found) { result=1; goto close; }
-    if(q->matched && f.pos-f.begin-(q->end-q->start)+n>=LINE) goto close;
+    if(q->matched && f.line_bytes-(q->end-q->start)+n>=LINE) goto close;
     if(value && !q->matched) q->start=q->end;
     if(q->start>q->end || q->end>size) goto close;
     if(OS(11,6,q->path,0,0)<0) goto close;
@@ -234,6 +244,33 @@ static int consume(const char **p,const char *token) {
     *p=s;
     return 1;
 }
+// libini._.ascii_to_scan searches unshifted keys first, then Shift, without
+// adding implicit modifier flags. The native desktop installs KEYMAP.KEY
+// under /SETTINGS. Minimal volumes can still use the kernel layout.
+static int read_keymap(const char *path,unsigned char map[256]) {
+    int fd=OS(4,path,0,0,0);
+    if(fd<0) return 0;
+    unsigned pos=0;
+    while(pos<256) {
+        long n=OS(5,fd,map+pos,256-pos,0);
+        if(n<=0) break;
+        pos+=n;
+    }
+    OS(6,fd,0,0,0);
+    return pos==256;
+}
+static int ascii_to_scan(unsigned char key) {
+    unsigned char map[256];
+    if(!read_keymap("/SYS/KEYMAP.KEY",map) && !read_keymap("/SETTINGS/KEYMAP.KEY",map)) {
+        enum { SYS_SYSTEM=13, KEYBOARD_MAP=101, GET=0, NORMAL=1, SHIFT=2 };
+        if(OS(SYS_SYSTEM,KEYBOARD_MAP,GET,NORMAL,map)<0 ||
+           OS(SYS_SYSTEM,KEYBOARD_MAP,GET,SHIFT,map+128)<0) return -1;
+    }
+    for(unsigned plane=0;plane<256;plane+=128)
+        for(int i=1;i<=0x36;i++)
+            if(map[plane+i]==key) return i;
+    return -1;
+}
 static int scan_code(const char *s) {
     if(!*s) return 0;
     for(unsigned i=0;i<sizeof(keys)/sizeof(keys[0]);i++) {
@@ -243,13 +280,10 @@ static int scan_code(const char *s) {
     if((*s|32)=='f' && s[1]) {
         s++;
         unsigned n;
-        if(!decimal(&s,&n,12) || *s || !n) return -1;
+        if(!decimal(&s,&n,24) || *s || !n) return -1;
         return n+(n<=10?0x3a:0x4c);
     }
-    if(s[1]) return -1;
-    const char *layout="1234567890----qwertyuiop----asdfghjkl-----zxcvbnm";
-    for(int i=0;layout[i];i++) if(layout[i]!='-' && layout[i]==(*s|32)) return i+2;
-    return -1;
+    return s[1]?-1:ascii_to_scan((unsigned char)*s);
 }
 // Original modifier nibbles for syscall 66.4. 1=either side, 2=both,
 // 3=left, 4=right. Repeating a concrete side leaves it unchanged.

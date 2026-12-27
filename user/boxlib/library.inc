@@ -2301,29 +2301,826 @@ boxlib_LBB24_6:
         xor byte[rdi + 32], 2
         pop rbp
         jmp check_box_draw2
+option_box_draw:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 24
+        mov qword[rbp - 48], rsi
+        test rdi, rdi
+        je boxlib_LBB25_12
+        mov qword[rbp - 56], rdi
+        mov r14, rdi
+boxlib_LBB25_2:
+        mov rbx, qword[r14]
+        test rbx, rbx
+        je boxlib_LBB25_13
+        mov r15d, dword[rbx + 16]
+        lea eax, [r15 - 65536]
+        cmp eax, -65535
+        jb boxlib_LBB25_11
+        movzx r12d, word[rbx + 8]
+        movzx r13d, word[rbx + 10]
+        mov r8d, dword[rbx + 24]
+        mov edi, r12d
+        mov esi, r13d
+        mov edx, r15d
+        mov ecx, r15d
+        mov rax, qword[rbp - 48]
+        call qword[rax]
+        cmp r15d, 3
+        jb boxlib_LBB25_6
+        lea edi, [r12 + 1]
+        lea esi, [r13 + 1]
+        lea ecx, [r15 - 2]
+        mov r8d, dword[rbx + 20]
+        mov edx, ecx
+        mov rax, qword[rbp - 48]
+        call qword[rax]
+boxlib_LBB25_6:
+        mov eax, dword[rbx + 12]
+        cmp eax, 65535
+        ja boxlib_LBB25_11
+        mov r9d, dword[rbx + 28]
+        test r9d, r9d
+        js boxlib_LBB25_8
+        mov r8d, dword[rbx + 40]
+        jmp boxlib_LBB25_10
+boxlib_LBB25_8:
+        mov r8d, 65535
+boxlib_LBB25_10:
+        add r12d, r15d
+        add r12d, eax
+        shr r15d, 1
+        lea edx, [r15 + r13]
+        add edx, -3
+        mov rcx, qword[rbx + 32]
+        mov rdi, qword[rbp - 48]
+        mov esi, r12d
+        push 0
+        push 0
+        call box_label
+        pop rax
+        pop rcx
+boxlib_LBB25_11:
+        add r14, 8
+        jmp boxlib_LBB25_2
+boxlib_LBB25_13:
+        mov rdi, qword[rbp - 56]
+        mov rsi, qword[rbp - 48]
+        add rsp, 24
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        jmp option_marks
+boxlib_LBB25_12:
+        add rsp, 24
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+box_label:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 56
+        mov r14d, r8d
+        mov r15, rcx
+        mov r8d, edx
+        mov r13d, esi
+        mov qword[rbp - 80], rdi
+        mov edx, r9d
+        shr edx, 24
+        mov eax, edx
+        and eax, 55
+        mov dword[rbp - 60], eax
+        mov eax, edx
+        and eax, 7
+        inc eax
+        xor ecx, ecx
+        and edx, 48
+        mov dword[rbp - 48], edx
+        setne cl
+        push 9
+        pop rdx
+        push 16
+        pop rsi
+        cmove esi, edx
+        lea r12d, [2*rcx + 6]
+        imul r12d, eax
+        imul esi, eax
+        mov dword[rbp - 56], esi
+        mov eax, 16777215
+        and r9d, eax
+        mov dword[rbp - 64], r9d
+        and eax, dword[rbp + 24]
+        mov dword[rbp - 52], eax
+        mov dword[rbp - 44], r8d
+boxlib_LBB26_1:
+        test r15, r15
+        je boxlib_LBB26_7
+        add r14d, -1
+        jae boxlib_LBB26_7
+        cmp r13d, 65535
+        jg boxlib_LBB26_7
+        mov cl, byte[r15]
+        cmp dword[rbp - 48], 32
+        jne boxlib_LBB26_8
+        push 2
+        pop rax
+        test cl, cl
+        jne boxlib_LBB26_11
+        cmp byte[r15 + 1], 0
+        je boxlib_LBB26_7
+        jmp boxlib_LBB26_11
+boxlib_LBB26_8:
+        test cl, cl
+        je boxlib_LBB26_7
+        push 1
+        pop rax
+        cmp dword[rbp - 48], 48
+        jne boxlib_LBB26_11
+        mov rdi, r15
+        push 4
+        pop rsi
+        lea rdx, [rbp - 84]
+        call utf8_cell
+        mov r8d, dword[rbp - 44]
+boxlib_LBB26_11:
+        mov ebx, eax
+        xor eax, eax
+boxlib_LBB26_12:
+        cmp rbx, rax
+        je boxlib_LBB26_13
+        mov cl, byte[r15 + rax]
+        mov byte[rbp + rax - 70], cl
+        inc rax
+        jmp boxlib_LBB26_12
+boxlib_LBB26_13:
+        and word[rbp + rbx - 70], 0
+        cmp dword[rbp + 16], 0
+        je boxlib_LBB26_15
+        mov edi, r13d
+        mov esi, r8d
+        mov edx, r12d
+        mov ecx, dword[rbp - 56]
+        mov r8d, dword[rbp - 52]
+        mov rax, qword[rbp - 80]
+        call qword[rax]
+        mov r8d, dword[rbp - 44]
+boxlib_LBB26_15:
+        mov edi, r13d
+        mov esi, r8d
+        mov edx, dword[rbp - 60]
+        mov ecx, dword[rbp - 64]
+        lea r8, [rbp - 70]
+        mov rax, qword[rbp - 80]
+        call qword[rax + 8]
+        mov r8d, dword[rbp - 44]
+        add r13d, r12d
+        add r15, rbx
+        jmp boxlib_LBB26_1
+boxlib_LBB26_7:
+        add rsp, 56
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+option_marks:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r12
+        push rbx
+        mov rbx, rsi
+        mov r14, rdi
+        push 20
+        pop r15
+        push 24
+        pop r12
+boxlib_LBB27_1:
+        mov rax, qword[r14]
+        test rax, rax
+        je boxlib_LBB27_8
+        mov ecx, dword[rax + 16]
+        lea edx, [rcx - 65536]
+        cmp edx, -65533
+        jb boxlib_LBB27_7
+        mov edx, ecx
+        shr edx, 2
+        cmp edx, 1
+        adc edx, 0
+        mov rdi, qword[rax]
+        test rdi, rdi
+        je boxlib_LBB27_5
+        mov rsi, r12
+        cmp qword[rdi], rax
+        je boxlib_LBB27_6
+boxlib_LBB27_5:
+        mov rsi, r15
+boxlib_LBB27_6:
+        sub ecx, edx
+        sub ecx, edx
+        mov r8d, dword[rax + rsi]
+        movzx edi, word[rax + 8]
+        add edi, edx
+        movzx esi, word[rax + 10]
+        add esi, edx
+        mov edx, ecx
+        call qword[rbx]
+boxlib_LBB27_7:
+        add r14, 8
+        jmp boxlib_LBB27_1
+boxlib_LBB27_8:
+        pop rbx
+        pop r12
+        pop r14
+        pop r15
+        pop rbp
+        ret
+option_box_mouse:
+        test rdi, rdi
+        sete al
+        test r8w, 1823
+        sete r8b
+        or r8b, al
+        je boxlib_LBB28_1
+        ret
+boxlib_LBB28_1:
+        push rbp
+        mov rbp, rsp
+        push r14
+        push rbx
+        mov rax, rdi
+boxlib_LBB28_2:
+        mov r8, qword[rax]
+        test r8, r8
+        je boxlib_LBB28_11
+        mov r9, qword[r8]
+        test r9, r9
+        je boxlib_LBB28_9
+        mov r10d, dword[r8 + 16]
+        lea r11d, [r10 - 65536]
+        cmp r11d, -65535
+        jb boxlib_LBB28_9
+        movzx ebx, word[r8 + 8]
+        mov r11d, edx
+        sub r11d, ebx
+        jl boxlib_LBB28_9
+        mov ebx, dword[r8 + 12]
+        mov r14d, dword[r8 + 40]
+        add rbx, r10
+        imul r14, r14, 6
+        add r14, rbx
+        cmp r14, r11
+        jb boxlib_LBB28_9
+        movzx r11d, word[r8 + 10]
+        mov ebx, ecx
+        sub ebx, r11d
+        setl r11b
+        cmp ebx, r10d
+        seta r10b
+        or r10b, r11b
+        jne boxlib_LBB28_9
+        mov qword[r9], r8
+boxlib_LBB28_9:
+        add rax, 8
+        jmp boxlib_LBB28_2
+boxlib_LBB28_11:
+        pop rbx
+        pop r14
+        pop rbp
+        jmp option_marks
+dbutton_draw:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 72
+        mov qword[rbp - 72], rsi
+        mov eax, dword[rdi + 68]
+        xor ecx, ecx
+        cmp eax, 1
+        setne cl
+        lea rcx, [8*rcx + 24]
+        cmp eax, 2
+        push 40
+        pop rax
+        cmovne rax, rcx
+        mov rax, qword[rdi + rax]
+        mov qword[rbp - 88], rax
+        test rax, rax
+        je boxlib_LBB29_5
+        mov rbx, rdi
+        mov eax, dword[rdi + 4]
+        mov dword[rbp - 44], eax
+        movzx eax, ax
+        mov dword[rbp - 48], eax
+        test eax, eax
+        je boxlib_LBB29_5
+        mov eax, dword[rbx + 8]
+        mov qword[rbp - 64], rax
+        movzx eax, ax
+        mov qword[rbp - 96], rax
+        test eax, eax
+        je boxlib_LBB29_5
+        mov edx, dword[rbx + 48]
+        cmp edx, 8
+        ja boxlib_LBB29_6
+        cmp qword[rbx + 56], 0
+        setne al
+        mov ecx, edx
+        add ecx, -1
+        setb sil
+        and sil, al
+        test edx, ecx
+        sete al
+        test sil, al
+        jne boxlib_LBB29_8
+boxlib_LBB29_5:
+        add rsp, 72
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+boxlib_LBB29_6:
+        cmp edx, 32
+        ja boxlib_LBB29_5
+        mov eax, edx
+        mov rcx, 4311843328
+        bt rcx, rax
+        jae boxlib_LBB29_5
+boxlib_LBB29_8:
+        shr dword[rbp - 44], 16
+        mov rax, qword[rbp - 64]
+        shr eax, 16
+        mov qword[rbp - 64], rax
+        cmp edx, 15
+        push 16
+        pop rax
+        cmovne eax, edx
+        cmp edx, 9
+        push 8
+        pop rcx
+        cmovne ecx, eax
+        imul ecx, dword[rbp - 48]
+        add ecx, 7
+        shr ecx, 3
+        movsxd rax, dword[rbx + 64]
+        add rax, rcx
+        mov qword[rbp - 80], rax
+        xor r12d, r12d
+        mov dword[rbp - 56], edx
+boxlib_LBB29_9:
+        cmp r12, qword[rbp - 96]
+        je boxlib_LBB29_5
+        mov rdi, qword[rbp - 80]
+        imul rdi, r12
+        add rdi, qword[rbp - 88]
+        mov rcx, qword[rbx + 56]
+        xor r15d, r15d
+        mov qword[rbp - 112], rdi
+        xor esi, esi
+        call button_pixel
+        mov r14d, eax
+        mov rax, qword[rbp - 64]
+        mov qword[rbp - 104], r12
+        add eax, r12d
+        mov dword[rbp - 52], eax
+        push 1
+        pop r12
+boxlib_LBB29_11:
+        cmp r12d, dword[rbp - 48]
+        jae boxlib_LBB29_12
+        mov r13, rbx
+        mov rcx, qword[rbx + 56]
+        mov rdi, qword[rbp - 112]
+        mov esi, r12d
+        mov edx, dword[rbp - 56]
+        call button_pixel
+        cmp eax, r14d
+        je boxlib_LBB29_15
+        mov ebx, eax
+        mov edx, r12d
+        sub edx, r15d
+        add r15d, dword[rbp - 44]
+        mov edi, r15d
+        mov esi, dword[rbp - 52]
+        push 1
+        pop rcx
+        mov r8d, r14d
+        mov rax, qword[rbp - 72]
+        call qword[rax]
+        mov r15d, r12d
+        mov r14d, ebx
+boxlib_LBB29_15:
+        inc r12d
+        mov rbx, r13
+        jmp boxlib_LBB29_11
+boxlib_LBB29_12:
+        mov edx, dword[rbp - 48]
+        sub edx, r15d
+        add r15d, dword[rbp - 44]
+        mov edi, r15d
+        mov esi, dword[rbp - 52]
+        push 1
+        pop rcx
+        mov r8d, r14d
+        mov rax, qword[rbp - 72]
+        call qword[rax]
+        mov r12, qword[rbp - 104]
+        inc r12
+        mov edx, dword[rbp - 56]
+        jmp boxlib_LBB29_9
+button_pixel:
+        push rbp
+        mov rbp, rsp
+        cmp edx, 8
+        ja boxlib_LBB30_2
+        mov r8, rcx
+        imul esi, edx
+        mov eax, esi
+        shr eax, 3
+        movzx eax, byte[rdi + rax]
+        and esi, 7
+        add esi, edx
+        mov cl, 8
+        sub cl, sil
+        shr eax, cl
+        push -1
+        pop rsi
+        mov ecx, edx
+        shl esi, cl
+        not esi
+        and esi, eax
+        mov eax, 16777215
+        and eax, dword[r8 + 4*rsi]
+        jmp boxlib_LBB30_7
+boxlib_LBB30_2:
+        cmp edx, 9
+        jne boxlib_LBB30_4
+        mov eax, esi
+        movzx eax, byte[rdi + rax]
+        imul eax, eax, 65793
+        jmp boxlib_LBB30_7
+boxlib_LBB30_4:
+        cmp edx, 16
+        ja boxlib_LBB30_6
+        mov eax, esi
+        movzx esi, byte[rdi + 2*rax]
+        movzx edi, byte[rdi + 2*rax + 1]
+        mov r8d, edi
+        shl r8d, 8
+        or r8d, esi
+        and esi, 31
+        xor r9d, r9d
+        cmp edx, 15
+        sete al
+        setne r9b
+        or r9d, 62
+        shl r9d, 10
+        lea ecx, [rax + 5]
+        shl r8d, cl
+        or al, 16
+        mov ecx, eax
+        shl edi, cl
+        and r8d, r9d
+        and edi, 16252928
+        or edi, r8d
+        lea eax, [rdi + 8*rsi]
+        jmp boxlib_LBB30_7
+boxlib_LBB30_6:
+        shr edx, 3
+        imul edx, esi
+        movzx ecx, word[rdi + rdx]
+        movzx eax, byte[rdi + rdx + 2]
+        shl eax, 16
+        or eax, ecx
+boxlib_LBB30_7:
+        pop rbp
+        ret
+dbutton_mouse:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push rbx
+        push rax
+        mov r15, r9
+        mov r14, rsi
+        mov rbx, rdi
+        mov edi, dword[rdi + 4]
+        mov eax, dword[rbx + 16]
+        mov dword[rbx + 20], eax
+        mov esi, r8d
+        and esi, 31
+        shr r8d, 8
+        and r8d, 7
+        or r8d, esi
+        mov dword[rbx + 16], r8d
+        mov esi, edx
+        shl esi, 16
+        mov r9d, 65535
+        mov r10d, ecx
+        and r10d, r9d
+        or r10d, esi
+        mov dword[rbx + 12], r10d
+        mov esi, edi
+        shr esi, 16
+        sub edx, esi
+        and edi, r9d
+        xor esi, esi
+        cmp edx, edi
+        ja boxlib_LBB31_4
+        mov edx, dword[rbx + 8]
+        movzx edi, dx
+        shr edx, 16
+        sub ecx, edx
+        cmp ecx, edi
+        ja boxlib_LBB31_4
+        test r8b, 1
+        jne boxlib_LBB31_6
+        push 1
+        pop rsi
+boxlib_LBB31_4:
+        cmp dword[rbx + 68], esi
+        jne boxlib_LBB31_5
+boxlib_LBB31_10:
+        add rsp, 8
+        pop rbx
+        pop r14
+        pop r15
+        pop rbp
+        ret
+boxlib_LBB31_5:
+        mov dword[rbx + 68], esi
+        mov rdi, rbx
+        mov rsi, r14
+        add rsp, 8
+        pop rbx
+        pop r14
+        pop r15
+        pop rbp
+        jmp dbutton_draw
+boxlib_LBB31_6:
+        cmp eax, r8d
+        je boxlib_LBB31_10
+        mov dword[rbx + 68], 2
+        mov rdi, rbx
+        mov rsi, r14
+        call dbutton_draw
+        test r15, r15
+        je boxlib_LBB31_9
+        push 25
+        pop rdi
+        call r15
+boxlib_LBB31_9:
+        push 1
+        pop r15
+        mov dword[rbx + 68], r15d
+        mov rdi, rbx
+        mov rsi, r14
+        call dbutton_draw
+        mov dword[rbx + 72], r15d
+        jmp boxlib_LBB31_10
+frame_draw:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 56
+        mov r8d, dword[rdi + 4]
+        mov edx, dword[rdi + 8]
+        mov r12d, 65535
+        mov r14d, r8d
+        and r14d, r12d
+        and r12d, edx
+        cmp r14d, 2
+        setb al
+        cmp r12d, 2
+        setb cl
+        or cl, al
+        jne boxlib_LBB32_7
+        mov r15, rdi
+        shr r8d, 16
+        shr edx, 16
+        mov r13d, dword[rdi + 20]
+        and r13d, 14
+        mov ebx, dword[rdi + 12]
+        mov eax, dword[rdi + 16]
+        lea ecx, [r13 - 4]
+        mov dword[rbp - 68], ecx
+        test ecx, -4
+        mov r9d, ebx
+        cmove r9d, eax
+        mov dword[rbp - 72], eax
+        cmove eax, ebx
+        test r13d, r13d
+        cmove eax, ebx
+        mov dword[rsp], eax
+        mov qword[rbp - 64], rsi
+        mov rdi, rsi
+        mov qword[rbp - 56], r8
+        mov esi, r8d
+        mov qword[rbp - 48], rdx
+        mov ecx, r14d
+        mov r8d, r12d
+        call frame_edges
+        cmp r14d, 4
+        setae al
+        cmp r12d, 4
+        setae cl
+        and cl, al
+        cmp cl, 1
+        jne boxlib_LBB32_3
+        mov rax, qword[rbp - 56]
+        lea esi, [rax + 1]
+        mov rax, qword[rbp - 48]
+        lea edx, [rax + 1]
+        lea ecx, [r14 - 2]
+        test dword[rbp - 68], -5
+        mov r9d, ebx
+        mov eax, dword[rbp - 72]
+        cmove r9d, eax
+        cmovne ebx, eax
+        lea r8d, [r12 - 2]
+        test r13d, r13d
+        cmove r9d, eax
+        mov dword[rsp], ebx
+        mov rdi, qword[rbp - 64]
+        call frame_edges
+boxlib_LBB32_3:
+        mov eax, dword[r15 + 20]
+        mov ecx, eax
+        and ecx, 16
+        shr ecx, 4
+        cmp r14d, 5
+        setae dl
+        cmp r12d, 5
+        setae sil
+        and sil, dl
+        and sil, cl
+        cmp sil, 1
+        jne boxlib_LBB32_5
+        mov rax, qword[rbp - 56]
+        lea edi, [rax + 2]
+        mov rax, qword[rbp - 48]
+        lea esi, [rax + 2]
+        add r14d, -4
+        lea ecx, [r12 - 4]
+        mov r8d, 16777215
+        and r8d, dword[r15 + 48]
+        mov edx, r14d
+        mov rax, qword[rbp - 64]
+        call qword[rax]
+        mov eax, dword[r15 + 20]
+boxlib_LBB32_5:
+        test al, 1
+        mov rdi, qword[rbp - 64]
+        mov rsi, qword[rbp - 56]
+        mov rdx, qword[rbp - 48]
+        je boxlib_LBB32_7
+        mov eax, dword[r15 + 40]
+        mov ecx, eax
+        shr ecx, 1
+        and ecx, 32767
+        or eax, -2
+        add eax, edx
+        mov edx, dword[r15 + 32]
+        test edx, edx
+        cmove r12d, edx
+        sub eax, ecx
+        mov ecx, 16777215
+        and ecx, dword[r15 + 44]
+        lea edx, [rax + r12]
+        inc edx
+        mov r9d, dword[r15 + 36]
+        and r9d, 3
+        shl r9d, 28
+        or r9d, ecx
+        add esi, 10
+        mov rcx, qword[r15 + 24]
+        mov eax, dword[r15 + 48]
+        mov dword[rsp + 8], eax
+        mov dword[rsp], 1
+        mov r8d, 65535
+        call box_label
+boxlib_LBB32_7:
+        add rsp, 56
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+frame_edges:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 24
+        mov dword[rbp - 44], r9d
+        mov qword[rbp - 56], r8
+        mov r12d, ecx
+        mov r15d, edx
+        mov r13d, esi
+        mov r14, rdi
+        mov eax, dword[rbp + 16]
+        mov dword[rbp - 48], eax
+        push 1
+        pop rbx
+        mov edi, esi
+        mov esi, edx
+        mov edx, ecx
+        mov ecx, ebx
+        mov r8d, r9d
+        call qword[r14]
+        mov edi, r13d
+        mov esi, r15d
+        mov edx, ebx
+        mov rbx, qword[rbp - 56]
+        mov ecx, ebx
+        mov r8d, dword[rbp - 44]
+        call qword[r14]
+        lea esi, [r15 + rbx]
+        dec esi
+        mov edi, r13d
+        mov edx, r12d
+        push 1
+        pop rcx
+        mov ebx, dword[rbp - 48]
+        mov r8d, ebx
+        call qword[r14]
+        mov rax, qword[r14]
+        lea edi, [r12 + r13]
+        dec edi
+        mov esi, r15d
+        push 1
+        pop rdx
+        mov rcx, qword[rbp - 56]
+        mov r8d, ebx
+        add rsp, 24
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        jmp rax
 boundary:
         mov eax, esi
         test esi, esi
-        je boxlib_LBB25_8
+        je boxlib_LBB34_8
         mov ecx, 65536
         and ecx, dword[rdi + 56]
-        je boxlib_LBB25_8
+        je boxlib_LBB34_8
         push rbp
         mov rbp, rsp
         mov ecx, dword[rdi + 60]
-boxlib_LBB25_3:
+boxlib_LBB34_3:
         cmp eax, ecx
-        jae boxlib_LBB25_7
+        jae boxlib_LBB34_7
         mov rdx, qword[rdi + 40]
         mov esi, eax
         cmp byte[rdx + rsi], -65
-        jg boxlib_LBB25_7
+        jg boxlib_LBB34_7
         dec eax
-        jne boxlib_LBB25_3
+        jne boxlib_LBB34_3
         xor eax, eax
-boxlib_LBB25_7:
+boxlib_LBB34_7:
         pop rbp
-boxlib_LBB25_8:
+boxlib_LBB34_8:
         ret
 layout_scroll:
         push rbp
@@ -2352,7 +3149,7 @@ layout_scroll:
         mov dword[rdi + 24], r11d
         mov dword[rdi + 76], r9d
         cmp r10d, edx
-        jbe boxlib_LBB26_1
+        jbe boxlib_LBB35_1
         mov ebx, r9d
         imul rbx, rdx
         mov eax, r10d
@@ -2380,29 +3177,29 @@ layout_scroll:
         mov dword[rdi + 68], r10d
         mov dword[rdi + 72], eax
         cmp r9d, ebx
-        jbe boxlib_LBB26_3
-        jmp boxlib_LBB26_4
-boxlib_LBB26_1:
+        jbe boxlib_LBB35_3
+        jmp boxlib_LBB35_4
+boxlib_LBB35_1:
         mov dword[rdi + 68], r9d
         and dword[rdi + 72], 0
         mov r10d, r9d
-boxlib_LBB26_3:
+boxlib_LBB35_3:
         and word[rdi + 46], 0
-boxlib_LBB26_4:
+boxlib_LBB35_4:
         movzx edx, word[rdi + 2]
         add eax, ecx
         test esi, esi
-        je boxlib_LBB26_6
+        je boxlib_LBB35_6
         add edx, eax
         movzx esi, word[rdi + 4]
         movzx eax, word[rdi + 6]
-        jmp boxlib_LBB26_7
-boxlib_LBB26_6:
+        jmp boxlib_LBB35_7
+boxlib_LBB35_6:
         add ax, word[rdi + 6]
         mov esi, r10d
         movzx r8d, word[rdi]
         mov r10d, r8d
-boxlib_LBB26_7:
+boxlib_LBB35_7:
         mov word[rdi + 50], dx
         mov word[rdi + 54], ax
         mov word[rdi + 48], r10w
@@ -2416,33 +3213,33 @@ scroll_fill:
         mov rbp, rsp
         push rbx
         test r9d, r9d
-        je boxlib_LBB27_5
+        je boxlib_LBB36_5
         mov eax, dword[rbp + 24]
         mov r10d, dword[rbp + 16]
         mov r11, qword[rsi]
         movzx ebx, word[rdi + 2]
         movzx esi, word[rdi + 6]
         test edx, edx
-        je boxlib_LBB27_4
+        je boxlib_LBB36_4
         add ecx, ebx
         add r8d, esi
         mov edi, ecx
         mov esi, r8d
         mov edx, r9d
         mov ecx, r10d
-        jmp boxlib_LBB27_3
-boxlib_LBB27_5:
+        jmp boxlib_LBB36_3
+boxlib_LBB36_5:
         pop rbx
         pop rbp
         ret
-boxlib_LBB27_4:
+boxlib_LBB36_4:
         add r8d, ebx
         add ecx, esi
         mov edi, r8d
         mov esi, ecx
         mov edx, r10d
         mov ecx, r9d
-boxlib_LBB27_3:
+boxlib_LBB36_3:
         mov r8d, eax
         pop rbx
         pop rbp

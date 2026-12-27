@@ -10349,10 +10349,12 @@ tgl_LBB207_3:
 gluNewQuadric:
         push rbp
         mov rbp, rsp
-        push 4
+        push 12
         pop rdi
         call malloc
-        mov dword[rax], 100012
+        mov rcx, 429582629045932
+        mov qword[rax], rcx
+        and dword[rax + 8], 0
         pop rbp
         ret
 malloc:
@@ -10464,375 +10466,59 @@ gluQuadricDrawStyle:
 tgl_LBB212_2:
         pop rbp
         ret
-        align 8
-tgl_LCPI213_0:
-        dq 0x400921fb54442d18
-tgl_LCPI213_1:
-        dq 0x401921fb54442d18
-tgl_LCPI213_5:
-        dq 0x3ff0000000000000
-        align 4
-tgl_LCPI213_2:
-        dd 0x3f800000
-tgl_LCPI213_3:
-        dd 0x3f000000
-tgl_LCPI213_6:
-        dd 0xbf800000
-        align 16
-tgl_LCPI213_4:
-        dq 0x8000000000000000
-        dq 0x8000000000000000
-tgl_LCPI213_7:
-        dd 0x80000000
-        dd 0x80000000
-        dd 0x80000000
-        dd 0x80000000
+gluQuadricOrientation:
+        push rbp
+        mov rbp, rsp
+        test rdi, rdi
+        sete al
+        mov ecx, esi
+        and ecx, -2
+        cmp ecx, 100020
+        setne cl
+        or cl, al
+        jne tgl_LBB213_2
+        mov dword[rdi + 4], esi
+tgl_LBB213_2:
+        pop rbp
+        ret
+gluQuadricTexture:
+        push rbp
+        mov rbp, rsp
+        test rdi, rdi
+        sete al
+        cmp esi, 2
+        setae cl
+        or cl, al
+        jne tgl_LBB214_2
+        mov dword[rdi + 8], esi
+tgl_LBB214_2:
+        pop rbp
+        ret
 gluSphere:
         push rbp
         mov rbp, rsp
-        push r15
-        push r14
-        push r13
-        push r12
-        push rbx
-        sub rsp, 152
-        mov r14d, edx
+        mov ecx, edx
+        mov edx, esi
         test rdi, rdi
         sete al
         xorps xmm1, xmm1
-        movaps dqword[rbp - 176], xmm0
         ucomiss xmm1, xmm0
-        setae cl
-        cmp esi, 3
-        setl dl
-        or dl, al
-        cmp r14d, 2
+        setae sil
+        cmp edx, 3
+        setl r8b
+        or r8b, al
+        cmp ecx, 2
         setl al
-        or al, dl
-        or al, cl
-        je tgl_LBB213_1
-        add rsp, 152
-        pop rbx
-        pop r12
-        pop r13
-        pop r14
-        pop r15
+        or al, r8b
+        or al, sil
+        je tgl_LBB215_2
         pop rbp
         ret
-tgl_LBB213_1:
-        mov ebx, esi
-        mov edi, dword[rdi]
-        cmp edi, 100012
-        jne tgl_LBB213_21
-        cvtsi2ss xmm0, r14d
-        cvtss2sd xmm0, xmm0
-        movsd xmm1, qword[tgl_LCPI213_0]
-        divsd xmm1, xmm0
-        cvtsi2ss xmm0, ebx
-        cvtsd2ss xmm1, xmm1
-        movss dword[rbp - 88], xmm1
-        cvtss2sd xmm0, xmm0
-        movsd xmm1, qword[tgl_LCPI213_1]
-        divsd xmm1, xmm0
-        cvtsd2ss xmm0, xmm1
-        movss dword[rbp - 96], xmm0
-        push 6
-        pop rdi
-        call glBegin
-        movss xmm2, dword[tgl_LCPI213_2]
-        xorps xmm0, xmm0
-        xorps xmm1, xmm1
-        call glNormal3f
-        movss xmm0, dword[tgl_LCPI213_3]
-        xorps xmm1, xmm1
-        call glTexCoord2f
-        xorps xmm0, xmm0
-        xorps xmm1, xmm1
-        movaps xmm2, dqword[rbp - 176]
-        call glVertex3f
-        cvtss2sd xmm0, dword[rbp - 88]
-        movsd qword[rbp - 152], xmm0
-        xor r15d, r15d
-tgl_LBB213_3:
-        cmp r15d, ebx
-        jg tgl_LBB213_7
-        xorps xmm0, xmm0
-        je tgl_LBB213_6
-        cvtsi2ss xmm0, r15d
-        mulss xmm0, dword[rbp - 96]
-        cvtss2sd xmm0, xmm0
-tgl_LBB213_6:
-        movsd qword[rbp - 48], xmm0
-        call tgl_sin
-        xorps xmm0, dqword[tgl_LCPI213_4]
-        movaps dqword[rbp - 80], xmm0
-        movsd xmm0, qword[rbp - 152]
-        call tgl_sin
-        mulsd xmm0, qword[rbp - 80]
-        cvtsd2ss xmm0, xmm0
-        movss dword[rbp - 80], xmm0
-        movsd xmm0, qword[rbp - 48]
-        call tgl_cos
-        movsd qword[rbp - 48], xmm0
-        movsd xmm0, qword[rbp - 152]
-        call tgl_sin
-        mulsd xmm0, qword[rbp - 48]
-        cvtsd2ss xmm0, xmm0
-        movss dword[rbp - 48], xmm0
-        movsd xmm0, qword[rbp - 152]
-        call tgl_cos
-        cvtsd2ss xmm2, xmm0
-        movss dword[rbp - 144], xmm2
-        movss xmm0, dword[rbp - 80]
-        movss xmm1, dword[rbp - 48]
-        call glNormal3f
-        movaps xmm3, dqword[rbp - 176]
-        movss xmm0, dword[rbp - 80]
-        mulss xmm0, xmm3
-        movss xmm1, dword[rbp - 48]
-        mulss xmm1, xmm3
-        movss xmm2, dword[rbp - 144]
-        mulss xmm2, xmm3
-        call glVertex3f
-        inc r15d
-        jmp tgl_LBB213_3
-tgl_LBB213_21:
+tgl_LBB215_2:
         xorps xmm2, xmm2
         xor esi, esi
-        movaps xmm0, dqword[rbp - 176]
-        mov edx, ebx
-        mov ecx, r14d
-        add rsp, 152
-        pop rbx
-        pop r12
-        pop r13
-        pop r14
-        pop r15
         pop rbp
         jmp grid
-tgl_LBB213_7:
-        call glEnd
-        cvtsi2sd xmm0, ebx
-        movsd xmm1, qword[tgl_LCPI213_5]
-        movapd xmm2, xmm1
-        divsd xmm2, xmm0
-        cvtsd2ss xmm0, xmm2
-        movss dword[rbp - 116], xmm0
-        cvtsi2sd xmm0, r14d
-        divsd xmm1, xmm0
-        cvtsd2ss xmm0, xmm1
-        movss dword[rbp - 84], xmm0
-        xor r12d, r12d
-        push 8
-        pop r15
-        movss xmm0, dword[tgl_LCPI213_2]
-        movss dword[rbp - 92], xmm0
-tgl_LBB213_8:
-        cmp r12d, r14d
-        je tgl_LBB213_15
-        cvtsi2ss xmm0, r12d
-        mulss xmm0, dword[rbp - 88]
-        movss dword[rbp - 80], xmm0
-        mov edi, r15d
-        call glBegin
-        movss xmm3, dword[rbp - 80]
-        cvtss2sd xmm0, xmm3
-        movsd qword[rbp - 144], xmm0
-        movss xmm0, dword[tgl_LCPI213_2]
-        movaps xmm2, xmm0
-        movss xmm1, dword[rbp - 92]
-        subss xmm2, xmm1
-        movss dword[rbp - 184], xmm2
-        addss xmm3, dword[rbp - 88]
-        cvtss2sd xmm2, xmm3
-        movsd qword[rbp - 56], xmm2
-        movss xmm2, dword[rbp - 84]
-        subss xmm2, xmm1
-        addss xmm2, xmm0
-        movss dword[rbp - 180], xmm2
-        xor r13d, r13d
-        xorps xmm0, xmm0
-        movss dword[rbp - 80], xmm0
-tgl_LBB213_10:
-        cmp r13d, ebx
-        jg tgl_LBB213_14
-        xorps xmm0, xmm0
-        je tgl_LBB213_13
-        cvtsi2ss xmm0, r13d
-        mulss xmm0, dword[rbp - 96]
-        cvtss2sd xmm0, xmm0
-tgl_LBB213_13:
-        movsd qword[rbp - 48], xmm0
-        call tgl_sin
-        movaps xmm1, xmm0
-        movaps xmm0, dqword[tgl_LCPI213_4]
-        xorps xmm1, xmm0
-        movaps dqword[rbp - 112], xmm1
-        movsd xmm0, qword[rbp - 144]
-        call tgl_sin
-        mulsd xmm0, qword[rbp - 112]
-        cvtsd2ss xmm0, xmm0
-        movss dword[rbp - 112], xmm0
-        movsd xmm0, qword[rbp - 48]
-        call tgl_cos
-        movsd qword[rbp - 64], xmm0
-        movsd xmm0, qword[rbp - 144]
-        call tgl_sin
-        mulsd xmm0, qword[rbp - 64]
-        cvtsd2ss xmm0, xmm0
-        movss dword[rbp - 64], xmm0
-        movsd xmm0, qword[rbp - 144]
-        call tgl_cos
-        cvtsd2ss xmm2, xmm0
-        movss dword[rbp - 188], xmm2
-        movss xmm0, dword[rbp - 112]
-        movss xmm1, dword[rbp - 64]
-        call glNormal3f
-        movss xmm0, dword[rbp - 80]
-        movss xmm1, dword[rbp - 184]
-        call glTexCoord2f
-        movaps xmm3, dqword[rbp - 176]
-        movss xmm0, dword[rbp - 112]
-        mulss xmm0, xmm3
-        movss xmm1, dword[rbp - 64]
-        mulss xmm1, xmm3
-        movss xmm2, dword[rbp - 188]
-        mulss xmm2, xmm3
-        call glVertex3f
-        movsd xmm0, qword[rbp - 48]
-        call tgl_sin
-        xorps xmm0, dqword[tgl_LCPI213_4]
-        movaps dqword[rbp - 112], xmm0
-        movsd xmm0, qword[rbp - 56]
-        call tgl_sin
-        mulsd xmm0, qword[rbp - 112]
-        cvtsd2ss xmm0, xmm0
-        movss dword[rbp - 112], xmm0
-        movsd xmm0, qword[rbp - 48]
-        call tgl_cos
-        movsd qword[rbp - 48], xmm0
-        movsd xmm0, qword[rbp - 56]
-        call tgl_sin
-        mulsd xmm0, qword[rbp - 48]
-        cvtsd2ss xmm0, xmm0
-        movss dword[rbp - 48], xmm0
-        movsd xmm0, qword[rbp - 56]
-        call tgl_cos
-        cvtsd2ss xmm2, xmm0
-        movss dword[rbp - 64], xmm2
-        movss xmm0, dword[rbp - 112]
-        movss xmm1, dword[rbp - 48]
-        call glNormal3f
-        movss xmm0, dword[rbp - 80]
-        movss xmm1, dword[rbp - 180]
-        call glTexCoord2f
-        movss xmm0, dword[rbp - 80]
-        addss xmm0, dword[rbp - 116]
-        movss dword[rbp - 80], xmm0
-        movaps xmm0, dqword[rbp - 176]
-        movss xmm3, dword[rbp - 112]
-        mulss xmm3, xmm0
-        movss xmm1, dword[rbp - 48]
-        mulss xmm1, xmm0
-        movss xmm2, dword[rbp - 64]
-        mulss xmm2, xmm0
-        movaps xmm0, xmm3
-        call glVertex3f
-        inc r13d
-        jmp tgl_LBB213_10
-tgl_LBB213_14:
-        call glEnd
-        movss xmm0, dword[rbp - 92]
-        subss xmm0, dword[rbp - 84]
-        movss dword[rbp - 92], xmm0
-        inc r12d
-        jmp tgl_LBB213_8
-tgl_LBB213_15:
-        push 6
-        pop rdi
-        call glBegin
-        movss xmm2, dword[tgl_LCPI213_6]
-        xorps xmm0, xmm0
-        xorps xmm1, xmm1
-        call glNormal3f
-        movss xmm0, dword[tgl_LCPI213_3]
-        movss xmm1, dword[tgl_LCPI213_2]
-        call glTexCoord2f
-        movaps xmm2, dqword[tgl_LCPI213_7]
-        xorps xmm2, dqword[rbp - 176]
-        xorps xmm0, xmm0
-        xorps xmm1, xmm1
-        call glVertex3f
-        movsd xmm0, qword[tgl_LCPI213_0]
-        subsd xmm0, qword[rbp - 152]
-        cvtsd2ss xmm0, xmm0
-        cvtss2sd xmm0, xmm0
-        movsd qword[rbp - 48], xmm0
-        movss xmm0, dword[tgl_LCPI213_2]
-        movss dword[rbp - 80], xmm0
-        movss xmm0, dword[tgl_LCPI213_2]
-        subss xmm0, dword[rbp - 84]
-        movss dword[rbp - 64], xmm0
-        xor r14d, r14d
-tgl_LBB213_16:
-        mov eax, ebx
-        add eax, r14d
-        js tgl_LBB213_20
-        xorps xmm0, xmm0
-        sub r14d, 1
-        jb tgl_LBB213_19
-        cvtsi2ss xmm0, eax
-        mulss xmm0, dword[rbp - 96]
-        cvtss2sd xmm0, xmm0
-tgl_LBB213_19:
-        movsd qword[rbp - 56], xmm0
-        call tgl_sin
-        xorps xmm0, dqword[tgl_LCPI213_4]
-        movaps dqword[rbp - 144], xmm0
-        movsd xmm0, qword[rbp - 48]
-        call tgl_sin
-        mulsd xmm0, qword[rbp - 144]
-        cvtsd2ss xmm0, xmm0
-        movss dword[rbp - 144], xmm0
-        movsd xmm0, qword[rbp - 56]
-        call tgl_cos
-        movsd qword[rbp - 56], xmm0
-        movsd xmm0, qword[rbp - 48]
-        call tgl_sin
-        mulsd xmm0, qword[rbp - 56]
-        cvtsd2ss xmm0, xmm0
-        movss dword[rbp - 56], xmm0
-        movsd xmm0, qword[rbp - 48]
-        call tgl_cos
-        cvtsd2ss xmm2, xmm0
-        movss dword[rbp - 112], xmm2
-        movss xmm0, dword[rbp - 144]
-        movss xmm1, dword[rbp - 56]
-        call glNormal3f
-        movss xmm0, dword[rbp - 80]
-        movss xmm1, dword[rbp - 64]
-        call glTexCoord2f
-        movss xmm0, dword[rbp - 80]
-        subss xmm0, dword[rbp - 116]
-        movss dword[rbp - 80], xmm0
-        movaps xmm3, dqword[rbp - 176]
-        movss xmm0, dword[rbp - 144]
-        mulss xmm0, xmm3
-        movss xmm1, dword[rbp - 56]
-        mulss xmm1, xmm3
-        movss xmm2, dword[rbp - 112]
-        mulss xmm2, xmm3
-        call glVertex3f
-        jmp tgl_LBB213_16
-tgl_LBB213_20:
-        add rsp, 152
-        pop rbx
-        pop r12
-        pop r13
-        pop r14
-        pop r15
-        pop rbp
-        jmp glEnd
 grid:
         push rbp
         mov rbp, rsp
@@ -10841,350 +10527,186 @@ grid:
         push r13
         push r12
         push rbx
-        sub rsp, 40
-        mov ebx, ecx
-        movss dword[rbp - 72], xmm2
-        movss dword[rbp - 68], xmm1
-        movss dword[rbp - 64], xmm0
-        mov r15d, esi
-        xor eax, eax
-        mov dword[rbp - 48], edi
-        cmp edi, 100010
-        setne al
-        add eax, eax
-        mov dword[rbp - 76], eax
-        cvtsi2ss xmm0, edx
+        sub rsp, 56
+        mov r14d, edx
+        movss dword[rbp - 68], xmm2
+        movss dword[rbp - 64], xmm1
         movss dword[rbp - 60], xmm0
-        cvtsi2ss xmm0, ecx
-        movss dword[rbp - 56], xmm0
-        xor r12d, r12d
-        test edx, edx
-        cmovle edx, r12d
-        mov dword[rbp - 52], edx
-tgl_LBB214_1:
-        cmp r12d, ebx
-        jg tgl_LBB214_2
-        xor r14d, r14d
-        mov r13d, 0
-        test r15d, r15d
-        jne tgl_LBB214_10
-        cmp dword[rbp - 48], 100011
+        mov r15d, esi
+        mov r12, rdi
+        mov edx, dword[rdi]
+        cmp edx, 100012
+        mov dword[rbp - 72], ecx
+        jne tgl_LBB216_1
+        cmp r15d, 1
         sete al
-        test r12d, r12d
-        sete cl
-        cmp r12d, ebx
-        sete r13b
-        or r13b, cl
-        test al, r13b
-        jne tgl_LBB214_13
-tgl_LBB214_10:
-        mov edi, dword[rbp - 76]
+        cmp dword[r12 + 4], 100021
+        sete sil
+        mov edx, ecx
+        cvtsi2ss xmm0, rdx
+        movss dword[rbp - 48], xmm0
+        mov edx, r14d
+        cvtsi2ss xmm0, rdx
+        movss dword[rbp - 76], xmm0
+        xor sil, al
+        movzx eax, sil
+        mov qword[rbp - 88], rax
+        xor edx, edx
+tgl_LBB216_10:
+        cmp edx, ecx
+        je tgl_LBB216_23
+        mov rcx, qword[rbp - 88]
+        lea eax, [rdx + rcx]
+        cvtsi2ss xmm1, rax
+        movss xmm0, dword[rbp - 48]
+        divss xmm1, xmm0
+        movss dword[rbp - 56], xmm1
+        inc edx
+        mov rbx, rdx
+        mov eax, edx
+        sub eax, ecx
+        cvtsi2ss xmm1, rax
+        divss xmm1, xmm0
+        movss dword[rbp - 52], xmm1
+        push 8
+        pop rdi
         call glBegin
-        cvtsi2ss xmm0, r12d
-        divss xmm0, dword[rbp - 56]
-        movss dword[rbp - 44], xmm0
-        test r13b, 1
-        mov r13d, dword[rbp - 52]
+        xor r13d, r13d
+tgl_LBB216_12:
+        cmp r13d, r14d
+        ja tgl_LBB216_13
+        mov eax, r13d
+        cvtsi2ss xmm3, rax
+        divss xmm3, dword[rbp - 76]
+        movss dword[rbp - 44], xmm3
+        mov rdi, r12
+        mov esi, r15d
+        movss xmm0, dword[rbp - 60]
+        movss xmm1, dword[rbp - 64]
+        movss xmm2, dword[rbp - 68]
+        movss xmm4, dword[rbp - 56]
+        call gridVertex
+        mov rdi, r12
+        mov esi, r15d
+        movss xmm0, dword[rbp - 60]
+        movss xmm1, dword[rbp - 64]
+        movss xmm2, dword[rbp - 68]
+        movss xmm3, dword[rbp - 44]
+        movss xmm4, dword[rbp - 52]
+        call gridVertex
+        inc r13d
+        jmp tgl_LBB216_12
+tgl_LBB216_13:
+        call glEnd
+        mov rdx, rbx
+        mov ecx, dword[rbp - 72]
+        jmp tgl_LBB216_10
+tgl_LBB216_1:
+        xor eax, eax
+        cmp edx, 100011
+        sete al
+        add eax, r14d
+        mov dword[rbp - 48], eax
+        xor eax, eax
+        mov dword[rbp - 80], edx
+        cmp edx, 100010
+        mov edx, r14d
+        cvtsi2ss xmm0, rdx
+        movss dword[rbp - 56], xmm0
+        mov edx, ecx
+        cvtsi2ss xmm0, rdx
+        movss dword[rbp - 52], xmm0
+        setne al
+        lea eax, [rax + 2*rax]
+        mov dword[rbp - 88], eax
+        xor esi, esi
+tgl_LBB216_2:
+        cmp esi, ecx
+        ja tgl_LBB216_3
+        mov r13d, dword[rbp - 48]
+        test r15d, r15d
+        jne tgl_LBB216_18
+        cmp dword[rbp - 80], 100011
+        sete dil
+        test esi, esi
+        sete dl
+        cmp esi, ecx
+        sete al
+        or al, dl
+        test dil, al
+        jne tgl_LBB216_21
+        test al, al
+        mov r13d, dword[rbp - 48]
         push 1
         pop rax
         cmovne r13d, eax
-tgl_LBB214_11:
-        cmp r13d, r14d
-        je tgl_LBB214_12
-        cvtsi2ss xmm3, r14d
-        divss xmm3, dword[rbp - 60]
-        mov edi, r15d
-        movss xmm0, dword[rbp - 64]
-        movss xmm1, dword[rbp - 68]
-        movss xmm2, dword[rbp - 72]
+tgl_LBB216_18:
+        mov edi, dword[rbp - 88]
+        mov ebx, esi
+        call glBegin
+        mov dword[rbp - 76], ebx
+        mov eax, ebx
+        cvtsi2ss xmm0, rax
+        divss xmm0, dword[rbp - 52]
+        movss dword[rbp - 44], xmm0
+        xor ebx, ebx
+tgl_LBB216_19:
+        cmp r13d, ebx
+        je tgl_LBB216_20
+        mov eax, ebx
+        cvtsi2ss xmm3, rax
+        divss xmm3, dword[rbp - 56]
+        mov rdi, r12
+        mov esi, r15d
+        movss xmm0, dword[rbp - 60]
+        movss xmm1, dword[rbp - 64]
+        movss xmm2, dword[rbp - 68]
         movss xmm4, dword[rbp - 44]
         call gridVertex
-        inc r14d
-        jmp tgl_LBB214_11
-tgl_LBB214_12:
+        inc ebx
+        jmp tgl_LBB216_19
+tgl_LBB216_20:
         call glEnd
-tgl_LBB214_13:
-        inc r12d
-        jmp tgl_LBB214_1
-tgl_LBB214_2:
-        cmp dword[rbp - 48], 100011
-        jne tgl_LBB214_15
-        xor r14d, r14d
-        push 3
-        pop r12
-tgl_LBB214_4:
-        cmp r14d, dword[rbp - 52]
-        je tgl_LBB214_15
-        mov edi, r12d
-        call glBegin
-        cvtsi2ss xmm0, r14d
-        divss xmm0, dword[rbp - 60]
-        movss dword[rbp - 44], xmm0
+        mov ecx, dword[rbp - 72]
+        mov esi, dword[rbp - 76]
+tgl_LBB216_21:
+        inc esi
+        jmp tgl_LBB216_2
+tgl_LBB216_3:
+        cmp dword[rbp - 80], 100011
+        jne tgl_LBB216_23
         xor r13d, r13d
-tgl_LBB214_6:
-        cmp r13d, ebx
-        jg tgl_LBB214_7
-        cvtsi2ss xmm4, r13d
-        divss xmm4, dword[rbp - 56]
-        mov edi, r15d
-        movss xmm0, dword[rbp - 64]
-        movss xmm1, dword[rbp - 68]
-        movss xmm2, dword[rbp - 72]
+tgl_LBB216_5:
+        cmp r13d, r14d
+        je tgl_LBB216_23
+        push 3
+        pop rdi
+        call glBegin
+        mov eax, r13d
+        cvtsi2ss xmm0, rax
+        divss xmm0, dword[rbp - 56]
+        movss dword[rbp - 44], xmm0
+        xor ebx, ebx
+tgl_LBB216_7:
+        cmp ebx, dword[rbp - 72]
+        ja tgl_LBB216_8
+        mov eax, ebx
+        cvtsi2ss xmm4, rax
+        divss xmm4, dword[rbp - 52]
+        mov rdi, r12
+        mov esi, r15d
+        movss xmm0, dword[rbp - 60]
+        movss xmm1, dword[rbp - 64]
+        movss xmm2, dword[rbp - 68]
         movss xmm3, dword[rbp - 44]
         call gridVertex
-        inc r13d
-        jmp tgl_LBB214_6
-tgl_LBB214_7:
+        inc ebx
+        jmp tgl_LBB216_7
+tgl_LBB216_8:
         call glEnd
-        inc r14d
-        jmp tgl_LBB214_4
-tgl_LBB214_15:
-        add rsp, 40
-        pop rbx
-        pop r12
-        pop r13
-        pop r14
-        pop r15
-        pop rbp
-        ret
-        align 8
-tgl_LCPI215_0:
-        dq 0x3ff0000000000000
-tgl_LCPI215_1:
-        dq 0x401921fb54442d18
-        align 16
-tgl_LCPI215_2:
-        dd 0x80000000
-        dd 0x80000000
-        dd 0x80000000
-        dd 0x80000000
-gluCylinder:
-        push rbp
-        mov rbp, rsp
-        push r15
-        push r14
-        push r13
-        push r12
-        push rbx
-        sub rsp, 152
-        mov ebx, edx
-        movapd xmm3, xmm0
-        test rdi, rdi
-        sete al
-        xorpd xmm0, xmm0
-        movapd xmm4, xmm1
-        cmpltsd xmm1, xmm0
-        movsd qword[rbp - 88], xmm3
-        cmpltsd xmm3, xmm0
-        orpd xmm3, xmm1
-        movd ecx, xmm3
-        ucomisd xmm0, xmm2
-        setae dl
-        or dl, al
-        cmp esi, 3
-        setl al
-        or al, dl
-        test ebx, ebx
-        setle dl
-        or dl, al
-        or dl, cl
-        test dl, 1
-        je tgl_LBB215_1
-tgl_LBB215_9:
-        add rsp, 152
-        pop rbx
-        pop r12
-        pop r13
-        pop r14
-        pop r15
-        pop rbp
-        ret
-tgl_LBB215_1:
-        mov r14d, esi
-        movapd xmm3, xmm2
-        mov edi, dword[rdi]
-        cmp edi, 100012
-        jne tgl_LBB215_8
-        cvtsi2sd xmm0, r14d
-        movsd xmm2, qword[tgl_LCPI215_0]
-        movapd xmm1, xmm2
-        divsd xmm1, xmm0
-        cvtsd2ss xmm1, xmm1
-        movss dword[rbp - 100], xmm1
-        cvtsi2sd xmm1, ebx
-        divsd xmm2, xmm1
-        cvtsd2ss xmm2, xmm2
-        movss dword[rbp - 104], xmm2
-        movsd xmm2, qword[tgl_LCPI215_1]
-        divsd xmm2, xmm0
-        movsd qword[rbp - 112], xmm2
-        movsd xmm2, qword[rbp - 88]
-        movapd xmm0, xmm2
-        subsd xmm0, xmm4
-        subsd xmm4, xmm2
-        divsd xmm4, xmm1
-        movsd qword[rbp - 120], xmm4
-        divsd xmm0, xmm3
-        divsd xmm3, xmm1
-        movsd qword[rbp - 128], xmm3
-        cvtsd2ss xmm0, xmm0
-        movss dword[rbp - 80], xmm0
-        xor r12d, r12d
-        xorps xmm0, xmm0
-        movsd qword[rbp - 96], xmm0
-        xorps xmm0, xmm0
-        movss dword[rbp - 60], xmm0
-        push 8
-        pop r15
-tgl_LBB215_3:
-        cmp r12d, r14d
-        je tgl_LBB215_9
-        movsd xmm0, qword[rbp - 112]
-        mulsd xmm0, qword[rbp - 96]
-        movsd qword[rbp - 56], xmm0
-        call tgl_sin
-        cvtsd2ss xmm1, xmm0
-        movaps xmm0, dqword[tgl_LCPI215_2]
-        xorps xmm1, xmm0
-        movaps dqword[rbp - 192], xmm1
-        movsd xmm0, qword[rbp - 56]
-        call tgl_cos
-        cvtsd2ss xmm0, xmm0
-        movss dword[rbp - 76], xmm0
-        movsd xmm0, qword[rbp - 96]
-        addsd xmm0, qword[tgl_LCPI215_0]
-        movsd qword[rbp - 96], xmm0
-        inc r12d
-        cvtsi2sd xmm0, r12d
-        mulsd xmm0, qword[rbp - 112]
-        movsd qword[rbp - 56], xmm0
-        call tgl_sin
-        cvtsd2ss xmm0, xmm0
-        xorps xmm0, dqword[tgl_LCPI215_2]
-        movaps dqword[rbp - 176], xmm0
-        movsd xmm0, qword[rbp - 56]
-        call tgl_cos
-        cvtsd2ss xmm0, xmm0
-        movss dword[rbp - 72], xmm0
-        mov edi, r15d
-        call glBegin
-        cvtss2sd xmm0, dword[rbp - 192]
-        movsd qword[rbp - 160], xmm0
-        cvtss2sd xmm0, dword[rbp - 76]
-        movsd qword[rbp - 152], xmm0
-        movss xmm0, dword[rbp - 60]
-        addss xmm0, dword[rbp - 100]
-        movss dword[rbp - 68], xmm0
-        cvtss2sd xmm0, dword[rbp - 176]
-        movsd qword[rbp - 144], xmm0
-        cvtss2sd xmm0, dword[rbp - 72]
-        movsd qword[rbp - 136], xmm0
-        xor r13d, r13d
-        xorps xmm0, xmm0
-        movss dword[rbp - 44], xmm0
-        xorpd xmm3, xmm3
-        movsd xmm0, qword[rbp - 88]
-        movsd qword[rbp - 56], xmm0
-tgl_LBB215_5:
-        cmp r13d, ebx
-        jg tgl_LBB215_7
-        movaps xmm0, dqword[rbp - 192]
-        movss xmm1, dword[rbp - 76]
-        movss dword[rbp - 64], xmm3
-        movss xmm2, dword[rbp - 80]
-        call normal3f
-        movss xmm0, dword[rbp - 60]
-        movss xmm1, dword[rbp - 44]
-        call glTexCoord2f
-        movsd xmm1, qword[rbp - 56]
-        movapd xmm0, xmm1
-        mulsd xmm0, qword[rbp - 160]
-        cvtsd2ss xmm0, xmm0
-        mulsd xmm1, qword[rbp - 152]
-        cvtsd2ss xmm1, xmm1
-        movss xmm2, dword[rbp - 64]
-        call glVertex3f
-        movaps xmm0, dqword[rbp - 176]
-        movss xmm1, dword[rbp - 72]
-        movss xmm2, dword[rbp - 80]
-        call normal3f
-        movss xmm0, dword[rbp - 68]
-        movss xmm1, dword[rbp - 44]
-        call glTexCoord2f
-        movsd xmm1, qword[rbp - 56]
-        movapd xmm0, xmm1
-        mulsd xmm0, qword[rbp - 144]
-        cvtsd2ss xmm0, xmm0
-        mulsd xmm1, qword[rbp - 136]
-        cvtsd2ss xmm1, xmm1
-        movss xmm2, dword[rbp - 64]
-        call glVertex3f
-        cvtss2sd xmm0, dword[rbp - 64]
-        addsd xmm0, qword[rbp - 128]
-        cvtsd2ss xmm3, xmm0
-        movsd xmm0, qword[rbp - 56]
-        addsd xmm0, qword[rbp - 120]
-        movsd qword[rbp - 56], xmm0
-        movss xmm0, dword[rbp - 44]
-        addss xmm0, dword[rbp - 104]
-        movss dword[rbp - 44], xmm0
         inc r13d
-        jmp tgl_LBB215_5
-tgl_LBB215_7:
-        call glEnd
-        movss xmm0, dword[rbp - 68]
-        movss dword[rbp - 60], xmm0
-        jmp tgl_LBB215_3
-tgl_LBB215_8:
-        cvtsd2ss xmm0, qword[rbp - 88]
-        cvtsd2ss xmm1, xmm4
-        cvtsd2ss xmm2, xmm3
-        push 1
-        pop rsi
-        mov edx, r14d
-        mov ecx, ebx
-        add rsp, 152
-        pop rbx
-        pop r12
-        pop r13
-        pop r14
-        pop r15
-        pop rbp
-        jmp grid
-        align 4
-tgl_LCPI216_0:
-        dd 0x3f800000
-tgl_LCPI216_2:
-        dd 0x3f000000
-        align 8
-tgl_LCPI216_1:
-        dq 0x401921fb54442d18
-gluDisk:
-        push rbp
-        mov rbp, rsp
-        push r15
-        push r14
-        push r13
-        push r12
-        push rbx
-        sub rsp, 56
-        test rdi, rdi
-        je tgl_LBB216_13
-        xorpd xmm2, xmm2
-        ucomisd xmm2, xmm0
-        ja tgl_LBB216_13
-        mov ebx, edx
-        mov r14d, esi
-        ucomisd xmm0, xmm1
-        setae al
-        cmp esi, 3
-        setl cl
-        test edx, edx
-        setle dl
-        or dl, cl
-        or dl, al
-        je tgl_LBB216_3
-tgl_LBB216_13:
+        jmp tgl_LBB216_5
+tgl_LBB216_23:
         add rsp, 56
         pop rbx
         pop r12
@@ -11193,120 +10715,70 @@ tgl_LBB216_13:
         pop r15
         pop rbp
         ret
-tgl_LBB216_3:
-        mov edi, dword[rdi]
-        cmp edi, 100012
-        jne tgl_LBB216_12
-        movsd qword[rbp - 64], xmm0
-        movss xmm2, dword[tgl_LCPI216_0]
-        xorps xmm0, xmm0
-        movsd qword[rbp - 48], xmm1
-        xorps xmm1, xmm1
-        call glNormal3f
-        cvtsi2sd xmm0, r14d
-        movsd xmm4, qword[rbp - 48]
-        movapd xmm1, xmm4
-        cvtsi2ss xmm2, ebx
-        movsd xmm3, qword[rbp - 64]
-        subsd xmm1, xmm3
-        cvtss2sd xmm2, xmm2
-        divsd xmm1, xmm2
-        movsd xmm2, qword[tgl_LCPI216_1]
-        cvtsd2ss xmm1, xmm1
-        movss dword[rbp - 76], xmm1
-        movapd xmm1, xmm4
-        addsd xmm1, xmm4
-        cvtsd2ss xmm1, xmm1
-        movss dword[rbp - 72], xmm1
-        cvtsd2ss xmm1, xmm3
-        movss dword[rbp - 52], xmm1
-        divsd xmm2, xmm0
-        movsd qword[rbp - 96], xmm2
-        xor r12d, r12d
-        push 8
-        pop r15
-tgl_LBB216_5:
-        cmp r12d, ebx
-        je tgl_LBB216_13
-        movss xmm0, dword[rbp - 52]
-        addss xmm0, dword[rbp - 76]
-        movss dword[rbp - 68], xmm0
-        mov edi, r15d
-        call glBegin
-        xor r13d, r13d
-tgl_LBB216_7:
-        cmp r13d, r14d
-        jg tgl_LBB216_11
-        xorps xmm0, xmm0
-        je tgl_LBB216_10
-        cvtsi2sd xmm0, r13d
-        mulsd xmm0, qword[rbp - 96]
-tgl_LBB216_10:
-        movsd qword[rbp - 48], xmm0
-        call tgl_sin
+gluCylinder:
+        push rbp
+        mov rbp, rsp
+        mov ecx, edx
+        mov edx, esi
+        test rdi, rdi
+        sete al
+        xorpd xmm3, xmm3
+        movapd xmm4, xmm1
+        cmpltsd xmm4, xmm3
+        movapd xmm5, xmm0
+        cmpltsd xmm5, xmm3
+        orpd xmm5, xmm4
+        movd esi, xmm5
+        ucomisd xmm3, xmm2
+        setae r8b
+        or r8b, al
+        cmp edx, 3
+        setl al
+        or al, r8b
+        test ecx, ecx
+        setle r8b
+        or r8b, al
+        or r8b, sil
+        test r8b, 1
+        je tgl_LBB217_2
+        pop rbp
+        ret
+tgl_LBB217_2:
         cvtsd2ss xmm0, xmm0
-        movss dword[rbp - 64], xmm0
-        movsd xmm0, qword[rbp - 48]
-        call tgl_cos
-        cvtsd2ss xmm3, xmm0
-        movss dword[rbp - 48], xmm3
-        movss xmm2, dword[rbp - 68]
-        movaps xmm0, xmm2
-        mulss xmm0, dword[rbp - 64]
-        movss dword[rbp - 84], xmm0
-        movss xmm4, dword[rbp - 72]
-        divss xmm0, xmm4
-        movss xmm5, dword[tgl_LCPI216_2]
-        addss xmm0, xmm5
-        movaps xmm1, xmm2
-        mulss xmm1, xmm3
-        movss dword[rbp - 80], xmm1
-        divss xmm1, xmm4
-        addss xmm1, xmm5
-        call glTexCoord2f
-        movss xmm0, dword[rbp - 84]
-        movss xmm1, dword[rbp - 80]
-        call glVertex2f
-        movss xmm1, dword[rbp - 52]
-        movss xmm0, dword[rbp - 64]
-        mulss xmm0, xmm1
-        movss dword[rbp - 64], xmm0
-        movss xmm3, dword[rbp - 72]
-        divss xmm0, xmm3
-        movss xmm4, dword[tgl_LCPI216_2]
-        addss xmm0, xmm4
-        movss xmm2, dword[rbp - 48]
-        mulss xmm2, xmm1
-        movss dword[rbp - 48], xmm2
-        movaps xmm1, xmm2
-        divss xmm1, xmm3
-        addss xmm1, xmm4
-        call glTexCoord2f
-        movss xmm0, dword[rbp - 64]
-        movss xmm1, dword[rbp - 48]
-        call glVertex2f
-        inc r13d
-        jmp tgl_LBB216_7
-tgl_LBB216_11:
-        call glEnd
-        inc r12d
-        movss xmm0, dword[rbp - 68]
-        movss dword[rbp - 52], xmm0
-        jmp tgl_LBB216_5
-tgl_LBB216_12:
+        cvtsd2ss xmm1, xmm1
+        cvtsd2ss xmm2, xmm2
+        push 1
+        pop rsi
+        pop rbp
+        jmp grid
+gluDisk:
+        push rbp
+        mov rbp, rsp
+        test rdi, rdi
+        je tgl_LBB218_3
+        xorpd xmm2, xmm2
+        ucomisd xmm2, xmm0
+        ja tgl_LBB218_3
+        mov ecx, edx
+        mov edx, esi
+        ucomisd xmm0, xmm1
+        setae al
+        cmp esi, 3
+        setl sil
+        test ecx, ecx
+        setle r8b
+        or r8b, sil
+        or r8b, al
+        je tgl_LBB218_4
+tgl_LBB218_3:
+        pop rbp
+        ret
+tgl_LBB218_4:
         cvtsd2ss xmm0, xmm0
         cvtsd2ss xmm1, xmm1
         push 2
         pop rsi
         xorpd xmm2, xmm2
-        mov edx, r14d
-        mov ecx, ebx
-        add rsp, 56
-        pop rbx
-        pop r12
-        pop r13
-        pop r14
-        pop r15
         pop rbp
         jmp grid
 calloc:
@@ -11316,13 +10788,13 @@ calloc:
         push rax
         mov rbx, rsi
         test rsi, rsi
-        je tgl_LBB217_3
+        je tgl_LBB219_3
         mov rax, qword[arena_size]
         xor edx, edx
         div rbx
         cmp rdi, rax
-        ja tgl_LBB217_2
-tgl_LBB217_3:
+        ja tgl_LBB219_2
+tgl_LBB219_3:
         imul rbx, rdi
         mov rdi, rbx
         call malloc
@@ -11333,7 +10805,7 @@ tgl_LBB217_3:
         pop rbx
         pop rbp
         jmp memset
-tgl_LBB217_2:
+tgl_LBB219_2:
         push 1
         pop rdi
         call exit
@@ -11355,14 +10827,14 @@ tgl_open:
         mov edx, eax
         call ZB_open
         test rax, rax
-        je tgl_LBB218_1
+        je tgl_LBB220_1
         mov qword[rax + 24], rbx
         mov rdi, rax
         add rsp, 8
         pop rbx
         pop rbp
         jmp glInit
-tgl_LBB218_1:
+tgl_LBB220_1:
         push 1
         pop rdi
         call exit
@@ -11377,9 +10849,9 @@ glDrawArrays:
         cmp edx, eax
         seta al
         or al, cl
-        je tgl_LBB219_1
+        je tgl_LBB221_1
         ret
-tgl_LBB219_1:
+tgl_LBB221_1:
         push rbp
         mov rbp, rsp
         push r14
@@ -11387,38 +10859,38 @@ tgl_LBB219_1:
         mov ebx, edx
         mov r14d, esi
         call glBegin
-tgl_LBB219_2:
+tgl_LBB221_2:
         sub ebx, 1
-        jb tgl_LBB219_5
+        jb tgl_LBB221_5
         mov edi, r14d
         call glArrayElement
         inc r14d
-        jmp tgl_LBB219_2
-tgl_LBB219_5:
+        jmp tgl_LBB221_2
+tgl_LBB221_5:
         pop rbx
         pop r14
         pop rbp
         jmp glEnd
         align 16
-tgl_LCPI220_0:
+tgl_LCPI222_0:
         dd 0x47780000
         dd 0x477c0000
         db 4 dup 0
         db 4 dup 0
-tgl_LCPI220_1:
+tgl_LCPI222_1:
         dd 0x44800000
         dd 0x44000000
         db 4 dup 0
         db 4 dup 0
-tgl_LCPI220_2:
+tgl_LCPI222_2:
         dd 0x4f000000
         dd 0x4f000000
         dd 0x4f000000
         dd 0x4f000000
         align 4
-tgl_LCPI220_3:
+tgl_LCPI222_3:
         dd 0x47780000
-tgl_LCPI220_4:
+tgl_LCPI222_4:
         dd 0x44800000
 updateTmp:
         push rbp
@@ -11429,7 +10901,7 @@ updateTmp:
         mov r14, rdi
         cmp dword[rdi + 2832], 7425
         movss xmm1, dword[rdx + 48]
-        jne tgl_LBB220_2
+        jne tgl_LBB222_2
         movss xmm2, dword[rcx + 48]
         subss xmm2, xmm1
         mulss xmm2, xmm0
@@ -11446,16 +10918,16 @@ updateTmp:
         subss xmm1, xmm2
         mulss xmm1, xmm0
         addss xmm1, xmm2
-        jmp tgl_LBB220_3
-tgl_LBB220_2:
+        jmp tgl_LBB222_3
+tgl_LBB222_2:
         movss dword[rbx + 48], xmm1
         movss xmm1, dword[rdx + 52]
         movss dword[rbx + 52], xmm1
         movss xmm1, dword[rdx + 56]
-tgl_LBB220_3:
+tgl_LBB222_3:
         movss dword[rbx + 56], xmm1
         cmp dword[r14 + 2520], 0
-        je tgl_LBB220_5
+        je tgl_LBB222_5
         movss xmm1, dword[rdx + 32]
         movss xmm2, dword[rcx + 32]
         subss xmm2, xmm1
@@ -11468,7 +10940,7 @@ tgl_LBB220_3:
         mulss xmm2, xmm0
         addss xmm2, xmm1
         movss dword[rbx + 36], xmm2
-tgl_LBB220_5:
+tgl_LBB222_5:
         movss xmm0, dword[rbx + 80]
         movd xmm1, dword[rbx + 84]
         movd xmm2, dword[rbx + 88]
@@ -11476,36 +10948,36 @@ tgl_LBB220_5:
         call gl_clipcode
         mov dword[rbx + 96], eax
         test eax, eax
-        jne tgl_LBB220_7
+        jne tgl_LBB222_7
         mov rdi, r14
         mov rsi, rbx
         call gl_transform_to_viewport
         movsd xmm0, qword[rbx + 48]
-        mulps xmm0, dqword[tgl_LCPI220_0]
-        addps xmm0, dqword[tgl_LCPI220_1]
+        mulps xmm0, dqword[tgl_LCPI222_0]
+        addps xmm0, dqword[tgl_LCPI222_1]
         cvttps2dq xmm1, xmm0
         movdqa xmm2, xmm1
         psrad xmm2, 31
-        subps xmm0, dqword[tgl_LCPI220_2]
+        subps xmm0, dqword[tgl_LCPI222_2]
         cvttps2dq xmm0, xmm0
         pand xmm0, xmm2
         por xmm0, xmm1
         movq qword[rbx + 120], xmm0
         movss xmm0, dword[rbx + 56]
-        mulss xmm0, dword[tgl_LCPI220_3]
-        addss xmm0, dword[tgl_LCPI220_4]
+        mulss xmm0, dword[tgl_LCPI222_3]
+        addss xmm0, dword[tgl_LCPI222_4]
         cvttss2si rax, xmm0
         mov dword[rbx + 128], eax
-tgl_LBB220_7:
+tgl_LBB222_7:
         pop rbx
         pop r14
         pop rbp
         ret
         align 8
-tgl_LCPI221_0:
+tgl_LCPI223_0:
         dq 0x3ff0000a7c5ac472
         align 16
-tgl_LCPI221_1:
+tgl_LCPI223_1:
         dd 0x80000000
         dd 0x80000000
         dd 0x80000000
@@ -11514,9 +10986,9 @@ gl_clipcode:
         push rbp
         mov rbp, rsp
         cvtss2sd xmm3, xmm3
-        mulsd xmm3, qword[tgl_LCPI221_0]
+        mulsd xmm3, qword[tgl_LCPI223_0]
         cvtsd2ss xmm3, xmm3
-        movaps xmm4, dqword[tgl_LCPI221_1]
+        movaps xmm4, dqword[tgl_LCPI223_1]
         xorps xmm4, xmm3
         xor eax, eax
         ucomiss xmm4, xmm0
@@ -11546,142 +11018,205 @@ gl_clipcode:
         pop rbp
         ret
         align 8
-tgl_LCPI222_0:
+tgl_LCPI224_0:
         dq 0x401921fb54442d18
-tgl_LCPI222_2:
+tgl_LCPI224_3:
+        dq 0x3ee4f8b580000000
+tgl_LCPI224_4:
         dq 0x400921fb54442d18
-        align 16
-tgl_LCPI222_1:
-        dd 0x80000000
-        dd 0x80000000
-        dd 0x80000000
-        dd 0x80000000
         align 4
-tgl_LCPI222_3:
+tgl_LCPI224_1:
         dd 0x3f800000
+tgl_LCPI224_5:
+        dd 0x3f000000
+        align 16
+tgl_LCPI224_2:
+        dd 0x80000000
+        dd 0x80000000
+        dd 0x80000000
+        dd 0x80000000
 gridVertex:
         push rbp
         mov rbp, rsp
+        push r14
         push rbx
-        sub rsp, 56
-        movss dword[rbp - 24], xmm4
-        movss dword[rbp - 36], xmm2
-        movss dword[rbp - 12], xmm1
-        movss dword[rbp - 40], xmm0
-        mov ebx, edi
+        sub rsp, 112
+        movss dword[rbp - 28], xmm4
+        movss dword[rbp - 32], xmm2
+        movss dword[rbp - 40], xmm1
+        movaps dqword[rbp - 80], xmm0
+        mov r14d, esi
         cvtss2sd xmm0, xmm3
-        mulsd xmm0, qword[tgl_LCPI222_0]
-        movsd qword[rbp - 32], xmm0
+        mulsd xmm0, qword[tgl_LCPI224_0]
+        mov rbx, rdi
+        cvtsd2ss xmm0, xmm0
+        movss xmm1, dword[tgl_LCPI224_1]
+        movss dword[rbp - 36], xmm3
+        cmpeqss xmm1, xmm3
+        andnps xmm1, xmm0
+        cvtss2sd xmm0, xmm1
+        movsd qword[rbp - 64], xmm0
         call tgl_sin
         cvtsd2ss xmm0, xmm0
-        xorps xmm0, dqword[tgl_LCPI222_1]
+        xorps xmm0, dqword[tgl_LCPI224_2]
+        movaps dqword[rbp - 96], xmm0
+        movsd xmm0, qword[rbp - 64]
+        call tgl_cos
+        movss xmm1, dword[rbp - 40]
+        movss xmm3, dword[rbp - 28]
+        cvtsd2ss xmm0, xmm0
         movaps dqword[rbp - 64], xmm0
-        movsd xmm0, qword[rbp - 32]
-        call tgl_cos
-        movss xmm4, dword[rbp - 24]
-        movss xmm2, dword[rbp - 40]
-        cvtsd2ss xmm1, xmm0
-        movss xmm0, dword[rbp - 12]
-        movaps xmm3, xmm0
-        subss xmm3, xmm2
-        mulss xmm3, xmm4
-        addss xmm3, xmm2
-        cmp ebx, 1
-        movss dword[rbp - 32], xmm1
-        je tgl_LBB222_3
-        test ebx, ebx
-        jne tgl_LBB222_4
-        cvtss2sd xmm0, xmm4
-        mulsd xmm0, qword[tgl_LCPI222_2]
-        movsd qword[rbp - 24], xmm0
-        call tgl_sin
-        cvtsd2ss xmm0, xmm0
-        movss dword[rbp - 12], xmm0
-        movsd xmm0, qword[rbp - 24]
-        call tgl_cos
-        cvtsd2ss xmm2, xmm0
-        movss dword[rbp - 24], xmm2
-        movaps xmm0, dqword[rbp - 64]
-        movss xmm3, dword[rbp - 12]
+        movaps xmm0, xmm1
+        movaps xmm2, dqword[rbp - 80]
+        subss xmm0, xmm2
         mulss xmm0, xmm3
-        movss xmm1, dword[rbp - 32]
-        mulss xmm1, xmm3
-        call glNormal3f
-        movaps xmm4, dqword[rbp - 64]
-        movss xmm1, dword[rbp - 32]
-        movss xmm3, dword[rbp - 12]
-        movss xmm2, dword[rbp - 40]
-        mulss xmm3, xmm2
-        mulss xmm2, dword[rbp - 24]
-        jmp tgl_LBB222_5
-tgl_LBB222_3:
-        subss xmm2, xmm0
-        divss xmm2, dword[rbp - 36]
-        movaps xmm0, dqword[rbp - 64]
-        movss dword[rbp - 12], xmm3
-        call normal3f
-        movaps xmm4, dqword[rbp - 64]
-        movss xmm1, dword[rbp - 32]
-        movss xmm3, dword[rbp - 12]
-        movss xmm2, dword[rbp - 24]
-        mulss xmm2, dword[rbp - 36]
-        jmp tgl_LBB222_5
-tgl_LBB222_4:
-        movss xmm2, dword[tgl_LCPI222_3]
-        xorps xmm0, xmm0
+        addss xmm0, xmm2
+        xor eax, eax
+        cmp dword[rbx + 4], 100021
+        setne al
+        lea eax, [2*rax - 1]
+        cvtsi2ss xmm2, eax
+        cmp r14d, 1
+        je tgl_LBB224_8
+        test r14d, r14d
+        jne tgl_LBB224_10
         xorps xmm1, xmm1
-        movss dword[rbp - 12], xmm3
-        call glNormal3f
-        movss xmm3, dword[rbp - 12]
-        xorps xmm2, xmm2
-        movaps xmm4, dqword[rbp - 64]
-        movss xmm1, dword[rbp - 32]
-tgl_LBB222_5:
-        movaps xmm0, xmm3
+        ucomiss xmm3, xmm1
+        cvtss2sd xmm0, xmm3
+        mulsd xmm0, qword[tgl_LCPI224_4]
+        movaps dqword[rbp - 128], xmm2
+        jne tgl_LBB224_3
+        jnp tgl_LBB224_5
+tgl_LBB224_3:
+        ucomiss xmm3, dword[tgl_LCPI224_1]
+        jne tgl_LBB224_4
+        jnp tgl_LBB224_5
+tgl_LBB224_4:
+        movsd qword[rbp - 24], xmm0
+        movsd xmm0, qword[rbp - 24]
+        call tgl_sin
+        cvtsd2ss xmm1, xmm0
+        movsd xmm0, qword[rbp - 24]
+tgl_LBB224_5:
+        movss dword[rbp - 24], xmm1
+        call tgl_cos
+        cvtsd2ss xmm3, xmm0
+        movaps xmm0, dqword[rbp - 96]
+        movaps xmm2, dqword[rbp - 128]
+        mulss xmm0, xmm2
+        movss xmm4, dword[rbp - 24]
         mulss xmm0, xmm4
-        mulss xmm1, xmm3
-        add rsp, 56
-        pop rbx
-        pop rbp
-        jmp glVertex3f
-        align 8
-tgl_LCPI223_0:
-        dq 0x3ee4f8b580000000
-normal3f:
-        push rbp
-        mov rbp, rsp
-        sub rsp, 48
-        movaps dqword[rbp - 32], xmm2
-        movaps dqword[rbp - 48], xmm0
-        mulss xmm0, xmm0
-        movss dword[rbp - 4], xmm1
-        mulss xmm1, xmm1
+        movaps xmm1, dqword[rbp - 64]
+        mulss xmm1, xmm2
+        mulss xmm1, xmm4
+        movss dword[rbp - 32], xmm3
+        mulss xmm2, xmm3
+        call glNormal3f
+        cmp dword[rbx + 8], 0
+        je tgl_LBB224_7
+        movss xmm1, dword[tgl_LCPI224_1]
+        subss xmm1, dword[rbp - 28]
+        movss xmm0, dword[rbp - 36]
+        call glTexCoord2f
+tgl_LBB224_7:
+        movss xmm3, dword[rbp - 24]
+        movaps xmm0, dqword[rbp - 80]
+        mulss xmm3, xmm0
+        movss xmm2, dword[rbp - 32]
+        mulss xmm2, xmm0
+        jmp tgl_LBB224_18
+tgl_LBB224_8:
+        movss dword[rbp - 24], xmm0
+        movaps xmm0, dqword[rbp - 96]
+        unpcklps xmm0, dqword[rbp - 64]
+        movaps xmm3, xmm2
+        shufps xmm3, xmm2, 0
+        mulps xmm3, xmm0
+        movaps dqword[rbp - 112], xmm3
+        movaps xmm0, dqword[rbp - 80]
+        subss xmm0, xmm1
+        mulss xmm0, xmm2
+        divss xmm0, dword[rbp - 32]
+        movaps xmm2, xmm0
+        movaps dqword[rbp - 80], xmm0
+        movaps xmm0, xmm3
+        mulps xmm0, xmm3
+        movaps xmm1, xmm0
+        shufps xmm1, xmm0, 85
         addss xmm1, xmm0
         movaps xmm0, xmm2
         mulss xmm0, xmm2
         addss xmm0, xmm1
         cvtss2sd xmm0, xmm0
         call tgl_sqrt
-        movapd xmm2, dqword[rbp - 32]
-        ucomisd xmm0, qword[tgl_LCPI223_0]
-        unpcklps xmm2, dqword[rbp - 48]
-        jbe tgl_LBB223_1
+        movaps xmm2, dqword[rbp - 80]
+        movaps xmm1, dqword[rbp - 112]
+        ucomisd xmm0, qword[tgl_LCPI224_3]
+        movlhps xmm2, xmm1
+        shufps xmm2, xmm1, 226
+        shufps xmm1, xmm1, 85
+        jbe tgl_LBB224_12
         cvtps2pd xmm3, xmm2
-        cvtss2sd xmm2, dword[rbp - 4]
+        cvtss2sd xmm2, xmm1
         divsd xmm2, xmm0
         cvtsd2ss xmm1, xmm2
         unpcklpd xmm0, xmm0
         divpd xmm3, xmm0
-        cvtpd2ps xmm2, xmm3
-        jmp tgl_LBB223_3
-tgl_LBB223_1:
-        movss xmm1, dword[rbp - 4]
-tgl_LBB223_3:
-        movapd xmm0, xmm2
-        shufps xmm0, xmm2, 85
-        add rsp, 48
+        cvtpd2ps xmm0, xmm3
+        jmp tgl_LBB224_13
+tgl_LBB224_10:
+        movss dword[rbp - 24], xmm0
+        xorps xmm0, xmm0
+        xorps xmm1, xmm1
+        call glNormal3f
+        cmp dword[rbx + 8], 0
+        je tgl_LBB224_16
+        movss xmm1, dword[rbp - 24]
+        movaps xmm0, xmm1
+        mulss xmm0, dword[rbp - 96]
+        movss xmm3, dword[rbp - 40]
+        addss xmm3, xmm3
+        divss xmm0, xmm3
+        movss xmm2, dword[tgl_LCPI224_5]
+        addss xmm0, xmm2
+        mulss xmm1, dword[rbp - 64]
+        divss xmm1, xmm3
+        addss xmm1, xmm2
+        call glTexCoord2f
+        movss xmm3, dword[rbp - 24]
+        xorps xmm2, xmm2
+        jmp tgl_LBB224_18
+tgl_LBB224_12:
+        movaps xmm0, xmm2
+tgl_LBB224_13:
+        movapd xmm2, xmm0
+        shufps xmm2, xmm0, 85
+        call glNormal3f
+        cmp dword[rbx + 8], 0
+        movss xmm1, dword[rbp - 28]
+        je tgl_LBB224_15
+        movss xmm0, dword[rbp - 36]
+        movss xmm1, dword[rbp - 28]
+        call glTexCoord2f
+        movss xmm1, dword[rbp - 28]
+tgl_LBB224_15:
+        movss xmm2, dword[rbp - 32]
+        mulss xmm2, xmm1
+        jmp tgl_LBB224_17
+tgl_LBB224_16:
+        xorps xmm2, xmm2
+tgl_LBB224_17:
+        movss xmm3, dword[rbp - 24]
+tgl_LBB224_18:
+        movaps xmm0, xmm3
+        mulss xmm0, dword[rbp - 96]
+        movaps xmm1, dqword[rbp - 64]
+        mulss xmm1, xmm3
+        add rsp, 112
+        pop rbx
+        pop r14
         pop rbp
-        jmp glNormal3f
+        jmp glVertex3f
         align 16
 op_table_size:
         dd 8

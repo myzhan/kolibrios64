@@ -45,30 +45,36 @@ read_query:
         push r12
         push rbx
         sub rsp, 5176
-        mov r12d, edx
-        mov r14, rsi
-        mov r15, rdi
+        mov rbx, rsi
         mov rsi, qword[rdi]
+        push -1
+        pop r12
+        test rsi, rsi
+        je libini_LBB3_19
+        mov r14d, edx
+        mov r15, rdi
+        cmp qword[rdi + 24], 0
+        jne libini_LBB3_3
+        cmp qword[r15 + 8], 0
+        je libini_LBB3_19
+libini_LBB3_3:
         push 4
         pop rdi
         xor edx, edx
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        mov dword[rbp - 5208], eax
-        push -1
-        pop rbx
+        mov dword[rbp - 5216], eax
         test eax, eax
-        js libini_LBB3_10
-        mov dword[rbp - 44], r12d
-        lea r13, [rbp - 5208]
+        js libini_LBB3_19
+        lea r13, [rbp - 5216]
         and dword[r13 + 5152], 0
         and qword[r13 + 16], 0
         and qword[r13 + 4], 0
         mov rdi, r13
         mov rsi, r15
         call scan
-        mov r12d, eax
+        mov dword[rbp - 44], eax
         movsxd rsi, dword[r13]
         push 6
         pop rdi
@@ -76,36 +82,49 @@ read_query:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        test r12d, r12d
-        js libini_LBB3_10
+        cmp dword[rbp - 44], 0
+        js libini_LBB3_19
         cmp qword[r15 + 8], 0
-        je libini_LBB3_4
+        je libini_LBB3_7
         cmp dword[r15 + 56], 0
-        je libini_LBB3_10
-libini_LBB3_4:
-        test r14, r14
-        je libini_LBB3_5
+        je libini_LBB3_19
+libini_LBB3_7:
+        test rbx, rbx
+        je libini_LBB3_18
+        test r14d, r14d
+        je libini_LBB3_19
         cmp dword[r15 + 60], 0
-        je libini_LBB3_10
-        mov rdi, qword[r15 + 64]
-        call len
-        cmp eax, dword[rbp - 44]
-        jae libini_LBB3_10
-        xor ebx, ebx
+        je libini_LBB3_19
+        dec r14d
         xor eax, eax
-libini_LBB3_9:
+libini_LBB3_11:
+        cmp r14, rax
+        je libini_LBB3_14
         mov rcx, qword[r15 + 64]
-        mov edx, eax
-        mov cl, byte[rcx + rdx]
-        mov byte[r14 + rdx], cl
-        inc eax
+        mov cl, byte[rcx + rax]
         test cl, cl
-        jne libini_LBB3_9
-        jmp libini_LBB3_10
-libini_LBB3_5:
-        xor ebx, ebx
-libini_LBB3_10:
-        mov eax, ebx
+        je libini_LBB3_13
+        mov byte[rbx + rax], cl
+        inc rax
+        jmp libini_LBB3_11
+libini_LBB3_13:
+        mov r14, rax
+libini_LBB3_14:
+        mov rax, r14
+        sub r14, 1
+        jb libini_LBB3_17
+        movzx ecx, byte[rbx + rax - 1]
+        cmp ecx, 32
+        je libini_LBB3_14
+        cmp ecx, 9
+        je libini_LBB3_14
+libini_LBB3_17:
+        mov eax, eax
+        mov byte[rbx + rax], 0
+libini_LBB3_18:
+        xor r12d, r12d
+libini_LBB3_19:
+        mov eax, r12d
         add rsp, 5176
         pop rbx
         pop r12
@@ -232,10 +251,16 @@ update:
         push r12
         push rbx
         sub rsp, 5192
-        mov r15d, edx
         mov r14, rsi
-        mov rbx, rdi
         mov rsi, qword[rdi]
+        push -1
+        pop r15
+        test rsi, rsi
+        je libini_LBB7_50
+        mov rbx, rdi
+        cmp qword[rdi + 8], 0
+        je libini_LBB7_50
+        mov r12d, edx
         push 4
         pop rdi
         xor edx, edx
@@ -243,15 +268,15 @@ update:
         xor r8d, r8d
         call native_call
         mov r13, rax
-        mov dword[rbp - 5224], r13d
-        and dword[rbp - 72], 0
-        and qword[rbp - 5208], 0
-        and qword[rbp - 5220], 0
-        mov edi, r15d
+        mov dword[rbp - 5232], r13d
+        and dword[rbp - 80], 0
+        and qword[rbp - 5216], 0
+        and qword[rbp - 5228], 0
+        mov edi, r12d
         test r13d, r13d
-        js libini_LBB7_6
+        js libini_LBB7_8
         mov r12, r14
-        mov r14, rdi
+        mov r15, rdi
         and r13d, 2147483647
         push 7
         pop rdi
@@ -262,9 +287,9 @@ update:
         xor r8d, r8d
         call native_call
         push -1
-        pop r15
+        pop r14
         test rax, rax
-        js libini_LBB7_48
+        js libini_LBB7_47
         mov qword[rbp - 48], rax
         push 7
         pop rdi
@@ -274,91 +299,70 @@ update:
         xor r8d, r8d
         call native_call
         test rax, rax
-        jne libini_LBB7_48
-        lea rdi, [rbp - 5224]
+        jne libini_LBB7_47
+        lea rdi, [rbp - 5232]
         mov rsi, rbx
         call scan
         test eax, eax
-        js libini_LBB7_48
+        js libini_LBB7_47
+        mov r14, r12
         test r12, r12
         sete r13b
         je libini_LBB7_12
-        lea r9, [rbx + 60]
+        lea r12, [rbx + 60]
         cmp dword[rbx + 60], 0
-        mov rdi, r14
-        mov r14, r12
-        mov r8, qword[rbp - 48]
-        je libini_LBB7_11
-        jmp libini_LBB7_15
-libini_LBB7_6:
+        mov rdi, r15
+        mov r15, qword[rbp - 48]
+        je libini_LBB7_10
+        jmp libini_LBB7_14
+libini_LBB7_8:
         cmp r13d, -3
         sete al
         test r14, r14
         setne cl
         test cl, al
-        je libini_LBB7_9
-        lea r9, [rbx + 60]
+        je libini_LBB7_11
+        lea r12, [rbx + 60]
         xor edx, edx
         cmp dword[rbx + 60], 0
-        je libini_LBB7_10
-        xor r8d, r8d
-        xor r13d, r13d
-        jmp libini_LBB7_16
-libini_LBB7_9:
-        push -1
-        pop rbx
-        jmp libini_LBB7_51
+        mov r15d, 0
+        mov r13d, 0
+        jne libini_LBB7_15
 libini_LBB7_10:
-        mov r8, rdx
-libini_LBB7_11:
         mov rax, qword[rbx + 48]
         mov qword[rbx + 40], rax
         xor r13d, r13d
         mov rcx, rax
-        jmp libini_LBB7_21
+        jmp libini_LBB7_16
+libini_LBB7_11:
+        push -1
+        pop r15
+        jmp libini_LBB7_50
 libini_LBB7_12:
         cmp dword[rbx + 56], 0
-        mov r8, qword[rbp - 48]
-        je libini_LBB7_18
-        mov rdi, r14
-        lea r9, [rbx + 60]
+        mov rdi, r15
+        mov r15, qword[rbp - 48]
+        je libini_LBB7_28
+        lea r12, [rbx + 60]
         cmp dword[rbx + 60], 0
-        je libini_LBB7_20
-        mov r14, r12
+        je libini_LBB7_29
+libini_LBB7_14:
+        mov edx, dword[rbp - 72]
 libini_LBB7_15:
-        mov rdx, qword[rbp - 5208]
-        mov rsi, qword[rbp - 5200]
-libini_LBB7_16:
         mov rcx, qword[rbx + 40]
         mov rax, qword[rbx + 48]
-        add rdx, rdi
-        add rsi, rax
-        sub rdx, rsi
+        mov rsi, rdi
+        sub rsi, rax
         add rdx, rcx
+        add rdx, rsi
         cmp rdx, 4095
-        jle libini_LBB7_21
-        push -1
-libini_LBB7_19:
-        pop r15
-        jmp libini_LBB7_48
-libini_LBB7_18:
-        push 1
-        jmp libini_LBB7_19
-libini_LBB7_20:
-        mov rcx, qword[rbx + 40]
-        mov rax, qword[rbx + 48]
-        mov r13b, 1
-        mov r14, r12
-libini_LBB7_21:
-        push -1
-        pop r15
+        jg libini_LBB7_45
+libini_LBB7_16:
         cmp rcx, rax
-        jg libini_LBB7_48
-        cmp rax, r8
-        jg libini_LBB7_48
-        mov r12, r9
-        mov qword[rbp - 48], r8
-        mov qword[rbp - 64], rdi
+        jg libini_LBB7_45
+        cmp rax, r15
+        jg libini_LBB7_45
+        mov qword[rbp - 48], rdi
         mov rdx, qword[rbx]
         push 11
         pop rdi
@@ -368,42 +372,42 @@ libini_LBB7_21:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js libini_LBB7_48
+        js libini_LBB7_45
         mov rdx, qword[rbx + 40]
-        lea rdi, [rbp - 5224]
+        lea rdi, [rbp - 5232]
         xor esi, esi
         call copy
         test eax, eax
-        je libini_LBB7_47
+        je libini_LBB7_44
         test r13b, r13b
-        jne libini_LBB7_29
+        jne libini_LBB7_24
         cmp dword[r12], 0
-        je libini_LBB7_33
+        je libini_LBB7_30
         mov rdi, r14
-        mov rsi, qword[rbp - 64]
-libini_LBB7_28:
+        mov rsi, qword[rbp - 48]
+libini_LBB7_23:
         call write_part
         test eax, eax
-        je libini_LBB7_47
-libini_LBB7_29:
+        je libini_LBB7_44
+libini_LBB7_24:
         mov rsi, qword[rbx + 48]
-        lea rdi, [rbp - 5224]
-        mov rdx, qword[rbp - 48]
+        lea rdi, [rbp - 5232]
+        mov rdx, r15
         call copy
         test eax, eax
-        je libini_LBB7_47
-        movsxd rsi, dword[rbp - 5224]
+        je libini_LBB7_44
+        movsxd rsi, dword[rbp - 5232]
         test rsi, rsi
-        js libini_LBB7_32
+        js libini_LBB7_27
         push 6
         pop rdi
         xor edx, edx
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        or dword[rbp - 5224], -1
-libini_LBB7_32:
-        xor ebx, ebx
+        or dword[rbp - 5232], -1
+libini_LBB7_27:
+        xor r15d, r15d
         push 11
         pop rdi
         push 8
@@ -413,10 +417,18 @@ libini_LBB7_32:
         xor r8d, r8d
         call native_call
         test rax, rax
-        js libini_LBB7_47
-        jmp libini_LBB7_51
-libini_LBB7_33:
-        mov eax, dword[rbp - 72]
+        js libini_LBB7_44
+        jmp libini_LBB7_50
+libini_LBB7_28:
+        push 1
+        jmp libini_LBB7_46
+libini_LBB7_29:
+        mov rcx, qword[rbx + 40]
+        mov rax, qword[rbx + 48]
+        mov r13b, 1
+        jmp libini_LBB7_16
+libini_LBB7_30:
+        mov eax, dword[rbp - 80]
         cmp eax, 13
         lea rcx, [libini_L_str_6]
         lea rdx, [libini_L_str_7]
@@ -427,78 +439,77 @@ libini_LBB7_33:
         mov rdi, r13
         call len
         mov rcx, qword[rbx + 40]
-        mov r12d, eax
+        mov eax, eax
+        mov qword[rbp - 56], rax
         test rcx, rcx
-        je libini_LBB7_38
-        cmp rcx, qword[rbp - 48]
-        jne libini_LBB7_38
-        mov eax, dword[rbp - 68]
+        je libini_LBB7_35
+        cmp rcx, r15
+        jne libini_LBB7_35
+        mov eax, dword[rbp - 76]
         cmp eax, 10
-        je libini_LBB7_38
+        je libini_LBB7_35
         cmp eax, 13
-        je libini_LBB7_38
+        je libini_LBB7_35
         mov rdi, r13
-        mov rsi, r12
+        mov rsi, qword[rbp - 56]
         call write_part
         test eax, eax
-        je libini_LBB7_47
-libini_LBB7_38:
+        je libini_LBB7_44
+libini_LBB7_35:
         cmp dword[rbx + 56], 0
-        je libini_LBB7_43
-libini_LBB7_39:
-        mov qword[rbp - 56], r13
+        je libini_LBB7_40
+libini_LBB7_36:
+        mov qword[rbp - 64], r13
         mov r13, qword[rbx + 16]
         mov rdi, r13
         call len
         mov esi, eax
         mov rdi, r13
-        mov r13, qword[rbp - 56]
+        mov r13, qword[rbp - 64]
         call write_part
         test eax, eax
-        je libini_LBB7_47
+        je libini_LBB7_44
         lea rdi, [libini_L_str_10]
         push 1
         pop rsi
         call write_part
         test eax, eax
-        je libini_LBB7_47
+        je libini_LBB7_44
         mov rdi, r14
-        mov rsi, qword[rbp - 64]
+        mov rsi, qword[rbp - 48]
         call write_part
         test eax, eax
-        je libini_LBB7_47
+        je libini_LBB7_44
         mov rdi, r13
-        mov rsi, r12
-        jmp libini_LBB7_28
-libini_LBB7_43:
+        mov rsi, qword[rbp - 56]
+        jmp libini_LBB7_23
+libini_LBB7_40:
         lea rdi, [libini_L_str_8]
         push 1
         pop rsi
         call write_part
         test eax, eax
-        je libini_LBB7_47
-        mov rdi, qword[rbx + 8]
-        mov qword[rbp - 56], r12
-        mov r12, rdi
+        je libini_LBB7_44
+        mov r12, qword[rbx + 8]
+        mov rdi, r12
         call len
         mov esi, eax
         mov rdi, r12
-        mov r12, qword[rbp - 56]
         call write_part
         test eax, eax
-        je libini_LBB7_47
+        je libini_LBB7_44
         lea rdi, [libini_L_str_9]
         push 1
         pop rsi
         call write_part
         test eax, eax
-        je libini_LBB7_47
+        je libini_LBB7_44
         mov rdi, r13
-        mov rsi, r12
+        mov rsi, qword[rbp - 56]
         call write_part
         test eax, eax
-        jne libini_LBB7_39
-libini_LBB7_47:
+        jne libini_LBB7_36
+libini_LBB7_44:
         push 11
         pop rdi
         push 9
@@ -507,20 +518,24 @@ libini_LBB7_47:
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-libini_LBB7_48:
-        movsxd rsi, dword[rbp - 5224]
+libini_LBB7_45:
+        push -1
+libini_LBB7_46:
+        pop r14
+libini_LBB7_47:
+        movsxd rsi, dword[rbp - 5232]
         test rsi, rsi
-        js libini_LBB7_50
+        js libini_LBB7_49
         push 6
         pop rdi
         xor edx, edx
         xor ecx, ecx
         xor r8d, r8d
         call native_call
+libini_LBB7_49:
+        mov r15d, r14d
 libini_LBB7_50:
-        mov ebx, r15d
-libini_LBB7_51:
-        mov eax, ebx
+        mov eax, r15d
         add rsp, 5192
         pop rbx
         pop r12
@@ -619,48 +634,54 @@ libini_LBB8_12:
 name_ok:
         push rbp
         mov rbp, rsp
+        push r15
         push r14
         push rbx
-        mov ebx, esi
-        mov r14, rdi
+        push rax
+        xor ebx, ebx
+        test rdi, rdi
+        je libini_LBB9_9
+        mov r14d, esi
+        mov r15, rdi
         call len
-        mov ecx, eax
-        lea edx, [rcx - 4093]
-        xor eax, eax
-        cmp edx, -4092
-        jb libini_LBB9_8
-        movzx edx, byte[r14]
-        cmp edx, 9
-        je libini_LBB9_8
-        cmp edx, 32
-        je libini_LBB9_8
-        mov ecx, ecx
-        movzx ecx, byte[r14 + rcx - 1]
+        lea ecx, [rax - 4093]
+        cmp ecx, -4092
+        jb libini_LBB9_9
+        movzx ecx, byte[r15]
         cmp ecx, 9
-        je libini_LBB9_8
+        je libini_LBB9_9
         cmp ecx, 32
-        je libini_LBB9_8
-        inc r14
+        je libini_LBB9_9
+        mov eax, eax
+        movzx eax, byte[r15 + rax - 1]
+        cmp eax, 9
+        je libini_LBB9_9
+        cmp eax, 32
+        je libini_LBB9_9
+        inc r15
         push 1
-        pop rcx
-libini_LBB9_6:
-        test dl, dl
-        je libini_LBB9_7
-        cmp dl, bl
-        je libini_LBB9_8
-        cmp dl, 10
-        je libini_LBB9_8
-        movzx edx, dl
-        cmp edx, 13
-        je libini_LBB9_8
-        mov dl, byte[r14]
-        inc r14
-        jmp libini_LBB9_6
+        pop rax
 libini_LBB9_7:
-        mov eax, ecx
+        test cl, cl
+        je libini_LBB9_8
+        cmp cl, r14b
+        je libini_LBB9_9
+        cmp cl, 10
+        je libini_LBB9_9
+        movzx ecx, cl
+        cmp ecx, 13
+        je libini_LBB9_9
+        mov cl, byte[r15]
+        inc r15
+        jmp libini_LBB9_7
 libini_LBB9_8:
+        mov ebx, eax
+libini_LBB9_9:
+        mov eax, ebx
+        add rsp, 8
         pop rbx
         pop r14
+        pop r15
         pop rbp
         ret
 len:
@@ -926,23 +947,25 @@ ini_get_shortcut:
         push r13
         push r12
         push rbx
-        sub rsp, 104
-        mov r12, r8
+        sub rsp, 376
+        mov r14, r8
         mov ebx, ecx
-        lea r15, [rbp - 144]
+        lea r15, [rbp - 416]
         push 64
         pop r8
         mov rcx, r15
         xor r9d, r9d
         call ini_get_str
         test eax, eax
-        jne libini_LBB16_38
-        cmp byte[rbp - 144], 0
-        je libini_LBB16_38
-        mov dword[rbp - 48], ebx
-        xor r13d, r13d
+        jne libini_LBB16_31
+        cmp byte[rbp - 416], 0
+        je libini_LBB16_31
+        mov dword[rbp - 60], ebx
+        xor edi, edi
         lea rsi, [libini_L_str]
-        lea r14, [rbp - 72]
+        lea r12, [rbp - 72]
+        push 2
+        pop r13
 libini_LBB16_3:
         inc r15
         movzx ebx, byte[r15 - 1]
@@ -950,36 +973,37 @@ libini_LBB16_3:
         je libini_LBB16_3
         test ebx, ebx
         je libini_LBB16_5
-        mov dword[rbp - 44], r13d
-        mov qword[rbp - 56], r12
-        lea r13, [r15 - 1]
-        mov qword[rbp - 72], r13
-        mov rdi, r14
+        mov dword[rbp - 44], edi
+        mov qword[rbp - 56], r14
+        lea rax, [r15 - 1]
+        mov qword[rbp - 80], rax
+        mov qword[rbp - 72], rax
+        mov rdi, r12
         call consume
         push 3
-        pop r12
+        pop r14
         test eax, eax
         jne libini_LBB16_11
-        mov rdi, r14
+        mov rdi, r12
         lea rsi, [libini_L_str_1]
         call consume
-        lea r12d, [rax + 2*rax]
-        inc r12d
+        lea r14d, [rax + 2*rax]
+        inc r14d
 libini_LBB16_11:
-        mov rdi, r14
+        mov rdi, r12
         lea rsi, [libini_L_str_2]
         call consume
         push 4
         pop rcx
         test eax, eax
         jne libini_LBB16_14
-        mov rdi, r14
+        mov rdi, r12
         lea rsi, [libini_L_str_3]
         call consume
         xor ecx, ecx
         test eax, eax
         jne libini_LBB16_14
-        mov rdi, r14
+        mov rdi, r12
         lea rsi, [libini_L_str_4]
         call consume
         push 8
@@ -991,17 +1015,16 @@ libini_LBB16_14:
         mov eax, edi
         shr eax, cl
         and eax, 15
-        cmp r12d, 1
+        cmp r14d, 1
         setne dl
-        cmp eax, r12d
+        cmp eax, r14d
         sete sil
         and sil, dl
         test sil, 1
-        push 2
-        pop rdx
-        cmovne edx, r12d
+        mov edx, r13d
+        cmovne edx, r14d
         test eax, eax
-        cmove edx, r12d
+        cmove edx, r14d
         push 15
         pop rax
         shl eax, cl
@@ -1010,21 +1033,21 @@ libini_LBB16_14:
         and eax, edi
         or edx, eax
         mov r15, qword[rbp - 72]
-        mov r13d, edx
-        mov r12, qword[rbp - 56]
+        mov edi, edx
+        mov r14, qword[rbp - 56]
         lea rsi, [libini_L_str]
         jmp libini_LBB16_3
 libini_LBB16_5:
-        xor ecx, ecx
+        xor r13d, r13d
 libini_LBB16_6:
-        test r12, r12
+        test r14, r14
         je libini_LBB16_8
-        mov dword[r12], r13d
+        mov dword[r14], edi
 libini_LBB16_8:
-        mov ebx, ecx
-libini_LBB16_38:
+        mov ebx, r13d
+libini_LBB16_31:
         mov eax, ebx
-        add rsp, 104
+        add rsp, 376
         pop rbx
         pop r12
         pop r13
@@ -1035,96 +1058,147 @@ libini_LBB16_38:
 libini_LBB16_15:
         test bl, bl
         je libini_LBB16_16
-        xor r12d, r12d
-        lea r14, [keys]
+        xor r14d, r14d
+        lea r13, [rbp - 352]
+        mov r12, qword[rbp - 80]
 libini_LBB16_19:
-        cmp r12, 198
+        cmp r14, 198
         je libini_LBB16_24
-        mov qword[rbp - 64], r13
-        lea rsi, [r14 + r12]
-        lea rdi, [rbp - 64]
+        mov qword[rbp - 352], r12
+        lea rax, [keys]
+        lea rsi, [rax + r14]
+        mov rdi, r13
         call consume
         test eax, eax
         je libini_LBB16_22
-        mov rax, qword[rbp - 64]
+        mov rax, qword[rbp - 352]
         cmp byte[rax], 0
         je libini_LBB16_23
 libini_LBB16_22:
-        add r12, 11
+        add r14, 11
         jmp libini_LBB16_19
 libini_LBB16_24:
         mov ecx, ebx
         and cl, -33
         mov al, byte[r15]
         cmp cl, 70
-        jne libini_LBB16_30
+        jne libini_LBB16_32
         test al, al
-        mov r12, qword[rbp - 56]
-        mov r13d, dword[rbp - 44]
-        je libini_LBB16_31
-        lea rdi, [rbp - 80]
+        mov r14, qword[rbp - 56]
+        je libini_LBB16_34
+        lea rdi, [rbp - 88]
         mov qword[rdi], r15
-        lea rsi, [rbp - 64]
-        push 12
+        lea rsi, [rbp - 352]
+        push 24
         pop rdx
         call decimal
         push -1
-        pop rcx
+        pop r13
         test eax, eax
-        je libini_LBB16_29
-        mov rax, qword[rbp - 80]
+        je libini_LBB16_27
+        mov rax, qword[rbp - 88]
         cmp byte[rax], 0
-        sete dl
-        mov eax, dword[rbp - 64]
+        sete cl
+        mov eax, dword[rbp - 352]
         test eax, eax
-        setne sil
-        and sil, dl
-        cmp sil, 1
-        jne libini_LBB16_29
-        lea edx, [rax + 76]
-        lea ecx, [rax + 58]
+        setne dl
+        and dl, cl
+        cmp dl, 1
+        mov edi, dword[rbp - 44]
+        jne libini_LBB16_30
+        lea ecx, [rax + 76]
+        lea r13d, [rax + 58]
         cmp eax, 11
-        cmovae ecx, edx
-        jmp libini_LBB16_29
+        cmovae r13d, ecx
+        jmp libini_LBB16_30
 libini_LBB16_16:
-        xor ecx, ecx
+        xor r13d, r13d
         jmp libini_LBB16_17
 libini_LBB16_23:
-        movzx ecx, byte[r12 + r14 + 10]
+        lea rax, [keys]
+        movzx r13d, byte[r14 + rax + 10]
 libini_LBB16_17:
-        mov r12, qword[rbp - 56]
-        mov r13d, dword[rbp - 44]
+        mov r14, qword[rbp - 56]
+        mov edi, dword[rbp - 44]
         jmp libini_LBB16_6
-libini_LBB16_30:
-        test al, al
-        mov r12, qword[rbp - 56]
-        mov r13d, dword[rbp - 44]
-        je libini_LBB16_31
-libini_LBB16_37:
-        mov ebx, dword[rbp - 48]
-        jmp libini_LBB16_38
-libini_LBB16_31:
-        or bl, 32
-        xor ecx, ecx
-        lea rax, [libini_L_str_11]
 libini_LBB16_32:
-        cmp rcx, 49
-        je libini_LBB16_37
-        mov dl, byte[rcx + rax]
-        cmp dl, 45
+        test al, al
+        mov r14, qword[rbp - 56]
+        je libini_LBB16_34
+        mov ebx, dword[rbp - 60]
+        jmp libini_LBB16_31
+libini_LBB16_34:
+        lea rdi, [libini_L_str_11]
+        lea r15, [rbp - 352]
+        mov rsi, r15
+        call read_keymap
+        push -1
+        pop r13
+        test eax, eax
+        jne libini_LBB16_39
+        lea rdi, [libini_L_str_12]
+        lea rsi, [rbp - 352]
+        call read_keymap
+        test eax, eax
         je libini_LBB16_36
-        cmp dl, bl
-        je libini_LBB16_35
+libini_LBB16_39:
+        xor eax, eax
+        push 1
+        pop rcx
+        mov edx, 128
+        mov edi, dword[rbp - 44]
+libini_LBB16_40:
+        cmp rax, 255
+        ja libini_LBB16_30
+        mov rsi, rcx
+libini_LBB16_42:
+        cmp rsi, 55
+        je libini_LBB16_45
+        cmp byte[r15 + rsi], bl
+        je libini_LBB16_46
+        inc rsi
+        jmp libini_LBB16_42
+libini_LBB16_45:
+        add rax, rdx
+        add r15, rdx
+        jmp libini_LBB16_40
+libini_LBB16_46:
+        mov r13d, esi
+        jmp libini_LBB16_30
 libini_LBB16_36:
-        inc rcx
-        jmp libini_LBB16_32
-libini_LBB16_35:
-        add ecx, 2
-libini_LBB16_29:
-        mov ebx, dword[rbp - 48]
-        test ecx, ecx
+        push 13
+        pop rdi
+        push 101
+        pop rsi
+        push 1
+        pop rcx
+        lea r8, [rbp - 352]
+        xor edx, edx
+        call native_call
+        test rax, rax
+        js libini_LBB16_37
+        lea r8, [rbp - 224]
+        push 13
+        pop rdi
+        push 101
+        pop rsi
+        push 2
+        pop rcx
+        xor edx, edx
+        call native_call
+        test rax, rax
+        mov r14, qword[rbp - 56]
+        jns libini_LBB16_39
+        jmp libini_LBB16_27
+libini_LBB16_37:
+        mov r14, qword[rbp - 56]
+libini_LBB16_27:
+        mov edi, dword[rbp - 44]
+libini_LBB16_30:
+        mov ebx, dword[rbp - 60]
+        test r13d, r13d
         jns libini_LBB16_6
-        jmp libini_LBB16_38
+        jmp libini_LBB16_31
 consume:
         push rbp
         mov rbp, rsp
@@ -1164,7 +1238,7 @@ scan:
 libini_LBB18_1:
         mov rax, qword[r15 + 16]
         mov qword[r15 + 24], rax
-        mov r12d, 1056
+        xor r12d, r12d
 libini_LBB18_2:
         mov rdi, r15
         call peek
@@ -1179,9 +1253,9 @@ libini_LBB18_2:
         je libini_LBB18_11
         cmp eax, 13
         je libini_LBB18_8
-        cmp r12, 5151
+        cmp r12, 4095
         je libini_LBB18_3
-        mov byte[r15 + r12], al
+        mov byte[r15 + r12 + 1056], al
         inc r12
         jmp libini_LBB18_2
 libini_LBB18_8:
@@ -1205,7 +1279,8 @@ libini_LBB18_11:
         jne libini_LBB18_13
         mov dword[r15 + 5152], eax
 libini_LBB18_13:
-        mov byte[r15 + r12], 0
+        mov byte[r15 + r12 + 1056], 0
+        mov dword[r15 + 5160], r12d
         mov rax, qword[r15 + 24]
         cmp qword[r15 + 16], rax
         je libini_LBB18_14
@@ -1583,6 +1658,63 @@ libini_LBB24_6:
         pop r14
         pop rbp
         ret
+read_keymap:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r12
+        push rbx
+        mov rbx, rsi
+        mov rsi, rdi
+        xor r15d, r15d
+        push 4
+        pop rdi
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        mov r14, rax
+        test r14d, r14d
+        js libini_LBB25_5
+        and r14d, 2147483647
+        xor ecx, ecx
+        push 5
+        pop r15
+libini_LBB25_2:
+        mov r12d, ecx
+        cmp ecx, 255
+        ja libini_LBB25_4
+        mov edx, r12d
+        add rdx, rbx
+        mov ecx, 256
+        sub ecx, r12d
+        mov rdi, r15
+        mov rsi, r14
+        xor r8d, r8d
+        call native_call
+        lea ecx, [rax + r12]
+        test rax, rax
+        jg libini_LBB25_2
+libini_LBB25_4:
+        push 6
+        pop rdi
+        mov rsi, r14
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        xor r15d, r15d
+        cmp r12d, 256
+        sete r15b
+libini_LBB25_5:
+        mov eax, r15d
+        pop rbx
+        pop r12
+        pop r14
+        pop r15
+        pop rbp
+        ret
 libini_L_str:
         db 76,0
 libini_L_str_1:
@@ -1644,4 +1776,6 @@ keys:
         db 68,111,119,110,0,0,0,0,0,0
         db 80
 libini_L_str_11:
-        db 49,50,51,52,53,54,55,56,57,48,45,45,45,45,113,119,101,114,116,121,117,105,111,112,45,45,45,45,97,115,100,102,103,104,106,107,108,45,45,45,45,45,122,120,99,118,98,110,109,0
+        db 47,83,89,83,47,75,69,89,77,65,80,46,75,69,89,0
+libini_L_str_12:
+        db 47,83,69,84,84,73,78,71,83,47,75,69,89,77,65,80,46,75,69,89,0

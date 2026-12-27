@@ -61,3 +61,41 @@ typedef struct {
 void init_checkbox2(check_box *);
 void check_box_draw2(check_box *,const BoxCanvas *);
 void check_box_mouse2(check_box *,const BoxCanvas *,int,int,unsigned);
+
+// A null-terminated list may contain several groups. Each group shares
+// a pointer to its selected option, owned by the application.
+typedef struct option_box_t {
+    struct option_box_t **selected;
+    unsigned short posx,posy;
+    unsigned text_margin,size,color,border_color,text_color;
+    const char *text;
+    unsigned text_len,flags;
+} option_box;
+void option_box_draw(option_box **,const BoxCanvas *);
+void option_box_mouse(option_box **,const BoxCanvas *,int,int,unsigned);
+
+// High words hold left/top, low words hold width/height. Raw images use
+// function 65 pixel formats and a signed byte adjustment after each row.
+typedef struct {
+    unsigned type,x_w,y_h,mouse_pos,mouse_keys,mouse_keys_old;
+    const void *active_raw,*passive_raw,*click_raw;
+    unsigned resolution_raw;
+    const void *palette_raw;
+    unsigned offset_raw,select,click;
+} pict_button;
+void dbutton_draw(pict_button *,const BoxCanvas *);
+void dbutton_mouse(pict_button *,const BoxCanvas *,int,int,unsigned,void (*delay)(unsigned));
+
+enum fr_flags_t {
+    FR_CAPTION=1, FR_DOUBLE=0, FR_RAISED=2, FR_SUNKEN=4, FR_ETCHED=6,
+    FR_RIDGED=8, FR_RINGED=FR_RIDGED, FR_FILLED=16
+};
+enum fr_text_position_t {
+    FR_TEXT_POS_TOP=0, FR_TEXT_POS_BOTTOM=1, FR_TOP=0, FR_BOTTON=1
+};
+typedef struct {
+    unsigned type,x_w,y_h,ext_col,int_col,flags;
+    const char *text_pointer;
+    unsigned text_position,font_number,font_size_y,font_color,font_bg_color;
+} box_frame;
+void frame_draw(box_frame *,const BoxCanvas *);
