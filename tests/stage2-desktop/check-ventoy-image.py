@@ -24,9 +24,13 @@ def check_links(desktop, manifest, importing_apps):
         if lib:
             assert data == (ROOT / source).read_bytes(), path
             assert desktop.resolve(path).attr & 1, path
+            assert len(data) <= 8 << 20, path
+            if data.startswith(b'KPCK'):
+                unpack = runpy.run_path(str(ROOT/'tools/gen-ktcc-defs.py'))['unpack_kpck']
+                data = unpack(data)
             assert data[:8] in (b'K64LIB02', b'K64LIB03'), path
             size, count, rw, memory, relocs, end = struct.unpack_from('<6I', data, 8)
-            assert size == len(data) and size <= memory <= 65536, path
+            assert size == len(data) and size <= 8 << 20 and size <= memory <= 64 << 20, path
             assert rw % 4096 == 0 and end <= rw <= size and count <= 256, path
             start = 32 if data[:8] == b'K64LIB02' else 40
             deps, imports = (0, 0) if start == 32 else struct.unpack_from('<II', data, 32)

@@ -31,6 +31,7 @@
 
 extern int __k64_absolute_path(char *path, const char *name);
 
+enum { MODULE_BYTES=8<<20, MODULE_SPAN=64<<20 };
 enum { INPUT_LIMIT = 16*1024*1024, DEF_LIMIT = 4*1024*1024-32 };
 typedef unsigned char Byte;
 typedef struct {
@@ -173,15 +174,15 @@ static int get_export_names(Definition *def, const Byte *data, size_t size)
 static int native_exports(Definition *def, const Byte *data, size_t size)
 {
     unsigned header = data[7] == '3' ? 40 : 32;
-    if (size < header || size > 65536 || size != dword(data+8)) return 0;
+    if (size < header || size > MODULE_BYTES || size != dword(data+8)) return 0;
     unsigned count = dword(data+12), rw = dword(data+16), span = dword(data+20);
     unsigned patches = dword(data+24), end = dword(data+28), deps = 0, imports = 0;
     if (header == 40) {
         deps = dword(data+32);
         imports = dword(data+36);
     }
-    if (!count || count > 256 || patches > 8192 || deps > 7 || imports > 256 ||
-        rw%4096 || end >= rw || rw > size || span < size || span > 65536) return 0;
+    if (!count || count > 256 || patches > MODULE_BYTES/8 || deps > 7 || imports > 256 ||
+        rw%4096 || end >= rw || rw > size || span < size || span > MODULE_SPAN) return 0;
     unsigned strings = header + count*8 + patches*4 + deps*4 + imports*12;
     if (strings > end) return 0;
     for (unsigned i = 0; i < count; ++i) {

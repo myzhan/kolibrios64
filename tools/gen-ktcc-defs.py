@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / 'user/desktop-manifest.json'
 LIB = '/KOLIBRIOS/DEVELOP/TCC/LIB/'
 OUTPUT = Path('build/user-ktcc/defs')
-MAX_SIZE = 65536
+MAX_SIZE = 8 << 20
+MAX_SPAN = 64 << 20
 
 
 def unpack_kpck(data):
@@ -69,7 +70,7 @@ def exports(data):
     table = 40 if v3 else 32
     deps, imports = struct.unpack_from('<II', data, 32) if v3 else (0, 0)
     strings = table + count * 8 + relocs * 4 + deps * 4 + imports * 12
-    if (not strings <= end < rw <= size <= memory <= MAX_SIZE or rw % 4096
+    if (not strings <= end < rw <= size <= memory <= MAX_SPAN or rw % 4096
             or relocs > MAX_SIZE // 8 or imports > 256):
         raise ValueError('invalid library table bounds')
     names = []

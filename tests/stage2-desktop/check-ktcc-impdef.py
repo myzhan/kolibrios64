@@ -90,7 +90,7 @@ def check(work, bin_dir):
     run('!/tool.bin -v /small.dll')
     run('!'+TOOL+' -o /big.def /wide.dll')
     run('!/tool.bin /lib/base64.k64 -o /codec.def')
-    run('-shared -o /math.k64 /x.c -lunicode')
+    run('-shared -DLARGE_MODULE -o /math.k64 /x.c -lunicode')
     run('!'+TOOL+' math.k64 -o /fresh.def')
     run('/client.c /fresh.def -o /client.bin')
     run('!/client.bin')
@@ -115,6 +115,12 @@ def check(work, bin_dir):
                                           b'2 symbol(s) found']
     assert results[7][1].splitlines() == [b'KTCC shared OK']
     volume = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
+    module = volume.read('/MATH.K64')
+    size, _, rw, span = struct.unpack_from('<4I',module,8)
+    assert size == len(module) and size-rw >= 98305 and span-size >= 2 << 20
+    exports = runpy.run_path(str(ROOT/'tools/gen-ktcc-defs.py'))['exports']
+    assert exports(module) == [b'advance', b'balance']
+    print('PASS large initialized module and 2 MiB BSS, host and guest import definitions')
     for source, dest in [('small', 'SMALL'), ('wide', 'BIG')]:
         data = volume.read('/'+dest+'.DEF')
         assert data == b'LIBRARY '+source.encode()+b'.dll\n\nEXPORTS\nAlpha\n_Sum@8\n', data
