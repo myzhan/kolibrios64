@@ -393,6 +393,7 @@
     "/KOLIBRIOS/DEVELOP/TCC/BINCLOCK.C": "user/bcc_lib/binclock.c",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/WINDOW.H": "user/ktcc/include/sys/window.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/CLIPBOARD.H": "user/ktcc/include/sys/clipboard.h",
+    "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/FILE.H": "user/ktcc/include/sys/file.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/KSYS.H": "user/ktcc/include/sys/ksys.h",
     "/KOLIBRIOS/DEVELOP/TCC/BACKY.C": "user/backy/backy.c",
     "/KOLIBRIOS/DEVELOP/TCC/DRV_TEST.C": "user/drv_test/drv_test.c",
