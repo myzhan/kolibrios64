@@ -9,6 +9,7 @@ include '../../user/common/console.inc'
 archiver db '/PROGRAMS/AR.BIN',0
 tcc      db '/PROGRAMS/TCC.BIN',0
 app      db '/GO.BIN',0
+beapp    db '/BEGO.BIN',0
 
 macro check tool, args, expected
         local params,next
@@ -61,9 +62,20 @@ start:
         check archiver,'mS /plain.a memo',0
         check tcc,'-c /unit.c -o /unit.o',0
         check archiver,'rcs /raw.a /unit.o',0
+        check archiver,'q /be32.a /unit.o',0
+        check archiver,'m /be32.a "an object name with spaces.o"',0
+        check archiver,'s /be32.a',0
+        check archiver,'s /be64.a',0
+        check archiver,'s /bs32.a',0
+        check archiver,'s /bs64.a',0
+        check archiver,'s /bs64.a',0
         check archiver,'-M /mix.mri',0
         check tcc,'/main.c /dest.a -o /go.bin',0
         check app,'',0
+        check tcc,'/main.c /be32.a -o /bego.bin',0
+        check beapp,'',0
+        check tcc,'/main.c /bedest.a -o /bego.bin',0
+        check beapp,'',0
 repeat BAD_COUNT, idx:1
         check archiver,<'s /bad',48+idx/10,48+idx mod 10,'.a'>,1
 end repeat

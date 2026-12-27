@@ -183,10 +183,15 @@ END
   Editing a GNU archive with a 64-bit `/SYM64/` directory preserves its width.
 - BSD and Darwin archives can have inline names or extended `#1/length`
   names. Updates write extended names with zero padding so each payload
-  starts on an eight-byte boundary. The little-endian `__.SYMDEF` and
-  `__.SYMDEF_64` directories retain their width and optional `SORTED`
-  suffix. Sorted maps use bytewise symbol order and keep duplicates in
-  archive order. The four directory names are reserved on BSD and Darwin.
+  starts on an eight-byte boundary. The `__.SYMDEF` and `__.SYMDEF_64`
+  directories retain their byte order, width and optional `SORTED` suffix.
+  Sorted maps use bytewise symbol order and keep duplicates in archive
+  order. The four directory names are reserved on BSD and Darwin.
+- BSD ranlib has no byte-order marker. The reader checks both table
+  lengths, every string offset and the corresponding member header
+  positions in one byte order at a time. If both orders are valid,
+  including an all-zero empty index, the writer uses little endian.
+  The index byte order does not change the format of the object members.
 - Darwin and BSD share an archive signature. When every record has an
   extended name and its payload starts and ends on an eight-byte boundary,
   the writer assumes Darwin. This includes some naturally aligned BSD
@@ -194,8 +199,8 @@ END
   extracted bytes can include up to seven extra line feeds.
 - MRI `OPEN` preserves the destination format, including across `CLEAR`.
   `ADDLIB` takes members from any supported format. `CREATE` starts a new
-  System V archive. Removing an index with `S` also removes its width
-  and sort information. Reindexing then uses an unsorted 32-bit map.
+  System V archive. Removing an index with `S` also removes its byte order,
+  width and sort information. Reindexing then uses an unsorted 32-bit map.
   An empty unindexed archive has no format marker beyond the signature
   and defaults to System V.
 - Indexing accepts x86-64 ELF64 relocatable objects with ordinary section
@@ -214,8 +219,8 @@ END
   preserved for ordinal, name, no-prefix, undecorate and EXPORTAS
   records. Reindexing does not change the DLL name or export metadata.
 - PE executables, anonymous objects with additional metadata, ELF32,
-  Microsoft dual-index libraries, big-endian BSD maps
-  and Mach-O symbol indexing are outside this implementation.
+  Microsoft dual-index libraries and Mach-O symbol indexing are outside
+  this implementation.
 - KTCC can selectively load ELF64 members from a mixed indexed archive.
   Keep its required symbols in ELF64 members and avoid `--whole-archive`
   on mixed input. Extract individual COFF objects before using Clink.
@@ -271,8 +276,10 @@ or `K64_COFF_LLD` to the corresponding Clang, llvm-dlltool, llvm-ar
 or lld-link executable for additional interoperability checks on the host.
 
 The BSD regression runs the guest tools against mixed ELF and COFF archives,
-checks every rebuilt directory entry and links an MRI result with KTCC.
-It uses `llvm-ar` and `llvm-nm` when available. Set `LLVM_BIN` to their
+checks both byte orders and links the edited archives with KTCC. It verifies
+the big-endian words independently, including a byte count that fits either
+order. It uses `llvm-ar` and `llvm-nm` for the native-order and GNU fixtures
+when available. Set `LLVM_BIN` to their
 directory and pass `--require-llvm` to require host interoperability checks,
 or pass `--no-llvm` to use synthetic fixtures alone.
 The thin regression accepts the same LLVM options and checks proxy offsets,

@@ -26,7 +26,7 @@ static const char *target;
 static const byte magic[]="!<arch>\n";
 static const byte thin_magic[]="!<thin>\n";
 static int full_path;
-typedef struct { int bsd,darwin,wide,sorted,thin; } Format;
+typedef struct { int bsd,darwin,wide,sorted,thin,big; } Format;
 static Format ar_format;
 
 static void copy(void *dst,const void *src,unsigned n) {
@@ -161,15 +161,15 @@ static void put32(byte *s,unsigned v) {
     s[0]=v>>24; s[1]=v>>16; s[2]=v>>8; s[3]=v;
 }
 
-/* Native BSD ranlib words are little endian. GNU counts and offsets
-   are big endian. Even a wide field must fit in the archive limit. */
-static unsigned ar_word(const byte *p,unsigned width,int bsd) {
-    if(width==8 && u32(p+(bsd?4:0))) return ~0u;
-    return bsd?u32(p):be32(p+width-4);
+/* GNU uses big endian. BSD follows the target's byte order. Reject
+   nonzero high halves before narrowing to the bounded archive size. */
+static unsigned ar_word(const byte *p,unsigned width,int little) {
+    if(width==8 && u32(p+(little?4:0))) return ~0u;
+    return little?u32(p):be32(p+width-4);
 }
 
 static void store_word(byte *p,unsigned width,unsigned v) {
-    if(ar_format.bsd) {
+    if(ar_format.bsd && !ar_format.big) {
         p[0]=v; p[1]=v>>8; p[2]=v>>16; p[3]=v>>24;
         if(width==8) put32(p+4,0);
     } else {
@@ -207,25 +207,38 @@ static const Member *find_header(const Member *list,unsigned n,unsigned pos) {
     return lo<n && list[lo].pos==pos?list+lo:0;
 }
 
+static int check_ranlib(const byte *data,unsigned size,const Member *list,unsigned total,
+                        unsigned width,int little) {
+    if(size<2*width) return 0;
+    unsigned n=ar_word(data,width,little);
+    if(n>size-2*width || n%(2*width)) return 0;
+    unsigned len=ar_word(data+width+n,width,little);
+    const byte *names=data+2*width+n;
+    unsigned space=size-2*width-n;
+    if(len>space || space-len>7 || (len && names[len-1])) return 0;
+    for(unsigned i=len;i<space;i++) if(names[i]) return 0;
+    for(unsigned i=0;i<n;i+=2*width) {
+        unsigned at=ar_word(data+width+i,width,little);
+        unsigned pos=ar_word(data+2*width+i,width,little);
+        if(at>=len || !names[at] || (at && names[at-1]) || !find_header(list,total,pos)) return 0;
+    }
+    return 1;
+}
+
 static int check_index(const byte *data,unsigned size,const Member *list,unsigned total,
-                       const Format *f) {
+                       Format *f) {
     unsigned width=f->wide?8:4;
-    if(size<width) return 0;
-    unsigned n=ar_word(data,width,f->bsd);
     if(f->bsd) {
-        if(size<2*width || n>size-2*width || n%(2*width)) return 0;
-        unsigned len=ar_word(data+width+n,width,1);
-        const byte *names=data+2*width+n;
-        unsigned space=size-2*width-n;
-        if(len>space || space-len>7 || (len && names[len-1])) return 0;
-        for(unsigned i=len;i<space;i++) if(names[i]) return 0;
-        for(unsigned i=0;i<n;i+=2*width) {
-            unsigned at=ar_word(data+width+i,width,1);
-            unsigned pos=ar_word(data+2*width+i,width,1);
-            if(at>=len || !names[at] || (at && names[at-1]) || !find_header(list,total,pos)) return 0;
-        }
+        /* No endian marker. The record byte count can fit both ways.
+           Check all fields in one order before trying the other, using
+           native order for empty or otherwise ambiguous tables. */
+        if(check_ranlib(data,size,list,total,width,1)) return 1;
+        if(!check_ranlib(data,size,list,total,width,0)) return 0;
+        f->big=1;
         return 1;
     }
+    if(size<width) return 0;
+    unsigned n=ar_word(data,width,0);
     if(n>(size-width)/width) return 0;
     unsigned at=width+width*n;
     for(unsigned i=0;i<n;i++) {
@@ -415,7 +428,7 @@ static const char *new_ref(const char *path,const char *source) {
 static int parse(const byte *file,unsigned size,Member *list,char (*pool)[256],unsigned *total,
                  Format *result) {
     if(size<8) return 0;
-    Format f={0,1,0,0,equal(file,thin_magic,8)};
+    Format f={.darwin=1,.thin=equal(file,thin_magic,8)};
     if(!f.thin && !equal(file,magic,8)) return 0;
     unsigned used=0;
     const byte *index=0,*strings=0;
@@ -868,8 +881,8 @@ static void header(byte *h,const char *name,unsigned n) {
 
 /* Darwin marks the directory SORTED when it expects a binary search.
    Original string offsets break ties in physical member order. */
-static int ranlib_less(const byte *a,const byte *b,const byte *names) {
-    unsigned ai=u32(a),bi=u32(b);
+static int ranlib_less(const byte *a,const byte *b,const byte *names,unsigned width) {
+    unsigned ai=ar_word(a,width,!ar_format.big),bi=ar_word(b,width,!ar_format.big);
     const byte *p=names+ai,*q=names+bi;
     while(*p && *p==*q) { p++; q++; }
     return *p==*q?ai<bi:*p<*q;
@@ -886,8 +899,8 @@ static void ranlib_sift(Index *idx,unsigned root,unsigned n,unsigned stride) {
     byte *p=idx->offsets;
     while(2*root+1<n) {
         unsigned child=2*root+1;
-        if(child+1<n && ranlib_less(p+child*stride,p+(child+1)*stride,idx->strings)) child++;
-        if(!ranlib_less(p+root*stride,p+child*stride,idx->strings)) return;
+        if(child+1<n && ranlib_less(p+child*stride,p+(child+1)*stride,idx->strings,stride/2)) child++;
+        if(!ranlib_less(p+root*stride,p+child*stride,idx->strings,stride/2)) return;
         ranlib_swap(p+root*stride,p+child*stride,stride);
         root=child;
     }
@@ -908,7 +921,7 @@ static int sort_ranlib(Index *idx) {
     unsigned pos=0;
     for(unsigned i=0;i<idx->symbols;i++) {
         byte *record=idx->offsets+i*stride;
-        const char *name=(const char *)idx->strings+u32(record);
+        const char *name=(const char *)idx->strings+ar_word(record,stride/2,!ar_format.big);
         unsigned len=length(name)+1;
         store_word(record,stride/2,pos);
         copy(names+pos,name,len);
