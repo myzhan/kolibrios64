@@ -3211,12 +3211,18 @@ python3 -B tests/stage2-desktop/check-kpck-exec.py --bin-dir build/fasm2
 
 ```sh
 python3 -B tests/stage2-desktop/check-ktcc-archives.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-sizes.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-sections.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-sections.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-liboptions.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ar-coff.py --bin-dir build/fasm2
 ```
 
-- [归档链接](../tests/stage2-desktop/check-ktcc-archives.py)调用 Clang 交叉编译带调试和展开信息的 x86-64 ELF 文件。检查 GOT、可合并字符串、递归提取、整库链接、部分链接和运行结果。固定样本包含 64 位 GNU 和有序 BSD 目录。设置 `LLVM_AR` 或安装可发现的 llvm-ar 后还会生成 GNU、BSD 和 Darwin 三组普通目录。
+- [归档链接](../tests/stage2-desktop/check-ktcc-archives.py)调用 Clang 交叉编译带调试和展开信息的 x86-64 ELF 文件。检查 GOT、可合并字符串、递归提取、整库链接、部分链接和运行结果。固定样本包含 64 位 GNU 目录和两种字节序的 BSD 目录。大端测试覆盖 32 位、64 位、有序和无序目录，另有一个首个长度在两种字节序下均可落入文件范围的样本。设置 `LLVM_AR` 或安装可发现的 llvm-ar 后还会生成 GNU、BSD 和 Darwin 三组普通目录。
+- [符号大小](../tests/stage2-desktop/check-ktcc-sizes.py)把 fasm2 生成的两个 ELF64 引用改为 SIZE32 和 SIZE64，检查部分链接保留带符号加数、程序和模块运行结果、32 位下溢和上溢，以及缺少大小的动态导入拒绝。
+- [大节表链接](../tests/stage2-desktop/check-ktcc-sections.py)使用 400 组 Clang COMDAT 及同一低字节的不同组号。客机读入 65,279 个节，写出同样达到普通节号上限的独立文件，再次链接并逐字节核对。超限时保留已有的可写目标文件。
+- [大节表改写](../tests/stage2-desktop/check-objcopy-sections.py)验证 objcopy 和 strip 在 ELF64 上限附近新增、删除和重排节，检查符号、重定位和组成员映射。用 KTCC 链接并执行结果，再处理大小不同的归档成员。
 - [嵌入式编译](../tests/stage2-desktop/check-ktcc-liboptions.py)用命令行和库接口构建同一份 C 程序。比较映像、调试文件、依赖清单及退出值。依赖清单仅替换输出目标名。另检查选项重置、延迟解析库、动态库导出和错误保护。用目录占用最终输出路径，验证调试、模块定义和依赖文件回滚。
 - [归档改写](../tests/stage2-desktop/check-objcopy-bsd.py)在 QEMU 里运行 C 版 objcopy 与 strip，并用 KTCC 链接结果。可将 `LLVM_BIN` 指向含 llvm-ar、llvm-nm 的目录，添加 `--require-llvm` 强制启用宿主复核。这里验证的是归档容器及其中的 ELF64 和 AMD64 COFF 成员，未验证 Mach-O。
 - [COFF 索引](../tests/stage2-desktop/check-ar-coff.py)可将 `K64_COFF_CLANG`、`K64_COFF_DLLTOOL`、`K64_COFF_AR` 和 `K64_COFF_LLD` 分别指向 clang、llvm-dlltool、llvm-ar 和 lld-link，复核 BigObj、短导入和真实导入库。
@@ -3241,7 +3247,7 @@ python3 -B tests/stage2-desktop/check-ktcc-network.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-packaged-desktop.py build/test-tls --bin-dir build/fasm2 --ktcc-mbedtls
 ```
 
-- `check-ar-bsd.py` 检查成员名、32 位和 64 位索引、MRI 合并，以及遇到损坏归档时保留原文件。
+- `check-ar-bsd.py` 检查成员名、两种字节序的 32 位和 64 位索引、MRI 合并，以及遇到损坏归档时保留原文件。大端样本用 Python 独立解析，并交给客机 KTCC 链接执行。
 - `check-objcopy-clang.py` 检查 Clang 可重定位对象、独立调试文件、调试文件名填充和校验值。KTCC 直接链接、部分链接和归档链接后都运行测试程序。
 - `check-ktcc-mbedtls.py` 在开启和关闭 RDRAND 的虚拟 CPU 上执行 C 程序。检查用户区间、只读页、长度上限、七个兼容回调、原版自测、证书解析、48 KiB 文件和内存中双端 TLS 1.2 通信。关闭 RDRAND 时要求随机数读取失败，检查目标缓冲区保持原值。
 - `check-ktcc-network.py` 在隔离虚拟网卡上测试 Mbed TLS 的五个套接字入口，包括 DNS、分段 TCP 响应、EOF、重复关闭和域名不存在。该测试不访问公网。
