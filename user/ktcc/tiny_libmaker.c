@@ -58,7 +58,7 @@ typedef struct {
     char *strings;
 } Member;
 
-enum { LIMIT = 4*1024*1024-32 };
+enum { LIMIT=64*1024*1024, RESERVED=0xff00, XINDEX=0xffff };
 
 static int exported(Sym *s) {
     int bind=s->info>>4;
@@ -82,16 +82,31 @@ static int read_object(Member *m, const char *path, size_t *count, size_t *names
     Ehdr *e=(Ehdr *)m->data;
     if(memcmp(e->ident,"\177ELF\2\1\1",7) || e->type!=1 || e->machine!=62 ||
        e->version!=1 || e->ehsize!=sizeof(Ehdr) || e->shentsize!=sizeof(Shdr) ||
-       !e->shnum || e->shstrndx>=e->shnum || (e->shoff&7) ||
-       e->shoff>m->size || e->shnum*sizeof(Shdr)>m->size-e->shoff) return 0;
-    Shdr *table=(Shdr *)(m->data+e->shoff), *tab=NULL;
-    for(unsigned i=1;i<e->shnum;i++) {
+       e->shnum>=RESERVED || e->shoff<sizeof(Ehdr) || (e->shoff&7) ||
+       e->shoff>m->size || sizeof(Shdr)>m->size-e->shoff) return 0;
+    Shdr *table=(Shdr *)(m->data+e->shoff), *tab=NULL, *ext=NULL;
+    uint64_t sections=e->shnum;
+    unsigned strings=e->shstrndx;
+    if(!sections) {
+        if(table[0].size<RESERVED) return 0;
+        sections=table[0].size;
+    } else if(table[0].size) return 0;
+    if(strings==XINDEX) {
+        strings=table[0].link;
+        if(strings<RESERVED) return 0;
+    } else if(strings>=RESERVED || table[0].link) return 0;
+    if(table[0].type || sections>(m->size-e->shoff)/sizeof(Shdr) ||
+       strings>=sections || (strings && table[strings].type!=3)) return 0;
+    for(unsigned i=1;i<sections;i++) {
         Shdr *s=table+i;
         if(s->type!=8 && (s->offset>m->size || s->size>m->size-s->offset)) return 0;
         if(s->type==2) {
-            if(tab || s->link>=e->shnum || !s->size || s->entsize!=sizeof(Sym) ||
+            if(tab || s->link>=sections || !s->size || s->entsize!=sizeof(Sym) ||
                (s->offset&7) || s->size%sizeof(Sym)) return 0;
             tab=s;
+        } else if(s->type==18) { /* SHT_SYMTAB_SHNDX */
+            if(ext || s->flags || s->info || s->entsize!=4 || (s->offset&3)) return 0;
+            ext=s;
         }
     }
     if(!tab) return 0;
@@ -101,9 +116,16 @@ static int read_object(Member *m, const char *path, size_t *count, size_t *names
     if(m->strings[str->size-1]) return 0;
     m->symbols=(Sym *)(m->data+tab->offset);
     m->count=tab->size/sizeof(Sym);
-    for(size_t i=1;i<m->count;i++) {
+    if(ext && (ext->link!=tab-table || ext->size!=4*m->count)) return 0;
+    for(size_t i=0;i<m->count;i++) {
         Sym *s=m->symbols+i;
-        if(s->name>=str->size || (s->shndx>=e->shnum && s->shndx!=0xfff1)) return 0;
+        uint32_t extra=0;
+        if(ext) memcpy(&extra,m->data+ext->offset+4*i,4);
+        if(s->name>=str->size || (!i && s->shndx)) return 0;
+        if(s->shndx==XINDEX) {
+            if(extra<RESERVED || extra>=sections) return 0;
+        } else if(extra || (s->shndx!=0xfff1 && s->shndx!=0xfff2 &&
+                 (s->shndx>=RESERVED || s->shndx>=sections))) return 0;
         if(!exported(s)) continue;
         *names+=strlen(m->strings+s->name)+1;
         (*count)++;
@@ -134,25 +156,34 @@ static void header(char *dst, const char *name, unsigned bytes) {
     memcpy(h->magic,"`\n",2);
 }
 
+/* Only the index needs a separate buffer. Write snapshots directly to
+ * the transaction so a large archive never needs a second full copy. */
 #ifdef K64_HOST
-/* The SDK generator builds archives in a private temporary directory. */
-static int save(const char *path, char *data, size_t bytes) {
-    FILE *out=fopen(path,"wb");
-    if(!out) return 0;
-    size_t written=fwrite(data,1,bytes,out);
-    return !fclose(out) && written==bytes;
+static FILE *output_file;
+static int begin(const char *path) {
+    output_file=fopen(path,"wb");
+    return output_file!=NULL;
 }
+static int append(const char *data,size_t bytes) {
+    return fwrite(data,1,bytes,output_file)==bytes;
+}
+static int finish(int ok) { return !fclose(output_file) && ok; }
 #else
 long k64_call(long,long,long,long,long);
-static int save(const char *path, char *data, size_t bytes) {
-    if(k64_call(11,6,(long)path,0,0)) return 0;
+static int begin(const char *path) {
+    return !k64_call(11,6,(long)path,0,0);
+}
+static int append(const char *data,size_t bytes) {
     while(bytes) {
         size_t n=bytes>16384 ? 16384 : bytes;
-        if(k64_call(11,7,(long)data,n,0)) break;
+        if(k64_call(11,7,(long)data,n,0)) return 0;
         data+=n;
         bytes-=n;
     }
-    if(!bytes && !k64_call(11,8,0,0,0)) return 1;
+    return 1;
+}
+static int finish(int ok) {
+    if(ok && !k64_call(11,8,0,0,0)) return 1;
     k64_call(11,9,0,0,0);
     return 0;
 }
@@ -188,7 +219,8 @@ int main(int argc, char **argv) {
     size_t pos=8+sizeof(ArHdr)+index+(index&1);
     bytes+=pos;
     if(bytes>LIMIT) goto done;
-    char *archive=malloc(bytes);
+    size_t prefix=pos;
+    char *archive=malloc(prefix);
     if(!archive) goto done;
     memcpy(archive,"!<arch>\n",8);
     header(archive+8,"",index);
@@ -208,14 +240,20 @@ int main(int argc, char **argv) {
             strcpy(strings,name);
             strings+=strlen(name)+1;
         }
-        header(archive+pos,m->name,m->size);
-        pos+=sizeof(ArHdr);
-        memcpy(archive+pos,m->data,m->size);
-        pos+=m->size;
-        if(pos&1) archive[pos++]='\n';
+        pos+=sizeof(ArHdr)+m->size+(m->size&1);
     }
-    if(save(output,archive,bytes)) status=0;
-    else fprintf(stderr,"Cannot save %s\n",output);
+    if(begin(output)) {
+        int ok=append(archive,prefix);
+        for(int i=0;ok && i<total;i++) {
+            Member *m=members+i;
+            char h[sizeof(ArHdr)];
+            header(h,m->name,m->size);
+            ok=append(h,sizeof h) && append(m->data,m->size) &&
+               (!(m->size&1) || append("\n",1));
+        }
+        if(finish(ok)) status=0;
+    }
+    if(status) fprintf(stderr,"Cannot save %s\n",output);
     free(archive);
 done:
     for(int i=0;i<total;i++) free(members[i].data);
