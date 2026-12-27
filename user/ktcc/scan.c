@@ -77,57 +77,19 @@ static int scan_integer(ScanInput *in,unsigned width,int base,unsigned long *out
     return 1;
 }
 
-static int scan_float(ScanInput *in,unsigned width,long double *out) {
+static int scan_fp_peek(void *arg) {return scan_peek(arg);}
+static void scan_fp_take(void *arg) {scan_take(arg);}
+static int scan_float(ScanInput *in,unsigned width,int rank,long double *out) {
+    int precision=rank==rank_int?24:rank==rank_long?53:64;
     if(!in->file) {
-        /* Preserve strntold's rollback of an incomplete exponent for sscanf. */
         const char *start=(const char *)in->text+in->used;
         char *end;
-        *out=strntold(start,&end,width);
+        *out=fp_string(start,&end,width,precision);
         in->used+=end-start;
         return end!=start;
     }
-    /* Keep the same 19 significant digits as strntold. Fold the decimal
-       point and discarded digits into the exponent, so even a very long
-       field has bounded storage. Only strntold does floating-point scaling. */
-    char token[48];
-    int c=scan_peek(in),negative=c=='-',digits=0,point=0,n=0;
-    long exponent=0;
-    if(negative || c=='+') { scan_take(in); --width; }
-    while(width) {
-        c=scan_peek(in);
-        if(c=='.' && !point) point=1;
-        else if(isdigit(c)) {
-            digits=1;
-            if(n<19) {
-                if(n || c!='0') token[n++]=c;
-                exponent-=point;
-            } else exponent+=1-point;
-        } else break;
-        scan_take(in);
-        --width;
-    }
-    if(!digits) return 0;
-    if(width && (scan_peek(in)=='e' || scan_peek(in)=='E')) {
-        /* A stream can return only one byte. An incomplete exponent is
-           a matching failure after its prefix, leaving the delimiter. */
-        scan_take(in);
-        --width;
-        int minus=width && scan_peek(in)=='-';
-        if(width && (minus || scan_peek(in)=='+')) { scan_take(in); --width; }
-        if(!width || !isdigit(scan_peek(in))) return 0;
-        long power=0;
-        while(width && isdigit(scan_peek(in))) {
-            if(power<10000000000L) power=power*10+(scan_peek(in)-'0');
-            scan_take(in);
-            --width;
-        }
-        exponent+=minus?-power:power;
-    }
-    if(!n) token[n++]='0';
-    if(exponent) n+=snprintf(token+n,sizeof(token)-n,"e%ld",exponent);
-    *out=strntold(token,0,n);
-    if(negative) *out=-*out;
-    return 1;
+    FloatInput source={0,width,in,scan_fp_peek,scan_fp_take};
+    return fp_number(&source,precision,out);
 }
 
 /* Build the byte-class bitmap, including a leading literal ']' and
@@ -211,11 +173,11 @@ static int scan_fields(ScanInput *in,const char *format,__va_list_struct *ap) {
             }
             continue;
         }
-        if(ch=='f' || ch=='F' || ch=='e' || ch=='E' || ch=='g' || ch=='G') {
+        if(ch=='a' || ch=='A' || ch=='f' || ch=='F' || ch=='e' || ch=='E' || ch=='g' || ch=='G') {
             scan_space(in);
             if(scan_peek(in)<0) goto input_failure;
             long double v;
-            if(!scan_float(in,width,&v)) break;
+            if(!scan_float(in,width,rank,&v)) break;
             if(!suppress) {
                 void *dst=scan_arg(ap);
                 if(rank==rank_int) *(float *)dst=v;

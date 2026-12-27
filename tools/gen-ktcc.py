@@ -349,8 +349,16 @@ void __run_atexit(void) {
     itoa = itoa.replace('int i, sign;', 'int i, sign; unsigned n=input;').replace('sign = n','sign = input')
     runtime += itoa + (app/'strntold.c').read_text()
     for unit in ('strtold','strtod','strtof','atof'):
-        runtime += re.sub(r'^#include.*$', '', libc_source('stdlib/'+unit+'.c'),
-                          flags=re.M).replace('UINT_MAX','(size_t)-1')
+        code = re.sub(r'^#include.*$', '', libc_source('stdlib/'+unit+'.c'),
+                      flags=re.M).replace('UINT_MAX','(size_t)-1')
+        # Parse straight to the destination precision. Casting a rounded
+        # x87 value can change the low bit near a binary32/64 midpoint.
+        if unit in ('strtod','strtof'):
+            call = 'strntold(s, sret, (size_t)-1)'
+            assert code.count(call)==1
+            code = code.replace(call, 'fp_string(s, sret, (size_t)-1, %d)' %
+                                (53 if unit=='strtod' else 24))
+        runtime += code
     runtime += (app/'scan.c').read_text()
     calendar = (app/'include/time.h').read_text()
     runtime += calendar[calendar.index('typedef long time_t'):calendar.index('#endif')]

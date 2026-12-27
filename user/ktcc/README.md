@@ -679,13 +679,19 @@ in CMD and press 1 for asm_drv or 2 for c_drv.dll.
 IOCTL descriptor. `<stdarg.h>` uses the x86-64 SysV calling convention.
 The runtime supports one byte of pushback, fgetpos/fsetpos, variadic
 printf wrappers and scanf/vscanf, fscanf/vfscanf and sscanf/vsscanf for integers, pointers, byte strings,
-characters, scansets and decimal floating-point input. Use `%f` for
-`float *`, `%lf` for `double *` and `%Lf` for `long double *`. The
-`e` and `g` families and uppercase variants accept the same input.
-`strtof`, `strtod`, `strtold`, `atof` and bounded `strntold` share the
-decimal parser. It keeps 19 significant digits. Hexadecimal floats,
-NaN and infinity strings, guaranteed correct rounding, full range-error
-reporting and wide-character scans are unsupported.
+characters, scansets and floating-point input. The `a`, `e`, `f` and `g`
+families accept decimal and hexadecimal numbers, infinity and NaN,
+including uppercase variants. Use `%a` for `float *`, `%la` for `double *`
+and `%La` for `long double *`. A stream leaves the delimiter pending.
+An incomplete exponent fails a stream conversion, while string conversions
+roll back to the exponent marker.
+
+`strtof`, `strtod`, `strtold`, `atof` and bounded `strntold` share this
+parser. Hexadecimal input rounds to nearest, ties to even, at the
+destination precision. A NaN payload is consumed without preserving its
+bits. Decimal conversion retains 19 significant digits. Correct rounding
+and range-error reporting for every decimal input are not guaranteed.
+Wide-character scans are unsupported.
 
 Run `tcc -o /libc.bin /kolibrios/develop/tcc/samples/libc_test.c` then
 `term --exec /libc.bin`. The sample prints the local time and ends with

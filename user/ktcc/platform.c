@@ -363,8 +363,8 @@ KT_PRIVATE long double ldexpl(long double x,int exp) {return scaled(x,2,exp);}
 #ifndef K64_EMBEDDED
 #include "strntold.c"
 long double strtold(const char *s,char **end) {return strntold(s,end,(size_t)-1);}
-double strtod(const char *s,char **end) {return strtold(s,end);}
-float strtof(const char *s,char **end) {return strtold(s,end);}
+double strtod(const char *s,char **end) {return fp_string(s,end,(size_t)-1,53);}
+float strtof(const char *s,char **end) {return fp_string(s,end,(size_t)-1,24);}
 time_t time(time_t *t) {return *t=call(13,3,0,0,0);}
 struct tm *localtime(const time_t *t) {
     static struct tm tm;

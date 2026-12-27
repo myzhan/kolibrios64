@@ -467,6 +467,7 @@ run_qemu_desktop() {
     run_check ktcc-libimg python3 tests/stage2-desktop/check-ktcc-libimg.py --bin-dir "$bin"
     run_check ktcc-tmpdisk python3 tests/stage2-desktop/check-ktcc-tmpdisk.py --bin-dir "$bin"
     run_check ktcc-format python3 tests/stage2-desktop/check-ktcc-format.py --bin-dir "$bin"
+    run_check ktcc-hexfloat python3 tests/stage2-desktop/check-ktcc-hexfloat.py --bin-dir "$bin"
     run_check ktcc-dir python3 tests/stage2-desktop/check-ktcc-dir.py --bin-dir "$bin"
     run_check ktcc-thread python3 tests/stage2-desktop/check-ktcc-thread.py --bin-dir "$bin"
 }
