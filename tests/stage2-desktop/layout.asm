@@ -10,8 +10,8 @@
 ;; This file is a test harness, not part of the kernel. It assembles
 ;; kernel/desktop/desktop.asm exactly as the kernel will include it:
 ;; behind cpu.asm (console, panic), mm.asm (vmm_map_mmio), irq.asm
-;; (irq_sti_wait, the public tick evidence), input.asm (the IOAPIC
-;; helper, the key buffer and the accumulated mouse coordinates) and
+;; (irq_sti_wait, the public tick evidence), input.asm (the smoke event
+;; helpers, the key buffer and the accumulated mouse coordinates) and
 ;; video.asm (the drawing primitives and the readback save path).
 ;; Nothing here is executed and no machine is started.
 ;;
@@ -63,7 +63,7 @@ include '../../kernel/desktop/desktop.asm'
 align 8
 desktop_probe:
         dq      'K64DTP1'                   ; magic
-        dq      1                           ; manifest version
+        dq      2                           ; manifest version
         dq      desktop_code_start
         dq      desktop_code_end
         dq      desktop_data_start
@@ -105,7 +105,9 @@ desktop_probe:
         dq      video_readback_rect
         dq      video_puts
         dq      video_fb_state
-        dq      input_ioapic_write
+        dq      input_test_key
+        dq      input_pointer
+        dq      input_test_pointer_poll
         dq      input_kbd_buf
         dq      input_kbd_used
         dq      input_kbd_drops
@@ -165,12 +167,6 @@ desktop_probe:
         dq      DESKTOP_LAPIC_VA
         dq      DESKTOP_LAPIC_LVT_TIMER
         dq      DESKTOP_LVT_MASK
-        dq      DESKTOP_IOAPIC_IDX_KBD_LO
-        dq      DESKTOP_IOAPIC_IDX_MOUSE_LO
-        dq      DESKTOP_RTE_KBD_MASKED
-        dq      DESKTOP_RTE_MOUSE_MASKED
-        dq      DESKTOP_RTE_KBD_LIVE
-        dq      DESKTOP_RTE_MOUSE_LIVE
         dq      DESKTOP_DATA_OFF_TEST_MASK
         dq      DESKTOP_DATA_OFF_TEST_STAGE
         dq      DESKTOP_DATA_OFF_TEST_KEYS
@@ -181,8 +177,7 @@ desktop_probe:
         dq      DESKTOP_DATA_OFF_MESSAGES
         dq      DESKTOP_SCREEN_W
         dq      DESKTOP_SCREEN_H
-        ; DESKTOP-v2 appendix, task 124: pure tail extension, the 119
-        ; frozen v1 entries above keep their exact order
+        ; DESKTOP-v2 appendix, task 124
         dq      desktop_click_pump
         dq      desktop_menu_open
         dq      desktop_menu_close
@@ -196,7 +191,7 @@ desktop_probe:
         dq      desktop_test_clicks
         dq      desktop_test_menu_opens
         dq      desktop_menu_save
-        dq      input_mouse_b1
+        dq      input_mouse_buttons
         dq      DESKTOP_START_X
         dq      DESKTOP_START_Y
         dq      DESKTOP_START_W
@@ -226,8 +221,7 @@ desktop_probe:
         dq      DESKTOP_WALLPAPER_SHA1
         dq      DESKTOP_WALLPAPER_SHA2
         dq      DESKTOP_WALLPAPER_SHA3
-        ; task 125 appendix: the app launch wiring, pure tail extension,
-        ; the 162 frozen v1/v2 entries above keep their exact order
+        ; task 125 appendix: the app launch wiring
         dq      desktop_repaint_base
         dq      desktop_launch_pump
         dq      desktop_app_boot
@@ -251,6 +245,6 @@ desktop_probe:
         dq      DESKTOP_DATA_OFF_TEST_APP_EXITS
 desktop_probe_end:
 
-if (desktop_probe_end - desktop_probe) <> 183 * 8
+if (desktop_probe_end - desktop_probe) <> 179 * 8
         err 'the manifest must keep its fixed entry count'
 end if

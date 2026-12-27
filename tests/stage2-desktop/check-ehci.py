@@ -54,8 +54,8 @@ def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=F
         marker.write_text('USB restored branch\n', encoding='ascii')
         backdisk.write_bytes(USB['builder']['build_image'](manifest={'/USBTEST.TXT': marker})[0])
 
-    # Only the auxiliary disks sit on USB. Boot the existing desktop RAM
-    # disk, keeping the i8042 keyboard and pointer available independently.
+    # Boot from RAM. Use separate xHCI ports for input so all root ports
+    # on the controllers under test remain available for storage.
     desktop = ROOT / 'build/fs-v1/disk-desktop.img'
     serial = art / 'serial.log'
     controller = 'pci-ohci' if ohci else 'piix3-usb-uhci' if uhci else 'usb-ehci'
@@ -91,11 +91,17 @@ def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=F
     if hub and hotplug:
         devices = hosts[1:] + devices
         hosts = hosts[:1]
-    with HW['machine'](art, bin_dir, desktop, machine='pc,i8042=on',
+    hosts += ('qemu-xhci,id=hid', 'usb-mouse,bus=hid.0,port=1')
+    if not hub:
+        # Hub cases type through the single keyboard on the outer hub,
+        # including while removing the inner hub and its disk.
+        hosts += ('usb-kbd,bus=hid.0,port=2',)
+    with HW['machine'](art, bin_dir, desktop, machine='pc,i8042=off',
                        serial=f'file:{serial}', devices=hosts if hotplug else hosts+devices, drives=drives):
         HW['wait_frame'](art, 'desktop', ready)
         messages = serial.read_bytes().splitlines()
-        if b'K64-FS-OK' not in messages or (tag in messages) == hotplug:
+        required = (b'K64-INPUT-OK', b'K64-USB-HID-OK', b'K64-FS-OK')
+        if not all(marker in messages for marker in required) or (tag in messages) == hotplug:
             raise ValueError(f'unexpected boot state in {serial}')
 
         def change(command):

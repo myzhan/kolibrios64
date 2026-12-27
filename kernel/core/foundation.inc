@@ -149,6 +149,9 @@ end if
         test    eax, eax
         jnz     .fail
 
+if defined K64_RUNTIME
+        call    mm_high_init
+end if
         k64_report kmsg_vmm_ok, .fail
 
         ; ---------------- the early bump heap ----------------
@@ -204,11 +207,7 @@ end if
         ; allocates its page table after the leg 7 accounting baseline,
         ; so the frozen 3/3/3 table delta stays untouched.
         ;
-        ; The IOAPIC and the 8042 are mandatory platform devices: unlike
-        ; the GUI stage there is no skip semantics, every failure is a
-        ; real bring-up fault that panics. The self test needs the host
-        ; injection handshake (gdbstub stage polling + monitor sendkey /
-        ; mouse commands); a timeout is a leg failure, never a pass.
+; USB devices can be attached after boot. The shared IOAPIC must map.
         mov     qword [rbp-16], kmsg_fail_input
         call    input_init
         test    eax, eax
@@ -314,7 +313,6 @@ end if
 .gui_done:
 
 if defined K64_RUNTIME
-        ; Take xHCI from the firmware before probing for physical PS/2.
         mov     qword [rbp-16], kmsg_fail_protect
         mov     rcx, xhci_data_start
         mov     rdx, (xhci2.xhci_data_end - xhci_data_start) / K64_PAGE_SIZE
@@ -325,14 +323,7 @@ if defined K64_RUNTIME
         call    i2chid_init
         call    xhci_hosts_init
         mov     ebx, eax
-        call    input_ps2_probe_once
-        cmp     byte [input_ps2_devices], INPUT_PS2_KBD or INPUT_PS2_MOUSE
-        je      .input_ok
-        k64_report kmsg_input_degraded, .fail
-        jmp     .input_reported
-.input_ok:
         k64_report kmsg_input_ok, .fail
-.input_reported:
         cmp     ebx, XHCI_READY
         jne     .usb_optional
         k64_report kmsg_xhci_ok, .fail
@@ -448,7 +439,7 @@ if defined K64_RUNTIME
 .ide_disk:
         call    fs_find_ata_disk
         cmp     eax, BLK_ENOENT
-        je      .sdcard_disk
+        je      .nvme_disk
         test    eax, eax
         jnz     .blk_status
         lea     rax, [ahci_read]
@@ -458,6 +449,14 @@ if defined K64_RUNTIME
         jmp     .disk_ready
 .pio_disk:
         k64_report kmsg_ata_disk_ok, .fail
+        jmp     .disk_ready
+.nvme_disk:
+        call    fs_find_nvme_disk
+        cmp     eax,BLK_ENOENT
+        je      .sdcard_disk
+        test    eax,eax
+        jnz     .blk_status
+        k64_report kmsg_nvme_disk_ok, .fail
         jmp     .disk_ready
 .sdcard_disk:
         call    sdhci_init
@@ -755,7 +754,6 @@ kmsg_gui_skip         db 'K64-GUI-SKIP', 13, 10, 0
 kmsg_fail_gui         db 'foundation: video bring-up failed', 0
 
 ; IRQ-v2 messages, same read only convention; there is no input skip
-; marker, the IOAPIC and the 8042 are mandatory platform devices
 kmsg_input_ok         db 'K64-INPUT-OK', 13, 10, 0
 if defined K64_RUNTIME
 kmsg_ohci_bot_ok      db 'K64-OHCI-BOT-OK', 13, 10, 0
@@ -764,11 +762,11 @@ kmsg_ehci_bot_ok      db 'K64-EHCI-BOT-OK', 13, 10, 0
 kmsg_xhci_ok          db 'K64-XHCI-OK', 13, 10, 0
 kmsg_usb_hid_ok       db 'K64-USB-HID-OK', 13, 10, 0
 kmsg_ahci_disk_ok     db 'K64-AHCI-DISK-OK', 13, 10, 0
+kmsg_nvme_disk_ok     db 'K64-NVME-DISK-OK', 13, 10, 0
 kmsg_sdhci_disk_ok    db 'K64-SDHCI-DISK-OK', 13, 10, 0
 kmsg_ata_disk_ok      db 'K64-ATA-DISK-OK', 13, 10, 0
 kmsg_usb_disk_ok      db 'K64-USB-DISK-OK', 13, 10, 0
 kmsg_xhci_unavailable db 'K64-XHCI-UNAVAILABLE', 13, 10, 0
-kmsg_input_degraded   db 'K64-INPUT-DEGRADED', 13, 10, 0
 end if
 kmsg_fail_input       db 'foundation: input bring-up failed', 0
 

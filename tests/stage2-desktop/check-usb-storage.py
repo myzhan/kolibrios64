@@ -40,6 +40,13 @@ def keys(art, *names):
         time.sleep(0.10)
 
 
+def require_usb_input(serial):
+    messages = serial.read_text().splitlines()
+    for marker in ('K64-INPUT-OK', 'K64-USB-HID-OK'):
+        if marker not in messages:
+            raise ValueError(f'missing {marker} in {serial}')
+
+
 @contextmanager
 def boot(art, bin_dir, disk, *, readonly=False, hub=False, replacement=None):
     serial = art / 'serial.log'
@@ -54,8 +61,9 @@ def boot(art, bin_dir, disk, *, readonly=False, hub=False, replacement=None):
             return serial.exists() and b'K64-FOUNDATION-OK' in serial.read_bytes()
 
         hardware['wait_frame'](art, 'boot', ready)
+        require_usb_input(serial)
         messages = serial.read_text().splitlines()
-        for marker in ('K64-USB-HID-OK', 'K64-USB-DISK-OK', 'K64-FS-OK'):
+        for marker in ('K64-USB-DISK-OK', 'K64-FS-OK'):
             if marker not in messages:
                 raise ValueError(f'missing {marker}')
         yield
@@ -166,6 +174,7 @@ def check_superspeed(art, bin_dir):
                              trace=('usb_xhci_port_reset', 'usb_xhci_ep_enable')):
         hardware['wait_frame'](guest, 'cold-boot', lambda _: serial.exists()
             and b'K64-FOUNDATION-OK' in serial.read_bytes())
+        require_usb_input(serial)
         if 'K64-USB-DISK-OK' not in serial.read_text() or len(configured_disks()) != 1:
             raise ValueError('cold SuperSpeed disk did not configure both bulk endpoints')
         reply = hardware['monitor'](guest, 'device_add usb-storage,id=lateusb,bus=xhci.0,port=4,drive=usbnew')
@@ -193,6 +202,7 @@ def check_late_media(art, bin_dir, disk):
                              serial=f'file:{serial}', devices=devices, drives=drives):
         hardware['wait_frame'](art, 'ramdisk-desktop',
             lambda _: serial.exists() and b'K64-FOUNDATION-OK' in serial.read_bytes())
+        require_usb_input(serial)
         reply = hardware['monitor'](art, 'device_add usb-storage,id=lateusb,bus=xhci.0,port=3,drive=usbnew')
         if 'Error:' in reply:
             raise ValueError(f'QEMU could not attach the new root disk: {reply}')
@@ -274,6 +284,7 @@ def check_aliases(art, bin_dir, *, multiple_luns=False, removable=False, dual_ho
                              serial=f'file:{serial}', drives=drives, devices=devices):
         hardware['wait_frame'](guest, 'ready', lambda _: serial.exists()
                                and b'K64-FOUNDATION-OK' in serial.read_bytes())
+        require_usb_input(serial)
         ui = helpers['Desktop'](guest)
         point = [(990, 24)]
         wallpaper = (REPO / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()

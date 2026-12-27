@@ -107,6 +107,9 @@ mock_map:
                        serial=f'file:{serial}'):
         HW['wait_frame'](case, 'desktop', lambda _: serial.is_file() and
                          b'K64-FOUNDATION-OK' in serial.read_bytes())
+        messages = serial.read_text().splitlines()
+        if 'K64-INPUT-OK' not in messages or ('K64-USB-HID-OK' in messages) != touchpad:
+            raise ValueError(f'unexpected input initialization for I2C HID in {serial}')
         HW['text'](case, 'tinypad', 204, 234, 'Untitled', 'ade8f4', '182532')
         if touchpad:
             ui = runpy.run_path(str(HERE/'demo-session.py'))['Desktop'](case)
@@ -127,7 +130,7 @@ mock_map:
                 HW['crop'](frame,192,y,len(label)*8,16)==expected for y in range(120,632,16)))
             print('PASS precision touchpad double tap, SYSTEM.INI scale and TPRELOAD')
         else:
-            print('PASS I2C HID double click opens TinyPad without USB or PS/2')
+            print('PASS I2C HID double click opens TinyPad with no USB device attached')
 
 
 if __name__ == '__main__':

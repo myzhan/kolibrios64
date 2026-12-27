@@ -1,8 +1,7 @@
 ; Turn changes in a Boot or descriptor keyboard report into Set 1 events.
 ; USB already has the complete Set 1 event including the E0 flag.
-; It must never consume a partial prefix from the 8042 byte stream.
 xhci_emit_key:
-        jmp     input_keyboard_irq.usb
+        jmp     input_key.usb
 
 ; R15 = endpoint, RCX = source bitmap, RDX = comparison bitmap.
 ; R8D = break mask (or 0). Emit only the first make and last break.

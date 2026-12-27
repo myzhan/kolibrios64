@@ -154,7 +154,7 @@ i2chid_poll:
         mov     eax,[i2c_context+2052]
         and     eax,1
         mov     [r12+XHCI_HID_LAYOUT],eax
-        mov     byte [i2c_online],INPUT_PS2_MOUSE
+        mov     byte [i2c_online],INPUT_DEVICE_POINTER
         mov     byte [app_window_dirty],1
         jmp     .out
 .motion:

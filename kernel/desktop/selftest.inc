@@ -7,13 +7,7 @@
 ;;
 ;; The desktop self test, six legs, every wait bounded.
 ;;
-;; The module owns no private STI: every interrupt window of the
-;; handshake goes through the exported irq_sti_wait of the IRQ layer
-;; (inside desktop_wait_count), which always returns with IF = 0. The
-;; host handshake: the guest publishes desktop_test_stage, the host
-;; polls it through the gdbstub and injects through the monitor
-;; (sendkey h / sendkey i / mouse_move 40 24 / mouse_button 1 then 0);
-;; a timeout is a leg failure and panics, never a silent pass.
+; Synthetic input exercises the same pump as the desktop.
 ;;
 ;; Legs (failure bits of desktop_test_selftest_mask):
 ;;   0  background: the full screen wallpaper blit (DESKTOP-v2, the
@@ -22,18 +16,17 @@
 ;;      "K64 Desktop v0.1" at (8,8)
 ;;   2  cursor: save + composite + draw at the frozen initial position
 ;;      (517,387), derived from the input self test exit coordinates
-;;   3  keyboard echo: the host injects sendkey h then sendkey i, the
+;;   3  keyboard echo: the test queues H and I, the
 ;;      pump echoes "hi" into the text area, keys counts to 2
-;;   4  mouse: the host injects mouse_move 40 24 then mouse_button 1/0,
+;;   4  mouse: the test moves by (40,24) and clicks,
 ;;      the cursor moves to (557,411) with the old position restored
 ;;   5  final: everything masked, IF = 0, the counters frozen at the
 ;;      deterministic values derived from the WHOLE injection chain
 ;;
-;; On exit: both RTEs masked, LVT timer masked, IF = 0,
+;; On exit: LVT timer masked, IF = 0,
 ;; input_test_kbd_count == 6, input_test_mouse_count == 6,
 ;; irq_test_ticks == 11, desktop_test_keys == 2,
 ;; desktop_test_cursor_x/y == 557/411, desktop_test_stage == 5, mask 0.
-;; The resident desktop_run unmask the RTEs again after FOUNDATION-OK.
 ;;
 
 desktop_selftest:
@@ -107,18 +100,17 @@ desktop_selftest:
         jnz     desktop_st_fail_cursor
 
         ; ---------------- leg 3: the keyboard echo ----------------
-        ; unmask pin 1; a pending IRR edge from the input self test may
-        ; deliver a phantom, the handler ignores it (empty OBF)
-        mov     ecx, DESKTOP_IOAPIC_IDX_KBD_LO
-        mov     edx, DESKTOP_RTE_KBD_LIVE
-        call    input_ioapic_write
         mov     qword [desktop_test_stage], DESKTOP_STAGE_ECHO_H
+        mov     edx,0x23
+        call    input_test_key
         mov     rcx, desktop_test_keys
         mov     rdx, 1
         call    desktop_wait_count
         test    eax, eax
         jnz     desktop_st_fail_echo
         mov     qword [desktop_test_stage], DESKTOP_STAGE_ECHO_I
+        mov     edx,0x17
+        call    input_test_key
         mov     rcx, desktop_test_keys
         mov     rdx, DESKTOP_ST_KEYS_FINAL
         call    desktop_wait_count
@@ -132,10 +124,17 @@ desktop_selftest:
         jne     desktop_st_fail_echo
 
         ; ---------------- leg 4: the mouse move and buttons ----------------
-        mov     ecx, DESKTOP_IOAPIC_IDX_MOUSE_LO
-        mov     edx, DESKTOP_RTE_MOUSE_LIVE
-        call    input_ioapic_write
         mov     qword [desktop_test_stage], DESKTOP_STAGE_MOUSE_MOVE
+        ; Keep the echo frame stable until the smoke monitor releases it.
+        mov     rcx,desktop_test_stage
+        mov     rdx,DESKTOP_STAGE_MOUSE_BUTTON
+        call    desktop_wait_count
+        test    eax,eax
+        jnz     desktop_st_fail_mouse
+        xor     r10d,r10d
+        mov     rdx,DESKTOP_ST_MOVE_DX
+        mov     rcx,-DESKTOP_ST_MOVE_DY
+        call    input_pointer
         mov     rcx, desktop_test_cursor_x
         mov     rdx, DESKTOP_ST_CURSOR_X
         call    desktop_wait_count
@@ -148,6 +147,15 @@ desktop_selftest:
         cmp     qword [desktop_cursor_y], DESKTOP_ST_CURSOR_Y
         jne     desktop_st_fail_mouse
         mov     qword [desktop_test_stage], DESKTOP_STAGE_MOUSE_BUTTON
+        xor     edx,edx
+        xor     ecx,ecx
+        mov     r10d,1
+        call    input_pointer
+        call    desktop_pump
+        xor     edx,edx
+        xor     ecx,ecx
+        xor     r10d,r10d
+        call    input_pointer
         mov     rcx, input_test_mouse_count
         mov     rdx, DESKTOP_ST_MOUSE_FINAL
         call    desktop_wait_count
@@ -161,12 +169,6 @@ if defined K64_RUNTIME
 else
         mov     dword [r13 + DESKTOP_LAPIC_LVT_TIMER], DESKTOP_LVT_MASK
 end if
-        mov     ecx, DESKTOP_IOAPIC_IDX_KBD_LO
-        mov     edx, DESKTOP_RTE_KBD_MASKED
-        call    input_ioapic_write
-        mov     ecx, DESKTOP_IOAPIC_IDX_MOUSE_LO
-        mov     edx, DESKTOP_RTE_MOUSE_MASKED
-        call    input_ioapic_write
         cmp     qword [input_test_kbd_count], DESKTOP_ST_KBD_FINAL
         jne     desktop_st_fail_final
         cmp     qword [input_test_mouse_count], DESKTOP_ST_MOUSE_FINAL
@@ -233,12 +235,6 @@ if defined K64_RUNTIME
 else
         mov     dword [r13 + DESKTOP_LAPIC_LVT_TIMER], DESKTOP_LVT_MASK
 end if
-        mov     ecx, DESKTOP_IOAPIC_IDX_KBD_LO
-        mov     edx, DESKTOP_RTE_KBD_MASKED
-        call    input_ioapic_write
-        mov     ecx, DESKTOP_IOAPIC_IDX_MOUSE_LO
-        mov     edx, DESKTOP_RTE_MOUSE_MASKED
-        call    input_ioapic_write
         mov     [desktop_test_selftest_mask], r12
         mov     rcx, msg_desktop_selftest
         mov     rdx, DESKTOP_PUTS_MAX

@@ -35,10 +35,38 @@ def stop_qemu(proc, timeout=15):
         raise
 
 
+def input_topology(machine, devices, input_devices):
+    """Keep explicit input fixtures intact and share existing xHCI buses."""
+    # Controller, HID failure, storage hotplug and digitizer fixtures may
+    # depend on a particular number of hosts, occupied ports or empty buses.
+    # input_devices=False leaves even a completely empty topology alone.
+    if input_devices is False or (input_devices is None and 'i8042=off' in machine.split(',')):
+        return ()
+    models = [device.split(',', 1)[0] for device in devices]
+    keyboard = 'usb-kbd' not in models
+    mouse = not any(model in ('usb-mouse', 'usb-tablet') for model in models)
+    if input_devices is None and ('usb-kbd' in models or 'usb-mouse' in models):
+        return ()
+    if not keyboard and not mouse:
+        return ()
+    for model, device in zip(models, devices):
+        if model in ('qemu-xhci', 'nec-usb-xhci'):
+            # Attach after the fixture's own devices, leaving their assigned
+            # port numbers and PCI order unchanged.
+            host = next((word[3:] for word in device.split(',') if word.startswith('id=')), None)
+            if host is None:
+                return ()
+            return launcher['usb_input_devices'](host, mouse=mouse, keyboard=keyboard)
+    if input_devices is None and any(m.endswith(('uhci', 'ohci', 'ehci')) for m in models):
+        return ()
+    return launcher['usb_input_devices'](mouse=mouse, keyboard=keyboard)
+
+
 @contextmanager
 def machine(art, bin_dir, ramdisk=None, *, machine='pc', serial='none',
             devices=(), drives=(), chardevs=(), memory=None, vga='std', trace=(), nodefaults=False,
-            cpus=1, x2apic=False, qmp=False, speaker_audio=None, vnc_socket=None, acpi_tables=(), netdevs=()):
+            cpus=1, x2apic=False, qmp=False, speaker_audio=None, vnc_socket=None, acpi_tables=(), netdevs=(),
+            input_devices=None):
     art.mkdir(parents=True, exist_ok=True)
     esp = Path(launcher['make_esp'](str(art), str(bin_dir)))
     payload = esp / 'EFI/RAMDISK.IMG'
@@ -53,6 +81,9 @@ def machine(art, bin_dir, ramdisk=None, *, machine='pc', serial='none',
     cpu = 'qemu64,+popcnt'
     if x2apic or cpus > 255:
         cpu += ',+x2apic,enforce=on'
+    devices = tuple(devices)
+    devices += input_topology(machine, devices, input_devices)
+    machine = launcher['usb_machine'](machine)
     if speaker_audio is not None:
         machine += ',pcspk-audiodev=k64speaker'
     argv = [
@@ -259,7 +290,7 @@ def check(art, bin_dir):
     print('PASS: /rd is a read-only directory listing its mounted partition')
 
     missing = art / 'no-disk'
-    with machine(missing, bin_dir):
+    with machine(missing, bin_dir, input_devices=False):
         text(missing, 'screen-error', 16, 16, 'K64-BOOT-ERROR', 'ffffff', '231a2a')
         text(missing, 'block-error', 16, 44, 'foundation: blk bring-up failed',
              'ffffff', '231a2a')

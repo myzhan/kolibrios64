@@ -31,6 +31,32 @@ xhci_map_bar:
         call    pci_cfg_read
         movzx   edx, ax
         mov     [xhci_pci_command], edx
+        ; A D3hot -> D0 transition can reset BAR0. Keep the firmware
+        ; address saved above and restore it after sizing with decode off.
+        mov     r8d,1
+        call    pci_find_capability
+        jc      .disable
+        cmp     cl,0xf8
+        ja      .bad
+        add     ecx,4
+        mov     r15d,ecx
+        call    pci_cfg_read
+        test    al,3
+        jz      .disable
+        mov     r9d,eax
+        and     r9d,0x7ffc              ; request D0 without acknowledging PME
+        mov     r8d,2
+        call    pci_cfg_write_sized
+        mov     ecx,11932              ; at least 10 ms before config reads
+        call    pit_poll_delay
+        jc      .bad
+        mov     ecx,r15d
+        call    pci_cfg_read
+        test    al,3
+        jnz     .bad
+.disable:
+        lea     ecx,[rbx+4]
+        mov     edx,[xhci_pci_command]
         and     edx, not (XHCI_PCI_MEMORY or XHCI_PCI_MASTER)
         call    pci_cfg_write
         lea     ecx, [rbx + 0x10]

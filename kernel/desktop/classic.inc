@@ -107,24 +107,21 @@ classic_input_status:
         mov     ebx,[video_logical_width]
         shr     ebx,1
         sub     ebx,188
-        movzx   eax, byte [input_ps2_devices]
-        or      al, [input_usb_devices]
+        movzx   eax,byte [input_usb_devices]
+        cmp     byte [serial_mouse_state],1
+        jne     .other_devices
+        or      al,INPUT_DEVICE_POINTER
+.other_devices:
         or      al, [i2c_online]
-        cmp     eax, INPUT_PS2_KBD or INPUT_PS2_MOUSE
+        cmp     eax, INPUT_DEVICE_KEYBOARD or INPUT_DEVICE_POINTER
         je      .usb_status
         lea     r12, [classic_no_input]
-        lea     rdx, [classic_pointer_keys]
-        test    al, INPUT_PS2_KBD
-        cmovnz  r12, rdx
-        lea     rdx, [classic_no_keyboard]
-        test    al, INPUT_PS2_MOUSE
-        cmovnz  r12, rdx
-        test    byte [input_usb_devices], -1
-        jz      .draw_status
-        lea     r12, [classic_usb_pointer_keys]
+        lea     rdx,[classic_usb_pointer_keys]
+        test    al,INPUT_DEVICE_KEYBOARD
+        cmovnz  r12,rdx
         lea     rdx, [classic_usb_no_keyboard]
-        test    al, INPUT_PS2_MOUSE
-        cmovnz  r12, rdx
+        test    al, INPUT_DEVICE_POINTER
+        cmovnz  r12,rdx
 .draw_status:
         mov     ecx,ebx
         mov     edx,[desktop_work_top]
@@ -140,15 +137,12 @@ classic_input_status:
         mov     r9, r12
         call    classic_text
 .usb_status:
+        cmp     byte [serial_mouse_state],1
+        je      .diag
         cmp     byte [i2c_online],0
         jne     .diag
-        test    byte [input_usb_devices], INPUT_PS2_MOUSE
+        test    byte [input_usb_devices], INPUT_DEVICE_POINTER
         jnz     .diag
-        cmp     byte [xhci_host_stage], XHCI_STAGE_ABSENT
-        jne     .check_usb
-        test    byte [input_ps2_devices], INPUT_PS2_MOUSE
-        jnz     .diag
-.check_usb:
         ; Useful on physical systems with no COM1: distinguish missing
         ; controller, failed startup, and a running host without a mouse.
         movzx   eax, byte [xhci_host_stage]
@@ -232,11 +226,9 @@ classic_usb_formatters:
         dq xhci_format_input, xhci2.xhci_format_input
         dq xhci_format_hubs, xhci2.xhci_format_hubs
 end if
-classic_no_input      db 'PS/2 keyboard and mouse unavailable', 0
-classic_no_keyboard   db 'PS/2 keyboard unavailable', 0
+classic_no_input db 'Keyboard and mouse unavailable',0
 classic_usb_pointer_keys db 'Mouse unavailable: Alt+arrows move, Alt+Enter clicks', 0
 classic_usb_no_keyboard db 'Keyboard unavailable', 0
-classic_pointer_keys  db 'No PS/2 mouse: Alt+arrows move, Alt+Enter clicks', 0
 
 classic_usb_status dq classic_usb_absent, classic_usb_bar, classic_usb_regs, classic_usb_handoff
                    dq classic_usb_reset, classic_usb_dma, classic_usb_commands, classic_usb_enum, classic_usb_no_mouse

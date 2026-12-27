@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive a fresh --desktop QEMU session through its emulated PS/2 devices."""
+"""Drive a fresh --desktop QEMU session through its emulated USB HID devices."""
 
 import argparse
 import gzip
@@ -189,7 +189,7 @@ def check_resize(art, socket_path, logical_frame):
             print(f'PASS: QEMU resized the guest to {width}x{height}, static pixels match')
 
 
-def check_desktop(art, vnc_socket=None):
+def wait_foundation(art):
     serial_path = art / 'serial.log'
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
@@ -199,6 +199,10 @@ def check_desktop(art, vnc_socket=None):
     else:
         raise ValueError('normal boot did not reach K64-FOUNDATION-OK')
     print('PASS: normal boot without debugger or input injection')
+
+
+def check_desktop(art, vnc_socket=None):
+    wait_foundation(art)
 
     def send(command, delay=0.10):
         reply = monitor(art, command)
@@ -251,11 +255,19 @@ def check_desktop(art, vnc_socket=None):
             click(x, y)
 
     asset = (REPO / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
-    initial = wait_classic_desktop(art, 'runtime-initial.ppm', asset)
+    def idle_desktop(frame):
+        # Docky briefly owns a normal window and the first task button
+        # while setting up. Wait for both to clear before injecting keys.
+        for x,y in ((TASK_BUTTON_X[0],744),(640,400)):
+            i=(1024*y+x)*4
+            if crop(frame,x,y,1,1)!=asset[i:i+3][::-1]:
+                raise ValueError('startup window still visible')
+
+    initial = wait_classic_desktop(art, 'runtime-initial.ppm', asset, verify=idle_desktop)
     print('PASS: initial 2048x1536 output with exact 2x2 logical pixels')
-    send('sendkey ret 10')
+    send('sendkey ret 35')
     for _ in range(70):
-        send('sendkey a 10', delay=0.05)
+        send('sendkey a 35', delay=0.08)
     idle = logical_capture(art, 'runtime-idle-keyboard.ppm')
     if crop(idle, 0, 0, 1024, 740) != crop(initial, 0, 0, 1024, 740):
         if failure_dir := os.environ.get('K64_TEST_FAILURE_DIR'):
@@ -279,12 +291,12 @@ def check_desktop(art, vnc_socket=None):
     ibm = wait_frame('runtime-ibm.ppm', lambda frame:
                      task_visible(frame)
                      and ibm_colors in crop(frame, *game_rect))
-    send('sendkey ret 10')
+    send('sendkey ret 35')
     wait_frame('runtime-tetris.ppm', lambda frame:
                task_visible(frame)
                and crop(frame, *game_rect) != crop(ibm, *game_rect)
                and runner['app_frame_lit'](frame))
-    print('PASS: menu launch and focused PS/2 Enter into Tetris')
+    print('PASS: menu launch and focused USB Enter into Tetris')
 
     normal_title = (193, 201, 1, 1)
     max_title = (1, 1, 1, 1)
@@ -319,15 +331,15 @@ def check_desktop(art, vnc_socket=None):
                and crop(frame, *normal_title) == crop(initial, *normal_title))
     print('PASS: title drag, screen-edge clamp and restore to the dragged position')
 
-    send('sendkey esc 10')
+    send('sendkey esc 35')
     exited = wait_frame('runtime-exit.ppm', lambda frame:
                         not task_visible(frame)
                         and crop(frame, *game_background) == crop(initial, *game_background))
-    send('sendkey z 10')
+    send('sendkey z 35')
     idle = logical_capture(art, 'runtime-idle-after-exit.ppm')
     if crop(idle, 0, 0, 1024, 740) != crop(exited, 0, 0, 1024, 740):
         raise ValueError('desktop echoes input after the focused app closes')
-    print('PASS: PS/2 Esc closes the app and leaves a clean desktop')
+    print('PASS: USB Esc closes the app and leaves a clean desktop')
     launch_app()
     wait_frame('runtime-relaunched.ppm', lambda frame:
                crop(frame, *normal_title) == title_color)

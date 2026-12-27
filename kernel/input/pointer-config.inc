@@ -124,7 +124,7 @@ input_numpad_key:
 .motion:
         movsxd  rdx,edx
         movsxd  rcx,ecx
-        call    input_mouse_irq.unscaled
+        call    input_pointer.unscaled
 .used:
         stc
         ret
@@ -147,7 +147,7 @@ input_numpad_release_button:
         mov     byte [input_numpad_button],0
         xor     edx,edx
         xor     ecx,ecx
-        jmp     input_mouse_irq.unscaled
+        jmp     input_pointer.unscaled
 .done:
         ret
 
@@ -180,6 +180,6 @@ input_mad_mouse_jump:
 .out:
         ret
 
-input_pointer_maxima dq 64,64,999,1,1,0,1
+input_pointer_maxima dq 64,64,999,1,1,0
 assert $-input_pointer_maxima = POINTER_SETTING_COUNT*8
 input_numpad_vectors db -1,1, 0,1, 1,1, 0,0, -1,0, 0,0, 1,0, 0,0, -1,-1, 0,-1, 1,-1

@@ -279,9 +279,6 @@ end if
         test    eax, eax
         jnz     .stop
 
-        ; Stop legacy emulation before probing physical PS/2 devices.
-        ; The input layer merges their events with native USB HID.
-        call    input_ps2_probe_once
         mov     byte [xhci_host_stage], XHCI_STAGE_ENUM
         call    xhci_enumerate
         test    eax, eax

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise xHCI enumeration, Boot HID input and PS/2 coexistence."""
+"""Exercise xHCI enumeration, USB HID input and recovery."""
 
 import argparse
 import json
@@ -40,9 +40,8 @@ def tablet_crop(ppm, x, y, width, height):
     )
 
 
-def boot(case, bin_dir, *, ps2, exercise=None, tablet_only=False, devices=DEVICES):
+def boot(case, bin_dir, *, exercise=None, tablet_only=False, devices=DEVICES):
     serial = case / 'serial.log'
-    controller = 'on' if ps2 else 'off'
     classic = (REPO / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
     offset = (200 * 1024 + 10) * 4
     crop = hardware['crop']
@@ -52,7 +51,7 @@ def boot(case, bin_dir, *, ps2, exercise=None, tablet_only=False, devices=DEVICE
         devices += (f'virtio-vga,xres={TABLET_WIDTH},yres={TABLET_HEIGHT}',)
         crop = tablet_crop
         vga = 'none'
-    with hardware['machine'](case, bin_dir, RAMDISK, machine=f'pc,i8042={controller}',
+    with hardware['machine'](case, bin_dir, RAMDISK, machine='pc,i8042=off',
                              serial=f'file:{serial}', devices=devices, qmp=tablet_only, vga=vga):
         def running(frame):
             logs = serial.read_bytes() if serial.exists() else b''
@@ -62,16 +61,16 @@ def boot(case, bin_dir, *, ps2, exercise=None, tablet_only=False, devices=DEVICE
 
         hardware['wait_frame'](case, 'desktop', running)
         messages = serial.read_text().splitlines()
+        if 'K64-INPUT-OK' not in messages:
+            raise ValueError('missing K64-INPUT-OK')
         if exercise is not None:
             exercise(case, messages)
         return messages
 
 
-def expect(messages, input_status, controller_status=None, *, records=()):
-    if input_status not in messages:
-        raise ValueError(f'missing {input_status}')
+def expect(messages, controller_status, *, records=()):
     xhci = [message for message in messages if message.startswith('K64-XHCI-')]
-    expected = [] if controller_status is None else [controller_status]
+    expected = [controller_status]
     if xhci != expected:
         raise ValueError(f'expected {expected}, got xHCI messages {xhci}')
     enumerated = [message for message in messages if message.startswith('K64-USB-DEVICE ')]
@@ -1392,8 +1391,8 @@ xhci_hid_candidates_read:
         select_mouse(vm, r'(?:USB|HID) Mouse')
         open_tinypad_with_pointer(vm)
 
-    messages = boot(case, fixture, ps2=False, exercise=interact)
-    expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK', records=USB_RECORDS)
+    messages = boot(case, fixture, exercise=interact)
+    expect(messages, 'K64-XHCI-OK', records=USB_RECORDS)
     print('PASS: HID subordinate descriptor bounds, report-only mouse and optional SET_IDLE stall')
 
 
@@ -1469,8 +1468,8 @@ test_composite_stall db 'K64-TEST-HID-STALL',13,10,0
 test_composite_switch db 'K64-TEST-HID-SWITCH',13,10,0
 include 'hid-pointer.inc'"""),
     ])
-    messages = boot(case, fixture, ps2=False, tablet_only=True, exercise=exercise_tablet)
-    expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK',
+    messages = boot(case, fixture, tablet_only=True, exercise=exercise_tablet)
+    expect(messages, 'K64-XHCI-OK',
            records=[entry for entry in USB_RECORDS if 'port=06' not in entry])
     for marker in ('K64-TEST-HID-STALL', 'K64-TEST-HID-SWITCH'):
         if marker not in messages:
@@ -1995,9 +1994,36 @@ test_pen_hid_end:
 
 
 def legacy_handoff_fixture(case, bin_dir):
-    # QEMU has no USB Legacy Support capability. Emulate its semaphores
-    # only during ownership; enumerate and exercise the real xHCI rings.
+    # Synthesize PMCSR (D3hot with PME status set) and firmware semaphores.
+    # Drop the real BAR with decode disabled to model a reset on D0 entry.
+    # BAR sizing, port discovery and all endpoint traffic still use QEMU.
     return hardware['fixture_kernel'](case, bin_dir, [
+        ('drivers/usb/xhci-pci.inc', '        call    pci_find_capability',
+         """        cmp     r8b,1
+        jne     .bad
+        lea     ecx,[rbx+0xe0]
+        clc"""),
+        ('drivers/usb/xhci-pci.inc', '        mov     r15d,ecx\n        call    pci_cfg_read',
+         """        mov     r15d,ecx
+        mov     eax,0x8103"""),
+        ('drivers/usb/xhci-pci.inc', '        call    pci_cfg_write_sized',
+         """        cmp     cl,0xe4
+        jne     .bad
+        cmp     r8d,2
+        jne     .bad
+        cmp     r9w,0x100
+        jne     .bad
+        lea     ecx,[rbx+4]
+        xor     edx,edx
+        call    pci_cfg_write
+        lea     ecx,[rbx+0x10]
+        xor     edx,edx
+        call    pci_cfg_write"""),
+        ('drivers/usb/xhci-pci.inc', '        mov     ecx,r15d\n        call    pci_cfg_read',
+         """        mov     ecx,r15d
+        cmp     cl,0xe4
+        jne     .bad
+        mov     eax,0x8100"""),
         ('drivers/usb/xhci-pci.inc', 'xhci_take_ownership:\n        sub     rsp, 40',
          '''xhci_take_ownership:
         sub     rsp, 40
@@ -2011,33 +2037,21 @@ def legacy_handoff_fixture(case, bin_dir):
         ('drivers/usb/xhci-data.inc', 'xhci_tsc_hz:',
          '''test_usb_legacy dd XHCI_LEGACY_ID or XHCI_BIOS_OWNED, 0
 xhci_tsc_hz:'''),
-        ('drivers/input/i8042-runtime.inc', 'input_ps2_probe:\n        input_enter',
-         '''input_ps2_probe:
-        test    dword [test_usb_legacy], XHCI_BIOS_OWNED
-        jz      .test_physical
-        mov     eax, INPUT_PS2_KBD or INPUT_PS2_MOUSE
-        ret
-.test_physical:
-        input_enter'''),
+        ('drivers/usb/xhci.asm', '        mov     [xhci_operational], r13',
+         '''        ; Require the firmware handoff to finish before controller reset.
+        mov     eax, [test_usb_legacy]
+        and     eax, XHCI_BIOS_OWNED or XHCI_OS_OWNED
+        cmp     eax, XHCI_OS_OWNED
+        jne     .restore
+        mov     [xhci_operational], r13'''),
     ])
 
 
 def check_legacy_handoff(art, bin_dir):
     fixture = legacy_handoff_fixture(art, bin_dir)
-    messages = boot(art, fixture, ps2=False, exercise=exercise_hid)
-    expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK', records=USB_RECORDS)
-    print('PASS: xHCI takes ownership before probing firmware-emulated PS/2 input')
-
-
-def check_no_ps2(art, bin_dir):
-    # Leave the controller enabled in QEMU to distinguish skipping the
-    # probe in the kernel from booting a machine without an i8042.
-    def exercise(case, messages):
-        expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK', records=USB_RECORDS)
-        exercise_hid(case, messages)
-
-    boot(art, bin_dir, ps2=True, exercise=exercise)
-    print('PASS: K64_NO_PS2 uses USB HID with the i8042 controller present')
+    messages = boot(art, fixture, exercise=exercise_hid)
+    expect(messages, 'K64-XHCI-OK', records=USB_RECORDS)
+    print('PASS: xHCI recovers the BAR after simulated D3hot, takes firmware ownership and enumerates USB HID')
 
 
 def check_setup_retry(art, bin_dir):
@@ -2081,8 +2095,8 @@ def check_setup_retry(art, bin_dir):
         hardware['monitor'](case, 'sendkey k 35')
         hardware['text'](case, 'typed', 206, 269, 'k', 'e9edf2', '263b4c', rows=14)
 
-    messages = boot(art/'root', fixture, ps2=False, exercise=use_inputs)
-    expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK', records=USB_RECORDS[:3]+USB_RECORDS[2:3])
+    messages = boot(art/'root', fixture, exercise=use_inputs)
+    expect(messages, 'K64-XHCI-OK', records=USB_RECORDS[:3]+USB_RECORDS[2:3])
     if not any(line.endswith('retry=07/B.00000') for line in messages):
         raise ValueError('missing exhausted root reset retry')
 
@@ -2183,7 +2197,7 @@ xhci_enumerate_port:'''),
         if records() != [USB_RECORDS[i] for i in (0, 2, 1)]:
             raise ValueError(f'unexpected delayed reset order {records()}')
 
-    boot(art, fixture, ps2=False, exercise=recovered)
+    boot(art, fixture, exercise=recovered)
     print('PASS: pending resets preserve retry state and allow sibling HID input')
 
 
@@ -2210,8 +2224,8 @@ def check_root_retry(art, bin_dir):
         je      .error
 .read_device:'''),
     ])
-    messages = boot(art, fixture, ps2=False, exercise=exercise_hid)
-    expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK', records=USB_RECORDS[:3])
+    messages = boot(art, fixture, exercise=exercise_hid)
+    expect(messages, 'K64-XHCI-OK', records=USB_RECORDS[:3])
     if 'K64-USB-RESET-POWER pp=008/008 fw=008 retry=07/A.00000' not in messages:
         raise ValueError('persistent descriptor failure did not exhaust the root retry')
     print('PASS: USB keyboard and mouse recover while a failing tablet is skipped')
@@ -2317,7 +2331,7 @@ xhci_root_reconcile:'''),
         if events!=USB_RECORDS+[released,released]+USB_RECORDS[2:]:
             raise ValueError(f'expected one fenced rebind per changed port: {events}')
 
-    boot(art,fixture,ps2=False,exercise=exercise)
+    boot(art, fixture, exercise=exercise)
     print('PASS: coalesced boot replacement, missed CSC, handoff OC latch and sibling input')
 
 
@@ -2394,7 +2408,7 @@ xhci_root_reconcile:'''),
         if records() != expected:
             raise ValueError('reappearing device was enumerated repeatedly')
 
-    boot(art, fixture, ps2=False, exercise=recovered)
+    boot(art, fixture, exercise=recovered)
     print('PASS: late keyboard and repowered mouse bind independently without resetting stable ports')
 
 
@@ -2772,7 +2786,7 @@ xhci_root_reconcile:'''),
         if log.count(USB_RECORDS[3]) != 4 or log.count(released) != 5:
             raise ValueError('tablet retry budget did not restart exactly once after hotplug')
 
-    boot(art, fixture, ps2=False, exercise=exercise)
+    boot(art, fixture, exercise=exercise)
     print('PASS: transient disable, one recovery per attachment, retirement fences and hotplug')
 
 
@@ -2840,7 +2854,7 @@ xhci_root_resume:'''),
         if records != USB_RECORDS:
             raise ValueError(f'unexpected re-enumeration on resume: {records}')
 
-    boot(art, fixture, ps2=False, exercise=resumed)
+    boot(art, fixture, exercise=resumed)
     print('PASS: suspended root keyboard and mouse resume and deliver input on the original slots')
     check_stuck_resume(art / 'stuck', bin_dir)
 
@@ -2913,7 +2927,7 @@ xhci_root_resume_status:
         if log.index(released) > log.index(USB_RECORDS[2], log.index(USB_RECORDS[2])+1):
             raise ValueError('replacement preceded Disable Slot completion')
 
-    boot(art, fixture, ps2=False, exercise=exercise, devices=devices)
+    boot(art, fixture, exercise=exercise, devices=devices)
     print('PASS: bounded root resume timeout, one mouse rebind and no hub reset')
 
 
@@ -2965,8 +2979,8 @@ def check_root_power(art, bin_dir):
         test    dword [rax + XHCI_USBSTS], XHCI_HALTED
         jnz     .done'''),
     ])
-    messages = boot(art, fixture, ps2=False, exercise=exercise_hid)
-    expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK', records=USB_RECORDS)
+    messages = boot(art, fixture, exercise=exercise_hid)
+    expect(messages, 'K64-XHCI-OK', records=USB_RECORDS)
     ports = [line for line in messages if line.startswith('K64-USB-PORTS ')]
     if ports != ['K64-USB-PORTS total=08 pp=08 conn=04 oc=00 ppc=1']:
         raise ValueError(f'root ports were not powered after reset: {ports}')
@@ -2988,137 +3002,8 @@ def select_mouse(case, name):
     raise ValueError(f'missing QEMU mouse {name}: {table!r}')
 
 
-def exercise_coexistence(case, messages):
-    if 'K64-USB-HID-OK' not in messages:
-        raise ValueError('missing USB HID initialization alongside PS/2')
-    select_mouse(case, r'(?:USB|HID) Mouse')
-    open_tinypad_with_pointer(case)
-    select_mouse(case, 'PS/2 Mouse')
-    crop = hardware['crop']
-    before = crop((case / 'hid-tinypad.ppm').read_bytes(), 34, 92, 12, 18)
-    hardware['monitor'](case, 'mouse_move 48 0')
-    hardware['wait_frame'](case, 'ps2-mouse-moved',
-                           lambda frame: crop(frame, 34, 92, 12, 18) != before)
-    print('PASS: USB mouse remains usable when a physical PS/2 mouse also probes successfully')
-
-
-def check_keyboard_coexistence(case, bin_dir):
-    # Interleave real USB reports with partial PS/2 sequences. QEMU chooses
-    # one keyboard for sendkey, so inject the 8042 bytes at its decoder.
-    fixture = hardware['fixture_kernel'](case, bin_dir, [
-        ('drivers/usb/hid-boot-keys.inc', 'xhci_emit_key:\n        jmp     input_keyboard_irq.usb',
-         """xhci_emit_key:
-        cmp     edx,0x1e
-        je      .a
-        cmp     edx,0x30
-        je      .b
-        cmp     edx,0x2e
-        je      .c
-        cmp     edx,0x20
-        je      .d
-        jmp     input_keyboard_irq.usb
-.a:
-        sub     rsp,40
-        mov     al,INPUT_SC_LSHIFT
-        call    input_keyboard_irq.decode
-        mov     al,INPUT_SCANCODE_E0
-        call    input_keyboard_irq.decode
-        mov     edx,0x1e
-        call    input_keyboard_irq.usb
-        cmp     qword [input_kbd_e0],1
-        jne     .bad
-        mov     al,0x9d
-        call    input_keyboard_irq.decode
-        jmp     .done
-.b:
-        sub     rsp,40
-        ; PS/2 and USB hold the same Shift and B. Dropping the USB
-        ; modifier must not release the Shift still owned by PS/2.
-        mov     edx,INPUT_SC_LSHIFT
-        call    input_keyboard_irq.usb
-        mov     edx,INPUT_SC_LSHIFT or INPUT_SCANCODE_BREAK
-        call    input_keyboard_irq.usb
-        mov     edx,0x30
-        call    input_keyboard_irq.usb
-        mov     al,0x30
-        call    input_keyboard_irq.decode
-        mov     al,0xb0
-        call    input_keyboard_irq.decode
-        cmp     byte [input_key_sources+0x30],2
-        jne     .bad
-        mov     al,INPUT_SC_LSHIFT or INPUT_SCANCODE_BREAK
-        call    input_keyboard_irq.decode
-        jmp     .done
-.c:
-        sub     rsp,40
-        mov     al,INPUT_SCANCODE_E1
-        call    input_keyboard_irq.decode
-        mov     edx,0x2e
-        call    input_keyboard_irq.usb
-        cmp     qword [input_kbd_e1],2
-        jne     .bad
-        mov     al,0x1d
-        call    input_keyboard_irq.decode
-        mov     al,0x45
-        call    input_keyboard_irq.decode
-        jmp     .done
-.d:
-        sub     rsp,40
-        mov     al,INPUT_SC_CTRL
-        call    input_keyboard_irq.decode
-        mov     edx,INPUT_RAW_E0_FLAG or INPUT_SC_CTRL
-        call    input_keyboard_irq.usb
-        mov     al,INPUT_SC_CTRL or INPUT_SCANCODE_BREAK
-        call    input_keyboard_irq.decode
-        test    byte [input_kbd_mods],INPUT_MOD_CTRL
-        jz      .bad
-        mov     edx,INPUT_RAW_E0_FLAG or INPUT_SC_CTRL or INPUT_SCANCODE_BREAK
-        call    input_keyboard_irq.usb
-        test    byte [input_kbd_mods],INPUT_MOD_CTRL
-        jnz     .bad
-        mov     edx,0x20
-        call    input_keyboard_irq.usb
-        lea     rcx,[test_dual_ok]
-        jmp     .log
-.bad:
-        lea     rcx,[test_dual_error]
-.log:
-        mov     edx,CPU_PUTS_MAX
-        call    cpu_com1_puts
-.done:
-        add     rsp,40
-        ret
-test_dual_error db 'K64-TEST-DUAL-ERROR',13,10,0
-test_dual_ok db 'K64-TEST-DUAL-OK',13,10,0"""),
-    ])
-
-    def exercise(vm, messages):
-        exercise_coexistence(vm, messages)
-        monitor = hardware['monitor']
-        serial = vm / 'serial.log'
-        for key in 'abcd':
-            monitor(vm, f'sendkey {key} 35')
-            time.sleep(.12)
-        log = serial.read_text()
-        if 'K64-TEST-DUAL-ERROR' in log or 'K64-TEST-DUAL-OK' not in log:
-            raise ValueError('mixed keyboard source or prefix state was lost')
-        hardware['text'](vm, 'combined', 206, 269, 'ABcd', 'e9edf2', '263b4c', rows=14)
-        monitor(vm, 'device_del hidkbd')
-        hardware['wait_frame'](vm, 'removed', lambda _: 'K64-USB-SLOT-RELEASED' in serial.read_text())
-        monitor(vm, 'sendkey shift-e 40')
-        hardware['text'](vm, 'ps2', 206, 269, 'ABcdE', 'e9edf2', '263b4c', rows=14)
-        monitor(vm, 'device_add usb-kbd,id=second,bus=xhci.0,port=1,usb_version=1')
-        hardware['wait_frame'](vm, 'reattached', lambda _: serial.read_text().count(USB_RECORDS[1]) == 2)
-        monitor(vm, 'sendkey a 35')
-        hardware['text'](vm, 'usb', 206, 269, 'ABcdEA', 'e9edf2', '263b4c', rows=14)
-        print('PASS: interleaved USB and PS/2 keyboard input, prefix isolation and replug')
-
-    messages = boot(case, fixture, ps2=True, exercise=exercise)
-    expect(messages, 'K64-INPUT-OK', 'K64-XHCI-OK', records=USB_RECORDS)
-
-
 def check_diagnostic_display(art, bin_dir):
-    prefix = 'USB-DIAG 1B36:000D S=08 PP=08/08 C=04 OC=00 HID=03 PS2=03 RX='
+    prefix = 'USB-DIAG 1B36:000D S=08 PP=08/08 C=04 OC=00 HID=03 USB=03 RX='
     reset_power = ' P=008/008 F=008 R=00/0.00000'
     font = (REPO / 'kernel/desktop/assets/classic-font.raw').read_bytes()
 
@@ -3134,7 +3019,7 @@ def check_diagnostic_display(art, bin_dir):
     def crop_status(frame):
         return hardware['crop'](frame, 334, 48, (len(prefix) + 1 + len(reset_power)) * 6, 9)
 
-    with hardware['machine'](art, bin_dir, RAMDISK, devices=DEVICES):
+    with hardware['machine'](art, bin_dir, RAMDISK, machine='pc,i8042=off', devices=DEVICES):
         def root_masks(frame, current):
             label = ('ROOT32 F=000000FF P=000000FF/000000FF PP=000000FF '
                      f'C=00000078/{current:08X} OC=00000000 W00000000')
@@ -3167,7 +3052,8 @@ def check_dual_diagnostics(art, bin_dir):
     serial = art / 'serial.log'
     devices = (DEVICES[0], 'qemu-xhci,id=secondary,p2=4,p3=4', DEVICES[1],
                DEVICES[2].replace('bus=xhci.', 'bus=secondary.'))
-    with hardware['machine'](art, bin_dir, RAMDISK, devices=devices, serial=f'file:{serial}'):
+    with hardware['machine'](art, bin_dir, RAMDISK, machine='pc,i8042=off',
+                             devices=devices, serial=f'file:{serial}'):
         hardware['wait_frame'](art, 'ready', lambda _: serial.exists() and
                                'K64-FOUNDATION-OK' in serial.read_text())
         hosts = re.findall(r'K64-USB-HOST bdf=([0-9A-F]{4})', serial.read_text())
@@ -3176,8 +3062,11 @@ def check_dual_diagnostics(art, bin_dir):
 
         def visible(frame, connected):
             common = '1B36:000D S=08 PP=08/08 C='
-            return (diag_row(frame, 48, f'USB {hosts[0]} {common}01 OC=00 HID=01')
-                    and diag_row(frame, 90, f'USB {hosts[1]} {common}{connected:02X} OC=00 HID={2*connected:02X}'))
+            # Each host has its own HID mask but both report the union.
+            combined = f' USB={1 | (2*connected):02X}'
+            return (diag_row(frame, 48, f'USB {hosts[0]} {common}01 OC=00 HID=01' + combined)
+                    and diag_row(frame, 90, f'USB {hosts[1]} {common}{connected:02X} '
+                                 f'OC=00 HID={2*connected:02X}' + combined))
 
         hardware['wait_frame'](art, 'both', lambda f: visible(f, 1)
                                and diag_row(f,132,'HID1 K=00000010 M=00000000 RX=00000000 OC=00000000 EDGE=00000000')
@@ -3200,7 +3089,9 @@ def check_dual_diagnostics(art, bin_dir):
         hardware['wait_frame'](art, 'secondary-hub', hubs)
         hardware['monitor'](art, 'device_del secondmouse')
         hardware['wait_frame'](art, 'secondary-empty', lambda f:
-                               diag_row(f,174,'HUB2 PP=00000000000001FE C=0000000000000000'))
+                               diag_row(f,174,'HUB2 PP=00000000000001FE C=0000000000000000')
+                               and diag_row(f,48,f'USB {hosts[0]} 1B36:000D S=08 PP=08/08 C=01 '
+                                            'OC=00 HID=01 USB=01'))
     print('PASS: dual diagnostics distinguish PCI addresses, local HID and hotplugged downstream ports')
 
 
@@ -3209,8 +3100,8 @@ def check_dual_hosts(case, bin_dir):
     # moves the mouse to the keyboard controller, then behind a live hub.
     devices = (DEVICES[0], 'qemu-xhci,id=secondary,p2=4,p3=4', DEVICES[1],
                *(device.replace('bus=xhci.', 'bus=secondary.') for device in DEVICES[2:4]))
-    messages = boot(case, bin_dir, ps2=False, devices=devices, exercise=exercise_hid)
-    expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK', records=USB_RECORDS[1:])
+    messages = boot(case, bin_dir, devices=devices, exercise=exercise_hid)
+    expect(messages, 'K64-XHCI-OK', records=USB_RECORDS[1:])
     hosts = [line for line in messages if line.startswith('K64-USB-HOST ')]
     if len(hosts) != 2 or len({line.split()[1] for line in hosts if 'stage=08' in line}) != 2:
         raise ValueError(f'expected two ready xHCI controllers, got {hosts}')
@@ -3226,19 +3117,23 @@ else
 end if'''),
     ])
     devices = ('qemu-xhci,id=broken,p2=4,p3=4', *DEVICES[:4])
-    messages = boot(failure, fixture, ps2=False, devices=devices, exercise=exercise_hid)
-    expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK', records=USB_RECORDS[1:])
+    messages = boot(failure, fixture, devices=devices, exercise=exercise_hid)
+    expect(messages, 'K64-XHCI-OK', records=USB_RECORDS[1:])
     stages = [line.split('stage=')[1][:2] for line in messages if line.startswith('K64-USB-HOST ')]
     if stages != ['06', '08']:
         raise ValueError(f'expected failed and ready xHCI hosts, got {stages}')
     print('PASS: second controller works after first host command failure')
 
 
+def check_input(art, bin_dir):
+    messages = boot(art / 'xhci', bin_dir, exercise=exercise_hid)
+    expect(messages, 'K64-XHCI-OK', records=USB_RECORDS)
+    print('PASS: xHCI command round-trips and USB 2/3 device descriptor enumeration')
+
+
 def check(art, bin_dir):
     check_dual_hosts(art / 'dual-hosts', bin_dir)
-    messages = boot(art / 'xhci', bin_dir, ps2=False, exercise=exercise_hid)
-    expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK', records=USB_RECORDS)
-    print('PASS: xHCI command round-trips and USB 2/3 device descriptor enumeration')
+    check_input(art, bin_dir)
     check_legacy_handoff(art / 'legacy-handoff', bin_dir)
     check_root_power(art / 'root-power', bin_dir)
     check_root_busy(art / 'root-busy', bin_dir)
@@ -3261,9 +3156,9 @@ def check(art, bin_dir):
     check_receiver(art / 'receiver', bin_dir)
     check_hid_recovery(art / 'hid-recovery', bin_dir)
 
-    messages = boot(art / 'tablet', bin_dir, ps2=False, exercise=exercise_tablet,
+    messages = boot(art / 'tablet', bin_dir, exercise=exercise_tablet,
                     tablet_only=True)
-    expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK',
+    expect(messages, 'K64-XHCI-OK',
            records=[entry for entry in USB_RECORDS if 'port=06' not in entry])
 
     check_consumer(art / 'consumer', bin_dir)
@@ -3274,14 +3169,12 @@ def check(art, bin_dir):
 
     numbered = art / 'numbered-tablet'
     fixture = numbered_tablet_fixture(numbered, bin_dir)
-    messages = boot(numbered, fixture, ps2=False, tablet_only=True,
+    messages = boot(numbered, fixture, tablet_only=True,
                     exercise=lambda case, log: exercise_tablet(case, log, numbered=True))
-    expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK',
+    expect(messages, 'K64-XHCI-OK',
            records=[entry for entry in USB_RECORDS if 'port=06' not in entry])
 
     check_digitizers(art, bin_dir)
-
-    check_keyboard_coexistence(art / 'ps2', bin_dir)
 
     failure = art / 'err'
     fixture = hardware['fixture_kernel'](failure, bin_dir, [
@@ -3290,8 +3183,8 @@ def check(art, bin_dir):
         ('drivers/usb/xhci.asm', 'XHCI_TRB_NOP shl 10',
          'XHCI_TRB_DISABLE shl 10'),
     ])
-    messages = boot(failure, fixture, ps2=False)
-    expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-UNAVAILABLE')
+    messages = boot(failure, fixture)
+    expect(messages, 'K64-XHCI-UNAVAILABLE')
     if not any(line.startswith('K64-USB-HOST ') and 'stage=06' in line for line in messages):
         raise ValueError('the xHCI failure did not identify the command-ring stage')
     if 'K64-IRQ-OK' not in messages:
@@ -3303,9 +3196,9 @@ def check_digitizers(art, bin_dir):
     for tool, touch in (('pen', False), ('touchscreen', True)):
         case = art / tool
         fixture = digitizer_fixture(case, bin_dir, touch=touch)
-        messages = boot(case, fixture, ps2=False, tablet_only=True,
+        messages = boot(case, fixture, tablet_only=True,
                         exercise=lambda path, log: exercise_tablet(path, log, digitizer=tool))
-        expect(messages, 'K64-INPUT-DEGRADED', 'K64-XHCI-OK',
+        expect(messages, 'K64-XHCI-OK',
                records=[entry for entry in USB_RECORDS if 'port=06' not in entry])
 
 
@@ -3314,7 +3207,9 @@ if __name__ == '__main__':
     parser.add_argument('art_dir', type=Path)
     parser.add_argument('--bin-dir', required=True, type=Path)
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument('--coexistence-only', action='store_true')
+    modes.add_argument('--input-only', action='store_true',
+                       help='exercise USB 2/3 enumeration, keyboard, pointer, hotplug and hub on the supplied kernel')
+    modes.add_argument('--handoff-only', action='store_true')
     modes.add_argument('--hid-recovery-only', action='store_true')
     modes.add_argument('--receiver-only', action='store_true')
     modes.add_argument('--keyboard-media-only', action='store_true')
@@ -3344,11 +3239,11 @@ if __name__ == '__main__':
     modes.add_argument('--multi-tt-only', action='store_true')
     modes.add_argument('--diagnostic-only', action='store_true')
     modes.add_argument('--digitizer-only', action='store_true')
-    modes.add_argument('--no-ps2-build', action='store_true',
-                       help='test a K64_NO_PS2=1 build with an emulated i8042 present')
     options = parser.parse_args()
     test = check
-    if options.dual_diagnostic_only:
+    if options.input_only:
+        test = check_input
+    elif options.dual_diagnostic_only:
         test = check_dual_diagnostics
     elif options.dual_hosts_only:
         test = check_dual_hosts
@@ -3370,8 +3265,8 @@ if __name__ == '__main__':
         test = check_root_resume
     elif options.root_power_only:
         test = check_root_power
-    elif options.coexistence_only:
-        test = check_keyboard_coexistence
+    elif options.handoff_only:
+        test = check_legacy_handoff
     elif options.hid_recovery_only:
         test = check_hid_recovery
     elif options.receiver_only:
@@ -3408,6 +3303,4 @@ if __name__ == '__main__':
         test = check_diagnostic_display
     elif options.digitizer_only:
         test = check_digitizers
-    elif options.no_ps2_build:
-        test = check_no_ps2
     test(options.art_dir.resolve(), options.bin_dir.resolve())

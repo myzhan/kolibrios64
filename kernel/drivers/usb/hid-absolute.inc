@@ -58,7 +58,7 @@ xhci_pointer_absolute:
 .absolute:
         mov     ecx,edi
         mov     edx,ebp
-        call    input_mouse_irq.absolute
+        call    input_pointer.absolute
         jmp     .done
         ; The mapped axis is already in desktop pixels. Convert only that
         ; target to a delta and scale only its relative companion. The
@@ -79,7 +79,7 @@ xhci_pointer_absolute:
         sub     rdx,[input_mouse_x]
 .mixed:
         mov     [input_usb_pointer_buttons],r10d
-        call    input_mouse_irq.unscaled
+        call    input_pointer.unscaled
 .done:
         input_leave
         ret

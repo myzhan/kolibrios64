@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Negotiate Explorer mode in QEMU and exercise both wheels and side buttons."""
+"""Exercise USB HID report IDs, both scroll axes and side buttons through unplug."""
 
 import argparse
 import os
@@ -89,32 +89,20 @@ test_usb_mouse_descriptor_end:
     ])
 
 
-def check(art, bin_dir, legacy, usb=False):
+def check(art, bin_dir):
     fork = Path(os.environ.get('FASM2_DIR', str(ROOT.parent / 'fasm2'))).resolve()
     assembler = os.environ.get('FASMG', str(fork / 'build/fasm2-bootstrap/fasmg-macos-x64'))
     probe = art / 'xmouse.bin'
-    subprocess.run([assembler, "-iInclude 'fasm2.inc'", str(HERE / 'ps2-explorer-probe.asm'), str(probe)],
+    subprocess.run([assembler, "-iInclude 'fasm2.inc'", str(HERE / 'usb-pointer-probe.asm'), str(probe)],
                    env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     manifest = builder['load_manifest'](ROOT / 'user/desktop-manifest.json')
     manifest['/PROGRAMS/XMOUSE.BIN'] = probe
-    if legacy:
-        settings = art / 'system.ini'
-        default = Path(manifest['/SETTINGS/SYSTEM.INI']).read_bytes()
-        # Other sections follow [mouse], including [touchpad].
-        section = b'[mouse]'
-        assert section in default
-        settings.write_bytes(default.replace(section, section + b'\nps2_legacy_wheels=1', 1))
-        manifest['/SETTINGS/SYSTEM.INI'] = settings
     disk = art / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
-    devices = ()
-    machine = 'pc'
-    if usb:
-        bin_dir = usb_report_fixture(art / 'fixture', bin_dir)
-        machine = 'pc,i8042=off'
-        devices = ('qemu-xhci,id=xhci,p2=4,p3=4', 'usb-kbd,bus=xhci.0,port=1',
-                   'usb-mouse,id=reportmouse,bus=xhci.0,port=2')
+    bin_dir = usb_report_fixture(art / 'fixture', bin_dir)
+    devices = ('qemu-xhci,id=xhci,p2=4,p3=4', 'usb-kbd,bus=xhci.0,port=1',
+               'usb-mouse,id=reportmouse,bus=xhci.0,port=2')
     guest = art / 'guest'
     serial = guest / 'serial.log'
     glyphs = [HW['glyph_line'](f'Exit status: {code}', b'\xe9\xed\xf2', b'\x10\x17\x1f')
@@ -126,7 +114,7 @@ def check(art, bin_dir, legacy, usb=False):
             if line in glyphs:
                 code = glyphs.index(line)
                 if code:
-                    raise ValueError(f'Explorer probe failed at stage {code}')
+                    raise ValueError(f'USB pointer probe failed at stage {code}')
                 return True
         return False
 
@@ -137,22 +125,21 @@ def check(art, bin_dir, legacy, usb=False):
         HW['wait_frame'](guest, label, match)
 
     with HW['machine'](guest, bin_dir, disk, serial=f'file:{serial}', qmp=True, cpus=2,
-                       memory=256, machine=machine, devices=devices):
+                       memory=256, machine='pc,i8042=off', devices=devices):
         HW['wait_frame'](guest, 'boot', lambda _: serial.is_file() and
                          'K64-FOUNDATION-OK' in serial.read_text())
+        messages = serial.read_text().splitlines()
+        if 'K64-INPUT-OK' not in messages or 'K64-USB-HID-OK' not in messages:
+            raise ValueError(f'USB HID initialization failed in {serial}')
         ui = DESKTOP(guest)
         ui.click(854, 160)
         ui.click(854, 160)
         special = {' ': 'spc', '/': 'slash', '.': 'dot'}
         command = 'run /programs/xmouse.bin'
-        if legacy:
-            command += ' legacy'
-        if usb:
-            command += ' usb'
         for char in command:
             ui.key(special.get(char, char))
         ui.key('ret')
-        mark('explorer-ready', '9647cf')
+        mark('usb-pointer-ready', '9647cf')
         ui.move(750, 390)
         with socket.socket(socket.AF_UNIX) as sock:
             sock.settimeout(10)
@@ -170,39 +157,24 @@ def check(art, bin_dir, legacy, usb=False):
                     buttons(*([(button, True), (button, False)]*steps))
 
                 buttons(('side', True))
-                if usb:
-                    wheel('wheel-down')
-                elif legacy:
-                    wheel('wheel-down', 2)
-                else:
-                    wheel('wheel-right')
+                wheel('wheel-down')
                 mark('wheel-right', '5c90dc')
                 buttons(('extra', True))
-                wheel('wheel-down', 1 if legacy else 2)
+                wheel('wheel-down', 2)
                 mark('wheel-down', 'e25833')
                 buttons(('side', False), ('extra', False))
-                if usb:
-                    wheel('wheel-up')
-                elif legacy:
-                    wheel('wheel-up', 2)
-                else:
-                    wheel('wheel-left')
-                if usb:
-                    mark('usb-left', '7ad162')
-                    buttons(('extra', True))
-                    mark('usb-held-before-unplug', 'df9962')
-                    QMP(stream, 'device_del', id='reportmouse')
-                HW['wait_frame'](guest, 'explorer-exit', exit_status)
-    protocol = 'USB HID report' if usb else 'legacy dual-wheel' if legacy else 'Explorer'
-    print(f'PASS: {protocol} side buttons, wheel directions, axes and client coordinates')
+                wheel('wheel-up')
+                mark('usb-left', '7ad162')
+                buttons(('extra', True))
+                mark('usb-held-before-unplug', 'df9962')
+                QMP(stream, 'device_del', id='reportmouse')
+                HW['wait_frame'](guest, 'usb-pointer-exit', exit_status)
+    print('PASS: USB HID side buttons, scroll axes, client coordinates and unplug release')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
-    modes = parser.add_mutually_exclusive_group()
-    modes.add_argument('--legacy', action='store_true')
-    modes.add_argument('--usb-reports', action='store_true')
     options = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix='k64-ps2x.', dir='/tmp') as work:
-        check(Path(work), options.bin_dir.resolve(), options.legacy, options.usb_reports)
+    with tempfile.TemporaryDirectory(prefix='k64-usb-pointer.', dir='/tmp') as work:
+        check(Path(work), options.bin_dir.resolve())

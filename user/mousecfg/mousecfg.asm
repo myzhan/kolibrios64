@@ -1,6 +1,6 @@
 ; Generate with python3 tools/cmm64.py user/mousecfg/mousecfg.cmm --emit asm -o user/mousecfg/core.inc
 WINDOW_CLIENT_WIDTH=450
-WINDOW_CLIENT_HEIGHT=365
+WINDOW_CLIENT_HEIGHT=338
 DEMO_X=430
 DEMO_Y=150
 include '../common/rgb-demo.inc'

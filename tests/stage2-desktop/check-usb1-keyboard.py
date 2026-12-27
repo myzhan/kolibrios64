@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise USB 1.x HID and storage on UHCI or OHCI without PS/2."""
+"""Exercise standalone USB 1.x HID and storage on UHCI or OHCI."""
 import argparse
 from pathlib import Path
 import runpy
@@ -188,6 +188,7 @@ def check(art, bin_dir, ohci, reports):
                        serial=f'file:{serial}', devices=devices, drives=drives):
         HW['wait_frame'](art, 'desktop', lambda _: serial.is_file() and
                          b'K64-FOUNDATION-OK' in serial.read_bytes())
+        USB['require_usb_input'](serial)
 
         def change(action):
             reply = HW['monitor'](art, action)
@@ -242,6 +243,7 @@ def tablet(art, bin_dir, ohci, reports):
                        serial=f'file:{serial}', devices=devices, qmp=True, vga='none'):
         HW['wait_frame'](art, 'desktop', lambda _: serial.is_file() and
                          b'K64-FOUNDATION-OK' in serial.read_bytes())
+        USB['require_usb_input'](serial)
 
         def attach(command):
             # Keep guest hotplug, but quiesce UHCI/OHCI while QEMU changes

@@ -19,7 +19,7 @@ serial_mouse_config:
         mov     byte [serial_mouse_buttons],0
         xor     edx,edx
         xor     ecx,ecx
-        call    input_mouse_irq.unscaled
+        call    input_pointer.unscaled
         jmp     .status
 .enable:
         cmp     byte [serial_mouse_state],1
@@ -267,7 +267,7 @@ serial_mouse_byte:
         and     byte [serial_mouse_buttons],4
         or      [serial_mouse_buttons],al
         mov     byte [serial_mouse_offset],3
-        jmp     input_mouse_irq.relative
+        jmp     input_pointer.relative
 .logitech:
         mov     byte [serial_mouse_offset],0
         and     byte [serial_mouse_buttons],3
@@ -276,6 +276,6 @@ serial_mouse_byte:
         or      [serial_mouse_buttons],al
         xor     edx,edx
         xor     ecx,ecx
-        jmp     input_mouse_irq.unscaled
+        jmp     input_pointer.unscaled
 
 serial_mouse_ports dw 0x2f8,0x3e8,0x2e8

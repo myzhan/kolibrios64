@@ -16,8 +16,6 @@
 ;;                EOI of the ticks that arrive while it is set; it defaults
 ;;                to zero and only the self test ever touches it.
 ;;   vector 0xFF  increment the spurious count, never an EOI.
-;;   vector 0x21  call input_keyboard_irq with RCX = frame, then EOI.
-;;   vector 0x2C  call input_mouse_irq with RCX = frame, then EOI.
 ;;   anything else  cpu_panic inside the handler: the CPU dispatcher
 ;;                iretqs as soon as this function returns, so an unknown
 ;;                vector must never reach that return.
@@ -38,10 +36,6 @@ irq_dispatch:
         je      .timer
         cmp     rax, IRQ_VEC_SPURIOUS
         je      .spurious
-        cmp     rax, IRQ_VEC_KEYBOARD
-        je      .keyboard
-        cmp     rax, IRQ_VEC_MOUSE
-        je      .mouse
 if defined K64_RUNTIME
         lea     edx,[rax-PCI_MSIX_FIRST]
         cmp     edx,PCI_MSIX_COUNT
@@ -63,7 +57,7 @@ if defined K64_RUNTIME
         cmp     rax, APP_SMP_STOP
         je      .app_tick
         cmp     rax, APP_SMP_NOTIFY
-        je      .input_eoi
+        je      .device_eoi
 end if
         ; unknown vector: panic here, returning would iretq into the wild
         mov     rcx, msg_irq_unknown
@@ -138,34 +132,22 @@ end if
 .done:
         leave
         ret
-; IRQ-v2 input branches live after the ret so the frozen timer and
-; spurious byte sequences stay untouched. Both handlers are leaves of
-; the input module (IF = 0, no heap, no serial, no EOI of their own);
-; this layer sends the single LAPIC EOI after the handler returns.
-.keyboard:
-        mov     rcx, [rbp-8]
-        call    input_keyboard_irq
-        jmp     .input_eoi
-.mouse:
-        mov     rcx, [rbp-8]
-        call    input_mouse_irq
 if defined K64_RUNTIME
-        jmp     .input_eoi
 .pci_msix:
         call    pci_msix_irq
-        jmp     .input_eoi
+        jmp     .device_eoi
 .pci_msi:
         call    pci_msi_irq
-        jmp     .input_eoi
+        jmp     .device_eoi
 .pci_intx:
         call    pci_intx_irq
-        jmp     .input_eoi
+        jmp     .device_eoi
 .serial:
         call    serial_uart_pump
-        jmp     .input_eoi
+        jmp     .device_eoi
 .smp:
         call    smp_ipi_ack
-        jmp     .input_eoi
+        jmp     .device_eoi
 .tlb:
         call    smp_tlb_ipi
         jmp     .done
@@ -185,11 +167,7 @@ end if
         mov     qword [rcx+CPU_FRAME_VECTOR], APP_SMP_TIMER
         call    app_smp_capture
         jmp     .done
-end if
-.input_eoi:
-if defined K64_RUNTIME
+.device_eoi:
         lapic_write rsi, IRQ_LAPIC_EOI, 0
-else
-        mov     dword [rsi + IRQ_LAPIC_EOI], 0
-end if
         jmp     .done
+end if

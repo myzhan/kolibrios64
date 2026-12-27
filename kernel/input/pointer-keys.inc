@@ -1,4 +1,4 @@
-; Fallback for a working keyboard and no PS/2 mouse.
+; Fallback for a working keyboard and no pointing device.
 ; R10D = raw key, CF set when the key belongs to the pointer.
 input_pointer_key:
         mov     eax, r10d

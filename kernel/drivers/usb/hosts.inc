@@ -63,11 +63,11 @@ end if
         or      al,[xhci2.xhci_host_devices]
         cmp     dword [usb1_pointer_count],0
         je      .keys
-        or      al,INPUT_PS2_MOUSE
+        or      al,INPUT_DEVICE_POINTER
 .keys:
         cmp     dword [usb1_typing_count],0
         je      .merged
-        or      al,INPUT_PS2_KBD
+        or      al,INPUT_DEVICE_KEYBOARD
 .merged:
         mov     [input_usb_devices],al
         ret

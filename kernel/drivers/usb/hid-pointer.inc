@@ -158,6 +158,6 @@ xhci_pointer_merge:
 ; USB relative motion and its button state follow the shared pointer path.
 xhci_pointer_relative:
         mov     [input_usb_pointer_buttons],r10d
-        jmp     input_mouse_irq.relative
+        jmp     input_pointer.relative
 
 include 'hid-pointer-core.inc'

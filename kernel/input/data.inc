@@ -26,23 +26,22 @@ input_state:               dq 0         ; input_init succeeded once
 input_test_selftest_mask:  dq 0         ; failed leg bits, 0 on success
 input_test_kbd_count:      dq 0         ; keyboard data bytes, frozen at 2
 input_test_mouse_count:    dq 0         ; complete mouse packets, frozen at 3
-input_test_stage:          dq 0         ; host handshake, ends at 6
-input_test_mouse_last:     dq 0         ; last raw packet b1|b2<<8|b3<<16
+input_test_stage:          dq 0         ; diagnostic progress, ends at 6
+input_test_pointer_request: dq 0        ; smoke monitor mailbox
 input_test_mouse_buttons:  dq 0         ; OR of every button bit seen
 input_ioapic_ver:          dq 0         ; measured VER register, raw
 input_ioapic_max:          dq 0         ; measured RTE entry count
-input_mouse_id:            dq 0         ; measured mouse ID after reset
+                           dq 0
 input_kbd_mods:            dq 0         ; modifier state bits
-input_kbd_e0:              dq 0         ; 0xE0 prefix pending
+                           dq 0
 input_kbd_used:            dq 0         ; next keyboard write sequence
 input_kbd_drops:           dq 0         ; entries dropped on a full buffer
-input_mouse_state:         dq 0         ; packet state machine 0/1/2
-input_mouse_b1:            dq 0         ; packet byte 1 in flight
-input_mouse_b2:            dq 0         ; packet byte 2 in flight
-input_mouse_bad:           dq 0         ; packets dropped on sync/overflow
+                           dq 0
+input_mouse_buttons:       dq 0         ; held buttons from the last report
+                           dq 0,0
 input_mouse_x:             dq 0         ; clamped screen X
 input_mouse_y:             dq 0         ; clamped screen Y
-input_kbd_e1:              dq 0         ; 0xE1 Pause payload bytes left
+                           dq 0
 
 ; the key buffer: INPUT_KBD_CAP entries of ascii qword + raw qword
 input_kbd_buf:             dq INPUT_KBD_CAP * 2 dup 0
@@ -59,24 +58,15 @@ input_session_owner:       dq 0
 input_session_buttons:     db 0
 input_session_held:        db 0
 input_key_sources:         db (INPUT_RAW_E0_FLAG + 128) dup 0
-input_ps2_devices:         db 0
-input_ps2_probed:          db 0
-input_mouse_wheel_id:      db 0
-input_mouse_b3:            db 0
-input_mouse_wheel:         db 0
-input_mouse_hwheel:        db 0
-input_ps2_side_buttons:    db 0
 align 8
-input_pointer_settings:    dq 4,3,64,0,0,0,0
+input_pointer_settings:    dq 4,3,64,0,0,0
 input_numpad_tick:         dq 0
 input_numpad_owner:        dq 0
 input_mad_mouse_owner:      dq 0
-input_pointer_physical:    db 0
 input_numpad_button:       db 0
 include '../drivers/input/serial-mouse-data.inc'
 align 8
 input_activity_sequence:   dq 0         ; decoded input, including pointer movement
-input_mouse_buttons:       dq 0         ; buttons from the last complete packet
 input_usb_pointer_buttons: dd 0
 align 8
 input_mouse_transition:    dd 0         ; changed buttons in latest report
@@ -128,8 +118,8 @@ end if
 if input_test_stage - input_data_start <> INPUT_DATA_OFF_TEST_STAGE
         err 'INPUT data handshake stage label offset'
 end if
-if input_test_mouse_last - input_data_start <> INPUT_DATA_OFF_MOUSE_LAST
-        err 'INPUT data last packet label offset'
+if input_mouse_buttons - input_data_start <> INPUT_DATA_OFF_BUTTONS
+        err "input button offset"
 end if
 if input_test_mouse_buttons - input_data_start <> INPUT_DATA_OFF_MOUSE_BUTTONS
         err 'INPUT data buttons label offset'
@@ -140,14 +130,8 @@ end if
 if input_ioapic_max - input_data_start <> INPUT_DATA_OFF_IOAPIC_MAX
         err 'INPUT data IOAPIC entry count label offset'
 end if
-if input_mouse_id - input_data_start <> INPUT_DATA_OFF_MOUSE_ID
-        err 'INPUT data mouse id label offset'
-end if
 if input_kbd_mods - input_data_start <> INPUT_DATA_OFF_KBD_MODS
         err 'INPUT data modifier state label offset'
-end if
-if input_kbd_e0 - input_data_start <> INPUT_DATA_OFF_KBD_E0
-        err 'INPUT data E0 prefix label offset'
 end if
 if input_kbd_used - input_data_start <> INPUT_DATA_OFF_KBD_USED
         err 'INPUT data buffer fill label offset'
@@ -155,26 +139,11 @@ end if
 if input_kbd_drops - input_data_start <> INPUT_DATA_OFF_KBD_DROPS
         err 'INPUT data buffer drop label offset'
 end if
-if input_mouse_state - input_data_start <> INPUT_DATA_OFF_MOUSE_STATE
-        err 'INPUT data packet state label offset'
-end if
-if input_mouse_b1 - input_data_start <> INPUT_DATA_OFF_MOUSE_B1
-        err 'INPUT data packet byte 1 label offset'
-end if
-if input_mouse_b2 - input_data_start <> INPUT_DATA_OFF_MOUSE_B2
-        err 'INPUT data packet byte 2 label offset'
-end if
-if input_mouse_bad - input_data_start <> INPUT_DATA_OFF_MOUSE_BAD
-        err 'INPUT data bad packet label offset'
-end if
 if input_mouse_x - input_data_start <> INPUT_DATA_OFF_MOUSE_X
         err 'INPUT data X coordinate label offset'
 end if
 if input_mouse_y - input_data_start <> INPUT_DATA_OFF_MOUSE_Y
         err 'INPUT data Y coordinate label offset'
-end if
-if input_kbd_e1 - input_data_start <> INPUT_DATA_OFF_KBD_E1
-        err 'INPUT data E1 prefix label offset'
 end if
 if input_kbd_buf - input_data_start <> INPUT_DATA_OFF_KBD_BUF
         err 'INPUT data key buffer label offset'

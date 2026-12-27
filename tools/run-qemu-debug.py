@@ -32,12 +32,9 @@ Modes:
                  The kernel never prints those counters on the success
                  path, so they are read from guest memory through the
                  gdbstub after the terminal marker (task 60 used the same
-                 channel). While waiting, the smoke loop drives the IRQ-v2
-                 input self test handshake and then the DESKTOP-v1 shell
-                 handshake: it polls input_test_stage / desktop_test_stage
-                 through the gdbstub and injects sendkey / mouse_move /
-                 mouse_button through the monitor socket, once per stage,
-                 all bounded. THREE screendumps are captured:
+                 channel). The smoke kernel generates its input self-test
+                 events. The host captures three screendumps and releases
+                 each intermediate frame through the gdbstub:
                  screen-gui.ppm inside the bounded GUI frame handshake
                  window (the foundation publishes READY in
                  desktop_gui_frame_stage after K64-GUI-OK and spins a
@@ -50,13 +47,8 @@ Modes:
                  screen.ppm after the terminal marker (cursor moved to
                  (557,411), the old position restored to the background).
                  All three are judged in pure Python against the frozen
-                 pattern/desktop frame probe specs. The -d int log is
-                 judged too: the
-                 v=0x21/v=0x2c delivery counts must equal the values
-                 deterministically derived from the WHOLE injection chain
-                 (one delivery per 8042 byte). Any parse/read failure,
-                 or a timeout without a terminal marker, is a FAIL with
-                 the reason printed.
+                 pattern/desktop frame probe specs. Any parse/read failure
+                 or timeout without a terminal marker fails the smoke run.
                  FS-v1 M1 appends the eleventh marker K64-BLK-OK between
                  DESKTOP and FOUNDATION; the ten frozen markers keep
                  their order and verdict values untouched. A
@@ -95,10 +87,9 @@ Modes:
                  K64-GUI-SKIP and one K64-DESKTOP-SKIP between INPUT and
                  FOUNDATION, no K64-GUI-OK / K64-DESKTOP-OK, no pixel
                  assertions; the input counters stay at their input-exit
-                 values (2/3) and the desktop counters at zero, the
-                 vector counts at the input-only derivation (2/9);
-                 video_fb_state is read through the gdbstub as geometry
-                 evidence. Used with a loader built with GOP_MAX_MODES=0.
+                 values (2/3) and the desktop counters at zero.
+                 The gdbstub supplies video_fb_state as geometry evidence.
+                 Used with a loader built with GOP_MAX_MODES=0.
 
 Build outputs go under build/, and emulator artifacts go in the artifact directory. QEMU runs in its own
 session and is killed on exit/interrupt, so no stray process survives.
@@ -109,7 +100,7 @@ default CPU is "qemu64,+popcnt" in BOTH debug and smoke mode; --cpu overrides
 it for experiments (e.g. a host-passthrough model or extra feature flags).
 
 Usage:
-  run-qemu-debug.py [--no-freeze] [--gui-skip] [--mem MIB] [--port N]
+  run-qemu-debug.py [--no-freeze] [--gui-skip] [--no-input] [--mem MIB] [--port N]
                     [--timeout SEC] [--art-dir DIR] [--qemu PATH]
                     [--cpu MODEL]
 
@@ -516,57 +507,23 @@ EXPECTED_FIVE_FINAL = {"desktop_test_clicks": 5,
                        "desktop_test_entry_clicks": 2,
                        "desktop_test_app_runs": 3,
                        "desktop_test_app_exits": 3}
-# -d int vector delivery expectations, DETERMINISTICALLY derived from
-# the whole injection chain (one delivery per 8042 byte, the task-94
-# measured structure): ok mode v=0x21 = 2 (sendkey a) + 4 (h and i
-# make+break) = 6, v=0x2c = 9 (input move/press/release, 3 bytes per
-# packet) + 9 (desktop move/press/release) = 18. sendkey b is fully
-# drained under the mask, it never delivers. skip mode: input only.
-EXPECTED_VECTORS = {"ok": {"21": 6, "2c": 18},
-                    "skip": {"21": 2, "2c": 9},
-                    # --menu: 18 + 21 packets * 3 bytes = 81, kbd unchanged
-                    "menu": {"21": 6, "2c": 81},
-                    # --five: 18 + 16 packets * 3 bytes = 66, kbd unchanged
-                    "five": {"21": 6, "2c": 66}}
 PASSED_RE = re.compile(r"K64-CPU-SELFTEST passed = (0x[0-9A-Fa-f]+)")
 
-# the IRQ-v2 host injection script, one monitor command per handshake
-# stage (input/api.inc INPUT_STAGE_*). Stage 4 is special: the press is
-# sent first, the release only after the guest consumed the press packet
-# (mouse_count >= 2), so QEMU can never coalesce press+release into one
-# packet. Stage 5 (timer) and 6 (done) need no host action.
-INPUT_STAGE_INJECT = {1: "sendkey b", 2: "sendkey a", 3: "mouse_move 5 3"}
+# The smoke kernel holds the echo frame until the host captures it.
+DESKTOP_ECHO_READY = 3
+DESKTOP_ECHO_RELEASE = 4
 
-# the DESKTOP-v1 host injection script, one monitor command per
-# handshake stage (desktop/api.inc DESKTOP_STAGE_*), polled only after
-# K64-GUI-OK. Stage 3 is special: the echo frame screendump is captured
-# FIRST (cursor still at the initial position), then the move is sent.
-# Stage 4 splits press/release: the release only after the guest
-# consumed the press packet (mouse_count >= 5 = input exit 3 + move 1
-# + press 1), so QEMU can never coalesce press+release. Stage 5 (done)
-# needs no host action.
-DESKTOP_STAGE_INJECT = {1: "sendkey h", 2: "sendkey i", 3: "mouse_move 40 24"}
-
-# DESKTOP-v2 T3 (--menu): the host-side menu drive, run ONLY after the
-# terminal marker against the resident desktop_run loop. Zero new guest
-# handshake stages: every step is gated on input_test_mouse_count (one
-# PS/2 packet per monitor command) and, for the presses, on the desktop
-# private labels the click pump publishes. Path (screen coordinates,
-# QEMU mouse_move deltas are down-positive, the input module sign
-# extends the PS/2 deltas): (557,411) -> 5 moves -> (32,16) start button
-# press = menu open frame -> release -> 1 move -> (100,49) CHIP-8 entry
-# press = launch flag + menu close frame -> release -> 1 move -> (32,16)
-# press = reopen -> release -> 6 moves -> (700,600) blank press = menu
-# close frame -> release. Every move delta stays <= 127 in absolute
-# value: the QEMU PS/2 device splits larger deltas into MULTIPLE packets
-# (measured: 125 -> 1 packet, 200 -> 2), which would drift the derived
-# delivery counts. 21 packets: mouse 6 -> 27, v=0x2c 18 -> 81.
+# Each resident script starts at the end of the desktop self-test.
+# Submit one complete pointer event at a time. The guest consumes the
+# request, updates the shared event counters and clears the mailbox.
+POINTER_START = (EXPECTED_COUNTERS["desktop_test_cursor_x"]
+                 | EXPECTED_COUNTERS["desktop_test_cursor_y"] << 16)
 MENU_LEG_TIMEOUT = 60.0
 # task 125 T5 (--five): two resident click rounds, each waits for a full
 # hosted run (IBM_READY -> EXIT_REQ -> DONE) on top of the packet gates
 FIVE_LEG_TIMEOUT = 120.0
 MENU_INJECT_SCRIPT = (
-    # (monitor command, mouse_count gate, guest label gates, capture)
+    # (pointer action, mouse_count gate, guest label gates, capture)
     ("mouse_move -125 -100", 7, (), None),
     ("mouse_move -125 -100", 8, (), None),
     ("mouse_move -125 -100", 9, (), None),
@@ -605,12 +562,11 @@ MENU_INJECT_SCRIPT = (
 GUI_FRAME_READY = 1
 GUI_FRAME_RELEASE = 2
 
-# forensic evidence for a failed input handshake: the raw mouse packet
-# state, read through the gdbstub while the panicked kernel still lives
-INPUT_FORENSIC_SYMBOLS = (("input_test_mouse_last", 8),
+# The smoke mailbox and the pointer state at a failing input checkpoint.
+INPUT_FORENSIC_SYMBOLS = (("input_test_pointer_request", 8),
                           ("input_mouse_x", 8), ("input_mouse_y", 8),
-                          ("input_mouse_bad", 8), ("input_mouse_state", 8),
-                          ("input_mouse_b1", 8), ("input_mouse_b2", 8))
+                          ("input_mouse_buttons", 8),
+                          ("desktop_test_clicks", 8), ("desktop_prev_buttons", 8))
 
 # FS-v1 M1: the eleventh OK marker and its evidence symbols. Kept OUT of
 # MARKERS / COUNTER_SYMBOLS / EXPECTED_COUNTERS on purpose: the frozen
@@ -775,8 +731,7 @@ PPM_FIVE_EXIT_PROBES = (
 
 # task 141 W1: the interactive tetris leg (--app-interactive). Keys are
 # injected by writing the public input key buffer directly through the
-# gdbstub, bypassing the 8042 IRQ handler so the 13 frozen marker
-# counters and the -d int delivery counts never drift. Round boundaries
+# gdbstub to keep the marker counters unchanged. Round boundaries
 # are caught with a hardware breakpoint at the user main_loop VA published
 # by tests/stage2-app/check.py (build/user-chip8/interactive-probes.json).
 APP_INT_KEY_COUNT = 4          # Enter make + Down make/break + ESC make
@@ -788,7 +743,7 @@ APP_SC_DOWN_MAKE = 0x150
 APP_SC_DOWN_BREAK = 0x1D0
 APP_ASCII_ENTER = 0x0D
 APP_ASCII_ESC = 27
-# Both Down events carry ASCII zero, like the 8042 E0 path.
+# Both Down events carry ASCII zero.
 APP_INT_SYMBOLS = (("input_kbd_buf", 8), ("input_kbd_used", 8))
 INPUT_KBD_CAP = 120
 
@@ -1683,8 +1638,36 @@ def collect_app_evidence(args, art, counter_addrs):
     return ev
 
 
+def pipe_monitor_command(art, cmd, timeout):
+    """Use QEMU's HMP pipe backend on hosts without Unix socket binding."""
+    path = os.path.join(art, "monitor")
+    deadline = time.monotonic() + timeout
+    with open(path + ".out", "rb+", buffering=0) as replies:
+        def prompt():
+            data = bytearray()
+            while b"(qemu)" not in data:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not select.select([replies], [], [], remaining)[0]:
+                    raise OSError("monitor pipe timed out")
+                chunk = replies.read(4096)
+                if not chunk:
+                    raise OSError("monitor pipe closed")
+                data.extend(chunk)
+            return data.decode(errors="replace").strip()
+
+        # A pipe has one greeting per VM. Separate test processes can
+        # take turns driving the same monitor in a shared artifact directory.
+        if not os.path.exists(path + ".ready"):
+            prompt()
+            with open(path + ".ready", "xb"):
+                pass
+        with open(path + ".in", "rb+", buffering=0) as commands:
+            commands.write((cmd + "\n").encode())
+        return prompt()
+
+
 def screendump(art, timeout=15.0, name="screen.ppm"):
-    """Capture the guest screen through the unix-socket QEMU monitor.
+    """Capture the guest screen through the QEMU monitor.
 
     Returns the raw PPM bytes; the named file stays in the artifact
     directory as forensic evidence (screen-echo.ppm for the echo frame,
@@ -1692,42 +1675,22 @@ def screendump(art, timeout=15.0, name="screen.ppm"):
     next (qemu) prompt is printed, so the file is whole when the prompt
     arrives.
     """
-    sock_path = os.path.join(art, "monitor.sock")
     ppm_path = os.path.join(art, name)
     if os.path.exists(ppm_path):
         os.unlink(ppm_path)
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-        s.settimeout(timeout)
-        s.connect(sock_path)
-        buf = b""
-
-        def wait_prompt():
-            nonlocal buf
-            deadline = time.monotonic() + timeout
-            while time.monotonic() < deadline:
-                if b"(qemu)" in buf:
-                    return
-                chunk = s.recv(4096)
-                if not chunk:
-                    raise OSError("monitor socket closed before prompt")
-                buf += chunk
-            raise OSError("no (qemu) prompt before timeout")
-
-        wait_prompt()  # the monitor greeting ends with the first prompt
-        buf = b""
-        s.sendall(("screendump " + ppm_path + "\n").encode())
-        wait_prompt()
+    monitor_command(art, "screendump " + ppm_path, timeout)
     with open(ppm_path, "rb") as f:
         return f.read()
 
 
 def monitor_command(art, cmd, timeout=10.0):
-    """Send one HMP command through the unix-socket monitor, bounded.
+    """Send one HMP command through the socket or pipe monitor, bounded.
 
-    Same prompt discipline as screendump(): the greeting prompt is
-    consumed first, the command has completed when the next (qemu)
+    Consume the greeting prompt first. The command completes when the next (qemu)
     prompt arrives. Returns the raw reply text as injection evidence.
     """
+    if os.environ.get("K64_QEMU_MONITOR_PIPE") == "1":
+        return pipe_monitor_command(art, cmd, timeout)
     sock_path = os.path.join(art, "monitor.sock")
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
         s.settimeout(timeout)
@@ -2130,8 +2093,6 @@ def judge(serial, debug, counters, early_exit, gui_mode="ok", ppm=None,
                     between INPUT and FOUNDATION, no K64-GUI-OK /
                     K64-DESKTOP-OK, no pixel assertions. Never mixed
                     into the default PASS path.
-    The -d int vector delivery counts (v=0x21/v=0x2c) are asserted in
-    both modes against the deterministic injection-chain derivation.
 
     blk= is the FS-v1 M1 evidence dict from collect_blk_evidence(); the
     appended verdict block runs ONLY when it is not None, so the frozen
@@ -2196,16 +2157,6 @@ def judge(serial, debug, counters, early_exit, gui_mode="ok", ppm=None,
         else:
             got = counters[name]
             req(got == want, f"{name} = {got:#x} (need {want:#x})")
-
-    # -d int vector delivery evidence: one delivery per 8042 byte, the
-    # expectation derives from the whole injection chain, never from a
-    # runtime observation (the IRQ-v2 deferred item, landed by task 96)
-    vec_mode = ("five" if five is not None
-                else "menu" if menu is not None else gui_mode)
-    for vec, want in EXPECTED_VECTORS[vec_mode].items():
-        got = len(re.findall(r"\bv=" + vec + r"\b", debug))
-        req(got == want,
-            f"-d int v={vec} deliveries = {got} (need {want}, derived)")
 
     def judge_ppm(raw, probes, label):
         if raw is None:
@@ -2623,29 +2574,61 @@ def judge(serial, debug, counters, early_exit, gui_mode="ok", ppm=None,
     return ok, lines
 
 
-def qemu_argv(args, art, esp, *, boot_drive=None):
+def usb_machine(machine):
+    """Preserve the board and its options, with the legacy controller absent."""
+    options = [item for item in machine.split(",") if not item.startswith("i8042=")]
+    return ",".join(options + ["i8042=off"])
+
+
+def usb_input_devices(host=None, *, mouse=True, keyboard=True, first_port=None):
+    """QEMU device specifications for a new controller or an existing USB bus."""
+    devices = []
+    if host is None:
+        host = "k64usb"
+        devices.append(f"qemu-xhci,id={host},p2=4,p3=4")
+        first_port = 1
+    # Existing buses may already have storage, a hub or a reserved hotplug
+    # port. Without an explicit reservation, let QEMU pick free ports.
+    def endpoint(model, offset):
+        port = f",port={first_port + offset}" if first_port is not None else ""
+        return f"{model},bus={host}.0{port}"
+
+    if keyboard:
+        devices.append(endpoint("usb-kbd", 0) + ",usb_version=1")
+    if mouse:
+        devices.append(endpoint("usb-mouse", int(keyboard)))
+    return tuple(devices)
+
+
+def qemu_argv(args, art, esp, *, boot_drive=None, input_devices=True, machine=None):
     # the kernel needs long mode, NX and POPCNT; bare "qemu64" has no
     # POPCNT and the MM module would take #UD, hence the +popcnt default
     cpus = getattr(args, "smp", 1)
     cpu = args.cpu
     if cpus > 255 and cpu == "qemu64,+popcnt":
         cpu += ",+x2apic,enforce=on"
-    argv = [args.qemu,
+    board = usb_machine(machine or ("q35" if cpus > 255 else "pc"))
+    if getattr(args, "speaker_audio", None):
+        board += ",pcspk-audiodev=k64speaker"
+    argv = [args.qemu, "-machine", board,
             "-accel", "tcg",
             "-m", str(args.mem),
             "-cpu", cpu,
             "-smp", str(cpus),
             "-bios", os.path.join(REPO, "OVMF.fd"),
             "-drive", boot_drive or esp_drive(esp)]
-    if cpus > 255:
-        argv.extend(["-machine", "q35"])
     if args.disk is not None:
         argv.extend(["-drive", f"if=none,id=blk0,file={args.disk},format=raw",
                      "-device", "virtio-blk-pci-transitional,drive=blk0"])
+    monitor = "unix:" + os.path.join(art, "monitor.sock") + ",server=on,wait=off"
+    if os.environ.get("K64_QEMU_MONITOR_PIPE") == "1":
+        path = os.path.join(art, "monitor")
+        for suffix in (".in", ".out"):
+            os.mkfifo(path + suffix, 0o600)
+        monitor = "pipe:" + path
     argv.extend([
             "-display", args.display or ("cocoa,zoom-to-fit=on" if args.desktop else "none"),
-            "-monitor", ("unix:" + os.path.join(art, "monitor.sock")
-                         + ",server=on,wait=off"),
+            "-monitor", monitor,
             "-serial", "file:" + os.path.join(art, "serial.log"),
             ])
     if not args.desktop or getattr(args, "hold_power", False):
@@ -2663,8 +2646,7 @@ def qemu_argv(args, art, esp, *, boot_drive=None):
         else:
             argv.extend(["-device", "AC97" + audio_option])
     if getattr(args, "speaker_audio", None):
-        argv.extend(["-audiodev", args.speaker_audio + ",id=k64speaker",
-                     "-machine", "pcspk-audiodev=k64speaker"])
+        argv.extend(["-audiodev", args.speaker_audio + ",id=k64speaker"])
     if getattr(args, "network", False):
         argv.extend(["-netdev", "user,id=knet,ipv6=off",
                      "-device", "virtio-net-pci-non-transitional,netdev=knet"])
@@ -2674,7 +2656,12 @@ def qemu_argv(args, art, esp, *, boot_drive=None):
     if rtc_base:
         argv.extend(["-rtc", f"base={rtc_base}"])
     if args.desktop:
-        return argv + ["-vga", "none", "-device", "virtio-vga,xres=2048,yres=1536"]
+        argv.extend(["-vga", "none", "-device", "virtio-vga,xres=2048,yres=1536"])
+    if input_devices:
+        for device in usb_input_devices():
+            argv.extend(["-device", device])
+    if args.desktop:
+        return argv
     argv.extend(["-d", "int,guest_errors,cpu_reset",
                  "-D", os.path.join(art, "qemu-debug.log"),
                  "-gdb", f"tcp:127.0.0.1:{args.port}"])
@@ -2734,6 +2721,46 @@ def read_log(path):
         return ""
 
 
+def pointer_request(previous, command):
+    """Encode an absolute event for input_test_pointer_poll."""
+    x = previous & 0xffff
+    y = previous >> 16 & 0xffff
+    buttons = previous >> 32 & 0xffff
+    action, *values = command.split()
+    if action == "mouse_move":
+        dx, dy = map(int, values)
+        x += dx
+        y += dy
+    elif action == "mouse_button":
+        buttons, = map(int, values)
+    else:
+        raise ValueError(f"unknown pointer action {command!r}")
+    if not (0 <= x < PPM_WIDTH and 0 <= y < PPM_HEIGHT and buttons in (0, 1)):
+        raise ValueError(f"invalid pointer state {(x, y, buttons)}")
+    return (1 << 48) | (buttons << 32) | (y << 16) | x
+
+
+def pointer_sender(port, counter_addrs, ev, leg):
+    pointer = POINTER_START
+    addr = counter_addrs.get("input_test_pointer_request")
+
+    def send(i, cmd):
+        nonlocal pointer
+        if addr is None:
+            ev["errors"].append("input_test_pointer_request address unresolved")
+            return False
+        try:
+            pointer = pointer_request(pointer, cmd)
+            gdb_write_mem(port, addr, pointer, 8)
+        except (OSError, ValueError) as e:
+            ev["errors"].append(f"{leg} step {i}: {cmd!r} failed: {e}")
+            return False
+        ev["log"].append(f"{leg} step {i}: {cmd!r} sent as {pointer:#x}")
+        return True
+
+    return send
+
+
 def menu_leg(args, art, counter_addrs):
     """DESKTOP-v2 T3: drive the frozen MENU_INJECT_SCRIPT against the
     resident desktop loop and capture the three menu frames. Returns
@@ -2766,26 +2793,15 @@ def menu_leg(args, art, counter_addrs):
                 return False
         return True
 
+    send = pointer_sender(args.port, counter_addrs, ev, "menu")
     for i, (cmd, count_gate, gates, capture) in enumerate(MENU_INJECT_SCRIPT):
-        sent = False
-        while time.monotonic() < deadline:
-            try:
-                reply = monitor_command(art, cmd)
-            except OSError as e:
-                reply = f"Error: {e}"
-            low = reply.lower()
-            if not (low.startswith("error") or low.startswith("unknown")):
-                sent = True
-                break
-            time.sleep(0.2)
-        if not sent:
-            ev["errors"].append(f"menu step {i}: {cmd!r} never accepted")
+        if not send(i, cmd):
             return ev
-        ev["log"].append(f"menu step {i}: {cmd!r} sent")
         reached = False
         while time.monotonic() < deadline:
             n = read("input_test_mouse_count")
-            if n is not None and n >= count_gate and gates_ok(gates):
+            if (n is not None and n >= count_gate
+                    and read("input_test_pointer_request") == 0 and gates_ok(gates)):
                 reached = True
                 break
             time.sleep(0.05)
@@ -2847,24 +2863,13 @@ def five_leg(args, art, counter_addrs):
                 return False
         return True
 
-    def send(i, cmd):
-        while time.monotonic() < deadline:
-            try:
-                reply = monitor_command(art, cmd)
-            except OSError as e:
-                reply = f"Error: {e}"
-            low = reply.lower()
-            if not (low.startswith("error") or low.startswith("unknown")):
-                ev["log"].append(f"five step {i}: {cmd!r} sent")
-                return True
-            time.sleep(0.2)
-        ev["errors"].append(f"five step {i}: {cmd!r} never accepted")
-        return False
+    send = pointer_sender(args.port, counter_addrs, ev, "five")
 
     def wait(i, count_gate, gates=()):
         while time.monotonic() < deadline:
             n = read("input_test_mouse_count")
-            if n is not None and n >= count_gate and gates_ok(gates):
+            if (n is not None and n >= count_gate
+                    and read("input_test_pointer_request") == 0 and gates_ok(gates)):
                 ev["log"].append(f"five step {i}: mouse_count={n} "
                                  f"(gate {count_gate})")
                 return True
@@ -2972,22 +2977,9 @@ def smoke(args, art, proc, counter_addrs, counter_errors):
     deadline = time.monotonic() + args.timeout
     early_exit = False
     terminal_seen = False
-    # IRQ-v2 injection handshake: poll input_test_stage through the
-    # gdbstub, send one monitor command per stage, all bounded by the
-    # smoke deadline. Stage 4 splits press/release: the release is only
-    # sent after the guest consumed the press packet (mouse_count >= 2)
-    # so QEMU can never coalesce press+release into a single packet.
-    injected = set()
-    press_sent = False
-    release_sent = False
     inject_log = []
-    # DESKTOP-v1 handshake state: polled only after K64-GUI-OK; the
-    # echo frame screendump is captured at stage 3 BEFORE the move is
-    # injected, so the cursor is still at the initial position
-    d_injected = set()
-    d_press_sent = False
-    d_release_sent = False
     echo_ppm = None
+    echo_released = False
     # GUI frame forensic handshake state, task 102: after K64-GUI-OK
     # the foundation publishes READY in desktop_gui_frame_stage and
     # spins a bounded pause window; capture screen-gui.ppm first, then
@@ -3008,24 +3000,6 @@ def smoke(args, art, proc, counter_addrs, counter_errors):
     int_ppm2 = None
     int_errors = []
 
-    def inject(cmd, label):
-        # a monitor reply starting with Error/unknown means the command
-        # was rejected: log FAILED and return False so the handshake
-        # retries it on a later poll round, never record a fake 'sent'
-        try:
-            reply = monitor_command(art, cmd)
-        except OSError as e:
-            inject_log.append(f"{label}: {cmd!r} FAILED: {e}")
-            return False
-        low = reply.lower()
-        if low.startswith("error") or low.startswith("unknown"):
-            inject_log.append(f"{label}: {cmd!r} FAILED: {reply!r}")
-            return False
-        inject_log.append(f"{label}: {cmd!r} sent")
-        return True
-
-    stage_addr = counter_addrs.get("input_test_stage")
-    mouse_addr = counter_addrs.get("input_test_mouse_count")
     d_stage_addr = counter_addrs.get("desktop_test_stage")
     gui_stage_addr = counter_addrs.get("desktop_gui_frame_stage")
     app_stage_addr = counter_addrs.get("app_stage")
@@ -3039,29 +3013,6 @@ def smoke(args, art, proc, counter_addrs, counter_errors):
         if any(t in serial_now for t in TERMINAL_MARKERS):
             terminal_seen = True
             break
-        # drive the handshake only after the IRQ stage: no gdbstub
-        # interference with OVMF or the earlier kernel stages. Early in
-        # the input stage the data VA may still be unmapped: the gdbstub
-        # answers 'E' and the read raises OSError -> skip this round
-        if stage_addr is not None and "K64-IRQ-OK" in serial_now:
-            try:
-                stage = gdb_read_mem(args.port, stage_addr, 8)
-            except OSError:
-                stage = None
-            if stage in INPUT_STAGE_INJECT and stage not in injected:
-                if inject(INPUT_STAGE_INJECT[stage], f"stage {stage}"):
-                    injected.add(stage)
-            elif stage == 4 and mouse_addr is not None:
-                if not press_sent:
-                    press_sent = inject("mouse_button 1", "stage 4 press")
-                elif not release_sent:
-                    try:
-                        n = gdb_read_mem(args.port, mouse_addr, 8)
-                    except OSError:
-                        n = 0
-                    if n >= 2:
-                        release_sent = inject("mouse_button 0",
-                                              "stage 4 release")
         # the GUI frame capture runs BEFORE the desktop handshake: the
         # guest sits in the bounded window and desktop_test_stage stays
         # 0 until RELEASE is written, so the two never interleave
@@ -3088,42 +3039,21 @@ def smoke(args, art, proc, counter_addrs, counter_errors):
                         inject_log.append("gui frame: RELEASE written")
                     except OSError as e:
                         inject_log.append(f"gui frame: release FAILED: {e}")
-        # the desktop handshake runs after the GUI milestone; the same
-        # bounded poll/inject discipline as the input handshake above
-        if (not args.gui_skip and d_stage_addr is not None
-                and "K64-GUI-OK" in serial_now):
+        # Stage 3 holds the echo frame until the capture succeeds. The
+        # guest generates the move, press and release after stage 4.
+        if gui_released and not echo_released and d_stage_addr is not None:
             try:
-                d_stage = gdb_read_mem(args.port, d_stage_addr, 8)
-            except OSError:
-                d_stage = None
-            if d_stage in DESKTOP_STAGE_INJECT and d_stage not in d_injected:
-                if d_stage == 3 and echo_ppm is None:
-                    # the echo leg finished: capture the frame with the
-                    # cursor at (517,387) BEFORE injecting the move
-                    try:
+                if gdb_read_mem(args.port, d_stage_addr, 8) == DESKTOP_ECHO_READY:
+                    if echo_ppm is None:
                         echo_ppm = screendump(art, name="screen-echo.ppm")
-                        inject_log.append("echo frame: screen-echo.ppm "
-                                          "captured")
-                    except OSError as e:
-                        inject_log.append("echo frame: screendump FAILED: "
-                                          f"{e}")
-                if inject(DESKTOP_STAGE_INJECT[d_stage],
-                          f"desktop stage {d_stage}"):
-                    d_injected.add(d_stage)
-            elif d_stage == 4 and mouse_addr is not None:
-                if not d_press_sent:
-                    d_press_sent = inject("mouse_button 1",
-                                          "desktop stage 4 press")
-                elif not d_release_sent:
-                    try:
-                        n = gdb_read_mem(args.port, mouse_addr, 8)
-                    except OSError:
-                        n = 0
-                    # input exit 3 + move 1 + press 1 = 5: the release
-                    # only after the guest consumed the press packet
-                    if n >= 5:
-                        d_release_sent = inject("mouse_button 0",
-                                                "desktop stage 4 release")
+                        inject_log.append("desktop: screen-echo.ppm captured")
+                    if echo_ppm is not None:
+                        gdb_write_mem(args.port, d_stage_addr,
+                                      DESKTOP_ECHO_RELEASE, 8)
+                        echo_released = True
+                        inject_log.append("desktop: RELEASE written")
+            except OSError as e:
+                inject_log.append(f"desktop echo handshake failed: {e}")
         # the APP handshake runs after the fsys probe milestone; the
         # game frame is captured at IBM_READY before EXIT_REQ is written
         if (args.app and not args.gui_skip and app_stage_addr is not None
@@ -3164,30 +3094,29 @@ def smoke(args, art, proc, counter_addrs, counter_errors):
                             inject_log.append(
                                 f"app frame: EXIT_REQ FAILED: {e}")
         time.sleep(0.5)
-    # DESKTOP-v2 T3: the menu drive runs only after the terminal marker,
-    # against the resident desktop_run (sti+hlt) loop; the guest needs
-    # no new handshake stage, the host gates on the public counters
+    # A panic also ends boot polling. Never submit a request to a halted
+    # guest or spend the resident test timeout waiting for it to respond.
+    resident = (terminal_seen and "K64-FOUNDATION-OK" in serial_now
+                and "K64-CPU-PANIC" not in serial_now and proc.poll() is None)
     menu_ev = None
     if args.menu and not args.gui_skip:
-        if terminal_seen and proc.poll() is None:
+        if resident:
             menu_ev = menu_leg(args, art, counter_addrs)
             inject_log.extend(menu_ev["log"])
         else:
             menu_ev = {"open": None, "launch": None, "close": None,
-                       "errors": ["menu leg not driven: no terminal marker "
-                                  "or QEMU exited early"], "log": []}
+                       "errors": ["menu leg not driven: desktop unavailable"], "log": []}
     # DESKTOP-v2 T5 (task 125): the five-frame drive, two resident click
     # rounds after the boot hosted run; the same terminal-marker gate
     five_ev = None
     if args.five and not args.gui_skip:
-        if terminal_seen and proc.poll() is None:
+        if resident:
             five_ev = five_leg(args, art, counter_addrs)
             inject_log.extend(five_ev["log"])
         else:
             five_ev = {"menu": None, "game": None, "exit": None,
                        "game2": None, "exit2": None,
-                       "errors": ["five leg not driven: no terminal marker "
-                                  "or QEMU exited early"], "log": []}
+                       "errors": ["five leg not driven: desktop unavailable"], "log": []}
     # give the kernel a moment to finish its report, then read the
     # memory-only counters while QEMU (and the halted kernel) still lives
     time.sleep(1.0)
@@ -3200,8 +3129,7 @@ def smoke(args, art, proc, counter_addrs, counter_errors):
     elif not terminal_seen:
         read_errors.append("counters not read: no terminal marker "
                            "before timeout")
-    # forensic evidence: on any input counter mismatch, dump the raw
-    # mouse packet state before killing QEMU
+    # Snapshot the pending pointer request and the guest's last event.
     forensic = []
     expected = (EXPECTED_COUNTERS_FIVE if args.five
                 else EXPECTED_COUNTERS_MENU if args.menu
@@ -3364,6 +3292,8 @@ def main():
                       help="boot the regular desktop with CHIP-8 and Files")
     ap.add_argument("--display",
                     help="QEMU display backend (desktop default: resizable Cocoa)")
+    ap.add_argument("--no-input", action="store_true",
+                    help="omit the default USB host, keyboard and mouse")
     ap.add_argument("--network", action="store_true",
                     help="enable a VirtIO NIC with QEMU user networking in desktop mode")
     ap.add_argument("--pcm-audio", metavar="BACKEND",
@@ -3480,6 +3410,7 @@ def main():
     # into the smoke poll loop, nor a stale socket into the monitor bind
     for stale in ("serial.log", "qemu-debug.log", "screen.ppm",
                   "screen-echo.ppm", "screen-gui.ppm", "monitor.sock",
+                  "monitor.in", "monitor.out", "monitor.ready",
                   "blk-evidence.log", "fs-evidence.log",
                   "fsprobe-evidence.log", "screen-game.ppm",
                   "app-evidence.log", "screen-int-20.ppm",
@@ -3522,7 +3453,7 @@ def main():
         for e in counter_errors:
             print("run-qemu-debug: WARNING: " + e, file=sys.stderr)
 
-    argv = qemu_argv(args, art, esp, boot_drive=boot_drive)
+    argv = qemu_argv(args, art, esp, boot_drive=boot_drive, input_devices=not args.no_input)
     print("run-qemu-debug: " + " ".join(argv))
 
     global _qemu_proc

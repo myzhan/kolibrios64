@@ -14,14 +14,13 @@ manifest of label addresses. This script then
     the fixed values of contract DESKTOP-v1, repeated here independently
     of the assembly sources;
   * decodes the emitted bytes: the bring-up gate, the bounded handshake
-    wait, the resident loop with its single STI always preceded by the
-    LAPIC LVT timer mask, the cursor save/restore/composite/draw call
+    wait, the smoke pointer poll following the LAPIC LVT timer mask,
+    the cursor save/restore/composite/draw call
     order, the echo state machine with the frozen text area, the six
     self test legs with their deterministic final counts, and the
     216 byte sprite pattern byte for byte plus sha256;
-  * proves the desktop module owns EXACTLY ONE STI (the second legal
-    STI owner of the kernel, after irq_sti_wait) and never writes the
-    LAPIC EOI;
+  * checks the runtime interrupt window and verifies that the smoke
+    loop polls with interrupts disabled and never writes the LAPIC EOI;
   * checks the data region is real zero bytes, page aligned at both ends;
   * checks the module links at the kernel base with identical bytes
     except the absolute-address immediates, which shift by the base;
@@ -103,7 +102,7 @@ SPRITE_SHA256 = hashlib.sha256(SPRITE).hexdigest()
 MOUSE_XINIT = 512
 MOUSE_YINIT = 384
 ST_MOUSE_DX = 5
-ST_MOUSE_DY = -3                          # PS/2 Y is up positive
+ST_MOUSE_DY = -3                          # input_pointer uses positive Y upwards
 CURSOR_X0 = MOUSE_XINIT + ST_MOUSE_DX
 CURSOR_Y0 = MOUSE_YINIT - ST_MOUSE_DY
 CURSOR_XMAX = SCREEN_W - SPRITE_W
@@ -136,7 +135,7 @@ STAGE_DONE = 5
 # frozen final counts, DETERMINISTICALLY derived from the WHOLE
 # injection chain: kbd 2+4 (make+break of h and i), mouse 3+3 (move +
 # press + release, release gated on the packet count), keys 2 ('h','i'),
-# ticks stays 11 (the loop masks the LVT timer BEFORE its STI)
+# ticks stay at 11 while the smoke loop polls the pointer mailbox
 INPUT_KBD_BASE = 2
 INPUT_MOUSE_BASE = 3
 ST_KBD_FINAL = INPUT_KBD_BASE + 4
@@ -153,14 +152,6 @@ LAPIC_VA = 0xFFFFC00002000000
 LAPIC_EOI = 0x0B0
 LVT_TIMER = 0x320
 LVT_MASK = 0x10000
-VEC_KEYBOARD = 0x21
-VEC_MOUSE = 0x2C
-IDX_KBD_LO = 0x10 + 2 * 1
-IDX_MOUSE_LO = 0x10 + 2 * 12
-RTE_KBD_MASKED = LVT_MASK | VEC_KEYBOARD
-RTE_MOUSE_MASKED = LVT_MASK | VEC_MOUSE
-RTE_KBD_LIVE = VEC_KEYBOARD
-RTE_MOUSE_LIVE = VEC_MOUSE
 
 # the video_fb_state dword offsets the bring-up gate reads
 FB_OFF_READY = 0
@@ -272,7 +263,7 @@ WALLPAPER_PROBES = [
 ]
 
 MAGIC = b'K64DTP1'
-MANIFEST_VERSION = 1
+MANIFEST_VERSION = 2
 
 # manifest entry order, see tests/stage2-desktop/layout.asm
 M = [
@@ -289,7 +280,8 @@ M = [
     'cursor_save', 'cursor_draw', 'msg_selftest', 'msg_nl',
     'video_fill_rect', 'video_blit_rect', 'video_readback_rect',
     'video_puts', 'video_fb_state',
-    'input_ioapic_write', 'input_kbd_buf', 'input_kbd_used',
+    'input_test_key', 'input_pointer', 'input_test_pointer_poll',
+    'input_kbd_buf', 'input_kbd_used',
     'input_kbd_drops', 'input_mouse_x', 'input_mouse_y',
     'input_test_kbd_count', 'input_test_mouse_count',
     'irq_sti_wait', 'irq_test_ticks', 'cpu_com1_puts', 'cpu_com1_puthex',
@@ -305,8 +297,7 @@ M = [
     'ticks_final', 'stage_echo_h', 'stage_echo_i', 'stage_move',
     'stage_button', 'stage_done', 'st_all',
     'poll_chunk', 'poll_rounds',
-    'lapic_va', 'lvt_timer', 'lvt_mask', 'idx_kbd_lo', 'idx_mouse_lo',
-    'rte_kbd_masked', 'rte_mouse_masked', 'rte_kbd_live', 'rte_mouse_live',
+    'lapic_va', 'lvt_timer', 'lvt_mask',
     'off_test_mask', 'off_test_stage', 'off_test_keys',
     'off_test_cursor_x', 'off_test_cursor_y',
     'off_cursor_save', 'off_cursor_draw', 'off_messages',
@@ -316,7 +307,7 @@ M = [
     'wallpaper', 'wallpaper_end',
     'prev_buttons', 'menu_flag', 'app_launch',
     'test_clicks', 'test_menu_opens', 'menu_save',
-    'input_mouse_b1',
+    'input_mouse_buttons',
     'start_x', 'start_y', 'start_w', 'start_h',
     'menu_x', 'menu_y', 'menu_w', 'menu_h',
     'entry_cx', 'entry_cy', 'menu_color', 'accent_color',
@@ -382,9 +373,6 @@ CONSTANTS = {
     'stage_done': STAGE_DONE, 'st_all': ST_ALL,
     'poll_chunk': POLL_CHUNK, 'poll_rounds': POLL_ROUNDS,
     'lapic_va': LAPIC_VA, 'lvt_timer': LVT_TIMER, 'lvt_mask': LVT_MASK,
-    'idx_kbd_lo': IDX_KBD_LO, 'idx_mouse_lo': IDX_MOUSE_LO,
-    'rte_kbd_masked': RTE_KBD_MASKED, 'rte_mouse_masked': RTE_MOUSE_MASKED,
-    'rte_kbd_live': RTE_KBD_LIVE, 'rte_mouse_live': RTE_MOUSE_LIVE,
     'off_test_mask': OFF_TEST_MASK, 'off_test_stage': OFF_TEST_STAGE,
     'off_test_keys': OFF_TEST_KEYS,
     'off_test_cursor_x': OFF_TEST_CURSOR_X,
@@ -434,7 +422,8 @@ CALL_TARGETS = [
     'click_pump', 'menu_open', 'menu_close',
     'repaint_base', 'launch_pump', 'app_boot', 'app_launch_fn',
     'video_fill_rect', 'video_blit_rect', 'video_readback_rect',
-    'video_puts', 'input_ioapic_write', 'irq_sti_wait',
+    'video_puts', 'input_test_key', 'input_pointer', 'input_test_pointer_poll',
+    'irq_sti_wait',
     'cpu_com1_puts', 'cpu_com1_puthex',
 ]
 
@@ -738,7 +727,7 @@ def region(img, start, stop):
 def check_manifest(rep, img):
     rep.check('manifest.magic', True, MAGIC.decode())
     rep.equal('manifest.version', img['version'], MANIFEST_VERSION)
-    rep.equal('manifest.entry_count', len(M), 183)
+    rep.equal('manifest.entry_count', len(M), 179)
     for name, want in CONSTANTS.items():
         rep.equal('manifest.%s' % name, img[name], want)
     # the frozen derivations, pinned here as well
@@ -808,9 +797,10 @@ def check_manifest(rep, img):
     rep.equal('layout.data_region_eight_pages',
               img['data_end'] - img['data_start'], DATA_PAGES * PAGE)
     for name in ('video_fill_rect', 'video_blit_rect', 'video_readback_rect',
-                 'video_puts', 'video_fb_state', 'input_ioapic_write',
+                 'video_puts', 'video_fb_state',
+                 'input_test_key', 'input_pointer', 'input_test_pointer_poll',
                  'input_kbd_buf', 'input_kbd_used', 'input_kbd_drops',
-                 'input_mouse_x', 'input_mouse_y', 'input_mouse_b1',
+                 'input_mouse_x', 'input_mouse_y', 'input_mouse_buttons',
                  'input_test_kbd_count',
                  'input_test_mouse_count', 'irq_sti_wait', 'irq_test_ticks',
                  'cpu_com1_puts', 'cpu_com1_puthex', 'app_launch_fn'):
@@ -870,19 +860,12 @@ def check_sprite(rep, img):
 
 
 def check_ownership(rep, img, root):
-    """Exactly one real STI, in desktop_run, never an EOI write."""
+    """Only the full runtime uses STI. The hosted loop polls with IF clear."""
     d = img.data
     # the instruction scan stops at the wallpaper: pixel bytes are not
     # code and may spell any opcode by accident
     at, end = region(img, 'code_start', 'wallpaper')
-    stis = real_sti_sites(img)
-    rep.equal('ownership.single_real_sti', len(stis), 1)
-    ra, re_ = region(img, 'run', 'cursor_place')
-    if stis:
-        rep.check('ownership.sti_inside_run', ra <= stis[0] < re_,
-                  '%#x' % stis[0])
-        rep.check('ownership.sti_hlt_cli_sequence',
-                  d[stis[0]:stis[0] + 3] == b'\xFB\xF4\xFA')
+    rep.equal('ownership.no_smoke_sti', real_sti_sites(img), [])
     rep.check('ownership.no_eoi_write_rax',
               d.find(b'\xC7\x80' + struct.pack('<i', LAPIC_EOI), at, end) < 0)
     rep.check('ownership.no_eoi_write_r13',
@@ -906,6 +889,9 @@ def check_ownership(rep, img, root):
         for _ in re.finditer(r'^\s*mov\s+dword\s+\[[^\]]*EOI[^\]]*\]', text, re.M):
             hits.append(path.name + ':eoi')
     rep.equal('ownership.source_exactly_one_sti', hits, ['desktop.inc'])
+    runtime = (root / 'kernel/desktop/desktop.inc').read_text(encoding='utf-8')
+    rep.check('ownership.runtime_sti_hlt_cli', re.search(
+        r'^\s*sti\s*\n\s*hlt\s*\n\s*cli\b', runtime, re.M) is not None)
 
 
 def check_init(rep, img):
@@ -962,22 +948,13 @@ def check_run(rep, img):
         b'\xFA',                                        # cli
         b'\x48\xB8' + struct.pack('<Q', LAPIC_VA),      # mov rax, LAPIC VA
         lvt_mask_rax(),                                 # LVT timer mask
-        mov_ecx(IDX_KBD_LO), mov_edx(RTE_KBD_LIVE),
-        mov_ecx(IDX_MOUSE_LO), mov_edx(RTE_MOUSE_LIVE),
-        b'\xFB\xF4\xFA',                                # sti / hlt / cli
+        b'\xF3\x90',                                    # pause
     ])
-    rep.check('run.mask_before_sti_sequence', pos is not None,
-              'cli / LVT mask / both RTEs live / sti hlt cli, in order')
-    writes = calls_to(img, at, end, 'input_ioapic_write')
-    rep.equal('run.two_rte_writes', len(writes), 2)
-    if pos:
-        rep.check('run.lvt_mask_strictly_before_sti', pos[2] < pos[7])
-        rep.check('run.rte_writes_before_sti',
-                  len(writes) == 2 and writes[1] < pos[7])
-    sti = d.find(b'\xFB\xF4\xFA', at, end)
+    rep.check('run.mask_before_poll', pos is not None, 'cli / LVT mask / pause')
+    poll = calls_to(img, at, end, 'input_test_pointer_poll')
+    rep.check('run.poll_once_after_pause', pos and poll == [pos[-1] + 2])
     pumps = calls_to(img, at, end, 'pump')
-    rep.check('run.pump_after_cli', len(pumps) == 1 and sti >= 0 and
-              pumps[0] > sti + 2)
+    rep.check('run.pump_after_pointer', len(poll) == 1 and pumps == [poll[0] + 5])
     # task 125: the launch pump follows the redraw pump in the same
     # IF = 0 window, click mode (ecx = 1), then the loop jumps back
     launches = calls_to(img, at, end, 'launch_pump')
@@ -988,10 +965,11 @@ def check_run(rep, img):
                   d[pumps[0] + 5:pumps[0] + 10] == mov_ecx(1) and
                   launches[0] == pumps[0] + 10)
         j = launches[0] + 5
-        ok = (d[j] == 0xEB and
-              j + 2 + struct.unpack_from('<b', d, j + 1)[0] == sti)
-        rep.check('run.jmp_back_to_sti', ok, 'the resident loop never exits')
-    rep.check('run.never_returns', d.find(b'\xC3', at, end) < 0)
+        ok = (pos and d[j] == 0xEB and
+              j + 2 + struct.unpack_from('<b', d, j + 1)[0] == pos[-1])
+        rep.check('run.jmp_back_to_poll', ok, 'the resident loop never exits')
+    covered = operand_cover(img, at, end)
+    rep.check('run.never_returns', all(at + i in covered for i in find_all(d[at:end], b'\xC3')))
 
 
 def check_pump(rep, img):
@@ -1305,28 +1283,29 @@ def check_selftest(rep, img):
     stages = rip_refs(img, at, end, b'\x48\xC7', 0x05, 4, 'test_stage')
     vals = sorted(u32(d, p + 7) for p in stages)
     rep.equal('selftest.stage_sequence', vals, [1, 2, 3, 4, 5])
-    # four bounded waits on the right counters (keys 1, keys 2, cursor
-    # X, mouse packet count)
-    rep.equal('selftest.four_waits', len(calls_to(img, at, end, 'wait_count')), 4)
-    rcx_loads = [u32(d, at + p + 3) for p in find_all(d[at:end], b'\x48\xC7\xC1')]
-    rep.equal('selftest.waits_on_keys', rcx_loads.count(img.at('test_keys')), 2)
-    rep.equal('selftest.waits_on_cursor_x', rcx_loads.count(img.at('test_cursor_x')), 1)
-    rep.equal('selftest.waits_on_mouse_count',
-              rcx_loads.count(img.at('input_test_mouse_count')), 1)
-    for name, val in (('keys_first', 1), ('keys_final', ST_KEYS_FINAL),
-                      ('cursor_x', ST_CURSOR_X), ('mouse_final', ST_MOUSE_FINAL)):
-        rep.check('selftest.wait_target_%s' % name,
-                  d.find(b'\x48\xC7\xC2' + struct.pack('<I', val), at, end) >= 0)
-    # the RTE choreography: live twice (echo/mouse legs), masked twice
-    # (final freeze + failure path)
-    rep.equal('selftest.kbd_live_once',
-              len(find_all(d[at:end], mov_edx(RTE_KBD_LIVE))), 1)
-    rep.equal('selftest.mouse_live_once',
-              len(find_all(d[at:end], mov_edx(RTE_MOUSE_LIVE))), 1)
-    rep.equal('selftest.kbd_masked_twice',
-              len(find_all(d[at:end], mov_edx(RTE_KBD_MASKED))), 2)
-    rep.equal('selftest.mouse_masked_twice',
-              len(find_all(d[at:end], mov_edx(RTE_MOUSE_MASKED))), 2)
+    # The smoke monitor releases the echo frame before pointer injection.
+    # Check each counter and target together at its actual call site.
+    waits = calls_to(img, at, end, 'wait_count')
+    expected = [('test_keys', 1), ('test_keys', ST_KEYS_FINAL),
+                ('test_stage', STAGE_MOUSE_BUTTON), ('test_cursor_x', ST_CURSOR_X),
+                ('input_test_mouse_count', ST_MOUSE_FINAL)]
+    rep.equal('selftest.bounded_waits', len(waits), len(expected))
+    for index, (call, (counter, target)) in enumerate(zip(waits, expected)):
+        args = (b'\x48\xC7\xC1' + struct.pack('<I', img.at(counter)) +
+                b'\x48\xC7\xC2' + struct.pack('<I', target))
+        rep.equal('selftest.wait_%d_%s' % (index, counter), d[call-len(args):call], args)
+    keys = calls_to(img, at, end, 'input_test_key')
+    pointer = calls_to(img, at, end, 'input_pointer')
+    rep.equal('selftest.echo_key_codes', [d[k-5:k] for k in keys], [mov_edx(0x23), mov_edx(0x17)])
+    motion = (b'\x48\xC7\xC2' + struct.pack('<i', ST_MOVE_DX) +
+              b'\x48\xC7\xC1' + struct.pack('<i', -ST_MOVE_DY))
+    rep.equal('selftest.pointer_motion', [d[k-len(motion):k] for k in pointer[:1]], [motion])
+    rep.equal('selftest.pointer_events', len(pointer), 3)
+    if len(keys) == 2 and len(pointer) == 3 and len(waits) == 5:
+        rep.check('selftest.press_visible', any(pointer[1] < k < pointer[2]
+                  for k in calls_to(img, at, end, 'pump')))
+        rep.check('selftest.input_order',
+                  keys[0] < waits[0] < keys[1] < waits[1] < waits[2] < pointer[0] < waits[3])
     freezes = find_all(d[at:end], b'\xFA' + lvt_mask_r13())
     rep.equal('selftest.cli_then_lvt_mask_twice', len(freezes), 2)
     # the frozen final verdict, every compare read out of the bytes
@@ -1375,8 +1354,8 @@ def check_menu(rep, img):
     # click pump: private edge memory, press-only clicks, frozen rects
     at, end = region(img, 'click_pump', 'menu_open')
     rep.check('menu.click_full_frame', d[at:at + len(FRAME_ENTER)] == FRAME_ENTER)
-    rep.equal('menu.reads_mouse_b1',
-              len(rip_refs(img, at, end, b'\x4C\x8B', 0x25, 0, 'input_mouse_b1')), 1)
+    rep.equal('menu.reads_mouse_buttons',
+              len(rip_refs(img, at, end, b'\x4C\x8B', 0x25, 0, 'input_mouse_buttons')), 1)
     rep.check('menu.button_mask_1',
               d.find(b'\x49\x83\xE4\x01', at, end) >= 0)   # and r12, 1
     rep.equal('menu.prev_read',
@@ -1742,9 +1721,10 @@ def check_position_independence(rep, asm_, root, out, low):
               'selftest', 'title', 'title_end', 'sprite', 'sprite_end',
               'msg_selftest', 'msg_nl',
               'video_fill_rect', 'video_blit_rect', 'video_readback_rect',
-              'video_puts', 'video_fb_state', 'input_ioapic_write',
+              'video_puts', 'video_fb_state',
+              'input_test_key', 'input_pointer', 'input_test_pointer_poll',
               'input_kbd_buf', 'input_kbd_used', 'input_kbd_drops',
-              'input_mouse_x', 'input_mouse_y', 'input_mouse_b1',
+              'input_mouse_x', 'input_mouse_y', 'input_mouse_buttons',
               'input_test_kbd_count',
               'input_test_mouse_count', 'irq_sti_wait', 'irq_test_ticks',
               'cpu_com1_puts', 'cpu_com1_puthex']
@@ -1805,8 +1785,10 @@ FIXTURES = [
      '        sti\n'
      '        ; 2. the menu / taskbar click operations\n'
      '        call    desktop_click_pump\n', 'check'),
-    # the LVT timer mask must stay set BEFORE the loop STI: unmasking
-    # it would let ticks advance past the frozen 11
+    # The smoke loop must poll for events before processing clicks.
+    ('pointer-poll-removed', 'kernel/desktop/desktop.inc',
+     '        call    input_test_pointer_poll\n', '', 'check'),
+    # The LVT timer mask must stay set before the loop.
     ('timer-unmask-drift', 'kernel/desktop/desktop.inc',
      '        mov     dword [rax + DESKTOP_LAPIC_LVT_TIMER], DESKTOP_LVT_MASK\n',
      '        mov     dword [rax + DESKTOP_LAPIC_LVT_TIMER], 0\n', 'check'),

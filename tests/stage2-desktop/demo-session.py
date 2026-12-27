@@ -91,6 +91,18 @@ class Desktop:
             runtime['monitor'](self.art, 'mouse_button 0')
         time.sleep(.15)
 
+    def open_run(self):
+        self.click(32, 754)
+        self.click(100, 699)
+        # Wait for the Run edit field to own the keyboard before typing.
+        prompt = runtime['glyph_line'](
+            'Open a program', bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
+        width = 24 * len('Open a program')
+        self.wait('Run prompt', lambda frame: any(
+            all(frame[i:i+width] == prompt[row*width:(row+1)*width]
+                for row in range(16) for i in [(1024*(y+row)+x)*3])
+            for x, y in ((214, 252), (342, 372), (342, 368))))
+
     def launch_files(self):
         for x, y in runtime['FILES_CLICKS']:
             self.click(x, y)

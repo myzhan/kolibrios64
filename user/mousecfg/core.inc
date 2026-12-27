@@ -177,7 +177,7 @@ cmm_LBB1_2:
         push 12
         pop r13
 cmm_LBB1_3:
-        cmp r14, 4
+        cmp r14, 3
         je cmm_LBB1_12
         lea r12d, [rbx - 3]
         lea rax, [check_order]
@@ -356,14 +356,14 @@ ReDraw:
         mov rax, qword[resident+32]
         je cmm_LBB4_2
         test rax, rax
-        lea rax, [cmm_L_str_19]
-        lea rcx, [cmm_L_str_18]
+        lea rax, [cmm_L_str_18]
+        lea rcx, [cmm_L_str_17]
         cmove rcx, rax
         jmp cmm_LBB4_4
 cmm_LBB4_2:
         test rax, rax
         je cmm_LBB4_5
-        lea rcx, [cmm_L_str_20]
+        lea rcx, [cmm_L_str_19]
 cmm_LBB4_4:
         push 84
         pop rsi
@@ -395,7 +395,7 @@ LoadCfg:
         push -1
         pop r14
 cmm_LBB5_1:
-        cmp rbx, 7
+        cmp rbx, 6
         je cmm_LBB5_3
         mov edi, ebx
         mov rsi, r14
@@ -614,7 +614,7 @@ ClickControl:
         div cl
         lea edx, [rsi - 256]
         movzx ecx, ah
-        cmp edx, 107
+        cmp edx, 80
         ja cmm_LBB10_8
         cmp cl, 14
         ja cmm_LBB10_8
@@ -695,22 +695,22 @@ cmm_entry:
         call LoadCfg
         call ReDraw
         push 4
-        pop r12
+        pop r15
         push 50
-        pop r13
+        pop r12
         lea rbx, [rbp - 48]
         xor r14d, r14d
 cmm_LBB12_1:
         mov rax, qword[wheel_until]
         cmp dword[values+20], 2
-        mov rdi, r12
+        mov rdi, r15
         je cmm_LBB12_3
-        mov rdi, r13
+        mov rdi, r12
 cmm_LBB12_3:
         test rax, rax
-        cmovne rdi, r12
+        cmovne rdi, r15
         cmp dword[held], 0
-        cmovne rdi, r12
+        cmovne rdi, r15
         mov rsi, rbx
         call wait_input
         test ax, 520
@@ -734,23 +734,23 @@ cmm_LBB12_6:
 cmm_LBB12_8:
         call ReDraw
 cmm_LBB12_9:
-        mov r15, qword[rbp - 48]
-        cmp r15, r14
+        mov r13, qword[rbp - 48]
+        cmp r13, r14
         jb cmm_LBB12_1
-        add r15, 50
+        add r13, 50
         call RefreshHelpers
         test eax, eax
         jle cmm_LBB12_12
         call ReDraw
 cmm_LBB12_12:
-        mov r14, r15
+        mov r14, r13
         jmp cmm_LBB12_1
 cmm_LBB12_13:
         test al, 1
         jne cmm_LBB12_17
         lea rdi, [rbp - 52]
         call poll_client
-        mov r15d, eax
+        mov r13d, eax
         mov edi, eax
         call Hovered
         mov ecx, dword[rbp - 52]
@@ -759,47 +759,42 @@ cmm_LBB12_13:
         test eax, eax
         cmove edx, eax
         cmp dword[held], edx
-        jne cmm_LBB12_21
+        jne cmm_LBB12_20
         bt ecx, 8
         setae cl
         or cl, al
-        je cmm_LBB12_22
+        je cmm_LBB12_24
         call CheckComMouse
         jmp cmm_LBB12_9
 cmm_LBB12_17:
         xor eax, eax
         call read_scan
         cmp eax, 59
-        je cmm_LBB12_24
+        je cmm_LBB12_22
         cmp eax, 60
-        je cmm_LBB12_23
-        cmp eax, 61
-        je cmm_LBB12_26
+        je cmm_LBB12_21
         cmp eax, 1
         jne cmm_LBB12_9
-        jmp cmm_LBB12_27
-cmm_LBB12_21:
+        jmp cmm_LBB12_25
+cmm_LBB12_20:
         mov dword[held], edx
         jmp cmm_LBB12_8
-cmm_LBB12_22:
-        movzx edi, r15w
-        shr r15d, 16
-        mov esi, r15d
-        call ClickControl
-        jmp cmm_LBB12_9
-cmm_LBB12_23:
+cmm_LBB12_21:
         push 5
-        jmp cmm_LBB12_25
-cmm_LBB12_24:
+        jmp cmm_LBB12_23
+cmm_LBB12_22:
         push 3
-        jmp cmm_LBB12_25
-cmm_LBB12_26:
-        push 6
-cmm_LBB12_25:
+cmm_LBB12_23:
         pop rdi
         call Toggle
         jmp cmm_LBB12_9
-cmm_LBB12_27:
+cmm_LBB12_24:
+        movzx edi, r13w
+        shr r13d, 16
+        mov esi, r13d
+        call ClickControl
+        jmp cmm_LBB12_9
+cmm_LBB12_25:
         add rsp, 24
         pop rbx
         pop r12
@@ -871,9 +866,8 @@ labels:
         dq cmm_L_str_14
         dq cmm_L_str_15
         dq cmm_L_str_16
-        dq cmm_L_str_17
 check_order:
-        db 3,5,4,6
+        db 3,5,4
 cmm_L_str_2:
         db 67,108,105,99,107,32,111,110,32,116,104,105,115,32,97,114,101,97,32,116,111,0
 cmm_L_str_3:
@@ -910,12 +904,10 @@ cmm_L_str_15:
 cmm_L_str_16:
         db 76,111,97,100,32,109,111,117,115,101,32,100,114,105,118,101,114,32,102,111,114,32,67,79,77,45,112,111,114,116,32,40,70,50,41,0
 cmm_L_str_17:
-        db 76,101,103,97,99,121,32,80,83,47,50,32,100,117,97,108,45,119,104,101,101,108,32,101,110,99,111,100,105,110,103,32,40,70,51,41,0
-cmm_L_str_18:
         db 77,111,117,115,101,77,117,108,32,97,110,100,32,77,97,100,32,77,111,117,115,101,32,97,99,116,105,118,101,0
-cmm_L_str_19:
+cmm_L_str_18:
         db 77,111,117,115,101,77,117,108,32,97,99,116,105,118,101,0
-cmm_L_str_20:
+cmm_L_str_19:
         db 77,97,100,32,77,111,117,115,101,32,97,99,116,105,118,101,0
 align 16
 cmm_initial:
@@ -935,10 +927,10 @@ cmm_constructors_end:
 virtual at CMM_DATA
         align 16
 values:
-        rb 28
+        rb 24
         align 16
 resident:
-        rb 56
+        rb 48
         align 4
 held:
         rb 4

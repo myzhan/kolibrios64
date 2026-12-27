@@ -12,7 +12,7 @@
 ;; the DESKTOP_ prefix instead of including a shared header. The core
 ;; contract file compares this copy with the shared K64_* spelling at
 ;; assembly time. The module is included after video/video.asm: it
-;; calls the video primitives, input_ioapic_write and irq_sti_wait,
+;; calls the video primitives and irq_sti_wait,
 ;; reads the public input/irq/video evidence labels and the bounded
 ;; CPU console, and nothing else outside its own files.
 ;;
@@ -102,7 +102,7 @@ DESKTOP_SPRITE_BYTES = DESKTOP_SPRITE_W * DESKTOP_SPRITE_H
 DESKTOP_MOUSE_XINIT = 512
 DESKTOP_MOUSE_YINIT = 384
 DESKTOP_ST_MOUSE_DX = 5
-DESKTOP_ST_MOUSE_DY = -3                ; PS/2 Y is up positive
+DESKTOP_ST_MOUSE_DY = -3                ; relative Y is up positive
 DESKTOP_CURSOR_X0 = DESKTOP_MOUSE_XINIT + DESKTOP_ST_MOUSE_DX
 DESKTOP_CURSOR_Y0 = DESKTOP_MOUSE_YINIT - DESKTOP_ST_MOUSE_DY
 ; the hotspot clamp keeps the whole sprite on screen: the bottom right
@@ -131,11 +131,7 @@ DESKTOP_KEY_ENTER     = 13              ; the frozen en_US keymap value
 DESKTOP_KEY_BACKSPACE = 8
 
 ; ------------------------------------------------------------------
-; the frozen host injection of the desktop self test, on top of the
-; input self test sequence (sendkey b masked, sendkey a, mouse_move 5 3,
-; mouse_button 1/0): sendkey h, sendkey i (echo "hi"), mouse_move 40 24
-; (screen space, down positive), mouse_button 1 then 0 with the release
-; gated on the packet count so QEMU can never coalesce press+release.
+; The smoke image queues H and I, then moves and clicks the pointer.
 ; ------------------------------------------------------------------
 
 DESKTOP_ST_KEY1 = 'h'
@@ -147,10 +143,10 @@ DESKTOP_ST_CURSOR_Y = DESKTOP_CURSOR_Y0 + DESKTOP_ST_MOVE_DY
 
 ; the host handshake stages of desktop_test_stage
 DESKTOP_STAGE_IDLE         = 0
-DESKTOP_STAGE_ECHO_H       = 1          ; host: sendkey h
-DESKTOP_STAGE_ECHO_I       = 2          ; host: sendkey i
-DESKTOP_STAGE_MOUSE_MOVE   = 3          ; host: mouse_move 40 24
-DESKTOP_STAGE_MOUSE_BUTTON = 4          ; host: mouse_button 1, then 0
+DESKTOP_STAGE_ECHO_H       = 1          ; synthetic H
+DESKTOP_STAGE_ECHO_I       = 2          ; synthetic I
+DESKTOP_STAGE_MOUSE_MOVE   = 3          ; echo frame ready
+DESKTOP_STAGE_MOUSE_BUTTON = 4          ; host released echo frame
 DESKTOP_STAGE_DONE         = 5
 
 ; frozen final counts, DETERMINISTICALLY derived from the WHOLE
@@ -186,14 +182,6 @@ DESKTOP_LAPIC_VA        = 0xFFFFC00002000000
 DESKTOP_LAPIC_LVT_TIMER = 0x320
 DESKTOP_LVT_MASK        = 0x10000
 
-DESKTOP_IOAPIC_IDX_KBD_LO   = 0x10 + 2 * 1      ; pin 1, low dword
-DESKTOP_IOAPIC_IDX_MOUSE_LO = 0x10 + 2 * 12     ; pin 12, low dword
-DESKTOP_VEC_KEYBOARD = 0x21
-DESKTOP_VEC_MOUSE    = 0x2C
-DESKTOP_RTE_KBD_MASKED   = DESKTOP_LVT_MASK or DESKTOP_VEC_KEYBOARD
-DESKTOP_RTE_MOUSE_MASKED = DESKTOP_LVT_MASK or DESKTOP_VEC_MOUSE
-DESKTOP_RTE_KBD_LIVE     = DESKTOP_VEC_KEYBOARD
-DESKTOP_RTE_MOUSE_LIVE   = DESKTOP_VEC_MOUSE
 
 ; the injection wait budget, the same sizing as the input self test:
 ; POLL_CHUNK * POLL_ROUNDS covers the 0.5 s host polling cadence plus
@@ -391,15 +379,6 @@ if DESKTOP_LAPIC_VA <> 0xFFFFC00002000000 | DESKTOP_LAPIC_LVT_TIMER <> 0x320
 end if
 if DESKTOP_LVT_MASK <> 0x10000
         err 'the private IRQ mask copy drifted'
-end if
-if DESKTOP_IOAPIC_IDX_KBD_LO <> 0x12 | DESKTOP_IOAPIC_IDX_MOUSE_LO <> 0x28
-        err 'the RTE indices derive from the pins: 0x10+2*1 and 0x10+2*12'
-end if
-if DESKTOP_RTE_KBD_MASKED <> 0x10021 | DESKTOP_RTE_MOUSE_MASKED <> 0x1002C
-        err 'the masked RTE values are the shared mask bit plus the vector'
-end if
-if DESKTOP_RTE_KBD_LIVE <> 0x21 | DESKTOP_RTE_MOUSE_LIVE <> 0x2C
-        err 'the live RTE values are the frozen vectors'
 end if
 if DESKTOP_POLL_CHUNK <> 0x2000000 | DESKTOP_POLL_ROUNDS <> 64
         err 'the injection budget matches the input self test sizing'

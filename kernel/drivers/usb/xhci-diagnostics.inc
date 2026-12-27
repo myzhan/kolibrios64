@@ -26,6 +26,51 @@ macro xhci_log_end
         ret
 end macro
 
+; Count live root port levels on demand without acknowledging changes or
+; modifying recovery state. A failed controller can already be unmapped.
+xhci_status_snapshot:
+        movzx   eax,byte [xhci_ports_powered]
+        movzx   r8d,byte [xhci_ports_connected]
+        shl     r8d,8
+        or      eax,r8d
+        movzx   r8d,byte [xhci_ports_overcurrent]
+        shl     r8d,16
+        or      eax,r8d
+        cmp     byte [xhci_online],0
+        je      .pack
+        xor     eax,eax
+        mov     ecx,[xhci_ports]
+        mov     r8,[xhci_operational]
+.next:
+        test    ecx,ecx
+        jz      .pack
+        mov     edx,[r8+XHCI_PORTSC]
+        cmp     edx,-1
+        je      .advance
+        bt      edx,9                   ; PORTSC.PP
+        adc     eax,0
+        bt      edx,0                   ; PORTSC.CCS
+        adc     ah,0
+        test    edx,XHCI_PORT_OVERCURRENT
+        jz      .advance
+        add     eax,1 shl 16
+.advance:
+        add     r8,XHCI_PORT_STRIDE
+        dec     ecx
+        jmp     .next
+.pack:
+        movzx   ecx,byte [xhci_host_devices]
+        shl     ecx,24
+        or      eax,ecx
+        shl     rax,24
+        movzx   ecx,byte [xhci_ports]
+        shl     ecx,16
+        or      rax,rcx
+        mov     ah,[xhci_online]
+        mov     al,[xhci_host_stage]
+        mov     edx,[xhci_host_id]
+        ret
+
 xhci_report_host:
         xhci_log_begin xhci_host_line, xhci_host_line_end - xhci_host_line
         movzx   eax, word [xhci_host_bdf]
@@ -129,7 +174,7 @@ end if
         xhci_diag_field xhci_diag_conn, 2, byte [xhci_ports_connected]
         xhci_diag_field xhci_diag_oc, 2, byte [xhci_ports_overcurrent]
         xhci_diag_field xhci_diag_hid, 2, byte [xhci_host_devices]
-        xhci_diag_field xhci_diag_ps2, 2, byte [input_ps2_devices]
+        xhci_diag_field xhci_diag_usb, 2, byte [input_usb_devices]
         xhci_diag_field xhci_diag_rx, 1, byte [xhci_mouse_report_seen]
         xhci_diag_field xhci_diag_pp_before, 3, word [xhci_pp_before_reset]
         xhci_diag_field xhci_diag_pp_after, 3, word [xhci_pp_after_reset]
@@ -151,8 +196,8 @@ xhci_diag_pp    db '00/'
 xhci_diag_total db '00 C='
 xhci_diag_conn  db '00 OC='
 xhci_diag_oc    db '00 HID='
-xhci_diag_hid   db '00 PS2='
-xhci_diag_ps2   db '00 RX='
+xhci_diag_hid   db '00 USB='
+xhci_diag_usb   db '00 RX='
 xhci_diag_rx    db '0 P='
 xhci_diag_pp_before db '000/'
 xhci_diag_pp_after  db '000 F='

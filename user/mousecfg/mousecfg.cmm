@@ -11,7 +11,7 @@
 #define dgrey 0x2d353d
 
 // Setting indices follow common/pointer-config.inc, independent of row order.
-enum { SPEED, ACCELERATION, DOUBLE_CLICK, EMULATION, MADMOUSE, COMMOUSE, LEGACY, SETTINGS };
+enum { SPEED, ACCELERATION, DOUBLE_CLICK, EMULATION, MADMOUSE, COMMOUSE, SETTINGS };
 enum { PROBING=2, KEY_EVENT=1, WHEEL_EVENTS=8+512, PRESS=0x100 };
 extern dword wait_input(long timeout, addr ticks);
 extern dword read_scroll(dword events);
@@ -31,15 +31,14 @@ static int values[SETTINGS];
 static dword held;
 static qword wheel_until;
 static const char *message;
-static const byte check_order[] = { EMULATION, COMMOUSE, MADMOUSE, LEGACY };
+static const byte check_order[] = { EMULATION, COMMOUSE, MADMOUSE };
 static const char *const labels[] = {
     "Mouse pointer speed divider",
     "Mouse pointer sensitivity",
     "Mouse double click delay",
     "Enable mouse emulation using keyboard NumPad (F1)",
     "Through screen sides for pointer",
-    "Load mouse driver for COM-port (F2)",
-    "Legacy PS/2 dual-wheel encoding (F3)"
+    "Load mouse driver for COM-port (F2)"
 };
 
 #include "resident.cmm"
@@ -204,7 +203,6 @@ void main() {
                 case 1: return;
                 case 0x3b: Toggle(EMULATION); break;
                 case 0x3c: Toggle(COMMOUSE); break;
-                case 0x3d: Toggle(LEGACY); break;
             }
         } ELSE {
             dword buttons;

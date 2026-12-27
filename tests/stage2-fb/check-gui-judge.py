@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """GUI-G1 integration judge fixtures (task 78, decision 5), extended
 by task 89 for the IRQ-v2 INPUT marker/counters, by task 96 for the
-DESKTOP-v1 marker/counters/two desktop frames/vector derivations, and
+DESKTOP-v1 marker/counters/two desktop frames, and
 by task 102 for the third capture: the GUI-G1 pattern frame
 (screen-gui.ppm) taken inside the bounded foundation handshake window
 before desktop_init repaints it, and by task 108 for the LSB-first
@@ -305,15 +305,9 @@ def serial_skip():
             .replace('K64-DESKTOP-OK', 'K64-DESKTOP-SKIP'))
 
 
-def debug_log(n21, n2c):
-    """Two CPU Reset lines (power-on + OVMF) plus the -d int vector
-    delivery evidence, one line per 8042 byte delivered."""
-    return ('CPU Reset (VCPU 0)\n' * 2
-            + 'v=21\n' * n21 + 'v=2c\n' * n2c)
-
-
-DEBUG_OK = debug_log(6, 18)
-DEBUG_SKIP = debug_log(2, 9)
+# Power-on and OVMF each issue a reset. USB interrupt counts vary by host.
+DEBUG_OK = 'CPU Reset (VCPU 0)\n' * 2
+DEBUG_SKIP = DEBUG_OK
 
 KEEP = object()
 
@@ -337,19 +331,23 @@ def main():
     counters = dict(rq.EXPECTED_COUNTERS)
     counters_skip = dict(rq.EXPECTED_COUNTERS_SKIP)
 
-    # DESKTOP-v2: the menu drive path derives from the frozen injection
-    # script itself (accumulate the monitor deltas from the self test
-    # exit, record every press position), the start button centre from
-    # the geometry contract
+    # Check the pointer mailbox layout independently of the launcher.
     mx, my = dt.ST_CURSOR_X, dt.ST_CURSOR_Y
+    buttons = 0
+    request = rq.POINTER_START
     menu_press_xy = []
-    for cmd, _gate, _gates, _cap in rq.MENU_INJECT_SCRIPT:
+    for cmd, gate, _gates, _cap in rq.MENU_INJECT_SCRIPT:
         if cmd.startswith('mouse_move'):
             dx, dy = map(int, cmd.split()[1:])
             mx += dx
             my += dy
-        elif cmd == 'mouse_button 1':
-            menu_press_xy.append((mx, my))
+        else:
+            buttons = int(cmd.split()[1])
+            if buttons:
+                menu_press_xy.append((mx, my))
+        request = rq.pointer_request(request, cmd)
+        check('absolute pointer event at gate %d' % gate,
+              request == (1 << 48 | buttons << 32 | my << 16 | mx))
     start_cx = dt.START_X + dt.START_W // 2
     start_cy = dt.START_Y + dt.START_H // 2
 
@@ -467,8 +465,8 @@ def main():
     check('menu final stage derives 6 (the last start press)',
           menu_stage == 6
           and rq.EXPECTED_COUNTERS_MENU['desktop_test_stage'] == menu_stage)
-    check('menu vectors derived 6/81',
-          rq.EXPECTED_VECTORS['menu'] == {'21': 6, '2c': 81})
+    check('pointer request is exposed through the gdbstub',
+          ('input_test_pointer_request', 8) in rq.INPUT_FORENSIC_SYMBOLS)
     check('menu counter symbols cover the nine private labels',
           {n for n, _s in rq.MENU_COUNTER_SYMBOLS}
           == set(rq.EXPECTED_MENU_FINAL) == set(rq.EXPECTED_FIVE_FINAL))
@@ -498,10 +496,17 @@ def main():
               rq.EXPECTED_COUNTERS_SKIP.get(name) == want)
     check('gui_frame_stage counter symbol present',
           ('desktop_gui_frame_stage', 8) in rq.COUNTER_SYMBOLS)
-    check('ok vectors derived 6/18',
-          rq.EXPECTED_VECTORS['ok'] == {'21': 6, '2c': 18})
-    check('skip vectors derived 2/9',
-          rq.EXPECTED_VECTORS['skip'] == {'21': 2, '2c': 9})
+    check('desktop echo handshake stages 3/4',
+          rq.DESKTOP_ECHO_READY == 3 and rq.DESKTOP_ECHO_RELEASE == 4)
+    check('machine preserves board options and disables legacy input',
+          rq.usb_machine('q35,i8042=on,smm=off') == 'q35,smm=off,i8042=off')
+    check('default USB topology uses one controller and two endpoints',
+          [d.split(',')[0] for d in rq.usb_input_devices()]
+          == ['qemu-xhci', 'usb-kbd', 'usb-mouse'])
+    check('reusing a USB bus preserves reserved ports',
+          rq.usb_input_devices('existing', first_port=3)
+          == ('usb-kbd,bus=existing.0,port=3,usb_version=1',
+              'usb-mouse,bus=existing.0,port=4'))
     check('GUI frame handshake stages 1/2',
           rq.GUI_FRAME_READY == 1 and rq.GUI_FRAME_RELEASE == 2)
     check('GUI frame slot offset agrees with the desktop copy',
@@ -527,7 +532,7 @@ def main():
     menu_ev = {'open': render_ppm(menu_open_rows),
                'launch': render_ppm(menu_launch_rows),
                'close': render_ppm(menu_close_rows), 'errors': []}
-    ok, lines = rq.judge(serial_ok(), debug_log(6, 81), counters_menu, False,
+    ok, lines = rq.judge(serial_ok(), DEBUG_OK, counters_menu, False,
                          ppm=render_ppm(menu_close_rows), ppm_echo=ppm_echo,
                          ppm_gui=ppm_gui, menu=menu_ev)
     check('menu baseline PASS (three menu frames)', ok)
@@ -602,8 +607,6 @@ def main():
           and rq.EXPECTED_FIVE_FINAL['desktop_test_entry_clicks'] == 2
           and rq.EXPECTED_FIVE_FINAL['desktop_test_clicks'] == 5
           and rq.EXPECTED_FIVE_FINAL['desktop_app_launch_requested'] == 0)
-    check('five vectors derived 6/66',
-          rq.EXPECTED_VECTORS['five'] == {'21': 6, '2c': 66})
     check('the five exit model satisfies every five exit probe',
           all(five_exit_rows[y][x] == want for x, y, want
               in rq.PPM_COMMON_PROBES + rq.PPM_FIVE_EXIT_PROBES))
@@ -627,7 +630,7 @@ def main():
           and len(rq.residue_box(ppm_five_game)) == 216
           and rq.residue_box(ppm_five_game)
           == rq.residue_box(ppm_five_exit))
-    ok, lines = rq.judge(serial_five, debug_log(6, 66), counters_five,
+    ok, lines = rq.judge(serial_five, DEBUG_OK, counters_five,
                          False, ppm=ppm_five_exit, ppm_echo=ppm_echo,
                          ppm_gui=ppm_gui, app=app_ev_five,
                          ppm_game=ppm_five_game, five=five_ev)
@@ -732,9 +735,8 @@ def main():
         pe=set_pixel(ppm_echo, 900, 700, dt.BG_COLOR))
 
     # ---- DESKTOP-v2: the menu frames and labels (task 124) -----------
-    def menu_neg(name, ev=None, c=None, d=None, p=KEEP):
+    def menu_neg(name, ev=None, c=None, p=KEEP):
         neg(name, c=dict(counters_menu) if c is None else c,
-            d=debug_log(6, 81) if d is None else d,
             p=render_ppm(menu_close_rows) if p is KEEP else p,
             m=dict(menu_ev) if ev is None else ev)
 
@@ -781,8 +783,6 @@ def main():
                  c=dict(counters_menu, **{name: value}))
     menu_neg('menu mouse_count stayed 26',
              c=dict(counters_menu, input_test_mouse_count=26))
-    menu_neg('menu v=2c deliveries 78 (need 81)', d=debug_log(6, 78))
-    menu_neg('menu v=2c deliveries 84 (need 81)', d=debug_log(6, 84))
     menu_neg('menu final frame still at (557,411)', p=ppm_final)
     menu_neg('menu final stage stayed 5 (no START_CLICK publication)',
              c=dict(counters_menu, desktop_test_stage=5))
@@ -795,10 +795,9 @@ def main():
                      close=stamp_sprite(menu_ev['close'], 32, 16)))
 
     # ---- DESKTOP-v2 T5: the five frames and labels (task 125) -------
-    def five_neg(name, ev=None, c=None, d=None, p=KEEP, a=None, pgm=KEEP):
+    def five_neg(name, ev=None, c=None, p=KEEP, a=None, pgm=KEEP):
         neg(name, s=serial_five,
             c=dict(counters_five) if c is None else c,
-            d=debug_log(6, 66) if d is None else d,
             p=ppm_five_exit if p is KEEP else p,
             a=dict(app_ev_five) if a is None else a,
             pgm=ppm_five_game if pgm is KEEP else pgm,
@@ -860,8 +859,6 @@ def main():
              c=dict(counters_five, input_test_mouse_count=21))
     five_neg('five cursor_x stayed 32',
              c=dict(counters_five, desktop_test_cursor_x=32))
-    five_neg('five v=2c deliveries 63 (need 66)', d=debug_log(6, 63))
-    five_neg('five v=2c deliveries 69 (need 66)', d=debug_log(6, 69))
     five_neg('five app blit_count 0 (relaunch never blitted)',
              a=dict(app_ev_five, app_blit_count=0))
     five_neg('five app stage not DONE',
@@ -898,11 +895,9 @@ def main():
     del missing['desktop_gui_frame_stage']
     neg('gui_frame_stage counter unreadable', c=missing)
 
-    # ---- vector delivery drift --------------------------------------
-    neg('v=21 deliveries 5 (need 6)', d=debug_log(5, 18))
-    neg('v=21 deliveries 7 (need 6)', d=debug_log(7, 18))
-    neg('v=2c deliveries 17 (need 18)', d=debug_log(6, 17))
-    neg('v=2c deliveries 19 (need 18)', d=debug_log(6, 19))
+    # CPU faults remain fatal regardless of input transport.
+    neg('triple fault', d=DEBUG_OK + 'Triple fault\n')
+    neg('extra CPU reset', d=DEBUG_OK + 'CPU Reset (VCPU 0)\n')
 
     # ---- skip mode ---------------------------------------------------
     neg('GUI-SKIP before INPUT', mode='skip', c=counters_skip, d=DEBUG_SKIP,
@@ -928,8 +923,8 @@ def main():
         c=dict(counters_skip, desktop_gui_frame_stage=1))
     neg('skip input kbd drifted to 6', mode='skip', d=DEBUG_SKIP,
         c=dict(counters_skip, input_test_kbd_count=6))
-    neg('skip vectors at the ok derivation', mode='skip', c=counters_skip,
-        d=DEBUG_OK)
+    neg('skip mouse count drifted to 6', mode='skip', d=DEBUG_SKIP,
+        c=dict(counters_skip, input_test_mouse_count=6))
 
     for name, s, d, c, mode, p, pe, pg, m, a, fv, pgm in negatives:
         ok, lines = rq.judge(s, d, c, False, gui_mode=mode, ppm=p,

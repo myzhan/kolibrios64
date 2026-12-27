@@ -25,21 +25,21 @@ def lock_state(rgb):
     return None
 
 
-def check(work, bin_dir, source, usb):
+def check(work, bin_dir, source):
     disk = work / 'disk.img'
     shutil.copyfile(source, disk)
     esp = launcher['make_esp'](str(work), str(bin_dir))
     opts = SimpleNamespace(qemu='qemu-system-x86_64', mem=128, cpu='qemu64,+popcnt',
                            disk=str(disk), desktop=True, display='none')
-    argv = launcher['qemu_argv'](opts, str(work), esp)
-    if usb:
-        argv.extend(('-machine', 'pc,i8042=off', '-device', 'qemu-xhci,id=xhci',
-                     '-device', 'usb-kbd,bus=xhci.0', '-device', 'usb-mouse,bus=xhci.0'))
+    argv = launcher['qemu_argv'](opts, str(work), esp, input_devices=False)
+    argv.extend(('-device', 'qemu-xhci,id=xhci',
+                 '-device', 'usb-kbd,bus=xhci.0,port=1', '-device', 'usb-mouse,bus=xhci.0,port=2'))
     with (work / 'qemu.log').open('w') as log:
         vm = subprocess.Popen(argv, cwd=work, stdout=log, stderr=subprocess.STDOUT)
         try:
             ui = desktop['Desktop'](work)
             ui.wait('desktop', lambda _: 'K64-FOUNDATION-OK' in (work / 'serial.log').read_text())
+            assert 'K64-INPUT-OK' in (work / 'serial.log').read_text()
 
             def launch(name):
                 ui.click(32, 754)
@@ -70,14 +70,13 @@ def check(work, bin_dir, source, usb):
             if vm.poll() is None:
                 vm.terminate()
                 vm.wait(timeout=10)
-    print(f'PASS {"USB" if usb else "PS/2"} lock changes update the unfocused Keyboard Indicators')
+    print('PASS USB lock changes update the unfocused Keyboard Indicators')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, required=True)
     parser.add_argument('--disk', type=Path, default=root / 'build/fs-v1/disk-desktop.img')
-    parser.add_argument('--usb', action='store_true')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-keybi-test-', dir='/tmp') as temp:
-        check(Path(temp), args.bin_dir.resolve(), args.disk.resolve(), args.usb)
+        check(Path(temp), args.bin_dir.resolve(), args.disk.resolve())

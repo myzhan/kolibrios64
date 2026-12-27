@@ -85,7 +85,7 @@ app_input_session:
         jz      .ok
         dec     byte [input_session_held]
 .publish:
-        call    input_keyboard_irq.session
+        call    input_key.session
         jmp     .ok
 .open:
         mov     rcx,[app_window_running]
@@ -97,7 +97,7 @@ app_input_session:
         je      .denied
         cmp     byte [rcx+window_withdrawn],0
         jne     .denied
-        test    byte [input_key_sources+1],3
+        test    byte [input_key_sources+1],2
         jnz     .denied
         cmp     qword [input_session_owner],0
         jne     .busy

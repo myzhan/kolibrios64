@@ -36,3 +36,6 @@ SYSTEM_READ_KEY_TEXT = 134
 ; Bits 8..15 hold the physical side flags from SYSTEM_INPUT_ACTIVITY (R8).
 ; Empty reads, focus-loss releases and hotkey notifications return R9=0.
 SYSTEM_READ_KEY_EVENT = 204
+; Original 66.3 mask. Left/right Shift, Ctrl and Alt in bits 0..5,
+; Caps/Num/Scroll locks in bits 6..8, left/right Win in bits 9..10.
+SYSTEM_CONTROL_KEYS = 209

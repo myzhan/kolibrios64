@@ -23,14 +23,16 @@ def check(art, bin_dir):
         drives.append(f'if=none,id=disk{i},format=raw,file={disk}')
         devices.extend((f'{host},id=host{i}',
                         f'usb-storage,id=dev{i},bus=host{i}.0,port=1,drive=disk{i}'))
+    # Keep all four storage devices on port 1 of their respective hosts.
+    devices.extend(('usb-kbd,bus=host0.0,port=2', 'usb-mouse,bus=host0.0,port=3'))
     serial = art / 'serial.log'
     desktop = ROOT / 'build/fs-v1/disk-desktop.img'
-    with HW['machine'](art, bin_dir, desktop, machine='pc,i8042=on',
+    with HW['machine'](art, bin_dir, desktop, machine='pc,i8042=off',
                        serial=f'file:{serial}', devices=devices, drives=drives):
         HW['wait_frame'](art, 'desktop', lambda frame: serial.is_file() and
                          b'K64-FOUNDATION-OK' in serial.read_bytes())
         messages = serial.read_bytes().splitlines()
-        for tag in ('XHCI', 'EHCI-BOT', 'UHCI-BOT', 'OHCI-BOT'):
+        for tag in ('INPUT', 'USB-HID', 'XHCI', 'EHCI-BOT', 'UHCI-BOT', 'OHCI-BOT'):
             if f'K64-{tag}-OK'.encode() not in messages:
                 raise ValueError(f'missing {tag} in {serial}')
         USB['open_icon'](art, 854, 160)

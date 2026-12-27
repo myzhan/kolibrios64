@@ -7,7 +7,7 @@
 ;;
 ;; Desktop shell, DESKTOP-v2: the click pump and the start menu.
 ;;
-;; The click path reads input_mouse_b1 & 1 and edge-detects against
+;; The click path reads input_mouse_buttons & 1 and edge-detects against
 ;; the desktop PRIVATE desktop_prev_buttons qword: the input module
 ;; layout stays frozen, nothing outside the desktop data region is
 ;; written. A press edge inside the start button (0,0,64,32) toggles
@@ -35,7 +35,7 @@
 ; ------------------------------------------------------------------
 ; consume the left button edge and drive the menu
 ; in
-; nothing; reads input_mouse_b1 / input_mouse_x / input_mouse_y and
+; nothing; reads input_mouse_buttons / input_mouse_x / input_mouse_y and
 ; the private desktop_prev_buttons / desktop_menu_flag
 ; out
 ; eax = 1 when the menu was opened or closed (a redraw happened),
@@ -49,7 +49,7 @@ else
         desktop_enter
         cld
         xor     eax, eax                ; no menu redraw by default
-        mov     r12, [input_mouse_b1]
+        mov     r12, [input_mouse_buttons]
         and     r12, 1
         mov     r13, [desktop_prev_buttons]
         mov     [desktop_prev_buttons], r12

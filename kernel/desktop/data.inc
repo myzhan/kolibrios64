@@ -61,7 +61,7 @@ msg_desktop_nl        db 13, 10, 0
 ; DESKTOP-v2 state, appended AFTER the frozen v1 block (0..1911):
 ; the private button edge memory, the menu flag, the launch request
 ; label task 125 wires to the loader, and the two click evidences
-desktop_prev_buttons:         dq 0      ; 1912, input_mouse_b1 & 1 edge memory
+desktop_prev_buttons:         dq 0      ; 1912, input_mouse_buttons & 1 edge memory
 desktop_menu_flag:            dq 0      ; 1920, 1 while the menu is drawn
 desktop_app_launch_requested: dq 0      ; 1928, CHIP-8 entry clicked (task 125)
 desktop_test_clicks:          dq 0      ; 1936, press edges, frozen 1 after ST

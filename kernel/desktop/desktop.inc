@@ -8,16 +8,9 @@
 ;; Desktop shell: bring-up gate, the bounded handshake wait, the
 ;; main-loop pump and the resident event loop.
 ;;
-;; desktop_run is the SECOND legal STI owner of the whole kernel (the
-;; first is the irq_sti_wait self test window). This file contains
-;; exactly one STI instruction, in the resident loop below, and the
-;; LAPIC LVT timer mask is always written BEFORE it: irq_test_ticks
-;; stays frozen at 11, no timer tick may ever wake the loop. The IRQ
-;; handlers still run with IF = 0 and only write buffers/counters;
-;; every redraw happens here in the main loop through desktop_pump,
-;; never in interrupt context. The loop never returns; the host closes
-;; QEMU after the forensic evidence is collected.
-;;
+;; The normal kernel polls host controllers on timer wakeup. In the
+;; smoke kernel the timer stays masked and the debugger posts events
+;; through the input mailbox. Drawing stays in the desktop loop.
 
 ; ------------------------------------------------------------------
 ; bring-up gate
@@ -188,7 +181,7 @@ end if
 ; ------------------------------------------------------------------
 ; the resident event loop, the normal end of a successful boot
 ; in
-; nothing; desktop_selftest must have succeeded (RTEs masked, LVT
+; nothing; desktop_selftest must have succeeded in smoke builds (LVT
 ; timer masked, IF = 0, all counters frozen)
 ; out
 ; never returns
@@ -198,24 +191,12 @@ desktop_run:
         desktop_enter
         cld
         cli
-        ; mask the LVT timer BEFORE the STI: the frozen tick count 11
-        ; must never advance, the loop wakes on keyboard/mouse only
+        ; The runtime arms the desktop timer after device initialization.
         mov     rax, DESKTOP_LAPIC_VA
 if defined K64_RUNTIME
         lapic_write rax, DESKTOP_LAPIC_LVT_TIMER, DESKTOP_LVT_MASK
 else
         mov     dword [rax + DESKTOP_LAPIC_LVT_TIMER], DESKTOP_LVT_MASK
-end if
-if defined K64_RUNTIME
-        call    input_ps2_enable_irqs
-else
-        ; confirm both device RTEs live (the self test froze them masked)
-        mov     ecx, DESKTOP_IOAPIC_IDX_KBD_LO
-        mov     edx, DESKTOP_RTE_KBD_LIVE
-        call    input_ioapic_write
-        mov     ecx, DESKTOP_IOAPIC_IDX_MOUSE_LO
-        mov     edx, DESKTOP_RTE_MOUSE_LIVE
-        call    input_ioapic_write
 end if
 if defined K64_RUNTIME
         call    sb16_init               ; reserve low ISA DMA memory before apps run
@@ -226,6 +207,7 @@ if defined K64_RUNTIME
         mov     rax, [input_mouse_edge_write]
         mov     [app_window_edge_read], rax
         call    video_gpu_init
+        call    cfl_init
         cmp     byte [xhci_online],0
         je      .usb_secondary
         call    xhci_hid_start
@@ -258,11 +240,14 @@ end if
 if defined K64_RUNTIME
         call    desktop_read_tsc
         mov     [desktop_idle_start],rax
+else
+        pause
+        call    input_test_pointer_poll
 end if
-        sti
-        hlt                             ; sleep until a device IRQ wakes us
-        cli
 if defined K64_RUNTIME
+        sti
+        hlt
+        cli
         call    desktop_read_tsc
         sub     rax,[desktop_idle_start]
         add     [desktop_idle_tsc],rax
@@ -311,6 +296,9 @@ if defined K64_RUNTIME
         call    net_udp_tick
         call    net_tcp_tick
         call    video_gpu_pump
+        call    cfl_poll
+        call    hda_dp_autostart
+        call    hda_dp_poll
         call    video_gop_pump
 end if
         jmp     .loop

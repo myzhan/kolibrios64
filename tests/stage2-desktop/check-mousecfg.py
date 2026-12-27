@@ -19,13 +19,12 @@ def check(art,disk,serial):
         return rt['monitor'](art,command)
     def select_mouse(name):
         table=cmd('info mice')
-        row=next((line for line in table.splitlines() if name.lower() in line.lower()),'')
+        row=next((line for line in table.splitlines() if re.search(name,line,re.I)),'')
         found=re.search(r'Mouse #(\d+)',row)
         if not found:
             raise ValueError(f'missing {name} in QEMU devices {table!r}')
         cmd('mouse_set '+found[1])
-    if serial:
-        select_mouse('PS/2')
+    select_mouse(r'(?:USB|HID) Mouse')
     def open_panel():
         d.click(990,161)
         d.click(990,161)
@@ -115,8 +114,6 @@ def check(art,disk,serial):
     d.wait('keypad release',lambda f:h['pixels'](f,[mouse_field(0)])==((255,255,255),))
     d.click(X+23,Y+318)
     wait_value('wrap_edges',1)
-    d.key('f3')
-    wait_value('ps2_legacy_wheels',1)
     assert cfg()['screensaver']['program']=='/sys/demos/spiral'
     # Start over with the same disk; the program reloads settings via the kernel.
     before=(art/'serial.log').read_bytes().count(b'K64-FOUNDATION-OK')
@@ -128,9 +125,8 @@ def check(art,disk,serial):
         time.sleep(.1)
     d=h['Desktop'](art)
     open_panel()
-    d.wait('persisted NumPad, wrap and legacy-wheel checkboxes',
-           lambda f:h['pixels'](f,[(X+24,Y+263),(X+24,Y+317),(X+24,Y+344)])
-           ==((88,103,134),)*3)
+    d.wait('persisted NumPad and wrap checkboxes',
+           lambda f:h['pixels'](f,[(X+24,Y+263),(X+24,Y+317)])==((88,103,134),)*2)
     print('PASS MouseMul and Mad Mouse state, temporary stop, three button colours, live motion divider, double-click delay, keypad click, INI preservation and reboot')
 
 

@@ -41,16 +41,13 @@ def keyboard(guest):
             yield key
 
 
-def check(art, bin_dir, usb=False):
+def check(art, bin_dir):
     disk = art / 'desktop.img'
     shutil.copyfile(ROOT / 'build/fs-v1/disk-desktop.img', disk)
     guest = art / 'guest'
     serial = guest / 'serial.log'
     drive = f'if=none,id=desktop,format=raw,file={disk}'
     devices = ('virtio-blk-pci,drive=desktop',)
-    if usb:
-        devices += ('qemu-xhci,id=xhci,p2=4,p3=4', 'usb-kbd,bus=xhci.0,port=1,usb_version=1',
-                    'usb-mouse,bus=xhci.0,port=2')
 
     def wait(name, predicate):
         HW['wait_frame'](guest, name, predicate)
@@ -71,10 +68,10 @@ def check(art, bin_dir, usb=False):
                     image.getpixel((500, 300)) == tuple(HW['crop'](frame, 500, 300, 1, 1)))
 
     with HW['machine'](guest, bin_dir, serial=f'file:{serial}', qmp=True, drives=(drive,),
-                       devices=devices, machine='pc,i8042=off' if usb else 'pc'):
+                       devices=devices):
         def booted(_):
             log = serial.read_text() if serial.is_file() else ''
-            return 'K64-FOUNDATION-OK' in log and (not usb or 'K64-USB-HID-OK' in log)
+            return 'K64-FOUNDATION-OK' in log and 'K64-INPUT-OK' in log
 
         wait('boot', booted)
         ui = Desktop(guest)
@@ -135,13 +132,12 @@ def check(art, bin_dir, usb=False):
             time.sleep(.25)
             wait('mousemul-disabled', lambda f: not menu(f))
             key('kp_5', False)
-    print(f'PASS: {"xHCI" if usb else "PS/2"} global shortcuts, Alt+Tab, Direct PNG and MouseMul')
+    print('PASS xHCI global shortcuts, Alt+Tab, Direct PNG and MouseMul')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
-    parser.add_argument('--usb', action='store_true', help='use xHCI USB boot keyboard and mouse')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-global-keys.', dir='/tmp') as work:
-        check(Path(work), args.bin_dir.resolve(), args.usb)
+        check(Path(work), args.bin_dir.resolve())

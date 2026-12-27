@@ -53,7 +53,7 @@ def check(art, disk):
 
     def select_mouse(name):
         mice = monitor('info mice')
-        found = re.search(rf'Mouse #(\d+): [^\r\n]*{re.escape(name)}', mice, re.I)
+        found = re.search(rf'Mouse #(\d+): [^\r\n]*{name}', mice, re.I)
         assert found, mice
         monitor(f'mouse_set {found[1]}')
 
@@ -63,7 +63,7 @@ def check(art, disk):
             if actual is not None:
                 ui.text(f'{column} coordinate {actual}', 220, row, f'{actual:<5}', 'ade8f4', '182532')
 
-    select_mouse('PS/2')
+    select_mouse(r'(?:USB|HID) Mouse')
     launch('mousepos')
     ui.text('Mousepos opened', 113, 137, 'Screen X:', 'e9edf2', '182532')
     ui.move(1, 350)
@@ -140,14 +140,14 @@ def check(art, disk):
     ui.wait('termination script completed', stopped)
     launch('mousepos')
     ui.text('Mousepos after termination', 113, 137, 'Screen X:', 'e9edf2', '182532')
-    select_mouse('PS/2')
+    select_mouse(r'(?:USB|HID) Mouse')
     # The most recent tablet report left x=1. One negative step wraps to
     # zero in normal modulo mode, and the next step wraps to 1023.
     monitor('mouse_move -1 0')
     position(x=0)
     monitor('mouse_move -1 0')
     position(x=1023)
-    print('PASS: Mad Mouse PS/2, keypad and absolute jumps, corner priority and restored MouseCfg mode')
+    print('PASS Mad Mouse USB relative, keypad and tablet jumps, corner priority and restored MouseCfg mode')
 
 
 if __name__ == '__main__':

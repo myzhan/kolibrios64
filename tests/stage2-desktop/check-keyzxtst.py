@@ -15,7 +15,7 @@ tools = runpy.run_path(str(HERE/'check-cmm-tools.py'))
 PORTS = (0xfe,0xfd,0xfb,0xf7,0xef,0xdf,0xbf,0x7f,0)
 
 
-def check(work, bin_dir, usb):
+def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
     manifest = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     manifest.setdefault('/PROGRAMS/KEYZXTST.BIN',str(ROOT/'build/user-keyzxtst/keyzxtst.bin'))
@@ -25,13 +25,11 @@ def check(work, bin_dir, usb):
     serial = guest/'serial.log'
     drive = f'if=none,id=desktop,format=raw,file={disk}'
     devices = ('virtio-blk-pci,drive=desktop',)
-    if usb:
-        devices += ('qemu-xhci,id=xhci,p2=4,p3=4','usb-kbd,bus=xhci.0,port=1,usb_version=1',
-                    'usb-mouse,bus=xhci.0,port=2')
     with HW['machine'](guest,bin_dir,serial=f'file:{serial}',qmp=True,drives=(drive,),
-                       devices=devices,machine='pc,i8042=off' if usb else 'pc'):
+                       devices=devices):
         ui = hotkeys['Desktop'](guest)
         ui.wait('boot',lambda _: serial.is_file() and b'K64-FOUNDATION-OK' in serial.read_bytes())
+        assert b'K64-INPUT-OK' in serial.read_bytes()
         tools['launch'](ui,'keyzxtst')
 
         def matrix(name, down=()):
@@ -117,7 +115,6 @@ def check(work, bin_dir, usb):
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir',type=Path,required=True)
-    parser.add_argument('--usb',action='store_true')
     args=parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-zx-',dir='/tmp') as tmp:
-        check(Path(tmp),args.bin_dir.resolve(),args.usb)
+        check(Path(tmp),args.bin_dir.resolve())

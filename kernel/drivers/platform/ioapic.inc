@@ -5,14 +5,7 @@
 ;;                                                              ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;; IOAPIC bring-up: the indirect register window, the measured version
-;; and the two frozen redirection entries.
-;;
-;; The RTE write order is frozen: high dword (destination) first, then
-;; the low dword, and the low dword always carries mask = 1 during
-;; bring-up. Only the self test legs ever unmask a pin. The 8259 pair
-;; stays fully masked, the IRQ layer owns it.
-;;
+; Shared register access. Only drivers with active devices program routes.
 
 ; ------------------------------------------------------------------
 ; indirect register access, leaves
@@ -34,7 +27,7 @@ input_ioapic_write:
         ret
 
 ; ------------------------------------------------------------------
-; measure VER, program both RTEs masked, verify by read back
+; Measure IOAPIC version and redirection table length.
 ; in
 ; nothing; the IOAPIC page must be mapped, IF must be 0
 ; out
@@ -63,61 +56,6 @@ input_ioapic_bringup:
         mov     [input_ioapic_max], rax
         cmp     eax, INPUT_RTE_MIN
         jb      .eio
-
-        ; pin 1 (keyboard): destination 0 first, then the masked RTE
-        mov     ecx, INPUT_IOAPIC_IDX_KBD_HI
-if defined K64_RUNTIME
-        mov     edx, [irq_bsp_apic_id]
-        shl     edx, 24
-else
-        xor     edx, edx
-end if
-        call    input_ioapic_write
-        mov     ecx, INPUT_IOAPIC_IDX_KBD_LO
-        mov     edx, INPUT_RTE_KBD_MASKED
-        call    input_ioapic_write
-
-        ; pin 12 (mouse): same frozen order
-        mov     ecx, INPUT_IOAPIC_IDX_MOUSE_HI
-if defined K64_RUNTIME
-        mov     edx, [irq_bsp_apic_id]
-        shl     edx, 24
-else
-        xor     edx, edx
-end if
-        call    input_ioapic_write
-        mov     ecx, INPUT_IOAPIC_IDX_MOUSE_LO
-        mov     edx, INPUT_RTE_MOUSE_MASKED
-        call    input_ioapic_write
-
-        ; read back all four dwords: vector, mask, polarity, trigger
-        ; and destination must be exactly what was written
-        mov     ecx, INPUT_IOAPIC_IDX_KBD_HI
-        call    input_ioapic_read
-if defined K64_RUNTIME
-        shr     eax, 24
-        cmp     eax, [irq_bsp_apic_id]
-else
-        test    eax, eax
-end if
-        jnz     .eio
-        mov     ecx, INPUT_IOAPIC_IDX_KBD_LO
-        call    input_ioapic_read
-        cmp     eax, INPUT_RTE_KBD_MASKED
-        jne     .eio
-        mov     ecx, INPUT_IOAPIC_IDX_MOUSE_HI
-        call    input_ioapic_read
-if defined K64_RUNTIME
-        shr     eax, 24
-        cmp     eax, [irq_bsp_apic_id]
-else
-        test    eax, eax
-end if
-        jnz     .eio
-        mov     ecx, INPUT_IOAPIC_IDX_MOUSE_LO
-        call    input_ioapic_read
-        cmp     eax, INPUT_RTE_MOUSE_MASKED
-        jne     .eio
 
         xor     eax, eax
         xor     edx, edx

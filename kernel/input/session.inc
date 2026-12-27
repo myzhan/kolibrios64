@@ -10,7 +10,7 @@ input_session_reset:
         jz      .advance
         mov     edx,ebx
         or      edx,INPUT_SCANCODE_BREAK
-        call    input_keyboard_irq.session
+        call    input_key.session
 .advance:
         inc     ebx
         cmp     ebx,0x80
@@ -26,10 +26,10 @@ input_session_reset:
         ret
 
 input_session_update_buttons:
-        call    input_mouse_irq.combined_buttons
+        call    input_pointer.combined_buttons
         cmp     r10d,[input_mouse_buttons]
         je      .done
         inc     qword [input_activity_sequence]
-        jmp     input_mouse_irq.buttons
+        jmp     input_pointer.buttons
 .done:
         ret

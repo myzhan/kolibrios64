@@ -19,7 +19,7 @@
 ;;   echo.inc     the key buffer pump, the echo and the title text
 ;;   menu.inc     the click edge pump and the start menu open/close
 ;;   taskbar.inc  the repaint base, the app launch pump, the boot wrap
-;;   selftest.inc the six leg host handshake self test
+;;   selftest.inc synthetic events with a monitor capture barrier
 ;;   wallpaper.inc the read only 1024x768 BGRX wallpaper (incbin)
 ;;   data.inc     every mutable byte, 4 KiB aligned at both ends
 ;;
@@ -28,8 +28,7 @@
 ;; instructions into the mapping.
 ;;
 ;; The module calls the video primitives (including video_readback_rect,
-;; the only sanctioned framebuffer read path), input_ioapic_write and
-;; irq_sti_wait, reads the public input/irq/video evidence labels and
+;; the only sanctioned framebuffer read path), irq_sti_wait, reads the public input/irq/video evidence labels and
 ;; the bounded CPU console; task 125 adds exactly one external call,
 ;; app_launch through desktop_launch_pump (the hosted program leg),
 ;; and nothing else outside its own files: whoever includes desktop.asm
@@ -65,7 +64,9 @@ include 'cursor.inc'
 include 'echo.inc'
 include 'menu.inc'
 include 'taskbar.inc'
+if ~ defined K64_RUNTIME
 include 'selftest.inc'
+end if
 include 'wallpaper.inc'
 if defined K64_RUNTIME
 ICONS_USE_WIDE = 1

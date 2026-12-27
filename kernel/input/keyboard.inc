@@ -5,74 +5,14 @@
 ;;                                                              ;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;; The keyboard IRQ handler and the frozen en_US set 1 key maps.
-;;
-;; input_keyboard_irq is called by irq_dispatch with RCX = frame
-;; (unused) inside the interrupt frame: IF = 0, caller saved registers
-;; only, no heap, no unbounded wait, no serial output, no EOI. One call
-;; consumes at most one data byte.
-;;
-;; A masked RTE can leave a pending edge in the IOAPIC IRR that fires
-;; right after the unmask; the handler therefore checks the 8042 OBF
-;; first and ignores a delivery with an empty output buffer. That makes
-;; the phantom harmless and keeps the counters honest.
-;;
-;; Source filter: status bit 5 (AUX) marks a mouse-sourced byte. The
-;; keyboard leaf never consumes it: it returns without reading 0x60
-;; and without touching any counter. The byte keeps OBF full, so the
-;; 8042 keeps IRQ 12 asserted (a masked mouse RTE latches the edge in
-;; the IOAPIC IRR and delivers it right after the unmask); the mouse
-;; leaf consumes the byte on its own delivery. No edge is lost and no
-;; byte is counted by the wrong stream, so the frozen counts derived
-;; from the injection sequence stay exact under both streams live.
-;;
-;; Decoding: 0xE0 prefix state machine, the 0xE1 Pause prefix (the two
-;; payload bytes are swallowed raw, never decoded as modifiers: E1 1D
-;; would otherwise set CTRL), break bit 0x80, the modifier state
-;; machine (LShift/RShift/Ctrl/Alt set-clear, Caps toggles on make),
-;; then the en_US set 1 translation aligned with the 32 bit data32.inc
-;; keymap/keymap_shift semantics. Every key event stores one
-;; 16 byte buffer entry (ascii + raw scancode); extended keys store
-;; raw | 0x100 with ascii 0. Read and write sequences index a ring. A
-;; full ring drops new entries and counts each drop.
-;;
-
-input_keyboard_irq:
-        i8042_read_irq_byte 0, .out
-        inc     qword [input_test_kbd_count]
-.decode:
-        cmp     al, INPUT_SCANCODE_E1
-        jne     .not_e1
-        mov     qword [input_kbd_e1], 2 ; Pause: two payload bytes follow
-        ret
-.not_e1:
-        cmp     qword [input_kbd_e1], 0
-        je      .not_pause
-        dec     qword [input_kbd_e1]
-        ret                             ; swallowed raw, no modifier decode
-.not_pause:
-        cmp     al, INPUT_SCANCODE_E0
-        jne     .not_prefix
-        mov     qword [input_kbd_e0], 1
-        ret
-.not_prefix:
-        movzx   r9d, al                 ; the raw set 1 code
-        mov     r10, r9                 ; buffer raw value
-        xor     r8d, r8d                ; buffer ascii value
-        cmp     qword [input_kbd_e0], 0
+; EDX contains the translated Set 1 code and optional E0 flag.
+input_key:
 if defined K64_RUNTIME
-        je      .ps2
-        mov     qword [input_kbd_e0],0
-        or      r10d,INPUT_RAW_E0_FLAG
-.ps2:
-        mov     edx,1
-        jmp     .sources
 .usb:
         mov     r10d,edx
         movzx   r9d,dl
         xor     r8d,r8d
         mov     edx,2
-.sources:
         ; Only physical Escape can revoke the active session. Releasing
         ; its held keys must precede decoding Escape with local modifiers.
         cmp     r10d,1
@@ -92,7 +32,7 @@ if defined K64_RUNTIME
         xor     r8d,r8d
         mov     edx,4
 .combine:
-        ; Bits 0, 1, 2 track 8042, USB and the software session.
+        ; USB and software session holds are independent.
         lea     rcx,[input_key_sources]
         mov     eax,r10d
         and     eax,INPUT_RAW_E0_FLAG or 0x7f
@@ -105,14 +45,10 @@ if defined K64_RUNTIME
         jz      .accepted
         test    al,dl
         jz      .out
-        ; One repeat source, in priority order USB, 8042, session.
+        ; USB repeats take precedence while both sources hold the key.
         cmp     dl,2
         je      .accepted
         test    al,2
-        jnz     .out
-        cmp     dl,1
-        je      .accepted
-        test    al,1
         jnz     .out
         jmp     .accepted
 .source_break:
@@ -144,10 +80,12 @@ if defined K64_RUNTIME
         jnz     .set_alt
         jmp     .clr_alt
 else
-        je      .plain
-        mov     qword [input_kbd_e0], 0
-        or      r10, INPUT_RAW_E0_FLAG  ; extended key, ascii stays 0
-        jmp     .store
+        inc     qword [input_test_kbd_count]
+        mov     r10d,edx
+        movzx   r9d,dl
+        xor     r8d,r8d
+        test    edx,INPUT_RAW_E0_FLAG
+        jnz     .store
 end if
 .plain:
         mov     r11, [input_kbd_mods]
@@ -257,10 +195,11 @@ if defined K64_RUNTIME
         jc      .out
         call    input_numpad_key
         jc      .out
-        mov     al, [input_ps2_devices]
-        or      al, [input_usb_devices]
+        mov     al,[input_usb_devices]
+        cmp     byte [serial_mouse_state],1
+        je      .queue
         or      al, [i2c_online]
-        test    al, INPUT_PS2_MOUSE
+        test    al, INPUT_DEVICE_POINTER
         jnz     .queue
         test    qword [input_kbd_mods], INPUT_MOD_ALT
         jz      .queue

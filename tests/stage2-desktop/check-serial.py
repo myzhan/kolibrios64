@@ -354,7 +354,7 @@ def check(art, bin_dir, terminal=False, usb=False, secondary=False, source=None,
         listener.listen(1)
         listener.settimeout(25)
         port = listener.getsockname()[1]
-        args = launcher['qemu_argv'](opts, str(art), esp)
+        args = launcher['qemu_argv'](opts, str(art), esp, input_devices=not usb)
         args.extend(('-chardev', f'socket,id=serialpeer,host=127.0.0.1,port={port}'))
         if usb:
             if secondary:
@@ -368,6 +368,8 @@ def check(art, bin_dir, terminal=False, usb=False, secondary=False, source=None,
             if terminal or kterm:
                 args.extend(('-device', 'usb-serial,id=ftdi,chardev=serialpeer,'
                              'always-plugged=on,bus=xhci.0'))
+            for hid in launcher['usb_input_devices']('xhci', first_port=3):
+                args.extend(('-device', hid))
         else:
             args.extend(('-serial', 'chardev:serialpeer'))
         vm = subprocess.Popen(args, cwd=art, stdout=log, stderr=subprocess.STDOUT)

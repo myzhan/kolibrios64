@@ -1,6 +1,5 @@
 use64
 include '../../user/common/events.inc'
-include '../../user/common/pointer-config.inc'
 include '../../user/common/screen.inc'
 include '../../user/common/system.inc'
 include '../../user/common/window.inc'
@@ -14,26 +13,6 @@ org APP_BASE
 
 start:
         mov     ebx,1
-        xor     r12d,r12d
-        xor     ebp,ebp
-        cmp     byte [rdi],'u'
-        sete    bpl
-        cmp     byte [rdi],'l'
-        sete    r12b
-        mov     edi,SYSTEM_POINTER_CONFIG
-        mov     esi,POINTER_PS2_LEGACY_WHEELS
-        mov     rdx,-1
-        mov     eax,SYS_SYSTEM
-        syscall
-        cmp     eax,r12d
-        jne     fail
-        mov     edi,SYSTEM_POINTER_CONFIG
-        mov     esi,POINTER_PS2_LEGACY_WHEELS
-        mov     edx,2
-        mov     eax,SYS_SYSTEM
-        syscall
-        cmp     rax,-1
-        jne     fail
         mov     edi,SYSTEM_WINDOW_PLACE
         mov     esi,128 or (64 shl 16)
         mov     edx,700 or (318 shl 16)
@@ -71,11 +50,8 @@ start:
         call    marker
 
         mov     ebx,3
-        mov     r13d,POINTER_BUTTON_SIDE or POINTER_BUTTON_EXTRA
-        test    ebp,ebp
-        jz      .both
+        ; Report 2 maps the second side button to HID usage 32.
         mov     r13d,POINTER_BUTTON_SIDE or 0x80000000
-.both:
         call    wait_buttons
         mov     r10d,r13d
         xor     r10d,POINTER_BUTTON_SIDE
@@ -84,9 +60,7 @@ start:
         call    wait_scroll
         mov     edi,SYSTEM_POINTER_SCROLL
         call    scroll
-        mov     ecx,2
-        sub     ecx,r12d
-        cmp     eax,ecx
+        cmp     eax,2
         jne     fail
         cmp     edx,SCROLL_POINT
         jne     fail
@@ -94,10 +68,9 @@ start:
         call    scroll
         test    rax,rax
         jnz     fail
-        ; The legacy accumulator contains both axes even after draining
+        ; The combined accumulator contains both axes even after draining
         ; the hit-tested queues. The high word still holds +1 right.
         mov     r10d,0x10002
-        sub     r10d,r12d
         call    drain_wheel
         lea     rdi,[vertical_done]
         call    marker
@@ -134,8 +107,6 @@ start:
         jnz     fail
         mov     r10d,0xffff0000
         call    drain_wheel
-        test    ebp,ebp
-        jz      .passed
         lea     rdi,[left_done]
         call    marker
         mov     r13d,0x80000000
@@ -148,7 +119,6 @@ start:
         call    wait_buttons
         mov     r10d,0x80000000
         call    check_edge
-.passed:
         mov     edi,SYSTEM_POINTER_EXT
         call    scroll
         test    rax,rax
@@ -215,27 +185,6 @@ wait_scroll:
         syscall
         cmp     eax,r14d
         jne     fail
-        ; The Explorer fixture waits for an acknowledgement after each
-        ; wheel report. Its snapshot must agree with the queued event.
-        test    ebp,ebp
-        jnz     .done
-        test    r12d,r12d
-        jnz     .done
-        cmp     r14d,EVENT_EXT_BUTTONS
-        je      .done
-        mov     edi,SYSTEM_POINTER_BUTTONS
-        mov     eax,SYS_SYSTEM
-        syscall
-        cmp     edx,r13d
-        jne     fail
-        and     eax,POINTER_HORIZONTAL_WHEEL or POINTER_VERTICAL_WHEEL
-        mov     edx,POINTER_HORIZONTAL_WHEEL
-        mov     ecx,POINTER_VERTICAL_WHEEL
-        cmp     r14d,EVENT_SCROLL
-        cmove   edx,ecx
-        cmp     eax,edx
-        jne     fail
-.done:
         ret
 
 drain_wheel:
