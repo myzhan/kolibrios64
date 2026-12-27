@@ -184,5 +184,6 @@ static inline void _ksys_draw_bitmap(void *pixels,int x,int y,int w,int h) {
 #include <sys/drawlimits.h>
 #include <sys/blitter.h>
 #include <sys/dirkey.h>
+#include <sys/ramdisk.h>
 #define _ksys_load_pe_driver _ksys_load_driver_opt
 #endif
