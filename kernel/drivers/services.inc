@@ -66,6 +66,8 @@ service_syscall:
         je      .register
         cmp     r15d,SYSTEM_DRIVER_RECEIVE
         je      .receive
+        cmp     r15d,SYSTEM_DRIVER_POLL
+        je      .receive
         jmp     .reply
 
 .load:
@@ -410,6 +412,8 @@ service_syscall:
         cmp     dword [r13+service_state],SERVICE_DONE
         jne     .busy
 .sleep:
+        cmp     r15d,SYSTEM_DRIVER_POLL
+        je      .ok
         mov     rax,[app_thread_running]
         mov     byte [rax+thread_blocked],APP_THREAD_LINK_WAIT
         call    app_task_yield
@@ -432,6 +436,8 @@ service_syscall:
         test    eax,eax
         jnz     .signed
         mov     dword [r13+service_state],SERVICE_ACTIVE
+        mov     rdx,[r13+service_client]
+        mov     [r12+CPU_FRAME_RDX],rdx
         mov     rax,rbx
         jmp     .out
 .reply:

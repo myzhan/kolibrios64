@@ -283,6 +283,7 @@ unauthorized:
         lea     rsi,[source]
         mov     edx,DRIVER_REQUEST_SIZE
         expect SYSTEM_DRIVER_RECEIVE,-5
+        expect SYSTEM_DRIVER_POLL,-5
         mov     esi,1
         xor     edx,edx
         xor     r8d,r8d

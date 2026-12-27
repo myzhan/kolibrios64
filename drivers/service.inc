@@ -1,6 +1,8 @@
 ; Entry for single-threaded native services. The module provides
-; service_name (ASCIIZ) and service_proc(packet, result) using SysV AMD64.
+; service_name (ASCIIZ) and service_proc(packet, result, caller_tid) using SysV AMD64.
 ; Return the number of bytes written or a negative driver error in EAX.
+; DRIVER_SEPARATE_STATUS selects EAX = signed status, EDX = byte count
+; for services with positive error codes in the original IOCTL protocol.
 use64
 org 0x100400000
         db 'K64APP01'
@@ -31,11 +33,32 @@ end if
         test    rax,rax
         js      .failed
 .wait:
+if defined DRIVER_PUMP
+        ; A streaming service must keep supplying DMA while there is no
+        ; pending IOCTL. Return to a blocking receive once it goes idle.
+        call    DRIVER_PUMP
+        test    eax,eax
+        jz      .block
+        mov     edi,SYSTEM_DRIVER_POLL
+        jmp     .take
+.block:
+end if
+        mov     edi,SYSTEM_DRIVER_RECEIVE
+.take:
         lea     rsi,[request]
         mov     edx,DRIVER_REQUEST_SIZE
-        mov     edi,SYSTEM_DRIVER_RECEIVE
         mov     eax,SYS_SYSTEM
         syscall
+if defined DRIVER_PUMP
+        test    rax,rax
+        jnz     .received
+        mov     eax,10
+        mov     edi,4
+        mov     esi,1
+        syscall
+        jmp     .wait
+.received:
+end if
         cmp     rax,-3                    ; unload
         je      .done
         test    rax,rax
@@ -43,6 +66,10 @@ end if
         lea     rdi,[request]
         lea     rsi,[result]
         call    service_proc
+if defined DRIVER_SEPARATE_STATUS
+        mov     r8d,edx
+        movsxd  rdx,eax
+else
         movsxd  rdx,eax
         xor     r8d,r8d
         test    eax,eax
@@ -50,6 +77,7 @@ end if
         mov     r8d,eax
         xor     edx,edx
 .reply:
+end if
         lea     r10,[result]
         mov     rsi,qword [request+DRIVER_REQUEST_ID]
         mov     edi,SYSTEM_DRIVER_REPLY

@@ -27,6 +27,8 @@ SYSTEM_DRIVER_CONTROL = 146    ; RSI -> 6-qword IOCTL, RAX status, RDX bytes ret
 SYSTEM_DRIVER_UNLOAD = 147     ; RSI handle -> 0 when stopped
 SYSTEM_DRIVER_REGISTER = 148   ; RSI name, launched service main thread only
 SYSTEM_DRIVER_RECEIVE = 149    ; RSI packet, RDX capacity, waits, -3 on shutdown
+; Successful receive and poll return the authenticated caller TID in RDX.
+SYSTEM_DRIVER_POLL = 216       ; same packet, 0 if idle, service main thread only
 SYSTEM_DRIVER_REPLY = 150      ; RSI request ID, RDX status, R10 data, R8 length
 DRIVER_IO_HANDLE = 0
 DRIVER_IO_CODE = 8

@@ -15,6 +15,8 @@ service_proc:
         jne     .out
         cmp     rcx,SOUND_VERSION
         je      .version
+        cmp     rcx,SOUND_GET_POSITION
+        je      .position
         cmp     rcx,SOUND_GET_MASTER
         jne     .out
         push    rsi
@@ -38,6 +40,17 @@ service_proc:
         ret
 .version:
         mov     dword [rsi],SOUND_API_VERSION
+        mov     eax,4
+        ret
+.position:
+        push    rsi
+        mov     edi,SYSTEM_PCM_POSITION
+        mov     eax,SYS_SYSTEM
+        syscall
+        pop     rsi
+        test    eax,eax
+        js      .out
+        mov     [rsi],eax
         mov     eax,4
         ret
 .set:
