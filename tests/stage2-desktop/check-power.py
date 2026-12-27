@@ -45,7 +45,11 @@ def check(art, mode, shell=False):
             d.key('ret')
         else:
             d.click(354 + 125, 307 + 71)
-    source = 'Shell' if shell else 'END dialog'
+    wait_power(art, mode, 'Shell' if shell else 'END dialog')
+
+
+def wait_power(art, mode, source):
+    monitor = h['runtime']['monitor']
     deadline = time.monotonic() + 40
     while time.monotonic() < deadline:
         serial = (art / 'serial.log').read_bytes()
