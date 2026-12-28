@@ -3391,6 +3391,10 @@ python3 -B tests/stage2-desktop/check-nec8-image.py build/check-nec8-high --bin-
 python3 -B tests/stage2-desktop/check-ob07.py --bin-dir build/fasm2
 ```
 
+高地址物理页的内核映射会根据 CPU 的 PDPE1GB 能力选择 1 GiB、2 MiB 或 4 KiB 页。两个大内存用例各用开启和关闭 PDPE1GB 的四核 CPU 启动一次。宿主通过 QEMU 读取 CR3，遍历 PML4 第 256 项下的全部页表。逐级检查仅内核可访问、可写、不可执行，并比较两次启动的物理区间、页大小和内核报告的高端总量。
+
+`--full-heap` 另用 fasm2 构建隔离的测试内核。将高地址分配器看到的 GOP 范围改成跨越 2 MiB 边界的两个字节，检查相邻两个 4 KiB 页被排除、其余地址仍有映射，再核对 1 GiB 分配与释放。
+
 基本用例在 5121 MiB 客机中申请 96 MiB。完整用例在 8193 MiB 客机中申请 1 GiB，覆盖两个 PDPT 表项。两种用例还会启动以下配置。
 
 - 1088 MiB 客机将 64 MiB 放在物理地址 4 GiB 以上。申请 96 MiB 时高端空闲计数必须降到零，剩余部分来自低端。校验所有字节并释放后，计数必须完全恢复。

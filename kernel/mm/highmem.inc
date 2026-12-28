@@ -7,6 +7,9 @@ MM_HIGH_LIMIT = 1 shl 39
 MM_HIGH_BANKS = MM_HIGH_LIMIT shr 26
 MM_HIGH_SLOT = (MM_HIGH_BASE shr 39) and 511
 MM_HIGH_HALF = MM_PAGE_SIZE / 2
+MM_HIGH_GIB = 1 shl 30
+MM_HIGH_GIB_BANKS = MM_HIGH_GIB shr 26
+assert MM_HIGH_GIB_BANKS * MM_HIGH_HALF * 8 * MM_PAGE_SIZE = MM_HIGH_GIB
 assert MM_HIGH_BASE + MM_HIGH_LIMIT <= MM_WINDOW_BASE
 
 ; RDI points at an intermediate entry. Return the identity mapped table
@@ -35,6 +38,11 @@ mm_high_table:
 mm_high_init:
         mm_enter
         cld
+        ; vmm_init already verified this extended CPUID leaf for NX.
+        mov     eax,0x80000001
+        cpuid
+        bt      edx,26                     ; PDPE1GB
+        setc    byte [rsp+32]
         mov     rax,[mm_boot_state+MM_BOOT_STATE.cr3_phys]
         lea     r15,[rax+MM_HIGH_SLOT*8]
         cmp     qword [r15],0
@@ -67,11 +75,9 @@ mm_high_init:
 .chunk:
         cmp     r12,r13
         jae     .next
-        ; Split at 2 MiB boundaries and exclude any GOP pages.
-        lea     r14,[r12+0x200000]
-        and     r14,-0x200000
-        cmp     r14,r13
-        cmova   r14,r13
+        ; Clip to this one eligible descriptor and exclude any GOP
+        ; pages before choosing a leaf size. Never span an MMIO hole.
+        mov     r14,r13
         cmp     r12,[mm_high_fb_end]
         jae     .eligible
         mov     rax,[mm_high_fb]
@@ -87,6 +93,53 @@ mm_high_init:
         cmp     r14,rax
         cmova   r14,rax
 .eligible:
+        cmp     byte [rsp+32],0
+        je      .split
+        test    r12d,MM_HIGH_GIB-1
+        jnz     .split
+        lea     rax,[r12+MM_HIGH_GIB]
+        cmp     rax,r14
+        ja      .split
+        mov     rdi,r15
+        call    mm_high_table
+        jc      .out
+        ; Leave scarce low memory available for the 2 MiB page
+        ; directory when a whole set of bitmaps would not fit.
+        cmp     qword [mm_pmm_state+MM_PMM_STATE.free_pages],MM_HIGH_GIB_BANKS
+        jb      .split
+        mov     rbx,r12
+        shr     rbx,26
+        ; Allocate every ownership bitmap before publishing the leaf.
+        ; On shortage the smaller path reuses any prepared banks.
+.prepare:
+        call    mm_pmm_alloc_table
+        test    eax,eax
+        jnz     .split
+        mov     [mm_high_banks+rbx*8],rdx
+        inc     ebx
+        test    bl,MM_HIGH_GIB_BANKS-1
+        jnz     .prepare
+        mov     rax,r12
+        shr     rax,30
+        lea     rdx,[r12+MM_PTE_PS+MM_PTE_P+MM_PTE_RW]
+        bts     rdx,63
+        mov     [rdi+rax*8],rdx
+        mov     rax,-1
+.fill:
+        dec     ebx
+        mov     rdi,[mm_high_banks+rbx*8]
+        mov     ecx,MM_HIGH_HALF/8
+        rep     stosq
+        test    bl,MM_HIGH_GIB_BANKS-1
+        jnz     .fill
+        add     qword [mm_high_total],MM_HIGH_GIB/MM_PAGE_SIZE
+        add     r12,MM_HIGH_GIB
+        jmp     .chunk
+.split:
+        lea     rax,[r12+0x200000]
+        and     rax,-0x200000
+        cmp     r14,rax
+        cmova   r14,rax
         mov     rbx,r12
         shr     rbx,26
         cmp     qword [mm_high_banks+rbx*8],0

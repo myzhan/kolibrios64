@@ -3,6 +3,7 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import runpy
 import struct
 import subprocess
@@ -19,8 +20,49 @@ build = runpy.run_path(str(root / 'tools/build-fat32-image.py'))
 MIB = 1 << 20
 
 
-def test(work, bin_dir, ram, heap, mixed=False):
-    art = work / str(ram)
+def high_map(art, high, large):
+    """Read the active CR3 and walk just the shared high-RAM branch."""
+    monitor = hw['monitor']
+    address = 0x000ffffffffff000
+
+    def table(pa):
+        assert pa < 1 << 32 and not pa % 4096 and pa, hex(pa)
+        path = art / 'table.raw'
+        path.unlink(missing_ok=True)
+        monitor(art, f'pmemsave {pa:#x} 0x1000 "{path}"')
+        return struct.unpack('<512Q', path.read_bytes())
+
+    regions = []
+    counts = {30: 0, 21: 0, 12: 0}
+
+    def walk(entry, base, shift):
+        if not entry & 1:
+            return
+        assert entry & 6 == 2 and entry >> 63, (hex(base), hex(entry))
+        pa = entry & address
+        if shift == 12 or entry & 128:
+            assert shift <= 30 and pa == base >= 1 << 32, (shift, hex(base), hex(entry))
+            counts[shift] += 1
+            if regions and regions[-1][1] == base:
+                regions[-1][1] += 1 << shift
+            else:
+                regions.append([base, base+(1 << shift)])
+            return
+        for i, child in enumerate(table(pa)):
+            walk(child, base+(i << (shift-9)), shift-9)
+
+    registers = monitor(art, 'info registers')
+    cr3 = int(re.search(r'\bCR3=([0-9a-fA-F]+)', registers)[1], 16) & address
+    walk(table(cr3)[256], 0, 39)
+    assert sum(end-start for start, end in regions) == high, (regions, high)
+    assert bool(counts[30]) == (large and high >= 1 << 30), counts
+    print('PASS high RAM supervisor RW/NX mappings, 1 GiB / 2 MiB / 4 KiB leaves',
+          counts[30], counts[21], counts[12])
+    return regions
+
+
+def test(work, bin_dir, ram, heap, mixed=False, large=False, hole=False):
+    art = work / (str(ram)+('-hole' if hole else '-large' if large else ''))
     disk = work / 'disk.img'
     files = fixture_manifest(build, root / 'user/desktop-manifest.json')
     launcher = '/PROGRAMS/LAUNCHER.BIN'
@@ -31,7 +73,8 @@ def test(work, bin_dir, ram, heap, mixed=False):
     # Force one 96 MiB request to use both pools. With a 1 GiB PCI
     # aperture boundary only 64 MiB of the 1088 MiB guest sits above 4 GiB.
     board = 'q35,max-ram-below-4g=1G' if mixed else 'q35'
-    with hw['machine'](art, bin_dir, machine=board, cpus=4, memory=ram,
+    cpu = 'qemu64,+popcnt,' + ('+pdpe1gb' if large else '-pdpe1gb')
+    with hw['machine'](art, bin_dir, machine=board, cpus=4, memory=ram, cpu=cpu,
                        serial=f'file:{log}', drives=(f'if=none,id=desktop,format=raw,file={disk}',),
                        devices=('virtio-blk-pci,drive=desktop',)):
         deadline = time.monotonic() + (180 if heap > 96 else 65)
@@ -68,6 +111,7 @@ def test(work, bin_dir, ram, heap, mixed=False):
             assert raw.count(b'K64-HIGH'*512) >= 3000
         print('PASS ring aliases, shared regions, pipe, socket, futex and clipboard allocation and release')
         print('PASS guest heap zeroing, cross-page file I/O, shrink, regrowth and release')
+        return high_map(art, high, large)
 
 
 def check(work, bin_dir, full):
@@ -80,7 +124,32 @@ def check(work, bin_dir, full):
             flag.append('-iFULL_HEAP = 1')
         subprocess.run([assembler, "-iInclude 'fasm2.inc'", *flag, HERE / 'highmem.asm', work / 'probe.bin'],
                        env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
-        test(work, bin_dir, ram, 1024 if full and ram > 2048 else 96, mixed=ram == 1088)
+        heap = 1024 if full and ram > 2048 else 96
+        normal = test(work, bin_dir, ram, heap, mixed=ram == 1088)
+        if ram > 2048:
+            large = test(work, bin_dir, ram, heap, large=True)
+            assert normal == large, (normal, large)
+            print('PASS same physical ranges with PDPE1GB disabled and enabled')
+            if full:
+                # Substitute only the high allocator's framebuffer bounds.
+                # Two bytes straddling a 2 MiB boundary exclude two pages.
+                boundary = (5 << 30) + 2*MIB
+                marker = '        mov     [mm_high_fb_end],rdx'
+                bounds = f"""        mov     rdx,{boundary-1}
+        mov     [mm_high_fb],rdx
+        add     rdx,2
+{marker}"""
+                kernel = hw['fixture_kernel'](work/'gop', bin_dir, [
+                    ('mm/highmem.inc', marker, bounds)])
+                clipped = test(work, kernel, ram, heap, large=True, hole=True)
+                expected = []
+                for start, end in normal:
+                    if start <= boundary-4096 and end >= boundary+4096:
+                        expected.extend([[start, boundary-4096], [boundary+4096, end]])
+                    else:
+                        expected.append([start, end])
+                assert clipped == expected and clipped != normal, (clipped, normal)
+                print('PASS only the two pages touching the simulated high GOP are excluded')
 
 
 if __name__ == '__main__':
