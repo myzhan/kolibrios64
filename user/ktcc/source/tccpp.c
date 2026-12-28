@@ -1310,7 +1310,7 @@ static void tok_print(const char *msg, const int *str)
         TOK_GET(&t, &str, &cval);
         if (!t)
             break;
-        fprintf(pr,"%s", get_tok_str(t, &cval));
+        fputs(get_tok_str(t, &cval), pr);
     }
     fprintf(pr, "\n");
 }
@@ -1340,13 +1340,14 @@ static void define_print(int v)
     if (define_print_prepared(s) == 0)
         return;
 
-    fprintf(pr, "// #define %s", get_tok_str(v, NULL));
+    fputs("// #define ", pr);
+    fputs(get_tok_str(v, NULL), pr);
     if (s->type.t == MACRO_FUNC) {
         a = s->next;
         fprintf(pr,"(");
         if (a)
             for (;;) {
-                fprintf(pr,"%s", get_tok_str(a->v & ~SYM_FIELD, NULL));
+                fputs(get_tok_str(a->v & ~SYM_FIELD, NULL), pr);
                 if (!(a = a->next))
                     break;
                 fprintf(pr,",");
@@ -1365,14 +1366,17 @@ static void undef_print(int v)
     if (define_print_prepared(s) == 0)
         return;
 
-    fprintf(pr, "// #undef %s\n", get_tok_str(s->v, NULL));
+    fputs("// #undef ", pr);
+    fputs(get_tok_str(s->v, NULL), pr);
+    fputs("\n", pr);
 }
 
 ST_FUNC void print_defines(void)
 {
     Sym *top = define_stack;
     while (top) {
-        define_print(top->v);
+        if (define_find(top->v) == top)
+            define_print(top->v);
         top = top->prev;
     }
 }

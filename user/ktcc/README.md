@@ -331,6 +331,17 @@ with `-MF path`. In a batch, `-MD` writes one rule per object in separate
 `.d` files. Adding `-MF path` collects all rules in a single file and
 writes it after the last successful compilation.
 
+Use `-P1` for standard `#line` directives. Both `-P` and `-P0` suppress
+line markers. The original KTCC macro reports are available with `-E`
+and with libtcc's `TCC_OUTPUT_PREPROCESS`. They list the active initial
+definitions, then report each definition and removal in input order
+using `// #define` and `// #undef` comments. This includes headers.
+
+- `tcc -E -dM /main.c` prints only the report. It suppresses source
+  comments even with `-C`.
+- `tcc -E -dD -P1 -o /main.i /main.c` interleaves the report with the
+  expanded source. The output can be compiled with `tcc -c /main.i`.
+
 ## Argument lists and search paths
 
 `tcc @/build.txt` reads one argument per line, as in the original KTCC.

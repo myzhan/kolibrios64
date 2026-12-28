@@ -1077,7 +1077,9 @@ static void set_dialect(TCCState *s,const char *name) {
 static int compiler_option(TCCState *s,char *arg,char ***cursor) {
     if(!strcmp(arg,"-nostdinc")) s->nostdinc=1;
     else if(!strcmp(arg,"-nostdlib")) s->nostdlib=1;
-    else if(!strcmp(arg,"-P")) s->Pflag=LINE_MACRO_OUTPUT_FORMAT_NONE;
+    else if(!strcmp(arg,"-P") || !strcmp(arg,"-P0")) s->Pflag=LINE_MACRO_OUTPUT_FORMAT_NONE;
+    else if(!strcmp(arg,"-P1")) s->Pflag=LINE_MACRO_OUTPUT_FORMAT_STD;
+    else if(!strcmp(arg,"-dM") || !strcmp(arg,"-dD")) s->dflag=arg[2];
     else if(!strcmp(arg,"-C")) s->option_C=1;
     else if(!strcmp(arg,"-w")) s->warn_none=1;
     else if(!strcmp(arg,"-MD")) s->gen_deps=1;
@@ -1127,6 +1129,20 @@ static int compiler_option(TCCState *s,char *arg,char ***cursor) {
         }
     }
     return 1;
+}
+
+/* Like the original KTCC, list the initial environment before opening
+ * the first input. Later #define and #undef directives are printed by
+ * tccpp as they occur. In -dM mode there is no ordinary token stream,
+ * including for the comment printer. Both streams borrow the same FILE. */
+static void preprocess_output(TCCState *s,FILE *out) {
+    s->output_type=TCC_OUTPUT_PREPROCESS;
+    s->ppfp=s->dflag=='M'?NULL:out;
+    if(!s->ppfp) s->option_C=0;
+    if(s->dflag && !s->dffp) {
+        s->dffp=out;
+        print_defines();
+    }
 }
 
 #ifndef K64_EMBEDDED
@@ -1457,7 +1473,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
                "tcc -r -o combined.o file.c|file.o|file.a ...\r\n"
                "tcc @args.txt (one argument per line)\r\n"
                "tcc [-B dir] [-isystem dir] [-nostdinc] -print-search-dirs\r\n"
-               "tcc -E [-P] [-C] [-o file.i] file.c\r\n"
+               "tcc -E [-P|-P1] [-C] [-dM|-dD] [-o file.i] file.c\r\n"
                "tcc -o /hello.bin /kolibrios/develop/tcc/hello.c\r\n");
         return 0;
     }
@@ -1468,6 +1484,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
     if(shared && (compile_only||preprocess)) tcc_error("-shared conflicts with -c or -E");
     if(preprocess && (count!=1||compile_only||s->gen_deps))
         tcc_error("-E expects one source without -c or -MD");
+    if(!preprocess && s->dflag) tcc_error("-dM and -dD require -E");
     if(!preprocess && (s->option_C||s->Pflag)) tcc_error("-C and -P require -E");
     if(s->deps_outfile&&!s->gen_deps) tcc_error("-MF requires -MD");
     if(cmm && count!=1) tcc_error("expected one C-- source file");
@@ -1517,17 +1534,19 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
             tcc_define_symbol(s,"__ASSEMBLER__",NULL);
             parse_flags=PARSE_FLAG_ASM_FILE;
         }
+        char *buf=NULL;
+        size_t length=0;
+        FILE *stream=NULL;
+        if(preprocess) {
+            stream=dest?open_memstream(&buf,&length):stdout;
+            if(!stream) tcc_error("cannot open preprocessor stream");
+            preprocess_output(s,stream);
+        }
         if(tcc_open(s,files[i].name)<0) tcc_error("cannot open '%s'",files[i].name);
         if(preprocess) {
-            char *buf=NULL;
-            size_t length=0;
-            s->output_type=TCC_OUTPUT_PREPROCESS;
-            s->ppfp=dest?open_memstream(&buf,&length):stdout;
-            if(!s->ppfp) tcc_error("cannot open preprocessor stream");
             int result=tcc_preprocess(s);
             tcc_close();
-            FILE *stream=s->ppfp;
-            s->ppfp=NULL;
+            s->ppfp=s->dffp=NULL;
             if(dest && fclose(stream)) tcc_error("cannot finish preprocessor stream");
             if(result || s->nb_errors) return 1;
             if(dest) {

@@ -184,6 +184,20 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 tcc_error("absolute relocation exceeds 32 bits");
 """+s[pos:]
             if f.name=='tccpp.c':
+                # A redefinition leaves the shadowed symbol on the stack.
+                # Dump only the active entry when listing the environment.
+                s=s.replace('        define_print(top->v);',
+                            '        if (define_find(top->v) == top)\n            define_print(top->v);')
+                # Macro replacement tokens and identifiers can exceed the
+                # fixed diagnostic buffer used by the guest fprintf.
+                s=s.replace('fprintf(pr,"%s", get_tok_str(t, &cval));',
+                            'fputs(get_tok_str(t, &cval), pr);')
+                s=s.replace('fprintf(pr,"%s", get_tok_str(a->v & ~SYM_FIELD, NULL));',
+                            'fputs(get_tok_str(a->v & ~SYM_FIELD, NULL), pr);')
+                s=s.replace('fprintf(pr, "// #define %s", get_tok_str(v, NULL));',
+                            'fputs("// #define ", pr);\n    fputs(get_tok_str(v, NULL), pr);')
+                s=s.replace('fprintf(pr, "// #undef %s\\n", get_tok_str(s->v, NULL));',
+                            'fputs("// #undef ", pr);\n    fputs(get_tok_str(s->v, NULL), pr);\n    fputs("\\n", pr);')
                 first=s.index('/* we use 64 bit numbers */')
                 last=s.index('/* parse number in null terminated string',first)
                 s=s[:first]+(app/'binary-float.c').read_text()+'\n'+s[last:]

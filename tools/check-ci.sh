@@ -505,6 +505,7 @@ run_qemu_desktop() {
     run_check ktcc-whois-source python3 -B tests/stage2-desktop/check-ktcc-whois-source.py --bin-dir "$bin"
     run_check ktcc-getc python3 -B tests/stage2-desktop/check-ktcc-getc.py --bin-dir "$bin"
     run_check objcopy-padding python3 -B tests/stage2-desktop/check-objcopy-padding.py --bin-dir "$bin"
+    run_check ktcc-defines python3 -B tests/stage2-desktop/check-ktcc-defines.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

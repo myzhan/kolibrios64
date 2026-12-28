@@ -31,6 +31,7 @@ void tcc_delete(TCCState *s) {
     /* Diagnostics inside nested headers may unwind before tcc_close. */
     while(file) tcc_close();
     libraries=NULL; /* release_compiler_pages also owns the deferred queue */
+    s->ppfp=s->dffp=NULL; /* The caller owns stdout, even with -dM. */
     core_delete(s);
     release_compiler_pages();
 }
@@ -52,6 +53,8 @@ static void check_kind(TCCState *s,int kind) {
     if(s->static_link && kind==TCC_OUTPUT_DLL) tcc_error("-static conflicts with DLL output");
     if(kind==TCC_OUTPUT_PREPROCESS && (link_options.used || library_count))
         tcc_error("linker options require a link");
+    if(kind!=TCC_OUTPUT_PREPROCESS && s->dflag)
+        tcc_error("-dM and -dD require preprocessing");
     if(kind!=TCC_OUTPUT_PREPROCESS && (s->option_C || s->Pflag))
         tcc_error("-C and -P require preprocessing");
     if((kind==TCC_OUTPUT_MEMORY || kind==TCC_OUTPUT_PREPROCESS) && (s->gen_deps || s->deps_outfile))
@@ -160,6 +163,7 @@ int tcc_compile_string(TCCState *s,const char *text) {
     BEGIN_JOB(s);
     int n=strlen(text);
     parse_flags=0;
+    preprocess_output(s,stdout);
     tcc_open_bf(s,"<string>",n);
     memcpy(file->buffer,text,n);
     tcc_preprocess(s);
@@ -192,6 +196,7 @@ int tcc_add_file(TCCState *s,const char *path,int type) {
             tcc_define_symbol(s,"__ASSEMBLER__",NULL);
             parse_flags=PARSE_FLAG_ASM_FILE;
         } else if(type!=TCC_FILETYPE_C) tcc_error("unsupported file type");
+        if(output_kind==TCC_OUTPUT_PREPROCESS) preprocess_output(s,stdout);
         if(tcc_open(s,path)<0) tcc_error("cannot open '%s'",path);
         k64_debug_lines=debug && type==TCC_FILETYPE_C;
         int result=output_kind==TCC_OUTPUT_PREPROCESS?tcc_preprocess(s):
