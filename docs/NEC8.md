@@ -81,6 +81,8 @@ HWPROBE 的 Output 一行显示端口和标称刷新率，例如 `DP-B 60.000Hz`
 
 端口 B、C、D 分别使用 5、6、7 号引脚。按显示管线检查转换器连接和格式。设置音频输出后等待帧计数变化，使用硬件自动计算的 Maud、Naud，再设置通道分配、DP 音频信息帧和流标签。对带输出放大器的引脚[解除静音](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L753-L760)，回读可选连接、流标签和引脚输出位。参考 [i915 音频使能顺序](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_audio.c#L625-L658)、[音频寄存器](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_audio_regs.h)、[Intel HDA 显示引脚映射](https://github.com/torvalds/linux/blob/v6.6/sound/pci/hda/patch_hdmi.c#L2551-L2636)和[双声道分配](https://github.com/torvalds/linux/blob/v6.6/sound/hda/hdmi_chmap.c#L88)。
 
+播放时，驱动约每四分之一秒检查一次显示音频通路。确认音频功能组仍在 D0 后，先检查 Intel 节点 8 的引脚、转换器及 DP 1.2 使能位。缺失时按当前读值补回这两个控制位，保留其他位并回读，然后重新检查引脚、转换器和信息帧。设置未生效或应答丢失时按现有流程撤销数字输出并重新探测。镜像模式下保留模拟输出。
+
 在支持的控制器上，EDID 探测失败、等待帧变化超时或显示音频配置失败时，驱动保留模拟流，清理本次数字输出，间隔一秒从基础块重新探测，每次连接共尝试三轮。检测到拔线、失锁、重训或端口和管线任一变化后，驱动放弃旧进度和重试计数，待链路稳定后重新探测。若切换器始终保持 HPD 和链路状态，且端口和管线不变，可按 F7 关闭再开启以重读 EDID。
 
 实机测试时用带音频输出的 DP 屏幕，冷启动后低音量播放短促的左右声道测试音，确认第一段完整。检查耳机、模拟输出、屏幕扬声器或屏幕耳机口，记录拔插前后各输出和录音是否连续。另测带多块 EDID 的显示器，并在有声和无声屏幕之间切换。

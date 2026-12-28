@@ -345,6 +345,8 @@ fixture_dp_route_faults:
         mov     dword [fixture_fail_verb],0
         call    fixture_dp_live_power
         jc      .bad
+        call    fixture_dp_live_vendor
+        jc      .bad
         call    fixture_dp_live
         jc      .bad
         mov     byte [fixture_fixed],1
@@ -629,6 +631,94 @@ fixture_dp_live_power:
         dd -2,0x12
         db 1,3,1,DP_ON
         dd 0x200,0x152
+        db 0
+
+fixture_dp_live_vendor:
+        sub     rsp,40
+        mov     ebp,150
+        lea     rdi,[.cases]
+.next:
+        mov     ecx,1
+        call    hda_dp_control
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        call    fixture_dp_active
+        jne     .bad
+        mov     al,[rdi]
+        mov     [fixture_vendor],al
+        mov     eax,[rdi+4]
+        mov     [fixture_fail_verb],eax
+        mov     byte [fixture_fail_skip],0
+        mov     al,[rdi+1]
+        mov     [fixture_fail_mode],al
+        mov     byte [fixture_hits],0
+        add     qword [fixture_time],23
+        call    fixture_dp_poll
+        cmp     byte [fixture_hits],0
+        jne     .bad
+        call    fixture_dp_poll
+        mov     al,[rdi+2]
+        cmp     [hda_dp_state],al
+        jne     .bad
+        cmp     al,DP_ON
+        jne     .fault
+        ; Retain unrelated bits from the live read, even if firmware
+        ; changed them since attach. Never SET on a healthy link.
+        mov     al,[rdi]
+        or      al,3
+        cmp     [fixture_vendor],al
+        jne     .bad
+        cmp     byte [hda_dp_attempt],0
+        jne     .bad
+        jmp     .check
+.fault:
+        cmp     byte [hda_dp_attempt],1
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+.check:
+        mov     al,[rdi+3]
+        cmp     [fixture_hits],al
+        jne     .bad
+        mov     dword [fixture_fail_verb],0
+        mov     ecx,2
+        call    hda_dp_control
+        call    fixture_dp_original
+        jne     .bad
+        cmp     qword [hda_owner],42
+        jne     .bad
+        cmp     byte [r14+0x100],2
+        jne     .bad
+        cmp     dword [fixture_error],0
+        jne     .bad
+        add     rdi,8
+        inc     ebp
+        cmp     byte [rdi],0
+        jne     .next
+        add     rsp,40
+        clc
+        ret
+.bad:
+        add     rsp,40
+        stc
+        ret
+.cases:
+        ; Live byte, fault mode, expected status and matching verb count.
+        db 0x13,0,DP_ON,0
+        dd 0x78113
+        db 0x12,0,DP_ON,1
+        dd 0x78113
+        db 0x11,0,DP_ON,1
+        dd 0x78113
+        db 0x30,0,DP_ON,1
+        dd 0x78133
+        db 0x10,2,DP_NO_HDA,1             ; ignored SET
+        dd 0x78113
+        db 0x10,1,DP_NO_HDA,1             ; applied SET with no response
+        dd 0x78113
+        db 0x13,3,DP_NO_HDA,2             ; failed GET and restore readback
+        dd 0xf8100
         db 0
 
 ; HPD, scanout, audio presence and clocks stay intact throughout. The

@@ -300,7 +300,7 @@ fixture_regs rb 0xc5000'''),
           'DDC segments, malformed CTA, DisplayID 1.3/2.0 audio, retries, HDA mirror, '
           'DP route, PCM IEC coding type, format, full packet restore, '
           'InfoFrame transmit loss and recovery, '
-          'AFG, pin and converter D0 checks and DMA restart, '
+          'Intel vendor enable recovery, AFG, pin and converter D0 checks and DMA restart, '
           'amp reprogramming, live mute detection and restore, lost responses, '
           'analog priority, DP-only PCM, '
           'HPD-high sleep/wake, live scanout stall and wrap, retry deadlines, link-rate rebind, '

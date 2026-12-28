@@ -397,6 +397,11 @@ hda_dp_verify:
         mov     ecx,1
         call    .powered
         jc      .bad
+        ; The Intel pin/converter and DP 1.2 enables may reset while
+        ; AFG D0, HPD and scanout survive. Recover before addressing
+        ; the widgets, then verify the whole route in this same poll.
+        call    hda_dp_vendor_awake
+        jc      .bad
         cmp     byte [hda_dp_pin_power],0
         je      .converter
         mov     ecx,[hda_dp_pin]
