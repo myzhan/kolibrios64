@@ -151,7 +151,7 @@ input_hot_cases:
         mov     dword [pin5_default],00800000h
         mov     r8d,PCM_CAPTURE_LINE
         call    .start
-        mov     edi,[hda_hot_mark]
+        mov     edi,[hda_input_marks+2*4]
         test    edi,edi
         jz      failed
         call    .gain
@@ -170,7 +170,7 @@ input_hot_cases:
         jne     failed
         cmp     dword [mix_gain],80800c0ch
         jne     failed
-        cmp     [hda_hot_mark],edi
+        cmp     [hda_input_marks+2*4],edi
         jne     failed
         cmp     byte [mux_sel],1
         jne     failed
@@ -336,6 +336,24 @@ fsys_check_range:
         ret
 fsys_copy_to_user:
         lea     rax,[hot_pcm]
+        cmp     byte [branch_test],0
+        je      .normal
+        mov     ecx,[branch_offset]
+        add     rax,rcx
+        cmp     rax,rdx
+        jne     failed
+        cmp     r8,PCM_CAPTURE_BYTES
+        jne     failed
+        push    rsi
+        push    rdi
+        lea     rdi,[branch_sink]
+        mov     rsi,rdx
+        mov     ecx,PCM_CAPTURE_BYTES/8
+        rep movsq
+        pop     rdi
+        pop     rsi
+        jmp     .expected
+.normal:
         cmp     byte [cross_test],0
         je      .expected
         add     rax,4096

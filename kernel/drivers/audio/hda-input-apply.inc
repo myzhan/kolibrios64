@@ -38,8 +38,8 @@ hda_input_restore:
         app_leave
         ret
 
-; EDX undo watermark. A live change unwinds only the last selector
-; (or mixer or ADC input) and its pin. Never detach a running ADC.
+; EDX undo watermark. Keep all controls ahead of the first changed
+; connection and never detach a running ADC.
 hda_input_restore_controls:
         app_enter
         mov     r15d,edx
@@ -80,24 +80,24 @@ hda_input_restore_controls:
         app_leave
         ret
 
-hda_input_apply_last:
-        app_enter
-        mov     r12,[hda_hot_stage]
-        mov     r15d,1
-        jmp     hda_input_apply.stage
-
 hda_input_apply:
+        xor     ecx,ecx
+; ECX number of unchanged stages starting at the ADC.
+hda_input_apply_from:
         app_enter
-        lea     r12,[hda_input_path]
         mov     r15d,[hda_input_depth]
-        test    r15d,r15d
-        jz      .io
+        sub     r15d,ecx
+        jbe     .io
+        imul    ecx,HDA_INPUT_STEP
+        lea     r12,[hda_input_path+rcx]
 .stage:
+        mov     ecx,[hda_input_depth]
+        sub     ecx,r15d
+        mov     eax,[hda_input_pending]
+        mov     [hda_input_marks+rcx*4],eax
         cmp     r15d,1
         jne     .program
         mov     [hda_hot_stage],r12
-        mov     eax,[hda_input_pending]
-        mov     [hda_hot_mark],eax
 .program:
         movzx   ebx,byte [r12+IN_NID]
         mov     ebp,[r12+IN_CAPS]

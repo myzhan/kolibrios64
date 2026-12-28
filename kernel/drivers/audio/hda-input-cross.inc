@@ -1,6 +1,6 @@
 ; An alternate route keeps the original stereo 48 kHz / 16-bit stream.
-; Store the first legal path to each pin in firmware order. At most 127
-; pins and 16 stages. Cache a connection list once per widget.
+; Keep pins in firmware order, preferring a path on the active ADC.
+; At most 127 pins and 16 stages. Cache a connection list per widget.
 CROSS_AMP = 0
 CROSS_DEPTH = 4
 CROSS_STAGES = 8
@@ -9,8 +9,22 @@ CROSS_PATH_SIZE = CROSS_STAGES + HDA_INPUT_LIMIT * 2
 ; ESI pin, EBP widget caps, R15D zero-based depth in hda_capture_route.
 hda_cross_record:
         app_enter
-        cmp     byte [hda_hot_slot+rsi],0ffh
+        movzx   ebx,byte [hda_hot_slot+rsi]
+        cmp     bl,0ffh
+        je      .new
+        ; Do not force a DMA restart just because a lower-numbered
+        ; ADC was the first to advertise this pin. Preserve the first
+        ; usable route of the current converter and the original rank.
+        movzx   eax,byte [hda_input_path+IN_NID]
+        cmp     eax,[hda_capture_adc]
         jne     .done
+        imul    ecx,ebx,CROSS_PATH_SIZE
+        cmp     al,[hda_cross_paths+rcx+CROSS_STAGES]
+        je      .done
+        jmp     .path
+.new:
+        cmp     byte [hda_hot_collect],2
+        je      .done
         call    hda_input_classify
         test    eax,eax
         jle     .done
@@ -54,6 +68,20 @@ hda_cross_record:
         dec     r15d
         jnz     .stage
 .done:
+        app_leave
+        ret
+
+; After a converter change, refresh just that ADC's routes to the
+; already registered pins. No sensing, new candidates or control SETs.
+hda_cross_refresh:
+        app_enter
+        call    hda_cross_save
+        mov     ebx,[hda_capture_adc]
+        mov     ebp,dword [hda_input_path+IN_CAPS]
+        mov     byte [hda_hot_collect],2
+        call    hda_capture_route
+        mov     byte [hda_hot_collect],0
+        call    hda_cross_recall
         app_leave
         ret
 
@@ -355,6 +383,34 @@ hda_cross_handover:
 .retire:
         mov     [hda_input_power],dil
         mov     [hda_cross_power],bpl
+        ; A common ADC or selector can precede a new D0 request.
+        ; Reorder the combined pairs by the new path so STOP will
+        ; release the upstream power requests last. At most 16 pairs.
+        lea     rsi,[hda_input_path]
+        mov     ecx,[hda_input_depth]
+        xor     edi,edi
+.stage:
+        cmp     edi,ebp
+        jae     .ordered
+        mov     al,[rsi+IN_NID]
+        mov     ebx,edi
+.find:
+        cmp     al,[hda_cross_power+rbx*2+2]
+        je      .move
+        inc     ebx
+        cmp     ebx,ebp
+        jb      .find
+        jmp     .next
+.move:
+        mov     ax,word [hda_cross_power+rbx*2+2]
+        mov     dx,word [hda_cross_power+rdi*2+2]
+        mov     word [hda_cross_power+rbx*2+2],dx
+        mov     word [hda_cross_power+rdi*2+2],ax
+        inc     edi
+.next:
+        add     rsi,HDA_INPUT_STEP
+        loop    .stage
+.ordered:
         lea     rcx,[hda_input_power]
         call    hda_power_restore
         test    eax,eax
@@ -443,6 +499,10 @@ hda_cross_change:
         call    hda_capture_run
         test    eax,eax
         jnz     .fault
+        cmp     r15d,[hda_capture_adc]
+        jne     .discard
+        call    hda_cross_refresh
+.discard:
         mov     eax,1
         jmp     .finish
 .fault:

@@ -171,23 +171,32 @@ hda_hot_poll:
         cmp     bl,[hda_hot_fixed]
         je      .probe                  ; wake a previously unmeasured fallback
 .commit:
-        ; If the current terminal mux already reaches the chosen pin,
-        ; never disturb the stream even when another ADC also sees it.
+        ; Recheck the path being retired too. Reverting a selector that
+        ; playback has since claimed would change the audible output.
+        call    hda_hot_available
+        jc      .abort
+        ; Prefer a direct edge at the current final widget even if the
+        ; candidate was first encountered under another converter.
         xor     edi,edi
 .local:
         cmp     sil,[r12+IN_EDGES+rdi]
-        je      .terminal
+        je      .same
         inc     edi
         cmp     dil,[r12+IN_COUNT]
         jb      .local
+        imul    eax,ebx,CROSS_PATH_SIZE
+        movzx   eax,byte [hda_cross_paths+rax+CROSS_STAGES]
+        cmp     eax,[hda_capture_adc]
+        jne     .cross
+        mov     edi,-1
+.same:
+        call    hda_hot_change
+        jmp     .status
+.cross:
         call    hda_cross_change
+.status:
         cmp     eax,2
         je      .wait
-        jmp     .status
-.terminal:
-        mov     ebx,edi
-        call    hda_hot_change
-.status:
         test    eax,eax
         js      .fault                  ; release controls before temporary D0
         mov     r15d,eax
@@ -217,93 +226,137 @@ hda_hot_poll:
         xor     eax,eax
         ret
 
-; R12 last stage, EBX new expanded index. Both pins are powered. Undo
-; just the old terminal settings and rebuild the same suffix. Keep the
-; STOP snapshots bounded even when a cable is repeatedly reinserted.
+hda_hot_available:
+        app_enter
+        mov     ecx,[hda_capture_pin]
+        call    hda_input_available
+        jc      .reject
+        mov     ebp,[hda_input_depth]
+        lea     rsi,[hda_input_path]
+.node:
+        movzx   ecx,byte [rsi+IN_NID]
+        call    hda_input_available
+        jc      .reject
+        add     rsi,HDA_INPUT_STEP
+        dec     ebp
+        jnz     .node
+        app_leave
+        clc
+        ret
+.reject:
+        app_leave
+        stc
+        ret
+
+; EBX pin slot, EDI direct terminal index or -1 for a different branch
+; of this ADC. Preserve the DMA descriptor and converter throughout.
 hda_hot_change:
         app_enter
-        movzx   r13d,byte [r12+IN_INDEX]
-        mov     r15d,ebx
-        mov     byte [hda_hot_prev],0ffh
-        ; Only an ADC mux can change the input amp used for live gain.
-        ; Preserve its exact pair (including mute) for both apply and undo.
-        cmp     dword [hda_input_depth],1
-        jne     .change
-        test    dword [r12+IN_CAPS],2
+        mov     r15d,edi
+        mov     ebp,[hda_input_depth]
+        dec     ebp
+        cmp     edi,-1
+        jne     .prepare
+        imul    edi,ebx,CROSS_PATH_SIZE
+        lea     rdi,[hda_cross_paths+rdi]
+        ; A stage is unchanged only if both its widget and expanded
+        ; connection index are unchanged. The first difference must
+        ; select another input on the same ADC, selector or mixer.
+        xor     ebp,ebp
+        lea     rsi,[hda_input_path]
+.prefix:
+        cmp     ebp,[hda_input_depth]
+        jae     .reject
+        cmp     ebp,[rdi+CROSS_DEPTH]
+        jae     .reject
+        mov     al,[rdi+CROSS_STAGES+rbp*2]
+        cmp     al,[rsi+IN_NID]
+        jne     .reject
+        mov     al,[rdi+CROSS_STAGES+rbp*2+1]
+        cmp     al,[rsi+IN_COUNT]
+        jae     .reject
+        cmp     al,[rsi+IN_INDEX]
+        jne     .diverge
+        add     rsi,HDA_INPUT_STEP
+        inc     ebp
+        jmp     .prefix
+.diverge:
+        ; Also checks the prospective suffix against playback. Power
+        ; transitions resume on a later READ, before touching controls.
+        call    hda_cross_ready
+        cmp     eax,2
+        je      .out
+        test    eax,eax
+        jnz     .reject
+.prepare:
+        ; Only divergence at the ADC can change its amplifier index.
+        ; For all other changes even the ADC gain remains untouched.
+        test    ebp,ebp
+        jnz     .change
+        test    dword [hda_input_path+IN_CAPS],2
         jz      .change
         mov     edx,PCM_CAPTURE_GAIN_GET
         call    hda_input_gain
         test    eax,eax
-        js      .unchanged
+        js      .reject
         mov     esi,eax
 .change:
-        mov     edx,[hda_hot_mark]
+        mov     eax,[hda_capture_pin]
+        movzx   r13d,byte [hda_hot_slot+rax]
+        mov     r12d,[hda_input_marks+rbp*4]
+        call    hda_cross_save
+        mov     edx,r12d
         call    hda_input_restore_controls
         test    eax,eax
         jnz     .fault
-        mov     ebx,r15d
+        cmp     r15d,-1
+        je      .route
+        mov     rax,[hda_hot_stage]
+        mov     [rax+IN_INDEX],r15b
+        jmp     .bind
+.route:
+        call    hda_cross_load
+.bind:
         call    hda_hot_apply
         test    eax,eax
         jnz     .rollback
-        ; hda_power_input wakes the pin last. Return it to its original
-        ; request after restoring its controls, then transfer the new log.
-        movzx   edi,byte [hda_input_power]
-        test    edi,edi
-        jz      .transfer
-        mov     al,[r12+IN_EDGES+r13]
-        cmp     [hda_input_power+rdi*2],al
-        jne     .transfer
-        mov     word [rsp+32],0101h
-        mov     ax,word [hda_input_power+rdi*2]
-        mov     [rsp+34],ax
-        lea     rcx,[rsp+32]
-        call    hda_power_restore
+        call    hda_cross_handover
         test    eax,eax
         jnz     .fault
-        dec     edi
-        mov     [hda_input_power],dil
-.transfer:
-        cmp     byte [hda_hot_power],0
-        je      .discard
-        cmp     dil,[hda_input_power+1]
-        jae     .fault
-        mov     ax,word [hda_hot_power+2]
-        mov     word [hda_input_power+rdi*2+2],ax
-        inc     byte [hda_input_power]
-        mov     byte [hda_hot_power],0
         jmp     .discard
 .rollback:
-        mov     edx,[hda_hot_mark]
+        mov     edx,r12d
         call    hda_input_restore_controls
         test    eax,eax
         jnz     .fault
+        call    hda_cross_recall
         mov     ebx,r13d
         call    hda_hot_apply
         test    eax,eax
         jnz     .fault
 .discard:
         mov     eax,1
-        jmp     .out
+        jmp     .finish
 .fault:
         mov     eax,FS_EIO
-        jmp     .out
-.unchanged:
+        jmp     .finish
+.reject:
         xor     eax,eax
+.finish:
+        mov     byte [hda_hot_prev],0ffh
 .out:
         app_leave
         ret
 
-; EBX target index, ESI saved ADC pair if applicable. The pin control
-; must be read again: using the old pin's bias on this one is unsafe.
+; EBX pin slot, EBP first affected stage, ESI saved ADC pair if needed.
+; Always read this pin's own control before choosing a bias.
 hda_hot_apply:
         app_enter
-        mov     [r12+IN_INDEX],bl
-        movzx   ecx,byte [r12+IN_EDGES+rbx]
+        movzx   ecx,byte [hda_hot_nid+rbx]
         mov     [hda_capture_pin],ecx
-        movzx   edx,byte [hda_hot_slot+rcx]
-        mov     eax,[hda_hot_wcaps+rdx*4]
+        mov     eax,[hda_hot_wcaps+rbx*4]
         mov     [hda_input_pin_wcaps],eax
-        mov     eax,[hda_hot_caps+rdx*4]
+        mov     eax,[hda_hot_caps+rbx*4]
         mov     [hda_input_pin_caps],eax
         mov     edx,HDA_GET_PIN_CONTROL
         call    hda_verb
@@ -311,15 +364,16 @@ hda_hot_apply:
         cmp     eax,-1
         je      .fault
         mov     [hda_capture_ctl],al
-        call    hda_input_apply_last
+        mov     ecx,ebp
+        call    hda_input_apply_from
         test    eax,eax
         jnz     .fault
         call    hda_input_pin_enable
         test    eax,eax
         jnz     .fault
-        cmp     dword [hda_input_depth],1
-        jne     .ok
-        mov     ebp,[r12+IN_CAPS]
+        test    ebp,ebp
+        jnz     .ok
+        mov     ebp,dword [hda_input_path+IN_CAPS]
         test    ebp,2
         jz      .ok
         mov     ebx,[hda_capture_adc]

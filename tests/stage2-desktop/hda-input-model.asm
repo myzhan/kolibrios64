@@ -259,6 +259,7 @@ start:
         call    input_detection_cases
         call    input_hot_cases
         call    input_cross_cases
+        call    input_branch_cases
         mov     r13d,PCM_CAPTURE_LINE
         call    hda_capture_find
         cmp     eax,APP_ENOENT
@@ -752,6 +753,7 @@ include 'hda-input-power-model.inc'
 include 'hda-input-detect-model.inc'
 include 'hda-input-hot-model.inc'
 include 'hda-input-cross-model.inc'
+include 'hda-input-branch-model.inc'
 
 hda_output_settle:
         cmp     byte [delay_error],0
@@ -839,6 +841,12 @@ hda_verb:
         stc
         ret
 .sleep:
+        cmp     byte [branch_test],0
+        je      .normal_sleep
+        shl     dword [power_order],4
+        or      [power_order],ecx
+        jmp     .save
+.normal_sleep:
         cmp     byte [hot_test],0
         je      .not_live
         cmp     ecx,3
@@ -1192,6 +1200,12 @@ hda_verb:
         mov     eax,-1
         jmp     .ok
 .route:
+        cmp     byte [branch_protect],0
+        je      .adc
+        ; Changes beyond the ADC must not write its mux, gain or tag.
+        cmp     edx,080000h
+        jb      failed
+.adc:
         cmp     edx,020011h
         je      .format
         cmp     edx,024011h
@@ -1331,9 +1345,14 @@ hda_stream dq 0
 hda_owner dq 0
 cross_test db 0
 cross_tag db 0
+cross_pin db 4
 cross_format dw 4011h
 cross_gain dw 4241h
 cross_resets dd 0
+branch_test db 0
+branch_protect db 0
+branch_offset dd 0
+branch_sink rb PCM_CAPTURE_BYTES
 hda_capture_next dd 0
 hda_capture_unread dd 0
 hda_capture_time dd 0

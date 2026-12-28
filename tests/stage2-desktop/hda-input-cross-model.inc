@@ -264,7 +264,7 @@ cross_adc:
         mov     eax,1
         cmp     edx,HDA_GET_PARAMETER+0eh
         je      .ok
-        mov     eax,4
+        movzx   eax,byte [cross_pin]
         cmp     edx,HDA_GET_CONNECTION
         je      .ok
         movzx   eax,[cross_tag]

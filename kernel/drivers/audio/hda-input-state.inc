@@ -15,16 +15,16 @@ hda_input_path rb HDA_INPUT_LIMIT * HDA_INPUT_STEP
 ; Selectors instead touch one input, one output and the connection.
 ; The pin adds a stereo gain pair and one control byte. Keep the ADC
 ; binding and power requests separate to restore them first and last.
+hda_input_marks rd HDA_INPUT_LIMIT     ; undo count before each active stage
 hda_input_pending dd 0
 hda_input_undo rd HDA_INPUT_LIMIT * 34 + 3
 hda_input_converter dq 0
 hda_input_power db 0,HDA_INPUT_LIMIT + 1
                 rw HDA_INPUT_LIMIT + 1
 
-; One active capture descriptor. Last stage changes need no DMA reset.
+; One active capture descriptor. Same-ADC changes need no DMA reset.
 align 8
 hda_hot_stage dq 0
-hda_hot_mark dd 0
 hda_hot_time dd 0
 hda_hot_codec dd 0
 hda_hot_wcaps rd 128
