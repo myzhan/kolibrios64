@@ -892,6 +892,35 @@ def check_multiple_keyboards(case, bin_dir):
 .test_inject:
         mov     edx,CPU_PUTS_MAX
         call    cpu_com1_puts
+        ; Two keyboards, two USB usages, one Set 1 key. Hand the hold
+        ; across aliases on the second keyboard before releasing it.
+        lea     rcx,[test_us]
+        call    xhci_boot_keyboard
+        mov     r14,r12
+        mov     r12,rbp
+        lea     rcx,[test_iso]
+        call    xhci_boot_keyboard
+        mov     r12,r14
+        lea     rcx,[xhci_empty_report]
+        call    xhci_boot_keyboard
+        mov     r12,rbp
+        lea     rcx,[test_both]
+        call    xhci_boot_keyboard
+        lea     rcx,[test_us]
+        call    xhci_boot_keyboard
+        cmp     dword [r12+KBD_REPEAT_SCAN],0x2b
+        jne     .test_alias_fail
+        lea     rcx,[xhci_empty_report]
+        call    xhci_boot_keyboard
+        cmp     dword [r12+KBD_REPEAT_SCAN],0
+        jne     .test_alias_fail
+        cmp     word [test_alias_counts],0x0101
+        jne     .test_alias_fail
+        lea     rcx,[test_alias_ok]
+        mov     edx,CPU_PUTS_MAX
+        call    cpu_com1_puts
+.test_alias_fail:
+        mov     r12,r14
         lea     rcx,[test_shift]
         call    xhci_boot_keyboard
         mov     r14,r12
@@ -912,11 +941,25 @@ def check_multiple_keyboards(case, bin_dir):
         jmp     .resubmit"""),
         ('drivers/usb/xhci-hid.inc', 'xhci_empty_report dq 0',
          """xhci_empty_report dq 0
+test_us dq 0x310000
+test_iso dq 0x320000
+test_both dq 0x31320000
+test_alias_counts dw 0
+test_alias_ok db 'K64-TEST-SHARED-SCAN',13,10,0
 test_shift dq 2
 test_shift_b dq 0x05050002
 test_rollover dq 0x0101010101010000
 test_first_kbd db 'K64-TEST-HOLDER-1',13,10,0
 test_next_kbd db 'K64-TEST-HOLDER-2',13,10,0"""),
+        ('drivers/usb/hid-boot-keys.inc', 'xhci_emit_key:', """xhci_emit_key:
+        cmp     edx,0x2b
+        jne     .test_break
+        inc     byte [test_alias_counts]
+.test_break:
+        cmp     edx,0xab
+        jne     .test_done
+        inc     byte [test_alias_counts+1]
+.test_done:"""),
         ('drivers/usb/hid-boot-keys.inc', '        mov     [r12+KBD_LED_SENT],al\n.out:',
          """        mov     [r12+KBD_LED_SENT],al
         add     al,'0'
@@ -961,20 +1004,22 @@ align 4"""),
         for key in ('b', 'c'):
             monitor(case, f'sendkey {key} 35')
             time.sleep(.15)
-        hardware['text'](case, 'combined', 206, 269, 'BC', 'e9edf2', '263b4c', rows=14)
+        hardware['text'](case, 'combined', 206, 269, '\\BC', 'e9edf2', '263b4c', rows=14)
+        if 'K64-TEST-SHARED-SCAN' not in serial.read_text():
+            raise ValueError('USB aliases did not yield one make, one break and a continuous repeat')
         holder = re.search(r'K64-TEST-HOLDER-([12])', serial.read_text()).group(1)
         monitor(case, f'device_del k{holder}')
         hardware['wait_frame'](case, 'removed', lambda _: 'K64-USB-SLOT-RELEASED' in serial.read_text())
         monitor(case, 'sendkey d 35')
-        hardware['text'](case, 'released', 206, 269, 'BCd', 'e9edf2', '263b4c', rows=14)
+        hardware['text'](case, 'released', 206, 269, '\\BCd', 'e9edf2', '263b4c', rows=14)
         monitor(case, 'sendkey caps_lock 35')
         wait_led(2, 7)
         monitor(case, f'device_add usb-kbd,id=replacement,bus=xhci.0,port={holder},usb_version=1')
         wait_led(2, 8)
         monitor(case, 'sendkey e 35')
-        hardware['text'](case, 'replaced', 206, 269, 'BCdE', 'e9edf2', '263b4c', rows=14)
+        hardware['text'](case, 'replaced', 206, 269, '\\BCdE', 'e9edf2', '263b4c', rows=14)
         monitor(case, 'sendkey f 900')
-        hardware['text'](case, 'repeat', 206, 269, 'BCdEFF', 'e9edf2', '263b4c', rows=14)
+        hardware['text'](case, 'repeat', 206, 269, '\\BCdEFF', 'e9edf2', '263b4c', rows=14)
     print('PASS: four USB keyboards share modifiers, duplicate keys, rollover, LEDs and hotplug')
 
 

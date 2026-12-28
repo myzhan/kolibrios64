@@ -1711,7 +1711,7 @@ python3 tests/stage2-desktop/check-xhci.py build/test-xhci/nkro \
     --bin-dir build/fasm2 --nkro-only
 ```
 
-多键盘用例接入四把 USB 键盘。QEMU 把按键发送给其中一把，夹具在另一把的端点注入 Shift、重复的 B 用法和按键溢出报告。Tinypad 应显示 `BC`。拔出按住 Shift 的键盘后，剩余键盘输入小写 `d`。测试检查四把键盘的 Caps Lock 指示灯更新完成，替换键盘接入时继承锁定状态。输入 E 后长按 F，文本应以 `BCdEFF` 开头。
+多键盘用例接入四把 USB 键盘。两把键盘分别使用原版映射到同一扫描码 0x2B 的 USB 用法 0x31 和 0x32。夹具交替释放、同时按下和切换这两个键，核对总共一次按下、一次释放，且中途保持自动重复。QEMU 把按键发送给其中一把，夹具在另一把的端点注入 Shift、重复的 B 用法和按键溢出报告。Tinypad 应显示 `\BC`。拔出按住 Shift 的键盘后，剩余键盘输入小写 `d`。测试检查四把键盘的 Caps Lock 指示灯更新完成，替换键盘接入时继承锁定状态。输入 E 后长按 F，文本应以 `\BCdEFF` 开头。
 
 ```sh
 python3 tests/stage2-desktop/check-xhci.py build/test-xhci/keyboards \

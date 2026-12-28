@@ -122,6 +122,13 @@ xhci_keyboard_update:
         input_enter
         mov     r15,r12
         mov     rsi,rcx
+        ; Both callers pass a temporary bitmap. USB 31h and 32h share
+        ; Set 1 code 2Bh. Fold after merging report IDs, before diffing
+        ; or counting keyboard owners. Keep the per-ID holds independent.
+        btr     qword [rsi],0x32
+        jnc     .normalized
+        bts     qword [rsi],0x31
+.normalized:
         mov     rbx,[rsi]
         mov     rbp,[rsi+8]
         cmp     rbx,[r15+KBD_KEYS]
