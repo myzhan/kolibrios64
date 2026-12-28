@@ -3473,6 +3473,7 @@ python3 -B tools/compare-ktcc-api.py --unmatched
 python3 -B tools/gen-ktcc.py --check
 python3 -B tests/stage2-desktop/check-ktcc-file.py --bin-dir build/fasm2 --require-upstream
 python3 -B tests/stage2-desktop/check-ktcc-file-storage.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-ctype.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-clipboard.py --bin-dir build/fasm2 --require-upstream
 python3 -B tests/stage2-desktop/check-ktcc-window.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-memory64.py --bin-dir build/fasm2
@@ -3481,6 +3482,8 @@ python3 -B tests/stage2-desktop/check-ktcc-memory64.py --bin-dir build/fasm2
 原版源码放在 `../kolibrios` 时，文件专项直接编译原版 KTCC 的 `rename.c`、`remove.c` 和 `sys/dir.c`，剪贴板专项提取原版 PasswordGen 的复制函数。没有原版树时，可去掉两条客机命令的 `--require-upstream` 运行本地用例。文件测试检查跨 4 GiB 偏移不回绕、短读字节数、目录记录编码、工作目录截断和子进程参数。测试盘使用 FAT32，不能据此证明超过 4 GiB 的单文件可写。
 
 文件流存储专项让同一份 C 程序分别使用 KTCC 内嵌运行库与 `CRT0.O -lc`。它检查调用者提供的 FILE 存储、目录拒绝、重开、刷新失败和退出写回，最后从宿主读回 FAT32 文件内容。
+
+字符分类专项在两个链接方式下逐项比对 257 个表项、11 个掩码、函数指针和大小写转换。CI 从固定原版提交检出 `libc.obj/source/ctype/is.c`。设置 `K64_KTCC_REFERENCE` 时要求该文件存在。独立检出 64 位仓库时可用测试内置的原版表值。
 
 窗口专项检查两个线程窗口重叠处的颜色和键盘焦点，同时验证失效线程标识。内存专项在 5121 MiB 客机中核对内存页、内核堆、缺页计数、版本记录及包含零字节的诊断输出，再测试稀疏内存和大目标文件。
 

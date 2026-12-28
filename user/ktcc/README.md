@@ -923,6 +923,13 @@ occupy a separate archive member so `-lconsole -lm -lc` also works.
 collation uses C locale byte order. This check covers external symbol
 resolution. The 64-bit calling convention and pointer sizes apply.
 
+`<ctype.h>` exposes the original 257-entry `unsigned short __is` table
+and the masks from `__ALNUM` through `__XDIGIT`. Index it with
+`__is[c + 1]` for EOF or an unsigned byte. The first slot and all entries
+above ASCII are zero. The original `__BLANK` mask corresponds to
+`isspace`. Use `isblank` for only space and horizontal tab. The classifiers
+are callable functions and return the same mask bits as the table.
+
 ## C-- examples
 
 The CMM driver translates a subset of SPHINX C-- into C before invoking

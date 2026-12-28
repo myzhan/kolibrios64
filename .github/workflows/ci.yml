@@ -73,6 +73,7 @@ jobs:
             /programs/develop/ktcc/libc.obj/source/stdio/rename.c
             /programs/develop/ktcc/libc.obj/source/stdio/remove.c
             /programs/develop/ktcc/libc.obj/source/sys/dir.c
+            /programs/develop/ktcc/libc.obj/source/ctype/is.c
       - name: Run regression checks
         run: PATH="/usr/bin:$PATH" bash tools/check-ci.sh "$SUITE"
         env:
