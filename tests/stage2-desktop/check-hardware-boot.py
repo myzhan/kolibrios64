@@ -277,13 +277,14 @@ def check(art, bin_dir):
 
         shell_text('root-shell', '0:/> ')
         key('c', 'd', 'spc', 'slash', 'r', 'd', 'ret')
-        shell_text('stat-rd', '0:/rd> ')
+        # Physical device names bypass the default volume prefix.
+        shell_text('stat-rd', '/rd> ')
         key('l', 's', 'spc', 'minus', '1', 'ret')
         shell_text('rd-entries', '1/')
         key('r', 'm', 'spc', 'slash', 'r', 'd', 'ret')
         shell_text('rd-readonly', 'Operation failed.')
         key('c', 'd', 'spc', '1', 'ret')
-        shell_text('rd-partition', '0:/rd/1> ')
+        shell_text('rd-partition', '/rd/1> ')
     if payload.read_bytes() != image.read_bytes():
         raise ValueError('runtime RAM disk writes modified the source image')
     print('PASS: FAT32 save via /rd/1 and reopen via volume 0, with the firmware image unchanged')

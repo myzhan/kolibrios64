@@ -28,14 +28,14 @@ def check_variant(work, bin_dir, model, target, shadow, second_port):
     pcix = target in EARLY_PCIX_VARIANTS
     nic = 'e1000-82544gc' if pcix else 'e1000'
     emulated_id = 0x100c if pcix else 0x100e
+    # Substitute only the legacy device ID, after the PCH probes.
+    match = '        mov     ecx, eax\n        call    i8254x_match_fiber'
     edits = [
-        (ETHERNET, '        shr     eax, 16\n        mov     ecx, eax',
-         f'''        shr     eax, 16
-        cmp     eax, {emulated_id:#x}
+        (ETHERNET, match, f'''        cmp     eax, {emulated_id:#x}
         jne     .fixture_intel_other
         mov     eax, {target:#x}
 .fixture_intel_other:
-        mov     ecx, eax'''),
+{match}'''),
         (INTEL, '        mov     r12d, eax', f'        mov     r12d, {(target << 16) | 0x8086:#x}'),
     ]
     gpio_mdio = target == 0x1004

@@ -16,13 +16,14 @@ void shell_usage(void) { ++bad_args; }
 void shell_error(void) { ++errors; }
 long shell_stat(const char *path, void *info)
 {
-    assert(info == file_info);
+    unsigned char *result = info;
     if (!strcmp(path, "/denied")) return -5;
-    if (!strcmp(path, "/plain")) { file_info[8] = 0; return 0; }
-    if (strcmp(path, "/dst") && strcmp(path, "/cwd") && strcmp(path, "1:/") &&
+    int plain = !strcmp(path, "/plain");
+    if (!plain && strcmp(path, "/dst") && strcmp(path, "/cwd") && strcmp(path, "1:/") &&
         strcmp(path, "/cwd/d") && strlen(path) < 4090 &&
         (strcmp(path, "1:/race") || !calls)) return -3;
-    file_info[8] = 16;
+    memset(result, 0, sizeof file_info);
+    result[8] = plain ? 0 : 16;
     return 0;
 }
 
@@ -94,6 +95,12 @@ int main(void)
 {
     shell_initial_directory();
     assert(!strcmp(current_path, "/"));
+    /* Program lookup uses private stat storage. Leave the file commands' buffer intact. */
+    file_info[8] = 0x55;
+    assert(shell_find_program("/plain", 0));
+    assert(!shell_find_program("/dst", 0));
+    assert(!shell_find_program("/denied", 0));
+    assert(file_info[8] == 0x55);
     shell_cd((char[]){"/k"});
     assert(!strcmp(current_path, "k:/") && !strcmp(inherited, "0:/system"));
     shell_cd((char[]){"/kolibrios"});
