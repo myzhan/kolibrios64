@@ -9,7 +9,7 @@ static unsigned char *module_image;
 static int output_kind,finished;
 static DefTable definitions;
 static LinkOptions link_options;
-static struct { char *name; int whole,group; } libraries[64];
+static DriverInput *libraries;
 static int library_count,debug;
 
 TCCState *tcc_new(void) {
@@ -30,6 +30,7 @@ void tcc_delete(TCCState *s) {
     module_image=NULL;
     /* Diagnostics inside nested headers may unwind before tcc_close. */
     while(file) tcc_close();
+    libraries=NULL; /* release_compiler_pages also owns the deferred queue */
     core_delete(s);
     release_compiler_pages();
 }
@@ -104,7 +105,11 @@ int tcc_set_options(TCCState *s,const char *options) {
             if(!value || !*value) tcc_error("missing argument for '%s'",arg);
             if(arg[1]=='L') tcc_add_library_path(s,value);
             else {
-                if(library_count==64) tcc_error("too many libraries");
+                if(library_count==ARG_COUNT) tcc_error("too many libraries");
+                if(!(library_count&(library_count-1))) {
+                    unsigned capacity=library_count?2*library_count:1;
+                    libraries=tcc_realloc(libraries,capacity*sizeof(*libraries));
+                }
                 libraries[library_count].name=tcc_strdup(value);
                 libraries[library_count].group=link_options.group;
                 libraries[library_count++].whole=link_options.whole;

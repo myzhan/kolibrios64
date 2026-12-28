@@ -467,6 +467,7 @@ run_qemu_desktop() {
     run_check ktcc-ted-syntax python3 tests/stage2-desktop/check-ktcc-ted-syntax.py --bin-dir "$bin"
     run_check ktcc-ted-ui python3 tests/stage2-desktop/check-ktcc-ted-ui.py --bin-dir "$bin"
     run_check ktcc-cli python3 tests/stage2-desktop/check-ktcc-cli.py --bin-dir "$bin"
+    run_check ktcc-batch python3 -B tests/stage2-desktop/check-ktcc-batch.py --bin-dir "$bin"
     run_check ktcc-run python3 tests/stage2-desktop/check-ktcc-run.py --bin-dir "$bin"
     run_check ktcc-stdin python3 tests/stage2-desktop/check-ktcc-stdin.py --bin-dir "$bin"
     run_check terminal-stdin python3 tests/stage2-desktop/check-terminal-stdin.py --bin-dir "$bin"

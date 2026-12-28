@@ -353,8 +353,12 @@ The following list builds two objects with the same macro settings.
 ```
 
 Lists are limited to eight nested levels, 128 expansions and 256 KiB in
-total. The expanded command can contain 4096 arguments, including up to
-64 input files and library requests.
+total. The expanded command can contain 4096 arguments. Inputs, library
+requests and options share this budget. The driver allocates records for
+the expanded command and checks all batch output names before writing
+the first object. Each source keeps its own language selection. The
+embedded compiler can queue 4096 library requests across calls to
+`tcc_set_options` in one context.
 
 Use `-I` for project headers and `-isystem` for additional system
 directories, which are searched after project headers. `-nostdinc` omits

@@ -739,16 +739,27 @@ static void load_link_file(TCCState *s,DefTable *defs,int relocatable,const char
     read_link_file(s,&inputs,path,group);
 }
 
+/* The command driver and libtcc both retain the options in effect at
+ * each input. The expanded argument budget also bounds deferred -l. */
+enum { ARG_COUNT=4096 };
+typedef struct {
+    char *name;
+    int group;
+    unsigned short position;
+    unsigned char library,language,whole;
+} DriverInput;
+
 #ifndef K64_EMBEDDED
 /* As in KTCC's tcc_parse_args1(), list files have one argument per
  * line. Embedded spaces and quotes are part of the argument. Expand once
  * so every translation unit sees the same options and list contents. */
-enum { LIST_DEPTH=8, LIST_BYTES=256*1024, LIST_COUNT=128, ARG_COUNT=4096 };
+enum { LIST_DEPTH=8, LIST_BYTES=256*1024, LIST_COUNT=128 };
 typedef struct {
     int argc,nlists;
     int run,operand,program_args;
     unsigned bytes;
     char **argv,**lists;
+    DriverInput *inputs;
     char *active[LIST_DEPTH];
 } Arguments;
 
@@ -977,31 +988,59 @@ static char *default_output(const char *src,const char *suffix) {
     return !strcmp(src,"-")?tcc_strdup("a.out"):with_suffix(src,suffix);
 }
 
-/* Reject ambiguous output names before publishing the first object. */
-static void check_batch(TCCState *s,char **files,unsigned count) {
-    static char first[4100];
-    char *outputs[64];
+/* Index each canonical path once instead of calling getcwd for every
+ * input/output pair. At most half the slots are occupied. */
+enum { BATCH_NEW, BATCH_SOURCE, BATCH_OBJECT, BATCH_DEPENDENCY };
+typedef struct { char *name; int kind; } BatchName;
+
+static BatchName *batch_name(BatchName *names,unsigned mask,const char *path) {
+    static char key[4100];
+    canonical(path,key);
+    unsigned hash=0;
+    for(const unsigned char *p=(unsigned char *)key;*p;p++) hash=hash*31+*p;
+    while(names[hash&mask].name && strcmp(names[hash&mask].name,key)) hash++;
+    BatchName *slot=names+(hash&mask);
+    if(!slot->name) slot->name=tcc_strdup(key);
+    return slot;
+}
+
+/* Validate all destinations before the first write. Compact argv in
+ * place so later translation units only replay compiler options. */
+static void check_batch(TCCState *s,Arguments *args,unsigned count) {
+    unsigned capacity=8;
+    while(capacity<2*(3*count+args->nlists)) capacity*=2;
+    BatchName *names=tcc_mallocz(capacity*sizeof(*names));
+    unsigned mask=capacity-1;
+    for(int i=0;i<args->nlists;i++) batch_name(names,mask,args->lists[i])->kind=BATCH_SOURCE;
     for(unsigned i=0;i<count;i++) {
-        const char *ext=strrchr(files[i],'.');
-        if(link_extension(ext))
+        DriverInput *input=args->inputs+i;
+        if(!input->language && link_extension(strrchr(input->name,'.')))
             tcc_error("expected a C source file");
-        if(strcmp(files[i],"-")) add_input(s,files[i]);
+        if(strcmp(input->name,"-")) batch_name(names,mask,input->name)->kind=BATCH_SOURCE;
+        args->argv[input->position]=NULL;
     }
-    char *explicit_dep=s->deps_outfile;
     for(unsigned i=0;i<count;i++) {
-        char *out=default_output(files[i],".o");
-        if(s->gen_deps&&!explicit_dep) s->deps_outfile=with_suffix(out,".d");
-        check_outputs(s,out);
-        canonical(out,first);
-        for(unsigned j=0;j<i;j++)
-            if(!strcmp(first,outputs[j])) tcc_error("duplicate output '%s'",out);
-        outputs[i]=tcc_strdup(first);
-        if(!explicit_dep) tcc_free(s->deps_outfile);
+        char *out=default_output(args->inputs[i].name,".o");
+        BatchName *slot=batch_name(names,mask,out);
+        if(slot->kind==BATCH_SOURCE) tcc_error("output would replace the input");
+        if(slot->kind==BATCH_DEPENDENCY) tcc_error("dependency file would replace the output");
+        if(slot->kind!=BATCH_NEW) tcc_error("duplicate output '%s'",out);
+        slot->kind=BATCH_OBJECT;
+        if(s->gen_deps && (!s->deps_outfile || !i)) {
+            char *dep=s->deps_outfile?s->deps_outfile:with_suffix(out,".d");
+            slot=batch_name(names,mask,dep);
+            if(slot->kind==BATCH_SOURCE) tcc_error("output would replace the input");
+            if(slot->kind!=BATCH_NEW) tcc_error("dependency file would replace the output");
+            slot->kind=BATCH_DEPENDENCY;
+            if(!s->deps_outfile) tcc_free(dep);
+        }
         tcc_free(out);
     }
-    for(unsigned i=0;i<count;i++) tcc_free(outputs[i]);
-    s->deps_outfile=explicit_dep;
-    dynarray_reset(&s->target_deps,&s->nb_target_deps);
+    for(unsigned i=0;i<capacity;i++) tcc_free(names[i].name);
+    tcc_free(names);
+    int n=0;
+    for(int i=0;i<args->argc;i++) if(args->argv[i]) args->argv[n++]=args->argv[i];
+    args->argv[n]=NULL;
 }
 
 static void print_paths(const char *label,char **paths,int count) {
@@ -1296,9 +1335,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
                        unsigned *jobs,DependencyFile *rules) {
     compiler_target(s);
     char **argv=args->argv,*p,*dest=NULL,**run_argv=NULL;
-    char *files[64];
-    int groups[64]={0};
-    unsigned char library[64]={0},language[64]={0},whole[64]={0};
+    DriverInput *files=args->inputs;
     LinkOptions link={0};
     int forced=0,stdin_seen=0;
     int compile_only=0,preprocess=0,shared=0,merge=0,run=0,debug=0;
@@ -1315,11 +1352,12 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
             if (!*dest) tcc_error("missing /OPATH destination");
         } else if (*p!='-' || (!cmm && !p[1])) {
             if(*p=='-' && stdin_seen++) tcc_error("standard input specified twice");
-            if(count>=64) tcc_error("too many source files");
-            language[count]=forced;
-            whole[count]=link.whole;
-            groups[count]=link.group;
-            files[count++]=p;
+            DriverInput *in=files+count++;
+            in->name=p;
+            in->position=argv-args->argv-1;
+            in->language=forced;
+            in->whole=link.whole;
+            in->group=link.group;
             if(run) { run_argv=argv-1; break; }
         } else if(!cmm && ((!strncmp(p,"--",2) && strcmp(p,"--help")) ||
                   !strcmp(p,"-static") || !strcmp(p,"-u") || !strcmp(p,"-e") ||
@@ -1339,11 +1377,11 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
             if(p[1]=='L') {
                 dynarray_add((void ***)&s->library_paths,&s->nb_library_paths,tcc_strdup(value));
             } else {
-                if(count>=64) tcc_error("too many source files");
-                library[count]=1;
-                whole[count]=link.whole;
-                groups[count]=link.group;
-                files[count++]=value;
+                DriverInput *in=files+count++;
+                in->name=value;
+                in->library=1;
+                in->whole=link.whole;
+                in->group=link.group;
             }
         } else if(p[1]=='o') {
             dest=p[2]?p+2:*argv++;
@@ -1361,6 +1399,10 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
         else if(!strcmp(p,"-v")) s->verbose++;
         else if(!strcmp(p,"-h")||!strcmp(p,"--help")) {count=0;break;}
         else tcc_error("unsupported option '%s'",p);
+    }
+    if(unit) {
+        files+=unit;
+        count=1;
     }
     if(link.pending) tcc_error("missing linker argument for '%s'",link.pending);
     if(link.group) tcc_error("missing --end-group");
@@ -1430,47 +1472,42 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
     if(s->deps_outfile&&!s->gen_deps) tcc_error("-MF requires -MD");
     if(cmm && count!=1) tcc_error("expected one C-- source file");
     for(unsigned i=0;i<count;i++) {
-        if(library[i]) {
+        if(files[i].library) {
             if(compile_only) tcc_error("cannot specify libraries with -c");
-            files[i]=find_library_file(s,files[i]);
+            files[i].name=find_library_file(s,files[i].name);
         }
     }
-    int combined=compile_only&&count>1&&s->deps_outfile;
     if(compile_only&&count>1) {
-        if(!unit) {
-            for(int i=0;i<args->nlists;i++) add_input(s,args->lists[i]);
-            check_batch(s,files,count);
-            *jobs=count;
-        }
-        files[0]=files[unit];
-        language[0]=language[unit];
+        check_batch(s,args,count);
+        *jobs=count;
         count=1;
     }
+    int combined=*jobs>1 && s->deps_outfile;
     if(!dest && !preprocess && !run)
-        dest=merge?"a.out":default_output(files[0],compile_only?".o":shared?".k64":".bin");
+        dest=merge?"a.out":default_output(files[0].name,compile_only?".o":shared?".k64":".bin");
     if(s->gen_deps&&!s->deps_outfile) s->deps_outfile=with_suffix(dest,".d");
-    for(unsigned i=0;i<count;i++) if(strcmp(files[i],"-")) add_input(s,files[i]);
+    for(unsigned i=0;i<count;i++) if(strcmp(files[i].name,"-")) add_input(s,files[i].name);
     for(int i=0;i<args->nlists;i++) add_input(s,args->lists[i]);
     check_outputs(s,dest);
     char *debug_path=debug && !compile_only && !merge?debug_output_path(s,dest):NULL;
     ArchiveGroup group={0};
     for(unsigned i=0;i<count;i++) {
-        if(i && groups[i-1] && groups[i]!=groups[i-1]) finish_group(s,&group);
-        if(!cmm&&s->verbose==1) printf("-> %s\r\n",files[i]);
+        if(i && files[i-1].group && files[i].group!=files[i-1].group) finish_group(s,&group);
+        if(!cmm&&s->verbose==1) printf("-> %s\r\n",files[i].name);
         if(cmm) {
-            if(cmm_compile(s,files[i])) return 1;
+            if(cmm_compile(s,files[i].name)) return 1;
             continue;
         }
-        const char *ext=language[i]?NULL:strrchr(files[i],'.');
+        const char *ext=files[i].language?NULL:strrchr(files[i].name,'.');
         if(link_extension(ext)) {
             if(compile_only||preprocess) tcc_error("expected a C source file");
-            s->alacarte_link=!whole[i];
-            load_link_file(s,&defs,merge,files[i],groups[i]?&group:NULL);
+            s->alacarte_link=!files[i].whole;
+            load_link_file(s,&defs,merge,files[i].name,files[i].group?&group:NULL);
             s->alacarte_link=1;
             if(s->nb_errors) return 1;
             continue;
         }
-        int kind=language[i];
+        int kind=files[i].language;
         if(ext && !strcmp(ext,".S")) kind=TCC_FILETYPE_ASM_PP;
         if(ext && !strcmp(ext,".s")) kind=TCC_FILETYPE_ASM;
         int assembler=kind==TCC_FILETYPE_ASM || kind==TCC_FILETYPE_ASM_PP;
@@ -1480,7 +1517,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
             tcc_define_symbol(s,"__ASSEMBLER__",NULL);
             parse_flags=PARSE_FLAG_ASM_FILE;
         }
-        if(tcc_open(s,files[i])<0) tcc_error("cannot open '%s'",files[i]);
+        if(tcc_open(s,files[i].name)<0) tcc_error("cannot open '%s'",files[i].name);
         if(preprocess) {
             char *buf=NULL;
             size_t length=0;
@@ -1611,6 +1648,9 @@ int compiler_main(const char *cmd,int mode) {
     while((value=argument(&cursor))) expand_argument(&args,value,mode==DRIVER_TCC?0:-1);
     dynarray_add((void ***)&args.argv,&args.argc,NULL);
     if(mode==DRIVER_XDPK) return compile_xdpk(s,args.argv);
+    /* argc includes the terminator. Every input consumes at least one
+       token, so one allocation covers all -c jobs, even with @lists. */
+    args.inputs=tcc_mallocz(args.argc*sizeof(*args.inputs));
     unsigned jobs=1;
     unsigned long start=bench_ms();
     DependencyFile rules={0};
@@ -1625,6 +1665,7 @@ int compiler_main(const char *cmd,int mode) {
         if(s->do_bench && unit+1==jobs) print_bench(start);
         if(result) return result;
     }
+    tcc_free(args.inputs);
     tcc_free(rules.data);
     return 0;
 }
