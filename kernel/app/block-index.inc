@@ -89,6 +89,41 @@ app_block_reap:
         xor     eax,eax
         ret
 
+; ECX = directory index of a materialized leaf after decommit.
+; Each head and each hole contributes one reference. If the first N bits
+; are set and the count is N, there can be neither a head nor later holes.
+; The suffix may still be mapped. Do not change the task's hole count.
+app_block_compact:
+        mov     edx,[rbp+task_block_leaves+rcx*4]
+        mov     r8d,[rdx+BLOCK_REFS]
+        cmp     r8d,512
+        ja      .keep
+        lea     r9,[rdx+BLOCK_BITMAP]
+        mov     eax,r8d
+.words:
+        cmp     eax,64
+        jb      .tail
+        cmp     qword [r9],-1
+        jne     .keep
+        add     r9,8
+        sub     eax,64
+        jmp     .words
+.tail:
+        test    eax,eax
+        jz      .publish
+        xor     r10d,r10d
+        bts     r10,rax
+        dec     r10
+        cmp     [r9],r10
+        jne     .keep
+.publish:
+        mov     [rbp+task_block_leaves+rcx*4],r8d
+        mov     rcx,rdx
+        jmp     pmm_free_page
+.keep:
+        xor     eax,eax
+        ret
+
 ; ECX = index. No physical frame is mapped here. Store one reservation.
 app_block_mark:
         sub     rsp,40

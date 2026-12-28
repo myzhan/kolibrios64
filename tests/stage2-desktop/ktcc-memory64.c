@@ -46,6 +46,20 @@ static int sparse_index(size_t capacity) {
     REQUIRE(_ksys_get_memory_info(&held)>0);
     long cost=(long)before.free_ram_pages-(long)held.free_ram_pages;
     REQUIRE(cost==1);
+    /* Keep one mapping to anchor the paging hierarchy. Fault a single
+     * page in each of 64 other leaves, then decommit a range that also
+     * contains thousands of never-touched 2 MiB spans. */
+    p[FOUR]=91;
+    REQUIRE(_ksys_get_memory_info(&before)>0);
+    for(unsigned i=1;i<=64;i++) p[FOUR+i*span+(i*61%512)*page]=i;
+    REQUIRE(!k64_discard(p,FOUR+span,capacity-FOUR-span));
+    REQUIRE(!k64_discard(p,FOUR+span+page,capacity-FOUR-span-2*page));
+    REQUIRE(_ksys_get_memory_info(&held)>0);
+    long retained=(long)before.free_ram_pages-(long)held.free_ram_pages;
+    printf("discard retained pages %ld\n",retained);
+    REQUIRE(retained==0 && p[FOUR]==91);
+    for(unsigned i=1;i<=64;i++) REQUIRE(!p[FOUR+i*span+(i*61%512)*page]);
+    REQUIRE(!k64_discard(p,FOUR,capacity-FOUR));
     /* This shortens an implicit leaf, then places a new head after it. */
     REQUIRE(realloc(p,FOUR+65*page)==p);
     unsigned char *q=malloc(page);
@@ -73,6 +87,28 @@ static int sparse_index(size_t capacity) {
         REQUIRE(realloc(p,n+page)==p && !p[n] && p[n-1]==0x34);
         free(p);
     }
+
+    /* A dense continuation can be discarded into a short prefix. A
+     * backed suffix and a second allocation head must both survive. */
+    p=malloc(2*span+401*page);
+    REQUIRE(p);
+    q=malloc(page);
+    REQUIRE(q==p+2*span+401*page);
+    p[span+64*page]=17;
+    p[2*span+400*page]=23;
+    q[0]=31;
+    REQUIRE(_ksys_get_memory_info(&before)>0);
+    REQUIRE(!k64_discard(p,span,64*page));
+    REQUIRE(_ksys_get_memory_info(&held)>0);
+    REQUIRE(held.free_ram_pages==before.free_ram_pages+64);
+    REQUIRE(!k64_discard(p,2*span+64*page,1));
+    REQUIRE(!k64_discard(p,2*span,64*page));
+    REQUIRE(!p[span+63*page] && p[span+64*page]==17);
+    REQUIRE(!p[2*span+64*page] && p[2*span+400*page]==23 && q[0]==31);
+    REQUIRE(!k64_discard(p,2*span,401*page) && q[0]==31);
+    REQUIRE(realloc(q,2*page)==q && q[0]==31 && !q[page]);
+    free(q);
+    free(p);
 
     /* Source and destination directory entries do not line up.
      * Cloning the untouched interior must not allocate a leaf per span. */

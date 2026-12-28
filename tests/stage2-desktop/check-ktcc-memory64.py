@@ -25,8 +25,9 @@ def check(work, bin_dir):
         if cmd.startswith('!'):
             assert b'diagnostic counters and debug bytes OK' in out, out
             assert b'sparse index pages 1' in out and b'compact reservations OK' in out, out
-            assert b'64-bit blocks OK' in out, out
+            assert b'discard retained pages 0' in out and b'64-bit blocks OK' in out, out
     print('PASS 8 GiB reservation uses one index page, boundary splits and 1 GiB sparse relocation')
+    print('PASS 64 split leaves reclaimed after discard, prefix growth and mapped suffixes')
     print('PASS two runs with a 4 GiB + 12 KiB sparse range and 272 MiB committed malloc')
     disk = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
     for path in ('/large.o', '/copy.o'):

@@ -34,10 +34,49 @@ app_block_decommit:
         call    app_block_pinned
         jc      app_h_process.busy
 .next:
+        mov     r13d,esi
+        shr     r13d,9
+        mov     eax,[rbp+task_block_leaves+r13*4]
+        cmp     eax,512
+        ja      .page
+        mov     ecx,esi
+        and     ecx,511
+        sub     eax,ecx
+        jb      .page                   ; gap before this new hole
+        jz      .extend
+        ; Skip the part of the requested range already in this prefix.
+        cmp     eax,edi
+        jae     app_h_process.ok
+        add     esi,eax
+        sub     edi,eax
+        jmp     .next
+.extend:
+        ; No head in this leaf. The adjacent backed page can become a
+        ; hole without allocating an index page under memory pressure.
+        mov     ebx,esi
+        call    app_block_unmap
+        test    eax,eax
+        jnz     app_h_process.signed
+        inc     dword [rbp+task_block_leaves+r13*4]
+        inc     dword [rbp+task_block_holes]
+        jmp     .advance
+.page:
         mov     ecx,esi
         call    app_block_discard
         test    eax,eax
         jnz     app_h_process.signed
+        ; Try once per touched leaf, including a partial final span.
+        cmp     edi,1
+        je      .compact
+        lea     eax,[rsi+1]
+        test    eax,511
+        jnz     .advance
+.compact:
+        mov     ecx,r13d
+        call    app_block_compact
+        test    eax,eax
+        jnz     app_h_process.signed
+.advance:
         inc     esi
         dec     edi
         jnz     .next
