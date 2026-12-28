@@ -15,6 +15,7 @@ python3 -B tests/stage2-desktop/check-objconv-large.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objconv-bigobj.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objconv-extended.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objconv-archive.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objconv-imports.py --bin-dir build/fasm2 --require-llvm
 ```
 
 The AMD64 COFF reader handles extended relocation counts in conversion,
@@ -77,11 +78,32 @@ Windows libraries also get the sorted little-endian directory. The
 reader understands GNU 32- and 64-bit directories, Windows linker members,
 GNU and Windows long names, and BSD inline names. Directory offsets and
 member boundaries are checked before conversion. BSD symbol maps are
-skipped and rebuilt in the target format. Import libraries, thin archives
-and nested archives are outside this conversion path. The original
+skipped and rebuilt in the target format. Thin archives and nested
+archives are outside this conversion path. The original
 member-name normalization strips directories and replaces spaces in the
 stem. The archive test checks long names, both Windows indices and a
 KTCC client whose reference requires loading an earlier archive member.
+
+Windows libraries can contain short COFF imports alongside ordinary
+objects and BigObj v2. Use `-dh` to list member exports and the DLL,
+ordinal or export alias. Selected imports can be extracted byte for byte.
+Use `-felf64 -lx` to convert a selected object while leaving imports in
+the source library.
+
+```
+objconv -dh /mixed.lib
+objconv -lx:api.obj:/copy.obj /mixed.lib
+objconv -felf64 -lx:large.obj:/large.o /mixed.lib
+objconv -ld:api.obj /mixed.lib /smaller.lib
+```
+
+COFF output preserves short import records and rebuilds both symbol maps.
+CODE and CONST entries publish both the linker name and its `__imp_`
+symbol. DATA entries publish only the latter. A library can contain several
+members named after the same DLL. Objconv rejects ambiguous extraction,
+malformed import fields, renaming import symbols and conversion of import
+records into static ELF objects. The import regression uses `llvm-dlltool`
+when available to check libraries containing real descriptor objects.
 
 The large tests use 512 MiB of RAM and disposable FAT volumes. The BigObj
 test generates a real Windows AMD64 object with Clang, converts it in the

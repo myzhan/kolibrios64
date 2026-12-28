@@ -3445,6 +3445,7 @@ python3 -B tests/stage2-desktop/check-objconv-large.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objconv-bigobj.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objconv-extended.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objconv-archive.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objconv-imports.py --bin-dir build/fasm2 --require-llvm
 ```
 
 共享内存用例在 5121 MiB 和 192 MiB 客机中现场编译三个 C 程序。每轮逐像素核对 3840×2160 帧，检查只读进程写入异常、跨页文件访问、私有页丢弃、三种编码的路径和总空闲页数。低内存配置连续两次尝试分配 1 GiB 并核对回滚。`--full` 还在大内存配置下连续两次成功分配 1 GiB 并访问末字节。该参数会增加宿主内存用量。
@@ -3458,6 +3459,8 @@ Objconv 的高节号专项用 Clang 生成 AMD64 BigObj v2，转换为 ELF64 后
 [反向转换](../tests/stage2-desktop/check-objconv-extended.py)将 Clang 生成、KTCC 部分链接后的高节号 ELF64 分别转成 AMD64 BigObj v2。核对符号、节组与重定位，转回 ELF64 后链接运行。失败用例检查保留已有输出。
 
 [归档成员转换](../tests/stage2-desktop/check-objconv-archive.py)在 GNU 和 Windows 静态库中验证高节号对象、符号重命名与跨成员链接，核对 GNU 大端目录、Windows 排序目录和 BSD 长名。损坏的输入应保留原有输出。
+
+[导入库测试](../tests/stage2-desktop/check-objconv-imports.py)用含短导入记录和 65,537 节 BigObj 的混合库核对成员提取、DLL 名称、序号和 Windows 双索引。只转换选中的普通对象，KTCC 客户端应返回 42。整库转换遇到导入记录时拒绝写入。存在 `llvm-dlltool` 时还检查真实导入库和重复成员名。
 
 ### KTCC 文件、窗口、剪贴板及系统诊断
 

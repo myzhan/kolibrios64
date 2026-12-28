@@ -53,12 +53,23 @@ def replace_once(text, old, new):
 
 
 def library(text):
-    text = replace_once(text, '    // Remove path form member names', '''
+    before_dump = '    if (cmd.DumpOptions && !(cmd.LibraryOptions & CMDL_LIBRARY_EXTRACTMEM))'
+    text = replace_once(text, before_dump, '''
     if (FileType==FILETYPE_LIBRARY && !ObjArchive(*this).valid()) {
         err.submit(2500);
         return;
     }
-    // Remove path form member names''')
+''' + before_dump)
+    # The original header dump NUL-terminates names inside the source
+    # archive, invalidating the second pass through its directory.
+    i = text.index('    if (cmd.DumpOptions & DUMP_SECTHDR)', text.index('void CLibrary::DumpUNIX()'))
+    j = text.index(r'    printf("\n\nExported symbols by member:', i)
+    text = text[:i] + '    if (cmd.DumpOptions & DUMP_SECTHDR) ObjArchive(*this).headings();\n' + text[j:]
+    text = replace_once(text, '        // Get symbol table for specific file type',
+                        '        if (obj_special_dump(MemberBuffer)) continue;')
+    i = text.index('        case IMPORT_LIBRARY_MEMBER:', text.index('void CLibrary::DumpUNIX()'))
+    j = text.index('        default:', i)
+    text = text[:i] + '        case IMPORT_LIBRARY_MEMBER: err.submit(2500); return;\n' + text[j:]
     i = text.index('char * CLibrary::ExtractMemberUNIX(')
     j = text.index('void CLibrary::InsertMember(', i)
     text = text[:i] + '''char * CLibrary::ExtractMemberUNIX(CFileBuffer *dest) {
@@ -67,8 +78,22 @@ def library(text):
 
 ''' + text[j:]
     i = text.index('void CLibrary::StripMemberNamesUNIX()')
-    text = text[:i] + replace_once(text[i:], 'if (MemberBuffer.Get<uint32>(0) == 0xFFFF0000)',
-                        'if (MemberBuffer.Get<uint32>(0)==0xffff0000 && !obj_big_member(MemberBuffer))')
+    j = text.index('void CLibrary::Dump()', i)
+    preflight = replace_once(text[i:j], '    // Loop through input library', '    ObjExtractNames targets;')
+    preflight = replace_once(preflight, 'if (MemberBuffer.Get<uint32>(0) == 0xFFFF0000)', '''
+        bool isImport=ObjImport::matches(MemberBuffer);
+        bool selected=cmd.LibraryOptions==CMDL_LIBRARY_EXTRACTMEM;
+        if (MemberBuffer.Get<uint32>(0)==0xffff0000 && !obj_big_member(MemberBuffer) &&
+            (!isImport || (!selected && !cmd.DumpOptions && cmd.OutputType!=FILETYPE_COFF &&
+                         cmd.OutputType!=FILETYPE_LIBRARY)))''')
+    preflight = replace_once(preflight, '        // Check word size', '''
+        const char *target=cmd.ExtractTarget(MemberName1);
+        if (target && !targets.accept(target)) { err.submit(2017,target); return; }
+        if (isImport) MemberBuffer.GetFileType();
+        if (isImport && target && cmd.OutputType!=FILETYPE_COFF &&
+            cmd.OutputType!=FILETYPE_LIBRARY) { err.submit(2507,cmd.InputFile); return; }
+        // Check word size''')
+    text = text[:i] + preflight + text[j:]
     text = replace_once(text, '    // Get public string table\n    switch(member->GetFileType())',
                         '''    if (obj_member_names(*member,{StringBuffer,StringEntries,mindex})) return;
     switch(member->GetFileType())''')
@@ -89,6 +114,16 @@ def patch_unit(name, text):
     if name == 'library.cpp':
         return library(text)
     if name == 'main.cpp':
+        text = replace_once(text, '   if (cmd.OutputType == CMDL_OUTPUT_DUMP) {', '''
+   if (cmd.DumpOptions && (cmd.LibraryOptions & CMDL_LIBRARY_EXTRACTMEM) &&
+       obj_special_dump(*this)) return;
+   if (ObjImport::matches(*this)) {
+      if (cmd.DumpOptions) obj_special_dump(*this);
+      else if (cmd.OutputType!=FILETYPE_COFF || cmd.SymbolChangesRequested() ||
+               (cmd.DesiredWordSize && cmd.DesiredWordSize!=WordSize)) err.submit(2507,FileName);
+      return;
+   }
+   if (cmd.OutputType == CMDL_OUTPUT_DUMP) {''')
         text = replace_once(text, '// Conversion from ELF to COFF', '''// Conversion from ELF to COFF
             if (WordSize==64 && ObjWideCoff::needed(*this)) {
                ObjWideCoff wide;
@@ -123,8 +158,15 @@ def patch_unit(name, text):
                             '''static char paths[2][MAXFILENAMELENGTH+8];
     char *name=paths[!!(FileType & (FILETYPE_LIBRARY|FILETYPE_OMFLIBRARY))];''')
         return replace_once(text, 'uint32 namelen = FileName ?', '''
+    if (ObjImport::matches(*this)) {
+        ObjImport item;
+        if (!item.read(Buf(),DataSize)) { err.submit(2500); return 0; }
+        WordSize=item.wordSize;
+        return FileType=FILETYPE_COFF;
+    }
     bool keepCoff=(cmd.InputType==FILETYPE_LIBRARY || cmd.LibraryOptions) &&
-                  (cmd.OutputType==FILETYPE_COFF || cmd.OutputType==FILETYPE_LIBRARY);
+                  (cmd.OutputType==FILETYPE_COFF || cmd.OutputType==FILETYPE_LIBRARY ||
+                   cmd.DumpOptions);
     if (obj_wide_input(Buf(), DataSize) || (keepCoff && obj_big_member(*this))) {
         if (cmd.OutputType!=FILETYPE_ELF && !keepCoff) {
             err.submit(2110);
@@ -198,6 +240,20 @@ def elf2cof(text):
 def generate(source, clang):
     stdafx = (source/'stdafx.h').read_text()
     stdafx = re.sub(r'^#include <(?:stdlib|stdio|string|time)\.h>$', '', stdafx, flags=re.M)
+    # Inspect -lx destinations in FixNames without using SymbolChange,
+    # which would mark a member as extracted before the write happens.
+    cmdline = replace_once((source/'cmdline.h').read_text(), '   int  SymbolIsInList(', '''
+   const char *ExtractTarget(const char *name) {
+      if (DumpOptions || !(LibraryOptions & CMDL_LIBRARY_EXTRACTMEM)) return nullptr;
+      if (LibraryOptions==CMDL_LIBRARY_EXTRACTALL) return name;
+      int i;
+      if (!SymbolBinSearch(name,SymbolList.GetNumEntries(),&i)) return nullptr;
+      const SSymbolChange &entry=((const SSymbolChange *)SymbolList.Buf())[i];
+      if (entry.Action!=SYMA_EXTRACT_MEMBER) return nullptr;
+      return entry.Name2?entry.Name2:name;
+   }
+   int  SymbolIsInList(''')
+    stdafx = replace_once(stdafx, '#include "cmdline.h"', cmdline)
     files = re.findall('"([a-z0-9]+[.]cpp)"', (source/'Tupfile.lua').read_text())
     if set(files) != {p.name for p in source.glob('*.cpp')}:
         raise ValueError('Objconv module list has changed')

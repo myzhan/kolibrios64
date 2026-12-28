@@ -2,6 +2,87 @@
 // K64 adapter for CLibrary. The original reader rewrote the input name
 // table on its first pass and treated every 0000:ffff header as an import.
 // Parse both passes without changing the bytes used by the next member.
+
+// IMPORT_OBJECT_HEADER and BigObj v2 share the first four bytes. The
+// imported DLL entry can differ from the public COFF linker spelling.
+struct ObjImport {
+    const char *name,*dll,*alias;
+    uint32 kind,mode,ordinal,wordSize;
+
+    static bool matches(const char *p,uint32 bytes) {
+        return bytes>=8 && obj_dword(p)==0xffff0000 && !obj_word(p+4);
+    }
+    static bool matches(CFileBuffer &file) {
+        return matches(file.Buf(),file.GetDataSize());
+    }
+    bool read(const char *p,uint32 bytes) {
+        if (!matches(p,bytes) || bytes<20 || obj_dword(p+12)!=bytes-20) return false;
+        uint32 machine=obj_word(p+6);
+        if (machine!=PE_MACHINE_X8664 && machine!=PE_MACHINE_I386) return false;
+        wordSize=machine==PE_MACHINE_X8664?64:32;
+        ordinal=obj_word(p+16);
+        kind=obj_word(p+18)&3;
+        mode=obj_word(p+18)>>2;
+        if (kind>2 || mode>4 || (!mode && !ordinal)) return false;
+        const char *end=p+bytes;
+        p+=20;
+        auto field=[&]() -> const char * {
+            const char *start=p;
+            if (p==end || !*p) return nullptr;
+            const char *zero=(const char *)memchr(p,0,end-p);
+            if (!zero) return nullptr;
+            p=zero+1;
+            return start;
+        };
+        if (!(name=field()) || !(dll=field())) return false;
+        alias=mode==4?field():nullptr;
+        return (mode!=4 || alias) && p==end;
+    }
+    bool publicNames(ObjArchiveIndex index) {
+        // As in LLVM's COFFImportFile, DATA has only an IAT symbol.
+        CMemoryBuffer iat;
+        iat.Push("__imp_",6);
+        iat.PushString(name);
+        return index.add(iat.Buf()) && (kind==1 || index.add(name));
+    }
+    void dump() const {
+        printf("\n  Import %s from %s (%s",name,dll,kind==0?"CODE":kind==1?"DATA":"CONST");
+        if (mode==0) printf(", ordinal %u",ordinal);
+        if (mode==2) printf(", no prefix");
+        if (mode==3) printf(", undecorate");
+        if (mode==4) printf(", export as %s",alias);
+        printf(")");
+    }
+};
+
+// An import library can have dozens of members with the same DLL name.
+// Reject ambiguous extraction before opening even the first output.
+class ObjExtractNames {
+    struct Node { uint32 next,offset; };
+    CSList<Node> nodes;
+    CMemoryBuffer strings;
+    uint32 buckets[256]={};
+    static const char *key(const char *path) {
+        while (*path=='/' || (path[0]=='.' && path[1]=='/'))
+            path+=*path=='/'?1:2;
+        return path;
+    }
+public:
+    bool accept(const char *name) {
+        name=key(name);
+        if (!*name || !strcasecmp(key(cmd.InputFile),name)) return false;
+        uint32 hash=0;
+        for (const char *p=name;*p;p++) hash=hash*33+(uint8(*p)|32);
+        uint32 &first=buckets[hash&255];
+        for (uint32 i=first;i;i=nodes[i-1].next)
+            if (!strcasecmp(strings.Buf()+nodes[i-1].offset,name)) return false;
+        if (strings.GetDataSize()+strlen(name)+1>64*1024*1024) return false;
+        nodes.Push({first,strings.PushString(name)});
+        first=nodes.GetNumEntries();
+        return true;
+    }
+};
+
 class ObjArchive {
     enum Kind { object, names, linker, linker64, bsd };
     const char *data;
@@ -155,6 +236,9 @@ public:
             if (!next(e)) return false;
             if (e.kind==object) {
                 if (e.bytes<8 || !strncmp(data+e.start,"!<arch>",7)) return false;
+                ObjImport item;
+                if (ObjImport::matches(data+e.start,e.bytes) &&
+                    !item.read(data+e.start,e.bytes)) return false;
                 members.Push(at);
             } else if (e.kind==linker || e.kind==linker64) {
                 if (num && (num==2 || e.kind!=linker || directories[0].kind!=linker)) return false;
@@ -163,6 +247,17 @@ public:
         }
         for (uint32 i=0;i<num;i++) if (!checkIndex(directories[i],members,i!=0)) return false;
         return true;
+    }
+
+    void headings() {
+        Entry e;
+        int num=0;
+        while (offset<size && next(e) && e.kind!=object) {
+            if (e.kind==names)
+                printf("\nLongnames header \"//\". Offset 0x%X, size 0x%X",e.start,e.bytes);
+            else printf("\nSymbol index %i, \"%s\"",++num,
+                        e.kind==linker?"/":e.kind==linker64?"/SYM64/":"__.SYMDEF");
+        }
     }
 
     char *extract(CFileBuffer *dest,uint32 &at,uint32 &number,uint32 &table,uint32 &bytes) {
@@ -197,6 +292,13 @@ static bool obj_big_member(CFileBuffer &member) {
 }
 
 static bool obj_member_names(CFileBuffer &member,ObjArchiveIndex index) {
+    if (ObjImport::matches(member)) {
+        ObjImport item;
+        if (!item.read(member.Buf(),member.GetDataSize()) || !item.publicNames(index))
+            err.submit(2500);
+        else if (cmd.DumpOptions) item.dump();
+        return true;
+    }
     if (member.WordSize!=64) return false;
     int type=member.GetFileType();
     if (type==FILETYPE_ELF && ObjWideCoff::needed(member)) {
@@ -211,4 +313,13 @@ static bool obj_member_names(CFileBuffer &member,ObjArchiveIndex index) {
         return true;
     }
     return false;
+}
+
+static bool obj_special_dump(CFileBuffer &file) {
+    CMemoryBuffer strings;
+    CSList<SStringEntry> names;
+    if (!obj_member_names(file,{strings,names,0})) return false;
+    for (uint32 i=0;i<names.GetNumEntries();i++)
+        printf("\n   %s",strings.Buf()+names[i].String);
+    return true;
 }
