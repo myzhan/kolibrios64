@@ -119,6 +119,78 @@ static const char *symbol_prefix,*section_prefix,*alloc_prefix,*option_error;
 static char *name_buffer;
 static int renaming,name_conflict;
 
+// Like BFD's addsym_node, use the original name for the insertion point
+// and the final section name for the definition. Re-resolve both in each
+// archive member. The new name does not participate in prefix or rename.
+typedef struct {
+    const char *name,*section,*before;
+    U64 value;
+    unsigned info,index,anchor,output;
+} Addition;
+static Addition additions[MAXOPT];
+static unsigned add_count;
+static const char *add_error;
+
+static int symbol_value(const char *s,U64 *value) {
+    int neg=*s=='-';
+    if(neg || *s=='+') s++;
+    unsigned base=*s=='0'?8:10;
+    if(base==8 && (s[1]=='x' || s[1]=='X')) { base=16; s+=2; }
+    if(!*s) return 0;
+    U64 n=0;
+    for(;*s;s++) {
+        unsigned digit=*s>='0' && *s<='9'?*s-'0':
+            *s>='a' && *s<='f'?*s-'a'+10:*s>='A' && *s<='F'?*s-'A'+10:16;
+        if(digit>=base || n>(~(U64)0-digit)/base) return 0;
+        n=n*base+digit;
+    }
+    if(neg && n>(1ull<<63)) return 0;
+    *value=neg?0-n:n;
+    return 1;
+}
+
+static int add_symbol(char *name) {
+    char *section=split(name,'=');
+    if(!section || !*name || !*section || add_count==MAXOPT) return 0;
+    for(unsigned i=0;i<add_count;i++) if(same(name,additions[i].name)) {
+        option_error="duplicate added symbol";
+        return 0;
+    }
+    char *flag=split(section,','),*number=split(section,':');
+    Addition a={.name=name};
+    if(number) {
+        if(!*section) return 0;
+        a.section=section;
+    } else number=section;
+    if(!symbol_value(number,&a.value)) return 0;
+    // BFD defaults to global only in the complete absence of flags.
+    int binding=flag?-1:STB_GLOBAL,type=0;
+    while(flag) {
+        char *next=split(flag,',');
+        int b=-1,t=0;
+        if(same(flag,"local")) b=STB_LOCAL;
+        else if(same(flag,"global") || same(flag,"export")) b=STB_GLOBAL;
+        else if(same(flag,"weak")) b=STB_WEAK;
+        else if(same(flag,"function")) t=2;
+        else if(same(flag,"object")) t=1;
+        else if(starts(flag,"before=") && flag[7] && !a.before) a.before=flag+7;
+        else return 0;
+        if(b>=0) {
+            if(binding>=0 && binding!=b) return 0;
+            binding=b;
+        }
+        if(t) {
+            if(type && type!=t) return 0;
+            type=t;
+        }
+        flag=next;
+    }
+    a.info=((binding<0?STB_LOCAL:binding)<<4)|type;
+    additions[add_count++]=a;
+    elf_rules=1;
+    return 1;
+}
+
 static int flag_list(char *s) {
     int flags=0,write=0;
     do {
@@ -320,7 +392,7 @@ static int format_code(const char *s) {
 }
 static int options(int count,int strip) {
     enum { OPT_GLOBALIZE=256, OPT_DROP_UNUSED, OPT_PREFIX, OPT_SECTIONS,
-           OPT_ALLOC_SECTIONS, OPT_DEBUGLINK, OPT_LIST };
+           OPT_ALLOC_SECTIONS, OPT_DEBUGLINK, OPT_ADD_SYMBOL, OPT_LIST };
     int end=0;
     for(int i=0;i<count;i++) {
         char *p=paths[i],*value=0;
@@ -376,6 +448,7 @@ static int options(int count,int strip) {
             else if(!strip && same(p,"--weaken-symbol")) op='W';
             else if(!strip && same(p,"--strip-unneeded-symbol")) op=OPT_DROP_UNUSED;
             else if(!strip && same(p,"--add-section")) op='a';
+            else if(!strip && same(p,"--add-symbol")) op=OPT_ADD_SYMBOL;
             else if(!strip && same(p,"--add-gnu-debuglink")) op=OPT_DEBUGLINK;
             else if(!strip && same(p,"--update-section")) op='u';
             else if(!strip && same(p,"--dump-section")) op='p';
@@ -409,6 +482,12 @@ static int options(int count,int strip) {
         else if(op==OPT_PREFIX) { symbol_prefix=value; prefix_len=length(value); }
         else if(op==OPT_SECTIONS) section_prefix=value;
         else if(op==OPT_ALLOC_SECTIONS) alloc_prefix=value;
+        else if(op==OPT_ADD_SYMBOL) {
+            if(!add_symbol(value)) {
+                if(!option_error) option_error="bad --add-symbol name=[section:]value[,flags]";
+                return 0;
+            }
+        }
         else if(op==OPT_DEBUGLINK) {
             if(rule_count==MAXOPT || find_rule(ADD,".gnu_debuglink") ||
                find_rule(UPDATE,".gnu_debuglink")) return 0;
@@ -499,8 +578,8 @@ static int section_workspace(unsigned bytes) {
 
 static int section_tables(void) {
     unsigned n=sec_count;
-    if(editing) {
-        n+=rule_count;
+    if(editing || add_count) {
+        n+=rule_count+(add_count?3:0);
         if(n>MAXSEC) n=MAXSEC;
     }
     if(!section_workspace(n*SECTION_BYTES)) return 0;
@@ -1027,7 +1106,7 @@ static int layout(void) {
         Section *s=sections+i;
         if(i==shndx || s->type==RELA || s->type==GROUP || (s->type==LLVM_ADDRSIG && all)) continue;
         if(i==shstrings) new_index[i]=1;
-        else if(i==symtab || i==strtab) new_index[i]=dwo!=EXTRACT_DWO && (!all || keep);
+        else if(i==symtab || i==strtab) new_index[i]=dwo!=EXTRACT_DWO && (!all || keep || add_count);
         else if(i>=original_count || selected(names[i])) {
             new_index[i]=1;
             any=1;
@@ -1205,8 +1284,69 @@ static unsigned symbol_binding(const Symbol *s,const char *name) {
     return binding;
 }
 
+// A stripped input can have no symbol table at all. A previously unused
+// high section can acquire its first symbol, so also reserve a SHNDX slot
+// when the output may cross SHN_LORESERVE. Emit it only when needed.
+static int prepare_additions(void) {
+    static const Symbol zero;
+    if(!symtab) {
+        // A stripped fasm2 file can still use .strtab as its shstrtab.
+        // Restore that shared layout instead of adding a duplicate name.
+        int shared=same(names[shstrings],".strtab");
+        if(sec_count>MAXSEC-(shared?1:2)) return 0;
+        symtab=sec_count++;
+        strtab=shared?shstrings:sec_count++;
+        symcount=1;
+        sections[symtab]=(Section){.type=SYMTAB,.size=24,.info=1,.link=strtab,.alignment=8,.entsize=24};
+        names[symtab]=".symtab";
+        payload[symtab]=(const byte *)&zero;
+        if(!shared) {
+            sections[strtab]=(Section){.type=STRTAB,.alignment=1};
+            names[strtab]=".strtab";
+            payload[strtab]=(const byte *)"";
+        }
+    }
+    if(!shndx && sec_count>LORESERVE) {
+        if(sec_count==MAXSEC) return 0;
+        shndx=sec_count++;
+        names[shndx]=".symtab_shndx";
+        sections[shndx]=(Section){.type=SYMTAB_SHNDX,.link=symtab,.alignment=4,.entsize=4};
+        payload[shndx]=0;
+    }
+    return symcount+add_count<=LIMIT/sizeof(Symbol);
+}
+
+static int resolve_additions(void) {
+    for(unsigned j=0;j<add_count;j++) {
+        Addition *a=additions+j;
+        a->anchor=a->before?0:symcount;
+        a->index=0;
+        if(!a->section) continue;
+        for(unsigned i=1;i<sec_count;i++) {
+            if(!new_index[i]) continue;
+            const char *prefix=prefix_for(i);
+            const char *name=a->section;
+            if(prefix) {
+                if(!starts(name,prefix)) continue;
+                name+=length(prefix);
+            }
+            if(!same(names[i],name)) continue;
+            const Section *s=new_sections+new_index[i];
+            if(a->index || (s->type!=PROGBITS && s->type!=NOBITS && s->type!=NOTE &&
+               s->type!=X86_64_UNWIND && !pointer_array(s->type)) || a->value>s->size) {
+                add_error="ambiguous or invalid added symbol section or offset";
+                return 0;
+            }
+            a->index=new_index[i];
+        }
+        if(!a->index) { add_error="added symbol section not found"; return 0; }
+    }
+    return 1;
+}
+
 static int assign_symbols(unsigned *count) {
     if(!symtab || !new_index[symtab]) return 1;
+    if(add_count && !resolve_additions()) return 0;
     Section *syms=new_sections+new_index[symtab],*str=new_sections+new_index[strtab];
     const Symbol *table=(const Symbol *)payload[symtab];
     unsigned first=1;
@@ -1237,16 +1377,39 @@ static int assign_symbols(unsigned *count) {
         if(section && !new_index[section]) discard=1;
         if(discard && required[i]) return 0;
         if(!discard && !reserve_name(original)) return 0;
+        for(unsigned j=0;j<add_count;j++) {
+            Addition *a=additions+j;
+            if(!discard && same(name,a->name)) {
+                add_error="added symbol already defined";
+                return 0;
+            }
+            if(!a->anchor && same(original,a->before)) a->anchor=i;
+        }
         sym_index[i]=discard?0:1+symbol_binding(s,name);
         if(sym_index[i]==1+STB_LOCAL) first++;
+    }
+    for(unsigned j=0;j<add_count;j++) {
+        if(!additions[j].anchor) { add_error="before symbol not found"; return 0; }
+        if((additions[j].info>>4)==STB_LOCAL) first++;
     }
 
     // Stable partition. sh_info is the index of the first non-local symbol,
     // even when every retained definition has become local. Only after this
     // pass may emit_elf use sym_index to rewrite the high half of r_info.
     unsigned local=1,external=first,extended=0;
-    for(unsigned i=1;i<symcount;i++) {
-        if(!sym_index[i]) continue;
+    for(unsigned i=1;i<=symcount;i++) {
+        for(unsigned j=0;j<add_count;j++) {
+            Addition *a=additions+j;
+            if(a->anchor!=i) continue;
+            int off=add_string(a->name);
+            if(off<0) return 0;
+            unsigned k=a->index;
+            if(k>=LORESERVE) { k=XINDEX; extended=1; }
+            a->output=(a->info>>4)==STB_LOCAL?local++:external++;
+            new_symbols[a->output]=(Symbol){.name=off-str->offset,.info=a->info,
+                .index=k?k:ABS,.value=a->value};
+        }
+        if(i==symcount || !sym_index[i]) continue;
         Symbol v=table[i];
         unsigned binding=sym_index[i]-1;
         v.info=(binding<<4)|(v.info&15);
@@ -1268,9 +1431,7 @@ static int assign_symbols(unsigned *count) {
     str->size=used-str->offset;
     syms->size=external*24;
     syms->info=first;
-    // Filtering can only lower section numbers. A high output index
-    // therefore always has an input SHNDX slot available. Rebuild it
-    // last, omitting it when no retained symbol needs the escape.
+    // Rebuild SHNDX last, omitting it when no symbol needs the escape.
     if(extended) {
         if(!shndx || *count>=sec_count) return 0;
         new_index[shndx]=(*count)++;
@@ -1309,7 +1470,7 @@ static int emit_elf(void) {
         // Additions follow input sections. Compare their final names,
         // including rebuilt .rela.* labels and prior additions.
         if(i>=original_count) {
-            if(new_index[shndx] && same(names[i],names[shndx])) return 0;
+            if(i!=shndx && new_index[shndx] && same(names[i],names[shndx])) return 0;
             for(unsigned j=1;j<k;j++)
                 if(same(names[i],(char *)result_bytes+shstr->offset+new_sections[j].name))
                     return 0;
@@ -1337,6 +1498,9 @@ static int emit_elf(void) {
                 if(pos && new_symbols[pos].index==XINDEX)
                     put32(data+4*pos,new_index[symbol_section(table,j)]);
             }
+            for(unsigned j=0;j<add_count;j++)
+                if(additions[j].index>=LORESERVE)
+                    put32(data+4*additions[j].output,additions[j].index);
         } else if(s->type==RELA) {
             const Reloc *r=(const Reloc *)payload[i];
             for(unsigned j=0;j<s->size/24;j++) {
@@ -1648,8 +1812,10 @@ static const char *rewrite_object(const char *src) {
         if(!emit_coff()) return "invalid or unsupported COFF object";
     } else {
         if(output_format==COFF) return "use objconv for ELF to COFF conversion";
+        if(add_count && (dwo==EXTRACT_DWO || !prepare_additions()))
+            return "cannot add symbols to this object";
         memset(required,0,symcount);
-        if(!emit_elf()) return "invalid section, required symbol or output too large";
+        if(!emit_elf()) return add_error?add_error:"invalid section, required symbol or output too large";
     }
     return 0;
 }
@@ -1910,7 +2076,7 @@ static void ar_sort(ArExport *v,unsigned n,const byte *names) {
 static int ar_finish(Archive *a,unsigned body,byte *scratch) {
     unsigned start=8;
     memcpy(result_bytes,"!<arch>\n",8);
-    if(a->directory && !all && dwo!=EXTRACT_DWO) {
+    if(a->directory && (!all || add_count) && dwo!=EXTRACT_DWO) {
         unsigned w=a->word,g=a->gnu_word;
         byte *h=result_bytes+8;
         if(w) memcpy(h,scratch+8,AR_HEADER+a->map_extra);
@@ -2109,6 +2275,7 @@ int object_main(const char *args,int strip) {
               "objcopy [-I binary] [-O binary|elf64-x86-64] input [output]\r\n"
               "  -j section   --rename-section old=new[,flags]   --redefine-sym old=new\r\n"
               "  --redefine-syms file   --prefix-symbols prefix\r\n"
+              "  --add-symbol name=[section:]value[,local|global|weak][,function|object][,before=name]\r\n"
               "  --prefix-sections prefix   --prefix-alloc-sections prefix\r\n"
               "  -L --localize-symbol name   --globalize-symbol name   --localize-hidden\r\n"
               "  -G --keep-global-symbol name   -W --weaken-symbol name   --weaken\r\n"

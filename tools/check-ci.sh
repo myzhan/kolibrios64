@@ -493,6 +493,7 @@ run_qemu_desktop() {
     run_check ktcc-hexfloat python3 tests/stage2-desktop/check-ktcc-hexfloat.py --bin-dir "$bin"
     run_check ktcc-dir python3 tests/stage2-desktop/check-ktcc-dir.py --bin-dir "$bin"
     run_check ktcc-thread python3 tests/stage2-desktop/check-ktcc-thread.py --bin-dir "$bin"
+    run_check objcopy-add-symbol python3 tests/stage2-desktop/check-objcopy-add-symbol.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

@@ -3212,12 +3212,14 @@ python3 -B tests/stage2-desktop/check-ktcc-upstream.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-libtcc.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ar-mri.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-symbols.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-add-symbol.py --bin-dir build/fasm2
 ```
 
 [批处理程序](../tests/stage2-desktop/ktcc-batch.asm)在同一台 QEMU 中依次创建独立控制台会话。每条记录含有符号的 64 位退出状态、32 位输出字节数和原始输出。宿主等待完整记录再比较结果。
 
 - `check-ktcc-upstream.py` 运行 tests2 的 79 个用例、pp 的 13 个用例、vla_test.c 和两个 main 返回路径。按原版 Makefile 排除非标准数组赋值和 ARM64 专项。000 没有参考输出，按 binary32 转换计算。46 会读取自己的源码，测试盘使用 LF 换行。83 旧参考把 0.1 写为一位小数，源码中的 %f 要求六位，已用 Clang 核对。比较时按行归并水平空白，忽略最后一行的终止换行。另核对 FRED.TXT 和临时文件清理。
 - `check-ktcc-libtcc.py` 运行原版 libtcc_test.c 和 abitest.c 中启用的 19 项。核对原版重定义 EXIT_FAILURE 的警告、每项返回结果、回调、可写数据、诊断、跨上下文加载对象、tcc_run 和重建后的编译器。另验证普通 -ltcc 链接和直接启动程序。
+- `check-objcopy-add-symbol.py` 在客机中添加绝对符号和节内符号，检查重定位、排序、高节号扩展表、归档索引及无效输入的原文件保护，并用 KTCC 链接和执行。加 `--require-llvm` 强制使用宿主 LLVM 复核。
 - `check-ar-mri.py` 检查脚本和交互输入，使用普通 ar 重读保存的库。`check-objcopy-symbols.py` 检查 ELF64 绑定、ELF64 与 COFF 名称映射、重定位和 KTCC 链接结果。两组均检查错误时的文件保护。
 
 四核原生探针中的 [check_memory_library](../tests/stage2-desktop/library-probe.inc) 覆盖无效地址、长度上限、连续 16 次截断输入、匿名模块加载、源缓冲区清零后按名称调用和卸载。

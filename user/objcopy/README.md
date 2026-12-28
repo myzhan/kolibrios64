@@ -79,6 +79,33 @@ explicitly renames their symbols. Use `--prefix-symbols` separately
 to change external names. Both section prefix options apply to
 archive members and are exclusive to objcopy.
 
+## Adding ELF64 symbols
+
+`--add-symbol name=[section:]value[,flags]` defines a zero-size symbol in
+an ELF64 relocatable output, including objects created from binary files.
+Repeat the option to define several names. For example, publish a data
+field eight bytes into the section and a constant representing its size.
+
+```text
+objcopy --add-symbol answer=.data:8,global,object --add-symbol word_bytes=8 /data.o /named.o
+objcopy --add-symbol cursor=.data:0,local,before=answer /named.o /out.o
+```
+
+Omit the section for an absolute symbol. Values accept decimal, octal and
+hexadecimal notation. Section offsets can reach the end of the section.
+Use its final name after any renaming or prefixing. The added name is
+literal. `before=identifier` refers to an original input symbol. ELF local
+symbols always precede all nonlocals, so insertion order is preserved
+within each binding partition.
+
+With no flags, a symbol is global. With flags, it defaults to local unless
+`global`, `export` or `weak` is present. The supported types are `function`
+and `object`. Objcopy rejects duplicate definitions, unknown flags, missing
+anchors and absent or ambiguous target sections. It builds symbol tables
+for stripped inputs and creates an extended section-index table when the
+first high section gains a definition. In a library the same rules apply
+to each member and an existing index is rebuilt.
+
 ## Symbol names
 
 For an ELF64 or AMD64 COFF object, rename definitions and external
@@ -290,6 +317,7 @@ archive is written only after every member has been processed.
 | `--prefix-alloc-sections prefix` | Override the general prefix for allocated input sections. |
 | `--set-section-flags name=flags` | Set ELF allocation, write and execute bits using alloc, data, readonly and code. The contents and load markers are accepted. |
 | `--redefine-sym old=new` | Rename a symbol. The relocation targets follow the rebuilt symbol table. |
+| `--add-symbol name=[section:]value[,flags]` | Add an absolute or section-relative ELF64 definition. |
 | `--redefine-syms file` | Read pairs of old and new names from a file. |
 | `--prefix-symbols prefix` | Prepend the prefix to all named symbols after renaming. |
 | `-L name`, `--localize-symbol name` | Make a global or weak ELF definition local. |
@@ -373,6 +401,7 @@ python3 -B tools/gen-objcopy.py --clang clang-18
 ./build_fasm2.sh
 python3 -B tests/stage2-desktop/check-objcopy.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-symbols.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-add-symbol.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-patterns.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-archive.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
