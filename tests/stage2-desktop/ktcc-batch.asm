@@ -15,6 +15,9 @@ output  rb 65536
 child_path rb 4096
 end virtual
 start:
+if defined BATCH_STDIN
+        lea     r15,[streams]
+end if
         lea     r12,[commands]
         mov     ebp,MUTATE_WRITE_FILE
 .next:
@@ -50,7 +53,30 @@ start:
         jle     .bad
         mov     r13,rax
         xor     ebx,ebx
+if defined BATCH_STDIN
+        mov     r14d,[r15]
+        add     r15,4
+end if
 .drain:
+if defined BATCH_STDIN
+        ; Interleave input and output. A compiler diagnostic can fill the
+        ; return queue even before the frontend has supplied all input.
+        test    r14d,r14d
+        jz      .output
+        mov     edi,CONSOLE_WRITE
+        mov     rsi,r15
+        mov     edx,r14d
+        mov     r10d,CONSOLE_NONBLOCK
+        mov     eax,SYS_CONSOLE
+        syscall
+        cmp     rax,CONSOLE_BUSY
+        je      .output
+        test    rax,rax
+        jle     .bad
+        add     r15,rax
+        sub     r14d,eax
+.output:
+end if
         mov     edi,CONSOLE_READ
         lea     rsi,[output]
         add     rsi,rbx
@@ -58,8 +84,22 @@ start:
         sub     edx,ebx
         jbe     .bad
         xor     r10d,r10d
+if defined BATCH_STDIN
+        test    r14d,r14d
+        setnz   r10b
+end if
         mov     eax,SYS_CONSOLE
         syscall
+if defined BATCH_STDIN
+        cmp     rax,CONSOLE_BUSY
+        jne     .received
+        mov     eax,SYS_PROCESS
+        mov     edi,PROC_SLEEP
+        mov     esi,1
+        syscall
+        jmp     .drain
+.received:
+end if
         test    rax,rax
         js      .bad
         jz      .wait
@@ -108,3 +148,8 @@ failed  db '/BATCH.ERR',0
 commands:
         file 'commands.bin'
         db 0
+
+if defined BATCH_STDIN
+streams:
+        file 'streams.bin'
+end if

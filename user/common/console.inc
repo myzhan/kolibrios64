@@ -18,6 +18,10 @@ CONSOLE_REPORT = 5            ; frontend publishes state in RSI, returns key mod
 CONSOLE_STATE = 6             ; child reads state after pending output is rendered
 CONSOLE_KEY_MODE = 7          ; child opts in to extended keyboard events in RSI
 CONSOLE_PENDING = 8           ; input count, no side effects
+; Child-only byte stream. Read up to the next Ctrl+D, leaving it in
+; the queue until a separate read consumes it and returns 0. Subsequent
+; bytes and scan codes remain available to a foreground child.
+CONSOLE_READ_TEXT = 9
 CONSOLE_NONBLOCK = 1
 CONSOLE_ATTACHED = 1
 CONSOLE_OWNER = 2

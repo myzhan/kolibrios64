@@ -11,9 +11,11 @@ app_h_console:
         mov     r12, rcx
         mov     rbp, [app_task_running]
         mov     rax, [r12 + CPU_FRAME_RDI]
-        cmp     rax, CONSOLE_PENDING
+        cmp     rax, CONSOLE_READ_TEXT
         ja      .invalid
         mov     ebx, eax
+        cmp     ebx, CONSOLE_READ_TEXT
+        je      .check_mode
         cmp     ebx, CONSOLE_READ_KEY
         je      .check_mode
         cmp     ebx, CONSOLE_INFO
@@ -42,6 +44,8 @@ app_h_console:
         cmp     ebx, CONSOLE_STATE
         je      .state
         lea     r15, [r13 + task_console_input]
+        cmp     ebx, CONSOLE_READ_TEXT
+        je      .text
         cmp     ebx, CONSOLE_PENDING
         je      .pending
         cmp     ebx, CONSOLE_READ_KEY
@@ -62,6 +66,8 @@ app_h_console:
         je      .owner
         cmp     ebx, CONSOLE_REPORT
         je      .report
+        cmp     ebx, CONSOLE_READ_TEXT
+        je      .invalid
         lea     r15, [r13 + task_console_output]
         cmp     ebx, CONSOLE_READ
         je      .transfer
@@ -72,6 +78,33 @@ app_h_console:
         je      .write_key
         cmp     ebx, CONSOLE_WRITE
         jne     .invalid
+        jmp     .transfer
+; Only inspect the requested prefix of the current input queue. A
+; failed range check must leave the data and following delimiter intact.
+.text:
+        mov     rax, [r15 + console_used]
+        test    rax, rax
+        jz      .empty
+        cmp     rax, [r12 + CPU_FRAME_RDX]
+        cmova   rax, [r12 + CPU_FRAME_RDX]
+        xor     ecx, ecx
+.scan:
+        cmp     byte [r15 + console_data + rcx], 4
+        je      .delimiter
+        inc     ecx
+        cmp     rcx, rax
+        jb      .scan
+.delimiter:
+        test    ecx, ecx
+        jnz     .prefix
+        mov     qword [rsp + 32], 0
+        mov     eax, 1
+        lea     rsi, [r15 + console_data + 1]
+        jmp     .consume
+.prefix:
+        mov     eax, ecx
+        mov     ebx, CONSOLE_READ
+        jmp     .checked
 .transfer:
         mov     rax, [r15 + console_used]
         cmp     ebx, CONSOLE_READ
@@ -84,6 +117,7 @@ app_h_console:
         jz      .empty
         cmp     rax, [r12 + CPU_FRAME_RDX]
         cmova   rax, [r12 + CPU_FRAME_RDX]
+.checked:
         mov     [rsp + 32], rax
         mov     rcx, [r12 + CPU_FRAME_RSI]
         mov     rdx, rax

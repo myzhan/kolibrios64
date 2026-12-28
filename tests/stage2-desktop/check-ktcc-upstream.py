@@ -22,7 +22,7 @@ builder = runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
 fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
 
 
-def run_batch(work, bin_dir, extra, commands, *, cpu='qemu64,+popcnt', memory=128, disk_mib=None):
+def run_batch(work, bin_dir, extra, commands, *, cpu='qemu64,+popcnt', memory=128, disk_mib=None, stdin=None):
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     apps = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TCC.BIN', SDK+'LIB/LIBM.A',
             SDK+'LIB/LIBTCC1.A', SDK+'LIB/SETJMP.O')
@@ -32,7 +32,12 @@ def run_batch(work, bin_dir, extra, commands, *, cpu='qemu64,+popcnt', memory=12
     (work/'commands.bin').write_bytes(b''.join(cmd.encode()+b'\0' for cmd in commands))
     fork = Path(os.environ.get('FASM2_DIR', ROOT.parent/'fasm2')).resolve()
     assembler = os.environ.get('FASMG', fork/'build/fasm2-bootstrap/fasmg-macos-x64')
-    subprocess.run([assembler, "-iInclude 'fasm2.inc'", HERE/'ktcc-batch.asm', work/'batch.bin'],
+    flags = []
+    if stdin is not None:
+        assert len(stdin) == len(commands)
+        (work/'streams.bin').write_bytes(b''.join(struct.pack('<I', len(buf))+buf for buf in stdin))
+        flags.append('-iBATCH_STDIN = 1')
+    subprocess.run([assembler, "-iInclude 'fasm2.inc'", *flags, HERE/'ktcc-batch.asm', work/'batch.bin'],
                    env=dict(os.environ, INCLUDE=str(fork/'include')), cwd=work, check=True)
     manifest['/B.BIN'] = work/'batch.bin'
     disk = work/'disk.img'
