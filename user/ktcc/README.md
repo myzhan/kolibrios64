@@ -118,7 +118,12 @@ In Shell, run `/kolibrios/develop/tcc/examples/ex1.c` directly.
 The Shell recognizes the original `#!/usr/local/bin/tcc -run` header
 and `#!/usr/bin/env tcc -run`. It invokes the installed compiler on
 the foreground console, preserving arguments and reporting the child's
-exit status. The header accepts no extra compiler options.
+exit status. A header can supply include paths, macros, library search
+paths, libraries and selected language, warning and optimization flags.
+For example, `#!/usr/local/bin/tcc -run -I"/inc dir" -D OFFSET=2 -L/lib -lfoo`
+links the script with libfoo.a. The Shell rejects extra sources, output
+options, response files, missing operands and unmatched quotes in the header.
+A literal `@name` after the script path still goes to the program.
 
 Use the guest compiler directly from Run or the terminal.
 

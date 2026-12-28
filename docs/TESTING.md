@@ -3242,6 +3242,7 @@ python3 -B tests/stage2-desktop/check-objcopy-ihex.py --bin-dir build/fasm2
 - `check-ktcc-upstream.py` 运行 tests2 的 79 个用例、pp 的 13 个用例、vla_test.c 和两个 main 返回路径。按原版 Makefile 排除非标准数组赋值和 ARM64 专项。000 没有参考输出，按 binary32 转换计算。46 会读取自己的源码，测试盘使用 LF 换行。83 旧参考把 0.1 写为一位小数，源码中的 %f 要求六位，已用 Clang 核对。比较时按行归并水平空白，忽略最后一行的终止换行。另核对 FRED.TXT 和临时文件清理。
 - `check-ktcc-keyboard.py` 用原版 sys/ksys.h 核对 106 个扫描码常量，分别链接内嵌运行库与 libc.a。USB HID 输入验证小键盘和扩展按键、E0 前缀、按下与释放、后台组合热键。
 - `check-ktcc-title.py` 分别用内嵌运行库和 libc.a 对照 11 组窗口标题像素，覆盖 CP866、UTF-16LE、UTF-8、无标记文本、无效编码和截断边界。
+- `check-shell-tcc.py` 直接运行带 tcc 解释器行的 C 源文件，核对带空格的头文件目录、宏、静态库、前台输入、字面参数和退出状态，检查错误选项与不完整的引号。
 - `check-ktcc-getc.py` 验证原版 getc()、putc(ch) 与标准流参数写法、参数只求值一次以及函数指针。直接运行上游 dir_example.c 和随盘示例，核对创建目录、重名、枚举及切换工作目录。
 - `check-ktcc-defines.py` 核对原版 -dM 和 -dD 的注释格式、初始宏、头文件的定义与取消定义顺序、长字符串及 -P1 行标记。用 KTCC 再次编译预处理结果，检查标准输入和文件保护，并在 libtcc 中连续处理字符串和文件。
 - `check-ktcc-std-address.py` 分开编译旧式 FILE 指针引用和全局流地址，在 4 GiB 以上核对地址，分别链接内嵌运行库和 libc.a。用 freopen 重定向后核对三个文件及再次打开的目标。

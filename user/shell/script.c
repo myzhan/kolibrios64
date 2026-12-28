@@ -34,8 +34,43 @@ static int script_byte(ScriptInput *input)
 enum { SCRIPT_DEFAULT, SCRIPT_PROGRAM, SCRIPT_C_ONLY };
 enum { NOT_SCRIPT, HANDLED, RUN_TCC };
 
-/* The original TinyCC examples have a Unix shebang. Match only the
- * compiler and -run, never concatenate options from a file into a command. */
+/* Interpreter options are compiler inputs, never another program name,
+ * a response file, or a request to write an object over a user file.
+ * Match KTCC's double quotes even inside a word such as -I"my dir".
+ * Keep the original spelling for the compiler, not the parsed tokens. */
+static char compiler_flags[256];
+
+static int compiler_options(const char *text)
+{
+    int operand = 0;
+    while (*text) {
+        char word[sizeof(compiler_flags)];
+        unsigned n = 0;
+        int quoted = 0;
+        while (*text && (quoted || !blank(*text))) {
+            if (*text == '"') quoted ^= 1;
+            else word[n++] = *text;
+            ++text;
+        }
+        word[n] = 0;
+        while (blank(*text)) ++text;
+        if (quoted || !n || word[0] == '@') return 0;
+        if (operand) { operand = 0; continue; }
+        if (word[0] != '-' || !word[1]) return 0;
+        char opt = word[1];
+        if (opt == 'I' || opt == 'D' || opt == 'U' || opt == 'L' || opt == 'l' || opt == 'B') {
+            operand = !word[2];
+        } else if (equal(word, "-isystem") || equal(word, "-iwithprefix")) {
+            operand = 1;
+        } else if (!(equal(word, "-std=c99") || equal(word, "-std=gnu99") ||
+                     equal(word, "-Werror") || equal(word, "-Wall") || equal(word, "-w") ||
+                     equal(word, "-nostdinc") || equal(word, "-static") || opt == 'O')) {
+            return 0;
+        }
+    }
+    return !operand;
+}
+
 static int compiler_header(ScriptInput *input)
 {
     char line[256];
@@ -54,10 +89,11 @@ static int compiler_header(ScriptInput *input)
                       equal(exe.word, "/usr/bin/tcc") || equal(exe.word, "/programs/tcc.bin") ||
                       equal(exe.word, "/kolibrios/develop/tcc/tcc"))) return NOT_SCRIPT;
     Arguments flag = shell_argument(exe.rest);
-    if (!flag.word || !equal(flag.word, "-run") || *flag.rest) {
+    if (!flag.word || !equal(flag.word, "-run") || !compiler_options(flag.rest)) {
         print("Expected tcc -run in script header.\n");
         return HANDLED;
     }
+    copy(compiler_flags, flag.rest);
     return RUN_TCC;
 }
 
