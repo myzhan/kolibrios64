@@ -66,6 +66,11 @@ def check_loader(efi):
     require(executable, 'EFI entry point outside executable sections')
 
 
+def check_ramdisk_size(size):
+    # Match K64_BOOT_RAMDISK_MAX, including images using the large tail chunks.
+    require(0 < size <= 92*MIB and not size % 512, 'invalid RAM disk size')
+
+
 def check_payloads(files):
     check_loader(files[LOADER])
     kernel = files[KERNEL]
@@ -76,7 +81,7 @@ def check_payloads(files):
     require(4096 <= stack <= 16*MIB and not stack % 4096 and
             len(kernel)+stack <= 64*MIB, 'invalid kernel or stack size')
     ramdisk = files[RAMDISK]
-    require(0 < len(ramdisk) <= 64*MIB and not len(ramdisk) % 512, 'invalid RAM disk size')
+    check_ramdisk_size(len(ramdisk))
     desktop = volume(ramdisk, 0)
     require(desktop.read('/PROGRAMS/RUN.BIN', 0, 8) == b'K64APP01',
             'missing native desktop launcher')

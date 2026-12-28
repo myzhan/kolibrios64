@@ -242,16 +242,19 @@ def boot(work, target, mode, missing_ram=False):
     serial = work/'serial.log'
     drive = f'file={image},format=raw,snapshot=on'
     argv = ['qemu-system-x86_64', '-accel', 'tcg', '-m', '256', '-cpu', 'qemu64,+popcnt',
+            '-machine', 'pc,i8042=off', '-device', 'qemu-xhci,id=hc',
             '-bios', str(usb_firmware(work) if mode=='usb' else ROOT/'OVMF.fd'), '-serial', f'file:{serial}', '-no-reboot', '-nic', 'none',
             # Desktop.logical_capture verifies every 2x2 block of a 2048x1536 scanout.
             '-vga', 'none', '-device', 'VGA,xres=2048,yres=1536',
             '-monitor', f'unix:{work/"monitor.sock"},server=on,wait=off', '-display', 'none']
     if mode == 'usb':
-        argv.extend(['-device', 'qemu-xhci,id=hc', '-drive', drive+',if=none,id=media',
+        argv.extend(['-drive', drive+',if=none,id=media',
                      '-device', 'usb-storage,bus=hc.0,drive=media,bootindex=1'])
     else:
         argv.extend(['-drive', drive])
     helpers = runpy.run_path(str(HERE/'check-hardware-boot.py'))
+    for device in helpers['launcher']['usb_input_devices']('hc'):
+        argv.extend(['-device', device])
     session = runpy.run_path(str(HERE/'demo-session.py'))
     with (work/'qemu.log').open('w') as log:
         vm = subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT, cwd=work)
@@ -273,12 +276,20 @@ def boot(work, target, mode, missing_ram=False):
             # Launch CHIP-8 from the desktop to prove the loaded volume
             # includes working native apps, beyond the serial boot marker.
             ui = session['Desktop'](work)
-            task = 3*(744*1024+100)
-            before = ui.wait('desktop', lambda rgb: rgb[task:task+3])
+            helpers['wait_desktop'](work)
             for x, y in ((32, 754), (100, 570), (300, 727)):
                 ui.click(x, y)
-            ui.wait('CHIP-8 splash', lambda rgb: rgb[task:task+3] != before and
-                    b'\xad\xe8\xf4' in rgb[224*3072:544*3072])
+            # The top edge of the taskbar has the same colour with or without a task.
+            title = session['runtime']['caption_line']('CHIP-8')
+
+            def splash(rgb):
+                def row(x, y, width):
+                    start = (y*1024+x)*3
+                    return rgb[start:start+width*3]
+                return (b''.join(row(200, y, 48) for y in range(204, 220)) == title and
+                        any(bytes.fromhex('ade8f4') in row(192, y, 640) for y in range(224, 544)))
+
+            ui.wait('CHIP-8 splash', splash)
         finally:
             helpers['stop_qemu'](vm)
     print(f'PASS OVMF {mode} boot and application launch from the installed files')
@@ -287,6 +298,12 @@ def boot(work, target, mode, missing_ram=False):
 def check(work, image, qemu):
     image = image.resolve()
     digest = hashlib.sha256(image.read_bytes()).hexdigest()
+    limit = 92 * 1024 * 1024
+    check_size = installer['check_ramdisk_size']
+    check_size(64 * 1024 * 1024 + 512)
+    check_size(limit)
+    for size in (0, limit - 1, limit + 512):
+        rejects(lambda: check_size(size), 'invalid RAM disk size')
     files = extract(image, digest)
     corrupt_images(work, image)
     conflict_and_rollback(work, files)
