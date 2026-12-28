@@ -23,6 +23,22 @@ static bool obj_wide_input(const char *file,uint32 bytes) {
     return n>32767 || (cmd.OutputType==FILETYPE_ELF && 5ull+2ull*n>=0xff00);
 }
 
+// CLibrary owns the final string tables and both Windows linker members.
+// Supply it with offsets, never pointers into the temporary member buffer.
+struct ObjArchiveIndex {
+    CMemoryBuffer &names;
+    CSList<SStringEntry> &entries;
+    uint32 member;
+    bool add(const char *name) {
+        if (!name || !*name ||
+            uint64(names.GetDataSize())+strlen(name)+1+4ull*entries.GetNumEntries()>64*1024*1024)
+            return false;
+        SStringEntry entry={names.PushString(name),member};
+        entries.Push(entry);
+        return true;
+    }
+};
+
 // Both directions validate the input layout before writing a new file.
 class ObjWideInput {
 protected:
@@ -117,8 +133,10 @@ class ObjWideElf : private ObjWideInput {
         return int32(k);
     }
     bool read() {
+        if (size<20) return false;
         bool big=obj_dword(file)==0xffff0000;
         head=big?56:20;
+        if (size<head) return false;
         width=big?20:18;
         n=big?obj_dword(file+44):obj_word(file+2);
         if (size>limit || !n || n>(size-head)/40) return false;
@@ -420,6 +438,29 @@ class ObjWideElf : private ObjWideInput {
     }
 
 public:
+    bool publicNames(CFileBuffer &input,ObjArchiveIndex &out) {
+        size=input.GetDataSize();
+        file=input.Buf();
+        if (!read()) return false;
+        for (uint32 i=0;i<count;) {
+            const char *s=table+i*width;
+            uint32 aux=uint8(s[width-1]),kind=uint8(s[width-2]);
+            int32 section=sectionOf(s);
+            bool defined=section>0 || section==-1 || (!section && obj_dword(s+8));
+            if (kind==COFF_CLASS_WEAK_EXTERNAL && !section && aux) {
+                uint32 tag=obj_dword(s+width);
+                if (aux!=1 || tag>=count || !syms[tag] || tag==i) return false;
+                defined=obj_dword(s+width+4)==3 && sectionOf(table+tag*width)>0;
+            }
+            if (defined && (kind==COFF_CLASS_EXTERNAL || kind==COFF_CLASS_WEAK_EXTERNAL)) {
+                char buf[9];
+                if (!out.add(nameOf(s,false,buf))) return false;
+            }
+            i+=1+aux;
+        }
+        return true;
+    }
+
     bool convert(CFileBuffer &input) {
         size=input.GetDataSize();
         file=input.Buf();

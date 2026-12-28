@@ -367,6 +367,21 @@ class ObjWideCoff : private ObjWideInput {
     }
 
 public:
+    bool publicNames(CFileBuffer &input,ObjArchiveIndex &out) {
+        file=input.Buf();
+        size=input.GetDataSize();
+        if (!read()) return false;
+        for (uint32 i=1;i<count;i++) {
+            Elf64_Sym s=symbol(i);
+            if ((s.st_bind!=STB_GLOBAL && s.st_bind!=STB_WEAK) ||
+                s.st_type==STT_SECTION || s.st_type==STT_FILE || !s.st_shndx) continue;
+            // read() validated both the 16-bit selector and the companion
+            // table. Defined symbols include SHN_ABS and SHN_COMMON.
+            if (!out.add(file+str.sh_offset+s.st_name)) return false;
+        }
+        return true;
+    }
+
     static bool needed(CFileBuffer &input) {
         uint32 bytes=input.GetDataSize();
         if (bytes<64) return true;

@@ -14,6 +14,7 @@ python3 -B tests/stage2-desktop/check-objconv.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objconv-large.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objconv-bigobj.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objconv-extended.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objconv-archive.py --bin-dir build/fasm2 --require-llvm
 ```
 
 The AMD64 COFF reader handles extended relocation counts in conversion,
@@ -21,7 +22,7 @@ disassembly and dumps. ELF64 to COFF emits the overflow flag and count record
 for sections with over 65,535 relocations. The guest regression checks all
 65,536 target names, offsets and 64-bit addends across a round trip.
 
-For standalone AMD64 COFF and BigObj v2 inputs, `-felf64` supports section
+For AMD64 COFF and BigObj v2 inputs, `-felf64` supports section
 numbers above 32,767. The C++ adapter uses 32-bit maps and contiguous buffers
 when section or relocation counts can exhaust the original index space.
 ELF counts at or above 0xff00 use section zero. High symbol references use
@@ -33,7 +34,7 @@ ADDR32NB needs an explicit image base. Unrepresentable COMDAT policies,
 unsupported fixups, invalid symbol references and overlapping data or fixup
 fields fail before writing the output.
 
-For standalone x86-64 relocatable ELF files with more than 32,767 section
+For x86-64 relocatable ELF files with more than 32,767 section
 headers or extended section indices, `-fcoff64` emits AMD64 BigObj v2.
 The adapter reads extended section counts and name-table indices from
 section zero. It validates the symbol index companion table and remaps the
@@ -60,6 +61,28 @@ BigObj files with trailing symbols are compacted in memory for those paths.
 Auxiliary records that would lose nonzero payload are rejected. Ordinary
 small ELF inputs continue to use standard COFF headers.
 
+The same conversions work on members of ordinary static libraries. These
+guest commands create a Windows library, rename a symbol while converting
+its members to ELF, then convert the archive back to COFF.
+
+```
+objconv -fcoff64 -lib /source.lib /large.obj /helper.obj
+objconv -felf64 -nr:oldname:newname /source.lib /lib/result.a
+objconv -fcoff64 /lib/result.a /result.lib
+```
+
+Objconv processes members in archive order and rebuilds public symbol
+indices after conversion. GNU archives get a big-endian directory.
+Windows libraries also get the sorted little-endian directory. The
+reader understands GNU 32- and 64-bit directories, Windows linker members,
+GNU and Windows long names, and BSD inline names. Directory offsets and
+member boundaries are checked before conversion. BSD symbol maps are
+skipped and rebuilt in the target format. Import libraries, thin archives
+and nested archives are outside this conversion path. The original
+member-name normalization strips directories and replaces spaces in the
+stem. The archive test checks long names, both Windows indices and a
+KTCC client whose reference requires loading an earlier archive member.
+
 The large tests use 512 MiB of RAM and disposable FAT volumes. The BigObj
 test generates a real Windows AMD64 object with Clang, converts it in the
 guest, and runs two KTCC clients. The function in that fixture takes no
@@ -70,5 +93,5 @@ The extended ELF test converts Clang and KTCC objects to BigObj, verifies
 headers and fixups, then round-trips the results through ELF. Its KTCC
 clients exercise high symbol indices, a 65,536-entry relocation table and
 duplicate Clang C++ template instances. Set `LLVM_BIN` to the directory
-containing `llvm-readelf`, `llvm-nm` and `llvm-readobj` if needed. Omit
+containing `llvm-readelf`, `llvm-ar`, `llvm-nm` and `llvm-readobj` if needed. Omit
 `--require-llvm` to permit runs without these tools.

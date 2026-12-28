@@ -52,14 +52,64 @@ def replace_once(text, old, new):
     return text.replace(old, new)
 
 
+def library(text):
+    text = replace_once(text, '    // Remove path form member names', '''
+    if (FileType==FILETYPE_LIBRARY && !ObjArchive(*this).valid()) {
+        err.submit(2500);
+        return;
+    }
+    // Remove path form member names''')
+    i = text.index('char * CLibrary::ExtractMemberUNIX(')
+    j = text.index('void CLibrary::InsertMember(', i)
+    text = text[:i] + '''char * CLibrary::ExtractMemberUNIX(CFileBuffer *dest) {
+    return ObjArchive(*this).extract(dest,CurrentOffset,CurrentNumber,LongNames,LongNamesSize);
+}
+
+''' + text[j:]
+    i = text.index('void CLibrary::StripMemberNamesUNIX()')
+    text = text[:i] + replace_once(text[i:], 'if (MemberBuffer.Get<uint32>(0) == 0xFFFF0000)',
+                        'if (MemberBuffer.Get<uint32>(0)==0xffff0000 && !obj_big_member(MemberBuffer))')
+    text = replace_once(text, '    // Get public string table\n    switch(member->GetFileType())',
+                        '''    if (obj_member_names(*member,{StringBuffer,StringEntries,mindex})) return;
+    switch(member->GetFileType())''')
+    # UNIX ar padding is outside the member. Including it as data changes
+    # odd-length BigObj files every time they are inserted into a library.
+    text = replace_once(text, 'NameAfter + RawSize + AlignmentPadding);',
+                        'NameAfter + RawSize + (cmd.OutputType==FILETYPE_MACHO_LE?AlignmentPadding:0));')
+    text = replace_once(text, '    // Remove any spaces or other illegal characters\n    for (i = 0; i < nlen;',
+                        '''    if (nlen<0) nlen=len;
+    // Remove any spaces or other illegal characters
+    for (i = 0; i < nlen;''')
+    text = replace_once(text, 'if (NameIndex < LongNamesSize)',
+                        'if (NameIndex < LongNamesBuffer.GetDataSize())')
+    return text
+
+
 def patch_unit(name, text):
+    if name == 'library.cpp':
+        return library(text)
     if name == 'main.cpp':
         text = replace_once(text, '// Conversion from ELF to COFF', '''// Conversion from ELF to COFF
             if (WordSize==64 && ObjWideCoff::needed(*this)) {
                ObjWideCoff wide;
-               if (cmd.LibraryOptions || !wide.convert(*this)) err.submit(2110);
+               if (!wide.convert(*this)) err.submit(2110);
                break;
             }''')
+        text = replace_once(text, '// Make changes in ELF file\n            if (cmd.SymbolChangesRequested())',
+                            '''// Make changes in ELF file
+            if (WordSize==64 && ObjWideCoff::needed(*this)) {
+               if (cmd.SymbolChangesRequested()) err.submit(2500);
+               break;
+            }
+            if (cmd.SymbolChangesRequested())''')
+        text = replace_once(text, '''// No conversion. Modify file
+            if (cmd.DebugInfo''', '''// No conversion. Modify file
+            if (obj_wide_input(Buf(),GetDataSize()) || obj_big_member(*this)) {
+               if (cmd.SymbolChangesRequested() || cmd.DebugInfo==CMDL_DEBUG_STRIP ||
+                   cmd.ExeptionInfo==CMDL_EXCEPTION_STRIP) err.submit(2500);
+               break;
+            }
+            if (cmd.DebugInfo''')
         return replace_once(text, '''case FILETYPE_ELF:
             COF2COF();''', '''case FILETYPE_ELF:
             if (obj_wide_input(Buf(), GetDataSize())) {
@@ -69,9 +119,14 @@ def patch_unit(name, text):
             }
             COF2COF();''')
     if name == 'containers.cpp':
+        text = replace_once(text, 'static char name[MAXFILENAMELENGTH+8];',
+                            '''static char paths[2][MAXFILENAMELENGTH+8];
+    char *name=paths[!!(FileType & (FILETYPE_LIBRARY|FILETYPE_OMFLIBRARY))];''')
         return replace_once(text, 'uint32 namelen = FileName ?', '''
-    if (obj_wide_input(Buf(), DataSize)) {
-        if (cmd.OutputType!=FILETYPE_ELF || cmd.LibraryOptions) {
+    bool keepCoff=(cmd.InputType==FILETYPE_LIBRARY || cmd.LibraryOptions) &&
+                  (cmd.OutputType==FILETYPE_COFF || cmd.OutputType==FILETYPE_LIBRARY);
+    if (obj_wide_input(Buf(), DataSize) || (keepCoff && obj_big_member(*this))) {
+        if (cmd.OutputType!=FILETYPE_ELF && !keepCoff) {
             err.submit(2110);
             return 0;
         }
@@ -149,7 +204,8 @@ def generate(source, clang):
     # Amalgamation enables template inlining without an external C++ linker.
     # Two source files originally define the same translation-unit local table.
     parts = [(APP/'platform.cpp').read_text(), stdafx, (APP/'coff64.inc').read_text(),
-             (APP/'wide-elf.inc').read_text(), (APP/'wide-coff.inc').read_text()]
+             (APP/'wide-elf.inc').read_text(), (APP/'wide-coff.inc').read_text(),
+             (APP/'archive.inc').read_text()]
     for name in files:
         if name == 'omf2cof.cpp':
             parts.append('#define OMFAlignTranslate OMFTablePrivate')
@@ -159,7 +215,7 @@ def generate(source, clang):
     with tempfile.TemporaryDirectory() as work:
         path = Path(work)/'objconv.cpp'
         path.write_text('\n'.join(parts)+'\n')
-        for name in ('main.cpp', 'containers.cpp', 'coff.cpp', 'cof2asm.cpp', 'cof2elf.cpp', 'elf2cof.cpp'):
+        for name in ('main.cpp', 'library.cpp', 'containers.cpp', 'coff.cpp', 'cof2asm.cpp', 'cof2elf.cpp', 'elf2cof.cpp'):
             (path.parent/name).write_text(patch_unit(name, (source/name).read_text()))
         asm = compile_c(path, clang, extra_flags=(
             '-I'+str(source), '-fno-strict-aliasing', '-Wno-unknown-warning-option',
