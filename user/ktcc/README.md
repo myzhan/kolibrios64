@@ -1166,7 +1166,15 @@ The dialog sample opens the file and color pickers and prints the
 selection in Terminal. The native pickers choose their own geometry.
 Launch the MsgBox and RasterWorks binaries from Run.
 BoxLib uses the native controls to edit text, hide its duplicate and
-move the progress bar with the scrollbar or mouse wheel. Libimg displays
+move the progress bar with the scrollbar or mouse wheel. The first call
+through `<clayer/boxlib.h>` loads BOXLIB.K64 automatically. You can call
+`kolibri_boxlib_init()` to check availability before drawing. Controls
+skip the call if loading fails and retry on the next use, including after
+`kolibri_boxlib_close()`. The original packed `left_s` and `top_s`
+coordinates share storage with `rect`. Allocate `max + 1` bytes for
+`edit_box.text` to fit the trailing NUL, as in the installed example.
+
+Libimg displays
 the bundled logo and a bilinear preview. Its C interface covers single
 layer RGB/RGBA PNG input, 24/32-bit conversion, blending and stretch
 scaling. It loads `logo.png` from the current directory first.

@@ -26,8 +26,8 @@ scrollbar scroll = { 15, WIN_W - 26, WIN_H - 29, 0, 0, 2, SCROLL_MAX_LEN,
 progressbar pg = { 0, 10, 10, 270, 35, 1, 0, SCROLL_MAX_LEN - SCROLL_BUTTON_SIZE,
                    0xB4B4B4, 0x2728FF, 0xA9A9A9 };
 edit_box ed = { WIN_W - 140, 10, 60, WHITE, 0x6a9480, 0, 0x6a9480, BLACK | TEXT_SIZE,
-                ED_BUFF_LEN, (unsigned long)ed_buff, 0, ed_focus };
-check_box output_off = { { 15, 10, 15, 120 }, 10, WHITE, BLUE, BLACK | TEXT_SIZE,
+                ED_BUFF_LEN, ed_buff, NULL, ed_focus };
+check_box output_off = { (10 << 16) | 15, (120 << 16) | 15, 10, WHITE, BLUE, BLACK | TEXT_SIZE,
                          "Disable duplicate output", 0 };
 
 static void draw_output(void)

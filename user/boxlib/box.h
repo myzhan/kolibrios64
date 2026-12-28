@@ -8,9 +8,26 @@ enum {
     ed_drawn=16, ed_insert=128, ed_mouse_on=256, ed_disabled=2048,
     ed_always_focus=16384, ed_figure_only=32768, ed_utf8=65536
 };
-typedef struct {
-    unsigned width,left,top,bg_color,selec_color,focus_border_color,border_color,text_color,max;
+// The KTCC clayer spelling shares offsets with the native module. Keep
+// the two original packed coordinate words and native-width pointers.
+#ifdef K64_BOX_CLAYER
+#define BOX_MEMBER(type,field,alias) union { type field; type alias; }
+#else
+#define BOX_MEMBER(type,field,alias) type field
+#endif
+typedef struct edit_box_t {
+    unsigned width,left,top;
+    BOX_MEMBER(unsigned,bg_color,color);
+    BOX_MEMBER(unsigned,selec_color,shift_color);
+    unsigned focus_border_color;
+    BOX_MEMBER(unsigned,border_color,blur_border_color);
+    unsigned text_color,max;
+#ifdef K64_BOX_CLAYER
+    char *text;
+    void *mouse_variable;
+#else
     unsigned long text,mouse_variable;
+#endif
     unsigned flags,size,pos,offset;
     unsigned short cl_curs_x,cl_curs_y,shift,shift_old;
     unsigned height,char_width;
@@ -28,10 +45,19 @@ void progressbar_progress(progress_bar *,const BoxCanvas *);
 
 // lib/obj/box_lib.h. No pointers, so the original 88-byte layout is retained.
 typedef struct {
-    unsigned short size_x,start_x,size_y,start_y;
-    unsigned btn_height,type,max_area,cur_area,position,bckg_col,frnt_col,line_col,redraw;
+    BOX_MEMBER(unsigned short,size_x,xsize);
+    BOX_MEMBER(unsigned short,start_x,xpos);
+    BOX_MEMBER(unsigned short,size_y,ysize);
+    BOX_MEMBER(unsigned short,start_y,ypos);
+    unsigned btn_height,type,max_area,cur_area,position;
+    BOX_MEMBER(unsigned,bckg_col,back_color);
+    BOX_MEMBER(unsigned,frnt_col,front_color);
+    BOX_MEMBER(unsigned,line_col,line_color);
+    unsigned redraw;
     unsigned short delta,delta2,r_size_x,r_start_x,r_size_y,r_start_y;
-    unsigned m_pos,m_pos_2,m_keys,run_size,position2,work_size,all_redraw,ar_offset;
+    unsigned m_pos;
+    BOX_MEMBER(unsigned,m_pos_2,m_pos2);
+    unsigned m_keys,run_size,position2,work_size,all_redraw,ar_offset;
 } scroll_bar;
 void scrollbar_v_draw(scroll_bar *,const BoxCanvas *);
 void scrollbar_h_draw(scroll_bar *,const BoxCanvas *);
@@ -53,11 +79,20 @@ void PathShow_draw(PathShow_data *,const BoxCanvas *);
 // box_lib/checkbox.asm v2. The text pointer is native-width.
 enum { ch_flag_en=2, ch_flag_top=0, ch_flag_middle=4, ch_flag_bottom=8 };
 typedef struct {
+#ifdef K64_BOX_CLAYER
+    union {
+        struct { unsigned left_s,top_s; };
+        unsigned short rect[4];
+    };
+#else
     unsigned short rect[4]; // width, left, height, top
-    unsigned text_margin,color,border_color,text_color;
+#endif
+    BOX_MEMBER(unsigned,text_margin,ch_text_margin);
+    unsigned color,border_color,text_color;
     const char *text;
     unsigned flags,size_of_str;
 } check_box;
+#undef BOX_MEMBER
 void init_checkbox2(check_box *);
 void check_box_draw2(check_box *,const BoxCanvas *);
 void check_box_mouse2(check_box *,const BoxCanvas *,int,int,unsigned);
