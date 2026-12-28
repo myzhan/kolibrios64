@@ -14,7 +14,8 @@ from fixture_manifest import fixture_manifest
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-UPSTREAM = ROOT.parent/'kolibrios/programs/develop/ktcc/source/tests'
+REFERENCE = Path(os.environ.get('K64_KTCC_REFERENCE', ROOT.parent/'kolibrios/programs/develop/ktcc'))
+UPSTREAM = REFERENCE/'source/tests'
 SDK = '/KOLIBRIOS/DEVELOP/TCC/'
 setup = runpy.run_path(str(HERE/'check-setup.py'))
 ktcc = runpy.run_path(str(HERE/'check-ktcc.py'))

@@ -57,10 +57,26 @@ jobs:
         env:
           K64_NATIVE_TEST: ${{ startsWith(matrix.suite, 'qemu-') && '1' || '0' }}
         run: ./build_fasm2.sh
+      - name: Fetch original KTCC regression inputs
+        if: matrix.suite == 'qemu-desktop'
+        uses: actions/checkout@v5
+        with:
+          repository: KolibriOS/kolibrios
+          ref: 8d5545ae78b17a01ba5580f8ea35e7a8e899e357
+          path: .ci-kolibrios
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /programs/develop/ktcc/source/tests/
+            /programs/develop/ktcc/bin/lib/*.def
+            /programs/develop/ktcc/libc.obj/source/stdio/rename.c
+            /programs/develop/ktcc/libc.obj/source/stdio/remove.c
+            /programs/develop/ktcc/libc.obj/source/sys/dir.c
       - name: Run regression checks
         run: PATH="/usr/bin:$PATH" bash tools/check-ci.sh "$SUITE"
         env:
           SUITE: ${{ matrix.suite }}
+          K64_KTCC_REFERENCE: ${{ github.workspace }}/.ci-kolibrios/programs/develop/ktcc
           K64_CI_PART: ${{ matrix.part }}
           K64_CI_TOTAL: ${{ matrix.total }}
       - name: Package the tested image and checksum

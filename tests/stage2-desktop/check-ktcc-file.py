@@ -7,7 +7,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 suite = runpy.run_path(str(HERE/'check-ktcc-upstream.py'))
-UPSTREAM = suite['ROOT'].parent/'kolibrios/programs/develop/ktcc/libc.obj/source'
+UPSTREAM = suite['REFERENCE']/'libc.obj/source'
 
 
 def check(work, bin_dir, require_upstream):

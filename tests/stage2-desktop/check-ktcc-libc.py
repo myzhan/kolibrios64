@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Link every distinct original KTCC libc.def export inside KolibriOS64."""
 import argparse
+import os
 from pathlib import Path
 import runpy
 import tempfile
@@ -62,7 +63,8 @@ def check(work, bin_dir):
     # Take addresses in a separate unit to exercise external relocations,
     # including functions also provided as inline definitions by headers.
     assert len(set(EXPORTS)) == len(EXPORTS) == 175
-    original = ROOT.parent / 'kolibrios/programs/develop/ktcc/bin/lib/libc.def'
+    reference = Path(os.environ.get('K64_KTCC_REFERENCE', ROOT.parent/'kolibrios/programs/develop/ktcc'))
+    original = reference / 'bin/lib/libc.def'
     if original.is_file():
         lines = original.read_text().split('EXPORTS', 1)[1].splitlines()
         upstream = {line.split(';', 1)[0].strip() for line in lines}

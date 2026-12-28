@@ -8,7 +8,7 @@ import tempfile
 HERE=Path(__file__).resolve().parent
 suite=runpy.run_path(str(HERE/'check-ktcc-upstream.py'))
 ROOT,SDK=suite['ROOT'],suite['SDK']
-ORIGINAL=ROOT.parent/'kolibrios/programs/develop/ktcc/bin/lib'
+ORIGINAL=suite['REFERENCE']/'bin/lib'
 # These checks cover address resolution. Separate API tests exercise calls.
 LIBRARIES={'box_lib':95,'console':20,'dialog':8,'http':10,'img':18,'ini':10,
            'libc':175,'mbedtls':748,'msgbox':3,'network':4,'rasterworks':4}

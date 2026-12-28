@@ -43,6 +43,8 @@ K64_NATIVE_TEST=1 OUTDIR=build/test-bin ./build_fasm2.sh
 
 Linux 作业先用固定版本的 fasm2 自举汇编器。原宿主在初始 16 MiB 堆用尽后依赖低地址映射，装配较大的内核时可能因地址空间碎片而失败。`tools/ci-fasmg.sh` 仅在临时源码副本中把 ELF BSS 堆扩到 1,792 MiB，物理页按需分配。自举完成后用新宿主再次构建自己，逐字节比较两份可执行文件，再将同一宿主用于后续构建和回归。
 
+桌面作业从 `KolibriOS/kolibrios` 的固定提交 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357` 取出原版 KTCC 测试集、导出定义和文件操作源码，通过 `K64_KTCC_REFERENCE` 指定 `programs/develop/ktcc` 目录。未设置时，本地继续使用 `../kolibrios/programs/develop/ktcc`。
+
 每项功能分别提交并推送。每次推送后派一个 agent 按完整提交 SHA 跟踪 GitHub Actions，记录运行链接及各组结果。可用 `gh run list --commit "$(git rev-parse HEAD)"` 找到对应运行，再用 `gh run view RUN_ID --log-failed` 检查失败步骤。排队中和执行中的作业仍需跟踪。
 
 本地复跑 CI 的检查入口如下。两个阶段共用已构建的镜像。
