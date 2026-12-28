@@ -35,13 +35,17 @@ def generate(clang):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--clang', default='clang')
+    # Keep the freestanding x86-64 code generator consistent with Shell
+    # and the Ubuntu CI host, including on Apple Silicon.
+    default = shutil.which('clang-18') or shutil.which('clang-18', path='/opt/homebrew/opt/llvm@18/bin')
+    parser.add_argument('--clang', default=default or 'clang')
     parser.add_argument('--check', action='store_true', help='verify the checked-in include without writing')
     args = parser.parse_args()
     target = HERE / 'core.inc'
     code = generate(args.clang)
     if args.check:
         if not target.is_file() or target.read_text() != code:
-            raise SystemExit('Stale LibImg code. Run python3 -B user/xdpk/img/build.py')
+            raise SystemExit(f'Stale LibImg code with {args.clang}. Regenerate with '
+                             'python3 -B user/xdpk/img/build.py --clang clang-18')
     else:
         target.write_text(code)

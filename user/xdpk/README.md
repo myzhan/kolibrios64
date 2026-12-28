@@ -219,7 +219,10 @@ Pascal alone and compares both executables with the installed seed.
 The regular fasm2 build uses the checked-in generated code shared by TCC,
 C-- and XDPK. After changes to the compiler or its embedded headers,
 regenerate the code from the repository root with the 32-bit checkout
-available at `../kolibrios`.
+available at `../kolibrios`. The LibImg generator uses Clang 18 for
+reproducible fasm2 input. It looks for `clang-18` on PATH and in Homebrew's
+`llvm@18` directory before falling back to `clang`. Use `--clang` to
+select an explicit executable.
 
 ```sh
 python3 -B tools/gen-ktcc.py
