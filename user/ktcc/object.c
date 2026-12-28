@@ -726,38 +726,27 @@ bad:
     tcc_error("invalid nested archive offset in '%s'",path);
 }
 
-static void merge_archive(TCCState *s,const char *path,unsigned char *buf,size_t size) {
-    if(size<8) goto invalid;
-    int thin=!memcmp(buf,"!<thin>\n",8);
-    if(!thin && memcmp(buf,"!<arch>\n",8)) goto invalid;
-    ArchiveMember dir={0},names={0},m;
-    size_t path_bytes=0;
-    unsigned char *state=tcc_mallocz((size+1)/2);
-    for(size_t pos=8;pos<size;pos+=m.next) {
-        if(thin && names.names) {
-            if(!thin_header(buf+pos,size-pos,&names,&m)) goto invalid;
-            char *input=thin_path(path,&m);
-            path_bytes+=strlen(input)+1;
-            if(path_bytes>OBJECT_LIMIT) goto invalid;
-            /* Protect even unselected external inputs from -o and -MF. */
-            add_input(s,input);
-            tcc_free(input);
-        } else if(!ar_member(buf+pos,size-pos,&m)) goto invalid;
-        if(m.width) {
-            if(pos!=8 || (thin && m.bsd)) goto invalid;
-            dir=m;
-        } else if(m.names) {
-            names=m;
-        } else {
-            if(thin && !names.names) goto invalid;
-            int eager=!dir.width || !s->alacarte_link;
-            state[pos/2]=eager?2:1;
-            if(eager) {
-                if(thin) merge_thin(s,path,&m);
-                else merge_member(s,path,&m);
-            }
-        }
-    }
+/* Keep the validated member map and immutable snapshot across GROUP
+ * passes. An archive member changes from pending to used only once. */
+typedef struct ArchiveScan {
+    struct ArchiveScan *next;
+    const char *path;
+    unsigned char *buf,*state;
+    size_t size;
+    ArchiveMember dir,names;
+    int thin;
+} ArchiveScan;
+
+typedef struct {
+    ArchiveScan *first,*last;
+} ArchiveGroup;
+
+static int rescan_archive(TCCState *s,ArchiveScan *a) {
+    const char *path=a->path;
+    unsigned char *buf=a->buf,*state=a->state;
+    size_t size=a->size;
+    ArchiveMember dir=a->dir,names=a->names,m;
+    int thin=a->thin,added=0;
     if(dir.width) {
         size_t w=dir.width;
         if(dir.length<w) goto invalid;
@@ -807,11 +796,79 @@ static void merge_archive(TCCState *s,const char *path,unsigned char *buf,size_t
                     if(!ar_member(buf+pos,size-pos,&m)) goto invalid;
                     merge_member(s,path,&m);
                 }
-                changed=1;
+                added=changed=1;
             }
         } while(changed);
     }
-    tcc_free(state);
+    return added;
+invalid:
+    tcc_error("invalid static archive '%s'",path);
+}
+
+static void finish_group(TCCState *s,ArchiveGroup *group) {
+    int added;
+    do {
+        added=0;
+        for(ArchiveScan *a=group->first;a;a=a->next) added|=rescan_archive(s,a);
+    } while(added);
+    while(group->first) {
+        ArchiveScan *a=group->first;
+        group->first=a->next;
+        tcc_free(a->state);
+        tcc_free(a->buf);
+        tcc_free(a);
+    }
+    group->last=NULL;
+}
+
+/* Takes ownership of buf, including for eager or unindexed archives. */
+static void merge_archive(TCCState *s,const char *path,unsigned char *buf,size_t size,ArchiveGroup *group) {
+    if(size<8) goto invalid;
+    int thin=!memcmp(buf,"!<thin>\n",8);
+    if(!thin && memcmp(buf,"!<arch>\n",8)) goto invalid;
+    ArchiveMember dir={0},names={0},m;
+    size_t path_bytes=0;
+    unsigned char *state=tcc_mallocz((size+1)/2);
+    for(size_t pos=8;pos<size;pos+=m.next) {
+        if(thin && names.names) {
+            if(!thin_header(buf+pos,size-pos,&names,&m)) goto invalid;
+            char *input=thin_path(path,&m);
+            path_bytes+=strlen(input)+1;
+            if(path_bytes>OBJECT_LIMIT) goto invalid;
+            /* Protect even unselected external inputs from -o and -MF. */
+            add_input(s,input);
+            tcc_free(input);
+        } else if(!ar_member(buf+pos,size-pos,&m)) goto invalid;
+        if(m.width) {
+            if(pos!=8 || (thin && m.bsd)) goto invalid;
+            dir=m;
+        } else if(m.names) {
+            names=m;
+        } else {
+            if(thin && !names.names) goto invalid;
+            int eager=!dir.width || !s->alacarte_link;
+            state[pos/2]=eager?2:1;
+            if(eager) {
+                if(thin) merge_thin(s,path,&m);
+                else merge_member(s,path,&m);
+            }
+        }
+    }
+    ArchiveScan scan={NULL,path,buf,state,size};
+    scan.dir=dir;
+    scan.names=names;
+    scan.thin=thin;
+    rescan_archive(s,&scan);
+    if(group && dir.width && s->alacarte_link) {
+        ArchiveScan *a=tcc_malloc(sizeof(*a));
+        *a=scan;
+        if(group->last) group->last->next=a;
+        else group->first=a;
+        group->last=a;
+    } else {
+        tcc_free(state);
+        tcc_free(buf);
+    }
     return;
 invalid:
     tcc_error("invalid static archive '%s'",path);
@@ -839,7 +896,7 @@ static unsigned char *object_snapshot(const char *path,size_t *length) {
 static void load_object(TCCState *s,const char *path,int archive) {
     size_t size;
     unsigned char *buf=object_snapshot(path,&size);
-    if(archive) merge_archive(s,path,buf,size);
+    if(archive) return merge_archive(s,path,buf,size,NULL);
     else merge_object(s,path,buf,size);
     tcc_free(buf);
 }
@@ -853,9 +910,9 @@ static char *find_library_file(TCCState *s,const char *name) {
         strcpy(path,dir);
         if(len && dir[len-1]!='/') strcat(path,"/");
         len=strlen(path);
-        for(int k=0;k<(s->static_link?1:3);k++) {
+        for(int k=0;k<(s->static_link?1:4);k++) {
             strcpy(path+len,k==1?"":"lib");
-            strcat(strcat(path,name),k?".def":".a");
+            strcat(strcat(path,name),k==3?".so":k?".def":".a");
             if(stat(path,&st)==0 && !S_ISDIR(st.st_mode)) return path;
         }
         tcc_free(path);

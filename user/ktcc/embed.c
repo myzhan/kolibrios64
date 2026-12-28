@@ -126,21 +126,12 @@ int tcc_set_options(TCCState *s,const char *options) {
 
 /* Command-line -l requests may precede all the source submitted via the
  * API. Resolve them at final link. Explicit tcc_add_library remains eager. */
-static void read_binary(TCCState *s,const char *path) {
-    const char *ext=strrchr(path,'.');
-    if(ext && def_equal(ext,".def")) {
-        if(s->static_link || output_kind==TCC_OUTPUT_OBJ)
-            tcc_error("module definition requires a dynamic link");
-        read_def(&definitions,path);
-    } else load_object(s,path,ext && def_equal(ext,".a"));
-}
-
 static void link_libraries(TCCState *s) {
     for(int i=0;i<library_count;i++) {
         const char *path=find_library_file(s,libraries[i].name);
         add_input(s,path);
         s->alacarte_link=!libraries[i].whole;
-        read_binary(s,path);
+        load_link_file(s,&definitions,output_kind==TCC_OUTPUT_OBJ,path,NULL);
     }
     s->alacarte_link=1;
     if(s->nb_errors) tcc_error(NULL);
@@ -174,14 +165,14 @@ int tcc_add_file(TCCState *s,const char *path,int type) {
     if(!type) {
         if(ext && !strcmp(ext,".S")) type=TCC_FILETYPE_ASM_PP;
         else if(ext && !strcmp(ext,".s")) type=TCC_FILETYPE_ASM;
-        else if(ext && (def_equal(ext,".o") || def_equal(ext,".a") || def_equal(ext,".def")))
+        else if(link_extension(ext))
             type=TCC_FILETYPE_BINARY;
         else type=TCC_FILETYPE_C;
     }
     if(type==TCC_FILETYPE_BINARY) {
         if(from_stdin) tcc_error("standard input requires a source language");
         if(output_kind==TCC_OUTPUT_PREPROCESS) tcc_error("expected a source file");
-        read_binary(s,path);
+        load_link_file(s,&definitions,output_kind==TCC_OUTPUT_OBJ,path,NULL);
     } else {
         Sym *before=define_stack;
         parse_flags=0;

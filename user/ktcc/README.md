@@ -219,6 +219,33 @@ tcc -r -u init -Wl,--defsym,limit=0x10000002a /libcalc.a -o /part.o
 tcc -r -Wl,--whole-archive /libcalc.a -Wl,--no-whole-archive /libutil.a -o /all.o
 ```
 
+### Linker scripts
+
+The driver and libtcc accept linker scripts in `.ld`, `.lds`, text `.a`
+and text `.so` files. For example, a library with circular references
+can supply the following script.
+
+```text
+OUTPUT_FORMAT(elf64-x86-64)
+GROUP("objects/first part.a", -lsecond)
+INPUT(extra.o)
+```
+
+`INPUT` processes its files in order. `GROUP` revisits indexed archives
+until no further member is needed. The linker retains the member map and
+snapshot of each such archive during the group. Objects, unindexed
+archives and whole archives are loaded once. Use quotes for filenames
+with spaces. Relative filenames resolve against the containing script,
+the current directory and then the library search paths. A `-l` name uses
+the ordinary library search, with text `libNAME.so` as a final fallback
+per directory for dynamic links. K64 uses native modules and definitions.
+ELF shared libraries are unsupported.
+
+As in the original KTCC, `TARGET` and `OUTPUT_FORMAT` do not change the
+target and `AS_NEEDED` entries are skipped. Each top-level script allows
+16 nested files, 4,096 input references and 1 MiB of script text in total.
+Referenced files participate in dependency tracking and output protection.
+
 ## Source breakpoints in KolDbg
 
 Use `tcc -g -o /demo.bin /main.c`. Open `/demo.bin` in KolDbg, which

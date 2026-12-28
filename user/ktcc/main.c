@@ -581,6 +581,163 @@ static void add_input(TCCState *s,const char *path) {
     dynarray_add((void ***)&s->target_deps,&s->nb_target_deps,tcc_strdup(path));
 }
 
+/* The same GNU linker script subset as tcc_load_ldscript in 32-bit KTCC.
+ * The native target is fixed. TARGET/OUTPUT_FORMAT are metadata only. */
+enum { LD_DEPTH=16, LD_FILES=4096, LD_BYTES=1024*1024 };
+typedef struct {
+    DefTable *defs;
+    int relocatable,depth,files;
+    size_t bytes;
+    char *active[LD_DEPTH];
+} LinkInputs;
+
+static int link_extension(const char *ext) {
+    return ext && (def_equal(ext,".a") || def_equal(ext,".o") ||
+                   def_equal(ext,".def") || def_equal(ext,".ld") ||
+                   def_equal(ext,".lds") || def_equal(ext,".so"));
+}
+
+static void read_link_file(TCCState *,LinkInputs *,const char *,ArchiveGroup *);
+
+static char *script_path(TCCState *s,const char *parent,const char *name) {
+    if(name[0]=='-' && name[1]=='l' && name[2]) return find_library_file(s,name+2);
+    int absolute=name[0]=='/' || name[1]==':';
+    const char *slash=strrchr(parent,'/');
+    for(int i=absolute?-1:-2;i<(absolute?0:s->nb_library_paths);i++) {
+        if(i==-2 && !slash) continue;
+        const char *dir=i==-2?parent:i==-1?"":s->library_paths[i];
+        size_t n=i==-2?(size_t)(slash-parent+1):strlen(dir);
+        char *path=tcc_malloc(n+strlen(name)+2);
+        memcpy(path,dir,n);
+        if(n && path[n-1]!='/') path[n++]='/';
+        strcpy(path+n,name);
+#ifndef K64_HOST
+        /* The guest filesystem does not walk dot components itself. */
+        char *full=tcc_malloc(4100);
+        canonical(path,full);
+        tcc_free(path);
+        path=tcc_strdup(full);
+        tcc_free(full);
+#endif
+        struct stat st;
+        if(stat(path,&st)==0 && !S_ISDIR(st.st_mode)) return path;
+        tcc_free(path);
+    }
+    tcc_error("cannot open '%s' from '%s'",name,parent);
+}
+
+static char *script_space(char *p) {
+    for(;;) {
+        if(*p && (unsigned char)*p<=' ') { p++; continue; }
+        if(p[0]!='/' || p[1]!='*') return p;
+        p+=2;
+        while(*p && !(p[0]=='*' && p[1]=='/')) p++;
+        if(!*p) tcc_error("unterminated linker script comment");
+        p+=2;
+    }
+}
+
+static char *script_word(char **cursor) {
+    char *p=*cursor,*start=p;
+    int quote=*p=='"' || *p=='\'' ? *p : 0;
+    if(quote) {
+        start=++p;
+        while(*p && *p!=quote) p++;
+        if(!*p) tcc_error("unterminated linker script string");
+    } else {
+        while((unsigned char)*p>' ' && !strchr("(),;",*p) && !(p[0]=='/' && p[1]=='*')) p++;
+    }
+    size_t n=p-start;
+    if(!n || n>4095) tcc_error("invalid linker script token");
+    char *word=tcc_malloc(n+1);
+    memcpy(word,start,n);
+    word[n]=0;
+    *cursor=script_space(p+!!quote);
+    return word;
+}
+
+static char *script_list(TCCState *s,LinkInputs *in,const char *path,char *p,
+                         ArchiveGroup *group,int skip,int level) {
+    if(*p!='(' || level>=LD_DEPTH) tcc_error("invalid linker script list in '%s'",path);
+    p=script_space(p+1);
+    while(*p!=')') {
+        int quoted=*p=='"' || *p=='\'';
+        char *name=script_word(&p);
+        if(!quoted && !strcmp(name,"AS_NEEDED")) {
+            /* Upstream KTCC parses optional shared libraries but skips loading them. */
+            p=script_list(s,in,path,p,group,1,level+1);
+        } else if(!skip) {
+            if(++in->files>LD_FILES) tcc_error("too many linker script inputs");
+            char *child=script_path(s,path,name);
+            /* The dependency list owns the path through the last group pass. */
+            dynarray_add((void ***)&s->target_deps,&s->nb_target_deps,child);
+            read_link_file(s,in,child,group);
+        }
+        tcc_free(name);
+        if(*p==',') p=script_space(p+1);
+    }
+    return script_space(p+1);
+}
+
+static void read_script(TCCState *s,LinkInputs *in,const char *path,char *p,ArchiveGroup *outer) {
+    if(in->depth==LD_DEPTH) tcc_error("linker script nesting too deep");
+    char *full=tcc_malloc(4100);
+    canonical(path,full);
+    for(int i=0;i<in->depth;i++)
+        if(!strcmp(in->active[i],full)) tcc_error("recursive linker script '%s'",path);
+    in->active[in->depth++]=full;
+    p=script_space(p);
+    if(!*p) tcc_error("empty linker script '%s'",path);
+    while(*p) {
+        char *cmd=script_word(&p);
+        int grouped=!strcmp(cmd,"GROUP");
+        int skip=!strcmp(cmd,"OUTPUT_FORMAT") || !strcmp(cmd,"TARGET");
+        if(!grouped && !skip && strcmp(cmd,"INPUT"))
+            tcc_error("unsupported linker script command '%s'",cmd);
+        tcc_free(cmd);
+        ArchiveGroup local={0};
+        int own=grouped && !outer;
+        p=script_list(s,in,path,p,own?&local:outer,skip,0);
+        if(own) finish_group(s,&local);
+        if(*p==';') p=script_space(p+1);
+    }
+    --in->depth;
+    tcc_free(full);
+}
+
+static void read_link_file(TCCState *s,LinkInputs *in,const char *path,ArchiveGroup *group) {
+    const char *ext=strrchr(path,'.');
+    if(ext && def_equal(ext,".def")) {
+        if(s->static_link) tcc_error("-static does not accept module definitions");
+        if(in->relocatable) tcc_error("-r does not accept module definitions");
+        read_def(in->defs,path);
+        return;
+    }
+    size_t size;
+    unsigned char *buf=object_snapshot(path,&size);
+    if(buf[0]=='!') {
+        merge_archive(s,path,buf,size,group);
+        return;
+    }
+    if(buf[0]==0x7f || (ext && def_equal(ext,".o"))) {
+        merge_object(s,path,buf,size);
+    } else {
+        if(size>LD_BYTES-in->bytes) tcc_error("linker script too large");
+        in->bytes+=size;
+        for(size_t i=0;i<size;i++)
+            if(!buf[i]) tcc_error("invalid linker script '%s'",path);
+        buf=tcc_realloc(buf,size+1);
+        buf[size]=0;
+        read_script(s,in,path,(char *)buf,group);
+    }
+    tcc_free(buf);
+}
+
+static void load_link_file(TCCState *s,DefTable *defs,int relocatable,const char *path,ArchiveGroup *group) {
+    LinkInputs inputs={defs,relocatable};
+    read_link_file(s,&inputs,path,group);
+}
+
 #ifndef K64_EMBEDDED
 /* As in KTCC's tcc_parse_args1(), list files have one argument per
  * line. Embedded spaces and quotes are part of the argument. Expand once
@@ -825,7 +982,7 @@ static void check_batch(TCCState *s,char **files,unsigned count) {
     char *outputs[64];
     for(unsigned i=0;i<count;i++) {
         const char *ext=strrchr(files[i],'.');
-        if(ext&&(def_equal(ext,".def")||def_equal(ext,".o")||def_equal(ext,".a")))
+        if(link_extension(ext))
             tcc_error("expected a C source file");
         if(strcmp(files[i],"-")) add_input(s,files[i]);
     }
@@ -1286,18 +1443,10 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
             continue;
         }
         const char *ext=language[i]?NULL:strrchr(files[i],'.');
-        if(ext && def_equal(ext,".def")) {
-            if(compile_only||preprocess) tcc_error("expected a C source file");
-            if(s->static_link) tcc_error("-static does not accept module definitions");
-            if(merge) tcc_error("-r does not accept module definitions");
-            read_def(&defs,files[i]);
-            continue;
-        }
-        int archive=ext && (!strcmp(ext,".a") || !strcmp(ext,".A"));
-        if(archive || (ext && (!strcmp(ext,".o") || !strcmp(ext,".O")))) {
+        if(link_extension(ext)) {
             if(compile_only||preprocess) tcc_error("expected a C source file");
             s->alacarte_link=!whole[i];
-            load_object(s,files[i],archive);
+            load_link_file(s,&defs,merge,files[i],NULL);
             s->alacarte_link=1;
             if(s->nb_errors) return 1;
             continue;
