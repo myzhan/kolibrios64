@@ -166,10 +166,12 @@ app_block_resize:
         cmp     eax,r12d
         jae     .reserved
         lea     ecx,[rbx+rax]
-        call    app_block_mark
+        mov     edx,r12d
+        sub     edx,eax
+        call    app_block_mark_span
         test    eax,eax
         jnz     .rollback
-        inc     dword [rsi]
+        add     [rsi],ecx
         jmp     .reserve
 .reserved:
         mov     rax,rdi

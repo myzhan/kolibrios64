@@ -229,8 +229,8 @@ virtual at 0
         task_rings       rq MM_NATIVE_RING_SLOTS ; span and installed leaf count
         task_block_pages dd ?           ; reserved + backed private block pages
         task_block_holes dd ?
-        ; 32-bit physical addresses of low, identity-mapped metadata.
-        ; Each entry is absent until a head or hole needs that 2 MiB span.
+        ; Zero, a 1..512-page reserved prefix, or an aligned low PA
+        ; for a 2 MiB span with block heads or individual hole bits.
         task_block_leaves rd MM_NATIVE_BLOCK_PAGES/512
         align 8
         task_libraries   rb MM_NATIVE_LIBRARY_SLOTS * APP_LIBRARY_SLOT_BYTES

@@ -137,6 +137,21 @@ app_block_trim:
         call    app_block_unmap
         jmp     .removed
 .hole:
+        test    edx,edx
+        jnz     .single
+        ; We trim from the end. A prefix has no intervening block head,
+        ; so its last bit is the current page. Shrinking must not allocate.
+        shr     ebx,9
+        mov     eax,[rbp+task_block_leaves+rbx*4]
+        mov     ecx,[rsi]
+        sub     ecx,r12d
+        cmp     eax,ecx
+        cmova   eax,ecx
+        sub     [rbp+task_block_leaves+rbx*4],eax
+        sub     [rbp+task_block_holes],eax
+        sub     [rsi],eax
+        jmp     .next
+.single:
         call    app_block_clear
 .removed:
         test    eax,eax
@@ -173,6 +188,14 @@ app_block_restore:
         mov     ecx,ebx
         call    app_block_lookup
         jnc     .miss
+        ; Prepare the split before mapping. On allocation failure the
+        ; reservation remains intact and retryable by the user-copy path.
+        test    edx,edx
+        jnz     .ready
+        call    app_block_prepare
+        test    eax,eax
+        jnz     .miss
+.ready:
         xor     r12d,r12d
         jmp     .allocate
 .main_stack:
@@ -276,11 +299,20 @@ app_block_clone:
         call    app_block_lookup
         mov     eax,[rsi]
         jnc     .run
+        test    edx,edx
+        jnz     .single
+        shr     ecx,9
+        mov     edx,[rbp+task_block_leaves+rcx*4]
+        sub     edx,r8d
+        jmp     .holes
+.single:
+        mov     edx,1
+.holes:
         lea     ecx,[rbx+rax]
-        call    app_block_mark
+        call    app_block_mark_span
         test    eax,eax
         jnz     .nomem
-        inc     dword [rsi]
+        add     [rsi],ecx
         jmp     .next
 .run:
         mov     [rsp+32],eax

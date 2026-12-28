@@ -1,16 +1,21 @@
-; Sparse process-local allocation index. One low page covers 512 user
-; pages. Offset 0 holds 512 u32 lengths (only nonzero at allocation
+; One directory entry covers 512 user pages. Zero means no heads or
+; reservations. Values 1..512 encode a reserved prefix with no heads,
+; and a page-aligned PA names a materialized leaf. The suffix can be
+; free or backed by an earlier head. Heads always have a real leaf.
+; A lookup never exposes a prefix as a pointer.
+; Offset 0 holds 512 u32 lengths (only nonzero at allocation
 ; heads), followed by a reservation bitmap and a combined reference
 ; count. A decommitted head contributes two references. The BSP mutates
 ; the index while siblings are stopped. Physical user frames may be high.
 BLOCK_BITMAP = 512*4
 BLOCK_REFS = BLOCK_BITMAP+512/8
+assert 512 < MM_PAGE_SIZE
 assert BLOCK_REFS+4 <= MM_PAGE_SIZE
 assert MM_NATIVE_BLOCK_PAGES mod 512 = 0
 assert MM_NATIVE_BLOCK_PAGES < 1 shl 31
 
 ; ECX = validated page index. EAX = head length or zero, CF = hole.
-; RDX = leaf (zero if absent), R8D = slot. Preserve RCX and R9-R11.
+; RDX = leaf (zero if implicit or absent), R8D = slot. Preserve RCX and R9-R11.
 app_block_lookup:
         mov     edx,ecx
         shr     edx,9
@@ -18,11 +23,14 @@ app_block_lookup:
         and     r8d,511
         mov     edx,[rbp+task_block_leaves+rdx*4]
         xor     eax,eax
-        test    edx,edx
-        jz      .out
+        cmp     edx,512
+        jbe     .prefix
         mov     eax,[rdx+r8*4]
         bt      [rdx+BLOCK_BITMAP],r8d
-.out:
+        ret
+.prefix:
+        cmp     r8d,edx
+        mov     edx,0
         ret
 
 ; Ensure a leaf before publishing a head or discarding a live frame.
@@ -40,6 +48,27 @@ app_block_prepare:
         jnz     .out
         mov     eax,ecx
         shr     eax,9
+        ; A fault or a new head can split an implicit prefix. Build the
+        ; bitmap before publishing the pointer. All holes already count
+        ; against the task, so only initialize the leaf reference count.
+        mov     r9d,[rbp+task_block_leaves+rax*4]
+        mov     [rdx+BLOCK_REFS],r9d
+        xor     r10d,r10d
+.words:
+        cmp     r9d,64
+        jb      .bits
+        mov     qword [rdx+BLOCK_BITMAP+r10*8],-1
+        inc     r10d
+        sub     r9d,64
+        jmp     .words
+.bits:
+        test    r9d,r9d
+        jz      .publish
+        xor     r11d,r11d
+        bts     r11,r9
+        dec     r11
+        mov     [rdx+BLOCK_BITMAP+r10*8],r11
+.publish:
         mov     [rbp+task_block_leaves+rax*4],edx
         mov     r8d,ecx
         and     r8d,511
@@ -74,7 +103,31 @@ app_block_mark:
 .out:
         ret
 
-; ECX = index of a previously confirmed hole.
+; ECX = first unused page, EDX = contiguous holes to add. Return
+; EAX = status, ECX = progress on success. Never cross a leaf boundary.
+app_block_mark_span:
+        mov     eax,ecx
+        shr     eax,9
+        mov     r8d,ecx
+        and     r8d,511
+        cmp     [rbp+task_block_leaves+rax*4],r8d
+        jne     .single
+        mov     ecx,512
+        sub     ecx,r8d
+        cmp     ecx,edx
+        cmova   ecx,edx
+        add     [rbp+task_block_leaves+rax*4],ecx
+        add     [rbp+task_block_holes],ecx
+        xor     eax,eax
+        ret
+.single:
+        sub     rsp,40
+        call    app_block_mark
+        add     rsp,40
+        mov     ecx,1
+        ret
+
+; ECX = index of a previously confirmed hole in a materialized leaf.
 app_block_clear:
         call    app_block_lookup
         btr     [rdx+BLOCK_BITMAP],r8d

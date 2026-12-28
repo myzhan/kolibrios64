@@ -35,12 +35,75 @@ static int diagnostics(void) {
     return 1;
 }
 
+/* A compact reservation must survive splitting at every bitmap word
+ * boundary, reuse of the discarded suffix and an unaligned move. */
+static int sparse_index(size_t capacity) {
+    ksys_memory_info_t before,held;
+    const size_t page=4096, span=512*page;
+    REQUIRE(_ksys_get_memory_info(&before)>0);
+    unsigned char *p=k64_reserve(capacity);
+    REQUIRE(p && !k64_reserve(page) && !malloc(1));
+    REQUIRE(_ksys_get_memory_info(&held)>0);
+    long cost=(long)before.free_ram_pages-(long)held.free_ram_pages;
+    REQUIRE(cost==1);
+    /* This shortens an implicit leaf, then places a new head after it. */
+    REQUIRE(realloc(p,FOUR+65*page)==p);
+    unsigned char *q=malloc(page);
+    REQUIRE(q==p+FOUR+65*page);
+    q[0]=71;
+    REQUIRE(!p[FOUR] && !p[FOUR+63*page] && !p[FOUR+64*page]);
+    p[FOUR+64*page]=11;
+    REQUIRE(!k64_discard(p,FOUR+64*page,page));
+    REQUIRE(!p[FOUR+64*page] && q[0]==71);
+    free(q);
+    free(p);
+    printf("sparse index pages %ld\n",cost);
+
+    /* An implicit prefix followed by a backed suffix has no new head.
+     * Shrink through both, then force a split from a page fault. */
+    size_t ends[]={1,63,64,65,127,255,511,512};
+    for(int k=0;k<8;k++) {
+        size_t n=span+ends[k]*page;
+        p=k64_reserve(2*span);
+        REQUIRE(p && realloc(p,n)==p && realloc(p,n+page)==p);
+        p[n]=0x71;
+        REQUIRE(realloc(p,n)==p);
+        REQUIRE(!p[n-1] && !p[span]);
+        p[n-1]=0x34;
+        REQUIRE(realloc(p,n+page)==p && !p[n] && p[n-1]==0x34);
+        free(p);
+    }
+
+    /* Source and destination directory entries do not line up.
+     * Cloning the untouched interior must not allocate a leaf per span. */
+    const size_t n=1024*MIB;
+    p=k64_reserve(n);
+    q=malloc(page);
+    REQUIRE(p && q==p+n);
+    p[0]=13; p[511*MIB]=42; p[n-1]=99; q[0]=37;
+    REQUIRE(_ksys_get_memory_info(&before)>0);
+    unsigned char *moved=realloc(p,n+page);
+    REQUIRE(moved==q+page && moved[0]==13 && moved[511*MIB]==42);
+    REQUIRE(moved[n-1]==99 && !moved[n] && q[0]==37);
+    REQUIRE(_ksys_get_memory_info(&held)>0);
+    REQUIRE(held.free_ram_pages+32>=before.free_ram_pages);
+    REQUIRE(!moved[span-page] && !moved[span] && !moved[789*MIB]);
+    free(moved);
+    free(q);
+    p=k64_reserve(capacity);
+    REQUIRE(p && !p[capacity-1]);
+    free(p);
+    puts("compact reservations OK");
+    return 0;
+}
+
 int main(void) {
     REQUIRE(!diagnostics());
     ksys_memory_info_t before,after;
     REQUIRE(_ksys_get_memory_info(&before)>0);
     size_t capacity=k64_block_capacity();
     REQUIRE(sizeof(size_t)==8 && capacity>=2*FOUR);
+    REQUIRE(!sparse_index(capacity));
     REQUIRE(!k64_reserve(0) && !k64_reserve(capacity+1) && !malloc(~0UL));
     unsigned char *p=k64_reserve(FOUR+3*4096);
     REQUIRE(p && (unsigned long)p>FOUR);
