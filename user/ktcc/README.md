@@ -109,6 +109,12 @@ one stream up to EOF or Ctrl+D. Binary objects require a pathname.
 ### TinyCC examples and tcclib.h
 
 The compiler examples live in `/KOLIBRIOS/DEVELOP/TCC/EXAMPLES`.
+In Shell, run `/kolibrios/develop/tcc/examples/ex1.c` directly.
+The Shell recognizes the original `#!/usr/local/bin/tcc -run` header
+and `#!/usr/bin/env tcc -run`. It invokes the installed compiler on
+the foreground console, preserving arguments and reporting the child's
+exit status. The header accepts no extra compiler options.
+
 Use the guest compiler directly from Run or the terminal.
 
 ```text

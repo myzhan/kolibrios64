@@ -31,9 +31,39 @@ static int script_byte(ScriptInput *input)
     return input->bytes[input->pos++];
 }
 
+enum { SCRIPT_DEFAULT, SCRIPT_PROGRAM, SCRIPT_C_ONLY };
+enum { NOT_SCRIPT, HANDLED, RUN_TCC };
+
+/* The original TinyCC examples have a Unix shebang. Match only the
+ * compiler and -run, never concatenate options from a file into a command. */
+static int compiler_header(ScriptInput *input)
+{
+    char line[256];
+    unsigned n = 0;
+    for (;;) {
+        int c = script_byte(input);
+        if (c == SCRIPT_EOF || c == '\n' || c == '\r') break;
+        if ((c < 32 && c != '\t') || c == 127 || n == sizeof(line)-1) return NOT_SCRIPT;
+        line[n++] = (char)c;
+    }
+    line[n] = 0;
+    Arguments exe = shell_argument(line);
+    if (!exe.word) return NOT_SCRIPT;
+    if (equal(exe.word, "/usr/bin/env")) exe = shell_argument(exe.rest);
+    if (!exe.word || !(equal(exe.word, "tcc") || equal(exe.word, "/usr/local/bin/tcc") ||
+                      equal(exe.word, "/usr/bin/tcc") || equal(exe.word, "/programs/tcc.bin") ||
+                      equal(exe.word, "/kolibrios/develop/tcc/tcc"))) return NOT_SCRIPT;
+    Arguments flag = shell_argument(exe.rest);
+    if (!flag.word || !equal(flag.word, "-run") || *flag.rest) {
+        print("Expected tcc -run in script header.\n");
+        return HANDLED;
+    }
+    return RUN_TCC;
+}
+
 /* A missing signature leaves the candidate available to the native loader.
  * After a complete #SHS, even a malformed script is handled by the shell. */
-static int script_run(ScriptInput *input, int classic)
+static int script_run(ScriptInput *input, int classic, int mode)
 {
     if (classic) {
         classic_stop = 0;
@@ -43,8 +73,11 @@ static int script_run(ScriptInput *input, int classic)
             if (script_byte(input) != 0xbb || script_byte(input) != 0xbf) return 0;
             c = script_byte(input);
         }
-        if (c != '#' || script_byte(input) != 'S' ||
-            script_byte(input) != 'H' || script_byte(input) != 'S') return 0;
+        if (c != '#') return NOT_SCRIPT;
+        c = script_byte(input);
+        if (c == '!' && mode != SCRIPT_DEFAULT) return compiler_header(input);
+        if (mode == SCRIPT_C_ONLY || c != 'S' ||
+            script_byte(input) != 'H' || script_byte(input) != 'S') return NOT_SCRIPT;
         do c = script_byte(input); while (c == ' ' || c == '\t');
         if (c == SCRIPT_EOF) return 1;
         if (c != '\r' && c != '\n') {
@@ -82,13 +115,18 @@ static int script_run(ScriptInput *input, int classic)
     return 1;
 }
 
-int shell_script(const char *path, int classic)
+static int script_check(const char *path, int classic, int mode)
 {
     ScriptInput input;
     input.fd = shell_open(path);
     if (input.fd < 0) return 0;
     input.pos = input.end = 0;
-    int handled = script_run(&input, classic);
+    int handled = script_run(&input, classic, mode);
     shell_close(input.fd);
     return handled;
+}
+
+int shell_script(const char *path, int classic)
+{
+    return script_check(path, classic, SCRIPT_DEFAULT);
 }

@@ -46,15 +46,6 @@ int shell_find_program(const char *name, int classic)
     return program_exists();
 }
 
-static void shell_named(char *name, char *args)
-{
-    if (!shell_find_program(name, 0)) {
-        print("Unknown command. Type help.\n");
-        return;
-    }
-    if (!shell_script(first_path, 0)) shell_proc_background(first_path, args);
-}
-
 static void run_child(const char *path, const char *args, int console, int notify)
 {
     Child child = shell_spawn_wait(path, args, console);
@@ -69,6 +60,40 @@ static void run_child(const char *path, const char *args, int console, int notif
     print("\n");
 }
 
+static int run_script(const char *args, int console, int background)
+{
+    int kind = script_check(first_path, 0, console || background ? SCRIPT_C_ONLY : SCRIPT_PROGRAM);
+    if (kind != RUN_TCC) return kind;
+
+    /* The file descriptor used for probing has been closed. Preserve the
+     * caller's quotes, empty arguments and literal @names after argv[0]. */
+    static char tail[PATH_BYTES];
+    static const char compiler[] = "/PROGRAMS/TCC.BIN";
+    unsigned n = length(first_path);
+    if (n + length(args) + 9 > sizeof(tail)) {
+        print(long_command_error);
+        return HANDLED;
+    }
+    for (unsigned i = 0; i < n; ++i)
+        if (first_path[i] == '"') { shell_usage(); return HANDLED; }
+    copy(tail, "-run \"");
+    copy(tail+6, first_path);
+    copy(tail+6+n, "\" ");
+    copy(tail+8+n, args);
+    if (background) shell_proc_background(compiler, tail);
+    else run_child(compiler, tail, 1, 0);
+    return HANDLED;
+}
+
+static void shell_named(char *name, char *args)
+{
+    if (!shell_find_program(name, 0)) {
+        print("Unknown command. Type help.\n");
+        return;
+    }
+    if (!run_script(args, 0, 0)) shell_proc_background(first_path, args);
+}
+
 void shell_run(char *args)
 {
     Arguments a = shell_argument(args);
@@ -80,11 +105,9 @@ void shell_run(char *args)
         shell_usage();
         return;
     }
-    if (background) {
-        shell_proc_background(first_path, a.rest);
-    } else if (console || !shell_script(first_path, 0)) {
-        run_child(first_path, a.rest, console, 0);
-    }
+    if (run_script(a.rest, console, background)) return;
+    if (background) shell_proc_background(first_path, a.rest);
+    else run_child(first_path, a.rest, console, 0);
 }
 
 void shell_notify(char *args) { run_child(notify_path, args, 0, 1); }

@@ -28,7 +28,7 @@ help_reboot         db 'reboot',10,'Restart the computer through ACPI.',10,0
 help_ren            db 'ren PATH NAME',10,'Rename an entry in its current directory.',10,0
 help_rm             db 'rm [-r] PATH',10,'Remove an entry. Use -r to remove a directory tree.',10,0
 help_rmdir          db 'rmdir DIRECTORY',10,'Remove an empty directory.',10,0
-help_run            db 'run [-b|-c] PATH [ARGUMENTS]',10,'Run a program or a #SHS script. Use -b for background or -c to share this console.',10,0
+help_run            db 'run [-b|-c] PATH [ARGUMENTS]',10,'Run a program, #SHS or #! tcc -run script. Use -b for background or -c to share this console.',10,0
 help_shutdown       db 'shutdown',10,'Power off the computer through ACPI.',10,0
 help_sleep          db 'sleep HUNDREDTHS',10,'Pause Shell for the given number of hundredths of a second.',10,0
 help_touch          db 'touch FILE',10,'Create an empty file or update its timestamps.',10,0
