@@ -76,6 +76,30 @@ static void test_keyboard_consumer(void) {
     assert(!hid_pointer_parse(descriptor, sizeof descriptor, scratch, 1));
 }
 
+static void test_bitmap_errors(void) {
+    static const uint8_t desc[] = {
+        5,1,9,6,0xa1,1,5,7,0x15,0,0x25,1,0x75,1,
+        0x85,1,0x19,0,0x29,7,0x95,8,0x81,2,
+        0x85,2,0x19,0xe0,0x29,0xe7,0x95,8,0x81,2,0xc0
+    };
+    uint8_t keys[] = {1,0x11}, mods[] = {2,2};
+    uint32_t out[4];
+    memset(scratch, 0, sizeof scratch);
+    assert(hid_pointer_parse(desc, sizeof desc, scratch, 2) == 4);
+    assert(hid_keyboard_decode(keys, 2, scratch, out) && out[0] == 16);
+    for (unsigned error = 1; error <= 3; ++error) {
+        keys[1] = 0x20 | (1u << error);
+        assert(!hid_keyboard_decode(keys, 2, scratch, out));
+        /* A valid packet on the other ID still sees A held, never B. */
+        assert(hid_keyboard_decode(mods, 2, scratch, out));
+        assert(out[0] == 16 && out[3] == (2u << 24));
+    }
+    keys[1] = 0;
+    assert(hid_keyboard_decode(keys, 2, scratch, out));
+    assert(!out[0] && out[3] == (2u << 24));
+    memset(scratch, 0, sizeof scratch);
+}
+
 static void test_keyboard(void) {
     /* Split modifiers, packed NKRO bits, and a selector array. */
     static const uint8_t descriptor[] = {
@@ -416,6 +440,7 @@ int main(void) {
     test_shared_pointer_id();
     test_keyboard_consumer();
     test_keyboard();
+    test_bitmap_errors();
     test_consumer();
     static const uint8_t relative[] = {
         0x05,1, 0x09,2, 0xa1,1, 0x75,3, 0x95,1, 0x81,3,

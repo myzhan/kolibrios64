@@ -794,7 +794,7 @@ def check_nkro(case, bin_dir):
          '''test_bitmap:
         db 5,1,9,6,0xa1,1,5,7,0x15,0,0x25,1,0x75,1
         db 0x19,0xe0,0x29,0xe7,0x95,8,0x81,2
-        db 0x19,4,0x29,29,0x19,30,0x29,59,0x95,56,0x81,2
+        db 0x19,1,0x29,29,0x19,30,0x29,56,0x95,56,0x81,2
         db 5,8,0x19,1,0x29,5,0x95,5,0x91,2,0x95,3,0x91,3,0xc0
 test_bitmap_end:
 test_attempt db 0
@@ -816,7 +816,20 @@ xhci_hid_optional:
         jne     .dispatch_bitmap
         cmp     byte [rcx+2],4
         jne     .dispatch_bitmap
-        mov     word [rcx+1],0xff
+        mov     word [rcx+1],0x7f8    ; usages 4..11
+        call    xhci_keyboard_report
+        ; Invalid intermediate bitmaps must neither release A..H nor
+        ; press I. Replaying the held keys must not duplicate any text.
+        mov     ebp,1
+.test_error:
+        mov     word [rcx+1],0x800
+        or      [rcx+1],bpl
+        call    xhci_keyboard_report
+        mov     word [rcx+1],0x7f8
+        call    xhci_keyboard_report
+        shl     ebp,1
+        cmp     ebp,8
+        jb      .test_error
 .dispatch_bitmap:
         call    xhci_keyboard_report'''),
         (driver, '        mov     [r12 + XHCI_HID_LAYOUT], eax',
@@ -854,7 +867,7 @@ xhci_hid_optional:
         wait('K64-NKRO-BOOT')
         monitor(case, 'sendkey a 35')
         hardware['text'](case, 'boot', 206, 269, 'abcdefgh'*2+'a', 'e9edf2', '263b4c', rows=14)
-    print('PASS: Boot-capable keyboard negotiates NKRO, releases eight keys, falls back after STALL')
+    print('PASS: Boot-capable keyboard negotiates NKRO, ignores three error bitmaps, releases eight keys, falls back after STALL')
 
 
 def check_multiple_keyboards(case, bin_dir):

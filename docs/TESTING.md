@@ -1704,7 +1704,7 @@ python3 tests/stage2-desktop/check-xhci.py build/test-xhci/report-keyboard \
     --bin-dir build/fasm2 --report-keyboard-only
 ```
 
-使用 `--nkro-only` 验证同时支持 Boot 协议和多键无冲报告的键盘。夹具在原有中断端点上把 A 的按下改为 A 至 H 八键同时按下，释放包保持全零。Tinypad 连续两次收到 `abcdefgh` 后重新接入键盘，让 Report 模式的控制传输触发 STALL。检查 Boot 模式下按一次 A 只追加一个 `a`。
+使用 `--nkro-only` 验证同时支持 Boot 协议和多键无冲报告的键盘。夹具在原有中断端点上把 A 的按下改为 A 至 H 八键同时按下，释放包保持全零。按住期间依次注入 ErrorRollOver、POSTFail、ErrorUndefined 三种位图，各自还包含 I 键。错误包应整体丢弃，恢复正常报告后不得重复输入。宿主测试另用独立修饰键报告核对先前的按键状态。Tinypad 连续两次收到 `abcdefgh` 后重新接入键盘，让 Report 模式的控制传输触发 STALL。检查 Boot 模式下按一次 A 只追加一个 `a`。
 
 ```sh
 python3 tests/stage2-desktop/check-xhci.py build/test-xhci/nkro \

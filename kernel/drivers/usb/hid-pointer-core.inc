@@ -1476,109 +1476,111 @@ hid_pointer_LBB5_6:
         shr edi, 3
         xor eax, eax
         cmp esi, edi
-        jb hid_pointer_LBB5_35
+        jb hid_pointer_LBB5_26
         and qword[rbp - 72], 0
         and qword[rbp - 80], 0
-        mov qword[rbp - 88], r9
         lea rax, [r9 + 700]
-        mov qword[rbp - 112], rax
-        mov eax, r8d
         mov qword[rbp - 120], rax
-        xor esi, esi
+        mov esi, r8d
+        xor edi, edi
         push 1
         pop rax
-        mov qword[rbp - 104], rcx
-        mov qword[rbp - 96], rdx
+        mov qword[rbp - 112], rcx
+        mov qword[rbp - 104], rdx
+        mov qword[rbp - 96], r9
+        mov qword[rbp - 88], rsi
 hid_pointer_LBB5_8:
-        cmp rsi, qword[rbp - 120]
+        cmp rdi, rsi
         jae hid_pointer_LBB5_9
-        mov qword[rbp - 128], rsi
-        imul rax, rsi, 10
-        mov rdx, qword[rbp - 112]
+        mov qword[rbp - 128], rdi
+        imul rax, rdi, 10
+        mov rdx, qword[rbp - 120]
         lea r14, [rdx + rax]
-        movzx ebx, word[rdx + rax]
-        mov word[rbp - 60], bx
+        movzx r15d, word[rdx + rax]
+        mov word[rbp - 60], r15w
         movzx ecx, byte[rdx + rax + 8]
         mov byte[rbp - 58], cl
         mov byte[rbp - 57], 0
         and qword[rbp - 56], 0
-        movzx r15d, word[rdx + rax + 2]
-        add ebx, ecx
+        movzx ebx, word[rdx + rax + 2]
+        add r15d, ecx
         xor r13d, r13d
         movzx r12d, cx
 hid_pointer_LBB5_19:
-        cmp r15d, r13d
+        cmp ebx, r13d
         je hid_pointer_LBB5_20
         mov rdi, qword[rbp - 48]
         lea rsi, [rbp - 60]
         call read_field
         movzx ecx, byte[r14 + 6]
         cmp byte[r14 + 9], 0
-        je hid_pointer_LBB5_24
+        je hid_pointer_LBB5_23
         test eax, eax
-        je hid_pointer_LBB5_31
-        add ecx, r13d
-        jmp hid_pointer_LBB5_27
-hid_pointer_LBB5_24:
+        mov eax, r13d
+        jne hid_pointer_LBB5_24
+        jmp hid_pointer_LBB5_31
+hid_pointer_LBB5_23:
         movzx edx, word[r14 + 4]
         sub eax, edx
         movzx edx, byte[r14 + 7]
         sub edx, ecx
         cmp eax, edx
         ja hid_pointer_LBB5_31
+hid_pointer_LBB5_24:
         lea edx, [rax + rcx]
-        add edx, -4
-        cmp edx, -4
-        ja hid_pointer_LBB5_34
+        dec edx
+        cmp edx, 2
+        jbe hid_pointer_LBB5_25
         add eax, ecx
-        mov ecx, eax
-hid_pointer_LBB5_27:
-        cmp ecx, 224
+        cmp eax, 224
         jb hid_pointer_LBB5_29
-        add ecx, -104
+        add eax, -104
         jmp hid_pointer_LBB5_30
 hid_pointer_LBB5_29:
-        lea eax, [rcx - 103]
-        cmp eax, -99
+        lea ecx, [rax - 103]
+        cmp ecx, -99
         jb hid_pointer_LBB5_31
 hid_pointer_LBB5_30:
         push 1
-        pop rax
-        shl eax, cl
-        shr ecx, 5
-        or dword[rbp + 4*rcx - 80], eax
+        pop rdx
+        mov ecx, eax
+        shl edx, cl
+        shr eax, 5
+        or dword[rbp + 4*rax - 80], edx
 hid_pointer_LBB5_31:
         inc r13d
-        mov word[rbp - 60], bx
-        add ebx, r12d
+        mov word[rbp - 60], r15w
+        add r15d, r12d
         jmp hid_pointer_LBB5_19
 hid_pointer_LBB5_20:
-        mov rsi, qword[rbp - 128]
-        inc rsi
-        mov rcx, qword[rbp - 104]
-        mov rdx, qword[rbp - 96]
+        mov rdi, qword[rbp - 128]
+        inc rdi
+        mov rcx, qword[rbp - 112]
+        mov rdx, qword[rbp - 104]
         push 1
         pop rax
+        mov r9, qword[rbp - 96]
+        mov rsi, qword[rbp - 88]
         jmp hid_pointer_LBB5_8
 hid_pointer_LBB5_2:
         xor eax, eax
         test esi, esi
-        je hid_pointer_LBB5_35
+        je hid_pointer_LBB5_26
         mov rdi, qword[rbp - 48]
         movzx edi, byte[rdi]
         test rdi, rdi
-        je hid_pointer_LBB5_35
+        je hid_pointer_LBB5_26
         imul r9, rdi, 888
         mov r8d, dword[rdx + r9 + 820]
         test r8d, r8d
-        je hid_pointer_LBB5_35
+        je hid_pointer_LBB5_26
         inc qword[rbp - 48]
         add r9, rdx
         dec esi
         jmp hid_pointer_LBB5_6
-hid_pointer_LBB5_34:
+hid_pointer_LBB5_25:
         xor eax, eax
-hid_pointer_LBB5_35:
+hid_pointer_LBB5_26:
         add rsp, 88
         pop rbx
         pop r12
@@ -1589,24 +1591,23 @@ hid_pointer_LBB5_35:
         ret
 hid_pointer_LBB5_9:
         xor edi, edi
-        mov r8, qword[rbp - 88]
 hid_pointer_LBB5_10:
         cmp rdi, 4
         je hid_pointer_LBB5_11
         mov esi, dword[rbp + 4*rdi - 80]
-        mov dword[r8 + 4*rdi + 824], esi
+        mov dword[r9 + 4*rdi + 824], esi
         mov dword[rcx + 4*rdi], esi
         inc rdi
         jmp hid_pointer_LBB5_10
 hid_pointer_LBB5_11:
-        cmp r8, rdx
-        je hid_pointer_LBB5_35
+        cmp r9, rdx
+        je hid_pointer_LBB5_26
         lea r9, [rdx + 1712]
         push 1
         pop rdi
 hid_pointer_LBB5_13:
         cmp rdi, 256
-        je hid_pointer_LBB5_35
+        je hid_pointer_LBB5_26
         imul rsi, rdi, 888
         cmp dword[rdx + rsi + 820], 0
         je hid_pointer_LBB5_33

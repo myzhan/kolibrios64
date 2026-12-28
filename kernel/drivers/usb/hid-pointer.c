@@ -584,8 +584,10 @@ int hid_keyboard_decode(const uint8_t *data, unsigned length, struct hid_pointer
                 unsigned index = value - span->minimum;
                 if (index > (unsigned)(span->last - span->first)) continue;
                 usage += index;
-                if (usage && usage < 4) return 0; /* rollover or device error */
             }
+            /* ErrorRollOver, POSTFail and ErrorUndefined invalidate the
+             * whole report, including errors in a variable NKRO bitmap. */
+            if (usage && usage < 4) return 0;
             if (usage >= 0xe0) usage -= 0xe0 - 120;
             else if (usage < 4 || usage > 102) continue;
             down[usage / 32] |= 1u << (usage % 32);
