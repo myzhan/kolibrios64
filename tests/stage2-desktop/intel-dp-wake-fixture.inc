@@ -69,6 +69,32 @@ fixture_dp_wake_mirror:
         call    fixture_dp_poll
         call    fixture_dp_active
         jne     .bad
+        ; A frozen pipe must only detach the digital mirror.
+        mov     ebp,153
+        add     qword [fixture_time],IRQ_TICK_HZ-1
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        cmp     byte [hda_dp_stalled],1
+        jne     .bad
+        cmp     qword [hda_owner],42
+        jne     .bad
+        cmp     byte [r14+0x100],2
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        ; The failed attach never earned a new burst. A resumed
+        ; counter may wake the 30-second recovery path early.
+        cmp     byte [hda_dp_cooldown],30
+        jne     .bad
+        inc     dword [r14+0x70040]
+        call    fixture_dp_scan
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        call    fixture_dp_active
+        jne     .bad
         ; A new link rate on the same pipe needs new N/M values even
         ; though none of the old registers have been lost.
         mov     ebp,147
@@ -205,6 +231,58 @@ fixture_dp_wake_pcm:
         cmp     byte [hda_dp_attempt],0
         jne     .bad
         cmp     byte [hda_dp_cooldown],0
+        jne     .bad
+        ; Wrap is progress. The attach deadline has already expired.
+        mov     ebp,154
+        mov     dword [r14+0x70040],-1
+        add     qword [fixture_time],DP_CHECK_TICKS-1
+        call    fixture_dp_poll
+        inc     dword [r14+0x70040]
+        add     qword [fixture_time],DP_CHECK_TICKS-1
+        call    fixture_dp_poll
+        cmp     dword [hda_dp_frame],0
+        jne     .bad
+        add     qword [fixture_time],IRQ_TICK_HZ-DP_CHECK_TICKS-1
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        ; A client reaches the deadline before the next desktop poll.
+        mov     ebx,[fixture_reads]
+        add     qword [fixture_time],DP_CHECK_TICKS
+        call    fixture_dp_write
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        call    pcm_pending
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        cmp     byte [hda_dp_stalled],1
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        cmp     ebx,[fixture_reads]
+        jne     .bad
+        cmp     edi,[fixture_copies]
+        jne     .bad
+        cmp     byte [r14+0x100],0
+        jne     .bad
+        cmp     qword [hda_owner],0
+        jne     .bad
+        mov     ebp,155
+        inc     dword [r14+0x70040]
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        call    fixture_dp_write
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        call    fixture_dp_write
+        cmp     eax,4
+        jne     .bad
+        inc     edi
+        cmp     edi,[fixture_copies]
         jne     .bad
         mov     ecx,2
         call    hda_dp_control

@@ -163,13 +163,23 @@ hda_dp_link:
         call    hda_dp_link_status         ; HPD may fall during the verbs
         lea     rsp,[rsp+40]
         jc      .return
+        ; Presence and codec readback can outlive a frozen scanout.
+        ; Sample at the shared verify cadence, including direct PCM I/O.
+        mov     rax,[irq_tick_count]
+        cmp     edx,[hda_dp_frame]
+        jne     .advanced
+        cmp     rax,[hda_dp_frame_until]
+        jb      .ok
+        mov     byte [hda_dp_stalled],1
+        jmp     hda_dp_link_status.fault
+.advanced:
+        mov     [hda_dp_frame],edx
+        lea     rcx,[rax+IRQ_TICK_HZ]
+        mov     [hda_dp_frame_until],rcx
         ; Do not replenish the burst on attach alone. A codec that
         ; immediately loses its settings must reach the slow retry path.
-        mov     rax,[irq_tick_count]
         cmp     rax,[hda_dp_confirm]
         jb      .ok
-        cmp     edx,[hda_dp_frame]
-        je      .ok
         mov     byte [hda_dp_attempt],0
         mov     byte [hda_dp_cooldown],0
         mov     byte [hda_dp_worked],1
@@ -397,6 +407,7 @@ hda_dp_poll:
         mov     rax,[irq_tick_count]
         add     rax,IRQ_TICK_HZ
         mov     [hda_dp_confirm],rax
+        mov     [hda_dp_frame_until],rax
         mov     byte [hda_dp_state],DP_ON
         jmp     .out
 .lost:

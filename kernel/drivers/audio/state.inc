@@ -101,6 +101,7 @@ hda_dp_m_target dd 0
 hda_dp_ticks dq 0
 hda_dp_next dq 0
 hda_dp_confirm dq 0                  ; sustained operation restores retry budget
+hda_dp_frame_until dq 0              ; timeout since the last observed scanout change
 hda_dp_rate dd 0                     ; link clock used by this probe
 hda_dp_config dw 0
 hda_dp_cooldown db 0                 ; seconds between single recovery probes

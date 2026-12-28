@@ -303,7 +303,7 @@ fixture_regs rb 0xc5000'''),
           'AFG, pin and converter D0 checks and DMA restart, '
           'amp reprogramming, live mute detection and restore, lost responses, '
           'analog priority, DP-only PCM, '
-          'HPD-high sleep/wake, retry deadlines, link-rate rebind, '
+          'HPD-high sleep/wake, live scanout stall and wrap, retry deadlines, link-rate rebind, '
           'first sample, disconnect, capture rejection, rollback and route changes, '
           'frame pacing and 4K HWPROBE and VMODE pixels')
 
