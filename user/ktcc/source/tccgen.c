@@ -2895,6 +2895,7 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
     int a, v, size, align, maxalign, c, offset, flexible;
     int bit_size, bit_pos, bsize, bt, lbit_pos, prevbt;
     Sym *s, *ss, *ass, **ps;
+    int union_fields = 0;
     AttributeDef ad1;
     CType type1, btype;
 
@@ -3093,10 +3094,11 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
                         printf("\n");
 #endif
                     }
+                    Sym **member = ps;
                     if (v == 0 && (type1.t & VT_BTYPE) == VT_STRUCT) {
                         ass = type1.ref;
                         while ((ass = ass->next) != NULL) {
-                           ss = sym_push(ass->v, &ass->type, 0, offset + ass->c);
+                           ss = sym_push(ass->v, &ass->type, ass->r, offset + ass->c);
                            *ps = ss;
                            ps = &ss->next;
                         }
@@ -3105,6 +3107,15 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
                         *ps = ss;
                         ps = &ss->next;
                     }
+                    if (a == TOK_UNION) {
+                        /* Every path ending this alternative must continue
+                           after the entire union, even after a designator. */
+                        int remaining = 0;
+                        for (ss = *member; ss; ss = ss->next) ++remaining;
+                        union_fields += remaining;
+                        for (ss = *member; ss; ss = ss->next)
+                            if (ss->r == --remaining) ss->r = -1;
+                    }
                     if (tok == ';' || tok == TOK_EOF)
                         break;
                     skip(',');
@@ -3112,6 +3123,12 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
                 skip(';');
             }
             skip('}');
+            if (a == TOK_UNION) {
+                for (ss = s->next; ss; ss = ss->next) {
+                    --union_fields;
+                    if (ss->r < 0) ss->r = union_fields;
+                }
+            }
             /* store size and alignment */
             s->c = (c + maxalign - 1) & -maxalign;
             s->r = maxalign;
@@ -5723,43 +5740,9 @@ static void decl_initializer(CType *type, Section *sec, unsigned long c,
             if (index > array_length)
                 array_length = index;
 
-            /* gr: skip fields from same union - ugly. */
-            while (f->next) {
-        	int align = 0;
-		int f_size = type_size(&f->type, &align);
-		int f_type = (f->type.t & VT_BTYPE);
-
-                ///printf("index: %2d %08x -- %2d %08x\n", f->c, f->type.t, f->next->c, f->next->type.t);
-                /* test for same offset */
-                if (f->next->c != f->c)
-                    break;
-                if ((f_type == VT_STRUCT) && (f_size == 0)) {
-            	    /*
-            	       Lets assume a structure of size 0 can't be a member of the union.
-            	       This allow to compile the following code from a linux kernel v2.4.26
-			    typedef struct { } rwlock_t;
-			    struct fs_struct {
-			     int count;
-			     rwlock_t lock;
-			     int umask;
-			    };
-			    struct fs_struct init_fs = { { (1) }, (rwlock_t) {}, 0022, };
-			tcc-0.9.23 can succesfully compile this version of the kernel.
-			gcc don't have problems with this code too.
-            	    */
-                    break;
-                }
-                /* if yes, test for bitfield shift */
-                if ((f->type.t & VT_BITFIELD) && (f->next->type.t & VT_BITFIELD)) {
-                    int bit_pos_1 = (f->type.t >> VT_STRUCT_SHIFT) & 0x3f;
-                    int bit_pos_2 = (f->next->type.t >> VT_STRUCT_SHIFT) & 0x3f;
-                    //printf("bitfield %d %d\n", bit_pos_1, bit_pos_2);
-                    if (bit_pos_1 != bit_pos_2)
-                        break;
-                }
+            /* Follow the field layout, including anonymous unions. */
+            for (int skip_fields = f->r; skip_fields; --skip_fields)
                 f = f->next;
-            }
-
             f = f->next;
             if (no_oblock && f == NULL)
                 break;

@@ -211,6 +211,49 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
         } else {
 '''+s[last:]
             if f.name=='tccgen.c':
+                # TinyCC flattens anonymous structures and unions into one
+                # field list. Equal offsets cannot identify all the aliases
+                # of e.g. union { struct { int x,y; }; short xy[4]; }.
+                # Field symbols have no register. Use r to count the entries
+                # skipped when advancing a positional initializer, preserving
+                # named access and nested anonymous aggregates.
+                marker='    Sym *s, *ss, *ass, **ps;'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker+'\n    int union_fields = 0;')
+                marker='                    if (v == 0 && (type1.t & VT_BTYPE) == VT_STRUCT) {'
+                assert s.count(marker)==1
+                s=s.replace(marker,'                    Sym **member = ps;\n'+marker)
+                marker='sym_push(ass->v, &ass->type, 0, offset + ass->c)'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker.replace(', 0,',', ass->r,'))
+                marker="                    if (tok == ';' || tok == TOK_EOF)"
+                assert s.count(marker)==1
+                s=s.replace(marker,"""                    if (a == TOK_UNION) {
+                        /* Every path ending this alternative must continue
+                           after the entire union, even after a designator. */
+                        int remaining = 0;
+                        for (ss = *member; ss; ss = ss->next) ++remaining;
+                        union_fields += remaining;
+                        for (ss = *member; ss; ss = ss->next)
+                            if (ss->r == --remaining) ss->r = -1;
+                    }
+"""+marker)
+                marker='            /* store size and alignment */'
+                assert s.count(marker)==1
+                s=s.replace(marker,"""            if (a == TOK_UNION) {
+                for (ss = s->next; ss; ss = ss->next) {
+                    --union_fields;
+                    if (ss->r < 0) ss->r = union_fields;
+                }
+            }
+"""+marker)
+                first=s.index('            /* gr: skip fields from same union')
+                end=s.index('            if (no_oblock && f == NULL)',first)
+                s=s[:first]+"""            /* Follow the field layout, including anonymous unions. */
+            for (int skip_fields = f->r; skip_fields; --skip_fields)
+                f = f->next;
+            f = f->next;
+"""+s[end:]
                 # C99 5.1.2.2.3. Every explicit return already jumps to
                 # rsym, so only the fallthrough path executes this assignment.
                 marker='    gsym(rsym);'

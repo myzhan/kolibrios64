@@ -1112,6 +1112,8 @@ python3 -B tests/stage2-desktop/check-xdpk-tinygl.py --bin-dir build/fasm2
 
 运行 `python3 -B tests/stage2-desktop/check-ktcc-bootstrap.py --bin-dir build/fasm2`。测试盘只预装 TCC、Run、TERM、源码和所需 SDK 文件。用随盘 TCC 编译第一代，再用第一代重新编译相同源码，逐字节比较两代程序。第二代负责构建 C 示例、XD Pascal 和 C-- 编译器。用新编译器构建并运行原版 Hello.pas 和 Base64 示例，检查输出。另检查编译失败是否保留上次产物。
 
+`python3 -B tests/stage2-desktop/check-ktcc-union-init.py --bin-dir build/fasm2` 在客机用 KTCC 编译和执行包含多个匿名联合体的 C 程序。分别使用内嵌运行库和独立 libc.a，验证按顺序及按字段名初始化、多层嵌套、位域、静态和自动对象。初始化值过多的用例必须编译失败。
+
 ## KTCC 分离编译、静态库、共享库和 C 接口
 
 先执行 `./build_fasm2.sh`。以下专项已加入 qemu-desktop 分组，分别用独立 FAT32 盘启动双核 QEMU。若宿主无法绑定 Unix socket，使用 `export K64_QEMU_MONITOR_PIPE=1` 可让使用 `tools/run-qemu-debug.py` 的桌面会话通过命名管道发送 HMP 命令。启动程序和检查程序需使用相同的环境变量，每个虚拟机使用独立的工件目录。
