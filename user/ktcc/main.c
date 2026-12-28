@@ -96,6 +96,20 @@ fail:
     return -1;
 }
 
+/* The native linker reads snapshots rather than using tcc_open. Match
+ * its tracing levels, reporting successful files only at the actual open. */
+static void trace_link_file(const char *path,int found) {
+    if(tcc_state->verbose==3 || (tcc_state->verbose==2 && found))
+        printf("%s %s\n",found?"->":"nf",path);
+}
+
+static int link_candidate(const char *path) {
+    struct stat st;
+    if(stat(path,&st)==0 && !S_ISDIR(st.st_mode)) return 1;
+    trace_link_file(path,0);
+    return 0;
+}
+
 #include "object.c"
 #include "def.c"
 #include "module.c"
@@ -620,8 +634,7 @@ static char *script_path(TCCState *s,const char *parent,const char *name) {
         path=tcc_strdup(full);
         tcc_free(full);
 #endif
-        struct stat st;
-        if(stat(path,&st)==0 && !S_ISDIR(st.st_mode)) return path;
+        if(link_candidate(path)) return path;
         tcc_free(path);
     }
     tcc_error("cannot open '%s' from '%s'",name,parent);
@@ -1093,6 +1106,12 @@ static int compiler_option(TCCState *s,char *arg,char ***cursor) {
     else if(!strcmp(arg,"-dM") || !strcmp(arg,"-dD")) s->dflag=arg[2];
     else if(!strcmp(arg,"-C")) s->option_C=1;
     else if(!strcmp(arg,"-w")) s->warn_none=1;
+    else if(arg[1]=='v') {
+        for(const char *p=arg+1;*p;p++) {
+            if(*p!='v') tcc_error("unsupported option '%s'",arg);
+            if(s->verbose<3) s->verbose++;
+        }
+    }
     else if(!strcmp(arg,"-MD")) s->gen_deps=1;
     else if(!strcmp(arg,"-fPIC") || !strcmp(arg,"-fpic")) return 1;
     else if(!strncmp(arg,"-std=",5)) set_dialect(s,arg+5);
@@ -1427,10 +1446,9 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
         else if(!cmm&&!strcmp(p,"-shared")) shared=1;
         else if(!cmm&&!strcmp(p,"-r")) merge=1;
         else if(!cmm&&!strcmp(p,"-print-search-dirs")) s->print_search_dirs=1;
-        else if(!cmm&&!strcmp(p,"-vv")) s->verbose+=2;
         else if(!cmm&&!strcmp(p,"-E")) preprocess=1;
         else if(!cmm&&!strcmp(p,"-dumpversion")) {printf(TCC_VERSION "\n");return 0;}
-        else if(!strcmp(p,"-v")) s->verbose++;
+        else if(cmm&&!strcmp(p,"-v")) s->verbose++;
         else if(!strcmp(p,"-h")||!strcmp(p,"--help")) {count=0;break;}
         else tcc_error("unsupported option '%s'",p);
     }
@@ -1462,7 +1480,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
     if(s->char_is_unsigned) tcc_define_symbol(s,"__CHAR_UNSIGNED__",NULL);
     if(!cmm&&s->verbose&&!unit)
         printf("tcc version " TCC_VERSION " (x86-64 KolibriOS64)\r\n");
-    if(s->print_search_dirs||(!cmm&&s->verbose>=2&&!count)) {
+    if(s->print_search_dirs||(!cmm&&s->verbose==2&&!count)) {
         printf("install: %s\r\n",s->tcc_lib_path);
         print_paths("include",s->include_paths,s->nb_include_paths);
         print_paths("system include",s->sysinclude_paths,s->nb_sysinclude_paths);
@@ -1491,6 +1509,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
                "tcc -c [-MD [-MF file.d]] file.c ... (one -o for one file)\r\n"
                "tcc -r -o combined.o file.c|file.o|file.a ...\r\n"
                "tcc @args.txt (one argument per line)\r\n"
+               "tcc -v (inputs), -vv (opened files), -vvv (also missing candidates)\r\n"
                "tcc [-B dir] [-isystem dir] [-nostdinc] -print-search-dirs\r\n"
                "tcc -E [-P|-P1] [-C] [-dM|-dD] [-o file.i] file.c\r\n"
                "tcc -o /hello.bin /kolibrios/develop/tcc/hello.c\r\n");

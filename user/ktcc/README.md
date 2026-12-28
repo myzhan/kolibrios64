@@ -354,6 +354,16 @@ using `// #define` and `// #undef` comments. This includes headers.
 
 ## Argument lists and search paths
 
+With a source or link input, `-v` prints the version and the driver's
+input names. Use `-vv` to trace files as they open, including nested
+headers, object files and libraries. `-vvv` also prints unsuccessful
+searches with an `nf` prefix. For example, try
+`tcc -vvv -I/inc -L/lib -run -lfoo /main.c`. Use `-vv` alone to list
+the search directories. The levels accumulate, so `-v -vv` selects the
+same diagnostics as `-vvv`. The file tracing levels are also available
+through `tcc_set_options` in libtcc. With `-E -o`, diagnostics stay
+on the console and the file contains only the preprocessor output.
+
 `tcc @/build.txt` reads one argument per line, as in the original KTCC.
 Use separate lines for an option and its value, or the joined form such
 as `-DCOUNT=20`. Leave paths containing spaces unquoted. Leading and

@@ -464,6 +464,7 @@ python3 tests/stage2-desktop/check-console.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-console-text.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-stdin.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-run-options.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-verbose.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-terminal-stdin.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-shell-tcc.py --bin-dir build/fasm2
 python3 tests/stage2-desktop/check-cmd.py --bin-dir build/fasm2
@@ -3255,6 +3256,7 @@ python3 -B tests/stage2-desktop/check-objcopy-srec.py --bin-dir build/fasm2
 - `check-objcopy-padding.py` 核对 ELF64、PE 和原始资源的间隙填充和尾部补齐，包括 4 GiB 以上装载地址、交织提取、重叠和溢出拒绝。加 `--require-llvm` 逐字节对比 LLVM 生成的二进制。
 - `check-objcopy-address.py` 通过 ELF64 目标和归档、PE 与 COFF 资源验证节地址的设置和增减、按输入名匹配、通配优先级、地址越界、输出重叠保护以及 KTCC 链接运行。加 `--require-llvm` 核验 64 位虚拟地址和外部重定位。
 - `check-objcopy-ihex.py` 验证 Intel HEX 的 00 至 05 记录、稀疏地址、跨 64 KiB 边界、校验和及写入失败保护。加 `--require-llvm` 启用与 LLVM 的双向比对。非零 CS 的 03 记录按 GNU 格式单独核验。
+- `check-ktcc-verbose.py` 通过 KTCC 和 libtcc 核对三级详细输出，覆盖嵌套头文件、静态库、定义文件、找不到的路径和预处理文件内容。
 - `check-objcopy-srec.py` 核对 Motorola S-record 的地址宽度、记录长度、S5/S6 计数、入口地址、校验和、非法输入保护和 Intel HEX 稀疏数据互转。可加 `--require-llvm` 交叉检查转换后的 Intel HEX。
 - `check-ar-mri.py` 检查脚本和交互输入，使用普通 ar 重读保存的库。`check-objcopy-symbols.py` 检查 ELF64 绑定、ELF64 与 COFF 名称映射、重定位和 KTCC 链接结果。两组均检查错误时的文件保护。
 

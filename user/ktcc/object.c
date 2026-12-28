@@ -876,11 +876,15 @@ invalid:
 
 static unsigned char *object_snapshot(const char *path,size_t *length) {
     struct stat st;
-    if(stat(path,&st)<0) tcc_error("cannot open '%s'",path);
+    if(stat(path,&st)<0) {
+        trace_link_file(path,0);
+        tcc_error("cannot open '%s'",path);
+    }
     if(st.st_size<=0||st.st_size>OBJECT_LIMIT) tcc_error("bad input size '%s'",path);
     size_t size=st.st_size;
     unsigned char *buf=tcc_malloc(size);
     int fd=open(path,O_RDONLY);
+    trace_link_file(path,fd>=0);
     if(fd<0) tcc_error("cannot open '%s'",path);
     for(size_t pos=0;pos<size;) {
         size_t n=size-pos;
@@ -902,7 +906,6 @@ static void load_object(TCCState *s,const char *path,int archive) {
 }
 
 static char *find_library_file(TCCState *s,const char *name) {
-    struct stat st;
     for(int i=0;i<s->nb_library_paths;i++) {
         const char *dir=s->library_paths[i];
         size_t len=strlen(dir);
@@ -913,7 +916,7 @@ static char *find_library_file(TCCState *s,const char *name) {
         for(int k=0;k<(s->static_link?1:4);k++) {
             strcpy(path+len,k==1?"":"lib");
             strcat(strcat(path,name),k==3?".so":k?".def":".a");
-            if(stat(path,&st)==0 && !S_ISDIR(st.st_mode)) return path;
+            if(link_candidate(path)) return path;
         }
         tcc_free(path);
     }

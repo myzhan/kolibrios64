@@ -184,12 +184,16 @@ static int def_export(DefTable *defs, char *s, char *module, const char *prefix)
 
 static void read_def(DefTable *defs, const char *path) {
     struct stat st;
-    if (stat(path, &st) < 0) tcc_error("cannot open '%s'", path);
+    if (stat(path, &st) < 0) {
+        trace_link_file(path,0);
+        tcc_error("cannot open '%s'", path);
+    }
     if (st.st_size <= 0 || st.st_size > OBJECT_LIMIT)
         tcc_error("invalid definition file '%s'", path);
     size_t size = st.st_size;
     char *data = tcc_malloc(size+1);
     int fd = open(path, O_RDONLY);
+    trace_link_file(path,fd>=0);
     if (fd < 0) tcc_error("cannot open '%s'", path);
     for (size_t pos = 0; pos < size;) {
         size_t n = size-pos;
