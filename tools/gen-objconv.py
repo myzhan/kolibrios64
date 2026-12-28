@@ -53,8 +53,25 @@ def replace_once(text, old, new):
 
 
 def patch_unit(name, text):
+    if name == 'main.cpp':
+        return replace_once(text, '''case FILETYPE_ELF:
+            COF2COF();''', '''case FILETYPE_ELF:
+            if (obj_wide_input(Buf(), GetDataSize())) {
+               ObjWideElf wide;
+               if (!wide.convert(*this)) err.submit(2110);
+               break;
+            }
+            COF2COF();''')
     if name == 'containers.cpp':
         return replace_once(text, 'uint32 namelen = FileName ?', '''
+    if (obj_wide_input(Buf(), DataSize)) {
+        if (cmd.OutputType!=FILETYPE_ELF || cmd.LibraryOptions) {
+            err.submit(2110);
+            return 0;
+        }
+        WordSize=64;
+        return FileType=FILETYPE_COFF;
+    }
     if (!obj_prepare(Buf(), DataSize)) {
         err.submit(2110);
         return 0;
@@ -125,7 +142,8 @@ def generate(source, clang):
         raise ValueError('Objconv module list has changed')
     # Amalgamation enables template inlining without an external C++ linker.
     # Two source files originally define the same translation-unit local table.
-    parts = [(APP/'platform.cpp').read_text(), stdafx, (APP/'coff64.inc').read_text()]
+    parts = [(APP/'platform.cpp').read_text(), stdafx, (APP/'coff64.inc').read_text(),
+             (APP/'wide-elf.inc').read_text()]
     for name in files:
         if name == 'omf2cof.cpp':
             parts.append('#define OMFAlignTranslate OMFTablePrivate')
@@ -135,11 +153,15 @@ def generate(source, clang):
     with tempfile.TemporaryDirectory() as work:
         path = Path(work)/'objconv.cpp'
         path.write_text('\n'.join(parts)+'\n')
-        for name in ('containers.cpp', 'coff.cpp', 'cof2asm.cpp', 'cof2elf.cpp', 'elf2cof.cpp'):
+        for name in ('main.cpp', 'containers.cpp', 'coff.cpp', 'cof2asm.cpp', 'cof2elf.cpp', 'elf2cof.cpp'):
             (path.parent/name).write_text(patch_unit(name, (source/name).read_text()))
         asm = compile_c(path, clang, extra_flags=(
-            '-I'+str(source), '-fno-strict-aliasing', '-Wno-nontrivial-memcall',
+            '-I'+str(source), '-fno-strict-aliasing', '-Wno-unknown-warning-option',
+            '-Wno-nontrivial-memcall',
             '-Wno-write-strings', '-Wno-deprecated-declarations'))
+    # Clang 18 uses .set aliases for identical C++ constructor variants.
+    # Preserve them as fasm2 constants without interpreting other expressions.
+    asm = re.sub(r'(?m)^[ \t]*\.set[ \t]+(_Z\w+),[ \t]*(_Z\w+)[ \t]*$', r'\1 = \2', asm)
     # LLVM can separate the implicit string operands with tabs. Drop them
     # before conversion and avoid fasm2's reserved directive ERR.
     asm = re.sub(r'(?m)^(\s*rep\s+(?:movsb|stosb))[ \t]+byte ptr es:.*$',r'\1',asm)
