@@ -258,6 +258,7 @@ start:
         call    sleeping_jack
         call    input_detection_cases
         call    input_hot_cases
+        call    input_cross_cases
         mov     r13d,PCM_CAPTURE_LINE
         call    hda_capture_find
         cmp     eax,APP_ENOENT
@@ -679,7 +680,12 @@ check_clean:
         jne     failed
         cmp     dword [hda_input_pending],0
         jne     failed
-        cmp     byte [tag],53h
+        mov     al,53h
+        cmp     byte [cross_test],0
+        je      .tag
+        xor     eax,eax
+.tag:
+        cmp     [tag],al
         jne     failed
         cmp     word [adc_format],4011h
         jne     failed
@@ -745,6 +751,7 @@ find:
 include 'hda-input-power-model.inc'
 include 'hda-input-detect-model.inc'
 include 'hda-input-hot-model.inc'
+include 'hda-input-cross-model.inc'
 
 hda_output_settle:
         cmp     byte [delay_error],0
@@ -764,6 +771,15 @@ pcm_io_delay:
         ret
 
 hda_verb:
+        cmp     byte [cross_test],0
+        je      .verb
+        cmp     dword [hda_codec],0
+        jne     failed
+        cmp     byte [hda_dp_busy],0
+        jne     failed
+        cmp     ecx,2
+        je      cross_adc
+.verb:
         cmp     edx,0f0500h
         je      .power_get
         mov     eax,edx
@@ -825,6 +841,8 @@ hda_verb:
 .sleep:
         cmp     byte [hot_test],0
         je      .not_live
+        cmp     ecx,3
+        je      .save
         cmp     ecx,5
         jne     failed
         cmp     byte [pin5_ctl],21h
@@ -1109,6 +1127,13 @@ hda_verb:
         and     eax,0fff00h
         jmp     .indexed
 .tag:
+        cmp     byte [cross_test],0
+        je      .ordinary
+        cmp     byte [capture_regs+80h],0
+        jne     failed
+        cmp     byte [cross_tag],0
+        jne     failed
+.ordinary:
         cmp     byte [forbid_pin],0
         jne     failed
         cmp     byte [forbid_converter],0
@@ -1296,6 +1321,19 @@ capture_regs dw 0100h
 hda_capture_owner dq 0
 hda_capture_dead db 0
 hda_dp_only db 0
+hda_codec dd 0
+hda_dp_busy db 0
+hda_dp_owned db 0
+hda_dp_address dd 0
+hda_dp_pin dd 0
+hda_dp_cvt dd 0
+hda_stream dq 0
+hda_owner dq 0
+cross_test db 0
+cross_tag db 0
+cross_format dw 4011h
+cross_gain dw 4241h
+cross_resets dd 0
 hda_capture_next dd 0
 hda_capture_unread dd 0
 hda_capture_time dd 0

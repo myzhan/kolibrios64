@@ -70,6 +70,7 @@ hda_capture_connect:
         app_enter
         call    hda_power_input
         jc      .io
+.awake:
         mov     ecx,[hda_capture_pin]
         mov     edx,HDA_GET_PIN_CONTROL
         call    hda_verb
@@ -95,3 +96,8 @@ hda_capture_connect:
 .out:
         app_leave
         ret
+
+; A live transition preflights power on both paths before stopping DMA.
+hda_capture_connect_awake:
+        app_enter
+        jmp     hda_capture_connect.awake

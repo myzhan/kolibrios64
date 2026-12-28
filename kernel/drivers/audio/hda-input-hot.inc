@@ -1,64 +1,46 @@
-; Keep the ADC, its stream tag and all shared upstream stages live.
-; Classify only direct pin inputs to the final ADC/selector/mixer during
-; START. Never poll an output, a different jack type or a digital widget.
+; Build the candidate list with the same depth, format, channel,
+; isolation and ownership checks as START. Enumeration does not sense
+; pins, enable widgets or replace the running route.
 hda_hot_prepare:
         app_enter
-        mov     word [hda_hot_watch],0
+        mov     qword [hda_hot_watch],0
+        mov     qword [hda_hot_watch+8],0
         mov     byte [hda_hot_fixed],0ffh
         mov     byte [hda_hot_prev],0ffh
         mov     byte [hda_hot_index],0
         mov     byte [hda_hot_waking],0
         mov     byte [hda_hot_busy],0
         mov     byte [hda_hot_drop],0
-        mov     r12,[hda_hot_stage]
-        cmp     byte [r12+IN_COUNT],2
-        jb      .done
+        mov     byte [hda_cross_waking],0
+        mov     byte [hda_hot_count],0
+        mov     eax,[hda_codec]
+        mov     [hda_hot_codec],eax
+        lea     rdi,[hda_hot_slot]
+        mov     ecx,128/8
+        mov     rax,-1
+        rep stosq
+        call    hda_cross_save
         mov     r13d,PCM_CAPTURE_LINE
         cmp     byte [hda_input_mic],0
         je      .scan
         mov     r13d,PCM_CAPTURE_MIC
 .scan:
-        xor     ebx,ebx
-        xor     r15d,r15d
-.next:
-        movzx   esi,byte [r12+IN_EDGES+rbx]
-        mov     ecx,esi
-        call    hda_input_available
-        jc      .unusable
-        mov     edx,HDA_GET_PARAMETER+9
-        call    hda_verb
-        jc      .disable
-        mov     ebp,eax
-        and     eax,0f00200h
-        cmp     eax,0400000h
-        jne     .unusable
-        call    hda_input_classify
-        test    eax,eax
-        js      .disable
-        jz      .unusable
-        mov     [hda_hot_wcaps+rbx*4],ebp
-        mov     [hda_hot_caps+rbx*4],edi
-        inc     r15d
-        cmp     eax,2
-        je      .watch
-        cmp     byte [hda_hot_fixed],0ffh
-        jne     .skip
-        mov     [hda_hot_fixed],bl
-        jmp     .skip
-.watch:
-        bts     [hda_hot_watch],bx
-        jmp     .skip
-.unusable:
-        cmp     bl,[r12+IN_INDEX]
+        mov     byte [hda_hot_collect],1
+        call    hda_capture_find
+        mov     byte [hda_hot_collect],0
+        call    hda_cross_recall
+        mov     eax,[hda_capture_pin]
+        cmp     byte [hda_hot_slot+rax],0ffh
         je      .disable
-.skip:
-        inc     ebx
-        cmp     bl,[r12+IN_COUNT]
-        jb      .next
-        cmp     r15d,2
-        jae     .done
+        cmp     byte [hda_hot_count],2
+        jb      .disable
+        mov     rax,[hda_hot_watch]
+        or      rax,[hda_hot_watch+8]
+        jnz     .done
 .disable:
-        mov     word [hda_hot_watch],0
+        mov     byte [hda_hot_count],0
+        mov     qword [hda_hot_watch],0
+        mov     qword [hda_hot_watch+8],0
 .done:
         app_leave
         ret
@@ -67,8 +49,13 @@ hda_hot_prepare:
 ; LPIB. No interrupt work or delay loops. At most one jack per 25 ms.
 ; Return 1 to discard transition audio, 0 unchanged, EIO if unsafe.
 hda_hot_poll:
-        cmp     word [hda_hot_watch],0
+        cmp     byte [hda_hot_count],0
         je      .idle
+        cmp     byte [hda_dp_busy],0
+        jne     .idle
+        mov     edx,[hda_hot_codec]
+        cmp     edx,[hda_codec]
+        jne     .idle
         mov     edx,eax
         sub     edx,[hda_hot_time]
         cmp     edx,24000*25
@@ -77,20 +64,22 @@ hda_hot_poll:
         app_enter
         mov     r12,[hda_hot_stage]
         movzx   ebx,byte [hda_hot_index]
+        cmp     byte [hda_cross_waking],0
+        jne     .probe
         cmp     bl,[hda_hot_fixed]      ; only selected after a complete scan
         jne     .scan
         cmp     byte [hda_hot_waking],0
         jne     .probe
 .scan:
-        bt      [hda_hot_watch],bx
+        bt      [hda_hot_watch],rbx
         jc      .probe
         inc     ebx
-        cmp     bl,[r12+IN_COUNT]
+        cmp     bl,[hda_hot_count]
         jb      .scan
         jmp     .fallback
 .probe:
         mov     [hda_hot_index],bl
-        movzx   esi,byte [r12+IN_EDGES+rbx]
+        movzx   esi,byte [hda_hot_nid+rbx]
         mov     ecx,esi
         call    hda_input_available
         jc      .abort
@@ -159,19 +148,18 @@ hda_hot_poll:
         je      .abort
         test    eax,eax
         js      .candidate
-        lea     rcx,[hda_hot_power]
-        call    hda_power_restore
+        call    hda_cross_cancel
         test    eax,eax
         jnz     .fault
         inc     ebx
         mov     [hda_hot_index],bl
-        cmp     bl,[r12+IN_COUNT]
+        cmp     bl,[hda_hot_count]
         jb      .wait
 .fallback:
         movzx   ebx,byte [hda_hot_fixed]
         cmp     bl,0ffh
         je      .abort                  ; only empty jacks, keep current input
-        movzx   esi,byte [r12+IN_EDGES+rbx]
+        movzx   esi,byte [hda_hot_nid+rbx]
 .candidate:
         cmp     esi,[hda_capture_pin]
         je      .abort
@@ -183,7 +171,23 @@ hda_hot_poll:
         cmp     bl,[hda_hot_fixed]
         je      .probe                  ; wake a previously unmeasured fallback
 .commit:
+        ; If the current terminal mux already reaches the chosen pin,
+        ; never disturb the stream even when another ADC also sees it.
+        xor     edi,edi
+.local:
+        cmp     sil,[r12+IN_EDGES+rdi]
+        je      .terminal
+        inc     edi
+        cmp     dil,[r12+IN_COUNT]
+        jb      .local
+        call    hda_cross_change
+        cmp     eax,2
+        je      .wait
+        jmp     .status
+.terminal:
+        mov     ebx,edi
         call    hda_hot_change
+.status:
         test    eax,eax
         js      .fault                  ; release controls before temporary D0
         mov     r15d,eax
@@ -196,8 +200,7 @@ hda_hot_poll:
         mov     byte [hda_hot_index],0
         mov     byte [hda_hot_waking],0
         mov     byte [hda_hot_busy],0
-        lea     rcx,[hda_hot_power]
-        call    hda_power_restore
+        call    hda_cross_cancel
         test    eax,eax
         jnz     .fault
         mov     eax,r15d
@@ -297,9 +300,10 @@ hda_hot_apply:
         mov     [r12+IN_INDEX],bl
         movzx   ecx,byte [r12+IN_EDGES+rbx]
         mov     [hda_capture_pin],ecx
-        mov     eax,[hda_hot_wcaps+rbx*4]
+        movzx   edx,byte [hda_hot_slot+rcx]
+        mov     eax,[hda_hot_wcaps+rdx*4]
         mov     [hda_input_pin_wcaps],eax
-        mov     eax,[hda_hot_caps+rbx*4]
+        mov     eax,[hda_hot_caps+rdx*4]
         mov     [hda_input_pin_caps],eax
         mov     edx,HDA_GET_PIN_CONTROL
         call    hda_verb

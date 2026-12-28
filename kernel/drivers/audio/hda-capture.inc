@@ -159,21 +159,9 @@ hda_capture_control:
         test    eax,eax
         jnz     .fault
         call    hda_hot_prepare
-        mov     rdx,r15
-        mov     byte [rdx+2],HDA_IN_TAG shl 4
-        mov     rax,[hda_dma]
-        add     rax,HDA_IN_BDL
-        call    hda_program_descriptor
-        mov     dword [hda_capture_next],0
-        mov     dword [hda_capture_unread],0
-        mov     eax,[r14+30h]
-        mov     [hda_capture_time],eax
-        mov     [hda_hot_time],eax
-        mfence
-        mov     byte [r15],2
-        test    byte [r15],2
-        jz      .fault
-        xor     eax,eax
+        call    hda_capture_run
+        test    eax,eax
+        jnz     .fault
         jmp     .out
 .fault:
         mov     rcx,r12
@@ -203,12 +191,37 @@ hda_capture_control:
         app_leave
         ret
 
+; Reuse only the input descriptor and its BDL, never the output stream.
+hda_capture_run:
+        sub     rsp,40
+        lea     rdx,[r14+80h]
+        mov     byte [rdx+2],HDA_IN_TAG shl 4
+        mov     rax,[hda_dma]
+        add     rax,HDA_IN_BDL
+        call    hda_program_descriptor
+        add     rsp,40
+        mov     dword [hda_capture_next],0
+        mov     dword [hda_capture_unread],0
+        mov     eax,[r14+30h]
+        mov     [hda_capture_time],eax
+        mov     [hda_hot_time],eax
+        mfence
+        mov     byte [r14+80h],2
+        test    byte [r14+80h],2
+        jz      .fault
+        xor     eax,eax
+        ret
+.fault:
+        mov     eax,FS_EIO
+        ret
+
 include 'hda-input-find.inc'
 include 'hda-input-route.inc'
 include 'hda-input-apply.inc'
 include 'hda-input-gain.inc'
 include 'hda-input-pin.inc'
 include 'hda-input-hot.inc'
+include 'hda-input-cross.inc'
 
 hda_capture_release:
         test    rcx,rcx

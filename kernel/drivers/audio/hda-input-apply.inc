@@ -27,6 +27,10 @@ hda_input_restore:
         call    hda_power_restore
         test    eax,eax
         cmovnz  r13d,eax
+        lea     rcx,[hda_cross_power]
+        call    hda_power_restore
+        test    eax,eax
+        cmovnz  r13d,eax
         lea     rcx,[hda_input_power]
         call    hda_power_restore
         test    eax,eax

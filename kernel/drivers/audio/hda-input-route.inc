@@ -109,6 +109,11 @@ hda_capture_route:
         and     eax,0f00000h
         cmp     eax,0400000h           ; never follow a pin or second ADC
         jne     .next
+        cmp     byte [hda_hot_collect],0
+        je      .select
+        call    hda_cross_record
+        jmp     .next
+.select:
         call    hda_capture_pin_match
         test    eax,eax
         js      .io

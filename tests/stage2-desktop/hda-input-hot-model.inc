@@ -336,17 +336,33 @@ fsys_check_range:
         ret
 fsys_copy_to_user:
         lea     rax,[hot_pcm]
+        cmp     byte [cross_test],0
+        je      .expected
+        add     rax,4096
+.expected:
         cmp     rdx,rax
         jne     failed
         inc     dword [hot_copies]
         xor     eax,eax
         ret
 hda_reset_descriptor:
+        lea     rax,[capture_regs+80h]
+        cmp     rdx,rax
+        jne     failed
+        inc     dword [cross_resets]
         mov     byte [rdx],0
         mov     dword [rdx+4],0
         xor     eax,eax
         ret
 hda_program_descriptor:
+        lea     rcx,[capture_regs+80h]
+        cmp     rdx,rcx
+        jne     failed
+        lea     rcx,[hot_bdl+HDA_IN_BDL]
+        cmp     rax,rcx
+        jne     failed
+        cmp     byte [rdx+2],20h
+        jne     failed
         ret
 pmm_alloc_page:
         mov     eax,[hot_pages]
