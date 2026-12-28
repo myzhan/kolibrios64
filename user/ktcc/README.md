@@ -883,6 +883,12 @@ expects the same ordering and returns a matching record or a null pointer.
 
 ## Standard I/O
 
+The addresses of `stdin`, `stdout` and `stderr` can initialize static
+objects, as in the original WHOIS program's `FILE *out = stdout;`.
+The headers name the native `FILE` objects. The runtime also exports
+the three pointer variables referenced by older objects. Both forms
+continue to refer to the same streams after `freopen`.
+
 Use `<stdio.h>` for console and file I/O. Streams start unbuffered. The runtime supports
 read, write and append modes, update streams, byte offsets with `fseek`
 and `ftell`, and integer, floating-point and string formatting. Relative paths are anchored

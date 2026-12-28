@@ -29,7 +29,14 @@ typedef struct K64File {
     unsigned char lookahead[4]; /* one UTF-8 scalar, in reverse order */
 } FILE;
 #pragma pack(pop)
+/* Keep the original pointer symbols available to existing objects and
+   to code that undefines the macros. The addresses are link-time constants,
+   including in a static initializer in a different translation unit. */
 extern FILE *stdin, *stdout, *stderr;
+extern FILE __k64_stdin, __k64_stdout, __k64_stderr;
+#define stdin  (&__k64_stdin)
+#define stdout (&__k64_stdout)
+#define stderr (&__k64_stderr)
 FILE *fdopen(int,const char *);
 FILE *fopen_r(const char *, const char *, FILE *);
 int fclose_r(FILE *);

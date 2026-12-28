@@ -5,8 +5,10 @@ typedef long fpos_t;
 enum { RD=1, WR=2, APP=4, CON=8, TEMP=16, OWNBUF=32, LINEBUF=64, DIRTY=128,
        ENDPOINT=256, USERFILE=512 };
 enum { IO_FULL=0, IO_LINE=1, IO_NONE=2, IO_SIZE=1024, TMP_SIZE=32 };
-static FILE console_in={RD|CON}, console_out={WR|CON}, console_err={WR|CON};
-FILE *stdin=&console_in, *stdout=&console_out, *stderr=&console_err;
+/* Export the objects as well as the original pointers. freopen resets
+   the selected FILE in place, so both spellings follow redirection. */
+FILE __k64_stdin={RD|CON}, __k64_stdout={WR|CON}, __k64_stderr={WR|CON};
+FILE *stdin=&__k64_stdin, *stdout=&__k64_stdout, *stderr=&__k64_stderr;
 static FILE *open_files;
 static int console_scan;
 typedef struct { long status; size_t bytes; } Transfer;
@@ -144,7 +146,7 @@ static int open_path(FILE *f,const char *name,const char *mode) {
 }
 
 static int standard_file(FILE *f) {
-    return f==&console_in || f==&console_out || f==&console_err;
+    return f==&__k64_stdin || f==&__k64_stdout || f==&__k64_stderr;
 }
 static int listed_file(FILE *f) {
     for(FILE *p=open_files;p;p=p->link) if(p==f) return 1;
@@ -280,9 +282,9 @@ int fflush(FILE *f) {
         return 0;
     }
     /* Flush every output stream, even if an earlier one failed. */
-    int result=flush_output(&console_in);
-    if(flush_output(&console_out)) result=-1;
-    if(flush_output(&console_err)) result=-1;
+    int result=flush_output(&__k64_stdin);
+    if(flush_output(&__k64_stdout)) result=-1;
+    if(flush_output(&__k64_stderr)) result=-1;
     for(f=open_files;f;f=f->link) if(flush_output(f)) result=-1;
     return result;
 }
@@ -324,7 +326,7 @@ static int close_stream(FILE *f,int keep_path) {
     }
     if(f->flags&OWNBUF) free(f->buffer);
     if(!keep_path) free(f->path);
-    if(f==&console_in) console_scan=0;
+    if(f==&__k64_stdin) console_scan=0;
     FILE *link=f->link;
     memset(f,0,sizeof(FILE));
     f->link=link;
@@ -377,9 +379,9 @@ FILE *freopen(const char *name,const char *mode,FILE *f) {
 /* Run after atexit callbacks, both for exit() and return from main(). */
 void __k64_close_streams(void) {
     while(open_files) fclose(open_files);
-    if(console_in.flags) fclose(&console_in);
-    if(console_out.flags) fclose(&console_out);
-    if(console_err.flags) fclose(&console_err);
+    if(__k64_stdin.flags) fclose(&__k64_stdin);
+    if(__k64_stdout.flags) fclose(&__k64_stdout);
+    if(__k64_stderr.flags) fclose(&__k64_stderr);
 }
 
 static char tmp_name[TMP_SIZE];
