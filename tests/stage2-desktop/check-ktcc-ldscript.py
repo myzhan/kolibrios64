@@ -19,6 +19,15 @@ int main(void) {
     int rc=fn?fn():2;
     if(tcc_get_symbol(s,"unused")) rc=3;
     tcc_delete(s);
+    if(rc!=42) return rc;
+    s=tcc_new();
+    if(!s || tcc_set_options(s,"-L/libs -Wl,--start-group -la -lb -Wl,--end-group") ||
+       tcc_set_output_type(s,TCC_OUTPUT_MEMORY) ||
+       tcc_compile_string(s,"int a(void); int result(void){return a();}") ||
+       tcc_relocate(s,TCC_RELOCATE_AUTO)) return 4;
+    fn=tcc_get_symbol(s,"result");
+    rc=fn?fn():5;
+    tcc_delete(s);
     return rc;
 }
 '''
@@ -67,11 +76,24 @@ def check(work,bin_dir):
     for arg in ['-lalias','-static -lscript','/thin.ld','--whole-archive /libs/combo.ld']:
         run(common+arg+' -o /out.bin')
         run('!/out.bin',42)
+    for arg in ['--start-group -la -lb --end-group',
+                '-Wl,--start-group /thin.a -lb -Wl,--end-group',
+                '--start-group /once.ld --end-group',
+                '--start-group -la --whole-archive -lb --no-whole-archive --end-group']:
+        run(common+arg+' -o /group.bin')
+        run('!/group.bin',42)
+    run('-L/libs --start-group -lb -la /main.c --end-group -o /group.bin')
+    run('!/group.bin',42)
     run('-r '+common+'/libs/combo.ld -o /linked.o')
     run('/linked.o -o /out.bin')
     run('!/out.bin',42)
     run('-Wl,--whole-archive -ltcc -run /client.c',42)
-    for arg,msg in [('/once.ld','undefined symbol'),('/loop.ld','recursive linker script'),
+    for arg,msg in [('/once.ld','undefined symbol'),
+                    ('--start-group -la --end-group -lb','undefined symbol'),
+                    ('--start-group -la --end-group --start-group -lb --end-group','undefined symbol'),
+                    ('--start-group -la -lb','missing --end-group'),
+                    ('-la --end-group','unmatched --end-group'),
+                    ('--start-group --start-group','nested --start-group'),('/loop.ld','recursive linker script'),
                     ('/bad.ld','invalid linker script'),('/comment.ld','unterminated'),
                     ('/nul.ld','invalid linker script'),('/unknown.ld','unsupported linker script'),
                     ('-r /mod.ld','module definitions'),('-static /mod.ld','module definitions')]:

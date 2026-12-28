@@ -209,6 +209,10 @@ The native linker also provides these ELF64 controls.
   An explicit entry name also triggers archive extraction.
 - `--whole-archive` includes all members of subsequent archives until
   `--no-whole-archive` restores selection by unresolved references.
+- `--start-group -lfirst -lsecond --end-group` resolves circular references
+  among the listed archives. Each group closes before the following input.
+  Nested command-line groups are rejected. In libtcc, put the whole group
+  of deferred `-l` requests in one call to `tcc_set_options`.
 - `--defsym=NAME=NUMBER` defines an absolute ELF symbol. Use unsigned
   decimal or `0x` hexadecimal integers up to 64 bits. Expressions are
   unsupported. In C, declare `extern char NAME[]` and use its address

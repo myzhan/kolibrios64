@@ -1106,7 +1106,7 @@ static int input_language(const char *name) {
  * following '=' or ','. Keep whole-archive state at each input position. */
 typedef struct {
     char *pending,*entry;
-    int whole,used;
+    int whole,used,group,serial;
 } LinkOptions;
 
 static unsigned long linker_number(const char *text,unsigned base) {
@@ -1172,7 +1172,13 @@ static void linker_token(TCCState *s,LinkOptions *options,char *arg) {
     options->used=1;
     if(!val && !strcmp(key,"whole-archive")) options->whole=1;
     else if(!val && !strcmp(key,"no-whole-archive")) options->whole=0;
-    else if(!val && !strcmp(key,"nostdlib")) s->nostdlib=1;
+    else if(!val && !strcmp(key,"start-group")) {
+        if(options->group) tcc_error("nested --start-group");
+        options->group=++options->serial;
+    } else if(!val && !strcmp(key,"end-group")) {
+        if(!options->group) tcc_error("unmatched --end-group");
+        options->group=0;
+    } else if(!val && !strcmp(key,"nostdlib")) s->nostdlib=1;
     else if(!val && !strcmp(key,"static")) s->static_link=1;
     else if(!strcmp(key,"e") || !strcmp(key,"entry") || !strcmp(key,"u") ||
             !strcmp(key,"undefined") || !strcmp(key,"defsym") || !strcmp(key,"soname") ||
@@ -1285,6 +1291,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
     compiler_target(s);
     char **argv=args->argv,*p,*dest=NULL,**run_argv=NULL;
     char *files[64];
+    int groups[64]={0};
     unsigned char library[64]={0},language[64]={0},whole[64]={0};
     LinkOptions link={0};
     int forced=0,stdin_seen=0;
@@ -1305,6 +1312,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
             if(count>=64) tcc_error("too many source files");
             language[count]=forced;
             whole[count]=link.whole;
+            groups[count]=link.group;
             files[count++]=p;
             if(run) { run_argv=argv-1; break; }
         } else if(!cmm && ((!strncmp(p,"--",2) && strcmp(p,"--help")) ||
@@ -1328,6 +1336,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
                 if(count>=64) tcc_error("too many source files");
                 library[count]=1;
                 whole[count]=link.whole;
+                groups[count]=link.group;
                 files[count++]=value;
             }
         } else if(p[1]=='o') {
@@ -1348,6 +1357,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
         else tcc_error("unsupported option '%s'",p);
     }
     if(link.pending) tcc_error("missing linker argument for '%s'",link.pending);
+    if(link.group) tcc_error("missing --end-group");
     if(link.used && (compile_only || preprocess)) tcc_error("linker options require a link");
     if(link.entry && (run || shared || merge)) tcc_error("-e requires an executable output");
     if(s->static_link && shared) tcc_error("-static conflicts with -shared");
@@ -1436,7 +1446,9 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
     for(int i=0;i<args->nlists;i++) add_input(s,args->lists[i]);
     check_outputs(s,dest);
     char *debug_path=debug && !compile_only && !merge?debug_output_path(s,dest):NULL;
+    ArchiveGroup group={0};
     for(unsigned i=0;i<count;i++) {
+        if(i && groups[i-1] && groups[i]!=groups[i-1]) finish_group(s,&group);
         if(!cmm&&s->verbose==1) printf("-> %s\r\n",files[i]);
         if(cmm) {
             if(cmm_compile(s,files[i])) return 1;
@@ -1446,7 +1458,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
         if(link_extension(ext)) {
             if(compile_only||preprocess) tcc_error("expected a C source file");
             s->alacarte_link=!whole[i];
-            load_link_file(s,&defs,merge,files[i],NULL);
+            load_link_file(s,&defs,merge,files[i],groups[i]?&group:NULL);
             s->alacarte_link=1;
             if(s->nb_errors) return 1;
             continue;
@@ -1492,6 +1504,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
         }
         if(result || s->nb_errors) return 1;
     }
+    finish_group(s,&group);
     check_outputs(s,dest);
     if(compile_only||merge) {
         publish_object(s,dest,combined?rules:NULL,!combined||unit+1==*jobs);

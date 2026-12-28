@@ -9,7 +9,7 @@ static unsigned char *module_image;
 static int output_kind,finished;
 static DefTable definitions;
 static LinkOptions link_options;
-static struct { char *name; int whole; } libraries[64];
+static struct { char *name; int whole,group; } libraries[64];
 static int library_count,debug;
 
 TCCState *tcc_new(void) {
@@ -105,6 +105,7 @@ int tcc_set_options(TCCState *s,const char *options) {
             else {
                 if(library_count==64) tcc_error("too many libraries");
                 libraries[library_count].name=tcc_strdup(value);
+                libraries[library_count].group=link_options.group;
                 libraries[library_count++].whole=link_options.whole;
             }
         } else {
@@ -117,6 +118,7 @@ int tcc_set_options(TCCState *s,const char *options) {
         }
     }
     if(link_options.pending) tcc_error("missing linker argument for '%s'",link_options.pending);
+    if(link_options.group) tcc_error("missing --end-group");
     s->alacarte_link=!link_options.whole;
     check_kind(s,output_kind);
     tcc_free(args);
@@ -127,12 +129,16 @@ int tcc_set_options(TCCState *s,const char *options) {
 /* Command-line -l requests may precede all the source submitted via the
  * API. Resolve them at final link. Explicit tcc_add_library remains eager. */
 static void link_libraries(TCCState *s) {
+    ArchiveGroup group={0};
     for(int i=0;i<library_count;i++) {
+        if(i && libraries[i-1].group && libraries[i].group!=libraries[i-1].group)
+            finish_group(s,&group);
         const char *path=find_library_file(s,libraries[i].name);
         add_input(s,path);
         s->alacarte_link=!libraries[i].whole;
-        load_link_file(s,&definitions,output_kind==TCC_OUTPUT_OBJ,path,NULL);
+        load_link_file(s,&definitions,output_kind==TCC_OUTPUT_OBJ,path,libraries[i].group?&group:NULL);
     }
+    finish_group(s,&group);
     s->alacarte_link=1;
     if(s->nb_errors) tcc_error(NULL);
 }
