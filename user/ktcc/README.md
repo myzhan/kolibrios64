@@ -1170,11 +1170,23 @@ move the progress bar with the scrollbar or mouse wheel. Libimg displays
 the bundled logo and a bilinear preview. Its C interface covers single
 layer RGB/RGBA PNG input, 24/32-bit conversion, blending and stretch
 scaling. It loads `logo.png` from the current directory first.
-For MsgBox, end the button list and callback array with NULL. Use one
-to eight buttons. A default of zero selects the close action. A positive
-return from kolibri_start_msgbox is a worker ID. Keep the record alive
-until kolibri_wait_msgbox returns the selected button or zero for cancel.
-A negative result indicates an error. Callbacks run on the worker.
+
+For MsgBox, use one to eight buttons. A default of zero selects the close
+action. Ordinary `kolibri_new_msgbox` calls accept the original example's
+button list with or without a final NULL. Terminate callback arrays with
+NULL. A fixed array can contain empty slots before later callbacks.
+For a pointer with no array bound, the first NULL ends the list.
+A positive return from `kolibri_start_msgbox` is a worker ID.
+Keep the record alive until `kolibri_wait_msgbox` returns the selected
+button or zero for cancel. A negative result indicates an error.
+Callbacks run on the worker. Normal exit waits for an outstanding dialog,
+so the original heap-based example can return immediately from main.
+
+The lower-level `mb_create(box, &box->top_stack)` starts a dialog using
+a kernel-managed stack. Use `mb_setfunctions` to replace its callbacks
+and `mb_reinit` to replace its record. The replacement receives the
+result. Keep both records alive and wait on either record before freeing
+them. Drive the single active dialog from one owner thread.
 
 RasterWorks uses a canvas with two 32-bit dimensions followed by BGR
 pixels. The first call loads /LIB/RASTERWORKS.K64. The module stays
