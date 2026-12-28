@@ -44,6 +44,7 @@ void tcc_delete(TCCState *s) {
 
 static void check_kind(TCCState *s,int kind) {
     if(!kind) return;
+    if(link_options.stack_bytes && kind!=TCC_OUTPUT_EXE) tcc_error("-stack requires executable output");
     if((link_options.entry || s->section_align || s->has_text_addr) && kind!=TCC_OUTPUT_EXE)
         tcc_error("entry and section layout require executable output");
     if(s->soname && kind!=TCC_OUTPUT_DLL) tcc_error("-soname requires DLL output");
@@ -91,7 +92,7 @@ int tcc_set_options(TCCState *s,const char *options) {
         if(link_options.pending) tcc_error("missing linker argument for '%s'",link_options.pending);
         if(*arg!='-') tcc_error("expected an option, got '%s'",arg);
         if(!strncmp(arg,"--",2) || !strcmp(arg,"-static") || !strcmp(arg,"-u") ||
-           !strcmp(arg,"-e") || !strcmp(arg,"-soname") || !strncmp(arg,"-soname=",8)) {
+           !strcmp(arg,"-e") || !strncmp(arg,"-stack=",7) || !strcmp(arg,"-soname") || !strncmp(arg,"-soname=",8)) {
             linker_token(s,&link_options,tcc_strdup(arg));
             if(link_options.pending) {
                 if(!*argv) tcc_error("missing linker argument for '%s'",arg);
@@ -227,7 +228,7 @@ int tcc_output_file(TCCState *s,const char *path) {
         if(!s->nostdlib && link_runtime(s,entry)) tcc_error(NULL);
         check_outputs(s,path);
         if(map) check_outputs(s,map->path);
-        unsigned char *image=native_image(s,DRIVER_TCC,&definitions,0,entry,&size);
+        unsigned char *image=native_image(s,DRIVER_TCC,&definitions,0,entry,link_options.stack_bytes,&size);
         if(map) publish_debug(s,path,image,size,map,NULL);
         else publish_link(s,path,image,size,NULL,NULL,0);
     } else publish_module(s,&definitions,path,s->soname!=NULL);

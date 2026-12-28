@@ -170,6 +170,23 @@ passes the raw argument string and exits with the returned status. The
 system call stubs remain available. This mode cannot be combined with
 `-run`.
 
+## Main thread stack
+
+Use the original KTCC option `-stack=bytes` to place the main stack in a
+separate 64-bit address range. For example, `tcc -stack=33554432 -run /big.c`
+reserves 32 MiB with an initial stack pointer of `0x430000000`. Decimal and
+hexadecimal sizes from 1 through 134217728 round up to 4 KiB. The stack
+grows down. Accessing a previously untouched page creates a zero-filled
+private mapping with read and write permissions. This also applies to
+system calls that write into uninitialized local buffers. The kernel
+counts resident pages and releases them when the process exits.
+
+Use `-Wl,--stack,bytes` or pass the same option to `tcc_set_options` for
+`TCC_OUTPUT_EXE`. The option works with compact and segmented executables,
+including imports. It leaves worker thread stacks unchanged. Omitting the
+option preserves the original executable layout. Older kernels that do
+not implement the stack flag reject programs that request it.
+
 ## Linker options
 
 Use `-Wl,` to pass comma-separated linker options. Long names can have

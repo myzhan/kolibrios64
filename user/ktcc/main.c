@@ -364,7 +364,7 @@ static int native_entry(TCCState *s,int run,const char *custom) {
  * Relocate initialized data at its final RW address before serializing it.
  * Uninitialized sections consume virtual space but no image bytes. */
 static unsigned char *native_image(TCCState *s,int mode,DefTable *defs,int run,
-                                   const char *custom,unsigned *size) {
+                                   const char *custom,unsigned stack_bytes,unsigned *size) {
     int entry=native_entry(s,run,custom);
     if(startup_symbol("__k64_crt0") && !startup_symbol("exit"))
         startup_alias("exit",startup_symbol("__k64_crt_exit"));
@@ -387,7 +387,7 @@ static unsigned char *native_image(TCCState *s,int mode,DefTable *defs,int run,
                         tab[err].st_info,0,tab[err].st_shndx,"__errno");
     }
     NativeImports *m=native_imports(s,defs,0);
-    unsigned metadata=m->count ? 40+native_import_bytes(m):0;
+    unsigned metadata=m->count ? 40+native_import_bytes(m):stack_bytes?40:0;
     if(metadata>4096) tcc_error("application import table exceeds one page");
     unsigned prefix=(metadata+15)&~15u;
     unsigned long startup=RX_BASE+prefix;
@@ -466,7 +466,8 @@ layout:
         memcpy(image,"K64APP01",8);
         write32le(image+8,header);
         write32le(image+12,prefix+40);
-        write64le(image+16,1|(m->count?2:0)|(header==SEGMENT_HEADER?4:0));
+        write64le(image+16,1|(m->count?2:0)|(header==SEGMENT_HEADER?4:0)|(stack_bytes?8:0));
+        write32le(image+36,stack_bytes);
         if(header==SEGMENT_HEADER) {
             write32le(image+40,rx);
             write32le(image+44,rw);
@@ -500,11 +501,11 @@ layout:
 
 #ifndef K64_EMBEDDED
 static int emit_native(TCCState *s,const char *path,int mode,DefTable *defs,char **run_argv,
-                       DebugMap *map,const char *custom) {
+                       DebugMap *map,const char *custom,unsigned stack_bytes) {
     const char *tool=mode==DRIVER_XDPK?"XDPK":mode==DRIVER_CMM?"C--":"TCC";
     char *args=run_argv?run_arguments(s,run_argv):NULL;
     unsigned size;
-    unsigned char *image=native_image(s,mode,defs,args!=NULL,custom,&size);
+    unsigned char *image=native_image(s,mode,defs,args!=NULL,custom,stack_bytes,&size);
     if(args) return run_native(image,size,args);
     if(map) publish_debug(s,path,image,size,map,tool);
     else publish_link(s,path,image,size,NULL,NULL,0);
@@ -765,7 +766,7 @@ static void expand_argument(Arguments *args,char *value,int depth) {
                                !strcmp(value,"-soname") || !strcmp(value,"--soname") ||
                                !strcmp(value,"--entry") || !strcmp(value,"--undefined") ||
                                !strcmp(value,"--defsym") || !strcmp(value,"--Ttext") ||
-                               !strcmp(value,"--section-alignment") ||
+                               !strcmp(value,"--section-alignment") || !strcmp(value,"--stack") ||
                                !strcmp(value,"-isystem") || !strcmp(value,"-MF");
         }
         dynarray_add((void ***)&args->argv,&args->argc,value);
@@ -1107,6 +1108,7 @@ static int input_language(const char *name) {
 typedef struct {
     char *pending,*entry;
     int whole,used,group,serial;
+    unsigned stack_bytes;
 } LinkOptions;
 
 static unsigned long linker_number(const char *text,unsigned base) {
@@ -1152,6 +1154,10 @@ static void linker_value(TCCState *s,LinkOptions *options,char *val) {
         if(s->soname) tcc_error("multiple module names");
         if(strchr(val,'"') || !def_module(val)) tcc_error("invalid module name '%s'",val);
         s->soname=tcc_strdup(val);
+    } else if(!strcmp(key,"stack")) {
+        unsigned long bytes=linker_number(val,10);
+        if(!bytes || bytes>128UL*1024*1024) tcc_error("invalid stack reservation '%s'",val);
+        options->stack_bytes=(bytes+4095)&~4095UL;
     } else if(!strcmp(key,"section-alignment")) {
         unsigned long align=linker_number(val,16);
         if(align<16 || align>RX_LIMIT || (align&(align-1)))
@@ -1182,7 +1188,7 @@ static void linker_token(TCCState *s,LinkOptions *options,char *arg) {
     else if(!val && !strcmp(key,"static")) s->static_link=1;
     else if(!strcmp(key,"e") || !strcmp(key,"entry") || !strcmp(key,"u") ||
             !strcmp(key,"undefined") || !strcmp(key,"defsym") || !strcmp(key,"soname") ||
-            !strcmp(key,"section-alignment") || !strcmp(key,"Ttext")) {
+            !strcmp(key,"section-alignment") || !strcmp(key,"stack") || !strcmp(key,"Ttext")) {
         options->pending=key;
         if(val) linker_value(s,options,val);
     } else tcc_error("unsupported linker option '%s'",arg);
@@ -1317,7 +1323,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
             if(run) { run_argv=argv-1; break; }
         } else if(!cmm && ((!strncmp(p,"--",2) && strcmp(p,"--help")) ||
                   !strcmp(p,"-static") || !strcmp(p,"-u") || !strcmp(p,"-e") ||
-                  !strcmp(p,"-soname") || !strncmp(p,"-soname=",8))) {
+                  !strncmp(p,"-stack=",7) || !strcmp(p,"-soname") || !strncmp(p,"-soname=",8))) {
             linker_token(s,&link,tcc_strdup(p));
             if(link.pending) linker_value(s,&link,*argv++);
         } else if((!cmm || (p[1] && strchr("IDU",p[1])) || !strcmp(p,"-w") ||
@@ -1359,6 +1365,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
     if(link.pending) tcc_error("missing linker argument for '%s'",link.pending);
     if(link.group) tcc_error("missing --end-group");
     if(link.used && (compile_only || preprocess)) tcc_error("linker options require a link");
+    if(link.stack_bytes && (shared || merge)) tcc_error("-stack requires executable output");
     if(link.entry && (run || shared || merge)) tcc_error("-e requires an executable output");
     if(s->static_link && shared) tcc_error("-static conflicts with -shared");
     if(s->soname && !shared) tcc_error("-soname requires -shared");
@@ -1402,7 +1409,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
                "tcc [-std=c99|gnu99] [-f[no-]flag] [-x c|assembler|none] infile\r\n"
                "tcc -nostdlib file.c (entry: int _start(char *raw_args) or __k64_start)\r\n"
                "tcc main.o [module.def] -L dir -l name -o output\r\n"
-               "tcc [-static] [-Wl,options] [-u symbol] [-e entry] files...\r\n"
+               "tcc [-static] [-stack=bytes] [-Wl,options] [-u symbol] [-e entry] files...\r\n"
                "tcc -shared -o module.k64 file.c|file.o ...\r\n"
                "tcc -c [-MD [-MF file.d]] file.c ... (one -o for one file)\r\n"
                "tcc -r -o combined.o file.c|file.o|file.a ...\r\n"
@@ -1519,7 +1526,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
     if(!s->nostdlib && link_runtime(s,link.entry)) return 1;
     check_outputs(s,dest);
     if(debug_path) check_outputs(s,debug_path);
-    int status=emit_native(s,dest,cmm,&defs,run_argv,map,link.entry);
+    int status=emit_native(s,dest,cmm,&defs,run_argv,map,link.entry,link.stack_bytes);
     return status;
 }
 
@@ -1592,7 +1599,7 @@ static int compile_xdpk(TCCState *s,char **argv) {
     check_outputs(s,dest);
     if(debug) check_outputs(s,debug_path);
     DefTable defs={0};
-    result=emit_native(s,dest,DRIVER_XDPK,&defs,NULL,map,NULL);
+    result=emit_native(s,dest,DRIVER_XDPK,&defs,NULL,map,NULL,0);
     close(input);
     return result;
 }
