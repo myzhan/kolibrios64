@@ -15,9 +15,24 @@ typedef long fpos_t;
 #define SEEK_SET 0
 #define SEEK_CUR 1
 #define SEEK_END 2
-typedef struct K64File FILE;
+/* Storage for fopen_r. Keep the runtime's native alignment even inside
+   a packed application header. The members are private to stdio. */
+#pragma pack(push,8)
+typedef struct K64File {
+    unsigned flags;
+    int endpoint;
+    int eof, error, pushed;
+    long pos, generation;
+    char *path, *buffer;
+    size_t capacity, used, next;
+    struct K64File *link;
+    unsigned char lookahead[4]; /* one UTF-8 scalar, in reverse order */
+} FILE;
+#pragma pack(pop)
 extern FILE *stdin, *stdout, *stderr;
 FILE *fdopen(int,const char *);
+FILE *fopen_r(const char *, const char *, FILE *);
+int fclose_r(FILE *);
 FILE *fopen(const char *, const char *);
 FILE *freopen(const char *, const char *, FILE *);
 FILE *tmpfile(void);

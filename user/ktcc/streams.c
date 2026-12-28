@@ -1,18 +1,9 @@
 /* Guest stdio. SYS_MUTATE takes absolute paths and byte offsets. Keep pos
    at the first unwritten byte for output, the next unread byte for input.
    A stream is unbuffered until setbuf/setvbuf requests a buffer. */
-typedef struct K64File {
-    unsigned flags;
-    int endpoint;
-    int eof, error, pushed;
-    long pos, generation;
-    char *path, *buffer;
-    size_t capacity, used, next;
-    struct K64File *link;
-    unsigned char lookahead[4]; /* one UTF-8 scalar, in reverse order */
-} FILE;
 typedef long fpos_t;
-enum { RD=1, WR=2, APP=4, CON=8, TEMP=16, OWNBUF=32, LINEBUF=64, DIRTY=128, ENDPOINT=256 };
+enum { RD=1, WR=2, APP=4, CON=8, TEMP=16, OWNBUF=32, LINEBUF=64, DIRTY=128,
+       ENDPOINT=256, USERFILE=512 };
 enum { IO_FULL=0, IO_LINE=1, IO_NONE=2, IO_SIZE=1024, TMP_SIZE=32 };
 static FILE console_in={RD|CON}, console_out={WR|CON}, console_err={WR|CON};
 FILE *stdin=&console_in, *stdout=&console_out, *stderr=&console_err;
@@ -58,7 +49,7 @@ static long file_size(FILE *f) {
     unsigned long info[5];
     Transfer r=file_call(f,34,info,sizeof(info));
     if(r.status) return stream_error(0,r.status);
-    if(info[0]&16) return stream_error(0,-5);
+    if(info[0]&16) { errno=EISDIR; return -1; }
     if((long)info[4]<0) return stream_error(0,-10);
     return (long)info[4];
 }
@@ -126,7 +117,16 @@ static int open_path(FILE *f,const char *name,const char *mode) {
     f->flags=plus?(RD|WR):(m=='r'?RD:WR);
     if(m=='w') {
         long status=file_call(f,exclusive?5:36,"",0).status;
-        if(status) return stream_error(0,status);
+        if(status) {
+            /* Keep the create/truncate operation atomic. Only query metadata
+               on failure to distinguish a directory from a protected file. */
+            unsigned long info[5];
+            if(!file_call(f,34,info,sizeof(info)).status && (info[0]&16)) {
+                errno=EISDIR;
+                return -1;
+            }
+            return stream_error(0,status);
+        }
     } else {
         long size=file_size(f);
         if(size<0) {
@@ -143,17 +143,36 @@ static int open_path(FILE *f,const char *name,const char *mode) {
     return 0;
 }
 
-FILE *fopen(const char *name,const char *mode) {
-    FILE *f=malloc(sizeof(FILE));
-    if(!f) { errno=ENOMEM; return 0; }
+static int standard_file(FILE *f) {
+    return f==&console_in || f==&console_out || f==&console_err;
+}
+static int listed_file(FILE *f) {
+    for(FILE *p=open_files;p;p=p->link) if(p==f) return 1;
+    return 0;
+}
+static FILE *start_stream(const char *name,const char *mode,FILE *f,unsigned storage) {
     memset(f,0,sizeof(FILE));
     if(open_path(f,name,mode)) {
         free(f->path);
-        free(f);
+        memset(f,0,sizeof(FILE));
         return 0;
     }
+    f->flags|=storage;
     f->link=open_files;
     open_files=f;
+    return f;
+}
+FILE *fopen_r(const char *name,const char *mode,FILE *f) {
+    /* An uninitialized caller FILE is valid. Detect reuse by address before
+       touching it or attempting to truncate the destination. */
+    if(!f) { errno=EINVAL; return 0; }
+    if(standard_file(f) || listed_file(f)) { errno=EBUSY; return 0; }
+    return start_stream(name,mode,f,USERFILE);
+}
+FILE *fopen(const char *name,const char *mode) {
+    FILE *f=malloc(sizeof(FILE));
+    if(!f) { errno=ENOMEM; return 0; }
+    if(!start_stream(name,mode,f,0)) { free(f); return 0; }
     return f;
 }
 
@@ -311,25 +330,33 @@ static int close_stream(FILE *f,int keep_path) {
     f->link=link;
     return result;
 }
-static void release_stream(FILE *f) {
-    if(f==&console_in || f==&console_out || f==&console_err) return;
+static void release_stream(FILE *f,int keep_storage) {
+    if(standard_file(f)) return;
     FILE **link=&open_files;
     while(*link && *link!=f) link=&(*link)->link;
     if(*link) *link=f->link;
-    free(f);
+    if(keep_storage) f->link=0;
+    else free(f);
 }
-int fclose(FILE *f) {
+static int finish_stream(FILE *f,int keep_storage) {
     if(!f || !f->flags) return stream_error(0,-1);
+    if(f->flags&USERFILE) keep_storage=1;
     int result=close_stream(f,0);
-    release_stream(f);
+    release_stream(f,keep_storage);
     return result;
 }
+int fclose_r(FILE *f) {
+    if(!standard_file(f) && !listed_file(f)) return stream_error(0,-1);
+    return finish_stream(f,1);
+}
+int fclose(FILE *f) { return finish_stream(f,0); }
 
 FILE *freopen(const char *name,const char *mode,FILE *f) {
-    if(!f) { errno=EINVAL; return 0; }
+    if(!standard_file(f) && !listed_file(f)) { errno=EINVAL; return 0; }
     /* Keep the old absolute path for a NULL-name mode change, including
        deletion on close for a temporary stream. Never free static FILEs. */
-    char *old=name?0:f->path;
+    char *old=(!name || name==f->path)?f->path:0;
+    unsigned storage=f->flags&USERFILE;
     unsigned temp=old?(f->flags&TEMP):0;
     long generation=f->generation;
     int failed=close_stream(f,old!=0);
@@ -340,9 +367,9 @@ FILE *freopen(const char *name,const char *mode,FILE *f) {
         free(f->path);
         f->path=0;
         f->flags=0;
-        release_stream(f);
+        release_stream(f,storage);
         f=0;
-    } else f->flags|=temp;
+    } else f->flags|=temp|storage;
     free(old);
     return f;
 }

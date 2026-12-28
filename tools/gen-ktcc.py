@@ -313,6 +313,9 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     crtmain = (app/'crtmain.c').read_text()
     runtime = (app/'runtime.c').read_text().replace('/* TCC_VARARGS */',varargs)
     streams, perror_source = (app/'streams.c').read_text().split('/* K64_PERROR */')
+    # User-supplied FILE storage must match the embedded and archive runtimes.
+    stdio = (app/'include/stdio.h').read_text()
+    streams = stdio[stdio.index('typedef struct K64File {'):stdio.index('#pragma pack(pop)')]+streams
     runtime = runtime.replace('/* K64_STREAMS */',(app/'include/errno.h').read_text()+'\n'+streams)
     driver_header = (app/'include/sys/ksys.h').read_text()
     driver_types = driver_header[driver_header.index('typedef unsigned long'):driver_header.index('ksys_drv_hand_t _ksys_load_driver')]
@@ -401,6 +404,7 @@ int sprintf(char *,const char *,...);
     directory += libc_source('string/strerror.c').replace('int __errno;', '').replace(
         'default:', 'case EEXIST: return "File exists"; case EBUSY: return "Resource busy"; '
         'case EBADF: return "Bad descriptor"; case ESPIPE: return "Illegal seek"; '
+        'case EISDIR: return "Is a directory"; '
         'case EPIPE: return "Broken pipe"; case EOVERFLOW: return "Value too large"; default:')
     directory += '\n' + perror_source
     # Translate the original single-argument x87 bodies to memory operands.

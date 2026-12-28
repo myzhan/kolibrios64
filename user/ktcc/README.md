@@ -889,6 +889,17 @@ and `ftell`, and integer, floating-point and string formatting. Relative paths a
 at open time. Each transfer uses the saved path, so an open stream cannot
 follow a renamed file. Reopen streams after a volume change.
 
+The original libc.obj helpers `fopen_r(path, mode, &stream)` and
+`fclose_r(&stream)` accept caller-owned `FILE` storage. The first call
+can use an uninitialized object. Keep its address stable and close an
+automatic stream before leaving its scope. A second open on a live object
+fails with `EBUSY`. Use `freopen` to change the file or mode. A failed
+reopen closes the stream and leaves the storage available to `fopen_r`.
+Opening a directory returns `NULL` with `errno` set to `EISDIR`.
+`fclose_r` flushes and releases stream resources while retaining the
+`FILE` object. Use `fclose` for streams allocated by `fopen` so the
+library also frees the object. Both functions preserve caller storage.
+
 Use `setbuf` or `setvbuf` for full or line buffering. Use `fflush` to
 check for write errors before closing. `freopen` can redirect a stream.
 `tmpfile` creates a file exclusively under /tmp0/1 when available and
