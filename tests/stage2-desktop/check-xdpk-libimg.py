@@ -69,6 +69,11 @@ begin
   img_to_rgb2(Src, @After[0]);
   for N := 0 to 17 do if After[N] <> Before[N] then Halt(21);
   img_destroy(Src);
+  Src := img_scale(Tmp, 0, 0, 3, 2, nil, LIBIMG_SCALE_FIT_HEIGHT,
+                   LIBIMG_INTER_NONE, 0, 6);
+  if Src = nil then Halt(37);
+  if (Src^.Width <> 9) or (Src^.Height <> 6) then Halt(38);
+  img_destroy(Src);
 """
 
 NATIVE_EXTRA = b"""

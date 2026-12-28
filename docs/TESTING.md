@@ -1126,7 +1126,7 @@ python3 -B tools/gen-ktcc-defs.py --check
 python3 -B tests/stage2-desktop/check-packaged-desktop.py build/ktcc-packaged --bin-dir build/fasm2 --ktcc-module
 python3 -B drivers/audio/generate.py --check
 python3 -B tests/stage2-desktop/check-ktcc-sound.py --device hda --bin-dir build/fasm2
-for test in cli run options stdio tcclib libc object import shared clayer-libs ini dialog boxlib tree menubar filebrowser tooltip ted ted-syntax ted-ui libimg tmpdisk samples socket sdl sound sdl-audio buf2d inputbox
+for test in cli run options stdio tcclib libc object import shared clayer-libs ini dialog boxlib tree menubar filebrowser tooltip ted ted-syntax ted-ui libimg img-scale tmpdisk samples socket sdl sound sdl-audio buf2d inputbox
 do
     python3 -B "tests/stage2-desktop/check-ktcc-$test.py" --bin-dir build/fasm2 || exit 1
 done
@@ -1148,6 +1148,7 @@ done
 | ted | 在客机编译 C 编辑器，验证反向选区、跨行剪贴板、CP866、分组撤销与重做、保存后改写历史、大小写转换及搜索替换。宿主从 FAT32 逐字节核对 7 个输出，含空文件、跨块写入及两类 KPCK 分支还原。 |
 | ted-syntax | 从桌面卷读取 9 份语法表并核对摘要。存在原版源码时同时解析 8251 条记录。客机验证词法边界、转义、词典和损坏文件恢复。 |
 | ted-ui | 用 USB 鼠标键盘驱动编辑、拖选、滚动、覆盖及回调。按像素检查 ASM.SYN 的着色、F1 关键词和 CP866 说明。 |
+| img-scale | 客机分别编译头文件内联版、静态库和共享模块调用程序。核对裁剪、整数倍、平铺、拉伸、四种等比适配、灰度、动画帧链接、延时、错误边界及预分配目标的完整性。 |
 | libimg | 异常输入、像素格式转换、裁剪和边界。用独立 PNG 解码及缩放结果核对完整的 384×256 画面。 |
 | tmpdisk | 两个客户端依次创建、访问和删除临时盘。核对服务版本、IOCTL 布局、容量边界、跨扇区读写、打开文件时的删除保护及槽位复用。 |
 | samples | 客机在桌面盘副本上执行 build_all.sh，按样例目录核对 27 个不同程序的文件名、入口、分段长度、标志及 logo.png，等待 Eolite 窗口出现。 |

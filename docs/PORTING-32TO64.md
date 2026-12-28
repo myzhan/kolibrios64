@@ -11013,3 +11013,21 @@ BSD 目录没有端序标志。若两种解释都有效，包括没有符号的�
 | --- | --- |
 | `build/fasm2/KolibriOS64.img` | `1a37cfd5f9e400d190cdb8acf84e3aa9aa8f46f27a35567a98184db38f94151b` |
 | `build/nec8/KolibriOS64.img` | `f6bc00affd0ad455594f692ec841e7abbc94255e44de572751a48030418761d9` |
+
+## 1351. USB 键盘状态、编译器搜索诊断、固件转换和 LibImg 缩放
+
+- `eb6713a` 将错误报告的处理从 USB 键盘数组扩展到多键无冲位图。ErrorRollOver、POSTFail 和 ErrorUndefined 对应的包不改变任何已按键。通过宿主分报告测试，以及 QEMU 中按住八键、注入三次错误并恢复、拔插后回退 Boot 的测试。
+- `e8888e2` 对照原版 `drivers/usb/usbhid/keyboard.inc`，将共用扫描码 0x2B 的两个键位在报告合并后统一计数。四键盘用例检查交接、自动重复、按下和释放次数、指示灯和热插拔。标准内核和 NEC8 内核均通过 USB 2.0 / 3.0 枚举、越过环尾的键鼠输入和插入集线器后的鼠标重连。
+- `d42a12f` 在 C 版 Objcopy 增加 Motorola S-record。与 Intel HEX 互转时保留稀疏地址和入口，入口过高时扩大记录地址宽度。44 条 S-record 命令与 34 条 Intel HEX 命令通过。S4 和私有符号扩展未支持。
+- `e4e85d5` 对照原版 KTCC 的 libtcc.c 恢复 `-vvv`，把静态库、模块定义、目标文件和链接脚本的路径加入诊断。16 条命令验证 KTCC 和 libtcc 的嵌套头文件、搜索失败和输出保护。脚本参数、归档组、链接脚本及 libtcc 回归通过。两代客机自举编译器均为 874,120 字节且逐字节相同，均包含本节的图像运行库。客机从源码生成的 XD Pascal 和 C-- 编译并运行了原版示例。
+
+[LibImg 的 C 实现](../user/ktcc/include/clayer/libimg.h)与 XD Pascal 复用灰度、BGR 和 BGRA 的裁剪与缩放。除拉伸外，支持整数倍、平铺、适应矩形、按宽、按高和覆盖矩形。原版 `scale.asm` 在尺寸计算中将几种等比模式引向同一分支。这里按模式名和裁剪区分别计算比例，保留两次定点双线性插值的截断行为。逐帧保留动画标记、顺序和延时，写入前先校验整条目标链。索引图需要先转换，未实现双三次和 Lanczos 插值。
+
+[客机像素测试](../tests/stage2-desktop/check-ktcc-img-scale.py)分别运行头文件内联、libimg.a 和 LIBIMG.K64 三条路径。既有 384×256 的 C 示例和 200×150 的 Pascal 示例通过像素对照。另通过两种 Pascal 前端的 GIF、PNG、PNM 验证。旧提交 `8ba38ae` 的远端截图显示回调窗口停留在关闭按钮点击后。此提交早于 `463fafe`。当前镜像配套的 KTCC 通过回调窗口关闭、未读按键下关闭 BUF2D 和 USB 键盘扫描码验证。新提交的远端回归结果待确认。
+
+两份 111 MiB 镜像均通过 SHA-256、EFI 和 2,079 个清单文件验证。标准盘通过动态模块编译、重载与 libtcc 客户端测试。NEC8 盘在四核 8 GiB QEMU 中报告 4K GOP、USB 键鼠和 HDA 模拟引脚。各型号主机的物理插口、DP 显示及实际音频仍需实测。
+
+| 镜像 | SHA-256 |
+| --- | --- |
+| `build/fasm2/KolibriOS64.img` | `5177983b2802feb25ccb2b741ec1d689ec4851d50673affcc121d7967432834e` |
+| `build/nec8/KolibriOS64.img` | `35526f85211ef3a01d49391a1f0b967160de46d0b4a9e597820920232db6980c` |

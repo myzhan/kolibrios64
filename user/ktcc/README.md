@@ -649,6 +649,27 @@ BGR output and destruction. The module's decode and encode options use
 the [Pascal ABI](../xdpk/img/bridge.c). Use the C archive for the full
 clayer API and its integer codec options.
 
+All three C interfaces and XD Pascal share the same scaling code for
+8-bit grayscale, BGR and BGRA images. Convert palette images first.
+`LIBIMG_SCALE_INTEGER` multiplies each crop dimension by the first
+parameter. `LIBIMG_SCALE_TILE` repeats the crop up to the requested
+edges. For proportional scaling, `FIT_MIN` fits inside the rectangle
+and `FIT_MAX` covers it. `FIT_WIDTH` and `FIT_HEIGHT` use the selected
+dimension alone. For these fits and `STRETCH`, choose nearest neighbor
+or bilinear interpolation. Bicubic and Lanczos are unsupported.
+
+For example, this creates a new chain of frames with a maximum size of
+320 by 240 pixels. It preserves frame order and delays.
+
+```c
+Image *preview = img_scale(src, 0, 0, src->Width, src->Height, NULL,
+                           LIBIMG_SCALE_FIT_MIN, LIBIMG_INTER_BILINEAR, 320, 240);
+if (preview) {
+    img_draw(preview, 0, 0, preview->Width, preview->Height, 0, 0);
+    img_destroy(preview);
+}
+```
+
 Include `<clayer/ini.h>` and link with `-lini` to read, enumerate and
 edit INI sections, strings, numbers, colors and keyboard shortcuts.
 The compiler accepts both `ini.def` and `libini.def`.

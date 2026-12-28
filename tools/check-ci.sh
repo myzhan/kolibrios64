@@ -512,6 +512,7 @@ run_qemu_desktop() {
     run_check ktcc-run-options python3 -B tests/stage2-desktop/check-ktcc-run-options.py --bin-dir "$bin"
     run_check objcopy-srec python3 -B tests/stage2-desktop/check-objcopy-srec.py --bin-dir "$bin"
     run_check ktcc-verbose python3 -B tests/stage2-desktop/check-ktcc-verbose.py --bin-dir "$bin"
+    run_check ktcc-img-scale python3 -B tests/stage2-desktop/check-ktcc-img-scale.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

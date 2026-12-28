@@ -67,7 +67,7 @@ typedef struct {
 
 #define LIBIMG_FORMAT_GIF 4
 #define IMAGE_BPP1 6
-#define IMAGE_BPP8G 7
+#define IMAGE_BPP8G IMAGE_BPP8g
 static int xp_img_format(void *file,int size) {
     unsigned char *p=file;
     if(!p || size<2) return 0;
@@ -90,15 +90,15 @@ static unsigned xp_img_bits(unsigned type) {
  * pixel allocation so KTCC's layer and list destructors free it once. */
 static Image *xp_img_create(unsigned w,unsigned h,unsigned type) {
     unsigned depth=xp_img_bits(type);
-    if(!depth) return img_create(w,h,type);
+    if(!depth || type==IMAGE_BPP8G) return img_create(w,h,type);
     if(!w || !h || w>65535 || h>65535) return 0;
     size_t bytes=(size_t)((w*depth+7)/8)*h;
     size_t offset=(bytes+3)&~3UL;
     Image *img=calloc(1,sizeof *img);
     if(!img) return 0;
-    img->Data=calloc(1,type==IMAGE_BPP8G?bytes:offset+(4u<<depth));
+    img->Data=calloc(1,offset+(4u<<depth));
     if(!img->Data) { free(img); return 0; }
-    if(type!=IMAGE_BPP8G) img->Palette=img->Data+offset/4;
+    img->Palette=img->Data+offset/4;
     if(type==IMAGE_BPP1) img->Palette[0]=0xffffff;
     img->Width=w;
     img->Height=h;
@@ -393,7 +393,7 @@ static Image *xp_img_convert(Image *src,Image *dst,unsigned type,unsigned flags,
     if(!src || !src->Data) return 0;
     unsigned depth=xp_img_bits(src->Type);
     int gray=type==IMAGE_BPP8G,mono=type==IMAGE_BPP1;
-    if(!depth && !gray && !mono) return img_convert(src,dst,type,flags,param);
+    if((!depth || src->Type==IMAGE_BPP8G) && !mono) return img_convert(src,dst,type,flags,param);
     if(depth && src->Type!=IMAGE_BPP8G && !src->Palette) return 0;
     if(!depth && !k64_img_step(src)) return 0;
     if(!gray && !mono && type!=IMAGE_BPP24 && type!=IMAGE_BPP32) return 0;
@@ -441,7 +441,7 @@ static int xp_img_count(Image *img) { return img_count(img); }
 static int xp_img_destroy(Image *img) { return img_destroy(img); }
 static void xp_img_to_rgb2(Image *img,void *output) {
     if(!img || !output) return;
-    if(!xp_img_bits(img->Type)) { img_to_rgb2(img,output); return; }
+    if(k64_img_step(img)) { img_to_rgb2(img,output); return; }
     Image *tmp=xp_img_convert(img,0,IMAGE_BPP24,0,0);
     if(tmp) { img_to_rgb2(tmp,output); img_destroy(tmp); }
 }
@@ -460,38 +460,11 @@ static void *xp_img_encode(Image *img,int common,void *specific) {
 }
 static void xp_img_draw(Image *img,unsigned x,unsigned y,unsigned w,unsigned h,unsigned sx,unsigned sy) {
     if(!img) return;
-    if(!xp_img_bits(img->Type)) { img_draw(img,x,y,w,h,sx,sy); return; }
+    if(k64_img_step(img)) { img_draw(img,x,y,w,h,sx,sy); return; }
     Image *tmp=xp_img_convert(img,0,IMAGE_BPP24,0,0);
     if(tmp) { img_draw(tmp,x,y,w,h,sx,sy); img_destroy(tmp); }
 }
-static Image *xp_img_scale(Image *src,unsigned sx,unsigned sy,unsigned sw,unsigned sh,
-                           Image *dst,unsigned mode,unsigned inter,unsigned w,unsigned h) {
-    if(!k64_img_rect(src,sx,sy,sw,sh) || !w || w>65535 || h>65535) return 0;
-    if(mode==1) {
-        if(w>65535/sw || w>65535/sh) return 0;
-        h=w*sh;
-        w*=sw;
-        inter=LIBIMG_INTER_NONE;
-    } else if(mode==2) {
-        if(!h || src==dst || !k64_img_step(src)) return 0;
-        if(!dst) dst=img_create(w,h,src->Type);
-        if(!dst || !dst->Data || dst->Type!=src->Type || dst->Width!=w || dst->Height!=h) return 0;
-        unsigned step=k64_img_step(src);
-        unsigned char *out=(unsigned char *)dst->Data;
-        for(unsigned y=0;y<h;y++) for(unsigned x=0;x<w;x++) {
-            size_t i=(size_t)(sy+y%sh)*src->Width+sx+x%sw;
-            memcpy(out,(unsigned char *)src->Data+i*step,step);
-            out+=step;
-        }
-        return dst;
-    } else if(mode>=4 && mode<=7) {
-        if(!h && mode!=5) return 0;
-        int width=mode==5 || (mode!=6 && ((w*sh<=h*sw)==(mode==4)));
-        if(width) h=(w*sh+sw/2)/sw;
-        else w=(h*sw+sh/2)/sh;
-    } else if(mode!=LIBIMG_SCALE_STRETCH) return 0;
-    return img_scale(src,sx,sy,sw,sh,dst,LIBIMG_SCALE_STRETCH,inter,w,h);
-}
+#define xp_img_scale img_scale
 
 /* This target links the image API into the program. Keep its export
  * table available as the unit handle instead of a 32-bit DLL address. */
