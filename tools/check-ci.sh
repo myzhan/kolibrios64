@@ -335,6 +335,7 @@ run_qemu_desktop() {
     run_check free python3 tests/stage2-desktop/check-free.py --bin-dir "$bin"
     run_check shell-console python3 -B tests/stage2-desktop/check-console.py --bin-dir "$bin"
     run_check shell-tcc python3 -B tests/stage2-desktop/check-shell-tcc.py --bin-dir "$bin"
+    run_check shell-editor python3 -B tests/stage2-desktop/check-shell-editor.py --bin-dir "$bin"
     run_check console-foreground python3 tests/stage2-desktop/check-console-foreground.py --bin-dir "$bin"
     run_check console-text python3 tests/stage2-desktop/check-console-text.py --bin-dir "$bin"
     run_check wrap-open python3 tests/stage2-desktop/check-wrap-open.py --bin-dir "$bin"

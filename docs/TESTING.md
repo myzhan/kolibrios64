@@ -503,6 +503,8 @@ Shell 用例也检查 `about`、`ver cpu`、`ver kernel` 和 `kfetch` 的六个�
 
 电源回归还要求串口出现 `K64-POWER-EFI-RESET` 且没有 `K64-POWER-EFI-RETURNED`，以区分 UEFI `ResetSystem` 和原有的 QEMU ACPI 回退。真机关机无效时，请保留这两条标记（若存在）和固件版本。
 
+运行 `python3 -B tests/stage2-desktop/check-shell-editor.py --bin-dir build/fasm2` 检查 Shell 和 CMD 的 C 行编辑代码。宿主覆盖 UTF-8 多字节字符删除、历史重编辑和输入上限。QEMU 用 USB 键盘移动插入点、跨行增删字符、召回命令和清空当前行。Terminal 仅在读取命令时启用编辑键，行内插入点反显。Esc 清空非空行，空行时保留关窗行为。
+
 用 `python3 tests/stage2-desktop/check-console-foreground.py --bin-dir build/fasm2` 在双核 QEMU 验证 `run -c`。Terminal 将方向键转为三个字节，紧接着发送带扫描码的普通键。探针逐个核对方向键的字节值和零扫描码，再通过字节流读取普通键。用例还核对嵌套子进程接收键盘输入、等待期间父进程的输入隔离、返回退出状态、装载失败后恢复 Shell，以及关闭 Terminal 后回收子进程。
 
 ### wrap_open 启动包装程序

@@ -169,11 +169,27 @@ void shell_history(void)
 
 static int continuation(unsigned char ch) { return (ch & 0xc0) == 0x80; }
 
-static void erase_line(unsigned n)
+/* modules/module_command.c edits by character. Native Terminal uses a
+ * destructive backspace, including across soft wraps. Keep its output at
+ * the tail, redraw just the changed suffix and mark the insertion point
+ * with inverse video. Offsets are bytes, every edit spans whole scalars. */
+static unsigned edit_prev(unsigned pos)
+{
+    if (pos) do { --pos; } while (pos && continuation(command[pos]));
+    return pos;
+}
+
+static unsigned edit_next(unsigned pos)
+{
+    if (command[pos]) do { ++pos; } while (continuation(command[pos]));
+    return pos;
+}
+
+static void edit_erase(unsigned start, unsigned end)
 {
     char backspaces[128];
     unsigned used = 0;
-    for (unsigned i = 0; i < n; ++i) {
+    for (unsigned i = start; i < end; ++i) {
         if (continuation(command[i])) continue;
         backspaces[used++] = '\b';
         if (used == sizeof(backspaces)) {
@@ -184,47 +200,115 @@ static void erase_line(unsigned n)
     if (used) shell_write(backspaces, used);
 }
 
+static void edit_draw(unsigned start, unsigned pos, unsigned end)
+{
+    if (start < pos) shell_write(command + start, pos - start);
+    if (pos == end) return;
+    unsigned next = edit_next(pos);
+    print("\033[7m");
+    shell_write(command + pos, next - pos);
+    print("\033[27m");
+    if (next < end) shell_write(command + next, end - next);
+}
+
+/* Allow Esc to clear a partially typed line. On an empty prompt it
+ * retains the Terminal shortcut to close the window. */
+static void edit_prompt(unsigned before, unsigned after)
+{
+    if (!before && after) print("\033[4;2z");
+    if (before && !after) print("\033[4;1z");
+}
+
 static int command_get(void)
 {
     int age = -1, escape = 0, overflow = 0;
-    unsigned n = 0;
-    unsigned char ch;
+    unsigned n = 0, pos = 0, have = 0, need = 0;
+    unsigned char ch, scalar[4];
     command[0] = 0;
     while (shell_read(&ch) == 1) {
+        /* Collect the rest of a UTF-8 key before printing any suffix.
+         * Never consume a control key as part of a broken character. */
+        if (have && !continuation(ch)) {
+            have = 0;
+            overflow = 1;
+        }
         if (ch == 27) { escape = 1; continue; }
         if (escape == 1 && ch == '[') { escape = 2; continue; }
-        if (escape == 2 && (ch == 'A' || ch == 'B')) {
-            escape = 0;
-            int next = age + (ch == 'A' ? 1 : -1);
-            if (next < 0 || (unsigned)next >= stored) continue;
-            erase_line(n);
-            age = next;
-            copy(command, previous(age));
-            overflow = 0;
-            n = length(command);
-            shell_write(command, n);
-            continue;
+        if (escape == 2) {
+            if (ch == 'A') ch = 16;
+            if (ch == 'B') ch = 14;
+            if (ch == 'C') ch = 6;
+            if (ch == 'D') ch = 2;
+            if (ch == 'H') ch = 1;
+            if (ch == 'F') ch = 5;
         }
         escape = 0;
+        if (ch == 16 || ch == 14 || ch == 21) {
+            int next = age + (ch == 16 ? 1 : -1);
+            if (ch != 21 && (next < 0 || (unsigned)next >= stored)) continue;
+            edit_erase(0, n);
+            age = ch == 21 ? -1 : next;
+            if (age < 0) command[0] = 0;
+            else copy(command, previous(age));
+            overflow = 0;
+            pos = length(command);
+            edit_prompt(n, pos);
+            n = pos;
+            edit_draw(0, n, n);
+            continue;
+        }
         if (ch == '\n') {
+            if (pos < n) {
+                edit_erase(pos, n);
+                edit_draw(pos, n, n);
+            }
             print("\n");
             if (overflow) { print(long_command_error); return 0; }
             remember();
             return 1;
         }
-        if (ch == '\b') {
-            if (n) {
-                do { --n; } while (n && continuation(command[n]));
-                command[n] = 0;
-                print("\b");
-            }
+        if (ch == 1 || ch == 2 || ch == 5 || ch == 6) {
+            unsigned to = ch == 1 ? 0 : ch == 2 ? edit_prev(pos) :
+                          ch == 5 ? n : edit_next(pos);
+            if (pos == to) continue;
+            unsigned start = to < pos ? to : pos;
+            edit_erase(start, n);
+            pos = to;
+            edit_draw(start, pos, n);
             continue;
         }
-        if ((ch < 32 && ch != '\t') || ch == 127) continue;
-        if (n == COMMAND_BYTES - 1) { overflow = 1; continue; }
-        command[n++] = ch;
-        command[n] = 0;
-        shell_write((const char *)&ch, 1);
+        if (ch == '\b' || ch == 127) {
+            unsigned start = ch == '\b' ? edit_prev(pos) : pos;
+            unsigned end = ch == '\b' ? pos : edit_next(pos);
+            if (start == end) continue;
+            edit_erase(start, n);
+            copy(command + start, command + end);
+            edit_prompt(n, n - (end - start));
+            n -= end - start;
+            pos = start;
+            edit_draw(start, pos, n);
+            continue;
+        }
+        if (ch < 32 && ch != '\t') continue;
+        if (!have) {
+            if (ch >= 128 && (ch < 0xc2 || ch > 0xf4)) {
+                overflow = 1;
+                continue;
+            }
+            need = ch < 128 ? 1 : ch < 0xe0 ? 2 : ch < 0xf0 ? 3 : 4;
+        }
+        scalar[have++] = ch;
+        if (have < need) continue;
+        have = 0;
+        if (need > COMMAND_BYTES - 1 - n) { overflow = 1; continue; }
+        edit_erase(pos, n);
+        for (unsigned i = n + 1; i > pos; --i)
+            command[i - 1 + need] = command[i - 1];
+        for (unsigned i = 0; i < need; ++i) command[pos + i] = scalar[i];
+        edit_prompt(n, n + need);
+        n += need;
+        pos += need;
+        edit_draw(pos - need, pos, n);
     }
     return -1;
 }
@@ -242,6 +326,9 @@ void shell_main(char *args, int classic)
         shell_profile();
     }
     for (;;) {
+        /* Terminal only forwards editing keys while reading a prompt.
+         * Disable them before any foreground program sees the channel. */
+        print("\033[4;1z");
         if (classic) print("CMD>>");
         else {
             if (shell_volume_zero(current_path)) print("0:");
@@ -250,6 +337,7 @@ void shell_main(char *args, int classic)
         }
         int status = command_get();
         if (status < 0) return;
+        print("\033[4;0z");
         if (status > 0) shell_invoke(execute_line, 0, command);
     }
 }

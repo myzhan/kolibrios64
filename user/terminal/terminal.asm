@@ -68,6 +68,7 @@ program_mode    db 1
 close_success   db 1
 pass_escape     db 1
 edit_keys       db 1
+line_edit       db 1
 program_path    rb PROCESS_ARGUMENT_BYTES
 pending_key     dw 1
 finished        db 1
@@ -257,6 +258,8 @@ start:
 .normal_key:
         cmp     edx, 1
         jne     .function
+        cmp     byte [line_edit],2
+        je      .clear_input
         cmp     byte [pass_escape],0
         je      .exit
         cmp     byte [finished],0
@@ -275,6 +278,14 @@ start:
         jne     .restart
         cmp     byte [shell_control],0
         je      .ordinary
+        cmp     byte [line_edit],0
+        je      .check_interrupt
+        cmp     dl,0x16                ; Ctrl+U clears a Shell input line
+        jne     .check_interrupt
+.clear_input:
+        mov     al,21
+        jmp     .queue
+.check_interrupt:
         cmp     dl,0x2e                ; ETX also reaches a foreground Shell child
         jne     .check_eof
         mov     al,3
@@ -291,8 +302,11 @@ start:
         call    read_paste
         jmp     .main
 .ordinary:
+        cmp     byte [line_edit],0
+        jne     .edit_key
         cmp     byte [edit_keys],0
         je      .text
+.edit_key:
         mov     ecx,1
         cmp     edx,0x147              ; Home
         je      .editing
@@ -462,6 +476,7 @@ parse_program:
         ret
 
 start_shell:
+        mov     byte [line_edit],0
         mov     dword [paste_size],0
         mov     word [pending_key],0
         mov     byte [cursor_height],2
@@ -543,6 +558,7 @@ read_output:
         mov     byte [literal_output],0
         mov     byte [shell_escape],0
         mov     byte [finished], 1
+        mov     byte [line_edit],0
         lea     rsi, [exit_prefix]
         lea     rax, [program_exit]
         cmp     byte [program_mode],0
@@ -599,6 +615,11 @@ paint_terminal:
         cmp     byte [finished], 0
         jne     .finished
         call    shell_paint_cursor
+        cmp     byte [line_edit],0
+        je      .child_help
+        canvas_text 12, 298, COLOR_MUTED, prompt_help
+        jmp     .present
+.child_help:
         cmp     byte [edit_keys],0
         je      .normal_help
         canvas_text 12, 298, COLOR_MUTED, edit_help
@@ -625,6 +646,7 @@ finished_caption db 'Terminal [Finished]'
 program_failed db 'Could not launch console program.', 0
 exit_prefix   db 10, '[Shell exited] Status ', 0
 program_exit  db 10, '[Program exited] Status ', 0
+prompt_help   db 'Arrows / Home / End Edit   PGUP / PGDN Scroll   CTRL+V Paste   ESC Clear',0
 edit_help     db 'HOME / END / Arrows Edit   CTRL+V Paste   ESC Clear   CTRL+D Exit',0
 help_keys     db 'PGUP / PGDN Scroll   CTRL+V Paste   F2 Serial   ESC Close', 0
 restart_keys  db 'ENTER Restart Shell   PGUP / PGDN Scroll   F2 Serial   ESC Close', 0

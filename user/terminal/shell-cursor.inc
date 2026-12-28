@@ -99,11 +99,21 @@ shell_cursor_command:
         je      .attributes
         cmp     ecx,2
         je      .height
+        cmp     ecx,4
+        je      .edit
         cmp     ecx,3
         jne     .done
         cmp     eax,2
         ja      .done
         mov     [exit_mode],al
+        ret
+.edit:
+        ; CSI 4;1 z enables Home, End, arrows and Delete for one prompt.
+        ; This is independent of --exec= and the foreground key-event ABI.
+        ; Value 2 also clears the current input on Esc.
+        cmp     eax,2
+        ja      .done
+        mov     [line_edit],al
         ret
 .height:
         cmp     eax,16
