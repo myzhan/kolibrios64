@@ -1716,6 +1716,8 @@ python3 tests/stage2-desktop/check-xhci.py build/test-xhci/pointers \
     --bin-dir build/fasm2 --pointers-only
 ```
 
+[应用多媒体键测试](../tests/stage2-desktop/media_hid.py)为测试内核提供 Consumer Control 报告描述符，用 QEMU USB 平板的 X 坐标传递六个按键位。每次操作都通过 xHCI 接收报告，检查按下和释放事件，再验证 MidAMP、AC97SND、ListPlay、FPlay、WebView 和 fNav 的响应。普通鼠标仍可独立使用。此测试未覆盖实体键盘的描述符枚举。GitHub Actions 的桌面分组为额外的测试内核构建预留时间，单组上限 75 分钟，其余分组仍为 60 分钟。
+
 多媒体键测试将 QEMU 平板的前三个按键位描述为 Consumer Control 的音量增加、减少和静音。用 QMP 依次发送具名按键事件，检查音量弹窗从 5 格升到 6 格、回到 5 格并静音。保持静音键按下时拔掉设备，核对完整的六个 Set 1 按下与释放事件。宿主模型另外覆盖原版 18 个用法、数组选择值、分离的报告编号、指针和媒体共享报告，以及截断包。Fplay 的应用测试通过 QEMU 的媒体键检查播放、暂停和停止后回到首帧。 `check-ac97snd.py` 检查独立播放列表对主窗口的控制和 ListPlay 切歌，`check-midamp.py` 检查停止后重播、暂停与停止，`check-webview.py` 用浏览器前进和后退键核对页面标题。
 
 ```sh

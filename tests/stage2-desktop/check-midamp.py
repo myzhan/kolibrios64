@@ -8,6 +8,7 @@ import struct
 import tempfile
 import time
 
+import media_hid
 from fixture_manifest import fixture_manifest
 
 desktop = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
@@ -63,6 +64,7 @@ def prepare(disk):
 
 
 def check(art, disk):
+    media_hid.ready(art)
     ui = desktop['Desktop'](art)
     glyphs = desktop['runtime']['glyph_line']
     keyboard = runpy.run_path(str(Path(__file__).with_name('check-classic-hotkeys.py')))['keyboard']
@@ -131,11 +133,11 @@ def check(art, disk):
     time.sleep(.35)
     ui.key('v')
     text('stop', 'Stopped')
-    ui.key('audioplay')
+    media_hid.key(ui, 'audioplay')
     text('media starts playback', 'Playing')
-    ui.key('audioplay')
+    media_hid.key(ui, 'audioplay')
     text('media pauses playback', 'Paused')
-    ui.key('audiostop')
+    media_hid.key(ui, 'audiostop')
     text('media stops playback', 'Stopped')
     ui.key('f4')
     for ch in '/original/wrong.mid':

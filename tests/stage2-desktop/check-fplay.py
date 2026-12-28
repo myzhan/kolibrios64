@@ -12,6 +12,7 @@ import wave
 
 from PIL import Image
 
+import media_hid
 from fixture_manifest import fixture_manifest
 
 HERE = Path(__file__).resolve().parent
@@ -161,7 +162,8 @@ def check(work, bin_dir):
     disk.write_bytes(BUILDER['build_image'](manifest=manifest)[0])
 
     output = work / 'playback.wav'
-    with volume['machine'](work / 'guest', bin_dir, disk, output) as ui:
+    with media_hid.kernel(bin_dir) as fixture, volume['machine'](
+            work / 'guest', fixture, disk, output, media=True) as ui:
         def matches(frame, value, x, y, fg, bg):
             expected = runtime['glyph_line'](value, bytes.fromhex(fg), bytes.fromhex(bg))
             width = len(value)*24
@@ -242,12 +244,12 @@ def check(work, bin_dir):
 
         ui.key('right')
         ui.wait('seek into a later frame', lambda frame: pixel(frame, [(512, 268)]) == ((0, 0, 255),))
-        ui.key('audiostop')
+        media_hid.key(ui, 'audiostop')
         ui.wait('media stop rewinds', lambda frame: pixel(frame, [(512, 268)]) == ((255, 0, 0),))
         play_button('media stop pauses', 'playbtn.raw')
-        ui.key('audioplay')
+        media_hid.key(ui, 'audioplay')
         play_button('media play starts playback', 'pausebtn.raw')
-        ui.key('audioplay')
+        media_hid.key(ui, 'audioplay')
         play_button('media play pauses playback', 'playbtn.raw')
         ui.key('right')
         ui.key('left')

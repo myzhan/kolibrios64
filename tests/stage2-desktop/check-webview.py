@@ -14,6 +14,7 @@ import threading
 import time
 import zipfile
 from PIL import Image
+import media_hid
 from fixture_manifest import fixture_manifest
 
 h = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
@@ -450,6 +451,8 @@ def unicode_line(frame, x, y, value, fg=bytes(3), bg=b"\xff"*3):
 
 
 def check(art, wheel_only=False, converter_port=None):
+    if not wheel_only:
+        media_hid.ready(art)
     desktop = h['Desktop'](art)
     model = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
     def type_text(value):
@@ -651,9 +654,9 @@ def check(art, wheel_only=False, converter_port=None):
                  lambda f:ui(f,X+8,TOP+27,'/SYS/WELCOME.HTM','0000ff',rows=13))
     desktop.key('ctrl-left')
     title('Welcome notes')
-    desktop.key('ac_forward')
+    media_hid.key(desktop, 'ac_forward')
     title('History')
-    desktop.key('ac_back')
+    media_hid.key(desktop, 'ac_back')
     title('Welcome notes')
     # Press and release before waiting for the next frame. Both edges
     # must survive, but only the press may traverse the tab history.

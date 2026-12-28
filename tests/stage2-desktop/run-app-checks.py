@@ -127,8 +127,16 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
         if name == 'playnote-hda':
             opts.pcm_device = 'hda'
             opts.pcm_audio = 'wav,path='+str(art/'notes.wav')+',out.frequency=48000'
+        consumer = name in ('midamp', 'webview', 'fnav')
+        if consumer:
+            import media_hid
+            fixture = services.enter_context(media_hid.kernel(Path(source_esp)/'EFI/BOOT'))
+            esp = launcher['make_esp'](str(art), str(fixture))
+            boot_drive = launcher['esp_drive'](esp) + ',snapshot=on'
         argv = launcher['qemu_argv'](opts, str(art), None, boot_drive=boot_drive)
-        if name in ('numcalc', 'midamp', 'madmouse', 'webview', 'fnav'):
+        if consumer:
+            media_hid.configure(argv, art)
+        elif name in ('numcalc', 'madmouse'):
             argv.extend(('-qmp', f'unix:{art / "qmp.sock"},server=on,wait=off'))
         if name == 'madmouse':
             argv.extend(('-device', 'usb-tablet,bus=k64usb.0,port=3'))

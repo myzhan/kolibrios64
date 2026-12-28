@@ -1207,10 +1207,13 @@ def exercise_tablet(case, messages, *, numbered=False, digitizer=None, before_cl
         print('PASS: absolute USB tablet coordinates and double-click across scanout margins')
 
 
-def check_consumer(case, bin_dir):
-    # Use QEMU's tablet transport and describe the first three report bits
-    # as independent Consumer controls. No pointer should bind this endpoint.
-    fixture = hardware['fixture_kernel'](case, bin_dir, [
+def consumer_kernel(case, bin_dir, fields):
+    """Use a report-only USB transport with a Consumer Control descriptor.
+
+    Replace the descriptor at discovery. Interrupt packets, report decoding,
+    key transitions and the input path into the foreground app remain native.
+    """
+    return hardware['fixture_kernel'](case, bin_dir, [
         ('drivers/usb/xhci-hid.inc',
          '        lea     rsi,[xhci_descriptor]\n        call    xhci_mouse_report_layout',
          """        cmp     dword [rsi+XHCI_CAND_REPORT_ONLY],0
@@ -1221,10 +1224,10 @@ def check_consumer(case, bin_dir):
 .original:
         call    xhci_mouse_report_layout"""),
         ('drivers/usb/xhci-hid.inc', "include 'hid-consumer.inc'",
-         """test_media_bound db 'K64-TEST-MEDIA-BOUND',13,10,0
+         f"""test_media_bound db 'K64-TEST-MEDIA-BOUND',13,10,0
 test_media_descriptor:
-        db 5,12,9,1,0xa1,1,0x15,0,0x25,1,0x75,1,0x95,3
-        db 9,0xe9,9,0xea,9,0xe2,0x81,2,0xc0
+        db 5,12,9,1,0xa1,1,0x15,0,0x25,1,0x75,1
+        db {','.join(map(str, fields))},0xc0
 test_media_end:
 include 'hid-consumer.inc'"""),
         # Only a Consumer-only report in the media bank may mark the
@@ -1260,6 +1263,11 @@ include 'hid-consumer.inc'"""),
         ('drivers/usb/hid-consumer.inc', 'xhci_consumer_scans:',
          "test_media_key db 'K64-TEST-MEDIA-KEY-',0\nxhci_consumer_scans:"),
     ])
+
+
+def check_consumer(case, bin_dir):
+    # QEMU tablet buttons 1..3 are independent Volume Up, Down and Mute.
+    fixture = consumer_kernel(case, bin_dir, [0x95,3,9,0xe9,9,0xea,9,0xe2,0x81,2])
     volume = runpy.run_path(str(Path(__file__).with_name('check-volume.py')))
     monitor = hardware['monitor']
     serial = case / 'serial.log'

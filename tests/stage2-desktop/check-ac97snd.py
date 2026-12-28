@@ -11,6 +11,7 @@ import struct
 import time
 import wave
 
+import media_hid
 from fixture_manifest import fixture_manifest
 
 HERE = Path(__file__).resolve().parent
@@ -177,10 +178,16 @@ def run_command(ui, command):
 
 
 def check(art, bin_dir):
+    with media_hid.kernel(bin_dir) as fixture_bin:
+        check_player(art, bin_dir, fixture_bin)
+        check_listplay(art, fixture_bin)
+
+
+def check_player(art, bin_dir, fixture_bin):
     art.mkdir(parents=True, exist_ok=True)
     disk = fixture(art)
     capture = art / 'playback.wav'
-    with volume['machine'](art / 'vm', bin_dir, disk, capture) as ui:
+    with volume['machine'](art / 'vm', fixture_bin, disk, capture, media=True) as ui:
         ink = bytes.fromhex('e9edf2')
         back = bytes.fromhex('182532')
         status_ink = bytes.fromhex('acbccd')
@@ -215,11 +222,11 @@ def check(art, bin_dir):
         player('WALK.WAV', 'Stopped')
         ui.key('p')
         ui.wait('reopened playlist lists active WAV', list_item('WALK.WAV', 1, True))
-        ui.key('audioplay')
+        media_hid.key(ui, 'audioplay')
         player('WALK.WAV', 'Playing')
-        ui.key('audioplay')
+        media_hid.key(ui, 'audioplay')
         player('WALK.WAV', 'Paused')
-        ui.key('audiostop')
+        media_hid.key(ui, 'audiostop')
         player('WALK.WAV', 'Stopped')
         ui.key('up')
         ui.key('ret')
@@ -303,15 +310,12 @@ def check(art, bin_dir):
     assert 38 <= counts[1] <= 40 and counts[0] == counts[2] == counts[3] == 0, counts
     print('PASS: -h plays one track through PCM without a window or taskbar button')
 
-    check_listplay(art, bin_dir)
-
-
 def check_listplay(art, bin_dir):
     ink = bytes.fromhex('e9edf2')
     matches = mp3info['matches']
     list_capture = art / 'listplay.wav'
     list_disk = fixture(art / 'legacy-fixture', legacy_list=True)
-    with volume['machine'](art / 'listplay-vm', bin_dir, list_disk, list_capture) as ui:
+    with volume['machine'](art / 'listplay-vm', bin_dir, list_disk, list_capture, media=True) as ui:
         def row(frame, index, text, cursor=False, active=False):
             return matches(frame, 200, 201 + 18 * index, text,
                            bytes.fromhex('a0ffa0') if active else ink,
@@ -329,16 +333,16 @@ def check_listplay(art, bin_dir):
                 row(frame, 0, 'SINE.MP3', cursor=True, active=True))
         ui.key('v')
         ui.wait('stop leaves the list visible', lambda frame: row(frame, 0, 'SINE.MP3', cursor=True))
-        ui.key('audioplay')
+        media_hid.key(ui, 'audioplay')
         ui.wait('media starts highlighted track', lambda f: row(f, 0, 'SINE.MP3', True, True))
-        ui.key('audioplay')
+        media_hid.key(ui, 'audioplay')
         ui.wait('media pauses ListPlay', lambda f: matches(f, 192, 508, 'Paused',
                 bytes.fromhex('acbccd'), bytes.fromhex('182532')))
-        ui.key('audionext')
+        media_hid.key(ui, 'audionext')
         ui.wait('media next selects WAV', lambda f: row(f, 1, 'WALK ', True, True))
-        ui.key('audioprev')
+        media_hid.key(ui, 'audioprev')
         ui.wait('media previous selects MP3', lambda f: row(f, 0, 'SINE.MP3', True, True))
-        ui.key('audiostop')
+        media_hid.key(ui, 'audiostop')
         ui.wait('media stops ListPlay', lambda f: row(f, 0, 'SINE.MP3', True))
         ui.click(400, 226)
         ui.wait('click selects the WAV again', lambda frame: row(frame, 1, 'WALK ', cursor=True, active=True))

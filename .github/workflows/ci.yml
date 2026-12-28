@@ -33,7 +33,8 @@ jobs:
           - {suite: qemu-network, part: 2, total: 3}
           - {suite: qemu-network, part: 3, total: 3}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # A desktop shard took 59m25s before the additional USB fixture kernels.
+    timeout-minutes: ${{ matrix.suite == 'qemu-desktop' && 75 || 60 }}
     env:
       FASM2_DIR: ${{ github.workspace }}/.ci-fasm2
     steps:

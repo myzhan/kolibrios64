@@ -6,6 +6,8 @@ import socket
 import sys
 import time
 
+import media_hid
+
 kfm=runpy.run_path(str(Path(__file__).with_name('check-kfm.py')))
 long_name='Report '+('я'*120)+'.txt'
 if sys.argv[2]=='--prepare':
@@ -18,6 +20,7 @@ ui=kfm['UI']
 font=(kfm['ROOT']/'user/fnav/font.raw').read_bytes()
 d=ui['Desktop'](Path(sys.argv[1]))
 disk=Path(sys.argv[2])
+media_hid.ready(d.art)
 ui['open_additional_panel'](d)
 ui['launch_additional_app'](d,'fNav')
 d.move(940,680)
@@ -69,7 +72,7 @@ text(25,54,'FOLDER','ffffff','3269a1')
 d.key('ret')
 address('/aaa/FOLDER')
 d.key('ctrl-f3')
-d.key('ac_back')
+media_hid.key(d, 'ac_back')
 address('/aaa')
 text(25,92,'FOLDER','ffffff','3269a1')
 qmp=runpy.run_path(str(Path(__file__).with_name('check-hot-angles.py')))['qmp']
