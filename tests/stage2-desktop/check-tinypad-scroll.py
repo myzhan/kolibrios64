@@ -46,11 +46,17 @@ def check(art, bin_dir):
     manifest['/EXTRA.TXT'] = extra
     disk = art / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+    # QEMU's USB mouse has one wheel. Use the same report-ID fixture
+    # as the pointer driver test for Wheel and Consumer AC Pan.
+    pointer = runpy.run_path(str(HERE / 'check-usb-pointer-reports.py'))
+    bin_dir = pointer['usb_report_fixture'](art / 'fixture', bin_dir)
     guest = art / 'guest'
     serial = guest / 'serial.log'
     drive = f'if=none,id=desktop,format=raw,file={disk}'
     with HW['machine'](guest, bin_dir, serial=f'file:{serial}', qmp=True, cpus=2, memory=256,
-                       devices=('virtio-blk-pci,drive=desktop',), drives=(drive,)):
+                       machine='pc,i8042=off', devices=('virtio-blk-pci,drive=desktop',
+                           'qemu-xhci,id=xhci,p2=4,p3=4', 'usb-kbd,bus=xhci.0,port=1',
+                           'usb-mouse,bus=xhci.0,port=2'), drives=(drive,)):
         HW['wait_frame'](guest, 'boot', lambda _: serial.is_file() and
                          'K64-FOUNDATION-OK' in serial.read_text())
         ui = DESKTOP(guest)
@@ -107,9 +113,20 @@ def check(art, bin_dir):
                 QMP(stream, 'qmp_capabilities')
 
                 def scroll(button):
-                    QMP(stream, 'input-send-event', events=[
-                        {'type': 'btn', 'data': {'button': button, 'down': down}}
-                        for down in (True, False)])
+                    # Holding both side buttons selects the vertical axis
+                    # in the fixture. The other reports carry AC Pan.
+                    vertical = button != 'wheel-right'
+                    wheel = button if vertical else 'wheel-down'
+                    def buttons(names, down):
+                        QMP(stream, 'input-send-event', events=[
+                            {'type': 'btn', 'data': {'button': name, 'down': down}}
+                            for name in names])
+                    if vertical:
+                        buttons(('side', 'extra'), True)
+                    buttons((wheel,), True)
+                    buttons((wheel,), False)
+                    if vertical:
+                        buttons(('side', 'extra'), False)
 
                 scroll('wheel-right')
                 body('right-three-columns', lines[0][3:15])

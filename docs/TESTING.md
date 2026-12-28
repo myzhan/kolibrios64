@@ -1277,7 +1277,7 @@ python3 tests/stage2-desktop/check-large-window.py --bin-dir build/fasm2
 
 ## Tinypad 长行滚动
 
-`python3 tests/stage2-desktop/check-tinypad-scroll.py --bin-dir build/fasm2` 在双核 QEMU 中打开长行文本，检查双轴滚轮、标签页视口恢复、光标定位和滚动条。用例在横滚后点击文本并插入字符，再核对 FAT32 中保存的字节。
+`python3 tests/stage2-desktop/check-tinypad-scroll.py --bin-dir build/fasm2` 在双核 QEMU 中打开长行文本，检查双轴滚轮、标签页视口恢复、光标定位和滚动条。用例在横滚后点击文本并插入字符，再核对 FAT32 中保存的字节。QEMU 的普通 USB 鼠标只提供一根滚轮轴。该用例复用 USB 指针测试的独立内核，将滚轮数据分别放入 Wheel 和 AC Pan 字段，经 HID 解码、窗口事件和编辑器处理后逐像素核对。
 
 同一用例还检查右 Ctrl 加滚轮和键盘快捷键缩放，逐像素核对两倍字形与行距，并点击放大后的文字检查光标落点。
 
