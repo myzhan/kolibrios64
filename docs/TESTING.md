@@ -463,6 +463,7 @@ done
 python3 tests/stage2-desktop/check-console.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-console-text.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-stdin.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-run-options.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-terminal-stdin.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-shell-tcc.py --bin-dir build/fasm2
 python3 tests/stage2-desktop/check-cmd.py --bin-dir build/fasm2

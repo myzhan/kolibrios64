@@ -764,7 +764,17 @@ typedef struct {
 } Arguments;
 
 static void expand_argument(Arguments *args,char *value,int depth) {
-    if(value[0]!='@' || !value[1] || depth<0 || args->program_args) {
+    /* A script interpreter can receive "-run -Iinc -Llib -lfoo" as
+     * one argument. Parse its option tail once, before looking for the
+     * source. Do not split a program argument or a compiler operand. */
+    if(depth>=0 && !args->program_args && !args->operand && !args->run &&
+       !strncmp(value,"-run",4) && (value[4]==' ' || value[4]=='\t' || value[4]=='-')) {
+        char *cursor=value+4,*opt;
+        expand_argument(args,"-run",depth);
+        while((opt=argument(&cursor))) expand_argument(args,opt,depth);
+        return;
+    }
+    if(value[0]!='@' || !value[1] || depth<0 || args->program_args || args->operand) {
         if(args->argc==ARG_COUNT) tcc_error("too many arguments");
         /* The first input after -run is argv[0]. From there on even @file
          * and -options are literal program arguments, including in a list.
@@ -778,7 +788,8 @@ static void expand_argument(Arguments *args,char *value,int depth) {
                                !strcmp(value,"--entry") || !strcmp(value,"--undefined") ||
                                !strcmp(value,"--defsym") || !strcmp(value,"--Ttext") ||
                                !strcmp(value,"--section-alignment") || !strcmp(value,"--stack") ||
-                               !strcmp(value,"-isystem") || !strcmp(value,"-MF");
+                               !strcmp(value,"-isystem") || !strcmp(value,"-iwithprefix") ||
+                               !strcmp(value,"-MF");
         }
         dynarray_add((void ***)&args->argv,&args->argc,value);
         return;
@@ -1356,7 +1367,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
     int forced=0,stdin_seen=0;
     int compile_only=0,preprocess=0,shared=0,merge=0,run=0,debug=0;
     DefTable defs={0};
-    unsigned count=0;
+    unsigned count=0,run_position=0;
     while((p=*argv++)) {
         if(!cmm && !strncmp(p,"-Wl,",4)) {
             linker_list(s,&link,p+4);
@@ -1368,12 +1379,16 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
             if (!*dest) tcc_error("missing /OPATH destination");
         } else if (*p!='-' || (!cmm && !p[1])) {
             if(*p=='-' && stdin_seen++) tcc_error("standard input specified twice");
-            DriverInput *in=files+count++;
-            in->name=p;
-            in->position=argv-args->argv-1;
-            in->language=forced;
-            in->whole=link.whole;
-            in->group=link.group;
+            /* A -run script cannot name its libraries after the source:
+             * those words belong to main(). Put it ahead of the -l
+             * requests in its option tail so archive selection can see
+             * its undefined symbols. Preserve the earlier link order. */
+            unsigned pos=run?run_position:count;
+            if(pos<count) memmove(files+pos+1,files+pos,(count-pos)*sizeof(*files));
+            count++;
+            DriverInput *in=files+pos;
+            *in=(DriverInput){.name=p,.position=argv-args->argv-1,.language=forced,
+                              .whole=link.whole,.group=link.group};
             if(run) { run_argv=argv-1; break; }
         } else if(!cmm && ((!strncmp(p,"--",2) && strcmp(p,"--help")) ||
                   !strcmp(p,"-static") || !strcmp(p,"-u") || !strcmp(p,"-e") ||
@@ -1402,8 +1417,11 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
         } else if(p[1]=='o') {
             dest=p[2]?p+2:*argv++;
             if(!dest || !*dest) tcc_error("missing argument for '%s'",p);
-        } else if(!cmm&&!strcmp(p,"-run")) run=1;
-        else if(!cmm&&!strcmp(p,"-bench")) s->do_bench=1;
+        } else if(!cmm&&!strcmp(p,"-run")) {
+            if(run) tcc_error("duplicate -run");
+            run=1;
+            run_position=count;
+        } else if(!cmm&&!strcmp(p,"-bench")) s->do_bench=1;
         else if(!cmm&&!strcmp(p,"-g")) debug=1;
         else if(!cmm&&!strcmp(p,"-c")) compile_only=1;
         else if(!cmm&&!strcmp(p,"-shared")) shared=1;
@@ -1460,7 +1478,8 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
         }
         printf("TinyCC " TCC_VERSION " for KolibriOS64 x86-64\r\n"
                "tcc [-I dir] [-D name=value] [-U name] [-o output] file.c|file.o|file.a ...\r\n"
-               "tcc [options] -run infile [arguments...]\r\n"
+               "tcc [options] -run [options] infile [arguments...]\r\n"
+               "tcc \"-run -Iinc -Llib -lfoo\" script.c [arguments...]\r\n"
                "tcc - reads source from stdin (Ctrl+D ends input)\r\n"
                "tcc [-iwithprefix dir] [-Olevel] (sets __OPTIMIZE__ only)\r\n"
                "tcc [-g] [-bench] [-W[no-]warning] file.c\r\n"

@@ -86,6 +86,11 @@ translation units before `-run`. The encoded argument block must fit in
 4096 bytes with at most 129 entries including the source name. File output
 options conflict with this mode.
 
+Interpreter options may follow `-run` or share one quoted argument with it.
+For example, `tcc "-run -I/inc -L/lib -lfoo" /main.c hello` compiles the
+script before selecting members of libfoo.a. It passes `hello` to main.
+Libraries specified before `-run` retain their original link order.
+
 The compiler exclusively creates a temporary KTxxxxxx.TMP in the working
 directory. This requires a writable directory. It waits for the foreground
 child, removes the file and returns the child's 32-bit exit status. Use
