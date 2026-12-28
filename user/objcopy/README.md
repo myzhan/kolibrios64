@@ -260,7 +260,7 @@ resolve duplicate definitions across objects.
 
 ## Static libraries
 
-Both commands accept ordinary System V, BSD and Darwin archives. For example, if
+Both commands accept ordinary System V, Windows, BSD and Darwin archives. For example, if
 `/in.a` provides `answer` and refers to it from other members, the first
 command changes the definition and all those references. The second
 command keeps enough information for the linker.
@@ -275,8 +275,27 @@ The tools apply the options independently to each ELF64 or AMD64 COFF
 object. Member order, duplicate names, GNU and BSD long names and plain data
 members are preserved. Existing symbol directories are rebuilt using
 the final definitions and member offsets. An unindexed library stays
-unindexed. Use `ar s` to add a directory. Stripping all symbols removes
-the directory and prevents subsequent linking.
+unindexed. Use `ar s` to add a directory. Stripping all symbols normally
+removes the directory and prevents subsequent linking.
+
+Windows libraries may mix ordinary AMD64 COFF objects, BigObj v2 and
+short imports. Both tools validate the big-endian symbol directory and
+the optional sorted little-endian directory against member boundaries
+and each other. They preserve NUL-terminated long names and repeated
+DLL member names. Rewritten directories use the new offsets, including
+the offsets of members without public symbols.
+
+```text
+objcopy --redefine-sym helper=public_helper /mixed.lib /new.lib
+strip -S -o /release.lib /new.lib
+```
+
+Short import records retain their exact DLL, name, hint or ordinal,
+type and optional export alias. CODE and CONST records supply the public
+name and its `__imp_` symbol. DATA records supply only the latter. Even
+`strip -s` retains these records and their index entries. Use `strip -S`
+to keep ordinary linkable objects. Objcopy rejects renaming, prefixing
+or explicitly stripping an import name. Use Objconv to rename imports.
 
 The output keeps the input's directory type. System V supports `/` and
 `/SYM64/` with big-endian member offsets. BSD and Darwin support inline
@@ -404,6 +423,7 @@ python3 -B tests/stage2-desktop/check-objcopy-symbols.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-add-symbol.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-patterns.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-archive.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-imports.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-clang.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2

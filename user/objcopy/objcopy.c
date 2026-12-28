@@ -1820,23 +1820,25 @@ static const char *rewrite_object(const char *src) {
     return 0;
 }
 
-// GNU/System V and BSD archives. Headers and long-name references stay in
+// GNU/System V, Windows and BSD archives. Headers and long-name references stay in
 // physical order, including duplicate names. Never extract to the filesystem.
 enum { AR_HEADER=60, AR_MEMBERS=4096 };
 typedef struct {
     unsigned input,size,output,extra,name_len;
     unsigned symbols,count,strings;
-    byte coff_stride,indexed;
+    byte coff_stride,indexed,import;
 } ArMember;
 typedef struct {
-    const byte *directory,*longs;
-    unsigned directory_size,long_bytes,count;
+    const byte *directory,*second,*longs;
+    unsigned directory_size,second_size,long_bytes,count;
     unsigned word,map_extra,gnu_word;
-    int sorted,bsd,darwin,little;
+    int sorted,bsd,darwin,little,windows_names,imports;
     ArMember members[AR_MEMBERS];
 } Archive;
 static Archive archive;
 static byte *ar_stage;
+typedef struct { unsigned name,member; } ArExport;
+static void ar_sort(ArExport *v,unsigned n,const byte *names);
 
 static unsigned ar_even(unsigned n) { return n+(n&1); }
 static U32 ar_word(const byte *p) {
@@ -1927,6 +1929,34 @@ static int bsd_check_map(Archive *a,int little) {
     }
     return 1;
 }
+// The COFF second linker member uses little-endian offsets for every
+// physical member, then 1-based 16-bit owners sorted by symbol name.
+// Require agreement with the big-endian first member before rewriting.
+static int ar_check_second(Archive *a,unsigned count) {
+    const byte *data=a->second;
+    unsigned size=a->second_size,num=a->count;
+    if(size<8+4*num || u32(data)!=num || u32(data+4+4*num)!=count ||
+       count>(size-8-4*num)/2 || count>LIMIT/sizeof(ArExport)) return 0;
+    for(unsigned i=0;i<num;i++) if(u32(data+4+4*i)!=a->members[i].input) return 0;
+    ArExport *items=(ArExport *)new_symbols;
+    unsigned pos=4+4*count;
+    for(unsigned i=0;i<count;i++) {
+        items[i]=(ArExport){pos,ar_word(a->directory+4+4*i)};
+        pos+=length((const char *)a->directory+pos)+1;
+    }
+    ar_sort(items,count,a->directory);
+    unsigned off=8+4*num+2*count;
+    for(unsigned i=0;i<count;i++) {
+        unsigned owner=u16(data+8+4*num+2*i);
+        const char *name=(const char *)a->directory+items[i].name;
+        unsigned len=length(name)+1;
+        if(!owner || owner>num || a->members[owner-1].input!=items[i].member ||
+           len>size-off || !same(name,(const char *)data+off)) return 0;
+        off+=len;
+    }
+    return off==size || (off+1==size && !data[off]);
+}
+
 static int ar_check_map(Archive *a) {
     const byte *data=a->directory;
     if(!data) return 1;
@@ -1950,7 +1980,8 @@ static int ar_check_map(Archive *a) {
         p++;
     }
     // GNU ar may count a final NUL alignment byte in the member size.
-    return p==n || (p+1==n && !data[p]);
+    if(p!=n && (p+1!=n || data[p])) return 0;
+    return !a->second || ar_check_second(a,count);
 }
 
 static int ar_label(const byte *s,unsigned n,const char *text) {
@@ -1976,8 +2007,9 @@ static int ar_member(Archive *a,const byte *h,unsigned pos,unsigned len,unsigned
     }
     if(h[0]=='/') {
         unsigned at;
+        byte end=a->windows_names?0:'\n';
         if(!ar_number(h+1,len-1,10,&at) || at>=a->long_bytes ||
-           (at && a->longs[at-1]!='\n') || a->longs[at]=='\n') return 0;
+           (at && a->longs[at-1]!=end) || a->longs[at]<32) return 0;
     } else {
         if(!ar_name(name,len)) return 0;
         int sorted=ar_label(name,len,"__.SYMDEF SORTED");
@@ -2001,11 +2033,11 @@ static int ar_member(Archive *a,const byte *h,unsigned pos,unsigned len,unsigned
 }
 
 static int ar_parse(Archive *a,const byte *file,unsigned size) {
-    a->directory=a->longs=0;
+    a->directory=a->second=a->longs=0;
     a->count=a->long_bytes=0;
     a->word=a->map_extra=a->sorted=0;
     a->gnu_word=4;
-    a->bsd=a->little=0;
+    a->bsd=a->little=a->windows_names=a->imports=0;
     a->darwin=1;
     for(unsigned pos=8;pos<size;) {
         const byte *h=file+pos;
@@ -2020,20 +2052,31 @@ static int ar_parse(Archive *a,const byte *file,unsigned size) {
         while(len && h[len-1]==' ') len--;
         if(!len) return 0;
         if((len==1 && h[0]=='/') || ar_label(h,len,"/SYM64/")) {
-            if(pos!=8) return 0;
-            if(len>1) a->gnu_word=8;
-            a->directory=data;
-            a->directory_size=n;
+            if(pos==8) {
+                if(len>1) a->gnu_word=8;
+                a->directory=data;
+                a->directory_size=n;
+            } else {
+                if(!a->directory || a->word || a->gnu_word!=4 || a->second ||
+                   len!=1 || pos!=8+AR_HEADER+ar_even(a->directory_size)) return 0;
+                a->second=data;
+                a->second_size=n;
+            }
         } else if(len==2 && h[0]=='/' && h[1]=='/') {
             if(a->longs || a->count || a->word) return 0;
             a->longs=data;
             a->long_bytes=n;
+            // Windows uses NUL-terminated entries and GNU uses "/\n".
+            for(unsigned i=0;i<n && data[i]!='\n';i++)
+                if(!data[i]) { a->windows_names=1; break; }
+            byte end=a->windows_names?0:'\n';
             for(unsigned i=0;i<n;) {
-                if(i+1==n && data[i]=='\n') break;
+                // llvm-lib counts the final LF after a Windows NUL.
+                if(i+1==n && (data[i]==end || data[i]=='\n')) break;
                 unsigned start=i;
-                while(i<n && data[i]!='\n') i++;
-                if(i==n || i==start || data[i-1]!='/' ||
-                   !ar_name(data+start,i-start-1)) return 0;
+                while(i<n && data[i]!=end) i++;
+                if(i==n || i==start || (!a->windows_names && data[i-1]!='/') ||
+                   !ar_name(data+start,i-start-(a->windows_names?0:1))) return 0;
                 i++;
             }
         } else if(!ar_member(a,h,pos,len,n)) return 0;
@@ -2044,7 +2087,6 @@ static int ar_parse(Archive *a,const byte *file,unsigned size) {
 
 // Keep equal names in physical member order. The offset into the string
 // table breaks ties even when several definitions share a member.
-typedef struct { unsigned name,member; } ArExport;
 static int ar_less(ArExport x,ArExport y,const byte *names) {
     const byte *p=names+x.name,*q=names+y.name;
     while(*p && *p==*q) { p++; q++; }
@@ -2070,16 +2112,75 @@ static void ar_sort(ArExport *v,unsigned n,const byte *names) {
     }
 }
 
+// Short COFF imports and BigObj have the same anonymous signature.
+// Version zero stores an ordinal or hint and exactly two terminated
+// strings, plus an explicit DLL export name for EXPORTAS.
+static const char *ar_import(Archive *a,ArMember *m) {
+    const byte *p=source_bytes;
+    if(input_size<20 || u16(p+4) || u16(p+6)!=0x8664 ||
+       u32(p+12)>input_size-20) return "invalid AMD64 short import header";
+    unsigned end=20+u32(p+12);
+    if(end!=input_size) {
+        if(!a->darwin || input_size-end>7 || (input_size&7)) return "bad import size";
+        for(unsigned i=end;i<input_size;i++) if(p[i]!='\n') return "bad import padding";
+    }
+    unsigned flags=u16(p+18),kind=flags&3,mode=flags>>2;
+    if(kind>2 || mode>4 || (!mode && !u16(p+16))) return "bad import type or ordinal";
+    unsigned off=20;
+    for(unsigned i=0;i<(mode==4?3:2);i++) {
+        unsigned first=off;
+        while(off<end && p[off]) off++;
+        if(off==end || off==first) return "invalid short import name";
+        off++;
+    }
+    if(off!=end) return "unexpected short import data";
+    if(input_format==ELF || output_format==ELF || elf_rules || debug_only || dwo || editing)
+        return "ELF operation on a COFF import";
+    // Neither the public thunk nor its IAT slot can be independently
+    // removed or renamed without changing the meaning of the record.
+    const char *name=(const char *)p+20;
+    char *iat=(char *)result_bytes;
+    memcpy(iat,"__imp_",6);
+    memcpy(iat+6,name,length(name)+1);
+    if(prefix_len || find_rule(DROP,name) || find_rule(DROP,iat))
+        return "cannot strip a COFF import name";
+    for(int i=0;i<rule_count;i++) {
+        const Rule *r=rules+i;
+        if(r->action==REDEFINE && !same(r->name,r->to) &&
+           (same(name,r->name) || same(iat,r->name) || same(name,r->to) || same(iat,r->to)))
+            return "cannot rename or shadow a COFF import";
+    }
+    m->import=kind+1;
+    a->imports=1;
+    return 0;
+}
+
+static int ar_export(ArExport *list,byte *strings,unsigned *n,unsigned *bytes,
+                     unsigned owner,const char *name,int iat) {
+    unsigned len=length(name)+1,extra=iat?6:0;
+    if(len+extra>LIMIT-*bytes || *n==LIMIT/sizeof(*list)) return 0;
+    list[(*n)++]=(ArExport){*bytes,owner};
+    if(iat) memcpy(strings+*bytes,"__imp_",6);
+    memcpy(strings+*bytes+extra,name,len);
+    *bytes+=len+extra;
+    return 1;
+}
+
 // The rewritten data is in ar_stage. The original input snapshot is no
 // longer needed, so use it as scratch for the directory strings. Rebase
 // header offsets only after the final directory length is known.
 static int ar_finish(Archive *a,unsigned body,byte *scratch) {
     unsigned start=8;
     memcpy(result_bytes,"!<arch>\n",8);
-    if(a->directory && (!all || add_count) && dwo!=EXTRACT_DWO) {
+    if(a->directory && (!all || add_count || a->imports || a->second) && dwo!=EXTRACT_DWO) {
         unsigned w=a->word,g=a->gnu_word;
         byte *h=result_bytes+8;
         if(w) memcpy(h,scratch+8,AR_HEADER+a->map_extra);
+        byte second_header[AR_HEADER];
+        if(a->second) {
+            memcpy(h,a->directory-AR_HEADER,AR_HEADER);
+            memcpy(second_header,a->second-AR_HEADER,AR_HEADER);
+        }
         // LLVM treats a classic inline __.SYMDEF header as an ordinary
         // file. Emit the #1/20 form also accepted by GNU BFD's BSD reader.
         if(w && ((AR_HEADER+a->map_extra)&7)) {
@@ -2099,6 +2200,13 @@ static int ar_finish(Archive *a,unsigned body,byte *scratch) {
         for(unsigned i=0;i<a->count;i++) {
             ArMember *m=a->members+i;
             const byte *data=ar_stage+m->output+AR_HEADER+m->extra;
+            if(m->import) {
+                const char *name=(const char *)data+20;
+                // DATA has no thunk. CODE and CONST publish both names.
+                if(!ar_export(exports,scratch,&n,&bytes,i,name,1) ||
+                   (m->import!=2 && !ar_export(exports,scratch,&n,&bytes,i,name,0))) return 0;
+                continue;
+            }
             const byte *table=data+m->symbols,*strings=data+m->strings;
             for(unsigned j=0;j<m->count;) {
                 const char *name;
@@ -2121,19 +2229,17 @@ static int ar_finish(Archive *a,unsigned body,byte *scratch) {
                     name=(const char *)strings+s->name;
                 }
                 if(!*name) continue;
-                unsigned len=length(name)+1;
-                if(bytes+len>LIMIT || n==LIMIT/sizeof(*exports)) return 0;
-                exports[n++]=(ArExport){bytes,m->output};
-                memcpy(scratch+bytes,name,len);
-                bytes+=len;
+                if(!ar_export(exports,scratch,&n,&bytes,i,name,0)) return 0;
             }
         }
         unsigned table=w?2*w*(n+1):g*(n+1);
         unsigned size=a->map_extra+table+bytes;
         if(w) size+=(0u-AR_HEADER-size)&7;
         start+=AR_HEADER+ar_even(size);
+        unsigned second_size=8+4*a->count+2*n+bytes;
+        if(a->second) start+=AR_HEADER+ar_even(second_size);
         if(start>LIMIT || body>LIMIT-start) return 0;
-        ar_header(h,w?h:0,size);
+        ar_header(h,(w || a->second)?h:0,size);
         if(a->sorted) ar_sort(exports,n,scratch);
         if(w) {
             ar_store(map,w,a->little,2*w*n);
@@ -2144,7 +2250,7 @@ static int ar_finish(Archive *a,unsigned body,byte *scratch) {
         }
         unsigned next_name=0;
         for(unsigned i=0;i<n;i++) {
-            unsigned pos=exports[i].member+start;
+            unsigned pos=a->members[exports[i].member].output+start;
             if(w) {
                 byte *p=map+w+2*w*i;
                 ar_store(p,w,a->little,next_name);
@@ -2158,6 +2264,24 @@ static int ar_finish(Archive *a,unsigned body,byte *scratch) {
             next_name+=len;
         }
         memset(map+table+bytes,0,size-a->map_extra-table-bytes);
+        if(a->second) {
+            byte *linker=h+AR_HEADER+ar_even(size);
+            ar_header(linker,second_header,second_size);
+            byte *p=linker+AR_HEADER;
+            put32(p,a->count);
+            for(unsigned i=0;i<a->count;i++) put32(p+4+4*i,start+a->members[i].output);
+            put32(p+4+4*a->count,n);
+            p+=8+4*a->count;
+            ar_sort(exports,n,scratch);
+            byte *text=p+2*n;
+            for(unsigned i=0;i<n;i++) {
+                put16(p+2*i,exports[i].member+1);
+                const byte *name=scratch+exports[i].name;
+                unsigned len=length((const char *)name)+1;
+                memcpy(text,name,len);
+                text+=len;
+            }
+        }
     }
     if(body>LIMIT-start) return 0;
     memcpy(result_bytes+start,ar_stage,body);
@@ -2187,7 +2311,10 @@ static const char *rewrite_archive(byte *file,unsigned size) {
         int coff=(input_size>=2 && u16(source_bytes)==0x8664) || big_object();
         const byte *content=source_bytes;
         unsigned n=m->size;
-        if(elf || coff) {
+        if(!coff && input_size>=4 && u32(source_bytes)==0xffff0000u) {
+            const char *error=ar_import(a,m);
+            if(error) return error;
+        } else if(elf || coff) {
             if((elf && input_format==COFF) || (coff && input_format==ELF))
                 return "unexpected archive member format";
             const char *error=rewrite_object(0);

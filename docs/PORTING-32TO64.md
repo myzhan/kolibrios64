@@ -10919,3 +10919,19 @@ BSD 目录没有端序标志。若两种解释都有效，包括没有符号的�
 | --- | --- |
 | `build/fasm2/KolibriOS64.img` | `dc1ecf621ba64a391cb12a7149e6944c9e84227448738b667826daa9132c42d2` |
 | `build/nec8/KolibriOS64.img` | `049993355c0a473cc53c3640c488dc32efc8c1a08b2d9c87f9eb04f28730d550` |
+
+## 1346. Windows 混合归档和成品镜像核对
+
+- 针对包含 DLL 导入项的静态库，64 位版的 [Objcopy 与 Strip](../user/objcopy/README.md) 用 C 修改普通 AMD64 COFF 与 BigObj 成员，同时保留短导入记录，重建两张指向新成员位置的索引。直接修改导入名会被拒绝。用 [QEMU 和 LLVM](../tests/stage2-desktop/check-objcopy-imports.py) 验证修改后链接、30 个拒绝用例和输入保护，另通过 GNU 与 BSD 归档回归。
+- `1d15685` 恢复 KTCC 的三个 MsgBox 接口。原版 C 示例在 main 返回后仍能响应选择。另验证跨源文件替换对话框、回调和 Esc。
+- `0095e4f` 在 OHCI 等待集线器请求时继续处理已完成的键鼠报告。超时期间三个按键的六次报告和文本均通过检查，另通过嵌套集线器热拔插和磁盘写入隔离测试。
+- `41afed9` 在 Coffee Lake DP 仍报告连接但持续失锁时延长重训间隔。模拟验证了自行恢复、重新训练及 HDA 左右声道。NEC8 各型号的实际显示、音频和休眠恢复仍待真机验证。
+
+对照原版 `8d5545ae7`，运行 [程序路径检查](../tools/compare-program-paths.py) 匹配 241/243 条静态安装路径，剩余 MTLDR 和 MTLD_F32。该检查不展开通配符，也不求值构建条件。[KTCC 头文件检查](../tools/compare-ktcc-api.py) 匹配 129/130 个名称，尚缺 `_ksys_save_ramdisk_fd`。两项统计都不能衡量功能一致性。
+
+两份 111 MiB 镜像各有 2,079 个清单文件、952 条原生程序路径和 502 份独立程序内容。标准盘验证了客机内编译、动态模块重载和 libtcc 客户端，NEC8 诊断盘在四核 8 GiB QEMU 中通过 4K、USB 键鼠及 HDA 引脚报告检查。
+
+| 镜像 | SHA-256 |
+| --- | --- |
+| `build/fasm2/KolibriOS64.img` | `fc6803f1bee6380b4152d14823e10a72bad222e83df256071bb4c4d798019626` |
+| `build/nec8/KolibriOS64.img` | `10ee27a5c2db4f146ff2b12f0a5fa4355f7dd374ad9e073e8b503d52510ff013` |

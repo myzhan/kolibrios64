@@ -497,6 +497,7 @@ run_qemu_desktop() {
     run_check ktcc-file-storage python3 tests/stage2-desktop/check-ktcc-file-storage.py --bin-dir "$bin"
     run_check ktcc-ctype python3 tests/stage2-desktop/check-ktcc-ctype.py --bin-dir "$bin"
     run_check ktcc-msgbox python3 tests/stage2-desktop/check-ktcc-msgbox.py --bin-dir "$bin"
+    run_check objcopy-imports python3 tests/stage2-desktop/check-objcopy-imports.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {
