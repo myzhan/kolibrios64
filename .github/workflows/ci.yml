@@ -35,7 +35,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      FASMG: ${{ github.workspace }}/tools/ci-fasmg.sh
       FASM2_DIR: ${{ github.workspace }}/.ci-fasm2
     steps:
       - uses: actions/checkout@v5
@@ -47,6 +46,8 @@ jobs:
           ref: 0253b7f7abf443a28cbdda1d5bcbde6fe7306ee5
           path: .ci-fasm2
           persist-credentials: false
+      - name: Bootstrap Linux fasm2 with a contiguous 1792 MiB low-address heap
+        run: ./tools/ci-fasmg.sh
       - name: Install QEMU and image verification tools
         if: startsWith(matrix.suite, 'qemu-')
         run: |

@@ -1,21 +1,28 @@
 #!/usr/bin/env bash
-# Linux fasmg requires low virtual addresses. A fresh process can recover
-# from a fragmented address space. Never retry an assembly diagnostic.
-set -eu
-exec 9>"${RUNNER_TEMP:?}/k64-fasmg.lock"
-flock 9
-log=$(mktemp "$RUNNER_TEMP/k64-fasmg.XXXXXXXX")
-trap 'rm -f "$log"' EXIT
-for attempt in 1 2 3; do
-    if "$FASM2_DIR/fasmg.x64" "$@" 2>"$log"; then
-        cat "$log" >&2
-        exit 0
-    else
-        rc=$?
-    fi
-    cat "$log" >&2
-    if [[ $rc != 3 || $attempt == 3 ]] || ! grep -Fq 'not enough memory to complete the assembly' "$log"; then
-        exit "$rc"
-    fi
-    echo "Retrying fasmg after address allocation failure (attempt $attempt of 3)" >&2
-done
+# Bootstrap the pinned Linux fasm2 host once per runner. Its allocator uses
+# 32-bit offsets. MAP_32BIT can exhaust the fragmented low mmap window even
+# on a machine with many GiB free. Reserve one contiguous, demand-zero ELF
+# BSS pool below 2 GiB instead of relying on repeated random mmap attempts.
+set -euo pipefail
+root=${FASM2_DIR:?}
+work=$(mktemp -d "${RUNNER_TEMP:?}/k64-fasmg.XXXXXXXX")
+trap 'rm -rf "$work"' EXIT
+cp -R "$root/source" "$work/"
+src="$work/source/linux/x64/fasmg.asm"
+python3 - "$src" <<'PY'
+from pathlib import Path
+import sys
+src = Path(sys.argv[1])
+text = src.read_bytes()
+old = b'LOCAL_HEAP_SIZE = 1000000h'
+if text.count(old) != 1:
+    raise SystemExit("Review the local heap definition in the pinned Linux fasm2 host")
+src.write_bytes(text.replace(old, b'LOCAL_HEAP_SIZE = 70000000h'))
+PY
+export INCLUDE="$root/include"
+"$root/fasmg.x64" "-iInclude 'fasm2.inc'" "$src" "$work/fasmg"
+chmod +x "$work/fasmg"
+"$work/fasmg" "-iInclude 'fasm2.inc'" "$src" "$work/rebuilt"
+cmp "$work/fasmg" "$work/rebuilt"
+mv "$work/fasmg" "$RUNNER_TEMP/k64-fasmg"
+echo "FASMG=$RUNNER_TEMP/k64-fasmg" >> "${GITHUB_ENV:?}"
