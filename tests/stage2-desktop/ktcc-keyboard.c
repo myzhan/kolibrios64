@@ -20,6 +20,14 @@ static int expect(unsigned packed)
     return last_key == packed;
 }
 
+static int key_pair(enum KSYS_SCANCODES key, int extended)
+{
+    if (extended && !expect(KSYS_SCANCODE_EXT << 8)) return 0;
+    if (!expect(key << 8)) return 0;
+    if (extended && !expect(KSYS_SCANCODE_EXT << 8)) return 0;
+    return expect((key | 0x80) << 8);
+}
+
 static volatile int thread_mode;
 static void worker(void)
 {
@@ -50,10 +58,10 @@ int main(void)
     for (int i = 0; i < 3; ++i)
         CHECK(!_ksys_keyboard_layout(i+1, original[i]));
     memcpy(active, original, sizeof(active));
-    active[0][0x1e] = 'z';
-    active[1][0x1e] = 'Q';
-    active[2][0x1e] = '#';
-    active[0][0x30] = 'b';
+    active[0][KSYS_SCANCODE_A] = 'z';
+    active[1][KSYS_SCANCODE_A] = 'Q';
+    active[2][KSYS_SCANCODE_A] = '#';
+    active[0][KSYS_SCANCODE_B] = 'b';
     for (int i = 0; i < 3; ++i)
         CHECK(!_ksys_set_keyboard_layout(i+1, (const char *)active[i]));
     CHECK(!_ksys_set_keyboard_lang(KSYS_LANG_GER));
@@ -69,10 +77,10 @@ int main(void)
     _ksys_set_key_input_mode(KSYS_KEY_INPUT_MODE_ASCII);
     CHECK(_ksys_get_key().val == 1);
     milestone(1);
-    CHECK(expect(0x1e0000 | ('z' << 8)));
-    CHECK(expect(0x1e0000 | ('Q' << 8)));
-    CHECK(expect(0x1e0000 | ('#' << 8)));
-    CHECK(expect(0x300200)); /* Ctrl+B is ASCII 2, not a hotkey. */
+    CHECK(expect((KSYS_SCANCODE_A << 16) | ('z' << 8)));
+    CHECK(expect((KSYS_SCANCODE_A << 16) | ('Q' << 8)));
+    CHECK(expect((KSYS_SCANCODE_A << 16) | ('#' << 8)));
+    CHECK(expect((KSYS_SCANCODE_B << 16) | (2 << 8))); /* Ctrl+B is ASCII 2. */
     CHECK(!_ksys_wait_event_timeout(15));
     CHECK(_ksys_get_key().val == 1);
     CHECK(!_ksys_set_keyboard_lang(keyboard));
@@ -86,36 +94,41 @@ int main(void)
     for (int i = 0; i < 100 && thread_mode < 3; ++i) _ksys_delay(1);
     CHECK(thread_mode == 3 && _ksys_get_key_input_mode() == KSYS_KEY_INPUT_MODE_SCANC);
     milestone(2);
-    CHECK(expect(0x3000));
-    CHECK(expect(0xb000));
-    CHECK(expect(0xe000) && expect(0x4800));
-    CHECK(expect(0xe000) && expect(0xc800));
+    CHECK(key_pair(KSYS_SCANCODE_B, 0));
+    CHECK(key_pair(KSYS_SCANCODE_NUMPAD_8, 0));
+    CHECK(key_pair(KSYS_SCANCODE_EXT_UP, 1));
+    CHECK(key_pair(KSYS_SCANCODE_ENTER, 0));
+    CHECK(key_pair(KSYS_SCANCODE_EXT_NUMPAD_ENTER, 1));
+    CHECK(key_pair(KSYS_SCANCODE_LCTRL, 0));
+    CHECK(key_pair(KSYS_SCANCODE_EXT_RCTRL, 1));
+    CHECK(key_pair(KSYS_SCANCODE_F11, 0));
 
     /* A minimized subscriber receives modifier-only, make and break
      * hotkeys along with the side flags recorded when each was pressed. */
     int right = KSYS_SYS_HOTKEY_CTRL_RIGHTONLY;
-    CHECK(_ksys_set_sys_hotkey(0x40, 0x500) == 1);
-    CHECK(_ksys_del_sys_hotkey(0x40, right) == 1);
-    CHECK(!_ksys_set_sys_hotkey(0, right));
-    CHECK(!_ksys_set_sys_hotkey(0x40, right));
-    CHECK(!_ksys_set_sys_hotkey(0xc1, KSYS_SYS_HOTKEY_ALT_NONE));
+    int release = KSYS_SCANCODE_F7 | 0x80;
+    CHECK(_ksys_set_sys_hotkey(KSYS_SCANCODE_F6, 0x500) == 1);
+    CHECK(_ksys_del_sys_hotkey(KSYS_SCANCODE_F6, right) == 1);
+    CHECK(!_ksys_set_sys_hotkey(KSYS_SCANCODE_ANY, right));
+    CHECK(!_ksys_set_sys_hotkey(KSYS_SCANCODE_F6, right));
+    CHECK(!_ksys_set_sys_hotkey(release, KSYS_SYS_HOTKEY_ALT_NONE));
     _ksys_minimize_current_window();
     milestone(3);
     CHECK(expect(2 | (KSYS_CONTROL_RCTRL << 16)));
-    CHECK(expect(2 | 0x4000 | (KSYS_CONTROL_RCTRL << 16)));
-    CHECK(expect(2 | 0xc100));
-    CHECK(!_ksys_del_sys_hotkey(0, right));
-    CHECK(!_ksys_del_sys_hotkey(0x40, right));
-    CHECK(!_ksys_del_sys_hotkey(0xc1, 0));
-    CHECK(_ksys_del_sys_hotkey(0x40, right) == 1);
+    CHECK(expect(2 | (KSYS_SCANCODE_F6 << 8) | (KSYS_CONTROL_RCTRL << 16)));
+    CHECK(expect(2 | (release << 8)));
+    CHECK(!_ksys_del_sys_hotkey(KSYS_SCANCODE_ANY, right));
+    CHECK(!_ksys_del_sys_hotkey(KSYS_SCANCODE_F6, right));
+    CHECK(!_ksys_del_sys_hotkey(release, 0));
+    CHECK(_ksys_del_sys_hotkey(KSYS_SCANCODE_F6, right) == 1);
     int both = KSYS_SYS_HOTKEY_SHIFT_BOTH | KSYS_SYS_HOTKEY_ALT_BOTH;
     for (int scan = 0; scan < 256; ++scan)
         CHECK(!_ksys_set_sys_hotkey(scan, both));
-    CHECK(_ksys_set_sys_hotkey(0x40, right) == 1);
+    CHECK(_ksys_set_sys_hotkey(KSYS_SCANCODE_F6, right) == 1);
     for (int scan = 0; scan < 256; ++scan)
         CHECK(!_ksys_del_sys_hotkey(scan, both));
-    CHECK(!_ksys_set_sys_hotkey(0x40, right));
-    CHECK(!_ksys_del_sys_hotkey(0x40, right));
+    CHECK(!_ksys_set_sys_hotkey(KSYS_SCANCODE_F6, right));
+    CHECK(!_ksys_del_sys_hotkey(KSYS_SCANCODE_F6, right));
     milestone(4);
     return 0;
 }
