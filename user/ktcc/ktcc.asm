@@ -6,6 +6,8 @@ else if defined CMM_FRONTEND
 else
         define tool_file 'TCC'
 end if
+; Recursive parsers share a private demand-paged stack layout.
+TOOL_MAIN_STACK = 16 shl 20
 include '../common/coff-entry.inc'
 include '../common/volumes.inc'
 include '../common/clipboard.inc'
@@ -48,8 +50,8 @@ memset:
         ret
 include 'fasm/setjmp.inc'
 include 'core.inc'
-if ktcc_rw+ktcc_initial_end-ktcc_initial > 0x100780000
-        err 'TinyCC data overlaps compiler stack'
+if ktcc_rw+ktcc_initial_end-ktcc_initial > 0x1007ef000
+        err 'TinyCC data overlaps the argument page'
 end if
 
 ; The linker copies this position-independent startup into each program.

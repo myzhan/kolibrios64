@@ -1108,8 +1108,23 @@ include 'startup.inc'
             assert (d/'app.bin').read_bytes()==app_image
         result = subprocess.run([d/'host','hello.c -o ./HELLO.C'],cwd=d,capture_output=True)
         assert result.returncode == 1 and b'would replace' in result.stderr, result
+    # On QEMU TCG we observed a split x87 store writing past the
+    # physical page in the Pascal frontend. Give these long doubles
+    # addressable slots in the native Clang build and check the actual
+    # frame layout below. The guest compiler sources are unchanged.
+    for unit, declaration in (('strntold.c','long double value=0;'),
+                              ('tccgen.c','long double f1, f2;')):
+        path=d/unit
+        text=path.read_text()
+        assert text.count(declaration)==1
+        path.write_text(text.replace(declaration,'volatile '+declaration))
     asm = compile_c(d/'main.c',args.clang,extra_flags=('-std=gnu11','-Dfile=kt_file','-Dload=kt_load','-Dstore=kt_store','-Dinc=kt_inc','-Dch=kt_ch','-fno-strict-aliasing','-fwrapv','-Wno-pointer-sign','-Wno-incompatible-pointer-types','-Wno-unused-function','-Wno-int-conversion','-Wno-format','-ferror-limit=0'))
     out = fasm_source(asm,'ktcc','tool_bss',initialized_data=True,literal_chunk=64)
+    # RBP is 16-byte aligned in the native SysV frames. A ten-byte
+    # access starting 1..9 bytes before a 16-byte boundary could split.
+    for offset in re.findall(r'tbyte\[rbp - (\d+)\]',out):
+        if 0<int(offset)%16<10:
+            raise SystemExit(f'KTCC x87 slot can cross a page at rbp - {offset}')
     if args.check:
         if (app/'core.inc').read_text()!=out:
             raise SystemExit('core.inc differs from generated output. Check the Clang version.')

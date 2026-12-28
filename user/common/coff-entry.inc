@@ -8,8 +8,16 @@ include '../common/system.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
+if defined TOOL_MAIN_STACK
+        assert TOOL_MAIN_STACK > 0 & TOOL_MAIN_STACK <= PROCESS_IMAGE_STACK_MAX
+        assert (TOOL_MAIN_STACK and 4095) = 0
+        dd PROCESS_IMAGE_IMPORT_HEADER,start - APP_BASE
+        dq PROCESS_IMAGE_LONG_ARGUMENTS or PROCESS_IMAGE_STACK
+        dd 0,0,0,TOOL_MAIN_STACK
+else
         dd 24,start - APP_BASE
         dq PROCESS_IMAGE_LONG_ARGUMENTS
+end if
 include '../common/window.inc'
 
 virtual at 0x100600000

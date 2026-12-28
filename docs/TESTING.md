@@ -39,7 +39,11 @@ K64_NATIVE_TEST=1 OUTDIR=build/test-bin ./build_fasm2.sh
 
 分支推送、Pull Request 和手动触发都会执行构建及回归。Ubuntu runner 使用固定版本的 `myzhan/fasm2`，宿主、桌面、存储、平台和网络五组分别拆为 3、6、2、1、3 个并行作业。按各组的用例顺序轮流分配，每项只执行一次。例如 `K64_CI_PART=2 K64_CI_TOTAL=3 bash tools/check-ci.sh qemu-network` 单独运行网络组第二份。本地运行 `bash tools/check-ci.sh qemu` 仍会执行全部四组 QEMU 用例。全部回归通过后，推送 `v*` 标签会把桌面作业校验的 `KolibriOS64.img` 和 SHA-256 上传到同标签的 GitHub Release。
 
-失败作业会上传 `regression-logs-<作业>-<分片号>`。等待桌面或硬件用例画面超时时，工件会保留最后一帧压缩截图。`run-app-checks.py` 把并行应用的证据分开放在各自的用例名目录下。硬件用例还会保存最近的 QEMU 和串口日志，PCM 波形校验失败会保留 WAV。网卡用例如果在 QEMU 启动前报 `not enough memory to complete the assembly`，失败发生在宿主汇编测试内核的阶段。Linux 包装脚本串行调用 fasm2，仅在退出码 3 且明确报告内存不足时重试，最多启动三次，仍不成功则保留失败。
+失败作业会上传 `regression-logs-<作业>-<分片号>`。等待桌面或硬件用例画面超时时，工件会保留最后一帧压缩截图。`run-app-checks.py` 把并行应用的证据分开放在各自的用例名目录下。硬件用例还会保存最近的 QEMU 和串口日志，PCM 波形校验失败会保留 WAV。网卡用例如果在 QEMU 启动前报 `not enough memory to complete the assembly`，失败发生在宿主汇编测试内核的阶段。
+
+Linux 作业先用固定版本的 fasm2 自举汇编器。原宿主在初始 16 MiB 堆用尽后依赖低地址映射，装配较大的内核时可能因地址空间碎片而失败。`tools/ci-fasmg.sh` 仅在临时源码副本中把 ELF BSS 堆扩到 1,792 MiB，物理页按需分配。自举完成后用新宿主再次构建自己，逐字节比较两份可执行文件，再将同一宿主用于后续构建和回归。
+
+每项功能分别提交并推送。每次推送后派一个 agent 按完整提交 SHA 跟踪 GitHub Actions，记录运行链接及各组结果。可用 `gh run list --commit "$(git rev-parse HEAD)"` 找到对应运行，再用 `gh run view RUN_ID --log-failed` 检查失败步骤。排队中和执行中的作业仍需跟踪。
 
 本地复跑 CI 的检查入口如下。两个阶段共用已构建的镜像。
 
@@ -1574,6 +1578,8 @@ python3 tests/stage2-desktop/check-input-fallback.py build/test-usb/input \
 [NEC 小主机诊断步骤](NEC8.md)包含 4K 显示与 USB 键鼠实机检查表。
 
 `python3 -B tests/stage2-desktop/check-intel-cfl.py --bin-dir build/fasm2` 使用隔离的 fasm2 内核和四核 QEMU，在显示驱动边界模拟 Coffee Lake PCI 配置、寄存器映射和 AUX 回复。验证部分映射回滚、非线性平面、错误行距、无效分母、忙和延迟回复、通道未锁定、电源关闭与帧计数回绕及停滞。模拟 HPD 拔插、三次写入被拒后的回滚及停止重试，核对跨通道电平请求和 TPS1、TPS3、空闲、正常输出的转换。模拟音频路由在 DP 链路锁定后自动启用镜像，检查两个转换器的流标签和 F7 关闭效果。两次 3840×2160 启动分别核对 HWPROBE 和 VMODE 的显示像素。寄存器检查完成后，测试内核提供模拟的 DP 就绪状态，保留 QEMU HDA 的实际 DMA 和播放时钟。发送 F8 后检查左右声道分离、播放顺序和 750 Hz 波形，并检查 F7 关闭和设备不可用提示。测试使用 QEMU VGA 扫描输出，实际集显、DP 电气链路和主板接线仍需硬件验证。
+
+[DP 唤醒测试](../tests/stage2-desktop/intel-dp-wake-fixture.inc)让显示器保持 HPD 高电平并暂停扫描，检查重新探测的间隔、画面恢复、同端口速率变化时的音频时钟、模拟镜像、纯 DP 的首个样本和手动关闭。
 
 ```sh
 K64_GOP_4K=1 K64_USB_DIAG=1 OUTDIR=build/nec8 ./build_fasm2.sh --no-image
@@ -3379,10 +3385,17 @@ python3 -B tests/stage2-desktop/check-objcopy-patterns.py --bin-dir build/fasm2
 
 ```sh
 python3 -B tests/stage2-desktop/check-ktcc-segments.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-image-stack.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-stack.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-compiler-stacks.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-fat-stream.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ar-large.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2 --require-llvm
 ```
+
+独立主栈用例在 128 MiB 客机里预留 128 MiB，检查稀疏访问、上下边界、禁止执行、压缩启动、非法字段和反复重启。KTCC 测试用 5 MiB 局部数组和工作线程检查 `-stack`，在三个新页上验证进程内存统计变化，其中两页由内核首次写入。另检查分段、导入、直接执行、libtcc 输出与错误保护。
+
+随盘编译器测试核对 KTCC、XD Pascal、C-- 三个入口的 16 MiB 栈保留量。在客机编译 2,048 层括号的 C 表达式，检查报错退出后旧文件仍可执行，再编译运行原版 Pascal Hello 和 C-- Base64 示例。
 
 装载用例使用 5121 MiB 客机，检查普通及压缩文件、错误头、页保护、导入数据、工作线程和重复启动。顺序读用例在计时区间外校验全部字节，另查跨簇短读、文件尾、定位失败和描述符复用。比较性能时单独运行同一用例，记录三次客机 TSC 计数的中位数。归档用例比较解包前后的字节，检查符号目录并用 KTCC 链接和执行。
 
@@ -3425,6 +3438,7 @@ python3 -B tests/stage2-desktop/check-fasm-cli.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objconv-large.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objconv-bigobj.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objconv-extended.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objconv-archive.py --bin-dir build/fasm2 --require-llvm
 ```
 
 共享内存用例在 5121 MiB 和 192 MiB 客机中现场编译三个 C 程序。每轮逐像素核对 3840×2160 帧，检查只读进程写入异常、跨页文件访问、私有页丢弃、三种编码的路径和总空闲页数。低内存配置连续两次尝试分配 1 GiB 并核对回滚。`--full` 还在大内存配置下连续两次成功分配 1 GiB 并访问末字节。该参数会增加宿主内存用量。
@@ -3436,6 +3450,8 @@ FASM 用例对照宿主 fasm2 生成的 ELF64，并经 KTCC 链接运行。Objco
 Objconv 的高节号专项用 Clang 生成 AMD64 BigObj v2，转换为 ELF64 后检查节数、扩展符号索引、COMDAT、弱别名和重定位。使用 LLVM 对照并交给 KTCC 链接执行。单个输入与输出各限 64 MiB，转换保留原机器码的调用约定。
 
 [反向转换](../tests/stage2-desktop/check-objconv-extended.py)将 Clang 生成、KTCC 部分链接后的高节号 ELF64 分别转成 AMD64 BigObj v2。核对符号、节组与重定位，转回 ELF64 后链接运行。失败用例检查保留已有输出。
+
+[归档成员转换](../tests/stage2-desktop/check-objconv-archive.py)在 GNU 和 Windows 静态库中验证高节号对象、符号重命名与跨成员链接，核对 GNU 大端目录、Windows 排序目录和 BSD 长名。损坏的输入应保留原有输出。
 
 ### KTCC 文件、窗口、剪贴板及系统诊断
 

@@ -187,6 +187,13 @@ including imports. It leaves worker thread stacks unchanged. Omitting the
 option preserves the original executable layout. Older kernels that do
 not implement the stack flag reject programs that request it.
 
+The shipped KTCC, XD Pascal and C-- drivers each reserve a 16 MiB
+main stack to isolate recursive parsing from the argument and worker
+pages. The three frontends require a kernel with `PROCESS_IMAGE_STACK`.
+The native generator checks x87 frame slots because a split 80-bit
+store on QEMU TCG corrupted an unrelated heap page during Pascal
+compilation. The guest-built compiler retains its original C sources.
+
 ## Linker options
 
 Use `-Wl,` to pass comma-separated linker options. Long names can have

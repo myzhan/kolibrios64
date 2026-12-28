@@ -35,8 +35,8 @@ def check_links(desktop, manifest, importing_apps):
             start = 32 if data[:8] == b'K64LIB02' else 40
             deps, imports = (0, 0) if start == 32 else struct.unpack_from('<II', data, 32)
         elif data[16] & 2:
-            deps, imports, end, reserved = struct.unpack_from('<4I', data, 24)
-            assert not reserved and end <= 4096, path
+            deps, imports, end = struct.unpack_from('<3I', data, 24)
+            assert end <= min(4096, struct.unpack_from('<I', data, 12)[0]), path
             start, count, relocs = 40, 0, 0
         else:
             continue
@@ -106,7 +106,15 @@ def check_programs(desktop, diagnostic=False):
         # Mirror the native image checks in kernel/app/app.inc.
         assert len(data) >= 24 and data[:8] == b'K64APP01', path
         size, start, flags = struct.unpack_from('<IIQ', data, 8)
-        assert not flags & ~3 and size == (40 if flags & 2 else 24), path
+        assert not flags & ~11 and size == (40 if flags & 10 else 24), path
+        if size == 40:
+            stack = struct.unpack_from('<I', data, 36)[0]
+            if flags & 8:
+                assert 4096 <= stack <= 128 << 20 and stack % 4096 == 0, path
+            else:
+                assert not stack, path
+            if not flags & 2:
+                assert data[24:36] == bytes(12), path
         assert size <= start < len(data), path
         if flags & 2:
             importing_apps.add(path)
