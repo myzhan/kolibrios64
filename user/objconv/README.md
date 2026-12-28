@@ -13,6 +13,7 @@ INCLUDE="$PWD/../fasm2/include" ../fasm2/build/fasm2-bootstrap/fasmg-macos-x64 \
 python3 -B tests/stage2-desktop/check-objconv.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objconv-large.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objconv-bigobj.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objconv-extended.py --bin-dir build/fasm2 --require-llvm
 ```
 
 The AMD64 COFF reader handles extended relocation counts in conversion,
@@ -32,16 +33,42 @@ ADDR32NB needs an explicit image base. Unrepresentable COMDAT policies,
 unsupported fixups, invalid symbol references and overlapping data or fixup
 fields fail before writing the output.
 
+For standalone x86-64 relocatable ELF files with more than 32,767 section
+headers or extended section indices, `-fcoff64` emits AMD64 BigObj v2.
+The adapter reads extended section counts and name-table indices from
+section zero. It validates the symbol index companion table and remaps the
+retained sections, symbols and relocations to 32-bit BigObj indices.
+Long names use the COFF string table. Section definitions include the high
+half of the parent number for associative COMDATs. A COMDAT signature must
+be defined at the start of its primary member. The key becomes an external
+symbol with selection ANY, and other data or code members follow that key.
+Defined weak symbols outside the key use a weak external with a defined
+fallback. Undefined weak references, TLS, compressed data, GOT relocations
+and unsupported section groups are rejected.
+
+The reverse conversion supports ELF REL and RELA with absolute 64-bit,
+32-bit, PC32 and PLT32 fixups. COFF holds addends in the relocated fields
+and measures REL32 from the end of the displacement. ELF 32 and 32S share
+COFF ADDR32, and PC32 and PLT32 share REL32. Round trips therefore restore
+32S and PC32 respectively. Common symbols retain their size. COFF does not
+encode their ELF alignment separately.
+
 Wide conversion requires no optional BigObj metadata, at most 64 MiB each
 for input and output, and sufficient guest memory for intermediate tables.
 Other operations retain the original signed 16-bit section model. Small
 BigObj files with trailing symbols are compacted in memory for those paths.
-Auxiliary records that would lose nonzero payload are rejected. COFF output
-uses ordinary headers.
+Auxiliary records that would lose nonzero payload are rejected. Ordinary
+small ELF inputs continue to use standard COFF headers.
 
 The large tests use 512 MiB of RAM and disposable FAT volumes. The BigObj
 test generates a real Windows AMD64 object with Clang, converts it in the
-guest, and runs two KTCC clients. The function in the Clang fixture takes no
+guest, and runs two KTCC clients. The function in that fixture takes no
 arguments and returns an integer. Conversion does not adapt calling
-conventions. Set `LLVM_BIN` to the directory containing `llvm-readelf` and
-`llvm-nm` if needed. Omit `--require-llvm` to permit runs without these tools.
+conventions.
+
+The extended ELF test converts Clang and KTCC objects to BigObj, verifies
+headers and fixups, then round-trips the results through ELF. Its KTCC
+clients exercise high symbol indices, a 65,536-entry relocation table and
+duplicate Clang C++ template instances. Set `LLVM_BIN` to the directory
+containing `llvm-readelf`, `llvm-nm` and `llvm-readobj` if needed. Omit
+`--require-llvm` to permit runs without these tools.

@@ -23,24 +23,13 @@ static bool obj_wide_input(const char *file,uint32 bytes) {
     return n>32767 || (cmd.OutputType==FILETYPE_ELF && 5ull+2ull*n>=0xff00);
 }
 
-class ObjWideElf {
-    enum : uint32 { limit=64*1024*1024, reserved=0xff00, global=0x80000000,
-                    groupFlag=0x200, symtab=1, shstrtab=2, strtab=3 };
-    struct Mapping {
-        uint32 section,reloc,count,relSection;
-        uint32 parent,group,signature,first,next,selection;
-    };
-    CArrayBuf<Mapping> slots;
-    CArrayBuf<uint32> syms;
+// Both directions validate the input layout before writing a new file.
+class ObjWideInput {
+protected:
+    uint32 size;
     CArrayBuf<uint8> ranges;
-    CMemoryBuffer headers,labels,strings,locals,globals,localIndex,globalIndex;
-    CFileBuffer body;
-    const char *file,*names,*table;
-    uint32 size,n,count,width,head,nameBytes;
-    bool high;
-    static_assert(sizeof(Elf64_Shdr)==64 && sizeof(Elf64_Sym)==24 &&
-                  sizeof(Elf64_Rela)==24 && sizeof(SCOFF_SectionHeader)==40,"record layout");
-
+    static constexpr uint8 uuid[]={0xc7,0xa1,0xba,0xd1,0xee,0xba,0xa9,0x4b,
+                                  0xaf,0x20,0xfa,0xf6,0x6a,0xa4,0xdc,0xb8};
     // A byte may belong to only one physical region of an object.
     bool claim(uint32 offset,uint32 bytes) {
         if (!bytes) return true;
@@ -56,6 +45,25 @@ class ObjWideElf {
         }
         return true;
     }
+};
+
+class ObjWideElf : private ObjWideInput {
+    enum : uint32 { limit=64*1024*1024, reserved=0xff00, global=0x80000000,
+                    groupFlag=0x200, symtab=1, shstrtab=2, strtab=3 };
+    struct Mapping {
+        uint32 section,reloc,count,relSection;
+        uint32 parent,group,signature,first,next,selection;
+    };
+    CArrayBuf<Mapping> slots;
+    CArrayBuf<uint32> syms;
+    CMemoryBuffer headers,labels,strings,locals,globals,localIndex,globalIndex;
+    CFileBuffer body;
+    const char *file,*names,*table;
+    uint32 n,count,width,head,nameBytes;
+    bool high;
+    static_assert(sizeof(Elf64_Shdr)==64 && sizeof(Elf64_Sym)==24 &&
+                  sizeof(Elf64_Rela)==24 && sizeof(SCOFF_SectionHeader)==40,"record layout");
+
     Elf64_Shdr &header(uint32 i) {
         return headers.Get<Elf64_Shdr>(64*i);
     }
@@ -109,8 +117,6 @@ class ObjWideElf {
         return int32(k);
     }
     bool read() {
-        static const uint8 uuid[]={0xc7,0xa1,0xba,0xd1,0xee,0xba,0xa9,0x4b,
-                                  0xaf,0x20,0xfa,0xf6,0x6a,0xa4,0xdc,0xb8};
         bool big=obj_dword(file)==0xffff0000;
         head=big?56:20;
         width=big?20:18;

@@ -54,6 +54,12 @@ def replace_once(text, old, new):
 
 def patch_unit(name, text):
     if name == 'main.cpp':
+        text = replace_once(text, '// Conversion from ELF to COFF', '''// Conversion from ELF to COFF
+            if (WordSize==64 && ObjWideCoff::needed(*this)) {
+               ObjWideCoff wide;
+               if (cmd.LibraryOptions || !wide.convert(*this)) err.submit(2110);
+               break;
+            }''')
         return replace_once(text, '''case FILETYPE_ELF:
             COF2COF();''', '''case FILETYPE_ELF:
             if (obj_wide_input(Buf(), GetDataSize())) {
@@ -143,7 +149,7 @@ def generate(source, clang):
     # Amalgamation enables template inlining without an external C++ linker.
     # Two source files originally define the same translation-unit local table.
     parts = [(APP/'platform.cpp').read_text(), stdafx, (APP/'coff64.inc').read_text(),
-             (APP/'wide-elf.inc').read_text()]
+             (APP/'wide-elf.inc').read_text(), (APP/'wide-coff.inc').read_text()]
     for name in files:
         if name == 'omf2cof.cpp':
             parts.append('#define OMFAlignTranslate OMFTablePrivate')
