@@ -602,7 +602,7 @@ static void expand_argument(Arguments *args,char *value,int depth) {
          * A separate compiler option operand isn't an input file. */
         if(depth>=0 && !args->program_args) {
             if(args->operand) args->operand=0;
-            else if(value[0]!='-') args->program_args=args->run;
+            else if(value[0]!='-' || !value[1]) args->program_args=args->run;
             else if(!strcmp(value,"-run")) args->run=1;
             else args->operand=(value[1]&&!value[2]&&strchr("oIDUBLlxue",value[1])) ||
                                !strcmp(value,"-soname") || !strcmp(value,"--soname") ||
@@ -814,6 +814,11 @@ static void publish_debug(TCCState *s,const char *path,unsigned char *image,
 }
 
 #ifndef K64_EMBEDDED
+static char *default_output(const char *src,const char *suffix) {
+    // Use the original KTCC fallback name for unnamed input.
+    return !strcmp(src,"-")?tcc_strdup("a.out"):with_suffix(src,suffix);
+}
+
 /* Reject ambiguous output names before publishing the first object. */
 static void check_batch(TCCState *s,char **files,unsigned count) {
     static char first[4100];
@@ -822,11 +827,11 @@ static void check_batch(TCCState *s,char **files,unsigned count) {
         const char *ext=strrchr(files[i],'.');
         if(ext&&(def_equal(ext,".def")||def_equal(ext,".o")||def_equal(ext,".a")))
             tcc_error("expected a C source file");
-        add_input(s,files[i]);
+        if(strcmp(files[i],"-")) add_input(s,files[i]);
     }
     char *explicit_dep=s->deps_outfile;
     for(unsigned i=0;i<count;i++) {
-        char *out=with_suffix(files[i],".o");
+        char *out=default_output(files[i],".o");
         if(s->gen_deps&&!explicit_dep) s->deps_outfile=with_suffix(out,".d");
         check_outputs(s,out);
         canonical(out,first);
@@ -1125,7 +1130,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
     char *files[64];
     unsigned char library[64]={0},language[64]={0},whole[64]={0};
     LinkOptions link={0};
-    int forced=0;
+    int forced=0,stdin_seen=0;
     int compile_only=0,preprocess=0,shared=0,merge=0,run=0,debug=0;
     DefTable defs={0};
     unsigned count=0;
@@ -1138,7 +1143,8 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
         if (cmm && (!strncmp(p,"/OPATH=",7) || !strncmp(p,"-OPATH=",7))) {
             dest=p+7;
             if (!*dest) tcc_error("missing /OPATH destination");
-        } else if (*p!='-') {
+        } else if (*p!='-' || (!cmm && !p[1])) {
+            if(*p=='-' && stdin_seen++) tcc_error("standard input specified twice");
             if(count>=64) tcc_error("too many source files");
             language[count]=forced;
             whole[count]=link.whole;
@@ -1223,6 +1229,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
         printf("TinyCC " TCC_VERSION " for KolibriOS64 x86-64\r\n"
                "tcc [-I dir] [-D name=value] [-U name] [-o output] file.c|file.o|file.a ...\r\n"
                "tcc [options] -run infile [arguments...]\r\n"
+               "tcc - reads source from stdin (Ctrl+D ends input)\r\n"
                "tcc [-iwithprefix dir] [-Olevel] (sets __OPTIMIZE__ only)\r\n"
                "tcc [-g] [-bench] [-W[no-]warning] file.c\r\n"
                "tcc [-std=c99|gnu99] [-f[no-]flag] [-x c|assembler|none] infile\r\n"
@@ -1266,9 +1273,9 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
         count=1;
     }
     if(!dest && !preprocess && !run)
-        dest=merge?"a.out":with_suffix(files[0],compile_only?".o":shared?".k64":".bin");
+        dest=merge?"a.out":default_output(files[0],compile_only?".o":shared?".k64":".bin");
     if(s->gen_deps&&!s->deps_outfile) s->deps_outfile=with_suffix(dest,".d");
-    for(unsigned i=0;i<count;i++) add_input(s,files[i]);
+    for(unsigned i=0;i<count;i++) if(strcmp(files[i],"-")) add_input(s,files[i]);
     for(int i=0;i<args->nlists;i++) add_input(s,args->lists[i]);
     check_outputs(s,dest);
     char *debug_path=debug && !compile_only && !merge?debug_output_path(s,dest):NULL;

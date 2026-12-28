@@ -92,6 +92,20 @@ child, removes the file and returns the child's 32-bit exit status. Use
 `-bench` for compilation statistics and `-Wname` or `-Wno-name` to select
 individual TinyCC warnings.
 
+### Standard input
+
+Use `-` for one source stream in place of an input file, as in
+`tcc -run -`, `tcc -E -P -` or `tcc -c -o /part.o -`. Type or paste
+the source and press Ctrl+D to end it. The compiler reads raw text
+without line editing or echo. Bytes after the delimiter are left for
+the foreground program. For `-run -`, the program sees `-` as
+`argv[0]`. An unnamed first source defaults to `a.out` for file
+output. Dependency rules list actual headers and other files.
+
+In libtcc, `tcc_add_file(s, "-", TCC_FILETYPE_C)` reads the caller's
+standard input, including redirection by `freopen`. Each call consumes
+one stream up to EOF or Ctrl+D. Binary objects require a pathname.
+
 ### TinyCC examples and tcclib.h
 
 The compiler examples live in `/KOLIBRIOS/DEVELOP/TCC/EXAMPLES`.

@@ -167,7 +167,9 @@ int tcc_compile_string(TCCState *s,const char *text) {
 int tcc_add_file(TCCState *s,const char *path,int type) {
     if(!output_kind || !path) return -1;
     BEGIN_JOB(s);
-    add_input(s,path);
+    int from_stdin=!strcmp(path,"-");
+    if(from_stdin) kt_stdin_eof=0;
+    else add_input(s,path);
     const char *ext=strrchr(path,'.');
     if(!type) {
         if(ext && !strcmp(ext,".S")) type=TCC_FILETYPE_ASM_PP;
@@ -177,6 +179,7 @@ int tcc_add_file(TCCState *s,const char *path,int type) {
         else type=TCC_FILETYPE_C;
     }
     if(type==TCC_FILETYPE_BINARY) {
+        if(from_stdin) tcc_error("standard input requires a source language");
         if(output_kind==TCC_OUTPUT_PREPROCESS) tcc_error("expected a source file");
         read_binary(s,path);
     } else {
@@ -192,6 +195,7 @@ int tcc_add_file(TCCState *s,const char *path,int type) {
                    type==TCC_FILETYPE_C?tcc_compile(s):tcc_assemble(s,type==TCC_FILETYPE_ASM_PP);
         k64_debug_lines=0;
         tcc_close();
+        if(from_stdin && ferror(stdin)) tcc_error("standard input read failed");
         if(type!=TCC_FILETYPE_C) { free_defines(before); parse_flags=0; }
         s->error_set_jmp_enabled=0;
         return result;

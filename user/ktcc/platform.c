@@ -323,8 +323,31 @@ KT_PRIVATE int open(const char *name,int flags,...) {
     return fd<0?-1:fd+1;
 }
 KT_PRIVATE int close(int fd) {return call(6,fd-1,0,0,0);}
+/* tcc_open("-", ...) maps to descriptor zero. TinyCC may check the
+ * end of a buffer more than once, even after Ctrl+D has been consumed.
+ * Do not let another refill steal the next foreground program's input. */
+static int kt_stdin_eof;
 KT_PRIVATE long read(int fd,void *data,size_t n) {
-    long r=call(5,fd-1,data,n,0);
+    long r;
+    if(fd) r=call(5,fd-1,data,n,0);
+    else {
+        if(!n || kt_stdin_eof) return 0;
+#ifdef K64_EMBEDDED
+        // Honor a client's freopen and ungetc. Limit lookahead on a
+        // console so a source delimiter cannot swallow the next line.
+        size_t used=0;
+        while(used<n) {
+            int ch=fgetc(stdin);
+            if(ch<0 || ch==4) { kt_stdin_eof=1; break; }
+            ((unsigned char *)data)[used++]=ch;
+            if(ch=='\n') break;
+        }
+        r=used;
+#else
+        r=call(14,9,data,n,0);
+        if(!r) kt_stdin_eof=1;
+#endif
+    }
 #ifndef K64_EMBEDDED
     if(r<0) {fprintf(stderr,"tcc: read failed\n");exit(1);}
 #endif
