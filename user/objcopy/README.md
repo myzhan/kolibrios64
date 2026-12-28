@@ -95,6 +95,29 @@ size symbols. The second command above makes the resource at least one
 page long. Padding is limited to binary output and wrapping binary input
 as an ELF64 resource. Apply section additions and updates separately.
 
+## Placing sections
+
+```text
+objcopy --change-section-vma .data=0x2000 /tables.o /moved.o
+objcopy -O binary --change-section-lma .boot=0x1000 --change-section-address .run=0x1800 --gap-fill 0xff /firmware.elf /rom
+```
+
+`--change-section-address` and its alias `--adjust-section-vma` change the
+virtual address in ELF64 relocatable output or the load address when
+extracting a binary. The more specific `--change-section-vma` requires
+ELF64 output and `--change-section-lma` requires binary output. Use
+`name=value` to place a section or `name+value` and `name-value` to move it
+relative to its input address. Symbol values and relocation offsets stay
+relative to the section. COFF and PE address edits require binary output.
+
+Match the original section name even when also renaming it. Section
+patterns support wildcards. Later patterns take priority. Setting and
+adjusting the same pattern in one invocation is an error. A rule that
+matches no retained section prints a warning unless disabled with
+`--no-change-warnings` or `--no-adjust-warnings`. Address overflow,
+underflow and overlapping binary slices stop the write. No relocation
+is applied to raw bytes. Link code before making a ROM image.
+
 ## Section files
 
 These objcopy commands attach a resource to an object, save the old
@@ -488,6 +511,7 @@ python3 -B tests/stage2-desktop/check-objcopy-archive.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-imports.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-interleave.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-padding.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objcopy-address.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-clang.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2

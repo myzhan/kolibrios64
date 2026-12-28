@@ -167,6 +167,50 @@ static int symbol_value(const char *s,U64 *value) {
     return 1;
 }
 
+// BFD looks up a rule by the original input name. The output format
+// determines whether a section has a virtual or a load address.
+enum { VMA=1, LMA=2, BOTH=3 };
+typedef struct {
+    char *name;
+    U64 amount;
+    byte op,kind,seen;
+} AddressRule;
+static AddressRule addresses[MAXOPT];
+static int address_count,quiet_address;
+static const char *address_error;
+
+static int address_rule(char *s,int kind) {
+    char *op=0;
+    for(char *p=s;*p;p++) {
+        if(*p=='=') { op=p; break; }
+        if(*p=='+' || *p=='-') op=p;
+    }
+    U64 amount;
+    if(!op || op==s || op[1]=='+' || op[1]=='-' ||
+       (*op!='=' && (op[-1]=='+' || op[-1]=='-')) ||
+       !symbol_value(op+1,&amount)) return 0;
+    char sign=*op;
+    *op=0;
+    for(int i=0;i<address_count;i++) {
+        AddressRule *r=addresses+i;
+        if(!same(s,r->name) || !(kind&r->kind)) continue;
+        if((sign=='=')!=(r->op=='=')) {
+            option_error="cannot both set and adjust a section address";
+            return 0;
+        }
+        if(kind==r->kind) {
+            // A repeated pattern must outrank intervening wildcards.
+            // Remove its old slot and append the replacement below.
+            address_count--;
+            for(int j=i;j<address_count;j++) addresses[j]=addresses[j+1];
+            break;
+        }
+    }
+    if(address_count==MAXOPT) return 0;
+    addresses[address_count++]=(AddressRule){s,amount,sign,kind,0};
+    return 1;
+}
+
 static int add_symbol(char *name) {
     char *section=split(name,'=');
     if(!section || !*name || !*section || add_count==MAXOPT) return 0;
@@ -385,6 +429,29 @@ static int pattern_match(const char *p,const char *s) {
     while(*p=='*') p++;
     return !*p;
 }
+
+static int place_section(const char *name,Section *s) {
+    for(int i=address_count-1;i>=0;i--) {
+        AddressRule *r=addresses+i;
+        if(!pattern_match(r->name,name)) continue;
+        r->seen=1;
+        U64 old=s->address,n=r->amount;
+        if(r->op=='=') s->address=n;
+        else if(r->op=='+') {
+            if(n>~(U64)0-old) goto bad;
+            s->address=old+n;
+        } else {
+            if(n>old) goto bad;
+            s->address=old-n;
+        }
+        if(s->size>~(U64)0-s->address) goto bad;
+        break;
+    }
+    return 1;
+bad:
+    address_error="section address out of range";
+    return 0;
+}
 static Rule *find_rule(int action,const char *s) {
     int section=action==ONLY || action==REMOVE || action==FLAGS;
     int symbol=wildcard && symbol_action(action);
@@ -411,7 +478,7 @@ static int format_code(const char *s) {
 static int options(int count,int strip) {
     enum { OPT_GLOBALIZE=256, OPT_DROP_UNUSED, OPT_PREFIX, OPT_SECTIONS,
            OPT_ALLOC_SECTIONS, OPT_DEBUGLINK, OPT_ADD_SYMBOL, OPT_REVERSE, OPT_WIDTH,
-           OPT_GAP, OPT_PAD, OPT_LIST };
+           OPT_GAP, OPT_PAD, OPT_ADDRESS, OPT_VMA, OPT_LMA, OPT_LIST };
     int end=0,have_lane=0,have_width=0;
     lane_width=1;
     for(int i=0;i<count;i++) {
@@ -422,6 +489,12 @@ static int options(int count,int strip) {
         if(same(p,"--version") || same(p,"-V")) return 3;
         if(same(p,"--wildcard")) { wildcard=1; continue; }
         if(same(p,"--verbose")) { verbose=1; continue; }
+        if(!strip && (same(p,"--change-warnings") || same(p,"--adjust-warnings"))) {
+            quiet_address=0; continue;
+        }
+        if(!strip && (same(p,"--no-change-warnings") || same(p,"--no-adjust-warnings"))) {
+            quiet_address=1; continue;
+        }
         if(same(p,"--enable-deterministic-archives")) { deterministic=1; continue; }
         if(same(p,"--disable-deterministic-archives")) { deterministic=0; continue; }
         if(same(p,"--strip-dwo") || (!strip && same(p,"--extract-dwo"))) {
@@ -450,6 +523,10 @@ static int options(int count,int strip) {
             else if(same(p,"--binary-architecture")) op='B';
             else if(!strip && same(p,"--gap-fill")) op=OPT_GAP;
             else if(!strip && same(p,"--pad-to")) op=OPT_PAD;
+            else if(!strip && (same(p,"--change-section-address") ||
+                               same(p,"--adjust-section-vma"))) op=OPT_ADDRESS;
+            else if(!strip && same(p,"--change-section-vma")) op=OPT_VMA;
+            else if(!strip && same(p,"--change-section-lma")) op=OPT_LMA;
             else if(!strip && same(p,"--reverse-bytes")) op=OPT_REVERSE;
             else if(!strip && same(p,"--byte")) op='b';
             else if(!strip && same(p,"--interleave-width")) op=OPT_WIDTH;
@@ -507,6 +584,12 @@ static int options(int count,int strip) {
         if(!value || (!*value && op!=OPT_SECTIONS && op!=OPT_ALLOC_SECTIONS)) return 0;
         if(op=='I') input_format=format_code(value);
         else if(op=='O') output_format=format_code(value);
+        else if(op==OPT_ADDRESS || op==OPT_VMA || op==OPT_LMA) {
+            if(!address_rule(value,op==OPT_VMA?VMA:op==OPT_LMA?LMA:BOTH)) {
+                if(!option_error) option_error="expected section{=|+|-}address";
+                return 0;
+            }
+        }
         else if(op==OPT_GAP || op==OPT_PAD) {
             U64 n;
             if((op==OPT_PAD && *value=='-') || !symbol_value(value,&n)) {
@@ -577,6 +660,12 @@ static int options(int count,int strip) {
             if(!rule(action,value)) return 0;
         }
         if(input_format<0 || output_format<0) return 0;
+    }
+    for(int j=0;j<address_count;j++) {
+        if(!(addresses[j].kind&(output_format==RAW?LMA:VMA))) {
+            option_error="use --change-section-lma for binary or --change-section-vma for ELF64";
+            return 0;
+        }
     }
     if(padding && output_format!=RAW &&
        (input_format!=RAW || output_format==COFF || editing || dwo || debug_only)) {
@@ -665,7 +754,7 @@ static int section_tables(void) {
 static int dump_only(void) {
     return dumps && dumps==rule_count && !elf_rules && !symbol_prefix && !section_prefix && !alloc_prefix &&
            !all && !debug && !unused && !locals &&
-           !temporary && !dwo && !debug_only && !transform() && !padding &&
+           !temporary && !dwo && !debug_only && !transform() && !padding && !address_count &&
            output_format!=RAW && output_format!=COFF;
 }
 
@@ -921,7 +1010,7 @@ static int coff_read(void) {
     if(!fits(start,40ull*n)) return 0;
     if(pe && (optional<2 || u16(h+20)!=(cpu==0x8664?0x20b:0x10b))) return 0;
     U64 image_base=0;
-    if(pe && padding) {
+    if(pe && (padding || address_count)) {
         // The end address is absolute. A PE32+ ImageBase can exceed 4 GiB.
         if(optional<32) return 0;
         image_base=u32(h+20+28);
@@ -1232,17 +1321,27 @@ static int flatten(void) {
     byte *occupied=(byte *)new_symbols;
     U64 base=~(U64)0;
     int any=0,positioned=hdr.type!=1;
+    int explicit_layout=padding || address_count;
     for(unsigned i=1;i<original_count;i++) {
         if(!raw_part(i)) continue;
-        if(padding && sections[i].address) positioned=1;
-        if(padding && sections[i].address+sections[i].size<sections[i].address) return 0;
+        if(address_count && !place_section(names[i],sections+i)) return 0;
+        if(explicit_layout && sections[i].address) positioned=1;
+        if(explicit_layout && sections[i].address+sections[i].size<sections[i].address) return 0;
         unsigned n=byte_size(sections[i].size);
         if(n>LIMIT) return 0;
         any=1;
         U64 address=sections[i].address/divisor;
         if(n && address<base) base=address;
     }
-    if(!any && !(padding && input_format==RAW && !input_size && selected(".data"))) return 0;
+    // Explicitly assigning address zero still requests placement. Do
+    // not silently concatenate two sections assigned the same address.
+    for(int i=0;i<address_count;i++) if(addresses[i].seen) positioned=1;
+    if(!any) {
+        if(!(padding && input_format==RAW && !input_size && selected(".data"))) return 0;
+        if(!place_section(names[1],sections+1)) return 0;
+        base=sections[1].address/divisor;
+        positioned=1;
+    }
     if(!positioned) base=0;
     for(unsigned i=1;i<original_count;i++) {
         Section *s=sections+i;
@@ -1256,7 +1355,7 @@ static int flatten(void) {
             pos=(used+a-1)&-a;
         }
         if(pos>LIMIT || n>LIMIT-pos) return 0;
-        if((stride || padding) && positioned) {
+        if((stride || explicit_layout) && positioned) {
             unsigned start=(used+7)/8,end=(pos+n+7)/8;
             if(end>start) memset(occupied+start,0,end-start);
             for(unsigned j=pos;j<pos+n;j++) {
@@ -1381,9 +1480,15 @@ static int layout(void) {
         if(debug_only && !flags && (out->flags&ALLOC) &&
            (out->type==PROGBITS || out->type==X86_64_UNWIND || pointer_array(out->type)))
             out->type=NOBITS;
+        // Keep ELF relocations and symbol values section-relative.
+        // Address rules refer to the input name even after renaming.
+        if(address_count && i<original_count && i!=symtab && i!=strtab && i!=shstrings &&
+           out->type!=GROUP && out->type!=RELA && out->type!=LLVM_ADDRSIG &&
+           !place_section(rename?rename->name:names[i],out)) return 0;
         if((transform() || padding) && out->type==PROGBITS && i<original_count) {
             out->size=byte_size(out->size);
-            if(pad_to>out->size) out->size=pad_to;
+            if(pad_to>out->address && pad_to-out->address>out->size)
+                out->size=pad_to-out->address;
             if(out->size>LIMIT || (out->entsize && out->size%out->entsize)) return 0;
             if(input_format==RAW)
                 resource_sym[2].value=resource_sym[3].value=out->size;
@@ -2043,10 +2148,11 @@ static const char *rewrite_object(const char *src) {
     if(dump_only() && input_format!=RAW) {
         used=input_size;
     } else if(output_format==RAW) {
-        if(padding && !coff && hdr.type!=1 && !load_addresses())
+        if((padding || address_count) && !coff && hdr.type!=1 && !load_addresses())
             return "invalid or ambiguous ELF load segments";
         if(!flatten()) return "cannot extract selected sections";
     } else if(coff) {
+        if(address_count) return "section address edits require ELF64 or binary output";
         if(output_format==ELF) return "use objconv for COFF to ELF conversion";
         if(!emit_coff()) return "invalid or unsupported COFF object";
     } else {
@@ -2373,6 +2479,7 @@ static const char *ar_import(Archive *a,ArMember *m) {
         off++;
     }
     if(off!=end) return "unexpected short import data";
+    if(address_count) return "cannot change addresses in a COFF import";
     if(transform()) return "cannot transform bytes in a COFF import";
     if(input_format==ELF || output_format==ELF || elf_rules || debug_only || dwo || editing)
         return "ELF operation on a COFF import";
@@ -2618,6 +2725,7 @@ static const char *convert(const char *src,const char *dst) {
         error=rewrite_archive(file,input_size);
         source_bytes=file;
     } else error=rewrite_object(src);
+    if(address_error) return address_error;
     if(transform_error) return transform_error;
     if(error) return error;
     const byte *output=dump_only() && input_format!=RAW?source_bytes:result_bytes;
@@ -2644,6 +2752,8 @@ int object_main(const char *args,int strip) {
               "objcopy [-I binary] [-O binary|elf64-x86-64] input [output]\r\n"
               "  --reverse-bytes count   -i stride -b byte [--interleave-width width]\r\n"
               "  --gap-fill byte   --pad-to end-address\r\n"
+              "  --change-section-address name{=|+|-}value   --no-change-warnings\r\n"
+              "  --change-section-vma (ELF64)   --change-section-lma (binary)\r\n"
               "  -j section   --rename-section old=new[,flags]   --redefine-sym old=new\r\n"
               "  --redefine-syms file   --prefix-symbols prefix\r\n"
               "  --add-symbol name=[section:]value[,local|global|weak][,function|object][,before=name]\r\n"
@@ -2686,6 +2796,13 @@ int object_main(const char *args,int strip) {
         if(error) {
             print(tool); print(": "); print(files[i]); print(": "); print(error); print("\r\n");
             status=1;
+        }
+    }
+    if(!status && !quiet_address) {
+        for(int i=0;i<address_count;i++) if(!addresses[i].seen) {
+            print("objcopy: section address not applied: ");
+            print(addresses[i].name);
+            print("\r\n");
         }
     }
     return status;
