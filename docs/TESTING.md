@@ -599,6 +599,8 @@ MOV 的 A-law 和 μ-law 用例覆盖两种音频描述版本，检查套用音�
 
 加 `--hda` 先在 EFI 模型中核对输入选择器、混音器隔离、播放节点保护和失败恢复，再使用 QEMU 的 hda-duplex、hda-micro 和 hda-output，分别检查线路输入、麦克风和纯输出设备。检查录音期间的播放，以及指定输入不存在时拒绝采集。
 
+[录音多级选源](../tests/stage2-desktop/hda-input-branch-model.inc)随 HDA 模型运行。验证同一 ADC 上经不同选择器和混音器切换输入时的流、增益、电源恢复、过渡帧丢弃及 DP 播放隔离。
+
 ## Infinity Mixer
 
 在 Run 输入 `infinity_mixer`。Home 和 End 调高、调低左声道，Page Up 和 Page Down 调节右声道。左右两侧的上、下色块也可以点击。Esc 关闭窗口。没有可用 PCM 输出时，窗口提示 `No PCM audio device`。
@@ -3239,6 +3241,7 @@ python3 -B tests/stage2-desktop/check-objcopy-coff.py --bin-dir build/fasm2 --re
 python3 -B tests/stage2-desktop/check-objcopy-xindex.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-sections.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-liboptions.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-ldscript.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ar-coff.py --bin-dir build/fasm2
 ```
@@ -3251,6 +3254,7 @@ python3 -B tests/stage2-desktop/check-ar-coff.py --bin-dir build/fasm2
 - [COFF 大节表](../tests/stage2-desktop/check-objcopy-coff.py)在 128 MiB 客机中验证普通 COFF、BigObj v2、PE32 与 PE32+、混合归档和坏表处理，使用 llvm-readobj 核对重定位和关联节。两项带 `--require-llvm` 的命令均可省略该选项来允许跳过不可用的 LLVM 检查。
 - [扩展节编号改写](../tests/stage2-desktop/check-objcopy-xindex.py)检查 objcopy 和 strip 改写 ELF64 节表、重排局部与全局符号、压缩高编号 COMDAT 组并处理混合归档。检查损坏输入的输出保护，使用 KTCC 链接执行。加 `--require-llvm` 可强制用 llvm-readelf 复核。
 - [大节表改写](../tests/stage2-desktop/check-objcopy-sections.py)验证 objcopy 和 strip 在 ELF64 普通编号上限附近新增、删除和重排节，检查符号、重定位和组成员映射。用 KTCC 链接并执行结果，再处理大小不同的归档成员。
+- [链接脚本与归档组](../tests/stage2-desktop/check-ktcc-ldscript.py)在客机编译有循环依赖的两个静态库，用 KTCC 和 libtcc 验证 `GROUP` 与命令行分组。检查单次扫描失败、相邻组隔离、thin 成员、嵌套相对路径、依赖输出、脚本递归和失败后原文件保护。
 - [嵌入式编译](../tests/stage2-desktop/check-ktcc-liboptions.py)用命令行和库接口构建同一份 C 程序。比较映像、调试文件、依赖清单及退出值。依赖清单仅替换输出目标名。另检查选项重置、延迟解析库、动态库导出和错误保护。用目录占用最终输出路径，验证调试、模块定义和依赖文件回滚。
 - [归档改写](../tests/stage2-desktop/check-objcopy-bsd.py)在 QEMU 里运行 C 版 objcopy 与 strip，并用 KTCC 链接结果。可将 `LLVM_BIN` 指向含 llvm-ar、llvm-nm 的目录，添加 `--require-llvm` 强制启用宿主复核。这里验证的是归档容器及其中的 ELF64 和 AMD64 COFF 成员，未验证 Mach-O。
 - [COFF 索引](../tests/stage2-desktop/check-ar-coff.py)可将 `K64_COFF_CLANG`、`K64_COFF_DLLTOOL`、`K64_COFF_AR` 和 `K64_COFF_LLD` 分别指向 clang、llvm-dlltool、llvm-ar 和 lld-link，复核 BigObj、短导入和真实导入库。
@@ -3420,6 +3424,7 @@ python3 -B tests/stage2-desktop/check-ktcc-shm.py --bin-dir build/fasm2 --full
 python3 -B tests/stage2-desktop/check-fasm-cli.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objconv-large.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objconv-bigobj.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objconv-extended.py --bin-dir build/fasm2 --require-llvm
 ```
 
 共享内存用例在 5121 MiB 和 192 MiB 客机中现场编译三个 C 程序。每轮逐像素核对 3840×2160 帧，检查只读进程写入异常、跨页文件访问、私有页丢弃、三种编码的路径和总空闲页数。低内存配置连续两次尝试分配 1 GiB 并核对回滚。`--full` 还在大内存配置下连续两次成功分配 1 GiB 并访问末字节。该参数会增加宿主内存用量。
@@ -3429,6 +3434,8 @@ FASM 命令行测试逐项核对 18,002 个标签的名称和 64 位地址，覆
 FASM 用例对照宿主 fasm2 生成的 ELF64，并经 KTCC 链接运行。Objconv 用例验证 65,536 条重定位的 COFF 与 ELF64 往返、BigObj 输入和出错时的文件保护。
 
 Objconv 的高节号专项用 Clang 生成 AMD64 BigObj v2，转换为 ELF64 后检查节数、扩展符号索引、COMDAT、弱别名和重定位。使用 LLVM 对照并交给 KTCC 链接执行。单个输入与输出各限 64 MiB，转换保留原机器码的调用约定。
+
+[反向转换](../tests/stage2-desktop/check-objconv-extended.py)将 Clang 生成、KTCC 部分链接后的高节号 ELF64 分别转成 AMD64 BigObj v2。核对符号、节组与重定位，转回 ELF64 后链接运行。失败用例检查保留已有输出。
 
 ### KTCC 文件、窗口、剪贴板及系统诊断
 
