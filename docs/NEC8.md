@@ -25,10 +25,13 @@ python3 -B tests/stage2-desktop/check-nec8-image.py build/nec-report4k
 
 引导器按以下顺序选择用来匹配固件模式的分辨率。
 
-1. EDID 基础块的首个详细时序。
-2. DisplayID 扩展中标为首选的逐行详细时序，即使它位于 CTA 块之后。
-3. CTA 原生详细时序或能识别的逐行视频格式。
-4. DisplayID 中首个可用的未标记逐行详细时序。
+1. CTA 视频格式首选列表（VFPDB）中第一个能解析的逐行模式。
+2. EDID 基础块的首个详细时序。
+3. DisplayID 扩展中标为首选的逐行详细时序，即使它位于 CTA 块之后。
+4. CTA 原生详细时序或能识别的逐行视频格式。
+5. DisplayID 中首个可用的未标记逐行详细时序。
+
+当屏幕在基础块给出兼容的 1080p 时序、在首选列表中先列出 4K 时，引导器会优先尝试固件提供的 4K 模式。参照 [edid-decode 对短视频引用的解码](https://github.com/gjasny/v4l-utils/blob/master/utils/edid-decode/parse-cta-block.cpp)和 [Linux DRM 的 CTA 模式表](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/drm_edid.c)，当前支持 VIC 16、31、93–107、111–112、114–120 和前 16 个详细时序引用。隔行时序仍占用它自己的序号。遇到损坏的 CTA 块后，停止为后续详细时序编号，避免把引用指向错误的模式。尚未解析 VTDB 和 RID 引用。模式编号仅用于选择宽高，实际刷新率由固件决定。
 
 [引导器](../kernel/boot/bootx64.asm)读取 DisplayID 1.x 的 Type I 和 2.x 的 Type VII 标准 20 字节记录。外层 EDID 和内层 DisplayID 校验都必须通过，块边界异常时丢弃整个扩展。根据 [Linux DRM 的时序解码](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/drm_edid.c)和 [edid-decode 对时序标志的处理](https://github.com/gjasny/v4l-utils/blob/master/utils/edid-decode/parse-displayid-block.cpp)，Type VII 修订 2 的最高标志位表示 YCbCr 4:2:0。引导器跳过带此标志的修订 2 记录。当前只用宽高选择已有的 RGB GOP 模式。
 

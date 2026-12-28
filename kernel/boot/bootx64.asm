@@ -1139,7 +1139,8 @@ proc gop_read_preferred uses rbx r12 r13
 endp
 
 ; RCX = EDID buffer, EDX = actual byte count supplied by the firmware.
-; Base DTD, preferred DisplayID, CTA, then an unmarked DisplayID timing.
+; Explicit CTA preferences precede the legacy base DTD, preferred
+; DisplayID, ordinary CTA and unmarked DisplayID fallback order.
 ; Only the dimensions are used to rank actual firmware GOP modes.
 proc gop_parse_edid
         test    rcx,rcx
@@ -1155,6 +1156,8 @@ proc gop_parse_edid
         jne     .done
         call    gop_edid_checksum
         jnz     .done
+        call    gop_video_preference
+        jnc     .set
         lea     r9,[rcx+54]
         call    gop_edid_timing
         jnc     .set
@@ -1196,11 +1199,8 @@ proc gop_parse_edid
         jne     .next_block
         call    gop_edid_checksum
         jnz     .next_block
-        movzx   r10d,byte [rcx+2]
-        cmp     r10d,4
-        jb      .next_block
-        cmp     r10d,127
-        ja      .next_block
+        call    gop_cta_collection
+        jc      .next_block
         lea     r9,[rcx+r10]
         test    byte [rcx+3],15
         jz      .video
@@ -1235,26 +1235,191 @@ proc gop_parse_edid
         cmp     eax,192                ; VICs above 192 are not native flags
         ja      .svd
         and     eax,127
-        cmp     eax,16
-        je      .fhd
-        cmp     eax,31
-        je      .fhd
-        sub     eax,93
-        cmp     eax,9
-        ja      .svd
-        cmp     eax,5
-        mov     eax,3840
-        mov     edx,4096
-        cmovae  eax,edx
-        mov     edx,2160
-        jmp     .set
-.fhd:
-        mov     eax,1920
-        mov     edx,1080
+        call    gop_cta_vic
+        jc      .svd
 .set:
         mov     [gop_preferred_width],eax
         mov     [gop_preferred_height],edx
 .done:
+        ret
+endp
+
+; RCX = checksummed CTA extension. Return R10D = end of data blocks.
+; Validate the complete collection before using any earlier preference.
+proc gop_cta_collection
+        movzx   r10d,byte [rcx+2]
+        cmp     r10d,4
+        jb      .bad
+        cmp     r10d,127
+        ja      .bad
+        cmp     byte [rcx+1],3
+        jb      .ok
+        mov     r9d,4
+.next:
+        cmp     r9d,r10d
+        je      .ok
+        ja      .bad
+        movzx   eax,byte [rcx+r9]
+        and     eax,31
+        lea     r9d,[r9+rax+1]
+        jmp     .next
+.bad:
+        stc
+        ret
+.ok:
+        clc
+        ret
+endp
+
+; RCX = EDID base, R8D = number of complete advertised extensions.
+; The CTA Video Format Preference block can refer forward to a DTD.
+; Index the first 16 real descriptors in wire order, including interlaced
+; entries. Do not renumber later DTDs across a corrupt CTA extension.
+proc gop_video_preference
+        push    rbx
+        push    rsi
+        push    rdi
+        sub     rsp,16*8
+        mov     rbx,rcx
+        mov     esi,r8d
+        xor     edi,edi
+        test    r8d,r8d
+        jz      .missing
+        mov     r10d,54
+.descriptor:
+        cmp     r10d,109
+        ja      .next
+        cmp     word [rcx+r10],0
+        je      .skip
+        lea     rax,[rcx+r10]
+        mov     [rsp+rdi*8],rax
+        inc     edi
+        cmp     edi,16
+        je      .scan
+.skip:
+        add     r10d,18
+        jmp     .descriptor
+.next:
+        test    r8d,r8d
+        jz      .scan
+        dec     r8d
+        add     rcx,128
+        cmp     byte [rcx],2
+        jne     .next
+        call    gop_edid_checksum
+        jnz     .scan
+        cmp     byte [rcx+2],0
+        je      .next
+        call    gop_cta_collection
+        jc      .scan
+        jmp     .descriptor
+.scan:
+        mov     rcx,rbx
+        mov     r8d,esi
+.extension:
+        test    r8d,r8d
+        jz      .missing
+        dec     r8d
+        add     rcx,128
+        cmp     byte [rcx],2
+        jne     .extension
+        cmp     byte [rcx+1],3
+        jb      .extension
+        call    gop_edid_checksum
+        jnz     .extension
+        call    gop_cta_collection
+        jc      .extension
+        mov     r11d,4
+.block:
+        cmp     r11d,r10d
+        jae     .extension
+        movzx   eax,byte [rcx+r11]
+        lea     r9d,[r11+1]
+        mov     r11d,eax
+        and     r11d,31
+        add     r11d,r9d
+        cmp     al,0xe2                 ; extended tag plus one or more SVRs
+        jb      .block
+        cmp     byte [rcx+r9],0x0d
+        jne     .block
+.svr:
+        inc     r9d
+        cmp     r9d,r11d
+        jae     .block
+        movzx   eax,byte [rcx+r9]
+        cmp     eax,128
+        ja      .reference
+        call    gop_cta_vic
+        jc      .svr
+        jmp     .found
+.reference:
+        ; 129..144 are DTD numbers, not SVD native flags. Other
+        ; references (VTDB, RID and extended VICs) are unsupported.
+        sub     eax,129
+        cmp     eax,edi
+        jae     .svr
+        mov     rax,[rsp+rax*8]
+        push    r9
+        mov     r9,rax
+        call    gop_edid_timing
+        pop     r9
+        jc      .svr
+.found:
+        clc
+        jmp     .out
+.missing:
+        stc
+.out:
+        lea     rsp,[rsp+16*8]
+        mov     rcx,rbx
+        mov     r8d,esi
+        pop     rdi
+        pop     rsi
+        pop     rbx
+        ret
+endp
+
+; Map progressive CTA VICs to active pixels. GOP selects dimensions,
+; leaving the actual link timing and refresh rate to firmware.
+proc gop_cta_vic
+        cmp     eax,16
+        je      .fhd
+        cmp     eax,31
+        je      .fhd
+        cmp     eax,111
+        je      .fhd
+        cmp     eax,112
+        je      .fhd
+        cmp     eax,93
+        jb      .unknown
+        cmp     eax,97
+        jbe     .uhd
+        cmp     eax,102
+        jbe     .dci
+        cmp     eax,107
+        jbe     .uhd
+        cmp     eax,114
+        jb      .unknown
+        cmp     eax,115
+        je      .dci
+        cmp     eax,120
+        ja      .unknown
+.uhd:
+        mov     eax,3840
+        jmp     .four_k
+.dci:
+        mov     eax,4096
+.four_k:
+        mov     edx,2160
+        clc
+        ret
+.fhd:
+        mov     eax,1920
+        mov     edx,1080
+        clc
+        ret
+.unknown:
+        stc
         ret
 endp
 

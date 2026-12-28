@@ -57,6 +57,34 @@ def displayid_blocks(case):
     raise ValueError(case)
 
 
+def preference_blocks(case):
+    """A compatibility 1080p base DTD precedes the CTA preference."""
+    def cta(data, descriptors=b'', corrupt=False):
+        payload = bytes((2, 3, 4+len(data), 0)) + data + descriptors
+        return payload.ljust(127, b'\0') + bytes([(-sum(payload)+corrupt) & 255])
+
+    def preferences(*refs):
+        return bytes([0xe1+len(refs), 0x0d, *refs])
+
+    vdb = bytes((0x42, 16, 97))
+    # DTD 2 is interlaced. DTD 3 is a progressive 2560x1440 mode.
+    dtd = bytes.fromhex('565e 00a0a0 a02950 30203500 000000 00001a')
+    timings = dtd[:17] + b'\x9a' + dtd
+    if case == 'vfp-direct':
+        return [cta(vdb), cta(preferences(97, 16))]
+    if case == 'vfp-forward':
+        return [cta(vdb + preferences(130, 131, 16)), cta(b'', timings)]
+    if case == 'vfp-reserved':
+        return [cta(preferences(128, 144, 145, 225, 107, 16))]
+    if case == 'vfp-base':
+        return [cta(preferences(129, 97))]
+    if case == 'vfp-invalid':
+        return [cta(preferences(97) + b'\x5f'), cta(preferences(97), corrupt=True)]
+    if case == 'vfp-corrupt-ref':
+        return [cta(preferences(130, 16)), cta(b'', dtd, corrupt=True), cta(b'', dtd)]
+    raise ValueError(case)
+
+
 def build_loader(art, bin_dir, preferred=None, rgbx=False, reject_4k=False,
                  bad_edid=False, discovered=False, cta=None, masks=False, displayid=None):
     tree = art / 'source'
@@ -78,7 +106,12 @@ def build_loader(art, bin_dir, preferred=None, rgbx=False, reject_4k=False,
             edid[126] = len(blocks)
             edid[127] = -sum(edid[:127]) & 255
             edid.extend(b''.join(blocks))
-        if cta:
+        if cta and cta.startswith('vfp-'):
+            blocks = preference_blocks(cta)
+            edid[126] = len(blocks)
+            edid[127] = -sum(edid[:127]) & 255
+            edid.extend(b''.join(blocks))
+        elif cta:
             edid[54:72] = bytes(18)
             edid[126] = 1
             edid[127] = -sum(edid[:127]) & 255
@@ -428,6 +461,11 @@ def check(art, bin_dir):
             *(workers.submit(verify, 'displayid-' + kind, (1920, 1080), preferred=(1920, 1080),
                              firmware_mode=(2048, 1536), displayid=kind)
               for kind in ('base', 'malformed', 'fallback', 'cta-first')),
+            *(workers.submit(verify, kind, result, preferred=(1920, 1080),
+                             firmware_mode=(2048, 1536), cta=kind)
+              for kind, result in (('vfp-direct', (3840, 2160)), ('vfp-forward', (2560, 1440)),
+                                   ('vfp-reserved', (3840, 2160)), ('vfp-base', (1920, 1080)),
+                                   ('vfp-invalid', (1920, 1080)), ('vfp-corrupt-ref', (1920, 1080)))),
             workers.submit(verify, 'cta-uhd-masks', (3840, 2160), preferred=(3840, 2160),
                            firmware_mode=(1920, 1080), cta='valid', masks=True),
             *(workers.submit(verify, 'cta-' + kind, (2048, 1536), preferred=(3840, 2160),
