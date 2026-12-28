@@ -1753,6 +1753,8 @@ python3 tests/stage2-desktop/check-xhci.py build/test-xhci/session \
 
 ### OHCI 和多控制器存储
 
+`python3 tests/stage2-desktop/check-usb1-keyboard.py --both --reports --bin-dir build/fasm2` 在专用内核中让 OHCI 集线器的一次控制请求等到超时。等待期间连续输入 j、v、w，检查六次按下和松开报告均已处理，并核对编辑器里的完整文本。再用普通内核运行 `check-ehci.py --ohci --hub --hotplug`，验证拔出内层集线器后仍能输入完整命令，已拔出的盘不会收到写入。
+
 `python3 tests/stage2-desktop/check-ehci.py --ehci-pair --bin-dir build/fasm2` 使用两块 EHCI，各挂一块地址为 1 的盘。换成 `--ohci-pair` 或 `--uhci-pair` 可检查其他主机。加 `--hotplug` 测试空总线启动后同时连接。脚本检查 lsmod 中的主机数和存储设备数，再验证写保护、换盘、相邻盘内容及关机后的 FAT32 数据。
 
 `python3 tests/stage2-desktop/check-ehci.py --ohci --bin-dir build/fasm2` 在 PCI OHCI 的 1、2 号端口检查开机双盘、只读保护、换盘和写入持久化。串口标记为 `K64-OHCI-BOT-OK`。加 `--hotplug` 可在桌面就绪后同时插入双盘。

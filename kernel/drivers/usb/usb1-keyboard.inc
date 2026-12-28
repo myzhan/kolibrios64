@@ -327,10 +327,21 @@ usb1_keyboard_remove:
         input_leave
         ret
 
+; RSI = OHCI controller with periodic completions only. A hub status
+; request or disk transfer still owns the synchronous TD and DoneHead.
+; Only decode successful packets already retired by ohci_drain_done.
+; No LED control, stall recovery, repeats or disconnects in this path.
+usb1_ohci_pending:
+        input_enter
+        mov     r13,rsi
+        jmp     usb1_keyboard_poll.start
+
 usb1_keyboard_poll:
         cmp     dword [usb1_key_count],0
         je      .return
         input_enter
+        xor     r13d,r13d
+.start:
         lea     r12,[usb1_keys]
         mov     edi,USB1_KEY_LIMIT
 .next:
@@ -338,6 +349,16 @@ usb1_keyboard_poll:
         test    rbp,rbp
         jz      .advance
         mov     r14,[r12+USB1_KEY_QUEUE]
+        test    r13,r13
+        jz      .poll
+        cmp     r13,[rbp+usb12_host]
+        jne     .advance
+        cmp     byte [r14+OHCI_INTR_DONE],0
+        je      .advance
+        test    dword [r14+USB1_INTR_TD],0xf0000000
+        jnz     .advance
+        jmp     .retired
+.poll:
         cmp     byte [rbp+usb_bot_transport],USB12_OHCI
         jne     .uhci
         mov     rsi,[rbp+usb12_host]
@@ -346,6 +367,7 @@ usb1_keyboard_poll:
         js      .drop
         cmp     byte [r14+OHCI_INTR_DONE],0
         je      .repeat
+.retired:
         mov     dword [r14],0x4000
         mfence
         mov     eax,[r14+USB1_INTR_TD]
@@ -419,6 +441,8 @@ usb1_keyboard_poll:
 .arm_uhci:
         call    uhci_keyboard_arm
 .repeat:
+        test    r13,r13
+        jnz     .advance
         call    usb_keyboard_repeat
         cmp     byte [r12+KBD_LED_FAILED],0
         jne     .advance

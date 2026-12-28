@@ -22,6 +22,9 @@ def reports_fixture(art, bin_dir):
         (keyboard, 'usb1_keyboard_add:\n        input_enter',
          '''test_kbd_count db 0
 test_drop_release db 0
+test_hold_hub db 0
+test_held db 'K64-OHCI-HUB-WAIT',13,10,0
+test_pending db 'K64-OHCI-IN-WHILE-BUSY',13,10,0
 test_media db 0
 test_lost db 'K64-USB1-LOST',13,10,0
 test_media_marker db 'K64-USB1-MEDIA',13,10,0
@@ -78,6 +81,13 @@ usb1_keyboard_add:
          '''.decode:
         cmp     edx,8                    ; actual bytes, not the advertised 64
         jne     .arm
+        cmp     byte [test_kbd_count],1
+        jne     .child
+        cmp     byte [rcx+2],20          ; Q arms one hub request timeout
+        jne     .original
+        mov     byte [test_hold_hub],1
+        jmp     .original
+.child:
         cmp     byte [test_kbd_count],2
         jne     .original
         movzx   eax,byte [rcx+2]
@@ -167,6 +177,36 @@ usb1_keyboard_add:
         call    cpu_com1_puts
         xor     eax,eax
         jmp     .out'''),
+        # Hold just the requested hub ED at SKIP for one timeout. QEMU
+        # still fetches the real periodic TDs and writes the HCCA list.
+        ('drivers/usb/ohci-transfer.inc', '        mov     [rdi],r8d',
+         '''        cmp     byte [test_hold_hub],1
+        jne     .normal_request
+        cmp     byte [rbp+usb1_hub_ports],0
+        je      .normal_request
+        mov     byte [test_hold_hub],2
+        mov     dword [rdi],0x4000
+        lea     rcx,[test_held]
+        mov     edx,CPU_PUTS_MAX
+        call    cpu_com1_puts
+        jmp     .start_request
+.normal_request:
+        mov     [rdi],r8d
+.start_request:'''),
+        (keyboard, '        call    ohci_keyboard_arm\n        jmp     .repeat',
+         '''        call    ohci_keyboard_arm
+        test    r13,r13
+        jz      .repeat
+        cmp     byte [test_hold_hub],2
+        jne     .repeat
+        lea     rcx,[test_pending]
+        mov     edx,CPU_PUTS_MAX
+        call    cpu_com1_puts
+        jmp     .repeat'''),
+        ('drivers/usb/ohci-transfer.inc', '        cmp     rax,rbx\n        jb      .wait',
+         '''        cmp     rax,rbx
+        jb      .wait
+        mov     byte [test_hold_hub],0'''),
     ])
 
 
@@ -202,6 +242,19 @@ def check(art, bin_dir, ohci, reports):
         USB['contents'](art, 'direct', 'Usxb')
         USB['keys'](art, 'caps_lock', 'a', 'caps_lock')
         USB['contents'](art, 'caps', 'UsxbA')
+        prefix = 'UsxbA'
+        if ohci and reports:
+            USB['keys'](art, 'q')
+            deadline = time.monotonic() + 5
+            while b'K64-OHCI-HUB-WAIT' not in serial.read_bytes():
+                if time.monotonic() >= deadline:
+                    raise ValueError('hub ED was never held')
+                time.sleep(.01)
+            USB['keys'](art, 'j', 'v', 'w')
+            prefix += 'qjvw'
+            USB['contents'](art, 'pending-input', prefix)
+            assert serial.read_bytes().splitlines().count(b'K64-OHCI-IN-WHILE-BUSY') >= 6
+            print('PASS three key presses and releases during an outstanding OHCI hub request')
         change('sendkey shift 1500')
         time.sleep(.15)
         change('device_del direct')
@@ -211,7 +264,7 @@ def check(art, bin_dir, ohci, reports):
         if reports:
             USB['keys'](art, 'm')
         USB['keys'](art, 'k', 'shift-e', 'y')
-        expected = 'UsxbA' + ('abcdefgh' if reports else 'k') + 'Ey'
+        expected = prefix + ('abcdefgh' if reports else 'k') + 'Ey'
         USB['contents'](art, 'downstream', expected)
         change('sendkey z 850')
         time.sleep(1)

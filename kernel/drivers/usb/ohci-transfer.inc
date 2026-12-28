@@ -66,6 +66,7 @@ ohci_submit:
         jnz     .fatal
         test    eax,2
         jnz     .done
+.timeout_check:
         pause
         lfence
         rdtsc
@@ -105,7 +106,12 @@ ohci_submit:
         call    ohci_drain_done
         test    eax,eax
         js      .fatal
-        jz      .wait
+        jnz     .complete
+        ; A stalled hub can take a full second to disappear. Keep
+        ; interrupt IN queues moving without reentering the control pipe.
+        call    usb1_ohci_pending
+        jmp     .timeout_check
+.complete:
         mov     dword [rdi],0x4000
         mov     eax,[rsi+ohci_td]
         shr     eax,28
