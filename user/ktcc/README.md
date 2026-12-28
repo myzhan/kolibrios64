@@ -906,6 +906,11 @@ Opening a directory returns `NULL` with `errno` set to `EISDIR`.
 `FILE` object. Use `fclose` for streams allocated by `fopen` so the
 library also frees the object. Both functions preserve caller storage.
 
+The original KTCC shortcuts `getc()` and `putc(ch)` use standard input
+and output. Explicit `getc(stream)` and `putc(ch, stream)` still accept
+other streams. Taking the address of either function selects the
+standard stream-argument form.
+
 Use `setbuf` or `setvbuf` for full or line buffering. Use `fflush` to
 check for write errors before closing. `freopen` can redirect a stream.
 `tmpfile` creates a file exclusively under /tmp0/1 when available and

@@ -65,6 +65,12 @@ int getc(FILE *);
 int putc(int,FILE *);
 int getchar(void);
 int putchar(int);
+/* libc.obj also accepted getc() and putc(ch) on the standard streams.
+   An empty stream argument stringifies to "" and leaves a legal trailing
+   comma in the initializer. Evaluate the stream only once, also in C99. */
+#define getc(stream) (getc)(((FILE *[2]){stdin,stream})[sizeof(#stream)>1])
+#define K64_STDIO_PICK(_1,_2,fn,...) fn
+#define putc(...) K64_STDIO_PICK(__VA_ARGS__,(putc),putchar,0)(__VA_ARGS__)
 char *fgets(char *,int,FILE *);
 /* Legacy KTCC compatibility. Use fgets for bounded input. */
 char *gets(char *);

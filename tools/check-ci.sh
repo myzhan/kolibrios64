@@ -503,6 +503,7 @@ run_qemu_desktop() {
     run_check ktcc-boxlib-original python3 tests/stage2-desktop/check-ktcc-boxlib-original.py --bin-dir "$bin"
     run_check ktcc-std-address python3 -B tests/stage2-desktop/check-ktcc-std-address.py --bin-dir "$bin"
     run_check ktcc-whois-source python3 -B tests/stage2-desktop/check-ktcc-whois-source.py --bin-dir "$bin"
+    run_check ktcc-getc python3 -B tests/stage2-desktop/check-ktcc-getc.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {
