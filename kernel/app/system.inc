@@ -375,6 +375,8 @@ app_h_system:
         je      .fullscreen
         cmp     rax, SYSTEM_RAMDISK_READ
         je      .ramdisk
+        cmp     rax, SYSTEM_RAMDISK_FLOPPY
+        je      .floppy
         cmp     rax, SYSTEM_DISK_INFO
         je      .disk
         cmp     rax, SYSTEM_OPTICAL_TRAY
@@ -1274,6 +1276,10 @@ app_h_system:
 .set_pointer_owner:
         mov     [rcx],rdx
         xor     eax,eax
+        jmp     .out
+.floppy:
+        mov     rcx, [r12 + CPU_FRAME_RSI]
+        call    fdc_save_image
         jmp     .out
 .ramdisk:
         mov     rcx, r12

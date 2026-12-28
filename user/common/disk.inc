@@ -97,6 +97,7 @@ ATA_HEALTH_DISABLED = 2
 ; length, R8 expected generation. Returns bytes or a negative error.
 SYSTEM_RAMDISK_READ = 44
 RAMDISK_READ_MAX = 32768
+SYSTEM_RAMDISK_FLOPPY = 222  ; RSI = 1 or 2, RAX = 0 success or 1 failure
 
 ; RSI = mounted volume slot (resolve paths with VOLUMES_PATH).
 ; RAX = usable byte capacity, RDX = free bytes, R8 = allocation unit

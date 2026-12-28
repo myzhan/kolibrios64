@@ -1,4 +1,4 @@
-; RDsave 1.44, native FAT32 image export with the original button positions.
+; RDsave 1.44, native floppy and FAT32 image export with the original button positions.
 use64
 APP_BASE = 0x100400000
 org APP_BASE
@@ -201,6 +201,28 @@ start:
         jne     .copy
         mov     byte [editing], 0
         call    query
+        ; Only exact /fd/1 and /fd/2 paths select destructive raw output.
+        mov     eax, dword [path]
+        or      eax, 0x00202000
+        cmp     eax, '/fd/'
+        jne     .file
+        lea     rbp, [bad_path]
+        cmp     dword [path_len], 5
+        jne     .message
+        movzx   esi, byte [path+4]
+        sub     esi, '1'
+        cmp     esi, 1
+        ja      .message
+        inc     esi
+        mov     edi, SYSTEM_RAMDISK_FLOPPY
+        mov     eax, SYS_SYSTEM
+        syscall
+        lea     rbp, [saved]
+        test    rax, rax
+        jz      .message
+        lea     rbp, [floppy_error]
+        jmp     .message
+.file:
         cmp     dword [volumes], 0
         je      .draw
         lea     rbp, [bad_path]
@@ -336,6 +358,7 @@ save_label db 'Save',0
 cancel_label db 'Cancel',0
 select_label db 'Select',0
 saving db 'Saving in progress...',0
+floppy_error db 'Check 1440 KiB image and floppy drive',0
 saved db 'RAM-drive saved successfully',0
 no_image db 'No firmware RAM disk loaded',0
 no_target db 'No writable external FAT32 volume',0

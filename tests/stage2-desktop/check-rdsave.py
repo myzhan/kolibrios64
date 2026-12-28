@@ -8,18 +8,17 @@ h = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
 ROOT = h['ROOT']
 
 
+def message(f, label):
+    ink, back = bytes.fromhex('141414'), bytes.fromhex('d4d0c8')
+    expected = h['runtime']['glyph_line'](label, ink, back)
+    width = 8 * len(label) * 3
+    begin = 3 * ((200 + 24 + 93) * 1024 + 212)
+    return all(f[begin + y*3072:begin + y*3072 + width] == expected[y*width:(y+1)*width]
+               for y in range(16))
+
+
 def check(art, target, source):
     d = h['Desktop'](art)
-    rt = h['runtime']
-
-    def message(f, label):
-        ink, back = bytes.fromhex('141414'), bytes.fromhex('d4d0c8')
-        expected = rt['glyph_line'](label, ink, back)
-        width = 8 * len(label) * 3
-        begin = 3 * ((200 + 24 + 93) * 1024 + 212)
-        return all(f[begin + y*3072:begin + y*3072 + width] == expected[y*width:(y+1)*width]
-                   for y in range(16))
-
     d.click(32, 754)
     d.click(96, 727)
     d.click(354+165, 307+134)

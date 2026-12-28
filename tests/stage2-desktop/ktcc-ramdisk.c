@@ -1,5 +1,5 @@
 /* First run on a disk-only machine, then as the firmware RAM disk's Run app. */
-#include <sys/ramdisk.h>
+#include <sys/ksys.h>
 #include <string.h>
 
 #define CHECK(expr) do { if (!(expr)) return __LINE__; } while (0)
@@ -12,6 +12,21 @@ static int export_and_check(void)
 {
     k64_file_reply image = k64_file_transfer(13, 44, 0, 0, 0, 0, 0);
     CHECK(image.result > 0);
+    CHECK(_ksys_save_ramdisk_fd(0) == 1);
+    CHECK(_ksys_save_ramdisk_fd(3) == 1);
+    CHECK(_ksys_save_ramdisk_fd(0xffffffffu) == 1);
+    CHECK(k64_call(13, 222, 0x100000001L, 0, 0) == 1);
+    if (image.result == 1440 * 1024) {
+        self_status = _ksys_save_ramdisk_fd(1);
+        CHECK(self_status == 1); /* write protected */
+        missing_status = _ksys_save_ramdisk_fd(2);
+        CHECK(missing_status == 0);
+        save_status = _ksys_save_ramdisk_hd("0:/raw.img");
+        CHECK(save_status == 0);
+        return 0;
+    }
+    CHECK(_ksys_save_ramdisk_fd(1) == 1);
+    CHECK(_ksys_save_ramdisk_fd(2) == 1);
     CHECK(_ksys_save_ramdisk_hd(NULL) == 7);
     self_status = _ksys_save_ramdisk_hd("0:/rd.img");
     CHECK(self_status == 10);
@@ -50,6 +65,7 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "nodisk")) {
         CHECK(k64_call(13, 44, 0, 0, 0) < 0);
         CHECK(_ksys_save_ramdisk_hd("0:/rd.img") == 11);
+        CHECK(_ksys_save_ramdisk_fd(1) == 1);
         return 0;
     }
 

@@ -3516,6 +3516,8 @@ RTC 专项覆盖 BCD、闰日、世纪保留和非法值。任务专项检查调
 
 ### KTCC 设备开关、显示、系统目录和 RAM 盘导出
 
+`check-ktcc-ramdisk.py` 还会生成一个 1,440 KiB 的逐扇区编号镜像，作为固件 RAM 盘传入。此时从外部 FAT32 盘启动桌面。第一轮用系统内编译的 C 程序验证只读 A 盘、可写 B 盘、非法盘号及外部卷 0 的文件导出。第二轮在 RDsave 输入 `/FD/1/x` 检查拒绝，再输入 `/FD/1` 确认成功提示。每次均核对源数据、目标全部 2,880 个扇区和相邻盘。另在普通 FAT32 RAM 盘启动时挂一张空白软盘，确认容量不符时内容不变。
+
 ```sh
 for name in sysheaders access drawlimits blitter dirkey ramdisk; do
     python3 -B "tests/stage2-desktop/check-ktcc-$name.py" --bin-dir build/fasm2 || exit 1

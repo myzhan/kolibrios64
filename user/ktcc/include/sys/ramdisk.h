@@ -4,6 +4,12 @@
 
 extern long k64_generation(void);
 
+/* 16. Save the complete original-size image on drive A or B. */
+static inline int _ksys_save_ramdisk_fd(uint32_t floppy_id)
+{
+    return k64_call(13, 222, floppy_id, 0, 0) != 0;
+}
+
 /* 18.6. Stage a complete firmware RAM disk on a distinct FAT32 medium.
  * Source writes invalidate SYSTEM_RAMDISK_READ's generation. A separate
  * media token guards every write against removal or slot reuse. */
@@ -37,7 +43,8 @@ static inline uint32_t _ksys_save_ramdisk_hd(const char *ramdisk_path)
     if (slot < 0) return k64_file_error(slot, 2);
     long medium = k64_call(12, 0x32444d56, slot, 0, 0);
     if (medium < 0) return k64_file_error(medium, 2);
-    if (!medium) return KSYS_FS_ERR_10;
+    /* Raw floppy snapshots boot from a separate FAT32 medium zero. */
+    if (!medium && image.result != 1440 * 1024) return KSYS_FS_ERR_10;
 
     const long checked = 1L << 32;
     void *buffer = _ksys_alloc(32768);

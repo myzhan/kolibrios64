@@ -121,6 +121,7 @@ include '../drivers/block/ahci.inc'
 include '../drivers/block/sdhci.inc'
 include '../drivers/block/nvme.inc'
 include '../drivers/block/ramdisk.inc'
+include '../drivers/block/fdc.inc'
 include '../drivers/block/tmpdisk.inc'
 include '../drivers/block/image.inc'
 end if

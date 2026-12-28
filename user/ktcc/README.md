@@ -1327,4 +1327,10 @@ Use the public wrappers when porting the original C applications.
   disk to a separate writable FAT32 volume. Check the destination first.
   A successful export replaces any existing file. The copy uses a 32 KiB
   buffer and checks the source write generation and destination media
-  generation. Floppy export (function 16) is still unavailable.
+  generation.
+- `_ksys_save_ramdisk_fd(1)` and `_ksys_save_ramdisk_fd(2)` implement
+  function 16 for a 1,440 KiB firmware image. They overwrite the entire
+  selected diskette. The call returns zero after readback or one on
+  failure. A failed transfer can leave a partially written disk.
+  With this exact raw image size the desktop boots from a separate
+  FAT32 disk. Larger system images require file export instead.

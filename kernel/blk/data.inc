@@ -61,6 +61,8 @@ blk_ramdisk_base:       dq 0
 blk_ramdisk_tail:       dq 7 dup 0    ; unused BootInfo chunk addresses stay zero
 blk_ramdisk_bytes:      dq 0
 blk_ramdisk_generation: dq 0
+fdc_buffer:             dq 0
+fdc_busy:               dq 0
 BLK_MEDIUM_READY = 0
 BLK_MEDIUM_READ = 8
 BLK_MEDIUM_WRITE = 16

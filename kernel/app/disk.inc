@@ -231,8 +231,12 @@ app_h_ramdisk_read:
         cmp     dword [fs_volume_geometry+rax+fs_iso_blocks-fs_ready],0
         jne     .next
         movzx   ecx,byte [fs_volume_medium+r13]
-        test    ecx, ecx             ; index 0 is the firmware RAM disk
+        ; Only mounted firmware images occupy medium zero.
+        cmp     qword [blk_ramdisk_bytes], BLK_FLOPPY_BYTES
+        je      .external
+        test    ecx, ecx
         jz      .next
+.external:
         call    blk_select_medium
         cmp     byte [blk_readonly], 0
         jne     .next

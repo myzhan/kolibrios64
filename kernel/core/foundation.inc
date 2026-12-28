@@ -419,6 +419,15 @@ end if
 if defined K64_RUNTIME
         test    qword [rcx + MM_BOOTINFO.flags], MM_BOOTINFO_FLAG_INITRAMFS
         jz      .external_blk
+        ; A raw floppy snapshot cannot host the FAT32 desktop. Keep it
+        ; pinned for byte reads and export, boot from an external volume.
+        cmp     qword [rcx + MM_BOOTINFO.initramfs_size], BLK_FLOPPY_BYTES
+        jne     .mount_ramdisk
+        mov     rax, [rcx + MM_BOOTINFO.initramfs_addr]
+        mov     [blk_ramdisk_base], rax
+        mov     qword [blk_ramdisk_bytes], BLK_FLOPPY_BYTES
+        jmp     .external_blk
+.mount_ramdisk:
         call    blk_ramdisk_init
         jmp     .blk_status
 .external_blk:
