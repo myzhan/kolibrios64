@@ -118,6 +118,21 @@ static unsigned map_count,map_size,prefix_len;
 static const char *symbol_prefix,*section_prefix,*alloc_prefix,*option_error;
 static char *name_buffer;
 static int renaming,name_conflict;
+static unsigned reverse_group,stride,lane,lane_width;
+static int transform(void) { return reverse_group || stride; }
+
+static int decimal_option(const char *s,unsigned *n) {
+    if(*s=='+') s++;
+    if(!*s) return 0;
+    unsigned value=0;
+    while(*s) {
+        unsigned digit=*s++-'0';
+        if(digit>9 || value>(0x7fffffffu-digit)/10) return 0;
+        value=value*10+digit;
+    }
+    *n=value;
+    return 1;
+}
 
 // Like BFD's addsym_node, use the original name for the insertion point
 // and the final section name for the definition. Re-resolve both in each
@@ -392,8 +407,9 @@ static int format_code(const char *s) {
 }
 static int options(int count,int strip) {
     enum { OPT_GLOBALIZE=256, OPT_DROP_UNUSED, OPT_PREFIX, OPT_SECTIONS,
-           OPT_ALLOC_SECTIONS, OPT_DEBUGLINK, OPT_ADD_SYMBOL, OPT_LIST };
-    int end=0;
+           OPT_ALLOC_SECTIONS, OPT_DEBUGLINK, OPT_ADD_SYMBOL, OPT_REVERSE, OPT_WIDTH, OPT_LIST };
+    int end=0,have_lane=0,have_width=0;
+    lane_width=1;
     for(int i=0;i<count;i++) {
         char *p=paths[i],*value=0;
         if(end || *p!='-') { files[file_count++]=p; continue; }
@@ -428,6 +444,13 @@ static int options(int count,int strip) {
             else if(same(p,"--input-target")) op='I';
             else if(same(p,"--output-target")) op='O';
             else if(same(p,"--binary-architecture")) op='B';
+            else if(!strip && same(p,"--reverse-bytes")) op=OPT_REVERSE;
+            else if(!strip && same(p,"--byte")) op='b';
+            else if(!strip && same(p,"--interleave-width")) op=OPT_WIDTH;
+            else if(!strip && same(p,"--interleave")) {
+                op='i';
+                if(!value) value="4";
+            }
             else if(same(p,"--rename-section")) op='r';
             else if(same(p,"--set-section-flags")) op='f';
             else if(same(p,"--redefine-sym")) op='n';
@@ -466,7 +489,7 @@ static int options(int count,int strip) {
                 else if(*p=='s' && strip) { all=1; dwo=debug_only=0; }
                 else if(*p=='g' || *p=='d') { debug=1; dwo=debug_only=0; }
                 else if(*p=='I'||*p=='O'||*p=='B'||*p=='j'||*p=='R'||*p=='K'||*p=='N'||*p=='o'||
-                        (!strip && (*p=='L'||*p=='G'||*p=='W'))) {
+                        (!strip && (*p=='L'||*p=='G'||*p=='W'||*p=='i'||*p=='b'))) {
                     op=*p;
                     if(p[1]) value=p+1;
                     break;
@@ -478,6 +501,18 @@ static int options(int count,int strip) {
         if(!value || (!*value && op!=OPT_SECTIONS && op!=OPT_ALLOC_SECTIONS)) return 0;
         if(op=='I') input_format=format_code(value);
         else if(op=='O') output_format=format_code(value);
+        else if(op==OPT_REVERSE || op==OPT_WIDTH || op=='b' || op=='i') {
+            unsigned n;
+            if(!decimal_option(value,&n) || (!n && op!='b') || (op==OPT_REVERSE && (n&1))) {
+                option_error=op==OPT_REVERSE?"--reverse-bytes requires a positive even number":
+                                             "invalid interleave parameter";
+                return 0;
+            }
+            if(op==OPT_REVERSE) reverse_group=n;
+            else if(op=='i') stride=n;
+            else if(op=='b') { lane=n; have_lane=1; }
+            else { lane_width=n; have_width=1; }
+        }
         else if(op>=OPT_LIST) { if(!symbol_file(op-OPT_LIST,value)) return 0; }
         else if(op==OPT_PREFIX) { symbol_prefix=value; prefix_len=length(value); }
         else if(op==OPT_SECTIONS) section_prefix=value;
@@ -523,6 +558,11 @@ static int options(int count,int strip) {
             if(!rule(action,value)) return 0;
         }
         if(input_format<0 || output_format<0) return 0;
+    }
+    if((stride || have_lane || have_width) &&
+       (!have_lane || lane>=stride || lane_width>stride-lane)) {
+        option_error="--interleave requires --byte and a range within the stride";
+        return 0;
     }
     if(!file_count || (strip && output_path && file_count>1)) return 0;
     if(strip) {
@@ -601,7 +641,7 @@ static int section_tables(void) {
 static int dump_only(void) {
     return dumps && dumps==rule_count && !elf_rules && !symbol_prefix && !section_prefix && !alloc_prefix &&
            !all && !debug && !unused && !locals &&
-           !temporary && !dwo && !debug_only && output_format!=RAW && output_format!=COFF;
+           !temporary && !dwo && !debug_only && !transform() && output_format!=RAW && output_format!=COFF;
 }
 
 static int strings(unsigned idx) {
@@ -1058,24 +1098,87 @@ static int raw_part(unsigned i) {
     return s->type!=NOBITS && s->size && (only || (s->flags&ALLOC)) &&
            i!=shstrings && i!=symtab && i!=strtab && i!=shndx && selected(names[i]);
 }
+
+// BFD reverses complete groups before selecting bytes. Work from the
+// original buffer so --dump-section still sees the unmodified input.
+static const char *transform_error;
+static unsigned byte_size(unsigned size) {
+    if(reverse_group && size%reverse_group) {
+        transform_error="section length must be divisible by --reverse-bytes";
+        return LIMIT+1;
+    }
+    if(!stride) return size;
+    unsigned tail=size%stride;
+    tail=tail>lane?tail-lane:0;
+    return size/stride*lane_width+(tail<lane_width?tail:lane_width);
+}
+
+static void copy_bytes(byte *dst,const byte *src,unsigned size) {
+    if(!stride) {
+        if(!reverse_group) memcpy(dst,src,size);
+        else for(unsigned i=0;i<size;i+=reverse_group)
+            for(unsigned j=reverse_group;j;j--) *dst++=src[i+j-1];
+        return;
+    }
+    // size <= LIMIT and stride <= INT_MAX. A final incomplete lane
+    // contributes only its available bytes.
+    for(unsigned i=lane;i<size;i+=stride) {
+        unsigned n=lane_width<size-i?lane_width:size-i;
+        for(unsigned j=i;j<i+n;j++) {
+            unsigned at=j;
+            if(reverse_group) {
+                unsigned rem=j%reverse_group;
+                at=j-rem+(reverse_group-1-rem);
+            }
+            *dst++=src[at];
+        }
+    }
+}
+
 static int flatten(void) {
+    // A linked image uses the divided load addresses. Unlike a plain
+    // section copy, two independent lanes can land at the same offset.
+    // Use the idle symbol workspace as a bitmap of written bytes.
+    unsigned divisor=stride?stride:1;
+    byte *occupied=(byte *)new_symbols;
     U64 base=~(U64)0;
-    for(unsigned i=1;i<original_count;i++)
-        if(raw_part(i) && sections[i].address<base) base=sections[i].address;
-    if(base==~(U64)0) return 0;
+    int any=0;
+    for(unsigned i=1;i<original_count;i++) {
+        if(!raw_part(i)) continue;
+        unsigned n=byte_size(sections[i].size);
+        if(n>LIMIT) return 0;
+        any=1;
+        U64 address=sections[i].address/divisor;
+        if(n && address<base) base=address;
+    }
+    if(!any) return 0;
     for(unsigned i=1;i<original_count;i++) {
         Section *s=sections+i;
         if(!raw_part(i)) continue;
-        U64 pos=s->address-base;
+        unsigned n=byte_size(s->size);
+        if(!n) continue;
+        U64 pos=s->address/divisor-base;
         if(hdr.type==1) {
             U64 a=s->alignment?s->alignment:1;
             if(a>LIMIT) return 0;
             pos=(used+a-1)&-a;
         }
-        if(pos>LIMIT || s->size>LIMIT-pos) return 0;
+        if(pos>LIMIT || n>LIMIT-pos) return 0;
+        if(stride && hdr.type!=1) {
+            unsigned start=(used+7)/8,end=(pos+n+7)/8;
+            if(end>start) memset(occupied+start,0,end-start);
+            for(unsigned j=pos;j<pos+n;j++) {
+                unsigned bit=1u<<(j%8);
+                if(occupied[j/8]&bit) {
+                    transform_error="overlapping interleaved output sections";
+                    return 0;
+                }
+                occupied[j/8]|=bit;
+            }
+        }
         if(pos>used) memset(result_bytes+used,0,pos-used);
-        memcpy(result_bytes+pos,payload[i],s->size);
-        if(pos+s->size>used) used=pos+s->size;
+        copy_bytes(result_bytes+pos,payload[i],s->size);
+        if(pos+n>used) used=pos+n;
     }
     return 1;
 }
@@ -1134,6 +1237,10 @@ static int layout(void) {
                 if(new_index[u32(payload[i]+j)]) out->size+=4;
         }
         if(out->type==RELA) {
+            if(transform() && out->size) {
+                transform_error="cannot transform bytes with retained relocations";
+                return 0;
+            }
             unsigned target=out->info;
             U64 size=sections[target].size;
             out->info=new_index[target];
@@ -1173,6 +1280,12 @@ static int layout(void) {
         if(debug_only && !flags && (out->flags&ALLOC) &&
            (out->type==PROGBITS || out->type==X86_64_UNWIND || pointer_array(out->type)))
             out->type=NOBITS;
+        if(transform() && out->type==PROGBITS && i<original_count) {
+            out->size=byte_size(out->size);
+            if(out->size>LIMIT || (out->entsize && out->size%out->entsize)) return 0;
+            if(input_format==RAW)
+                resource_sym[2].value=resource_sym[3].value=out->size;
+        }
     }
     return n;
 }
@@ -1444,6 +1557,12 @@ static int assign_symbols(unsigned *count) {
 static int emit_elf(void) {
     unsigned n=layout();
     if(!n || reserve(64,1)<0 || !assign_symbols(&n)) return 0;
+    // Interleaving changes offsets, unlike a fixed-size byte reversal.
+    // Only binary input has a known start/end/size symbol convention.
+    if(stride && input_format!=RAW && new_index[symtab] && new_sections[new_index[symtab]].size>24) {
+        transform_error="cannot interleave with retained symbols";
+        return 0;
+    }
     Section *shstr=new_sections+new_index[shstrings];
     // fasm2 shares a single string table between the symbols and the
     // section names. Append to its existing strings before writing data.
@@ -1536,6 +1655,8 @@ static int emit_elf(void) {
                 }
             }
             s->size=used-pos;
+        } else if(transform() && s->type==PROGBITS && i<original_count) {
+            copy_bytes(data,payload[i],sections[i].size);
         } else if(s->type!=NOBITS) memcpy(data,payload[i],s->size);
     }
     int pos=reserve(n*64,8);
@@ -1631,14 +1752,20 @@ static int emit_coff(void) {
         memset(out+20,0,16);
         if(!(flags&128) && sections[i].size) {
             if(u32(s+20)<head) return 0;
-            int p=reserve(sections[i].size,4);
+            unsigned n=byte_size(sections[i].size);
+            int p=reserve(n,4);
             if(p<0) return 0;
-            put32(out+20,p);
-            memcpy(result_bytes+p,payload[i],sections[i].size);
+            put32(out+16,n);
+            if(n) put32(out+20,p);
+            copy_bytes(result_bytes+p,payload[i],sections[i].size);
         }
         if(all || !nr) {
             put32(out+36,flags&~RELOC_OVERFLOW);
             continue;
+        }
+        if(transform()) {
+            transform_error="cannot transform bytes with retained relocations";
+            return 0;
         }
         if(flags&128) return 0;
         unsigned extra=!!(flags&RELOC_OVERFLOW);
@@ -1703,6 +1830,10 @@ static int emit_coff(void) {
             kept+=1+aux;
         }
         i+=1+aux;
+    }
+    if(stride && kept) {
+        transform_error="cannot interleave with retained symbols";
+        return 0;
     }
     int pos=reserve(width*kept+4,4);
     if(pos<0) return 0;
@@ -1773,6 +1904,8 @@ static int emit_coff(void) {
 
 static const char *rewrite_object(const char *src) {
     for(int i=0;i<rule_count;i++) rules[i].matched=rules[i].occupied=0;
+    if(transform() && (debug_only || editing || dwo))
+        return "cannot combine byte transforms with section files or debug splitting";
     used=symcount=symtab=strtab=shndx=shstrings=sec_count=0;
     int is_elf=fits(0,4) && u32(source_bytes)==0x464c457f;
     int coff=0;
@@ -2134,6 +2267,7 @@ static const char *ar_import(Archive *a,ArMember *m) {
         off++;
     }
     if(off!=end) return "unexpected short import data";
+    if(transform()) return "cannot transform bytes in a COFF import";
     if(input_format==ELF || output_format==ELF || elf_rules || debug_only || dwo || editing)
         return "ELF operation on a COFF import";
     // Neither the public thunk nor its IAT slot can be independently
@@ -2363,6 +2497,7 @@ static const char *rewrite_archive(byte *file,unsigned size) {
 
 static const char *convert(const char *src,const char *dst) {
     name_conflict=0;
+    transform_error=0;
     long bytes=snapshot(src,source_bytes,LIMIT);
     if(bytes<0) return "cannot read input or file too large";
     input_size=bytes;
@@ -2377,6 +2512,7 @@ static const char *convert(const char *src,const char *dst) {
         error=rewrite_archive(file,input_size);
         source_bytes=file;
     } else error=rewrite_object(src);
+    if(transform_error) return transform_error;
     if(error) return error;
     const byte *output=dump_only() && input_format!=RAW?source_bytes:result_bytes;
     for(int i=0;i<rule_count;i++) {
@@ -2400,6 +2536,7 @@ int object_main(const char *args,int strip) {
     if(action!=1) {
         print(strip?"strip [-s|-S|--strip-unneeded] [-o file] object...\r\n":
               "objcopy [-I binary] [-O binary|elf64-x86-64] input [output]\r\n"
+              "  --reverse-bytes count   -i stride -b byte [--interleave-width width]\r\n"
               "  -j section   --rename-section old=new[,flags]   --redefine-sym old=new\r\n"
               "  --redefine-syms file   --prefix-symbols prefix\r\n"
               "  --add-symbol name=[section:]value[,local|global|weak][,function|object][,before=name]\r\n"

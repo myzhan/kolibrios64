@@ -3222,6 +3222,7 @@ python3 -B tests/stage2-desktop/check-ar-mri.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-symbols.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-add-symbol.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-imports.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-interleave.py --bin-dir build/fasm2
 ```
 
 [批处理程序](../tests/stage2-desktop/ktcc-batch.asm)在同一台 QEMU 中依次创建独立控制台会话。每条记录含有符号的 64 位退出状态、32 位输出字节数和原始输出。宿主等待完整记录再比较结果。
@@ -3230,6 +3231,7 @@ python3 -B tests/stage2-desktop/check-objcopy-imports.py --bin-dir build/fasm2
 - `check-ktcc-libtcc.py` 运行原版 libtcc_test.c 和 abitest.c 中启用的 19 项。核对原版重定义 EXIT_FAILURE 的警告、每项返回结果、回调、可写数据、诊断、跨上下文加载对象、tcc_run 和重建后的编译器。另验证普通 -ltcc 链接和直接启动程序。
 - `check-objcopy-add-symbol.py` 在客机中添加绝对符号和节内符号，检查重定位、排序、高节号扩展表、归档索引及无效输入的原文件保护，并用 KTCC 链接和执行。加 `--require-llvm` 强制使用宿主 LLVM 复核。
 - `check-objcopy-imports.py` 核对 Windows 静态库中的 COFF、BigObj 和短导入记录。检查同名 DLL 成员、两张符号索引、长文件名和错误时的文件保护。加 `--require-llvm` 验证 LLVM 生成的库经客机修改后能用 lld-link 链接。
+- `check-objcopy-interleave.py` 核对分组反转、按间隔抽取连续字节、尾组不足和 PE 地址间隙，检查输出重叠、错误参数及原文件保护。客机用 KTCC 链接资源对象。加 `--require-llvm` 检查转换后的 ELF64 和 AMD64 COFF 文件。
 - `check-ar-mri.py` 检查脚本和交互输入，使用普通 ar 重读保存的库。`check-objcopy-symbols.py` 检查 ELF64 绑定、ELF64 与 COFF 名称映射、重定位和 KTCC 链接结果。两组均检查错误时的文件保护。
 
 四核原生探针中的 [check_memory_library](../tests/stage2-desktop/library-probe.inc) 覆盖无效地址、长度上限、连续 16 次截断输入、匿名模块加载、源缓冲区清零后按名称调用和卸载。

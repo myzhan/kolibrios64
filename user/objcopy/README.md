@@ -34,6 +34,38 @@ The exported absolute symbol `_binary__asset_size` also holds the size.
 When the input path is relative, the leading slash and its corresponding
 underscore are absent.
 
+## Reversing bytes and splitting ROM images
+
+To reverse the byte order of each four-byte word, then keep its first
+two bytes, run
+
+```text
+objcopy -I binary -O binary --reverse-bytes=4 -i4 -b0 --interleave-width=2 /rom /high
+objcopy -I binary -O elf64-x86-64 -i4 -b2 --interleave-width=2 /rom /lane.o
+```
+
+The second command packages bytes 2 and 3 of each word without reversing
+them. The generated resource end and size symbols reflect the extracted
+length. Each selected section starts a new group. `--reverse-bytes` takes
+a positive even decimal count that divides every selected section size.
+Reversal takes place before extraction regardless of option order.
+
+`-i N` or `--interleave=N` sets the stride. Bare `--interleave` defaults
+to four. Supply the zero-based `-b N` or `--byte=N` within the stride.
+`--interleave-width=N` defaults to one and must fit between this byte and
+the end of the stride. An incomplete final stride yields only the bytes
+present. When extracting a linked PE or ELF image to binary, the tool
+divides each section's load address by the stride, fills gaps with zeros
+and rejects overlapping slices.
+
+Object output transforms ELF64 PROGBITS or initialized AMD64 COFF data.
+Use `-S` to discard relocations and symbols before interleaving an
+existing object. Retained relocations block both transforms, and retained
+symbols block interleaving because their offsets may change. Short import
+records, section additions or updates, and debug splitting cannot be
+combined with byte transforms. A simultaneous `--dump-section` saves the
+original bytes.
+
 ## Section files
 
 These objcopy commands attach a resource to an object, save the old
@@ -424,6 +456,7 @@ python3 -B tests/stage2-desktop/check-objcopy-add-symbol.py --bin-dir build/fasm
 python3 -B tests/stage2-desktop/check-objcopy-patterns.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-archive.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-imports.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objcopy-interleave.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-clang.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2
