@@ -66,6 +66,35 @@ records, section additions or updates, and debug splitting cannot be
 combined with byte transforms. A simultaneous `--dump-section` saves the
 original bytes.
 
+## Filling gaps and padding a ROM
+
+```text
+objcopy -O binary --gap-fill 0xff --pad-to 0x810000 /firmware.elf /rom
+objcopy -I binary -O elf64-x86-64 --gap-fill 0xff --pad-to 4096 /asset /page.o
+```
+
+`--pad-to` is an exclusive end address. If the first selected byte in
+the firmware loads at `0x800000`, the first command produces at least
+64 KiB. It never truncates data. `--gap-fill` supplies one byte for both
+internal gaps and trailing padding. It defaults to zero. A larger value
+is truncated to its low byte with a warning. Decimal, octal and hexadecimal
+arguments are accepted.
+
+For padded binary output the tool resolves ELF64 load addresses from
+`PT_LOAD` physical addresses and file offsets as in `bfd/elf.c`. It keeps
+virtual addresses if multiple segments all have zero physical addresses.
+It rejects ambiguous overlapping virtual segments, inconsistent file
+ranges, overlapping output data, wrapping addresses and output over
+64 MiB. PE images use ImageBase plus the section RVA. Interleaving
+divides the load addresses first, so `--pad-to` refers to the output
+address space. Relocatable input with all addresses zero uses the
+existing aligned section order and starts at zero.
+
+Padding an ELF64 resource built with `-I binary` adjusts both the end and
+size symbols. The second command above makes the resource at least one
+page long. Padding is limited to binary output and wrapping binary input
+as an ELF64 resource. Apply section additions and updates separately.
+
 ## Section files
 
 These objcopy commands attach a resource to an object, save the old
@@ -355,6 +384,7 @@ archive is written only after every member has been processed.
 | Option | Effect |
 | --- | --- |
 | `-I binary`, `-O binary` | Embed bytes in an ELF64 object or extract initialized sections. |
+| `--gap-fill byte`, `--pad-to address` | Fill gaps and extend the last selected range. |
 | `-j name`, `-R name` | Select or remove sections by pattern. Repeat for additional patterns. |
 | `--add-section name=file` | Append the file as a new ELF section. The final name must be unused. |
 | `--update-section name=file` | Replace one retained input section, including growing or shrinking it. |
@@ -457,6 +487,7 @@ python3 -B tests/stage2-desktop/check-objcopy-patterns.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-archive.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-imports.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-interleave.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objcopy-padding.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-clang.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2

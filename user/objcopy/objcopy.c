@@ -119,6 +119,9 @@ static const char *symbol_prefix,*section_prefix,*alloc_prefix,*option_error;
 static char *name_buffer;
 static int renaming,name_conflict;
 static unsigned reverse_group,stride,lane,lane_width;
+static int padding;
+static byte gap_byte;
+static U64 pad_to;
 static int transform(void) { return reverse_group || stride; }
 
 static int decimal_option(const char *s,unsigned *n) {
@@ -407,7 +410,8 @@ static int format_code(const char *s) {
 }
 static int options(int count,int strip) {
     enum { OPT_GLOBALIZE=256, OPT_DROP_UNUSED, OPT_PREFIX, OPT_SECTIONS,
-           OPT_ALLOC_SECTIONS, OPT_DEBUGLINK, OPT_ADD_SYMBOL, OPT_REVERSE, OPT_WIDTH, OPT_LIST };
+           OPT_ALLOC_SECTIONS, OPT_DEBUGLINK, OPT_ADD_SYMBOL, OPT_REVERSE, OPT_WIDTH,
+           OPT_GAP, OPT_PAD, OPT_LIST };
     int end=0,have_lane=0,have_width=0;
     lane_width=1;
     for(int i=0;i<count;i++) {
@@ -444,6 +448,8 @@ static int options(int count,int strip) {
             else if(same(p,"--input-target")) op='I';
             else if(same(p,"--output-target")) op='O';
             else if(same(p,"--binary-architecture")) op='B';
+            else if(!strip && same(p,"--gap-fill")) op=OPT_GAP;
+            else if(!strip && same(p,"--pad-to")) op=OPT_PAD;
             else if(!strip && same(p,"--reverse-bytes")) op=OPT_REVERSE;
             else if(!strip && same(p,"--byte")) op='b';
             else if(!strip && same(p,"--interleave-width")) op=OPT_WIDTH;
@@ -501,6 +507,19 @@ static int options(int count,int strip) {
         if(!value || (!*value && op!=OPT_SECTIONS && op!=OPT_ALLOC_SECTIONS)) return 0;
         if(op=='I') input_format=format_code(value);
         else if(op=='O') output_format=format_code(value);
+        else if(op==OPT_GAP || op==OPT_PAD) {
+            U64 n;
+            if((op==OPT_PAD && *value=='-') || !symbol_value(value,&n)) {
+                option_error="invalid fill value or padding address";
+                return 0;
+            }
+            padding=1;
+            if(op==OPT_PAD) pad_to=n;
+            else {
+                if(n>255) print("objcopy: warning: truncating --gap-fill to one byte\r\n");
+                gap_byte=n;
+            }
+        }
         else if(op==OPT_REVERSE || op==OPT_WIDTH || op=='b' || op=='i') {
             unsigned n;
             if(!decimal_option(value,&n) || (!n && op!='b') || (op==OPT_REVERSE && (n&1))) {
@@ -558,6 +577,11 @@ static int options(int count,int strip) {
             if(!rule(action,value)) return 0;
         }
         if(input_format<0 || output_format<0) return 0;
+    }
+    if(padding && output_format!=RAW &&
+       (input_format!=RAW || output_format==COFF || editing || dwo || debug_only)) {
+        option_error="padding requires binary output or a binary resource";
+        return 0;
     }
     if((stride || have_lane || have_width) &&
        (!have_lane || lane>=stride || lane_width>stride-lane)) {
@@ -641,7 +665,8 @@ static int section_tables(void) {
 static int dump_only(void) {
     return dumps && dumps==rule_count && !elf_rules && !symbol_prefix && !section_prefix && !alloc_prefix &&
            !all && !debug && !unused && !locals &&
-           !temporary && !dwo && !debug_only && !transform() && output_format!=RAW && output_format!=COFF;
+           !temporary && !dwo && !debug_only && !transform() && !padding &&
+           output_format!=RAW && output_format!=COFF;
 }
 
 static int strings(unsigned idx) {
@@ -895,6 +920,13 @@ static int coff_read(void) {
     unsigned start=pos+coff_header+optional;
     if(!fits(start,40ull*n)) return 0;
     if(pe && (optional<2 || u16(h+20)!=(cpu==0x8664?0x20b:0x10b))) return 0;
+    U64 image_base=0;
+    if(pe && padding) {
+        // The end address is absolute. A PE32+ ImageBase can exceed 4 GiB.
+        if(optional<32) return 0;
+        image_base=u32(h+20+28);
+        if(cpu==0x8664) image_base=(image_base<<32)|u32(h+20+24);
+    }
     // A synthetic zero slot is useful internally. The PE count can be
     // 65535 and BigObj can exceed that, so never store it in ELF e_shnum.
     original_count=n+1;
@@ -933,7 +965,13 @@ static int coff_read(void) {
                     starts(name,".gnu.linkonce.wi.") || starts(name,".gnu.linkonce.wt.");
             alloc=(flags&0xa0) || ((flags&0x40) && !dbg);
         }
-        sections[i]=(Section){.type=off?PROGBITS:NOBITS,.size=size,.address=u32(s+12),
+        U64 address=u32(s+12);
+        if(image_base && address) {
+            U64 max=cpu==0x8664?~(U64)0:0xffffffffu;
+            if(address>max-image_base || size>max-image_base-address) return 0;
+            address+=image_base;
+        }
+        sections[i]=(Section){.type=off?PROGBITS:NOBITS,.size=size,.address=address,
             .flags=alloc?ALLOC:0,.alignment=a?1u<<(a-1):1};
         payload[i]=source_bytes+off;
     }
@@ -1099,6 +1137,57 @@ static int raw_part(unsigned i) {
            i!=shstrings && i!=symtab && i!=strtab && i!=shndx && selected(names[i]);
 }
 
+// BFD's ELF loader computes the load address from the PT_LOAD physical
+// address and the section's file displacement. This matters for data
+// stored in ROM and copied to a different virtual address on startup.
+typedef struct {
+    U32 type,flags;
+    U64 offset,vaddr,paddr,filesz,memsz,align;
+} Segment;
+_Static_assert(sizeof(Segment)==56,"ELF64 program header");
+
+static int load_addresses(void) {
+    if(!hdr.program_count) return 1;
+    unsigned count=hdr.program_count==0xffff?sections[0].info:hdr.program_count;
+    if(!count || hdr.programs<64 || hdr.program_size!=sizeof(Segment) ||
+       !fits(hdr.programs,(U64)count*sizeof(Segment))) return 0;
+    // Reuse the binary writer's idle workspace until it initializes its
+    // occupancy bitmap. PT_LOAD entries must be in virtual address order.
+    Segment *load=(Segment *)new_symbols;
+    unsigned n=0;
+    int physical=0;
+    for(unsigned i=0;i<count;i++) {
+        Segment p;
+        memcpy(&p,source_bytes+hdr.programs+i*sizeof p,sizeof p);
+        if(p.type!=1) continue;
+        if(p.filesz>p.memsz || !fits(p.offset,p.filesz) ||
+           p.vaddr+p.memsz<p.vaddr || p.paddr+p.filesz<p.paddr) return 0;
+        if(!p.memsz) continue;
+        if(n && p.vaddr<load[n-1].vaddr+load[n-1].memsz) return 0;
+        load[n++]=p;
+        if(p.paddr) physical=1;
+    }
+    // Some linkers leave every physical address zero. Match bfd/elf.c
+    // and keep the VMAs rather than collapsing multiple segments to 0.
+    if(!n) return 1;
+    for(unsigned i=1;i<original_count;i++) {
+        Section *s=sections+i;
+        if(!(s->flags&ALLOC) || !raw_part(i)) continue;
+        unsigned low=0,high=n;
+        while(low<high) {
+            unsigned mid=(low+high)/2;
+            if(load[mid].vaddr>s->address) high=mid;
+            else low=mid+1;
+        }
+        if(!low) return 0;
+        Segment *p=load+low-1;
+        if(s->offset<p->offset || s->offset+s->size>p->offset+p->filesz ||
+           s->size>p->memsz || s->address-p->vaddr>p->memsz-s->size) return 0;
+        if(physical || n==1) s->address=p->paddr+(s->offset-p->offset);
+    }
+    return 1;
+}
+
 // BFD reverses complete groups before selecting bytes. Work from the
 // original buffer so --dump-section still sees the unmodified input.
 static const char *transform_error;
@@ -1142,43 +1231,55 @@ static int flatten(void) {
     unsigned divisor=stride?stride:1;
     byte *occupied=(byte *)new_symbols;
     U64 base=~(U64)0;
-    int any=0;
+    int any=0,positioned=hdr.type!=1;
     for(unsigned i=1;i<original_count;i++) {
         if(!raw_part(i)) continue;
+        if(padding && sections[i].address) positioned=1;
+        if(padding && sections[i].address+sections[i].size<sections[i].address) return 0;
         unsigned n=byte_size(sections[i].size);
         if(n>LIMIT) return 0;
         any=1;
         U64 address=sections[i].address/divisor;
         if(n && address<base) base=address;
     }
-    if(!any) return 0;
+    if(!any && !(padding && input_format==RAW && !input_size && selected(".data"))) return 0;
+    if(!positioned) base=0;
     for(unsigned i=1;i<original_count;i++) {
         Section *s=sections+i;
         if(!raw_part(i)) continue;
         unsigned n=byte_size(s->size);
         if(!n) continue;
         U64 pos=s->address/divisor-base;
-        if(hdr.type==1) {
+        if(!positioned) {
             U64 a=s->alignment?s->alignment:1;
             if(a>LIMIT) return 0;
             pos=(used+a-1)&-a;
         }
         if(pos>LIMIT || n>LIMIT-pos) return 0;
-        if(stride && hdr.type!=1) {
+        if((stride || padding) && positioned) {
             unsigned start=(used+7)/8,end=(pos+n+7)/8;
             if(end>start) memset(occupied+start,0,end-start);
             for(unsigned j=pos;j<pos+n;j++) {
                 unsigned bit=1u<<(j%8);
                 if(occupied[j/8]&bit) {
-                    transform_error="overlapping interleaved output sections";
+                    transform_error="overlapping binary output sections";
                     return 0;
                 }
                 occupied[j/8]|=bit;
             }
         }
-        if(pos>used) memset(result_bytes+used,0,pos-used);
+        if(pos>used) memset(result_bytes+used,gap_byte,pos-used);
         copy_bytes(result_bytes+pos,payload[i],s->size);
         if(pos+n>used) used=pos+n;
+    }
+    if(pad_to>base && pad_to-base>used) {
+        U64 size=pad_to-base;
+        if(size>LIMIT) {
+            transform_error="padded binary exceeds file limit";
+            return 0;
+        }
+        memset(result_bytes+used,gap_byte,size-used);
+        used=size;
     }
     return 1;
 }
@@ -1280,8 +1381,9 @@ static int layout(void) {
         if(debug_only && !flags && (out->flags&ALLOC) &&
            (out->type==PROGBITS || out->type==X86_64_UNWIND || pointer_array(out->type)))
             out->type=NOBITS;
-        if(transform() && out->type==PROGBITS && i<original_count) {
+        if((transform() || padding) && out->type==PROGBITS && i<original_count) {
             out->size=byte_size(out->size);
+            if(pad_to>out->size) out->size=pad_to;
             if(out->size>LIMIT || (out->entsize && out->size%out->entsize)) return 0;
             if(input_format==RAW)
                 resource_sym[2].value=resource_sym[3].value=out->size;
@@ -1655,8 +1757,10 @@ static int emit_elf(void) {
                 }
             }
             s->size=used-pos;
-        } else if(transform() && s->type==PROGBITS && i<original_count) {
+        } else if((transform() || padding) && s->type==PROGBITS && i<original_count) {
             copy_bytes(data,payload[i],sections[i].size);
+            unsigned n=byte_size(sections[i].size);
+            if(n<s->size) memset(data+n,gap_byte,s->size-n);
         } else if(s->type!=NOBITS) memcpy(data,payload[i],s->size);
     }
     int pos=reserve(n*64,8);
@@ -1939,6 +2043,8 @@ static const char *rewrite_object(const char *src) {
     if(dump_only() && input_format!=RAW) {
         used=input_size;
     } else if(output_format==RAW) {
+        if(padding && !coff && hdr.type!=1 && !load_addresses())
+            return "invalid or ambiguous ELF load segments";
         if(!flatten()) return "cannot extract selected sections";
     } else if(coff) {
         if(output_format==ELF) return "use objconv for COFF to ELF conversion";
@@ -2537,6 +2643,7 @@ int object_main(const char *args,int strip) {
         print(strip?"strip [-s|-S|--strip-unneeded] [-o file] object...\r\n":
               "objcopy [-I binary] [-O binary|elf64-x86-64] input [output]\r\n"
               "  --reverse-bytes count   -i stride -b byte [--interleave-width width]\r\n"
+              "  --gap-fill byte   --pad-to end-address\r\n"
               "  -j section   --rename-section old=new[,flags]   --redefine-sym old=new\r\n"
               "  --redefine-syms file   --prefix-symbols prefix\r\n"
               "  --add-symbol name=[section:]value[,local|global|weak][,function|object][,before=name]\r\n"
