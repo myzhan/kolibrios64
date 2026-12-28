@@ -53,6 +53,154 @@ struct ObjImport {
         if (mode==4) printf(", export as %s",alias);
         printf(")");
     }
+    bool replace(CFileBuffer &file,const char *to) const {
+        if (!strcmp(name,to)) return true;
+        // A rename is local to the linker. Reconstruct the *original*
+        // entry point for NAME, NOPREFIX and UNDECORATE. Prefer these
+        // modes over EXPORTAS when the new spelling still allows it.
+        const char *entry=alias;
+        uint32 len=alias?strlen(alias):0,encoding=mode;
+        if (mode>=1 && mode<=3) {
+            entry=name;
+            if (mode!=1 && (*entry=='?' || *entry=='@' || *entry=='_')) ++entry;
+            const char *end=mode==3?strchr(entry,'@'):nullptr;
+            len=end?end-entry:strlen(entry);
+            if (!len) return false;
+            const char *plain=to+(*to=='?' || *to=='@' || *to=='_');
+            if (!strncmp(entry,to,len) && !to[len]) encoding=1;
+            else if (!strncmp(entry,plain,len) && !plain[len]) encoding=2;
+            else if (!memchr(entry,'@',len) && !strncmp(entry,plain,len) && plain[len]=='@')
+                encoding=3;
+            else encoding=4;
+            if (encoding!=4) entry=nullptr;
+        }
+        uint64 size=strlen(to)+1+strlen(dll)+1+(entry?len+1:0);
+        if (size+20>64*1024*1024) return false;
+        CMemoryBuffer body;
+        body.PushString(to);
+        body.PushString(dll);
+        if (entry) { body.Push(entry,len); body.Push("",1); }
+        uint32 bytes=body.GetDataSize();
+        uint16 flags=kind|(encoding<<2);
+        if (encoding==4 && mode!=4 && cmd.Verbose)
+            printf("\n  %s requires a linker supporting COFF EXPORTAS",to);
+        memcpy(file.Buf()+12,&bytes,4);
+        memcpy(file.Buf()+18,&flags,2);
+        file.SetDataSize(20);
+        file.Push(body.Buf(),bytes);
+        return true;
+    }
+};
+
+// Each short import has one physical name. A CODE or CONST member also
+// advertises the thunk, while DATA exports only the IAT spelling. Build
+// the complete translation before editing callers earlier in the library.
+class ObjImportPlan {
+    struct Change {
+        uint32 from,to,nextFrom,nextTo;
+        bool seen;
+    };
+    CMemoryBuffer strings;
+    CSList<Change> changes;
+    uint32 from[256]={},to[256]={};
+    static uint32 bucket(const char *s) {
+        uint32 h=0;
+        while (*s) h=h*33+uint8(*s++);
+        return h&255;
+    }
+    Change *lookup(const char *name,bool result) {
+        uint32 i=(result?to:from)[bucket(name)];
+        while (i) {
+            Change &c=changes[i-1];
+            if (!strcmp(name,strings.Buf()+(result?c.to:c.from))) return &c;
+            i=result?c.nextTo:c.nextFrom;
+        }
+        return nullptr;
+    }
+    bool remember(const char *old,const char *replacement) {
+        if (lookup(old,false) || lookup(replacement,true) ||
+            strings.GetDataSize()+strlen(old)+strlen(replacement)+2>64*1024*1024)
+            return false;
+        uint32 &a=from[bucket(old)],&b=to[bucket(replacement)];
+        uint32 src=strings.PushString(old),dst=strings.PushString(replacement);
+        changes.Push({src,dst,a,b,false});
+        a=b=changes.GetNumEntries();
+        return true;
+    }
+    // SymbolChange can return a pointer to its reusable prefix/suffix
+    // scratch buffer. Save the first result before evaluating the IAT.
+    bool collect(const ObjImport &item) {
+        if (cmd.Underscore || cmd.SegmentDot || (cmd.LibraryOptions & CMDL_LIBRARY_ADDMEMBER))
+            return false;
+        char plain[MAXSYMBOLLENGTH],iat[MAXSYMBOLLENGTH],next[MAXSYMBOLLENGTH];
+        if (strlen(item.name)+6>=sizeof(iat)) return false;
+        strcpy(iat,"__imp_");
+        strcpy(iat+6,item.name);
+        const char *p=nullptr;
+        int a=cmd.SymbolChange(item.name,&p,SYMT_PUBLIC);
+        if (a!=SYMA_NOCHANGE && a!=SYMA_CHANGE_NAME) return false;
+        if (a && (!p || !*p || strlen(p)+6>=sizeof(next))) return false;
+        strcpy(plain,a?p:item.name);
+        int b=cmd.SymbolChange(iat,&p,SYMT_PUBLIC);
+        if (b!=SYMA_NOCHANGE && b!=SYMA_CHANGE_NAME) return false;
+        if (b) {
+            if (!p || strncmp(p,"__imp_",6) || !p[6] || strlen(p)>=sizeof(next) ||
+                (a && strcmp(plain,p+6))) return false;
+            strcpy(plain,p+6);
+        }
+        if (!strcmp(plain,item.name)) return true;
+        strcpy(next,"__imp_");
+        strcpy(next+6,plain);
+        return remember(iat,next) && (item.kind==1 || remember(item.name,plain));
+    }
+public:
+    bool active=false;
+    bool scan(const char *p,uint32 bytes) {
+        ObjImport item;
+        if (!item.read(p,bytes)) { err.submit(2500); return false; }
+        active=true;
+        if (!collect(item)) { err.submit(2508,item.name); return false; }
+        return !err.Number();
+    }
+    bool rewrite(CFileBuffer &file) {
+        if (ObjImport::matches(file)) {
+            ObjImport item;
+            if (!item.read(file.Buf(),file.GetDataSize())) { err.submit(2500); return false; }
+            CMemoryBuffer iat;
+            iat.Push("__imp_",6);
+            iat.PushString(item.name);
+            Change *change=lookup(iat.Buf(),false);
+            if (change && !item.replace(file,strings.Buf()+change->to+6)) {
+                err.submit(2508,item.name);
+                return false;
+            }
+            return true;
+        }
+        ObjWideElf reader;
+        bool ok=reader.renameReferences(file,[&](const char *name,bool external)->const char * {
+            if (external) {
+                Change *c=lookup(name,false);
+                if (c) return strings.Buf()+c->to;
+            }
+            const char *replacement=nullptr;
+            int action=cmd.SymbolChange(name,&replacement,external?SYMT_EXTERNAL:SYMT_PUBLIC);
+            if (action==SYMA_NOCHANGE) return name;
+            return action==SYMA_CHANGE_NAME?replacement:nullptr;
+        });
+        if (!ok) err.submit(2508,file.FileName);
+        return ok;
+    }
+    bool check(CMemoryBuffer &names,CSList<SStringEntry> &index) {
+        if (!changes.GetNumEntries()) return true;
+        for (uint32 i=0;i<index.GetNumEntries();++i) {
+            const char *name=names.Buf()+index[i].String;
+            Change *c=lookup(name,true);
+            if (!c) continue;
+            if (c->seen) { err.submit(2509,name); return false; }
+            c->seen=true;
+        }
+        return true;
+    }
 };
 
 // An import library can have dozens of members with the same DLL name.
@@ -225,6 +373,16 @@ class ObjArchive {
 public:
     ObjArchive(CFileBuffer &input) : data(input.Buf()),size(input.GetDataSize()),
         offset(8),longStart(0),longSize(0) {}
+
+    bool plan(ObjImportPlan &imports) {
+        Entry e;
+        while (offset<size) {
+            if (!next(e)) { err.submit(2500); return false; }
+            if (e.kind==object && ObjImport::matches(data+e.start,e.bytes) &&
+                !imports.scan(data+e.start,e.bytes)) return false;
+        }
+        return true;
+    }
 
     bool valid() {
         if (size<8 || strncmp(data,"!<arch>\n",8)) return false;

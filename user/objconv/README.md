@@ -101,9 +101,30 @@ COFF output preserves short import records and rebuilds both symbol maps.
 CODE and CONST entries publish both the linker name and its `__imp_`
 symbol. DATA entries publish only the latter. A library can contain several
 members named after the same DLL. Objconv rejects ambiguous extraction,
-malformed import fields, renaming import symbols and conversion of import
-records into static ELF objects. The import regression uses `llvm-dlltool`
-when available to check libraries containing real descriptor objects.
+malformed import fields and conversion of import records into static ELF
+objects. The import regression uses `llvm-dlltool` when available to check
+libraries containing real descriptor objects.
+
+To rename the public linker spelling while retaining the DLL entry point,
+use `-nr` (exact name), `-np` (prefix) or `-ns` (suffix) on a COFF library.
+
+```
+objconv -fcoff64 -nr:open_file:client_open /mixed.lib /client.lib
+objconv -fcoff64 -nr:__imp_value:__imp_count /mixed.lib /data.lib
+```
+
+A change to the public name updates its `__imp_` spelling and vice versa.
+The tool scans all short records first so AMD64 COFF and BigObj callers
+can precede their definitions. Ordinals, DLL names, hints and existing
+export aliases survive a rename. Objconv keeps the original DLL spelling
+using NAME, NOPREFIX or UNDECORATE wherever possible. Otherwise the new
+record uses COFF EXPORTAS and requires a linker supporting this mode.
+In a local LLVM 18 test, `lld-link` interpreted an EXPORTAS record as an
+ordinal import. Use a compatible linker for this case. Both Windows indices are
+rebuilt. Conflicting pairs, colliding public definitions and changes that
+would require an additional thunk are rejected before saving the library.
+Longer reference names require a trailing COFF string table. Edit an
+existing library separately from adding or replacing its members.
 
 The large tests use 512 MiB of RAM and disposable FAT volumes. The BigObj
 test generates a real Windows AMD64 object with Clang, converts it in the

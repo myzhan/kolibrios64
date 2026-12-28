@@ -94,6 +94,18 @@ def library(text):
             cmd.OutputType!=FILETYPE_LIBRARY) { err.submit(2507,cmd.InputFile); return; }
         // Check word size''')
     text = text[:i] + preflight + text[j:]
+    text = replace_once(text, '    if (GetDataSize()) FixNames();', '''    if (GetDataSize()) FixNames();
+    ObjImportPlan imports;
+    if (!err.Number() && FileType==FILETYPE_LIBRARY && cmd.OutputType==FILETYPE_COFF &&
+        cmd.SymbolChangesRequested() && !(cmd.LibraryOptions & CMDL_LIBRARY_EXTRACTMEM) &&
+        !ObjArchive(*this).plan(imports)) return;''')
+    text = replace_once(text, '                MemberBuffer.Go();                   // Do required conversion',
+                        '''                if (imports.active) {
+                    if (!imports.rewrite(MemberBuffer)) return;
+                } else MemberBuffer.Go();''')
+    text = replace_once(text, '        // Make output library', '''
+        if (!imports.check(StringBuffer,StringEntries)) return;
+        // Make output library''')
     text = replace_once(text, '    // Get public string table\n    switch(member->GetFileType())',
                         '''    if (obj_member_names(*member,{StringBuffer,StringEntries,mindex})) return;
     switch(member->GetFileType())''')
@@ -111,6 +123,14 @@ def library(text):
 
 
 def patch_unit(name, text):
+    if name == 'error.cpp':
+        return replace_once(text, '   {2600, 2,', '''   {2508, 2, "Cannot preserve COFF import or reference while renaming %s"},
+   {2509, 2, "COFF import name conflicts with another definition: %s"},
+   {2600, 2,''')
+    if name == 'cmdline.cpp':
+        # A suffix rule can be longer than an unrelated short member name.
+        return replace_once(text, '== SYMA_CHANGE_SUFFIX && strcmp(oldname+onlen-n1len,',
+                            '== SYMA_CHANGE_SUFFIX && onlen>=n1len && strcmp(oldname+onlen-n1len,')
     if name == 'library.cpp':
         return library(text)
     if name == 'main.cpp':
@@ -119,8 +139,12 @@ def patch_unit(name, text):
        obj_special_dump(*this)) return;
    if (ObjImport::matches(*this)) {
       if (cmd.DumpOptions) obj_special_dump(*this);
-      else if (cmd.OutputType!=FILETYPE_COFF || cmd.SymbolChangesRequested() ||
+      else if (cmd.OutputType!=FILETYPE_COFF ||
                (cmd.DesiredWordSize && cmd.DesiredWordSize!=WordSize)) err.submit(2507,FileName);
+      else if (cmd.SymbolChangesRequested()) {
+         ObjImportPlan one;
+         if (one.scan(Buf(),GetDataSize())) one.rewrite(*this);
+      }
       return;
    }
    if (cmd.OutputType == CMDL_OUTPUT_DUMP) {''')
@@ -271,7 +295,8 @@ def generate(source, clang):
     with tempfile.TemporaryDirectory() as work:
         path = Path(work)/'objconv.cpp'
         path.write_text('\n'.join(parts)+'\n')
-        for name in ('main.cpp', 'library.cpp', 'containers.cpp', 'coff.cpp', 'cof2asm.cpp', 'cof2elf.cpp', 'elf2cof.cpp'):
+        for name in ('main.cpp', 'library.cpp', 'containers.cpp', 'coff.cpp', 'cof2asm.cpp',
+                     'cof2elf.cpp', 'elf2cof.cpp', 'error.cpp', 'cmdline.cpp'):
             (path.parent/name).write_text(patch_unit(name, (source/name).read_text()))
         asm = compile_c(path, clang, extra_flags=(
             '-I'+str(source), '-fno-strict-aliasing', '-Wno-unknown-warning-option',

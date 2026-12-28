@@ -438,6 +438,47 @@ class ObjWideElf : private ObjWideInput {
     }
 
 public:
+    // Mixed import libraries can contain callers of the short members.
+    // Change only symbol spellings, keeping the original section, auxiliary
+    // and relocation indices. Old string offsets may be shared by sections.
+    template<class Rename> bool renameReferences(CFileBuffer &input,Rename rename) {
+        file=input.Buf();
+        size=input.GetDataSize();
+        if (size<20 || input.WordSize!=64 ||
+            (obj_word(file)!=PE_MACHINE_X8664 && obj_dword(file)!=0xffff0000) ||
+            !read()) return false;
+        CMemoryBuffer more;
+        for (uint32 i=0;i<count;) {
+            const char *s=table+i*width;
+            uint32 aux=uint8(s[width-1]),kind=uint8(s[width-2]);
+            i+=1+aux;
+            if (kind!=COFF_CLASS_EXTERNAL && kind!=COFF_CLASS_WEAK_EXTERNAL) continue;
+            char buf[9];
+            const char *name=nameOf(s,false,buf);
+            if (!name) return false;
+            const char *to=rename(name,sectionOf(s)==0 && !obj_dword(s+8));
+            if (!to || !*to) return false;
+            if (!strcmp(name,to)) continue;
+            char *field=input.Buf()+(s-file);
+            memset(field,0,8);
+            if (strlen(to)<=8) memcpy(field,to,strlen(to));
+            else {
+                // Extending a nonterminal string table could overwrite
+                // live section contents. Refuse that layout before write.
+                if (names+nameBytes!=file+size ||
+                    size+more.GetDataSize()+strlen(to)+1>limit) return false;
+                uint32 at=nameBytes+more.PushString(to);
+                memcpy(field+4,&at,4);
+            }
+        }
+        if (more.GetDataSize()) {
+            uint32 total=nameBytes+more.GetDataSize();
+            memcpy(input.Buf()+(names-file),&total,4);
+            input.Push(more.Buf(),more.GetDataSize());
+        }
+        return true;
+    }
+
     bool publicNames(CFileBuffer &input,ObjArchiveIndex &out) {
         size=input.GetDataSize();
         file=input.Buf();
