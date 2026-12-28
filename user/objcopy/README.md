@@ -145,6 +145,34 @@ Overlaps, duplicate start records, missing EOF and data after EOF are
 errors. The 64 MiB file limit applies to the encoded file and to the
 decoded binary. A sparse HEX file can describe a much wider address span.
 
+## Motorola S-record firmware
+
+```text
+objcopy -I binary -O srec --change-section-lma .data=0x80000 --set-start 0x80000 /rom /rom.s28
+objcopy -O srec --srec-forceS3 --srec-len 32 /firmware.elf /code.s37
+objcopy -I srec -O binary --gap-fill 0xff /rom.s28 /restored
+objcopy -I srec -O ihex /code.s37 /code.hex
+objcopy -I ihex -O srec /code.hex /again.s37
+```
+
+The writer follows `bfd/srec.c` for the S0 header (up to 40 bytes of
+the destination path), uppercase hexadecimal, CRLF and the ones'
+complement checksum. The highest data address selects S1, S2 or S3,
+with an S9, S8 or S7 entry record. A higher entry point widens both
+records to preserve its address. Use `--srec-forceS3` to choose four
+address bytes unconditionally. The default is 16 data bytes per line.
+`--srec-len` clamps zero to one and large values to 252, 251 or 250
+bytes for S1, S2 or S3 respectively.
+
+The reader accepts an optional S0 header and optional S5 or S6 data
+record count. It requires one termination record. It checks counts,
+lengths, checksums, address bounds and overlapping ranges. S4 and
+vendor symbol extensions are unsupported. Direct conversions between
+Intel HEX and S-record sort the data by address and preserve sparse
+gaps and entry addresses without materializing a flat image. Use
+`--set-start` to override the entry. Text-to-text conversions support
+up to 4,194,304 disjoint input runs within the 64 MiB file limit.
+
 ## Section files
 
 These objcopy commands attach a resource to an object, save the old
@@ -540,6 +568,7 @@ python3 -B tests/stage2-desktop/check-objcopy-interleave.py --bin-dir build/fasm
 python3 -B tests/stage2-desktop/check-objcopy-padding.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-address.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-ihex.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objcopy-srec.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-clang.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2

@@ -14,7 +14,7 @@ enum { PROGBITS=1, SYMTAB=2, STRTAB=3, RELA=4, NOTE=7, NOBITS=8,
        LLVM_ADDRSIG=0x6fff4c03, X86_64_UNWIND=0x70000001,
        WRITE=1, ALLOC=2, EXEC=4, MERGE=16, SHF_GROUP=0x200,
        GRP_COMDAT=1, LORESERVE=0xff00, ABS=0xfff1, COMMON=0xfff2, XINDEX=0xffff };
-enum { AUTO, RAW, ELF, COFF, IHEX };
+enum { AUTO, RAW, ELF, COFF, IHEX, SREC };
 enum { STB_LOCAL=0, STB_GLOBAL=1, STB_WEAK=2, STT_SECTION=3, STT_FILE=4 };
 typedef struct {
     byte ident[16];
@@ -121,6 +121,9 @@ static int renaming,name_conflict;
 static unsigned reverse_group,stride,lane,lane_width;
 static int padding;
 static int hex_input,hex_output,gap_set,start_set;
+static unsigned srec_chunk,srec_type;
+static int srec_force,srec_length_set;
+static const char *hex_filename;
 static U64 start_address;
 static byte gap_byte;
 static U64 pad_to;
@@ -474,6 +477,7 @@ static Rule *find_rule(int action,const char *s) {
 static int format_code(const char *s) {
     if(same(s,"binary")) return RAW;
     if(same(s,"ihex")) return IHEX;
+    if(same(s,"srec")) return SREC;
     if(same(s,"elf64-x86-64")) return ELF;
     if(same(s,"pe-x86-64") || same(s,"pei-x86-64")) return COFF;
     return -1;
@@ -481,9 +485,10 @@ static int format_code(const char *s) {
 static int options(int count,int strip) {
     enum { OPT_GLOBALIZE=256, OPT_DROP_UNUSED, OPT_PREFIX, OPT_SECTIONS,
            OPT_ALLOC_SECTIONS, OPT_DEBUGLINK, OPT_ADD_SYMBOL, OPT_REVERSE, OPT_WIDTH,
-           OPT_GAP, OPT_PAD, OPT_ADDRESS, OPT_VMA, OPT_LMA, OPT_START, OPT_LIST };
+           OPT_GAP, OPT_PAD, OPT_ADDRESS, OPT_VMA, OPT_LMA, OPT_START, OPT_SREC_LEN, OPT_LIST };
     int end=0,have_lane=0,have_width=0;
     lane_width=1;
+    srec_chunk=16;
     for(int i=0;i<count;i++) {
         char *p=paths[i],*value=0;
         if(end || *p!='-') { files[file_count++]=p; continue; }
@@ -492,6 +497,7 @@ static int options(int count,int strip) {
         if(same(p,"--version") || same(p,"-V")) return 3;
         if(same(p,"--wildcard")) { wildcard=1; continue; }
         if(same(p,"--verbose")) { verbose=1; continue; }
+        if(!strip && same(p,"--srec-forceS3")) { srec_force=1; continue; }
         if(!strip && (same(p,"--change-warnings") || same(p,"--adjust-warnings"))) {
             quiet_address=0; continue;
         }
@@ -527,6 +533,7 @@ static int options(int count,int strip) {
             else if(!strip && same(p,"--gap-fill")) op=OPT_GAP;
             else if(!strip && same(p,"--pad-to")) op=OPT_PAD;
             else if(!strip && same(p,"--set-start")) op=OPT_START;
+            else if(!strip && same(p,"--srec-len")) op=OPT_SREC_LEN;
             else if(!strip && (same(p,"--change-section-address") ||
                                same(p,"--adjust-section-vma"))) op=OPT_ADDRESS;
             else if(!strip && same(p,"--change-section-vma")) op=OPT_VMA;
@@ -591,6 +598,12 @@ static int options(int count,int strip) {
         else if(op==OPT_START) {
             if(*value=='-' || !symbol_value(value,&start_address)) return 0;
             start_set=1;
+        }
+        else if(op==OPT_SREC_LEN) {
+            U64 n;
+            if(*value=='-' || !symbol_value(value,&n) || n>0xffffffffu) return 0;
+            srec_chunk=n?n:1;
+            srec_length_set=1;
         }
         else if(op==OPT_ADDRESS || op==OPT_VMA || op==OPT_LMA) {
             if(!address_rule(value,op==OPT_VMA?VMA:op==OPT_LMA?LMA:BOTH)) {
@@ -670,17 +683,21 @@ static int options(int count,int strip) {
         }
         if(input_format<0 || output_format<0) return 0;
     }
-    // Intel HEX uses the binary section selection and load-address rules.
-    hex_output=output_format==IHEX;
-    hex_input=input_format==IHEX;
+    // Both text formats use the binary section selection and load-address rules.
+    if(output_format==IHEX || output_format==SREC) hex_output=output_format;
+    if(input_format==IHEX || input_format==SREC) hex_input=input_format;
     if((hex_input || hex_output) && strip) return 0;
-    if(start_set && !hex_output) {
-        option_error="--set-start requires Intel HEX output";
+    if(hex_output!=SREC && (srec_force || srec_length_set)) {
+        option_error="--srec-len and --srec-forceS3 require S-record output";
         return 0;
     }
-    if(hex_input && (output_format!=RAW || rule_count || address_count || transform() ||
-                     elf_rules || debug_only || dwo || start_set)) {
-        option_error="Intel HEX input requires binary output without section edits";
+    if(start_set && !hex_output) {
+        option_error="--set-start requires Intel HEX or S-record output";
+        return 0;
+    }
+    if(hex_input && ((!hex_output && output_format!=RAW) || rule_count || address_count ||
+                     transform() || elf_rules || debug_only || dwo)) {
+        option_error="firmware input requires binary, ihex or srec output without section edits";
         return 0;
     }
     if(hex_output) output_format=RAW;
@@ -2194,59 +2211,100 @@ static int ihex_range(U64 at,const byte *data,U64 size) {
     }
     return 1;
 }
-static void ihex_sift(U32 *v,unsigned k,unsigned n) {
-    U32 x=v[k];
+// bfd/srec.c counts the address, data and checksum in one byte.
+// The address is big endian and the sum including the checksum is FF.
+static int srec_record(unsigned type,unsigned address,unsigned width,const byte *data,unsigned n) {
+    unsigned length=width+n+1,sum=length;
+    if(length>255) return 0;
+    int pos=reserve(6+2*length,1);
+    if(pos<0) return 0;
+    byte *p=result_bytes+pos;
+    *p++='S'; *p++='0'+type;
+    ihex_byte(p,length); p+=2;
+    while(width) {
+        byte b=address>>(8*--width);
+        ihex_byte(p,b); p+=2;
+        sum+=b;
+    }
+    for(unsigned i=0;i<n;i++,p+=2) {
+        ihex_byte(p,data[i]);
+        sum+=data[i];
+    }
+    ihex_byte(p,~sum);
+    p[2]='\r'; p[3]='\n';
+    return 1;
+}
+
+static int firmware_range(U64 at,const byte *data,U64 size) {
+    if(hex_output==IHEX) return ihex_range(at,data,size);
+    if(at>0xffffffffu || size>0x100000000ull-at || size>(LIMIT-used)/2) return 0;
+    byte fill[252];
+    if(!data) memset(fill,gap_byte,sizeof fill);
+    while(size) {
+        unsigned n=size<srec_chunk?size:srec_chunk;
+        if(!srec_record(srec_type,at,srec_type+1,data?data:fill,n)) return 0;
+        at+=n; size-=n;
+        if(data) data+=n;
+    }
+    return 1;
+}
+
+// Use the idle symbol workspace for a sparse sorted list. A transformed
+// range is materialized after that list, one section at a time.
+typedef struct { U32 address,size; const byte *data; } FlashBlock;
+static void firmware_sift(FlashBlock *v,unsigned k,unsigned n) {
+    FlashBlock x=v[k];
     while(2*k+1<n) {
         unsigned j=2*k+1;
-        if(j+1<n && sections[v[j]].address<sections[v[j+1]].address) j++;
-        if(sections[x].address>=sections[v[j]].address) break;
-        v[k]=v[j]; k=j;
+        if(j+1<n && v[j].address<v[j+1].address) j++;
+        if(x.address>=v[j].address) break;
+        v[k]=v[j];
+        k=j;
     }
     v[k]=x;
 }
-static int ihex_encode(void) {
-    U64 entry=start_set?start_address:hdr.entry;
+static int firmware_write(unsigned count,U64 entry,U64 end) {
+    if(start_set) entry=start_address;
     if(entry>0xffffffffu || pad_to>0x100000000ull) return 0;
-    U32 *order=(U32 *)new_symbols;
-    unsigned count=0;
-    hex_window=0;
-    for(unsigned i=1;i<original_count;i++) {
-        if(!raw_part(i)) continue;
-        Section *s=sections+i;
-        if(!place_section(names[i],s)) return 0;
-        if(stride) s->address/=stride;
-        unsigned n=byte_size(s->size);
-        if(n>LIMIT/2 || (count+1)*4>LIMIT/2) return 0;
-        if(n) order[count++]=i;
-    }
-    if(!count && (input_format!=RAW || input_size || !selected(".data"))) return 0;
-    for(unsigned i=count/2;i;i--) ihex_sift(order,i-1,count);
+    FlashBlock *v=(FlashBlock *)new_symbols;
+    for(unsigned i=count/2;i;i--) firmware_sift(v,i-1,count);
     for(unsigned i=count;i>1;) {
-        U32 tmp=order[0];
-        order[0]=order[--i]; order[i]=tmp;
-        ihex_sift(order,0,i);
+        FlashBlock tmp=v[0];
+        v[0]=v[--i]; v[i]=tmp;
+        firmware_sift(v,0,i);
     }
-    U64 end=0;
+    hex_window=0;
+    if(hex_output==SREC) {
+        // Select a single address width. Also cover an entry point above
+        // the data so the terminator cannot silently truncate it.
+        U64 limit=entry+1;
+        if(pad_to>limit) limit=pad_to;
+        if(count) {
+            FlashBlock b=v[count-1];
+            U64 last=(U64)b.address+byte_size(b.size);
+            if(last>limit) limit=last;
+        }
+        srec_type=srec_force || limit>0x1000000?3:limit>0x10000?2:1;
+        if(srec_chunk>253-srec_type) srec_chunk=253-srec_type;
+        unsigned n=length(hex_filename);
+        if(!srec_record(0,0,2,(const byte *)hex_filename,n>40?40:n)) return 0;
+    }
     for(unsigned k=0;k<count;k++) {
-        unsigned i=order[k];
-        Section *s=sections+i;
-        if(s->address<end) return 0;
-        if(k && gap_set && s->address>end && !ihex_range(end,0,s->address-end)) return 0;
-        unsigned n=byte_size(s->size);
-        const byte *data=payload[i];
+        FlashBlock b=v[k];
+        if(b.address<end) return 0;
+        if(k && gap_set && b.address>end && !firmware_range(end,0,b.address-end)) return 0;
+        unsigned n=byte_size(b.size);
+        const byte *data=b.data;
         if(transform()) {
-            byte *work=(byte *)(order+count);
-            copy_bytes(work,data,s->size);
+            byte *work=(byte *)(v+count);
+            copy_bytes(work,data,b.size);
             data=work;
         }
-        if(!ihex_range(s->address,data,n)) return 0;
-        end=s->address+n;
+        if(!firmware_range(b.address,data,n)) return 0;
+        end=(U64)b.address+n;
     }
-    if(!count && !input_size) {
-        if(!place_section(names[1],sections+1)) return 0;
-        end=sections[1].address;
-    }
-    if(pad_to>end && !ihex_range(end,0,pad_to-end)) return 0;
+    if(pad_to>end && !firmware_range(end,0,pad_to-end)) return 0;
+    if(hex_output==SREC) return srec_record(10-srec_type,entry,srec_type+1,0,0);
     if(entry) {
         byte addr[4]={entry>>24,entry>>16,entry>>8,entry};
         if(entry<0x100000) { addr[0]=(entry>>12)&0xf0; addr[1]=0; }
@@ -2255,24 +2313,54 @@ static int ihex_encode(void) {
     return ihex_record(1,0,0,0);
 }
 
+static int firmware_encode(void) {
+    FlashBlock *v=(FlashBlock *)new_symbols;
+    unsigned count=0;
+    for(unsigned i=1;i<original_count;i++) {
+        if(!raw_part(i)) continue;
+        Section *s=sections+i;
+        if(!place_section(names[i],s)) return 0;
+        if(stride) s->address/=stride;
+        unsigned n=byte_size(s->size);
+        if(s->address>0xffffffffu || n>LIMIT/2 || count>=LIMIT/2/sizeof *v) return 0;
+        if(n) v[count++]=(FlashBlock){s->address,s->size,payload[i]};
+    }
+    if(count) return firmware_write(count,hdr.entry,0);
+    if(input_format!=RAW || input_size || !selected(".data") ||
+       !place_section(names[1],sections+1)) return 0;
+    return firmware_write(0,hdr.entry,sections[1].address);
+}
+
 static int ihex_digit(unsigned c) {
     if(c>='0' && c<='9') return c-'0';
     c|=32;
     return c>='a' && c<='f'?c-'a'+10:-1;
 }
-static int ihex_decode(void) {
-    // Validate before laying out the image. A second pass permits unordered
-    // records and detects collisions without a per-record allocation.
+static int firmware_decode(void) {
+    // Binary output needs two passes to discover the lowest address.
+    // For text-to-text only the actual data occupies memory. Coalesce
+    // adjacent records while parsing and check for overlap after sorting.
     U64 base=0x100000000ull,end=0;
     byte *seen=(byte *)new_symbols;
+    FlashBlock *blocks=(FlashBlock *)new_symbols;
+    byte *decoded=hex_output?workspace(input_size/2+1):0;
+    if(hex_output && !decoded) return 0;
+    unsigned count=0,bytes=0;
+    int srec=hex_input==SREC;
     for(int pass=0;pass<2;pass++) {
-        U64 segment=0,linear=0;
-        unsigned eof=0,start=0,pos=0;
+        U64 segment=0,linear=0,entry=0;
+        unsigned eof=0,start=0,pos=0,header=0,records=0,counted=0;
         while(pos<input_size) {
             byte c=source_bytes[pos++];
             if(c=='\n' || c=='\r') continue;
-            if(eof || c!=':') return 0;
-            unsigned sum=0,len=5;
+            if(eof || c!=(srec?'S':':')) return 0;
+            unsigned type=0;
+            if(srec) {
+                if(pos>=input_size) return 0;
+                type=source_bytes[pos++]-'0';
+                if(type>9 || type==4) return 0;
+            }
+            unsigned sum=0,len=srec?1:5;
             byte r[260];
             for(unsigned j=0;j<len;j++) {
                 if(pos+2>input_size) return 0;
@@ -2282,34 +2370,81 @@ static int ihex_decode(void) {
                 if(!j) len+=r[0];
                 sum+=r[j];
             }
-            if((sum&255) || (pos<input_size && source_bytes[pos]!='\r' &&
-                            source_bytes[pos]!='\n')) return 0;
-            unsigned n=r[0],offset=(r[1]<<8)|r[2],type=r[3];
-            if(!type) {
-                U64 at=linear+segment+offset;
-                if(!n || offset+n>65536 || at+n>0x100000000ull) return 0;
-                if(!pass) {
-                    if(base>at) base=at;
-                    if(end<at+n) end=at+n;
-                } else {
-                    unsigned p=at-base;
-                    for(unsigned i=0;i<n;i++,p++) {
-                        unsigned bit=1u<<(p%8);
-                        if(seen[p/8]&bit) return 0;
-                        seen[p/8]|=bit;
-                        result_bytes[p]=r[4+i];
-                    }
+            if((sum&255)!=(srec?255:0) || (pos<input_size && source_bytes[pos]!='\r' &&
+                                           source_bytes[pos]!='\n')) return 0;
+            U64 at=0;
+            unsigned n=r[0];
+            const byte *data;
+            if(srec) {
+                unsigned width=type==3 || type==7?4:type==2 || type==6 || type==8?3:2;
+                if(n<width+1) return 0;
+                n-=width+1;
+                for(unsigned j=1;j<=width;j++) at=(at<<8)|r[j];
+                data=r+1+width;
+                if(!type) {
+                    if(header || records || counted || at) return 0;
+                    header=1;
+                    continue;
                 }
-            } else if(offset) return 0;
-            else if(type==1 && !n) eof=1;
-            else if((type==2 || type==4) && n==2) {
-                unsigned addr=(r[4]<<8)|r[5];
-                if(type==2) segment=addr<<4;
-                else linear=addr<<16;
-            } else if((type==3 || type==5) && n==4 && !start) start=1;
-            else return 0;
+                if(type==5 || type==6) {
+                    if(n || counted || at!=records) return 0;
+                    counted=1;
+                    continue;
+                }
+                if(type>=7) {
+                    if(n) return 0;
+                    entry=at; eof=1;
+                    continue;
+                }
+                if(counted || at+n>(1ull<<(8*width))) return 0;
+                records++;
+            } else {
+                unsigned offset=(r[1]<<8)|r[2];
+                type=r[3];
+                data=r+4;
+                if(type) {
+                    if(offset) return 0;
+                    if(type==1 && !n) eof=1;
+                    else if((type==2 || type==4) && n==2) {
+                        unsigned addr=(r[4]<<8)|r[5];
+                        if(type==2) segment=addr<<4;
+                        else linear=addr<<16;
+                    } else if((type==3 || type==5) && n==4 && !start) {
+                        start=1;
+                        entry=((U64)r[4]<<8)|r[5];
+                        entry=(entry<<(type==3?4:16))+((r[6]<<8)|r[7]);
+                    } else return 0;
+                    continue;
+                }
+                at=linear+segment+offset;
+                if(offset+n>65536 || at+n>0x100000000ull) return 0;
+            }
+            if(!n) return 0;
+            if(hex_output) {
+                if(bytes+n>input_size/2) return 0;
+                memcpy(decoded+bytes,data,n);
+                if(count && (U64)blocks[count-1].address+blocks[count-1].size==at)
+                    blocks[count-1].size+=n;
+                else {
+                    if(count>=LIMIT/sizeof *blocks) return 0;
+                    blocks[count++]=(FlashBlock){at,n,decoded+bytes};
+                }
+                bytes+=n;
+            } else if(!pass) {
+                if(base>at) base=at;
+                if(end<at+n) end=at+n;
+            } else {
+                unsigned p=at-base;
+                for(unsigned i=0;i<n;i++,p++) {
+                    unsigned bit=1u<<(p%8);
+                    if(seen[p/8]&bit) return 0;
+                    seen[p/8]|=bit;
+                    result_bytes[p]=data[i];
+                }
+            }
         }
         if(!eof) return 0;
+        if(hex_output) return firmware_write(count,entry,0);
         if(!pass) {
             if(!end) base=0;
             if(pad_to>end) end=pad_to;
@@ -2327,7 +2462,7 @@ static const char *rewrite_object(const char *src) {
     if(transform() && (debug_only || editing || dwo))
         return "cannot combine byte transforms with section files or debug splitting";
     used=symcount=symtab=strtab=shndx=shstrings=sec_count=0;
-    if(hex_input) return ihex_decode()?0:"invalid, overlapping or oversized Intel HEX input";
+    if(hex_input) return firmware_decode()?0:"invalid, overlapping or oversized firmware input";
     int is_elf=fits(0,4) && u32(source_bytes)==0x464c457f;
     int coff=0;
     if(input_format==RAW) {
@@ -2362,7 +2497,7 @@ static const char *rewrite_object(const char *src) {
     } else if(output_format==RAW) {
         if((padding || address_count || hex_output) && !coff && hdr.type!=1 && !load_addresses())
             return "invalid or ambiguous ELF load segments";
-        if(hex_output) return ihex_encode()?0:"invalid or oversized Intel HEX layout";
+        if(hex_output) return firmware_encode()?0:"invalid or oversized firmware layout";
         if(!flatten()) return "cannot extract selected sections";
     } else if(coff) {
         if(address_count) return "section address edits require ELF64 or binary output";
@@ -2923,6 +3058,7 @@ static const char *rewrite_archive(byte *file,unsigned size) {
 
 static const char *convert(const char *src,const char *dst) {
     name_conflict=0;
+    hex_filename=dst;
     transform_error=0;
     long bytes=snapshot(src,source_bytes,LIMIT);
     if(bytes<0) return "cannot read input or file too large";
@@ -2964,6 +3100,8 @@ int object_main(const char *args,int strip) {
         print(strip?"strip [-s|-S|--strip-unneeded] [-o file] object...\r\n":
               "objcopy [-I binary] [-O binary|elf64-x86-64] input [output]\r\n"
               "  -O ihex [--set-start address]   -I ihex -O binary\r\n"
+              "  -O srec [--srec-len bytes] [--srec-forceS3] [--set-start address]\r\n"
+              "  -I srec -O binary|ihex|srec\r\n"
               "  --reverse-bytes count   -i stride -b byte [--interleave-width width]\r\n"
               "  --gap-fill byte   --pad-to end-address\r\n"
               "  --change-section-address name{=|+|-}value   --no-change-warnings\r\n"
