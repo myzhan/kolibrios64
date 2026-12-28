@@ -23,7 +23,16 @@ python3 -B tests/stage2-desktop/check-nec8-image.py build/nec-report4k
 
 产物为 `build/nec8/KolibriOS64.img`。标准构建执行 `./build_fasm2.sh`，生成 `build/fasm2/KolibriOS64.img`。标准盘也可在终端运行 `/programs/hwprobe.bin`。如需日常使用的 4K 优先回退，执行 `K64_GOP_4K=1 ./build_fasm2.sh`。
 
-引导器优先采用有效的 EDID 时序，也能识别部分 CTA 扩展时序。没有可用时序且启用 K64_GOP_4K 时，先尝试固件提供的 3840×2160 模式。设置失败后继续回退。该选项不会强制新的 DP 时序。当前用 UEFI GOP 帧缓冲，内核可在保留原时序的条件下重新训练已识别的 DP 链路。冷启动自主设定新模式和刷新率切换仍未实现。内核在外接 DP 链路稳定后自动探测显示器音频。打开 VMODE，按 F7 开关音频，按 F8 试听。
+引导器按以下顺序选择用来匹配固件模式的分辨率。
+
+1. EDID 基础块的首个详细时序。
+2. DisplayID 扩展中标为首选的逐行详细时序，即使它位于 CTA 块之后。
+3. CTA 原生详细时序或能识别的逐行视频格式。
+4. DisplayID 中首个可用的未标记逐行详细时序。
+
+[引导器](../kernel/boot/bootx64.asm)读取 DisplayID 1.x 的 Type I 和 2.x 的 Type VII 标准 20 字节记录。外层 EDID 和内层 DisplayID 校验都必须通过，块边界异常时丢弃整个扩展。根据 [Linux DRM 的时序解码](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/drm_edid.c)和 [edid-decode 对时序标志的处理](https://github.com/gjasny/v4l-utils/blob/master/utils/edid-decode/parse-displayid-block.cpp)，Type VII 修订 2 的最高标志位表示 YCbCr 4:2:0。引导器跳过带此标志的修订 2 记录。当前只用宽高选择已有的 RGB GOP 模式。
+
+没有可用时序且启用 K64_GOP_4K 时，先尝试固件提供的 3840×2160 模式。设置失败后继续回退。该选项不会强制新的 DP 时序。当前用 UEFI GOP 帧缓冲，内核可在保留原时序的条件下重新训练已识别的 DP 链路。冷启动自主设定新模式和刷新率切换仍未实现。内核在外接 DP 链路稳定后自动探测显示器音频。打开 VMODE，按 F7 开关音频，按 F8 试听。
 
 ## Coffee Lake 显示链路
 

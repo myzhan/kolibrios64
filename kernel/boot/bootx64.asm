@@ -1139,8 +1139,8 @@ proc gop_read_preferred uses rbx r12 r13
 endp
 
 ; RCX = EDID buffer, EDX = actual byte count supplied by the firmware.
-; Prefer the base timing. When absent, use a native CTA DTD or the
-; first recognized progressive format in the video data block.
+; Base DTD, preferred DisplayID, CTA, then an unmarked DisplayID timing.
+; Only the dimensions are used to rank actual firmware GOP modes.
 proc gop_parse_edid
         test    rcx,rcx
         jz      .done
@@ -1158,6 +1158,35 @@ proc gop_parse_edid
         lea     r9,[rcx+54]
         call    gop_edid_timing
         jnc     .set
+        ; A CTA video block can precede an explicit DisplayID preference.
+        ; Keep the first unmarked candidate only as a last resort.
+        push    rcx
+        push    r8
+.displayid:
+        test    r8d,r8d
+        jz      .cta
+        dec     r8d
+        add     rcx,128
+        cmp     byte [rcx],70h
+        jne     .displayid
+        call    gop_edid_checksum
+        jnz     .displayid
+        call    gop_displayid_timing
+        jc      .preferred
+        test    eax,eax
+        jz      .displayid
+        cmp     dword [gop_preferred_width],0
+        jne     .displayid
+        mov     [gop_preferred_width],eax
+        mov     [gop_preferred_height],edx
+        jmp     .displayid
+.preferred:
+        pop     r8
+        pop     rcx
+        jmp     .set
+.cta:
+        pop     r8
+        pop     rcx
 .next_block:
         test    r8d,r8d
         jz      .done
@@ -1226,6 +1255,116 @@ proc gop_parse_edid
         mov     [gop_preferred_width],eax
         mov     [gop_preferred_height],edx
 .done:
+        ret
+endp
+
+; RCX = one checksummed 128-byte extension. Preserve RCX and R8.
+; EAX/EDX = dimensions or zero, CF = explicit preference. Validate
+; the entire inner section before accepting even the first timing.
+proc gop_displayid_timing
+        push    rbx
+        push    rsi
+        push    rdi
+        mov     al,[rcx+1]
+        and     al,0f0h
+        cmp     al,10h
+        je      .section
+        cmp     al,20h
+        jne     .bad
+.section:
+        movzx   r10d,byte [rcx+2]
+        add     r10d,5                 ; inner checksum precedes EDID byte 127
+        cmp     r10d,126
+        ja      .bad
+        mov     edx,r10d
+        xor     eax,eax
+.checksum:
+        add     al,[rcx+rdx]
+        dec     edx
+        jnz     .checksum
+        test    al,al
+        jnz     .bad
+        xor     ebx,ebx                ; BL = preferred, BH = block revision
+        xor     esi,esi
+        xor     edi,edi
+        mov     r9d,5
+.block:
+        cmp     r9d,r10d
+        je      .result
+        lea     eax,[r9+3]
+        cmp     eax,r10d
+        ja      .bad
+        movzx   r11d,byte [rcx+r9+2]
+        add     r11d,eax
+        cmp     r11d,r10d
+        ja      .bad
+        mov     al,[rcx+r9]
+        movzx   edx,byte [rcx+r9+1]
+        mov     bh,dl
+        cmp     byte [rcx+1],20h
+        jae     .v2
+        cmp     al,03h                 ; Type I
+        jne     .skip
+        cmp     bh,1
+        ja      .skip
+        jmp     .timings
+.v2:
+        cmp     al,22h                 ; Type VII
+        jne     .skip
+        and     bh,0f7h                ; same 20-byte layout with DSC flag
+        cmp     bh,2
+        ja      .skip
+.timings:
+        add     r9d,3
+.timing:
+        cmp     r9d,r11d
+        je      .block
+        lea     eax,[r9+20]
+        cmp     eax,r11d
+        ja      .bad
+        test    bl,bl
+        jnz     .advance
+        mov     dl,[rcx+r9+3]
+        test    dl,10h                 ; interlaced
+        jnz     .advance
+        and     dl,80h
+        jz      .unmarked
+        cmp     bh,2                   ; revision 2 bit 7 is YCbCr 4:2:0
+        jae     .advance
+        jmp     .dimensions
+.unmarked:
+        test    esi,esi
+        jnz     .advance
+.dimensions:
+        movzx   eax,word [rcx+r9+4]
+        inc     eax
+        cmp     eax,GOP_MIN_WIDTH
+        jb      .advance
+        movzx   edx,word [rcx+r9+12]
+        inc     edx
+        cmp     edx,GOP_MIN_HEIGHT
+        jb      .advance
+        mov     esi,eax
+        mov     edi,edx
+        test    byte [rcx+r9+3],80h
+        setnz   bl
+.advance:
+        add     r9d,20
+        jmp     .timing
+.skip:
+        mov     r9d,r11d
+        jmp     .block
+.bad:
+        xor     esi,esi
+        xor     edi,edi
+        xor     ebx,ebx
+.result:
+        mov     eax,esi
+        mov     edx,edi
+        bt      ebx,0
+        pop     rdi
+        pop     rsi
+        pop     rbx
         ret
 endp
 

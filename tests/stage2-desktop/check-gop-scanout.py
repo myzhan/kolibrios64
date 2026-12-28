@@ -12,14 +12,53 @@ import socket
 import struct
 import subprocess
 import time
+import tempfile
 
 REPO = Path(__file__).resolve().parents[2]
 hardware = runpy.run_path(str(Path(__file__).with_name('check-hardware-boot.py')))
 CANVAS_WIDTH, CANVAS_HEIGHT = 1024, 768
 
 
+def displayid_blocks(case):
+    def extension(data):
+        body = data.ljust(127, b'\0')
+        return body + bytes([-sum(body) & 255])
+
+    def detailed(width, height, flags=0x80, unit=1):
+        # DisplayID encodes the active dimensions, clock and porches minus one.
+        clock = {(1920, 1080): 148500, (2560, 1440): 241500, (3840, 2160): 594000}
+        return ((clock[width, height] // unit - 1).to_bytes(3, 'little') + bytes([flags]) +
+                struct.pack('<8H', width-1, 279, 87, 43, height-1, 44, 3, 4))
+
+    def section(timings, *, v1=False, rev=0, tail=b'', corrupt=False):
+        data = bytes([3 if v1 else 0x22, rev, len(timings)]) + timings + tail
+        body = bytes([0x13 if v1 else 0x20, len(data), 3, 0]) + data
+        return extension(bytes([0x70]) + body + bytes([(-sum(body) + corrupt) & 255]))
+
+    fhd = detailed(1920, 1080)
+    uhd = detailed(3840, 2160)
+    cta = extension(bytes((2, 3, 6, 0, 0x41, 16)))
+    if case == 'v1':
+        return [section(detailed(2560, 1440, unit=10), v1=True)]
+    if case == 'preferred':
+        return [cta, section(detailed(1920, 1080, 0) + uhd, rev=1)]
+    if case == 'base':
+        return [section(uhd)]
+    if case == 'fallback':
+        return [section(detailed(1920, 1080, 0), rev=2)]
+    if case == 'cta-first':
+        return [section(detailed(3840, 2160, 0)), cta]
+    if case == 'malformed':
+        # An outer EDID checksum alone cannot validate the inner section.
+        # A valid first timing must not hide a truncated trailing block.
+        return [section(uhd, corrupt=True), section(uhd, tail=b'\x81\0'),
+                section(uhd, tail=b'\x81\0\1'), section(uhd + b'\0'),
+                section(uhd, rev=2), section(detailed(3840, 2160, 0x90)), section(fhd)]
+    raise ValueError(case)
+
+
 def build_loader(art, bin_dir, preferred=None, rgbx=False, reject_4k=False,
-                 bad_edid=False, discovered=False, cta=None, masks=False):
+                 bad_edid=False, discovered=False, cta=None, masks=False, displayid=None):
     tree = art / 'source'
     shutil.copytree(REPO / 'kernel', tree, dirs_exist_ok=True)
     boot = tree / 'boot/bootx64.asm'
@@ -32,6 +71,13 @@ def build_loader(art, bin_dir, preferred=None, rgbx=False, reject_4k=False,
         edid[56], edid[58] = width & 255, (width >> 8) << 4
         edid[59], edid[61] = height & 255, (height >> 8) << 4
         edid[-1] = (-sum(edid) + int(bad_edid)) & 255
+        if displayid:
+            if displayid != 'base':
+                edid[54:72] = bytes(18)
+            blocks = displayid_blocks(displayid)
+            edid[126] = len(blocks)
+            edid[127] = -sum(edid[:127]) & 255
+            edid.extend(b''.join(blocks))
         if cta:
             edid[54:72] = bytes(18)
             edid[126] = 1
@@ -331,25 +377,35 @@ def check(art, bin_dir):
     wide = wide_desktop(wallpaper)
     ramdisk = REPO / 'build/fs-v1/disk-desktop.img'
     def verify(label, size, *, preferred=None, rgbx=False, firmware_mode=None,
-               reject_4k=False, bad_edid=False, discovered=False, firmware_edid=True, cta=None, masks=False):
-        case = art/label
-        loader = bin_dir
-        if preferred or rgbx or reject_4k:
-            loader = build_loader(case, bin_dir, preferred, rgbx, reject_4k, bad_edid, discovered, cta, masks)
-        options = {}
-        if firmware_mode:
-            width, height = firmware_mode
-            device = f'VGA,vgamem_mb=64,xres={width},yres={height}'
-            if not firmware_edid:
-                device += ',edid=off'
-            options = {'vga': 'none', 'devices': (device,)}
-        with hardware['machine'](case, loader, ramdisk, **options):
-            hardware['wait_frame'](case, 'desktop',
-                                   lambda frame: compare(frame, wallpaper, size, rgbx))
-            if size == (3840, 2160) or rgbx:
-                check_cursor_damage(case, wallpaper, size, rgbx)
-            if size == (3840, 2160):
-                check_viewport_cycle(case, wallpaper, wide, size, rgbx)
+               reject_4k=False, bad_edid=False, discovered=False, firmware_edid=True, cta=None, masks=False, displayid=None):
+        # Long checkouts can overflow the platform's UNIX socket path.
+        # Keep the logs and frames, releasing both ESP copies per guest.
+        with tempfile.TemporaryDirectory(prefix='k64-gop.', dir='/tmp') as tmp:
+            case = Path(tmp)/label
+            try:
+                loader = bin_dir
+                if preferred or rgbx or reject_4k:
+                    loader = build_loader(case, bin_dir, preferred, rgbx, reject_4k, bad_edid, discovered, cta, masks, displayid)
+                options = {}
+                if firmware_mode:
+                    width, height = firmware_mode
+                    device = f'VGA,vgamem_mb=64,xres={width},yres={height}'
+                    if not firmware_edid:
+                        device += ',edid=off'
+                    options = {'vga': 'none', 'devices': (device,)}
+                with hardware['machine'](case, loader, ramdisk, **options):
+                    hardware['wait_frame'](case, 'desktop',
+                                           lambda frame: compare(frame, wallpaper, size, rgbx))
+                    if size == (3840, 2160) or rgbx:
+                        check_cursor_damage(case, wallpaper, size, rgbx)
+                    if size == (3840, 2160):
+                        check_viewport_cycle(case, wallpaper, wide, size, rgbx)
+            finally:
+                target = art/label
+                target.mkdir(parents=True, exist_ok=True)
+                for pattern in ('*.log', '*.ppm'):
+                    for path in case.glob(pattern):
+                        shutil.move(path, target/path.name)
         width, height = size
         print(f'PASS: {label}, {width}x{height}, desktop pixels and output boundaries')
 
@@ -365,6 +421,13 @@ def check(art, bin_dir):
             workers.submit(verify, 'wide-rgbx-handover', (1920, 1080), preferred=(1920, 1080), rgbx=True),
             workers.submit(verify, 'uhd-edid', (3840, 2160),
                            preferred=(3840, 2160), firmware_mode=(3840, 2160)),
+            workers.submit(verify, 'displayid-type-i', (2560, 1440), preferred=(2560, 1440),
+                           firmware_mode=(1920, 1080), displayid='v1'),
+            workers.submit(verify, 'displayid-type-vii', (3840, 2160), preferred=(3840, 2160),
+                           firmware_mode=(1920, 1080), discovered=True, displayid='preferred'),
+            *(workers.submit(verify, 'displayid-' + kind, (1920, 1080), preferred=(1920, 1080),
+                             firmware_mode=(2048, 1536), displayid=kind)
+              for kind in ('base', 'malformed', 'fallback', 'cta-first')),
             workers.submit(verify, 'cta-uhd-masks', (3840, 2160), preferred=(3840, 2160),
                            firmware_mode=(1920, 1080), cta='valid', masks=True),
             *(workers.submit(verify, 'cta-' + kind, (2048, 1536), preferred=(3840, 2160),
