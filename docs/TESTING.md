@@ -455,10 +455,18 @@ for name in shell-list shell-files; do
         "tests/stage2-desktop/$name.c" -o "build/$name" && "build/$name"
 done
 python3 tests/stage2-desktop/check-console.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-console-text.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-stdin.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-terminal-stdin.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-shell-tcc.py --bin-dir build/fasm2
 python3 tests/stage2-desktop/check-cmd.py --bin-dir build/fasm2
 ```
 
 `--bin-dir` 使用独立临时盘自动启动和关闭 QEMU。以下手动流程适合保留现场。
+
+文本输入用例跨多次队列填充传递 12,013 字节。检查无效地址、非阻塞空读、连续 Ctrl+D，以及随后原始字节和按键的顺序。KTCC 用例检查预处理、生成目标文件、带头文件的依赖记录、编译失败保护、24 KiB 注释跨缓冲区、参数文件及 libtcc 重定向。另在 TERM 中输入一段 C 源码并按 Ctrl+D，确认前台程序返回 42 后能继续输入 Shell 命令。
+
+Shell 脚本测试从 `#SHS` 调用随盘 ex1.c、ex4.c 和含空格路径的 C 文件。核对参数、键盘输入、状态码和脚本执行失败后的后续命令。解释器行只接受已识别的 tcc 名字与 `-run`。
 
 用例生成大文本夹具，验证 Shell 的路径、文件操作和退出状态，以及 Terminal 的流式输出、滚动、会话重启和关闭时回收阻塞的 Shell。
 宿主用例检查 70,000 个目录项、缓存分配失败后的回退、短读、文件时间和无效路径。客机用例在工作目录和 `/sys` 之间查找相对命令，检查绝对路径查找失败时不会执行同名程序。父 Shell 在脚本中切换目录，子 Shell 用相对路径写入文件，宿主从 FAT32 盘读取文件确认目录继承。
@@ -3411,6 +3419,7 @@ Clink 探针构造超过 65535 节的 AMD64 BigObj 和超过 65535 个符号的 
 python3 -B tests/stage2-desktop/check-ktcc-shm.py --bin-dir build/fasm2 --full
 python3 -B tests/stage2-desktop/check-fasm-cli.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objconv-large.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objconv-bigobj.py --bin-dir build/fasm2 --require-llvm
 ```
 
 共享内存用例在 5121 MiB 和 192 MiB 客机中现场编译三个 C 程序。每轮逐像素核对 3840×2160 帧，检查只读进程写入异常、跨页文件访问、私有页丢弃、三种编码的路径和总空闲页数。低内存配置连续两次尝试分配 1 GiB 并核对回滚。`--full` 还在大内存配置下连续两次成功分配 1 GiB 并访问末字节。该参数会增加宿主内存用量。
@@ -3418,6 +3427,8 @@ python3 -B tests/stage2-desktop/check-objconv-large.py --bin-dir build/fasm2
 FASM 命令行测试逐项核对 18,002 个标签的名称和 64 位地址，覆盖多遍汇编与失败后保留原输出。测试还检查超过 9 MiB 的文件嵌入。
 
 FASM 用例对照宿主 fasm2 生成的 ELF64，并经 KTCC 链接运行。Objconv 用例验证 65,536 条重定位的 COFF 与 ELF64 往返、BigObj 输入和出错时的文件保护。
+
+Objconv 的高节号专项用 Clang 生成 AMD64 BigObj v2，转换为 ELF64 后检查节数、扩展符号索引、COMDAT、弱别名和重定位。使用 LLVM 对照并交给 KTCC 链接执行。单个输入与输出各限 64 MiB，转换保留原机器码的调用约定。
 
 ### KTCC 文件、窗口、剪贴板及系统诊断
 
