@@ -826,6 +826,12 @@ of the original styles and event masks. Thread records retain 64-bit
 addresses and report accumulated runtime cycles in `cpu_usage`.
 `debug_printf` writes up to 1024 bytes per call to the system debug log.
 
+Window creation and title changes accept the original CP866, UTF-16LE and
+UTF-8 encoding tags. Untagged text defaults to UTF-8 and falls back to CP866
+on invalid input. Use `_ksys_set_window_title_enc` to disambiguate a CP866
+string that also forms valid UTF-8. Captions stop at a character boundary
+within 63 UTF-8 bytes.
+
 ## C worker threads
 
 The original thread_work example opens a new window at the click location.
