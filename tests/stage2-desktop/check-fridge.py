@@ -43,7 +43,12 @@ def check(art):
         return frame[start:start+n*3]
 
     ui = helpers['Desktop'](art)
-    wallpaper = ui.wait('desktop', lambda f: strip(f, 10, 85, 195))
+    # FOUNDATION-OK can precede the first desktop scanout. The firmware
+    # or boot frame is never the expected background after closing.
+    base = (helpers['ROOT']/'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+    background = Image.frombytes('RGB', (1024, 768), base, 'raw', 'BGRX')
+    wallpaper = background.crop((X+10, Y+85, X+205, Y+86)).tobytes()
+    ui.wait('desktop wallpaper', lambda f: strip(f, 10, 85, 195) == wallpaper)
     run_command(ui, 'fridge')
     ui.move(480, 350)
     ui.wait('stock fridge field and original PNGs', lambda f: board(f) == START)
