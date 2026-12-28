@@ -276,7 +276,17 @@ static unsigned next_event(long timeout) {
     unsigned long begin=clock();
     v->mouse_valid=0;
     for(;;) {
-        if(v->pending_key && (v->mask&2)) return KSYS_EVENT_KEY;
+        /* CheckEvent must keep a key until GetKey consumes it. Clients
+           that ignore keys must still be able to close their windows.
+           Poll only the close bit here to avoid consuming other events. */
+        if(v->pending_key && (v->mask&2)) {
+            long event=k64_call(15,16,0,0,0).value;
+            if(event<0) _ksys_exit();
+            if(!(event&16)) return KSYS_EVENT_KEY;
+            if(!(v->mask&4)) _ksys_exit();
+            v->button=1;
+            return KSYS_EVENT_BUTTON;
+        }
         long wait=timeout;
         if(timeout>0) {
             unsigned long elapsed=clock()-begin;

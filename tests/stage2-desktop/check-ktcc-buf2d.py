@@ -60,9 +60,18 @@ def check(work, bin_dir):
 
         run('/b.bin draw')
         ui.wait('KTCC BUF2D 160x96 canvas at client offset 16,12', canvas)
+        ui.key('a')
+        ui.key('b')
+
+        def pending(frame):
+            return setup['RUNTIME']['caption_at'](frame, 'BUF2D pending', 58, 54)
+
+        ui.wait('unread key queued', pending)
         ui.click(230, 60)
-        ui.wait('BUF2D client closed', lambda frame: not visible(frame))
-        print('PASS guest BUF2D draw, all 160x96 pixels and close button')
+        ui.wait('BUF2D client closed', lambda frame: not pending(frame) and not visible(frame))
+    fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
+    assert fat['Fat32'](disk.read_bytes()).read('/PEEK.OK') == b'OK'
+    print('PASS guest BUF2D draw, all 160x96 pixels, close with unread key and preserved peek')
 
 
 if __name__ == '__main__':

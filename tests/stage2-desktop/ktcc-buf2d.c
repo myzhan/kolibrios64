@@ -90,6 +90,7 @@ static int display(void)
     buf2d_rect_by_size(b,0,0,160,96,0x556677);
     buf2d_filled_rect_by_size(b,32,24,96,48,0x40d080);
     buf2d_line(b,0,0,95,95,0xff6600);
+    int armed = 0, queued = 0;
     for (;;) {
         unsigned event = _ksys_get_event();
         if (event == KSYS_EVENT_REDRAW) {
@@ -98,7 +99,21 @@ static int display(void)
             if (!buf2d_draw(b)) return 2;
             _ksys_end_draw();
         }
-        if (event == KSYS_EVENT_BUTTON && _ksys_get_button() == 1) break;
+        if (event == KSYS_EVENT_KEY && !queued) {
+            if (!armed) {
+                armed = _ksys_get_key().code == 'a';
+                continue;
+            }
+            /* Preserve the peeked key while waiting for a window close. */
+            queued = 1;
+            _ksys_set_window_title("BUF2D pending");
+        }
+        if (event == KSYS_EVENT_BUTTON && _ksys_get_button() == 1) {
+            assert(queued && _ksys_check_event() == KSYS_EVENT_KEY);
+            _ksys_get_key();
+            k64_call(11, 0, (long)"/peek.ok", (long)"OK", 2);
+            break;
+        }
     }
     buf2d_destroy(b);
     return 0;
