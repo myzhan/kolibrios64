@@ -118,6 +118,33 @@ matches no retained section prints a warning unless disabled with
 underflow and overlapping binary slices stop the write. No relocation
 is applied to raw bytes. Link code before making a ROM image.
 
+## Intel HEX firmware
+
+```text
+objcopy -I binary -O ihex --change-section-lma .data=0x80000 --set-start 0x80000 /rom /rom.hex
+objcopy -O ihex -j .text -j .data /firmware.elf /code.hex
+objcopy -I ihex -O binary --gap-fill 0xff /rom.hex /restored
+```
+
+The HEX writer uses the binary section filters, load addresses and byte
+transforms. It sorts nonempty sections, rejects overlaps and addresses
+outside 32 bits, and leaves gaps sparse unless `--gap-fill` is present.
+Give each section of an unlinked object a distinct load address. The
+writer follows `bfd/ihex.c` for 16-byte lines, 64 KiB boundaries, type
+02 segment and type 04 linear bases, types 03 and 05 for entry points
+and CRLF line endings. A nonzero ELF or PE entry is carried over.
+`--set-start` overrides it for HEX output, with zero suppressing it.
+LLVM 18 rejects the BFD type 03 CS:IP encoding for some nonzero CS
+values. Use `--set-start 0` when exchanging only data with that reader.
+
+Explicit `-I ihex -O binary` accepts records 00 through 05, CRLF or LF
+and either hex case. The lowest data address becomes file offset zero.
+Missing bytes default to zero. `--gap-fill` and absolute `--pad-to` apply
+when decoding. Each line must fit its 64 KiB window and pass the checksum.
+Overlaps, duplicate start records, missing EOF and data after EOF are
+errors. The 64 MiB file limit applies to the encoded file and to the
+decoded binary. A sparse HEX file can describe a much wider address span.
+
 ## Section files
 
 These objcopy commands attach a resource to an object, save the old
@@ -512,6 +539,7 @@ python3 -B tests/stage2-desktop/check-objcopy-imports.py --bin-dir build/fasm2 -
 python3 -B tests/stage2-desktop/check-objcopy-interleave.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-padding.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-address.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objcopy-ihex.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-clang.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2

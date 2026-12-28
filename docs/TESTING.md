@@ -3233,6 +3233,7 @@ python3 -B tests/stage2-desktop/check-objcopy-imports.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-interleave.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-padding.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-address.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-ihex.py --bin-dir build/fasm2
 ```
 
 [批处理程序](../tests/stage2-desktop/ktcc-batch.asm)在同一台 QEMU 中依次创建独立控制台会话。每条记录含有符号的 64 位退出状态、32 位输出字节数和原始输出。宿主等待完整记录再比较结果。
@@ -3250,6 +3251,7 @@ python3 -B tests/stage2-desktop/check-objcopy-address.py --bin-dir build/fasm2
 - `check-objcopy-interleave.py` 核对分组反转、按间隔抽取连续字节、尾组不足和 PE 地址间隙，检查输出重叠、错误参数及原文件保护。客机用 KTCC 链接资源对象。加 `--require-llvm` 检查转换后的 ELF64 和 AMD64 COFF 文件。
 - `check-objcopy-padding.py` 核对 ELF64、PE 和原始资源的间隙填充和尾部补齐，包括 4 GiB 以上装载地址、交织提取、重叠和溢出拒绝。加 `--require-llvm` 逐字节对比 LLVM 生成的二进制。
 - `check-objcopy-address.py` 通过 ELF64 目标和归档、PE 与 COFF 资源验证节地址的设置和增减、按输入名匹配、通配优先级、地址越界、输出重叠保护以及 KTCC 链接运行。加 `--require-llvm` 核验 64 位虚拟地址和外部重定位。
+- `check-objcopy-ihex.py` 验证 Intel HEX 的 00 至 05 记录、稀疏地址、跨 64 KiB 边界、校验和及写入失败保护。加 `--require-llvm` 启用与 LLVM 的双向比对。非零 CS 的 03 记录按 GNU 格式单独核验。
 - `check-ar-mri.py` 检查脚本和交互输入，使用普通 ar 重读保存的库。`check-objcopy-symbols.py` 检查 ELF64 绑定、ELF64 与 COFF 名称映射、重定位和 KTCC 链接结果。两组均检查错误时的文件保护。
 
 四核原生探针中的 [check_memory_library](../tests/stage2-desktop/library-probe.inc) 覆盖无效地址、长度上限、连续 16 次截断输入、匿名模块加载、源缓冲区清零后按名称调用和卸载。

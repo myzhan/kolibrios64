@@ -14,7 +14,7 @@ enum { PROGBITS=1, SYMTAB=2, STRTAB=3, RELA=4, NOTE=7, NOBITS=8,
        LLVM_ADDRSIG=0x6fff4c03, X86_64_UNWIND=0x70000001,
        WRITE=1, ALLOC=2, EXEC=4, MERGE=16, SHF_GROUP=0x200,
        GRP_COMDAT=1, LORESERVE=0xff00, ABS=0xfff1, COMMON=0xfff2, XINDEX=0xffff };
-enum { AUTO, RAW, ELF, COFF };
+enum { AUTO, RAW, ELF, COFF, IHEX };
 enum { STB_LOCAL=0, STB_GLOBAL=1, STB_WEAK=2, STT_SECTION=3, STT_FILE=4 };
 typedef struct {
     byte ident[16];
@@ -120,6 +120,8 @@ static char *name_buffer;
 static int renaming,name_conflict;
 static unsigned reverse_group,stride,lane,lane_width;
 static int padding;
+static int hex_input,hex_output,gap_set,start_set;
+static U64 start_address;
 static byte gap_byte;
 static U64 pad_to;
 static int transform(void) { return reverse_group || stride; }
@@ -471,6 +473,7 @@ static Rule *find_rule(int action,const char *s) {
 }
 static int format_code(const char *s) {
     if(same(s,"binary")) return RAW;
+    if(same(s,"ihex")) return IHEX;
     if(same(s,"elf64-x86-64")) return ELF;
     if(same(s,"pe-x86-64") || same(s,"pei-x86-64")) return COFF;
     return -1;
@@ -478,7 +481,7 @@ static int format_code(const char *s) {
 static int options(int count,int strip) {
     enum { OPT_GLOBALIZE=256, OPT_DROP_UNUSED, OPT_PREFIX, OPT_SECTIONS,
            OPT_ALLOC_SECTIONS, OPT_DEBUGLINK, OPT_ADD_SYMBOL, OPT_REVERSE, OPT_WIDTH,
-           OPT_GAP, OPT_PAD, OPT_ADDRESS, OPT_VMA, OPT_LMA, OPT_LIST };
+           OPT_GAP, OPT_PAD, OPT_ADDRESS, OPT_VMA, OPT_LMA, OPT_START, OPT_LIST };
     int end=0,have_lane=0,have_width=0;
     lane_width=1;
     for(int i=0;i<count;i++) {
@@ -523,6 +526,7 @@ static int options(int count,int strip) {
             else if(same(p,"--binary-architecture")) op='B';
             else if(!strip && same(p,"--gap-fill")) op=OPT_GAP;
             else if(!strip && same(p,"--pad-to")) op=OPT_PAD;
+            else if(!strip && same(p,"--set-start")) op=OPT_START;
             else if(!strip && (same(p,"--change-section-address") ||
                                same(p,"--adjust-section-vma"))) op=OPT_ADDRESS;
             else if(!strip && same(p,"--change-section-vma")) op=OPT_VMA;
@@ -584,6 +588,10 @@ static int options(int count,int strip) {
         if(!value || (!*value && op!=OPT_SECTIONS && op!=OPT_ALLOC_SECTIONS)) return 0;
         if(op=='I') input_format=format_code(value);
         else if(op=='O') output_format=format_code(value);
+        else if(op==OPT_START) {
+            if(*value=='-' || !symbol_value(value,&start_address)) return 0;
+            start_set=1;
+        }
         else if(op==OPT_ADDRESS || op==OPT_VMA || op==OPT_LMA) {
             if(!address_rule(value,op==OPT_VMA?VMA:op==OPT_LMA?LMA:BOTH)) {
                 if(!option_error) option_error="expected section{=|+|-}address";
@@ -600,6 +608,7 @@ static int options(int count,int strip) {
             if(op==OPT_PAD) pad_to=n;
             else {
                 if(n>255) print("objcopy: warning: truncating --gap-fill to one byte\r\n");
+                gap_set=1;
                 gap_byte=n;
             }
         }
@@ -661,6 +670,21 @@ static int options(int count,int strip) {
         }
         if(input_format<0 || output_format<0) return 0;
     }
+    // Intel HEX uses the binary section selection and load-address rules.
+    hex_output=output_format==IHEX;
+    hex_input=input_format==IHEX;
+    if((hex_input || hex_output) && strip) return 0;
+    if(start_set && !hex_output) {
+        option_error="--set-start requires Intel HEX output";
+        return 0;
+    }
+    if(hex_input && (output_format!=RAW || rule_count || address_count || transform() ||
+                     elf_rules || debug_only || dwo || start_set)) {
+        option_error="Intel HEX input requires binary output without section edits";
+        return 0;
+    }
+    if(hex_output) output_format=RAW;
+    if(hex_input) input_format=RAW;
     for(int j=0;j<address_count;j++) {
         if(!(addresses[j].kind&(output_format==RAW?LMA:VMA))) {
             option_error="use --change-section-lma for binary or --change-section-vma for ELF64";
@@ -1010,7 +1034,7 @@ static int coff_read(void) {
     if(!fits(start,40ull*n)) return 0;
     if(pe && (optional<2 || u16(h+20)!=(cpu==0x8664?0x20b:0x10b))) return 0;
     U64 image_base=0;
-    if(pe && (padding || address_count)) {
+    if(pe && (padding || address_count || hex_output)) {
         // The end address is absolute. A PE32+ ImageBase can exceed 4 GiB.
         if(optional<32) return 0;
         image_base=u32(h+20+28);
@@ -1021,6 +1045,10 @@ static int coff_read(void) {
     original_count=n+1;
     if(!coff_tables(original_count)) return 0;
     hdr=(Header){.type=pe?2:1,.machine=cpu};
+    if(pe && hex_output && u32(h+20+16)) {
+        hdr.entry=image_base+u32(h+20+16);
+        if(hdr.entry<image_base) return 0;
+    }
     const byte *directory=h+(big?48:8);
     U64 base=u32(directory)+(U64)coff_width*u32(directory+4);
     for(unsigned i=1;i<=n;i++) {
@@ -2111,11 +2139,195 @@ static int emit_coff(void) {
     return 1;
 }
 
+// Intel HEX, following bfd/ihex.c. Keep sparse sections independent:
+// allocating an image spanning two distant 32-bit addresses is unnecessary.
+static void ihex_byte(byte *p,unsigned v) {
+    static const char digits[]="0123456789ABCDEF";
+    p[0]=digits[(v>>4)&15];
+    p[1]=digits[v&15];
+}
+static int ihex_record(unsigned type,unsigned offset,const byte *data,unsigned n) {
+    int pos=reserve(13+2*n,1);
+    if(pos<0) return 0;
+    byte *p=result_bytes+pos;
+    *p=':';
+    ihex_byte(p+1,n);
+    ihex_byte(p+3,offset>>8);
+    ihex_byte(p+5,offset);
+    ihex_byte(p+7,type);
+    unsigned sum=n+(offset>>8)+offset+type;
+    p+=9;
+    for(unsigned i=0;i<n;i++,p+=2) {
+        sum+=data[i];
+        ihex_byte(p,data[i]);
+    }
+    ihex_byte(p,-sum);
+    p[2]='\r'; p[3]='\n';
+    return 1;
+}
+static unsigned hex_window;
+static int ihex_range(U64 at,const byte *data,U64 size) {
+    if(at>0xffffffffu || size>0x100000000ull-at || size>(LIMIT-used)/2) return 0;
+    byte fill[16];
+    if(!data) memset(fill,gap_byte,16);
+    while(size) {
+        unsigned window=at>>16,offset=at&65535;
+        if(window!=hex_window) {
+            // Switch from segment to linear addressing with an explicit
+            // zero segment, as readers can add the two bases together.
+            byte arg[2]={0,0};
+            if(window<16) {
+                arg[0]=window<<4;
+                if(!ihex_record(2,0,arg,2)) return 0;
+            } else {
+                if(hex_window && hex_window<16 && !ihex_record(2,0,arg,2)) return 0;
+                arg[0]=window>>8; arg[1]=window;
+                if(!ihex_record(4,0,arg,2)) return 0;
+            }
+            hex_window=window;
+        }
+        unsigned n=size<16?size:16;
+        if(n>65536-offset) n=65536-offset;
+        if(!ihex_record(0,offset,data?data:fill,n)) return 0;
+        at+=n; size-=n;
+        if(data) data+=n;
+    }
+    return 1;
+}
+static void ihex_sift(U32 *v,unsigned k,unsigned n) {
+    U32 x=v[k];
+    while(2*k+1<n) {
+        unsigned j=2*k+1;
+        if(j+1<n && sections[v[j]].address<sections[v[j+1]].address) j++;
+        if(sections[x].address>=sections[v[j]].address) break;
+        v[k]=v[j]; k=j;
+    }
+    v[k]=x;
+}
+static int ihex_encode(void) {
+    U64 entry=start_set?start_address:hdr.entry;
+    if(entry>0xffffffffu || pad_to>0x100000000ull) return 0;
+    U32 *order=(U32 *)new_symbols;
+    unsigned count=0;
+    hex_window=0;
+    for(unsigned i=1;i<original_count;i++) {
+        if(!raw_part(i)) continue;
+        Section *s=sections+i;
+        if(!place_section(names[i],s)) return 0;
+        if(stride) s->address/=stride;
+        unsigned n=byte_size(s->size);
+        if(n>LIMIT/2 || (count+1)*4>LIMIT/2) return 0;
+        if(n) order[count++]=i;
+    }
+    if(!count && (input_format!=RAW || input_size || !selected(".data"))) return 0;
+    for(unsigned i=count/2;i;i--) ihex_sift(order,i-1,count);
+    for(unsigned i=count;i>1;) {
+        U32 tmp=order[0];
+        order[0]=order[--i]; order[i]=tmp;
+        ihex_sift(order,0,i);
+    }
+    U64 end=0;
+    for(unsigned k=0;k<count;k++) {
+        unsigned i=order[k];
+        Section *s=sections+i;
+        if(s->address<end) return 0;
+        if(k && gap_set && s->address>end && !ihex_range(end,0,s->address-end)) return 0;
+        unsigned n=byte_size(s->size);
+        const byte *data=payload[i];
+        if(transform()) {
+            byte *work=(byte *)(order+count);
+            copy_bytes(work,data,s->size);
+            data=work;
+        }
+        if(!ihex_range(s->address,data,n)) return 0;
+        end=s->address+n;
+    }
+    if(!count && !input_size) {
+        if(!place_section(names[1],sections+1)) return 0;
+        end=sections[1].address;
+    }
+    if(pad_to>end && !ihex_range(end,0,pad_to-end)) return 0;
+    if(entry) {
+        byte addr[4]={entry>>24,entry>>16,entry>>8,entry};
+        if(entry<0x100000) { addr[0]=(entry>>12)&0xf0; addr[1]=0; }
+        if(!ihex_record(entry<0x100000?3:5,0,addr,4)) return 0;
+    }
+    return ihex_record(1,0,0,0);
+}
+
+static int ihex_digit(unsigned c) {
+    if(c>='0' && c<='9') return c-'0';
+    c|=32;
+    return c>='a' && c<='f'?c-'a'+10:-1;
+}
+static int ihex_decode(void) {
+    // Validate before laying out the image. A second pass permits unordered
+    // records and detects collisions without a per-record allocation.
+    U64 base=0x100000000ull,end=0;
+    byte *seen=(byte *)new_symbols;
+    for(int pass=0;pass<2;pass++) {
+        U64 segment=0,linear=0;
+        unsigned eof=0,start=0,pos=0;
+        while(pos<input_size) {
+            byte c=source_bytes[pos++];
+            if(c=='\n' || c=='\r') continue;
+            if(eof || c!=':') return 0;
+            unsigned sum=0,len=5;
+            byte r[260];
+            for(unsigned j=0;j<len;j++) {
+                if(pos+2>input_size) return 0;
+                int hi=ihex_digit(source_bytes[pos++]),lo=ihex_digit(source_bytes[pos++]);
+                if(hi<0 || lo<0) return 0;
+                r[j]=(hi<<4)|lo;
+                if(!j) len+=r[0];
+                sum+=r[j];
+            }
+            if((sum&255) || (pos<input_size && source_bytes[pos]!='\r' &&
+                            source_bytes[pos]!='\n')) return 0;
+            unsigned n=r[0],offset=(r[1]<<8)|r[2],type=r[3];
+            if(!type) {
+                U64 at=linear+segment+offset;
+                if(!n || offset+n>65536 || at+n>0x100000000ull) return 0;
+                if(!pass) {
+                    if(base>at) base=at;
+                    if(end<at+n) end=at+n;
+                } else {
+                    unsigned p=at-base;
+                    for(unsigned i=0;i<n;i++,p++) {
+                        unsigned bit=1u<<(p%8);
+                        if(seen[p/8]&bit) return 0;
+                        seen[p/8]|=bit;
+                        result_bytes[p]=r[4+i];
+                    }
+                }
+            } else if(offset) return 0;
+            else if(type==1 && !n) eof=1;
+            else if((type==2 || type==4) && n==2) {
+                unsigned addr=(r[4]<<8)|r[5];
+                if(type==2) segment=addr<<4;
+                else linear=addr<<16;
+            } else if((type==3 || type==5) && n==4 && !start) start=1;
+            else return 0;
+        }
+        if(!eof) return 0;
+        if(!pass) {
+            if(!end) base=0;
+            if(pad_to>end) end=pad_to;
+            if(end>0x100000000ull || end-base>LIMIT) return 0;
+            used=end-base;
+            memset(result_bytes,gap_byte,used);
+            memset(seen,0,(used+7)/8);
+        }
+    }
+    return 1;
+}
+
 static const char *rewrite_object(const char *src) {
     for(int i=0;i<rule_count;i++) rules[i].matched=rules[i].occupied=0;
     if(transform() && (debug_only || editing || dwo))
         return "cannot combine byte transforms with section files or debug splitting";
     used=symcount=symtab=strtab=shndx=shstrings=sec_count=0;
+    if(hex_input) return ihex_decode()?0:"invalid, overlapping or oversized Intel HEX input";
     int is_elf=fits(0,4) && u32(source_bytes)==0x464c457f;
     int coff=0;
     if(input_format==RAW) {
@@ -2148,8 +2360,9 @@ static const char *rewrite_object(const char *src) {
     if(dump_only() && input_format!=RAW) {
         used=input_size;
     } else if(output_format==RAW) {
-        if((padding || address_count) && !coff && hdr.type!=1 && !load_addresses())
+        if((padding || address_count || hex_output) && !coff && hdr.type!=1 && !load_addresses())
             return "invalid or ambiguous ELF load segments";
+        if(hex_output) return ihex_encode()?0:"invalid or oversized Intel HEX layout";
         if(!flatten()) return "cannot extract selected sections";
     } else if(coff) {
         if(address_count) return "section address edits require ELF64 or binary output";
@@ -2750,6 +2963,7 @@ int object_main(const char *args,int strip) {
     if(action!=1) {
         print(strip?"strip [-s|-S|--strip-unneeded] [-o file] object...\r\n":
               "objcopy [-I binary] [-O binary|elf64-x86-64] input [output]\r\n"
+              "  -O ihex [--set-start address]   -I ihex -O binary\r\n"
               "  --reverse-bytes count   -i stride -b byte [--interleave-width width]\r\n"
               "  --gap-fill byte   --pad-to end-address\r\n"
               "  --change-section-address name{=|+|-}value   --no-change-warnings\r\n"
