@@ -461,6 +461,7 @@ run_qemu_desktop() {
     run_check ktcc-cli python3 tests/stage2-desktop/check-ktcc-cli.py --bin-dir "$bin"
     run_check ktcc-run python3 tests/stage2-desktop/check-ktcc-run.py --bin-dir "$bin"
     run_check ktcc-stdin python3 tests/stage2-desktop/check-ktcc-stdin.py --bin-dir "$bin"
+    run_check terminal-stdin python3 tests/stage2-desktop/check-terminal-stdin.py --bin-dir "$bin"
     run_check ktcc-options python3 tests/stage2-desktop/check-ktcc-options.py --bin-dir "$bin"
     run_check ktcc-debug python3 tests/stage2-desktop/check-ktcc-debug.py --bin-dir "$bin"
     run_check ktcc-stdio python3 tests/stage2-desktop/check-ktcc-stdio.py --bin-dir "$bin"

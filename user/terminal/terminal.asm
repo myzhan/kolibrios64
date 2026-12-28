@@ -280,9 +280,8 @@ start:
         mov     al,3
         jmp     .queue
 .check_eof:
-        cmp     byte [program_mode],0
-        je      .paste_key
-        cmp     dl,0x20                ; Ctrl+D supplies EOF to console programs
+        ; A foreground compiler can own the Shell's input queue too.
+        cmp     dl,0x20                ; Ctrl+D delimits a text input stream
         jne     .paste_key
         mov     al,4
         jmp     .queue
