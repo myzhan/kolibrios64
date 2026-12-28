@@ -111,7 +111,15 @@ hda_converter_restore:
 ; CF set on failed or unverified restore.
 hda_output_restore_control:
 hda_restore_control:
+        mov     eax,0ffh
+        cmp     ebp,HDA_GET_FORMAT
+        jne     hda_restore_masked
+        mov     eax,0ffffh
+; EAX selects the defined response bits. Check for a failed read before
+; applying the mask, even when every selected bit was originally set.
+hda_restore_masked:
         sub     rsp,40
+        mov     [rsp+32],eax
         mov     r12d,2
 .try:
         cmp     ebp,HDA_GET_FORMAT
@@ -135,13 +143,7 @@ hda_restore_control:
         je      .bad
 .compare:
         xor     eax,esi
-        cmp     ebp,HDA_GET_FORMAT
-        je      .word
-        test    al,al
-        jmp     .check
-.word:
-        test    ax,ax
-.check:
+        test    eax,[rsp+32]
         jz      .out
         dec     r12d
         jnz     .try

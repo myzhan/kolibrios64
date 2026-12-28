@@ -374,12 +374,15 @@ hda_codec_setup:
         mov     esi,HDA_SET_PIN
         mov     ebp,HDA_GET_PIN_CONTROL
         call    hda_output_restore_control
-        movzx   edx,byte [rdi+PIN_EAPD]
-        cmp     dl,0ffh
+        movzx   esi,byte [rdi+PIN_EAPD]
+        cmp     sil,0ffh
         je      .undo
-        mov     ecx,ebx
-        or      edx,HDA_SET_EAPD
-        call    hda_verb
+        ; A codec can acknowledge a SET without restoring the external
+        ; amp, BTL or channel swap. Verify only the defined control bits.
+        or      esi,HDA_SET_EAPD
+        mov     ebp,HDA_GET_EAPD
+        mov     eax,HDA_EAPD_MASK
+        call    hda_restore_masked
         jmp     .undo
 .routes:
         call    hda_output_restore

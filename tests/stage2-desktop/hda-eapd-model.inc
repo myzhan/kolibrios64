@@ -11,11 +11,22 @@ hda_model_get_eapd:
         jne     .ok
         cmp     byte [hda_model_eapd_fault],1
         je      .invalid
+        cmp     byte [hda_model_eapd_reads+1],3
+        je      .restored
         cmp     byte [hda_model_eapd_reads+1],2
         jne     .ok
+        ; Cases 8..14 force rollback after enabling the headphones.
+        cmp     byte [hda_model_eapd_fault],8
+        jae     .invalid
         cmp     byte [hda_model_eapd_fault],3
         je      .invalid
         cmp     byte [hda_model_eapd_fault],6
+        je      .error
+        jmp     .ok
+.restored:
+        cmp     byte [hda_model_eapd_fault],12
+        je      .invalid
+        cmp     byte [hda_model_eapd_fault],13
         je      .error
 .ok:
         or      eax,80h                 ; reserved bit must not be written back
@@ -53,9 +64,30 @@ hda_model_set_eapd:
         xor     eax,eax
         ret
 .restore:
+        cmp     byte [hda_model_eapd_fault],9
+        je      .ok                     ; neither restore takes effect
+        cmp     byte [hda_model_eapd_writes+1],2
+        jne     .retry
+        cmp     byte [hda_model_eapd_fault],8
+        je      .ok                     ; first restore ignored
+        cmp     byte [hda_model_eapd_fault],14
+        je      .ok
+        cmp     byte [hda_model_eapd_fault],10
+        jne     .balance
+        and     dl,not 4                ; restored power but lost LR_SWAP
+.balance:
+        cmp     byte [hda_model_eapd_fault],11
+        jne     .save
+        and     dl,not 1                ; restored power but lost BTL
+.save:
         mov     byte [hda_model_eapd+1],dl
         cmp     byte [hda_model_eapd_fault],6
         jne     .ok                     ; lose the restore reply as well
+        jmp     .error
+.retry:
+        mov     byte [hda_model_eapd+1],dl
+        cmp     byte [hda_model_eapd_fault],14
+        jne     .ok                     ; second restore latched without reply
 .error:
         stc
         ret
@@ -99,9 +131,9 @@ hda_model_eapd_test:
         ; Line already on, speaker balanced, HP balanced and swapped.
         ; HP should read 7 after SET, so masking an all-ones reply fails.
         mov     dword [hda_model_pins],0
-        mov     dword [hda_model_eapd],020501h
         mov     ebx,1
 .fault:
+        mov     dword [hda_model_eapd],020501h
         mov     [hda_model_eapd_fault],bl
         mov     word [hda_model_dac_tag],0
         mov     word [hda_model_dac_format],4011h
@@ -133,20 +165,28 @@ hda_model_eapd_test:
         jne     .fail
         cmp     byte [hda_model_select_sets],2
         jne     .fail
-        cmp     dword [hda_model_eapd],020501h
+        mov     eax,020501h
+        cmp     ebx,9
+        jne     .state
+        mov     eax,020701h             ; HP still on, other pins cleaned up
+.state:
+        cmp     dword [hda_model_eapd],eax
         jne     .fail
-        mov     eax,0202h               ; enable + restore, never write line
-        cmp     ebx,1
-        je      .no_hp
-        cmp     ebx,7
-        jne     .check
-.no_hp:
-        mov     eax,2                   ; invalid initial read or failed HP D0
-.check:
+        ; The speaker must be restored and verified even if the headphone
+        ; was never powered up or its cleanup failed. Never write line 6.
+        lea     rdx,[.counts]
+        movzx   eax,byte [rdx+rbx*2-2]
+        shl     eax,8
+        or      eax,2
         cmp     [hda_model_eapd_writes],eax
         jne     .fail
+        movzx   eax,byte [rdx+rbx*2-1]
+        shl     eax,8
+        or      eax,010003h
+        cmp     [hda_model_eapd_reads],eax
+        jne     .fail
         inc     ebx
-        cmp     ebx,7
+        cmp     ebx,14
         jbe     .fault
         mov     byte [hda_model_eapd_fault],0
         mov     dword [hda_model_eapd_reads],0
@@ -167,3 +207,6 @@ hda_model_eapd_test:
 .out:
         app_leave
         ret
+.counts:                                ; HP writes, HP reads per case
+        db 0,1, 2,3, 2,3, 2,3, 2,2, 2,2, 0,0
+        db 3,4, 3,4, 3,4, 3,4, 2,3, 2,3, 3,3
