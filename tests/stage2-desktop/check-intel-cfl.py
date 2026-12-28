@@ -142,6 +142,7 @@ def check(work, bin_dir):
         (DRIVER, 'cfl_init:', (HERE / 'intel-dp-route-fixture.inc').read_text()
          + (HERE / 'intel-dp-audio-fixture.inc').read_text()
          + (HERE / 'intel-dp-pcm-fixture.inc').read_text()
+         + (HERE / 'intel-dp-wake-fixture.inc').read_text()
          + (HERE / 'intel-cfl-fixture.inc').read_text() + '\ncfl_init:'),
         ('video/data.inc', 'cfl_active:             db 0', '''cfl_active:             db 0
 fixture_in_test db 0
@@ -302,6 +303,7 @@ fixture_regs rb 0xc5000'''),
           'AFG, pin and converter D0 checks and DMA restart, '
           'amp reprogramming, live mute detection and restore, lost responses, '
           'analog priority, DP-only PCM, '
+          'HPD-high sleep/wake, retry deadlines, link-rate rebind, '
           'first sample, disconnect, capture rejection, rollback and route changes, '
           'frame pacing and 4K HWPROBE and VMODE pixels')
 

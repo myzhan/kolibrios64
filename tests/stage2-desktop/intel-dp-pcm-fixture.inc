@@ -577,6 +577,11 @@ fixture_dp_pcm:
         call    fixture_dp_write
         cmp     eax,APP_ENOENT
         jne     .bad
+        mov     edi,[fixture_reads]
+        add     qword [fixture_time],IRQ_TICK_HZ*120
+        call    fixture_dp_poll
+        cmp     [fixture_reads],edi
+        jne     .bad
         mov     ebp,42
         mov     ecx,2
         call    hda_dp_control
@@ -721,6 +726,8 @@ fixture_dp_pcm:
         cmp     byte [fixture_dp_power+2],3
         jne     .bad
         mov     byte [fixture_dp_power+2],0
+        call    fixture_dp_wake_pcm
+        jc      .bad
         cmp     dword [fixture_error],0
         jne     .bad
         mov     eax,[rsp+32]

@@ -76,9 +76,12 @@ fixture_edid:
         add     r8,rax
         add     dword [fixture_offset],16
         mov     dword [rsi],0x41100000
+        cmp     dword [fixture_short],-2     ; asleep, HPD high, short AUX
+        je      .short
         cmp     eax,[fixture_short]
         jne     .payload
         mov     dword [fixture_short],-1
+.short:
         mov     dword [rsi],0x41000000
 .payload:
         ; Scanout crosses a frame boundary during the final AUX read
@@ -634,6 +637,8 @@ fixture_dp_audio:
         lea     rax,[fixture_single]
         mov     [fixture_data],rax
         call    fixture_dp_clocks
+        jc      .bad
+        call    fixture_dp_wake_mirror
         jc      .bad
         call    fixture_dp_amp
         jc      .bad

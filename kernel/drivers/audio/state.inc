@@ -100,6 +100,13 @@ hda_dp_n_target dd 0
 hda_dp_m_target dd 0
 hda_dp_ticks dq 0
 hda_dp_next dq 0
+hda_dp_confirm dq 0                  ; sustained operation restores retry budget
+hda_dp_rate dd 0                     ; link clock used by this probe
+hda_dp_config dw 0
+hda_dp_cooldown db 0                 ; seconds between single recovery probes
+hda_dp_incomplete db 0               ; at least one EDID block unreadable
+hda_dp_stalled db 0                  ; waiting for the stopped pipe to advance
+hda_dp_worked db 0                   ; previously verified on this same link
 hda_dp_state db 0
 hda_dp_auto db 1                    ; cleared on probe or explicit user selection
 hda_dp_only db 0                    ; no analog route, even while DP is off

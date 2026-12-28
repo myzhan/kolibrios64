@@ -16,6 +16,8 @@ DP_M_FIELDS = 0x003fffff              ; index, program enable, 20-bit M
 DP_BLOCK_ATTEMPTS = 3
 DP_ROUTE_ATTEMPTS = 3
 DP_CHECK_TICKS = IRQ_TICK_HZ / 4
+DP_RECOVERY_MIN = 5                    ; seconds, one probe per deadline
+DP_RECOVERY_MAX = 30
 
 ; Start the same asynchronous scan as F7 once the firmware SST link
 ; is stable. The poller owns subsequent retries, hotplug and retraining.
@@ -111,12 +113,20 @@ hda_dp_start:
 ; Forget the old sink, including a partially read extension and any
 ; exhausted retry budget. Only external ports B..D (1..3) are eligible.
 hda_dp_restart:
+        mov     eax,[cfl_clock]
+        mov     [hda_dp_rate],eax
+        mov     ax,[cfl_link_config]
+        mov     [hda_dp_config],ax
         mov     al,[cfl_port]
         mov     [hda_dp_port],al
         mov     al,[cfl_pipe]
         mov     [hda_dp_pipe],al
         mov     byte [hda_dp_attempt],0
+        mov     byte [hda_dp_cooldown],0
+        mov     byte [hda_dp_worked],0
 hda_dp_rescan:
+        mov     byte [hda_dp_incomplete],0
+        mov     byte [hda_dp_stalled],0
         mov     byte [hda_dp_block_no],0
         mov     byte [hda_dp_block_tries],0
         mov     byte [hda_dp_state],DP_WAIT
@@ -149,7 +159,22 @@ hda_dp_link:
         app_leave
         test    al,al
         jnz     hda_dp_link_status.fault
-        jmp     hda_dp_link_status         ; HPD may fall during the verbs
+        sub     rsp,40
+        call    hda_dp_link_status         ; HPD may fall during the verbs
+        lea     rsp,[rsp+40]
+        jc      .return
+        ; Do not replenish the burst on attach alone. A codec that
+        ; immediately loses its settings must reach the slow retry path.
+        mov     rax,[irq_tick_count]
+        cmp     rax,[hda_dp_confirm]
+        jb      .ok
+        cmp     edx,[hda_dp_frame]
+        je      .ok
+        mov     byte [hda_dp_attempt],0
+        mov     byte [hda_dp_cooldown],0
+        mov     byte [hda_dp_worked],1
+.ok:
+        clc
 .return:
         ret
 
@@ -181,6 +206,14 @@ hda_dp_link_status:
         jne     .lost
         mov     al,[cfl_pipe]
         cmp     al,[hda_dp_pipe]
+        jne     .lost
+        ; The pipe and HPD can survive a modeset or retraining at a
+        ; different rate. The previous Maud/Naud no longer apply.
+        mov     edx,[cfl_clock]
+        cmp     edx,[hda_dp_rate]
+        jne     .lost
+        mov     dx,[cfl_link_config]
+        cmp     dx,[hda_dp_config]
         jne     .lost
         cmp     byte [hda_dp_owned],0
         je      .valid
@@ -251,6 +284,13 @@ hda_dp_ready:
         mov     eax,FS_EBUSY
         cmp     byte [hda_dp_attempt],DP_ROUTE_ATTEMPTS
         jb      .out
+        ; Keep a previously stable sink under backpressure during
+        ; sleep. A probe of a never-working sink retains its old error.
+        cmp     byte [hda_dp_cooldown],0
+        je      .terminal
+        cmp     byte [hda_dp_worked],0
+        jne     .out
+.terminal:
         cmp     byte [hda_dp_state],DP_NO_PCM
         je      .missing
         mov     eax,FS_EIO
@@ -281,13 +321,28 @@ hda_dp_poll:
         mov     rax,[irq_tick_count]
         cmp     rax,[hda_dp_ticks]
         jb      .out
+        mov     byte [hda_dp_stalled],1
         jmp     .error
 .retry:
         cmp     byte [hda_dp_attempt],DP_ROUTE_ATTEMPTS
-        jae     .out
+        jb      .deadline
+        cmp     byte [hda_dp_cooldown],0
+        je      .out                    ; complete EDID without supported PCM
+        cmp     byte [hda_dp_stalled],0
+        je      .deadline
+        cmp     edx,[hda_dp_frame]
+        jne     .resume                 ; scanout resumed with HPD still high
+.deadline:
         mov     rax,[irq_tick_count]
         cmp     rax,[hda_dp_ticks]
         jb      .out
+.resume:
+        cmp     byte [hda_dp_attempt],DP_ROUTE_ATTEMPTS
+        jb      .scan
+        ; One slow probe, not a new burst. WAIT and SYNC now backpressure
+        ; writes until a fresh EDID and a post-enable frame are available.
+        mov     byte [hda_dp_attempt],DP_ROUTE_ATTEMPTS-1
+.scan:
         call    hda_dp_rescan
 .probe:
         call    hda_dp_edid_pcm
@@ -337,7 +392,11 @@ hda_dp_poll:
         jz      .error
         call    hda_dp_link                 ; HPD can fall during power-up
         jc      .lost
+        mov     [hda_dp_frame],edx
         call    hda_dp_schedule_check
+        mov     rax,[irq_tick_count]
+        add     rax,IRQ_TICK_HZ
+        mov     [hda_dp_confirm],rax
         mov     byte [hda_dp_state],DP_ON
         jmp     .out
 .lost:
@@ -364,8 +423,31 @@ hda_dp_error:
         mov     byte [hda_dp_state],DP_NO_HDA
 hda_dp_backoff:
         inc     byte [hda_dp_attempt]
-        mov     rax,[irq_tick_count]
-        add     rax,IRQ_TICK_HZ
+        mov     eax,IRQ_TICK_HZ
+        cmp     byte [hda_dp_attempt],DP_ROUTE_ATTEMPTS
+        jb      .schedule
+        ; An unresponsive sink can wake without any HPD edge. Only
+        ; the desktop poller starts E-DDC or binds a converter again.
+        cmp     byte [hda_dp_state],DP_NO_PCM
+        jne     .slow
+        cmp     byte [hda_dp_incomplete],0
+        jne     .slow
+        mov     byte [hda_dp_cooldown],0
+        jmp     .schedule
+.slow:
+        movzx   eax,byte [hda_dp_cooldown]
+        add     eax,eax
+        jnz     .cap
+        mov     eax,DP_RECOVERY_MIN
+.cap:
+        cmp     eax,DP_RECOVERY_MAX
+        jbe     .delay
+        mov     eax,DP_RECOVERY_MAX
+.delay:
+        mov     [hda_dp_cooldown],al
+        imul    eax,IRQ_TICK_HZ
+.schedule:
+        add     rax,[irq_tick_count]
         mov     [hda_dp_ticks],rax
         ret
 
@@ -522,6 +604,7 @@ hda_dp_edid_pcm:
         inc     byte [hda_dp_block_tries]
         cmp     byte [hda_dp_block_tries],DP_BLOCK_ATTEMPTS
         jb      .pending
+        mov     byte [hda_dp_incomplete],1
         cmp     byte [hda_dp_block_no],0
         jne     .advance                   ; a bad extension needn't hide later CTA
 .none:
