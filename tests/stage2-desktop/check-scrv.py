@@ -36,11 +36,9 @@ def prepare(disk):
 
 def check(art):
     ui = DESKTOP['Desktop'](art)
-    pixel = lambda image, x, y: PIXELS(image, [(x, y)])[0]
 
     def run(command):
-        ui.click(32, 754)
-        ui.click(100, 699)
+        ui.open_run()
         special = {' ': 'spc', '/': 'slash', '.': 'dot', '$': 'shift-4',
                    ',': 'comma', '"': 'shift-apostrophe'}
         for char in command:
@@ -49,10 +47,21 @@ def check(art):
         ui.move(970, 650)
 
     points = [(420, 150), (600, 150), (420, 600), (600, 600)]
+    # The four FillScr samples lie outside ScrV. Check inside its client as
+    # well, including after the invalid-file message, to verify Escape.
+    desktop = points + [(210, 160), (250, 200)]
     asset = (ROOT/'kernel/desktop/assets/classic-base.bgrx').read_bytes()
     runtime = DESKTOP['runtime']
-    initial = runtime['wait_classic_desktop'](art, 'scrv-boot.ppm', asset)
-    baseline = PIXELS(runtime['parse_ppm'](initial)[2], points)
+    # A temporary window at (320, 320) can cover both lower samples while
+    # leaving wait_classic_desktop's icon and taskbar checks untouched.
+    expected = tuple(tuple(asset[i:i+3][::-1]) for x, y in desktop for i in [4*(1024*y+x)])
+    baseline = expected[:len(points)]
+
+    def restored(image):
+        return PIXELS(image, desktop) == expected
+
+    runtime['wait_classic_desktop'](art, 'scrv-boot.ppm', asset)
+    ui.wait('unobstructed desktop wallpaper', restored)
 
     def locate_screen(image):
         for y in range(24, 60):
@@ -72,22 +81,22 @@ def check(art):
         time.sleep(.13)
         ui.wait('stable FLASH phase', static_phase)
     ui.key('esc')
-    ui.wait('ScrV Escape', lambda image: pixel(image, *origin) != (0, 0, 255))
+    ui.wait('ScrV Escape', restored)
 
     run('scrv "/with header.$c"')
     assert ui.wait('Hobeta header skipped', locate_screen) == origin
     ui.key('esc')
-    ui.wait('close Hobeta viewer', lambda image: pixel(image, *origin) != (0, 0, 255))
+    ui.wait('close Hobeta viewer', restored)
 
     run('scrv /bad.scr')
-    expected = DESKTOP['runtime']['glyph_line']('Open a 6912-', bytes(3), b'\xff' * 3)
+    message = runtime['glyph_line']('Open a 6912-', bytes(3), b'\xff' * 3)
     x, y = origin
     row_bytes = len('Open a 6912-') * 24
     offsets = [(1024 * (y + row) + x) * 3 for row in range(16)]
     ui.wait('invalid screen size', lambda image: b''.join(
-        image[start:start+row_bytes] for start in offsets) == expected)
+        image[start:start+row_bytes] for start in offsets) == message)
     ui.key('esc')
-    ui.wait('restored desktop', lambda image: PIXELS(image, points) == baseline)
+    ui.wait('restored desktop', restored)
 
     colors = ((255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255))
     run('/sys/media/fillscr 255,0,0, 0,255,0, 0,0,255, 255,255,255')
