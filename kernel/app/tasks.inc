@@ -208,6 +208,9 @@ virtual at 0
         task_stack_sweep dd ?
         task_stack_pages rd MM_NATIVE_STACK_SLOTS
         align 8
+        task_main_stack_map dq ?         ; zeroed supervisor bitmap, optional
+        task_main_stack_bytes dd ?       ; reserved at the top of the aperture
+        task_main_stack_pages dd ?       ; resident pages only
         task_workspace_base dq ?
         task_image_base  dq ?
         task_rx_bytes    dd ?

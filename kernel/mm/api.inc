@@ -187,7 +187,13 @@ if defined K64_RUNTIME
         MM_NATIVE_LIBRARY_SLOT_SHIFT = 27
         MM_NATIVE_LIBRARY_SLOT_BYTES = 1 shl MM_NATIVE_LIBRARY_SLOT_SHIFT
         MM_NATIVE_LIBRARY_LIMIT = MM_NATIVE_LIBRARY_BASE + MM_NATIVE_LIBRARY_SLOTS * MM_NATIVE_LIBRARY_SLOT_BYTES
-        assert MM_GLOBAL_END < MM_NATIVE_LIBRARY_BASE
+        ; A sparse downward-growing main stack, guarded on both sides.
+        ; One bitmap page tracks all possible resident stack pages.
+        MM_MAIN_STACK_TOP = 0x430000000
+        MM_MAIN_STACK_BYTES = MM_PAGE_SIZE*8*MM_PAGE_SIZE
+        MM_MAIN_STACK_BASE = MM_MAIN_STACK_TOP-MM_MAIN_STACK_BYTES
+        assert MM_GLOBAL_END < MM_MAIN_STACK_BASE
+        assert MM_MAIN_STACK_TOP < MM_NATIVE_LIBRARY_BASE
         assert MM_NATIVE_LIBRARY_LIMIT < MM_LARGE_REGION_BASE
         assert (MM_NATIVE_LIBRARY_BASE and (MM_NATIVE_LIBRARY_SLOT_BYTES-1)) = 0
         assert (MM_LARGE_REGION_BASE and ((1 shl MM_LARGE_REGION_SHIFT)-1)) = 0
@@ -223,6 +229,10 @@ macro mm_native_range_limit cursor
                 mov     r10,MM_GLOBAL_BASE
                 cmp     cursor,r10
                 mov     r10,MM_GLOBAL_END
+                cmovae  rax,r10
+                mov     r10,MM_MAIN_STACK_BASE
+                cmp     cursor,r10
+                mov     r10,MM_MAIN_STACK_TOP
                 cmovae  rax,r10
                 mov     r10,MM_NATIVE_LIBRARY_BASE
                 cmp     cursor,r10

@@ -50,6 +50,14 @@ PROCESS_IMAGE_SEGMENT_HEADER = 48
 PROCESS_IMAGE_RX_BASE = 0x400000000
 PROCESS_IMAGE_RW_BASE = 0x408000000
 
+; Optional main stack. With bit 3, offset +36 is a page-aligned
+; reservation in bytes (4 KiB through 128 MiB). Compact headers use
+; 40 bytes, segmented headers 48. Without imports, +24..+35 are zero.
+; RSP starts at TOP. Only accessed pages receive private RW/NX frames.
+PROCESS_IMAGE_STACK = 8
+PROCESS_IMAGE_STACK_TOP = 0x430000000
+PROCESS_IMAGE_STACK_MAX = 128 shl 20
+
 ; Native thread mailboxes are independent of process operations 6 and 7.
 ; TIDs identify one lifetime, including when the same stack slot is reused.
 ; Slot 0 is the initial thread. Default stacks are private 16 KiB

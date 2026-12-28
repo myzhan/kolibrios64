@@ -9,6 +9,7 @@ app_task_private_kib:
         add     eax,[rbp+task_workspace_pages]
         add     eax,[rbp+task_heap_pages]
         add     eax,[rbp+task_global_pages]
+        add     eax,[rbp+task_main_stack_pages]
         add     eax,[rbp+task_block_pages]
         sub     eax,[rbp+task_block_holes]
         lea     rsi,[rbp+task_stack_pages]

@@ -860,7 +860,7 @@ if defined K64_RUNTIME
         mov     rcx, APP_EXEC_MAGIC
         cmp     [rdx], rcx
         jne     .bad_image
-        test    qword [rdx + 16], not (APP_EXEC_LONG_ARGUMENTS or PROCESS_IMAGE_IMPORTS or PROCESS_IMAGE_SEGMENTS)
+        test    qword [rdx + 16], not (APP_EXEC_LONG_ARGUMENTS or PROCESS_IMAGE_IMPORTS or PROCESS_IMAGE_SEGMENTS or PROCESS_IMAGE_STACK)
         jnz     .bad_image
         test    byte [rdx+16],PROCESS_IMAGE_SEGMENTS
         jz      .small_header
@@ -871,7 +871,7 @@ if defined K64_RUNTIME
         cmp     qword [app_image_size],APP_NATIVE_CODE_SIZE
         ja      .bad_image
         mov     ecx, APP_EXEC_HEADER_SIZE
-        test    byte [rdx + 16], PROCESS_IMAGE_IMPORTS
+        test    byte [rdx + 16], PROCESS_IMAGE_IMPORTS or PROCESS_IMAGE_STACK
         jz      .header_size
         mov     ecx, PROCESS_IMAGE_IMPORT_HEADER
 .header_size:
@@ -884,6 +884,33 @@ if defined K64_RUNTIME
         jae     .bad_image
         add     rax, rcx
 .argument_limit:
+        ; Both extended layouts have +24..+39. Check the shared fields
+        ; here before resolution, allocating frames or entering user mode.
+        cmp     dword [rdx+8],APP_EXEC_HEADER_SIZE
+        je      .argument_flag
+        test    byte [rdx+16],PROCESS_IMAGE_IMPORTS
+        jnz     .stack_field
+        mov     ecx,[rdx+24]
+        or      ecx,[rdx+28]
+        or      ecx,[rdx+32]
+        jnz     .bad_image
+.stack_field:
+        mov     ecx,[rdx+36]
+        test    byte [rdx+16],PROCESS_IMAGE_STACK
+        jnz     .reserve_stack
+        test    ecx,ecx
+        jnz     .bad_image
+        jmp     .argument_flag
+.reserve_stack:
+        test    ecx,MM_PAGE_SIZE-1
+        jnz     .bad_image
+        lea     r8d,[rcx-1]
+        cmp     r8d,MM_MAIN_STACK_BYTES
+        jae     .bad_image
+        mov     [rbp+task_main_stack_bytes],ecx
+        mov     rcx,MM_MAIN_STACK_TOP
+        mov     qword [rbp+task_threads+thread_user_rsp],rcx
+.argument_flag:
         test    byte [rdx + 16],APP_EXEC_LONG_ARGUMENTS
         jnz     .save_entry
 .short_argument:
@@ -1202,6 +1229,9 @@ end if
         mov     r15d, eax
 .teardown:
 if defined K64_RUNTIME
+        call    app_main_stack_release
+        test    eax,eax
+        jnz     .teardown_eio
         call    app_release_all_stacks
         test    eax, eax
         jnz     .teardown_eio

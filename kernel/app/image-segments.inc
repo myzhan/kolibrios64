@@ -98,12 +98,6 @@ app_image_segments:
         jne     .bad
         cmp     dword [rdx+12],PROCESS_IMAGE_SEGMENT_HEADER
         jb      .bad
-        test    byte [rdx+16],PROCESS_IMAGE_IMPORTS
-        jnz     .lengths
-        mov     rax,[rdx+24]
-        or      rax,[rdx+32]
-        jnz     .bad
-.lengths:
         mov     ecx,[rdx+40]
         test    ecx,MM_PAGE_SIZE-1
         jnz     .bad
@@ -156,6 +150,53 @@ app_image_globals:
         cld
         rep movsb
         xor     eax,eax
+.out:
+        app_leave
+        ret
+
+assert MM_MAIN_STACK_TOP = PROCESS_IMAGE_STACK_TOP
+assert MM_MAIN_STACK_BYTES = PROCESS_IMAGE_STACK_MAX
+; Release only touched pages. Stack mappings belong to the process, not
+; to a reusable thread slot. No worker can run while the BSP tears down.
+app_main_stack_release:
+        app_enter
+        mov     rsi,[rbp+task_main_stack_map]
+        xor     eax,eax
+        test    rsi,rsi
+        jz      .out
+        xor     ebx,ebx
+.word:
+        bsf     r12,[rsi+rbx*8]
+        jz      .next
+        mov     eax,ebx
+        shl     eax,6
+        add     eax,r12d
+        shl     rax,MM_PAGE_SHIFT
+        mov     rdi,MM_MAIN_STACK_TOP-MM_PAGE_SIZE
+        sub     rdi,rax
+        mov     rcx,rdi
+        call    vmm_unmap_user_page
+        test    eax,eax
+        jnz     .out
+        mov     r15,rdx
+        mov     rdx,rdi
+        call    app_futex_cancel_page
+        mov     rcx,r15
+        call    pmm_free_user
+        test    eax,eax
+        jnz     .out
+        btr     qword [rsi+rbx*8],r12
+        dec     dword [rbp+task_main_stack_pages]
+        jmp     .word
+.next:
+        inc     ebx
+        cmp     ebx,MM_PAGE_SIZE/8
+        jb      .word
+        mov     rcx,rsi
+        call    pmm_free_page
+        test    eax,eax
+        jnz     .out
+        mov     qword [rbp+task_main_stack_map],0
 .out:
         app_leave
         ret

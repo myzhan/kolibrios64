@@ -17,8 +17,6 @@ app_library_link_v3:
 ; RCX = the executable's first physical frame. The normal loader has
 ; already verified and mapped its initialized image, with no user running.
 app_link_executable:
-        cmp     dword [rcx + 36], 0
-        jne     .invalid
         mov     r8d, [rcx + 24]
         cmp     r8d, MM_NATIVE_LIBRARY_SLOTS
         ja      .invalid

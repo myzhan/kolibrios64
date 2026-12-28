@@ -152,17 +152,20 @@ app_block_trim:
 ; RCX = faulting address, EAX = 0 only for a restored reservation.
 app_block_restore:
         app_enter
-        mov     rdi,MM_NATIVE_BLOCK_BASE
-        sub     rcx,rdi
-        mov     rax,MM_NATIVE_BLOCK_BYTES
-        cmp     rcx,rax
-        jae     .miss
         mov     rbp,[app_task_running]
         test    rbp,rbp
         jz      .miss
         mov     rax,cr3
         cmp     rax,[rbp+task_pml4]
         jne     .miss
+        mov     rdi,MM_MAIN_STACK_BASE
+        cmp     rcx,rdi
+        jae     .main_stack
+        mov     rdi,MM_NATIVE_BLOCK_BASE
+        sub     rcx,rdi
+        mov     rax,MM_NATIVE_BLOCK_BYTES
+        cmp     rcx,rax
+        jae     .miss
         mov     rbx,rcx
         and     rcx,-MM_PAGE_SIZE
         add     rdi,rcx
@@ -170,6 +173,31 @@ app_block_restore:
         mov     ecx,ebx
         call    app_block_lookup
         jnc     .miss
+        xor     r12d,r12d
+        jmp     .allocate
+.main_stack:
+        ; Index zero is the page immediately below the initial RSP.
+        ; A large automatic object may skip many pages in one instruction.
+        mov     rbx,MM_MAIN_STACK_TOP-1
+        sub     rbx,rcx
+        mov     eax,[rbp+task_main_stack_bytes]
+        cmp     rbx,rax
+        jae     .miss
+        mov     rdi,rcx
+        and     rdi,-MM_PAGE_SIZE
+        shr     rbx,MM_PAGE_SHIFT
+        mov     r12,[rbp+task_main_stack_map]
+        test    r12,r12
+        jnz     .mapped
+        call    pmm_alloc_page
+        test    eax,eax
+        jnz     .miss
+        mov     [rbp+task_main_stack_map],rdx
+        mov     r12,rdx
+.mapped:
+        bt      qword [r12],rbx
+        jc      .miss
+.allocate:
         call    pmm_alloc_user
         test    eax,eax
         jnz     .miss
@@ -179,6 +207,13 @@ app_block_restore:
         call    vmm_map_user_page
         test    eax,eax
         jnz     .free
+        test    r12,r12
+        jz      .block
+        bts     qword [r12],rbx
+        inc     dword [rbp+task_main_stack_pages]
+        xor     eax,eax
+        jmp     .out
+.block:
         mov     ecx,ebx
         call    app_block_clear
         jmp     .out
