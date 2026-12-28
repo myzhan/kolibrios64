@@ -278,7 +278,11 @@ def check_case(art, bin_dir, high_capacity):
         target.write(header)
         target.seek(PARTITION * 512)
         target.write(volume)
-        target.truncate((4096 if high_capacity else 64) * 1024 * 1024)
+        # QEMU expects power-of-two media. Include the MBR gap and keep
+        # the whole FAT32 partition when the desktop grows past 64 MiB.
+        capacity = 4096 * 1024 * 1024 if high_capacity else 1 << (target.tell() - 1).bit_length()
+        assert target.tell() <= capacity and (high_capacity or capacity <= 2**31)
+        target.truncate(capacity)
 
     def boot(case, boot_bin=bin_dir):
         serial = case / 'serial.log'

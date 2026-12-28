@@ -581,11 +581,11 @@ def check_multiple(directory, ahci_only=False):
             usb['keys'](art, 'c', 'd', 'spc', '3', 'shift-semicolon', 'slash', 'ret')
             shell_text('other-volume', '3:/> ')
             usb['keys'](art, 'c', 'd', 'spc', 'slash', *paths[-1], 'ret')
-            shell_text('device-directory', f'0:/{paths[-1]}> ')
+            shell_text('device-directory', f'/{paths[-1]}> ')
             usb['keys'](art, 'l', 's', 'spc', 'minus', '1', 'ret')
             shell_text('device-partitions', '1/')
             usb['keys'](art, 'c', 'd', 'spc', '1', 'ret')
-            shell_text('partition-root', f'0:/{paths[-1]}/1> ')
+            shell_text('partition-root', f'/{paths[-1]}/1> ')
 
         for volume, disk in enumerate(disks, 1):
             content = fat32(disk.read_bytes()).read('/MULTI.TXT').rstrip(b'\r\n')
