@@ -31,6 +31,7 @@ cfl_pipe_base:          dq 0
 cfl_regs:               dq 0
 cfl_next_poll:          dq 0
 cfl_next_check:         dq 0
+cfl_retry_after:        dq 0            ; slow training retries, independent of DPCD sampling
 cfl_saved_tp:           dd 0
 cfl_saved_buf:          dd 0
 cfl_saved_boost:        dd 0

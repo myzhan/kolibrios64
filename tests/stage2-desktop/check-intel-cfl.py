@@ -296,7 +296,7 @@ fixture_regs rb 0xc5000'''),
         crossings = [i for i in range(active[0], end) if samples[i] <= 0 < samples[i+1]]
         assert sum(63 <= b-a <= 65 for a, b in zip(crossings, crossings[1:])) >= 220
     print('PASS F8 guest PCM via QEMU HDA, left then right at 750 Hz')
-    print('PASS simulated Coffee Lake DP, fallback, AUX, hotplug, retraining, multi-block EDID, '
+    print('PASS simulated Coffee Lake DP, fallback, AUX, hotplug, HPD-high retraining backoff, multi-block EDID, '
           'DDC segments, malformed CTA, DisplayID 1.3/2.0 audio, retries, HDA mirror, '
           'DP route, PCM IEC coding type, format, full packet restore, '
           'InfoFrame transmit loss and recovery, '

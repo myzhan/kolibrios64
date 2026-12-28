@@ -12,7 +12,8 @@ CFL_CR = 3
 CFL_EQ = 4
 CFL_VERIFY = 5
 CFL_FAILED = 6
-CFL_MAX_ATTEMPTS = 3
+CFL_FAST_ATTEMPTS = 3
+CFL_MAX_FAILURES = CFL_FAST_ATTEMPTS + 3
 assert IRQ_TICK_HZ = 100
 
 cfl_monitor_start:
@@ -20,6 +21,7 @@ cfl_monitor_start:
         mov     byte [cfl_active], 1
         mov     byte [cfl_phase], CFL_IDLE
         mov     byte [cfl_attempts], 0
+        mov     qword [cfl_retry_after], 0
         mov     byte [cfl_recovered], 0
         mov     byte [cfl_has_hpd], 0
         mov     word [cfl_link_config], 0
@@ -152,8 +154,11 @@ cfl_poll:
         jnz     .ok
         cmp     byte [cfl_phase], CFL_IDLE
         je      .debounce
-        cmp     byte [cfl_attempts], CFL_MAX_ATTEMPTS
-        jae     .out
+        ; HPD can stay asserted during a long monitor sleep. Keep the
+        ; one-second status sample above so a lock can recover on its own.
+        ; Only a fresh unsuccessful sample at the deadline may train.
+        cmp     r15, [cfl_retry_after]
+        jb      .out
         ; Training requires a responding sink. A failed AUX transaction
         ; on a working link must never blank the display.
         test    byte [cfl_sink], 1
@@ -183,6 +188,7 @@ cfl_poll:
         je      .out
         mov     byte [cfl_phase], CFL_IDLE
         mov     byte [cfl_attempts], 0
+        mov     qword [cfl_retry_after], 0
         mov     byte [video_gop_seeded], 0
         mov     byte [video_gpu_dirty], 1
         lea     rax, [r15 + IRQ_TICK_HZ]
@@ -200,7 +206,22 @@ cfl_poll:
         call    cfl_aux_write
         call    cfl_restore
 .failed:
-        inc     byte [cfl_attempts]
+        ; Allow the initial three tries, then one attempt after each
+        ; 5, 10, 20 or 30 s delay. Saturate even across repeated NACKs.
+        ; Use the actual failure tick so late polls never catch up in bursts.
+        movzx   eax, byte [cfl_attempts]
+        cmp     eax, CFL_MAX_FAILURES
+        jae     .delay
+        inc     eax
+        mov     [cfl_attempts], al
+        cmp     eax, CFL_FAST_ATTEMPTS
+        jb      .report
+.delay:
+        movzx   eax, byte [.seconds + rax - CFL_FAST_ATTEMPTS]
+        imul    eax, IRQ_TICK_HZ
+        add     rax, r15
+        mov     [cfl_retry_after], rax
+.report:
         mov     byte [cfl_phase], CFL_FAILED
         lea     rax, [r15 + IRQ_TICK_HZ]
         mov     [cfl_next_check], rax
@@ -216,11 +237,14 @@ cfl_poll:
         mov     dword [cfl_sink], 0
         mov     byte [cfl_recovered], 0
         mov     byte [cfl_attempts], 0
+        mov     qword [cfl_retry_after], 0
         mov     byte [cfl_phase], CFL_UNPLUGGED
 .out:
         video_leave
 .return:
         ret
+
+.seconds db 5, 10, 20, 30
 
 ; Never change PLL rate, lane count, transcoder, enhanced framing, or
 ; VBT-programmed translation entries. Reject an incompatible replacement.

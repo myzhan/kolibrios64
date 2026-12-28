@@ -294,10 +294,64 @@ fixture_cfl:
         call    cfl_poll
         add     qword [fixture_time], 100
         call    cfl_poll
+        mov     r13, [fixture_time]      ; last failure, before the read-only poll
         add     qword [fixture_time], 100
         call    cfl_poll
         cmp     dword [fixture_writes], 3
         jne     .failed
+        ; While HPD stays high, status reads continue but training is
+        ; rate-limited. Jump past a deadline once to rule out catch-up.
+        mov     ebp, 156
+        mov     ebx, 3
+        lea     rsi, [.delays]
+.slow:
+        movzx   eax, byte [rsi]
+        imul    eax, IRQ_TICK_HZ
+        add     rax, r13
+        cmp     rax, [cfl_retry_after]
+        jne     .failed
+        sub     rax, IRQ_TICK_HZ
+        mov     [fixture_time], rax
+        mov     r12b, [fixture_requests]
+        call    cfl_poll
+        cmp     r12b, [fixture_requests]
+        je      .failed
+        cmp     ebx, [fixture_writes]
+        jne     .failed
+        add     qword [fixture_time], IRQ_TICK_HZ
+        cmp     byte [rsi], 10
+        jne     .due
+        add     qword [fixture_time], 60*IRQ_TICK_HZ
+.due:
+        call    cfl_poll
+        mov     r13, [fixture_time]
+        inc     ebx
+        cmp     [fixture_writes], ebx
+        jne     .failed
+        cmp     byte [cfl_phase], CFL_FAILED
+        jne     .failed
+        cmp     dword [r14+0x64140], 0x80040300
+        jne     .failed
+        cmp     dword [r14+0x64100], 0x80000006
+        jne     .failed
+        inc     rsi
+        cmp     byte [rsi], 0
+        jne     .slow
+        ; An already restored link must be recognized without a write,
+        ; even before the 30-second deadline.
+        mov     ebp, 157
+        mov     dword [fixture_lock], 0x00777701
+        add     qword [fixture_time], IRQ_TICK_HZ
+        call    cfl_poll
+        cmp     byte [cfl_phase], CFL_IDLE
+        jne     .failed
+        cmp     byte [cfl_attempts], 0
+        jne     .failed
+        cmp     qword [cfl_retry_after], 0
+        jne     .failed
+        cmp     [fixture_writes], ebx
+        jne     .failed
+        mov     dword [fixture_lock], 0
         mov     byte [fixture_reject], 0
         mov     dword [r14+0xc4000], 0
         call    .advance
@@ -305,6 +359,7 @@ fixture_cfl:
         call    .advance
         call    .advance
         mov     ebp, 19
+.train:
         cmp     byte [cfl_phase], CFL_CR
         jne     .failed
         cmp     byte [fixture_pattern], 1
@@ -335,7 +390,8 @@ fixture_cfl:
         mov     ebp, 23
         cmp     dword [fixture_error], 0
         jne     .failed
-        cmp     dword [fixture_writes], 9
+        add     ebx, 6
+        cmp     [fixture_writes], ebx
         jne     .failed
         cmp     byte [cfl_phase], CFL_IDLE
         jne     .failed
@@ -343,6 +399,34 @@ fixture_cfl:
         jne     .failed
         cmp     dword [cfl_sink], 0x04141207
         jne     .failed
+        cmp     byte [cfl_attempts], 0
+        jne     .failed
+        cmp     qword [cfl_retry_after], 0
+        jne     .failed
+        cmp     ebx, 14                  ; 3 fast, 5 slow, 6 training writes
+        jne     .audio
+        ; Lose lock once more, without unplugging. After the fast
+        ; failures a waking sink must complete CR, EQ and VERIFY.
+        mov     ebp, 158
+        mov     dword [fixture_lock], 0
+        mov     byte [fixture_reject], 1
+        add     qword [fixture_time], IRQ_TICK_HZ
+        call    cfl_poll
+        cmp     byte [cfl_phase], CFL_CHECK
+        jne     .failed
+        call    .advance
+        add     qword [fixture_time], IRQ_TICK_HZ
+        call    cfl_poll
+        add     qword [fixture_time], IRQ_TICK_HZ
+        call    cfl_poll
+        add     ebx, 3
+        cmp     [fixture_writes], ebx
+        jne     .failed
+        mov     byte [fixture_reject], 0
+        add     qword [fixture_time], 5*IRQ_TICK_HZ
+        call    cfl_poll
+        jmp     .train
+.audio:
         call    fixture_dp_audio
         jc      .failed
         ; Keep only a synthetic ready indication for the live UI.
@@ -376,5 +460,6 @@ fixture_cfl:
 .advance:
         add     qword [fixture_time], 10
         jmp     cfl_poll
+.delays db 5,10,20,30,30,0
 .pass db 'CFL-REGISTERS-OK',13,10,0
 .error db 'CFL-REGISTERS-FAIL',13,10,0

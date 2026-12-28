@@ -42,7 +42,7 @@ python3 -B tests/stage2-desktop/check-nec8-image.py build/nec-report4k
 
 内核通过 [AUX 控制器](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_dp_aux.c)读取 [DPCD](https://github.com/torvalds/linux/blob/v6.6/include/drm/display/drm_dp.h) 接收能力、当前配置及各通道锁定和对齐状态。使用端口对应的同名 AUX 通道，特殊主板布线尚需实测。定期读取 [SPT/CNP 热插拔状态](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_hotplug_irq.c)。仅在先前确认收发两端时钟、通道和帧格式一致，HPD 有效且使用 8b/10b 后才启用恢复写入。
 
-重连或持续失锁时，按 [i915 的链路训练流程](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_dp_link_training.c)和 [DDI 控制顺序](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_ddi.c)，保留固件配置的时序和通道数，写入接收端链路参数，执行时钟恢复、通道均衡及锁定复查。各通道共用发送电平，根据接收端请求选择固件已编程的[电平表](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_ddi_buf_trans.c)条目。单次拔插周期连续三次失败后停止自动重试，保留状态采样。失败时恢复发送端寄存器，无法保证更换成不支持原时序的显示器后有图像。
+重连或持续失锁时，按 [i915 的链路训练流程](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_dp_link_training.c)和 [DDI 控制顺序](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_ddi.c)，保留固件配置的时序和通道数，写入接收端链路参数，执行时钟恢复、通道均衡及锁定复查。各通道共用发送电平，根据接收端请求选择固件已编程的[电平表](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_ddi_buf_trans.c)条目。连续三次训练失败后，若 HPD 保持连接，按 5、10、20、30 秒的间隔重试，此后每 30 秒一次。等待期间仍每秒采样，若链路自己恢复锁定，立即结束等待并保留当前配置。到期也要重新核对接收端能力、通道状态和发送端配置。拔线后清除重试记录。失败时恢复发送端寄存器，无法保证更换成不支持原时序的显示器后有图像。
 
 HWPROBE 的 Output 一行显示端口和标称刷新率，例如 `DP-B 60.000Hz`。Desktop 行的 `540MHz x4` 表示四条通道的链路符号时钟。后缀 `OK` 表示已锁定，`OFFLINE` 表示拔线，`CHECKING` 表示正在检测或训练，`RESTORED` 表示重训成功，`FAILED` 表示恢复失败。VMODE 显示管线、色深、帧号和训练阶段。
 
