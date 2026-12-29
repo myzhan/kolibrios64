@@ -56,7 +56,8 @@ cfl_flip_fault          db 0
 align 8
 cfl_old_top             dd 0
 cfl_old_end             dd 0
-cfl_old_rows:           rq DISPLAY_MAX_HEIGHT
+align 32
+cfl_old_rows:           rq DISPLAY_MAX_HEIGHT*VIDEO_SPANS
 cfl_pipe_base:          dq 0
 cfl_regs:               dq 0
 cfl_next_poll:          dq 0
@@ -142,8 +143,8 @@ video_gop_fit_height:   dd 0
 video_damage_top        dd 0
 video_damage_end        dd 0
 video_damage_bytes      dd 0
-        align 8
-video_damage_rows:      rq DISPLAY_MAX_HEIGHT
+align 32
+video_damage_rows:      rq DISPLAY_MAX_HEIGHT*VIDEO_SPANS
 video_gop_present_kind: db 0
 video_gop_seeded:       db 0
 video_gop_viewport:     db GOP_VIEW_FIT

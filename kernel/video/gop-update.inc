@@ -32,7 +32,7 @@ video_gop_seed:
         ret
 
 ; Compare the BGRX canvas to the last frame in normal RAM, not in MMIO.
-; Emit only the changed span of each row; the fixed black margins and
+; Emit only the changed portions of each row; the fixed black margins and
 ; pitch padding never need another store. The ceil projection is the
 ; inverse of the full renderer's floor sampling, including downscaling.
 video_gop_update:
@@ -76,22 +76,34 @@ video_gop_update:
 .height:
         mov     [rsp+8],eax
 .row:
-        mov     rsi, r12
-        mov     rdi, r13
-        mov     r9d, [video_fb_state+VIDEO_FB_STATE.pitch]
-        xor     r8d,r8d
+        mov     dword [rsp+12],VIDEO_ROW_BYTES
         cmp     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
-        jne     .compare
-        mov     r8d,[video_damage_rows+rbx*8]
-        mov     eax,[video_damage_rows+rbx*8+4]
+        jne     .whole
+        mov     dword [rsp+12],0
+.span:
+        mov     rsi,r12
+        mov     rdi,r13
+        mov     r9d,[video_fb_state+VIDEO_FB_STATE.pitch]
+        mov     eax,ebx
+        shl     eax,VIDEO_ROW_SHIFT
+        add     eax,[rsp+12]
+        add     dword [rsp+12],8
+        mov     r8d,[video_damage_rows+rax]
+        mov     eax,[video_damage_rows+rax+4]
         cmp     r8d,eax
-        jae     .next
+        jae     .advance
         add     rsi,r8
         add     rdi,r8
         shr     r8d,2
         shr     eax,2
         cmp     r9d,eax
-        cmova   r9d,eax                 ; clip rounded right edge to pitch
+        cmova   r9d,eax
+        jmp     .compare
+.whole:
+        mov     rsi,r12
+        mov     rdi,r13
+        mov     r9d,[video_fb_state+VIDEO_FB_STATE.pitch]
+        xor     r8d,r8d
 .compare:
         mov     ecx,r9d
         sub     ecx,r8d
@@ -188,6 +200,9 @@ video_gop_update:
         dec     dword [rsp+4]
         jnz     .copy
 .next:
+        cmp     dword [rsp+12],VIDEO_ROW_BYTES
+        jb      .span
+.advance:
         mov     eax, [video_canvas_stride]
         add     r12, rax
         add     r13, rax
@@ -257,15 +272,18 @@ video_native_range:
         imul    eax,r10d
         xor     ecx,ecx
         mov     r10d,1
+        xor     r11d,r11d
         add     r14d,eax
         jmp     .operation
 .partial:
-        lea     r11,[video_damage_rows+r12*8]
+        mov     r11d,r12d
+        shl     r11d,VIDEO_ROW_SHIFT
+        lea     r11,[video_damage_rows+r11]
 .band:
         mov     ecx,[r11]
         mov     eax,[r11+4]
         cmp     ecx,eax
-        jae     .advance
+        jae     .end_row
         mov     edx,eax
         sub     edx,ecx
         add     r14d,edx
@@ -282,7 +300,7 @@ video_native_range:
         add     ecx, 32
         cmp     ecx,eax
         jb      .stream
-        jmp     .advance
+        jmp     .span_done
 .next:
         ; Compare four pixels at once. A mixed group still writes only
         ; the changed 64-bit pairs. Adjacent dirty pairs share one store.
@@ -313,13 +331,22 @@ video_native_range:
         add     ecx,32
         cmp     ecx,eax
         jb      .next
+.span_done:
+        test    r11,r11
+        jz      .restore
+        add     r11,8
+        test    r11b,VIDEO_ROW_BYTES-1
+        jnz     .band
+        jmp     .advance
+.end_row:
+        and     r11,-VIDEO_ROW_BYTES
+        add     r11,VIDEO_ROW_BYTES
 .advance:
         dec     r10d
         jz      .restore
         add     rsi,r9
         add     rdi,r9
         add     r8,r9
-        add     r11,8
         jmp     .band
 .restore:
         ret

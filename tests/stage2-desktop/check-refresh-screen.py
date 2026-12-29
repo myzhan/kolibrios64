@@ -76,11 +76,12 @@ FIXTURE_BYTES = window_behind-task_status+8
 fixture_layers rb 4*FIXTURE_BYTES
 app_window_row:'''),
         ('app/window.inc', 'app_window_draw_client:', maximized_fixture() + damage_fixture() + clock_fixture()
+         + (here/'sparse-damage-fixture.inc').read_text()
          + (here/'drag-cache-fixture.inc').read_text() + 'app_window_draw_client:'),
         ('app/window.inc', '        mov     r11d,eax\n        imul    eax, [rbp + window_width]',
          '        inc     dword [fixture_resampled]\n        mov     r11d,eax\n        imul    eax, [rbp + window_width]'),
         ('desktop/desktop.inc', 'call    video_boot_desktop',
-         'call    video_boot_desktop\n        call    fixture_clock\n        call    fixture_drag_cache\n        call    fixture_maximized'),
+         'call    video_boot_desktop\n        call    fixture_sparse\n        call    fixture_clock\n        call    fixture_drag_cache\n        call    fixture_maximized'),
         ('video/data.inc', 'video_gop_seeded:       db 0',
          'test_gop_corrupted:      db 0\nvideo_gop_seeded:       db 0'),
         ('drivers/video/gop-framebuffer.inc',
@@ -118,6 +119,8 @@ app_window_row:'''),
         assert b'MAXIMIZED-CLIENT-OK' in serial.read_bytes()
         assert b'FRAME-CLOCK-OK' in serial.read_bytes()
         print('PASS 60 grants for 1000 requests, 100 OS ticks, 900 short wakes, idle, late frames and stalled clocks')
+        assert b'SPARSE-DAMAGE-OK' in serial.read_bytes()
+        print('PASS 4K sparse rows, closest-gap overflow and two-buffer history')
         assert b'DRAG-CACHE-OK' in serial.read_bytes()
         print('PASS rolling background cache, overlap, wrap, disjoint moves and resize fallback')
         assert b'CLIENT-DAMAGE-OK' in serial.read_bytes()

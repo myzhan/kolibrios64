@@ -325,57 +325,72 @@ cfl_flip_merge:
         jnz     .union
         ; Previous update was full. Save the new bands and seed the
         ; second buffer in full even for a one-pixel change.
-        lea     rsi,[video_damage_rows+r8*8]
-        lea     rdi,[cfl_old_rows+r8*8]
         mov     ecx,r9d
         sub     ecx,r8d
+        shl     ecx,VIDEO_ROW_SHIFT-3
+        shl     r8d,VIDEO_ROW_SHIFT
+        lea     rsi,[video_damage_rows+r8]
+        lea     rdi,[cfl_old_rows+r8]
         cld
         rep     movsq
         mov     byte [video_gop_present_kind],1
         ret
 .union:
-        mov     ebx,r8d
-        cmp     ebx,r10d
-        cmova   ebx,r10d
+        sub     rsp,72
+        mov     r12d,r8d
+        mov     r13d,r9d
+        mov     r14d,r10d
+        mov     r15d,r11d
+        mov     ebx,r12d
+        cmp     ebx,r14d
+        cmova   ebx,r14d
         mov     [video_damage_top],ebx
-        mov     ebp,r9d
-        cmp     ebp,r11d
-        cmovb   ebp,r11d
+        mov     ebp,r13d
+        cmp     ebp,r15d
+        cmovb   ebp,r15d
         mov     [video_damage_end],ebp
-        xor     esi,esi
 .row:
-        mov     eax,-1
-        xor     edx,edx
-        cmp     ebx,r8d
-        jb      .previous
-        cmp     ebx,r9d
-        jae     .previous
-        mov     eax,[video_damage_rows+rbx*8]
-        mov     edx,[video_damage_rows+rbx*8+4]
-.previous:
-        mov     ecx,[cfl_old_rows+rbx*8]
-        mov     edi,[cfl_old_rows+rbx*8+4]
-        mov     [cfl_old_rows+rbx*8],eax
-        mov     [cfl_old_rows+rbx*8+4],edx
-        cmp     ebx,r10d
-        jb      .store
-        cmp     ebx,r11d
-        jae     .store
-        cmp     eax,ecx
-        cmova   eax,ecx
-        cmp     edx,edi
-        cmovb   edx,edi
-.store:
-        mov     [video_damage_rows+rbx*8],eax
-        mov     [video_damage_rows+rbx*8+4],edx
-        sub     edx,eax
-        jbe     .skip
-        add     esi,edx
-.skip:
+        mov     eax,ebx
+        shl     eax,VIDEO_ROW_SHIFT
+        lea     rdi,[video_damage_rows+rax]
+        lea     rsi,[cfl_old_rows+rax]
+        cmp     ebx,r12d
+        jb      .empty
+        cmp     ebx,r13d
+        jb      .swap
+.empty:
+        repeat VIDEO_SPANS
+                mov     qword [rdi+(%-1)*8],0
+        end repeat
+.swap:
+        ; The outgoing row is the exact unmerged update. Keep a private
+        ; copy while inserting all of the previous frame's intervals.
+        repeat VIDEO_SPANS
+                mov     rax,[rsi+(%-1)*8]
+                mov     [rsp+32+(%-1)*8],rax
+                mov     rax,[rdi+(%-1)*8]
+                mov     [rsi+(%-1)*8],rax
+        end repeat
+        cmp     ebx,r14d
+        jb      .next
+        cmp     ebx,r15d
+        jae     .next
+        xor     esi,esi
+.span:
+        mov     r8d,[rsp+36+rsi]
+        test    r8d,r8d
+        jz      .next
+        mov     r10d,[rsp+32+rsi]
+        call    video_span_insert
+        add     [video_damage_bytes],eax
+        add     esi,8
+        cmp     esi,VIDEO_ROW_BYTES
+        jb      .span
+.next:
         inc     ebx
         cmp     ebx,ebp
         jb      .row
-        mov     [video_damage_bytes],esi
+        add     rsp,72
         ret
 
 ; Emergency fallback for a stalled return to the firmware plane. Keep
