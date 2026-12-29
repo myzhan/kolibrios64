@@ -1,7 +1,8 @@
-; The BSP owns composition and presentation. Borrow only idle scheduler
-; lanes for scanout or GPU source writeback, never preempt a user slice.
+; The BSP owns layer order and presentation. Borrow idle scheduler lanes
+; for one client or one output at a time, never preempt a user slice.
 VIDEO_MAX_HELPERS = 3
-VIDEO_STRIPE_ROWS = 16
+VIDEO_STRIPE_SHIFT = 4
+VIDEO_STRIPE_ROWS = 1 shl VIDEO_STRIPE_SHIFT
 VIDEO_HELPER_BYTES = 512*1024
 
 ; EAX = bytes in [R12D,R13D). Return the number of offers in EAX.
@@ -10,8 +11,12 @@ video_dispatch:
         xor     ebx,ebx
         cmp     eax,VIDEO_HELPER_BYTES
         jb      .out
+        ; Tile composition touches WB memory only, independent of GOP PAT.
+        cmp     byte [video_scan_task],VIDEO_SCAN_TILES
+        je      .lanes
         cmp     byte [video_gop_wc],1
         jne     .out
+.lanes:
         cmp     byte [app_smp_enabled],1
         jne     .out
         cmp     qword [app_smp_pending_cpu],0
@@ -107,6 +112,7 @@ video_smp_enter_ap:
 ; Withdraw unclaimed offers atomically. Never recycle a live writer's
 ; canvas or shadow, even if it took the last stripe before the BSP.
 video_join:
+        xor     r8d,r8d
 .next:
         dec     ebx
         mov     rcx,[video_scan_workers+rbx*8]
@@ -125,8 +131,19 @@ video_join:
         test    eax,eax
         jz      .skip
         add     r14d,eax
-        inc     dword [video_frame_helpers]
+        inc     r8d
 .skip:
         test    ebx,ebx
         jnz     .next
+        ; Count only helpers that completed work. Composition can run
+        ; several jobs before one presentation, so keep its peak per job.
+        cmp     byte [video_scan_task],VIDEO_SCAN_TILES
+        jne     .output
+        cmp     r8d,[video_tile_helpers]
+        jbe     .done
+        mov     [video_tile_helpers],r8d
+.done:
+        ret
+.output:
+        mov     [video_frame_helpers],r8d
         ret

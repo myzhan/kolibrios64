@@ -151,6 +151,14 @@ video_frame_record:
         je      .helpers
         or      eax,16
 .helpers:
+        ; Composition precedes video_frame_grant and can include several
+        ; clients. Publish its peak independently from scanout helpers.
+        assert VIDEO_MAX_HELPERS <= 3
+        mov     edx,[video_tile_helpers]
+        mov     dword [video_tile_helpers],0
+        shl     edx,5
+        or      eax,edx
+        or      eax,0x80
         mov     edx,[video_frame_helpers]
         shl     edx,8
         or      eax,edx

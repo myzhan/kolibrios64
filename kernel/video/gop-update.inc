@@ -38,6 +38,7 @@ video_gop_seed:
 VIDEO_SCAN_NATIVE = 0
 VIDEO_SCAN_SCALED = 1
 VIDEO_SCAN_PUBLISH = 2
+VIDEO_SCAN_TILES = 3
 
 video_gop_update:
         video_enter
@@ -75,6 +76,8 @@ video_scan_range:
         je      video_native_range
         cmp     byte [video_scan_task],VIDEO_SCAN_PUBLISH
         je      bcs_publish_range
+        cmp     byte [video_scan_task],VIDEO_SCAN_TILES
+        je      app_tile_range
         video_enter
         cld
         lea     rax,[video_gop_row]

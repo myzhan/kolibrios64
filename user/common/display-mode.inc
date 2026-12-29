@@ -35,7 +35,9 @@ DISPLAY_DP_LINK = 8
 ; Low two bits: 0 software / 1 pipe / 2 watchdog / 3 forced. Bit 2 partial.
 ; Bit 3 selects transfer bytes instead of comparison bytes. Bit 4 means
 ; the transfer was submitted to BCS. Time to live then includes GPU work.
-; Bits 8..15 count APs that processed pixels. Bits 16..63 hold cycles
+; Bit 7 indicates bits 5..6 contain the peak number of APs working on
+; one client during composition. Bits 8..15 count APs doing scanout
+; or GPU source writeback independently. Bits 16..63 hold cycles
 ; from CPU submission to first observed PLANE_SURFLIVE, zero if unknown.
 DISPLAY_FRAME_STATS = 11
 DISPLAY_FLIP_SET = 12         ; foreground only, RDX 1 request, 0 return to GOP

@@ -177,9 +177,10 @@ def check(work, bin_dir):
         (blt, 'bcs_poll:\n        video_enter',
          'bcs_poll:\n        video_enter\n        call    fixture_bcs_poll'),
         ('drivers/video/gop-framebuffer.inc', 'video_gop_present:',
-         (HERE/'scaled-stripes-fixture.inc').read_text() + 'video_gop_present:'),
+         (HERE/'compose-stripes-fixture.inc').read_text()
+         + (HERE/'scaled-stripes-fixture.inc').read_text() + 'video_gop_present:'),
         ('drivers/video/gop-framebuffer.inc', '.seed:',
-         '.seed:\n        sub     rsp,40\n        call    fixture_scaled\n        add     rsp,40'),
+         '.seed:\n        sub     rsp,40\n        call    fixture_compose\n        call    fixture_scaled\n        add     rsp,40'),
         (ggtt, 'call    pci_cfg_read', 'mov     eax,0x80'),
         (ggtt, 'mov     r14,CFL_GTT_VA', '''lea     r14,[fixture_gtt]
         cmp     qword [rsp+112],0x898000
@@ -201,6 +202,16 @@ def check(work, bin_dir):
         (flip, 'mov     rax,[video_gop_va]', 'mov     rax,[video_shadow_ptr]'),
         (flip, 'je      .ready\n        video_enter', 'je      .ready\n        video_enter\n        call    fixture_flip_vblank'),
         ('video/gop-update.inc', '        add     ecx, 32', '        add     ebx,32\n        add     ecx, 32'),
+        ('video/frame-clock.inc', '        inc     qword [video_frame_count]', '''        inc     qword [video_frame_count]
+        test    al,0x60
+        jz      @f
+        video_enter
+        lea     rsi,[.compose_message]
+        call    com1_puts
+        video_leave
+        jmp     @f
+.compose_message db 13,10,'CFL-COMPOSE-AP',13,10,0
+@@:'''),
         (wc, 'call    pci_cfg_read', 'call    fixture_cfl_cfg'),
         (wc, 'call    mm_vmm_resolve\n        test    eax,eax\n        jnz     .out\n        cmp     qword [rsp+40],CFL_WC_LARGE',
          'call    fixture_wc_resolve\n        test    eax,eax\n        jnz     .out\n        cmp     qword [rsp+40],CFL_WC_LARGE'),
@@ -358,6 +369,8 @@ fixture_tlb: rb 4096
 fixture_bcs: rb 6*4096
 fixture_bcs_lines rb 3840*2160/16
 fixture_bad_line dd 0
+fixture_compose_width dd 0
+fixture_compose_rows rq 733*VIDEO_SPANS
 fixture_wc_cpus dd 0
 fixture_wc_fail db 0
 fixture_in_test db 0
@@ -592,6 +605,10 @@ fixture_regs rb 0xc5000'''),
         print('PASS 48 USB motion reports, both 4K endpoints, saved drag updates', burst)
         traffic = [int(n, 16) for n in re.findall(rb'CFL-DRAG-RECT 0x([0-9A-F]{16})', trace)]
         assert 8*(570*366 - 474*302) in traffic, traffic
+        assert b'COMPOSE-STRIPES-OK' in trace and b'COMPOSE-STRIPES-FAIL' not in trace, trace[-700:]
+        assert b'CFL-COMPOSE-AP' in trace[burst_at:burst_end], trace[burst_at:burst_end][-800:]
+        print('PASS serial/SMP composition, clipping, repeated paint, prior damage, sparse overflow, parallel drag frames',
+              trace[burst_at:burst_end].count(b'CFL-COMPOSE-AP'))
         assert b'SCALED-STRIPES-OK' in trace and b'SCALED-STRIPES-FAIL' not in trace, trace[-700:]
         print('PASS scaled SMP BGRX enlargement and RGBX reduction, sparse/full parity and padding')
         assert b'CFL-PARALLEL' in trace, trace[-700:]
@@ -624,6 +641,7 @@ fixture_regs rb 0xc5000'''),
             (46, 'Budget 16.7 ms', '121212', 'f0f0f0'),
             (108, 'Composition', '121212', 'f0f0f0'),
             (160, 'Drag sample to submit', '121212', 'f0f0f0'),
+            (258, 'Deferred ', '121212', 'f0f0f0'),
             (310, 'Space: sample', '121212', 'f0f0f0'),
         ], [(196, 132)], native=True))
         send('sendkey esc 40')

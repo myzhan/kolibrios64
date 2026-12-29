@@ -184,6 +184,18 @@ video_gop_viewport:     db GOP_VIEW_FIT
         align 8
 video_gop_columns:      dd VIDEO_SCANOUT_COLUMNS dup 0
 video_scan_task         db 0
+align 8
+video_tile_helpers      dd 0
+; Immutable descriptor for the current clipped client. Offsets in the
+; work queue are relative to this rectangle, never absolute screen rows.
+video_tile_source       dq 0
+video_tile_target       dq 0
+video_tile_pitch        dd 0
+video_tile_left         dd 0
+video_tile_top          dd 0
+video_tile_width        dd 0
+align 64
+video_tile_gain         rd (DISPLAY_MAX_HEIGHT+VIDEO_STRIPE_ROWS-1) shr VIDEO_STRIPE_SHIFT
 align 64
 video_gop_row:          rd VIDEO_SCANOUT_COLUMNS*(1+VIDEO_MAX_HELPERS)
 assert VIDEO_GOP_LIMIT <= GPU_PIXELS_VA

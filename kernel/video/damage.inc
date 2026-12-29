@@ -36,6 +36,20 @@ video_damage_rect:
         jae     .done
         cmp     r10d,r8d
         jae     .done
+        sub     rsp,40
+        call    video_damage_reserve
+        call    video_damage_insert
+        add     [video_damage_bytes],eax
+        add     rsp,40
+.done:
+        ret
+.full:
+        mov     byte [video_gpu_dirty],1
+        ret
+
+; BSP only, before handing disjoint row ranges to workers. R11D top,
+; R9D end, pre-clipped. Preserve the X interval and both Y endpoints.
+video_damage_reserve:
         cmp     byte [video_gpu_dirty],VIDEO_DIRTY_BANDS
         je      .extend
         mov     [video_damage_top],r11d
@@ -47,9 +61,6 @@ video_damage_rect:
         ; Zero end terminates a short row. Initialise gaps between newly
         ; exposed rows without touching stale entries outside [top,end).
         push    rdi
-        push    rsi
-        push    rbx
-        sub     rsp,32
         cld
         xor     eax,eax
         mov     ecx,[video_damage_top]
@@ -64,14 +75,24 @@ video_damage_rect:
 .below:
         mov     ecx,r9d
         sub     ecx,[video_damage_end]
-        jbe     .merge
+        jbe     .done
         mov     edi,[video_damage_end]
         shl     edi,VIDEO_ROW_SHIFT
         lea     rdi,[video_damage_rows+rdi]
         shl     ecx,VIDEO_ROW_SHIFT-3
         rep     stosq
         mov     [video_damage_end],r9d
-.merge:
+.done:
+        pop     rdi
+        ret
+
+; [R10D,R8D) x [R11D,R9D) inside reserved rows. Each worker owns
+; every row it modifies and returns the increase in coverage in EAX.
+video_damage_insert:
+        push    rdi
+        push    rsi
+        push    rbx
+        sub     rsp,32
         shl     r10d,2
         and     r10d,-32
         lea     r8d,[r8*4+31]
@@ -80,22 +101,54 @@ video_damage_rect:
         sub     ebx,r11d
         shl     r11d,VIDEO_ROW_SHIFT
         lea     rdi,[video_damage_rows+r11]
-        mov     esi,[video_damage_bytes]
+        xor     esi,esi
 .row:
         call    video_span_insert
         add     esi,eax
         add     rdi,VIDEO_ROW_BYTES
         dec     ebx
         jnz     .row
-        mov     [video_damage_bytes],esi
+        mov     eax,esi
         add     rsp,32
         pop     rbx
         pop     rsi
         pop     rdi
-.done:
         ret
-.full:
+
+; Reserve may have added empty rows around unchanged tiles. Trim only
+; after joining all writers, retaining damage from earlier clients.
+video_damage_trim:
+        cmp     dword [video_damage_bytes],0
+        je      .empty
+        mov     ecx,[video_damage_top]
+        mov     edx,[video_damage_end]
+        mov     eax,ecx
+        shl     eax,VIDEO_ROW_SHIFT
+.top:
+        cmp     dword [video_damage_rows+rax+4],0
+        jne     .bottom
+        inc     ecx
+        add     eax,VIDEO_ROW_BYTES
+        cmp     ecx,edx
+        jb      .top
+        ; Inconsistent accounting must not lose a frame.
         mov     byte [video_gpu_dirty],1
+        ret
+.bottom:
+        mov     [video_damage_top],ecx
+        mov     eax,edx
+        shl     eax,VIDEO_ROW_SHIFT
+.scan:
+        cmp     dword [video_damage_rows+rax-VIDEO_ROW_BYTES+4],0
+        jne     .done
+        dec     edx
+        sub     eax,VIDEO_ROW_BYTES
+        jmp     .scan
+.done:
+        mov     [video_damage_end],edx
+        ret
+.empty:
+        mov     byte [video_gpu_dirty],0
         ret
 
 ; RDI row, [R10D,R8D) new bytes, all three preserved. EAX returns the

@@ -91,7 +91,12 @@ desktop_frame_pass:
         cmp     byte [video_gpu_online],0
         jne     .done
         cmp     byte [video_gpu_dirty],0
-        je      .done
+        jne     .dirty
+        ; An identical client repaint did not create a frame. It must
+        ; not credit its workers to an unrelated later pointer update.
+        mov     dword [video_tile_helpers],0
+        jmp     .done
+.dirty:
         mov     byte [desktop_burst],12
         call    desktop_read_tsc
         sub     rax,r12

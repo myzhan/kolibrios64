@@ -43,6 +43,7 @@ long native_call(long service, long op, long cmd, long dest, long bytes)
         s->submit=6000;
         s->motion=(scenario == 2 || i == 15) ? 0 : 12000;
         s->flags=5 | ((i==57 ? 3 : 0)<<8);
+        if (!scenario) s->flags |= 128 | ((i==61 ? 2u : 0u)<<5);
         if (!scenario && i%3==0) s->flags |= 8 | ((uint64_t)(i+1)*6000<<16);
         if (!scenario && i%6==0) s->flags |= 16;
         if (i==13) s->flags |= 8; /* Still pending, no latency sample. */
@@ -92,7 +93,11 @@ void draw_text(unsigned x, unsigned y, unsigned c, const char *s)
     if (x==412 && y==212) { assert(!strcmp(s,"61.0 ms") && c==RED); checked |= 512; }
     if (x==16 && y==236)
         assert(strstr(s, scenario==2 ? "CPU copy 1   GPU 0" : "CPU copy 12   GPU 11"));
-    if (x==16 && y==258) { assert(strstr(s,"Peak helpers 3")); checked |= 128; }
+    if (x==16 && y==258) {
+        assert(!strcmp(s, scenario==2 ? "Deferred 0    Peak helpers   Compose --   Output 3" :
+                                       "Deferred 0    Peak helpers   Compose 2   Output 3"));
+        checked |= 128;
+    }
     if (x==16 && y==284) {
         assert(!strcmp(s, scenario==2 ? "Drag >1.5x 0/0   Max --   Work P95 --" :
                                         "Drag >1.5x 1/61   Max 33.3 ms   Work P95 61 KiB"));
@@ -146,4 +151,4 @@ if __name__ == '__main__':
                         '-Wall', '-I', app, '-x', 'c', '-', '-o', out],
                        input=HOST, text=True, check=True)
         subprocess.run([out], check=True)
-        print('PASS VMODE timing, wrapped ring, median, p95, paired CPU/GPU flip latency, missing confirmations, idle and old kernels')
+        print('PASS VMODE timing, independent composition and output peaks, wrapped ring, median, p95, paired CPU/GPU flip latency, missing confirmations, idle and old kernels')

@@ -394,6 +394,7 @@ static void draw_timing(void)
     unsigned compose[64], submit[64], motion[64], intervals[64];
     unsigned streamed = 0, gpu = 0, latch[64], confirmed = 0;
     unsigned work[64], measured = 0, late = 0;
+    unsigned compose_peak = 0, have_compose_peak = 0;
     unsigned drags = 0, pairs = 0, pipe = 0, partial = 0, watchdog = 0, helpers = 0;
     draw_text(16, 14, ACCENT, "GOP frame timing");
     button(186, 10, 176, BLUE, paths ? "Tab  Summary" : "Tab  Flip paths");
@@ -425,6 +426,11 @@ static void draw_timing(void)
             if (s->flags&16) ++gpu;
             else ++streamed;
             if (s->flags >> 16) latch[confirmed++] = tenths(s->flags >> 16);
+        }
+        if (s->flags & 128) {
+            unsigned workers = (s->flags >> 5) & 3;
+            if (workers > compose_peak) compose_peak = workers;
+            have_compose_peak = 1;
         }
         unsigned active = (s->flags >> 8) & 255;
         if (active > helpers) helpers = active;
@@ -459,8 +465,10 @@ static void draw_timing(void)
     p = number(append(p, "   CPU copy "), streamed);
     number(append(p, "   GPU "), gpu);
     draw_text(16, 236, INK, text);
-    p = number(append(text, "Coalesced passes since boot: "), (unsigned)stats.deferred);
-    number(append(p, "    Peak helpers "), helpers);
+    p = number(append(text, "Deferred "), (unsigned)stats.deferred);
+    p = append(p, "    Peak helpers   Compose ");
+    p = have_compose_peak ? number(p, compose_peak) : append(p, "--");
+    number(append(p, "   Output "), helpers);
     draw_text(16, 258, INK, text);
     /* percentile() sorted the adjacent drag intervals above. */
     p = number(append(text, "Drag >1.5x "), late);
