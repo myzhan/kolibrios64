@@ -196,6 +196,8 @@ bcs_submit:
         mov     [bcs_csb],eax
         call    bcs_prepare
         call    bcs_publish_pixels
+        test    rax,rax
+        jnz     .release
         mov     eax,[bcs_seq]
         and     eax,0xffff
         or      eax,0x10000
@@ -210,8 +212,6 @@ bcs_submit:
         mov     dword [rdi+0x230],BCS_GGTT+4096+0x11d
         mov     eax,[rdi+0x234]
         mov     byte [bcs_pending],1
-        mov     eax,[bcs_work]
-        mov     [video_frame_bytes],rax
         video_leave
         clc
         ret

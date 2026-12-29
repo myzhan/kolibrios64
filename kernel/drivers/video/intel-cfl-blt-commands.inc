@@ -194,18 +194,18 @@ bcs_prepare:
         video_leave
         ret
 
-; Do not assume that firmware's BLT MOCS uses snooped reads. Write back
-; just the source lines touched by the validated batch. The final fence
-; orders every CLFLUSHOPT before publication to the submission port.
+; Do not assume that firmware's BLT MOCS uses snooped reads. Reuse the
+; presentation workers on the exact immutable rows that generated the
+; batch. No other core writes a command, descriptor or scanout register.
 bcs_publish_pixels:
         video_enter
-        mov     r12,BCS_VA+5*4096
-        mov     r13d,[video_canvas_stride]
-        mov     r14,VIDEO_CANVAS_VA
+        movzx   eax,byte [video_gop_present_kind]
+        mov     [rsp+32],eax
         cmp     byte [bcs_verified],0
-        jne     .packet
-        ; Never accept a stale identical frame as proof of a real copy.
-        ; This plane is inactive. Evict both canaries before submission.
+        jne     .dispatch
+        ; Both trials always copy the full canvas, even on a sparse frame.
+        mov     byte [video_gop_present_kind],1
+        mov     r14,VIDEO_CANVAS_VA
         mov     rdi,[video_gop_origin]
         mov     edx,[cfl_back_bytes]
         mov     eax,[r14]
@@ -216,22 +216,53 @@ bcs_publish_pixels:
         mov     [rdi+rdx-4],eax
         clflush [rdi]
         clflush [rdi+rdx-4]
-.packet:
-        cmp     dword [r12],BCS_END
-        je      .done
-        movzx   ebx,word [r12+10]
-        movzx   ebp,word [r12+14]
-        sub     ebp,ebx
-        imul    ebx,r13d
-        movzx   esi,word [r12+8]
-        movzx   edi,word [r12+12]
-        shl     esi,2
-        and     esi,-64
-        shl     edi,2
-        add     rbx,r14
-.row:
-        lea     rax,[rbx+rsi]
-        lea     rdx,[rbx+rdi]
+.dispatch:
+        mov     byte [video_scan_task],VIDEO_SCAN_PUBLISH
+        call    video_submit_ranges
+        ; APs have fenced before DONE. Finish the BSP's own lines before
+        ; the ELSP writes, including when no helper could be borrowed.
+        mfence
+        mov     eax,[rsp+32]
+        mov     [video_gop_present_kind],al
+        mov     eax,[bcs_work]
+        sub     rax,[video_frame_bytes]
+        video_leave
+        ret
+
+; Same stripe ABI as video_native_range. Count logical bytes before
+; rounding outwards to cache lines. Native flips require 64-byte pitch
+; alignment, so no two workers can evict parts of the same line.
+bcs_publish_range:
+        mov     r9d,[video_canvas_stride]
+        mov     eax,r12d
+        imul    eax,r9d
+        mov     r8,VIDEO_CANVAS_VA
+        add     r8,rax
+        mov     r11d,r13d
+        sub     r11d,r12d
+        xor     r10d,r10d
+        cmp     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
+        je      .partial
+        imul    r11d,r9d
+        add     r14d,r11d
+        mov     rax,r8
+        lea     rdx,[r8+r11]
+        jmp     .flush
+.partial:
+        mov     r10d,r12d
+        shl     r10d,VIDEO_ROW_SHIFT
+        lea     r10,[video_damage_rows+r10]
+.span:
+        mov     edx,[r10+4]
+        test    edx,edx
+        jz      .end_row
+        mov     eax,[r10]
+        add     r14d,edx
+        sub     r14d,eax
+        and     eax,-64
+        add     rax,r8
+        add     rdx,r8
+.flush:
         cmp     byte [bcs_flushopt],0
         je      .legacy
 .optimized:
@@ -246,12 +277,18 @@ bcs_publish_pixels:
         cmp     rax,rdx
         jb      .legacy
 .next:
-        add     rbx,r13
-        dec     ebp
-        jnz     .row
-        add     r12,40
-        jmp     .packet
+        test    r10,r10
+        jz      .done
+        add     r10,8
+        test    r10b,VIDEO_ROW_BYTES-1
+        jnz     .span
+        jmp     .advance
+.end_row:
+        and     r10,-VIDEO_ROW_BYTES
+        add     r10,VIDEO_ROW_BYTES
+.advance:
+        add     r8,r9
+        dec     r11d
+        jnz     .span
 .done:
-        mfence
-        video_leave
         ret

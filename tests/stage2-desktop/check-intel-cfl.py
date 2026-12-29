@@ -141,7 +141,22 @@ def check(work, bin_dir):
     flip = 'drivers/video/intel-cfl-flip.inc'
     blt = 'drivers/video/intel-cfl-blt.inc'
     memory = 'drivers/video/intel-cfl-blt-memory.inc'
+    commands = 'drivers/video/intel-cfl-blt-commands.inc'
+    # Observe the addresses of actual CPU flush instructions. The engine
+    # model consumes each line once as it decodes the real BLT packets.
+    mark = """
+        mov     rcx,VIDEO_CANVAS_VA
+        neg     rcx
+        add     rcx,rax
+        shr     rcx,6
+        cmp     rcx,3840*2160/16
+        jae     @f
+        inc     byte [fixture_bcs_lines+rcx]
+        jmp     .marked"""
     edits = [
+        (commands, 'clflushopt [rax]', 'clflushopt [rax]' + mark + 'opt\n@@:\n        inc dword [fixture_bad_line]\n.markedopt:'),
+        (commands, 'clflush [rax]', 'clflush [rax]' + mark + 'legacy\n@@:\n        inc dword [fixture_bad_line]\n.markedlegacy:'),
+        (blt, 'call    bcs_publish_pixels', 'call    fixture_bcs_publish'),
         (memory, 'add     rdx,[mm_high_free]', '''add     rdx,[mm_high_free]
         cmp     byte [fixture_pair_low],0
         je      @f
@@ -341,6 +356,8 @@ fixture_pair_gtt: rb 69632
 fixture_gtt: rb 69632
 fixture_tlb: rb 4096
 fixture_bcs: rb 6*4096
+fixture_bcs_lines rb 3840*2160/16
+fixture_bad_line dd 0
 fixture_wc_cpus dd 0
 fixture_wc_fail db 0
 fixture_in_test db 0
@@ -681,6 +698,8 @@ fixture_regs rb 0xc5000'''),
         print('PASS private cursor GGTT, collision, rollback, delayed GPU, edge and ownership checks')
         assert b'BCS-PAGES-OK' in trace and b'BCS-FAIL' not in trace, trace[-1200:]
         assert b'BCS-FULL-OK' in trace
+        assert b'BCS-SERIAL' in trace and b'BCS-PARALLEL' in trace, trace[-1500:]
+        print('PASS exact cache-line coverage, serial fallback and parallel GPU source publication')
         for token in (b'BCS-SINGLE-OK', b'BCS-PAIR-OK', b'BCS-MIRROR-OK'):
             assert trace.count(token) == 1, (token, trace[-1800:])
         assert b'BCS-ROOT-A' in trace and b'BCS-ROOT-B' in trace

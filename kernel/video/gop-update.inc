@@ -35,6 +35,10 @@ video_gop_seed:
 ; Emit only the changed portions of each row; the fixed black margins and
 ; pitch padding never need another store. The ceil projection is the
 ; inverse of the full renderer's floor sampling, including downscaling.
+VIDEO_SCAN_NATIVE = 0
+VIDEO_SCAN_SCALED = 1
+VIDEO_SCAN_PUBLISH = 2
+
 video_gop_update:
         video_enter
         cld
@@ -58,7 +62,7 @@ video_gop_update:
         test    byte [video_gop_origin],15
         jz      video_gop_native
 .scaled:
-        mov     byte [video_scan_scaled],1
+        mov     byte [video_scan_task],VIDEO_SCAN_SCALED
         call    video_submit_ranges
         video_leave
         ret
@@ -67,8 +71,10 @@ video_gop_update:
 ; physical interval. A worker owns both that interval and its shadow.
 ; R15 = AP state page or zero for the BSP. R14D accumulates input bytes.
 video_scan_range:
-        cmp     byte [video_scan_scaled],0
+        cmp     byte [video_scan_task],VIDEO_SCAN_NATIVE
         je      video_native_range
+        cmp     byte [video_scan_task],VIDEO_SCAN_PUBLISH
+        je      bcs_publish_range
         video_enter
         cld
         lea     rax,[video_gop_row]
@@ -242,7 +248,7 @@ video_gop_native:
         sub     rsp,32
         movdqu  [rsp+32],xmm0
         movdqu  [rsp+48],xmm1
-        mov     byte [video_scan_scaled],0
+        mov     byte [video_scan_task],VIDEO_SCAN_NATIVE
         call    video_submit_ranges
         movdqu  xmm0,[rsp+32]
         movdqu  xmm1,[rsp+48]

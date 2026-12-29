@@ -1,6 +1,21 @@
 ; No Intel GPU in QEMU. Inspect the real pinned physical pages, context,
 ; ring, then decode the submitted command bytes and model the engine's
 ; memory effects. Never substitute a full-frame copy for a sparse command.
+; Deny helpers on the single-target trial. Normal dispatch resumes
+; with the second activation. Keep the real flush loops in both cases.
+fixture_bcs_publish:
+        cmp     byte [fixture_pair_tries],1
+        jne     bcs_publish_pixels
+        sub     rsp,40
+        mov     al,[app_smp_enabled]
+        mov     [rsp+32],al
+        mov     byte [app_smp_enabled],0
+        call    bcs_publish_pixels
+        mov     cl,[rsp+32]
+        mov     [app_smp_enabled],cl
+        add     rsp,40
+        ret
+
 fixture_bcs_poll:
         video_enter
         lea     rdi,[fixture_bcs]
@@ -132,6 +147,19 @@ fixture_bcs_poll:
         mov     r9,[video_gop_origin]
         lea     r9,[r9+rax*4]
 .row:
+        mov     rcx,VIDEO_CANVAS_VA
+        neg     rcx
+        add     rcx,r8
+        lea     rdx,[rcx+r13*4-1]
+        shr     rcx,6
+        shr     rdx,6
+.line:
+        cmp     byte [fixture_bcs_lines+rcx],1
+        jne     .bad
+        mov     byte [fixture_bcs_lines+rcx],0
+        inc     ecx
+        cmp     ecx,edx
+        jbe     .line
         mov     rsi,r8
         mov     rdi,r9
         mov     ecx,r13d
@@ -145,6 +173,27 @@ fixture_bcs_poll:
         add     rbx,40
         jmp     .packet
 .done:
+        cmp     dword [fixture_bad_line],0
+        jne     .bad
+        xor     eax,eax
+        lea     rdi,[fixture_bcs_lines]
+        mov     ecx,3840*2160/16/8
+        cld
+        repe    scasq
+        jne     .bad
+        cmp     byte [fixture_pair_tries],1
+        jne     .parallel
+        cmp     dword [video_frame_helpers],0
+        jne     .bad
+        lea     rsi,[.serial]
+        jmp     .report
+.parallel:
+        cmp     dword [video_frame_helpers],0
+        je      .bytes
+        lea     rsi,[.smp]
+.report:
+        call    com1_puts
+.bytes:
         cmp     [bcs_work],r15d
         jne     .bad
         cmp     [video_frame_bytes],r15
@@ -210,6 +259,8 @@ fixture_bcs_poll:
         mov     [bcs_start],rax
         video_leave
         ret
+.serial db 'BCS-SERIAL',13,10,0
+.smp db 'BCS-PARALLEL',13,10,0
 .corrupt db 'BCS-CORRUPT',13,10,0
 .ok db 'BCS-FULL-OK',13,10,0
 .partial db 'BCS-SPARSE-A',13,10,0

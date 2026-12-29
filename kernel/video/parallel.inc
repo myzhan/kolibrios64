@@ -1,5 +1,5 @@
 ; The BSP owns composition and presentation. Borrow only idle scheduler
-; lanes for large WC submissions, never preempt a user slice.
+; lanes for scanout or GPU source writeback, never preempt a user slice.
 VIDEO_MAX_HELPERS = 3
 VIDEO_STRIPE_ROWS = 16
 VIDEO_HELPER_BYTES = 512*1024
@@ -74,8 +74,28 @@ video_smp_enter_ap:
         movdqu  [rsp+32],xmm0
         movdqu  [rsp+48],xmm1
         xor     r14d,r14d
+        cmp     byte [video_scan_task],VIDEO_SCAN_PUBLISH
+        jne     .take
+        ; The BSP validated its own cache line size and instruction set.
+        ; A differing AP can decline before claiming any source rows.
+        mov     eax,1
+        cpuid
+        test    edx,1 shl 19
+        jz      .done
+        cmp     bh,8
+        jne     .done
+        cmp     byte [bcs_flushopt],0
+        je      .take
+        mov     eax,7
+        xor     ecx,ecx
+        cpuid
+        bt      ebx,23
+        jnc     .done
+.take:
         call    video_take_stripes
+        ; Complete this CPU's WC stores or CLFLUSHOPT before publishing DONE.
         sfence
+.done:
         movdqu  xmm0,[rsp+32]
         movdqu  xmm1,[rsp+48]
         add     rsp,64
