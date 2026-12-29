@@ -30,8 +30,8 @@ hda_dp_autostart:
         jne     .out
         cmp     byte [cfl_sink],7
         jne     .out
-        cmp     word [cfl_link_config],0
-        je      .out
+        call    hda_dp_sink_config
+        jz      .out
         sub     rsp,40
         call    hda_dp_display
         jc      .done
@@ -127,6 +127,17 @@ hda_dp_display:
         stc
         ret
 
+; DX = locked rate and lane configuration. The stricter cfl_link_config
+; remains exclusive to routes the video driver can safely retrain.
+hda_dp_sink_config:
+        mov     dx,[cfl_link_config]
+        test    dx,dx
+        jnz     .out
+        mov     dx,[cfl_sink_config]
+        test    dx,dx
+.out:
+        ret
+
 hda_dp_start:
         mov     qword [hda_dp_next],0
 ; Forget the old sink, including a partially read extension and any
@@ -134,8 +145,8 @@ hda_dp_start:
 hda_dp_restart:
         mov     eax,[cfl_clock]
         mov     [hda_dp_rate],eax
-        mov     ax,[cfl_link_config]
-        mov     [hda_dp_config],ax
+        call    hda_dp_sink_config
+        mov     [hda_dp_config],dx
         mov     al,[cfl_port]
         mov     [hda_dp_port],al
         mov     al,[cfl_pipe]
@@ -226,11 +237,27 @@ hda_dp_link_status:
         jne     .lost
         cmp     byte [cfl_sink],7
         jne     .lost
-        cmp     word [cfl_link_config],0
-        je      .lost
+        call    hda_dp_sink_config
+        jz      .lost
+        cmp     dx,[hda_dp_config]
+        jne     .lost
         call    cfl_connected
         test    eax,eax
-        jz      .lost
+        jz      .no_hpd
+        mov     byte [cfl_audio_hpd],1
+        jmp     .port
+.no_hpd:
+        ; Some GOPs leave PCH hotplug detection disabled. Never treat
+        ; inaccessible MMIO or a falling edge as an unmonitored port.
+        cmp     edx,-1
+        je      .lost
+        cmp     byte [cfl_has_hpd],0
+        jne     .lost
+        cmp     byte [cfl_audio_hpd],0
+        jne     .lost
+        cmp     word [cfl_link_config],0
+        jne     .lost
+.port:
         mov     al,[cfl_port]
         cmp     al,[hda_dp_port]
         jne     .lost
@@ -241,9 +268,6 @@ hda_dp_link_status:
         ; different rate. The previous Maud/Naud no longer apply.
         mov     edx,[cfl_clock]
         cmp     edx,[hda_dp_rate]
-        jne     .lost
-        mov     dx,[cfl_link_config]
-        cmp     dx,[hda_dp_config]
         jne     .lost
         cmp     byte [hda_dp_owned],0
         je      .valid
@@ -327,6 +351,17 @@ hda_dp_ready:
 .out:
         ret
 
+; A locked firmware link without training authorization needs a fresh
+; AUX sample before either enable step. Do this only on the desktop,
+; never during PCM queries or writes. cfl_probe_sink issues no DPCD SET.
+hda_dp_recheck_sink:
+        cmp     word [cfl_link_config],0
+        jne     hda_dp_link
+        sub     rsp,40
+        call    cfl_probe_sink
+        add     rsp,40
+        jmp     hda_dp_link
+
 ; Wait for an actual scanout frame after asserting audio presence. Never
 ; block the desktop waiting for a vblank, or issue verbs during retraining.
 hda_dp_poll:
@@ -379,7 +414,7 @@ hda_dp_poll:
         test    eax,eax
         js      .out
         jz      .no_pcm
-        call    hda_dp_link                 ; AUX may outlast the active link
+        call    hda_dp_recheck_sink         ; AUX may outlast the active link
         jc      .lost
         movzx   ecx,byte [hda_dp_pipe]
         shl     ecx,2
@@ -405,6 +440,8 @@ hda_dp_poll:
         mov     byte [hda_dp_state],DP_SYNC
         jmp     .out
 .configure:
+        call    hda_dp_recheck_sink
+        jc      .lost
         cmp     dword [r14+DP_AUD_PIN],-1
         je      .error
         movzx   ecx,byte [hda_dp_pipe]

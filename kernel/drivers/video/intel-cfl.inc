@@ -400,6 +400,7 @@ cfl_aux_write:
 cfl_probe_sink:
         video_enter
         mov     dword [cfl_sink], 0
+        mov     word [cfl_sink_config], 0
         movzx   esi, byte [cfl_port]
         shl     esi, 8
         lea     rsi, [r14 + rsi + CFL_AUX]
@@ -441,6 +442,10 @@ cfl_probe_sink:
         call    cfl_lane_status
         cmp     eax, 2
         jne     .out
+        ; Firmware scanout may be locked even when cfl_arm cannot
+        ; safely take over link training. Publish the read-only result
+        ; only after rate, lane count, lane status and alignment match.
+        mov     [cfl_sink_config], bx
         or      byte [cfl_sink], 4
 .out:
         video_leave

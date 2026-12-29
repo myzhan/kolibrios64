@@ -751,6 +751,8 @@ fixture_dp_audio:
         jb      .override
         lea     rax,[fixture_single]
         mov     [fixture_data],rax
+        call    fixture_dp_firmware
+        jc      .bad
         call    fixture_dp_clocks
         jc      .bad
         call    fixture_dp_wake_mirror
@@ -765,6 +767,95 @@ fixture_dp_audio:
         mov     dword [hda_controller_id],0
         mov     dword [hda_controller_bdf],0
         mov     dword [hda_codec_mask],0
+        add     rsp,40
+        clc
+        ret
+.bad:
+        add     rsp,40
+        stc
+        ret
+
+; Firmware scans out a locked DP-B link but never enabled PCH HPD.
+; Audio must not need authorization to change the link's training.
+fixture_dp_firmware:
+        sub     rsp,40
+        mov     ebp,171
+        mov     ebx,[fixture_writes]
+        mov     dword [r14+0xc4000],0
+        mov     byte [cfl_has_hpd],0
+        mov     byte [cfl_audio_hpd],0
+        mov     word [cfl_link_config],0
+        mov     byte [hda_dp_auto],1
+        call    cfl_probe_sink
+        lea     rdi,[r14+0x64100]
+        lea     rsi,[rdi+0x10]
+        call    cfl_arm
+        cmp     word [cfl_link_config],0
+        jne     .bad
+        cmp     word [cfl_sink_config],0x8414
+        jne     .bad
+        call    hda_dp_autostart
+        cmp     byte [hda_dp_state],DP_WAIT
+        jne     .bad
+        ; Losing symbol lock between the base and CTA reads must
+        ; reject the cached sample before asserting audio presence.
+        call    fixture_dp_poll
+        mov     dword [fixture_lock],0x00773701
+        call    fixture_dp_poll
+        cmp     word [cfl_sink_config],0
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x40
+        jne     .bad
+        mov     dword [fixture_lock],0x00777701
+        call    cfl_probe_sink
+        call    fixture_dp_scan
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        ; AUX disappears after enable and before the next frame.
+        inc     ebp
+        mov     byte [fixture_dpcd_partial],1
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_WAIT
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x40
+        jne     .bad
+        mov     byte [fixture_dpcd_partial],0
+        call    cfl_probe_sink
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        call    fixture_dp_active
+        jne     .bad
+        ; Even a single observed HPD high between video polls must
+        ; make the next falling edge authoritative. DPCD remains cached.
+        inc     ebp
+        mov     dword [r14+0xc4000],1 shl 21
+        call    fixture_dp_poll
+        mov     dword [r14+0xc4000],0
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_WAIT
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        mov     edi,[fixture_reads]
+        call    fixture_dp_poll
+        cmp     edi,[fixture_reads]
+        jne     .bad
+        cmp     word [cfl_link_config],0
+        jne     .bad
+        cmp     ebx,[fixture_writes]
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        mov     dword [r14+0xc4000],1 shl 21
+        lea     rdi,[r14+0x64100]
+        lea     rsi,[rdi+0x10]
+        call    cfl_arm
+        cmp     word [cfl_link_config],0x8414
+        jne     .bad
         add     rsp,40
         clc
         ret

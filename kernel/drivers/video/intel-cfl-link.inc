@@ -24,6 +24,7 @@ cfl_monitor_start:
         mov     qword [cfl_retry_after], 0
         mov     byte [cfl_recovered], 0
         mov     byte [cfl_has_hpd], 0
+        mov     byte [cfl_audio_hpd], 0
         mov     word [cfl_link_config], 0
         call    cfl_probe_sink
         movzx   edi, byte [cfl_port]
