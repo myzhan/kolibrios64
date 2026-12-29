@@ -196,6 +196,8 @@ fixture_dp_verb:
 .root:  mov     eax,0x10001
         jmp     .ok
 .id:    mov     eax,0x8086280b
+        cmp     byte [fixture_dp_fault],6   ; sleeping iDisp, stale STATESTS
+        je      .reject
         cmp     byte [fixture_dp_fault],4
         jne     .ok
         inc     byte [fixture_dp_fault]
@@ -830,6 +832,8 @@ fixture_dp_audio:
         jc      .bad
         call    fixture_dp_late_codec
         jc      .bad
+        call    fixture_dp_live_wake
+        jc      .bad
         call    fixture_dp_clocks
         jc      .bad
         call    fixture_dp_wake_mirror
@@ -1103,6 +1107,8 @@ fixture_dp_late_codec:
         call    fixture_dp_scan
         inc     dword [r14+0x70040]
         call    fixture_dp_poll
+        cmp     qword [hda_dp_wake_due],0   ; never pulse a wrong vendor
+        jne     .bad
         cmp     byte [fixture_dp_fault],5   ; wrong vendor, no binding
         jne     .bad
         mov     ecx,14
@@ -1142,6 +1148,170 @@ fixture_dp_late_codec:
         clc
         ret
 .bad:
+        add     rsp,40
+        stc
+        ret
+
+; Drive TSC deadlines explicitly so the low / high phases cannot
+; depend on the speed of emulation. Keep analog DMA running throughout.
+fixture_dp_live_wake:
+        push    qword [irq_tsc_hz]
+        sub     rsp,32
+        mov     qword [irq_tsc_hz],1000000000
+        mov     ebp,191
+        lea     rax,[r14+0x100]
+        mov     [hda_stream],rax
+        mov     byte [rax],2
+        mov     qword [hda_owner],42
+        mov     dword [hda_codec_mask],1
+        mov     word [r14+0eh],1
+        mov     dword [r14+0x65f10],0x41
+        call    .enable
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        call    .high
+        jc      .bad
+        mov     word [r14+0eh],5             ; codec now reports its CAD
+        call    .expire
+        cmp     dword [r14+0x65f10],0x41
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    .attach
+        call    fixture_dp_active
+        jne     .bad
+        ; Restore the budget after a stable second, then lose the
+        ; binding with HPD and the CAD 2 status bit still asserted.
+        inc     ebp
+        add     qword [fixture_time],IRQ_TICK_HZ
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        mov     byte [fixture_xmit],0x80
+        add     qword [fixture_time],IRQ_TICK_HZ/4
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        mov     byte [fixture_dp_fault],6
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    .attach
+        call    .high
+        jc      .bad
+        call    .expire
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    .attach
+        cmp     qword [hda_dp_wake_due],0     ; no second pulse on timeout
+        jne     .bad
+        cmp     byte [hda_dp_cooldown],5
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        mov     byte [fixture_dp_fault],0
+        add     qword [fixture_time],IRQ_TICK_HZ*5
+        call    .attach
+        call    fixture_dp_active
+        jne     .bad
+        call    .disable
+        inc     ebp
+        mov     dword [hda_codec_mask],1
+        mov     word [r14+0eh],1
+        call    .enable
+        call    .disable                     ; F7 during low
+        cmp     qword [hda_dp_wake_due],0
+        jne     .bad
+        call    .enable
+        mov     word [r14+0eh],5             ; appeared during low
+        call    .expire
+        cmp     dword [r14+0x65f10],0x41
+        jne     .bad
+        call    .disable
+        mov     word [r14+0eh],1
+        call    .enable
+        mov     dword [r14+0xc4000],0        ; lost HPD during low
+        call    .expire
+        mov     dword [r14+0xc4000],1 shl 21
+        cmp     dword [r14+0x65f10],0x41
+        jne     .bad
+        call    .disable
+        inc     ebp
+        call    .enable
+        call    .high
+        jc      .bad
+        call    .disable                     ; F7 during high
+        cmp     dword [r14+0x65f10],0x41
+        jne     .bad
+        call    .enable
+        call    .high
+        jc      .bad
+        and     dword [r14+0x45404],not (1 shl 30)
+        call    .expire
+        call    .disable
+        cmp     dword [r14+0x65f10],0x8041   ; don't touch unpowered PW2
+        jne     .bad
+        or      dword [r14+0x45404],1 shl 30
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_poll
+        cmp     dword [r14+0x65f10],0x41
+        jne     .bad
+        cmp     byte [hda_dp_wake_owned],0
+        jne     .bad
+        cmp     qword [hda_owner],42
+        jne     .bad
+        cmp     byte [r14+0x100],2
+        jne     .bad
+        cmp     dword [hda_codec],0
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        mov     dword [hda_codec_mask],5
+        mov     word [r14+0eh],0
+        mov     dword [r14+0x65f10],0
+        mov     byte [r14+0x100],0
+        mov     qword [hda_stream],0
+        mov     qword [hda_owner],0
+        add     rsp,32
+        pop     qword [irq_tsc_hz]
+        clc
+        ret
+.bad:
+        add     rsp,32
+        pop     qword [irq_tsc_hz]
+        stc
+        ret
+.disable:
+        mov     ecx,2
+        jmp     hda_dp_control
+.enable:
+        sub     rsp,40
+        mov     ecx,1
+        call    hda_dp_control
+        add     rsp,40
+.attach:
+        sub     rsp,40
+        call    fixture_dp_scan
+        add     rsp,40
+        inc     dword [r14+0x70040]
+        jmp     fixture_dp_poll
+.expire:
+        mov     qword [hda_dp_wake_due],1
+        jmp     fixture_dp_poll
+.high:
+        sub     rsp,40
+        cmp     qword [hda_dp_wake_due],0
+        je      .fail
+        mov     qword [hda_dp_wake_due],-1
+        call    fixture_dp_poll
+        cmp     dword [r14+0x65f10],0x41
+        jne     .fail
+        call    .expire
+        cmp     dword [r14+0x65f10],0x8041
+        jne     .fail
+        cmp     qword [hda_dp_wake_due],0
+        je      .fail
+        add     rsp,40
+        clc
+        ret
+.fail:
         add     rsp,40
         stc
         ret

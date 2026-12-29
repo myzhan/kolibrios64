@@ -130,6 +130,10 @@ hda_dp_control:
 .off:
         mov     byte [hda_dp_auto],0
         sub     rsp,40
+        cmp     qword [hda_dp_wake_due],0
+        je      .release
+        call    hda_dp_wake_clear
+.release:
         call    hda_dp_release
         add     rsp,40
         mov     byte [hda_dp_port],0
@@ -261,6 +265,7 @@ hda_dp_restart:
         mov     byte [hda_dp_attempt],0
         mov     byte [hda_dp_cooldown],0
         mov     byte [hda_dp_worked],0
+        mov     byte [hda_dp_wake_tried],0
 hda_dp_rescan:
         mov     byte [hda_dp_incomplete],0
         mov     byte [hda_dp_stalled],0
@@ -321,6 +326,7 @@ hda_dp_link:
         mov     byte [hda_dp_attempt],0
         mov     byte [hda_dp_cooldown],0
         mov     byte [hda_dp_worked],1
+        mov     byte [hda_dp_wake_tried],0
 .ok:
         clc
 .return:
@@ -503,6 +509,8 @@ hda_dp_recheck_sink:
 ; Wait for an actual scanout frame after asserting audio presence. Never
 ; block the desktop waiting for a vblank, or issue verbs during retraining.
 hda_dp_poll:
+        cmp     qword [hda_dp_wake_due],0
+        jne     hda_dp_wake_poll
         cmp     byte [hda_dp_wake_owned],0
         je      .route
         mov     rax,[irq_tick_count]
@@ -1041,7 +1049,7 @@ hda_dp_attach:
         btr     ebp,ecx
 .scan:
         bsf     eax,ebp
-        jz      .bad
+        jz      .no_codec
         btr     ebp,eax
         mov     [hda_codec],eax
         mov     byte [hda_dp_fault],DP_WHY_VERB
@@ -1198,6 +1206,42 @@ hda_dp_attach:
         jc      .bad
         mov     eax,1
         jmp     .done
+.no_codec:
+        ; Like snd_hdac_display_power, pulse iDisp on display power
+        ; acquisition independently of controller reset. Only the desktop
+        ; attach path may do this. Keep playback on the analog codec.
+        cmp     byte [hda_dp_wake_tried],0
+        jne     .bad
+        cmp     word [r14+0eh],0xffff
+        je      .bad
+        cmp     byte [hda_dp_fault],DP_WHY_NO_CAD
+        jne     .timeout
+        cmp     dword [hda_dp_saved],HDA_CNP_IDISP
+        je      .bad                     ; never target an active analog CAD
+        jmp     .pulse
+.timeout:
+        ; A previous STATESTS wake is sticky, even through a monitor
+        ; sleep. Ignore it only for a positively identified Intel CAD 2
+        ; that now times out on the read-only vendor query.
+        cmp     byte [hda_dp_fault],DP_WHY_VERB
+        jne     .bad
+        cmp     dword [hda_codec],HDA_CNP_IDISP
+        jne     .bad
+        cmp     byte [hda_dp_only],0
+        jne     .pulse
+        cmp     dword [hda_dp_address],HDA_CNP_IDISP
+        jne     .bad
+.pulse:
+        cmp     qword [irq_tsc_hz],0
+        je      .bad
+        call    hda_dp_link_status
+        jc      .bad
+        test    dword [r14+HSW_AUD_CHICKENBIT],SKL_AUD_CODEC_WAKE_SIGNAL
+        jnz     .bad
+        mov     byte [hda_dp_wake_tried],1
+        call    hda_dp_wake_arm
+        ; Retain the original error and the normal retry deadline.
+        ; Revalidate EDID and the codec before any subsequent SET.
 .bad:
         xor     eax,eax
 .done:
@@ -1310,17 +1354,8 @@ hda_dp_wake_begin:
         call    hda_dp_source
         jc      .out
 .assert:
-        mov     eax,[r14+HSW_AUD_CHICKENBIT]
-        test    eax,SKL_AUD_CODEC_WAKE_SIGNAL
-        jnz     .out
-        mov     byte [hda_dp_wake_owned],1
-        or      eax,SKL_AUD_CODEC_WAKE_SIGNAL
-        mov     [r14+HSW_AUD_CHICKENBIT],eax
-        mov     eax,[r14+HSW_AUD_CHICKENBIT]
-        cmp     eax,-1
-        je      .undo
-        test    eax,SKL_AUD_CODEC_WAKE_SIGNAL
-        jz      .undo
+        call    hda_dp_wake_assert
+        jc      .undo
         call    hda_output_settle        ; asserted through CRST and STATESTS
         jc      .undo
         call    hda_dp_source
@@ -1332,9 +1367,100 @@ hda_dp_wake_begin:
 .return:
         ret
 
+hda_dp_wake_assert:
+        mov     eax,[r14+HSW_AUD_CHICKENBIT]
+        test    eax,SKL_AUD_CODEC_WAKE_SIGNAL
+        jnz     .failed
+        mov     byte [hda_dp_wake_owned],1
+        or      eax,SKL_AUD_CODEC_WAKE_SIGNAL
+        mov     [r14+HSW_AUD_CHICKENBIT],eax
+        mov     eax,[r14+HSW_AUD_CHICKENBIT]
+        cmp     eax,-1
+        je      .failed
+        test    eax,SKL_AUD_CODEC_WAKE_SIGNAL
+        jz      .failed
+        clc
+        ret
+.failed:
+        stc
+        ret
+
+; Runtime wake follows snd_hdac_display_power, without resetting the
+; HDA controller. Yield the low and high intervals to the desktop.
+hda_dp_wake_arm:
+        mov     rax,[irq_tsc_hz]
+        add     rax,999
+        xor     edx,edx
+        mov     ecx,1000
+        div     rcx
+        mov     rcx,rax
+        lfence
+        rdtsc
+        shl     rdx,32
+        or      rax,rdx
+        add     rax,rcx
+        mov     [hda_dp_wake_due],rax
+        ret
+
+hda_dp_wake_poll:
+        lfence
+        rdtsc
+        shl     rdx,32
+        or      rax,rdx
+        cmp     rax,[hda_dp_wake_due]
+        jb      .return
+        cmp     byte [hda_dp_wake_owned],0
+        jne     hda_dp_wake_clear
+        mov     qword [hda_dp_wake_due],0
+        app_enter
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .out
+        call    hda_dp_supported
+        jc      .out
+        call    hda_dp_link_status          ; check power before any AUX
+        jc      .out
+        call    hda_dp_recheck_sink
+        jc      .out
+        mov     r14,HDA_MMIO
+        movzx   eax,word [r14+0eh]
+        cmp     ax,0xffff
+        je      .out
+        cmp     byte [hda_dp_fault],DP_WHY_VERB
+        je      .assert
+        test    eax,1 shl HDA_CNP_IDISP     ; appeared during low interval
+        jnz     .out
+.assert:
+        mov     r14,[cfl_regs]
+        call    hda_dp_wake_assert
+        jc      .undo
+        call    hda_dp_wake_arm
+        jmp     .out
+.undo:
+        call    hda_dp_wake_clear
+.out:
+        app_leave
+.return:
+        ret
+
+; Only startup uses a synchronous final settle interval. During live
+; recovery the scheduled EDID / vblank retry supplies the low interval.
+hda_dp_wake_end:
+        cmp     byte [hda_dp_wake_owned],0
+        je      .out
+        sub     rsp,40
+        call    hda_dp_wake_clear
+        add     rsp,40
+        cmp     byte [hda_dp_wake_owned],0
+        jne     .out
+        cmp     byte [hda_dp_wake_tried],0
+        je      hda_output_settle
+.out:
+        ret
+
 ; Always drop our own override even if HPD fell. The audio registers
 ; require PW2. If it went away, defer cleanup without accessing them.
-hda_dp_wake_end:
+hda_dp_wake_clear:
+        mov     qword [hda_dp_wake_due],0
         cmp     byte [hda_dp_wake_owned],0
         je      .out
         mov     r8,[cfl_regs]
@@ -1355,7 +1481,7 @@ hda_dp_wake_end:
         jnz     .defer
 .released:
         mov     byte [hda_dp_wake_owned],0
-        jmp     hda_output_settle
+        ret
 .defer:
         mov     rax,[irq_tick_count]
         add     rax,IRQ_TICK_HZ
