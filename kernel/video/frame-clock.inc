@@ -108,6 +108,7 @@ video_frame_grant:
         add     rax,[irq_tick_count]
         mov     [video_gop_next_frame],rax
         mov     qword [video_frame_bytes],0
+        mov     dword [video_frame_helpers],0
         ret
 
 ; Record after WC stores have drained. All fields are durations, no
@@ -143,6 +144,9 @@ video_frame_record:
         jne     .kind
         or      eax,4
 .kind:
+        mov     edx,[video_frame_helpers]
+        shl     edx,8
+        or      eax,edx
         mov     [rcx+40],rax
         inc     qword [video_frame_count]
         ret

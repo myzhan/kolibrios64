@@ -87,6 +87,12 @@ video_compose_cycles    dq 0
 video_motion_start      dq 0
 video_frame_bytes       dq 0
 video_frame_source      dd 0
+video_frame_helpers     dd 0
+video_scan_workers      dq VIDEO_MAX_HELPERS dup 0
+video_smp_end           dd 0
+align 64
+video_smp_cursor        dd 0
+align 64
 align 8
 video_frame_stats:
 video_frame_count       dq 0

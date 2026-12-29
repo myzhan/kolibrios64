@@ -193,23 +193,53 @@ video_gop_update:
 video_gop_native:
         ; Preserve the interrupted SSE state. No MXCSR changes or FP math.
         sub     rsp,32
-        movdqu  [rsp],xmm0
-        movdqu  [rsp+16],xmm1
+        movdqu  [rsp+32],xmm0
+        movdqu  [rsp+48],xmm1
+        call    video_dispatch
+        mov     ebx,eax
+        xor     r14d,r14d
+        test    ebx,ebx
+        jnz     .shared
+        xor     r12d,r12d
+        mov     r13d,[video_logical_height]
+        call    video_native_range
+        jmp     .total
+.shared:
+        call    video_take_stripes
+        call    video_join
+.total:
+        mov     [video_frame_bytes],r14
+        movdqu  xmm0,[rsp+32]
+        movdqu  xmm1,[rsp+48]
+        add     rsp,32
+.done:
+        video_leave
+        ret
+
+; [R12D,R13D) rows, R14D is the private byte count across ranges.
+; The canvas, damage table and mappings remain immutable until join.
+video_native_range:
         mov     rsi,[video_canvas_ptr]
         mov     rdi,[video_shadow_ptr]
         mov     r8,[video_gop_origin]
         mov     r9d,[video_canvas_stride]
-        mov     r10d,[video_logical_height]
+        mov     r10d,r13d
+        sub     r10d,r12d
+        mov     eax,r9d
+        imul    eax,r12d
+        add     rsi,rax
+        add     rdi,rax
+        add     r8,rax
         cmp     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
         je      .partial
         mov     eax,r9d
         imul    eax,r10d
         xor     ecx,ecx
         mov     r10d,1
-        mov     [video_frame_bytes],rax
+        add     r14d,eax
         jmp     .next
 .partial:
-        lea     r11,[video_damage_rows]
+        lea     r11,[video_damage_rows+r12*8]
 .band:
         mov     ecx,[r11]
         mov     eax,[r11+4]
@@ -217,7 +247,7 @@ video_gop_native:
         jae     .advance
         mov     edx,eax
         sub     edx,ecx
-        add     [video_frame_bytes],rdx
+        add     r14d,edx
 .next:
         ; Compare four pixels at once. A mixed group still writes only
         ; the changed 64-bit pairs. Adjacent dirty pairs share one store.
@@ -257,9 +287,4 @@ video_gop_native:
         add     r11,8
         jmp     .band
 .restore:
-        movdqu  xmm0,[rsp]
-        movdqu  xmm1,[rsp+16]
-        add     rsp,32
-.done:
-        video_leave
         ret

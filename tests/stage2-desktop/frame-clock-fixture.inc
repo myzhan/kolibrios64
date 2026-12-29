@@ -124,3 +124,4 @@ fc_video_frame_begin dq 0
 fc_video_frame_deadline dq 0
 fc_video_frame_bytes dq 0
 fc_video_gop_next_frame dq 0
+fc_video_frame_helpers dd 0

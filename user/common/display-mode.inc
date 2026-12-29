@@ -33,6 +33,7 @@ DISPLAY_DP_LINK = 8
 ; deferred passes, cycles/sec. Entries: submission TSC, composition cycles,
 ; output cycles, motion-to-submit cycles, native compare bytes, flags.
 ; Low two bits: 0 software / 1 pipe / 2 watchdog / 3 forced. Bit 2 partial.
+; Bits 8..15 count APs which actually compared pixels.
 DISPLAY_FRAME_STATS = 11
 FRAME_SAMPLE_COUNT = 64
 FRAME_SAMPLE_BYTES = 48

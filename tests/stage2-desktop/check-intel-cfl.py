@@ -151,8 +151,14 @@ def check(work, bin_dir):
         # Measure the actual comparison span, then check every logical
         # pixel against the shadow independently of the runtime statistics.
         ('video/gop-update.inc', 'video_gop_native:', """video_gop_native:
-        xor     r14d,r14d"""),
-        ('video/gop-update.inc', '        add     ecx,32', """        add     r14d,32
+        mov     qword [fixture_compare_bytes],0"""),
+        ('video/gop-update.inc', 'video_native_range:', """video_native_range:
+        push    rbx
+        xor     ebx,ebx"""),
+        ('video/gop-update.inc', '.restore:', """.restore:
+        lock add [fixture_compare_bytes],rbx
+        pop     rbx"""),
+        ('video/gop-update.inc', '        add     ecx,32', """        add     ebx,32
         add     ecx,32"""),
         ('video/gop-update.inc', '.done:\n        video_leave', """.done:
         cmp     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
@@ -164,6 +170,14 @@ def check(work, bin_dir):
         shr     ecx,3
         repe    cmpsq
         jne     .stale
+        cmp     dword [video_frame_helpers],0
+        je      .serial
+        lea     rsi,[.parallel_trace]
+        call    com1_puts
+        cmp     qword [video_frame_bytes],512*1024
+        jb      .stale
+.serial:
+        mov     r14,[fixture_compare_bytes]
         cmp     [video_frame_bytes],r14
         lea     rsi,[.ok_trace]
         je      .print_trace
@@ -174,16 +188,27 @@ def check(work, bin_dir):
         mov     eax,r14d
         call    com1_puthex
         jmp     .skip_trace
+.parallel_trace db 13,10,'CFL-PARALLEL',13,10,0
 .ok_trace db 13,10,'CFL-DAMAGE ',0
 .bad_trace db 13,10,'CFL-STALE ',0
 .skip_trace:
         video_leave"""),
-        ('app/window.inc', 'call    app_drag_rect', """lea     rsi,[.drag_test]
+        ('app/window-drag.inc', 'app_drag_strip:', """app_drag_strip:
+        mov     eax,r8d
+        imul    eax,r9d
+        shl     eax,2
+        add     [fixture_drag_bytes],rax"""),
+        ('app/window.inc', 'call    app_drag_scroll', """mov     qword [fixture_drag_bytes],0
+        call    app_drag_scroll
+        jc      .full
+        lea     rsi,[.drag_test]
         call    com1_puts
+        mov     rax,[fixture_drag_bytes]
+        call    com1_puthex
         jmp     .drag_ready
-.drag_test db 'CFL-DRAG-RECT',13,10,0
+.drag_test db 13,10,'CFL-DRAG-RECT ',0
 .drag_ready:
-        call    app_drag_rect"""),
+        clc"""),
         (audio_path, audio, audio.replace('[irq_tick_count]', '[fixture_time]').replace(
             'mov     r14,HDA_MMIO', '''mov     r14,HDA_MMIO
         cmp     byte [fixture_in_test],0
@@ -227,6 +252,9 @@ def check(work, bin_dir):
          + (HERE / 'intel-cfl-fixture.inc').read_text() + '\ncfl_init:'),
         ('video/data.inc', 'cfl_active:             db 0', '''cfl_active:             db 0
 align 4
+align 8
+fixture_compare_bytes dq 0
+fixture_drag_bytes dq 0
 fixture_wc_cpus dd 0
 fixture_wc_fail db 0
 fixture_in_test db 0
@@ -453,7 +481,10 @@ fixture_regs rb 0xc5000'''),
         burst = trace[burst_at:].count(b'CFL-DRAG-RECT')
         assert 2 <= burst <= 48, burst
         print('PASS 48 USB motion reports, both 4K endpoints, saved drag updates', burst)
-        assert b'CFL-DRAG-RECT' in trace
+        traffic = [int(n, 16) for n in re.findall(rb'CFL-DRAG-RECT 0x([0-9A-F]{16})', trace)]
+        assert 8*(570*366 - 474*302) in traffic, traffic
+        assert b'CFL-PARALLEL' in trace, trace[-700:]
+        print('PASS 4K parallel partial frames', trace.count(b'CFL-PARALLEL'), 'drag background bytes', min(traffic), max(traffic))
         assert b'CFL-STALE' not in trace, trace[-700:]
         spans = [int(n, 16) for n in re.findall(rb'CFL-DAMAGE 0x([0-9A-F]{16})', trace)]
         # Compare only a few KiB for a pointer move. A 570x366 window

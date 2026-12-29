@@ -16,6 +16,8 @@ smp_ap_idle:
         cli
         cmp     dword [r12+APP_SMP_STATE], APP_SMP_QUEUED
         je      app_smp_enter_ap
+        cmp     dword [r12+APP_SMP_STATE], APP_SMP_VIDEO
+        je      video_smp_enter_ap
         cmp     dword [r12+SMP_CPU_PROBE], SMP_PROBE_QUEUED
         je      .enter_user
         cmp     dword [r12+SMP_CPU_PROBE], SMP_PROBE_RESUME

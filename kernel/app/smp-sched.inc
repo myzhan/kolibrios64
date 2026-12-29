@@ -4,6 +4,9 @@ APP_SMP_IDLE      = 0
 APP_SMP_QUEUED    = 1
 APP_SMP_RUNNING   = 2
 APP_SMP_RETURNED  = 3
+APP_SMP_VIDEO     = 4
+APP_SMP_PAINTING  = 5
+APP_SMP_VIDEO_DONE = 6
 APP_SMP_TIMER     = 0xf5
 APP_SMP_NOTIFY    = 0xf6
 APP_SMP_STOP      = 0xf7
@@ -20,7 +23,8 @@ SMP_DTS_STATE     = APP_SMP_RUNTIME + 8
 SMP_DTS_VALUE     = SMP_DTS_STATE + 8
 SMP_DTS_TICK      = SMP_DTS_VALUE + 8
 
-if SMP_DTS_TICK + 8 > MM_PAGE_SIZE
+APP_SMP_VIDEO_BYTES = SMP_DTS_TICK + 8
+if APP_SMP_VIDEO_BYTES + 8 > MM_PAGE_SIZE
         err 'remote application frame exceeds the CPU state page'
 end if
 

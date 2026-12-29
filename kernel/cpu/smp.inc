@@ -298,6 +298,7 @@ smp_wait:
         ret
 
 smp_prepare_cpu:
+        mov     dword [r14+APP_SMP_STATE],APP_SMP_IDLE
         mov     dword [r14+SMP_DTS_STATE],0
         lea     rdi, [r14+SMP_CPU_GDT]
         lea     rsi, [cpu_gdt]
