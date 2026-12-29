@@ -1271,6 +1271,105 @@ proc gop_cta_collection
         ret
 endp
 
+; RCX = EDID base, R8D = number of complete extensions. RDI points to
+; 16 zeroed width/height pairs for CTA SVR 145..160. Type VII counts
+; once per block, Type X once per descriptor. Type VIII uses SVR 254
+; and does not participate in this numbering. Preserve the positions
+; of timings we cannot use, including interlaced and 4:2:0 entries.
+proc gop_cta_vtdbs
+        push    rbx
+        push    rsi
+        lea     rbx,[rdi+16*8]
+.next:
+        test    r8d,r8d
+        jz      .done
+        dec     r8d
+        add     rcx,128
+        cmp     byte [rcx],2
+        jne     .next
+        call    gop_edid_checksum
+        jnz     .done
+        cmp     byte [rcx+1],3
+        jb      .next
+        cmp     byte [rcx+2],0
+        je      .next
+        call    gop_cta_collection
+        jc      .done
+        mov     r11d,4
+.block:
+        cmp     r11d,r10d
+        jae     .next
+        movzx   eax,byte [rcx+r11]
+        lea     r9d,[r11+1]
+        mov     r11d,eax
+        and     r11d,31
+        add     r11d,r9d
+        cmp     al,0xe1
+        jb      .block
+        cmp     byte [rcx+r9],22h
+        je      .type7
+        cmp     byte [rcx+r9],2ah
+        jne     .block
+        ; Type X has a revision byte and one or more equal-sized
+        ; records. A truncated record makes later ordinals ambiguous.
+        cmp     al,0xe8
+        jb      .done
+        movzx   esi,byte [rcx+r9+1]
+        test    esi,8fh
+        jnz     .done
+        shr     esi,4
+        add     esi,6
+        add     r9d,2
+        mov     eax,r11d
+        sub     eax,r9d
+        xor     edx,edx
+        div     esi
+        test    edx,edx
+        jnz     .done
+.type10:
+        test    byte [rcx+r9],80h
+        jnz     .advance
+        movzx   eax,word [rcx+r9+1]
+        movzx   edx,word [rcx+r9+3]
+        jmp     .size
+.type7:
+        cmp     al,0xf6                 ; extended tag + rev + 20 bytes
+        jne     .done
+        cmp     byte [rcx+r9+1],2
+        jne     .advance7
+        test    byte [rcx+r9+5],90h
+        jnz     .advance7
+        movzx   eax,word [rcx+r9+6]
+        movzx   edx,word [rcx+r9+14]
+        mov     r9d,r11d
+        xor     esi,esi
+.size:
+        inc     eax
+        cmp     eax,GOP_MIN_WIDTH
+        jb      .advance
+        inc     edx
+        cmp     edx,GOP_MIN_HEIGHT
+        jb      .advance
+        mov     [rdi],eax
+        mov     [rdi+4],edx
+.advance:
+        add     r9d,esi
+        add     rdi,8
+        cmp     rdi,rbx
+        jae     .done
+        cmp     r9d,r11d
+        jb      .type10
+        jmp     .block
+.advance7:
+        add     rdi,8
+        cmp     rdi,rbx
+        jb      .block
+.done:
+        pop     rsi
+        pop     rbx
+        ret
+endp
+
 ; RCX = EDID base, R8D = number of complete advertised extensions.
 ; The CTA Video Format Preference block can refer forward to a DTD.
 ; Index the first 16 real descriptors in wire order, including interlaced
@@ -1279,12 +1378,22 @@ proc gop_video_preference
         push    rbx
         push    rsi
         push    rdi
-        sub     rsp,16*8
+        sub     rsp,32*8
         mov     rbx,rcx
         mov     esi,r8d
-        xor     edi,edi
         test    r8d,r8d
         jz      .missing
+        lea     rdi,[rsp+16*8]
+        mov     ecx,16
+        xor     eax,eax
+        cld
+        rep stosq
+        lea     rdi,[rsp+16*8]
+        mov     rcx,rbx
+        call    gop_cta_vtdbs
+        mov     rcx,rbx
+        mov     r8d,esi
+        xor     edi,edi
         mov     r10d,54
 .descriptor:
         cmp     r10d,109
@@ -1353,8 +1462,18 @@ proc gop_video_preference
         jc      .svr
         jmp     .found
 .reference:
-        ; 129..144 are DTD numbers, not SVD native flags. Other
-        ; references (VTDB, RID and extended VICs) are unsupported.
+        ; Adjacent ranges use independent, one-based numbering.
+        cmp     eax,145
+        jb      .dtd
+        cmp     eax,160
+        ja      .svr
+        sub     eax,145
+        mov     edx,[rsp+16*8+rax*8+4]
+        mov     eax,[rsp+16*8+rax*8]
+        test    eax,eax
+        jz      .svr
+        jmp     .found
+.dtd:
         sub     eax,129
         cmp     eax,edi
         jae     .svr
@@ -1370,7 +1489,7 @@ proc gop_video_preference
 .missing:
         stc
 .out:
-        lea     rsp,[rsp+16*8]
+        lea     rsp,[rsp+32*8]
         mov     rcx,rbx
         mov     r8d,esi
         pop     rdi

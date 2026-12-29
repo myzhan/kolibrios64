@@ -19,16 +19,17 @@ hardware = runpy.run_path(str(Path(__file__).with_name('check-hardware-boot.py')
 CANVAS_WIDTH, CANVAS_HEIGHT = 1024, 768
 
 
+def detailed(width, height, flags=0x80, unit=1):
+    # DisplayID encodes the active dimensions, clock and porches minus one.
+    clock = {(1920, 1080): 148500, (2560, 1440): 241500, (3840, 2160): 594000}
+    return ((clock[width, height] // unit - 1).to_bytes(3, 'little') + bytes([flags]) +
+            struct.pack('<8H', width-1, 279, 87, 43, height-1, 44, 3, 4))
+
+
 def displayid_blocks(case):
     def extension(data):
         body = data.ljust(127, b'\0')
         return body + bytes([-sum(body) & 255])
-
-    def detailed(width, height, flags=0x80, unit=1):
-        # DisplayID encodes the active dimensions, clock and porches minus one.
-        clock = {(1920, 1080): 148500, (2560, 1440): 241500, (3840, 2160): 594000}
-        return ((clock[width, height] // unit - 1).to_bytes(3, 'little') + bytes([flags]) +
-                struct.pack('<8H', width-1, 279, 87, 43, height-1, 44, 3, 4))
 
     def section(timings, *, v1=False, rev=0, tail=b'', corrupt=False):
         data = bytes([3 if v1 else 0x22, rev, len(timings)]) + timings + tail
@@ -66,6 +67,29 @@ def preference_blocks(case):
     def preferences(*refs):
         return bytes([0xe1+len(refs), 0x0d, *refs])
 
+    def type7(width, height, flags=4):
+        return bytes((0xf6, 0x22, 2)) + detailed(width, height, flags)
+
+    def type10(*records, extra=0, tail=b''):
+        desc = b''.join(struct.pack('<BHHB', flags, w-1, h-1, 59) + bytes(extra)
+                        for w, h, flags in records) + tail
+        return bytes((0xe2 + len(desc), 0x2a, extra << 4)) + desc
+
+    if case == 'vfp-type7':
+        return [cta(preferences(145, 16)), cta(type7(3840, 2160))]
+    if case == 'vfp-type10':
+        return [cta(type7(3840, 2160, 0x14) + preferences(145, 146, 147, 16)),
+                cta(type10((3840, 2160, 0x82), (2560, 1440, 2), extra=1))]
+    if case == 'vfp-last':
+        block = type10(*[(1920, 1080, 2)]*4)
+        return [cta(preferences(160, 16) + block*3),
+                cta(type10(*[(1920, 1080, 2)]*3, (2560, 1440, 2)) + type7(3840, 2160))]
+    if case == 'vfp-truncated':
+        return [cta(preferences(145, 146, 16) + type10((3840, 2160, 2), tail=b'x')),
+                cta(type7(3840, 2160))]
+    if case == 'vfp-vtdb-corrupt':
+        return [cta(preferences(145, 16)), cta(type7(3840, 2160), corrupt=True),
+                cta(type7(2560, 1440))]
     vdb = bytes((0x42, 16, 97))
     # DTD 2 is interlaced. DTD 3 is a progressive 2560x1440 mode.
     dtd = bytes.fromhex('565e 00a0a0 a02950 30203500 000000 00001a')
@@ -465,7 +489,9 @@ def check(art, bin_dir):
                              firmware_mode=(2048, 1536), cta=kind)
               for kind, result in (('vfp-direct', (3840, 2160)), ('vfp-forward', (2560, 1440)),
                                    ('vfp-reserved', (3840, 2160)), ('vfp-base', (1920, 1080)),
-                                   ('vfp-invalid', (1920, 1080)), ('vfp-corrupt-ref', (1920, 1080)))),
+                                   ('vfp-type7', (3840, 2160)), ('vfp-type10', (2560, 1440)),
+                                   ('vfp-last', (2560, 1440)), ('vfp-truncated', (1920, 1080)),
+                                   ('vfp-vtdb-corrupt', (1920, 1080)), ('vfp-invalid', (1920, 1080)), ('vfp-corrupt-ref', (1920, 1080)))),
             workers.submit(verify, 'cta-uhd-masks', (3840, 2160), preferred=(3840, 2160),
                            firmware_mode=(1920, 1080), cta='valid', masks=True),
             *(workers.submit(verify, 'cta-' + kind, (2048, 1536), preferred=(3840, 2160),
