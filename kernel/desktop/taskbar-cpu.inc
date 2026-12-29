@@ -58,22 +58,81 @@ desktop_cpu_meter_update:
         cmp     [desktop_cpu_percent],ebx
         je      .same
         mov     [desktop_cpu_percent],ebx
-        mov     byte [app_window_dirty],1
+        call    desktop_cpu_meter_refresh
 .same:
         desktop_leave
 .out:
         ret
 
-desktop_cpu_meter_draw:
-        test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_CPU
-        jz      .out
+; Windows, drag snapshots, dock and notices are clipped to the work area.
+; A hidden bar is painted afresh when unfolded or leaving fullscreen.
+desktop_cpu_meter_refresh:
+        cmp     byte [app_window_dirty],0
+        jne     .out
+        cmp     byte [app_fullscreen_visible],0
+        jne     .out
+        cmp     dword [desktop_bar_h],0
+        je      .out
+        cmp     dword [desktop_bar_folded],0
+        jne     .out
+        cmp     qword [desktop_menu_flag],0
+        jne     .full
+        cmp     qword [app_task_menu_tid],0
+        jne     .full
         desktop_enter
+        call    desktop_cpu_meter_rect
+        ; Leave a distant cursor alone. If it overlaps, save its new
+        ; background so the next mouse move cannot restore the old meter.
+        xor     ebx,ebx
+        cmp     qword [app_cursor_saved],0
+        je      .paint
+        mov     eax,[app_cursor_saved_x]
+        lea     r10d,[rcx+r8]
+        cmp     eax,r10d
+        jae     .paint
+        add     eax,[app_cursor_saved_w]
+        cmp     eax,ecx
+        jbe     .paint
+        mov     eax,[app_cursor_saved_y]
+        lea     r10d,[rdx+r9]
+        cmp     eax,r10d
+        jae     .paint
+        add     eax,[app_cursor_saved_h]
+        cmp     eax,edx
+        jbe     .paint
+        inc     ebx
+        call    app_window_erase_pointer
+        call    desktop_cpu_meter_rect
+.paint:
+        mov     r10d,ecx
+        mov     r11d,edx
+        call    video_damage_rect
+        call    desktop_cpu_meter_draw
+        test    ebx,ebx
+        jz      .done
+        call    app_window_place_pointer
+.done:
+        desktop_leave
+.out:
+        ret
+.full:
+        mov     byte [app_window_dirty],1
+        ret
+
+desktop_cpu_meter_rect:
         mov     ecx,[desktop_bar_w]
         add     ecx,[desktop_bar_x]
         sub     ecx,DESKTOP_SCREEN_W-973
         mov     edx,[desktop_bar_button_y]
         mov     r8d,7
         mov     r9d,[desktop_bar_button_h]
+        ret
+
+desktop_cpu_meter_draw:
+        test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_CPU
+        jz      .out
+        desktop_enter
+        call    desktop_cpu_meter_rect
         mov     eax,[desktop_bar_idle_color]
         mov     [rsp+32],eax
         call    video_fill_rect
@@ -85,14 +144,10 @@ desktop_cpu_meter_draw:
         div     ecx
         test    eax,eax
         jz      .done
-        mov     r9d,eax
-        mov     edx,[desktop_bar_button_y]
-        add     edx,[desktop_bar_button_h]
+        call    desktop_cpu_meter_rect
+        add     edx,r9d
         sub     edx,eax
-        mov     ecx,[desktop_bar_w]
-        add     ecx,[desktop_bar_x]
-        sub     ecx,DESKTOP_SCREEN_W-973
-        mov     r8d,7
+        mov     r9d,eax
         mov     eax,[desktop_bar_cpu_color]
         mov     [rsp+32],eax
         call    video_fill_rect
