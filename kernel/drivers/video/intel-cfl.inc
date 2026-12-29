@@ -469,6 +469,9 @@ cfl_probe_sink:
 
 ; EAX = valid, EDX = wrapping frame counter. Stop using the hardware
 ; snapshot when firmware gates the well or disables this pipe or port.
+CFL_FRAME_PATH = 1
+CFL_FRAME_POWER = 2
+CFL_FRAME_MMIO = 3
 cfl_frame:
         xor     eax, eax
         cmp     byte [cfl_active], 0
@@ -476,14 +479,14 @@ cfl_frame:
         mov     r8, [cfl_regs]
         mov     edx, [r8 + CFL_PW]
         cmp     edx, -1
-        je      .lost
+        je      .mmio
         movzx   ecx, byte [cfl_port]
         lea     ecx, [rcx*2 + 2]
         bt      edx, ecx
-        jnc     .lost
+        jnc     .power
         and     edx, CFL_WELLS
         cmp     edx, CFL_WELLS
-        jne     .lost
+        jne     .power
         movzx   ecx, byte [cfl_port]
         shl     ecx, 8
         mov     edx, [r8 + rcx + CFL_DDI_BUF]
@@ -499,7 +502,15 @@ cfl_frame:
         inc     eax
 .out:
         ret
+.mmio:
+        mov     byte [cfl_frame_fault], CFL_FRAME_MMIO
+        jmp     .drop
+.power:
+        mov     byte [cfl_frame_fault], CFL_FRAME_POWER
+        jmp     .drop
 .lost:
+        mov     byte [cfl_frame_fault], CFL_FRAME_PATH
+.drop:
         mov     byte [cfl_active], 0
         ret
 

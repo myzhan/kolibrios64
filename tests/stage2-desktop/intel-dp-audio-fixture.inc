@@ -363,6 +363,26 @@ fixture_dp_scan:
         add     rsp,40
         ret
 
+; ECX = expected reason. The new query must agree with every existing
+; state, codec and AHL bit, and operation 3 must retain its zero padding.
+fixture_dp_reason:
+        push    rbx
+        sub     rsp,32
+        mov     ebx,ecx
+        shl     ebx,11
+        mov     ecx,3
+        call    hda_dp_control
+        test    eax,0xf800
+        jnz     .out
+        or      ebx,eax
+        mov     ecx,4
+        call    hda_dp_control
+        cmp     eax,ebx
+.out:
+        lea     rsp,[rsp+32]
+        pop     rbx
+        ret
+
 fixture_dp_audio:
         sub     rsp,40
         lea     rsi,[fixture_controls]
@@ -381,6 +401,46 @@ fixture_dp_audio:
         call    hda_dp_control
         cmp     eax,0x00050700
         jne     .bad
+        mov     ebp,186
+        ; Distinguish a powered-down display from a disabled DDI, even
+        ; after another caller has invalidated the live Intel snapshot.
+        mov     ebx,[r14+0x45404]
+        and     dword [r14+0x45404],not (1 shl 30)
+        call    cfl_frame
+        mov     [r14+0x45404],ebx
+        mov     ecx,2
+        call    fixture_dp_reason
+        jne     .bad
+        mov     byte [cfl_active],1
+        mov     dword [r14+0x45404],-1
+        call    cfl_frame
+        mov     [r14+0x45404],ebx
+        mov     ecx,3
+        call    fixture_dp_reason
+        jne     .bad
+        mov     byte [cfl_active],1
+        mov     ebx,[r14+0x64100]
+        mov     dword [r14+0x64100],0
+        call    cfl_frame
+        mov     [r14+0x64100],ebx
+        mov     ecx,1
+        call    fixture_dp_reason
+        jne     .bad
+        mov     byte [cfl_active],1
+        mov     byte [cfl_phase],CFL_CHECK
+        mov     ecx,4
+        call    fixture_dp_reason
+        jne     .bad
+        mov     byte [cfl_phase],CFL_IDLE
+        mov     byte [cfl_sink],1
+        mov     ecx,7
+        call    fixture_dp_reason
+        jne     .bad
+        mov     byte [cfl_sink],7
+        xor     ecx,ecx
+        call    fixture_dp_reason
+        jne     .bad
+        mov     ebp,24
         cmp     byte [hda_dp_auto],1
         jne     .bad
         cmp     dword [fixture_reads],0
@@ -391,12 +451,18 @@ fixture_dp_audio:
         call    fixture_dp_poll
         cmp     dword [fixture_reads],1       ; base only
         jne     .bad
+        mov     ecx,10
+        call    fixture_dp_reason
+        jne     .bad
         call    fixture_dp_scan
         cmp     byte [hda_dp_state],DP_NO_PCM
         jne     .bad
         mov     ecx,3
         call    hda_dp_control
         cmp     eax,0x00050604
+        jne     .bad
+        mov     ecx,11
+        call    fixture_dp_reason
         jne     .bad
         cmp     dword [fixture_reads],4
         jne     .bad
@@ -453,6 +519,9 @@ fixture_dp_audio:
         cmp     word [fixture_dp_gain],0x8582
         jne     .bad
         cmp     byte [hda_dp_state],DP_WAIT
+        jne     .bad
+        mov     ecx,5
+        call    fixture_dp_reason
         jne     .bad
         call    fixture_dp_original
         jne     .bad
@@ -812,6 +881,9 @@ fixture_dp_firmware:
         call    fixture_dp_poll
         cmp     word [cfl_sink_config],0
         jne     .bad
+        mov     ecx,8
+        call    fixture_dp_reason
+        jne     .bad
         cmp     dword [r14+DP_AUD_PIN],0x40
         jne     .bad
         mov     dword [fixture_lock],0x00777701
@@ -829,6 +901,9 @@ fixture_dp_firmware:
         cmp     dword [r14+DP_AUD_PIN],0x40
         jne     .bad
         mov     byte [fixture_dpcd_partial],0
+        mov     ecx,6
+        call    fixture_dp_reason
+        jne     .bad
         call    cfl_probe_sink
         call    fixture_dp_scan
         inc     dword [r14+0x70040]
@@ -1016,6 +1091,9 @@ fixture_dp_late_codec:
         jne     .bad
         cmp     byte [fixture_dp_fault],4
         jne     .bad
+        mov     ecx,13
+        call    fixture_dp_reason
+        jne     .bad
         inc     ebp
         mov     word [r14+0eh],0x0c         ; SDI 2 and unrelated SDI 3
         call    fixture_dp_poll
@@ -1026,6 +1104,9 @@ fixture_dp_late_codec:
         inc     dword [r14+0x70040]
         call    fixture_dp_poll
         cmp     byte [fixture_dp_fault],5   ; wrong vendor, no binding
+        jne     .bad
+        mov     ecx,14
+        call    fixture_dp_reason
         jne     .bad
         cmp     byte [hda_dp_state],DP_NO_HDA
         jne     .bad

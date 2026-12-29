@@ -189,14 +189,37 @@ static void draw_dp_link(void)
     draw_text(16, 216, !phase && state == 7 ? ACCENT : phase > 1 && phase < 6 ? INK : RED, message);
     number(append(text, "Frame counter: "), link.status >> 32);
     draw_text(16, 242, INK, text);
-    long audio = OS(SYS_SYSTEM, HDA_DP, 0, 0, 0);
+}
+
+/* Operation 4 adds a five-bit reason to the read-only HDA snapshot.
+   A power loss can remove INTEL_DP before the next panel refresh. */
+static void draw_dp_audio(int linked)
+{
+    static const char *const reasons[] = {
+        0, "display path inactive", "power well off", "registers unavailable",
+        "link training", "HPD low", "DPCD unavailable", "link config mismatch",
+        "lanes not locked", "link changed", "reading EDID", "EDID read failed",
+        "frame counter stuck", "no display codec", "unsupported codec ID",
+        "codec power failed", "codec route failed", "audio clock failed",
+        "pin enable failed", "codec state lost", "wake cleanup", "codec not responding"
+    };
+    long report = OS(SYS_SYSTEM, HDA_DP, 4, 0, 0);
+    unsigned why = report < 0 ? 0 : (report >> 11) & 31;
+    if (!linked && !why) return;
+    long audio = report < 0 ? OS(SYS_SYSTEM, HDA_DP, 0, 0, 0) : report & 255;
     const char *route = audio == 0 ? "F7 DP audio: off" :
                         audio == 1 ? "F7 DP audio: waiting for link" :
                         audio == 2 ? "F7 DP audio: syncing" :
                         audio == 3 ? "F7 DP audio: stereo 48 kHz" :
                         audio == 4 ? "F7 DP audio: no PCM in EDID" :
                                      "F7 DP audio: HDA unavailable";
-    draw_text(16, 268, audio == 3 ? ACCENT : audio >= 4 ? RED : INK, route);
+    char text[48];
+    if (why && why < sizeof(reasons)/sizeof(reasons[0])) {
+        append(append(text, "F7 DP audio: "), reasons[why]);
+        route = text;
+    }
+    draw_text(16, 268, audio == DP_ON ? ACCENT : !linked || audio >= 4 ? RED : INK, route);
+    if (!linked) return;
     button(16, 289, 320, test_deadline ? BLUE : GREY,
            test_label ? test_label : "F8  Test speakers: left then right");
 }
@@ -257,6 +280,7 @@ static void draw(void)
         draw_text(16, 104, INK, "Ctrl+Alt+F9 cycles Fit, Fill and Safe Area.");
         draw_viewport();
         if (display_info.flags & INTEL_DP) draw_dp_link();
+        draw_dp_audio(display_info.flags & INTEL_DP);
     } else if (backend == VIRTIO && scanout > 0) {
         draw_text(296, 16, ACCENT, display_info.flags & MANUAL ? "Manual size" : "Follow host");
         if (display_info.host) {

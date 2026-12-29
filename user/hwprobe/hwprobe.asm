@@ -406,17 +406,30 @@ audio_info:
         shr     ebx,8
         cmp     byte [r13],0
         jne     .field
-        cmp     byte [dp_present],0
-        je      newline
+.dp:
         ; Autorun can precede the first DP poll. Give the desktop up to
         ; 25 sleeps of 50 ms to scan EDID and enable the stream. Never
         ; request a route or delay when the user has switched it off.
         mov     ebp,25
 .poll:
+        mov     esi,4
+        query   SYSTEM_HDA_DP
+        cmp     byte [dp_present],0
+        jne     .detail
+        ; The display query can lose the live pipe before this row.
+        ; Only show a cached diagnosis, never infer DP from plain GOP.
+        test    rax,rax
+        js      newline
+        test    eax,0xf800
+        jz      newline
+.detail:
+        test    rax,rax
+        jns     .snapshot
         mov     esi,3
         query   SYSTEM_HDA_DP
         test    rax,rax
         js      .legacy
+.snapshot:
         mov     ebx,eax
         cmp     al,3
         jae     .state
@@ -446,6 +459,18 @@ audio_info:
         lea     rsi,[dp_states]
         shl     eax,4
         add     rsi,rax
+        ; Replace the state only for a known reason. Keep the line
+        ; within TERM's 74 columns, including AHL and the codec mask.
+        mov     eax,ebx
+        shr     eax,11
+        and     eax,31
+        dec     eax
+        cmp     eax,(dp_reasons_end-dp_reasons)/16
+        jae     .label
+        shl     eax,4
+        lea     rsi,[dp_reasons]
+        add     rsi,rax
+.label:
         mov     ecx,16
         call    copy_label
         cmp     bl,3
@@ -471,13 +496,13 @@ audio_info:
         test    rbp,rbp
         js      .error
         append  other_pcm
-        jmp     newline
+        jmp     .dp
 .error:
         append  pcm_error
         mov     rax,rbp
         neg     rax
         call    number
-        jmp     newline
+        jmp     .dp
 .out:
         ret
 
@@ -628,6 +653,12 @@ iterate state,'OFF','WAIT','SYNC','48k stereo','NO PCM','NO HDA'
         db ' DP ',state,0
         db %*16-($-dp_states) dup 0
 end iterate
+dp_reasons:
+iterate reason,'PATH','POWER','MMIO','TRAIN','HPD','DPCD','CONFIG','LANES','CHANGE','EDID','EDID!','STALL','NO CAD','ID','D0','ROUTE','CLOCK','PIN','VERIFY','WAKE','VERB'
+        db ' DP ',reason,0
+        db %*16-($-dp_reasons) dup 0
+end iterate
+dp_reasons_end:
 hda_name    db 'HDA codec ',0
 hda_addr    db ' CAD=',0
 pin_labels  db ' OUT=',0,' HP=',0,' LINE=',0,' AUTO=',0,0

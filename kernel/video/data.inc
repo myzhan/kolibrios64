@@ -56,6 +56,7 @@ cfl_audio_hpd:         db 0            ; HPD also observed between display polls
 cfl_spread:             db 0
 cfl_caps:               db 0
 cfl_phase:              db 0
+cfl_frame_fault:        db 0           ; sampled when cfl_frame drops the route
 cfl_attempts:           db 0
 cfl_level:              db 0
 cfl_steps:              db 0

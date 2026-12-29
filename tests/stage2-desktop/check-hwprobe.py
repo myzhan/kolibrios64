@@ -112,13 +112,21 @@ def check_dp(work, bin_dir):
 test_dp:
         movsxd  rax,dword [r15]
         add     r15,4
+        cmp     eax,0x51601
+        jne     .out
+        mov     byte [dp_present],0
+.out:
         ret
 responses:
         dd 0x50100,0x50601,0x50602,0x50603
         dd 26 dup 0x10100
         dd 26 dup 0x50201
         dd 0x50600,0x50604,0x40010605
-        dd -7,3
+        dd -7,0x50604
+        dd -7,-7,3
+        dd 26 dup 0x52e01
+        dd 0x16e05,0x55e04
+        dd 26 dup 0x51601
 responses_end:
 '''
     case = work / 'hwprobe'
@@ -140,7 +148,8 @@ responses_end:
     prefix = 'HDA codec 10EC:0235 CAD=0 OUT=14 HP=21 LINE=00 AUTO=01 DP '
     lines = [prefix + state for state in (
         '48k stereo', 'OFF Ahl:0001', 'WAIT aHl:0005', 'OFF aHL:0005',
-        'NO PCM aHL:0005', 'NO HDA aHL:4001', '48k stereo')]
+        'NO PCM aHL:0005', 'NO HDA aHL:4001', 'NO PCM aHL:0005', '48k stereo',
+        'HPD aHL:0005', 'NO CAD aHL:0001', 'EDID! aHL:0005', 'POWER aHL:0005')]
     assert max(map(len, lines)) < 74
 
     def complete(frame):
@@ -150,6 +159,13 @@ responses_end:
 
     art = work / 'dp'
     with HW['machine'](art, bin_dir, disk, machine='q35', cpus=2, memory=256):
+        # The longer diagnostic matrix crosses the default cursor position.
+        # Wait until TERM is visible before moving the USB pointer away.
+        HW['wait_frame'](art, 'dp-first', lambda frame: any(
+            HW['crop'](frame, x, y, 8*len(lines[0]), 16) == glyphs(lines[0])
+            for x, y in ((204, 234), (332, 354), (332, 350))))
+        for _ in range(4):
+            HW['monitor'](art, 'mouse_move -120 -120')
         HW['wait_frame'](art, 'dp', complete)
     print('PASS HWPROBE DP startup, bounded retries, manual off, codec mask and legacy query')
 

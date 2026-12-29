@@ -110,6 +110,7 @@ hda_dp_incomplete db 0               ; at least one EDID block unreadable
 hda_dp_stalled db 0                  ; waiting for the stopped pipe to advance
 hda_dp_worked db 0                   ; previously verified on this same link
 hda_dp_state db 0
+hda_dp_fault db 0                    ; last failed check on this route
 hda_dp_auto db 1                    ; cleared on probe or explicit user selection
 hda_dp_only db 0                    ; no analog route, even while DP is off
 hda_dp_wake_owned db 0

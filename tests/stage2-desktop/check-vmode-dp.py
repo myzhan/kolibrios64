@@ -8,7 +8,7 @@ import tempfile
 APP = Path(__file__).resolve().parents[2] / 'user/vmode'
 CASES = '''F8_PLAY CLICK_PLAY SYNC_THEN_PLAY TIMEOUT NO_DEVICE OTHER_OWNER QUEUED
            MUTED ZERO_VOLUME F7_OFF F8_CANCEL WINDOW_CLOSE LINK_LOSS WRITE_FAIL
-           KEY_RELEASE PLAIN_GOP OUTSIDE'''.split()
+           KEY_RELEASE PLAIN_GOP OUTSIDE HPD_LOW POWER_LOST NO_CAD LEGACY_WAIT'''.split()
 HOST = r'''
 #include <assert.h>
 #include <stdlib.h>
@@ -21,12 +21,12 @@ static enum scenario scenario;
 static long now, volume = 8;
 static int route = 3, enabled, disabled, writes, stops, pending, elapsed_frames;
 static int waits, interrupted, volume_queries;
-static int drew_button, drew_left, drew_right, drew_done;
+static int drew_button, drew_left, drew_right, drew_done, drew_reason;
 static unsigned event = 0x4200;
 
 long query_display(struct Display *p)
 {
-    p->flags = GOP | (scenario == PLAIN_GOP ? 0 : INTEL_DP);
+    p->flags = GOP | (scenario == PLAIN_GOP || scenario == POWER_LOST ? 0 : INTEL_DP);
     return 3840 | 2160<<16;
 }
 
@@ -47,6 +47,14 @@ void draw_text(unsigned x, unsigned y, unsigned color, const char *s)
 {
     (void)color;
     assert(x < WIDTH && y < HEIGHT);
+    if (!strncmp(s, "F7 DP audio: ", 13)) {
+        assert(x == 16 && y == 268 && strlen(s) <= 40);
+        if (scenario == HPD_LOW) assert(!strcmp(s+13, "HPD low"));
+        if (scenario == POWER_LOST) assert(!strcmp(s+13, "power well off"));
+        if (scenario == NO_CAD) assert(!strcmp(s+13, "no display codec"));
+        if (scenario == LEGACY_WAIT) assert(!strcmp(s+13, "waiting for link"));
+        drew_reason = 1;
+    }
     if (strncmp(s, "F8", 2)) return;
     drew_button = 1;
     if (strstr(s, "Left")) drew_left = 1;
@@ -124,6 +132,14 @@ long native_call(long service, long op, long a, long b, long c)
     case DISPLAY_MODE: assert(a == LIMIT_GET); return 3840 | 2160<<16;
     case 164: return now;
     case 220:  /* SYSTEM_HDA_DP */
+        if (a == 4) {
+            if (scenario == PLAIN_GOP) return 0;
+            if (scenario == POWER_LOST) return 0x51601;
+            if (scenario == HPD_LOW) return 0x52e01;
+            if (scenario == NO_CAD) return 0x16e05;
+            if (scenario == LEGACY_WAIT) return -7;
+            return route;
+        }
         assert(scenario != PLAIN_GOP);
         if (a == 1) {
             ++enabled;
@@ -168,8 +184,11 @@ int main(int argc, char **argv)
     if (scenario == MUTED) volume |= 1L<<32;
     if (scenario == ZERO_VOLUME) volume = 0;
     if (scenario == KEY_RELEASE) event = 0xc200;
+    if (scenario >= HPD_LOW) event = 0xc200;
+    if (scenario == LEGACY_WAIT) route = 1;
     assert(vmode_main() == 0);
-    assert(!pending && drew_button == (scenario != PLAIN_GOP));
+    assert(!pending && drew_button == (scenario != PLAIN_GOP && scenario != POWER_LOST));
+    assert(drew_reason == (scenario != PLAIN_GOP));
     assert(disabled == (scenario == F7_OFF));
     assert((volume_queries != 0) == (scenario < KEY_RELEASE));
     if (scenario <= SYNC_THEN_PLAY) {

@@ -22,6 +22,27 @@ DP_CHECK_TICKS = IRQ_TICK_HZ / 4
 DP_RECOVERY_MIN = 5                    ; seconds, one probe per deadline
 DP_RECOVERY_MAX = 30
 
+; SYSTEM_HDA_DP, operation 4. Bits 11..15 extend the operation 3
+; snapshot with one reason. Values 1..3 are CFL_FRAME_PATH/POWER/MMIO.
+DP_WHY_TRAIN = 4
+DP_WHY_HPD = 5
+DP_WHY_DPCD = 6
+DP_WHY_CONFIG = 7
+DP_WHY_LANES = 8
+DP_WHY_CHANGED = 9
+DP_WHY_EDID = 10
+DP_WHY_BAD_EDID = 11
+DP_WHY_STALL = 12
+DP_WHY_NO_CAD = 13
+DP_WHY_CODEC_ID = 14
+DP_WHY_CODEC_POWER = 15
+DP_WHY_ROUTE = 16
+DP_WHY_CLOCK = 17
+DP_WHY_PIN = 18
+DP_WHY_VERIFY = 19
+DP_WHY_WAKE = 20
+DP_WHY_VERB = 21
+
 ; Start the same asynchronous scan as F7 once the firmware SST link
 ; is stable. The poller owns subsequent retries, hotplug and retraining.
 hda_dp_autostart:
@@ -48,6 +69,8 @@ hda_dp_autostart:
 hda_dp_control:
         test    rcx,rcx
         jz      .query
+        cmp     rcx,4
+        je      .detail
         cmp     rcx,3
         je      .diagnostic
         cmp     rcx,2
@@ -65,6 +88,8 @@ hda_dp_control:
         cmp     byte [hda_dp_state],DP_OFF   ; first probe may have armed DP
         jne     .query
         mov     byte [hda_dp_state],DP_NO_HDA
+        mov     byte [hda_dp_fault],0
+        mov     byte [hda_dp_stalled],0   ; don't report a previous sink's timeout
         cmp     byte [pcm_backend],PCM_HDA
         jne     .query
         call    hda_dp_supported
@@ -75,7 +100,16 @@ hda_dp_control:
 .query:
         movzx   eax,byte [hda_dp_state]
         ret
+.detail:
+        sub     rsp,40
+        call    hda_dp_reason
+        add     rsp,40
+        mov     edx,eax
+        shl     edx,11
+        jmp     .pack
 .diagnostic:
+        xor     edx,edx
+.pack:
         ; Snapshot only. Never start PCM, touch AUX, or override F7.
         mov     eax,[hda_codec_mask]
         and     eax,0x7fff
@@ -91,6 +125,7 @@ hda_dp_control:
         or      ah,4
 .state:
         mov     al,[hda_dp_state]
+        or      eax,edx
         ret
 .off:
         mov     byte [hda_dp_auto],0
@@ -103,6 +138,74 @@ hda_dp_control:
         ret
 .invalid:
         mov     eax,APP_EINVAL
+        ret
+
+; Read cached observations only. Even a lost pipe can be reported
+; after cfl_frame stopped accessing its registers. Never probe hardware
+; from a status request or label an ordinary non-Intel GOP as faulty.
+hda_dp_reason:
+        cmp     byte [hda_dp_state],DP_OFF
+        jne     .state
+        cmp     byte [hda_dp_auto],0
+        je      .none
+        cmp     qword [cfl_regs],0
+        je      .none
+.state:
+        mov     eax,DP_WHY_WAKE
+        cmp     byte [hda_dp_wake_owned],0
+        jne     .out
+        cmp     byte [hda_dp_state],DP_WAIT
+        jbe     .link
+        cmp     byte [hda_dp_state],DP_NO_PCM
+        jb      .none
+        ja      .failure
+        mov     eax,DP_WHY_BAD_EDID
+        cmp     byte [hda_dp_incomplete],0
+        jne     .out
+        jmp     .none
+.failure:
+        mov     eax,DP_WHY_STALL
+        cmp     byte [hda_dp_stalled],0
+        jne     .out
+        movzx   eax,byte [hda_dp_fault]
+        ret
+.link:
+        cmp     byte [cfl_active],1
+        je      .active
+        movzx   eax,byte [cfl_frame_fault]
+        test    eax,eax
+        jnz     .out
+.path:
+        mov     eax,CFL_FRAME_PATH
+        ret
+.active:
+        call    hda_dp_display
+        jc      .path
+        mov     eax,DP_WHY_HPD
+        cmp     byte [cfl_phase],CFL_UNPLUGGED
+        je      .out
+        mov     eax,DP_WHY_TRAIN
+        cmp     byte [cfl_phase],CFL_IDLE
+        jne     .out
+        mov     eax,DP_WHY_DPCD
+        test    byte [cfl_sink],1
+        jz      .out
+        mov     eax,DP_WHY_CONFIG
+        test    byte [cfl_sink],2
+        jz      .out
+        mov     eax,DP_WHY_LANES
+        test    byte [cfl_sink],4
+        jz      .out
+        mov     eax,DP_WHY_CONFIG
+        call    hda_dp_sink_config
+        jz      .out
+        cmp     byte [hda_dp_state],DP_OFF
+        je      .none
+        movzx   eax,byte [hda_dp_fault]
+        ret
+.none:
+        xor     eax,eax
+.out:
         ret
 
 hda_dp_supported:
@@ -142,6 +245,7 @@ hda_dp_sink_config:
         ret
 
 hda_dp_start:
+        mov     byte [hda_dp_fault],0
         mov     qword [hda_dp_next],0
 ; Forget the old sink, including a partially read extension and any
 ; exhausted retry budget. Only external ports B..D (1..3) are eligible.
@@ -192,7 +296,7 @@ hda_dp_link:
         mov     al,bl
         app_leave
         test    al,al
-        jnz     hda_dp_link_status.fault
+        jnz     hda_dp_link_status.verify
         sub     rsp,40
         call    hda_dp_link_status         ; HPD may fall during the verbs
         lea     rsp,[rsp+40]
@@ -252,19 +356,28 @@ hda_dp_source:
         ; Some GOPs leave PCH hotplug detection disabled. Never treat
         ; inaccessible MMIO or a falling edge as an unmonitored port.
         cmp     edx,-1
-        je      .lost
+        je      .mmio
         cmp     byte [cfl_has_hpd],0
-        jne     .lost
+        jne     .hpd
         cmp     byte [cfl_audio_hpd],0
-        jne     .lost
+        jne     .hpd
         cmp     word [cfl_link_config],0
-        jne     .lost
+        jne     .hpd
 .port:
         call    hda_dp_sink_config
         jz      .lost
         clc
         ret
+.mmio:
+        mov     byte [hda_dp_fault],CFL_FRAME_MMIO
+        jmp     .failed
+.hpd:
+        mov     byte [hda_dp_fault],DP_WHY_HPD
+        jmp     .failed
 .lost:
+        ; Don't retain a codec failure while re-binding a changed link.
+        mov     byte [hda_dp_fault],DP_WHY_CHANGED
+.failed:
         stc
         ret
 
@@ -272,18 +385,18 @@ hda_dp_link_status:
         call    hda_dp_source
         jc      .lost
         cmp     dx,[hda_dp_config]
-        jne     .lost
+        jne     .changed
         mov     al,[cfl_port]
         cmp     al,[hda_dp_port]
-        jne     .lost
+        jne     .changed
         mov     al,[cfl_pipe]
         cmp     al,[hda_dp_pipe]
-        jne     .lost
+        jne     .changed
         ; The pipe and HPD can survive a modeset or retraining at a
         ; different rate. The previous Maud/Naud no longer apply.
         mov     edx,[cfl_clock]
         cmp     edx,[hda_dp_rate]
-        jne     .lost
+        jne     .changed
         cmp     byte [hda_dp_owned],0
         je      .valid
         movzx   ecx,al
@@ -291,9 +404,9 @@ hda_dp_link_status:
         add     ecx,2
         mov     eax,[r14+DP_AUD_PIN]
         cmp     eax,-1
-        je      .fault
+        je      .pin
         bt      eax,ecx
-        jnc     .fault
+        jnc     .pin
         ; Presence alone doesn't prove that the programmed clock survived
         ; codec power-up, or that it is still usable between desktop polls.
         mov     r10d,[hda_dp_n_mask]
@@ -305,19 +418,29 @@ hda_dp_link_status:
         mov     eax,[rcx]
         and     eax,r10d
         cmp     eax,[hda_dp_n_target]
-        jne     .fault
+        jne     .clock
         mov     eax,[rcx+DP_AUD_M]
         and     eax,DP_M_FIELDS
         cmp     eax,[hda_dp_m_target]
-        jne     .fault
+        jne     .clock
 .valid:
         mov     edx,r9d
         clc
         ret
+.changed:
+        mov     byte [hda_dp_fault],DP_WHY_CHANGED
 .lost:
         mov     eax,APP_ENOENT
         stc
         ret
+.verify:
+        mov     byte [hda_dp_fault],DP_WHY_VERIFY
+        jmp     .fault
+.clock:
+        mov     byte [hda_dp_fault],DP_WHY_CLOCK
+        jmp     .fault
+.pin:
+        mov     byte [hda_dp_fault],DP_WHY_PIN
 .fault:
         mov     eax,FS_EIO
         stc
@@ -436,12 +559,14 @@ hda_dp_poll:
 .scan:
         call    hda_dp_rescan
 .probe:
+        mov     byte [hda_dp_fault],DP_WHY_EDID
         call    hda_dp_edid_pcm
         test    eax,eax
         js      .out
         jz      .no_pcm
         call    hda_dp_recheck_sink         ; AUX may outlast the active link
         jc      .lost
+        mov     byte [hda_dp_fault],DP_WHY_PIN
         movzx   ecx,byte [hda_dp_pipe]
         shl     ecx,2
         add     ecx,2
@@ -476,6 +601,7 @@ hda_dp_poll:
         shl     ecx,2
         btr     dword [r14+DP_AUD_PIN],ecx    ; software EDID, no hardware ELD
         lea     rsi,[r14+rax+DP_AUD_CFG]
+        mov     byte [hda_dp_fault],DP_WHY_CLOCK
         call    hda_dp_clock
         jc      .error
         call    hda_dp_link                 ; flush and verify before any verb
@@ -492,6 +618,7 @@ hda_dp_poll:
         mov     [hda_dp_confirm],rax
         mov     [hda_dp_frame_until],rax
         mov     byte [hda_dp_state],DP_ON
+        mov     byte [hda_dp_fault],0
         jmp     .out
 .lost:
         cmp     eax,FS_EIO
@@ -888,6 +1015,7 @@ hda_dp_end:
 hda_dp_attach:
         app_enter
         call    hda_dp_begin
+        mov     byte [hda_dp_fault],DP_WHY_NO_CAD
         mov     byte [hda_dp_power],0
         mov     ebp,[hda_codec_mask]
         mov     ecx,[hda_dp_saved]
@@ -916,10 +1044,12 @@ hda_dp_attach:
         jz      .bad
         btr     ebp,eax
         mov     [hda_codec],eax
+        mov     byte [hda_dp_fault],DP_WHY_VERB
         xor     ecx,ecx
         mov     edx,HDA_GET_PARAMETER
         call    hda_verb
         jc      .scan
+        mov     byte [hda_dp_fault],DP_WHY_CODEC_ID
         cmp     eax,HDA_DP_CODEC
         jne     .scan
         mov     eax,[hda_codec]
@@ -929,6 +1059,7 @@ hda_dp_attach:
         ; and DP 1.2 before requesting AFG D0. Own the vendor snapshot
         ; even if the first power verb fails.
         mov     byte [hda_dp_owned],2
+        mov     byte [hda_dp_fault],DP_WHY_CODEC_POWER
         call    hda_dp_vendor
         jc      .bad
         mov     ecx,1
@@ -938,6 +1069,7 @@ hda_dp_attach:
         jc      .bad
         call    hda_dp_vendor_awake
         jc      .bad
+        mov     byte [hda_dp_fault],DP_WHY_ROUTE
         movzx   ebx,byte [hda_dp_port]
         add     ebx,4
         mov     [hda_dp_pin],ebx
