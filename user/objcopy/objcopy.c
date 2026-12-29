@@ -103,6 +103,7 @@ typedef struct {
     int action;
     char *name,*to;
     int flags;
+    U32 coff_flags;
     const byte *dump;
     unsigned size;
     byte matched,occupied,debuglink;
@@ -283,18 +284,32 @@ static int add_symbol(char *name) {
     return 1;
 }
 
-static int flag_list(char *s) {
-    int flags=0,write=0;
+// BFD coffcode.h maps the same option list differently for PE objects.
+// In particular, read-only initialized data still has CNT_INITIALIZED_DATA.
+enum { SCN_CODE=0x20, SCN_DATA=0x40, SCN_BSS=0x80, SCN_REMOVE=0x800,
+       SCN_DISCARD=0x02000000, SCN_SHARE=0x10000000, SCN_EXEC=0x20000000,
+       SCN_READ=0x40000000, SCN_WRITE=0x80000000u,
+       SCN_COFF_ONLY=SCN_REMOVE|SCN_DISCARD|SCN_SHARE };
+static int flag_list(Rule *r,char *s) {
+    int flags=0,load=0;
+    U32 coff=SCN_READ|SCN_WRITE;
     do {
         char *next=split(s,',');
         if(same(s,"alloc")) flags|=ALLOC;
-        else if(same(s,"code")) flags|=EXEC;
-        else if(same(s,"data")) write|=1;
-        else if(same(s,"readonly")) write|=2;
-        else if(!same(s,"contents") && !same(s,"load")) return -1;
+        else if(same(s,"load")) load=1;
+        else if(same(s,"code")) { flags|=EXEC; coff|=SCN_CODE|SCN_EXEC; }
+        else if(same(s,"data")) { flags|=WRITE; coff|=SCN_DATA; }
+        else if(same(s,"readonly")) coff&=~SCN_WRITE;
+        else if(same(s,"debug")) coff|=SCN_DATA|SCN_DISCARD;
+        else if(same(s,"share")) coff|=SCN_SHARE;
+        else if(same(s,"noload")) coff|=SCN_REMOVE;
+        else if(!same(s,"contents")) return 0;
         s=next;
     } while(s);
-    return flags|(write==1?WRITE:0);
+    if((flags&ALLOC) && !load) coff|=SCN_BSS;
+    r->coff_flags=coff;
+    r->flags=coff&SCN_WRITE?flags:flags&~WRITE;
+    return 1;
 }
 // Like redefine_list_append, check the entire set, including pairs loaded
 // from other files. Lookups use the original spelling exactly once.
@@ -352,7 +367,7 @@ static int rule(int action,char *s) {
         if(!*s || !v || !*v) return 0;
         r->to=v;
         char *bits=action==FLAGS?v:action==RENAME?split(v,','):0;
-        if(!*v || (bits && (r->flags=flag_list(bits))<0)) return 0;
+        if(!*v || (bits && !flag_list(r,bits))) return 0;
     }
     if(action==DUMP) dumps++;
     if(action==ADD || action==UPDATE) {
@@ -1780,6 +1795,11 @@ static int layout(void) {
         if(((out->flags&SHF_COMPRESSED) || starts(names[i],".zdebug")) &&
            (transform() || flags || (rename && rename->flags>=0))) return 0;
         if(rename || flags) {
+            const Rule *attr=flags?flags:rename;
+            if(attr->coff_flags&SCN_COFF_ONLY) {
+                transform_error="debug, share and noload flags require COFF output";
+                return 0;
+            }
             if(out->type!=PROGBITS && out->type!=NOBITS &&
                (out->type!=GROUP || flags || rename->flags>=0)) return 0;
             if(rename) {
@@ -2428,12 +2448,6 @@ static int emit_coff(void) {
     unsigned selected_count=0;
     for(unsigned i=1;i<original_count;i++) {
         if(!selected(names[i])) continue;
-        if(find_rule(FLAGS,names[i])) return 0;
-        const Rule *r=find_rule(RENAME,names[i]);
-        if(r) {
-            if(r->flags>=0) return 0;
-            names[i]=r->to;
-        }
         coff_index[i]=++selected_count;
     }
     if(!selected_count || reserve(coff_header+40*selected_count,1)<0) return 0;
@@ -2445,9 +2459,26 @@ static int emit_coff(void) {
         const byte *s=source_bytes+coff_header+40*(i-1);
         unsigned flags=u32(s+36),nr,rel;
         if(u16(s+34) || !relocation_table(source_bytes,input_size,s,head,&rel,&nr)) return 0;
+        const Rule *rename=find_rule(RENAME,names[i]);
+        const Rule *attr=find_rule(FLAGS,names[i]);
+        if(!attr && rename && rename->flags>=0) attr=rename;
+        if(rename) names[i]=rename->to;
         byte *out=coff_section(i);
         memcpy(out,s,40);
         memset(out+20,0,16);
+        if(attr) {
+            U32 bits=attr->coff_flags;
+            // Do not discard raw bytes or invent storage for a BSS symbol.
+            if(((bits&SCN_BSS) && (bits&(SCN_CODE|SCN_DATA))) ||
+               (sections[i].size && ((bits^flags)&SCN_BSS))) {
+                transform_error="incompatible COFF section storage flags";
+                return 0;
+            }
+            // Keep alignment, COMDAT membership and relocation overflow.
+            flags&=~(SCN_CODE|SCN_DATA|SCN_BSS|SCN_COFF_ONLY|SCN_EXEC|SCN_READ|SCN_WRITE);
+            flags|=bits;
+            put32(out+36,flags);
+        }
         if(extract_symbol) {
             // Physical size, raw size, relocation and line table fields.
             put32(out+8,0);

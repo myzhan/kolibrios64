@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check objcopy and strip format options and COFF section-name storage."""
+"""Check objcopy and strip format options, COFF names and section flags."""
 import argparse
 import os
 from pathlib import Path
@@ -18,11 +18,25 @@ EXTERNAL = b'an_external_symbol_with_a_long_name'
 
 def clang_object():
     return subprocess.check_output([os.environ.get('CLANG', 'clang'), '-target',
-        'x86_64-pc-windows-msvc', '-ffreestanding', '-fno-addrsig',
+        'x86_64-pc-windows-msvc', '-ffreestanding', '-fno-addrsig', '-fno-common',
         '-fno-asynchronous-unwind-tables', '-x', 'c', '-c', '-', '-o', '-'],
         input=b'__attribute__((section(".payload.one"))) int '+EXTERNAL+b'=40;\n'
               b'__attribute__((section(".payload.two"))) int other=2;\n'
-              b'int answer(void){return '+EXTERNAL+b'+other;}\n')
+              b'int reserve[8]; int answer(void){return '+EXTERNAL+b'+other;}\n')
+
+
+def headers(data):
+    _, n, _, pos, count, _, _ = coff['HEADER'].unpack_from(data)
+    strings = data[pos+18*count:]
+    result = {}
+    for i in range(n):
+        h = coff['SECTION'].unpack_from(data, 20+40*i)
+        name = h[0].rstrip(b'\0')
+        if name.startswith(b'/'):
+            start = int(name[1:])
+            name = strings[start:strings.index(0, start)]
+        result[name.decode()] = h
+    return result
 
 
 def verify_clang(data):
@@ -66,6 +80,9 @@ def check(work, kernel, tools):
         extra['/'+name].write_bytes(data)
     long_names = '--long-section-names'
     rename = f'-g --rename-section .data={LONG} '
+    flags = ['.text=alloc,load,code', '.bss=alloc,readonly',
+             '.payload.one=alloc,load,data,readonly', '.payload.two=readonly,debug,noload']
+    options = ['--set-section-flags='+f for f in flags]
     cases = [
         (COPY+'--info', 0), (STRIP+'--info', 0),
         (COPY+'-Fbinary /data /guard', 0),
@@ -83,6 +100,15 @@ def check(work, kernel, tools):
         (COPY+long_names+' disable --prefix-alloc-sections=.payloadprefix /normal.obj /prefix.obj', 0),
         (COPY+long_names+'=disable /clang.obj /inline.obj', 0),
         (COPY+long_names+'=disable '+rename+'/mix.a /new.a', 0),
+        (COPY+' '.join(options)+' /clang.obj /attr.obj', 0),
+        (COPY+'-g --rename-section .data=.rodata,alloc,load,readonly,data '
+         '--set-section-flags .m*=alloc,load,readonly,code /normal.obj /code.obj', 0),
+        (STRIP+'-g --set-section-flags .data=alloc,load,data,share -o /share.obj /big.obj', 0),
+        (COPY+'-g --set-section-flags .d*=alloc,load,data,readonly '
+         '--rename-section .data=.final,alloc,load,code /mix.a /attr.a', 0),
+        (COPY+'--set-section-flags .data=alloc /big.obj /guard', 1),
+        (COPY+'--rename-section .bss=.buf,alloc,load,data /clang.obj /guard', 1),
+        (COPY+'--set-section-flags .data=alloc,load,share,data /mix.a /guard', 1),
         (COPY+long_names+'=disable --rename-section .data=/123 /normal.obj /guard', 1),
         (COPY+long_names+' bad /normal.obj /guard', 1),
         (STRIP+long_names+'=disable -o /guard /normal.obj', 1),
@@ -118,16 +144,47 @@ def check(work, kernel, tools):
     assert [n for n, _ in entries] == ['big.obj', 'ref.o'] and ('answer', 'big.obj') in index
     coff['verify'](entries[0][1], 3, True, LONG[:8].encode())
     assert LONG in group['Object'](entries[1][1]).names
+    attrs = headers(read('/attr.obj'))
+    old = headers(clang)
+    for name, bits in (('.text', 0xe0000020), ('.bss', 0x40000080),
+                       ('.payload.one', 0x40000040), ('.payload.two', 0x42000840)):
+        assert attrs[name][-1] == bits | (old[name][-1] & 0xf00000)
+        assert attrs[name][3] == old[name][3]
+    assert attrs['.bss'][3:5] == (32, 0)
+    assert attrs['.text'][7] == 2
+    for name in ('.text', '.payload.one', '.payload.two'):
+        size, a = old[name][3:5]
+        b = attrs[name][4]
+        assert read('/attr.obj')[b:b+size] == clang[a:a+size]
+    code = read('/code.obj')
+    coff['verify'](code, 3, False, b'.rodata')
+    assert headers(code)['.rodata'][-1] == 0x40101040
+    assert headers(code)['.meta'][-1] == 0x60101020
+    shared = read('/share.obj')
+    coff['verify'](shared, 3, True, b'.data')
+    assert coff['SECTION'].unpack_from(shared, 56+80)[-1] == 0xd0101040
+    entries, index = ar['inspect'](read('/attr.a'))
+    assert ('answer', 'big.obj') in index
+    coff['verify'](entries[0][1], 3, True, b'.final')
+    assert coff['SECTION'].unpack_from(entries[0][1], 56+80)[-1] == 0x40101040
+    elf = group['Object'](entries[1][1])
+    assert elf.headers[elf.names.index('.final')][2] == 2
+    print('PASS COFF section permissions, BSS storage, COMDAT, relocation and ELF archive flags')
     print(f'PASS {len(cases)} target and alias commands, KTCC execution, invalid formats and output guards')
     print('PASS COFF and BigObj name modes, auxiliaries, duplicate names, relocations and mixed archive')
     if tools:
-        for name in ('inline.obj', 'short.obj', 'tiny.obj', 'kept.obj', 'new.a'):
+        for name in ('inline.obj', 'short.obj', 'tiny.obj', 'kept.obj', 'new.a',
+                     'attr.obj', 'share.obj', 'code.obj', 'attr.a'):
             (work/name).write_bytes(read('/'+name))
             result = subprocess.run([tools/'llvm-readobj', '--sections', '--symbols', '--relocations',
                                      work/name], check=True, capture_output=True)
             assert not result.stderr, result.stderr
         names = subprocess.check_output([tools/'llvm-nm', work/'inline.obj'])
         assert EXTERNAL in names
+        subprocess.run([tools/'llvm-objcopy', *options, work/'clang.obj', work/'ref.obj'], check=True)
+        reference = headers((work/'ref.obj').read_bytes())
+        assert {k: v[-1] for k, v in attrs.items()} == {k: v[-1] for k, v in reference.items()}
+        print('PASS LLVM objcopy COFF section flags')
         print('PASS LLVM readobj and nm')
 
 
@@ -137,9 +194,9 @@ if __name__ == '__main__':
     parser.add_argument('--require-llvm', action='store_true')
     args = parser.parse_args()
     tools = group['suite']['llvm_tools']()
-    if tools and not (tools/'llvm-readobj').is_file():
+    if tools and not all((tools/name).is_file() for name in ('llvm-readobj', 'llvm-objcopy')):
         tools = None
     if args.require_llvm and not tools:
-        parser.error('set LLVM_BIN to a directory containing llvm-readobj, llvm-nm and llvm-ar')
+        parser.error('set LLVM_BIN to a directory containing llvm-readobj, llvm-objcopy, llvm-nm and llvm-ar')
     with tempfile.TemporaryDirectory(prefix='k64-objcopy-target.', dir='/tmp') as tmp:
         check(Path(tmp), args.bin_dir.resolve(), tools)

@@ -301,6 +301,27 @@ explicitly renames their symbols. Use `--prefix-symbols` separately
 to change external names. Both section prefix options apply to
 archive members and are exclusive to objcopy.
 
+## AMD64 COFF section flags
+
+Use `--set-section-flags` on a COFF or BigObj object, or supply flags
+after the new name in `--rename-section`. Both forms match the input
+name. An explicit flag rule overrides a rename's flags.
+
+```text
+objcopy --rename-section .data=.rodata,alloc,load,data,readonly /data.obj /const.obj
+objcopy --set-section-flags .text*=alloc,load,code,readonly /app.obj /code.obj
+strip -g --set-section-flags .bss=alloc,readonly -o /lean.obj /app.obj
+```
+
+Use `alloc,load` for initialized sections and `alloc` alone for
+uninitialized storage. The tools reject changes that would discard
+bytes or require inventing contents for a nonempty BSS section. Edited
+sections are readable and writable unless `readonly` removes write
+access. `code` enables execution and `data` marks initialized data.
+The COFF options `debug`, `share` and `noload` mark discardable
+initialized data, shared memory and linker removal respectively.
+Alignment, COMDAT ownership and retained relocations survive the edit.
+
 ## Adding ELF64 symbols
 
 `--add-symbol name=[section:]value[,flags]` defines a zero-size symbol in
@@ -608,10 +629,10 @@ archive is written only after every member has been processed.
 | `--strip-dwo` | Remove split DWARF with objcopy or strip. |
 | `--only-keep-debug` | Save a separate ELF64 debug object with objcopy or strip. |
 | `--add-gnu-debuglink file` | Attach the separate file's basename and checksum using objcopy. |
-| `--rename-section old=new` | Rename a section. ELF also accepts a comma-separated flag list. |
+| `--rename-section old=new` | Rename a section. ELF and COFF accept a trailing comma-separated flag list. |
 | `--prefix-sections prefix` | Prefix input section names after renaming. |
 | `--prefix-alloc-sections prefix` | Override the general prefix for allocated input sections. |
-| `--set-section-flags name=flags` | Set ELF allocation, write and execute bits using alloc, data, readonly and code. The contents and load markers are accepted. |
+| `--set-section-flags name=flags` | Set ELF or COFF section attributes using alloc, data, readonly and code. The contents and load markers are accepted. |
 | `--redefine-sym old=new` | Rename a symbol. The relocation targets follow the rebuilt symbol table. |
 | `--add-symbol name=[section:]value[,flags]` | Add an absolute or section-relative ELF64 definition. |
 | `--redefine-syms file` | Read pairs of old and new names from a file. |
