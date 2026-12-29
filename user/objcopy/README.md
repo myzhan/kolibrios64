@@ -388,21 +388,30 @@ an existing symbol index. The extracted archive has no index.
 
 ## Clang and separate debug information
 
-To expand zlib-compressed DWARF from a relocatable ELF64 object or
-static library, use either spelling of the GNU decompression option.
+Compress DWARF in a relocatable ELF64 object or static library, convert
+between GNU and gABI headers, or expand it again.
 
 ```text
+objcopy --compress-debug-sections /plain.o /compressed.o
+objcopy --compress-debug-sections=zlib-gnu /compressed.o /legacy.o
+objcopy --compress-debug-sections=zlib-gabi /plain.a /compressed.a
 objcopy --decompress-debug-sections /compressed.o /plain.o
 objcopy --compress-debug-sections=none /compressed.a /plain.a
 ```
 
-The reader recognizes ELF64 `SHF_COMPRESSED` sections and GNU
-`.zdebug_*` sections. It restores gABI alignment, converts GNU section
+The default, `zlib` and `zlib-gabi` use ELF64 `SHF_COMPRESSED`.
+`zlib-gnu` uses the older `.zdebug_*` names. The C encoder uses a 32 KiB
+LZ77 window and fixed Huffman codes. It leaves a plain section unchanged
+when the new bytes including the header would not save space. Converting
+headers reuses the validated zlib data whenever it still fits.
+
+The reader restores gABI alignment, converts GNU section
 and relocation names and checks each zlib stream against its declared
 length and Adler-32 checksum. Expanded bytes and converted names share
 a 64 MiB workspace per object, reused between archive members.
+The encoder uses another demand-paged buffer of the same size.
 Use a separate pass for section updates or byte transformations.
-Compression and Zstandard decoding are unsupported. Stripping debug
+Do not prefix compressed section names. Zstandard is unsupported. Stripping debug
 sections directly does not require a decompression pass.
 
 For a freestanding, position-independent x86-64 ELF object, save its

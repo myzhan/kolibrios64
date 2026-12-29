@@ -18,6 +18,7 @@ ar = bsd['suite']
 ROOT, member, inspect = (ar[k] for k in ('ROOT', 'member', 'inspect'))
 COPY = '!/programs/objcopy.bin '
 UNPACK = COPY+'--decompress-debug-sections '
+PACK = COPY+'--compress-debug-sections'
 STRIP = '!/programs/strip.bin '
 
 
@@ -56,6 +57,36 @@ def damaged(unit, offset, fmt, value):
     return bytes(data)
 
 
+def verify_packed(unit, obj, gnu):
+    """Independently decode guest streams and check alignment and RELA targets."""
+    headers = sections(obj)
+    info = '.zdebug_info' if gnu else '.debug_info'
+    assert info in headers and len(content(obj, info)) < len(content(unit, '.debug_info'))
+    for name, (_, h) in sections(unit).items():
+        if not name.startswith('.debug_'):
+            continue
+        original = content(unit, name)
+        key = '.z'+name[1:] if gnu and '.z'+name[1:] in headers else name
+        output = headers[key][1]
+        data = content(obj, key)
+        assert output[2] & ~0x800 == h[2]
+        if key.startswith('.zdebug_'):
+            assert gnu and not output[2]&0x800 and output[8] == h[8]
+            assert data[:12] == b'ZLIB'+len(original).to_bytes(8, 'big')
+            stream = data[12:]
+        elif output[2]&0x800:
+            assert not gnu and output[8] == 8
+            assert data[:24] == struct.pack('<IIQQ', 1, 0, len(original), h[8])
+            stream = data[24:]
+        else:
+            assert data == original and output[8] == h[8]
+            continue
+        decoder = zlib.decompressobj()
+        assert decoder.decompress(stream) == original and decoder.eof and not decoder.unused_data
+        assert len(data) <= len(original)
+    assert relocations(obj,'.rela'+info)
+
+
 def check(work, kernel, private, llvm):
     files = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
     extra = {p: private/Path(p).name.lower() if private else files[p]
@@ -83,17 +114,36 @@ def check(work, kernel, private, llvm):
     library = ar['MAGIC']+member('/',bytes(4))+member('one.o/',gnu)+member('two.o/',gabi)
     inputs = {'unit.o':unit, 'gabi.o':gabi, 'gnu.o':gnu, 'units.a':library, 'note':b'safe',
               'bad.a':library+member('late.o/',corrupt),
+              'fill':bytes(range(256))*256 + b'a'*65536,
+              'noise':bytes(range(256)),
               'main.c':b'int answer(void); int main(void){return answer();}'}
     cases = [
         (COPY+'-I binary -O binary /note /guard',0),
         (UNPACK+'/gabi.o /plain.o',0),
         (UNPACK+'--dump-section .debug_info=/info /gnu.o /legacy.o',0),
         (COPY+'--compress-debug-sections=none /gabi.o /alias.o',0),
+        (PACK+' /unit.o /pack.o',0),
+        (PACK+'=zlib-gnu /unit.o /old.o',0),
+        (PACK+'=ZLib-GaBi /gnu.o /togabi.o',0),
+        (PACK+'=zlib-gnu /gabi.o /tognu.o',0),
+        (UNPACK+'--compress-debug-sections=zlib --only-keep-debug /unit.o /only.o',0),
+        (PACK+'=zlib --decompress-debug-sections /old.o /new.o',0),
+        (UNPACK+'/pack.o /rt.o',0),
+        (UNPACK+'/units.a /out.a',0),
+        (PACK+'=zlib-gnu /out.a /packed.a',0),
+        (UNPACK+'/packed.a /rt.a',0),
+        (COPY+'--add-section .debug_fill=/fill --add-section .debug_noise=/noise '
+              '--add-section .debug_tiny=/note /unit.o /extra.o',0),
+        (PACK+' /extra.o /bulk.o',0),
+        (UNPACK+'/bulk.o /large.o',0),
+        (PACK+'=zstd /unit.o /guard',1),
+        (PACK+' --prefix-sections t /unit.o /guard',1),
+        (PACK+'=zlib-gnu /bad.a /guard',1),
+        (STRIP+'--compress-debug-sections -o /guard /unit.o',1),
         (UNPACK+'/unit.o /already.o',0),
         (COPY+'/gnu.o /copy.o',0),
-        (STRIP+'-S -o /lean.o /gabi.o',0),
+        (STRIP+'-S -o /lean.o /pack.o',0),
         ('/main.c /lean.o -o /main.bin',0), ('!/main.bin',42),
-        (UNPACK+'/units.a /out.a',0),
         (UNPACK+'--only-keep-debug /gabi.o /split.o',0),
         (UNPACK+'/bad.a /guard',1),
         (UNPACK+'--update-section .debug_info=/note /gabi.o /guard',1),
@@ -121,8 +171,23 @@ def check(work, kernel, private, llvm):
     assert '.debug_info' not in sections(read('/lean.o'))
     objects, index = inspect(read('/out.a'))
     assert [(key, obj) for key, obj in index if key=='answer']==[('answer','one.o'),('answer','two.o')]
-    names = ['plain','legacy','alias','already','split']+(['foreign'] if llvm else [])
-    for obj in [read('/'+name+'.o') for name in names]+[raw for _,raw in objects]:
+    packed, packed_index = inspect(read('/packed.a'))
+    restored, restored_index = inspect(read('/rt.a'))
+    assert packed_index == restored_index == index
+    for _, raw in packed:
+        verify_packed(unit, raw, True)
+    for name in ['pack','old','togabi','tognu','only']:
+        verify_packed(unit, read('/'+name+'.o'), name in ('old','tognu'))
+    assert content(read('/togabi.o'),'.debug_info')[24:] == content(gnu,'.zdebug_info')[12:]
+    assert content(read('/tognu.o'),'.zdebug_info')[12:] == content(gabi,'.debug_info')[24:]
+    bulk = read('/bulk.o')
+    verify_packed(read('/extra.o'), bulk, False)
+    assert len(content(bulk,'.debug_fill')) < len(inputs['fill'])//8
+    assert content(read('/large.o'),'.debug_fill') == inputs['fill']
+    assert content(bulk,'.debug_noise') == inputs['noise']
+    assert content(bulk,'.debug_tiny') == inputs['note']
+    names = ['plain','legacy','alias','already','split','rt','new']+(['foreign'] if llvm else [])
+    for obj in [read('/'+name+'.o') for name in names]+[raw for _,raw in objects+restored]:
         headers = sections(obj)
         assert not any('.zdebug' in name for name in headers)
         for name, (_, h) in sections(unit).items():
@@ -131,16 +196,22 @@ def check(work, kernel, private, llvm):
                 assert content(obj,name)==content(unit,name),name
             if name.startswith('.rela.debug_'):
                 assert relocations(obj,name)==relocations(unit,name),name
-    print(f'PASS {len(cases)} guest runs, gABI/GNU zlib DWARF, relocations, strip, KTCC, archives and guards')
+    print(f'PASS {len(cases)} guest runs, gABI/GNU zlib round trips, relocations, strip, KTCC, archives and guards')
     if llvm:
-        for name in ('plain','legacy','foreign'):
+        for name in ('plain','legacy','foreign','pack','rt','new'):
             path = work/(name+'.o')
             path.write_bytes(read('/'+name+'.o'))
             subprocess.run([llvm/'llvm-dwarfdump','--verify',path],check=True,stdout=subprocess.PIPE)
         subprocess.run([llvm/'llvm-objcopy','--decompress-debug-sections',
                         work/'gabi.o',work/'oracle.o'],check=True)
         assert content((work/'oracle.o').read_bytes(),'.debug_info')==read('/info')
-        print('PASS LLVM zlib input, decompression comparison and DWARF verification')
+        subprocess.run([llvm/'llvm-objcopy','--decompress-debug-sections',
+                        work/'pack.o',work/'decoded.o'],check=True)
+        decoded = (work/'decoded.o').read_bytes()
+        for name in sections(unit):
+            if name.startswith('.debug_'):
+                assert content(decoded,name) == content(unit,name)
+        print('PASS LLVM zlib cross-decoding and DWARF verification')
 
 
 if __name__ == '__main__':

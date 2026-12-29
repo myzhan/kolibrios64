@@ -112,7 +112,8 @@ static int rule_count,input_format,output_format,only,all,debug,unused,locals,te
 static char *files[2048],*output_path;
 enum { NORMAL_DWARF, STRIP_DWO, EXTRACT_DWO };
 static int file_count,editing,dumps,deterministic,debug_only,dwo;
-static int preserve_dates,decompress;
+enum { KEEP_DEBUG, DEBUG_UNPACK, DEBUG_GABI, DEBUG_GNU };
+static int preserve_dates,debug_mode;
 static int elf_rules,keep_global,weaken_all,localize_hidden,keep_files,wildcard;
 static char map_text[MAP_BYTES+MAXOPT],*map_files[MAXOPT];
 static unsigned map_count,map_size,prefix_len;
@@ -519,8 +520,17 @@ static int options(int count,int strip) {
         if(same(p,"--wildcard")) { wildcard=1; continue; }
         if(same(p,"--verbose")) { verbose=1; continue; }
         if(same(p,"--preserve-dates")) { preserve_dates=1; continue; }
-        if(!strip && (same(p,"--decompress-debug-sections") ||
-                      same(p,"--compress-debug-sections=none"))) { decompress=1; continue; }
+        if(!strip && same(p,"--decompress-debug-sections")) { debug_mode=DEBUG_UNPACK; continue; }
+        if(!strip && starts(p,"--compress-debug-sections")) {
+            char *type=split(p,'=');
+            if(!same(p,"--compress-debug-sections")) return 0;
+            if(type) for(char *q=type;*q;q++) if(*q>='A' && *q<='Z') *q+='a'-'A';
+            if(!type || same(type,"zlib") || same(type,"zlib-gabi")) debug_mode=DEBUG_GABI;
+            else if(same(type,"zlib-gnu")) debug_mode=DEBUG_GNU;
+            else if(same(type,"none")) debug_mode=DEBUG_UNPACK;
+            else return 0;
+            continue;
+        }
         if(!strip && same(p,"--srec-forceS3")) { srec_force=1; continue; }
         if(!strip && (same(p,"--change-warnings") || same(p,"--adjust-warnings"))) {
             quiet_address=0; continue;
@@ -735,9 +745,13 @@ static int options(int count,int strip) {
     }
     if(hex_output) output_format=RAW;
     if(hex_input) input_format=RAW;
-    if(decompress && (input_format==RAW || output_format==RAW || output_format==COFF ||
+    if(debug_mode>=DEBUG_GABI && section_prefix && *section_prefix) {
+        option_error="compress debug sections before adding a section prefix";
+        return 0;
+    }
+    if(debug_mode && (input_format==RAW || output_format==RAW || output_format==COFF ||
                       transform() || editing)) {
-        option_error="debug decompression requires ELF64 objects without byte or section file edits";
+        option_error="debug compression options require ELF64 objects without byte or section file edits";
         return 0;
     }
     for(int j=0;j<address_count;j++) {
@@ -833,7 +847,7 @@ static int section_tables(void) {
 static int dump_only(void) {
     return dumps && dumps==rule_count && !elf_rules && !symbol_prefix && !section_prefix && !alloc_prefix &&
            !all && !debug && !unused && !locals &&
-           !temporary && !dwo && !debug_only && !decompress && !transform() && !padding && !section_edits() && !entry_edits() &&
+           !temporary && !dwo && !debug_only && !debug_mode && !transform() && !padding && !section_edits() && !entry_edits() &&
            output_format!=RAW && output_format!=COFF;
 }
 
@@ -931,13 +945,13 @@ static int debug_contents(unsigned i) {
     } else {
         // Little-endian Elf64_Chdr, ELFCOMPRESS_ZLIB. A strip operation
         // can discard an unsupported compressor without decoding it.
-        if(u32(p+4) || (decompress && u32(p)!=1)) return 0;
+        if(u32(p+4) || (debug_mode && u32(p)!=1)) return 0;
         n=u32(p+8)|((U64)u32(p+12)<<32);
         alignment=u32(p+16)|((U64)u32(p+20)<<32);
         if(alignment && !power2(alignment)) return 0;
     }
     prior_size[i]=n;
-    if(!decompress) return 1;
+    if(!debug_mode) return 1;
     if(!debug_space) debug_space=workspace(LIMIT);
     if(!debug_space || n>LIMIT-debug_used) return 0;
     byte *out=debug_space+debug_used;
@@ -1921,9 +1935,155 @@ static int assign_symbols(unsigned *count) {
     return 1;
 }
 
+// RFC 1950/1951. One fixed-Huffman block with a bounded 32 KiB LZ77
+// window. Stop as soon as the encoded bytes would cease saving space.
+typedef struct { byte *pos,*end; unsigned bits,count; } BitWriter;
+
+static int send_bits(BitWriter *w,unsigned bits,unsigned n) {
+    w->bits|=bits<<w->count;
+    w->count+=n;
+    while(w->count>=8) {
+        if(w->pos==w->end) return 0;
+        *w->pos++=w->bits;
+        w->bits>>=8;
+        w->count-=8;
+    }
+    return 1;
+}
+
+// Only Huffman codes travel most-significant bit first.
+static int send_code(BitWriter *w,unsigned bits,unsigned n) {
+    unsigned reverse=0;
+    for(unsigned i=0;i<n;i++,bits>>=1) reverse=reverse*2+(bits&1);
+    return send_bits(w,reverse,n);
+}
+
+static int send_literal(BitWriter *w,unsigned c) {
+    if(c<144) return send_code(w,48+c,8);
+    if(c<256) return send_code(w,400+c-144,9);
+    if(c<280) return send_code(w,c-256,7);
+    return send_code(w,192+c-280,8);
+}
+
+static int send_match(BitWriter *w,unsigned length,unsigned distance) {
+    static const U16 lengths[]={3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,
+        31,35,43,51,59,67,83,99,115,131,163,195,227,258};
+    static const U16 distances[]={1,2,3,4,5,7,9,13,17,25,33,49,65,97,
+        129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,
+        12289,16385,24577};
+    unsigned l=0,d=0;
+    while(l<28 && lengths[l+1]<=length) l++;
+    while(d<29 && distances[d+1]<=distance) d++;
+    return send_literal(w,257+l) &&
+           send_bits(w,length-lengths[l],l<8 || l==28?0:l/4-1) &&
+           send_code(w,d,5) && send_bits(w,distance-distances[d],d<4?0:d/2-1);
+}
+
+static unsigned encode_zlib(byte *out,unsigned capacity,const byte *in,unsigned n) {
+    static unsigned latest[16384];
+    if(capacity<8) return 0;
+    unsigned slots=256;
+    while(slots<16384 && slots<n) slots*=2;
+    memset(latest,0,slots*sizeof(unsigned));
+    out[0]=0x78;
+    out[1]=1;
+    BitWriter w={out+2,out+capacity-4,0,0};
+    if(!send_bits(&w,3,3)) return 0;
+    for(unsigned i=0;i<n;) {
+        unsigned match=0,distance=0;
+        if(n-i>=3) {
+            unsigned key=in[i] | in[i+1]<<8 | in[i+2]<<16;
+            unsigned hash=((key*0x9e3779b1u)>>8)&(slots-1);
+            unsigned prev=latest[hash];
+            latest[hash]=i+1;
+            if(prev && i+1-prev<=32768) {
+                distance=i+1-prev;
+                while(match<258 && match<n-i && in[i+match]==in[i-distance+match]) match++;
+            }
+        }
+        if(match>=3) {
+            if(!send_match(&w,match,distance)) return 0;
+            i+=match;
+        } else if(!send_literal(&w,in[i++])) return 0;
+    }
+    if(!send_literal(&w,256) || !send_bits(&w,0,(-w.count)&7)) return 0;
+    unsigned a=1,b=0;
+    for(unsigned i=0;i<n;i++) {
+        a+=in[i];
+        if(a>=65521) a-=65521;
+        b+=a;
+        if(b>=65521) b-=65521;
+    }
+    *w.pos++=b>>8;
+    *w.pos++=b;
+    *w.pos++=a>>8;
+    *w.pos++=a;
+    return w.pos-out;
+}
+
+static int pack_debug_sections(void) {
+    static byte *packed;
+    int gnu=debug_mode==DEBUG_GNU;
+    unsigned header=gnu?12:24,pos=0;
+    for(unsigned i=1;i<original_count;i++) {
+        if(!new_index[i]) continue;
+        Section *s=new_sections+new_index[i];
+        if(s->type!=PROGBITS || (s->flags&ALLOC) || !starts(names[i],".debug") ||
+           s->size<=header+8) continue;
+        if(!packed) packed=workspace(LIMIT);
+        if(!packed || LIMIT-pos<header+8) return 0;
+        byte *p=packed+pos;
+        unsigned n=s->size,z;
+        Section orig;
+        memcpy(&orig,source_bytes+hdr.sections+64*i,64);
+        // debug_contents already validated this stream. BFD reuses it
+        // across header conversions unless the new framing would grow it
+        // beyond the logical section size.
+        const char *name=(const char *)payload[shstrings]+orig.name;
+        if((orig.flags&SHF_COMPRESSED) || starts(name,".zdebug")) {
+            unsigned old=(orig.flags&SHF_COMPRESSED)?24:12;
+            if(orig.size<old || payload[i]==source_bytes+orig.offset) return 0;
+            z=orig.size-old;
+            if(header+z>n) continue;
+            if(z>LIMIT-pos-header) return 0;
+            memcpy(p+header,source_bytes+orig.offset+old,z);
+        } else {
+            unsigned cap=n-1<LIMIT-pos?n-1:LIMIT-pos;
+            z=encode_zlib(p+header,cap-header,payload[i],n);
+            if(!z) continue;
+        }
+        s->size=header+z;
+        payload[i]=p;
+        pos+=header+z;
+        if(gnu) {
+            memcpy(p,"ZLIB",4);
+            for(unsigned j=0;j<8;j++) p[11-j]=(U64)n>>(8*j);
+            unsigned size=length(names[i])+2;
+            if(size>LIMIT-pos) return 0;
+            char *tag=(char *)packed+pos;
+            tag[0]='.';
+            tag[1]='z';
+            memcpy(tag+2,names[i]+1,size-2);
+            names[i]=tag;
+            pos+=size;
+        } else {
+            put32(p,1);
+            put32(p+4,0);
+            put32(p+8,n);
+            put32(p+12,0);
+            put32(p+16,s->alignment);
+            put32(p+20,s->alignment>>32);
+            s->flags|=SHF_COMPRESSED;
+            s->alignment=8;
+        }
+    }
+    return 1;
+}
+
 static int emit_elf(void) {
     unsigned n=layout();
     if(!n || reserve(64,1)<0 || !assign_symbols(&n)) return 0;
+    if(debug_mode>=DEBUG_GABI && !pack_debug_sections()) return 0;
     // Interleaving changes offsets, unlike a fixed-size byte reversal.
     // Only binary input has a known start/end/size symbol convention.
     if(stride && input_format!=RAW && new_index[symtab] && new_sections[new_index[symtab]].size>24) {
@@ -1946,7 +2106,8 @@ static int emit_elf(void) {
         const char *prefix=prefix_for(target);
         int p;
         if(target!=i && ((prefix && *prefix) ||
-           (decompress && starts((const char *)payload[shstrings]+sections[target].name,".zdebug")) ||
+           (debug_mode && (starts(names[target],".zdebug") ||
+                           starts((const char *)payload[shstrings]+sections[target].name,".zdebug"))) ||
            find_rule(RENAME,(const char *)payload[shstrings]+sections[target].name))) {
             p=reserve(5,1);
             if(p<0) return 0;
@@ -2596,7 +2757,7 @@ static const char *rewrite_object(const char *src) {
         return "split DWARF requires ELF64 input and output";
     if(debug_only && (coff || output_format==RAW || output_format==COFF))
         return "separate debug information requires ELF64 output";
-    if(decompress && coff) return "debug decompression requires ELF64 input";
+    if(debug_mode && coff) return "debug compression options require ELF64 input";
     if(!coff) original_count=sec_count;
     if(only) {
         for(unsigned i=1;i<original_count;i++)
@@ -2947,7 +3108,7 @@ static const char *ar_import(Archive *a,ArMember *m) {
     if(off!=end) return "unexpected short import data";
     if(section_edits() || entry_edits()) return "cannot change addresses in a COFF import";
     if(transform()) return "cannot transform bytes in a COFF import";
-    if(input_format==ELF || output_format==ELF || elf_rules || debug_only || dwo || editing || decompress)
+    if(input_format==ELF || output_format==ELF || elf_rules || debug_only || dwo || editing || debug_mode)
         return "ELF operation on a COFF import";
     // Neither the public thunk nor its IAT slot can be independently
     // removed or renamed without changing the meaning of the record.
@@ -3247,6 +3408,7 @@ int object_main(const char *args,int strip) {
               "  --localize-symbols|--globalize-symbols|--keep-global-symbols|--weaken-symbols file\r\n"
               "  --add-section name=file   --update-section name=file\r\n"
               "  --extract-dwo  (retain split DWARF sections only)\r\n"
+              "  --compress-debug-sections[=zlib|zlib-gabi|zlib-gnu|none]\r\n"
               "  --decompress-debug-sections  (ELF64 zlib DWARF)\r\n"
               "  --add-gnu-debuglink file\r\n"
               "  --dump-section name=file   --set-section-flags name=flags\r\n");
