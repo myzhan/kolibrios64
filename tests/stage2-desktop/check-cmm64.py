@@ -870,16 +870,20 @@ void main() {
         assert 'short.bin' not in {e.name.lower() for e in v.root()}
         assert [r[1] for r in server.requests]==['/named','/short.bin','/speed']
         ui.key('esc')
+        ui.wait('destination manager closed',lambda f:not download_manager(f))
         server.requests.clear()
         server.fixtures['/fromweb']=(b'fromweb.zip',archive.getvalue())
         launch('webview '+origin+'/fromweb')
         dx,dy=ui.wait('WebView hands its connection to DLCMM',download_manager)
         ui.wait('DLCMM shows the original URL',text(127+dx,146+dy,origin+'/fromweb','000000','ffffff'))
-        ui.wait('DLCMM receives the attachment',text(125+dx,198+dy,'Download completed successfully.',bg='ddd7cf'))
-        ui.click(624+dx,112+dy)
-        # Escape can leave the browser over the desktop tile probe.
         caption=HW['runtime']['caption_at']
-        ui.wait('attachment manager closed',lambda f:caption(f,'WebView',140,60))
+        complete=text(125+dx,198+dy,'Download completed successfully.',bg='ddd7cf')
+        ui.wait('DLCMM receives the attachment',lambda f:complete(f) and
+                caption(f,'Download Manager',118+dx,104+dy))
+        ui.key('esc')
+        ui.wait('attachment manager closed',lambda f:caption(f,'WebView',140,60) and
+                not any(caption(f,'Download Manager',118+dx,104+dy,a) for a in (True,False)))
+        # Escape in WebView can leave the browser over the desktop tile probe.
         ui.click(868,66)
         ui.wait('browser closed',lambda f:not any(
             caption(f,'WebView',140,60,active) for active in (True,False)))
