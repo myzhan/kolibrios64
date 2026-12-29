@@ -33,6 +33,14 @@ KTCC_MBEDTLS = (
     ('term --exec /tls.bin', 'Hello from server'))
 
 
+# Check both installed entry points using the same release-image console
+# session as KTCC. Object reports are compared in check-epep.py.
+EPEP_HELP = 'Inspect i386 and AMD64 COFF, BigObj, PE32 and PE32+.'
+EPEP_COMMANDS = (
+    ('epep --help', EPEP_HELP),
+    ('term --exec /sys/develop/epep --help', EPEP_HELP),
+)
+
 KTCC_MODULE = (
     ('tcc -shared -o /counter.k64 /kolibrios/develop/tcc/module/counter.c -lunicode',
      'TCC: /counter.k64'),
@@ -62,7 +70,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--keypanel', action='store_true', help='mix screen keyboard and USB input over an editor')
     mode.add_argument('--resize', action='store_true', help='exercise live VirtIO display resizing over RFB')
-    mode.add_argument('--ktcc-module', action='store_true', help='build and run the packaged C module sample')
+    mode.add_argument('--ktcc-module', action='store_true', help='launch EPEP and build and run the packaged C module sample')
     mode.add_argument('--ktcc-mbedtls', action='store_true', help='rebuild and run the packaged TLS demo')
     mode.add_argument('--pascal', action='store_true', help='compile and run the installed XD Pascal examples')
     args = parser.parse_args()
@@ -90,7 +98,7 @@ def main():
         machine = subprocess.Popen(command, cwd=art, stdout=log, stderr=subprocess.STDOUT)
         try:
             if args.ktcc_module:
-                check_compiler(art, KTCC_MODULE)
+                check_compiler(art, EPEP_COMMANDS + KTCC_MODULE)
             elif args.ktcc_mbedtls:
                 check_compiler(art, KTCC_MBEDTLS)
             elif args.pascal:
