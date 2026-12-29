@@ -1284,6 +1284,8 @@
     "/SYS/DEVELOP/CLINK": "build/user-clink/clink.bin",
     "/PROGRAMS/EPEP.BIN": "build/user-epep/epep.bin",
     "/SYS/DEVELOP/EPEP": "build/user-epep/epep.bin",
+    "/PROGRAMS/AVRA.BIN": "build/user-avra/avra.bin",
+    "/SYS/DEVELOP/AVRA": "build/user-avra/avra.bin",
     "/PROGRAMS/OBJ2DEF.BIN": "build/user-obj2def/obj2def.bin",
     "/SYS/DEVELOP/OBJ2DEF": "build/user-obj2def/obj2def.bin",
     "/PROGRAMS/SERVICES.BIN": "build/user-services/services.bin",
