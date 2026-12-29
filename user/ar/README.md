@@ -73,12 +73,13 @@ while setting a date leaves the newly extracted contents in place.
 
 ```text
 ar --target=pe-x86-64 rcs /demo.lib /main.obj /implementation.obj
+ar --target=pe-i386 rcs /legacy.lib /a.obj /b.obj
 ar r /demo.lib /main.obj
 ar s --target pe-x86-64 /existing.a
 ranlib -tU /demo.lib
 ```
 
-Use `--target=pe-x86-64` with `r`, `q` or `s` to create a Windows
+Use `--target=pe-i386` or `--target=pe-x86-64` with `r`, `q` or `s` to create a Windows
 library or convert an ordinary 32-bit System V archive directory to the
 two COFF linker members. The option changes the archive container and
 leaves the format of the input objects intact. It requires an index and
@@ -315,8 +316,8 @@ END
   An empty unindexed archive has no format marker beyond the signature
   and defaults to System V.
 - Indexing accepts little-endian i386 ELF32 and x86-64 ELF64
-  relocatable objects with ordinary or
-  extended section numbers, AMD64 COFF, BigObj and AMD64 short import
+  relocatable objects with ordinary or extended section numbers.
+  Both architectures also support COFF, BigObj and short import
   objects. They can share an archive. The map contains defined external,
   weak, absolute and COMMON
   symbols. Local names, undefined references, unresolved weak aliases and
@@ -334,6 +335,10 @@ END
   uses a 56-byte header, 20-byte records and 32-bit section numbers.
   The reader validates the BigObj class ID, section ranges, long names,
   relocation targets, overflow counts and weak fallback chains.
+  The relocation widths follow each member's machine type. For example,
+  the original i386 Clink fixtures use four-byte DIR32 and REL32 fields.
+  GNU i386 byte and word relocations are accepted. A decorated i386
+  function such as `_copy@8` keeps that spelling in both linker members.
 - Short imports contribute `__imp_name` to the archive map. Code
   and constant imports also contribute `name`. The public spelling is
   preserved for ordinal, name, no-prefix, undecorate and EXPORTAS
@@ -381,6 +386,7 @@ python3.12 -Bu tests/stage2-desktop/check-ar-large.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-xindex.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-mri.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-coff.py --bin-dir build/fasm2
+python3.12 -Bu tests/stage2-desktop/check-ar-i386.py --bin-dir build/fasm2 --require-upstream --require-llvm
 python3.12 -Bu tests/stage2-desktop/check-ar-windows.py --bin-dir build/fasm2 --require-llvm
 python3.12 -Bu tests/stage2-desktop/check-ar-bsd.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-thin.py --bin-dir build/fasm2
@@ -404,6 +410,12 @@ The extended-index regression archives a Clang object with more than
 and checks that malformed updates leave the old library intact. Use
 `CLANG` to choose the host compiler and `--require-llvm` to require
 independent `llvm-ar` and `llvm-nm` comparisons.
+The i386 regression can read the three original objects under
+`../kolibrios/programs/develop/clink/test/`. It verifies their bytes and
+public definitions, both Windows maps, BigObj sections, GNU relocation
+widths and import libraries. With LLVM installed, lld-link resolves a
+32-bit caller using the guest-reindexed library.
+
 The COFF regression also builds fasm2 objects and runs Clink and KTCC
 in the guest. It covers 65,536 BigObj sections and all five short import
 name modes. Set `K64_COFF_CLANG`, `K64_COFF_DLLTOOL`, `K64_COFF_AR`

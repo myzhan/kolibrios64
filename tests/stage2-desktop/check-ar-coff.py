@@ -107,7 +107,7 @@ def invalid_imports():
     yield obj[:8]
     yield obj[:55]
     yield change(obj, 4, 'H', 1)                     # unsupported anonymous object
-    yield change(obj, 6, 'H', 0x14c)                 # unsupported machine
+    yield change(obj, 6, 'H', 0x1c4)                 # unsupported ARMNT machine
     yield change(obj, 12, 'B', 0)                    # wrong UUID
     yield change(obj, 36, 'I', 7)                    # unsupported metadata
     yield change(obj, 44, 'I', 0x40000003)           # would wrap section span
@@ -119,7 +119,7 @@ def invalid_imports():
     yield change(obj, sym+9*20+19, 'B', 1)           # truncated BigObj auxiliary
     imp = short(b'api_code')
     yield imp[:19]
-    yield change(imp, 6, 'H', 0x14c)
+    yield change(imp, 6, 'H', 0x1c4)
     yield change(imp, 12, 'I', 0xffffffff)
     yield change(imp, 18, 'H', 7)                    # invalid import type
     yield change(imp, 18, 'H', 20)                   # unknown name transformation

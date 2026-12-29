@@ -781,7 +781,27 @@ static int import_exports(const Member *m,Index *idx) {
 /* Index the same external definitions as BFD's coff_classify_symbol
    and archive.c. The System V map still points to member headers. */
 enum { COFF_AUX=0, COFF_MAIN, COFF_WEAK, COFF_VISITING };
+enum { COFF_I386=0x14c, COFF_AMD64=0x8664 };
 static byte *coff_marks;
+
+/* The first word identifies ordinary COFF. Anonymous BigObj and short
+   import records put Machine after the two signature words and version. */
+static unsigned coff_machine(const Member *m) {
+    if(m->size<2) return 0;
+    if(m->size>=8 && u32(m->data)==0xffff0000u) return u16(m->data+6);
+    return u16(m->data);
+}
+
+/* binutils/bfd/coff-i386.c includes both PE and GNU byte/word fixups.
+   In particular, 15 is a one-byte R_RELBYTE here, not an AMD64 PAIR. */
+static unsigned i386_width(unsigned type) {
+    switch(type) {
+    case 13: case 15: case 18: return 1;  /* SECREL7, RELBYTE, PCRBYTE */
+    case 1: case 2: case 9: case 10: case 16: case 19: return 2;
+    case 6: case 7: case 11: case 12: case 17: case 20: return 4;
+    default: return 0;
+    }
+}
 
 /* Each nonempty file region must fit and be disjoint from the others.
    A bit per byte bounds the work even for adversarial section order. */
@@ -801,7 +821,7 @@ static int claim(unsigned size,unsigned pos,unsigned n) {
 }
 
 static int coff_sections(const byte *p,unsigned size,unsigned header,unsigned sections,const byte *str,
-                         unsigned len,const byte *kind,unsigned symbols) {
+                         unsigned len,const byte *kind,unsigned symbols,int i386) {
     for(unsigned i=0;i<sections;i++) {
         const byte *h=p+header+40*i;
         unsigned bytes=u32(h+16),raw=u32(h+20),flags=u32(h+36);
@@ -822,15 +842,17 @@ static int coff_sections(const byte *p,unsigned size,unsigned header,unsigned se
         for(unsigned j=0;j<n;j++) {
             const byte *r=p+rel+10*j;
             unsigned off=u32(r),sym=u32(r+4),type=u16(r+8);
-            if(!type) continue;  /* IMAGE_REL_AMD64_ABSOLUTE is padding */
-            if(type==15) {
+            if(!type) continue;  /* ABSOLUTE is padding on both machines */
+            if(!i386 && type==15) {
                 /* PAIR carries a displacement instead of a symbol index. */
                 if(!j || u16(r-2)!=14) return 0;
                 continue;
             }
-            unsigned width=type==1?8:type==10?2:type==12?1:4;
-            if(type>16 || sym>=symbols || kind[sym]==COFF_AUX ||
-               off>bytes || width>bytes-off) return 0;
+            unsigned width=i386?i386_width(type):type>16?0:type==1?8:type==10?2:type==12?1:4;
+            if(!width || off>bytes || width>bytes-off) return 0;
+            /* BFD uses -1 for an absolute i386 R_PCRLONG (PR 17099). */
+            if(i386 && type==20 && sym==0xffffffffu) continue;
+            if(sym>=symbols || kind[sym]==COFF_AUX) return 0;
         }
         unsigned lines=u16(h+34),off=u32(h+28);
         if(!claim(size,off,6*lines)) return 0;
@@ -848,10 +870,11 @@ static int coff_exports(Member *m,Index *idx) {
     const byte *p=m->data;
     unsigned size=m->size;
     if(size<20) return 0;
+    unsigned machine=coff_machine(m);
+    if(machine!=COFF_I386 && machine!=COFF_AMD64) return 0;
     int big=!u16(p);
     unsigned sections,off,symbols;
     if(big) {
-        if(u16(p+6)!=0x8664) return 0;
         if(!u16(p+4)) return import_exports(m,idx);
         if(size<56 || u16(p+4)<2 || !equal(p+12,big_uuid,sizeof big_uuid)) return 0;
         /* Reject unsupported anonymous object payloads and metadata. */
@@ -931,11 +954,11 @@ static int coff_exports(Member *m,Index *idx) {
             j=u32(table+stride*(j+1));
         }
     }
-    return coff_sections(p,size,header,sections,str,len,kind,symbols);
+    return coff_sections(p,size,header,sections,str,len,kind,symbols,machine==COFF_I386);
 }
 
 static int is_coff(const Member *m) {
-    return (m->size>=2 && u16(m->data)==0x8664) ||
+    return (m->size>=2 && (u16(m->data)==COFF_AMD64 || u16(m->data)==COFF_I386)) ||
            (m->size>=4 && u32(m->data)==0xffff0000u);
 }
 
@@ -1207,7 +1230,8 @@ static int rebuild(int indexed,int create) {
     for(unsigned i=0;i<count;i++) {
         Member *m=members+i;
         if(!exports(m,&idx))
-            return error(is_coff(m)?"invalid AMD64 COFF object or oversized index":
+            return error(coff_machine(m)==COFF_I386?"invalid i386 COFF object or oversized index":
+                                    is_coff(m)?"invalid AMD64 COFF object or oversized index":
                                     m->size>4 && m->data[4]==1?"invalid ELF32 object or oversized index":
                                     "invalid ELF64 object or oversized index",m->name);
         unsigned n=length(m->name);
@@ -2068,7 +2092,7 @@ static int usage(void) {
           " s index  S omit index  c quiet create  v verbose  D deterministic\r\n"
           " U store dates   ru replace only newer files   xo restore dates\r\n"
           " T or --thin: external members   P: store and match full paths\r\n"
-          " --target=pe-x86-64: write Windows linker members with r, q or s\r\n"
+          " --target=pe-i386 or pe-x86-64: write Windows linker members with r, q or s\r\n"
           " @file: read arguments from a response file\r\n"
           " ar -M [script]   MRI librarian commands from a file or stdin\r\n");
     return 1;
@@ -2090,7 +2114,7 @@ static int ranlib_main(int argc) {
             else if(*p=='t') touch=1;
             else if(*p=='h' || *p=='H') { usage(); return 0; }
             else if(*p=='v' || *p=='V') {
-                print("KolibriOS64 ranlib (i386 ELF32, x86-64 ELF64, AMD64 COFF)\r\n");
+                print("KolibriOS64 ranlib (i386 ELF32, x86-64 ELF64, i386 and AMD64 COFF)\r\n");
                 return 0;
             } else return usage();
         }
@@ -2117,13 +2141,16 @@ int tool_main(const char *args) {
     if(!argc) return usage();
     if(ranlib) return ranlib_main(argc);
     if(same(paths[0],"--help")) { usage(); return 0; }
-    if(same(paths[0],"--version")) { print("KolibriOS64 ar (i386 ELF32, x86-64 ELF64, AMD64 COFF)\r\n"); return 0; }
+    if(same(paths[0],"--version")) { print("KolibriOS64 ar (i386 ELF32, x86-64 ELF64, i386 and AMD64 COFF)\r\n"); return 0; }
     while(i<argc && (!have_options || (paths[i][0]=='-' && paths[i][1]))) {
         const char *p=paths[i++];
         if(same(p,"--")) break;
         if(same(p,"--thin")) { thin=1; continue; }
-        if(same(p,"--target") || same(p,"--target=pe-x86-64")) {
-            if(same(p,"--target") && (i==argc || !same(paths[i++],"pe-x86-64"))) return usage();
+        if(same(p,"--target") || same(p,"--target=pe-x86-64") || same(p,"--target=pe-i386")) {
+            if(same(p,"--target")) {
+                if(i==argc || (!same(paths[i],"pe-x86-64") && !same(paths[i],"pe-i386"))) return usage();
+                i++;
+            }
             windows=1;
             continue;
         }
