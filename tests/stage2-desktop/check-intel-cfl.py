@@ -31,9 +31,10 @@ def edid_fixtures():
     def base(count):
         return block(0, *([255] * 6), 0, *([0] * 10), 1, 4, *([0] * 106), count)
 
-    def emit(name, *blocks):
-        return name + ':\n' + ''.join('        db ' + ','.join(map(str, b)) + '\n'
-                                      for b in blocks)
+    def emit(name, *blocks, extra=0):
+        # The modeled EEPROM size is independent of base byte 126.
+        return (f'        db {len(blocks) - 1 + extra}\n{name}:\n'
+                + ''.join('        db ' + ','.join(map(str, b)) + '\n' for b in blocks))
 
     def displayid(version, payload, *, bad_sum=False):
         section = bytes([version, len(payload), 3, 0]) + payload
@@ -58,6 +59,28 @@ def edid_fixtures():
     stereo = block(2, 3, 8, 0, 0x23, 9, 4, 1)
     corrupt = bytearray(stereo)
     corrupt[-1] ^= 1
+    override = block(2, 3, 7, 0, 0xe2, 0x78, 3)
+    broken = bytearray(override)
+    broken[-1] ^= 1
+    # Expected effective count, number of reads, PCM, physical EEPROM blocks.
+    # An extra stereo block in the negative cases catches an over-read.
+    overrides = (
+        (3, 4, True, base(1), override, block(2, 3, 0), stereo),
+        (1, 2, False, base(2), block(2, 3, 7, 0, 0xe2, 0x78, 1), stereo),
+        (2, 3, True, base(2), block(2, 3, 7, 0, 0xe2, 0x78, 0), stereo),
+        (1, 2, False, base(1), block(2, 2, 7, 0, 0xe2, 0x78, 2), stereo),
+        (1, 2, False, base(1), block(2, 3, 6, 0, 0xe2, 0x78, 2), stereo),
+        (1, 2, False, base(1), block(2, 3, 9, 0, 0x41, 16, 0xe2, 0x78, 2), stereo),
+        (1, 2, False, base(1), block(2, 3, 8, 0, 0xe2, 0x78, 2, 0x41), stereo),
+        (1, 2, False, base(1), block(2, 3, 10, 0, 0xe2, 0x78, 2, 0xe2, 0x78, 2), stereo),
+        (1, 4, False, base(1), broken, stereo),
+        (2, 3, False, base(2), block(2, 3, 0), override, stereo),
+        (1, 2, False, base(1), displayid(0x20, bytes([0x81, 0, 3, 0xe2, 0x78, 2])), stereo),
+    )
+    override_data = 'fixture_overrides:\n' + ''.join(
+        f'        db {last},{reads},{int(pcm)}\n' + emit(f'fixture_override_{i}', *blocks)
+        for i, (last, reads, pcm, *blocks) in enumerate(overrides)
+    ) + 'fixture_overrides_end:\n'
     return (
         emit('fixture_single', base(1), stereo)
         + emit('fixture_displayid13', base(1), displayid(0x13, embedded))
@@ -78,7 +101,8 @@ def edid_fixtures():
                block(2, 3, 8, 0, 0x23, 0x89, 4, 1),
                block(2, 3, 8, 0, 0x23, 9, 0x84, 1),
                block(2, 3, 8, 0, 0x23, 9, 4, 0x81))
-        + emit('fixture_max', base(255))
+        + override_data
+        + emit('fixture_max', base(255), extra=255)
         + '        repeat 255\n        db 0x70, 126 dup 0, 0x90\n        end repeat\n'
     )
 
@@ -303,7 +327,7 @@ fixture_regs rb 0xc5000'''),
         assert sum(63 <= b-a <= 65 for a, b in zip(crossings, crossings[1:])) >= 220
     print('PASS F8 guest PCM via QEMU HDA, left then right at 750 Hz')
     print('PASS simulated Coffee Lake DP, fallback, AUX, hotplug, HPD-high retraining backoff, multi-block EDID, '
-          'DDC segments, 1..15 byte replies, partial STOP, malformed replies, malformed CTA, DisplayID 1.3/2.0 audio, retries, HDA mirror, '
+          'DDC segments, 1..15 byte replies, partial STOP, malformed replies, malformed CTA, HF-EEODB counts, DisplayID 1.3/2.0 audio, retries, HDA mirror, '
           'DP route, PCM IEC coding type, format, full packet restore, '
           'InfoFrame transmit loss and recovery, '
           'Intel vendor enable recovery, AFG, pin and converter D0 checks and DMA restart, '

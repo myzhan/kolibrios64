@@ -35,7 +35,7 @@ fixture_edid:
         mov     edx,eax
         shr     edx,7
         mov     r8,[fixture_data]
-        cmp     dl,[r8+126]
+        cmp     dl,[r8-1]                   ; last physical extension
         ja      .bad
         cmp     edx,255
         ja      .bad
@@ -683,6 +683,58 @@ fixture_dp_audio:
         call    hda_dp_control
         call    fixture_dp_original
         jne     .bad
+        ; A sink may expose more or fewer blocks than its base header
+        ; indicates. Run the real AUX scan, frame wait and HDA binding.
+        mov     ebp,160
+        lea     rdi,[fixture_overrides]
+.override:
+        lea     rax,[rdi+4]
+        mov     [fixture_data],rax
+        mov     dword [fixture_reads],0
+        mov     dword [fixture_bind_writes],0
+        mov     ecx,1
+        call    hda_dp_control
+        call    fixture_dp_scan
+        mov     al,[rdi]
+        cmp     [hda_dp_last_block],al
+        jne     .bad
+        cmp     [hda_dp_block_no],al
+        jne     .bad
+        movzx   eax,byte [rdi+1]
+        cmp     [fixture_reads],eax
+        jne     .bad
+        cmp     dword [fixture_error],0
+        jne     .bad
+        cmp     byte [rdi+2],0
+        je      .no_override_pcm
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        call    fixture_dp_active
+        jne     .bad
+        jmp     .next_override
+.no_override_pcm:
+        cmp     byte [hda_dp_state],DP_NO_PCM
+        jne     .bad
+        cmp     dword [fixture_bind_writes],0
+        jne     .bad
+        cmp     dword [r14+DP_AUD_PIN],0x40
+        jne     .bad
+.next_override:
+        mov     ecx,2
+        call    hda_dp_control
+        call    fixture_dp_original
+        jne     .bad
+        movzx   eax,byte [rdi+3]
+        shl     eax,7
+        lea     rdi,[rdi+rax+4+128]
+        inc     ebp
+        lea     rax,[fixture_overrides_end]
+        cmp     rdi,rax
+        jb      .override
         lea     rax,[fixture_single]
         mov     [fixture_data],rax
         call    fixture_dp_clocks

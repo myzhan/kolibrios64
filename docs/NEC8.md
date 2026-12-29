@@ -49,6 +49,8 @@ python3 -B tests/stage2-desktop/check-nec8-image.py build/nec-report4k
 
 HWPROBE 的 Output 一行显示端口和标称刷新率，例如 `DP-B 60.000Hz`。Desktop 行的 `540MHz x4` 表示四条通道的链路符号时钟。后缀 `OK` 表示已锁定，`OFFLINE` 表示拔线，`CHECKING` 表示正在检测或训练，`RESTORED` 表示重训成功，`FAILED` 表示恢复失败。VMODE 显示管线、色深、帧号和训练阶段。
 
+DP 声音探测支持 [HF-EEODB 扩展计数](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/drm_edid.c#L4932-L4956)。当基础块只公布一个扩展、首个 CTA 数据块另行给出实际数量时，驱动会继续读取后面的音频描述。覆盖值须非零且只出现一次，所在的第一个扩展块必须通过校验和与边界检查。此规则也允许缩短读取范围。
+
 ## 声卡诊断
 
 [板载模拟音频适配与测试](NEC8-AUDIO.md)列出控制器、输出切换、录音选源、测试命令及实机待验项。

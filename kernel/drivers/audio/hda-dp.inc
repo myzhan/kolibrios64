@@ -667,6 +667,7 @@ hda_dp_extension_pcm:
         app_enter
         xor     r8d,r8d
         xor     r9d,r9d                    ; no enclosing DisplayID section
+        xor     r10d,r10d                  ; pending extension count override
         cmp     byte [rdi],0x70
         je      .displayid
         cmp     byte [rdi],2
@@ -731,6 +732,21 @@ hda_dp_extension_pcm:
         lea     edx,[rbx+rcx]
         cmp     edx,ebp
         ja      .bad
+        ; HDMI 2.1 10.3.6, HF-EEODB. Like DRM's EDID iterator, only
+        ; accept the first CTA data block in EDID extension 1. Keep
+        ; the count provisional until we have validated the collection.
+        cmp     al,0xe2
+        jne     .classify
+        cmp     byte [rdi+rbx],0x78
+        jne     .skip
+        xor     r10d,r10d                  ; ignore duplicate overrides
+        cmp     ebx,5
+        jne     .skip
+        cmp     byte [hda_dp_block_no],1
+        jne     .skip
+        mov     r10b,[rdi+rbx+1]
+        jmp     .skip
+.classify:
         and     eax,0xe0
         cmp     eax,0x20
         jne     .skip
@@ -759,6 +775,10 @@ hda_dp_extension_pcm:
         test    r9d,r9d
         jnz     .block
 .result:
+        test    r10b,r10b
+        jz      .pcm
+        mov     [hda_dp_last_block],r10b
+.pcm:
         test    r8d,r8d
         setnz   al
         movzx   eax,al
