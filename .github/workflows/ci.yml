@@ -77,7 +77,10 @@ jobs:
             /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavutil/atomic.h
             /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavutil/atomic_gcc.h
             /contrib/sdk/sources/libdrm/xf86atomic.h
+            /contrib/sdk/sources/gcc_eh/unwind-pe.h
+            /contrib/sdk/sources/gcc_eh/unwind-dw2-fde.h
             /programs/develop/ktcc/source/tests/
+            /programs/develop/ktcc/source/win32/include/time.h
             /programs/develop/ktcc/bin/lib/*.def
             /programs/develop/ktcc/libc.obj/source/stdio/rename.c
             /programs/develop/ktcc/libc.obj/source/stdio/remove.c

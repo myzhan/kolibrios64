@@ -2823,6 +2823,79 @@ static void k64_emit_callback(Sym *sym, unsigned value, int type)
     put_elf_reloca(symtab_section, sec, offset, R_X86_64_64, sym->c, 0);
 }
 
+/* GCC scalar machine modes on SysV AMD64. Use identifier spellings
+   here: a plain 'mode', 'word' or 'byte' is still legal in C code. */
+static void k64_parse_mode(AttributeDef *ad)
+{
+    static const struct {
+        const char *name;
+        unsigned type;
+    } modes[] = {
+        {"QI", VT_BYTE}, {"byte", VT_BYTE}, {"HI", VT_SHORT},
+        {"SI", VT_INT}, {"DI", VT_LLONG}, {"word", VT_LLONG},
+        {"pointer", VT_LLONG}, {"SF", VT_FLOAT}, {"DF", VT_DOUBLE},
+        {"XF", VT_LDOUBLE}
+    };
+    const char *name;
+    size_t n;
+    unsigned i;
+    skip('(');
+    if (tok < TOK_IDENT)
+        expect("machine mode");
+    name = get_tok_str(tok, NULL);
+    n = strlen(name);
+    if (n > 4 && name[0] == '_' && name[1] == '_' &&
+        name[n-2] == '_' && name[n-1] == '_') {
+        name += 2;
+        n -= 4;
+    }
+    for (i = 0; i < sizeof(modes)/sizeof(modes[0]); ++i) {
+        if (strlen(modes[i].name) == n && !memcmp(name, modes[i].name, n))
+            break;
+    }
+    if (i == sizeof(modes)/sizeof(modes[0]))
+        tcc_error("unsupported machine mode '%s'", get_tok_str(tok, NULL));
+    /* Zero means no attribute. VT_INT itself has value zero. */
+    if (ad->a.mode && ad->a.mode != modes[i].type + 1)
+        tcc_error("conflicting machine modes");
+    ad->a.mode = modes[i].type + 1;
+    next();
+    skip(')');
+}
+
+static void k64_apply_mode(CType *type, unsigned mode)
+{
+    int src = type->t & VT_BTYPE, dst;
+    if (!mode)
+        return;
+    dst = mode - 1;
+    if (is_integer_btype(src) && is_integer_btype(dst)) {
+        /* DI, pointer and word use LP64 long rank. QI keeps the original
+           signedness even if the compiler defaults plain char to unsigned. */
+        type->t &= ~(VT_BTYPE | VT_LP64_LONG);
+        type->t |= dst | VT_DEFSIGN;
+        if (dst == VT_LLONG)
+            type->t |= VT_LP64_LONG;
+    } else if (is_float(src) && is_float(dst)) {
+        type->t = (type->t & ~VT_BTYPE) | dst;
+    } else {
+        tcc_error("machine mode does not match the declared scalar type");
+    }
+}
+
+/* Attributes may precede the type, follow the name or appear within
+   parentheses. Resolve the completed declarator once. A declaration
+   specifier is shared by comma-separated names, a suffix is local. */
+static void k64_decl_body(CType *type, AttributeDef *ad, int *v, int td);
+
+static void type_decl(CType *type, AttributeDef *ad, int *v, int td)
+{
+    unsigned inherited = ad->a.mode;
+    k64_decl_body(type, ad, v, td);
+    k64_apply_mode(type, ad->a.mode);
+    ad->a.mode = inherited;
+}
+
 /* Parse GNUC __attribute__ extension. Currently, the following
    extensions are recognized:
    - aligned(n) : set data/function alignment.
@@ -2946,23 +3019,7 @@ static void parse_attribute(AttributeDef *ad)
             break;
 #endif
         case TOK_MODE:
-            skip('(');
-            switch(tok) {
-                case TOK_MODE_DI:
-                    ad->a.mode = VT_LLONG + 1;
-                    break;
-                case TOK_MODE_HI:
-                    ad->a.mode = VT_SHORT + 1;
-                    break;
-                case TOK_MODE_SI:
-                    ad->a.mode = VT_INT + 1;
-                    break;
-                default:
-                    tcc_warning("__mode__(%s) not supported\n", get_tok_str(tok, NULL));
-                    break;
-            }
-            next();
-            skip(')');
+            k64_parse_mode(ad);
             break;
         case TOK_DLLEXPORT:
             ad->a.func_export = 1;
@@ -2971,6 +3028,10 @@ static void parse_attribute(AttributeDef *ad)
             ad->a.func_import = 1;
             break;
         default:
+            if (!strcmp(get_tok_str(t, NULL), "mode")) {
+                k64_parse_mode(ad);
+                break;
+            }
             if (k64_callback_attribute(ad, t)) break;
             if (tcc_state->warn_unsupported)
                 tcc_warning("'%s' attribute ignored", get_tok_str(t, NULL));
@@ -3004,7 +3065,7 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
     int a, v, size, align, maxalign, c, offset, flexible;
     int bit_size, bit_pos, bsize, bt, lbit_pos, prevbt;
     Sym *s, *ss, *ass, **ps;
-    int union_fields = 0;
+    int union_fields = 0, member_align = 1;
     AttributeDef ad1;
     CType type1, btype;
 
@@ -3012,7 +3073,6 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
     next();
     if (tok == TOK_ATTRIBUTE1 || tok == TOK_ATTRIBUTE2) {
         parse_attribute(ad);
-        next();
     }
     if (tok != '{') {
         v = tok;
@@ -3131,9 +3191,11 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
                     }
                     size = type_size(&type1, &align);
                     if (ad1.a.aligned) {
+                        if (member_align < ad1.a.aligned)
+                            member_align = ad1.a.aligned;
                         if (align < ad1.a.aligned)
                             align = ad1.a.aligned;
-                    } else if (ad1.a.packed) {
+                    } else if (ad1.a.packed || ad->a.packed) {
                         align = 1;
                     } else if (*tcc_state->pack_stack_ptr) {
                         if (align > *tcc_state->pack_stack_ptr)
@@ -3237,6 +3299,13 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
             }
             skip('}');
             if (a == TOK_UNION) {
+                /* A postfixed packed union (as in unwind-pe.h) can be
+                   resolved here because all member offsets are zero. */
+                parse_attribute(ad);
+                if (ad->a.packed)
+                    maxalign = member_align;
+                if (maxalign < ad->a.aligned)
+                    maxalign = ad->a.aligned;
                 for (ss = s->next; ss; ss = ss->next) {
                     --union_fields;
                     if (ss->r < 0) ss->r = union_fields;
@@ -3427,10 +3496,6 @@ static int parse_btype(CType *type, AttributeDef *ad)
         case TOK_ATTRIBUTE1:
         case TOK_ATTRIBUTE2:
             parse_attribute(ad);
-            if (ad->a.mode) {
-                u = ad->a.mode -1;
-                t = (t & ~VT_BTYPE) | u;
-            }
             break;
             /* GNUC typeof */
         case TOK_TYPEOF1:
@@ -3666,7 +3731,7 @@ static void post_type(CType *type, AttributeDef *ad)
    attribute definition of the basic type. It can be modified by
    type_decl().
  */
-static void type_decl(CType *type, AttributeDef *ad, int *v, int td)
+static void k64_decl_body(CType *type, AttributeDef *ad, int *v, int td)
 {
     Sym *s;
     CType type1, *type2;
@@ -3709,7 +3774,7 @@ static void type_decl(CType *type, AttributeDef *ad, int *v, int td)
            the syntax is not clear */
         if (tok == TOK_ATTRIBUTE1 || tok == TOK_ATTRIBUTE2)
             parse_attribute(ad);
-        type_decl(&type1, ad, v, td);
+        k64_decl_body(&type1, ad, v, td);
         skip(')');
     } else {
         /* type identifier */
@@ -7810,7 +7875,10 @@ static int decl0(int l, int is_for_loop_init)
             if (gnu_ext && (tok == TOK_ASM1 || tok == TOK_ASM2 || tok == TOK_ASM3)) {
                 ad.asm_label = asm_label_instr();
                 /* parse one last attribute list, after asm label */
+                unsigned inherited_mode = ad.a.mode;
                 parse_attribute(&ad);
+                k64_apply_mode(&type, ad.a.mode);
+                ad.a.mode = inherited_mode;
                 if (tok == '{')
                     expect(";");
             }

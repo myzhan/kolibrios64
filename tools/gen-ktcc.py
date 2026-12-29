@@ -413,9 +413,37 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                     f'{int(name.startswith("atomic_"))}, {int(name.endswith("_fetch"))}); break;\n'
                     for name, op in atomic_builtins.items()))
                 s=insert_gen('/* Parse GNUC __attribute__ extension.',
-                             before=(app/'callbacks.c').read_text()+'\n')
+                             before=(app/'callbacks.c').read_text()+'\n'+
+                                    (app/'modes.c').read_text()+'\n')
+                # Process mode only after the complete scalar declarator,
+                # including its suffix. The recursive parser uses a
+                # placeholder type while resolving parentheses.
+                begin=s.index('        case TOK_MODE:')
+                end=s.index('        case TOK_DLLEXPORT:', begin)
+                s=s[:begin]+'''        case TOK_MODE:
+            k64_parse_mode(ad);
+            break;
+'''+s[end:]
+                begin=s.index('            if (ad->a.mode) {')
+                end=s.index('            break;', begin)
+                s=s[:begin]+s[end:]
+                marker='static void type_decl(CType *type, AttributeDef *ad, int *v, int td)\n{\n    Sym *s;'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker.replace('type_decl','k64_decl_body'))
+                s=s.replace('        type_decl(&type1, ad, v, td);',
+                            '        k64_decl_body(&type1, ad, v, td);')
+                s=insert_gen('                /* parse one last attribute list, after asm label */',
+                             after='\n                unsigned inherited_mode = ad.a.mode;')
+                s=insert_gen('                parse_attribute(&ad);', after='''
+                k64_apply_mode(&type, ad.a.mode);
+                ad.a.mode = inherited_mode;''')
                 s=insert_gen('            if (tcc_state->warn_unsupported)',
-                             before='            if (k64_callback_attribute(ad, t)) break;\n')
+                             before='''            if (!strcmp(get_tok_str(t, NULL), "mode")) {
+                k64_parse_mode(ad);
+                break;
+            }
+            if (k64_callback_attribute(ad, t)) break;
+''')
                 s=insert_gen('    if (!type1.t)', before='''    if ((td & TYPE_ABSTRACT) && k64_has_callbacks(ad->callbacks))
         tcc_error("callback attribute requires a function declaration");
 ''')
@@ -476,7 +504,18 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 # named access and nested anonymous aggregates.
                 marker='    Sym *s, *ss, *ass, **ps;'
                 assert s.count(marker)==1
-                s=s.replace(marker,marker+'\n    int union_fields = 0;')
+                s=s.replace(marker,marker+'\n    int union_fields = 0, member_align = 1;')
+                # parse_attribute consumes its own closing parenthesis.
+                # Keep the following tag or opening brace for struct_decl.
+                marker="        parse_attribute(ad);\n        next();\n    }"
+                assert s.count(marker)==1
+                s=s.replace(marker,marker.replace('        next();\n',''))
+                s=insert_gen('                    if (ad1.a.aligned) {',
+                             after='''
+                        if (member_align < ad1.a.aligned)
+                            member_align = ad1.a.aligned;''')
+                s=s.replace('                    } else if (ad1.a.packed) {',
+                            '                    } else if (ad1.a.packed || ad->a.packed) {')
                 marker='                    if (v == 0 && (type1.t & VT_BTYPE) == VT_STRUCT) {'
                 assert s.count(marker)==1
                 s=s.replace(marker,'                    Sym **member = ps;\n'+marker)
@@ -498,6 +537,13 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 marker='            /* store size and alignment */'
                 assert s.count(marker)==1
                 s=s.replace(marker,"""            if (a == TOK_UNION) {
+                /* A postfixed packed union (as in unwind-pe.h) can be
+                   resolved here because all member offsets are zero. */
+                parse_attribute(ad);
+                if (ad->a.packed)
+                    maxalign = member_align;
+                if (maxalign < ad->a.aligned)
+                    maxalign = ad->a.aligned;
                 for (ss = s->next; ss; ss = ss->next) {
                     --union_fields;
                     if (ss->r < 0) ss->r = union_fields;

@@ -162,6 +162,16 @@ the selected expression executes. Both integer types occupy eight bytes
 on this target, but a selector distinguishes them, including the `L` and
 `LL` suffixes. The legacy function declaration and linker ABI are unchanged.
 
+GNU scalar machine modes work in typedefs, parameters, variables and
+fields. For example, `typedef unsigned int Addr __attribute__((mode(pointer)));`
+selects unsigned long on SysV AMD64. Integer modes `QI`/`byte`, `HI`,
+`SI` and `DI`/`word`/`pointer` preserve signedness and select 1, 2, 4
+and 8 bytes. Floating modes `SF`, `DF` and `XF` select float, double
+and x87 long double. Either `mode(DI)` or `__mode__(__DI__)` spelling
+works before the name or as a declarator suffix. KTCC diagnoses
+incompatible mode classes, unsupported modes such as TI or vector
+modes, and attributes applied directly to arrays, pointers or functions.
+
 Include `<alloca.h>` to use caller-frame `alloca(n)` without a runtime
 helper. KTCC implements `__builtin_alloca(n)` and the GNU
 `__builtin_alloca_with_align(n, bits)` and

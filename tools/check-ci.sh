@@ -538,6 +538,7 @@ run_qemu_desktop() {
     run_check ar-windows python3 -B tests/stage2-desktop/check-ar-windows.py --bin-dir "$bin"
     run_check ktcc-overflow-p python3 -B tests/stage2-desktop/check-ktcc-overflow-p.py --bin-dir "$bin"
     run_check ar-elf32 python3 -B tests/stage2-desktop/check-ar-elf32.py --bin-dir "$bin"
+    run_check ktcc-modes python3 -B tests/stage2-desktop/check-ktcc-modes.py --bin-dir "$bin"
     run_check obj2def-i386 python3 -B tests/stage2-desktop/check-obj2def-i386.py --bin-dir "$bin"
     run_check ktcc-fp python3 -B tests/stage2-desktop/check-ktcc-fp.py --bin-dir "$bin"
     run_check clink-i386 python3 -B tests/stage2-desktop/check-clink-i386.py --bin-dir "$bin"
