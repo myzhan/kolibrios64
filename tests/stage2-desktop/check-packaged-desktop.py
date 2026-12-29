@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import runpy
 import subprocess
+import sys
 from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
@@ -59,6 +60,7 @@ def main():
     parser.add_argument('art_dir', type=Path)
     parser.add_argument('--bin-dir', type=Path, required=True)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--keypanel', action='store_true', help='mix screen keyboard and USB input over an editor')
     mode.add_argument('--resize', action='store_true', help='exercise live VirtIO display resizing over RFB')
     mode.add_argument('--ktcc-module', action='store_true', help='build and run the packaged C module sample')
     mode.add_argument('--ktcc-mbedtls', action='store_true', help='rebuild and run the packaged TLS demo')
@@ -78,7 +80,8 @@ def main():
         config.mem = 256
     command = runner['qemu_argv'](config, str(art), None,
                                   boot_drive=f'file={image},format=raw,snapshot=on')
-    check = ['python3', '-u', str(HERE / 'check-runtime.py'), str(art)]
+    script = 'check-keypanel.py' if args.keypanel else 'check-runtime.py'
+    check = [sys.executable, '-u', str(HERE / script), str(art)]
     if args.resize:
         vnc = art/'vnc.sock'
         command.extend(('-vnc', f'unix:{vnc}'))

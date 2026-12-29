@@ -188,15 +188,17 @@ app_window_flush:
         mov     r15d,eax
         cmp     byte [app_window_dirty], 0
         jne     .full
+        xor     r13d,r13d
         mov     rax, [app_input_panel]
         test    rax, rax
         jz      .ordinary
         cmp     byte [rax + window_mode], APP_WINDOW_MIN
         je      .ordinary
         cmp     byte [rax + window_dirty], 0
-        jne     .full
+        jne     .stack_update
+        ; The panel floats above even a focused top-layer window.
+        mov     r13d,1
 .ordinary:
-        xor     r13d,r13d
         xor     r14d,r14d               ; front-to-back traversal has passed focus
         mov     rax,[app_window_order]
 .background:
@@ -290,8 +292,6 @@ app_window_flush:
         cmp     qword [app_window_drag_owner],0
         jne     .full
         cmp     qword [app_drag_saved],0
-        jne     .full
-        cmp     qword [app_input_panel],0
         jne     .full
         call    app_window_erase_pointer
         call    app_stack_update

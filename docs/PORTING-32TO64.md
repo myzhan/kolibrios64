@@ -11144,3 +11144,14 @@ fasm2 构建的两份镜像均通过 EFI、SHA-256 和 2,085 个清单文件检�
 | --- | --- |
 | `build/fasm2/KolibriOS64.img` | `d6528a3761c33a915b164d2f942a9c33518b9c91ddfb7f10c0dbf6fb9a8dcf85` |
 | `build/nec8/KolibriOS64.img` | `09d5fc6c6537c08000080aaebf80b696b518f7322a13a09a2f41e51cbda6aae9` |
+
+## 1359. 屏幕键盘与编辑器混合输入
+
+在 Tinypad 依次用屏幕键盘输入 `AbC`、用 USB 键盘输入 `d`，此前编辑器重绘会覆盖屏幕键盘上部。局部合成现在先处理悬浮输入面板，再遍历常规窗口层，与完整绘制的顺序一致。面板最小化后不再遮挡其他窗口。
+
+打包桌面新增 `check-packaged-desktop.py --keypanel` 入口。QEMU 已验证焦点保留、Shift、Caps、扩展方向键、混合输入、最小化、恢复及关闭后继续打字。两份镜像重新通过文件和 EFI 检查。
+
+| 镜像 | SHA-256 |
+| --- | --- |
+| `build/fasm2/KolibriOS64.img` | `9c179e270f725f4cc9ec640b7deb2c24c3f17709a8d83daa8f8fba3b33449213` |
+| `build/nec8/KolibriOS64.img` | `302d972c7e7c40d4312df1ef3522829d125f061d157c1fee7db92dd669018b9b` |

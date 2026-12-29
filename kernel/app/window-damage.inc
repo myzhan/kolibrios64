@@ -41,13 +41,21 @@ app_stack_update:
         xor     ebx,ebx                 ; blocker list length in bytes
         xor     r13d,r13d               ; complex upper window
         mov     r14d,WINDOW_LAYER_TOP
+        ; Full painting draws the input panel last regardless of its
+        ; assigned layer or focus order. Clip against it first here.
+        mov     rbp,[app_input_panel]
+        test    rbp,rbp
+        jnz     .visible
 .layer:
         mov     rbp,[app_window_order]
 .window:
         test    rbp,rbp
         jz      .lower
+        cmp     rbp,[app_input_panel]
+        je      .advance
         cmp     [rbp+window_layer],r14b
-        jne     .next
+        jne     .advance
+.visible:
         cmp     byte [rbp+window_mode],APP_WINDOW_MIN
         je      .next
         test    byte [rbp+task_status],APP_WINDOW_LIVE_BIT
@@ -110,6 +118,9 @@ app_stack_update:
         mov     [rdi+12],r9d
         add     ebx,16
 .next:
+        cmp     rbp,[app_input_panel]
+        je      .layer
+.advance:
         mov     rbp,[rbp+window_behind]
         jmp     .window
 .lower:
