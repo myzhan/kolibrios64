@@ -6,9 +6,23 @@ desktop_frame_wake:
         call    xhci_frame_poll
         call    xhci2.xhci_frame_poll
         call    cfl_flip_poll
+        desktop_leave
+        jmp     desktop_frame_input
+
+; On a short wake, consume the latest position only when its pixels can
+; be shown. Keep updating captured geometry at input rate, independently
+; of sprite drawing, so the final release always uses its own sample.
+desktop_frame_input:
+        desktop_enter
         mov     rax,[input_mouse_edge_write]
         cmp     rax,[app_window_edge_read]
         jne     .events
+        ; A round trip can end on the last painted pixel while the
+        ; pending grab or a hardware cursor is still at its midpoint.
+        cmp     dword [app_drag_moved],0
+        jne     .motion
+        cmp     byte [app_cursor_dirty],0
+        jne     .motion
         mov     eax,[input_mouse_x]
         cmp     eax,[app_cursor_input_x]
         jne     .motion
@@ -18,13 +32,22 @@ desktop_frame_wake:
 .motion:
         mov     rbp,[app_window_drag_owner]
         test    rbp,rbp
-        jz      .compose
+        jz      .pointer
         test    dword [rbp+window_grab_x],80000000h
         jnz     .events
         mov     ecx,[input_mouse_x]
         mov     edx,[input_mouse_y]
         call    app_window_drag
-        jmp     .compose
+.pointer:
+        cmp     byte [video_gpu_online],0
+        jne     .compose
+        mov     byte [desktop_burst],12
+        cmp     byte [cfl_cursor_active],0
+        jne     .compose
+        ; Software sprites touch the canvas, so avoid a save, restore,
+        ; hit test and window traversal for every intermediate report.
+        mov     byte [desktop_frame_pending],1
+        jmp     .check
 .pending:
         cmp     byte [desktop_scene_changed],0
         jne     .check
@@ -33,6 +56,10 @@ desktop_frame_wake:
         cmp     byte [video_gpu_dirty],0
         je      .done
 .check:
+        cmp     byte [bcs_pending],0
+        jne     .done
+        cmp     byte [cfl_flip_pending],0
+        jne     .done
         call    video_frame_due
         jc      .done
 .compose:

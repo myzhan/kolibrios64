@@ -280,7 +280,15 @@ app_window_flush:
         cmp     r12,[app_drag_saved]
         jne     .full
         cmp     r12,[app_window_drag_owner]
+        je      .captured
+        ; A real release can end a drag before the last coalesced
+        ; position is painted. Retain the validated snapshot for this
+        ; pass only. A cancelled grab or a new owner cannot use it.
+        cmp     qword [app_window_drag_owner],0
         jne     .full
+        cmp     dword [app_drag_moved],APP_DRAG_FINAL
+        jne     .full
+.captured:
         mov     rbp,r12
         call    app_window_erase_pointer
         cmp     dword [app_drag_moved],0
@@ -823,8 +831,7 @@ app_window_pump:
         movzx   ecx, r12w
         mov     edx, r12d
         shr     edx, 16
-        call    app_window_drag
-        mov     qword [app_window_drag_owner], 0
+        call    app_window_drag_finish
 .presses:
         mov     r9, r12
         shr     r9, 32
@@ -1534,6 +1541,24 @@ app_window_press:
         mov     [rbp + window_pressed], r14b
 .done:
         app_leave
+        ret
+
+; Consume the release coordinates before dropping the capture. The
+; compositor still checks order, opacity, bounds and dimensions, then
+; releases the mapping after painting the endpoint.
+APP_DRAG_FINAL = 2
+app_window_drag_finish:
+        sub     rsp,40
+        call    app_window_drag
+        add     rsp,40
+        mov     qword [app_window_drag_owner],0
+        mov     byte [app_cursor_dirty],1
+        cmp     rbp,[app_drag_saved]
+        jne     .out
+        cmp     dword [app_drag_moved],1
+        jne     .out
+        mov     dword [app_drag_moved],APP_DRAG_FINAL
+.out:
         ret
 
 ; ecx/edx = screen position. Clamp the whole frame to the desktop.

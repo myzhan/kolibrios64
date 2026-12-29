@@ -122,7 +122,7 @@ app_window_row:'''),
         assert b'SPARSE-DAMAGE-OK' in serial.read_bytes()
         print('PASS 4K sparse rows, closest-gap overflow and two-buffer history')
         assert b'DRAG-CACHE-OK' in serial.read_bytes()
-        print('PASS rolling background cache, overlap, wrap, disjoint moves and resize fallback')
+        print('PASS 64 coalesced pointer reversals, rolling background cache, overlap, wrap, disjoint moves and resize fallback')
         assert b'CLIENT-DAMAGE-OK' in serial.read_bytes()
         print('PASS merged client damage, overlapping layers, shade and transparency fallback')
         print('PASS maximized opaque and OR clients, native copy, repeated rows, reduction and clipping')

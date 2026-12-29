@@ -40,6 +40,8 @@ fixture_drag_cache:
         call    app_drag_save
         cmp     [app_drag_saved],rbp
         jne     .fail
+        call    fixture_drag_motion
+        jc      .fail
         jmp     .verify
 .scroll:
         call    app_drag_scroll
@@ -227,3 +229,74 @@ fixture_drag_clients:
         repeat 50*40
                 dd 55000000h+%
         end repeat
+
+; A synthetic burst goes out and back to the last displayed pointer
+; without a presentation slot. Geometry follows each accepted sample,
+; while the saved pixels and software pointer remain untouched.
+fixture_drag_motion:
+        app_enter
+        push    qword [app_cursor_input_x]
+        push    qword [input_mouse_x]
+        push    qword [input_mouse_y]
+        push    qword [video_gop_next_frame]
+        push    qword [app_window_drag_owner]
+        push    qword [video_motion_start]
+        sub     rsp,32
+        mov     r12,[app_cursor_saved]
+        mov     r13,[video_frame_count]
+        mov     r14d,[fixture_drag_target]
+        mov     [app_window_drag_owner],rbp
+        mov     qword [video_gop_next_frame],-1
+        mov     dword [app_cursor_input_x],19
+        mov     dword [app_cursor_input_y],18
+        mov     qword [input_mouse_y],18
+        mov     ebx,1
+        mov     r15d,64
+.next:
+        mov     eax,r15d
+        and     eax,1
+        xor     eax,1
+        add     eax,19
+        mov     [input_mouse_x],rax
+        call    desktop_frame_input
+        jc      .out
+        mov     eax,[input_mouse_x]
+        cmp     [rbp+window_left],eax
+        jne     .out
+        cmp     dword [app_cursor_input_x],19
+        jne     .out
+        cmp     byte [desktop_frame_pending],1
+        jne     .out
+        cmp     [app_cursor_saved],r12
+        jne     .out
+        cmp     [video_frame_count],r13
+        jne     .out
+        cmp     [fixture_drag_target],r14d
+        jne     .out
+        dec     r15d
+        jnz     .next
+        cmp     dword [rbp+window_left],19
+        jne     .out
+        mov     ecx,19
+        mov     edx,18
+        call    app_window_drag_finish
+        cmp     dword [app_drag_moved],APP_DRAG_FINAL
+        jne     .out
+        cmp     qword [app_window_drag_owner],0
+        jne     .out
+        xor     ebx,ebx
+.out:
+        mov     dword [app_drag_moved],0
+        mov     byte [desktop_frame_pending],0
+        mov     byte [desktop_burst],0
+        add     rsp,32
+        pop     qword [video_motion_start]
+        pop     qword [app_window_drag_owner]
+        pop     qword [video_gop_next_frame]
+        pop     qword [input_mouse_y]
+        pop     qword [input_mouse_x]
+        pop     qword [app_cursor_input_x]
+        mov     eax,ebx
+        app_leave
+        bt      eax,0
+        ret

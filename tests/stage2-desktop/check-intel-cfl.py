@@ -233,6 +233,15 @@ def check(work, bin_dir):
 .bad_trace db 13,10,'CFL-STALE ',0
 .skip_trace:
         video_leave"""),
+        # Model a final motion report coalesced with the release. The
+        # previous visible position is (+96,+64). No intermediate paint
+        # can occur before the production release handler runs.
+        ('app/window.inc', 'call    app_window_drag_finish', '''cmp     qword [app_drag_saved],0
+        je      @f
+        sub     ecx,96
+        sub     edx,64
+@@:
+        call    app_window_drag_finish'''),
         ('app/window-drag.inc', 'app_drag_strip:', """app_drag_strip:
         mov     eax,r8d
         imul    eax,r9d
@@ -241,11 +250,17 @@ def check(work, bin_dir):
         ('app/window.inc', 'call    app_drag_scroll', """mov     qword [fixture_drag_bytes],0
         call    app_drag_scroll
         jc      .full
+        cmp     dword [app_drag_moved],APP_DRAG_FINAL
+        jne     @f
+        lea     rsi,[.last_test]
+        call    com1_puts
+@@:
         lea     rsi,[.drag_test]
         call    com1_puts
         mov     rax,[fixture_drag_bytes]
         call    com1_puthex
         jmp     .drag_ready
+.last_test db 13,10,'CFL-DRAG-FINAL',13,10,0
 .drag_test db 13,10,'CFL-DRAG-RECT ',0
 .drag_ready:
         clc"""),
@@ -525,10 +540,16 @@ fixture_regs rb 0xc5000'''),
                 time.sleep(.012)
             hw['wait_frame'](art, f'burst-{sign}', nec['viewport_probe'](
                 link_line, [endpoint], native=True))
+        burst_end = (art / 'serial.log').stat().st_size
+        send('mouse_move 96 64')
+        hw['wait_frame'](art, 'pre-release', nec['viewport_probe'](link_line, [(292, 196)], native=True))
         send('mouse_button 0')
+        hw['wait_frame'](art, 'release-endpoint', panel)
+        send('mouse_move -96 -64')
         after = hw['capture'](art, name='released.ppm')
         trace = (art/'serial.log').read_bytes()
-        burst = trace[burst_at:].count(b'CFL-DRAG-RECT')
+        assert trace[burst_end:].count(b'CFL-DRAG-FINAL') == 1, trace[-1000:]
+        burst = trace[burst_at:burst_end].count(b'CFL-DRAG-RECT')
         assert 2 <= burst <= 48, burst
         print('PASS 48 USB motion reports, both 4K endpoints, saved drag updates', burst)
         traffic = [int(n, 16) for n in re.findall(rb'CFL-DRAG-RECT 0x([0-9A-F]{16})', trace)]
