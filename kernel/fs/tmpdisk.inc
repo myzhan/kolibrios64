@@ -15,7 +15,7 @@ fs_tmpdisk_create:
         bt      dword [tmpdisk_present], r12d
         jc      .exists
         mov     r14d, edx
-        call    pmm_alloc_page
+        call    pmm_alloc_alias
         test    eax, eax
         jnz     .out
         mov     [tmpdisk_roots+r12*8], rdx

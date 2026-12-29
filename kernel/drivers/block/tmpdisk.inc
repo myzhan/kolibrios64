@@ -1,5 +1,6 @@
 ; Ten sparse temporary media. Each root and leaf is one 4 KiB PMM
-; page with 512 physical addresses: 512 * 512 data pages per disk.
+; page with 512 CPU pointers: 512 * 512 data pages per disk. No DMA
+; uses these pages. All levels use the same supervisor alias convention.
 ; An absent leaf or data page reads as zero.
 blk_tmpdisk_read:
         xor     r9d, r9d
@@ -96,7 +97,7 @@ blk_tmpdisk_transfer:
         test    ebp, ebp
         jz      .page_ready
         sub     rsp, 40
-        call    pmm_alloc_page
+        call    pmm_alloc_alias
         add     rsp, 40
         test    eax, eax
         jnz     .page_error
@@ -123,19 +124,19 @@ blk_tmpdisk_release:
         mov     rcx, [r13+rdi*8]
         test    rcx, rcx
         jz      .next_data
-        call    pmm_free_page
+        call    pmm_free_alias
 .next_data:
         inc     edi
         cmp     edi, 512
         jb      .data
         mov     rcx, r13
-        call    pmm_free_page
+        call    pmm_free_alias
 .advance:
         inc     ebx
         cmp     ebx, 512
         jb      .leaf
         mov     rcx, r12
-        call    pmm_free_page
+        call    pmm_free_alias
 .out:
         blk_leave
         ret

@@ -7,6 +7,7 @@ include '../../user/common/shared-memory.inc'
 include '../../user/common/clipboard.inc'
 include '../../user/common/futex.inc'
 include '../../user/common/pipe.inc'
+include '../../user/common/tmpdisk.inc'
 org 0x100400000
 image:
         db 'K64APP01'
@@ -148,3 +149,4 @@ system:
         syscall
         ret
 path db '/RESULT.DAT',0
+temp_file db '/tmp9/HIGH.BIN',0

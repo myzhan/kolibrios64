@@ -87,6 +87,7 @@ end macro
         mov     ecx,8192/8
         repe scasq
         jne     finish
+        include 'highmem-tmpdisk.inc'
         mov     edi,SYSTEM_CLIP_POP
         call    system
         test    rax,rax
