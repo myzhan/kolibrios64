@@ -50,6 +50,18 @@ static int split_args(const char *args) {
     return count;
 }
 
+enum { COFF_I386=0x14c, COFF_AMD64=0x8664 };
+/* binutils/bfd/coff-i386.c includes both PE and GNU byte/word fixups.
+   In particular, 15 is a one-byte R_RELBYTE here, not an AMD64 PAIR. */
+static inline unsigned i386_width(unsigned type) {
+    switch(type) {
+    case 13: case 15: case 18: return 1;  /* SECREL7, RELBYTE, PCRBYTE */
+    case 1: case 2: case 9: case 10: case 16: case 19: return 2;
+    case 6: case 7: case 11: case 12: case 17: case 20: return 4;
+    default: return 0;
+    }
+}
+
 // In a COFF overflow record the first count includes the record itself.
 // A plain count of 65535 without the overflow flag is still a regular table.
 enum { RELOC_OVERFLOW=0x01000000 };

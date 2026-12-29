@@ -781,7 +781,6 @@ static int import_exports(const Member *m,Index *idx) {
 /* Index the same external definitions as BFD's coff_classify_symbol
    and archive.c. The System V map still points to member headers. */
 enum { COFF_AUX=0, COFF_MAIN, COFF_WEAK, COFF_VISITING };
-enum { COFF_I386=0x14c, COFF_AMD64=0x8664 };
 static byte *coff_marks;
 
 /* The first word identifies ordinary COFF. Anonymous BigObj and short
@@ -790,17 +789,6 @@ static unsigned coff_machine(const Member *m) {
     if(m->size<2) return 0;
     if(m->size>=8 && u32(m->data)==0xffff0000u) return u16(m->data+6);
     return u16(m->data);
-}
-
-/* binutils/bfd/coff-i386.c includes both PE and GNU byte/word fixups.
-   In particular, 15 is a one-byte R_RELBYTE here, not an AMD64 PAIR. */
-static unsigned i386_width(unsigned type) {
-    switch(type) {
-    case 13: case 15: case 18: return 1;  /* SECREL7, RELBYTE, PCRBYTE */
-    case 1: case 2: case 9: case 10: case 16: case 19: return 2;
-    case 6: case 7: case 11: case 12: case 17: case 20: return 4;
-    default: return 0;
-    }
 }
 
 /* Each nonempty file region must fit and be disjoint from the others.

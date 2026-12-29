@@ -75,9 +75,29 @@ KTCC can pick native x86-64 definitions from such a library. It cannot
 link i386 machine code into a native application. ELF class conversion
 and linked ELF32 executables are unsupported.
 
+## Original i386 COFF objects
+
+Both tools recognize Clink's 32-bit COFF objects and i386 BigObj v2.
+Use `pe-i386` for relocatable inputs and `pei-i386` for linked PE32
+images. The following commands rename a definition and its callers in
+the original Clink test library.
+
+```text
+ar --target=pe-i386 rcs /clink.lib /a.obj /b.obj
+objcopy -F pe-i386 --redefine-sym _f=_helper /clink.lib /edited.lib
+strip -g -o /release.lib /edited.lib
+```
+
+Each member keeps its machine type and its original calling convention.
+Use decorated spellings such as `_copy@4` for stdcall symbols. The tools
+update the indices in i386 DIR32 and REL32 relocations, GNU byte and
+word relocations, and Clang's `.llvm_addrsig` records. A byte transform
+requires removing that metadata section first. Short import members
+retain their original payload. Link i386 output with a 32-bit linker.
+
 ## COFF section names
 
-For AMD64 COFF objects and BigObj, `--long-section-names=keep` (the
+For i386 and AMD64 COFF objects and BigObj, `--long-section-names=keep` (the
 default) and `enable` store names longer than eight bytes in the string
 table. The `disable` setting stores only the first eight bytes of the
 final name, after renaming and prefixing. A leading slash cannot be
@@ -182,7 +202,7 @@ present. When extracting a linked PE or ELF image to binary, the tool
 divides each section's load address by the stride, fills gaps with zeros
 and rejects overlapping slices.
 
-Object output transforms ELF PROGBITS or initialized AMD64 COFF data.
+Object output transforms ELF PROGBITS or initialized x86 COFF data.
 Use `-S` to discard relocations and symbols before interleaving an
 existing object. Retained relocations block both transforms, and retained
 symbols block interleaving because their offsets may change. Short import
@@ -354,13 +374,13 @@ The prefix goes before the renamed section. An explicit empty
 `--prefix-alloc-sections=` leaves allocated names alone. ELF symbol
 and name tables retain their names, and an added section keeps the
 name supplied to `--add-section`. ELF group membership, relocations
-and symbols follow section indices even when names repeat. AMD64 COFF
+and symbols follow section indices even when names repeat. x86 COFF
 static section definitions follow their headers unless the command
 explicitly renames their symbols. Use `--prefix-symbols` separately
 to change external names. Both section prefix options apply to
 archive members and are exclusive to objcopy.
 
-## AMD64 COFF section flags
+## COFF section flags
 
 Use `--set-section-flags` on a COFF or BigObj object, or supply flags
 after the new name in `--rename-section`. Both forms match the input
@@ -410,7 +430,7 @@ to each member and an existing index is rebuilt.
 
 ## Symbol names
 
-For an ELF or AMD64 COFF object, rename definitions and external
+For an ELF or x86 COFF object, rename definitions and external
 references together. For example, save these two lines in `/names`.
 
 ```text
@@ -529,7 +549,7 @@ Layout tables, ELF groups, COFF section definitions
 and archive indexes are rebuilt. An explicit `--add-section` still supplies
 its own data. A `--dump-section` reads the original contents.
 
-Inputs may be ELF relocatables, static x86-64 ELF executables, AMD64
+Inputs may be ELF relocatables, static x86-64 ELF executables, x86
 COFF objects (including BigObj), or archives of such objects. Static
 executables retain absolute addresses and lose the entry point and
 program headers. Dynamic images, short imports and raw output are
@@ -624,14 +644,14 @@ strip --strip-unneeded -o /lib/libproof.a /edit.a
 tcc /main.c -L/lib -lproof -o /go.bin
 ```
 
-The tools apply the options independently to each ELF or AMD64 COFF
+The tools apply the options independently to each ELF or x86 COFF
 object. Member order, duplicate names, GNU and BSD long names and plain data
 members are preserved. Existing symbol directories are rebuilt using
 the final definitions and member offsets. An unindexed library stays
 unindexed. Use `ar s` to add a directory. Stripping all symbols normally
 removes the directory and prevents subsequent linking.
 
-Windows libraries may mix ordinary AMD64 COFF objects, BigObj v2 and
+Windows libraries may mix ordinary i386 and AMD64 COFF objects, BigObj v2 and
 short imports. Both tools validate the big-endian symbol directory and
 the optional sorted little-endian directory against member boundaries
 and each other. They preserve NUL-terminated long names and repeated
@@ -655,7 +675,7 @@ The output keeps the input's directory type. System V supports `/` and
 names and `#1/length` fields with optional NUL padding. Both little-endian
 and big-endian `__.SYMDEF` and `__.SYMDEF_64` tables can carry the
 ` SORTED` suffix. Both commands preserve the directory byte order,
-independently of the x86-64 object format. Since ranlib tables have no
+independently of the object format. Since ranlib tables have no
 byte-order tag, the tools check all lengths, names and member offsets
 before choosing an interpretation. Like KTCC they prefer little endian
 if both are valid, including empty all-zero directories.
@@ -753,7 +773,7 @@ An I/O error on a later output leaves earlier completed dumps in place.
 - Rewriting supports i386 and x86-64 ELF relocatable files with ordinary or
   extended section indices, one optional symbol table and RELA relocations.
   i386 also supports REL. Both tools accept ordinary
-  AMD64 COFF objects up to [65,279 addressable sections](https://learn.microsoft.com/en-us/cpp/build/reference/bigobj-increase-number-of-sections-in-dot-obj-file).
+  i386 and AMD64 COFF objects up to [65,279 addressable sections](https://learn.microsoft.com/en-us/cpp/build/reference/bigobj-increase-number-of-sections-in-dot-obj-file).
   BigObj v2 also supports 32-bit section numbers and 20-byte symbols
   within the file and memory limits. Rewrites preserve the input format,
   including in mixed archives. Section definitions, associative COMDAT
@@ -802,6 +822,7 @@ python3 -B tests/stage2-desktop/check-objcopy-target.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-pe.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-sections.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-coff.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-i386.py --bin-dir build/fasm2 --require-upstream --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-xindex.py --bin-dir build/fasm2
 ```
 

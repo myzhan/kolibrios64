@@ -14,9 +14,10 @@ enum { PROGBITS=1, SYMTAB=2, STRTAB=3, RELA=4, NOTE=7, NOBITS=8, REL=9,
        LLVM_ADDRSIG=0x6fff4c03, X86_64_UNWIND=0x70000001,
        WRITE=1, ALLOC=2, EXEC=4, MERGE=16, SHF_GROUP=0x200, SHF_COMPRESSED=0x800,
        GRP_COMDAT=1, LORESERVE=0xff00, ABS=0xfff1, COMMON=0xfff2, XINDEX=0xffff };
-enum { AUTO, RAW, ELF, COFF, IHEX, SREC, PE32, ELF32 };
+enum { AUTO, RAW, ELF, COFF, IHEX, SREC, PE32, ELF32, COFF32 };
 static int elf32,binary_arch;
 static int elf_format(int format) { return format==ELF || format==ELF32; }
+static int coff_format(int format) { return format==COFF || format==COFF32; }
 static int relocation(U32 type) { return type==RELA || type==REL; }
 enum { STB_LOCAL=0, STB_GLOBAL=1, STB_WEAK=2, STT_SECTION=3, STT_FILE=4 };
 typedef struct {
@@ -582,6 +583,7 @@ static int format_code(const char *s) {
     if(same(s,"elf64-x86-64")) return ELF;
     if(same(s,"elf32-i386")) return ELF32;
     if(same(s,"pe-x86-64") || same(s,"pei-x86-64")) return COFF;
+    if(same(s,"pe-i386")) return COFF32;
     if(same(s,"pei-i386")) return PE32;
     return -1;
 }
@@ -885,7 +887,7 @@ static int options(int count,int strip) {
         option_error="compress debug sections before adding a section prefix";
         return 0;
     }
-    if(debug_mode && (input_format==RAW || output_format==RAW || output_format==COFF ||
+    if(debug_mode && (input_format==RAW || output_format==RAW || coff_format(output_format) ||
                       transform() || editing)) {
         option_error="debug compression options require ELF objects without byte or section file edits";
         return 0;
@@ -897,7 +899,7 @@ static int options(int count,int strip) {
         }
     }
     if(padding && output_format!=RAW &&
-       (input_format!=RAW || output_format==COFF || editing || dwo || debug_only)) {
+       (input_format!=RAW || coff_format(output_format) || editing || dwo || debug_only)) {
         option_error="padding requires binary output or a binary resource";
         return 0;
     }
@@ -984,7 +986,7 @@ static int dump_only(void) {
     return dumps && dumps==rule_count && !extract_symbol && !elf_rules && !symbol_prefix && !section_prefix && !alloc_prefix &&
            !all && !debug && !unused && !locals &&
            !temporary && !dwo && !debug_only && !debug_mode && !transform() && !padding && !section_edits() && !entry_edits() &&
-           output_format!=RAW && output_format!=COFF;
+           output_format!=RAW && !coff_format(output_format);
 }
 
 static int strings(unsigned idx) {
@@ -1002,7 +1004,7 @@ static unsigned addrsig_next(const byte **cursor,const byte *end) {
         value|=(b&127)<<shift;
         if(!(b&128)) return value;
     }
-    return 0;
+    return ~0u;  // COFF allows a reference to symbol zero.
 }
 static int pointer_array(unsigned type) {
     return type==INIT_ARRAY || type==FINI_ARRAY || type==PREINIT_ARRAY;
@@ -1338,6 +1340,13 @@ static int big_object(void) {
     return fits(0,6) && u32(source_bytes)==0xffff0000u && u16(source_bytes+4)>=2;
 }
 
+static int coff_target(unsigned cpu) {
+    if((input_format==PE32 || output_format==PE32 ||
+        input_format==COFF32 || output_format==COFF32) && cpu!=COFF_I386) return 0;
+    if((input_format==COFF || output_format==COFF) && cpu!=COFF_AMD64) return 0;
+    return cpu==COFF_AMD64 || cpu==COFF_I386;
+}
+
 static int coff_read(void) {
     static const byte uuid[]={0xc7,0xa1,0xba,0xd1,0xee,0xba,0xa9,0x4b,
                               0xaf,0x20,0xfa,0xf6,0x6a,0xa4,0xdc,0xb8};
@@ -1355,7 +1364,8 @@ static int coff_read(void) {
     const byte *h=source_bytes+pos;
     unsigned cpu=u16(h+(big?6:0)),n=big?u32(h+44):u16(h+2);
     unsigned optional=big?0:u16(h+16);
-    if((cpu!=0x8664 && cpu!=0x14c) || !n) return 0;
+    if((cpu!=COFF_AMD64 && cpu!=COFF_I386) || !n) return 0;
+    if(pe && (input_format==COFF32 || output_format==COFF32)) return 0;
     if(big) {
         for(unsigned i=0;i<sizeof uuid;i++) if(h[12+i]!=uuid[i]) return 0;
         // Anonymous-object payload, flags and metadata are unsupported.
@@ -2563,7 +2573,7 @@ static int emit_elf(void) {
     return 1;
 }
 
-// Rebuild MS64 COFF records instead of copying obsolete file offsets.
+// Rebuild x86 COFF records instead of copying obsolete file offsets.
 // Keep section symbols used by relocations, including their auxiliary
 // section definitions. Reject unsupported auxiliary records before commit.
 static void put16(byte *p,unsigned v) { p[0]=v; p[1]=v>>8; }
@@ -2616,10 +2626,34 @@ static int coff_put_name(byte *field,const char *prefix,const char *name,unsigne
 static unsigned coff_sec(const byte *s,unsigned width) {
     return width==20?u32(s+12):u16(s+12);
 }
+// Original Clink objects from Clang carry .llvm_addrsig. Each ULEB128
+// entry indexes the COFF symbol table including its auxiliary slots.
+// Filtering preserves record order, so the new bytes always fit in place.
+static int coff_addrsig(unsigned i,byte *section,unsigned count) {
+    const byte *p=payload[i],*end=p+sections[i].size;
+    byte *out=result_bytes+u32(section+20);
+    unsigned n=0;
+    while(p<end) {
+        unsigned index=addrsig_next(&p,end);
+        if(index>=count || sym_index[index]==~1u) return 0;
+        unsigned k=sym_index[index];
+        if(k==~0u) continue;
+        do {
+            out[n++]=(k&127)|(k>=128?128:0);
+            k>>=7;
+        } while(k);
+    }
+    if(n<sections[i].size) memset(out+n,0,sections[i].size-n);
+    put32(section+16,n);
+    if(!n) put32(section+20,0);
+    return 1;
+}
+
 static int emit_coff(void) {
     unsigned width=coff_width;
     int big=width==20;
-    if(hdr.type!=1 || hdr.machine!=0x8664 || (!big && u16(source_bytes+16))) return 0;
+    int i386=hdr.machine==COFF_I386;
+    if(hdr.type!=1 || (!big && (u16(source_bytes+16) || (u16(source_bytes+18)&0x2002)))) return 0;
     unsigned head=coff_header+40*(original_count-1),directory=big?48:8;
     unsigned off=u32(source_bytes+directory),count=u32(source_bytes+directory+4),len=0;
     if(count>LIMIT/width || (!off && count) || !fits(off,width*count)) return 0;
@@ -2645,6 +2679,7 @@ static int emit_coff(void) {
         const byte *s=source_bytes+coff_header+40*(i-1);
         unsigned flags=u32(s+36),nr,rel;
         if(u16(s+34) || !relocation_table(source_bytes,input_size,s,head,&rel,&nr)) return 0;
+        if(ends(names[i],".llvm_addrsig") && (nr || (flags&SCN_BSS) || transform())) return 0;
         const Rule *rename=find_rule(RENAME,names[i]);
         const Rule *attr=find_rule(FLAGS,names[i]);
         if(!attr && rename && rename->flags>=0) attr=rename;
@@ -2679,16 +2714,15 @@ static int emit_coff(void) {
             if(n) put32(out+20,p);
             copy_bytes(result_bytes+p,payload[i],sections[i].size);
         }
-        if((all && !extract_symbol) || !nr) {
-            put32(out+36,flags&~RELOC_OVERFLOW);
-            continue;
-        }
-        if(transform()) {
+        int drop=extract_symbol || all;
+        if(drop || !nr) put32(out+36,flags&~RELOC_OVERFLOW);
+        if(!nr || (!i386 && all && !extract_symbol)) continue;
+        if(!drop && transform()) {
             transform_error="cannot transform bytes with retained relocations";
             return 0;
         }
         if(flags&128) return 0;
-        if(!extract_symbol) {
+        if(!drop) {
             unsigned extra=!!(flags&RELOC_OVERFLOW);
             int p=reserve(10ull*(nr+extra),2);
             if(p<0) return 0;
@@ -2700,15 +2734,18 @@ static int emit_coff(void) {
             const byte *r=source_bytes+rel+10*j;
             unsigned k=u32(r+4),type=u16(r+8);
             if(!type) continue; // ABSOLUTE pads relocation records.
-            if(type==15) {      // PAIR contains a displacement, not an index.
+            if(!i386 && type==15) { // AMD64 PAIR contains a displacement, not an index.
                 if(!j || u16(r-2)!=14) return 0;
                 continue;
             }
-            unsigned bytes=type==1?8:type==10?2:type==12?1:4;
-            if(k>=count || type>16 || (U64)u32(r)+bytes>sections[i].size) return 0;
+            unsigned bytes=i386?i386_width(type):type>16?0:type==1?8:type==10?2:type==12?1:4;
+            if(!bytes || (U64)u32(r)+bytes>sections[i].size) return 0;
+            // Absolute i386 R_PCRLONG has no symbol table reference.
+            if(i386 && type==20 && k==~0u) continue;
+            if(k>=count) return 0;
             // Validate even discarded relocations, but let -N remove their
             // targets. A relocation cannot address an auxiliary record.
-            required[k]=extract_symbol?2:1;
+            required[k]=drop?2:1;
         }
     }
     unsigned dbg=big?0xfffffffeu:0xfffe;
@@ -2718,9 +2755,10 @@ static int emit_coff(void) {
         const byte *s=table+width*i;
         unsigned sec=coff_sec(s,width),aux=s[width-1];
         if(aux>=count-i || (sec>=original_count && sec<dbg)) return 0;
-        if(extract_symbol) {
-            if(required[i]==2) required[i]=0;
-            for(unsigned j=1;j<=aux;j++) if(required[i+j]) return 0;
+        if(required[i]==2) required[i]=0;
+        for(unsigned j=1;j<=aux;j++) {
+            if(required[i+j]) return 0;
+            sym_index[i+j]=~1u; // distinguish an auxiliary from a removed symbol
         }
         if(s[width-2]==105 && !sec && !u32(s+8)) {
             const byte *a=s+width;
@@ -2772,11 +2810,14 @@ static int emit_coff(void) {
         if(!coff_index[i]) continue;
         byte *s=coff_section(i);
         if(!coff_put_name(s,prefix_for(i),names[i],base,1)) return 0;
+        if(!extract_symbol && ends(coff_original[i],".llvm_addrsig") &&
+           !coff_addrsig(i,s,count)) return 0;
         unsigned rel,nr;
         if(!relocation_table(result_bytes,used,s,coff_header+40*selected_count,&rel,&nr)) return 0;
         for(unsigned j=0;j<nr;j++) {
             byte *k=result_bytes+rel+j*10+4;
-            if(!u16(k+4) || u16(k+4)==15) continue;
+            unsigned type=u16(k+4);
+            if(!type || (!i386 && type==15) || (i386 && type==20 && u32(k)==~0u)) continue;
             unsigned id=sym_index[u32(k)];
             if(id>=kept) return 0;
             put32(k,id);
@@ -2815,7 +2856,13 @@ static int emit_coff(void) {
                     // Reset length, relocations, lines and checksum. Keep
                     // the COMDAT parent and selection immediately following.
                     if(extract_symbol) memset(a,0,12);
-                    else put16(a+4,u16(coff_section(sec)+32));
+                    else {
+                        put16(a+4,u16(coff_section(sec)+32));
+                        if(ends(coff_original[sec],".llvm_addrsig")) {
+                            put32(a,u32(coff_section(sec)+16));
+                            put32(a+8,0);  // old checksum covered different symbol numbers
+                        }
+                    }
                     unsigned parent=u16(a+12);
                     if(big) parent|=u16(a+16)<<16;
                     // Associative COMDATs refer to their parent. LLVM
@@ -3216,16 +3263,14 @@ static const char *rewrite_object(const char *src) {
         if(!elf_read()) return elf32?"invalid or unsupported ELF32 input":"invalid or unsupported ELF64 input";
     } else {
         if(!coff_read()) return "unsupported input format";
-        if(((input_format==PE32 || output_format==PE32) && hdr.machine!=0x14c) ||
-           ((input_format==COFF || output_format==COFF) && hdr.machine!=0x8664))
-            return "PE machine does not match target";
+        if(!coff_target(hdr.machine)) return "PE machine does not match target";
         coff=1;
     }
-    if(elf_rules && (coff || output_format==RAW || output_format==COFF))
+    if(elf_rules && (coff || output_format==RAW || coff_format(output_format)))
         return "symbol binding requires ELF output";
-    if(dwo && (coff || input_format==RAW || output_format==RAW || output_format==COFF))
+    if(dwo && (coff || input_format==RAW || output_format==RAW || coff_format(output_format)))
         return "split DWARF requires ELF input and output";
-    if(debug_only && (coff || output_format==RAW || output_format==COFF))
+    if(debug_only && (coff || output_format==RAW || coff_format(output_format)))
         return "separate debug information requires ELF output";
     if(debug_mode && coff) return "debug compression options require ELF input";
     if(!coff) original_count=sec_count;
@@ -3235,7 +3280,7 @@ static const char *rewrite_object(const char *src) {
                 return "section matches both remove and copy options";
     }
     if(editing || dumps) {
-        if(coff || output_format==COFF || (editing && output_format==RAW))
+        if(coff || coff_format(output_format) || (editing && output_format==RAW))
             return "section files require ELF objects";
         const char *error=section_files();
         if(error) return error;
@@ -3253,7 +3298,7 @@ static const char *rewrite_object(const char *src) {
         if(hdr.type==2) return rewrite_pe();
         if(!emit_coff()) return "invalid or unsupported COFF object";
     } else {
-        if(output_format==COFF) return "use objconv for ELF to COFF conversion";
+        if(coff_format(output_format)) return "use objconv for ELF to COFF conversion";
         if(extract_symbol) hdr.entry=0;
         else if(!place_entry(&hdr.entry)) return "entry address out of range";
         if(add_count && (dwo==EXTRACT_DWO || !prepare_additions()))
@@ -3561,8 +3606,8 @@ static void ar_sort(ArExport *v,unsigned n,const byte *names) {
 // strings, plus an explicit DLL export name for EXPORTAS.
 static const char *ar_import(Archive *a,ArMember *m) {
     const byte *p=source_bytes;
-    if(input_size<20 || u16(p+4) || u16(p+6)!=0x8664 ||
-       u32(p+12)>input_size-20) return "invalid AMD64 short import header";
+    if(input_size<20 || u16(p+4) || !coff_target(u16(p+6)) ||
+       u32(p+12)>input_size-20) return "invalid x86 short import header";
     unsigned end=20+u32(p+12);
     if(end!=input_size) {
         if(!a->darwin || input_size-end>7 || (input_size&7)) return "bad import size";
@@ -3755,14 +3800,15 @@ static const char *rewrite_archive(byte *file,unsigned size) {
         source_bytes=file+m->input+AR_HEADER+m->extra;
         input_size=m->size;
         int elf=input_size>=4 && u32(source_bytes)==0x464c457f;
-        int coff=(input_size>=2 && u16(source_bytes)==0x8664) || big_object();
+        int coff=(input_size>=2 && (u16(source_bytes)==COFF_AMD64 ||
+                                    u16(source_bytes)==COFF_I386)) || big_object();
         const byte *content=source_bytes;
         unsigned n=m->size;
         if(!coff && input_size>=4 && u32(source_bytes)==0xffff0000u) {
             const char *error=ar_import(a,m);
             if(error) return error;
         } else if(elf || coff) {
-            if((elf && input_format==COFF) || (coff && elf_format(input_format)))
+            if((elf && coff_format(input_format)) || (coff && elf_format(input_format)))
                 return "unexpected archive member format";
             const char *error=rewrite_object(0);
             if(error) return error;
@@ -3869,6 +3915,7 @@ int object_main(const char *args,int strip) {
         print(tool); print(" targets for i386 and i386:x86-64\r\n"
               "  elf32-i386               ELF32 relocatable objects\r\n"
               "  elf64-x86-64             ELF64 relocatable objects\r\n"
+              "  pe-i386                  i386 COFF objects and BigObj\r\n"
               "  pe-x86-64, pei-x86-64    AMD64 COFF objects and BigObj\r\n"
               "  binary                   raw bytes\r\n");
         if(!strip) print("  pei-i386, pei-x86-64     PE32 and PE32+ images\r\n"
