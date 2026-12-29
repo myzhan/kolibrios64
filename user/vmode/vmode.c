@@ -264,10 +264,117 @@ static void draw_viewport(void)
     }
 }
 
+/* Snapshot on demand. Periodic panel redraws would become measurements
+ * themselves, biasing idle intervals and evicting the drag being studied. */
+struct Sample {
+    uint64_t end, compose, submit, motion, compared, flags;
+};
+struct Samples {
+    uint64_t count, period, deferred, hz;
+    struct Sample ring[64];
+};
+_Static_assert(sizeof(struct Samples)==3104, "DISPLAY_FRAME_STATS");
+static struct Samples stats;
+static unsigned timing;
+
+static unsigned tenths(uint64_t cycles)
+{
+    if (cycles > UINT64_MAX/10000) return 999999;
+    uint64_t scaled = cycles * 10000;
+    uint64_t t = scaled/stats.hz + (scaled%stats.hz >= (stats.hz+1)/2);
+    return t > 999999 ? 999999 : (unsigned)t;
+}
+
+static char *millis(char *p, unsigned t)
+{
+    p = number(p, t/10);
+    *p++ = '.';
+    *p++ = '0' + t%10;
+    return append(p, " ms");
+}
+
+static void percentile(unsigned y, const char *name, unsigned values[], unsigned count)
+{
+    char text[40];
+    draw_text(16, y, INK, name);
+    if (!count) {
+        draw_text(262, y, INK, "No samples");
+        return;
+    }
+    for (unsigned i = 1; i < count; ++i) {
+        unsigned j = i, v = values[i];
+        while (j && values[j-1] > v) {
+            values[j] = values[j-1];
+            --j;
+        }
+        values[j] = v;
+    }
+    millis(text, values[(count-1)/2]);
+    draw_text(262, y, INK, text);
+    unsigned p95 = values[(count*95-1)/100];
+    millis(text, p95);
+    draw_text(412, y, p95 > tenths(stats.period) ? RED : ACCENT, text);
+}
+
+static void draw_timing(void)
+{
+    char text[68];
+    unsigned compose[64], submit[64], motion[64], intervals[64];
+    unsigned drags = 0, pairs = 0, pipe = 0, partial = 0, watchdog = 0;
+    draw_text(16, 14, ACCENT, "GOP frame timing");
+    button(378, 10, 174, GREY, "F11 / Esc   Back");
+    if (OS(SYS_SYSTEM, DISPLAY_MODE, 11, &stats, sizeof(stats)) != 0 ||
+        !stats.count || !stats.hz || !stats.period) {
+        draw_text(16, 52, INK, "No calibrated GOP samples available.");
+        return;
+    }
+    unsigned n = stats.count > 64 ? 64 : (unsigned)stats.count;
+    unsigned first = (unsigned)stats.count - n;
+    for (unsigned i = 0; i < n; ++i) {
+        const struct Sample *s = &stats.ring[(first+i)&63];
+        compose[i] = tenths(s->compose);
+        submit[i] = tenths(s->submit);
+        pipe += (s->flags&3) == 1;
+        watchdog += (s->flags&3) == 2;
+        partial += (s->flags&4) != 0;
+        if (s->motion) {
+            motion[drags++] = tenths(s->motion);
+            const struct Sample *prev = &stats.ring[(first+i-1)&63];
+            if (i && prev->motion && s->end > prev->end)
+                intervals[pairs++] = tenths(s->end-prev->end);
+        }
+    }
+    char *p = millis(append(text, "Budget "), tenths(stats.period));
+    p = number(append(p, "     Frames "), n);
+    number(append(p, "     Drag samples "), drags);
+    draw_text(16, 46, INK, text);
+    box(12, 76, 546, 24, BLUE);
+    draw_text(16, 80, ACCENT, "CPU timings");
+    draw_text(262, 80, ACCENT, "Median");
+    draw_text(412, 80, ACCENT, "95th pct");
+    percentile(108, "Composition", compose, n);
+    percentile(134, "Framebuffer submit", submit, n);
+    percentile(160, "Drag sample to submit", motion, drags);
+    percentile(186, "Drag frame interval", intervals, pairs);
+    p = number(append(text, "Partial "), partial);
+    p = number(append(p, "     Pipe paced "), pipe);
+    number(append(p, "     Watchdog "), watchdog);
+    draw_text(16, 222, INK, text);
+    number(append(text, "Coalesced passes since boot: "), (unsigned)stats.deferred);
+    draw_text(16, 248, INK, text);
+    draw_text(16, 284, INK, "Drag this window, then press Space for a new snapshot.");
+    draw_text(16, 310, INK, "Timing ends at CPU submission. Panel latency is excluded.");
+}
+
 static void draw(void)
 {
     char text[48];
     box(0, 0, WIDTH, HEIGHT, PAPER);
+    if (timing) {
+        draw_timing();
+        present(WIDTH, HEIGHT);
+        return;
+    }
     unsigned backend = display_info.flags & 255;
     if (scanout <= 0) draw_text(16, 16, RED, "No active display surface.");
     else {
@@ -278,6 +385,7 @@ static void draw(void)
     if (backend == GOP && scanout > 0) {
         draw_text(16, 78, INK, "Firmware selects the output mode at boot.");
         draw_text(16, 104, INK, "Ctrl+Alt+F9 cycles Fit, Fill and Safe Area.");
+        button(176, 12, 144, GREY, "F11  Timing");
         draw_viewport();
         if (display_info.flags & INTEL_DP) draw_dp_link();
         draw_dp_audio(display_info.flags & INTEL_DP);
@@ -380,6 +488,14 @@ static void secondary(void)
 static void click(unsigned xy)
 {
     unsigned x = xy & 65535, y = xy >> 16;
+    if (timing) {
+        if (x >= 378 && x < 552 && y >= 10 && y < 34) timing = 0;
+        return;
+    }
+    if ((display_info.flags & 255) == GOP && x >= 176 && x < 320 && y >= 12 && y < 36) {
+        timing = 1;
+        return;
+    }
     if (x >= VIEW_X && x < VIEW_X+VIEW_W && viewport() >= 0) {
         if (y >= VIEW_Y && y < VIEW_Y+24) {
             toggle_viewport(SAFE);
@@ -429,6 +545,11 @@ static int key(unsigned event, unsigned backend)
 {
     unsigned scan = event >> 8, ch = event & 255;
     if (scan & 128) return 1;
+    if (scan == 0x57 && backend == GOP) { timing ^= 1; return 1; }
+    if (timing) {
+        if (scan == 1) timing = 0;
+        return 1;
+    }
     if (scan == 1) {
         if (!(display_info.flags & OWN_PREVIEW)) return 0;
         change(REVERT, 0);
@@ -493,7 +614,7 @@ int vmode_main(void)
         long events = OS(SYS_WAIT, KEY | CLICK | CLOSE, test_deadline ? 1 : 40, 0, 0);
         uint64_t previous_flags = display_info.flags;
         scanout = query_display(&display_info);
-        redraw = events || !test_deadline || previous_flags != display_info.flags;
+        redraw = events || (!timing && (!test_deadline || previous_flags != display_info.flags));
         if (events < 0 || (events & CLOSE)) break;
         unsigned backend = display_info.flags & 255;
         if (events & KEY) { if (!key(key_event(), backend)) break; }

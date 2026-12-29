@@ -149,7 +149,7 @@ def check(work, bin_dir):
         # Exercise the NEC8 boot default without injecting USB diagnostics.
         ('video/display-mode.inc', 'if defined K64_USB_DIAG', 'if 1'),
         # Measure the actual comparison span, then check every logical
-        # pixel against the shadow. No counters in the release renderer.
+        # pixel against the shadow independently of the runtime statistics.
         ('video/gop-update.inc', 'video_gop_native:', """video_gop_native:
         xor     r14d,r14d"""),
         ('video/gop-update.inc', '        add     ecx,32', """        add     r14d,32
@@ -163,8 +163,11 @@ def check(work, bin_dir):
         imul    ecx,[video_logical_height]
         shr     ecx,3
         repe    cmpsq
+        jne     .stale
+        cmp     [video_frame_bytes],r14
         lea     rsi,[.ok_trace]
         je      .print_trace
+.stale:
         lea     rsi,[.bad_trace]
 .print_trace:
         call    com1_puts
@@ -434,9 +437,22 @@ fixture_regs rb 0xc5000'''),
         hw['wait_frame'](art, 'moving', nec['viewport_probe'](link_line, [(292, 196)], native=True))
         send('mouse_move -96 -64')
         hw['wait_frame'](art, 'returned', panel)
+        # Feed a burst without waiting for a repaint after each report.
+        # Intermediate frames may be dropped. The two endpoints must
+        # still land on the exact pixels while the grab remains live.
+        burst_at = (art / 'serial.log').stat().st_size
+        for sign, endpoint in [(1, (292, 180)), (-1, (196, 132))]:
+            for _ in range(24):
+                hw['monitor'](art, f'mouse_move {4*sign} {2*sign}')
+                time.sleep(.012)
+            hw['wait_frame'](art, f'burst-{sign}', nec['viewport_probe'](
+                link_line, [endpoint], native=True))
         send('mouse_button 0')
         after = hw['capture'](art, name='released.ppm')
         trace = (art/'serial.log').read_bytes()
+        burst = trace[burst_at:].count(b'CFL-DRAG-RECT')
+        assert 2 <= burst <= 48, burst
+        print('PASS 48 USB motion reports, both 4K endpoints, saved drag updates', burst)
         assert b'CFL-DRAG-RECT' in trace
         assert b'CFL-STALE' not in trace, trace[-700:]
         spans = [int(n, 16) for n in re.findall(rb'CFL-DAMAGE 0x([0-9A-F]{16})', trace)]
@@ -444,10 +460,22 @@ fixture_regs rb 0xc5000'''),
         # moving by (96,64) fits in a padded 680x430 bounding box.
         assert any(0 < n <= 16384 for n in spans), spans
         assert any(570*366*4 <= n <= 680*430*4 for n in spans), spans
-        print('PASS 4K partial comparison bytes and full shadow parity', spans)
+        print('PASS 4K comparison counters and full shadow parity', len(spans), min(spans), max(spans))
         crop = hw['runtime']['crop']
         assert crop(before, 760, 200, 75, 280) == crop(after, 760, 200, 75, 280)
         print('PASS 4K USB title drag, saved rectangle and restoration after release')
+        # VMODE reads the BSP ring via the real display syscall. A fallback
+        # string alone must not satisfy the data-row assertion.
+        send('sendkey f11 40')
+        hw['wait_frame'](art, 'frame-timing', nec['viewport_probe']([
+            (14, 'GOP frame timing', '326684', 'f0f0f0'),
+            (46, 'Budget 16.7 ms', '121212', 'f0f0f0'),
+            (108, 'Composition', '121212', 'f0f0f0'),
+            (160, 'Drag sample to submit', '121212', 'f0f0f0'),
+        ], [(196, 132)], native=True))
+        send('sendkey esc 40')
+        hw['wait_frame'](art, 'timing-back', panel)
+        print('PASS VMODE frame timing snapshot and USB keyboard return')
         send('sendkey f10 40')
         hw['wait_frame'](art, 'inset', inset)
         # Move to the lower left, then back to the relocated launcher.

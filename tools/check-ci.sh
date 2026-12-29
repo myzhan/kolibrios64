@@ -963,6 +963,7 @@ case ${1:-} in
             run_check "$(basename "$check" .py)" python3 "$check"
         done
         run_check boot-contract python3 tools/check-boot-contract.py --artifact "$bin/BOOTX64.EFI"
+        run_check vmode-timing python3 -B tests/stage2-desktop/check-vmode-timing.py
         run_check desktop-size python3 tests/stage2-fs/check-desktop-size.py
         run_check image python3 tests/stage2-desktop/check-ventoy-image.py --bin-dir "$bin"
         ;;
