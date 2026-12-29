@@ -53,7 +53,9 @@ video_gop_update:
         mov     eax,[video_logical_height]
         cmp     eax,[video_gop_fit_height]
         jne     .scaled
-        test    byte [video_gop_origin],7
+        cmp     byte [app_tasks_ready],0    ; OSFXSR and CR0.TS are set up
+        je      .scaled
+        test    byte [video_gop_origin],15
         jz      video_gop_native
 .scaled:
         mov     r12, [video_canvas_ptr]
@@ -189,6 +191,10 @@ video_gop_update:
 ; No framebuffer reads, per-pixel resampling or MMIO stores to the gap.
 ; The generic path handles padding, odd widths, scaling and RGBX.
 video_gop_native:
+        ; Preserve the interrupted SSE state. No MXCSR changes or FP math.
+        sub     rsp,32
+        movdqu  [rsp],xmm0
+        movdqu  [rsp+16],xmm1
         mov     rsi,[video_canvas_ptr]
         mov     rdi,[video_shadow_ptr]
         mov     r8,[video_gop_origin]
@@ -209,25 +215,47 @@ video_gop_native:
         cmp     ecx,eax
         jae     .advance
 .next:
-        repeat 4
-                mov     rdx,[rsi+rcx+(%-1)*8]
-                cmp     rdx,[rdi+rcx+(%-1)*8]
-                je      @f
-                mov     [rdi+rcx+(%-1)*8],rdx
-                mov     [r8+rcx+(%-1)*8],rdx
-            @@:
+        ; Compare four pixels at once. A mixed group still writes only
+        ; the changed 64-bit pairs. Adjacent dirty pairs share one store.
+        repeat 2, n:0
+                movdqu  xmm0,[rsi+rcx+(%-1)*16]
+                movdqu  xmm1,[rdi+rcx+(%-1)*16]
+                pcmpeqd xmm1,xmm0
+                movmskps edx,xmm1
+                cmp     edx,15
+                je      .skip#n
+                cmp     edx,12
+                jae     .lo#n
+                and     edx,3
+                cmp     edx,3
+                je      .hi#n
+                movdqu  [rdi+rcx+(%-1)*16],xmm0
+                movdqa  [r8+rcx+(%-1)*16],xmm0
+                jmp     .skip#n
+            .lo#n:
+                movq    [rdi+rcx+(%-1)*16],xmm0
+                movq    [r8+rcx+(%-1)*16],xmm0
+                jmp     .skip#n
+            .hi#n:
+                movhps  [rdi+rcx+(%-1)*16+8],xmm0
+                movhps  [r8+rcx+(%-1)*16+8],xmm0
+            .skip#n:
         end repeat
         add     ecx,32
         cmp     ecx,eax
         jb      .next
 .advance:
         dec     r10d
-        jz      .done
+        jz      .restore
         add     rsi,r9
         add     rdi,r9
         add     r8,r9
         add     r11,8
         jmp     .band
+.restore:
+        movdqu  xmm0,[rsp]
+        movdqu  xmm1,[rsp+16]
+        add     rsp,32
 .done:
         video_leave
         ret

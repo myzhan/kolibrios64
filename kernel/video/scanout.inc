@@ -51,6 +51,19 @@ video_render_scanout:
         xor     ecx, ecx
         cmp     dword [rsp+4], VIDEO_FMT_RGBX
         je      .rgb_pixel
+        cmp     r14d,[video_logical_width]
+        jne     .bgr_pixel
+        ; A 1:1 BGRX row needs neither column lookup nor conversion.
+        ; Respect both horizontal borders and the destination pitch.
+        test    edi,7
+        jnz     .bgr_pixel
+        mov     ecx,r14d
+        shr     ecx,1
+        rep     movsq
+        test    r14d,1
+        jz      .margin
+        movsd
+        jmp     .margin
 .bgr_pixel:
         mov     eax, [rbp + rcx*4]
         mov     eax, [rsi + rax*4]
@@ -70,6 +83,7 @@ video_render_scanout:
         jb      .rgb_pixel
 .next:
         lea     rdi, [rdi + r14*4]
+.margin:
         mov     ecx, [rsp+12]
         xor     eax, eax
         rep     stosd
