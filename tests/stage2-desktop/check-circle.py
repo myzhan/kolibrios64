@@ -15,6 +15,7 @@ ROOT = HW['REPO']
 MASK_HASH = '4472cadf279166c1fec30186fc8d524313eec93ae74e3f989e21db31d3203506'
 YELLOW = bytes.fromhex('cccc00')
 BLUE = bytes.fromhex('5599cc')
+SAMPLES = tuple(1024*y+x for y in range(102, 228, 4) for x in range(102, 228, 4))
 
 
 def pixel(frame, x, y):
@@ -23,7 +24,7 @@ def pixel(frame, x, y):
 
 
 def tiles(frame):
-    return [pixel(frame, x, y) for y in range(102, 228, 4) for x in range(102, 228, 4)]
+    return [frame[i*3:i*3+3] for i in SAMPLES]
 
 
 def check(art, bin_dir):
@@ -35,7 +36,11 @@ def check(art, bin_dir):
     with HW['machine'](art, bin_dir, disk, serial=f'file:{serial}'):
         ui = DESKTOP['Desktop'](art)
         ui.wait('boot', lambda _: serial.is_file() and b'K64-FOUNDATION-OK' in serial.read_bytes())
-        desktop = ui.wait('desktop behind Circle', tiles)
+        # The boot marker can precede the first desktop scanout. Compare
+        # transparency and restoration to the wallpaper, never a boot frame.
+        base = (ROOT / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+        desktop = [base[i*4:i*4+3][::-1] for i in SAMPLES]
+        ui.wait('desktop behind Circle', lambda f: tiles(f) == desktop)
         launch = runpy.run_path(str(HERE / 'check-ac97snd.py'))['run_command']
         launch(ui, '/kolibrios/develop/examples/circle')
 
