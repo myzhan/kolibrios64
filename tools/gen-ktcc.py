@@ -61,6 +61,11 @@ bit_builtins = [('bswap'+str(width), 'BSWAP', width) for width in (16, 32, 64)]
 bit_builtins += [(name+suffix, name.upper(), width)
                  for name in ('clz', 'ctz', 'ffs', 'popcount', 'parity')
                  for suffix, width in (('', 32), ('l', 64), ('ll', 64))]
+overflow_builtins = [(op+'_overflow', op.upper(), '-1') for op in ('add', 'sub', 'mul')]
+overflow_builtins += [(sign+op+suffix+'_overflow', op.upper(),
+                       kind + (' | VT_UNSIGNED' if sign == 'u' else ''))
+                      for op in ('add', 'sub', 'mul') for sign in ('s', 'u')
+                      for suffix, kind in (('', 'VT_INT'), ('l', 'VT_LLONG'), ('ll', 'VT_LLONG'))]
 with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     d = Path(tmp)
     for f in src.iterdir():
@@ -244,7 +249,7 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 assert s.count(marker)==1
                 s=s.replace(marker,marker+''.join(
                     f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")'
-                    for name, _, _ in bit_builtins))
+                    for name, _, _ in bit_builtins+overflow_builtins))
             if f.name=='tccgen.c':
                 # Keep the C implementation in both the native compiler
                 # and the self-hosted source. A prototype records metadata
@@ -253,10 +258,14 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                     assert s.count(marker)==1, marker
                     return s.replace(marker,before+marker+after)
                 s=insert_gen('ST_FUNC void unary(void)\n{',
-                             before=(app/'builtins.c').read_text()+'\n')
+                             before=''.join((app/name).read_text()+'\n'
+                                            for name in ('builtins.c', 'overflow.c')))
                 s=insert_gen('    case TOK_builtin_expect:',before=''.join(
                     f'    case TOK_builtin_{name}: k64_bit_builtin(K64_{op}, {width}); break;\n'
                     for name, op, width in bit_builtins))
+                s=insert_gen('    case TOK_builtin_expect:',before=''.join(
+                    f'    case TOK_builtin_{name}: k64_overflow(K64_{op}, {kind}); break;\n'
+                    for name, op, kind in overflow_builtins))
                 s=insert_gen('/* Parse GNUC __attribute__ extension.',
                              before=(app/'callbacks.c').read_text()+'\n')
                 s=insert_gen('            if (tcc_state->warn_unsupported)',

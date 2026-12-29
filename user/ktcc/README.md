@@ -163,6 +163,16 @@ variable operands. No POPCNT, LZCNT or BMI instructions are required.
 For zero, `ffs` returns zero. KTCC returns the operand width for
 `clz(0)` and `ctz(0)`, which have undefined results in GCC.
 
+Use `__builtin_add_overflow(a, b, &result)`, `__builtin_sub_overflow`
+or `__builtin_mul_overflow` for checked integer arithmetic. The generic
+forms preserve mixed signedness and compare the full result against the
+range of the destination. They store its low bits even on overflow and
+return a `_Bool`. The result must point to a writable signed or unsigned
+8-, 16-, 32- or 64-bit integer. The typed forms, e.g.
+`__builtin_sadd_overflow` and `__builtin_umulll_overflow`, convert
+both inputs to the selected type first. Use `s` or `u` before the operation
+and append `l` or `ll` after it for the 64-bit variants.
+
 As in the original compiler, a nonzero numeric `-O` level defines
 `__OPTIMIZE__` and `-O0` removes it. This only affects preprocessing.
 Use `-iwithprefix dir` for a system include directory under the current

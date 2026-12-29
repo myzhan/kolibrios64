@@ -534,6 +534,7 @@ run_qemu_desktop() {
     run_check ktcc-alias python3 -B tests/stage2-desktop/check-ktcc-alias.py --bin-dir "$bin"
     run_check objcopy-pe python3 -B tests/stage2-desktop/check-objcopy-pe.py --bin-dir "$bin"
     run_check ktcc-bits python3 -B tests/stage2-desktop/check-ktcc-bits.py --bin-dir "$bin"
+    run_check ktcc-overflow python3 -B tests/stage2-desktop/check-ktcc-overflow.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {
