@@ -4,9 +4,12 @@ VIDEO_MAX_HELPERS = 3
 VIDEO_STRIPE_ROWS = 16
 VIDEO_HELPER_BYTES = 512*1024
 
+; EAX = bytes in [R12D,R13D). Return the number of offers in EAX.
 video_dispatch:
         video_enter
         xor     ebx,ebx
+        cmp     eax,VIDEO_HELPER_BYTES
+        jb      .out
         cmp     byte [video_gop_wc],1
         jne     .out
         cmp     byte [app_smp_enabled],1
@@ -15,36 +18,8 @@ video_dispatch:
         jne     .out
         cmp     dword [smp_online_count],2
         jb      .out
-        mov     ecx,[video_logical_height]
-        xor     edx,edx
-        mov     eax,[video_canvas_stride]
-        imul    eax,ecx
-        cmp     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
-        jne     .size
-        ; Use actual covered bytes, ignoring empty rows between updates.
-        ; Bound work stealing to the first through last damaged row.
-        xor     eax,eax
-        mov     edx,ecx
-        xor     r8d,r8d
-        xor     r9d,r9d
-.row:
-        mov     r10d,[video_damage_rows+r8*8+4]
-        sub     r10d,[video_damage_rows+r8*8]
-        jbe     .skip
-        add     eax,r10d
-        cmp     edx,r8d
-        cmova   edx,r8d
-        lea     r9d,[r8+1]
-.skip:
-        inc     r8d
-        cmp     r8d,ecx
-        jb      .row
-        mov     ecx,r9d
-.size:
-        cmp     eax,VIDEO_HELPER_BYTES
-        jb      .out
-        mov     [video_smp_cursor],edx
-        mov     [video_smp_end],ecx
+        mov     [video_smp_cursor],r12d
+        mov     [video_smp_end],r13d
         mov     esi,eax
 .offer:
         call    app_smp_find_lane

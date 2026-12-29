@@ -15,6 +15,19 @@ fixture_wc_resolve:
 fixture_wc_boot:
         video_enter
         sub     rsp,64
+        ; A delayed IPI has not claimed its offer. Join must reclaim
+        ; the lane without waiting or counting a previous frame's work.
+        lea     rax,[rsp+32-APP_SMP_STATE]
+        mov     [video_scan_workers],rax
+        mov     dword [rsp+32],APP_SMP_VIDEO
+        mov     ebx,1
+        mov     r14d,256
+        call    video_join
+        mov     qword [video_scan_workers],0
+        cmp     dword [rsp+32],APP_SMP_IDLE
+        jne     .bad
+        cmp     r14d,256
+        jne     .bad
         mov     byte [fixture_wc_fail],1
         call    cfl_wc_init
         cmp     byte [fixture_wc_fail],0

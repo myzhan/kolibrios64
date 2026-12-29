@@ -123,6 +123,10 @@ video_gop_origin:       dq 0
 video_gop_fit_width:    dd 0
 video_gop_fit_height:   dd 0
         align 8
+video_damage_top        dd 0
+video_damage_end        dd 0
+video_damage_bytes      dd 0
+        align 8
 video_damage_rows:      rq DISPLAY_MAX_HEIGHT
 video_gop_present_kind: db 0
 video_gop_seeded:       db 0

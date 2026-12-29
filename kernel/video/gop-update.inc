@@ -64,6 +64,17 @@ video_gop_update:
         mov     r15d, [video_gop_fit_height]
         mov     rbp, [video_gop_origin]
         xor     ebx, ebx
+        mov     eax,[video_logical_height]
+        cmp     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
+        jne     .height
+        mov     ebx,[video_damage_top]
+        mov     eax,[video_canvas_stride]
+        imul    eax,ebx
+        add     r12,rax
+        add     r13,rax
+        mov     eax,[video_damage_end]
+.height:
+        mov     [rsp+8],eax
 .row:
         mov     rsi, r12
         mov     rdi, r13
@@ -181,7 +192,7 @@ video_gop_update:
         add     r12, rax
         add     r13, rax
         inc     ebx
-        cmp     ebx, [video_logical_height]
+        cmp     ebx, [rsp+8]
         jb      .row
         video_leave
         ret
@@ -195,13 +206,21 @@ video_gop_native:
         sub     rsp,32
         movdqu  [rsp+32],xmm0
         movdqu  [rsp+48],xmm1
+        xor     r12d,r12d
+        mov     r13d,[video_logical_height]
+        mov     eax,[video_canvas_stride]
+        imul    eax,r13d
+        cmp     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
+        jne     .dispatch
+        mov     r12d,[video_damage_top]
+        mov     r13d,[video_damage_end]
+        mov     eax,[video_damage_bytes]
+.dispatch:
         call    video_dispatch
         mov     ebx,eax
         xor     r14d,r14d
         test    ebx,ebx
         jnz     .shared
-        xor     r12d,r12d
-        mov     r13d,[video_logical_height]
         call    video_native_range
         jmp     .total
 .shared:

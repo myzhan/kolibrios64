@@ -178,6 +178,8 @@ def check(work, bin_dir):
         jb      .stale
 .serial:
         mov     r14,[fixture_compare_bytes]
+        cmp     [video_damage_bytes],r14d
+        jne     .stale
         cmp     [video_frame_bytes],r14
         lea     rsi,[.ok_trace]
         je      .print_trace
@@ -251,7 +253,6 @@ def check(work, bin_dir):
          + (HERE / 'intel-wc-fixture.inc').read_text()
          + (HERE / 'intel-cfl-fixture.inc').read_text() + '\ncfl_init:'),
         ('video/data.inc', 'cfl_active:             db 0', '''cfl_active:             db 0
-align 4
 align 8
 fixture_compare_bytes dq 0
 fixture_drag_bytes dq 0
