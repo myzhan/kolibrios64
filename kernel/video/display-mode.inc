@@ -345,6 +345,40 @@ video_display_mode:
         video_leave
         ret
 
+video_boot_desktop:
+        cmp     byte [cfl_active],0
+        je      .done
+        cmp     byte [video_gpu_online],0
+        jne     .done
+        mov     eax,[video_gop_width]
+        cmp     eax,VIDEO_ST_WIDTH
+        jb      .done
+        cmp     eax,DISPLAY_MAX_WIDTH
+        ja      .done
+        mov     ecx,[video_gop_height]
+        cmp     ecx,VIDEO_ST_HEIGHT
+        jb      .done
+        cmp     ecx,DISPLAY_MAX_HEIGHT
+        ja      .done
+        ; Two 32-bit surfaces, with a further 64 MiB left for startup.
+        inc     eax
+        and     eax,-2
+        imul    eax,ecx
+        lea     eax,[rax*8+64*1024*1024+MM_PAGE_SIZE-1]
+        shr     eax,MM_PAGE_SHIFT
+        mov     rdx,[mm_pmm_state+MM_PMM_STATE.free_pages]
+        add     rdx,[mm_high_free]
+        cmp     rdx,rax
+        jb      .done
+        sub     rsp,40
+        call    video_match_output
+        add     rsp,40
+        test    eax,eax
+        jnz     .done
+        mov     dword [video_follow_output],1
+.done:
+        ret
+
 ; Track only committed output changes, outside the GPU transfer path.
 ; Do not retry a failed allocation every frame under memory pressure.
 video_follow_pump:

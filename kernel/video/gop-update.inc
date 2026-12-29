@@ -38,6 +38,24 @@ video_gop_seed:
 video_gop_update:
         video_enter
         cld
+        cmp     dword [video_gop_format], VIDEO_FMT_BGRX
+        jne     .scaled
+        mov     eax,[video_logical_width]
+        test    eax,7
+        jnz     .scaled
+        cmp     eax,[video_gop_fit_width]
+        jne     .scaled
+        cmp     eax,[video_gop_pitch]
+        jne     .scaled
+        shl     eax,2
+        cmp     eax,[video_canvas_stride]
+        jne     .scaled
+        mov     eax,[video_logical_height]
+        cmp     eax,[video_gop_fit_height]
+        jne     .scaled
+        test    byte [video_gop_origin],7
+        jz      video_gop_native
+.scaled:
         mov     r12, [video_canvas_ptr]
         mov     r13, [video_shadow_ptr]
         mov     r14d, [video_gop_fit_width]
@@ -148,5 +166,31 @@ video_gop_update:
         inc     ebx
         cmp     ebx, [video_logical_height]
         jb      .row
+        video_leave
+        ret
+
+; Native aligned BGRX scanout. Compare in cached RAM and write only
+; changed pixel pairs, even between distant edges of a moving window.
+; No framebuffer reads, per-pixel resampling or MMIO stores to the gap.
+; The generic path handles padding, odd widths, scaling and RGBX.
+video_gop_native:
+        mov     rsi,[video_canvas_ptr]
+        mov     rdi,[video_shadow_ptr]
+        mov     r8,[video_gop_origin]
+        mov     eax,[video_canvas_stride]
+        imul    eax,[video_logical_height]
+        xor     ecx,ecx
+.next:
+        repeat 4
+                mov     rdx,[rsi+rcx+(%-1)*8]
+                cmp     rdx,[rdi+rcx+(%-1)*8]
+                je      @f
+                mov     [rdi+rcx+(%-1)*8],rdx
+                mov     [r8+rcx+(%-1)*8],rdx
+            @@:
+        end repeat
+        add     ecx,32
+        cmp     ecx,eax
+        jb      .next
         video_leave
         ret

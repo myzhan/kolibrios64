@@ -10,12 +10,12 @@ HERE = Path(__file__).resolve().parent
 HW = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
 
 
-def report_probe(lines):
+def report_probe(lines, *, native=False):
     rows = [(row*16, label, 'e9edf2', '10171f') for row, label in lines]
-    return viewport_probe(rows, ((204, 234), (332, 354), (332, 350)))
+    return viewport_probe(rows, ((204, 234), (332, 354), (332, 350)), native=native)
 
 
-def viewport_probe(lines, positions):
+def viewport_probe(lines, positions, *, native=False):
     expected = [(dy, len(label)*8, HW['glyph_line'](
         label, bytes.fromhex(ink), bytes.fromhex(paper))) for dy, label, ink, paper in lines]
 
@@ -26,12 +26,12 @@ def viewport_probe(lines, positions):
         # Sample one physical pixel for each logical pixel in the Fit viewport.
         def matches(x, y, n, glyphs):
             for row in range(16):
-                sy = ((y + row)*2160 + 767)//768
+                sy = y + row if native else ((y + row)*2160 + 767)//768
                 for col in range(n):
                     # The boot pointer overlaps the top of the host row.
                     if 517 <= x+col < 529 and 387 <= y+row < 405:
                         continue
-                    sx = 480 + ((x + col)*2880 + 1023)//1024
+                    sx = x + col if native else 480 + ((x + col)*2880 + 1023)//1024
                     at = (sy*width + sx)*3
                     ref = (row*n + col)*3
                     if pixels[at:at+3] != glyphs[ref:ref+3]:

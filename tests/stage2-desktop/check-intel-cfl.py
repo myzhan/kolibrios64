@@ -261,9 +261,9 @@ fixture_regs rb 0xc5000'''),
     report = nec['report_probe']([
         (0, 'HWPROBE  CPU 4/4 online'),
         (1, 'Output   3840x2160  32bpp BGRX  pitch 15360 B  GOP  DP-B 60.000Hz'),
-        (2, 'Desktop  1024x768  32bpp BGRX  pitch 4096 B  540MHz x4 RESTORED VMODE F8'),
+        (2, 'Desktop  3840x2160  32bpp BGRX  pitch 15360 B  540MHz x4 RESTORED VMODE F8'),
         (4, 'HDA codec 1AF4:0012 CAD=0 OUT=03 HP=00 LINE=00 AUTO=00 DP 48k stereo'),
-    ])
+    ], native=True)
     with machine(art, output, disk):
         def probe(ppm):
             log = serial.read_bytes() if serial.exists() else b''
@@ -280,19 +280,19 @@ fixture_regs rb 0xc5000'''),
         (216, 'Link retrained and locked', '326684', 'f0f0f0'),
         (242, 'Frame counter: 0', '121212', 'f0f0f0'),
         (268, 'F7 DP audio: off', '121212', 'f0f0f0'),
-    ], [(196, 132)])
+    ], [(196, 132)], native=True)
     art = work / 'panel'
     with machine(art, output, disk):
         # The physical Intel codec is unavailable in QEMU. Seed just the
         # ready indication for VMODE, then verify the stereo DMA output.
         ready = nec['viewport_probe']([
             (268, 'F7 DP audio: stereo 48 kHz', '326684', 'f0f0f0'),
-        ], [(196, 132)])
+        ], [(196, 132)], native=True)
         hw['wait_frame'](art, 'vmode', ready)
         hw['monitor'](art, 'sendkey f8 40')
         done = nec['viewport_probe']([
             (293, 'F8  Repeat left / right test', '121212', 'e2e4e8'),
-        ], [(204, 132)])
+        ], [(204, 132)], native=True)
         hw['wait_frame'](art, 'played', done)
         hw['monitor'](art, 'sendkey f7 40')
         hw['wait_frame'](art, 'disabled', panel)
@@ -301,10 +301,18 @@ fixture_regs rb 0xc5000'''),
         hw['monitor'](art, 'sendkey f7 40')
         unavailable = nec['viewport_probe']([
             (268, 'F7 DP audio: HDA unavailable', 'b63a47', 'f0f0f0'),
-        ], [(196, 132)])
+        ], [(196, 132)], native=True)
         hw['wait_frame'](art, 'audio-unavailable', unavailable)
         hw['monitor'](art, 'sendkey f7 40')
         hw['wait_frame'](art, 'audio-off', panel)
+        # Toggle to the legacy canvas and back. The same glyphs must
+        # match both the scaled viewport and the native 1:1 coordinates.
+        link_line = [(138, 'Intel DP-B   Pipe A   8 bpc', '326684', 'f0f0f0')]
+        hw['monitor'](art, 'sendkey f6 40')
+        hw['wait_frame'](art, 'fit', nec['viewport_probe'](link_line, [(196, 132)]))
+        hw['monitor'](art, 'sendkey f6 40')
+        hw['wait_frame'](art, 'native', panel)
+        print('PASS native 3840x2160 Coffee Lake desktop and F6 round trip', flush=True)
     # On monitor shutdown QEMU may leave the RIFF length fields unset.
     payload = bytearray((art / 'stereo.wav').read_bytes())
     if payload[:8] == b'RIFF\0\0\0\0' and payload[36:44] == b'data\0\0\0\0':

@@ -37,6 +37,12 @@ python3 -B tests/stage2-desktop/check-nec8-image.py build/nec-report4k
 
 没有可用时序且启用 K64_GOP_4K 时，先尝试固件提供的 3840×2160 模式。设置失败后继续回退。该选项不会强制新的 DP 时序。当前用 UEFI GOP 帧缓冲，内核可在保留原时序的条件下重新训练已识别的 DP 链路。冷启动自主设定新模式和刷新率切换仍未实现。内核在外接 DP 链路稳定后自动探测显示器音频。打开 VMODE，按 F7 开关音频，按 F8 试听。
 
+## 桌面分辨率
+
+HWPROBE 中 Output 是物理输出，Desktop 是桌面实际绘制的分辨率。已识别的 Coffee Lake DP 主平面在启动应用前自动匹配屏幕。以 3840×2160 的 BGRX 输出为例，桌面也应为 3840×2160，行距为 15,360 字节。分配两个画布后预计剩余不足 64 MiB、超出支持尺寸或分配失败时沿用 1024×768。
+
+按 Win+R 输入 `vmode` 并回车打开 Video Mode。F6 在匹配输出和恢复 1024×768 之间切换。自动匹配只改变桌面绘制尺寸，保留固件已设置的 DP 时序。
+
 ## Coffee Lake 显示链路
 
 内核按 [i915 的 Coffee Lake S、H、U 设备表](https://github.com/torvalds/linux/blob/v6.6/include/drm/i915_pciids.h)检查集显。仅在固件已经通过外接 DP 单流输出，并且线性主平面的地址、像素排列、行距和尺寸与 GOP 一致时启用。端口范围为 DDI B、C、D。保留原有模式、时钟、地址映射和链路训练结果。固件选择了其他输出或配置无法确认时继续使用普通 GOP。

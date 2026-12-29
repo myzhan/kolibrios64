@@ -229,6 +229,9 @@ if defined K64_RUNTIME
         call    desktop_icons_restore
         call    desktop_fixed_restore
         call    desktop_setup_restore
+        ; A verified Coffee Lake primary plane already scans out at the
+        ; monitor's resolution. Match it before starting any applications.
+        call    video_boot_desktop
         call    desktop_saver_configure
         call    desktop_start_timer
         call    desktop_start_autorun
