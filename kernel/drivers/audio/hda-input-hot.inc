@@ -64,12 +64,29 @@ hda_hot_poll:
         app_enter
         mov     r12,[hda_hot_stage]
         movzx   ebx,byte [hda_hot_index]
-        cmp     byte [hda_cross_waking],0
-        jne     .probe
         cmp     bl,[hda_hot_fixed]      ; only selected after a complete scan
         jne     .scan
+        cmp     byte [hda_cross_waking],0
+        jne     .recheck
         cmp     byte [hda_hot_waking],0
-        jne     .probe
+        je      .scan
+.recheck:
+        ; A fixed pin or its upstream widgets can take several READs
+        ; to reach D0. The old jack may be connected again by then.
+        ; Keep EBX on the fallback so a busy impedance measurement
+        ; resumes here without losing either temporary power log.
+        mov     esi,[hda_capture_pin]
+        mov     ecx,esi
+        call    hda_input_available
+        jc      .abort
+        movzx   edi,byte [hda_hot_slot+rsi]
+        cmp     dil,[hda_hot_count]
+        jae     .abort
+        bt      [hda_hot_watch],rdi
+        jnc     .probe
+        cmp     byte [hda_hot_busy],0
+        jne     .reread
+        jmp     .sense
 .scan:
         bt      [hda_hot_watch],rbx
         jc      .probe
@@ -119,12 +136,14 @@ hda_hot_poll:
         mov     byte [hda_hot_waking],0
         cmp     bl,[hda_hot_fixed]
         je      .commit
+        mov     edi,ebx
+.sense:
         mov     ecx,esi
-        test    byte [hda_hot_caps+rbx*4],2
+        test    byte [hda_hot_caps+rdi*4],2
         setnz   dl
         call    hda_pin_sense
         jc      .abort
-        mov     edx,[hda_hot_caps+rbx*4]
+        mov     edx,[hda_hot_caps+rdi*4]
         and     edx,3
         cmp     edx,3
         jne     .sample
@@ -146,6 +165,12 @@ hda_hot_poll:
         mov     byte [hda_hot_busy],0
         cmp     eax,-1
         je      .abort
+        cmp     bl,[hda_hot_fixed]
+        jne     .jack
+        test    eax,eax
+        js      .abort                  ; cancel deferred fallback on reconnect
+        jmp     .probe                  ; still empty, resume fallback wake
+.jack:
         test    eax,eax
         js      .candidate
         call    hda_cross_cancel

@@ -11048,3 +11048,19 @@ BSD 目录没有端序标志。若两种解释都有效，包括没有符号的�
 | --- | --- |
 | `build/fasm2/KolibriOS64.img` | `7cb7e99575f3782dc85ef47f9f5642d8b865244fac5578ea2cf6bd573cbb7e7b` |
 | `build/nec8/KolibriOS64.img` | `4b3497e5e978fddd29b9b0241e4814a079c032821ae8492e7715df3b52611df3` |
+
+## 1353. DP 显示器分段读取、HDA 录音重插和高端内存模块装载
+
+- `d145871` 为 C 版 Objcopy 和 Strip 补上 `-p` 和 `--preserve-dates`。输出保存访问日期和修改时间，文件属性保持独立。27 条时间命令和 20 条节名前缀命令通过客机及 LLVM 验证。FAT 访问日期精确到天，修改时间精确到两秒。设置日期失败会报告错误，已写出的内容保留。
+- `ab9f720` 让 Coffee Lake 显示音频在 EDID 短回复后按实际收到的字节数续读。每个节拍最多发出八次数据读取，支持跨节拍重新选段和偏移。原生 DPCD 仍拒绝短回复。[寄存器测试](../tests/stage2-desktop/intel-dp-audio-fixture.inc)对 1 到 15 字节的限制逐个核对完整内容，覆盖段尾、错误长度和中途拔线。两次 4K GOP 会话核对 HWPROBE 和 VMODE，QEMU HDA 录得 F8 先左后右的 750 Hz 测试音。
+- `8025326` 对照原版 console_coff 恢复应用光标模式，KTCC 的 C 客户端可通过分段输出切换方向键、Home 和 End 的编码。测试通过内联、静态库、控制台编辑、crt 和 clayer 路径。运行库只跟踪当前进程经它发往终端的字节。两代自举编译器均为 875,768 字节且逐字节相同。客机自举的 XD Pascal 和 C-- 分别编译并运行了原版示例。
+- `acd9f73` 让动态模块装载器的文件、内存输入及 KPCK 解压缓冲区优先使用高端物理页。5,121 MiB 客机同时装载八份 64 MiB 模块，逐个核对末页并逆序释放。隔离内核核对解除映射时返回的每个暂存页物理地址。256 MiB 客机验证内存耗尽后的回收和重新装载。共享库、导入回滚及坏压缩流回归通过。
+
+[HDA 录音](../kernel/drivers/audio/hda-input-hot.inc)等待备用路径唤醒时重新确认原插孔。外接麦克风已重新插入则取消切换。新增[跨 ADC 模型](../tests/stage2-desktop/hda-input-cross-model.inc)在旧驱动上复现错误，新驱动通过重插取消和持续断开后的切换测试。诊断内核另通过 QEMU hda-duplex、hda-micro 和 hda-output 回归。尚需在不同主板上实测麦克风、DP 显示与声音、睡眠唤醒和物理端口。
+
+两份 111 MiB 镜像均通过 SHA-256、EFI 和 2,079 个清单文件验证。标准盘通过动态计数器构建、重载和 libtcc 客户端测试。诊断盘在四核 8 GiB QEMU 中报告 4K GOP、USB 键鼠及 HDA 模拟引脚。
+
+| 镜像 | SHA-256 |
+| --- | --- |
+| `build/fasm2/KolibriOS64.img` | `87b7a84c73044b1f6b19c8da5cb9113a35c43349a7eb59e2e2e3d35490be8bfa` |
+| `build/nec8/KolibriOS64.img` | `176e29e3bd1800032ec53fe9c7aa9adfef32e4b4df2cd5397141918ac5de18ce` |

@@ -114,6 +114,71 @@ input_cross_cases:
         call    input_hot_cases.stopped
         cmp     byte [requests+3],3
         jne     failed
+
+        ; Reverse the connections. ADC 2 records the removable mic on
+        ; pin 5. The fixed mic on ADC 3 must wait for a D3 -> D0 wake.
+        mov     byte [cross_pin],5
+        mov     word [last],4
+        or      dword [pin_caps],1     ; triggered impedance measurement
+        call    .start
+        mov     edi,[cross_resets]
+        mov     dword [presence],0
+        ; Pin 5 now precedes the fixed slot. Each full scan takes a
+        ; jack sample followed by a poll that reaches the fallback.
+        call    .twice
+        call    .twice
+        cmp     byte [hda_cross_power],1
+        jne     failed
+        cmp     byte [requests+3],0
+        jne     failed
+        ; Reconnect during the wake. Two busy GETs must not retrigger,
+        ; discard a DMA page, retag the stream or leave the ADC awake.
+        mov     dword [presence],80000020h
+        mov     byte [pending5],2
+        mov     byte [triggers],0
+        call    .twice
+        cmp     byte [hda_cross_power],1
+        jne     failed
+        call    input_hot_cases.tick
+        cmp     byte [triggers],1
+        jne     failed
+        cmp     byte [hda_cross_power],0
+        jne     failed
+        cmp     byte [requests+3],3
+        jne     failed
+        cmp     [cross_resets],edi
+        jne     failed
+        cmp     byte [hda_hot_drop],0
+        jne     failed
+        cmp     dword [hda_capture_pin],5
+        jne     failed
+        cmp     byte [cross_tag],20h
+        jne     failed
+        cmp     word [cross_gain],8309h
+        jne     failed
+        call    .running
+        ; A subsequent sustained unplug must still switch and restore
+        ; the original power request on STOP.
+        mov     dword [presence],0
+        call    .twice
+        call    .twice
+        cmp     [cross_resets],edi
+        jne     failed
+        call    input_hot_cases.tick
+        inc     edi
+        cmp     [cross_resets],edi
+        jne     failed
+        cmp     dword [hda_capture_pin],4
+        jne     failed
+        cmp     byte [tag],20h
+        jne     failed
+        call    .running
+        call    .stop
+        cmp     byte [requests+3],3
+        jne     failed
+        mov     byte [cross_pin],4
+        mov     word [last],5
+        and     dword [pin_caps],not 1
         cmp     dword [power_delays],0
         jne     failed
         and     dword [widget],not 400h
