@@ -537,6 +537,7 @@ run_qemu_desktop() {
     run_check ktcc-overflow python3 -B tests/stage2-desktop/check-ktcc-overflow.py --bin-dir "$bin"
     run_check ar-windows python3 -B tests/stage2-desktop/check-ar-windows.py --bin-dir "$bin"
     run_check ktcc-overflow-p python3 -B tests/stage2-desktop/check-ktcc-overflow-p.py --bin-dir "$bin"
+    run_check ar-elf32 python3 -B tests/stage2-desktop/check-ar-elf32.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

@@ -314,7 +314,8 @@ END
   width and sort information. Reindexing then uses an unsorted 32-bit map.
   An empty unindexed archive has no format marker beyond the signature
   and defaults to System V.
-- Indexing accepts x86-64 ELF64 relocatable objects with ordinary or
+- Indexing accepts little-endian i386 ELF32 and x86-64 ELF64
+  relocatable objects with ordinary or
   extended section numbers, AMD64 COFF, BigObj and AMD64 short import
   objects. They can share an archive. The map contains defined external,
   weak, absolute and COMMON
@@ -322,7 +323,7 @@ END
   auxiliary records are omitted. This follows the original GNU BFD rule
   for undefined `SEARCH_ALIAS` weak externals. LLVM 18 also indexes
   the alias itself. Plain data members contribute no symbols.
-- For ELF64, section zero supplies extended section counts and section
+- For ELF32 and ELF64, section zero supplies extended section counts and section
   name table indices. The optional `SHT_SYMTAB_SHNDX` must link to the
   symbol table and contain one 32-bit word per symbol. Only symbols
   marked `SHN_XINDEX` can have a nonzero word. The word must name a
@@ -337,9 +338,12 @@ END
   and constant imports also contribute `name`. The public spelling is
   preserved for ordinal, name, no-prefix, undecorate and EXPORTAS
   records. Reindexing does not change the DLL name or export metadata.
-- PE executables, anonymous objects with additional metadata, ELF32
-  and Mach-O symbol indexing are outside
-  this implementation.
+- The indexer checks REL and RELA entries using the member's ELF
+  class and preserves the original object bytes. It accepts relocatable
+  i386 members for use with a 32-bit toolchain. It does not convert
+  them into native code.
+- PE executables, anonymous objects with additional metadata and Mach-O
+  symbol indexing are outside this implementation.
 - KTCC can selectively load ELF64 members from a mixed indexed archive.
   Keep its required symbols in ELF64 members and avoid `--whole-archive`
   on mixed input. Extract individual COFF objects before using Clink.

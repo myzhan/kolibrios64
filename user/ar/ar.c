@@ -686,6 +686,34 @@ typedef struct __attribute__((packed)) {
     uint64_t value,size;
 } Symbol;
 
+/* The KolibriOS binutils i386 backend uses Elf32_External_* layouts.
+   Keep the archive directory word size independent of the object class. */
+typedef struct __attribute__((packed)) {
+    byte ident[16];
+    uint16_t type,machine;
+    uint32_t version,entry,phoff,shoff,flags;
+    uint16_t ehsize,phentsize,phnum,shentsize,shnum,names;
+} Ehdr32;
+typedef struct __attribute__((packed)) {
+    uint32_t name,type,flags,addr,off,size,link,info,align,entsize;
+} Section32;
+typedef struct __attribute__((packed)) {
+    uint32_t name,value,size;
+    byte info,other;
+    uint16_t section;
+} Symbol32;
+_Static_assert(sizeof(Ehdr32)==52 && sizeof(Section32)==40 && sizeof(Symbol32)==16,"ELF32");
+_Static_assert(sizeof(Ehdr)==64 && sizeof(Section)==64 && sizeof(Symbol)==24,"ELF64");
+
+/* Normalize one record at a time. A large ELF32 section table need
+   not be expanded in memory, even for a 64-bit ranlib directory. */
+static Section elf_section(const byte *table,unsigned i,int small) {
+    if(!small) return ((const Section *)table)[i];
+    const Section32 *s=(const Section32 *)table+i;
+    return (Section){s->name,s->type,s->flags,s->addr,s->off,s->size,
+                     s->link,s->info,s->align,s->entsize};
+}
+
 typedef struct {
     unsigned symbols,name_bytes;
     byte *offsets,*strings;
@@ -917,70 +945,103 @@ static int exports(Member *m,Index *idx) {
     if(is_coff(m)) return coff_exports(m,idx);
     const byte *data=m->data;
     unsigned size=m->size;
-    const byte elf[]="\177ELF\2\1\1";
-    if(size<4 || !equal(data,elf,4)) return 1;  /* ordinary data member */
-    const Ehdr *e=(const Ehdr *)data;
-    if(size<sizeof(*e) || !equal(data,elf,7) || e->type!=1 || e->machine!=62 ||
-       e->version!=1 || e->ehsize!=sizeof(*e) || e->shentsize!=sizeof(Section) ||
-       e->shoff<sizeof(*e) || e->shoff>size || sizeof(Section)>size-e->shoff) return 0;
-    const Section *sh=(const Section *)(data+e->shoff), *tab=0, *extended=0;
+    if(size<4 || !equal(data,(const byte *)"\177ELF",4)) return 1;  /* ordinary data */
+    if(size<7 || data[5]!=1 || data[6]!=1) return 0;
+    int small=data[4]==1;
+    unsigned sym_size=small?sizeof(Symbol32):sizeof(Symbol);
+    unsigned sec_size=small?sizeof(Section32):sizeof(Section);
+    uint64_t offset,total;
+    unsigned names_index;
+    if(small) {
+        const Ehdr32 *e=(const Ehdr32 *)data;
+        if(size<sizeof(*e) || e->type!=1 || e->machine!=3 || e->version!=1 ||
+           e->ehsize!=sizeof(*e) || e->shentsize!=sec_size || e->shoff<sizeof(*e)) return 0;
+        offset=e->shoff;
+        total=e->shnum;
+        names_index=e->names;
+    } else {
+        const Ehdr *e=(const Ehdr *)data;
+        if(data[4]!=2 || size<sizeof(*e) || e->type!=1 || e->machine!=62 || e->version!=1 ||
+           e->ehsize!=sizeof(*e) || e->shentsize!=sec_size || e->shoff<sizeof(*e)) return 0;
+        offset=e->shoff;
+        total=e->shnum;
+        names_index=e->names;
+    }
+    if(offset>size || sec_size>size-offset) return 0;
+    const byte *sh=data+offset;
+    Section zero=elf_section(sh,0,small);
     /* The null header holds the full count and/or section name index.
        Check the 64-bit count against the member before narrowing it. */
-    uint64_t total=e->shnum;
-    unsigned names_index=e->names;
     if(!total) {
-        total=sh->size;
+        total=zero.size;
         if(total<SHN_LORESERVE) return 0;
-    } else if(total>=SHN_LORESERVE || sh->size) return 0;
-    if(total>(size-e->shoff)/sizeof(Section)) return 0;
+    } else if(total>=SHN_LORESERVE || zero.size) return 0;
+    if(total>(size-offset)/sec_size) return 0;
     unsigned sections=total;
     if(names_index==SHN_XINDEX) {
-        names_index=sh->link;
+        names_index=zero.link;
         if(names_index<SHN_LORESERVE) return 0;
-    } else if(names_index>=SHN_LORESERVE || sh->link) return 0;
-    if(sh->type || names_index>=sections || (names_index && sh[names_index].type!=3)) return 0;
+    } else if(names_index>=SHN_LORESERVE || zero.link) return 0;
+    if(zero.type || names_index>=sections) return 0;
+    Section strings=elf_section(sh,names_index,small);
+    if(names_index && strings.type!=3) return 0;
+    unsigned table=0,extended=0;
     for(unsigned i=1;i<sections;i++) {
-        const Section *s=sh+i;
-        if(s->type!=8 && (s->off>size || s->size>size-s->off)) return 0;
-        if(names_index && s->name>=sh[names_index].size) return 0;
-        if(s->type==3 && (!s->size || data[s->off] || data[s->off+s->size-1])) return 0;
-        if(s->type==2) {
-            if(tab || !s->link || s->link>=sections || sh[s->link].type!=3 ||
-               !s->size || s->entsize!=sizeof(Symbol) || s->size%sizeof(Symbol) ||
-               s->info>s->size/sizeof(Symbol)) return 0;
-            tab=s;
-        } else if(s->type==SHT_SYMTAB_SHNDX) {
-            if(extended || s->flags || s->info || s->entsize!=4 || (s->off&3)) return 0;
-            extended=s;
+        Section s=elf_section(sh,i,small);
+        if(s.type!=8 && (s.off>size || s.size>size-s.off)) return 0;
+        if(names_index && s.name>=strings.size) return 0;
+        if(s.type==3 && (!s.size || data[s.off] || data[s.off+s.size-1])) return 0;
+        if(s.type==2) {
+            if(table || !s.link || s.link>=sections || elf_section(sh,s.link,small).type!=3 ||
+               !s.size || s.entsize!=sym_size || s.size%sym_size ||
+               s.info>s.size/sym_size) return 0;
+            table=i;
+        } else if(s.type==SHT_SYMTAB_SHNDX) {
+            if(extended || s.flags || s.info || s.entsize!=4 || (s.off&3)) return 0;
+            extended=i;
         }
-        if(s->type==4 || s->type==9) {
-            unsigned stride=s->type==4?24:16;
-            if(s->link>=sections || sh[s->link].type!=2 || s->info>=sections ||
-               s->entsize!=stride || s->size%stride) return 0;
-            for(unsigned j=0;j<s->size;j+=stride)
-                if((uint32_t)u32(data+s->off+j+12)>=sh[s->link].size/sizeof(Symbol)) return 0;
+        if(s.type==4 || s.type==9) {
+            unsigned stride=small?(s.type==4?12:8):(s.type==4?24:16);
+            if(s.link>=sections || s.info>=sections || s.entsize!=stride || s.size%stride) return 0;
+            Section linked=elf_section(sh,s.link,small);
+            if(linked.type!=2) return 0;
+            uint64_t symbols=linked.size/sym_size;
+            for(unsigned j=0;j<s.size;j+=stride) {
+                const byte *rel=data+s.off+j;
+                /* ELF32_R_SYM uses the upper 24 bits of a 32-bit r_info. */
+                unsigned index=small?u32(rel+4)>>8:u32(rel+12);
+                if(index>=symbols) return 0;
+            }
         }
     }
-    if(!tab) return !extended;
-    unsigned symbols=tab->size/sizeof(Symbol);
-    if(extended && (extended->link!=tab-sh || extended->size!=4u*symbols)) return 0;
-    const Section *str=sh+tab->link;
-    const Symbol *sym=(const Symbol *)(data+tab->off);
+    if(!table) return !extended;
+    Section tab=elf_section(sh,table,small),parallel=elf_section(sh,extended,small);
+    unsigned symbols=tab.size/sym_size;
+    if(extended && (parallel.link!=table || parallel.size!=4u*symbols)) return 0;
+    Section str=elf_section(sh,tab.link,small);
+    const byte *sym=data+tab.off;
     for(unsigned i=0;i<symbols;i++) {
-        const Symbol *s=sym+i;
-        unsigned bind=s->info>>4,type=s->info&15;
-        unsigned extra=extended?u32(data+extended->off+4u*i):0;
-        if(s->name>=str->size || (!i && s->section)) return 0;
+        unsigned at,info,section;
+        if(small) {
+            const Symbol32 *s=(const Symbol32 *)sym+i;
+            at=s->name; info=s->info; section=s->section;
+        } else {
+            const Symbol *s=(const Symbol *)sym+i;
+            at=s->name; info=s->info; section=s->section;
+        }
+        unsigned bind=info>>4,type=info&15;
+        unsigned extra=extended?u32(data+parallel.off+4u*i):0;
+        if(at>=str.size || (!i && section)) return 0;
         /* A real section numbered 0xfff1 or 0xfff2 is encoded through
            XINDEX. Only a direct 16-bit value denotes ABS or COMMON.
            Check the parallel words even for non-exported symbols. */
-        if(s->section==SHN_XINDEX) {
+        if(section==SHN_XINDEX) {
             if(extra<SHN_LORESERVE || extra>=sections) return 0;
-        } else if(extra || (s->section!=SHN_ABS && s->section!=SHN_COMMON &&
-                            (s->section>=SHN_LORESERVE || s->section>=sections))) return 0;
-        if(!s->section || !s->name || (bind!=1 && bind!=2 && bind!=10) ||
+        } else if(extra || (section!=SHN_ABS && section!=SHN_COMMON &&
+                            (section>=SHN_LORESERVE || section>=sections))) return 0;
+        if(!section || !at || (bind!=1 && bind!=2 && bind!=10) ||
            type==3 || type==4) continue;
-        const char *name=(const char *)data+str->off+s->name;
+        const char *name=(const char *)data+str.off+at;
         if(!*name) continue;
         if(!add_symbol(idx,m,(const byte *)name,length(name),0)) return 0;
     }
@@ -1147,6 +1208,7 @@ static int rebuild(int indexed,int create) {
         Member *m=members+i;
         if(!exports(m,&idx))
             return error(is_coff(m)?"invalid AMD64 COFF object or oversized index":
+                                    m->size>4 && m->data[4]==1?"invalid ELF32 object or oversized index":
                                     "invalid ELF64 object or oversized index",m->name);
         unsigned n=length(m->name);
         if(ar_format.thin) {
@@ -2028,7 +2090,7 @@ static int ranlib_main(int argc) {
             else if(*p=='t') touch=1;
             else if(*p=='h' || *p=='H') { usage(); return 0; }
             else if(*p=='v' || *p=='V') {
-                print("KolibriOS64 ranlib (ELF64, AMD64 COFF)\r\n");
+                print("KolibriOS64 ranlib (i386 ELF32, x86-64 ELF64, AMD64 COFF)\r\n");
                 return 0;
             } else return usage();
         }
@@ -2055,7 +2117,7 @@ int tool_main(const char *args) {
     if(!argc) return usage();
     if(ranlib) return ranlib_main(argc);
     if(same(paths[0],"--help")) { usage(); return 0; }
-    if(same(paths[0],"--version")) { print("KolibriOS64 ar (ELF64, AMD64 COFF)\r\n"); return 0; }
+    if(same(paths[0],"--version")) { print("KolibriOS64 ar (i386 ELF32, x86-64 ELF64, AMD64 COFF)\r\n"); return 0; }
     while(i<argc && (!have_options || (paths[i][0]=='-' && paths[i][1]))) {
         const char *p=paths[i++];
         if(same(p,"--")) break;
