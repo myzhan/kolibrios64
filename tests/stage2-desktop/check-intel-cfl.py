@@ -607,6 +607,13 @@ fixture_regs rb 0xc5000'''),
         hw['wait_frame'](art, 'timing-latch', nec['viewport_probe']([
             (212, 'Submit to flip observed', '121212', 'f0f0f0'),
         ], [(196, 132)], native=True))
+        send('sendkey tab 40')
+        hw['wait_frame'](art, 'timing-paths', nec['viewport_probe']([
+            (46, 'Confirmed / submitted', '121212', 'f0f0f0'),
+            (160, 'CPU drag sample to flip', '121212', 'f0f0f0'),
+            (186, 'GPU drag sample to flip', '121212', 'f0f0f0'),
+            (212, 'Drag flip interval', '121212', 'f0f0f0'),
+        ], [(196, 132)], native=True))
         send('sendkey esc 40')
         flip_label('flip-more', 'Flip live / Off', 'daeefa')
         send('sendkey b 40')

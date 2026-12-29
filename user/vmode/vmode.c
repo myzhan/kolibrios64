@@ -286,7 +286,7 @@ struct Samples {
 };
 _Static_assert(sizeof(struct Samples)==3104, "DISPLAY_FRAME_STATS");
 static struct Samples stats;
-static unsigned timing;
+static unsigned timing, paths, sampled;
 
 static unsigned tenths(uint64_t cycles)
 {
@@ -317,7 +317,7 @@ static unsigned sorted_p95(unsigned values[], unsigned count)
     return values[(count*95-1)/100];
 }
 
-static void percentile(unsigned y, const char *name, unsigned values[], unsigned count)
+static void percentile(unsigned y, const char *name, unsigned values[], unsigned count, unsigned frames)
 {
     char text[40];
     draw_text(16, y, INK, name);
@@ -329,7 +329,61 @@ static void percentile(unsigned y, const char *name, unsigned values[], unsigned
     millis(text, values[(count-1)/2]);
     draw_text(262, y, INK, text);
     millis(text, p95);
-    draw_text(412, y, p95 > tenths(stats.period) ? RED : ACCENT, text);
+    draw_text(412, y, p95 > tenths(stats.period*frames) ? RED : ACCENT, text);
+}
+
+/* Match the drag, submission and live-address observation in the SAME
+   ring entry. A pair of marginal percentiles would overstate latency.
+   Keep unconfirmed flips visible in the totals without timing them. */
+static void draw_paths(unsigned first, unsigned n)
+{
+    struct Path {
+        unsigned attempts, count, drags, latch[64], drag[64];
+    } path[2];
+    for (unsigned i = 0; i < 2; ++i)
+        path[i].attempts = path[i].count = path[i].drags = 0;
+    unsigned gaps[64], pairs = 0;
+    uint64_t previous = 0;
+    for (unsigned i = 0; i < n; ++i) {
+        const struct Sample *s = &stats.ring[(first+i)&63];
+        uint64_t delay = s->flags >> 16, current = 0;
+        if (s->flags & 8) {
+            struct Path *p = &path[!!(s->flags & 16)];
+            ++p->attempts;
+            if (delay) {
+                p->latch[p->count++] = tenths(delay);
+                if (s->motion && delay <= UINT64_MAX-s->motion) {
+                    p->drag[p->drags++] = tenths(s->motion+delay);
+                    if (delay <= UINT64_MAX-s->end) current = s->end+delay;
+                }
+            }
+        }
+        /* Never bridge a missing latch, a non-drag or a direct frame. */
+        if (previous && current > previous) gaps[pairs++] = tenths(current-previous);
+        previous = current;
+    }
+    char text[68], *out = append(text, "Confirmed / submitted    CPU ");
+    for (unsigned i = 0; i < 2; ++i) {
+        if (i) out = append(out, "    GPU ");
+        out = number(append(number(out, path[i].count), "/"), path[i].attempts);
+    }
+    draw_text(16, 46, INK, text);
+    box(12, 76, 546, 24, BLUE);
+    draw_text(16, 80, ACCENT, "Flip observed");
+    draw_text(262, 80, ACCENT, "Median");
+    draw_text(412, 80, ACCENT, "95th pct");
+    percentile(108, "CPU submit to flip", path[0].latch, path[0].count, 1);
+    percentile(134, "GPU submit to flip", path[1].latch, path[1].count, 1);
+    percentile(160, "CPU drag sample to flip", path[0].drag, path[0].drags, 2);
+    percentile(186, "GPU drag sample to flip", path[1].drag, path[1].drags, 2);
+    percentile(212, "Drag flip interval", gaps, pairs, 1);
+    out = number(append(text, "Confirmed drags    CPU "), path[0].drags);
+    out = number(append(out, "    GPU "), path[1].drags);
+    number(append(out, "    Intervals "), pairs);
+    draw_text(16, 242, INK, text);
+    draw_text(16, 266, INK, "Red above 2 frames for drag latency, 1 for other timings.");
+    draw_text(16, 287, INK, "Includes polling. Panel response is not measured.");
+    draw_text(16, 310, INK, "Space: sample    Tab: summary    F12 enables flips in VMODE.");
 }
 
 static void draw_timing(void)
@@ -340,14 +394,24 @@ static void draw_timing(void)
     unsigned work[64], measured = 0, late = 0;
     unsigned drags = 0, pairs = 0, pipe = 0, partial = 0, watchdog = 0, helpers = 0;
     draw_text(16, 14, ACCENT, "GOP frame timing");
+    button(186, 10, 176, BLUE, paths ? "Tab  Summary" : "Tab  Flip paths");
     button(378, 10, 174, GREY, "F11 / Esc   Back");
-    if (OS(SYS_SYSTEM, DISPLAY_MODE, 11, &stats, sizeof(stats)) != 0 ||
-        !stats.count || !stats.hz || !stats.period) {
+    /* Reuse the same snapshot across pages, including key-up events. */
+    if (!sampled) {
+        long rc = OS(SYS_SYSTEM, DISPLAY_MODE, 11, &stats, sizeof(stats));
+        sampled = !rc && stats.count && stats.hz && stats.period &&
+                  stats.period <= UINT64_MAX/2 ? 1 : 2;
+    }
+    if (sampled != 1) {
         draw_text(16, 52, INK, "No calibrated GOP samples available.");
         return;
     }
     unsigned n = stats.count > 64 ? 64 : (unsigned)stats.count;
     unsigned first = (unsigned)stats.count - n;
+    if (paths) {
+        draw_paths(first, n);
+        return;
+    }
     for (unsigned i = 0; i < n; ++i) {
         const struct Sample *s = &stats.ring[(first+i)&63];
         compose[i] = tenths(s->compose);
@@ -382,11 +446,11 @@ static void draw_timing(void)
     draw_text(16, 80, ACCENT, "CPU timings");
     draw_text(262, 80, ACCENT, "Median");
     draw_text(412, 80, ACCENT, "95th pct");
-    percentile(108, "Composition", compose, n);
-    percentile(134, "Framebuffer submit", submit, n);
-    percentile(160, "Drag sample to submit", motion, drags);
-    percentile(186, "Drag frame interval", intervals, pairs);
-    percentile(212, "Submit to flip observed", latch, confirmed);
+    percentile(108, "Composition", compose, n, 1);
+    percentile(134, "Framebuffer submit", submit, n, 1);
+    percentile(160, "Drag sample to submit", motion, drags, 2);
+    percentile(186, "Drag frame interval", intervals, pairs, 1);
+    percentile(212, "Submit to flip observed", latch, confirmed, 1);
     p = number(append(text, "Partial "), partial);
     p = number(append(p, "     Pipe paced "), pipe);
     p = number(append(p, "     Watchdog "), watchdog);
@@ -532,9 +596,11 @@ static void click(unsigned xy)
     unsigned x = xy & 65535, y = xy >> 16;
     if (timing) {
         if (x >= 378 && x < 552 && y >= 10 && y < 34) timing = 0;
+        if (x >= 186 && x < 362 && y >= 10 && y < 34) paths ^= 1;
         return;
     }
     if ((display_info.flags & 255) == GOP && x >= 176 && x < 320 && y >= 12 && y < 36) {
+        paths = sampled = 0;
         timing = 1;
         return;
     }
@@ -595,9 +661,15 @@ static int key(unsigned event, unsigned backend)
 {
     unsigned scan = event >> 8, ch = event & 255;
     if (scan & 128) return 1;
-    if (scan == 0x57 && backend == GOP) { timing ^= 1; return 1; }
+    if (scan == 0x57 && backend == GOP) {
+        paths = sampled = 0;
+        timing ^= 1;
+        return 1;
+    }
     if (timing) {
         if (scan == 1) timing = 0;
+        if (scan == 15) paths ^= 1;
+        if (scan == 0x39 || ch == ' ') sampled = 0;
         return 1;
     }
     if (scan == 1) {

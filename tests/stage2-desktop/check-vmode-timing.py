@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check VMODE's ring wrap, percentile math, keyboard and click handling."""
+"""Check VMODE's ring wrap, percentiles, per-path confirmation, keyboard and click handling."""
 from pathlib import Path
 import os
 import subprocess
@@ -12,14 +12,27 @@ HOST = r"""
 #include "vmode.c"
 
 unsigned pixels[WIDTH*HEIGHT];
-static unsigned checked, scenario, toggle;
+static unsigned checked, scenario, toggle, reads;
 long native_call(long service, long op, long cmd, long dest, long bytes)
 {
     assert(service == SYS_SYSTEM && op == DISPLAY_MODE);
     if (cmd == 13) { assert(dest == (toggle == 0)); ++toggle; return 0; }
     assert(cmd == 11);
     assert(dest == (long)&stats && bytes == sizeof(stats));
+    ++reads;
     if (scenario == 1) return -7;
+    if (scenario == 3) {
+        stats = (struct Samples){ .count=8, .period=100000, .hz=6000000 };
+        const unsigned delay[] = {10,5,0,20,25,19,30,0};
+        const unsigned drag[] = {18,30,2,5,0,3,1,2};
+        const unsigned flags[] = {8,24,24,8,24,24,8,0};
+        for (unsigned i=0; i<8; ++i) {
+            stats.ring[i].end=(i+1)*40*6000;
+            stats.ring[i].motion=drag[i]*6000;
+            stats.ring[i].flags=flags[i] | ((uint64_t)delay[i]*6000<<16);
+        }
+        return 0;
+    }
     stats = (struct Samples){ .count=71, .period=100000, .hz=6000000 };
     for (unsigned i=0; i<64; i++) {
         unsigned slot=(i+7)%64;
@@ -44,6 +57,27 @@ void present(unsigned w, unsigned h) { assert(w==WIDTH && h==HEIGHT); }
 void draw_text(unsigned x, unsigned y, unsigned c, const char *s)
 {
     assert(x+strlen(s)*8<=WIDTH && y+16<=HEIGHT);
+    if (paths) {
+        if (scenario == 3) {
+            if (x==16 && y==46) {
+                assert(!strcmp(s,"Confirmed / submitted    CPU 3/3    GPU 3/4"));
+                checked |= 1;
+            }
+            if (x==262 && y==160) { assert(!strcmp(s,"28.0 ms")); checked |= 2; }
+            if (x==412 && y==160) { assert(!strcmp(s,"31.0 ms") && c==ACCENT); checked |= 4; }
+            if (x==412 && y==186) { assert(!strcmp(s,"35.0 ms") && c==RED); checked |= 8; }
+            if (x==262 && y==212) { assert(!strcmp(s,"35.0 ms")); checked |= 16; }
+            if (x==412 && y==212) { assert(!strcmp(s,"51.0 ms") && c==RED); checked |= 32; }
+            if (x==16 && y==242) {
+                assert(!strcmp(s,"Confirmed drags    CPU 3    GPU 2    Intervals 2"));
+                checked |= 64;
+            }
+        } else if (x==262 && y==160) {
+            assert(!strcmp(s,scenario==2 ? "No samples" : "36.0 ms"));
+            checked |= 128;
+        }
+        return;
+    }
     if (x==16 && y==46) {
         assert(!strcmp(s, scenario==2 ? "Budget 16.7 ms     Frames 64     Drag samples 0" :
                                         "Budget 16.7 ms     Frames 64     Drag samples 63"));
@@ -72,10 +106,23 @@ int main(void)
     display_info.flags=GOP;
     assert(key(0x5700, GOP) && timing);
     for(scenario=0; scenario<3; scenario++) {
+        assert(key(0x3920, GOP));
         checked=0;
         draw();
         assert(checked==(scenario==1 ? 64 : scenario==2 ? 1471 : 1983));
+        unsigned before=reads;
+        checked=0;
+        assert(key(0x0f09, GOP) && paths);
+        draw();
+        assert(checked==(scenario==1 ? 0 : 128) && reads==before);
+        click(206 | 16<<16);
+        assert(!paths);
     }
+    checked=0;
+    click(206 | 16<<16);
+    assert(paths && key(0x3920, GOP));
+    draw();
+    assert(checked==127 && reads==4);
     assert(key(0x0100, GOP) && !timing);
     click(192 | 18<<16);
     assert(timing);
@@ -99,4 +146,4 @@ if __name__ == '__main__':
                         '-Wall', '-I', app, '-x', 'c', '-', '-o', out],
                        input=HOST, text=True, check=True)
         subprocess.run([out], check=True)
-        print('PASS VMODE timing, wrapped ring, median, p95, long intervals, work, idle and old kernels')
+        print('PASS VMODE timing, wrapped ring, median, p95, paired CPU/GPU flip latency, missing confirmations, idle and old kernels')
