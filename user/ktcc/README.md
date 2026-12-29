@@ -457,10 +457,17 @@ Synthetic markers stay private in shared modules and in libtcc.
 
 For .preinit_array, .init_array and .fini_array the pairs are
 `__preinit_array_start` and `__preinit_array_end`, and likewise for init
-and fini. An absent array has equal markers. The K64 CRT leaves invocation
-to application code. Typed Clang arrays require a reference to their start
-marker at final link time. Iterate preinit and init forward and fini in
-reverse order. Priority subsections are unsupported.
+and fini. An absent array has equal markers. Standard C executables,
+including `-run`, initialize arguments, run preinit and init in link order,
+then call `main`. Returning or calling `exit` runs user `atexit` handlers
+followed by fini in reverse link order. `_Exit` and `_exit` skip cleanup.
+Use Clang ELF64 callback arrays or put function pointers into these exact
+sections with KTCC. Priority subsections are unsupported.
+
+An explicit reference to an array's start marker leaves that array under
+program control. For example, code that walks `__init_array_start` itself
+still gets automatic preinit and fini. Modules, custom entries and
+`-nostdlib` programs must handle typed arrays explicitly.
 
 Small K64APP01 programs keep the compact layout (2 MiB
 image and 0x1ef000 writable bytes). When either limit is exceeded, KTCC

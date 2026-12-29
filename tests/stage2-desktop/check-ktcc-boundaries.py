@@ -54,6 +54,48 @@ static void __attribute__((constructor)) begin(void) {score*=8;}
 static void __attribute__((destructor)) finish(void) {score+=2;}
 static void (*const pre)(void) __attribute__((used,section(".preinit_array")))=before;
 '''
+TRACE = b'''
+extern int __argc;
+extern void mark(char);
+static void before(void) {mark(__argc > 0 ? 'A' : '?');}
+static void __attribute__((constructor)) begin(void) {mark('B');}
+static void __attribute__((destructor)) finish(void) {mark('C');}
+static void (*const pre)(void) __attribute__((used,section(".preinit_array")))=before;
+'''
+AUTO = b'''
+#include <stdlib.h>
+long k64_call(long,long,long,long,long);
+void mark(char c) {k64_call(14,1,(long)&c,1,0);}
+static void last(void) {mark('L');}
+int main(int argc,char **argv) {
+    if (!argc) {mark('R'); return 42;}
+    if (atexit(last)) return 83;
+    mark('M');
+    if (argc==2 && argv[1][0]=='E') exit(37);
+    if (argc==2 && argv[1][0]=='X') _Exit(39);
+    return main(0,argv);
+}
+'''
+MIXED = b'''
+typedef void (*fn)(void);
+extern fn __init_array_start[], __init_array_end[];
+''' + AUTO.replace(b"mark('M');", b"""
+    mark('M');
+    fn *p;
+    for(p=__init_array_start; p<__init_array_end; ++p) (*p)();
+""")
+MAKE_EXE = b'''
+#include <libtcc.h>
+int main(void) {
+    TCCState *s=tcc_new();
+    if (!s || tcc_set_output_type(s,TCC_OUTPUT_EXE) ||
+        tcc_add_file(s,"/auto.o",TCC_FILETYPE_BINARY) ||
+        tcc_add_file(s,"/trace.o",TCC_FILETYPE_BINARY) ||
+        tcc_output_file(s,"/made.bin")) return 80;
+    tcc_delete(s);
+    return 0;
+}
+'''
 EMBED = b'''
 #include <libtcc.h>
 int main(void) {
@@ -81,7 +123,8 @@ def clang(source):
 
 def check(work, binary, tools):
     paths = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
-    files = {p: paths[p] for p in ('/PROGRAMS/AR.BIN', suite['SDK']+'LIB/LIBTCC.A')}
+    files = {p: paths[p] for p in ('/PROGRAMS/AR.BIN', suite['SDK']+'LIB/LIBTCC.A',
+                                   suite['SDK']+'LIB/CRT0.O', suite['SDK']+'LIB/LIBC.A')}
     if tools:
         files.update({'/PROGRAMS/TCC.BIN': tools/'ktcc.bin',
                       suite['SDK']+'LIB/LIBTCC.A': tools/'libtcc.a'})
@@ -91,6 +134,16 @@ def check(work, binary, tools):
         'single.c': REGISTRY+SINGLE+ENTRY,
         'two.o': clang(b'const long two __attribute__((section("hooks")))=25;'),
         'arrays.c': ARRAYS, 'cb.o': callbacks, 'embed.c': EMBED,
+        'auto.c': AUTO, 'mix.c': MIXED, 'make.c': MAKE_EXE,
+        'abc.o': clang(TRACE), 'xyz.o': clang(TRACE.replace(b"'A'", b"'X'")
+                                               .replace(b"'B'", b"'Y'").replace(b"'C'", b"'Z'")),
+        'direct.c': AUTO+b'''
+            static void init(void) {mark('I');}
+            static void fini(void) {mark('F');}
+            static void (*i)(void) __attribute__((section(".init_array")))=init;
+            static void (*f)(void) __attribute__((section(".fini_array")))=fini;
+        ''',
+        'broken.c': b'int bad __attribute__((section(".init_array")))=1; int main(void){return 0;}',
         'empty.c': b'''
             extern char _etext[], _edata[], _end[];
             extern char __preinit_array_start[], __preinit_array_end[];
@@ -139,16 +192,32 @@ def check(work, binary, tools):
         ('-r cb.o -o /callbacks.o', 0),
         *[(f'-r bad{i}.o -o /callbacks.o', 1) for i in range(4)],
         ('arrays.c callbacks.o -o /arrays.bin', 0), ('!/arrays.bin', 42),
-        ('plain.c cb.o -o /arrays.bin', 1), ('absent.c -o /arrays.bin', 1),
+        ('-Wl,-e,main plain.c cb.o -o /arrays.bin', 1), ('absent.c -o /arrays.bin', 1),
+        ('broken.c -o /arrays.bin', 1),
         ('!/arrays.bin', 42),
+        ('-r abc.o xyz.o -o /trace.o', 0), ('-c auto.c -o /auto.o', 0),
+        ('auto.o trace.o -o /auto.bin', 0),
+        ('!/auto.bin', 42), ('!/auto.bin E', 37), ('!/auto.bin X', 39),
+        ('trace.o -run auto.c', 42), ('trace.o -run mix.c', 42),
+        ('-run direct.c', 42), ('-run plain.c', 0),
+        ('-Wl,--whole-archive -ltcc -run make.c', 0), ('!/made.bin', 42),
+        (suite['SDK']+'LIB/CRT0.O auto.o trace.o -lc -o /crt.bin', 0), ('!/crt.bin', 42),
     ]
+    traces = {
+        '!/auto.bin': b'AXBYMRLZC', '!/auto.bin E': b'AXBYMLZC', '!/auto.bin X': b'AXBYM',
+        'trace.o -run auto.c': b'AXBYMRLZC', 'trace.o -run mix.c': b'AXMBYRLZC',
+        '-run direct.c': b'IMRLF', '!/made.bin': b'AXBYMRLZC', '!/crt.bin': b'AXBYMRLZC',
+    }
     results = suite['run_batch'](work, binary, files, [cmd for cmd, _ in cases], memory=256)
     for (cmd, expected), (rc, log) in zip(cases, results):
         assert rc == expected, (cmd, rc, log[:500])
         if expected == 1:
-            needle = (b'explicit iteration' if cmd.startswith('plain') else
+            needle = (b'explicit iteration' if cmd.startswith('-Wl,-e') else
+                      b'invalid callback array' if cmd.startswith('broken') else
                       b'__start_missing' if cmd.startswith('absent') else b'invalid ELF64 object')
             assert needle in log, (cmd, log[:500])
+        if cmd in traces:
+            assert log == traces[cmd], (cmd, log)
     disk = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
     exports = disk.read('/hooks.def').split(b'EXPORTS')[1].split()
     assert exports == [b'total', b'two'], exports
@@ -161,6 +230,7 @@ def check(work, binary, tools):
         assert table['.rela.'+name+'_array'][1][5] == 24
     print('PASS KTCC section boundaries, archives, partial links, K64LIB03 and libtcc')
     print('PASS Clang ELF64 array types, callback order, explicit definitions and output protection')
+    print('PASS automatic callbacks, mixed iteration, argv, recursion, return, exit, _Exit and CRT0')
 
 
 if __name__ == '__main__':

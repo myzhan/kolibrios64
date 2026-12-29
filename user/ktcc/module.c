@@ -32,6 +32,19 @@ static int native_boundary(unsigned char *provided,const char *name,Section *sec
     return 1;
 }
 
+/* The order is also used by the executable's optional CRT adapter. */
+enum { PREINIT=0, INIT, FINI, ARRAY_KINDS };
+static const unsigned native_array_types[ARRAY_KINDS]={
+    SHT_PREINIT_ARRAY,SHT_INIT_ARRAY,SHT_FINI_ARRAY
+};
+
+static int native_array_index(Section *sec) {
+    if(sec->name[0]=='.' && (sec->sh_flags&SHF_ALLOC) && object_payload(sec->sh_type))
+        for(int j=0;j<ARRAY_KINDS;j++)
+            if(!strcmp(sec->name,array_section_name(native_array_types[j]))) return j;
+    return -1;
+}
+
 static int native_boundaries(TCCState *s) {
     int custom=0;
     Elf64_Sym *sym;
@@ -47,8 +60,7 @@ static int native_boundaries(TCCState *s) {
     int any=native_boundary(provided,"_etext",text_section,text_section->data_offset);
     any|=native_boundary(provided,"_edata",data_section,data_section->data_offset);
     any|=native_boundary(provided,"_end",bss_section,bss_section->data_offset);
-    Section *arrays[3]={NULL,NULL,NULL};
-    const unsigned types[3]={SHT_PREINIT_ARRAY,SHT_INIT_ARRAY,SHT_FINI_ARRAY};
+    Section *arrays[ARRAY_KINDS]={NULL};
     char *buf=NULL;
     size_t capacity=0;
     for(int i=1;i<s->nb_sections;i++) {
@@ -56,7 +68,8 @@ static int native_boundaries(TCCState *s) {
         if(!(sec->sh_flags&SHF_ALLOC) || !object_payload(sec->sh_type)) continue;
         const char *name=sec->name;
         if(*name=='.') {
-            for(unsigned j=0;j<3;j++) if(!strcmp(name,array_section_name(types[j]))) {
+            int j=native_array_index(sec);
+            if(j>=0) {
                 if(arrays[j]) tcc_error("ambiguous array section '%s'",name);
                 arrays[j]=sec;
             }
@@ -76,15 +89,15 @@ static int native_boundaries(TCCState *s) {
         any|=native_boundary(provided,buf+1,sec,sec->data_offset);
     }
     tcc_free(buf);
-    for(unsigned j=0;j<3;j++) {
+    for(unsigned j=0;j<ARRAY_KINDS;j++) {
         Section *sec=arrays[j];
         char name[32];
-        const char *base=array_section_name(types[j])+1;
+        const char *base=array_section_name(native_array_types[j])+1;
         snprintf(name,sizeof(name),"__%s_start",base);
         int start=native_boundary(provided,name,sec?sec:data_section,0);
-        /* There is no automatic constructor dispatch in the K64 CRT.
-           Require an explicit consumer before accepting Clang constructors. */
-        if(!start && sec && sec->sh_type==types[j] && sec->data_offset)
+        /* Standard executables have already installed their CRT adapter.
+           Modules and raw entry points must handle typed arrays themselves. */
+        if(!start && sec && sec->sh_type==native_array_types[j] && sec->data_offset)
             tcc_error("'%s' needs explicit iteration from %s",sec->name,name);
         any|=start;
         snprintf(name,sizeof(name),"__%s_end",base);
