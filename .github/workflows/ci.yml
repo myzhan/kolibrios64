@@ -86,6 +86,8 @@ jobs:
             /programs/develop/ktcc/libc.obj/source/stdio/remove.c
             /programs/develop/ktcc/libc.obj/source/sys/dir.c
             /programs/develop/ktcc/libc.obj/include/sys/ksys.h
+            /programs/system/kobra/kobra_st.s
+            /programs/system/kobra/kolibri.ld
             /programs/develop/ktcc/libc.obj/include/clayer/buf2d.h
             /programs/develop/ktcc/libc.obj/include/clayer/boxlib.h
             /programs/develop/ktcc/libc.obj/include/clayer/msgbox.h

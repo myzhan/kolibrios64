@@ -1155,7 +1155,7 @@ static int elf_read(void) {
     if(input_size<header) return 0;
     if(elf32) {
         const Header32 *e=(const Header32 *)source_bytes;
-        if(!starts((const char *)e->ident,"\177ELF\1\1\1") || e->machine!=3 || e->type!=1) return 0;
+        if(!starts((const char *)e->ident,"\177ELF\1\1\1") || e->machine!=3) return 0;
         hdr=(Header){{0},e->type,e->machine,e->version,e->entry,e->programs,e->sections,e->flags,
                      e->header_size,e->program_size,e->program_count,e->section_size,e->count,e->names};
         memcpy(hdr.ident,e->ident,sizeof hdr.ident);
@@ -1191,6 +1191,7 @@ static int elf_read(void) {
         Section *s=sections+i;
         if(s->link>=sec_count || (s->alignment && !power2(s->alignment))) return 0;
         if(s->type!=NOBITS && !fits(s->offset,s->size)) return 0;
+        if(elf32 && hdr.type!=1 && (s->flags&ALLOC) && s->address+s->size>1ull<<32) return 0;
         payload[i]=s->type==NOBITS?0:source_bytes+s->offset;
     }
     if(!strings(shstrings)) return 0;
@@ -1714,13 +1715,20 @@ typedef struct {
     U32 type,flags;
     U64 offset,vaddr,paddr,filesz,memsz,align;
 } Segment;
+// ELF32 places p_flags after p_memsz. Neither the field order nor the
+// entry stride can be inferred from a truncated ELF64 program header.
+typedef struct __attribute__((packed)) {
+    U32 type,offset,vaddr,paddr,filesz,memsz,flags,align;
+} Segment32;
 _Static_assert(sizeof(Segment)==56,"ELF64 program header");
+_Static_assert(sizeof(Segment32)==32,"ELF32 program header");
 
 static int load_addresses(void) {
-    if(!hdr.program_count) return 1;
+    if(!hdr.program_count) return !elf32 || (!hdr.programs && extract_symbol);
     unsigned count=hdr.program_count==0xffff?sections[0].info:hdr.program_count;
-    if(!count || hdr.programs<64 || hdr.program_size!=sizeof(Segment) ||
-       !fits(hdr.programs,(U64)count*sizeof(Segment))) return 0;
+    unsigned stride=elf32?sizeof(Segment32):sizeof(Segment);
+    if(!count || hdr.programs<hdr.header_size || hdr.program_size!=stride ||
+       !fits(hdr.programs,(U64)count*stride)) return 0;
     // Reuse the binary writer's idle workspace until it initializes its
     // occupancy bitmap. PT_LOAD entries must be in virtual address order.
     Segment *load=(Segment *)new_symbols;
@@ -1728,20 +1736,28 @@ static int load_addresses(void) {
     int physical=0;
     for(unsigned i=0;i<count;i++) {
         Segment p;
-        memcpy(&p,source_bytes+hdr.programs+i*sizeof p,sizeof p);
+        const byte *record=source_bytes+hdr.programs+i*stride;
+        if(elf32) {
+            const Segment32 *s=(const Segment32 *)record;
+            p=(Segment){s->type,s->flags,s->offset,s->vaddr,s->paddr,s->filesz,s->memsz,s->align};
+        } else memcpy(&p,record,sizeof p);
         if(extract_symbol && (p.type==2 || p.type==3)) return 0; // PT_DYNAMIC or PT_INTERP
         if(p.type!=1) continue;
         if(p.filesz>p.memsz || !fits(p.offset,p.filesz) ||
            p.vaddr+p.memsz<p.vaddr || p.paddr+p.filesz<p.paddr) return 0;
+        if(elf32 && (p.vaddr+p.memsz>1ull<<32 || p.paddr+p.filesz>1ull<<32 ||
+           (p.align>1 && (!power2(p.align) || ((p.vaddr^p.offset)&(p.align-1)))))) return 0;
         if(!p.memsz) continue;
-        if(n && p.vaddr<load[n-1].vaddr+load[n-1].memsz) return 0;
+        // A full table of ELF32 records can exceed the normalized workspace.
+        if(n>=LIMIT/sizeof *load || (n && p.vaddr<load[n-1].vaddr+load[n-1].memsz)) return 0;
         load[n++]=p;
         if(p.paddr) physical=1;
     }
     // Some linkers leave every physical address zero. Match bfd/elf.c
     // and keep the VMAs rather than collapsing multiple segments to 0.
     // Symbol extraction validates the load map but retains virtual addresses.
-    if(!n || extract_symbol) return 1;
+    if(!n) return !elf32;
+    if(extract_symbol) return 1;
     for(unsigned i=1;i<original_count;i++) {
         Section *s=sections+i;
         if(!(s->flags&ALLOC) || !raw_part(i)) continue;
@@ -1755,6 +1771,7 @@ static int load_addresses(void) {
         Segment *p=load+low-1;
         if(s->offset<p->offset || s->offset+s->size>p->offset+p->filesz ||
            s->size>p->memsz || s->address-p->vaddr>p->memsz-s->size) return 0;
+        if(elf32 && s->address-p->vaddr!=s->offset-p->offset) return 0;
         if(physical || n==1) s->address=p->paddr+(s->offset-p->offset);
     }
     return 1;
@@ -1837,7 +1854,7 @@ static int flatten(void) {
             pos=(used+a-1)&-a;
         }
         if(pos>LIMIT || n>LIMIT-pos) return 0;
-        if((stride || explicit_layout) && positioned) {
+        if((stride || explicit_layout || (elf32 && hdr.type!=1)) && positioned) {
             unsigned start=(used+7)/8,end=(pos+n+7)/8;
             if(end>start) memset(occupied+start,0,end-start);
             for(unsigned j=pos;j<pos+n;j++) {
@@ -3288,7 +3305,7 @@ static const char *rewrite_object(const char *src) {
     if(dump_only() && input_format!=RAW) {
         used=input_size;
     } else if(output_format==RAW) {
-        if((padding || section_edits() || hex_output) && !coff && hdr.type!=1 && !load_addresses())
+        if((elf32 || padding || section_edits() || hex_output) && !coff && hdr.type!=1 && !load_addresses())
             return "invalid or ambiguous ELF load segments";
         if(hex_output) return firmware_encode()?0:"invalid or oversized firmware layout";
         if(!flatten()) return "cannot extract selected sections";
@@ -3918,7 +3935,8 @@ int object_main(const char *args,int strip) {
               "  pe-i386                  i386 COFF objects and BigObj\r\n"
               "  pe-x86-64, pei-x86-64    AMD64 COFF objects and BigObj\r\n"
               "  binary                   raw bytes\r\n");
-        if(!strip) print("  pei-i386, pei-x86-64     PE32 and PE32+ images\r\n"
+        if(!strip) print("  elf32-i386, elf64-x86-64 linked image extraction\r\n"
+                         "  pei-i386, pei-x86-64     PE32 and PE32+ images\r\n"
                          "  ihex, srec               firmware records\r\n");
         return 0;
     }

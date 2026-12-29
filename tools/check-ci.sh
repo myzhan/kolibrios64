@@ -549,6 +549,7 @@ run_qemu_desktop() {
     run_check ktcc-generic python3 -B tests/stage2-desktop/check-ktcc-generic.py --bin-dir "$bin"
     run_check objcopy-elf32 python3 -B tests/stage2-desktop/check-objcopy-elf32.py --bin-dir "$bin"
     run_check ktcc-packed python3 -B tests/stage2-desktop/check-ktcc-packed.py --bin-dir "$bin"
+    run_check objcopy-kobra python3 -B tests/stage2-desktop/check-objcopy-kobra.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

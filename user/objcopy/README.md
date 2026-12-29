@@ -73,7 +73,34 @@ An archive can contain both i386 and x86-64 objects. The tools preserve
 each member's architecture and rebuild an existing archive directory.
 KTCC can pick native x86-64 definitions from such a library. It cannot
 link i386 machine code into a native application. ELF class conversion
-and linked ELF32 executables are unsupported.
+is unsupported.
+
+## Linked i386 ELF images
+
+The original Kobra build uses an i386 linker script to place its
+`MENUET01` header at address zero. Use the following commands after
+linking to produce the flat image and inspect the original debug data.
+
+```text
+objcopy -O binary /kobra.elf /kobra.kex
+objcopy --dump-section .debug_info=/debug /kobra.elf
+objcopy --extract-symbol /kobra.elf /map.elf
+```
+
+Binary and firmware extraction use the load address of each selected
+allocated section. Objcopy decodes ELF32 `PT_LOAD` records, applies the
+section's displacement within its segment, and skips uninitialized BSS.
+If all physical addresses in a multi-segment image are zero, it uses
+the virtual addresses. Overlapping or out-of-range mappings fail before
+writing. Shared images can be flattened without resolving dynamic
+references. Rewriting or stripping linked ELF32 images is unsupported.
+
+The Kobra check assembles the original startup with fasm2 after translating
+the data directives, then links a C probe using the original linker script.
+Pass `--full-upstream` to link the original Kobra and framework C sources
+instead. That fixture places read-only data after the startup text in a
+temporary LLD script. Both links bind `end` to the script's `hEnd`.
+The guest extracts bytes and symbols without running i386 code.
 
 ## Original i386 COFF objects
 
@@ -549,7 +576,7 @@ Layout tables, ELF groups, COFF section definitions
 and archive indexes are rebuilt. An explicit `--add-section` still supplies
 its own data. A `--dump-section` reads the original contents.
 
-Inputs may be ELF relocatables, static x86-64 ELF executables, x86
+Inputs may be ELF relocatables, static i386 or x86-64 ELF executables, x86
 COFF objects (including BigObj), or archives of such objects. Static
 executables retain absolute addresses and lose the entry point and
 program headers. Dynamic images, short imports and raw output are
@@ -761,7 +788,7 @@ An I/O error on a later output leaves earlier completed dumps in place.
   archive staging and enough disk space for atomic replacement.
   Added and updated payloads share a separate 64 MiB limit. Use these
   options with ELF relocatables, including binary imports. Dumps also
-  accept linked ELF64 inputs. Section edits and dumps target PROGBITS,
+  accept linked ELF32 and ELF64 inputs. Section edits and dumps target PROGBITS,
   NOTE and x86-64 unwind contents. NOBITS and ELF bookkeeping tables are
   excluded. Separate debug objects and debug links require ELF output.
   Target-specific BFD extensions are outside this implementation.
@@ -782,11 +809,11 @@ An I/O error on a later output leaves earlier completed dumps in place.
   metadata and short import objects cannot be rewritten. ELF group records
   support flag words zero and GRP_COMDAT. Use Objconv
   for conversions between ELF64 and COFF64.
-- Binary extraction also accepts linked x86-64 ELF and x86 PE/COFF data.
+- Binary extraction also accepts linked i386 and x86-64 ELF and x86 PE/COFF data.
   PE32 and PE32+ extraction reads all 16 bits of the section count.
   The [Windows loader limit](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#coff-file-header-object-and-image)
   of 96 sections applies to loading images. Extraction only reads data.
-  Linked sections use their virtual addresses. Relocatable sections
+  PE sections use their virtual addresses. Relocatable sections
   use file order with alignment padding. No linking occurs during extraction.
   Native K64APP01 executables and K64LIB02 modules have their own layouts.
 
@@ -799,6 +826,7 @@ python3 -B tools/gen-objcopy.py --clang clang-18
 ./build_fasm2.sh
 python3 -B tests/stage2-desktop/check-objcopy.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-elf32.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objcopy-kobra.py --bin-dir build/fasm2 --require-llvm --require-upstream
 python3 -B tests/stage2-desktop/check-objcopy-dates.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-symbols.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-add-symbol.py --bin-dir build/fasm2 --require-llvm
