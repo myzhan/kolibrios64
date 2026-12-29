@@ -106,7 +106,7 @@ app_block_resize:
 .hole:
         ; Missing leaves contain no heads. A live span from an earlier
         ; leaf has already been skipped in its entirety.
-        test    edx,edx
+        test    rdx,rdx
         jnz     .step
         or      ecx,511
 .step:
@@ -209,7 +209,7 @@ app_block_account:
         call    app_block_lookup
         ; Rollback of a sparse mapping may already have released the
         ; last hole and with it the destination's unpublished leaf.
-        test    edx,edx
+        test    rdx,rdx
         jz      .done
         sub     [rbp+task_block_pages],eax
         test    eax,eax
@@ -242,7 +242,7 @@ app_block_release_all:
         jae     .io
         mov     ecx,ebx
         call    app_block_lookup
-        test    edx,edx
+        test    rdx,rdx
         jnz     .present
         or      ebx,511
         jmp     .advance

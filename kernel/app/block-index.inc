@@ -1,6 +1,6 @@
 ; One directory entry covers 512 user pages. Zero means no heads or
 ; reservations. Values 1..512 encode a reserved prefix with no heads,
-; and a page-aligned PA names a materialized leaf. The suffix can be
+; and 512 + a nonzero PFN names a materialized leaf. The suffix can be
 ; free or backed by an earlier head. Heads always have a real leaf.
 ; A lookup never exposes a prefix as a pointer.
 ; Offset 0 holds 512 u32 lengths (only nonzero at allocation
@@ -9,7 +9,7 @@
 ; the index while siblings are stopped. Physical user frames may be high.
 BLOCK_BITMAP = 512*4
 BLOCK_REFS = BLOCK_BITMAP+512/8
-assert 512 < MM_PAGE_SIZE
+assert (MM_HIGH_LIMIT shr MM_PAGE_SHIFT) + 512 < 1 shl 32
 assert BLOCK_REFS+4 <= MM_PAGE_SIZE
 assert MM_NATIVE_BLOCK_PAGES mod 512 = 0
 assert MM_NATIVE_BLOCK_PAGES < 1 shl 31
@@ -25,6 +25,8 @@ app_block_lookup:
         xor     eax,eax
         cmp     edx,512
         jbe     .prefix
+        sub     edx,512
+        mm_index_alias rdx,rax
         mov     eax,[rdx+r8*4]
         bt      [rdx+BLOCK_BITMAP],r8d
         ret
@@ -37,11 +39,12 @@ app_block_lookup:
 ; Return EAX = status, RDX = leaf, R8D = slot, preserve ECX.
 app_block_prepare:
         call    app_block_lookup
-        test    edx,edx
+        test    rdx,rdx
         jnz     .ok
         sub     rsp,40
         mov     [rsp+32],ecx
-        call    pmm_alloc_page
+        call    pmm_alloc_alias
+        mov     r8,rcx                  ; retain the physical address
         mov     ecx,[rsp+32]
         add     rsp,40
         test    eax,eax
@@ -69,7 +72,9 @@ app_block_prepare:
         dec     r11
         mov     [rdx+BLOCK_BITMAP+r10*8],r11
 .publish:
-        mov     [rbp+task_block_leaves+rax*4],edx
+        shr     r8,MM_PAGE_SHIFT
+        add     r8d,512                 ; keep 1..512 for implicit holes
+        mov     [rbp+task_block_leaves+rax*4],r8d
         mov     r8d,ecx
         and     r8d,511
 .ok:
@@ -84,7 +89,7 @@ app_block_reap:
         shr     ecx,9
         mov     dword [rbp+task_block_leaves+rcx*4],0
         mov     rcx,rdx
-        jmp     pmm_free_page
+        jmp     pmm_free_alias
 .keep:
         xor     eax,eax
         ret
@@ -95,6 +100,8 @@ app_block_reap:
 ; The suffix may still be mapped. Do not change the task's hole count.
 app_block_compact:
         mov     edx,[rbp+task_block_leaves+rcx*4]
+        sub     edx,512
+        mm_index_alias rdx,rax
         mov     r8d,[rdx+BLOCK_REFS]
         cmp     r8d,512
         ja      .keep
@@ -119,7 +126,7 @@ app_block_compact:
 .publish:
         mov     [rbp+task_block_leaves+rcx*4],r8d
         mov     rcx,rdx
-        jmp     pmm_free_page
+        jmp     pmm_free_alias
 .keep:
         xor     eax,eax
         ret

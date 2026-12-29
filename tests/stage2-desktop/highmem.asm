@@ -56,6 +56,7 @@ start:
         ; The heap test overwrites reclaimed frames before the host
         ; physical snapshot. Count live physical pages, not mappings.
         include 'highmem-buffers.inc'
+        include 'highmem-blocks.inc'
         mov     qword [status],1
         mov     esi,bytes
         call    resize

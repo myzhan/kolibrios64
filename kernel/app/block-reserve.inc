@@ -176,7 +176,7 @@ app_block_trim:
         call    app_block_unmap
         jmp     .removed
 .hole:
-        test    edx,edx
+        test    rdx,rdx
         jnz     .single
         ; We trim from the end. A prefix has no intervening block head,
         ; so its last bit is the current page. Shrinking must not allocate.
@@ -229,7 +229,7 @@ app_block_restore:
         jnc     .miss
         ; Prepare the split before mapping. On allocation failure the
         ; reservation remains intact and retryable by the user-copy path.
-        test    edx,edx
+        test    rdx,rdx
         jnz     .ready
         call    app_block_prepare
         test    eax,eax
@@ -338,7 +338,7 @@ app_block_clone:
         call    app_block_lookup
         mov     eax,[rsi]
         jnc     .run
-        test    edx,edx
+        test    rdx,rdx
         jnz     .single
         shr     ecx,9
         mov     edx,[rbp+task_block_leaves+rcx*4]
