@@ -461,8 +461,15 @@ and fini. An absent array has equal markers. Standard C executables,
 including `-run`, initialize arguments, run preinit and init in link order,
 then call `main`. Returning or calling `exit` runs user `atexit` handlers
 followed by fini in reverse link order. `_Exit` and `_exit` skip cleanup.
-Use Clang ELF64 callback arrays or put function pointers into the array
-sections with KTCC. An optional decimal suffix from 0 to 65535 sets the
+Use `__attribute__((constructor))` and `__attribute__((destructor))` on
+file-scope `void` functions without parameters. KTCC accepts the alternate
+`__constructor__` and `__destructor__` spellings and optional integer
+constant priorities, e.g. `__attribute__((constructor(120)))`. A prototype
+can supply the attributes. Only the function definition in that translation
+unit emits a pointer. Static inline callbacks are retained.
+
+The same arrays accept Clang ELF64 callbacks and explicitly placed function
+pointers. An optional decimal suffix from 0 to 65535 sets the
 priority, e.g. `.init_array.120`. Numbered entries run in ascending priority
 order before unnumbered entries. Equal priorities retain link order even
 with leading zeros. Fini reverses the entire sequence. Partial links keep

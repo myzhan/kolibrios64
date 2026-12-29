@@ -224,7 +224,52 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
             }
         } else {
 '''+s[last:]
+            if f.name=='tcc.h':
+                # A function identifier does not use Sym.next. Its argument
+                # list resides in the distinct function type (type.ref).
+                for marker,addition in (
+                    ('/* GNUC attribute definition */',
+                     '\ntypedef struct { unsigned init, fini; } CallbackAttributes;'),
+                    ('typedef struct AttributeDef {','\n    CallbackAttributes callbacks;'),
+                    ('long jnext; /* next jump label */',
+                     '\n        CallbackAttributes callbacks; /* function identifier */')):
+                    assert s.count(marker)==1
+                    s=s.replace(marker,marker+addition)
             if f.name=='tccgen.c':
+                # Keep the C implementation in both the native compiler
+                # and the self-hosted source. A prototype records metadata
+                # only. Only its definition owns a relocation.
+                def insert_callback(marker, before='', after=''):
+                    assert s.count(marker)==1, marker
+                    return s.replace(marker,before+marker+after)
+                s=insert_callback('/* Parse GNUC __attribute__ extension.',
+                                  before=(app/'callbacks.c').read_text()+'\n')
+                s=insert_callback('            if (tcc_state->warn_unsupported)',
+                                  before='            if (k64_callback_attribute(ad, t)) break;\n')
+                s=insert_callback('    if (!type1.t)', before='''    if ((td & TYPE_ABSTRACT) && k64_has_callbacks(ad->callbacks))
+        tcc_error("callback attribute requires a function declaration");
+''')
+                s=insert_callback('        while (1) { /* iterate thru each declaration */',
+                                  before='        CallbackAttributes common_callbacks = ad.callbacks;\n',
+                                  after='\n            ad.callbacks = common_callbacks;')
+                s=insert_callback('            if (ad.a.weak)', before='''            if (k64_has_callbacks(ad.callbacks))
+                k64_check_callback(&type, l, &ad);
+''')
+                s=insert_callback('                        sym->asm_label = ad.asm_label;', after='''
+                        if (k64_has_callbacks(ad.callbacks))
+                            k64_merge_callbacks(sym, &ad);''')
+                s=insert_callback('                /* static inline functions are just recorded', before='''                k64_merge_callbacks(sym, &ad);
+                if (k64_has_callbacks(sym->callbacks)) {
+                    k64_check_callback(&type, l, &ad);
+                    /* The array takes the address even if user code never
+                       references this static inline function. */
+                    type.t &= ~VT_INLINE;
+                    sym->type.t &= ~VT_INLINE;
+                }
+''')
+                s=insert_callback('                    gen_function(sym);', after='''
+                    k64_emit_callback(sym, sym->callbacks.init, SHT_INIT_ARRAY);
+                    k64_emit_callback(sym, sym->callbacks.fini, SHT_FINI_ARRAY);''')
                 # TinyCC flattens anonymous structures and unions into one
                 # field list. Equal offsets cannot identify all the aliases
                 # of e.g. union { struct { int x,y; }; short xy[4]; }.

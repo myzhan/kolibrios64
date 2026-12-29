@@ -467,7 +467,9 @@ struct Attribute {
 };
 
 /* GNUC attribute definition */
+typedef struct { unsigned init, fini; } CallbackAttributes;
 typedef struct AttributeDef {
+    CallbackAttributes callbacks;
     struct Attribute a;
     struct Section *section;
     int alias_target;    /* token */
@@ -490,6 +492,7 @@ typedef struct Sym {
     union {
         struct Sym *next; /* next related symbol */
         long jnext; /* next jump label */
+        CallbackAttributes callbacks; /* function identifier */
     };
     struct Sym *prev; /* prev symbol in stack */
     struct Sym *prev_tok; /* previous symbol for this token */
