@@ -8,25 +8,10 @@ assert APP_DRAG_BYTES >= 3840*2160*4
 app_drag_save:
         app_enter
         mov     qword [app_drag_saved],0
-        cmp     rbp,[app_window_front]
-        jne     .out
-        test    dword [rbp+window_grab_x],80000000h
-        jnz     .out
-        cmp     byte [rbp+window_mode],APP_WINDOW_NORMAL
-        jne     .out
-        cmp     qword [rbp+window_shape_mask],0
-        jne     .out
-        cmp     byte [rbp+window_composite],WINDOW_COMPOSITE_OPAQUE
-        jne     .out
-        cmp     qword [app_input_panel],0
-        jne     .out
-        cmp     qword [desktop_menu_flag],0
-        jne     .out
-        cmp     qword [app_task_menu_tid],0
-        jne     .out
-        call    app_window_normal_client
-        sub     r11d,APP_WINDOW_TITLE_H
-        add     r9d,APP_WINDOW_TITLE_H
+        call    app_drag_bounds
+        jc      .out
+        mov     [app_drag_anchor_x],r10d
+        mov     [app_drag_anchor_y],r11d
         mov     [app_drag_x],r10d
         mov     [app_drag_y],r11d
         mov     [app_drag_w],r8d
@@ -67,3 +52,180 @@ app_drag_release:
         xor     edx,edx
         lea     r8,[app_drag_mapped]
         jmp     mm_resize_mapping
+
+; Recheck eligibility before each incremental update, including overlays.
+app_drag_bounds:
+        sub     rsp,40
+        cmp     rbp,[app_window_front]
+        jne     .invalid
+        test    dword [rbp+window_grab_x],80000000h
+        jnz     .invalid
+        cmp     byte [rbp+window_mode],APP_WINDOW_NORMAL
+        jne     .invalid
+        cmp     qword [rbp+window_shape_mask],0
+        jne     .invalid
+        cmp     byte [rbp+window_composite],WINDOW_COMPOSITE_OPAQUE
+        jne     .invalid
+        cmp     qword [app_input_panel],0
+        jne     .invalid
+        cmp     qword [desktop_menu_flag],0
+        jne     .invalid
+        cmp     qword [app_task_menu_tid],0
+        jne     .invalid
+        call    app_window_normal_client
+        sub     r11d,APP_WINDOW_TITLE_H
+        add     r9d,APP_WINDOW_TITLE_H
+        test    r8d,r8d
+        jz      .invalid
+        add     rsp,40
+        clc
+        ret
+.invalid:
+        add     rsp,40
+        stc
+        ret
+
+; The snapshot is a circular W x H surface indexed by screen coordinates
+; relative to the first snapshot. Pixels in the intersection keep their
+; slots. Retire ALL departing pixels before reusing any of their slots.
+app_drag_scroll:
+        app_enter
+        call    app_drag_bounds
+        jc      .invalid
+        cmp     r8d,[app_drag_w]
+        jne     .invalid
+        cmp     r9d,[app_drag_h]
+        jne     .invalid
+        mov     r13d,[app_drag_x]
+        mov     r14d,[app_drag_y]
+        mov     r15d,r10d
+        mov     ebx,r11d
+        xor     r12d,r12d
+        call    app_drag_edges
+        xchg    r13d,r15d
+        xchg    r14d,ebx
+        inc     r12d
+        call    app_drag_edges
+        mov     [app_drag_x],r13d
+        mov     [app_drag_y],r14d
+        app_leave
+        clc
+        ret
+.invalid:
+        app_leave
+        stc
+        ret
+
+; Subtract the rectangle at (R15D, EBX) from the one at (R13D, R14D).
+; One horizontal strip and one non-overlapping vertical strip suffice.
+app_drag_edges:
+        sub     rsp,40
+        mov     r10d,r13d
+        mov     r11d,r14d
+        mov     r8d,[app_drag_w]
+        mov     r9d,ebx
+        sub     r9d,r14d
+        jz      .vertical
+        jg      .top
+        neg     r9d
+        cmp     r9d,[app_drag_h]
+        jae     .all
+        add     r11d,[app_drag_h]
+        sub     r11d,r9d
+.top:
+        cmp     r9d,[app_drag_h]
+        jae     .all
+        mov     [rsp+32],r9d
+        call    app_drag_strip
+        mov     r9d,[rsp+32]
+.vertical:
+        mov     eax,[app_drag_h]
+        sub     eax,r9d
+        mov     r9d,eax
+        mov     r11d,r14d
+        cmp     r11d,ebx
+        cmovb   r11d,ebx
+        mov     r10d,r13d
+        mov     r8d,r15d
+        sub     r8d,r13d
+        jz      .out
+        jg      .left
+        neg     r8d
+        cmp     r8d,[app_drag_w]
+        jae     .left
+        add     r10d,[app_drag_w]
+        sub     r10d,r8d
+.left:
+        cmp     r8d,[app_drag_w]
+        cmova   r8d,[app_drag_w]
+        jmp     .copy
+.all:
+        mov     r9d,[app_drag_h]
+.copy:
+        call    app_drag_strip
+.out:
+        add     rsp,40
+        ret
+
+; R10D/R11D = screen origin, R8D/R9D = extent, R12D = save (1) or
+; restore (0). Split at the circular row boundary at most once per row.
+app_drag_strip:
+        app_enter
+        cld
+        mov     ebp,[video_canvas_stride]
+        mov     eax,ebp
+        imul    eax,r11d
+        add     rax,[video_canvas_ptr]
+        lea     r13,[rax+r10*4]
+        mov     ebx,[app_drag_w]
+        mov     eax,r10d
+        sub     eax,[app_drag_anchor_x]
+        cdq
+        idiv    ebx
+        test    edx,edx
+        jns     .x
+        add     edx,ebx
+.x:
+        mov     r14d,edx
+        mov     r15d,ebx
+        sub     r15d,edx
+        cmp     r15d,r8d
+        cmova   r15d,r8d
+        sub     r8d,r15d
+        mov     eax,r11d
+        sub     eax,[app_drag_anchor_y]
+        cdq
+        idiv    dword [app_drag_h]
+        test    edx,edx
+        jns     .row
+        add     edx,[app_drag_h]
+.row:
+        mov     eax,edx
+        imul    eax,ebx
+        mov     r10,APP_DRAG_VA
+        lea     r10,[r10+rax*4]
+        lea     rsi,[r10+r14*4]
+        mov     rdi,r13
+        mov     ecx,r15d
+        test    r12d,r12d
+        jnz     .save
+        rep movsd
+        mov     rsi,r10
+        jmp     .tail
+.save:
+        xchg    rsi,rdi
+        rep movsd
+        mov     rdi,r10
+.tail:
+        mov     ecx,r8d
+        rep movsd
+        add     r13,rbp
+        inc     edx
+        cmp     edx,[app_drag_h]
+        jb      .next
+        xor     edx,edx
+.next:
+        dec     r9d
+        jnz     .row
+        app_leave
+        ret

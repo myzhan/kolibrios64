@@ -283,12 +283,8 @@ app_window_flush:
         call    app_window_erase_pointer
         lea     rcx,[app_drag_x]
         call    video_damage_saved
-        call    app_drag_rect
-        mov     [rsp+32],eax
-        call    video_blit_rect
-        call    app_drag_save
-        cmp     [app_drag_saved],rbp
-        jne     .full
+        call    app_drag_scroll
+        jc      .full
         lea     rcx,[app_drag_x]
         call    video_damage_saved
         call    app_window_draw

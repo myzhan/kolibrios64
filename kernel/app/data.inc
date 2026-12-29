@@ -190,6 +190,8 @@ app_window_order:     dq 0
 app_window_drag_owner: dq 0
 app_drag_saved:        dq 0
 app_drag_mapped:       dd 0
+app_drag_anchor_x:     dd 0
+app_drag_anchor_y:     dd 0
 app_drag_x:            dd 0
 app_drag_y:            dd 0
 app_drag_w:            dd 0
