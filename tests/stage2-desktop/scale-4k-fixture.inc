@@ -29,6 +29,15 @@ fixture_scale_4k:
         mov     dword [app_work_height],2132
         mov     rax,[video_shadow_ptr]
         mov     [video_canvas_ptr],rax
+        ; Initialize the margins of this scratch frame for the full
+        ; replay reference. The ordinary fitted draw fills only its image.
+        mov     rdi,rax
+        mov     ecx,[video_canvas_stride]
+        imul    ecx,2160
+        shr     ecx,3
+        xor     eax,eax
+        cld
+        rep     stosq
         lea     rbp,[fixture_scale_task-window_mode]
         mov     byte [rbp+window_mode],APP_WINDOW_MAX
         mov     byte [rbp+window_dirty],1
@@ -87,6 +96,76 @@ fixture_scale_4k:
         call    app_client_update
         cmp     byte [video_gpu_dirty],0
         jne     .bad
+        ; Two former 200x132 upper windows overlap by 100 columns.
+        ; A 100x132 blocker still covers their left edge. A lower title
+        ; crosses their union and another is far away. The source's 13x13
+        ; damage must get projected without filling the intervening gap.
+        mov     qword [rbp+window_tid],3
+        mov     byte [rbp+window_dirty],2
+        xor     dword [fixture_scale_source+(76*257+128)*4],0x00112233
+        mov     rdi,[video_canvas_ptr]
+        ; A hidden sentinel in the matte must survive. A second one
+        ; in the exposed matte must be restored to pure black.
+        mov     dword [rdi+(143*3840+80)*4],0xabcdef
+        mov     dword [rdi+(143*3840+110)*4],0xffaa
+        xor     dword [rdi+(143*3840+208)*4],0xffffffff
+        xor     dword [rdi+(234*3840+276)*4],0xffffffff
+        xor     dword [rdi+(915*3840+880)*4],0xffffffff
+        lea     rsi,[.geometry]
+        lea     rdi,[app_old_rects]
+        mov     ecx,6
+        rep     movsq
+        lea     rdi,[app_old_owners]
+        mov     ecx,6
+        rep     movsq
+        lea     rdi,[app_title_rects]
+        mov     ecx,4
+        rep     movsq
+        lea     rdi,[app_window_covers]
+        mov     ecx,2
+        rep     movsq
+        mov     dword [app_old_bytes],48
+        mov     dword [app_title_bytes],32
+        mov     dword [fixture_replay_pixels],0
+        mov     byte [app_replaying],1
+        mov     ecx,16
+        call    app_replay_client
+        mov     byte [app_replaying],0
+        mov     dword [app_title_bytes],0
+        mov     dword [app_old_bytes],0
+        call    app_replay_track
+        cmp     dword [fixture_replay_pixels],200*132+200*24+13*13
+        jne     .bad
+        mov     rdi,[video_canvas_ptr]
+        cmp     dword [rdi+(143*3840+80)*4],0xabcdef
+        jne     .bad
+        cmp     dword [rdi+(143*3840+110)*4],0
+        jne     .bad
+        mov     dword [rdi+(143*3840+80)*4],0
+        cmp     dword [app_window_covers],0
+        jne     .bad
+        cmp     byte [video_gpu_dirty],VIDEO_DIRTY_BANDS
+        jne     .bad
+        ; Force the previous full-client path with the same current
+        ; blocker. Compare the entire viewport, including both margins.
+        mov     byte [rbp+window_dirty],1
+        mov     byte [video_gpu_dirty],0
+        mov     dword [fixture_replay_pixels],0
+        mov     byte [app_replaying],1
+        mov     ecx,16
+        call    app_client_update
+        mov     byte [app_replaying],0
+        cmp     dword [fixture_replay_pixels],3840*2108-100*132
+        jne     .bad
+        cmp     byte [video_gpu_dirty],0
+        jne     .bad
+        ; Compare the retained image against an unconstrained full scan.
+        mov     byte [rbp+window_dirty],1
+        mov     byte [video_gpu_dirty],0
+        xor     ecx,ecx
+        call    app_client_update
+        cmp     byte [video_gpu_dirty],0
+        jne     .bad
         lea     rsi,[.ok]
         jmp     .report
 .bad:
@@ -105,5 +184,10 @@ fixture_scale_4k:
         app_leave
 .skip:
         ret
-.ok db 'SCALE-4K-OK',13,10,0
+.geometry:
+        dd 0,120,200,252, 100,120,300,252, 0,0,3840,2132
+        dq 1,APP_WINDOW_NORMAL, 2,APP_WINDOW_NORMAL, 3,APP_WINDOW_MAX
+        dd 100,120,300,144, 792,900,992,924
+        dd 0,120,100,252
+.ok db 'REPLAY-4K-OK',13,10,'SCALE-4K-OK',13,10,0
 .fail db 'SCALE-4K-FAIL',13,10,0

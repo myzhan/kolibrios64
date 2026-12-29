@@ -36,6 +36,8 @@ app_scale_bounds:
         lea     r15d,[r11+r9]
         cmp     byte [app_replaying],0
         je      .dirty
+        cmp     byte [rbp+window_dirty],2
+        je      .dirty
         ; A stack change may expose the matte. Treat the entire area
         ; below the title as opaque, including the zero-valued borders.
         mov     r12d,[app_work_left]

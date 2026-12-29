@@ -24,20 +24,13 @@ app_replay_track:
         jne     .skip
         test    byte [rbp+task_status],APP_WINDOW_LIVE_BIT
         jz      .skip
-        cmp     byte [rbp+window_mode],APP_WINDOW_MAX
-        je      .max
-        call    app_window_normal_client
-        sub     r11d,APP_WINDOW_TITLE_H
-        add     r9d,APP_WINDOW_TITLE_H
-        jmp     .store
-.max:
-        mov     r10d,[app_work_left]
-        mov     r11d,[app_work_top]
-        mov     r8d,[app_work_width]
-        mov     r9d,[app_work_height]
-.store:
-        add     r8d,r10d
-        add     r9d,r11d
+        call    app_replay_bounds
+        mov     rax,[rbp+window_tid]
+        mov     [app_old_owners+rbx],rax
+        mov     al,[rbp+window_mode]
+        mov     [app_old_owners+rbx+8],al
+        mov     al,[rbp+window_layer]
+        mov     [app_old_owners+rbx+9],al
         mov     [app_old_rects+rbx],r10d
         mov     [app_old_rects+rbx+4],r11d
         mov     [app_old_rects+rbx+8],r8d
@@ -182,6 +175,7 @@ app_replay_begin:
         call    app_drag_bounds
         jc      .fail
 .ready:
+        mov     dword [app_title_bytes],0
         mov     [app_replay_grab],rbp
         mov     byte [app_replaying],1
         call    app_window_erase_pointer
@@ -247,10 +241,136 @@ app_replay_title:
         call    app_window_geometry
         mov     r8d,r9d
         mov     r9d,APP_WINDOW_TITLE_H
+        ; A lower title can temporarily overwrite an unchanged client.
+        ; The grab is the last title drawn, after all client clipping.
+        mov     eax,[app_title_bytes]
+        mov     [app_title_rects+rax],r10d
+        mov     [app_title_rects+rax+4],r11d
+        lea     edx,[r10+r8]
+        mov     [app_title_rects+rax+8],edx
+        lea     edx,[r11+r9]
+        mov     [app_title_rects+rax+12],edx
+        add     dword [app_title_bytes],16
         call    video_damage_rect
-        mov     byte [rbp+window_dirty],1
         call    app_window_draw
         add     rsp,40
+        ret
+
+; RBP -> half-open outer bounds, including a maximized client's matte.
+app_replay_bounds:
+        cmp     byte [rbp+window_mode],APP_WINDOW_MAX
+        je      .max
+        sub     rsp,40
+        call    app_window_normal_client
+        add     rsp,40
+        sub     r11d,APP_WINDOW_TITLE_H
+        add     r9d,APP_WINDOW_TITLE_H
+        jmp     .end
+.max:
+        mov     r10d,[app_work_left]
+        mov     r11d,[app_work_top]
+        mov     r8d,[app_work_width]
+        mov     r9d,[app_work_height]
+.end:
+        add     r8d,r10d
+        add     r9d,r11d
+        ret
+
+; RBP opaque client, ECX current blocker bytes. For an unchanged mapping,
+; every visible pixel outside the previous upper windows, this pass's
+; titles and the producer's damage is already correct on the canvas.
+; Keep rectangles separate so distant exposures never span the desktop.
+app_replay_client:
+        app_enter
+        mov     ebx,ecx
+        cmp     byte [rbp+window_dirty],1
+        je      .full
+        call    app_replay_bounds
+        mov     rax,[rbp+window_tid]
+        xor     edi,edi
+.find:
+        cmp     edi,[app_old_bytes]
+        jae     .full
+        cmp     rax,[app_old_owners+rdi]
+        je      .match
+        add     edi,16
+        jmp     .find
+.match:
+        mov     al,[rbp+window_mode]
+        cmp     al,[app_old_owners+rdi+8]
+        jne     .full
+        cmp     r10d,[app_old_rects+rdi]
+        jne     .full
+        cmp     r11d,[app_old_rects+rdi+4]
+        jne     .full
+        cmp     r8d,[app_old_rects+rdi+8]
+        jne     .full
+        cmp     r9d,[app_old_rects+rdi+12]
+        jne     .full
+        ; Extra blockers last for this client alone. Keep the original
+        ; stack for the next lower window and for desktop restoration.
+        mov     r12d,ebx
+        mov     r13,rdi
+        lea     rsi,[app_window_covers]
+        lea     rdi,[app_saved_covers]
+        mov     ecx,ebx
+        shr     ecx,3
+        cld
+        rep     movsq
+        mov     rdi,r13
+        cmp     byte [rbp+window_dirty],2
+        jne     .exposures
+        lea     rdx,[app_old_rects+rdi]
+        mov     ecx,ebx
+        call    app_client_update.exposed
+        mov     ebx,eax
+.exposures:
+        ; Remaining clips use screen coordinates, independent of the
+        ; source damage (and including any exposed black borders).
+        mov     byte [rbp+window_dirty],0
+        xor     esi,esi
+.old:
+        cmp     esi,[app_old_bytes]
+        jae     .titles
+        mov     al,[app_old_owners+rsi+9]
+        cmp     al,[app_old_owners+rdi+9]
+        jl      .next
+        jg      .upper
+        cmp     esi,edi                 ; same layer, old front first
+        jae     .next
+.upper:
+        lea     rdx,[app_old_rects+rsi]
+        mov     ecx,ebx
+        call    app_client_update.exposed
+        mov     ebx,eax
+.next:
+        add     esi,16
+        jmp     .old
+.titles:
+        xor     esi,esi
+.title:
+        cmp     esi,[app_title_bytes]
+        jae     .restore
+        lea     rdx,[app_title_rects+rsi]
+        mov     ecx,ebx
+        call    app_client_update.exposed
+        mov     ebx,eax
+        add     esi,16
+        jmp     .title
+.restore:
+        mov     ecx,r12d
+        shr     ecx,3
+        lea     rsi,[app_saved_covers]
+        lea     rdi,[app_window_covers]
+        cld
+        rep     movsq
+        jmp     .done
+.full:
+        mov     byte [rbp+window_dirty],1
+        mov     ecx,ebx
+        call    app_client_update
+.done:
+        app_leave
         ret
 
 ; The same half-open bands as client damage, with the desktop stride

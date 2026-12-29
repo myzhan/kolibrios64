@@ -1227,12 +1227,17 @@ app_window_stack_front:
         call    app_window_restore
         cmp     rbp,[app_input_panel]
         je      .panel
+        ; Repeated clicks in the front client need neither a list
+        ; mutation nor a new frame. Restore and focus invalidate separately.
+        cmp     rbp,[app_window_order]
+        je      .front
         call    app_window_unlink
-        add     rsp,40
         mov     rax, [app_window_order]
         mov     [rbp + window_behind], rax
         mov     [app_window_order], rbp
         or      byte [app_window_dirty],APP_RESTACK
+.front:
+        add     rsp,40
         clc
         ret
 .panel:
@@ -1345,6 +1350,9 @@ app_window_resize_surface:
         test    eax,eax
         jnz     .out
         mov     [rbp+window_pixels],rsi
+        ; Resize, or detach and reattach, can replace the backing twice
+        ; before a flush, ending at exactly the original dimensions.
+        mov     byte [rbp+window_dirty],1
 .out:
         app_leave
         ret
@@ -1549,6 +1557,8 @@ app_window_press:
         mov     [rbp + window_grab_x], ecx
         mov     [rbp + window_grab_y], eax
         mov     [app_window_drag_owner], rbp
+        ; Capture an underlay even if this title already had focus.
+        or      byte [app_window_dirty],APP_RESTACK
         jmp     .done
 .client:
         call    app_window_client_point

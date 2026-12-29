@@ -228,8 +228,14 @@ app_task_slots:      rb APP_TASK_SIZE * APP_PROCESS_LIMIT - 1
                      db 0
 app_aux_windows:     rb APP_AUX_WINDOW_SIZE * APP_AUX_WINDOW_LIMIT
 app_paint_list:      rq APP_WINDOW_LIMIT
-app_window_covers:   rd 4*APP_WINDOW_LIMIT
+; New blockers + old upper windows + titles + one source update.
+app_window_covers:   rd 4*(3*APP_WINDOW_LIMIT+1)
+app_saved_covers:    rd 4*APP_WINDOW_LIMIT
 app_old_rects:       rd 4*APP_WINDOW_LIMIT
+app_old_owners:      rb 16*APP_WINDOW_LIMIT ; TID, mode, signed layer
+app_title_rects:     rd 4*APP_WINDOW_LIMIT
+app_title_bytes:     dd 0
+        align 8
 app_scale_pixels:    dq 0
 app_scale_left:      dd 0
 app_scale_top:       dd 0

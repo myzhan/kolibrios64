@@ -84,8 +84,11 @@ app_stack_update:
 .complex:
         mov     r13d,1
 .ordinary:
+        cmp     byte [app_replaying],0
+        jne     .client
         cmp     byte [rbp+window_dirty],0
         je      .cover
+.client:
         cmp     byte [rbp+window_mode],APP_WINDOW_SHADED
         je      .cover
         test    r13d,r13d
@@ -98,45 +101,17 @@ app_stack_update:
         jc      .full
 .update:
         mov     ecx,ebx
+        cmp     byte [app_replaying],0
+        je      .direct
+        call    app_replay_client
+        jmp     .cover
+.direct:
         call    app_client_update
 .cover:
-        cmp     byte [rbp+window_mode],APP_WINDOW_MAX
-        je      .max
-        call    app_window_normal_client
-        sub     r11d,APP_WINDOW_TITLE_H
-        add     r9d,APP_WINDOW_TITLE_H
-        jmp     .insert
-.max:
-        ; A maximized opaque window also covers its black margins.
-        mov     r10d,[app_work_left]
-        mov     r11d,[app_work_top]
-        mov     r8d,[app_work_width]
-        mov     r9d,[app_work_height]
-.insert:
         cmp     ebx,16*APP_WINDOW_LIMIT
         jae     .full
-        lea     rdi,[app_window_covers+rbx]
-        mov     ecx,ebx
-.shift:
-        test    ecx,ecx
-        jz      .save
-        cmp     r10d,[rdi-16]
-        jae     .save
-        mov     rax,[rdi-16]
-        mov     [rdi],rax
-        mov     rax,[rdi-8]
-        mov     [rdi+8],rax
-        sub     rdi,16
-        sub     ecx,16
-        jmp     .shift
-.save:
-        add     r8d,r10d
-        add     r9d,r11d
-        mov     [rdi],r10d
-        mov     [rdi+4],r11d
-        mov     [rdi+8],r8d
-        mov     [rdi+12],r9d
-        add     ebx,16
+        call    app_replay_bounds
+        call    app_cover_insert
 .next:
         cmp     rbp,[app_input_panel]
         je      .layer
@@ -158,12 +133,40 @@ app_stack_update:
         stc
         ret
 
+; Insert half-open edges into the left-sorted blocker list. EBX is
+; its size in bytes on entry and return. Preserve the caller's index.
+app_cover_insert:
+        push    rdi
+        lea     rdi,[app_window_covers+rbx]
+        mov     ecx,ebx
+.shift:
+        test    ecx,ecx
+        jz      .save
+        cmp     r10d,[rdi-16]
+        jae     .save
+        mov     rax,[rdi-16]
+        mov     [rdi],rax
+        mov     rax,[rdi-8]
+        mov     [rdi+8],rax
+        sub     rdi,16
+        sub     ecx,16
+        jmp     .shift
+.save:
+        mov     [rdi],r10d
+        mov     [rdi+4],r11d
+        mov     [rdi+8],r8d
+        mov     [rdi+12],r9d
+        add     ebx,16
+        pop     rdi
+        ret
+
 ; RBP=0, RDX -> old screen bounds. Reuse the client band subtraction
 ; with all opaque windows as blockers, writing only exposed desktop.
 app_base_update:
         app_enter
         sub     rsp,16
         mov     [rsp+32],ecx
+        mov     qword [rsp+48],0
         mov     r12d,[rdx]
         mov     r14d,[rdx+4]
         mov     r13d,[rdx+8]
@@ -174,8 +177,14 @@ app_base_update:
 ; Split only at a blocker top or bottom, then subtract the sorted union
 ; of horizontal intervals. Scratch space stays linear in window count.
 app_client_update:
+        xor     edx,edx
+; With a screen clip in RDX, return the extended blocker length in EAX.
+; Each successfully clipped rectangle covers the next one, so even
+; overlapping exposures and projected writes are sampled only once.
+.exposed:
         app_enter
         sub     rsp,16
+        mov     [rsp+48],rdx
         mov     [rsp+32],ecx
         cmp     byte [rbp+window_mode],APP_WINDOW_MAX
         je      .max
@@ -197,7 +206,7 @@ app_client_update:
         je      .packed
 .scale:
         call    app_scale_bounds
-        jmp     .clip
+        jmp     .intersect
 .packed:
         mov     [rsp+36],r10d
         mov     [rsp+40],r11d
@@ -214,6 +223,21 @@ app_client_update:
 .bounds:
         lea     r13d,[r10+r8]
         lea     r15d,[r11+r9]
+.intersect:
+        mov     rdx,[rsp+48]
+        test    rdx,rdx
+        jz      .clip
+        cmp     r12d,[rdx]
+        cmovb   r12d,[rdx]
+        cmp     r14d,[rdx+4]
+        cmovb   r14d,[rdx+4]
+        cmp     r13d,[rdx+8]
+        cmova   r13d,[rdx+8]
+        cmp     r15d,[rdx+12]
+        cmova   r15d,[rdx+12]
+        ; Save the initial band top plus one (zero means no insertion).
+        lea     eax,[r14+1]
+        mov     [rsp+48],rax
 .clip:
         cmp     r12d,r13d
         jae     .done
@@ -287,7 +311,18 @@ app_client_update:
         mov     r14d,[rsp+44]
         cmp     r14d,r15d
         jb      .band
+        mov     r11d,[rsp+48]
+        test    r11d,r11d
+        jz      .done
+        dec     r11d
+        mov     r10d,r12d
+        mov     r8d,r13d
+        mov     r9d,r15d
+        mov     ebx,[rsp+32]
+        call    app_cover_insert
+        mov     [rsp+32],ebx
 .done:
+        mov     eax,[rsp+32]
         mov     byte [app_scale_active],0
         add     rsp,16
         app_leave

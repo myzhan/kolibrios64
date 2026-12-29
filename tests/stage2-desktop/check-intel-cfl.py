@@ -286,6 +286,11 @@ def check(work, bin_dir):
         sub     edx,64
 @@:
         call    app_window_drag_finish'''),
+        ('app/window-damage.inc', 'app_client_span:', '''app_client_span:
+        mov     eax,r8d
+        sub     eax,r10d
+        imul    eax,r9d
+        add     [fixture_replay_pixels],eax'''),
         ('app/window-replay.inc', '.ok:\n        mov     byte [app_replaying],0', """.ok:
         cmp     qword [app_replay_grab],0
         je      @f
@@ -382,7 +387,9 @@ fixture_bcs: rb 6*4096
 fixture_bcs_lines rb 3840*2160/16
 fixture_bad_line dd 0
 fixture_scale_checked db 0
-fixture_scale_task rb window_damage_y2-window_mode+4
+fixture_scale_task rb window_tid-window_mode+8
+align 4
+fixture_replay_pixels dd 0
 align 16
 fixture_scale_source rd 257*153
 fixture_compose_width dd 0
@@ -629,6 +636,8 @@ fixture_regs rb 0xc5000'''),
         assert b'CFL-COMPOSE-AP' in trace[burst_at:burst_end], trace[burst_at:burst_end][-800:]
         print('PASS serial/SMP composition, clipping, repeated paint, prior damage, sparse overflow, parallel drag frames',
               trace[burst_at:burst_end].count(b'CFL-COMPOSE-AP'))
+        assert b'REPLAY-4K-OK' in trace, trace[-700:]
+        print('PASS 4K retained client, 31369 vs 8081520 sampled pixels, overlapping exposures, matte, title and source damage')
         assert b'SCALE-4K-OK' in trace and b'SCALE-4K-FAIL' not in trace, trace[-700:]
         print('PASS 4K maximized SMP matches full fit, one source pixel, 13x13 target, 832 damage bytes')
         assert b'SCALED-STRIPES-OK' in trace and b'SCALED-STRIPES-FAIL' not in trace, trace[-700:]
@@ -644,6 +653,8 @@ fixture_regs rb 0xc5000'''),
         def measured(source):
             return [(int(m, 16), int(n, 16)) for m, n in re.findall(
                 rb'CFL-DRAG-RECT 0x([0-9A-F]{16})\s+(?:CFL-PARALLEL\s+)?CFL-DAMAGE 0x([0-9A-F]{16})', source)]
+        final = measured(trace[burst_end:].split(b'CFL-DRAG-FINAL', 1)[1])
+        assert final and final[0][0] == 8*(570*366 - 474*302) and 0 < final[0][1] <= 680*430*4, final
         moves = measured(trace)
         large = [n for m, n in moves if m == 8*(570*366-474*302)]
         assert large and all(0 < n <= 680*430*4 for n in large), moves

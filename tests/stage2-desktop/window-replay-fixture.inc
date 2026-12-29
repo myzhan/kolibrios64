@@ -47,10 +47,45 @@ fixture_replay:
         mov     rbp,r12
         call    app_window_raise
         call    .compare
-        ; Capture the foreground, then change a background source pixel
-        ; whose complete projected footprint is hidden under the grab.
-        mov     [app_window_drag_owner],rbp
+        ; A client click in the front window must queue the event
+        ; without invalidating the stack or capturing a drag.
+        mov     r14d,8
         call    app_window_raise
+        mov     ecx,60
+        mov     edx,126
+        xor     r8d,r8d
+        call    app_window_press
+        cmp     byte [rbp+window_pressed],8
+        jne     .fail
+        cmp     byte [app_window_dirty],0
+        jne     .fail
+        mov     byte [rbp+window_pressed],0
+        ; Move the lower title through a maximized client. Also change
+        ; one distant source pixel during this very same restack.
+        mov     rax,[r13+window_pixels]
+        xor     dword [rax+(80*200+150)*4],0x33bb88
+        mov     byte [r13+window_dirty],2
+        mov     dword [r13+window_damage_x],150
+        mov     dword [r13+window_damage_x2],151
+        mov     dword [r13+window_damage_y],80
+        mov     dword [r13+window_damage_y2],81
+        mov     byte [rbp+window_layer],WINDOW_LAYER_DESKTOP
+        mov     byte [app_window_dirty],APP_RESTACK
+        call    .compare
+        ; Same list order, reversed layer order. The earlier title
+        ; overdraws the maximized client even with no producer damage.
+        mov     byte [app_window_dirty],APP_RESTACK
+        call    .compare
+        mov     byte [rbp+window_layer],WINDOW_LAYER_NORMAL
+        mov     byte [app_window_dirty],APP_RESTACK
+        call    .compare
+        ; A title press still captures the foreground. Change a background
+        ; source pixel whose entire projection is hidden under the grab.
+        call    app_window_raise
+        mov     ecx,60
+        mov     edx,90
+        xor     r8d,r8d
+        call    app_window_press
         mov     byte [video_gpu_dirty],0
         call    app_window_flush
         cmp     [app_drag_saved],rbp
@@ -69,6 +104,21 @@ fixture_replay:
         mov     dword [rbp+window_left],402
         mov     dword [app_drag_moved],APP_DRAG_FINAL
         mov     qword [app_window_drag_owner],0
+        call    .compare
+        ; Chain multiple presentations with no intervening reference
+        ; paint. The last comparison must also catch stale A/B positions.
+        mov     dword [rbp+window_left],672
+        call    .step
+        mov     dword [rbp+window_left],280
+        mov     dword [rbp+window_top],400
+        call    .step
+        mov     dword [rbp+window_top],80
+        mov     byte [app_window_dirty],APP_RESTACK
+        call    .compare
+        ; Same slot and geometry, new thread and backing contents.
+        inc     qword [rbp+window_tid]
+        xor     dword [fixture_tile_pixels+128],0xff00
+        mov     byte [app_window_dirty],APP_RESTACK
         call    .compare
         mov     rbp,r13
         call    app_window_toggle_maximize
@@ -89,7 +139,7 @@ fixture_replay:
         cmp     byte [video_gpu_dirty],1
         jne     .fail
         mov     byte [rbp+window_composite],WINDOW_COMPOSITE_OR
-        call    app_window_raise
+        mov     byte [app_window_dirty],APP_RESTACK
         mov     byte [video_gpu_dirty],0
         call    app_window_flush
         cmp     byte [video_gpu_dirty],1
@@ -121,6 +171,15 @@ fixture_replay:
         mov     eax,edi
         stosd
         loop    .fill
+        ret
+.step:
+        sub     rsp,40
+        mov     byte [app_window_dirty],APP_RESTACK
+        mov     byte [video_gpu_dirty],0
+        call    app_window_flush
+        cmp     byte [video_gpu_dirty],VIDEO_DIRTY_BANDS
+        jne     .fail
+        add     rsp,40
         ret
 .large:
         mov     r15d,1024*768*4
