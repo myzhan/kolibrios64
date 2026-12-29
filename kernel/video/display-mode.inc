@@ -164,6 +164,13 @@ video_display_mode:
 .viewport_arg:
         cmp     rax,GOP_VIEW_INSET
         ja      .invalid
+        ; Mirror the hotkey guard. A later limit reset must not let
+        ; Fill, Inset or Safe Area outgrow a worker's row or column map.
+        cmp     eax,GOP_VIEW_FIT
+        je      .viewport_ok
+        cmp     dword [video_gop_width],VIDEO_SCANOUT_COLUMNS
+        ja      .unsupported
+.viewport_ok:
         cmp     al,[video_gop_viewport]
         je      .unchanged
         call    video_gop_set_viewport
@@ -325,7 +332,11 @@ video_display_mode:
         mov     ecx,[video_gop_height]
         movzx   edx,byte [video_gop_viewport]
         shl     edx,14
-        or      edx,DISPLAY_GOP or DISPLAY_VIEWPORT or DISPLAY_INSET_PANEL
+        or      edx,DISPLAY_GOP
+        cmp     eax,VIDEO_SCANOUT_COLUMNS
+        ja      @f
+        or      edx,DISPLAY_VIEWPORT or DISPLAY_INSET_PANEL
+@@:
         cmp     byte [video_gop_wc],0
         je      @f
         or      edx,DISPLAY_GOP_WC

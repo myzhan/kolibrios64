@@ -150,6 +150,10 @@ video_limit_dimensions:
         ret
 
 video_fit_policy:
+        ; Fit is bounded by GOP area and the logical aspect ratio.
+        ; Apply the same guarantee to internal callers and input maps.
+        cmp     r12d,VIDEO_SCANOUT_COLUMNS
+        ja      video_fit_scanout
         cmp     ecx, GOP_VIEW_FIT
         je      video_fit_scanout
         mov     r14d, r12d

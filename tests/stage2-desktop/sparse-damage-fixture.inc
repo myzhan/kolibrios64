@@ -13,6 +13,8 @@ fixture_sparse:
         mov     byte [video_gpu_online],0
         mov     byte [video_gop_seeded],1
         mov     byte [video_gpu_dirty],0
+        call    fixture_wide_viewport
+        jc      .fail
         mov     r10d,3824
         mov     r11d,300
         call    .add
@@ -93,3 +95,50 @@ fixture_sparse:
         dd 0,15360,15328-4128
 .end:
 .ok db 'SPARSE-DAMAGE-OK',13,10,0
+
+; 16384 x 1024 is within the 64 MiB GOP byte budget but wider than
+; an individual worker's row. Only aspect-fit is safe in this mode.
+fixture_wide_viewport:
+        app_enter
+        push    qword [video_gop_width]
+        push    qword [app_task_running]
+        sub     rsp,32+((CPU_FRAME_SIZE+15) and -16)
+        mov     rax,[app_window_front]
+        mov     [app_task_running],rax
+        mov     dword [video_gop_width],16384
+        mov     dword [video_gop_height],1024
+        lea     r12,[rsp+32]
+        mov     qword [r12+CPU_FRAME_RSI],0
+        call    video_display_mode
+        test    dword [r12+CPU_FRAME_RDX],DISPLAY_VIEWPORT or DISPLAY_INSET_PANEL
+        jnz     .fail
+        mov     qword [r12+CPU_FRAME_RSI],DISPLAY_VIEWPORT_SET
+        mov     qword [r12+CPU_FRAME_RDX],GOP_VIEW_INSET
+        call    video_display_mode
+        cmp     eax,VIDEO_ENOTSUP
+        jne     .fail
+        mov     r12d,16384
+        mov     r13d,1024
+        mov     ecx,GOP_VIEW_INSET
+        call    video_fit_policy
+        cmp     r14d,1024*3840/2160
+        jne     .fail
+        cmp     r15d,1024
+        jne     .fail
+        mov     dword [video_gop_width],VIDEO_SCANOUT_COLUMNS
+        lea     r12,[rsp+32]
+        mov     qword [r12+CPU_FRAME_RSI],0
+        call    video_display_mode
+        test    dword [r12+CPU_FRAME_RDX],DISPLAY_VIEWPORT
+        jz      .fail
+        xor     ecx,ecx
+        jmp     .out
+.fail:
+        mov     ecx,1
+.out:
+        add     rsp,32+((CPU_FRAME_SIZE+15) and -16)
+        pop     qword [app_task_running]
+        pop     qword [video_gop_width]
+        app_leave
+        bt      ecx,0
+        ret
