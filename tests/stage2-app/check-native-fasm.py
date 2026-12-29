@@ -25,3 +25,15 @@ lines = [s.strip() for s in result.splitlines() if s.strip().startswith('align '
 if lines != ['align 16, 0x90','align 8','align 8, 0x90','align 16']:
     raise ValueError(result)
 print('PASS: native fasm2 code alignment and data alignment')
+
+strings = convert('''
+.text
+rep movsdi es:[rdi], [rsi]
+rep movsb byte ptr es:[rdi], byte ptr [rsi]
+rep movsq
+rep stosd dword ptr es:[rdi], eax
+''', 'native', '0')
+ops = [s.strip() for s in strings.splitlines() if s.strip().startswith('rep ')]
+if ops != ['rep movsd', 'rep movsb', 'rep movsq', 'rep stosd']:
+    raise ValueError(strings)
+print('PASS: LLVM string instruction widths and implicit operands')

@@ -103,8 +103,13 @@ def fasm_source(assembly, prefix, bss_base, *, read_only_tables=False, initializ
                     arg = re.sub(r'^st0,\s*', '', arg)
             if op in ('shl', 'shr', 'sar', 'rol', 'ror') and ',' not in arg:
                 arg += ', 1'
-            line = ('rep ' + arg.split()[0]) if op == 'rep' and re.match(r'(movs|stos)[bwdq] ', arg) else (
-                ('mov' if op == 'movabs' else op) + (' ' + arg if arg else ''))
+            # LLVM 18 prints the dword string copy (F3 A5) as movsdi.
+            # fasm2 infers the address size from USE64 and omits operands.
+            if op == 'rep':
+                string_op = re.match(r'(movsdi|(?:movs|stos)[bwdq])(?:\s|$)', arg)
+                if string_op:
+                    arg = 'movsd' if string_op[1] == 'movsdi' else string_op[1]
+            line = ('mov' if op == 'movabs' else op) + (' ' + arg if arg else '')
         line = local_symbols(line)
         if dest is initial and line.endswith(':'):
             # Initial bytes live in RX; references address their per-task RW copy.
