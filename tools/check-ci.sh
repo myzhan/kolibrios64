@@ -552,6 +552,7 @@ run_qemu_storage() {
     run_check uhci-pair python3 tests/stage2-desktop/check-ehci.py --uhci-pair --bin-dir "$bin"
     run_check uhci-pair-hotplug python3 tests/stage2-desktop/check-ehci.py --uhci-pair --hotplug --bin-dir "$bin"
     run_check uhci-storage python3 tests/stage2-desktop/check-ehci.py --uhci --art-dir "$art/uhci-storage" --bin-dir "$bin"
+    run_check uhci-slow-write python3 -B tests/stage2-desktop/check-ehci.py --uhci --slow-write --bin-dir "$bin"
     run_check uhci-hotplug python3 tests/stage2-desktop/check-ehci.py --uhci --hotplug --art-dir "$art/uhci-hotplug" --bin-dir "$bin"
     run_check usb-hosts python3 tests/stage2-desktop/check-usb-hosts.py --bin-dir "$bin"
     run_check ohci-storage python3 tests/stage2-desktop/check-ehci.py --ohci --art-dir "$art/ohci-storage" --bin-dir "$bin"

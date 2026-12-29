@@ -34,7 +34,8 @@ def shell_line(art, name, label):
         for row in range(17)))
 
 
-def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=False):
+def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=False,
+          slow_write=False):
     art.mkdir(parents=True, exist_ok=True)
     marker = art / 'usbtest.txt'
     marker.write_text(MARKER + '\n', encoding='ascii')
@@ -76,9 +77,12 @@ def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=F
     if hub:
         # A live keyboard on the outer branch must not count as a BOT disk.
         devices += ('usb-kbd,bus=host.0,port=1.3,usb_version=1',)
+    # A FAT update writes several sectors. At 350 B/s the second 512-byte
+    # write holds the real SCSI status phase beyond the old one-second limit.
+    throttle = ',bps_wr=350' if slow_write else ''
     drives = (f'if=none,id=usbdata,format=raw,readonly=on,file={disk}',
               f'if=none,id=nextdisk,format=raw,file={replacement}',
-              f'if=none,id=sibling,format=raw,file={sibling}')
+              f'if=none,id=sibling,format=raw,file={sibling}{throttle}')
     if hub and hotplug:
         drives += (f'if=none,id=backdrive,format=raw,file={backdisk}',)
     wallpaper = (ROOT / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
@@ -124,6 +128,28 @@ def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=F
             special = {' ': 'spc', '/': 'slash', '.': 'dot', '>': 'shift-dot'}
             USB['keys'](art, *(special.get(c, c) for c in text), 'ret')
 
+        def redirect(name, text, protected=False):
+            # Synchronous writes can outlast the keyboard report queue. Match
+            # this command and its immediate result before typing anything
+            # else, so an earlier failed write cannot pass the read-only check.
+            colors = bytes.fromhex('e9edf2'), bytes.fromhex('10171f')
+            prompt = '0:/> '
+            cmd = prompt + text
+            result = 'Operation failed.' if protected else prompt
+            typed = HW['glyph_line'](cmd, *colors)
+            reply = HW['glyph_line'](result, *colors)
+
+            def complete(frame):
+                return any(
+                    HW['crop'](frame, 204, y, len(cmd)*8, 16) == typed and
+                    HW['crop'](frame, 204, y+16, len(result)*8, 16) == reply
+                    for y in range(234, 234 + 16*16, 16))
+
+            command(text)
+            start = time.monotonic()
+            HW['wait_frame'](art, name, complete)
+            return time.monotonic() - start
+
         if pair or hub:
             record = runpy.run_path(str(Path(__file__).with_name('check-driver-inventory.py')))['record']
             command('lsmod')
@@ -140,9 +166,10 @@ def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=F
         original,sibling_slot=(0,1) if first_label==MARKER else (1,0)
         command('cat /usbhd1/1/usbtest.txt')
         shell_line(art, 'usb-peer', 'USB second drive' if original==0 else MARKER)
-        command(f'echo independent > /usbhd{sibling_slot}/1/peer.txt')
-        command(f'echo forbidden > /usbhd{original}/1/write.txt')
-        shell_line(art, 'usb-protected', 'Operation failed.')
+        elapsed = redirect('usb-peer-write', f'echo independent > /usbhd{sibling_slot}/1/peer.txt')
+        if slow_write and elapsed <= 1:
+            raise ValueError(f'peer write completed without expected delay ({elapsed:.3f}s)')
+        redirect('usb-protected', f'echo forbidden > /usbhd{original}/1/write.txt', protected=True)
         for action in ('device_del original',
                        f'device_add usb-storage,id=second,bus=host.0,port={first},drive=nextdisk'):
             change(action)
@@ -151,7 +178,7 @@ def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=F
         shell_line(art, 'usb-replug', 'USB replacement medium')
         command(f'cat /usbhd{sibling_slot}/1/peer.txt')
         shell_line(art, 'usb-survivor', 'independent')
-        command(f'echo persistent > /usbhd{original}/1/write.txt')
+        redirect('usb-replacement-write', f'echo persistent > /usbhd{original}/1/write.txt')
         command(f'cat /usbhd{original}/1/write.txt')
         shell_line(art, 'usb-written', 'persistent')
         if hub and hotplug:
@@ -160,8 +187,7 @@ def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=F
             command('clear')
             change('device_del inner')
             time.sleep(1)
-            command(f'echo stale > /usbhd{sibling_slot}/1/absent.txt')
-            shell_line(art, 'hub-gone', 'Operation failed.')
+            redirect('hub-gone', f'echo stale > /usbhd{sibling_slot}/1/absent.txt', protected=True)
             command(f'cat /usbhd{original}/1/write.txt')
             shell_line(art, 'hub-survivor', 'persistent')
             change('device_add usb-hub,id=inner2,bus=host.0,port=1.2,ports=2,port-power=on')
@@ -176,7 +202,8 @@ def check(art, bin_dir, hotplug=False, uhci=False, ohci=False, pair=False, hub=F
     assert not {'WRITE.TXT', 'ABSENT.TXT'} & {entry.name for entry in peer.root()}
     assert 'PEER.TXT' not in {entry.name for entry in fat(replacement.read_bytes()).root()}
     assert 'WRITE.TXT' not in {entry.name for entry in fat(disk.read_bytes()).root()}
-    print(f'PASS: {controller} pair={pair} nested_hubs={hub} dual-port BOT isolation, read-only FAT32, replacement and persistent writes')
+    print(f'PASS: {controller} pair={pair} nested_hubs={hub} dual-port BOT isolation, '
+          f'read-only FAT32, replacement and persistent writes, peer write {elapsed:.2f}s')
 
 
 if __name__ == '__main__':
@@ -184,6 +211,7 @@ if __name__ == '__main__':
     parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
     parser.add_argument('--art-dir', type=Path)
     parser.add_argument('--hotplug', action='store_true', help='connect both disks after desktop startup')
+    parser.add_argument('--slow-write', action='store_true', help='delay UHCI write completion past one second')
     hosts = parser.add_mutually_exclusive_group()
     hosts.add_argument('--ohci', action='store_true', help='use PCI OHCI ports 1 and 2')
     hosts.add_argument('--ohci-pair', action='store_true', help='one disk per OHCI controller')
@@ -194,8 +222,11 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.hub and not (args.uhci or args.ohci):
         parser.error('--hub requires --uhci or --ohci')
+    if args.slow_write and not (args.uhci or args.uhci_pair):
+        parser.error('--slow-write requires --uhci or --uhci-pair')
     options = (args.bin_dir.resolve(), args.hotplug, args.uhci or args.uhci_pair,
-               args.ohci or args.ohci_pair, args.uhci_pair or args.ehci_pair or args.ohci_pair, args.hub)
+               args.ohci or args.ohci_pair, args.uhci_pair or args.ehci_pair or args.ohci_pair,
+               args.hub, args.slow_write)
     if args.art_dir:
         check(args.art_dir.resolve(), *options)
     else:

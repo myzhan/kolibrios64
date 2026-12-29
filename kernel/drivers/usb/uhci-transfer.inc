@@ -11,6 +11,8 @@ UHCI_SPD = 1 shl 29
 ; Return EAX status, ECX residual and EDX next toggle. The BSP serializes
 ; submissions and publishes the first TD only after the entire list exists.
 uhci_submit:
+        mov     r10,[xhci_tsc_hz]       ; one second for control transfers
+.timed:                                 ; R10 = budget in TSC ticks
         input_enter
         mov     r11,[rbp+usb12_host]
         cmp     byte [r11+uhci_failed],0
@@ -75,7 +77,7 @@ uhci_submit:
         rdtsc
         shl     rdx,32
         or      rax,rdx
-        add     rax,[xhci_tsc_hz]
+        add     rax,r10
         mov     r15,rax
 .poll:
         mov     eax,[rsi+4]
@@ -255,7 +257,24 @@ uhci_bulk:
         mov     r8d,[rbx+USB_BULK_PACKET]
         mov     edx,uhci_buffer-uhci_frames
         mov     ecx,r13d
-        call    uhci_submit
+        ; The disk may leave its CSW pending while committing a write or
+        ; draining its cache. Give just that IN transfer five seconds. A
+        ; timeout still runs BOT reset recovery without replaying the write.
+        mov     r10,[xhci_tsc_hz]
+        lea     r9,[rbp+usb_bot_csw]
+        cmp     r12,r9
+        jne     .submit
+        mov     r9b,[rbp+usb_bot_cbw+USB_BOT_CDB]
+        cmp     r9b,SCSI_WRITE10
+        je      .commit
+        cmp     r9b,SCSI_WRITE16
+        je      .commit
+        cmp     r9b,SCSI_SYNC_CACHE10
+        jne     .submit
+.commit:
+        imul    r10,r10,5
+.submit:
+        call    uhci_submit.timed
         test    eax,eax
         jnz     .out
         sub     r13d,ecx
