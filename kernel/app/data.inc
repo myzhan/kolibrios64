@@ -259,6 +259,7 @@ app_overlay_mapped:  dd 0
 app_overlay_width:   dd 0
 app_overlay_height:  dd 0
 app_overlay_changed: db 0
+app_overlay_kept:    db 0
 app_replaying:       db 0
         align 8
 app_button_tid:      rq APP_WINDOW_LIMIT

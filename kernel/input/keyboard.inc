@@ -133,7 +133,7 @@ if defined K64_RUNTIME
 end if
         xor     r11, INPUT_MOD_CAPS     ; toggle on make only
 if defined K64_RUNTIME
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_BAR
 end if
         jmp     .mod_done
 .set_lshift:

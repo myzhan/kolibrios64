@@ -414,6 +414,10 @@ app_client_update:
         jae     .done
         cmp     r14d,r15d
         jae     .done
+        cmp     byte [app_overlay_kept],1
+        jne     @f
+        call    app_overlay_touch
+@@:
         cld
 .band:
         mov     edx,r15d

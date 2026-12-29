@@ -357,7 +357,7 @@ app_window_flush:
         jne     .full
         cmp     qword [rbp+window_shape_mask],0
         jne     .full
-        call    app_overlay_uncover
+        call    app_overlay_clients
         jc      .full
         cmp     byte [rbp+window_mode],APP_WINDOW_NORMAL
         jne     .max_damage
@@ -370,7 +370,7 @@ app_window_flush:
         jne     .drag
         cmp     qword [app_window_drag_owner],0
         jne     .full
-        call    app_overlay_uncover
+        call    app_overlay_clients
         jc      .full
         call    app_stack_update
         jc      .full
@@ -404,6 +404,10 @@ app_window_flush:
         call    app_client_update
         jmp     .overlay
 .unscaled_damage:
+        cmp     byte [app_overlay_kept],0
+        je      @f
+        call    app_overlay_peel
+@@:
         call    app_window_max_client
         call    video_damage_rect
         call    app_window_draw_client
@@ -422,6 +426,7 @@ app_window_flush:
         call    app_replay_begin
         jnc     .buttons
 .base:
+        mov     byte [app_overlay_kept],0
         mov     byte [video_gpu_dirty],1
         call    desktop_repaint_base
         call    app_base_snapshot
@@ -450,6 +455,11 @@ app_window_flush:
 .track:
         call    app_replay_track
 .overlay:
+        mov     al,[app_overlay_kept]
+        mov     byte [app_overlay_kept],0
+        cmp     al,1
+        je      .place
+        ja      .full
         and     byte [app_window_dirty],0xff-APP_OVERLAY
         mov     dword [app_overlay_count],0
         mov     dword [app_overlay_used],0
@@ -465,6 +475,7 @@ app_window_flush:
         call    desktop_notify_draw
         call    app_task_menu_draw
         call    app_overlay_trim
+.place:
         call    app_window_place_pointer
 .out:
         mov     dword [app_drag_moved],0

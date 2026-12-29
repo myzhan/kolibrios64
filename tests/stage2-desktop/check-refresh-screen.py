@@ -102,6 +102,7 @@ fixture_resampled dd 0
 fixture_client_target rd 32*40
 fixture_drag_target rd 64*80
 fixture_tile_copied dd 0
+fixture_overlay_paints dd 0
 fixture_tile_pixels rd 3835*19
 fixture_tile_canvas rd 3840*24
 FIXTURE_BYTES = window_behind-task_status+8
@@ -116,6 +117,8 @@ app_window_row:'''),
          + (here/'drag-cache-fixture.inc').read_text() + 'app_window_draw_client:'),
         ('app/window.inc', '        mov     r11d,eax\n        imul    eax, [rbp + window_width]',
          '        inc     dword [fixture_resampled]\n        mov     r11d,eax\n        imul    eax, [rbp + window_width]'),
+        ('app/window-overlay.inc', 'app_overlay_fill:',
+         'app_overlay_fill:\n        inc     dword [fixture_overlay_paints]'),
         ('app/window-tiles.inc', '.copy:', '''.copy:
         lea     ecx,[r8*4]
         add     [fixture_tile_copied],ecx'''),

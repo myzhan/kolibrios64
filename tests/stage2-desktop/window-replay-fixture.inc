@@ -169,6 +169,21 @@ fixture_replay:
         call    .compare
         cmp     dword [app_overlay_count],1
         jne     .fail
+        ; A source change strictly to the right of the menu must leave
+        ; it in place. A later region under a popup must peel it once.
+        mov     dword [fixture_overlay_paints],0
+        xor     dword [fixture_tile_pixels+190*4],0x334455
+        mov     byte [r12+window_dirty],2
+        mov     dword [r12+window_damage_x],190
+        mov     dword [r12+window_damage_y],0
+        mov     dword [r12+window_damage_x2],191
+        mov     dword [r12+window_damage_y2],1
+        mov     byte [video_gpu_dirty],0
+        call    app_window_flush
+        cmp     dword [fixture_overlay_paints],0
+        jne     .fail
+        cmp     dword [video_damage_bytes],32
+        jne     .fail
         ; A second panel and a desktop popup overlap the first.
         mov     ecx,32
         mov     edx,360
@@ -191,11 +206,14 @@ fixture_replay:
         cmp     dword [app_overlay_count],3
         jne     .fail
         ; Modify the client under both layers with no overlay event.
+        mov     dword [fixture_overlay_paints],0
         xor     dword [fixture_tile_pixels+80*4],0xabcdef
         mov     byte [r12+window_dirty],1
         mov     byte [video_gpu_dirty],0
         call    app_window_flush
         cmp     byte [video_gpu_dirty],VIDEO_DIRTY_BANDS
+        jne     .fail
+        cmp     dword [fixture_overlay_paints],3
         jne     .fail
         cmp     dword [video_damage_bytes],4096
         ja      .fail

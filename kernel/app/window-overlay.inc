@@ -90,25 +90,74 @@ app_overlay_rect:
         mov     eax,[rbx+12]
         ret
 
+; With no layout or overlay event, a repaint elsewhere need not even
+; read the saved pixels. Delay removal until the first projected client
+; rectangle that could touch the stack. Earlier writes are all disjoint.
+app_overlay_clients:
+        cmp     byte [app_overlay_changed],0
+        jne     app_overlay_uncover
+        cmp     dword [app_overlay_count],0
+        jle     app_overlay_uncover
+        sub     rsp,40
+        call    app_window_erase_pointer
+        call    app_overlay_validate
+        jc      .invalid
+        mov     byte [app_overlay_kept],1
+        add     rsp,40
+        clc
+        ret
+.invalid:
+        add     rsp,40
+        stc
+        ret
+
+; R12D,R14D,R13D,R15D = half-open screen bounds after projection.
+; A failed restore requests a full paint before presentation.
+app_overlay_touch:
+        mov     ecx,[app_overlay_count]
+        lea     rdx,[app_overlay_rects]
+.next:
+        mov     eax,[rdx]
+        cmp     eax,r13d
+        jae     .skip
+        add     eax,[rdx+8]
+        cmp     eax,r12d
+        jbe     .skip
+        mov     eax,[rdx+4]
+        cmp     eax,r15d
+        jae     .skip
+        add     eax,[rdx+12]
+        cmp     eax,r14d
+        ja      app_overlay_peel
+.skip:
+        add     rdx,20
+        dec     ecx
+        jnz     .next
+        ret
+
+app_overlay_peel:
+        sub     rsp,40
+        call    app_overlay_restore
+        setc    al
+        add     al,al
+        mov     [app_overlay_kept],al    ; 0 removed, 2 invalid
+        add     rsp,40
+        ret
+
 ; Called only on passes that will actually write below the pointer.
 ; Never let a drag snapshot or a client update include an old popup.
 app_overlay_uncover:
-        app_enter
+        sub     rsp,40
         call    app_window_erase_pointer
+        add     rsp,40
+app_overlay_restore:
+        app_enter
         mov     esi,[app_overlay_count]
         test    esi,esi
         jz      .ok
         js      .fail
-        cmp     byte [video_gpu_online],0
-        jne     .fail
-        cmp     byte [video_gop_seeded],1
-        jne     .fail
-        mov     eax,[video_logical_width]
-        cmp     eax,[app_overlay_width]
-        jne     .fail
-        mov     eax,[video_logical_height]
-        cmp     eax,[app_overlay_height]
-        jne     .fail
+        call    app_overlay_validate
+        jc      .fail
 .next:
         dec     esi
         imul    eax,esi,20
@@ -141,4 +190,21 @@ app_overlay_trim:
         lea     r8,[app_overlay_mapped]
         jmp     mm_resize_mapping
 .out:
+        ret
+
+app_overlay_validate:
+        cmp     byte [video_gpu_online],0
+        jne     .fail
+        cmp     byte [video_gop_seeded],1
+        jne     .fail
+        mov     eax,[video_logical_width]
+        cmp     eax,[app_overlay_width]
+        jne     .fail
+        mov     eax,[video_logical_height]
+        cmp     eax,[app_overlay_height]
+        jne     .fail
+        clc
+        ret
+.fail:
+        stc
         ret
