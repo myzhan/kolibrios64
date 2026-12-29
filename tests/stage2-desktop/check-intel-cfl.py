@@ -181,7 +181,12 @@ def check(work, bin_dir):
 .drag_test db 'CFL-DRAG-RECT',13,10,0
 .drag_ready:
         call    app_drag_rect"""),
-        (audio_path, audio, audio.replace('[irq_tick_count]', '[fixture_time]')),
+        (audio_path, audio, audio.replace('[irq_tick_count]', '[fixture_time]').replace(
+            'mov     r14,HDA_MMIO', '''mov     r14,HDA_MMIO
+        cmp     byte [fixture_in_test],0
+        je      @f
+        lea     r14,[fixture_regs]
+@@:''')),
         (DRIVER, driver, simulated),
         (DRIVER, 'call    vmm_map_mmio', 'call    fixture_cfl_map'),
         (DRIVER, 'call    vmm_unmap_page', 'dec     dword [fixture_mapped]'),

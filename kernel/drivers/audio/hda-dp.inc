@@ -1,6 +1,7 @@
 ; Coffee Lake SST. Optional analog mirror or sole PCM output. All access
 ; is serialized with analog verbs on the desktop BSP.
 HDA_DP_CODEC = 0x8086280b
+HDA_CNP_IDISP = 2                      ; Intel iDisp SDI/CAD
 DP_OFF = 0
 DP_WAIT = 1
 DP_SYNC = 2
@@ -872,6 +873,18 @@ hda_dp_attach:
         and     ebp,eax                    ; revalidate only the selected CAD
         jmp     .scan
 .mirror:
+        ; The analog codec may have been the only one reporting during
+        ; reset. Check for a late Intel display wake only at attach time,
+        ; never in the PCM path. STATESTS is W1C, not a presence bitmap.
+        ; Leave it intact and qualify the candidate by root vendor ID.
+        bt      ebp,HDA_CNP_IDISP
+        jc      .known
+        movzx   eax,word [r14+0eh]
+        cmp     ax,0ffffh
+        je      .known
+        and     eax,1 shl HDA_CNP_IDISP
+        or      ebp,eax
+.known:
         btr     ebp,ecx
 .scan:
         bsf     eax,ebp
@@ -885,6 +898,7 @@ hda_dp_attach:
         cmp     eax,HDA_DP_CODEC
         jne     .scan
         mov     eax,[hda_codec]
+        bts     dword [hda_codec_mask],eax
         mov     [hda_dp_address],eax
         ; Intel haswell_set_power_state enables all pins/converters
         ; and DP 1.2 before requesting AFG D0. Own the vendor snapshot

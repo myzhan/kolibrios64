@@ -196,6 +196,10 @@ fixture_dp_verb:
 .root:  mov     eax,0x10001
         jmp     .ok
 .id:    mov     eax,0x8086280b
+        cmp     byte [fixture_dp_fault],4
+        jne     .ok
+        inc     byte [fixture_dp_fault]
+        mov     eax,0x10ec0235
         jmp     .ok
 .power_get:
         cmp     byte [fixture_ctl],0x40   ; inject only after opening the pin
@@ -753,6 +757,8 @@ fixture_dp_audio:
         mov     [fixture_data],rax
         call    fixture_dp_firmware
         jc      .bad
+        call    fixture_dp_late_codec
+        jc      .bad
         call    fixture_dp_clocks
         jc      .bad
         call    fixture_dp_wake_mirror
@@ -855,6 +861,73 @@ fixture_dp_firmware:
         lea     rsi,[rdi+0x10]
         call    cfl_arm
         cmp     word [cfl_link_config],0x8414
+        jne     .bad
+        add     rsp,40
+        clc
+        ret
+.bad:
+        add     rsp,40
+        stc
+        ret
+
+; The CNP controller booted with just an analog codec at CAD 0.
+; No additional reset is allowed when the display codec wakes later.
+fixture_dp_late_codec:
+        sub     rsp,40
+        mov     ebp,174
+        mov     dword [hda_codec_mask],1
+        mov     qword [hda_owner],42
+        mov     byte [fixture_dp_fault],4
+        mov     word [r14+0eh],0xffff       ; unavailable MMIO, no vendor probe
+        mov     ecx,1
+        call    hda_dp_control
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        cmp     byte [fixture_dp_fault],4
+        jne     .bad
+        inc     ebp
+        mov     word [r14+0eh],0x0c         ; SDI 2 and unrelated SDI 3
+        call    fixture_dp_poll
+        cmp     byte [fixture_dp_fault],4   ; no probe before retry deadline
+        jne     .bad
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [fixture_dp_fault],5   ; wrong vendor, no binding
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        cmp     dword [hda_codec_mask],1
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        inc     ebp
+        mov     byte [fixture_dp_fault],0
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        call    fixture_dp_active
+        jne     .bad
+        cmp     word [r14+0eh],0x0c
+        jne     .bad
+        cmp     dword [hda_codec_mask],5
+        jne     .bad
+        cmp     dword [hda_codec],0
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        cmp     qword [hda_owner],42
+        jne     .bad
+        mov     qword [hda_owner],0
+        mov     word [r14+0eh],0
+        call    fixture_dp_original
         jne     .bad
         add     rsp,40
         clc
