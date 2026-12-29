@@ -633,6 +633,7 @@ end if
         k64_report kmsg_app_skip, .fail
 .app_done:
 if defined K64_RUNTIME
+        call    cfl_wc_init
         call    smp_init
         cmp     dword [smp_online_count], 1
         jbe     .smp_done

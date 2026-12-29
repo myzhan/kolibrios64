@@ -315,6 +315,10 @@ video_display_mode:
         movzx   edx,byte [video_gop_viewport]
         shl     edx,14
         or      edx,DISPLAY_GOP or DISPLAY_VIEWPORT or DISPLAY_INSET_PANEL
+        cmp     byte [video_gop_wc],0
+        je      @f
+        or      edx,DISPLAY_GOP_WC
+@@:
         cmp     byte [cfl_active],0
         je      .result
         or      edx,DISPLAY_INTEL_DP

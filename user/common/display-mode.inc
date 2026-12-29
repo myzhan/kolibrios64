@@ -35,6 +35,7 @@ DISPLAY_DRAW_LIMITS = 9
 DISPLAY_VIEWPORT_SET = 10      ; foreground GOP only, RDX 0 Fit, 1 Fill, 2 Safe, 3 Inset panel
 DISPLAY_INSET_PANEL = 0x10000  ; QUERY flag, mode 3 available
 DISPLAY_VIEWPORT = 0x2000      ; QUERY flag, RDX bits 14..15 hold the current mode
+DISPLAY_GOP_WC = 0x40000      ; QUERY, PAT write combining on framebuffer pages
 DISPLAY_INTEL_CURSOR = 0x20000 ; QUERY, live base confirms the hardware pointer
 DISPLAY_INTEL_DP = 0x1000
 DISPLAY_FOLLOWING = 0x800

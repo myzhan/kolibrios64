@@ -28,6 +28,10 @@ if defined K64_RUNTIME
 video_gop_va:           dq 0
 video_gop_pa:           dq 0
 video_gop_bytes:        dq 0
+video_gop_wc:           db 0
+align 4096
+cfl_wc_edges:           db 8192 dup 0
+
 cfl_cursor_pipe:        dq 0
 cfl_cursor_check:       dq 0
 cfl_cursor_offset:      dd 0

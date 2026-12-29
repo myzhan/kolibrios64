@@ -374,6 +374,11 @@ smp_ap_entry:
         ltr     ax
         lidt    [cpu_idtr]
         sub     rsp, 32
+        cmp     byte [video_gop_wc],0
+        je      .pat_ready
+        call    cfl_wc_local
+        jc      .park
+.pat_ready:
         lea     rcx, [r12+SMP_CPU_SYSCALL]
         call    cpu_syscall_set_context
         test    eax, eax

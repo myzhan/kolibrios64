@@ -16,7 +16,7 @@ enum { WIDTH = 570, HEIGHT = 342, SYS_SYSTEM = 13, SYS_WAIT = 15,
 enum { PREVIEW = 1, KEEP = 2, REVERT = 3, LIMIT_GET = 4, LIMIT_SET = 5, LOGICAL_SET = 6, LOGICAL_FOLLOW = 7, VIRTIO = 1, GOP = 2, MANUAL = 0x100,
        PENDING = 0x200, OWN_PREVIEW = 0x400, FOLLOWING = 0x800, INTEL_DP = 0x1000,
        VIEWPORT = 0x2000, VIEWPORT_SHIFT = 14, VIEWPORT_SET = 10,
-       INSET_SUPPORTED = 0x10000, INTEL_CURSOR = 0x20000 };
+       INSET_SUPPORTED = 0x10000, INTEL_CURSOR = 0x20000, GOP_WC = 0x40000 };
 enum { FIT = 0, FILL = 1, SAFE = 2, INSET = 3,
        VIEW_X = 336, VIEW_Y = 40, VIEW_W = 216, INSET_Y = 134 };
 enum { PAPER = 0xf0f0f0, INK = 0x121212, GREY = 0xe2e4e8, WHITE = 0xffffff,
@@ -227,9 +227,12 @@ static void draw_viewport(void)
                mode == INSET ? "F10  Restore Fit" : "F10  Inset panel");
         draw_text(VIEW_X, 164, INK, "Only the taskbar moves.");
         draw_text(VIEW_X, 188, INK, "No black borders.");
-        if (display_info.flags & INTEL_DP)
+        if (display_info.flags & INTEL_DP) {
+            draw_text(VIEW_X, 256, ACCENT, display_info.flags & GOP_WC ?
+                      "Framebuffer: PAT WC" : "Framebuffer: default");
             draw_text(VIEW_X, 230, ACCENT, display_info.flags & INTEL_CURSOR ?
                       "Cursor: Intel hardware" : "Cursor: software");
+        }
     } else if (mode == SAFE) {
         draw_text(VIEW_X, 138, INK, "5% margin on each edge");
     } else {

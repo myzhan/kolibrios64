@@ -30,25 +30,8 @@ cfl_init:
         jne     .out
         cmp     dword [video_gop_width], 0
         je      .out
-        mov     ecx, CFL_IGD
-        call    pci_cfg_read
-        cmp     ax, 0x8086
-        jne     .out
-        shr     eax, 16
-        lea     rdi, [cfl_ids]
-        mov     ecx, CFL_IDS
-        cld
-        repne scasw
-        jne     .out
-        mov     ecx, CFL_IGD + 8
-        call    pci_cfg_read
-        shr     eax, 16
-        cmp     eax, 0x0300
-        jne     .out
-        mov     ecx, CFL_IGD + 4
-        call    pci_cfg_read
-        test    al, 2                  ; firmware must already have memory decode on
-        jz      .out
+        call    cfl_pci
+        jc      .out
         mov     ecx, CFL_IGD + 0x10
         call    cfl_bar
         jc      .out
@@ -101,6 +84,38 @@ cfl_init:
         jmp     .unmap
 .out:
         video_leave
+        ret
+
+; Shared by early framebuffer mapping and the later pipe probe.
+cfl_pci:
+        push    rdi
+        sub     rsp,32
+        mov     ecx, CFL_IGD
+        call    pci_cfg_read
+        cmp     ax, 0x8086
+        jne     .bad
+        shr     eax, 16
+        lea     rdi, [cfl_ids]
+        mov     ecx, CFL_IDS
+        cld
+        repne scasw
+        jne     .bad
+        mov     ecx, CFL_IGD + 8
+        call    pci_cfg_read
+        shr     eax, 16
+        cmp     eax, 0x0300
+        jne     .bad
+        mov     ecx, CFL_IGD + 4
+        call    pci_cfg_read
+        test    al, 2                  ; firmware must already have memory decode on
+        jz      .bad
+        clc
+        jmp     .out
+.bad:
+        stc
+.out:
+        lea     rsp,[rsp+32]
+        pop     rdi
         ret
 
 ; Only accept aligned 64-bit memory BARs. Never size a live display BAR
@@ -490,3 +505,4 @@ cfl_frame:
 
 include 'intel-cfl-link.inc'
 include 'intel-cfl-cursor.inc'
+include 'intel-cfl-wc.inc'

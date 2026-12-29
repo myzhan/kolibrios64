@@ -61,6 +61,8 @@ NEC8 诊断盘在已识别的 Coffee Lake 原生 4K 桌面默认开启 Inset pan
 
 照片中的 `8086:3E91` 是 PCI 厂商和设备编号。前者代表 Intel，后者在 [i3-9100T 规格表](https://www.intel.com/content/www/us/en/products/sku/134871/intel-core-i39100t-processor-6m-cache-up-to-3-70-ghz/specifications.html) 中对应 UHD Graphics 630。可在原生 4K 桌面打开 VMODE 查看光标状态。将鼠标移到壁纸上，等片刻再打开窗口。读回已生效的光标地址后显示 `Cursor: Intel hardware`。显示 `Cursor: software` 时由 CPU 绘制指针。
 
+在 VMODE 查看 `Framebuffer: PAT WC` 可确认内核为帧缓冲选择了写合并。驱动在启动其他核心前检查 Coffee Lake 设备、可预取的 BAR2、帧缓冲边界和两处页表映射。按 [Intel 手册的 PAT 规则](https://cdrdv2-public.intel.com/874240/325462-090-sdm-vol-1-2abcd-3abcd-4.pdf#page=3638)在各核心配置同一个槽位，保留 MTRR 设置。画面写入可合并成较大的内存事务，帧末使用 SFENCE。硬件的最终内存类型还受 MTRR 影响。检查未通过时使用原有映射，显示 `Framebuffer: default`。
+
 驱动参照 [i915 光标寄存器](https://github.com/torvalds/linux/blob/v6.12/drivers/gpu/drm/i915/display/intel_cursor_regs.h)和[更新顺序](https://github.com/torvalds/linux/blob/v6.12/drivers/gpu/drm/i915/display/intel_cursor.c#L680-L715)，仅在固件保留了空闲光标平面、足够的显示缓冲和水位配置，且 GOP 画面末尾有至少 16 KiB 页对齐空间时，才尝试显示 64×64 ARGB 默认箭头。驱动保留原有显存映射和水位。自定义指针、缩放、Safe Area 及硬件回读异常均使用软件路径。窗口合成仍由 CPU 执行，原生 BGRX 路径按变化范围用 SSE2 比较像素。
 
 驱动按 [Gen9 显示寄存器](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/i915_reg.h)读取链路时钟、M/N 及水平和垂直总周期，计算标称刷新率。桌面有改动时，硬件帧号变化可提前触发一次提交。计数停滞仍有定时更新，电源或输出关闭后退回 GOP 定时路径。此机制不保证垂直消隐期间完成拷贝。

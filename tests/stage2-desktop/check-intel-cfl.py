@@ -136,7 +136,13 @@ def check(work, bin_dir):
     hda = (ROOT / 'kernel' / hda_path).read_text()
     simulated = driver.replace('call    pci_cfg_read', 'call    fixture_cfl_cfg')
     cursor = 'drivers/video/intel-cfl-cursor.inc'
+    wc = 'drivers/video/intel-cfl-wc.inc'
     edits = [
+        (wc, 'call    pci_cfg_read', 'call    fixture_cfl_cfg'),
+        (wc, 'call    mm_vmm_resolve\n        test    eax,eax\n        jnz     .out\n        cmp     qword [rsp+40],CFL_WC_LARGE',
+         'call    fixture_wc_resolve\n        test    eax,eax\n        jnz     .out\n        cmp     qword [rsp+40],CFL_WC_LARGE'),
+        (wc, '.ok:\n        clc', '.ok:\n        lock inc dword [fixture_wc_cpus]\n        clc'),
+        ('core/foundation.inc', 'call    cfl_wc_init', 'call    fixture_wc_boot'),
         (cursor, 'call    vmm_map_mmio', 'call    fixture_cursor_map'),
         (cursor, 'call    vmm_unmap_page', 'dec     dword [fixture_cursor_pages]'),
         (cursor, 'mov     r13,CFL_CURSOR_VA', 'lea     r13,[fixture_cursor_store]'),
@@ -209,8 +215,12 @@ def check(work, bin_dir):
          + (HERE / 'intel-dp-pcm-fixture.inc').read_text()
          + (HERE / 'intel-dp-wake-fixture.inc').read_text()
          + (HERE / 'intel-cursor-fixture.inc').read_text()
+         + (HERE / 'intel-wc-fixture.inc').read_text()
          + (HERE / 'intel-cfl-fixture.inc').read_text() + '\ncfl_init:'),
         ('video/data.inc', 'cfl_active:             db 0', '''cfl_active:             db 0
+align 4
+fixture_wc_cpus dd 0
+fixture_wc_fail db 0
 fixture_in_test db 0
 fixture_requests db 0
 fixture_controls:
@@ -353,8 +363,11 @@ fixture_regs rb 0xc5000'''),
         inset_label = nec['viewport_probe']([(16, 'View: Inset panel', '326684', 'f0f0f0')],
                                             [(516, 132)], native=True)
 
+        wc_label = nec['viewport_probe']([(256, 'Framebuffer: PAT WC', '326684', 'f0f0f0')],
+                                         [(516, 132)], native=True)
+
         def inset(ppm):
-            if not (panel(ppm) and inset_label(ppm)):
+            if not (panel(ppm) and inset_label(ppm) and wc_label(ppm)):
                 return False
             _, _, rgb = hw['runtime']['parse_ppm'](ppm)
             def pixel(x, y):
@@ -463,7 +476,7 @@ fixture_regs rb 0xc5000'''),
         crossings = [i for i in range(active[0], end) if samples[i] <= 0 < samples[i+1]]
         assert sum(63 <= b-a <= 65 for a, b in zip(crossings, crossings[1:])) >= 220
     print('PASS F8 guest PCM via QEMU HDA, left then right at 750 Hz')
-    print('PASS simulated Coffee Lake DP, hardware cursor resources, latch and rollback, fallback, AUX, hotplug, HPD-high retraining backoff, multi-block EDID, '
+    print('PASS simulated Coffee Lake DP, four-core PAT WC and framebuffer aliases, hardware cursor resources, latch and rollback, fallback, AUX, hotplug, HPD-high retraining backoff, multi-block EDID, '
           'DDC segments, 1..15 byte replies, partial STOP, malformed replies, malformed CTA, HF-EEODB counts, DisplayID 1.3/2.0 audio, retries, HDA mirror, '
           'DP route, PCM IEC coding type, format, full packet restore, '
           'InfoFrame transmit loss and recovery, '

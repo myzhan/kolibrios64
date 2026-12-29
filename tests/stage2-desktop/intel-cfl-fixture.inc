@@ -154,6 +154,9 @@ fixture_cfl_aux:
 
 fixture_cfl:
         video_enter
+        mov     ebp,184
+        call    fixture_wc_verify
+        jc      .failed
         lea     r14, [fixture_regs]
         mov     dword [r14+0x45404], 0x50000010
         mov     dword [r14+0x70008], 0xc0000000

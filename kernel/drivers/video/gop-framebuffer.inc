@@ -270,7 +270,12 @@ video_gop_present:
         cmp     dword [video_gop_width], 0
         je      .out
         cmp     byte [video_gop_seeded], 0
-        jne     video_gop_update
+        je      .seed
+        sub     rsp,40
+        call    video_gop_update
+        add     rsp,40
+        jmp     .drain
+.seed:
         sub     rsp, 56
         mov     ecx, [video_gop_width]
         mov     edx, [video_gop_height]
@@ -283,6 +288,8 @@ video_gop_present:
         call    video_render_scanout
         call    video_gop_seed
         add     rsp, 56
+.drain:
+        sfence                          ; drain WC stores once per frame
 .out:
         ret
 
