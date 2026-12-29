@@ -6,10 +6,12 @@ import array
 from contextlib import contextmanager
 import io
 import math
+import os
 from pathlib import Path
 import runpy
 import struct
 import subprocess
+import sys
 import time
 from types import SimpleNamespace
 import wave
@@ -48,6 +50,49 @@ def fixtures(art):
     return disk
 
 
+def wait_for_boot(proc, serial, timeout=45):
+    # A serial marker needs no HMP screendump. In particular, OVMF may
+    # still be switching display modes while the monitor is responsive.
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            raise RuntimeError(f'QEMU exited during boot ({proc.returncode})')
+        if serial.is_file() and b'K64-FOUNDATION-OK' in serial.read_bytes():
+            return
+        time.sleep(.1)
+    raise TimeoutError(f'no K64-FOUNDATION-OK in {serial} within {timeout}s')
+
+
+def failure_logs(art):
+    # Several callers run in a TemporaryDirectory. Save evidence before
+    # it disappears, even when no screenshot could be obtained.
+    failure_dir = os.environ.get('K64_TEST_FAILURE_DIR')
+    for name in ('serial.log', 'qemu.log'):
+        try:
+            with (art/name).open('rb') as stream:
+                stream.seek(max(0, os.fstat(stream.fileno()).st_size - 65536))
+                tail = stream.read(65536)
+            print(f'{name} tail', tail[-4096:].decode(errors='replace'), file=sys.stderr)
+            if failure_dir:
+                dest = Path(failure_dir) / art.name
+                dest.mkdir(parents=True, exist_ok=True)
+                (dest/name).write_bytes(tail)
+        except OSError as error:
+            print(f'Cannot preserve {name}', error, file=sys.stderr)
+
+
+def stop_qemu(proc):
+    if proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=5)
+        raise
+
+
 @contextmanager
 def machine(art, bin_dir, disk, wav=None, pcm_device=None, *, pcm_timer_us=None, media=False):
     art.mkdir(parents=True, exist_ok=True)
@@ -61,18 +106,28 @@ def machine(art, bin_dir, disk, wav=None, pcm_device=None, *, pcm_timer_us=None,
     if media:
         import media_hid
         media_hid.configure(command, art)
+    serial = art / 'serial.log'
+    serial.unlink(missing_ok=True)
     with (art / 'qemu.log').open('w') as log:
         proc = subprocess.Popen(command, cwd=art, stdout=log, stderr=subprocess.STDOUT)
+        completed = False
         try:
-            ui = desktop['Desktop'](art)
-            ui.wait('desktop', lambda _: 'K64-FOUNDATION-OK' in (art / 'serial.log').read_text())
+            wait_for_boot(proc, serial)
             if media:
                 media_hid.ready(art)
-            yield ui
+            yield desktop['Desktop'](art)
+            completed = True
         finally:
-            if proc.poll() is None:
-                proc.terminate()
-            proc.wait(timeout=10)
+            try:
+                stop_qemu(proc)
+            except (OSError, subprocess.TimeoutExpired) as error:
+                if completed:
+                    failure_logs(art)
+                    raise
+                # Keep the original boot or test failure as the cause.
+                print('QEMU cleanup failed', error, file=sys.stderr)
+            if not completed:
+                failure_logs(art)
 
 
 def show_volume(ui):
