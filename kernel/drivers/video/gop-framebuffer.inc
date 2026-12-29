@@ -293,6 +293,7 @@ video_gop_cycle_viewport:
         jbe     .apply
         mov     eax, GOP_VIEW_FIT
 .apply:
+video_gop_set_viewport:
         mov     [video_gop_viewport], al
         jmp     video_request_full_redraw
 

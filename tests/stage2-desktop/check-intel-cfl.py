@@ -346,7 +346,32 @@ fixture_regs rb 0xc5000'''),
         hw['monitor'](art, 'sendkey f6 40')
         hw['wait_frame'](art, 'fit', nec['viewport_probe'](link_line, [(196, 132)]))
         hw['monitor'](art, 'sendkey f6 40')
-        hw['wait_frame'](art, 'native', panel)
+        fit = nec['viewport_probe']([(16, 'View: Fit', '326684', 'f0f0f0')],
+                                    [(516, 132)], native=True)
+
+        def taskbar(ppm, safe=False):
+            w, h, rgb = hw['runtime']['parse_ppm'](ppm)
+            if (w, h) != (3840, 2160):
+                return False
+            def pixel(x, y):
+                at = (w*y + x)*3
+                return rgb[at:at+3].hex()
+            if safe:
+                return (pixel(192, 2027) == '505f7e' and pixel(221, 2039) == '006400'
+                        and pixel(1620, 2051) == '586786' and pixel(1620, 2052) == '000000'
+                        and pixel(1620, 2159) == '000000')
+            return (pixel(0, 2132) == '505f7e' and pixel(32, 2145) == '006400'
+                    and pixel(3839, 2159) == '505f7e')
+
+        def native(ppm):
+            return panel(ppm) and fit(ppm) and taskbar(ppm)
+
+        hw['wait_frame'](art, 'native', native)
+        hw['monitor'](art, 'sendkey f9 40')
+        hw['wait_frame'](art, 'safe', lambda ppm: taskbar(ppm, safe=True))
+        hw['monitor'](art, 'sendkey f9 40')
+        hw['wait_frame'](art, 'fit-again', native)
+        print('PASS VMODE F9, 4K launcher and bottom edge at native size and inside Safe Area')
         print('PASS native 3840x2160 Coffee Lake desktop and F6 round trip', flush=True)
         # Grab the title using the USB mouse and verify both directions
         # while the button is held. A full repaint must not mask a failure

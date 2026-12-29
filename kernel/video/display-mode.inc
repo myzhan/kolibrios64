@@ -57,6 +57,8 @@ video_display_mode:
         je      .limits
         cmp     rax,DISPLAY_LIMIT_SET
         je      .limits
+        cmp     rax,DISPLAY_VIEWPORT_SET
+        je      .viewport
         cmp     rax,DISPLAY_DRAW_LIMITS
         je      .limits
         cmp     rax,DISPLAY_LOGICAL_SET
@@ -136,6 +138,27 @@ video_display_mode:
 .revert:
         call    video_display_revert
         jmp     .status
+.viewport:
+        cmp     byte [video_gpu_online],0
+        jne     .unsupported
+        cmp     dword [video_gop_width],0
+        je      .notready
+        mov     rbx,[app_task_running]
+        cmp     rbx,[app_window_front]
+        jne     .denied
+        cmp     qword [desktop_menu_flag],0
+        jne     .denied
+        cmp     qword [app_fullscreen_owner],0
+        jne     .busy
+        mov     rax,[r12+CPU_FRAME_RDX]
+        cmp     rax,GOP_VIEW_SAFE
+        ja      .invalid
+        cmp     al,[video_gop_viewport]
+        je      .unchanged
+        call    video_gop_set_viewport
+.unchanged:
+        xor     eax,eax
+        jmp     .out
 .limits:
         mov     r13d,[video_gop_width]
         mov     r14d,[video_gop_height]
@@ -289,7 +312,9 @@ video_display_mode:
         test    eax,eax
         jz      .notready
         mov     ecx,[video_gop_height]
-        mov     edx,DISPLAY_GOP
+        movzx   edx,byte [video_gop_viewport]
+        shl     edx,14
+        or      edx,DISPLAY_GOP or DISPLAY_VIEWPORT
         cmp     byte [cfl_active],0
         je      .result
         or      edx,DISPLAY_INTEL_DP

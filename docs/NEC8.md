@@ -43,6 +43,8 @@ HWPROBE 中 Output 是物理输出，Desktop 是桌面实际绘制的分辨率�
 
 按 Win+R 输入 `vmode` 并回车打开 Video Mode。F6 在匹配输出和恢复 1024×768 之间切换。自动匹配只改变桌面绘制尺寸，保留固件已设置的 DP 时序。
 
+在 VMODE 按 F9 或点右侧按钮切到 Safe Area，再按一次恢复 Fit。Safe Area 给每边留出 5% 黑边，便于判断屏幕边缘是否被裁掉。Ctrl+Alt+F9 仍可循环切换 Fit、Fill、Safe Area。
+
 ## Coffee Lake 显示链路
 
 内核按 [i915 的 Coffee Lake S、H、U 设备表](https://github.com/torvalds/linux/blob/v6.6/include/drm/i915_pciids.h)检查集显。仅在固件已经通过外接 DP 单流输出，并且线性主平面的地址、像素排列、行距和尺寸与 GOP 一致时启用。端口范围为 DDI B、C、D。保留原有模式、时钟、地址映射和链路训练结果。固件选择了其他输出或配置无法确认时继续使用普通 GOP。

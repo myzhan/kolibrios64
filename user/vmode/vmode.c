@@ -14,7 +14,9 @@ extern long query_dp_link(struct DpLink *);
 enum { WIDTH = 570, HEIGHT = 342, SYS_SYSTEM = 13, SYS_WAIT = 15,
        KEY = 1, CLICK = 2, CLOSE = 16, SCREEN_INFO = 9, PLACE = 31, TITLE = 35, CLOSE_EVENTS = 72, DISPLAY_MODE = 94, HDA_DP = 220 };
 enum { PREVIEW = 1, KEEP = 2, REVERT = 3, LIMIT_GET = 4, LIMIT_SET = 5, LOGICAL_SET = 6, LOGICAL_FOLLOW = 7, VIRTIO = 1, GOP = 2, MANUAL = 0x100,
-       PENDING = 0x200, OWN_PREVIEW = 0x400, FOLLOWING = 0x800, INTEL_DP = 0x1000 };
+       PENDING = 0x200, OWN_PREVIEW = 0x400, FOLLOWING = 0x800, INTEL_DP = 0x1000,
+       VIEWPORT = 0x2000, VIEWPORT_SHIFT = 14, VIEWPORT_SET = 10 };
+enum { FIT = 0, FILL = 1, SAFE = 2, VIEW_X = 336, VIEW_Y = 40, VIEW_W = 216 };
 enum { PAPER = 0xf0f0f0, INK = 0x121212, GREY = 0xe2e4e8, WHITE = 0xffffff,
        BLUE = 0xdaeefa, ACCENT = 0x326684, RED = 0xb63a47 };
 
@@ -197,6 +199,33 @@ static void draw_dp_link(void)
            test_label ? test_label : "F8  Test speakers: left then right");
 }
 
+/* Ctrl+Alt+F9 can change the policy outside VMODE. Use the live query
+   rather than a local toggle, including while the audio test is playing. */
+static int viewport(void)
+{
+    unsigned flags = display_info.flags;
+    unsigned mode = (flags >> VIEWPORT_SHIFT) & 3;
+    if (scanout <= 0 || (flags & 255) != GOP || !(flags & VIEWPORT) || mode > SAFE)
+        return -1;
+    return mode;
+}
+
+static void draw_viewport(void)
+{
+    int mode = viewport();
+    if (mode < 0) return;
+    draw_text(VIEW_X, 16, ACCENT, mode == SAFE ? "View: Safe Area" :
+              mode == FILL ? "View: Fill" : "View: Fit");
+    button(VIEW_X, VIEW_Y, VIEW_W, mode == SAFE ? BLUE : GREY,
+           mode == SAFE ? "F9  Restore Fit" : "F9  Show Safe Area");
+    if (mode == SAFE) {
+        draw_text(VIEW_X, 138, INK, "5% margin on each edge");
+    } else {
+        draw_text(VIEW_X, 138, INK, "Taskbar off screen?");
+        draw_text(VIEW_X, 164, INK, "Press F9 for Safe Area.");
+    }
+}
+
 static void draw(void)
 {
     char text[48];
@@ -211,6 +240,7 @@ static void draw(void)
     if (backend == GOP && scanout > 0) {
         draw_text(16, 78, INK, "Firmware selects the output mode at boot.");
         draw_text(16, 104, INK, "Ctrl+Alt+F9 cycles Fit, Fill and Safe Area.");
+        draw_viewport();
         if (display_info.flags & INTEL_DP) draw_dp_link();
     } else if (backend == VIRTIO && scanout > 0) {
         draw_text(296, 16, ACCENT, display_info.flags & MANUAL ? "Manual size" : "Follow host");
@@ -286,6 +316,12 @@ static void match_output(void)
     change(display_info.flags & FOLLOWING ? LOGICAL_SET : LOGICAL_FOLLOW, 0);
 }
 
+static void toggle_viewport(void)
+{
+    int mode = viewport();
+    if (mode >= 0) change(VIEWPORT_SET, mode == SAFE ? FIT : SAFE);
+}
+
 static void primary(void)
 {
     if (display_info.flags & OWN_PREVIEW) change(KEEP, 0);
@@ -304,6 +340,10 @@ static void secondary(void)
 static void click(unsigned xy)
 {
     unsigned x = xy & 65535, y = xy >> 16;
+    if (x >= VIEW_X && x < VIEW_X+VIEW_W && y >= VIEW_Y && y < VIEW_Y+24) {
+        toggle_viewport();
+        return;
+    }
     if ((display_info.flags & INTEL_DP) && x >= 16 && x < 336 && y >= 289 && y < 313) {
         start_test();
         return;
@@ -346,6 +386,10 @@ static int key(unsigned event, unsigned backend)
     if (scan == 1) {
         if (!(display_info.flags & OWN_PREVIEW)) return 0;
         change(REVERT, 0);
+        return 1;
+    }
+    if (scan == 0x43) {
+        toggle_viewport();
         return 1;
     }
     if (scan == 0x42 && (display_info.flags & INTEL_DP)) {
@@ -401,8 +445,9 @@ int vmode_main(void)
         test_step();
         if (redraw || previous != test_label) draw();
         long events = OS(SYS_WAIT, KEY | CLICK | CLOSE, test_deadline ? 1 : 40, 0, 0);
-        redraw = events || !test_deadline;
+        uint64_t previous_flags = display_info.flags;
         scanout = query_display(&display_info);
+        redraw = events || !test_deadline || previous_flags != display_info.flags;
         if (events < 0 || (events & CLOSE)) break;
         unsigned backend = display_info.flags & 255;
         if (events & KEY) { if (!key(key_event(), backend)) break; }
