@@ -9,7 +9,7 @@ int _ksys_posix_pipe2(int fd[2],int flags) {
     if(p.reader<0) return -1;
     /* The original C API exposes int descriptors. Never truncate a
        native handle or leave endpoints owned by a failed caller. */
-    if((unsigned long)p.reader>2147483647 || (unsigned long)p.writer>2147483647) {
+    if((unsigned long)p.reader>=0x7e000000 || (unsigned long)p.writer>=0x7e000000) {
         k64_call(10,21,p.reader,0,0);
         k64_call(10,21,p.writer,0,0);
         return -1;

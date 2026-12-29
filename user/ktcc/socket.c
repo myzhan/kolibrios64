@@ -7,7 +7,7 @@ extern SocketResult k64_call6(long,long,long,long,long,long,long);
 #define NET(op,a,b,h) k64_call6(13,op,(long)(a),(long)(b),h,0,0).value
 #define UDP(op,a,b,h) k64_call6(13,op,(long)(a),(long)(b),0,0,h).value
 enum { FRESH,BOUND,LISTENING,CONNECTING,CONNECTED };
-enum { LOCAL_PAIR=4, FD_FIRST=3, FD_LIMIT=256, AGAIN=-12 };
+enum { LOCAL_PAIR=4, FD_FIRST=3, FD_LIMIT=256, AGAIN=-12, SOCKET_BASE=0x7e000000 };
 enum { DGRAM_READ=1<<20, STREAM_READ=1<<21, STREAM_WRITE=1<<22, PAIR_READ=128 };
 typedef struct {
     int type,state,nonblock,ttl;
@@ -15,6 +15,11 @@ typedef struct {
     struct sockaddr local,peer;
 } Socket;
 static Socket sockets[FD_LIMIT];
+/* The descriptor layer stays independent of the optional network library.
+   Only install the handler on first use. Keep the kernel's raw endpoint
+   numbers, stdio and regular files disjoint from these libc sockets. */
+extern long (*__k64_socket_io)(int,void *,size_t,int);
+static long socket_io(int fd,void *data,size_t n,int op);
 
 static int fail(int code) { errno=code; return -1; }
 static int error(long rc) {
@@ -30,7 +35,8 @@ static int error(long rc) {
     }
 }
 static Socket *lookup(int fd) {
-    if(fd>=FD_FIRST && fd<FD_LIMIT && sockets[fd].type>0) return &sockets[fd];
+    if(fd>=SOCKET_BASE+FD_FIRST && fd<SOCKET_BASE+FD_LIMIT && sockets[fd-SOCKET_BASE].type>0)
+        return &sockets[fd-SOCKET_BASE];
     fail(EINVAL);
     return 0;
 }
@@ -48,7 +54,8 @@ static int allocate(int type,int nonblock) {
         s->local=(struct sockaddr){AF_INET4,0,0,0};
         s->peer=s->local;
         s->type=type;
-        return i;
+        __k64_socket_io=socket_io;
+        return SOCKET_BASE+i;
     }
     return fail(ENOBUFS);
 }
@@ -60,9 +67,12 @@ int socket(int domain,int type,int protocol) {
         return fail(EOPNOTSUPP);
     return allocate(type,nonblock);
 }
-int close(int fd) {
+static long socket_io(int fd,void *data,size_t n,int op) {
     Socket *s=lookup(fd);
-    if(!s) return -1;
+    if(!s) return fail(EBADF);
+    if(op==0) return recv(fd,data,n,0);
+    if(op==1) return send(fd,data,n,0);
+    if(op!=2) return fail(ESPIPE);
     long rc=0;
     if(s->handle) {
         if(s->type==LOCAL_PAIR) rc=k64_call6(10,21,s->handle,0,0,0,0).value;
@@ -80,9 +90,9 @@ int socketpair(int *left,int *right) {
     if(b<0) { close(a); return -1; }
     SocketResult pair=k64_call6(10,83,0,0,0,0,0);
     if(pair.value<=0) { close(a); close(b); return error(pair.value); }
-    sockets[a].handle=pair.value;
-    sockets[b].handle=pair.extra;
-    sockets[a].state=sockets[b].state=CONNECTED;
+    sockets[a-SOCKET_BASE].handle=pair.value;
+    sockets[b-SOCKET_BASE].handle=pair.extra;
+    sockets[a-SOCKET_BASE].state=sockets[b-SOCKET_BASE].state=CONNECTED;
     *left=a;
     *right=b;
     return a; /* original KTCC returns the first descriptor */
@@ -226,8 +236,8 @@ int accept(int fd,struct sockaddr *a,int len) {
         if(h<0) return error(h);
         int client=allocate(SOCK_STREAM,0);
         if(client<0) { NET(55,0,0,h); return -1; }
-        sockets[client].handle=h;
-        sockets[client].state=CONNECTED;
+        sockets[client-SOCKET_BASE].handle=h;
+        sockets[client-SOCKET_BASE].state=CONNECTED;
         if(a && getpeername(client,a,len)) { close(client); return -1; }
         return client;
     }

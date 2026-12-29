@@ -38,6 +38,7 @@ extern FILE __k64_stdin, __k64_stdout, __k64_stderr;
 #define stdout (&__k64_stdout)
 #define stderr (&__k64_stderr)
 FILE *fdopen(int,const char *);
+int fileno(FILE *);
 FILE *fopen_r(const char *, const char *, FILE *);
 int fclose_r(FILE *);
 FILE *fopen(const char *, const char *);

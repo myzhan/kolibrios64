@@ -186,20 +186,20 @@ int asprintf(char **out,const char *fmt,...) {
    kernel's atomic pipe limit together, including embedded zero bytes. */
 int vdprintf(int fd,const char *fmt,__va_list_struct *ap) {
     FILE endpoint;
-    FILE *f=standard_stream(fd);
+    FILE *f=__k64_descriptor(fd);
     if(!f) {
-        long mode=k64_call(10,89,fd,0,0);
+        long mode=(unsigned)fd<0x7e000000?k64_call(10,89,fd,0,0):-1;
         if(mode<0 || !(mode&WR)) { errno=EBADF; return -1; }
         memset(&endpoint,0,sizeof(endpoint));
         endpoint.flags=ENDPOINT|WR;
         endpoint.endpoint=fd;
         f=&endpoint;
     }
-    if(!(f->flags&WR)) { errno=EBADF; return -1; }
+    if(!((f->flags|(f->flags>>FD_SHIFT))&WR)) { errno=EBADF; return -1; }
     char *text;
     int length=vasprintf(&text,fmt,ap);
     if(length<0) return -1;
-    if(fwrite(text,1,length,f)!=length) length=-1;
+    if(length && __k64_stream_io(f,text,length,1)!=length) length=-1;
     free(text);
     return length;
 }

@@ -1138,7 +1138,7 @@ python3 -B tools/gen-ktcc-defs.py --check
 python3 -B tests/stage2-desktop/check-packaged-desktop.py build/ktcc-packaged --bin-dir build/fasm2 --ktcc-module
 python3 -B drivers/audio/generate.py --check
 python3 -B tests/stage2-desktop/check-ktcc-sound.py --device hda --bin-dir build/fasm2
-for test in cli run options stdio tcclib libc object import shared clayer-libs con-gets2 con-input stat ini dialog boxlib tree menubar filebrowser tooltip ted ted-syntax ted-ui libimg img-scale tmpdisk samples socket sdl sound sdl-audio buf2d inputbox
+for test in cli run options stdio tcclib libc object import shared clayer-libs con-gets2 con-input stat descriptors ini dialog boxlib tree menubar filebrowser tooltip ted ted-syntax ted-ui libimg img-scale tmpdisk samples socket sdl sound sdl-audio buf2d inputbox
 do
     python3 -B "tests/stage2-desktop/check-ktcc-$test.py" --bin-dir build/fasm2 || exit 1
 done
@@ -1158,6 +1158,7 @@ done
 | con-gets2 | 对头文件内联和 -lconsole 两个版本发送真实按键。核对 Tab 补全、F1 帮助、上下键历史替换、跨行光标、长度上限、Esc 清空和回调提前结束。 |
 | con-input | 对内联和静态库两条路径检查应用光标模式。C 客户端分段发送 CSI ? 1 h 和 CSI ? 1 l，核对方向键、Home、End 的 SS3 与 CSI 编码，以及编辑键、F 键、512 字节边界、标题和普通文件写入。只跟踪当前进程通过 KTCC 运行库送到终端的字节。 |
 | stat | 用 TinyCC 自带的文件信息、目录和同一文件判断函数验证默认链接和显式 -lc 两条路径。检查 UTF-8 长文件名、属性、2038 年后的时间和错误码。 |
+| descriptors | 验证原版 tcc_open、load_data、tcc_close 读取 ELF 对象，覆盖默认链接和显式 libc、64 位定位、截断、文件流共用、目录保护、管道与网络。加 `--require-upstream` 强制使用原版源码。缺少原版目录时使用 SDK 和等价的定位读取序列。 |
 | dialog | 文件及颜色选择、取消、另存为、扩展名、目录选择、对话框复用。 |
 | boxlib | 输入和全选、隐藏及恢复文本、滚轮、滚动条点击与拖动、进度条同步。 |
 | ted | 在客机编译 C 编辑器，验证反向选区、跨行剪贴板、CP866、分组撤销与重做、保存后改写历史、大小写转换及搜索替换。宿主从 FAT32 逐字节核对 7 个输出，含空文件、跨块写入及两类 KPCK 分支还原。 |

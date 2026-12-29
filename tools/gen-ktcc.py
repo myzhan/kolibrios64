@@ -372,8 +372,11 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     streams, perror_source = (app/'streams.c').read_text().split('/* K64_PERROR */')
     # User-supplied FILE storage must match the embedded and archive runtimes.
     stdio = (app/'include/stdio.h').read_text()
-    streams = stdio[stdio.index('typedef struct K64File {'):stdio.index('#pragma pack(pop)')]+streams
-    runtime = runtime.replace('/* K64_STREAMS */',(app/'include/errno.h').read_text()+'\n'+streams)
+    file_types = stdio[stdio.index('typedef struct K64File {'):stdio.index('#pragma pack(pop)')]
+    file_types += (app/'include/errno.h').read_text()+'\n'+(app/'include/fcntl.h').read_text()+'\n'
+    runtime = runtime.replace('/* K64_STREAMS */',file_types+streams)
+    descriptors = ('typedef unsigned long size_t;\n'+file_types+
+                   streams[:streams.index('/* Export the objects')]+(app/'descriptors.c').read_text())
     driver_header = (app/'include/sys/ksys.h').read_text()
     driver_types = driver_header[driver_header.index('typedef unsigned long'):driver_header.index('ksys_drv_hand_t _ksys_load_driver')]
     runtime = runtime.replace('/* K64_DRIVER_TYPES */',driver_types)
@@ -498,6 +501,7 @@ int sprintf(char *,const char *,...);
     pipe_source=(app/'posix-pipe.c').read_text()
     socket_header=(app/'include/sys/socket.h').read_text()
     socket_names=re.findall(r'^int (\w+)\(',socket_header,re.M)
+    socket_names.remove('close')  # shared file, pipe and socket dispatcher
     socket_source='typedef unsigned long size_t;\n'+(app/'include/errno.h').read_text()
     socket_source+=re.sub(r'^#include .*$', '', socket_header+'\n'+(app/'socket.c').read_text(),flags=re.M)
     network_source=(app/'network.c').read_text()
@@ -533,6 +537,7 @@ int sprintf(char *,const char *,...);
                                  'static const char crtmain_source[] = '+json.dumps(crtmain)+';\n'
                                  'static const char timefmt_source[] = '+json.dumps(fmt)+';\n'
                                  'static const char directory_source[] = '+json.dumps(directory)+';\n'
+                                 'static const char descriptor_source[] = '+json.dumps(descriptors)+';\n'
                                  'static const char conversion_source[] = '+json.dumps(conversions)+';\n'
                                  'static const char *const conversion_symbols[] = {'+
                                  ','.join(map(json.dumps,conversion_names))+',0};\n'
@@ -734,7 +739,8 @@ include 'startup.inc'
     # own member so programs already using -lconsole do not load it twice.
     # A freestanding TINY.O entry can call libc without supplying main.
     sdk_library('c',{'crt':runtime,'crtmain':crtmain,'dlfcn':loader,'gui':gui,
-                     'directory':directory,'console':(app/'console.c').read_text()})
+                     'directory':directory,'descriptors':descriptors,'pipe':pipe_source,
+                     'console':(app/'console.c').read_text()})
     sdk_library('m',{'math':math_source})
     for name in ('box_lib','img','console','http'):
         units={name:(app/(name+'.c')).read_text()}
