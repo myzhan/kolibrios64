@@ -160,10 +160,14 @@ def check(work, bin_dir):
         ('drivers/video/gop-framebuffer.inc', '.seed:',
          '.seed:\n        sub     rsp,40\n        call    fixture_scaled\n        add     rsp,40'),
         (ggtt, 'call    pci_cfg_read', 'mov     eax,0x80'),
-        (ggtt, 'mov     r14,CFL_GTT_VA', 'lea     r14,[fixture_gtt]'),
+        (ggtt, 'mov     r14,CFL_GTT_VA', '''lea     r14,[fixture_gtt]
+        cmp     qword [rsp+112],0x898000
+        jne     @f
+        lea     r14,[fixture_pointer_gtt]
+@@:'''),
         (ggtt, 'mov     r15,CFL_TLB_VA', 'lea     r15,[fixture_tlb]'),
         (ggtt, 'lea     rdx,[r12+0x101000]\n        call    vmm_map_mmio', 'call    fixture_flip_map'),
-        (ggtt, 'lea     rdx,[r12+rbx+CFL_GTT_OFFSET]\n        call    vmm_map_mmio', 'call    fixture_flip_map'),
+        (ggtt, 'add     rdx,[rsp+112]\n        call    vmm_map_mmio', 'add     rdx,[rsp+112]\n        call    fixture_flip_map'),
         (ggtt, 'lea     rcx,[r14+rbx]\n        call    vmm_unmap_page', 'dec     dword [fixture_flip_maps]'),
         (ggtt, 'mov     rcx,r15\n        call    vmm_unmap_page', 'dec     dword [fixture_flip_maps]'),
         (ggtt, 'call    mm_vmm_resolve', 'call    fixture_flip_resolve'),
@@ -317,7 +321,8 @@ fixture_flip_delay db 0
 fixture_flip_tries db 0
 fixture_trials db 0
 align 4096
-fixture_gtt: rb 65536
+fixture_pointer_gtt: rb 4096
+fixture_gtt: rb 69632
 fixture_tlb: rb 4096
 fixture_bcs: rb 6*4096
 fixture_wc_cpus dd 0
@@ -621,6 +626,8 @@ fixture_regs rb 0xc5000'''),
         send('sendkey f12 40')
         flip_label('flip-still-quarantined', 'Flip unavailable')
         trace = (art / 'serial.log').read_bytes()
+        assert b'CURSOR-PRIVATE-OK' in trace
+        print('PASS private cursor GGTT, collision, rollback, delayed GPU, edge and ownership checks')
         assert b'BCS-PAGES-OK' in trace and b'BCS-FAIL' not in trace, trace[-1200:]
         assert b'BCS-FULL-OK' in trace and b'BCS-SPARSE-OK' in trace, trace[-1200:]
         assert trace.count(b'BCS-CONFLICT-OK') == 1

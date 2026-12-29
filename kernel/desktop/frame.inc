@@ -81,7 +81,10 @@ desktop_frame_pass:
         ; Preserve the submitted canvas until the copy engine retires.
         ; Input and client backing surfaces keep accumulating changes.
         cmp     byte [bcs_pending],0
-        jne     .done
+        je      .ready
+        call    cfl_cursor_motion
+        jmp     .done
+.ready:
         call    desktop_read_tsc
         mov     r12,rax
         call    app_window_flush

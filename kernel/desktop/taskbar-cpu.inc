@@ -9,6 +9,10 @@ desktop_read_tsc:
 ; The AP scheduler contributes completed user slices without cross-CPU TSC
 ; subtraction. Short AP interrupt handlers are outside this estimate.
 desktop_cpu_meter_update:
+        ; Paint the meter after the engine has finished reading this
+        ; canvas. Keep the deadline armed so no sample is lost.
+        cmp     byte [bcs_pending],0
+        jne     .out
         test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_CPU
         jz      .out
         mov     rax,[irq_tick_count]

@@ -1,11 +1,14 @@
-; Gen9 GGTT backing for one extra native scanout. The original firmware
+; Gen9 GGTT backing for the native scanout and optional cursor. The original firmware
 ; surface, DDB, watermarks, PAT and GT engines stay under firmware policy.
 ; Use a 2 MiB aligned range beyond the first 256 MiB of graphics addresses.
 ; Never infer ownership of present PTEs from the size of the BAR2 aperture.
 CFL_BACK_SURF = 0x10000000
 CFL_BACK_VA = 0xffffc00034000000
 CFL_GTT_VA = CFL_MMIO+0x200000
-CFL_GTT_OFFSET = 0x800000+CFL_BACK_SURF/512
+CFL_POINTER_SURF = 0x13000000
+assert CFL_BACK_SURF+CFL_MAX_BACK <= CFL_POINTER_SURF
+assert CFL_POINTER_SURF+CFL_CURSOR_BYTES <= BCS_GGTT
+assert (CFL_POINTER_SURF and 0x1fffff) = 0
 CFL_TLB_VA = CFL_GTT_VA-4096
 CFL_DMA_VA = CFL_TLB_VA-4096
 CFL_MAX_BACK = 4096*2160*4
@@ -73,13 +76,30 @@ cfl_dma_identity:
 ; allocator as the desktop canvas. Keep successful backing pinned across
 ; mode changes and late flips, independent of canvas reallocations.
 cfl_back_alloc:
+        mov     ecx,[video_canvas_stride]
+        imul    ecx,[video_logical_height]
+        mov     edx,CFL_BACK_SURF
+        mov     r8,CFL_BACK_VA
+        lea     r9,[cfl_back_bytes]
+        jmp     cfl_ggtt_bind
+
+; ECX = byte count, EDX = 2 MiB aligned graphics address,
+; R8 = supervisor VA, R9 = address of {mapped bytes, bound flag}.
+; Only the two fixed private allocations above/below may use this helper.
+cfl_ggtt_bind:
         video_enter
-        sub     rsp,64
+        sub     rsp,96
+        mov     r13d,ecx
+        shr     edx,9
+        add     edx,0x800000
+        mov     [rsp+96],r8
+        mov     [rsp+104],r9
+        mov     [rsp+112],rdx
         ; Revalidate retained PTEs after every enable, especially after
         ; a power transition. Never repair a changed mapping in place.
-        cmp     byte [cfl_back_ready],0
+        cmp     byte [r9+4],0
         jne     .probe
-        cmp     dword [cfl_back_bytes],0
+        cmp     dword [r9],0
         jne     .bad
 .probe:
         mov     byte [rsp+88],0
@@ -97,8 +117,6 @@ cfl_back_alloc:
         cmp     rax,[cfl_bar_pa]
         jne     .bad
         mov     r12,rax
-        mov     r13d,[video_canvas_stride]
-        imul    r13d,[video_logical_height]
         test    r13d,4095
         jnz     .bad
         test    r13d,r13d
@@ -117,7 +135,8 @@ cfl_back_alloc:
         shr     ebp,9                   ; one 64-bit entry per 4096 bytes
 .map:
         lea     rcx,[r14+rbx]
-        lea     rdx,[r12+rbx+CFL_GTT_OFFSET]
+        lea     rdx,[r12+rbx]
+        add     rdx,[rsp+112]
         call    vmm_map_mmio
         test    eax,eax
         jnz     .unmap
@@ -125,9 +144,10 @@ cfl_back_alloc:
         cmp     ebx,ebp
         jb      .map
         xor     esi,esi
-        cmp     byte [cfl_back_ready],0
+        mov     r9,[rsp+104]
+        cmp     byte [r9+4],0
         je      .check
-        cmp     r13d,[cfl_back_bytes]
+        cmp     r13d,[r9]
         jne     .unmap
         jmp     .bind
 .check:
@@ -136,9 +156,9 @@ cfl_back_alloc:
         add     esi,8
         cmp     esi,ebp
         jb      .check
-        mov     rcx,CFL_BACK_VA
+        mov     rcx,[rsp+96]
         mov     edx,r13d
-        lea     r8,[cfl_back_bytes]
+        mov     r8,[rsp+104]
         call    mm_resize_mapping
         test    eax,eax
         jnz     .unmap
@@ -146,7 +166,7 @@ cfl_back_alloc:
 .bind:
         mov     rcx,rsi
         shl     rcx,9
-        mov     rax,CFL_BACK_VA
+        mov     rax,[rsp+96]
         add     rcx,rax
         lea     rdx,[rsp+32]
         call    mm_vmm_resolve
@@ -157,11 +177,16 @@ cfl_back_alloc:
         cmp     qword [rsp+56],0       ; supervisor only
         jne     .rollback
         mov     rax,[rsp+80]
+        test    rax,rax
+        jz      .rollback
+        test    eax,4095
+        jnz     .rollback
         mov     rdx,rax
         shr     rdx,39
         jnz     .rollback
         or      rax,1                   ; Gen8+ GGTT present, system memory
-        cmp     byte [cfl_back_ready],0
+        mov     r9,[rsp+104]
+        cmp     byte [r9+4],0
         jne     .verify
         cmp     qword [r14+rsi],0
         jne     .rollback
@@ -174,11 +199,13 @@ cfl_back_alloc:
         jb      .bind
         call    .invalidate
         jc      .rollback
-        mov     byte [cfl_back_ready],1
+        mov     r9,[rsp+104]
+        mov     byte [r9+4],1
         mov     byte [rsp+88],1
         jmp     .unmap
 .rollback:
-        cmp     byte [cfl_back_ready],0
+        mov     r9,[rsp+104]
+        cmp     byte [r9+4],0
         jne     .unmap
         ; No plane can reference this interval before the first commit.
         ; On an unverified cleanup, quarantine the backing until reboot.
@@ -195,9 +222,9 @@ cfl_back_alloc:
         jc      .unmap
         test    rdi,rdi
         jnz     .unmap
-        mov     rcx,CFL_BACK_VA
+        mov     rcx,[rsp+96]
         xor     edx,edx
-        lea     r8,[cfl_back_bytes]
+        mov     r8,[rsp+104]
         call    mm_resize_mapping
 .unmap:
         test    ebx,ebx
@@ -212,12 +239,12 @@ cfl_back_alloc:
         cmp     byte [rsp+88],0
         je      .bad
 .ok:
-        add     rsp,64
+        add     rsp,96
         video_leave
         clc
         ret
 .bad:
-        add     rsp,64
+        add     rsp,96
         video_leave
         stc
         ret

@@ -40,13 +40,20 @@ cfl_cursor_old_pos:     dd 0
 cfl_cursor_ready:       db 0
 cfl_cursor_active:      db 0
 cfl_cursor_latched:     db 0
+cfl_cursor_retired:     db 0
 align 8
 cfl_bar_pa              dq 0
 cfl_flip_pipe           dq 0
 cfl_flip_start          dq 0
-cfl_back_bytes          dd 0
 cfl_flip_target         dd 0
+; Private GGTT allocation records: committed bytes then binding state.
+cfl_pointer_bytes       dd 0
+cfl_pointer_bound       db 0
+align 4
+cfl_back_bytes          dd 0
 cfl_back_ready          db 0
+assert cfl_pointer_bound-cfl_pointer_bytes = 4
+assert cfl_back_ready-cfl_back_bytes = 4
 cfl_flip_wanted         db 0
 cfl_flip_confirmed      db 0
 cfl_flip_pending        db 0

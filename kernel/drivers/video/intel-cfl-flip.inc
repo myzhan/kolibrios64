@@ -108,7 +108,9 @@ cfl_flip_set:
         video_enter
         test    eax,eax
         jnz     .enable
+        call    cfl_cursor_release_private
         mov     byte [bcs_wanted],0
+        xor     eax,eax
         jmp     .set
 .enable:
         cmp     byte [bcs_wedged],0
@@ -137,6 +139,7 @@ cfl_flip_set:
         jne     .fail
         call    cfl_back_alloc
         jc      .fail
+        call    cfl_cursor_private
         mov     eax,1
 .set:
         mov     [cfl_flip_wanted],al
@@ -230,7 +233,7 @@ cfl_flip_disable:
         mov     byte [cfl_flip_wanted],0
         mov     byte [cfl_flip_pending],0
         mov     byte [cfl_flip_confirmed],0
-        ret
+        jmp     cfl_cursor_release_private
 
 ; Return CF clear to stream to the inactive surface. On fallback the
 ; firmware framebuffer and its shadow must be seeded as a pair.
