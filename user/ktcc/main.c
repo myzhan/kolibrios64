@@ -380,20 +380,16 @@ static int link_source(TCCState *s,const char *source);
  * already traverse. In particular a manual init loop need not take over
  * fini. Register fini first so the existing LIFO atexit chain runs it
  * after user callbacks, on return from main or exit, but never _Exit. */
-static void link_array_startup(TCCState *s,int entry) {
+static void link_array_startup(TCCState *s,int entry,NativeArrays *arrays) {
     unsigned active=0;
-    for(int i=1;i<s->nb_sections;i++) {
-        Section *sec=s->sections[i];
-        if(!sec->data_offset) continue;
-        int j=native_array_index(sec);
-        if(j<0) continue;
+    for(int j=0;j<ARRAY_KINDS;j++) {
+        if(!arrays->first[j]) continue;
+        const char *base=array_section_name(native_array_types[j])+1;
         char marker[32];
-        snprintf(marker,sizeof(marker),"__%s_start",sec->name+1);
+        snprintf(marker,sizeof(marker),"__%s_start",base);
         if(find_elf_sym(symtab_section,marker)) continue;
-        snprintf(marker,sizeof(marker),"__%s_end",sec->name+1);
+        snprintf(marker,sizeof(marker),"__%s_end",base);
         if(startup_symbol(marker)) tcc_error("conflicting callback boundary '%s'",marker);
-        if((sec->data_offset&7) || (sec->sh_flags&SHF_EXECINSTR))
-            tcc_error("invalid callback array '%s'",sec->name);
         active|=1u<<j;
     }
     if(!active) return;
@@ -453,8 +449,10 @@ static void link_array_startup(TCCState *s,int entry) {
 static unsigned char *native_image(TCCState *s,int mode,DefTable *defs,int run,
                                    const char *custom,unsigned stack_bytes,unsigned *size) {
     int entry=native_entry(s,run,custom);
+    NativeArrays arrays;
+    native_arrays(s,&arrays);
     if(!custom && !s->nostdlib && !startup_symbol("__k64_tiny_init"))
-        link_array_startup(s,entry);
+        link_array_startup(s,entry,&arrays);
     if(startup_symbol("__k64_crt0") && !startup_symbol("exit"))
         startup_alias("exit",startup_symbol("__k64_crt_exit"));
     int tiny=startup_symbol("__k64_tiny_init");
@@ -464,7 +462,7 @@ static unsigned char *native_image(TCCState *s,int mode,DefTable *defs,int run,
         entry=native_entry(s,0,"__k64_tiny_init");
     }
     relocate_common_syms();
-    native_boundaries(s);
+    native_boundaries(s,&arrays);
     /* The original libc exports the integer __errno. Resolve references
      * to it at the same BSS offset as the native CRT's errno, including
      * when libc.a supplied the runtime. Leave explicit definitions alone. */
@@ -509,7 +507,7 @@ layout:
     for (int part=0;part<3;part++) {
         for(int i=1;i<s->nb_sections;i++) {
             Section *sec=s->sections[i];
-            if (!(sec->sh_flags&SHF_ALLOC)) continue;
+            if (!(sec->sh_flags&SHF_ALLOC) || array_section_name(sec->sh_type)) continue;
             int kind=sec->sh_type==SHT_NOBITS?2:(sec->sh_flags&SHF_WRITE)?1:0;
             if(kind!=part) continue;
             if ((sec->sh_flags&(SHF_WRITE|SHF_EXECINSTR))==(SHF_WRITE|SHF_EXECINSTR))
@@ -528,7 +526,7 @@ layout:
             *pos+=sec->data_offset;
             if(rx>KT_OBJECT_LIMIT||rw>SEGMENT_RW_LIMIT) tcc_error("image too large for K64APP01");
         }
-        if(part==1) copy=rw;
+        if(part==1) copy=rw=native_place_arrays(&arrays,rw_base,rw,s->section_align,SEGMENT_RW_LIMIT);
     }
     rx=(rx+15)&~15UL;
     if(header==40 && (rx+copy>RX_LIMIT || rw>RW_LIMIT)) {
@@ -1675,7 +1673,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
             return 0;
         }
         k64_debug_lines=debug && !assembler;
-        int result=assembler?tcc_assemble(s,kind==TCC_FILETYPE_ASM_PP):tcc_compile(s);
+        int result=compile_input_unit(s,assembler?kind:TCC_FILETYPE_C,NULL);
         k64_debug_lines=0;
         tcc_close();
         if(assembler) {

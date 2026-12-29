@@ -16,6 +16,76 @@ static int object_payload(unsigned type) {
     return type==SHT_PROGBITS || array_section_name(type)!=NULL;
 }
 
+enum { PREINIT=0, INIT, FINI, ARRAY_KINDS, ARRAY_DEFAULT=65536 };
+static const unsigned native_array_types[ARRAY_KINDS]={
+    SHT_PREINIT_ARRAY,SHT_INIT_ARRAY,SHT_FINI_ARRAY
+};
+
+/* GNU SORT_BY_INIT_PRIORITY reads a decimal suffix. Numbered input
+ * sections precede the unnumbered tail, including an explicit .65535.
+ * Return -1 for an unrelated name and -2 for an invalid priority. */
+static int array_kind(const char *name,unsigned *priority) {
+    if(*name!='.') return -1;
+    for(int j=0;j<ARRAY_KINDS;j++) {
+        const char *base=array_section_name(native_array_types[j]);
+        size_t n=strlen(base);
+        if(strncmp(name,base,n)) continue;
+        const char *p=name+n;
+        if(!*p) { *priority=ARRAY_DEFAULT; return j; }
+        if(*p!='.') return -1;
+        if(!*++p) return -2;
+        unsigned value=0;
+        for(;*p;p++) {
+            if(!isnum(*p)) return -2;
+            value=value*10+(*p-'0');
+            if(value>=ARRAY_DEFAULT) return -2;
+        }
+        *priority=value;
+        return j;
+    }
+    return -1;
+}
+
+/* Direct C input uses PROGBITS. Clang assigns a distinct ELF array type.
+ * Both must form a dense sequence of pointer-sized entries. */
+static int callback_section(Section *sec,unsigned *priority) {
+    int j=array_kind(sec->name,priority);
+    if(j==-2 || (j>=0 && (!object_payload(sec->sh_type) ||
+       !(sec->sh_flags&SHF_ALLOC) || (sec->sh_flags&~(SHF_ALLOC|SHF_WRITE)) ||
+       (sec->data_offset&7) || sec->sh_addralign>8)))
+        tcc_error("invalid callback array '%s'",sec->name);
+    return j;
+}
+
+/* TinyCC's find_section reuses the first matching name across translation
+ * units. Temporarily remove earlier callback contributions from that
+ * lookup while compiling a source file. Keep their IDs and storage intact
+ * for references, and restore the exact names before -r or final layout. */
+static int compile_input_unit(TCCState *s,int kind,const char *text) {
+    Section *saved=NULL;
+    for(int i=1;i<s->nb_sections;i++) {
+        Section *sec=s->sections[i];
+        unsigned priority;
+        if(array_kind(sec->name,&priority)<0) continue;
+        sec->name[0]=0;
+        sec->next=saved;
+        saved=sec;
+    }
+    int result;
+#ifdef K64_EMBEDDED
+    if(text) result=core_compile_string(s,text);
+    else
+#endif
+        result=kind==TCC_FILETYPE_C?tcc_compile(s):tcc_assemble(s,kind==TCC_FILETYPE_ASM_PP);
+    while(saved) {
+        Section *sec=saved;
+        saved=sec->next;
+        sec->next=NULL;
+        sec->name[0]='.';
+    }
+    return result;
+}
+
 /* Merge tentative definitions from C and ET_REL the same way. A real
  * definition wins in either input order. Two COMMON declarations reserve
  * the larger size and stricter alignment, independently of each other. */
@@ -75,6 +145,8 @@ static unsigned char *object_image(TCCState *s,unsigned *length) {
     size_t pos=sizeof(Elf64_Ehdr);
     for(int i=1;i<count;i++) {
         Section *sec=s->sections[i];
+        unsigned priority;
+        callback_section(sec,&priority);
         Elf64_Shdr *sh=table+i;
         sh->sh_name=put_elf_str(names,sec->name);
         sh->sh_type=sec->sh_type;
@@ -310,7 +382,19 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
         /* Keep the frame records and their PC-relative fixups as data. */
         if(sh->sh_type==0x70000001 && !strcmp(name,".eh_frame"))
             sh->sh_type=SHT_PROGBITS;
-        if(sh->sh_type==SHT_STRTAB) {
+        unsigned priority;
+        int kind=array_kind(name,&priority);
+        if(kind==-2 || (array_section_name(sh->sh_type) &&
+           (kind<0 || native_array_types[kind]!=sh->sh_type))) goto invalid;
+        if(kind>=0) {
+            if(!object_payload(sh->sh_type) ||
+               (sh->sh_flags!=(SHF_ALLOC|SHF_WRITE) &&
+                !(sh->sh_type==SHT_PROGBITS && sh->sh_flags==SHF_ALLOC)) ||
+               sh->sh_info || sh->sh_link || (sh->sh_size&7) ||
+               (sh->sh_entsize && sh->sh_entsize!=8) || sh->sh_addralign>8 ||
+               (sh->sh_addralign&(sh->sh_addralign-1))) goto invalid;
+            sh->sh_addralign=8;
+        } else if(sh->sh_type==SHT_STRTAB) {
             if(!sh->sh_size||buf[sh->sh_offset+sh->sh_size-1]) goto invalid;
         } else if(sh->sh_type==SHT_SYMTAB_SHNDX) {
             if(extended || sh->sh_flags || sh->sh_info || sh->sh_entsize!=4 ||
@@ -321,14 +405,6 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
                !sh->sh_size||sh->sh_entsize!=sizeof(FileSymbol)||
                sh->sh_size%sizeof(FileSymbol)||(sh->sh_offset&7)) goto invalid;
             symbols=sh;
-        } else if(array_section_name(sh->sh_type)) {
-            /* K64 uses plain pointer arrays. Priority subsections would need
-               sorting and padding between contributions would create holes. */
-            if(strcmp(name,array_section_name(sh->sh_type)) ||
-               sh->sh_flags!=(SHF_ALLOC|SHF_WRITE) || sh->sh_info || sh->sh_link ||
-               (sh->sh_size&7) || (sh->sh_entsize && sh->sh_entsize!=8) ||
-               sh->sh_addralign>8 || (sh->sh_addralign&(sh->sh_addralign-1))) goto invalid;
-            sh->sh_addralign=8;
         } else if(sh->sh_type!=SHT_PROGBITS && sh->sh_type!=SHT_NOBITS &&
                   sh->sh_type!=SHT_RELA && sh->sh_type!=SHT_GROUP) goto invalid;
     }
@@ -448,7 +524,11 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
            (!(sh->sh_flags&SHF_ALLOC) && !coverage) ||
            (sh->sh_flags&~(SHF_ALLOC|SHF_WRITE|SHF_EXECINSTR|SHF_GROUP|0x200000UL))||
            (sh->sh_type==SHT_NOBITS && !(sh->sh_flags&SHF_WRITE))) goto invalid;
-        SectionKey *key=owner[i]?NULL:section_key(keys,mask,name,0);
+        /* Keep distinct contributions through -r. A.9, B.009 and C.9
+           must not turn into A.9, C.9, B.009 before the stable sort. */
+        unsigned priority;
+        int array=array_kind(name,&priority);
+        SectionKey *key=owner[i] || array>=0?NULL:section_key(keys,mask,name,0);
         Section *sec=key?key->section:NULL;
         if(!sec) {
             sec=new_section(s,name,sh->sh_type,sh->sh_flags);

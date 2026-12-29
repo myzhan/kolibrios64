@@ -156,7 +156,7 @@ int tcc_compile_string(TCCState *s,const char *text) {
     if(!s || s!=tcc_state || !text || !output_kind || finished) return -1;
     if(output_kind!=TCC_OUTPUT_PREPROCESS) {
         k64_debug_lines=debug;
-        int result=core_compile_string(s,text);
+        int result=compile_input_unit(s,TCC_FILETYPE_C,text);
         k64_debug_lines=0;
         return result;
     }
@@ -200,7 +200,7 @@ int tcc_add_file(TCCState *s,const char *path,int type) {
         if(tcc_open(s,path)<0) tcc_error("cannot open '%s'",path);
         k64_debug_lines=debug && type==TCC_FILETYPE_C;
         int result=output_kind==TCC_OUTPUT_PREPROCESS?tcc_preprocess(s):
-                   type==TCC_FILETYPE_C?tcc_compile(s):tcc_assemble(s,type==TCC_FILETYPE_ASM_PP);
+                   compile_input_unit(s,type,NULL);
         k64_debug_lines=0;
         tcc_close();
         if(from_stdin && ferror(stdin)) tcc_error("standard input read failed");

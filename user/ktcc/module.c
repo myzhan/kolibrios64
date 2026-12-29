@@ -32,20 +32,74 @@ static int native_boundary(unsigned char *provided,const char *name,Section *sec
     return 1;
 }
 
-/* The order is also used by the executable's optional CRT adapter. */
-enum { PREINIT=0, INIT, FINI, ARRAY_KINDS };
-static const unsigned native_array_types[ARRAY_KINDS]={
-    SHT_PREINIT_ARRAY,SHT_INIT_ARRAY,SHT_FINI_ARRAY
-};
+/* Only the final link coalesces callback arrays. Keep the actual Section
+ * records for every contribution so their relocations, section symbols and
+ * module fixups continue to use the original offsets. sh_offset is unused
+ * in native images and holds the priority until address assignment. */
+typedef struct {
+    Section *first[ARRAY_KINDS],*last[ARRAY_KINDS];
+    unsigned typed;
+} NativeArrays;
 
-static int native_array_index(Section *sec) {
-    if(sec->name[0]=='.' && (sec->sh_flags&SHF_ALLOC) && object_payload(sec->sh_type))
-        for(int j=0;j<ARRAY_KINDS;j++)
-            if(!strcmp(sec->name,array_section_name(native_array_types[j]))) return j;
-    return -1;
+static void native_arrays(TCCState *s,NativeArrays *a) {
+    memset(a,0,sizeof(*a));
+    for(int i=s->nb_sections-1;i>0;i--) {
+        Section *sec=s->sections[i];
+        unsigned priority;
+        int j=callback_section(sec,&priority);
+        if(j<0 || !sec->data_offset) continue;
+        if(sec->sh_type==native_array_types[j]) a->typed|=1u<<j;
+        sec->sh_type=native_array_types[j];
+        sec->sh_flags|=SHF_WRITE;
+        sec->sh_offset=priority;
+        sec->next=a->first[j];
+        a->first[j]=sec;
+    }
+    for(int j=0;j<ARRAY_KINDS;j++) {
+        if(!a->first[j]) continue;
+        /* Stable radix sort in two linear passes. Bucket 256 in the
+           second pass is for entries without an explicit priority. */
+        for(unsigned shift=0;shift<=8;shift+=8) {
+            Section *buckets[257]={NULL};
+            Section *sec=a->first[j];
+            while(sec) {
+                Section *next=sec->next;
+                unsigned k=shift?sec->sh_offset>>8:sec->sh_offset&255;
+                sec->next=buckets[k];
+                buckets[k]=sec;
+                sec=next;
+            }
+            for(int k=256;k>=0;k--) while(buckets[k]) {
+                Section *item=buckets[k];
+                buckets[k]=item->next;
+                if(!sec) a->last[j]=item;
+                item->next=sec;
+                sec=item;
+            }
+            a->first[j]=sec;
+        }
+    }
 }
 
-static int native_boundaries(TCCState *s) {
+/* Align the aggregate, never the individual contributions. Intervening
+ * padding would be visible to programs walking the start/end pair. */
+static size_t native_place_arrays(NativeArrays *a,size_t base,size_t pos,
+                                  size_t align,size_t limit) {
+    if(align<16) align=16;
+    for(int j=0;j<ARRAY_KINDS;j++) {
+        if(!a->first[j]) continue;
+        pos=(pos+align-1)&-align;
+        for(Section *sec=a->first[j];sec;sec=sec->next) {
+            if(pos>limit || sec->data_offset>limit-pos)
+                tcc_error("callback array exceeds image limit");
+            sec->sh_addr=base+pos;
+            pos+=sec->data_offset;
+        }
+    }
+    return pos;
+}
+
+static int native_boundaries(TCCState *s,NativeArrays *arrays) {
     int custom=0;
     Elf64_Sym *sym;
     for_each_elem(symtab_section,1,sym,Elf64_Sym) {
@@ -60,22 +114,13 @@ static int native_boundaries(TCCState *s) {
     int any=native_boundary(provided,"_etext",text_section,text_section->data_offset);
     any|=native_boundary(provided,"_edata",data_section,data_section->data_offset);
     any|=native_boundary(provided,"_end",bss_section,bss_section->data_offset);
-    Section *arrays[ARRAY_KINDS]={NULL};
     char *buf=NULL;
     size_t capacity=0;
     for(int i=1;i<s->nb_sections;i++) {
         Section *sec=s->sections[i];
         if(!(sec->sh_flags&SHF_ALLOC) || !object_payload(sec->sh_type)) continue;
         const char *name=sec->name;
-        if(*name=='.') {
-            int j=native_array_index(sec);
-            if(j>=0) {
-                if(arrays[j]) tcc_error("ambiguous array section '%s'",name);
-                arrays[j]=sec;
-            }
-            continue;
-        }
-        if(!custom || !*name) continue;
+        if(!custom || !*name || *name=='.') continue;
         const char *p=name;
         while(isid(*p) || isnum(*p)) p++;
         if(*p) continue;
@@ -90,18 +135,18 @@ static int native_boundaries(TCCState *s) {
     }
     tcc_free(buf);
     for(unsigned j=0;j<ARRAY_KINDS;j++) {
-        Section *sec=arrays[j];
+        Section *sec=arrays->first[j],*last=arrays->last[j];
         char name[32];
         const char *base=array_section_name(native_array_types[j])+1;
         snprintf(name,sizeof(name),"__%s_start",base);
         int start=native_boundary(provided,name,sec?sec:data_section,0);
         /* Standard executables have already installed their CRT adapter.
            Modules and raw entry points must handle typed arrays themselves. */
-        if(!start && sec && sec->sh_type==native_array_types[j] && sec->data_offset)
+        if(!start && (arrays->typed&(1u<<j)))
             tcc_error("'%s' needs explicit iteration from %s",sec->name,name);
         any|=start;
         snprintf(name,sizeof(name),"__%s_end",base);
-        any|=native_boundary(provided,name,sec?sec:data_section,sec?sec->data_offset:0);
+        any|=native_boundary(provided,name,last?last:data_section,last?last->data_offset:0);
     }
     tcc_free(provided);
     return any;
@@ -277,7 +322,9 @@ static unsigned char *emit_module(TCCState *s,DefTable *defs,CString *definition
                         const char *module_name) {
     unsigned list[MODULE_SYMBOLS],exports=0,names=0;
     relocate_common_syms();
-    int boundaries=native_boundaries(s);
+    NativeArrays arrays;
+    native_arrays(s,&arrays);
+    int boundaries=native_boundaries(s,&arrays);
     Elf64_Sym *sym,*symbols=(Elf64_Sym *)symtab_section->data;
     for_each_elem(symtab_section,1,sym,Elf64_Sym) {
         if(!sym->st_shndx || sym->st_shndx>=s->nb_sections ||
@@ -310,7 +357,8 @@ static unsigned char *emit_module(TCCState *s,DefTable *defs,CString *definition
         if(part==1) rw=pos=(pos+4095)&~4095UL;
         for(int i=1;i<s->nb_sections;i++) {
             Section *sec=s->sections[i];
-            if(!(sec->sh_flags&SHF_ALLOC) || (!sec->data_offset && !boundaries)) continue;
+            if(!(sec->sh_flags&SHF_ALLOC) || (!sec->data_offset && !boundaries) ||
+               array_section_name(sec->sh_type)) continue;
             int kind=sec->sh_type==SHT_NOBITS?2:(sec->sh_flags&SHF_WRITE)?1:0;
             if(kind!=part) continue;
             if(part && (sec->sh_flags&SHF_EXECINSTR)) tcc_error("writable module code");
@@ -324,7 +372,7 @@ static unsigned char *emit_module(TCCState *s,DefTable *defs,CString *definition
             pos+=sec->data_offset;
         }
         if(part==0 && pos==metadata) pos++; /* data-only module */
-        if(part==1) file=pos;
+        if(part==1) file=pos=native_place_arrays(&arrays,0,pos,16,MODULE_SPAN);
     }
     if(file>MODULE_BYTES) tcc_error("module file exceeds 8 MiB");
     /* The loader only relocates pointers strictly inside the mapped span.

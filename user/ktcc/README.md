@@ -461,8 +461,12 @@ and fini. An absent array has equal markers. Standard C executables,
 including `-run`, initialize arguments, run preinit and init in link order,
 then call `main`. Returning or calling `exit` runs user `atexit` handlers
 followed by fini in reverse link order. `_Exit` and `_exit` skip cleanup.
-Use Clang ELF64 callback arrays or put function pointers into these exact
-sections with KTCC. Priority subsections are unsupported.
+Use Clang ELF64 callback arrays or put function pointers into the array
+sections with KTCC. An optional decimal suffix from 0 to 65535 sets the
+priority, e.g. `.init_array.120`. Numbered entries run in ascending priority
+order before unnumbered entries. Equal priorities retain link order even
+with leading zeros. Fini reverses the entire sequence. Partial links keep
+the input subsections and their relocations for the final link.
 
 An explicit reference to an array's start marker leaves that array under
 program control. For example, code that walks `__init_array_start` itself

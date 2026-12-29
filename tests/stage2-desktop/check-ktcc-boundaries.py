@@ -121,6 +121,22 @@ def clang(source):
         '-O1', '-ffreestanding', '-fPIC', '-x', 'c', '-c', '-', '-o', '-'], input=source)
 
 
+def priority_unit(label, suffix, clang_attributes=False):
+    source = ['void mark(char);']
+    for kind, char in [('preinit', label), ('init', label.upper()),
+                       ('fini', str(ord(label)-ord('a')+1))]:
+        name = kind+label
+        if clang_attributes and kind != 'preinit':
+            attr = 'constructor' if kind == 'init' else 'destructor'
+            source.append(f"static void __attribute__(({attr}({suffix[1:]}))) {name}(void)"
+                          f"{{mark('{char}');}}")
+        else:
+            source.append(f"static void {name}(void) {{mark('{char}');}}")
+            source.append(f'void (*const p{name})(void) '
+                          f'__attribute__((section(".{kind}_array{suffix}")))={name};')
+    return '\n'.join(source).encode()
+
+
 def check(work, binary, tools):
     paths = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
     files = {p: paths[p] for p in ('/PROGRAMS/AR.BIN', suite['SDK']+'LIB/LIBTCC.A',
@@ -167,6 +183,21 @@ def check(work, binary, tools):
         'absent.c': b'extern int __start_missing; int main(void) {return __start_missing;}',
         'plain.c': b'int main(void) {return 0;}',
     }
+    # b, c and d have equal numeric priorities and distinct spellings.
+    # c is emitted by KTCC. Padded and plain sections must stay interleaved.
+    for label, suffix in zip('abcdefgh', ('.300', '.120', '.00120', '.120',
+                                          '.20', '.65535', '', '.0')):
+        src = priority_unit(label, suffix, label in 'abd')
+        if label == 'c':
+            inputs['c.c'] = src
+        else:
+            inputs[label+'.o'] = clang(src)
+    for i, suffix in enumerate(('.', '.-1', '.0x5', '.1a', '.65536', '.4294967296')):
+        inputs[f'prio{i}.c'] = priority_unit('a', suffix)
+    inputs['d.c'] = priority_unit('d', '.120')
+    # Corrupt a real Clang section in place without changing its file bounds.
+    assert b'.init_array.300\0' in inputs['a.o']
+    inputs['invalid.o'] = inputs['a.o'].replace(b'.init_array.300\0', b'.init_array.3xx\0')
     # Invalid array geometry must fail before replacing a good partial object.
     pos, header = sections(callbacks)['.init_array']
     assert header[1] == 14 and header[5] == 8
@@ -202,18 +233,33 @@ def check(work, binary, tools):
         ('-run direct.c', 42), ('-run plain.c', 0),
         ('-Wl,--whole-archive -ltcc -run make.c', 0), ('!/made.bin', 42),
         (suite['SDK']+'LIB/CRT0.O auto.o trace.o -lc -o /crt.bin', 0), ('!/crt.bin', 42),
+        ('-c c.c -o /c.o', 0),
+        ('-r a.o b.o c.o d.o -o /early.o', 0),
+        ('-r early.o e.o f.o g.o -o /late.o', 0),
+        *[(f'-r prio{i}.c -o /late.o', 1) for i in range(6)],
+        ('-r invalid.o -o /late.o', 1),
+        ('-Wl,--section-alignment=1000 auto.o late.o h.o -o /ordered.bin', 0),
+        ('!/ordered.bin', 42),
+        ('a.o b.o c.o d.o e.o f.o g.o h.o -run mix.c', 42),
+        ('b.o c.c d.c -run auto.c', 42),
+        ('!/programs/ar.bin rcs /prio.a /d.o /c.o /b.o', 0),
+        ('--whole-archive prio.a -run auto.c', 42),
     ]
     traces = {
         '!/auto.bin': b'AXBYMRLZC', '!/auto.bin E': b'AXBYMLZC', '!/auto.bin X': b'AXBYM',
         'trace.o -run auto.c': b'AXBYMRLZC', 'trace.o -run mix.c': b'AXMBYRLZC',
         '-run direct.c': b'IMRLF', '!/made.bin': b'AXBYMRLZC', '!/crt.bin': b'AXBYMRLZC',
+        '!/ordered.bin': b'hebcdafgHEBCDAFGMRL76143258',
+        'a.o b.o c.o d.o e.o f.o g.o h.o -run mix.c': b'hebcdafgMHEBCDAFGRL76143258',
+        'b.o c.c d.c -run auto.c': b'bcdBCDMRL432',
+        '--whole-archive prio.a -run auto.c': b'dcbDCBMRL234',
     }
     results = suite['run_batch'](work, binary, files, [cmd for cmd, _ in cases], memory=256)
     for (cmd, expected), (rc, log) in zip(cases, results):
         assert rc == expected, (cmd, rc, log[:500])
         if expected == 1:
             needle = (b'explicit iteration' if cmd.startswith('-Wl,-e') else
-                      b'invalid callback array' if cmd.startswith('broken') else
+                      b'invalid callback array' if cmd.startswith(('broken', '-r prio')) else
                       b'__start_missing' if cmd.startswith('absent') else b'invalid ELF64 object')
             assert needle in log, (cmd, log[:500])
         if cmd in traces:
@@ -231,6 +277,12 @@ def check(work, binary, tools):
     print('PASS KTCC section boundaries, archives, partial links, K64LIB03 and libtcc')
     print('PASS Clang ELF64 array types, callback order, explicit definitions and output protection')
     print('PASS automatic callbacks, mixed iteration, argv, recursion, return, exit, _Exit and CRT0')
+    table = sections(disk.read('/late.o'))
+    for kind in ('preinit', 'init', 'fini'):
+        for suffix in ('.00120', '.300', '.20', '.65535', ''):
+            name = '.'+kind+'_array'+suffix
+            assert table[name][1][5] == 8 and table['.rela'+name][1][5] == 24
+    print('PASS stable decimal priorities, padded suffixes, nested partial links and invalid priorities')
 
 
 if __name__ == '__main__':
