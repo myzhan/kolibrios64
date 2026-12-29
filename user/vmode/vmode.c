@@ -298,14 +298,8 @@ static char *millis(char *p, unsigned t)
     return append(p, " ms");
 }
 
-static void percentile(unsigned y, const char *name, unsigned values[], unsigned count)
+static unsigned sorted_p95(unsigned values[], unsigned count)
 {
-    char text[40];
-    draw_text(16, y, INK, name);
-    if (!count) {
-        draw_text(262, y, INK, "No samples");
-        return;
-    }
     for (unsigned i = 1; i < count; ++i) {
         unsigned j = i, v = values[i];
         while (j && values[j-1] > v) {
@@ -314,9 +308,20 @@ static void percentile(unsigned y, const char *name, unsigned values[], unsigned
         }
         values[j] = v;
     }
+    return values[(count*95-1)/100];
+}
+
+static void percentile(unsigned y, const char *name, unsigned values[], unsigned count)
+{
+    char text[40];
+    draw_text(16, y, INK, name);
+    if (!count) {
+        draw_text(262, y, INK, "No samples");
+        return;
+    }
+    unsigned p95 = sorted_p95(values, count);
     millis(text, values[(count-1)/2]);
     draw_text(262, y, INK, text);
-    unsigned p95 = values[(count*95-1)/100];
     millis(text, p95);
     draw_text(412, y, p95 > tenths(stats.period) ? RED : ACCENT, text);
 }
@@ -326,6 +331,7 @@ static void draw_timing(void)
     char text[68];
     unsigned compose[64], submit[64], motion[64], intervals[64];
     unsigned streamed = 0, latch[64], confirmed = 0;
+    unsigned work[64], measured = 0, late = 0;
     unsigned drags = 0, pairs = 0, pipe = 0, partial = 0, watchdog = 0, helpers = 0;
     draw_text(16, 14, ACCENT, "GOP frame timing");
     button(378, 10, 174, GREY, "F11 / Esc   Back");
@@ -352,8 +358,13 @@ static void draw_timing(void)
         if (s->motion) {
             motion[drags++] = tenths(s->motion);
             const struct Sample *prev = &stats.ring[(first+i-1)&63];
-            if (i && prev->motion && s->end > prev->end)
-                intervals[pairs++] = tenths(s->end-prev->end);
+            /* Zero means that the path supplied no work counter. */
+            if (s->compared) work[measured++] = (unsigned)((s->compared+1023)/1024);
+            if (i && prev->motion && s->end > prev->end) {
+                uint64_t delta = s->end-prev->end;
+                intervals[pairs++] = tenths(delta);
+                if (delta > stats.period && delta-stats.period > stats.period/2) ++late;
+            }
         }
     }
     char *p = millis(append(text, "Budget "), tenths(stats.period));
@@ -377,8 +388,16 @@ static void draw_timing(void)
     p = number(append(text, "Coalesced passes since boot: "), (unsigned)stats.deferred);
     number(append(p, "    Peak helpers "), helpers);
     draw_text(16, 258, INK, text);
-    draw_text(16, 284, INK, "Drag this window, then press Space for a new snapshot.");
-    draw_text(16, 310, INK, "Flip time includes polling delay. Panel response excluded.");
+    /* percentile() sorted the adjacent drag intervals above. */
+    p = number(append(text, "Drag >1.5x "), late);
+    p = number(append(p, "/"), pairs);
+    p = append(p, "   Max ");
+    p = pairs ? millis(p, intervals[pairs-1]) : append(p, "--");
+    p = append(p, "   Work P95 ");
+    if (measured) append(number(p, sorted_p95(work, measured)), " KiB");
+    else append(p, "--");
+    draw_text(16, 284, late ? RED : INK, text);
+    draw_text(16, 310, INK, "Space: sample    Flip includes polling, excludes panel response.");
 }
 
 static void draw(void)

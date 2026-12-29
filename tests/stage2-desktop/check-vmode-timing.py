@@ -22,7 +22,8 @@ long native_call(long service, long op, long cmd, long dest, long bytes)
     for (unsigned i=0; i<64; i++) {
         unsigned slot=(i+7)%64;
         struct Sample *s=&stats.ring[slot];
-        s->end=100000*(i+1);
+        s->end=100000*(i+1+(i>=40));
+        s->compared=i*1024+1;
         s->compose=(64-i)*6000;
         s->submit=6000;
         s->motion=(scenario == 2 || i == 15) ? 0 : 12000;
@@ -53,6 +54,12 @@ void draw_text(unsigned x, unsigned y, unsigned c, const char *s)
     if (x==262 && y==212) { assert(!strcmp(s,scenario==2 ? "No samples" : "31.0 ms")); checked |= 256; }
     if (x==412 && y==212) { assert(!strcmp(s,"61.0 ms") && c==RED); checked |= 512; }
     if (x==16 && y==258) { assert(strstr(s,"Peak helpers 3")); checked |= 128; }
+    if (x==16 && y==284) {
+        assert(!strcmp(s, scenario==2 ? "Drag >1.5x 0/0   Max --   Work P95 --" :
+                                        "Drag >1.5x 1/61   Max 33.3 ms   Work P95 61 KiB"));
+        assert(c==(scenario==2 ? INK : RED));
+        checked |= 1024;
+    }
     if (x==16 && y==52) { assert(!strcmp(s,"No calibrated GOP samples available.")); checked |= 64; }
 }
 int main(void)
@@ -62,7 +69,7 @@ int main(void)
     for(scenario=0; scenario<3; scenario++) {
         checked=0;
         draw();
-        assert(checked==(scenario==1 ? 64 : scenario==2 ? 447 : 959));
+        assert(checked==(scenario==1 ? 64 : scenario==2 ? 1471 : 1983));
     }
     assert(key(0x0100, GOP) && !timing);
     click(192 | 18<<16);
@@ -81,4 +88,4 @@ if __name__ == '__main__':
                         '-Wall', '-I', app, '-x', 'c', '-', '-o', out],
                        input=HOST, text=True, check=True)
         subprocess.run([out], check=True)
-        print('PASS VMODE timing, wrapped ring, median, p95, idle and old kernels')
+        print('PASS VMODE timing, wrapped ring, median, p95, long intervals, work, idle and old kernels')
