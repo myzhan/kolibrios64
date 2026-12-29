@@ -273,6 +273,8 @@ app_window_flush:
         ; A higher layer or a focus change requires ordinary composition.
         test    r13d,r13d
         jnz     .full
+        xor     r14d,r14d
+.drag:
         test    r12,r12
         jz      .full
         cmp     r12,[app_drag_saved]
@@ -281,12 +283,21 @@ app_window_flush:
         jne     .full
         mov     rbp,r12
         call    app_window_erase_pointer
+        cmp     dword [app_drag_moved],0
+        je      .held
         lea     rcx,[app_drag_x]
         call    video_damage_saved
         call    app_drag_scroll
         jc      .full
         lea     rcx,[app_drag_x]
         call    video_damage_saved
+        test    r14d,r14d
+        jz      .drag_draw
+        ; Scroll first, so a lower client's new pixels are routed using
+        ; the new window position, including just exposed edges.
+        call    app_stack_update
+        jc      .full
+.drag_draw:
         call    app_window_draw
         jmp     .overlay
 .stationary:
@@ -308,15 +319,34 @@ app_window_flush:
         call    app_client_update
         jmp     .overlay
 .stack_update:
-        ; A saved drag snapshot includes lower clients. Rebuild it if
-        ; any of them changes during the grab.
-        cmp     qword [app_window_drag_owner],0
-        jne     .full
+        mov     r14d,1
         cmp     qword [app_drag_saved],0
+        jne     .drag
+        cmp     qword [app_window_drag_owner],0
         jne     .full
         call    app_window_erase_pointer
         call    app_stack_update
         jc      .full
+        jmp     .overlay
+.held:
+        ; A stationary grab should not cause an unrelated background
+        ; animation to repaint either the entire front client or desktop.
+        call    app_drag_bounds
+        jc      .full
+        cmp     r10d,[app_drag_x]
+        jne     .full
+        cmp     r11d,[app_drag_y]
+        jne     .full
+        cmp     r8d,[app_drag_w]
+        jne     .full
+        cmp     r9d,[app_drag_h]
+        jne     .full
+        call    app_stack_update
+        jc      .full
+        cmp     byte [rbp+window_dirty],0
+        je      .overlay
+        xor     ecx,ecx
+        call    app_client_update
         jmp     .overlay
 .max_damage:
         cmp     byte [rbp+window_mode],APP_WINDOW_MAX

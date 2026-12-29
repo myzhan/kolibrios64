@@ -39,6 +39,7 @@ app_window_present:
 ; R15D = lowest visible layer. The pointer is already erased.
 app_stack_update:
         app_enter
+        mov     r12,[app_drag_saved]    ; if present it must be topmost
         xor     ebx,ebx                 ; blocker list length in bytes
         xor     r13d,r13d               ; complex upper window
         mov     r14d,WINDOW_LAYER_TOP
@@ -63,6 +64,15 @@ app_stack_update:
         jz      .next
         cmp     byte [rbp+window_close],0
         jne     .next
+        test    r12,r12
+        jz      .background
+        cmp     rbp,r12
+        jne     .full
+        ; Omit the grabbed owner from the blocker list. The visible
+        ; stack below it is routed to the canvas or the saved underlay.
+        xor     r12d,r12d
+        jmp     .next
+.background:
         cmp     qword [rbp+window_shape_mask],0
         jne     .complex
         cmp     byte [rbp+window_composite],WINDOW_COMPOSITE_OPAQUE
@@ -128,6 +138,8 @@ app_stack_update:
         dec     r14d
         cmp     r14d,r15d
         jge     .layer
+        test    r12,r12
+        jnz     .full
         app_leave
         clc
         ret
@@ -167,6 +179,20 @@ app_client_update:
 .band:
         mov     edx,r15d
         xor     ebx,ebx
+        cmp     qword [app_drag_saved],0
+        je      .edge
+        cmp     rbp,[app_drag_saved]
+        je      .edge
+        ; Never let a span straddle a top or bottom cache boundary.
+        mov     eax,[app_drag_y]
+        cmp     eax,r14d
+        ja      .cut
+        add     eax,[app_drag_h]
+        cmp     eax,r14d
+        jbe     .edge
+.cut:
+        cmp     eax,edx
+        cmovb   edx,eax
 .edge:
         cmp     ebx,[rsp+32]
         jae     .begin
@@ -226,16 +252,35 @@ app_client_update:
 ; even for a client wider than the current screen. The parent owns the
 ; four local dwords at rsp+40..52, above the return address and home.
 .span:
-        sub     r8d,r10d
         mov     r9d,[rsp+52]
         sub     r9d,r14d
         mov     eax,r14d
         sub     eax,[rsp+48]
         imul    eax,[rbp+window_width]
-        add     eax,r10d
-        sub     eax,[rsp+44]
         mov     rsi,[rbp+window_pixels]
         lea     rsi,[rsi+rax*4]
+        mov     eax,[rsp+44]
+        shl     eax,2
+        sub     rsi,rax                ; client row relative to screen x=0
+        cmp     qword [app_drag_saved],0
+        je      app_client_span
+        cmp     rbp,[app_drag_saved]
+        je      app_client_span
+        mov     eax,r14d
+        sub     eax,[app_drag_y]
+        cmp     eax,[app_drag_h]
+        jae     app_client_span
+        cmp     r8d,[app_drag_x]
+        jbe     app_client_span
+        mov     eax,[app_drag_x]
+        add     eax,[app_drag_w]
+        cmp     r10d,eax
+        jb      app_drag_client_span
+
+; [R10D,R8D), R14D top, R9D height, RSI first row at screen column zero.
+app_client_span:
+        lea     rsi,[rsi+r10*4]
+        sub     r8d,r10d
         mov     eax,[video_canvas_stride]
         imul    eax,r14d
         add     rax,[video_canvas_ptr]
@@ -256,3 +301,42 @@ app_client_update:
         jnz     .row
         mov     r11d,r14d
         jmp     video_damage_rect
+
+; The span intersects the grabbed window. Draw up to two exposed pieces
+; and send the covered pixels directly to the circular cache. The canvas
+; and its damage history must remain untouched for a fully hidden update.
+app_drag_client_span:
+        app_enter
+        mov     r12d,r10d
+        mov     r13d,r8d
+        mov     r15d,r9d
+        mov     rbx,rsi
+        mov     edi,eax                ; right edge of grab
+        cmp     r10d,[app_drag_x]
+        jae     .cache
+        mov     r8d,[app_drag_x]
+        mov     r12d,r8d
+        call    app_client_span
+        mov     edi,[app_drag_x]
+        add     edi,[app_drag_w]
+.cache:
+        mov     r10d,r12d
+        mov     r11d,r14d
+        mov     r8d,r13d
+        cmp     r8d,edi
+        cmova   r8d,edi
+        sub     r8d,r10d
+        mov     r9d,r15d
+        lea     rsi,[rbx+r10*4]
+        mov     r12d,2
+        call    app_drag_strip
+        cmp     edi,r13d
+        jae     .out
+        mov     r10d,edi
+        mov     r8d,r13d
+        mov     r9d,r15d
+        mov     rsi,rbx
+        call    app_client_span
+.out:
+        app_leave
+        ret

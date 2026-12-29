@@ -168,15 +168,24 @@ app_drag_edges:
         ret
 
 ; R10D/R11D = screen origin, R8D/R9D = extent, R12D = save (1) or
-; restore (0). Split at the circular row boundary at most once per row.
+; restore (0) or client upload (2). Split once at the circular seam.
 app_drag_strip:
         app_enter
         cld
+        cmp     r12d,2
+        jne     .canvas
+        ; An uncovered client below the grab supplies its own stride.
+        mov     r13,rsi
+        mov     ebp,[rbp+window_width]
+        shl     ebp,2
+        jmp     .cache
+.canvas:
         mov     ebp,[video_canvas_stride]
         mov     eax,ebp
         imul    eax,r11d
         add     rax,[video_canvas_ptr]
         lea     r13,[rax+r10*4]
+.cache:
         mov     ebx,[app_drag_w]
         mov     eax,r10d
         sub     eax,[app_drag_anchor_x]

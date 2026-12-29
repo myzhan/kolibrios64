@@ -77,6 +77,8 @@ fixture_drag_cache:
         lea     rax,[.end]
         cmp     r12,rax
         jb      .move
+        call    fixture_drag_clients
+        jc      .fail
         inc     dword [rbp+window_width]
         call    app_drag_scroll
         jnc     .fail
@@ -95,5 +97,133 @@ fixture_drag_cache:
 .ok db 'DRAG-CACHE-OK',13,10,0
 .positions:
         dd 19,18, 20,18, 20,19, 17,14, 15,16, 23,12, 32,24, 38,35
-        dd 45,48, 52,51, 0,0, 0,0, 12,0, 12,29, 14,0, 52,4, 19,18
+        dd 45,48, 52,51, 0,0, 0,0, 12,0, 12,29, 14,0, 52,4, 19,18, 15,26
 .end:
+
+; A changing client crosses both circular seams of the grab, with an
+; opaque window sandwiched in between. Compare every pixel before and
+; after exposing the cached background, including the blocker's title.
+fixture_drag_clients:
+        app_enter
+        push    qword [app_window_order]
+        movzx   eax,byte [video_gpu_dirty]
+        push    rax
+        sub     rsp,32
+        cld
+        lea     rdi,[fixture_layers+FIXTURE_BYTES]
+        mov     ecx,2*FIXTURE_BYTES
+        xor     eax,eax
+        rep     stosb
+        mov     [app_window_order],rbp
+        lea     rbx,[rbp+FIXTURE_BYTES]
+        lea     rsi,[rbx+FIXTURE_BYTES]
+        mov     [rbp+window_behind],rbx
+        mov     [rbx+window_behind],rsi
+        mov     byte [rbp+task_status],APP_TASK_WINDOW
+        mov     byte [rbx+task_status],APP_TASK_WINDOW
+        mov     byte [rsi+task_status],APP_TASK_WINDOW
+        mov     byte [rbp+window_layer],WINDOW_LAYER_NORMAL
+        mov     byte [rbx+window_layer],WINDOW_LAYER_NORMAL
+        mov     byte [rsi+window_layer],WINDOW_LAYER_NORMAL
+        mov     dword [rbx+window_left],21
+        mov     dword [rbx+window_top],18
+        mov     dword [rbx+window_width],3
+        mov     dword [rbx+window_height],5
+        mov     dword [rsi+window_left],6
+        mov     dword [rsi+window_width],50
+        mov     dword [rsi+window_height],40
+        lea     rax,[.source]
+        mov     [rsi+window_pixels],rax
+        mov     byte [rsi+window_dirty],2
+        mov     dword [rsi+window_damage_x],10
+        mov     dword [rsi+window_damage_x2],15
+        mov     dword [rsi+window_damage_y],4
+        mov     dword [rsi+window_damage_y2],12
+        mov     byte [video_gpu_dirty],0
+        mov     r15d,WINDOW_LAYER_DESKTOP
+        call    app_stack_update
+        jc      .fail
+        cmp     byte [video_gpu_dirty],0
+        jne     .fail
+        mov     byte [video_gpu_dirty],1
+        mov     byte [rsi+window_dirty],1
+        call    app_stack_update
+        jc      .fail
+        mov     r12d,1
+        call    .check
+        jc      .fail
+        mov     dword [rbp+window_left],52
+        mov     dword [rbp+window_top],51
+        call    app_drag_scroll
+        jc      .fail
+        xor     r12d,r12d
+        call    .check
+        jc      .fail
+        mov     byte [rbx+window_layer],WINDOW_LAYER_TOP
+        call    app_stack_update
+        jnc     .fail
+        xor     ecx,ecx
+        jmp     .out
+.fail:
+        mov     ecx,1
+.out:
+        add     rsp,32
+        pop     rax
+        mov     [video_gpu_dirty],al
+        pop     qword [app_window_order]
+        app_leave
+        bt      ecx,0
+        ret
+
+.check:
+        lea     rdi,[fixture_drag_target]
+        mov     ecx,64*80
+        xor     edx,edx
+.row:
+        xor     eax,eax
+.pixel:
+        mov     r8d,-1
+        test    r12d,r12d
+        jz      .lower
+        lea     r9d,[rax-15]
+        cmp     r9d,12
+        jae     .lower
+        lea     r9d,[rdx-26]
+        cmp     r9d,29
+        jb      .compare
+.lower:
+        mov     r8d,ecx
+        lea     r9d,[rax-6]
+        cmp     r9d,50
+        jae     .compare
+        lea     r9d,[rdx-24]
+        cmp     r9d,40
+        jae     .compare
+        lea     r10d,[rax-21]
+        cmp     r10d,3
+        jae     .client
+        cmp     edx,47
+        jb      .compare
+.client:
+        imul    r9d,50
+        lea     r8d,[rax+r9+55000001h-6]
+.compare:
+        cmp     r8d,[rdi]
+        jne     .bad
+        add     rdi,4
+        dec     ecx
+        inc     eax
+        cmp     eax,64
+        jb      .pixel
+        inc     edx
+        cmp     edx,80
+        jb      .row
+        clc
+        ret
+.bad:
+        stc
+        ret
+.source:
+        repeat 50*40
+                dd 55000000h+%
+        end repeat
