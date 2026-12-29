@@ -112,6 +112,8 @@
     "/PROGRAMS/TERM.BIN": "build/user-terminal/term.bin",
     "/PROGRAMS/AR.BIN": "build/user-ar/ar.bin",
     "/SYS/DEVELOP/AR": "build/user-ar/ar.bin",
+    "/PROGRAMS/RANLIB.BIN": "build/user-ar/ranlib.bin",
+    "/SYS/DEVELOP/RANLIB": "build/user-ar/ranlib.bin",
     "/PROGRAMS/OBJCOPY.BIN": "build/user-objcopy/objcopy.bin",
     "/SYS/DEVELOP/OBJCOPY": "build/user-objcopy/objcopy.bin",
     "/PROGRAMS/STRIP.BIN": "build/user-strip/strip.bin",

@@ -1,7 +1,24 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
 ; Console startup and SysV adapter for the native C archive manager.
-define tool_file 'AR'
+if defined TOOL_RANLIB
+        define tool_file 'RANLIB'
+else
+        define tool_file 'AR'
+end if
 include '../common/coff-entry.inc'
+
+ar_is_ranlib:
+if defined TOOL_RANLIB
+        mov     eax,1
+else
+        xor     eax,eax
+end if
+        ret
+
+ar_clock:
+        mov     eax,SYS_SYSTEM
+        syscall
+        ret
 
 ar_getcwd:
         mov     rdx,rsi

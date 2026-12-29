@@ -8,6 +8,8 @@ extern long ar_mutate(long,const void *,long,long);
 extern long process_call(long,long,long,long);
 extern long ar_read(char *);
 extern long ar_getcwd(char *,unsigned);
+extern int ar_is_ranlib(void);
+extern long ar_clock(long);
 
 enum { LIMIT=64*1024*1024, MAX_MEMBERS=4096, HEADER=60 };
 typedef struct {
@@ -23,13 +25,14 @@ typedef struct {
 static Member members[MAX_MEMBERS];
 static char names[MAX_MEMBERS][256];
 static unsigned count,allocated;
-static int verbose;
+static int verbose,ranlib;
+static uint64_t map_time;
 static int real_dates,newer_only,preserve_dates,replaced;
 static const char *target;
 static const byte magic[]="!<arch>\n";
 static const byte thin_magic[]="!<thin>\n";
 static int full_path;
-typedef struct { int bsd,darwin,wide,sorted,thin,big; } Format;
+typedef struct { int bsd,darwin,wide,sorted,thin,big,indexed; } Format;
 static Format ar_format;
 
 static void copy(void *dst,const void *src,unsigned n) {
@@ -44,7 +47,8 @@ static int equal(const byte *a,const byte *b,unsigned n) {
 }
 
 static int error(const char *why,const char *path) {
-    print("ar: ");
+    print(ranlib?"ranlib: ":"ar: ");
+    if(ranlib && target && target!=path) { print(target); print(": "); }
     print(why);
     if(path) { print(": "); print(path); }
     print("\r\n");
@@ -147,7 +151,11 @@ static int snapshot_date(const char *path,const byte **bytes,unsigned *size,
     if(info[4]>LIMIT || info[4]>2*LIMIT-allocated) return -1;
     unsigned n=info[4];
     byte *buf=reserve(n);
-    if(!buf || load_bounded(path,buf,n)!=n) return -1;
+    if(!buf) return -1;
+    if(load_bounded(path,buf,n)!=n) {
+        release(buf);
+        return -1;
+    }
     allocated+=n;
     *bytes=buf;
     *size=n;
@@ -565,6 +573,7 @@ static int parse(const byte *file,unsigned size,Member *list,char (*pool)[256],u
     }
     *total=used;
     if(index && !check_index(index,index_size,list,used,&f)) return 0;
+    f.indexed=index!=0;
     if(result) *result=f;
     return 1;
 }
@@ -589,10 +598,10 @@ static int read_archive(const char *path,const byte *data,unsigned size,Member *
     if(!absolute_path(path,0,parent)) return 0;
     const byte *file=0;
     unsigned len=0;
-    int parsed=0;
+    int parsed=0,ok=0;
     for(unsigned i=0;i<*total;i++) {
         Member *m=list+i;
-        if(!absolute_path(m->name,parent,filename) || folded(filename,parent)) return 0;
+        if(!absolute_path(m->name,parent,filename) || folded(filename,parent)) goto done;
         if(!file || !same(last,filename)) {
             release(file);
             allocated-=len;
@@ -606,23 +615,25 @@ static int read_archive(const char *path,const byte *data,unsigned size,Member *
             if(!parsed) {
                 if(!nested) nested=(MriInput *)reserve(sizeof *nested);
                 if(!nested || len<8 || !equal(file,magic,8) ||
-                   !parse(file,len,nested->list,nested->pool,&nested->n,0)) return 0;
+                   !parse(file,len,nested->list,nested->pool,&nested->n,0)) goto done;
                 parsed=1;
             }
             const Member *inner=find_header(nested->list,nested->n,m->origin);
-            if(!inner) return 0;
+            if(!inner) goto done;
             m->container=m->name;
             m->name=thin_keep(inner->name,length(inner->name)+1);
-            if(!m->name) return 0;
+            if(!m->name) goto done;
             body=inner->data;
             m->size=inner->size;
         }
         m->data=thin_keep(body,m->size);
-        if(!m->data) return 0;
+        if(!m->data) goto done;
     }
+    ok=1;
+done:
     release(file);
     allocated-=len;
-    return 1;
+    return ok;
 }
 
 /* Members need only two-byte alignment. Packed views avoid relying on
@@ -1110,6 +1121,7 @@ static int rebuild(int indexed,int create) {
             idx.strings=idx.offsets+records;
             pos+=HEADER+aligned(map);
         }
+        if(map_time) decimal(h+16,map_time);
         idx.symbols=0;
         idx.name_bytes=0;
     }
@@ -1123,7 +1135,10 @@ static int rebuild(int indexed,int create) {
     for(unsigned i=0;i<count;i++) {
         Member *m=members+i;
         m->pos=pos;
-        if(indexed && !exports(m,&idx)) return error("cannot index",m->name);
+        if(indexed && !exports(m,&idx)) {
+            release(file);
+            return error("cannot index",m->name);
+        }
         byte *h=file+pos;
         if(ar_format.thin) {
             /* Only the proxy header is present. Its size describes the
@@ -1166,8 +1181,14 @@ static int rebuild(int indexed,int create) {
         }
         pos+=HEADER+aligned(m->size);
     }
-    if(indexed && ar_format.sorted && !sort_ranlib(&idx)) return error("out of memory",0);
-    if(pos!=bytes || (indexed && map!=index_bytes(&idx))) return error("archive layout error",target);
+    if(indexed && ar_format.sorted && !sort_ranlib(&idx)) {
+        release(file);
+        return error("out of memory",0);
+    }
+    if(pos!=bytes || (indexed && map!=index_bytes(&idx))) {
+        release(file);
+        return error("archive layout error",target);
+    }
     int saved=publish_archive(file,pos,create);
     release(file);
     if(!saved) return error("cannot commit archive",target);
@@ -1831,7 +1852,57 @@ static int mri_run(const char *file) {
     }
 }
 
+/* Time services return the native binary calendar. Retry over midnight,
+   as in KTCC time(), and use the same UTC conversion as member dates. */
+static int map_clock(void) {
+    for(int i=0;i<3;i++) {
+        long date=ar_clock(0),clock=ar_clock(3);
+        if(date>0 && clock>=0 && date==ar_clock(0) &&
+           file_seconds((uint64_t)date<<32 | (unsigned)clock,&map_time)) return 1;
+    }
+    return 0;
+}
+
+static int ranlib_archive(int touch,int use_clock) {
+    const byte *file;
+    unsigned size;
+    int found=snapshot(target,&file,&size);
+    if(found!=1) return error(found?"cannot read":"cannot open",target);
+    int status=0;
+    thin_used=0;
+    if(touch) {
+        /* parse validates the map and its member offsets. Touch does not
+           need to open the external members of a thin archive. A map is
+           always the first header, including BSD extended-name maps. */
+        if(!parse(file,size,members,names,&count,&ar_format))
+            status=error("invalid archive",target);
+        else if(!ar_format.indexed)
+            status=error("no archive map to update",target);
+        else if(use_clock && !map_clock())
+            status=error("cannot read clock",target);
+        else {
+            byte *date=(byte *)file+8+16;
+            for(unsigned i=decimal(date,map_time);i<12;i++) date[i]=' ';
+            if(!publish(target,file,size,0)) status=error("cannot commit archive",target);
+        }
+    } else if(!read_archive(target,file,size,members,names,&count,&ar_format))
+        status=error("invalid archive or missing member",target);
+    else if(use_clock && !map_clock())
+        status=error("cannot read clock",target);
+    else status=rebuild(1,0);
+    release(file);
+    allocated-=size;
+    return status;
+}
+
 static int usage(void) {
+    if(ranlib) {
+        print("Usage: ranlib [-DUt] [@file] [--] archive...\r\n"
+              " Generate an archive index. -t changes only its timestamp.\r\n"
+              " -D zero timestamp (default)   -U current time\r\n"
+              " -h, -H, --help   -v, -V, --version\r\n");
+        return 1;
+    }
     print("Usage: ar [-]op[abiNPcsSvDUTuo] [pos|count] archive [files...]\r\n"
           " r replace  q append  m move  d delete  t list  x extract  p print\r\n"
           " r/m: a after pos, b/i before pos   d/x: N instance count\r\n"
@@ -1843,16 +1914,48 @@ static int usage(void) {
     return 1;
 }
 
+/* Follow binutils ar.c ranlib_main: parse all options before opening
+   archives, continue after individual failures and aggregate the status. */
+static int ranlib_main(int argc) {
+    int end=0,touch=0,use_clock=0,n=0,status=0;
+    for(int i=0;i<argc;i++) {
+        const char *arg=paths[i];
+        if(end || *arg!='-' || !arg[1]) { paths[n++]=paths[i]; continue; }
+        if(same(arg,"--")) { end=1; continue; }
+        if(same(arg,"--help")) { usage(); return 0; }
+        if(same(arg,"--version")) arg="-V";
+        for(const char *p=arg+1;*p;p++) {
+            if(*p=='D') use_clock=0;
+            else if(*p=='U') use_clock=1;
+            else if(*p=='t') touch=1;
+            else if(*p=='h' || *p=='H') { usage(); return 0; }
+            else if(*p=='v' || *p=='V') {
+                print("KolibriOS64 ranlib (ELF64, AMD64 COFF)\r\n");
+                return 0;
+            } else return usage();
+        }
+    }
+    if(!n) return usage();
+    real_dates=1; /* Only the map timestamp is subject to ranlib -D/-U. */
+    for(int i=0;i<n;i++) {
+        target=paths[i];
+        status|=ranlib_archive(touch,use_clock);
+    }
+    return status;
+}
+
 int tool_main(const char *args) {
     int argc=split_args(args),i=0,quiet=0,indexed=1,force=0;
     char op=0,position=0;
     int numbered=0,mri=0,thin=0,dates=0;
     unsigned occurrence=1;
     const char *anchor=0;
+    ranlib=ar_is_ranlib();
     if(argc<0) return usage();
     argc=expand_args(argc);
     if(argc<0) return 1;
     if(!argc) return usage();
+    if(ranlib) return ranlib_main(argc);
     if(same(paths[0],"--help")) { usage(); return 0; }
     if(same(paths[0],"--version")) { print("KolibriOS64 ar (ELF64, AMD64 COFF)\r\n"); return 0; }
     while(i<argc && (!i || (paths[i][0]=='-' && paths[i][1]))) {

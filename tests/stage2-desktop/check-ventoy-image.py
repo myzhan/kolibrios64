@@ -157,6 +157,8 @@ def check_programs(desktop, diagnostic=False):
     assert '/LIB/LIBIMG.K64' in manifest
     assert desktop.read('/KOLIBRIOS/DEVELOP/TCC/LIB/LIBIMG.DEF').startswith(b'LIBRARY LIBIMG.K64\n')
     print('PASS native XD Pascal compiler, runtime and self-hosting sources')
+    assert installed['/SYS/DEVELOP/RANLIB'] == installed['/PROGRAMS/RANLIB.BIN']
+    assert installed['/PROGRAMS/RANLIB.BIN'] != installed['/PROGRAMS/AR.BIN']
     assert installed['/SYS/DEVELOP/FASM'] == installed['/PROGRAMS/FASM.BIN']
     assert not desktop.resolve('/KOLIBRIOS/UTILS/TEDIT/T_EDIT.INI').attr & 1
     for alias, command in [('/SYS/FORMAT', 'FORMAT'),

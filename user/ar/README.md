@@ -1,4 +1,4 @@
-# ar for KolibriOS64
+# ar and ranlib for KolibriOS64
 
 The original KolibriOS tree ships the console version of `ar` in
 `programs/develop/binutils/bin`. Its README identifies a separate binutils-kex
@@ -53,7 +53,7 @@ ar xo /lib.a item.o
 `U` records modification times as Unix seconds using a UTC calendar.
 New members have owner and group IDs zero and mode 100644. On rebuild,
 retained members keep their stored time, IDs and mode. Use `sU` to retain
-these fields while reindexing. Index headers always use zero timestamps.
+these fields while reindexing. The `ar` command gives index headers zero timestamps.
 MRI scripts use deterministic output.
 
 `ru` enables `U` and replaces a matching member only if its input is
@@ -67,6 +67,31 @@ The FAT clock covers 1980 through 2107 and rounds odd seconds down.
 A zero timestamp indicates an unspecified date. The extractor checks
 all selected timestamps before writing any files. A filesystem error
 while setting a date leaves the newly extracted contents in place.
+
+## ranlib
+
+The separate `ranlib` command follows `ranlib_main` in the original
+`contrib/toolchain/binutils/binutils/ar.c`. It uses the same C archive
+reader and index writer as `ar`.
+
+```text
+ranlib /first.a /second.a
+ranlib -U @/libraries.rsp
+ranlib -tU /first.a
+ranlib -tD /second.a
+```
+
+By default, rebuild the map and set its timestamp to zero (`-D`). Use
+`-U` for the guest RTC time in Unix seconds. The last setting wins.
+Both settings retain the dates, owners and modes of ordinary members.
+`-t` validates the existing directory and changes only the 12-byte
+map timestamp. This works even if the members of a thin archive are
+offline. A full rebuild needs those files. Missing or invalid maps
+fail in touch mode. A normal rebuild accepts an unindexed archive.
+
+Response files and `--` are supported. A bad archive stays unchanged,
+and the command continues with the other files. The process returns 1
+if any archive failed or the command line was invalid, otherwise 0.
 
 ## Full member paths
 
@@ -311,7 +336,8 @@ END
 `ar.c` is the source of the archive operations. `tools/gen-ar.py` uses
 Clang and the shared native C conversion tool to produce `core.inc`.
 The fasm2 build assembles it together with the console entry and syscall
-adapter in `ar.asm`. Regenerate the include after editing C, then run the
+adapter in `ar.asm`. The `ranlib.asm` entry selects the index command.
+Regenerate the include after editing C, then run the
 normal desktop build before the guest regression.
 
 ```sh
@@ -326,6 +352,7 @@ python3.12 -Bu tests/stage2-desktop/check-ar-bsd.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-thin.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-paths.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-times.py --bin-dir build/fasm2 --require-llvm
+python3.12 -Bu tests/stage2-desktop/check-ranlib.py --bin-dir build/fasm2 --require-llvm
 ```
 
 The regression compiles two dependent objects inside the guest, builds an
