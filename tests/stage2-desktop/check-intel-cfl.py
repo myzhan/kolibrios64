@@ -537,6 +537,7 @@ fixture_regs rb 0xc5000'''),
             (46, 'Budget 16.7 ms', '121212', 'f0f0f0'),
             (108, 'Composition', '121212', 'f0f0f0'),
             (160, 'Drag sample to submit', '121212', 'f0f0f0'),
+            (310, 'Space: sample', '121212', 'f0f0f0'),
         ], [(196, 132)], native=True))
         send('sendkey esc 40')
         hw['wait_frame'](art, 'timing-back', panel)
