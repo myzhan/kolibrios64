@@ -153,6 +153,16 @@ the upstream TinyCC header.
 These switches control the TinyCC 0.9.26 parser. They do not check every
 ISO C constraint.
 
+The integer builtins `__builtin_bswap16`, `__builtin_bswap32` and
+`__builtin_bswap64` return unsigned values of the indicated width.
+`__builtin_clz`, `__builtin_ctz`, `__builtin_ffs`, `__builtin_popcount` and
+`__builtin_parity` accept 32-bit integers. Append `l` or `ll` for 64-bit
+`long` or `long long` operands. All of these accept integer constant
+expressions in initializers and generate inline baseline x86-64 code for
+variable operands. No POPCNT, LZCNT or BMI instructions are required.
+For zero, `ffs` returns zero. KTCC returns the operand width for
+`clz(0)` and `ctz(0)`, which have undefined results in GCC.
+
 As in the original compiler, a nonzero numeric `-O` level defines
 `__OPTIMIZE__` and `-O0` removes it. This only affects preprocessing.
 Use `-iwithprefix dir` for a system include directory under the current

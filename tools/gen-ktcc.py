@@ -57,6 +57,10 @@ mode.add_argument('--xdpk', metavar='COMMAND',
                   help='compile one Pascal command line in the current directory and exit')
 args = parser.parse_args()
 src = args.source/'programs/develop/ktcc/source'
+bit_builtins = [('bswap'+str(width), 'BSWAP', width) for width in (16, 32, 64)]
+bit_builtins += [(name+suffix, name.upper(), width)
+                 for name in ('clz', 'ctz', 'ffs', 'popcount', 'parity')
+                 for suffix, width in (('', 32), ('l', 64), ('ll', 64))]
 with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     d = Path(tmp)
     for f in src.iterdir():
@@ -235,6 +239,12 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                      '\n        CallbackAttributes callbacks; /* function identifier */')):
                     assert s.count(marker)==1
                     s=s.replace(marker,marker+addition)
+            if f.name=='tcctok.h':
+                marker='     DEF(TOK_builtin_expect, "__builtin_expect")'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker+''.join(
+                    f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")'
+                    for name, _, _ in bit_builtins))
             if f.name=='tccgen.c':
                 # Keep the C implementation in both the native compiler
                 # and the self-hosted source. A prototype records metadata
@@ -242,6 +252,11 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 def insert_gen(marker, before='', after=''):
                     assert s.count(marker)==1, marker
                     return s.replace(marker,before+marker+after)
+                s=insert_gen('ST_FUNC void unary(void)\n{',
+                             before=(app/'builtins.c').read_text()+'\n')
+                s=insert_gen('    case TOK_builtin_expect:',before=''.join(
+                    f'    case TOK_builtin_{name}: k64_bit_builtin(K64_{op}, {width}); break;\n'
+                    for name, op, width in bit_builtins))
                 s=insert_gen('/* Parse GNUC __attribute__ extension.',
                              before=(app/'callbacks.c').read_text()+'\n')
                 s=insert_gen('            if (tcc_state->warn_unsupported)',
