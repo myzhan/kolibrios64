@@ -153,6 +153,15 @@ the upstream TinyCC header.
 These switches control the TinyCC 0.9.26 parser. They do not check every
 ISO C constraint.
 
+KTCC also accepts the C11 type queries `_Generic` and `_Alignof(type)`,
+and `_Static_assert(condition, "message")` at file scope, in blocks and
+inside structs or unions. This leaves the advertised C standard unchanged.
+For example, `_Generic((x), long: print_long, long long: print_ll)(x)`
+selects a function without evaluating the controlling expression. Only
+the selected expression executes. Both integer types occupy eight bytes
+on this target, but a selector distinguishes them, including the `L` and
+`LL` suffixes. The legacy function declaration and linker ABI are unchanged.
+
 The integer builtins `__builtin_bswap16`, `__builtin_bswap32` and
 `__builtin_bswap64` return unsigned values of the indicated width.
 `__builtin_clz`, `__builtin_ctz`, `__builtin_ffs`, `__builtin_popcount` and

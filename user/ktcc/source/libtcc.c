@@ -1006,7 +1006,7 @@ static int tcc_compile(TCCState *s1)
 #if PTR_SIZE == 4
     size_type.t = VT_INT;
 #else
-    size_type.t = VT_LLONG;
+    size_type.t = VT_LLONG | VT_LP64_LONG;
 #endif
 
     func_old_type.t = VT_FUNC;

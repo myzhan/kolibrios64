@@ -538,6 +538,7 @@ run_qemu_desktop() {
     run_check ar-windows python3 -B tests/stage2-desktop/check-ar-windows.py --bin-dir "$bin"
     run_check ktcc-overflow-p python3 -B tests/stage2-desktop/check-ktcc-overflow-p.py --bin-dir "$bin"
     run_check ar-elf32 python3 -B tests/stage2-desktop/check-ar-elf32.py --bin-dir "$bin"
+    run_check ktcc-generic python3 -B tests/stage2-desktop/check-ktcc-generic.py --bin-dir "$bin"
     run_check objcopy-elf32 python3 -B tests/stage2-desktop/check-objcopy-elf32.py --bin-dir "$bin"
 }
 

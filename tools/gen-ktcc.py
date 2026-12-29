@@ -151,6 +151,8 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     }
 """ + store_marker)
             if f.name=='libtcc.c':
+                s=s.replace('    size_type.t = VT_LLONG;',
+                            '    size_type.t = VT_LLONG | VT_LP64_LONG;')
                 # Even an empty section needs a header in the file. Keep
                 # section counts bounded before growing the pointer array.
                 marker='        sec->sh_num = s1->nb_sections;'
@@ -195,6 +197,19 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 tcc_error("absolute relocation exceeds 32 bits");
 """+s[pos:]
             if f.name=='tccpp.c':
+                # The backend uses the same 64-bit registers for long and
+                # long long. Keep their different C ranks through token
+                # buffering, including inline functions and macro expansion.
+                assert s.count('    case TOK_CLLONG:')==4
+                s=s.replace('    case TOK_CLLONG:',
+                            '    case TOK_CLONG:\n    case TOK_CULONG:\n    case TOK_CLLONG:')
+                marker='        if (tok == TOK_CINT || tok == TOK_CUINT)'
+                assert s.count(marker)==1
+                s=s.replace(marker,'''        if (lcount < 2) {
+            if (tok == TOK_CLLONG) tok = TOK_CLONG;
+            if (tok == TOK_CULLONG) tok = TOK_CULONG;
+        }
+'''+marker)
                 # A redefinition leaves the shadowed symbol on the stack.
                 # Dump only the active entry when listing the environment.
                 s=s.replace('        define_print(top->v);',
@@ -236,6 +251,12 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
         } else {
 '''+s[last:]
             if f.name=='tcc.h':
+                s=s.replace('#define VT_STRUCT_SHIFT 19',
+                            '#define VT_LP64_LONG ((int)0x80000000) /* above bitfield width */\n'
+                            '#define VT_STRUCT_SHIFT 19')
+                s=s.replace('#define TOK_LINENUM 0xc0',
+                            '#define TOK_CLONG   0xcd\n#define TOK_CULONG  0xce\n'
+                            '#define TOK_LINENUM 0xc0')
                 # A function identifier does not use Sym.next. Its argument
                 # list resides in the distinct function type (type.ref).
                 for marker,addition in (
@@ -249,7 +270,10 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
             if f.name=='tcctok.h':
                 marker='     DEF(TOK_builtin_expect, "__builtin_expect")'
                 assert s.count(marker)==1
-                s=s.replace(marker,marker+''.join(
+                s=s.replace(marker,marker+'''
+     DEF(TOK_K64_GENERIC, "_Generic")
+     DEF(TOK_K64_STATIC_ASSERT, "_Static_assert")
+     DEF(TOK_K64_ALIGNOF, "_Alignof")'''+''.join(
                     f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")'
                     for name, _, _ in bit_builtins+overflow_builtins))
             if f.name=='tccgen.c':
@@ -259,6 +283,54 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 def insert_gen(marker, before='', after=''):
                     assert s.count(marker)==1, marker
                     return s.replace(marker,before+marker+after)
+                s=insert_gen('/* enum/struct/union declaration.',
+                             before='static void k64_static_assert(void);\n\n')
+                s=insert_gen('                parse_btype(&btype, &ad1);',before='''                if (tok == TOK_K64_STATIC_ASSERT) {
+                    k64_static_assert();
+                    continue;
+                }
+''')
+                s=insert_gen('        if (!parse_btype(&btype, &ad)) {\n            if (is_for_loop_init)',
+                             before='''        if (tok == TOK_K64_STATIC_ASSERT && !is_for_loop_init) {
+            k64_static_assert();
+            continue;
+        }
+''')
+                # Preserve the legacy ABI compatibility checks on existing
+                # declarations while exposing the actual rank to selectors.
+                s=insert_gen('    t2 = type2->t & VT_TYPE;', after='''
+    t1 &= ~VT_LP64_LONG;
+    t2 &= ~VT_LP64_LONG;''')
+                marker='        t = (t & ~VT_BTYPE) | VT_LLONG;\n#endif\n    type->t = t;'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker.replace('VT_LLONG;', 'VT_LLONG | VT_LP64_LONG;'))
+                s=insert_gen('    case TOK_CLLONG:',before='''    case TOK_CLONG:
+    case TOK_CULONG:
+        vpush_tokc(VT_LLONG | VT_LP64_LONG | (tok == TOK_CULONG ? VT_UNSIGNED : 0));
+        next();
+        break;
+''')
+                s=insert_gen('        t = bt1 == VT_LLONG ? VT_LLONG : VT_INT;\n',
+                             after='        if (bt1 == VT_LLONG) t |= t1 & VT_LP64_LONG;\n')
+                s=s.replace('if ((t1 & (VT_BTYPE | VT_UNSIGNED)) == (t | VT_UNSIGNED))',
+                            'if ((t1 & (VT_BTYPE | VT_UNSIGNED)) == ((t & VT_BTYPE) | VT_UNSIGNED))')
+                for indent, target in ((' '*8, 't'), (' '*16, 'type.t')):
+                    s=insert_gen(indent+'/* cast to biggest op */\n'+indent+target+' = VT_LLONG;',
+                        after=f'''
+{indent}if ((bt1 != VT_LLONG || (t1 & VT_LP64_LONG)) &&
+{indent}    (bt2 != VT_LLONG || (t2 & VT_LP64_LONG)))
+{indent}    {target} |= VT_LP64_LONG;''')
+                s=insert_gen('            gen_op(TOK_PDIV);',
+                             after='\n            vtop->type.t |= VT_LP64_LONG;')
+                s=insert_gen('    case TOK_builtin_expect:',before='''    case TOK_K64_GENERIC:
+        k64_generic();
+        break;
+    case TOK_K64_ALIGNOF:
+        k64_alignof();
+        break;
+''')
+                s=s.replace('vpushi(is_compatible_types(&type1, &type2));',
+                            'vpushi(k64_types_match(&type1, &type2));')
                 # An ignored operand of an overflow predicate can still
                 # contain a call or store, even inside a comma expression.
                 s=insert_gen('/* store vtop in lvalue pushed on stack */',
@@ -268,7 +340,7 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                              before='                k64_note_effect();\n')
                 s=insert_gen('ST_FUNC void unary(void)\n{',
                              before=''.join((app/name).read_text()+'\n'
-                                            for name in ('builtins.c', 'overflow.c')))
+                                            for name in ('builtins.c', 'overflow.c', 'generic.c')))
                 s=insert_gen('    case TOK_builtin_expect:',before=''.join(
                     f'    case TOK_builtin_{name}: k64_bit_builtin(K64_{op}, {width}); break;\n'
                     for name, op, width in bit_builtins))

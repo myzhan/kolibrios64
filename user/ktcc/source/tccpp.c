@@ -449,6 +449,8 @@ ST_FUNC const char *get_tok_str(int v, CValue *cv)
         /* XXX: not quite exact, but only useful for testing */
         sprintf(p, "%llu", (unsigned long long)cv->i);
         break;
+    case TOK_CLONG:
+    case TOK_CULONG:
     case TOK_CLLONG:
     case TOK_CULLONG:
         /* XXX: not quite exact, but only useful for testing  */
@@ -1075,6 +1077,8 @@ static inline int tok_size(const int *p)
     case TOK_PPSTR:
         return 1 + ((sizeof(CString) + ((CString *)(p+1))->size + 3) >> 2);
     case TOK_CDOUBLE:
+    case TOK_CLONG:
+    case TOK_CULONG:
     case TOK_CLLONG:
     case TOK_CULLONG:
         return 1 + 2;
@@ -1175,6 +1179,8 @@ static void tok_str_add2(TokenString *s, int t, CValue *cv)
         }
         break;
     case TOK_CDOUBLE:
+    case TOK_CLONG:
+    case TOK_CULONG:
     case TOK_CLLONG:
     case TOK_CULLONG:
 #if LDOUBLE_SIZE == 8
@@ -1245,6 +1251,8 @@ static inline void TOK_GET(int *t, const int **pp, CValue *cv)
         p += (cv->str.size + sizeof(int) - 1) / sizeof(int);
         break;
     case TOK_CDOUBLE:
+    case TOK_CLONG:
+    case TOK_CULONG:
     case TOK_CLLONG:
     case TOK_CULLONG:
         n = 2;
@@ -2547,6 +2555,10 @@ static void parse_number(const char *p)
                 tcc_error("integer constant overflow");
         }
 
+        if (lcount < 2) {
+            if (tok == TOK_CLLONG) tok = TOK_CLONG;
+            if (tok == TOK_CULLONG) tok = TOK_CULONG;
+        }
         if (tok == TOK_CINT || tok == TOK_CUINT)
             tokc.i = n;
         else

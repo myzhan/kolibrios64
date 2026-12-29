@@ -951,6 +951,7 @@ struct TCCState {
 #define VT_VIS_SIZE      2     /* We have four visibilities.  */
 #define VT_VIS_MASK (((1 << VT_VIS_SIZE)-1) << VT_VIS_SHIFT)
 
+#define VT_LP64_LONG ((int)0x80000000) /* above bitfield width */
 #define VT_STRUCT_SHIFT 19     /* shift for bitfield shift values (max: 32 - 2*6) */
 
 
@@ -997,6 +998,8 @@ struct TCCState {
 #define TOK_CLDOUBLE 0xbd /* long double constant */
 #define TOK_PPNUM   0xbe /* preprocessor number */
 #define TOK_PPSTR   0xbf /* preprocessor string */
+#define TOK_CLONG   0xcd
+#define TOK_CULONG  0xce
 #define TOK_LINENUM 0xc0 /* line number info */
 /* <-- */
 
