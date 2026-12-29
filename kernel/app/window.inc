@@ -174,6 +174,7 @@ app_window_unlink:
         ret
 
 include 'window-damage.inc'
+include 'window-tiles.inc'
 
 ; Repaint the base after a window changes geometry or order. Otherwise
 ; composite only changed clients and any window covering them.
@@ -293,12 +294,15 @@ app_window_flush:
         call    app_window_erase_pointer
         cmp     dword [app_drag_moved],0
         je      .held
-        lea     rcx,[app_drag_x]
-        call    video_damage_saved
         call    app_drag_scroll
         jc      .full
-        lea     rcx,[app_drag_x]
-        call    video_damage_saved
+        ; Departing strips report their own writes. The new title is
+        ; always repainted. The opaque client publishes only changed tiles.
+        mov     r10d,[app_drag_x]
+        mov     r11d,[app_drag_y]
+        mov     r8d,[app_drag_w]
+        mov     r9d,APP_WINDOW_TITLE_H
+        call    video_damage_rect
         test    r14d,r14d
         jz      .drag_draw
         ; Scroll first, so a lower client's new pixels are routed using
@@ -360,6 +364,13 @@ app_window_flush:
         cmp     byte [rbp+window_mode],APP_WINDOW_MAX
         jne     .overlay                ; shaded windows have no client
         call    app_window_max_client
+        cmp     r8d,[rbp+window_width]
+        jne     .scaled
+        cmp     r9d,[rbp+window_height]
+        jne     .scaled
+        call    app_client_surface
+        jmp     .overlay
+.scaled:
         call    video_damage_rect
         call    app_window_draw_client
         jmp     .overlay
@@ -710,6 +721,10 @@ app_window_draw_client:
         cmp     byte [rbp + window_mode], APP_WINDOW_MAX
         je      .maximized
         call    app_window_normal_client
+        cmp     rbp,[app_drag_saved]
+        jne     .packed
+        call    app_client_surface
+        jmp     .done
 .packed:
         mov     rcx,[rbp+window_pixels]
         mov     edx,r10d

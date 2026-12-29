@@ -253,6 +253,8 @@ def check(work, bin_dir):
         # can occur before the production release handler runs.
         ('app/window.inc', 'call    app_window_drag_finish', '''cmp     qword [app_drag_saved],0
         je      @f
+        cmp     byte [fixture_pair_tries],0
+        jne     @f
         sub     ecx,96
         sub     edx,64
 @@:
@@ -579,10 +581,20 @@ fixture_regs rb 0xc5000'''),
         print('PASS 4K parallel partial frames', trace.count(b'CFL-PARALLEL'), 'drag background bytes', min(traffic), max(traffic))
         assert b'CFL-STALE' not in trace, trace[-700:]
         spans = [int(n, 16) for n in re.findall(rb'CFL-DAMAGE 0x([0-9A-F]{16})', trace)]
-        # Compare only a few KiB for a pointer move. A 570x366 window
-        # moving by (96,64) fits in a padded 680x430 bounding box.
         assert any(0 < n <= 16384 for n in spans), spans
-        assert any(570*366*4 <= n <= 680*430*4 for n in spans), spans
+        # An exact four-pixel by two-pixel step used to submit at least
+        # the whole 570x366 client and title. Check the span traffic of
+        # those steps which did not get combined with another report.
+        def measured(source):
+            return [(int(m, 16), int(n, 16)) for m, n in re.findall(
+                rb'CFL-DRAG-RECT 0x([0-9A-F]{16})\s+(?:CFL-PARALLEL\s+)?CFL-DAMAGE 0x([0-9A-F]{16})', source)]
+        moves = measured(trace)
+        large = [n for m, n in moves if m == 8*(570*366-474*302)]
+        assert large and all(0 < n <= 680*430*4 for n in large), moves
+        small = [n for m, n in moves if m == 8*(570*366-566*364)]
+        if small:
+            assert max(small) < 570*366*4, small
+        print('PASS 4K damage bytes, (96,64)', large, '(4,2)', (min(small), max(small)) if small else 'coalesced')
         print('PASS 4K comparison counters and full shadow parity', len(spans), min(spans), max(spans))
         crop = hw['runtime']['crop']
         assert crop(before, 760, 200, 75, 280) == crop(after, 760, 200, 75, 280)
@@ -621,6 +633,16 @@ fixture_regs rb 0xc5000'''),
         send('sendkey b 40')
         copy_label('blt-live', 'B  Dual GPU copy / Off')
         dual_start = (art / 'serial.log').stat().st_size
+        # The small updates from VMODE labels alone may now be below
+        # the offload threshold. Drive real large displacements through
+        # both buffers with a title grab and verify each endpoint.
+        send('mouse_button 1')
+        for i, (dx, dy, endpoint) in enumerate(((96, 64, (292, 196)), (96, 64, (388, 260)),
+                                                 (-96, -64, (292, 196)), (-96, -64, (196, 132)))):
+            send(f'mouse_move {dx} {dy}')
+            hw['wait_frame'](art, f'dual-drag-{i}', nec['viewport_probe'](
+                link_line, [endpoint], native=True))
+        send('mouse_button 0')
         for dx, dy in ((26, 10), (33, 10), (-41, -18), (-18, -2)):
             send(f'mouse_move {dx} {dy}')
         send('sendkey f11 40')

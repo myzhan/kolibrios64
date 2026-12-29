@@ -72,16 +72,23 @@ align 4
 fixture_resampled dd 0
 fixture_client_target rd 32*40
 fixture_drag_target rd 64*80
+fixture_tile_copied dd 0
+fixture_tile_pixels rd 3835*19
+fixture_tile_canvas rd 3840*24
 FIXTURE_BYTES = window_behind-task_status+8
 fixture_layers rb 4*FIXTURE_BYTES
 app_window_row:'''),
         ('app/window.inc', 'app_window_draw_client:', maximized_fixture() + damage_fixture() + clock_fixture()
          + (here/'sparse-damage-fixture.inc').read_text()
+         + (here/'client-tiles-fixture.inc').read_text()
          + (here/'drag-cache-fixture.inc').read_text() + 'app_window_draw_client:'),
         ('app/window.inc', '        mov     r11d,eax\n        imul    eax, [rbp + window_width]',
          '        inc     dword [fixture_resampled]\n        mov     r11d,eax\n        imul    eax, [rbp + window_width]'),
+        ('app/window-tiles.inc', '.copy:', '''.copy:
+        lea     ecx,[r8*4]
+        add     [fixture_tile_copied],ecx'''),
         ('desktop/desktop.inc', 'call    video_boot_desktop',
-         'call    video_boot_desktop\n        call    fixture_sparse\n        call    fixture_clock\n        call    fixture_drag_cache\n        call    fixture_maximized'),
+         'call    video_boot_desktop\n        call    fixture_sparse\n        call    fixture_clock\n        call    fixture_client_tiles\n        call    fixture_drag_cache\n        call    fixture_maximized'),
         ('video/data.inc', 'video_gop_seeded:       db 0',
          'test_gop_corrupted:      db 0\nvideo_gop_seeded:       db 0'),
         ('drivers/video/gop-framebuffer.inc',
@@ -121,6 +128,8 @@ app_window_row:'''),
         print('PASS 60 grants for 1000 requests, 100 OS ticks, 900 short wakes, idle, late frames and stalled clocks')
         assert b'SPARSE-DAMAGE-OK' in serial.read_bytes()
         print('PASS 4K sparse rows, closest-gap overflow and two-buffer history')
+        assert b'CLIENT-TILES-OK' in serial.read_bytes()
+        print('PASS 4K pitch, clipped tiles, equal repaint, 1644 sparse copy bytes, dense frame and padding')
         assert b'DRAG-CACHE-OK' in serial.read_bytes()
         print('PASS 64 coalesced pointer reversals, rolling background cache, overlap, wrap, disjoint moves and resize fallback')
         assert b'CLIENT-DAMAGE-OK' in serial.read_bytes()

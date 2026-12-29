@@ -285,6 +285,18 @@ app_client_span:
         imul    eax,r14d
         add     rax,[video_canvas_ptr]
         lea     rdi,[rax+r10*4]
+        ; Small writes, initial paints and VirtIO use the packed loop.
+        cmp     r8d,64
+        jb      .packed
+        cmp     byte [video_gpu_dirty],1
+        je      .packed
+        cmp     byte [video_gpu_online],0
+        jne     .packed
+        cmp     byte [video_gop_seeded],1
+        jne     .packed
+        cmp     byte [app_tasks_ready],1
+        je      app_client_tiles
+.packed:
         mov     edx,[rbp+window_width]
         sub     edx,r8d
         shl     edx,2

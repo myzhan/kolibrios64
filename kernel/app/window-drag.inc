@@ -136,7 +136,7 @@ app_drag_edges:
         cmp     r9d,[app_drag_h]
         jae     .all
         mov     [rsp+32],r9d
-        call    app_drag_strip
+        call    app_drag_edge_strip
         mov     r9d,[rsp+32]
 .vertical:
         mov     eax,[app_drag_h]
@@ -162,9 +162,25 @@ app_drag_edges:
 .all:
         mov     r9d,[app_drag_h]
 .copy:
-        call    app_drag_strip
+        call    app_drag_edge_strip
 .out:
         add     rsp,40
+        ret
+
+; Restoring a departing strip changes visible pixels. Saving the incoming
+; background only changes the private circular cache.
+app_drag_edge_strip:
+        test    r12d,r12d
+        jnz     app_drag_strip
+        sub     rsp,56
+        mov     [rsp+32],r10d
+        mov     [rsp+36],r11d
+        mov     [rsp+40],r8d
+        mov     [rsp+44],r9d
+        call    app_drag_strip
+        lea     rcx,[rsp+32]
+        call    video_damage_saved
+        add     rsp,56
         ret
 
 ; R10D/R11D = screen origin, R8D/R9D = extent, R12D = save (1) or
