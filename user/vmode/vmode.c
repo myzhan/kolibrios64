@@ -320,7 +320,7 @@ static void draw_timing(void)
 {
     char text[68];
     unsigned compose[64], submit[64], motion[64], intervals[64];
-    unsigned drags = 0, pairs = 0, pipe = 0, partial = 0, watchdog = 0;
+    unsigned drags = 0, pairs = 0, pipe = 0, partial = 0, watchdog = 0, helpers = 0;
     draw_text(16, 14, ACCENT, "GOP frame timing");
     button(378, 10, 174, GREY, "F11 / Esc   Back");
     if (OS(SYS_SYSTEM, DISPLAY_MODE, 11, &stats, sizeof(stats)) != 0 ||
@@ -337,6 +337,8 @@ static void draw_timing(void)
         pipe += (s->flags&3) == 1;
         watchdog += (s->flags&3) == 2;
         partial += (s->flags&4) != 0;
+        unsigned active = (s->flags >> 8) & 255;
+        if (active > helpers) helpers = active;
         if (s->motion) {
             motion[drags++] = tenths(s->motion);
             const struct Sample *prev = &stats.ring[(first+i-1)&63];
@@ -360,7 +362,8 @@ static void draw_timing(void)
     p = number(append(p, "     Pipe paced "), pipe);
     number(append(p, "     Watchdog "), watchdog);
     draw_text(16, 222, INK, text);
-    number(append(text, "Coalesced passes since boot: "), (unsigned)stats.deferred);
+    p = number(append(text, "Coalesced passes since boot: "), (unsigned)stats.deferred);
+    number(append(p, "    Peak helpers "), helpers);
     draw_text(16, 248, INK, text);
     draw_text(16, 284, INK, "Drag this window, then press Space for a new snapshot.");
     draw_text(16, 310, INK, "Timing ends at CPU submission. Panel latency is excluded.");
