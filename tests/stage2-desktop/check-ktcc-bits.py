@@ -131,6 +131,7 @@ format pe64 efi
 entry start
 section '.text' code readable executable
 start:
+        cli
         mov eax,1
         cpuid
         bt ecx,23
@@ -154,11 +155,15 @@ start:
         cmp qword [rsp+17*8],0
         jne failed
         mov al,33
-        out 0xf4,al
+        jmp finish
 failed:
         mov al,34
+finish:
+        ; isa-debug-exit is asynchronous. Report exactly one result.
         out 0xf4,al
+.wait:
         hlt
+        jmp .wait
 calc:
         file 'calc.bin'
 ''')
