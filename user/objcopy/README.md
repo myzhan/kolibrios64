@@ -57,6 +57,35 @@ retain their full spelling. Truncation can produce duplicate section
 names. References still use section indices. The switch belongs to
 objcopy and has no effect on ELF members in mixed archives.
 
+## PE executable headers
+
+Objcopy can copy a linked x86 PE32 or PE32+ image or edit its subsystem,
+stack and heap. The targets are `pei-i386` and `pei-x86-64` respectively.
+Without an explicit target the input determines the output format.
+
+```text
+objcopy --subsystem windows:6.2 /console.exe /gui.exe
+objcopy --stack 0x800000,0x2000 --heap 0x100000 /gui.exe
+objcopy -F pei-x86-64 --subsystem efi-app:5.1 /loader.efi /new.efi
+```
+
+The subsystem accepts a number or its binutils spelling. The supported
+values are `native` (1), `windows` (2), `console` (3), `posix` (7),
+`wince` (9), `efi-app` (10), `efi-bsd` (11), `efi-rtd` (12), `sal-rtd`
+(13) and `xbox` (14). The optional version sets a 16-bit major number
+and optionally a 16-bit minor number. Stack and heap sizes are in bytes,
+with the reserve first and optional commit second. Decimal, hexadecimal
+and octal sizes are accepted. Each edited pair must fit the image word
+size and commit must not exceed reserve. Omitted fields keep their values.
+
+A plain copy preserves every byte. Header edits refresh the PE checksum
+over the complete file, including any overlay. Editing an image with a
+certificate table is rejected to protect its signature. These switches
+apply only to standalone PE images with objcopy. Section and symbol
+edits, stripping, image rebasing and alignment changes are unsupported
+for linked PE output. Headers alone cannot turn an arbitrary program
+into a working EFI application.
+
 ## Response files
 
 Both commands expand `@file` before parsing options, including operands
@@ -737,6 +766,7 @@ python3 -B tests/stage2-desktop/check-objcopy-prefix.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-extract.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-response.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-target.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-pe.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-sections.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-coff.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-xindex.py --bin-dir build/fasm2

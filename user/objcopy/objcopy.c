@@ -14,7 +14,7 @@ enum { PROGBITS=1, SYMTAB=2, STRTAB=3, RELA=4, NOTE=7, NOBITS=8,
        LLVM_ADDRSIG=0x6fff4c03, X86_64_UNWIND=0x70000001,
        WRITE=1, ALLOC=2, EXEC=4, MERGE=16, SHF_GROUP=0x200, SHF_COMPRESSED=0x800,
        GRP_COMDAT=1, LORESERVE=0xff00, ABS=0xfff1, COMMON=0xfff2, XINDEX=0xffff };
-enum { AUTO, RAW, ELF, COFF, IHEX, SREC };
+enum { AUTO, RAW, ELF, COFF, IHEX, SREC, PE32 };
 enum { STB_LOCAL=0, STB_GLOBAL=1, STB_WEAK=2, STT_SECTION=3, STT_FILE=4 };
 typedef struct {
     byte ident[16];
@@ -113,7 +113,7 @@ static int rule_count,input_format,output_format,only,all,debug,unused,locals,te
 static char *files[2048],*output_path;
 enum { NORMAL_DWARF, STRIP_DWO, EXTRACT_DWO };
 static int file_count,editing,dumps,deterministic,debug_only,dwo,extract_symbol;
-static int short_coff_sections;
+static int short_coff_sections,coff_names_set;
 enum { KEEP_DEBUG, DEBUG_UNPACK, DEBUG_GABI, DEBUG_GNU };
 static int preserve_dates,debug_mode;
 static int elf_rules,keep_global,weaken_all,localize_hidden,keep_files,wildcard;
@@ -174,6 +174,43 @@ static int symbol_value(const char *s,U64 *value) {
     }
     if(neg && n>(1ull<<63)) return 0;
     *value=neg?0-n:n;
+    return 1;
+}
+
+// PE optional-header fields. Omitted values retain their input values,
+// including a commit or minor version set by an earlier option.
+typedef struct { U64 value; int set; } PEField;
+static PEField subsystem,major_version,minor_version,pe_memory[4];
+static int pe_edits(void) { return subsystem.set || pe_memory[0].set || pe_memory[2].set; }
+
+static int pe_field(char *s,PEField *field,U64 max) {
+    if(*s=='-' || !symbol_value(s,&field->value) || field->value>max) return 0;
+    field->set=1;
+    return 1;
+}
+
+static int pe_subsystem(char *s) {
+    char *version=split(s,':');
+    if(version) {
+        char *minor=split(version,'.');
+        if(!pe_field(version,&major_version,65535) ||
+           (minor && !pe_field(minor,&minor_version,65535))) return 0;
+    }
+    // Match the numeric and symbolic subsystem set in set_pe_subsystem.
+    U64 n;
+    if(same(s,"native")) n=1;
+    else if(same(s,"windows")) n=2;
+    else if(same(s,"console")) n=3;
+    else if(same(s,"posix")) n=7;
+    else if(same(s,"wince")) n=9;
+    else if(same(s,"efi-app")) n=10;
+    else if(same(s,"efi-bsd")) n=11;
+    else if(same(s,"efi-rtd")) n=12;
+    else if(same(s,"sal-rtd")) n=13;
+    else if(same(s,"xbox")) n=14;
+    else if(!symbol_value(s,&n) || !(n==1 || n==2 || n==3 || n==7 || (n>=9 && n<=14)))
+        return 0;
+    subsystem=(PEField){n,1};
     return 1;
 }
 
@@ -517,13 +554,15 @@ static int format_code(const char *s) {
     if(same(s,"srec")) return SREC;
     if(same(s,"elf64-x86-64")) return ELF;
     if(same(s,"pe-x86-64") || same(s,"pei-x86-64")) return COFF;
+    if(same(s,"pei-i386")) return PE32;
     return -1;
 }
 static int options(int count,int strip) {
     enum { OPT_GLOBALIZE=256, OPT_DROP_UNUSED, OPT_PREFIX, OPT_SECTIONS,
            OPT_ALLOC_SECTIONS, OPT_DEBUGLINK, OPT_ADD_SYMBOL, OPT_REVERSE, OPT_WIDTH,
            OPT_GAP, OPT_PAD, OPT_ADDRESS, OPT_VMA, OPT_LMA, OPT_START, OPT_SREC_LEN, OPT_DUMP,
-           OPT_CHANGE_START, OPT_CHANGE_ALL, OPT_LONG_NAMES, OPT_LIST };
+           OPT_CHANGE_START, OPT_CHANGE_ALL, OPT_LONG_NAMES,
+           OPT_SUBSYSTEM, OPT_STACK, OPT_HEAP, OPT_LIST };
     int end=0,have_lane=0,have_width=0;
     lane_width=1;
     srec_chunk=16;
@@ -584,6 +623,9 @@ static int options(int count,int strip) {
             else if(same(p,"--output-target") || same(p,"--output-format")) op='O';
             else if(strip && same(p,"--output-file")) op='o';
             else if(!strip && same(p,"--long-section-names")) op=OPT_LONG_NAMES;
+            else if(!strip && same(p,"--subsystem")) op=OPT_SUBSYSTEM;
+            else if(!strip && same(p,"--stack")) op=OPT_STACK;
+            else if(!strip && same(p,"--heap")) op=OPT_HEAP;
             else if(same(p,"--binary-architecture")) op='B';
             else if(!strip && same(p,"--gap-fill")) op=OPT_GAP;
             else if(!strip && same(p,"--pad-to")) op=OPT_PAD;
@@ -654,9 +696,21 @@ static int options(int count,int strip) {
         if(op=='F') input_format=output_format=format_code(value);
         else if(op=='I') input_format=format_code(value);
         else if(op=='O') output_format=format_code(value);
+        else if(op==OPT_SUBSYSTEM) {
+            if(!pe_subsystem(value)) { option_error="invalid PE subsystem or version"; return 0; }
+        }
+        else if(op==OPT_STACK || op==OPT_HEAP) {
+            PEField *pair=pe_memory+(op==OPT_STACK?0:2);
+            char *commit=split(value,',');
+            if(!pe_field(value,pair,~(U64)0) || (commit && !pe_field(commit,pair+1,~(U64)0))) {
+                option_error="invalid PE reserve or commit size";
+                return 0;
+            }
+        }
         else if(op==OPT_LONG_NAMES) {
             // Relocatable PE/COFF enables long section names by default,
             // even when every spelling in this particular object is short.
+            coff_names_set=1;
             if(same(value,"disable")) short_coff_sections=1;
             else if(same(value,"enable") || same(value,"keep")) short_coff_sections=0;
             else { option_error="unknown long section names option"; return 0; }
@@ -774,6 +828,12 @@ static int options(int count,int strip) {
     }
     if(hex_output) output_format=RAW;
     if(hex_input) input_format=RAW;
+    if(strip && (input_format==PE32 || output_format==PE32)) return 0;
+    if(pe_edits() && (input_format==RAW || output_format==RAW ||
+                      input_format==ELF || output_format==ELF)) {
+        option_error="PE header options require PE image input and output";
+        return 0;
+    }
     if(extract_symbol) {
         if(output_format==RAW || transform() || padding || debug_mode || debug_only || dwo==EXTRACT_DWO) {
             option_error="--extract-symbol requires object output without content transforms or debug splitting";
@@ -2950,6 +3010,65 @@ static int firmware_decode(void) {
     return 1;
 }
 
+// PE32/PE32+ is a linked image, so never repack its sections as an
+// unlinked COFF object. Preserve the DOS stub, directories and overlay.
+static const char *rewrite_pe(void) {
+    if(rule_count || extract_symbol || elf_rules || symbol_prefix || section_prefix || alloc_prefix ||
+       debug || all || unused || temporary || locals || keep || dwo || debug_only || debug_mode ||
+       transform() || padding || coff_names_set || section_edits() || entry_edits())
+        return "PE images support only header edits or plain copying";
+
+    // coff_read has already bounded the header, section table and raw data.
+    unsigned pos=u32(source_bytes+60),field=pos+24;
+    const byte *header=source_bytes+field;
+    unsigned bytes=u16(header-4),width=hdr.machine==0x8664?8:4;
+    unsigned directories=width==8?112:96;
+    if(pos<64 || pos%4 || bytes<directories || !(u16(header-2)&2) ||
+       u32(header+60)>input_size || u32(header+60)<field+bytes+40*(original_count-1) ||
+       u32(header+directories-4)>(bytes-directories)/8)
+        return "invalid PE optional header";
+    if(u32(header+directories-4)>4) {
+        // Unlike other directory entries, the certificate table uses a
+        // file offset. A header edit would invalidate the image signature.
+        unsigned off=u32(header+directories+32),size=u32(header+directories+36);
+        if(off || size) {
+            if(!size || off<u32(header+60) || !fits(off,size)) return "invalid PE certificate table";
+            if(pe_edits()) return "cannot edit a signed PE image";
+        }
+    }
+    memcpy(result_bytes,source_bytes,input_size);
+    used=input_size;
+    if(!pe_edits()) return 0;
+    byte *out=result_bytes+field;
+    if(subsystem.set) put16(out+68,subsystem.value);
+    if(major_version.set) put16(out+48,major_version.value);
+    if(minor_version.set) put16(out+50,minor_version.value);
+    U64 reserve=0;
+    for(unsigned i=0;i<4;i++) {
+        byte *p=out+72+width*i;
+        U64 n=u32(p);
+        if(width==8) n|=(U64)u32(p+4)<<32;
+        if(pe_memory[i].set) {
+            n=pe_memory[i].value;
+            if(width==4 && n>0xffffffffu) return "PE32 memory size out of range";
+            put32(p,n);
+            if(width==8) put32(p+4,n>>32);
+        }
+        if(!(i&1)) reserve=n;
+        else if(pe_memory[i-1].set && n>reserve) return "PE commit exceeds reserve";
+    }
+
+    // Sum the complete file as little-endian words with end-around carry,
+    // zeroing CheckSum and padding only the sum of an odd-length overlay.
+    put32(out+64,0);
+    U64 sum=0;
+    for(unsigned i=0;i+1<used;i+=2) sum+=u16(result_bytes+i);
+    if(used&1) sum+=result_bytes[used-1];
+    while(sum>>16) sum=(sum&65535)+(sum>>16);
+    put32(out+64,sum+used);
+    return 0;
+}
+
 static const char *rewrite_object(const char *src) {
     for(int i=0;i<rule_count;i++) rules[i].matched=rules[i].occupied=0;
     if(transform() && (debug_only || editing || dwo))
@@ -2965,6 +3084,9 @@ static const char *rewrite_object(const char *src) {
         if(!elf_read()) return "invalid or unsupported ELF64 input";
     } else {
         if(!coff_read()) return "unsupported input format";
+        if(((input_format==PE32 || output_format==PE32) && hdr.machine!=0x14c) ||
+           ((input_format==COFF || output_format==COFF) && hdr.machine!=0x8664))
+            return "PE machine does not match target";
         coff=1;
     }
     if(elf_rules && (coff || output_format==RAW || output_format==COFF))
@@ -2996,6 +3118,7 @@ static const char *rewrite_object(const char *src) {
     } else if(coff) {
         if(section_edits() || entry_edits()) return "cannot edit addresses in COFF output";
         if(output_format==ELF) return "use objconv for COFF to ELF conversion";
+        if(hdr.type==2) return rewrite_pe();
         if(!emit_coff()) return "invalid or unsupported COFF object";
     } else {
         if(output_format==COFF) return "use objconv for ELF to COFF conversion";
@@ -3568,6 +3691,9 @@ static const char *convert(const char *src,const char *dst) {
     long bytes=snapshot(src,source_bytes,LIMIT);
     if(bytes<0) return "cannot read input or file too large";
     input_size=bytes;
+    if((pe_edits() || input_format==PE32 || output_format==PE32) &&
+       (input_format==RAW || !fits(0,64) || u16(source_bytes)!=0x5a4d))
+        return "expected a PE image";
     if((editing || dumps || map_count) && !safe_outputs(src,dst,write_object))
         return "conflicting or protected output path";
     if(editing && !load_sections()) return "cannot read section file or payload too large";
@@ -3611,7 +3737,8 @@ int object_main(const char *args,int strip) {
               "  elf64-x86-64             ELF64 relocatable objects\r\n"
               "  pe-x86-64, pei-x86-64    AMD64 COFF objects and BigObj\r\n"
               "  binary                   raw bytes\r\n");
-        if(!strip) print("  ihex, srec               firmware records\r\n");
+        if(!strip) print("  pei-i386, pei-x86-64     PE32 and PE32+ images\r\n"
+                         "  ihex, srec               firmware records\r\n");
         return 0;
     }
     if(action!=1) {
@@ -3631,6 +3758,8 @@ int object_main(const char *args,int strip) {
               "  --add-symbol name=[section:]value[,local|global|weak][,function|object][,before=name]\r\n"
               "  --prefix-sections prefix   --prefix-alloc-sections prefix\r\n"
               "  --long-section-names enable|disable|keep  (COFF)\r\n"
+              "  --subsystem name[:major[.minor]]  (PE images)\r\n"
+              "  --stack reserve[,commit]   --heap reserve[,commit]  (PE images)\r\n"
               "  -L --localize-symbol name   --globalize-symbol name   --localize-hidden\r\n"
               "  -G --keep-global-symbol name   -W --weaken-symbol name   --weaken\r\n"
               "  --strip-unneeded-symbol name\r\n"
