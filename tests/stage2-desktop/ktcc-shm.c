@@ -9,6 +9,8 @@
 #define BYTES (4*PIXELS)
 #define LENGTH (BYTES+13)
 #define ROUNDED (BYTES+4096)
+/* One index page holds 512 physical addresses. The root is inline. */
+#define REGION_BYTES (ROUNDED+((ROUNDED/4096+511)/512)*4096)
 #define NAME "K64.Frame"
 #define SECRET "K64.Private"
 #define CHECK(expr) do { if(!(expr)) return __LINE__; } while(0)
@@ -120,7 +122,12 @@ int main(int argc,char **argv) {
     _ksys_shm_close(NAME);
     CHECK(_ksys_shm_open(SECRET,KSYS_SHM_CREATE,LENGTH,&s)==0 && s && p!=s);
     CHECK((unsigned long)p>0xffffffffUL && (unsigned long)s>0xffffffffUL);
-    if(high>2*ROUNDED) CHECK(high-free_bytes(221)==2*ROUNDED);
+    if(high>=2*REGION_BYTES) {
+        long used=high-free_bytes(221);
+        if(used!=2*REGION_BYTES)
+            printf("high memory used %ld, expected %ld bytes\n",used,(long)(2*REGION_BYTES));
+        CHECK(used==2*REGION_BYTES);
+    }
     unsigned *frame=(unsigned *)p;
     for(unsigned n=0;n<PIXELS;n++) {
         CHECK(frame[n]==0);
