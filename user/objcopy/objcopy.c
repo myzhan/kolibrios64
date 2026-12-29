@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Native C port of the objcopy/strip operations used by KolibriOS builds.
 // Reference: contrib/toolchain/binutils/binutils/objcopy.c. Work directly on
-// the guest's ELF64 records, with a bounded snapshot and atomic publication.
+// class-specific ELF records with a bounded snapshot and atomic publication.
 #include "coff-tools.h"
 
 typedef uint64_t U64;
 typedef uint32_t U32;
 typedef uint16_t U16;
-// Extended ELF counts still have to fit complete 64-byte section headers.
+// Bound the normalized section and symbol workspaces independently of ELF class.
 enum { LIMIT=64*1024*1024, MAXSEC=LIMIT/64, COFF_MAXSEC=0xfeff, MAXOPT=128, MAP_BYTES=64*1024 };
-enum { PROGBITS=1, SYMTAB=2, STRTAB=3, RELA=4, NOTE=7, NOBITS=8,
+enum { PROGBITS=1, SYMTAB=2, STRTAB=3, RELA=4, NOTE=7, NOBITS=8, REL=9,
        INIT_ARRAY=14, FINI_ARRAY=15, PREINIT_ARRAY=16, GROUP=17, SYMTAB_SHNDX=18,
        LLVM_ADDRSIG=0x6fff4c03, X86_64_UNWIND=0x70000001,
        WRITE=1, ALLOC=2, EXEC=4, MERGE=16, SHF_GROUP=0x200, SHF_COMPRESSED=0x800,
        GRP_COMDAT=1, LORESERVE=0xff00, ABS=0xfff1, COMMON=0xfff2, XINDEX=0xffff };
-enum { AUTO, RAW, ELF, COFF, IHEX, SREC, PE32 };
+enum { AUTO, RAW, ELF, COFF, IHEX, SREC, PE32, ELF32 };
+static int elf32,binary_arch;
+static int elf_format(int format) { return format==ELF || format==ELF32; }
+static int relocation(U32 type) { return type==RELA || type==REL; }
 enum { STB_LOCAL=0, STB_GLOBAL=1, STB_WEAK=2, STT_SECTION=3, STT_FILE=4 };
 typedef struct {
     byte ident[16];
@@ -36,6 +39,30 @@ typedef struct __attribute__((packed)) {
 } Symbol;
 typedef struct __attribute__((packed)) { U64 offset, info, addend; } Reloc;
 _Static_assert(sizeof(Header)==64 && sizeof(Section)==64 && sizeof(Symbol)==24 && sizeof(Reloc)==24,"ELF64 layout");
+
+// binutils/include/elf/external.h. Widen records only while processing
+// them. Keep original section contents for dumps and REL implicit addends.
+typedef struct __attribute__((packed)) {
+    byte ident[16];
+    U16 type,machine;
+    U32 version,entry,programs,sections,flags;
+    U16 header_size,program_size,program_count,section_size,count,names;
+} Header32;
+typedef struct __attribute__((packed)) {
+    U32 name,type,flags,address,offset,size,link,info,alignment,entsize;
+} Section32;
+typedef struct __attribute__((packed)) {
+    U32 name,value,size; byte info,other; U16 index;
+} Symbol32;
+_Static_assert(sizeof(Header32)==52 && sizeof(Section32)==40 && sizeof(Symbol32)==16,"ELF32 layout");
+
+static unsigned symbol_size(void) { return elf32?sizeof(Symbol32):sizeof(Symbol); }
+static unsigned elf_word(void) { return elf32?4:8; }
+static Symbol read_symbol(const byte *table,unsigned index,int small) {
+    if(!small) return ((const Symbol *)table)[index];
+    const Symbol32 *s=(const Symbol32 *)table+index;
+    return (Symbol){s->name,s->info,s->other,s->index,s->value,s->size};
+}
 
 extern long object_call(long,long,long,long,long);
 #define os(n,a,b,c,d) object_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
@@ -553,6 +580,7 @@ static int format_code(const char *s) {
     if(same(s,"ihex")) return IHEX;
     if(same(s,"srec")) return SREC;
     if(same(s,"elf64-x86-64")) return ELF;
+    if(same(s,"elf32-i386")) return ELF32;
     if(same(s,"pe-x86-64") || same(s,"pei-x86-64")) return COFF;
     if(same(s,"pei-i386")) return PE32;
     return -1;
@@ -781,7 +809,9 @@ static int options(int count,int strip) {
             editing=1;
         }
         else if(op=='B') {
-            if(!same(value,"i386:x86-64") && !same(value,"x86-64")) return 0;
+            if(same(value,"i386")) binary_arch=ELF32;
+            else if(same(value,"i386:x86-64") || same(value,"x86-64")) binary_arch=ELF;
+            else return 0;
         } else if(op=='o') {
             if(!strip || output_path) return 0;
             output_path=value;
@@ -818,7 +848,7 @@ static int options(int count,int strip) {
         return 0;
     }
     if(!hex_output && output_format==RAW && (start_set || (start_adjust.op && !section_adjust.op))) {
-        option_error="entry address requires ELF64, Intel HEX or S-record output";
+        option_error="entry address requires ELF, Intel HEX or S-record output";
         return 0;
     }
     if(hex_input && ((!hex_output && output_format!=RAW) || rule_count || address_count ||
@@ -828,9 +858,16 @@ static int options(int count,int strip) {
     }
     if(hex_output) output_format=RAW;
     if(hex_input) input_format=RAW;
+    if(input_format==RAW && binary_arch) {
+        if(output_format==AUTO) output_format=binary_arch;
+        if(elf_format(output_format) && output_format!=binary_arch) {
+            option_error="binary architecture does not match output target";
+            return 0;
+        }
+    }
     if(strip && (input_format==PE32 || output_format==PE32)) return 0;
     if(pe_edits() && (input_format==RAW || output_format==RAW ||
-                      input_format==ELF || output_format==ELF)) {
+                      elf_format(input_format) || elf_format(output_format))) {
         option_error="PE header options require PE image input and output";
         return 0;
     }
@@ -850,12 +887,12 @@ static int options(int count,int strip) {
     }
     if(debug_mode && (input_format==RAW || output_format==RAW || output_format==COFF ||
                       transform() || editing)) {
-        option_error="debug compression options require ELF64 objects without byte or section file edits";
+        option_error="debug compression options require ELF objects without byte or section file edits";
         return 0;
     }
     for(int j=0;j<address_count;j++) {
         if(!(addresses[j].kind&(output_format==RAW?LMA:VMA))) {
-            option_error="use --change-section-lma for binary or --change-section-vma for ELF64";
+            option_error="use --change-section-lma for binary or --change-section-vma for ELF";
             return 0;
         }
     }
@@ -973,8 +1010,11 @@ static int pointer_array(unsigned type) {
 
 // Return only actual sections. SHN_ABS and SHN_COMMON are special
 // only in the 16-bit symbol field, never in the parallel 32-bit array.
-static unsigned symbol_section(const Symbol *table,unsigned i) {
-    unsigned k=table[i].index;
+static Symbol object_symbol(unsigned i) {
+    return read_symbol(payload[symtab],i,elf32 && input_format!=RAW);
+}
+static unsigned symbol_section(unsigned i) {
+    unsigned k=object_symbol(i).index;
     if(k==XINDEX) return u32(payload[shndx]+4*i);
     return k<LORESERVE?k:0;
 }
@@ -990,12 +1030,12 @@ static int read_groups(void) {
            s->size<8 || s->size>4u*sec_count || s->size%4 || s->entsize!=4 ||
            s->alignment!=4 || (s->offset&3) || s->flags ||
            (u32(payload[i]) & ~GRP_COMDAT)) return 0;
-        const Symbol *signature=(const Symbol *)payload[symtab]+s->info;
-        unsigned k=symbol_section((const Symbol *)payload[symtab],s->info);
-        if((signature->info&15)==STT_FILE ||
+        Symbol signature=object_symbol(s->info);
+        unsigned k=symbol_section(s->info);
+        if((signature.info&15)==STT_FILE ||
            (k<sec_count && k!=i && sections[k].type==GROUP)) return 0;
-        if(!payload[strtab][signature->name] &&
-           ((signature->info&15)!=STT_SECTION || !k || k>=sec_count || !*names[k])) return 0;
+        if(!payload[strtab][signature.name] &&
+           ((signature.info&15)!=STT_SECTION || !k || k>=sec_count || !*names[k])) return 0;
         for(unsigned j=4;j<s->size;j+=4) {
             unsigned member=u32(payload[i]+j);
             if(member<=i || member>=sec_count || group_of[member]) return 0;
@@ -1007,7 +1047,7 @@ static int read_groups(void) {
     for(unsigned i=1;i<sec_count;i++) {
         const Section *s=sections+i;
         if(!!(s->flags&SHF_GROUP)!=!!group_of[i]) return 0;
-        if(s->type==RELA && group_of[i]!=group_of[s->info]) return 0;
+        if(relocation(s->type) && group_of[i]!=group_of[s->info]) return 0;
     }
     return 1;
 }
@@ -1036,18 +1076,24 @@ static int debug_contents(unsigned i) {
     if(s->type!=PROGBITS || (s->flags&ALLOC)) return 0;
     const byte *p=payload[i];
     U64 n=0,alignment=s->alignment;
-    unsigned header=gnu?12:24;
+    unsigned header=gnu || elf32?12:24;
     if(s->size<header+6) return 0;
     if(gnu) {
         // GNU's ZLIB marker is followed by a big-endian 64-bit size.
         if((s->flags&SHF_COMPRESSED) || u32(p)!=0x42494c5a) return 0;
         for(unsigned k=4;k<12;k++) n=n*256+p[k];
     } else {
-        // Little-endian Elf64_Chdr, ELFCOMPRESS_ZLIB. A strip operation
-        // can discard an unsupported compressor without decoding it.
-        if(u32(p+4) || (debug_mode && u32(p)!=1)) return 0;
-        n=u32(p+8)|((U64)u32(p+12)<<32);
-        alignment=u32(p+16)|((U64)u32(p+20)<<32);
+        // Elf32_Chdr contains three words, Elf64_Chdr has a reserved
+        // word followed by two 64-bit fields. Only decode zlib streams.
+        if(debug_mode && u32(p)!=1) return 0;
+        if(elf32) {
+            n=u32(p+4);
+            alignment=u32(p+8);
+        } else {
+            if(u32(p+4)) return 0;
+            n=u32(p+8)|((U64)u32(p+12)<<32);
+            alignment=u32(p+16)|((U64)u32(p+20)<<32);
+        }
         if(alignment && !power2(alignment)) return 0;
     }
     prior_size[i]=n;
@@ -1083,19 +1129,47 @@ static int debug_contents(unsigned i) {
 }
 
 static int load_addresses(void);
+static void elf_section(Section *out,unsigned i) {
+    const byte *table=source_bytes+hdr.sections;
+    if(!elf32) { memcpy(out,table+i*sizeof(Section),sizeof(Section)); return; }
+    const Section32 *s=(const Section32 *)table+i;
+    *out=(Section){s->name,s->type,s->flags,s->address,s->offset,s->size,
+                   s->link,s->info,s->alignment,s->entsize};
+}
+
+// Use the ELF64 symbol/type split internally. Implicit addends remain in
+// the target section. Explicit addends are copied with the original record.
+static Reloc elf_reloc(unsigned i,unsigned j) {
+    if(!elf32) return ((const Reloc *)payload[i])[j];
+    const byte *p=payload[i]+j*sections[i].entsize;
+    unsigned info=u32(p+4);
+    return (Reloc){u32(p),((U64)(info>>8)<<32)|(info&255),0};
+}
+
 static int elf_read(void) {
-    if(input_size<64) return 0;
-    memcpy(&hdr,source_bytes,64);
-    if(!starts((char*)hdr.ident,"\177ELF\2\1\1") || hdr.machine!=62 || hdr.version!=1 ||
-       hdr.header_size!=64 || hdr.section_size!=64 || hdr.count>=LORESERVE ||
-       hdr.sections<64 || (hdr.sections&7) || !fits(hdr.sections,64) ||
+    unsigned header=elf32?sizeof(Header32):sizeof(Header);
+    unsigned entry=elf32?sizeof(Section32):sizeof(Section);
+    unsigned width=symbol_size(),word=elf_word();
+    if(input_size<header) return 0;
+    if(elf32) {
+        const Header32 *e=(const Header32 *)source_bytes;
+        if(!starts((const char *)e->ident,"\177ELF\1\1\1") || e->machine!=3 || e->type!=1) return 0;
+        hdr=(Header){{0},e->type,e->machine,e->version,e->entry,e->programs,e->sections,e->flags,
+                     e->header_size,e->program_size,e->program_count,e->section_size,e->count,e->names};
+        memcpy(hdr.ident,e->ident,sizeof hdr.ident);
+    } else {
+        memcpy(&hdr,source_bytes,sizeof hdr);
+        if(!starts((char*)hdr.ident,"\177ELF\2\1\1") || hdr.machine!=62) return 0;
+    }
+    if(hdr.version!=1 || hdr.header_size!=header || hdr.section_size!=entry || hdr.count>=LORESERVE ||
+       hdr.sections<header || (hdr.sections&(word-1)) || !fits(hdr.sections,entry) ||
        (hdr.type!=1 && !extract_symbol && ((!dump_only() && output_format!=RAW) ||
                         (hdr.type!=2 && hdr.type!=3)))) return 0;
     // Static executables have absolute st_value fields. Do not change
     // section VMAs independently or pretend to rewrite a dynamic image.
     if(extract_symbol && hdr.type!=1 && (hdr.type!=2 || section_edits())) return 0;
     Section zero;
-    memcpy(&zero,source_bytes+hdr.sections,64);
+    elf_section(&zero,0);
     if(zero.type) return 0;
     sec_count=hdr.count;
     if(!sec_count) {
@@ -1108,8 +1182,9 @@ static int elf_read(void) {
         shstrings=zero.link;
     } else if(shstrings>=LORESERVE || zero.link) return 0;
     if(sec_count<2 || !shstrings || shstrings>=sec_count ||
-       !fits(hdr.sections,64ull*sec_count) || !section_tables()) return 0;
-    memcpy(sections,source_bytes+hdr.sections,sec_count*64);
+       !fits(hdr.sections,(U64)entry*sec_count) || !section_tables()) return 0;
+    if(elf32) for(unsigned i=0;i<sec_count;i++) elf_section(sections+i,i);
+    else memcpy(sections,source_bytes+hdr.sections,sec_count*sizeof(Section));
     for(unsigned i=1;i<sec_count;i++) {
         Section *s=sections+i;
         if(s->link>=sec_count || (s->alignment && !power2(s->alignment))) return 0;
@@ -1136,19 +1211,22 @@ static int elf_read(void) {
         if((s->flags&MERGE) && (!s->entsize || prior_size[i]%s->entsize)) return 0;
         if(s->type==SYMTAB) {
             if(symtab || !strings(s->link) || !s->size ||
-               s->entsize!=24 || s->size%24 || s->info>s->size/24 || (s->offset&7)) return 0;
+               s->entsize!=width || s->size%width || s->info>s->size/width ||
+               (s->offset&(word-1)) || s->size/width>LIMIT/sizeof(Symbol)) return 0;
             symtab=i;
-            symcount=s->size/24;
+            symcount=s->size/width;
             strtab=s->link;
-        } else if(s->type==RELA) {
-            if(!s->info || s->info>=sec_count || s->entsize!=24 || s->size%24 || (s->offset&7)) return 0;
+        } else if(relocation(s->type)) {
+            unsigned stride=word*(s->type==REL?2:3);
+            if((!elf32 && s->type==REL) || !s->info || s->info>=sec_count ||
+               s->entsize!=stride || s->size%stride || (s->offset&(word-1))) return 0;
         } else if(s->type==X86_64_UNWIND) {
-            if(!ends(names[i],".eh_frame") || s->link || s->info || (s->flags&(WRITE|EXEC))) return 0;
+            if(elf32 || !ends(names[i],".eh_frame") || s->link || s->info || (s->flags&(WRITE|EXEC))) return 0;
         } else if(s->type==LLVM_ADDRSIG) {
             if(!ends(names[i],".llvm_addrsig") || s->info || s->entsize ||
                (s->flags&(ALLOC|WRITE|EXEC))) return 0;
         } else if(pointer_array(s->type)) {
-            if(s->size%8 || (s->entsize && s->entsize!=8)) return 0;
+            if(s->size%word || (s->entsize && s->entsize!=word)) return 0;
         } else if(s->type!=PROGBITS && s->type!=NOBITS && s->type!=NOTE &&
                   s->type!=STRTAB && s->type!=GROUP) return 0;
     }
@@ -1161,11 +1239,11 @@ static int elf_read(void) {
     if(shndx && (!symtab || sections[shndx].link!=symtab ||
                  sections[shndx].size!=4ull*symcount)) return 0;
     if(symtab) {
-        const Symbol *tab=(const Symbol *)payload[symtab];
         for(unsigned i=0;i<symcount;i++) {
-            unsigned k=tab[i].index;
+            Symbol symbol=object_symbol(i);
+            unsigned k=symbol.index;
             unsigned extra=shndx?u32(payload[shndx]+4*i):0;
-            if(tab[i].name>=sections[strtab].size || (!i && k)) return 0;
+            if(symbol.name>=sections[strtab].size || (!i && k)) return 0;
             if(k==XINDEX) {
                 if(extra<LORESERVE || extra>=sec_count) return 0;
             } else if(extra || (k!=ABS && k!=COMMON &&
@@ -1185,35 +1263,37 @@ static int elf_read(void) {
                 if(!k || k>=symcount) return 0;
             }
         }
-        if(s->type!=RELA) continue;
+        if(!relocation(s->type)) continue;
         unsigned type=sections[s->info].type;
         if(!symtab || s->link!=symtab ||
            (type!=PROGBITS && type!=X86_64_UNWIND && type!=NOBITS && !pointer_array(type))) return 0;
         U64 size=prior_size[s->info];
-        const Reloc *r=(const Reloc *)payload[i];
-        for(unsigned j=0;j<s->size/24;j++) {
-            unsigned width=reloc_width((U32)r[j].info);
-            if(r[j].info>>32>=symcount || r[j].offset>size ||
-               (width<=LIMIT && width>size-r[j].offset)) return 0;
+        for(unsigned j=0;j<s->size/s->entsize;j++) {
+            Reloc r=elf_reloc(i,j);
+            unsigned bytes=reloc_width((U32)r.info);
+            if(r.info>>32>=symcount || r.offset>size ||
+               (bytes<=LIMIT && bytes>size-r.offset)) return 0;
         }
     }
     return 1;
 }
 
-// Build an ELF64 object containing a resource with the GNU binary symbols.
+// Build an ELF object containing a resource with the GNU binary symbols.
 static const char *resource_name[4];
 static Symbol resource_sym[4];
 static char resource_keys[3][4120];
 static int raw_read(const char *path) {
     memset(&hdr,0,sizeof hdr);
     memcpy(hdr.ident,"\177ELF\2\1\1",7);
-    hdr.type=1; hdr.machine=62; hdr.version=1;
-    hdr.header_size=hdr.section_size=64;
+    hdr.ident[4]=elf32?1:2;
+    hdr.type=1; hdr.machine=elf32?3:62; hdr.version=1;
+    hdr.header_size=elf32?sizeof(Header32):sizeof(Header);
+    hdr.section_size=elf32?sizeof(Section32):sizeof(Section);
     sec_count=5; shstrings=4;
     if(!section_tables()) return 0;
     symtab=2; strtab=3; symcount=4;
     sections[1]=(Section){.type=PROGBITS,.size=input_size,.alignment=1,.flags=WRITE|ALLOC};
-    sections[2]=(Section){.type=SYMTAB,.link=3,.info=1,.alignment=8,.entsize=24,.size=96};
+    sections[2]=(Section){.type=SYMTAB,.link=3,.info=1,.alignment=elf_word(),.entsize=symbol_size(),.size=4*symbol_size()};
     sections[3]=sections[4]=(Section){.type=STRTAB,.alignment=1};
     names[1]=".data"; names[2]=".symtab"; names[3]=".strtab"; names[4]=".shstrtab";
     payload[1]=source_bytes;
@@ -1778,6 +1858,18 @@ static int flatten(void) {
 // A relocation must fit in its entirety after an update. For instance,
 // an R_X86_64_PC32 still needs four bytes even if its first byte survives.
 static unsigned reloc_width(U32 type) {
+    if(elf32) {
+        // R_386_16/PC16 and R_386_8/PC8 use narrower implicit fields.
+        // Reject updates to unknown encodings instead of guessing a size.
+        if(type==0 || type==40) return 0;
+        if(type==20 || type==21) return 2;
+        if(type==22 || type==23) return 1;
+        if(type==41) return 8;
+        if((type>=1 && type<=4) || (type>=6 && type<=11) ||
+           (type>=14 && type<=19) || type==24 || type==28 ||
+           (type>=32 && type<=39) || type==42 || type==43) return 4;
+        return LIMIT+1;
+    }
     switch(type) {
     case 0: case 35: return 0;
     case 14: case 15: return 1;
@@ -1799,7 +1891,7 @@ static int layout(void) {
     int any=0;
     for(unsigned i=1;i<sec_count;i++) {
         Section *s=sections+i;
-        if(i==shndx || s->type==RELA || s->type==GROUP || (s->type==LLVM_ADDRSIG && all)) continue;
+        if(i==shndx || relocation(s->type) || s->type==GROUP || (s->type==LLVM_ADDRSIG && all)) continue;
         if(i==shstrings) new_index[i]=1;
         else if(i==symtab || i==strtab) new_index[i]=dwo!=EXTRACT_DWO && (!all || keep || add_count);
         else if(i>=original_count || selected(names[i])) {
@@ -1810,7 +1902,7 @@ static int layout(void) {
     if(only && !any) return 0;
     for(unsigned i=1;i<sec_count;i++) {
         Section *s=sections+i;
-        if(s->type==RELA && !extract_symbol && dwo!=EXTRACT_DWO && !all &&
+        if(relocation(s->type) && !extract_symbol && dwo!=EXTRACT_DWO && !all &&
            new_index[s->info] && !find_rule(REMOVE,names[i]))
             new_index[i]=1;
     }
@@ -1829,7 +1921,7 @@ static int layout(void) {
             for(unsigned j=4;j<sections[i].size;j+=4)
                 if(new_index[u32(payload[i]+j)]) out->size+=4;
         }
-        if(out->type==RELA) {
+        if(relocation(out->type)) {
             if(transform() && out->size) {
                 transform_error="cannot transform bytes with retained relocations";
                 return 0;
@@ -1837,13 +1929,13 @@ static int layout(void) {
             unsigned target=out->info;
             U64 size=updated[target]?sections[target].size:prior_size[target];
             out->info=new_index[target];
-            const Reloc *r=(const Reloc *)payload[i];
-            for(unsigned j=0;j<out->size/24;j++) {
-                U64 index=r[j].info>>32;
-                U64 offset=r[j].offset;
+            for(unsigned j=0;j<out->size/out->entsize;j++) {
+                Reloc r=elf_reloc(i,j);
+                U64 index=r.info>>32;
+                U64 offset=r.offset;
                 if(index>=symcount || offset>=size) return 0;
                 if(updated[target]) {
-                    unsigned width=reloc_width((U32)r[j].info);
+                    unsigned width=reloc_width((U32)r.info);
                     if(offset>=prior_size[target] || width>size-offset ||
                        width>prior_size[target]-offset) return 0;
                 }
@@ -1883,7 +1975,7 @@ static int layout(void) {
         // Keep ELF relocations and symbol values section-relative.
         // Address rules refer to the input name even after renaming.
         if(section_edits() && i<original_count && i!=symtab && i!=strtab && i!=shstrings &&
-           out->type!=GROUP && out->type!=RELA && out->type!=LLVM_ADDRSIG &&
+           out->type!=GROUP && !relocation(out->type) && out->type!=LLVM_ADDRSIG &&
            !place_section(rename?rename->name:names[i],out)) return 0;
         // Keep the sections that give each symbol its identity and rebuild
         // their structural tables. Only input contents disappear. An added
@@ -1968,22 +2060,21 @@ static int reserve_name(const char *original) {
     }
     return !name_conflict;
 }
-static const char *symbol_name(const Symbol *tab,unsigned i) {
+static const char *symbol_name(unsigned i) {
     return input_format==RAW ? resource_name[i] :
-           (const char *)payload[strtab]+tab[i].name;
+           (const char *)payload[strtab]+object_symbol(i).name;
 }
 
 // GNU objcopy drops empty groups and groups whose signature is explicitly
 // stripped. Otherwise the signature is needed even for a local symbol with
 // no relocation references. A local signature can be defined in .group.
 static int select_groups(void) {
-    const Symbol *tab=(const Symbol *)payload[symtab];
     for(unsigned i=1;i<original_count;i++) {
         const Section *s=sections+i;
         if(s->type!=GROUP || !selected(names[i])) continue;
-        unsigned k=symbol_section(tab,s->info);
+        unsigned k=symbol_section(s->info);
         if(k && k<sec_count && k!=i && !new_index[k]) continue;
-        const char *name=output_name(symbol_name(tab,s->info));
+        const char *name=output_name(symbol_name(s->info));
         if(!name) return 0;
         if(find_rule(DROP,name) || (all && !find_rule(KEEP,name))) continue;
         for(unsigned j=4;j<s->size;j+=4) {
@@ -2025,7 +2116,7 @@ static int prepare_additions(void) {
         symtab=sec_count++;
         strtab=shared?shstrings:sec_count++;
         symcount=1;
-        sections[symtab]=(Section){.type=SYMTAB,.size=24,.info=1,.link=strtab,.alignment=8,.entsize=24};
+        sections[symtab]=(Section){.type=SYMTAB,.size=symbol_size(),.info=1,.link=strtab,.alignment=elf_word(),.entsize=symbol_size()};
         names[symtab]=".symtab";
         payload[symtab]=(const byte *)&zero;
         if(!shared) {
@@ -2076,7 +2167,6 @@ static int assign_symbols(unsigned *count) {
     if(!symtab || !new_index[symtab]) return 1;
     if(add_count && !resolve_additions()) return 0;
     Section *syms=new_sections+new_index[symtab],*str=new_sections+new_index[strtab];
-    const Symbol *table=(const Symbol *)payload[symtab];
     unsigned first=1;
     sym_index[0]=0;
     memset(new_symbols,0,sizeof(Symbol));
@@ -2086,8 +2176,9 @@ static int assign_symbols(unsigned *count) {
     // First filter by original binding and section liveness. Use the index
     // vector to remember the requested binding plus one, or zero if dropped.
     for(unsigned i=1;i<symcount;i++) {
-        const Symbol *s=table+i;
-        const char *original=symbol_name(table,i);
+        Symbol symbol=object_symbol(i);
+        const Symbol *s=&symbol;
+        const char *original=symbol_name(i);
         const char *name=output_name(original);
         if(!name) return 0;
         int local=(s->info>>4)==STB_LOCAL,file=(s->info&15)==STT_FILE;
@@ -2101,7 +2192,7 @@ static int assign_symbols(unsigned *count) {
             discard=1;
         }
         if((keep_files && file) || find_rule(KEEP,name)) discard=0;
-        unsigned section=symbol_section(table,i);
+        unsigned section=symbol_section(i);
         if(section && !new_index[section]) discard=1;
         if(discard && required[i]) return 0;
         if(!discard && !reserve_name(original)) return 0;
@@ -2138,16 +2229,16 @@ static int assign_symbols(unsigned *count) {
                 .index=k?k:ABS,.value=a->value};
         }
         if(i==symcount || !sym_index[i]) continue;
-        Symbol v=table[i];
+        Symbol v=object_symbol(i);
         unsigned binding=sym_index[i]-1;
         v.info=(binding<<4)|(v.info&15);
-        unsigned section=symbol_section(table,i);
+        unsigned section=symbol_section(i);
         if(section) {
             unsigned k=new_index[section];
             if(k>=LORESERVE) { v.index=XINDEX; extended=1; }
             else v.index=k;
         }
-        const char *name=output_name(symbol_name(table,i));
+        const char *name=output_name(symbol_name(i));
         if(!name) return 0;
         int off=*name?add_string(name):(int)str->offset;
         if(off<0) return 0;
@@ -2157,7 +2248,7 @@ static int assign_symbols(unsigned *count) {
         sym_index[i]=pos;
     }
     str->size=used-str->offset;
-    syms->size=external*24;
+    syms->size=external*symbol_size();
     syms->info=first;
     // Rebuild SHNDX last, omitting it when no symbol needs the escape.
     if(extended) {
@@ -2258,7 +2349,7 @@ static unsigned encode_zlib(byte *out,unsigned capacity,const byte *in,unsigned 
 static int pack_debug_sections(void) {
     static byte *packed;
     int gnu=debug_mode==DEBUG_GNU;
-    unsigned header=gnu?12:24,pos=0;
+    unsigned header=gnu || elf32?12:24,pos=0;
     for(unsigned i=1;i<original_count;i++) {
         if(!new_index[i]) continue;
         Section *s=new_sections+new_index[i];
@@ -2269,13 +2360,13 @@ static int pack_debug_sections(void) {
         byte *p=packed+pos;
         unsigned n=s->size,z;
         Section orig;
-        memcpy(&orig,source_bytes+hdr.sections+64*i,64);
+        elf_section(&orig,i);
         // debug_contents already validated this stream. BFD reuses it
         // across header conversions unless the new framing would grow it
         // beyond the logical section size.
         const char *name=(const char *)payload[shstrings]+orig.name;
         if((orig.flags&SHF_COMPRESSED) || starts(name,".zdebug")) {
-            unsigned old=(orig.flags&SHF_COMPRESSED)?24:12;
+            unsigned old=(orig.flags&SHF_COMPRESSED) && !elf32?24:12;
             if(orig.size<old || payload[i]==source_bytes+orig.offset) return 0;
             z=orig.size-old;
             if(header+z>n) continue;
@@ -2302,25 +2393,49 @@ static int pack_debug_sections(void) {
             pos+=size;
         } else {
             put32(p,1);
-            put32(p+4,0);
-            put32(p+8,n);
-            put32(p+12,0);
-            put32(p+16,s->alignment);
-            put32(p+20,s->alignment>>32);
+            if(elf32) {
+                put32(p+4,n);
+                put32(p+8,s->alignment);
+            } else {
+                put32(p+4,0);
+                put32(p+8,n);
+                put32(p+12,0);
+                put32(p+16,s->alignment);
+                put32(p+20,s->alignment>>32);
+            }
             s->flags|=SHF_COMPRESSED;
-            s->alignment=8;
+            s->alignment=elf_word();
         }
+    }
+    return 1;
+}
+
+// Return false before publication when an address adjustment or a
+// newly added absolute symbol would silently wrap in an i386 object.
+static int write_elf32(unsigned count) {
+    if(hdr.entry>>32) return 0;
+    Header32 e={{0},hdr.type,hdr.machine,hdr.version,hdr.entry,hdr.programs,hdr.sections,
+                hdr.flags,hdr.header_size,hdr.program_size,hdr.program_count,
+                hdr.section_size,hdr.count,hdr.names};
+    memcpy(e.ident,hdr.ident,sizeof e.ident);
+    memcpy(result_bytes,&e,sizeof e);
+    Section32 *table=(Section32 *)(result_bytes+hdr.sections);
+    for(unsigned i=0;i<count;i++) {
+        const Section *s=new_sections+i;
+        if((s->flags|s->address|s->offset|s->size|s->alignment|s->entsize)>>32) return 0;
+        table[i]=(Section32){s->name,s->type,s->flags,s->address,s->offset,s->size,
+                            s->link,s->info,s->alignment,s->entsize};
     }
     return 1;
 }
 
 static int emit_elf(void) {
     unsigned n=layout();
-    if(!n || reserve(64,1)<0 || !assign_symbols(&n)) return 0;
+    if(!n || reserve(hdr.header_size,1)<0 || !assign_symbols(&n)) return 0;
     if(debug_mode>=DEBUG_GABI && !pack_debug_sections()) return 0;
     // Interleaving changes offsets, unlike a fixed-size byte reversal.
     // Only binary input has a known start/end/size symbol convention.
-    if(stride && input_format!=RAW && new_index[symtab] && new_sections[new_index[symtab]].size>24) {
+    if(stride && input_format!=RAW && new_index[symtab] && new_sections[new_index[symtab]].size>symbol_size()) {
         transform_error="cannot interleave with retained symbols";
         return 0;
     }
@@ -2334,18 +2449,19 @@ static int emit_elf(void) {
     for(unsigned i=1;i<sec_count;i++) {
         unsigned k=new_index[i];
         if(!k) continue;
-        // BFD synthesizes RELA names from the final target name. The
+        // BFD synthesizes relocation names from the final target name. The
         // relocation table itself usually lacks the target's ALLOC bit.
-        unsigned target=sections[i].type==RELA?sections[i].info:i;
+        unsigned target=relocation(sections[i].type)?sections[i].info:i;
         const char *prefix=prefix_for(target);
         int p;
         if(target!=i && ((prefix && *prefix) ||
            (debug_mode && (starts(names[target],".zdebug") ||
                            starts((const char *)payload[shstrings]+sections[target].name,".zdebug"))) ||
            find_rule(RENAME,(const char *)payload[shstrings]+sections[target].name))) {
-            p=reserve(5,1);
+            unsigned len=sections[i].type==REL?4:5;
+            p=reserve(len,1);
             if(p<0) return 0;
-            memcpy(result_bytes+p,".rela",5);
+            memcpy(result_bytes+p,".rela",len);
             if(add_prefixed(prefix,names[target])<0) return 0;
         } else p=add_prefixed(prefix,names[i]);
         if(p<0) return 0;
@@ -2369,26 +2485,35 @@ static int emit_elf(void) {
         s->offset=pos;
         byte *data=result_bytes+pos;
         if(i==symtab) {
-            memcpy(data,new_symbols,s->size);
+            if(!elf32) memcpy(data,new_symbols,s->size);
+            else {
+                Symbol32 *table=(Symbol32 *)data;
+                for(unsigned j=0;j<s->size/sizeof(Symbol32);j++) {
+                    const Symbol *v=new_symbols+j;
+                    if((v->value|v->size)>>32) return 0;
+                    table[j]=(Symbol32){v->name,v->value,v->size,v->info,v->other,v->index};
+                }
+            }
         } else if(i==shndx) {
             // Apply both permutations. The parallel table has one word
             // per output symbol, zero for every ordinary or special index.
             memset(data,0,s->size);
-            const Symbol *table=(const Symbol *)payload[symtab];
             for(unsigned j=1;j<symcount;j++) {
                 unsigned pos=sym_index[j];
                 if(pos && new_symbols[pos].index==XINDEX)
-                    put32(data+4*pos,new_index[symbol_section(table,j)]);
+                    put32(data+4*pos,new_index[symbol_section(j)]);
             }
             for(unsigned j=0;j<add_count;j++)
                 if(additions[j].index>=LORESERVE)
                     put32(data+4*additions[j].output,additions[j].index);
-        } else if(s->type==RELA) {
-            const Reloc *r=(const Reloc *)payload[i];
-            for(unsigned j=0;j<s->size/24;j++) {
-                Reloc v=r[j];
-                v.info=((U64)sym_index[v.info>>32]<<32)|(U32)v.info;
-                memcpy(data+24*j,&v,24);
+        } else if(relocation(s->type)) {
+            memcpy(data,payload[i],s->size);
+            for(unsigned j=0;j<s->size/s->entsize;j++) {
+                Reloc r=elf_reloc(i,j);
+                unsigned index=sym_index[r.info>>32];
+                byte *p=data+j*s->entsize;
+                if(elf32) put32(p+4,(index<<8)|(r.info&255));
+                else put32(p+12,index);
             }
         } else if(s->type==GROUP) {
             // sh_link follows the section map. sh_info instead names the
@@ -2424,7 +2549,7 @@ static int emit_elf(void) {
             if(n<s->size) memset(data+n,gap_byte,s->size-n);
         } else if(s->type!=NOBITS) memcpy(data,payload[i],s->size);
     }
-    int pos=reserve(n*64,8);
+    int pos=reserve(n*hdr.section_size,elf_word());
     if(pos<0) return 0;
     hdr.sections=pos;
     unsigned strings_index=new_index[shstrings];
@@ -2432,6 +2557,7 @@ static int emit_elf(void) {
     if(hdr.names==XINDEX) new_sections[0].link=strings_index;
     hdr.count=n>=LORESERVE?0:n;
     if(!hdr.count) new_sections[0].size=n;
+    if(elf32) return write_elf32(n);
     memcpy(result_bytes,&hdr,64);
     memcpy(result_bytes+pos,new_sections,n*64);
     return 1;
@@ -3077,11 +3203,17 @@ static const char *rewrite_object(const char *src) {
     if(hex_input) return firmware_decode()?0:"invalid, overlapping or oversized firmware input";
     int is_elf=fits(0,4) && u32(source_bytes)==0x464c457f;
     int coff=0;
+    elf32=0;
     if(input_format==RAW) {
+        elf32=output_format==ELF32;
         if(!raw_read(src)) return "not enough memory";
     }
-    else if(input_format==ELF || (input_format==AUTO && is_elf)) {
-        if(!elf_read()) return "invalid or unsupported ELF64 input";
+    else if(elf_format(input_format) || (input_format==AUTO && is_elf)) {
+        elf32=fits(0,5) && source_bytes[4]==1;
+        int target=elf32?ELF32:ELF;
+        if((elf_format(input_format) && input_format!=target) ||
+           (elf_format(output_format) && output_format!=target)) return "ELF class does not match target";
+        if(!elf_read()) return elf32?"invalid or unsupported ELF32 input":"invalid or unsupported ELF64 input";
     } else {
         if(!coff_read()) return "unsupported input format";
         if(((input_format==PE32 || output_format==PE32) && hdr.machine!=0x14c) ||
@@ -3090,12 +3222,12 @@ static const char *rewrite_object(const char *src) {
         coff=1;
     }
     if(elf_rules && (coff || output_format==RAW || output_format==COFF))
-        return "symbol binding requires ELF64 output";
+        return "symbol binding requires ELF output";
     if(dwo && (coff || input_format==RAW || output_format==RAW || output_format==COFF))
-        return "split DWARF requires ELF64 input and output";
+        return "split DWARF requires ELF input and output";
     if(debug_only && (coff || output_format==RAW || output_format==COFF))
-        return "separate debug information requires ELF64 output";
-    if(debug_mode && coff) return "debug compression options require ELF64 input";
+        return "separate debug information requires ELF output";
+    if(debug_mode && coff) return "debug compression options require ELF input";
     if(!coff) original_count=sec_count;
     if(only) {
         for(unsigned i=1;i<original_count;i++)
@@ -3104,7 +3236,7 @@ static const char *rewrite_object(const char *src) {
     }
     if(editing || dumps) {
         if(coff || output_format==COFF || (editing && output_format==RAW))
-            return "section files require ELF64 objects";
+            return "section files require ELF objects";
         const char *error=section_files();
         if(error) return error;
     }
@@ -3117,7 +3249,7 @@ static const char *rewrite_object(const char *src) {
         if(!flatten()) return "cannot extract selected sections";
     } else if(coff) {
         if(section_edits() || entry_edits()) return "cannot edit addresses in COFF output";
-        if(output_format==ELF) return "use objconv for COFF to ELF conversion";
+        if(elf_format(output_format)) return "use objconv for COFF to ELF conversion";
         if(hdr.type==2) return rewrite_pe();
         if(!emit_coff()) return "invalid or unsupported COFF object";
     } else {
@@ -3138,7 +3270,7 @@ enum { AR_HEADER=60, AR_MEMBERS=4096 };
 typedef struct {
     unsigned input,size,output,extra,name_len;
     unsigned symbols,count,strings;
-    byte coff_stride,indexed,import;
+    byte coff_stride,indexed,import,small;
 } ArMember;
 typedef struct {
     const byte *directory,*second,*longs;
@@ -3449,7 +3581,7 @@ static const char *ar_import(Archive *a,ArMember *m) {
     if(section_edits() || entry_edits()) return "cannot change addresses in a COFF import";
     if(extract_symbol) return "cannot extract sections from a COFF import";
     if(transform()) return "cannot transform bytes in a COFF import";
-    if(input_format==ELF || output_format==ELF || elf_rules || debug_only || dwo || editing || debug_mode)
+    if(elf_format(input_format) || elf_format(output_format) || elf_rules || debug_only || dwo || editing || debug_mode)
         return "ELF operation on a COFF import";
     // Neither the public thunk nor its IAT slot can be independently
     // removed or renamed without changing the meaning of the record.
@@ -3537,11 +3669,11 @@ static int ar_finish(Archive *a,unsigned body,byte *scratch) {
                     name=coff_symbol(s,strings,u32(strings),buf);
                     if(!name) return 0;
                 } else {
-                    const Symbol *s=(const Symbol *)table+j++;
-                    unsigned binding=s->info>>4,type=s->info&15;
-                    if(!s->index || type==STT_SECTION || type==STT_FILE ||
+                    Symbol s=read_symbol(table,j++,m->small);
+                    unsigned binding=s.info>>4,type=s.info&15;
+                    if(!s.index || type==STT_SECTION || type==STT_FILE ||
                        (binding!=STB_GLOBAL && binding!=STB_WEAK && binding!=10)) continue;
-                    name=(const char *)strings+s->name;
+                    name=(const char *)strings+s.name;
                 }
                 if(!*name) continue;
                 if(!ar_export(exports,scratch,&n,&bytes,i,name,0)) return 0;
@@ -3630,7 +3762,7 @@ static const char *rewrite_archive(byte *file,unsigned size) {
             const char *error=ar_import(a,m);
             if(error) return error;
         } else if(elf || coff) {
-            if((elf && input_format==COFF) || (coff && input_format==ELF))
+            if((elf && input_format==COFF) || (coff && elf_format(input_format)))
                 return "unexpected archive member format";
             const char *error=rewrite_object(0);
             if(error) return error;
@@ -3645,7 +3777,8 @@ static const char *rewrite_archive(byte *file,unsigned size) {
             } else if(symtab && new_index[symtab]) {
                 Section *s=new_sections+new_index[symtab];
                 m->symbols=s->offset;
-                m->count=s->size/24;
+                m->small=elf32;
+                m->count=s->size/symbol_size();
                 m->strings=new_sections[s->link].offset;
             }
         } else if(m->indexed) return "unrecognized indexed archive member";
@@ -3731,9 +3864,10 @@ int object_main(const char *args,int strip) {
         print(tool); print(": "); print(option_error); print("\r\n");
         return 1;
     }
-    if(action==3) { print(tool); print(" (KolibriOS64 ELF64)\r\n"); return 0; }
+    if(action==3) { print(tool); print(" (KolibriOS64 ELF32/ELF64)\r\n"); return 0; }
     if(action==4) {
-        print(tool); print(" targets for i386:x86-64\r\n"
+        print(tool); print(" targets for i386 and i386:x86-64\r\n"
+              "  elf32-i386               ELF32 relocatable objects\r\n"
               "  elf64-x86-64             ELF64 relocatable objects\r\n"
               "  pe-x86-64, pei-x86-64    AMD64 COFF objects and BigObj\r\n"
               "  binary                   raw bytes\r\n");
@@ -3743,7 +3877,7 @@ int object_main(const char *args,int strip) {
     }
     if(action!=1) {
         print(strip?"strip [-s|-S|--strip-unneeded] [-o file] object...\r\n":
-              "objcopy [-I binary] [-O binary|elf64-x86-64] input [output]\r\n"
+              "objcopy [-I binary] [-O binary|elf32-i386|elf64-x86-64] input [output]\r\n"
               "  -O ihex [--set-start address]   -I ihex -O binary\r\n"
               "  -O srec [--srec-len bytes] [--srec-forceS3] [--set-start address]\r\n"
               "  -I srec -O binary|ihex|srec\r\n"
@@ -3752,7 +3886,7 @@ int object_main(const char *args,int strip) {
               "  --set-start address   --change-start delta   --change-addresses delta\r\n"
               "  --adjust-start delta   --adjust-vma delta\r\n"
               "  --change-section-address name{=|+|-}value   --no-change-warnings\r\n"
-              "  --change-section-vma (ELF64)   --change-section-lma (binary)\r\n"
+              "  --change-section-vma (ELF)   --change-section-lma (binary)\r\n"
               "  -j section   --rename-section old=new[,flags]   --redefine-sym old=new\r\n"
               "  --redefine-syms file   --prefix-symbols prefix\r\n"
               "  --add-symbol name=[section:]value[,local|global|weak][,function|object][,before=name]\r\n"
@@ -3769,7 +3903,7 @@ int object_main(const char *args,int strip) {
               "  --extract-symbol  (keep symbols without section data or relocations)\r\n"
               "  --extract-dwo  (retain split DWARF sections only)\r\n"
               "  --compress-debug-sections[=zlib|zlib-gabi|zlib-gnu|none]\r\n"
-              "  --decompress-debug-sections  (ELF64 zlib DWARF)\r\n"
+              "  --decompress-debug-sections  (ELF zlib DWARF)\r\n"
               "  --add-gnu-debuglink file\r\n"
               "  --dump-section name=file   --set-section-flags name=flags\r\n");
         if(strip) print("  -o, --output-file file   write one object to file\r\n");
@@ -3779,7 +3913,7 @@ int object_main(const char *args,int strip) {
               "  -p  --preserve-dates  (copy access date and modification time)\r\n"
               "  -w  --wildcard  (enable symbol patterns, ! excludes matches)\r\n"
               "  --strip-dwo  (remove split DWARF sections)\r\n"
-              "  --only-keep-debug  (write a separate ELF64 debug object)\r\n"
+              "  --only-keep-debug  (write a separate ELF debug object)\r\n"
               "  -D  -U  (enable or disable deterministic archive headers)\r\n");
         return action==2 || count==0?0:1;
     }

@@ -47,6 +47,36 @@ strip --target elf64-x86-64 -g --output-file /small.o /unit.o
 objcopy -F pe-x86-64 --long-section-names=disable /wide.obj /short.obj
 ```
 
+## Original i386 ELF32 objects
+
+Both commands detect little-endian i386 ELF relocatables. Use
+`-F elf32-i386` to require this format. A binary import can select it
+with `-B i386` or `-O elf32-i386`. When both are given they must agree.
+
+```text
+objcopy -I binary -B i386 -O elf32-i386 /asset /asset32.o
+strip -g -o /lean.o /old.o
+objcopy --rename-section .text=.code /lean.o /code.o
+ar rcs /lib.a /code.o /asset32.o
+objcopy --redefine-sym legacy32=moved32 /lib.a /new.a
+ranlib /new.a
+```
+
+For i386, the tools remap the upper 24 bits of each relocation's
+`r_info` and keep implicit REL addends in the target bytes. RELA records
+keep their explicit addends. Renaming a section also updates the names
+of its relocation tables. Symbols and section addresses must fit in
+32 bits. The normalized workspaces allow up to 1,048,576 sections and
+2,796,202 symbols per object, including additions.
+
+An archive can contain both i386 and x86-64 objects. The tools preserve
+each member's architecture and rebuild an existing archive directory.
+KTCC can pick native x86-64 definitions from such a library. It cannot
+link i386 machine code into a native application. ELF class conversion
+and linked ELF32 executables are unsupported.
+
+## COFF section names
+
 For AMD64 COFF objects and BigObj, `--long-section-names=keep` (the
 default) and `enable` store names longer than eight bytes in the string
 table. The `disable` setting stores only the first eight bytes of the
@@ -152,7 +182,7 @@ present. When extracting a linked PE or ELF image to binary, the tool
 divides each section's load address by the stride, fills gaps with zeros
 and rejects overlapping slices.
 
-Object output transforms ELF64 PROGBITS or initialized AMD64 COFF data.
+Object output transforms ELF PROGBITS or initialized AMD64 COFF data.
 Use `-S` to discard relocations and symbols before interleaving an
 existing object. Retained relocations block both transforms, and retained
 symbols block interleaving because their offsets may change. Short import
@@ -184,10 +214,10 @@ divides the load addresses first, so `--pad-to` refers to the output
 address space. Relocatable input with all addresses zero uses the
 existing aligned section order and starts at zero.
 
-Padding an ELF64 resource built with `-I binary` adjusts both the end and
+Padding an ELF resource built with `-I binary` adjusts both the end and
 size symbols. The second command above makes the resource at least one
 page long. Padding is limited to binary output and wrapping binary input
-as an ELF64 resource. Apply section additions and updates separately.
+as an ELF resource. Apply section additions and updates separately.
 
 ## Placing sections
 
@@ -215,9 +245,9 @@ or rewrites embedded pointers. An addition or subtraction that would
 wrap is an error.
 
 `--change-section-address` and its alias `--adjust-section-vma` change the
-virtual address in ELF64 relocatable output or the load address when
+virtual address in ELF relocatable output or the load address when
 extracting a binary. The more specific `--change-section-vma` requires
-ELF64 output and `--change-section-lma` requires binary output. Use
+ELF output and `--change-section-lma` requires binary output. Use
 `name=value` to place a section or `name+value` and `name-value` to move it
 relative to its input address. Symbol values and relocation offsets stay
 relative to the section. COFF and PE address edits require binary output.
@@ -351,10 +381,10 @@ The COFF options `debug`, `share` and `noload` mark discardable
 initialized data, shared memory and linker removal respectively.
 Alignment, COMDAT ownership and retained relocations survive the edit.
 
-## Adding ELF64 symbols
+## Adding ELF symbols
 
 `--add-symbol name=[section:]value[,flags]` defines a zero-size symbol in
-an ELF64 relocatable output, including objects created from binary files.
+an ELF relocatable output, including objects created from binary files.
 Repeat the option to define several names. For example, publish a data
 field eight bytes into the section and a constant representing its size.
 
@@ -380,7 +410,7 @@ to each member and an existing index is rebuilt.
 
 ## Symbol names
 
-For an ELF64 or AMD64 COFF object, rename definitions and external
+For an ELF or AMD64 COFF object, rename definitions and external
 references together. For example, save these two lines in `/names`.
 
 ```text
@@ -456,7 +486,7 @@ objcopy --globalize-symbol slot -L helper -W fallback /unit.o /bind.o
 strip --strip-unneeded -o /lean.o /bind.o
 ```
 
-For ELF64, symbol rules match the final output name.
+For ELF, symbol rules match the final output name.
 For example, `--redefine-sym fallback=choice -W choice` makes `choice`
 weak. Stripping checks references and the original binding first.
 Localization takes precedence over weakening. Globalization applies
@@ -479,7 +509,7 @@ strip --strip-dwo -o /outline.o /unit.o
 
 Extraction copies sections ending in `.dwo` without the original symbols
 or relocations. Stripping removes only debug sections with that suffix.
-On archives the same rules apply to each ELF64 object. Stripping rebuilds
+On archives the same rules apply to each ELF object. Stripping rebuilds
 an existing symbol index. The extracted archive has no index.
 
 ## Extracting symbols
@@ -499,7 +529,7 @@ Layout tables, ELF groups, COFF section definitions
 and archive indexes are rebuilt. An explicit `--add-section` still supplies
 its own data. A `--dump-section` reads the original contents.
 
-Inputs may be ELF64 relocatables, static x86-64 ELF executables, AMD64
+Inputs may be ELF relocatables, static x86-64 ELF executables, AMD64
 COFF objects (including BigObj), or archives of such objects. Static
 executables retain absolute addresses and lose the entry point and
 program headers. Dynamic images, short imports and raw output are
@@ -508,7 +538,7 @@ section updates, debug splitting or compression.
 
 ## Clang and separate debug information
 
-Compress DWARF in a relocatable ELF64 object or static library, convert
+Compress DWARF in a relocatable ELF object or static library, convert
 between GNU and gABI headers, or expand it again.
 
 ```text
@@ -519,7 +549,8 @@ objcopy --decompress-debug-sections /compressed.o /plain.o
 objcopy --compress-debug-sections=none /compressed.a /plain.a
 ```
 
-The default, `zlib` and `zlib-gabi` use ELF64 `SHF_COMPRESSED`.
+The default, `zlib` and `zlib-gabi` use `SHF_COMPRESSED` with a
+12-byte ELF32 or 24-byte ELF64 header.
 `zlib-gnu` uses the older `.zdebug_*` names. The C encoder uses a 32 KiB
 LZ77 window and fixed Huffman codes. It leaves a plain section unchanged
 when the new bytes including the header would not save space. Converting
@@ -593,7 +624,7 @@ strip --strip-unneeded -o /lib/libproof.a /edit.a
 tcc /main.c -L/lib -lproof -o /go.bin
 ```
 
-The tools apply the options independently to each ELF64 or AMD64 COFF
+The tools apply the options independently to each ELF or AMD64 COFF
 object. Member order, duplicate names, GNU and BSD long names and plain data
 members are preserved. Existing symbol directories are rebuilt using
 the final definitions and member offsets. An unindexed library stays
@@ -644,9 +675,9 @@ archive is written only after every member has been processed.
 
 | Option | Effect |
 | --- | --- |
-| `-I binary`, `-O binary` | Embed bytes in an ELF64 object or extract initialized sections. |
+| `-I binary`, `-O binary` | Embed bytes in an ELF object or extract initialized sections. |
 | `-p`, `--preserve-dates` | Copy the access date and modification timestamp to the primary output. |
-| `--set-start value`, `--change-start delta` | Set or adjust the entry address for ELF64, Intel HEX and S-record outputs. |
+| `--set-start value`, `--change-start delta` | Set or adjust the entry address for ELF, Intel HEX and S-record outputs. |
 | `--change-addresses delta` | Shift section addresses and the entry point together. |
 | `--gap-fill byte`, `--pad-to address` | Fill gaps and extend the last selected range. |
 | `-j name`, `-R name` | Select or remove sections by pattern. Repeat for additional patterns. |
@@ -656,14 +687,14 @@ archive is written only after every member has been processed.
 | `--extract-dwo` | Copy only split DWARF sections with objcopy. |
 | `--extract-symbol` | Keep symbols and section identities while clearing the input data, relocations and entry point. |
 | `--strip-dwo` | Remove split DWARF with objcopy or strip. |
-| `--only-keep-debug` | Save a separate ELF64 debug object with objcopy or strip. |
+| `--only-keep-debug` | Save a separate ELF debug object with objcopy or strip. |
 | `--add-gnu-debuglink file` | Attach the separate file's basename and checksum using objcopy. |
 | `--rename-section old=new` | Rename a section. ELF and COFF accept a trailing comma-separated flag list. |
 | `--prefix-sections prefix` | Prefix input section names after renaming. |
 | `--prefix-alloc-sections prefix` | Override the general prefix for allocated input sections. |
 | `--set-section-flags name=flags` | Set ELF or COFF section attributes using alloc, data, readonly and code. The contents and load markers are accepted. |
 | `--redefine-sym old=new` | Rename a symbol. The relocation targets follow the rebuilt symbol table. |
-| `--add-symbol name=[section:]value[,flags]` | Add an absolute or section-relative ELF64 definition. |
+| `--add-symbol name=[section:]value[,flags]` | Add an absolute or section-relative ELF definition. |
 | `--redefine-syms file` | Read pairs of old and new names from a file. |
 | `--prefix-symbols prefix` | Prepend the prefix to all named symbols after renaming. |
 | `-L name`, `--localize-symbol name` | Make a global or weak ELF definition local. |
@@ -695,7 +726,7 @@ An I/O error on a later output leaves earlier completed dumps in place.
 
 ## Limits and checks
 
-- The file limit is 64 MiB, with up to 128 rules. ELF64 uses section zero
+- The file limit is 64 MiB, with up to 128 rules. ELF uses section zero
   for counts at or above 65,280 and for name-table indices that require
   `SHN_XINDEX`. The tools validate the linked `SHT_SYMTAB_SHNDX` table
   and rebuild it in output symbol order when any retained symbol needs a
@@ -709,18 +740,19 @@ An I/O error on a later output leaves earlier completed dumps in place.
   allow RAM for the active section table, source, rebuilt object,
   archive staging and enough disk space for atomic replacement.
   Added and updated payloads share a separate 64 MiB limit. Use these
-  options with ELF64 relocatables, including binary imports. Dumps also
+  options with ELF relocatables, including binary imports. Dumps also
   accept linked ELF64 inputs. Section edits and dumps target PROGBITS,
   NOTE and x86-64 unwind contents. NOBITS and ELF bookkeeping tables are
-  excluded. Separate debug objects and debug links require ELF64 output.
+  excluded. Separate debug objects and debug links require ELF output.
   Target-specific BFD extensions are outside this implementation.
 - An archive may have up to 4096 ordinary members with names up to 255
   bytes. The 64 MiB limit applies to the complete archive. Thin archives,
   path components and editing Mach-O objects
   are unsupported. Extract individual members before using
   `--dump-section` or `-O binary`.
-- Rewriting supports x86-64 ELF relocatable files with ordinary or extended
-  section indices, one optional symbol table and RELA relocations, and ordinary
+- Rewriting supports i386 and x86-64 ELF relocatable files with ordinary or
+  extended section indices, one optional symbol table and RELA relocations.
+  i386 also supports REL. Both tools accept ordinary
   AMD64 COFF objects up to [65,279 addressable sections](https://learn.microsoft.com/en-us/cpp/build/reference/bigobj-increase-number-of-sections-in-dot-obj-file).
   BigObj v2 also supports 32-bit section numbers and 20-byte symbols
   within the file and memory limits. Rewrites preserve the input format,
@@ -746,6 +778,7 @@ assembles both entry points with fasm2.
 python3 -B tools/gen-objcopy.py --clang clang-18
 ./build_fasm2.sh
 python3 -B tests/stage2-desktop/check-objcopy.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-elf32.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-dates.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-symbols.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-add-symbol.py --bin-dir build/fasm2 --require-llvm
