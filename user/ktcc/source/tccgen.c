@@ -3059,6 +3059,22 @@ static void parse_attribute(AttributeDef *ad)
 
 static void k64_static_assert(void);
 
+/* A GNU packed attribute may follow the closing brace. Compute the two
+   candidate layouts during the same parse, before anonymous fields are
+   flattened or an array bound expression could be evaluated twice. */
+static int k64_add_field(int *length, int size, int align)
+{
+    long start, end;
+    if (!align)
+        align = 1;
+    start = ((long)*length + align - 1) & -(long)align;
+    end = start + (size > 0 ? size : 0); /* flexible array */
+    if (end > 0x7fffffff)
+        tcc_error("aggregate too large");
+    *length = end;
+    return start;
+}
+
 /* enum/struct/union declaration. u is either VT_ENUM or VT_STRUCT */
 static void struct_decl(CType *type, AttributeDef *ad, int u)
 {
@@ -3066,6 +3082,7 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
     int bit_size, bit_pos, bsize, bt, lbit_pos, prevbt;
     Sym *s, *ss, *ass, **ps;
     int union_fields = 0, member_align = 1;
+    int packed_size = 0, packed_offset = 0;
     AttributeDef ad1;
     CType type1, btype;
 
@@ -3146,10 +3163,12 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
                     continue;
                 }
                 parse_btype(&btype, &ad1);
+                struct Attribute field_attributes = ad1.a;
                 while (1) {
 		    if (flexible)
 		        tcc_error("flexible array member '%s' not at the end of struct",
                               get_tok_str(v, NULL));
+                    ad1.a = field_attributes;
                     bit_size = -1;
                     v = 0;
                     type1 = btype;
@@ -3246,10 +3265,9 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
                            bit field */
                         if (lbit_pos == 0) {
                             if (a == TOK_STRUCT) {
-                                c = (c + align - 1) & -align;
-                                offset = c;
-                                if (size > 0)
-                                    c += size;
+                                offset = k64_add_field(&c, size, align);
+                                packed_offset = k64_add_field(&packed_size, size,
+                                                              ad1.a.aligned);
                             } else {
                                 offset = 0;
                                 if (size > c)
@@ -3290,6 +3308,10 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
                         union_fields += remaining;
                         for (ss = *member; ss; ss = ss->next)
                             if (ss->r == --remaining) ss->r = -1;
+                    } else {
+                        /* Flattening keeps the nested object's own layout. */
+                        for (ss = *member; ss; ss = ss->next)
+                            ss->packed_offset = packed_offset + (ss->c - offset);
                     }
                     if (tok == ';' || tok == TOK_EOF)
                         break;
@@ -3298,19 +3320,25 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
                 skip(';');
             }
             skip('}');
+            parse_attribute(ad);
+            if (ad->a.packed)
+                maxalign = member_align;
+            if (maxalign < ad->a.aligned)
+                maxalign = ad->a.aligned;
             if (a == TOK_UNION) {
-                /* A postfixed packed union (as in unwind-pe.h) can be
-                   resolved here because all member offsets are zero. */
-                parse_attribute(ad);
-                if (ad->a.packed)
-                    maxalign = member_align;
-                if (maxalign < ad->a.aligned)
-                    maxalign = ad->a.aligned;
                 for (ss = s->next; ss; ss = ss->next) {
                     --union_fields;
                     if (ss->r < 0) ss->r = union_fields;
                 }
+            } else if (ad->a.packed) {
+                c = packed_size;
+                for (ss = s->next; ss; ss = ss->next)
+                    ss->c = ss->packed_offset;
             }
+            /* The attributes describe the aggregate, not pointers to it. */
+            ad->a.packed = ad->a.aligned = 0;
+            if (c > 0x7fffffff - (maxalign - 1))
+                tcc_error("aggregate too large");
             /* store size and alignment */
             s->c = (c + maxalign - 1) & -maxalign;
             s->r = maxalign;

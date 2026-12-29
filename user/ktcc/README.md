@@ -172,6 +172,14 @@ works before the name or as a declarator suffix. KTCC diagnoses
 incompatible mode classes, unsupported modes such as TI or vector
 modes, and attributes applied directly to arrays, pointers or functions.
 
+KTCC accepts GNU `packed` and `__packed__` on a structure or union
+after the keyword or the closing brace. This includes the original
+clayer declarations for buf2d, BoxLib and msgbox. Pointers remain 64
+bits. Explicit field alignment and tail padding for an aligned record
+are preserved. On AMD64, small records containing unaligned scalar
+fields use the memory calling convention, including for returns and
+variadic arguments. Bit fields retain TinyCC's storage-unit layout.
+
 Include `<alloca.h>` to use caller-frame `alloca(n)` without a runtime
 helper. KTCC implements `__builtin_alloca(n)` and the GNU
 `__builtin_alloca_with_align(n, bits)` and

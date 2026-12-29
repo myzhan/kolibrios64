@@ -153,6 +153,13 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
 #ifdef I386_ASM_16
     a32 = o32 = 0;""")
             if f.name=='x86_64-gen.c':
+                marker='static X86_64_Mode classify_x86_64_inner(CType *ty)'
+                assert s.count(marker)==1
+                s=s.replace(marker,(app/'packed-abi.c').read_text()+'\n'+marker)
+                marker='        if (size > 16) {\n            mode = x86_64_mode_memory;'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker.replace('size > 16',
+                            'size > 16 || ((ty->t & VT_BTYPE) == VT_STRUCT && k64_unaligned(ty, 0))'))
                 # SSE-to-x87 promotion must spill a live ST(0) by its
                 # register number. RC_ST0 is the register class mask.
                 assert s.count('save_reg(RC_ST0);')==2
@@ -285,6 +292,13 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
         } else {
 '''+s[last:]
             if f.name=='tcc.h':
+                marker='typedef struct Sym {\n    int v;    /* symbol token */\n    int asm_label;    /* associated asm label */'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker.rsplit('\n',1)[0]+'''
+    union {
+        int asm_label;     /* associated asm label */
+        int packed_offset; /* temporary alternative for a struct field */
+    };''')
                 s=s.replace('#define VT_STRUCT_SHIFT 19',
                             '#define VT_LP64_LONG ((int)0x80000000) /* above bitfield width */\n'
                             '#define VT_STRUCT_SHIFT 19')
@@ -504,7 +518,21 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 # named access and nested anonymous aggregates.
                 marker='    Sym *s, *ss, *ass, **ps;'
                 assert s.count(marker)==1
-                s=s.replace(marker,marker+'\n    int union_fields = 0, member_align = 1;')
+                s=s.replace(marker,marker+'''
+    int union_fields = 0, member_align = 1;
+    int packed_size = 0, packed_offset = 0;''')
+                s=insert_gen('/* enum/struct/union declaration.',
+                             before=(app/'packed.c').read_text()+'\n')
+                s=insert_gen('                parse_btype(&btype, &ad1);',
+                             after='\n                struct Attribute field_attributes = ad1.a;')
+                s=insert_gen('                    bit_size = -1;',
+                             before='                    ad1.a = field_attributes;\n')
+                begin=s.index('                                c = (c + align - 1) & -align;')
+                end=s.index('                            } else {',begin)
+                s=s[:begin]+'''                                offset = k64_add_field(&c, size, align);
+                                packed_offset = k64_add_field(&packed_size, size,
+                                                              ad1.a.aligned);
+'''+s[end:]
                 # parse_attribute consumes its own closing parenthesis.
                 # Keep the following tag or opening brace for struct_decl.
                 marker="        parse_attribute(ad);\n        next();\n    }"
@@ -532,23 +560,33 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                         union_fields += remaining;
                         for (ss = *member; ss; ss = ss->next)
                             if (ss->r == --remaining) ss->r = -1;
+                    } else {
+                        /* Flattening keeps the nested object's own layout. */
+                        for (ss = *member; ss; ss = ss->next)
+                            ss->packed_offset = packed_offset + (ss->c - offset);
                     }
 """+marker)
                 marker='            /* store size and alignment */'
                 assert s.count(marker)==1
-                s=s.replace(marker,"""            if (a == TOK_UNION) {
-                /* A postfixed packed union (as in unwind-pe.h) can be
-                   resolved here because all member offsets are zero. */
-                parse_attribute(ad);
-                if (ad->a.packed)
-                    maxalign = member_align;
-                if (maxalign < ad->a.aligned)
-                    maxalign = ad->a.aligned;
+                s=s.replace(marker,"""            parse_attribute(ad);
+            if (ad->a.packed)
+                maxalign = member_align;
+            if (maxalign < ad->a.aligned)
+                maxalign = ad->a.aligned;
+            if (a == TOK_UNION) {
                 for (ss = s->next; ss; ss = ss->next) {
                     --union_fields;
                     if (ss->r < 0) ss->r = union_fields;
                 }
+            } else if (ad->a.packed) {
+                c = packed_size;
+                for (ss = s->next; ss; ss = ss->next)
+                    ss->c = ss->packed_offset;
             }
+            /* The attributes describe the aggregate, not pointers to it. */
+            ad->a.packed = ad->a.aligned = 0;
+            if (c > 0x7fffffff - (maxalign - 1))
+                tcc_error("aggregate too large");
 """+marker)
                 first=s.index('            /* gr: skip fields from same union')
                 end=s.index('            if (no_oblock && f == NULL)',first)
