@@ -7,9 +7,9 @@ tool_main:
         push r13
         push r12
         push rbx
-        sub rsp, 248
+        sub rsp, 264
         xor eax, eax
-        mov qword[rbp - 160], rax
+        mov qword[rbp - 184], rax
         mov r12d, 0
         test rdi, rdi
         je obj2def_LBB0_24
@@ -57,9 +57,9 @@ obj2def_LBB0_12:
         je obj2def_LBB0_20
 obj2def_LBB0_15:
         cmp r8b, 32
-        jb obj2def_LBB0_334
+        jb obj2def_LBB0_406
         cmp r9, 4094
-        jg obj2def_LBB0_334
+        jg obj2def_LBB0_406
         mov byte[r9 + rax], r8b
         inc r9
         jmp obj2def_LBB0_19
@@ -74,9 +74,9 @@ obj2def_LBB0_19:
         jmp obj2def_LBB0_9
 obj2def_LBB0_20:
         test r10d, r10d
-        jne obj2def_LBB0_334
+        jne obj2def_LBB0_406
         cmp r9, rdx
-        je obj2def_LBB0_334
+        je obj2def_LBB0_406
         mov byte[r9 + rax], 0
         inc r9
         mov qword[rcx + 8*r12], rsi
@@ -85,13 +85,13 @@ obj2def_LBB0_20:
         jmp obj2def_LBB0_2
 obj2def_LBB0_23:
         test r12d, r12d
-        js obj2def_LBB0_334
+        js obj2def_LBB0_406
 obj2def_LBB0_24:
         push 1
         pop r14
         lea rcx, [paths]
         xor eax, eax
-        mov qword[rbp - 176], rax
+        mov qword[rbp - 200], rax
         xor r15d, r15d
         xor ebx, ebx
 obj2def_LBB0_25:
@@ -107,7 +107,7 @@ obj2def_LBB0_27:
         mov qword[rcx + 8*rdx], r13
         jmp obj2def_LBB0_38
 obj2def_LBB0_28:
-        mov qword[rbp - 168], rdx
+        mov qword[rbp - 192], rdx
         mov rdi, r13
         lea rsi, [obj2def_L_str]
         call same
@@ -120,17 +120,17 @@ obj2def_LBB0_30:
         lea rsi, [obj2def_L_str_1]
         call same
         test eax, eax
-        jne obj2def_LBB0_331
+        jne obj2def_LBB0_403
         mov rdi, r13
         lea rsi, [obj2def_L_str_2]
         call same
         test eax, eax
-        jne obj2def_LBB0_331
+        jne obj2def_LBB0_403
         mov rdi, r13
         lea rsi, [obj2def_L_str_3]
         call same
         test eax, eax
-        jne obj2def_LBB0_331
+        jne obj2def_LBB0_403
         mov rdi, r13
         lea rsi, [obj2def_L_str_4]
         call same
@@ -149,7 +149,7 @@ obj2def_LBB0_30:
 obj2def_LBB0_36:
         push 1
         pop rax
-        mov qword[rbp - 160], rax
+        mov qword[rbp - 184], rax
 obj2def_LBB0_37:
         lea rcx, [paths]
 obj2def_LBB0_38:
@@ -161,9 +161,9 @@ obj2def_LBB0_39:
         call same
         test eax, eax
         lea rcx, [paths]
-        mov rdx, qword[rbp - 168]
+        mov rdx, qword[rbp - 192]
         je obj2def_LBB0_27
-        cmp qword[rbp - 176], 0
+        cmp qword[rbp - 200], 0
         jne obj2def_LBB0_43
         inc r15d
         cmp r15d, r12d
@@ -171,47 +171,47 @@ obj2def_LBB0_39:
         movsxd rax, r15d
         mov rdx, qword[rcx + 8*rax]
         mov rax, rdx
-        mov qword[rbp - 176], rdx
+        mov qword[rbp - 200], rdx
         cmp byte[rdx], 0
         jne obj2def_LBB0_38
 obj2def_LBB0_43:
         lea rdi, [obj2def_L_str_8]
-        jmp obj2def_LBB0_333
+        jmp obj2def_LBB0_405
 obj2def_LBB0_44:
         test ebx, ebx
-        je obj2def_LBB0_330
-        mov qword[rbp - 168], rdx
+        je obj2def_LBB0_402
+        mov qword[rbp - 192], rdx
         mov edi, 70837134
         call object_reserve
         test rax, rax
-        jle obj2def_LBB0_332
+        jle obj2def_LBB0_404
         mov rcx, -4294967296
         mov qword[output], rax
-        mov qword[rbp - 208], rax
+        mov qword[rbp - 232], rax
         add rax, 67108864
         mov qword[primary], rax
         xor r14d, r14d
         lea rax, [rcx + 1]
-        mov qword[rbp - 216], rax
+        mov qword[rbp - 240], rax
         xor ebx, ebx
 obj2def_LBB0_47:
         lea rax, [paths]
-        mov rcx, qword[rbp - 168]
+        mov rcx, qword[rbp - 192]
         cmp r14, rcx
-        je obj2def_LBB0_329
-        mov dword[rbp - 148], ebx
-        mov qword[rbp - 184], r14
+        je obj2def_LBB0_401
+        mov dword[rbp - 172], ebx
+        mov qword[rbp - 208], r14
         mov r14, qword[rax + 8*r14]
         mov rdi, r14
         call length
         mov r15d, eax
         lea rdx, [r14 - 1]
-        mov rax, qword[rbp - 216]
+        mov rax, qword[rbp - 240]
         mov rcx, -4294967296
         xor r12d, r12d
 obj2def_LBB0_49:
         cmp r15, r12
-        je obj2def_LBB0_113
+        je obj2def_LBB0_109
         mov rbx, r12
         mov sil, byte[rdx + r15]
         and sil, -2
@@ -222,40 +222,40 @@ obj2def_LBB0_49:
         cmp sil, 46
         jne obj2def_LBB0_49
         cmp r15d, r12d
-        je obj2def_LBB0_113
+        je obj2def_LBB0_109
         mov rdx, r15
         sub rdx, r12
         lea r13, [rdx + 4]
         cmp r13d, 4095
-        ja obj2def_LBB0_113
+        ja obj2def_LBB0_109
         mov esi, r15d
         sub esi, ecx
         cmp byte[r14 + rsi], 46
-        jne obj2def_LBB0_113
+        jne obj2def_LBB0_109
         mov ecx, r15d
         sub ecx, eax
         cmp byte[r14 + rcx], 47
-        je obj2def_LBB0_113
+        je obj2def_LBB0_109
         inc rdx
         mov eax, edx
-        mov qword[rbp - 48], rax
+        mov qword[rbp - 56], rax
         lea rdi, [r14 + rax]
-        mov qword[rbp - 56], rdi
+        mov qword[rbp - 88], rdi
         lea rsi, [obj2def_L_str_14]
         call matches
-        mov dword[rbp - 64], eax
+        mov dword[rbp - 48], eax
         test eax, eax
         jne obj2def_LBB0_58
-        mov rdi, qword[rbp - 56]
+        mov rdi, qword[rbp - 88]
         lea rsi, [obj2def_L_str_15]
         call matches
         test eax, eax
         jne obj2def_LBB0_58
-        mov rdi, qword[rbp - 56]
+        mov rdi, qword[rbp - 88]
         lea rsi, [obj2def_L_str_16]
         call matches
         test eax, eax
-        je obj2def_LBB0_113
+        je obj2def_LBB0_109
 obj2def_LBB0_58:
         mov eax, r13d
         mov ecx, r15d
@@ -274,9 +274,9 @@ obj2def_LBB0_61:
         and dword[used], 0
         lea ecx, [r15 + 2]
         add r15d, 3
-        mov r12, qword[rbp - 176]
+        mov r12, qword[rbp - 200]
         test r12, r12
-        mov rdx, qword[rbp - 48]
+        mov rdx, qword[rbp - 56]
         mov byte[rdx + rdi], 100
         mov byte[rcx + rdi], 101
         mov byte[r15 + rdi], 102
@@ -284,19 +284,19 @@ obj2def_LBB0_61:
         cmove r12, r14
         mov al, byte[r12]
         test al, al
-        je obj2def_LBB0_113
+        je obj2def_LBB0_109
         lea rcx, [r12 + 1]
         xor ebx, ebx
 obj2def_LBB0_63:
         test al, al
         je obj2def_LBB0_68
         cmp al, 32
-        jb obj2def_LBB0_113
+        jb obj2def_LBB0_109
         cmp al, 34
-        je obj2def_LBB0_113
+        je obj2def_LBB0_109
         movzx edx, al
         cmp edx, 127
-        je obj2def_LBB0_113
+        je obj2def_LBB0_109
         cmp al, 59
         push 1
         pop rax
@@ -308,44 +308,44 @@ obj2def_LBB0_68:
         lea rdi, [obj2def_L_str_18]
         call append
         test eax, eax
-        je obj2def_LBB0_113
+        je obj2def_LBB0_109
         test ebx, ebx
         je obj2def_LBB0_71
         lea rdi, [obj2def_L_str_19]
         call append
         test eax, eax
-        je obj2def_LBB0_113
+        je obj2def_LBB0_109
 obj2def_LBB0_71:
         mov rdi, r12
         call append
         test eax, eax
-        je obj2def_LBB0_113
+        je obj2def_LBB0_109
         test ebx, ebx
         lea rdi, [obj2def_L_str_20]
         lea rax, [obj2def_L_str_21]
         cmove rdi, rax
         call append
         test eax, eax
-        je obj2def_LBB0_113
-        cmp dword[rbp - 64], 0
+        je obj2def_LBB0_109
+        cmp dword[rbp - 48], 0
         je obj2def_LBB0_82
         mov rdi, r14
         call lib_open
         test rax, rax
-        js obj2def_LBB0_113
+        js obj2def_LBB0_109
         mov r15, rax
         xor r14d, r14d
         mov ebx, dword[used]
 obj2def_LBB0_76:
         mov rdi, r15
         mov esi, r14d
-        lea rdx, [rbp - 288]
+        lea rdx, [rbp - 304]
         call lib_name
         mov r12, rax
         test rax, rax
         js obj2def_LBB0_80
         je obj2def_LBB0_79
-        lea rdi, [rbp - 288]
+        lea rdi, [rbp - 304]
         push 64
         pop rsi
         call emit_name
@@ -358,165 +358,177 @@ obj2def_LBB0_80:
         mov rdi, r15
         call lib_close
         cmp r12, -3
-        jne obj2def_LBB0_113
+        jne obj2def_LBB0_109
         mov eax, dword[used]
         cmp eax, ebx
-        ja obj2def_LBB0_110
-        jmp obj2def_LBB0_113
+        ja obj2def_LBB0_106
+        jmp obj2def_LBB0_109
 obj2def_LBB0_82:
         mov rdi, r14
         call object_load
         test rax, rax
-        jle obj2def_LBB0_113
+        jle obj2def_LBB0_109
         mov rdi, rax
         and qword[refs], 0
         lea rax, [rdx - 4]
-        xor r12d, r12d
+        xor r14d, r14d
         cmp rax, 67108860
-        ja obj2def_LBB0_108
+        ja obj2def_LBB0_104
         mov qword[object], rdi
         mov dword[file_size], edx
-        mov r14d, dword[rdi]
-        xor r12d, r12d
-        cmp r14d, 1179403647
-        jne obj2def_LBB0_103
-        cmp edx, 64
-        jb obj2def_LBB0_104
-        cmp word[rdi + 4], 258
-        jne obj2def_LBB0_104
+        mov r12d, dword[rdi]
+        xor r14d, r14d
+        cmp r12d, 1179403647
+        jne obj2def_LBB0_99
+        cmp edx, 52
+        jb obj2def_LBB0_100
+        cmp byte[rdi + 5], 1
+        jne obj2def_LBB0_100
         mov r13, rdi
         cmp byte[rdi + 6], 1
-        jne obj2def_LBB0_105
+        jne obj2def_LBB0_101
         cmp word[r13 + 16], 1
-        jne obj2def_LBB0_105
-        cmp word[r13 + 18], 62
-        jne obj2def_LBB0_105
+        jne obj2def_LBB0_101
         cmp dword[r13 + 20], 1
-        jne obj2def_LBB0_105
-        cmp word[r13 + 52], 64
-        jne obj2def_LBB0_105
-        cmp word[r13 + 56], 0
-        jne obj2def_LBB0_105
-        cmp word[r13 + 58], 64
-        jne obj2def_LBB0_105
-        movzx eax, word[r13 + 60]
-        mov dword[sections], eax
-        cmp eax, 65279
-        ja obj2def_LBB0_105
+        jne obj2def_LBB0_101
         mov r15, rdx
-        mov rdx, qword[r13 + 40]
-        cmp rdx, 64
-        jb obj2def_LBB0_105
-        mov ecx, edx
-        and ecx, 7
-        jne obj2def_LBB0_105
-        mov rcx, r15
-        sub rcx, rdx
-        jb obj2def_LBB0_105
-        cmp rcx, 64
-        jb obj2def_LBB0_105
-        mov rsi, r13
-        lea rdi, [rdx + r13]
-        mov qword[rbp - 56], rdi
-        mov qword[section_headers], rdi
-        cmp dword[r13 + rdx + 4], 0
-        jne obj2def_LBB0_105
-        mov rdx, qword[rbp - 56]
-        mov rdx, qword[rdx + 32]
-        test eax, eax
-        je obj2def_LBB0_199
-        cmp eax, 1
-        je obj2def_LBB0_105
-        test rdx, rdx
-        je obj2def_LBB0_201
-        jmp obj2def_LBB0_105
-obj2def_LBB0_103:
+        mov dl, byte[r13 + 4]
+        xor eax, eax
+        xor ecx, ecx
+        push 3
+        pop rsi
+        mov ebx, edx
+        cmp dl, 1
+        setne dl
+        sete cl
+        push 64
+        pop r8
+        mov r9d, r8d
+        push 52
+        pop rdi
+        cmove r9d, edi
+        mov dword[rbp - 56], r9d
+        mov dword[elf32], ecx
+        mov ecx, r8d
+        push 40
+        pop rdi
+        cmove ecx, edi
+        je obj2def_LBB0_93
+        cmp r15d, 64
+        jb obj2def_LBB0_101
+        push 62
+        pop rsi
+        cmp bl, 2
+        jne obj2def_LBB0_101
+obj2def_LBB0_93:
+        movzx edi, word[r13 + 18]
+        cmp esi, edi
+        jne obj2def_LBB0_101
+        mov edi, dword[rbp - 56]
+        mov esi, edi
+        mov qword[rbp - 88], rsi
+        movzx esi, word[r13 + rsi - 12]
+        cmp edi, esi
+        jne obj2def_LBB0_101
+        mov rsi, qword[rbp - 88]
+        cmp word[r13 + rsi - 8], 0
+        jne obj2def_LBB0_101
+        mov rsi, qword[rbp - 88]
+        movzx esi, word[r13 + rsi - 6]
+        cmp ecx, esi
+        jne obj2def_LBB0_101
+        xor esi, esi
+        mov rdi, qword[rbp - 88]
+        movzx edi, word[r13 + rdi - 4]
+        mov dword[rbp - 48], edi
+        mov dword[sections], edi
+        cmp bl, 1
+        setne sil
+        lea rsi, [8*rsi + 32]
+        jne obj2def_LBB0_162
+        mov edi, dword[r13 + rsi]
+        jmp obj2def_LBB0_163
+obj2def_LBB0_99:
         cmp edx, 20
-        jae obj2def_LBB0_117
-obj2def_LBB0_104:
+        jae obj2def_LBB0_113
+obj2def_LBB0_100:
         mov r13, rdi
-obj2def_LBB0_105:
+obj2def_LBB0_101:
         mov rdi, qword[refs]
         test rdi, rdi
-        je obj2def_LBB0_107
+        je obj2def_LBB0_103
         call object_free
-obj2def_LBB0_107:
+obj2def_LBB0_103:
         mov rdi, r13
-obj2def_LBB0_108:
+obj2def_LBB0_104:
         call object_free
-        test r12d, r12d
-        je obj2def_LBB0_113
+        test r14d, r14d
+        je obj2def_LBB0_109
         mov eax, dword[used]
-obj2def_LBB0_110:
+obj2def_LBB0_106:
         mov rsi, qword[output]
         mov edx, eax
         lea rdi, [destination]
         call save_output
         test rax, rax
-        js obj2def_LBB0_113
-        cmp dword[rbp - 160], 0
-        je obj2def_LBB0_116
+        js obj2def_LBB0_109
+        cmp dword[rbp - 184], 0
+        je obj2def_LBB0_112
         lea rdi, [obj2def_L_str_17]
         call print
         lea rdi, [destination]
         call print
-        mov ebx, dword[rbp - 148]
-        mov r14, qword[rbp - 184]
-        jmp obj2def_LBB0_114
-obj2def_LBB0_113:
+        mov ebx, dword[rbp - 172]
+        mov r14, qword[rbp - 208]
+        jmp obj2def_LBB0_110
+obj2def_LBB0_109:
         lea rdi, [obj2def_L_str_10]
         call print
         lea rax, [paths]
-        mov r14, qword[rbp - 184]
+        mov r14, qword[rbp - 208]
         mov rdi, qword[rax + 8*r14]
         call print
         push 1
         pop rbx
-obj2def_LBB0_114:
+obj2def_LBB0_110:
         lea rdi, [obj2def_L_str_11]
         call print
-obj2def_LBB0_115:
+obj2def_LBB0_111:
         inc r14
         jmp obj2def_LBB0_47
-obj2def_LBB0_116:
-        mov ebx, dword[rbp - 148]
-        mov r14, qword[rbp - 184]
-        jmp obj2def_LBB0_115
-obj2def_LBB0_117:
-        cmp r14d, -65536
-        mov qword[rbp - 48], rdx
+obj2def_LBB0_112:
+        mov ebx, dword[rbp - 172]
+        mov r14, qword[rbp - 208]
+        jmp obj2def_LBB0_111
+obj2def_LBB0_113:
+        cmp r12d, -65536
+        jne obj2def_LBB0_119
         mov r13, rdi
-        jne obj2def_LBB0_124
         cmp edx, 56
-        jb obj2def_LBB0_105
+        jb obj2def_LBB0_101
         cmp word[r13 + 4], 2
-        jb obj2def_LBB0_105
-        cmp word[r13 + 6], -31132
-        jne obj2def_LBB0_105
+        jne obj2def_LBB0_101
+        mov rbx, rdx
         xor eax, eax
         lea rsi, [coff_table.uuid]
         mov rdi, r13
-obj2def_LBB0_122:
+obj2def_LBB0_117:
         cmp rax, 16
-        je obj2def_LBB0_163
+        je obj2def_LBB0_157
         mov cl, byte[rdi + rax + 12]
         lea rdx, [rax + 1]
         cmp cl, byte[rax + rsi]
         mov rax, rdx
-        je obj2def_LBB0_122
-        jmp obj2def_LBB0_105
-obj2def_LBB0_124:
-        movzx ebx, r14w
-        cmp bx, -31132
-        je obj2def_LBB0_126
-        cmp ebx, 332
-        jne obj2def_LBB0_105
-obj2def_LBB0_126:
-        mov dword[rbp - 56], ebx
-        cmp word[r13 + 16], 0
-        jne obj2def_LBB0_105
-        mov ebx, r14d
-        shr ebx, 16
+        je obj2def_LBB0_117
+        jmp obj2def_LBB0_101
+obj2def_LBB0_119:
+        mov r13, rdi
+        cmp word[rdi + 16], 0
+        jne obj2def_LBB0_101
+        mov rbx, rdx
+        mov eax, r12d
+        shr eax, 16
+        mov dword[rbp - 56], eax
         mov dword[coff_stride], 18
         push 8
         pop rax
@@ -524,946 +536,1311 @@ obj2def_LBB0_126:
         pop rdx
         push 18
         pop rcx
-        mov dword[rbp - 120], ecx
+        mov dword[rbp - 64], ecx
         push 20
-obj2def_LBB0_128:
         pop rcx
-        mov edi, ebx
-        mov dword[sections], ebx
+        mov esi, r12d
+        mov word[rbp - 88], r12w
+obj2def_LBB0_121:
+        mov esi, dword[rbp - 56]
+        mov dword[sections], esi
         mov rsi, r13
         mov eax, dword[r13 + rax]
-        mov qword[rbp - 72], rax
+        mov qword[rbp - 48], rax
         mov eax, dword[r13 + rdx]
-        mov qword[rbp - 88], rax
+        mov qword[rbp - 128], rax
         mov dword[count], eax
-        test ebx, ebx
-        je obj2def_LBB0_105
-        mov rax, qword[rbp - 48]
+        cmp word[rbp - 88], -31132
+        je obj2def_LBB0_123
+        movzx eax, word[rbp - 88]
+        cmp eax, 332
+        jne obj2def_LBB0_101
+obj2def_LBB0_123:
+        cmp dword[rbp - 56], 0
+        je obj2def_LBB0_101
+        mov eax, ebx
         sub eax, ecx
-        xor r12d, r12d
+        xor r14d, r14d
         xor edx, edx
         push 40
         pop rsi
         div esi
-        cmp ebx, eax
-        ja obj2def_LBB0_105
+        cmp dword[rbp - 56], eax
+        ja obj2def_LBB0_101
         mov eax, ecx
         add rax, r13
         mov qword[section_headers], rax
-        imul eax, ebx, 40
+        imul eax, dword[rbp - 56], 40
         add eax, ecx
         mov dword[coff_head], eax
-        cmp dword[rbp - 72], eax
-        jb obj2def_LBB0_105
-        xor r12d, r12d
+        cmp dword[rbp - 48], eax
+        jb obj2def_LBB0_101
+        xor r14d, r14d
         mov eax, 67108864
         xor edx, edx
-        div dword[rbp - 120]
-        cmp dword[rbp - 88], eax
-        ja obj2def_LBB0_105
-        mov rax, qword[rbp - 72]
-        cmp eax, dword[rbp - 48]
-        ja obj2def_LBB0_105
-        mov eax, dword[rbp - 120]
-        mov rcx, qword[rbp - 88]
-        mov qword[rbp - 104], rax
+        div dword[rbp - 64]
+        cmp dword[rbp - 128], eax
+        ja obj2def_LBB0_101
+        cmp dword[rbp - 48], ebx
+        ja obj2def_LBB0_101
+        mov eax, dword[rbp - 64]
+        mov rcx, qword[rbp - 128]
+        mov qword[rbp - 120], rax
         imul rcx, rax
-        mov qword[rbp - 112], rcx
-        lea eax, [rcx + 4]
-        mov rcx, qword[rbp - 48]
-        sub rcx, qword[rbp - 72]
-        cmp rcx, rax
-        jb obj2def_LBB0_105
-        mov rcx, r13
-        add rcx, qword[rbp - 72]
-        mov qword[symbols], rcx
-        mov rax, qword[rbp - 112]
         mov qword[rbp - 96], rcx
-        mov eax, dword[rax + rcx]
-        mov qword[rbp - 128], rax
-        cmp rax, 4
-        jb obj2def_LBB0_105
-        mov rax, qword[rbp - 72]
-        mov rcx, qword[rbp - 112]
-        add eax, ecx
-        cmp eax, dword[rbp - 48]
-        ja obj2def_LBB0_105
-        mov rcx, qword[rbp - 48]
-        sub rcx, rax
-        cmp rcx, qword[rbp - 128]
-        jb obj2def_LBB0_105
+        lea eax, [rcx + 4]
+        mov rcx, rbx
+        sub rcx, qword[rbp - 48]
+        cmp rcx, rax
+        jb obj2def_LBB0_101
+        mov rcx, r13
+        add rcx, qword[rbp - 48]
+        mov qword[symbols], rcx
         mov rax, qword[rbp - 96]
-        add qword[rbp - 112], rax
-        cmp dword[rbp - 128], 4
-        je obj2def_LBB0_140
-        mov rax, qword[rbp - 128]
+        mov qword[rbp - 136], rcx
+        mov eax, dword[rax + rcx]
+        mov qword[rbp - 112], rax
+        cmp rax, 4
+        jb obj2def_LBB0_101
+        mov rax, qword[rbp - 48]
+        mov rcx, qword[rbp - 96]
+        add eax, ecx
+        cmp eax, ebx
+        ja obj2def_LBB0_101
+        mov rcx, rbx
+        sub rcx, rax
+        cmp rcx, qword[rbp - 112]
+        jb obj2def_LBB0_101
+        mov rax, qword[rbp - 136]
+        add qword[rbp - 96], rax
+        cmp dword[rbp - 112], 4
+        je obj2def_LBB0_134
+        mov rax, qword[rbp - 112]
         dec eax
-        mov rcx, qword[rbp - 112]
+        mov rcx, qword[rbp - 96]
         cmp byte[rcx + rax], 0
-        jne obj2def_LBB0_105
-obj2def_LBB0_140:
+        jne obj2def_LBB0_101
+obj2def_LBB0_134:
         mov rax, qword[primary]
-        mov qword[rbp - 64], rax
+        mov qword[rbp - 80], rax
         xor r15d, r15d
         xor eax, eax
-        mov qword[rbp - 144], rax
-obj2def_LBB0_141:
-        mov rax, qword[rbp - 88]
+        mov qword[rbp - 104], rax
+obj2def_LBB0_135:
+        mov rax, qword[rbp - 128]
         sub eax, r15d
-        jbe obj2def_LBB0_168
+        jbe obj2def_LBB0_171
         mov edx, r15d
-        imul edx, dword[rbp - 120]
-        add rdx, qword[rbp - 96]
-        mov rcx, qword[rbp - 104]
-        mov qword[rbp - 80], rdx
+        imul edx, dword[rbp - 64]
+        add rdx, qword[rbp - 136]
+        mov rcx, qword[rbp - 120]
+        mov qword[rbp - 72], rdx
         movzx ecx, byte[rcx + rdx - 1]
-        cmp r14d, -65536
-        jne obj2def_LBB0_151
-        xor r12d, r12d
+        cmp r12d, -65536
+        jne obj2def_LBB0_145
+        xor r14d, r14d
         cmp eax, ecx
-        jbe obj2def_LBB0_105
-        mov rax, qword[rbp - 80]
+        jbe obj2def_LBB0_101
+        mov rax, qword[rbp - 72]
         mov eax, dword[rax + 12]
-        cmp eax, ebx
-        jbe obj2def_LBB0_146
+        cmp eax, dword[rbp - 56]
+        jbe obj2def_LBB0_140
         cmp eax, -2
-        jb obj2def_LBB0_105
-obj2def_LBB0_146:
+        jb obj2def_LBB0_101
+obj2def_LBB0_140:
         cmp ecx, 1
-        jne obj2def_LBB0_153
-        mov rdx, qword[rbp - 80]
+        jne obj2def_LBB0_147
+        mov rdx, qword[rbp - 72]
         cmp byte[rdx + 18], 3
-        jne obj2def_LBB0_153
-        mov rdx, qword[rbp - 80]
+        jne obj2def_LBB0_147
+        mov rdx, qword[rbp - 72]
         cmp byte[rdx + 34], 5
-        jne obj2def_LBB0_153
-        mov rsi, qword[rbp - 80]
+        jne obj2def_LBB0_147
+        mov rsi, qword[rbp - 72]
         movzx edx, word[rsi + 32]
         movzx esi, word[rsi + 36]
         shl esi, 16
         lea edi, [rsi + rdx]
         dec edi
-        cmp edi, ebx
-        jae obj2def_LBB0_105
+        cmp edi, dword[rbp - 56]
+        jae obj2def_LBB0_101
         or esi, edx
         cmp esi, eax
-        jne obj2def_LBB0_153
-        jmp obj2def_LBB0_105
-obj2def_LBB0_151:
+        jne obj2def_LBB0_147
+        jmp obj2def_LBB0_101
+obj2def_LBB0_145:
         cmp eax, ecx
-        jbe obj2def_LBB0_299
-        mov rax, qword[rbp - 80]
+        jbe obj2def_LBB0_364
+        mov rax, qword[rbp - 72]
         movzx eax, word[rax + 12]
-obj2def_LBB0_153:
+obj2def_LBB0_147:
         inc ecx
         mov dl, 1
-obj2def_LBB0_154:
+obj2def_LBB0_148:
         mov esi, r15d
-        mov rdi, qword[rbp - 64]
+        mov rdi, qword[rbp - 80]
         mov byte[rdi + rsi], dl
         inc r15d
         xor edx, edx
         dec ecx
-        jne obj2def_LBB0_154
-        mov rdi, qword[rbp - 80]
+        jne obj2def_LBB0_148
+        mov rdi, qword[rbp - 72]
         cmp dword[rdi], 0
         push 8
         pop rsi
-        jne obj2def_LBB0_160
-        mov rcx, qword[rbp - 80]
+        jne obj2def_LBB0_154
+        mov rcx, qword[rbp - 72]
         mov ecx, dword[rcx + 4]
-        xor r12d, r12d
+        xor r14d, r14d
         cmp rcx, 4
-        jb obj2def_LBB0_105
-        cmp ecx, dword[rbp - 128]
-        jae obj2def_LBB0_105
-        mov rdx, qword[rbp - 112]
+        jb obj2def_LBB0_101
+        cmp ecx, dword[rbp - 112]
+        jae obj2def_LBB0_101
+        mov rdx, qword[rbp - 96]
         cmp byte[rdx + rcx], 0
-        je obj2def_LBB0_105
-        mov rdx, qword[rbp - 112]
+        je obj2def_LBB0_101
+        mov rdx, qword[rbp - 96]
         lea rdi, [rdx + rcx]
-        mov rdx, qword[rbp - 128]
+        mov rdx, qword[rbp - 112]
         mov esi, edx
         sub esi, ecx
-obj2def_LBB0_160:
+obj2def_LBB0_154:
         test eax, eax
-        je obj2def_LBB0_141
+        je obj2def_LBB0_135
         call is_table
         test eax, eax
-        je obj2def_LBB0_141
-        xor r12d, r12d
-        cmp qword[rbp - 144], 0
-        mov rax, qword[rbp - 80]
-        mov qword[rbp - 144], rax
-        je obj2def_LBB0_141
-        jmp obj2def_LBB0_105
-obj2def_LBB0_163:
+        je obj2def_LBB0_135
+        xor r14d, r14d
+        cmp qword[rbp - 104], 0
+        mov rax, qword[rbp - 72]
+        mov qword[rbp - 104], rax
+        je obj2def_LBB0_135
+        jmp obj2def_LBB0_101
+obj2def_LBB0_157:
         cmp dword[rdi + 28], 0
-        jne obj2def_LBB0_105
+        jne obj2def_LBB0_101
         cmp dword[r13 + 32], 0
-        jne obj2def_LBB0_105
+        jne obj2def_LBB0_101
         cmp dword[r13 + 36], 0
-        jne obj2def_LBB0_105
+        jne obj2def_LBB0_101
         cmp dword[r13 + 40], 0
-        jne obj2def_LBB0_105
+        jne obj2def_LBB0_101
+        mov rax, r13
+        movzx ecx, word[r13 + 6]
+        mov word[rbp - 88], cx
         mov dword[coff_stride], 20
-        mov ebx, dword[r13 + 44]
-        mov dword[rbp - 56], 34404
+        mov eax, dword[r13 + 44]
+        mov dword[rbp - 56], eax
         push 48
         pop rax
         push 52
         pop rdx
         push 20
         pop rcx
-        mov dword[rbp - 120], ecx
+        mov dword[rbp - 64], ecx
         push 56
-        jmp obj2def_LBB0_128
-obj2def_LBB0_168:
-        xor r12d, r12d
-        cmp qword[rbp - 144], 0
-        je obj2def_LBB0_105
-        cmp r14d, -65536
-        jne obj2def_LBB0_245
-        mov rax, qword[rbp - 48]
-        lea edi, [rax + 7]
+        pop rcx
+        jmp obj2def_LBB0_121
+obj2def_LBB0_162:
+        mov rdi, qword[r13 + rsi]
+obj2def_LBB0_163:
+        cmp word[rbp - 48], -257
+        ja obj2def_LBB0_101
+        cmp rdi, qword[rbp - 88]
+        jb obj2def_LBB0_101
+        mov al, dl
+        lea edx, [4*rax + 4]
+        mov qword[rbp - 128], rdx
+        dec edx
+        mov qword[rbp - 80], rdx
+        test edi, edx
+        jne obj2def_LBB0_101
+        mov rsi, r15
+        sub rsi, rdi
+        jb obj2def_LBB0_101
+        mov edx, ecx
+        cmp rsi, rdx
+        jb obj2def_LBB0_101
+        mov r8, r13
+        lea rdx, [rdi + r13]
+        mov qword[section_headers], rdx
+        cmp dword[r13 + rdi + 4], 0
+        jne obj2def_LBB0_101
+        push 32
+        pop r8
+        cmp bl, 1
+        push 20
+        pop rdi
+        cmove r8, rdi
+        mov qword[rbp - 72], r8
+        jne obj2def_LBB0_214
+        mov rdi, qword[rbp - 72]
+        mov edi, dword[rdx + rdi]
+        jmp obj2def_LBB0_215
+obj2def_LBB0_171:
+        xor r14d, r14d
+        cmp qword[rbp - 104], 0
+        je obj2def_LBB0_101
+        cmp r12d, -65536
+        jne obj2def_LBB0_263
+        lea edi, [rbx + 7]
         shr edi, 3
         call object_reserve
-        mov qword[rbp - 48], rax
+        mov qword[rbp - 56], rax
         test rax, rax
-        jle obj2def_LBB0_105
-        mov r15d, dword[coff_stride]
-        mov ebx, dword[count]
+        jle obj2def_LBB0_101
+        mov ebx, dword[coff_stride]
+        mov r15d, dword[count]
         mov edx, dword[coff_head]
-        mov rdi, qword[rbp - 48]
+        mov rdi, qword[rbp - 56]
         xor esi, esi
-        mov dword[rbp - 80], edx
+        mov dword[rbp - 128], edx
         call claim
         test eax, eax
-        je obj2def_LBB0_205
-        imul ebx, r15d
-        add ebx, dword[rbp - 128]
-        mov rdi, qword[rbp - 48]
-        mov rsi, qword[rbp - 72]
-        mov edx, ebx
+        je obj2def_LBB0_213
+        imul r15d, ebx
+        add r15d, dword[rbp - 112]
+        mov rdi, qword[rbp - 56]
+        mov rsi, qword[rbp - 48]
+        mov edx, r15d
         call claim
         test eax, eax
-        je obj2def_LBB0_205
+        je obj2def_LBB0_213
         mov eax, dword[sections]
-        mov qword[rbp - 128], rax
+        mov qword[rbp - 136], rax
         mov rax, qword[section_headers]
-        mov qword[rbp - 112], rax
+        mov qword[rbp - 64], rax
         mov rax, qword[object]
-        mov qword[rbp - 104], rax
+        mov qword[rbp - 72], rax
         mov eax, dword[file_size]
-        mov dword[rbp - 188], eax
+        mov dword[rbp - 112], eax
         mov eax, dword[count]
-        mov dword[rbp - 72], eax
+        mov dword[rbp - 96], eax
         mov rax, qword[primary]
-        mov qword[rbp - 88], rax
-        xor eax, eax
         mov qword[rbp - 120], rax
-obj2def_LBB0_174:
-        mov rax, qword[rbp - 120]
-        cmp rax, qword[rbp - 128]
-        je obj2def_LBB0_244
-        imul ecx, dword[rbp - 120], 40
-        mov rax, qword[rbp - 112]
-        mov edx, dword[rax + rcx + 36]
-        mov dword[rbp - 96], edx
+        xor eax, eax
+        mov qword[rbp - 80], rax
+obj2def_LBB0_177:
+        mov rax, qword[rbp - 80]
+        cmp rax, qword[rbp - 136]
+        je obj2def_LBB0_262
+        imul ecx, dword[rbp - 80], 40
+        mov rax, qword[rbp - 64]
+        mov r15d, dword[rax + rcx + 36]
         mov edx, dword[rax + rcx + 16]
-        mov qword[rbp - 64], rdx
-        mov r15, rcx
+        mov qword[rbp - 48], rdx
+        mov rbx, rcx
         mov esi, dword[rax + rcx + 20]
         test esi, esi
-        jne obj2def_LBB0_178
-        cmp dword[rbp - 64], 0
-        je obj2def_LBB0_178
-        mov eax, dword[rbp - 96]
+        jne obj2def_LBB0_181
+        cmp dword[rbp - 48], 0
+        je obj2def_LBB0_181
+        mov eax, r15d
         and eax, 128
-        je obj2def_LBB0_205
-obj2def_LBB0_178:
+        je obj2def_LBB0_213
+obj2def_LBB0_181:
         test esi, esi
-        je obj2def_LBB0_180
-        mov rdi, qword[rbp - 48]
-        mov rdx, qword[rbp - 64]
+        je obj2def_LBB0_183
+        mov rdi, qword[rbp - 56]
+        mov rdx, qword[rbp - 48]
         call claim
         test eax, eax
-        je obj2def_LBB0_205
-obj2def_LBB0_180:
-        mov rdx, r15
-        add rdx, qword[rbp - 112]
-        mov rdi, qword[rbp - 104]
-        mov esi, dword[rbp - 188]
-        mov qword[rbp - 200], rdx
-        mov ecx, dword[rbp - 80]
-        lea r8, [rbp - 288]
-        lea r9, [rbp - 132]
+        je obj2def_LBB0_213
+obj2def_LBB0_183:
+        mov rdx, rbx
+        add rdx, qword[rbp - 64]
+        mov rdi, qword[rbp - 72]
+        mov esi, dword[rbp - 112]
+        mov qword[rbp - 152], rdx
+        mov ecx, dword[rbp - 128]
+        lea r8, [rbp - 304]
+        lea r9, [rbp - 160]
         call relocation_table
         test eax, eax
-        je obj2def_LBB0_205
-        mov eax, dword[rbp - 96]
+        je obj2def_LBB0_213
+        mov eax, r15d
         shr eax, 24
         and eax, 1
-        mov r15d, dword[rbp - 288]
+        mov r15d, dword[rbp - 304]
         imul esi, eax, -10
         add esi, r15d
-        mov ebx, dword[rbp - 132]
+        mov ebx, dword[rbp - 160]
         add eax, ebx
         imul edx, eax, 10
-        mov rdi, qword[rbp - 48]
+        mov rdi, qword[rbp - 56]
         call claim
         test eax, eax
-        je obj2def_LBB0_205
-        add r15, qword[rbp - 104]
+        je obj2def_LBB0_213
+        add r15, qword[rbp - 72]
         imul rax, rbx, 10
         xor ecx, ecx
-obj2def_LBB0_183:
+obj2def_LBB0_186:
         cmp rax, rcx
-        je obj2def_LBB0_197
-        mov edx, ecx
-        and edx, -2
-        movzx edi, word[r15 + rdx + 8]
-        test edi, edi
-        je obj2def_LBB0_196
-        mov esi, dword[r15 + rdx + 4]
+        je obj2def_LBB0_211
+        mov edi, ecx
+        and edi, -2
+        movzx esi, word[r15 + rdi + 8]
+        test esi, esi
+        je obj2def_LBB0_210
+        mov edx, dword[r15 + rdi + 4]
+        cmp word[rbp - 88], 332
+        je obj2def_LBB0_192
+        cmp si, 15
+        jne obj2def_LBB0_192
+        test rcx, rcx
+        je obj2def_LBB0_213
+        cmp word[r15 + rdi - 2], 14
+        je obj2def_LBB0_210
+        jmp obj2def_LBB0_213
+obj2def_LBB0_192:
+        cmp word[rbp - 88], 332
+        jne obj2def_LBB0_198
+        cmp esi, 20
+        ja obj2def_LBB0_213
+        mov r8d, 591366
+        bt r8d, esi
+        jb obj2def_LBB0_201
+        mov r8d, 1185984
+        bt r8d, esi
+        jae obj2def_LBB0_203
+        push 4
+        jmp obj2def_LBB0_197
+obj2def_LBB0_198:
+        cmp si, 16
+        ja obj2def_LBB0_213
         push 8
         pop r8
-        cmp edi, 1
-        je obj2def_LBB0_192
-        cmp edi, 10
-        je obj2def_LBB0_190
-        cmp edi, 15
-        jne obj2def_LBB0_191
-        test rcx, rcx
-        je obj2def_LBB0_205
-        cmp word[r15 + rdx - 2], 14
-        je obj2def_LBB0_196
-        jmp obj2def_LBB0_205
-obj2def_LBB0_190:
+        cmp esi, 1
+        je obj2def_LBB0_204
+        cmp esi, 10
+        jne obj2def_LBB0_202
+obj2def_LBB0_201:
         push 2
+obj2def_LBB0_197:
         pop r8
-        jmp obj2def_LBB0_192
-obj2def_LBB0_191:
+        jmp obj2def_LBB0_204
+obj2def_LBB0_202:
         xor r8d, r8d
-        cmp di, 12
+        cmp esi, 12
         setne r8b
         lea r8, [r8 + 2*r8]
         inc r8
-obj2def_LBB0_192:
-        cmp di, 16
-        ja obj2def_LBB0_205
-        cmp esi, dword[rbp - 72]
-        jae obj2def_LBB0_205
-        mov rdi, qword[rbp - 88]
-        cmp byte[rdi + rsi], 0
-        je obj2def_LBB0_205
-        mov edx, dword[r15 + rdx]
-        add r8, rdx
-        cmp r8, qword[rbp - 64]
-        ja obj2def_LBB0_205
-obj2def_LBB0_196:
+        jmp obj2def_LBB0_204
+obj2def_LBB0_203:
+        mov r8d, 303104
+        bt r8d, esi
+        push 1
+        pop r8
+        jae obj2def_LBB0_213
+obj2def_LBB0_204:
+        mov edi, dword[r15 + rdi]
+        add rdi, r8
+        cmp rdi, qword[rbp - 48]
+        ja obj2def_LBB0_213
+        cmp word[rbp - 88], 332
+        jne obj2def_LBB0_208
+        cmp si, 20
+        jne obj2def_LBB0_208
+        cmp edx, -1
+        je obj2def_LBB0_210
+obj2def_LBB0_208:
+        cmp edx, dword[rbp - 96]
+        jae obj2def_LBB0_213
+        mov rsi, qword[rbp - 120]
+        cmp byte[rsi + rdx], 0
+        je obj2def_LBB0_213
+obj2def_LBB0_210:
         add rcx, 10
-        jmp obj2def_LBB0_183
-obj2def_LBB0_197:
-        mov rax, qword[rbp - 200]
+        jmp obj2def_LBB0_186
+obj2def_LBB0_211:
+        mov rax, qword[rbp - 152]
         mov esi, dword[rax + 28]
         movzx eax, word[rax + 34]
         imul edx, eax, 6
-        mov rdi, qword[rbp - 48]
+        mov rdi, qword[rbp - 56]
         call claim
         test eax, eax
-        je obj2def_LBB0_205
-        inc qword[rbp - 120]
-        jmp obj2def_LBB0_174
-obj2def_LBB0_199:
-        lea rax, [rdx - 1048577]
-        cmp rax, -983297
-        jb obj2def_LBB0_105
-        mov dword[sections], edx
-        mov eax, edx
-obj2def_LBB0_201:
-        mov edi, eax
-        mov qword[rbp - 64], rdi
-        shl rdi, 6
-        cmp rcx, rdi
-        jb obj2def_LBB0_105
-        movzx eax, word[r13 + 62]
-        mov rcx, qword[rbp - 56]
-        mov esi, dword[rcx + 40]
-        cmp eax, 65535
-        je obj2def_LBB0_206
-        cmp ax, -257
-        ja obj2def_LBB0_105
-        test esi, esi
-        mov esi, eax
-        je obj2def_LBB0_207
-        jmp obj2def_LBB0_105
-obj2def_LBB0_205:
-        mov rdi, qword[rbp - 48]
+        je obj2def_LBB0_213
+        inc qword[rbp - 80]
+        jmp obj2def_LBB0_177
+obj2def_LBB0_213:
+        mov rdi, qword[rbp - 56]
         call object_free
-        jmp obj2def_LBB0_105
-obj2def_LBB0_206:
-        cmp esi, 65280
-        jb obj2def_LBB0_105
-obj2def_LBB0_207:
-        cmp esi, dword[rbp - 64]
-        jae obj2def_LBB0_105
-        xor eax, eax
-        mov qword[rbp - 72], rax
-        push 1
-        pop r8
-        push 64
-        pop r9
-        xor ecx, ecx
-obj2def_LBB0_209:
-        cmp rdi, r9
+        jmp obj2def_LBB0_101
+obj2def_LBB0_214:
+        mov rdi, qword[rbp - 72]
+        mov rdi, qword[rdx + rdi]
+obj2def_LBB0_215:
+        cmp dword[rbp - 48], 0
+        je obj2def_LBB0_218
+        test rdi, rdi
+        jne obj2def_LBB0_101
+        cmp word[rbp - 48], 1
+        jne obj2def_LBB0_221
+        jmp obj2def_LBB0_101
+obj2def_LBB0_218:
+        cmp bl, 1
+        mov r8d, 1048576
+        mov r9d, 1677721
+        cmove r8, r9
+        cmp rdi, 65280
+        jb obj2def_LBB0_101
+        cmp rdi, r8
+        ja obj2def_LBB0_101
+        mov dword[sections], edi
+        mov dword[rbp - 48], edi
+obj2def_LBB0_221:
+        imul ecx, dword[rbp - 48]
+        cmp rsi, rcx
+        jb obj2def_LBB0_101
+        xor esi, esi
+        cmp bl, 1
+        setne sil
+        mov rcx, qword[rbp - 88]
+        movzx ecx, word[r13 + rcx - 2]
+        shl esi, 4
+        mov qword[rbp - 136], rsi
+        mov edx, dword[rdx + rsi + 24]
+        mov dword[rbp - 96], edx
+        cmp ecx, 65535
         je obj2def_LBB0_225
-        mov r10d, r9d
-        and r10d, -64
-        mov rax, qword[rbp - 56]
-        mov edx, dword[rax + r10 + 4]
-        cmp edx, 8
-        je obj2def_LBB0_224
-        add r10, qword[rbp - 56]
-        mov r11, qword[r10 + 24]
-        xor r12d, r12d
-        mov rbx, r15
-        sub rbx, r11
-        jb obj2def_LBB0_105
-        mov rax, qword[r10 + 32]
-        cmp rbx, rax
-        jb obj2def_LBB0_105
-        cmp edx, 18
-        je obj2def_LBB0_219
-        cmp edx, 2
-        jne obj2def_LBB0_224
-        cmp dword[rbp - 72], 0
-        jne obj2def_LBB0_105
-        xor r12d, r12d
-        xor edx, edx
-        push 24
-        pop rbx
-        div rbx
-        test r11b, 7
-        jne obj2def_LBB0_105
-        cmp qword[r10 + 56], 24
-        jne obj2def_LBB0_105
-        mov eax, r8d
-        mov qword[rbp - 72], rax
-        test rdx, rdx
-        je obj2def_LBB0_224
-        jmp obj2def_LBB0_105
-obj2def_LBB0_219:
-        test rcx, rcx
-        jne obj2def_LBB0_105
-        cmp qword[r10 + 8], 0
-        jne obj2def_LBB0_105
-        cmp dword[r10 + 44], 0
-        jne obj2def_LBB0_105
-        test r11b, 3
-        jne obj2def_LBB0_105
-        cmp qword[r10 + 56], 4
-        mov rcx, r10
-        jne obj2def_LBB0_105
-obj2def_LBB0_224:
-        add r9, 64
-        inc r8d
-        jmp obj2def_LBB0_209
+        cmp cx, -257
+        ja obj2def_LBB0_101
+        cmp dword[rbp - 96], 0
+        mov dword[rbp - 96], ecx
+        je obj2def_LBB0_226
+        jmp obj2def_LBB0_101
 obj2def_LBB0_225:
-        test esi, esi
-        je obj2def_LBB0_231
-        shl esi, 6
-        xor r12d, r12d
-        mov rax, qword[rbp - 56]
-        cmp dword[rax + rsi + 4], 3
-        jne obj2def_LBB0_105
-        mov rax, qword[rbp - 56]
-        mov rax, qword[rax + rsi + 32]
-        test rax, rax
-        je obj2def_LBB0_105
-        mov rdx, qword[rbp - 56]
-        mov rdx, qword[rdx + rsi + 24]
-        cmp byte[r13 + rdx], 0
-        jne obj2def_LBB0_105
-        add rdx, r13
-        cmp byte[rdx + rax - 1], 0
-        jne obj2def_LBB0_105
-        cmp dword[rbp - 72], 0
-        jne obj2def_LBB0_232
-        jmp obj2def_LBB0_105
-obj2def_LBB0_231:
-        cmp dword[rbp - 72], 0
-        je obj2def_LBB0_299
-obj2def_LBB0_232:
-        mov rax, qword[rbp - 72]
-        mov esi, eax
-        shl esi, 6
-        add rsi, qword[rbp - 56]
-        xor r12d, r12d
-        cmp dword[rbp - 64], eax
-        cmovbe rsi, r12
-        mov eax, dword[rsi + 40]
-        test eax, eax
-        je obj2def_LBB0_105
-        cmp dword[rbp - 64], eax
-        jbe obj2def_LBB0_105
-        shl eax, 6
-        mov rdx, qword[rbp - 56]
-        cmp dword[rdx + rax + 4], 3
-        jne obj2def_LBB0_105
-        mov rdx, qword[rbp - 56]
-        mov rdx, qword[rdx + rax + 32]
-        test rdx, rdx
-        je obj2def_LBB0_105
-        mov r15, rdx
-        mov rdx, qword[rbp - 56]
-        mov rax, qword[rdx + rax + 24]
-        cmp byte[r13 + rax], 0
-        jne obj2def_LBB0_105
-        mov rdx, r13
-        add rdx, rax
-        lea eax, [r15 - 1]
-        mov qword[rbp - 120], rdx
-        cmp byte[rdx + rax], 0
-        jne obj2def_LBB0_105
-        mov rax, qword[rsi + 24]
-        add rax, r13
-        mov qword[rbp - 88], rax
-        mov qword[symbols], rax
-        mov rax, qword[rsi + 32]
-        xor r12d, r12d
+        cmp dword[rbp - 96], 65280
+        jb obj2def_LBB0_101
+obj2def_LBB0_226:
+        mov ecx, dword[rbp - 96]
+        cmp ecx, dword[rbp - 48]
+        jae obj2def_LBB0_101
+        lea ecx, [8*rax + 16]
+        add qword[rbp - 136], 24
         xor edx, edx
-        push 24
-        pop rdi
-        div rdi
-        mov dword[count], eax
-        test eax, eax
-        je obj2def_LBB0_105
-        cmp dword[rsi + 44], eax
-        ja obj2def_LBB0_105
-        and qword[section_indices], 0
-        test rcx, rcx
-        je obj2def_LBB0_256
-        mov rdx, qword[rbp - 72]
-        cmp dword[rcx + 40], edx
-        jne obj2def_LBB0_105
-        mov edx, eax
-        shl rdx, 2
-        cmp qword[rcx + 32], rdx
-        jne obj2def_LBB0_105
-        mov rdx, qword[rcx + 24]
-        add rdx, r13
-        mov rcx, rdx
-        mov qword[rbp - 80], rdx
-        mov qword[section_indices], rdx
-        jmp obj2def_LBB0_257
-obj2def_LBB0_244:
-        mov rdi, qword[rbp - 48]
-        call object_free
+        cmp bl, 1
+        setne dl
+        lea rax, [8*rdx + 16]
+        mov qword[rbp - 120], rax
+        push 56
+        pop rsi
+        push 36
+        pop rax
+        cmove rsi, rax
+        mov qword[rbp - 152], rsi
+        shl edx, 4
+        add rdx, 28
+        mov qword[rbp - 144], rdx
+        mov dword[rbp - 212], ecx
+        mov eax, ecx
+        mov qword[rbp - 168], rax
+        xor eax, eax
+        mov qword[rbp - 112], rax
+        push 1
+        pop rax
+        mov dword[rbp - 64], eax
+        xor eax, eax
+        mov qword[rbp - 104], rax
+obj2def_LBB0_228:
+        mov eax, dword[rbp - 64]
+        cmp dword[rbp - 48], eax
+        je obj2def_LBB0_259
+        mov edi, dword[rbp - 64]
+        call elf_section
+        mov edi, dword[rax + 4]
+        cmp edi, 8
+        je obj2def_LBB0_258
+        cmp bl, 1
+        jne obj2def_LBB0_232
+        mov rcx, qword[rbp - 120]
+        mov ecx, dword[rax + rcx]
+        mov rdx, rax
+        add rdx, 20
+        mov esi, dword[rax + 20]
+        jmp obj2def_LBB0_233
+obj2def_LBB0_232:
+        mov rcx, qword[rbp - 120]
+        mov rcx, qword[rax + rcx]
+        mov rdx, rax
+        add rdx, 32
+        mov rsi, qword[rax + 32]
+obj2def_LBB0_233:
+        xor r14d, r14d
+        mov r8, r15
+        sub r8, rcx
+        jb obj2def_LBB0_101
+        cmp r8, rsi
+        jb obj2def_LBB0_101
+        cmp edi, 18
+        je obj2def_LBB0_242
+        cmp edi, 2
+        jne obj2def_LBB0_258
+        cmp dword[rbp - 112], 0
+        jne obj2def_LBB0_101
+        cmp bl, 1
+        jne obj2def_LBB0_245
+        mov rdx, qword[rbp - 152]
+        cmp dword[rax + rdx], 16
+        jne obj2def_LBB0_101
+        and ecx, dword[rbp - 80]
+        jne obj2def_LBB0_101
+        mov eax, esi
+        jmp obj2def_LBB0_248
+obj2def_LBB0_242:
+        cmp qword[rbp - 104], 0
+        jne obj2def_LBB0_101
+        cmp bl, 1
+        jne obj2def_LBB0_249
+        mov edx, dword[rax + 8]
+        jmp obj2def_LBB0_250
 obj2def_LBB0_245:
-        mov rdi, qword[rbp - 144]
+        mov rcx, qword[rbp - 168]
+        mov rsi, qword[rbp - 152]
+        cmp qword[rax + rsi], rcx
+        jne obj2def_LBB0_101
+        mov rcx, qword[rbp - 80]
+        mov rsi, qword[rbp - 120]
+        test dword[rax + rsi], ecx
+        jne obj2def_LBB0_101
+        mov rax, qword[rdx]
+obj2def_LBB0_248:
+        xor r14d, r14d
+        xor edx, edx
+        div qword[rbp - 168]
+        mov eax, dword[rbp - 64]
+        mov qword[rbp - 112], rax
+        test rdx, rdx
+        je obj2def_LBB0_258
+        jmp obj2def_LBB0_101
+obj2def_LBB0_249:
+        mov rdx, qword[rax + 8]
+obj2def_LBB0_250:
+        test rdx, rdx
+        jne obj2def_LBB0_101
+        mov rdx, qword[rbp - 144]
+        cmp dword[rax + rdx], 0
+        jne obj2def_LBB0_101
+        cmp bl, 1
+        jne obj2def_LBB0_255
+        mov rdx, qword[rbp - 152]
+        cmp dword[rax + rdx], 4
+        jne obj2def_LBB0_101
+        mov ecx, ecx
+        jmp obj2def_LBB0_257
+obj2def_LBB0_255:
+        mov rcx, qword[rbp - 152]
+        cmp qword[rax + rcx], 4
+        jne obj2def_LBB0_101
+        mov rcx, qword[rbp - 120]
+        mov rcx, qword[rax + rcx]
+obj2def_LBB0_257:
+        mov qword[rbp - 104], rax
+        test cl, 3
+        jne obj2def_LBB0_101
+obj2def_LBB0_258:
+        inc dword[rbp - 64]
+        jmp obj2def_LBB0_228
+obj2def_LBB0_259:
+        cmp dword[rbp - 96], 0
+        je obj2def_LBB0_274
+        mov edi, dword[rbp - 96]
+        call elf_section
+        cmp bl, 1
+        jne obj2def_LBB0_280
+        mov rcx, qword[rbp - 120]
+        mov ecx, dword[rax + rcx]
+        mov edx, dword[rax + 20]
+        jmp obj2def_LBB0_281
+obj2def_LBB0_262:
+        mov rdi, qword[rbp - 56]
+        call object_free
+obj2def_LBB0_263:
+        mov rdi, qword[rbp - 104]
         call coff_section
         test rax, rax
-        je obj2def_LBB0_105
+        je obj2def_LBB0_101
         mov r15, rax
-        mov rax, qword[rbp - 144]
+        mov rax, qword[rbp - 104]
         mov eax, dword[rax + 8]
         mov ebx, dword[r15 + 16]
-        mov qword[rbp - 48], rax
+        mov qword[rbp - 56], rax
         cmp ebx, eax
-        jbe obj2def_LBB0_105
+        jbe obj2def_LBB0_101
         mov rdi, qword[object]
         mov esi, dword[file_size]
         mov ecx, dword[coff_head]
-        mov qword[rbp - 64], rdi
+        mov qword[rbp - 48], rdi
         mov rdx, r15
-        lea r8, [rbp - 288]
-        lea r9, [rbp - 132]
+        lea r8, [rbp - 304]
+        lea r9, [rbp - 160]
         call relocation_table
         test eax, eax
-        je obj2def_LBB0_105
+        je obj2def_LBB0_101
         mov eax, dword[r15 + 20]
-        mov rcx, qword[rbp - 48]
-        mov rdi, qword[rbp - 64]
+        mov rcx, qword[rbp - 56]
+        mov rdi, qword[rbp - 48]
         add rdi, rcx
         add rdi, rax
         sub ebx, ecx
         xor eax, eax
-        cmp dword[rbp - 56], 332
+        cmp word[rbp - 88], 332
         setne al
         lea edx, [4*rax + 4]
         mov esi, ebx
         call begin_table
         test eax, eax
-        je obj2def_LBB0_105
-        mov eax, dword[rbp - 132]
-        mov ebx, dword[rbp - 288]
-        imul r15, rax, 10
-        xor r12d, r12d
-obj2def_LBB0_250:
-        cmp r15, r12
-        je obj2def_LBB0_300
+        je obj2def_LBB0_101
+        mov eax, dword[rbp - 160]
+        mov ebx, dword[rbp - 304]
+        imul r14, rax, 10
+        xor r15d, r15d
+obj2def_LBB0_268:
+        cmp r14, r15
+        je obj2def_LBB0_365
         mov rax, qword[object]
-        add rax, rbx
-        mov ecx, r12d
-        and ecx, -2
-        lea rdi, [rax + rcx]
-        mov edx, dword[rcx + rax + 4]
-        cmp edx, dword[count]
-        jae obj2def_LBB0_254
-        mov rsi, qword[primary]
-        cmp byte[rsi + rdx], 0
-        je obj2def_LBB0_254
-        movzx edx, word[rdi + 8]
-        xor esi, esi
+        lea rcx, [rax + rbx]
+        mov edx, r15d
+        and edx, -2
+        lea rdi, [rcx + rdx]
+        mov esi, dword[rdx + rcx + 4]
+        cmp esi, dword[count]
+        jae obj2def_LBB0_272
+        mov r8, qword[primary]
+        cmp byte[r8 + rsi], 0
+        je obj2def_LBB0_272
+        movzx esi, word[rdi + 8]
+        xor r8d, r8d
         cmp dword[width], 4
-        sete sil
-        lea esi, [rsi + 4*rsi]
-        inc esi
-        cmp esi, edx
-        sete dl
-        jmp obj2def_LBB0_255
-obj2def_LBB0_254:
-        xor edx, edx
-obj2def_LBB0_255:
-        mov esi, dword[rcx + rax]
-        movzx ecx, dl
-        mov rdx, qword[rbp - 48]
+        sete r8b
+        lea r8d, [r8 + 4*r8]
+        inc r8d
+        cmp r8d, esi
+        sete r8b
+        jmp obj2def_LBB0_273
+obj2def_LBB0_272:
+        xor r8d, r8d
+obj2def_LBB0_273:
+        mov esi, dword[rdx + rcx]
+        sub edi, eax
+        movzx ecx, r8b
+        mov rdx, qword[rbp - 56]
         call reference
-        add r12, 10
-        jmp obj2def_LBB0_250
-obj2def_LBB0_256:
-        xor ecx, ecx
+        add r15, 10
+        jmp obj2def_LBB0_268
+obj2def_LBB0_274:
+        cmp dword[rbp - 112], 0
+        je obj2def_LBB0_364
+obj2def_LBB0_275:
+        mov rdi, qword[rbp - 112]
+        call elf_section
+        mov rcx, rax
+        mov rax, qword[rbp - 136]
+        mov r15, rcx
+        mov edi, dword[rcx + rax]
+        call elf_section
+        xor r14d, r14d
+        test rax, rax
+        je obj2def_LBB0_101
+        cmp dword[rax + 4], 3
+        jne obj2def_LBB0_101
+        cmp bl, 1
+        jne obj2def_LBB0_286
+        mov rcx, qword[rbp - 72]
+        mov ecx, dword[rax + rcx]
         mov qword[rbp - 80], rcx
-obj2def_LBB0_257:
+        test rcx, rcx
+        je obj2def_LBB0_101
+        mov ecx, dword[rax + 16]
+        push 16
+        jmp obj2def_LBB0_288
+obj2def_LBB0_280:
+        mov rcx, qword[rbp - 120]
+        mov rcx, qword[rax + rcx]
+        mov rdx, qword[rax + 32]
+obj2def_LBB0_281:
+        xor r14d, r14d
+        cmp dword[rax + 4], 3
+        jne obj2def_LBB0_101
+        test rdx, rdx
+        je obj2def_LBB0_101
+        cmp byte[r13 + rcx], 0
+        jne obj2def_LBB0_101
+        add rcx, r13
+        cmp byte[rcx + rdx - 1], 0
+        jne obj2def_LBB0_101
+        cmp dword[rbp - 112], 0
+        jne obj2def_LBB0_275
+        jmp obj2def_LBB0_101
+obj2def_LBB0_286:
+        mov rcx, qword[rbp - 72]
+        mov rcx, qword[rax + rcx]
+        mov rdx, rcx
+        mov qword[rbp - 80], rcx
+        test rcx, rcx
+        je obj2def_LBB0_101
+        mov rcx, qword[rax + 24]
+        push 24
+obj2def_LBB0_288:
+        pop rax
+        mov qword[rbp - 64], rax
+        cmp byte[r13 + rcx], 0
+        jne obj2def_LBB0_101
+        add rcx, r13
+        mov rax, qword[rbp - 80]
+        dec eax
+        mov qword[rbp - 96], rcx
+        cmp byte[rcx + rax], 0
+        jne obj2def_LBB0_101
+        cmp bl, 1
+        jne obj2def_LBB0_293
+        mov rax, qword[rbp - 64]
+        mov rdx, r15
+        mov ecx, dword[r15 + rax]
+        mov eax, dword[r15 + 20]
+        jmp obj2def_LBB0_294
+obj2def_LBB0_293:
+        mov rax, qword[rbp - 64]
+        mov rdx, r15
+        mov rcx, qword[r15 + rax]
+        mov rax, qword[r15 + 32]
+obj2def_LBB0_294:
+        add rcx, r13
+        mov qword[rbp - 152], rcx
+        mov qword[symbols], rcx
+        xor r14d, r14d
+        xor edx, edx
+        div qword[rbp - 168]
+        mov dword[count], eax
+        test eax, eax
+        je obj2def_LBB0_101
+        mov rcx, qword[rbp - 144]
+        cmp dword[r15 + rcx], eax
+        ja obj2def_LBB0_101
+        and qword[section_indices], 0
+        cmp qword[rbp - 104], 0
+        je obj2def_LBB0_301
+        mov rcx, qword[rbp - 112]
+        mov rdx, qword[rbp - 136]
+        mov rsi, qword[rbp - 104]
+        cmp dword[rsi + rdx], ecx
+        jne obj2def_LBB0_101
+        cmp bl, 1
+        jne obj2def_LBB0_302
+        mov rcx, qword[rbp - 72]
+        mov rdx, qword[rbp - 104]
+        mov ecx, dword[rdx + rcx]
+        lea rdx, [4*rax]
+        mov rsi, 17179869180
+        and rdx, rsi
+        cmp rdx, rcx
+        jne obj2def_LBB0_101
+        mov rcx, qword[rbp - 64]
+        mov rdx, qword[rbp - 104]
+        mov ecx, dword[rdx + rcx]
+        jmp obj2def_LBB0_304
+obj2def_LBB0_301:
+        xor ecx, ecx
+        mov qword[rbp - 136], rcx
+        jmp obj2def_LBB0_305
+obj2def_LBB0_302:
+        lea rcx, [4*rax]
+        mov rdx, 17179869180
+        and rcx, rdx
+        mov rdx, qword[rbp - 72]
+        mov rsi, qword[rbp - 104]
+        cmp qword[rsi + rdx], rcx
+        jne obj2def_LBB0_101
+        mov rcx, qword[rbp - 64]
+        mov rdx, qword[rbp - 104]
+        mov rcx, qword[rdx + rcx]
+obj2def_LBB0_304:
+        mov rdx, rcx
+        add rdx, r13
+        mov rcx, rdx
+        mov qword[rbp - 136], rdx
+        mov qword[section_indices], rdx
+obj2def_LBB0_305:
+        xor ecx, ecx
+        cmp bl, 1
+        sete cl
+        lea rcx, [8*rcx + 6]
+        mov qword[rbp - 224], rcx
         mov eax, eax
-        mov qword[rbp - 112], rax
+        shl rax, 2
+        mov qword[rbp - 168], rax
         xor eax, eax
-        mov qword[rbp - 48], rax
+        mov qword[rbp - 120], rax
         mov dword[rbp - 104], 0
         xor eax, eax
-        mov qword[rbp - 96], rax
-obj2def_LBB0_258:
-        mov rax, qword[rbp - 48]
-        cmp rax, qword[rbp - 112]
-        je obj2def_LBB0_277
-        xor r12d, r12d
+        mov qword[rbp - 72], rax
+        mov dword[rbp - 156], 0
+        xor eax, eax
+        mov qword[rbp - 144], rax
+obj2def_LBB0_306:
+        mov rax, qword[rbp - 72]
+        cmp qword[rbp - 168], rax
+        je obj2def_LBB0_324
+        xor r14d, r14d
         mov ecx, 0
-        cmp qword[rbp - 80], 0
-        je obj2def_LBB0_261
-        mov rax, qword[rbp - 48]
-        lea eax, [4*rax]
-        mov rcx, qword[rbp - 80]
+        cmp qword[rbp - 136], 0
+        je obj2def_LBB0_309
+        mov rax, qword[rbp - 72]
+        and eax, -4
+        mov rcx, qword[rbp - 136]
         mov ecx, dword[rcx + rax]
-obj2def_LBB0_261:
-        imul ebx, dword[rbp - 48], 24
-        mov rax, qword[rbp - 88]
-        mov eax, dword[rax + rbx]
-        cmp r15d, eax
-        jbe obj2def_LBB0_105
-        mov rdx, qword[rbp - 88]
-        movzx edx, word[rdx + rbx + 6]
-        cmp qword[rbp - 48], 0
-        jne obj2def_LBB0_264
+obj2def_LBB0_309:
+        mov r15d, dword[rbp - 120]
+        mov rax, qword[rbp - 152]
+        mov eax, dword[rax + r15]
+        cmp dword[rbp - 80], eax
+        jbe obj2def_LBB0_101
+        add r15, qword[rbp - 152]
+        mov rdx, qword[rbp - 224]
+        movzx edx, word[rdx + r15]
+        cmp qword[rbp - 72], 0
+        jne obj2def_LBB0_312
         test dx, dx
-        jne obj2def_LBB0_105
-obj2def_LBB0_264:
+        jne obj2def_LBB0_101
+obj2def_LBB0_312:
         cmp edx, 65535
-        je obj2def_LBB0_270
+        je obj2def_LBB0_318
         test ecx, ecx
-        jne obj2def_LBB0_105
+        jne obj2def_LBB0_101
         lea ecx, [rdx - 65523]
         cmp ecx, -3
-        ja obj2def_LBB0_272
+        ja obj2def_LBB0_320
         cmp dx, -256
         setae sil
-        cmp dword[rbp - 64], edx
+        cmp dword[rbp - 48], edx
         setbe cl
         or cl, sil
-        jne obj2def_LBB0_269
+        jne obj2def_LBB0_317
         test dx, dx
-        jne obj2def_LBB0_272
-obj2def_LBB0_269:
+        jne obj2def_LBB0_320
+obj2def_LBB0_317:
         test cl, cl
-        je obj2def_LBB0_276
-        jmp obj2def_LBB0_105
-obj2def_LBB0_270:
+        je obj2def_LBB0_323
+        jmp obj2def_LBB0_101
+obj2def_LBB0_318:
         cmp ecx, 65280
-        jb obj2def_LBB0_105
-        cmp ecx, dword[rbp - 64]
-        jae obj2def_LBB0_105
-obj2def_LBB0_272:
+        jb obj2def_LBB0_101
+        cmp ecx, dword[rbp - 48]
+        jae obj2def_LBB0_101
+obj2def_LBB0_320:
         mov rdi, rax
-        add rdi, qword[rbp - 120]
-        mov esi, r15d
+        add rdi, qword[rbp - 96]
+        mov rcx, qword[rbp - 80]
+        mov esi, ecx
         sub esi, eax
         call is_table
         test eax, eax
-        je obj2def_LBB0_276
-        mov rdi, qword[rbp - 48]
+        je obj2def_LBB0_323
+        mov edi, dword[rbp - 104]
         call elf_symbol_section
-        mov dword[rbp - 104], eax
-        cmp qword[rbp - 96], 0
-        jne obj2def_LBB0_105
-        cmp dword[rbp - 104], 0
-        je obj2def_LBB0_105
-        add rbx, qword[rbp - 88]
-        mov qword[rbp - 96], rbx
-obj2def_LBB0_276:
-        inc qword[rbp - 48]
-        jmp obj2def_LBB0_258
-obj2def_LBB0_277:
-        cmp qword[rbp - 96], 0
-        je obj2def_LBB0_299
-        cmp dword[rbp - 104], 0
-        je obj2def_LBB0_299
-        mov eax, dword[rbp - 104]
-        cmp dword[rbp - 64], eax
-        jbe obj2def_LBB0_299
-        mov eax, dword[rbp - 104]
-        shl eax, 6
-        mov rcx, qword[rbp - 56]
-        cmp dword[rcx + rax + 4], 1
-        jne obj2def_LBB0_299
-        mov rcx, qword[rbp - 96]
-        mov rsi, qword[rcx + 8]
-        mov rcx, qword[rbp - 56]
-        mov rcx, qword[rcx + rax + 32]
+        mov dword[rbp - 156], eax
+        cmp qword[rbp - 144], 0
+        jne obj2def_LBB0_101
+        mov qword[rbp - 144], r15
+        cmp dword[rbp - 156], 0
+        je obj2def_LBB0_101
+obj2def_LBB0_323:
+        add qword[rbp - 72], 4
+        inc dword[rbp - 104]
+        mov rax, qword[rbp - 120]
+        add eax, dword[rbp - 212]
+        mov qword[rbp - 120], rax
+        jmp obj2def_LBB0_306
+obj2def_LBB0_324:
+        cmp qword[rbp - 144], 0
+        je obj2def_LBB0_364
+        mov edi, dword[rbp - 156]
+        call elf_section
+        test rax, rax
+        je obj2def_LBB0_364
+        cmp dword[rax + 4], 1
+        jne obj2def_LBB0_364
+        xor ecx, ecx
+        cmp bl, 1
+        setne cl
+        lea rcx, [4*rcx + 4]
+        jne obj2def_LBB0_330
+        mov rdx, qword[rbp - 144]
+        mov edx, dword[rdx + rcx]
+        mov ecx, dword[rax + 20]
+        mov qword[rbp - 80], rdx
+        cmp edx, ecx
+        jae obj2def_LBB0_364
+        mov rdx, qword[rbp - 80]
+        sub rcx, rdx
+        mov rsi, qword[rbp - 144]
+        mov esi, dword[rsi + 8]
+        jmp obj2def_LBB0_332
+obj2def_LBB0_330:
+        mov rdx, qword[rbp - 144]
+        mov rsi, qword[rdx + rcx]
+        mov rcx, qword[rax + 32]
         mov rdx, rsi
-        mov qword[rbp - 64], rsi
+        mov qword[rbp - 80], rsi
         sub rcx, rsi
-        jbe obj2def_LBB0_299
-        mov rdx, qword[rbp - 96]
-        mov rsi, qword[rdx + 16]
-        mov edx, ecx
-        cmp rsi, rdx
-        ja obj2def_LBB0_299
+        jbe obj2def_LBB0_364
+        mov edx, dword[rbp - 80]
+        mov rsi, qword[rbp - 144]
+        mov rsi, qword[rsi + 16]
+obj2def_LBB0_332:
+        mov edi, ecx
+        cmp rsi, rdi
+        ja obj2def_LBB0_364
         test rsi, rsi
         cmove esi, ecx
-        mov ecx, dword[rbp - 64]
-        mov rdx, qword[rbp - 56]
-        mov rdi, qword[rdx + rax + 24]
-        add rdi, r13
-        add rdi, rcx
-        push 8
-        pop rdx
+        cmp bl, 1
+        jne obj2def_LBB0_335
+        mov rcx, qword[rbp - 64]
+        mov eax, dword[rax + rcx]
+        jmp obj2def_LBB0_336
+obj2def_LBB0_335:
+        mov rcx, qword[rbp - 64]
+        mov rax, qword[rax + rcx]
+obj2def_LBB0_336:
+        add rax, rdx
+        mov rdi, r13
+        add rdi, rax
+        mov rdx, qword[rbp - 128]
         call begin_table
         test eax, eax
-        je obj2def_LBB0_299
+        je obj2def_LBB0_364
         push 1
         pop rax
-        mov qword[rbp - 56], rax
-obj2def_LBB0_285:
-        mov eax, dword[sections]
-        cmp qword[rbp - 56], rax
-        jae obj2def_LBB0_300
-        mov rcx, qword[section_headers]
-        mov rbx, qword[rbp - 56]
-        shl ebx, 6
-        mov eax, dword[rbp - 104]
-        mov qword[rbp - 48], rcx
-        cmp dword[rcx + rbx + 44], eax
-        jne obj2def_LBB0_289
+        mov dword[rbp - 64], eax
+obj2def_LBB0_338:
+        mov eax, dword[rbp - 64]
+        cmp eax, dword[sections]
+        jae obj2def_LBB0_365
+        mov edi, dword[rbp - 64]
+        call elf_section
+        mov ecx, dword[elf32]
+        xor esi, esi
+        test ecx, ecx
+        sete sil
+        shl esi, 4
+        mov edx, dword[rbp - 156]
+        mov qword[rbp - 48], rax
+        cmp dword[rsi + rax + 28], edx
+        jne obj2def_LBB0_363
         mov rax, qword[rbp - 48]
-        mov eax, dword[rax + rbx + 4]
-        cmp eax, 4
-        je obj2def_LBB0_290
-        cmp eax, 9
-        je obj2def_LBB0_299
-obj2def_LBB0_289:
-        inc qword[rbp - 56]
-        jmp obj2def_LBB0_285
-obj2def_LBB0_290:
-        mov rax, qword[rbp - 72]
-        mov rcx, qword[rbp - 48]
-        cmp dword[rcx + rbx + 40], eax
-        jne obj2def_LBB0_299
+        mov esi, dword[rax + 4]
+        cmp esi, 9
+        je obj2def_LBB0_342
+        cmp esi, 4
+        jne obj2def_LBB0_363
+obj2def_LBB0_342:
+        test ecx, ecx
+        jne obj2def_LBB0_344
+        cmp esi, 9
+        je obj2def_LBB0_364
+obj2def_LBB0_344:
+        xor eax, eax
+        cmp esi, 9
+        setne al
+        xor edx, edx
+        test ecx, ecx
+        lea edi, [4*rax + 8]
+        push 24
+        pop rax
+        cmovne eax, edi
+        mov dword[rbp - 128], eax
+        sete dl
+        shl edx, 4
+        mov rax, qword[rbp - 112]
+        mov r8, qword[rbp - 48]
+        cmp dword[rdx + r8 + 24], eax
+        jne obj2def_LBB0_364
+        push 36
+        pop rax
+        test ecx, ecx
+        push 56
+        pop rdx
+        cmove rax, rdx
+        je obj2def_LBB0_350
+        mov rdx, qword[rbp - 48]
+        cmp dword[rdx + rax], edi
+        jne obj2def_LBB0_364
         mov rax, qword[rbp - 48]
-        cmp qword[rax + rbx + 56], 24
-        jne obj2def_LBB0_299
+        mov eax, dword[rax + 20]
+        xor r14d, r14d
+        xor edx, edx
+        div edi
+        test edx, edx
+        jne obj2def_LBB0_101
         mov rax, qword[rbp - 48]
-        mov rcx, qword[rax + rbx + 32]
-        xor r12d, r12d
-        mov rax, rcx
+        mov eax, dword[rax + 16]
+        cmp eax, dword[rbp - 56]
+        jb obj2def_LBB0_101
+        mov rbx, rax
+        jmp obj2def_LBB0_353
+obj2def_LBB0_350:
+        mov rdx, qword[rbp - 48]
+        cmp qword[rdx + rax], 24
+        jne obj2def_LBB0_364
+        mov rax, qword[rbp - 48]
+        mov rax, qword[rax + 32]
+        xor r14d, r14d
         xor edx, edx
         push 24
-        pop rsi
-        div rsi
+        pop rdi
+        div rdi
         test rdx, rdx
-        jne obj2def_LBB0_105
-        mov r12, qword[object]
+        jne obj2def_LBB0_101
         mov rax, qword[rbp - 48]
-        add r12, qword[rax + rbx + 24]
+        mov rax, qword[rax + 24]
+        mov rbx, rax
+        cmp rax, qword[rbp - 88]
+        jb obj2def_LBB0_101
+obj2def_LBB0_353:
+        add rbx, qword[object]
         xor r15d, r15d
-obj2def_LBB0_294:
-        mov r15d, r15d
-        cmp rcx, r15
-        jbe obj2def_LBB0_289
-        xor eax, eax
-        cmp dword[r12 + r15 + 8], 1
-        jne obj2def_LBB0_298
-        mov ecx, dword[r12 + r15 + 12]
+        cmp esi, 4
+        sete r15b
+        shl r15d, 31
+        xor r14d, r14d
+obj2def_LBB0_354:
+        mov r14d, r14d
+        push 20
+        pop rax
         test ecx, ecx
-        je obj2def_LBB0_298
-        cmp ecx, dword[count]
-        setb al
-obj2def_LBB0_298:
-        lea rdi, [r12 + r15]
-        mov rsi, qword[r12 + r15]
+        push 32
+        pop rcx
+        cmove rax, rcx
+        je obj2def_LBB0_357
+        mov rcx, qword[rbp - 48]
+        cmp dword[rcx + rax], r14d
+        jbe obj2def_LBB0_363
+        mov rax, rbx
+        lea rdi, [rbx + r14]
+        mov esi, dword[rbx + r14]
+        mov eax, dword[rbx + r14 + 4]
         movzx ecx, al
-        mov rdx, qword[rbp - 64]
-        call reference
-        add r15d, 24
-        mov rax, qword[rbp - 48]
-        mov rcx, qword[rax + rbx + 32]
-        jmp obj2def_LBB0_294
-obj2def_LBB0_299:
-        xor r12d, r12d
-        jmp obj2def_LBB0_105
-obj2def_LBB0_300:
-        xor eax, eax
-        mov qword[rbp - 48], rax
-obj2def_LBB0_301:
-        mov eax, dword[slots]
-        xor r12d, r12d
-        cmp qword[rbp - 48], rax
-        jae obj2def_LBB0_105
-        mov rax, qword[rows]
-        mov ebx, dword[width]
+        shr eax, 8
+        sub rdi, qword[object]
+        jmp obj2def_LBB0_359
+obj2def_LBB0_357:
         mov rcx, qword[rbp - 48]
-        imul ecx, ebx
-        cmp ebx, 4
-        jne obj2def_LBB0_304
-        mov edx, dword[rax + rcx]
-        mov qword[rbp - 72], rdx
-        mov eax, dword[rax + rcx + 4]
-        jmp obj2def_LBB0_305
-obj2def_LBB0_304:
-        mov rdx, qword[rax + rcx]
-        mov qword[rbp - 72], rdx
-        mov rax, qword[rax + rcx + 8]
-obj2def_LBB0_305:
-        mov qword[rbp - 88], rax
-        mov rax, qword[refs]
-        mov rcx, qword[rbp - 48]
-        mov r15d, dword[rax + 4*rcx]
-        mov eax, dword[rax + 4*rcx + 4]
-        mov dword[rbp - 56], eax
-        test r15, r15
-        jne obj2def_LBB0_309
-        cmp dword[rbp - 56], 0
-        jne obj2def_LBB0_309
-        cmp qword[rbp - 72], 0
-        jne obj2def_LBB0_309
-        cmp qword[rbp - 88], 0
-        je obj2def_LBB0_328
-obj2def_LBB0_309:
-        lea eax, [r15 + 1]
-        cmp eax, 2
-        jb obj2def_LBB0_105
-        cmp dword[rbp - 56], -1
-        je obj2def_LBB0_105
-        mov rax, qword[object]
-        mov qword[rbp - 64], rax
-        cmp r14d, 1179403647
-        jne obj2def_LBB0_317
-        mov rax, qword[rbp - 64]
-        mov edi, dword[rax + r15 + 12]
-        mov rax, qword[symbols]
-        mov qword[rbp - 72], rax
-        mov ebx, edi
-        call elf_symbol_section
+        cmp qword[rcx + rax], r14
+        jbe obj2def_LBB0_363
+        mov rdx, rbx
+        lea rdi, [rbx + r14]
+        mov eax, dword[rbx + r14 + 12]
+        mov ecx, dword[rbx + r14 + 8]
+        sub rdi, qword[object]
+        mov rsi, qword[rbx + r14]
+obj2def_LBB0_359:
+        xor edx, edx
+        cmp ecx, 1
+        jne obj2def_LBB0_362
         test eax, eax
-        je obj2def_LBB0_105
-        cmp dword[sections], eax
-        jbe obj2def_LBB0_105
-        mov rdx, qword[section_headers]
-        test rdx, rdx
-        je obj2def_LBB0_105
-        shl eax, 6
-        cmp dword[rdx + rax + 4], 1
-        jne obj2def_LBB0_105
-        imul esi, ebx, 24
-        mov rcx, qword[rdx + rax + 24]
-        mov edx, dword[rdx + rax + 32]
-        mov rax, qword[rbp - 72]
-        mov rax, qword[rax + rsi + 8]
-        mov rsi, qword[rbp - 64]
-        mov rdi, qword[rsi + r15 + 16]
-        jmp obj2def_LBB0_319
-obj2def_LBB0_317:
-        mov rax, qword[rbp - 64]
-        mov r15d, dword[rax + r15 + 4]
-        imul r15d, dword[coff_stride]
-        add r15, qword[symbols]
-        mov rdi, r15
+        je obj2def_LBB0_362
+        cmp eax, dword[count]
+        setb dl
+obj2def_LBB0_362:
+        or edi, r15d
+        movzx ecx, dl
+        mov rdx, qword[rbp - 80]
+        call reference
+        add r14d, dword[rbp - 128]
+        mov ecx, dword[elf32]
+        jmp obj2def_LBB0_354
+obj2def_LBB0_363:
+        inc dword[rbp - 64]
+        jmp obj2def_LBB0_338
+obj2def_LBB0_364:
+        xor r14d, r14d
+        jmp obj2def_LBB0_101
+obj2def_LBB0_365:
+        xor eax, eax
+        mov qword[rbp - 56], rax
+obj2def_LBB0_366:
+        mov eax, dword[slots]
+        xor r14d, r14d
+        cmp qword[rbp - 56], rax
+        jae obj2def_LBB0_101
+        mov rax, qword[rows]
+        mov edx, dword[width]
+        mov rcx, qword[rbp - 56]
+        imul ecx, edx
+        mov dword[rbp - 72], edx
+        cmp edx, 4
+        jne obj2def_LBB0_369
+        mov edx, dword[rax + rcx]
+        mov qword[rbp - 80], rdx
+        mov eax, dword[rax + rcx + 4]
+        jmp obj2def_LBB0_370
+obj2def_LBB0_369:
+        mov rdx, qword[rax + rcx]
+        mov qword[rbp - 80], rdx
+        mov rax, qword[rax + rcx + 8]
+obj2def_LBB0_370:
+        mov qword[rbp - 64], rax
+        mov rax, qword[refs]
+        mov rcx, qword[rbp - 56]
+        mov ebx, dword[rax + 4*rcx]
+        mov eax, dword[rax + 4*rcx + 4]
+        mov dword[rbp - 88], eax
+        test rbx, rbx
+        jne obj2def_LBB0_374
+        cmp dword[rbp - 88], 0
+        jne obj2def_LBB0_374
+        cmp qword[rbp - 80], 0
+        jne obj2def_LBB0_374
+        cmp qword[rbp - 64], 0
+        je obj2def_LBB0_400
+obj2def_LBB0_374:
+        lea eax, [rbx + 1]
+        cmp eax, 2
+        jb obj2def_LBB0_101
+        cmp dword[rbp - 88], -1
+        je obj2def_LBB0_101
+        mov r15d, ebx
+        and r15d, 2147483647
+        mov rax, qword[object]
+        mov qword[rbp - 48], rax
+        cmp r12d, 1179403647
+        jne obj2def_LBB0_379
+        mov eax, dword[elf32]
+        mov dword[rbp - 120], eax
+        test eax, eax
+        je obj2def_LBB0_381
+        mov rax, qword[rbp - 48]
+        mov eax, dword[rax + r15 + 4]
+        shr eax, 8
+        mov qword[rbp - 128], rax
+        push 16
+        jmp obj2def_LBB0_382
+obj2def_LBB0_379:
+        mov rax, qword[rbp - 48]
+        mov ebx, dword[rax + r15 + 4]
+        imul ebx, dword[coff_stride]
+        add rbx, qword[symbols]
+        mov rdi, rbx
         call coff_section
         test rax, rax
-        je obj2def_LBB0_105
-        cmp ebx, 4
-        mov edx, dword[rax + 16]
+        je obj2def_LBB0_101
+        mov ecx, dword[rax + 16]
+        mov eax, dword[rax + 20]
+        mov rdx, qword[rbp - 48]
+        add rdx, rax
+        mov eax, dword[rbx + 8]
+        mov rdi, rdx
+        jmp obj2def_LBB0_391
+obj2def_LBB0_381:
+        mov rax, qword[rbp - 48]
+        mov eax, dword[rax + r15 + 12]
+        mov qword[rbp - 128], rax
+        push 24
+obj2def_LBB0_382:
+        pop rax
+        mov dword[rbp - 136], eax
+        mov rax, qword[symbols]
+        mov qword[rbp - 96], rax
+        mov rdi, qword[rbp - 128]
+        call elf_symbol_section
+        mov edi, eax
+        call elf_section
+        test rax, rax
+        je obj2def_LBB0_101
+        cmp dword[rax + 4], 1
+        jne obj2def_LBB0_101
+        mov rcx, qword[rbp - 128]
+        imul ecx, dword[rbp - 136]
+        mov qword[rbp - 128], rcx
+        xor ecx, ecx
+        cmp dword[rbp - 120], 0
+        sete cl
+        lea rcx, [8*rcx + 16]
+        je obj2def_LBB0_388
+        mov edi, dword[rax + rcx]
+        add rdi, qword[rbp - 48]
         mov ecx, dword[rax + 20]
-        mov eax, dword[r15 + 8]
-        mov rsi, qword[rbp - 72]
-        movsxd rdi, esi
-        cmovne rdi, rsi
-obj2def_LBB0_319:
-        mov esi, edx
+        mov rax, qword[rbp - 128]
+        mov rdx, qword[rbp - 96]
+        mov eax, dword[rdx + rax + 4]
+        test ebx, ebx
+        jns obj2def_LBB0_391
+        mov rdx, qword[rbp - 48]
+        mov edx, dword[rdx + r15 + 8]
+        jmp obj2def_LBB0_390
+obj2def_LBB0_388:
+        mov rdi, qword[rax + rcx]
+        add rdi, qword[rbp - 48]
+        mov ecx, dword[rax + 32]
+        mov rax, qword[rbp - 128]
+        mov rdx, qword[rbp - 96]
+        mov rax, qword[rdx + rax + 8]
+        test ebx, ebx
+        jns obj2def_LBB0_391
+        mov rdx, qword[rbp - 48]
+        mov rdx, qword[rdx + r15 + 16]
+obj2def_LBB0_390:
+        mov qword[rbp - 80], rdx
+obj2def_LBB0_391:
+        mov esi, ecx
         cmp rax, rsi
-        ja obj2def_LBB0_105
-        add rax, rdi
-        cmp rax, rsi
-        jae obj2def_LBB0_105
-        mov rdi, qword[rbp - 64]
+        ja obj2def_LBB0_101
+        cmp dword[rbp - 72], 4
+        mov rdx, qword[rbp - 80]
+        movsxd rcx, edx
+        cmovne rcx, rdx
+        add rcx, rax
+        cmp rcx, rsi
+        jae obj2def_LBB0_101
         add rdi, rcx
-        add rdi, rax
-        sub esi, eax
+        sub esi, ecx
         mov rbx, rdi
         call emit_name
         test eax, eax
-        je obj2def_LBB0_105
-        cmp dword[rbp - 56], 0
-        jne obj2def_LBB0_327
-        cmp qword[rbp - 88], 0
-        jne obj2def_LBB0_327
-        cmp qword[rbp - 48], 0
-        jne obj2def_LBB0_105
+        je obj2def_LBB0_101
+        cmp dword[rbp - 88], 0
+        jne obj2def_LBB0_399
+        cmp qword[rbp - 64], 0
+        jne obj2def_LBB0_399
+        cmp qword[rbp - 56], 0
+        jne obj2def_LBB0_101
         cmp dword[width], 4
-        jne obj2def_LBB0_105
+        jne obj2def_LBB0_101
         mov rdi, rbx
         lea rsi, [obj2def_L_str_25]
         call same
         test eax, eax
-        je obj2def_LBB0_105
-obj2def_LBB0_327:
-        add qword[rbp - 48], 2
-        jmp obj2def_LBB0_301
-obj2def_LBB0_328:
-        xor r12d, r12d
-        cmp dword[rbp - 48], 0
-        setne r12b
-        jmp obj2def_LBB0_105
-obj2def_LBB0_329:
-        mov rdi, qword[rbp - 208]
+        je obj2def_LBB0_101
+obj2def_LBB0_399:
+        add qword[rbp - 56], 2
+        jmp obj2def_LBB0_366
+obj2def_LBB0_400:
+        xor r14d, r14d
+        cmp dword[rbp - 56], 0
+        setne r14b
+        jmp obj2def_LBB0_101
+obj2def_LBB0_401:
+        mov rdi, qword[rbp - 232]
         call object_free
-        jmp obj2def_LBB0_334
-obj2def_LBB0_330:
+        jmp obj2def_LBB0_406
+obj2def_LBB0_402:
         lea rdi, [obj2def_L_str_12]
         call print
-obj2def_LBB0_331:
+obj2def_LBB0_403:
         lea rdi, [obj2def_L_str_13]
         call print
         xor ebx, ebx
-        jmp obj2def_LBB0_334
-obj2def_LBB0_332:
+        jmp obj2def_LBB0_406
+obj2def_LBB0_404:
         lea rdi, [obj2def_L_str_9]
-obj2def_LBB0_333:
+obj2def_LBB0_405:
         call print
         push 1
         pop rbx
-obj2def_LBB0_334:
+obj2def_LBB0_406:
         mov eax, ebx
-        add rsp, 248
+        add rsp, 264
         pop rbx
         pop r12
         pop r13
@@ -1665,59 +2042,84 @@ obj2def_LBB6_22:
         pop r14
         pop rbp
         ret
+elf_section:
+        push rbp
+        mov rbp, rsp
+        xor eax, eax
+        test edi, edi
+        je obj2def_LBB7_3
+        cmp dword[sections], edi
+        jbe obj2def_LBB7_3
+        cmp dword[elf32], 0
+        push 64
+        pop rcx
+        push 40
+        pop rax
+        cmove eax, ecx
+        imul eax, edi
+        add rax, qword[section_headers]
+obj2def_LBB7_3:
+        pop rbp
+        ret
 is_table:
         push rbp
         mov rbp, rsp
         xor eax, eax
         test esi, esi
-        je obj2def_LBB7_8
+        je obj2def_LBB8_8
         xor edx, edx
         cmp byte[rdi], 95
         sete dl
         lea rcx, [rdx + rdi]
         sub esi, edx
         cmp esi, 7
-        jb obj2def_LBB7_8
-        je obj2def_LBB7_4
+        jb obj2def_LBB8_8
+        je obj2def_LBB8_4
         cmp byte[rcx + 7], 0
-        jne obj2def_LBB7_8
-obj2def_LBB7_4:
+        jne obj2def_LBB8_8
+obj2def_LBB8_4:
         xor esi, esi
         lea rax, [obj2def_L_str_23]
-obj2def_LBB7_5:
+obj2def_LBB8_5:
         mov rdx, rsi
         cmp rsi, 7
-        je obj2def_LBB7_7
+        je obj2def_LBB8_7
         movzx edi, byte[rcx + rdx]
         movsx r8d, byte[rdx + rax]
         lea rsi, [rdx + 1]
         cmp edi, r8d
-        je obj2def_LBB7_5
-obj2def_LBB7_7:
+        je obj2def_LBB8_5
+obj2def_LBB8_7:
         xor eax, eax
         cmp rdx, 7
         setae al
-obj2def_LBB7_8:
+obj2def_LBB8_8:
         pop rbp
         ret
 elf_symbol_section:
         push rbp
         mov rbp, rsp
-        mov rax, qword[symbols]
-        imul ecx, edi, 24
-        movzx eax, word[rax + rcx + 6]
+        xor eax, eax
+        xor ecx, ecx
+        cmp dword[elf32], 0
+        setne al
+        sete cl
+        lea ecx, [8*rcx + 16]
+        imul ecx, edi
+        add rcx, qword[symbols]
+        movzx eax, word[rcx + 8*rax + 6]
         cmp ax, -1
-        je obj2def_LBB8_1
+        je obj2def_LBB9_1
         xor ecx, ecx
         cmp ax, -256
         cmovae eax, ecx
         movzx eax, ax
-        jmp obj2def_LBB8_3
-obj2def_LBB8_1:
+        jmp obj2def_LBB9_3
+obj2def_LBB9_1:
         mov rax, qword[section_indices]
         shl edi, 2
         mov eax, dword[rax + rdi]
-obj2def_LBB8_3:
+obj2def_LBB9_3:
         pop rbp
         ret
 begin_table:
@@ -1735,18 +2137,18 @@ begin_table:
         lea ecx, [rax + rax]
         mov dword[slots], ecx
         cmp eax, 2
-        jb obj2def_LBB9_3
+        jb obj2def_LBB10_3
         mov rbx, rdi
         shl eax, 3
         mov edi, eax
         call object_reserve
         test rax, rax
-        jle obj2def_LBB9_3
+        jle obj2def_LBB10_3
         mov qword[refs], rax
         mov qword[rows], rbx
         push 1
         pop r14
-obj2def_LBB9_3:
+obj2def_LBB10_3:
         mov eax, r14d
         pop rbx
         pop r14
@@ -1755,12 +2157,12 @@ obj2def_LBB9_3:
 reference:
         mov eax, edx
         sub rsi, rax
-        jb obj2def_LBB10_9
+        jb obj2def_LBB11_9
         mov r8d, dword[width]
         mov eax, dword[slots]
         imul eax, r8d
         cmp rsi, rax
-        jae obj2def_LBB10_9
+        jae obj2def_LBB11_9
         push rbp
         mov rbp, rsp
         mov eax, esi
@@ -1768,34 +2170,33 @@ reference:
         div r8d
         mov eax, eax
         test ecx, ecx
-        je obj2def_LBB10_3
+        je obj2def_LBB11_3
         mov rcx, qword[refs]
         test edx, edx
-        jne obj2def_LBB10_6
+        jne obj2def_LBB11_6
         cmp dword[rcx + 4*rax], 0
-        jne obj2def_LBB10_6
-        sub edi, dword[object]
+        jne obj2def_LBB11_6
         mov dword[rcx + 4*rax], edi
-        jmp obj2def_LBB10_8
-obj2def_LBB10_3:
+        jmp obj2def_LBB11_8
+obj2def_LBB11_3:
         mov rcx, qword[refs]
-obj2def_LBB10_6:
+obj2def_LBB11_6:
         or dword[rcx + 4*rax], -1
-obj2def_LBB10_8:
+obj2def_LBB11_8:
         pop rbp
-obj2def_LBB10_9:
+obj2def_LBB11_9:
         ret
 coff_section:
         cmp dword[coff_stride], 20
-        jne obj2def_LBB11_2
+        jne obj2def_LBB12_2
         mov ecx, dword[rdi + 12]
-        jmp obj2def_LBB11_3
-obj2def_LBB11_2:
+        jmp obj2def_LBB12_3
+obj2def_LBB12_2:
         movzx ecx, word[rdi + 12]
-obj2def_LBB11_3:
+obj2def_LBB12_3:
         lea eax, [rcx - 1]
         cmp eax, dword[sections]
-        jae obj2def_LBB11_4
+        jae obj2def_LBB12_4
         push rbp
         mov rbp, rsp
         mov rax, qword[section_headers]
@@ -1803,13 +2204,13 @@ obj2def_LBB11_3:
         add edx, -40
         mov ecx, dword[rax + rdx + 20]
         cmp ecx, dword[coff_head]
-        jae obj2def_LBB11_8
+        jae obj2def_LBB12_8
         xor eax, eax
-        jmp obj2def_LBB11_9
-obj2def_LBB11_4:
+        jmp obj2def_LBB12_9
+obj2def_LBB12_4:
         xor eax, eax
         ret
-obj2def_LBB11_8:
+obj2def_LBB12_8:
         add rax, rdx
         mov edx, dword[rax + 16]
         mov esi, dword[file_size]
@@ -1820,7 +2221,7 @@ obj2def_LBB11_8:
         cmovb rax, r8
         cmp esi, ecx
         cmovb rax, r8
-obj2def_LBB11_9:
+obj2def_LBB12_9:
         pop rbp
         ret
 relocation_table:
@@ -1830,15 +2231,15 @@ relocation_table:
         mov r11d, dword[rdx + 24]
         movzx ebx, word[rdx + 32]
         test byte[rdx + 39], 1
-        jne obj2def_LBB12_1
+        jne obj2def_LBB13_1
         test ebx, ebx
-        je obj2def_LBB12_13
-obj2def_LBB12_9:
+        je obj2def_LBB13_13
+obj2def_LBB13_9:
         xor r10d, r10d
         cmp r11d, ecx
-        jb obj2def_LBB12_15
+        jb obj2def_LBB13_15
         sub esi, r11d
-        jb obj2def_LBB12_15
+        jb obj2def_LBB13_15
         xor r10d, r10d
         push 10
         pop rcx
@@ -1846,39 +2247,39 @@ obj2def_LBB12_9:
         xor edx, edx
         div ecx
         cmp ebx, eax
-        jbe obj2def_LBB12_14
-        jmp obj2def_LBB12_15
-obj2def_LBB12_1:
+        jbe obj2def_LBB13_14
+        jmp obj2def_LBB13_15
+obj2def_LBB13_1:
         mov eax, esi
         sub eax, r11d
         setb dl
         xor r10d, r10d
         cmp ebx, 65535
-        jne obj2def_LBB12_15
+        jne obj2def_LBB13_15
         cmp r11d, ecx
-        jb obj2def_LBB12_15
+        jb obj2def_LBB13_15
         test dl, dl
-        jne obj2def_LBB12_15
+        jne obj2def_LBB13_15
         cmp eax, 10
-        jb obj2def_LBB12_15
+        jb obj2def_LBB13_15
         mov ebx, dword[rdi + r11]
         cmp ebx, 65536
-        jb obj2def_LBB12_15
+        jb obj2def_LBB13_15
         cmp dword[rdi + r11 + 4], 0
-        jne obj2def_LBB12_15
+        jne obj2def_LBB13_15
         cmp word[rdi + r11 + 8], 0
-        jne obj2def_LBB12_15
+        jne obj2def_LBB13_15
         dec ebx
         add r11d, 10
-        jmp obj2def_LBB12_9
-obj2def_LBB12_13:
+        jmp obj2def_LBB13_9
+obj2def_LBB13_13:
         xor ebx, ebx
-obj2def_LBB12_14:
+obj2def_LBB13_14:
         mov dword[r8], r11d
         mov dword[r9], ebx
         push 1
         pop r10
-obj2def_LBB12_15:
+obj2def_LBB13_15:
         mov eax, r10d
         pop rbx
         pop rbp
@@ -1887,15 +2288,15 @@ claim:
         push 1
         pop rax
         test edx, edx
-        je obj2def_LBB13_3
+        je obj2def_LBB14_3
         mov ecx, dword[file_size]
         cmp ecx, esi
-        jb obj2def_LBB13_2
+        jb obj2def_LBB14_2
         mov r8d, esi
         mov r9d, edx
         sub rcx, r8
         cmp rcx, r9
-        jb obj2def_LBB13_2
+        jb obj2def_LBB14_2
         push rbp
         mov rbp, rsp
         push rbx
@@ -1903,9 +2304,9 @@ claim:
         pop r10
         push -1
         pop r11
-obj2def_LBB13_6:
+obj2def_LBB14_6:
         test edx, edx
-        je obj2def_LBB13_9
+        je obj2def_LBB14_9
         mov r9d, esi
         and r9d, 7
         mov r8d, r10d
@@ -1922,19 +2323,19 @@ obj2def_LBB13_6:
         shr ecx, 3
         movzx r9d, byte[rdi + rcx]
         test ebx, r9d
-        jne obj2def_LBB13_8
+        jne obj2def_LBB14_8
         or bl, r9b
         mov byte[rdi + rcx], bl
         add esi, r8d
         sub edx, r8d
-        jmp obj2def_LBB13_6
-obj2def_LBB13_2:
+        jmp obj2def_LBB14_6
+obj2def_LBB14_2:
         xor eax, eax
-obj2def_LBB13_3:
+obj2def_LBB14_3:
         ret
-obj2def_LBB13_8:
+obj2def_LBB14_8:
         xor eax, eax
-obj2def_LBB13_9:
+obj2def_LBB14_9:
         pop rbx
         pop rbp
         ret
@@ -1965,7 +2366,7 @@ obj2def_L_str_11:
 obj2def_L_str_12:
         db 69,114,114,111,114,58,32,78,111,32,105,110,112,117,116,32,102,105,108,101,32,110,97,109,101,115,32,115,117,112,112,108,105,101,100,10,10,0
 obj2def_L_str_13:
-        db 85,115,97,103,101,58,32,111,98,106,50,100,101,102,32,91,111,112,116,105,111,110,93,46,46,46,32,102,105,108,101,46,111,98,106,124,102,105,108,101,46,111,124,102,105,108,101,46,107,54,52,32,46,46,46,10,71,101,110,101,114,97,116,101,32,46,100,101,102,32,102,105,108,101,115,32,102,114,111,109,32,67,79,70,70,44,32,69,76,70,54,52,32,97,110,100,32,110,97,116,105,118,101,32,108,105,98,114,97,114,105,101,115,46,10,32,32,45,104,44,32,45,45,104,101,108,112,32,32,32,32,32,32,32,32,83,104,111,119,32,104,101,108,112,10,32,32,45,118,44,32,45,45,118,101,114,98,111,115,101,32,32,32,32,32,76,105,115,116,32,111,117,116,112,117,116,32,112,97,116,104,115,10,32,32,45,45,108,105,98,114,97,114,121,32,109,111,100,117,108,101,32,32,83,101,116,32,116,104,101,32,76,73,66,82,65,82,89,32,110,97,109,101,32,102,111,114,32,114,117,110,116,105,109,101,32,105,109,112,111,114,116,115,10,0
+        db 85,115,97,103,101,58,32,111,98,106,50,100,101,102,32,91,111,112,116,105,111,110,93,46,46,46,32,102,105,108,101,46,111,98,106,124,102,105,108,101,46,111,124,102,105,108,101,46,107,54,52,32,46,46,46,10,71,101,110,101,114,97,116,101,32,46,100,101,102,32,102,105,108,101,115,32,102,114,111,109,32,67,79,70,70,44,32,69,76,70,51,50,44,32,69,76,70,54,52,32,97,110,100,32,110,97,116,105,118,101,32,108,105,98,114,97,114,105,101,115,46,10,32,32,45,104,44,32,45,45,104,101,108,112,32,32,32,32,32,32,32,32,83,104,111,119,32,104,101,108,112,10,32,32,45,118,44,32,45,45,118,101,114,98,111,115,101,32,32,32,32,32,76,105,115,116,32,111,117,116,112,117,116,32,112,97,116,104,115,10,32,32,45,45,108,105,98,114,97,114,121,32,109,111,100,117,108,101,32,32,83,101,116,32,116,104,101,32,76,73,66,82,65,82,89,32,110,97,109,101,32,102,111,114,32,114,117,110,116,105,109,101,32,105,109,112,111,114,116,115,10,0
 obj2def_L_str_14:
         db 75,54,52,0
 obj2def_L_str_15:
@@ -2020,6 +2421,9 @@ object:
         rb 8
         align 4
 file_size:
+        rb 4
+        align 4
+elf32:
         rb 4
         align 4
 sections:

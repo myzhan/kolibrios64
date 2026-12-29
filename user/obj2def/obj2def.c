@@ -4,7 +4,7 @@
 // the object symbol table into a list of public names.
 #include "coff-tools.h"
 
-enum { LIMIT=64*1024*1024, I386=0x14c, AMD64=0x8664 };
+enum { LIMIT=64*1024*1024, EXPLICIT=0x80000000u };
 enum { PROGBITS=1, SYMTAB=2, STRTAB=3, RELA=4, NOBITS=8, REL=9, SYMTAB_SHNDX=18 };
 enum { LORESERVE=0xff00, ABS=0xfff1, COMMON=0xfff2, XINDEX=0xffff };
 typedef struct { long address; uint64_t size; } Loaded;
@@ -102,11 +102,11 @@ static int begin_table(const byte *data,unsigned bytes,unsigned ptr_size) {
     rows=data;
     return 1;
 }
-static void reference(const byte *r,uint64_t offset,unsigned start,int valid) {
+static void reference(unsigned ref,uint64_t offset,unsigned start,int valid) {
     if(offset<start || offset-start>=slots*width) return;
     unsigned delta=offset-start,k=delta/width;
     if(!valid || delta%width || refs[k]) refs[k]=~0u;
-    else refs[k]=(unsigned)(r-object);
+    else refs[k]=ref;
 }
 
 // Standard COFF uses 18-byte symbols. BigObj widens the section
@@ -141,7 +141,7 @@ static int claim(byte *map,unsigned pos,unsigned n) {
     return 1;
 }
 
-static int big_layout(byte *map,unsigned start,unsigned span) {
+static int big_layout(byte *map,unsigned start,unsigned span,int i386) {
     if(!claim(map,0,coff_head) || !claim(map,start,span)) return 0;
     for(unsigned i=0;i<sections;i++) {
         const byte *s=section_headers+40*i;
@@ -155,13 +155,15 @@ static int big_layout(byte *map,unsigned start,unsigned span) {
             const byte *r=object+rel+10*j;
             unsigned index=u32(r+4),type=u16(r+8);
             if(!type) continue; // ABSOLUTE is padding.
-            if(type==15) {      // PAIR follows SREL32 and has no symbol.
+            if(!i386 && type==15) { // AMD64 PAIR follows SREL32 and has no symbol.
                 if(!j || u16(r-2)!=14) return 0;
                 continue;
             }
-            unsigned width=type==1?8:type==10?2:type==12?1:4;
-            if(type>16 || index>=count || !primary[index] ||
-               (uint64_t)u32(r)+width>bytes) return 0;
+            unsigned width=i386 ? i386_width(type) :
+                           type>16 ? 0 : type==1 ? 8 : type==10 ? 2 : type==12 ? 1 : 4;
+            if(!width || (uint64_t)u32(r)+width>bytes) return 0;
+            if(i386 && type==20 && index==~0u) continue; // Absolute R_PCRLONG
+            if(index>=count || !primary[index]) return 0;
         }
         if(!claim(map,u32(s+28),6*u16(s+34))) return 0;
     }
@@ -176,10 +178,10 @@ static int coff_table(void) {
     unsigned machine,header,start;
     if(big) {
         // Version zero uses the same signature for short import records.
-        if(file_size<56 || u16(object+4)<2 || u16(object+6)!=AMD64) return 0;
+        if(file_size<56 || u16(object+4)!=2) return 0;
         for(unsigned i=0;i<sizeof uuid;i++) if(object[12+i]!=uuid[i]) return 0;
         if(u32(object+28) || u32(object+32) || u32(object+36) || u32(object+40)) return 0;
-        machine=AMD64;
+        machine=u16(object+6);
         header=56;
         coff_stride=20;
         sections=u32(object+44);
@@ -187,13 +189,14 @@ static int coff_table(void) {
         count=u32(object+52);
     } else {
         machine=u16(object);
-        if((machine!=I386 && machine!=AMD64) || u16(object+16)) return 0;
+        if(u16(object+16)) return 0;
         header=20;
         coff_stride=18;
         sections=u16(object+2);
         start=u32(object+8);
         count=u32(object+12);
     }
+    if(machine!=COFF_I386 && machine!=COFF_AMD64) return 0;
     if(!sections || sections>(file_size-header)/40) return 0;
     section_headers=object+header;
     coff_head=header+40*sections;
@@ -228,7 +231,7 @@ static int coff_table(void) {
     if(big) {
         long p=object_reserve((file_size+7)/8);
         if(p<=0) return 0;
-        int ok=big_layout((byte *)p,start,coff_stride*count+bytes);
+        int ok=big_layout((byte *)p,start,coff_stride*count+bytes,machine==COFF_I386);
         object_free(p);
         if(!ok) return 0;
     }
@@ -236,43 +239,58 @@ static int coff_table(void) {
     if(!sec) return 0;
     unsigned pos=u32(table+8),len=u32(sec+16),rel,nr;
     if(pos>=len || !relocation_table(object,file_size,sec,coff_head,&rel,&nr)) return 0;
-    if(!begin_table(object+u32(sec+20)+pos,len-pos,machine==I386?4:8)) return 0;
+    if(!begin_table(object+u32(sec+20)+pos,len-pos,machine==COFF_I386?4:8)) return 0;
     for(unsigned i=0;i<nr;i++) {
         const byte *r=object+rel+i*10;
         unsigned index=u32(r+4);
         // IMAGE_REL_I386_DIR32 or IMAGE_REL_AMD64_ADDR64.
-        reference(r,u32(r),pos,index<count && primary[index] && u16(r+8)==(width==4?6:1));
+        reference(r-object,u32(r),pos,index<count && primary[index] && u16(r+8)==(width==4?6:1));
     }
     return 1;
 }
 
+// The two ELF classes differ in both field width and symbol-field order.
+// Keep file positions and lengths wide until their complete ranges fit.
+static int elf32;
+static uint64_t elf_word(const byte *p) { return elf32?u32(p):u64(p); }
+static uint64_t elf_offset(const byte *s) { return elf_word(s+(elf32?16:24)); }
+static uint64_t elf_size(const byte *s) { return elf_word(s+(elf32?20:32)); }
+static unsigned elf_link(const byte *s) { return u32(s+(elf32?24:40)); }
+static unsigned elf_info(const byte *s) { return u32(s+(elf32?28:44)); }
+static uint64_t elf_stride(const byte *s) { return elf_word(s+(elf32?36:56)); }
 static const byte *elf_section(unsigned index) {
     if(!index || index>=sections) return 0;
-    return section_headers+index*64;
+    return section_headers+index*(elf32?40:64);
 }
+static const byte *elf_symbol(unsigned index) { return symbols+index*(elf32?16:24); }
+static unsigned elf_shndx(const byte *sym) { return u16(sym+(elf32?14:6)); }
+static uint64_t elf_value(const byte *sym) { return elf_word(sym+(elf32?4:8)); }
 // Only the 16-bit field has reserved values. A word in the parallel
 // table is always a real section number, even when it equals SHN_ABS.
 static unsigned elf_symbol_section(unsigned i) {
-    unsigned k=u16(symbols+24*i+6);
+    unsigned k=elf_shndx(elf_symbol(i));
     if(k==XINDEX) return u32(section_indices+4*i);
     return k<LORESERVE?k:0;
 }
 static int elf_table(void) {
-    if(file_size<64 || u32(object)!=0x464c457f || u16(object+4)!=0x0102 ||
-       object[6]!=1 || u16(object+16)!=1 || u16(object+18)!=62 || u32(object+20)!=1 ||
-       u16(object+52)!=64 || u16(object+56) || u16(object+58)!=64) return 0;
-    sections=u16(object+60);
-    uint64_t off=u64(object+40);
-    if(sections>=LORESERVE || off<64 || (off&7) || !fits(off,64)) return 0;
+    if(file_size<52 || object[5]!=1 || object[6]!=1 || u16(object+16)!=1 ||
+       u32(object+20)!=1) return 0;
+    elf32=object[4]==1;
+    unsigned head=elf32?52:64,sh=elf32?40:64,symsize=elf32?16:24,alignment=elf32?4:8;
+    if((!elf32 && object[4]!=2) || file_size<head || u16(object+18)!=(elf32?3:62) ||
+       u16(object+head-12)!=head || u16(object+head-8) || u16(object+head-6)!=sh) return 0;
+    sections=u16(object+head-4);
+    uint64_t off=elf_word(object+(elf32?32:40));
+    if(sections>=LORESERVE || off<head || (off&(alignment-1)) || !fits(off,sh)) return 0;
     section_headers=object+off;
     if(u32(section_headers+4)) return 0;
-    uint64_t large_count=u64(section_headers+32);
+    uint64_t large_count=elf_size(section_headers);
     if(!sections) {
-        if(large_count<LORESERVE || large_count>LIMIT/64) return 0;
+        if(large_count<LORESERVE || large_count>LIMIT/sh) return 0;
         sections=large_count;
     } else if(large_count) return 0;
-    if(sections<2 || !fits(off,64ull*sections)) return 0;
-    unsigned names=u16(object+62),extended_names=u32(section_headers+40);
+    if(sections<2 || !fits(off,sh*sections)) return 0;
+    unsigned names=u16(object+head-2),extended_names=elf_link(section_headers);
     if(names==XINDEX) {
         if(extended_names<LORESERVE) return 0;
         names=extended_names;
@@ -283,38 +301,39 @@ static int elf_table(void) {
     for(unsigned i=1;i<sections;i++) {
         const byte *s=elf_section(i);
         unsigned type=u32(s+4);
-        if(type!=NOBITS && !fits(u64(s+24),u64(s+32))) return 0;
+        if(type!=NOBITS && !fits(elf_offset(s),elf_size(s))) return 0;
         if(type==SYMTAB) {
-            if(symtab || u64(s+56)!=24 || (u64(s+24)&7) || u64(s+32)%24) return 0;
+            if(symtab || elf_stride(s)!=symsize || (elf_offset(s)&(alignment-1)) ||
+               elf_size(s)%symsize) return 0;
             symtab=i;
         } else if(type==SYMTAB_SHNDX) {
-            if(indices || u64(s+8) || u32(s+44) || u64(s+56)!=4 || (u64(s+24)&3)) return 0;
+            if(indices || elf_word(s+8) || elf_info(s) || elf_stride(s)!=4 || (elf_offset(s)&3)) return 0;
             indices=s;
         }
     }
     if(names) {
         const byte *s=elf_section(names);
-        uint64_t offset=u64(s+24),size=u64(s+32);
+        uint64_t offset=elf_offset(s),size=elf_size(s);
         if(u32(s+4)!=STRTAB || !size || object[offset] || object[offset+size-1]) return 0;
     }
     if(!symtab) return 0;
-    const byte *syms=elf_section(symtab),*str=elf_section(u32(syms+40));
-    if(!str || u32(str+4)!=STRTAB || !u64(str+32)) return 0;
-    const byte *strings=object+u64(str+24),*table=0;
-    unsigned bytes=u64(str+32);
+    const byte *syms=elf_section(symtab),*str=elf_section(elf_link(syms));
+    if(!str || u32(str+4)!=STRTAB || !elf_size(str)) return 0;
+    const byte *strings=object+elf_offset(str),*table=0;
+    unsigned bytes=elf_size(str);
     if(*strings || strings[bytes-1]) return 0;
-    symbols=object+u64(syms+24);
-    count=u64(syms+32)/24;
-    if(!count || u32(syms+44)>count) return 0;
+    symbols=object+elf_offset(syms);
+    count=elf_size(syms)/symsize;
+    if(!count || elf_info(syms)>count) return 0;
     section_indices=0;
     if(indices) {
-        if(u32(indices+40)!=symtab || u64(indices+32)!=4ull*count) return 0;
-        section_indices=object+u64(indices+24);
+        if(elf_link(indices)!=symtab || elf_size(indices)!=4ull*count) return 0;
+        section_indices=object+elf_offset(indices);
     }
     unsigned index=0;
     for(unsigned i=0;i<count;i++) {
-        const byte *sym=symbols+24*i;
-        unsigned name=u32(sym),k=u16(sym+6);
+        const byte *sym=elf_symbol(i);
+        unsigned name=u32(sym),k=elf_shndx(sym);
         unsigned extra=section_indices?u32(section_indices+4*i):0;
         if(name>=bytes || (!i && k)) return 0;
         if(k==XINDEX) {
@@ -328,22 +347,30 @@ static int elf_table(void) {
     }
     if(!table) return 0;
     const byte *sec=elf_section(index);
-    if(!sec || u32(sec+4)!=PROGBITS || u64(table+8)>=u64(sec+32)) return 0;
-    unsigned pos=u64(table+8),len=u64(sec+32)-pos;
-    if(u64(table+16)>len) return 0;
-    if(u64(table+16)) len=u64(table+16);
-    if(!begin_table(object+u64(sec+24)+pos,len,8)) return 0;
+    if(!sec || u32(sec+4)!=PROGBITS || elf_value(table)>=elf_size(sec)) return 0;
+    unsigned pos=elf_value(table),len=elf_size(sec)-pos;
+    uint64_t declared=elf_word(table+(elf32?8:16));
+    if(declared>len) return 0;
+    if(declared) len=declared;
+    if(!begin_table(object+elf_offset(sec)+pos,len,alignment)) return 0;
     for(unsigned i=1;i<sections;i++) {
         const byte *s=elf_section(i);
-        if(u32(s+44)!=index) continue;
-        if(u32(s+4)==REL) return 0; // x86-64 requires explicit addends
-        if(u32(s+4)!=RELA) continue;
-        if(u32(s+40)!=symtab || u64(s+56)!=24 || u64(s+32)%24) return 0;
-        const byte *records=object+u64(s+24);
-        for(unsigned j=0;j<u64(s+32);j+=24) {
+        if(elf_info(s)!=index) continue;
+        unsigned type=u32(s+4);
+        if(type!=RELA && type!=REL) continue;
+        if(type==REL && !elf32) return 0; // x86-64 requires explicit addends
+        unsigned stride=elf32?(type==REL?8:12):24;
+        if(elf_link(s)!=symtab || elf_stride(s)!=stride || elf_size(s)%stride ||
+           elf_offset(s)<head) return 0;
+        const byte *records=object+elf_offset(s);
+        for(unsigned j=0;j<elf_size(s);j+=stride) {
             const byte *r=records+j;
-            unsigned k=u32(r+12);
-            reference(r,u64(r),pos,u32(r+8)==1 && k && k<count); // R_X86_64_64
+            unsigned k=elf32?u32(r+4)>>8:u32(r+12);
+            unsigned kind=elf32?r[4]:u32(r+8);
+            // R_386_32 and R_X86_64_64 both use type 1. File offsets
+            // are at most 64 MiB, so bit 31 can tag explicit addends.
+            unsigned ref=(unsigned)(r-object)|(type==RELA?EXPLICIT:0);
+            reference(ref,elf_word(r),pos,kind==1 && k && k<count);
         }
     }
     return 1;
@@ -357,26 +384,27 @@ static int export_rows(int elf) {
         uint64_t target=width==4?u32(row+4):u64(row+8);
         if(!ref && !value && !ptr && !target) return i!=0;
         if(!ref || ref==~0u || value==~0u) return 0;
-        const byte *r=object+ref,*data;
+        const byte *r=object+(ref&~EXPLICIT),*data;
         unsigned limit;
         uint64_t base,add;
         if(elf) {
-            unsigned k=u32(r+12);
-            const byte *sym=symbols+24*k;
+            unsigned k=elf32?u32(r+4)>>8:u32(r+12);
+            const byte *sym=elf_symbol(k);
             const byte *sec=elf_section(elf_symbol_section(k));
             if(!sec || u32(sec+4)!=PROGBITS) return 0;
-            data=object+u64(sec+24);
-            limit=u64(sec+32);
-            base=u64(sym+8);
-            add=u64(r+16);
+            data=object+elf_offset(sec);
+            limit=elf_size(sec);
+            base=elf_value(sym);
+            add=(ref&EXPLICIT)?elf_word(r+(elf32?8:16)):ptr;
         } else {
             const byte *sym=symbols+coff_stride*u32(r+4),*sec=coff_section(sym);
             if(!sec) return 0;
             data=object+u32(sec+20);
             limit=u32(sec+16);
             base=u32(sym+8);
-            add=width==4?(uint64_t)(int64_t)(int32_t)ptr:ptr;
+            add=ptr;
         }
+        if(width==4) add=(uint64_t)(int64_t)(int32_t)add;
         // An addend can be negative. Check the symbol before arithmetic,
         // then reject wraparound past either end of the defining section.
         if(base>limit || base+add>=limit) return 0;
@@ -422,7 +450,7 @@ static int convert(const char *path,const char *library,int verbose) {
 static int usage(int missing) {
     if(missing) print("Error: No input file names supplied\n\n");
     print("Usage: obj2def [option]... file.obj|file.o|file.k64 ...\n"
-          "Generate .def files from COFF, ELF64 and native libraries.\n"
+          "Generate .def files from COFF, ELF32, ELF64 and native libraries.\n"
           "  -h, --help        Show help\n  -v, --verbose     List output paths\n"
           "  --library module  Set the LIBRARY name for runtime imports\n");
     return 0;
