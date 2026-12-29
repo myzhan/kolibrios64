@@ -519,6 +519,7 @@ run_qemu_desktop() {
     run_check ktcc-con-gets2 python3 -B tests/stage2-desktop/check-ktcc-con-gets2.py --bin-dir "$bin"
     run_check objcopy-dates python3 -B tests/stage2-desktop/check-objcopy-dates.py --bin-dir "$bin"
     run_check ktcc-con-input python3 -B tests/stage2-desktop/check-ktcc-con-input.py --bin-dir "$bin"
+    run_check ktcc-stat python3 -B tests/stage2-desktop/check-ktcc-stat.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

@@ -1,5 +1,7 @@
 /* KTCC libc.obj DIR snapshots backed by native UTF-8 directory descriptors. */
-typedef unsigned long size_t;
+long k64_call6(long,long,long,long,long,long,long);
+int __k64_absolute_path(char *,const char *);
+size_t strlen(const char *);
 long k64_call(long,long,long,long,long);
 void *malloc(size_t);
 void *realloc(void *,size_t);
@@ -90,4 +92,69 @@ fail:
     if(list) closedir(list);
     fs_error(error);
     return NULL;
+}
+
+/* Function 70.5 packs binary civil time, unlike the BCD clock. The
+   calendar code already implements UTC conversion and leap years. */
+static time_t bdfe_time(const unsigned char *p) {
+    if(!p[4] || !p[5]) return 0;
+    struct tm t={0};
+    t.tm_year=(p[6]+256*p[7])-1900;
+    t.tm_mon=p[5]-1;
+    t.tm_mday=p[4];
+    t.tm_hour=p[2];
+    t.tm_min=p[1];
+    t.tm_sec=p[0];
+    return mktime(&t);
+}
+
+int stat(const char *name,struct stat *out) {
+    char path[PATH_MAX];
+    if(!name || !out) { errno=EFAULT; return -1; }
+    if(!*name) { errno=ENOENT; return -1; }
+    if(__k64_absolute_path(path,name)<0) return -1;
+
+    /* One read obtains size, attributes and timestamps for the same
+       directory entry. R9=0 omits the optional volume label. */
+    struct {
+        unsigned attributes,encoding;
+        unsigned char created[8],accessed[8],modified[8];
+        unsigned long size;
+    } info;
+    long rc=k64_call6(11,34,(long)path,(long)&info,sizeof info,0,0);
+    if(rc) return fs_error(rc);
+    int dir=info.attributes&(16|8); /* directories and volume roots */
+    if(!dir) {
+        size_t n=strlen(name);
+        if(name[n-1]=='/' || (n>=2 && name[n-2]=='/' && name[n-1]=='.')) {
+            errno=ENOTDIR;
+            return -1;
+        }
+        if((long)info.size<0) { errno=EOVERFLOW; return -1; }
+    }
+
+    /* As in the KTCC compiler, compare case-folded absolute names.
+       An explicit 0:/ prefix denotes the same volume as /. */
+    const unsigned char *p=(const unsigned char *)path;
+    dev_t device=0;
+    if(p[1]==':' && *p>='0' && *p<='9') {
+        device=*p-'0';
+        p+=2;
+    }
+    ino_t key=5381;
+    while(*p) {
+        unsigned c=*p++;
+        if(c>='A' && c<='Z') c+='a'-'A';
+        key=key*33+c;
+    }
+    out->st_dev=device;
+    out->st_ino=key;
+    out->st_mode=dir ? S_IFDIR|0555 : S_IFREG|0444;
+    if(!(info.attributes&1)) out->st_mode|=0222;
+    out->st_attr=info.attributes;
+    out->st_size=dir?0:(long)info.size;
+    out->st_ctime=bdfe_time(info.created);
+    out->st_atime=bdfe_time(info.accessed);
+    out->st_mtime=bdfe_time(info.modified);
+    return 0;
 }

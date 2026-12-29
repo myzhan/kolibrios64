@@ -5356,7 +5356,7 @@ ktcc_LBB65_34:
         mov qword[rsp], rdi
         mov qword[rsp + 16], rdx
         mov qword[rsp + 8], rax
-        lea rdi, [ktcc_L_str_2498]
+        lea rdi, [ktcc_L_str_2499]
         mov edx, r8d
         mov r8, r9
         mov r9, r10
@@ -7150,7 +7150,7 @@ ktcc_LBB73_2:
         test rsi, rsi
         jne ktcc_LBB73_925
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2182]
+        lea rsi, [ktcc_L_str_2183]
         push 7
         pop r12
         mov rdx, r12
@@ -7158,7 +7158,7 @@ ktcc_LBB73_2:
         test eax, eax
         je ktcc_LBB73_108
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2183]
+        lea rsi, [ktcc_L_str_2184]
         mov rdx, r12
         call strncmp
         test eax, eax
@@ -7168,17 +7168,12 @@ ktcc_LBB73_2:
         movsx r12d, byte[rbx + 1]
         test r12d, r12d
         je ktcc_LBB73_10
-        lea rdi, [ktcc_L_str_2191]
+        lea rdi, [ktcc_L_str_2192]
         mov esi, r12d
         call strchr
         test rax, rax
         jne ktcc_LBB73_25
 ktcc_LBB73_10:
-        mov rdi, rbx
-        lea rsi, [ktcc_L_str_2192]
-        call strcmp
-        test eax, eax
-        je ktcc_LBB73_25
         mov rdi, rbx
         lea rsi, [ktcc_L_str_2193]
         call strcmp
@@ -7188,11 +7183,16 @@ ktcc_LBB73_10:
         lea rsi, [ktcc_L_str_2194]
         call strcmp
         test eax, eax
+        je ktcc_LBB73_25
+        mov rdi, rbx
+        lea rsi, [ktcc_L_str_2195]
+        call strcmp
+        test eax, eax
         jne ktcc_LBB73_114
         jmp ktcc_LBB73_25
 ktcc_LBB73_13:
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2180]
+        lea rsi, [ktcc_L_str_2181]
         push 4
         pop rdx
         call strncmp
@@ -7220,11 +7220,6 @@ ktcc_LBB73_13:
         jne ktcc_LBB73_106
 ktcc_LBB73_19:
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2186]
-        call strcmp
-        test eax, eax
-        je ktcc_LBB73_106
-        mov rdi, rbx
         lea rsi, [ktcc_L_str_2187]
         call strcmp
         test eax, eax
@@ -7236,6 +7231,11 @@ ktcc_LBB73_19:
         je ktcc_LBB73_106
         mov rdi, rbx
         lea rsi, [ktcc_L_str_2189]
+        call strcmp
+        test eax, eax
+        je ktcc_LBB73_106
+        mov rdi, rbx
+        lea rsi, [ktcc_L_str_2190]
         push 7
         pop rdx
         call strncmp
@@ -7247,7 +7247,7 @@ ktcc_LBB73_19:
         test eax, eax
         je ktcc_LBB73_106
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2190]
+        lea rsi, [ktcc_L_str_2191]
         push 8
         pop rdx
         call strncmp
@@ -7255,20 +7255,15 @@ ktcc_LBB73_19:
         je ktcc_LBB73_106
 ktcc_LBB73_25:
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2284]
+        lea rsi, [ktcc_L_str_2285]
         call strcmp
         test eax, eax
         je ktcc_LBB73_40
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2285]
-        call strcmp
-        test eax, eax
-        je ktcc_LBB73_42
-        mov rdi, rbx
         lea rsi, [ktcc_L_str_2286]
         call strcmp
         test eax, eax
-        je ktcc_LBB73_41
+        je ktcc_LBB73_42
         mov rdi, rbx
         lea rsi, [ktcc_L_str_2287]
         call strcmp
@@ -7278,12 +7273,12 @@ ktcc_LBB73_25:
         lea rsi, [ktcc_L_str_2288]
         call strcmp
         test eax, eax
-        je ktcc_LBB73_51
+        je ktcc_LBB73_41
         mov rdi, rbx
         lea rsi, [ktcc_L_str_2289]
         call strcmp
         test eax, eax
-        je ktcc_LBB73_50
+        je ktcc_LBB73_51
         mov rdi, rbx
         lea rsi, [ktcc_L_str_2290]
         call strcmp
@@ -7293,9 +7288,14 @@ ktcc_LBB73_25:
         lea rsi, [ktcc_L_str_2291]
         call strcmp
         test eax, eax
+        je ktcc_LBB73_50
+        mov rdi, rbx
+        lea rsi, [ktcc_L_str_2292]
+        call strcmp
+        test eax, eax
         je ktcc_LBB73_52
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2192]
+        lea rsi, [ktcc_L_str_2193]
         call strcmp
         test eax, eax
         je ktcc_LBB73_53
@@ -7378,15 +7378,10 @@ ktcc_LBB73_53:
         jmp ktcc_LBB73_2
 ktcc_LBB73_54:
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2292]
-        call strcmp
-        test eax, eax
-        je ktcc_LBB73_63
-        mov rdi, rbx
         lea rsi, [ktcc_L_str_2293]
         call strcmp
         test eax, eax
-        je ktcc_LBB73_2
+        je ktcc_LBB73_63
         mov rdi, rbx
         lea rsi, [ktcc_L_str_2294]
         call strcmp
@@ -7394,6 +7389,11 @@ ktcc_LBB73_54:
         je ktcc_LBB73_2
         mov rdi, rbx
         lea rsi, [ktcc_L_str_2295]
+        call strcmp
+        test eax, eax
+        je ktcc_LBB73_2
+        mov rdi, rbx
+        lea rsi, [ktcc_L_str_2296]
         push 5
         pop rdx
         call strncmp
@@ -7427,11 +7427,6 @@ ktcc_LBB73_63:
 ktcc_LBB73_64:
         add rbx, 5
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2302]
-        call strcmp
-        test eax, eax
-        je ktcc_LBB73_69
-        mov rdi, rbx
         lea rsi, [ktcc_L_str_2303]
         call strcmp
         test eax, eax
@@ -7440,9 +7435,14 @@ ktcc_LBB73_64:
         lea rsi, [ktcc_L_str_2304]
         call strcmp
         test eax, eax
-        je ktcc_LBB73_68
+        je ktcc_LBB73_69
         mov rdi, rbx
         lea rsi, [ktcc_L_str_2305]
+        call strcmp
+        test eax, eax
+        je ktcc_LBB73_68
+        mov rdi, rbx
+        lea rsi, [ktcc_L_str_2306]
         call strcmp
         test eax, eax
         jne ktcc_LBB73_985
@@ -7465,7 +7465,7 @@ ktcc_LBB73_69:
         jmp ktcc_LBB73_86
 ktcc_LBB73_70:
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2296]
+        lea rsi, [ktcc_L_str_2297]
         push 3
         pop rdx
         call strncmp
@@ -7473,7 +7473,7 @@ ktcc_LBB73_70:
         je ktcc_LBB73_977
         lea r12, [rbx + 2]
         mov rdi, r12
-        lea rsi, [ktcc_L_str_2316]
+        lea rsi, [ktcc_L_str_2317]
         call strcmp
         test eax, eax
         je ktcc_LBB73_87
@@ -7488,7 +7488,7 @@ ktcc_LBB73_70:
         mov rax, qword[rbp - 56]
         cmp dword[rax + 92], 0
         je ktcc_LBB73_2
-        lea rdi, [ktcc_L_str_2207]
+        lea rdi, [ktcc_L_str_2208]
         mov rsi, rbx
         xor eax, eax
         call tcc_warning
@@ -7543,7 +7543,7 @@ ktcc_LBB73_79:
         je ktcc_LBB73_113
         movsx esi, r12b
         mov dword[rbp - 256], edi
-        lea rdi, [ktcc_L_str_2300]
+        lea rdi, [ktcc_L_str_2301]
         call strchr
         mov edi, dword[rbp - 256]
         test rax, rax
@@ -7569,12 +7569,12 @@ ktcc_LBB73_82:
         mov eax, dword[rbp - 288]
         jmp ktcc_LBB73_91
 ktcc_LBB73_84:
-        lea rdi, [ktcc_L_str_2299]
+        lea rdi, [ktcc_L_str_2300]
         call tcc_undefine_symbol
         test r12d, r12d
         je ktcc_LBB73_2
         mov rdi, qword[rbp - 56]
-        lea rsi, [ktcc_L_str_2299]
+        lea rsi, [ktcc_L_str_2300]
 ktcc_LBB73_86:
         xor edx, edx
         call tcc_define_symbol
@@ -7622,7 +7622,7 @@ ktcc_LBB73_98:
         call tcc_malloc
         mov rbx, rax
         mov rdi, rax
-        lea rsi, [ktcc_L_str_2301]
+        lea rsi, [ktcc_L_str_2302]
         call strcpy
         mov rdi, rbx
         mov rsi, r15
@@ -7827,7 +7827,7 @@ ktcc_LBB73_115:
         jmp ktcc_LBB73_962
 ktcc_LBB73_118:
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2206]
+        lea rsi, [ktcc_L_str_2207]
         call strcmp
         test eax, eax
         mov ecx, dword[rbp - 144]
@@ -7873,7 +7873,7 @@ ktcc_LBB73_129:
         test eax, eax
         je ktcc_LBB73_151
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2198]
+        lea rsi, [ktcc_L_str_2199]
         call strcmp
         test eax, eax
         je ktcc_LBB73_152
@@ -7894,7 +7894,7 @@ ktcc_LBB73_129:
         mov r13d, dword[rbp - 144]
         je ktcc_LBB73_1
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2199]
+        lea rsi, [ktcc_L_str_2200]
         call strcmp
         mov ecx, r13d
         mov esi, r15d
@@ -7906,7 +7906,7 @@ ktcc_LBB73_129:
         test eax, eax
         je ktcc_LBB73_1
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2200]
+        lea rsi, [ktcc_L_str_2201]
         call strcmp
         mov ecx, r13d
         mov esi, r15d
@@ -7918,7 +7918,7 @@ ktcc_LBB73_129:
         test eax, eax
         je ktcc_LBB73_1
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2201]
+        lea rsi, [ktcc_L_str_2202]
         call strcmp
         mov ecx, r13d
         mov esi, r15d
@@ -7930,12 +7930,12 @@ ktcc_LBB73_129:
         test eax, eax
         je ktcc_LBB73_1
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2202]
+        lea rsi, [ktcc_L_str_2203]
         call strcmp
         test eax, eax
         je ktcc_LBB73_153
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2203]
+        lea rsi, [ktcc_L_str_2204]
         call strcmp
         mov ecx, dword[rbp - 144]
         mov edx, dword[rbp - 88]
@@ -7997,7 +7997,7 @@ ktcc_LBB73_144:
         mov qword[rbp - 48], rax
 ktcc_LBB73_147:
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2322]
+        lea rsi, [ktcc_L_str_2323]
         call strcmp
         mov dword[rbp - 176], 0
         mov r13d, dword[rbp - 144]
@@ -8026,7 +8026,7 @@ ktcc_LBB73_147:
         test eax, eax
         je ktcc_LBB73_1
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2323]
+        lea rsi, [ktcc_L_str_2324]
         call strcmp
         mov cl, 4
         mov dword[rbp - 176], ecx
@@ -8039,7 +8039,7 @@ ktcc_LBB73_147:
         test eax, eax
         je ktcc_LBB73_1
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2324]
+        lea rsi, [ktcc_L_str_2325]
         call strcmp
         mov ecx, r13d
         mov esi, r15d
@@ -8139,7 +8139,7 @@ ktcc_LBB73_166:
         or eax, edi
         or eax, edx
         je ktcc_LBB73_180
-        lea rdi, [ktcc_L_str_2215]
+        lea rdi, [ktcc_L_str_2216]
         jmp ktcc_LBB73_932
 ktcc_LBB73_170:
         cmp dword[r13 + 128], 0
@@ -8150,7 +8150,7 @@ ktcc_LBB73_170:
         test al, cl
         je ktcc_LBB73_166
 ktcc_LBB73_171:
-        lea rdi, [ktcc_L_str_2214]
+        lea rdi, [ktcc_L_str_2215]
         jmp ktcc_LBB73_932
 ktcc_LBB73_172:
         cmp dword[rbp - 88], 0
@@ -8177,7 +8177,7 @@ ktcc_LBB73_172:
 ktcc_LBB73_180:
         cmp dword[rbp - 160], 0
         jne ktcc_LBB73_182
-        lea rcx, [ktcc_L_str_2219]
+        lea rcx, [ktcc_L_str_2220]
         mov rdi, r13
         mov rsi, qword[rbp - 200]
         mov rdx, qword[rbp - 232]
@@ -8256,7 +8256,7 @@ ktcc_LBB73_196:
         jne ktcc_LBB73_199
         cmp dword[r13], 0
         je ktcc_LBB73_199
-        lea rdi, [ktcc_L_str_2220]
+        lea rdi, [ktcc_L_str_2221]
         xor eax, eax
         call printf
 ktcc_LBB73_199:
@@ -8321,25 +8321,25 @@ ktcc_LBB73_210:
         cmp dword[r13 + 3336], 0
         je ktcc_LBB73_224
 ktcc_LBB73_215:
-        lea rdi, [ktcc_L_str_2231]
+        lea rdi, [ktcc_L_str_2232]
         jmp ktcc_LBB73_932
 ktcc_LBB73_216:
         mov rsi, qword[r13 + 32]
-        lea rdi, [ktcc_L_str_2221]
+        lea rdi, [ktcc_L_str_2222]
         xor ebx, ebx
         xor eax, eax
         call printf
         mov rsi, qword[r13 + 176]
         mov edx, dword[r13 + 184]
-        lea rdi, [ktcc_L_str_2222]
+        lea rdi, [ktcc_L_str_2223]
         call print_paths
         mov rsi, qword[r13 + 192]
         mov edx, dword[r13 + 200]
-        lea rdi, [ktcc_L_str_2223]
+        lea rdi, [ktcc_L_str_2224]
         call print_paths
         mov rsi, qword[r13 + 208]
         mov edx, dword[r13 + 216]
-        lea rdi, [ktcc_L_str_2224]
+        lea rdi, [ktcc_L_str_2225]
         call print_paths
 ktcc_LBB73_217:
         mov eax, ebx
@@ -8354,7 +8354,7 @@ ktcc_LBB73_217:
 ktcc_LBB73_218:
         cmp dword[rbp - 160], 0
         je ktcc_LBB73_756
-        lea rdi, [ktcc_L_str_2225]
+        lea rdi, [ktcc_L_str_2226]
         jmp ktcc_LBB73_757
 ktcc_LBB73_220:
         mov r13, qword[rbp - 56]
@@ -8491,7 +8491,7 @@ ktcc_LBB73_248:
         je ktcc_LBB73_258
         mov rax, qword[r12 + 40]
         mov rdi, qword[rax + rbx]
-        lea rsi, [ktcc_L_str_2238]
+        lea rsi, [ktcc_L_str_2239]
         call default_output
         mov r13, rax
         mov rdi, r14
@@ -8516,7 +8516,7 @@ ktcc_LBB73_248:
         test r12, r12
         jne ktcc_LBB73_254
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2241]
+        lea rsi, [ktcc_L_str_2242]
         call with_suffix
         mov r12, rax
 ktcc_LBB73_254:
@@ -8600,20 +8600,20 @@ ktcc_LBB73_270:
         setne dl
         or dl, cl
         or al, dl
-        lea rcx, [ktcc_L_str_2237]
+        lea rcx, [ktcc_L_str_2238]
         test dl, dl
         cmovne rcx, rsi
         mov qword[rbp - 240], rcx
         test al, al
         jne ktcc_LBB73_272
         test r8d, r8d
-        lea rax, [ktcc_L_str_2239]
-        lea rcx, [ktcc_L_str_2240]
+        lea rax, [ktcc_L_str_2240]
+        lea rcx, [ktcc_L_str_2241]
         cmovne rcx, rax
         test r15d, r15d
         mov rax, qword[rbp - 168]
         mov rdi, qword[rax]
-        lea rsi, [ktcc_L_str_2238]
+        lea rsi, [ktcc_L_str_2239]
         cmove rsi, rcx
         call default_output
         mov qword[rbp - 240], rax
@@ -8622,7 +8622,7 @@ ktcc_LBB73_272:
         je ktcc_LBB73_275
         cmp qword[r13 + 3344], 0
         jne ktcc_LBB73_275
-        lea rsi, [ktcc_L_str_2241]
+        lea rsi, [ktcc_L_str_2242]
         mov rdi, qword[rbp - 240]
         call with_suffix
         mov qword[r13 + 3344], rax
@@ -8767,7 +8767,7 @@ ktcc_LBB73_303:
         call cmm_name_end
         mov r14, rax
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2390]
+        lea rsi, [ktcc_L_str_2391]
         call cmm_word
         test eax, eax
         je ktcc_LBB73_296
@@ -9057,7 +9057,7 @@ ktcc_LBB73_347:
         mov rsi, rbx
         call cmm_put
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2398]
+        lea rsi, [ktcc_L_str_2399]
         call cmm_put
         mov edx, dword[r12 + 24]
         mov rdi, r15
@@ -9071,7 +9071,7 @@ ktcc_LBB73_347:
         mov rbx, qword[rbp - 96]
         call cmm_put
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2399]
+        lea rsi, [ktcc_L_str_2400]
         call cmm_put
         mov rdi, qword[rbp - 176]
         mov rcx, qword[rbp - 80]
@@ -9246,14 +9246,14 @@ ktcc_LBB73_387:
         mov rdi, r15
         call cmm_put
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2398]
+        lea rsi, [ktcc_L_str_2399]
         call cmm_put
         mov edx, dword[rbx + 24]
         mov rdi, r15
         mov rsi, r14
         call cmm_copy
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2400]
+        lea rsi, [ktcc_L_str_2401]
         call cmm_put
         inc r12
         mov rdi, r12
@@ -9288,7 +9288,7 @@ ktcc_LBB73_392:
         mov rdi, rax
         call cmm_skip
         cmp byte[rax], 40
-        lea rsi, [ktcc_L_str_2402]
+        lea rsi, [ktcc_L_str_2403]
         mov qword[rbp - 72], r14
         mov rcx, qword[rbp - 80]
         mov rdx, qword[rbp - 48]
@@ -9299,7 +9299,7 @@ ktcc_LBB73_392:
         mov rbx, rax
         call cmm_put
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2398]
+        lea rsi, [ktcc_L_str_2399]
         call cmm_put
         mov rdi, r12
         call cmm_name_end
@@ -9309,7 +9309,7 @@ ktcc_LBB73_392:
         mov edx, eax
         call cmm_copy
         mov rdi, r15
-        lea rsi, [ktcc_L_str_2401]
+        lea rsi, [ktcc_L_str_2402]
         call cmm_put
         mov rax, qword[rbp - 72]
         mov edx, dword[rax + 24]
@@ -9325,7 +9325,7 @@ ktcc_LBB73_392:
         mov rcx, rbx
         jmp ktcc_LBB73_391
 ktcc_LBB73_397:
-        lea rsi, [ktcc_L_str_2402]
+        lea rsi, [ktcc_L_str_2403]
         mov qword[rbp - 72], r14
         mov rcx, qword[rbp - 80]
 ktcc_LBB73_398:
@@ -9341,7 +9341,7 @@ ktcc_LBB73_399:
         mov rdi, qword[rbp - 176]
         jmp ktcc_LBB73_336
 ktcc_LBB73_400:
-        lea rsi, [ktcc_L_str_2402]
+        lea rsi, [ktcc_L_str_2403]
         mov qword[rbp - 72], r14
         mov rcx, qword[rbp - 80]
         mov rdx, qword[rbp - 48]
@@ -9364,9 +9364,9 @@ ktcc_LBB73_402:
         call tcc_malloc
         mov qword[rbp - 304], rax
         and qword[rax], 0
-        lea rcx, [ktcc_L_str_2365]
-        mov qword[rax + 8], rcx
         lea rcx, [ktcc_L_str_2366]
+        mov qword[rax + 8], rcx
+        lea rcx, [ktcc_L_str_2367]
         mov qword[rax + 16], rcx
         mov qword[rax + 24], 3
         and dword[rbp - 204], 0
@@ -9386,12 +9386,12 @@ ktcc_LBB73_405:
         xorps xmm0, xmm0
         movaps dqword[rbp - 400], xmm0
         mov rdi, qword[rbp - 152]
-        lea rsi, [ktcc_L_str_2365]
+        lea rsi, [ktcc_L_str_2366]
         call cmm_class
         test rax, rax
         je ktcc_LBB73_407
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2367]
+        lea rsi, [ktcc_L_str_2368]
         call cmm_put
 ktcc_LBB73_407:
         mov rdi, r13
@@ -9452,7 +9452,7 @@ ktcc_LBB73_420:
         jne ktcc_LBB73_408
         mov qword[rbp - 80], rcx
         mov rdi, r14
-        lea rsi, [ktcc_L_str_2259]
+        lea rsi, [ktcc_L_str_2260]
         call cmm_word
         mov dword[rbp - 96], eax
         test eax, eax
@@ -9471,7 +9471,7 @@ ktcc_LBB73_420:
         mov qword[rbp - 80], rax
 ktcc_LBB73_424:
         mov rdi, r14
-        lea rsi, [ktcc_L_str_2390]
+        lea rsi, [ktcc_L_str_2391]
         call cmm_word
         test eax, eax
         je ktcc_LBB73_428
@@ -9490,7 +9490,7 @@ ktcc_LBB73_424:
         cmp byte[rax], 123
         jne ktcc_LBB73_428
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2405]
+        lea rsi, [ktcc_L_str_2406]
         call cmm_put
         sub r12d, ebx
         mov rdi, r13
@@ -9505,7 +9505,7 @@ ktcc_LBB73_424:
         mov edx, r12d
         call cmm_copy
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2406]
+        lea rsi, [ktcc_L_str_2407]
         call cmm_put
 ktcc_LBB73_428:
         mov rdi, r14
@@ -9918,7 +9918,7 @@ ktcc_LBB73_508:
         jmp ktcc_LBB73_514
 ktcc_LBB73_513:
         mov rdi, qword[rbx + 16]
-        lea rsi, [ktcc_L_str_2407]
+        lea rsi, [ktcc_L_str_2408]
         push 5
         pop rdx
         call memcpy
@@ -9956,7 +9956,7 @@ ktcc_LBB73_518:
         xor r9d, r9d
         call cmm_signature
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2406]
+        lea rsi, [ktcc_L_str_2407]
         call cmm_put
 ktcc_LBB73_519:
         mov r14, qword[rbp - 248]
@@ -9986,7 +9986,7 @@ ktcc_LBB73_522:
         mov rbx, rax
         sub ebx, r14d
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2408]
+        lea rsi, [ktcc_L_str_2409]
         call cmm_put
         mov rsi, qword[r12 + 16]
         mov rdi, r13
@@ -10006,7 +10006,7 @@ ktcc_LBB73_524:
         mov rdi, r15
         push 24
         pop rsi
-        lea rdx, [ktcc_L_str_2409]
+        lea rdx, [ktcc_L_str_2410]
         mov r8d, r14d
         xor eax, eax
         call snprintf
@@ -10017,17 +10017,17 @@ ktcc_LBB73_524:
         jmp ktcc_LBB73_524
 ktcc_LBB73_526:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2410]
+        lea rsi, [ktcc_L_str_2411]
         call cmm_put
         mov rsi, qword[r12 + 16]
         mov rdi, r13
         mov edx, ebx
         call cmm_copy
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2411]
+        lea rsi, [ktcc_L_str_2412]
         call cmm_put
         xor ebx, ebx
-        lea r14, [ktcc_L_str_2413]
+        lea r14, [ktcc_L_str_2414]
 ktcc_LBB73_527:
         mov eax, dword[r12 + 32]
         cmp rbx, rax
@@ -10042,7 +10042,7 @@ ktcc_LBB73_530:
         bt rax, rbx
         jae ktcc_LBB73_532
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2412]
+        lea rsi, [ktcc_L_str_2413]
         call cmm_put
 ktcc_LBB73_532:
         mov rdi, r15
@@ -10059,13 +10059,13 @@ ktcc_LBB73_532:
         jmp ktcc_LBB73_527
 ktcc_LBB73_533:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2414]
+        lea rsi, [ktcc_L_str_2415]
         call cmm_put
         mov r12, qword[r12]
         jmp ktcc_LBB73_522
 ktcc_LBB73_534:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2368]
+        lea rsi, [ktcc_L_str_2369]
         call cmm_put
         mov sil, 1
         mov qword[rbp - 200], 0
@@ -10172,7 +10172,7 @@ ktcc_LBB73_554:
         jmp ktcc_LBB73_547
 ktcc_LBB73_555:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2415]
+        lea rsi, [ktcc_L_str_2416]
         call cmm_put
 ktcc_LBB73_556:
         inc r12
@@ -10219,13 +10219,13 @@ ktcc_LBB73_565:
         mov qword[rbp - 192], r8
         lea rdi, [rdx + r12]
         inc rdi
-        lea rsi, [ktcc_L_str_2369]
+        lea rsi, [ktcc_L_str_2370]
         mov qword[rbp - 184], rdx
         call cmm_word
         test eax, eax
         je ktcc_LBB73_634
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2370]
+        lea rsi, [ktcc_L_str_2371]
         call cmm_put
         mov rcx, qword[rbp - 96]
         mov rax, qword[rbp - 184]
@@ -10390,7 +10390,7 @@ ktcc_LBB73_582:
         mov rcx, qword[rbp - 136]
         call cmm_register
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2372]
+        lea rsi, [ktcc_L_str_2373]
         call cmm_put
         mov rdi, r14
         call cmm_name_end
@@ -10400,7 +10400,7 @@ ktcc_LBB73_582:
         mov edx, eax
         call cmm_copy
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2373]
+        lea rsi, [ktcc_L_str_2374]
         call cmm_put
         xor esi, esi
         mov rcx, qword[rbp - 96]
@@ -10443,7 +10443,7 @@ ktcc_LBB73_589:
         je ktcc_LBB73_535
         mov rdi, r13
         mov rbx, rdx
-        lea rsi, [ktcc_L_str_2374]
+        lea rsi, [ktcc_L_str_2375]
         call cmm_put
         mov rdx, rbx
         mov rcx, qword[rbp - 96]
@@ -10460,7 +10460,7 @@ ktcc_LBB73_597:
         cmp eax, 91
         je ktcc_LBB73_578
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2371]
+        lea rsi, [ktcc_L_str_2372]
         mov rbx, rdx
         call cmm_put
         not ebx
@@ -10528,7 +10528,7 @@ ktcc_LBB73_610:
         cmp dword[rbp - 260], 0
         je ktcc_LBB73_624
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2375]
+        lea rsi, [ktcc_L_str_2376]
         call cmm_put
         and dword[rbp - 260], 0
         jmp ktcc_LBB73_625
@@ -10560,7 +10560,7 @@ ktcc_LBB73_615:
         cmp byte[rbp + rax - 576], 0
         je ktcc_LBB73_657
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2378]
+        lea rsi, [ktcc_L_str_2379]
         call cmm_put
         jmp ktcc_LBB73_658
 ktcc_LBB73_618:
@@ -10609,7 +10609,7 @@ ktcc_LBB73_618:
         cmp byte[r12 + 1], 61
         je ktcc_LBB73_535
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2376]
+        lea rsi, [ktcc_L_str_2377]
         call cmm_put
         mov rcx, qword[rbp - 96]
         xor esi, esi
@@ -10708,7 +10708,7 @@ ktcc_LBB73_634:
         cmp byte[rax], 59
         jne ktcc_LBB73_994
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2381]
+        lea rsi, [ktcc_L_str_2382]
         call cmm_put
         jmp ktcc_LBB73_645
 ktcc_LBB73_642:
@@ -10728,7 +10728,7 @@ ktcc_LBB73_645:
         cmp dword[rbp - 232], 0
         jne ktcc_LBB73_652
         mov rdi, r14
-        lea rsi, [ktcc_L_str_2382]
+        lea rsi, [ktcc_L_str_2383]
         call cmm_word
         test eax, eax
         jne ktcc_LBB73_650
@@ -10738,7 +10738,7 @@ ktcc_LBB73_645:
         test eax, eax
         jne ktcc_LBB73_650
         mov rdi, r14
-        lea rsi, [ktcc_L_str_2383]
+        lea rsi, [ktcc_L_str_2384]
         call cmm_word
         test eax, eax
         jne ktcc_LBB73_650
@@ -10792,13 +10792,13 @@ ktcc_LBB73_652:
         mov qword[rbp - 200], rax
         mov byte[rbp + rcx - 576], 1
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2385]
+        lea rsi, [ktcc_L_str_2386]
         call cmm_put
         mov rdi, r13
         mov rsi, r12
         call cmm_put
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2386]
+        lea rsi, [ktcc_L_str_2387]
         call cmm_put
         mov rdx, rbx
         inc rdx
@@ -10835,7 +10835,7 @@ ktcc_LBB73_659:
         jmp ktcc_LBB73_626
 ktcc_LBB73_660:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2379]
+        lea rsi, [ktcc_L_str_2380]
         call cmm_put
         neg ebx
         mov rdi, r13
@@ -10865,16 +10865,16 @@ ktcc_LBB73_664:
         call free
 ktcc_LBB73_666:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2387]
+        lea rsi, [ktcc_L_str_2388]
         call cmm_put
         cmp dword[rbp - 176], 0
         je ktcc_LBB73_668
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2388]
+        lea rsi, [ktcc_L_str_2389]
         call cmm_put
 ktcc_LBB73_668:
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2389]
+        lea rsi, [ktcc_L_str_2390]
         call cmm_put
         mov rbx, qword[rbp - 400]
         mov rdi, qword[rbp - 216]
@@ -10896,7 +10896,7 @@ ktcc_LBB73_669:
         imul rax, r12, 24
         mov rcx, qword[rbp - 168]
         mov rsi, qword[rcx + rax]
-        lea rdi, [ktcc_L_str_2242]
+        lea rdi, [ktcc_L_str_2243]
         xor eax, eax
         call printf
 ktcc_LBB73_671:
@@ -10954,7 +10954,7 @@ ktcc_LBB73_677:
         test rbx, rbx
         je ktcc_LBB73_679
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2244]
+        lea rsi, [ktcc_L_str_2245]
         call strcmp
         test eax, eax
         movzx r14d, r14b
@@ -10962,7 +10962,7 @@ ktcc_LBB73_677:
         pop rax
         cmove r14d, eax
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2245]
+        lea rsi, [ktcc_L_str_2246]
         call strcmp
         test eax, eax
         push 3
@@ -10978,7 +10978,7 @@ ktcc_LBB73_679:
         cmp cl, -2
         jb ktcc_LBB73_681
         mov rdi, qword[rbp - 56]
-        lea rsi, [ktcc_L_str_2246]
+        lea rsi, [ktcc_L_str_2247]
         xor edx, edx
         call tcc_define_symbol
         mov dword[parse_flags], 8
@@ -11280,7 +11280,7 @@ ktcc_LBB73_730:
         add rax, 32
         cmp esi, -2147352832
         jb ktcc_LBB73_730
-        lea rsi, [ktcc_L_str_2476]
+        lea rsi, [ktcc_L_str_2477]
         push 18
         pop rdx
         mov rdi, r14
@@ -11292,7 +11292,7 @@ ktcc_LBB73_730:
         mov qword[rbp - 104], rax
         mov qword[rax + 44], rdx
 ktcc_LBB73_733:
-        lea rsi, [ktcc_L_str_2477]
+        lea rsi, [ktcc_L_str_2478]
         push 3
         pop rdx
         mov rdi, r14
@@ -11401,7 +11401,7 @@ ktcc_LBB73_750:
         cmp qword[rbx], 67108865
         jb ktcc_LBB73_734
 ktcc_LBB73_752:
-        lea rdi, [ktcc_L_str_2478]
+        lea rdi, [ktcc_L_str_2479]
         jmp ktcc_LBB73_932
 ktcc_LBB73_753:
         add r14, 7
@@ -11413,7 +11413,7 @@ ktcc_LBB73_753:
         mov qword[rbp - 112], rdi
         call tcc_mallocz
         mov rbx, rax
-        lea rsi, [ktcc_L_str_2102]
+        lea rsi, [ktcc_L_str_2103]
         push 7
         pop rdx
         mov rdi, rax
@@ -11433,7 +11433,7 @@ ktcc_LBB73_753:
         mov qword[rax + 32], r13
         jmp ktcc_LBB73_786
 ktcc_LBB73_756:
-        lea rdi, [ktcc_L_str_2226]
+        lea rdi, [ktcc_L_str_2227]
 ktcc_LBB73_757:
         xor ebx, ebx
         xor eax, eax
@@ -11453,7 +11453,7 @@ ktcc_LBB73_758:
         call def_module
         test rax, rax
         je ktcc_LBB73_980
-        lea rsi, [ktcc_L_str_2330]
+        lea rsi, [ktcc_L_str_2331]
         mov rdi, rbx
         call with_suffix
         mov r15, rax
@@ -11926,7 +11926,7 @@ ktcc_LBB73_847:
         mov rdi, r15
         call tcc_mallocz
         mov r14, rax
-        lea rsi, [ktcc_L_str_2490]
+        lea rsi, [ktcc_L_str_2491]
         push 8
         pop rdx
         mov rdi, rax
@@ -11997,7 +11997,7 @@ ktcc_LBB73_847:
         lea r15, [rbp - 576]
         mov rdi, r15
         call cstr_new
-        lea rsi, [ktcc_L_str_2491]
+        lea rsi, [ktcc_L_str_2492]
         push -1
         pop rdx
         mov rdi, r15
@@ -12031,7 +12031,7 @@ ktcc_LBB73_851:
         mov r12, qword[rbp - 56]
         call cstr_ccat
 ktcc_LBB73_852:
-        lea rsi, [ktcc_L_str_2492]
+        lea rsi, [ktcc_L_str_2493]
         lea rdi, [rbp - 576]
         push -1
         pop rdx
@@ -12040,7 +12040,7 @@ ktcc_LBB73_852:
         mov rax, qword[rax + 8]
         mov qword[rbp - 144], rax
         xor esi, esi
-        lea r15, [ktcc_L_str_2458]
+        lea r15, [ktcc_L_str_2459]
 ktcc_LBB73_853:
         cmp rsi, qword[rbp - 120]
         je ktcc_LBB73_868
@@ -12066,14 +12066,14 @@ ktcc_LBB73_853:
         call append_metadata
         mov dword[r13 + r12 + 44], eax
         mov rdi, r14
-        lea rsi, [ktcc_L_str_2452]
+        lea rsi, [ktcc_L_str_2453]
         call def_equal
         push 1
         pop r13
         test eax, eax
         jne ktcc_LBB73_858
         mov rdi, r14
-        lea rsi, [ktcc_L_str_2453]
+        lea rsi, [ktcc_L_str_2454]
         call def_equal
         mov r13d, eax
 ktcc_LBB73_858:
@@ -12220,7 +12220,7 @@ ktcc_LBB73_882:
         call free
         mov rdi, rbx
         call free
-        lea rdi, [ktcc_L_str_2249]
+        lea rdi, [ktcc_L_str_2250]
         mov rsi, r13
         mov edx, r14d
         xor eax, eax
@@ -12382,7 +12382,7 @@ ktcc_LBB73_911:
         call publish_link
         pop rax
         pop rcx
-        lea rdi, [ktcc_L_str_2249]
+        lea rdi, [ktcc_L_str_2250]
         mov qword[rbp - 280], 0
         mov rsi, rbx
         mov edx, r14d
@@ -12400,7 +12400,7 @@ ktcc_LBB73_912:
         test eax, eax
         jne ktcc_LBB73_987
         mov edx, dword[rbp - 576]
-        lea rdi, [ktcc_L_str_2249]
+        lea rdi, [ktcc_L_str_2250]
         mov qword[rbp - 280], 0
         mov rsi, rbx
 ktcc_LBB73_915:
@@ -12451,15 +12451,15 @@ ktcc_LBB73_923:
         call cstr_cat
         jmp ktcc_LBB73_852
 ktcc_LBB73_924:
-        lea rdi, [ktcc_L_str_2250]
+        lea rdi, [ktcc_L_str_2251]
         jmp ktcc_LBB73_932
 ktcc_LBB73_925:
-        lea rdi, [ktcc_L_str_2181]
+        lea rdi, [ktcc_L_str_2182]
 ktcc_LBB73_974:
         xor eax, eax
         call tcc_error
 ktcc_LBB73_926:
-        lea rdi, [ktcc_L_str_2480]
+        lea rdi, [ktcc_L_str_2481]
 ktcc_LBB73_932:
         xor eax, eax
         call tcc_error
@@ -12468,41 +12468,41 @@ ktcc_LBB73_927:
         je ktcc_LBB73_944
         cmp ecx, 1
         je ktcc_LBB73_943
-        lea rdi, [ktcc_L_str_2333]
+        lea rdi, [ktcc_L_str_2334]
         mov rsi, r13
         jmp ktcc_LBB73_974
 ktcc_LBB73_930:
-        lea rdi, [ktcc_L_str_2487]
-        jmp ktcc_LBB73_932
-ktcc_LBB73_931:
-        lea rdi, [ktcc_L_str_2184]
-        jmp ktcc_LBB73_932
-ktcc_LBB73_933:
-        lea rdi, [ktcc_L_str_2236]
-        jmp ktcc_LBB73_932
-ktcc_LBB73_934:
-        lea rdi, [ktcc_L_str_2208]
-        jmp ktcc_LBB73_932
-ktcc_LBB73_935:
-        lea rdi, [ktcc_L_str_2209]
-        jmp ktcc_LBB73_932
-ktcc_LBB73_936:
-        lea rdi, [ktcc_L_str_2210]
-        jmp ktcc_LBB73_932
-ktcc_LBB73_937:
-        lea rdi, [ktcc_L_str_2212]
-        jmp ktcc_LBB73_932
-ktcc_LBB73_938:
-        lea rdi, [ktcc_L_str_2213]
-        jmp ktcc_LBB73_932
-ktcc_LBB73_939:
         lea rdi, [ktcc_L_str_2488]
         jmp ktcc_LBB73_932
+ktcc_LBB73_931:
+        lea rdi, [ktcc_L_str_2185]
+        jmp ktcc_LBB73_932
+ktcc_LBB73_933:
+        lea rdi, [ktcc_L_str_2237]
+        jmp ktcc_LBB73_932
+ktcc_LBB73_934:
+        lea rdi, [ktcc_L_str_2209]
+        jmp ktcc_LBB73_932
+ktcc_LBB73_935:
+        lea rdi, [ktcc_L_str_2210]
+        jmp ktcc_LBB73_932
+ktcc_LBB73_936:
+        lea rdi, [ktcc_L_str_2211]
+        jmp ktcc_LBB73_932
+ktcc_LBB73_937:
+        lea rdi, [ktcc_L_str_2213]
+        jmp ktcc_LBB73_932
+ktcc_LBB73_938:
+        lea rdi, [ktcc_L_str_2214]
+        jmp ktcc_LBB73_932
+ktcc_LBB73_939:
+        lea rdi, [ktcc_L_str_2489]
+        jmp ktcc_LBB73_932
 ktcc_LBB73_940:
-        lea rdi, [ktcc_L_str_2486]
+        lea rdi, [ktcc_L_str_2487]
         jmp ktcc_LBB73_932
 ktcc_LBB73_941:
-        lea rdi, [ktcc_L_str_2211]
+        lea rdi, [ktcc_L_str_2212]
         jmp ktcc_LBB73_932
 ktcc_LBB73_942:
         cmp ecx, 1
@@ -12514,75 +12514,75 @@ ktcc_LBB73_944:
         lea rdi, [ktcc_L_str_367]
         jmp ktcc_LBB73_932
 ktcc_LBB73_945:
-        lea rdi, [ktcc_L_str_2243]
+        lea rdi, [ktcc_L_str_2244]
         jmp ktcc_LBB73_932
 ktcc_LBB73_946:
-        lea rdi, [ktcc_L_str_2334]
+        lea rdi, [ktcc_L_str_2335]
         jmp ktcc_LBB73_932
 ktcc_LBB73_947:
-        lea rdi, [ktcc_L_str_2085]
+        lea rdi, [ktcc_L_str_2086]
         jmp ktcc_LBB73_973
 ktcc_LBB73_948:
-        lea rdi, [ktcc_L_str_2135]
+        lea rdi, [ktcc_L_str_2136]
         jmp ktcc_LBB73_932
 ktcc_LBB73_949:
-        lea rdi, [ktcc_L_str_2218]
+        lea rdi, [ktcc_L_str_2219]
         jmp ktcc_LBB73_932
 ktcc_LBB73_950:
-        lea rdi, [ktcc_L_str_2185]
+        lea rdi, [ktcc_L_str_2186]
         jmp ktcc_LBB73_932
 ktcc_LBB73_951:
-        lea rdi, [ktcc_L_str_2298]
+        lea rdi, [ktcc_L_str_2299]
         jmp ktcc_LBB73_932
 ktcc_LBB73_952:
-        lea rdi, [ktcc_L_str_2493]
+        lea rdi, [ktcc_L_str_2494]
         mov rsi, r14
         jmp ktcc_LBB73_974
 ktcc_LBB73_953:
-        lea rdi, [ktcc_L_str_2216]
+        lea rdi, [ktcc_L_str_2217]
         jmp ktcc_LBB73_932
 ktcc_LBB73_954:
         mov rsi, qword[r14]
-        lea rdi, [ktcc_L_str_2085]
+        lea rdi, [ktcc_L_str_2086]
         jmp ktcc_LBB73_974
 ktcc_LBB73_955:
-        lea rdi, [ktcc_L_str_2217]
+        lea rdi, [ktcc_L_str_2218]
         jmp ktcc_LBB73_932
 ktcc_LBB73_956:
-        lea rdi, [ktcc_L_str_2479]
+        lea rdi, [ktcc_L_str_2480]
         jmp ktcc_LBB73_932
 ktcc_LBB73_957:
-        lea rdi, [ktcc_L_str_2227]
-        jmp ktcc_LBB73_932
-ktcc_LBB73_958:
         lea rdi, [ktcc_L_str_2228]
         jmp ktcc_LBB73_932
-ktcc_LBB73_959:
+ktcc_LBB73_958:
         lea rdi, [ktcc_L_str_2229]
         jmp ktcc_LBB73_932
-ktcc_LBB73_960:
+ktcc_LBB73_959:
         lea rdi, [ktcc_L_str_2230]
         jmp ktcc_LBB73_932
+ktcc_LBB73_960:
+        lea rdi, [ktcc_L_str_2231]
+        jmp ktcc_LBB73_932
 ktcc_LBB73_961:
-        lea rdi, [ktcc_L_str_2235]
+        lea rdi, [ktcc_L_str_2236]
         jmp ktcc_LBB73_932
 ktcc_LBB73_962:
-        lea rdi, [ktcc_L_str_2196]
+        lea rdi, [ktcc_L_str_2197]
         jmp ktcc_LBB73_973
 ktcc_LBB73_963:
-        lea rdi, [ktcc_L_str_2233]
-        jmp ktcc_LBB73_932
-ktcc_LBB73_964:
         lea rdi, [ktcc_L_str_2234]
         jmp ktcc_LBB73_932
+ktcc_LBB73_964:
+        lea rdi, [ktcc_L_str_2235]
+        jmp ktcc_LBB73_932
 ktcc_LBB73_965:
-        lea rdi, [ktcc_L_str_2232]
+        lea rdi, [ktcc_L_str_2233]
         jmp ktcc_LBB73_932
 ktcc_LBB73_966:
-        lea rdi, [ktcc_L_str_2484]
+        lea rdi, [ktcc_L_str_2485]
         jmp ktcc_LBB73_932
 ktcc_LBB73_967:
-        lea rsi, [ktcc_L_str_2204]
+        lea rsi, [ktcc_L_str_2205]
         mov rdi, rbx
         call strcmp
         test eax, eax
@@ -12611,7 +12611,7 @@ ktcc_LBB73_971:
         mov qword[rbp - 72], 0
         jmp ktcc_LBB73_155
 ktcc_LBB73_972:
-        lea rdi, [ktcc_L_str_2207]
+        lea rdi, [ktcc_L_str_2208]
 ktcc_LBB73_973:
         mov rsi, rbx
         jmp ktcc_LBB73_974
@@ -12619,64 +12619,64 @@ ktcc_LBB73_975:
         xor edi, edi
         jmp ktcc_LBB73_932
 ktcc_LBB73_976:
-        lea rdi, [ktcc_L_str_2341]
+        lea rdi, [ktcc_L_str_2342]
         jmp ktcc_LBB73_932
 ktcc_LBB73_977:
-        lea rdi, [ktcc_L_str_2297]
+        lea rdi, [ktcc_L_str_2298]
         jmp ktcc_LBB73_932
 ktcc_LBB73_978:
-        lea rdi, [ktcc_L_str_2397]
+        lea rdi, [ktcc_L_str_2398]
         jmp ktcc_LBB73_932
 ktcc_LBB73_979:
-        lea rdi, [ktcc_L_str_2205]
+        lea rdi, [ktcc_L_str_2206]
         jmp ktcc_LBB73_757
 ktcc_LBB73_980:
-        lea rdi, [ktcc_L_str_2481]
+        lea rdi, [ktcc_L_str_2482]
         jmp ktcc_LBB73_932
 ktcc_LBB73_981:
-        lea rdi, [ktcc_L_str_2485]
+        lea rdi, [ktcc_L_str_2486]
         jmp ktcc_LBB73_932
 ktcc_LBB73_982:
-        lea rdi, [ktcc_L_str_2489]
+        lea rdi, [ktcc_L_str_2490]
         jmp ktcc_LBB73_932
 ktcc_LBB73_983:
         call abort
 ktcc_LBB73_984:
-        lea rdi, [ktcc_L_str_2482]
+        lea rdi, [ktcc_L_str_2483]
         jmp ktcc_LBB73_932
 ktcc_LBB73_985:
-        lea rdi, [ktcc_L_str_2306]
+        lea rdi, [ktcc_L_str_2307]
         jmp ktcc_LBB73_973
 ktcc_LBB73_986:
-        lea rdi, [ktcc_L_str_2248]
+        lea rdi, [ktcc_L_str_2249]
         jmp ktcc_LBB73_932
 ktcc_LBB73_987:
-        lea rdi, [ktcc_L_str_2177]
+        lea rdi, [ktcc_L_str_2178]
         jmp ktcc_LBB73_973
 ktcc_LBB73_988:
-        lea rdi, [ktcc_L_str_2391]
+        lea rdi, [ktcc_L_str_2392]
         mov rsi, qword[rbp - 176]
         jmp ktcc_LBB73_974
 ktcc_LBB73_989:
-        lea rdi, [ktcc_L_str_2195]
+        lea rdi, [ktcc_L_str_2196]
         jmp ktcc_LBB73_932
 ktcc_LBB73_990:
-        lea rdi, [ktcc_L_str_2325]
+        lea rdi, [ktcc_L_str_2326]
         jmp ktcc_LBB73_973
 ktcc_LBB73_991:
-        lea rdi, [ktcc_L_str_2197]
+        lea rdi, [ktcc_L_str_2198]
         jmp ktcc_LBB73_932
 ktcc_LBB73_992:
-        lea rdi, [ktcc_L_str_2384]
+        lea rdi, [ktcc_L_str_2385]
         jmp ktcc_LBB73_932
 ktcc_LBB73_993:
-        lea rdi, [ktcc_L_str_2377]
+        lea rdi, [ktcc_L_str_2378]
         jmp ktcc_LBB73_932
 ktcc_LBB73_994:
-        lea rdi, [ktcc_L_str_2380]
+        lea rdi, [ktcc_L_str_2381]
         jmp ktcc_LBB73_932
 ktcc_LBB73_995:
-        lea rdi, [ktcc_L_str_2483]
+        lea rdi, [ktcc_L_str_2484]
         jmp ktcc_LBB73_932
 fp_peek:
         push rbp
@@ -36813,7 +36813,7 @@ ktcc_LBB314_8:
         call link_optional
         test eax, eax
         jne ktcc_LBB314_25
-        lea rdi, [ktcc_L_str_1931]
+        lea rdi, [ktcc_L_str_1932]
         call unresolved
         test eax, eax
         je ktcc_LBB314_21
@@ -36825,7 +36825,7 @@ ktcc_LBB314_8:
         mov rsi, qword[rbx + 32]
         mov rdi, rax
         call strcpy
-        lea rsi, [ktcc_L_str_1932]
+        lea rsi, [ktcc_L_str_1933]
         mov rdi, r14
         call strcat
         mov rdi, rbx
@@ -36837,11 +36837,11 @@ ktcc_LBB314_8:
         mov rsi, r14
         call load_object
 ktcc_LBB314_21:
-        lea rdi, [ktcc_L_str_1933]
+        lea rdi, [ktcc_L_str_1934]
         call unresolved
         test eax, eax
         jne ktcc_LBB314_24
-        lea rdi, [ktcc_L_str_1934]
+        lea rdi, [ktcc_L_str_1935]
         call unresolved
         test eax, eax
         je ktcc_LBB314_23
@@ -36854,7 +36854,7 @@ ktcc_LBB314_24:
         mov rsi, qword[rbx + 32]
         mov rdi, rax
         call strcpy
-        lea rsi, [ktcc_L_str_1935]
+        lea rsi, [ktcc_L_str_1936]
         mov rdi, r15
         call strcat
         mov rdi, rbx
@@ -36897,12 +36897,12 @@ emit_native:
         mov qword[rbp - 192], rsi
         mov r12, rdi
         cmp edx, 1
-        lea rax, [ktcc_L_str_2116]
-        lea rcx, [ktcc_L_str_2117]
+        lea rax, [ktcc_L_str_2117]
+        lea rcx, [ktcc_L_str_2118]
         cmove rcx, rax
         mov dword[rbp - 96], edx
         cmp edx, 2
-        lea rax, [ktcc_L_str_2115]
+        lea rax, [ktcc_L_str_2116]
         cmovne rax, rcx
         mov qword[rbp - 184], rax
         test r8, r8
@@ -36955,7 +36955,7 @@ ktcc_LBB315_2:
 ktcc_LBB315_6:
         mov r14, qword[rbp - 112]
         mov byte[r14 + rbx], 0
-        lea rsi, [ktcc_L_str_2121]
+        lea rsi, [ktcc_L_str_2122]
         mov rdi, r12
         call tcc_compile_string
         test eax, eax
@@ -36973,7 +36973,7 @@ ktcc_LBB315_9:
         mov rdi, r12
         call native_entry
         mov dword[rbp - 104], eax
-        lea rdi, [ktcc_L_str_1936]
+        lea rdi, [ktcc_L_str_1937]
         call startup_symbol
         test eax, eax
         je ktcc_LBB315_12
@@ -36981,22 +36981,22 @@ ktcc_LBB315_9:
         call startup_symbol
         test eax, eax
         jne ktcc_LBB315_12
-        lea rdi, [ktcc_L_str_2122]
+        lea rdi, [ktcc_L_str_2123]
         call startup_symbol
         lea rdi, [ktcc_L_str_1783]
         mov esi, eax
         call startup_alias
 ktcc_LBB315_12:
-        lea rdi, [ktcc_L_str_1938]
+        lea rdi, [ktcc_L_str_1939]
         call startup_symbol
         test eax, eax
         je ktcc_LBB315_15
         mov esi, dword[rbp - 104]
         cmp esi, eax
         je ktcc_LBB315_119
-        lea rdi, [ktcc_L_str_2124]
+        lea rdi, [ktcc_L_str_2125]
         call startup_alias
-        lea rdx, [ktcc_L_str_1938]
+        lea rdx, [ktcc_L_str_1939]
         mov rdi, r12
         xor esi, esi
         call native_entry
@@ -37004,12 +37004,12 @@ ktcc_LBB315_12:
 ktcc_LBB315_15:
         call relocate_common_syms
         mov r15, qword[symtab_section]
-        lea rbx, [ktcc_L_str_2125]
+        lea rbx, [ktcc_L_str_2126]
         mov rdi, r15
         mov rsi, rbx
         call find_elf_sym
         mov r13d, eax
-        lea rsi, [ktcc_L_str_2126]
+        lea rsi, [ktcc_L_str_2127]
         mov rdi, r15
         call find_elf_sym
         test r13d, r13d
@@ -37057,7 +37057,7 @@ ktcc_LBB315_19:
         cmp eax, 4097
         jb ktcc_LBB315_23
 ktcc_LBB315_21:
-        lea rdi, [ktcc_L_str_2127]
+        lea rdi, [ktcc_L_str_2128]
         jmp ktcc_LBB315_120
 ktcc_LBB315_22:
         test r15d, r15d
@@ -37072,7 +37072,7 @@ ktcc_LBB315_23:
         mov r14, 4299161600
         lea rsi, [rbx + r14]
         add rsi, 208
-        lea rax, [ktcc_L_str_2128]
+        lea rax, [ktcc_L_str_2129]
         mov qword[rsp], rax
         push 18
         pop r15
@@ -37085,7 +37085,7 @@ ktcc_LBB315_23:
         mov rdi, qword[symtab_section]
         lea rsi, [rbx + r14]
         add rsi, 104
-        lea rax, [ktcc_L_str_2129]
+        lea rax, [ktcc_L_str_2130]
         mov qword[rsp], rax
         xor edx, edx
         mov ecx, r15d
@@ -37096,7 +37096,7 @@ ktcc_LBB315_23:
         mov rdi, qword[symtab_section]
         lea rsi, [rbx + r14]
         add rsi, 118
-        lea rax, [ktcc_L_str_2130]
+        lea rax, [ktcc_L_str_2131]
         mov qword[rsp], rax
         xor edx, edx
         mov ecx, r15d
@@ -37107,7 +37107,7 @@ ktcc_LBB315_23:
         mov rdi, qword[symtab_section]
         lea rsi, [rbx + r14]
         add rsi, 144
-        lea rax, [ktcc_L_str_2131]
+        lea rax, [ktcc_L_str_2132]
         mov qword[rsp], rax
         xor edx, edx
         mov ecx, r15d
@@ -37119,7 +37119,7 @@ ktcc_LBB315_23:
         mov qword[rbp - 80], rbx
         add rbx, r14
         add rbx, 160
-        lea rax, [ktcc_L_str_2132]
+        lea rax, [ktcc_L_str_2133]
         mov qword[rsp], rax
         mov rsi, rbx
         xor edx, edx
@@ -37134,7 +37134,7 @@ ktcc_LBB315_23:
         pop rax
         mov qword[rbp - 120], rax
         mov rdi, qword[symtab_section]
-        lea rax, [ktcc_L_str_2133]
+        lea rax, [ktcc_L_str_2134]
         mov qword[rsp], rax
         push 18
         pop rcx
@@ -37383,7 +37383,7 @@ ktcc_LBB315_62:
         mov qword[rbp - 48], rax
         je ktcc_LBB315_73
         mov qword[rbp - 104], r15
-        lea rsi, [ktcc_L_str_2141]
+        lea rsi, [ktcc_L_str_2142]
         push 8
         pop rdx
         mov rdi, rax
@@ -37599,7 +37599,7 @@ ktcc_LBB315_85:
         mov rdi, r12
         push 24
         pop rsi
-        lea rdx, [ktcc_L_str_2164]
+        lea rdx, [ktcc_L_str_2165]
         xor eax, eax
         call snprintf
         mov rdi, rbx
@@ -37684,7 +37684,7 @@ ktcc_LBB315_95:
         mov edi, r15d
         add rdi, qword[rbp - 56]
         mov rcx, qword[rax + r13 - 8]
-        lea rsi, [ktcc_L_str_2170]
+        lea rsi, [ktcc_L_str_2171]
         xor eax, eax
         call sprintf
         add r15d, eax
@@ -37708,7 +37708,7 @@ ktcc_LBB315_97:
         call publish_link
         mov rdx, qword[rbx]
         mov ecx, dword[rbx + 8]
-        lea rdi, [ktcc_L_str_2171]
+        lea rdi, [ktcc_L_str_2172]
         mov r15, qword[rbp - 184]
         mov rsi, r15
         xor eax, eax
@@ -37716,7 +37716,7 @@ ktcc_LBB315_97:
         mov edx, dword[rbx + 16]
         test edx, edx
         je ktcc_LBB315_107
-        lea rdi, [ktcc_L_str_2172]
+        lea rdi, [ktcc_L_str_2173]
         mov rsi, r15
         xor eax, eax
         call printf
@@ -37740,7 +37740,7 @@ ktcc_LBB315_101:
         jne ktcc_LBB315_126
         test rbx, rbx
         jns ktcc_LBB315_108
-        lea rdi, [ktcc_L_str_2169]
+        lea rdi, [ktcc_L_str_2170]
         mov rsi, rbx
         jmp ktcc_LBB315_123
 ktcc_LBB315_106:
@@ -37756,7 +37756,7 @@ ktcc_LBB315_106:
         call publish_link
         mov r15, qword[rbp - 184]
 ktcc_LBB315_107:
-        lea rdi, [ktcc_L_str_2118]
+        lea rdi, [ktcc_L_str_2119]
         xor ebx, ebx
         mov rsi, r15
         mov rdx, r14
@@ -37774,59 +37774,59 @@ ktcc_LBB315_108:
         pop rbp
         ret
 ktcc_LBB315_109:
-        lea rdi, [ktcc_L_str_2135]
+        lea rdi, [ktcc_L_str_2136]
         jmp ktcc_LBB315_120
 ktcc_LBB315_110:
-        lea rdi, [ktcc_L_str_2137]
+        lea rdi, [ktcc_L_str_2138]
 ktcc_LBB315_120:
         xor eax, eax
         call tcc_error
 ktcc_LBB315_111:
         add rsi, 120
-        lea rdi, [ktcc_L_str_2134]
+        lea rdi, [ktcc_L_str_2135]
 ktcc_LBB315_123:
         xor eax, eax
         call tcc_error
 ktcc_LBB315_112:
-        lea rdi, [ktcc_L_str_2136]
+        lea rdi, [ktcc_L_str_2137]
         jmp ktcc_LBB315_120
 ktcc_LBB315_113:
-        lea rdi, [ktcc_L_str_2119]
-        jmp ktcc_LBB315_120
-ktcc_LBB315_114:
         lea rdi, [ktcc_L_str_2120]
         jmp ktcc_LBB315_120
+ktcc_LBB315_114:
+        lea rdi, [ktcc_L_str_2121]
+        jmp ktcc_LBB315_120
 ktcc_LBB315_115:
-        lea rdi, [ktcc_L_str_2138]
+        lea rdi, [ktcc_L_str_2139]
         jmp ktcc_LBB315_120
 ktcc_LBB315_116:
-        lea rdi, [ktcc_L_str_2140]
+        lea rdi, [ktcc_L_str_2141]
         jmp ktcc_LBB315_120
 ktcc_LBB315_117:
         xor edi, edi
         jmp ktcc_LBB315_120
 ktcc_LBB315_118:
-        lea rdi, [ktcc_L_str_2139]
+        lea rdi, [ktcc_L_str_2140]
         jmp ktcc_LBB315_120
 ktcc_LBB315_119:
-        lea rdi, [ktcc_L_str_2123]
+        lea rdi, [ktcc_L_str_2124]
         jmp ktcc_LBB315_120
 ktcc_LBB315_121:
         call abort
 ktcc_LBB315_122:
-        lea rdi, [ktcc_L_str_2165]
+        lea rdi, [ktcc_L_str_2166]
         mov rsi, rax
         jmp ktcc_LBB315_123
 ktcc_LBB315_124:
-        lea rdi, [ktcc_L_str_2166]
+        lea rdi, [ktcc_L_str_2167]
         lea rsi, [rbp - 160]
         jmp ktcc_LBB315_123
 ktcc_LBB315_125:
-        lea rdi, [ktcc_L_str_2167]
+        lea rdi, [ktcc_L_str_2168]
         mov rsi, r15
         jmp ktcc_LBB315_123
 ktcc_LBB315_126:
-        lea rdi, [ktcc_L_str_2168]
+        lea rdi, [ktcc_L_str_2169]
         mov rsi, r14
         jmp ktcc_LBB315_123
 tcc_undefine_symbol:
@@ -47041,14 +47041,14 @@ startup_override:
         mov rbp, rsp
         push rbx
         push rax
-        lea rdi, [ktcc_L_str_1936]
+        lea rdi, [ktcc_L_str_1937]
         call startup_symbol
         test eax, eax
         je ktcc_LBB371_2
-        lea rbx, [ktcc_L_str_1937]
+        lea rbx, [ktcc_L_str_1938]
         jmp ktcc_LBB371_6
 ktcc_LBB371_2:
-        lea rdi, [ktcc_L_str_1938]
+        lea rdi, [ktcc_L_str_1939]
         call startup_symbol
         test eax, eax
         je ktcc_LBB371_5
@@ -47057,7 +47057,7 @@ ktcc_LBB371_2:
         call startup_symbol
         test eax, eax
         jne ktcc_LBB371_6
-        lea rbx, [ktcc_L_str_1937]
+        lea rbx, [ktcc_L_str_1938]
         mov rdi, rbx
         call startup_symbol
         test eax, eax
@@ -47225,7 +47225,7 @@ ktcc_LBB375_4:
         jne ktcc_LBB375_4
         mov edi, r13d
         call close
-        lea rdi, [ktcc_L_str_2087]
+        lea rdi, [ktcc_L_str_2088]
 ktcc_LBB375_7:
         mov rsi, qword[rbp - 48]
 ktcc_LBB375_12:
@@ -47249,15 +47249,15 @@ ktcc_LBB375_9:
         mov rdi, rbx
         xor esi, esi
         call trace_link_file
-        lea rdi, [ktcc_L_str_2085]
+        lea rdi, [ktcc_L_str_2086]
         jmp ktcc_LBB375_11
 ktcc_LBB375_10:
-        lea rdi, [ktcc_L_str_2086]
+        lea rdi, [ktcc_L_str_2087]
 ktcc_LBB375_11:
         mov rsi, rbx
         jmp ktcc_LBB375_12
 ktcc_LBB375_13:
-        lea rdi, [ktcc_L_str_2085]
+        lea rdi, [ktcc_L_str_2086]
         jmp ktcc_LBB375_7
 merge_archive:
         push rbp
@@ -47275,7 +47275,7 @@ merge_archive:
         mov qword[rbp - 88], rcx
         cmp rcx, 8
         jb ktcc_LBB376_30
-        lea rsi, [ktcc_L_str_2089]
+        lea rsi, [ktcc_L_str_2090]
         push 8
         pop rbx
         mov rdi, qword[rbp - 72]
@@ -47286,7 +47286,7 @@ merge_archive:
         test eax, eax
         sete r14b
         je ktcc_LBB376_3
-        lea rsi, [ktcc_L_str_2090]
+        lea rsi, [ktcc_L_str_2091]
         push 8
         pop rdx
         mov rdi, qword[rbp - 72]
@@ -47508,7 +47508,7 @@ ktcc_LBB376_29:
         pop rbp
         jmp free
 ktcc_LBB376_30:
-        lea rdi, [ktcc_L_str_2091]
+        lea rdi, [ktcc_L_str_2092]
         mov rsi, qword[rbp - 64]
         xor eax, eax
         call tcc_error
@@ -47530,7 +47530,7 @@ merge_object:
         movzx eax, word[rdi + 60]
         mov qword[rbp - 64], rax
         movzx r14d, word[rdi + 62]
-        lea rsi, [ktcc_L_str_2102]
+        lea rsi, [ktcc_L_str_2103]
         push 7
         pop rdx
         mov qword[rbp - 104], rcx
@@ -47713,11 +47713,6 @@ ktcc_LBB377_43:
         cmp edx, 1
         jne ktcc_LBB377_78
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2103]
-        call strcmp
-        test eax, eax
-        je ktcc_LBB377_74
-        mov rdi, rbx
         lea rsi, [ktcc_L_str_2104]
         call strcmp
         test eax, eax
@@ -47729,6 +47724,11 @@ ktcc_LBB377_43:
         je ktcc_LBB377_74
         mov rdi, rbx
         lea rsi, [ktcc_L_str_2106]
+        call strcmp
+        test eax, eax
+        je ktcc_LBB377_74
+        mov rdi, rbx
+        lea rsi, [ktcc_L_str_2107]
         push 7
         pop rdx
         call strncmp
@@ -47781,7 +47781,7 @@ ktcc_LBB377_69:
         jmp ktcc_LBB377_76
 ktcc_LBB377_71:
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2108]
+        lea rsi, [ktcc_L_str_2109]
         call strcmp
         test eax, eax
         jne ktcc_LBB377_78
@@ -47789,7 +47789,7 @@ ktcc_LBB377_71:
         jmp ktcc_LBB377_75
 ktcc_LBB377_73:
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2107]
+        lea rsi, [ktcc_L_str_2108]
         call strcmp
         test eax, eax
         jne ktcc_LBB377_78
@@ -48103,7 +48103,7 @@ ktcc_LBB377_147:
         mov qword[rbp - 112], rax
         mov dword[rbp - 80], r15d
         mov rdi, qword[rbp - 184]
-        lea rsi, [ktcc_L_str_2109]
+        lea rsi, [ktcc_L_str_2110]
         push 17
         pop rdx
         xor ecx, ecx
@@ -48235,7 +48235,7 @@ ktcc_LBB377_169:
         mov rcx, qword[rbp - 232]
         mov edi, dword[rcx]
         add rdi, rax
-        lea rsi, [ktcc_L_str_2108]
+        lea rsi, [ktcc_L_str_2109]
         call strcmp
         test eax, eax
         je ktcc_LBB377_176
@@ -48551,13 +48551,13 @@ ktcc_LBB377_231:
         jmp ktcc_LBB377_237
 ktcc_LBB377_234:
         mov dword[rbp - 56], r8d
-        lea rsi, [ktcc_L_str_2110]
+        lea rsi, [ktcc_L_str_2111]
         mov rbx, rdi
         call strcmp
         test eax, eax
         je ktcc_LBB377_253
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2111]
+        lea rsi, [ktcc_L_str_2112]
         call strcmp
         test eax, eax
         sete al
@@ -49025,12 +49025,12 @@ ktcc_LBB377_335:
         pop rbp
         jmp free
 ktcc_LBB377_336:
-        lea rdi, [ktcc_L_str_2113]
+        lea rdi, [ktcc_L_str_2114]
         mov rsi, qword[rbp - 328]
         xor eax, eax
         call tcc_error
 ktcc_LBB377_337:
-        lea rdi, [ktcc_L_str_2112]
+        lea rdi, [ktcc_L_str_2113]
         xor eax, eax
         call tcc_error
 trace_link_file:
@@ -49052,7 +49052,7 @@ ktcc_LBB378_3:
         lea rax, [ktcc_L_str_81]
         lea rsi, [ktcc_L_str_82]
         cmove rsi, rax
-        lea rdi, [ktcc_L_str_2088]
+        lea rdi, [ktcc_L_str_2089]
         xor eax, eax
         pop rbp
         jmp printf
@@ -49075,7 +49075,7 @@ thin_header:
         mov r15, rdx
         mov r12, rdi
         add rdi, 58
-        lea rsi, [ktcc_L_str_2092]
+        lea rsi, [ktcc_L_str_2093]
         push 2
         pop rdx
         call memcmp
@@ -49257,7 +49257,7 @@ ktcc_LBB380_4:
         pop rbp
         ret
 ktcc_LBB380_6:
-        lea rdi, [ktcc_L_str_2093]
+        lea rdi, [ktcc_L_str_2094]
         xor eax, eax
         call tcc_error
 ar_member:
@@ -49276,7 +49276,7 @@ ar_member:
         mov r12, rsi
         mov r15, rdi
         add rdi, 58
-        lea rsi, [ktcc_L_str_2092]
+        lea rsi, [ktcc_L_str_2093]
         push 2
         pop rdx
         call memcmp
@@ -49347,7 +49347,7 @@ ktcc_LBB381_13:
         mov dword[rbx + 56], 1
         jmp ktcc_LBB381_45
 ktcc_LBB381_15:
-        lea rsi, [ktcc_L_str_2094]
+        lea rsi, [ktcc_L_str_2095]
         push 7
         pop rdx
         mov rdi, r15
@@ -49355,7 +49355,7 @@ ktcc_LBB381_15:
         test eax, eax
         je ktcc_LBB381_32
 ktcc_LBB381_16:
-        lea rsi, [ktcc_L_str_2095]
+        lea rsi, [ktcc_L_str_2096]
         push 3
         pop rdx
         mov rdi, r15
@@ -49378,7 +49378,7 @@ ktcc_LBB381_18:
         je ktcc_LBB381_34
         cmp r12, 9
         jne ktcc_LBB381_44
-        lea rsi, [ktcc_L_str_2096]
+        lea rsi, [ktcc_L_str_2097]
         push 9
         jmp ktcc_LBB381_35
 ktcc_LBB381_24:
@@ -49422,11 +49422,11 @@ ktcc_LBB381_32:
         mov dword[rbx + 48], 8
         jmp ktcc_LBB381_45
 ktcc_LBB381_33:
-        lea rsi, [ktcc_L_str_2099]
+        lea rsi, [ktcc_L_str_2100]
         push 19
         jmp ktcc_LBB381_39
 ktcc_LBB381_34:
-        lea rsi, [ktcc_L_str_2097]
+        lea rsi, [ktcc_L_str_2098]
         push 16
 ktcc_LBB381_35:
         pop rdx
@@ -49437,7 +49437,7 @@ ktcc_LBB381_35:
         push 4
         jmp ktcc_LBB381_42
 ktcc_LBB381_38:
-        lea rsi, [ktcc_L_str_2098]
+        lea rsi, [ktcc_L_str_2099]
         push 12
 ktcc_LBB381_39:
         pop rdx
@@ -49488,7 +49488,7 @@ merge_thin:
         mov qword[rbp - 64], r15
         cmp r14, 8
         jb ktcc_LBB382_14
-        lea rsi, [ktcc_L_str_2090]
+        lea rsi, [ktcc_L_str_2091]
         push 8
         pop r15
         mov rdi, r12
@@ -49550,7 +49550,7 @@ ktcc_LBB382_13:
         pop rbp
         jmp free
 ktcc_LBB382_14:
-        lea rdi, [ktcc_L_str_2100]
+        lea rdi, [ktcc_L_str_2101]
         mov rsi, qword[rbp - 56]
         xor eax, eax
         call tcc_error
@@ -49586,7 +49586,7 @@ merge_member:
         pop rbp
         jmp free
 ktcc_LBB383_1:
-        lea rdi, [ktcc_L_str_2101]
+        lea rdi, [ktcc_L_str_2102]
         mov rsi, rbx
         xor eax, eax
         call tcc_error
@@ -49849,7 +49849,7 @@ ktcc_LBB384_38:
         pop rbp
         ret
 ktcc_LBB384_39:
-        lea rdi, [ktcc_L_str_2091]
+        lea rdi, [ktcc_L_str_2092]
         mov rsi, qword[rbp - 88]
         xor eax, eax
         call tcc_error
@@ -50125,7 +50125,7 @@ ktcc_LBB389_5:
 ktcc_LBB389_6:
         push rbp
         mov rbp, rsp
-        lea rdi, [ktcc_L_str_2114]
+        lea rdi, [ktcc_L_str_2115]
         xor eax, eax
         call tcc_error
 write64le:
@@ -50226,7 +50226,7 @@ ktcc_LBB392_3:
         lea rax, [ktcc_L_str_1908]
         cmovne rax, r13
         test r14d, r14d
-        lea r14, [ktcc_L_str_2142]
+        lea r14, [ktcc_L_str_2143]
         cmove r14, rax
         test r12, r12
         cmovne r14, r12
@@ -50243,7 +50243,7 @@ ktcc_LBB392_3:
         cmp dword[rdx + 8], 0
         je ktcc_LBB392_12
         mov r13d, eax
-        lea r12, [ktcc_L_str_1937]
+        lea r12, [ktcc_L_str_1938]
         mov rdi, rbx
         mov rsi, r12
         call find_elf_sym
@@ -50262,7 +50262,7 @@ ktcc_LBB392_3:
         mov r14, r12
         mov rdx, qword[rbp - 48]
         je ktcc_LBB392_15
-        lea rdi, [ktcc_L_str_2143]
+        lea rdi, [ktcc_L_str_2144]
         jmp ktcc_LBB392_11
 ktcc_LBB392_12:
         movsxd rcx, eax
@@ -50310,12 +50310,12 @@ ktcc_LBB392_21:
         mov rdx, qword[rbp - 48]
         jmp ktcc_LBB392_15
 ktcc_LBB392_22:
-        lea rdi, [ktcc_L_str_2145]
+        lea rdi, [ktcc_L_str_2146]
         mov rsi, r14
         xor eax, eax
         call tcc_error
 ktcc_LBB392_23:
-        lea rdi, [ktcc_L_str_2144]
+        lea rdi, [ktcc_L_str_2145]
 ktcc_LBB392_11:
         xor eax, eax
         call tcc_error
@@ -50355,7 +50355,7 @@ startup_alias:
         pop rbp
         ret
 ktcc_LBB393_3:
-        lea rdi, [ktcc_L_str_2146]
+        lea rdi, [ktcc_L_str_2147]
         mov rsi, rbx
         xor eax, eax
         call tcc_error
@@ -50526,7 +50526,7 @@ ktcc_LBB395_22:
         mov r15, qword[rbp - 80]
         jne ktcc_LBB395_25
         mov rdi, r14
-        lea rsi, [ktcc_L_str_2154]
+        lea rsi, [ktcc_L_str_2155]
         push 1
         pop rdx
         push 6
@@ -50722,34 +50722,34 @@ ktcc_LBB395_57:
         mov rcx, qword[r9 + 88]
         mov esi, dword[rax]
         add rsi, qword[rcx + 8]
-        lea rdi, [ktcc_L_str_2147]
+        lea rdi, [ktcc_L_str_2148]
         jmp ktcc_LBB395_62
 ktcc_LBB395_58:
         mov rcx, qword[r9 + 88]
         mov esi, dword[rax]
         add rsi, qword[rcx + 8]
-        lea rdi, [ktcc_L_str_2148]
+        lea rdi, [ktcc_L_str_2149]
         jmp ktcc_LBB395_62
 ktcc_LBB395_59:
         mov rcx, qword[r9 + 88]
         mov esi, dword[rax]
         add rsi, qword[rcx + 8]
-        lea rdi, [ktcc_L_str_2150]
+        lea rdi, [ktcc_L_str_2151]
         jmp ktcc_LBB395_62
 ktcc_LBB395_60:
-        lea rdi, [ktcc_L_str_2149]
+        lea rdi, [ktcc_L_str_2150]
         jmp ktcc_LBB395_65
 ktcc_LBB395_61:
-        lea rdi, [ktcc_L_str_2151]
+        lea rdi, [ktcc_L_str_2152]
         mov rsi, r13
 ktcc_LBB395_62:
         xor eax, eax
         call tcc_error
 ktcc_LBB395_63:
-        lea rdi, [ktcc_L_str_2153]
+        lea rdi, [ktcc_L_str_2154]
         jmp ktcc_LBB395_65
 ktcc_LBB395_64:
-        lea rdi, [ktcc_L_str_2152]
+        lea rdi, [ktcc_L_str_2153]
 ktcc_LBB395_65:
         xor eax, eax
         call tcc_error
@@ -50852,7 +50852,7 @@ ktcc_LBB396_17:
         jne ktcc_LBB396_20
         mov rdi, r15
         mov r12, r10
-        lea rsi, [ktcc_L_str_2157]
+        lea rsi, [ktcc_L_str_2158]
         push 1
         pop rdx
         push 6
@@ -51097,7 +51097,7 @@ ktcc_LBB397_3:
         jmp ktcc_LBB397_12
 ktcc_LBB397_6:
         mov rdi, r12
-        lea rsi, [ktcc_L_str_2158]
+        lea rsi, [ktcc_L_str_2159]
         call strcmp
         test eax, eax
         je ktcc_LBB397_12
@@ -51108,7 +51108,7 @@ ktcc_LBB397_6:
         and qword[r15 + 16], 0
         jmp ktcc_LBB397_12
 ktcc_LBB397_9:
-        lea rdi, [ktcc_L_str_2159]
+        lea rdi, [ktcc_L_str_2160]
         mov rsi, r12
         xor eax, eax
         call tcc_error_noabort
@@ -51260,7 +51260,7 @@ ktcc_LBB398_19:
         pop rbp
         ret
 ktcc_LBB398_20:
-        lea rdi, [ktcc_L_str_2160]
+        lea rdi, [ktcc_L_str_2161]
         xor eax, eax
         call tcc_error
 relocate_section:
@@ -51453,13 +51453,13 @@ ktcc_LBB399_42:
         pop rbp
         ret
 ktcc_LBB399_43:
-        lea rdi, [ktcc_L_str_2162]
-        jmp ktcc_LBB399_44
-ktcc_LBB399_45:
         lea rdi, [ktcc_L_str_2163]
         jmp ktcc_LBB399_44
+ktcc_LBB399_45:
+        lea rdi, [ktcc_L_str_2164]
+        jmp ktcc_LBB399_44
 ktcc_LBB399_46:
-        lea rdi, [ktcc_L_str_2161]
+        lea rdi, [ktcc_L_str_2162]
 ktcc_LBB399_44:
         xor eax, eax
         call tcc_error
@@ -51536,7 +51536,7 @@ build_got:
         push rbx
         push rax
         mov rbx, rdi
-        lea rsi, [ktcc_L_str_2155]
+        lea rsi, [ktcc_L_str_2156]
         push 1
         pop rdx
         push 3
@@ -51547,7 +51547,7 @@ build_got:
         mov rdi, qword[symtab_section]
         mov rax, qword[rbx + 3216]
         mov r9d, dword[rax + 28]
-        lea rax, [ktcc_L_str_2156]
+        lea rax, [ktcc_L_str_2157]
         mov qword[rsp], rax
         push 4
         pop rdx
@@ -51622,7 +51622,7 @@ append_dependencies:
         mov rdi, r15
         call cstr_ccat
         xor ebx, ebx
-        lea r12, [ktcc_L_str_2173]
+        lea r12, [ktcc_L_str_2174]
         push -1
         pop r13
 ktcc_LBB404_1:
@@ -51674,7 +51674,7 @@ ktcc_LBB404_2:
         pop rbp
         ret
 ktcc_LBB404_5:
-        lea rdi, [ktcc_L_str_2174]
+        lea rdi, [ktcc_L_str_2175]
         xor eax, eax
         call tcc_error
 publish_files:
@@ -51788,7 +51788,7 @@ ktcc_LBB405_17:
         mov edi, r12d
         call close
         mov rsi, qword[r13]
-        lea rdi, [ktcc_L_str_2087]
+        lea rdi, [ktcc_L_str_2088]
 ktcc_LBB405_30:
         xor eax, eax
         call tcc_error
@@ -51797,7 +51797,7 @@ ktcc_LBB405_18:
         pop r14
         push 2
         pop r15
-        lea r12, [ktcc_L_str_2176]
+        lea r12, [ktcc_L_str_2177]
         mov qword[rbp - 48], rbx
 ktcc_LBB405_19:
         test r13, r13
@@ -51833,19 +51833,19 @@ ktcc_LBB405_25:
 ktcc_LBB405_26:
         mov rax, qword[rbp - 48]
         mov rsi, qword[rax + 32]
-        lea rdi, [ktcc_L_str_2177]
+        lea rdi, [ktcc_L_str_2178]
         jmp ktcc_LBB405_30
 ktcc_LBB405_27:
         mov rsi, qword[r13]
-        lea rdi, [ktcc_L_str_2179]
+        lea rdi, [ktcc_L_str_2180]
         jmp ktcc_LBB405_30
 ktcc_LBB405_28:
         mov rsi, qword[r13]
-        lea rdi, [ktcc_L_str_2085]
+        lea rdi, [ktcc_L_str_2086]
         jmp ktcc_LBB405_30
 ktcc_LBB405_29:
         mov rsi, qword[r13]
-        lea rdi, [ktcc_L_str_2178]
+        lea rdi, [ktcc_L_str_2179]
         jmp ktcc_LBB405_30
 make_name:
         push rbp
@@ -51858,7 +51858,7 @@ make_name:
         push rax
         mov rbx, rsi
         mov r14, rdi
-        lea r12, [ktcc_L_str_2175]
+        lea r12, [ktcc_L_str_2176]
         push 92
         pop r13
 ktcc_LBB406_1:
@@ -52033,17 +52033,12 @@ ktcc_LBB409_3:
         mov byte[r13], 0
         mov dword[rbx + 20], 1
 ktcc_LBB409_6:
-        lea rsi, [ktcc_L_str_2260]
+        lea rsi, [ktcc_L_str_2261]
         mov rdi, r12
         call strcmp
         test eax, eax
         je ktcc_LBB409_15
         lea rsi, [ktcc_L_str_1859]
-        mov rdi, r12
-        call strcmp
-        test eax, eax
-        je ktcc_LBB409_15
-        lea rsi, [ktcc_L_str_2261]
         mov rdi, r12
         call strcmp
         test eax, eax
@@ -52077,6 +52072,11 @@ ktcc_LBB409_6:
         mov rdi, r12
         call strcmp
         test eax, eax
+        je ktcc_LBB409_15
+        lea rsi, [ktcc_L_str_2268]
+        mov rdi, r12
+        call strcmp
+        test eax, eax
         jne ktcc_LBB409_38
 ktcc_LBB409_15:
         mov qword[rbx], r12
@@ -52088,32 +52088,32 @@ ktcc_LBB409_15:
         jmp ktcc_LBB409_2
 ktcc_LBB409_17:
         mov dword[rbx + 20], 1
-        lea rsi, [ktcc_L_str_2252]
-        mov rdi, r12
-        call strcmp
-        test eax, eax
-        je ktcc_LBB409_24
         lea rsi, [ktcc_L_str_2253]
         mov rdi, r12
         call strcmp
         test eax, eax
-        je ktcc_LBB409_25
+        je ktcc_LBB409_24
         lea rsi, [ktcc_L_str_2254]
         mov rdi, r12
         call strcmp
         test eax, eax
+        je ktcc_LBB409_25
+        lea rsi, [ktcc_L_str_2255]
+        mov rdi, r12
+        call strcmp
+        test eax, eax
         je ktcc_LBB409_26
-        lea rsi, [ktcc_L_str_2256]
+        lea rsi, [ktcc_L_str_2257]
         mov rdi, r12
         call strcmp
         test eax, eax
         je ktcc_LBB409_28
-        lea rsi, [ktcc_L_str_2258]
+        lea rsi, [ktcc_L_str_2259]
         mov rdi, r12
         call strcmp
         test eax, eax
         je ktcc_LBB409_30
-        lea rsi, [ktcc_L_str_2259]
+        lea rsi, [ktcc_L_str_2260]
         mov rdi, r12
         call strcmp
         test eax, eax
@@ -52154,21 +52154,21 @@ ktcc_LBB409_32:
         pop rbp
         ret
 ktcc_LBB409_33:
-        lea rdi, [ktcc_L_str_2251]
+        lea rdi, [ktcc_L_str_2252]
 ktcc_LBB409_34:
         mov rsi, r14
         xor eax, eax
         call tcc_error
 ktcc_LBB409_35:
-        lea rdi, [ktcc_L_str_2255]
+        lea rdi, [ktcc_L_str_2256]
         jmp ktcc_LBB409_36
 ktcc_LBB409_37:
-        lea rdi, [ktcc_L_str_2257]
+        lea rdi, [ktcc_L_str_2258]
 ktcc_LBB409_36:
         xor eax, eax
         call tcc_error
 ktcc_LBB409_38:
-        lea rdi, [ktcc_L_str_2268]
+        lea rdi, [ktcc_L_str_2269]
         jmp ktcc_LBB409_34
 linker_value:
         push rbp
@@ -52189,17 +52189,17 @@ linker_value:
         je ktcc_LBB410_29
         mov r15, rsi
         mov r14, rdi
-        lea rsi, [ktcc_L_str_2261]
-        mov rdi, r12
-        call strcmp
-        test eax, eax
-        je ktcc_LBB410_15
         lea rsi, [ktcc_L_str_2262]
         mov rdi, r12
         call strcmp
         test eax, eax
         je ktcc_LBB410_15
-        lea rsi, [ktcc_L_str_2260]
+        lea rsi, [ktcc_L_str_2263]
+        mov rdi, r12
+        call strcmp
+        test eax, eax
+        je ktcc_LBB410_15
+        lea rsi, [ktcc_L_str_2261]
         mov rdi, r12
         call strcmp
         test eax, eax
@@ -52209,27 +52209,27 @@ linker_value:
         call strcmp
         test eax, eax
         je ktcc_LBB410_13
-        lea rsi, [ktcc_L_str_2263]
-        mov rdi, r12
-        call strcmp
-        test eax, eax
-        je ktcc_LBB410_17
         lea rsi, [ktcc_L_str_2264]
         mov rdi, r12
         call strcmp
         test eax, eax
-        je ktcc_LBB410_19
-        lea rsi, [ktcc_L_str_2266]
-        mov rdi, r12
-        call strcmp
-        test eax, eax
-        je ktcc_LBB410_23
+        je ktcc_LBB410_17
         lea rsi, [ktcc_L_str_2265]
         mov rdi, r12
         call strcmp
         test eax, eax
-        je ktcc_LBB410_25
+        je ktcc_LBB410_19
         lea rsi, [ktcc_L_str_2267]
+        mov rdi, r12
+        call strcmp
+        test eax, eax
+        je ktcc_LBB410_23
+        lea rsi, [ktcc_L_str_2266]
+        mov rdi, r12
+        call strcmp
+        test eax, eax
+        je ktcc_LBB410_25
+        lea rsi, [ktcc_L_str_2268]
         mov rdi, r12
         call strcmp
         test eax, eax
@@ -52323,30 +52323,30 @@ ktcc_LBB410_28:
         pop rbp
         ret
 ktcc_LBB410_29:
-        lea rdi, [ktcc_L_str_2269]
+        lea rdi, [ktcc_L_str_2270]
         mov rsi, r12
 ktcc_LBB410_38:
         xor eax, eax
         call tcc_error
 ktcc_LBB410_30:
-        lea rdi, [ktcc_L_str_2270]
+        lea rdi, [ktcc_L_str_2271]
 ktcc_LBB410_31:
         xor eax, eax
         call tcc_error
 ktcc_LBB410_32:
-        lea rdi, [ktcc_L_str_2273]
-        jmp ktcc_LBB410_37
-ktcc_LBB410_33:
-        lea rdi, [ktcc_L_str_2271]
-        jmp ktcc_LBB410_31
-ktcc_LBB410_34:
-        lea rdi, [ktcc_L_str_2272]
-        jmp ktcc_LBB410_31
-ktcc_LBB410_35:
         lea rdi, [ktcc_L_str_2274]
         jmp ktcc_LBB410_37
-ktcc_LBB410_36:
+ktcc_LBB410_33:
+        lea rdi, [ktcc_L_str_2272]
+        jmp ktcc_LBB410_31
+ktcc_LBB410_34:
+        lea rdi, [ktcc_L_str_2273]
+        jmp ktcc_LBB410_31
+ktcc_LBB410_35:
         lea rdi, [ktcc_L_str_2275]
+        jmp ktcc_LBB410_37
+ktcc_LBB410_36:
+        lea rdi, [ktcc_L_str_2276]
 ktcc_LBB410_37:
         mov rsi, rbx
         jmp ktcc_LBB410_38
@@ -52360,13 +52360,13 @@ print_paths:
         mov ebx, edx
         mov r14, rsi
         mov rsi, rdi
-        lea rdi, [ktcc_L_str_2326]
+        lea rdi, [ktcc_L_str_2327]
         xor r15d, r15d
         xor eax, eax
         call printf
         test ebx, ebx
         cmovle ebx, r15d
-        lea r15, [ktcc_L_str_2327]
+        lea r15, [ktcc_L_str_2328]
         xor r12d, r12d
 ktcc_LBB411_1:
         cmp rbx, r12
@@ -52444,7 +52444,7 @@ ktcc_LBB412_6:
         cmp r15d, eax
         jae ktcc_LBB412_9
         cmp r15d, 1
-        lea rsi, [ktcc_L_str_2328]
+        lea rsi, [ktcc_L_str_2329]
         lea rax, [ktcc_L_str_9]
         cmove rsi, rax
         mov rdi, r13
@@ -52453,11 +52453,11 @@ ktcc_LBB412_6:
         mov rsi, rbx
         call strcat
         test r15d, r15d
-        lea rsi, [ktcc_L_str_2330]
-        lea rax, [ktcc_L_str_2331]
+        lea rsi, [ktcc_L_str_2331]
+        lea rax, [ktcc_L_str_2332]
         cmove rsi, rax
         cmp r15d, 3
-        lea rax, [ktcc_L_str_2329]
+        lea rax, [ktcc_L_str_2330]
         cmove rsi, rax
         mov rdi, r12
         call strcat
@@ -52484,7 +52484,7 @@ ktcc_LBB412_8:
         pop rbp
         ret
 ktcc_LBB412_10:
-        lea rdi, [ktcc_L_str_2332]
+        lea rdi, [ktcc_L_str_2333]
         mov rsi, rbx
         xor eax, eax
         call tcc_error
@@ -52506,7 +52506,7 @@ default_output:
         pop rbp
         jmp with_suffix
 ktcc_LBB413_1:
-        lea rdi, [ktcc_L_str_2237]
+        lea rdi, [ktcc_L_str_2238]
         pop rbx
         pop r14
         pop rbp
@@ -52565,23 +52565,18 @@ link_extension:
         test rdi, rdi
         je ktcc_LBB415_1
         mov r14, rdi
-        lea rsi, [ktcc_L_str_2331]
+        lea rsi, [ktcc_L_str_2332]
         call def_equal
         push 1
         pop rbx
         test eax, eax
         jne ktcc_LBB415_7
-        lea rsi, [ktcc_L_str_2238]
+        lea rsi, [ktcc_L_str_2239]
         mov rdi, r14
         call def_equal
         test eax, eax
         jne ktcc_LBB415_7
-        lea rsi, [ktcc_L_str_2330]
-        mov rdi, r14
-        call def_equal
-        test eax, eax
-        jne ktcc_LBB415_7
-        lea rsi, [ktcc_L_str_2445]
+        lea rsi, [ktcc_L_str_2331]
         mov rdi, r14
         call def_equal
         test eax, eax
@@ -52591,7 +52586,12 @@ link_extension:
         call def_equal
         test eax, eax
         jne ktcc_LBB415_7
-        lea rsi, [ktcc_L_str_2329]
+        lea rsi, [ktcc_L_str_2447]
+        mov rdi, r14
+        call def_equal
+        test eax, eax
+        jne ktcc_LBB415_7
+        lea rsi, [ktcc_L_str_2330]
         mov rdi, r14
         pop rbx
         pop r14
@@ -52653,7 +52653,7 @@ ktcc_LBB416_5:
         pop rbp
         ret
 ktcc_LBB416_11:
-        lea rdi, [ktcc_L_str_2276]
+        lea rdi, [ktcc_L_str_2277]
         xor eax, eax
         call tcc_error
 linker_number:
@@ -52721,12 +52721,12 @@ ktcc_LBB417_3:
         mov r9, r8
         jmp ktcc_LBB417_6
 ktcc_LBB417_16:
-        lea rdi, [ktcc_L_str_2278]
+        lea rdi, [ktcc_L_str_2279]
         mov rsi, r8
         xor eax, eax
         call tcc_error
 ktcc_LBB417_15:
-        lea rdi, [ktcc_L_str_2277]
+        lea rdi, [ktcc_L_str_2278]
         xor eax, eax
         call tcc_error
 def_module:
@@ -52796,7 +52796,7 @@ ktcc_LBB418_9:
         jmp ktcc_LBB418_16
 ktcc_LBB418_15:
         movsx esi, al
-        lea rdi, [ktcc_L_str_2279]
+        lea rdi, [ktcc_L_str_2280]
         call strchr
         test rax, rax
         jne ktcc_LBB418_26
@@ -52823,18 +52823,18 @@ ktcc_LBB418_18:
         test rax, rax
         je ktcc_LBB418_19
         mov r15, rax
-        lea rsi, [ktcc_L_str_2280]
+        lea rsi, [ktcc_L_str_2281]
         mov rdi, rax
         call def_equal
         test eax, eax
         mov r14, qword[rbp - 48]
         jne ktcc_LBB418_23
-        lea rsi, [ktcc_L_str_2281]
+        lea rsi, [ktcc_L_str_2282]
         mov rdi, r15
         call def_equal
         test eax, eax
         jne ktcc_LBB418_23
-        lea rsi, [ktcc_L_str_2239]
+        lea rsi, [ktcc_L_str_2240]
         mov rdi, r15
         call def_equal
         test eax, eax
@@ -52856,7 +52856,7 @@ ktcc_LBB418_24:
         lea rdi, [r14 + 10]
         call tcc_malloc
         mov r15, rax
-        lea rsi, [ktcc_L_str_2282]
+        lea rsi, [ktcc_L_str_2283]
         push 5
         pop rdx
         mov rdi, rax
@@ -52867,7 +52867,7 @@ ktcc_LBB418_24:
         call memcpy
         lea rdi, [r15 + r14]
         add rdi, 5
-        lea rsi, [ktcc_L_str_2283]
+        lea rsi, [ktcc_L_str_2284]
         call strcpy
         jmp ktcc_LBB418_26
 set_flag:
@@ -53103,7 +53103,7 @@ ktcc_LBB423_2:
         inc r13
         test eax, eax
         jne ktcc_LBB423_2
-        lea rdi, [ktcc_L_str_2336]
+        lea rdi, [ktcc_L_str_2337]
 ktcc_LBB423_5:
         mov rsi, qword[rbp - 72]
         xor eax, eax
@@ -53192,7 +53192,7 @@ ktcc_LBB423_21:
         mov rdi, rbx
         call cmm_space
         mov rdi, rax
-        lea rsi, [ktcc_L_str_2222]
+        lea rsi, [ktcc_L_str_2223]
         call cmm_word
         test eax, eax
         je ktcc_LBB423_24
@@ -53387,21 +53387,21 @@ ktcc_LBB423_53:
         pop rbp
         jmp free
 ktcc_LBB423_54:
-        lea rdi, [ktcc_L_str_2338]
+        lea rdi, [ktcc_L_str_2339]
 ktcc_LBB423_56:
         xor eax, eax
         call tcc_error
 ktcc_LBB423_55:
-        lea rdi, [ktcc_L_str_2335]
+        lea rdi, [ktcc_L_str_2336]
         jmp ktcc_LBB423_56
 ktcc_LBB423_57:
-        lea rdi, [ktcc_L_str_2339]
+        lea rdi, [ktcc_L_str_2340]
         jmp ktcc_LBB423_5
 ktcc_LBB423_58:
-        lea rdi, [ktcc_L_str_2364]
+        lea rdi, [ktcc_L_str_2365]
         jmp ktcc_LBB423_56
 ktcc_LBB423_59:
-        lea rdi, [ktcc_L_str_2337]
+        lea rdi, [ktcc_L_str_2338]
         jmp ktcc_LBB423_56
 cmm_skip_literal:
         push rbp
@@ -53429,7 +53429,7 @@ ktcc_LBB424_6:
         pop rbp
         ret
 ktcc_LBB424_8:
-        lea rdi, [ktcc_L_str_2341]
+        lea rdi, [ktcc_L_str_2342]
         xor eax, eax
         call tcc_error
 cmm_space:
@@ -53492,7 +53492,7 @@ cmm_include:
         inc rdi
         call cmm_space
         mov rbx, rax
-        lea rsi, [ktcc_L_str_2222]
+        lea rsi, [ktcc_L_str_2223]
         mov rdi, rax
         call cmm_word
         test eax, eax
@@ -53513,10 +53513,10 @@ cmm_include:
         test rax, rax
         je ktcc_LBB427_22
         mov r12, rax
-        lea r13, [ktcc_L_str_2343]
+        lea r13, [ktcc_L_str_2344]
         push 3
         pop r14
-        lea rbx, [ktcc_L_str_2344]
+        lea rbx, [ktcc_L_str_2345]
 ktcc_LBB427_4:
         mov rdi, r15
         mov rsi, r13
@@ -53534,14 +53534,14 @@ ktcc_LBB427_6:
         add r15, 3
         jmp ktcc_LBB427_4
 ktcc_LBB427_7:
-        lea rsi, [ktcc_L_str_2345]
+        lea rsi, [ktcc_L_str_2346]
         push 4
         pop rdx
         mov rdi, r15
         call strncmp
         test eax, eax
         je ktcc_LBB427_10
-        lea rsi, [ktcc_L_str_2346]
+        lea rsi, [ktcc_L_str_2347]
         push 4
         pop rdx
         mov rdi, r15
@@ -53598,10 +53598,10 @@ ktcc_LBB427_21:
         pop rbp
         ret
 ktcc_LBB427_22:
-        lea rdi, [ktcc_L_str_2342]
+        lea rdi, [ktcc_L_str_2343]
         jmp ktcc_LBB427_23
 ktcc_LBB427_24:
-        lea rdi, [ktcc_L_str_2363]
+        lea rdi, [ktcc_L_str_2364]
 ktcc_LBB427_23:
         xor eax, eax
         call tcc_error
@@ -53722,7 +53722,7 @@ ktcc_LBB430_21:
         pop rbp
         ret
 ktcc_LBB430_16:
-        lea rdi, [ktcc_L_str_2340]
+        lea rdi, [ktcc_L_str_2341]
         xor eax, eax
         call tcc_error
 cmm_ident:
@@ -53932,7 +53932,7 @@ cmm_memory:
         cmp byte[rdi + 1], 83
         jne ktcc_LBB439_4
         add rbx, 2
-        lea rsi, [ktcc_L_str_2416]
+        lea rsi, [ktcc_L_str_2417]
         mov rdi, rbx
         call cmm_word
         test eax, eax
@@ -53950,7 +53950,7 @@ ktcc_LBB439_12:
         pop rbp
         ret
 ktcc_LBB439_7:
-        lea rsi, [ktcc_L_str_2417]
+        lea rsi, [ktcc_L_str_2418]
         mov rdi, rbx
         call cmm_word
         test eax, eax
@@ -53958,7 +53958,7 @@ ktcc_LBB439_7:
         lea rax, [ktcc_L_str_407]
         jmp ktcc_LBB439_12
 ktcc_LBB439_9:
-        lea rsi, [ktcc_L_str_2418]
+        lea rsi, [ktcc_L_str_2419]
         mov rdi, rbx
         call cmm_word
         test eax, eax
@@ -53966,13 +53966,13 @@ ktcc_LBB439_9:
         lea rax, [ktcc_L_str_404]
         jmp ktcc_LBB439_12
 ktcc_LBB439_11:
-        lea rsi, [ktcc_L_str_2419]
+        lea rsi, [ktcc_L_str_2420]
         mov rdi, rbx
         call cmm_word
         mov ecx, eax
         xor eax, eax
         test ecx, ecx
-        lea rcx, [ktcc_L_str_2403]
+        lea rcx, [ktcc_L_str_2404]
         cmovne rax, rcx
         jmp ktcc_LBB439_12
 cmm_token:
@@ -54001,7 +54001,7 @@ ktcc_LBB440_1:
         mov rdi, r12
         call cmm_space
         mov r13, rax
-        lea rsi, [ktcc_L_str_2429]
+        lea rsi, [ktcc_L_str_2430]
         mov rdi, r14
         call cmm_word
         test eax, eax
@@ -54011,7 +54011,7 @@ ktcc_LBB440_1:
 ktcc_LBB440_4:
         mov qword[rbp - 48], r13
         mov qword[rbp - 112], rbx
-        lea rsi, [ktcc_L_str_2430]
+        lea rsi, [ktcc_L_str_2431]
         mov rdi, r14
         call cmm_word
         test eax, eax
@@ -54025,7 +54025,7 @@ ktcc_LBB440_4:
         call cmm_space
         cmp byte[rax], 41
         jne ktcc_LBB440_9
-        lea rsi, [ktcc_L_str_2431]
+        lea rsi, [ktcc_L_str_2432]
         mov rdi, qword[rbp - 64]
         call cmm_put
         mov rdi, rbx
@@ -54041,13 +54041,13 @@ ktcc_LBB440_9:
         cmp dword[rax], 0
         je ktcc_LBB440_11
 ktcc_LBB440_51:
-        lea rsi, [ktcc_L_str_2432]
+        lea rsi, [ktcc_L_str_2433]
         mov rdi, r14
         call cmm_word
         test eax, eax
         mov rbx, qword[rbp - 48]
         je ktcc_LBB440_54
-        lea rsi, [ktcc_L_str_2433]
+        lea rsi, [ktcc_L_str_2434]
         push 5
         pop rdx
         mov rdi, rbx
@@ -54193,7 +54193,7 @@ ktcc_LBB440_100:
         mov r13, qword[r13]
         jmp ktcc_LBB440_75
 ktcc_LBB440_53:
-        lea rsi, [ktcc_L_str_2434]
+        lea rsi, [ktcc_L_str_2435]
         mov rdi, qword[rbp - 64]
         call cmm_put
         add rbx, 5
@@ -54263,7 +54263,7 @@ ktcc_LBB440_25:
         je ktcc_LBB440_26
         mov r12, rax
         mov rdi, rax
-        lea rsi, [ktcc_L_str_2442]
+        lea rsi, [ktcc_L_str_2443]
         call cmm_word
         test eax, eax
         je ktcc_LBB440_28
@@ -54295,7 +54295,7 @@ ktcc_LBB440_36:
 ktcc_LBB440_35:
         movsx esi, al
         mov r15, rdi
-        lea rdi, [ktcc_L_str_2443]
+        lea rdi, [ktcc_L_str_2444]
         call strchr
         mov rdi, r15
         cmp rax, 1
@@ -54339,7 +54339,7 @@ ktcc_LBB440_78:
         mov r15, qword[rbp - 64]
         mov rdi, r15
         call cmm_put
-        lea rsi, [ktcc_L_str_2398]
+        lea rsi, [ktcc_L_str_2399]
         mov rdi, r15
         call cmm_put
         mov rsi, qword[rbp - 104]
@@ -54347,7 +54347,7 @@ ktcc_LBB440_78:
         sub edx, esi
         mov rdi, r15
         call cmm_copy
-        lea rsi, [ktcc_L_str_2444]
+        lea rsi, [ktcc_L_str_2445]
         mov rdi, r15
         call cmm_put
         mov rdi, r15
@@ -54368,51 +54368,51 @@ ktcc_LBB440_81:
         inc dword[rax]
         jmp ktcc_LBB440_98
 ktcc_LBB440_82:
-        lea rsi, [ktcc_L_str_2435]
+        lea rsi, [ktcc_L_str_2436]
         mov rdi, r14
         call cmm_word
         test eax, eax
         mov r12, qword[rbp - 72]
         je ktcc_LBB440_84
-        lea rsi, [ktcc_L_str_2436]
+        lea rsi, [ktcc_L_str_2437]
         mov rdi, r12
         call cmm_word
         test eax, eax
         jne ktcc_LBB440_95
 ktcc_LBB440_84:
-        lea rsi, [ktcc_L_str_2437]
+        lea rsi, [ktcc_L_str_2438]
         mov rdi, r14
         call cmm_word
         test eax, eax
         je ktcc_LBB440_86
-        lea rsi, [ktcc_L_str_2436]
+        lea rsi, [ktcc_L_str_2437]
         mov rdi, r12
         call cmm_word
         test eax, eax
         jne ktcc_LBB440_95
 ktcc_LBB440_86:
-        lea rsi, [ktcc_L_str_2438]
+        lea rsi, [ktcc_L_str_2439]
         mov rdi, r14
         call cmm_word
         test eax, eax
         je ktcc_LBB440_88
-        lea rsi, [ktcc_L_str_2439]
-        mov rdi, r12
-        call cmm_word
-        test eax, eax
-        jne ktcc_LBB440_95
-ktcc_LBB440_88:
-        lea rsi, [ktcc_L_str_2432]
-        mov rdi, r14
-        call cmm_word
-        test eax, eax
-        je ktcc_LBB440_89
         lea rsi, [ktcc_L_str_2440]
         mov rdi, r12
         call cmm_word
         test eax, eax
         jne ktcc_LBB440_95
+ktcc_LBB440_88:
+        lea rsi, [ktcc_L_str_2433]
+        mov rdi, r14
+        call cmm_word
+        test eax, eax
+        je ktcc_LBB440_89
         lea rsi, [ktcc_L_str_2441]
+        mov rdi, r12
+        call cmm_word
+        test eax, eax
+        jne ktcc_LBB440_95
+        lea rsi, [ktcc_L_str_2442]
         mov rdi, r12
         call cmm_word
         test eax, eax
@@ -54423,7 +54423,7 @@ ktcc_LBB440_95:
         mov rsi, r14
         mov edx, r15d
         call cmm_copy
-        lea rsi, [ktcc_L_str_2398]
+        lea rsi, [ktcc_L_str_2399]
         mov rdi, rbx
         call cmm_put
         jmp ktcc_LBB440_98
@@ -54615,7 +54615,7 @@ ktcc_LBB443_10:
         pop rbp
         ret
 ktcc_LBB443_8:
-        lea rdi, [ktcc_L_str_2396]
+        lea rdi, [ktcc_L_str_2397]
         mov esi, ebx
         xor eax, eax
         call tcc_error
@@ -54766,7 +54766,7 @@ ktcc_LBB446_13:
         mov rdi, r14
         call cmm_copy
         mov rdi, r14
-        lea rsi, [ktcc_L_str_2404]
+        lea rsi, [ktcc_L_str_2405]
         call cmm_put
         mov rdi, r12
         call cmm_name_end
@@ -54817,7 +54817,7 @@ ktcc_LBB446_19:
         jmp ktcc_LBB446_24
 ktcc_LBB446_22:
         mov rdi, qword[rbp - 48]
-        lea rsi, [ktcc_L_str_2404]
+        lea rsi, [ktcc_L_str_2405]
         call cmm_put
 ktcc_LBB446_24:
         mov rdi, qword[rbp - 48]
@@ -54932,7 +54932,7 @@ read_link_file:
         mov rbx, rax
         test rax, rax
         je ktcc_LBB449_11
-        lea rsi, [ktcc_L_str_2330]
+        lea rsi, [ktcc_L_str_2331]
         mov rdi, rbx
         call def_equal
         test eax, eax
@@ -54986,7 +54986,7 @@ ktcc_LBB449_8:
         jne ktcc_LBB449_8
         mov edi, ebx
         call close
-        lea rdi, [ktcc_L_str_2087]
+        lea rdi, [ktcc_L_str_2088]
         jmp ktcc_LBB449_108
 ktcc_LBB449_11:
         lea rsi, [rbp - 304]
@@ -55136,12 +55136,12 @@ ktcc_LBB449_36:
         cmp bl, 34
         je ktcc_LBB449_42
         lea rdi, [rbp - 4432]
-        lea rsi, [ktcc_L_str_2452]
+        lea rsi, [ktcc_L_str_2453]
         call def_equal
         test eax, eax
         jne ktcc_LBB449_126
         lea rdi, [rbp - 4432]
-        lea rsi, [ktcc_L_str_2453]
+        lea rsi, [ktcc_L_str_2454]
         call def_equal
         test eax, eax
         jne ktcc_LBB449_126
@@ -55240,7 +55240,7 @@ ktcc_LBB449_57:
         cmp byte[rax], 0
         je ktcc_LBB449_63
         mov rdi, rax
-        lea rsi, [ktcc_L_str_2456]
+        lea rsi, [ktcc_L_str_2457]
         call def_equal
         test eax, eax
         je ktcc_LBB449_126
@@ -55354,7 +55354,7 @@ ktcc_LBB449_82:
         cmp qword[rbp - 112], 0
         je ktcc_LBB449_88
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2453]
+        lea rsi, [ktcc_L_str_2454]
         call def_equal
         test eax, eax
         je ktcc_LBB449_126
@@ -55368,7 +55368,7 @@ ktcc_LBB449_82:
         cmp byte[rbp - 64], 13
         sete byte[rbp - 64]
         mov rdi, r14
-        lea rsi, [ktcc_L_str_2454]
+        lea rsi, [ktcc_L_str_2455]
         call def_equal
         test eax, eax
         je ktcc_LBB449_126
@@ -55394,7 +55394,7 @@ ktcc_LBB449_88:
         cmp byte[rbp - 64], 13
         sete byte[rbp - 64]
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2452]
+        lea rsi, [ktcc_L_str_2453]
         call def_equal
         test eax, eax
         je ktcc_LBB449_126
@@ -55438,7 +55438,7 @@ ktcc_LBB449_91:
         mov qword[rbp - 72], rbx
         add rbx, r14
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2398]
+        lea rsi, [ktcc_L_str_2399]
         call strcpy
         mov dword[rbp - 52], 0
         mov rdx, r12
@@ -55453,7 +55453,7 @@ ktcc_LBB449_93:
 ktcc_LBB449_95:
         test rbx, rbx
         je ktcc_LBB449_98
-        lea rsi, [ktcc_L_str_2238]
+        lea rsi, [ktcc_L_str_2239]
         mov rdi, rbx
         mov rbx, rdx
         call def_equal
@@ -55483,7 +55483,7 @@ ktcc_LBB449_100:
         cmp byte[rdx + rax], 0
         lea rax, [rax + 1]
         jne ktcc_LBB449_100
-        lea rdi, [ktcc_L_str_2450]
+        lea rdi, [ktcc_L_str_2451]
         jmp ktcc_LBB449_108
 ktcc_LBB449_103:
         lea rsi, [rbx + 1]
@@ -55513,7 +55513,7 @@ ktcc_LBB449_105:
         inc r13
         test eax, eax
         jne ktcc_LBB449_105
-        lea rdi, [ktcc_L_str_2461]
+        lea rdi, [ktcc_L_str_2462]
 ktcc_LBB449_108:
         mov rsi, qword[rbp - 48]
 ktcc_LBB449_133:
@@ -55538,25 +55538,25 @@ ktcc_LBB449_111:
         call script_word
         mov rbx, rax
         mov rdi, rax
-        lea rsi, [ktcc_L_str_2463]
+        lea rsi, [ktcc_L_str_2464]
         call strcmp
         mov r13d, eax
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2464]
+        lea rsi, [ktcc_L_str_2465]
         call strcmp
         test eax, eax
         je ktcc_LBB449_116
         test r13d, r13d
         sete r12b
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2465]
+        lea rsi, [ktcc_L_str_2466]
         call strcmp
         test eax, eax
         sete al
         or r12b, al
         jne ktcc_LBB449_117
         mov rdi, rbx
-        lea rsi, [ktcc_L_str_2466]
+        lea rsi, [ktcc_L_str_2467]
         call strcmp
         test eax, eax
         jne ktcc_LBB449_127
@@ -55624,45 +55624,45 @@ ktcc_LBB449_125:
         pop rbp
         ret
 ktcc_LBB449_126:
-        lea rdi, [ktcc_L_str_2455]
+        lea rdi, [ktcc_L_str_2456]
         mov rsi, qword[rbp - 48]
         mov edx, dword[rbp - 80]
         xor eax, eax
         call tcc_error
 ktcc_LBB449_127:
-        lea rdi, [ktcc_L_str_2467]
+        lea rdi, [ktcc_L_str_2468]
         jmp ktcc_LBB449_132
 ktcc_LBB449_128:
-        lea rdi, [ktcc_L_str_2447]
+        lea rdi, [ktcc_L_str_2448]
         jmp ktcc_LBB449_129
 ktcc_LBB449_130:
-        lea rdi, [ktcc_L_str_2448]
+        lea rdi, [ktcc_L_str_2449]
         jmp ktcc_LBB449_129
 ktcc_LBB449_131:
         mov rbx, qword[rbp - 48]
         mov rdi, rbx
         xor esi, esi
         call trace_link_file
-        lea rdi, [ktcc_L_str_2085]
+        lea rdi, [ktcc_L_str_2086]
 ktcc_LBB449_132:
         mov rsi, rbx
         jmp ktcc_LBB449_133
 ktcc_LBB449_134:
-        lea rdi, [ktcc_L_str_2451]
+        lea rdi, [ktcc_L_str_2452]
         jmp ktcc_LBB449_108
 ktcc_LBB449_135:
-        lea rdi, [ktcc_L_str_2085]
+        lea rdi, [ktcc_L_str_2086]
         jmp ktcc_LBB449_108
 ktcc_LBB449_136:
-        lea rdi, [ktcc_L_str_2449]
+        lea rdi, [ktcc_L_str_2450]
         jmp ktcc_LBB449_129
 ktcc_LBB449_137:
-        lea rdi, [ktcc_L_str_2460]
+        lea rdi, [ktcc_L_str_2461]
 ktcc_LBB449_129:
         xor eax, eax
         call tcc_error
 ktcc_LBB449_138:
-        lea rdi, [ktcc_L_str_2462]
+        lea rdi, [ktcc_L_str_2463]
         jmp ktcc_LBB449_108
 def_space:
         push rbp
@@ -55707,8 +55707,8 @@ def_symbol:
         jmp ktcc_LBB451_3
 ktcc_LBB451_1:
         mov qword[rbp - 48], r12
-        lea r14, [ktcc_L_str_2457]
-        lea r12, [ktcc_L_str_2458]
+        lea r14, [ktcc_L_str_2458]
+        lea r12, [ktcc_L_str_2459]
         mov r13, r15
 ktcc_LBB451_5:
         test bl, bl
@@ -55878,7 +55878,7 @@ ktcc_LBB452_18:
         pop rbp
         ret
 ktcc_LBB452_19:
-        lea rdi, [ktcc_L_str_2459]
+        lea rdi, [ktcc_L_str_2460]
         mov rsi, r12
         xor eax, eax
         call tcc_error
@@ -55916,7 +55916,7 @@ ktcc_LBB453_11:
         pop rbp
         ret
 ktcc_LBB453_8:
-        lea rdi, [ktcc_L_str_2468]
+        lea rdi, [ktcc_L_str_2469]
         xor eax, eax
         call tcc_error
 script_word:
@@ -55953,7 +55953,7 @@ ktcc_LBB454_5:
         jmp ktcc_LBB454_12
 ktcc_LBB454_7:
         mov qword[rbp - 48], 0
-        lea r15, [ktcc_L_str_2470]
+        lea r15, [ktcc_L_str_2471]
         mov rax, r14
 ktcc_LBB454_8:
         mov r13, rax
@@ -56003,10 +56003,10 @@ ktcc_LBB454_12:
         pop rbp
         ret
 ktcc_LBB454_15:
-        lea rdi, [ktcc_L_str_2471]
+        lea rdi, [ktcc_L_str_2472]
         jmp ktcc_LBB454_16
 ktcc_LBB454_17:
-        lea rdi, [ktcc_L_str_2469]
+        lea rdi, [ktcc_L_str_2470]
 ktcc_LBB454_16:
         xor eax, eax
         call tcc_error
@@ -56060,7 +56060,7 @@ ktcc_LBB455_7:
         test bl, bl
         jne ktcc_LBB455_10
         mov rdi, r13
-        lea rsi, [ktcc_L_str_2473]
+        lea rsi, [ktcc_L_str_2474]
         call strcmp
         test eax, eax
         je ktcc_LBB455_9
@@ -56240,17 +56240,17 @@ ktcc_LBB455_42:
         pop rbp
         jmp script_space
 ktcc_LBB455_37:
-        lea rdi, [ktcc_L_str_2475]
+        lea rdi, [ktcc_L_str_2476]
         mov rsi, r13
         mov rdx, qword[rbp - 64]
         xor eax, eax
         call tcc_error
 ktcc_LBB455_44:
-        lea rdi, [ktcc_L_str_2474]
+        lea rdi, [ktcc_L_str_2475]
         xor eax, eax
         call tcc_error
 ktcc_LBB455_43:
-        lea rdi, [ktcc_L_str_2472]
+        lea rdi, [ktcc_L_str_2473]
         mov rsi, qword[rbp - 64]
         xor eax, eax
         call tcc_error
@@ -56409,22 +56409,22 @@ ktcc_LBB456_34:
         pop rbp
         ret
 ktcc_LBB456_35:
-        lea rdi, [ktcc_L_str_2494]
+        lea rdi, [ktcc_L_str_2495]
 ktcc_LBB456_36:
         xor eax, eax
         call tcc_error
 ktcc_LBB456_37:
         add rsi, 120
-        lea rdi, [ktcc_L_str_2497]
+        lea rdi, [ktcc_L_str_2498]
         jmp ktcc_LBB456_39
 ktcc_LBB456_38:
         add rsi, 120
-        lea rdi, [ktcc_L_str_2495]
+        lea rdi, [ktcc_L_str_2496]
 ktcc_LBB456_39:
         xor eax, eax
         call tcc_error
 ktcc_LBB456_40:
-        lea rdi, [ktcc_L_str_2496]
+        lea rdi, [ktcc_L_str_2497]
         jmp ktcc_LBB456_36
 ktcc_L_str:
         db 116,99,99,58,32,105,110,116,101,114,110,97,108,32,99,111,109,112,105,108,101,114,32,101,114,114,111,114,10,0
@@ -65662,1349 +65662,1350 @@ runtime_source:
         db 115,112,111,114,116,32,101,110,100,112,111,105,110,116,32,105,115,32,97,108,114,101,97,100,121,32,99,111,110,110,101,99,116,101,100,10,35,100,101,102,105,110,101,32,69,84,73,77,69,68,79,85,84,32,32,32,32,55,49,32,47,47,32,67
         db 111,110,110,101,99,116,105,111,110,32,116,105,109,101,100,32,111,117,116,10,35,100,101,102,105,110,101,32,69,67,79,78,78,65,66,79,82,84,69,68,32,55,50,32,47,47,32,83,111,102,116,119,97,114,101,32,99,97,117,115,101,100,32,99
         db 111,110,110,101,99,116,105,111,110,32,97,98,111,114,116,10,35,100,101,102,105,110,101,32,69,69,88,73,83,84,32,49,55,10,35,100,101,102,105,110,101,32,69,66,85,83,89,32,49,54,10,35,100,101,102,105,110,101,32,69,78,79,69,78
-        db 84,32,69,78,79,84,70,79,85,78,68,10,35,100,101,102,105,110,101,32,69,73,79,32,69,70,83,10,35,100,101,102,105,110,101,32,69,73,83,68,73,82,32,56,51,10,35,100,101,102,105,110,101,32,69,79,86,69,82,70,76,79,87,32
-        db 56,53,10,35,100,101,102,105,110,101,32,69,66,65,68,70,32,56,54,10,35,100,101,102,105,110,101,32,69,83,80,73,80,69,32,56,55,10,35,100,101,102,105,110,101,32,69,80,73,80,69,32,56,56,10,35,101,110,100,105,102,10,10,116
-        db 121,112,101,100,101,102,32,115,116,114,117,99,116,32,75,54,52,70,105,108,101,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,102,108,97,103,115,59,10,32,32,32,32,105,110,116,32,101,110,100,112,111,105,110,116,59,10,32,32
-        db 32,32,105,110,116,32,101,111,102,44,32,101,114,114,111,114,44,32,112,117,115,104,101,100,59,10,32,32,32,32,108,111,110,103,32,112,111,115,44,32,103,101,110,101,114,97,116,105,111,110,59,10,32,32,32,32,99,104,97,114,32,42,112,97
-        db 116,104,44,32,42,98,117,102,102,101,114,59,10,32,32,32,32,115,105,122,101,95,116,32,99,97,112,97,99,105,116,121,44,32,117,115,101,100,44,32,110,101,120,116,59,10,32,32,32,32,115,116,114,117,99,116,32,75,54,52,70,105,108,101
-        db 32,42,108,105,110,107,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,108,111,111,107,97,104,101,97,100,91,52,93,59,32,47,42,32,111,110,101,32,85,84,70,45,56,32,115,99,97,108,97,114,44,32,105,110,32
-        db 114,101,118,101,114,115,101,32,111,114,100,101,114,32,42,47,10,125,32,70,73,76,69,59,10,47,42,32,71,117,101,115,116,32,115,116,100,105,111,46,32,83,89,83,95,77,85,84,65,84,69,32,116,97,107,101,115,32,97,98,115,111,108,117
-        db 116,101,32,112,97,116,104,115,32,97,110,100,32,98,121,116,101,32,111,102,102,115,101,116,115,46,32,75,101,101,112,32,112,111,115,10,32,32,32,97,116,32,116,104,101,32,102,105,114,115,116,32,117,110,119,114,105,116,116,101,110,32,98,121
-        db 116,101,32,102,111,114,32,111,117,116,112,117,116,44,32,116,104,101,32,110,101,120,116,32,117,110,114,101,97,100,32,98,121,116,101,32,102,111,114,32,105,110,112,117,116,46,10,32,32,32,65,32,115,116,114,101,97,109,32,105,115,32,117,110
-        db 98,117,102,102,101,114,101,100,32,117,110,116,105,108,32,115,101,116,98,117,102,47,115,101,116,118,98,117,102,32,114,101,113,117,101,115,116,115,32,97,32,98,117,102,102,101,114,46,32,42,47,10,116,121,112,101,100,101,102,32,108,111,110,103
-        db 32,102,112,111,115,95,116,59,10,101,110,117,109,32,123,32,82,68,61,49,44,32,87,82,61,50,44,32,65,80,80,61,52,44,32,67,79,78,61,56,44,32,84,69,77,80,61,49,54,44,32,79,87,78,66,85,70,61,51,50,44,32,76,73
-        db 78,69,66,85,70,61,54,52,44,32,68,73,82,84,89,61,49,50,56,44,10,32,32,32,32,32,32,32,69,78,68,80,79,73,78,84,61,50,53,54,44,32,85,83,69,82,70,73,76,69,61,53,49,50,32,125,59,10,101,110,117,109,32,123
-        db 32,73,79,95,70,85,76,76,61,48,44,32,73,79,95,76,73,78,69,61,49,44,32,73,79,95,78,79,78,69,61,50,44,32,73,79,95,83,73,90,69,61,49,48,50,52,44,32,84,77,80,95,83,73,90,69,61,51,50,32,125,59,10,47
-        db 42,32,69,120,112,111,114,116,32,116,104,101,32,111,98,106,101,99,116,115,32,97,115,32,119,101,108,108,32,97,115,32,116,104,101,32,111,114,105,103,105,110,97,108,32,112,111,105,110,116,101,114,115,46,32,102,114,101,111,112,101,110,32,114
-        db 101,115,101,116,115,10,32,32,32,116,104,101,32,115,101,108,101,99,116,101,100,32,70,73,76,69,32,105,110,32,112,108,97,99,101,44,32,115,111,32,98,111,116,104,32,115,112,101,108,108,105,110,103,115,32,102,111,108,108,111,119,32,114,101
-        db 100,105,114,101,99,116,105,111,110,46,32,42,47,10,70,73,76,69,32,95,95,107,54,52,95,115,116,100,105,110,61,123,82,68,124,67,79,78,125,44,32,95,95,107,54,52,95,115,116,100,111,117,116,61,123,87,82,124,67,79,78,125,44,32
-        db 95,95,107,54,52,95,115,116,100,101,114,114,61,123,87,82,124,67,79,78,125,59,10,70,73,76,69,32,42,115,116,100,105,110,61,38,95,95,107,54,52,95,115,116,100,105,110,44,32,42,115,116,100,111,117,116,61,38,95,95,107,54,52,95
-        db 115,116,100,111,117,116,44,32,42,115,116,100,101,114,114,61,38,95,95,107,54,52,95,115,116,100,101,114,114,59,10,115,116,97,116,105,99,32,70,73,76,69,32,42,111,112,101,110,95,102,105,108,101,115,59,10,115,116,97,116,105,99,32,105
-        db 110,116,32,99,111,110,115,111,108,101,95,115,99,97,110,59,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,32,108,111,110,103,32,115,116,97,116,117,115,59,32,115,105,122,101,95,116,32,98,121,116,101,115,59,32,125,32,84
-        db 114,97,110,115,102,101,114,59,10,101,120,116,101,114,110,32,84,114,97,110,115,102,101,114,32,107,54,52,95,99,97,108,108,54,40,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103
-        db 44,108,111,110,103,41,59,10,101,120,116,101,114,110,32,108,111,110,103,32,107,54,52,95,103,101,110,101,114,97,116,105,111,110,40,118,111,105,100,41,59,10,105,110,116,32,115,112,114,105,110,116,102,40,99,104,97,114,32,42,44,99,111,110
-        db 115,116,32,99,104,97,114,32,42,44,46,46,46,41,59,10,10,117,110,115,105,103,110,101,100,32,107,54,52,95,116,101,114,109,105,110,97,108,95,112,105,100,40,118,111,105,100,41,32,123,10,32,32,32,32,84,114,97,110,115,102,101,114,32
-        db 105,110,102,111,61,107,54,52,95,99,97,108,108,54,40,49,52,44,50,44,48,44,48,44,48,44,48,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,105,110,102,111,46,115,116,97,116,117,115,61,61,49,32,38,38,32,105,110,102
-        db 111,46,98,121,116,101,115,60,61,48,120,102,102,102,102,102,102,102,102,85,76,63,40,117,110,115,105,103,110,101,100,41,105,110,102,111,46,98,121,116,101,115,58,48,59,10,125,10,10,47,42,32,83,97,109,101,32,107,101,114,110,101,108,45
-        db 116,111,45,108,105,98,99,32,101,114,114,110,111,32,109,97,112,112,105,110,103,32,97,115,32,100,105,114,101,99,116,111,114,121,46,99,46,32,42,47,10,115,116,97,116,105,99,32,105,110,116,32,115,116,114,101,97,109,95,101,114,114,111,114
-        db 40,70,73,76,69,32,42,102,44,108,111,110,103,32,115,116,97,116,117,115,41,32,123,10,32,32,32,32,105,102,40,102,41,32,102,45,62,101,114,114,111,114,61,49,59,10,32,32,32,32,115,119,105,116,99,104,40,115,116,97,116,117,115,41
-        db 32,123,10,32,32,32,32,99,97,115,101,32,45,49,58,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,50,58,32,101,114,114,110,111,61,69,78,79,77,69,77,59,32
-        db 98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,51,58,32,101,114,114,110,111,61,69,78,79,69,78,84,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,52,58,32,101,114,114,110,111,61,69,69,88,73
-        db 83,84,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,53,58,32,101,114,114,110,111,61,69,65,67,67,69,83,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,54,58,32,101,114,114,110,111,61
-        db 69,78,79,84,83,85,80,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,49,48,58,32,101,114,114,110,111,61,69,79,86,69,82,70,76,79,87,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45
-        db 49,49,58,32,101,114,114,110,111,61,69,70,65,85,76,84,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,49,50,58,32,101,114,114,110,111,61,69,66,85,83,89,59,32,98,114,101,97,107,59,10,32,32,32,32,99
-        db 97,115,101,32,45,49,56,58,32,101,114,114,110,111,61,69,80,73,80,69,59,32,98,114,101,97,107,59,10,32,32,32,32,100,101,102,97,117,108,116,58,32,101,114,114,110,111,61,69,73,79,59,32,98,114,101,97,107,59,10,32,32,32,32
-        db 125,10,32,32,32,32,114,101,116,117,114,110,32,45,49,59,10,125,10,10,115,116,97,116,105,99,32,84,114,97,110,115,102,101,114,32,102,105,108,101,95,99,97,108,108,40,70,73,76,69,32,42,102,44,108,111,110,103,32,111,112,44,99,111
-        db 110,115,116,32,118,111,105,100,32,42,98,117,102,44,115,105,122,101,95,116,32,108,101,110,103,116,104,41,32,123,10,32,32,32,32,47,42,32,82,57,32,105,115,32,97,32,98,121,116,101,32,111,102,102,115,101,116,32,111,110,108,121,32,102
-        db 111,114,32,112,111,115,105,116,105,111,110,101,100,32,73,47,79,46,32,71,69,84,95,66,68,70,69,32,117,115,101,115,32,105,116,10,32,32,32,32,32,32,32,102,111,114,32,102,105,108,101,110,97,109,101,32,101,110,99,111,100,105,110,103
-        db 32,97,110,100,32,114,101,106,101,99,116,115,32,97,32,99,117,114,114,101,110,116,32,112,111,115,105,116,105,111,110,32,97,98,111,118,101,32,51,46,32,42,47,10,32,32,32,32,108,111,110,103,32,111,102,102,115,101,116,61,40,111,112,61
-        db 61,49,56,32,124,124,32,111,112,61,61,51,49,41,63,102,45,62,112,111,115,58,48,59,10,32,32,32,32,114,101,116,117,114,110,32,107,54,52,95,99,97,108,108,54,40,49,49,44,111,112,124,40,49,85,76,60,60,51,50,41,44,40,108
-        db 111,110,103,41,102,45,62,112,97,116,104,44,40,108,111,110,103,41,98,117,102,44,108,101,110,103,116,104,44,102,45,62,103,101,110,101,114,97,116,105,111,110,44,111,102,102,115,101,116,41,59,10,125,10,115,116,97,116,105,99,32,108,111,110
-        db 103,32,102,105,108,101,95,115,105,122,101,40,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,47,42,32,79,114,105,103,105,110,97,108,32,55,48,46,53,32,109,101,116,97,100,97,116,97,44,32,52,48,32,98,121,116,101,115,32,119
-        db 105,116,104,32,97,32,54,52,45,98,105,116,32,115,105,122,101,32,97,116,32,111,102,102,115,101,116,32,51,50,46,32,42,47,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,105,110,102,111,91,53,93,59,10,32,32
-        db 32,32,84,114,97,110,115,102,101,114,32,114,61,102,105,108,101,95,99,97,108,108,40,102,44,51,52,44,105,110,102,111,44,115,105,122,101,111,102,40,105,110,102,111,41,41,59,10,32,32,32,32,105,102,40,114,46,115,116,97,116,117,115,41
-        db 32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,114,46,115,116,97,116,117,115,41,59,10,32,32,32,32,105,102,40,105,110,102,111,91,48,93,38,49,54,41,32,123,32,101,114,114,110,111,61,69,73,83
-        db 68,73,82,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,105,102,40,40,108,111,110,103,41,105,110,102,111,91,52,93,60,48,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44
-        db 45,49,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,40,108,111,110,103,41,105,110,102,111,91,52,93,59,10,125,10,10,105,110,116,32,95,95,107,54,52,95,97,98,115,111,108,117,116,101,95,112,97,116,104,40,99,104,97,114,32
-        db 42,112,97,116,104,44,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,41,32,123,10,32,32,32,32,47,42,32,82,101,115,111,108,118,101,32,114,101,108,97,116,105,118,101,32,110,97,109,101,115,32,111,110,99,101,44,32,98,101
-        db 102,111,114,101,32,116,104,101,32,102,105,114,115,116,32,73,47,79,46,32,84,104,101,32,107,101,114,110,101,108,10,32,32,32,32,32,32,32,110,111,114,109,97,108,105,122,101,115,32,100,111,116,32,99,111,109,112,111,110,101,110,116,115,32
-        db 111,110,108,121,32,111,110,32,114,101,108,97,116,105,118,101,32,112,97,116,104,115,46,32,80,114,101,115,101,114,118,101,32,116,104,101,10,32,32,32,32,32,32,32,111,114,105,103,105,110,97,108,32,118,111,108,117,109,101,32,97,110,100,32
-        db 100,105,114,101,99,116,111,114,121,32,105,102,32,99,104,100,105,114,32,114,117,110,115,32,119,104,105,108,101,32,116,104,101,32,102,105,108,101,32,105,115,32,111,112,101,110,46,32,42,47,10,32,32,32,32,115,105,122,101,95,116,32,117,115
-        db 101,100,61,48,44,114,111,111,116,59,10,32,32,32,32,105,102,40,42,110,97,109,101,61,61,39,47,39,32,124,124,32,110,97,109,101,91,49,93,61,61,39,58,39,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,42,110,97,109,101
-        db 33,61,39,47,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,110,97,109,101,91,50,93,33,61,39,47,39,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59
-        db 10,32,32,32,32,32,32,32,32,32,32,32,32,112,97,116,104,91,117,115,101,100,43,43,93,61,42,110,97,109,101,43,43,59,10,32,32,32,32,32,32,32,32,32,32,32,32,112,97,116,104,91,117,115,101,100,43,43,93,61,42,110,97,109
-        db 101,43,43,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,112,97,116,104,91,117,115,101,100,43,43,93,61,39,47,39,59,10,32,32,32,32,125,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,108,111
-        db 110,103,32,115,116,97,116,117,115,61,107,54,52,95,99,97,108,108,40,49,48,44,55,53,44,40,108,111,110,103,41,112,97,116,104,44,52,48,57,54,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,115,116,97,116,117,115,60,48
-        db 41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,115,116,97,116,117,115,41,59,10,32,32,32,32,32,32,32,32,117,115,101,100,61,115,116,114,108,101,110,40,112,97,116,104,41,59,10,32,32,32,32
-        db 32,32,32,32,105,102,40,33,117,115,101,100,32,124,124,32,117,115,101,100,62,61,52,48,57,54,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,125,10,32,32,32
-        db 32,114,111,111,116,61,117,115,101,100,62,61,51,32,38,38,32,112,97,116,104,91,49,93,61,61,39,58,39,63,51,58,49,59,10,32,32,32,32,119,104,105,108,101,40,117,115,101,100,62,114,111,111,116,32,38,38,32,112,97,116,104,91,117
-        db 115,101,100,45,49,93,61,61,39,47,39,41,32,117,115,101,100,45,45,59,10,32,32,32,32,119,104,105,108,101,40,42,110,97,109,101,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,42,110,97,109,101,61,61,39,47,39,41,32,123
-        db 32,110,97,109,101,43,43,59,32,99,111,110,116,105,110,117,101,59,32,125,10,32,32,32,32,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,112,97,114,116,61,110,97,109,101,59,10,32,32,32,32,32,32,32,32,119,104,105,108
-        db 101,40,42,110,97,109,101,32,38,38,32,42,110,97,109,101,33,61,39,47,39,41,32,110,97,109,101,43,43,59,10,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,110,61,110,97,109,101,45,112,97,114,116,59,10,32,32,32,32,32
-        db 32,32,32,105,102,40,110,61,61,49,32,38,38,32,42,112,97,114,116,61,61,39,46,39,41,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,105,102,40,110,61,61,50,32,38,38,32,112,97,114,116,91,48,93,61,61
-        db 39,46,39,32,38,38,32,112,97,114,116,91,49,93,61,61,39,46,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,117,115,101,100,60,61,114,111,111,116,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95
-        db 101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,40,117,115,101,100,62,114,111,111,116,32,38,38,32,112,97,116,104,91,117,115,101,100,45,49,93,33,61,39,47,39,41,32,117
-        db 115,101,100,45,45,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,117,115,101,100,62,114,111,111,116,41,32,117,115,101,100,45,45,59,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32
-        db 32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,110,62,61,52,48,57,54,45,117,115,101,100,45,40,117,115,101,100,62,114,111,111,116,41,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111
-        db 114,40,48,44,45,49,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,117,115,101,100,62,114,111,111,116,41,32,112,97,116,104,91,117,115,101,100,43,43,93,61,39,47,39,59,10,32,32,32,32,32,32,32,32,109,101,109,99,112,121
-        db 40,112,97,116,104,43,117,115,101,100,44,112,97,114,116,44,110,41,59,10,32,32,32,32,32,32,32,32,117,115,101,100,43,61,110,59,10,32,32,32,32,125,10,32,32,32,32,112,97,116,104,91,117,115,101,100,93,61,48,59,10,32,32,32
-        db 32,114,101,116,117,114,110,32,117,115,101,100,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,111,112,101,110,95,112,97,116,104,40,70,73,76,69,32,42,102,44,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,44,99
-        db 111,110,115,116,32,99,104,97,114,32,42,109,111,100,101,41,32,123,10,32,32,32,32,105,102,40,33,110,97,109,101,32,124,124,32,33,42,110,97,109,101,32,124,124,32,33,109,111,100,101,41,32,114,101,116,117,114,110,32,115,116,114,101,97
-        db 109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,99,104,97,114,32,109,61,42,109,111,100,101,43,43,59,10,32,32,32,32,105,102,40,109,33,61,39,114,39,32,38,38,32,109,33,61,39,119,39,32,38,38,32,109,33
-        db 61,39,97,39,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,105,110,116,32,112,108,117,115,61,48,44,101,120,99,108,117,115,105,118,101,61,48,44,98,105,110,97
-        db 114,121,61,48,59,10,32,32,32,32,102,111,114,40,59,42,109,111,100,101,59,109,111,100,101,43,43,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,42,109,111,100,101,61,61,39,43,39,32,38,38,32,33,112,108,117,115,41,32,112
-        db 108,117,115,61,49,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,40,42,109,111,100,101,61,61,39,98,39,32,38,38,32,33,98,105,110,97,114,121,41,32,98,105,110,97,114,121,61,49,59,10,32,32,32,32,32,32,32,32
-        db 101,108,115,101,32,105,102,40,42,109,111,100,101,61,61,39,120,39,32,38,38,32,109,61,61,39,119,39,32,38,38,32,33,101,120,99,108,117,115,105,118,101,41,32,101,120,99,108,117,115,105,118,101,61,49,59,10,32,32,32,32,32,32,32
-        db 32,101,108,115,101,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,125,10,32,32,32,32,99,104,97,114,32,112,97,116,104,91,52,48,57,54,93,59,10,32,32,32,32
-        db 105,110,116,32,117,115,101,100,61,95,95,107,54,52,95,97,98,115,111,108,117,116,101,95,112,97,116,104,40,112,97,116,104,44,110,97,109,101,41,59,10,32,32,32,32,105,102,40,117,115,101,100,60,48,41,32,114,101,116,117,114,110,32,45
-        db 49,59,10,32,32,32,32,102,45,62,112,97,116,104,61,109,97,108,108,111,99,40,117,115,101,100,43,49,41,59,10,32,32,32,32,105,102,40,33,102,45,62,112,97,116,104,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114
-        db 114,111,114,40,48,44,45,50,41,59,10,32,32,32,32,109,101,109,99,112,121,40,102,45,62,112,97,116,104,44,112,97,116,104,44,117,115,101,100,41,59,10,32,32,32,32,102,45,62,112,97,116,104,91,117,115,101,100,93,61,48,59,10,32
-        db 32,32,32,102,45,62,103,101,110,101,114,97,116,105,111,110,61,107,54,52,95,103,101,110,101,114,97,116,105,111,110,40,41,59,10,32,32,32,32,102,45,62,102,108,97,103,115,61,112,108,117,115,63,40,82,68,124,87,82,41,58,40,109,61
-        db 61,39,114,39,63,82,68,58,87,82,41,59,10,32,32,32,32,105,102,40,109,61,61,39,119,39,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,115,116,97,116,117,115,61,102,105,108,101,95,99,97,108,108,40,102,44,101,120
-        db 99,108,117,115,105,118,101,63,53,58,51,54,44,34,34,44,48,41,46,115,116,97,116,117,115,59,10,32,32,32,32,32,32,32,32,105,102,40,115,116,97,116,117,115,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,47,42,32,75
-        db 101,101,112,32,116,104,101,32,99,114,101,97,116,101,47,116,114,117,110,99,97,116,101,32,111,112,101,114,97,116,105,111,110,32,97,116,111,109,105,99,46,32,79,110,108,121,32,113,117,101,114,121,32,109,101,116,97,100,97,116,97,10,32,32
-        db 32,32,32,32,32,32,32,32,32,32,32,32,32,111,110,32,102,97,105,108,117,114,101,32,116,111,32,100,105,115,116,105,110,103,117,105,115,104,32,97,32,100,105,114,101,99,116,111,114,121,32,102,114,111,109,32,97,32,112,114,111,116,101,99
-        db 116,101,100,32,102,105,108,101,46,32,42,47,10,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,105,110,102,111,91,53,93,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33
-        db 102,105,108,101,95,99,97,108,108,40,102,44,51,52,44,105,110,102,111,44,115,105,122,101,111,102,40,105,110,102,111,41,41,46,115,116,97,116,117,115,32,38,38,32,40,105,110,102,111,91,48,93,38,49,54,41,41,32,123,10,32,32,32,32
-        db 32,32,32,32,32,32,32,32,32,32,32,32,101,114,114,110,111,61,69,73,83,68,73,82,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,32,32,32
-        db 32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,115,116,97,116,117,115,41,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,32,101,108
-        db 115,101,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,115,105,122,101,61,102,105,108,101,95,115,105,122,101,40,102,41,59,10,32,32,32,32,32,32,32,32,105,102,40,115,105,122,101,60,48,41,32,123,10,32,32,32,32,32,32
-        db 32,32,32,32,32,32,105,102,40,109,33,61,39,97,39,32,124,124,32,101,114,114,110,111,33,61,69,78,79,69,78,84,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,108,111,110,103,32,115,116
-        db 97,116,117,115,61,102,105,108,101,95,99,97,108,108,40,102,44,53,44,34,34,44,48,41,46,115,116,97,116,117,115,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,115,116,97,116,117,115,41,32,114,101,116,117,114,110,32,115
-        db 116,114,101,97,109,95,101,114,114,111,114,40,48,44,115,116,97,116,117,115,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,115,105,122,101,61,48,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40
-        db 109,61,61,39,97,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,102,45,62,102,108,97,103,115,124,61,65,80,80,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,112,108,117,115,41,32,102,45,62,112,111
-        db 115,61,115,105,122,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,115,116,97,110,100,97,114,100,95,102,105,108
-        db 101,40,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,102,61,61,38,95,95,107,54,52,95,115,116,100,105,110,32,124,124,32,102,61,61,38,95,95,107,54,52,95,115,116,100,111,117,116,32,124,124,32,102
-        db 61,61,38,95,95,107,54,52,95,115,116,100,101,114,114,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,108,105,115,116,101,100,95,102,105,108,101,40,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,102,111,114,40,70,73,76
-        db 69,32,42,112,61,111,112,101,110,95,102,105,108,101,115,59,112,59,112,61,112,45,62,108,105,110,107,41,32,105,102,40,112,61,61,102,41,32,114,101,116,117,114,110,32,49,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10
-        db 115,116,97,116,105,99,32,70,73,76,69,32,42,115,116,97,114,116,95,115,116,114,101,97,109,40,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,44,99,111,110,115,116,32,99,104,97,114,32,42,109,111,100,101,44,70,73,76,69
-        db 32,42,102,44,117,110,115,105,103,110,101,100,32,115,116,111,114,97,103,101,41,32,123,10,32,32,32,32,109,101,109,115,101,116,40,102,44,48,44,115,105,122,101,111,102,40,70,73,76,69,41,41,59,10,32,32,32,32,105,102,40,111,112,101
-        db 110,95,112,97,116,104,40,102,44,110,97,109,101,44,109,111,100,101,41,41,32,123,10,32,32,32,32,32,32,32,32,102,114,101,101,40,102,45,62,112,97,116,104,41,59,10,32,32,32,32,32,32,32,32,109,101,109,115,101,116,40,102,44,48
-        db 44,115,105,122,101,111,102,40,70,73,76,69,41,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,125,10,32,32,32,32,102,45,62,102,108,97,103,115,124,61,115,116,111,114,97,103,101,59,10,32
-        db 32,32,32,102,45,62,108,105,110,107,61,111,112,101,110,95,102,105,108,101,115,59,10,32,32,32,32,111,112,101,110,95,102,105,108,101,115,61,102,59,10,32,32,32,32,114,101,116,117,114,110,32,102,59,10,125,10,70,73,76,69,32,42,102
-        db 111,112,101,110,95,114,40,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,44,99,111,110,115,116,32,99,104,97,114,32,42,109,111,100,101,44,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,47,42,32,65,110,32,117,110
-        db 105,110,105,116,105,97,108,105,122,101,100,32,99,97,108,108,101,114,32,70,73,76,69,32,105,115,32,118,97,108,105,100,46,32,68,101,116,101,99,116,32,114,101,117,115,101,32,98,121,32,97,100,100,114,101,115,115,32,98,101,102,111,114,101
-        db 10,32,32,32,32,32,32,32,116,111,117,99,104,105,110,103,32,105,116,32,111,114,32,97,116,116,101,109,112,116,105,110,103,32,116,111,32,116,114,117,110,99,97,116,101,32,116,104,101,32,100,101,115,116,105,110,97,116,105,111,110,46,32,42
-        db 47,10,32,32,32,32,105,102,40,33,102,41,32,123,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,105,102,40,115,116,97,110,100,97,114,100,95,102,105,108,101,40,102,41
-        db 32,124,124,32,108,105,115,116,101,100,95,102,105,108,101,40,102,41,41,32,123,32,101,114,114,110,111,61,69,66,85,83,89,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,114,101,116,117,114,110,32,115,116,97,114,116,95
-        db 115,116,114,101,97,109,40,110,97,109,101,44,109,111,100,101,44,102,44,85,83,69,82,70,73,76,69,41,59,10,125,10,70,73,76,69,32,42,102,111,112,101,110,40,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,44,99,111,110
-        db 115,116,32,99,104,97,114,32,42,109,111,100,101,41,32,123,10,32,32,32,32,70,73,76,69,32,42,102,61,109,97,108,108,111,99,40,115,105,122,101,111,102,40,70,73,76,69,41,41,59,10,32,32,32,32,105,102,40,33,102,41,32,123,32
-        db 101,114,114,110,111,61,69,78,79,77,69,77,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,105,102,40,33,115,116,97,114,116,95,115,116,114,101,97,109,40,110,97,109,101,44,109,111,100,101,44,102,44,48,41,41,32,123
-        db 32,102,114,101,101,40,102,41,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,114,101,116,117,114,110,32,102,59,10,125,10,10,115,116,97,116,105,99,32,70,73,76,69,32,42,115,116,97,110,100,97,114,100,95,115,116,114
-        db 101,97,109,40,105,110,116,32,102,100,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,102,100,61,61,48,63,115,116,100,105,110,58,102,100,61,61,49,63,115,116,100,111,117,116,58,102,100,61,61,50,63,115,116,100,101,114,114,58,48
-        db 59,10,125,10,10,47,42,32,78,97,116,105,118,101,32,112,105,112,101,115,32,97,110,100,32,108,111,99,97,108,32,115,111,99,107,101,116,32,112,97,105,114,115,32,115,104,97,114,101,32,112,114,111,99,101,115,115,45,111,119,110,101,100,32
-        db 104,97,110,100,108,101,115,46,10,32,32,32,81,117,101,114,121,32,116,104,101,105,114,32,97,99,99,101,115,115,32,98,105,116,115,32,119,105,116,104,111,117,116,32,97,32,112,114,111,98,101,32,114,101,97,100,32,111,114,32,97,32,122,101
-        db 114,111,45,98,121,116,101,32,119,114,105,116,101,46,32,42,47,10,70,73,76,69,32,42,102,100,111,112,101,110,40,105,110,116,32,102,100,44,99,111,110,115,116,32,99,104,97,114,32,42,109,111,100,101,41,32,123,10,32,32,32,32,105,102
-        db 40,33,109,111,100,101,32,124,124,32,40,42,109,111,100,101,33,61,39,114,39,32,38,38,32,42,109,111,100,101,33,61,39,119,39,32,38,38,32,42,109,111,100,101,33,61,39,97,39,41,41,32,123,32,101,114,114,110,111,61,69,73,78,86
-        db 65,76,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,105,110,116,32,97,99,99,101,115,115,61,42,109,111,100,101,43,43,61,61,39,114,39,63,82,68,58,87,82,59,10,32,32,32,32,105,110,116,32,112,108,117,115,61
-        db 48,44,98,105,110,97,114,121,61,48,59,10,32,32,32,32,102,111,114,40,59,42,109,111,100,101,59,109,111,100,101,43,43,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,42,109,111,100,101,61,61,39,43,39,32,38,38,32,33,112
-        db 108,117,115,41,32,112,108,117,115,61,49,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,40,42,109,111,100,101,61,61,39,98,39,32,38,38,32,33,98,105,110,97,114,121,41,32,98,105,110,97,114,121,61,49,59,10,32,32
-        db 32,32,32,32,32,32,101,108,115,101,32,123,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,125,10,32,32,32,32,105,102,40,112,108,117,115,41,32,97,99,99,101,115,115
-        db 61,82,68,124,87,82,59,10,32,32,32,32,70,73,76,69,32,42,102,61,115,116,97,110,100,97,114,100,95,115,116,114,101,97,109,40,102,100,41,59,10,32,32,32,32,108,111,110,103,32,97,108,108,111,119,101,100,61,102,63,40,108,111,110
-        db 103,41,40,102,45,62,102,108,97,103,115,38,40,82,68,124,87,82,41,41,58,107,54,52,95,99,97,108,108,40,49,48,44,56,57,44,102,100,44,48,44,48,41,59,10,32,32,32,32,105,102,40,97,108,108,111,119,101,100,60,61,48,41,32
-        db 123,32,101,114,114,110,111,61,69,66,65,68,70,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,105,102,40,40,97,108,108,111,119,101,100,38,97,99,99,101,115,115,41,33,61,97,99,99,101,115,115,41,32,123,32,101,114
-        db 114,110,111,61,69,73,78,86,65,76,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,105,102,40,102,41,32,114,101,116,117,114,110,32,102,59,10,32,32,32,32,102,111,114,40,102,61,111,112,101,110,95,102,105,108,101,115
-        db 59,102,59,102,61,102,45,62,108,105,110,107,41,10,32,32,32,32,32,32,32,32,105,102,40,40,102,45,62,102,108,97,103,115,38,69,78,68,80,79,73,78,84,41,32,38,38,32,102,45,62,101,110,100,112,111,105,110,116,61,61,102,100,41
-        db 32,123,32,101,114,114,110,111,61,69,66,85,83,89,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,102,61,109,97,108,108,111,99,40,115,105,122,101,111,102,40,42,102,41,41,59,10,32,32,32,32,105,102,40,33,102,41
-        db 32,123,32,101,114,114,110,111,61,69,78,79,77,69,77,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,109,101,109,115,101,116,40,102,44,48,44,115,105,122,101,111,102,40,42,102,41,41,59,10,32,32,32,32,102,45,62
-        db 102,108,97,103,115,61,97,99,99,101,115,115,124,69,78,68,80,79,73,78,84,59,10,32,32,32,32,102,45,62,101,110,100,112,111,105,110,116,61,102,100,59,10,32,32,32,32,102,45,62,108,105,110,107,61,111,112,101,110,95,102,105,108,101
-        db 115,59,10,32,32,32,32,111,112,101,110,95,102,105,108,101,115,61,102,59,10,32,32,32,32,114,101,116,117,114,110,32,102,59,10,125,10,10,47,42,32,82,101,116,117,114,110,32,98,121,116,101,115,32,116,114,97,110,115,102,101,114,114,101
-        db 100,44,32,101,118,101,110,32,102,111,114,32,97,32,115,104,111,114,116,32,102,105,110,97,108,32,101,108,101,109,101,110,116,46,32,82,101,97,100,45,97,104,101,97,100,10,32,32,32,114,101,113,117,101,115,116,115,32,109,117,115,116,32,110
-        db 111,116,32,115,101,116,32,69,79,70,32,117,110,116,105,108,32,116,104,101,32,99,97,108,108,101,114,32,97,99,116,117,97,108,108,121,32,97,115,107,115,32,112,97,115,116,32,116,104,101,32,101,110,100,46,32,42,47,10,115,116,97,116,105
-        db 99,32,115,105,122,101,95,116,32,100,105,114,101,99,116,95,105,111,40,70,73,76,69,32,42,102,44,99,104,97,114,32,42,98,117,102,44,115,105,122,101,95,116,32,98,121,116,101,115,44,105,110,116,32,119,114,105,116,105,110,103,41,32,123
-        db 10,32,32,32,32,115,105,122,101,95,116,32,100,111,110,101,61,48,59,10,32,32,32,32,119,104,105,108,101,40,100,111,110,101,60,98,121,116,101,115,41,32,123,10,32,32,32,32,32,32,32,32,99,104,97,114,32,42,112,61,98,117,102,43
-        db 100,111,110,101,59,10,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,119,97,110,116,61,98,121,116,101,115,45,100,111,110,101,59,10,32,32,32,32,32,32,32,32,105,102,40,102,45,62,102,108,97,103,115,38,67,79,78,41,32,123
-        db 10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,119,97,110,116,62,53,49,50,41,32,119,97,110,116,61,53,49,50,59,10,32,32,32,32,32,32,32,32,32,32,32,32,108,111,110,103,32,110,61,107,54,52,95,99,97,108,108,40
-        db 49,52,44,119,114,105,116,105,110,103,44,40,108,111,110,103,41,112,44,119,97,110,116,44,48,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,110,60,61,48,32,124,124,32,110,62,119,97,110,116,41,32,123,10,32,32,32
-        db 32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,110,32,38,38,32,33,119,114,105,116,105,110,103,41,32,102,45,62,101,111,102,61,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,115
+        db 84,32,69,78,79,84,70,79,85,78,68,10,35,100,101,102,105,110,101,32,69,73,79,32,69,70,83,10,35,100,101,102,105,110,101,32,69,73,83,68,73,82,32,56,51,10,35,100,101,102,105,110,101,32,69,78,79,84,68,73,82,32,56,52
+        db 10,35,100,101,102,105,110,101,32,69,79,86,69,82,70,76,79,87,32,56,53,10,35,100,101,102,105,110,101,32,69,66,65,68,70,32,56,54,10,35,100,101,102,105,110,101,32,69,83,80,73,80,69,32,56,55,10,35,100,101,102,105,110,101
+        db 32,69,80,73,80,69,32,56,56,10,35,101,110,100,105,102,10,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,75,54,52,70,105,108,101,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,102,108,97,103,115,59,10,32
+        db 32,32,32,105,110,116,32,101,110,100,112,111,105,110,116,59,10,32,32,32,32,105,110,116,32,101,111,102,44,32,101,114,114,111,114,44,32,112,117,115,104,101,100,59,10,32,32,32,32,108,111,110,103,32,112,111,115,44,32,103,101,110,101,114
+        db 97,116,105,111,110,59,10,32,32,32,32,99,104,97,114,32,42,112,97,116,104,44,32,42,98,117,102,102,101,114,59,10,32,32,32,32,115,105,122,101,95,116,32,99,97,112,97,99,105,116,121,44,32,117,115,101,100,44,32,110,101,120,116,59
+        db 10,32,32,32,32,115,116,114,117,99,116,32,75,54,52,70,105,108,101,32,42,108,105,110,107,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,108,111,111,107,97,104,101,97,100,91,52,93,59,32,47,42,32,111,110
+        db 101,32,85,84,70,45,56,32,115,99,97,108,97,114,44,32,105,110,32,114,101,118,101,114,115,101,32,111,114,100,101,114,32,42,47,10,125,32,70,73,76,69,59,10,47,42,32,71,117,101,115,116,32,115,116,100,105,111,46,32,83,89,83,95
+        db 77,85,84,65,84,69,32,116,97,107,101,115,32,97,98,115,111,108,117,116,101,32,112,97,116,104,115,32,97,110,100,32,98,121,116,101,32,111,102,102,115,101,116,115,46,32,75,101,101,112,32,112,111,115,10,32,32,32,97,116,32,116,104,101
+        db 32,102,105,114,115,116,32,117,110,119,114,105,116,116,101,110,32,98,121,116,101,32,102,111,114,32,111,117,116,112,117,116,44,32,116,104,101,32,110,101,120,116,32,117,110,114,101,97,100,32,98,121,116,101,32,102,111,114,32,105,110,112,117,116
+        db 46,10,32,32,32,65,32,115,116,114,101,97,109,32,105,115,32,117,110,98,117,102,102,101,114,101,100,32,117,110,116,105,108,32,115,101,116,98,117,102,47,115,101,116,118,98,117,102,32,114,101,113,117,101,115,116,115,32,97,32,98,117,102,102
+        db 101,114,46,32,42,47,10,116,121,112,101,100,101,102,32,108,111,110,103,32,102,112,111,115,95,116,59,10,101,110,117,109,32,123,32,82,68,61,49,44,32,87,82,61,50,44,32,65,80,80,61,52,44,32,67,79,78,61,56,44,32,84,69,77
+        db 80,61,49,54,44,32,79,87,78,66,85,70,61,51,50,44,32,76,73,78,69,66,85,70,61,54,52,44,32,68,73,82,84,89,61,49,50,56,44,10,32,32,32,32,32,32,32,69,78,68,80,79,73,78,84,61,50,53,54,44,32,85,83,69
+        db 82,70,73,76,69,61,53,49,50,32,125,59,10,101,110,117,109,32,123,32,73,79,95,70,85,76,76,61,48,44,32,73,79,95,76,73,78,69,61,49,44,32,73,79,95,78,79,78,69,61,50,44,32,73,79,95,83,73,90,69,61,49,48,50
+        db 52,44,32,84,77,80,95,83,73,90,69,61,51,50,32,125,59,10,47,42,32,69,120,112,111,114,116,32,116,104,101,32,111,98,106,101,99,116,115,32,97,115,32,119,101,108,108,32,97,115,32,116,104,101,32,111,114,105,103,105,110,97,108,32
+        db 112,111,105,110,116,101,114,115,46,32,102,114,101,111,112,101,110,32,114,101,115,101,116,115,10,32,32,32,116,104,101,32,115,101,108,101,99,116,101,100,32,70,73,76,69,32,105,110,32,112,108,97,99,101,44,32,115,111,32,98,111,116,104,32
+        db 115,112,101,108,108,105,110,103,115,32,102,111,108,108,111,119,32,114,101,100,105,114,101,99,116,105,111,110,46,32,42,47,10,70,73,76,69,32,95,95,107,54,52,95,115,116,100,105,110,61,123,82,68,124,67,79,78,125,44,32,95,95,107,54
+        db 52,95,115,116,100,111,117,116,61,123,87,82,124,67,79,78,125,44,32,95,95,107,54,52,95,115,116,100,101,114,114,61,123,87,82,124,67,79,78,125,59,10,70,73,76,69,32,42,115,116,100,105,110,61,38,95,95,107,54,52,95,115,116,100
+        db 105,110,44,32,42,115,116,100,111,117,116,61,38,95,95,107,54,52,95,115,116,100,111,117,116,44,32,42,115,116,100,101,114,114,61,38,95,95,107,54,52,95,115,116,100,101,114,114,59,10,115,116,97,116,105,99,32,70,73,76,69,32,42,111
+        db 112,101,110,95,102,105,108,101,115,59,10,115,116,97,116,105,99,32,105,110,116,32,99,111,110,115,111,108,101,95,115,99,97,110,59,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,32,108,111,110,103,32,115,116,97,116,117,115
+        db 59,32,115,105,122,101,95,116,32,98,121,116,101,115,59,32,125,32,84,114,97,110,115,102,101,114,59,10,101,120,116,101,114,110,32,84,114,97,110,115,102,101,114,32,107,54,52,95,99,97,108,108,54,40,108,111,110,103,44,108,111,110,103,44
+        db 108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,41,59,10,101,120,116,101,114,110,32,108,111,110,103,32,107,54,52,95,103,101,110,101,114,97,116,105,111,110,40,118,111,105,100,41,59,10,105,110,116
+        db 32,115,112,114,105,110,116,102,40,99,104,97,114,32,42,44,99,111,110,115,116,32,99,104,97,114,32,42,44,46,46,46,41,59,10,10,117,110,115,105,103,110,101,100,32,107,54,52,95,116,101,114,109,105,110,97,108,95,112,105,100,40,118,111
+        db 105,100,41,32,123,10,32,32,32,32,84,114,97,110,115,102,101,114,32,105,110,102,111,61,107,54,52,95,99,97,108,108,54,40,49,52,44,50,44,48,44,48,44,48,44,48,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,105,110
+        db 102,111,46,115,116,97,116,117,115,61,61,49,32,38,38,32,105,110,102,111,46,98,121,116,101,115,60,61,48,120,102,102,102,102,102,102,102,102,85,76,63,40,117,110,115,105,103,110,101,100,41,105,110,102,111,46,98,121,116,101,115,58,48,59
+        db 10,125,10,10,47,42,32,83,97,109,101,32,107,101,114,110,101,108,45,116,111,45,108,105,98,99,32,101,114,114,110,111,32,109,97,112,112,105,110,103,32,97,115,32,100,105,114,101,99,116,111,114,121,46,99,46,32,42,47,10,115,116,97,116
+        db 105,99,32,105,110,116,32,115,116,114,101,97,109,95,101,114,114,111,114,40,70,73,76,69,32,42,102,44,108,111,110,103,32,115,116,97,116,117,115,41,32,123,10,32,32,32,32,105,102,40,102,41,32,102,45,62,101,114,114,111,114,61,49,59
+        db 10,32,32,32,32,115,119,105,116,99,104,40,115,116,97,116,117,115,41,32,123,10,32,32,32,32,99,97,115,101,32,45,49,58,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101
+        db 32,45,50,58,32,101,114,114,110,111,61,69,78,79,77,69,77,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,51,58,32,101,114,114,110,111,61,69,78,79,69,78,84,59,32,98,114,101,97,107,59,10,32,32,32,32
+        db 99,97,115,101,32,45,52,58,32,101,114,114,110,111,61,69,69,88,73,83,84,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,53,58,32,101,114,114,110,111,61,69,65,67,67,69,83,59,32,98,114,101,97,107,59,10
+        db 32,32,32,32,99,97,115,101,32,45,54,58,32,101,114,114,110,111,61,69,78,79,84,83,85,80,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,49,48,58,32,101,114,114,110,111,61,69,79,86,69,82,70,76,79,87
+        db 59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,49,49,58,32,101,114,114,110,111,61,69,70,65,85,76,84,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,49,50,58,32,101,114,114,110,111,61
+        db 69,66,85,83,89,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,49,56,58,32,101,114,114,110,111,61,69,80,73,80,69,59,32,98,114,101,97,107,59,10,32,32,32,32,100,101,102,97,117,108,116,58,32,101,114,114
+        db 110,111,61,69,73,79,59,32,98,114,101,97,107,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,45,49,59,10,125,10,10,115,116,97,116,105,99,32,84,114,97,110,115,102,101,114,32,102,105,108,101,95,99,97,108,108
+        db 40,70,73,76,69,32,42,102,44,108,111,110,103,32,111,112,44,99,111,110,115,116,32,118,111,105,100,32,42,98,117,102,44,115,105,122,101,95,116,32,108,101,110,103,116,104,41,32,123,10,32,32,32,32,47,42,32,82,57,32,105,115,32,97
+        db 32,98,121,116,101,32,111,102,102,115,101,116,32,111,110,108,121,32,102,111,114,32,112,111,115,105,116,105,111,110,101,100,32,73,47,79,46,32,71,69,84,95,66,68,70,69,32,117,115,101,115,32,105,116,10,32,32,32,32,32,32,32,102,111
+        db 114,32,102,105,108,101,110,97,109,101,32,101,110,99,111,100,105,110,103,32,97,110,100,32,114,101,106,101,99,116,115,32,97,32,99,117,114,114,101,110,116,32,112,111,115,105,116,105,111,110,32,97,98,111,118,101,32,51,46,32,42,47,10,32
+        db 32,32,32,108,111,110,103,32,111,102,102,115,101,116,61,40,111,112,61,61,49,56,32,124,124,32,111,112,61,61,51,49,41,63,102,45,62,112,111,115,58,48,59,10,32,32,32,32,114,101,116,117,114,110,32,107,54,52,95,99,97,108,108,54
+        db 40,49,49,44,111,112,124,40,49,85,76,60,60,51,50,41,44,40,108,111,110,103,41,102,45,62,112,97,116,104,44,40,108,111,110,103,41,98,117,102,44,108,101,110,103,116,104,44,102,45,62,103,101,110,101,114,97,116,105,111,110,44,111,102
+        db 102,115,101,116,41,59,10,125,10,115,116,97,116,105,99,32,108,111,110,103,32,102,105,108,101,95,115,105,122,101,40,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,47,42,32,79,114,105,103,105,110,97,108,32,55,48,46,53,32,109
+        db 101,116,97,100,97,116,97,44,32,52,48,32,98,121,116,101,115,32,119,105,116,104,32,97,32,54,52,45,98,105,116,32,115,105,122,101,32,97,116,32,111,102,102,115,101,116,32,51,50,46,32,42,47,10,32,32,32,32,117,110,115,105,103,110
+        db 101,100,32,108,111,110,103,32,105,110,102,111,91,53,93,59,10,32,32,32,32,84,114,97,110,115,102,101,114,32,114,61,102,105,108,101,95,99,97,108,108,40,102,44,51,52,44,105,110,102,111,44,115,105,122,101,111,102,40,105,110,102,111,41
+        db 41,59,10,32,32,32,32,105,102,40,114,46,115,116,97,116,117,115,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,114,46,115,116,97,116,117,115,41,59,10,32,32,32,32,105,102,40,105,110,102,111
+        db 91,48,93,38,49,54,41,32,123,32,101,114,114,110,111,61,69,73,83,68,73,82,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,105,102,40,40,108,111,110,103,41,105,110,102,111,91,52,93,60,48,41,32,114,101,116
+        db 117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,40,108,111,110,103,41,105,110,102,111,91,52,93,59,10,125,10,10,105,110,116,32,95,95,107,54,52,95
+        db 97,98,115,111,108,117,116,101,95,112,97,116,104,40,99,104,97,114,32,42,112,97,116,104,44,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,41,32,123,10,32,32,32,32,47,42,32,82,101,115,111,108,118,101,32,114,101,108,97
+        db 116,105,118,101,32,110,97,109,101,115,32,111,110,99,101,44,32,98,101,102,111,114,101,32,116,104,101,32,102,105,114,115,116,32,73,47,79,46,32,84,104,101,32,107,101,114,110,101,108,10,32,32,32,32,32,32,32,110,111,114,109,97,108,105
+        db 122,101,115,32,100,111,116,32,99,111,109,112,111,110,101,110,116,115,32,111,110,108,121,32,111,110,32,114,101,108,97,116,105,118,101,32,112,97,116,104,115,46,32,80,114,101,115,101,114,118,101,32,116,104,101,10,32,32,32,32,32,32,32,111
+        db 114,105,103,105,110,97,108,32,118,111,108,117,109,101,32,97,110,100,32,100,105,114,101,99,116,111,114,121,32,105,102,32,99,104,100,105,114,32,114,117,110,115,32,119,104,105,108,101,32,116,104,101,32,102,105,108,101,32,105,115,32,111,112,101
+        db 110,46,32,42,47,10,32,32,32,32,115,105,122,101,95,116,32,117,115,101,100,61,48,44,114,111,111,116,59,10,32,32,32,32,105,102,40,42,110,97,109,101,61,61,39,47,39,32,124,124,32,110,97,109,101,91,49,93,61,61,39,58,39,41
+        db 32,123,10,32,32,32,32,32,32,32,32,105,102,40,42,110,97,109,101,33,61,39,47,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,110,97,109,101,91,50,93,33,61,39,47,39,41,32,114,101,116,117,114,110,32
+        db 115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,112,97,116,104,91,117,115,101,100,43,43,93,61,42,110,97,109,101,43,43,59,10,32,32,32,32,32,32,32,32,32,32
+        db 32,32,112,97,116,104,91,117,115,101,100,43,43,93,61,42,110,97,109,101,43,43,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,112,97,116,104,91,117,115,101,100,43,43,93,61,39,47,39,59,10,32,32,32,32
+        db 125,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,115,116,97,116,117,115,61,107,54,52,95,99,97,108,108,40,49,48,44,55,53,44,40,108,111,110,103,41,112,97,116,104,44,52,48,57,54,44,48,41,59,10
+        db 32,32,32,32,32,32,32,32,105,102,40,115,116,97,116,117,115,60,48,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,115,116,97,116,117,115,41,59,10,32,32,32,32,32,32,32,32,117,115,101,100
+        db 61,115,116,114,108,101,110,40,112,97,116,104,41,59,10,32,32,32,32,32,32,32,32,105,102,40,33,117,115,101,100,32,124,124,32,117,115,101,100,62,61,52,48,57,54,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114
+        db 111,114,40,48,44,45,49,41,59,10,32,32,32,32,125,10,32,32,32,32,114,111,111,116,61,117,115,101,100,62,61,51,32,38,38,32,112,97,116,104,91,49,93,61,61,39,58,39,63,51,58,49,59,10,32,32,32,32,119,104,105,108,101,40
+        db 117,115,101,100,62,114,111,111,116,32,38,38,32,112,97,116,104,91,117,115,101,100,45,49,93,61,61,39,47,39,41,32,117,115,101,100,45,45,59,10,32,32,32,32,119,104,105,108,101,40,42,110,97,109,101,41,32,123,10,32,32,32,32,32
+        db 32,32,32,105,102,40,42,110,97,109,101,61,61,39,47,39,41,32,123,32,110,97,109,101,43,43,59,32,99,111,110,116,105,110,117,101,59,32,125,10,32,32,32,32,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,112,97,114,116
+        db 61,110,97,109,101,59,10,32,32,32,32,32,32,32,32,119,104,105,108,101,40,42,110,97,109,101,32,38,38,32,42,110,97,109,101,33,61,39,47,39,41,32,110,97,109,101,43,43,59,10,32,32,32,32,32,32,32,32,115,105,122,101,95,116
+        db 32,110,61,110,97,109,101,45,112,97,114,116,59,10,32,32,32,32,32,32,32,32,105,102,40,110,61,61,49,32,38,38,32,42,112,97,114,116,61,61,39,46,39,41,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,105
+        db 102,40,110,61,61,50,32,38,38,32,112,97,114,116,91,48,93,61,61,39,46,39,32,38,38,32,112,97,114,116,91,49,93,61,61,39,46,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,117,115,101,100,60,61,114
+        db 111,111,116,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,40,117,115,101,100,62,114,111,111,116,32,38,38,32,112
+        db 97,116,104,91,117,115,101,100,45,49,93,33,61,39,47,39,41,32,117,115,101,100,45,45,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,117,115,101,100,62,114,111,111,116,41,32,117,115,101,100,45,45,59,10,32,32,32,32
+        db 32,32,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,110,62,61,52,48,57,54,45,117,115,101,100,45,40,117,115,101,100,62,114,111,111,116,41,41
+        db 32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,117,115,101,100,62,114,111,111,116,41,32,112,97,116,104,91,117,115,101,100,43,43,93,61
+        db 39,47,39,59,10,32,32,32,32,32,32,32,32,109,101,109,99,112,121,40,112,97,116,104,43,117,115,101,100,44,112,97,114,116,44,110,41,59,10,32,32,32,32,32,32,32,32,117,115,101,100,43,61,110,59,10,32,32,32,32,125,10,32,32
+        db 32,32,112,97,116,104,91,117,115,101,100,93,61,48,59,10,32,32,32,32,114,101,116,117,114,110,32,117,115,101,100,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,111,112,101,110,95,112,97,116,104,40,70,73,76,69,32,42,102
+        db 44,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,44,99,111,110,115,116,32,99,104,97,114,32,42,109,111,100,101,41,32,123,10,32,32,32,32,105,102,40,33,110,97,109,101,32,124,124,32,33,42,110,97,109,101,32,124,124,32
+        db 33,109,111,100,101,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,99,104,97,114,32,109,61,42,109,111,100,101,43,43,59,10,32,32,32,32,105,102,40,109,33,61
+        db 39,114,39,32,38,38,32,109,33,61,39,119,39,32,38,38,32,109,33,61,39,97,39,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,105,110,116,32,112,108,117,115
+        db 61,48,44,101,120,99,108,117,115,105,118,101,61,48,44,98,105,110,97,114,121,61,48,59,10,32,32,32,32,102,111,114,40,59,42,109,111,100,101,59,109,111,100,101,43,43,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,42,109,111
+        db 100,101,61,61,39,43,39,32,38,38,32,33,112,108,117,115,41,32,112,108,117,115,61,49,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,40,42,109,111,100,101,61,61,39,98,39,32,38,38,32,33,98,105,110,97,114,121,41
+        db 32,98,105,110,97,114,121,61,49,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,40,42,109,111,100,101,61,61,39,120,39,32,38,38,32,109,61,61,39,119,39,32,38,38,32,33,101,120,99,108,117,115,105,118,101,41,32,101
+        db 120,99,108,117,115,105,118,101,61,49,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,125,10,32,32,32,32,99,104
+        db 97,114,32,112,97,116,104,91,52,48,57,54,93,59,10,32,32,32,32,105,110,116,32,117,115,101,100,61,95,95,107,54,52,95,97,98,115,111,108,117,116,101,95,112,97,116,104,40,112,97,116,104,44,110,97,109,101,41,59,10,32,32,32,32
+        db 105,102,40,117,115,101,100,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,102,45,62,112,97,116,104,61,109,97,108,108,111,99,40,117,115,101,100,43,49,41,59,10,32,32,32,32,105,102,40,33,102,45,62,112,97,116
+        db 104,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,50,41,59,10,32,32,32,32,109,101,109,99,112,121,40,102,45,62,112,97,116,104,44,112,97,116,104,44,117,115,101,100,41,59,10,32,32,32
+        db 32,102,45,62,112,97,116,104,91,117,115,101,100,93,61,48,59,10,32,32,32,32,102,45,62,103,101,110,101,114,97,116,105,111,110,61,107,54,52,95,103,101,110,101,114,97,116,105,111,110,40,41,59,10,32,32,32,32,102,45,62,102,108,97
+        db 103,115,61,112,108,117,115,63,40,82,68,124,87,82,41,58,40,109,61,61,39,114,39,63,82,68,58,87,82,41,59,10,32,32,32,32,105,102,40,109,61,61,39,119,39,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,115,116
+        db 97,116,117,115,61,102,105,108,101,95,99,97,108,108,40,102,44,101,120,99,108,117,115,105,118,101,63,53,58,51,54,44,34,34,44,48,41,46,115,116,97,116,117,115,59,10,32,32,32,32,32,32,32,32,105,102,40,115,116,97,116,117,115,41
+        db 32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,47,42,32,75,101,101,112,32,116,104,101,32,99,114,101,97,116,101,47,116,114,117,110,99,97,116,101,32,111,112,101,114,97,116,105,111,110,32,97,116,111,109,105,99,46,32,79,110,108
+        db 121,32,113,117,101,114,121,32,109,101,116,97,100,97,116,97,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,111,110,32,102,97,105,108,117,114,101,32,116,111,32,100,105,115,116,105,110,103,117,105,115,104,32,97,32,100,105,114,101
+        db 99,116,111,114,121,32,102,114,111,109,32,97,32,112,114,111,116,101,99,116,101,100,32,102,105,108,101,46,32,42,47,10,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,105,110,102,111,91,53
+        db 93,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,102,105,108,101,95,99,97,108,108,40,102,44,51,52,44,105,110,102,111,44,115,105,122,101,111,102,40,105,110,102,111,41,41,46,115,116,97,116,117,115,32,38,38,32,40
+        db 105,110,102,111,91,48,93,38,49,54,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,114,114,110,111,61,69,73,83,68,73,82,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116
+        db 117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,115,116,97,116,117,115,41,59
+        db 10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,115,105,122,101,61,102,105,108,101,95,115,105,122,101,40,102,41,59,10,32,32,32,32,32,32,32,32
+        db 105,102,40,115,105,122,101,60,48,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,109,33,61,39,97,39,32,124,124,32,101,114,114,110,111,33,61,69,78,79,69,78,84,41,32,114,101,116,117,114,110,32,45,49,59,10
+        db 32,32,32,32,32,32,32,32,32,32,32,32,108,111,110,103,32,115,116,97,116,117,115,61,102,105,108,101,95,99,97,108,108,40,102,44,53,44,34,34,44,48,41,46,115,116,97,116,117,115,59,10,32,32,32,32,32,32,32,32,32,32,32,32
+        db 105,102,40,115,116,97,116,117,115,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,115,116,97,116,117,115,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,115,105,122,101,61,48,59,10,32,32
+        db 32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,109,61,61,39,97,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,102,45,62,102,108,97,103,115,124,61,65,80,80,59,10,32,32,32,32,32,32,32,32
+        db 32,32,32,32,105,102,40,33,112,108,117,115,41,32,102,45,62,112,111,115,61,115,105,122,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,10,115,116,97,116
+        db 105,99,32,105,110,116,32,115,116,97,110,100,97,114,100,95,102,105,108,101,40,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,102,61,61,38,95,95,107,54,52,95,115,116,100,105,110,32,124,124,32,102,61
+        db 61,38,95,95,107,54,52,95,115,116,100,111,117,116,32,124,124,32,102,61,61,38,95,95,107,54,52,95,115,116,100,101,114,114,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,108,105,115,116,101,100,95,102,105,108,101,40,70,73,76
+        db 69,32,42,102,41,32,123,10,32,32,32,32,102,111,114,40,70,73,76,69,32,42,112,61,111,112,101,110,95,102,105,108,101,115,59,112,59,112,61,112,45,62,108,105,110,107,41,32,105,102,40,112,61,61,102,41,32,114,101,116,117,114,110,32
+        db 49,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,115,116,97,116,105,99,32,70,73,76,69,32,42,115,116,97,114,116,95,115,116,114,101,97,109,40,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,44,99,111
+        db 110,115,116,32,99,104,97,114,32,42,109,111,100,101,44,70,73,76,69,32,42,102,44,117,110,115,105,103,110,101,100,32,115,116,111,114,97,103,101,41,32,123,10,32,32,32,32,109,101,109,115,101,116,40,102,44,48,44,115,105,122,101,111,102
+        db 40,70,73,76,69,41,41,59,10,32,32,32,32,105,102,40,111,112,101,110,95,112,97,116,104,40,102,44,110,97,109,101,44,109,111,100,101,41,41,32,123,10,32,32,32,32,32,32,32,32,102,114,101,101,40,102,45,62,112,97,116,104,41,59
+        db 10,32,32,32,32,32,32,32,32,109,101,109,115,101,116,40,102,44,48,44,115,105,122,101,111,102,40,70,73,76,69,41,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,125,10,32,32,32,32,102
+        db 45,62,102,108,97,103,115,124,61,115,116,111,114,97,103,101,59,10,32,32,32,32,102,45,62,108,105,110,107,61,111,112,101,110,95,102,105,108,101,115,59,10,32,32,32,32,111,112,101,110,95,102,105,108,101,115,61,102,59,10,32,32,32,32
+        db 114,101,116,117,114,110,32,102,59,10,125,10,70,73,76,69,32,42,102,111,112,101,110,95,114,40,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,44,99,111,110,115,116,32,99,104,97,114,32,42,109,111,100,101,44,70,73,76,69
+        db 32,42,102,41,32,123,10,32,32,32,32,47,42,32,65,110,32,117,110,105,110,105,116,105,97,108,105,122,101,100,32,99,97,108,108,101,114,32,70,73,76,69,32,105,115,32,118,97,108,105,100,46,32,68,101,116,101,99,116,32,114,101,117,115
+        db 101,32,98,121,32,97,100,100,114,101,115,115,32,98,101,102,111,114,101,10,32,32,32,32,32,32,32,116,111,117,99,104,105,110,103,32,105,116,32,111,114,32,97,116,116,101,109,112,116,105,110,103,32,116,111,32,116,114,117,110,99,97,116,101
+        db 32,116,104,101,32,100,101,115,116,105,110,97,116,105,111,110,46,32,42,47,10,32,32,32,32,105,102,40,33,102,41,32,123,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32
+        db 105,102,40,115,116,97,110,100,97,114,100,95,102,105,108,101,40,102,41,32,124,124,32,108,105,115,116,101,100,95,102,105,108,101,40,102,41,41,32,123,32,101,114,114,110,111,61,69,66,85,83,89,59,32,114,101,116,117,114,110,32,48,59,32
+        db 125,10,32,32,32,32,114,101,116,117,114,110,32,115,116,97,114,116,95,115,116,114,101,97,109,40,110,97,109,101,44,109,111,100,101,44,102,44,85,83,69,82,70,73,76,69,41,59,10,125,10,70,73,76,69,32,42,102,111,112,101,110,40,99
+        db 111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,44,99,111,110,115,116,32,99,104,97,114,32,42,109,111,100,101,41,32,123,10,32,32,32,32,70,73,76,69,32,42,102,61,109,97,108,108,111,99,40,115,105,122,101,111,102,40,70,73
+        db 76,69,41,41,59,10,32,32,32,32,105,102,40,33,102,41,32,123,32,101,114,114,110,111,61,69,78,79,77,69,77,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,105,102,40,33,115,116,97,114,116,95,115,116,114,101,97
+        db 109,40,110,97,109,101,44,109,111,100,101,44,102,44,48,41,41,32,123,32,102,114,101,101,40,102,41,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,114,101,116,117,114,110,32,102,59,10,125,10,10,115,116,97,116,105,99
+        db 32,70,73,76,69,32,42,115,116,97,110,100,97,114,100,95,115,116,114,101,97,109,40,105,110,116,32,102,100,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,102,100,61,61,48,63,115,116,100,105,110,58,102,100,61,61,49,63,115,116
+        db 100,111,117,116,58,102,100,61,61,50,63,115,116,100,101,114,114,58,48,59,10,125,10,10,47,42,32,78,97,116,105,118,101,32,112,105,112,101,115,32,97,110,100,32,108,111,99,97,108,32,115,111,99,107,101,116,32,112,97,105,114,115,32,115
+        db 104,97,114,101,32,112,114,111,99,101,115,115,45,111,119,110,101,100,32,104,97,110,100,108,101,115,46,10,32,32,32,81,117,101,114,121,32,116,104,101,105,114,32,97,99,99,101,115,115,32,98,105,116,115,32,119,105,116,104,111,117,116,32,97
+        db 32,112,114,111,98,101,32,114,101,97,100,32,111,114,32,97,32,122,101,114,111,45,98,121,116,101,32,119,114,105,116,101,46,32,42,47,10,70,73,76,69,32,42,102,100,111,112,101,110,40,105,110,116,32,102,100,44,99,111,110,115,116,32,99
+        db 104,97,114,32,42,109,111,100,101,41,32,123,10,32,32,32,32,105,102,40,33,109,111,100,101,32,124,124,32,40,42,109,111,100,101,33,61,39,114,39,32,38,38,32,42,109,111,100,101,33,61,39,119,39,32,38,38,32,42,109,111,100,101,33
+        db 61,39,97,39,41,41,32,123,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,105,110,116,32,97,99,99,101,115,115,61,42,109,111,100,101,43,43,61,61,39,114,39,63,82
+        db 68,58,87,82,59,10,32,32,32,32,105,110,116,32,112,108,117,115,61,48,44,98,105,110,97,114,121,61,48,59,10,32,32,32,32,102,111,114,40,59,42,109,111,100,101,59,109,111,100,101,43,43,41,32,123,10,32,32,32,32,32,32,32,32
+        db 105,102,40,42,109,111,100,101,61,61,39,43,39,32,38,38,32,33,112,108,117,115,41,32,112,108,117,115,61,49,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,40,42,109,111,100,101,61,61,39,98,39,32,38,38,32,33,98
+        db 105,110,97,114,121,41,32,98,105,110,97,114,121,61,49,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,123,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,125,10
+        db 32,32,32,32,105,102,40,112,108,117,115,41,32,97,99,99,101,115,115,61,82,68,124,87,82,59,10,32,32,32,32,70,73,76,69,32,42,102,61,115,116,97,110,100,97,114,100,95,115,116,114,101,97,109,40,102,100,41,59,10,32,32,32,32
+        db 108,111,110,103,32,97,108,108,111,119,101,100,61,102,63,40,108,111,110,103,41,40,102,45,62,102,108,97,103,115,38,40,82,68,124,87,82,41,41,58,107,54,52,95,99,97,108,108,40,49,48,44,56,57,44,102,100,44,48,44,48,41,59,10
+        db 32,32,32,32,105,102,40,97,108,108,111,119,101,100,60,61,48,41,32,123,32,101,114,114,110,111,61,69,66,65,68,70,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,105,102,40,40,97,108,108,111,119,101,100,38,97,99
+        db 99,101,115,115,41,33,61,97,99,99,101,115,115,41,32,123,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,105,102,40,102,41,32,114,101,116,117,114,110,32,102,59,10,32
+        db 32,32,32,102,111,114,40,102,61,111,112,101,110,95,102,105,108,101,115,59,102,59,102,61,102,45,62,108,105,110,107,41,10,32,32,32,32,32,32,32,32,105,102,40,40,102,45,62,102,108,97,103,115,38,69,78,68,80,79,73,78,84,41,32
+        db 38,38,32,102,45,62,101,110,100,112,111,105,110,116,61,61,102,100,41,32,123,32,101,114,114,110,111,61,69,66,85,83,89,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,102,61,109,97,108,108,111,99,40,115,105,122,101
+        db 111,102,40,42,102,41,41,59,10,32,32,32,32,105,102,40,33,102,41,32,123,32,101,114,114,110,111,61,69,78,79,77,69,77,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,109,101,109,115,101,116,40,102,44,48,44,115
+        db 105,122,101,111,102,40,42,102,41,41,59,10,32,32,32,32,102,45,62,102,108,97,103,115,61,97,99,99,101,115,115,124,69,78,68,80,79,73,78,84,59,10,32,32,32,32,102,45,62,101,110,100,112,111,105,110,116,61,102,100,59,10,32,32
+        db 32,32,102,45,62,108,105,110,107,61,111,112,101,110,95,102,105,108,101,115,59,10,32,32,32,32,111,112,101,110,95,102,105,108,101,115,61,102,59,10,32,32,32,32,114,101,116,117,114,110,32,102,59,10,125,10,10,47,42,32,82,101,116,117
+        db 114,110,32,98,121,116,101,115,32,116,114,97,110,115,102,101,114,114,101,100,44,32,101,118,101,110,32,102,111,114,32,97,32,115,104,111,114,116,32,102,105,110,97,108,32,101,108,101,109,101,110,116,46,32,82,101,97,100,45,97,104,101,97,100
+        db 10,32,32,32,114,101,113,117,101,115,116,115,32,109,117,115,116,32,110,111,116,32,115,101,116,32,69,79,70,32,117,110,116,105,108,32,116,104,101,32,99,97,108,108,101,114,32,97,99,116,117,97,108,108,121,32,97,115,107,115,32,112,97,115
+        db 116,32,116,104,101,32,101,110,100,46,32,42,47,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,100,105,114,101,99,116,95,105,111,40,70,73,76,69,32,42,102,44,99,104,97,114,32,42,98,117,102,44,115,105,122,101,95,116,32,98
+        db 121,116,101,115,44,105,110,116,32,119,114,105,116,105,110,103,41,32,123,10,32,32,32,32,115,105,122,101,95,116,32,100,111,110,101,61,48,59,10,32,32,32,32,119,104,105,108,101,40,100,111,110,101,60,98,121,116,101,115,41,32,123,10,32
+        db 32,32,32,32,32,32,32,99,104,97,114,32,42,112,61,98,117,102,43,100,111,110,101,59,10,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,119,97,110,116,61,98,121,116,101,115,45,100,111,110,101,59,10,32,32,32,32,32,32,32
+        db 32,105,102,40,102,45,62,102,108,97,103,115,38,67,79,78,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,119,97,110,116,62,53,49,50,41,32,119,97,110,116,61,53,49,50,59,10,32,32,32,32,32,32,32,32,32
+        db 32,32,32,108,111,110,103,32,110,61,107,54,52,95,99,97,108,108,40,49,52,44,119,114,105,116,105,110,103,44,40,108,111,110,103,41,112,44,119,97,110,116,44,48,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,110,60
+        db 61,48,32,124,124,32,110,62,119,97,110,116,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,110,32,38,38,32,33,119,114,105,116,105,110,103,41,32,102,45,62,101,111,102,61,49,59,10,32,32,32
+        db 32,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32
+        db 32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,119,114,105,116,105,110,103,41,32,99,111,110,115,111,108,101,95,111,117,116,112,117,116,40,112,44,110,41,59,10,32,32,32,32,32,32,32,32,32
+        db 32,32,32,100,111,110,101,43,61,110,59,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,102,45,62,102,108,97,103,115,38
+        db 69,78,68,80,79,73,78,84,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,108,111,110,103,32,110,61,107,54,52,95,99,97,108,108,54,40,49,48,44,119,114,105,116,105,110,103,63,50,48,58,49,57,44,102,45,62,101,110,100
+        db 112,111,105,110,116,44,40,108,111,110,103,41,112,44,119,97,110,116,44,48,44,48,41,46,115,116,97,116,117,115,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,110,60,61,48,32,124,124,32,110,62,119,97,110,116,41,32,123
+        db 10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,119,114,105,116,105,110,103,32,38,38,32,33,110,41,32,102,45,62,101,111,102,61,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,108
+        db 115,101,32,105,102,40,110,61,61,45,51,41,32,123,32,102,45,62,101,114,114,111,114,61,49,59,32,101,114,114,110,111,61,69,66,65,68,70,59,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,115
         db 116,114,101,97,109,95,101,114,114,111,114,40,102,44,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32
-        db 32,32,32,105,102,40,119,114,105,116,105,110,103,41,32,99,111,110,115,111,108,101,95,111,117,116,112,117,116,40,112,44,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,100,111,110,101,43,61,110,59,10,32,32,32,32,32,32,32
-        db 32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,102,45,62,102,108,97,103,115,38,69,78,68,80,79,73,78,84,41,32,123,10,32,32,32,32,32,32,32
-        db 32,32,32,32,32,108,111,110,103,32,110,61,107,54,52,95,99,97,108,108,54,40,49,48,44,119,114,105,116,105,110,103,63,50,48,58,49,57,44,102,45,62,101,110,100,112,111,105,110,116,44,40,108,111,110,103,41,112,44,119,97,110,116,44
-        db 48,44,48,41,46,115,116,97,116,117,115,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,110,60,61,48,32,124,124,32,110,62,119,97,110,116,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102
-        db 40,33,119,114,105,116,105,110,103,32,38,38,32,33,110,41,32,102,45,62,101,111,102,61,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,40,110,61,61,45,51,41,32,123,32,102,45,62,101
-        db 114,114,111,114,61,49,59,32,101,114,114,110,111,61,69,66,65,68,70,59,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,110,41,59,10,32
-        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,100,111,110,101,43,61,110,59,10,32,32,32,32,32,32,32
-        db 32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,119,97,110,116,62,54,53,53,51,54,41,32,119,97,110,116,61,54,53,53,51,54,59,10,32,32,32,32
-        db 32,32,32,32,105,102,40,119,114,105,116,105,110,103,32,38,38,32,40,102,45,62,102,108,97,103,115,38,65,80,80,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,47,42,32,65,112,112,101,110,100,32,117,110,100,101,114,32
-        db 111,110,101,32,102,105,108,101,115,121,115,116,101,109,32,111,112,101,114,97,116,105,111,110,32,101,118,101,110,32,97,102,116,101,114,32,97,32,115,101,101,107,46,32,42,47,10,32,32,32,32,32,32,32,32,32,32,32,32,84,114,97,110,115
-        db 102,101,114,32,97,61,102,105,108,101,95,99,97,108,108,40,102,44,49,52,44,112,44,119,97,110,116,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,97,46,115,116,97,116,117,115,41,32,123,32,115,116,114,101,97,109,95
-        db 101,114,114,111,114,40,102,44,97,46,115,116,97,116,117,115,41,59,32,98,114,101,97,107,59,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,100,111,110,101,43,61,119,97,110,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32
-        db 108,111,110,103,32,101,110,100,61,102,105,108,101,95,115,105,122,101,40,102,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,101,110,100,60,48,41,32,123,32,102,45,62,101,114,114,111,114,61,49,59,32,98,114,101,97,107
-        db 59,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,102,45,62,112,111,115,61,101,110,100,59,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32
-        db 32,32,32,32,105,102,40,119,97,110,116,62,48,120,55,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,76,45,102,45,62,112,111,115,41,32,123,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,45,49,48,41,59,32,98
-        db 114,101,97,107,59,32,125,10,32,32,32,32,32,32,32,32,84,114,97,110,115,102,101,114,32,114,61,102,105,108,101,95,99,97,108,108,40,102,44,119,114,105,116,105,110,103,63,49,56,58,51,49,44,112,44,119,97,110,116,41,59,10,32,32
-        db 32,32,32,32,32,32,105,102,40,114,46,98,121,116,101,115,62,119,97,110,116,41,32,123,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,114,46,115,116,97,116,117,115,41,59,32,98,114,101,97,107,59,32,125,10,32,32,32,32
-        db 32,32,32,32,100,111,110,101,43,61,114,46,98,121,116,101,115,59,10,32,32,32,32,32,32,32,32,102,45,62,112,111,115,43,61,114,46,98,121,116,101,115,59,10,32,32,32,32,32,32,32,32,105,102,40,33,119,114,105,116,105,110,103,32
-        db 38,38,32,114,46,115,116,97,116,117,115,61,61,49,41,32,123,32,102,45,62,101,111,102,61,100,111,110,101,60,98,121,116,101,115,59,32,98,114,101,97,107,59,32,125,10,32,32,32,32,32,32,32,32,105,102,40,114,46,115,116,97,116,117
-        db 115,32,124,124,32,33,114,46,98,121,116,101,115,41,32,123,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,114,46,115,116,97,116,117,115,41,59,32,98,114,101,97,107,59,32,125,10,32,32,32,32,125,10,32,32,32,32,114,101
-        db 116,117,114,110,32,100,111,110,101,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,102,108,117,115,104,95,111,117,116,112,117,116,40,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,105,102,40,33,40,102,45,62,102,108,97
-        db 103,115,38,68,73,82,84,89,41,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,115,105,122,101,95,116,32,100,111,110,101,61,100,105,114,101,99,116,95,105,111,40,102,44,102,45,62,98,117,102,102,101,114,44,102,45,62,117,115
-        db 101,100,44,49,41,59,10,32,32,32,32,102,45,62,117,115,101,100,45,61,100,111,110,101,59,10,32,32,32,32,105,102,40,102,45,62,117,115,101,100,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,100,111,110,101,41,32,109,101,109
-        db 109,111,118,101,40,102,45,62,98,117,102,102,101,114,44,102,45,62,98,117,102,102,101,114,43,100,111,110,101,44,102,45,62,117,115,101,100,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,125
-        db 10,32,32,32,32,102,45,62,102,108,97,103,115,38,61,126,68,73,82,84,89,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,10,105,110,116,32,102,102,108,117,115,104,40,70,73,76,69,32,42,102,41,32,123,10,32,32
-        db 32,32,105,102,40,102,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,33,102,45,62,102,108,97,103,115,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,45,49,41,59,10,32,32,32,32,32
-        db 32,32,32,105,102,40,102,108,117,115,104,95,111,117,116,112,117,116,40,102,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,105,102,40,33,40,102,45,62,102,108,97,103,115,38,67,79,78,41,41,32,102,45
-        db 62,117,115,101,100,61,102,45,62,110,101,120,116,61,102,45,62,112,117,115,104,101,100,61,48,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,125,10,32,32,32,32,47,42,32,70,108,117,115,104,32
-        db 101,118,101,114,121,32,111,117,116,112,117,116,32,115,116,114,101,97,109,44,32,101,118,101,110,32,105,102,32,97,110,32,101,97,114,108,105,101,114,32,111,110,101,32,102,97,105,108,101,100,46,32,42,47,10,32,32,32,32,105,110,116,32,114
-        db 101,115,117,108,116,61,102,108,117,115,104,95,111,117,116,112,117,116,40,38,95,95,107,54,52,95,115,116,100,105,110,41,59,10,32,32,32,32,105,102,40,102,108,117,115,104,95,111,117,116,112,117,116,40,38,95,95,107,54,52,95,115,116,100
-        db 111,117,116,41,41,32,114,101,115,117,108,116,61,45,49,59,10,32,32,32,32,105,102,40,102,108,117,115,104,95,111,117,116,112,117,116,40,38,95,95,107,54,52,95,115,116,100,101,114,114,41,41,32,114,101,115,117,108,116,61,45,49,59,10
-        db 32,32,32,32,102,111,114,40,102,61,111,112,101,110,95,102,105,108,101,115,59,102,59,102,61,102,45,62,108,105,110,107,41,32,105,102,40,102,108,117,115,104,95,111,117,116,112,117,116,40,102,41,41,32,114,101,115,117,108,116,61,45,49,59
-        db 10,32,32,32,32,114,101,116,117,114,110,32,114,101,115,117,108,116,59,10,125,10,10,105,110,116,32,115,101,116,118,98,117,102,40,70,73,76,69,32,42,102,44,99,104,97,114,32,42,98,117,102,44,105,110,116,32,109,111,100,101,44,115,105
-        db 122,101,95,116,32,115,105,122,101,41,32,123,10,32,32,32,32,105,102,40,33,102,32,124,124,32,33,102,45,62,102,108,97,103,115,32,124,124,32,109,111,100,101,60,73,79,95,70,85,76,76,32,124,124,32,109,111,100,101,62,73,79,95,78
-        db 79,78,69,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,105,102,40,109,111,100,101,61,61,73,79,95,78,79,78,69,41,32,123,32,98,117,102,61,48,59,32,115
-        db 105,122,101,61,48,59,32,125,10,32,32,32,32,101,108,115,101,32,105,102,40,33,115,105,122,101,32,124,124,32,115,105,122,101,62,48,120,55,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,85,76,41,32,114,101,116,117,114,110,32
-        db 115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,105,110,116,32,111,119,110,61,115,105,122,101,32,38,38,32,33,98,117,102,59,10,32,32,32,32,105,102,40,111,119,110,41,32,123,10,32,32,32,32
-        db 32,32,32,32,98,117,102,61,109,97,108,108,111,99,40,115,105,122,101,41,59,10,32,32,32,32,32,32,32,32,105,102,40,33,98,117,102,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,50,41
-        db 59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,102,108,117,115,104,95,111,117,116,112,117,116,40,102,41,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,111,119,110,41,32,102,114,101,101,40,98,117,102,41,59,10,32,32,32
-        db 32,32,32,32,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,102,45,62,102,108,97,103,115,38,79,87,78,66,85,70,41,32,102,114,101,101,40,102,45,62,98,117,102,102,101,114,41,59,10,32
-        db 32,32,32,102,45,62,102,108,97,103,115,38,61,126,40,79,87,78,66,85,70,124,76,73,78,69,66,85,70,41,59,10,32,32,32,32,105,102,40,111,119,110,41,32,102,45,62,102,108,97,103,115,124,61,79,87,78,66,85,70,59,10,32,32
-        db 32,32,105,102,40,109,111,100,101,61,61,73,79,95,76,73,78,69,41,32,102,45,62,102,108,97,103,115,124,61,76,73,78,69,66,85,70,59,10,32,32,32,32,102,45,62,98,117,102,102,101,114,61,98,117,102,59,10,32,32,32,32,102,45
-        db 62,99,97,112,97,99,105,116,121,61,115,105,122,101,59,10,32,32,32,32,102,45,62,117,115,101,100,61,102,45,62,110,101,120,116,61,48,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,118,111,105,100,32,115,101,116,98
-        db 117,102,40,70,73,76,69,32,42,102,44,99,104,97,114,32,42,98,117,102,41,32,123,10,32,32,32,32,115,101,116,118,98,117,102,40,102,44,98,117,102,44,98,117,102,63,73,79,95,70,85,76,76,58,73,79,95,78,79,78,69,44,73,79
-        db 95,83,73,90,69,41,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,99,108,111,115,101,95,115,116,114,101,97,109,40,70,73,76,69,32,42,102,44,105,110,116,32,107,101,101,112,95,112,97,116,104,41,32,123,10,32,32,32,32
-        db 105,110,116,32,114,101,115,117,108,116,61,102,108,117,115,104,95,111,117,116,112,117,116,40,102,41,59,10,32,32,32,32,105,102,40,102,45,62,102,108,97,103,115,38,69,78,68,80,79,73,78,84,41,32,123,10,32,32,32,32,32,32,32,32
-        db 105,102,40,107,54,52,95,99,97,108,108,40,49,48,44,50,49,44,102,45,62,101,110,100,112,111,105,110,116,44,48,44,48,41,60,48,41,32,123,32,101,114,114,110,111,61,69,66,65,68,70,59,32,114,101,115,117,108,116,61,45,49,59,32
-        db 125,10,32,32,32,32,125,10,32,32,32,32,105,102,40,40,102,45,62,102,108,97,103,115,38,84,69,77,80,41,32,38,38,32,33,107,101,101,112,95,112,97,116,104,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,115,116,97
-        db 116,117,115,61,102,105,108,101,95,99,97,108,108,40,102,44,50,44,48,44,48,41,46,115,116,97,116,117,115,59,10,32,32,32,32,32,32,32,32,105,102,40,115,116,97,116,117,115,32,38,38,32,115,116,97,116,117,115,33,61,45,51,41,32
-        db 114,101,115,117,108,116,61,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,115,116,97,116,117,115,41,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,102,45,62,102,108,97,103,115,38,79,87,78,66,85,70,41,32,102,114,101
-        db 101,40,102,45,62,98,117,102,102,101,114,41,59,10,32,32,32,32,105,102,40,33,107,101,101,112,95,112,97,116,104,41,32,102,114,101,101,40,102,45,62,112,97,116,104,41,59,10,32,32,32,32,105,102,40,102,61,61,38,95,95,107,54,52
-        db 95,115,116,100,105,110,41,32,99,111,110,115,111,108,101,95,115,99,97,110,61,48,59,10,32,32,32,32,70,73,76,69,32,42,108,105,110,107,61,102,45,62,108,105,110,107,59,10,32,32,32,32,109,101,109,115,101,116,40,102,44,48,44,115
-        db 105,122,101,111,102,40,70,73,76,69,41,41,59,10,32,32,32,32,102,45,62,108,105,110,107,61,108,105,110,107,59,10,32,32,32,32,114,101,116,117,114,110,32,114,101,115,117,108,116,59,10,125,10,115,116,97,116,105,99,32,118,111,105,100
-        db 32,114,101,108,101,97,115,101,95,115,116,114,101,97,109,40,70,73,76,69,32,42,102,44,105,110,116,32,107,101,101,112,95,115,116,111,114,97,103,101,41,32,123,10,32,32,32,32,105,102,40,115,116,97,110,100,97,114,100,95,102,105,108,101
-        db 40,102,41,41,32,114,101,116,117,114,110,59,10,32,32,32,32,70,73,76,69,32,42,42,108,105,110,107,61,38,111,112,101,110,95,102,105,108,101,115,59,10,32,32,32,32,119,104,105,108,101,40,42,108,105,110,107,32,38,38,32,42,108,105
-        db 110,107,33,61,102,41,32,108,105,110,107,61,38,40,42,108,105,110,107,41,45,62,108,105,110,107,59,10,32,32,32,32,105,102,40,42,108,105,110,107,41,32,42,108,105,110,107,61,102,45,62,108,105,110,107,59,10,32,32,32,32,105,102,40
-        db 107,101,101,112,95,115,116,111,114,97,103,101,41,32,102,45,62,108,105,110,107,61,48,59,10,32,32,32,32,101,108,115,101,32,102,114,101,101,40,102,41,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,102,105,110,105,115,104,95,115
-        db 116,114,101,97,109,40,70,73,76,69,32,42,102,44,105,110,116,32,107,101,101,112,95,115,116,111,114,97,103,101,41,32,123,10,32,32,32,32,105,102,40,33,102,32,124,124,32,33,102,45,62,102,108,97,103,115,41,32,114,101,116,117,114,110
-        db 32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,105,102,40,102,45,62,102,108,97,103,115,38,85,83,69,82,70,73,76,69,41,32,107,101,101,112,95,115,116,111,114,97,103,101,61,49,59,10,32
-        db 32,32,32,105,110,116,32,114,101,115,117,108,116,61,99,108,111,115,101,95,115,116,114,101,97,109,40,102,44,48,41,59,10,32,32,32,32,114,101,108,101,97,115,101,95,115,116,114,101,97,109,40,102,44,107,101,101,112,95,115,116,111,114,97
-        db 103,101,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,101,115,117,108,116,59,10,125,10,105,110,116,32,102,99,108,111,115,101,95,114,40,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,105,102,40,33,115,116,97,110,100,97
-        db 114,100,95,102,105,108,101,40,102,41,32,38,38,32,33,108,105,115,116,101,100,95,102,105,108,101,40,102,41,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,114,101
-        db 116,117,114,110,32,102,105,110,105,115,104,95,115,116,114,101,97,109,40,102,44,49,41,59,10,125,10,105,110,116,32,102,99,108,111,115,101,40,70,73,76,69,32,42,102,41,32,123,32,114,101,116,117,114,110,32,102,105,110,105,115,104,95,115
-        db 116,114,101,97,109,40,102,44,48,41,59,32,125,10,10,70,73,76,69,32,42,102,114,101,111,112,101,110,40,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,44,99,111,110,115,116,32,99,104,97,114,32,42,109,111,100,101,44,70
-        db 73,76,69,32,42,102,41,32,123,10,32,32,32,32,105,102,40,33,115,116,97,110,100,97,114,100,95,102,105,108,101,40,102,41,32,38,38,32,33,108,105,115,116,101,100,95,102,105,108,101,40,102,41,41,32,123,32,101,114,114,110,111,61,69
-        db 73,78,86,65,76,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,47,42,32,75,101,101,112,32,116,104,101,32,111,108,100,32,97,98,115,111,108,117,116,101,32,112,97,116,104,32,102,111,114,32,97,32,78,85,76,76,45
-        db 110,97,109,101,32,109,111,100,101,32,99,104,97,110,103,101,44,32,105,110,99,108,117,100,105,110,103,10,32,32,32,32,32,32,32,100,101,108,101,116,105,111,110,32,111,110,32,99,108,111,115,101,32,102,111,114,32,97,32,116,101,109,112,111
-        db 114,97,114,121,32,115,116,114,101,97,109,46,32,78,101,118,101,114,32,102,114,101,101,32,115,116,97,116,105,99,32,70,73,76,69,115,46,32,42,47,10,32,32,32,32,99,104,97,114,32,42,111,108,100,61,40,33,110,97,109,101,32,124,124
-        db 32,110,97,109,101,61,61,102,45,62,112,97,116,104,41,63,102,45,62,112,97,116,104,58,48,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,115,116,111,114,97,103,101,61,102,45,62,102,108,97,103,115,38,85,83,69,82,70,73,76
-        db 69,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,116,101,109,112,61,111,108,100,63,40,102,45,62,102,108,97,103,115,38,84,69,77,80,41,58,48,59,10,32,32,32,32,108,111,110,103,32,103,101,110,101,114,97,116,105,111,110,61
-        db 102,45,62,103,101,110,101,114,97,116,105,111,110,59,10,32,32,32,32,105,110,116,32,102,97,105,108,101,100,61,99,108,111,115,101,95,115,116,114,101,97,109,40,102,44,111,108,100,33,61,48,41,59,10,32,32,32,32,105,102,40,33,102,97
-        db 105,108,101,100,32,38,38,32,111,108,100,32,38,38,32,103,101,110,101,114,97,116,105,111,110,33,61,107,54,52,95,103,101,110,101,114,97,116,105,111,110,40,41,41,32,102,97,105,108,101,100,61,115,116,114,101,97,109,95,101,114,114,111,114
-        db 40,48,44,45,57,41,59,10,32,32,32,32,105,102,40,33,102,97,105,108,101,100,41,32,102,97,105,108,101,100,61,111,112,101,110,95,112,97,116,104,40,102,44,110,97,109,101,63,110,97,109,101,58,111,108,100,44,109,111,100,101,41,59,10
-        db 32,32,32,32,105,102,40,102,97,105,108,101,100,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,116,101,109,112,41,32,107,54,52,95,99,97,108,108,54,40,49,49,44,50,124,40,49,85,76,60,60,51,50,41,44,40,108,111,110,103
-        db 41,111,108,100,44,48,44,48,44,103,101,110,101,114,97,116,105,111,110,44,48,41,59,10,32,32,32,32,32,32,32,32,102,114,101,101,40,102,45,62,112,97,116,104,41,59,10,32,32,32,32,32,32,32,32,102,45,62,112,97,116,104,61,48
-        db 59,10,32,32,32,32,32,32,32,32,102,45,62,102,108,97,103,115,61,48,59,10,32,32,32,32,32,32,32,32,114,101,108,101,97,115,101,95,115,116,114,101,97,109,40,102,44,115,116,111,114,97,103,101,41,59,10,32,32,32,32,32,32,32
-        db 32,102,61,48,59,10,32,32,32,32,125,32,101,108,115,101,32,102,45,62,102,108,97,103,115,124,61,116,101,109,112,124,115,116,111,114,97,103,101,59,10,32,32,32,32,102,114,101,101,40,111,108,100,41,59,10,32,32,32,32,114,101,116,117
-        db 114,110,32,102,59,10,125,10,10,47,42,32,82,117,110,32,97,102,116,101,114,32,97,116,101,120,105,116,32,99,97,108,108,98,97,99,107,115,44,32,98,111,116,104,32,102,111,114,32,101,120,105,116,40,41,32,97,110,100,32,114,101,116,117
-        db 114,110,32,102,114,111,109,32,109,97,105,110,40,41,46,32,42,47,10,118,111,105,100,32,95,95,107,54,52,95,99,108,111,115,101,95,115,116,114,101,97,109,115,40,118,111,105,100,41,32,123,10,32,32,32,32,119,104,105,108,101,40,111,112
-        db 101,110,95,102,105,108,101,115,41,32,102,99,108,111,115,101,40,111,112,101,110,95,102,105,108,101,115,41,59,10,32,32,32,32,105,102,40,95,95,107,54,52,95,115,116,100,105,110,46,102,108,97,103,115,41,32,102,99,108,111,115,101,40,38
-        db 95,95,107,54,52,95,115,116,100,105,110,41,59,10,32,32,32,32,105,102,40,95,95,107,54,52,95,115,116,100,111,117,116,46,102,108,97,103,115,41,32,102,99,108,111,115,101,40,38,95,95,107,54,52,95,115,116,100,111,117,116,41,59,10
-        db 32,32,32,32,105,102,40,95,95,107,54,52,95,115,116,100,101,114,114,46,102,108,97,103,115,41,32,102,99,108,111,115,101,40,38,95,95,107,54,52,95,115,116,100,101,114,114,41,59,10,125,10,10,115,116,97,116,105,99,32,99,104,97,114
-        db 32,116,109,112,95,110,97,109,101,91,84,77,80,95,83,73,90,69,93,59,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,116,109,112,95,105,110,100,101,120,59,10,99,104,97,114,32,42,116,109,112,110,97,109,40,99,104,97
-        db 114,32,42,110,97,109,101,41,32,123,10,32,32,32,32,47,42,32,79,114,105,103,105,110,97,108,32,75,84,67,67,32,117,115,101,115,32,116,104,101,32,112,101,114,45,116,104,114,101,97,100,32,80,73,68,32,97,110,100,32,47,116,109,112
-        db 48,47,49,46,32,65,32,109,97,99,104,105,110,101,10,32,32,32,32,32,32,32,119,105,116,104,111,117,116,32,116,104,101,32,111,112,116,105,111,110,97,108,32,116,109,112,100,105,115,107,32,117,115,101,115,32,116,104,101,32,114,111,111,116
-        db 32,111,102,32,105,116,115,32,115,121,115,116,101,109,32,118,111,108,117,109,101,46,32,42,47,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,105,110,102,111,91,53,93,59,10,32,32,32,32,108,111,110,103,32,116,105
-        db 100,61,107,54,52,95,99,97,108,108,40,49,48,44,51,51,44,48,44,48,44,48,41,59,10,32,32,32,32,105,102,40,116,105,100,60,48,41,32,123,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,116,105,100,41,59,32,114,101
-        db 116,117,114,110,32,48,59,32,125,10,32,32,32,32,105,110,116,32,114,97,109,61,33,107,54,52,95,99,97,108,108,40,49,49,44,51,52,44,40,108,111,110,103,41,34,47,116,109,112,48,47,49,34,44,40,108,111,110,103,41,105,110,102,111
-        db 44,115,105,122,101,111,102,40,105,110,102,111,41,41,32,38,38,32,40,105,110,102,111,91,48,93,38,49,54,41,59,10,32,32,32,32,105,102,40,33,110,97,109,101,41,32,110,97,109,101,61,116,109,112,95,110,97,109,101,59,10,32,32,32
-        db 32,102,111,114,40,117,110,115,105,103,110,101,100,32,116,114,105,101,115,61,48,59,116,114,105,101,115,60,52,48,57,54,59,43,43,116,114,105,101,115,41,32,123,10,32,32,32,32,32,32,32,32,115,112,114,105,110,116,102,40,110,97,109,101
-        db 44,114,97,109,63,34,47,116,109,112,48,47,49,47,37,120,95,37,120,46,116,109,112,34,58,34,47,75,84,37,120,95,37,120,46,84,77,80,34,44,40,117,110,115,105,103,110,101,100,41,116,105,100,44,116,109,112,95,105,110,100,101,120,43
-        db 43,41,59,10,32,32,32,32,32,32,32,32,108,111,110,103,32,115,116,97,116,117,115,61,107,54,52,95,99,97,108,108,40,49,49,44,51,52,44,40,108,111,110,103,41,110,97,109,101,44,40,108,111,110,103,41,105,110,102,111,44,115,105,122
-        db 101,111,102,40,105,110,102,111,41,41,59,10,32,32,32,32,32,32,32,32,105,102,40,115,116,97,116,117,115,61,61,45,51,41,32,114,101,116,117,114,110,32,110,97,109,101,59,10,32,32,32,32,32,32,32,32,105,102,40,115,116,97,116,117
-        db 115,41,32,123,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,115,116,97,116,117,115,41,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,125,10,32,32,32,32,101,114,114,110,111,61,69,69,88,73,83,84,59
-        db 10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,70,73,76,69,32,42,116,109,112,102,105,108,101,40,118,111,105,100,41,32,123,10,32,32,32,32,99,104,97,114,32,110,97,109,101,91,84,77,80,95,83,73,90,69,93,59,10
-        db 32,32,32,32,47,42,32,65,32,110,97,109,101,32,112,114,111,98,101,32,99,97,110,110,111,116,32,114,101,115,101,114,118,101,32,116,104,101,32,112,97,116,104,46,32,79,110,108,121,32,101,120,99,108,117,115,105,118,101,32,99,114,101,97
-        db 116,101,32,99,97,110,46,32,42,47,10,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,116,114,105,101,115,61,48,59,116,114,105,101,115,60,49,50,56,59,43,43,116,114,105,101,115,41,32,123,10,32,32,32,32,32,32,32
-        db 32,105,102,40,33,116,109,112,110,97,109,40,110,97,109,101,41,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,70,73,76,69,32,42,102,61,102,111,112,101,110,40,110,97,109,101,44,34,119,98,43,120,34,41,59
-        db 10,32,32,32,32,32,32,32,32,105,102,40,102,41,32,123,32,102,45,62,102,108,97,103,115,124,61,84,69,77,80,59,32,114,101,116,117,114,110,32,102,59,32,125,10,32,32,32,32,32,32,32,32,105,102,40,101,114,114,110,111,33,61,69
-        db 69,88,73,83,84,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,10,105,110,116,32,102,101,111,102,40,70,73,76,69,32,42,102,41,32,123,32,114,101,116,117
-        db 114,110,32,102,45,62,101,111,102,59,32,125,10,105,110,116,32,102,101,114,114,111,114,40,70,73,76,69,32,42,102,41,32,123,32,114,101,116,117,114,110,32,102,45,62,101,114,114,111,114,59,32,125,10,118,111,105,100,32,99,108,101,97,114
-        db 101,114,114,40,70,73,76,69,32,42,102,41,32,123,32,102,45,62,101,114,114,111,114,61,102,45,62,101,111,102,61,48,59,32,125,10,108,111,110,103,32,102,116,101,108,108,40,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,105,102
-        db 40,102,32,38,38,32,40,102,45,62,102,108,97,103,115,38,69,78,68,80,79,73,78,84,41,41,32,123,32,101,114,114,110,111,61,69,83,80,73,80,69,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,105,102,40,33
-        db 102,32,124,124,32,33,102,45,62,102,108,97,103,115,32,124,124,32,40,102,45,62,102,108,97,103,115,38,67,79,78,41,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32
-        db 32,114,101,116,117,114,110,32,102,45,62,112,111,115,43,40,40,102,45,62,102,108,97,103,115,38,68,73,82,84,89,41,63,102,45,62,117,115,101,100,58,48,41,59,10,125,10,105,110,116,32,102,103,101,116,112,111,115,40,70,73,76,69,32
-        db 42,102,44,102,112,111,115,95,116,32,42,112,111,115,41,32,123,10,32,32,32,32,105,102,40,33,112,111,115,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,108,111
-        db 110,103,32,97,116,61,102,116,101,108,108,40,102,41,59,10,32,32,32,32,105,102,40,97,116,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,42,112,111,115,61,97,116,59,10,32,32,32,32,114,101,116,117,114,110,32
-        db 48,59,10,125,10,105,110,116,32,102,115,101,101,107,40,70,73,76,69,32,42,102,44,108,111,110,103,32,100,101,108,116,97,44,105,110,116,32,119,104,101,110,99,101,41,32,123,10,32,32,32,32,105,102,40,102,32,38,38,32,40,102,45,62
-        db 102,108,97,103,115,38,69,78,68,80,79,73,78,84,41,41,32,123,32,101,114,114,110,111,61,69,83,80,73,80,69,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,105,102,40,33,102,32,124,124,32,33,102,45,62,102
-        db 108,97,103,115,32,124,124,32,40,102,45,62,102,108,97,103,115,38,67,79,78,41,32,124,124,32,119,104,101,110,99,101,60,48,32,124,124,32,119,104,101,110,99,101,62,50,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,115
-        db 116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,105,102,40,102,108,117,115,104,95,111,117,116,112,117,116,40,102,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,108,111,110,103,32,98
-        db 97,115,101,61,119,104,101,110,99,101,61,61,48,63,48,58,119,104,101,110,99,101,61,61,49,63,102,45,62,112,111,115,58,102,105,108,101,95,115,105,122,101,40,102,41,59,10,32,32,32,32,105,102,40,98,97,115,101,60,48,41,32,114,101
-        db 116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,100,101,108,116,97,32,60,32,45,98,97,115,101,32,124,124,32,100,101,108,116,97,62,48,120,55,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,76,45,98,97,115,101,41
-        db 32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,102,45,62,112,111,115,61,98,97,115,101,43,100,101,108,116,97,59,10,32,32,32,32,102,45,62,101,111,102,61,102,45
-        db 62,112,117,115,104,101,100,61,48,59,10,32,32,32,32,102,45,62,117,115,101,100,61,102,45,62,110,101,120,116,61,48,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,105,110,116,32,102,115,101,116,112,111,115,40,70,73
-        db 76,69,32,42,102,44,99,111,110,115,116,32,102,112,111,115,95,116,32,42,112,111,115,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,112,111,115,32,63,32,102,115,101,101,107,40,102,44,42,112,111,115,44,48,41,32,58,32,115,116
-        db 114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,125,10,118,111,105,100,32,114,101,119,105,110,100,40,70,73,76,69,32,42,102,41,32,123,32,102,115,101,101,107,40,102,44,48,44,48,41,59,32,99,108,101,97,114,101,114
-        db 114,40,102,41,59,32,125,10,10,47,42,32,65,32,102,97,105,108,101,100,32,119,105,100,101,32,115,99,97,110,115,101,116,32,109,97,116,99,104,32,109,117,115,116,32,108,101,97,118,101,32,116,104,101,32,101,110,116,105,114,101,32,115,99
-        db 97,108,97,114,32,97,118,97,105,108,97,98,108,101,44,10,32,32,32,101,118,101,110,32,111,110,32,97,32,112,105,112,101,32,111,114,32,116,101,114,109,105,110,97,108,46,32,112,111,115,32,97,108,119,97,121,115,32,110,97,109,101,115,32
-        db 116,104,101,32,110,101,120,116,32,108,111,103,105,99,97,108,32,98,121,116,101,46,32,42,47,10,115,116,97,116,105,99,32,105,110,116,32,115,116,114,101,97,109,95,117,110,114,101,97,100,40,70,73,76,69,32,42,102,44,99,111,110,115,116
-        db 32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,98,121,116,101,115,44,117,110,115,105,103,110,101,100,32,110,41,32,123,10,32,32,32,32,105,102,40,33,102,32,124,124,32,33,40,102,45,62,102,108,97,103,115,38,82,68,41,32
-        db 124,124,32,110,62,115,105,122,101,111,102,40,102,45,62,108,111,111,107,97,104,101,97,100,41,45,102,45,62,112,117,115,104,101,100,32,124,124,32,102,108,117,115,104,95,111,117,116,112,117,116,40,102,41,41,32,114,101,116,117,114,110,32,48
-        db 59,10,32,32,32,32,105,102,40,33,40,102,45,62,102,108,97,103,115,38,40,67,79,78,124,69,78,68,80,79,73,78,84,41,41,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,102,45,62,112,111,115,60,110,41,32,114,101,116,117
-        db 114,110,32,48,59,10,32,32,32,32,32,32,32,32,102,45,62,112,111,115,45,61,110,59,10,32,32,32,32,125,10,32,32,32,32,119,104,105,108,101,40,110,41,32,102,45,62,108,111,111,107,97,104,101,97,100,91,102,45,62,112,117,115,104
-        db 101,100,43,43,93,61,98,121,116,101,115,91,45,45,110,93,59,10,32,32,32,32,102,45,62,101,111,102,61,48,59,10,32,32,32,32,114,101,116,117,114,110,32,49,59,10,125,10,105,110,116,32,117,110,103,101,116,99,40,105,110,116,32,99
-        db 44,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,98,121,116,101,61,99,59,10,32,32,32,32,105,102,40,33,102,32,124,124,32,99,61,61,45,49,32,124,124,32,102,45,62,112
-        db 117,115,104,101,100,32,124,124,32,33,115,116,114,101,97,109,95,117,110,114,101,97,100,40,102,44,38,98,121,116,101,44,49,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,114,101,116,117,114,110,32,98,121,116,101,59,10
-        db 125,10,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,114,101,97,100,95,98,117,102,102,101,114,101,100,40,70,73,76,69,32,42,102,44,99,104,97,114,32,42,112,44,115,105,122,101,95,116,32,98,121,116,101,115,41,32,123,10,32
-        db 32,32,32,105,102,40,102,108,117,115,104,95,111,117,116,112,117,116,40,102,41,32,124,124,32,102,45,62,101,111,102,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,115,105,122,101,95,116,32,100,111,110,101,61,48,59,10,32,32
-        db 32,32,119,104,105,108,101,40,100,111,110,101,60,98,121,116,101,115,32,38,38,32,102,45,62,112,117,115,104,101,100,41,32,123,10,32,32,32,32,32,32,32,32,112,91,100,111,110,101,43,43,93,61,102,45,62,108,111,111,107,97,104,101,97
-        db 100,91,45,45,102,45,62,112,117,115,104,101,100,93,59,10,32,32,32,32,32,32,32,32,105,102,40,33,40,102,45,62,102,108,97,103,115,38,40,67,79,78,124,69,78,68,80,79,73,78,84,41,41,41,32,43,43,102,45,62,112,111,115,59
-        db 10,32,32,32,32,125,10,32,32,32,32,119,104,105,108,101,40,100,111,110,101,60,98,121,116,101,115,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,102,45,62,110,101,120,116,61,61,102,45,62,117,115,101,100,41,32,123,10,32,32
-        db 32,32,32,32,32,32,32,32,32,32,102,45,62,110,101,120,116,61,102,45,62,117,115,101,100,61,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,47,42,32,78,101,118,101,114,32,112,114,101,102,101,116,99,104,32,98,101,121,111,110
-        db 100,32,116,104,101,32,114,101,113,117,101,115,116,32,111,110,32,97,32,98,108,111,99,107,105,110,103,32,115,116,114,101,97,109,46,32,42,47,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,40,102,45,62,102,108,97,103,115,38
-        db 40,67,79,78,124,69,78,68,80,79,73,78,84,41,41,32,124,124,32,98,121,116,101,115,45,100,111,110,101,62,61,102,45,62,99,97,112,97,99,105,116,121,41,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117
-        db 114,110,32,100,111,110,101,43,100,105,114,101,99,116,95,105,111,40,102,44,112,43,100,111,110,101,44,98,121,116,101,115,45,100,111,110,101,44,48,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,102,45,62,117,115,101,100,61,100,105
-        db 114,101,99,116,95,105,111,40,102,44,102,45,62,98,117,102,102,101,114,44,102,45,62,99,97,112,97,99,105,116,121,44,48,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,102,45,62,117,115,101,100,41,32,98,114,101
-        db 97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,102,45,62,112,111,115,45,61,102,45,62,117,115,101,100,59,10,32,32,32,32,32,32,32,32,32,32,32,32,102,45,62,101,111,102,61,48,59,10,32,32,32,32,32,32,32,32,125
-        db 10,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,110,61,102,45,62,117,115,101,100,45,102,45,62,110,101,120,116,59,10,32,32,32,32,32,32,32,32,105,102,40,110,62,98,121,116,101,115,45,100,111,110,101,41,32,110,61,98,121
-        db 116,101,115,45,100,111,110,101,59,10,32,32,32,32,32,32,32,32,109,101,109,99,112,121,40,112,43,100,111,110,101,44,102,45,62,98,117,102,102,101,114,43,102,45,62,110,101,120,116,44,110,41,59,10,32,32,32,32,32,32,32,32,102,45
-        db 62,110,101,120,116,43,61,110,59,10,32,32,32,32,32,32,32,32,102,45,62,112,111,115,43,61,110,59,10,32,32,32,32,32,32,32,32,100,111,110,101,43,61,110,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,100
-        db 111,110,101,59,10,125,10,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,119,114,105,116,101,95,98,117,102,102,101,114,101,100,40,70,73,76,69,32,42,102,44,99,111,110,115,116,32,99,104,97,114,32,42,112,44,115,105,122,101,95
-        db 116,32,98,121,116,101,115,41,32,123,10,32,32,32,32,102,45,62,112,117,115,104,101,100,61,48,59,10,32,32,32,32,105,102,40,33,102,45,62,99,97,112,97,99,105,116,121,41,32,114,101,116,117,114,110,32,100,105,114,101,99,116,95,105
-        db 111,40,102,44,40,99,104,97,114,32,42,41,112,44,98,121,116,101,115,44,49,41,59,10,32,32,32,32,105,102,40,33,40,102,45,62,102,108,97,103,115,38,68,73,82,84,89,41,41,32,123,10,32,32,32,32,32,32,32,32,102,45,62,117
-        db 115,101,100,61,102,45,62,110,101,120,116,61,48,59,10,32,32,32,32,32,32,32,32,105,102,40,102,45,62,102,108,97,103,115,38,65,80,80,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,108,111,110,103,32,101,110,100,61,102
-        db 105,108,101,95,115,105,122,101,40,102,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,101,110,100,60,48,41,32,123,32,102,45,62,101,114,114,111,114,61,49,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32
-        db 32,32,32,32,32,32,32,32,32,102,45,62,112,111,115,61,101,110,100,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,115,105,122,101,95,116,32,100,111,110,101,61,48,59,10,32,32,32,32,119,104,105,108
-        db 101,40,100,111,110,101,60,98,121,116,101,115,41,32,123,10,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,110,61,102,45,62,99,97,112,97,99,105,116,121,45,102,45,62,117,115,101,100,59,10,32,32,32,32,32,32,32,32,105,102
-        db 40,110,62,98,121,116,101,115,45,100,111,110,101,41,32,110,61,98,121,116,101,115,45,100,111,110,101,59,10,32,32,32,32,32,32,32,32,105,110,116,32,108,105,110,101,61,48,59,10,32,32,32,32,32,32,32,32,105,102,40,102,45,62,102
-        db 108,97,103,115,38,76,73,78,69,66,85,70,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,102,111,114,40,115,105,122,101,95,116,32,105,61,48,59,105,60,110,59,43,43,105,41,32,105,102,40,112,91,100,111,110,101,43,105,93
-        db 61,61,39,92,110,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,110,61,105,43,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,108,105,110,101,61,49,59,10,32,32,32,32,32,32,32
-        db 32,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,110,43,102,45,62,117,115,101,100,62,48,120,55
-        db 102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,76,45,102,45,62,112,111,115,41,32,123,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,45,49,48,41,59,32,98,114,101,97,107,59,32,125,10,32,32,32,32,32,32,32
-        db 32,109,101,109,99,112,121,40,102,45,62,98,117,102,102,101,114,43,102,45,62,117,115,101,100,44,112,43,100,111,110,101,44,110,41,59,10,32,32,32,32,32,32,32,32,102,45,62,117,115,101,100,43,61,110,59,10,32,32,32,32,32,32,32
-        db 32,102,45,62,102,108,97,103,115,124,61,68,73,82,84,89,59,10,32,32,32,32,32,32,32,32,105,102,40,40,108,105,110,101,32,124,124,32,102,45,62,117,115,101,100,61,61,102,45,62,99,97,112,97,99,105,116,121,41,32,38,38,32,102
-        db 108,117,115,104,95,111,117,116,112,117,116,40,102,41,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,100,111,110,101,43,61,110,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,100,111,110,101,59,10,125
-        db 10,10,115,116,97,116,105,99,32,105,110,116,32,118,97,108,105,100,95,116,114,97,110,115,102,101,114,40,70,73,76,69,32,42,102,44,99,111,110,115,116,32,118,111,105,100,32,42,112,44,115,105,122,101,95,116,32,115,105,122,101,44,115,105
-        db 122,101,95,116,32,110,44,105,110,116,32,114,101,113,117,105,114,101,100,41,32,123,10,32,32,32,32,105,102,40,33,115,105,122,101,32,124,124,32,33,110,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,105,102,40,33,102,32,124
-        db 124,32,33,112,32,124,124,32,33,40,102,45,62,102,108,97,103,115,38,114,101,113,117,105,114,101,100,41,41,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,45,49,41,59,10,32,32,32,32,101,108,115,101,32,105,102,40,110,62
-        db 40,115,105,122,101,95,116,41,45,49,47,115,105,122,101,41,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,45,49,48,41,59,10,32,32,32,32,101,108,115,101,32,114,101,116,117,114,110,32,49,59,10,32,32,32,32,114,101,116
-        db 117,114,110,32,48,59,10,125,10,115,105,122,101,95,116,32,102,114,101,97,100,40,118,111,105,100,32,42,112,44,115,105,122,101,95,116,32,115,44,115,105,122,101,95,116,32,110,44,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,114
-        db 101,116,117,114,110,32,118,97,108,105,100,95,116,114,97,110,115,102,101,114,40,102,44,112,44,115,44,110,44,82,68,41,63,114,101,97,100,95,98,117,102,102,101,114,101,100,40,102,44,112,44,115,42,110,41,47,115,58,48,59,10,125,10,115
-        db 105,122,101,95,116,32,102,119,114,105,116,101,40,99,111,110,115,116,32,118,111,105,100,32,42,112,44,115,105,122,101,95,116,32,115,44,115,105,122,101,95,116,32,110,44,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,114,101,116,117
-        db 114,110,32,118,97,108,105,100,95,116,114,97,110,115,102,101,114,40,102,44,112,44,115,44,110,44,87,82,41,63,119,114,105,116,101,95,98,117,102,102,101,114,101,100,40,102,44,112,44,115,42,110,41,47,115,58,48,59,10,125,10,105,110,116
-        db 32,102,103,101,116,99,40,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,99,59,10,32,32,32,32,114,101,116,117,114,110,32,102,114,101,97,100,40,38,99,44,49,44,49,44,102
-        db 41,61,61,49,63,99,58,45,49,59,10,125,10,105,110,116,32,102,112,117,116,99,40,105,110,116,32,99,44,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,99,104,61,99,59,10
-        db 32,32,32,32,114,101,116,117,114,110,32,102,119,114,105,116,101,40,38,99,104,44,49,44,49,44,102,41,61,61,49,63,99,104,58,45,49,59,10,125,10,105,110,116,32,103,101,116,99,40,70,73,76,69,32,42,102,41,32,123,32,114,101,116
-        db 117,114,110,32,102,103,101,116,99,40,102,41,59,32,125,10,105,110,116,32,112,117,116,99,40,105,110,116,32,99,44,70,73,76,69,32,42,102,41,32,123,32,114,101,116,117,114,110,32,102,112,117,116,99,40,99,44,102,41,59,32,125,10,105
-        db 110,116,32,103,101,116,99,104,97,114,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,102,103,101,116,99,40,115,116,100,105,110,41,59,32,125,10,105,110,116,32,112,117,116,99,104,97,114,40,105,110,116,32,99,41,32,123,32,114
-        db 101,116,117,114,110,32,102,112,117,116,99,40,99,44,115,116,100,111,117,116,41,59,32,125,10,47,42,32,79,110,101,32,115,104,97,114,101,100,32,115,101,99,111,110,100,32,98,121,116,101,32,102,111,114,32,99,111,110,95,103,101,116,99,104
-        db 32,97,99,114,111,115,115,32,97,108,108,32,99,111,109,112,105,108,97,116,105,111,110,32,117,110,105,116,115,46,10,32,32,32,80,111,108,108,105,110,103,32,110,101,118,101,114,32,114,101,109,111,118,101,115,32,101,105,116,104,101,114,32,116
-        db 104,101,32,99,104,97,114,97,99,116,101,114,32,111,114,32,105,116,115,32,115,99,97,110,32,99,111,100,101,46,32,42,47,10,105,110,116,32,107,54,52,95,99,111,110,115,111,108,101,95,112,101,110,100,105,110,103,40,118,111,105,100,41,32
-        db 123,10,32,32,32,32,105,102,40,99,111,110,115,111,108,101,95,115,99,97,110,32,124,124,32,115,116,100,105,110,45,62,112,117,115,104,101,100,32,124,124,32,115,116,100,105,110,45,62,101,111,102,41,32,114,101,116,117,114,110,32,49,59,10
-        db 32,32,32,32,105,102,40,33,40,115,116,100,105,110,45,62,102,108,97,103,115,38,67,79,78,41,41,32,114,101,116,117,114,110,32,102,116,101,108,108,40,115,116,100,105,110,41,60,102,105,108,101,95,115,105,122,101,40,115,116,100,105,110,41
-        db 59,10,32,32,32,32,114,101,116,117,114,110,32,107,54,52,95,99,97,108,108,40,49,52,44,56,44,48,44,48,44,48,41,33,61,48,59,10,125,10,105,110,116,32,107,54,52,95,99,111,110,115,111,108,101,95,107,101,121,40,105,110,116,32
-        db 115,112,108,105,116,44,105,110,116,32,110,111,110,98,108,111,99,107,41,32,123,10,32,32,32,32,105,102,40,99,111,110,115,111,108,101,95,115,99,97,110,41,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,99,111,100,101,61,99,111
-        db 110,115,111,108,101,95,115,99,97,110,59,10,32,32,32,32,32,32,32,32,99,111,110,115,111,108,101,95,115,99,97,110,61,48,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,99,111,100,101,59,10,32,32,32,32,125,10,32
-        db 32,32,32,105,102,40,115,116,100,105,110,45,62,101,111,102,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,108,111,110,103,32,107,101,121,61,115,116,100,105,110,45,62,112,117,115,104,101,100,32,124,124,32,33,40,115,116,100
-        db 105,110,45,62,102,108,97,103,115,38,67,79,78,41,32,63,32,103,101,116,99,104,97,114,40,41,32,58,32,107,54,52,95,99,97,108,108,40,49,52,44,51,44,48,44,48,44,110,111,110,98,108,111,99,107,41,59,10,32,32,32,32,105,102
-        db 40,107,101,121,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,40,107,101,121,38,50,53,53,41,61,61,49,48,41,32,107,101,121,61,40,107,101,121,38,48,120,102,102,48,48,41,124,49,51,59,10,32,32
-        db 32,32,105,102,40,33,115,112,108,105,116,41,32,114,101,116,117,114,110,32,107,101,121,59,10,32,32,32,32,105,102,40,33,40,107,101,121,38,50,53,53,41,41,32,99,111,110,115,111,108,101,95,115,99,97,110,61,107,101,121,62,62,56,59
-        db 10,32,32,32,32,114,101,116,117,114,110,32,107,101,121,38,50,53,53,59,10,125,10,99,104,97,114,32,42,102,103,101,116,115,40,99,104,97,114,32,42,100,115,116,44,105,110,116,32,108,105,109,105,116,44,70,73,76,69,32,42,102,41,32
-        db 123,10,32,32,32,32,105,102,40,33,100,115,116,32,124,124,32,108,105,109,105,116,60,49,41,32,123,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,105,110,116,32,110,61
-        db 48,59,10,32,32,32,32,119,104,105,108,101,40,110,60,108,105,109,105,116,45,49,41,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,99,61,102,103,101,116,99,40,102,41,59,10,32,32,32,32,32,32,32,32,105,102,40,99,60,48
-        db 41,32,123,32,105,102,40,33,110,32,124,124,32,102,45,62,101,114,114,111,114,41,32,114,101,116,117,114,110,32,48,59,32,98,114,101,97,107,59,32,125,10,32,32,32,32,32,32,32,32,100,115,116,91,110,43,43,93,61,99,59,10,32,32
-        db 32,32,32,32,32,32,105,102,40,99,61,61,39,92,110,39,41,32,98,114,101,97,107,59,10,32,32,32,32,125,10,32,32,32,32,100,115,116,91,110,93,61,48,59,10,32,32,32,32,114,101,116,117,114,110,32,100,115,116,59,10,125,10,99
-        db 104,97,114,32,42,103,101,116,115,40,99,104,97,114,32,42,100,115,116,41,32,123,10,32,32,32,32,47,42,32,77,97,116,99,104,32,108,105,98,99,46,111,98,106,39,115,32,83,84,68,73,79,95,77,65,88,95,77,69,77,32,108,105,109
-        db 105,116,32,102,111,114,32,108,101,103,97,99,121,32,115,111,117,114,99,101,115,46,32,42,47,10,32,32,32,32,105,102,40,33,102,103,101,116,115,40,100,115,116,44,52,48,57,54,44,115,116,100,105,110,41,41,32,114,101,116,117,114,110,32
-        db 48,59,10,32,32,32,32,115,105,122,101,95,116,32,110,61,115,116,114,108,101,110,40,100,115,116,41,59,10,32,32,32,32,105,102,40,110,32,38,38,32,100,115,116,91,110,45,49,93,61,61,39,92,110,39,41,32,100,115,116,91,110,45,49
-        db 93,61,48,59,10,32,32,32,32,114,101,116,117,114,110,32,100,115,116,59,10,125,10,105,110,116,32,102,112,117,116,115,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,115,105
-        db 122,101,95,116,32,110,61,115,116,114,108,101,110,40,115,41,59,10,32,32,32,32,114,101,116,117,114,110,32,102,119,114,105,116,101,40,115,44,49,44,110,44,102,41,61,61,110,63,48,58,45,49,59,10,125,10,105,110,116,32,112,117,116,115
-        db 40,99,111,110,115,116,32,99,104,97,114,32,42,115,41,32,123,10,32,32,32,32,105,102,40,102,112,117,116,115,40,115,44,115,116,100,111,117,116,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,114,101,116,117,114,110,32
-        db 102,112,117,116,115,40,40,115,116,100,111,117,116,45,62,102,108,97,103,115,38,67,79,78,41,63,34,92,114,92,110,34,58,34,92,110,34,44,115,116,100,111,117,116,41,59,10,125,10,105,110,116,32,114,101,109,111,118,101,40,99,111,110,115
-        db 116,32,99,104,97,114,32,42,110,97,109,101,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,105,110,102,111,91,53,93,59,10,32,32,32,32,108,111,110,103,32,115,116,97,116,117,115,61,107,54,52,95,99
-        db 97,108,108,40,49,49,44,51,52,44,40,108,111,110,103,41,110,97,109,101,44,40,108,111,110,103,41,105,110,102,111,44,115,105,122,101,111,102,40,105,110,102,111,41,41,59,10,32,32,32,32,105,102,40,33,115,116,97,116,117,115,41,32,115
-        db 116,97,116,117,115,61,107,54,52,95,99,97,108,108,40,49,49,44,40,105,110,102,111,91,48,93,38,49,54,41,63,49,53,58,50,44,40,108,111,110,103,41,110,97,109,101,44,48,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32
-        db 115,116,97,116,117,115,63,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,115,116,97,116,117,115,41,58,48,59,10,125,10,105,110,116,32,114,101,110,97,109,101,40,99,111,110,115,116,32,99,104,97,114,32,42,102,114,111,109,44,99
-        db 111,110,115,116,32,99,104,97,114,32,42,116,111,41,32,123,10,32,32,32,32,108,111,110,103,32,115,116,97,116,117,115,61,107,54,52,95,99,97,108,108,40,49,49,44,51,44,40,108,111,110,103,41,102,114,111,109,44,40,108,111,110,103,41
-        db 116,111,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,115,116,97,116,117,115,63,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,115,116,97,116,117,115,41,58,48,59,10,125,10,10,10,108,111,110,103,32,107,54,52,95
-        db 99,108,105,112,95,99,111,117,110,116,40,117,110,115,105,103,110,101,100,32,108,111,110,103,32,42,114,101,118,105,115,105,111,110,41,32,123,10,32,32,32,32,84,114,97,110,115,102,101,114,32,114,61,107,54,52,95,99,97,108,108,54,40,49
-        db 51,44,52,44,48,44,48,44,48,44,48,44,48,41,59,10,32,32,32,32,105,102,32,40,114,101,118,105,115,105,111,110,41,32,42,114,101,118,105,115,105,111,110,61,114,46,98,121,116,101,115,59,10,32,32,32,32,114,101,116,117,114,110,32
-        db 114,46,115,116,97,116,117,115,59,10,125,10,10,118,111,105,100,32,97,98,111,114,116,40,118,111,105,100,41,32,123,32,95,69,120,105,116,40,49,41,59,32,125,10,116,121,112,101,100,101,102,32,108,111,110,103,32,105,110,116,112,116,114,95
-        db 116,59,10,101,110,117,109,32,95,95,118,97,95,97,114,103,95,116,121,112,101,32,123,10,32,32,32,32,95,95,118,97,95,103,101,110,95,114,101,103,44,32,95,95,118,97,95,102,108,111,97,116,95,114,101,103,44,32,95,95,118,97,95,115
-        db 116,97,99,107,10,125,59,10,10,47,47,84,104,105,115,32,115,104,111,117,108,100,32,98,101,32,105,110,32,115,121,110,99,32,119,105,116,104,32,116,104,101,32,100,101,99,108,97,114,97,116,105,111,110,32,111,110,32,111,117,114,32,105,110
-        db 99,108,117,100,101,47,115,116,100,97,114,103,46,104,10,47,42,32,71,67,67,32,99,111,109,112,97,116,105,98,108,101,32,100,101,102,105,110,105,116,105,111,110,32,111,102,32,118,97,95,108,105,115,116,46,32,42,47,10,116,121,112,101,100
-        db 101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,105,110,116,32,103,112,95,111,102,102,115,101,116,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,105,110,116,32,102,112,95,111,102,102,115
-        db 101,116,59,10,32,32,32,32,117,110,105,111,110,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,105,110,116,32,111,118,101,114,102,108,111,119,95,111,102,102,115,101,116,59,10,32,32,32,32,32,32,32,32,99,104
-        db 97,114,32,42,111,118,101,114,102,108,111,119,95,97,114,103,95,97,114,101,97,59,10,32,32,32,32,125,59,10,32,32,32,32,99,104,97,114,32,42,114,101,103,95,115,97,118,101,95,97,114,101,97,59,10,125,32,95,95,118,97,95,108,105
-        db 115,116,95,115,116,114,117,99,116,59,10,10,35,117,110,100,101,102,32,95,95,118,97,95,115,116,97,114,116,10,35,117,110,100,101,102,32,95,95,118,97,95,97,114,103,10,35,117,110,100,101,102,32,95,95,118,97,95,99,111,112,121,10,35
-        db 117,110,100,101,102,32,95,95,118,97,95,101,110,100,10,10,118,111,105,100,32,95,95,118,97,95,115,116,97,114,116,40,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,44,32,118,111,105,100,32,42,102,112,41,10
-        db 123,10,32,32,32,32,109,101,109,115,101,116,40,97,112,44,32,48,44,32,115,105,122,101,111,102,40,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,41,41,59,10,32,32,32,32,42,97,112,32,61,32,42,40,95,95,118,97,95
-        db 108,105,115,116,95,115,116,114,117,99,116,32,42,41,40,40,99,104,97,114,32,42,41,102,112,32,45,32,49,54,41,59,10,32,32,32,32,97,112,45,62,111,118,101,114,102,108,111,119,95,97,114,103,95,97,114,101,97,32,61,32,40,99,104
-        db 97,114,32,42,41,102,112,32,43,32,97,112,45,62,111,118,101,114,102,108,111,119,95,111,102,102,115,101,116,59,10,32,32,32,32,97,112,45,62,114,101,103,95,115,97,118,101,95,97,114,101,97,32,61,32,40,99,104,97,114,32,42,41,102
-        db 112,32,45,32,49,55,54,32,45,32,49,54,59,10,125,10,10,118,111,105,100,32,42,95,95,118,97,95,97,114,103,40,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,44,10,32,32,32,32,32,32,32,32,32,32
-        db 32,32,32,32,32,101,110,117,109,32,95,95,118,97,95,97,114,103,95,116,121,112,101,32,97,114,103,95,116,121,112,101,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,110,116,32,115,105,122,101,44,32,105,110,116,32,97
-        db 108,105,103,110,41,10,123,10,32,32,32,32,115,105,122,101,32,61,32,40,115,105,122,101,32,43,32,55,41,32,38,32,126,55,59,10,32,32,32,32,97,108,105,103,110,32,61,32,40,97,108,105,103,110,32,43,32,55,41,32,38,32,126,55
-        db 59,10,32,32,32,32,115,119,105,116,99,104,32,40,97,114,103,95,116,121,112,101,41,32,123,10,32,32,32,32,99,97,115,101,32,95,95,118,97,95,103,101,110,95,114,101,103,58,10,32,32,32,32,32,32,32,32,105,102,32,40,97,112,45
-        db 62,103,112,95,111,102,102,115,101,116,32,43,32,115,105,122,101,32,60,61,32,52,56,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,97,112,45,62,103,112,95,111,102,102,115,101,116,32,43,61,32,115,105,122,101,59,10,32,32
-        db 32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,97,112,45,62,114,101,103,95,115,97,118,101,95,97,114,101,97,32,43,32,97,112,45,62,103,112,95,111,102,102,115,101,116,32,45,32,115,105,122,101,59,10,32,32,32,32,32
-        db 32,32,32,125,10,32,32,32,32,32,32,32,32,103,111,116,111,32,117,115,101,95,111,118,101,114,102,108,111,119,95,97,114,101,97,59,10,10,32,32,32,32,99,97,115,101,32,95,95,118,97,95,102,108,111,97,116,95,114,101,103,58,10,32
-        db 32,32,32,32,32,32,32,105,102,32,40,97,112,45,62,102,112,95,111,102,102,115,101,116,32,60,32,49,50,56,32,43,32,52,56,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,97,112,45,62,102,112,95,111,102,102,115,101,116
-        db 32,43,61,32,49,54,59,10,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,97,112,45,62,114,101,103,95,115,97,118,101,95,97,114,101,97,32,43,32,97,112,45,62,102,112,95,111,102,102,115,101,116,32,45,32,49
-        db 54,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,115,105,122,101,32,61,32,56,59,10,32,32,32,32,32,32,32,32,103,111,116,111,32,117,115,101,95,111,118,101,114,102,108,111,119,95,97,114,101,97,59,10,10
-        db 32,32,32,32,99,97,115,101,32,95,95,118,97,95,115,116,97,99,107,58,10,32,32,32,32,117,115,101,95,111,118,101,114,102,108,111,119,95,97,114,101,97,58,10,32,32,32,32,32,32,32,32,97,112,45,62,111,118,101,114,102,108,111,119
-        db 95,97,114,103,95,97,114,101,97,32,43,61,32,115,105,122,101,59,10,32,32,32,32,32,32,32,32,97,112,45,62,111,118,101,114,102,108,111,119,95,97,114,103,95,97,114,101,97,32,61,32,40,99,104,97,114,42,41,40,40,105,110,116,112
-        db 116,114,95,116,41,40,97,112,45,62,111,118,101,114,102,108,111,119,95,97,114,103,95,97,114,101,97,32,43,32,97,108,105,103,110,32,45,32,49,41,32,38,32,45,40,105,110,116,112,116,114,95,116,41,97,108,105,103,110,41,59,10,32,32
-        db 32,32,32,32,32,32,114,101,116,117,114,110,32,97,112,45,62,111,118,101,114,102,108,111,119,95,97,114,103,95,97,114,101,97,32,45,32,115,105,122,101,59,10,10,32,32,32,32,100,101,102,97,117,108,116,58,10,35,105,102,110,100,101,102
-        db 32,95,95,84,73,78,89,67,95,95,10,32,32,32,32,32,32,32,32,102,112,114,105,110,116,102,40,115,116,100,101,114,114,44,32,34,117,110,107,110,111,119,110,32,65,66,73,32,116,121,112,101,32,102,111,114,32,95,95,118,97,95,97,114
-        db 103,92,110,34,41,59,10,35,101,110,100,105,102,10,32,32,32,32,32,32,32,32,97,98,111,114,116,40,41,59,10,32,32,32,32,125,10,125,10,10,10,10,47,47,32,65,100,97,112,116,101,100,32,102,114,111,109,32,108,105,98,99,46,111
-        db 98,106,47,115,111,117,114,99,101,47,115,116,100,105,111,47,102,111,114,109,97,116,95,112,114,105,110,116,46,99,32,102,111,114,32,116,104,101,32,76,80,54,52,32,114,117,110,116,105,109,101,46,10,47,47,47,47,47,47,47,47,47,47,47
-        db 47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47
-        db 47,47,47,47,10,47,47,32,92,97,117,116,104,111,114,32,40,99,41,32,77,97,114,99,111,32,80,97,108,97,110,100,32,40,105,110,102,111,64,112,97,108,97,110,100,46,99,111,109,41,10,47,47,32,32,32,32,32,32,32,32,32,32,32
-        db 32,32,50,48,49,52,45,50,48,49,57,44,32,80,65,76,65,78,68,101,115,105,103,110,32,72,97,110,110,111,118,101,114,44,32,71,101,114,109,97,110,121,10,47,47,10,47,47,32,92,108,105,99,101,110,115,101,32,84,104,101,32,77,73
-        db 84,32,76,105,99,101,110,115,101,32,40,77,73,84,41,10,47,47,10,47,47,32,80,101,114,109,105,115,115,105,111,110,32,105,115,32,104,101,114,101,98,121,32,103,114,97,110,116,101,100,44,32,102,114,101,101,32,111,102,32,99,104,97,114
-        db 103,101,44,32,116,111,32,97,110,121,32,112,101,114,115,111,110,32,111,98,116,97,105,110,105,110,103,32,97,32,99,111,112,121,10,47,47,32,111,102,32,116,104,105,115,32,115,111,102,116,119,97,114,101,32,97,110,100,32,97,115,115,111,99
-        db 105,97,116,101,100,32,100,111,99,117,109,101,110,116,97,116,105,111,110,32,102,105,108,101,115,32,40,116,104,101,32,34,83,111,102,116,119,97,114,101,34,41,44,32,116,111,32,100,101,97,108,10,47,47,32,105,110,32,116,104,101,32,83,111
-        db 102,116,119,97,114,101,32,119,105,116,104,111,117,116,32,114,101,115,116,114,105,99,116,105,111,110,44,32,105,110,99,108,117,100,105,110,103,32,119,105,116,104,111,117,116,32,108,105,109,105,116,97,116,105,111,110,32,116,104,101,32,114,105,103
-        db 104,116,115,10,47,47,32,116,111,32,117,115,101,44,32,99,111,112,121,44,32,109,111,100,105,102,121,44,32,109,101,114,103,101,44,32,112,117,98,108,105,115,104,44,32,100,105,115,116,114,105,98,117,116,101,44,32,115,117,98,108,105,99,101
-        db 110,115,101,44,32,97,110,100,47,111,114,32,115,101,108,108,10,47,47,32,99,111,112,105,101,115,32,111,102,32,116,104,101,32,83,111,102,116,119,97,114,101,44,32,97,110,100,32,116,111,32,112,101,114,109,105,116,32,112,101,114,115,111,110
-        db 115,32,116,111,32,119,104,111,109,32,116,104,101,32,83,111,102,116,119,97,114,101,32,105,115,10,47,47,32,102,117,114,110,105,115,104,101,100,32,116,111,32,100,111,32,115,111,44,32,115,117,98,106,101,99,116,32,116,111,32,116,104,101,32
-        db 102,111,108,108,111,119,105,110,103,32,99,111,110,100,105,116,105,111,110,115,58,10,47,47,10,47,47,32,84,104,101,32,97,98,111,118,101,32,99,111,112,121,114,105,103,104,116,32,110,111,116,105,99,101,32,97,110,100,32,116,104,105,115,32
-        db 112,101,114,109,105,115,115,105,111,110,32,110,111,116,105,99,101,32,115,104,97,108,108,32,98,101,32,105,110,99,108,117,100,101,100,32,105,110,10,47,47,32,97,108,108,32,99,111,112,105,101,115,32,111,114,32,115,117,98,115,116,97,110,116
-        db 105,97,108,32,112,111,114,116,105,111,110,115,32,111,102,32,116,104,101,32,83,111,102,116,119,97,114,101,46,10,47,47,10,47,47,32,84,72,69,32,83,79,70,84,87,65,82,69,32,73,83,32,80,82,79,86,73,68,69,68,32,34,65,83
-        db 32,73,83,34,44,32,87,73,84,72,79,85,84,32,87,65,82,82,65,78,84,89,32,79,70,32,65,78,89,32,75,73,78,68,44,32,69,88,80,82,69,83,83,32,79,82,10,47,47,32,73,77,80,76,73,69,68,44,32,73,78,67,76,85
-        db 68,73,78,71,32,66,85,84,32,78,79,84,32,76,73,77,73,84,69,68,32,84,79,32,84,72,69,32,87,65,82,82,65,78,84,73,69,83,32,79,70,32,77,69,82,67,72,65,78,84,65,66,73,76,73,84,89,44,10,47,47,32,70,73
-        db 84,78,69,83,83,32,70,79,82,32,65,32,80,65,82,84,73,67,85,76,65,82,32,80,85,82,80,79,83,69,32,65,78,68,32,78,79,78,73,78,70,82,73,78,71,69,77,69,78,84,46,32,73,78,32,78,79,32,69,86,69,78,84,32
-        db 83,72,65,76,76,32,84,72,69,10,47,47,32,65,85,84,72,79,82,83,32,79,82,32,67,79,80,89,82,73,71,72,84,32,72,79,76,68,69,82,83,32,66,69,32,76,73,65,66,76,69,32,70,79,82,32,65,78,89,32,67,76,65,73
-        db 77,44,32,68,65,77,65,71,69,83,32,79,82,32,79,84,72,69,82,10,47,47,32,76,73,65,66,73,76,73,84,89,44,32,87,72,69,84,72,69,82,32,73,78,32,65,78,32,65,67,84,73,79,78,32,79,70,32,67,79,78,84,82,65
-        db 67,84,44,32,84,79,82,84,32,79,82,32,79,84,72,69,82,87,73,83,69,44,32,65,82,73,83,73,78,71,32,70,82,79,77,44,10,47,47,32,79,85,84,32,79,70,32,79,82,32,73,78,32,67,79,78,78,69,67,84,73,79,78,32
-        db 87,73,84,72,32,84,72,69,32,83,79,70,84,87,65,82,69,32,79,82,32,84,72,69,32,85,83,69,32,79,82,32,79,84,72,69,82,32,68,69,65,76,73,78,71,83,32,73,78,10,47,47,32,84,72,69,32,83,79,70,84,87,65,82
-        db 69,46,10,47,47,10,47,47,32,92,98,114,105,101,102,32,84,105,110,121,32,112,114,105,110,116,102,44,32,115,112,114,105,110,116,102,32,97,110,100,32,40,118,41,115,110,112,114,105,110,116,102,32,105,109,112,108,101,109,101,110,116,97,116
-        db 105,111,110,44,32,111,112,116,105,109,105,122,101,100,32,102,111,114,32,115,112,101,101,100,32,111,110,10,47,47,32,32,32,32,32,32,32,32,101,109,98,101,100,100,101,100,32,115,121,115,116,101,109,115,32,119,105,116,104,32,97,32,118,101
-        db 114,121,32,108,105,109,105,116,101,100,32,114,101,115,111,117,114,99,101,115,46,32,84,104,101,115,101,32,114,111,117,116,105,110,101,115,32,97,114,101,32,116,104,114,101,97,100,10,47,47,32,32,32,32,32,32,32,32,115,97,102,101,32,97
-        db 110,100,32,114,101,101,110,116,114,97,110,116,33,10,47,47,32,32,32,32,32,32,32,32,85,115,101,32,116,104,105,115,32,105,110,115,116,101,97,100,32,111,102,32,116,104,101,32,98,108,111,97,116,101,100,32,115,116,97,110,100,97,114,100
-        db 47,110,101,119,108,105,98,32,112,114,105,110,116,102,32,99,97,117,115,101,32,116,104,101,115,101,32,117,115,101,10,47,47,32,32,32,32,32,32,32,32,109,97,108,108,111,99,32,102,111,114,32,112,114,105,110,116,102,32,40,97,110,100,32
-        db 109,97,121,32,110,111,116,32,98,101,32,116,104,114,101,97,100,32,115,97,102,101,41,46,10,47,47,10,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47
-        db 47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,10,10,116,121,112,101,100,101,102,32,108,111,110,103,32,112,116,114,100,105,102
-        db 102,95,116,59,10,116,121,112,101,100,101,102,32,108,111,110,103,32,105,110,116,109,97,120,95,116,59,10,116,121,112,101,100,101,102,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,117,105,110,116,112,116,114,95,116,59,10,116,121,112
-        db 101,100,101,102,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,118,97,95,108,105,115,116,59,10,35,100,101,102,105,110,101,32,118,97,95,97,114,103,40,97,112,44,116,121,112,101,41,32,40,42,40,116,121,112,101,32
-        db 42,41,95,95,118,97,95,97,114,103,40,97,112,44,95,95,98,117,105,108,116,105,110,95,118,97,95,97,114,103,95,116,121,112,101,115,40,116,121,112,101,41,44,115,105,122,101,111,102,40,116,121,112,101,41,44,95,95,97,108,105,103,110,111
-        db 102,95,95,40,116,121,112,101,41,41,41,10,35,100,101,102,105,110,101,32,98,111,111,108,32,95,66,111,111,108,10,35,100,101,102,105,110,101,32,116,114,117,101,32,49,10,35,100,101,102,105,110,101,32,102,97,108,115,101,32,48,10,35,100
-        db 101,102,105,110,101,32,80,82,73,78,84,70,95,78,84,79,65,95,66,85,70,70,69,82,95,83,73,90,69,32,54,52,85,10,116,121,112,101,100,101,102,32,118,111,105,100,32,40,42,111,117,116,95,102,99,116,95,116,121,112,101,41,40,99
-        db 104,97,114,44,118,111,105,100,32,42,44,115,105,122,101,95,116,44,115,105,122,101,95,116,41,59,10,10,35,100,101,102,105,110,101,32,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,70,76,79,65,84,10,35,100,101,102,105,110,101
-        db 32,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,69,88,80,79,78,69,78,84,73,65,76,10,35,100,101,102,105,110,101,32,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,76,79,78,71,95,76,79,78,71,10,35,100,101
-        db 102,105,110,101,32,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,80,84,82,68,73,70,70,95,84,10,10,47,47,32,105,110,116,101,114,110,97,108,32,102,108,97,103,32,100,101,102,105,110,105,116,105,111,110,115,10,35,100,101,102
-        db 105,110,101,32,70,76,65,71,83,95,90,69,82,79,80,65,68,32,32,32,40,49,85,32,60,60,32,32,48,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,76,69,70,84,32,32,32,32,32,32,40,49,85,32,60,60,32,32
-        db 49,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,80,76,85,83,32,32,32,32,32,32,40,49,85,32,60,60,32,32,50,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,83,80,65,67,69,32,32,32,32,32
-        db 40,49,85,32,60,60,32,32,51,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,72,65,83,72,32,32,32,32,32,32,40,49,85,32,60,60,32,32,52,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,85,80
-        db 80,69,82,67,65,83,69,32,40,49,85,32,60,60,32,32,53,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,67,72,65,82,32,32,32,32,32,32,40,49,85,32,60,60,32,32,54,85,41,10,35,100,101,102,105,110,101,32
-        db 70,76,65,71,83,95,83,72,79,82,84,32,32,32,32,32,40,49,85,32,60,60,32,32,55,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,76,79,78,71,32,32,32,32,32,32,40,49,85,32,60,60,32,32,56,85,41,10
-        db 35,100,101,102,105,110,101,32,70,76,65,71,83,95,76,79,78,71,95,76,79,78,71,32,40,49,85,32,60,60,32,32,57,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,32,40,49,85,32
-        db 60,60,32,49,48,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,65,68,65,80,84,95,69,88,80,32,40,49,85,32,60,60,32,49,49,85,41,10,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,76,79,78,71,95
-        db 68,79,85,66,76,69,32,40,49,85,32,60,60,32,49,50,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,72,69,88,95,70,76,79,65,84,32,40,49,85,32,60,60,32,49,51,85,41,10,10,47,47,32,105,110,116,101,114
-        db 110,97,108,32,98,117,102,102,101,114,32,111,117,116,112,117,116,10,115,116,97,116,105,99,32,118,111,105,100,32,95,111,117,116,95,98,117,102,102,101,114,40,99,104,97,114,32,99,104,97,114,97,99,116,101,114,44,32,118,111,105,100,42,32
-        db 98,117,102,102,101,114,44,32,115,105,122,101,95,116,32,105,100,120,44,32,115,105,122,101,95,116,32,109,97,120,108,101,110,41,10,123,10,32,32,105,102,32,40,105,100,120,32,60,32,109,97,120,108,101,110,41,32,123,10,32,32,32,32,40
-        db 40,99,104,97,114,42,41,98,117,102,102,101,114,41,91,105,100,120,93,32,61,32,99,104,97,114,97,99,116,101,114,59,10,32,32,125,10,125,10,10,47,47,32,105,110,116,101,114,110,97,108,32,110,117,108,108,32,111,117,116,112,117,116,10
-        db 115,116,97,116,105,99,32,118,111,105,100,32,95,111,117,116,95,110,117,108,108,40,99,104,97,114,32,99,104,97,114,97,99,116,101,114,44,32,118,111,105,100,42,32,98,117,102,102,101,114,44,32,115,105,122,101,95,116,32,105,100,120,44,32
-        db 115,105,122,101,95,116,32,109,97,120,108,101,110,41,10,123,10,32,32,40,118,111,105,100,41,99,104,97,114,97,99,116,101,114,59,32,40,118,111,105,100,41,98,117,102,102,101,114,59,32,40,118,111,105,100,41,105,100,120,59,32,40,118,111
-        db 105,100,41,109,97,120,108,101,110,59,10,125,10,10,47,47,32,105,110,116,101,114,110,97,108,32,115,101,99,117,114,101,32,115,116,114,108,101,110,10,47,47,32,92,114,101,116,117,114,110,32,84,104,101,32,108,101,110,103,116,104,32,111,102
-        db 32,116,104,101,32,115,116,114,105,110,103,32,40,101,120,99,108,117,100,105,110,103,32,116,104,101,32,116,101,114,109,105,110,97,116,105,110,103,32,48,41,32,108,105,109,105,116,101,100,32,98,121,32,39,109,97,120,115,105,122,101,39,10,115
-        db 116,97,116,105,99,32,105,110,108,105,110,101,32,117,110,115,105,103,110,101,100,32,105,110,116,32,95,115,116,114,110,108,101,110,95,115,40,99,111,110,115,116,32,99,104,97,114,42,32,115,116,114,44,32,115,105,122,101,95,116,32,109,97,120
-        db 115,105,122,101,41,10,123,10,32,32,99,111,110,115,116,32,99,104,97,114,42,32,115,59,10,32,32,102,111,114,32,40,115,32,61,32,115,116,114,59,32,109,97,120,115,105,122,101,45,45,32,38,38,32,42,115,59,32,43,43,115,41,59,10
-        db 32,32,114,101,116,117,114,110,32,40,117,110,115,105,103,110,101,100,32,105,110,116,41,40,115,32,45,32,115,116,114,41,59,10,125,10,10,47,47,32,105,110,116,101,114,110,97,108,32,116,101,115,116,32,105,102,32,99,104,97,114,32,105,115
-        db 32,97,32,100,105,103,105,116,32,40,48,45,57,41,10,47,47,32,92,114,101,116,117,114,110,32,116,114,117,101,32,105,102,32,99,104,97,114,32,105,115,32,97,32,100,105,103,105,116,10,115,116,97,116,105,99,32,105,110,108,105,110,101,32
-        db 98,111,111,108,32,95,105,115,95,100,105,103,105,116,40,99,104,97,114,32,99,104,41,10,123,10,32,32,114,101,116,117,114,110,32,40,99,104,32,62,61,32,39,48,39,41,32,38,38,32,40,99,104,32,60,61,32,39,57,39,41,59,10,125
-        db 10,10,47,47,32,105,110,116,101,114,110,97,108,32,65,83,67,73,73,32,115,116,114,105,110,103,32,116,111,32,117,110,115,105,103,110,101,100,32,105,110,116,32,99,111,110,118,101,114,115,105,111,110,10,115,116,97,116,105,99,32,117,110,115
-        db 105,103,110,101,100,32,105,110,116,32,95,97,116,111,105,40,99,111,110,115,116,32,99,104,97,114,42,42,32,115,116,114,41,10,123,10,32,32,117,110,115,105,103,110,101,100,32,105,110,116,32,105,32,61,32,48,85,59,10,32,32,119,104,105
-        db 108,101,32,40,95,105,115,95,100,105,103,105,116,40,42,42,115,116,114,41,41,32,123,10,32,32,32,32,105,102,32,40,105,32,62,32,52,48,57,54,41,32,114,101,116,117,114,110,32,52,48,57,55,59,10,32,32,32,32,105,32,61,32,105
-        db 32,42,32,49,48,85,32,43,32,40,117,110,115,105,103,110,101,100,32,105,110,116,41,40,42,40,40,42,115,116,114,41,43,43,41,32,45,32,39,48,39,41,59,10,32,32,125,10,32,32,114,101,116,117,114,110,32,105,59,10,125,10,10,47
-        db 42,32,69,109,105,116,32,115,105,103,110,115,32,97,110,100,32,98,97,115,101,32,112,114,101,102,105,120,101,115,32,98,101,102,111,114,101,32,119,105,100,116,104,32,112,97,100,100,105,110,103,44,32,119,105,116,104,111,117,116,32,115,116,111
-        db 114,105,110,103,10,32,32,32,112,97,100,100,105,110,103,32,105,110,32,116,104,101,32,111,114,105,103,105,110,97,108,32,102,111,114,109,97,116,116,101,114,39,115,32,115,109,97,108,108,32,99,111,110,118,101,114,115,105,111,110,32,98,117,102
-        db 102,101,114,115,46,32,42,47,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,102,105,101,108,100,40,111,117,116,95,102,99,116,95,116,121,112,101,32,111,117,116,44,99,104,97,114,32,42,100,115,116,44,115,105,122,101,95,116,32,97
-        db 116,44,115,105,122,101,95,116,32,99,97,112,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,112,114,101,102,105,120,44,117,110,115,105,103,110,101,100,32,112,114
-        db 101,44,99,111,110,115,116,32,99,104,97,114,32,42,115,44,117,110,115,105,103,110,101,100,32,108,101,110,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,122,101,114,111,115
-        db 44,117,110,115,105,103,110,101,100,32,119,105,100,116,104,44,117,110,115,105,103,110,101,100,32,102,108,97,103,115,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,110,61,112,114,101,43,122,101,114,111,115,43,108,101,110,59,10
-        db 32,32,32,32,117,110,115,105,103,110,101,100,32,112,97,100,61,119,105,100,116,104,62,110,63,119,105,100,116,104,45,110,58,48,59,10,32,32,32,32,105,102,40,33,40,102,108,97,103,115,38,70,76,65,71,83,95,76,69,70,84,41,41,32
-        db 123,10,32,32,32,32,32,32,32,32,105,102,40,102,108,97,103,115,38,70,76,65,71,83,95,90,69,82,79,80,65,68,41,32,122,101,114,111,115,43,61,112,97,100,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,102,111,114,40,117
-        db 110,115,105,103,110,101,100,32,105,61,48,59,105,60,112,97,100,59,105,43,43,41,32,111,117,116,40,39,32,39,44,100,115,116,44,97,116,43,43,44,99,97,112,41,59,10,32,32,32,32,125,10,32,32,32,32,102,111,114,40,117,110,115,105
-        db 103,110,101,100,32,105,61,48,59,105,60,112,114,101,59,105,43,43,41,32,111,117,116,40,112,114,101,102,105,120,91,105,93,44,100,115,116,44,97,116,43,43,44,99,97,112,41,59,10,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101
-        db 100,32,105,61,48,59,105,60,122,101,114,111,115,59,105,43,43,41,32,111,117,116,40,39,48,39,44,100,115,116,44,97,116,43,43,44,99,97,112,41,59,10,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,48,59,105
-        db 60,108,101,110,59,105,43,43,41,32,111,117,116,40,115,91,105,93,44,100,115,116,44,97,116,43,43,44,99,97,112,41,59,10,32,32,32,32,105,102,40,102,108,97,103,115,38,70,76,65,71,83,95,76,69,70,84,41,32,102,111,114,40,117
-        db 110,115,105,103,110,101,100,32,105,61,48,59,105,60,112,97,100,59,105,43,43,41,32,111,117,116,40,39,32,39,44,100,115,116,44,97,116,43,43,44,99,97,112,41,59,10,32,32,32,32,114,101,116,117,114,110,32,97,116,59,10,125,10,115
-        db 116,97,116,105,99,32,99,104,97,114,32,110,117,109,98,101,114,95,115,105,103,110,40,105,110,116,32,110,101,103,44,117,110,115,105,103,110,101,100,32,102,108,97,103,115,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,110,101,103,63
-        db 39,45,39,58,102,108,97,103,115,38,70,76,65,71,83,95,80,76,85,83,63,39,43,39,58,102,108,97,103,115,38,70,76,65,71,83,95,83,80,65,67,69,63,39,32,39,58,48,59,10,125,10,115,116,97,116,105,99,32,115,105,122,101,95
-        db 116,32,95,110,116,111,97,95,102,111,114,109,97,116,40,111,117,116,95,102,99,116,95,116,121,112,101,32,111,117,116,44,99,104,97,114,32,42,100,115,116,44,115,105,122,101,95,116,32,97,116,44,115,105,122,101,95,116,32,99,97,112,44,10
-        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,99,104,97,114,32,42,115,44,115,105,122,101,95,116,32,108,101,110,44,105,110,116,32,110,101,103,97,116,105,118,101,44,117,110,115,105,103
-        db 110,101,100,32,98,97,115,101,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,112,114,101,99,44,117,110,115,105,103,110,101,100,32,119,105,100,116
-        db 104,44,117,110,115,105,103,110,101,100,32,102,108,97,103,115,41,32,123,10,32,32,32,32,99,104,97,114,32,112,114,101,102,105,120,91,50,93,59,10,32,32,32,32,112,114,101,102,105,120,91,48,93,61,110,117,109,98,101,114,95,115,105,103
-        db 110,40,110,101,103,97,116,105,118,101,44,102,108,97,103,115,41,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,112,114,101,61,112,114,101,102,105,120,91,48,93,63,49,58,48,59,10,32,32,32,32,105,102,40,102,108,97,103,115,38
-        db 70,76,65,71,83,95,72,65,83,72,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,98,97,115,101,61,61,56,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,112,114,101,99,60,61,108,101,110,32,38,38,32
-        db 40,33,108,101,110,32,124,124,32,115,91,108,101,110,45,49,93,33,61,39,48,39,41,41,32,112,114,101,99,61,108,101,110,43,49,59,10,32,32,32,32,32,32,32,32,125,32,101,108,115,101,32,105,102,40,98,97,115,101,61,61,49,54,32
-        db 124,124,32,98,97,115,101,61,61,50,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,112,114,101,102,105,120,91,48,93,61,39,48,39,59,10,32,32,32,32,32,32,32,32,32,32,32,32,112,114,101,102,105,120,91,49,93,61,98
-        db 97,115,101,61,61,50,63,39,98,39,58,102,108,97,103,115,38,70,76,65,71,83,95,85,80,80,69,82,67,65,83,69,63,39,88,39,58,39,120,39,59,10,32,32,32,32,32,32,32,32,32,32,32,32,112,114,101,61,50,59,10,32,32,32
-        db 32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,48,59,105,60,108,101,110,47,50,59,105,43,43,41,32,123,10,32,32,32,32,32,32,32,32,99,104,97,114,32,99,61
-        db 115,91,105,93,59,32,115,91,105,93,61,115,91,108,101,110,45,105,45,49,93,59,32,115,91,108,101,110,45,105,45,49,93,61,99,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,102,105,101,108,100,40,111,117,116,44
-        db 100,115,116,44,97,116,44,99,97,112,44,112,114,101,102,105,120,44,112,114,101,44,115,44,108,101,110,44,112,114,101,99,62,108,101,110,63,112,114,101,99,45,108,101,110,58,48,44,119,105,100,116,104,44,102,108,97,103,115,41,59,10,125,10
-        db 10,47,42,32,65,32,102,105,110,105,116,101,32,98,105,110,97,114,121,54,52,32,111,114,32,120,56,55,32,110,117,109,98,101,114,32,105,115,32,109,32,42,32,50,94,101,46,32,70,111,114,32,110,101,103,97,116,105,118,101,32,101,44,32
-        db 102,111,114,109,10,32,32,32,109,32,42,32,53,94,45,101,32,97,110,100,32,109,111,118,101,32,116,104,101,32,100,101,99,105,109,97,108,32,112,111,105,110,116,46,32,65,118,111,105,100,32,114,111,117,110,100,105,110,103,32,118,105,97,32
-        db 100,111,117,98,108,101,46,32,42,47,10,115,116,97,116,105,99,32,105,110,116,32,100,101,99,105,109,97,108,95,100,105,103,105,116,115,40,117,110,115,105,103,110,101,100,32,108,111,110,103,32,109,44,105,110,116,32,101,44,117,110,115,105,103
-        db 110,101,100,32,42,98,108,111,99,107,115,44,99,104,97,114,32,42,100,105,103,105,116,115,44,105,110,116,32,42,112,111,105,110,116,41,32,123,10,32,32,32,32,105,102,40,33,109,41,32,123,32,100,105,103,105,116,115,91,48,93,61,39,48
-        db 39,59,32,42,112,111,105,110,116,61,49,59,32,114,101,116,117,114,110,32,49,59,32,125,10,32,32,32,32,105,110,116,32,110,61,48,44,115,99,97,108,101,61,101,60,48,63,45,101,58,48,59,10,32,32,32,32,119,104,105,108,101,40,109
-        db 41,32,123,32,98,108,111,99,107,115,91,110,43,43,93,61,109,37,49,48,48,48,48,48,48,48,48,48,59,32,109,47,61,49,48,48,48,48,48,48,48,48,48,59,32,125,10,32,32,32,32,105,110,116,32,115,116,101,112,115,61,101,60,48
-        db 63,45,101,58,101,59,10,32,32,32,32,119,104,105,108,101,40,115,116,101,112,115,41,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,107,61,115,116,101,112,115,62,49,50,63,49,50,58,115,116,101,112,115,59,10,32,32,32,32,32
-        db 32,32,32,117,110,115,105,103,110,101,100,32,102,97,99,116,111,114,61,49,59,10,32,32,32,32,32,32,32,32,115,116,101,112,115,45,61,107,59,10,32,32,32,32,32,32,32,32,119,104,105,108,101,40,107,45,45,41,32,102,97,99,116,111
-        db 114,42,61,101,60,48,63,53,58,50,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,99,97,114,114,121,61,48,59,10,32,32,32,32,32,32,32,32,102,111,114,40,105,110,116,32,105,61,48,59,105
-        db 60,110,59,105,43,43,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,99,97,114,114,121,43,61,40,117,110,115,105,103,110,101,100,32,108,111,110,103,41,98,108,111,99,107,115,91,105,93,42,102,97,99,116,111,114,59,10,32,32
-        db 32,32,32,32,32,32,32,32,32,32,98,108,111,99,107,115,91,105,93,61,99,97,114,114,121,37,49,48,48,48,48,48,48,48,48,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,99,97,114,114,121,47,61,49,48,48,48,48,48,48
-        db 48,48,48,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,99,97,114,114,121,41,32,98,108,111,99,107,115,91,110,43,43,93,61,99,97,114,114,121,59,10,32,32,32,32,125,10,32,32,32,32,105,110
-        db 116,32,108,101,110,61,48,59,10,32,32,32,32,119,104,105,108,101,40,110,41,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,118,61,98,108,111,99,107,115,91,45,45,110,93,59,10,32,32,32,32,32,32,32,32
-        db 102,111,114,40,117,110,115,105,103,110,101,100,32,100,105,118,61,49,48,48,48,48,48,48,48,48,59,100,105,118,59,100,105,118,47,61,49,48,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,100
-        db 105,103,105,116,61,118,47,100,105,118,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,108,101,110,32,124,124,32,100,105,103,105,116,41,32,100,105,103,105,116,115,91,108,101,110,43,43,93,61,39,48,39,43,100,105,103,105,116
-        db 59,10,32,32,32,32,32,32,32,32,32,32,32,32,118,37,61,100,105,118,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,42,112,111,105,110,116,61,108,101,110,45,115,99,97,108,101,59,10,32,32,32,32
-        db 114,101,116,117,114,110,32,108,101,110,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,114,111,117,110,100,95,100,105,103,105,116,115,40,99,104,97,114,32,42,115,44,105,110,116,32,110,44,105,110,116,32,107,101,101,112,44,105,110,116
-        db 32,42,112,111,105,110,116,41,32,123,10,32,32,32,32,105,102,40,107,101,101,112,62,61,110,41,32,114,101,116,117,114,110,32,110,59,10,32,32,32,32,105,110,116,32,117,112,61,48,59,10,32,32,32,32,105,102,40,107,101,101,112,62,61
-        db 48,41,32,123,10,32,32,32,32,32,32,32,32,117,112,61,115,91,107,101,101,112,93,62,39,53,39,59,10,32,32,32,32,32,32,32,32,105,102,40,115,91,107,101,101,112,93,61,61,39,53,39,41,32,123,10,32,32,32,32,32,32,32,32
-        db 32,32,32,32,117,112,61,107,101,101,112,32,38,38,32,40,115,91,107,101,101,112,45,49,93,38,49,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,102,111,114,40,105,110,116,32,105,61,107,101,101,112,43,49,59,105,60,110,59,105
-        db 43,43,41,32,105,102,40,115,91,105,93,33,61,39,48,39,41,32,117,112,61,49,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,105,102,40,117,112,41,32,123,10,32,32,32,32,32,32,32,32,105,110,116
-        db 32,105,61,107,101,101,112,59,10,32,32,32,32,32,32,32,32,119,104,105,108,101,40,105,32,38,38,32,115,91,105,45,49,93,61,61,39,57,39,41,32,115,91,45,45,105,93,61,39,48,39,59,10,32,32,32,32,32,32,32,32,105,102,40
-        db 105,41,32,43,43,115,91,105,45,49,93,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,123,32,115,91,48,93,61,39,49,39,59,32,43,43,42,112,111,105,110,116,59,32,114,101,116,117,114,110,32,49,59,32,125,10,32,32,32,32
-        db 125,10,32,32,32,32,105,102,40,107,101,101,112,60,61,48,41,32,123,32,115,91,48,93,61,39,48,39,59,32,42,112,111,105,110,116,61,49,59,32,114,101,116,117,114,110,32,49,59,32,125,10,32,32,32,32,114,101,116,117,114,110,32,107
-        db 101,101,112,59,10,125,10,47,42,32,98,105,110,97,114,121,54,52,32,104,97,115,32,53,50,32,102,114,97,99,116,105,111,110,32,98,105,116,115,46,32,84,104,101,32,101,120,112,108,105,99,105,116,32,105,110,116,101,103,101,114,32,98,105
-        db 116,32,111,102,32,116,104,101,10,32,32,32,120,56,55,32,115,105,103,110,105,102,105,99,97,110,100,32,115,104,97,114,101,115,32,105,116,115,32,108,101,97,100,105,110,103,32,104,101,120,32,100,105,103,105,116,32,119,105,116,104,32,116,104
-        db 114,101,101,32,102,114,97,99,116,105,111,110,32,98,105,116,115,46,10,32,32,32,75,101,101,112,32,116,104,101,32,109,105,110,105,109,117,109,32,110,111,114,109,97,108,32,101,120,112,111,110,101,110,116,32,102,111,114,32,115,117,98,110,111
-        db 114,109,97,108,115,46,32,42,47,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,104,101,120,95,102,105,101,108,100,40,111,117,116,95,102,99,116,95,116,121,112,101,32,111,117,116,44,99,104,97,114,32,42,100,115,116,44,115,105,122
-        db 101,95,116,32,97,116,44,115,105,122,101,95,116,32,99,97,112,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,109,44,105,110,116,32,101
-        db 44,99,104,97,114,32,115,105,103,110,44,117,110,115,105,103,110,101,100,32,112,114,101,99,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,119,105,100,116,104
-        db 44,117,110,115,105,103,110,101,100,32,102,108,97,103,115,41,32,123,10,32,32,32,32,105,110,116,32,117,112,112,101,114,61,102,108,97,103,115,38,70,76,65,71,83,95,85,80,80,69,82,67,65,83,69,59,10,32,32,32,32,99,111,110,115
-        db 116,32,99,104,97,114,32,42,104,101,120,61,117,112,112,101,114,63,34,48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70,34,58,34,48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102,34,59,10,32,32,32,32,117,110,115
-        db 105,103,110,101,100,32,100,105,103,105,116,115,61,102,108,97,103,115,38,70,76,65,71,83,95,76,79,78,71,95,68,79,85,66,76,69,63,49,53,58,49,51,59,10,32,32,32,32,101,61,109,63,101,43,52,42,40,105,110,116,41,100,105,103
-        db 105,116,115,58,48,59,10,32,32,32,32,105,102,40,33,40,102,108,97,103,115,38,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,41,32,123,10,32,32,32,32,32,32,32,32,119,104,105,108,101,40,100,105,103,105,116,115,32,38
-        db 38,32,33,40,109,38,49,53,41,41,32,123,32,109,62,62,61,52,59,32,45,45,100,105,103,105,116,115,59,32,125,10,32,32,32,32,32,32,32,32,112,114,101,99,61,100,105,103,105,116,115,59,10,32,32,32,32,125,32,101,108,115,101,32
-        db 105,102,40,112,114,101,99,60,100,105,103,105,116,115,41,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,100,114,111,112,61,52,42,40,100,105,103,105,116,115,45,112,114,101,99,41,59,10,32,32,32,32,32,32,32
-        db 32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,104,97,108,102,61,49,85,76,60,60,40,100,114,111,112,45,49,41,44,116,97,105,108,61,109,38,40,40,49,85,76,60,60,100,114,111,112,41,45,49,41,59,10,32,32,32,32,32,32
-        db 32,32,109,62,62,61,100,114,111,112,59,10,32,32,32,32,32,32,32,32,105,102,40,116,97,105,108,62,104,97,108,102,32,124,124,32,40,116,97,105,108,61,61,104,97,108,102,32,38,38,32,40,109,38,49,41,41,41,32,43,43,109,59,10
-        db 32,32,32,32,32,32,32,32,100,105,103,105,116,115,61,112,114,101,99,59,10,32,32,32,32,32,32,32,32,47,42,32,65,32,114,111,117,110,100,101,100,32,120,56,55,32,108,101,97,100,105,110,103,32,100,105,103,105,116,32,99,97,110,32
-        db 99,97,114,114,121,32,112,97,115,116,32,102,46,32,42,47,10,32,32,32,32,32,32,32,32,105,102,40,40,109,62,62,40,52,42,100,105,103,105,116,115,41,41,61,61,49,54,41,32,123,32,109,62,62,61,52,59,32,101,43,61,52,59,32
-        db 125,10,32,32,32,32,125,10,32,32,32,32,99,104,97,114,32,112,114,101,102,105,120,91,51,93,44,116,101,120,116,91,49,48,55,52,43,49,48,93,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,112,114,101,61,48,44,110,61,48
-        db 59,10,32,32,32,32,105,102,40,115,105,103,110,41,32,112,114,101,102,105,120,91,112,114,101,43,43,93,61,115,105,103,110,59,10,32,32,32,32,112,114,101,102,105,120,91,112,114,101,43,43,93,61,39,48,39,59,10,32,32,32,32,112,114
-        db 101,102,105,120,91,112,114,101,43,43,93,61,117,112,112,101,114,63,39,88,39,58,39,120,39,59,10,32,32,32,32,116,101,120,116,91,110,43,43,93,61,104,101,120,91,109,62,62,40,100,105,103,105,116,115,42,52,41,93,59,10,32,32,32
-        db 32,105,102,40,112,114,101,99,32,124,124,32,40,102,108,97,103,115,38,70,76,65,71,83,95,72,65,83,72,41,41,32,116,101,120,116,91,110,43,43,93,61,39,46,39,59,10,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32
-        db 105,61,48,59,105,60,112,114,101,99,59,105,43,43,41,10,32,32,32,32,32,32,32,32,116,101,120,116,91,110,43,43,93,61,105,60,100,105,103,105,116,115,63,104,101,120,91,40,109,62,62,40,52,42,40,100,105,103,105,116,115,45,105,45
-        db 49,41,41,41,38,49,53,93,58,39,48,39,59,10,32,32,32,32,116,101,120,116,91,110,43,43,93,61,117,112,112,101,114,63,39,80,39,58,39,112,39,59,10,32,32,32,32,116,101,120,116,91,110,43,43,93,61,101,60,48,63,39,45,39
-        db 58,39,43,39,59,10,32,32,32,32,105,102,40,101,60,48,41,32,101,61,45,101,59,10,32,32,32,32,105,110,116,32,100,105,118,61,49,59,10,32,32,32,32,119,104,105,108,101,40,100,105,118,60,61,101,47,49,48,41,32,100,105,118,42
-        db 61,49,48,59,10,32,32,32,32,102,111,114,40,59,100,105,118,59,100,105,118,47,61,49,48,41,32,116,101,120,116,91,110,43,43,93,61,39,48,39,43,101,47,100,105,118,37,49,48,59,10,32,32,32,32,114,101,116,117,114,110,32,102,105
-        db 101,108,100,40,111,117,116,44,100,115,116,44,97,116,44,99,97,112,44,112,114,101,102,105,120,44,112,114,101,44,116,101,120,116,44,110,44,48,44,119,105,100,116,104,44,102,108,97,103,115,41,59,10,125,10,10,115,116,97,116,105,99,32,115
-        db 105,122,101,95,116,32,102,108,111,97,116,95,102,105,101,108,100,40,111,117,116,95,102,99,116,95,116,121,112,101,32,111,117,116,44,99,104,97,114,32,42,100,115,116,44,115,105,122,101,95,116,32,97,116,44,115,105,122,101,95,116,32,99,97
-        db 112,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,118,97,95,108,105,115,116,32,118,97,44,117,110,115,105,103,110,101,100,32,112,114,101,99,44,117,110,115,105,103,110,101,100
-        db 32,119,105,100,116,104,44,117,110,115,105,103,110,101,100,32,102,108,97,103,115,44,105,110,116,32,101,120,112,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,109,59,10,32,32,32,32,105,110,116,32,101,44
-        db 110,101,103,97,116,105,118,101,44,115,112,101,99,105,97,108,44,110,97,110,59,10,32,32,32,32,105,102,40,102,108,97,103,115,38,70,76,65,71,83,95,76,79,78,71,95,68,79,85,66,76,69,41,32,123,10,32,32,32,32,32,32,32,32
-        db 47,42,32,120,56,54,45,54,52,32,83,121,115,86,32,112,97,115,115,101,115,32,116,104,101,32,112,97,100,100,101,100,32,56,48,45,98,105,116,32,118,97,108,117,101,32,111,110,32,116,104,101,32,115,116,97,99,107,46,32,42,47,10,32
-        db 32,32,32,32,32,32,32,117,110,105,111,110,32,123,32,108,111,110,103,32,100,111,117,98,108,101,32,108,100,59,32,115,116,114,117,99,116,32,123,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,109,97,110,116,59,32,117,110,115,105
-        db 103,110,101,100,32,115,104,111,114,116,32,115,101,59,32,125,32,120,59,32,125,32,118,59,10,32,32,32,32,32,32,32,32,118,46,108,100,61,118,97,95,97,114,103,40,118,97,44,108,111,110,103,32,100,111,117,98,108,101,41,59,10,32,32
-        db 32,32,32,32,32,32,109,61,118,46,120,46,109,97,110,116,59,10,32,32,32,32,32,32,32,32,110,101,103,97,116,105,118,101,61,118,46,120,46,115,101,62,62,49,53,59,10,32,32,32,32,32,32,32,32,101,61,118,46,120,46,115,101,38
-        db 51,50,55,54,55,59,10,32,32,32,32,32,32,32,32,115,112,101,99,105,97,108,61,101,61,61,51,50,55,54,55,59,10,32,32,32,32,32,32,32,32,110,97,110,61,109,33,61,48,120,56,48,48,48,48,48,48,48,48,48,48,48,48,48
-        db 48,48,85,76,59,10,32,32,32,32,32,32,32,32,101,61,40,101,63,101,58,49,41,45,49,54,52,52,54,59,10,32,32,32,32,125,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,117,110,105,111,110,32,123,32,100,111,117,98
-        db 108,101,32,102,59,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,117,59,32,125,32,118,59,10,32,32,32,32,32,32,32,32,118,46,102,61,118,97,95,97,114,103,40,118,97,44,100,111,117,98,108,101,41,59,10,32,32,32,32,32
-        db 32,32,32,109,61,118,46,117,38,48,120,102,102,102,102,102,102,102,102,102,102,102,102,102,85,76,59,10,32,32,32,32,32,32,32,32,110,101,103,97,116,105,118,101,61,118,46,117,62,62,54,51,59,10,32,32,32,32,32,32,32,32,101,61
-        db 40,118,46,117,62,62,53,50,41,38,50,48,52,55,59,10,32,32,32,32,32,32,32,32,115,112,101,99,105,97,108,61,101,61,61,50,48,52,55,59,10,32,32,32,32,32,32,32,32,110,97,110,61,109,33,61,48,59,10,32,32,32,32,32
-        db 32,32,32,105,102,40,101,41,32,109,124,61,49,85,76,60,60,53,50,59,10,32,32,32,32,32,32,32,32,101,61,40,101,63,101,58,49,41,45,49,48,55,53,59,10,32,32,32,32,125,10,32,32,32,32,99,104,97,114,32,115,105,103,110
-        db 61,110,117,109,98,101,114,95,115,105,103,110,40,110,101,103,97,116,105,118,101,44,102,108,97,103,115,41,59,10,32,32,32,32,105,110,116,32,117,112,112,101,114,61,102,108,97,103,115,38,70,76,65,71,83,95,85,80,80,69,82,67,65,83
-        db 69,59,10,32,32,32,32,105,102,40,115,112,101,99,105,97,108,41,32,123,10,32,32,32,32,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,119,111,114,100,61,110,97,110,63,40,117,112,112,101,114,63,34,78,65,78,34,58,34
-        db 110,97,110,34,41,58,40,117,112,112,101,114,63,34,73,78,70,34,58,34,105,110,102,34,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,102,105,101,108,100,40,111,117,116,44,100,115,116,44,97,116,44,99,97,112,44,38
-        db 115,105,103,110,44,33,33,115,105,103,110,44,119,111,114,100,44,51,44,48,44,119,105,100,116,104,44,102,108,97,103,115,38,126,70,76,65,71,83,95,90,69,82,79,80,65,68,41,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,102
-        db 108,97,103,115,38,70,76,65,71,83,95,72,69,88,95,70,76,79,65,84,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,104,101,120,95,102,105,101,108,100,40,111,117,116,44,100,115,116,44,97,116,44,99,97,112,44,109,44
-        db 101,44,115,105,103,110,44,112,114,101,99,44,119,105,100,116,104,44,102,108,97,103,115,41,59,10,32,32,32,32,47,42,32,67,111,109,109,111,110,32,114,97,110,103,101,32,102,105,116,115,32,111,110,32,116,104,101,32,115,116,97,99,107,46
-        db 32,120,56,55,32,101,120,116,114,101,109,101,115,32,114,101,113,117,105,114,101,32,97,116,32,109,111,115,116,10,32,32,32,32,32,32,32,49,49,53,49,53,32,115,105,103,110,105,102,105,99,97,110,116,32,100,105,103,105,116,115,32,111,114
-        db 32,52,57,51,51,32,105,110,116,101,103,101,114,32,100,105,103,105,116,115,32,112,108,117,115,32,112,114,101,99,105,115,105,111,110,46,32,42,47,10,32,32,32,32,117,110,115,105,103,110,101,100,32,115,109,97,108,108,91,56,54,93,44,42
-        db 108,97,114,103,101,61,48,59,10,32,32,32,32,99,104,97,114,32,98,117,102,91,55,56,48,93,44,116,109,112,91,49,52,52,48,93,44,42,100,105,103,105,116,115,61,98,117,102,44,42,116,101,120,116,61,116,109,112,59,10,32,32,32,32
-        db 105,102,40,109,32,38,38,32,40,101,32,60,32,45,49,48,55,52,32,124,124,32,101,32,62,32,57,55,49,41,41,32,123,10,32,32,32,32,32,32,32,32,108,97,114,103,101,61,109,97,108,108,111,99,40,49,50,56,48,42,115,105,122,101
-        db 111,102,40,117,110,115,105,103,110,101,100,41,43,49,49,53,50,48,43,54,48,52,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,33,108,97,114,103,101,41,32,114,101,116,117,114,110,32,40,115,105,122,101,95,116,41,45,49,59,10
-        db 32,32,32,32,32,32,32,32,100,105,103,105,116,115,61,40,99,104,97,114,32,42,41,40,108,97,114,103,101,43,49,50,56,48,41,59,10,32,32,32,32,32,32,32,32,116,101,120,116,61,100,105,103,105,116,115,43,49,49,53,50,48,59,10
-        db 32,32,32,32,125,10,32,32,32,32,105,110,116,32,112,111,105,110,116,44,108,101,110,61,100,101,99,105,109,97,108,95,100,105,103,105,116,115,40,109,44,101,44,108,97,114,103,101,63,108,97,114,103,101,58,115,109,97,108,108,44,100,105,103
-        db 105,116,115,44,38,112,111,105,110,116,41,59,10,32,32,32,32,105,110,116,32,103,101,110,101,114,97,108,61,102,108,97,103,115,38,70,76,65,71,83,95,65,68,65,80,84,95,69,88,80,59,10,32,32,32,32,105,110,116,32,112,61,40,102
-        db 108,97,103,115,38,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,63,112,114,101,99,58,54,59,10,32,32,32,32,105,102,40,103,101,110,101,114,97,108,32,38,38,32,33,112,41,32,112,61,49,59,10,32,32,32,32,108,101,110
-        db 61,114,111,117,110,100,95,100,105,103,105,116,115,40,100,105,103,105,116,115,44,108,101,110,44,103,101,110,101,114,97,108,63,112,58,101,120,112,63,112,43,49,58,112,111,105,110,116,43,112,44,38,112,111,105,110,116,41,59,10,32,32,32,32
-        db 105,102,40,103,101,110,101,114,97,108,41,32,123,10,32,32,32,32,32,32,32,32,101,120,112,61,112,111,105,110,116,45,49,32,60,32,45,52,32,124,124,32,112,111,105,110,116,62,112,59,10,32,32,32,32,32,32,32,32,112,45,61,101,120
-        db 112,63,49,58,112,111,105,110,116,59,10,32,32,32,32,32,32,32,32,105,102,40,33,40,102,108,97,103,115,38,70,76,65,71,83,95,72,65,83,72,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,40,108
-        db 101,110,62,49,32,38,38,32,100,105,103,105,116,115,91,108,101,110,45,49,93,61,61,39,48,39,41,32,108,101,110,45,45,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,110,116,32,117,115,101,102,117,108,61,108,101,110,45,40,101
-        db 120,112,63,49,58,112,111,105,110,116,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,112,62,117,115,101,102,117,108,41,32,112,61,117,115,101,102,117,108,62,48,63,117,115,101,102,117,108,58,48,59,10,32,32,32,32,32
-        db 32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,105,110,116,32,119,61,101,120,112,63,49,58,112,111,105,110,116,44,110,61,48,59,10,32,32,32,32,105,102,40,119,60,61,48,41,32,116,101,120,116,91,110,43,43,93,61,39,48,39
-        db 59,10,32,32,32,32,102,111,114,40,105,110,116,32,105,61,48,59,105,60,119,59,105,43,43,41,32,116,101,120,116,91,110,43,43,93,61,105,60,108,101,110,63,100,105,103,105,116,115,91,105,93,58,39,48,39,59,10,32,32,32,32,105,102
-        db 40,112,32,124,124,32,40,102,108,97,103,115,38,70,76,65,71,83,95,72,65,83,72,41,41,32,116,101,120,116,91,110,43,43,93,61,39,46,39,59,10,32,32,32,32,102,111,114,40,105,110,116,32,105,61,119,59,105,60,119,43,112,59,105
-        db 43,43,41,32,116,101,120,116,91,110,43,43,93,61,105,62,61,48,32,38,38,32,105,60,108,101,110,63,100,105,103,105,116,115,91,105,93,58,39,48,39,59,10,32,32,32,32,105,102,40,101,120,112,41,32,123,10,32,32,32,32,32,32,32
-        db 32,105,110,116,32,101,61,112,111,105,110,116,45,49,59,10,32,32,32,32,32,32,32,32,116,101,120,116,91,110,43,43,93,61,117,112,112,101,114,63,39,69,39,58,39,101,39,59,10,32,32,32,32,32,32,32,32,116,101,120,116,91,110,43
-        db 43,93,61,101,60,48,63,39,45,39,58,39,43,39,59,10,32,32,32,32,32,32,32,32,105,102,40,101,60,48,41,32,101,61,45,101,59,10,32,32,32,32,32,32,32,32,105,102,40,101,62,61,49,48,48,48,41,32,116,101,120,116,91,110
-        db 43,43,93,61,39,48,39,43,101,47,49,48,48,48,59,10,32,32,32,32,32,32,32,32,105,102,40,101,62,61,49,48,48,41,32,116,101,120,116,91,110,43,43,93,61,39,48,39,43,101,47,49,48,48,37,49,48,59,10,32,32,32,32,32
-        db 32,32,32,116,101,120,116,91,110,43,43,93,61,39,48,39,43,101,47,49,48,37,49,48,59,10,32,32,32,32,32,32,32,32,116,101,120,116,91,110,43,43,93,61,39,48,39,43,101,37,49,48,59,10,32,32,32,32,125,10,32,32,32,32
-        db 97,116,61,102,105,101,108,100,40,111,117,116,44,100,115,116,44,97,116,44,99,97,112,44,38,115,105,103,110,44,33,33,115,105,103,110,44,116,101,120,116,44,110,44,48,44,119,105,100,116,104,44,102,108,97,103,115,41,59,10,32,32,32,32
-        db 105,102,40,108,97,114,103,101,41,32,102,114,101,101,40,108,97,114,103,101,41,59,10,32,32,32,32,114,101,116,117,114,110,32,97,116,59,10,125,10,10,47,47,32,105,110,116,101,114,110,97,108,32,105,116,111,97,32,102,111,114,32,39,108
-        db 111,110,103,39,32,116,121,112,101,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,95,110,116,111,97,95,108,111,110,103,40,111,117,116,95,102,99,116,95,116,121,112,101,32,111,117,116,44,32,99,104,97,114,42,32,98,117,102,102,101
-        db 114,44,32,115,105,122,101,95,116,32,105,100,120,44,32,115,105,122,101,95,116,32,109,97,120,108,101,110,44,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,118,97,108,117,101,44,32,98,111,111,108,32,110,101,103,97,116,105,118,101
-        db 44,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,98,97,115,101,44,32,117,110,115,105,103,110,101,100,32,105,110,116,32,112,114,101,99,44,32,117,110,115,105,103,110,101,100,32,105,110,116,32,119,105,100,116,104,44,32,117,110,115
-        db 105,103,110,101,100,32,105,110,116,32,102,108,97,103,115,41,10,123,10,32,32,99,104,97,114,32,98,117,102,91,80,82,73,78,84,70,95,78,84,79,65,95,66,85,70,70,69,82,95,83,73,90,69,93,59,10,32,32,115,105,122,101,95,116
-        db 32,108,101,110,32,61,32,48,85,59,10,10,32,32,47,47,32,110,111,32,104,97,115,104,32,102,111,114,32,48,32,118,97,108,117,101,115,10,32,32,105,102,32,40,33,118,97,108,117,101,32,38,38,32,98,97,115,101,32,33,61,32,56,85
-        db 41,32,123,10,32,32,32,32,102,108,97,103,115,32,38,61,32,126,70,76,65,71,83,95,72,65,83,72,59,10,32,32,125,10,10,32,32,47,47,32,119,114,105,116,101,32,105,102,32,112,114,101,99,105,115,105,111,110,32,33,61,32,48,32
-        db 97,110,100,32,118,97,108,117,101,32,105,115,32,33,61,32,48,10,32,32,105,102,32,40,33,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,32,124,124,32,112,114,101,99,32,124,124,32,118,97
-        db 108,117,101,41,32,123,10,32,32,32,32,100,111,32,123,10,32,32,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,100,105,103,105,116,32,61,32,40,99,104,97,114,41,40,118,97,108,117,101,32,37,32,98,97,115,101,41,59,10,32
-        db 32,32,32,32,32,98,117,102,91,108,101,110,43,43,93,32,61,32,100,105,103,105,116,32,60,32,49,48,32,63,32,39,48,39,32,43,32,100,105,103,105,116,32,58,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,85,80,80,69
-        db 82,67,65,83,69,32,63,32,39,65,39,32,58,32,39,97,39,41,32,43,32,100,105,103,105,116,32,45,32,49,48,59,10,32,32,32,32,32,32,118,97,108,117,101,32,47,61,32,98,97,115,101,59,10,32,32,32,32,125,32,119,104,105,108
-        db 101,32,40,118,97,108,117,101,32,38,38,32,40,108,101,110,32,60,32,80,82,73,78,84,70,95,78,84,79,65,95,66,85,70,70,69,82,95,83,73,90,69,41,41,59,10,32,32,125,10,10,32,32,114,101,116,117,114,110,32,95,110,116,111
-        db 97,95,102,111,114,109,97,116,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,98,117,102,44,32,108,101,110,44,32,110,101,103,97,116,105,118,101,44,32,40,117,110,115,105,103,110,101,100
-        db 32,105,110,116,41,98,97,115,101,44,32,112,114,101,99,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,125,10,10,47,47,32,105,110,116,101,114,110,97,108,32,105,116,111,97,32,102,111,114,32,39,108,111,110,103,32,108,111
-        db 110,103,39,32,116,121,112,101,10,35,105,102,32,100,101,102,105,110,101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,76,79,78,71,95,76,79,78,71,41,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,95,110,116
-        db 111,97,95,108,111,110,103,95,108,111,110,103,40,111,117,116,95,102,99,116,95,116,121,112,101,32,111,117,116,44,32,99,104,97,114,42,32,98,117,102,102,101,114,44,32,115,105,122,101,95,116,32,105,100,120,44,32,115,105,122,101,95,116,32
-        db 109,97,120,108,101,110,44,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,108,111,110,103,32,118,97,108,117,101,44,32,98,111,111,108,32,110,101,103,97,116,105,118,101,44,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,108
-        db 111,110,103,32,98,97,115,101,44,32,117,110,115,105,103,110,101,100,32,105,110,116,32,112,114,101,99,44,32,117,110,115,105,103,110,101,100,32,105,110,116,32,119,105,100,116,104,44,32,117,110,115,105,103,110,101,100,32,105,110,116,32,102,108
-        db 97,103,115,41,10,123,10,32,32,99,104,97,114,32,98,117,102,91,80,82,73,78,84,70,95,78,84,79,65,95,66,85,70,70,69,82,95,83,73,90,69,93,59,10,32,32,115,105,122,101,95,116,32,108,101,110,32,61,32,48,85,59,10,10
-        db 32,32,47,47,32,110,111,32,104,97,115,104,32,102,111,114,32,48,32,118,97,108,117,101,115,10,32,32,105,102,32,40,33,118,97,108,117,101,32,38,38,32,98,97,115,101,32,33,61,32,56,85,41,32,123,10,32,32,32,32,102,108,97,103
-        db 115,32,38,61,32,126,70,76,65,71,83,95,72,65,83,72,59,10,32,32,125,10,10,32,32,47,47,32,119,114,105,116,101,32,105,102,32,112,114,101,99,105,115,105,111,110,32,33,61,32,48,32,97,110,100,32,118,97,108,117,101,32,105,115
-        db 32,33,61,32,48,10,32,32,105,102,32,40,33,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,32,124,124,32,112,114,101,99,32,124,124,32,118,97,108,117,101,41,32,123,10,32,32,32,32,100
-        db 111,32,123,10,32,32,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,100,105,103,105,116,32,61,32,40,99,104,97,114,41,40,118,97,108,117,101,32,37,32,98,97,115,101,41,59,10,32,32,32,32,32,32,98,117,102,91,108,101,110
-        db 43,43,93,32,61,32,100,105,103,105,116,32,60,32,49,48,32,63,32,39,48,39,32,43,32,100,105,103,105,116,32,58,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,85,80,80,69,82,67,65,83,69,32,63,32,39,65,39,32
-        db 58,32,39,97,39,41,32,43,32,100,105,103,105,116,32,45,32,49,48,59,10,32,32,32,32,32,32,118,97,108,117,101,32,47,61,32,98,97,115,101,59,10,32,32,32,32,125,32,119,104,105,108,101,32,40,118,97,108,117,101,32,38,38,32
-        db 40,108,101,110,32,60,32,80,82,73,78,84,70,95,78,84,79,65,95,66,85,70,70,69,82,95,83,73,90,69,41,41,59,10,32,32,125,10,10,32,32,114,101,116,117,114,110,32,95,110,116,111,97,95,102,111,114,109,97,116,40,111,117,116
-        db 44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,98,117,102,44,32,108,101,110,44,32,110,101,103,97,116,105,118,101,44,32,40,117,110,115,105,103,110,101,100,32,105,110,116,41,98,97,115,101,44,32,112
-        db 114,101,99,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,125,10,35,101,110,100,105,102,32,32,47,47,32,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,76,79,78,71,95,76,79,78,71,10,10,47,47,32,78,97
-        db 116,105,118,101,32,119,99,104,97,114,95,116,32,104,111,108,100,115,32,111,110,101,32,85,110,105,99,111,100,101,32,115,99,97,108,97,114,46,32,83,116,114,105,110,103,32,112,114,101,99,105,115,105,111,110,32,108,105,109,105,116,115,32,98
-        db 121,116,101,115,44,10,47,47,32,115,111,32,109,101,97,115,117,114,101,32,99,111,109,112,108,101,116,101,32,85,84,70,45,56,32,99,104,97,114,97,99,116,101,114,115,32,98,101,102,111,114,101,32,97,112,112,108,121,105,110,103,32,102,105
-        db 101,108,100,32,112,97,100,100,105,110,103,46,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,101,110,99,111,100,101,95,119,105,100,101,40,99,104,97,114,32,42,98,44,117,110,115,105,103,110,101,100,32,117,41,32,123,10,32
-        db 32,105,102,32,40,117,62,48,120,49,48,102,102,102,102,32,124,124,32,40,117,62,61,48,120,100,56,48,48,32,38,38,32,117,60,61,48,120,100,102,102,102,41,41,32,114,101,116,117,114,110,32,48,59,10,32,32,105,102,32,40,117,60,49
-        db 50,56,41,32,123,32,98,91,48,93,61,40,99,104,97,114,41,117,59,32,114,101,116,117,114,110,32,49,59,32,125,10,32,32,117,110,115,105,103,110,101,100,32,110,61,117,60,48,120,56,48,48,63,50,58,117,60,48,120,49,48,48,48,48
-        db 63,51,58,52,59,10,32,32,102,111,114,32,40,117,110,115,105,103,110,101,100,32,105,61,110,45,49,59,105,59,105,45,45,41,32,123,10,32,32,32,32,98,91,105,93,61,40,99,104,97,114,41,40,48,120,56,48,124,40,117,38,54,51,41
-        db 41,59,10,32,32,32,32,117,62,62,61,54,59,10,32,32,125,10,32,32,98,91,48,93,61,40,99,104,97,114,41,40,40,110,61,61,50,63,48,120,99,48,58,110,61,61,51,63,48,120,101,48,58,48,120,102,48,41,124,117,41,59,10,32
-        db 32,114,101,116,117,114,110,32,110,59,10,125,10,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,119,105,100,101,95,102,105,101,108,100,40,111,117,116,95,102,99,116,95,116,121,112,101,32,111,117,116,44,99,104,97,114,32,42,98,117
-        db 102,102,101,114,44,115,105,122,101,95,116,32,105,100,120,44,115,105,122,101,95,116,32,99,97,112,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,115,116,32,105,110,116,32,42
-        db 115,44,105,110,116,32,115,105,110,103,108,101,44,117,110,115,105,103,110,101,100,32,119,105,100,116,104,44,117,110,115,105,103,110,101,100,32,108,105,109,105,116,44,117,110,115,105,103,110,101,100,32,102,108,97,103,115,41,32,123,10,32,32,115
-        db 116,97,116,105,99,32,99,111,110,115,116,32,105,110,116,32,109,105,115,115,105,110,103,91,93,61,123,39,40,39,44,39,110,39,44,39,117,39,44,39,108,39,44,39,108,39,44,39,41,39,44,48,125,59,10,32,32,105,102,32,40,33,115,41
-        db 32,115,61,109,105,115,115,105,110,103,59,10,32,32,99,104,97,114,32,98,121,116,101,115,91,52,93,59,10,32,32,117,110,115,105,103,110,101,100,32,108,101,110,61,48,44,99,111,117,110,116,61,48,59,10,32,32,119,104,105,108,101,32,40
-        db 108,101,110,60,108,105,109,105,116,32,38,38,32,40,115,105,110,103,108,101,32,124,124,32,115,91,99,111,117,110,116,93,41,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,110,61,101,110,99,111,100,101,95,119,105,100,101,40
-        db 98,121,116,101,115,44,115,91,99,111,117,110,116,93,41,59,10,32,32,32,32,105,102,32,40,33,110,41,32,114,101,116,117,114,110,32,40,115,105,122,101,95,116,41,45,49,59,10,32,32,32,32,105,102,32,40,110,62,108,105,109,105,116,45
-        db 108,101,110,41,32,98,114,101,97,107,59,10,32,32,32,32,108,101,110,43,61,110,59,10,32,32,32,32,99,111,117,110,116,43,43,59,10,32,32,32,32,105,102,32,40,115,105,110,103,108,101,41,32,98,114,101,97,107,59,10,32,32,125,10
-        db 32,32,117,110,115,105,103,110,101,100,32,112,97,100,61,119,105,100,116,104,62,108,101,110,63,119,105,100,116,104,45,108,101,110,58,48,59,10,32,32,105,102,32,40,33,40,102,108,97,103,115,38,70,76,65,71,83,95,76,69,70,84,41,41
-        db 32,102,111,114,32,40,117,110,115,105,103,110,101,100,32,106,61,48,59,106,60,112,97,100,59,106,43,43,41,32,111,117,116,40,39,32,39,44,98,117,102,102,101,114,44,105,100,120,43,43,44,99,97,112,41,59,10,32,32,102,111,114,32,40
-        db 117,110,115,105,103,110,101,100,32,105,61,48,59,105,60,99,111,117,110,116,59,105,43,43,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,110,61,101,110,99,111,100,101,95,119,105,100,101,40,98,121,116,101,115,44,115,91,105
-        db 93,41,59,10,32,32,32,32,102,111,114,32,40,117,110,115,105,103,110,101,100,32,106,61,48,59,106,60,110,59,106,43,43,41,32,111,117,116,40,98,121,116,101,115,91,106,93,44,98,117,102,102,101,114,44,105,100,120,43,43,44,99,97,112
-        db 41,59,10,32,32,125,10,32,32,105,102,32,40,102,108,97,103,115,38,70,76,65,71,83,95,76,69,70,84,41,32,102,111,114,32,40,117,110,115,105,103,110,101,100,32,106,61,48,59,106,60,112,97,100,59,106,43,43,41,32,111,117,116,40
-        db 39,32,39,44,98,117,102,102,101,114,44,105,100,120,43,43,44,99,97,112,41,59,10,32,32,114,101,116,117,114,110,32,105,100,120,59,10,125,10,10,47,47,32,105,110,116,101,114,110,97,108,32,118,115,110,112,114,105,110,116,102,10,115,116
-        db 97,116,105,99,32,105,110,116,32,95,118,115,110,112,114,105,110,116,102,40,111,117,116,95,102,99,116,95,116,121,112,101,32,111,117,116,44,32,99,104,97,114,42,32,98,117,102,102,101,114,44,32,99,111,110,115,116,32,115,105,122,101,95,116
-        db 32,109,97,120,108,101,110,44,32,99,111,110,115,116,32,99,104,97,114,42,32,102,111,114,109,97,116,44,32,118,97,95,108,105,115,116,32,118,97,41,10,123,10,32,32,117,110,115,105,103,110,101,100,32,105,110,116,32,102,108,97,103,115,44
-        db 32,119,105,100,116,104,44,32,112,114,101,99,105,115,105,111,110,44,32,110,59,10,32,32,115,105,122,101,95,116,32,105,100,120,32,61,32,48,85,59,10,10,32,32,105,102,32,40,33,98,117,102,102,101,114,41,32,123,10,32,32,32,32,47
-        db 47,32,117,115,101,32,110,117,108,108,32,111,117,116,112,117,116,32,102,117,110,99,116,105,111,110,10,32,32,32,32,111,117,116,32,61,32,95,111,117,116,95,110,117,108,108,59,10,32,32,125,10,10,32,32,119,104,105,108,101,32,40,42,102
-        db 111,114,109,97,116,41,10,32,32,123,10,32,32,32,32,47,47,32,102,111,114,109,97,116,32,115,112,101,99,105,102,105,101,114,63,32,32,37,91,102,108,97,103,115,93,91,119,105,100,116,104,93,91,46,112,114,101,99,105,115,105,111,110,93
-        db 91,108,101,110,103,116,104,93,10,32,32,32,32,105,102,32,40,42,102,111,114,109,97,116,32,33,61,32,39,37,39,41,32,123,10,32,32,32,32,32,32,47,47,32,110,111,10,32,32,32,32,32,32,111,117,116,40,42,102,111,114,109,97,116
-        db 44,32,98,117,102,102,101,114,44,32,105,100,120,43,43,44,32,109,97,120,108,101,110,41,59,10,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,125,10
-        db 32,32,32,32,101,108,115,101,32,123,10,32,32,32,32,32,32,47,47,32,121,101,115,44,32,101,118,97,108,117,97,116,101,32,105,116,10,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,125,10,10,32,32,32,32
-        db 47,47,32,101,118,97,108,117,97,116,101,32,102,108,97,103,115,10,32,32,32,32,102,108,97,103,115,32,61,32,48,85,59,10,32,32,32,32,100,111,32,123,10,32,32,32,32,32,32,115,119,105,116,99,104,32,40,42,102,111,114,109,97,116
-        db 41,32,123,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,48,39,58,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,90,69,82,79,80,65,68,59,32,102,111,114,109,97,116,43,43,59,32,110,32,61,32,49,85,59,32
-        db 98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,45,39,58,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,76,69,70,84,59,32,32,32,32,102,111,114,109,97,116,43,43,59,32,110,32,61,32,49
-        db 85,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,43,39,58,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,80,76,85,83,59,32,32,32,32,102,111,114,109,97,116,43,43,59,32,110,32
-        db 61,32,49,85,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,32,39,58,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,83,80,65,67,69,59,32,32,32,102,111,114,109,97,116,43,43,59
-        db 32,110,32,61,32,49,85,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,35,39,58,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,72,65,83,72,59,32,32,32,32,102,111,114,109,97,116
-        db 43,43,59,32,110,32,61,32,49,85,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,100,101,102,97,117,108,116,32,58,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32
-        db 32,32,32,32,32,32,32,110,32,61,32,48,85,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,125,10,32,32,32,32,125,32,119,104,105,108,101,32,40,110,41,59,10,10,32,32,32,32,47,47,32,101,118,97,108,117,97,116,101,32
-        db 119,105,100,116,104,32,102,105,101,108,100,10,32,32,32,32,119,105,100,116,104,32,61,32,48,85,59,10,32,32,32,32,105,102,32,40,95,105,115,95,100,105,103,105,116,40,42,102,111,114,109,97,116,41,41,32,123,10,32,32,32,32,32,32
-        db 119,105,100,116,104,32,61,32,95,97,116,111,105,40,38,102,111,114,109,97,116,41,59,10,32,32,32,32,125,10,32,32,32,32,101,108,115,101,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,42,39,41,32,123,10,32,32,32
-        db 32,32,32,99,111,110,115,116,32,105,110,116,32,119,32,61,32,118,97,95,97,114,103,40,118,97,44,32,105,110,116,41,59,10,32,32,32,32,32,32,105,102,32,40,119,32,60,32,48,41,32,123,10,32,32,32,32,32,32,32,32,102,108,97
-        db 103,115,32,124,61,32,70,76,65,71,83,95,76,69,70,84,59,32,32,32,32,47,47,32,114,101,118,101,114,115,101,32,112,97,100,100,105,110,103,10,32,32,32,32,32,32,32,32,119,105,100,116,104,32,61,32,48,85,32,45,32,40,117,110
-        db 115,105,103,110,101,100,32,105,110,116,41,119,59,10,32,32,32,32,32,32,125,10,32,32,32,32,32,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,119,105,100,116,104,32,61,32,40,117,110,115,105,103,110,101,100,32,105,110,116
-        db 41,119,59,10,32,32,32,32,32,32,125,10,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,125,10,10,32,32,32,32,47,47,32,101,118,97,108,117,97,116,101,32,112,114,101,99,105,115,105,111,110,32,102,105,101
-        db 108,100,10,32,32,32,32,112,114,101,99,105,115,105,111,110,32,61,32,48,85,59,10,32,32,32,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,46,39,41,32,123,10,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32
-        db 70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,59,10,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,105,102,32,40,95,105,115,95,100,105,103,105,116,40,42,102,111,114,109,97,116,41,41,32,123
-        db 10,32,32,32,32,32,32,32,32,112,114,101,99,105,115,105,111,110,32,61,32,95,97,116,111,105,40,38,102,111,114,109,97,116,41,59,10,32,32,32,32,32,32,125,10,32,32,32,32,32,32,101,108,115,101,32,105,102,32,40,42,102,111,114
-        db 109,97,116,32,61,61,32,39,42,39,41,32,123,10,32,32,32,32,32,32,32,32,99,111,110,115,116,32,105,110,116,32,112,114,101,99,32,61,32,40,105,110,116,41,118,97,95,97,114,103,40,118,97,44,32,105,110,116,41,59,10,32,32,32
-        db 32,32,32,32,32,105,102,32,40,112,114,101,99,32,60,32,48,41,32,102,108,97,103,115,32,38,61,32,126,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,59,10,32,32,32,32,32,32,32,32,112,114,101,99,105,115,105,111,110,32
-        db 61,32,112,114,101,99,32,62,32,48,32,63,32,40,117,110,115,105,103,110,101,100,32,105,110,116,41,112,114,101,99,32,58,32,48,85,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,125,10
-        db 32,32,32,32,125,10,10,32,32,32,32,105,102,32,40,119,105,100,116,104,32,62,32,52,48,57,54,32,124,124,32,112,114,101,99,105,115,105,111,110,32,62,32,49,48,55,52,32,124,124,32,33,42,102,111,114,109,97,116,41,32,114,101,116
-        db 117,114,110,32,45,49,59,10,32,32,32,32,47,47,32,101,118,97,108,117,97,116,101,32,108,101,110,103,116,104,32,102,105,101,108,100,10,32,32,32,32,115,119,105,116,99,104,32,40,42,102,111,114,109,97,116,41,32,123,10,32,32,32,32
-        db 32,32,99,97,115,101,32,39,76,39,32,58,10,32,32,32,32,32,32,32,32,47,47,32,71,78,85,47,84,105,110,121,67,67,32,117,115,101,32,76,32,97,115,32,97,110,32,97,108,105,97,115,32,111,102,32,108,108,32,102,111,114,32,105
-        db 110,116,101,103,101,114,32,99,111,110,118,101,114,115,105,111,110,115,46,10,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,76,79,78,71,95,68,79,85,66,76,69,32,124,32,70,76,65,71,83,95,76
-        db 79,78,71,95,76,79,78,71,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,99,97,115,101,32,39,108,39,32,58,10,32,32,32,32
-        db 32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,76,79,78,71,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,105,102,32,40,42,102,111,114,109,97,116,32,61
-        db 61,32,39,108,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,76,79,78,71,95,76,79,78,71,59,10,32,32,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59
-        db 10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,99,97,115,101,32,39,104,39,32,58,10,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71
-        db 83,95,83,72,79,82,84,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,104,39,41,32,123,10,32,32,32,32,32,32,32
-        db 32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,67,72,65,82,59,10,32,32,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,98,114
-        db 101,97,107,59,10,35,105,102,32,100,101,102,105,110,101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,80,84,82,68,73,70,70,95,84,41,10,32,32,32,32,32,32,99,97,115,101,32,39,116,39,32,58,10,32,32,32,32
-        db 32,32,32,32,102,108,97,103,115,32,124,61,32,40,115,105,122,101,111,102,40,112,116,114,100,105,102,102,95,116,41,32,61,61,32,115,105,122,101,111,102,40,108,111,110,103,41,32,63,32,70,76,65,71,83,95,76,79,78,71,32,58,32,70
-        db 76,65,71,83,95,76,79,78,71,95,76,79,78,71,41,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,35,101,110,100,105,102,10,32,32,32,32,32,32,99
-        db 97,115,101,32,39,106,39,32,58,10,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,40,115,105,122,101,111,102,40,105,110,116,109,97,120,95,116,41,32,61,61,32,115,105,122,101,111,102,40,108,111,110,103,41,32,63,32,70
-        db 76,65,71,83,95,76,79,78,71,32,58,32,70,76,65,71,83,95,76,79,78,71,95,76,79,78,71,41,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32
-        db 32,32,32,32,32,99,97,115,101,32,39,122,39,32,58,10,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,40,115,105,122,101,111,102,40,115,105,122,101,95,116,41,32,61,61,32,115,105,122,101,111,102,40,108,111,110,103,41
-        db 32,63,32,70,76,65,71,83,95,76,79,78,71,32,58,32,70,76,65,71,83,95,76,79,78,71,95,76,79,78,71,41,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97
-        db 107,59,10,32,32,32,32,32,32,100,101,102,97,117,108,116,32,58,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,125,10,10,32,32,32,32,105,102,32,40,42,102,111,114,109,97,116,61,61,39,67,39,32,124,124
-        db 32,42,102,111,114,109,97,116,61,61,39,83,39,32,124,124,10,32,32,32,32,32,32,32,32,40,40,102,108,97,103,115,38,70,76,65,71,83,95,76,79,78,71,41,32,38,38,32,40,42,102,111,114,109,97,116,61,61,39,99,39,32,124,124
-        db 32,42,102,111,114,109,97,116,61,61,39,115,39,41,41,41,32,123,10,32,32,32,32,32,32,105,110,116,32,115,105,110,103,108,101,61,42,102,111,114,109,97,116,61,61,39,67,39,32,124,124,32,42,102,111,114,109,97,116,61,61,39,99,39
-        db 59,10,32,32,32,32,32,32,105,110,116,32,119,99,59,10,32,32,32,32,32,32,99,111,110,115,116,32,105,110,116,32,42,119,115,59,10,32,32,32,32,32,32,105,102,32,40,115,105,110,103,108,101,41,32,123,32,119,99,61,118,97,95,97
-        db 114,103,40,118,97,44,105,110,116,41,59,32,119,115,61,38,119,99,59,32,125,10,32,32,32,32,32,32,101,108,115,101,32,119,115,61,118,97,95,97,114,103,40,118,97,44,99,111,110,115,116,32,105,110,116,32,42,41,59,10,32,32,32,32
-        db 32,32,117,110,115,105,103,110,101,100,32,108,105,109,105,116,61,33,115,105,110,103,108,101,32,38,38,32,40,102,108,97,103,115,38,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,63,112,114,101,99,105,115,105,111,110,58,126,48
-        db 85,59,10,32,32,32,32,32,32,105,100,120,61,119,105,100,101,95,102,105,101,108,100,40,111,117,116,44,98,117,102,102,101,114,44,105,100,120,44,109,97,120,108,101,110,44,119,115,44,115,105,110,103,108,101,44,119,105,100,116,104,44,108,105
-        db 109,105,116,44,102,108,97,103,115,41,59,10,32,32,32,32,32,32,105,102,32,40,105,100,120,61,61,40,115,105,122,101,95,116,41,45,49,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,102,111,114,109,97,116,43,43
-        db 59,10,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,125,10,32,32,32,32,47,47,32,101,118,97,108,117,97,116,101,32,115,112,101,99,105,102,105,101,114,10,32,32,32,32,115,119,105,116,99,104,32,40,42,102
-        db 111,114,109,97,116,41,32,123,10,32,32,32,32,32,32,99,97,115,101,32,39,100,39,32,58,10,32,32,32,32,32,32,99,97,115,101,32,39,105,39,32,58,10,32,32,32,32,32,32,99,97,115,101,32,39,117,39,32,58,10,32,32,32,32
-        db 32,32,99,97,115,101,32,39,120,39,32,58,10,32,32,32,32,32,32,99,97,115,101,32,39,88,39,32,58,10,32,32,32,32,32,32,99,97,115,101,32,39,111,39,32,58,10,32,32,32,32,32,32,99,97,115,101,32,39,98,39,32,58,32
-        db 123,10,32,32,32,32,32,32,32,32,47,47,32,115,101,116,32,116,104,101,32,98,97,115,101,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,105,110,116,32,98,97,115,101,59,10,32,32,32,32,32,32,32,32,105,102,32
-        db 40,42,102,111,114,109,97,116,32,61,61,32,39,120,39,32,124,124,32,42,102,111,114,109,97,116,32,61,61,32,39,88,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,98,97,115,101,32,61,32,49,54,85,59,10,32,32,32,32,32
-        db 32,32,32,125,10,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,111,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,98,97,115,101,32,61,32,32,56,85,59,10,32,32
-        db 32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,98,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,98,97,115,101,32,61,32,32,50,85,59
-        db 10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,32,32,98,97,115,101,32,61,32,49,48,85,59,10,32,32,32,32,32,32,32,32,32,32,102,108,97,103,115,32
-        db 38,61,32,126,70,76,65,71,83,95,72,65,83,72,59,32,32,32,47,47,32,110,111,32,104,97,115,104,32,102,111,114,32,100,101,99,32,102,111,114,109,97,116,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,47,47
-        db 32,117,112,112,101,114,99,97,115,101,10,32,32,32,32,32,32,32,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,88,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71
-        db 83,95,85,80,80,69,82,67,65,83,69,59,10,32,32,32,32,32,32,32,32,125,10,10,32,32,32,32,32,32,32,32,47,47,32,110,111,32,112,108,117,115,32,111,114,32,115,112,97,99,101,32,102,108,97,103,32,102,111,114,32,117,44,32
-        db 120,44,32,88,44,32,111,44,32,98,10,32,32,32,32,32,32,32,32,105,102,32,40,40,42,102,111,114,109,97,116,32,33,61,32,39,105,39,41,32,38,38,32,40,42,102,111,114,109,97,116,32,33,61,32,39,100,39,41,41,32,123,10,32
-        db 32,32,32,32,32,32,32,32,32,102,108,97,103,115,32,38,61,32,126,40,70,76,65,71,83,95,80,76,85,83,32,124,32,70,76,65,71,83,95,83,80,65,67,69,41,59,10,32,32,32,32,32,32,32,32,125,10,10,32,32,32,32,32,32
-        db 32,32,47,47,32,105,103,110,111,114,101,32,39,48,39,32,102,108,97,103,32,119,104,101,110,32,112,114,101,99,105,115,105,111,110,32,105,115,32,103,105,118,101,110,10,32,32,32,32,32,32,32,32,105,102,32,40,102,108,97,103,115,32,38
-        db 32,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,32,123,10,32,32,32,32,32,32,32,32,32,32,102,108,97,103,115,32,38,61,32,126,70,76,65,71,83,95,90,69,82,79,80,65,68,59,10,32,32,32,32,32,32,32,32,125
-        db 10,10,32,32,32,32,32,32,32,32,47,47,32,99,111,110,118,101,114,116,32,116,104,101,32,105,110,116,101,103,101,114,10,32,32,32,32,32,32,32,32,105,102,32,40,40,42,102,111,114,109,97,116,32,61,61,32,39,105,39,41,32,124,124
-        db 32,40,42,102,111,114,109,97,116,32,61,61,32,39,100,39,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,47,47,32,115,105,103,110,101,100,10,32,32,32,32,32,32,32,32,32,32,105,102,32,40,102,108,97,103,115,32,38,32,70
-        db 76,65,71,83,95,76,79,78,71,95,76,79,78,71,41,32,123,10,35,105,102,32,100,101,102,105,110,101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,76,79,78,71,95,76,79,78,71,41,10,32,32,32,32,32,32,32,32
-        db 32,32,32,32,99,111,110,115,116,32,108,111,110,103,32,108,111,110,103,32,118,97,108,117,101,32,61,32,118,97,95,97,114,103,40,118,97,44,32,108,111,110,103,32,108,111,110,103,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105
-        db 100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,95,108,111,110,103,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,40,117,110,115,105,103,110,101,100,32,108,111,110,103,32,108,111
-        db 110,103,41,40,118,97,108,117,101,32,62,32,48,32,63,32,118,97,108,117,101,32,58,32,48,85,76,76,32,45,32,118,97,108,117,101,41,44,32,118,97,108,117,101,32,60,32,48,44,32,98,97,115,101,44,32,112,114,101,99,105,115,105,111
-        db 110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,35,101,110,100,105,102,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,32,40,102,108,97,103,115,32,38,32
-        db 70,76,65,71,83,95,76,79,78,71,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,115,116,32,108,111,110,103,32,118,97,108,117,101,32,61,32,118,97,95,97,114,103,40,118,97,44,32,108,111,110,103,41,59,10,32
-        db 32,32,32,32,32,32,32,32,32,32,32,105,100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,40,117,110,115,105,103,110,101,100,32
-        db 108,111,110,103,41,40,118,97,108,117,101,32,62,32,48,32,63,32,118,97,108,117,101,32,58,32,48,85,76,76,32,45,32,118,97,108,117,101,41,44,32,118,97,108,117,101,32,60,32,48,44,32,98,97,115,101,44,32,112,114,101,99,105,115
-        db 105,111,110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110
-        db 115,116,32,105,110,116,32,118,97,108,117,101,32,61,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,67,72,65,82,41,32,63,32,40,99,104,97,114,41,118,97,95,97,114,103,40,118,97,44,32,105,110,116,41,32,58,32,40,102
-        db 108,97,103,115,32,38,32,70,76,65,71,83,95,83,72,79,82,84,41,32,63,32,40,115,104,111,114,116,32,105,110,116,41,118,97,95,97,114,103,40,118,97,44,32,105,110,116,41,32,58,32,118,97,95,97,114,103,40,118,97,44,32,105,110
-        db 116,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,40,117,110,115,105
-        db 103,110,101,100,32,105,110,116,41,40,118,97,108,117,101,32,62,32,48,32,63,32,118,97,108,117,101,32,58,32,48,85,76,76,32,45,32,118,97,108,117,101,41,44,32,118,97,108,117,101,32,60,32,48,44,32,98,97,115,101,44,32,112,114
-        db 101,99,105,115,105,111,110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,101,108,115,101,32,123,10,32,32,32
-        db 32,32,32,32,32,32,32,47,47,32,117,110,115,105,103,110,101,100,10,32,32,32,32,32,32,32,32,32,32,105,102,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,76,79,78,71,95,76,79,78,71,41,32,123,10,35,105,102,32
-        db 100,101,102,105,110,101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,76,79,78,71,95,76,79,78,71,41,10,32,32,32,32,32,32,32,32,32,32,32,32,105,100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,95,108
-        db 111,110,103,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,118,97,95,97,114,103,40,118,97,44,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,108,111,110,103,41,44,32,102,97
-        db 108,115,101,44,32,98,97,115,101,44,32,112,114,101,99,105,115,105,111,110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,35,101,110,100,105,102,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32
-        db 32,32,101,108,115,101,32,105,102,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,76,79,78,71,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,40,111,117
-        db 116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,118,97,95,97,114,103,40,118,97,44,32,117,110,115,105,103,110,101,100,32,108,111,110,103,41,44,32,102,97,108,115,101,44,32,98,97,115,101,44,32
-        db 112,114,101,99,105,115,105,111,110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,32
-        db 32,32,32,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,105,110,116,32,118,97,108,117,101,32,61,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,67,72,65,82,41,32,63,32,40,117,110,115,105,103,110,101,100,32,99
-        db 104,97,114,41,118,97,95,97,114,103,40,118,97,44,32,117,110,115,105,103,110,101,100,32,105,110,116,41,32,58,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,83,72,79,82,84,41,32,63,32,40,117,110,115,105,103,110,101,100
-        db 32,115,104,111,114,116,32,105,110,116,41,118,97,95,97,114,103,40,118,97,44,32,117,110,115,105,103,110,101,100,32,105,110,116,41,32,58,32,118,97,95,97,114,103,40,118,97,44,32,117,110,115,105,103,110,101,100,32,105,110,116,41,59,10
-        db 32,32,32,32,32,32,32,32,32,32,32,32,105,100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,118,97,108,117,101,44,32,102,97
-        db 108,115,101,44,32,98,97,115,101,44,32,112,114,101,99,105,115,105,111,110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32
-        db 32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,125,10,35,105,102,32,100,101,102,105,110,101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,70
-        db 76,79,65,84,41,10,32,32,32,32,32,32,99,97,115,101,32,39,97,39,32,58,10,32,32,32,32,32,32,99,97,115,101,32,39,65,39,32,58,10,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,72
-        db 69,88,95,70,76,79,65,84,59,10,32,32,32,32,32,32,32,32,47,42,32,102,97,108,108,32,116,104,114,111,117,103,104,32,42,47,10,32,32,32,32,32,32,99,97,115,101,32,39,102,39,32,58,10,32,32,32,32,32,32,99,97,115,101
-        db 32,39,70,39,32,58,10,32,32,32,32,32,32,32,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,70,39,32,124,124,32,42,102,111,114,109,97,116,32,61,61,32,39,65,39,41,32,102,108,97,103,115,32,124,61,32,70,76
-        db 65,71,83,95,85,80,80,69,82,67,65,83,69,59,10,32,32,32,32,32,32,32,32,105,100,120,32,61,32,102,108,111,97,116,95,102,105,101,108,100,40,111,117,116,44,98,117,102,102,101,114,44,105,100,120,44,109,97,120,108,101,110,44,118
-        db 97,44,112,114,101,99,105,115,105,111,110,44,119,105,100,116,104,44,102,108,97,103,115,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,32,40,105,100,120,32,61,61,32,40,115,105,122,101,95,116,41,45,49,41,32,114,101,116,117,114
-        db 110,32,45,49,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,35,105,102,32,100,101,102,105,110,101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82
-        db 84,95,69,88,80,79,78,69,78,84,73,65,76,41,10,32,32,32,32,32,32,99,97,115,101,32,39,101,39,58,10,32,32,32,32,32,32,99,97,115,101,32,39,69,39,58,10,32,32,32,32,32,32,99,97,115,101,32,39,103,39,58,10,32
-        db 32,32,32,32,32,99,97,115,101,32,39,71,39,58,10,32,32,32,32,32,32,32,32,105,102,32,40,40,42,102,111,114,109,97,116,32,61,61,32,39,103,39,41,124,124,40,42,102,111,114,109,97,116,32,61,61,32,39,71,39,41,41,32,102
-        db 108,97,103,115,32,124,61,32,70,76,65,71,83,95,65,68,65,80,84,95,69,88,80,59,10,32,32,32,32,32,32,32,32,105,102,32,40,40,42,102,111,114,109,97,116,32,61,61,32,39,69,39,41,124,124,40,42,102,111,114,109,97,116,32
-        db 61,61,32,39,71,39,41,41,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,85,80,80,69,82,67,65,83,69,59,10,32,32,32,32,32,32,32,32,105,100,120,32,61,32,102,108,111,97,116,95,102,105,101,108,100,40,111,117,116
-        db 44,98,117,102,102,101,114,44,105,100,120,44,109,97,120,108,101,110,44,118,97,44,112,114,101,99,105,115,105,111,110,44,119,105,100,116,104,44,102,108,97,103,115,44,49,41,59,10,32,32,32,32,32,32,32,32,105,102,32,40,105,100,120,32
-        db 61,61,32,40,115,105,122,101,95,116,41,45,49,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,35,101,110,100,105
-        db 102,32,32,47,47,32,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,69,88,80,79,78,69,78,84,73,65,76,10,35,101,110,100,105,102,32,32,47,47,32,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,70,76,79,65,84
-        db 10,32,32,32,32,32,32,99,97,115,101,32,39,99,39,32,58,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,105,110,116,32,108,32,61,32,49,85,59,10,32,32,32,32,32,32,32,32,47,47,32,112,114,101,32
-        db 112,97,100,100,105,110,103,10,32,32,32,32,32,32,32,32,105,102,32,40,33,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,76,69,70,84,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,32,40,108,43
-        db 43,32,60,32,119,105,100,116,104,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,111,117,116,40,39,32,39,44,32,98,117,102,102,101,114,44,32,105,100,120,43,43,44,32,109,97,120,108,101,110,41,59,10,32,32,32,32,32,32
-        db 32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,47,47,32,99,104,97,114,32,111,117,116,112,117,116,10,32,32,32,32,32,32,32,32,111,117,116,40,40,99,104,97,114,41,118,97,95,97,114,103,40
-        db 118,97,44,32,105,110,116,41,44,32,98,117,102,102,101,114,44,32,105,100,120,43,43,44,32,109,97,120,108,101,110,41,59,10,32,32,32,32,32,32,32,32,47,47,32,112,111,115,116,32,112,97,100,100,105,110,103,10,32,32,32,32,32,32
-        db 32,32,105,102,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,76,69,70,84,41,32,123,10,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,32,40,108,43,43,32,60,32,119,105,100,116,104,41,32,123,10,32,32,32,32
-        db 32,32,32,32,32,32,32,32,111,117,116,40,39,32,39,44,32,98,117,102,102,101,114,44,32,105,100,120,43,43,44,32,109,97,120,108,101,110,41,59,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32
-        db 32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,125,10,10,32,32,32,32,32,32,99,97,115,101,32,39,115,39,32,58,32,123,10,32,32,32,32
-        db 32,32,32,32,99,111,110,115,116,32,99,104,97,114,42,32,112,32,61,32,118,97,95,97,114,103,40,118,97,44,32,99,104,97,114,42,41,59,10,32,32,32,32,32,32,32,32,105,102,32,40,33,112,41,32,112,32,61,32,34,40,110,117,108
-        db 108,41,34,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,105,110,116,32,108,32,61,32,95,115,116,114,110,108,101,110,95,115,40,112,44,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,80,82,69,67,73
-        db 83,73,79,78,41,32,63,32,112,114,101,99,105,115,105,111,110,32,58,32,40,115,105,122,101,95,116,41,45,49,41,59,10,32,32,32,32,32,32,32,32,47,47,32,112,114,101,32,112,97,100,100,105,110,103,10,32,32,32,32,32,32,32,32
-        db 105,102,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,32,123,10,32,32,32,32,32,32,32,32,32,32,108,32,61,32,40,108,32,60,32,112,114,101,99,105,115,105,111,110,32,63,32,108,32
-        db 58,32,112,114,101,99,105,115,105,111,110,41,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,32,40,33,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,76,69,70,84,41,41,32,123,10,32,32,32
-        db 32,32,32,32,32,32,32,119,104,105,108,101,32,40,108,43,43,32,60,32,119,105,100,116,104,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,111,117,116,40,39,32,39,44,32,98,117,102,102,101,114,44,32,105,100,120,43,43,44
-        db 32,109,97,120,108,101,110,41,59,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,47,47,32,115,116,114,105,110,103,32,111,117,116,112,117,116,10,32,32,32,32,32,32,32
-        db 32,119,104,105,108,101,32,40,40,33,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,32,124,124,32,112,114,101,99,105,115,105,111,110,45,45,41,32,38,38,32,40,42,112,32,33,61,32,48,41
-        db 41,32,123,10,32,32,32,32,32,32,32,32,32,32,111,117,116,40,42,40,112,43,43,41,44,32,98,117,102,102,101,114,44,32,105,100,120,43,43,44,32,109,97,120,108,101,110,41,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32
-        db 32,32,32,32,47,47,32,112,111,115,116,32,112,97,100,100,105,110,103,10,32,32,32,32,32,32,32,32,105,102,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,76,69,70,84,41,32,123,10,32,32,32,32,32,32,32,32,32,32
-        db 119,104,105,108,101,32,40,108,43,43,32,60,32,119,105,100,116,104,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,111,117,116,40,39,32,39,44,32,98,117,102,102,101,114,44,32,105,100,120,43,43,44,32,109,97,120,108,101,110
-        db 41,59,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32
-        db 125,10,10,32,32,32,32,32,32,99,97,115,101,32,39,112,39,32,58,32,123,10,32,32,32,32,32,32,32,32,119,105,100,116,104,32,61,32,115,105,122,101,111,102,40,118,111,105,100,42,41,32,42,32,50,85,59,10,32,32,32,32,32,32
-        db 32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,90,69,82,79,80,65,68,32,124,32,70,76,65,71,83,95,85,80,80,69,82,67,65,83,69,59,10,35,105,102,32,100,101,102,105,110,101,100,40,80,82,73,78,84,70,95,83
-        db 85,80,80,79,82,84,95,76,79,78,71,95,76,79,78,71,41,10,32,32,32,32,32,32,32,32,99,111,110,115,116,32,98,111,111,108,32,105,115,95,108,108,32,61,32,115,105,122,101,111,102,40,117,105,110,116,112,116,114,95,116,41,32,61
-        db 61,32,115,105,122,101,111,102,40,108,111,110,103,32,108,111,110,103,41,59,10,32,32,32,32,32,32,32,32,105,102,32,40,105,115,95,108,108,41,32,123,10,32,32,32,32,32,32,32,32,32,32,105,100,120,32,61,32,95,110,116,111,97,95
-        db 108,111,110,103,95,108,111,110,103,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,40,117,105,110,116,112,116,114,95,116,41,118,97,95,97,114,103,40,118,97,44,32,118,111,105,100,42,41
-        db 44,32,102,97,108,115,101,44,32,49,54,85,44,32,112,114,101,99,105,115,105,111,110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,101,108,115,101,32,123
-        db 10,35,101,110,100,105,102,10,32,32,32,32,32,32,32,32,32,32,105,100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,40,117,110
-        db 115,105,103,110,101,100,32,108,111,110,103,41,40,40,117,105,110,116,112,116,114,95,116,41,118,97,95,97,114,103,40,118,97,44,32,118,111,105,100,42,41,41,44,32,102,97,108,115,101,44,32,49,54,85,44,32,112,114,101,99,105,115,105,111
-        db 110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,35,105,102,32,100,101,102,105,110,101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,76,79,78,71,95,76,79,78,71,41,10,32,32,32,32,32,32,32,32
-        db 125,10,35,101,110,100,105,102,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,125,10,10,32,32,32,32,32,32,99,97,115,101,32,39,37
-        db 39,32,58,10,32,32,32,32,32,32,32,32,111,117,116,40,39,37,39,44,32,98,117,102,102,101,114,44,32,105,100,120,43,43,44,32,109,97,120,108,101,110,41,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32
-        db 32,32,32,32,32,32,32,98,114,101,97,107,59,10,10,32,32,32,32,32,32,100,101,102,97,117,108,116,32,58,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116
-        db 43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,125,10,32,32,125,10,10,32,32,47,47,32,116,101,114,109,105,110,97,116,105,111,110,10,32,32,105,102,32,40,109,97,120,108,101,110,41,32,111,117,116
-        db 40,40,99,104,97,114,41,48,44,32,98,117,102,102,101,114,44,32,105,100,120,32,60,32,109,97,120,108,101,110,32,63,32,105,100,120,32,58,32,109,97,120,108,101,110,32,45,32,49,85,44,32,109,97,120,108,101,110,41,59,10,10,32,32
-        db 47,47,32,114,101,116,117,114,110,32,119,114,105,116,116,101,110,32,99,104,97,114,115,32,119,105,116,104,111,117,116,32,116,101,114,109,105,110,97,116,105,110,103,32,92,48,10,32,32,114,101,116,117,114,110,32,40,105,110,116,41,105,100,120
-        db 59,10,125,10,10,35,117,110,100,101,102,32,118,97,95,97,114,103,10,35,117,110,100,101,102,32,98,111,111,108,10,35,117,110,100,101,102,32,116,114,117,101,10,35,117,110,100,101,102,32,102,97,108,115,101,10,10,10,47,42,32,84,104,101
-        db 32,111,114,105,103,105,110,97,108,32,102,111,114,109,97,116,116,101,114,32,101,109,105,116,115,32,111,110,101,32,98,121,116,101,32,97,116,32,97,32,116,105,109,101,46,32,66,97,116,99,104,32,102,105,108,101,32,97,110,100,32,116,101,114
-        db 109,105,110,97,108,10,32,32,32,119,114,105,116,101,115,44,32,114,101,116,97,105,110,105,110,103,32,101,109,98,101,100,100,101,100,32,78,85,76,115,32,97,110,100,32,114,101,112,111,114,116,105,110,103,32,115,104,111,114,116,32,119,114,105
-        db 116,101,115,32,116,111,32,116,104,101,32,99,97,108,108,101,114,46,32,42,47,10,115,116,114,117,99,116,32,112,114,105,110,116,95,115,116,114,101,97,109,32,123,32,70,73,76,69,32,42,102,105,108,101,59,32,105,110,116,32,117,115,101,100
-        db 44,102,97,105,108,101,100,59,32,99,104,97,114,32,98,121,116,101,115,91,53,49,50,93,59,32,125,59,10,115,116,97,116,105,99,32,118,111,105,100,32,102,108,117,115,104,95,112,114,105,110,116,40,115,116,114,117,99,116,32,112,114,105,110
-        db 116,95,115,116,114,101,97,109,32,42,115,41,32,123,10,32,32,32,32,105,102,40,33,115,45,62,102,97,105,108,101,100,32,38,38,32,115,45,62,117,115,101,100,32,38,38,32,102,119,114,105,116,101,40,115,45,62,98,121,116,101,115,44,49
-        db 44,115,45,62,117,115,101,100,44,115,45,62,102,105,108,101,41,33,61,115,45,62,117,115,101,100,41,10,32,32,32,32,32,32,32,32,115,45,62,102,97,105,108,101,100,61,49,59,10,32,32,32,32,115,45,62,117,115,101,100,61,48,59,10
-        db 125,10,115,116,97,116,105,99,32,118,111,105,100,32,112,117,116,95,112,114,105,110,116,40,99,104,97,114,32,99,44,118,111,105,100,32,42,111,112,97,113,117,101,44,115,105,122,101,95,116,32,105,100,120,44,115,105,122,101,95,116,32,109,97
-        db 120,108,101,110,41,32,123,10,32,32,32,32,115,116,114,117,99,116,32,112,114,105,110,116,95,115,116,114,101,97,109,32,42,115,61,111,112,97,113,117,101,59,10,32,32,32,32,115,45,62,98,121,116,101,115,91,115,45,62,117,115,101,100,43
-        db 43,93,61,99,59,10,32,32,32,32,105,102,40,115,45,62,117,115,101,100,61,61,115,105,122,101,111,102,40,115,45,62,98,121,116,101,115,41,41,32,102,108,117,115,104,95,112,114,105,110,116,40,115,41,59,10,125,10,115,116,97,116,105,99
-        db 32,105,110,116,32,114,101,110,100,101,114,40,70,73,76,69,32,42,102,105,108,101,44,99,104,97,114,32,42,100,115,116,44,115,105,122,101,95,116,32,99,97,112,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,95,95,118,97
-        db 95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,105,102,40,33,102,105,108,101,41,32,114,101,116,117,114,110,32,95,118,115,110,112,114,105,110,116,102,40,95,111,117,116,95,98,117,102,102,101,114,44
-        db 100,115,116,44,99,97,112,44,102,109,116,44,97,112,41,59,10,32,32,32,32,115,116,114,117,99,116,32,112,114,105,110,116,95,115,116,114,101,97,109,32,115,59,10,32,32,32,32,115,46,102,105,108,101,61,102,105,108,101,59,10,32,32,32
-        db 32,115,46,117,115,101,100,61,115,46,102,97,105,108,101,100,61,48,59,10,32,32,32,32,105,110,116,32,110,61,95,118,115,110,112,114,105,110,116,102,40,112,117,116,95,112,114,105,110,116,44,40,99,104,97,114,32,42,41,38,115,44,48,44
-        db 102,109,116,44,97,112,41,59,10,32,32,32,32,102,108,117,115,104,95,112,114,105,110,116,40,38,115,41,59,10,32,32,32,32,114,101,116,117,114,110,32,115,46,102,97,105,108,101,100,63,45,49,58,110,59,10,125,10,10,118,111,105,100,32
-        db 100,101,98,117,103,95,112,114,105,110,116,102,40,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,46,46,46,41,32,123,10,32,32,32,32,99,104,97,114,32,116,101,120,116,91,49,48,50,53,93,59,10,32,32,32,32,95,95,118
-        db 97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41
-        db 59,10,32,32,32,32,105,110,116,32,110,61,114,101,110,100,101,114,40,48,44,116,101,120,116,44,115,105,122,101,111,102,40,116,101,120,116,41,44,102,109,116,44,38,97,112,41,59,10,32,32,32,32,105,102,40,110,62,48,41,32,107,54,52
-        db 95,99,97,108,108,40,49,51,44,51,57,44,40,108,111,110,103,41,116,101,120,116,44,110,62,49,48,50,52,63,49,48,50,52,58,110,44,48,41,59,10,125,10,105,110,116,32,112,114,105,110,116,102,40,99,111,110,115,116,32,99,104,97,114
-        db 32,42,102,109,116,44,46,46,46,41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116
-        db 105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,101,110,100,101,114,40,115,116,100,111,117,116,44,48,44,48,44,102,109,116,44,38,97,112,41,59,10,125,10,105
-        db 110,116,32,102,112,114,105,110,116,102,40,70,73,76,69,32,42,102,105,108,101,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,46,46,46,41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99
-        db 116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110
-        db 32,114,101,110,100,101,114,40,102,105,108,101,44,48,44,48,44,102,109,116,44,38,97,112,41,59,10,125,10,105,110,116,32,115,110,112,114,105,110,116,102,40,99,104,97,114,32,42,100,115,116,44,115,105,122,101,95,116,32,99,97,112,44,99
-        db 111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,46,46,46,41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97
-        db 112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,101,110,100,101,114,40,48,44,100,115,116,44,99,97,112,44,102,109,116,44,38
-        db 97,112,41,59,10,125,10,10,105,110,116,32,118,112,114,105,110,116,102,40,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32
-        db 114,101,116,117,114,110,32,114,101,110,100,101,114,40,115,116,100,111,117,116,44,48,44,48,44,102,109,116,44,97,112,41,59,10,125,10,105,110,116,32,118,102,112,114,105,110,116,102,40,70,73,76,69,32,42,102,105,108,101,44,99,111,110,115
-        db 116,32,99,104,97,114,32,42,102,109,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,114,101,110,100,101,114,40,102,105,108,101,44,48,44,48,44,102
-        db 109,116,44,97,112,41,59,10,125,10,105,110,116,32,118,115,110,112,114,105,110,116,102,40,99,104,97,114,32,42,100,115,116,44,115,105,122,101,95,116,32,99,97,112,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,95,95,118
-        db 97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,114,101,110,100,101,114,40,48,44,100,115,116,44,99,97,112,44,102,109,116,44,97,112,41,59,10,125,10,105,110,116,32
-        db 118,115,112,114,105,110,116,102,40,99,104,97,114,32,42,100,115,116,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,114
-        db 101,116,117,114,110,32,114,101,110,100,101,114,40,48,44,100,115,116,44,40,115,105,122,101,95,116,41,45,49,44,102,109,116,44,97,112,41,59,10,125,10,105,110,116,32,115,112,114,105,110,116,102,40,99,104,97,114,32,42,100,115,116,44,99
-        db 111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,46,46,46,41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97
-        db 112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110,32,118,115,112,114,105,110,116,102,40,100,115,116,44,102,109,116,44,38,97,112,41,59
-        db 10,125,10,10,105,110,116,32,118,97,115,112,114,105,110,116,102,40,99,104,97,114,32,42,42,111,117,116,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97
-        db 112,41,32,123,10,32,32,32,32,105,102,40,33,111,117,116,32,124,124,32,33,102,109,116,41,32,123,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,42,111,117,116,61
-        db 48,59,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,109,101,97,115,117,114,101,61,42,97,112,59,10,32,32,32,32,105,110,116,32,108,101,110,103,116,104,61,114,101,110,100,101,114,40,48,44,48,44,48
-        db 44,102,109,116,44,38,109,101,97,115,117,114,101,41,59,10,32,32,32,32,105,102,40,108,101,110,103,116,104,60,48,41,32,123,32,101,114,114,110,111,61,69,79,86,69,82,70,76,79,87,59,32,114,101,116,117,114,110,32,45,49,59,32,125
-        db 10,32,32,32,32,115,105,122,101,95,116,32,115,105,122,101,61,40,115,105,122,101,95,116,41,108,101,110,103,116,104,43,49,59,10,32,32,32,32,99,104,97,114,32,42,116,101,120,116,61,109,97,108,108,111,99,40,115,105,122,101,41,59,10
-        db 32,32,32,32,105,102,40,33,116,101,120,116,41,32,123,32,101,114,114,110,111,61,69,78,79,77,69,77,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,105,102,40,114,101,110,100,101,114,40,48,44,116,101,120,116,44
-        db 115,105,122,101,44,102,109,116,44,97,112,41,33,61,108,101,110,103,116,104,41,32,123,10,32,32,32,32,32,32,32,32,102,114,101,101,40,116,101,120,116,41,59,10,32,32,32,32,32,32,32,32,101,114,114,110,111,61,69,79,86,69,82,70
-        db 76,79,87,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,125,10,32,32,32,32,42,111,117,116,61,116,101,120,116,59,10,32,32,32,32,114,101,116,117,114,110,32,108,101,110,103,116,104,59,10
-        db 125,10,105,110,116,32,97,115,112,114,105,110,116,102,40,99,104,97,114,32,42,42,111,117,116,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,46,46,46,41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115
-        db 116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,114,101
-        db 116,117,114,110,32,118,97,115,112,114,105,110,116,102,40,111,117,116,44,102,109,116,44,38,97,112,41,59,10,125,10,10,47,42,32,65,32,100,101,115,99,114,105,112,116,111,114,32,119,114,105,116,101,32,100,111,101,115,32,110,111,116,32,116
-        db 97,107,101,32,111,119,110,101,114,115,104,105,112,46,32,75,101,101,112,32,109,101,115,115,97,103,101,115,32,119,105,116,104,105,110,32,116,104,101,10,32,32,32,107,101,114,110,101,108,39,115,32,97,116,111,109,105,99,32,112,105,112,101,32
-        db 108,105,109,105,116,32,116,111,103,101,116,104,101,114,44,32,105,110,99,108,117,100,105,110,103,32,101,109,98,101,100,100,101,100,32,122,101,114,111,32,98,121,116,101,115,46,32,42,47,10,105,110,116,32,118,100,112,114,105,110,116,102,40,105
-        db 110,116,32,102,100,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,70,73,76,69,32,101,110,100,112,111,105,110,116,59
-        db 10,32,32,32,32,70,73,76,69,32,42,102,61,115,116,97,110,100,97,114,100,95,115,116,114,101,97,109,40,102,100,41,59,10,32,32,32,32,105,102,40,33,102,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,109,111,100,101
-        db 61,107,54,52,95,99,97,108,108,40,49,48,44,56,57,44,102,100,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,109,111,100,101,60,48,32,124,124,32,33,40,109,111,100,101,38,87,82,41,41,32,123,32,101,114,114,110
-        db 111,61,69,66,65,68,70,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,32,32,32,32,109,101,109,115,101,116,40,38,101,110,100,112,111,105,110,116,44,48,44,115,105,122,101,111,102,40,101,110,100,112,111,105,110,116
-        db 41,41,59,10,32,32,32,32,32,32,32,32,101,110,100,112,111,105,110,116,46,102,108,97,103,115,61,69,78,68,80,79,73,78,84,124,87,82,59,10,32,32,32,32,32,32,32,32,101,110,100,112,111,105,110,116,46,101,110,100,112,111,105,110
-        db 116,61,102,100,59,10,32,32,32,32,32,32,32,32,102,61,38,101,110,100,112,111,105,110,116,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,33,40,102,45,62,102,108,97,103,115,38,87,82,41,41,32,123,32,101,114,114,110,111,61
-        db 69,66,65,68,70,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,99,104,97,114,32,42,116,101,120,116,59,10,32,32,32,32,105,110,116,32,108,101,110,103,116,104,61,118,97,115,112,114,105,110,116,102,40,38,116,101
-        db 120,116,44,102,109,116,44,97,112,41,59,10,32,32,32,32,105,102,40,108,101,110,103,116,104,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,102,119,114,105,116,101,40,116,101,120,116,44,49,44,108,101,110
-        db 103,116,104,44,102,41,33,61,108,101,110,103,116,104,41,32,108,101,110,103,116,104,61,45,49,59,10,32,32,32,32,102,114,101,101,40,116,101,120,116,41,59,10,32,32,32,32,114,101,116,117,114,110,32,108,101,110,103,116,104,59,10,125,10
-        db 105,110,116,32,100,112,114,105,110,116,102,40,105,110,116,32,102,100,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,46,46,46,41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97
-        db 112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110,32,118,100
-        db 112,114,105,110,116,102,40,102,100,44,102,109,116,44,38,97,112,41,59,10,125,10,10,47,42,32,75,101,101,112,32,98,111,116,104,32,54,52,45,98,105,116,32,114,101,115,117,108,116,115,32,111,102,32,84,72,82,69,65,68,95,82,69,71
-        db 73,79,78,95,79,80,69,78,46,32,76,101,103,97,99,121,32,99,97,108,108,101,114,115,10,32,42,32,100,105,115,116,105,110,103,117,105,115,104,32,101,114,114,111,114,115,32,102,114,111,109,32,98,121,116,101,32,99,111,117,110,116,115,32
-        db 98,121,32,116,104,101,32,114,101,116,117,114,110,101,100,32,112,111,105,110,116,101,114,46,32,42,47,10,105,110,116,32,95,107,115,121,115,95,115,104,109,95,111,112,101,110,40,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,44
-        db 105,110,116,32,109,111,100,101,44,105,110,116,32,115,105,122,101,44,99,104,97,114,32,42,42,97,114,101,97,41,32,123,10,32,32,32,32,105,102,40,33,97,114,101,97,41,32,114,101,116,117,114,110,32,51,51,59,10,32,32,32,32,84,114
-        db 97,110,115,102,101,114,32,114,61,107,54,52,95,99,97,108,108,54,40,49,48,44,54,55,44,40,108,111,110,103,41,110,97,109,101,44,109,111,100,101,44,115,105,122,101,44,48,44,48,41,59,10,32,32,32,32,105,102,40,114,46,115,116,97
-        db 116,117,115,60,48,41,32,123,10,32,32,32,32,32,32,32,32,42,97,114,101,97,61,48,59,10,32,32,32,32,32,32,32,32,105,102,40,114,46,115,116,97,116,117,115,61,61,45,51,41,32,114,101,116,117,114,110,32,53,59,10,32,32,32
-        db 32,32,32,32,32,105,102,40,114,46,115,116,97,116,117,115,61,61,45,52,32,124,124,32,114,46,115,116,97,116,117,115,61,61,45,53,41,32,114,101,116,117,114,110,32,49,48,59,10,32,32,32,32,32,32,32,32,105,102,40,114,46,115,116
-        db 97,116,117,115,61,61,45,50,41,32,114,101,116,117,114,110,32,51,48,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,51,51,59,10,32,32,32,32,125,10,32,32,32,32,42,97,114,101,97,61,40,99,104,97,114,32,42,41
-        db 114,46,115,116,97,116,117,115,59,10,32,32,32,32,114,101,116,117,114,110,32,40,105,110,116,41,40,40,114,46,98,121,116,101,115,43,52,48,57,53,41,38,126,52,48,57,53,85,76,41,59,10,125,10,118,111,105,100,32,95,107,115,121,115
-        db 95,115,104,109,95,99,108,111,115,101,40,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,41,32,123,10,32,32,32,32,107,54,52,95,99,97,108,108,40,49,48,44,54,56,44,40,108,111,110,103,41,110,97,109,101,44,48,44,48
-        db 41,59,10,125,10,10,116,121,112,101,100,101,102,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,107,115,121,115,95,100,114,118,95,104,97,110,100,95,116,59,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,32,118,111
-        db 105,100,32,42,100,97,116,97,59,32,115,105,122,101,95,116,32,115,105,122,101,59,32,125,32,107,115,121,115,95,117,102,105,108,101,95,116,59,10,107,115,121,115,95,117,102,105,108,101,95,116,32,95,107,115,121,115,95,108,111,97,100,95,102
-        db 105,108,101,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,41,59,10,107,115,121,115,95,117,102,105,108,101,95,116,32,95,107,115,121,115,95,108,111,97,100,95,102,105,108,101,95,101,110,99,40,99,111,110,115,116,32,99,104
-        db 97,114,32,42,112,97,116,104,44,117,110,115,105,103,110,101,100,32,102,105,108,101,95,101,110,99,111,100,105,110,103,41,59,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,107,115,121,115,95,100,114,118,95
-        db 104,97,110,100,95,116,32,104,97,110,100,108,101,114,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,102,117,110,99,95,110,117,109,59,10,32,32,32,32,118,111,105,100,32,42,105,110,95,100,97,116,97,95,112,116
-        db 114,59,10,32,32,32,32,115,105,122,101,95,116,32,105,110,95,100,97,116,97,95,115,105,122,101,59,10,32,32,32,32,118,111,105,100,32,42,111,117,116,95,100,97,116,97,95,112,116,114,59,10,32,32,32,32,115,105,122,101,95,116,32,111
-        db 117,116,95,100,97,116,97,95,115,105,122,101,59,10,125,32,107,115,121,115,95,105,111,99,116,108,95,116,59,10,10,116,121,112,101,100,101,102,32,117,110,105,111,110,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,118,97,108,59
-        db 10,32,32,32,32,115,116,114,117,99,116,32,123,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,104,111,117,114,44,32,109,105,110,44,32,115,101,99,44,32,95,122,101,114,111,59,32,125,59,10,125,32,107,115,121,115,95,116,105,109
-        db 101,95,116,59,10,116,121,112,101,100,101,102,32,117,110,105,111,110,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,118,97,108,59,10,32,32,32,32,115,116,114,117,99,116,32,123,32,117,110,115,105,103,110,101,100,32,99,104,97
-        db 114,32,121,101,97,114,44,32,109,111,110,116,104,44,32,100,97,121,44,32,95,122,101,114,111,59,32,125,59,10,125,32,107,115,121,115,95,100,97,116,101,95,116,59,10,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116
-        db 95,116,105,99,107,95,99,111,117,110,116,40,118,111,105,100,41,59,10,117,110,115,105,103,110,101,100,32,108,111,110,103,32,95,107,115,121,115,95,103,101,116,95,110,115,95,99,111,117,110,116,40,118,111,105,100,41,59,10,107,115,121,115,95
-        db 116,105,109,101,95,116,32,95,107,115,121,115,95,103,101,116,95,116,105,109,101,40,118,111,105,100,41,59,10,107,115,121,115,95,100,97,116,101,95,116,32,95,107,115,121,115,95,103,101,116,95,100,97,116,101,40,118,111,105,100,41,59,10,10
-        db 115,105,122,101,95,116,32,95,107,115,121,115,95,103,101,116,95,114,97,109,95,115,105,122,101,40,118,111,105,100,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,107,54,52,95,99,97,108,108,54,40,49,51,44,56,53,44,48,44,48
-        db 44,48,44,48,44,48,41,46,98,121,116,101,115,32,62,62,32,49,48,59,10,125,10,115,116,97,116,105,99,32,107,115,121,115,95,117,102,105,108,101,95,116,32,107,115,121,115,95,102,105,108,101,95,98,108,111,99,107,40,84,114,97,110,115
-        db 102,101,114,32,114,41,32,123,10,32,32,32,32,107,115,121,115,95,117,102,105,108,101,95,116,32,102,105,108,101,61,123,48,44,48,125,59,10,32,32,32,32,105,102,40,114,46,115,116,97,116,117,115,62,48,41,32,123,10,32,32,32,32,32
-        db 32,32,32,102,105,108,101,46,100,97,116,97,61,40,118,111,105,100,32,42,41,114,46,115,116,97,116,117,115,59,10,32,32,32,32,32,32,32,32,102,105,108,101,46,115,105,122,101,61,114,46,98,121,116,101,115,59,10,32,32,32,32,125,10
-        db 32,32,32,32,114,101,116,117,114,110,32,102,105,108,101,59,10,125,10,107,115,121,115,95,117,102,105,108,101,95,116,32,95,107,115,121,115,95,108,111,97,100,95,102,105,108,101,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104
-        db 41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,107,115,121,115,95,102,105,108,101,95,98,108,111,99,107,40,107,54,52,95,99,97,108,108,54,40,49,48,44,53,49,44,40,108,111,110,103,41,112,97,116,104,44,48,44,48,44,48,44
-        db 48,41,41,59,10,125,10,107,115,121,115,95,117,102,105,108,101,95,116,32,95,107,115,121,115,95,108,111,97,100,95,102,105,108,101,95,101,110,99,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,44,117,110,115,105,103,110,101
-        db 100,32,101,110,99,111,100,105,110,103,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,107,115,121,115,95,102,105,108,101,95,98,108,111,99,107,40,107,54,52,95,99,97,108,108,54,40,49,48,44,55,51,44,40,108,111,110,103,41,112
-        db 97,116,104,44,101,110,99,111,100,105,110,103,44,48,44,48,44,48,41,41,59,10,125,10,107,115,121,115,95,100,114,118,95,104,97,110,100,95,116,32,95,107,115,121,115,95,108,111,97,100,95,100,114,105,118,101,114,40,99,111,110,115,116,32
-        db 99,104,97,114,32,42,110,97,109,101,41,32,123,10,32,32,32,32,108,111,110,103,32,105,100,61,107,54,52,95,99,97,108,108,40,49,51,44,49,52,52,44,40,108,111,110,103,41,110,97,109,101,44,48,44,48,41,59,10,32,32,32,32,114
-        db 101,116,117,114,110,32,105,100,62,48,63,105,100,58,48,59,10,125,10,107,115,121,115,95,100,114,118,95,104,97,110,100,95,116,32,95,107,115,121,115,95,108,111,97,100,95,100,114,105,118,101,114,95,111,112,116,40,99,111,110,115,116,32,99
-        db 104,97,114,32,42,112,97,116,104,44,99,111,110,115,116,32,99,104,97,114,32,42,97,114,103,115,41,32,123,10,32,32,32,32,108,111,110,103,32,105,100,61,107,54,52,95,99,97,108,108,40,49,51,44,49,52,53,44,40,108,111,110,103,41
-        db 112,97,116,104,44,40,108,111,110,103,41,97,114,103,115,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,105,100,62,48,63,105,100,58,48,59,10,125,10,105,110,116,32,95,107,115,121,115,95,100,114,105,118,101,114,95,99,111,110
-        db 116,114,111,108,40,107,115,121,115,95,105,111,99,116,108,95,116,32,42,105,111,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,107,54,52,95,99,97,108,108,54,40,49,51,44,49,52,54,44,40,108,111,110,103,41,105,111,44,48,44
-        db 48,44,48,44,48,41,46,115,116,97,116,117,115,59,10,125,10,105,110,116,32,95,107,115,121,115,95,119,111,114,107,95,100,114,105,118,101,114,40,107,115,121,115,95,105,111,99,116,108,95,116,32,42,105,111,41,32,123,10,32,32,32,32,105
-        db 102,40,33,105,111,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,84,114,97,110,115,102,101,114,32,114,61,107,54,52,95,99,97,108,108,54,40,49,51,44,49,52,54,44,40,108,111,110,103,41,105,111,44,48,44,48,44,48
-        db 44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,46,115,116,97,116,117,115,32,124,124,32,114,46,98,121,116,101,115,33,61,105,111,45,62,111,117,116,95,100,97,116,97,95,115,105,122,101,32,63,32,45,49,32,58,32,48,59
-        db 10,125,10,10,118,111,105,100,32,95,95,97,115,115,101,114,116,95,102,97,105,108,40,99,111,110,115,116,32,99,104,97,114,32,42,101,120,112,114,44,99,111,110,115,116,32,99,104,97,114,32,42,102,105,108,101,44,105,110,116,32,108,105,110
-        db 101,44,99,111,110,115,116,32,99,104,97,114,32,42,102,117,110,99,41,32,123,10,32,32,32,32,102,112,114,105,110,116,102,40,115,116,100,101,114,114,44,34,97,115,115,101,114,116,105,111,110,32,102,97,105,108,101,100,58,32,37,115,92,110
-        db 37,115,58,37,100,32,105,110,32,37,115,92,110,34,44,101,120,112,114,44,102,105,108,101,44,108,105,110,101,44,102,117,110,99,41,59,10,32,32,32,32,97,98,111,114,116,40,41,59,10,125,10,10,116,121,112,101,100,101,102,32,117,110,115
-        db 105,103,110,101,100,32,108,111,110,103,32,117,105,110,116,54,52,95,116,59,10,10,10,47,42,32,69,79,70,44,32,116,104,101,110,32,116,104,101,32,99,104,97,114,97,99,116,101,114,115,32,48,46,46,50,53,53,58,32,116,104,111,115,101
-        db 32,102,114,111,109,32,49,50,56,32,111,110,32,97,114,101,32,105,110,32,110,111,32,99,108,97,115,115,32,42,47,10,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,95,95,105,115,91,50,53,55,93,32,61,32,123,10,32,32,32
-        db 32,48,44,32,47,42,32,69,79,70,32,42,47,10,32,32,32,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48
-        db 52,44,32,48,120,48,48,52,44,10,32,32,32,32,48,120,48,48,52,44,32,48,120,49,48,52,44,32,48,120,49,48,52,44,32,48,120,49,48,52,44,32,48,120,49,48,52,44,32,48,120,49,48,52,44,32,48,120,48,48,52,44,32,48
-        db 120,48,48,52,44,10,32,32,32,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52
-        db 44,10,32,32,32,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,10,32,32
-        db 32,32,48,120,49,52,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,10,32,32,32,32,48,120
-        db 48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,10,32,32,32,32,48,120,52,53,57,44
-        db 32,48,120,52,53,57,44,32,48,120,52,53,57,44,32,48,120,52,53,57,44,32,48,120,52,53,57,44,32,48,120,52,53,57,44,32,48,120,52,53,57,44,32,48,120,52,53,57,44,10,32,32,32,32,48,120,52,53,57,44,32,48,120,52
-        db 53,57,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,10,32,32,32,32,48,120,48,68,48,44,32,48,120,54,53,51,44,32
-        db 48,120,54,53,51,44,32,48,120,54,53,51,44,32,48,120,54,53,51,44,32,48,120,54,53,51,44,32,48,120,54,53,51,44,32,48,120,50,53,51,44,10,32,32,32,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53
-        db 51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,10,32,32,32,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48
-        db 120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,10,32,32,32,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,48,68,48
-        db 44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,10,32,32,32,32,48,120,48,68,48,44,32,48,120,52,55,51,44,32,48,120,52,55,51,44,32,48,120,52,55,51,44,32,48,120
-        db 52,55,51,44,32,48,120,52,55,51,44,32,48,120,52,55,51,44,32,48,120,48,55,51,44,10,32,32,32,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44
-        db 32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,10,32,32,32,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48
-        db 55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,10,32,32,32,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32
-        db 48,120,48,68,48,44,32,48,120,48,48,52,10,125,59,10,10,47,42,32,71,117,101,115,116,32,108,105,98,99,32,102,111,114,32,76,80,54,52,46,32,84,104,101,32,103,101,110,101,114,97,116,111,114,32,112,114,101,112,101,110,100,115,32
-        db 116,104,101,32,111,114,105,103,105,110,97,108,32,99,116,121,112,101,32,116,97,98,108,101,46,32,42,47,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,99,108,97,115,115,95,111,102,40,105,110,116,32,99,41,32,123,10,32
-        db 32,32,32,114,101,116,117,114,110,32,40,117,110,115,105,103,110,101,100,41,99,60,50,53,54,32,63,32,95,95,105,115,91,99,43,49,93,32,58,32,48,59,10,125,10,105,110,116,32,105,115,97,108,110,117,109,40,105,110,116,32,99,41,32
-        db 123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,49,59,125,10,105,110,116,32,105,115,97,108,112,104,97,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,50
-        db 59,125,10,105,110,116,32,105,115,99,110,116,114,108,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,52,59,125,10,105,110,116,32,105,115,100,105,103,105,116,40,105,110,116,32,99,41
-        db 32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,56,59,125,10,105,110,116,32,105,115,103,114,97,112,104,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38
-        db 49,54,59,125,10,105,110,116,32,105,115,108,111,119,101,114,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,51,50,59,125,10,105,110,116,32,105,115,112,114,105,110,116,40,105,110,116
-        db 32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,54,52,59,125,10,105,110,116,32,105,115,112,117,110,99,116,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102
-        db 40,99,41,38,49,50,56,59,125,10,105,110,116,32,105,115,115,112,97,99,101,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,50,53,54,59,125,10,105,110,116,32,105,115,117,112,112
-        db 101,114,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,53,49,50,59,125,10,105,110,116,32,105,115,120,100,105,103,105,116,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32
-        db 99,108,97,115,115,95,111,102,40,99,41,38,49,48,50,52,59,125,10,105,110,116,32,105,115,98,108,97,110,107,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,61,61,39,32,39,32,124,124,32,99,61,61,39,92,116,39,59
-        db 125,10,105,110,116,32,105,115,97,115,99,105,105,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,40,117,110,115,105,103,110,101,100,41,99,60,49,50,56,59,125,10,105,110,116,32,116,111,97,115,99,105,105,40,105,110,116,32,99
-        db 41,32,123,114,101,116,117,114,110,32,99,38,49,50,55,59,125,10,10,118,111,105,100,32,42,99,97,108,108,111,99,40,115,105,122,101,95,116,32,99,111,117,110,116,44,115,105,122,101,95,116,32,115,105,122,101,41,32,123,10,32,32,32,32
-        db 105,102,40,115,105,122,101,32,38,38,32,99,111,117,110,116,62,40,115,105,122,101,95,116,41,45,49,47,115,105,122,101,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,118,111,105,100,32,42,112,61,109,97,108,108,111,99,40,99
-        db 111,117,110,116,42,115,105,122,101,41,59,10,32,32,32,32,114,101,116,117,114,110,32,112,63,109,101,109,115,101,116,40,112,44,48,44,99,111,117,110,116,42,115,105,122,101,41,58,48,59,10,125,10,105,110,116,32,109,101,109,99,109,112,40
-        db 99,111,110,115,116,32,118,111,105,100,32,42,97,44,99,111,110,115,116,32,118,111,105,100,32,42,98,44,115,105,122,101,95,116,32,110,41,32,123,10,32,32,32,32,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32
-        db 42,120,61,97,44,42,121,61,98,59,10,32,32,32,32,119,104,105,108,101,40,110,45,45,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,42,120,33,61,42,121,41,32,114,101,116,117,114,110,32,42,120,45,42,121,59,10,32,32,32
-        db 32,32,32,32,32,43,43,120,59,32,43,43,121,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,118,111,105,100,32,42,109,101,109,99,104,114,40,99,111,110,115,116,32,118,111,105,100,32,42,97,44
-        db 105,110,116,32,99,44,115,105,122,101,95,116,32,110,41,32,123,10,32,32,32,32,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,112,61,97,59,10,32,32,32,32,119,104,105,108,101,40,110,45,45,41,32,123
-        db 10,32,32,32,32,32,32,32,32,105,102,40,42,112,61,61,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,99,41,32,114,101,116,117,114,110,32,40,118,111,105,100,32,42,41,112,59,10,32,32,32,32,32,32,32,32,43,43,112,59
-        db 10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,115,105,122,101,95,116,32,115,116,114,110,108,101,110,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,115,105,122,101,95,116,32,110,41,32,123,10
-        db 32,32,32,32,115,105,122,101,95,116,32,105,61,48,59,10,32,32,32,32,119,104,105,108,101,40,105,60,110,32,38,38,32,115,91,105,93,41,32,43,43,105,59,10,32,32,32,32,114,101,116,117,114,110,32,105,59,10,125,10,105,110,116,32
-        db 115,116,114,110,99,109,112,40,99,111,110,115,116,32,99,104,97,114,32,42,97,44,99,111,110,115,116,32,99,104,97,114,32,42,98,44,115,105,122,101,95,116,32,110,41,32,123,10,32,32,32,32,119,104,105,108,101,40,110,45,45,41,32,123
-        db 10,32,32,32,32,32,32,32,32,105,102,40,42,97,33,61,42,98,32,124,124,32,33,42,97,41,32,114,101,116,117,114,110,32,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,42,97,45,40,117,110,115,105,103,110,101,100,32,99,104
-        db 97,114,41,42,98,59,10,32,32,32,32,32,32,32,32,43,43,97,59,32,43,43,98,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,99,104,97,114,32,42,115,116,114,110,99,112,121,40,99,104,97
-        db 114,32,42,100,115,116,44,99,111,110,115,116,32,99,104,97,114,32,42,115,114,99,44,115,105,122,101,95,116,32,110,41,32,123,10,32,32,32,32,115,105,122,101,95,116,32,108,101,110,61,115,116,114,110,108,101,110,40,115,114,99,44,110,41
-        db 59,10,32,32,32,32,109,101,109,99,112,121,40,100,115,116,44,115,114,99,44,108,101,110,41,59,10,32,32,32,32,105,102,40,108,101,110,60,110,41,32,109,101,109,115,101,116,40,100,115,116,43,108,101,110,44,48,44,110,45,108,101,110,41
-        db 59,10,32,32,32,32,114,101,116,117,114,110,32,100,115,116,59,10,125,10,99,104,97,114,32,42,115,116,114,110,99,97,116,40,99,104,97,114,32,42,100,115,116,44,99,111,110,115,116,32,99,104,97,114,32,42,115,114,99,44,115,105,122,101
-        db 95,116,32,110,41,32,123,10,32,32,32,32,115,105,122,101,95,116,32,111,102,102,115,101,116,61,115,116,114,108,101,110,40,100,115,116,41,44,108,101,110,61,115,116,114,110,108,101,110,40,115,114,99,44,110,41,59,10,32,32,32,32,109,101
-        db 109,99,112,121,40,100,115,116,43,111,102,102,115,101,116,44,115,114,99,44,108,101,110,41,59,10,32,32,32,32,100,115,116,91,111,102,102,115,101,116,43,108,101,110,93,61,48,59,10,32,32,32,32,114,101,116,117,114,110,32,100,115,116,59
-        db 10,125,10,99,104,97,114,32,42,115,116,114,99,97,116,40,99,104,97,114,32,42,100,115,116,44,99,111,110,115,116,32,99,104,97,114,32,42,115,114,99,41,32,123,10,32,32,32,32,115,116,114,99,112,121,40,100,115,116,43,115,116,114,108
-        db 101,110,40,100,115,116,41,44,115,114,99,41,59,10,32,32,32,32,114,101,116,117,114,110,32,100,115,116,59,10,125,10,99,104,97,114,32,42,115,116,114,100,117,112,40,99,111,110,115,116,32,99,104,97,114,32,42,115,41,32,123,10,32,32
-        db 32,32,115,105,122,101,95,116,32,110,61,115,116,114,108,101,110,40,115,41,43,49,59,10,32,32,32,32,99,104,97,114,32,42,100,61,109,97,108,108,111,99,40,110,41,59,10,32,32,32,32,114,101,116,117,114,110,32,100,63,109,101,109,99
-        db 112,121,40,100,44,115,44,110,41,58,48,59,10,125,10,99,104,97,114,32,42,115,116,114,99,104,114,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,105,110,116,32,99,41,32,123,10,32,32,32,32,100,111,32,123,10,32,32,32,32
-        db 32,32,32,32,105,102,40,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,42,115,61,61,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,99,41,32,114,101,116,117,114,110,32,40,99,104,97,114,32,42,41,115,59,10,32,32
-        db 32,32,125,32,119,104,105,108,101,40,42,115,43,43,41,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,99,104,97,114,32,42,115,116,114,114,99,104,114,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,105,110,116
-        db 32,99,41,32,123,10,32,32,32,32,99,104,97,114,32,42,108,97,115,116,61,48,59,10,32,32,32,32,100,111,32,123,10,32,32,32,32,32,32,32,32,105,102,40,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,42,115,61,61,40
-        db 117,110,115,105,103,110,101,100,32,99,104,97,114,41,99,41,32,108,97,115,116,61,40,99,104,97,114,32,42,41,115,59,10,32,32,32,32,125,32,119,104,105,108,101,40,42,115,43,43,41,59,10,32,32,32,32,114,101,116,117,114,110,32,108
-        db 97,115,116,59,10,125,10,99,104,97,114,32,42,115,116,114,115,116,114,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,111,110,115,116,32,99,104,97,114,32,42,115,117,98,41,32,123,10,32,32,32,32,115,105,122,101,95,116,32
-        db 110,61,115,116,114,108,101,110,40,115,117,98,41,59,10,32,32,32,32,105,102,40,33,110,41,32,114,101,116,117,114,110,32,40,99,104,97,114,32,42,41,115,59,10,32,32,32,32,119,104,105,108,101,40,42,115,41,32,123,10,32,32,32,32
-        db 32,32,32,32,105,102,40,42,115,61,61,42,115,117,98,32,38,38,32,33,115,116,114,110,99,109,112,40,115,44,115,117,98,44,110,41,41,32,114,101,116,117,114,110,32,40,99,104,97,114,32,42,41,115,59,10,32,32,32,32,32,32,32,32
-        db 43,43,115,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,115,105,122,101,95,116,32,115,116,114,115,112,110,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,111,110,115,116,32,99,104,97
-        db 114,32,42,115,101,116,41,32,123,10,32,32,32,32,115,105,122,101,95,116,32,110,61,48,59,10,32,32,32,32,119,104,105,108,101,40,115,91,110,93,32,38,38,32,115,116,114,99,104,114,40,115,101,116,44,115,91,110,93,41,41,32,43,43
-        db 110,59,10,32,32,32,32,114,101,116,117,114,110,32,110,59,10,125,10,115,105,122,101,95,116,32,115,116,114,99,115,112,110,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,111,110,115,116,32,99,104,97,114,32,42,115,101,116,41
-        db 32,123,10,32,32,32,32,115,105,122,101,95,116,32,110,61,48,59,10,32,32,32,32,119,104,105,108,101,40,115,91,110,93,32,38,38,32,33,115,116,114,99,104,114,40,115,101,116,44,115,91,110,93,41,41,32,43,43,110,59,10,32,32,32
-        db 32,114,101,116,117,114,110,32,110,59,10,125,10,99,104,97,114,32,42,115,116,114,112,98,114,107,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,111,110,115,116,32,99,104,97,114,32,42,115,101,116,41,32,123,10,32,32,32,32
-        db 115,43,61,115,116,114,99,115,112,110,40,115,44,115,101,116,41,59,10,32,32,32,32,114,101,116,117,114,110,32,42,115,63,40,99,104,97,114,32,42,41,115,58,48,59,10,125,10,99,104,97,114,32,42,115,116,114,116,111,107,95,114,40,99
-        db 104,97,114,32,42,115,44,99,111,110,115,116,32,99,104,97,114,32,42,100,101,108,105,109,44,99,104,97,114,32,42,42,110,101,120,116,41,32,123,10,32,32,32,32,105,102,40,33,115,41,32,115,61,42,110,101,120,116,59,10,32,32,32,32
-        db 105,102,40,33,115,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,115,43,61,115,116,114,115,112,110,40,115,44,100,101,108,105,109,41,59,10,32,32,32,32,99,104,97,114,32,42,101,110,100,61,115,43,115,116,114,99,115,112,110
-        db 40,115,44,100,101,108,105,109,41,59,10,32,32,32,32,105,102,40,42,101,110,100,41,32,42,101,110,100,43,43,61,48,59,10,32,32,32,32,42,110,101,120,116,61,101,110,100,59,10,32,32,32,32,114,101,116,117,114,110,32,42,115,63,115
-        db 58,48,59,10,125,10,99,104,97,114,32,42,115,116,114,116,111,107,40,99,104,97,114,32,42,115,44,99,111,110,115,116,32,99,104,97,114,32,42,100,101,108,105,109,41,32,123,10,32,32,32,32,115,116,97,116,105,99,32,99,104,97,114,32
-        db 42,110,101,120,116,59,10,32,32,32,32,114,101,116,117,114,110,32,115,116,114,116,111,107,95,114,40,115,44,100,101,108,105,109,44,38,110,101,120,116,41,59,10,125,10,10,47,42,32,67,45,108,111,99,97,108,101,32,99,111,108,108,97,116
-        db 105,111,110,32,117,115,101,115,32,98,121,116,101,32,111,114,100,101,114,46,32,65,115,32,119,105,116,104,32,116,104,101,32,111,114,105,103,105,110,97,108,32,75,84,67,67,32,114,111,117,116,105,110,101,44,10,32,42,32,116,101,114,109,105
-        db 110,97,116,101,32,97,32,115,104,111,114,116,101,110,101,100,32,107,101,121,32,119,104,101,110,101,118,101,114,32,115,112,97,99,101,32,105,115,32,97,118,97,105,108,97,98,108,101,46,32,42,47,10,115,105,122,101,95,116,32,115,116,114,120
-        db 102,114,109,40,99,104,97,114,32,42,100,115,116,44,99,111,110,115,116,32,99,104,97,114,32,42,115,114,99,44,115,105,122,101,95,116,32,110,41,32,123,10,32,32,32,32,115,105,122,101,95,116,32,108,101,110,61,115,116,114,108,101,110,40
-        db 115,114,99,41,59,10,32,32,32,32,105,102,40,110,41,32,123,10,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,99,111,112,121,61,108,101,110,60,110,63,108,101,110,58,110,45,49,59,10,32,32,32,32,32,32,32,32,109,101,109
-        db 99,112,121,40,100,115,116,44,115,114,99,44,99,111,112,121,41,59,10,32,32,32,32,32,32,32,32,100,115,116,91,99,111,112,121,93,61,48,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,108,101,110,59,10,125,10
-        db 99,104,97,114,32,42,115,116,114,114,101,118,40,99,104,97,114,32,42,115,41,32,123,10,32,32,32,32,105,102,40,33,115,32,124,124,32,33,42,115,41,32,114,101,116,117,114,110,32,115,59,10,32,32,32,32,99,104,97,114,32,42,97,61
-        db 115,44,42,98,61,115,43,115,116,114,108,101,110,40,115,41,45,49,59,10,32,32,32,32,119,104,105,108,101,40,97,60,98,41,32,123,10,32,32,32,32,32,32,32,32,99,104,97,114,32,118,61,42,97,59,10,32,32,32,32,32,32,32,32
-        db 42,97,43,43,61,42,98,59,10,32,32,32,32,32,32,32,32,42,98,45,45,61,118,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,115,59,10,125,10,10,105,110,116,32,101,114,114,110,111,59,10,115,116,97,116,105
-        db 99,32,105,110,116,32,100,105,103,105,116,95,118,97,108,117,101,40,117,110,115,105,103,110,101,100,32,99,104,97,114,32,99,41,32,123,10,32,32,32,32,105,102,40,105,115,100,105,103,105,116,40,99,41,41,32,114,101,116,117,114,110,32,99
-        db 45,39,48,39,59,10,32,32,32,32,105,102,40,105,115,97,108,112,104,97,40,99,41,41,32,114,101,116,117,114,110,32,40,99,124,51,50,41,45,39,97,39,43,49,48,59,10,32,32,32,32,114,101,116,117,114,110,32,51,54,59,10,125,10
-        db 115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,112,97,114,115,101,95,105,110,116,101,103,101,114,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,104,97,114,32,42,42,101,110,100,44,105,110,116,32
-        db 98,97,115,101,44,105,110,116,32,117,110,115,41,32,123,10,32,32,32,32,105,102,40,101,110,100,41,32,42,101,110,100,61,40,99,104,97,114,32,42,41,115,59,10,32,32,32,32,105,102,40,98,97,115,101,32,38,38,32,40,98,97,115,101
-        db 60,50,32,124,124,32,98,97,115,101,62,51,54,41,41,32,123,101,114,114,110,111,61,50,50,59,32,114,101,116,117,114,110,32,48,59,125,10,32,32,32,32,119,104,105,108,101,40,105,115,115,112,97,99,101,40,42,115,41,41,32,43,43,115
-        db 59,10,32,32,32,32,105,110,116,32,110,101,103,97,116,105,118,101,61,42,115,61,61,39,45,39,59,10,32,32,32,32,105,102,40,110,101,103,97,116,105,118,101,32,124,124,32,42,115,61,61,39,43,39,41,32,43,43,115,59,10,32,32,32
-        db 32,105,102,40,40,98,97,115,101,61,61,48,32,124,124,32,98,97,115,101,61,61,49,54,41,32,38,38,32,115,91,48,93,61,61,39,48,39,32,38,38,32,40,115,91,49,93,61,61,39,120,39,32,124,124,32,115,91,49,93,61,61,39,88
-        db 39,41,32,38,38,32,105,115,120,100,105,103,105,116,40,115,91,50,93,41,41,32,123,10,32,32,32,32,32,32,32,32,115,43,61,50,59,10,32,32,32,32,32,32,32,32,98,97,115,101,61,49,54,59,10,32,32,32,32,125,10,32,32,32
-        db 32,105,102,40,33,98,97,115,101,41,32,98,97,115,101,61,42,115,61,61,39,48,39,63,56,58,49,48,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,108,105,109,105,116,61,117,110,115,63,126,48,85,76,58,40
-        db 126,48,85,76,62,62,49,41,43,110,101,103,97,116,105,118,101,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,118,97,108,117,101,61,48,44,99,117,116,111,102,102,61,108,105,109,105,116,47,98,97,115,101,59,10
-        db 32,32,32,32,105,110,116,32,111,118,101,114,102,108,111,119,61,48,44,100,105,103,105,116,59,10,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,102,105,114,115,116,61,115,59,10,32,32,32,32,119,104,105,108,101,40,40,100,105
-        db 103,105,116,61,100,105,103,105,116,95,118,97,108,117,101,40,42,115,41,41,60,98,97,115,101,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,118,97,108,117,101,62,99,117,116,111,102,102,32,124,124,32,40,118,97,108,117,101,61,61
-        db 99,117,116,111,102,102,32,38,38,32,40,117,110,115,105,103,110,101,100,41,100,105,103,105,116,62,108,105,109,105,116,37,98,97,115,101,41,41,32,111,118,101,114,102,108,111,119,61,49,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32
-        db 118,97,108,117,101,61,118,97,108,117,101,42,98,97,115,101,43,100,105,103,105,116,59,10,32,32,32,32,32,32,32,32,43,43,115,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,101,110,100,32,38,38,32,115,33,61,102,105,114,115
-        db 116,41,32,42,101,110,100,61,40,99,104,97,114,32,42,41,115,59,10,32,32,32,32,105,102,40,111,118,101,114,102,108,111,119,41,32,123,101,114,114,110,111,61,51,52,59,32,114,101,116,117,114,110,32,117,110,115,63,108,105,109,105,116,58
-        db 110,101,103,97,116,105,118,101,63,45,108,105,109,105,116,58,108,105,109,105,116,59,125,10,32,32,32,32,114,101,116,117,114,110,32,110,101,103,97,116,105,118,101,63,45,118,97,108,117,101,58,118,97,108,117,101,59,10,125,10,108,111,110,103
-        db 32,115,116,114,116,111,108,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,104,97,114,32,42,42,101,110,100,44,105,110,116,32,98,97,115,101,41,32,123,114,101,116,117,114,110,32,112,97,114,115,101,95,105,110,116,101,103,101,114
-        db 40,115,44,101,110,100,44,98,97,115,101,44,48,41,59,125,10,117,110,115,105,103,110,101,100,32,108,111,110,103,32,115,116,114,116,111,117,108,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,104,97,114,32,42,42,101,110,100,44
-        db 105,110,116,32,98,97,115,101,41,32,123,114,101,116,117,114,110,32,112,97,114,115,101,95,105,110,116,101,103,101,114,40,115,44,101,110,100,44,98,97,115,101,44,49,41,59,125,10,108,111,110,103,32,108,111,110,103,32,115,116,114,116,111,108
-        db 108,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,104,97,114,32,42,42,101,110,100,44,105,110,116,32,98,97,115,101,41,32,123,114,101,116,117,114,110,32,115,116,114,116,111,108,40,115,44,101,110,100,44,98,97,115,101,41,59
-        db 125,10,117,110,115,105,103,110,101,100,32,108,111,110,103,32,108,111,110,103,32,115,116,114,116,111,117,108,108,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,104,97,114,32,42,42,101,110,100,44,105,110,116,32,98,97,115,101,41
-        db 32,123,114,101,116,117,114,110,32,115,116,114,116,111,117,108,40,115,44,101,110,100,44,98,97,115,101,41,59,125,10,105,110,116,32,97,116,111,105,40,99,111,110,115,116,32,99,104,97,114,32,42,115,41,32,123,114,101,116,117,114,110,32,115
-        db 116,114,116,111,108,40,115,44,48,44,49,48,41,59,125,10,108,111,110,103,32,97,116,111,108,40,99,111,110,115,116,32,99,104,97,114,32,42,115,41,32,123,114,101,116,117,114,110,32,115,116,114,116,111,108,40,115,44,48,44,49,48,41,59
-        db 125,10,108,111,110,103,32,108,111,110,103,32,97,116,111,108,108,40,99,111,110,115,116,32,99,104,97,114,32,42,115,41,32,123,114,101,116,117,114,110,32,115,116,114,116,111,108,40,115,44,48,44,49,48,41,59,125,10,10,47,42,32,75,101
-        db 101,112,32,99,111,109,112,97,114,97,116,111,114,32,97,110,100,32,114,101,99,111,114,100,32,119,105,100,116,104,32,111,110,32,116,104,101,32,115,116,97,99,107,32,115,111,32,99,97,108,108,98,97,99,107,115,32,109,97,121,32,115,111,114
-        db 116,10,32,42,32,97,110,111,116,104,101,114,32,97,114,114,97,121,46,32,66,121,116,101,32,115,119,97,112,115,32,119,111,114,107,32,102,111,114,32,112,97,99,107,101,100,32,97,110,100,32,117,110,97,108,105,103,110,101,100,32,114,101,99
-        db 111,114,100,115,46,32,42,47,10,116,121,112,101,100,101,102,32,105,110,116,32,40,42,107,54,52,95,99,111,109,112,97,114,101,41,40,99,111,110,115,116,32,118,111,105,100,32,42,44,99,111,110,115,116,32,118,111,105,100,32,42,41,59,10
-        db 115,116,97,116,105,99,32,118,111,105,100,32,115,119,97,112,95,114,101,99,111,114,100,40,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,97,44,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,98,44,115,105,122,101,95,116
-        db 32,119,105,100,116,104,41,32,123,10,32,32,32,32,119,104,105,108,101,40,119,105,100,116,104,45,45,41,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,99,61,42,97,59,10,32,32,32,32,32
-        db 32,32,32,42,97,43,43,61,42,98,59,10,32,32,32,32,32,32,32,32,42,98,43,43,61,99,59,10,32,32,32,32,125,10,125,10,115,116,97,116,105,99,32,118,111,105,100,32,115,105,102,116,95,100,111,119,110,40,117,110,115,105,103,110
-        db 101,100,32,99,104,97,114,32,42,98,97,115,101,44,115,105,122,101,95,116,32,114,111,111,116,44,115,105,122,101,95,116,32,99,111,117,110,116,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,115,105
-        db 122,101,95,116,32,119,105,100,116,104,44,107,54,52,95,99,111,109,112,97,114,101,32,99,111,109,112,97,114,101,41,32,123,10,32,32,32,32,119,104,105,108,101,40,114,111,111,116,60,99,111,117,110,116,47,50,41,32,123,10,32,32,32,32
-        db 32,32,32,32,115,105,122,101,95,116,32,99,104,105,108,100,61,114,111,111,116,42,50,43,49,59,10,32,32,32,32,32,32,32,32,105,102,40,99,104,105,108,100,43,49,60,99,111,117,110,116,32,38,38,32,99,111,109,112,97,114,101,40,98
-        db 97,115,101,43,99,104,105,108,100,42,119,105,100,116,104,44,98,97,115,101,43,40,99,104,105,108,100,43,49,41,42,119,105,100,116,104,41,60,48,41,10,32,32,32,32,32,32,32,32,32,32,32,32,99,104,105,108,100,43,43,59,10,32,32
-        db 32,32,32,32,32,32,105,102,40,99,111,109,112,97,114,101,40,98,97,115,101,43,114,111,111,116,42,119,105,100,116,104,44,98,97,115,101,43,99,104,105,108,100,42,119,105,100,116,104,41,62,61,48,41,32,98,114,101,97,107,59,10,32,32
-        db 32,32,32,32,32,32,115,119,97,112,95,114,101,99,111,114,100,40,98,97,115,101,43,114,111,111,116,42,119,105,100,116,104,44,98,97,115,101,43,99,104,105,108,100,42,119,105,100,116,104,44,119,105,100,116,104,41,59,10,32,32,32,32,32
-        db 32,32,32,114,111,111,116,61,99,104,105,108,100,59,10,32,32,32,32,125,10,125,10,118,111,105,100,32,113,115,111,114,116,40,118,111,105,100,32,42,100,97,116,97,44,115,105,122,101,95,116,32,99,111,117,110,116,44,115,105,122,101,95,116
-        db 32,119,105,100,116,104,44,107,54,52,95,99,111,109,112,97,114,101,32,99,111,109,112,97,114,101,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,98,97,115,101,61,100,97,116,97,59,10,32,32,32,32
-        db 105,102,40,99,111,117,110,116,60,50,32,124,124,32,33,119,105,100,116,104,32,124,124,32,99,111,117,110,116,62,40,115,105,122,101,95,116,41,45,49,47,119,105,100,116,104,41,32,114,101,116,117,114,110,59,10,32,32,32,32,102,111,114,40
-        db 115,105,122,101,95,116,32,105,61,99,111,117,110,116,47,50,59,105,62,48,59,105,45,45,41,32,115,105,102,116,95,100,111,119,110,40,98,97,115,101,44,105,45,49,44,99,111,117,110,116,44,119,105,100,116,104,44,99,111,109,112,97,114,101
-        db 41,59,10,32,32,32,32,119,104,105,108,101,40,99,111,117,110,116,62,49,41,32,123,10,32,32,32,32,32,32,32,32,45,45,99,111,117,110,116,59,10,32,32,32,32,32,32,32,32,115,119,97,112,95,114,101,99,111,114,100,40,98,97,115
-        db 101,44,98,97,115,101,43,99,111,117,110,116,42,119,105,100,116,104,44,119,105,100,116,104,41,59,10,32,32,32,32,32,32,32,32,115,105,102,116,95,100,111,119,110,40,98,97,115,101,44,48,44,99,111,117,110,116,44,119,105,100,116,104,44
-        db 99,111,109,112,97,114,101,41,59,10,32,32,32,32,125,10,125,10,118,111,105,100,32,42,98,115,101,97,114,99,104,40,99,111,110,115,116,32,118,111,105,100,32,42,107,101,121,44,99,111,110,115,116,32,118,111,105,100,32,42,100,97,116,97
-        db 44,115,105,122,101,95,116,32,99,111,117,110,116,44,115,105,122,101,95,116,32,119,105,100,116,104,44,107,54,52,95,99,111,109,112,97,114,101,32,99,111,109,112,97,114,101,41,32,123,10,32,32,32,32,99,111,110,115,116,32,117,110,115,105
-        db 103,110,101,100,32,99,104,97,114,32,42,98,97,115,101,61,100,97,116,97,59,10,32,32,32,32,105,102,40,33,119,105,100,116,104,32,124,124,32,99,111,117,110,116,62,40,115,105,122,101,95,116,41,45,49,47,119,105,100,116,104,41,32,114
-        db 101,116,117,114,110,32,48,59,10,32,32,32,32,115,105,122,101,95,116,32,108,111,61,48,44,104,105,61,99,111,117,110,116,59,10,32,32,32,32,119,104,105,108,101,40,108,111,60,104,105,41,32,123,10,32,32,32,32,32,32,32,32,115,105
-        db 122,101,95,116,32,109,105,100,61,108,111,43,40,104,105,45,108,111,41,47,50,59,10,32,32,32,32,32,32,32,32,99,111,110,115,116,32,118,111,105,100,32,42,114,101,99,111,114,100,61,98,97,115,101,43,109,105,100,42,119,105,100,116,104
-        db 59,10,32,32,32,32,32,32,32,32,105,110,116,32,111,114,100,101,114,61,99,111,109,112,97,114,101,40,107,101,121,44,114,101,99,111,114,100,41,59,10,32,32,32,32,32,32,32,32,105,102,40,33,111,114,100,101,114,41,32,114,101,116,117
-        db 114,110,32,40,118,111,105,100,32,42,41,114,101,99,111,114,100,59,10,32,32,32,32,32,32,32,32,105,102,40,111,114,100,101,114,60,48,41,32,104,105,61,109,105,100,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,108,111,61,109
-        db 105,100,43,49,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,10,10,99,104,97,114,42,32,95,95,114,101,118,101,114,115,101,40,99,104,97,114,42,32,115,116,114,44,32,115,105,122,101,95,116,32
-        db 108,101,110,41,10,123,10,32,32,32,32,99,104,97,114,32,116,109,112,44,32,42,115,114,99,44,32,42,100,115,116,59,10,32,32,32,32,105,102,32,40,115,116,114,32,33,61,32,48,41,32,123,10,32,32,32,32,32,32,32,32,105,102,32
-        db 40,108,101,110,32,62,32,49,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,115,114,99,32,61,32,115,116,114,59,10,32,32,32,32,32,32,32,32,32,32,32,32,100,115,116,32,61,32,115,114,99,32,43,32,108,101,110,32,45
-        db 32,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,32,40,115,114,99,32,60,32,100,115,116,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,116,109,112,32,61,32,42,115,114,99,59,10
-        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,42,115,114,99,43,43,32,61,32,42,100,115,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,42,100,115,116,45,45,32,61,32,116,109,112,59,10,32,32,32
-        db 32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,115,116,114,59,10,125,10,10,47,42,32,105,116,111,97,32,102,114,111,109,32,75,38,82,32,42
-        db 47,10,118,111,105,100,32,105,116,111,97,40,105,110,116,32,105,110,112,117,116,44,32,99,104,97,114,32,115,91,93,41,10,123,10,32,32,32,32,105,110,116,32,105,44,32,115,105,103,110,59,32,117,110,115,105,103,110,101,100,32,110,61,105
-        db 110,112,117,116,59,10,10,32,32,32,32,105,102,32,40,40,115,105,103,110,32,61,32,105,110,112,117,116,41,32,60,32,48,41,32,47,42,32,114,101,99,111,114,100,32,115,105,103,110,32,42,47,10,32,32,32,32,32,32,32,32,110,32,61
-        db 32,45,110,59,32,47,42,32,109,97,107,101,32,110,32,112,111,115,105,116,105,118,101,32,42,47,10,32,32,32,32,105,32,61,32,48,59,10,10,32,32,32,32,100,111,32,123,32,47,42,32,103,101,110,101,114,97,116,101,32,100,105,103,105
-        db 116,115,32,105,110,32,114,101,118,101,114,115,101,32,111,114,100,101,114,32,42,47,10,32,32,32,32,32,32,32,32,115,91,105,43,43,93,32,61,32,110,32,37,32,49,48,32,43,32,39,48,39,59,32,47,42,32,103,101,116,32,110,101,120
-        db 116,32,100,105,103,105,116,32,42,47,10,32,32,32,32,125,32,119,104,105,108,101,32,40,40,110,32,47,61,32,49,48,41,32,62,32,48,41,59,32,47,42,32,100,101,108,101,116,101,32,105,116,32,42,47,10,10,32,32,32,32,105,102,32
-        db 40,115,105,103,110,32,60,32,48,41,10,32,32,32,32,32,32,32,32,115,91,105,43,43,93,32,61,32,39,45,39,59,10,10,32,32,32,32,95,95,114,101,118,101,114,115,101,40,115,44,32,105,41,59,10,32,32,32,32,115,91,105,93,32
-        db 61,32,39,92,48,39,59,10,32,32,32,32,114,101,116,117,114,110,59,10,125,10,10,47,42,32,65,100,97,112,116,101,100,32,102,114,111,109,32,75,84,67,67,32,108,105,98,99,46,111,98,106,47,115,111,117,114,99,101,47,115,116,100,108
-        db 105,98,47,115,116,114,110,116,111,108,100,46,99,46,10,32,32,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,49,57,57,52,32,68,74,32,68,101,108,111,114,105,101,44,32,115,101,101,32,67,79,80,89,73,78,71,46,68,74,32
-        db 102,111,114,32,100,101,116,97,105,108,115,46,10,32,32,32,83,116,114,105,110,103,115,32,99,97,110,32,114,101,119,105,110,100,32,97,110,32,105,110,99,111,109,112,108,101,116,101,32,101,120,112,111,110,101,110,116,46,32,70,105,108,101,115
-        db 32,111,110,108,121,32,104,97,118,101,32,111,110,101,32,98,121,116,101,10,32,32,32,111,102,32,112,117,115,104,98,97,99,107,44,32,115,111,32,97,32,99,111,110,115,117,109,101,100,32,98,117,116,32,105,110,99,111,109,112,108,101,116,101
-        db 32,112,114,101,102,105,120,32,102,97,105,108,115,32,116,104,101,32,109,97,116,99,104,46,32,42,47,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,116,101,120
-        db 116,59,10,32,32,32,32,115,105,122,101,95,116,32,108,101,102,116,59,10,32,32,32,32,118,111,105,100,32,42,115,116,114,101,97,109,59,10,32,32,32,32,105,110,116,32,40,42,112,101,101,107,41,40,118,111,105,100,32,42,41,59,10,32
-        db 32,32,32,118,111,105,100,32,40,42,116,97,107,101,41,40,118,111,105,100,32,42,41,59,10,125,32,70,108,111,97,116,73,110,112,117,116,59,10,10,115,116,97,116,105,99,32,105,110,116,32,102,112,95,112,101,101,107,40,70,108,111,97,116
-        db 73,110,112,117,116,32,42,105,110,41,32,123,10,32,32,32,32,105,102,40,33,105,110,45,62,108,101,102,116,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,105,110,45,62,115,116,114,101,97,109,41,32,114,101,116
-        db 117,114,110,32,105,110,45,62,112,101,101,107,40,105,110,45,62,115,116,114,101,97,109,41,59,10,32,32,32,32,114,101,116,117,114,110,32,42,105,110,45,62,116,101,120,116,63,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,42,105
-        db 110,45,62,116,101,120,116,58,45,49,59,10,125,10,115,116,97,116,105,99,32,118,111,105,100,32,102,112,95,116,97,107,101,40,70,108,111,97,116,73,110,112,117,116,32,42,105,110,41,32,123,10,32,32,32,32,105,102,40,105,110,45,62,115
-        db 116,114,101,97,109,41,32,105,110,45,62,116,97,107,101,40,105,110,45,62,115,116,114,101,97,109,41,59,10,32,32,32,32,101,108,115,101,32,43,43,105,110,45,62,116,101,120,116,59,10,32,32,32,32,45,45,105,110,45,62,108,101,102,116
-        db 59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,102,112,95,119,111,114,100,40,70,108,111,97,116,73,110,112,117,116,32,42,105,110,44,99,111,110,115,116,32,99,104,97,114,32,42,119,111,114,100,41,32,123,10,32,32,32,32,119,104
-        db 105,108,101,40,42,119,111,114,100,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,40,102,112,95,112,101,101,107,40,105,110,41,124,51,50,41,33,61,42,119,111,114,100,43,43,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32
-        db 32,32,32,32,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,49,59,10,125,10,10,116,121,112,101,100,101,102,32,117,110,105,111,110,32,123,10,32,32,32,32,108,111,110
-        db 103,32,100,111,117,98,108,101,32,118,97,108,117,101,59,10,32,32,32,32,115,116,114,117,99,116,32,123,117,110,115,105,103,110,101,100,32,108,111,110,103,32,109,59,32,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,115,101,59,125
-        db 32,98,105,116,115,59,10,125,32,70,108,111,97,116,56,48,59,10,115,116,97,116,105,99,32,108,111,110,103,32,100,111,117,98,108,101,32,102,112,95,98,105,116,115,40,117,110,115,105,103,110,101,100,32,108,111,110,103,32,109,44,117,110,115
-        db 105,103,110,101,100,32,101,120,112,111,110,101,110,116,41,32,123,10,32,32,32,32,70,108,111,97,116,56,48,32,120,59,10,32,32,32,32,120,46,98,105,116,115,46,109,61,109,59,10,32,32,32,32,120,46,98,105,116,115,46,115,101,61,101
-        db 120,112,111,110,101,110,116,59,10,32,32,32,32,114,101,116,117,114,110,32,120,46,118,97,108,117,101,59,10,125,10,10,47,42,32,82,101,116,97,105,110,32,116,104,101,32,108,101,97,100,105,110,103,32,54,52,32,115,105,103,110,105,102,105
-        db 99,97,110,116,32,98,105,116,115,32,97,110,100,32,116,119,111,32,114,111,117,110,100,105,110,103,32,98,105,116,115,46,32,83,99,97,108,101,10,32,32,32,99,111,117,110,116,115,32,112,111,119,101,114,115,32,111,102,32,116,119,111,32,114
-        db 101,108,97,116,105,118,101,32,116,111,32,116,104,101,32,108,97,115,116,32,98,105,116,32,114,101,116,97,105,110,101,100,46,32,42,47,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,117,110,115,105,103,110
-        db 101,100,32,108,111,110,103,32,109,59,10,32,32,32,32,108,111,110,103,32,115,99,97,108,101,59,10,32,32,32,32,105,110,116,32,98,105,116,115,44,103,117,97,114,100,44,115,116,105,99,107,121,59,10,125,32,72,101,120,73,110,112,117,116
-        db 59,10,115,116,97,116,105,99,32,118,111,105,100,32,102,112,95,100,105,103,105,116,40,72,101,120,73,110,112,117,116,32,42,120,44,105,110,116,32,100,105,103,105,116,41,32,123,10,32,32,32,32,102,111,114,40,105,110,116,32,109,97,115,107
-        db 61,56,59,109,97,115,107,59,109,97,115,107,62,62,61,49,41,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,98,105,116,61,33,33,40,100,105,103,105,116,38,109,97,115,107,41,59,10,32,32,32,32,32,32,32,32,105,102,40,120
-        db 45,62,98,105,116,115,60,54,52,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,120,45,62,98,105,116,115,32,38,38,32,33,98,105,116,41,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32
-        db 32,32,32,32,120,45,62,109,61,40,120,45,62,109,60,60,49,41,124,98,105,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,43,43,120,45,62,98,105,116,115,59,10,32,32,32,32,32,32,32,32,125,32,101,108,115,101,32,123,10
-        db 32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,120,45,62,103,117,97,114,100,60,48,41,32,120,45,62,103,117,97,114,100,61,98,105,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,120,45,62,115,116,105
-        db 99,107,121,124,61,98,105,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,43,43,120,45,62,115,99,97,108,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,125,10,10,47,42,32,82,111,117,110,100,32,100,105
-        db 114,101,99,116,108,121,32,116,111,32,116,104,101,32,114,101,113,117,101,115,116,101,100,32,112,114,101,99,105,115,105,111,110,44,32,105,110,99,108,117,100,105,110,103,32,116,104,101,32,115,117,98,110,111,114,109,97,108,10,32,32,32,98,111
-        db 117,110,100,97,114,121,46,32,82,101,116,117,114,110,105,110,103,32,116,104,101,32,114,101,115,117,108,116,32,105,110,32,97,110,32,120,56,55,32,114,101,103,105,115,116,101,114,32,105,115,32,116,104,101,110,32,101,120,97,99,116,46,32,42
-        db 47,10,115,116,97,116,105,99,32,108,111,110,103,32,100,111,117,98,108,101,32,102,112,95,104,101,120,40,72,101,120,73,110,112,117,116,32,42,120,44,105,110,116,32,112,114,101,99,105,115,105,111,110,41,32,123,10,32,32,32,32,117,110,115
-        db 105,103,110,101,100,32,108,111,110,103,32,109,61,120,45,62,109,59,10,32,32,32,32,105,102,40,33,109,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,105,110,116,32,109,105,110,61,112,114,101,99,105,115,105,111,110,61,61,50
-        db 52,63,45,49,52,57,58,112,114,101,99,105,115,105,111,110,61,61,53,51,63,45,49,48,55,52,58,45,49,54,52,52,53,59,10,32,32,32,32,105,110,116,32,109,97,120,61,112,114,101,99,105,115,105,111,110,61,61,50,52,63,49,50,55
-        db 58,112,114,101,99,105,115,105,111,110,61,61,53,51,63,49,48,50,51,58,49,54,51,56,51,59,10,32,32,32,32,108,111,110,103,32,115,99,97,108,101,61,120,45,62,115,99,97,108,101,59,10,32,32,32,32,105,110,116,32,103,117,97,114
-        db 100,61,120,45,62,103,117,97,114,100,62,48,44,115,116,105,99,107,121,61,120,45,62,115,116,105,99,107,121,59,10,32,32,32,32,105,110,116,32,98,105,116,115,61,120,45,62,98,105,116,115,59,10,32,32,32,32,119,104,105,108,101,40,98
-        db 105,116,115,32,38,38,32,40,98,105,116,115,62,112,114,101,99,105,115,105,111,110,32,124,124,32,115,99,97,108,101,60,109,105,110,41,41,32,123,10,32,32,32,32,32,32,32,32,115,116,105,99,107,121,124,61,103,117,97,114,100,59,10,32
-        db 32,32,32,32,32,32,32,103,117,97,114,100,61,109,38,49,59,10,32,32,32,32,32,32,32,32,109,62,62,61,49,59,10,32,32,32,32,32,32,32,32,43,43,115,99,97,108,101,59,10,32,32,32,32,32,32,32,32,45,45,98,105,116,115
-        db 59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,115,99,97,108,101,60,109,105,110,41,32,123,101,114,114,110,111,61,51,52,59,114,101,116,117,114,110,32,48,59,125,10,32,32,32,32,105,102,40,103,117,97,114,100,32,38,38,32,40
-        db 115,116,105,99,107,121,32,124,124,32,40,109,38,49,41,41,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,43,43,109,61,61,48,41,32,123,109,61,49,59,115,99,97,108,101,43,61,54,52,59,125,10,32,32,32,32,125,10,32,32
-        db 32,32,105,102,40,33,109,41,32,123,101,114,114,110,111,61,51,52,59,114,101,116,117,114,110,32,48,59,125,10,32,32,32,32,119,104,105,108,101,40,33,40,109,62,62,54,51,41,32,38,38,32,115,99,97,108,101,62,45,49,54,52,52,53
-        db 41,32,123,109,60,60,61,49,59,45,45,115,99,97,108,101,59,125,10,32,32,32,32,108,111,110,103,32,116,111,112,61,115,99,97,108,101,43,54,51,59,10,32,32,32,32,105,102,40,116,111,112,62,109,97,120,41,32,123,101,114,114,110,111
-        db 61,51,52,59,114,101,116,117,114,110,32,102,112,95,98,105,116,115,40,49,85,76,60,60,54,51,44,51,50,55,54,55,41,59,125,10,32,32,32,32,105,102,40,40,103,117,97,114,100,32,124,124,32,115,116,105,99,107,121,41,32,38,38,32
-        db 40,116,111,112,60,109,105,110,43,112,114,101,99,105,115,105,111,110,45,49,32,124,124,32,33,40,109,62,62,54,51,41,41,41,32,101,114,114,110,111,61,51,52,59,10,32,32,32,32,114,101,116,117,114,110,32,102,112,95,98,105,116,115,40
-        db 109,44,40,109,62,62,54,51,41,63,116,111,112,43,49,54,51,56,51,58,48,41,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,102,112,95,110,117,109,98,101,114,40,70,108,111,97,116,73,110,112,117,116,32,42,105,110,44,105
-        db 110,116,32,112,114,101,99,105,115,105,111,110,44,108,111,110,103,32,100,111,117,98,108,101,32,42,111,117,116,41,32,123,10,32,32,32,32,105,110,116,32,99,61,102,112,95,112,101,101,107,40,105,110,41,44,110,101,103,97,116,105,118,101,61
-        db 99,61,61,39,45,39,59,10,32,32,32,32,105,102,40,99,61,61,39,43,39,32,124,124,32,110,101,103,97,116,105,118,101,41,32,123,102,112,95,116,97,107,101,40,105,110,41,59,99,61,102,112,95,112,101,101,107,40,105,110,41,59,125,10
-        db 32,32,32,32,105,102,40,40,99,124,51,50,41,61,61,39,105,39,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,33,102,112,95,119,111,114,100,40,105,110,44,34,105,110,102,34,41,41,32,114,101,116,117,114,110,32,48,59,10,32
-        db 32,32,32,32,32,32,32,105,102,40,40,102,112,95,112,101,101,107,40,105,110,41,124,51,50,41,61,61,39,105,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,70,108,111,97,116,73,110,112,117,116,32,115,97,118,101,61,42
-        db 105,110,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,102,112,95,119,111,114,100,40,105,110,44,34,105,110,105,116,121,34,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,105,110
-        db 45,62,115,116,114,101,97,109,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,42,105,110,61,115,97,118,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32
-        db 32,32,32,32,125,10,32,32,32,32,32,32,32,32,42,111,117,116,61,102,112,95,98,105,116,115,40,49,85,76,60,60,54,51,44,51,50,55,54,55,124,40,110,101,103,97,116,105,118,101,60,60,49,53,41,41,59,10,32,32,32,32,32,32
-        db 32,32,114,101,116,117,114,110,32,49,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,40,99,124,51,50,41,61,61,39,110,39,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,33,102,112,95,119,111,114,100,40,105,110,44,34
-        db 110,97,110,34,41,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,105,102,40,102,112,95,112,101,101,107,40,105,110,41,61,61,39,40,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,70,108,111,97
-        db 116,73,110,112,117,116,32,115,97,118,101,61,42,105,110,59,10,32,32,32,32,32,32,32,32,32,32,32,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,40,40,99,61,102
-        db 112,95,112,101,101,107,40,105,110,41,41,61,61,39,95,39,32,124,124,32,40,99,62,61,39,48,39,32,38,38,32,99,60,61,39,57,39,41,32,124,124,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,40,40,99,124
-        db 51,50,41,62,61,39,97,39,32,38,38,32,40,99,124,51,50,41,60,61,39,122,39,41,41,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,61,61,39,41,39,41,32,102,112
-        db 95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,40,105,110,45,62,115,116,114,101,97,109,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,32,32,32
-        db 32,101,108,115,101,32,42,105,110,61,115,97,118,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,42,111,117,116,61,102,112,95,98,105,116,115,40,51,85,76,60,60,54,50,44,51,50,55,54,55,124,40,110,101
-        db 103,97,116,105,118,101,60,60,49,53,41,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,49,59,10,32,32,32,32,125,10,32,32,32,32,105,110,116,32,104,101,120,61,48,44,100,105,103,105,116,115,61,48,44,112,111,105
-        db 110,116,61,48,44,115,105,103,110,105,102,105,99,97,110,116,61,48,59,10,32,32,32,32,108,111,110,103,32,100,111,117,98,108,101,32,118,97,108,117,101,61,48,59,10,32,32,32,32,108,111,110,103,32,101,120,112,111,110,101,110,116,61,48
-        db 59,10,32,32,32,32,70,108,111,97,116,73,110,112,117,116,32,122,101,114,111,59,10,32,32,32,32,105,102,40,99,61,61,39,48,39,41,32,123,10,32,32,32,32,32,32,32,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32
-        db 32,32,32,32,32,100,105,103,105,116,115,61,49,59,10,32,32,32,32,32,32,32,32,105,102,40,40,102,112,95,112,101,101,107,40,105,110,41,124,51,50,41,61,61,39,120,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,122
-        db 101,114,111,61,42,105,110,59,10,32,32,32,32,32,32,32,32,32,32,32,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,100,105,103,105,116,115,61,48,59,10,32,32,32,32,32,32,32,32
-        db 32,32,32,32,104,101,120,61,49,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,72,101,120,73,110,112,117,116,32,120,61,123,48,44,48,44,48,44,45,49,44,48,125,59,10,32,32,32,32,102,111,114,40
-        db 59,59,41,32,123,10,32,32,32,32,32,32,32,32,99,61,102,112,95,112,101,101,107,40,105,110,41,59,10,32,32,32,32,32,32,32,32,105,102,40,99,61,61,39,46,39,32,38,38,32,33,112,111,105,110,116,41,32,112,111,105,110,116,61
-        db 49,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,110,116,32,100,105,103,105,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,62,61,39,48,39,32,38
-        db 38,32,99,60,61,39,57,39,41,32,100,105,103,105,116,61,99,45,39,48,39,59,10,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,40,104,101,120,32,38,38,32,40,99,124,51,50,41,62,61,39,97,39,32,38,38
-        db 32,40,99,124,51,50,41,60,61,39,102,39,41,32,100,105,103,105,116,61,40,99,124,51,50,41,45,39,97,39,43,49,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,98,114,101,97,107,59,10,32,32,32,32,32
-        db 32,32,32,32,32,32,32,100,105,103,105,116,115,61,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,104,101,120,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,102,112,95,100,105,103,105,116,40
-        db 38,120,44,100,105,103,105,116,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,112,111,105,110,116,41,32,120,46,115,99,97,108,101,45,61,52,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,32,101
-        db 108,115,101,32,105,102,40,115,105,103,110,105,102,105,99,97,110,116,60,49,57,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,118,97,108,117,101,61,118,97,108,117,101,42,49,48,43,100,105,103,105,116,59,10,32
-        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,118,97,108,117,101,33,61,48,41,32,43,43,115,105,103,110,105,102,105,99,97,110,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,120,112,111,110
-        db 101,110,116,45,61,112,111,105,110,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,32,101,108,115,101,32,101,120,112,111,110,101,110,116,43,61,49,45,112,111,105,110,116,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32
-        db 32,32,32,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,33,100,105,103,105,116,115,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,33,104,101,120,32,124,124,32,105,110,45,62
-        db 115,116,114,101,97,109,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,42,105,110,61,122,101,114,111,59,10,32,32,32,32,125,32,101,108,115,101,32,105,102,40,40,99,124,51,50,41,61,61,40,104,101,120,63,39
-        db 112,39,58,39,101,39,41,41,32,123,10,32,32,32,32,32,32,32,32,70,108,111,97,116,73,110,112,117,116,32,115,97,118,101,61,42,105,110,59,10,32,32,32,32,32,32,32,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32
-        db 32,32,32,32,32,99,61,102,112,95,112,101,101,107,40,105,110,41,59,10,32,32,32,32,32,32,32,32,105,110,116,32,109,105,110,117,115,61,99,61,61,39,45,39,59,10,32,32,32,32,32,32,32,32,105,102,40,99,61,61,39,43,39,32
-        db 124,124,32,109,105,110,117,115,41,32,123,102,112,95,116,97,107,101,40,105,110,41,59,99,61,102,112,95,112,101,101,107,40,105,110,41,59,125,10,32,32,32,32,32,32,32,32,105,102,40,99,60,39,48,39,32,124,124,32,99,62,39,57,39
-        db 41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,105,110,45,62,115,116,114,101,97,109,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,42,105,110,61,115,97,118,101,59,10,32
-        db 32,32,32,32,32,32,32,125,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,108,111,110,103,32,112,111,119,101,114,61,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,40,99,62,61,39
-        db 48,39,32,38,38,32,99,60,61,39,57,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,112,111,119,101,114,60,49,48,48,48,48,48,48,48,48,48,48,48,48,76,41,32,112,111,119,101,114,61,112
-        db 111,119,101,114,42,49,48,43,40,99,45,39,48,39,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,99,61
-        db 102,112,95,112,101,101,107,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,101,120,112,111,110,101,110,116,43,61,109,105,110,117,115,63,45,112,111,119,101,114,58,112,111
-        db 119,101,114,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,105,102,40,104,101,120,41,32,123,10,32,32,32,32,32,32,32,32,120,46,115,99,97,108,101,43,61,101,120,112,111,110,101,110,116,59,10,32,32
-        db 32,32,32,32,32,32,118,97,108,117,101,61,102,112,95,104,101,120,40,38,120,44,112,114,101,99,105,115,105,111,110,41,59,10,32,32,32,32,125,32,101,108,115,101,32,105,102,40,118,97,108,117,101,33,61,48,41,32,123,10,32,32,32,32
-        db 32,32,32,32,105,110,116,32,100,105,118,105,100,101,61,101,120,112,111,110,101,110,116,60,48,59,10,32,32,32,32,32,32,32,32,105,102,40,100,105,118,105,100,101,41,32,101,120,112,111,110,101,110,116,61,45,101,120,112,111,110,101,110,116
-        db 59,10,32,32,32,32,32,32,32,32,108,111,110,103,32,100,111,117,98,108,101,32,102,97,99,116,111,114,61,49,48,59,10,32,32,32,32,32,32,32,32,119,104,105,108,101,40,101,120,112,111,110,101,110,116,41,32,123,10,32,32,32,32,32
-        db 32,32,32,32,32,32,32,105,102,40,101,120,112,111,110,101,110,116,38,49,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,100,105,118,105,100,101,41,32,118,97,108,117,101,47,61,102,97,99,116,111,114
-        db 59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,118,97,108,117,101,42,61,102,97,99,116,111,114,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32
-        db 101,120,112,111,110,101,110,116,62,62,61,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,101,120,112,111,110,101,110,116,41,32,102,97,99,116,111,114,42,61,102,97,99,116,111,114,59,10,32,32,32,32,32,32,32,32,125
-        db 10,32,32,32,32,32,32,32,32,105,102,40,112,114,101,99,105,115,105,111,110,61,61,50,52,41,32,118,97,108,117,101,61,40,102,108,111,97,116,41,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,105,102,40,112,114,101,99,105,115
-        db 105,111,110,61,61,53,51,41,32,118,97,108,117,101,61,40,100,111,117,98,108,101,41,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,105,102,40,118,97,108,117,101,61,61,48,32,124,124,32,118,97,108,117,101,61,61,118,97,108,117
-        db 101,47,50,41,32,101,114,114,110,111,61,51,52,59,10,32,32,32,32,125,10,32,32,32,32,42,111,117,116,61,110,101,103,97,116,105,118,101,63,45,118,97,108,117,101,58,118,97,108,117,101,59,10,32,32,32,32,114,101,116,117,114,110,32
-        db 49,59,10,125,10,10,115,116,97,116,105,99,32,108,111,110,103,32,100,111,117,98,108,101,32,102,112,95,115,116,114,105,110,103,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,104,97,114,32,42,42,101,110,100,44,115,105,122,101
-        db 95,116,32,110,44,105,110,116,32,112,114,101,99,105,115,105,111,110,41,32,123,10,32,32,32,32,105,102,40,101,110,100,41,32,42,101,110,100,61,40,99,104,97,114,32,42,41,115,59,10,32,32,32,32,119,104,105,108,101,40,110,32,38,38
-        db 32,40,42,115,61,61,39,32,39,32,124,124,32,40,42,115,62,61,57,32,38,38,32,42,115,60,61,49,51,41,41,41,32,123,32,43,43,115,59,32,45,45,110,59,32,125,10,32,32,32,32,70,108,111,97,116,73,110,112,117,116,32,105,110
-        db 61,123,115,44,110,44,48,44,48,44,48,125,59,10,32,32,32,32,108,111,110,103,32,100,111,117,98,108,101,32,118,97,108,117,101,59,10,32,32,32,32,105,102,40,33,102,112,95,110,117,109,98,101,114,40,38,105,110,44,112,114,101,99,105
-        db 115,105,111,110,44,38,118,97,108,117,101,41,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,105,102,40,101,110,100,41,32,42,101,110,100,61,40,99,104,97,114,32,42,41,105,110,46,116,101,120,116,59,10,32,32,32,32,114,101
-        db 116,117,114,110,32,118,97,108,117,101,59,10,125,10,108,111,110,103,32,100,111,117,98,108,101,32,115,116,114,110,116,111,108,100,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,104,97,114,32,42,42,101,110,100,44,115,105,122,101
-        db 95,116,32,110,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,102,112,95,115,116,114,105,110,103,40,115,44,101,110,100,44,110,44,54,52,41,59,10,125,10,10,10,108,111,110,103,32,100,111,117,98,108,101,32,115,116,114,116,111,108
-        db 100,40,99,111,110,115,116,32,99,104,97,114,42,32,115,44,32,99,104,97,114,42,42,32,115,114,101,116,41,10,123,10,32,32,32,32,114,101,116,117,114,110,32,115,116,114,110,116,111,108,100,40,115,44,32,115,114,101,116,44,32,40,115,105
-        db 122,101,95,116,41,45,49,41,59,10,125,10,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,49,57,57,52,32,68,74,32,68,101,108,111,114,105,101,44,32,115,101,101,32,67,79,80,89,73,78,71,46,68,74,32,102,111
-        db 114,32,100,101,116,97,105,108,115,32,42,47,10,10,10,100,111,117,98,108,101,32,115,116,114,116,111,100,40,99,111,110,115,116,32,99,104,97,114,42,32,115,44,32,99,104,97,114,42,42,32,115,114,101,116,41,10,123,10,32,32,32,32,114
-        db 101,116,117,114,110,32,102,112,95,115,116,114,105,110,103,40,115,44,32,115,114,101,116,44,32,40,115,105,122,101,95,116,41,45,49,44,32,53,51,41,59,10,125,10,10,10,10,102,108,111,97,116,32,115,116,114,116,111,102,40,99,111,110,115
-        db 116,32,99,104,97,114,42,32,115,44,32,99,104,97,114,42,42,32,115,114,101,116,41,10,123,10,32,32,32,32,114,101,116,117,114,110,32,102,112,95,115,116,114,105,110,103,40,115,44,32,115,114,101,116,44,32,40,115,105,122,101,95,116,41
-        db 45,49,44,32,50,52,41,59,10,125,10,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,49,57,57,52,32,68,74,32,68,101,108,111,114,105,101,44,32,115,101,101,32,67,79,80,89,73,78,71,46,68,74,32,102,111,114
-        db 32,100,101,116,97,105,108,115,32,42,47,10,10,10,100,111,117,98,108,101,32,97,116,111,102,40,99,111,110,115,116,32,99,104,97,114,42,32,97,115,99,105,105,41,10,123,10,32,32,32,32,114,101,116,117,114,110,32,115,116,114,116,111,100
-        db 40,97,115,99,105,105,44,32,48,41,59,10,125,10,10,47,42,32,65,100,97,112,116,101,100,32,102,114,111,109,32,75,84,67,67,32,108,105,98,99,46,111,98,106,47,115,111,117,114,99,101,47,115,116,100,105,111,47,123,115,99,97,110,102
-        db 44,102,115,99,97,110,102,44,115,115,99,97,110,102,44,118,115,115,99,97,110,102,125,46,99,32,102,111,114,32,116,104,101,10,32,32,32,102,114,101,101,115,116,97,110,100,105,110,103,32,76,80,54,52,32,114,117,110,116,105,109,101,46,32
-        db 65,108,108,32,100,101,115,116,105,110,97,116,105,111,110,115,32,117,115,101,32,103,101,110,101,114,97,108,45,114,101,103,105,115,116,101,114,32,115,108,111,116,115,46,32,42,47,10,101,110,117,109,32,115,99,97,110,95,114,97,110,107,32,123
-        db 10,32,32,32,32,114,97,110,107,95,99,104,97,114,61,45,50,44,32,114,97,110,107,95,115,104,111,114,116,61,45,49,44,32,114,97,110,107,95,105,110,116,61,48,44,32,114,97,110,107,95,108,111,110,103,61,49,44,10,32,32,32,32,114
-        db 97,110,107,95,108,111,110,103,108,111,110,103,61,50,44,32,114,97,110,107,95,112,116,114,61,51,10,125,59,10,10,47,42,32,76,111,111,107,32,97,104,101,97,100,32,111,110,108,121,32,111,110,32,100,101,109,97,110,100,46,32,73,110,32
-        db 112,97,114,116,105,99,117,108,97,114,44,32,97,32,119,105,100,116,104,45,108,105,109,105,116,101,100,32,99,111,110,118,101,114,115,105,111,110,10,32,32,32,109,117,115,116,32,102,105,110,105,115,104,32,119,105,116,104,111,117,116,32,119,97
-        db 105,116,105,110,103,32,102,111,114,32,97,110,111,116,104,101,114,32,98,121,116,101,32,102,114,111,109,32,116,104,101,32,116,101,114,109,105,110,97,108,46,10,32,32,32,117,115,101,100,32,99,111,117,110,116,115,32,99,111,110,115,117,109,101
-        db 100,32,98,121,116,101,115,44,32,110,101,118,101,114,32,116,104,101,32,112,101,110,100,105,110,103,32,99,104,97,114,97,99,116,101,114,46,32,42,47,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,70,73
-        db 76,69,32,42,102,105,108,101,59,10,32,32,32,32,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,116,101,120,116,59,10,32,32,32,32,115,105,122,101,95,116,32,117,115,101,100,59,10,32,32,32,32,105,110
-        db 116,32,112,101,110,100,105,110,103,59,10,125,32,83,99,97,110,73,110,112,117,116,59,10,101,110,117,109,32,123,32,115,99,97,110,95,101,109,112,116,121,61,45,50,32,125,59,10,115,116,97,116,105,99,32,105,110,116,32,115,99,97,110,95
-        db 112,101,101,107,40,83,99,97,110,73,110,112,117,116,32,42,105,110,41,32,123,10,32,32,32,32,105,102,40,33,105,110,45,62,102,105,108,101,41,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,99,61,105,110,45,62,116,101,120,116
-        db 91,105,110,45,62,117,115,101,100,93,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,99,63,99,58,45,49,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,105,110,45,62,112,101,110,100,105,110,103,61,61,115,99,97
-        db 110,95,101,109,112,116,121,41,32,105,110,45,62,112,101,110,100,105,110,103,61,102,103,101,116,99,40,105,110,45,62,102,105,108,101,41,59,10,32,32,32,32,114,101,116,117,114,110,32,105,110,45,62,112,101,110,100,105,110,103,59,10,125,10
-        db 115,116,97,116,105,99,32,118,111,105,100,32,115,99,97,110,95,116,97,107,101,40,83,99,97,110,73,110,112,117,116,32,42,105,110,41,32,123,10,32,32,32,32,43,43,105,110,45,62,117,115,101,100,59,10,32,32,32,32,105,110,45,62,112
-        db 101,110,100,105,110,103,61,115,99,97,110,95,101,109,112,116,121,59,10,125,10,115,116,97,116,105,99,32,118,111,105,100,32,115,99,97,110,95,115,112,97,99,101,40,83,99,97,110,73,110,112,117,116,32,42,105,110,41,32,123,10,32,32,32
-        db 32,119,104,105,108,101,40,105,115,115,112,97,99,101,40,115,99,97,110,95,112,101,101,107,40,105,110,41,41,41,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59,10,125,10,115,116,97,116,105,99,32,118,111,105,100,32,42,115,99,97
-        db 110,95,97,114,103,40,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,42,40,118,111,105,100,32,42,42,41,95,95,118,97,95,97,114,103,40,97,112,44,95
-        db 95,118,97,95,103,101,110,95,114,101,103,44,56,44,56,41,59,10,125,10,115,116,97,116,105,99,32,118,111,105,100,32,115,99,97,110,95,115,116,111,114,101,40,118,111,105,100,32,42,100,115,116,44,105,110,116,32,114,97,110,107,44,117,110
-        db 115,105,103,110,101,100,32,108,111,110,103,32,118,97,108,117,101,41,32,123,10,32,32,32,32,115,119,105,116,99,104,40,114,97,110,107,41,32,123,10,32,32,32,32,99,97,115,101,32,114,97,110,107,95,99,104,97,114,58,32,42,40,117,110
-        db 115,105,103,110,101,100,32,99,104,97,114,32,42,41,100,115,116,61,118,97,108,117,101,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,114,97,110,107,95,115,104,111,114,116,58,32,42,40,117,110,115,105,103,110,101,100,32
-        db 115,104,111,114,116,32,42,41,100,115,116,61,118,97,108,117,101,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,114,97,110,107,95,105,110,116,58,32,42,40,117,110,115,105,103,110,101,100,32,105,110,116,32,42,41,100,115
-        db 116,61,118,97,108,117,101,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,114,97,110,107,95,108,111,110,103,58,32,42,40,117,110,115,105,103,110,101,100,32,108,111,110,103,32,42,41,100,115,116,61,118,97,108,117,101,59
-        db 32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,114,97,110,107,95,108,111,110,103,108,111,110,103,58,32,42,40,117,110,115,105,103,110,101,100,32,108,111,110,103,32,108,111,110,103,32,42,41,100,115,116,61,118,97,108,117,101
-        db 59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,114,97,110,107,95,112,116,114,58,32,42,40,118,111,105,100,32,42,42,41,100,115,116,61,40,118,111,105,100,32,42,41,118,97,108,117,101,59,32,98,114,101,97,107,59,10
-        db 32,32,32,32,125,10,125,10,10,47,42,32,75,84,67,67,39,115,32,115,116,114,110,116,111,117,109,97,120,32,101,113,117,105,118,97,108,101,110,116,46,32,84,104,101,32,115,105,103,110,32,97,110,100,32,112,114,101,102,105,120,32,99,111
-        db 117,110,116,32,97,103,97,105,110,115,116,32,119,105,100,116,104,46,10,32,32,32,87,111,114,107,32,100,105,114,101,99,116,108,121,32,111,110,32,116,104,101,32,115,111,117,114,99,101,32,115,111,32,101,118,101,110,32,97,110,32,117,110,98
-        db 111,117,110,100,101,100,32,102,105,101,108,100,32,110,101,101,100,115,32,110,111,32,99,111,112,121,46,32,42,47,10,115,116,97,116,105,99,32,105,110,116,32,115,99,97,110,95,105,110,116,101,103,101,114,40,83,99,97,110,73,110,112,117,116
-        db 32,42,105,110,44,117,110,115,105,103,110,101,100,32,119,105,100,116,104,44,105,110,116,32,98,97,115,101,44,117,110,115,105,103,110,101,100,32,108,111,110,103,32,42,111,117,116,41,32,123,10,32,32,32,32,105,110,116,32,99,61,115,99,97
-        db 110,95,112,101,101,107,40,105,110,41,44,109,105,110,117,115,61,99,61,61,39,45,39,44,100,105,103,105,116,115,61,48,59,10,32,32,32,32,105,102,40,109,105,110,117,115,32,124,124,32,99,61,61,39,43,39,41,32,123,32,115,99,97,110
-        db 95,116,97,107,101,40,105,110,41,59,32,45,45,119,105,100,116,104,59,32,125,10,32,32,32,32,105,102,40,119,105,100,116,104,32,38,38,32,115,99,97,110,95,112,101,101,107,40,105,110,41,61,61,39,48,39,41,32,123,10,32,32,32,32
-        db 32,32,32,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,45,45,119,105,100,116,104,59,10,32,32,32,32,32,32,32,32,100,105,103,105,116,115,61,49,59,10,32,32,32,32,32,32,32,32,105,102
-        db 40,119,105,100,116,104,62,61,50,32,38,38,32,40,33,98,97,115,101,32,124,124,32,98,97,115,101,61,61,49,54,41,32,38,38,10,32,32,32,32,32,32,32,32,32,32,32,40,115,99,97,110,95,112,101,101,107,40,105,110,41,61,61,39
-        db 120,39,32,124,124,32,115,99,97,110,95,112,101,101,107,40,105,110,41,61,61,39,88,39,41,32,38,38,10,32,32,32,32,32,32,32,32,32,32,32,40,105,110,45,62,102,105,108,101,32,124,124,32,105,115,120,100,105,103,105,116,40,105,110
-        db 45,62,116,101,120,116,91,105,110,45,62,117,115,101,100,43,49,93,41,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,45
-        db 45,119,105,100,116,104,59,10,32,32,32,32,32,32,32,32,32,32,32,32,98,97,115,101,61,49,54,59,10,32,32,32,32,32,32,32,32,32,32,32,32,100,105,103,105,116,115,61,48,59,10,32,32,32,32,32,32,32,32,125,32,101,108,115
-        db 101,32,105,102,40,33,98,97,115,101,41,32,98,97,115,101,61,56,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,33,98,97,115,101,41,32,98,97,115,101,61,49,48,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111
-        db 110,103,32,118,97,108,117,101,61,48,59,10,32,32,32,32,119,104,105,108,101,40,119,105,100,116,104,32,38,38,32,40,99,61,115,99,97,110,95,112,101,101,107,40,105,110,41,41,62,61,48,41,32,123,10,32,32,32,32,32,32,32,32,105
-        db 110,116,32,100,105,103,105,116,61,100,105,103,105,116,95,118,97,108,117,101,40,99,41,59,10,32,32,32,32,32,32,32,32,105,102,40,100,105,103,105,116,62,61,98,97,115,101,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32
-        db 118,97,108,117,101,61,118,97,108,117,101,42,98,97,115,101,43,100,105,103,105,116,59,10,32,32,32,32,32,32,32,32,100,105,103,105,116,115,61,49,59,10,32,32,32,32,32,32,32,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59
-        db 10,32,32,32,32,32,32,32,32,45,45,119,105,100,116,104,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,33,100,105,103,105,116,115,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,42,111,117,116,61,109,105,110,117,115
-        db 63,45,118,97,108,117,101,58,118,97,108,117,101,59,10,32,32,32,32,114,101,116,117,114,110,32,49,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,115,99,97,110,95,102,112,95,112,101,101,107,40,118,111,105,100,32,42,97,114
-        db 103,41,32,123,114,101,116,117,114,110,32,115,99,97,110,95,112,101,101,107,40,97,114,103,41,59,125,10,115,116,97,116,105,99,32,118,111,105,100,32,115,99,97,110,95,102,112,95,116,97,107,101,40,118,111,105,100,32,42,97,114,103,41,32
-        db 123,115,99,97,110,95,116,97,107,101,40,97,114,103,41,59,125,10,115,116,97,116,105,99,32,105,110,116,32,115,99,97,110,95,102,108,111,97,116,40,83,99,97,110,73,110,112,117,116,32,42,105,110,44,117,110,115,105,103,110,101,100,32,119
-        db 105,100,116,104,44,105,110,116,32,114,97,110,107,44,108,111,110,103,32,100,111,117,98,108,101,32,42,111,117,116,41,32,123,10,32,32,32,32,105,110,116,32,112,114,101,99,105,115,105,111,110,61,114,97,110,107,61,61,114,97,110,107,95,105
-        db 110,116,63,50,52,58,114,97,110,107,61,61,114,97,110,107,95,108,111,110,103,63,53,51,58,54,52,59,10,32,32,32,32,105,102,40,33,105,110,45,62,102,105,108,101,41,32,123,10,32,32,32,32,32,32,32,32,99,111,110,115,116,32,99
-        db 104,97,114,32,42,115,116,97,114,116,61,40,99,111,110,115,116,32,99,104,97,114,32,42,41,105,110,45,62,116,101,120,116,43,105,110,45,62,117,115,101,100,59,10,32,32,32,32,32,32,32,32,99,104,97,114,32,42,101,110,100,59,10,32
-        db 32,32,32,32,32,32,32,42,111,117,116,61,102,112,95,115,116,114,105,110,103,40,115,116,97,114,116,44,38,101,110,100,44,119,105,100,116,104,44,112,114,101,99,105,115,105,111,110,41,59,10,32,32,32,32,32,32,32,32,105,110,45,62,117
-        db 115,101,100,43,61,101,110,100,45,115,116,97,114,116,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,101,110,100,33,61,115,116,97,114,116,59,10,32,32,32,32,125,10,32,32,32,32,70,108,111,97,116,73,110,112,117,116,32
-        db 115,111,117,114,99,101,61,123,48,44,119,105,100,116,104,44,105,110,44,115,99,97,110,95,102,112,95,112,101,101,107,44,115,99,97,110,95,102,112,95,116,97,107,101,125,59,10,32,32,32,32,114,101,116,117,114,110,32,102,112,95,110,117,109
-        db 98,101,114,40,38,115,111,117,114,99,101,44,112,114,101,99,105,115,105,111,110,44,111,117,116,41,59,10,125,10,10,47,42,32,66,117,105,108,100,32,116,104,101,32,98,121,116,101,45,99,108,97,115,115,32,98,105,116,109,97,112,44,32,105
-        db 110,99,108,117,100,105,110,103,32,97,32,108,101,97,100,105,110,103,32,108,105,116,101,114,97,108,32,39,93,39,32,97,110,100,10,32,32,32,105,110,99,108,117,115,105,118,101,32,114,97,110,103,101,115,46,32,82,101,116,117,114,110,32,116
-        db 104,101,32,110,101,120,116,32,102,111,114,109,97,116,32,99,104,97,114,97,99,116,101,114,32,97,102,116,101,114,32,116,104,101,32,115,101,116,46,32,42,47,10,115,116,97,116,105,99,32,99,111,110,115,116,32,99,104,97,114,32,42,115,99
-        db 97,110,95,115,101,116,40,99,111,110,115,116,32,99,104,97,114,32,42,112,44,117,110,115,105,103,110,101,100,32,108,111,110,103,32,42,109,97,112,41,32,123,10,32,32,32,32,105,110,116,32,105,110,118,101,114,115,101,61,42,112,61,61,39
-        db 94,39,59,10,32,32,32,32,105,102,40,105,110,118,101,114,115,101,41,32,43,43,112,59,10,32,32,32,32,109,101,109,115,101,116,40,109,97,112,44,48,44,52,42,115,105,122,101,111,102,40,42,109,97,112,41,41,59,10,32,32,32,32,105
-        db 102,40,33,42,112,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,100,111,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,102,105,114,115,116,61,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41
-        db 42,112,43,43,44,108,97,115,116,61,102,105,114,115,116,59,10,32,32,32,32,32,32,32,32,105,102,40,42,112,61,61,39,45,39,32,38,38,32,112,91,49,93,32,38,38,32,112,91,49,93,33,61,39,93,39,32,38,38,32,40,117,110,115
-        db 105,103,110,101,100,32,99,104,97,114,41,112,91,49,93,62,61,102,105,114,115,116,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,108,97,115,116,61,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,112,91,49,93,59,10
-        db 32,32,32,32,32,32,32,32,32,32,32,32,112,43,61,50,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,102,105,114,115,116,59,105,60,61,108,97,115,116
-        db 59,43,43,105,41,32,109,97,112,91,105,47,54,52,93,124,61,49,85,76,60,60,40,105,37,54,52,41,59,10,32,32,32,32,125,32,119,104,105,108,101,40,42,112,32,38,38,32,42,112,33,61,39,93,39,41,59,10,32,32,32,32,105,102
-        db 40,33,42,112,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,105,102,40,105,110,118,101,114,115,101,41,32,102,111,114,40,105,110,116,32,105,61,48,59,105,60,52,59,43,43,105,41,32,109,97,112,91,105,93,61,126,109,97,112
-        db 91,105,93,59,10,32,32,32,32,114,101,116,117,114,110,32,112,43,49,59,10,125,10,10,47,42,32,68,101,99,111,100,101,32,111,110,101,32,115,99,97,108,97,114,44,32,107,101,101,112,105,110,103,32,105,116,115,32,98,121,116,101,115,32
-        db 102,111,114,32,97,32,112,111,115,115,105,98,108,101,32,115,99,97,110,115,101,116,32,109,105,115,109,97,116,99,104,46,10,32,32,32,65,32,110,111,110,45,99,111,110,116,105,110,117,97,116,105,111,110,32,97,102,116,101,114,32,97,32,98
-        db 97,100,32,112,114,101,102,105,120,32,98,101,108,111,110,103,115,32,116,111,32,116,104,101,32,110,101,120,116,32,114,101,97,100,46,32,42,47,10,115,116,97,116,105,99,32,105,110,116,32,115,99,97,110,95,117,116,102,56,40,83,99,97,110
-        db 73,110,112,117,116,32,42,105,110,44,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,114,97,119,41,32,123,10,32,32,32,32,105,110,116,32,99,61,115,99,97,110,95,112,101,101,107,40,105,110,41,59,10,32,32,32,32,105,102,40
-        db 99,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,114,97,119,91,48,93,61,99,59,10,32,32,32,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,105,102,40,99,60,49,50,56,41,32,114
-        db 101,116,117,114,110,32,99,59,10,32,32,32,32,105,102,40,99,60,48,120,99,50,32,124,124,32,99,62,48,120,102,52,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,110,116,32,110,61,99,60,48,120,101,48,63,50,58
-        db 99,60,48,120,102,48,63,51,58,52,59,10,32,32,32,32,105,110,116,32,118,97,108,117,101,61,99,38,40,48,120,55,102,62,62,110,41,59,10,32,32,32,32,102,111,114,40,105,110,116,32,105,61,49,59,105,60,110,59,43,43,105,41,32
-        db 123,10,32,32,32,32,32,32,32,32,99,61,115,99,97,110,95,112,101,101,107,40,105,110,41,59,10,32,32,32,32,32,32,32,32,105,102,40,40,99,38,48,120,99,48,41,33,61,48,120,56,48,41,32,114,101,116,117,114,110,32,45,49,59
-        db 10,32,32,32,32,32,32,32,32,114,97,119,91,105,93,61,99,59,10,32,32,32,32,32,32,32,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,118,97,108,117,101,61,40,118,97,108,117,101,60,60
-        db 54,41,124,40,99,38,54,51,41,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,40,110,61,61,51,32,38,38,32,118,97,108,117,101,60,48,120,56,48,48,41,32,124,124,32,40,110,61,61,52,32,38,38,32,118,97,108,117,101,60
-        db 48,120,49,48,48,48,48,41,32,124,124,10,32,32,32,32,32,32,32,40,118,97,108,117,101,62,61,48,120,100,56,48,48,32,38,38,32,118,97,108,117,101,60,61,48,120,100,102,102,102,41,32,124,124,32,118,97,108,117,101,62,48,120,49
-        db 48,102,102,102,102,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,114,101,116,117,114,110,32,118,97,108,117,101,59,10,125,10,10,47,42,32,87,97,108,107,32,114,97,110,103,101,115,32,105,110,32,116,104,101,32,102,111,114
-        db 109,97,116,32,105,110,115,116,101,97,100,32,111,102,32,97,108,108,111,99,97,116,105,110,103,32,97,32,85,110,105,99,111,100,101,32,98,105,116,109,97,112,46,10,32,32,32,86,97,108,105,100,97,116,101,32,116,104,101,32,99,111,109,112
-        db 108,101,116,101,32,115,101,116,32,111,110,99,101,32,98,101,102,111,114,101,32,99,111,110,115,117,109,105,110,103,32,97,110,121,32,105,110,112,117,116,46,32,42,47,10,115,116,97,116,105,99,32,105,110,116,32,115,99,97,110,95,119,105,100
-        db 101,95,115,101,116,40,99,111,110,115,116,32,99,104,97,114,32,42,115,101,116,44,99,111,110,115,116,32,99,104,97,114,32,42,42,97,102,116,101,114,44,105,110,116,32,115,99,97,108,97,114,41,32,123,10,32,32,32,32,105,110,116,32,105
-        db 110,118,101,114,115,101,61,42,115,101,116,61,61,39,94,39,44,102,111,117,110,100,61,48,59,10,32,32,32,32,83,99,97,110,73,110,112,117,116,32,102,109,116,61,123,48,44,40,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,99
-        db 104,97,114,32,42,41,115,101,116,43,105,110,118,101,114,115,101,44,48,44,115,99,97,110,95,101,109,112,116,121,125,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,114,97,119,91,52,93,59,10,32,32,32,32,100
-        db 111,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,102,105,114,115,116,61,115,99,97,110,95,117,116,102,56,40,38,102,109,116,44,114,97,119,41,44,108,97,115,116,61,102,105,114,115,116,59,10,32,32,32,32,32,32,32,32,105,102
-        db 40,102,105,114,115,116,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,105,102,40,115,99,97,110,95,112,101,101,107,40,38,102,109,116,41,61,61,39,45,39,32,38,38,32,102,109,116,46,116,101,120,116
-        db 91,102,109,116,46,117,115,101,100,43,49,93,33,61,39,93,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,109,97,114,107,61,102,109,116,46,117,115,101,100,59,10,32,32,32,32,32,32,32,32,32
-        db 32,32,32,115,99,97,110,95,116,97,107,101,40,38,102,109,116,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,108,97,115,116,61,115,99,97,110,95,117,116,102,56,40,38,102,109,116,44,114,97,119,41,59,10,32,32,32,32,32,32
-        db 32,32,32,32,32,32,105,102,40,108,97,115,116,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,108,97,115,116,60,102,105,114,115,116,41,32,123,32,102,109,116,46,117,115,101
-        db 100,61,109,97,114,107,59,32,108,97,115,116,61,102,105,114,115,116,59,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,102,105,114,115,116,60,61,115,99,97,108,97,114,32,38,38,32,115,99,97,108
-        db 97,114,60,61,108,97,115,116,41,32,102,111,117,110,100,61,49,59,10,32,32,32,32,125,32,119,104,105,108,101,40,115,99,97,110,95,112,101,101,107,40,38,102,109,116,41,33,61,39,93,39,41,59,10,32,32,32,32,105,102,40,97,102,116
-        db 101,114,41,32,42,97,102,116,101,114,61,40,99,111,110,115,116,32,99,104,97,114,32,42,41,102,109,116,46,116,101,120,116,43,102,109,116,46,117,115,101,100,43,49,59,10,32,32,32,32,114,101,116,117,114,110,32,102,111,117,110,100,33,61
-        db 105,110,118,101,114,115,101,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,115,99,97,110,95,102,105,101,108,100,115,40,83,99,97,110,73,110,112,117,116,32,42,105,110,44,99,111,110,115,116,32,99,104,97,114,32,42,102,111,114
-        db 109,97,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,112,61,102,111,114,109,97,116,59,10,32,32,32,32,105,110,116,32,99,111
-        db 110,118,101,114,116,101,100,61,48,59,10,32,32,32,32,119,104,105,108,101,40,42,112,41,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,99,104,61,42,112,43,43,59,10,32,32,32,32,32,32
-        db 32,32,105,102,40,105,115,115,112,97,99,101,40,99,104,41,41,32,123,32,115,99,97,110,95,115,112,97,99,101,40,105,110,41,59,32,99,111,110,116,105,110,117,101,59,32,125,10,32,32,32,32,32,32,32,32,105,102,40,99,104,33,61,39
-        db 37,39,32,124,124,32,42,112,61,61,39,37,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,37,39,41,32,43,43,112,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,115,99,97
-        db 110,95,112,101,101,107,40,105,110,41,60,48,41,32,103,111,116,111,32,105,110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,115,99,97,110,95,112,101,101,107,40,105,110,41,33,61
-        db 99,104,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32
-        db 32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,110,116,32,115,117,112,112,114,101,115,115,61,42,112,61,61,39,42,39,59,10,32,32,32,32,32,32,32,32,105,102,40,115,117,112,112,114,101,115,115,41,32,43,43,112,59,10,32,32
-        db 32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,119,105,100,116,104,61,48,59,10,32,32,32,32,32,32,32,32,119,104,105,108,101,40,105,115,100,105,103,105,116,40,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,42,112,41
-        db 41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,100,105,103,105,116,61,42,112,43,43,45,39,48,39,59,10,32,32,32,32,32,32,32,32,32,32,32,32,119,105,100,116,104,61,119,105,100,116,104
-        db 62,40,126,48,85,45,100,105,103,105,116,41,47,49,48,63,126,48,85,58,119,105,100,116,104,42,49,48,43,100,105,103,105,116,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,110,116,32,114,97,110,107,61,114
-        db 97,110,107,95,105,110,116,59,10,32,32,32,32,32,32,32,32,115,119,105,116,99,104,40,42,112,41,32,123,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,104,39,58,32,43,43,112,59,32,114,97,110,107,61,114,97,110,107,95,115
-        db 104,111,114,116,59,32,105,102,40,42,112,61,61,39,104,39,41,32,123,32,43,43,112,59,32,114,97,110,107,61,114,97,110,107,95,99,104,97,114,59,32,125,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39
-        db 108,39,58,32,43,43,112,59,32,114,97,110,107,61,114,97,110,107,95,108,111,110,103,59,32,105,102,40,42,112,61,61,39,108,39,41,32,123,32,43,43,112,59,32,114,97,110,107,61,114,97,110,107,95,108,111,110,103,108,111,110,103,59,32
-        db 125,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,122,39,58,32,99,97,115,101,32,39,116,39,58,32,43,43,112,59,32,114,97,110,107,61,114,97,110,107,95,108,111,110,103,59,32,98,114,101,97,107,59
-        db 10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,106,39,58,32,99,97,115,101,32,39,76,39,58,32,99,97,115,101,32,39,113,39,58,32,43,43,112,59,32,114,97,110,107,61,114,97,110,107,95,108,111,110,103,108,111,110,103,59,32
-        db 98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,99,104,61,42,112,43,43,59,10,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,110,39,41,32,123,10,32,32,32,32,32,32,32,32
-        db 32,32,32,32,105,102,40,33,115,117,112,112,114,101,115,115,41,32,115,99,97,110,95,115,116,111,114,101,40,115,99,97,110,95,97,114,103,40,97,112,41,44,114,97,110,107,44,105,110,45,62,117,115,101,100,41,59,10,32,32,32,32,32,32
-        db 32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,67,39,32,124,124,32,99,104,61,61,39,83,39,41,32,123,32,99,104,43,61,39
-        db 97,39,45,39,65,39,59,32,114,97,110,107,61,114,97,110,107,95,108,111,110,103,59,32,125,10,32,32,32,32,32,32,32,32,105,102,40,33,119,105,100,116,104,41,32,119,105,100,116,104,61,99,104,61,61,39,99,39,63,49,58,126,48,85
-        db 59,10,32,32,32,32,32,32,32,32,105,102,40,114,97,110,107,61,61,114,97,110,107,95,108,111,110,103,32,38,38,32,40,99,104,61,61,39,99,39,32,124,124,32,99,104,61,61,39,115,39,32,124,124,32,99,104,61,61,39,91,39,41,41
-        db 32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,115,101,116,61,112,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,91,39,32,38,38,32,115,99,97,110
-        db 95,119,105,100,101,95,115,101,116,40,115,101,116,44,38,112,44,45,49,41,60,48,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,115,39,41,32,115,99,97,110,95,115,112,97,99
-        db 101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,115,99,97,110,95,112,101,101,107,40,105,110,41,60,48,41,32,103,111,116,111,32,105,110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32
-        db 32,32,32,32,32,32,32,105,110,116,32,42,100,115,116,61,115,117,112,112,114,101,115,115,63,48,58,115,99,97,110,95,97,114,103,40,97,112,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,99,111
-        db 117,110,116,61,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,40,99,111,117,110,116,60,119,105,100,116,104,32,38,38,32,115,99,97,110,95,112,101,101,107,40,105,110,41,62,61,48,41,32,123,10,32,32,32,32
-        db 32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,115,39,32,38,38,32,105,115,115,112,97,99,101,40,115,99,97,110,95,112,101,101,107,40,105,110,41,41,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32
-        db 32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,114,97,119,91,52,93,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,109,97,114,107,61,105,110,45,62,117
-        db 115,101,100,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,110,116,32,115,99,97,108,97,114,61,115,99,97,110,95,117,116,102,56,40,105,110,44,114,97,119,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32
-        db 32,32,32,105,102,40,115,99,97,108,97,114,60,48,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,114,114,110,111,61,69,73,76,83,69,81,59,10,32,32,32,32,32,32,32,32,32,32,32,32
-        db 32,32,32,32,32,32,32,32,105,102,40,105,110,45,62,102,105,108,101,41,32,105,110,45,62,102,105,108,101,45,62,101,114,114,111,114,61,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,103,111,116,111
-        db 32,105,110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,91,39,32,38,38,32
-        db 33,115,99,97,110,95,119,105,100,101,95,115,101,116,40,115,101,116,44,48,44,115,99,97,108,97,114,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,105,110,45,62,102,105,108,101,32
-        db 38,38,32,33,115,116,114,101,97,109,95,117,110,114,101,97,100,40,105,110,45,62,102,105,108,101,44,114,97,119,44,105,110,45,62,117,115,101,100,45,109,97,114,107,41,41,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32
-        db 32,32,32,32,32,32,32,103,111,116,111,32,105,110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,110,45,62,117,115,101,100,61,109,97,114,107,59,10,32,32
-        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,100,115
-        db 116,41,32,100,115,116,91,99,111,117,110,116,93,61,115,99,97,108,97,114,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,43,43,99,111,117,110,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32
-        db 32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,99,39,32,38,38,32,99,111,117,110,116,60,119,105,100,116,104,41,32,103,111,116,111,32,105,110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32
-        db 32,32,32,32,105,102,40,33,99,111,117,110,116,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,115,117,112,112,114,101,115,115,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32
-        db 32,32,105,102,40,99,104,33,61,39,99,39,41,32,100,115,116,91,99,111,117,110,116,93,61,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,43,43,99,111,110,118,101,114,116,101,100,59,10,32,32,32,32,32,32,32
-        db 32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,99,39,32,124,124,32,99,104,61
-        db 61,39,115,39,32,124,124,32,99,104,61,61,39,91,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,109,97,112,91,52,93,59,10,32,32,32,32,32,32,32,32,32,32,32
-        db 32,105,102,40,114,97,110,107,33,61,114,97,110,107,95,105,110,116,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,91,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32
-        db 32,32,32,32,32,112,61,115,99,97,110,95,115,101,116,40,112,44,109,97,112,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,112,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32
-        db 32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,115,39,41,32,115,99,97,110,95,115,112,97,99,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,115,99,97,110,95
-        db 112,101,101,107,40,105,110,41,60,48,41,32,103,111,116,111,32,105,110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,99,104,97,114,32,42,100,115,116,61,115,117,112,112,114,101,115,115,63,48
-        db 58,115,99,97,110,95,97,114,103,40,97,112,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,115,116,97,114,116,61,105,110,45,62,117,115,101,100,59,10,32,32,32,32,32,32,32,32,32,32,32,32,119,104
-        db 105,108,101,40,119,105,100,116,104,32,38,38,32,115,99,97,110,95,112,101,101,107,40,105,110,41,62,61,48,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,99,61,115,99,97,110
-        db 95,112,101,101,107,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,115,39,32,38,38,32,105,115,115,112,97,99,101,40,99,41,41,32,98,114,101,97,107,59,10,32,32,32,32
-        db 32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,91,39,32,38,38,32,33,40,109,97,112,91,99,47,54,52,93,38,40,49,85,76,60,60,40,99,37,54,52,41,41,41,41,32,98,114,101,97,107,59,10,32,32,32
-        db 32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,100,115,116,32,38,38,32,105,110,45,62,102,105,108,101,41,32,100,115,116,91,105,110,45,62,117,115,101,100,45,115,116,97,114,116,93,61,99,59,10,32,32,32,32,32,32,32,32
-        db 32,32,32,32,32,32,32,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,45,45,119,105,100,116,104,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32
-        db 32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,99,39,32,38,38,32,119,105,100,116,104,41,32,103,111,116,111,32,105,110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105
-        db 102,40,105,110,45,62,117,115,101,100,61,61,115,116,97,114,116,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,115,117,112,112,114,101,115,115,41,32,123,10,32,32,32,32,32,32,32,32,32,32
-        db 32,32,32,32,32,32,105,102,40,33,105,110,45,62,102,105,108,101,41,32,109,101,109,99,112,121,40,100,115,116,44,105,110,45,62,116,101,120,116,43,115,116,97,114,116,44,105,110,45,62,117,115,101,100,45,115,116,97,114,116,41,59,10,32
-        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,33,61,39,99,39,41,32,100,115,116,91,105,110,45,62,117,115,101,100,45,115,116,97,114,116,93,61,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32
-        db 32,32,43,43,99,111,110,118,101,114,116,101,100,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32
-        db 32,32,32,32,32,105,102,40,99,104,61,61,39,97,39,32,124,124,32,99,104,61,61,39,65,39,32,124,124,32,99,104,61,61,39,102,39,32,124,124,32,99,104,61,61,39,70,39,32,124,124,32,99,104,61,61,39,101,39,32,124,124,32,99
-        db 104,61,61,39,69,39,32,124,124,32,99,104,61,61,39,103,39,32,124,124,32,99,104,61,61,39,71,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,115,99,97,110,95,115,112,97,99,101,40,105,110,41,59,10,32,32,32,32
-        db 32,32,32,32,32,32,32,32,105,102,40,115,99,97,110,95,112,101,101,107,40,105,110,41,60,48,41,32,103,111,116,111,32,105,110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,108,111,110,103
-        db 32,100,111,117,98,108,101,32,118,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,115,99,97,110,95,102,108,111,97,116,40,105,110,44,119,105,100,116,104,44,114,97,110,107,44,38,118,41,41,32,98,114,101,97,107,59,10
-        db 32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,115,117,112,112,114,101,115,115,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,118,111,105,100,32,42,100,115,116,61,115,99,97,110,95,97,114,103,40,97
-        db 112,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,114,97,110,107,61,61,114,97,110,107,95,105,110,116,41,32,42,40,102,108,111,97,116,32,42,41,100,115,116,61,118,59,10,32,32,32,32,32,32,32,32
-        db 32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,40,114,97,110,107,61,61,114,97,110,107,95,108,111,110,103,41,32,42,40,100,111,117,98,108,101,32,42,41,100,115,116,61,118,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32
-        db 32,32,32,101,108,115,101,32,105,102,40,114,97,110,107,61,61,114,97,110,107,95,108,111,110,103,108,111,110,103,41,32,42,40,108,111,110,103,32,100,111,117,98,108,101,32,42,41,100,115,116,61,118,59,10,32,32,32,32,32,32,32,32,32
-        db 32,32,32,32,32,32,32,101,108,115,101,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,43,43,99,111,110,118,101,114,116,101,100,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32
-        db 32,32,32,32,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,110,116,32,98,97,115,101,59,10,32,32,32,32,32,32,32,32,115,119,105,116,99,104,40,99
-        db 104,41,32,123,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,112,39,58,32,99,97,115,101,32,39,80,39,58,32,114,97,110,107,61,114,97,110,107,95,112,116,114,59,32,98,97,115,101,61,49,54,59,32,98,114,101,97,107,59,10
-        db 32,32,32,32,32,32,32,32,99,97,115,101,32,39,105,39,58,32,98,97,115,101,61,48,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,100,39,58,32,99,97,115,101,32,39,117,39,58,32,98,97,115
-        db 101,61,49,48,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,111,39,58,32,98,97,115,101,61,56,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,120,39,58,32
-        db 99,97,115,101,32,39,88,39,58,32,98,97,115,101,61,49,54,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,100,101,102,97,117,108,116,58,32,114,101,116,117,114,110,32,99,111,110,118,101,114,116,101,100,59,10,32,32,32
-        db 32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,115,99,97,110,95,115,112,97,99,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,105,102,40,115,99,97,110,95,112,101,101,107,40,105,110,41,60,48,41,32,103,111,116,111,32
-        db 105,110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,105,102,40,33,115,99,97,110,95,105,110,116
-        db 101,103,101,114,40,105,110,44,119,105,100,116,104,44,98,97,115,101,44,38,118,97,108,117,101,41,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,105,102,40,33,115,117,112,112,114,101,115,115,41,32,123,10,32,32,32,32,32
-        db 32,32,32,32,32,32,32,115,99,97,110,95,115,116,111,114,101,40,115,99,97,110,95,97,114,103,40,97,112,41,44,114,97,110,107,44,118,97,108,117,101,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,43,43,99,111,110,118,101,114
-        db 116,101,100,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,99,111,110,118,101,114,116,101,100,59,10,105,110,112,117,116,95,102,97,105,108,117,114,101,58,10,32,32,32,32,114,101
-        db 116,117,114,110,32,99,111,110,118,101,114,116,101,100,63,99,111,110,118,101,114,116,101,100,58,45,49,59,10,125,10,105,110,116,32,118,102,115,99,97,110,102,40,70,73,76,69,32,42,102,105,108,101,44,99,111,110,115,116,32,99,104,97,114
-        db 32,42,102,111,114,109,97,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,83,99,97,110,73,110,112,117,116,32,105,110,61,123,102,105,108,101,44,48,44,48,44,115,99,97,110
-        db 95,101,109,112,116,121,125,59,10,32,32,32,32,105,110,116,32,114,101,115,117,108,116,61,115,99,97,110,95,102,105,101,108,100,115,40,38,105,110,44,102,111,114,109,97,116,44,97,112,41,59,10,32,32,32,32,105,102,40,105,110,46,112,101
-        db 110,100,105,110,103,62,61,48,41,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,98,121,116,101,61,105,110,46,112,101,110,100,105,110,103,59,10,32,32,32,32,32,32,32,32,115,116,114,101,97
-        db 109,95,117,110,114,101,97,100,40,102,105,108,101,44,38,98,121,116,101,44,49,41,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,114,101,115,117,108,116,59,10,125,10,105,110,116,32,118,115,99,97,110,102,40,99,111
-        db 110,115,116,32,99,104,97,114,32,42,102,111,114,109,97,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,118,102,115,99,97,110,102,40,115,116,100,105
-        db 110,44,102,111,114,109,97,116,44,97,112,41,59,10,125,10,105,110,116,32,118,115,115,99,97,110,102,40,99,111,110,115,116,32,99,104,97,114,32,42,98,117,102,102,101,114,44,99,111,110,115,116,32,99,104,97,114,32,42,102,111,114,109,97
-        db 116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,83,99,97,110,73,110,112,117,116,32,105,110,61,123,48,44,40,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,99,104
-        db 97,114,32,42,41,98,117,102,102,101,114,44,48,44,115,99,97,110,95,101,109,112,116,121,125,59,10,32,32,32,32,114,101,116,117,114,110,32,115,99,97,110,95,102,105,101,108,100,115,40,38,105,110,44,102,111,114,109,97,116,44,97,112,41
-        db 59,10,125,10,105,110,116,32,102,115,99,97,110,102,40,70,73,76,69,32,42,102,105,108,101,44,99,111,110,115,116,32,99,104,97,114,32,42,102,111,114,109,97,116,44,46,46,46,41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115
-        db 116,95,115,116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32
-        db 32,114,101,116,117,114,110,32,118,102,115,99,97,110,102,40,102,105,108,101,44,102,111,114,109,97,116,44,38,97,112,41,59,10,125,10,105,110,116,32,115,99,97,110,102,40,99,111,110,115,116,32,99,104,97,114,32,42,102,111,114,109,97,116
-        db 44,46,46,46,41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114
-        db 97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110,32,118,115,99,97,110,102,40,102,111,114,109,97,116,44,38,97,112,41,59,10,125,10,105,110,116,32,115,115,99,97,110,102,40,99,111,110
-        db 115,116,32,99,104,97,114,32,42,115,44,99,111,110,115,116,32,99,104,97,114,32,42,102,111,114,109,97,116,44,46,46,46,41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112,59,10,32,32
-        db 32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110,32,118,115,115,99,97,110,102
-        db 40,115,44,102,111,114,109,97,116,44,38,97,112,41,59,10,125,10,116,121,112,101,100,101,102,32,108,111,110,103,32,116,105,109,101,95,116,59,10,116,121,112,101,100,101,102,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,99,108,111
-        db 99,107,95,116,59,10,35,100,101,102,105,110,101,32,67,76,79,67,75,83,95,80,69,82,95,83,69,67,32,49,48,48,10,99,108,111,99,107,95,116,32,99,108,111,99,107,40,118,111,105,100,41,59,10,115,116,114,117,99,116,32,116,109,32
-        db 123,10,32,32,32,32,105,110,116,32,116,109,95,115,101,99,44,32,116,109,95,109,105,110,44,32,116,109,95,104,111,117,114,44,32,116,109,95,109,100,97,121,44,32,116,109,95,109,111,110,44,32,116,109,95,121,101,97,114,59,10,32,32,32
-        db 32,105,110,116,32,116,109,95,119,100,97,121,44,32,116,109,95,121,100,97,121,44,32,116,109,95,105,115,100,115,116,59,10,125,59,10,116,105,109,101,95,116,32,116,105,109,101,40,116,105,109,101,95,116,32,42,41,59,10,115,116,114,117,99
-        db 116,32,116,109,32,42,103,109,116,105,109,101,95,114,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,44,115,116,114,117,99,116,32,116,109,32,42,41,59,10,115,116,114,117,99,116,32,116,109,32,42,108,111,99,97,108,116,105,109,101
-        db 95,114,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,44,115,116,114,117,99,116,32,116,109,32,42,41,59,10,115,116,114,117,99,116,32,116,109,32,42,103,109,116,105,109,101,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42
-        db 41,59,10,115,116,114,117,99,116,32,116,109,32,42,108,111,99,97,108,116,105,109,101,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,41,59,10,116,105,109,101,95,116,32,109,107,116,105,109,101,40,115,116,114,117,99,116,32,116,109
-        db 32,42,41,59,10,100,111,117,98,108,101,32,100,105,102,102,116,105,109,101,40,116,105,109,101,95,116,44,116,105,109,101,95,116,41,59,10,115,105,122,101,95,116,32,115,116,114,102,116,105,109,101,40,99,104,97,114,32,42,44,115,105,122,101
-        db 95,116,44,99,111,110,115,116,32,99,104,97,114,32,42,44,99,111,110,115,116,32,115,116,114,117,99,116,32,116,109,32,42,41,59,10,99,104,97,114,32,42,97,115,99,116,105,109,101,40,99,111,110,115,116,32,115,116,114,117,99,116,32,116
-        db 109,32,42,41,59,10,99,104,97,114,32,42,97,115,99,116,105,109,101,95,114,40,99,111,110,115,116,32,115,116,114,117,99,116,32,116,109,32,42,44,99,104,97,114,32,42,41,59,10,99,104,97,114,32,42,99,116,105,109,101,40,99,111,110
-        db 115,116,32,116,105,109,101,95,116,32,42,41,59,10,99,104,97,114,32,42,99,116,105,109,101,95,114,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,44,99,104,97,114,32,42,41,59,10,47,42,32,84,104,101,32,103,117,101,115,116
-        db 32,82,84,67,32,104,97,115,32,110,111,32,116,105,109,101,122,111,110,101,32,115,101,114,118,105,99,101,46,32,84,114,101,97,116,32,105,116,115,32,114,101,97,100,105,110,103,115,32,97,115,32,85,84,67,46,32,42,47,10,115,116,97,116
-        db 105,99,32,117,110,115,105,103,110,101,100,32,114,116,99,95,98,99,100,40,117,110,115,105,103,110,101,100,32,110,41,32,123,32,114,101,116,117,114,110,32,40,110,47,49,48,41,42,49,54,43,110,37,49,48,59,32,125,10,107,115,121,115,95
-        db 116,105,109,101,95,116,32,95,107,115,121,115,95,103,101,116,95,116,105,109,101,40,118,111,105,100,41,32,123,10,32,32,32,32,108,111,110,103,32,118,61,107,54,52,95,99,97,108,108,40,49,51,44,51,44,48,44,48,44,48,41,59,10,32
-        db 32,32,32,107,115,121,115,95,116,105,109,101,95,116,32,116,59,10,32,32,32,32,116,46,118,97,108,61,118,60,48,32,63,32,126,48,85,32,58,32,114,116,99,95,98,99,100,40,118,62,62,49,54,41,124,40,114,116,99,95,98,99,100,40
-        db 40,118,62,62,56,41,38,50,53,53,41,60,60,56,41,124,40,114,116,99,95,98,99,100,40,118,38,50,53,53,41,60,60,49,54,41,59,10,32,32,32,32,114,101,116,117,114,110,32,116,59,10,125,10,107,115,121,115,95,100,97,116,101,95
-        db 116,32,95,107,115,121,115,95,103,101,116,95,100,97,116,101,40,118,111,105,100,41,32,123,10,32,32,32,32,108,111,110,103,32,118,61,107,54,52,95,99,97,108,108,40,49,51,44,48,44,48,44,48,44,48,41,59,10,32,32,32,32,107,115
-        db 121,115,95,100,97,116,101,95,116,32,100,59,10,32,32,32,32,100,46,118,97,108,61,118,60,61,48,32,63,32,126,48,85,32,58,32,114,116,99,95,98,99,100,40,40,118,62,62,49,54,41,37,49,48,48,41,124,40,114,116,99,95,98,99
-        db 100,40,40,118,62,62,56,41,38,50,53,53,41,60,60,56,41,124,40,114,116,99,95,98,99,100,40,118,38,50,53,53,41,60,60,49,54,41,59,10,32,32,32,32,114,101,116,117,114,110,32,100,59,10,125,10,115,116,97,116,105,99,32,108
-        db 111,110,103,32,102,108,111,111,114,95,100,105,118,40,108,111,110,103,32,110,44,108,111,110,103,32,100,41,32,123,32,114,101,116,117,114,110,32,110,47,100,45,40,110,37,100,60,48,41,59,32,125,10,115,116,97,116,105,99,32,108,111,110,103
-        db 32,106,97,110,49,40,108,111,110,103,32,121,101,97,114,41,32,123,10,32,32,32,32,108,111,110,103,32,121,61,121,101,97,114,45,49,59,10,32,32,32,32,114,101,116,117,114,110,32,121,42,51,54,53,43,102,108,111,111,114,95,100,105,118
-        db 40,121,44,52,41,45,102,108,111,111,114,95,100,105,118,40,121,44,49,48,48,41,43,102,108,111,111,114,95,100,105,118,40,121,44,52,48,48,41,45,55,49,57,49,54,50,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,109,111,110
-        db 116,104,95,100,97,121,115,40,108,111,110,103,32,121,101,97,114,44,105,110,116,32,109,41,32,123,10,32,32,32,32,115,116,97,116,105,99,32,99,111,110,115,116,32,99,104,97,114,32,100,97,121,115,91,93,61,123,51,49,44,50,56,44,51
-        db 49,44,51,48,44,51,49,44,51,48,44,51,49,44,51,49,44,51,48,44,51,49,44,51,48,44,51,49,125,59,10,32,32,32,32,114,101,116,117,114,110,32,100,97,121,115,91,109,93,43,40,109,61,61,49,32,38,38,32,121,101,97,114,37
-        db 52,61,61,48,32,38,38,32,40,121,101,97,114,37,49,48,48,33,61,48,32,124,124,32,121,101,97,114,37,52,48,48,61,61,48,41,41,59,10,125,10,115,116,114,117,99,116,32,116,109,32,42,103,109,116,105,109,101,95,114,40,99,111,110
-        db 115,116,32,116,105,109,101,95,116,32,42,115,116,97,109,112,44,115,116,114,117,99,116,32,116,109,32,42,111,117,116,41,32,123,10,32,32,32,32,105,102,40,33,115,116,97,109,112,32,124,124,32,33,111,117,116,41,32,114,101,116,117,114,110
-        db 32,48,59,10,32,32,32,32,108,111,110,103,32,100,97,121,115,61,102,108,111,111,114,95,100,105,118,40,42,115,116,97,109,112,44,56,54,52,48,48,41,44,32,115,101,99,115,61,42,115,116,97,109,112,37,56,54,52,48,48,59,10,32,32
-        db 32,32,105,102,40,115,101,99,115,60,48,41,32,115,101,99,115,43,61,56,54,52,48,48,59,10,32,32,32,32,47,42,32,69,97,99,104,32,71,114,101,103,111,114,105,97,110,32,99,121,99,108,101,32,99,111,110,116,97,105,110,115,32,101
-        db 120,97,99,116,108,121,32,49,52,54,48,57,55,32,100,97,121,115,46,32,42,47,10,32,32,32,32,108,111,110,103,32,121,101,97,114,61,49,57,55,48,43,102,108,111,111,114,95,100,105,118,40,100,97,121,115,42,52,48,48,44,49,52,54
-        db 48,57,55,41,59,10,32,32,32,32,119,104,105,108,101,40,106,97,110,49,40,121,101,97,114,41,62,100,97,121,115,41,32,121,101,97,114,45,45,59,10,32,32,32,32,119,104,105,108,101,40,106,97,110,49,40,121,101,97,114,43,49,41,60
-        db 61,100,97,121,115,41,32,121,101,97,114,43,43,59,10,32,32,32,32,105,102,40,121,101,97,114,45,49,57,48,48,32,60,32,45,50,49,52,55,52,56,51,54,52,56,76,32,124,124,32,121,101,97,114,45,49,57,48,48,32,62,32,50,49
-        db 52,55,52,56,51,54,52,55,76,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,111,117,116,45,62,116,109,95,121,101,97,114,61,121,101,97,114,45,49,57,48,48,59,10,32,32,32,32,111,117,116,45,62,116,109,95,121,100,97
-        db 121,61,100,97,121,115,45,106,97,110,49,40,121,101,97,114,41,59,10,32,32,32,32,111,117,116,45,62,116,109,95,119,100,97,121,61,40,40,100,97,121,115,43,52,41,37,55,43,55,41,37,55,59,10,32,32,32,32,105,110,116,32,105,61
-        db 48,44,100,97,121,61,111,117,116,45,62,116,109,95,121,100,97,121,59,10,32,32,32,32,119,104,105,108,101,40,100,97,121,62,61,109,111,110,116,104,95,100,97,121,115,40,121,101,97,114,44,105,41,41,32,123,32,100,97,121,45,61,109,111
-        db 110,116,104,95,100,97,121,115,40,121,101,97,114,44,105,41,59,32,105,43,43,59,32,125,10,32,32,32,32,111,117,116,45,62,116,109,95,109,111,110,61,105,59,10,32,32,32,32,111,117,116,45,62,116,109,95,109,100,97,121,61,100,97,121
-        db 43,49,59,10,32,32,32,32,111,117,116,45,62,116,109,95,105,115,100,115,116,61,48,59,10,32,32,32,32,111,117,116,45,62,116,109,95,104,111,117,114,61,115,101,99,115,47,51,54,48,48,59,10,32,32,32,32,111,117,116,45,62,116,109
-        db 95,109,105,110,61,115,101,99,115,47,54,48,37,54,48,59,10,32,32,32,32,111,117,116,45,62,116,109,95,115,101,99,61,115,101,99,115,37,54,48,59,10,32,32,32,32,114,101,116,117,114,110,32,111,117,116,59,10,125,10,115,116,114,117
-        db 99,116,32,116,109,32,42,108,111,99,97,108,116,105,109,101,95,114,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,116,44,115,116,114,117,99,116,32,116,109,32,42,111,117,116,41,32,123,32,114,101,116,117,114,110,32,103,109,116,105
-        db 109,101,95,114,40,116,44,111,117,116,41,59,32,125,10,115,116,114,117,99,116,32,116,109,32,42,103,109,116,105,109,101,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,116,41,32,123,32,115,116,97,116,105,99,32,115,116,114,117,99
-        db 116,32,116,109,32,98,117,102,59,32,114,101,116,117,114,110,32,103,109,116,105,109,101,95,114,40,116,44,38,98,117,102,41,59,32,125,10,115,116,114,117,99,116,32,116,109,32,42,108,111,99,97,108,116,105,109,101,40,99,111,110,115,116,32
-        db 116,105,109,101,95,116,32,42,116,41,32,123,32,114,101,116,117,114,110,32,103,109,116,105,109,101,40,116,41,59,32,125,10,116,105,109,101,95,116,32,109,107,116,105,109,101,40,115,116,114,117,99,116,32,116,109,32,42,105,110,41,32,123,10
-        db 32,32,32,32,105,102,40,33,105,110,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,108,111,110,103,32,99,97,114,114,121,61,102,108,111,111,114,95,100,105,118,40,105,110,45,62,116,109,95,109,111,110,44,49,50,41,59,10
-        db 32,32,32,32,108,111,110,103,32,121,101,97,114,61,49,57,48,48,76,43,105,110,45,62,116,109,95,121,101,97,114,43,99,97,114,114,121,59,10,32,32,32,32,108,111,110,103,32,100,97,121,61,106,97,110,49,40,121,101,97,114,41,43,105
-        db 110,45,62,116,109,95,109,100,97,121,45,49,59,10,32,32,32,32,102,111,114,40,105,110,116,32,105,61,48,59,105,60,105,110,45,62,116,109,95,109,111,110,45,99,97,114,114,121,42,49,50,59,105,43,43,41,32,100,97,121,43,61,109,111
-        db 110,116,104,95,100,97,121,115,40,121,101,97,114,44,105,41,59,10,32,32,32,32,116,105,109,101,95,116,32,114,101,115,117,108,116,61,100,97,121,42,56,54,52,48,48,43,105,110,45,62,116,109,95,104,111,117,114,42,51,54,48,48,76,43
-        db 105,110,45,62,116,109,95,109,105,110,42,54,48,76,43,105,110,45,62,116,109,95,115,101,99,59,10,32,32,32,32,114,101,116,117,114,110,32,103,109,116,105,109,101,95,114,40,38,114,101,115,117,108,116,44,105,110,41,63,114,101,115,117,108
-        db 116,58,45,49,59,10,125,10,116,105,109,101,95,116,32,116,105,109,101,40,116,105,109,101,95,116,32,42,111,117,116,41,32,123,10,32,32,32,32,116,105,109,101,95,116,32,114,101,115,117,108,116,61,45,49,59,10,32,32,32,32,102,111,114
-        db 40,105,110,116,32,105,61,48,59,105,60,51,59,105,43,43,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,100,97,116,101,61,107,54,52,95,99,97,108,108,40,49,51,44,48,44,48,44,48,44,48,41,44,32,99,108,111,99
-        db 107,61,107,54,52,95,99,97,108,108,40,49,51,44,51,44,48,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,100,97,116,101,60,61,48,32,124,124,32,99,108,111,99,107,60,48,32,124,124,32,100,97,116,101,33,61,107
-        db 54,52,95,99,97,108,108,40,49,51,44,48,44,48,44,48,44,48,41,41,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,115,116,114,117,99,116,32,116,109,32,118,59,10,32,32,32,32,32,32,32,32,118,46,116,109
-        db 95,121,101,97,114,61,40,100,97,116,101,62,62,49,54,41,45,49,57,48,48,59,10,32,32,32,32,32,32,32,32,118,46,116,109,95,109,111,110,61,40,40,100,97,116,101,62,62,56,41,38,50,53,53,41,45,49,59,10,32,32,32,32,32
-        db 32,32,32,118,46,116,109,95,109,100,97,121,61,100,97,116,101,38,50,53,53,59,10,32,32,32,32,32,32,32,32,118,46,116,109,95,104,111,117,114,61,99,108,111,99,107,62,62,49,54,59,10,32,32,32,32,32,32,32,32,118,46,116,109
-        db 95,109,105,110,61,40,99,108,111,99,107,62,62,56,41,38,50,53,53,59,10,32,32,32,32,32,32,32,32,118,46,116,109,95,115,101,99,61,99,108,111,99,107,38,50,53,53,59,10,32,32,32,32,32,32,32,32,114,101,115,117,108,116,61
-        db 109,107,116,105,109,101,40,38,118,41,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,111,117,116,41,32,42,111,117,116,61,114,101,115,117,108,116,59,10,32,32,32,32,114,101
-        db 116,117,114,110,32,114,101,115,117,108,116,59,10,125,10,100,111,117,98,108,101,32,100,105,102,102,116,105,109,101,40,116,105,109,101,95,116,32,97,44,116,105,109,101,95,116,32,98,41,32,123,10,32,32,32,32,105,102,40,40,97,60,48,41
-        db 61,61,40,98,60,48,41,41,32,114,101,116,117,114,110,32,40,100,111,117,98,108,101,41,40,97,45,98,41,59,10,32,32,32,32,114,101,116,117,114,110,32,40,100,111,117,98,108,101,41,97,45,40,100,111,117,98,108,101,41,98,59,10,125
-        db 10,10,47,42,32,83,89,83,95,83,89,83,84,69,77,46,85,80,84,73,77,69,32,114,101,116,117,114,110,115,32,110,97,110,111,115,101,99,111,110,100,115,32,105,110,32,82,65,88,32,97,110,100,32,49,48,48,32,72,122,32,116,105,99
-        db 107,115,32,105,110,32,82,68,88,46,32,42,47,10,117,110,115,105,103,110,101,100,32,108,111,110,103,32,95,107,115,121,115,95,103,101,116,95,110,115,95,99,111,117,110,116,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,107,54
-        db 52,95,99,97,108,108,40,49,51,44,49,54,52,44,48,44,48,44,48,41,59,32,125,10,99,108,111,99,107,95,116,32,99,108,111,99,107,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,107,54,52,95,99,97,108,108,54,40,49
-        db 51,44,49,54,52,44,48,44,48,44,48,44,48,44,48,41,46,98,121,116,101,115,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,116,105,99,107,95,99,111,117,110,116,40,118,111,105,100,41,32,123,32
-        db 114,101,116,117,114,110,32,40,117,110,115,105,103,110,101,100,41,99,108,111,99,107,40,41,59,32,125,10,10,10,105,110,116,32,116,111,108,111,119,101,114,40,105,110,116,32,99,41,10,123,10,32,32,32,32,105,102,32,40,105,115,117,112,112
-        db 101,114,40,99,41,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,99,32,124,32,51,50,59,10,32,32,32,32,114,101,116,117,114,110,32,99,59,10,125,10,10,10,10,105,110,116,32,116,111,117,112,112,101,114,40,105,110,116
-        db 32,99,41,10,123,10,32,32,32,32,105,102,32,40,105,115,108,111,119,101,114,40,99,41,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,99,32,38,32,48,120,53,102,59,10,32,32,32,32,114,101,116,117,114,110,32,99,59
-        db 10,125,10,10,10,10,105,110,116,32,97,98,115,40,105,110,116,32,97,41,10,123,10,32,32,32,32,114,101,116,117,114,110,32,97,32,62,32,48,32,63,32,97,32,58,32,45,97,59,10,125,10,10,10,108,111,110,103,32,108,97,98,115,40
-        db 108,111,110,103,32,97,41,10,123,10,32,32,32,32,114,101,116,117,114,110,32,97,32,62,32,48,32,63,32,97,32,58,32,45,97,59,10,125,10,10,10,108,111,110,103,32,108,111,110,103,32,108,108,97,98,115,40,108,111,110,103,32,108,111
-        db 110,103,32,97,41,10,123,10,32,32,32,32,114,101,116,117,114,110,32,97,32,62,32,48,32,63,32,97,32,58,32,45,97,59,10,125,10,10,10,10,115,116,97,116,105,99,32,117,105,110,116,54,52,95,116,32,115,101,101,100,59,10,10,118
-        db 111,105,100,32,115,114,97,110,100,40,117,110,115,105,103,110,101,100,32,115,41,10,123,10,32,32,32,32,115,101,101,100,32,61,32,115,32,45,32,49,59,10,125,10,10,105,110,116,32,114,97,110,100,40,118,111,105,100,41,10,123,10,32,32
-        db 32,32,115,101,101,100,32,61,32,54,51,54,52,49,51,54,50,50,51,56,52,54,55,57,51,48,48,53,85,76,76,32,42,32,115,101,101,100,32,43,32,49,59,10,32,32,32,32,114,101,116,117,114,110,32,115,101,101,100,32,62,62,32,51
-        db 51,59,10,125,10,10,10,10,118,111,105,100,32,42,109,101,109,99,99,112,121,40,118,111,105,100,32,42,114,101,115,116,114,105,99,116,32,100,101,115,116,44,32,99,111,110,115,116,32,118,111,105,100,32,42,114,101,115,116,114,105,99,116,32
-        db 115,114,99,44,32,105,110,116,32,99,44,32,115,105,122,101,95,116,32,110,41,10,123,10,9,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,100,32,61,32,100,101,115,116,59,10,9,99,111,110,115,116,32,117,110,115,105,103,110,101
-        db 100,32,99,104,97,114,32,42,115,32,61,32,115,114,99,59,10,10,9,99,32,61,32,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,99,59,10,9,102,111,114,32,40,59,32,110,32,38,38,32,40,42,100,61,42,115,41,33,61,99
-        db 59,32,110,45,45,44,32,115,43,43,44,32,100,43,43,41,59,10,10,116,97,105,108,58,10,9,105,102,32,40,110,41,32,114,101,116,117,114,110,32,100,43,49,59,10,9,114,101,116,117,114,110,32,48,59,10,125,10,10,47,42,32,67,111
-        db 112,121,114,105,103,104,116,32,40,67,41,32,49,57,57,52,32,68,74,32,68,101,108,111,114,105,101,44,32,115,101,101,32,67,79,80,89,73,78,71,46,68,74,32,102,111,114,32,100,101,116,97,105,108,115,32,42,47,10,10,10,105,110,116
-        db 32,115,116,114,99,111,108,108,40,99,111,110,115,116,32,99,104,97,114,42,32,115,49,44,32,99,111,110,115,116,32,99,104,97,114,42,32,115,50,41,10,123,10,32,32,32,32,114,101,116,117,114,110,32,115,116,114,99,109,112,40,115,49,44
-        db 32,115,50,41,59,10,125,10,10,99,104,97,114,42,32,98,97,115,101,110,97,109,101,40,99,104,97,114,42,32,115,41,10,123,10,32,32,32,32,115,105,122,101,95,116,32,105,59,10,32,32,32,32,105,102,32,40,33,115,32,124,124,32,33
-        db 42,115,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,34,46,34,59,10,32,32,32,32,105,32,61,32,115,116,114,108,101,110,40,115,41,32,45,32,49,59,10,32,32,32,32,102,111,114,32,40,59,32,105,32,38,38,32,115
-        db 91,105,93,32,61,61,32,39,47,39,59,32,105,45,45,41,10,32,32,32,32,32,32,32,32,115,91,105,93,32,61,32,48,59,10,32,32,32,32,102,111,114,32,40,59,32,105,32,38,38,32,115,91,105,32,45,32,49,93,32,33,61,32,39
-        db 47,39,59,32,105,45,45,41,10,32,32,32,32,32,32,32,32,59,10,32,32,32,32,114,101,116,117,114,110,32,115,32,43,32,105,59,10,125,10,10,99,104,97,114,42,32,100,105,114,110,97,109,101,40,99,104,97,114,42,32,115,41,10,123
-        db 10,32,32,32,32,115,105,122,101,95,116,32,105,59,10,32,32,32,32,105,102,32,40,33,115,32,124,124,32,33,42,115,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,34,46,34,59,10,32,32,32,32,105,32,61,32,115,116
-        db 114,108,101,110,40,115,41,32,45,32,49,59,10,32,32,32,32,102,111,114,32,40,59,32,115,91,105,93,32,61,61,32,39,47,39,59,32,105,45,45,41,10,32,32,32,32,32,32,32,32,105,102,32,40,33,105,41,10,32,32,32,32,32,32
-        db 32,32,32,32,32,32,114,101,116,117,114,110,32,34,47,34,59,10,32,32,32,32,102,111,114,32,40,59,32,115,91,105,93,32,33,61,32,39,47,39,59,32,105,45,45,41,10,32,32,32,32,32,32,32,32,105,102,32,40,33,105,41,10,32
-        db 32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,34,46,34,59,10,32,32,32,32,102,111,114,32,40,59,32,115,91,105,93,32,61,61,32,39,47,39,59,32,105,45,45,41,10,32,32,32,32,32,32,32,32,105,102,32,40
-        db 33,105,41,10,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,34,47,34,59,10,32,32,32,32,115,91,105,32,43,32,49,93,32,61,32,48,59,10,32,32,32,32,114,101,116,117,114,110,32,115,59,10,125,10,0
+        db 32,32,32,100,111,110,101,43,61,110,59,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,119,97,110,116,62,54,53,53,51
+        db 54,41,32,119,97,110,116,61,54,53,53,51,54,59,10,32,32,32,32,32,32,32,32,105,102,40,119,114,105,116,105,110,103,32,38,38,32,40,102,45,62,102,108,97,103,115,38,65,80,80,41,41,32,123,10,32,32,32,32,32,32,32,32,32
+        db 32,32,32,47,42,32,65,112,112,101,110,100,32,117,110,100,101,114,32,111,110,101,32,102,105,108,101,115,121,115,116,101,109,32,111,112,101,114,97,116,105,111,110,32,101,118,101,110,32,97,102,116,101,114,32,97,32,115,101,101,107,46,32,42
+        db 47,10,32,32,32,32,32,32,32,32,32,32,32,32,84,114,97,110,115,102,101,114,32,97,61,102,105,108,101,95,99,97,108,108,40,102,44,49,52,44,112,44,119,97,110,116,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40
+        db 97,46,115,116,97,116,117,115,41,32,123,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,97,46,115,116,97,116,117,115,41,59,32,98,114,101,97,107,59,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,100,111,110,101,43
+        db 61,119,97,110,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,108,111,110,103,32,101,110,100,61,102,105,108,101,95,115,105,122,101,40,102,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,101,110,100,60,48,41,32
+        db 123,32,102,45,62,101,114,114,111,114,61,49,59,32,98,114,101,97,107,59,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,102,45,62,112,111,115,61,101,110,100,59,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,116,105
+        db 110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,119,97,110,116,62,48,120,55,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,76,45,102,45,62,112,111,115,41,32,123,32,115,116,114
+        db 101,97,109,95,101,114,114,111,114,40,102,44,45,49,48,41,59,32,98,114,101,97,107,59,32,125,10,32,32,32,32,32,32,32,32,84,114,97,110,115,102,101,114,32,114,61,102,105,108,101,95,99,97,108,108,40,102,44,119,114,105,116,105,110
+        db 103,63,49,56,58,51,49,44,112,44,119,97,110,116,41,59,10,32,32,32,32,32,32,32,32,105,102,40,114,46,98,121,116,101,115,62,119,97,110,116,41,32,123,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,114,46,115,116,97
+        db 116,117,115,41,59,32,98,114,101,97,107,59,32,125,10,32,32,32,32,32,32,32,32,100,111,110,101,43,61,114,46,98,121,116,101,115,59,10,32,32,32,32,32,32,32,32,102,45,62,112,111,115,43,61,114,46,98,121,116,101,115,59,10,32
+        db 32,32,32,32,32,32,32,105,102,40,33,119,114,105,116,105,110,103,32,38,38,32,114,46,115,116,97,116,117,115,61,61,49,41,32,123,32,102,45,62,101,111,102,61,100,111,110,101,60,98,121,116,101,115,59,32,98,114,101,97,107,59,32,125
+        db 10,32,32,32,32,32,32,32,32,105,102,40,114,46,115,116,97,116,117,115,32,124,124,32,33,114,46,98,121,116,101,115,41,32,123,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,114,46,115,116,97,116,117,115,41,59,32,98,114
+        db 101,97,107,59,32,125,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,100,111,110,101,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,102,108,117,115,104,95,111,117,116,112,117,116,40,70,73,76,69,32,42,102
+        db 41,32,123,10,32,32,32,32,105,102,40,33,40,102,45,62,102,108,97,103,115,38,68,73,82,84,89,41,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,115,105,122,101,95,116,32,100,111,110,101,61,100,105,114,101,99,116,95,105
+        db 111,40,102,44,102,45,62,98,117,102,102,101,114,44,102,45,62,117,115,101,100,44,49,41,59,10,32,32,32,32,102,45,62,117,115,101,100,45,61,100,111,110,101,59,10,32,32,32,32,105,102,40,102,45,62,117,115,101,100,41,32,123,10,32
+        db 32,32,32,32,32,32,32,105,102,40,100,111,110,101,41,32,109,101,109,109,111,118,101,40,102,45,62,98,117,102,102,101,114,44,102,45,62,98,117,102,102,101,114,43,100,111,110,101,44,102,45,62,117,115,101,100,41,59,10,32,32,32,32,32
+        db 32,32,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,125,10,32,32,32,32,102,45,62,102,108,97,103,115,38,61,126,68,73,82,84,89,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,10,105,110,116,32,102
+        db 102,108,117,115,104,40,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,105,102,40,102,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,33,102,45,62,102,108,97,103,115,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109
+        db 95,101,114,114,111,114,40,102,44,45,49,41,59,10,32,32,32,32,32,32,32,32,105,102,40,102,108,117,115,104,95,111,117,116,112,117,116,40,102,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,105,102,40
+        db 33,40,102,45,62,102,108,97,103,115,38,67,79,78,41,41,32,102,45,62,117,115,101,100,61,102,45,62,110,101,120,116,61,102,45,62,112,117,115,104,101,100,61,48,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,48,59,10
+        db 32,32,32,32,125,10,32,32,32,32,47,42,32,70,108,117,115,104,32,101,118,101,114,121,32,111,117,116,112,117,116,32,115,116,114,101,97,109,44,32,101,118,101,110,32,105,102,32,97,110,32,101,97,114,108,105,101,114,32,111,110,101,32,102
+        db 97,105,108,101,100,46,32,42,47,10,32,32,32,32,105,110,116,32,114,101,115,117,108,116,61,102,108,117,115,104,95,111,117,116,112,117,116,40,38,95,95,107,54,52,95,115,116,100,105,110,41,59,10,32,32,32,32,105,102,40,102,108,117,115
+        db 104,95,111,117,116,112,117,116,40,38,95,95,107,54,52,95,115,116,100,111,117,116,41,41,32,114,101,115,117,108,116,61,45,49,59,10,32,32,32,32,105,102,40,102,108,117,115,104,95,111,117,116,112,117,116,40,38,95,95,107,54,52,95,115
+        db 116,100,101,114,114,41,41,32,114,101,115,117,108,116,61,45,49,59,10,32,32,32,32,102,111,114,40,102,61,111,112,101,110,95,102,105,108,101,115,59,102,59,102,61,102,45,62,108,105,110,107,41,32,105,102,40,102,108,117,115,104,95,111,117
+        db 116,112,117,116,40,102,41,41,32,114,101,115,117,108,116,61,45,49,59,10,32,32,32,32,114,101,116,117,114,110,32,114,101,115,117,108,116,59,10,125,10,10,105,110,116,32,115,101,116,118,98,117,102,40,70,73,76,69,32,42,102,44,99,104
+        db 97,114,32,42,98,117,102,44,105,110,116,32,109,111,100,101,44,115,105,122,101,95,116,32,115,105,122,101,41,32,123,10,32,32,32,32,105,102,40,33,102,32,124,124,32,33,102,45,62,102,108,97,103,115,32,124,124,32,109,111,100,101,60,73
+        db 79,95,70,85,76,76,32,124,124,32,109,111,100,101,62,73,79,95,78,79,78,69,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,105,102,40,109,111,100,101,61,61
+        db 73,79,95,78,79,78,69,41,32,123,32,98,117,102,61,48,59,32,115,105,122,101,61,48,59,32,125,10,32,32,32,32,101,108,115,101,32,105,102,40,33,115,105,122,101,32,124,124,32,115,105,122,101,62,48,120,55,102,102,102,102,102,102,102
+        db 102,102,102,102,102,102,102,102,85,76,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,105,110,116,32,111,119,110,61,115,105,122,101,32,38,38,32,33,98,117,102,59
+        db 10,32,32,32,32,105,102,40,111,119,110,41,32,123,10,32,32,32,32,32,32,32,32,98,117,102,61,109,97,108,108,111,99,40,115,105,122,101,41,59,10,32,32,32,32,32,32,32,32,105,102,40,33,98,117,102,41,32,114,101,116,117,114,110
+        db 32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,50,41,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,102,108,117,115,104,95,111,117,116,112,117,116,40,102,41,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40
+        db 111,119,110,41,32,102,114,101,101,40,98,117,102,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,102,45,62,102,108,97,103,115,38,79,87,78,66,85,70,41
+        db 32,102,114,101,101,40,102,45,62,98,117,102,102,101,114,41,59,10,32,32,32,32,102,45,62,102,108,97,103,115,38,61,126,40,79,87,78,66,85,70,124,76,73,78,69,66,85,70,41,59,10,32,32,32,32,105,102,40,111,119,110,41,32,102
+        db 45,62,102,108,97,103,115,124,61,79,87,78,66,85,70,59,10,32,32,32,32,105,102,40,109,111,100,101,61,61,73,79,95,76,73,78,69,41,32,102,45,62,102,108,97,103,115,124,61,76,73,78,69,66,85,70,59,10,32,32,32,32,102,45
+        db 62,98,117,102,102,101,114,61,98,117,102,59,10,32,32,32,32,102,45,62,99,97,112,97,99,105,116,121,61,115,105,122,101,59,10,32,32,32,32,102,45,62,117,115,101,100,61,102,45,62,110,101,120,116,61,48,59,10,32,32,32,32,114,101
+        db 116,117,114,110,32,48,59,10,125,10,118,111,105,100,32,115,101,116,98,117,102,40,70,73,76,69,32,42,102,44,99,104,97,114,32,42,98,117,102,41,32,123,10,32,32,32,32,115,101,116,118,98,117,102,40,102,44,98,117,102,44,98,117,102
+        db 63,73,79,95,70,85,76,76,58,73,79,95,78,79,78,69,44,73,79,95,83,73,90,69,41,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,99,108,111,115,101,95,115,116,114,101,97,109,40,70,73,76,69,32,42,102,44,105,110
+        db 116,32,107,101,101,112,95,112,97,116,104,41,32,123,10,32,32,32,32,105,110,116,32,114,101,115,117,108,116,61,102,108,117,115,104,95,111,117,116,112,117,116,40,102,41,59,10,32,32,32,32,105,102,40,102,45,62,102,108,97,103,115,38,69
+        db 78,68,80,79,73,78,84,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,107,54,52,95,99,97,108,108,40,49,48,44,50,49,44,102,45,62,101,110,100,112,111,105,110,116,44,48,44,48,41,60,48,41,32,123,32,101,114,114,110,111
+        db 61,69,66,65,68,70,59,32,114,101,115,117,108,116,61,45,49,59,32,125,10,32,32,32,32,125,10,32,32,32,32,105,102,40,40,102,45,62,102,108,97,103,115,38,84,69,77,80,41,32,38,38,32,33,107,101,101,112,95,112,97,116,104,41
+        db 32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,115,116,97,116,117,115,61,102,105,108,101,95,99,97,108,108,40,102,44,50,44,48,44,48,41,46,115,116,97,116,117,115,59,10,32,32,32,32,32,32,32,32,105,102,40,115,116,97
+        db 116,117,115,32,38,38,32,115,116,97,116,117,115,33,61,45,51,41,32,114,101,115,117,108,116,61,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,115,116,97,116,117,115,41,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,102
+        db 45,62,102,108,97,103,115,38,79,87,78,66,85,70,41,32,102,114,101,101,40,102,45,62,98,117,102,102,101,114,41,59,10,32,32,32,32,105,102,40,33,107,101,101,112,95,112,97,116,104,41,32,102,114,101,101,40,102,45,62,112,97,116,104
+        db 41,59,10,32,32,32,32,105,102,40,102,61,61,38,95,95,107,54,52,95,115,116,100,105,110,41,32,99,111,110,115,111,108,101,95,115,99,97,110,61,48,59,10,32,32,32,32,70,73,76,69,32,42,108,105,110,107,61,102,45,62,108,105,110
+        db 107,59,10,32,32,32,32,109,101,109,115,101,116,40,102,44,48,44,115,105,122,101,111,102,40,70,73,76,69,41,41,59,10,32,32,32,32,102,45,62,108,105,110,107,61,108,105,110,107,59,10,32,32,32,32,114,101,116,117,114,110,32,114,101
+        db 115,117,108,116,59,10,125,10,115,116,97,116,105,99,32,118,111,105,100,32,114,101,108,101,97,115,101,95,115,116,114,101,97,109,40,70,73,76,69,32,42,102,44,105,110,116,32,107,101,101,112,95,115,116,111,114,97,103,101,41,32,123,10,32
+        db 32,32,32,105,102,40,115,116,97,110,100,97,114,100,95,102,105,108,101,40,102,41,41,32,114,101,116,117,114,110,59,10,32,32,32,32,70,73,76,69,32,42,42,108,105,110,107,61,38,111,112,101,110,95,102,105,108,101,115,59,10,32,32,32
+        db 32,119,104,105,108,101,40,42,108,105,110,107,32,38,38,32,42,108,105,110,107,33,61,102,41,32,108,105,110,107,61,38,40,42,108,105,110,107,41,45,62,108,105,110,107,59,10,32,32,32,32,105,102,40,42,108,105,110,107,41,32,42,108,105
+        db 110,107,61,102,45,62,108,105,110,107,59,10,32,32,32,32,105,102,40,107,101,101,112,95,115,116,111,114,97,103,101,41,32,102,45,62,108,105,110,107,61,48,59,10,32,32,32,32,101,108,115,101,32,102,114,101,101,40,102,41,59,10,125,10
+        db 115,116,97,116,105,99,32,105,110,116,32,102,105,110,105,115,104,95,115,116,114,101,97,109,40,70,73,76,69,32,42,102,44,105,110,116,32,107,101,101,112,95,115,116,111,114,97,103,101,41,32,123,10,32,32,32,32,105,102,40,33,102,32,124
+        db 124,32,33,102,45,62,102,108,97,103,115,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,105,102,40,102,45,62,102,108,97,103,115,38,85,83,69,82,70,73,76,69
+        db 41,32,107,101,101,112,95,115,116,111,114,97,103,101,61,49,59,10,32,32,32,32,105,110,116,32,114,101,115,117,108,116,61,99,108,111,115,101,95,115,116,114,101,97,109,40,102,44,48,41,59,10,32,32,32,32,114,101,108,101,97,115,101,95
+        db 115,116,114,101,97,109,40,102,44,107,101,101,112,95,115,116,111,114,97,103,101,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,101,115,117,108,116,59,10,125,10,105,110,116,32,102,99,108,111,115,101,95,114,40,70,73,76,69,32,42
+        db 102,41,32,123,10,32,32,32,32,105,102,40,33,115,116,97,110,100,97,114,100,95,102,105,108,101,40,102,41,32,38,38,32,33,108,105,115,116,101,100,95,102,105,108,101,40,102,41,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95
+        db 101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,114,101,116,117,114,110,32,102,105,110,105,115,104,95,115,116,114,101,97,109,40,102,44,49,41,59,10,125,10,105,110,116,32,102,99,108,111,115,101,40,70,73,76,69,32,42,102
+        db 41,32,123,32,114,101,116,117,114,110,32,102,105,110,105,115,104,95,115,116,114,101,97,109,40,102,44,48,41,59,32,125,10,10,70,73,76,69,32,42,102,114,101,111,112,101,110,40,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101
+        db 44,99,111,110,115,116,32,99,104,97,114,32,42,109,111,100,101,44,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,105,102,40,33,115,116,97,110,100,97,114,100,95,102,105,108,101,40,102,41,32,38,38,32,33,108,105,115,116,101,100
+        db 95,102,105,108,101,40,102,41,41,32,123,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,47,42,32,75,101,101,112,32,116,104,101,32,111,108,100,32,97,98,115,111,108,117
+        db 116,101,32,112,97,116,104,32,102,111,114,32,97,32,78,85,76,76,45,110,97,109,101,32,109,111,100,101,32,99,104,97,110,103,101,44,32,105,110,99,108,117,100,105,110,103,10,32,32,32,32,32,32,32,100,101,108,101,116,105,111,110,32,111
+        db 110,32,99,108,111,115,101,32,102,111,114,32,97,32,116,101,109,112,111,114,97,114,121,32,115,116,114,101,97,109,46,32,78,101,118,101,114,32,102,114,101,101,32,115,116,97,116,105,99,32,70,73,76,69,115,46,32,42,47,10,32,32,32,32
+        db 99,104,97,114,32,42,111,108,100,61,40,33,110,97,109,101,32,124,124,32,110,97,109,101,61,61,102,45,62,112,97,116,104,41,63,102,45,62,112,97,116,104,58,48,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,115,116,111,114,97
+        db 103,101,61,102,45,62,102,108,97,103,115,38,85,83,69,82,70,73,76,69,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,116,101,109,112,61,111,108,100,63,40,102,45,62,102,108,97,103,115,38,84,69,77,80,41,58,48,59,10,32
+        db 32,32,32,108,111,110,103,32,103,101,110,101,114,97,116,105,111,110,61,102,45,62,103,101,110,101,114,97,116,105,111,110,59,10,32,32,32,32,105,110,116,32,102,97,105,108,101,100,61,99,108,111,115,101,95,115,116,114,101,97,109,40,102,44
+        db 111,108,100,33,61,48,41,59,10,32,32,32,32,105,102,40,33,102,97,105,108,101,100,32,38,38,32,111,108,100,32,38,38,32,103,101,110,101,114,97,116,105,111,110,33,61,107,54,52,95,103,101,110,101,114,97,116,105,111,110,40,41,41,32
+        db 102,97,105,108,101,100,61,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,57,41,59,10,32,32,32,32,105,102,40,33,102,97,105,108,101,100,41,32,102,97,105,108,101,100,61,111,112,101,110,95,112,97,116,104,40,102,44,110,97
+        db 109,101,63,110,97,109,101,58,111,108,100,44,109,111,100,101,41,59,10,32,32,32,32,105,102,40,102,97,105,108,101,100,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,116,101,109,112,41,32,107,54,52,95,99,97,108,108,54,40,49
+        db 49,44,50,124,40,49,85,76,60,60,51,50,41,44,40,108,111,110,103,41,111,108,100,44,48,44,48,44,103,101,110,101,114,97,116,105,111,110,44,48,41,59,10,32,32,32,32,32,32,32,32,102,114,101,101,40,102,45,62,112,97,116,104,41
+        db 59,10,32,32,32,32,32,32,32,32,102,45,62,112,97,116,104,61,48,59,10,32,32,32,32,32,32,32,32,102,45,62,102,108,97,103,115,61,48,59,10,32,32,32,32,32,32,32,32,114,101,108,101,97,115,101,95,115,116,114,101,97,109,40
+        db 102,44,115,116,111,114,97,103,101,41,59,10,32,32,32,32,32,32,32,32,102,61,48,59,10,32,32,32,32,125,32,101,108,115,101,32,102,45,62,102,108,97,103,115,124,61,116,101,109,112,124,115,116,111,114,97,103,101,59,10,32,32,32,32
+        db 102,114,101,101,40,111,108,100,41,59,10,32,32,32,32,114,101,116,117,114,110,32,102,59,10,125,10,10,47,42,32,82,117,110,32,97,102,116,101,114,32,97,116,101,120,105,116,32,99,97,108,108,98,97,99,107,115,44,32,98,111,116,104,32
+        db 102,111,114,32,101,120,105,116,40,41,32,97,110,100,32,114,101,116,117,114,110,32,102,114,111,109,32,109,97,105,110,40,41,46,32,42,47,10,118,111,105,100,32,95,95,107,54,52,95,99,108,111,115,101,95,115,116,114,101,97,109,115,40,118
+        db 111,105,100,41,32,123,10,32,32,32,32,119,104,105,108,101,40,111,112,101,110,95,102,105,108,101,115,41,32,102,99,108,111,115,101,40,111,112,101,110,95,102,105,108,101,115,41,59,10,32,32,32,32,105,102,40,95,95,107,54,52,95,115,116
+        db 100,105,110,46,102,108,97,103,115,41,32,102,99,108,111,115,101,40,38,95,95,107,54,52,95,115,116,100,105,110,41,59,10,32,32,32,32,105,102,40,95,95,107,54,52,95,115,116,100,111,117,116,46,102,108,97,103,115,41,32,102,99,108,111
+        db 115,101,40,38,95,95,107,54,52,95,115,116,100,111,117,116,41,59,10,32,32,32,32,105,102,40,95,95,107,54,52,95,115,116,100,101,114,114,46,102,108,97,103,115,41,32,102,99,108,111,115,101,40,38,95,95,107,54,52,95,115,116,100,101
+        db 114,114,41,59,10,125,10,10,115,116,97,116,105,99,32,99,104,97,114,32,116,109,112,95,110,97,109,101,91,84,77,80,95,83,73,90,69,93,59,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,116,109,112,95,105,110,100,101
+        db 120,59,10,99,104,97,114,32,42,116,109,112,110,97,109,40,99,104,97,114,32,42,110,97,109,101,41,32,123,10,32,32,32,32,47,42,32,79,114,105,103,105,110,97,108,32,75,84,67,67,32,117,115,101,115,32,116,104,101,32,112,101,114,45
+        db 116,104,114,101,97,100,32,80,73,68,32,97,110,100,32,47,116,109,112,48,47,49,46,32,65,32,109,97,99,104,105,110,101,10,32,32,32,32,32,32,32,119,105,116,104,111,117,116,32,116,104,101,32,111,112,116,105,111,110,97,108,32,116,109
+        db 112,100,105,115,107,32,117,115,101,115,32,116,104,101,32,114,111,111,116,32,111,102,32,105,116,115,32,115,121,115,116,101,109,32,118,111,108,117,109,101,46,32,42,47,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,105
+        db 110,102,111,91,53,93,59,10,32,32,32,32,108,111,110,103,32,116,105,100,61,107,54,52,95,99,97,108,108,40,49,48,44,51,51,44,48,44,48,44,48,41,59,10,32,32,32,32,105,102,40,116,105,100,60,48,41,32,123,32,115,116,114,101
+        db 97,109,95,101,114,114,111,114,40,48,44,116,105,100,41,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,105,110,116,32,114,97,109,61,33,107,54,52,95,99,97,108,108,40,49,49,44,51,52,44,40,108,111,110,103,41,34
+        db 47,116,109,112,48,47,49,34,44,40,108,111,110,103,41,105,110,102,111,44,115,105,122,101,111,102,40,105,110,102,111,41,41,32,38,38,32,40,105,110,102,111,91,48,93,38,49,54,41,59,10,32,32,32,32,105,102,40,33,110,97,109,101,41
+        db 32,110,97,109,101,61,116,109,112,95,110,97,109,101,59,10,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,116,114,105,101,115,61,48,59,116,114,105,101,115,60,52,48,57,54,59,43,43,116,114,105,101,115,41,32,123,10,32
+        db 32,32,32,32,32,32,32,115,112,114,105,110,116,102,40,110,97,109,101,44,114,97,109,63,34,47,116,109,112,48,47,49,47,37,120,95,37,120,46,116,109,112,34,58,34,47,75,84,37,120,95,37,120,46,84,77,80,34,44,40,117,110,115,105
+        db 103,110,101,100,41,116,105,100,44,116,109,112,95,105,110,100,101,120,43,43,41,59,10,32,32,32,32,32,32,32,32,108,111,110,103,32,115,116,97,116,117,115,61,107,54,52,95,99,97,108,108,40,49,49,44,51,52,44,40,108,111,110,103,41
+        db 110,97,109,101,44,40,108,111,110,103,41,105,110,102,111,44,115,105,122,101,111,102,40,105,110,102,111,41,41,59,10,32,32,32,32,32,32,32,32,105,102,40,115,116,97,116,117,115,61,61,45,51,41,32,114,101,116,117,114,110,32,110,97,109
+        db 101,59,10,32,32,32,32,32,32,32,32,105,102,40,115,116,97,116,117,115,41,32,123,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,115,116,97,116,117,115,41,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32
+        db 125,10,32,32,32,32,101,114,114,110,111,61,69,69,88,73,83,84,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,70,73,76,69,32,42,116,109,112,102,105,108,101,40,118,111,105,100,41,32,123,10,32,32,32,32,99,104
+        db 97,114,32,110,97,109,101,91,84,77,80,95,83,73,90,69,93,59,10,32,32,32,32,47,42,32,65,32,110,97,109,101,32,112,114,111,98,101,32,99,97,110,110,111,116,32,114,101,115,101,114,118,101,32,116,104,101,32,112,97,116,104,46,32
+        db 79,110,108,121,32,101,120,99,108,117,115,105,118,101,32,99,114,101,97,116,101,32,99,97,110,46,32,42,47,10,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,116,114,105,101,115,61,48,59,116,114,105,101,115,60,49,50,56
+        db 59,43,43,116,114,105,101,115,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,33,116,109,112,110,97,109,40,110,97,109,101,41,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,70,73,76,69,32,42,102,61
+        db 102,111,112,101,110,40,110,97,109,101,44,34,119,98,43,120,34,41,59,10,32,32,32,32,32,32,32,32,105,102,40,102,41,32,123,32,102,45,62,102,108,97,103,115,124,61,84,69,77,80,59,32,114,101,116,117,114,110,32,102,59,32,125,10
+        db 32,32,32,32,32,32,32,32,105,102,40,101,114,114,110,111,33,61,69,69,88,73,83,84,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,10,105,110,116,32,102
+        db 101,111,102,40,70,73,76,69,32,42,102,41,32,123,32,114,101,116,117,114,110,32,102,45,62,101,111,102,59,32,125,10,105,110,116,32,102,101,114,114,111,114,40,70,73,76,69,32,42,102,41,32,123,32,114,101,116,117,114,110,32,102,45,62
+        db 101,114,114,111,114,59,32,125,10,118,111,105,100,32,99,108,101,97,114,101,114,114,40,70,73,76,69,32,42,102,41,32,123,32,102,45,62,101,114,114,111,114,61,102,45,62,101,111,102,61,48,59,32,125,10,108,111,110,103,32,102,116,101,108
+        db 108,40,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,105,102,40,102,32,38,38,32,40,102,45,62,102,108,97,103,115,38,69,78,68,80,79,73,78,84,41,41,32,123,32,101,114,114,110,111,61,69,83,80,73,80,69,59,32,114,101
+        db 116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,105,102,40,33,102,32,124,124,32,33,102,45,62,102,108,97,103,115,32,124,124,32,40,102,45,62,102,108,97,103,115,38,67,79,78,41,41,32,114,101,116,117,114,110,32,115,116,114,101
+        db 97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,114,101,116,117,114,110,32,102,45,62,112,111,115,43,40,40,102,45,62,102,108,97,103,115,38,68,73,82,84,89,41,63,102,45,62,117,115,101,100,58,48,41,59,10
+        db 125,10,105,110,116,32,102,103,101,116,112,111,115,40,70,73,76,69,32,42,102,44,102,112,111,115,95,116,32,42,112,111,115,41,32,123,10,32,32,32,32,105,102,40,33,112,111,115,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95
+        db 101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,108,111,110,103,32,97,116,61,102,116,101,108,108,40,102,41,59,10,32,32,32,32,105,102,40,97,116,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,42
+        db 112,111,115,61,97,116,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,105,110,116,32,102,115,101,101,107,40,70,73,76,69,32,42,102,44,108,111,110,103,32,100,101,108,116,97,44,105,110,116,32,119,104,101,110,99,101,41
+        db 32,123,10,32,32,32,32,105,102,40,102,32,38,38,32,40,102,45,62,102,108,97,103,115,38,69,78,68,80,79,73,78,84,41,41,32,123,32,101,114,114,110,111,61,69,83,80,73,80,69,59,32,114,101,116,117,114,110,32,45,49,59,32,125
+        db 10,32,32,32,32,105,102,40,33,102,32,124,124,32,33,102,45,62,102,108,97,103,115,32,124,124,32,40,102,45,62,102,108,97,103,115,38,67,79,78,41,32,124,124,32,119,104,101,110,99,101,60,48,32,124,124,32,119,104,101,110,99,101,62
+        db 50,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,105,102,40,102,108,117,115,104,95,111,117,116,112,117,116,40,102,41,41,32,114,101
+        db 116,117,114,110,32,45,49,59,10,32,32,32,32,108,111,110,103,32,98,97,115,101,61,119,104,101,110,99,101,61,61,48,63,48,58,119,104,101,110,99,101,61,61,49,63,102,45,62,112,111,115,58,102,105,108,101,95,115,105,122,101,40,102,41
+        db 59,10,32,32,32,32,105,102,40,98,97,115,101,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,100,101,108,116,97,32,60,32,45,98,97,115,101,32,124,124,32,100,101,108,116,97,62,48,120,55,102,102,102
+        db 102,102,102,102,102,102,102,102,102,102,102,102,76,45,98,97,115,101,41,32,114,101,116,117,114,110,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,32,32,32,32,102,45,62,112,111,115,61,98,97,115,101,43,100
+        db 101,108,116,97,59,10,32,32,32,32,102,45,62,101,111,102,61,102,45,62,112,117,115,104,101,100,61,48,59,10,32,32,32,32,102,45,62,117,115,101,100,61,102,45,62,110,101,120,116,61,48,59,10,32,32,32,32,114,101,116,117,114,110,32
+        db 48,59,10,125,10,105,110,116,32,102,115,101,116,112,111,115,40,70,73,76,69,32,42,102,44,99,111,110,115,116,32,102,112,111,115,95,116,32,42,112,111,115,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,112,111,115,32,63,32,102
+        db 115,101,101,107,40,102,44,42,112,111,115,44,48,41,32,58,32,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,45,49,41,59,10,125,10,118,111,105,100,32,114,101,119,105,110,100,40,70,73,76,69,32,42,102,41,32,123,32,102,115
+        db 101,101,107,40,102,44,48,44,48,41,59,32,99,108,101,97,114,101,114,114,40,102,41,59,32,125,10,10,47,42,32,65,32,102,97,105,108,101,100,32,119,105,100,101,32,115,99,97,110,115,101,116,32,109,97,116,99,104,32,109,117,115,116,32
+        db 108,101,97,118,101,32,116,104,101,32,101,110,116,105,114,101,32,115,99,97,108,97,114,32,97,118,97,105,108,97,98,108,101,44,10,32,32,32,101,118,101,110,32,111,110,32,97,32,112,105,112,101,32,111,114,32,116,101,114,109,105,110,97,108
+        db 46,32,112,111,115,32,97,108,119,97,121,115,32,110,97,109,101,115,32,116,104,101,32,110,101,120,116,32,108,111,103,105,99,97,108,32,98,121,116,101,46,32,42,47,10,115,116,97,116,105,99,32,105,110,116,32,115,116,114,101,97,109,95,117
+        db 110,114,101,97,100,40,70,73,76,69,32,42,102,44,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,98,121,116,101,115,44,117,110,115,105,103,110,101,100,32,110,41,32,123,10,32,32,32,32,105,102,40,33,102
+        db 32,124,124,32,33,40,102,45,62,102,108,97,103,115,38,82,68,41,32,124,124,32,110,62,115,105,122,101,111,102,40,102,45,62,108,111,111,107,97,104,101,97,100,41,45,102,45,62,112,117,115,104,101,100,32,124,124,32,102,108,117,115,104,95
+        db 111,117,116,112,117,116,40,102,41,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,105,102,40,33,40,102,45,62,102,108,97,103,115,38,40,67,79,78,124,69,78,68,80,79,73,78,84,41,41,41,32,123,10,32,32,32,32,32,32
+        db 32,32,105,102,40,102,45,62,112,111,115,60,110,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,102,45,62,112,111,115,45,61,110,59,10,32,32,32,32,125,10,32,32,32,32,119,104,105,108,101,40,110,41,32,102
+        db 45,62,108,111,111,107,97,104,101,97,100,91,102,45,62,112,117,115,104,101,100,43,43,93,61,98,121,116,101,115,91,45,45,110,93,59,10,32,32,32,32,102,45,62,101,111,102,61,48,59,10,32,32,32,32,114,101,116,117,114,110,32,49,59
+        db 10,125,10,105,110,116,32,117,110,103,101,116,99,40,105,110,116,32,99,44,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,98,121,116,101,61,99,59,10,32,32,32,32,105,102,40
+        db 33,102,32,124,124,32,99,61,61,45,49,32,124,124,32,102,45,62,112,117,115,104,101,100,32,124,124,32,33,115,116,114,101,97,109,95,117,110,114,101,97,100,40,102,44,38,98,121,116,101,44,49,41,41,32,114,101,116,117,114,110,32,45,49
+        db 59,10,32,32,32,32,114,101,116,117,114,110,32,98,121,116,101,59,10,125,10,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,114,101,97,100,95,98,117,102,102,101,114,101,100,40,70,73,76,69,32,42,102,44,99,104,97,114,32,42
+        db 112,44,115,105,122,101,95,116,32,98,121,116,101,115,41,32,123,10,32,32,32,32,105,102,40,102,108,117,115,104,95,111,117,116,112,117,116,40,102,41,32,124,124,32,102,45,62,101,111,102,41,32,114,101,116,117,114,110,32,48,59,10,32,32
+        db 32,32,115,105,122,101,95,116,32,100,111,110,101,61,48,59,10,32,32,32,32,119,104,105,108,101,40,100,111,110,101,60,98,121,116,101,115,32,38,38,32,102,45,62,112,117,115,104,101,100,41,32,123,10,32,32,32,32,32,32,32,32,112,91
+        db 100,111,110,101,43,43,93,61,102,45,62,108,111,111,107,97,104,101,97,100,91,45,45,102,45,62,112,117,115,104,101,100,93,59,10,32,32,32,32,32,32,32,32,105,102,40,33,40,102,45,62,102,108,97,103,115,38,40,67,79,78,124,69,78
+        db 68,80,79,73,78,84,41,41,41,32,43,43,102,45,62,112,111,115,59,10,32,32,32,32,125,10,32,32,32,32,119,104,105,108,101,40,100,111,110,101,60,98,121,116,101,115,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,102,45,62
+        db 110,101,120,116,61,61,102,45,62,117,115,101,100,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,102,45,62,110,101,120,116,61,102,45,62,117,115,101,100,61,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,47,42,32,78
+        db 101,118,101,114,32,112,114,101,102,101,116,99,104,32,98,101,121,111,110,100,32,116,104,101,32,114,101,113,117,101,115,116,32,111,110,32,97,32,98,108,111,99,107,105,110,103,32,115,116,114,101,97,109,46,32,42,47,10,32,32,32,32,32,32
+        db 32,32,32,32,32,32,105,102,40,40,102,45,62,102,108,97,103,115,38,40,67,79,78,124,69,78,68,80,79,73,78,84,41,41,32,124,124,32,98,121,116,101,115,45,100,111,110,101,62,61,102,45,62,99,97,112,97,99,105,116,121,41,10,32
+        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,100,111,110,101,43,100,105,114,101,99,116,95,105,111,40,102,44,112,43,100,111,110,101,44,98,121,116,101,115,45,100,111,110,101,44,48,41,59,10,32,32,32
+        db 32,32,32,32,32,32,32,32,32,102,45,62,117,115,101,100,61,100,105,114,101,99,116,95,105,111,40,102,44,102,45,62,98,117,102,102,101,114,44,102,45,62,99,97,112,97,99,105,116,121,44,48,41,59,10,32,32,32,32,32,32,32,32,32
+        db 32,32,32,105,102,40,33,102,45,62,117,115,101,100,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,102,45,62,112,111,115,45,61,102,45,62,117,115,101,100,59,10,32,32,32,32,32,32,32,32,32,32,32,32
+        db 102,45,62,101,111,102,61,48,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,110,61,102,45,62,117,115,101,100,45,102,45,62,110,101,120,116,59,10,32,32,32,32,32,32,32,32,105,102
+        db 40,110,62,98,121,116,101,115,45,100,111,110,101,41,32,110,61,98,121,116,101,115,45,100,111,110,101,59,10,32,32,32,32,32,32,32,32,109,101,109,99,112,121,40,112,43,100,111,110,101,44,102,45,62,98,117,102,102,101,114,43,102,45,62
+        db 110,101,120,116,44,110,41,59,10,32,32,32,32,32,32,32,32,102,45,62,110,101,120,116,43,61,110,59,10,32,32,32,32,32,32,32,32,102,45,62,112,111,115,43,61,110,59,10,32,32,32,32,32,32,32,32,100,111,110,101,43,61,110,59
+        db 10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,100,111,110,101,59,10,125,10,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,119,114,105,116,101,95,98,117,102,102,101,114,101,100,40,70,73,76,69,32,42,102,44
+        db 99,111,110,115,116,32,99,104,97,114,32,42,112,44,115,105,122,101,95,116,32,98,121,116,101,115,41,32,123,10,32,32,32,32,102,45,62,112,117,115,104,101,100,61,48,59,10,32,32,32,32,105,102,40,33,102,45,62,99,97,112,97,99,105
+        db 116,121,41,32,114,101,116,117,114,110,32,100,105,114,101,99,116,95,105,111,40,102,44,40,99,104,97,114,32,42,41,112,44,98,121,116,101,115,44,49,41,59,10,32,32,32,32,105,102,40,33,40,102,45,62,102,108,97,103,115,38,68,73,82
+        db 84,89,41,41,32,123,10,32,32,32,32,32,32,32,32,102,45,62,117,115,101,100,61,102,45,62,110,101,120,116,61,48,59,10,32,32,32,32,32,32,32,32,105,102,40,102,45,62,102,108,97,103,115,38,65,80,80,41,32,123,10,32,32,32
+        db 32,32,32,32,32,32,32,32,32,108,111,110,103,32,101,110,100,61,102,105,108,101,95,115,105,122,101,40,102,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,101,110,100,60,48,41,32,123,32,102,45,62,101,114,114,111,114
+        db 61,49,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,102,45,62,112,111,115,61,101,110,100,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,115,105,122,101
+        db 95,116,32,100,111,110,101,61,48,59,10,32,32,32,32,119,104,105,108,101,40,100,111,110,101,60,98,121,116,101,115,41,32,123,10,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,110,61,102,45,62,99,97,112,97,99,105,116,121,45
+        db 102,45,62,117,115,101,100,59,10,32,32,32,32,32,32,32,32,105,102,40,110,62,98,121,116,101,115,45,100,111,110,101,41,32,110,61,98,121,116,101,115,45,100,111,110,101,59,10,32,32,32,32,32,32,32,32,105,110,116,32,108,105,110,101
+        db 61,48,59,10,32,32,32,32,32,32,32,32,105,102,40,102,45,62,102,108,97,103,115,38,76,73,78,69,66,85,70,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,102,111,114,40,115,105,122,101,95,116,32,105,61,48,59,105,60
+        db 110,59,43,43,105,41,32,105,102,40,112,91,100,111,110,101,43,105,93,61,61,39,92,110,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,110,61,105,43,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32
+        db 32,32,32,32,108,105,110,101,61,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32
+        db 32,32,32,105,102,40,110,43,102,45,62,117,115,101,100,62,48,120,55,102,102,102,102,102,102,102,102,102,102,102,102,102,102,102,76,45,102,45,62,112,111,115,41,32,123,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,45,49,48
+        db 41,59,32,98,114,101,97,107,59,32,125,10,32,32,32,32,32,32,32,32,109,101,109,99,112,121,40,102,45,62,98,117,102,102,101,114,43,102,45,62,117,115,101,100,44,112,43,100,111,110,101,44,110,41,59,10,32,32,32,32,32,32,32,32
+        db 102,45,62,117,115,101,100,43,61,110,59,10,32,32,32,32,32,32,32,32,102,45,62,102,108,97,103,115,124,61,68,73,82,84,89,59,10,32,32,32,32,32,32,32,32,105,102,40,40,108,105,110,101,32,124,124,32,102,45,62,117,115,101,100
+        db 61,61,102,45,62,99,97,112,97,99,105,116,121,41,32,38,38,32,102,108,117,115,104,95,111,117,116,112,117,116,40,102,41,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,100,111,110,101,43,61,110,59,10,32,32,32,32,125
+        db 10,32,32,32,32,114,101,116,117,114,110,32,100,111,110,101,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,118,97,108,105,100,95,116,114,97,110,115,102,101,114,40,70,73,76,69,32,42,102,44,99,111,110,115,116,32,118,111,105
+        db 100,32,42,112,44,115,105,122,101,95,116,32,115,105,122,101,44,115,105,122,101,95,116,32,110,44,105,110,116,32,114,101,113,117,105,114,101,100,41,32,123,10,32,32,32,32,105,102,40,33,115,105,122,101,32,124,124,32,33,110,41,32,114,101
+        db 116,117,114,110,32,48,59,10,32,32,32,32,105,102,40,33,102,32,124,124,32,33,112,32,124,124,32,33,40,102,45,62,102,108,97,103,115,38,114,101,113,117,105,114,101,100,41,41,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44
+        db 45,49,41,59,10,32,32,32,32,101,108,115,101,32,105,102,40,110,62,40,115,105,122,101,95,116,41,45,49,47,115,105,122,101,41,32,115,116,114,101,97,109,95,101,114,114,111,114,40,102,44,45,49,48,41,59,10,32,32,32,32,101,108,115
+        db 101,32,114,101,116,117,114,110,32,49,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,115,105,122,101,95,116,32,102,114,101,97,100,40,118,111,105,100,32,42,112,44,115,105,122,101,95,116,32,115,44,115,105,122,101,95,116
+        db 32,110,44,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,118,97,108,105,100,95,116,114,97,110,115,102,101,114,40,102,44,112,44,115,44,110,44,82,68,41,63,114,101,97,100,95,98,117,102,102,101,114,101
+        db 100,40,102,44,112,44,115,42,110,41,47,115,58,48,59,10,125,10,115,105,122,101,95,116,32,102,119,114,105,116,101,40,99,111,110,115,116,32,118,111,105,100,32,42,112,44,115,105,122,101,95,116,32,115,44,115,105,122,101,95,116,32,110,44
+        db 70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,118,97,108,105,100,95,116,114,97,110,115,102,101,114,40,102,44,112,44,115,44,110,44,87,82,41,63,119,114,105,116,101,95,98,117,102,102,101,114,101,100,40
+        db 102,44,112,44,115,42,110,41,47,115,58,48,59,10,125,10,105,110,116,32,102,103,101,116,99,40,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,99,59,10,32,32,32,32,114,101
+        db 116,117,114,110,32,102,114,101,97,100,40,38,99,44,49,44,49,44,102,41,61,61,49,63,99,58,45,49,59,10,125,10,105,110,116,32,102,112,117,116,99,40,105,110,116,32,99,44,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,117
+        db 110,115,105,103,110,101,100,32,99,104,97,114,32,99,104,61,99,59,10,32,32,32,32,114,101,116,117,114,110,32,102,119,114,105,116,101,40,38,99,104,44,49,44,49,44,102,41,61,61,49,63,99,104,58,45,49,59,10,125,10,105,110,116,32
+        db 103,101,116,99,40,70,73,76,69,32,42,102,41,32,123,32,114,101,116,117,114,110,32,102,103,101,116,99,40,102,41,59,32,125,10,105,110,116,32,112,117,116,99,40,105,110,116,32,99,44,70,73,76,69,32,42,102,41,32,123,32,114,101,116
+        db 117,114,110,32,102,112,117,116,99,40,99,44,102,41,59,32,125,10,105,110,116,32,103,101,116,99,104,97,114,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,102,103,101,116,99,40,115,116,100,105,110,41,59,32,125,10,105,110,116
+        db 32,112,117,116,99,104,97,114,40,105,110,116,32,99,41,32,123,32,114,101,116,117,114,110,32,102,112,117,116,99,40,99,44,115,116,100,111,117,116,41,59,32,125,10,47,42,32,79,110,101,32,115,104,97,114,101,100,32,115,101,99,111,110,100
+        db 32,98,121,116,101,32,102,111,114,32,99,111,110,95,103,101,116,99,104,32,97,99,114,111,115,115,32,97,108,108,32,99,111,109,112,105,108,97,116,105,111,110,32,117,110,105,116,115,46,10,32,32,32,80,111,108,108,105,110,103,32,110,101,118
+        db 101,114,32,114,101,109,111,118,101,115,32,101,105,116,104,101,114,32,116,104,101,32,99,104,97,114,97,99,116,101,114,32,111,114,32,105,116,115,32,115,99,97,110,32,99,111,100,101,46,32,42,47,10,105,110,116,32,107,54,52,95,99,111,110
+        db 115,111,108,101,95,112,101,110,100,105,110,103,40,118,111,105,100,41,32,123,10,32,32,32,32,105,102,40,99,111,110,115,111,108,101,95,115,99,97,110,32,124,124,32,115,116,100,105,110,45,62,112,117,115,104,101,100,32,124,124,32,115,116,100
+        db 105,110,45,62,101,111,102,41,32,114,101,116,117,114,110,32,49,59,10,32,32,32,32,105,102,40,33,40,115,116,100,105,110,45,62,102,108,97,103,115,38,67,79,78,41,41,32,114,101,116,117,114,110,32,102,116,101,108,108,40,115,116,100,105
+        db 110,41,60,102,105,108,101,95,115,105,122,101,40,115,116,100,105,110,41,59,10,32,32,32,32,114,101,116,117,114,110,32,107,54,52,95,99,97,108,108,40,49,52,44,56,44,48,44,48,44,48,41,33,61,48,59,10,125,10,105,110,116,32,107
+        db 54,52,95,99,111,110,115,111,108,101,95,107,101,121,40,105,110,116,32,115,112,108,105,116,44,105,110,116,32,110,111,110,98,108,111,99,107,41,32,123,10,32,32,32,32,105,102,40,99,111,110,115,111,108,101,95,115,99,97,110,41,32,123,10
+        db 32,32,32,32,32,32,32,32,105,110,116,32,99,111,100,101,61,99,111,110,115,111,108,101,95,115,99,97,110,59,10,32,32,32,32,32,32,32,32,99,111,110,115,111,108,101,95,115,99,97,110,61,48,59,10,32,32,32,32,32,32,32,32,114
+        db 101,116,117,114,110,32,99,111,100,101,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,115,116,100,105,110,45,62,101,111,102,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,108,111,110,103,32,107,101,121,61,115,116,100
+        db 105,110,45,62,112,117,115,104,101,100,32,124,124,32,33,40,115,116,100,105,110,45,62,102,108,97,103,115,38,67,79,78,41,32,63,32,103,101,116,99,104,97,114,40,41,32,58,32,107,54,52,95,99,97,108,108,40,49,52,44,51,44,48,44
+        db 48,44,110,111,110,98,108,111,99,107,41,59,10,32,32,32,32,105,102,40,107,101,121,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,40,107,101,121,38,50,53,53,41,61,61,49,48,41,32,107,101,121,61
+        db 40,107,101,121,38,48,120,102,102,48,48,41,124,49,51,59,10,32,32,32,32,105,102,40,33,115,112,108,105,116,41,32,114,101,116,117,114,110,32,107,101,121,59,10,32,32,32,32,105,102,40,33,40,107,101,121,38,50,53,53,41,41,32,99
+        db 111,110,115,111,108,101,95,115,99,97,110,61,107,101,121,62,62,56,59,10,32,32,32,32,114,101,116,117,114,110,32,107,101,121,38,50,53,53,59,10,125,10,99,104,97,114,32,42,102,103,101,116,115,40,99,104,97,114,32,42,100,115,116,44
+        db 105,110,116,32,108,105,109,105,116,44,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,105,102,40,33,100,115,116,32,124,124,32,108,105,109,105,116,60,49,41,32,123,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,114,101,116
+        db 117,114,110,32,48,59,32,125,10,32,32,32,32,105,110,116,32,110,61,48,59,10,32,32,32,32,119,104,105,108,101,40,110,60,108,105,109,105,116,45,49,41,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,99,61,102,103,101,116,99
+        db 40,102,41,59,10,32,32,32,32,32,32,32,32,105,102,40,99,60,48,41,32,123,32,105,102,40,33,110,32,124,124,32,102,45,62,101,114,114,111,114,41,32,114,101,116,117,114,110,32,48,59,32,98,114,101,97,107,59,32,125,10,32,32,32
+        db 32,32,32,32,32,100,115,116,91,110,43,43,93,61,99,59,10,32,32,32,32,32,32,32,32,105,102,40,99,61,61,39,92,110,39,41,32,98,114,101,97,107,59,10,32,32,32,32,125,10,32,32,32,32,100,115,116,91,110,93,61,48,59,10
+        db 32,32,32,32,114,101,116,117,114,110,32,100,115,116,59,10,125,10,99,104,97,114,32,42,103,101,116,115,40,99,104,97,114,32,42,100,115,116,41,32,123,10,32,32,32,32,47,42,32,77,97,116,99,104,32,108,105,98,99,46,111,98,106,39
+        db 115,32,83,84,68,73,79,95,77,65,88,95,77,69,77,32,108,105,109,105,116,32,102,111,114,32,108,101,103,97,99,121,32,115,111,117,114,99,101,115,46,32,42,47,10,32,32,32,32,105,102,40,33,102,103,101,116,115,40,100,115,116,44,52
+        db 48,57,54,44,115,116,100,105,110,41,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,115,105,122,101,95,116,32,110,61,115,116,114,108,101,110,40,100,115,116,41,59,10,32,32,32,32,105,102,40,110,32,38,38,32,100,115,116,91
+        db 110,45,49,93,61,61,39,92,110,39,41,32,100,115,116,91,110,45,49,93,61,48,59,10,32,32,32,32,114,101,116,117,114,110,32,100,115,116,59,10,125,10,105,110,116,32,102,112,117,116,115,40,99,111,110,115,116,32,99,104,97,114,32,42
+        db 115,44,70,73,76,69,32,42,102,41,32,123,10,32,32,32,32,115,105,122,101,95,116,32,110,61,115,116,114,108,101,110,40,115,41,59,10,32,32,32,32,114,101,116,117,114,110,32,102,119,114,105,116,101,40,115,44,49,44,110,44,102,41,61
+        db 61,110,63,48,58,45,49,59,10,125,10,105,110,116,32,112,117,116,115,40,99,111,110,115,116,32,99,104,97,114,32,42,115,41,32,123,10,32,32,32,32,105,102,40,102,112,117,116,115,40,115,44,115,116,100,111,117,116,41,41,32,114,101,116
+        db 117,114,110,32,45,49,59,10,32,32,32,32,114,101,116,117,114,110,32,102,112,117,116,115,40,40,115,116,100,111,117,116,45,62,102,108,97,103,115,38,67,79,78,41,63,34,92,114,92,110,34,58,34,92,110,34,44,115,116,100,111,117,116,41
+        db 59,10,125,10,105,110,116,32,114,101,109,111,118,101,40,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,105,110,102,111,91,53,93,59,10,32,32
+        db 32,32,108,111,110,103,32,115,116,97,116,117,115,61,107,54,52,95,99,97,108,108,40,49,49,44,51,52,44,40,108,111,110,103,41,110,97,109,101,44,40,108,111,110,103,41,105,110,102,111,44,115,105,122,101,111,102,40,105,110,102,111,41,41
+        db 59,10,32,32,32,32,105,102,40,33,115,116,97,116,117,115,41,32,115,116,97,116,117,115,61,107,54,52,95,99,97,108,108,40,49,49,44,40,105,110,102,111,91,48,93,38,49,54,41,63,49,53,58,50,44,40,108,111,110,103,41,110,97,109
+        db 101,44,48,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,115,116,97,116,117,115,63,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,115,116,97,116,117,115,41,58,48,59,10,125,10,105,110,116,32,114,101,110,97,109,101
+        db 40,99,111,110,115,116,32,99,104,97,114,32,42,102,114,111,109,44,99,111,110,115,116,32,99,104,97,114,32,42,116,111,41,32,123,10,32,32,32,32,108,111,110,103,32,115,116,97,116,117,115,61,107,54,52,95,99,97,108,108,40,49,49,44
+        db 51,44,40,108,111,110,103,41,102,114,111,109,44,40,108,111,110,103,41,116,111,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,115,116,97,116,117,115,63,115,116,114,101,97,109,95,101,114,114,111,114,40,48,44,115,116,97,116,117
+        db 115,41,58,48,59,10,125,10,10,10,108,111,110,103,32,107,54,52,95,99,108,105,112,95,99,111,117,110,116,40,117,110,115,105,103,110,101,100,32,108,111,110,103,32,42,114,101,118,105,115,105,111,110,41,32,123,10,32,32,32,32,84,114,97
+        db 110,115,102,101,114,32,114,61,107,54,52,95,99,97,108,108,54,40,49,51,44,52,44,48,44,48,44,48,44,48,44,48,41,59,10,32,32,32,32,105,102,32,40,114,101,118,105,115,105,111,110,41,32,42,114,101,118,105,115,105,111,110,61,114
+        db 46,98,121,116,101,115,59,10,32,32,32,32,114,101,116,117,114,110,32,114,46,115,116,97,116,117,115,59,10,125,10,10,118,111,105,100,32,97,98,111,114,116,40,118,111,105,100,41,32,123,32,95,69,120,105,116,40,49,41,59,32,125,10,116
+        db 121,112,101,100,101,102,32,108,111,110,103,32,105,110,116,112,116,114,95,116,59,10,101,110,117,109,32,95,95,118,97,95,97,114,103,95,116,121,112,101,32,123,10,32,32,32,32,95,95,118,97,95,103,101,110,95,114,101,103,44,32,95,95,118
+        db 97,95,102,108,111,97,116,95,114,101,103,44,32,95,95,118,97,95,115,116,97,99,107,10,125,59,10,10,47,47,84,104,105,115,32,115,104,111,117,108,100,32,98,101,32,105,110,32,115,121,110,99,32,119,105,116,104,32,116,104,101,32,100,101
+        db 99,108,97,114,97,116,105,111,110,32,111,110,32,111,117,114,32,105,110,99,108,117,100,101,47,115,116,100,97,114,103,46,104,10,47,42,32,71,67,67,32,99,111,109,112,97,116,105,98,108,101,32,100,101,102,105,110,105,116,105,111,110,32,111
+        db 102,32,118,97,95,108,105,115,116,46,32,42,47,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,105,110,116,32,103,112,95,111,102,102,115,101,116,59,10,32,32,32,32,117
+        db 110,115,105,103,110,101,100,32,105,110,116,32,102,112,95,111,102,102,115,101,116,59,10,32,32,32,32,117,110,105,111,110,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,105,110,116,32,111,118,101,114,102,108,111,119
+        db 95,111,102,102,115,101,116,59,10,32,32,32,32,32,32,32,32,99,104,97,114,32,42,111,118,101,114,102,108,111,119,95,97,114,103,95,97,114,101,97,59,10,32,32,32,32,125,59,10,32,32,32,32,99,104,97,114,32,42,114,101,103,95,115
+        db 97,118,101,95,97,114,101,97,59,10,125,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,59,10,10,35,117,110,100,101,102,32,95,95,118,97,95,115,116,97,114,116,10,35,117,110,100,101,102,32,95,95,118,97,95,97,114,103
+        db 10,35,117,110,100,101,102,32,95,95,118,97,95,99,111,112,121,10,35,117,110,100,101,102,32,95,95,118,97,95,101,110,100,10,10,118,111,105,100,32,95,95,118,97,95,115,116,97,114,116,40,95,95,118,97,95,108,105,115,116,95,115,116,114
+        db 117,99,116,32,42,97,112,44,32,118,111,105,100,32,42,102,112,41,10,123,10,32,32,32,32,109,101,109,115,101,116,40,97,112,44,32,48,44,32,115,105,122,101,111,102,40,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,41,41
+        db 59,10,32,32,32,32,42,97,112,32,61,32,42,40,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,41,40,40,99,104,97,114,32,42,41,102,112,32,45,32,49,54,41,59,10,32,32,32,32,97,112,45,62,111,118,101,114
+        db 102,108,111,119,95,97,114,103,95,97,114,101,97,32,61,32,40,99,104,97,114,32,42,41,102,112,32,43,32,97,112,45,62,111,118,101,114,102,108,111,119,95,111,102,102,115,101,116,59,10,32,32,32,32,97,112,45,62,114,101,103,95,115,97
+        db 118,101,95,97,114,101,97,32,61,32,40,99,104,97,114,32,42,41,102,112,32,45,32,49,55,54,32,45,32,49,54,59,10,125,10,10,118,111,105,100,32,42,95,95,118,97,95,97,114,103,40,95,95,118,97,95,108,105,115,116,95,115,116,114
+        db 117,99,116,32,42,97,112,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,110,117,109,32,95,95,118,97,95,97,114,103,95,116,121,112,101,32,97,114,103,95,116,121,112,101,44,10,32,32,32,32,32,32,32,32,32,32,32
+        db 32,32,32,32,105,110,116,32,115,105,122,101,44,32,105,110,116,32,97,108,105,103,110,41,10,123,10,32,32,32,32,115,105,122,101,32,61,32,40,115,105,122,101,32,43,32,55,41,32,38,32,126,55,59,10,32,32,32,32,97,108,105,103,110
+        db 32,61,32,40,97,108,105,103,110,32,43,32,55,41,32,38,32,126,55,59,10,32,32,32,32,115,119,105,116,99,104,32,40,97,114,103,95,116,121,112,101,41,32,123,10,32,32,32,32,99,97,115,101,32,95,95,118,97,95,103,101,110,95,114
+        db 101,103,58,10,32,32,32,32,32,32,32,32,105,102,32,40,97,112,45,62,103,112,95,111,102,102,115,101,116,32,43,32,115,105,122,101,32,60,61,32,52,56,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,97,112,45,62,103,112
+        db 95,111,102,102,115,101,116,32,43,61,32,115,105,122,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,97,112,45,62,114,101,103,95,115,97,118,101,95,97,114,101,97,32,43,32,97,112,45,62,103,112,95,111
+        db 102,102,115,101,116,32,45,32,115,105,122,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,103,111,116,111,32,117,115,101,95,111,118,101,114,102,108,111,119,95,97,114,101,97,59,10,10,32,32,32,32,99,97,115
+        db 101,32,95,95,118,97,95,102,108,111,97,116,95,114,101,103,58,10,32,32,32,32,32,32,32,32,105,102,32,40,97,112,45,62,102,112,95,111,102,102,115,101,116,32,60,32,49,50,56,32,43,32,52,56,41,32,123,10,32,32,32,32,32,32
+        db 32,32,32,32,32,32,97,112,45,62,102,112,95,111,102,102,115,101,116,32,43,61,32,49,54,59,10,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,97,112,45,62,114,101,103,95,115,97,118,101,95,97,114,101,97,32
+        db 43,32,97,112,45,62,102,112,95,111,102,102,115,101,116,32,45,32,49,54,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,115,105,122,101,32,61,32,56,59,10,32,32,32,32,32,32,32,32,103,111,116,111,32,117
+        db 115,101,95,111,118,101,114,102,108,111,119,95,97,114,101,97,59,10,10,32,32,32,32,99,97,115,101,32,95,95,118,97,95,115,116,97,99,107,58,10,32,32,32,32,117,115,101,95,111,118,101,114,102,108,111,119,95,97,114,101,97,58,10,32
+        db 32,32,32,32,32,32,32,97,112,45,62,111,118,101,114,102,108,111,119,95,97,114,103,95,97,114,101,97,32,43,61,32,115,105,122,101,59,10,32,32,32,32,32,32,32,32,97,112,45,62,111,118,101,114,102,108,111,119,95,97,114,103,95,97
+        db 114,101,97,32,61,32,40,99,104,97,114,42,41,40,40,105,110,116,112,116,114,95,116,41,40,97,112,45,62,111,118,101,114,102,108,111,119,95,97,114,103,95,97,114,101,97,32,43,32,97,108,105,103,110,32,45,32,49,41,32,38,32,45,40
+        db 105,110,116,112,116,114,95,116,41,97,108,105,103,110,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,97,112,45,62,111,118,101,114,102,108,111,119,95,97,114,103,95,97,114,101,97,32,45,32,115,105,122,101,59,10,10,32
+        db 32,32,32,100,101,102,97,117,108,116,58,10,35,105,102,110,100,101,102,32,95,95,84,73,78,89,67,95,95,10,32,32,32,32,32,32,32,32,102,112,114,105,110,116,102,40,115,116,100,101,114,114,44,32,34,117,110,107,110,111,119,110,32,65
+        db 66,73,32,116,121,112,101,32,102,111,114,32,95,95,118,97,95,97,114,103,92,110,34,41,59,10,35,101,110,100,105,102,10,32,32,32,32,32,32,32,32,97,98,111,114,116,40,41,59,10,32,32,32,32,125,10,125,10,10,10,10,47,47,32
+        db 65,100,97,112,116,101,100,32,102,114,111,109,32,108,105,98,99,46,111,98,106,47,115,111,117,114,99,101,47,115,116,100,105,111,47,102,111,114,109,97,116,95,112,114,105,110,116,46,99,32,102,111,114,32,116,104,101,32,76,80,54,52,32,114
+        db 117,110,116,105,109,101,46,10,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47
+        db 47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,10,47,47,32,92,97,117,116,104,111,114,32,40,99,41,32,77,97,114,99,111,32,80,97,108,97,110,100,32,40,105,110,102,111,64,112,97,108,97,110,100
+        db 46,99,111,109,41,10,47,47,32,32,32,32,32,32,32,32,32,32,32,32,32,50,48,49,52,45,50,48,49,57,44,32,80,65,76,65,78,68,101,115,105,103,110,32,72,97,110,110,111,118,101,114,44,32,71,101,114,109,97,110,121,10,47,47
+        db 10,47,47,32,92,108,105,99,101,110,115,101,32,84,104,101,32,77,73,84,32,76,105,99,101,110,115,101,32,40,77,73,84,41,10,47,47,10,47,47,32,80,101,114,109,105,115,115,105,111,110,32,105,115,32,104,101,114,101,98,121,32,103,114
+        db 97,110,116,101,100,44,32,102,114,101,101,32,111,102,32,99,104,97,114,103,101,44,32,116,111,32,97,110,121,32,112,101,114,115,111,110,32,111,98,116,97,105,110,105,110,103,32,97,32,99,111,112,121,10,47,47,32,111,102,32,116,104,105,115
+        db 32,115,111,102,116,119,97,114,101,32,97,110,100,32,97,115,115,111,99,105,97,116,101,100,32,100,111,99,117,109,101,110,116,97,116,105,111,110,32,102,105,108,101,115,32,40,116,104,101,32,34,83,111,102,116,119,97,114,101,34,41,44,32,116
+        db 111,32,100,101,97,108,10,47,47,32,105,110,32,116,104,101,32,83,111,102,116,119,97,114,101,32,119,105,116,104,111,117,116,32,114,101,115,116,114,105,99,116,105,111,110,44,32,105,110,99,108,117,100,105,110,103,32,119,105,116,104,111,117,116
+        db 32,108,105,109,105,116,97,116,105,111,110,32,116,104,101,32,114,105,103,104,116,115,10,47,47,32,116,111,32,117,115,101,44,32,99,111,112,121,44,32,109,111,100,105,102,121,44,32,109,101,114,103,101,44,32,112,117,98,108,105,115,104,44,32
+        db 100,105,115,116,114,105,98,117,116,101,44,32,115,117,98,108,105,99,101,110,115,101,44,32,97,110,100,47,111,114,32,115,101,108,108,10,47,47,32,99,111,112,105,101,115,32,111,102,32,116,104,101,32,83,111,102,116,119,97,114,101,44,32,97
+        db 110,100,32,116,111,32,112,101,114,109,105,116,32,112,101,114,115,111,110,115,32,116,111,32,119,104,111,109,32,116,104,101,32,83,111,102,116,119,97,114,101,32,105,115,10,47,47,32,102,117,114,110,105,115,104,101,100,32,116,111,32,100,111,32
+        db 115,111,44,32,115,117,98,106,101,99,116,32,116,111,32,116,104,101,32,102,111,108,108,111,119,105,110,103,32,99,111,110,100,105,116,105,111,110,115,58,10,47,47,10,47,47,32,84,104,101,32,97,98,111,118,101,32,99,111,112,121,114,105,103
+        db 104,116,32,110,111,116,105,99,101,32,97,110,100,32,116,104,105,115,32,112,101,114,109,105,115,115,105,111,110,32,110,111,116,105,99,101,32,115,104,97,108,108,32,98,101,32,105,110,99,108,117,100,101,100,32,105,110,10,47,47,32,97,108,108
+        db 32,99,111,112,105,101,115,32,111,114,32,115,117,98,115,116,97,110,116,105,97,108,32,112,111,114,116,105,111,110,115,32,111,102,32,116,104,101,32,83,111,102,116,119,97,114,101,46,10,47,47,10,47,47,32,84,72,69,32,83,79,70,84,87
+        db 65,82,69,32,73,83,32,80,82,79,86,73,68,69,68,32,34,65,83,32,73,83,34,44,32,87,73,84,72,79,85,84,32,87,65,82,82,65,78,84,89,32,79,70,32,65,78,89,32,75,73,78,68,44,32,69,88,80,82,69,83,83,32,79
+        db 82,10,47,47,32,73,77,80,76,73,69,68,44,32,73,78,67,76,85,68,73,78,71,32,66,85,84,32,78,79,84,32,76,73,77,73,84,69,68,32,84,79,32,84,72,69,32,87,65,82,82,65,78,84,73,69,83,32,79,70,32,77,69,82
+        db 67,72,65,78,84,65,66,73,76,73,84,89,44,10,47,47,32,70,73,84,78,69,83,83,32,70,79,82,32,65,32,80,65,82,84,73,67,85,76,65,82,32,80,85,82,80,79,83,69,32,65,78,68,32,78,79,78,73,78,70,82,73,78,71
+        db 69,77,69,78,84,46,32,73,78,32,78,79,32,69,86,69,78,84,32,83,72,65,76,76,32,84,72,69,10,47,47,32,65,85,84,72,79,82,83,32,79,82,32,67,79,80,89,82,73,71,72,84,32,72,79,76,68,69,82,83,32,66,69,32
+        db 76,73,65,66,76,69,32,70,79,82,32,65,78,89,32,67,76,65,73,77,44,32,68,65,77,65,71,69,83,32,79,82,32,79,84,72,69,82,10,47,47,32,76,73,65,66,73,76,73,84,89,44,32,87,72,69,84,72,69,82,32,73,78,32
+        db 65,78,32,65,67,84,73,79,78,32,79,70,32,67,79,78,84,82,65,67,84,44,32,84,79,82,84,32,79,82,32,79,84,72,69,82,87,73,83,69,44,32,65,82,73,83,73,78,71,32,70,82,79,77,44,10,47,47,32,79,85,84,32,79
+        db 70,32,79,82,32,73,78,32,67,79,78,78,69,67,84,73,79,78,32,87,73,84,72,32,84,72,69,32,83,79,70,84,87,65,82,69,32,79,82,32,84,72,69,32,85,83,69,32,79,82,32,79,84,72,69,82,32,68,69,65,76,73,78,71
+        db 83,32,73,78,10,47,47,32,84,72,69,32,83,79,70,84,87,65,82,69,46,10,47,47,10,47,47,32,92,98,114,105,101,102,32,84,105,110,121,32,112,114,105,110,116,102,44,32,115,112,114,105,110,116,102,32,97,110,100,32,40,118,41,115
+        db 110,112,114,105,110,116,102,32,105,109,112,108,101,109,101,110,116,97,116,105,111,110,44,32,111,112,116,105,109,105,122,101,100,32,102,111,114,32,115,112,101,101,100,32,111,110,10,47,47,32,32,32,32,32,32,32,32,101,109,98,101,100,100,101
+        db 100,32,115,121,115,116,101,109,115,32,119,105,116,104,32,97,32,118,101,114,121,32,108,105,109,105,116,101,100,32,114,101,115,111,117,114,99,101,115,46,32,84,104,101,115,101,32,114,111,117,116,105,110,101,115,32,97,114,101,32,116,104,114,101
+        db 97,100,10,47,47,32,32,32,32,32,32,32,32,115,97,102,101,32,97,110,100,32,114,101,101,110,116,114,97,110,116,33,10,47,47,32,32,32,32,32,32,32,32,85,115,101,32,116,104,105,115,32,105,110,115,116,101,97,100,32,111,102,32,116
+        db 104,101,32,98,108,111,97,116,101,100,32,115,116,97,110,100,97,114,100,47,110,101,119,108,105,98,32,112,114,105,110,116,102,32,99,97,117,115,101,32,116,104,101,115,101,32,117,115,101,10,47,47,32,32,32,32,32,32,32,32,109,97,108,108
+        db 111,99,32,102,111,114,32,112,114,105,110,116,102,32,40,97,110,100,32,109,97,121,32,110,111,116,32,98,101,32,116,104,114,101,97,100,32,115,97,102,101,41,46,10,47,47,10,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47
+        db 47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,47,10,10
+        db 116,121,112,101,100,101,102,32,108,111,110,103,32,112,116,114,100,105,102,102,95,116,59,10,116,121,112,101,100,101,102,32,108,111,110,103,32,105,110,116,109,97,120,95,116,59,10,116,121,112,101,100,101,102,32,117,110,115,105,103,110,101,100,32
+        db 108,111,110,103,32,117,105,110,116,112,116,114,95,116,59,10,116,121,112,101,100,101,102,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,118,97,95,108,105,115,116,59,10,35,100,101,102,105,110,101,32,118,97,95,97,114
+        db 103,40,97,112,44,116,121,112,101,41,32,40,42,40,116,121,112,101,32,42,41,95,95,118,97,95,97,114,103,40,97,112,44,95,95,98,117,105,108,116,105,110,95,118,97,95,97,114,103,95,116,121,112,101,115,40,116,121,112,101,41,44,115,105
+        db 122,101,111,102,40,116,121,112,101,41,44,95,95,97,108,105,103,110,111,102,95,95,40,116,121,112,101,41,41,41,10,35,100,101,102,105,110,101,32,98,111,111,108,32,95,66,111,111,108,10,35,100,101,102,105,110,101,32,116,114,117,101,32,49
+        db 10,35,100,101,102,105,110,101,32,102,97,108,115,101,32,48,10,35,100,101,102,105,110,101,32,80,82,73,78,84,70,95,78,84,79,65,95,66,85,70,70,69,82,95,83,73,90,69,32,54,52,85,10,116,121,112,101,100,101,102,32,118,111,105
+        db 100,32,40,42,111,117,116,95,102,99,116,95,116,121,112,101,41,40,99,104,97,114,44,118,111,105,100,32,42,44,115,105,122,101,95,116,44,115,105,122,101,95,116,41,59,10,10,35,100,101,102,105,110,101,32,80,82,73,78,84,70,95,83,85
+        db 80,80,79,82,84,95,70,76,79,65,84,10,35,100,101,102,105,110,101,32,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,69,88,80,79,78,69,78,84,73,65,76,10,35,100,101,102,105,110,101,32,80,82,73,78,84,70,95,83,85
+        db 80,80,79,82,84,95,76,79,78,71,95,76,79,78,71,10,35,100,101,102,105,110,101,32,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,80,84,82,68,73,70,70,95,84,10,10,47,47,32,105,110,116,101,114,110,97,108,32,102,108
+        db 97,103,32,100,101,102,105,110,105,116,105,111,110,115,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,90,69,82,79,80,65,68,32,32,32,40,49,85,32,60,60,32,32,48,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83
+        db 95,76,69,70,84,32,32,32,32,32,32,40,49,85,32,60,60,32,32,49,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,80,76,85,83,32,32,32,32,32,32,40,49,85,32,60,60,32,32,50,85,41,10,35,100,101,102,105
+        db 110,101,32,70,76,65,71,83,95,83,80,65,67,69,32,32,32,32,32,40,49,85,32,60,60,32,32,51,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,72,65,83,72,32,32,32,32,32,32,40,49,85,32,60,60,32,32,52
+        db 85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,85,80,80,69,82,67,65,83,69,32,40,49,85,32,60,60,32,32,53,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,67,72,65,82,32,32,32,32,32,32,40
+        db 49,85,32,60,60,32,32,54,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,83,72,79,82,84,32,32,32,32,32,40,49,85,32,60,60,32,32,55,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,76,79,78
+        db 71,32,32,32,32,32,32,40,49,85,32,60,60,32,32,56,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,76,79,78,71,95,76,79,78,71,32,40,49,85,32,60,60,32,32,57,85,41,10,35,100,101,102,105,110,101,32,70
+        db 76,65,71,83,95,80,82,69,67,73,83,73,79,78,32,40,49,85,32,60,60,32,49,48,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,65,68,65,80,84,95,69,88,80,32,40,49,85,32,60,60,32,49,49,85,41,10,10
+        db 35,100,101,102,105,110,101,32,70,76,65,71,83,95,76,79,78,71,95,68,79,85,66,76,69,32,40,49,85,32,60,60,32,49,50,85,41,10,35,100,101,102,105,110,101,32,70,76,65,71,83,95,72,69,88,95,70,76,79,65,84,32,40,49
+        db 85,32,60,60,32,49,51,85,41,10,10,47,47,32,105,110,116,101,114,110,97,108,32,98,117,102,102,101,114,32,111,117,116,112,117,116,10,115,116,97,116,105,99,32,118,111,105,100,32,95,111,117,116,95,98,117,102,102,101,114,40,99,104,97
+        db 114,32,99,104,97,114,97,99,116,101,114,44,32,118,111,105,100,42,32,98,117,102,102,101,114,44,32,115,105,122,101,95,116,32,105,100,120,44,32,115,105,122,101,95,116,32,109,97,120,108,101,110,41,10,123,10,32,32,105,102,32,40,105,100
+        db 120,32,60,32,109,97,120,108,101,110,41,32,123,10,32,32,32,32,40,40,99,104,97,114,42,41,98,117,102,102,101,114,41,91,105,100,120,93,32,61,32,99,104,97,114,97,99,116,101,114,59,10,32,32,125,10,125,10,10,47,47,32,105,110
+        db 116,101,114,110,97,108,32,110,117,108,108,32,111,117,116,112,117,116,10,115,116,97,116,105,99,32,118,111,105,100,32,95,111,117,116,95,110,117,108,108,40,99,104,97,114,32,99,104,97,114,97,99,116,101,114,44,32,118,111,105,100,42,32,98
+        db 117,102,102,101,114,44,32,115,105,122,101,95,116,32,105,100,120,44,32,115,105,122,101,95,116,32,109,97,120,108,101,110,41,10,123,10,32,32,40,118,111,105,100,41,99,104,97,114,97,99,116,101,114,59,32,40,118,111,105,100,41,98,117,102
+        db 102,101,114,59,32,40,118,111,105,100,41,105,100,120,59,32,40,118,111,105,100,41,109,97,120,108,101,110,59,10,125,10,10,47,47,32,105,110,116,101,114,110,97,108,32,115,101,99,117,114,101,32,115,116,114,108,101,110,10,47,47,32,92,114
+        db 101,116,117,114,110,32,84,104,101,32,108,101,110,103,116,104,32,111,102,32,116,104,101,32,115,116,114,105,110,103,32,40,101,120,99,108,117,100,105,110,103,32,116,104,101,32,116,101,114,109,105,110,97,116,105,110,103,32,48,41,32,108,105,109
+        db 105,116,101,100,32,98,121,32,39,109,97,120,115,105,122,101,39,10,115,116,97,116,105,99,32,105,110,108,105,110,101,32,117,110,115,105,103,110,101,100,32,105,110,116,32,95,115,116,114,110,108,101,110,95,115,40,99,111,110,115,116,32,99,104
+        db 97,114,42,32,115,116,114,44,32,115,105,122,101,95,116,32,109,97,120,115,105,122,101,41,10,123,10,32,32,99,111,110,115,116,32,99,104,97,114,42,32,115,59,10,32,32,102,111,114,32,40,115,32,61,32,115,116,114,59,32,109,97,120,115
+        db 105,122,101,45,45,32,38,38,32,42,115,59,32,43,43,115,41,59,10,32,32,114,101,116,117,114,110,32,40,117,110,115,105,103,110,101,100,32,105,110,116,41,40,115,32,45,32,115,116,114,41,59,10,125,10,10,47,47,32,105,110,116,101,114
+        db 110,97,108,32,116,101,115,116,32,105,102,32,99,104,97,114,32,105,115,32,97,32,100,105,103,105,116,32,40,48,45,57,41,10,47,47,32,92,114,101,116,117,114,110,32,116,114,117,101,32,105,102,32,99,104,97,114,32,105,115,32,97,32,100
+        db 105,103,105,116,10,115,116,97,116,105,99,32,105,110,108,105,110,101,32,98,111,111,108,32,95,105,115,95,100,105,103,105,116,40,99,104,97,114,32,99,104,41,10,123,10,32,32,114,101,116,117,114,110,32,40,99,104,32,62,61,32,39,48,39
+        db 41,32,38,38,32,40,99,104,32,60,61,32,39,57,39,41,59,10,125,10,10,47,47,32,105,110,116,101,114,110,97,108,32,65,83,67,73,73,32,115,116,114,105,110,103,32,116,111,32,117,110,115,105,103,110,101,100,32,105,110,116,32,99,111
+        db 110,118,101,114,115,105,111,110,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,105,110,116,32,95,97,116,111,105,40,99,111,110,115,116,32,99,104,97,114,42,42,32,115,116,114,41,10,123,10,32,32,117,110,115,105,103,110,101
+        db 100,32,105,110,116,32,105,32,61,32,48,85,59,10,32,32,119,104,105,108,101,32,40,95,105,115,95,100,105,103,105,116,40,42,42,115,116,114,41,41,32,123,10,32,32,32,32,105,102,32,40,105,32,62,32,52,48,57,54,41,32,114,101,116
+        db 117,114,110,32,52,48,57,55,59,10,32,32,32,32,105,32,61,32,105,32,42,32,49,48,85,32,43,32,40,117,110,115,105,103,110,101,100,32,105,110,116,41,40,42,40,40,42,115,116,114,41,43,43,41,32,45,32,39,48,39,41,59,10,32
+        db 32,125,10,32,32,114,101,116,117,114,110,32,105,59,10,125,10,10,47,42,32,69,109,105,116,32,115,105,103,110,115,32,97,110,100,32,98,97,115,101,32,112,114,101,102,105,120,101,115,32,98,101,102,111,114,101,32,119,105,100,116,104,32,112
+        db 97,100,100,105,110,103,44,32,119,105,116,104,111,117,116,32,115,116,111,114,105,110,103,10,32,32,32,112,97,100,100,105,110,103,32,105,110,32,116,104,101,32,111,114,105,103,105,110,97,108,32,102,111,114,109,97,116,116,101,114,39,115,32,115
+        db 109,97,108,108,32,99,111,110,118,101,114,115,105,111,110,32,98,117,102,102,101,114,115,46,32,42,47,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,102,105,101,108,100,40,111,117,116,95,102,99,116,95,116,121,112,101,32,111,117,116
+        db 44,99,104,97,114,32,42,100,115,116,44,115,105,122,101,95,116,32,97,116,44,115,105,122,101,95,116,32,99,97,112,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32
+        db 42,112,114,101,102,105,120,44,117,110,115,105,103,110,101,100,32,112,114,101,44,99,111,110,115,116,32,99,104,97,114,32,42,115,44,117,110,115,105,103,110,101,100,32,108,101,110,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32
+        db 32,32,32,32,32,117,110,115,105,103,110,101,100,32,122,101,114,111,115,44,117,110,115,105,103,110,101,100,32,119,105,100,116,104,44,117,110,115,105,103,110,101,100,32,102,108,97,103,115,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101
+        db 100,32,110,61,112,114,101,43,122,101,114,111,115,43,108,101,110,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,112,97,100,61,119,105,100,116,104,62,110,63,119,105,100,116,104,45,110,58,48,59,10,32,32,32,32,105,102,40,33,40
+        db 102,108,97,103,115,38,70,76,65,71,83,95,76,69,70,84,41,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,102,108,97,103,115,38,70,76,65,71,83,95,90,69,82,79,80,65,68,41,32,122,101,114,111,115,43,61,112,97,100,59
+        db 10,32,32,32,32,32,32,32,32,101,108,115,101,32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,48,59,105,60,112,97,100,59,105,43,43,41,32,111,117,116,40,39,32,39,44,100,115,116,44,97,116,43,43,44,99,97,112,41,59
+        db 10,32,32,32,32,125,10,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,48,59,105,60,112,114,101,59,105,43,43,41,32,111,117,116,40,112,114,101,102,105,120,91,105,93,44,100,115,116,44,97,116,43,43,44,99,97
+        db 112,41,59,10,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,48,59,105,60,122,101,114,111,115,59,105,43,43,41,32,111,117,116,40,39,48,39,44,100,115,116,44,97,116,43,43,44,99,97,112,41,59,10,32,32,32
+        db 32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,48,59,105,60,108,101,110,59,105,43,43,41,32,111,117,116,40,115,91,105,93,44,100,115,116,44,97,116,43,43,44,99,97,112,41,59,10,32,32,32,32,105,102,40,102,108,97,103
+        db 115,38,70,76,65,71,83,95,76,69,70,84,41,32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,48,59,105,60,112,97,100,59,105,43,43,41,32,111,117,116,40,39,32,39,44,100,115,116,44,97,116,43,43,44,99,97,112,41,59
+        db 10,32,32,32,32,114,101,116,117,114,110,32,97,116,59,10,125,10,115,116,97,116,105,99,32,99,104,97,114,32,110,117,109,98,101,114,95,115,105,103,110,40,105,110,116,32,110,101,103,44,117,110,115,105,103,110,101,100,32,102,108,97,103,115
+        db 41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,110,101,103,63,39,45,39,58,102,108,97,103,115,38,70,76,65,71,83,95,80,76,85,83,63,39,43,39,58,102,108,97,103,115,38,70,76,65,71,83,95,83,80,65,67,69,63,39,32
+        db 39,58,48,59,10,125,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,95,110,116,111,97,95,102,111,114,109,97,116,40,111,117,116,95,102,99,116,95,116,121,112,101,32,111,117,116,44,99,104,97,114,32,42,100,115,116,44,115,105,122
+        db 101,95,116,32,97,116,44,115,105,122,101,95,116,32,99,97,112,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,99,104,97,114,32,42,115,44,115,105,122,101,95,116,32,108,101,110
+        db 44,105,110,116,32,110,101,103,97,116,105,118,101,44,117,110,115,105,103,110,101,100,32,98,97,115,101,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100
+        db 32,112,114,101,99,44,117,110,115,105,103,110,101,100,32,119,105,100,116,104,44,117,110,115,105,103,110,101,100,32,102,108,97,103,115,41,32,123,10,32,32,32,32,99,104,97,114,32,112,114,101,102,105,120,91,50,93,59,10,32,32,32,32,112
+        db 114,101,102,105,120,91,48,93,61,110,117,109,98,101,114,95,115,105,103,110,40,110,101,103,97,116,105,118,101,44,102,108,97,103,115,41,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,112,114,101,61,112,114,101,102,105,120,91,48,93
+        db 63,49,58,48,59,10,32,32,32,32,105,102,40,102,108,97,103,115,38,70,76,65,71,83,95,72,65,83,72,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,98,97,115,101,61,61,56,41,32,123,10,32,32,32,32,32,32,32,32,32
+        db 32,32,32,105,102,40,112,114,101,99,60,61,108,101,110,32,38,38,32,40,33,108,101,110,32,124,124,32,115,91,108,101,110,45,49,93,33,61,39,48,39,41,41,32,112,114,101,99,61,108,101,110,43,49,59,10,32,32,32,32,32,32,32,32
+        db 125,32,101,108,115,101,32,105,102,40,98,97,115,101,61,61,49,54,32,124,124,32,98,97,115,101,61,61,50,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,112,114,101,102,105,120,91,48,93,61,39,48,39,59,10,32,32,32,32
+        db 32,32,32,32,32,32,32,32,112,114,101,102,105,120,91,49,93,61,98,97,115,101,61,61,50,63,39,98,39,58,102,108,97,103,115,38,70,76,65,71,83,95,85,80,80,69,82,67,65,83,69,63,39,88,39,58,39,120,39,59,10,32,32,32
+        db 32,32,32,32,32,32,32,32,32,112,114,101,61,50,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,48,59,105,60,108,101,110,47,50,59,105,43,43
+        db 41,32,123,10,32,32,32,32,32,32,32,32,99,104,97,114,32,99,61,115,91,105,93,59,32,115,91,105,93,61,115,91,108,101,110,45,105,45,49,93,59,32,115,91,108,101,110,45,105,45,49,93,61,99,59,10,32,32,32,32,125,10,32,32
+        db 32,32,114,101,116,117,114,110,32,102,105,101,108,100,40,111,117,116,44,100,115,116,44,97,116,44,99,97,112,44,112,114,101,102,105,120,44,112,114,101,44,115,44,108,101,110,44,112,114,101,99,62,108,101,110,63,112,114,101,99,45,108,101,110
+        db 58,48,44,119,105,100,116,104,44,102,108,97,103,115,41,59,10,125,10,10,47,42,32,65,32,102,105,110,105,116,101,32,98,105,110,97,114,121,54,52,32,111,114,32,120,56,55,32,110,117,109,98,101,114,32,105,115,32,109,32,42,32,50,94
+        db 101,46,32,70,111,114,32,110,101,103,97,116,105,118,101,32,101,44,32,102,111,114,109,10,32,32,32,109,32,42,32,53,94,45,101,32,97,110,100,32,109,111,118,101,32,116,104,101,32,100,101,99,105,109,97,108,32,112,111,105,110,116,46,32
+        db 65,118,111,105,100,32,114,111,117,110,100,105,110,103,32,118,105,97,32,100,111,117,98,108,101,46,32,42,47,10,115,116,97,116,105,99,32,105,110,116,32,100,101,99,105,109,97,108,95,100,105,103,105,116,115,40,117,110,115,105,103,110,101,100
+        db 32,108,111,110,103,32,109,44,105,110,116,32,101,44,117,110,115,105,103,110,101,100,32,42,98,108,111,99,107,115,44,99,104,97,114,32,42,100,105,103,105,116,115,44,105,110,116,32,42,112,111,105,110,116,41,32,123,10,32,32,32,32,105,102
+        db 40,33,109,41,32,123,32,100,105,103,105,116,115,91,48,93,61,39,48,39,59,32,42,112,111,105,110,116,61,49,59,32,114,101,116,117,114,110,32,49,59,32,125,10,32,32,32,32,105,110,116,32,110,61,48,44,115,99,97,108,101,61,101,60
+        db 48,63,45,101,58,48,59,10,32,32,32,32,119,104,105,108,101,40,109,41,32,123,32,98,108,111,99,107,115,91,110,43,43,93,61,109,37,49,48,48,48,48,48,48,48,48,48,59,32,109,47,61,49,48,48,48,48,48,48,48,48,48,59,32
+        db 125,10,32,32,32,32,105,110,116,32,115,116,101,112,115,61,101,60,48,63,45,101,58,101,59,10,32,32,32,32,119,104,105,108,101,40,115,116,101,112,115,41,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,107,61,115,116,101,112,115
+        db 62,49,50,63,49,50,58,115,116,101,112,115,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,102,97,99,116,111,114,61,49,59,10,32,32,32,32,32,32,32,32,115,116,101,112,115,45,61,107,59,10,32,32,32,32,32
+        db 32,32,32,119,104,105,108,101,40,107,45,45,41,32,102,97,99,116,111,114,42,61,101,60,48,63,53,58,50,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,99,97,114,114,121,61,48,59,10,32,32
+        db 32,32,32,32,32,32,102,111,114,40,105,110,116,32,105,61,48,59,105,60,110,59,105,43,43,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,99,97,114,114,121,43,61,40,117,110,115,105,103,110,101,100,32,108,111,110,103,41,98
+        db 108,111,99,107,115,91,105,93,42,102,97,99,116,111,114,59,10,32,32,32,32,32,32,32,32,32,32,32,32,98,108,111,99,107,115,91,105,93,61,99,97,114,114,121,37,49,48,48,48,48,48,48,48,48,48,59,10,32,32,32,32,32,32,32
+        db 32,32,32,32,32,99,97,114,114,121,47,61,49,48,48,48,48,48,48,48,48,48,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,99,97,114,114,121,41,32,98,108,111,99,107,115,91,110,43,43,93,61
+        db 99,97,114,114,121,59,10,32,32,32,32,125,10,32,32,32,32,105,110,116,32,108,101,110,61,48,59,10,32,32,32,32,119,104,105,108,101,40,110,41,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,118,61,98,108
+        db 111,99,107,115,91,45,45,110,93,59,10,32,32,32,32,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,100,105,118,61,49,48,48,48,48,48,48,48,48,59,100,105,118,59,100,105,118,47,61,49,48,41,32,123,10,32,32,32
+        db 32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,100,105,103,105,116,61,118,47,100,105,118,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,108,101,110,32,124,124,32,100,105,103,105,116,41,32,100,105,103,105
+        db 116,115,91,108,101,110,43,43,93,61,39,48,39,43,100,105,103,105,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,118,37,61,100,105,118,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,42,112,111
+        db 105,110,116,61,108,101,110,45,115,99,97,108,101,59,10,32,32,32,32,114,101,116,117,114,110,32,108,101,110,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,114,111,117,110,100,95,100,105,103,105,116,115,40,99,104,97,114,32,42,115
+        db 44,105,110,116,32,110,44,105,110,116,32,107,101,101,112,44,105,110,116,32,42,112,111,105,110,116,41,32,123,10,32,32,32,32,105,102,40,107,101,101,112,62,61,110,41,32,114,101,116,117,114,110,32,110,59,10,32,32,32,32,105,110,116,32
+        db 117,112,61,48,59,10,32,32,32,32,105,102,40,107,101,101,112,62,61,48,41,32,123,10,32,32,32,32,32,32,32,32,117,112,61,115,91,107,101,101,112,93,62,39,53,39,59,10,32,32,32,32,32,32,32,32,105,102,40,115,91,107,101,101
+        db 112,93,61,61,39,53,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,117,112,61,107,101,101,112,32,38,38,32,40,115,91,107,101,101,112,45,49,93,38,49,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,102,111,114
+        db 40,105,110,116,32,105,61,107,101,101,112,43,49,59,105,60,110,59,105,43,43,41,32,105,102,40,115,91,105,93,33,61,39,48,39,41,32,117,112,61,49,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,105
+        db 102,40,117,112,41,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,105,61,107,101,101,112,59,10,32,32,32,32,32,32,32,32,119,104,105,108,101,40,105,32,38,38,32,115,91,105,45,49,93,61,61,39,57,39,41,32,115,91,45,45
+        db 105,93,61,39,48,39,59,10,32,32,32,32,32,32,32,32,105,102,40,105,41,32,43,43,115,91,105,45,49,93,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,123,32,115,91,48,93,61,39,49,39,59,32,43,43,42,112,111,105,110
+        db 116,59,32,114,101,116,117,114,110,32,49,59,32,125,10,32,32,32,32,125,10,32,32,32,32,105,102,40,107,101,101,112,60,61,48,41,32,123,32,115,91,48,93,61,39,48,39,59,32,42,112,111,105,110,116,61,49,59,32,114,101,116,117,114
+        db 110,32,49,59,32,125,10,32,32,32,32,114,101,116,117,114,110,32,107,101,101,112,59,10,125,10,47,42,32,98,105,110,97,114,121,54,52,32,104,97,115,32,53,50,32,102,114,97,99,116,105,111,110,32,98,105,116,115,46,32,84,104,101,32
+        db 101,120,112,108,105,99,105,116,32,105,110,116,101,103,101,114,32,98,105,116,32,111,102,32,116,104,101,10,32,32,32,120,56,55,32,115,105,103,110,105,102,105,99,97,110,100,32,115,104,97,114,101,115,32,105,116,115,32,108,101,97,100,105,110
+        db 103,32,104,101,120,32,100,105,103,105,116,32,119,105,116,104,32,116,104,114,101,101,32,102,114,97,99,116,105,111,110,32,98,105,116,115,46,10,32,32,32,75,101,101,112,32,116,104,101,32,109,105,110,105,109,117,109,32,110,111,114,109,97,108
+        db 32,101,120,112,111,110,101,110,116,32,102,111,114,32,115,117,98,110,111,114,109,97,108,115,46,32,42,47,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,104,101,120,95,102,105,101,108,100,40,111,117,116,95,102,99,116,95,116,121,112
+        db 101,32,111,117,116,44,99,104,97,114,32,42,100,115,116,44,115,105,122,101,95,116,32,97,116,44,115,105,122,101,95,116,32,99,97,112,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,117,110
+        db 115,105,103,110,101,100,32,108,111,110,103,32,109,44,105,110,116,32,101,44,99,104,97,114,32,115,105,103,110,44,117,110,115,105,103,110,101,100,32,112,114,101,99,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32
+        db 32,32,32,32,32,117,110,115,105,103,110,101,100,32,119,105,100,116,104,44,117,110,115,105,103,110,101,100,32,102,108,97,103,115,41,32,123,10,32,32,32,32,105,110,116,32,117,112,112,101,114,61,102,108,97,103,115,38,70,76,65,71,83,95
+        db 85,80,80,69,82,67,65,83,69,59,10,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,104,101,120,61,117,112,112,101,114,63,34,48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70,34,58,34,48,49,50,51,52,53,54
+        db 55,56,57,97,98,99,100,101,102,34,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,100,105,103,105,116,115,61,102,108,97,103,115,38,70,76,65,71,83,95,76,79,78,71,95,68,79,85,66,76,69,63,49,53,58,49,51,59,10,32
+        db 32,32,32,101,61,109,63,101,43,52,42,40,105,110,116,41,100,105,103,105,116,115,58,48,59,10,32,32,32,32,105,102,40,33,40,102,108,97,103,115,38,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,41,32,123,10,32,32,32
+        db 32,32,32,32,32,119,104,105,108,101,40,100,105,103,105,116,115,32,38,38,32,33,40,109,38,49,53,41,41,32,123,32,109,62,62,61,52,59,32,45,45,100,105,103,105,116,115,59,32,125,10,32,32,32,32,32,32,32,32,112,114,101,99,61
+        db 100,105,103,105,116,115,59,10,32,32,32,32,125,32,101,108,115,101,32,105,102,40,112,114,101,99,60,100,105,103,105,116,115,41,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,100,114,111,112,61,52,42,40,100,105
+        db 103,105,116,115,45,112,114,101,99,41,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,104,97,108,102,61,49,85,76,60,60,40,100,114,111,112,45,49,41,44,116,97,105,108,61,109,38,40,40,49,85
+        db 76,60,60,100,114,111,112,41,45,49,41,59,10,32,32,32,32,32,32,32,32,109,62,62,61,100,114,111,112,59,10,32,32,32,32,32,32,32,32,105,102,40,116,97,105,108,62,104,97,108,102,32,124,124,32,40,116,97,105,108,61,61,104,97
+        db 108,102,32,38,38,32,40,109,38,49,41,41,41,32,43,43,109,59,10,32,32,32,32,32,32,32,32,100,105,103,105,116,115,61,112,114,101,99,59,10,32,32,32,32,32,32,32,32,47,42,32,65,32,114,111,117,110,100,101,100,32,120,56,55
+        db 32,108,101,97,100,105,110,103,32,100,105,103,105,116,32,99,97,110,32,99,97,114,114,121,32,112,97,115,116,32,102,46,32,42,47,10,32,32,32,32,32,32,32,32,105,102,40,40,109,62,62,40,52,42,100,105,103,105,116,115,41,41,61,61
+        db 49,54,41,32,123,32,109,62,62,61,52,59,32,101,43,61,52,59,32,125,10,32,32,32,32,125,10,32,32,32,32,99,104,97,114,32,112,114,101,102,105,120,91,51,93,44,116,101,120,116,91,49,48,55,52,43,49,48,93,59,10,32,32,32
+        db 32,117,110,115,105,103,110,101,100,32,112,114,101,61,48,44,110,61,48,59,10,32,32,32,32,105,102,40,115,105,103,110,41,32,112,114,101,102,105,120,91,112,114,101,43,43,93,61,115,105,103,110,59,10,32,32,32,32,112,114,101,102,105,120
+        db 91,112,114,101,43,43,93,61,39,48,39,59,10,32,32,32,32,112,114,101,102,105,120,91,112,114,101,43,43,93,61,117,112,112,101,114,63,39,88,39,58,39,120,39,59,10,32,32,32,32,116,101,120,116,91,110,43,43,93,61,104,101,120,91
+        db 109,62,62,40,100,105,103,105,116,115,42,52,41,93,59,10,32,32,32,32,105,102,40,112,114,101,99,32,124,124,32,40,102,108,97,103,115,38,70,76,65,71,83,95,72,65,83,72,41,41,32,116,101,120,116,91,110,43,43,93,61,39,46,39
+        db 59,10,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,48,59,105,60,112,114,101,99,59,105,43,43,41,10,32,32,32,32,32,32,32,32,116,101,120,116,91,110,43,43,93,61,105,60,100,105,103,105,116,115,63,104,101
+        db 120,91,40,109,62,62,40,52,42,40,100,105,103,105,116,115,45,105,45,49,41,41,41,38,49,53,93,58,39,48,39,59,10,32,32,32,32,116,101,120,116,91,110,43,43,93,61,117,112,112,101,114,63,39,80,39,58,39,112,39,59,10,32,32
+        db 32,32,116,101,120,116,91,110,43,43,93,61,101,60,48,63,39,45,39,58,39,43,39,59,10,32,32,32,32,105,102,40,101,60,48,41,32,101,61,45,101,59,10,32,32,32,32,105,110,116,32,100,105,118,61,49,59,10,32,32,32,32,119,104
+        db 105,108,101,40,100,105,118,60,61,101,47,49,48,41,32,100,105,118,42,61,49,48,59,10,32,32,32,32,102,111,114,40,59,100,105,118,59,100,105,118,47,61,49,48,41,32,116,101,120,116,91,110,43,43,93,61,39,48,39,43,101,47,100,105
+        db 118,37,49,48,59,10,32,32,32,32,114,101,116,117,114,110,32,102,105,101,108,100,40,111,117,116,44,100,115,116,44,97,116,44,99,97,112,44,112,114,101,102,105,120,44,112,114,101,44,116,101,120,116,44,110,44,48,44,119,105,100,116,104,44
+        db 102,108,97,103,115,41,59,10,125,10,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,102,108,111,97,116,95,102,105,101,108,100,40,111,117,116,95,102,99,116,95,116,121,112,101,32,111,117,116,44,99,104,97,114,32,42,100,115,116,44
+        db 115,105,122,101,95,116,32,97,116,44,115,105,122,101,95,116,32,99,97,112,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,118,97,95,108,105,115,116,32,118,97,44,117,110,115
+        db 105,103,110,101,100,32,112,114,101,99,44,117,110,115,105,103,110,101,100,32,119,105,100,116,104,44,117,110,115,105,103,110,101,100,32,102,108,97,103,115,44,105,110,116,32,101,120,112,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100
+        db 32,108,111,110,103,32,109,59,10,32,32,32,32,105,110,116,32,101,44,110,101,103,97,116,105,118,101,44,115,112,101,99,105,97,108,44,110,97,110,59,10,32,32,32,32,105,102,40,102,108,97,103,115,38,70,76,65,71,83,95,76,79,78,71
+        db 95,68,79,85,66,76,69,41,32,123,10,32,32,32,32,32,32,32,32,47,42,32,120,56,54,45,54,52,32,83,121,115,86,32,112,97,115,115,101,115,32,116,104,101,32,112,97,100,100,101,100,32,56,48,45,98,105,116,32,118,97,108,117,101
+        db 32,111,110,32,116,104,101,32,115,116,97,99,107,46,32,42,47,10,32,32,32,32,32,32,32,32,117,110,105,111,110,32,123,32,108,111,110,103,32,100,111,117,98,108,101,32,108,100,59,32,115,116,114,117,99,116,32,123,32,117,110,115,105,103
+        db 110,101,100,32,108,111,110,103,32,109,97,110,116,59,32,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,115,101,59,32,125,32,120,59,32,125,32,118,59,10,32,32,32,32,32,32,32,32,118,46,108,100,61,118,97,95,97,114,103,40
+        db 118,97,44,108,111,110,103,32,100,111,117,98,108,101,41,59,10,32,32,32,32,32,32,32,32,109,61,118,46,120,46,109,97,110,116,59,10,32,32,32,32,32,32,32,32,110,101,103,97,116,105,118,101,61,118,46,120,46,115,101,62,62,49,53
+        db 59,10,32,32,32,32,32,32,32,32,101,61,118,46,120,46,115,101,38,51,50,55,54,55,59,10,32,32,32,32,32,32,32,32,115,112,101,99,105,97,108,61,101,61,61,51,50,55,54,55,59,10,32,32,32,32,32,32,32,32,110,97,110,61
+        db 109,33,61,48,120,56,48,48,48,48,48,48,48,48,48,48,48,48,48,48,48,85,76,59,10,32,32,32,32,32,32,32,32,101,61,40,101,63,101,58,49,41,45,49,54,52,52,54,59,10,32,32,32,32,125,32,101,108,115,101,32,123,10,32
+        db 32,32,32,32,32,32,32,117,110,105,111,110,32,123,32,100,111,117,98,108,101,32,102,59,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,117,59,32,125,32,118,59,10,32,32,32,32,32,32,32,32,118,46,102,61,118,97,95,97,114
+        db 103,40,118,97,44,100,111,117,98,108,101,41,59,10,32,32,32,32,32,32,32,32,109,61,118,46,117,38,48,120,102,102,102,102,102,102,102,102,102,102,102,102,102,85,76,59,10,32,32,32,32,32,32,32,32,110,101,103,97,116,105,118,101,61
+        db 118,46,117,62,62,54,51,59,10,32,32,32,32,32,32,32,32,101,61,40,118,46,117,62,62,53,50,41,38,50,48,52,55,59,10,32,32,32,32,32,32,32,32,115,112,101,99,105,97,108,61,101,61,61,50,48,52,55,59,10,32,32,32,32
+        db 32,32,32,32,110,97,110,61,109,33,61,48,59,10,32,32,32,32,32,32,32,32,105,102,40,101,41,32,109,124,61,49,85,76,60,60,53,50,59,10,32,32,32,32,32,32,32,32,101,61,40,101,63,101,58,49,41,45,49,48,55,53,59,10
+        db 32,32,32,32,125,10,32,32,32,32,99,104,97,114,32,115,105,103,110,61,110,117,109,98,101,114,95,115,105,103,110,40,110,101,103,97,116,105,118,101,44,102,108,97,103,115,41,59,10,32,32,32,32,105,110,116,32,117,112,112,101,114,61,102
+        db 108,97,103,115,38,70,76,65,71,83,95,85,80,80,69,82,67,65,83,69,59,10,32,32,32,32,105,102,40,115,112,101,99,105,97,108,41,32,123,10,32,32,32,32,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,119,111,114,100
+        db 61,110,97,110,63,40,117,112,112,101,114,63,34,78,65,78,34,58,34,110,97,110,34,41,58,40,117,112,112,101,114,63,34,73,78,70,34,58,34,105,110,102,34,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,102,105,101
+        db 108,100,40,111,117,116,44,100,115,116,44,97,116,44,99,97,112,44,38,115,105,103,110,44,33,33,115,105,103,110,44,119,111,114,100,44,51,44,48,44,119,105,100,116,104,44,102,108,97,103,115,38,126,70,76,65,71,83,95,90,69,82,79,80
+        db 65,68,41,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,102,108,97,103,115,38,70,76,65,71,83,95,72,69,88,95,70,76,79,65,84,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,104,101,120,95,102,105,101,108
+        db 100,40,111,117,116,44,100,115,116,44,97,116,44,99,97,112,44,109,44,101,44,115,105,103,110,44,112,114,101,99,44,119,105,100,116,104,44,102,108,97,103,115,41,59,10,32,32,32,32,47,42,32,67,111,109,109,111,110,32,114,97,110,103,101
+        db 32,102,105,116,115,32,111,110,32,116,104,101,32,115,116,97,99,107,46,32,120,56,55,32,101,120,116,114,101,109,101,115,32,114,101,113,117,105,114,101,32,97,116,32,109,111,115,116,10,32,32,32,32,32,32,32,49,49,53,49,53,32,115,105
+        db 103,110,105,102,105,99,97,110,116,32,100,105,103,105,116,115,32,111,114,32,52,57,51,51,32,105,110,116,101,103,101,114,32,100,105,103,105,116,115,32,112,108,117,115,32,112,114,101,99,105,115,105,111,110,46,32,42,47,10,32,32,32,32,117
+        db 110,115,105,103,110,101,100,32,115,109,97,108,108,91,56,54,93,44,42,108,97,114,103,101,61,48,59,10,32,32,32,32,99,104,97,114,32,98,117,102,91,55,56,48,93,44,116,109,112,91,49,52,52,48,93,44,42,100,105,103,105,116,115,61
+        db 98,117,102,44,42,116,101,120,116,61,116,109,112,59,10,32,32,32,32,105,102,40,109,32,38,38,32,40,101,32,60,32,45,49,48,55,52,32,124,124,32,101,32,62,32,57,55,49,41,41,32,123,10,32,32,32,32,32,32,32,32,108,97,114
+        db 103,101,61,109,97,108,108,111,99,40,49,50,56,48,42,115,105,122,101,111,102,40,117,110,115,105,103,110,101,100,41,43,49,49,53,50,48,43,54,48,52,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,33,108,97,114,103,101,41,32
+        db 114,101,116,117,114,110,32,40,115,105,122,101,95,116,41,45,49,59,10,32,32,32,32,32,32,32,32,100,105,103,105,116,115,61,40,99,104,97,114,32,42,41,40,108,97,114,103,101,43,49,50,56,48,41,59,10,32,32,32,32,32,32,32,32
+        db 116,101,120,116,61,100,105,103,105,116,115,43,49,49,53,50,48,59,10,32,32,32,32,125,10,32,32,32,32,105,110,116,32,112,111,105,110,116,44,108,101,110,61,100,101,99,105,109,97,108,95,100,105,103,105,116,115,40,109,44,101,44,108,97
+        db 114,103,101,63,108,97,114,103,101,58,115,109,97,108,108,44,100,105,103,105,116,115,44,38,112,111,105,110,116,41,59,10,32,32,32,32,105,110,116,32,103,101,110,101,114,97,108,61,102,108,97,103,115,38,70,76,65,71,83,95,65,68,65,80
+        db 84,95,69,88,80,59,10,32,32,32,32,105,110,116,32,112,61,40,102,108,97,103,115,38,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,63,112,114,101,99,58,54,59,10,32,32,32,32,105,102,40,103,101,110,101,114,97,108,32
+        db 38,38,32,33,112,41,32,112,61,49,59,10,32,32,32,32,108,101,110,61,114,111,117,110,100,95,100,105,103,105,116,115,40,100,105,103,105,116,115,44,108,101,110,44,103,101,110,101,114,97,108,63,112,58,101,120,112,63,112,43,49,58,112,111
+        db 105,110,116,43,112,44,38,112,111,105,110,116,41,59,10,32,32,32,32,105,102,40,103,101,110,101,114,97,108,41,32,123,10,32,32,32,32,32,32,32,32,101,120,112,61,112,111,105,110,116,45,49,32,60,32,45,52,32,124,124,32,112,111,105
+        db 110,116,62,112,59,10,32,32,32,32,32,32,32,32,112,45,61,101,120,112,63,49,58,112,111,105,110,116,59,10,32,32,32,32,32,32,32,32,105,102,40,33,40,102,108,97,103,115,38,70,76,65,71,83,95,72,65,83,72,41,41,32,123,10
+        db 32,32,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,40,108,101,110,62,49,32,38,38,32,100,105,103,105,116,115,91,108,101,110,45,49,93,61,61,39,48,39,41,32,108,101,110,45,45,59,10,32,32,32,32,32,32,32,32,32,32
+        db 32,32,105,110,116,32,117,115,101,102,117,108,61,108,101,110,45,40,101,120,112,63,49,58,112,111,105,110,116,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,112,62,117,115,101,102,117,108,41,32,112,61,117,115,101,102,117
+        db 108,62,48,63,117,115,101,102,117,108,58,48,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,105,110,116,32,119,61,101,120,112,63,49,58,112,111,105,110,116,44,110,61,48,59,10,32,32,32,32,105,102,40
+        db 119,60,61,48,41,32,116,101,120,116,91,110,43,43,93,61,39,48,39,59,10,32,32,32,32,102,111,114,40,105,110,116,32,105,61,48,59,105,60,119,59,105,43,43,41,32,116,101,120,116,91,110,43,43,93,61,105,60,108,101,110,63,100,105
+        db 103,105,116,115,91,105,93,58,39,48,39,59,10,32,32,32,32,105,102,40,112,32,124,124,32,40,102,108,97,103,115,38,70,76,65,71,83,95,72,65,83,72,41,41,32,116,101,120,116,91,110,43,43,93,61,39,46,39,59,10,32,32,32,32
+        db 102,111,114,40,105,110,116,32,105,61,119,59,105,60,119,43,112,59,105,43,43,41,32,116,101,120,116,91,110,43,43,93,61,105,62,61,48,32,38,38,32,105,60,108,101,110,63,100,105,103,105,116,115,91,105,93,58,39,48,39,59,10,32,32
+        db 32,32,105,102,40,101,120,112,41,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,101,61,112,111,105,110,116,45,49,59,10,32,32,32,32,32,32,32,32,116,101,120,116,91,110,43,43,93,61,117,112,112,101,114,63,39,69,39,58,39
+        db 101,39,59,10,32,32,32,32,32,32,32,32,116,101,120,116,91,110,43,43,93,61,101,60,48,63,39,45,39,58,39,43,39,59,10,32,32,32,32,32,32,32,32,105,102,40,101,60,48,41,32,101,61,45,101,59,10,32,32,32,32,32,32,32
+        db 32,105,102,40,101,62,61,49,48,48,48,41,32,116,101,120,116,91,110,43,43,93,61,39,48,39,43,101,47,49,48,48,48,59,10,32,32,32,32,32,32,32,32,105,102,40,101,62,61,49,48,48,41,32,116,101,120,116,91,110,43,43,93,61
+        db 39,48,39,43,101,47,49,48,48,37,49,48,59,10,32,32,32,32,32,32,32,32,116,101,120,116,91,110,43,43,93,61,39,48,39,43,101,47,49,48,37,49,48,59,10,32,32,32,32,32,32,32,32,116,101,120,116,91,110,43,43,93,61,39
+        db 48,39,43,101,37,49,48,59,10,32,32,32,32,125,10,32,32,32,32,97,116,61,102,105,101,108,100,40,111,117,116,44,100,115,116,44,97,116,44,99,97,112,44,38,115,105,103,110,44,33,33,115,105,103,110,44,116,101,120,116,44,110,44,48
+        db 44,119,105,100,116,104,44,102,108,97,103,115,41,59,10,32,32,32,32,105,102,40,108,97,114,103,101,41,32,102,114,101,101,40,108,97,114,103,101,41,59,10,32,32,32,32,114,101,116,117,114,110,32,97,116,59,10,125,10,10,47,47,32,105
+        db 110,116,101,114,110,97,108,32,105,116,111,97,32,102,111,114,32,39,108,111,110,103,39,32,116,121,112,101,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,95,110,116,111,97,95,108,111,110,103,40,111,117,116,95,102,99,116,95,116,121
+        db 112,101,32,111,117,116,44,32,99,104,97,114,42,32,98,117,102,102,101,114,44,32,115,105,122,101,95,116,32,105,100,120,44,32,115,105,122,101,95,116,32,109,97,120,108,101,110,44,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,118
+        db 97,108,117,101,44,32,98,111,111,108,32,110,101,103,97,116,105,118,101,44,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,98,97,115,101,44,32,117,110,115,105,103,110,101,100,32,105,110,116,32,112,114,101,99,44,32,117,110,115,105
+        db 103,110,101,100,32,105,110,116,32,119,105,100,116,104,44,32,117,110,115,105,103,110,101,100,32,105,110,116,32,102,108,97,103,115,41,10,123,10,32,32,99,104,97,114,32,98,117,102,91,80,82,73,78,84,70,95,78,84,79,65,95,66,85,70
+        db 70,69,82,95,83,73,90,69,93,59,10,32,32,115,105,122,101,95,116,32,108,101,110,32,61,32,48,85,59,10,10,32,32,47,47,32,110,111,32,104,97,115,104,32,102,111,114,32,48,32,118,97,108,117,101,115,10,32,32,105,102,32,40,33
+        db 118,97,108,117,101,32,38,38,32,98,97,115,101,32,33,61,32,56,85,41,32,123,10,32,32,32,32,102,108,97,103,115,32,38,61,32,126,70,76,65,71,83,95,72,65,83,72,59,10,32,32,125,10,10,32,32,47,47,32,119,114,105,116,101
+        db 32,105,102,32,112,114,101,99,105,115,105,111,110,32,33,61,32,48,32,97,110,100,32,118,97,108,117,101,32,105,115,32,33,61,32,48,10,32,32,105,102,32,40,33,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,80,82,69,67,73
+        db 83,73,79,78,41,32,124,124,32,112,114,101,99,32,124,124,32,118,97,108,117,101,41,32,123,10,32,32,32,32,100,111,32,123,10,32,32,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,100,105,103,105,116,32,61,32,40,99,104,97
+        db 114,41,40,118,97,108,117,101,32,37,32,98,97,115,101,41,59,10,32,32,32,32,32,32,98,117,102,91,108,101,110,43,43,93,32,61,32,100,105,103,105,116,32,60,32,49,48,32,63,32,39,48,39,32,43,32,100,105,103,105,116,32,58,32
+        db 40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,85,80,80,69,82,67,65,83,69,32,63,32,39,65,39,32,58,32,39,97,39,41,32,43,32,100,105,103,105,116,32,45,32,49,48,59,10,32,32,32,32,32,32,118,97,108,117,101,32
+        db 47,61,32,98,97,115,101,59,10,32,32,32,32,125,32,119,104,105,108,101,32,40,118,97,108,117,101,32,38,38,32,40,108,101,110,32,60,32,80,82,73,78,84,70,95,78,84,79,65,95,66,85,70,70,69,82,95,83,73,90,69,41,41,59
+        db 10,32,32,125,10,10,32,32,114,101,116,117,114,110,32,95,110,116,111,97,95,102,111,114,109,97,116,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,98,117,102,44,32,108,101,110,44,32
+        db 110,101,103,97,116,105,118,101,44,32,40,117,110,115,105,103,110,101,100,32,105,110,116,41,98,97,115,101,44,32,112,114,101,99,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,125,10,10,47,47,32,105,110,116,101,114,110,97
+        db 108,32,105,116,111,97,32,102,111,114,32,39,108,111,110,103,32,108,111,110,103,39,32,116,121,112,101,10,35,105,102,32,100,101,102,105,110,101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,76,79,78,71,95,76,79,78,71
+        db 41,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,95,110,116,111,97,95,108,111,110,103,95,108,111,110,103,40,111,117,116,95,102,99,116,95,116,121,112,101,32,111,117,116,44,32,99,104,97,114,42,32,98,117,102,102,101,114,44,32
+        db 115,105,122,101,95,116,32,105,100,120,44,32,115,105,122,101,95,116,32,109,97,120,108,101,110,44,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,108,111,110,103,32,118,97,108,117,101,44,32,98,111,111,108,32,110,101,103,97,116,105
+        db 118,101,44,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,108,111,110,103,32,98,97,115,101,44,32,117,110,115,105,103,110,101,100,32,105,110,116,32,112,114,101,99,44,32,117,110,115,105,103,110,101,100,32,105,110,116,32,119,105,100
+        db 116,104,44,32,117,110,115,105,103,110,101,100,32,105,110,116,32,102,108,97,103,115,41,10,123,10,32,32,99,104,97,114,32,98,117,102,91,80,82,73,78,84,70,95,78,84,79,65,95,66,85,70,70,69,82,95,83,73,90,69,93,59,10,32
+        db 32,115,105,122,101,95,116,32,108,101,110,32,61,32,48,85,59,10,10,32,32,47,47,32,110,111,32,104,97,115,104,32,102,111,114,32,48,32,118,97,108,117,101,115,10,32,32,105,102,32,40,33,118,97,108,117,101,32,38,38,32,98,97,115
+        db 101,32,33,61,32,56,85,41,32,123,10,32,32,32,32,102,108,97,103,115,32,38,61,32,126,70,76,65,71,83,95,72,65,83,72,59,10,32,32,125,10,10,32,32,47,47,32,119,114,105,116,101,32,105,102,32,112,114,101,99,105,115,105,111
+        db 110,32,33,61,32,48,32,97,110,100,32,118,97,108,117,101,32,105,115,32,33,61,32,48,10,32,32,105,102,32,40,33,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,32,124,124,32,112,114,101
+        db 99,32,124,124,32,118,97,108,117,101,41,32,123,10,32,32,32,32,100,111,32,123,10,32,32,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,100,105,103,105,116,32,61,32,40,99,104,97,114,41,40,118,97,108,117,101,32,37,32,98
+        db 97,115,101,41,59,10,32,32,32,32,32,32,98,117,102,91,108,101,110,43,43,93,32,61,32,100,105,103,105,116,32,60,32,49,48,32,63,32,39,48,39,32,43,32,100,105,103,105,116,32,58,32,40,102,108,97,103,115,32,38,32,70,76,65
+        db 71,83,95,85,80,80,69,82,67,65,83,69,32,63,32,39,65,39,32,58,32,39,97,39,41,32,43,32,100,105,103,105,116,32,45,32,49,48,59,10,32,32,32,32,32,32,118,97,108,117,101,32,47,61,32,98,97,115,101,59,10,32,32,32
+        db 32,125,32,119,104,105,108,101,32,40,118,97,108,117,101,32,38,38,32,40,108,101,110,32,60,32,80,82,73,78,84,70,95,78,84,79,65,95,66,85,70,70,69,82,95,83,73,90,69,41,41,59,10,32,32,125,10,10,32,32,114,101,116,117
+        db 114,110,32,95,110,116,111,97,95,102,111,114,109,97,116,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,98,117,102,44,32,108,101,110,44,32,110,101,103,97,116,105,118,101,44,32,40,117
+        db 110,115,105,103,110,101,100,32,105,110,116,41,98,97,115,101,44,32,112,114,101,99,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,125,10,35,101,110,100,105,102,32,32,47,47,32,80,82,73,78,84,70,95,83,85,80,80,79
+        db 82,84,95,76,79,78,71,95,76,79,78,71,10,10,47,47,32,78,97,116,105,118,101,32,119,99,104,97,114,95,116,32,104,111,108,100,115,32,111,110,101,32,85,110,105,99,111,100,101,32,115,99,97,108,97,114,46,32,83,116,114,105,110,103
+        db 32,112,114,101,99,105,115,105,111,110,32,108,105,109,105,116,115,32,98,121,116,101,115,44,10,47,47,32,115,111,32,109,101,97,115,117,114,101,32,99,111,109,112,108,101,116,101,32,85,84,70,45,56,32,99,104,97,114,97,99,116,101,114,115
+        db 32,98,101,102,111,114,101,32,97,112,112,108,121,105,110,103,32,102,105,101,108,100,32,112,97,100,100,105,110,103,46,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,101,110,99,111,100,101,95,119,105,100,101,40,99,104,97,114
+        db 32,42,98,44,117,110,115,105,103,110,101,100,32,117,41,32,123,10,32,32,105,102,32,40,117,62,48,120,49,48,102,102,102,102,32,124,124,32,40,117,62,61,48,120,100,56,48,48,32,38,38,32,117,60,61,48,120,100,102,102,102,41,41,32
+        db 114,101,116,117,114,110,32,48,59,10,32,32,105,102,32,40,117,60,49,50,56,41,32,123,32,98,91,48,93,61,40,99,104,97,114,41,117,59,32,114,101,116,117,114,110,32,49,59,32,125,10,32,32,117,110,115,105,103,110,101,100,32,110,61
+        db 117,60,48,120,56,48,48,63,50,58,117,60,48,120,49,48,48,48,48,63,51,58,52,59,10,32,32,102,111,114,32,40,117,110,115,105,103,110,101,100,32,105,61,110,45,49,59,105,59,105,45,45,41,32,123,10,32,32,32,32,98,91,105,93
+        db 61,40,99,104,97,114,41,40,48,120,56,48,124,40,117,38,54,51,41,41,59,10,32,32,32,32,117,62,62,61,54,59,10,32,32,125,10,32,32,98,91,48,93,61,40,99,104,97,114,41,40,40,110,61,61,50,63,48,120,99,48,58,110,61
+        db 61,51,63,48,120,101,48,58,48,120,102,48,41,124,117,41,59,10,32,32,114,101,116,117,114,110,32,110,59,10,125,10,10,115,116,97,116,105,99,32,115,105,122,101,95,116,32,119,105,100,101,95,102,105,101,108,100,40,111,117,116,95,102,99
+        db 116,95,116,121,112,101,32,111,117,116,44,99,104,97,114,32,42,98,117,102,102,101,114,44,115,105,122,101,95,116,32,105,100,120,44,115,105,122,101,95,116,32,99,97,112,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32
+        db 32,32,32,32,32,32,32,32,99,111,110,115,116,32,105,110,116,32,42,115,44,105,110,116,32,115,105,110,103,108,101,44,117,110,115,105,103,110,101,100,32,119,105,100,116,104,44,117,110,115,105,103,110,101,100,32,108,105,109,105,116,44,117,110
+        db 115,105,103,110,101,100,32,102,108,97,103,115,41,32,123,10,32,32,115,116,97,116,105,99,32,99,111,110,115,116,32,105,110,116,32,109,105,115,115,105,110,103,91,93,61,123,39,40,39,44,39,110,39,44,39,117,39,44,39,108,39,44,39,108
+        db 39,44,39,41,39,44,48,125,59,10,32,32,105,102,32,40,33,115,41,32,115,61,109,105,115,115,105,110,103,59,10,32,32,99,104,97,114,32,98,121,116,101,115,91,52,93,59,10,32,32,117,110,115,105,103,110,101,100,32,108,101,110,61,48
+        db 44,99,111,117,110,116,61,48,59,10,32,32,119,104,105,108,101,32,40,108,101,110,60,108,105,109,105,116,32,38,38,32,40,115,105,110,103,108,101,32,124,124,32,115,91,99,111,117,110,116,93,41,41,32,123,10,32,32,32,32,117,110,115,105
+        db 103,110,101,100,32,110,61,101,110,99,111,100,101,95,119,105,100,101,40,98,121,116,101,115,44,115,91,99,111,117,110,116,93,41,59,10,32,32,32,32,105,102,32,40,33,110,41,32,114,101,116,117,114,110,32,40,115,105,122,101,95,116,41,45
+        db 49,59,10,32,32,32,32,105,102,32,40,110,62,108,105,109,105,116,45,108,101,110,41,32,98,114,101,97,107,59,10,32,32,32,32,108,101,110,43,61,110,59,10,32,32,32,32,99,111,117,110,116,43,43,59,10,32,32,32,32,105,102,32,40
+        db 115,105,110,103,108,101,41,32,98,114,101,97,107,59,10,32,32,125,10,32,32,117,110,115,105,103,110,101,100,32,112,97,100,61,119,105,100,116,104,62,108,101,110,63,119,105,100,116,104,45,108,101,110,58,48,59,10,32,32,105,102,32,40,33
+        db 40,102,108,97,103,115,38,70,76,65,71,83,95,76,69,70,84,41,41,32,102,111,114,32,40,117,110,115,105,103,110,101,100,32,106,61,48,59,106,60,112,97,100,59,106,43,43,41,32,111,117,116,40,39,32,39,44,98,117,102,102,101,114,44
+        db 105,100,120,43,43,44,99,97,112,41,59,10,32,32,102,111,114,32,40,117,110,115,105,103,110,101,100,32,105,61,48,59,105,60,99,111,117,110,116,59,105,43,43,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,110,61,101,110
+        db 99,111,100,101,95,119,105,100,101,40,98,121,116,101,115,44,115,91,105,93,41,59,10,32,32,32,32,102,111,114,32,40,117,110,115,105,103,110,101,100,32,106,61,48,59,106,60,110,59,106,43,43,41,32,111,117,116,40,98,121,116,101,115,91
+        db 106,93,44,98,117,102,102,101,114,44,105,100,120,43,43,44,99,97,112,41,59,10,32,32,125,10,32,32,105,102,32,40,102,108,97,103,115,38,70,76,65,71,83,95,76,69,70,84,41,32,102,111,114,32,40,117,110,115,105,103,110,101,100,32
+        db 106,61,48,59,106,60,112,97,100,59,106,43,43,41,32,111,117,116,40,39,32,39,44,98,117,102,102,101,114,44,105,100,120,43,43,44,99,97,112,41,59,10,32,32,114,101,116,117,114,110,32,105,100,120,59,10,125,10,10,47,47,32,105,110
+        db 116,101,114,110,97,108,32,118,115,110,112,114,105,110,116,102,10,115,116,97,116,105,99,32,105,110,116,32,95,118,115,110,112,114,105,110,116,102,40,111,117,116,95,102,99,116,95,116,121,112,101,32,111,117,116,44,32,99,104,97,114,42,32,98
+        db 117,102,102,101,114,44,32,99,111,110,115,116,32,115,105,122,101,95,116,32,109,97,120,108,101,110,44,32,99,111,110,115,116,32,99,104,97,114,42,32,102,111,114,109,97,116,44,32,118,97,95,108,105,115,116,32,118,97,41,10,123,10,32,32
+        db 117,110,115,105,103,110,101,100,32,105,110,116,32,102,108,97,103,115,44,32,119,105,100,116,104,44,32,112,114,101,99,105,115,105,111,110,44,32,110,59,10,32,32,115,105,122,101,95,116,32,105,100,120,32,61,32,48,85,59,10,10,32,32,105
+        db 102,32,40,33,98,117,102,102,101,114,41,32,123,10,32,32,32,32,47,47,32,117,115,101,32,110,117,108,108,32,111,117,116,112,117,116,32,102,117,110,99,116,105,111,110,10,32,32,32,32,111,117,116,32,61,32,95,111,117,116,95,110,117,108
+        db 108,59,10,32,32,125,10,10,32,32,119,104,105,108,101,32,40,42,102,111,114,109,97,116,41,10,32,32,123,10,32,32,32,32,47,47,32,102,111,114,109,97,116,32,115,112,101,99,105,102,105,101,114,63,32,32,37,91,102,108,97,103,115,93
+        db 91,119,105,100,116,104,93,91,46,112,114,101,99,105,115,105,111,110,93,91,108,101,110,103,116,104,93,10,32,32,32,32,105,102,32,40,42,102,111,114,109,97,116,32,33,61,32,39,37,39,41,32,123,10,32,32,32,32,32,32,47,47,32,110
+        db 111,10,32,32,32,32,32,32,111,117,116,40,42,102,111,114,109,97,116,44,32,98,117,102,102,101,114,44,32,105,100,120,43,43,44,32,109,97,120,108,101,110,41,59,10,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32
+        db 32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,125,10,32,32,32,32,101,108,115,101,32,123,10,32,32,32,32,32,32,47,47,32,121,101,115,44,32,101,118,97,108,117,97,116,101,32,105,116,10,32,32,32,32,32,32,102,111
+        db 114,109,97,116,43,43,59,10,32,32,32,32,125,10,10,32,32,32,32,47,47,32,101,118,97,108,117,97,116,101,32,102,108,97,103,115,10,32,32,32,32,102,108,97,103,115,32,61,32,48,85,59,10,32,32,32,32,100,111,32,123,10,32,32
+        db 32,32,32,32,115,119,105,116,99,104,32,40,42,102,111,114,109,97,116,41,32,123,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,48,39,58,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,90,69,82,79,80,65,68,59
+        db 32,102,111,114,109,97,116,43,43,59,32,110,32,61,32,49,85,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,45,39,58,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,76,69,70,84,59
+        db 32,32,32,32,102,111,114,109,97,116,43,43,59,32,110,32,61,32,49,85,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,43,39,58,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,80,76
+        db 85,83,59,32,32,32,32,102,111,114,109,97,116,43,43,59,32,110,32,61,32,49,85,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,32,39,58,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83
+        db 95,83,80,65,67,69,59,32,32,32,102,111,114,109,97,116,43,43,59,32,110,32,61,32,49,85,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,35,39,58,32,102,108,97,103,115,32,124,61,32,70,76
+        db 65,71,83,95,72,65,83,72,59,32,32,32,32,102,111,114,109,97,116,43,43,59,32,110,32,61,32,49,85,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,100,101,102,97,117,108,116,32,58,32,32,32,32,32,32,32,32,32
+        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,110,32,61,32,48,85,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,125,10,32,32,32,32,125,32,119,104,105,108,101,32,40,110,41
+        db 59,10,10,32,32,32,32,47,47,32,101,118,97,108,117,97,116,101,32,119,105,100,116,104,32,102,105,101,108,100,10,32,32,32,32,119,105,100,116,104,32,61,32,48,85,59,10,32,32,32,32,105,102,32,40,95,105,115,95,100,105,103,105,116
+        db 40,42,102,111,114,109,97,116,41,41,32,123,10,32,32,32,32,32,32,119,105,100,116,104,32,61,32,95,97,116,111,105,40,38,102,111,114,109,97,116,41,59,10,32,32,32,32,125,10,32,32,32,32,101,108,115,101,32,105,102,32,40,42,102
+        db 111,114,109,97,116,32,61,61,32,39,42,39,41,32,123,10,32,32,32,32,32,32,99,111,110,115,116,32,105,110,116,32,119,32,61,32,118,97,95,97,114,103,40,118,97,44,32,105,110,116,41,59,10,32,32,32,32,32,32,105,102,32,40,119
+        db 32,60,32,48,41,32,123,10,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,76,69,70,84,59,32,32,32,32,47,47,32,114,101,118,101,114,115,101,32,112,97,100,100,105,110,103,10,32,32,32,32,32
+        db 32,32,32,119,105,100,116,104,32,61,32,48,85,32,45,32,40,117,110,115,105,103,110,101,100,32,105,110,116,41,119,59,10,32,32,32,32,32,32,125,10,32,32,32,32,32,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,119,105
+        db 100,116,104,32,61,32,40,117,110,115,105,103,110,101,100,32,105,110,116,41,119,59,10,32,32,32,32,32,32,125,10,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,125,10,10,32,32,32,32,47,47,32,101,118,97
+        db 108,117,97,116,101,32,112,114,101,99,105,115,105,111,110,32,102,105,101,108,100,10,32,32,32,32,112,114,101,99,105,115,105,111,110,32,61,32,48,85,59,10,32,32,32,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,46,39
+        db 41,32,123,10,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,59,10,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,105,102,32,40,95,105
+        db 115,95,100,105,103,105,116,40,42,102,111,114,109,97,116,41,41,32,123,10,32,32,32,32,32,32,32,32,112,114,101,99,105,115,105,111,110,32,61,32,95,97,116,111,105,40,38,102,111,114,109,97,116,41,59,10,32,32,32,32,32,32,125,10
+        db 32,32,32,32,32,32,101,108,115,101,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,42,39,41,32,123,10,32,32,32,32,32,32,32,32,99,111,110,115,116,32,105,110,116,32,112,114,101,99,32,61,32,40,105,110,116,41,118
+        db 97,95,97,114,103,40,118,97,44,32,105,110,116,41,59,10,32,32,32,32,32,32,32,32,105,102,32,40,112,114,101,99,32,60,32,48,41,32,102,108,97,103,115,32,38,61,32,126,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,59
+        db 10,32,32,32,32,32,32,32,32,112,114,101,99,105,115,105,111,110,32,61,32,112,114,101,99,32,62,32,48,32,63,32,40,117,110,115,105,103,110,101,100,32,105,110,116,41,112,114,101,99,32,58,32,48,85,59,10,32,32,32,32,32,32,32
+        db 32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,125,10,32,32,32,32,125,10,10,32,32,32,32,105,102,32,40,119,105,100,116,104,32,62,32,52,48,57,54,32,124,124,32,112,114,101,99,105,115,105,111,110,32,62,32,49,48
+        db 55,52,32,124,124,32,33,42,102,111,114,109,97,116,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,47,47,32,101,118,97,108,117,97,116,101,32,108,101,110,103,116,104,32,102,105,101,108,100,10,32,32,32,32,115,119,105,116
+        db 99,104,32,40,42,102,111,114,109,97,116,41,32,123,10,32,32,32,32,32,32,99,97,115,101,32,39,76,39,32,58,10,32,32,32,32,32,32,32,32,47,47,32,71,78,85,47,84,105,110,121,67,67,32,117,115,101,32,76,32,97,115,32,97
+        db 110,32,97,108,105,97,115,32,111,102,32,108,108,32,102,111,114,32,105,110,116,101,103,101,114,32,99,111,110,118,101,114,115,105,111,110,115,46,10,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,76,79
+        db 78,71,95,68,79,85,66,76,69,32,124,32,70,76,65,71,83,95,76,79,78,71,95,76,79,78,71,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32
+        db 32,32,32,32,99,97,115,101,32,39,108,39,32,58,10,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,76,79,78,71,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32
+        db 32,32,32,32,32,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,108,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,76,79,78,71,95,76,79,78,71,59,10
+        db 32,32,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,99,97,115,101,32,39,104,39,32,58,10,32,32
+        db 32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,83,72,79,82,84,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,105,102,32,40,42,102,111,114,109,97
+        db 116,32,61,61,32,39,104,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,67,72,65,82,59,10,32,32,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32
+        db 32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,35,105,102,32,100,101,102,105,110,101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,80,84,82,68,73,70,70,95,84,41,10,32,32
+        db 32,32,32,32,99,97,115,101,32,39,116,39,32,58,10,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,40,115,105,122,101,111,102,40,112,116,114,100,105,102,102,95,116,41,32,61,61,32,115,105,122,101,111,102,40,108,111,110
+        db 103,41,32,63,32,70,76,65,71,83,95,76,79,78,71,32,58,32,70,76,65,71,83,95,76,79,78,71,95,76,79,78,71,41,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114
+        db 101,97,107,59,10,35,101,110,100,105,102,10,32,32,32,32,32,32,99,97,115,101,32,39,106,39,32,58,10,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,40,115,105,122,101,111,102,40,105,110,116,109,97,120,95,116,41,32
+        db 61,61,32,115,105,122,101,111,102,40,108,111,110,103,41,32,63,32,70,76,65,71,83,95,76,79,78,71,32,58,32,70,76,65,71,83,95,76,79,78,71,95,76,79,78,71,41,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43
+        db 43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,99,97,115,101,32,39,122,39,32,58,10,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,40,115,105,122,101,111,102,40,115,105,122,101
+        db 95,116,41,32,61,61,32,115,105,122,101,111,102,40,108,111,110,103,41,32,63,32,70,76,65,71,83,95,76,79,78,71,32,58,32,70,76,65,71,83,95,76,79,78,71,95,76,79,78,71,41,59,10,32,32,32,32,32,32,32,32,102,111,114
+        db 109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,100,101,102,97,117,108,116,32,58,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,125,10,10,32,32,32,32
+        db 105,102,32,40,42,102,111,114,109,97,116,61,61,39,67,39,32,124,124,32,42,102,111,114,109,97,116,61,61,39,83,39,32,124,124,10,32,32,32,32,32,32,32,32,40,40,102,108,97,103,115,38,70,76,65,71,83,95,76,79,78,71,41,32
+        db 38,38,32,40,42,102,111,114,109,97,116,61,61,39,99,39,32,124,124,32,42,102,111,114,109,97,116,61,61,39,115,39,41,41,41,32,123,10,32,32,32,32,32,32,105,110,116,32,115,105,110,103,108,101,61,42,102,111,114,109,97,116,61,61
+        db 39,67,39,32,124,124,32,42,102,111,114,109,97,116,61,61,39,99,39,59,10,32,32,32,32,32,32,105,110,116,32,119,99,59,10,32,32,32,32,32,32,99,111,110,115,116,32,105,110,116,32,42,119,115,59,10,32,32,32,32,32,32,105,102
+        db 32,40,115,105,110,103,108,101,41,32,123,32,119,99,61,118,97,95,97,114,103,40,118,97,44,105,110,116,41,59,32,119,115,61,38,119,99,59,32,125,10,32,32,32,32,32,32,101,108,115,101,32,119,115,61,118,97,95,97,114,103,40,118,97
+        db 44,99,111,110,115,116,32,105,110,116,32,42,41,59,10,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,105,109,105,116,61,33,115,105,110,103,108,101,32,38,38,32,40,102,108,97,103,115,38,70,76,65,71,83,95,80,82,69,67
+        db 73,83,73,79,78,41,63,112,114,101,99,105,115,105,111,110,58,126,48,85,59,10,32,32,32,32,32,32,105,100,120,61,119,105,100,101,95,102,105,101,108,100,40,111,117,116,44,98,117,102,102,101,114,44,105,100,120,44,109,97,120,108,101,110
+        db 44,119,115,44,115,105,110,103,108,101,44,119,105,100,116,104,44,108,105,109,105,116,44,102,108,97,103,115,41,59,10,32,32,32,32,32,32,105,102,32,40,105,100,120,61,61,40,115,105,122,101,95,116,41,45,49,41,32,114,101,116,117,114,110
+        db 32,45,49,59,10,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,125,10,32,32,32,32,47,47,32,101,118,97,108,117,97,116,101,32,115,112,101,99,105
+        db 102,105,101,114,10,32,32,32,32,115,119,105,116,99,104,32,40,42,102,111,114,109,97,116,41,32,123,10,32,32,32,32,32,32,99,97,115,101,32,39,100,39,32,58,10,32,32,32,32,32,32,99,97,115,101,32,39,105,39,32,58,10,32,32
+        db 32,32,32,32,99,97,115,101,32,39,117,39,32,58,10,32,32,32,32,32,32,99,97,115,101,32,39,120,39,32,58,10,32,32,32,32,32,32,99,97,115,101,32,39,88,39,32,58,10,32,32,32,32,32,32,99,97,115,101,32,39,111,39,32
+        db 58,10,32,32,32,32,32,32,99,97,115,101,32,39,98,39,32,58,32,123,10,32,32,32,32,32,32,32,32,47,47,32,115,101,116,32,116,104,101,32,98,97,115,101,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,105,110
+        db 116,32,98,97,115,101,59,10,32,32,32,32,32,32,32,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,120,39,32,124,124,32,42,102,111,114,109,97,116,32,61,61,32,39,88,39,41,32,123,10,32,32,32,32,32,32,32,32
+        db 32,32,98,97,115,101,32,61,32,49,54,85,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,111,39,41,32,123,10,32,32,32,32,32
+        db 32,32,32,32,32,98,97,115,101,32,61,32,32,56,85,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,98,39,41,32,123,10,32,32
+        db 32,32,32,32,32,32,32,32,98,97,115,101,32,61,32,32,50,85,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,32,32,98,97,115,101,32,61,32,49,48
+        db 85,59,10,32,32,32,32,32,32,32,32,32,32,102,108,97,103,115,32,38,61,32,126,70,76,65,71,83,95,72,65,83,72,59,32,32,32,47,47,32,110,111,32,104,97,115,104,32,102,111,114,32,100,101,99,32,102,111,114,109,97,116,10,32
+        db 32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,47,47,32,117,112,112,101,114,99,97,115,101,10,32,32,32,32,32,32,32,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,88,39,41,32,123,10,32,32,32,32
+        db 32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,85,80,80,69,82,67,65,83,69,59,10,32,32,32,32,32,32,32,32,125,10,10,32,32,32,32,32,32,32,32,47,47,32,110,111,32,112,108,117,115,32,111,114
+        db 32,115,112,97,99,101,32,102,108,97,103,32,102,111,114,32,117,44,32,120,44,32,88,44,32,111,44,32,98,10,32,32,32,32,32,32,32,32,105,102,32,40,40,42,102,111,114,109,97,116,32,33,61,32,39,105,39,41,32,38,38,32,40,42
+        db 102,111,114,109,97,116,32,33,61,32,39,100,39,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,102,108,97,103,115,32,38,61,32,126,40,70,76,65,71,83,95,80,76,85,83,32,124,32,70,76,65,71,83,95,83,80,65,67,69,41
+        db 59,10,32,32,32,32,32,32,32,32,125,10,10,32,32,32,32,32,32,32,32,47,47,32,105,103,110,111,114,101,32,39,48,39,32,102,108,97,103,32,119,104,101,110,32,112,114,101,99,105,115,105,111,110,32,105,115,32,103,105,118,101,110,10
+        db 32,32,32,32,32,32,32,32,105,102,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,32,123,10,32,32,32,32,32,32,32,32,32,32,102,108,97,103,115,32,38,61,32,126,70,76,65,71,83
+        db 95,90,69,82,79,80,65,68,59,10,32,32,32,32,32,32,32,32,125,10,10,32,32,32,32,32,32,32,32,47,47,32,99,111,110,118,101,114,116,32,116,104,101,32,105,110,116,101,103,101,114,10,32,32,32,32,32,32,32,32,105,102,32,40
+        db 40,42,102,111,114,109,97,116,32,61,61,32,39,105,39,41,32,124,124,32,40,42,102,111,114,109,97,116,32,61,61,32,39,100,39,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,47,47,32,115,105,103,110,101,100,10,32,32,32,32
+        db 32,32,32,32,32,32,105,102,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,76,79,78,71,95,76,79,78,71,41,32,123,10,35,105,102,32,100,101,102,105,110,101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95
+        db 76,79,78,71,95,76,79,78,71,41,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,115,116,32,108,111,110,103,32,108,111,110,103,32,118,97,108,117,101,32,61,32,118,97,95,97,114,103,40,118,97,44,32,108,111,110,103,32,108
+        db 111,110,103,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,95,108,111,110,103,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110
+        db 44,32,40,117,110,115,105,103,110,101,100,32,108,111,110,103,32,108,111,110,103,41,40,118,97,108,117,101,32,62,32,48,32,63,32,118,97,108,117,101,32,58,32,48,85,76,76,32,45,32,118,97,108,117,101,41,44,32,118,97,108,117,101,32
+        db 60,32,48,44,32,98,97,115,101,44,32,112,114,101,99,105,115,105,111,110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,35,101,110,100,105,102,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32
+        db 32,32,101,108,115,101,32,105,102,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,76,79,78,71,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,115,116,32,108,111,110,103,32,118,97,108,117,101,32,61,32
+        db 118,97,95,97,114,103,40,118,97,44,32,108,111,110,103,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44
+        db 32,109,97,120,108,101,110,44,32,40,117,110,115,105,103,110,101,100,32,108,111,110,103,41,40,118,97,108,117,101,32,62,32,48,32,63,32,118,97,108,117,101,32,58,32,48,85,76,76,32,45,32,118,97,108,117,101,41,44,32,118,97,108,117
+        db 101,32,60,32,48,44,32,98,97,115,101,44,32,112,114,101,99,105,115,105,111,110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,101,108,115
+        db 101,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,115,116,32,105,110,116,32,118,97,108,117,101,32,61,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,67,72,65,82,41,32,63,32,40,99,104,97,114,41,118
+        db 97,95,97,114,103,40,118,97,44,32,105,110,116,41,32,58,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,83,72,79,82,84,41,32,63,32,40,115,104,111,114,116,32,105,110,116,41,118,97,95,97,114,103,40,118,97,44,32,105
+        db 110,116,41,32,58,32,118,97,95,97,114,103,40,118,97,44,32,105,110,116,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,40,111,117,116,44,32,98,117,102,102,101,114,44
+        db 32,105,100,120,44,32,109,97,120,108,101,110,44,32,40,117,110,115,105,103,110,101,100,32,105,110,116,41,40,118,97,108,117,101,32,62,32,48,32,63,32,118,97,108,117,101,32,58,32,48,85,76,76,32,45,32,118,97,108,117,101,41,44,32
+        db 118,97,108,117,101,32,60,32,48,44,32,98,97,115,101,44,32,112,114,101,99,105,115,105,111,110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125
+        db 10,32,32,32,32,32,32,32,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,32,32,47,47,32,117,110,115,105,103,110,101,100,10,32,32,32,32,32,32,32,32,32,32,105,102,32,40,102,108,97,103,115,32,38,32,70,76,65,71
+        db 83,95,76,79,78,71,95,76,79,78,71,41,32,123,10,35,105,102,32,100,101,102,105,110,101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,76,79,78,71,95,76,79,78,71,41,10,32,32,32,32,32,32,32,32,32,32,32
+        db 32,105,100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,95,108,111,110,103,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,118,97,95,97,114,103,40,118,97,44,32,117,110,115,105
+        db 103,110,101,100,32,108,111,110,103,32,108,111,110,103,41,44,32,102,97,108,115,101,44,32,98,97,115,101,44,32,112,114,101,99,105,115,105,111,110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,35,101,110,100,105,102,10,32
+        db 32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,76,79,78,71,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32
+        db 105,100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,118,97,95,97,114,103,40,118,97,44,32,117,110,115,105,103,110,101,100,32,108
+        db 111,110,103,41,44,32,102,97,108,115,101,44,32,98,97,115,101,44,32,112,114,101,99,105,115,105,111,110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32
+        db 32,32,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,105,110,116,32,118,97,108,117,101,32,61,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95
+        db 67,72,65,82,41,32,63,32,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,118,97,95,97,114,103,40,118,97,44,32,117,110,115,105,103,110,101,100,32,105,110,116,41,32,58,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83
+        db 95,83,72,79,82,84,41,32,63,32,40,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,105,110,116,41,118,97,95,97,114,103,40,118,97,44,32,117,110,115,105,103,110,101,100,32,105,110,116,41,32,58,32,118,97,95,97,114,103,40
+        db 118,97,44,32,117,110,115,105,103,110,101,100,32,105,110,116,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120
+        db 44,32,109,97,120,108,101,110,44,32,118,97,108,117,101,44,32,102,97,108,115,101,44,32,98,97,115,101,44,32,112,114,101,99,105,115,105,111,110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,32,32,32,32,32,32,32,32
+        db 32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,125,10,35,105,102,32,100,101,102,105,110
+        db 101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,70,76,79,65,84,41,10,32,32,32,32,32,32,99,97,115,101,32,39,97,39,32,58,10,32,32,32,32,32,32,99,97,115,101,32,39,65,39,32,58,10,32,32,32,32,32
+        db 32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,72,69,88,95,70,76,79,65,84,59,10,32,32,32,32,32,32,32,32,47,42,32,102,97,108,108,32,116,104,114,111,117,103,104,32,42,47,10,32,32,32,32,32,32,99,97
+        db 115,101,32,39,102,39,32,58,10,32,32,32,32,32,32,99,97,115,101,32,39,70,39,32,58,10,32,32,32,32,32,32,32,32,105,102,32,40,42,102,111,114,109,97,116,32,61,61,32,39,70,39,32,124,124,32,42,102,111,114,109,97,116,32
+        db 61,61,32,39,65,39,41,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,85,80,80,69,82,67,65,83,69,59,10,32,32,32,32,32,32,32,32,105,100,120,32,61,32,102,108,111,97,116,95,102,105,101,108,100,40,111,117,116,44
+        db 98,117,102,102,101,114,44,105,100,120,44,109,97,120,108,101,110,44,118,97,44,112,114,101,99,105,115,105,111,110,44,119,105,100,116,104,44,102,108,97,103,115,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,32,40,105,100,120,32,61
+        db 61,32,40,115,105,122,101,95,116,41,45,49,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,35,105,102,32,100,101
+        db 102,105,110,101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,69,88,80,79,78,69,78,84,73,65,76,41,10,32,32,32,32,32,32,99,97,115,101,32,39,101,39,58,10,32,32,32,32,32,32,99,97,115,101,32,39,69,39
+        db 58,10,32,32,32,32,32,32,99,97,115,101,32,39,103,39,58,10,32,32,32,32,32,32,99,97,115,101,32,39,71,39,58,10,32,32,32,32,32,32,32,32,105,102,32,40,40,42,102,111,114,109,97,116,32,61,61,32,39,103,39,41,124,124
+        db 40,42,102,111,114,109,97,116,32,61,61,32,39,71,39,41,41,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,65,68,65,80,84,95,69,88,80,59,10,32,32,32,32,32,32,32,32,105,102,32,40,40,42,102,111,114,109,97,116
+        db 32,61,61,32,39,69,39,41,124,124,40,42,102,111,114,109,97,116,32,61,61,32,39,71,39,41,41,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,85,80,80,69,82,67,65,83,69,59,10,32,32,32,32,32,32,32,32,105,100
+        db 120,32,61,32,102,108,111,97,116,95,102,105,101,108,100,40,111,117,116,44,98,117,102,102,101,114,44,105,100,120,44,109,97,120,108,101,110,44,118,97,44,112,114,101,99,105,115,105,111,110,44,119,105,100,116,104,44,102,108,97,103,115,44,49
+        db 41,59,10,32,32,32,32,32,32,32,32,105,102,32,40,105,100,120,32,61,61,32,40,115,105,122,101,95,116,41,45,49,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32
+        db 32,32,32,32,32,32,32,98,114,101,97,107,59,10,35,101,110,100,105,102,32,32,47,47,32,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,69,88,80,79,78,69,78,84,73,65,76,10,35,101,110,100,105,102,32,32,47,47,32,80
+        db 82,73,78,84,70,95,83,85,80,80,79,82,84,95,70,76,79,65,84,10,32,32,32,32,32,32,99,97,115,101,32,39,99,39,32,58,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,105,110,116,32,108,32,61,32
+        db 49,85,59,10,32,32,32,32,32,32,32,32,47,47,32,112,114,101,32,112,97,100,100,105,110,103,10,32,32,32,32,32,32,32,32,105,102,32,40,33,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,76,69,70,84,41,41,32,123,10
+        db 32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,32,40,108,43,43,32,60,32,119,105,100,116,104,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,111,117,116,40,39,32,39,44,32,98,117,102,102,101,114,44,32,105,100,120
+        db 43,43,44,32,109,97,120,108,101,110,41,59,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,47,47,32,99,104,97,114,32,111,117,116,112,117,116,10,32,32,32,32,32,32
+        db 32,32,111,117,116,40,40,99,104,97,114,41,118,97,95,97,114,103,40,118,97,44,32,105,110,116,41,44,32,98,117,102,102,101,114,44,32,105,100,120,43,43,44,32,109,97,120,108,101,110,41,59,10,32,32,32,32,32,32,32,32,47,47,32
+        db 112,111,115,116,32,112,97,100,100,105,110,103,10,32,32,32,32,32,32,32,32,105,102,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,76,69,70,84,41,32,123,10,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,32,40
+        db 108,43,43,32,60,32,119,105,100,116,104,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,111,117,116,40,39,32,39,44,32,98,117,102,102,101,114,44,32,105,100,120,43,43,44,32,109,97,120,108,101,110,41,59,10,32,32,32,32
+        db 32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,125,10,10,32,32,32,32
+        db 32,32,99,97,115,101,32,39,115,39,32,58,32,123,10,32,32,32,32,32,32,32,32,99,111,110,115,116,32,99,104,97,114,42,32,112,32,61,32,118,97,95,97,114,103,40,118,97,44,32,99,104,97,114,42,41,59,10,32,32,32,32,32,32
+        db 32,32,105,102,32,40,33,112,41,32,112,32,61,32,34,40,110,117,108,108,41,34,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,105,110,116,32,108,32,61,32,95,115,116,114,110,108,101,110,95,115,40,112,44,32,40
+        db 102,108,97,103,115,32,38,32,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,32,63,32,112,114,101,99,105,115,105,111,110,32,58,32,40,115,105,122,101,95,116,41,45,49,41,59,10,32,32,32,32,32,32,32,32,47,47,32,112
+        db 114,101,32,112,97,100,100,105,110,103,10,32,32,32,32,32,32,32,32,105,102,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,32,123,10,32,32,32,32,32,32,32,32,32,32,108,32,61,32
+        db 40,108,32,60,32,112,114,101,99,105,115,105,111,110,32,63,32,108,32,58,32,112,114,101,99,105,115,105,111,110,41,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,32,40,33,40,102,108,97,103,115,32,38
+        db 32,70,76,65,71,83,95,76,69,70,84,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,32,40,108,43,43,32,60,32,119,105,100,116,104,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,111,117,116,40
+        db 39,32,39,44,32,98,117,102,102,101,114,44,32,105,100,120,43,43,44,32,109,97,120,108,101,110,41,59,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,47,47,32,115,116
+        db 114,105,110,103,32,111,117,116,112,117,116,10,32,32,32,32,32,32,32,32,119,104,105,108,101,32,40,40,33,40,102,108,97,103,115,32,38,32,70,76,65,71,83,95,80,82,69,67,73,83,73,79,78,41,32,124,124,32,112,114,101,99,105,115
+        db 105,111,110,45,45,41,32,38,38,32,40,42,112,32,33,61,32,48,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,111,117,116,40,42,40,112,43,43,41,44,32,98,117,102,102,101,114,44,32,105,100,120,43,43,44,32,109,97,120,108
+        db 101,110,41,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,47,47,32,112,111,115,116,32,112,97,100,100,105,110,103,10,32,32,32,32,32,32,32,32,105,102,32,40,102,108,97,103,115,32,38,32,70,76,65,71,83
+        db 95,76,69,70,84,41,32,123,10,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,32,40,108,43,43,32,60,32,119,105,100,116,104,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,111,117,116,40,39,32,39,44,32,98,117
+        db 102,102,101,114,44,32,105,100,120,43,43,44,32,109,97,120,108,101,110,41,59,10,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32
+        db 32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,125,10,10,32,32,32,32,32,32,99,97,115,101,32,39,112,39,32,58,32,123,10,32,32,32,32,32,32,32,32,119,105,100,116,104,32,61,32,115,105,122,101,111,102,40
+        db 118,111,105,100,42,41,32,42,32,50,85,59,10,32,32,32,32,32,32,32,32,102,108,97,103,115,32,124,61,32,70,76,65,71,83,95,90,69,82,79,80,65,68,32,124,32,70,76,65,71,83,95,85,80,80,69,82,67,65,83,69,59,10,35
+        db 105,102,32,100,101,102,105,110,101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95,76,79,78,71,95,76,79,78,71,41,10,32,32,32,32,32,32,32,32,99,111,110,115,116,32,98,111,111,108,32,105,115,95,108,108,32,61,32
+        db 115,105,122,101,111,102,40,117,105,110,116,112,116,114,95,116,41,32,61,61,32,115,105,122,101,111,102,40,108,111,110,103,32,108,111,110,103,41,59,10,32,32,32,32,32,32,32,32,105,102,32,40,105,115,95,108,108,41,32,123,10,32,32,32
+        db 32,32,32,32,32,32,32,105,100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,95,108,111,110,103,40,111,117,116,44,32,98,117,102,102,101,114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,40,117,105,110,116,112,116,114,95
+        db 116,41,118,97,95,97,114,103,40,118,97,44,32,118,111,105,100,42,41,44,32,102,97,108,115,101,44,32,49,54,85,44,32,112,114,101,99,105,115,105,111,110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,32,32,32,32,32
+        db 32,32,32,125,10,32,32,32,32,32,32,32,32,101,108,115,101,32,123,10,35,101,110,100,105,102,10,32,32,32,32,32,32,32,32,32,32,105,100,120,32,61,32,95,110,116,111,97,95,108,111,110,103,40,111,117,116,44,32,98,117,102,102,101
+        db 114,44,32,105,100,120,44,32,109,97,120,108,101,110,44,32,40,117,110,115,105,103,110,101,100,32,108,111,110,103,41,40,40,117,105,110,116,112,116,114,95,116,41,118,97,95,97,114,103,40,118,97,44,32,118,111,105,100,42,41,41,44,32,102
+        db 97,108,115,101,44,32,49,54,85,44,32,112,114,101,99,105,115,105,111,110,44,32,119,105,100,116,104,44,32,102,108,97,103,115,41,59,10,35,105,102,32,100,101,102,105,110,101,100,40,80,82,73,78,84,70,95,83,85,80,80,79,82,84,95
+        db 76,79,78,71,95,76,79,78,71,41,10,32,32,32,32,32,32,32,32,125,10,35,101,110,100,105,102,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32
+        db 32,32,32,125,10,10,32,32,32,32,32,32,99,97,115,101,32,39,37,39,32,58,10,32,32,32,32,32,32,32,32,111,117,116,40,39,37,39,44,32,98,117,102,102,101,114,44,32,105,100,120,43,43,44,32,109,97,120,108,101,110,41,59,10
+        db 32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,10,32,32,32,32,32,32,100,101,102,97,117,108,116,32,58,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110
+        db 32,45,49,59,10,32,32,32,32,32,32,32,32,102,111,114,109,97,116,43,43,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,125,10,32,32,125,10,10,32,32,47,47,32,116,101,114,109,105,110,97,116,105,111
+        db 110,10,32,32,105,102,32,40,109,97,120,108,101,110,41,32,111,117,116,40,40,99,104,97,114,41,48,44,32,98,117,102,102,101,114,44,32,105,100,120,32,60,32,109,97,120,108,101,110,32,63,32,105,100,120,32,58,32,109,97,120,108,101,110
+        db 32,45,32,49,85,44,32,109,97,120,108,101,110,41,59,10,10,32,32,47,47,32,114,101,116,117,114,110,32,119,114,105,116,116,101,110,32,99,104,97,114,115,32,119,105,116,104,111,117,116,32,116,101,114,109,105,110,97,116,105,110,103,32,92
+        db 48,10,32,32,114,101,116,117,114,110,32,40,105,110,116,41,105,100,120,59,10,125,10,10,35,117,110,100,101,102,32,118,97,95,97,114,103,10,35,117,110,100,101,102,32,98,111,111,108,10,35,117,110,100,101,102,32,116,114,117,101,10,35,117
+        db 110,100,101,102,32,102,97,108,115,101,10,10,10,47,42,32,84,104,101,32,111,114,105,103,105,110,97,108,32,102,111,114,109,97,116,116,101,114,32,101,109,105,116,115,32,111,110,101,32,98,121,116,101,32,97,116,32,97,32,116,105,109,101,46
+        db 32,66,97,116,99,104,32,102,105,108,101,32,97,110,100,32,116,101,114,109,105,110,97,108,10,32,32,32,119,114,105,116,101,115,44,32,114,101,116,97,105,110,105,110,103,32,101,109,98,101,100,100,101,100,32,78,85,76,115,32,97,110,100,32
+        db 114,101,112,111,114,116,105,110,103,32,115,104,111,114,116,32,119,114,105,116,101,115,32,116,111,32,116,104,101,32,99,97,108,108,101,114,46,32,42,47,10,115,116,114,117,99,116,32,112,114,105,110,116,95,115,116,114,101,97,109,32,123,32,70
+        db 73,76,69,32,42,102,105,108,101,59,32,105,110,116,32,117,115,101,100,44,102,97,105,108,101,100,59,32,99,104,97,114,32,98,121,116,101,115,91,53,49,50,93,59,32,125,59,10,115,116,97,116,105,99,32,118,111,105,100,32,102,108,117,115
+        db 104,95,112,114,105,110,116,40,115,116,114,117,99,116,32,112,114,105,110,116,95,115,116,114,101,97,109,32,42,115,41,32,123,10,32,32,32,32,105,102,40,33,115,45,62,102,97,105,108,101,100,32,38,38,32,115,45,62,117,115,101,100,32,38
+        db 38,32,102,119,114,105,116,101,40,115,45,62,98,121,116,101,115,44,49,44,115,45,62,117,115,101,100,44,115,45,62,102,105,108,101,41,33,61,115,45,62,117,115,101,100,41,10,32,32,32,32,32,32,32,32,115,45,62,102,97,105,108,101,100
+        db 61,49,59,10,32,32,32,32,115,45,62,117,115,101,100,61,48,59,10,125,10,115,116,97,116,105,99,32,118,111,105,100,32,112,117,116,95,112,114,105,110,116,40,99,104,97,114,32,99,44,118,111,105,100,32,42,111,112,97,113,117,101,44,115
+        db 105,122,101,95,116,32,105,100,120,44,115,105,122,101,95,116,32,109,97,120,108,101,110,41,32,123,10,32,32,32,32,115,116,114,117,99,116,32,112,114,105,110,116,95,115,116,114,101,97,109,32,42,115,61,111,112,97,113,117,101,59,10,32,32
+        db 32,32,115,45,62,98,121,116,101,115,91,115,45,62,117,115,101,100,43,43,93,61,99,59,10,32,32,32,32,105,102,40,115,45,62,117,115,101,100,61,61,115,105,122,101,111,102,40,115,45,62,98,121,116,101,115,41,41,32,102,108,117,115,104
+        db 95,112,114,105,110,116,40,115,41,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,114,101,110,100,101,114,40,70,73,76,69,32,42,102,105,108,101,44,99,104,97,114,32,42,100,115,116,44,115,105,122,101,95,116,32,99,97,112,44,99
+        db 111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,105,102,40,33,102,105,108,101,41,32,114,101,116,117,114,110,32,95,118,115,110
+        db 112,114,105,110,116,102,40,95,111,117,116,95,98,117,102,102,101,114,44,100,115,116,44,99,97,112,44,102,109,116,44,97,112,41,59,10,32,32,32,32,115,116,114,117,99,116,32,112,114,105,110,116,95,115,116,114,101,97,109,32,115,59,10,32
+        db 32,32,32,115,46,102,105,108,101,61,102,105,108,101,59,10,32,32,32,32,115,46,117,115,101,100,61,115,46,102,97,105,108,101,100,61,48,59,10,32,32,32,32,105,110,116,32,110,61,95,118,115,110,112,114,105,110,116,102,40,112,117,116,95
+        db 112,114,105,110,116,44,40,99,104,97,114,32,42,41,38,115,44,48,44,102,109,116,44,97,112,41,59,10,32,32,32,32,102,108,117,115,104,95,112,114,105,110,116,40,38,115,41,59,10,32,32,32,32,114,101,116,117,114,110,32,115,46,102,97
+        db 105,108,101,100,63,45,49,58,110,59,10,125,10,10,118,111,105,100,32,100,101,98,117,103,95,112,114,105,110,116,102,40,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,46,46,46,41,32,123,10,32,32,32,32,99,104,97,114,32
+        db 116,101,120,116,91,49,48,50,53,93,59,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105
+        db 110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,105,110,116,32,110,61,114,101,110,100,101,114,40,48,44,116,101,120,116,44,115,105,122,101,111,102,40,116,101,120,116,41,44,102,109,116,44,38,97
+        db 112,41,59,10,32,32,32,32,105,102,40,110,62,48,41,32,107,54,52,95,99,97,108,108,40,49,51,44,51,57,44,40,108,111,110,103,41,116,101,120,116,44,110,62,49,48,50,52,63,49,48,50,52,58,110,44,48,41,59,10,125,10,105,110
+        db 116,32,112,114,105,110,116,102,40,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,46,46,46,41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118
+        db 97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,101,110,100,101,114,40,115,116,100,111,117
+        db 116,44,48,44,48,44,102,109,116,44,38,97,112,41,59,10,125,10,105,110,116,32,102,112,114,105,110,116,102,40,70,73,76,69,32,42,102,105,108,101,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,46,46,46,41,32,123,10
+        db 32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114
+        db 101,115,115,40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,101,110,100,101,114,40,102,105,108,101,44,48,44,48,44,102,109,116,44,38,97,112,41,59,10,125,10,105,110,116,32,115,110,112,114,105,110,116,102,40,99,104,97
+        db 114,32,42,100,115,116,44,115,105,122,101,95,116,32,99,97,112,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,46,46,46,41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112
+        db 59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,101,110
+        db 100,101,114,40,48,44,100,115,116,44,99,97,112,44,102,109,116,44,38,97,112,41,59,10,125,10,10,105,110,116,32,118,112,114,105,110,116,102,40,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,95,95,118,97,95,108,105,115,116
+        db 95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,114,101,110,100,101,114,40,115,116,100,111,117,116,44,48,44,48,44,102,109,116,44,97,112,41,59,10,125,10,105,110,116,32,118,102,112,114,105
+        db 110,116,102,40,70,73,76,69,32,42,102,105,108,101,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,114,101,116,117,114
+        db 110,32,114,101,110,100,101,114,40,102,105,108,101,44,48,44,48,44,102,109,116,44,97,112,41,59,10,125,10,105,110,116,32,118,115,110,112,114,105,110,116,102,40,99,104,97,114,32,42,100,115,116,44,115,105,122,101,95,116,32,99,97,112,44
+        db 99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,114,101,110,100,101,114,40,48,44,100,115,116,44
+        db 99,97,112,44,102,109,116,44,97,112,41,59,10,125,10,105,110,116,32,118,115,112,114,105,110,116,102,40,99,104,97,114,32,42,100,115,116,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,95,95,118,97,95,108,105,115,116,95
+        db 115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,114,101,110,100,101,114,40,48,44,100,115,116,44,40,115,105,122,101,95,116,41,45,49,44,102,109,116,44,97,112,41,59,10,125,10,105,110,116,32
+        db 115,112,114,105,110,116,102,40,99,104,97,114,32,42,100,115,116,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,46,46,46,41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112
+        db 59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110,32,118,115,112
+        db 114,105,110,116,102,40,100,115,116,44,102,109,116,44,38,97,112,41,59,10,125,10,10,105,110,116,32,118,97,115,112,114,105,110,116,102,40,99,104,97,114,32,42,42,111,117,116,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44
+        db 95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,105,102,40,33,111,117,116,32,124,124,32,33,102,109,116,41,32,123,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,114,101,116
+        db 117,114,110,32,45,49,59,32,125,10,32,32,32,32,42,111,117,116,61,48,59,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,109,101,97,115,117,114,101,61,42,97,112,59,10,32,32,32,32,105,110,116,32
+        db 108,101,110,103,116,104,61,114,101,110,100,101,114,40,48,44,48,44,48,44,102,109,116,44,38,109,101,97,115,117,114,101,41,59,10,32,32,32,32,105,102,40,108,101,110,103,116,104,60,48,41,32,123,32,101,114,114,110,111,61,69,79,86,69
+        db 82,70,76,79,87,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,115,105,122,101,95,116,32,115,105,122,101,61,40,115,105,122,101,95,116,41,108,101,110,103,116,104,43,49,59,10,32,32,32,32,99,104,97,114,32,42
+        db 116,101,120,116,61,109,97,108,108,111,99,40,115,105,122,101,41,59,10,32,32,32,32,105,102,40,33,116,101,120,116,41,32,123,32,101,114,114,110,111,61,69,78,79,77,69,77,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32
+        db 32,32,105,102,40,114,101,110,100,101,114,40,48,44,116,101,120,116,44,115,105,122,101,44,102,109,116,44,97,112,41,33,61,108,101,110,103,116,104,41,32,123,10,32,32,32,32,32,32,32,32,102,114,101,101,40,116,101,120,116,41,59,10,32
+        db 32,32,32,32,32,32,32,101,114,114,110,111,61,69,79,86,69,82,70,76,79,87,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,125,10,32,32,32,32,42,111,117,116,61,116,101,120,116,59,10
+        db 32,32,32,32,114,101,116,117,114,110,32,108,101,110,103,116,104,59,10,125,10,105,110,116,32,97,115,112,114,105,110,116,102,40,99,104,97,114,32,42,42,111,117,116,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,46,46,46
+        db 41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95
+        db 97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110,32,118,97,115,112,114,105,110,116,102,40,111,117,116,44,102,109,116,44,38,97,112,41,59,10,125,10,10,47,42,32,65,32,100,101,115,99,114,105,112,116
+        db 111,114,32,119,114,105,116,101,32,100,111,101,115,32,110,111,116,32,116,97,107,101,32,111,119,110,101,114,115,104,105,112,46,32,75,101,101,112,32,109,101,115,115,97,103,101,115,32,119,105,116,104,105,110,32,116,104,101,10,32,32,32,107,101
+        db 114,110,101,108,39,115,32,97,116,111,109,105,99,32,112,105,112,101,32,108,105,109,105,116,32,116,111,103,101,116,104,101,114,44,32,105,110,99,108,117,100,105,110,103,32,101,109,98,101,100,100,101,100,32,122,101,114,111,32,98,121,116,101,115
+        db 46,32,42,47,10,105,110,116,32,118,100,112,114,105,110,116,102,40,105,110,116,32,102,100,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123
+        db 10,32,32,32,32,70,73,76,69,32,101,110,100,112,111,105,110,116,59,10,32,32,32,32,70,73,76,69,32,42,102,61,115,116,97,110,100,97,114,100,95,115,116,114,101,97,109,40,102,100,41,59,10,32,32,32,32,105,102,40,33,102,41,32
+        db 123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,109,111,100,101,61,107,54,52,95,99,97,108,108,40,49,48,44,56,57,44,102,100,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,109,111,100,101,60,48,32,124,124
+        db 32,33,40,109,111,100,101,38,87,82,41,41,32,123,32,101,114,114,110,111,61,69,66,65,68,70,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,32,32,32,32,109,101,109,115,101,116,40,38,101,110,100,112,111,105,110
+        db 116,44,48,44,115,105,122,101,111,102,40,101,110,100,112,111,105,110,116,41,41,59,10,32,32,32,32,32,32,32,32,101,110,100,112,111,105,110,116,46,102,108,97,103,115,61,69,78,68,80,79,73,78,84,124,87,82,59,10,32,32,32,32,32
+        db 32,32,32,101,110,100,112,111,105,110,116,46,101,110,100,112,111,105,110,116,61,102,100,59,10,32,32,32,32,32,32,32,32,102,61,38,101,110,100,112,111,105,110,116,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,33,40,102,45,62
+        db 102,108,97,103,115,38,87,82,41,41,32,123,32,101,114,114,110,111,61,69,66,65,68,70,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,99,104,97,114,32,42,116,101,120,116,59,10,32,32,32,32,105,110,116,32,108
+        db 101,110,103,116,104,61,118,97,115,112,114,105,110,116,102,40,38,116,101,120,116,44,102,109,116,44,97,112,41,59,10,32,32,32,32,105,102,40,108,101,110,103,116,104,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105
+        db 102,40,102,119,114,105,116,101,40,116,101,120,116,44,49,44,108,101,110,103,116,104,44,102,41,33,61,108,101,110,103,116,104,41,32,108,101,110,103,116,104,61,45,49,59,10,32,32,32,32,102,114,101,101,40,116,101,120,116,41,59,10,32,32
+        db 32,32,114,101,116,117,114,110,32,108,101,110,103,116,104,59,10,125,10,105,110,116,32,100,112,114,105,110,116,102,40,105,110,116,32,102,100,44,99,111,110,115,116,32,99,104,97,114,32,42,102,109,116,44,46,46,46,41,32,123,10,32,32,32
+        db 32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115
+        db 40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110,32,118,100,112,114,105,110,116,102,40,102,100,44,102,109,116,44,38,97,112,41,59,10,125,10,10,47,42,32,75,101,101,112,32,98,111,116,104,32,54,52,45,98,105,116,32,114,101
+        db 115,117,108,116,115,32,111,102,32,84,72,82,69,65,68,95,82,69,71,73,79,78,95,79,80,69,78,46,32,76,101,103,97,99,121,32,99,97,108,108,101,114,115,10,32,42,32,100,105,115,116,105,110,103,117,105,115,104,32,101,114,114,111,114
+        db 115,32,102,114,111,109,32,98,121,116,101,32,99,111,117,110,116,115,32,98,121,32,116,104,101,32,114,101,116,117,114,110,101,100,32,112,111,105,110,116,101,114,46,32,42,47,10,105,110,116,32,95,107,115,121,115,95,115,104,109,95,111,112,101
+        db 110,40,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,44,105,110,116,32,109,111,100,101,44,105,110,116,32,115,105,122,101,44,99,104,97,114,32,42,42,97,114,101,97,41,32,123,10,32,32,32,32,105,102,40,33,97,114,101,97
+        db 41,32,114,101,116,117,114,110,32,51,51,59,10,32,32,32,32,84,114,97,110,115,102,101,114,32,114,61,107,54,52,95,99,97,108,108,54,40,49,48,44,54,55,44,40,108,111,110,103,41,110,97,109,101,44,109,111,100,101,44,115,105,122,101
+        db 44,48,44,48,41,59,10,32,32,32,32,105,102,40,114,46,115,116,97,116,117,115,60,48,41,32,123,10,32,32,32,32,32,32,32,32,42,97,114,101,97,61,48,59,10,32,32,32,32,32,32,32,32,105,102,40,114,46,115,116,97,116,117,115
+        db 61,61,45,51,41,32,114,101,116,117,114,110,32,53,59,10,32,32,32,32,32,32,32,32,105,102,40,114,46,115,116,97,116,117,115,61,61,45,52,32,124,124,32,114,46,115,116,97,116,117,115,61,61,45,53,41,32,114,101,116,117,114,110,32
+        db 49,48,59,10,32,32,32,32,32,32,32,32,105,102,40,114,46,115,116,97,116,117,115,61,61,45,50,41,32,114,101,116,117,114,110,32,51,48,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,51,51,59,10,32,32,32,32,125
+        db 10,32,32,32,32,42,97,114,101,97,61,40,99,104,97,114,32,42,41,114,46,115,116,97,116,117,115,59,10,32,32,32,32,114,101,116,117,114,110,32,40,105,110,116,41,40,40,114,46,98,121,116,101,115,43,52,48,57,53,41,38,126,52,48
+        db 57,53,85,76,41,59,10,125,10,118,111,105,100,32,95,107,115,121,115,95,115,104,109,95,99,108,111,115,101,40,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,41,32,123,10,32,32,32,32,107,54,52,95,99,97,108,108,40,49
+        db 48,44,54,56,44,40,108,111,110,103,41,110,97,109,101,44,48,44,48,41,59,10,125,10,10,116,121,112,101,100,101,102,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,107,115,121,115,95,100,114,118,95,104,97,110,100,95,116,59,10
+        db 116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,32,118,111,105,100,32,42,100,97,116,97,59,32,115,105,122,101,95,116,32,115,105,122,101,59,32,125,32,107,115,121,115,95,117,102,105,108,101,95,116,59,10,107,115,121,115,95,117
+        db 102,105,108,101,95,116,32,95,107,115,121,115,95,108,111,97,100,95,102,105,108,101,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,41,59,10,107,115,121,115,95,117,102,105,108,101,95,116,32,95,107,115,121,115,95,108,111,97
+        db 100,95,102,105,108,101,95,101,110,99,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,44,117,110,115,105,103,110,101,100,32,102,105,108,101,95,101,110,99,111,100,105,110,103,41,59,10,116,121,112,101,100,101,102,32,115,116,114
+        db 117,99,116,32,123,10,32,32,32,32,107,115,121,115,95,100,114,118,95,104,97,110,100,95,116,32,104,97,110,100,108,101,114,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,102,117,110,99,95,110,117,109,59,10,32
+        db 32,32,32,118,111,105,100,32,42,105,110,95,100,97,116,97,95,112,116,114,59,10,32,32,32,32,115,105,122,101,95,116,32,105,110,95,100,97,116,97,95,115,105,122,101,59,10,32,32,32,32,118,111,105,100,32,42,111,117,116,95,100,97,116
+        db 97,95,112,116,114,59,10,32,32,32,32,115,105,122,101,95,116,32,111,117,116,95,100,97,116,97,95,115,105,122,101,59,10,125,32,107,115,121,115,95,105,111,99,116,108,95,116,59,10,10,116,121,112,101,100,101,102,32,117,110,105,111,110,32
+        db 123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,118,97,108,59,10,32,32,32,32,115,116,114,117,99,116,32,123,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,104,111,117,114,44,32,109,105,110,44,32,115,101,99,44,32,95
+        db 122,101,114,111,59,32,125,59,10,125,32,107,115,121,115,95,116,105,109,101,95,116,59,10,116,121,112,101,100,101,102,32,117,110,105,111,110,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,118,97,108,59,10,32,32,32,32,115,116
+        db 114,117,99,116,32,123,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,121,101,97,114,44,32,109,111,110,116,104,44,32,100,97,121,44,32,95,122,101,114,111,59,32,125,59,10,125,32,107,115,121,115,95,100,97,116,101,95,116,59,10
+        db 10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95,116,105,99,107,95,99,111,117,110,116,40,118,111,105,100,41,59,10,117,110,115,105,103,110,101,100,32,108,111,110,103,32,95,107,115,121,115,95,103,101,116,95,110,115
+        db 95,99,111,117,110,116,40,118,111,105,100,41,59,10,107,115,121,115,95,116,105,109,101,95,116,32,95,107,115,121,115,95,103,101,116,95,116,105,109,101,40,118,111,105,100,41,59,10,107,115,121,115,95,100,97,116,101,95,116,32,95,107,115,121
+        db 115,95,103,101,116,95,100,97,116,101,40,118,111,105,100,41,59,10,10,115,105,122,101,95,116,32,95,107,115,121,115,95,103,101,116,95,114,97,109,95,115,105,122,101,40,118,111,105,100,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32
+        db 107,54,52,95,99,97,108,108,54,40,49,51,44,56,53,44,48,44,48,44,48,44,48,44,48,41,46,98,121,116,101,115,32,62,62,32,49,48,59,10,125,10,115,116,97,116,105,99,32,107,115,121,115,95,117,102,105,108,101,95,116,32,107,115
+        db 121,115,95,102,105,108,101,95,98,108,111,99,107,40,84,114,97,110,115,102,101,114,32,114,41,32,123,10,32,32,32,32,107,115,121,115,95,117,102,105,108,101,95,116,32,102,105,108,101,61,123,48,44,48,125,59,10,32,32,32,32,105,102,40
+        db 114,46,115,116,97,116,117,115,62,48,41,32,123,10,32,32,32,32,32,32,32,32,102,105,108,101,46,100,97,116,97,61,40,118,111,105,100,32,42,41,114,46,115,116,97,116,117,115,59,10,32,32,32,32,32,32,32,32,102,105,108,101,46,115
+        db 105,122,101,61,114,46,98,121,116,101,115,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,102,105,108,101,59,10,125,10,107,115,121,115,95,117,102,105,108,101,95,116,32,95,107,115,121,115,95,108,111,97,100,95,102,105
+        db 108,101,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,107,115,121,115,95,102,105,108,101,95,98,108,111,99,107,40,107,54,52,95,99,97,108,108,54,40,49,48,44,53
+        db 49,44,40,108,111,110,103,41,112,97,116,104,44,48,44,48,44,48,44,48,41,41,59,10,125,10,107,115,121,115,95,117,102,105,108,101,95,116,32,95,107,115,121,115,95,108,111,97,100,95,102,105,108,101,95,101,110,99,40,99,111,110,115,116
+        db 32,99,104,97,114,32,42,112,97,116,104,44,117,110,115,105,103,110,101,100,32,101,110,99,111,100,105,110,103,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,107,115,121,115,95,102,105,108,101,95,98,108,111,99,107,40,107,54,52,95
+        db 99,97,108,108,54,40,49,48,44,55,51,44,40,108,111,110,103,41,112,97,116,104,44,101,110,99,111,100,105,110,103,44,48,44,48,44,48,41,41,59,10,125,10,107,115,121,115,95,100,114,118,95,104,97,110,100,95,116,32,95,107,115,121,115
+        db 95,108,111,97,100,95,100,114,105,118,101,114,40,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,41,32,123,10,32,32,32,32,108,111,110,103,32,105,100,61,107,54,52,95,99,97,108,108,40,49,51,44,49,52,52,44,40,108,111
+        db 110,103,41,110,97,109,101,44,48,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,105,100,62,48,63,105,100,58,48,59,10,125,10,107,115,121,115,95,100,114,118,95,104,97,110,100,95,116,32,95,107,115,121,115,95,108,111,97,100
+        db 95,100,114,105,118,101,114,95,111,112,116,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,44,99,111,110,115,116,32,99,104,97,114,32,42,97,114,103,115,41,32,123,10,32,32,32,32,108,111,110,103,32,105,100,61,107,54,52
+        db 95,99,97,108,108,40,49,51,44,49,52,53,44,40,108,111,110,103,41,112,97,116,104,44,40,108,111,110,103,41,97,114,103,115,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,105,100,62,48,63,105,100,58,48,59,10,125,10,105
+        db 110,116,32,95,107,115,121,115,95,100,114,105,118,101,114,95,99,111,110,116,114,111,108,40,107,115,121,115,95,105,111,99,116,108,95,116,32,42,105,111,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,107,54,52,95,99,97,108,108,54
+        db 40,49,51,44,49,52,54,44,40,108,111,110,103,41,105,111,44,48,44,48,44,48,44,48,41,46,115,116,97,116,117,115,59,10,125,10,105,110,116,32,95,107,115,121,115,95,119,111,114,107,95,100,114,105,118,101,114,40,107,115,121,115,95,105
+        db 111,99,116,108,95,116,32,42,105,111,41,32,123,10,32,32,32,32,105,102,40,33,105,111,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,84,114,97,110,115,102,101,114,32,114,61,107,54,52,95,99,97,108,108,54,40,49,51
+        db 44,49,52,54,44,40,108,111,110,103,41,105,111,44,48,44,48,44,48,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,46,115,116,97,116,117,115,32,124,124,32,114,46,98,121,116,101,115,33,61,105,111,45,62,111,117,116,95
+        db 100,97,116,97,95,115,105,122,101,32,63,32,45,49,32,58,32,48,59,10,125,10,10,118,111,105,100,32,95,95,97,115,115,101,114,116,95,102,97,105,108,40,99,111,110,115,116,32,99,104,97,114,32,42,101,120,112,114,44,99,111,110,115,116
+        db 32,99,104,97,114,32,42,102,105,108,101,44,105,110,116,32,108,105,110,101,44,99,111,110,115,116,32,99,104,97,114,32,42,102,117,110,99,41,32,123,10,32,32,32,32,102,112,114,105,110,116,102,40,115,116,100,101,114,114,44,34,97,115,115
+        db 101,114,116,105,111,110,32,102,97,105,108,101,100,58,32,37,115,92,110,37,115,58,37,100,32,105,110,32,37,115,92,110,34,44,101,120,112,114,44,102,105,108,101,44,108,105,110,101,44,102,117,110,99,41,59,10,32,32,32,32,97,98,111,114
+        db 116,40,41,59,10,125,10,10,116,121,112,101,100,101,102,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,117,105,110,116,54,52,95,116,59,10,10,10,47,42,32,69,79,70,44,32,116,104,101,110,32,116,104,101,32,99,104,97,114,97
+        db 99,116,101,114,115,32,48,46,46,50,53,53,58,32,116,104,111,115,101,32,102,114,111,109,32,49,50,56,32,111,110,32,97,114,101,32,105,110,32,110,111,32,99,108,97,115,115,32,42,47,10,117,110,115,105,103,110,101,100,32,115,104,111,114
+        db 116,32,95,95,105,115,91,50,53,55,93,32,61,32,123,10,32,32,32,32,48,44,32,47,42,32,69,79,70,32,42,47,10,32,32,32,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44
+        db 32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,10,32,32,32,32,48,120,48,48,52,44,32,48,120,49,48,52,44,32,48,120,49,48,52,44,32,48,120,49,48,52,44,32,48,120,49
+        db 48,52,44,32,48,120,49,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,10,32,32,32,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32
+        db 48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,10,32,32,32,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,32,48,120,48,48
+        db 52,44,32,48,120,48,48,52,44,32,48,120,48,48,52,44,10,32,32,32,32,48,120,49,52,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48
+        db 120,48,68,48,44,32,48,120,48,68,48,44,10,32,32,32,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48
+        db 44,32,48,120,48,68,48,44,10,32,32,32,32,48,120,52,53,57,44,32,48,120,52,53,57,44,32,48,120,52,53,57,44,32,48,120,52,53,57,44,32,48,120,52,53,57,44,32,48,120,52,53,57,44,32,48,120,52,53,57,44,32,48,120
+        db 52,53,57,44,10,32,32,32,32,48,120,52,53,57,44,32,48,120,52,53,57,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44
+        db 10,32,32,32,32,48,120,48,68,48,44,32,48,120,54,53,51,44,32,48,120,54,53,51,44,32,48,120,54,53,51,44,32,48,120,54,53,51,44,32,48,120,54,53,51,44,32,48,120,54,53,51,44,32,48,120,50,53,51,44,10,32,32,32
+        db 32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,10,32,32,32,32,48,120,50
+        db 53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,50,53,51,44,10,32,32,32,32,48,120,50,53,51,44,32
+        db 48,120,50,53,51,44,32,48,120,50,53,51,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,10,32,32,32,32,48,120,48,68,48,44,32,48,120,52,55
+        db 51,44,32,48,120,52,55,51,44,32,48,120,52,55,51,44,32,48,120,52,55,51,44,32,48,120,52,55,51,44,32,48,120,52,55,51,44,32,48,120,48,55,51,44,10,32,32,32,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48
+        db 120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,10,32,32,32,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51
+        db 44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,10,32,32,32,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120,48,55,51,44,32,48,120
+        db 48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,68,48,44,32,48,120,48,48,52,10,125,59,10,10,47,42,32,71,117,101,115,116,32,108,105,98,99,32,102,111,114,32,76,80,54,52,46,32,84,104,101,32
+        db 103,101,110,101,114,97,116,111,114,32,112,114,101,112,101,110,100,115,32,116,104,101,32,111,114,105,103,105,110,97,108,32,99,116,121,112,101,32,116,97,98,108,101,46,32,42,47,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32
+        db 99,108,97,115,115,95,111,102,40,105,110,116,32,99,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,40,117,110,115,105,103,110,101,100,41,99,60,50,53,54,32,63,32,95,95,105,115,91,99,43,49,93,32,58,32,48,59,10,125,10
+        db 105,110,116,32,105,115,97,108,110,117,109,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,49,59,125,10,105,110,116,32,105,115,97,108,112,104,97,40,105,110,116,32,99,41,32,123,114
+        db 101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,50,59,125,10,105,110,116,32,105,115,99,110,116,114,108,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,52,59,125
+        db 10,105,110,116,32,105,115,100,105,103,105,116,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,56,59,125,10,105,110,116,32,105,115,103,114,97,112,104,40,105,110,116,32,99,41,32,123
+        db 114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,49,54,59,125,10,105,110,116,32,105,115,108,111,119,101,114,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,51
+        db 50,59,125,10,105,110,116,32,105,115,112,114,105,110,116,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,54,52,59,125,10,105,110,116,32,105,115,112,117,110,99,116,40,105,110,116,32
+        db 99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,49,50,56,59,125,10,105,110,116,32,105,115,115,112,97,99,101,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102
+        db 40,99,41,38,50,53,54,59,125,10,105,110,116,32,105,115,117,112,112,101,114,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,53,49,50,59,125,10,105,110,116,32,105,115,120,100,105
+        db 103,105,116,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,108,97,115,115,95,111,102,40,99,41,38,49,48,50,52,59,125,10,105,110,116,32,105,115,98,108,97,110,107,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110
+        db 32,99,61,61,39,32,39,32,124,124,32,99,61,61,39,92,116,39,59,125,10,105,110,116,32,105,115,97,115,99,105,105,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,40,117,110,115,105,103,110,101,100,41,99,60,49,50,56,59
+        db 125,10,105,110,116,32,116,111,97,115,99,105,105,40,105,110,116,32,99,41,32,123,114,101,116,117,114,110,32,99,38,49,50,55,59,125,10,10,118,111,105,100,32,42,99,97,108,108,111,99,40,115,105,122,101,95,116,32,99,111,117,110,116,44
+        db 115,105,122,101,95,116,32,115,105,122,101,41,32,123,10,32,32,32,32,105,102,40,115,105,122,101,32,38,38,32,99,111,117,110,116,62,40,115,105,122,101,95,116,41,45,49,47,115,105,122,101,41,32,114,101,116,117,114,110,32,48,59,10,32
+        db 32,32,32,118,111,105,100,32,42,112,61,109,97,108,108,111,99,40,99,111,117,110,116,42,115,105,122,101,41,59,10,32,32,32,32,114,101,116,117,114,110,32,112,63,109,101,109,115,101,116,40,112,44,48,44,99,111,117,110,116,42,115,105,122
+        db 101,41,58,48,59,10,125,10,105,110,116,32,109,101,109,99,109,112,40,99,111,110,115,116,32,118,111,105,100,32,42,97,44,99,111,110,115,116,32,118,111,105,100,32,42,98,44,115,105,122,101,95,116,32,110,41,32,123,10,32,32,32,32,99
+        db 111,110,115,116,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,120,61,97,44,42,121,61,98,59,10,32,32,32,32,119,104,105,108,101,40,110,45,45,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,42,120,33,61,42,121
+        db 41,32,114,101,116,117,114,110,32,42,120,45,42,121,59,10,32,32,32,32,32,32,32,32,43,43,120,59,32,43,43,121,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,118,111,105,100,32,42,109,101
+        db 109,99,104,114,40,99,111,110,115,116,32,118,111,105,100,32,42,97,44,105,110,116,32,99,44,115,105,122,101,95,116,32,110,41,32,123,10,32,32,32,32,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,112,61
+        db 97,59,10,32,32,32,32,119,104,105,108,101,40,110,45,45,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,42,112,61,61,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,99,41,32,114,101,116,117,114,110,32,40,118,111,105
+        db 100,32,42,41,112,59,10,32,32,32,32,32,32,32,32,43,43,112,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,115,105,122,101,95,116,32,115,116,114,110,108,101,110,40,99,111,110,115,116,32,99
+        db 104,97,114,32,42,115,44,115,105,122,101,95,116,32,110,41,32,123,10,32,32,32,32,115,105,122,101,95,116,32,105,61,48,59,10,32,32,32,32,119,104,105,108,101,40,105,60,110,32,38,38,32,115,91,105,93,41,32,43,43,105,59,10,32
+        db 32,32,32,114,101,116,117,114,110,32,105,59,10,125,10,105,110,116,32,115,116,114,110,99,109,112,40,99,111,110,115,116,32,99,104,97,114,32,42,97,44,99,111,110,115,116,32,99,104,97,114,32,42,98,44,115,105,122,101,95,116,32,110,41
+        db 32,123,10,32,32,32,32,119,104,105,108,101,40,110,45,45,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,42,97,33,61,42,98,32,124,124,32,33,42,97,41,32,114,101,116,117,114,110,32,40,117,110,115,105,103,110,101,100,32,99
+        db 104,97,114,41,42,97,45,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,42,98,59,10,32,32,32,32,32,32,32,32,43,43,97,59,32,43,43,98,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10
+        db 125,10,99,104,97,114,32,42,115,116,114,110,99,112,121,40,99,104,97,114,32,42,100,115,116,44,99,111,110,115,116,32,99,104,97,114,32,42,115,114,99,44,115,105,122,101,95,116,32,110,41,32,123,10,32,32,32,32,115,105,122,101,95,116
+        db 32,108,101,110,61,115,116,114,110,108,101,110,40,115,114,99,44,110,41,59,10,32,32,32,32,109,101,109,99,112,121,40,100,115,116,44,115,114,99,44,108,101,110,41,59,10,32,32,32,32,105,102,40,108,101,110,60,110,41,32,109,101,109,115
+        db 101,116,40,100,115,116,43,108,101,110,44,48,44,110,45,108,101,110,41,59,10,32,32,32,32,114,101,116,117,114,110,32,100,115,116,59,10,125,10,99,104,97,114,32,42,115,116,114,110,99,97,116,40,99,104,97,114,32,42,100,115,116,44,99
+        db 111,110,115,116,32,99,104,97,114,32,42,115,114,99,44,115,105,122,101,95,116,32,110,41,32,123,10,32,32,32,32,115,105,122,101,95,116,32,111,102,102,115,101,116,61,115,116,114,108,101,110,40,100,115,116,41,44,108,101,110,61,115,116,114
+        db 110,108,101,110,40,115,114,99,44,110,41,59,10,32,32,32,32,109,101,109,99,112,121,40,100,115,116,43,111,102,102,115,101,116,44,115,114,99,44,108,101,110,41,59,10,32,32,32,32,100,115,116,91,111,102,102,115,101,116,43,108,101,110,93
+        db 61,48,59,10,32,32,32,32,114,101,116,117,114,110,32,100,115,116,59,10,125,10,99,104,97,114,32,42,115,116,114,99,97,116,40,99,104,97,114,32,42,100,115,116,44,99,111,110,115,116,32,99,104,97,114,32,42,115,114,99,41,32,123,10
+        db 32,32,32,32,115,116,114,99,112,121,40,100,115,116,43,115,116,114,108,101,110,40,100,115,116,41,44,115,114,99,41,59,10,32,32,32,32,114,101,116,117,114,110,32,100,115,116,59,10,125,10,99,104,97,114,32,42,115,116,114,100,117,112,40
+        db 99,111,110,115,116,32,99,104,97,114,32,42,115,41,32,123,10,32,32,32,32,115,105,122,101,95,116,32,110,61,115,116,114,108,101,110,40,115,41,43,49,59,10,32,32,32,32,99,104,97,114,32,42,100,61,109,97,108,108,111,99,40,110,41
+        db 59,10,32,32,32,32,114,101,116,117,114,110,32,100,63,109,101,109,99,112,121,40,100,44,115,44,110,41,58,48,59,10,125,10,99,104,97,114,32,42,115,116,114,99,104,114,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,105,110,116
+        db 32,99,41,32,123,10,32,32,32,32,100,111,32,123,10,32,32,32,32,32,32,32,32,105,102,40,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,42,115,61,61,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,99,41,32,114
+        db 101,116,117,114,110,32,40,99,104,97,114,32,42,41,115,59,10,32,32,32,32,125,32,119,104,105,108,101,40,42,115,43,43,41,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,99,104,97,114,32,42,115,116,114,114,99,104
+        db 114,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,105,110,116,32,99,41,32,123,10,32,32,32,32,99,104,97,114,32,42,108,97,115,116,61,48,59,10,32,32,32,32,100,111,32,123,10,32,32,32,32,32,32,32,32,105,102,40,40
+        db 117,110,115,105,103,110,101,100,32,99,104,97,114,41,42,115,61,61,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,99,41,32,108,97,115,116,61,40,99,104,97,114,32,42,41,115,59,10,32,32,32,32,125,32,119,104,105,108,101,40
+        db 42,115,43,43,41,59,10,32,32,32,32,114,101,116,117,114,110,32,108,97,115,116,59,10,125,10,99,104,97,114,32,42,115,116,114,115,116,114,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,111,110,115,116,32,99,104,97,114,32
+        db 42,115,117,98,41,32,123,10,32,32,32,32,115,105,122,101,95,116,32,110,61,115,116,114,108,101,110,40,115,117,98,41,59,10,32,32,32,32,105,102,40,33,110,41,32,114,101,116,117,114,110,32,40,99,104,97,114,32,42,41,115,59,10,32
+        db 32,32,32,119,104,105,108,101,40,42,115,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,42,115,61,61,42,115,117,98,32,38,38,32,33,115,116,114,110,99,109,112,40,115,44,115,117,98,44,110,41,41,32,114,101,116,117,114,110,32
+        db 40,99,104,97,114,32,42,41,115,59,10,32,32,32,32,32,32,32,32,43,43,115,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,115,105,122,101,95,116,32,115,116,114,115,112,110,40,99,111,110,115
+        db 116,32,99,104,97,114,32,42,115,44,99,111,110,115,116,32,99,104,97,114,32,42,115,101,116,41,32,123,10,32,32,32,32,115,105,122,101,95,116,32,110,61,48,59,10,32,32,32,32,119,104,105,108,101,40,115,91,110,93,32,38,38,32,115
+        db 116,114,99,104,114,40,115,101,116,44,115,91,110,93,41,41,32,43,43,110,59,10,32,32,32,32,114,101,116,117,114,110,32,110,59,10,125,10,115,105,122,101,95,116,32,115,116,114,99,115,112,110,40,99,111,110,115,116,32,99,104,97,114,32
+        db 42,115,44,99,111,110,115,116,32,99,104,97,114,32,42,115,101,116,41,32,123,10,32,32,32,32,115,105,122,101,95,116,32,110,61,48,59,10,32,32,32,32,119,104,105,108,101,40,115,91,110,93,32,38,38,32,33,115,116,114,99,104,114,40
+        db 115,101,116,44,115,91,110,93,41,41,32,43,43,110,59,10,32,32,32,32,114,101,116,117,114,110,32,110,59,10,125,10,99,104,97,114,32,42,115,116,114,112,98,114,107,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,111,110,115
+        db 116,32,99,104,97,114,32,42,115,101,116,41,32,123,10,32,32,32,32,115,43,61,115,116,114,99,115,112,110,40,115,44,115,101,116,41,59,10,32,32,32,32,114,101,116,117,114,110,32,42,115,63,40,99,104,97,114,32,42,41,115,58,48,59
+        db 10,125,10,99,104,97,114,32,42,115,116,114,116,111,107,95,114,40,99,104,97,114,32,42,115,44,99,111,110,115,116,32,99,104,97,114,32,42,100,101,108,105,109,44,99,104,97,114,32,42,42,110,101,120,116,41,32,123,10,32,32,32,32,105
+        db 102,40,33,115,41,32,115,61,42,110,101,120,116,59,10,32,32,32,32,105,102,40,33,115,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,115,43,61,115,116,114,115,112,110,40,115,44,100,101,108,105,109,41,59,10,32,32,32,32
+        db 99,104,97,114,32,42,101,110,100,61,115,43,115,116,114,99,115,112,110,40,115,44,100,101,108,105,109,41,59,10,32,32,32,32,105,102,40,42,101,110,100,41,32,42,101,110,100,43,43,61,48,59,10,32,32,32,32,42,110,101,120,116,61,101
+        db 110,100,59,10,32,32,32,32,114,101,116,117,114,110,32,42,115,63,115,58,48,59,10,125,10,99,104,97,114,32,42,115,116,114,116,111,107,40,99,104,97,114,32,42,115,44,99,111,110,115,116,32,99,104,97,114,32,42,100,101,108,105,109,41
+        db 32,123,10,32,32,32,32,115,116,97,116,105,99,32,99,104,97,114,32,42,110,101,120,116,59,10,32,32,32,32,114,101,116,117,114,110,32,115,116,114,116,111,107,95,114,40,115,44,100,101,108,105,109,44,38,110,101,120,116,41,59,10,125,10
+        db 10,47,42,32,67,45,108,111,99,97,108,101,32,99,111,108,108,97,116,105,111,110,32,117,115,101,115,32,98,121,116,101,32,111,114,100,101,114,46,32,65,115,32,119,105,116,104,32,116,104,101,32,111,114,105,103,105,110,97,108,32,75,84,67
+        db 67,32,114,111,117,116,105,110,101,44,10,32,42,32,116,101,114,109,105,110,97,116,101,32,97,32,115,104,111,114,116,101,110,101,100,32,107,101,121,32,119,104,101,110,101,118,101,114,32,115,112,97,99,101,32,105,115,32,97,118,97,105,108,97
+        db 98,108,101,46,32,42,47,10,115,105,122,101,95,116,32,115,116,114,120,102,114,109,40,99,104,97,114,32,42,100,115,116,44,99,111,110,115,116,32,99,104,97,114,32,42,115,114,99,44,115,105,122,101,95,116,32,110,41,32,123,10,32,32,32
+        db 32,115,105,122,101,95,116,32,108,101,110,61,115,116,114,108,101,110,40,115,114,99,41,59,10,32,32,32,32,105,102,40,110,41,32,123,10,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,99,111,112,121,61,108,101,110,60,110,63,108
+        db 101,110,58,110,45,49,59,10,32,32,32,32,32,32,32,32,109,101,109,99,112,121,40,100,115,116,44,115,114,99,44,99,111,112,121,41,59,10,32,32,32,32,32,32,32,32,100,115,116,91,99,111,112,121,93,61,48,59,10,32,32,32,32,125
+        db 10,32,32,32,32,114,101,116,117,114,110,32,108,101,110,59,10,125,10,99,104,97,114,32,42,115,116,114,114,101,118,40,99,104,97,114,32,42,115,41,32,123,10,32,32,32,32,105,102,40,33,115,32,124,124,32,33,42,115,41,32,114,101,116
+        db 117,114,110,32,115,59,10,32,32,32,32,99,104,97,114,32,42,97,61,115,44,42,98,61,115,43,115,116,114,108,101,110,40,115,41,45,49,59,10,32,32,32,32,119,104,105,108,101,40,97,60,98,41,32,123,10,32,32,32,32,32,32,32,32
+        db 99,104,97,114,32,118,61,42,97,59,10,32,32,32,32,32,32,32,32,42,97,43,43,61,42,98,59,10,32,32,32,32,32,32,32,32,42,98,45,45,61,118,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,115,59,10
+        db 125,10,10,105,110,116,32,101,114,114,110,111,59,10,115,116,97,116,105,99,32,105,110,116,32,100,105,103,105,116,95,118,97,108,117,101,40,117,110,115,105,103,110,101,100,32,99,104,97,114,32,99,41,32,123,10,32,32,32,32,105,102,40,105
+        db 115,100,105,103,105,116,40,99,41,41,32,114,101,116,117,114,110,32,99,45,39,48,39,59,10,32,32,32,32,105,102,40,105,115,97,108,112,104,97,40,99,41,41,32,114,101,116,117,114,110,32,40,99,124,51,50,41,45,39,97,39,43,49,48
+        db 59,10,32,32,32,32,114,101,116,117,114,110,32,51,54,59,10,125,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,112,97,114,115,101,95,105,110,116,101,103,101,114,40,99,111,110,115,116,32,99,104,97,114
+        db 32,42,115,44,99,104,97,114,32,42,42,101,110,100,44,105,110,116,32,98,97,115,101,44,105,110,116,32,117,110,115,41,32,123,10,32,32,32,32,105,102,40,101,110,100,41,32,42,101,110,100,61,40,99,104,97,114,32,42,41,115,59,10,32
+        db 32,32,32,105,102,40,98,97,115,101,32,38,38,32,40,98,97,115,101,60,50,32,124,124,32,98,97,115,101,62,51,54,41,41,32,123,101,114,114,110,111,61,50,50,59,32,114,101,116,117,114,110,32,48,59,125,10,32,32,32,32,119,104,105
+        db 108,101,40,105,115,115,112,97,99,101,40,42,115,41,41,32,43,43,115,59,10,32,32,32,32,105,110,116,32,110,101,103,97,116,105,118,101,61,42,115,61,61,39,45,39,59,10,32,32,32,32,105,102,40,110,101,103,97,116,105,118,101,32,124
+        db 124,32,42,115,61,61,39,43,39,41,32,43,43,115,59,10,32,32,32,32,105,102,40,40,98,97,115,101,61,61,48,32,124,124,32,98,97,115,101,61,61,49,54,41,32,38,38,32,115,91,48,93,61,61,39,48,39,32,38,38,32,40,115,91
+        db 49,93,61,61,39,120,39,32,124,124,32,115,91,49,93,61,61,39,88,39,41,32,38,38,32,105,115,120,100,105,103,105,116,40,115,91,50,93,41,41,32,123,10,32,32,32,32,32,32,32,32,115,43,61,50,59,10,32,32,32,32,32,32,32
+        db 32,98,97,115,101,61,49,54,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,33,98,97,115,101,41,32,98,97,115,101,61,42,115,61,61,39,48,39,63,56,58,49,48,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111
+        db 110,103,32,108,105,109,105,116,61,117,110,115,63,126,48,85,76,58,40,126,48,85,76,62,62,49,41,43,110,101,103,97,116,105,118,101,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,118,97,108,117,101,61,48,44
+        db 99,117,116,111,102,102,61,108,105,109,105,116,47,98,97,115,101,59,10,32,32,32,32,105,110,116,32,111,118,101,114,102,108,111,119,61,48,44,100,105,103,105,116,59,10,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,102,105,114
+        db 115,116,61,115,59,10,32,32,32,32,119,104,105,108,101,40,40,100,105,103,105,116,61,100,105,103,105,116,95,118,97,108,117,101,40,42,115,41,41,60,98,97,115,101,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,118,97,108,117,101
+        db 62,99,117,116,111,102,102,32,124,124,32,40,118,97,108,117,101,61,61,99,117,116,111,102,102,32,38,38,32,40,117,110,115,105,103,110,101,100,41,100,105,103,105,116,62,108,105,109,105,116,37,98,97,115,101,41,41,32,111,118,101,114,102,108
+        db 111,119,61,49,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,118,97,108,117,101,61,118,97,108,117,101,42,98,97,115,101,43,100,105,103,105,116,59,10,32,32,32,32,32,32,32,32,43,43,115,59,10,32,32,32,32,125,10,32,32
+        db 32,32,105,102,40,101,110,100,32,38,38,32,115,33,61,102,105,114,115,116,41,32,42,101,110,100,61,40,99,104,97,114,32,42,41,115,59,10,32,32,32,32,105,102,40,111,118,101,114,102,108,111,119,41,32,123,101,114,114,110,111,61,51,52
+        db 59,32,114,101,116,117,114,110,32,117,110,115,63,108,105,109,105,116,58,110,101,103,97,116,105,118,101,63,45,108,105,109,105,116,58,108,105,109,105,116,59,125,10,32,32,32,32,114,101,116,117,114,110,32,110,101,103,97,116,105,118,101,63,45
+        db 118,97,108,117,101,58,118,97,108,117,101,59,10,125,10,108,111,110,103,32,115,116,114,116,111,108,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,104,97,114,32,42,42,101,110,100,44,105,110,116,32,98,97,115,101,41,32,123,114
+        db 101,116,117,114,110,32,112,97,114,115,101,95,105,110,116,101,103,101,114,40,115,44,101,110,100,44,98,97,115,101,44,48,41,59,125,10,117,110,115,105,103,110,101,100,32,108,111,110,103,32,115,116,114,116,111,117,108,40,99,111,110,115,116,32
+        db 99,104,97,114,32,42,115,44,99,104,97,114,32,42,42,101,110,100,44,105,110,116,32,98,97,115,101,41,32,123,114,101,116,117,114,110,32,112,97,114,115,101,95,105,110,116,101,103,101,114,40,115,44,101,110,100,44,98,97,115,101,44,49,41
+        db 59,125,10,108,111,110,103,32,108,111,110,103,32,115,116,114,116,111,108,108,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,104,97,114,32,42,42,101,110,100,44,105,110,116,32,98,97,115,101,41,32,123,114,101,116,117,114,110,32
+        db 115,116,114,116,111,108,40,115,44,101,110,100,44,98,97,115,101,41,59,125,10,117,110,115,105,103,110,101,100,32,108,111,110,103,32,108,111,110,103,32,115,116,114,116,111,117,108,108,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99
+        db 104,97,114,32,42,42,101,110,100,44,105,110,116,32,98,97,115,101,41,32,123,114,101,116,117,114,110,32,115,116,114,116,111,117,108,40,115,44,101,110,100,44,98,97,115,101,41,59,125,10,105,110,116,32,97,116,111,105,40,99,111,110,115,116
+        db 32,99,104,97,114,32,42,115,41,32,123,114,101,116,117,114,110,32,115,116,114,116,111,108,40,115,44,48,44,49,48,41,59,125,10,108,111,110,103,32,97,116,111,108,40,99,111,110,115,116,32,99,104,97,114,32,42,115,41,32,123,114,101,116
+        db 117,114,110,32,115,116,114,116,111,108,40,115,44,48,44,49,48,41,59,125,10,108,111,110,103,32,108,111,110,103,32,97,116,111,108,108,40,99,111,110,115,116,32,99,104,97,114,32,42,115,41,32,123,114,101,116,117,114,110,32,115,116,114,116
+        db 111,108,40,115,44,48,44,49,48,41,59,125,10,10,47,42,32,75,101,101,112,32,99,111,109,112,97,114,97,116,111,114,32,97,110,100,32,114,101,99,111,114,100,32,119,105,100,116,104,32,111,110,32,116,104,101,32,115,116,97,99,107,32,115
+        db 111,32,99,97,108,108,98,97,99,107,115,32,109,97,121,32,115,111,114,116,10,32,42,32,97,110,111,116,104,101,114,32,97,114,114,97,121,46,32,66,121,116,101,32,115,119,97,112,115,32,119,111,114,107,32,102,111,114,32,112,97,99,107,101
+        db 100,32,97,110,100,32,117,110,97,108,105,103,110,101,100,32,114,101,99,111,114,100,115,46,32,42,47,10,116,121,112,101,100,101,102,32,105,110,116,32,40,42,107,54,52,95,99,111,109,112,97,114,101,41,40,99,111,110,115,116,32,118,111,105
+        db 100,32,42,44,99,111,110,115,116,32,118,111,105,100,32,42,41,59,10,115,116,97,116,105,99,32,118,111,105,100,32,115,119,97,112,95,114,101,99,111,114,100,40,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,97,44,117,110,115,105
+        db 103,110,101,100,32,99,104,97,114,32,42,98,44,115,105,122,101,95,116,32,119,105,100,116,104,41,32,123,10,32,32,32,32,119,104,105,108,101,40,119,105,100,116,104,45,45,41,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110
+        db 101,100,32,99,104,97,114,32,99,61,42,97,59,10,32,32,32,32,32,32,32,32,42,97,43,43,61,42,98,59,10,32,32,32,32,32,32,32,32,42,98,43,43,61,99,59,10,32,32,32,32,125,10,125,10,115,116,97,116,105,99,32,118,111
+        db 105,100,32,115,105,102,116,95,100,111,119,110,40,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,98,97,115,101,44,115,105,122,101,95,116,32,114,111,111,116,44,115,105,122,101,95,116,32,99,111,117,110,116,44,10,32,32,32,32,32
+        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,119,105,100,116,104,44,107,54,52,95,99,111,109,112,97,114,101,32,99,111,109,112,97,114,101,41,32,123,10,32,32,32,32,119,104,105,108,101,40,114
+        db 111,111,116,60,99,111,117,110,116,47,50,41,32,123,10,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,99,104,105,108,100,61,114,111,111,116,42,50,43,49,59,10,32,32,32,32,32,32,32,32,105,102,40,99,104,105,108,100,43,49
+        db 60,99,111,117,110,116,32,38,38,32,99,111,109,112,97,114,101,40,98,97,115,101,43,99,104,105,108,100,42,119,105,100,116,104,44,98,97,115,101,43,40,99,104,105,108,100,43,49,41,42,119,105,100,116,104,41,60,48,41,10,32,32,32,32
+        db 32,32,32,32,32,32,32,32,99,104,105,108,100,43,43,59,10,32,32,32,32,32,32,32,32,105,102,40,99,111,109,112,97,114,101,40,98,97,115,101,43,114,111,111,116,42,119,105,100,116,104,44,98,97,115,101,43,99,104,105,108,100,42,119
+        db 105,100,116,104,41,62,61,48,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,115,119,97,112,95,114,101,99,111,114,100,40,98,97,115,101,43,114,111,111,116,42,119,105,100,116,104,44,98,97,115,101,43,99,104,105,108,100,42
+        db 119,105,100,116,104,44,119,105,100,116,104,41,59,10,32,32,32,32,32,32,32,32,114,111,111,116,61,99,104,105,108,100,59,10,32,32,32,32,125,10,125,10,118,111,105,100,32,113,115,111,114,116,40,118,111,105,100,32,42,100,97,116,97,44
+        db 115,105,122,101,95,116,32,99,111,117,110,116,44,115,105,122,101,95,116,32,119,105,100,116,104,44,107,54,52,95,99,111,109,112,97,114,101,32,99,111,109,112,97,114,101,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104
+        db 97,114,32,42,98,97,115,101,61,100,97,116,97,59,10,32,32,32,32,105,102,40,99,111,117,110,116,60,50,32,124,124,32,33,119,105,100,116,104,32,124,124,32,99,111,117,110,116,62,40,115,105,122,101,95,116,41,45,49,47,119,105,100,116
+        db 104,41,32,114,101,116,117,114,110,59,10,32,32,32,32,102,111,114,40,115,105,122,101,95,116,32,105,61,99,111,117,110,116,47,50,59,105,62,48,59,105,45,45,41,32,115,105,102,116,95,100,111,119,110,40,98,97,115,101,44,105,45,49,44
+        db 99,111,117,110,116,44,119,105,100,116,104,44,99,111,109,112,97,114,101,41,59,10,32,32,32,32,119,104,105,108,101,40,99,111,117,110,116,62,49,41,32,123,10,32,32,32,32,32,32,32,32,45,45,99,111,117,110,116,59,10,32,32,32,32
+        db 32,32,32,32,115,119,97,112,95,114,101,99,111,114,100,40,98,97,115,101,44,98,97,115,101,43,99,111,117,110,116,42,119,105,100,116,104,44,119,105,100,116,104,41,59,10,32,32,32,32,32,32,32,32,115,105,102,116,95,100,111,119,110,40
+        db 98,97,115,101,44,48,44,99,111,117,110,116,44,119,105,100,116,104,44,99,111,109,112,97,114,101,41,59,10,32,32,32,32,125,10,125,10,118,111,105,100,32,42,98,115,101,97,114,99,104,40,99,111,110,115,116,32,118,111,105,100,32,42,107
+        db 101,121,44,99,111,110,115,116,32,118,111,105,100,32,42,100,97,116,97,44,115,105,122,101,95,116,32,99,111,117,110,116,44,115,105,122,101,95,116,32,119,105,100,116,104,44,107,54,52,95,99,111,109,112,97,114,101,32,99,111,109,112,97,114
+        db 101,41,32,123,10,32,32,32,32,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,98,97,115,101,61,100,97,116,97,59,10,32,32,32,32,105,102,40,33,119,105,100,116,104,32,124,124,32,99,111,117,110,116,62
+        db 40,115,105,122,101,95,116,41,45,49,47,119,105,100,116,104,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,115,105,122,101,95,116,32,108,111,61,48,44,104,105,61,99,111,117,110,116,59,10,32,32,32,32,119,104,105,108,101,40
+        db 108,111,60,104,105,41,32,123,10,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,109,105,100,61,108,111,43,40,104,105,45,108,111,41,47,50,59,10,32,32,32,32,32,32,32,32,99,111,110,115,116,32,118,111,105,100,32,42,114,101
+        db 99,111,114,100,61,98,97,115,101,43,109,105,100,42,119,105,100,116,104,59,10,32,32,32,32,32,32,32,32,105,110,116,32,111,114,100,101,114,61,99,111,109,112,97,114,101,40,107,101,121,44,114,101,99,111,114,100,41,59,10,32,32,32,32
+        db 32,32,32,32,105,102,40,33,111,114,100,101,114,41,32,114,101,116,117,114,110,32,40,118,111,105,100,32,42,41,114,101,99,111,114,100,59,10,32,32,32,32,32,32,32,32,105,102,40,111,114,100,101,114,60,48,41,32,104,105,61,109,105,100
+        db 59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,108,111,61,109,105,100,43,49,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,10,10,99,104,97,114,42,32,95,95,114,101,118,101,114,115,101
+        db 40,99,104,97,114,42,32,115,116,114,44,32,115,105,122,101,95,116,32,108,101,110,41,10,123,10,32,32,32,32,99,104,97,114,32,116,109,112,44,32,42,115,114,99,44,32,42,100,115,116,59,10,32,32,32,32,105,102,32,40,115,116,114,32
+        db 33,61,32,48,41,32,123,10,32,32,32,32,32,32,32,32,105,102,32,40,108,101,110,32,62,32,49,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,115,114,99,32,61,32,115,116,114,59,10,32,32,32,32,32,32,32,32,32,32
+        db 32,32,100,115,116,32,61,32,115,114,99,32,43,32,108,101,110,32,45,32,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,32,40,115,114,99,32,60,32,100,115,116,41,32,123,10,32,32,32,32,32,32,32,32,32
+        db 32,32,32,32,32,32,32,116,109,112,32,61,32,42,115,114,99,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,42,115,114,99,43,43,32,61,32,42,100,115,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32
+        db 32,32,42,100,115,116,45,45,32,61,32,116,109,112,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,115,116,114,59,10,125,10
+        db 10,47,42,32,105,116,111,97,32,102,114,111,109,32,75,38,82,32,42,47,10,118,111,105,100,32,105,116,111,97,40,105,110,116,32,105,110,112,117,116,44,32,99,104,97,114,32,115,91,93,41,10,123,10,32,32,32,32,105,110,116,32,105,44
+        db 32,115,105,103,110,59,32,117,110,115,105,103,110,101,100,32,110,61,105,110,112,117,116,59,10,10,32,32,32,32,105,102,32,40,40,115,105,103,110,32,61,32,105,110,112,117,116,41,32,60,32,48,41,32,47,42,32,114,101,99,111,114,100,32
+        db 115,105,103,110,32,42,47,10,32,32,32,32,32,32,32,32,110,32,61,32,45,110,59,32,47,42,32,109,97,107,101,32,110,32,112,111,115,105,116,105,118,101,32,42,47,10,32,32,32,32,105,32,61,32,48,59,10,10,32,32,32,32,100,111
+        db 32,123,32,47,42,32,103,101,110,101,114,97,116,101,32,100,105,103,105,116,115,32,105,110,32,114,101,118,101,114,115,101,32,111,114,100,101,114,32,42,47,10,32,32,32,32,32,32,32,32,115,91,105,43,43,93,32,61,32,110,32,37,32,49
+        db 48,32,43,32,39,48,39,59,32,47,42,32,103,101,116,32,110,101,120,116,32,100,105,103,105,116,32,42,47,10,32,32,32,32,125,32,119,104,105,108,101,32,40,40,110,32,47,61,32,49,48,41,32,62,32,48,41,59,32,47,42,32,100,101
+        db 108,101,116,101,32,105,116,32,42,47,10,10,32,32,32,32,105,102,32,40,115,105,103,110,32,60,32,48,41,10,32,32,32,32,32,32,32,32,115,91,105,43,43,93,32,61,32,39,45,39,59,10,10,32,32,32,32,95,95,114,101,118,101,114
+        db 115,101,40,115,44,32,105,41,59,10,32,32,32,32,115,91,105,93,32,61,32,39,92,48,39,59,10,32,32,32,32,114,101,116,117,114,110,59,10,125,10,10,47,42,32,65,100,97,112,116,101,100,32,102,114,111,109,32,75,84,67,67,32,108
+        db 105,98,99,46,111,98,106,47,115,111,117,114,99,101,47,115,116,100,108,105,98,47,115,116,114,110,116,111,108,100,46,99,46,10,32,32,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,49,57,57,52,32,68,74,32,68,101,108,111,114
+        db 105,101,44,32,115,101,101,32,67,79,80,89,73,78,71,46,68,74,32,102,111,114,32,100,101,116,97,105,108,115,46,10,32,32,32,83,116,114,105,110,103,115,32,99,97,110,32,114,101,119,105,110,100,32,97,110,32,105,110,99,111,109,112,108
+        db 101,116,101,32,101,120,112,111,110,101,110,116,46,32,70,105,108,101,115,32,111,110,108,121,32,104,97,118,101,32,111,110,101,32,98,121,116,101,10,32,32,32,111,102,32,112,117,115,104,98,97,99,107,44,32,115,111,32,97,32,99,111,110,115
+        db 117,109,101,100,32,98,117,116,32,105,110,99,111,109,112,108,101,116,101,32,112,114,101,102,105,120,32,102,97,105,108,115,32,116,104,101,32,109,97,116,99,104,46,32,42,47,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10
+        db 32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,116,101,120,116,59,10,32,32,32,32,115,105,122,101,95,116,32,108,101,102,116,59,10,32,32,32,32,118,111,105,100,32,42,115,116,114,101,97,109,59,10,32,32,32,32,105,110,116
+        db 32,40,42,112,101,101,107,41,40,118,111,105,100,32,42,41,59,10,32,32,32,32,118,111,105,100,32,40,42,116,97,107,101,41,40,118,111,105,100,32,42,41,59,10,125,32,70,108,111,97,116,73,110,112,117,116,59,10,10,115,116,97,116,105
+        db 99,32,105,110,116,32,102,112,95,112,101,101,107,40,70,108,111,97,116,73,110,112,117,116,32,42,105,110,41,32,123,10,32,32,32,32,105,102,40,33,105,110,45,62,108,101,102,116,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32
+        db 32,105,102,40,105,110,45,62,115,116,114,101,97,109,41,32,114,101,116,117,114,110,32,105,110,45,62,112,101,101,107,40,105,110,45,62,115,116,114,101,97,109,41,59,10,32,32,32,32,114,101,116,117,114,110,32,42,105,110,45,62,116,101,120
+        db 116,63,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,42,105,110,45,62,116,101,120,116,58,45,49,59,10,125,10,115,116,97,116,105,99,32,118,111,105,100,32,102,112,95,116,97,107,101,40,70,108,111,97,116,73,110,112,117,116,32
+        db 42,105,110,41,32,123,10,32,32,32,32,105,102,40,105,110,45,62,115,116,114,101,97,109,41,32,105,110,45,62,116,97,107,101,40,105,110,45,62,115,116,114,101,97,109,41,59,10,32,32,32,32,101,108,115,101,32,43,43,105,110,45,62,116
+        db 101,120,116,59,10,32,32,32,32,45,45,105,110,45,62,108,101,102,116,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,102,112,95,119,111,114,100,40,70,108,111,97,116,73,110,112,117,116,32,42,105,110,44,99,111,110,115,116,32,99
+        db 104,97,114,32,42,119,111,114,100,41,32,123,10,32,32,32,32,119,104,105,108,101,40,42,119,111,114,100,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,40,102,112,95,112,101,101,107,40,105,110,41,124,51,50,41,33,61,42,119,111
+        db 114,100,43,43,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,49,59,10,125,10,10,116,121,112,101
+        db 100,101,102,32,117,110,105,111,110,32,123,10,32,32,32,32,108,111,110,103,32,100,111,117,98,108,101,32,118,97,108,117,101,59,10,32,32,32,32,115,116,114,117,99,116,32,123,117,110,115,105,103,110,101,100,32,108,111,110,103,32,109,59,32
+        db 117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,115,101,59,125,32,98,105,116,115,59,10,125,32,70,108,111,97,116,56,48,59,10,115,116,97,116,105,99,32,108,111,110,103,32,100,111,117,98,108,101,32,102,112,95,98,105,116,115,40
+        db 117,110,115,105,103,110,101,100,32,108,111,110,103,32,109,44,117,110,115,105,103,110,101,100,32,101,120,112,111,110,101,110,116,41,32,123,10,32,32,32,32,70,108,111,97,116,56,48,32,120,59,10,32,32,32,32,120,46,98,105,116,115,46,109
+        db 61,109,59,10,32,32,32,32,120,46,98,105,116,115,46,115,101,61,101,120,112,111,110,101,110,116,59,10,32,32,32,32,114,101,116,117,114,110,32,120,46,118,97,108,117,101,59,10,125,10,10,47,42,32,82,101,116,97,105,110,32,116,104,101
+        db 32,108,101,97,100,105,110,103,32,54,52,32,115,105,103,110,105,102,105,99,97,110,116,32,98,105,116,115,32,97,110,100,32,116,119,111,32,114,111,117,110,100,105,110,103,32,98,105,116,115,46,32,83,99,97,108,101,10,32,32,32,99,111,117
+        db 110,116,115,32,112,111,119,101,114,115,32,111,102,32,116,119,111,32,114,101,108,97,116,105,118,101,32,116,111,32,116,104,101,32,108,97,115,116,32,98,105,116,32,114,101,116,97,105,110,101,100,46,32,42,47,10,116,121,112,101,100,101,102,32
+        db 115,116,114,117,99,116,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,109,59,10,32,32,32,32,108,111,110,103,32,115,99,97,108,101,59,10,32,32,32,32,105,110,116,32,98,105,116,115,44,103,117,97,114,100
+        db 44,115,116,105,99,107,121,59,10,125,32,72,101,120,73,110,112,117,116,59,10,115,116,97,116,105,99,32,118,111,105,100,32,102,112,95,100,105,103,105,116,40,72,101,120,73,110,112,117,116,32,42,120,44,105,110,116,32,100,105,103,105,116,41
+        db 32,123,10,32,32,32,32,102,111,114,40,105,110,116,32,109,97,115,107,61,56,59,109,97,115,107,59,109,97,115,107,62,62,61,49,41,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,98,105,116,61,33,33,40,100,105,103,105,116,38
+        db 109,97,115,107,41,59,10,32,32,32,32,32,32,32,32,105,102,40,120,45,62,98,105,116,115,60,54,52,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,120,45,62,98,105,116,115,32,38,38,32,33,98,105,116,41
+        db 32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,120,45,62,109,61,40,120,45,62,109,60,60,49,41,124,98,105,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,43,43,120,45,62,98,105,116,115
+        db 59,10,32,32,32,32,32,32,32,32,125,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,120,45,62,103,117,97,114,100,60,48,41,32,120,45,62,103,117,97,114,100,61,98,105,116,59,10,32,32,32,32
+        db 32,32,32,32,32,32,32,32,101,108,115,101,32,120,45,62,115,116,105,99,107,121,124,61,98,105,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,43,43,120,45,62,115,99,97,108,101,59,10,32,32,32,32,32,32,32,32,125,10,32
+        db 32,32,32,125,10,125,10,10,47,42,32,82,111,117,110,100,32,100,105,114,101,99,116,108,121,32,116,111,32,116,104,101,32,114,101,113,117,101,115,116,101,100,32,112,114,101,99,105,115,105,111,110,44,32,105,110,99,108,117,100,105,110,103,32
+        db 116,104,101,32,115,117,98,110,111,114,109,97,108,10,32,32,32,98,111,117,110,100,97,114,121,46,32,82,101,116,117,114,110,105,110,103,32,116,104,101,32,114,101,115,117,108,116,32,105,110,32,97,110,32,120,56,55,32,114,101,103,105,115,116
+        db 101,114,32,105,115,32,116,104,101,110,32,101,120,97,99,116,46,32,42,47,10,115,116,97,116,105,99,32,108,111,110,103,32,100,111,117,98,108,101,32,102,112,95,104,101,120,40,72,101,120,73,110,112,117,116,32,42,120,44,105,110,116,32,112
+        db 114,101,99,105,115,105,111,110,41,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,109,61,120,45,62,109,59,10,32,32,32,32,105,102,40,33,109,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,105
+        db 110,116,32,109,105,110,61,112,114,101,99,105,115,105,111,110,61,61,50,52,63,45,49,52,57,58,112,114,101,99,105,115,105,111,110,61,61,53,51,63,45,49,48,55,52,58,45,49,54,52,52,53,59,10,32,32,32,32,105,110,116,32,109,97
+        db 120,61,112,114,101,99,105,115,105,111,110,61,61,50,52,63,49,50,55,58,112,114,101,99,105,115,105,111,110,61,61,53,51,63,49,48,50,51,58,49,54,51,56,51,59,10,32,32,32,32,108,111,110,103,32,115,99,97,108,101,61,120,45,62
+        db 115,99,97,108,101,59,10,32,32,32,32,105,110,116,32,103,117,97,114,100,61,120,45,62,103,117,97,114,100,62,48,44,115,116,105,99,107,121,61,120,45,62,115,116,105,99,107,121,59,10,32,32,32,32,105,110,116,32,98,105,116,115,61,120
+        db 45,62,98,105,116,115,59,10,32,32,32,32,119,104,105,108,101,40,98,105,116,115,32,38,38,32,40,98,105,116,115,62,112,114,101,99,105,115,105,111,110,32,124,124,32,115,99,97,108,101,60,109,105,110,41,41,32,123,10,32,32,32,32,32
+        db 32,32,32,115,116,105,99,107,121,124,61,103,117,97,114,100,59,10,32,32,32,32,32,32,32,32,103,117,97,114,100,61,109,38,49,59,10,32,32,32,32,32,32,32,32,109,62,62,61,49,59,10,32,32,32,32,32,32,32,32,43,43,115,99
+        db 97,108,101,59,10,32,32,32,32,32,32,32,32,45,45,98,105,116,115,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,115,99,97,108,101,60,109,105,110,41,32,123,101,114,114,110,111,61,51,52,59,114,101,116,117,114,110,32,48,59
+        db 125,10,32,32,32,32,105,102,40,103,117,97,114,100,32,38,38,32,40,115,116,105,99,107,121,32,124,124,32,40,109,38,49,41,41,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,43,43,109,61,61,48,41,32,123,109,61,49,59,115
+        db 99,97,108,101,43,61,54,52,59,125,10,32,32,32,32,125,10,32,32,32,32,105,102,40,33,109,41,32,123,101,114,114,110,111,61,51,52,59,114,101,116,117,114,110,32,48,59,125,10,32,32,32,32,119,104,105,108,101,40,33,40,109,62,62
+        db 54,51,41,32,38,38,32,115,99,97,108,101,62,45,49,54,52,52,53,41,32,123,109,60,60,61,49,59,45,45,115,99,97,108,101,59,125,10,32,32,32,32,108,111,110,103,32,116,111,112,61,115,99,97,108,101,43,54,51,59,10,32,32,32
+        db 32,105,102,40,116,111,112,62,109,97,120,41,32,123,101,114,114,110,111,61,51,52,59,114,101,116,117,114,110,32,102,112,95,98,105,116,115,40,49,85,76,60,60,54,51,44,51,50,55,54,55,41,59,125,10,32,32,32,32,105,102,40,40,103
+        db 117,97,114,100,32,124,124,32,115,116,105,99,107,121,41,32,38,38,32,40,116,111,112,60,109,105,110,43,112,114,101,99,105,115,105,111,110,45,49,32,124,124,32,33,40,109,62,62,54,51,41,41,41,32,101,114,114,110,111,61,51,52,59,10
+        db 32,32,32,32,114,101,116,117,114,110,32,102,112,95,98,105,116,115,40,109,44,40,109,62,62,54,51,41,63,116,111,112,43,49,54,51,56,51,58,48,41,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,102,112,95,110,117,109,98
+        db 101,114,40,70,108,111,97,116,73,110,112,117,116,32,42,105,110,44,105,110,116,32,112,114,101,99,105,115,105,111,110,44,108,111,110,103,32,100,111,117,98,108,101,32,42,111,117,116,41,32,123,10,32,32,32,32,105,110,116,32,99,61,102,112
+        db 95,112,101,101,107,40,105,110,41,44,110,101,103,97,116,105,118,101,61,99,61,61,39,45,39,59,10,32,32,32,32,105,102,40,99,61,61,39,43,39,32,124,124,32,110,101,103,97,116,105,118,101,41,32,123,102,112,95,116,97,107,101,40,105
+        db 110,41,59,99,61,102,112,95,112,101,101,107,40,105,110,41,59,125,10,32,32,32,32,105,102,40,40,99,124,51,50,41,61,61,39,105,39,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,33,102,112,95,119,111,114,100,40,105,110,44
+        db 34,105,110,102,34,41,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,105,102,40,40,102,112,95,112,101,101,107,40,105,110,41,124,51,50,41,61,61,39,105,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32
+        db 32,32,70,108,111,97,116,73,110,112,117,116,32,115,97,118,101,61,42,105,110,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,102,112,95,119,111,114,100,40,105,110,44,34,105,110,105,116,121,34,41,41,32,123,10,32,32
+        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,105,110,45,62,115,116,114,101,97,109,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,42,105,110,61,115,97,118,101,59
+        db 10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,42,111,117,116,61,102,112,95,98,105,116,115,40,49,85,76,60,60,54,51,44,51,50,55,54,55,124,40,110,101,103
+        db 97,116,105,118,101,60,60,49,53,41,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,49,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,40,99,124,51,50,41,61,61,39,110,39,41,32,123,10,32,32,32,32,32
+        db 32,32,32,105,102,40,33,102,112,95,119,111,114,100,40,105,110,44,34,110,97,110,34,41,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,105,102,40,102,112,95,112,101,101,107,40,105,110,41,61,61,39,40,39,41
+        db 32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,70,108,111,97,116,73,110,112,117,116,32,115,97,118,101,61,42,105,110,59,10,32,32,32,32,32,32,32,32,32,32,32,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32
+        db 32,32,32,32,32,32,32,32,32,119,104,105,108,101,40,40,99,61,102,112,95,112,101,101,107,40,105,110,41,41,61,61,39,95,39,32,124,124,32,40,99,62,61,39,48,39,32,38,38,32,99,60,61,39,57,39,41,32,124,124,10,32,32,32
+        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,40,40,99,124,51,50,41,62,61,39,97,39,32,38,38,32,40,99,124,51,50,41,60,61,39,122,39,41,41,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32
+        db 32,32,32,32,32,32,105,102,40,99,61,61,39,41,39,41,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,40,105,110,45,62,115,116,114,101,97,109,41,32,114,101
+        db 116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,42,105,110,61,115,97,118,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,42,111,117,116,61,102,112,95,98,105,116
+        db 115,40,51,85,76,60,60,54,50,44,51,50,55,54,55,124,40,110,101,103,97,116,105,118,101,60,60,49,53,41,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,49,59,10,32,32,32,32,125,10,32,32,32,32,105,110,116
+        db 32,104,101,120,61,48,44,100,105,103,105,116,115,61,48,44,112,111,105,110,116,61,48,44,115,105,103,110,105,102,105,99,97,110,116,61,48,59,10,32,32,32,32,108,111,110,103,32,100,111,117,98,108,101,32,118,97,108,117,101,61,48,59,10
+        db 32,32,32,32,108,111,110,103,32,101,120,112,111,110,101,110,116,61,48,59,10,32,32,32,32,70,108,111,97,116,73,110,112,117,116,32,122,101,114,111,59,10,32,32,32,32,105,102,40,99,61,61,39,48,39,41,32,123,10,32,32,32,32,32
+        db 32,32,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,100,105,103,105,116,115,61,49,59,10,32,32,32,32,32,32,32,32,105,102,40,40,102,112,95,112,101,101,107,40,105,110,41,124,51,50,41,61,61,39
+        db 120,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,122,101,114,111,61,42,105,110,59,10,32,32,32,32,32,32,32,32,32,32,32,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32
+        db 32,100,105,103,105,116,115,61,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,104,101,120,61,49,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,72,101,120,73,110,112,117,116,32,120,61,123,48,44
+        db 48,44,48,44,45,49,44,48,125,59,10,32,32,32,32,102,111,114,40,59,59,41,32,123,10,32,32,32,32,32,32,32,32,99,61,102,112,95,112,101,101,107,40,105,110,41,59,10,32,32,32,32,32,32,32,32,105,102,40,99,61,61,39,46
+        db 39,32,38,38,32,33,112,111,105,110,116,41,32,112,111,105,110,116,61,49,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,110,116,32,100,105,103,105,116,59,10,32,32,32,32
+        db 32,32,32,32,32,32,32,32,105,102,40,99,62,61,39,48,39,32,38,38,32,99,60,61,39,57,39,41,32,100,105,103,105,116,61,99,45,39,48,39,59,10,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,40,104,101
+        db 120,32,38,38,32,40,99,124,51,50,41,62,61,39,97,39,32,38,38,32,40,99,124,51,50,41,60,61,39,102,39,41,32,100,105,103,105,116,61,40,99,124,51,50,41,45,39,97,39,43,49,48,59,10,32,32,32,32,32,32,32,32,32,32
+        db 32,32,101,108,115,101,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,100,105,103,105,116,115,61,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,104,101,120,41,32,123,10,32,32,32,32,32,32
+        db 32,32,32,32,32,32,32,32,32,32,102,112,95,100,105,103,105,116,40,38,120,44,100,105,103,105,116,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,112,111,105,110,116,41,32,120,46,115,99,97,108,101,45
+        db 61,52,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,32,101,108,115,101,32,105,102,40,115,105,103,110,105,102,105,99,97,110,116,60,49,57,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,118,97,108,117
+        db 101,61,118,97,108,117,101,42,49,48,43,100,105,103,105,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,118,97,108,117,101,33,61,48,41,32,43,43,115,105,103,110,105,102,105,99,97,110,116,59,10,32,32
+        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,120,112,111,110,101,110,116,45,61,112,111,105,110,116,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,32,101,108,115,101,32,101,120,112,111,110,101,110,116,43,61,49,45,112,111
+        db 105,110,116,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,33,100,105,103,105,116,115,41,32,123,10,32,32,32,32
+        db 32,32,32,32,105,102,40,33,104,101,120,32,124,124,32,105,110,45,62,115,116,114,101,97,109,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,32,32,32,32,42,105,110,61,122,101,114,111,59,10,32,32,32,32,125,32,101,108,115
+        db 101,32,105,102,40,40,99,124,51,50,41,61,61,40,104,101,120,63,39,112,39,58,39,101,39,41,41,32,123,10,32,32,32,32,32,32,32,32,70,108,111,97,116,73,110,112,117,116,32,115,97,118,101,61,42,105,110,59,10,32,32,32,32,32
+        db 32,32,32,102,112,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,99,61,102,112,95,112,101,101,107,40,105,110,41,59,10,32,32,32,32,32,32,32,32,105,110,116,32,109,105,110,117,115,61,99,61,61,39,45,39,59
+        db 10,32,32,32,32,32,32,32,32,105,102,40,99,61,61,39,43,39,32,124,124,32,109,105,110,117,115,41,32,123,102,112,95,116,97,107,101,40,105,110,41,59,99,61,102,112,95,112,101,101,107,40,105,110,41,59,125,10,32,32,32,32,32,32
+        db 32,32,105,102,40,99,60,39,48,39,32,124,124,32,99,62,39,57,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,105,110,45,62,115,116,114,101,97,109,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32
+        db 32,32,32,32,32,32,32,32,42,105,110,61,115,97,118,101,59,10,32,32,32,32,32,32,32,32,125,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,108,111,110,103,32,112,111,119,101,114,61,48,59,10,32,32,32
+        db 32,32,32,32,32,32,32,32,32,119,104,105,108,101,40,99,62,61,39,48,39,32,38,38,32,99,60,61,39,57,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,112,111,119,101,114,60,49,48,48,48
+        db 48,48,48,48,48,48,48,48,48,76,41,32,112,111,119,101,114,61,112,111,119,101,114,42,49,48,43,40,99,45,39,48,39,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,102,112,95,116,97,107,101,40,105,110,41,59
+        db 10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,99,61,102,112,95,112,101,101,107,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,101,120,112,111,110,101
+        db 110,116,43,61,109,105,110,117,115,63,45,112,111,119,101,114,58,112,111,119,101,114,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,105,102,40,104,101,120,41,32,123,10,32,32,32,32,32,32,32,32,120,46
+        db 115,99,97,108,101,43,61,101,120,112,111,110,101,110,116,59,10,32,32,32,32,32,32,32,32,118,97,108,117,101,61,102,112,95,104,101,120,40,38,120,44,112,114,101,99,105,115,105,111,110,41,59,10,32,32,32,32,125,32,101,108,115,101,32
+        db 105,102,40,118,97,108,117,101,33,61,48,41,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,100,105,118,105,100,101,61,101,120,112,111,110,101,110,116,60,48,59,10,32,32,32,32,32,32,32,32,105,102,40,100,105,118,105,100,101,41
+        db 32,101,120,112,111,110,101,110,116,61,45,101,120,112,111,110,101,110,116,59,10,32,32,32,32,32,32,32,32,108,111,110,103,32,100,111,117,98,108,101,32,102,97,99,116,111,114,61,49,48,59,10,32,32,32,32,32,32,32,32,119,104,105,108
+        db 101,40,101,120,112,111,110,101,110,116,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,101,120,112,111,110,101,110,116,38,49,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,100,105
+        db 118,105,100,101,41,32,118,97,108,117,101,47,61,102,97,99,116,111,114,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,118,97,108,117,101,42,61,102,97,99,116,111,114,59,10,32,32,32,32,32,32,32
+        db 32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,101,120,112,111,110,101,110,116,62,62,61,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,101,120,112,111,110,101,110,116,41,32,102,97,99,116,111,114
+        db 42,61,102,97,99,116,111,114,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,112,114,101,99,105,115,105,111,110,61,61,50,52,41,32,118,97,108,117,101,61,40,102,108,111,97,116,41,118,97,108,117,101
+        db 59,10,32,32,32,32,32,32,32,32,105,102,40,112,114,101,99,105,115,105,111,110,61,61,53,51,41,32,118,97,108,117,101,61,40,100,111,117,98,108,101,41,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,105,102,40,118,97,108,117
+        db 101,61,61,48,32,124,124,32,118,97,108,117,101,61,61,118,97,108,117,101,47,50,41,32,101,114,114,110,111,61,51,52,59,10,32,32,32,32,125,10,32,32,32,32,42,111,117,116,61,110,101,103,97,116,105,118,101,63,45,118,97,108,117,101
+        db 58,118,97,108,117,101,59,10,32,32,32,32,114,101,116,117,114,110,32,49,59,10,125,10,10,115,116,97,116,105,99,32,108,111,110,103,32,100,111,117,98,108,101,32,102,112,95,115,116,114,105,110,103,40,99,111,110,115,116,32,99,104,97,114
+        db 32,42,115,44,99,104,97,114,32,42,42,101,110,100,44,115,105,122,101,95,116,32,110,44,105,110,116,32,112,114,101,99,105,115,105,111,110,41,32,123,10,32,32,32,32,105,102,40,101,110,100,41,32,42,101,110,100,61,40,99,104,97,114,32
+        db 42,41,115,59,10,32,32,32,32,119,104,105,108,101,40,110,32,38,38,32,40,42,115,61,61,39,32,39,32,124,124,32,40,42,115,62,61,57,32,38,38,32,42,115,60,61,49,51,41,41,41,32,123,32,43,43,115,59,32,45,45,110,59,32
+        db 125,10,32,32,32,32,70,108,111,97,116,73,110,112,117,116,32,105,110,61,123,115,44,110,44,48,44,48,44,48,125,59,10,32,32,32,32,108,111,110,103,32,100,111,117,98,108,101,32,118,97,108,117,101,59,10,32,32,32,32,105,102,40,33
+        db 102,112,95,110,117,109,98,101,114,40,38,105,110,44,112,114,101,99,105,115,105,111,110,44,38,118,97,108,117,101,41,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,105,102,40,101,110,100,41,32,42,101,110,100,61,40,99,104,97
+        db 114,32,42,41,105,110,46,116,101,120,116,59,10,32,32,32,32,114,101,116,117,114,110,32,118,97,108,117,101,59,10,125,10,108,111,110,103,32,100,111,117,98,108,101,32,115,116,114,110,116,111,108,100,40,99,111,110,115,116,32,99,104,97,114
+        db 32,42,115,44,99,104,97,114,32,42,42,101,110,100,44,115,105,122,101,95,116,32,110,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,102,112,95,115,116,114,105,110,103,40,115,44,101,110,100,44,110,44,54,52,41,59,10,125,10,10
+        db 10,108,111,110,103,32,100,111,117,98,108,101,32,115,116,114,116,111,108,100,40,99,111,110,115,116,32,99,104,97,114,42,32,115,44,32,99,104,97,114,42,42,32,115,114,101,116,41,10,123,10,32,32,32,32,114,101,116,117,114,110,32,115,116
+        db 114,110,116,111,108,100,40,115,44,32,115,114,101,116,44,32,40,115,105,122,101,95,116,41,45,49,41,59,10,125,10,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,49,57,57,52,32,68,74,32,68,101,108,111,114,105,101
+        db 44,32,115,101,101,32,67,79,80,89,73,78,71,46,68,74,32,102,111,114,32,100,101,116,97,105,108,115,32,42,47,10,10,10,100,111,117,98,108,101,32,115,116,114,116,111,100,40,99,111,110,115,116,32,99,104,97,114,42,32,115,44,32,99
+        db 104,97,114,42,42,32,115,114,101,116,41,10,123,10,32,32,32,32,114,101,116,117,114,110,32,102,112,95,115,116,114,105,110,103,40,115,44,32,115,114,101,116,44,32,40,115,105,122,101,95,116,41,45,49,44,32,53,51,41,59,10,125,10,10
+        db 10,10,102,108,111,97,116,32,115,116,114,116,111,102,40,99,111,110,115,116,32,99,104,97,114,42,32,115,44,32,99,104,97,114,42,42,32,115,114,101,116,41,10,123,10,32,32,32,32,114,101,116,117,114,110,32,102,112,95,115,116,114,105,110
+        db 103,40,115,44,32,115,114,101,116,44,32,40,115,105,122,101,95,116,41,45,49,44,32,50,52,41,59,10,125,10,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,49,57,57,52,32,68,74,32,68,101,108,111,114,105,101,44
+        db 32,115,101,101,32,67,79,80,89,73,78,71,46,68,74,32,102,111,114,32,100,101,116,97,105,108,115,32,42,47,10,10,10,100,111,117,98,108,101,32,97,116,111,102,40,99,111,110,115,116,32,99,104,97,114,42,32,97,115,99,105,105,41,10
+        db 123,10,32,32,32,32,114,101,116,117,114,110,32,115,116,114,116,111,100,40,97,115,99,105,105,44,32,48,41,59,10,125,10,10,47,42,32,65,100,97,112,116,101,100,32,102,114,111,109,32,75,84,67,67,32,108,105,98,99,46,111,98,106,47
+        db 115,111,117,114,99,101,47,115,116,100,105,111,47,123,115,99,97,110,102,44,102,115,99,97,110,102,44,115,115,99,97,110,102,44,118,115,115,99,97,110,102,125,46,99,32,102,111,114,32,116,104,101,10,32,32,32,102,114,101,101,115,116,97,110
+        db 100,105,110,103,32,76,80,54,52,32,114,117,110,116,105,109,101,46,32,65,108,108,32,100,101,115,116,105,110,97,116,105,111,110,115,32,117,115,101,32,103,101,110,101,114,97,108,45,114,101,103,105,115,116,101,114,32,115,108,111,116,115,46,32
+        db 42,47,10,101,110,117,109,32,115,99,97,110,95,114,97,110,107,32,123,10,32,32,32,32,114,97,110,107,95,99,104,97,114,61,45,50,44,32,114,97,110,107,95,115,104,111,114,116,61,45,49,44,32,114,97,110,107,95,105,110,116,61,48,44
+        db 32,114,97,110,107,95,108,111,110,103,61,49,44,10,32,32,32,32,114,97,110,107,95,108,111,110,103,108,111,110,103,61,50,44,32,114,97,110,107,95,112,116,114,61,51,10,125,59,10,10,47,42,32,76,111,111,107,32,97,104,101,97,100,32
+        db 111,110,108,121,32,111,110,32,100,101,109,97,110,100,46,32,73,110,32,112,97,114,116,105,99,117,108,97,114,44,32,97,32,119,105,100,116,104,45,108,105,109,105,116,101,100,32,99,111,110,118,101,114,115,105,111,110,10,32,32,32,109,117,115
+        db 116,32,102,105,110,105,115,104,32,119,105,116,104,111,117,116,32,119,97,105,116,105,110,103,32,102,111,114,32,97,110,111,116,104,101,114,32,98,121,116,101,32,102,114,111,109,32,116,104,101,32,116,101,114,109,105,110,97,108,46,10,32,32,32
+        db 117,115,101,100,32,99,111,117,110,116,115,32,99,111,110,115,117,109,101,100,32,98,121,116,101,115,44,32,110,101,118,101,114,32,116,104,101,32,112,101,110,100,105,110,103,32,99,104,97,114,97,99,116,101,114,46,32,42,47,10,116,121,112,101
+        db 100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,70,73,76,69,32,42,102,105,108,101,59,10,32,32,32,32,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,116,101,120,116,59,10,32,32,32,32
+        db 115,105,122,101,95,116,32,117,115,101,100,59,10,32,32,32,32,105,110,116,32,112,101,110,100,105,110,103,59,10,125,32,83,99,97,110,73,110,112,117,116,59,10,101,110,117,109,32,123,32,115,99,97,110,95,101,109,112,116,121,61,45,50,32
+        db 125,59,10,115,116,97,116,105,99,32,105,110,116,32,115,99,97,110,95,112,101,101,107,40,83,99,97,110,73,110,112,117,116,32,42,105,110,41,32,123,10,32,32,32,32,105,102,40,33,105,110,45,62,102,105,108,101,41,32,123,10,32,32,32
+        db 32,32,32,32,32,105,110,116,32,99,61,105,110,45,62,116,101,120,116,91,105,110,45,62,117,115,101,100,93,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,99,63,99,58,45,49,59,10,32,32,32,32,125,10,32,32,32,32
+        db 105,102,40,105,110,45,62,112,101,110,100,105,110,103,61,61,115,99,97,110,95,101,109,112,116,121,41,32,105,110,45,62,112,101,110,100,105,110,103,61,102,103,101,116,99,40,105,110,45,62,102,105,108,101,41,59,10,32,32,32,32,114,101,116
+        db 117,114,110,32,105,110,45,62,112,101,110,100,105,110,103,59,10,125,10,115,116,97,116,105,99,32,118,111,105,100,32,115,99,97,110,95,116,97,107,101,40,83,99,97,110,73,110,112,117,116,32,42,105,110,41,32,123,10,32,32,32,32,43,43
+        db 105,110,45,62,117,115,101,100,59,10,32,32,32,32,105,110,45,62,112,101,110,100,105,110,103,61,115,99,97,110,95,101,109,112,116,121,59,10,125,10,115,116,97,116,105,99,32,118,111,105,100,32,115,99,97,110,95,115,112,97,99,101,40,83
+        db 99,97,110,73,110,112,117,116,32,42,105,110,41,32,123,10,32,32,32,32,119,104,105,108,101,40,105,115,115,112,97,99,101,40,115,99,97,110,95,112,101,101,107,40,105,110,41,41,41,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59
+        db 10,125,10,115,116,97,116,105,99,32,118,111,105,100,32,42,115,99,97,110,95,97,114,103,40,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,42,40,118,111
+        db 105,100,32,42,42,41,95,95,118,97,95,97,114,103,40,97,112,44,95,95,118,97,95,103,101,110,95,114,101,103,44,56,44,56,41,59,10,125,10,115,116,97,116,105,99,32,118,111,105,100,32,115,99,97,110,95,115,116,111,114,101,40,118,111
+        db 105,100,32,42,100,115,116,44,105,110,116,32,114,97,110,107,44,117,110,115,105,103,110,101,100,32,108,111,110,103,32,118,97,108,117,101,41,32,123,10,32,32,32,32,115,119,105,116,99,104,40,114,97,110,107,41,32,123,10,32,32,32,32,99
+        db 97,115,101,32,114,97,110,107,95,99,104,97,114,58,32,42,40,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,41,100,115,116,61,118,97,108,117,101,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,114,97,110,107
+        db 95,115,104,111,114,116,58,32,42,40,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,42,41,100,115,116,61,118,97,108,117,101,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,114,97,110,107,95,105,110,116,58,32
+        db 42,40,117,110,115,105,103,110,101,100,32,105,110,116,32,42,41,100,115,116,61,118,97,108,117,101,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,114,97,110,107,95,108,111,110,103,58,32,42,40,117,110,115,105,103,110,101
+        db 100,32,108,111,110,103,32,42,41,100,115,116,61,118,97,108,117,101,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,114,97,110,107,95,108,111,110,103,108,111,110,103,58,32,42,40,117,110,115,105,103,110,101,100,32,108,111
+        db 110,103,32,108,111,110,103,32,42,41,100,115,116,61,118,97,108,117,101,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,114,97,110,107,95,112,116,114,58,32,42,40,118,111,105,100,32,42,42,41,100,115,116,61,40,118,111
+        db 105,100,32,42,41,118,97,108,117,101,59,32,98,114,101,97,107,59,10,32,32,32,32,125,10,125,10,10,47,42,32,75,84,67,67,39,115,32,115,116,114,110,116,111,117,109,97,120,32,101,113,117,105,118,97,108,101,110,116,46,32,84,104,101
+        db 32,115,105,103,110,32,97,110,100,32,112,114,101,102,105,120,32,99,111,117,110,116,32,97,103,97,105,110,115,116,32,119,105,100,116,104,46,10,32,32,32,87,111,114,107,32,100,105,114,101,99,116,108,121,32,111,110,32,116,104,101,32,115,111
+        db 117,114,99,101,32,115,111,32,101,118,101,110,32,97,110,32,117,110,98,111,117,110,100,101,100,32,102,105,101,108,100,32,110,101,101,100,115,32,110,111,32,99,111,112,121,46,32,42,47,10,115,116,97,116,105,99,32,105,110,116,32,115,99,97
+        db 110,95,105,110,116,101,103,101,114,40,83,99,97,110,73,110,112,117,116,32,42,105,110,44,117,110,115,105,103,110,101,100,32,119,105,100,116,104,44,105,110,116,32,98,97,115,101,44,117,110,115,105,103,110,101,100,32,108,111,110,103,32,42,111
+        db 117,116,41,32,123,10,32,32,32,32,105,110,116,32,99,61,115,99,97,110,95,112,101,101,107,40,105,110,41,44,109,105,110,117,115,61,99,61,61,39,45,39,44,100,105,103,105,116,115,61,48,59,10,32,32,32,32,105,102,40,109,105,110,117
+        db 115,32,124,124,32,99,61,61,39,43,39,41,32,123,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59,32,45,45,119,105,100,116,104,59,32,125,10,32,32,32,32,105,102,40,119,105,100,116,104,32,38,38,32,115,99,97,110,95,112,101
+        db 101,107,40,105,110,41,61,61,39,48,39,41,32,123,10,32,32,32,32,32,32,32,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,45,45,119,105,100,116,104,59,10,32,32,32,32,32,32,32,32,100
+        db 105,103,105,116,115,61,49,59,10,32,32,32,32,32,32,32,32,105,102,40,119,105,100,116,104,62,61,50,32,38,38,32,40,33,98,97,115,101,32,124,124,32,98,97,115,101,61,61,49,54,41,32,38,38,10,32,32,32,32,32,32,32,32,32
+        db 32,32,40,115,99,97,110,95,112,101,101,107,40,105,110,41,61,61,39,120,39,32,124,124,32,115,99,97,110,95,112,101,101,107,40,105,110,41,61,61,39,88,39,41,32,38,38,10,32,32,32,32,32,32,32,32,32,32,32,40,105,110,45,62
+        db 102,105,108,101,32,124,124,32,105,115,120,100,105,103,105,116,40,105,110,45,62,116,101,120,116,91,105,110,45,62,117,115,101,100,43,49,93,41,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,115,99,97,110,95,116,97,107,101
+        db 40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,45,45,119,105,100,116,104,59,10,32,32,32,32,32,32,32,32,32,32,32,32,98,97,115,101,61,49,54,59,10,32,32,32,32,32,32,32,32,32,32,32,32,100,105,103,105
+        db 116,115,61,48,59,10,32,32,32,32,32,32,32,32,125,32,101,108,115,101,32,105,102,40,33,98,97,115,101,41,32,98,97,115,101,61,56,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,33,98,97,115,101,41,32,98,97,115,101,61
+        db 49,48,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,118,97,108,117,101,61,48,59,10,32,32,32,32,119,104,105,108,101,40,119,105,100,116,104,32,38,38,32,40,99,61,115,99,97,110,95,112,101,101,107,40,105
+        db 110,41,41,62,61,48,41,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,100,105,103,105,116,61,100,105,103,105,116,95,118,97,108,117,101,40,99,41,59,10,32,32,32,32,32,32,32,32,105,102,40,100,105,103,105,116,62,61,98,97
+        db 115,101,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,118,97,108,117,101,61,118,97,108,117,101,42,98,97,115,101,43,100,105,103,105,116,59,10,32,32,32,32,32,32,32,32,100,105,103,105,116,115,61,49,59,10,32,32,32
+        db 32,32,32,32,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,45,45,119,105,100,116,104,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,33,100,105,103,105,116,115,41,32,114,101,116,117,114
+        db 110,32,48,59,10,32,32,32,32,42,111,117,116,61,109,105,110,117,115,63,45,118,97,108,117,101,58,118,97,108,117,101,59,10,32,32,32,32,114,101,116,117,114,110,32,49,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,115,99
+        db 97,110,95,102,112,95,112,101,101,107,40,118,111,105,100,32,42,97,114,103,41,32,123,114,101,116,117,114,110,32,115,99,97,110,95,112,101,101,107,40,97,114,103,41,59,125,10,115,116,97,116,105,99,32,118,111,105,100,32,115,99,97,110,95
+        db 102,112,95,116,97,107,101,40,118,111,105,100,32,42,97,114,103,41,32,123,115,99,97,110,95,116,97,107,101,40,97,114,103,41,59,125,10,115,116,97,116,105,99,32,105,110,116,32,115,99,97,110,95,102,108,111,97,116,40,83,99,97,110,73
+        db 110,112,117,116,32,42,105,110,44,117,110,115,105,103,110,101,100,32,119,105,100,116,104,44,105,110,116,32,114,97,110,107,44,108,111,110,103,32,100,111,117,98,108,101,32,42,111,117,116,41,32,123,10,32,32,32,32,105,110,116,32,112,114,101
+        db 99,105,115,105,111,110,61,114,97,110,107,61,61,114,97,110,107,95,105,110,116,63,50,52,58,114,97,110,107,61,61,114,97,110,107,95,108,111,110,103,63,53,51,58,54,52,59,10,32,32,32,32,105,102,40,33,105,110,45,62,102,105,108,101
+        db 41,32,123,10,32,32,32,32,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,115,116,97,114,116,61,40,99,111,110,115,116,32,99,104,97,114,32,42,41,105,110,45,62,116,101,120,116,43,105,110,45,62,117,115,101,100,59,10,32
+        db 32,32,32,32,32,32,32,99,104,97,114,32,42,101,110,100,59,10,32,32,32,32,32,32,32,32,42,111,117,116,61,102,112,95,115,116,114,105,110,103,40,115,116,97,114,116,44,38,101,110,100,44,119,105,100,116,104,44,112,114,101,99,105,115
+        db 105,111,110,41,59,10,32,32,32,32,32,32,32,32,105,110,45,62,117,115,101,100,43,61,101,110,100,45,115,116,97,114,116,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,101,110,100,33,61,115,116,97,114,116,59,10,32,32
+        db 32,32,125,10,32,32,32,32,70,108,111,97,116,73,110,112,117,116,32,115,111,117,114,99,101,61,123,48,44,119,105,100,116,104,44,105,110,44,115,99,97,110,95,102,112,95,112,101,101,107,44,115,99,97,110,95,102,112,95,116,97,107,101,125
+        db 59,10,32,32,32,32,114,101,116,117,114,110,32,102,112,95,110,117,109,98,101,114,40,38,115,111,117,114,99,101,44,112,114,101,99,105,115,105,111,110,44,111,117,116,41,59,10,125,10,10,47,42,32,66,117,105,108,100,32,116,104,101,32,98
+        db 121,116,101,45,99,108,97,115,115,32,98,105,116,109,97,112,44,32,105,110,99,108,117,100,105,110,103,32,97,32,108,101,97,100,105,110,103,32,108,105,116,101,114,97,108,32,39,93,39,32,97,110,100,10,32,32,32,105,110,99,108,117,115,105
+        db 118,101,32,114,97,110,103,101,115,46,32,82,101,116,117,114,110,32,116,104,101,32,110,101,120,116,32,102,111,114,109,97,116,32,99,104,97,114,97,99,116,101,114,32,97,102,116,101,114,32,116,104,101,32,115,101,116,46,32,42,47,10,115,116
+        db 97,116,105,99,32,99,111,110,115,116,32,99,104,97,114,32,42,115,99,97,110,95,115,101,116,40,99,111,110,115,116,32,99,104,97,114,32,42,112,44,117,110,115,105,103,110,101,100,32,108,111,110,103,32,42,109,97,112,41,32,123,10,32,32
+        db 32,32,105,110,116,32,105,110,118,101,114,115,101,61,42,112,61,61,39,94,39,59,10,32,32,32,32,105,102,40,105,110,118,101,114,115,101,41,32,43,43,112,59,10,32,32,32,32,109,101,109,115,101,116,40,109,97,112,44,48,44,52,42,115
+        db 105,122,101,111,102,40,42,109,97,112,41,41,59,10,32,32,32,32,105,102,40,33,42,112,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,100,111,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,102,105
+        db 114,115,116,61,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,42,112,43,43,44,108,97,115,116,61,102,105,114,115,116,59,10,32,32,32,32,32,32,32,32,105,102,40,42,112,61,61,39,45,39,32,38,38,32,112,91,49,93,32,38
+        db 38,32,112,91,49,93,33,61,39,93,39,32,38,38,32,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,112,91,49,93,62,61,102,105,114,115,116,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,108,97,115,116,61,40,117
+        db 110,115,105,103,110,101,100,32,99,104,97,114,41,112,91,49,93,59,10,32,32,32,32,32,32,32,32,32,32,32,32,112,43,61,50,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,102,111,114,40,117,110,115,105,103
+        db 110,101,100,32,105,61,102,105,114,115,116,59,105,60,61,108,97,115,116,59,43,43,105,41,32,109,97,112,91,105,47,54,52,93,124,61,49,85,76,60,60,40,105,37,54,52,41,59,10,32,32,32,32,125,32,119,104,105,108,101,40,42,112,32
+        db 38,38,32,42,112,33,61,39,93,39,41,59,10,32,32,32,32,105,102,40,33,42,112,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,105,102,40,105,110,118,101,114,115,101,41,32,102,111,114,40,105,110,116,32,105,61,48,59,105
+        db 60,52,59,43,43,105,41,32,109,97,112,91,105,93,61,126,109,97,112,91,105,93,59,10,32,32,32,32,114,101,116,117,114,110,32,112,43,49,59,10,125,10,10,47,42,32,68,101,99,111,100,101,32,111,110,101,32,115,99,97,108,97,114,44
+        db 32,107,101,101,112,105,110,103,32,105,116,115,32,98,121,116,101,115,32,102,111,114,32,97,32,112,111,115,115,105,98,108,101,32,115,99,97,110,115,101,116,32,109,105,115,109,97,116,99,104,46,10,32,32,32,65,32,110,111,110,45,99,111,110
+        db 116,105,110,117,97,116,105,111,110,32,97,102,116,101,114,32,97,32,98,97,100,32,112,114,101,102,105,120,32,98,101,108,111,110,103,115,32,116,111,32,116,104,101,32,110,101,120,116,32,114,101,97,100,46,32,42,47,10,115,116,97,116,105,99
+        db 32,105,110,116,32,115,99,97,110,95,117,116,102,56,40,83,99,97,110,73,110,112,117,116,32,42,105,110,44,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,114,97,119,41,32,123,10,32,32,32,32,105,110,116,32,99,61,115,99,97
+        db 110,95,112,101,101,107,40,105,110,41,59,10,32,32,32,32,105,102,40,99,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,114,97,119,91,48,93,61,99,59,10,32,32,32,32,115,99,97,110,95,116,97,107,101,40,105
+        db 110,41,59,10,32,32,32,32,105,102,40,99,60,49,50,56,41,32,114,101,116,117,114,110,32,99,59,10,32,32,32,32,105,102,40,99,60,48,120,99,50,32,124,124,32,99,62,48,120,102,52,41,32,114,101,116,117,114,110,32,45,49,59,10
+        db 32,32,32,32,105,110,116,32,110,61,99,60,48,120,101,48,63,50,58,99,60,48,120,102,48,63,51,58,52,59,10,32,32,32,32,105,110,116,32,118,97,108,117,101,61,99,38,40,48,120,55,102,62,62,110,41,59,10,32,32,32,32,102,111
+        db 114,40,105,110,116,32,105,61,49,59,105,60,110,59,43,43,105,41,32,123,10,32,32,32,32,32,32,32,32,99,61,115,99,97,110,95,112,101,101,107,40,105,110,41,59,10,32,32,32,32,32,32,32,32,105,102,40,40,99,38,48,120,99,48
+        db 41,33,61,48,120,56,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,114,97,119,91,105,93,61,99,59,10,32,32,32,32,32,32,32,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59,10,32,32,32
+        db 32,32,32,32,32,118,97,108,117,101,61,40,118,97,108,117,101,60,60,54,41,124,40,99,38,54,51,41,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,40,110,61,61,51,32,38,38,32,118,97,108,117,101,60,48,120,56,48,48,41
+        db 32,124,124,32,40,110,61,61,52,32,38,38,32,118,97,108,117,101,60,48,120,49,48,48,48,48,41,32,124,124,10,32,32,32,32,32,32,32,40,118,97,108,117,101,62,61,48,120,100,56,48,48,32,38,38,32,118,97,108,117,101,60,61,48
+        db 120,100,102,102,102,41,32,124,124,32,118,97,108,117,101,62,48,120,49,48,102,102,102,102,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,114,101,116,117,114,110,32,118,97,108,117,101,59,10,125,10,10,47,42,32,87,97,108
+        db 107,32,114,97,110,103,101,115,32,105,110,32,116,104,101,32,102,111,114,109,97,116,32,105,110,115,116,101,97,100,32,111,102,32,97,108,108,111,99,97,116,105,110,103,32,97,32,85,110,105,99,111,100,101,32,98,105,116,109,97,112,46,10,32
+        db 32,32,86,97,108,105,100,97,116,101,32,116,104,101,32,99,111,109,112,108,101,116,101,32,115,101,116,32,111,110,99,101,32,98,101,102,111,114,101,32,99,111,110,115,117,109,105,110,103,32,97,110,121,32,105,110,112,117,116,46,32,42,47,10
+        db 115,116,97,116,105,99,32,105,110,116,32,115,99,97,110,95,119,105,100,101,95,115,101,116,40,99,111,110,115,116,32,99,104,97,114,32,42,115,101,116,44,99,111,110,115,116,32,99,104,97,114,32,42,42,97,102,116,101,114,44,105,110,116,32
+        db 115,99,97,108,97,114,41,32,123,10,32,32,32,32,105,110,116,32,105,110,118,101,114,115,101,61,42,115,101,116,61,61,39,94,39,44,102,111,117,110,100,61,48,59,10,32,32,32,32,83,99,97,110,73,110,112,117,116,32,102,109,116,61,123
+        db 48,44,40,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,41,115,101,116,43,105,110,118,101,114,115,101,44,48,44,115,99,97,110,95,101,109,112,116,121,125,59,10,32,32,32,32,117,110,115,105,103,110,101,100
+        db 32,99,104,97,114,32,114,97,119,91,52,93,59,10,32,32,32,32,100,111,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,102,105,114,115,116,61,115,99,97,110,95,117,116,102,56,40,38,102,109,116,44,114,97,119,41,44,108,97,115
+        db 116,61,102,105,114,115,116,59,10,32,32,32,32,32,32,32,32,105,102,40,102,105,114,115,116,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,105,102,40,115,99,97,110,95,112,101,101,107,40,38,102,109
+        db 116,41,61,61,39,45,39,32,38,38,32,102,109,116,46,116,101,120,116,91,102,109,116,46,117,115,101,100,43,49,93,33,61,39,93,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,109,97,114,107,61
+        db 102,109,116,46,117,115,101,100,59,10,32,32,32,32,32,32,32,32,32,32,32,32,115,99,97,110,95,116,97,107,101,40,38,102,109,116,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,108,97,115,116,61,115,99,97,110,95,117,116,102
+        db 56,40,38,102,109,116,44,114,97,119,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,108,97,115,116,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,108,97
+        db 115,116,60,102,105,114,115,116,41,32,123,32,102,109,116,46,117,115,101,100,61,109,97,114,107,59,32,108,97,115,116,61,102,105,114,115,116,59,32,125,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,102,105
+        db 114,115,116,60,61,115,99,97,108,97,114,32,38,38,32,115,99,97,108,97,114,60,61,108,97,115,116,41,32,102,111,117,110,100,61,49,59,10,32,32,32,32,125,32,119,104,105,108,101,40,115,99,97,110,95,112,101,101,107,40,38,102,109,116
+        db 41,33,61,39,93,39,41,59,10,32,32,32,32,105,102,40,97,102,116,101,114,41,32,42,97,102,116,101,114,61,40,99,111,110,115,116,32,99,104,97,114,32,42,41,102,109,116,46,116,101,120,116,43,102,109,116,46,117,115,101,100,43,49,59
+        db 10,32,32,32,32,114,101,116,117,114,110,32,102,111,117,110,100,33,61,105,110,118,101,114,115,101,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,115,99,97,110,95,102,105,101,108,100,115,40,83,99,97,110,73,110,112,117,116,32
+        db 42,105,110,44,99,111,110,115,116,32,99,104,97,114,32,42,102,111,114,109,97,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,112
+        db 61,102,111,114,109,97,116,59,10,32,32,32,32,105,110,116,32,99,111,110,118,101,114,116,101,100,61,48,59,10,32,32,32,32,119,104,105,108,101,40,42,112,41,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,99
+        db 104,97,114,32,99,104,61,42,112,43,43,59,10,32,32,32,32,32,32,32,32,105,102,40,105,115,115,112,97,99,101,40,99,104,41,41,32,123,32,115,99,97,110,95,115,112,97,99,101,40,105,110,41,59,32,99,111,110,116,105,110,117,101,59
+        db 32,125,10,32,32,32,32,32,32,32,32,105,102,40,99,104,33,61,39,37,39,32,124,124,32,42,112,61,61,39,37,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,37,39,41,32,43,43,112,59
+        db 10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,115,99,97,110,95,112,101,101,107,40,105,110,41,60,48,41,32,103,111,116,111,32,105,110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32,32,32,32
+        db 32,105,102,40,115,99,97,110,95,112,101,101,107,40,105,110,41,33,61,99,104,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32
+        db 32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,110,116,32,115,117,112,112,114,101,115,115,61,42,112,61,61,39,42,39,59,10,32,32,32,32,32,32,32,32,105
+        db 102,40,115,117,112,112,114,101,115,115,41,32,43,43,112,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,119,105,100,116,104,61,48,59,10,32,32,32,32,32,32,32,32,119,104,105,108,101,40,105,115,100,105,103,105,116
+        db 40,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,42,112,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,100,105,103,105,116,61,42,112,43,43,45,39,48,39,59,10,32,32,32,32
+        db 32,32,32,32,32,32,32,32,119,105,100,116,104,61,119,105,100,116,104,62,40,126,48,85,45,100,105,103,105,116,41,47,49,48,63,126,48,85,58,119,105,100,116,104,42,49,48,43,100,105,103,105,116,59,10,32,32,32,32,32,32,32,32,125
+        db 10,32,32,32,32,32,32,32,32,105,110,116,32,114,97,110,107,61,114,97,110,107,95,105,110,116,59,10,32,32,32,32,32,32,32,32,115,119,105,116,99,104,40,42,112,41,32,123,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,104
+        db 39,58,32,43,43,112,59,32,114,97,110,107,61,114,97,110,107,95,115,104,111,114,116,59,32,105,102,40,42,112,61,61,39,104,39,41,32,123,32,43,43,112,59,32,114,97,110,107,61,114,97,110,107,95,99,104,97,114,59,32,125,32,98,114
+        db 101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,108,39,58,32,43,43,112,59,32,114,97,110,107,61,114,97,110,107,95,108,111,110,103,59,32,105,102,40,42,112,61,61,39,108,39,41,32,123,32,43,43,112,59,32,114
+        db 97,110,107,61,114,97,110,107,95,108,111,110,103,108,111,110,103,59,32,125,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,122,39,58,32,99,97,115,101,32,39,116,39,58,32,43,43,112,59,32,114,97,110
+        db 107,61,114,97,110,107,95,108,111,110,103,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,106,39,58,32,99,97,115,101,32,39,76,39,58,32,99,97,115,101,32,39,113,39,58,32,43,43,112,59,32,114
+        db 97,110,107,61,114,97,110,107,95,108,111,110,103,108,111,110,103,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,99,104,61,42,112,43,43,59,10,32,32,32,32,32,32,32,32,105,102,40
+        db 99,104,61,61,39,110,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,115,117,112,112,114,101,115,115,41,32,115,99,97,110,95,115,116,111,114,101,40,115,99,97,110,95,97,114,103,40,97,112,41,44,114,97,110
+        db 107,44,105,110,45,62,117,115,101,100,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,67,39,32
+        db 124,124,32,99,104,61,61,39,83,39,41,32,123,32,99,104,43,61,39,97,39,45,39,65,39,59,32,114,97,110,107,61,114,97,110,107,95,108,111,110,103,59,32,125,10,32,32,32,32,32,32,32,32,105,102,40,33,119,105,100,116,104,41,32
+        db 119,105,100,116,104,61,99,104,61,61,39,99,39,63,49,58,126,48,85,59,10,32,32,32,32,32,32,32,32,105,102,40,114,97,110,107,61,61,114,97,110,107,95,108,111,110,103,32,38,38,32,40,99,104,61,61,39,99,39,32,124,124,32,99
+        db 104,61,61,39,115,39,32,124,124,32,99,104,61,61,39,91,39,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,115,116,32,99,104,97,114,32,42,115,101,116,61,112,59,10,32,32,32,32,32,32,32,32,32,32,32
+        db 32,105,102,40,99,104,61,61,39,91,39,32,38,38,32,115,99,97,110,95,119,105,100,101,95,115,101,116,40,115,101,116,44,38,112,44,45,49,41,60,48,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102
+        db 40,99,104,61,61,39,115,39,41,32,115,99,97,110,95,115,112,97,99,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,115,99,97,110,95,112,101,101,107,40,105,110,41,60,48,41,32,103,111,116,111,32,105
+        db 110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,110,116,32,42,100,115,116,61,115,117,112,112,114,101,115,115,63,48,58,115,99,97,110,95,97,114,103,40,97,112,41,59,10,32,32,32,32
+        db 32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,99,111,117,110,116,61,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,40,99,111,117,110,116,60,119,105,100,116,104,32,38,38,32,115,99,97,110,95
+        db 112,101,101,107,40,105,110,41,62,61,48,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,115,39,32,38,38,32,105,115,115,112,97,99,101,40,115,99,97,110,95,112,101,101,107,40,105
+        db 110,41,41,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,114,97,119,91,52,93,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32
+        db 32,32,115,105,122,101,95,116,32,109,97,114,107,61,105,110,45,62,117,115,101,100,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,110,116,32,115,99,97,108,97,114,61,115,99,97,110,95,117,116,102,56,40,105,110,44
+        db 114,97,119,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,115,99,97,108,97,114,60,48,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,114,114,110,111,61,69
+        db 73,76,83,69,81,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,105,110,45,62,102,105,108,101,41,32,105,110,45,62,102,105,108,101,45,62,101,114,114,111,114,61,49,59,10,32,32,32,32,32
+        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,103,111,116,111,32,105,110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32
+        db 32,32,32,32,32,105,102,40,99,104,61,61,39,91,39,32,38,38,32,33,115,99,97,110,95,119,105,100,101,95,115,101,116,40,115,101,116,44,48,44,115,99,97,108,97,114,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32
+        db 32,32,32,32,32,32,32,105,102,40,105,110,45,62,102,105,108,101,32,38,38,32,33,115,116,114,101,97,109,95,117,110,114,101,97,100,40,105,110,45,62,102,105,108,101,44,114,97,119,44,105,110,45,62,117,115,101,100,45,109,97,114,107,41
+        db 41,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,103,111,116,111,32,105,110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32
+        db 32,32,105,110,45,62,117,115,101,100,61,109,97,114,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32
+        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,100,115,116,41,32,100,115,116,91,99,111,117,110,116,93,61,115,99,97,108,97,114,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,43,43,99,111,117,110,116
+        db 59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,99,39,32,38,38,32,99,111,117,110,116,60,119,105,100,116,104,41,32,103,111,116,111,32,105,110,112,117
+        db 116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,99,111,117,110,116,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,115,117,112,112,114,101,115
+        db 115,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,33,61,39,99,39,41,32,100,115,116,91,99,111,117,110,116,93,61,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,43
+        db 43,99,111,110,118,101,114,116,101,100,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32
+        db 32,32,105,102,40,99,104,61,61,39,99,39,32,124,124,32,99,104,61,61,39,115,39,32,124,124,32,99,104,61,61,39,91,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32
+        db 109,97,112,91,52,93,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,114,97,110,107,33,61,114,97,110,107,95,105,110,116,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61
+        db 61,39,91,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,112,61,115,99,97,110,95,115,101,116,40,112,44,109,97,112,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,112
+        db 41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,115,39,41,32,115,99,97,110,95,115,112,97,99,101,40,105,110,41,59,10,32
+        db 32,32,32,32,32,32,32,32,32,32,32,105,102,40,115,99,97,110,95,112,101,101,107,40,105,110,41,60,48,41,32,103,111,116,111,32,105,110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,99
+        db 104,97,114,32,42,100,115,116,61,115,117,112,112,114,101,115,115,63,48,58,115,99,97,110,95,97,114,103,40,97,112,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,115,116,97,114,116,61,105,110,45,62,117
+        db 115,101,100,59,10,32,32,32,32,32,32,32,32,32,32,32,32,119,104,105,108,101,40,119,105,100,116,104,32,38,38,32,115,99,97,110,95,112,101,101,107,40,105,110,41,62,61,48,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32
+        db 32,32,32,32,117,110,115,105,103,110,101,100,32,99,61,115,99,97,110,95,112,101,101,107,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,115,39,32,38,38,32,105,115,115,112
+        db 97,99,101,40,99,41,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,91,39,32,38,38,32,33,40,109,97,112,91,99,47,54,52,93,38,40,49,85,76,60,60,40
+        db 99,37,54,52,41,41,41,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,100,115,116,32,38,38,32,105,110,45,62,102,105,108,101,41,32,100,115,116,91,105,110,45,62,117,115,101,100
+        db 45,115,116,97,114,116,93,61,99,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,115,99,97,110,95,116,97,107,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,45,45,119,105,100,116
+        db 104,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,99,39,32,38,38,32,119,105,100,116,104,41,32,103,111,116,111,32,105,110,112,117,116,95,102,97,105
+        db 108,117,114,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,105,110,45,62,117,115,101,100,61,61,115,116,97,114,116,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,115,117,112
+        db 112,114,101,115,115,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,105,110,45,62,102,105,108,101,41,32,109,101,109,99,112,121,40,100,115,116,44,105,110,45,62,116,101,120,116,43,115,116,97,114,116
+        db 44,105,110,45,62,117,115,101,100,45,115,116,97,114,116,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,104,33,61,39,99,39,41,32,100,115,116,91,105,110,45,62,117,115,101,100,45,115,116,97,114,116
+        db 93,61,48,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,43,43,99,111,110,118,101,114,116,101,100,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,116
+        db 105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,99,104,61,61,39,97,39,32,124,124,32,99,104,61,61,39,65,39,32,124,124,32,99,104,61,61,39,102,39,32,124,124,32,99,104,61,61
+        db 39,70,39,32,124,124,32,99,104,61,61,39,101,39,32,124,124,32,99,104,61,61,39,69,39,32,124,124,32,99,104,61,61,39,103,39,32,124,124,32,99,104,61,61,39,71,39,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,115
+        db 99,97,110,95,115,112,97,99,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,115,99,97,110,95,112,101,101,107,40,105,110,41,60,48,41,32,103,111,116,111,32,105,110,112,117,116,95,102,97,105,108,117,114
+        db 101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,108,111,110,103,32,100,111,117,98,108,101,32,118,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,115,99,97,110,95,102,108,111,97,116,40,105,110,44,119,105,100,116
+        db 104,44,114,97,110,107,44,38,118,41,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,115,117,112,112,114,101,115,115,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,118
+        db 111,105,100,32,42,100,115,116,61,115,99,97,110,95,97,114,103,40,97,112,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,114,97,110,107,61,61,114,97,110,107,95,105,110,116,41,32,42,40,102,108,111,97
+        db 116,32,42,41,100,115,116,61,118,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,40,114,97,110,107,61,61,114,97,110,107,95,108,111,110,103,41,32,42,40,100,111,117,98,108,101,32,42,41,100
+        db 115,116,61,118,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,40,114,97,110,107,61,61,114,97,110,107,95,108,111,110,103,108,111,110,103,41,32,42,40,108,111,110,103,32,100,111,117,98,108,101
+        db 32,42,41,100,115,116,61,118,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,43,43,99,111,110,118,101,114,116,101
+        db 100,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,110,116,32,98,97,115
+        db 101,59,10,32,32,32,32,32,32,32,32,115,119,105,116,99,104,40,99,104,41,32,123,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,112,39,58,32,99,97,115,101,32,39,80,39,58,32,114,97,110,107,61,114,97,110,107,95,112,116
+        db 114,59,32,98,97,115,101,61,49,54,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,105,39,58,32,98,97,115,101,61,48,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101
+        db 32,39,100,39,58,32,99,97,115,101,32,39,117,39,58,32,98,97,115,101,61,49,48,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,111,39,58,32,98,97,115,101,61,56,59,32,98,114,101,97,107,59
+        db 10,32,32,32,32,32,32,32,32,99,97,115,101,32,39,120,39,58,32,99,97,115,101,32,39,88,39,58,32,98,97,115,101,61,49,54,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,100,101,102,97,117,108,116,58,32,114,101
+        db 116,117,114,110,32,99,111,110,118,101,114,116,101,100,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,115,99,97,110,95,115,112,97,99,101,40,105,110,41,59,10,32,32,32,32,32,32,32,32,105,102,40,115,99,97
+        db 110,95,112,101,101,107,40,105,110,41,60,48,41,32,103,111,116,111,32,105,110,112,117,116,95,102,97,105,108,117,114,101,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,118,97,108,117,101,59,10,32
+        db 32,32,32,32,32,32,32,105,102,40,33,115,99,97,110,95,105,110,116,101,103,101,114,40,105,110,44,119,105,100,116,104,44,98,97,115,101,44,38,118,97,108,117,101,41,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,105,102
+        db 40,33,115,117,112,112,114,101,115,115,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,115,99,97,110,95,115,116,111,114,101,40,115,99,97,110,95,97,114,103,40,97,112,41,44,114,97,110,107,44,118,97,108,117,101,41,59,10,32
+        db 32,32,32,32,32,32,32,32,32,32,32,43,43,99,111,110,118,101,114,116,101,100,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,99,111,110,118,101,114,116,101,100,59,10,105,110
+        db 112,117,116,95,102,97,105,108,117,114,101,58,10,32,32,32,32,114,101,116,117,114,110,32,99,111,110,118,101,114,116,101,100,63,99,111,110,118,101,114,116,101,100,58,45,49,59,10,125,10,105,110,116,32,118,102,115,99,97,110,102,40,70,73
+        db 76,69,32,42,102,105,108,101,44,99,111,110,115,116,32,99,104,97,114,32,42,102,111,114,109,97,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,83,99,97,110,73,110,112,117
+        db 116,32,105,110,61,123,102,105,108,101,44,48,44,48,44,115,99,97,110,95,101,109,112,116,121,125,59,10,32,32,32,32,105,110,116,32,114,101,115,117,108,116,61,115,99,97,110,95,102,105,101,108,100,115,40,38,105,110,44,102,111,114,109,97
+        db 116,44,97,112,41,59,10,32,32,32,32,105,102,40,105,110,46,112,101,110,100,105,110,103,62,61,48,41,32,123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,98,121,116,101,61,105,110,46,112,101,110
+        db 100,105,110,103,59,10,32,32,32,32,32,32,32,32,115,116,114,101,97,109,95,117,110,114,101,97,100,40,102,105,108,101,44,38,98,121,116,101,44,49,41,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,114,101,115,117
+        db 108,116,59,10,125,10,105,110,116,32,118,115,99,97,110,102,40,99,111,110,115,116,32,99,104,97,114,32,42,102,111,114,109,97,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32
+        db 114,101,116,117,114,110,32,118,102,115,99,97,110,102,40,115,116,100,105,110,44,102,111,114,109,97,116,44,97,112,41,59,10,125,10,105,110,116,32,118,115,115,99,97,110,102,40,99,111,110,115,116,32,99,104,97,114,32,42,98,117,102,102,101
+        db 114,44,99,111,110,115,116,32,99,104,97,114,32,42,102,111,114,109,97,116,44,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,42,97,112,41,32,123,10,32,32,32,32,83,99,97,110,73,110,112,117,116,32,105,110,61,123,48
+        db 44,40,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,41,98,117,102,102,101,114,44,48,44,115,99,97,110,95,101,109,112,116,121,125,59,10,32,32,32,32,114,101,116,117,114,110,32,115,99,97,110,95,102,105
+        db 101,108,100,115,40,38,105,110,44,102,111,114,109,97,116,44,97,112,41,59,10,125,10,105,110,116,32,102,115,99,97,110,102,40,70,73,76,69,32,42,102,105,108,101,44,99,111,110,115,116,32,99,104,97,114,32,42,102,111,114,109,97,116,44
+        db 46,46,46,41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97
+        db 109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110,32,118,102,115,99,97,110,102,40,102,105,108,101,44,102,111,114,109,97,116,44,38,97,112,41,59,10,125,10,105,110,116,32,115,99,97,110,102
+        db 40,99,111,110,115,116,32,99,104,97,114,32,42,102,111,114,109,97,116,44,46,46,46,41,32,123,10,32,32,32,32,95,95,118,97,95,108,105,115,116,95,115,116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97
+        db 114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59,10,32,32,32,32,114,101,116,117,114,110,32,118,115,99,97,110,102,40,102,111,114,109,97,116,44,38,97,112
+        db 41,59,10,125,10,105,110,116,32,115,115,99,97,110,102,40,99,111,110,115,116,32,99,104,97,114,32,42,115,44,99,111,110,115,116,32,99,104,97,114,32,42,102,111,114,109,97,116,44,46,46,46,41,32,123,10,32,32,32,32,95,95,118,97
+        db 95,108,105,115,116,95,115,116,114,117,99,116,32,97,112,59,10,32,32,32,32,95,95,118,97,95,115,116,97,114,116,40,38,97,112,44,95,95,98,117,105,108,116,105,110,95,102,114,97,109,101,95,97,100,100,114,101,115,115,40,48,41,41,59
+        db 10,32,32,32,32,114,101,116,117,114,110,32,118,115,115,99,97,110,102,40,115,44,102,111,114,109,97,116,44,38,97,112,41,59,10,125,10,116,121,112,101,100,101,102,32,108,111,110,103,32,116,105,109,101,95,116,59,10,116,121,112,101,100,101
+        db 102,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,99,108,111,99,107,95,116,59,10,35,100,101,102,105,110,101,32,67,76,79,67,75,83,95,80,69,82,95,83,69,67,32,49,48,48,10,99,108,111,99,107,95,116,32,99,108,111,99
+        db 107,40,118,111,105,100,41,59,10,115,116,114,117,99,116,32,116,109,32,123,10,32,32,32,32,105,110,116,32,116,109,95,115,101,99,44,32,116,109,95,109,105,110,44,32,116,109,95,104,111,117,114,44,32,116,109,95,109,100,97,121,44,32,116
+        db 109,95,109,111,110,44,32,116,109,95,121,101,97,114,59,10,32,32,32,32,105,110,116,32,116,109,95,119,100,97,121,44,32,116,109,95,121,100,97,121,44,32,116,109,95,105,115,100,115,116,59,10,125,59,10,116,105,109,101,95,116,32,116,105
+        db 109,101,40,116,105,109,101,95,116,32,42,41,59,10,115,116,114,117,99,116,32,116,109,32,42,103,109,116,105,109,101,95,114,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,44,115,116,114,117,99,116,32,116,109,32,42,41,59,10,115
+        db 116,114,117,99,116,32,116,109,32,42,108,111,99,97,108,116,105,109,101,95,114,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,44,115,116,114,117,99,116,32,116,109,32,42,41,59,10,115,116,114,117,99,116,32,116,109,32,42,103,109
+        db 116,105,109,101,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,41,59,10,115,116,114,117,99,116,32,116,109,32,42,108,111,99,97,108,116,105,109,101,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,41,59,10,116,105,109,101
+        db 95,116,32,109,107,116,105,109,101,40,115,116,114,117,99,116,32,116,109,32,42,41,59,10,100,111,117,98,108,101,32,100,105,102,102,116,105,109,101,40,116,105,109,101,95,116,44,116,105,109,101,95,116,41,59,10,115,105,122,101,95,116,32,115
+        db 116,114,102,116,105,109,101,40,99,104,97,114,32,42,44,115,105,122,101,95,116,44,99,111,110,115,116,32,99,104,97,114,32,42,44,99,111,110,115,116,32,115,116,114,117,99,116,32,116,109,32,42,41,59,10,99,104,97,114,32,42,97,115,99
+        db 116,105,109,101,40,99,111,110,115,116,32,115,116,114,117,99,116,32,116,109,32,42,41,59,10,99,104,97,114,32,42,97,115,99,116,105,109,101,95,114,40,99,111,110,115,116,32,115,116,114,117,99,116,32,116,109,32,42,44,99,104,97,114,32
+        db 42,41,59,10,99,104,97,114,32,42,99,116,105,109,101,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,41,59,10,99,104,97,114,32,42,99,116,105,109,101,95,114,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,44,99,104
+        db 97,114,32,42,41,59,10,47,42,32,84,104,101,32,103,117,101,115,116,32,82,84,67,32,104,97,115,32,110,111,32,116,105,109,101,122,111,110,101,32,115,101,114,118,105,99,101,46,32,84,114,101,97,116,32,105,116,115,32,114,101,97,100,105
+        db 110,103,115,32,97,115,32,85,84,67,46,32,42,47,10,115,116,97,116,105,99,32,117,110,115,105,103,110,101,100,32,114,116,99,95,98,99,100,40,117,110,115,105,103,110,101,100,32,110,41,32,123,32,114,101,116,117,114,110,32,40,110,47,49
+        db 48,41,42,49,54,43,110,37,49,48,59,32,125,10,107,115,121,115,95,116,105,109,101,95,116,32,95,107,115,121,115,95,103,101,116,95,116,105,109,101,40,118,111,105,100,41,32,123,10,32,32,32,32,108,111,110,103,32,118,61,107,54,52,95
+        db 99,97,108,108,40,49,51,44,51,44,48,44,48,44,48,41,59,10,32,32,32,32,107,115,121,115,95,116,105,109,101,95,116,32,116,59,10,32,32,32,32,116,46,118,97,108,61,118,60,48,32,63,32,126,48,85,32,58,32,114,116,99,95,98
+        db 99,100,40,118,62,62,49,54,41,124,40,114,116,99,95,98,99,100,40,40,118,62,62,56,41,38,50,53,53,41,60,60,56,41,124,40,114,116,99,95,98,99,100,40,118,38,50,53,53,41,60,60,49,54,41,59,10,32,32,32,32,114,101,116
+        db 117,114,110,32,116,59,10,125,10,107,115,121,115,95,100,97,116,101,95,116,32,95,107,115,121,115,95,103,101,116,95,100,97,116,101,40,118,111,105,100,41,32,123,10,32,32,32,32,108,111,110,103,32,118,61,107,54,52,95,99,97,108,108,40
+        db 49,51,44,48,44,48,44,48,44,48,41,59,10,32,32,32,32,107,115,121,115,95,100,97,116,101,95,116,32,100,59,10,32,32,32,32,100,46,118,97,108,61,118,60,61,48,32,63,32,126,48,85,32,58,32,114,116,99,95,98,99,100,40,40
+        db 118,62,62,49,54,41,37,49,48,48,41,124,40,114,116,99,95,98,99,100,40,40,118,62,62,56,41,38,50,53,53,41,60,60,56,41,124,40,114,116,99,95,98,99,100,40,118,38,50,53,53,41,60,60,49,54,41,59,10,32,32,32,32,114
+        db 101,116,117,114,110,32,100,59,10,125,10,115,116,97,116,105,99,32,108,111,110,103,32,102,108,111,111,114,95,100,105,118,40,108,111,110,103,32,110,44,108,111,110,103,32,100,41,32,123,32,114,101,116,117,114,110,32,110,47,100,45,40,110,37
+        db 100,60,48,41,59,32,125,10,115,116,97,116,105,99,32,108,111,110,103,32,106,97,110,49,40,108,111,110,103,32,121,101,97,114,41,32,123,10,32,32,32,32,108,111,110,103,32,121,61,121,101,97,114,45,49,59,10,32,32,32,32,114,101,116
+        db 117,114,110,32,121,42,51,54,53,43,102,108,111,111,114,95,100,105,118,40,121,44,52,41,45,102,108,111,111,114,95,100,105,118,40,121,44,49,48,48,41,43,102,108,111,111,114,95,100,105,118,40,121,44,52,48,48,41,45,55,49,57,49,54
+        db 50,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,109,111,110,116,104,95,100,97,121,115,40,108,111,110,103,32,121,101,97,114,44,105,110,116,32,109,41,32,123,10,32,32,32,32,115,116,97,116,105,99,32,99,111,110,115,116,32,99
+        db 104,97,114,32,100,97,121,115,91,93,61,123,51,49,44,50,56,44,51,49,44,51,48,44,51,49,44,51,48,44,51,49,44,51,49,44,51,48,44,51,49,44,51,48,44,51,49,125,59,10,32,32,32,32,114,101,116,117,114,110,32,100,97,121
+        db 115,91,109,93,43,40,109,61,61,49,32,38,38,32,121,101,97,114,37,52,61,61,48,32,38,38,32,40,121,101,97,114,37,49,48,48,33,61,48,32,124,124,32,121,101,97,114,37,52,48,48,61,61,48,41,41,59,10,125,10,115,116,114,117
+        db 99,116,32,116,109,32,42,103,109,116,105,109,101,95,114,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,115,116,97,109,112,44,115,116,114,117,99,116,32,116,109,32,42,111,117,116,41,32,123,10,32,32,32,32,105,102,40,33,115,116
+        db 97,109,112,32,124,124,32,33,111,117,116,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,108,111,110,103,32,100,97,121,115,61,102,108,111,111,114,95,100,105,118,40,42,115,116,97,109,112,44,56,54,52,48,48,41,44,32,115,101
+        db 99,115,61,42,115,116,97,109,112,37,56,54,52,48,48,59,10,32,32,32,32,105,102,40,115,101,99,115,60,48,41,32,115,101,99,115,43,61,56,54,52,48,48,59,10,32,32,32,32,47,42,32,69,97,99,104,32,71,114,101,103,111,114,105
+        db 97,110,32,99,121,99,108,101,32,99,111,110,116,97,105,110,115,32,101,120,97,99,116,108,121,32,49,52,54,48,57,55,32,100,97,121,115,46,32,42,47,10,32,32,32,32,108,111,110,103,32,121,101,97,114,61,49,57,55,48,43,102,108,111
+        db 111,114,95,100,105,118,40,100,97,121,115,42,52,48,48,44,49,52,54,48,57,55,41,59,10,32,32,32,32,119,104,105,108,101,40,106,97,110,49,40,121,101,97,114,41,62,100,97,121,115,41,32,121,101,97,114,45,45,59,10,32,32,32,32
+        db 119,104,105,108,101,40,106,97,110,49,40,121,101,97,114,43,49,41,60,61,100,97,121,115,41,32,121,101,97,114,43,43,59,10,32,32,32,32,105,102,40,121,101,97,114,45,49,57,48,48,32,60,32,45,50,49,52,55,52,56,51,54,52,56
+        db 76,32,124,124,32,121,101,97,114,45,49,57,48,48,32,62,32,50,49,52,55,52,56,51,54,52,55,76,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,111,117,116,45,62,116,109,95,121,101,97,114,61,121,101,97,114,45,49,57
+        db 48,48,59,10,32,32,32,32,111,117,116,45,62,116,109,95,121,100,97,121,61,100,97,121,115,45,106,97,110,49,40,121,101,97,114,41,59,10,32,32,32,32,111,117,116,45,62,116,109,95,119,100,97,121,61,40,40,100,97,121,115,43,52,41
+        db 37,55,43,55,41,37,55,59,10,32,32,32,32,105,110,116,32,105,61,48,44,100,97,121,61,111,117,116,45,62,116,109,95,121,100,97,121,59,10,32,32,32,32,119,104,105,108,101,40,100,97,121,62,61,109,111,110,116,104,95,100,97,121,115
+        db 40,121,101,97,114,44,105,41,41,32,123,32,100,97,121,45,61,109,111,110,116,104,95,100,97,121,115,40,121,101,97,114,44,105,41,59,32,105,43,43,59,32,125,10,32,32,32,32,111,117,116,45,62,116,109,95,109,111,110,61,105,59,10,32
+        db 32,32,32,111,117,116,45,62,116,109,95,109,100,97,121,61,100,97,121,43,49,59,10,32,32,32,32,111,117,116,45,62,116,109,95,105,115,100,115,116,61,48,59,10,32,32,32,32,111,117,116,45,62,116,109,95,104,111,117,114,61,115,101,99
+        db 115,47,51,54,48,48,59,10,32,32,32,32,111,117,116,45,62,116,109,95,109,105,110,61,115,101,99,115,47,54,48,37,54,48,59,10,32,32,32,32,111,117,116,45,62,116,109,95,115,101,99,61,115,101,99,115,37,54,48,59,10,32,32,32
+        db 32,114,101,116,117,114,110,32,111,117,116,59,10,125,10,115,116,114,117,99,116,32,116,109,32,42,108,111,99,97,108,116,105,109,101,95,114,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,116,44,115,116,114,117,99,116,32,116,109,32
+        db 42,111,117,116,41,32,123,32,114,101,116,117,114,110,32,103,109,116,105,109,101,95,114,40,116,44,111,117,116,41,59,32,125,10,115,116,114,117,99,116,32,116,109,32,42,103,109,116,105,109,101,40,99,111,110,115,116,32,116,105,109,101,95,116
+        db 32,42,116,41,32,123,32,115,116,97,116,105,99,32,115,116,114,117,99,116,32,116,109,32,98,117,102,59,32,114,101,116,117,114,110,32,103,109,116,105,109,101,95,114,40,116,44,38,98,117,102,41,59,32,125,10,115,116,114,117,99,116,32,116
+        db 109,32,42,108,111,99,97,108,116,105,109,101,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,116,41,32,123,32,114,101,116,117,114,110,32,103,109,116,105,109,101,40,116,41,59,32,125,10,116,105,109,101,95,116,32,109,107,116,105,109
+        db 101,40,115,116,114,117,99,116,32,116,109,32,42,105,110,41,32,123,10,32,32,32,32,105,102,40,33,105,110,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,108,111,110,103,32,99,97,114,114,121,61,102,108,111,111,114,95,100
+        db 105,118,40,105,110,45,62,116,109,95,109,111,110,44,49,50,41,59,10,32,32,32,32,108,111,110,103,32,121,101,97,114,61,49,57,48,48,76,43,105,110,45,62,116,109,95,121,101,97,114,43,99,97,114,114,121,59,10,32,32,32,32,108,111
+        db 110,103,32,100,97,121,61,106,97,110,49,40,121,101,97,114,41,43,105,110,45,62,116,109,95,109,100,97,121,45,49,59,10,32,32,32,32,102,111,114,40,105,110,116,32,105,61,48,59,105,60,105,110,45,62,116,109,95,109,111,110,45,99,97
+        db 114,114,121,42,49,50,59,105,43,43,41,32,100,97,121,43,61,109,111,110,116,104,95,100,97,121,115,40,121,101,97,114,44,105,41,59,10,32,32,32,32,116,105,109,101,95,116,32,114,101,115,117,108,116,61,100,97,121,42,56,54,52,48,48
+        db 43,105,110,45,62,116,109,95,104,111,117,114,42,51,54,48,48,76,43,105,110,45,62,116,109,95,109,105,110,42,54,48,76,43,105,110,45,62,116,109,95,115,101,99,59,10,32,32,32,32,114,101,116,117,114,110,32,103,109,116,105,109,101,95
+        db 114,40,38,114,101,115,117,108,116,44,105,110,41,63,114,101,115,117,108,116,58,45,49,59,10,125,10,116,105,109,101,95,116,32,116,105,109,101,40,116,105,109,101,95,116,32,42,111,117,116,41,32,123,10,32,32,32,32,116,105,109,101,95,116
+        db 32,114,101,115,117,108,116,61,45,49,59,10,32,32,32,32,102,111,114,40,105,110,116,32,105,61,48,59,105,60,51,59,105,43,43,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,100,97,116,101,61,107,54,52,95,99,97,108
+        db 108,40,49,51,44,48,44,48,44,48,44,48,41,44,32,99,108,111,99,107,61,107,54,52,95,99,97,108,108,40,49,51,44,51,44,48,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,100,97,116,101,60,61,48,32,124,124
+        db 32,99,108,111,99,107,60,48,32,124,124,32,100,97,116,101,33,61,107,54,52,95,99,97,108,108,40,49,51,44,48,44,48,44,48,44,48,41,41,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,115,116,114,117,99,116
+        db 32,116,109,32,118,59,10,32,32,32,32,32,32,32,32,118,46,116,109,95,121,101,97,114,61,40,100,97,116,101,62,62,49,54,41,45,49,57,48,48,59,10,32,32,32,32,32,32,32,32,118,46,116,109,95,109,111,110,61,40,40,100,97,116
+        db 101,62,62,56,41,38,50,53,53,41,45,49,59,10,32,32,32,32,32,32,32,32,118,46,116,109,95,109,100,97,121,61,100,97,116,101,38,50,53,53,59,10,32,32,32,32,32,32,32,32,118,46,116,109,95,104,111,117,114,61,99,108,111,99
+        db 107,62,62,49,54,59,10,32,32,32,32,32,32,32,32,118,46,116,109,95,109,105,110,61,40,99,108,111,99,107,62,62,56,41,38,50,53,53,59,10,32,32,32,32,32,32,32,32,118,46,116,109,95,115,101,99,61,99,108,111,99,107,38,50
+        db 53,53,59,10,32,32,32,32,32,32,32,32,114,101,115,117,108,116,61,109,107,116,105,109,101,40,38,118,41,59,10,32,32,32,32,32,32,32,32,98,114,101,97,107,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,111,117,116,41,32
+        db 42,111,117,116,61,114,101,115,117,108,116,59,10,32,32,32,32,114,101,116,117,114,110,32,114,101,115,117,108,116,59,10,125,10,100,111,117,98,108,101,32,100,105,102,102,116,105,109,101,40,116,105,109,101,95,116,32,97,44,116,105,109,101,95
+        db 116,32,98,41,32,123,10,32,32,32,32,105,102,40,40,97,60,48,41,61,61,40,98,60,48,41,41,32,114,101,116,117,114,110,32,40,100,111,117,98,108,101,41,40,97,45,98,41,59,10,32,32,32,32,114,101,116,117,114,110,32,40,100,111
+        db 117,98,108,101,41,97,45,40,100,111,117,98,108,101,41,98,59,10,125,10,10,47,42,32,83,89,83,95,83,89,83,84,69,77,46,85,80,84,73,77,69,32,114,101,116,117,114,110,115,32,110,97,110,111,115,101,99,111,110,100,115,32,105,110
+        db 32,82,65,88,32,97,110,100,32,49,48,48,32,72,122,32,116,105,99,107,115,32,105,110,32,82,68,88,46,32,42,47,10,117,110,115,105,103,110,101,100,32,108,111,110,103,32,95,107,115,121,115,95,103,101,116,95,110,115,95,99,111,117,110
+        db 116,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,107,54,52,95,99,97,108,108,40,49,51,44,49,54,52,44,48,44,48,44,48,41,59,32,125,10,99,108,111,99,107,95,116,32,99,108,111,99,107,40,118,111,105,100,41,32,123
+        db 32,114,101,116,117,114,110,32,107,54,52,95,99,97,108,108,54,40,49,51,44,49,54,52,44,48,44,48,44,48,44,48,44,48,41,46,98,121,116,101,115,59,32,125,10,117,110,115,105,103,110,101,100,32,95,107,115,121,115,95,103,101,116,95
+        db 116,105,99,107,95,99,111,117,110,116,40,118,111,105,100,41,32,123,32,114,101,116,117,114,110,32,40,117,110,115,105,103,110,101,100,41,99,108,111,99,107,40,41,59,32,125,10,10,10,105,110,116,32,116,111,108,111,119,101,114,40,105,110,116
+        db 32,99,41,10,123,10,32,32,32,32,105,102,32,40,105,115,117,112,112,101,114,40,99,41,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,99,32,124,32,51,50,59,10,32,32,32,32,114,101,116,117,114,110,32,99,59,10,125
+        db 10,10,10,10,105,110,116,32,116,111,117,112,112,101,114,40,105,110,116,32,99,41,10,123,10,32,32,32,32,105,102,32,40,105,115,108,111,119,101,114,40,99,41,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,99,32,38,32
+        db 48,120,53,102,59,10,32,32,32,32,114,101,116,117,114,110,32,99,59,10,125,10,10,10,10,105,110,116,32,97,98,115,40,105,110,116,32,97,41,10,123,10,32,32,32,32,114,101,116,117,114,110,32,97,32,62,32,48,32,63,32,97,32,58
+        db 32,45,97,59,10,125,10,10,10,108,111,110,103,32,108,97,98,115,40,108,111,110,103,32,97,41,10,123,10,32,32,32,32,114,101,116,117,114,110,32,97,32,62,32,48,32,63,32,97,32,58,32,45,97,59,10,125,10,10,10,108,111,110,103
+        db 32,108,111,110,103,32,108,108,97,98,115,40,108,111,110,103,32,108,111,110,103,32,97,41,10,123,10,32,32,32,32,114,101,116,117,114,110,32,97,32,62,32,48,32,63,32,97,32,58,32,45,97,59,10,125,10,10,10,10,115,116,97,116,105
+        db 99,32,117,105,110,116,54,52,95,116,32,115,101,101,100,59,10,10,118,111,105,100,32,115,114,97,110,100,40,117,110,115,105,103,110,101,100,32,115,41,10,123,10,32,32,32,32,115,101,101,100,32,61,32,115,32,45,32,49,59,10,125,10,10
+        db 105,110,116,32,114,97,110,100,40,118,111,105,100,41,10,123,10,32,32,32,32,115,101,101,100,32,61,32,54,51,54,52,49,51,54,50,50,51,56,52,54,55,57,51,48,48,53,85,76,76,32,42,32,115,101,101,100,32,43,32,49,59,10,32
+        db 32,32,32,114,101,116,117,114,110,32,115,101,101,100,32,62,62,32,51,51,59,10,125,10,10,10,10,118,111,105,100,32,42,109,101,109,99,99,112,121,40,118,111,105,100,32,42,114,101,115,116,114,105,99,116,32,100,101,115,116,44,32,99,111
+        db 110,115,116,32,118,111,105,100,32,42,114,101,115,116,114,105,99,116,32,115,114,99,44,32,105,110,116,32,99,44,32,115,105,122,101,95,116,32,110,41,10,123,10,9,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,100,32,61,32,100
+        db 101,115,116,59,10,9,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,115,32,61,32,115,114,99,59,10,10,9,99,32,61,32,40,117,110,115,105,103,110,101,100,32,99,104,97,114,41,99,59,10,9,102,111,114
+        db 32,40,59,32,110,32,38,38,32,40,42,100,61,42,115,41,33,61,99,59,32,110,45,45,44,32,115,43,43,44,32,100,43,43,41,59,10,10,116,97,105,108,58,10,9,105,102,32,40,110,41,32,114,101,116,117,114,110,32,100,43,49,59,10
+        db 9,114,101,116,117,114,110,32,48,59,10,125,10,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,49,57,57,52,32,68,74,32,68,101,108,111,114,105,101,44,32,115,101,101,32,67,79,80,89,73,78,71,46,68,74,32,102
+        db 111,114,32,100,101,116,97,105,108,115,32,42,47,10,10,10,105,110,116,32,115,116,114,99,111,108,108,40,99,111,110,115,116,32,99,104,97,114,42,32,115,49,44,32,99,111,110,115,116,32,99,104,97,114,42,32,115,50,41,10,123,10,32,32
+        db 32,32,114,101,116,117,114,110,32,115,116,114,99,109,112,40,115,49,44,32,115,50,41,59,10,125,10,10,99,104,97,114,42,32,98,97,115,101,110,97,109,101,40,99,104,97,114,42,32,115,41,10,123,10,32,32,32,32,115,105,122,101,95,116
+        db 32,105,59,10,32,32,32,32,105,102,32,40,33,115,32,124,124,32,33,42,115,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,34,46,34,59,10,32,32,32,32,105,32,61,32,115,116,114,108,101,110,40,115,41,32,45,32,49
+        db 59,10,32,32,32,32,102,111,114,32,40,59,32,105,32,38,38,32,115,91,105,93,32,61,61,32,39,47,39,59,32,105,45,45,41,10,32,32,32,32,32,32,32,32,115,91,105,93,32,61,32,48,59,10,32,32,32,32,102,111,114,32,40,59
+        db 32,105,32,38,38,32,115,91,105,32,45,32,49,93,32,33,61,32,39,47,39,59,32,105,45,45,41,10,32,32,32,32,32,32,32,32,59,10,32,32,32,32,114,101,116,117,114,110,32,115,32,43,32,105,59,10,125,10,10,99,104,97,114,42
+        db 32,100,105,114,110,97,109,101,40,99,104,97,114,42,32,115,41,10,123,10,32,32,32,32,115,105,122,101,95,116,32,105,59,10,32,32,32,32,105,102,32,40,33,115,32,124,124,32,33,42,115,41,10,32,32,32,32,32,32,32,32,114,101,116
+        db 117,114,110,32,34,46,34,59,10,32,32,32,32,105,32,61,32,115,116,114,108,101,110,40,115,41,32,45,32,49,59,10,32,32,32,32,102,111,114,32,40,59,32,115,91,105,93,32,61,61,32,39,47,39,59,32,105,45,45,41,10,32,32,32
+        db 32,32,32,32,32,105,102,32,40,33,105,41,10,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,34,47,34,59,10,32,32,32,32,102,111,114,32,40,59,32,115,91,105,93,32,33,61,32,39,47,39,59,32,105,45,45
+        db 41,10,32,32,32,32,32,32,32,32,105,102,32,40,33,105,41,10,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,34,46,34,59,10,32,32,32,32,102,111,114,32,40,59,32,115,91,105,93,32,61,61,32,39,47,39
+        db 59,32,105,45,45,41,10,32,32,32,32,32,32,32,32,105,102,32,40,33,105,41,10,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,34,47,34,59,10,32,32,32,32,115,91,105,32,43,32,49,93,32,61,32,48,59
+        db 10,32,32,32,32,114,101,116,117,114,110,32,115,59,10,125,10,0
 ktcc_L_str_1908:
         db 95,95,107,54,52,95,115,116,97,114,116,0
         align 16
@@ -67063,47 +67064,50 @@ link_runtime.dir_symbols:
         dq ktcc_L_str_1924
         dq ktcc_L_str_1925
         dq ktcc_L_str_1926
+        dq ktcc_L_str_1927
         dq 0
 ktcc_L_str_1914:
-        db 103,101,116,99,119,100,0
+        db 115,116,97,116,0
 ktcc_L_str_1915:
-        db 115,101,116,99,119,100,0
+        db 103,101,116,99,119,100,0
 ktcc_L_str_1916:
-        db 99,104,100,105,114,0
+        db 115,101,116,99,119,100,0
 ktcc_L_str_1917:
-        db 109,107,100,105,114,0
+        db 99,104,100,105,114,0
 ktcc_L_str_1918:
-        db 114,109,100,105,114,0
+        db 109,107,100,105,114,0
 ktcc_L_str_1919:
-        db 111,112,101,110,100,105,114,0
+        db 114,109,100,105,114,0
 ktcc_L_str_1920:
-        db 114,101,97,100,100,105,114,0
+        db 111,112,101,110,100,105,114,0
 ktcc_L_str_1921:
-        db 99,108,111,115,101,100,105,114,0
+        db 114,101,97,100,100,105,114,0
 ktcc_L_str_1922:
-        db 116,101,108,108,100,105,114,0
+        db 99,108,111,115,101,100,105,114,0
 ktcc_L_str_1923:
-        db 115,101,101,107,100,105,114,0
+        db 116,101,108,108,100,105,114,0
 ktcc_L_str_1924:
-        db 114,101,119,105,110,100,100,105,114,0
+        db 115,101,101,107,100,105,114,0
 ktcc_L_str_1925:
-        db 115,116,114,101,114,114,111,114,0
+        db 114,101,119,105,110,100,100,105,114,0
 ktcc_L_str_1926:
+        db 115,116,114,101,114,114,111,114,0
+ktcc_L_str_1927:
         db 112,101,114,114,111,114,0
         align 16
 link_runtime.loader_symbols:
-        dq ktcc_L_str_1927
         dq ktcc_L_str_1928
         dq ktcc_L_str_1929
         dq ktcc_L_str_1930
+        dq ktcc_L_str_1931
         dq 0
-ktcc_L_str_1927:
-        db 100,108,111,112,101,110,0
 ktcc_L_str_1928:
-        db 100,108,99,108,111,115,101,0
+        db 100,108,111,112,101,110,0
 ktcc_L_str_1929:
-        db 100,108,115,121,109,0
+        db 100,108,99,108,111,115,101,0
 ktcc_L_str_1930:
+        db 100,108,115,121,109,0
+ktcc_L_str_1931:
         db 100,108,101,114,114,111,114,0
         align 16
 loader_source:
@@ -67187,45 +67191,74 @@ loader_source:
         db 100,32,109,111,100,117,108,101,32,104,97,110,100,108,101,34,41,59,10,32,32,32,32,114,101,116,117,114,110,32,45,49,59,10,125,10,0
         align 16
 directory_source:
-        db 35,100,101,102,105,110,101,32,78,85,76,76,32,40,40,118,111,105,100,32,42,41,48,41,10,35,105,102,110,100,101,102,32,75,54,52,95,69,82,82,78,79,95,72,10,35,100,101,102,105,110,101,32,75,54,52,95,69,82,82,78,79,95,72
-        db 10,101,120,116,101,114,110,32,105,110,116,32,101,114,114,110,111,59,10,101,120,116,101,114,110,32,105,110,116,32,95,95,101,114,114,110,111,59,10,35,100,101,102,105,110,101,32,69,73,78,86,65,76,32,50,50,10,35,100,101,102,105,110,101
-        db 32,69,82,65,78,71,69,32,51,52,10,35,100,101,102,105,110,101,32,69,78,79,84,83,85,80,32,32,32,50,32,32,47,47,32,70,117,110,99,116,105,111,110,32,105,115,32,110,111,116,32,115,117,112,112,111,114,116,101,100,10,35,100,101
-        db 102,105,110,101,32,69,85,78,75,78,70,83,32,32,32,51,32,32,47,47,32,85,110,107,110,111,119,110,32,102,105,108,101,32,115,121,115,116,101,109,10,35,100,101,102,105,110,101,32,69,78,79,84,70,79,85,78,68,32,53,32,32,47,47
-        db 32,70,105,108,101,32,110,111,116,32,102,111,117,110,100,10,35,100,101,102,105,110,101,32,69,69,79,70,32,32,32,32,32,32,54,32,32,47,47,32,69,110,100,32,111,102,32,102,105,108,101,10,35,100,101,102,105,110,101,32,69,70,65,85
-        db 76,84,32,32,32,32,55,32,32,47,47,32,80,111,105,110,116,101,114,32,108,105,101,115,32,111,117,116,115,105,100,101,32,111,102,32,97,112,112,108,105,99,97,116,105,111,110,32,109,101,109,111,114,121,10,35,100,101,102,105,110,101,32,69
-        db 68,81,85,79,84,32,32,32,32,56,32,32,47,47,32,68,105,115,107,32,105,115,32,102,117,108,108,10,35,100,101,102,105,110,101,32,69,70,83,32,32,32,32,32,32,32,57,32,32,47,47,32,70,105,108,101,32,115,121,115,116,101,109,32
-        db 101,114,114,111,114,10,35,100,101,102,105,110,101,32,69,65,67,67,69,83,32,32,32,32,49,48,32,47,47,32,65,99,99,101,115,115,32,100,101,110,105,101,100,10,35,100,101,102,105,110,101,32,69,68,69,86,32,32,32,32,32,32,49,49
-        db 32,47,47,32,68,101,118,105,99,101,32,101,114,114,111,114,10,35,100,101,102,105,110,101,32,69,78,79,77,69,77,70,83,32,32,49,50,32,47,47,32,70,105,108,101,32,115,121,115,116,101,109,32,114,101,113,117,105,114,101,115,32,109,111
-        db 114,101,32,109,101,109,111,114,121,10,10,35,100,101,102,105,110,101,32,69,78,79,77,69,77,32,32,32,51,48,32,47,47,32,78,111,116,32,101,110,111,117,103,104,32,109,101,109,111,114,121,10,35,100,101,102,105,110,101,32,69,78,79,69
-        db 88,69,67,32,32,51,49,32,47,47,32,73,115,32,110,111,116,32,101,120,101,99,117,116,97,98,108,101,10,35,100,101,102,105,110,101,32,69,80,82,79,67,76,73,77,32,51,50,32,47,47,32,84,111,111,32,109,97,110,121,32,112,114,111
-        db 99,101,115,115,101,115,10,10,35,100,101,102,105,110,101,32,69,68,79,77,32,32,32,53,48,32,47,47,32,78,117,109,101,114,105,99,97,108,32,97,114,103,117,109,101,110,116,32,111,117,116,32,111,102,32,100,111,109,97,105,110,10,35,100
-        db 101,102,105,110,101,32,69,73,76,83,69,81,32,53,50,32,47,47,32,73,108,108,101,103,97,108,32,98,121,116,101,32,115,101,113,117,101,110,99,101,10,10,35,100,101,102,105,110,101,32,69,78,79,66,85,70,83,32,32,32,32,32,32,54
-        db 48,32,47,47,32,66,114,111,107,101,110,32,98,117,102,102,101,114,10,35,100,101,102,105,110,101,32,69,73,78,80,82,79,71,82,69,83,83,32,32,54,49,32,47,47,32,79,112,101,114,97,116,105,111,110,32,110,111,119,32,105,110,32,112
-        db 114,111,103,114,101,115,115,10,35,100,101,102,105,110,101,32,69,79,80,78,79,84,83,85,80,80,32,32,32,54,50,32,47,47,32,79,112,101,114,97,116,105,111,110,32,110,111,116,32,115,117,112,112,111,114,116,101,100,32,111,110,32,116,114
-        db 97,110,115,112,111,114,116,32,101,110,100,112,111,105,110,116,10,35,100,101,102,105,110,101,32,69,87,79,85,76,68,66,76,79,67,75,32,32,54,51,32,47,47,32,79,112,101,114,97,116,105,111,110,32,119,111,117,108,100,32,98,108,111,99
-        db 107,10,35,100,101,102,105,110,101,32,69,78,79,84,67,79,78,78,32,32,32,32,32,54,52,32,47,47,32,84,114,97,110,115,112,111,114,116,32,101,110,100,112,111,105,110,116,32,105,115,32,110,111,116,32,99,111,110,110,101,99,116,101,100
-        db 10,35,100,101,102,105,110,101,32,69,65,76,82,69,65,68,89,32,32,32,32,32,54,53,32,47,47,32,79,112,101,114,97,116,105,111,110,32,97,108,114,101,97,100,121,32,105,110,32,112,114,111,103,114,101,115,115,10,35,100,101,102,105,110
-        db 101,32,69,77,83,71,83,73,90,69,32,32,32,32,32,54,54,32,47,47,32,77,101,115,115,97,103,101,32,116,111,111,32,108,111,110,103,10,35,100,101,102,105,110,101,32,69,65,68,68,82,73,78,85,83,69,32,32,32,54,55,32,47,47
-        db 32,65,100,100,114,101,115,115,32,97,108,114,101,97,100,121,32,105,110,32,117,115,101,10,35,100,101,102,105,110,101,32,69,67,79,78,78,82,69,70,85,83,69,68,32,54,56,32,47,47,32,67,111,110,110,101,99,116,105,111,110,32,114,101
-        db 102,117,115,101,100,10,35,100,101,102,105,110,101,32,69,67,79,78,78,82,69,83,69,84,32,32,32,54,57,32,47,47,32,67,111,110,110,101,99,116,105,111,110,32,114,101,115,101,116,32,98,121,32,112,101,101,114,10,35,100,101,102,105,110
-        db 101,32,69,73,83,67,79,78,78,32,32,32,32,32,32,55,48,32,47,47,32,84,114,97,110,115,112,111,114,116,32,101,110,100,112,111,105,110,116,32,105,115,32,97,108,114,101,97,100,121,32,99,111,110,110,101,99,116,101,100,10,35,100,101
-        db 102,105,110,101,32,69,84,73,77,69,68,79,85,84,32,32,32,32,55,49,32,47,47,32,67,111,110,110,101,99,116,105,111,110,32,116,105,109,101,100,32,111,117,116,10,35,100,101,102,105,110,101,32,69,67,79,78,78,65,66,79,82,84,69
-        db 68,32,55,50,32,47,47,32,83,111,102,116,119,97,114,101,32,99,97,117,115,101,100,32,99,111,110,110,101,99,116,105,111,110,32,97,98,111,114,116,10,35,100,101,102,105,110,101,32,69,69,88,73,83,84,32,49,55,10,35,100,101,102,105
-        db 110,101,32,69,66,85,83,89,32,49,54,10,35,100,101,102,105,110,101,32,69,78,79,69,78,84,32,69,78,79,84,70,79,85,78,68,10,35,100,101,102,105,110,101,32,69,73,79,32,69,70,83,10,35,100,101,102,105,110,101,32,69,73,83
-        db 68,73,82,32,56,51,10,35,100,101,102,105,110,101,32,69,79,86,69,82,70,76,79,87,32,56,53,10,35,100,101,102,105,110,101,32,69,66,65,68,70,32,56,54,10,35,100,101,102,105,110,101,32,69,83,80,73,80,69,32,56,55,10,35
-        db 100,101,102,105,110,101,32,69,80,73,80,69,32,56,56,10,35,101,110,100,105,102,10,35,105,102,110,100,101,102,32,95,68,73,82,95,72,95,10,35,100,101,102,105,110,101,32,95,68,73,82,95,72,95,10,10,10,35,100,101,102,105,110,101
-        db 32,80,65,84,72,95,77,65,88,32,52,48,57,54,10,105,110,116,32,99,104,100,105,114,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,41,59,10,10,99,104,97,114,42,32,103,101,116,99,119,100,40,99,104,97,114,42,32
-        db 98,117,102,44,32,117,110,115,105,103,110,101,100,32,115,105,122,101,41,59,10,118,111,105,100,32,115,101,116,99,119,100,40,99,111,110,115,116,32,99,104,97,114,42,32,99,119,100,41,59,10,105,110,116,32,114,109,100,105,114,40,99,111,110
-        db 115,116,32,99,104,97,114,42,32,100,105,114,41,59,10,105,110,116,32,109,107,100,105,114,40,99,111,110,115,116,32,99,104,97,114,42,32,100,105,114,41,59,10,10,35,101,110,100,105,102,10,47,42,32,67,111,112,121,114,105,103,104,116,32
-        db 40,67,41,32,50,48,50,49,32,76,111,103,97,101,118,32,77,97,120,105,109,32,40,116,117,114,98,111,99,97,116,50,48,48,49,41,44,32,71,80,76,118,50,32,42,47,10,10,35,105,102,110,100,101,102,32,95,68,73,82,69,78,84,95
-        db 72,95,10,35,100,101,102,105,110,101,32,95,68,73,82,69,78,84,95,72,95,10,10,10,10,10,35,100,101,102,105,110,101,32,73,83,95,70,79,76,68,69,82,32,49,54,10,35,100,101,102,105,110,101,32,73,83,95,70,73,76,69,32,32
-        db 32,48,10,10,116,121,112,101,100,101,102,32,117,110,115,105,103,110,101,100,32,105,110,111,95,116,59,10,10,115,116,114,117,99,116,32,100,105,114,101,110,116,32,123,10,32,32,32,32,105,110,111,95,116,32,100,95,105,110,111,59,32,32,32
-        db 32,32,32,32,32,32,32,32,47,47,70,105,108,101,32,115,101,114,105,97,108,32,110,117,109,98,101,114,46,10,32,32,32,32,99,104,97,114,32,100,95,110,97,109,101,91,80,65,84,72,95,77,65,88,93,59,32,47,47,32,78,97,109,101
-        db 32,111,102,32,101,110,116,114,121,46,10,32,32,32,32,117,110,115,105,103,110,101,100,32,100,95,116,121,112,101,59,10,125,59,10,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,115,116,114,117,99,116,32
-        db 100,105,114,101,110,116,42,32,111,98,106,115,59,10,32,32,32,32,105,110,111,95,116,32,112,111,115,59,10,32,32,32,32,105,110,111,95,116,32,110,117,109,95,111,98,106,115,59,10,125,32,68,73,82,59,10,10,105,110,116,32,99,108,111
-        db 115,101,100,105,114,40,68,73,82,42,32,100,105,114,41,59,10,68,73,82,42,32,111,112,101,110,100,105,114,40,99,111,110,115,116,32,99,104,97,114,42,32,112,97,116,104,41,59,10,115,116,114,117,99,116,32,100,105,114,101,110,116,42,32
-        db 114,101,97,100,100,105,114,40,68,73,82,42,41,59,10,118,111,105,100,32,114,101,119,105,110,100,100,105,114,40,68,73,82,42,32,100,105,114,41,59,10,118,111,105,100,32,115,101,101,107,100,105,114,40,68,73,82,42,32,100,105,114,44,32
-        db 117,110,115,105,103,110,101,100,32,112,111,115,41,59,10,117,110,115,105,103,110,101,100,32,116,101,108,108,100,105,114,40,68,73,82,42,32,100,105,114,41,59,10,10,35,101,110,100,105,102,32,47,47,32,95,68,73,82,69,78,84,95,72,95
+        db 35,100,101,102,105,110,101,32,78,85,76,76,32,40,40,118,111,105,100,32,42,41,48,41,10,116,121,112,101,100,101,102,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,115,105,122,101,95,116,59,10,35,105,102,110,100,101,102,32,75
+        db 54,52,95,69,82,82,78,79,95,72,10,35,100,101,102,105,110,101,32,75,54,52,95,69,82,82,78,79,95,72,10,101,120,116,101,114,110,32,105,110,116,32,101,114,114,110,111,59,10,101,120,116,101,114,110,32,105,110,116,32,95,95,101,114
+        db 114,110,111,59,10,35,100,101,102,105,110,101,32,69,73,78,86,65,76,32,50,50,10,35,100,101,102,105,110,101,32,69,82,65,78,71,69,32,51,52,10,35,100,101,102,105,110,101,32,69,78,79,84,83,85,80,32,32,32,50,32,32,47,47
+        db 32,70,117,110,99,116,105,111,110,32,105,115,32,110,111,116,32,115,117,112,112,111,114,116,101,100,10,35,100,101,102,105,110,101,32,69,85,78,75,78,70,83,32,32,32,51,32,32,47,47,32,85,110,107,110,111,119,110,32,102,105,108,101,32
+        db 115,121,115,116,101,109,10,35,100,101,102,105,110,101,32,69,78,79,84,70,79,85,78,68,32,53,32,32,47,47,32,70,105,108,101,32,110,111,116,32,102,111,117,110,100,10,35,100,101,102,105,110,101,32,69,69,79,70,32,32,32,32,32,32
+        db 54,32,32,47,47,32,69,110,100,32,111,102,32,102,105,108,101,10,35,100,101,102,105,110,101,32,69,70,65,85,76,84,32,32,32,32,55,32,32,47,47,32,80,111,105,110,116,101,114,32,108,105,101,115,32,111,117,116,115,105,100,101,32,111
+        db 102,32,97,112,112,108,105,99,97,116,105,111,110,32,109,101,109,111,114,121,10,35,100,101,102,105,110,101,32,69,68,81,85,79,84,32,32,32,32,56,32,32,47,47,32,68,105,115,107,32,105,115,32,102,117,108,108,10,35,100,101,102,105,110
+        db 101,32,69,70,83,32,32,32,32,32,32,32,57,32,32,47,47,32,70,105,108,101,32,115,121,115,116,101,109,32,101,114,114,111,114,10,35,100,101,102,105,110,101,32,69,65,67,67,69,83,32,32,32,32,49,48,32,47,47,32,65,99,99,101
+        db 115,115,32,100,101,110,105,101,100,10,35,100,101,102,105,110,101,32,69,68,69,86,32,32,32,32,32,32,49,49,32,47,47,32,68,101,118,105,99,101,32,101,114,114,111,114,10,35,100,101,102,105,110,101,32,69,78,79,77,69,77,70,83,32
+        db 32,49,50,32,47,47,32,70,105,108,101,32,115,121,115,116,101,109,32,114,101,113,117,105,114,101,115,32,109,111,114,101,32,109,101,109,111,114,121,10,10,35,100,101,102,105,110,101,32,69,78,79,77,69,77,32,32,32,51,48,32,47,47,32
+        db 78,111,116,32,101,110,111,117,103,104,32,109,101,109,111,114,121,10,35,100,101,102,105,110,101,32,69,78,79,69,88,69,67,32,32,51,49,32,47,47,32,73,115,32,110,111,116,32,101,120,101,99,117,116,97,98,108,101,10,35,100,101,102,105
+        db 110,101,32,69,80,82,79,67,76,73,77,32,51,50,32,47,47,32,84,111,111,32,109,97,110,121,32,112,114,111,99,101,115,115,101,115,10,10,35,100,101,102,105,110,101,32,69,68,79,77,32,32,32,53,48,32,47,47,32,78,117,109,101,114
+        db 105,99,97,108,32,97,114,103,117,109,101,110,116,32,111,117,116,32,111,102,32,100,111,109,97,105,110,10,35,100,101,102,105,110,101,32,69,73,76,83,69,81,32,53,50,32,47,47,32,73,108,108,101,103,97,108,32,98,121,116,101,32,115,101
+        db 113,117,101,110,99,101,10,10,35,100,101,102,105,110,101,32,69,78,79,66,85,70,83,32,32,32,32,32,32,54,48,32,47,47,32,66,114,111,107,101,110,32,98,117,102,102,101,114,10,35,100,101,102,105,110,101,32,69,73,78,80,82,79,71
+        db 82,69,83,83,32,32,54,49,32,47,47,32,79,112,101,114,97,116,105,111,110,32,110,111,119,32,105,110,32,112,114,111,103,114,101,115,115,10,35,100,101,102,105,110,101,32,69,79,80,78,79,84,83,85,80,80,32,32,32,54,50,32,47,47
+        db 32,79,112,101,114,97,116,105,111,110,32,110,111,116,32,115,117,112,112,111,114,116,101,100,32,111,110,32,116,114,97,110,115,112,111,114,116,32,101,110,100,112,111,105,110,116,10,35,100,101,102,105,110,101,32,69,87,79,85,76,68,66,76,79
+        db 67,75,32,32,54,51,32,47,47,32,79,112,101,114,97,116,105,111,110,32,119,111,117,108,100,32,98,108,111,99,107,10,35,100,101,102,105,110,101,32,69,78,79,84,67,79,78,78,32,32,32,32,32,54,52,32,47,47,32,84,114,97,110,115
+        db 112,111,114,116,32,101,110,100,112,111,105,110,116,32,105,115,32,110,111,116,32,99,111,110,110,101,99,116,101,100,10,35,100,101,102,105,110,101,32,69,65,76,82,69,65,68,89,32,32,32,32,32,54,53,32,47,47,32,79,112,101,114,97,116
+        db 105,111,110,32,97,108,114,101,97,100,121,32,105,110,32,112,114,111,103,114,101,115,115,10,35,100,101,102,105,110,101,32,69,77,83,71,83,73,90,69,32,32,32,32,32,54,54,32,47,47,32,77,101,115,115,97,103,101,32,116,111,111,32,108
+        db 111,110,103,10,35,100,101,102,105,110,101,32,69,65,68,68,82,73,78,85,83,69,32,32,32,54,55,32,47,47,32,65,100,100,114,101,115,115,32,97,108,114,101,97,100,121,32,105,110,32,117,115,101,10,35,100,101,102,105,110,101,32,69,67
+        db 79,78,78,82,69,70,85,83,69,68,32,54,56,32,47,47,32,67,111,110,110,101,99,116,105,111,110,32,114,101,102,117,115,101,100,10,35,100,101,102,105,110,101,32,69,67,79,78,78,82,69,83,69,84,32,32,32,54,57,32,47,47,32,67
+        db 111,110,110,101,99,116,105,111,110,32,114,101,115,101,116,32,98,121,32,112,101,101,114,10,35,100,101,102,105,110,101,32,69,73,83,67,79,78,78,32,32,32,32,32,32,55,48,32,47,47,32,84,114,97,110,115,112,111,114,116,32,101,110,100
+        db 112,111,105,110,116,32,105,115,32,97,108,114,101,97,100,121,32,99,111,110,110,101,99,116,101,100,10,35,100,101,102,105,110,101,32,69,84,73,77,69,68,79,85,84,32,32,32,32,55,49,32,47,47,32,67,111,110,110,101,99,116,105,111,110
+        db 32,116,105,109,101,100,32,111,117,116,10,35,100,101,102,105,110,101,32,69,67,79,78,78,65,66,79,82,84,69,68,32,55,50,32,47,47,32,83,111,102,116,119,97,114,101,32,99,97,117,115,101,100,32,99,111,110,110,101,99,116,105,111,110
+        db 32,97,98,111,114,116,10,35,100,101,102,105,110,101,32,69,69,88,73,83,84,32,49,55,10,35,100,101,102,105,110,101,32,69,66,85,83,89,32,49,54,10,35,100,101,102,105,110,101,32,69,78,79,69,78,84,32,69,78,79,84,70,79,85
+        db 78,68,10,35,100,101,102,105,110,101,32,69,73,79,32,69,70,83,10,35,100,101,102,105,110,101,32,69,73,83,68,73,82,32,56,51,10,35,100,101,102,105,110,101,32,69,78,79,84,68,73,82,32,56,52,10,35,100,101,102,105,110,101,32
+        db 69,79,86,69,82,70,76,79,87,32,56,53,10,35,100,101,102,105,110,101,32,69,66,65,68,70,32,56,54,10,35,100,101,102,105,110,101,32,69,83,80,73,80,69,32,56,55,10,35,100,101,102,105,110,101,32,69,80,73,80,69,32,56,56
+        db 10,35,101,110,100,105,102,10,35,105,102,110,100,101,102,32,95,68,73,82,95,72,95,10,35,100,101,102,105,110,101,32,95,68,73,82,95,72,95,10,10,10,35,100,101,102,105,110,101,32,80,65,84,72,95,77,65,88,32,52,48,57,54,10
+        db 105,110,116,32,99,104,100,105,114,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,41,59,10,10,99,104,97,114,42,32,103,101,116,99,119,100,40,99,104,97,114,42,32,98,117,102,44,32,117,110,115,105,103,110,101,100,32,115
+        db 105,122,101,41,59,10,118,111,105,100,32,115,101,116,99,119,100,40,99,111,110,115,116,32,99,104,97,114,42,32,99,119,100,41,59,10,105,110,116,32,114,109,100,105,114,40,99,111,110,115,116,32,99,104,97,114,42,32,100,105,114,41,59,10
+        db 105,110,116,32,109,107,100,105,114,40,99,111,110,115,116,32,99,104,97,114,42,32,100,105,114,41,59,10,10,35,101,110,100,105,102,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,50,48,50,49,32,76,111,103,97,101,118
+        db 32,77,97,120,105,109,32,40,116,117,114,98,111,99,97,116,50,48,48,49,41,44,32,71,80,76,118,50,32,42,47,10,10,35,105,102,110,100,101,102,32,95,68,73,82,69,78,84,95,72,95,10,35,100,101,102,105,110,101,32,95,68,73,82
+        db 69,78,84,95,72,95,10,10,10,10,10,35,100,101,102,105,110,101,32,73,83,95,70,79,76,68,69,82,32,49,54,10,35,100,101,102,105,110,101,32,73,83,95,70,73,76,69,32,32,32,48,10,10,116,121,112,101,100,101,102,32,117,110,115
+        db 105,103,110,101,100,32,105,110,111,95,116,59,10,10,115,116,114,117,99,116,32,100,105,114,101,110,116,32,123,10,32,32,32,32,105,110,111,95,116,32,100,95,105,110,111,59,32,32,32,32,32,32,32,32,32,32,32,47,47,70,105,108,101,32
+        db 115,101,114,105,97,108,32,110,117,109,98,101,114,46,10,32,32,32,32,99,104,97,114,32,100,95,110,97,109,101,91,80,65,84,72,95,77,65,88,93,59,32,47,47,32,78,97,109,101,32,111,102,32,101,110,116,114,121,46,10,32,32,32,32
+        db 117,110,115,105,103,110,101,100,32,100,95,116,121,112,101,59,10,125,59,10,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,115,116,114,117,99,116,32,100,105,114,101,110,116,42,32,111,98,106,115,59,10,32
+        db 32,32,32,105,110,111,95,116,32,112,111,115,59,10,32,32,32,32,105,110,111,95,116,32,110,117,109,95,111,98,106,115,59,10,125,32,68,73,82,59,10,10,105,110,116,32,99,108,111,115,101,100,105,114,40,68,73,82,42,32,100,105,114,41
+        db 59,10,68,73,82,42,32,111,112,101,110,100,105,114,40,99,111,110,115,116,32,99,104,97,114,42,32,112,97,116,104,41,59,10,115,116,114,117,99,116,32,100,105,114,101,110,116,42,32,114,101,97,100,100,105,114,40,68,73,82,42,41,59,10
+        db 118,111,105,100,32,114,101,119,105,110,100,100,105,114,40,68,73,82,42,32,100,105,114,41,59,10,118,111,105,100,32,115,101,101,107,100,105,114,40,68,73,82,42,32,100,105,114,44,32,117,110,115,105,103,110,101,100,32,112,111,115,41,59,10
+        db 117,110,115,105,103,110,101,100,32,116,101,108,108,100,105,114,40,68,73,82,42,32,100,105,114,41,59,10,10,35,101,110,100,105,102,32,47,47,32,95,68,73,82,69,78,84,95,72,95,10,35,105,102,110,100,101,102,32,75,54,52,95,84,73
+        db 77,69,95,72,10,35,100,101,102,105,110,101,32,75,54,52,95,84,73,77,69,95,72,10,10,116,121,112,101,100,101,102,32,108,111,110,103,32,116,105,109,101,95,116,59,10,116,121,112,101,100,101,102,32,117,110,115,105,103,110,101,100,32,108
+        db 111,110,103,32,99,108,111,99,107,95,116,59,10,35,100,101,102,105,110,101,32,67,76,79,67,75,83,95,80,69,82,95,83,69,67,32,49,48,48,10,99,108,111,99,107,95,116,32,99,108,111,99,107,40,118,111,105,100,41,59,10,115,116,114
+        db 117,99,116,32,116,109,32,123,10,32,32,32,32,105,110,116,32,116,109,95,115,101,99,44,32,116,109,95,109,105,110,44,32,116,109,95,104,111,117,114,44,32,116,109,95,109,100,97,121,44,32,116,109,95,109,111,110,44,32,116,109,95,121,101
+        db 97,114,59,10,32,32,32,32,105,110,116,32,116,109,95,119,100,97,121,44,32,116,109,95,121,100,97,121,44,32,116,109,95,105,115,100,115,116,59,10,125,59,10,116,105,109,101,95,116,32,116,105,109,101,40,116,105,109,101,95,116,32,42,41
+        db 59,10,115,116,114,117,99,116,32,116,109,32,42,103,109,116,105,109,101,95,114,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,44,115,116,114,117,99,116,32,116,109,32,42,41,59,10,115,116,114,117,99,116,32,116,109,32,42,108,111
+        db 99,97,108,116,105,109,101,95,114,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,44,115,116,114,117,99,116,32,116,109,32,42,41,59,10,115,116,114,117,99,116,32,116,109,32,42,103,109,116,105,109,101,40,99,111,110,115,116,32,116
+        db 105,109,101,95,116,32,42,41,59,10,115,116,114,117,99,116,32,116,109,32,42,108,111,99,97,108,116,105,109,101,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,41,59,10,116,105,109,101,95,116,32,109,107,116,105,109,101,40,115,116
+        db 114,117,99,116,32,116,109,32,42,41,59,10,100,111,117,98,108,101,32,100,105,102,102,116,105,109,101,40,116,105,109,101,95,116,44,116,105,109,101,95,116,41,59,10,115,105,122,101,95,116,32,115,116,114,102,116,105,109,101,40,99,104,97,114
+        db 32,42,44,115,105,122,101,95,116,44,99,111,110,115,116,32,99,104,97,114,32,42,44,99,111,110,115,116,32,115,116,114,117,99,116,32,116,109,32,42,41,59,10,99,104,97,114,32,42,97,115,99,116,105,109,101,40,99,111,110,115,116,32,115
+        db 116,114,117,99,116,32,116,109,32,42,41,59,10,99,104,97,114,32,42,97,115,99,116,105,109,101,95,114,40,99,111,110,115,116,32,115,116,114,117,99,116,32,116,109,32,42,44,99,104,97,114,32,42,41,59,10,99,104,97,114,32,42,99,116
+        db 105,109,101,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,41,59,10,99,104,97,114,32,42,99,116,105,109,101,95,114,40,99,111,110,115,116,32,116,105,109,101,95,116,32,42,44,99,104,97,114,32,42,41,59,10,35,101,110,100,105
+        db 102,10,35,105,102,110,100,101,102,32,75,54,52,95,83,89,83,95,83,84,65,84,95,72,10,35,100,101,102,105,110,101,32,75,54,52,95,83,89,83,95,83,84,65,84,95,72,10,10,10,10,10,116,121,112,101,100,101,102,32,117,110,115,105
+        db 103,110,101,100,32,109,111,100,101,95,116,59,10,116,121,112,101,100,101,102,32,117,110,115,105,103,110,101,100,32,100,101,118,95,116,59,10,116,121,112,101,100,101,102,32,108,111,110,103,32,111,102,102,95,116,59,10,10,35,100,101,102,105,110
+        db 101,32,83,95,73,70,77,84,32,32,48,49,55,48,48,48,48,10,35,100,101,102,105,110,101,32,83,95,73,70,82,69,71,32,48,49,48,48,48,48,48,10,35,100,101,102,105,110,101,32,83,95,73,70,68,73,82,32,48,48,52,48,48,48
+        db 48,10,35,100,101,102,105,110,101,32,83,95,73,83,82,69,71,40,109,41,32,40,40,40,109,41,32,38,32,83,95,73,70,77,84,41,32,61,61,32,83,95,73,70,82,69,71,41,10,35,100,101,102,105,110,101,32,83,95,73,83,68,73,82
+        db 40,109,41,32,40,40,40,109,41,32,38,32,83,95,73,70,77,84,41,32,61,61,32,83,95,73,70,68,73,82,41,10,10,35,100,101,102,105,110,101,32,83,95,73,82,85,83,82,32,48,52,48,48,10,35,100,101,102,105,110,101,32,83,95
+        db 73,87,85,83,82,32,48,50,48,48,10,35,100,101,102,105,110,101,32,83,95,73,88,85,83,82,32,48,49,48,48,10,35,100,101,102,105,110,101,32,83,95,73,82,87,88,85,32,48,55,48,48,10,35,100,101,102,105,110,101,32,83,95,73
+        db 82,71,82,80,32,48,48,52,48,10,35,100,101,102,105,110,101,32,83,95,73,87,71,82,80,32,48,48,50,48,10,35,100,101,102,105,110,101,32,83,95,73,88,71,82,80,32,48,48,49,48,10,35,100,101,102,105,110,101,32,83,95,73,82
+        db 87,88,71,32,48,48,55,48,10,35,100,101,102,105,110,101,32,83,95,73,82,79,84,72,32,48,48,48,52,10,35,100,101,102,105,110,101,32,83,95,73,87,79,84,72,32,48,48,48,50,10,35,100,101,102,105,110,101,32,83,95,73,88,79
+        db 84,72,32,48,48,48,49,10,35,100,101,102,105,110,101,32,83,95,73,82,87,88,79,32,48,48,48,55,10,10,47,42,32,84,104,101,32,107,101,114,110,101,108,32,115,117,112,112,108,105,101,115,32,68,79,83,32,97,116,116,114,105,98,117
+        db 116,101,115,44,32,54,52,45,98,105,116,32,115,105,122,101,115,32,97,110,100,32,116,104,114,101,101,32,116,105,109,101,115,116,97,109,112,115,46,10,32,32,32,115,116,95,99,116,105,109,101,32,114,101,112,111,114,116,115,32,99,114,101,97
+        db 116,105,111,110,32,116,105,109,101,44,32,115,116,95,97,116,105,109,101,32,104,97,115,32,100,97,121,32,114,101,115,111,108,117,116,105,111,110,32,97,110,100,32,97,98,115,101,110,116,10,32,32,32,100,97,116,101,115,32,97,114,101,32,122
+        db 101,114,111,46,32,115,116,95,100,101,118,32,97,110,100,32,115,116,95,105,110,111,32,97,114,101,32,110,111,114,109,97,108,105,122,101,100,32,112,97,116,104,32,107,101,121,115,32,102,111,114,32,105,110,99,108,117,100,101,10,32,32,32,100
+        db 105,114,101,99,116,111,114,121,32,99,111,109,112,97,114,105,115,111,110,46,32,84,104,101,121,32,99,97,110,110,111,116,32,105,100,101,110,116,105,102,121,32,104,97,114,100,32,108,105,110,107,115,32,111,114,32,116,114,97,99,107,32,114,101
+        db 110,97,109,101,115,46,32,42,47,10,35,112,114,97,103,109,97,32,112,97,99,107,40,112,117,115,104,44,56,41,10,115,116,114,117,99,116,32,115,116,97,116,32,123,10,32,32,32,32,100,101,118,95,116,32,115,116,95,100,101,118,59,10,32
+        db 32,32,32,105,110,111,95,116,32,115,116,95,105,110,111,59,10,32,32,32,32,109,111,100,101,95,116,32,115,116,95,109,111,100,101,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,115,116,95,97,116,116,114,59,10,32,32,32,32,111
+        db 102,102,95,116,32,115,116,95,115,105,122,101,59,10,32,32,32,32,116,105,109,101,95,116,32,115,116,95,97,116,105,109,101,44,32,115,116,95,109,116,105,109,101,44,32,115,116,95,99,116,105,109,101,59,10,125,59,10,35,112,114,97,103,109
+        db 97,32,112,97,99,107,40,112,111,112,41,10,10,105,110,116,32,115,116,97,116,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,44,115,116,114,117,99,116,32,115,116,97,116,32,42,111,117,116,41,59,10,35,101,110,100,105,102
         db 10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,97,116,116,114,44,32,112,97,100,100,105,110,103,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32
         db 115,105,122,101,59,10,32,32,32,32,99,104,97,114,32,114,97,119,95,110,97,109,101,91,49,49,93,44,32,114,101,115,101,114,118,101,100,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,109,111,100,105,102,105,101,100,59,10,32,32
         db 32,32,99,104,97,114,32,110,97,109,101,91,57,56,52,93,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,114,101,97,116,101,100,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,97,99,99,101,115
@@ -67235,110 +67268,145 @@ directory_source:
         db 32,111,117,116,91,110,43,43,93,32,61,32,114,97,119,91,105,93,59,10,32,32,32,32,105,102,32,40,114,97,119,91,56,93,32,33,61,32,39,32,39,41,32,123,10,32,32,32,32,32,32,32,32,111,117,116,91,110,43,43,93,32,61,32
         db 39,46,39,59,10,32,32,32,32,32,32,32,32,102,111,114,32,40,117,110,115,105,103,110,101,100,32,105,32,61,32,56,59,32,105,32,60,32,49,49,32,38,38,32,114,97,119,91,105,93,32,33,61,32,39,32,39,59,32,43,43,105,41,32
         db 111,117,116,91,110,43,43,93,32,61,32,114,97,119,91,105,93,59,10,32,32,32,32,125,10,32,32,32,32,111,117,116,91,110,93,32,61,32,48,59,10,125,10,47,42,32,75,84,67,67,32,108,105,98,99,46,111,98,106,32,68,73,82,32
-        db 115,110,97,112,115,104,111,116,115,32,98,97,99,107,101,100,32,98,121,32,110,97,116,105,118,101,32,85,84,70,45,56,32,100,105,114,101,99,116,111,114,121,32,100,101,115,99,114,105,112,116,111,114,115,46,32,42,47,10,116,121,112,101,100
-        db 101,102,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,115,105,122,101,95,116,59,10,108,111,110,103,32,107,54,52,95,99,97,108,108,40,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,41
-        db 59,10,118,111,105,100,32,42,109,97,108,108,111,99,40,115,105,122,101,95,116,41,59,10,118,111,105,100,32,42,114,101,97,108,108,111,99,40,118,111,105,100,32,42,44,115,105,122,101,95,116,41,59,10,118,111,105,100,32,102,114,101,101,40
-        db 118,111,105,100,32,42,41,59,10,99,104,97,114,32,42,115,116,114,99,112,121,40,99,104,97,114,32,42,44,99,111,110,115,116,32,99,104,97,114,32,42,41,59,10,10,115,116,97,116,105,99,32,105,110,116,32,102,115,95,101,114,114,111,114
-        db 40,108,111,110,103,32,115,116,97,116,117,115,41,32,123,10,32,32,32,32,115,119,105,116,99,104,40,115,116,97,116,117,115,41,32,123,10,32,32,32,32,99,97,115,101,32,45,49,58,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32
-        db 98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,50,58,32,101,114,114,110,111,61,69,78,79,77,69,77,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,51,58,32,101,114,114,110,111,61,69,78,79,69
-        db 78,84,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,52,58,32,101,114,114,110,111,61,69,69,88,73,83,84,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,53,58,32,101,114,114,110,111,61
-        db 69,65,67,67,69,83,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,54,58,32,101,114,114,110,111,61,69,78,79,84,83,85,80,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,49,48,58,32
-        db 101,114,114,110,111,61,69,79,86,69,82,70,76,79,87,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,49,49,58,32,101,114,114,110,111,61,69,70,65,85,76,84,59,32,98,114,101,97,107,59,10,32,32,32,32,99
-        db 97,115,101,32,45,49,50,58,32,101,114,114,110,111,61,69,66,85,83,89,59,32,98,114,101,97,107,59,10,32,32,32,32,100,101,102,97,117,108,116,58,32,101,114,114,110,111,61,69,73,79,59,10,32,32,32,32,125,10,32,32,32,32,114
-        db 101,116,117,114,110,32,45,49,59,10,125,10,10,99,104,97,114,32,42,103,101,116,99,119,100,40,99,104,97,114,32,42,98,117,102,44,117,110,115,105,103,110,101,100,32,115,105,122,101,41,32,123,10,32,32,32,32,108,111,110,103,32,110,101
-        db 101,100,101,100,61,107,54,52,95,99,97,108,108,40,49,48,44,55,53,44,48,44,48,44,48,41,59,10,32,32,32,32,105,102,40,110,101,101,100,101,100,60,61,48,41,32,123,32,102,115,95,101,114,114,111,114,40,110,101,101,100,101,100,41
-        db 59,32,114,101,116,117,114,110,32,78,85,76,76,59,32,125,10,32,32,32,32,105,102,40,33,98,117,102,32,38,38,32,33,115,105,122,101,41,32,115,105,122,101,61,110,101,101,100,101,100,59,10,32,32,32,32,105,102,40,115,105,122,101,60
-        db 110,101,101,100,101,100,41,32,123,32,101,114,114,110,111,61,69,82,65,78,71,69,59,32,114,101,116,117,114,110,32,78,85,76,76,59,32,125,10,32,32,32,32,99,104,97,114,32,42,111,117,116,61,98,117,102,63,98,117,102,58,109,97,108
-        db 108,111,99,40,110,101,101,100,101,100,41,59,10,32,32,32,32,105,102,40,33,111,117,116,41,32,123,32,101,114,114,110,111,61,69,78,79,77,69,77,59,32,114,101,116,117,114,110,32,78,85,76,76,59,32,125,10,32,32,32,32,108,111,110
-        db 103,32,114,61,107,54,52,95,99,97,108,108,40,49,48,44,55,53,44,40,108,111,110,103,41,111,117,116,44,98,117,102,63,115,105,122,101,58,110,101,101,100,101,100,44,48,41,59,10,32,32,32,32,105,102,40,114,60,48,41,32,123,10,32
-        db 32,32,32,32,32,32,32,105,102,40,33,98,117,102,41,32,102,114,101,101,40,111,117,116,41,59,10,32,32,32,32,32,32,32,32,102,115,95,101,114,114,111,114,40,114,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,78
-        db 85,76,76,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,111,117,116,59,10,125,10,10,105,110,116,32,99,104,100,105,114,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,41,32,123,10,32,32,32,32
-        db 108,111,110,103,32,114,61,107,54,52,95,99,97,108,108,40,49,48,44,55,52,44,40,108,111,110,103,41,112,97,116,104,44,48,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,60,48,63,102,115,95,101,114,114,111,114,40,114
-        db 41,58,48,59,10,125,10,118,111,105,100,32,115,101,116,99,119,100,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,41,32,123,32,99,104,100,105,114,40,112,97,116,104,41,59,32,125,10,105,110,116,32,109,107,100,105,114,40
-        db 99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,41,32,123,10,32,32,32,32,108,111,110,103,32,114,61,107,54,52,95,99,97,108,108,40,49,49,44,49,44,40,108,111,110,103,41,112,97,116,104,44,48,44,48,41,59,10,32,32
-        db 32,32,114,101,116,117,114,110,32,114,63,102,115,95,101,114,114,111,114,40,114,41,58,48,59,10,125,10,105,110,116,32,114,109,100,105,114,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,41,32,123,10,32,32,32,32,108,111
-        db 110,103,32,114,61,107,54,52,95,99,97,108,108,40,49,49,44,49,53,44,40,108,111,110,103,41,112,97,116,104,44,48,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,63,102,115,95,101,114,114,111,114,40,114,41,58,48,59
-        db 10,125,10,10,68,73,82,32,42,111,112,101,110,100,105,114,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,41,32,123,10,32,32,32,32,105,102,40,33,112,97,116,104,32,124,124,32,33,42,112,97,116,104,41,32,123,32,101
-        db 114,114,110,111,61,69,73,78,86,65,76,59,32,114,101,116,117,114,110,32,78,85,76,76,59,32,125,10,32,32,32,32,108,111,110,103,32,102,100,61,107,54,52,95,99,97,108,108,40,52,44,40,108,111,110,103,41,112,97,116,104,44,48,44
-        db 48,44,48,41,59,10,32,32,32,32,105,102,40,102,100,60,48,41,32,123,32,102,115,95,101,114,114,111,114,40,102,100,41,59,32,114,101,116,117,114,110,32,78,85,76,76,59,32,125,10,32,32,32,32,68,73,82,32,42,108,105,115,116,61
-        db 109,97,108,108,111,99,40,115,105,122,101,111,102,40,68,73,82,41,41,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,97,112,61,48,59,10,32,32,32,32,108,111,110,103,32,101,114,114,111,114,61,45,50,59,10,32,32,32,32
-        db 105,102,40,33,108,105,115,116,41,32,103,111,116,111,32,102,97,105,108,59,10,32,32,32,32,108,105,115,116,45,62,112,111,115,61,108,105,115,116,45,62,110,117,109,95,111,98,106,115,61,48,59,10,32,32,32,32,108,105,115,116,45,62,111
-        db 98,106,115,61,78,85,76,76,59,10,32,32,32,32,102,111,114,40,59,59,41,32,123,10,32,32,32,32,32,32,32,32,68,105,114,101,110,116,32,101,110,116,114,105,101,115,91,52,93,59,10,32,32,32,32,32,32,32,32,108,111,110,103,32
-        db 110,61,107,54,52,95,99,97,108,108,40,49,51,44,49,48,53,44,102,100,44,40,108,111,110,103,41,101,110,116,114,105,101,115,44,115,105,122,101,111,102,40,101,110,116,114,105,101,115,41,41,59,10,32,32,32,32,32,32,32,32,105,102,40
-        db 110,60,48,41,32,123,32,101,114,114,111,114,61,110,59,32,103,111,116,111,32,102,97,105,108,59,32,125,10,32,32,32,32,32,32,32,32,105,102,40,33,110,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,102,111,114,40,117
-        db 110,115,105,103,110,101,100,32,105,61,48,59,105,60,110,47,115,105,122,101,111,102,40,68,105,114,101,110,116,41,59,105,43,43,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,108,105,115,116,45,62,110,117,109,95,111
-        db 98,106,115,61,61,99,97,112,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,99,97,112,62,61,48,120,56,48,48,48,48,48,48,48,85,41,32,123,32,101,114,114,111,114,61,45,49,48,59,32,103,111
-        db 116,111,32,102,97,105,108,59,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,99,97,112,61,99,97,112,63,99,97,112,42,50,58,52,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,115,116,114,117
-        db 99,116,32,100,105,114,101,110,116,32,42,105,116,101,109,115,61,114,101,97,108,108,111,99,40,108,105,115,116,45,62,111,98,106,115,44,99,97,112,42,115,105,122,101,111,102,40,42,105,116,101,109,115,41,41,59,10,32,32,32,32,32,32,32
-        db 32,32,32,32,32,32,32,32,32,105,102,40,33,105,116,101,109,115,41,32,103,111,116,111,32,102,97,105,108,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,108,105,115,116,45,62,111,98,106,115,61,105,116,101,109,115,59
-        db 10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,68,105,114,101,110,116,32,42,115,114,99,61,38,101,110,116,114,105,101,115,91,105,93,59,10,32,32,32,32,32,32,32,32,32,32,32,32
-        db 115,116,114,117,99,116,32,100,105,114,101,110,116,32,42,100,101,115,116,61,38,108,105,115,116,45,62,111,98,106,115,91,108,105,115,116,45,62,110,117,109,95,111,98,106,115,93,59,10,32,32,32,32,32,32,32,32,32,32,32,32,100,101,115
-        db 116,45,62,100,95,105,110,111,61,108,105,115,116,45,62,110,117,109,95,111,98,106,115,43,43,59,10,32,32,32,32,32,32,32,32,32,32,32,32,100,101,115,116,45,62,100,95,116,121,112,101,61,115,114,99,45,62,97,116,116,114,38,73,83
-        db 95,70,79,76,68,69,82,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,115,114,99,45,62,110,97,109,101,91,48,93,41,32,115,116,114,99,112,121,40,100,101,115,116,45,62,100,95,110,97,109,101,44,115,114,99,45,62,110
-        db 97,109,101,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,97,108,105,97,115,95,110,97,109,101,40,100,101,115,116,45,62,100,95,110,97,109,101,44,115,114,99,45,62,114,97,119,95,110,97,109,101,41,59,10,32
-        db 32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,107,54,52,95,99,97,108,108,40,54,44,102,100,44,48,44,48,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,108,105,115,116,59,10,102,97,105,108,58,10
-        db 32,32,32,32,107,54,52,95,99,97,108,108,40,54,44,102,100,44,48,44,48,44,48,41,59,10,32,32,32,32,105,102,40,108,105,115,116,41,32,99,108,111,115,101,100,105,114,40,108,105,115,116,41,59,10,32,32,32,32,102,115,95,101,114
-        db 114,111,114,40,101,114,114,111,114,41,59,10,32,32,32,32,114,101,116,117,114,110,32,78,85,76,76,59,10,125,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,50,48,50,49,32,76,111,103,97,101,118,32,77,97,120,105
-        db 109,32,40,116,117,114,98,111,99,97,116,50,48,48,49,41,44,32,71,80,76,118,50,32,42,47,10,10,10,10,10,115,116,114,117,99,116,32,100,105,114,101,110,116,42,32,114,101,97,100,100,105,114,40,68,73,82,32,42,100,105,114,41,10
-        db 123,10,32,32,32,32,105,102,40,100,105,114,45,62,110,117,109,95,111,98,106,115,62,100,105,114,45,62,112,111,115,41,123,10,32,32,32,32,32,32,32,32,100,105,114,45,62,112,111,115,43,43,59,10,32,32,32,32,32,32,32,32,114,101
-        db 116,117,114,110,32,38,100,105,114,45,62,111,98,106,115,91,100,105,114,45,62,112,111,115,45,49,93,59,10,32,32,32,32,125,101,108,115,101,123,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,78,85,76,76,59,10,32,32,32
-        db 32,125,10,125,10,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,50,48,50,49,32,76,111,103,97,101,118,32,77,97,120,105,109,32,40,116,117,114,98,111,99,97,116,50,48,48,49,41,44,32,71,80,76,118,50,32,42
-        db 47,10,10,10,10,10,105,110,116,32,99,108,111,115,101,100,105,114,40,68,73,82,32,42,100,105,114,41,123,10,32,32,32,32,105,102,40,100,105,114,32,61,61,32,78,85,76,76,41,123,10,32,32,32,32,32,32,32,32,114,101,116,117,114
-        db 110,32,45,49,59,10,32,32,32,32,125,101,108,115,101,123,10,32,32,32,32,32,32,32,32,102,114,101,101,40,100,105,114,45,62,111,98,106,115,41,59,10,32,32,32,32,32,32,32,32,102,114,101,101,40,100,105,114,41,59,10,32,32,32
-        db 32,32,32,32,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,125,10,125,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,50,48,50,49,32,76,111,103,97,101,118,32,77,97,120,105,109,32,40,116,117,114,98,111
-        db 99,97,116,50,48,48,49,41,44,32,71,80,76,118,50,32,42,47,10,10,10,10,117,110,115,105,103,110,101,100,32,116,101,108,108,100,105,114,40,68,73,82,32,42,100,105,114,41,10,123,10,32,32,32,32,105,102,40,100,105,114,33,61,78
-        db 85,76,76,41,123,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,100,105,114,45,62,112,111,115,59,10,32,32,32,32,125,101,108,115,101,123,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32
-        db 125,10,125,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,50,48,50,49,32,76,111,103,97,101,118,32,77,97,120,105,109,32,40,116,117,114,98,111,99,97,116,50,48,48,49,41,44,32,71,80,76,118,50,32,42,47,10
-        db 10,10,10,118,111,105,100,32,115,101,101,107,100,105,114,40,68,73,82,32,42,100,105,114,44,32,117,110,115,105,103,110,101,100,32,112,111,115,41,10,123,10,32,32,32,32,105,102,40,100,105,114,61,61,78,85,76,76,32,124,124,32,112,111
-        db 115,62,100,105,114,45,62,110,117,109,95,111,98,106,115,41,123,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,59,10,32,32,32,32,125,10,32,32,32,32,100,105,114,45,62,112,111,115,61,112,111,115,59,10,32,32,32,32,114,101
-        db 116,117,114,110,59,10,125,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,50,48,50,49,32,76,111,103,97,101,118,32,77,97,120,105,109,32,40,116,117,114,98,111,99,97,116,50,48,48,49,41,44,32,71,80,76,118,50
-        db 32,42,47,10,10,10,10,118,111,105,100,32,114,101,119,105,110,100,100,105,114,40,68,73,82,32,42,100,105,114,41,123,10,32,32,32,32,105,102,40,100,105,114,33,61,78,85,76,76,41,123,10,32,32,32,32,32,32,32,32,100,105,114,45
-        db 62,112,111,115,61,48,59,10,32,32,32,32,125,10,125,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,50,48,50,49,32,76,111,103,97,101,118,32,77,97,120,105,109,32,40,116,117,114,98,111,99,97,116,50,48,48,49
-        db 41,44,32,71,80,76,118,50,32,42,47,10,10,10,10,10,10,10,99,104,97,114,42,32,115,116,114,101,114,114,111,114,40,105,110,116,32,101,114,114,41,10,123,10,32,32,32,32,99,104,97,114,32,42,109,115,103,59,10,32,32,32,32,115
-        db 119,105,116,99,104,40,101,114,114,41,123,10,32,32,32,32,32,32,32,32,99,97,115,101,32,48,58,32,32,32,32,32,32,32,32,32,32,32,32,109,115,103,32,61,32,34,78,111,32,101,114,114,111,114,115,34,59,32,98,114,101,97,107,59
-        db 10,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,78,79,84,83,85,80,58,32,32,32,32,32,32,109,115,103,32,61,32,34,70,117,110,99,116,105,111,110,32,105,115,32,110,111,116,32,115,117,112,112,111,114,116,101,100,34,59,32
-        db 98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,85,78,75,78,70,83,58,32,32,32,32,32,32,109,115,103,32,61,32,34,85,110,107,110,111,119,110,32,102,105,108,101,32,115,121,115,116,101,109,34,59,32,98
-        db 114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,78,79,84,70,79,85,78,68,58,32,32,32,32,109,115,103,32,61,32,34,70,105,108,101,32,110,111,116,32,102,111,117,110,100,34,59,32,98,114,101,97,107,59,10
-        db 32,32,32,32,32,32,32,32,99,97,115,101,32,69,69,79,70,58,32,32,32,32,32,32,32,32,32,109,115,103,32,61,32,34,69,110,100,32,111,102,32,102,105,108,101,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99
-        db 97,115,101,32,69,70,65,85,76,84,58,32,32,32,32,32,32,32,109,115,103,32,61,32,34,66,97,100,32,97,100,100,114,101,115,115,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,68,81,85,79
-        db 84,58,32,32,32,32,32,32,32,109,115,103,32,61,32,34,68,105,115,99,32,113,117,111,116,97,32,101,120,99,101,101,100,101,100,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,70,83,58,32,32
-        db 32,32,32,32,32,32,32,32,109,115,103,32,61,32,34,70,105,108,101,32,115,121,115,116,101,109,32,101,114,114,111,114,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,65,67,67,69,83,58,32,32
-        db 32,32,32,32,32,109,115,103,32,61,32,34,80,101,114,109,105,115,115,105,111,110,32,100,101,110,105,101,100,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,68,69,86,58,32,32,32,32,32,32,32
-        db 32,32,109,115,103,32,61,32,34,68,101,118,105,99,101,32,101,114,114,111,114,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,78,79,77,69,77,70,83,58,32,32,32,32,32,109,115,103,32,61,32
-        db 34,70,105,108,101,32,115,121,115,116,101,109,32,114,101,113,117,105,114,101,115,32,109,111,114,101,32,109,101,109,111,114,121,34,59,32,98,114,101,97,107,59,10,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,78,79,77,69,77,58
-        db 32,32,32,32,32,32,32,109,115,103,32,61,32,34,78,111,116,32,101,110,111,117,103,104,32,109,101,109,111,114,121,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,78,79,69,88,69,67,58,32,32
-        db 32,32,32,32,109,115,103,32,61,32,34,69,120,101,99,32,102,111,114,109,97,116,32,101,114,114,111,114,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,80,82,79,67,76,73,77,58,32,32,32,32
-        db 32,109,115,103,32,61,32,34,84,111,111,32,109,97,110,121,32,112,114,111,99,101,115,115,101,115,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,73,78,86,65,76,58,32,32,32,32,32,32,32,109
-        db 115,103,32,61,32,34,73,110,118,97,108,105,100,32,97,114,103,117,109,101,110,116,34,59,32,98,114,101,97,107,59,10,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,68,79,77,58,32,32,32,32,32,32,32,32,32,109,115,103,32
-        db 61,32,34,78,117,109,101,114,105,99,97,108,32,97,114,103,117,109,101,110,116,32,111,117,116,32,111,102,32,100,111,109,97,105,110,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,82,65,78,71,69
-        db 58,32,32,32,32,32,32,32,109,115,103,32,61,32,34,82,101,115,117,108,116,32,116,111,111,32,108,97,114,103,101,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,73,76,83,69,81,58,32,32,32
-        db 32,32,32,32,109,115,103,32,61,32,34,73,108,108,101,103,97,108,32,98,121,116,101,32,115,101,113,117,101,110,99,101,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,10,32,32,32,32,32,32,32,32,99,97,115,101,32
-        db 69,78,79,66,85,70,83,58,32,32,32,32,32,32,109,115,103,32,61,32,34,66,114,111,107,101,110,32,98,117,102,102,101,114,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,73,78,80,82,79,71
-        db 82,69,83,83,58,32,32,109,115,103,32,61,32,34,79,112,101,114,97,116,105,111,110,32,110,111,119,32,105,110,32,112,114,111,103,114,101,115,115,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,79
-        db 80,78,79,84,83,85,80,80,58,32,32,32,109,115,103,32,61,32,34,79,112,101,114,97,116,105,111,110,32,110,111,116,32,115,117,112,112,111,114,116,101,100,32,111,110,32,116,114,97,110,115,112,111,114,116,32,101,110,100,112,111,105,110,116
-        db 34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,87,79,85,76,68,66,76,79,67,75,58,32,32,109,115,103,32,61,32,34,79,112,101,114,97,116,105,111,110,32,119,111,117,108,100,32,98,108,111,99
-        db 107,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,78,79,84,67,79,78,78,58,32,32,32,32,32,109,115,103,32,61,32,34,84,114,97,110,115,112,111,114,116,32,101,110,100,112,111,105,110,116,32
-        db 105,115,32,110,111,116,32,99,111,110,110,101,99,116,101,100,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,65,76,82,69,65,68,89,58,32,32,32,32,32,109,115,103,32,61,32,34,79,112,101,114
-        db 97,116,105,111,110,32,97,108,114,101,97,100,121,32,105,110,32,112,114,111,103,114,101,115,115,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,77,83,71,83,73,90,69,58,32,32,32,32,32,109,115
-        db 103,32,61,32,34,77,101,115,115,97,103,101,32,116,111,111,32,108,111,110,103,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,65,68,68,82,73,78,85,83,69,58,32,32,32,109,115,103,32,61,32
-        db 34,65,100,100,114,101,115,115,32,97,108,114,101,97,100,121,32,105,110,32,117,115,101,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,67,79,78,78,82,69,70,85,83,69,68,58,32,109,115,103,32
-        db 61,32,34,67,111,110,110,101,99,116,105,111,110,32,114,101,102,117,115,101,100,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,67,79,78,78,82,69,83,69,84,58,32,32,32,109,115,103,32,61,32
-        db 34,67,111,110,110,101,99,116,105,111,110,32,114,101,115,101,116,32,98,121,32,112,101,101,114,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,73,83,67,79,78,78,58,32,32,32,32,32,32,109,115
-        db 103,32,61,32,34,84,114,97,110,115,112,111,114,116,32,101,110,100,112,111,105,110,116,32,105,115,32,97,108,114,101,97,100,121,32,99,111,110,110,101,99,116,101,100,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97
-        db 115,101,32,69,84,73,77,69,68,79,85,84,58,32,32,32,32,109,115,103,32,61,32,34,67,111,110,110,101,99,116,105,111,110,32,116,105,109,101,100,32,111,117,116,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97
-        db 115,101,32,69,67,79,78,78,65,66,79,82,84,69,68,58,32,109,115,103,32,61,32,34,83,111,102,116,119,97,114,101,32,99,97,117,115,101,100,32,99,111,110,110,101,99,116,105,111,110,32,97,98,111,114,116,34,59,32,98,114,101,97,107
-        db 59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,69,88,73,83,84,58,32,114,101,116,117,114,110,32,34,70,105,108,101,32,101,120,105,115,116,115,34,59,32,99,97,115,101,32,69,66,85,83,89,58,32,114,101,116,117,114,110,32
-        db 34,82,101,115,111,117,114,99,101,32,98,117,115,121,34,59,32,99,97,115,101,32,69,66,65,68,70,58,32,114,101,116,117,114,110,32,34,66,97,100,32,100,101,115,99,114,105,112,116,111,114,34,59,32,99,97,115,101,32,69,83,80,73,80
-        db 69,58,32,114,101,116,117,114,110,32,34,73,108,108,101,103,97,108,32,115,101,101,107,34,59,32,99,97,115,101,32,69,73,83,68,73,82,58,32,114,101,116,117,114,110,32,34,73,115,32,97,32,100,105,114,101,99,116,111,114,121,34,59,32
-        db 99,97,115,101,32,69,80,73,80,69,58,32,114,101,116,117,114,110,32,34,66,114,111,107,101,110,32,112,105,112,101,34,59,32,99,97,115,101,32,69,79,86,69,82,70,76,79,87,58,32,114,101,116,117,114,110,32,34,86,97,108,117,101,32
-        db 116,111,111,32,108,97,114,103,101,34,59,32,100,101,102,97,117,108,116,58,32,32,32,32,32,32,32,32,32,32,32,109,115,103,32,61,32,34,85,110,107,110,111,119,110,32,101,114,114,111,114,34,59,32,98,114,101,97,107,59,10,32,32,32
-        db 32,125,10,32,32,32,32,114,101,116,117,114,110,32,109,115,103,59,10,125,10,10,10,10,47,42,32,79,112,116,105,111,110,97,108,32,100,105,114,101,99,116,111,114,121,32,117,110,105,116,32,97,108,115,111,32,99,111,110,116,97,105,110,115
-        db 32,116,104,101,32,111,114,105,103,105,110,97,108,32,115,116,114,101,114,114,111,114,32,116,97,98,108,101,46,32,42,47,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,75,54,52,70,105,108,101,32,70,73,76,69,59,10,101,120
-        db 116,101,114,110,32,70,73,76,69,32,42,115,116,100,101,114,114,59,10,105,110,116,32,102,112,114,105,110,116,102,40,70,73,76,69,32,42,44,99,111,110,115,116,32,99,104,97,114,32,42,44,46,46,46,41,59,10,118,111,105,100,32,112,101
-        db 114,114,111,114,40,99,111,110,115,116,32,99,104,97,114,32,42,112,114,101,102,105,120,41,32,123,10,32,32,32,32,105,110,116,32,115,97,118,101,100,61,101,114,114,110,111,59,10,32,32,32,32,105,102,40,112,114,101,102,105,120,32,38,38
-        db 32,42,112,114,101,102,105,120,41,32,102,112,114,105,110,116,102,40,115,116,100,101,114,114,44,34,37,115,58,32,37,115,92,110,34,44,112,114,101,102,105,120,44,115,116,114,101,114,114,111,114,40,115,97,118,101,100,41,41,59,10,32,32,32
-        db 32,101,108,115,101,32,102,112,114,105,110,116,102,40,115,116,100,101,114,114,44,34,37,115,92,110,34,44,115,116,114,101,114,114,111,114,40,115,97,118,101,100,41,41,59,10,32,32,32,32,101,114,114,110,111,61,115,97,118,101,100,59,10,125
-        db 10,0
+        db 115,110,97,112,115,104,111,116,115,32,98,97,99,107,101,100,32,98,121,32,110,97,116,105,118,101,32,85,84,70,45,56,32,100,105,114,101,99,116,111,114,121,32,100,101,115,99,114,105,112,116,111,114,115,46,32,42,47,10,108,111,110,103,32
+        db 107,54,52,95,99,97,108,108,54,40,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,41,59,10,105,110,116,32,95,95,107,54,52,95,97,98,115,111,108,117,116
+        db 101,95,112,97,116,104,40,99,104,97,114,32,42,44,99,111,110,115,116,32,99,104,97,114,32,42,41,59,10,115,105,122,101,95,116,32,115,116,114,108,101,110,40,99,111,110,115,116,32,99,104,97,114,32,42,41,59,10,108,111,110,103,32,107
+        db 54,52,95,99,97,108,108,40,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,41,59,10,118,111,105,100,32,42,109,97,108,108,111,99,40,115,105,122,101,95,116,41,59,10,118,111,105,100,32,42,114
+        db 101,97,108,108,111,99,40,118,111,105,100,32,42,44,115,105,122,101,95,116,41,59,10,118,111,105,100,32,102,114,101,101,40,118,111,105,100,32,42,41,59,10,99,104,97,114,32,42,115,116,114,99,112,121,40,99,104,97,114,32,42,44,99,111
+        db 110,115,116,32,99,104,97,114,32,42,41,59,10,10,115,116,97,116,105,99,32,105,110,116,32,102,115,95,101,114,114,111,114,40,108,111,110,103,32,115,116,97,116,117,115,41,32,123,10,32,32,32,32,115,119,105,116,99,104,40,115,116,97,116
+        db 117,115,41,32,123,10,32,32,32,32,99,97,115,101,32,45,49,58,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,50,58,32,101,114,114,110,111,61,69,78,79,77,69
+        db 77,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,51,58,32,101,114,114,110,111,61,69,78,79,69,78,84,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,52,58,32,101,114,114,110,111,61,69
+        db 69,88,73,83,84,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,53,58,32,101,114,114,110,111,61,69,65,67,67,69,83,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,54,58,32,101,114,114
+        db 110,111,61,69,78,79,84,83,85,80,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,49,48,58,32,101,114,114,110,111,61,69,79,86,69,82,70,76,79,87,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115
+        db 101,32,45,49,49,58,32,101,114,114,110,111,61,69,70,65,85,76,84,59,32,98,114,101,97,107,59,10,32,32,32,32,99,97,115,101,32,45,49,50,58,32,101,114,114,110,111,61,69,66,85,83,89,59,32,98,114,101,97,107,59,10,32,32
+        db 32,32,100,101,102,97,117,108,116,58,32,101,114,114,110,111,61,69,73,79,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,45,49,59,10,125,10,10,99,104,97,114,32,42,103,101,116,99,119,100,40,99,104,97,114,32
+        db 42,98,117,102,44,117,110,115,105,103,110,101,100,32,115,105,122,101,41,32,123,10,32,32,32,32,108,111,110,103,32,110,101,101,100,101,100,61,107,54,52,95,99,97,108,108,40,49,48,44,55,53,44,48,44,48,44,48,41,59,10,32,32,32
+        db 32,105,102,40,110,101,101,100,101,100,60,61,48,41,32,123,32,102,115,95,101,114,114,111,114,40,110,101,101,100,101,100,41,59,32,114,101,116,117,114,110,32,78,85,76,76,59,32,125,10,32,32,32,32,105,102,40,33,98,117,102,32,38,38
+        db 32,33,115,105,122,101,41,32,115,105,122,101,61,110,101,101,100,101,100,59,10,32,32,32,32,105,102,40,115,105,122,101,60,110,101,101,100,101,100,41,32,123,32,101,114,114,110,111,61,69,82,65,78,71,69,59,32,114,101,116,117,114,110,32
+        db 78,85,76,76,59,32,125,10,32,32,32,32,99,104,97,114,32,42,111,117,116,61,98,117,102,63,98,117,102,58,109,97,108,108,111,99,40,110,101,101,100,101,100,41,59,10,32,32,32,32,105,102,40,33,111,117,116,41,32,123,32,101,114,114
+        db 110,111,61,69,78,79,77,69,77,59,32,114,101,116,117,114,110,32,78,85,76,76,59,32,125,10,32,32,32,32,108,111,110,103,32,114,61,107,54,52,95,99,97,108,108,40,49,48,44,55,53,44,40,108,111,110,103,41,111,117,116,44,98,117
+        db 102,63,115,105,122,101,58,110,101,101,100,101,100,44,48,41,59,10,32,32,32,32,105,102,40,114,60,48,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,33,98,117,102,41,32,102,114,101,101,40,111,117,116,41,59,10,32,32,32,32
+        db 32,32,32,32,102,115,95,101,114,114,111,114,40,114,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,78,85,76,76,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,111,117,116,59,10,125,10,10,105
+        db 110,116,32,99,104,100,105,114,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,41,32,123,10,32,32,32,32,108,111,110,103,32,114,61,107,54,52,95,99,97,108,108,40,49,48,44,55,52,44,40,108,111,110,103,41,112,97,116
+        db 104,44,48,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,60,48,63,102,115,95,101,114,114,111,114,40,114,41,58,48,59,10,125,10,118,111,105,100,32,115,101,116,99,119,100,40,99,111,110,115,116,32,99,104,97,114,32,42
+        db 112,97,116,104,41,32,123,32,99,104,100,105,114,40,112,97,116,104,41,59,32,125,10,105,110,116,32,109,107,100,105,114,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,41,32,123,10,32,32,32,32,108,111,110,103,32,114,61
+        db 107,54,52,95,99,97,108,108,40,49,49,44,49,44,40,108,111,110,103,41,112,97,116,104,44,48,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,63,102,115,95,101,114,114,111,114,40,114,41,58,48,59,10,125,10,105,110,116
+        db 32,114,109,100,105,114,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97,116,104,41,32,123,10,32,32,32,32,108,111,110,103,32,114,61,107,54,52,95,99,97,108,108,40,49,49,44,49,53,44,40,108,111,110,103,41,112,97,116,104,44
+        db 48,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,63,102,115,95,101,114,114,111,114,40,114,41,58,48,59,10,125,10,10,68,73,82,32,42,111,112,101,110,100,105,114,40,99,111,110,115,116,32,99,104,97,114,32,42,112,97
+        db 116,104,41,32,123,10,32,32,32,32,105,102,40,33,112,97,116,104,32,124,124,32,33,42,112,97,116,104,41,32,123,32,101,114,114,110,111,61,69,73,78,86,65,76,59,32,114,101,116,117,114,110,32,78,85,76,76,59,32,125,10,32,32,32
+        db 32,108,111,110,103,32,102,100,61,107,54,52,95,99,97,108,108,40,52,44,40,108,111,110,103,41,112,97,116,104,44,48,44,48,44,48,41,59,10,32,32,32,32,105,102,40,102,100,60,48,41,32,123,32,102,115,95,101,114,114,111,114,40,102
+        db 100,41,59,32,114,101,116,117,114,110,32,78,85,76,76,59,32,125,10,32,32,32,32,68,73,82,32,42,108,105,115,116,61,109,97,108,108,111,99,40,115,105,122,101,111,102,40,68,73,82,41,41,59,10,32,32,32,32,117,110,115,105,103,110
+        db 101,100,32,99,97,112,61,48,59,10,32,32,32,32,108,111,110,103,32,101,114,114,111,114,61,45,50,59,10,32,32,32,32,105,102,40,33,108,105,115,116,41,32,103,111,116,111,32,102,97,105,108,59,10,32,32,32,32,108,105,115,116,45,62
+        db 112,111,115,61,108,105,115,116,45,62,110,117,109,95,111,98,106,115,61,48,59,10,32,32,32,32,108,105,115,116,45,62,111,98,106,115,61,78,85,76,76,59,10,32,32,32,32,102,111,114,40,59,59,41,32,123,10,32,32,32,32,32,32,32
+        db 32,68,105,114,101,110,116,32,101,110,116,114,105,101,115,91,52,93,59,10,32,32,32,32,32,32,32,32,108,111,110,103,32,110,61,107,54,52,95,99,97,108,108,40,49,51,44,49,48,53,44,102,100,44,40,108,111,110,103,41,101,110,116,114
+        db 105,101,115,44,115,105,122,101,111,102,40,101,110,116,114,105,101,115,41,41,59,10,32,32,32,32,32,32,32,32,105,102,40,110,60,48,41,32,123,32,101,114,114,111,114,61,110,59,32,103,111,116,111,32,102,97,105,108,59,32,125,10,32,32
+        db 32,32,32,32,32,32,105,102,40,33,110,41,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,102,111,114,40,117,110,115,105,103,110,101,100,32,105,61,48,59,105,60,110,47,115,105,122,101,111,102,40,68,105,114,101,110,116,41,59
+        db 105,43,43,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,108,105,115,116,45,62,110,117,109,95,111,98,106,115,61,61,99,97,112,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40
+        db 99,97,112,62,61,48,120,56,48,48,48,48,48,48,48,85,41,32,123,32,101,114,114,111,114,61,45,49,48,59,32,103,111,116,111,32,102,97,105,108,59,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,99,97,112,61
+        db 99,97,112,63,99,97,112,42,50,58,52,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,115,116,114,117,99,116,32,100,105,114,101,110,116,32,42,105,116,101,109,115,61,114,101,97,108,108,111,99,40,108,105,115,116,45,62
+        db 111,98,106,115,44,99,97,112,42,115,105,122,101,111,102,40,42,105,116,101,109,115,41,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,105,116,101,109,115,41,32,103,111,116,111,32,102,97,105,108,59,10
+        db 32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,108,105,115,116,45,62,111,98,106,115,61,105,116,101,109,115,59,10,32,32,32,32,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,32,32,32,32,68,105,114,101
+        db 110,116,32,42,115,114,99,61,38,101,110,116,114,105,101,115,91,105,93,59,10,32,32,32,32,32,32,32,32,32,32,32,32,115,116,114,117,99,116,32,100,105,114,101,110,116,32,42,100,101,115,116,61,38,108,105,115,116,45,62,111,98,106,115
+        db 91,108,105,115,116,45,62,110,117,109,95,111,98,106,115,93,59,10,32,32,32,32,32,32,32,32,32,32,32,32,100,101,115,116,45,62,100,95,105,110,111,61,108,105,115,116,45,62,110,117,109,95,111,98,106,115,43,43,59,10,32,32,32,32
+        db 32,32,32,32,32,32,32,32,100,101,115,116,45,62,100,95,116,121,112,101,61,115,114,99,45,62,97,116,116,114,38,73,83,95,70,79,76,68,69,82,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,115,114,99,45,62,110,97
+        db 109,101,91,48,93,41,32,115,116,114,99,112,121,40,100,101,115,116,45,62,100,95,110,97,109,101,44,115,114,99,45,62,110,97,109,101,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,97,108,105,97,115,95,110,97
+        db 109,101,40,100,101,115,116,45,62,100,95,110,97,109,101,44,115,114,99,45,62,114,97,119,95,110,97,109,101,41,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,125,10,32,32,32,32,107,54,52,95,99,97,108,108,40,54,44,102
+        db 100,44,48,44,48,44,48,41,59,10,32,32,32,32,114,101,116,117,114,110,32,108,105,115,116,59,10,102,97,105,108,58,10,32,32,32,32,107,54,52,95,99,97,108,108,40,54,44,102,100,44,48,44,48,44,48,41,59,10,32,32,32,32,105
+        db 102,40,108,105,115,116,41,32,99,108,111,115,101,100,105,114,40,108,105,115,116,41,59,10,32,32,32,32,102,115,95,101,114,114,111,114,40,101,114,114,111,114,41,59,10,32,32,32,32,114,101,116,117,114,110,32,78,85,76,76,59,10,125,10
+        db 10,47,42,32,70,117,110,99,116,105,111,110,32,55,48,46,53,32,112,97,99,107,115,32,98,105,110,97,114,121,32,99,105,118,105,108,32,116,105,109,101,44,32,117,110,108,105,107,101,32,116,104,101,32,66,67,68,32,99,108,111,99,107,46
+        db 32,84,104,101,10,32,32,32,99,97,108,101,110,100,97,114,32,99,111,100,101,32,97,108,114,101,97,100,121,32,105,109,112,108,101,109,101,110,116,115,32,85,84,67,32,99,111,110,118,101,114,115,105,111,110,32,97,110,100,32,108,101,97,112
+        db 32,121,101,97,114,115,46,32,42,47,10,115,116,97,116,105,99,32,116,105,109,101,95,116,32,98,100,102,101,95,116,105,109,101,40,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,112,41,32,123,10,32,32,32
+        db 32,105,102,40,33,112,91,52,93,32,124,124,32,33,112,91,53,93,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,115,116,114,117,99,116,32,116,109,32,116,61,123,48,125,59,10,32,32,32,32,116,46,116,109,95,121,101,97,114
+        db 61,40,112,91,54,93,43,50,53,54,42,112,91,55,93,41,45,49,57,48,48,59,10,32,32,32,32,116,46,116,109,95,109,111,110,61,112,91,53,93,45,49,59,10,32,32,32,32,116,46,116,109,95,109,100,97,121,61,112,91,52,93,59,10
+        db 32,32,32,32,116,46,116,109,95,104,111,117,114,61,112,91,50,93,59,10,32,32,32,32,116,46,116,109,95,109,105,110,61,112,91,49,93,59,10,32,32,32,32,116,46,116,109,95,115,101,99,61,112,91,48,93,59,10,32,32,32,32,114,101
+        db 116,117,114,110,32,109,107,116,105,109,101,40,38,116,41,59,10,125,10,10,105,110,116,32,115,116,97,116,40,99,111,110,115,116,32,99,104,97,114,32,42,110,97,109,101,44,115,116,114,117,99,116,32,115,116,97,116,32,42,111,117,116,41,32
+        db 123,10,32,32,32,32,99,104,97,114,32,112,97,116,104,91,80,65,84,72,95,77,65,88,93,59,10,32,32,32,32,105,102,40,33,110,97,109,101,32,124,124,32,33,111,117,116,41,32,123,32,101,114,114,110,111,61,69,70,65,85,76,84,59
+        db 32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,105,102,40,33,42,110,97,109,101,41,32,123,32,101,114,114,110,111,61,69,78,79,69,78,84,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,105,102
+        db 40,95,95,107,54,52,95,97,98,115,111,108,117,116,101,95,112,97,116,104,40,112,97,116,104,44,110,97,109,101,41,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,10,32,32,32,32,47,42,32,79,110,101,32,114,101,97,100,32,111
+        db 98,116,97,105,110,115,32,115,105,122,101,44,32,97,116,116,114,105,98,117,116,101,115,32,97,110,100,32,116,105,109,101,115,116,97,109,112,115,32,102,111,114,32,116,104,101,32,115,97,109,101,10,32,32,32,32,32,32,32,100,105,114,101,99
+        db 116,111,114,121,32,101,110,116,114,121,46,32,82,57,61,48,32,111,109,105,116,115,32,116,104,101,32,111,112,116,105,111,110,97,108,32,118,111,108,117,109,101,32,108,97,98,101,108,46,32,42,47,10,32,32,32,32,115,116,114,117,99,116,32
+        db 123,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,97,116,116,114,105,98,117,116,101,115,44,101,110,99,111,100,105,110,103,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,99,114
+        db 101,97,116,101,100,91,56,93,44,97,99,99,101,115,115,101,100,91,56,93,44,109,111,100,105,102,105,101,100,91,56,93,59,10,32,32,32,32,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,115,105,122,101,59,10,32,32
+        db 32,32,125,32,105,110,102,111,59,10,32,32,32,32,108,111,110,103,32,114,99,61,107,54,52,95,99,97,108,108,54,40,49,49,44,51,52,44,40,108,111,110,103,41,112,97,116,104,44,40,108,111,110,103,41,38,105,110,102,111,44,115,105,122
+        db 101,111,102,32,105,110,102,111,44,48,44,48,41,59,10,32,32,32,32,105,102,40,114,99,41,32,114,101,116,117,114,110,32,102,115,95,101,114,114,111,114,40,114,99,41,59,10,32,32,32,32,105,110,116,32,100,105,114,61,105,110,102,111,46
+        db 97,116,116,114,105,98,117,116,101,115,38,40,49,54,124,56,41,59,32,47,42,32,100,105,114,101,99,116,111,114,105,101,115,32,97,110,100,32,118,111,108,117,109,101,32,114,111,111,116,115,32,42,47,10,32,32,32,32,105,102,40,33,100,105
+        db 114,41,32,123,10,32,32,32,32,32,32,32,32,115,105,122,101,95,116,32,110,61,115,116,114,108,101,110,40,110,97,109,101,41,59,10,32,32,32,32,32,32,32,32,105,102,40,110,97,109,101,91,110,45,49,93,61,61,39,47,39,32,124,124
+        db 32,40,110,62,61,50,32,38,38,32,110,97,109,101,91,110,45,50,93,61,61,39,47,39,32,38,38,32,110,97,109,101,91,110,45,49,93,61,61,39,46,39,41,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,101,114,114,110,111
+        db 61,69,78,79,84,68,73,82,59,10,32,32,32,32,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,40,108,111,110,103,41,105,110,102,111
+        db 46,115,105,122,101,60,48,41,32,123,32,101,114,114,110,111,61,69,79,86,69,82,70,76,79,87,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,125,10,10,32,32,32,32,47,42,32,65,115,32,105,110,32,116,104,101
+        db 32,75,84,67,67,32,99,111,109,112,105,108,101,114,44,32,99,111,109,112,97,114,101,32,99,97,115,101,45,102,111,108,100,101,100,32,97,98,115,111,108,117,116,101,32,110,97,109,101,115,46,10,32,32,32,32,32,32,32,65,110,32,101,120
+        db 112,108,105,99,105,116,32,48,58,47,32,112,114,101,102,105,120,32,100,101,110,111,116,101,115,32,116,104,101,32,115,97,109,101,32,118,111,108,117,109,101,32,97,115,32,47,46,32,42,47,10,32,32,32,32,99,111,110,115,116,32,117,110,115
+        db 105,103,110,101,100,32,99,104,97,114,32,42,112,61,40,99,111,110,115,116,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,42,41,112,97,116,104,59,10,32,32,32,32,100,101,118,95,116,32,100,101,118,105,99,101,61,48,59,10,32
+        db 32,32,32,105,102,40,112,91,49,93,61,61,39,58,39,32,38,38,32,42,112,62,61,39,48,39,32,38,38,32,42,112,60,61,39,57,39,41,32,123,10,32,32,32,32,32,32,32,32,100,101,118,105,99,101,61,42,112,45,39,48,39,59,10
+        db 32,32,32,32,32,32,32,32,112,43,61,50,59,10,32,32,32,32,125,10,32,32,32,32,105,110,111,95,116,32,107,101,121,61,53,51,56,49,59,10,32,32,32,32,119,104,105,108,101,40,42,112,41,32,123,10,32,32,32,32,32,32,32,32
+        db 117,110,115,105,103,110,101,100,32,99,61,42,112,43,43,59,10,32,32,32,32,32,32,32,32,105,102,40,99,62,61,39,65,39,32,38,38,32,99,60,61,39,90,39,41,32,99,43,61,39,97,39,45,39,65,39,59,10,32,32,32,32,32,32
+        db 32,32,107,101,121,61,107,101,121,42,51,51,43,99,59,10,32,32,32,32,125,10,32,32,32,32,111,117,116,45,62,115,116,95,100,101,118,61,100,101,118,105,99,101,59,10,32,32,32,32,111,117,116,45,62,115,116,95,105,110,111,61,107,101
+        db 121,59,10,32,32,32,32,111,117,116,45,62,115,116,95,109,111,100,101,61,100,105,114,32,63,32,83,95,73,70,68,73,82,124,48,53,53,53,32,58,32,83,95,73,70,82,69,71,124,48,52,52,52,59,10,32,32,32,32,105,102,40,33,40
+        db 105,110,102,111,46,97,116,116,114,105,98,117,116,101,115,38,49,41,41,32,111,117,116,45,62,115,116,95,109,111,100,101,124,61,48,50,50,50,59,10,32,32,32,32,111,117,116,45,62,115,116,95,97,116,116,114,61,105,110,102,111,46,97,116
+        db 116,114,105,98,117,116,101,115,59,10,32,32,32,32,111,117,116,45,62,115,116,95,115,105,122,101,61,100,105,114,63,48,58,40,108,111,110,103,41,105,110,102,111,46,115,105,122,101,59,10,32,32,32,32,111,117,116,45,62,115,116,95,99,116
+        db 105,109,101,61,98,100,102,101,95,116,105,109,101,40,105,110,102,111,46,99,114,101,97,116,101,100,41,59,10,32,32,32,32,111,117,116,45,62,115,116,95,97,116,105,109,101,61,98,100,102,101,95,116,105,109,101,40,105,110,102,111,46,97,99
+        db 99,101,115,115,101,100,41,59,10,32,32,32,32,111,117,116,45,62,115,116,95,109,116,105,109,101,61,98,100,102,101,95,116,105,109,101,40,105,110,102,111,46,109,111,100,105,102,105,101,100,41,59,10,32,32,32,32,114,101,116,117,114,110,32
+        db 48,59,10,125,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,50,48,50,49,32,76,111,103,97,101,118,32,77,97,120,105,109,32,40,116,117,114,98,111,99,97,116,50,48,48,49,41,44,32,71,80,76,118,50,32,42,47
+        db 10,10,10,10,10,115,116,114,117,99,116,32,100,105,114,101,110,116,42,32,114,101,97,100,100,105,114,40,68,73,82,32,42,100,105,114,41,10,123,10,32,32,32,32,105,102,40,100,105,114,45,62,110,117,109,95,111,98,106,115,62,100,105,114
+        db 45,62,112,111,115,41,123,10,32,32,32,32,32,32,32,32,100,105,114,45,62,112,111,115,43,43,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,38,100,105,114,45,62,111,98,106,115,91,100,105,114,45,62,112,111,115,45,49
+        db 93,59,10,32,32,32,32,125,101,108,115,101,123,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,78,85,76,76,59,10,32,32,32,32,125,10,125,10,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,50,48,50
+        db 49,32,76,111,103,97,101,118,32,77,97,120,105,109,32,40,116,117,114,98,111,99,97,116,50,48,48,49,41,44,32,71,80,76,118,50,32,42,47,10,10,10,10,10,105,110,116,32,99,108,111,115,101,100,105,114,40,68,73,82,32,42,100,105
+        db 114,41,123,10,32,32,32,32,105,102,40,100,105,114,32,61,61,32,78,85,76,76,41,123,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,125,101,108,115,101,123,10,32,32,32,32,32,32,32,32,102
+        db 114,101,101,40,100,105,114,45,62,111,98,106,115,41,59,10,32,32,32,32,32,32,32,32,102,114,101,101,40,100,105,114,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,125,10,125,10,47,42,32
+        db 67,111,112,121,114,105,103,104,116,32,40,67,41,32,50,48,50,49,32,76,111,103,97,101,118,32,77,97,120,105,109,32,40,116,117,114,98,111,99,97,116,50,48,48,49,41,44,32,71,80,76,118,50,32,42,47,10,10,10,10,117,110,115,105
+        db 103,110,101,100,32,116,101,108,108,100,105,114,40,68,73,82,32,42,100,105,114,41,10,123,10,32,32,32,32,105,102,40,100,105,114,33,61,78,85,76,76,41,123,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,100,105,114,45,62
+        db 112,111,115,59,10,32,32,32,32,125,101,108,115,101,123,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,125,10,125,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,50,48,50,49,32
+        db 76,111,103,97,101,118,32,77,97,120,105,109,32,40,116,117,114,98,111,99,97,116,50,48,48,49,41,44,32,71,80,76,118,50,32,42,47,10,10,10,10,118,111,105,100,32,115,101,101,107,100,105,114,40,68,73,82,32,42,100,105,114,44,32
+        db 117,110,115,105,103,110,101,100,32,112,111,115,41,10,123,10,32,32,32,32,105,102,40,100,105,114,61,61,78,85,76,76,32,124,124,32,112,111,115,62,100,105,114,45,62,110,117,109,95,111,98,106,115,41,123,10,32,32,32,32,32,32,32,32
+        db 114,101,116,117,114,110,59,10,32,32,32,32,125,10,32,32,32,32,100,105,114,45,62,112,111,115,61,112,111,115,59,10,32,32,32,32,114,101,116,117,114,110,59,10,125,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,50
+        db 48,50,49,32,76,111,103,97,101,118,32,77,97,120,105,109,32,40,116,117,114,98,111,99,97,116,50,48,48,49,41,44,32,71,80,76,118,50,32,42,47,10,10,10,10,118,111,105,100,32,114,101,119,105,110,100,100,105,114,40,68,73,82,32
+        db 42,100,105,114,41,123,10,32,32,32,32,105,102,40,100,105,114,33,61,78,85,76,76,41,123,10,32,32,32,32,32,32,32,32,100,105,114,45,62,112,111,115,61,48,59,10,32,32,32,32,125,10,125,10,47,42,32,67,111,112,121,114,105,103
+        db 104,116,32,40,67,41,32,50,48,50,49,32,76,111,103,97,101,118,32,77,97,120,105,109,32,40,116,117,114,98,111,99,97,116,50,48,48,49,41,44,32,71,80,76,118,50,32,42,47,10,10,10,10,10,10,10,99,104,97,114,42,32,115,116
+        db 114,101,114,114,111,114,40,105,110,116,32,101,114,114,41,10,123,10,32,32,32,32,99,104,97,114,32,42,109,115,103,59,10,32,32,32,32,115,119,105,116,99,104,40,101,114,114,41,123,10,32,32,32,32,32,32,32,32,99,97,115,101,32,48
+        db 58,32,32,32,32,32,32,32,32,32,32,32,32,109,115,103,32,61,32,34,78,111,32,101,114,114,111,114,115,34,59,32,98,114,101,97,107,59,10,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,78,79,84,83,85,80,58,32,32,32
+        db 32,32,32,109,115,103,32,61,32,34,70,117,110,99,116,105,111,110,32,105,115,32,110,111,116,32,115,117,112,112,111,114,116,101,100,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,85,78,75,78,70
+        db 83,58,32,32,32,32,32,32,109,115,103,32,61,32,34,85,110,107,110,111,119,110,32,102,105,108,101,32,115,121,115,116,101,109,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,78,79,84,70,79,85
+        db 78,68,58,32,32,32,32,109,115,103,32,61,32,34,70,105,108,101,32,110,111,116,32,102,111,117,110,100,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,69,79,70,58,32,32,32,32,32,32,32,32
+        db 32,109,115,103,32,61,32,34,69,110,100,32,111,102,32,102,105,108,101,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,70,65,85,76,84,58,32,32,32,32,32,32,32,109,115,103,32,61,32,34,66
+        db 97,100,32,97,100,100,114,101,115,115,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,68,81,85,79,84,58,32,32,32,32,32,32,32,109,115,103,32,61,32,34,68,105,115,99,32,113,117,111,116,97
+        db 32,101,120,99,101,101,100,101,100,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,70,83,58,32,32,32,32,32,32,32,32,32,32,109,115,103,32,61,32,34,70,105,108,101,32,115,121,115,116,101,109
+        db 32,101,114,114,111,114,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,65,67,67,69,83,58,32,32,32,32,32,32,32,109,115,103,32,61,32,34,80,101,114,109,105,115,115,105,111,110,32,100,101,110
+        db 105,101,100,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,68,69,86,58,32,32,32,32,32,32,32,32,32,109,115,103,32,61,32,34,68,101,118,105,99,101,32,101,114,114,111,114,34,59,32,98,114
+        db 101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,78,79,77,69,77,70,83,58,32,32,32,32,32,109,115,103,32,61,32,34,70,105,108,101,32,115,121,115,116,101,109,32,114,101,113,117,105,114,101,115,32,109,111,114,101
+        db 32,109,101,109,111,114,121,34,59,32,98,114,101,97,107,59,10,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,78,79,77,69,77,58,32,32,32,32,32,32,32,109,115,103,32,61,32,34,78,111,116,32,101,110,111,117,103,104,32,109
+        db 101,109,111,114,121,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,78,79,69,88,69,67,58,32,32,32,32,32,32,109,115,103,32,61,32,34,69,120,101,99,32,102,111,114,109,97,116,32,101,114,114
+        db 111,114,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,80,82,79,67,76,73,77,58,32,32,32,32,32,109,115,103,32,61,32,34,84,111,111,32,109,97,110,121,32,112,114,111,99,101,115,115,101,115
+        db 34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,73,78,86,65,76,58,32,32,32,32,32,32,32,109,115,103,32,61,32,34,73,110,118,97,108,105,100,32,97,114,103,117,109,101,110,116,34,59,32,98
+        db 114,101,97,107,59,10,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,68,79,77,58,32,32,32,32,32,32,32,32,32,109,115,103,32,61,32,34,78,117,109,101,114,105,99,97,108,32,97,114,103,117,109,101,110,116,32,111,117,116,32
+        db 111,102,32,100,111,109,97,105,110,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,82,65,78,71,69,58,32,32,32,32,32,32,32,109,115,103,32,61,32,34,82,101,115,117,108,116,32,116,111,111,32
+        db 108,97,114,103,101,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,73,76,83,69,81,58,32,32,32,32,32,32,32,109,115,103,32,61,32,34,73,108,108,101,103,97,108,32,98,121,116,101,32,115,101
+        db 113,117,101,110,99,101,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,78,79,66,85,70,83,58,32,32,32,32,32,32,109,115,103,32,61,32,34,66,114,111,107,101
+        db 110,32,98,117,102,102,101,114,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,73,78,80,82,79,71,82,69,83,83,58,32,32,109,115,103,32,61,32,34,79,112,101,114,97,116,105,111,110,32,110,111
+        db 119,32,105,110,32,112,114,111,103,114,101,115,115,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,79,80,78,79,84,83,85,80,80,58,32,32,32,109,115,103,32,61,32,34,79,112,101,114,97,116,105
+        db 111,110,32,110,111,116,32,115,117,112,112,111,114,116,101,100,32,111,110,32,116,114,97,110,115,112,111,114,116,32,101,110,100,112,111,105,110,116,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,87,79
+        db 85,76,68,66,76,79,67,75,58,32,32,109,115,103,32,61,32,34,79,112,101,114,97,116,105,111,110,32,119,111,117,108,100,32,98,108,111,99,107,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,78
+        db 79,84,67,79,78,78,58,32,32,32,32,32,109,115,103,32,61,32,34,84,114,97,110,115,112,111,114,116,32,101,110,100,112,111,105,110,116,32,105,115,32,110,111,116,32,99,111,110,110,101,99,116,101,100,34,59,32,98,114,101,97,107,59,10
+        db 32,32,32,32,32,32,32,32,99,97,115,101,32,69,65,76,82,69,65,68,89,58,32,32,32,32,32,109,115,103,32,61,32,34,79,112,101,114,97,116,105,111,110,32,97,108,114,101,97,100,121,32,105,110,32,112,114,111,103,114,101,115,115,34
+        db 59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,77,83,71,83,73,90,69,58,32,32,32,32,32,109,115,103,32,61,32,34,77,101,115,115,97,103,101,32,116,111,111,32,108,111,110,103,34,59,32,98,114
+        db 101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,65,68,68,82,73,78,85,83,69,58,32,32,32,109,115,103,32,61,32,34,65,100,100,114,101,115,115,32,97,108,114,101,97,100,121,32,105,110,32,117,115,101,34,59,32
+        db 98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,67,79,78,78,82,69,70,85,83,69,68,58,32,109,115,103,32,61,32,34,67,111,110,110,101,99,116,105,111,110,32,114,101,102,117,115,101,100,34,59,32,98,114
+        db 101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,67,79,78,78,82,69,83,69,84,58,32,32,32,109,115,103,32,61,32,34,67,111,110,110,101,99,116,105,111,110,32,114,101,115,101,116,32,98,121,32,112,101,101,114,34
+        db 59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,73,83,67,79,78,78,58,32,32,32,32,32,32,109,115,103,32,61,32,34,84,114,97,110,115,112,111,114,116,32,101,110,100,112,111,105,110,116,32,105,115
+        db 32,97,108,114,101,97,100,121,32,99,111,110,110,101,99,116,101,100,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,84,73,77,69,68,79,85,84,58,32,32,32,32,109,115,103,32,61,32,34,67,111
+        db 110,110,101,99,116,105,111,110,32,116,105,109,101,100,32,111,117,116,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,67,79,78,78,65,66,79,82,84,69,68,58,32,109,115,103,32,61,32,34,83,111
+        db 102,116,119,97,114,101,32,99,97,117,115,101,100,32,99,111,110,110,101,99,116,105,111,110,32,97,98,111,114,116,34,59,32,98,114,101,97,107,59,10,32,32,32,32,32,32,32,32,99,97,115,101,32,69,69,88,73,83,84,58,32,114,101,116
+        db 117,114,110,32,34,70,105,108,101,32,101,120,105,115,116,115,34,59,32,99,97,115,101,32,69,66,85,83,89,58,32,114,101,116,117,114,110,32,34,82,101,115,111,117,114,99,101,32,98,117,115,121,34,59,32,99,97,115,101,32,69,66,65,68
+        db 70,58,32,114,101,116,117,114,110,32,34,66,97,100,32,100,101,115,99,114,105,112,116,111,114,34,59,32,99,97,115,101,32,69,83,80,73,80,69,58,32,114,101,116,117,114,110,32,34,73,108,108,101,103,97,108,32,115,101,101,107,34,59,32
+        db 99,97,115,101,32,69,73,83,68,73,82,58,32,114,101,116,117,114,110,32,34,73,115,32,97,32,100,105,114,101,99,116,111,114,121,34,59,32,99,97,115,101,32,69,78,79,84,68,73,82,58,32,114,101,116,117,114,110,32,34,78,111,116,32
+        db 97,32,100,105,114,101,99,116,111,114,121,34,59,32,99,97,115,101,32,69,80,73,80,69,58,32,114,101,116,117,114,110,32,34,66,114,111,107,101,110,32,112,105,112,101,34,59,32,99,97,115,101,32,69,79,86,69,82,70,76,79,87,58,32
+        db 114,101,116,117,114,110,32,34,86,97,108,117,101,32,116,111,111,32,108,97,114,103,101,34,59,32,100,101,102,97,117,108,116,58,32,32,32,32,32,32,32,32,32,32,32,109,115,103,32,61,32,34,85,110,107,110,111,119,110,32,101,114,114,111
+        db 114,34,59,32,98,114,101,97,107,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,109,115,103,59,10,125,10,10,10,10,47,42,32,79,112,116,105,111,110,97,108,32,100,105,114,101,99,116,111,114,121,32,117,110,105,116
+        db 32,97,108,115,111,32,99,111,110,116,97,105,110,115,32,116,104,101,32,111,114,105,103,105,110,97,108,32,115,116,114,101,114,114,111,114,32,116,97,98,108,101,46,32,42,47,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,75,54
+        db 52,70,105,108,101,32,70,73,76,69,59,10,101,120,116,101,114,110,32,70,73,76,69,32,42,115,116,100,101,114,114,59,10,105,110,116,32,102,112,114,105,110,116,102,40,70,73,76,69,32,42,44,99,111,110,115,116,32,99,104,97,114,32,42
+        db 44,46,46,46,41,59,10,118,111,105,100,32,112,101,114,114,111,114,40,99,111,110,115,116,32,99,104,97,114,32,42,112,114,101,102,105,120,41,32,123,10,32,32,32,32,105,110,116,32,115,97,118,101,100,61,101,114,114,110,111,59,10,32,32
+        db 32,32,105,102,40,112,114,101,102,105,120,32,38,38,32,42,112,114,101,102,105,120,41,32,102,112,114,105,110,116,102,40,115,116,100,101,114,114,44,34,37,115,58,32,37,115,92,110,34,44,112,114,101,102,105,120,44,115,116,114,101,114,114,111
+        db 114,40,115,97,118,101,100,41,41,59,10,32,32,32,32,101,108,115,101,32,102,112,114,105,110,116,102,40,115,116,100,101,114,114,44,34,37,115,92,110,34,44,115,116,114,101,114,114,111,114,40,115,97,118,101,100,41,41,59,10,32,32,32,32
+        db 101,114,114,110,111,61,115,97,118,101,100,59,10,125,10,0
         align 16
 timefmt_source:
         db 116,121,112,101,100,101,102,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,115,105,122,101,95,116,59,10,35,100,101,102,105,110,101,32,78,85,76,76,32,40,40,118,111,105,100,32,42,41,48,41,10,101,120,116,101,114,110,32,105,110
@@ -67506,10 +67574,10 @@ timefmt_source:
         db 32,123,32,114,101,116,117,114,110,32,99,116,105,109,101,95,114,40,115,116,97,109,112,44,100,97,116,101,95,115,116,114,105,110,103,41,59,32,125,10,0
         align 16
 pipe_symbols:
-        dq ktcc_L_str_1939
         dq ktcc_L_str_1940
         dq ktcc_L_str_1941
         dq ktcc_L_str_1942
+        dq ktcc_L_str_1943
         dq 0
         align 16
 pipe_source:
@@ -67535,7 +67603,6 @@ pipe_source:
         db 101,97,100,101,114,60,48,63,45,49,58,48,59,10,125,10,0
         align 16
 shell_symbols:
-        dq ktcc_L_str_1943
         dq ktcc_L_str_1944
         dq ktcc_L_str_1945
         dq ktcc_L_str_1946
@@ -67545,6 +67612,7 @@ shell_symbols:
         dq ktcc_L_str_1950
         dq ktcc_L_str_1951
         dq ktcc_L_str_1952
+        dq ktcc_L_str_1953
         dq 0
         align 16
 shell_source:
@@ -67617,9 +67685,8 @@ network_source:
         db 110,102,111,34,41,59,10,32,32,32,32,105,102,32,40,99,97,108,108,41,32,99,97,108,108,40,108,105,115,116,41,59,10,125,10,0
         align 16
 socket_symbols:
-        dq ktcc_L_str_1953
-        dq ktcc_L_str_464
         dq ktcc_L_str_1954
+        dq ktcc_L_str_464
         dq ktcc_L_str_1955
         dq ktcc_L_str_1956
         dq ktcc_L_str_1957
@@ -67630,6 +67697,7 @@ socket_symbols:
         dq ktcc_L_str_1962
         dq ktcc_L_str_1963
         dq ktcc_L_str_1964
+        dq ktcc_L_str_1965
         dq 0
         align 16
 socket_source:
@@ -67658,199 +67726,198 @@ socket_source:
         db 100,10,35,100,101,102,105,110,101,32,69,84,73,77,69,68,79,85,84,32,32,32,32,55,49,32,47,47,32,67,111,110,110,101,99,116,105,111,110,32,116,105,109,101,100,32,111,117,116,10,35,100,101,102,105,110,101,32,69,67,79,78,78,65
         db 66,79,82,84,69,68,32,55,50,32,47,47,32,83,111,102,116,119,97,114,101,32,99,97,117,115,101,100,32,99,111,110,110,101,99,116,105,111,110,32,97,98,111,114,116,10,35,100,101,102,105,110,101,32,69,69,88,73,83,84,32,49,55,10
         db 35,100,101,102,105,110,101,32,69,66,85,83,89,32,49,54,10,35,100,101,102,105,110,101,32,69,78,79,69,78,84,32,69,78,79,84,70,79,85,78,68,10,35,100,101,102,105,110,101,32,69,73,79,32,69,70,83,10,35,100,101,102,105,110
-        db 101,32,69,73,83,68,73,82,32,56,51,10,35,100,101,102,105,110,101,32,69,79,86,69,82,70,76,79,87,32,56,53,10,35,100,101,102,105,110,101,32,69,66,65,68,70,32,56,54,10,35,100,101,102,105,110,101,32,69,83,80,73,80,69
-        db 32,56,55,10,35,100,101,102,105,110,101,32,69,80,73,80,69,32,56,56,10,35,101,110,100,105,102,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32,50,48,49,57,45,50,48,50,49,32,76,111,103,97,101,118,32,77,97
-        db 120,105,109,32,40,116,117,114,98,111,99,97,116,50,48,48,49,41,44,32,71,80,76,118,50,10,32,42,32,78,97,116,105,118,101,32,99,111,117,110,116,101,114,112,97,114,116,32,111,102,32,107,116,99,99,47,108,105,98,99,46,111,98,106
-        db 47,105,110,99,108,117,100,101,47,115,121,115,47,115,111,99,107,101,116,46,104,46,32,42,47,10,35,105,102,110,100,101,102,32,75,54,52,95,83,89,83,95,83,79,67,75,69,84,95,72,10,35,100,101,102,105,110,101,32,75,54,52,95,83
-        db 89,83,95,83,79,67,75,69,84,95,72,10,10,10,10,35,100,101,102,105,110,101,32,83,79,67,75,95,83,84,82,69,65,77,32,49,10,35,100,101,102,105,110,101,32,83,79,67,75,95,68,71,82,65,77,32,50,10,35,100,101,102,105,110
-        db 101,32,83,79,67,75,95,82,65,87,32,51,10,35,100,101,102,105,110,101,32,73,80,80,82,79,84,79,95,73,80,32,48,10,35,100,101,102,105,110,101,32,73,80,80,82,79,84,79,95,73,67,77,80,32,49,10,35,100,101,102,105,110,101
-        db 32,73,80,80,82,79,84,79,95,84,67,80,32,54,10,35,100,101,102,105,110,101,32,73,80,80,82,79,84,79,95,85,68,80,32,49,55,10,35,100,101,102,105,110,101,32,73,80,80,82,79,84,79,95,82,65,87,32,50,53,53,10,35,100
-        db 101,102,105,110,101,32,73,80,95,84,84,76,32,50,10,35,100,101,102,105,110,101,32,65,70,95,85,78,83,80,69,67,32,48,10,35,100,101,102,105,110,101,32,65,70,95,76,79,67,65,76,32,49,10,35,100,101,102,105,110,101,32,65,70
-        db 95,73,78,69,84,32,50,10,35,100,101,102,105,110,101,32,65,70,95,73,78,69,84,52,32,50,10,35,100,101,102,105,110,101,32,65,70,95,73,78,69,84,54,32,49,48,10,35,100,101,102,105,110,101,32,80,70,95,85,78,83,80,69,67
-        db 32,65,70,95,85,78,83,80,69,67,10,35,100,101,102,105,110,101,32,80,70,95,76,79,67,65,76,32,65,70,95,76,79,67,65,76,10,35,100,101,102,105,110,101,32,80,70,95,73,78,69,84,32,65,70,95,73,78,69,84,10,35,100,101
-        db 102,105,110,101,32,80,70,95,73,78,69,84,52,32,65,70,95,73,78,69,84,52,10,35,100,101,102,105,110,101,32,80,70,95,73,78,69,84,54,32,65,70,95,73,78,69,84,54,10,35,100,101,102,105,110,101,32,77,83,71,95,78,79,70
-        db 76,65,71,32,48,10,35,100,101,102,105,110,101,32,77,83,71,95,80,69,69,75,32,50,10,35,100,101,102,105,110,101,32,77,83,71,95,68,79,78,84,87,65,73,84,32,48,120,52,48,10,35,100,101,102,105,110,101,32,83,79,76,95,83
-        db 79,67,75,69,84,32,48,120,102,102,102,102,10,35,100,101,102,105,110,101,32,83,79,95,66,73,78,68,84,79,68,69,86,73,67,69,32,40,49,117,32,60,60,32,57,41,10,35,100,101,102,105,110,101,32,83,79,95,78,79,78,66,76,79
-        db 67,75,32,40,49,117,32,60,60,32,51,49,41,10,35,100,101,102,105,110,101,32,73,78,65,68,68,82,95,65,78,89,32,48,10,35,100,101,102,105,110,101,32,80,79,82,84,40,110,41,32,40,40,117,110,115,105,103,110,101,100,32,115,104
-        db 111,114,116,41,40,40,40,40,117,110,115,105,103,110,101,100,41,40,110,41,38,50,53,53,41,60,60,56,41,124,40,40,40,117,110,115,105,103,110,101,100,41,40,110,41,62,62,56,41,38,50,53,53,41,41,41,10,115,116,97,116,105,99,32
-        db 105,110,108,105,110,101,32,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,104,116,111,110,115,40,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,112,111,114,116,41,32,123,32,114,101,116,117,114,110,32,80,79,82,84,40,112
-        db 111,114,116,41,59,32,125,10,115,116,97,116,105,99,32,105,110,108,105,110,101,32,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,110,116,111,104,115,40,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,112,111,114,116,41,32
-        db 123,32,114,101,116,117,114,110,32,80,79,82,84,40,112,111,114,116,41,59,32,125,10,115,116,97,116,105,99,32,105,110,108,105,110,101,32,117,110,115,105,103,110,101,100,32,104,116,111,110,108,40,117,110,115,105,103,110,101,100,32,105,112,41
-        db 32,123,32,114,101,116,117,114,110,32,40,40,117,110,115,105,103,110,101,100,41,80,79,82,84,40,105,112,41,60,60,49,54,41,124,80,79,82,84,40,105,112,62,62,49,54,41,59,32,125,10,115,116,97,116,105,99,32,105,110,108,105,110,101
-        db 32,117,110,115,105,103,110,101,100,32,110,116,111,104,108,40,117,110,115,105,103,110,101,100,32,105,112,41,32,123,32,114,101,116,117,114,110,32,104,116,111,110,108,40,105,112,41,59,32,125,10,10,35,112,114,97,103,109,97,32,112,97,99,107
-        db 40,112,117,115,104,44,49,41,10,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,115,105,110,95,102,97,109,105,108,121,44,32,115,105,110,95,112,111
-        db 114,116,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,115,105,110,95,97,100,100,114,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32,108,111,110,103,32,115,105,110,95,122,101,114,111,59,10,125,59,10,116
-        db 121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,101,118,101,108,44,111,112,116,105,111,110,110,97,109,101,44,111,112,116,108,101,110,103,104,116,59,10,32,32,32,32,117,110,115
-        db 105,103,110,101,100,32,99,104,97,114,32,111,112,116,105,111,110,115,59,10,125,32,111,112,116,115,116,114,117,99,116,59,10,35,112,114,97,103,109,97,32,112,97,99,107,40,112,111,112,41,10,10,105,110,116,32,115,111,99,107,101,116,40,105
-        db 110,116,32,100,111,109,97,105,110,44,105,110,116,32,116,121,112,101,44,105,110,116,32,112,114,111,116,111,99,111,108,41,59,10,105,110,116,32,99,108,111,115,101,40,105,110,116,32,102,100,41,59,10,105,110,116,32,98,105,110,100,40,105,110
-        db 116,32,102,100,44,99,111,110,115,116,32,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,100,100,114,101,115,115,44,105,110,116,32,108,101,110,103,116,104,41,59,10,105,110,116,32,108,105,115,116,101,110,40,105,110,116,32
-        db 102,100,44,105,110,116,32,98,97,99,107,108,111,103,41,59,10,105,110,116,32,99,111,110,110,101,99,116,40,105,110,116,32,102,100,44,99,111,110,115,116,32,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,100,100,114,101
-        db 115,115,44,105,110,116,32,108,101,110,103,116,104,41,59,10,105,110,116,32,97,99,99,101,112,116,40,105,110,116,32,102,100,44,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,100,100,114,101,115,115,44,105,110,116,32,108
-        db 101,110,103,116,104,41,59,10,105,110,116,32,115,101,110,100,40,105,110,116,32,102,100,44,99,111,110,115,116,32,118,111,105,100,32,42,100,97,116,97,44,115,105,122,101,95,116,32,108,101,110,103,116,104,44,105,110,116,32,102,108,97,103,115
-        db 41,59,10,105,110,116,32,114,101,99,118,40,105,110,116,32,102,100,44,118,111,105,100,32,42,100,97,116,97,44,115,105,122,101,95,116,32,108,101,110,103,116,104,44,105,110,116,32,102,108,97,103,115,41,59,10,105,110,116,32,115,101,116,115
-        db 111,99,107,111,112,116,40,105,110,116,32,102,100,44,99,111,110,115,116,32,111,112,116,115,116,114,117,99,116,32,42,111,112,116,105,111,110,41,59,10,105,110,116,32,103,101,116,115,111,99,107,111,112,116,40,105,110,116,32,102,100,44,111,112
-        db 116,115,116,114,117,99,116,32,42,111,112,116,105,111,110,41,59,10,105,110,116,32,115,111,99,107,101,116,112,97,105,114,40,105,110,116,32,42,108,101,102,116,44,105,110,116,32,42,114,105,103,104,116,41,59,10,105,110,116,32,103,101,116,115
-        db 111,99,107,110,97,109,101,40,105,110,116,32,102,100,44,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,100,100,114,101,115,115,44,105,110,116,32,108,101,110,103,116,104,41,59,10,105,110,116,32,103,101,116,112,101,101,114
-        db 110,97,109,101,40,105,110,116,32,102,100,44,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,100,100,114,101,115,115,44,105,110,116,32,108,101,110,103,116,104,41,59,10,35,101,110,100,105,102,10,10,47,42,32,78,97,116
-        db 105,118,101,32,98,97,99,107,101,110,100,32,102,111,114,32,107,116,99,99,47,108,105,98,99,46,111,98,106,47,115,111,117,114,99,101,47,115,121,115,47,115,111,99,107,101,116,46,99,46,32,69,97,99,104,32,100,101,115,99,114,105,112,116
-        db 111,114,10,32,42,32,114,101,116,97,105,110,115,32,97,32,102,117,108,108,45,119,105,100,116,104,32,107,101,114,110,101,108,32,104,97,110,100,108,101,46,32,83,111,99,107,101,116,32,112,97,105,114,115,32,117,115,101,32,116,104,101,32,100
-        db 117,112,108,101,120,32,112,105,112,101,32,65,66,73,46,32,42,47,10,10,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,32,108,111,110,103,32,118,97,108,117,101,44,101,120,116,114,97,59,32,125,32,83,111,99,107,101,116
-        db 82,101,115,117,108,116,59,10,101,120,116,101,114,110,32,83,111,99,107,101,116,82,101,115,117,108,116,32,107,54,52,95,99,97,108,108,54,40,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108
-        db 111,110,103,44,108,111,110,103,41,59,10,35,100,101,102,105,110,101,32,78,69,84,40,111,112,44,97,44,98,44,104,41,32,107,54,52,95,99,97,108,108,54,40,49,51,44,111,112,44,40,108,111,110,103,41,40,97,41,44,40,108,111,110,103
-        db 41,40,98,41,44,104,44,48,44,48,41,46,118,97,108,117,101,10,35,100,101,102,105,110,101,32,85,68,80,40,111,112,44,97,44,98,44,104,41,32,107,54,52,95,99,97,108,108,54,40,49,51,44,111,112,44,40,108,111,110,103,41,40,97
-        db 41,44,40,108,111,110,103,41,40,98,41,44,48,44,48,44,104,41,46,118,97,108,117,101,10,101,110,117,109,32,123,32,70,82,69,83,72,44,66,79,85,78,68,44,76,73,83,84,69,78,73,78,71,44,67,79,78,78,69,67,84,73,78,71
-        db 44,67,79,78,78,69,67,84,69,68,32,125,59,10,101,110,117,109,32,123,32,76,79,67,65,76,95,80,65,73,82,61,52,44,32,70,68,95,70,73,82,83,84,61,51,44,32,70,68,95,76,73,77,73,84,61,50,53,54,44,32,65,71,65
-        db 73,78,61,45,49,50,32,125,59,10,101,110,117,109,32,123,32,68,71,82,65,77,95,82,69,65,68,61,49,60,60,50,48,44,32,83,84,82,69,65,77,95,82,69,65,68,61,49,60,60,50,49,44,32,83,84,82,69,65,77,95,87,82,73
-        db 84,69,61,49,60,60,50,50,44,32,80,65,73,82,95,82,69,65,68,61,49,50,56,32,125,59,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,105,110,116,32,116,121,112,101,44,115,116,97,116,101,44,110
-        db 111,110,98,108,111,99,107,44,116,116,108,59,10,32,32,32,32,108,111,110,103,32,104,97,110,100,108,101,59,10,32,32,32,32,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,108,111,99,97,108,44,112,101,101,114,59,10,125,32
-        db 83,111,99,107,101,116,59,10,115,116,97,116,105,99,32,83,111,99,107,101,116,32,115,111,99,107,101,116,115,91,70,68,95,76,73,77,73,84,93,59,10,10,115,116,97,116,105,99,32,105,110,116,32,102,97,105,108,40,105,110,116,32,99,111
-        db 100,101,41,32,123,32,101,114,114,110,111,61,99,111,100,101,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,115,116,97,116,105,99,32,105,110,116,32,101,114,114,111,114,40,108,111,110,103,32,114,99,41,32,123,10,32,32,32,32,115
-        db 119,105,116,99,104,40,114,99,41,32,123,10,32,32,32,32,99,97,115,101,32,45,50,58,32,114,101,116,117,114,110,32,102,97,105,108,40,69,78,79,77,69,77,41,59,10,32,32,32,32,99,97,115,101,32,45,51,58,32,114,101,116,117,114
-        db 110,32,102,97,105,108,40,69,78,79,84,67,79,78,78,41,59,10,32,32,32,32,99,97,115,101,32,45,55,58,32,114,101,116,117,114,110,32,102,97,105,108,40,69,67,79,78,78,82,69,83,69,84,41,59,10,32,32,32,32,99,97,115,101
-        db 32,45,49,48,58,32,114,101,116,117,114,110,32,102,97,105,108,40,69,77,83,71,83,73,90,69,41,59,10,32,32,32,32,99,97,115,101,32,45,49,49,58,32,114,101,116,117,114,110,32,102,97,105,108,40,69,70,65,85,76,84,41,59,10
-        db 32,32,32,32,99,97,115,101,32,65,71,65,73,78,58,32,114,101,116,117,114,110,32,102,97,105,108,40,69,87,79,85,76,68,66,76,79,67,75,41,59,10,32,32,32,32,99,97,115,101,32,45,49,56,58,32,114,101,116,117,114,110,32,102
-        db 97,105,108,40,69,67,79,78,78,65,66,79,82,84,69,68,41,59,10,32,32,32,32,100,101,102,97,117,108,116,58,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,125,10,125,10,115,116,97
-        db 116,105,99,32,83,111,99,107,101,116,32,42,108,111,111,107,117,112,40,105,110,116,32,102,100,41,32,123,10,32,32,32,32,105,102,40,102,100,62,61,70,68,95,70,73,82,83,84,32,38,38,32,102,100,60,70,68,95,76,73,77,73,84,32
-        db 38,38,32,115,111,99,107,101,116,115,91,102,100,93,46,116,121,112,101,62,48,41,32,114,101,116,117,114,110,32,38,115,111,99,107,101,116,115,91,102,100,93,59,10,32,32,32,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32
-        db 32,32,114,101,116,117,114,110,32,48,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,97,108,108,111,99,97,116,101,40,105,110,116,32,116,121,112,101,44,105,110,116,32,110,111,110,98,108,111,99,107,41,32,123,10,32,32,32,32,102
-        db 111,114,40,105,110,116,32,105,61,70,68,95,70,73,82,83,84,59,105,60,70,68,95,76,73,77,73,84,59,105,43,43,41,32,123,10,32,32,32,32,32,32,32,32,83,111,99,107,101,116,32,42,115,61,38,115,111,99,107,101,116,115,91,105
-        db 93,59,10,32,32,32,32,32,32,32,32,105,110,116,32,111,108,100,61,48,59,10,32,32,32,32,32,32,32,32,95,95,97,115,109,95,95,32,118,111,108,97,116,105,108,101,40,34,108,111,99,107,32,99,109,112,120,99,104,103,108,32,37,50
-        db 44,37,49,34,32,58,32,34,43,97,34,40,111,108,100,41,44,32,34,43,109,34,40,115,45,62,116,121,112,101,41,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,58,32,34,114,34,40,45
-        db 49,41,32,58,32,34,109,101,109,111,114,121,34,44,34,99,99,34,41,59,10,32,32,32,32,32,32,32,32,105,102,40,111,108,100,41,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,115,45,62,104,97,110,100,108,101
-        db 61,48,59,10,32,32,32,32,32,32,32,32,115,45,62,115,116,97,116,101,61,70,82,69,83,72,59,10,32,32,32,32,32,32,32,32,115,45,62,110,111,110,98,108,111,99,107,61,110,111,110,98,108,111,99,107,59,10,32,32,32,32,32,32
-        db 32,32,115,45,62,116,116,108,61,49,50,56,59,10,32,32,32,32,32,32,32,32,115,45,62,108,111,99,97,108,61,40,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,41,123,65,70,95,73,78,69,84,52,44,48,44,48,44,48,125
-        db 59,10,32,32,32,32,32,32,32,32,115,45,62,112,101,101,114,61,115,45,62,108,111,99,97,108,59,10,32,32,32,32,32,32,32,32,115,45,62,116,121,112,101,61,116,121,112,101,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110
-        db 32,105,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,102,97,105,108,40,69,78,79,66,85,70,83,41,59,10,125,10,105,110,116,32,115,111,99,107,101,116,40,105,110,116,32,100,111,109,97,105,110,44,105,110,116,32
-        db 116,121,112,101,44,105,110,116,32,112,114,111,116,111,99,111,108,41,32,123,10,32,32,32,32,105,110,116,32,110,111,110,98,108,111,99,107,61,33,33,40,116,121,112,101,38,83,79,95,78,79,78,66,76,79,67,75,41,59,10,32,32,32,32
-        db 116,121,112,101,38,61,126,83,79,95,78,79,78,66,76,79,67,75,59,10,32,32,32,32,105,102,40,100,111,109,97,105,110,33,61,65,70,95,73,78,69,84,52,32,124,124,32,40,116,121,112,101,33,61,83,79,67,75,95,83,84,82,69,65
-        db 77,32,38,38,32,116,121,112,101,33,61,83,79,67,75,95,68,71,82,65,77,41,32,124,124,10,32,32,32,32,32,32,32,40,112,114,111,116,111,99,111,108,32,38,38,32,112,114,111,116,111,99,111,108,33,61,40,116,121,112,101,61,61,83
-        db 79,67,75,95,83,84,82,69,65,77,32,63,32,73,80,80,82,79,84,79,95,84,67,80,32,58,32,73,80,80,82,79,84,79,95,85,68,80,41,41,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,102,97,105,108,40,69,79
-        db 80,78,79,84,83,85,80,80,41,59,10,32,32,32,32,114,101,116,117,114,110,32,97,108,108,111,99,97,116,101,40,116,121,112,101,44,110,111,110,98,108,111,99,107,41,59,10,125,10,105,110,116,32,99,108,111,115,101,40,105,110,116,32,102
-        db 100,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32,105,102,40,33,115,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,108,111,110,103,32,114,99
-        db 61,48,59,10,32,32,32,32,105,102,40,115,45,62,104,97,110,100,108,101,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,76,79,67,65,76,95,80,65,73,82,41,32,114,99,61,107,54,52,95,99
-        db 97,108,108,54,40,49,48,44,50,49,44,115,45,62,104,97,110,100,108,101,44,48,44,48,44,48,44,48,41,46,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,40,115,45,62,116,121,112,101,61,61,83,79
-        db 67,75,95,68,71,82,65,77,41,32,114,99,61,78,69,84,40,49,57,48,44,115,45,62,104,97,110,100,108,101,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32,101,108,115,101,32,114,99,61,78,69,84,40,53,53,44,48,44,48,44
-        db 115,45,62,104,97,110,100,108,101,41,59,10,32,32,32,32,125,10,32,32,32,32,115,45,62,116,121,112,101,61,48,59,10,32,32,32,32,114,101,116,117,114,110,32,114,99,60,48,32,63,32,101,114,114,111,114,40,114,99,41,32,58,32,48
-        db 59,10,125,10,105,110,116,32,115,111,99,107,101,116,112,97,105,114,40,105,110,116,32,42,108,101,102,116,44,105,110,116,32,42,114,105,103,104,116,41,32,123,10,32,32,32,32,105,102,40,33,108,101,102,116,32,124,124,32,33,114,105,103,104
-        db 116,32,124,124,32,108,101,102,116,61,61,114,105,103,104,116,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,105,110,116,32,97,61,97,108,108,111,99,97,116,101,40,76,79,67,65,76,95
-        db 80,65,73,82,44,48,41,59,10,32,32,32,32,105,102,40,97,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,110,116,32,98,61,97,108,108,111,99,97,116,101,40,76,79,67,65,76,95,80,65,73,82,44,48,41
-        db 59,10,32,32,32,32,105,102,40,98,60,48,41,32,123,32,99,108,111,115,101,40,97,41,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,83,111,99,107,101,116,82,101,115,117,108,116,32,112,97,105,114,61,107,54,52
-        db 95,99,97,108,108,54,40,49,48,44,56,51,44,48,44,48,44,48,44,48,44,48,41,59,10,32,32,32,32,105,102,40,112,97,105,114,46,118,97,108,117,101,60,61,48,41,32,123,32,99,108,111,115,101,40,97,41,59,32,99,108,111,115,101
-        db 40,98,41,59,32,114,101,116,117,114,110,32,101,114,114,111,114,40,112,97,105,114,46,118,97,108,117,101,41,59,32,125,10,32,32,32,32,115,111,99,107,101,116,115,91,97,93,46,104,97,110,100,108,101,61,112,97,105,114,46,118,97,108,117
-        db 101,59,10,32,32,32,32,115,111,99,107,101,116,115,91,98,93,46,104,97,110,100,108,101,61,112,97,105,114,46,101,120,116,114,97,59,10,32,32,32,32,115,111,99,107,101,116,115,91,97,93,46,115,116,97,116,101,61,115,111,99,107,101,116
-        db 115,91,98,93,46,115,116,97,116,101,61,67,79,78,78,69,67,84,69,68,59,10,32,32,32,32,42,108,101,102,116,61,97,59,10,32,32,32,32,42,114,105,103,104,116,61,98,59,10,32,32,32,32,114,101,116,117,114,110,32,97,59,32,47
-        db 42,32,111,114,105,103,105,110,97,108,32,75,84,67,67,32,114,101,116,117,114,110,115,32,116,104,101,32,102,105,114,115,116,32,100,101,115,99,114,105,112,116,111,114,32,42,47,10,125,10,115,116,97,116,105,99,32,108,111,110,103,32,116,116
-        db 108,40,83,111,99,107,101,116,32,42,115,44,105,110,116,32,118,97,108,117,101,41,32,123,10,32,32,32,32,105,102,40,33,115,45,62,104,97,110,100,108,101,41,32,114,101,116,117,114,110,32,118,97,108,117,101,32,63,32,118,97,108,117,101
-        db 32,58,32,115,45,62,116,116,108,59,10,32,32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,83,79,67,75,95,68,71,82,65,77,41,32,114,101,116,117,114,110,32,85,68,80,40,50,48,50,44,118,97,108,117,101,44,48,44,115,45
-        db 62,104,97,110,100,108,101,41,59,10,32,32,32,32,114,101,116,117,114,110,32,78,69,84,40,50,48,51,44,118,97,108,117,101,44,48,44,115,45,62,104,97,110,100,108,101,41,59,10,125,10,105,110,116,32,115,101,116,115,111,99,107,111,112
-        db 116,40,105,110,116,32,102,100,44,99,111,110,115,116,32,111,112,116,115,116,114,117,99,116,32,42,111,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32,105,102,40
-        db 33,115,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,33,111,32,124,124,32,33,111,45,62,111,112,116,108,101,110,103,104,116,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10
-        db 32,32,32,32,105,102,40,111,45,62,108,101,118,101,108,61,61,83,79,76,95,83,79,67,75,69,84,32,38,38,32,111,45,62,111,112,116,105,111,110,110,97,109,101,61,61,83,79,95,78,79,78,66,76,79,67,75,41,32,123,10,32,32,32
-        db 32,32,32,32,32,115,45,62,110,111,110,98,108,111,99,107,61,33,33,111,45,62,111,112,116,105,111,110,115,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,111,45
-        db 62,108,101,118,101,108,33,61,73,80,80,82,79,84,79,95,73,80,32,124,124,32,111,45,62,111,112,116,105,111,110,110,97,109,101,33,61,73,80,95,84,84,76,32,124,124,32,115,45,62,116,121,112,101,61,61,76,79,67,65,76,95,80,65
-        db 73,82,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,102,97,105,108,40,69,79,80,78,79,84,83,85,80,80,41,59,10,32,32,32,32,105,102,40,33,111,45,62,111,112,116,105,111,110,115,41,32,114,101,116,117,114,110,32
-        db 102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,108,111,110,103,32,114,99,61,116,116,108,40,115,44,111,45,62,111,112,116,105,111,110,115,41,59,10,32,32,32,32,105,102,40,114,99,60,48,41,32,114,101,116,117,114,110
-        db 32,101,114,114,111,114,40,114,99,41,59,10,32,32,32,32,115,45,62,116,116,108,61,114,99,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,105,110,116,32,103,101,116,115,111,99,107,111,112,116,40,105,110,116,32,102,100
-        db 44,111,112,116,115,116,114,117,99,116,32,42,111,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32,105,102,40,33,115,41,32,114,101,116,117,114,110,32,45,49,59
-        db 10,32,32,32,32,105,102,40,33,111,32,124,124,32,33,111,45,62,111,112,116,108,101,110,103,104,116,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,105,102,40,111,45,62,108,101,118,101
-        db 108,61,61,83,79,76,95,83,79,67,75,69,84,32,38,38,32,111,45,62,111,112,116,105,111,110,110,97,109,101,61,61,83,79,95,78,79,78,66,76,79,67,75,41,32,111,45,62,111,112,116,105,111,110,115,61,115,45,62,110,111,110,98,108
-        db 111,99,107,59,10,32,32,32,32,101,108,115,101,32,105,102,40,111,45,62,108,101,118,101,108,61,61,73,80,80,82,79,84,79,95,73,80,32,38,38,32,111,45,62,111,112,116,105,111,110,110,97,109,101,61,61,73,80,95,84,84,76,32,38
-        db 38,32,115,45,62,116,121,112,101,33,61,76,79,67,65,76,95,80,65,73,82,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,114,99,61,116,116,108,40,115,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,114,99
-        db 60,48,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,114,99,41,59,10,32,32,32,32,32,32,32,32,111,45,62,111,112,116,105,111,110,115,61,114,99,59,10,32,32,32,32,125,32,101,108,115,101,32,114,101,116,117,114,110,32,102
-        db 97,105,108,40,69,79,80,78,79,84,83,85,80,80,41,59,10,32,32,32,32,111,45,62,111,112,116,108,101,110,103,104,116,61,49,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32
-        db 114,101,115,101,114,118,101,40,83,111,99,107,101,116,32,42,115,44,117,110,115,105,103,110,101,100,32,105,112,44,117,110,115,105,103,110,101,100,32,112,111,114,116,41,32,123,10,32,32,32,32,83,111,99,107,101,116,82,101,115,117,108,116,32
-        db 114,61,107,54,52,95,99,97,108,108,54,40,49,51,44,115,45,62,116,121,112,101,61,61,83,79,67,75,95,68,71,82,65,77,63,50,49,52,58,50,49,48,44,112,111,114,116,44,105,112,44,48,44,48,44,48,41,59,10,32,32,32,32,105
-        db 102,40,114,46,118,97,108,117,101,61,61,65,71,65,73,78,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,65,68,68,82,73,78,85,83,69,41,59,10,32,32,32,32,105,102,40,114,46,118,97,108,117,101,60,48,41,32,114,101,116
-        db 117,114,110,32,101,114,114,111,114,40,114,46,118,97,108,117,101,41,59,10,32,32,32,32,115,45,62,104,97,110,100,108,101,61,114,46,118,97,108,117,101,59,10,32,32,32,32,115,45,62,115,116,97,116,101,61,66,79,85,78,68,59,10,32
-        db 32,32,32,115,45,62,108,111,99,97,108,46,115,105,110,95,97,100,100,114,61,105,112,59,10,32,32,32,32,115,45,62,108,111,99,97,108,46,115,105,110,95,112,111,114,116,61,104,116,111,110,115,40,114,46,101,120,116,114,97,41,59,10,32
-        db 32,32,32,105,102,40,115,45,62,116,116,108,33,61,49,50,56,41,32,116,116,108,40,115,44,115,45,62,116,116,108,41,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,105,110,116,32,98,105,110,100,40,105,110,116,32,102
-        db 100,44,99,111,110,115,116,32,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,44,105,110,116,32,108,101,110,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10
-        db 32,32,32,32,105,102,40,33,115,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,33,97,32,124,124,32,108,101,110,60,40,105,110,116,41,115,105,122,101,111,102,40,42,97,41,32,124,124,32,97,45,62,115,105,110
-        db 95,102,97,109,105,108,121,33,61,65,70,95,73,78,69,84,52,32,124,124,32,115,45,62,115,116,97,116,101,33,61,70,82,69,83,72,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76
-        db 41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,101,115,101,114,118,101,40,115,44,97,45,62,115,105,110,95,97,100,100,114,44,110,116,111,104,115,40,97,45,62,115,105,110,95,112,111,114,116,41,41,59,10,125,10,105,110,116,32,108
-        db 105,115,116,101,110,40,105,110,116,32,102,100,44,105,110,116,32,98,97,99,107,108,111,103,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32,105,102,40,33,115,41
-        db 32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,115,45,62,116,121,112,101,33,61,83,79,67,75,95,83,84,82,69,65,77,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,79,80,78,79,84,83,85,80,80,41
-        db 59,10,32,32,32,32,105,102,40,98,97,99,107,108,111,103,60,48,32,124,124,32,115,45,62,115,116,97,116,101,33,61,66,79,85,78,68,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32
-        db 108,111,110,103,32,114,99,61,78,69,84,40,50,49,49,44,48,44,98,97,99,107,108,111,103,44,115,45,62,104,97,110,100,108,101,41,59,10,32,32,32,32,105,102,40,114,99,60,48,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40
-        db 114,99,41,59,10,32,32,32,32,115,45,62,115,116,97,116,101,61,76,73,83,84,69,78,73,78,71,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,101,110,100,112,111,105,110,116
-        db 40,83,111,99,107,101,116,32,42,115,44,105,110,116,32,112,101,101,114,44,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,44,105,110,116,32,108,101,110,41,32,123,10,32,32,32,32,105,102,40,33,97,32,124,124,32,108
-        db 101,110,60,40,105,110,116,41,115,105,122,101,111,102,40,42,97,41,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,76,79,67,65,76,95,80
-        db 65,73,82,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,79,80,78,79,84,83,85,80,80,41,59,10,32,32,32,32,105,102,40,112,101,101,114,32,38,38,32,115,45,62,115,116,97,116,101,33,61,67,79,78,78,69,67,84,69,68
-        db 41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,78,79,84,67,79,78,78,41,59,10,32,32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,83,79,67,75,95,83,84,82,69,65,77,32,38,38,32,115,45,62,104,97,110,100,108
-        db 101,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,118,97,108,117,101,61,78,69,84,40,50,49,51,44,112,101,101,114,44,48,44,115,45,62,104,97,110,100,108,101,41,59,10,32,32,32,32,32,32,32,32,105,102,40,118,97
-        db 108,117,101,60,48,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,118,97,108,117,101,41,59,10,32,32,32,32,32,32,32,32,97,45,62,115,105,110,95,102,97,109,105,108,121,61,65,70,95,73,78,69,84,52,59,10,32,32,32,32
-        db 32,32,32,32,97,45,62,115,105,110,95,97,100,100,114,61,40,117,110,115,105,103,110,101,100,41,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,97,45,62,115,105,110,95,112,111,114,116,61,104,116,111,110,115,40,118,97,108,117,101
-        db 62,62,51,50,41,59,10,32,32,32,32,32,32,32,32,97,45,62,115,105,110,95,122,101,114,111,61,48,59,10,32,32,32,32,125,32,101,108,115,101,32,105,102,40,112,101,101,114,41,32,42,97,61,115,45,62,112,101,101,114,59,10,32,32
-        db 32,32,101,108,115,101,32,42,97,61,115,45,62,108,111,99,97,108,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,105,110,116,32,103,101,116,115,111,99,107,110,97,109,101,40,105,110,116,32,102,100,44,115,116,114,117,99
-        db 116,32,115,111,99,107,97,100,100,114,32,42,97,44,105,110,116,32,108,101,110,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32,114,101,116,117,114,110,32,115,32
-        db 63,32,101,110,100,112,111,105,110,116,40,115,44,48,44,97,44,108,101,110,41,32,58,32,45,49,59,10,125,10,105,110,116,32,103,101,116,112,101,101,114,110,97,109,101,40,105,110,116,32,102,100,44,115,116,114,117,99,116,32,115,111,99,107
-        db 97,100,100,114,32,42,97,44,105,110,116,32,108,101,110,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32,114,101,116,117,114,110,32,115,32,63,32,101,110,100,112
-        db 111,105,110,116,40,115,44,49,44,97,44,108,101,110,41,32,58,32,45,49,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,119,97,105,116,95,114,101,97,100,121,40,83,111,99,107,101,116,32,42,115,44,108,111,110,103,32,101,118,101
-        db 110,116,41,32,123,10,32,32,32,32,108,111,110,103,32,104,61,115,45,62,104,97,110,100,108,101,59,10,32,32,32,32,108,111,110,103,32,114,99,61,107,54,52,95,99,97,108,108,54,40,49,53,44,101,118,101,110,116,44,45,49,44,101,118
-        db 101,110,116,61,61,80,65,73,82,95,82,69,65,68,63,104,58,48,44,48,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101,118,101,110,116,61,61,68,71,82,65,77,95,82,69,65,68,63,104,58
-        db 48,44,101,118,101,110,116,61,61,83,84,82,69,65,77,95,82,69,65,68,124,124,101,118,101,110,116,61,61,83,84,82,69,65,77,95,87,82,73,84,69,63,104,58,48,41,46,118,97,108,117,101,59,10,32,32,32,32,105,102,40,114,99,60
-        db 48,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,114,99,41,59,10,32,32,32,32,105,102,40,115,45,62,104,97,110,100,108,101,33,61,104,32,124,124,32,33,115,45,62,116,121,112,101,41,32,114,101,116,117,114,110,32,102,97,105
-        db 108,40,69,78,79,84,67,79,78,78,41,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,102,105,110,105,115,104,95,99,111,110,110,101,99,116,40,83,111,99,107,101,116,32,42,115
-        db 44,105,110,116,32,110,111,110,98,108,111,99,107,41,32,123,10,32,32,32,32,102,111,114,40,59,59,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,115,116,97,116,117,115,61,78,69,84,40,53,54,44,48,44,48,44,115,45
-        db 62,104,97,110,100,108,101,41,59,10,32,32,32,32,32,32,32,32,105,102,40,115,116,97,116,117,115,60,48,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,67,79,78,78,82,69,70,85,83,69,68,41,59,10,32,32,32,32,32,32
-        db 32,32,105,102,40,115,116,97,116,117,115,41,32,123,32,115,45,62,115,116,97,116,101,61,67,79,78,78,69,67,84,69,68,59,32,114,101,116,117,114,110,32,48,59,32,125,10,32,32,32,32,32,32,32,32,105,102,40,110,111,110,98,108,111
-        db 99,107,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,87,79,85,76,68,66,76,79,67,75,41,59,10,32,32,32,32,32,32,32,32,105,102,40,119,97,105,116,95,114,101,97,100,121,40,115,44,83,84,82,69,65,77,95,87,82,73
-        db 84,69,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,125,10,125,10,105,110,116,32,99,111,110,110,101,99,116,40,105,110,116,32,102,100,44,99,111,110,115,116,32,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114
-        db 32,42,97,44,105,110,116,32,108,101,110,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32,105,102,40,33,115,41,32,114,101,116,117,114,110,32,45,49,59,10,32
-        db 32,32,32,105,102,40,33,97,32,124,124,32,108,101,110,60,40,105,110,116,41,115,105,122,101,111,102,40,42,97,41,32,124,124,32,97,45,62,115,105,110,95,102,97,109,105,108,121,33,61,65,70,95,73,78,69,84,52,41,32,114,101,116,117
-        db 114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,76,79,67,65,76,95,80,65,73,82,32,124,124,32,115,45,62,115,116,97,116,101,61,61,76,73,83,84,69,78,73
-        db 78,71,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,79,80,78,79,84,83,85,80,80,41,59,10,32,32,32,32,105,102,40,115,45,62,115,116,97,116,101,61,61,67,79,78,78,69,67,84,73,78,71,41,32,123,10,32,32,32,32
-        db 32,32,32,32,105,110,116,32,114,99,61,102,105,110,105,115,104,95,99,111,110,110,101,99,116,40,115,44,49,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,114,99,60,48,32,38,38,32,101,114,114,110,111,61,61,69,87
-        db 79,85,76,68,66,76,79,67,75,32,63,32,102,97,105,108,40,69,65,76,82,69,65,68,89,41,32,58,32,114,99,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,83,79,67,75,95,83,84,82,69
-        db 65,77,32,38,38,32,115,45,62,115,116,97,116,101,61,61,67,79,78,78,69,67,84,69,68,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,83,67,79,78,78,41,59,10,32,32,32,32,105,102,40,115,45,62,115,116,97,116,101
-        db 61,61,70,82,69,83,72,32,38,38,32,114,101,115,101,114,118,101,40,115,44,48,44,48,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,83,79,67,75,95,68,71,82,65,77
-        db 41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,114,99,61,107,54,52,95,99,97,108,108,54,40,49,51,44,49,57,56,44,48,44,48,44,97,45,62,115,105,110,95,97,100,100,114,44,110,116,111,104,115,40,97,45,62,115,105
-        db 110,95,112,111,114,116,41,44,115,45,62,104,97,110,100,108,101,41,46,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,105,102,40,114,99,60,48,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,114,99,41,59,10,32,32,32
-        db 32,32,32,32,32,115,45,62,115,116,97,116,101,61,97,45,62,115,105,110,95,112,111,114,116,63,67,79,78,78,69,67,84,69,68,58,66,79,85,78,68,59,10,32,32,32,32,32,32,32,32,115,45,62,112,101,101,114,61,42,97,59,10,32
-        db 32,32,32,32,32,32,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,125,10,32,32,32,32,108,111,110,103,32,114,99,61,78,69,84,40,50,49,50,44,97,45,62,115,105,110,95,97,100,100,114,44,110,116,111,104,115,40,97,45,62
-        db 115,105,110,95,112,111,114,116,41,44,115,45,62,104,97,110,100,108,101,41,59,10,32,32,32,32,105,102,40,114,99,60,48,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,114,99,41,59,10,32,32,32,32,115,45,62,115,116,97,116
-        db 101,61,67,79,78,78,69,67,84,73,78,71,59,10,32,32,32,32,105,102,40,115,45,62,110,111,110,98,108,111,99,107,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,80,82,79,71,82,69,83,83,41,59,10,32,32,32,32
-        db 114,101,116,117,114,110,32,102,105,110,105,115,104,95,99,111,110,110,101,99,116,40,115,44,48,41,59,10,125,10,105,110,116,32,97,99,99,101,112,116,40,105,110,116,32,102,100,44,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32
-        db 42,97,44,105,110,116,32,108,101,110,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32,105,102,40,33,115,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32
-        db 32,32,105,102,40,115,45,62,115,116,97,116,101,33,61,76,73,83,84,69,78,73,78,71,32,124,124,32,40,97,32,38,38,32,108,101,110,60,40,105,110,116,41,115,105,122,101,111,102,40,42,97,41,41,41,32,114,101,116,117,114,110,32,102
-        db 97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,102,111,114,40,59,59,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,104,61,78,69,84,40,54,55,44,48,44,48,44,115,45,62,104,97,110,100,108,101,41,59
-        db 10,32,32,32,32,32,32,32,32,105,102,40,104,61,61,65,71,65,73,78,32,38,38,32,33,115,45,62,110,111,110,98,108,111,99,107,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,119,97,105,116,95,114,101,97,100
-        db 121,40,115,44,83,84,82,69,65,77,95,82,69,65,68,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,116,105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32
-        db 32,32,32,32,32,105,102,40,104,60,48,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,104,41,59,10,32,32,32,32,32,32,32,32,105,110,116,32,99,108,105,101,110,116,61,97,108,108,111,99,97,116,101,40,83,79,67,75,95,83
-        db 84,82,69,65,77,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,99,108,105,101,110,116,60,48,41,32,123,32,78,69,84,40,53,53,44,48,44,48,44,104,41,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32
-        db 32,32,32,32,32,115,111,99,107,101,116,115,91,99,108,105,101,110,116,93,46,104,97,110,100,108,101,61,104,59,10,32,32,32,32,32,32,32,32,115,111,99,107,101,116,115,91,99,108,105,101,110,116,93,46,115,116,97,116,101,61,67,79,78
-        db 78,69,67,84,69,68,59,10,32,32,32,32,32,32,32,32,105,102,40,97,32,38,38,32,103,101,116,112,101,101,114,110,97,109,101,40,99,108,105,101,110,116,44,97,44,108,101,110,41,41,32,123,32,99,108,111,115,101,40,99,108,105,101,110
-        db 116,41,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,99,108,105,101,110,116,59,10,32,32,32,32,125,10,125,10,115,116,97,116,105,99,32,105,110,116,32,116,114,97,110,115
-        db 102,101,114,40,105,110,116,32,102,100,44,118,111,105,100,32,42,100,97,116,97,44,115,105,122,101,95,116,32,110,44,105,110,116,32,102,108,97,103,115,44,105,110,116,32,119,114,105,116,105,110,103,41,32,123,10,32,32,32,32,83,111,99,107
-        db 101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32,105,102,40,33,115,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,102,108,97,103,115,38,126,40,77,83,71,95,68,79,78,84,87
-        db 65,73,84,124,77,83,71,95,80,69,69,75,41,32,124,124,32,40,119,114,105,116,105,110,103,32,38,38,32,40,102,108,97,103,115,38,77,83,71,95,80,69,69,75,41,41,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86
-        db 65,76,41,59,10,32,32,32,32,105,110,116,32,110,111,119,97,105,116,61,115,45,62,110,111,110,98,108,111,99,107,32,124,124,32,40,102,108,97,103,115,38,77,83,71,95,68,79,78,84,87,65,73,84,41,59,10,32,32,32,32,105,110,116
-        db 32,112,101,101,107,61,102,108,97,103,115,38,77,83,71,95,80,69,69,75,59,10,32,32,32,32,105,102,40,115,45,62,115,116,97,116,101,61,61,67,79,78,78,69,67,84,73,78,71,32,38,38,32,102,105,110,105,115,104,95,99,111,110,110
-        db 101,99,116,40,115,44,110,111,119,97,105,116,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,115,45,62,115,116,97,116,101,33,61,67,79,78,78,69,67,84,69,68,32,38,38,32,33,40,115,45,62,116,121,112
-        db 101,61,61,83,79,67,75,95,68,71,82,65,77,32,38,38,32,33,119,114,105,116,105,110,103,32,38,38,32,115,45,62,115,116,97,116,101,61,61,66,79,85,78,68,41,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,102,97
-        db 105,108,40,69,78,79,84,67,79,78,78,41,59,10,32,32,32,32,105,102,40,33,112,101,101,107,32,38,38,32,33,100,97,116,97,32,38,38,32,110,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,70,65,85,76,84,41,59,10,32
-        db 32,32,32,105,102,40,33,112,101,101,107,32,38,38,32,33,110,32,38,38,32,115,45,62,116,121,112,101,33,61,83,79,67,75,95,68,71,82,65,77,41,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,105,102,40,115,45,62,116,121
-        db 112,101,61,61,83,79,67,75,95,68,71,82,65,77,32,38,38,32,119,114,105,116,105,110,103,32,38,38,32,110,62,54,53,53,48,55,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,77,83,71,83,73,90,69,41,59,10,32,32,32
-        db 32,102,111,114,40,59,59,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,114,99,44,104,61,115,45,62,104,97,110,100,108,101,59,10,32,32,32,32,32,32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,76,79,67,65
-        db 76,95,80,65,73,82,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,112,101,101,107,41,32,114,99,61,107,54,52,95,99,97,108,108,54,40,49,48,44,56,52,44,104,44,48,44,48,44,48,44,48,41,46,118,97,108
-        db 117,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,114,99,61,107,54,52,95,99,97,108,108,54,40,49,48,44,119,114,105,116,105,110,103,63,50,48,58,49,57,44,104,44,40,108,111,110,103,41,100,97,116,97,44
-        db 110,44,33,33,110,111,119,97,105,116,44,48,41,46,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,125,32,101,108,115,101,32,105,102,40,115,45,62,116,121,112,101,61,61,83,79,67,75,95,68,71,82,65,77,41,32,123,10,32,32
-        db 32,32,32,32,32,32,32,32,32,32,105,102,40,112,101,101,107,41,32,114,99,61,85,68,80,40,49,57,49,44,48,44,48,44,104,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,114,99,61,85,68,80,40,119,114
-        db 105,116,105,110,103,63,49,56,56,58,49,56,57,44,100,97,116,97,44,110,44,104,41,59,10,32,32,32,32,32,32,32,32,125,32,101,108,115,101,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,112,101,101,107,41,32,114
-        db 99,61,78,69,84,40,49,57,50,44,48,44,48,44,104,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,114,99,61,78,69,84,40,119,114,105,116,105,110,103,63,53,51,58,53,52,44,100,97,116,97,44,110,44,104
-        db 41,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,114,99,62,61,48,41,32,114,101,116,117,114,110,32,114,99,59,10,32,32,32,32,32,32,32,32,105,102,40,114,99,33,61,65,71,65,73,78,32,124
-        db 124,32,110,111,119,97,105,116,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,114,99,41,59,10,32,32,32,32,32,32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,83,79,67,75,95,68,71,82,65,77,32,38,38,32,119,114
-        db 105,116,105,110,103,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,107,54,52,95,99,97,108,108,54,40,49,48,44,52,44,49,44,48,44,48,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33
-        db 115,45,62,116,121,112,101,32,124,124,32,115,45,62,104,97,110,100,108,101,33,61,104,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,78,79,84,67,79,78,78,41,59,10,32,32,32,32,32,32,32,32,125,32,101,108,115,101,32,105
-        db 102,40,119,97,105,116,95,114,101,97,100,121,40,115,44,115,45,62,116,121,112,101,61,61,76,79,67,65,76,95,80,65,73,82,63,80,65,73,82,95,82,69,65,68,58,115,45,62,116,121,112,101,61,61,83,79,67,75,95,68,71,82,65,77
-        db 63,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,68,71,82,65,77,95,82,69,65,68,58,119,114,105,116,105,110,103,63,83,84,82,69,65,77,95,87,82,73,84,69,58
-        db 83,84,82,69,65,77,95,82,69,65,68,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,125,10,125,10,105,110,116,32,115,101,110,100,40,105,110,116,32,102,100,44,99,111,110,115,116,32,118,111,105,100,32,42,100,97,116
-        db 97,44,115,105,122,101,95,116,32,110,44,105,110,116,32,102,108,97,103,115,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,116,114,97,110,115,102,101,114,40,102,100,44,40,118,111,105,100,32,42,41,100,97,116,97,44,110,44,102,108
-        db 97,103,115,44,49,41,59,10,125,10,105,110,116,32,114,101,99,118,40,105,110,116,32,102,100,44,118,111,105,100,32,42,100,97,116,97,44,115,105,122,101,95,116,32,110,44,105,110,116,32,102,108,97,103,115,41,32,123,10,32,32,32,32,114
-        db 101,116,117,114,110,32,116,114,97,110,115,102,101,114,40,102,100,44,100,97,116,97,44,110,44,102,108,97,103,115,44,48,41,59,10,125,10,0
+        db 101,32,69,73,83,68,73,82,32,56,51,10,35,100,101,102,105,110,101,32,69,78,79,84,68,73,82,32,56,52,10,35,100,101,102,105,110,101,32,69,79,86,69,82,70,76,79,87,32,56,53,10,35,100,101,102,105,110,101,32,69,66,65,68
+        db 70,32,56,54,10,35,100,101,102,105,110,101,32,69,83,80,73,80,69,32,56,55,10,35,100,101,102,105,110,101,32,69,80,73,80,69,32,56,56,10,35,101,110,100,105,102,10,47,42,32,67,111,112,121,114,105,103,104,116,32,40,67,41,32
+        db 50,48,49,57,45,50,48,50,49,32,76,111,103,97,101,118,32,77,97,120,105,109,32,40,116,117,114,98,111,99,97,116,50,48,48,49,41,44,32,71,80,76,118,50,10,32,42,32,78,97,116,105,118,101,32,99,111,117,110,116,101,114,112,97
+        db 114,116,32,111,102,32,107,116,99,99,47,108,105,98,99,46,111,98,106,47,105,110,99,108,117,100,101,47,115,121,115,47,115,111,99,107,101,116,46,104,46,32,42,47,10,35,105,102,110,100,101,102,32,75,54,52,95,83,89,83,95,83,79,67
+        db 75,69,84,95,72,10,35,100,101,102,105,110,101,32,75,54,52,95,83,89,83,95,83,79,67,75,69,84,95,72,10,10,10,10,35,100,101,102,105,110,101,32,83,79,67,75,95,83,84,82,69,65,77,32,49,10,35,100,101,102,105,110,101,32
+        db 83,79,67,75,95,68,71,82,65,77,32,50,10,35,100,101,102,105,110,101,32,83,79,67,75,95,82,65,87,32,51,10,35,100,101,102,105,110,101,32,73,80,80,82,79,84,79,95,73,80,32,48,10,35,100,101,102,105,110,101,32,73,80,80
+        db 82,79,84,79,95,73,67,77,80,32,49,10,35,100,101,102,105,110,101,32,73,80,80,82,79,84,79,95,84,67,80,32,54,10,35,100,101,102,105,110,101,32,73,80,80,82,79,84,79,95,85,68,80,32,49,55,10,35,100,101,102,105,110,101
+        db 32,73,80,80,82,79,84,79,95,82,65,87,32,50,53,53,10,35,100,101,102,105,110,101,32,73,80,95,84,84,76,32,50,10,35,100,101,102,105,110,101,32,65,70,95,85,78,83,80,69,67,32,48,10,35,100,101,102,105,110,101,32,65,70
+        db 95,76,79,67,65,76,32,49,10,35,100,101,102,105,110,101,32,65,70,95,73,78,69,84,32,50,10,35,100,101,102,105,110,101,32,65,70,95,73,78,69,84,52,32,50,10,35,100,101,102,105,110,101,32,65,70,95,73,78,69,84,54,32,49
+        db 48,10,35,100,101,102,105,110,101,32,80,70,95,85,78,83,80,69,67,32,65,70,95,85,78,83,80,69,67,10,35,100,101,102,105,110,101,32,80,70,95,76,79,67,65,76,32,65,70,95,76,79,67,65,76,10,35,100,101,102,105,110,101,32
+        db 80,70,95,73,78,69,84,32,65,70,95,73,78,69,84,10,35,100,101,102,105,110,101,32,80,70,95,73,78,69,84,52,32,65,70,95,73,78,69,84,52,10,35,100,101,102,105,110,101,32,80,70,95,73,78,69,84,54,32,65,70,95,73,78
+        db 69,84,54,10,35,100,101,102,105,110,101,32,77,83,71,95,78,79,70,76,65,71,32,48,10,35,100,101,102,105,110,101,32,77,83,71,95,80,69,69,75,32,50,10,35,100,101,102,105,110,101,32,77,83,71,95,68,79,78,84,87,65,73,84
+        db 32,48,120,52,48,10,35,100,101,102,105,110,101,32,83,79,76,95,83,79,67,75,69,84,32,48,120,102,102,102,102,10,35,100,101,102,105,110,101,32,83,79,95,66,73,78,68,84,79,68,69,86,73,67,69,32,40,49,117,32,60,60,32,57
+        db 41,10,35,100,101,102,105,110,101,32,83,79,95,78,79,78,66,76,79,67,75,32,40,49,117,32,60,60,32,51,49,41,10,35,100,101,102,105,110,101,32,73,78,65,68,68,82,95,65,78,89,32,48,10,35,100,101,102,105,110,101,32,80,79
+        db 82,84,40,110,41,32,40,40,117,110,115,105,103,110,101,100,32,115,104,111,114,116,41,40,40,40,40,117,110,115,105,103,110,101,100,41,40,110,41,38,50,53,53,41,60,60,56,41,124,40,40,40,117,110,115,105,103,110,101,100,41,40,110,41
+        db 62,62,56,41,38,50,53,53,41,41,41,10,115,116,97,116,105,99,32,105,110,108,105,110,101,32,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,104,116,111,110,115,40,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,112,111
+        db 114,116,41,32,123,32,114,101,116,117,114,110,32,80,79,82,84,40,112,111,114,116,41,59,32,125,10,115,116,97,116,105,99,32,105,110,108,105,110,101,32,117,110,115,105,103,110,101,100,32,115,104,111,114,116,32,110,116,111,104,115,40,117,110
+        db 115,105,103,110,101,100,32,115,104,111,114,116,32,112,111,114,116,41,32,123,32,114,101,116,117,114,110,32,80,79,82,84,40,112,111,114,116,41,59,32,125,10,115,116,97,116,105,99,32,105,110,108,105,110,101,32,117,110,115,105,103,110,101,100
+        db 32,104,116,111,110,108,40,117,110,115,105,103,110,101,100,32,105,112,41,32,123,32,114,101,116,117,114,110,32,40,40,117,110,115,105,103,110,101,100,41,80,79,82,84,40,105,112,41,60,60,49,54,41,124,80,79,82,84,40,105,112,62,62,49
+        db 54,41,59,32,125,10,115,116,97,116,105,99,32,105,110,108,105,110,101,32,117,110,115,105,103,110,101,100,32,110,116,111,104,108,40,117,110,115,105,103,110,101,100,32,105,112,41,32,123,32,114,101,116,117,114,110,32,104,116,111,110,108,40,105
+        db 112,41,59,32,125,10,10,35,112,114,97,103,109,97,32,112,97,99,107,40,112,117,115,104,44,49,41,10,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,115,104,111,114,116
+        db 32,115,105,110,95,102,97,109,105,108,121,44,32,115,105,110,95,112,111,114,116,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,115,105,110,95,97,100,100,114,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,111,110,103,32
+        db 108,111,110,103,32,115,105,110,95,122,101,114,111,59,10,125,59,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32,32,32,32,117,110,115,105,103,110,101,100,32,108,101,118,101,108,44,111,112,116,105,111,110,110,97,109,101
+        db 44,111,112,116,108,101,110,103,104,116,59,10,32,32,32,32,117,110,115,105,103,110,101,100,32,99,104,97,114,32,111,112,116,105,111,110,115,59,10,125,32,111,112,116,115,116,114,117,99,116,59,10,35,112,114,97,103,109,97,32,112,97,99,107
+        db 40,112,111,112,41,10,10,105,110,116,32,115,111,99,107,101,116,40,105,110,116,32,100,111,109,97,105,110,44,105,110,116,32,116,121,112,101,44,105,110,116,32,112,114,111,116,111,99,111,108,41,59,10,105,110,116,32,99,108,111,115,101,40,105
+        db 110,116,32,102,100,41,59,10,105,110,116,32,98,105,110,100,40,105,110,116,32,102,100,44,99,111,110,115,116,32,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,100,100,114,101,115,115,44,105,110,116,32,108,101,110,103,116
+        db 104,41,59,10,105,110,116,32,108,105,115,116,101,110,40,105,110,116,32,102,100,44,105,110,116,32,98,97,99,107,108,111,103,41,59,10,105,110,116,32,99,111,110,110,101,99,116,40,105,110,116,32,102,100,44,99,111,110,115,116,32,115,116,114
+        db 117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,100,100,114,101,115,115,44,105,110,116,32,108,101,110,103,116,104,41,59,10,105,110,116,32,97,99,99,101,112,116,40,105,110,116,32,102,100,44,115,116,114,117,99,116,32,115,111,99,107
+        db 97,100,100,114,32,42,97,100,100,114,101,115,115,44,105,110,116,32,108,101,110,103,116,104,41,59,10,105,110,116,32,115,101,110,100,40,105,110,116,32,102,100,44,99,111,110,115,116,32,118,111,105,100,32,42,100,97,116,97,44,115,105,122,101
+        db 95,116,32,108,101,110,103,116,104,44,105,110,116,32,102,108,97,103,115,41,59,10,105,110,116,32,114,101,99,118,40,105,110,116,32,102,100,44,118,111,105,100,32,42,100,97,116,97,44,115,105,122,101,95,116,32,108,101,110,103,116,104,44,105
+        db 110,116,32,102,108,97,103,115,41,59,10,105,110,116,32,115,101,116,115,111,99,107,111,112,116,40,105,110,116,32,102,100,44,99,111,110,115,116,32,111,112,116,115,116,114,117,99,116,32,42,111,112,116,105,111,110,41,59,10,105,110,116,32,103
+        db 101,116,115,111,99,107,111,112,116,40,105,110,116,32,102,100,44,111,112,116,115,116,114,117,99,116,32,42,111,112,116,105,111,110,41,59,10,105,110,116,32,115,111,99,107,101,116,112,97,105,114,40,105,110,116,32,42,108,101,102,116,44,105,110
+        db 116,32,42,114,105,103,104,116,41,59,10,105,110,116,32,103,101,116,115,111,99,107,110,97,109,101,40,105,110,116,32,102,100,44,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,100,100,114,101,115,115,44,105,110,116,32,108
+        db 101,110,103,116,104,41,59,10,105,110,116,32,103,101,116,112,101,101,114,110,97,109,101,40,105,110,116,32,102,100,44,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,100,100,114,101,115,115,44,105,110,116,32,108,101,110,103
+        db 116,104,41,59,10,35,101,110,100,105,102,10,10,47,42,32,78,97,116,105,118,101,32,98,97,99,107,101,110,100,32,102,111,114,32,107,116,99,99,47,108,105,98,99,46,111,98,106,47,115,111,117,114,99,101,47,115,121,115,47,115,111,99,107
+        db 101,116,46,99,46,32,69,97,99,104,32,100,101,115,99,114,105,112,116,111,114,10,32,42,32,114,101,116,97,105,110,115,32,97,32,102,117,108,108,45,119,105,100,116,104,32,107,101,114,110,101,108,32,104,97,110,100,108,101,46,32,83,111,99
+        db 107,101,116,32,112,97,105,114,115,32,117,115,101,32,116,104,101,32,100,117,112,108,101,120,32,112,105,112,101,32,65,66,73,46,32,42,47,10,10,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,32,108,111,110,103,32,118,97
+        db 108,117,101,44,101,120,116,114,97,59,32,125,32,83,111,99,107,101,116,82,101,115,117,108,116,59,10,101,120,116,101,114,110,32,83,111,99,107,101,116,82,101,115,117,108,116,32,107,54,52,95,99,97,108,108,54,40,108,111,110,103,44,108,111
+        db 110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,44,108,111,110,103,41,59,10,35,100,101,102,105,110,101,32,78,69,84,40,111,112,44,97,44,98,44,104,41,32,107,54,52,95,99,97,108,108,54,40,49,51
+        db 44,111,112,44,40,108,111,110,103,41,40,97,41,44,40,108,111,110,103,41,40,98,41,44,104,44,48,44,48,41,46,118,97,108,117,101,10,35,100,101,102,105,110,101,32,85,68,80,40,111,112,44,97,44,98,44,104,41,32,107,54,52,95,99
+        db 97,108,108,54,40,49,51,44,111,112,44,40,108,111,110,103,41,40,97,41,44,40,108,111,110,103,41,40,98,41,44,48,44,48,44,104,41,46,118,97,108,117,101,10,101,110,117,109,32,123,32,70,82,69,83,72,44,66,79,85,78,68,44,76
+        db 73,83,84,69,78,73,78,71,44,67,79,78,78,69,67,84,73,78,71,44,67,79,78,78,69,67,84,69,68,32,125,59,10,101,110,117,109,32,123,32,76,79,67,65,76,95,80,65,73,82,61,52,44,32,70,68,95,70,73,82,83,84,61,51
+        db 44,32,70,68,95,76,73,77,73,84,61,50,53,54,44,32,65,71,65,73,78,61,45,49,50,32,125,59,10,101,110,117,109,32,123,32,68,71,82,65,77,95,82,69,65,68,61,49,60,60,50,48,44,32,83,84,82,69,65,77,95,82,69,65
+        db 68,61,49,60,60,50,49,44,32,83,84,82,69,65,77,95,87,82,73,84,69,61,49,60,60,50,50,44,32,80,65,73,82,95,82,69,65,68,61,49,50,56,32,125,59,10,116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,123,10,32
+        db 32,32,32,105,110,116,32,116,121,112,101,44,115,116,97,116,101,44,110,111,110,98,108,111,99,107,44,116,116,108,59,10,32,32,32,32,108,111,110,103,32,104,97,110,100,108,101,59,10,32,32,32,32,115,116,114,117,99,116,32,115,111,99,107
+        db 97,100,100,114,32,108,111,99,97,108,44,112,101,101,114,59,10,125,32,83,111,99,107,101,116,59,10,115,116,97,116,105,99,32,83,111,99,107,101,116,32,115,111,99,107,101,116,115,91,70,68,95,76,73,77,73,84,93,59,10,10,115,116,97
+        db 116,105,99,32,105,110,116,32,102,97,105,108,40,105,110,116,32,99,111,100,101,41,32,123,32,101,114,114,110,111,61,99,111,100,101,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,115,116,97,116,105,99,32,105,110,116,32,101,114,114
+        db 111,114,40,108,111,110,103,32,114,99,41,32,123,10,32,32,32,32,115,119,105,116,99,104,40,114,99,41,32,123,10,32,32,32,32,99,97,115,101,32,45,50,58,32,114,101,116,117,114,110,32,102,97,105,108,40,69,78,79,77,69,77,41,59
+        db 10,32,32,32,32,99,97,115,101,32,45,51,58,32,114,101,116,117,114,110,32,102,97,105,108,40,69,78,79,84,67,79,78,78,41,59,10,32,32,32,32,99,97,115,101,32,45,55,58,32,114,101,116,117,114,110,32,102,97,105,108,40,69,67
+        db 79,78,78,82,69,83,69,84,41,59,10,32,32,32,32,99,97,115,101,32,45,49,48,58,32,114,101,116,117,114,110,32,102,97,105,108,40,69,77,83,71,83,73,90,69,41,59,10,32,32,32,32,99,97,115,101,32,45,49,49,58,32,114,101
+        db 116,117,114,110,32,102,97,105,108,40,69,70,65,85,76,84,41,59,10,32,32,32,32,99,97,115,101,32,65,71,65,73,78,58,32,114,101,116,117,114,110,32,102,97,105,108,40,69,87,79,85,76,68,66,76,79,67,75,41,59,10,32,32,32
+        db 32,99,97,115,101,32,45,49,56,58,32,114,101,116,117,114,110,32,102,97,105,108,40,69,67,79,78,78,65,66,79,82,84,69,68,41,59,10,32,32,32,32,100,101,102,97,117,108,116,58,32,114,101,116,117,114,110,32,102,97,105,108,40,69
+        db 73,78,86,65,76,41,59,10,32,32,32,32,125,10,125,10,115,116,97,116,105,99,32,83,111,99,107,101,116,32,42,108,111,111,107,117,112,40,105,110,116,32,102,100,41,32,123,10,32,32,32,32,105,102,40,102,100,62,61,70,68,95,70,73
+        db 82,83,84,32,38,38,32,102,100,60,70,68,95,76,73,77,73,84,32,38,38,32,115,111,99,107,101,116,115,91,102,100,93,46,116,121,112,101,62,48,41,32,114,101,116,117,114,110,32,38,115,111,99,107,101,116,115,91,102,100,93,59,10,32
+        db 32,32,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,97,108,108,111,99,97,116,101,40,105,110,116,32,116,121,112,101,44,105,110
+        db 116,32,110,111,110,98,108,111,99,107,41,32,123,10,32,32,32,32,102,111,114,40,105,110,116,32,105,61,70,68,95,70,73,82,83,84,59,105,60,70,68,95,76,73,77,73,84,59,105,43,43,41,32,123,10,32,32,32,32,32,32,32,32,83
+        db 111,99,107,101,116,32,42,115,61,38,115,111,99,107,101,116,115,91,105,93,59,10,32,32,32,32,32,32,32,32,105,110,116,32,111,108,100,61,48,59,10,32,32,32,32,32,32,32,32,95,95,97,115,109,95,95,32,118,111,108,97,116,105,108
+        db 101,40,34,108,111,99,107,32,99,109,112,120,99,104,103,108,32,37,50,44,37,49,34,32,58,32,34,43,97,34,40,111,108,100,41,44,32,34,43,109,34,40,115,45,62,116,121,112,101,41,10,32,32,32,32,32,32,32,32,32,32,32,32,32
+        db 32,32,32,32,32,32,32,32,32,32,32,32,58,32,34,114,34,40,45,49,41,32,58,32,34,109,101,109,111,114,121,34,44,34,99,99,34,41,59,10,32,32,32,32,32,32,32,32,105,102,40,111,108,100,41,32,99,111,110,116,105,110,117,101
+        db 59,10,32,32,32,32,32,32,32,32,115,45,62,104,97,110,100,108,101,61,48,59,10,32,32,32,32,32,32,32,32,115,45,62,115,116,97,116,101,61,70,82,69,83,72,59,10,32,32,32,32,32,32,32,32,115,45,62,110,111,110,98,108,111
+        db 99,107,61,110,111,110,98,108,111,99,107,59,10,32,32,32,32,32,32,32,32,115,45,62,116,116,108,61,49,50,56,59,10,32,32,32,32,32,32,32,32,115,45,62,108,111,99,97,108,61,40,115,116,114,117,99,116,32,115,111,99,107,97,100
+        db 100,114,41,123,65,70,95,73,78,69,84,52,44,48,44,48,44,48,125,59,10,32,32,32,32,32,32,32,32,115,45,62,112,101,101,114,61,115,45,62,108,111,99,97,108,59,10,32,32,32,32,32,32,32,32,115,45,62,116,121,112,101,61,116
+        db 121,112,101,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,105,59,10,32,32,32,32,125,10,32,32,32,32,114,101,116,117,114,110,32,102,97,105,108,40,69,78,79,66,85,70,83,41,59,10,125,10,105,110,116,32,115,111,99
+        db 107,101,116,40,105,110,116,32,100,111,109,97,105,110,44,105,110,116,32,116,121,112,101,44,105,110,116,32,112,114,111,116,111,99,111,108,41,32,123,10,32,32,32,32,105,110,116,32,110,111,110,98,108,111,99,107,61,33,33,40,116,121,112,101
+        db 38,83,79,95,78,79,78,66,76,79,67,75,41,59,10,32,32,32,32,116,121,112,101,38,61,126,83,79,95,78,79,78,66,76,79,67,75,59,10,32,32,32,32,105,102,40,100,111,109,97,105,110,33,61,65,70,95,73,78,69,84,52,32,124
+        db 124,32,40,116,121,112,101,33,61,83,79,67,75,95,83,84,82,69,65,77,32,38,38,32,116,121,112,101,33,61,83,79,67,75,95,68,71,82,65,77,41,32,124,124,10,32,32,32,32,32,32,32,40,112,114,111,116,111,99,111,108,32,38,38
+        db 32,112,114,111,116,111,99,111,108,33,61,40,116,121,112,101,61,61,83,79,67,75,95,83,84,82,69,65,77,32,63,32,73,80,80,82,79,84,79,95,84,67,80,32,58,32,73,80,80,82,79,84,79,95,85,68,80,41,41,41,10,32,32,32
+        db 32,32,32,32,32,114,101,116,117,114,110,32,102,97,105,108,40,69,79,80,78,79,84,83,85,80,80,41,59,10,32,32,32,32,114,101,116,117,114,110,32,97,108,108,111,99,97,116,101,40,116,121,112,101,44,110,111,110,98,108,111,99,107,41
+        db 59,10,125,10,105,110,116,32,99,108,111,115,101,40,105,110,116,32,102,100,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32,105,102,40,33,115,41,32,114,101,116
+        db 117,114,110,32,45,49,59,10,32,32,32,32,108,111,110,103,32,114,99,61,48,59,10,32,32,32,32,105,102,40,115,45,62,104,97,110,100,108,101,41,32,123,10,32,32,32,32,32,32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,76
+        db 79,67,65,76,95,80,65,73,82,41,32,114,99,61,107,54,52,95,99,97,108,108,54,40,49,48,44,50,49,44,115,45,62,104,97,110,100,108,101,44,48,44,48,44,48,44,48,41,46,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32
+        db 101,108,115,101,32,105,102,40,115,45,62,116,121,112,101,61,61,83,79,67,75,95,68,71,82,65,77,41,32,114,99,61,78,69,84,40,49,57,48,44,115,45,62,104,97,110,100,108,101,44,48,44,48,41,59,10,32,32,32,32,32,32,32,32
+        db 101,108,115,101,32,114,99,61,78,69,84,40,53,53,44,48,44,48,44,115,45,62,104,97,110,100,108,101,41,59,10,32,32,32,32,125,10,32,32,32,32,115,45,62,116,121,112,101,61,48,59,10,32,32,32,32,114,101,116,117,114,110,32,114
+        db 99,60,48,32,63,32,101,114,114,111,114,40,114,99,41,32,58,32,48,59,10,125,10,105,110,116,32,115,111,99,107,101,116,112,97,105,114,40,105,110,116,32,42,108,101,102,116,44,105,110,116,32,42,114,105,103,104,116,41,32,123,10,32,32
+        db 32,32,105,102,40,33,108,101,102,116,32,124,124,32,33,114,105,103,104,116,32,124,124,32,108,101,102,116,61,61,114,105,103,104,116,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,105,110
+        db 116,32,97,61,97,108,108,111,99,97,116,101,40,76,79,67,65,76,95,80,65,73,82,44,48,41,59,10,32,32,32,32,105,102,40,97,60,48,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,110,116,32,98,61,97,108,108
+        db 111,99,97,116,101,40,76,79,67,65,76,95,80,65,73,82,44,48,41,59,10,32,32,32,32,105,102,40,98,60,48,41,32,123,32,99,108,111,115,101,40,97,41,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,83,111
+        db 99,107,101,116,82,101,115,117,108,116,32,112,97,105,114,61,107,54,52,95,99,97,108,108,54,40,49,48,44,56,51,44,48,44,48,44,48,44,48,44,48,41,59,10,32,32,32,32,105,102,40,112,97,105,114,46,118,97,108,117,101,60,61,48
+        db 41,32,123,32,99,108,111,115,101,40,97,41,59,32,99,108,111,115,101,40,98,41,59,32,114,101,116,117,114,110,32,101,114,114,111,114,40,112,97,105,114,46,118,97,108,117,101,41,59,32,125,10,32,32,32,32,115,111,99,107,101,116,115,91
+        db 97,93,46,104,97,110,100,108,101,61,112,97,105,114,46,118,97,108,117,101,59,10,32,32,32,32,115,111,99,107,101,116,115,91,98,93,46,104,97,110,100,108,101,61,112,97,105,114,46,101,120,116,114,97,59,10,32,32,32,32,115,111,99,107
+        db 101,116,115,91,97,93,46,115,116,97,116,101,61,115,111,99,107,101,116,115,91,98,93,46,115,116,97,116,101,61,67,79,78,78,69,67,84,69,68,59,10,32,32,32,32,42,108,101,102,116,61,97,59,10,32,32,32,32,42,114,105,103,104,116
+        db 61,98,59,10,32,32,32,32,114,101,116,117,114,110,32,97,59,32,47,42,32,111,114,105,103,105,110,97,108,32,75,84,67,67,32,114,101,116,117,114,110,115,32,116,104,101,32,102,105,114,115,116,32,100,101,115,99,114,105,112,116,111,114,32
+        db 42,47,10,125,10,115,116,97,116,105,99,32,108,111,110,103,32,116,116,108,40,83,111,99,107,101,116,32,42,115,44,105,110,116,32,118,97,108,117,101,41,32,123,10,32,32,32,32,105,102,40,33,115,45,62,104,97,110,100,108,101,41,32,114
+        db 101,116,117,114,110,32,118,97,108,117,101,32,63,32,118,97,108,117,101,32,58,32,115,45,62,116,116,108,59,10,32,32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,83,79,67,75,95,68,71,82,65,77,41,32,114,101,116,117,114,110
+        db 32,85,68,80,40,50,48,50,44,118,97,108,117,101,44,48,44,115,45,62,104,97,110,100,108,101,41,59,10,32,32,32,32,114,101,116,117,114,110,32,78,69,84,40,50,48,51,44,118,97,108,117,101,44,48,44,115,45,62,104,97,110,100,108
+        db 101,41,59,10,125,10,105,110,116,32,115,101,116,115,111,99,107,111,112,116,40,105,110,116,32,102,100,44,99,111,110,115,116,32,111,112,116,115,116,114,117,99,116,32,42,111,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61
+        db 108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32,105,102,40,33,115,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,33,111,32,124,124,32,33,111,45,62,111,112,116,108,101,110,103,104,116,41,32,114,101
+        db 116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,105,102,40,111,45,62,108,101,118,101,108,61,61,83,79,76,95,83,79,67,75,69,84,32,38,38,32,111,45,62,111,112,116,105,111,110,110,97,109,101,61
+        db 61,83,79,95,78,79,78,66,76,79,67,75,41,32,123,10,32,32,32,32,32,32,32,32,115,45,62,110,111,110,98,108,111,99,107,61,33,33,111,45,62,111,112,116,105,111,110,115,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110
+        db 32,48,59,10,32,32,32,32,125,10,32,32,32,32,105,102,40,111,45,62,108,101,118,101,108,33,61,73,80,80,82,79,84,79,95,73,80,32,124,124,32,111,45,62,111,112,116,105,111,110,110,97,109,101,33,61,73,80,95,84,84,76,32,124
+        db 124,32,115,45,62,116,121,112,101,61,61,76,79,67,65,76,95,80,65,73,82,41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,102,97,105,108,40,69,79,80,78,79,84,83,85,80,80,41,59,10,32,32,32,32,105,102,40,33
+        db 111,45,62,111,112,116,105,111,110,115,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,108,111,110,103,32,114,99,61,116,116,108,40,115,44,111,45,62,111,112,116,105,111,110,115,41,59,10
+        db 32,32,32,32,105,102,40,114,99,60,48,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,114,99,41,59,10,32,32,32,32,115,45,62,116,116,108,61,114,99,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,105,110
+        db 116,32,103,101,116,115,111,99,107,111,112,116,40,105,110,116,32,102,100,44,111,112,116,115,116,114,117,99,116,32,42,111,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32
+        db 32,32,105,102,40,33,115,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,33,111,32,124,124,32,33,111,45,62,111,112,116,108,101,110,103,104,116,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86
+        db 65,76,41,59,10,32,32,32,32,105,102,40,111,45,62,108,101,118,101,108,61,61,83,79,76,95,83,79,67,75,69,84,32,38,38,32,111,45,62,111,112,116,105,111,110,110,97,109,101,61,61,83,79,95,78,79,78,66,76,79,67,75,41,32
+        db 111,45,62,111,112,116,105,111,110,115,61,115,45,62,110,111,110,98,108,111,99,107,59,10,32,32,32,32,101,108,115,101,32,105,102,40,111,45,62,108,101,118,101,108,61,61,73,80,80,82,79,84,79,95,73,80,32,38,38,32,111,45,62,111
+        db 112,116,105,111,110,110,97,109,101,61,61,73,80,95,84,84,76,32,38,38,32,115,45,62,116,121,112,101,33,61,76,79,67,65,76,95,80,65,73,82,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,114,99,61,116,116,108,40
+        db 115,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,114,99,60,48,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,114,99,41,59,10,32,32,32,32,32,32,32,32,111,45,62,111,112,116,105,111,110,115,61,114,99,59,10
+        db 32,32,32,32,125,32,101,108,115,101,32,114,101,116,117,114,110,32,102,97,105,108,40,69,79,80,78,79,84,83,85,80,80,41,59,10,32,32,32,32,111,45,62,111,112,116,108,101,110,103,104,116,61,49,59,10,32,32,32,32,114,101,116,117
+        db 114,110,32,48,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,114,101,115,101,114,118,101,40,83,111,99,107,101,116,32,42,115,44,117,110,115,105,103,110,101,100,32,105,112,44,117,110,115,105,103,110,101,100,32,112,111,114,116,41,32
+        db 123,10,32,32,32,32,83,111,99,107,101,116,82,101,115,117,108,116,32,114,61,107,54,52,95,99,97,108,108,54,40,49,51,44,115,45,62,116,121,112,101,61,61,83,79,67,75,95,68,71,82,65,77,63,50,49,52,58,50,49,48,44,112,111
+        db 114,116,44,105,112,44,48,44,48,44,48,41,59,10,32,32,32,32,105,102,40,114,46,118,97,108,117,101,61,61,65,71,65,73,78,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,65,68,68,82,73,78,85,83,69,41,59,10,32,32
+        db 32,32,105,102,40,114,46,118,97,108,117,101,60,48,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,114,46,118,97,108,117,101,41,59,10,32,32,32,32,115,45,62,104,97,110,100,108,101,61,114,46,118,97,108,117,101,59,10,32,32
+        db 32,32,115,45,62,115,116,97,116,101,61,66,79,85,78,68,59,10,32,32,32,32,115,45,62,108,111,99,97,108,46,115,105,110,95,97,100,100,114,61,105,112,59,10,32,32,32,32,115,45,62,108,111,99,97,108,46,115,105,110,95,112,111,114
+        db 116,61,104,116,111,110,115,40,114,46,101,120,116,114,97,41,59,10,32,32,32,32,105,102,40,115,45,62,116,116,108,33,61,49,50,56,41,32,116,116,108,40,115,44,115,45,62,116,116,108,41,59,10,32,32,32,32,114,101,116,117,114,110,32
+        db 48,59,10,125,10,105,110,116,32,98,105,110,100,40,105,110,116,32,102,100,44,99,111,110,115,116,32,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,44,105,110,116,32,108,101,110,41,32,123,10,32,32,32,32,83,111,99
+        db 107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32,105,102,40,33,115,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,33,97,32,124,124,32,108,101,110,60,40,105,110,116,41,115
+        db 105,122,101,111,102,40,42,97,41,32,124,124,32,97,45,62,115,105,110,95,102,97,109,105,108,121,33,61,65,70,95,73,78,69,84,52,32,124,124,32,115,45,62,115,116,97,116,101,33,61,70,82,69,83,72,41,10,32,32,32,32,32,32,32
+        db 32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,114,101,116,117,114,110,32,114,101,115,101,114,118,101,40,115,44,97,45,62,115,105,110,95,97,100,100,114,44,110,116,111,104,115,40,97,45,62
+        db 115,105,110,95,112,111,114,116,41,41,59,10,125,10,105,110,116,32,108,105,115,116,101,110,40,105,110,116,32,102,100,44,105,110,116,32,98,97,99,107,108,111,103,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111
+        db 107,117,112,40,102,100,41,59,10,32,32,32,32,105,102,40,33,115,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,115,45,62,116,121,112,101,33,61,83,79,67,75,95,83,84,82,69,65,77,41,32,114,101,116,117
+        db 114,110,32,102,97,105,108,40,69,79,80,78,79,84,83,85,80,80,41,59,10,32,32,32,32,105,102,40,98,97,99,107,108,111,103,60,48,32,124,124,32,115,45,62,115,116,97,116,101,33,61,66,79,85,78,68,41,32,114,101,116,117,114,110
+        db 32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,108,111,110,103,32,114,99,61,78,69,84,40,50,49,49,44,48,44,98,97,99,107,108,111,103,44,115,45,62,104,97,110,100,108,101,41,59,10,32,32,32,32,105,102,40
+        db 114,99,60,48,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,114,99,41,59,10,32,32,32,32,115,45,62,115,116,97,116,101,61,76,73,83,84,69,78,73,78,71,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10
+        db 115,116,97,116,105,99,32,105,110,116,32,101,110,100,112,111,105,110,116,40,83,111,99,107,101,116,32,42,115,44,105,110,116,32,112,101,101,114,44,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,44,105,110,116,32,108,101
+        db 110,41,32,123,10,32,32,32,32,105,102,40,33,97,32,124,124,32,108,101,110,60,40,105,110,116,41,115,105,122,101,111,102,40,42,97,41,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32
+        db 105,102,40,115,45,62,116,121,112,101,61,61,76,79,67,65,76,95,80,65,73,82,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,79,80,78,79,84,83,85,80,80,41,59,10,32,32,32,32,105,102,40,112,101,101,114,32,38,38,32
+        db 115,45,62,115,116,97,116,101,33,61,67,79,78,78,69,67,84,69,68,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,78,79,84,67,79,78,78,41,59,10,32,32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,83,79,67,75
+        db 95,83,84,82,69,65,77,32,38,38,32,115,45,62,104,97,110,100,108,101,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,118,97,108,117,101,61,78,69,84,40,50,49,51,44,112,101,101,114,44,48,44,115,45,62,104,97,110
+        db 100,108,101,41,59,10,32,32,32,32,32,32,32,32,105,102,40,118,97,108,117,101,60,48,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,118,97,108,117,101,41,59,10,32,32,32,32,32,32,32,32,97,45,62,115,105,110,95,102,97
+        db 109,105,108,121,61,65,70,95,73,78,69,84,52,59,10,32,32,32,32,32,32,32,32,97,45,62,115,105,110,95,97,100,100,114,61,40,117,110,115,105,103,110,101,100,41,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,97,45,62,115
+        db 105,110,95,112,111,114,116,61,104,116,111,110,115,40,118,97,108,117,101,62,62,51,50,41,59,10,32,32,32,32,32,32,32,32,97,45,62,115,105,110,95,122,101,114,111,61,48,59,10,32,32,32,32,125,32,101,108,115,101,32,105,102,40,112
+        db 101,101,114,41,32,42,97,61,115,45,62,112,101,101,114,59,10,32,32,32,32,101,108,115,101,32,42,97,61,115,45,62,108,111,99,97,108,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,105,110,116,32,103,101,116,115,111
+        db 99,107,110,97,109,101,40,105,110,116,32,102,100,44,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,44,105,110,116,32,108,101,110,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112
+        db 40,102,100,41,59,10,32,32,32,32,114,101,116,117,114,110,32,115,32,63,32,101,110,100,112,111,105,110,116,40,115,44,48,44,97,44,108,101,110,41,32,58,32,45,49,59,10,125,10,105,110,116,32,103,101,116,112,101,101,114,110,97,109,101
+        db 40,105,110,116,32,102,100,44,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,44,105,110,116,32,108,101,110,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10
+        db 32,32,32,32,114,101,116,117,114,110,32,115,32,63,32,101,110,100,112,111,105,110,116,40,115,44,49,44,97,44,108,101,110,41,32,58,32,45,49,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,119,97,105,116,95,114,101,97,100,121
+        db 40,83,111,99,107,101,116,32,42,115,44,108,111,110,103,32,101,118,101,110,116,41,32,123,10,32,32,32,32,108,111,110,103,32,104,61,115,45,62,104,97,110,100,108,101,59,10,32,32,32,32,108,111,110,103,32,114,99,61,107,54,52,95,99
+        db 97,108,108,54,40,49,53,44,101,118,101,110,116,44,45,49,44,101,118,101,110,116,61,61,80,65,73,82,95,82,69,65,68,63,104,58,48,44,48,44,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,101
+        db 118,101,110,116,61,61,68,71,82,65,77,95,82,69,65,68,63,104,58,48,44,101,118,101,110,116,61,61,83,84,82,69,65,77,95,82,69,65,68,124,124,101,118,101,110,116,61,61,83,84,82,69,65,77,95,87,82,73,84,69,63,104,58,48
+        db 41,46,118,97,108,117,101,59,10,32,32,32,32,105,102,40,114,99,60,48,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,114,99,41,59,10,32,32,32,32,105,102,40,115,45,62,104,97,110,100,108,101,33,61,104,32,124,124,32,33
+        db 115,45,62,116,121,112,101,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,78,79,84,67,79,78,78,41,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,115,116,97,116,105,99,32,105,110,116,32,102,105,110,105,115
+        db 104,95,99,111,110,110,101,99,116,40,83,111,99,107,101,116,32,42,115,44,105,110,116,32,110,111,110,98,108,111,99,107,41,32,123,10,32,32,32,32,102,111,114,40,59,59,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,115
+        db 116,97,116,117,115,61,78,69,84,40,53,54,44,48,44,48,44,115,45,62,104,97,110,100,108,101,41,59,10,32,32,32,32,32,32,32,32,105,102,40,115,116,97,116,117,115,60,48,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,67
+        db 79,78,78,82,69,70,85,83,69,68,41,59,10,32,32,32,32,32,32,32,32,105,102,40,115,116,97,116,117,115,41,32,123,32,115,45,62,115,116,97,116,101,61,67,79,78,78,69,67,84,69,68,59,32,114,101,116,117,114,110,32,48,59,32
+        db 125,10,32,32,32,32,32,32,32,32,105,102,40,110,111,110,98,108,111,99,107,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,87,79,85,76,68,66,76,79,67,75,41,59,10,32,32,32,32,32,32,32,32,105,102,40,119,97,105,116
+        db 95,114,101,97,100,121,40,115,44,83,84,82,69,65,77,95,87,82,73,84,69,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,125,10,125,10,105,110,116,32,99,111,110,110,101,99,116,40,105,110,116,32,102,100,44,99,111
+        db 110,115,116,32,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,44,105,110,116,32,108,101,110,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32
+        db 105,102,40,33,115,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,33,97,32,124,124,32,108,101,110,60,40,105,110,116,41,115,105,122,101,111,102,40,42,97,41,32,124,124,32,97,45,62,115,105,110,95,102,97,109
+        db 105,108,121,33,61,65,70,95,73,78,69,84,52,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,76,79,67,65,76,95,80,65,73,82,32,124
+        db 124,32,115,45,62,115,116,97,116,101,61,61,76,73,83,84,69,78,73,78,71,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,79,80,78,79,84,83,85,80,80,41,59,10,32,32,32,32,105,102,40,115,45,62,115,116,97,116,101,61
+        db 61,67,79,78,78,69,67,84,73,78,71,41,32,123,10,32,32,32,32,32,32,32,32,105,110,116,32,114,99,61,102,105,110,105,115,104,95,99,111,110,110,101,99,116,40,115,44,49,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114
+        db 110,32,114,99,60,48,32,38,38,32,101,114,114,110,111,61,61,69,87,79,85,76,68,66,76,79,67,75,32,63,32,102,97,105,108,40,69,65,76,82,69,65,68,89,41,32,58,32,114,99,59,10,32,32,32,32,125,10,32,32,32,32,105,102
+        db 40,115,45,62,116,121,112,101,61,61,83,79,67,75,95,83,84,82,69,65,77,32,38,38,32,115,45,62,115,116,97,116,101,61,61,67,79,78,78,69,67,84,69,68,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,83,67,79,78
+        db 78,41,59,10,32,32,32,32,105,102,40,115,45,62,115,116,97,116,101,61,61,70,82,69,83,72,32,38,38,32,114,101,115,101,114,118,101,40,115,44,48,44,48,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40
+        db 115,45,62,116,121,112,101,61,61,83,79,67,75,95,68,71,82,65,77,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,114,99,61,107,54,52,95,99,97,108,108,54,40,49,51,44,49,57,56,44,48,44,48,44,97,45,62,115
+        db 105,110,95,97,100,100,114,44,110,116,111,104,115,40,97,45,62,115,105,110,95,112,111,114,116,41,44,115,45,62,104,97,110,100,108,101,41,46,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,105,102,40,114,99,60,48,41,32,114,101
+        db 116,117,114,110,32,101,114,114,111,114,40,114,99,41,59,10,32,32,32,32,32,32,32,32,115,45,62,115,116,97,116,101,61,97,45,62,115,105,110,95,112,111,114,116,63,67,79,78,78,69,67,84,69,68,58,66,79,85,78,68,59,10,32,32
+        db 32,32,32,32,32,32,115,45,62,112,101,101,114,61,42,97,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,125,10,32,32,32,32,108,111,110,103,32,114,99,61,78,69,84,40,50,49,50,44,97,45
+        db 62,115,105,110,95,97,100,100,114,44,110,116,111,104,115,40,97,45,62,115,105,110,95,112,111,114,116,41,44,115,45,62,104,97,110,100,108,101,41,59,10,32,32,32,32,105,102,40,114,99,60,48,41,32,114,101,116,117,114,110,32,101,114,114
+        db 111,114,40,114,99,41,59,10,32,32,32,32,115,45,62,115,116,97,116,101,61,67,79,78,78,69,67,84,73,78,71,59,10,32,32,32,32,105,102,40,115,45,62,110,111,110,98,108,111,99,107,41,32,114,101,116,117,114,110,32,102,97,105,108
+        db 40,69,73,78,80,82,79,71,82,69,83,83,41,59,10,32,32,32,32,114,101,116,117,114,110,32,102,105,110,105,115,104,95,99,111,110,110,101,99,116,40,115,44,48,41,59,10,125,10,105,110,116,32,97,99,99,101,112,116,40,105,110,116,32
+        db 102,100,44,115,116,114,117,99,116,32,115,111,99,107,97,100,100,114,32,42,97,44,105,110,116,32,108,101,110,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32,105
+        db 102,40,33,115,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,115,45,62,115,116,97,116,101,33,61,76,73,83,84,69,78,73,78,71,32,124,124,32,40,97,32,38,38,32,108,101,110,60,40,105,110,116,41,115,105
+        db 122,101,111,102,40,42,97,41,41,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,102,111,114,40,59,59,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,104,61,78,69,84
+        db 40,54,55,44,48,44,48,44,115,45,62,104,97,110,100,108,101,41,59,10,32,32,32,32,32,32,32,32,105,102,40,104,61,61,65,71,65,73,78,32,38,38,32,33,115,45,62,110,111,110,98,108,111,99,107,41,32,123,10,32,32,32,32,32
+        db 32,32,32,32,32,32,32,105,102,40,119,97,105,116,95,114,101,97,100,121,40,115,44,83,84,82,69,65,77,95,82,69,65,68,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,32,32,32,32,32,32,32,32,99,111,110,116
+        db 105,110,117,101,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,104,60,48,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,104,41,59,10,32,32,32,32,32,32,32,32,105,110,116,32,99,108,105
+        db 101,110,116,61,97,108,108,111,99,97,116,101,40,83,79,67,75,95,83,84,82,69,65,77,44,48,41,59,10,32,32,32,32,32,32,32,32,105,102,40,99,108,105,101,110,116,60,48,41,32,123,32,78,69,84,40,53,53,44,48,44,48,44,104
+        db 41,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,32,32,32,32,115,111,99,107,101,116,115,91,99,108,105,101,110,116,93,46,104,97,110,100,108,101,61,104,59,10,32,32,32,32,32,32,32,32,115,111,99,107,101,116
+        db 115,91,99,108,105,101,110,116,93,46,115,116,97,116,101,61,67,79,78,78,69,67,84,69,68,59,10,32,32,32,32,32,32,32,32,105,102,40,97,32,38,38,32,103,101,116,112,101,101,114,110,97,109,101,40,99,108,105,101,110,116,44,97,44
+        db 108,101,110,41,41,32,123,32,99,108,111,115,101,40,99,108,105,101,110,116,41,59,32,114,101,116,117,114,110,32,45,49,59,32,125,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,99,108,105,101,110,116,59,10,32,32,32,32,125
+        db 10,125,10,115,116,97,116,105,99,32,105,110,116,32,116,114,97,110,115,102,101,114,40,105,110,116,32,102,100,44,118,111,105,100,32,42,100,97,116,97,44,115,105,122,101,95,116,32,110,44,105,110,116,32,102,108,97,103,115,44,105,110,116,32
+        db 119,114,105,116,105,110,103,41,32,123,10,32,32,32,32,83,111,99,107,101,116,32,42,115,61,108,111,111,107,117,112,40,102,100,41,59,10,32,32,32,32,105,102,40,33,115,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105
+        db 102,40,102,108,97,103,115,38,126,40,77,83,71,95,68,79,78,84,87,65,73,84,124,77,83,71,95,80,69,69,75,41,32,124,124,32,40,119,114,105,116,105,110,103,32,38,38,32,40,102,108,97,103,115,38,77,83,71,95,80,69,69,75,41
+        db 41,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,73,78,86,65,76,41,59,10,32,32,32,32,105,110,116,32,110,111,119,97,105,116,61,115,45,62,110,111,110,98,108,111,99,107,32,124,124,32,40,102,108,97,103,115,38,77,83,71
+        db 95,68,79,78,84,87,65,73,84,41,59,10,32,32,32,32,105,110,116,32,112,101,101,107,61,102,108,97,103,115,38,77,83,71,95,80,69,69,75,59,10,32,32,32,32,105,102,40,115,45,62,115,116,97,116,101,61,61,67,79,78,78,69,67
+        db 84,73,78,71,32,38,38,32,102,105,110,105,115,104,95,99,111,110,110,101,99,116,40,115,44,110,111,119,97,105,116,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,105,102,40,115,45,62,115,116,97,116,101,33,61,67,79
+        db 78,78,69,67,84,69,68,32,38,38,32,33,40,115,45,62,116,121,112,101,61,61,83,79,67,75,95,68,71,82,65,77,32,38,38,32,33,119,114,105,116,105,110,103,32,38,38,32,115,45,62,115,116,97,116,101,61,61,66,79,85,78,68,41
+        db 41,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,102,97,105,108,40,69,78,79,84,67,79,78,78,41,59,10,32,32,32,32,105,102,40,33,112,101,101,107,32,38,38,32,33,100,97,116,97,32,38,38,32,110,41,32,114,101,116
+        db 117,114,110,32,102,97,105,108,40,69,70,65,85,76,84,41,59,10,32,32,32,32,105,102,40,33,112,101,101,107,32,38,38,32,33,110,32,38,38,32,115,45,62,116,121,112,101,33,61,83,79,67,75,95,68,71,82,65,77,41,32,114,101,116
+        db 117,114,110,32,48,59,10,32,32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,83,79,67,75,95,68,71,82,65,77,32,38,38,32,119,114,105,116,105,110,103,32,38,38,32,110,62,54,53,53,48,55,41,32,114,101,116,117,114,110,32
+        db 102,97,105,108,40,69,77,83,71,83,73,90,69,41,59,10,32,32,32,32,102,111,114,40,59,59,41,32,123,10,32,32,32,32,32,32,32,32,108,111,110,103,32,114,99,44,104,61,115,45,62,104,97,110,100,108,101,59,10,32,32,32,32,32
+        db 32,32,32,105,102,40,115,45,62,116,121,112,101,61,61,76,79,67,65,76,95,80,65,73,82,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,112,101,101,107,41,32,114,99,61,107,54,52,95,99,97,108,108,54,40,49
+        db 48,44,56,52,44,104,44,48,44,48,44,48,44,48,41,46,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,114,99,61,107,54,52,95,99,97,108,108,54,40,49,48,44,119,114,105,116,105,110,103,63
+        db 50,48,58,49,57,44,104,44,40,108,111,110,103,41,100,97,116,97,44,110,44,33,33,110,111,119,97,105,116,44,48,41,46,118,97,108,117,101,59,10,32,32,32,32,32,32,32,32,125,32,101,108,115,101,32,105,102,40,115,45,62,116,121,112
+        db 101,61,61,83,79,67,75,95,68,71,82,65,77,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,112,101,101,107,41,32,114,99,61,85,68,80,40,49,57,49,44,48,44,48,44,104,41,59,10,32,32,32,32,32,32,32
+        db 32,32,32,32,32,101,108,115,101,32,114,99,61,85,68,80,40,119,114,105,116,105,110,103,63,49,56,56,58,49,56,57,44,100,97,116,97,44,110,44,104,41,59,10,32,32,32,32,32,32,32,32,125,32,101,108,115,101,32,123,10,32,32,32
+        db 32,32,32,32,32,32,32,32,32,105,102,40,112,101,101,107,41,32,114,99,61,78,69,84,40,49,57,50,44,48,44,48,44,104,41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,101,108,115,101,32,114,99,61,78,69,84,40,119,114,105
+        db 116,105,110,103,63,53,51,58,53,52,44,100,97,116,97,44,110,44,104,41,59,10,32,32,32,32,32,32,32,32,125,10,32,32,32,32,32,32,32,32,105,102,40,114,99,62,61,48,41,32,114,101,116,117,114,110,32,114,99,59,10,32,32,32
+        db 32,32,32,32,32,105,102,40,114,99,33,61,65,71,65,73,78,32,124,124,32,110,111,119,97,105,116,41,32,114,101,116,117,114,110,32,101,114,114,111,114,40,114,99,41,59,10,32,32,32,32,32,32,32,32,105,102,40,115,45,62,116,121,112
+        db 101,61,61,83,79,67,75,95,68,71,82,65,77,32,38,38,32,119,114,105,116,105,110,103,41,32,123,10,32,32,32,32,32,32,32,32,32,32,32,32,107,54,52,95,99,97,108,108,54,40,49,48,44,52,44,49,44,48,44,48,44,48,44,48
+        db 41,59,10,32,32,32,32,32,32,32,32,32,32,32,32,105,102,40,33,115,45,62,116,121,112,101,32,124,124,32,115,45,62,104,97,110,100,108,101,33,61,104,41,32,114,101,116,117,114,110,32,102,97,105,108,40,69,78,79,84,67,79,78,78
+        db 41,59,10,32,32,32,32,32,32,32,32,125,32,101,108,115,101,32,105,102,40,119,97,105,116,95,114,101,97,100,121,40,115,44,115,45,62,116,121,112,101,61,61,76,79,67,65,76,95,80,65,73,82,63,80,65,73,82,95,82,69,65,68,58
+        db 115,45,62,116,121,112,101,61,61,83,79,67,75,95,68,71,82,65,77,63,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,68,71,82,65,77,95,82,69,65,68,58,119,114
+        db 105,116,105,110,103,63,83,84,82,69,65,77,95,87,82,73,84,69,58,83,84,82,69,65,77,95,82,69,65,68,41,41,32,114,101,116,117,114,110,32,45,49,59,10,32,32,32,32,125,10,125,10,105,110,116,32,115,101,110,100,40,105,110,116
+        db 32,102,100,44,99,111,110,115,116,32,118,111,105,100,32,42,100,97,116,97,44,115,105,122,101,95,116,32,110,44,105,110,116,32,102,108,97,103,115,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,116,114,97,110,115,102,101,114,40,102
+        db 100,44,40,118,111,105,100,32,42,41,100,97,116,97,44,110,44,102,108,97,103,115,44,49,41,59,10,125,10,105,110,116,32,114,101,99,118,40,105,110,116,32,102,100,44,118,111,105,100,32,42,100,97,116,97,44,115,105,122,101,95,116,32,110
+        db 44,105,110,116,32,102,108,97,103,115,41,32,123,10,32,32,32,32,114,101,116,117,114,110,32,116,114,97,110,115,102,101,114,40,102,100,44,100,97,116,97,44,110,44,102,108,97,103,115,44,48,41,59,10,125,10,0
         align 16
 sdl_symbols:
-        dq ktcc_L_str_1965
         dq ktcc_L_str_1966
         dq ktcc_L_str_1967
         dq ktcc_L_str_1968
@@ -67895,6 +67962,7 @@ sdl_symbols:
         dq ktcc_L_str_2007
         dq ktcc_L_str_2008
         dq ktcc_L_str_2009
+        dq ktcc_L_str_2010
         dq 0
         align 16
 sdl_source:
@@ -68482,29 +68550,28 @@ sdl_source:
         db 109,111,114,121,34,41,59,10,32,32,32,32,114,101,116,117,114,110,32,118,97,108,117,101,59,10,125,10,0
         align 16
 math_symbols:
-        dq ktcc_L_str_2010
         dq ktcc_L_str_2011
-        dq ktcc_L_str_1677
         dq ktcc_L_str_2012
+        dq ktcc_L_str_1677
         dq ktcc_L_str_2013
-        dq ktcc_L_str_1672
         dq ktcc_L_str_2014
-        dq ktcc_L_str_1670
+        dq ktcc_L_str_1672
         dq ktcc_L_str_2015
+        dq ktcc_L_str_1670
         dq ktcc_L_str_2016
         dq ktcc_L_str_2017
         dq ktcc_L_str_2018
         dq ktcc_L_str_2019
-        dq ktcc_L_str_1676
         dq ktcc_L_str_2020
+        dq ktcc_L_str_1676
         dq ktcc_L_str_2021
         dq ktcc_L_str_2022
         dq ktcc_L_str_2023
+        dq ktcc_L_str_2024
         dq ktcc_L_str_1681
         dq ktcc_L_str_1671
-        dq ktcc_L_str_2024
-        dq ktcc_L_str_1673
         dq ktcc_L_str_2025
+        dq ktcc_L_str_1673
         dq ktcc_L_str_2026
         dq ktcc_L_str_2027
         dq ktcc_L_str_2028
@@ -68513,6 +68580,7 @@ math_symbols:
         dq ktcc_L_str_2031
         dq ktcc_L_str_2032
         dq ktcc_L_str_2033
+        dq ktcc_L_str_2034
         dq 0
         align 16
 math_source:
@@ -68694,7 +68762,6 @@ math_source:
         db 59,10,125,10,10,0
         align 16
 gui_symbols:
-        dq ktcc_L_str_2034
         dq ktcc_L_str_2035
         dq ktcc_L_str_2036
         dq ktcc_L_str_2037
@@ -68709,7 +68776,7 @@ gui_symbols:
         dq ktcc_L_str_2046
         dq ktcc_L_str_2047
         dq ktcc_L_str_2048
-        dq ktcc_L_str_2048
+        dq ktcc_L_str_2049
         dq ktcc_L_str_2049
         dq ktcc_L_str_2050
         dq ktcc_L_str_2051
@@ -68740,6 +68807,7 @@ gui_symbols:
         dq ktcc_L_str_2076
         dq ktcc_L_str_2077
         dq ktcc_L_str_2078
+        dq ktcc_L_str_2079
         dq 0
         align 16
 gui_source:
@@ -69127,12 +69195,12 @@ gui_source:
         db 100,114,97,119,95,98,97,114,40,102,105,114,115,116,44,32,95,107,115,121,115,95,115,99,114,101,101,110,95,115,105,122,101,40,41,41,59,10,125,10,0
         align 16
 conversion_symbols:
-        dq ktcc_L_str_2079
         dq ktcc_L_str_2080
         dq ktcc_L_str_2081
         dq ktcc_L_str_2082
         dq ktcc_L_str_2083
         dq ktcc_L_str_2084
+        dq ktcc_L_str_2085
         dq 0
         align 16
 conversion_source:
@@ -69196,387 +69264,387 @@ conversion_source:
         db 83,76,68,32,45,32,54,52,59,10,10,32,32,32,32,108,32,61,32,100,108,49,46,108,46,108,111,119,101,114,59,10,10,32,32,32,32,105,102,32,40,101,120,112,32,62,32,48,41,10,9,114,101,116,117,114,110,32,40,117,110,115,105,103
         db 110,101,100,32,108,111,110,103,32,108,111,110,103,41,45,49,59,10,32,32,32,32,101,108,115,101,32,105,102,32,40,101,120,112,32,62,61,32,45,54,51,41,32,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,108,32,62,62,32
         db 45,101,120,112,59,10,32,32,32,32,101,108,115,101,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,10,0
-ktcc_L_str_1931:
-        db 97,108,108,111,99,97,0
 ktcc_L_str_1932:
-        db 47,76,73,66,47,76,73,66,84,67,67,49,46,65,0
+        db 97,108,108,111,99,97,0
 ktcc_L_str_1933:
-        db 115,101,116,106,109,112,0
+        db 47,76,73,66,47,76,73,66,84,67,67,49,46,65,0
 ktcc_L_str_1934:
-        db 108,111,110,103,106,109,112,0
+        db 115,101,116,106,109,112,0
 ktcc_L_str_1935:
-        db 47,76,73,66,47,83,69,84,74,77,80,46,79,0
+        db 108,111,110,103,106,109,112,0
 ktcc_L_str_1936:
-        db 95,95,107,54,52,95,99,114,116,48,0
+        db 47,76,73,66,47,83,69,84,74,77,80,46,79,0
 ktcc_L_str_1937:
-        db 95,115,116,97,114,116,0
+        db 95,95,107,54,52,95,99,114,116,48,0
 ktcc_L_str_1938:
-        db 95,95,107,54,52,95,116,105,110,121,95,105,110,105,116,0
+        db 95,115,116,97,114,116,0
 ktcc_L_str_1939:
-        db 95,107,115,121,115,95,112,111,115,105,120,95,114,101,97,100,0
+        db 95,95,107,54,52,95,116,105,110,121,95,105,110,105,116,0
 ktcc_L_str_1940:
-        db 95,107,115,121,115,95,112,111,115,105,120,95,119,114,105,116,101,0
+        db 95,107,115,121,115,95,112,111,115,105,120,95,114,101,97,100,0
 ktcc_L_str_1941:
-        db 95,107,115,121,115,95,112,111,115,105,120,95,112,105,112,101,50,0
+        db 95,107,115,121,115,95,112,111,115,105,120,95,119,114,105,116,101,0
 ktcc_L_str_1942:
-        db 95,107,115,121,115,95,112,111,115,105,120,95,99,108,111,115,101,0
+        db 95,107,115,121,115,95,112,111,115,105,120,95,112,105,112,101,50,0
 ktcc_L_str_1943:
-        db 115,104,101,108,108,95,103,101,116,95,112,105,100,0
+        db 95,107,115,121,115,95,112,111,115,105,120,95,99,108,111,115,101,0
 ktcc_L_str_1944:
-        db 115,104,101,108,108,95,112,105,110,103,0
+        db 115,104,101,108,108,95,103,101,116,95,112,105,100,0
 ktcc_L_str_1945:
-        db 115,104,101,108,108,95,99,108,115,0
+        db 115,104,101,108,108,95,112,105,110,103,0
 ktcc_L_str_1946:
-        db 115,104,101,108,108,95,112,117,116,99,0
+        db 115,104,101,108,108,95,99,108,115,0
 ktcc_L_str_1947:
-        db 115,104,101,108,108,95,119,114,105,116,101,95,115,116,114,105,110,103,0
+        db 115,104,101,108,108,95,112,117,116,99,0
 ktcc_L_str_1948:
-        db 115,104,101,108,108,95,112,117,116,115,0
+        db 115,104,101,108,108,95,119,114,105,116,101,95,115,116,114,105,110,103,0
 ktcc_L_str_1949:
-        db 115,104,101,108,108,95,112,114,105,110,116,102,0
+        db 115,104,101,108,108,95,112,117,116,115,0
 ktcc_L_str_1950:
-        db 115,104,101,108,108,95,103,101,116,99,0
+        db 115,104,101,108,108,95,112,114,105,110,116,102,0
 ktcc_L_str_1951:
-        db 115,104,101,108,108,95,103,101,116,115,0
+        db 115,104,101,108,108,95,103,101,116,99,0
 ktcc_L_str_1952:
-        db 115,104,101,108,108,95,101,120,105,116,0
+        db 115,104,101,108,108,95,103,101,116,115,0
 ktcc_L_str_1953:
-        db 115,111,99,107,101,116,0
+        db 115,104,101,108,108,95,101,120,105,116,0
 ktcc_L_str_1954:
-        db 98,105,110,100,0
+        db 115,111,99,107,101,116,0
 ktcc_L_str_1955:
-        db 108,105,115,116,101,110,0
+        db 98,105,110,100,0
 ktcc_L_str_1956:
-        db 99,111,110,110,101,99,116,0
+        db 108,105,115,116,101,110,0
 ktcc_L_str_1957:
-        db 97,99,99,101,112,116,0
+        db 99,111,110,110,101,99,116,0
 ktcc_L_str_1958:
-        db 115,101,110,100,0
+        db 97,99,99,101,112,116,0
 ktcc_L_str_1959:
-        db 114,101,99,118,0
+        db 115,101,110,100,0
 ktcc_L_str_1960:
-        db 115,101,116,115,111,99,107,111,112,116,0
+        db 114,101,99,118,0
 ktcc_L_str_1961:
-        db 103,101,116,115,111,99,107,111,112,116,0
+        db 115,101,116,115,111,99,107,111,112,116,0
 ktcc_L_str_1962:
-        db 115,111,99,107,101,116,112,97,105,114,0
+        db 103,101,116,115,111,99,107,111,112,116,0
 ktcc_L_str_1963:
-        db 103,101,116,115,111,99,107,110,97,109,101,0
+        db 115,111,99,107,101,116,112,97,105,114,0
 ktcc_L_str_1964:
-        db 103,101,116,112,101,101,114,110,97,109,101,0
+        db 103,101,116,115,111,99,107,110,97,109,101,0
 ktcc_L_str_1965:
-        db 83,68,76,95,73,110,105,116,0
+        db 103,101,116,112,101,101,114,110,97,109,101,0
 ktcc_L_str_1966:
-        db 83,68,76,95,81,117,105,116,0
+        db 83,68,76,95,73,110,105,116,0
 ktcc_L_str_1967:
-        db 83,68,76,95,71,101,116,69,114,114,111,114,0
+        db 83,68,76,95,81,117,105,116,0
 ktcc_L_str_1968:
-        db 83,68,76,95,87,77,95,83,101,116,67,97,112,116,105,111,110,0
+        db 83,68,76,95,71,101,116,69,114,114,111,114,0
 ktcc_L_str_1969:
-        db 83,68,76,95,83,101,116,86,105,100,101,111,77,111,100,101,0
+        db 83,68,76,95,87,77,95,83,101,116,67,97,112,116,105,111,110,0
 ktcc_L_str_1970:
-        db 83,68,76,95,71,101,116,86,105,100,101,111,83,117,114,102,97,99,101,0
+        db 83,68,76,95,83,101,116,86,105,100,101,111,77,111,100,101,0
 ktcc_L_str_1971:
-        db 83,68,76,95,67,114,101,97,116,101,82,71,66,83,117,114,102,97,99,101,0
+        db 83,68,76,95,71,101,116,86,105,100,101,111,83,117,114,102,97,99,101,0
 ktcc_L_str_1972:
-        db 83,68,76,95,67,114,101,97,116,101,82,71,66,83,117,114,102,97,99,101,70,114,111,109,0
+        db 83,68,76,95,67,114,101,97,116,101,82,71,66,83,117,114,102,97,99,101,0
 ktcc_L_str_1973:
-        db 83,68,76,95,70,114,101,101,83,117,114,102,97,99,101,0
+        db 83,68,76,95,67,114,101,97,116,101,82,71,66,83,117,114,102,97,99,101,70,114,111,109,0
 ktcc_L_str_1974:
-        db 83,68,76,95,83,101,116,67,108,105,112,82,101,99,116,0
+        db 83,68,76,95,70,114,101,101,83,117,114,102,97,99,101,0
 ktcc_L_str_1975:
-        db 83,68,76,95,71,101,116,67,108,105,112,82,101,99,116,0
+        db 83,68,76,95,83,101,116,67,108,105,112,82,101,99,116,0
 ktcc_L_str_1976:
-        db 83,68,76,95,83,101,116,67,111,108,111,114,75,101,121,0
+        db 83,68,76,95,71,101,116,67,108,105,112,82,101,99,116,0
 ktcc_L_str_1977:
-        db 83,68,76,95,83,101,116,65,108,112,104,97,0
+        db 83,68,76,95,83,101,116,67,111,108,111,114,75,101,121,0
 ktcc_L_str_1978:
-        db 83,68,76,95,66,108,105,116,83,117,114,102,97,99,101,0
+        db 83,68,76,95,83,101,116,65,108,112,104,97,0
 ktcc_L_str_1979:
-        db 83,68,76,95,77,97,112,82,71,66,0
+        db 83,68,76,95,66,108,105,116,83,117,114,102,97,99,101,0
 ktcc_L_str_1980:
-        db 83,68,76,95,77,97,112,82,71,66,65,0
+        db 83,68,76,95,77,97,112,82,71,66,0
 ktcc_L_str_1981:
-        db 83,68,76,95,71,101,116,82,71,66,0
+        db 83,68,76,95,77,97,112,82,71,66,65,0
 ktcc_L_str_1982:
-        db 83,68,76,95,71,101,116,82,71,66,65,0
+        db 83,68,76,95,71,101,116,82,71,66,0
 ktcc_L_str_1983:
-        db 83,68,76,95,83,101,116,80,97,108,101,116,116,101,0
+        db 83,68,76,95,71,101,116,82,71,66,65,0
 ktcc_L_str_1984:
-        db 83,68,76,95,83,101,116,67,111,108,111,114,115,0
+        db 83,68,76,95,83,101,116,80,97,108,101,116,116,101,0
 ktcc_L_str_1985:
-        db 83,68,76,95,76,111,99,107,83,117,114,102,97,99,101,0
+        db 83,68,76,95,83,101,116,67,111,108,111,114,115,0
 ktcc_L_str_1986:
-        db 83,68,76,95,85,110,108,111,99,107,83,117,114,102,97,99,101,0
+        db 83,68,76,95,76,111,99,107,83,117,114,102,97,99,101,0
 ktcc_L_str_1987:
-        db 83,68,76,95,70,105,108,108,82,101,99,116,0
+        db 83,68,76,95,85,110,108,111,99,107,83,117,114,102,97,99,101,0
 ktcc_L_str_1988:
-        db 83,68,76,95,70,108,105,112,0
+        db 83,68,76,95,70,105,108,108,82,101,99,116,0
 ktcc_L_str_1989:
-        db 83,68,76,95,85,112,100,97,116,101,82,101,99,116,0
+        db 83,68,76,95,70,108,105,112,0
 ktcc_L_str_1990:
-        db 83,68,76,95,85,112,100,97,116,101,82,101,99,116,115,0
+        db 83,68,76,95,85,112,100,97,116,101,82,101,99,116,0
 ktcc_L_str_1991:
-        db 83,68,76,95,80,111,108,108,69,118,101,110,116,0
+        db 83,68,76,95,85,112,100,97,116,101,82,101,99,116,115,0
 ktcc_L_str_1992:
-        db 83,68,76,95,87,97,105,116,69,118,101,110,116,0
+        db 83,68,76,95,80,111,108,108,69,118,101,110,116,0
 ktcc_L_str_1993:
-        db 83,68,76,95,71,101,116,75,101,121,83,116,97,116,101,0
+        db 83,68,76,95,87,97,105,116,69,118,101,110,116,0
 ktcc_L_str_1994:
-        db 83,68,76,95,71,101,116,77,111,100,83,116,97,116,101,0
+        db 83,68,76,95,71,101,116,75,101,121,83,116,97,116,101,0
 ktcc_L_str_1995:
-        db 83,68,76,95,71,101,116,77,111,117,115,101,83,116,97,116,101,0
+        db 83,68,76,95,71,101,116,77,111,100,83,116,97,116,101,0
 ktcc_L_str_1996:
-        db 83,68,76,95,71,101,116,84,105,99,107,115,0
+        db 83,68,76,95,71,101,116,77,111,117,115,101,83,116,97,116,101,0
 ktcc_L_str_1997:
-        db 83,68,76,95,68,101,108,97,121,0
+        db 83,68,76,95,71,101,116,84,105,99,107,115,0
 ktcc_L_str_1998:
-        db 83,68,76,95,65,117,100,105,111,73,110,105,116,0
+        db 83,68,76,95,68,101,108,97,121,0
 ktcc_L_str_1999:
-        db 83,68,76,95,65,117,100,105,111,81,117,105,116,0
+        db 83,68,76,95,65,117,100,105,111,73,110,105,116,0
 ktcc_L_str_2000:
-        db 83,68,76,95,65,117,100,105,111,68,114,105,118,101,114,78,97,109,101,0
+        db 83,68,76,95,65,117,100,105,111,81,117,105,116,0
 ktcc_L_str_2001:
-        db 83,68,76,95,79,112,101,110,65,117,100,105,111,0
+        db 83,68,76,95,65,117,100,105,111,68,114,105,118,101,114,78,97,109,101,0
 ktcc_L_str_2002:
-        db 83,68,76,95,67,108,111,115,101,65,117,100,105,111,0
+        db 83,68,76,95,79,112,101,110,65,117,100,105,111,0
 ktcc_L_str_2003:
-        db 83,68,76,95,80,97,117,115,101,65,117,100,105,111,0
+        db 83,68,76,95,67,108,111,115,101,65,117,100,105,111,0
 ktcc_L_str_2004:
-        db 83,68,76,95,76,111,99,107,65,117,100,105,111,0
+        db 83,68,76,95,80,97,117,115,101,65,117,100,105,111,0
 ktcc_L_str_2005:
-        db 83,68,76,95,85,110,108,111,99,107,65,117,100,105,111,0
+        db 83,68,76,95,76,111,99,107,65,117,100,105,111,0
 ktcc_L_str_2006:
-        db 83,68,76,95,71,101,116,65,117,100,105,111,83,116,97,116,117,115,0
+        db 83,68,76,95,85,110,108,111,99,107,65,117,100,105,111,0
 ktcc_L_str_2007:
-        db 83,68,76,95,77,105,120,65,117,100,105,111,0
+        db 83,68,76,95,71,101,116,65,117,100,105,111,83,116,97,116,117,115,0
 ktcc_L_str_2008:
-        db 83,68,76,95,76,111,97,100,87,65,86,0
+        db 83,68,76,95,77,105,120,65,117,100,105,111,0
 ktcc_L_str_2009:
-        db 83,68,76,95,70,114,101,101,87,65,86,0
+        db 83,68,76,95,76,111,97,100,87,65,86,0
 ktcc_L_str_2010:
-        db 97,99,111,115,0
+        db 83,68,76,95,70,114,101,101,87,65,86,0
 ktcc_L_str_2011:
-        db 97,115,105,110,0
+        db 97,99,111,115,0
 ktcc_L_str_2012:
-        db 97,116,97,110,50,0
+        db 97,115,105,110,0
 ktcc_L_str_2013:
-        db 99,101,105,108,0
+        db 97,116,97,110,50,0
 ktcc_L_str_2014:
-        db 99,111,115,104,0
+        db 99,101,105,108,0
 ktcc_L_str_2015:
-        db 102,97,98,115,0
+        db 99,111,115,104,0
 ktcc_L_str_2016:
-        db 102,108,111,111,114,0
+        db 102,97,98,115,0
 ktcc_L_str_2017:
-        db 102,109,111,100,0
+        db 102,108,111,111,114,0
 ktcc_L_str_2018:
-        db 102,114,101,120,112,0
+        db 102,109,111,100,0
 ktcc_L_str_2019:
-        db 108,100,101,120,112,0
+        db 102,114,101,120,112,0
 ktcc_L_str_2020:
-        db 108,111,103,50,0
+        db 108,100,101,120,112,0
 ktcc_L_str_2021:
-        db 108,111,103,49,48,0
+        db 108,111,103,50,0
 ktcc_L_str_2022:
-        db 109,111,100,102,0
+        db 108,111,103,49,48,0
 ktcc_L_str_2023:
-        db 112,111,119,0
+        db 109,111,100,102,0
 ktcc_L_str_2024:
-        db 115,105,110,104,0
+        db 112,111,119,0
 ktcc_L_str_2025:
-        db 116,97,110,0
+        db 115,105,110,104,0
 ktcc_L_str_2026:
-        db 116,97,110,104,0
+        db 116,97,110,0
 ktcc_L_str_2027:
-        db 97,99,111,115,104,0
+        db 116,97,110,104,0
 ktcc_L_str_2028:
-        db 97,115,105,110,104,0
+        db 97,99,111,115,104,0
 ktcc_L_str_2029:
-        db 97,116,97,110,104,0
+        db 97,115,105,110,104,0
 ktcc_L_str_2030:
-        db 104,121,112,111,116,0
+        db 97,116,97,110,104,0
 ktcc_L_str_2031:
-        db 109,111,100,102,108,0
+        db 104,121,112,111,116,0
 ktcc_L_str_2032:
-        db 112,111,119,49,48,0
+        db 109,111,100,102,108,0
 ktcc_L_str_2033:
-        db 112,111,119,50,0
+        db 112,111,119,49,48,0
 ktcc_L_str_2034:
-        db 95,107,115,121,115,95,99,114,101,97,116,101,95,116,104,114,101,97,100,0
+        db 112,111,119,50,0
 ktcc_L_str_2035:
-        db 95,107,115,121,115,95,103,101,116,95,116,105,100,0
+        db 95,107,115,121,115,95,99,114,101,97,116,101,95,116,104,114,101,97,100,0
 ktcc_L_str_2036:
-        db 95,107,115,121,115,95,103,101,116,95,116,104,114,101,97,100,95,115,108,111,116,0
+        db 95,107,115,121,115,95,103,101,116,95,116,105,100,0
 ktcc_L_str_2037:
-        db 95,107,115,121,115,95,116,104,114,101,97,100,95,121,105,101,108,100,0
+        db 95,107,115,121,115,95,103,101,116,95,116,104,114,101,97,100,95,115,108,111,116,0
 ktcc_L_str_2038:
-        db 95,107,115,121,115,95,101,120,105,116,0
+        db 95,107,115,121,115,95,116,104,114,101,97,100,95,121,105,101,108,100,0
 ktcc_L_str_2039:
-        db 95,107,115,121,115,95,100,101,98,117,103,95,112,117,116,115,0
+        db 95,107,115,121,115,95,101,120,105,116,0
 ktcc_L_str_2040:
-        db 95,107,115,121,115,95,116,104,114,101,97,100,95,105,110,102,111,0
+        db 95,107,115,121,115,95,100,101,98,117,103,95,112,117,116,115,0
 ktcc_L_str_2041:
-        db 95,107,115,121,115,95,99,101,110,116,101,114,95,109,111,117,115,101,0
+        db 95,107,115,121,115,95,116,104,114,101,97,100,95,105,110,102,111,0
 ktcc_L_str_2042:
-        db 95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,0
+        db 95,107,115,121,115,95,99,101,110,116,101,114,95,109,111,117,115,101,0
 ktcc_L_str_2043:
-        db 95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,95,98,103,0
+        db 95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,0
 ktcc_L_str_2044:
-        db 95,107,115,121,115,95,115,116,97,114,116,95,100,114,97,119,0
+        db 95,107,115,121,115,95,100,114,97,119,95,110,117,109,98,101,114,95,98,103,0
 ktcc_L_str_2045:
-        db 95,107,115,121,115,95,101,110,100,95,100,114,97,119,0
+        db 95,107,115,121,115,95,115,116,97,114,116,95,100,114,97,119,0
 ktcc_L_str_2046:
-        db 95,107,115,121,115,95,99,114,101,97,116,101,95,119,105,110,100,111,119,0
+        db 95,107,115,121,115,95,101,110,100,95,100,114,97,119,0
 ktcc_L_str_2047:
-        db 95,107,115,121,115,95,99,104,97,110,103,101,95,119,105,110,100,111,119,0
+        db 95,107,115,121,115,95,99,114,101,97,116,101,95,119,105,110,100,111,119,0
 ktcc_L_str_2048:
-        db 95,107,115,121,115,95,115,101,116,95,119,105,110,100,111,119,95,116,105,116,108,101,0
+        db 95,107,115,121,115,95,99,104,97,110,103,101,95,119,105,110,100,111,119,0
 ktcc_L_str_2049:
-        db 95,107,115,121,115,95,103,101,116,95,115,121,115,116,101,109,95,99,111,108,111,114,115,0
+        db 95,107,115,121,115,95,115,101,116,95,119,105,110,100,111,119,95,116,105,116,108,101,0
 ktcc_L_str_2050:
-        db 95,107,115,121,115,95,103,101,116,95,115,107,105,110,95,104,101,105,103,104,116,0
+        db 95,107,115,121,115,95,103,101,116,95,115,121,115,116,101,109,95,99,111,108,111,114,115,0
 ktcc_L_str_2051:
-        db 95,107,115,121,115,95,115,99,114,101,101,110,95,115,105,122,101,0
+        db 95,107,115,121,115,95,103,101,116,95,115,107,105,110,95,104,101,105,103,104,116,0
 ktcc_L_str_2052:
-        db 95,107,115,121,115,95,100,114,97,119,95,112,105,120,101,108,0
+        db 95,107,115,121,115,95,115,99,114,101,101,110,95,115,105,122,101,0
 ktcc_L_str_2053:
-        db 95,107,115,121,115,95,100,114,97,119,95,98,97,114,0
+        db 95,107,115,121,115,95,100,114,97,119,95,112,105,120,101,108,0
 ktcc_L_str_2054:
-        db 95,107,115,121,115,95,100,114,97,119,95,108,105,110,101,0
+        db 95,107,115,121,115,95,100,114,97,119,95,98,97,114,0
 ktcc_L_str_2055:
-        db 95,107,115,121,115,95,100,114,97,119,95,116,101,120,116,0
+        db 95,107,115,121,115,95,100,114,97,119,95,108,105,110,101,0
 ktcc_L_str_2056:
-        db 95,107,115,121,115,95,100,101,102,105,110,101,95,98,117,116,116,111,110,0
+        db 95,107,115,121,115,95,100,114,97,119,95,116,101,120,116,0
 ktcc_L_str_2057:
-        db 95,107,115,121,115,95,100,101,108,101,116,101,95,98,117,116,116,111,110,0
+        db 95,107,115,121,115,95,100,101,102,105,110,101,95,98,117,116,116,111,110,0
 ktcc_L_str_2058:
-        db 95,107,115,121,115,95,103,101,116,95,98,117,116,116,111,110,0
+        db 95,107,115,121,115,95,100,101,108,101,116,101,95,98,117,116,116,111,110,0
 ktcc_L_str_2059:
-        db 95,107,115,121,115,95,115,101,116,95,101,118,101,110,116,95,109,97,115,107,0
+        db 95,107,115,121,115,95,103,101,116,95,98,117,116,116,111,110,0
 ktcc_L_str_2060:
-        db 95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,95,116,105,109,101,111,117,116,0
+        db 95,107,115,121,115,95,115,101,116,95,101,118,101,110,116,95,109,97,115,107,0
 ktcc_L_str_2061:
-        db 95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,0
+        db 95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,95,116,105,109,101,111,117,116,0
 ktcc_L_str_2062:
-        db 95,107,115,121,115,95,99,104,101,99,107,95,101,118,101,110,116,0
+        db 95,107,115,121,115,95,119,97,105,116,95,101,118,101,110,116,0
 ktcc_L_str_2063:
-        db 95,107,115,121,115,95,103,101,116,95,107,101,121,0
+        db 95,107,115,121,115,95,99,104,101,99,107,95,101,118,101,110,116,0
 ktcc_L_str_2064:
-        db 95,107,115,121,115,95,115,101,116,95,107,101,121,95,105,110,112,117,116,95,109,111,100,101,0
+        db 95,107,115,121,115,95,103,101,116,95,107,101,121,0
 ktcc_L_str_2065:
-        db 95,107,115,121,115,95,103,101,116,95,107,101,121,95,105,110,112,117,116,95,109,111,100,101,0
+        db 95,107,115,121,115,95,115,101,116,95,107,101,121,95,105,110,112,117,116,95,109,111,100,101,0
 ktcc_L_str_2066:
-        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,112,111,115,0
+        db 95,107,115,121,115,95,103,101,116,95,107,101,121,95,105,110,112,117,116,95,109,111,100,101,0
 ktcc_L_str_2067:
-        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,98,117,116,116,111,110,115,0
+        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,112,111,115,0
 ktcc_L_str_2068:
-        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,101,118,101,110,116,115,116,97,116,101,0
+        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,98,117,116,116,111,110,115,0
 ktcc_L_str_2069:
-        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,119,104,101,101,108,115,0
+        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,101,118,101,110,116,115,116,97,116,101,0
 ktcc_L_str_2070:
-        db 95,107,115,121,115,95,100,101,108,97,121,0
+        db 95,107,115,121,115,95,103,101,116,95,109,111,117,115,101,95,119,104,101,101,108,115,0
 ktcc_L_str_2071:
-        db 95,107,115,121,115,95,98,103,95,115,101,116,95,115,105,122,101,0
+        db 95,107,115,121,115,95,100,101,108,97,121,0
 ktcc_L_str_2072:
-        db 95,107,115,121,115,95,98,103,95,112,117,116,95,112,105,120,101,108,0
+        db 95,107,115,121,115,95,98,103,95,115,101,116,95,115,105,122,101,0
 ktcc_L_str_2073:
-        db 95,107,115,121,115,95,98,103,95,114,101,100,114,97,119,0
+        db 95,107,115,121,115,95,98,103,95,112,117,116,95,112,105,120,101,108,0
 ktcc_L_str_2074:
-        db 95,107,115,121,115,95,98,103,95,115,101,116,95,109,111,100,101,0
+        db 95,107,115,121,115,95,98,103,95,114,101,100,114,97,119,0
 ktcc_L_str_2075:
-        db 95,107,115,121,115,95,98,103,95,112,117,116,95,98,105,116,109,97,112,0
+        db 95,107,115,121,115,95,98,103,95,115,101,116,95,109,111,100,101,0
 ktcc_L_str_2076:
-        db 95,107,115,121,115,95,98,103,95,103,101,116,95,109,97,112,0
+        db 95,107,115,121,115,95,98,103,95,112,117,116,95,98,105,116,109,97,112,0
 ktcc_L_str_2077:
-        db 95,107,115,121,115,95,98,103,95,99,108,111,115,101,95,109,97,112,0
+        db 95,107,115,121,115,95,98,103,95,103,101,116,95,109,97,112,0
 ktcc_L_str_2078:
-        db 95,107,115,121,115,95,98,103,95,114,101,100,114,97,119,95,98,97,114,0
+        db 95,107,115,121,115,95,98,103,95,99,108,111,115,101,95,109,97,112,0
 ktcc_L_str_2079:
-        db 95,95,102,108,111,97,116,117,110,100,105,115,102,0
+        db 95,107,115,121,115,95,98,103,95,114,101,100,114,97,119,95,98,97,114,0
 ktcc_L_str_2080:
-        db 95,95,102,108,111,97,116,117,110,100,105,100,102,0
+        db 95,95,102,108,111,97,116,117,110,100,105,115,102,0
 ktcc_L_str_2081:
-        db 95,95,102,108,111,97,116,117,110,100,105,120,102,0
+        db 95,95,102,108,111,97,116,117,110,100,105,100,102,0
 ktcc_L_str_2082:
-        db 95,95,102,105,120,117,110,115,115,102,100,105,0
+        db 95,95,102,108,111,97,116,117,110,100,105,120,102,0
 ktcc_L_str_2083:
-        db 95,95,102,105,120,117,110,115,100,102,100,105,0
+        db 95,95,102,105,120,117,110,115,115,102,100,105,0
 ktcc_L_str_2084:
-        db 95,95,102,105,120,117,110,115,120,102,100,105,0
+        db 95,95,102,105,120,117,110,115,100,102,100,105,0
 ktcc_L_str_2085:
-        db 99,97,110,110,111,116,32,111,112,101,110,32,39,37,115,39,0
+        db 95,95,102,105,120,117,110,115,120,102,100,105,0
 ktcc_L_str_2086:
-        db 98,97,100,32,105,110,112,117,116,32,115,105,122,101,32,39,37,115,39,0
+        db 99,97,110,110,111,116,32,111,112,101,110,32,39,37,115,39,0
 ktcc_L_str_2087:
-        db 99,97,110,110,111,116,32,114,101,97,100,32,39,37,115,39,0
+        db 98,97,100,32,105,110,112,117,116,32,115,105,122,101,32,39,37,115,39,0
 ktcc_L_str_2088:
-        db 37,115,32,37,115,10,0
+        db 99,97,110,110,111,116,32,114,101,97,100,32,39,37,115,39,0
 ktcc_L_str_2089:
-        db 33,60,116,104,105,110,62,10,0
+        db 37,115,32,37,115,10,0
 ktcc_L_str_2090:
-        db 33,60,97,114,99,104,62,10,0
+        db 33,60,116,104,105,110,62,10,0
 ktcc_L_str_2091:
-        db 105,110,118,97,108,105,100,32,115,116,97,116,105,99,32,97,114,99,104,105,118,101,32,39,37,115,39,0
+        db 33,60,97,114,99,104,62,10,0
 ktcc_L_str_2092:
-        db 96,10,0
+        db 105,110,118,97,108,105,100,32,115,116,97,116,105,99,32,97,114,99,104,105,118,101,32,39,37,115,39,0
 ktcc_L_str_2093:
-        db 97,114,99,104,105,118,101,32,109,101,109,98,101,114,32,112,97,116,104,32,116,111,111,32,108,111,110,103,0
+        db 96,10,0
 ktcc_L_str_2094:
-        db 47,83,89,77,54,52,47,0
+        db 97,114,99,104,105,118,101,32,109,101,109,98,101,114,32,112,97,116,104,32,116,111,111,32,108,111,110,103,0
 ktcc_L_str_2095:
-        db 35,49,47,0
+        db 47,83,89,77,54,52,47,0
 ktcc_L_str_2096:
-        db 95,95,46,83,89,77,68,69,70,0
+        db 35,49,47,0
 ktcc_L_str_2097:
-        db 95,95,46,83,89,77,68,69,70,32,83,79,82,84,69,68,0
+        db 95,95,46,83,89,77,68,69,70,0
 ktcc_L_str_2098:
-        db 95,95,46,83,89,77,68,69,70,95,54,52,0
+        db 95,95,46,83,89,77,68,69,70,32,83,79,82,84,69,68,0
 ktcc_L_str_2099:
-        db 95,95,46,83,89,77,68,69,70,95,54,52,32,83,79,82,84,69,68,0
+        db 95,95,46,83,89,77,68,69,70,95,54,52,0
 ktcc_L_str_2100:
-        db 105,110,118,97,108,105,100,32,110,101,115,116,101,100,32,97,114,99,104,105,118,101,32,111,102,102,115,101,116,32,105,110,32,39,37,115,39,0
+        db 95,95,46,83,89,77,68,69,70,95,54,52,32,83,79,82,84,69,68,0
 ktcc_L_str_2101:
-        db 101,109,112,116,121,32,111,98,106,101,99,116,32,105,110,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,110,101,115,116,101,100,32,97,114,99,104,105,118,101,32,111,102,102,115,101,116,32,105,110,32,39,37,115,39,0
 ktcc_L_str_2102:
-        db 127,69,76,70,2,1,1,0
+        db 101,109,112,116,121,32,111,98,106,101,99,116,32,105,110,32,39,37,115,39,0
 ktcc_L_str_2103:
-        db 46,99,111,109,109,101,110,116,0
+        db 127,69,76,70,2,1,1,0
 ktcc_L_str_2104:
-        db 46,110,111,116,101,46,71,78,85,45,115,116,97,99,107,0
+        db 46,99,111,109,109,101,110,116,0
 ktcc_L_str_2105:
-        db 46,103,110,117,95,100,101,98,117,103,108,105,110,107,0
+        db 46,110,111,116,101,46,71,78,85,45,115,116,97,99,107,0
 ktcc_L_str_2106:
-        db 46,100,101,98,117,103,95,0
+        db 46,103,110,117,95,100,101,98,117,103,108,105,110,107,0
 ktcc_L_str_2107:
-        db 46,108,108,118,109,95,97,100,100,114,115,105,103,0
+        db 46,100,101,98,117,103,95,0
 ktcc_L_str_2108:
-        db 46,101,104,95,102,114,97,109,101,0
+        db 46,108,108,118,109,95,97,100,100,114,115,105,103,0
 ktcc_L_str_2109:
-        db 46,103,114,111,117,112,0
+        db 46,101,104,95,102,114,97,109,101,0
 ktcc_L_str_2110:
-        db 95,95,108,108,118,109,95,99,111,118,102,117,110,0
+        db 46,103,114,111,117,112,0
 ktcc_L_str_2111:
-        db 95,95,108,108,118,109,95,99,111,118,109,97,112,0
+        db 95,95,108,108,118,109,95,99,111,118,102,117,110,0
 ktcc_L_str_2112:
-        db 111,98,106,101,99,116,32,115,101,99,116,105,111,110,32,116,111,111,32,108,97,114,103,101,0
+        db 95,95,108,108,118,109,95,99,111,118,109,97,112,0
 ktcc_L_str_2113:
-        db 105,110,118,97,108,105,100,32,69,76,70,54,52,32,111,98,106,101,99,116,32,39,37,115,39,0
+        db 111,98,106,101,99,116,32,115,101,99,116,105,111,110,32,116,111,111,32,108,97,114,103,101,0
 ktcc_L_str_2114:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,120,56,54,45,54,52,32,114,101,108,111,99,97,116,105,111,110,32,37,117,0
+        db 105,110,118,97,108,105,100,32,69,76,70,54,52,32,111,98,106,101,99,116,32,39,37,115,39,0
 ktcc_L_str_2115:
-        db 88,68,80,75,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,120,56,54,45,54,52,32,114,101,108,111,99,97,116,105,111,110,32,37,117,0
 ktcc_L_str_2116:
-        db 67,45,45,0
+        db 88,68,80,75,0
 ktcc_L_str_2117:
-        db 84,67,67,0
+        db 67,45,45,0
 ktcc_L_str_2118:
-        db 37,115,58,32,37,115,32,40,37,117,32,98,121,116,101,115,41,13,10,0
+        db 84,67,67,0
 ktcc_L_str_2119:
-        db 116,111,111,32,109,97,110,121,32,45,114,117,110,32,97,114,103,117,109,101,110,116,115,0
+        db 37,115,58,32,37,115,32,40,37,117,32,98,121,116,101,115,41,13,10,0
 ktcc_L_str_2120:
-        db 45,114,117,110,32,97,114,103,117,109,101,110,116,115,32,116,111,111,32,108,111,110,103,0
+        db 116,111,111,32,109,97,110,121,32,45,114,117,110,32,97,114,103,117,109,101,110,116,115,0
 ktcc_L_str_2121:
+        db 45,114,117,110,32,97,114,103,117,109,101,110,116,115,32,116,111,111,32,108,111,110,103,0
+ktcc_L_str_2122:
         db 105,110,116,32,109,97,105,110,40,105,110,116,44,99,104,97,114,32,42,42,41,59,32,118,111,105,100,32,95,95,114,117,110,95,97,116,101,120,105,116,40,118,111,105,100,41,59,32,118,111,105,100,32,95,95,107,54,52,95,99,108,111,115,101
         db 95,115,116,114,101,97,109,115,40,118,111,105,100,41,59,101,120,116,101,114,110,32,105,110,116,32,95,95,97,114,103,99,59,32,101,120,116,101,114,110,32,99,104,97,114,32,95,95,112,97,116,104,91,93,44,95,95,97,114,103,118,91,93,59
         db 105,110,116,32,95,95,107,54,52,95,114,117,110,95,115,116,97,114,116,40,99,104,97,114,32,42,112,41,32,123,32,99,104,97,114,32,42,118,91,49,51,48,93,44,42,100,61,95,95,112,97,116,104,59,32,105,110,116,32,110,61,48,59,32
@@ -69586,221 +69654,221 @@ ktcc_L_str_2121:
         db 40,110,61,61,49,41,32,100,61,95,95,97,114,103,118,59,32,125,32,105,102,40,33,110,41,32,114,101,116,117,114,110,32,49,59,32,118,91,110,93,61,48,59,32,95,95,97,114,103,99,61,110,59,32,105,110,116,32,115,116,97,116,117,115
         db 61,109,97,105,110,40,110,44,118,41,59,32,95,95,114,117,110,95,97,116,101,120,105,116,40,41,59,32,95,95,107,54,52,95,99,108,111,115,101,95,115,116,114,101,97,109,115,40,41,59,32,114,101,116,117,114,110,32,115,116,97,116,117,115
         db 59,125,0
-ktcc_L_str_2122:
-        db 95,95,107,54,52,95,99,114,116,95,101,120,105,116,0
 ktcc_L_str_2123:
-        db 114,101,99,117,114,115,105,118,101,32,116,105,110,121,32,115,116,97,114,116,117,112,0
+        db 95,95,107,54,52,95,99,114,116,95,101,120,105,116,0
 ktcc_L_str_2124:
-        db 95,95,107,54,52,95,116,105,110,121,95,116,97,114,103,101,116,0
+        db 114,101,99,117,114,115,105,118,101,32,116,105,110,121,32,115,116,97,114,116,117,112,0
 ktcc_L_str_2125:
-        db 95,95,101,114,114,110,111,0
+        db 95,95,107,54,52,95,116,105,110,121,95,116,97,114,103,101,116,0
 ktcc_L_str_2126:
-        db 101,114,114,110,111,0
+        db 95,95,101,114,114,110,111,0
 ktcc_L_str_2127:
-        db 97,112,112,108,105,99,97,116,105,111,110,32,105,109,112,111,114,116,32,116,97,98,108,101,32,101,120,99,101,101,100,115,32,111,110,101,32,112,97,103,101,0
+        db 101,114,114,110,111,0
 ktcc_L_str_2128:
-        db 107,54,52,95,119,111,114,107,101,114,0
+        db 97,112,112,108,105,99,97,116,105,111,110,32,105,109,112,111,114,116,32,116,97,98,108,101,32,101,120,99,101,101,100,115,32,111,110,101,32,112,97,103,101,0
 ktcc_L_str_2129:
-        db 107,54,52,95,99,97,108,108,0
+        db 107,54,52,95,119,111,114,107,101,114,0
 ktcc_L_str_2130:
-        db 107,54,52,95,99,97,108,108,54,0
+        db 107,54,52,95,99,97,108,108,0
 ktcc_L_str_2131:
-        db 107,54,52,95,103,101,110,101,114,97,116,105,111,110,0
+        db 107,54,52,95,99,97,108,108,54,0
 ktcc_L_str_2132:
-        db 107,54,52,95,99,108,105,112,95,114,101,97,100,0
+        db 107,54,52,95,103,101,110,101,114,97,116,105,111,110,0
 ktcc_L_str_2133:
-        db 99,109,109,95,99,108,105,112,95,114,101,97,100,0
+        db 107,54,52,95,99,108,105,112,95,114,101,97,100,0
 ktcc_L_str_2134:
-        db 119,114,105,116,97,98,108,101,32,101,120,101,99,117,116,97,98,108,101,32,115,101,99,116,105,111,110,32,39,37,115,39,0
+        db 99,109,109,95,99,108,105,112,95,114,101,97,100,0
 ktcc_L_str_2135:
-        db 98,97,100,32,115,101,99,116,105,111,110,32,97,108,105,103,110,109,101,110,116,0
+        db 119,114,105,116,97,98,108,101,32,101,120,101,99,117,116,97,98,108,101,32,115,101,99,116,105,111,110,32,39,37,115,39,0
 ktcc_L_str_2136:
-        db 105,110,118,97,108,105,100,32,75,54,52,65,80,80,48,49,32,116,101,120,116,32,97,100,100,114,101,115,115,0
+        db 98,97,100,32,115,101,99,116,105,111,110,32,97,108,105,103,110,109,101,110,116,0
 ktcc_L_str_2137:
-        db 105,109,97,103,101,32,116,111,111,32,108,97,114,103,101,32,102,111,114,32,75,54,52,65,80,80,48,49,0
+        db 105,110,118,97,108,105,100,32,75,54,52,65,80,80,48,49,32,116,101,120,116,32,97,100,100,114,101,115,115,0
 ktcc_L_str_2138:
-        db 102,105,120,101,100,32,116,101,120,116,32,97,100,100,114,101,115,115,32,114,101,113,117,105,114,101,115,32,99,111,109,112,97,99,116,32,75,54,52,65,80,80,48,49,0
+        db 105,109,97,103,101,32,116,111,111,32,108,97,114,103,101,32,102,111,114,32,75,54,52,65,80,80,48,49,0
 ktcc_L_str_2139:
-        db 105,110,105,116,105,97,108,105,122,101,100,32,100,97,116,97,32,101,120,99,101,101,100,115,32,102,105,108,101,32,105,109,97,103,101,0
+        db 102,105,120,101,100,32,116,101,120,116,32,97,100,100,114,101,115,115,32,114,101,113,117,105,114,101,115,32,99,111,109,112,97,99,116,32,75,54,52,65,80,80,48,49,0
 ktcc_L_str_2140:
-        db 98,97,100,32,101,110,116,114,121,32,112,111,105,110,116,0
+        db 105,110,105,116,105,97,108,105,122,101,100,32,100,97,116,97,32,101,120,99,101,101,100,115,32,102,105,108,101,32,105,109,97,103,101,0
 ktcc_L_str_2141:
-        db 75,54,52,65,80,80,48,49,0
+        db 98,97,100,32,101,110,116,114,121,32,112,111,105,110,116,0
 ktcc_L_str_2142:
-        db 95,95,107,54,52,95,114,117,110,95,115,116,97,114,116,0
+        db 75,54,52,65,80,80,48,49,0
 ktcc_L_str_2143:
-        db 97,109,98,105,103,117,111,117,115,32,45,110,111,115,116,100,108,105,98,32,101,110,116,114,121,58,32,95,115,116,97,114,116,32,97,110,100,32,95,95,107,54,52,95,115,116,97,114,116,0
+        db 95,95,107,54,52,95,114,117,110,95,115,116,97,114,116,0
 ktcc_L_str_2144:
-        db 45,110,111,115,116,100,108,105,98,32,114,101,113,117,105,114,101,115,32,95,115,116,97,114,116,32,111,114,32,95,95,107,54,52,95,115,116,97,114,116,0
+        db 97,109,98,105,103,117,111,117,115,32,45,110,111,115,116,100,108,105,98,32,101,110,116,114,121,58,32,95,115,116,97,114,116,32,97,110,100,32,95,95,107,54,52,95,115,116,97,114,116,0
 ktcc_L_str_2145:
-        db 105,110,118,97,108,105,100,32,110,97,116,105,118,101,32,101,110,116,114,121,32,39,37,115,39,0
+        db 45,110,111,115,116,100,108,105,98,32,114,101,113,117,105,114,101,115,32,95,115,116,97,114,116,32,111,114,32,95,95,107,54,52,95,115,116,97,114,116,0
 ktcc_L_str_2146:
-        db 105,110,118,97,108,105,100,32,115,116,97,114,116,117,112,32,98,105,110,100,105,110,103,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,110,97,116,105,118,101,32,101,110,116,114,121,32,39,37,115,39,0
 ktcc_L_str_2147:
-        db 117,110,107,110,111,119,110,32,105,109,112,111,114,116,101,100,32,115,121,109,98,111,108,32,115,105,122,101,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,115,116,97,114,116,117,112,32,98,105,110,100,105,110,103,32,39,37,115,39,0
 ktcc_L_str_2148:
-        db 105,110,118,97,108,105,100,32,105,109,112,111,114,116,101,100,32,112,111,105,110,116,101,114,32,105,110,105,116,105,97,108,105,122,101,114,32,39,37,115,39,0
+        db 117,110,107,110,111,119,110,32,105,109,112,111,114,116,101,100,32,115,121,109,98,111,108,32,115,105,122,101,32,39,37,115,39,0
 ktcc_L_str_2149:
-        db 116,111,111,32,109,97,110,121,32,105,109,112,111,114,116,32,112,97,116,99,104,101,115,0
+        db 105,110,118,97,108,105,100,32,105,109,112,111,114,116,101,100,32,112,111,105,110,116,101,114,32,105,110,105,116,105,97,108,105,122,101,114,32,39,37,115,39,0
 ktcc_L_str_2150:
-        db 105,109,112,111,114,116,101,100,32,100,97,116,97,32,39,37,115,39,32,114,101,113,117,105,114,101,115,32,71,79,84,80,67,82,69,76,0
+        db 116,111,111,32,109,97,110,121,32,105,109,112,111,114,116,32,112,97,116,99,104,101,115,0
 ktcc_L_str_2151:
-        db 97,109,98,105,103,117,111,117,115,32,105,109,112,111,114,116,32,39,37,115,39,44,32,117,115,101,32,97,110,32,101,120,112,108,105,99,105,116,32,97,108,105,97,115,0
+        db 105,109,112,111,114,116,101,100,32,100,97,116,97,32,39,37,115,39,32,114,101,113,117,105,114,101,115,32,71,79,84,80,67,82,69,76,0
 ktcc_L_str_2152:
-        db 116,111,111,32,109,97,110,121,32,109,111,100,117,108,101,32,100,101,112,101,110,100,101,110,99,105,101,115,0
+        db 97,109,98,105,103,117,111,117,115,32,105,109,112,111,114,116,32,39,37,115,39,44,32,117,115,101,32,97,110,32,101,120,112,108,105,99,105,116,32,97,108,105,97,115,0
 ktcc_L_str_2153:
-        db 116,111,111,32,109,97,110,121,32,105,109,112,111,114,116,101,100,32,115,121,109,98,111,108,115,0
+        db 116,111,111,32,109,97,110,121,32,109,111,100,117,108,101,32,100,101,112,101,110,100,101,110,99,105,101,115,0
 ktcc_L_str_2154:
+        db 116,111,111,32,109,97,110,121,32,105,109,112,111,114,116,101,100,32,115,121,109,98,111,108,115,0
+ktcc_L_str_2155:
         db 46,107,54,52,46,105,109,112,111,114,116,115,0
         align 16
 native_slot.code:
         db 255,37,2,0,0,0,102,144
         db 8 dup 0
-ktcc_L_str_2155:
-        db 46,103,111,116,0
 ktcc_L_str_2156:
-        db 95,71,76,79,66,65,76,95,79,70,70,83,69,84,95,84,65,66,76,69,95,0
+        db 46,103,111,116,0
 ktcc_L_str_2157:
-        db 46,112,108,116,0
+        db 95,71,76,79,66,65,76,95,79,70,70,83,69,84,95,84,65,66,76,69,95,0
 ktcc_L_str_2158:
-        db 95,102,112,95,104,119,0
+        db 46,112,108,116,0
 ktcc_L_str_2159:
-        db 117,110,100,101,102,105,110,101,100,32,115,121,109,98,111,108,32,39,37,115,39,0
+        db 95,102,112,95,104,119,0
 ktcc_L_str_2160:
-        db 111,118,101,114,108,97,112,112,105,110,103,32,109,111,100,117,108,101,32,105,109,112,111,114,116,115,0
+        db 117,110,100,101,102,105,110,101,100,32,115,121,109,98,111,108,32,39,37,115,39,0
 ktcc_L_str_2161:
-        db 115,121,109,98,111,108,32,115,105,122,101,32,114,101,108,111,99,97,116,105,111,110,32,101,120,99,101,101,100,115,32,51,50,32,98,105,116,115,0
+        db 111,118,101,114,108,97,112,112,105,110,103,32,109,111,100,117,108,101,32,105,109,112,111,114,116,115,0
 ktcc_L_str_2162:
-        db 97,98,115,111,108,117,116,101,32,114,101,108,111,99,97,116,105,111,110,32,101,120,99,101,101,100,115,32,51,50,32,98,105,116,115,0
+        db 115,121,109,98,111,108,32,115,105,122,101,32,114,101,108,111,99,97,116,105,111,110,32,101,120,99,101,101,100,115,32,51,50,32,98,105,116,115,0
 ktcc_L_str_2163:
-        db 105,110,116,101,114,110,97,108,32,101,114,114,111,114,58,32,114,101,108,111,99,97,116,105,111,110,32,102,97,105,108,101,100,0
+        db 97,98,115,111,108,117,116,101,32,114,101,108,111,99,97,116,105,111,110,32,101,120,99,101,101,100,115,32,51,50,32,98,105,116,115,0
 ktcc_L_str_2164:
-        db 75,84,37,48,54,88,46,84,77,80,0
+        db 105,110,116,101,114,110,97,108,32,101,114,114,111,114,58,32,114,101,108,111,99,97,116,105,111,110,32,102,97,105,108,101,100,0
 ktcc_L_str_2165:
-        db 45,114,117,110,32,99,97,110,110,111,116,32,99,114,101,97,116,101,32,116,101,109,112,111,114,97,114,121,32,105,109,97,103,101,32,40,37,108,100,41,0
+        db 75,84,37,48,54,88,46,84,77,80,0
 ktcc_L_str_2166:
-        db 45,114,117,110,32,99,97,110,110,111,116,32,114,101,109,111,118,101,32,39,37,115,39,0
+        db 45,114,117,110,32,99,97,110,110,111,116,32,99,114,101,97,116,101,32,116,101,109,112,111,114,97,114,121,32,105,109,97,103,101,32,40,37,108,100,41,0
 ktcc_L_str_2167:
-        db 45,114,117,110,32,99,97,110,110,111,116,32,115,116,97,114,116,32,112,114,111,103,114,97,109,32,40,37,108,100,41,0
+        db 45,114,117,110,32,99,97,110,110,111,116,32,114,101,109,111,118,101,32,39,37,115,39,0
 ktcc_L_str_2168:
-        db 45,114,117,110,32,99,97,110,110,111,116,32,119,97,105,116,32,102,111,114,32,112,114,111,103,114,97,109,32,40,37,108,100,41,0
+        db 45,114,117,110,32,99,97,110,110,111,116,32,115,116,97,114,116,32,112,114,111,103,114,97,109,32,40,37,108,100,41,0
 ktcc_L_str_2169:
-        db 45,114,117,110,32,112,114,111,103,114,97,109,32,102,97,105,108,101,100,32,40,37,108,100,41,0
+        db 45,114,117,110,32,99,97,110,110,111,116,32,119,97,105,116,32,102,111,114,32,112,114,111,103,114,97,109,32,40,37,108,100,41,0
 ktcc_L_str_2170:
-        db 48,120,37,48,49,54,108,88,32,37,115,13,10,0
+        db 45,114,117,110,32,112,114,111,103,114,97,109,32,102,97,105,108,101,100,32,40,37,108,100,41,0
 ktcc_L_str_2171:
-        db 37,115,58,32,37,115,32,40,37,117,32,115,121,109,98,111,108,115,41,13,10,0
+        db 48,120,37,48,49,54,108,88,32,37,115,13,10,0
 ktcc_L_str_2172:
-        db 37,115,58,32,75,111,108,68,98,103,32,108,105,109,105,116,44,32,111,109,105,116,116,101,100,32,37,117,32,115,121,109,98,111,108,115,13,10,0
+        db 37,115,58,32,37,115,32,40,37,117,32,115,121,109,98,111,108,115,41,13,10,0
 ktcc_L_str_2173:
-        db 32,92,10,32,0
+        db 37,115,58,32,75,111,108,68,98,103,32,108,105,109,105,116,44,32,111,109,105,116,116,101,100,32,37,117,32,115,121,109,98,111,108,115,13,10,0
 ktcc_L_str_2174:
-        db 100,101,112,101,110,100,101,110,99,121,32,102,105,108,101,32,116,111,111,32,108,97,114,103,101,0
+        db 32,92,10,32,0
 ktcc_L_str_2175:
-        db 32,9,35,58,92,0
+        db 100,101,112,101,110,100,101,110,99,121,32,102,105,108,101,32,116,111,111,32,108,97,114,103,101,0
 ktcc_L_str_2176:
-        db 116,99,99,58,32,99,97,110,110,111,116,32,114,101,115,116,111,114,101,32,39,37,115,39,13,10,0
+        db 32,9,35,58,92,0
 ktcc_L_str_2177:
-        db 99,97,110,110,111,116,32,115,97,118,101,32,39,37,115,39,0
+        db 116,99,99,58,32,99,97,110,110,111,116,32,114,101,115,116,111,114,101,32,39,37,115,39,13,10,0
 ktcc_L_str_2178:
-        db 99,97,110,110,111,116,32,99,104,101,99,107,32,39,37,115,39,0
+        db 99,97,110,110,111,116,32,115,97,118,101,32,39,37,115,39,0
 ktcc_L_str_2179:
-        db 99,97,110,110,111,116,32,112,114,101,115,101,114,118,101,32,39,37,115,39,0
+        db 99,97,110,110,111,116,32,99,104,101,99,107,32,39,37,115,39,0
 ktcc_L_str_2180:
-        db 45,87,108,44,0
+        db 99,97,110,110,111,116,32,112,114,101,115,101,114,118,101,32,39,37,115,39,0
 ktcc_L_str_2181:
-        db 109,105,115,115,105,110,103,32,108,105,110,107,101,114,32,97,114,103,117,109,101,110,116,32,102,111,114,32,39,37,115,39,0
+        db 45,87,108,44,0
 ktcc_L_str_2182:
-        db 47,79,80,65,84,72,61,0
+        db 109,105,115,115,105,110,103,32,108,105,110,107,101,114,32,97,114,103,117,109,101,110,116,32,102,111,114,32,39,37,115,39,0
 ktcc_L_str_2183:
-        db 45,79,80,65,84,72,61,0
+        db 47,79,80,65,84,72,61,0
 ktcc_L_str_2184:
-        db 109,105,115,115,105,110,103,32,47,79,80,65,84,72,32,100,101,115,116,105,110,97,116,105,111,110,0
+        db 45,79,80,65,84,72,61,0
 ktcc_L_str_2185:
-        db 115,116,97,110,100,97,114,100,32,105,110,112,117,116,32,115,112,101,99,105,102,105,101,100,32,116,119,105,99,101,0
+        db 109,105,115,115,105,110,103,32,47,79,80,65,84,72,32,100,101,115,116,105,110,97,116,105,111,110,0
 ktcc_L_str_2186:
-        db 45,115,116,97,116,105,99,0
+        db 115,116,97,110,100,97,114,100,32,105,110,112,117,116,32,115,112,101,99,105,102,105,101,100,32,116,119,105,99,101,0
 ktcc_L_str_2187:
-        db 45,117,0
+        db 45,115,116,97,116,105,99,0
 ktcc_L_str_2188:
-        db 45,101,0
+        db 45,117,0
 ktcc_L_str_2189:
-        db 45,115,116,97,99,107,61,0
+        db 45,101,0
 ktcc_L_str_2190:
-        db 45,115,111,110,97,109,101,61,0
+        db 45,115,116,97,99,107,61,0
 ktcc_L_str_2191:
-        db 73,68,85,0
+        db 45,115,111,110,97,109,101,61,0
 ktcc_L_str_2192:
-        db 45,119,0
+        db 73,68,85,0
 ktcc_L_str_2193:
-        db 45,87,97,108,108,0
+        db 45,119,0
 ktcc_L_str_2194:
-        db 45,87,101,114,114,111,114,0
+        db 45,87,97,108,108,0
 ktcc_L_str_2195:
-        db 109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,32,102,111,114,32,39,45,120,39,0
+        db 45,87,101,114,114,111,114,0
 ktcc_L_str_2196:
-        db 109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,32,102,111,114,32,39,37,115,39,0
+        db 109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,32,102,111,114,32,39,45,120,39,0
 ktcc_L_str_2197:
-        db 100,117,112,108,105,99,97,116,101,32,45,114,117,110,0
+        db 109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,32,102,111,114,32,39,37,115,39,0
 ktcc_L_str_2198:
-        db 45,98,101,110,99,104,0
+        db 100,117,112,108,105,99,97,116,101,32,45,114,117,110,0
 ktcc_L_str_2199:
-        db 45,99,0
+        db 45,98,101,110,99,104,0
 ktcc_L_str_2200:
-        db 45,115,104,97,114,101,100,0
+        db 45,99,0
 ktcc_L_str_2201:
-        db 45,114,0
+        db 45,115,104,97,114,101,100,0
 ktcc_L_str_2202:
-        db 45,112,114,105,110,116,45,115,101,97,114,99,104,45,100,105,114,115,0
+        db 45,114,0
 ktcc_L_str_2203:
-        db 45,69,0
+        db 45,112,114,105,110,116,45,115,101,97,114,99,104,45,100,105,114,115,0
 ktcc_L_str_2204:
-        db 45,100,117,109,112,118,101,114,115,105,111,110,0
+        db 45,69,0
 ktcc_L_str_2205:
-        db 48,46,57,46,50,54,10,0
+        db 45,100,117,109,112,118,101,114,115,105,111,110,0
 ktcc_L_str_2206:
-        db 45,118,0
+        db 48,46,57,46,50,54,10,0
 ktcc_L_str_2207:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,111,112,116,105,111,110,32,39,37,115,39,0
+        db 45,118,0
 ktcc_L_str_2208:
-        db 109,105,115,115,105,110,103,32,45,45,101,110,100,45,103,114,111,117,112,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,111,112,116,105,111,110,32,39,37,115,39,0
 ktcc_L_str_2209:
-        db 108,105,110,107,101,114,32,111,112,116,105,111,110,115,32,114,101,113,117,105,114,101,32,97,32,108,105,110,107,0
+        db 109,105,115,115,105,110,103,32,45,45,101,110,100,45,103,114,111,117,112,0
 ktcc_L_str_2210:
-        db 45,115,116,97,99,107,32,114,101,113,117,105,114,101,115,32,101,120,101,99,117,116,97,98,108,101,32,111,117,116,112,117,116,0
+        db 108,105,110,107,101,114,32,111,112,116,105,111,110,115,32,114,101,113,117,105,114,101,32,97,32,108,105,110,107,0
 ktcc_L_str_2211:
-        db 45,101,32,114,101,113,117,105,114,101,115,32,97,110,32,101,120,101,99,117,116,97,98,108,101,32,111,117,116,112,117,116,0
+        db 45,115,116,97,99,107,32,114,101,113,117,105,114,101,115,32,101,120,101,99,117,116,97,98,108,101,32,111,117,116,112,117,116,0
 ktcc_L_str_2212:
-        db 45,115,116,97,116,105,99,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,115,104,97,114,101,100,0
+        db 45,101,32,114,101,113,117,105,114,101,115,32,97,110,32,101,120,101,99,117,116,97,98,108,101,32,111,117,116,112,117,116,0
 ktcc_L_str_2213:
-        db 45,115,111,110,97,109,101,32,114,101,113,117,105,114,101,115,32,45,115,104,97,114,101,100,0
+        db 45,115,116,97,116,105,99,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,115,104,97,114,101,100,0
 ktcc_L_str_2214:
-        db 115,101,99,116,105,111,110,32,108,97,121,111,117,116,32,114,101,113,117,105,114,101,115,32,97,32,110,97,116,105,118,101,32,101,120,101,99,117,116,97,98,108,101,0
+        db 45,115,111,110,97,109,101,32,114,101,113,117,105,114,101,115,32,45,115,104,97,114,101,100,0
 ktcc_L_str_2215:
-        db 45,103,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,114,117,110,44,32,45,69,32,111,114,32,45,115,104,97,114,101,100,0
+        db 115,101,99,116,105,111,110,32,108,97,121,111,117,116,32,114,101,113,117,105,114,101,115,32,97,32,110,97,116,105,118,101,32,101,120,101,99,117,116,97,98,108,101,0
 ktcc_L_str_2216:
-        db 45,114,117,110,32,114,101,113,117,105,114,101,115,32,97,110,32,105,110,112,117,116,32,102,105,108,101,0
+        db 45,103,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,114,117,110,44,32,45,69,32,111,114,32,45,115,104,97,114,101,100,0
 ktcc_L_str_2217:
-        db 45,114,117,110,32,114,101,113,117,105,114,101,115,32,116,104,101,32,115,116,97,110,100,97,114,100,32,114,117,110,116,105,109,101,0
+        db 45,114,117,110,32,114,101,113,117,105,114,101,115,32,97,110,32,105,110,112,117,116,32,102,105,108,101,0
 ktcc_L_str_2218:
-        db 45,114,117,110,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,102,105,108,101,32,111,117,116,112,117,116,32,111,112,116,105,111,110,115,0
+        db 45,114,117,110,32,114,101,113,117,105,114,101,115,32,116,104,101,32,115,116,97,110,100,97,114,100,32,114,117,110,116,105,109,101,0
 ktcc_L_str_2219:
-        db 123,66,125,47,76,73,66,0
+        db 45,114,117,110,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,102,105,108,101,32,111,117,116,112,117,116,32,111,112,116,105,111,110,115,0
 ktcc_L_str_2220:
-        db 116,99,99,32,118,101,114,115,105,111,110,32,48,46,57,46,50,54,32,40,120,56,54,45,54,52,32,75,111,108,105,98,114,105,79,83,54,52,41,13,10,0
+        db 123,66,125,47,76,73,66,0
 ktcc_L_str_2221:
-        db 105,110,115,116,97,108,108,58,32,37,115,13,10,0
+        db 116,99,99,32,118,101,114,115,105,111,110,32,48,46,57,46,50,54,32,40,120,56,54,45,54,52,32,75,111,108,105,98,114,105,79,83,54,52,41,13,10,0
 ktcc_L_str_2222:
-        db 105,110,99,108,117,100,101,0
+        db 105,110,115,116,97,108,108,58,32,37,115,13,10,0
 ktcc_L_str_2223:
-        db 115,121,115,116,101,109,32,105,110,99,108,117,100,101,0
+        db 105,110,99,108,117,100,101,0
 ktcc_L_str_2224:
-        db 108,105,98,114,97,114,105,101,115,0
+        db 115,121,115,116,101,109,32,105,110,99,108,117,100,101,0
 ktcc_L_str_2225:
+        db 108,105,98,114,97,114,105,101,115,0
+ktcc_L_str_2226:
         db 67,45,45,32,102,111,114,32,75,111,108,105,98,114,105,79,83,54,52,32,120,56,54,45,54,52,13,10,99,109,109,32,91,45,73,32,100,105,114,93,32,91,45,68,32,110,97,109,101,61,118,97,108,117,101,93,32,91,45,111,32,111,117,116
         db 112,117,116,93,32,115,111,117,114,99,101,46,99,13,10,99,109,109,32,45,111,32,47,100,101,109,111,46,98,105,110,32,47,107,111,108,105,98,114,105,111,115,47,100,101,118,101,108,111,112,47,99,45,45,47,116,101,109,112,108,97,116,101,47
         db 116,46,99,13,10,0
-ktcc_L_str_2226:
+ktcc_L_str_2227:
         db 84,105,110,121,67,67,32,48,46,57,46,50,54,32,102,111,114,32,75,111,108,105,98,114,105,79,83,54,52,32,120,56,54,45,54,52,13,10,116,99,99,32,91,45,73,32,100,105,114,93,32,91,45,68,32,110,97,109,101,61,118,97,108,117
         db 101,93,32,91,45,85,32,110,97,109,101,93,32,91,45,111,32,111,117,116,112,117,116,93,32,102,105,108,101,46,99,124,102,105,108,101,46,111,124,102,105,108,101,46,97,32,46,46,46,13,10,116,99,99,32,91,111,112,116,105,111,110,115,93
         db 32,45,114,117,110,32,91,111,112,116,105,111,110,115,93,32,105,110,102,105,108,101,32,91,97,114,103,117,109,101,110,116,115,46,46,46,93,13,10,116,99,99,32,34,45,114,117,110,32,45,73,105,110,99,32,45,76,108,105,98,32,45,108,102
@@ -69818,296 +69886,295 @@ ktcc_L_str_2226:
         db 13,10,116,99,99,32,91,45,66,32,100,105,114,93,32,91,45,105,115,121,115,116,101,109,32,100,105,114,93,32,91,45,110,111,115,116,100,105,110,99,93,32,45,112,114,105,110,116,45,115,101,97,114,99,104,45,100,105,114,115,13,10,116,99
         db 99,32,45,69,32,91,45,80,124,45,80,49,93,32,91,45,67,93,32,91,45,100,77,124,45,100,68,93,32,91,45,111,32,102,105,108,101,46,105,93,32,102,105,108,101,46,99,13,10,116,99,99,32,45,111,32,47,104,101,108,108,111,46,98
         db 105,110,32,47,107,111,108,105,98,114,105,111,115,47,100,101,118,101,108,111,112,47,116,99,99,47,104,101,108,108,111,46,99,13,10,0
-ktcc_L_str_2227:
-        db 109,117,108,116,105,112,108,101,32,102,105,108,101,115,32,119,105,116,104,32,45,99,32,97,110,100,32,45,111,0
 ktcc_L_str_2228:
+        db 109,117,108,116,105,112,108,101,32,102,105,108,101,115,32,119,105,116,104,32,45,99,32,97,110,100,32,45,111,0
+ktcc_L_str_2229:
         db 45,102,108,101,97,100,105,110,103,45,117,110,100,101,114,115,99,111,114,101,32,105,115,32,105,110,99,111,109,112,97,116,105,98,108,101,32,119,105,116,104,32,116,104,101,32,110,97,116,105,118,101,32,101,120,101,99,117,116,97,98,108,101,32
         db 65,66,73,0
-ktcc_L_str_2229:
-        db 45,114,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,99,44,32,45,115,104,97,114,101,100,32,111,114,32,45,69,0
 ktcc_L_str_2230:
-        db 45,115,104,97,114,101,100,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,99,32,111,114,32,45,69,0
+        db 45,114,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,99,44,32,45,115,104,97,114,101,100,32,111,114,32,45,69,0
 ktcc_L_str_2231:
-        db 45,69,32,101,120,112,101,99,116,115,32,111,110,101,32,115,111,117,114,99,101,32,119,105,116,104,111,117,116,32,45,99,32,111,114,32,45,77,68,0
+        db 45,115,104,97,114,101,100,32,99,111,110,102,108,105,99,116,115,32,119,105,116,104,32,45,99,32,111,114,32,45,69,0
 ktcc_L_str_2232:
-        db 45,100,77,32,97,110,100,32,45,100,68,32,114,101,113,117,105,114,101,32,45,69,0
+        db 45,69,32,101,120,112,101,99,116,115,32,111,110,101,32,115,111,117,114,99,101,32,119,105,116,104,111,117,116,32,45,99,32,111,114,32,45,77,68,0
 ktcc_L_str_2233:
-        db 45,67,32,97,110,100,32,45,80,32,114,101,113,117,105,114,101,32,45,69,0
+        db 45,100,77,32,97,110,100,32,45,100,68,32,114,101,113,117,105,114,101,32,45,69,0
 ktcc_L_str_2234:
-        db 45,77,70,32,114,101,113,117,105,114,101,115,32,45,77,68,0
+        db 45,67,32,97,110,100,32,45,80,32,114,101,113,117,105,114,101,32,45,69,0
 ktcc_L_str_2235:
-        db 101,120,112,101,99,116,101,100,32,111,110,101,32,67,45,45,32,115,111,117,114,99,101,32,102,105,108,101,0
+        db 45,77,70,32,114,101,113,117,105,114,101,115,32,45,77,68,0
 ktcc_L_str_2236:
-        db 99,97,110,110,111,116,32,115,112,101,99,105,102,121,32,108,105,98,114,97,114,105,101,115,32,119,105,116,104,32,45,99,0
+        db 101,120,112,101,99,116,101,100,32,111,110,101,32,67,45,45,32,115,111,117,114,99,101,32,102,105,108,101,0
 ktcc_L_str_2237:
-        db 97,46,111,117,116,0
+        db 99,97,110,110,111,116,32,115,112,101,99,105,102,121,32,108,105,98,114,97,114,105,101,115,32,119,105,116,104,32,45,99,0
 ktcc_L_str_2238:
-        db 46,111,0
+        db 97,46,111,117,116,0
 ktcc_L_str_2239:
-        db 46,107,54,52,0
+        db 46,111,0
 ktcc_L_str_2240:
-        db 46,98,105,110,0
+        db 46,107,54,52,0
 ktcc_L_str_2241:
-        db 46,100,0
+        db 46,98,105,110,0
 ktcc_L_str_2242:
-        db 45,62,32,37,115,13,10,0
+        db 46,100,0
 ktcc_L_str_2243:
-        db 101,120,112,101,99,116,101,100,32,97,32,67,32,115,111,117,114,99,101,32,102,105,108,101,0
+        db 45,62,32,37,115,13,10,0
 ktcc_L_str_2244:
-        db 46,83,0
+        db 101,120,112,101,99,116,101,100,32,97,32,67,32,115,111,117,114,99,101,32,102,105,108,101,0
 ktcc_L_str_2245:
-        db 46,115,0
+        db 46,83,0
 ktcc_L_str_2246:
+        db 46,115,0
+ktcc_L_str_2247:
         db 95,95,65,83,83,69,77,66,76,69,82,95,95,0
-ktcc_L_str_2248:
-        db 99,97,110,110,111,116,32,102,105,110,105,115,104,32,112,114,101,112,114,111,99,101,115,115,111,114,32,115,116,114,101,97,109,0
 ktcc_L_str_2249:
-        db 84,67,67,58,32,37,115,32,40,37,117,32,98,121,116,101,115,41,13,10,0
+        db 99,97,110,110,111,116,32,102,105,110,105,115,104,32,112,114,101,112,114,111,99,101,115,115,111,114,32,115,116,114,101,97,109,0
 ktcc_L_str_2250:
-        db 101,109,112,116,121,32,45,87,108,32,97,114,103,117,109,101,110,116,0
+        db 84,67,67,58,32,37,115,32,40,37,117,32,98,121,116,101,115,41,13,10,0
 ktcc_L_str_2251:
-        db 101,120,112,101,99,116,101,100,32,108,105,110,107,101,114,32,111,112,116,105,111,110,44,32,103,111,116,32,39,37,115,39,0
+        db 101,109,112,116,121,32,45,87,108,32,97,114,103,117,109,101,110,116,0
 ktcc_L_str_2252:
-        db 119,104,111,108,101,45,97,114,99,104,105,118,101,0
+        db 101,120,112,101,99,116,101,100,32,108,105,110,107,101,114,32,111,112,116,105,111,110,44,32,103,111,116,32,39,37,115,39,0
 ktcc_L_str_2253:
-        db 110,111,45,119,104,111,108,101,45,97,114,99,104,105,118,101,0
+        db 119,104,111,108,101,45,97,114,99,104,105,118,101,0
 ktcc_L_str_2254:
-        db 115,116,97,114,116,45,103,114,111,117,112,0
+        db 110,111,45,119,104,111,108,101,45,97,114,99,104,105,118,101,0
 ktcc_L_str_2255:
-        db 110,101,115,116,101,100,32,45,45,115,116,97,114,116,45,103,114,111,117,112,0
+        db 115,116,97,114,116,45,103,114,111,117,112,0
 ktcc_L_str_2256:
-        db 101,110,100,45,103,114,111,117,112,0
+        db 110,101,115,116,101,100,32,45,45,115,116,97,114,116,45,103,114,111,117,112,0
 ktcc_L_str_2257:
-        db 117,110,109,97,116,99,104,101,100,32,45,45,101,110,100,45,103,114,111,117,112,0
+        db 101,110,100,45,103,114,111,117,112,0
 ktcc_L_str_2258:
-        db 110,111,115,116,100,108,105,98,0
+        db 117,110,109,97,116,99,104,101,100,32,45,45,101,110,100,45,103,114,111,117,112,0
 ktcc_L_str_2259:
-        db 115,116,97,116,105,99,0
+        db 110,111,115,116,100,108,105,98,0
 ktcc_L_str_2260:
-        db 101,0
+        db 115,116,97,116,105,99,0
 ktcc_L_str_2261:
-        db 117,0
+        db 101,0
 ktcc_L_str_2262:
-        db 117,110,100,101,102,105,110,101,100,0
+        db 117,0
 ktcc_L_str_2263:
-        db 100,101,102,115,121,109,0
+        db 117,110,100,101,102,105,110,101,100,0
 ktcc_L_str_2264:
-        db 115,111,110,97,109,101,0
+        db 100,101,102,115,121,109,0
 ktcc_L_str_2265:
-        db 115,101,99,116,105,111,110,45,97,108,105,103,110,109,101,110,116,0
+        db 115,111,110,97,109,101,0
 ktcc_L_str_2266:
-        db 115,116,97,99,107,0
+        db 115,101,99,116,105,111,110,45,97,108,105,103,110,109,101,110,116,0
 ktcc_L_str_2267:
-        db 84,116,101,120,116,0
+        db 115,116,97,99,107,0
 ktcc_L_str_2268:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,108,105,110,107,101,114,32,111,112,116,105,111,110,32,39,37,115,39,0
+        db 84,116,101,120,116,0
 ktcc_L_str_2269:
-        db 109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,32,102,111,114,32,108,105,110,107,101,114,32,111,112,116,105,111,110,32,39,37,115,39,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,108,105,110,107,101,114,32,111,112,116,105,111,110,32,39,37,115,39,0
 ktcc_L_str_2270:
-        db 109,117,108,116,105,112,108,101,32,101,110,116,114,121,32,112,111,105,110,116,115,0
+        db 109,105,115,115,105,110,103,32,97,114,103,117,109,101,110,116,32,102,111,114,32,108,105,110,107,101,114,32,111,112,116,105,111,110,32,39,37,115,39,0
 ktcc_L_str_2271:
-        db 45,45,100,101,102,115,121,109,32,101,120,112,101,99,116,115,32,110,97,109,101,61,110,117,109,98,101,114,0
+        db 109,117,108,116,105,112,108,101,32,101,110,116,114,121,32,112,111,105,110,116,115,0
 ktcc_L_str_2272:
-        db 109,117,108,116,105,112,108,101,32,109,111,100,117,108,101,32,110,97,109,101,115,0
+        db 45,45,100,101,102,115,121,109,32,101,120,112,101,99,116,115,32,110,97,109,101,61,110,117,109,98,101,114,0
 ktcc_L_str_2273:
-        db 105,110,118,97,108,105,100,32,109,111,100,117,108,101,32,110,97,109,101,32,39,37,115,39,0
+        db 109,117,108,116,105,112,108,101,32,109,111,100,117,108,101,32,110,97,109,101,115,0
 ktcc_L_str_2274:
-        db 105,110,118,97,108,105,100,32,115,116,97,99,107,32,114,101,115,101,114,118,97,116,105,111,110,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,109,111,100,117,108,101,32,110,97,109,101,32,39,37,115,39,0
 ktcc_L_str_2275:
-        db 105,110,118,97,108,105,100,32,115,101,99,116,105,111,110,32,97,108,105,103,110,109,101,110,116,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,115,116,97,99,107,32,114,101,115,101,114,118,97,116,105,111,110,32,39,37,115,39,0
 ktcc_L_str_2276:
-        db 105,110,118,97,108,105,100,32,108,105,110,107,101,114,32,115,121,109,98,111,108,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,115,101,99,116,105,111,110,32,97,108,105,103,110,109,101,110,116,32,39,37,115,39,0
 ktcc_L_str_2277:
-        db 109,105,115,115,105,110,103,32,108,105,110,107,101,114,32,110,117,109,98,101,114,0
+        db 105,110,118,97,108,105,100,32,108,105,110,107,101,114,32,115,121,109,98,111,108,32,39,37,115,39,0
 ktcc_L_str_2278:
-        db 105,110,118,97,108,105,100,32,108,105,110,107,101,114,32,110,117,109,98,101,114,32,39,37,115,39,0
+        db 109,105,115,115,105,110,103,32,108,105,110,107,101,114,32,110,117,109,98,101,114,0
 ktcc_L_str_2279:
-        db 92,58,34,60,62,124,63,42,9,0
+        db 105,110,118,97,108,105,100,32,108,105,110,107,101,114,32,110,117,109,98,101,114,32,39,37,115,39,0
 ktcc_L_str_2280:
-        db 46,111,98,106,0
+        db 92,58,34,60,62,124,63,42,9,0
 ktcc_L_str_2281:
-        db 46,100,108,108,0
+        db 46,111,98,106,0
 ktcc_L_str_2282:
-        db 47,76,73,66,47,0
+        db 46,100,108,108,0
 ktcc_L_str_2283:
-        db 46,75,54,52,0
+        db 47,76,73,66,47,0
 ktcc_L_str_2284:
-        db 45,110,111,115,116,100,105,110,99,0
+        db 46,75,54,52,0
 ktcc_L_str_2285:
-        db 45,110,111,115,116,100,108,105,98,0
+        db 45,110,111,115,116,100,105,110,99,0
 ktcc_L_str_2286:
-        db 45,80,0
+        db 45,110,111,115,116,100,108,105,98,0
 ktcc_L_str_2287:
-        db 45,80,48,0
+        db 45,80,0
 ktcc_L_str_2288:
-        db 45,80,49,0
+        db 45,80,48,0
 ktcc_L_str_2289:
-        db 45,100,77,0
+        db 45,80,49,0
 ktcc_L_str_2290:
-        db 45,100,68,0
+        db 45,100,77,0
 ktcc_L_str_2291:
-        db 45,67,0
+        db 45,100,68,0
 ktcc_L_str_2292:
-        db 45,77,68,0
+        db 45,67,0
 ktcc_L_str_2293:
-        db 45,102,80,73,67,0
+        db 45,77,68,0
 ktcc_L_str_2294:
-        db 45,102,112,105,99,0
+        db 45,102,80,73,67,0
 ktcc_L_str_2295:
-        db 45,115,116,100,61,0
+        db 45,102,112,105,99,0
 ktcc_L_str_2296:
-        db 45,87,108,0
+        db 45,115,116,100,61,0
 ktcc_L_str_2297:
-        db 101,120,112,101,99,116,101,100,32,45,87,108,44,60,111,112,116,105,111,110,115,62,0
+        db 45,87,108,0
 ktcc_L_str_2298:
-        db 105,110,118,97,108,105,100,32,45,79,32,108,101,118,101,108,0
+        db 101,120,112,101,99,116,101,100,32,45,87,108,44,60,111,112,116,105,111,110,115,62,0
 ktcc_L_str_2299:
-        db 95,95,79,80,84,73,77,73,90,69,95,95,0
+        db 105,110,118,97,108,105,100,32,45,79,32,108,101,118,101,108,0
 ktcc_L_str_2300:
-        db 73,68,85,66,0
+        db 95,95,79,80,84,73,77,73,90,69,95,95,0
 ktcc_L_str_2301:
-        db 123,66,125,47,0
+        db 73,68,85,66,0
 ktcc_L_str_2302:
-        db 99,57,57,0
+        db 123,66,125,47,0
 ktcc_L_str_2303:
-        db 99,57,120,0
+        db 99,57,57,0
 ktcc_L_str_2304:
-        db 103,110,117,57,57,0
+        db 99,57,120,0
 ktcc_L_str_2305:
-        db 103,110,117,57,120,0
+        db 103,110,117,57,57,0
 ktcc_L_str_2306:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,67,32,115,116,97,110,100,97,114,100,32,39,37,115,39,0
+        db 103,110,117,57,120,0
 ktcc_L_str_2307:
-        db 117,110,115,105,103,110,101,100,45,99,104,97,114,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,67,32,115,116,97,110,100,97,114,100,32,39,37,115,39,0
 ktcc_L_str_2308:
-        db 115,105,103,110,101,100,45,99,104,97,114,0
+        db 117,110,115,105,103,110,101,100,45,99,104,97,114,0
 ktcc_L_str_2309:
-        db 99,111,109,109,111,110,0
+        db 115,105,103,110,101,100,45,99,104,97,114,0
 ktcc_L_str_2310:
-        db 108,101,97,100,105,110,103,45,117,110,100,101,114,115,99,111,114,101,0
+        db 99,111,109,109,111,110,0
 ktcc_L_str_2311:
-        db 109,115,45,101,120,116,101,110,115,105,111,110,115,0
+        db 108,101,97,100,105,110,103,45,117,110,100,101,114,115,99,111,114,101,0
 ktcc_L_str_2312:
-        db 111,108,100,45,115,116,114,117,99,116,45,105,110,105,116,45,99,111,100,101,0
+        db 109,115,45,101,120,116,101,110,115,105,111,110,115,0
 ktcc_L_str_2313:
-        db 100,111,108,108,97,114,115,45,105,110,45,105,100,101,110,116,105,102,105,101,114,115,0
+        db 111,108,100,45,115,116,114,117,99,116,45,105,110,105,116,45,99,111,100,101,0
 ktcc_L_str_2314:
+        db 100,111,108,108,97,114,115,45,105,110,45,105,100,101,110,116,105,102,105,101,114,115,0
+ktcc_L_str_2315:
         db 110,111,114,109,97,108,105,122,101,45,105,110,99,45,100,105,114,115,0
         align 16
 flag_defs:
         dw 64
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2307
+        dq ktcc_L_str_2308
         dw 64
         dw 2
         db 4 dup 0
-        dq ktcc_L_str_2308
+        dq ktcc_L_str_2309
         dw 12
         dw 2
         db 4 dup 0
-        dq ktcc_L_str_2309
+        dq ktcc_L_str_2310
         dw 68
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2310
+        dq ktcc_L_str_2311
         dw 72
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2311
+        dq ktcc_L_str_2312
         dw 76
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2312
+        dq ktcc_L_str_2313
         dw 80
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2313
+        dq ktcc_L_str_2314
         dw 84
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2314
-ktcc_L_str_2316:
-        db 97,108,108,0
+        dq ktcc_L_str_2315
 ktcc_L_str_2317:
-        db 117,110,115,117,112,112,111,114,116,101,100,0
+        db 97,108,108,0
 ktcc_L_str_2318:
-        db 119,114,105,116,101,45,115,116,114,105,110,103,115,0
+        db 117,110,115,117,112,112,111,114,116,101,100,0
 ktcc_L_str_2319:
-        db 101,114,114,111,114,0
+        db 119,114,105,116,101,45,115,116,114,105,110,103,115,0
 ktcc_L_str_2320:
+        db 101,114,114,111,114,0
+ktcc_L_str_2321:
         db 105,109,112,108,105,99,105,116,45,102,117,110,99,116,105,111,110,45,100,101,99,108,97,114,97,116,105,111,110,0
         align 16
 warning_defs:
         dw 92
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2317
+        dq ktcc_L_str_2318
         dw 88
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2318
+        dq ktcc_L_str_2319
         dw 96
         dw 0
         db 4 dup 0
-        dq ktcc_L_str_2319
+        dq ktcc_L_str_2320
         dw 104
         dw 1
         db 4 dup 0
-        dq ktcc_L_str_2320
-ktcc_L_str_2322:
-        db 110,111,110,101,0
+        dq ktcc_L_str_2321
 ktcc_L_str_2323:
-        db 97,115,115,101,109,98,108,101,114,0
+        db 110,111,110,101,0
 ktcc_L_str_2324:
-        db 97,115,115,101,109,98,108,101,114,45,119,105,116,104,45,99,112,112,0
+        db 97,115,115,101,109,98,108,101,114,0
 ktcc_L_str_2325:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,108,97,110,103,117,97,103,101,32,39,37,115,39,0
+        db 97,115,115,101,109,98,108,101,114,45,119,105,116,104,45,99,112,112,0
 ktcc_L_str_2326:
-        db 37,115,58,13,10,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,108,97,110,103,117,97,103,101,32,39,37,115,39,0
 ktcc_L_str_2327:
-        db 32,32,37,115,13,10,0
+        db 37,115,58,13,10,0
 ktcc_L_str_2328:
-        db 108,105,98,0
+        db 32,32,37,115,13,10,0
 ktcc_L_str_2329:
-        db 46,115,111,0
+        db 108,105,98,0
 ktcc_L_str_2330:
-        db 46,100,101,102,0
+        db 46,115,111,0
 ktcc_L_str_2331:
-        db 46,97,0
+        db 46,100,101,102,0
 ktcc_L_str_2332:
-        db 99,97,110,110,111,116,32,102,105,110,100,32,108,105,98,114,97,114,121,32,39,37,115,39,0
+        db 46,97,0
 ktcc_L_str_2333:
-        db 100,117,112,108,105,99,97,116,101,32,111,117,116,112,117,116,32,39,37,115,39,0
+        db 99,97,110,110,111,116,32,102,105,110,100,32,108,105,98,114,97,114,121,32,39,37,115,39,0
 ktcc_L_str_2334:
-        db 105,110,118,97,108,105,100,32,67,45,45,32,115,111,117,114,99,101,0
+        db 100,117,112,108,105,99,97,116,101,32,111,117,116,112,117,116,32,39,37,115,39,0
 ktcc_L_str_2335:
-        db 67,45,45,58,32,105,110,99,108,117,100,101,32,110,101,115,116,105,110,103,32,116,111,111,32,100,101,101,112,0
+        db 105,110,118,97,108,105,100,32,67,45,45,32,115,111,117,114,99,101,0
 ktcc_L_str_2336:
-        db 67,45,45,58,32,114,101,99,117,114,115,105,118,101,32,105,110,99,108,117,100,101,32,39,37,115,39,0
+        db 67,45,45,58,32,105,110,99,108,117,100,101,32,110,101,115,116,105,110,103,32,116,111,111,32,100,101,101,112,0
 ktcc_L_str_2337:
-        db 67,45,45,58,32,105,110,118,97,108,105,100,32,105,110,99,108,117,100,101,0
+        db 67,45,45,58,32,114,101,99,117,114,115,105,118,101,32,105,110,99,108,117,100,101,32,39,37,115,39,0
 ktcc_L_str_2338:
-        db 67,45,45,32,115,111,117,114,99,101,32,101,120,99,101,101,100,115,32,49,32,77,105,66,0
+        db 67,45,45,58,32,105,110,118,97,108,105,100,32,105,110,99,108,117,100,101,0
 ktcc_L_str_2339:
-        db 67,45,45,58,32,78,85,76,32,105,110,32,39,37,115,39,0
+        db 67,45,45,32,115,111,117,114,99,101,32,101,120,99,101,101,100,115,32,49,32,77,105,66,0
 ktcc_L_str_2340:
-        db 67,45,45,58,32,117,110,116,101,114,109,105,110,97,116,101,100,32,99,111,109,109,101,110,116,0
+        db 67,45,45,58,32,78,85,76,32,105,110,32,39,37,115,39,0
 ktcc_L_str_2341:
-        db 67,45,45,58,32,117,110,116,101,114,109,105,110,97,116,101,100,32,108,105,116,101,114,97,108,0
+        db 67,45,45,58,32,117,110,116,101,114,109,105,110,97,116,101,100,32,99,111,109,109,101,110,116,0
 ktcc_L_str_2342:
-        db 67,45,45,58,32,109,105,115,115,105,110,103,32,99,108,111,115,105,110,103,32,113,117,111,116,101,32,105,110,32,105,110,99,108,117,100,101,0
+        db 67,45,45,58,32,117,110,116,101,114,109,105,110,97,116,101,100,32,108,105,116,101,114,97,108,0
 ktcc_L_str_2343:
-        db 46,46,47,0
+        db 67,45,45,58,32,109,105,115,115,105,110,103,32,99,108,111,115,105,110,103,32,113,117,111,116,101,32,105,110,32,105,110,99,108,117,100,101,0
 ktcc_L_str_2344:
-        db 46,46,92,0
+        db 46,46,47,0
 ktcc_L_str_2345:
-        db 108,105,98,47,0
+        db 46,46,92,0
 ktcc_L_str_2346:
+        db 108,105,98,47,0
+ktcc_L_str_2347:
         db 108,105,98,92,0
         align 16
 cmm_include.supported:
-        dq ktcc_L_str_2347
         dq ktcc_L_str_2348
         dq ktcc_L_str_2349
         dq ktcc_L_str_2350
@@ -70123,48 +70190,49 @@ cmm_include.supported:
         dq ktcc_L_str_2360
         dq ktcc_L_str_2361
         dq ktcc_L_str_2362
+        dq ktcc_L_str_2363
         dq 0
-ktcc_L_str_2347:
-        db 108,105,98,47,103,117,105,46,104,0
 ktcc_L_str_2348:
-        db 108,105,98,47,102,115,46,104,0
+        db 108,105,98,47,103,117,105,46,104,0
 ktcc_L_str_2349:
-        db 108,105,98,47,112,97,116,116,101,114,110,115,47,114,103,98,46,104,0
+        db 108,105,98,47,102,115,46,104,0
 ktcc_L_str_2350:
-        db 108,105,98,47,99,108,105,112,98,111,97,114,100,46,104,0
+        db 108,105,98,47,112,97,116,116,101,114,110,115,47,114,103,98,46,104,0
 ktcc_L_str_2351:
-        db 108,105,98,47,107,111,108,105,98,114,105,46,104,0
+        db 108,105,98,47,99,108,105,112,98,111,97,114,100,46,104,0
 ktcc_L_str_2352:
-        db 108,105,98,47,109,111,117,115,101,46,104,0
+        db 108,105,98,47,107,111,108,105,98,114,105,46,104,0
 ktcc_L_str_2353:
-        db 108,105,98,47,119,105,110,100,111,119,46,104,0
+        db 108,105,98,47,109,111,117,115,101,46,104,0
 ktcc_L_str_2354:
-        db 108,105,98,47,107,101,121,98,111,97,114,100,46,104,0
+        db 108,105,98,47,119,105,110,100,111,119,46,104,0
 ktcc_L_str_2355:
-        db 108,105,98,47,111,98,106,47,99,111,110,115,111,108,101,46,104,0
+        db 108,105,98,47,107,101,121,98,111,97,114,100,46,104,0
 ktcc_L_str_2356:
-        db 108,105,98,47,116,105,109,101,114,115,46,104,0
+        db 108,105,98,47,111,98,106,47,99,111,110,115,111,108,101,46,104,0
 ktcc_L_str_2357:
-        db 108,105,98,47,105,111,46,104,0
+        db 108,105,98,47,116,105,109,101,114,115,46,104,0
 ktcc_L_str_2358:
-        db 108,105,98,47,115,116,114,105,110,103,115,46,104,0
+        db 108,105,98,47,105,111,46,104,0
 ktcc_L_str_2359:
-        db 108,105,98,47,108,105,115,116,95,98,111,120,46,104,0
+        db 108,105,98,47,115,116,114,105,110,103,115,46,104,0
 ktcc_L_str_2360:
-        db 108,105,98,47,103,117,105,47,109,101,110,117,46,104,0
+        db 108,105,98,47,108,105,115,116,95,98,111,120,46,104,0
 ktcc_L_str_2361:
-        db 108,105,98,47,97,114,114,97,121,46,104,0
+        db 108,105,98,47,103,117,105,47,109,101,110,117,46,104,0
 ktcc_L_str_2362:
-        db 108,105,98,47,99,111,108,108,101,99,116,105,111,110,46,104,0
+        db 108,105,98,47,97,114,114,97,121,46,104,0
 ktcc_L_str_2363:
-        db 67,45,45,58,32,117,110,115,117,112,112,111,114,116,101,100,32,108,105,98,114,97,114,121,32,105,110,99,108,117,100,101,0
+        db 108,105,98,47,99,111,108,108,101,99,116,105,111,110,46,104,0
 ktcc_L_str_2364:
-        db 67,45,45,58,32,105,110,99,108,117,100,101,32,112,97,116,104,32,116,111,111,32,108,111,110,103,0
+        db 67,45,45,58,32,117,110,115,117,112,112,111,114,116,101,100,32,108,105,98,114,97,114,121,32,105,110,99,108,117,100,101,0
 ktcc_L_str_2365:
-        db 95,114,103,98,0
+        db 67,45,45,58,32,105,110,99,108,117,100,101,32,112,97,116,104,32,116,111,111,32,108,111,110,103,0
 ktcc_L_str_2366:
-        db 114,103,98,0
+        db 95,114,103,98,0
 ktcc_L_str_2367:
+        db 114,103,98,0
+ktcc_L_str_2368:
         db 35,100,101,102,105,110,101,32,67,77,77,95,85,83,69,82,95,82,71,66,10,0
         align 16
 cmm_bindings:
@@ -70935,84 +71003,84 @@ cmm_bindings:
         db 99,104,97,114,40,40,99,104,97,114,32,42,41,40,100,41,44,115,41,10,35,100,101,102,105,110,101,32,115,116,114,108,101,110,40,115,41,32,115,116,114,108,101,110,40,40,99,111,110,115,116,32,99,104,97,114,32,42,41,40,115,41,41,10
         db 35,100,101,102,105,110,101,32,109,97,108,108,111,99,40,110,41,32,40,40,97,100,100,114,41,109,97,108,108,111,99,40,110,41,41,10,35,100,101,102,105,110,101,32,102,114,101,101,40,112,41,32,102,114,101,101,40,40,118,111,105,100,32,42
         db 41,40,112,41,41,10,35,101,110,100,105,102,10,0
-ktcc_L_str_2368:
-        db 10,35,108,105,110,101,32,49,10,0
 ktcc_L_str_2369:
-        db 100,101,102,105,110,101,0
+        db 10,35,108,105,110,101,32,49,10,0
 ktcc_L_str_2370:
-        db 35,100,101,102,105,110,101,0
+        db 100,101,102,105,110,101,0
 ktcc_L_str_2371:
-        db 40,40,97,100,100,114,41,38,0
+        db 35,100,101,102,105,110,101,0
 ktcc_L_str_2372:
-        db 115,116,97,116,105,99,32,99,104,97,114,32,0
+        db 40,40,97,100,100,114,41,38,0
 ktcc_L_str_2373:
-        db 91,93,0
+        db 115,116,97,116,105,99,32,99,104,97,114,32,0
 ktcc_L_str_2374:
-        db 100,119,111,114,100,32,69,65,88,59,0
+        db 91,93,0
 ktcc_L_str_2375:
-        db 114,101,116,117,114,110,32,69,65,88,59,0
+        db 100,119,111,114,100,32,69,65,88,59,0
 ktcc_L_str_2376:
-        db 33,40,0
+        db 114,101,116,117,114,110,32,69,65,88,59,0
 ktcc_L_str_2377:
-        db 67,45,45,58,32,115,117,98,115,99,114,105,112,116,32,110,101,115,116,105,110,103,32,116,111,111,32,100,101,101,112,0
+        db 33,40,0
 ktcc_L_str_2378:
-        db 41,41,41,0
+        db 67,45,45,58,32,115,117,98,115,99,114,105,112,116,32,110,101,115,116,105,110,103,32,116,111,111,32,100,101,101,112,0
 ktcc_L_str_2379:
-        db 48,98,0
+        db 41,41,41,0
 ktcc_L_str_2380:
-        db 67,45,45,58,32,101,120,112,101,99,116,101,100,32,119,114,105,116,97,98,108,101,32,101,120,99,104,97,110,103,101,32,111,112,101,114,97,110,100,115,0
+        db 48,98,0
 ktcc_L_str_2381:
-        db 67,77,77,95,69,88,67,72,65,78,71,69,40,0
+        db 67,45,45,58,32,101,120,112,101,99,116,101,100,32,119,114,105,116,97,98,108,101,32,101,120,99,104,97,110,103,101,32,111,112,101,114,97,110,100,115,0
 ktcc_L_str_2382:
-        db 73,70,0
+        db 67,77,77,95,69,88,67,72,65,78,71,69,40,0
 ktcc_L_str_2383:
-        db 87,72,73,76,69,0
+        db 73,70,0
 ktcc_L_str_2384:
-        db 67,45,45,58,32,101,120,112,101,99,116,101,100,32,39,91,39,32,97,102,116,101,114,32,109,101,109,111,114,121,32,116,121,112,101,0
+        db 87,72,73,76,69,0
 ktcc_L_str_2385:
-        db 40,42,40,40,118,111,108,97,116,105,108,101,32,0
+        db 67,45,45,58,32,101,120,112,101,99,116,101,100,32,39,91,39,32,97,102,116,101,114,32,109,101,109,111,114,121,32,116,121,112,101,0
 ktcc_L_str_2386:
-        db 32,42,41,40,97,100,100,114,41,40,0
+        db 40,42,40,40,118,111,108,97,116,105,108,101,32,0
 ktcc_L_str_2387:
-        db 10,105,110,116,32,109,97,105,110,40,105,110,116,32,97,114,103,99,44,99,104,97,114,32,42,42,97,114,103,118,41,123,99,109,109,95,97,114,103,115,40,97,114,103,99,44,97,114,103,118,41,59,99,109,109,95,101,110,116,114,121,40,0
+        db 32,42,41,40,97,100,100,114,41,40,0
 ktcc_L_str_2388:
-        db 112,97,114,97,109,0
+        db 10,105,110,116,32,109,97,105,110,40,105,110,116,32,97,114,103,99,44,99,104,97,114,32,42,42,97,114,103,118,41,123,99,109,109,95,97,114,103,115,40,97,114,103,99,44,97,114,103,118,41,59,99,109,109,95,101,110,116,114,121,40,0
 ktcc_L_str_2389:
-        db 41,59,114,101,116,117,114,110,32,48,59,125,10,0
+        db 112,97,114,97,109,0
 ktcc_L_str_2390:
-        db 115,116,114,117,99,116,0
+        db 41,59,114,101,116,117,114,110,32,48,59,125,10,0
 ktcc_L_str_2391:
+        db 115,116,114,117,99,116,0
+ktcc_L_str_2392:
         db 67,45,45,58,32,117,110,115,117,112,112,111,114,116,101,100,32,99,108,97,115,115,32,109,101,109,98,101,114,32,105,110,32,39,37,115,39,0
         align 16
 cmm_objects:
         dq ktcc_L_str_549
-        dq ktcc_L_str_2392
         dq ktcc_L_str_2393
         dq ktcc_L_str_2394
         dq ktcc_L_str_2395
-        dq ktcc_L_str_2365
+        dq ktcc_L_str_2396
+        dq ktcc_L_str_2366
         dq 0
-ktcc_L_str_2392:
-        db 65,114,114,97,121,0
 ktcc_L_str_2393:
-        db 68,105,99,116,105,111,110,97,114,121,0
+        db 65,114,114,97,121,0
 ktcc_L_str_2394:
-        db 99,111,108,108,101,99,116,105,111,110,0
+        db 68,105,99,116,105,111,110,97,114,121,0
 ktcc_L_str_2395:
-        db 99,111,108,108,101,99,116,105,111,110,95,105,110,116,0
+        db 99,111,108,108,101,99,116,105,111,110,0
 ktcc_L_str_2396:
-        db 67,45,45,58,32,117,110,116,101,114,109,105,110,97,116,101,100,32,39,37,99,39,0
+        db 99,111,108,108,101,99,116,105,111,110,95,105,110,116,0
 ktcc_L_str_2397:
-        db 67,45,45,58,32,117,110,100,101,99,108,97,114,101,100,32,109,101,116,104,111,100,0
+        db 67,45,45,58,32,117,110,116,101,114,109,105,110,97,116,101,100,32,39,37,99,39,0
 ktcc_L_str_2398:
-        db 95,0
+        db 67,45,45,58,32,117,110,100,101,99,108,97,114,101,100,32,109,101,116,104,111,100,0
 ktcc_L_str_2399:
-        db 32,42,95,95,99,109,109,95,115,101,108,102,0
+        db 95,0
 ktcc_L_str_2400:
-        db 40,95,95,99,109,109,95,115,101,108,102,0
+        db 32,42,95,95,99,109,109,95,115,101,108,102,0
 ktcc_L_str_2401:
-        db 40,38,95,95,99,109,109,95,115,101,108,102,45,62,0
+        db 40,95,95,99,109,109,95,115,101,108,102,0
 ktcc_L_str_2402:
+        db 40,38,95,95,99,109,109,95,115,101,108,102,45,62,0
+ktcc_L_str_2403:
         db 95,95,99,109,109,95,115,101,108,102,45,62,0
         align 16
 cmm_scalar.types:
@@ -71021,230 +71089,230 @@ cmm_scalar.types:
         dq ktcc_L_str_405
         dq ktcc_L_str_407
         dq ktcc_L_str_404
-        dq ktcc_L_str_2403
+        dq ktcc_L_str_2404
         dq ktcc_L_str_124
         dq ktcc_L_str_122
-        dq ktcc_L_str_2404
-        dq ktcc_L_str_2365
+        dq ktcc_L_str_2405
+        dq ktcc_L_str_2366
         dq 0
-ktcc_L_str_2403:
-        db 113,119,111,114,100,0
 ktcc_L_str_2404:
-        db 97,100,100,114,0
+        db 113,119,111,114,100,0
 ktcc_L_str_2405:
-        db 116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,0
+        db 97,100,100,114,0
 ktcc_L_str_2406:
-        db 59,10,0
+        db 116,121,112,101,100,101,102,32,115,116,114,117,99,116,32,0
 ktcc_L_str_2407:
-        db 97,100,100,114,32,0
+        db 59,10,0
 ktcc_L_str_2408:
-        db 35,100,101,102,105,110,101,32,0
+        db 97,100,100,114,32,0
 ktcc_L_str_2409:
-        db 37,115,95,95,97,37,117,0
+        db 35,100,101,102,105,110,101,32,0
 ktcc_L_str_2410:
-        db 41,32,40,0
+        db 37,115,95,95,97,37,117,0
 ktcc_L_str_2411:
-        db 41,40,0
+        db 41,32,40,0
 ktcc_L_str_2412:
-        db 40,97,100,100,114,41,0
+        db 41,40,0
 ktcc_L_str_2413:
-        db 40,95,95,97,37,117,41,0
+        db 40,97,100,100,114,41,0
 ktcc_L_str_2414:
-        db 41,10,0
+        db 40,95,95,97,37,117,41,0
 ktcc_L_str_2415:
-        db 92,110,0
+        db 41,10,0
 ktcc_L_str_2416:
-        db 66,89,84,69,0
+        db 92,110,0
 ktcc_L_str_2417:
-        db 87,79,82,68,0
+        db 66,89,84,69,0
 ktcc_L_str_2418:
-        db 68,87,79,82,68,0
+        db 87,79,82,68,0
 ktcc_L_str_2419:
+        db 68,87,79,82,68,0
+ktcc_L_str_2420:
         db 81,87,79,82,68,0
         align 16
 cmm_token.words:
-        dq ktcc_L_str_2382
-        dq ktcc_L_str_1754
-        dq ktcc_L_str_2420
-        dq ktcc_L_str_1757
         dq ktcc_L_str_2383
-        dq ktcc_L_str_1773
+        dq ktcc_L_str_1754
         dq ktcc_L_str_2421
+        dq ktcc_L_str_1757
+        dq ktcc_L_str_2384
+        dq ktcc_L_str_1773
         dq ktcc_L_str_2422
         dq ktcc_L_str_2423
-        dq ktcc_L_str_1779
         dq ktcc_L_str_2424
-        dq ktcc_L_str_1780
+        dq ktcc_L_str_1779
         dq ktcc_L_str_2425
-        dq ktcc_L_str_176
+        dq ktcc_L_str_1780
         dq ktcc_L_str_2426
-        dq ktcc_L_str_1744
+        dq ktcc_L_str_176
         dq ktcc_L_str_2427
+        dq ktcc_L_str_1744
+        dq ktcc_L_str_2428
         dq ktcc_L_str_1541
         dq ktcc_L_str_1544
         dq ktcc_L_str_9
         dq ktcc_L_str_1545
         dq ktcc_L_str_9
         dq ktcc_L_str_239
-        dq ktcc_L_str_2428
+        dq ktcc_L_str_2429
         db 16 dup 0
-ktcc_L_str_2420:
-        db 69,76,83,69,0
 ktcc_L_str_2421:
-        db 82,69,84,85,82,78,0
+        db 69,76,83,69,0
 ktcc_L_str_2422:
-        db 114,101,116,117,114,110,0
+        db 82,69,84,85,82,78,0
 ktcc_L_str_2423:
-        db 66,82,69,65,75,0
+        db 114,101,116,117,114,110,0
 ktcc_L_str_2424:
-        db 67,79,78,84,73,78,85,69,0
+        db 66,82,69,65,75,0
 ktcc_L_str_2425:
-        db 83,87,73,84,67,72,0
+        db 67,79,78,84,73,78,85,69,0
 ktcc_L_str_2426:
-        db 67,65,83,69,0
+        db 83,87,73,84,67,72,0
 ktcc_L_str_2427:
-        db 70,79,82,0
+        db 67,65,83,69,0
 ktcc_L_str_2428:
-        db 99,109,109,95,101,110,116,114,121,0
+        db 70,79,82,0
 ktcc_L_str_2429:
-        db 99,97,108,99,0
+        db 99,109,109,95,101,110,116,114,121,0
 ktcc_L_str_2430:
-        db 108,111,111,112,0
+        db 99,97,108,99,0
 ktcc_L_str_2431:
-        db 102,111,114,40,59,59,41,0
+        db 108,111,111,112,0
 ktcc_L_str_2432:
-        db 105,111,0
+        db 102,111,114,40,59,59,41,0
 ktcc_L_str_2433:
-        db 46,100,105,114,46,0
+        db 105,111,0
 ktcc_L_str_2434:
-        db 99,109,109,95,100,105,114,95,0
+        db 46,100,105,114,46,0
 ktcc_L_str_2435:
-        db 115,99,0
+        db 99,109,109,95,100,105,114,95,0
 ktcc_L_str_2436:
-        db 103,101,116,0
+        db 115,99,0
 ktcc_L_str_2437:
-        db 109,111,117,115,101,0
+        db 103,101,116,0
 ktcc_L_str_2438:
-        db 84,105,109,101,114,0
+        db 109,111,117,115,101,0
 ktcc_L_str_2439:
-        db 114,101,118,105,115,101,0
+        db 84,105,109,101,114,0
 ktcc_L_str_2440:
-        db 114,117,110,0
+        db 114,101,118,105,115,101,0
 ktcc_L_str_2441:
-        db 114,101,97,100,95,112,97,116,104,0
+        db 114,117,110,0
 ktcc_L_str_2442:
-        db 69,65,88,0
+        db 114,101,97,100,95,112,97,116,104,0
 ktcc_L_str_2443:
-        db 43,45,42,47,37,38,124,94,0
+        db 69,65,88,0
 ktcc_L_str_2444:
-        db 40,38,0
+        db 43,45,42,47,37,38,124,94,0
 ktcc_L_str_2445:
-        db 46,108,100,0
+        db 40,38,0
 ktcc_L_str_2446:
-        db 46,108,100,115,0
+        db 46,108,100,0
 ktcc_L_str_2447:
-        db 45,115,116,97,116,105,99,32,100,111,101,115,32,110,111,116,32,97,99,99,101,112,116,32,109,111,100,117,108,101,32,100,101,102,105,110,105,116,105,111,110,115,0
+        db 46,108,100,115,0
 ktcc_L_str_2448:
-        db 45,114,32,100,111,101,115,32,110,111,116,32,97,99,99,101,112,116,32,109,111,100,117,108,101,32,100,101,102,105,110,105,116,105,111,110,115,0
+        db 45,115,116,97,116,105,99,32,100,111,101,115,32,110,111,116,32,97,99,99,101,112,116,32,109,111,100,117,108,101,32,100,101,102,105,110,105,116,105,111,110,115,0
 ktcc_L_str_2449:
-        db 108,105,110,107,101,114,32,115,99,114,105,112,116,32,116,111,111,32,108,97,114,103,101,0
+        db 45,114,32,100,111,101,115,32,110,111,116,32,97,99,99,101,112,116,32,109,111,100,117,108,101,32,100,101,102,105,110,105,116,105,111,110,115,0
 ktcc_L_str_2450:
-        db 105,110,118,97,108,105,100,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,39,37,115,39,0
+        db 108,105,110,107,101,114,32,115,99,114,105,112,116,32,116,111,111,32,108,97,114,103,101,0
 ktcc_L_str_2451:
-        db 105,110,118,97,108,105,100,32,100,101,102,105,110,105,116,105,111,110,32,102,105,108,101,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,39,37,115,39,0
 ktcc_L_str_2452:
-        db 76,73,66,82,65,82,89,0
+        db 105,110,118,97,108,105,100,32,100,101,102,105,110,105,116,105,111,110,32,102,105,108,101,32,39,37,115,39,0
 ktcc_L_str_2453:
-        db 69,88,80,79,82,84,83,0
+        db 76,73,66,82,65,82,89,0
 ktcc_L_str_2454:
-        db 112,114,101,102,105,120,0
+        db 69,88,80,79,82,84,83,0
 ktcc_L_str_2455:
-        db 105,110,118,97,108,105,100,32,100,101,102,105,110,105,116,105,111,110,32,102,105,108,101,32,39,37,115,39,32,97,116,32,108,105,110,101,32,37,100,0
+        db 112,114,101,102,105,120,0
 ktcc_L_str_2456:
-        db 78,79,78,65,77,69,0
+        db 105,110,118,97,108,105,100,32,100,101,102,105,110,105,116,105,111,110,32,102,105,108,101,32,39,37,115,39,32,97,116,32,108,105,110,101,32,37,100,0
 ktcc_L_str_2457:
-        db 32,9,61,64,0
+        db 78,79,78,65,77,69,0
 ktcc_L_str_2458:
-        db 95,46,36,63,45,0
+        db 32,9,61,64,0
 ktcc_L_str_2459:
-        db 99,111,110,102,108,105,99,116,105,110,103,32,105,109,112,111,114,116,32,39,37,115,39,0
+        db 95,46,36,63,45,0
 ktcc_L_str_2460:
-        db 108,105,110,107,101,114,32,115,99,114,105,112,116,32,110,101,115,116,105,110,103,32,116,111,111,32,100,101,101,112,0
+        db 99,111,110,102,108,105,99,116,105,110,103,32,105,109,112,111,114,116,32,39,37,115,39,0
 ktcc_L_str_2461:
-        db 114,101,99,117,114,115,105,118,101,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,39,37,115,39,0
+        db 108,105,110,107,101,114,32,115,99,114,105,112,116,32,110,101,115,116,105,110,103,32,116,111,111,32,100,101,101,112,0
 ktcc_L_str_2462:
-        db 101,109,112,116,121,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,39,37,115,39,0
+        db 114,101,99,117,114,115,105,118,101,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,39,37,115,39,0
 ktcc_L_str_2463:
-        db 71,82,79,85,80,0
+        db 101,109,112,116,121,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,39,37,115,39,0
 ktcc_L_str_2464:
-        db 79,85,84,80,85,84,95,70,79,82,77,65,84,0
+        db 71,82,79,85,80,0
 ktcc_L_str_2465:
-        db 84,65,82,71,69,84,0
+        db 79,85,84,80,85,84,95,70,79,82,77,65,84,0
 ktcc_L_str_2466:
-        db 73,78,80,85,84,0
+        db 84,65,82,71,69,84,0
 ktcc_L_str_2467:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,99,111,109,109,97,110,100,32,39,37,115,39,0
+        db 73,78,80,85,84,0
 ktcc_L_str_2468:
-        db 117,110,116,101,114,109,105,110,97,116,101,100,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,99,111,109,109,101,110,116,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,99,111,109,109,97,110,100,32,39,37,115,39,0
 ktcc_L_str_2469:
-        db 117,110,116,101,114,109,105,110,97,116,101,100,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,115,116,114,105,110,103,0
+        db 117,110,116,101,114,109,105,110,97,116,101,100,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,99,111,109,109,101,110,116,0
 ktcc_L_str_2470:
-        db 40,41,44,59,0
+        db 117,110,116,101,114,109,105,110,97,116,101,100,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,115,116,114,105,110,103,0
 ktcc_L_str_2471:
-        db 105,110,118,97,108,105,100,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,116,111,107,101,110,0
+        db 40,41,44,59,0
 ktcc_L_str_2472:
-        db 105,110,118,97,108,105,100,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,108,105,115,116,32,105,110,32,39,37,115,39,0
+        db 105,110,118,97,108,105,100,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,116,111,107,101,110,0
 ktcc_L_str_2473:
-        db 65,83,95,78,69,69,68,69,68,0
+        db 105,110,118,97,108,105,100,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,108,105,115,116,32,105,110,32,39,37,115,39,0
 ktcc_L_str_2474:
-        db 116,111,111,32,109,97,110,121,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,105,110,112,117,116,115,0
+        db 65,83,95,78,69,69,68,69,68,0
 ktcc_L_str_2475:
-        db 99,97,110,110,111,116,32,111,112,101,110,32,39,37,115,39,32,102,114,111,109,32,39,37,115,39,0
+        db 116,111,111,32,109,97,110,121,32,108,105,110,107,101,114,32,115,99,114,105,112,116,32,105,110,112,117,116,115,0
 ktcc_L_str_2476:
-        db 46,115,121,109,116,97,98,95,115,104,110,100,120,0
+        db 99,97,110,110,111,116,32,111,112,101,110,32,39,37,115,39,32,102,114,111,109,32,39,37,115,39,0
 ktcc_L_str_2477:
-        db 46,115,104,115,116,114,116,97,98,0
+        db 46,115,121,109,116,97,98,95,115,104,110,100,120,0
 ktcc_L_str_2478:
-        db 111,98,106,101,99,116,32,116,111,111,32,108,97,114,103,101,0
+        db 46,115,104,115,116,114,116,97,98,0
 ktcc_L_str_2479:
-        db 98,97,100,32,115,121,109,98,111,108,32,115,101,99,116,105,111,110,32,105,110,100,101,120,0
+        db 111,98,106,101,99,116,32,116,111,111,32,108,97,114,103,101,0
 ktcc_L_str_2480:
-        db 98,97,100,32,114,101,108,111,99,97,116,105,111,110,32,111,102,102,115,101,116,0
+        db 98,97,100,32,115,121,109,98,111,108,32,115,101,99,116,105,111,110,32,105,110,100,101,120,0
 ktcc_L_str_2481:
-        db 105,110,118,97,108,105,100,32,109,111,100,117,108,101,32,112,97,116,104,0
+        db 98,97,100,32,114,101,108,111,99,97,116,105,111,110,32,111,102,102,115,101,116,0
 ktcc_L_str_2482:
-        db 100,101,102,105,110,105,116,105,111,110,32,102,105,108,101,32,119,111,117,108,100,32,114,101,112,108,97,99,101,32,116,104,101,32,109,111,100,117,108,101,0
+        db 105,110,118,97,108,105,100,32,109,111,100,117,108,101,32,112,97,116,104,0
 ktcc_L_str_2483:
-        db 109,111,100,117,108,101,32,101,120,112,111,114,116,32,108,105,109,105,116,32,101,120,99,101,101,100,101,100,0
+        db 100,101,102,105,110,105,116,105,111,110,32,102,105,108,101,32,119,111,117,108,100,32,114,101,112,108,97,99,101,32,116,104,101,32,109,111,100,117,108,101,0
 ktcc_L_str_2484:
-        db 105,110,118,97,108,105,100,32,109,111,100,117,108,101,32,101,120,112,111,114,116,0
+        db 109,111,100,117,108,101,32,101,120,112,111,114,116,32,108,105,109,105,116,32,101,120,99,101,101,100,101,100,0
 ktcc_L_str_2485:
-        db 110,111,32,112,117,98,108,105,99,32,109,111,100,117,108,101,32,101,120,112,111,114,116,115,0
+        db 105,110,118,97,108,105,100,32,109,111,100,117,108,101,32,101,120,112,111,114,116,0
 ktcc_L_str_2486:
-        db 119,114,105,116,97,98,108,101,32,109,111,100,117,108,101,32,99,111,100,101,0
+        db 110,111,32,112,117,98,108,105,99,32,109,111,100,117,108,101,32,101,120,112,111,114,116,115,0
 ktcc_L_str_2487:
-        db 98,97,100,32,109,111,100,117,108,101,32,97,108,105,103,110,109,101,110,116,0
+        db 119,114,105,116,97,98,108,101,32,109,111,100,117,108,101,32,99,111,100,101,0
 ktcc_L_str_2488:
-        db 109,111,100,117,108,101,32,109,101,109,111,114,121,32,101,120,99,101,101,100,115,32,54,52,32,77,105,66,0
+        db 98,97,100,32,109,111,100,117,108,101,32,97,108,105,103,110,109,101,110,116,0
 ktcc_L_str_2489:
-        db 109,111,100,117,108,101,32,102,105,108,101,32,101,120,99,101,101,100,115,32,56,32,77,105,66,0
+        db 109,111,100,117,108,101,32,109,101,109,111,114,121,32,101,120,99,101,101,100,115,32,54,52,32,77,105,66,0
 ktcc_L_str_2490:
-        db 75,54,52,76,73,66,48,51,0
+        db 109,111,100,117,108,101,32,102,105,108,101,32,101,120,99,101,101,100,115,32,56,32,77,105,66,0
 ktcc_L_str_2491:
-        db 76,73,66,82,65,82,89,32,0
+        db 75,54,52,76,73,66,48,51,0
 ktcc_L_str_2492:
-        db 10,10,69,88,80,79,82,84,83,10,0
+        db 76,73,66,82,65,82,89,32,0
 ktcc_L_str_2493:
-        db 105,110,118,97,108,105,100,32,109,111,100,117,108,101,32,101,120,112,111,114,116,32,39,37,115,39,0
+        db 10,10,69,88,80,79,82,84,83,10,0
 ktcc_L_str_2494:
-        db 110,111,110,45,114,101,108,97,116,105,118,101,32,109,111,100,117,108,101,32,114,101,102,101,114,101,110,99,101,0
+        db 105,110,118,97,108,105,100,32,109,111,100,117,108,101,32,101,120,112,111,114,116,32,39,37,115,39,0
 ktcc_L_str_2495:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,115,104,97,114,101,100,32,114,101,108,111,99,97,116,105,111,110,32,105,110,32,39,37,115,39,0
+        db 110,111,110,45,114,101,108,97,116,105,118,101,32,109,111,100,117,108,101,32,114,101,102,101,114,101,110,99,101,0
 ktcc_L_str_2496:
-        db 116,111,111,32,109,97,110,121,32,109,111,100,117,108,101,32,114,101,108,111,99,97,116,105,111,110,115,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,115,104,97,114,101,100,32,114,101,108,111,99,97,116,105,111,110,32,105,110,32,39,37,115,39,0
 ktcc_L_str_2497:
-        db 105,110,118,97,108,105,100,32,109,111,100,117,108,101,32,112,111,105,110,116,101,114,32,105,110,32,39,37,115,39,0
+        db 116,111,111,32,109,97,110,121,32,109,111,100,117,108,101,32,114,101,108,111,99,97,116,105,111,110,115,0
 ktcc_L_str_2498:
+        db 105,110,118,97,108,105,100,32,109,111,100,117,108,101,32,112,111,105,110,116,101,114,32,105,110,32,39,37,115,39,0
+ktcc_L_str_2499:
         db 37,100,32,105,100,101,110,116,115,44,32,37,100,32,108,105,110,101,115,44,32,37,100,32,98,121,116,101,115,44,32,37,108,117,46,37,48,51,108,117,32,115,44,32,37,108,117,32,108,105,110,101,115,47,115,44,32,37,108,117,46,37,108,117
         db 32,77,66,47,115,13,10,0
 align 16

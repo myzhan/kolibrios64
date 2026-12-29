@@ -449,8 +449,8 @@ int sprintf(char *,const char *,...);
            + fmt + (app/'timefmt.c').read_text())
     # Keep directory snapshots and the original libc error table out of
     # executables that need neither. Host and guest use identical headers.
-    directory = '#define NULL ((void *)0)\n'
-    for header in ('errno.h','sys/dir.h','sys/dirent.h'):
+    directory = '#define NULL ((void *)0)\ntypedef unsigned long size_t;\n'
+    for header in ('errno.h','sys/dir.h','sys/dirent.h','time.h','sys/stat.h'):
         directory += re.sub(r'^#include .*$', '', (app/'include'/header).read_text(), flags=re.M)
     native = (app.parent/'common/dirent.h').read_text()
     directory += native[native.index('typedef struct'):native.index('_Static_assert')]
@@ -461,7 +461,7 @@ int sprintf(char *,const char *,...);
     directory += libc_source('string/strerror.c').replace('int __errno;', '').replace(
         'default:', 'case EEXIST: return "File exists"; case EBUSY: return "Resource busy"; '
         'case EBADF: return "Bad descriptor"; case ESPIPE: return "Illegal seek"; '
-        'case EISDIR: return "Is a directory"; '
+        'case EISDIR: return "Is a directory"; case ENOTDIR: return "Not a directory"; '
         'case EPIPE: return "Broken pipe"; case EOVERFLOW: return "Value too large"; default:')
     directory += '\n' + perror_source
     # Translate the original single-argument x87 bodies to memory operands.
@@ -734,7 +734,7 @@ include 'startup.inc'
     # own member so programs already using -lconsole do not load it twice.
     # A freestanding TINY.O entry can call libc without supplying main.
     sdk_library('c',{'crt':runtime,'crtmain':crtmain,'dlfcn':loader,'gui':gui,
-                     'console':(app/'console.c').read_text()})
+                     'directory':directory,'console':(app/'console.c').read_text()})
     sdk_library('m',{'math':math_source})
     for name in ('box_lib','img','console','http'):
         units={name:(app/(name+'.c')).read_text()}

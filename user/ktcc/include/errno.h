@@ -40,6 +40,7 @@ extern int __errno;
 #define ENOENT ENOTFOUND
 #define EIO EFS
 #define EISDIR 83
+#define ENOTDIR 84
 #define EOVERFLOW 85
 #define EBADF 86
 #define ESPIPE 87
