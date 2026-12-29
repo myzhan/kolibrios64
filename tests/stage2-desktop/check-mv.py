@@ -20,8 +20,10 @@ def pixel(frame, x, y):
 
 def launch(ui, command):
     ui.key('meta_l-r')
-    ui.wait('Run', lambda f: setup['MATCH'](f, 214, 252, 'Open a program',
-                                            bytes.fromhex('ade8f4'), bytes.fromhex('182532')))
+    # Match the same full prompt at each origin accepted by Desktop.open_run.
+    ui.wait('Run', lambda f: any(
+        setup['MATCH'](f, x, y, 'Open a program', bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
+        for x, y in ((214, 252), (342, 372), (342, 368))))
     for c in command:
         ui.key({' ': 'spc', '/': 'slash', '.': 'dot', chr(92): 'backslash'}.get(c, c))
     ui.key('ret')
