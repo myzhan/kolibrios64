@@ -162,6 +162,19 @@ the selected expression executes. Both integer types occupy eight bytes
 on this target, but a selector distinguishes them, including the `L` and
 `LL` suffixes. The legacy function declaration and linker ABI are unchanged.
 
+Include `<alloca.h>` to use caller-frame `alloca(n)` without a runtime
+helper. KTCC implements `__builtin_alloca(n)` and the GNU
+`__builtin_alloca_with_align(n, bits)` and
+`__builtin_alloca_with_align_and_max(n, bits, max_bytes)` variants.
+The alignment is a constant power of two in bits, from 8 to 2^31.
+The stack stays at least 16-byte aligned. The optional constant maximum
+is advisory. Define `_GNU_SOURCE` before `<string.h>` for `strdupa` and
+`strndupa`. Storage lasts until the function returns, including when
+allocated inside a VLA scope. Repeated allocations accumulate. A zero
+size or pointer arithmetic underflow returns NULL. Callers must bound
+the size to the available stack. The original external `alloca` entry
+in libtcc1 remains available.
+
 For naturally aligned 1, 2, 4 and 8 byte integer and pointer objects,
 KTCC emits x86-64 scalar atomics directly. The GNU `__atomic_load_n`,
 `__atomic_store_n`, `__atomic_exchange_n` and `__atomic_compare_exchange_n`

@@ -292,6 +292,9 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 s=s.replace(marker,marker+'''
      DEF(TOK_K64_GENERIC, "_Generic")
      DEF(TOK_K64_STATIC_ASSERT, "_Static_assert")
+     DEF(TOK_K64_ALLOCA, "__builtin_alloca")
+     DEF(TOK_K64_ALLOCA_ALIGN, "__builtin_alloca_with_align")
+     DEF(TOK_K64_ALLOCA_MAX, "__builtin_alloca_with_align_and_max")
      DEF(TOK_K64_ALIGNOF, "_Alignof")'''+''.join(
                     f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")'
                     for name, _, _ in bit_builtins+overflow_builtins)+''.join(
@@ -348,6 +351,9 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     case TOK_K64_ALIGNOF:
         k64_alignof();
         break;
+    case TOK_K64_ALLOCA: k64_stackalloc(0); break;
+    case TOK_K64_ALLOCA_ALIGN: k64_stackalloc(1); break;
+    case TOK_K64_ALLOCA_MAX: k64_stackalloc(2); break;
 ''')
                 s=s.replace('vpushi(is_compatible_types(&type1, &type2));',
                             'vpushi(k64_types_match(&type1, &type2));')
@@ -358,9 +364,20 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 s=insert_gen('    ft = vtop[-1].type.t;', before='    k64_note_effect();\n')
                 s=insert_gen('                vtop -= (nb_args + 1);',
                              before='                k64_note_effect();\n')
+                # stackalloc.c reconciles VLA scope exits with function-
+                # lifetime allocations. Keep the upstream declaration.
+                marker='''static void vla_sp_restore(void) {
+    if (vlas_in_scope) {
+        gen_vla_sp_restore(vla_sp_loc);
+    }
+}
+'''
+                assert s.count(marker)==1
+                s=s.replace(marker,'')
                 s=insert_gen('ST_FUNC void unary(void)\n{',
                              before=''.join((app/name).read_text()+'\n'
-                                            for name in ('builtins.c', 'overflow.c', 'generic.c', 'atomic.c')))
+                                            for name in ('builtins.c', 'overflow.c', 'generic.c',
+                                                         'atomic.c', 'stackalloc.c')))
                 s=insert_gen('    case TOK_builtin_expect:',before=''.join(
                     f'    case TOK_builtin_{name}: k64_bit_builtin(K64_{op}, {width}); break;\n'
                     for name, op, width in bit_builtins))

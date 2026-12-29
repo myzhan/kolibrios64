@@ -30,4 +30,17 @@ char *strpbrk(const char *,const char *);
 char *strtok(char *,const char *);
 char *strtok_r(char *,const char *,char **);
 char *strerror(int);
+#ifdef _GNU_SOURCE
+/* Expand in the caller's frame and evaluate the arguments once. */
+#define strdupa(s) __extension__ ({ \
+    const char *__k64_src = (s); \
+    size_t __k64_len = strlen(__k64_src) + 1; \
+    (char *)memcpy(__builtin_alloca(__k64_len), __k64_src, __k64_len); })
+#define strndupa(s, n) __extension__ ({ \
+    const char *__k64_src = (s); \
+    size_t __k64_len = strnlen(__k64_src, (n)); \
+    char *__k64_dst = __builtin_alloca(__k64_len + 1); \
+    __k64_dst[__k64_len] = 0; \
+    (char *)memcpy(__k64_dst, __k64_src, __k64_len); })
+#endif
 #endif
