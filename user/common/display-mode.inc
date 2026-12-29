@@ -33,8 +33,14 @@ DISPLAY_DP_LINK = 8
 ; deferred passes, cycles/sec. Entries: submission TSC, composition cycles,
 ; output cycles, motion-to-submit cycles, native compare bytes, flags.
 ; Low two bits: 0 software / 1 pipe / 2 watchdog / 3 forced. Bit 2 partial.
-; Bits 8..15 count APs which actually compared pixels.
+; Bit 3 selects native streaming bytes instead of comparison bytes.
+; Bits 8..15 count APs that processed pixels. Bits 16..63 hold cycles
+; from CPU submission to first observed PLANE_SURFLIVE, zero if unknown.
 DISPLAY_FRAME_STATS = 11
+DISPLAY_FLIP_SET = 12         ; foreground only, RDX 1 request, 0 return to GOP
+DISPLAY_FLIP_WANTED = 0x80000
+DISPLAY_FLIP_LIVE = 0x100000  ; PLANE_SURFLIVE confirmed at least one flip
+DISPLAY_FLIP_FAULT = 0x200000
 FRAME_SAMPLE_COUNT = 64
 FRAME_SAMPLE_BYTES = 48
 FRAME_STATS_BYTES = 32 + FRAME_SAMPLE_COUNT*FRAME_SAMPLE_BYTES

@@ -59,6 +59,8 @@ video_display_mode:
         je      .limits
         cmp     rax,DISPLAY_LIMIT_SET
         je      .limits
+        cmp     rax,DISPLAY_FLIP_SET
+        je      .viewport
         cmp     rax,DISPLAY_VIEWPORT_SET
         je      .viewport
         cmp     rax,DISPLAY_DRAW_LIMITS
@@ -153,6 +155,13 @@ video_display_mode:
         cmp     qword [app_fullscreen_owner],0
         jne     .busy
         mov     rax,[r12+CPU_FRAME_RDX]
+        cmp     qword [r12+CPU_FRAME_RSI],DISPLAY_FLIP_SET
+        jne     .viewport_arg
+        cmp     rax,1
+        ja      .invalid
+        call    cfl_flip_set
+        jmp     .status
+.viewport_arg:
         cmp     rax,GOP_VIEW_INSET
         ja      .invalid
         cmp     al,[video_gop_viewport]
@@ -324,6 +333,17 @@ video_display_mode:
         cmp     byte [cfl_active],0
         je      .result
         or      edx,DISPLAY_INTEL_DP
+        cmp     byte [cfl_flip_fault],0
+        je      @f
+        or      edx,DISPLAY_FLIP_FAULT
+@@:
+        cmp     byte [cfl_flip_wanted],0
+        je      .cursor
+        or      edx,DISPLAY_FLIP_WANTED
+        cmp     byte [cfl_flip_confirmed],0
+        je      .cursor
+        or      edx,DISPLAY_FLIP_LIVE
+.cursor:
         cmp     byte [cfl_cursor_latched],0
         je      .result
         or      edx,DISPLAY_INTEL_CURSOR

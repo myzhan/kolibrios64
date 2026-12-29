@@ -317,6 +317,7 @@ if defined K64_RUNTIME
         call    net_tcp_tick
         call    video_gpu_pump
         call    cfl_poll
+        call    cfl_flip_poll
         call    hda_dp_autostart
         call    hda_dp_poll
 end if

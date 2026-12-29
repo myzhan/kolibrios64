@@ -1,7 +1,7 @@
 ; Coffee Lake display engine, external DisplayPort SST. Adopt the running
 ; Gen9 pipe only when its linear primary plane is the EFI framebuffer.
 ; BAR0 is the register window, BAR2 the CPU aperture into the GGTT.
-; Retain firmware timing, DPLL, power requests, translation tables and GGTT.
+; Retain firmware timing, DPLL, power requests, translation tables. Optional F12 scanout uses empty GGTT entries.
 CFL_MMIO = 0xffffc0002c000000
 assert VIDEO_GOP_LIMIT <= CFL_MMIO
 assert CFL_MMIO + 0xc5000 <= GPU_PIXELS_VA
@@ -15,7 +15,7 @@ CFL_AUX = CFL_DDI_BUF + 0x10
 CFL_WELLS = (1 shl 28) or (1 shl 30)     ; PW1 and PW2
 
 ; Only pages containing the hardware state consumed below.
-cfl_pages db 0x45,0x60,0x61,0x62,0x64,0x65,0x6c,0x70,0x71,0x72,0xc4
+cfl_pages db 0x43,0x45,0x60,0x61,0x62,0x64,0x65,0x6c,0x70,0x71,0x72,0xc4
 CFL_PAGE_COUNT = $ - cfl_pages
 ; Coffee Lake S/H/U, including desktop GT2 on the 9100T.
 cfl_ids dw 0x3e90,0x3e91,0x3e92,0x3e93,0x3e94,0x3e96,0x3e98,0x3e99
@@ -70,6 +70,7 @@ cfl_init:
         jz      .unmap
         mov     [cfl_refresh], eax
         mov     [cfl_regs], r14
+        mov     [cfl_bar_pa],r12
         call    cfl_monitor_start
         call    cfl_cursor_init
         jmp     .out
@@ -189,7 +190,14 @@ cfl_match_pipe:
         add     ecx, edx
         lea     eax, [rax + rcx*4]
         cmp     eax, [cfl_surface]
+        je      .geometry
+        cmp     byte [cfl_flip_owned],0
+        je      .next
+        cmp     rsi,[cfl_flip_pipe]
         jne     .next
+        cmp     eax,CFL_BACK_SURF
+        jne     .next
+.geometry:
         mov     eax, [rsi + 0x190]
         movzx   ecx, ax
         inc     ecx
@@ -517,3 +525,5 @@ cfl_frame:
 include 'intel-cfl-link.inc'
 include 'intel-cfl-cursor.inc'
 include 'intel-cfl-wc.inc'
+include 'intel-cfl-ggtt.inc'
+include 'intel-cfl-flip.inc'

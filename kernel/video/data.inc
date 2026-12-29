@@ -41,6 +41,22 @@ cfl_cursor_ready:       db 0
 cfl_cursor_active:      db 0
 cfl_cursor_latched:     db 0
 align 8
+cfl_bar_pa              dq 0
+cfl_flip_pipe           dq 0
+cfl_flip_start          dq 0
+cfl_back_bytes          dd 0
+cfl_flip_target         dd 0
+cfl_back_ready          db 0
+cfl_flip_wanted         db 0
+cfl_flip_confirmed      db 0
+cfl_flip_pending        db 0
+cfl_flip_copy           db 0
+cfl_flip_owned          db 0
+cfl_flip_fault          db 0
+align 8
+cfl_old_top             dd 0
+cfl_old_end             dd 0
+cfl_old_rows:           rq DISPLAY_MAX_HEIGHT
 cfl_pipe_base:          dq 0
 cfl_regs:               dq 0
 cfl_next_poll:          dq 0

@@ -201,6 +201,8 @@ video_gop_update:
 ; changed pixel pairs, even between distant edges of a moving window.
 ; No framebuffer reads, per-pixel resampling or MMIO stores to the gap.
 ; The generic path handles padding, odd widths, scaling and RGBX.
+video_stream_frame:
+        video_enter
 video_gop_native:
         ; Preserve the interrupted SSE state. No MXCSR changes or FP math.
         sub     rsp,32
@@ -256,7 +258,7 @@ video_native_range:
         xor     ecx,ecx
         mov     r10d,1
         add     r14d,eax
-        jmp     .next
+        jmp     .operation
 .partial:
         lea     r11,[video_damage_rows+r12*8]
 .band:
@@ -267,6 +269,20 @@ video_native_range:
         mov     edx,eax
         sub     edx,ecx
         add     r14d,edx
+.operation:
+        cmp     byte [cfl_flip_copy],0
+        je      .next
+        ; Both surfaces may be two frames apart. Stream the exact union
+        ; of changed spans without comparing against a newer shadow.
+.stream:
+        movdqu  xmm0,[rsi+rcx]
+        movdqu  xmm1,[rsi+rcx+16]
+        movntdq [r8+rcx],xmm0
+        movntdq [r8+rcx+16],xmm1
+        add     ecx, 32
+        cmp     ecx,eax
+        jb      .stream
+        jmp     .advance
 .next:
         ; Compare four pixels at once. A mixed group still writes only
         ; the changed 64-bit pairs. Adjacent dirty pairs share one store.

@@ -18,6 +18,11 @@ assert IRQ_TICK_HZ = 100
 
 cfl_monitor_start:
         video_enter
+        cmp     byte [cfl_back_ready],0
+        je      @f
+        call    cfl_flip_disable
+        call    video_request_full_redraw
+@@:
         mov     byte [cfl_active], 1
         mov     byte [cfl_phase], CFL_IDLE
         mov     byte [cfl_attempts], 0

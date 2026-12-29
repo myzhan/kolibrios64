@@ -144,6 +144,10 @@ video_frame_record:
         jne     .kind
         or      eax,4
 .kind:
+        cmp     byte [cfl_flip_copy],0
+        je      .helpers
+        or      eax,8
+.helpers:
         mov     edx,[video_frame_helpers]
         shl     edx,8
         or      eax,edx

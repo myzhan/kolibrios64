@@ -5,6 +5,7 @@ desktop_frame_wake:
         desktop_enter
         call    xhci_frame_poll
         call    xhci2.xhci_frame_poll
+        call    cfl_flip_poll
         mov     rax,[input_mouse_edge_write]
         cmp     rax,[app_window_edge_read]
         jne     .events

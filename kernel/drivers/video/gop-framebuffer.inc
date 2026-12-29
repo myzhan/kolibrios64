@@ -238,6 +238,8 @@ video_gop_pump:
         cmp     byte [video_gpu_dirty], 0
         je      .out
         sub     rsp,40
+        call    cfl_flip_poll
+        jc      .wait
         call    video_frame_due
         jc      .wait
         call    video_frame_grant
@@ -257,6 +259,20 @@ video_gop_pump:
 video_gop_present:
         cmp     dword [video_gop_width], 0
         je      .out
+        cmp     byte [cfl_flip_wanted],0
+        jne     .flip
+        cmp     byte [cfl_flip_copy],0
+        je      .direct
+.flip:
+        sub     rsp,40
+        call    cfl_flip_begin
+        lea     rsp,[rsp+40]
+        jc      .direct
+        sub     rsp,40
+        call    video_stream_frame
+        add     rsp,40
+        jmp     .drain
+.direct:
         cmp     byte [video_gop_seeded], 0
         je      .seed
         sub     rsp,40
@@ -278,6 +294,14 @@ video_gop_present:
         add     rsp, 56
 .drain:
         sfence                          ; drain WC stores once per frame
+        cmp     byte [cfl_flip_copy],0
+        jne     .commit
+        cmp     byte [cfl_flip_owned],0
+        je      video_frame_record
+.commit:
+        sub     rsp,40
+        call    cfl_flip_commit
+        add     rsp,40
         jmp     video_frame_record
 .out:
         ret
