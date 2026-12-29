@@ -52,10 +52,21 @@ def check(work,bin_dir):
             ui.move(950,658)
 
         first=matches(405,300,labels[0])
+        asset=(ROOT/'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+        # Autorun can briefly own the first task button and the area where
+        # RB is about to open. The initial desktop samples miss both.
+        points=((100,744),(450,340),(640,400))
+        idle=tuple(tuple(asset[i:i+3][::-1]) for x,y in points for i in [4*(1024*y+x)])
+        def ready(rgb):
+            pixels=setup['DESKTOP']['pixels']
+            return (pixels(rgb,points)==idle and
+                    pixels(rgb,[(400,280),(401,282)])==((0,0,0),(255,255,255)))
+
         def desktop_popup(label):
             # app_desktop_menu_open acts on the press. Keep it down until
             # RB paints its first row, including during the boot repaint.
             ui.move(400,280)
+            ui.wait('right-click target clear and pointer in place',ready)
             monitor=setup['RUNTIME']['monitor']
             try:
                 monitor(ui.art,'mouse_button 2')
@@ -70,8 +81,7 @@ def check(work,bin_dir):
 
         # Exercise the actual desktop hook. The built-in menu has different
         # geometry and text, so a missing executable cannot silently pass.
-        setup['RUNTIME']['wait_classic_desktop'](
-            ui.art,'rb-ready.ppm',(ROOT/'kernel/desktop/assets/classic-base.bgrx').read_bytes())
+        setup['RUNTIME']['wait_classic_desktop'](ui.art,'rb-ready.ppm',asset)
         desktop_popup('desktop RB opened')
         ui.move(950,658)
         for i,value in enumerate(labels):
