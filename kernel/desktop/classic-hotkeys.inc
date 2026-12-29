@@ -257,7 +257,7 @@ desktop_switch_step:
         mov     [desktop_switch_index],eax
         mov     rdx,[desktop_switch_list+rax*8]
         mov     [desktop_switch_tid],rdx
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_RESTACK
 .done:
         ret
 
@@ -267,7 +267,7 @@ desktop_switch_commit:
         test    rcx,rcx
         jz      .done
         mov     dword [desktop_switch_count],0
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_RESTACK
         desktop_enter
         call    app_thread_lookup
         test    rax,rax

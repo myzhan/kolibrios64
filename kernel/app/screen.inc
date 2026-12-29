@@ -270,7 +270,7 @@ app_h_screen:
         jnz     .signed
 .title_done:
         mov     byte [rbp + window_caption + rbx], 0
-        mov     byte [app_window_dirty], 1
+        or      byte [app_window_dirty],APP_RESTACK
         xor     eax, eax
         jmp     .out
 .geometry:
@@ -549,7 +549,7 @@ app_h_screen:
         cmp     ebx,WINDOW_ALLOW_SHADE
         jne     .toggle_shade
         mov     byte [rbp+window_can_shade],1
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_RESTACK
         jmp     .visibility_done
 .toggle_shade:
         cmp     byte [rbp+window_can_shade],0
@@ -571,7 +571,7 @@ app_h_screen:
         cmp     [rbp+window_layer],al
         je      .visibility_done
         mov     [rbp+window_layer],al
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_RESTACK
         jmp     .visibility_done
 .no_window:
         mov     eax,APP_ENOENT
@@ -831,7 +831,7 @@ app_h_screen:
         cld
         rep stosd
 .position:
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_RESTACK
         cmp     dword [r12+CPU_FRAME_RDI],SYSTEM_WINDOW_CONTROL
         jne     .explicit_placement
         cmp     qword [r12+CPU_FRAME_RSI],WINDOW_CHANGE

@@ -16,6 +16,7 @@ APP_WINDOW_TASK_X = 78
 APP_WINDOW_TASK_GAP = 4
 APP_WINDOW_TRAY_W = 91
 include 'window-drag.inc'
+include 'window-replay.inc'
 include 'skin.inc'
 include 'thread-window.inc'
 include 'task-menu.inc'
@@ -213,7 +214,7 @@ app_window_flush:
         call    app_window_layer_floor
         mov     r15d,eax
         cmp     byte [app_window_dirty], 0
-        jne     .full
+        jne     .rebuild
         xor     r13d,r13d
         mov     rax, [app_input_panel]
         test    rax, rax
@@ -311,6 +312,7 @@ app_window_flush:
         jc      .full
 .drag_draw:
         call    app_window_draw
+        call    app_replay_track
         jmp     .overlay
 .stationary:
         test    r12,r12
@@ -375,12 +377,22 @@ app_window_flush:
         call    app_window_draw_client
         jmp     .overlay
 .full:
-        mov     byte [video_gpu_dirty],1
+        mov     byte [app_window_dirty],1
+.rebuild:
         mov     qword [app_drag_saved],0
-        mov     byte [app_window_dirty], 0
         call    app_window_collect_buttons
         call    desktop_taskbar_follow_switch
+        xor     eax,eax
+        xchg    al,[app_window_dirty]
+        cmp     al,APP_RESTACK
+        jne     .base
+        call    app_replay_begin
+        jnc     .buttons
+.base:
+        mov     byte [video_gpu_dirty],1
         call    desktop_repaint_base
+        call    app_base_snapshot
+.buttons:
         cmp     dword [desktop_bar_h],0
         je      .windows
         cmp     dword [desktop_bar_show_apps],0
@@ -405,10 +417,18 @@ app_window_flush:
         cmp     r13d,WINDOW_LAYER_TOP
         jle     .layer
 .panel:
+        cmp     byte [app_replaying],0
+        je      .input_panel
+        call    app_replay_finish
+        jc      .base
+        jmp     .track
+.input_panel:
         mov     rbp, [app_input_panel]
         test    rbp, rbp
-        jz      .overlay
+        jz      .track
         call    app_window_draw
+.track:
+        call    app_replay_track
 .overlay:
         cmp     qword [desktop_menu_flag], 0
         je      .pointer
@@ -459,6 +479,15 @@ app_window_paint_order:
         jz      .done
         dec     ebx
         mov     rbp,[app_paint_list+rbx*8]
+        cmp     byte [app_replaying],0
+        je      .regular
+        cmp     rbp,[app_replay_grab]
+        je      .draw
+        cmp     byte [rbp+window_mode],APP_WINDOW_MIN
+        je      .draw
+        call    app_replay_title
+        jmp     .draw
+.regular:
         cmp     rbp,[app_window_drag_owner]
         jne     .paint
         call    app_drag_save
@@ -587,7 +616,7 @@ app_window_toggle_desktop:
 .focus:
         call    app_window_focus
 .done:
-        mov     byte [app_window_dirty], 1
+        or      byte [app_window_dirty],APP_RESTACK
         app_leave
         ret
 
@@ -708,6 +737,8 @@ app_window_draw:
         call    app_window_shape_client
         jmp     .done
 .ordinary:
+        cmp     byte [app_replaying],0
+        jne     .done
         call    app_window_draw_client
 .done:
         app_leave
@@ -1197,7 +1228,7 @@ app_window_stack_front:
         mov     rax, [app_window_order]
         mov     [rbp + window_behind], rax
         mov     [app_window_order], rbp
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_RESTACK
         clc
         ret
 .panel:
@@ -1215,7 +1246,7 @@ app_window_focus:
         call    app_window_suspend_input
         add     rsp, 40
         mov     [app_window_front], rcx
-        mov     byte [app_window_dirty], 1
+        or      byte [app_window_dirty],APP_RESTACK
 .done:
         ret
 
@@ -1289,7 +1320,7 @@ app_window_unfocus:
 .publish:
         call    app_window_focus
 .done:
-        mov     byte [app_window_dirty], 1
+        or      byte [app_window_dirty],APP_RESTACK
         app_leave
         ret
 
@@ -1329,7 +1360,7 @@ app_window_restore:
         jne     .done
         mov     al,[rbp+window_restore]
         mov     [rbp+window_mode],al
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_RESTACK
 .done:
         ret
 
@@ -1455,7 +1486,7 @@ app_window_toggle_shade:
         mov     qword [rbp+window_ext_head],0
         mov     dword [rbp+window_scroll],0
         mov     dword [rbp+window_hscroll],0
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_RESTACK
         mov     byte [app_cursor_dirty],1
         ret
 
@@ -1463,7 +1494,7 @@ app_window_toggle_maximize:
         cmp     byte [rbp+window_mode],APP_WINDOW_SHADED
         je      .maximize_shaded
         xor     byte [rbp + window_mode], APP_WINDOW_MAX
-        mov     byte [app_window_dirty], 1
+        or      byte [app_window_dirty],APP_RESTACK
         mov     byte [app_cursor_dirty], 1
         ret
 .maximize_shaded:
@@ -1624,7 +1655,7 @@ app_window_drag:
         mov     dword [app_drag_moved],1
         ret
 .redraw:
-        mov     byte [app_window_dirty], 1
+        or      byte [app_window_dirty],APP_RESTACK
 .done:
         ret
 

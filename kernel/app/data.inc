@@ -229,6 +229,15 @@ app_task_slots:      rb APP_TASK_SIZE * APP_PROCESS_LIMIT - 1
 app_aux_windows:     rb APP_AUX_WINDOW_SIZE * APP_AUX_WINDOW_LIMIT
 app_paint_list:      rq APP_WINDOW_LIMIT
 app_window_covers:   rd 4*APP_WINDOW_LIMIT
+app_old_rects:       rd 4*APP_WINDOW_LIMIT
+app_replay_grab:     dq 0
+app_old_bytes:       dd 0
+app_base_mapped:     dd 0
+app_base_stride:     dd 0
+app_base_width:      dd 0
+app_base_height:     dd 0
+app_replaying:       db 0
+        align 8
 app_button_tid:      rq APP_WINDOW_LIMIT
 app_button_list:     rq APP_WINDOW_LIMIT
 app_button_count:    dq 0

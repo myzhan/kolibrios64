@@ -285,6 +285,17 @@ def check(work, bin_dir):
         sub     edx,64
 @@:
         call    app_window_drag_finish'''),
+        ('app/window-replay.inc', '.ok:\n        mov     byte [app_replaying],0', """.ok:
+        cmp     qword [app_replay_grab],0
+        je      @f
+        lea     rsi,[.replay]
+        call    com1_puts
+        mov     eax,[video_damage_bytes]
+        call    com1_puthex
+        jmp     @f
+.replay db 13,10,'CFL-REPLAY ',0
+@@:
+        mov     byte [app_replaying],0"""),
         ('app/window-drag.inc', 'app_drag_strip:', """app_drag_strip:
         mov     eax,r8d
         imul    eax,r9d
@@ -576,6 +587,7 @@ fixture_regs rb 0xc5000'''),
         for step in ('mouse_move -100 -100', 'mouse_move -100 -100', 'mouse_move 0 -70'):
             send(step)
         before = hw['capture'](art, name='before-drag.ppm')
+        replay_at = (art / 'serial.log').stat().st_size
         send('mouse_button 1')
         send('mouse_move 96 64')
         hw['wait_frame'](art, 'moving', nec['viewport_probe'](link_line, [(292, 196)], native=True))
@@ -600,6 +612,9 @@ fixture_regs rb 0xc5000'''),
         after = hw['capture'](art, name='released.ppm')
         trace = (art/'serial.log').read_bytes()
         assert trace[burst_end:].count(b'CFL-DRAG-FINAL') == 1, trace[-1000:]
+        replay = re.findall(rb'CFL-REPLAY 0x([0-9A-F]{16})', trace[replay_at:burst_at])
+        assert replay and 0 < int(replay[0], 16) < 2*1024*1024, trace[replay_at:burst_at]
+        print('PASS 4K title capture without wallpaper repaint, damage bytes', int(replay[0], 16))
         burst = trace[burst_at:burst_end].count(b'CFL-DRAG-RECT')
         assert 2 <= burst <= 48, burst
         print('PASS 48 USB motion reports, both 4K endpoints, saved drag updates', burst)

@@ -40,6 +40,10 @@ app_window_present:
 app_stack_update:
         app_enter
         mov     r12,[app_drag_saved]    ; if present it must be topmost
+        cmp     byte [app_replaying],0
+        je      .setup
+        mov     r12,[app_replay_grab]   ; capture after all lower pixels
+.setup:
         xor     ebx,ebx                 ; blocker list length in bytes
         xor     r13d,r13d               ; complex upper window
         mov     r14d,WINDOW_LAYER_TOP
@@ -140,6 +144,7 @@ app_stack_update:
         jge     .layer
         test    r12,r12
         jnz     .full
+        mov     eax,ebx                 ; bytes of sorted opaque blockers
         app_leave
         clc
         ret
@@ -147,6 +152,18 @@ app_stack_update:
         app_leave
         stc
         ret
+
+; RBP=0, RDX -> old screen bounds. Reuse the client band subtraction
+; with all opaque windows as blockers, writing only exposed desktop.
+app_base_update:
+        app_enter
+        sub     rsp,16
+        mov     [rsp+32],ecx
+        mov     r12d,[rdx]
+        mov     r14d,[rdx+4]
+        mov     r13d,[rdx+8]
+        mov     r15d,[rdx+12]
+        jmp     app_client_update.clip
 
 ; RBP normal opaque window, ECX blocker bytes. Rectangles are half open.
 ; Split only at a blocker top or bottom, then subtract the sorted union
@@ -171,6 +188,7 @@ app_client_update:
 .bounds:
         lea     r13d,[r10+r8]
         lea     r15d,[r11+r9]
+.clip:
         cmp     r12d,r13d
         jae     .done
         cmp     r14d,r15d
@@ -254,6 +272,8 @@ app_client_update:
 .span:
         mov     r9d,[rsp+52]
         sub     r9d,r14d
+        test    rbp,rbp
+        jz      app_base_span
         mov     eax,r14d
         sub     eax,[rsp+48]
         imul    eax,[rbp+window_width]
