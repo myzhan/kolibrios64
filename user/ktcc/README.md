@@ -173,6 +173,15 @@ return a `_Bool`. The result must point to a writable signed or unsigned
 both inputs to the selected type first. Use `s` or `u` before the operation
 and append `l` or `ll` after it for the 64-bit variants.
 
+Use `__builtin_add_overflow_p(a, b, type_expr)`,
+`__builtin_sub_overflow_p` or `__builtin_mul_overflow_p` to check the
+range without storing a result. The third expression supplies the
+integer width and signedness, including the declared width of a bitfield.
+Its side effects still run once. For example,
+`__builtin_add_overflow_p(255, 1, (unsigned char)0)` is true and can
+be used in a constant initializer. Boolean and enum result types are
+rejected. The input types are limited to the compiler's 64-bit integers.
+
 As in the original compiler, a nonzero numeric `-O` level defines
 `__OPTIMIZE__` and `-O0` removes it. This only affects preprocessing.
 Use `-iwithprefix dir` for a system include directory under the current

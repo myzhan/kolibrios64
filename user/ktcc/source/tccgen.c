@@ -2527,11 +2527,23 @@ static void gen_assign_cast(CType *dt)
     gen_cast(dt);
 }
 
+/* Nonzero nocode_wanted suppresses code generation. Predicates also need
+   to distinguish a pure expression from a suppressed store or call.
+   Unevaluated subexpressions like sizeof save and restore nocode_wanted. */
+enum { K64_TRACK_EFFECTS = 2, K64_HAS_EFFECTS = 3 };
+
+static void k64_note_effect(void)
+{
+    if (nocode_wanted == K64_TRACK_EFFECTS)
+        nocode_wanted = K64_HAS_EFFECTS;
+}
+
 /* store vtop in lvalue pushed on stack */
 ST_FUNC void vstore(void)
 {
     int sbt, dbt, ft, r, t, size, align, bit_size, bit_pos, rc, delayed_cast;
 
+    k64_note_effect();
     ft = vtop[-1].type.t;
     sbt = vtop->type.t & VT_BTYPE;
     dbt = ft & VT_BTYPE;
@@ -3959,6 +3971,12 @@ static void k64_bit_builtin(int op, int width)
 /* GNU checked integer arithmetic, inserted before unary() in tccgen.c.
    Generic calls retain the signedness of each operand independently. */
 enum { K64_ADD, K64_SUB, K64_MUL };
+enum { K64_PREDICATE = -2 };
+
+static int k64_overflow_constant(SValue *v)
+{
+    return (v->r & (VT_VALMASK | VT_LVAL | VT_SYM)) == VT_CONST;
+}
 
 static int k64_overflow_operand(int declared)
 {
@@ -3968,6 +3986,12 @@ static int k64_overflow_operand(int declared)
     bt = vtop->type.t & VT_BTYPE;
     if (!is_integer_btype(bt) && bt != VT_ENUM && bt != VT_BOOL)
         tcc_error("overflow builtin requires integer operands");
+    if (declared == K64_PREDICATE && k64_overflow_constant(vtop)) {
+        type.t = VT_LLONG | (vtop->type.t & VT_UNSIGNED);
+        type.ref = NULL;
+        gen_cast(&type);
+        return type.t;
+    }
     if (nocode_wanted)
         return 0;
     if (vtop->r & VT_MUSTCAST) {
@@ -3990,6 +4014,49 @@ static int k64_overflow_operand(int declared)
     return source;
 }
 
+static int k64_overflow_width(int target)
+{
+    int bt = target & VT_BTYPE;
+    if (target & VT_BITFIELD)
+        return (target >> (VT_STRUCT_SHIFT + 6)) & 63;
+    return bt == VT_BYTE ? 8 : bt == VT_SHORT ? 16 : bt == VT_INT ? 32 : 64;
+}
+
+/* Largest magnitude representable with the given sign. A negative zero
+   from subtraction or multiplication is still representable as zero. */
+static uint64_t k64_overflow_limit(int target, int negative)
+{
+    int width = k64_overflow_width(target);
+    if (target & VT_UNSIGNED)
+        return negative ? 0 : ~(uint64_t)0 >> (64 - width);
+    return ((uint64_t)1 << (width - 1)) - !negative;
+}
+
+/* Keep both magnitudes unsigned, including abs(INT64_MIN). Test the
+   limit before adding or multiplying so this also works in self-hosted
+   TinyCC, which has no source-language unsigned __int128. */
+static int k64_overflow_fold(int op, int target, int left, int right)
+{
+    uint64_t a = vtop[-2].c.i, b = vtop[-1].c.i, limit;
+    int na = !(left & VT_UNSIGNED) && (a >> 63);
+    int nb = !(right & VT_UNSIGNED) && (b >> 63);
+    if (na)
+        a = -a;
+    if (nb)
+        b = -b;
+    if (op == K64_MUL)
+        return b && a > k64_overflow_limit(target, na != nb) / b;
+    if (op == K64_SUB)
+        nb = !nb;
+    if (na != nb) {
+        if (a >= b)
+            return a - b > k64_overflow_limit(target, na);
+        return b - a > k64_overflow_limit(target, nb);
+    }
+    limit = k64_overflow_limit(target, na);
+    return a > limit || b > limit - a;
+}
+
 static void k64_overflow_store(int bt)
 {
     /* Store the truncated answer even on overflow. MOV preserves flags. */
@@ -4006,7 +4073,7 @@ static void k64_overflow_store(int bt)
    For equal 32/64-bit types use the processor's own carry/overflow flags.
    Otherwise form the full result RDX:RAX, then compare with the truncated
    result extended back to 128 bits without reading the destination. */
-static void k64_overflow_emit(int op, int left, int right, int target)
+static void k64_overflow_emit(int op, int left, int right, int target, int store_result)
 {
     int bt = target & VT_BTYPE;
     int uns = target & VT_UNSIGNED;
@@ -4017,7 +4084,8 @@ static void k64_overflow_emit(int op, int left, int right, int target)
             o(uns ? 0xe1f7 : 0xc1af0f); /* mul ecx / imul eax,ecx */
         else
             o(op == K64_ADD ? 0xc801 : 0xc829);
-        k64_overflow_store(bt);
+        if (store_result)
+            k64_overflow_store(bt);
         o(uns ? 0xc0920f : 0xc0900f); /* setc/seto al */
     } else {
         if (left & VT_UNSIGNED)
@@ -4045,8 +4113,9 @@ static void k64_overflow_emit(int op, int left, int right, int target)
             o(0xc82948);            /* sub rax,rcx */
             o(0xc2194c);            /* sbb rdx,r8 */
         }
-        k64_overflow_store(bt);
-        if (bt == VT_LLONG) {
+        if (store_result)
+            k64_overflow_store(bt);
+        if (bt == VT_LLONG && !(target & VT_BITFIELD)) {
             if (uns)
                 o(0xd28548);        /* test rdx,rdx */
             else {
@@ -4054,7 +4123,14 @@ static void k64_overflow_emit(int op, int left, int right, int target)
                 o(0xc23148);        /* xor rdx,rax */
             }
         } else {
-            if (bt == VT_BYTE)
+            if (target & VT_BITFIELD) {
+                int shift = 64 - k64_overflow_width(target);
+                o(0xc18948);        /* mov rcx,rax */
+                o(0xe1c148);        /* shl rcx,shift */
+                g(shift);
+                o(uns ? 0xe9c148 : 0xf9c148); /* shr/sar rcx,shift */
+                g(shift);
+            } else if (bt == VT_BYTE)
                 o(uns ? 0xc8b60f : 0xc8be0f48); /* extend al into rcx */
             else if (bt == VT_SHORT)
                 o(uns ? 0xc8b70f : 0xc8bf0f48);
@@ -4074,7 +4150,12 @@ static void k64_overflow_emit(int op, int left, int right, int target)
 
 static void k64_overflow(int op, int declared)
 {
-    int left, right, target;
+    int left, right, target, constant = 0;
+    int predicate = declared == K64_PREDICATE;
+    int saved_nocode = nocode_wanted;
+    int check_only = predicate && (saved_nocode || const_wanted);
+    if (check_only)
+        nocode_wanted = K64_TRACK_EFFECTS;
     next();
     skip('(');
     left = k64_overflow_operand(declared);
@@ -4083,27 +4164,54 @@ static void k64_overflow(int op, int declared)
     skip(',');
     expr_eq();
     skip(')');
-    if ((vtop->type.t & VT_BTYPE) != VT_PTR)
-        tcc_error("overflow builtin requires a result pointer");
-    target = vtop->type.ref->type.t;
-    if (!is_integer_btype(target & VT_BTYPE) || (target & VT_CONSTANT))
-        tcc_error("overflow builtin requires a writable integer result");
-    target &= VT_BTYPE | VT_UNSIGNED;
-    if (declared >= 0 && target != declared)
-        tcc_error("wrong result type for overflow builtin");
-    if (nocode_wanted) {
+    if (predicate) {
+        target = vtop->type.t;
+        if (!is_integer_btype(target & VT_BTYPE))
+            tcc_error("overflow predicate requires an integer result type");
+        /* Do not promote or load an ordinary lvalue. Preserve its bitfield
+           metadata before evaluating a required volatile access. */
+        if ((target & VT_VOLATILE) && (vtop->r & VT_LVAL)) {
+            if (nocode_wanted)
+                k64_note_effect();
+            else
+                gv(RC_INT);
+        }
+        if (!(target & VT_BITFIELD))
+            target &= VT_BTYPE | VT_UNSIGNED;
+        constant = k64_overflow_constant(vtop - 2) && k64_overflow_constant(vtop - 1)
+                   && nocode_wanted != K64_HAS_EFFECTS;
+        if (check_only) {
+            int effects = nocode_wanted == K64_HAS_EFFECTS;
+            nocode_wanted = saved_nocode;
+            if (effects)
+                k64_note_effect();
+        }
+    } else {
+        k64_note_effect();
+        if ((vtop->type.t & VT_BTYPE) != VT_PTR)
+            tcc_error("overflow builtin requires a result pointer");
+        target = vtop->type.ref->type.t;
+        if (!is_integer_btype(target & VT_BTYPE) || (target & VT_CONSTANT))
+            tcc_error("overflow builtin requires a writable integer result");
+        target &= VT_BTYPE | VT_UNSIGNED;
+        if (declared >= 0 && target != declared)
+            tcc_error("wrong result type for overflow builtin");
+    }
+    if (constant || check_only || nocode_wanted) {
+        int result = constant ? k64_overflow_fold(op, target, left, right) : 0;
         vpop();
         vpop();
         vpop();
-        vseti(VT_LOCAL, 0);
+        vseti(constant ? VT_CONST : VT_LOCAL, result);
     } else {
         save_regs(3);
-        gv(RC_R10);
+        if (!predicate)
+            gv(RC_R10);
         vpop();
         gv(RC_RCX);
         vpop();
         gv(RC_RAX);
-        k64_overflow_emit(op, left, right, target);
+        k64_overflow_emit(op, left, right, target, !predicate);
         vtop->r = TREG_RAX;
         vtop->r2 = VT_CONST;
     }
@@ -4335,6 +4443,9 @@ ST_FUNC void unary(void)
     case TOK_builtin_add_overflow: k64_overflow(K64_ADD, -1); break;
     case TOK_builtin_sub_overflow: k64_overflow(K64_SUB, -1); break;
     case TOK_builtin_mul_overflow: k64_overflow(K64_MUL, -1); break;
+    case TOK_builtin_add_overflow_p: k64_overflow(K64_ADD, K64_PREDICATE); break;
+    case TOK_builtin_sub_overflow_p: k64_overflow(K64_SUB, K64_PREDICATE); break;
+    case TOK_builtin_mul_overflow_p: k64_overflow(K64_MUL, K64_PREDICATE); break;
     case TOK_builtin_sadd_overflow: k64_overflow(K64_ADD, VT_INT); break;
     case TOK_builtin_saddl_overflow: k64_overflow(K64_ADD, VT_LLONG); break;
     case TOK_builtin_saddll_overflow: k64_overflow(K64_ADD, VT_LLONG); break;
@@ -4763,6 +4874,7 @@ ST_FUNC void unary(void)
             if (!nocode_wanted) {
                 gfunc_call(nb_args);
             } else {
+                k64_note_effect();
                 vtop -= (nb_args + 1);
             }
 

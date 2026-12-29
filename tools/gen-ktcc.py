@@ -62,6 +62,8 @@ bit_builtins += [(name+suffix, name.upper(), width)
                  for name in ('clz', 'ctz', 'ffs', 'popcount', 'parity')
                  for suffix, width in (('', 32), ('l', 64), ('ll', 64))]
 overflow_builtins = [(op+'_overflow', op.upper(), '-1') for op in ('add', 'sub', 'mul')]
+overflow_builtins += [(op+'_overflow_p', op.upper(), 'K64_PREDICATE')
+                      for op in ('add', 'sub', 'mul')]
 overflow_builtins += [(sign+op+suffix+'_overflow', op.upper(),
                        kind + (' | VT_UNSIGNED' if sign == 'u' else ''))
                       for op in ('add', 'sub', 'mul') for sign in ('s', 'u')
@@ -257,6 +259,13 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 def insert_gen(marker, before='', after=''):
                     assert s.count(marker)==1, marker
                     return s.replace(marker,before+marker+after)
+                # An ignored operand of an overflow predicate can still
+                # contain a call or store, even inside a comma expression.
+                s=insert_gen('/* store vtop in lvalue pushed on stack */',
+                             before=(app/'expression-effects.c').read_text()+'\n')
+                s=insert_gen('    ft = vtop[-1].type.t;', before='    k64_note_effect();\n')
+                s=insert_gen('                vtop -= (nb_args + 1);',
+                             before='                k64_note_effect();\n')
                 s=insert_gen('ST_FUNC void unary(void)\n{',
                              before=''.join((app/name).read_text()+'\n'
                                             for name in ('builtins.c', 'overflow.c')))
