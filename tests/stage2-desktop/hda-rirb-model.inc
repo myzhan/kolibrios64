@@ -17,6 +17,12 @@ hda_model_submit:
         jc      .done
         cmp     byte [hda_model_interleave],0
         je      .reply
+        cmp     byte [hda_model_interleave],2
+        jne     .event
+        ; The sense reply is latched in EAX. The contact has changed
+        ; again before that reply makes it into the response ring.
+        xor     dword [hda_model_presence],80000000h
+.event:
         mov     byte [hda_model_interleave],0
         push    rax
         call    hda_model_insert
@@ -52,6 +58,7 @@ hda_model_unsol_test:
         mov     dword [hda_model_speaker_default],0100000h
         mov     dword [hda_model_headphone_default],0200000h
         mov     dword [hda_model_extra_default],40000000h
+        mov     dword [hda_model_vendor],10ec0235h
         mov     dword [hda_model_pins],0
         mov     byte [hda_model_unsol],2   ; ignores SET_UNSOL
         call    hda_codec_setup
@@ -117,6 +124,35 @@ hda_model_unsol_test:
         call    hda_model_confirm
         cmp     word [hda_model_pins],0c000h
         jne     .fail
+        ; As on the NEC8 ALC235, one primary output and a detectable
+        ; headphone jack, with no separate line jack to sample. During
+        ; unplug confirmation a reinsertion tag precedes the old reply.
+        cmp     dword [hda_line_pin],0
+        jne     .fail
+        mov     bl,[hda_model_writes]
+        mov     dword [hda_model_presence],0
+        call    hda_model_insert
+        call    hda_jack_service
+        cmp     byte [hda_jack_candidate],1
+        jne     .fail
+        mov     byte [hda_model_interleave],2
+        call    hda_model_confirm
+        cmp     byte [hda_jack_pending],HDA_JACK_TAG
+        jne     .fail
+        cmp     byte [hda_jack_candidate],0
+        jne     .fail
+        cmp     byte [hda_jack_active],2
+        jne     .stale
+        cmp     bl,[hda_model_writes]
+        jne     .fail
+        add     dword [r14+30h],HDA_JACK_INTERVAL
+        call    hda_jack_service
+        cmp     byte [hda_jack_pending],0
+        jne     .fail
+        cmp     word [hda_model_pins],0c000h
+        jne     .fail
+        cmp     bl,[hda_model_writes]
+        jne     .fail
         ; Simulate ring overflow and an output mute failure. No reliable
         ; tag survived. Re-sample and retry only after the retry delay.
         mov     dword [hda_model_presence],0
@@ -136,10 +172,35 @@ hda_model_unsol_test:
         call    hda_jack_service
         cmp     word [hda_model_pins],0040h
         jne     .fail
+        ; Symmetric bounce on insertion. The device is unplugged before
+        ; the second positive result, so the speaker must remain live.
+        mov     bl,[hda_model_writes]
+        mov     dword [hda_model_presence],80000000h
+        call    hda_model_insert
+        call    hda_jack_service
+        cmp     byte [hda_jack_candidate],2
+        jne     .fail
+        mov     byte [hda_model_interleave],2
+        call    hda_model_confirm
+        cmp     byte [hda_jack_active],1
+        jne     .stale
+        add     dword [r14+30h],HDA_JACK_INTERVAL
+        call    hda_jack_service
+        cmp     bl,[hda_model_writes]
+        jne     .fail
+        cmp     word [hda_model_pins],0040h
+        jne     .fail
+        mov     dword [hda_model_vendor],0
         xor     eax,eax
         jmp     .out
+.stale:
+        lea     rsi,[.msg]
+        call    com1_puts
+        mov     eax,[hda_model_pins]
+        call    com1_puthex
 .fail:
         mov     eax,1
 .out:
         app_leave
         ret
+.msg    db 'HDA stale headphone reply changed pins ',0

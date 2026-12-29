@@ -765,6 +765,11 @@ hda_jack_poll:
         mov     dl,[hda_jack_sense_caps]
         call    hda_jack_sense
         jc      .out
+        ; A new HP event may precede an older GET_PIN_SENSE reply in
+        ; the RIRB. Discard the candidate before the no-line fast path
+        ; can turn on the speaker. An unrelated line tag cannot veto HP.
+        test    byte [hda_jack_pending],HDA_JACK_TAG
+        jnz     .stale
         test    eax,eax
         jns     .line
         mov     ebx,2
