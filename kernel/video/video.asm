@@ -53,6 +53,7 @@ video_canvas_ptr equ video_fb_state + VIDEO_FB_STATE.fb_va
 video_canvas_stride equ video_fb_state + VIDEO_FB_STATE.stride
 include 'canvas.inc'
 include 'scanout.inc'
+include 'damage.inc'
 include 'gop-update.inc'
 include '../drivers/video/virtio-gpu.inc'
 include '../drivers/video/intel-cfl.inc'

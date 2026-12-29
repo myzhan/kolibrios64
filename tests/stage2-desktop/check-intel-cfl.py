@@ -3,6 +3,7 @@
 import argparse
 import array
 import io
+import re
 import struct
 from contextlib import contextmanager
 import os
@@ -135,6 +136,33 @@ def check(work, bin_dir):
     hda = (ROOT / 'kernel' / hda_path).read_text()
     simulated = driver.replace('call    pci_cfg_read', 'call    fixture_cfl_cfg')
     edits = [
+        # Measure the actual comparison span, then check every logical
+        # pixel against the shadow. No counters in the release renderer.
+        ('video/gop-update.inc', 'video_gop_native:', """video_gop_native:
+        xor     r14d,r14d"""),
+        ('video/gop-update.inc', '        add     ecx,32', """        add     r14d,32
+        add     ecx,32"""),
+        ('video/gop-update.inc', '.done:\n        video_leave', """.done:
+        cmp     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
+        jne     .skip_trace
+        mov     rsi,[video_canvas_ptr]
+        mov     rdi,[video_shadow_ptr]
+        mov     ecx,[video_canvas_stride]
+        imul    ecx,[video_logical_height]
+        shr     ecx,3
+        repe    cmpsq
+        lea     rsi,[.ok_trace]
+        je      .print_trace
+        lea     rsi,[.bad_trace]
+.print_trace:
+        call    com1_puts
+        mov     eax,r14d
+        call    com1_puthex
+        jmp     .skip_trace
+.ok_trace db 13,10,'CFL-DAMAGE ',0
+.bad_trace db 13,10,'CFL-STALE ',0
+.skip_trace:
+        video_leave"""),
         ('app/window.inc', 'call    app_drag_rect', """lea     rsi,[.drag_test]
         call    com1_puts
         jmp     .drag_ready
@@ -337,7 +365,15 @@ fixture_regs rb 0xc5000'''),
         hw['wait_frame'](art, 'returned', panel)
         send('mouse_button 0')
         after = hw['capture'](art, name='released.ppm')
-        assert b'CFL-DRAG-RECT' in (art/'serial.log').read_bytes()
+        trace = (art/'serial.log').read_bytes()
+        assert b'CFL-DRAG-RECT' in trace
+        assert b'CFL-STALE' not in trace, trace[-700:]
+        spans = [int(n, 16) for n in re.findall(rb'CFL-DAMAGE 0x([0-9A-F]{16})', trace)]
+        # Compare only a few KiB for a pointer move. A 570x366 window
+        # moving by (96,64) fits in a padded 680x430 bounding box.
+        assert any(0 < n <= 16384 for n in spans), spans
+        assert any(570*366*4 <= n <= 680*430*4 for n in spans), spans
+        print('PASS 4K partial comparison bytes and full shadow parity', spans)
         crop = hw['runtime']['crop']
         assert crop(before, 760, 200, 75, 280) == crop(after, 760, 200, 75, 280)
         print('PASS 4K USB title drag, saved rectangle and restoration after release')

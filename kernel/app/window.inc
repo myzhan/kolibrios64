@@ -257,10 +257,16 @@ app_window_flush:
         jne     .full
         mov     rbp,r12
         call    app_window_erase_pointer
+        lea     rcx,[app_drag_x]
+        call    video_damage_saved
         call    app_drag_rect
         mov     [rsp+32],eax
         call    video_blit_rect
         call    app_drag_save
+        cmp     [app_drag_saved],rbp
+        jne     .full
+        lea     rcx,[app_drag_x]
+        call    video_damage_saved
         call    app_window_draw
         jmp     .overlay
 .stationary:
@@ -276,9 +282,18 @@ app_window_flush:
         cmp     qword [rbp+window_shape_mask],0
         jne     .full
         call    app_window_erase_pointer
+        cmp     byte [rbp+window_mode],APP_WINDOW_NORMAL
+        jne     .whole
+        call    app_window_normal_client
+        call    video_damage_rect
+        jmp     .client
+.whole:
+        mov     byte [video_gpu_dirty],1
+.client:
         call    app_window_draw_client
         jmp     .overlay
 .full:
+        mov     byte [video_gpu_dirty],1
         mov     qword [app_drag_saved],0
         mov     byte [app_window_dirty], 0
         call    app_window_collect_buttons
@@ -320,7 +335,6 @@ app_window_flush:
         call    desktop_dock_draw
         call    desktop_notify_draw
         call    app_task_menu_draw
-        mov     byte [video_gpu_dirty], 1
         call    app_window_place_pointer
 .out:
         mov     dword [app_drag_moved],0

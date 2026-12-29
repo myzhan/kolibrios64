@@ -251,7 +251,6 @@ app_window_sync_pointer:
         jne     .out
         call    app_window_erase_pointer
         call    app_window_place_pointer
-        mov     byte [video_gpu_dirty],1
 .out:
         xor     eax,eax
         app_leave
@@ -263,6 +262,10 @@ app_window_erase_pointer:
         xchg    rcx,[app_cursor_saved]
         test    rcx,rcx
         jz      .out
+        mov     [rsp+32],rcx
+        lea     rcx,[app_cursor_saved_x]
+        call    video_damage_saved
+        mov     rcx,[rsp+32]
         mov     edx,[app_cursor_saved_x]
         mov     r8d,[app_cursor_saved_y]
         mov     r9d,[app_cursor_saved_w]
@@ -319,6 +322,8 @@ app_window_place_pointer:
         jae     .standard
 .custom:
         call    app_window_draw_cursor
+        cmp     qword [app_cursor_saved],0
+        jne     .damage
         jmp     .out
 .standard:
         mov     rcx,[desktop_cursor_x]
@@ -334,6 +339,9 @@ app_window_place_pointer:
         mov     [app_cursor_saved_y],eax
         mov     dword [app_cursor_saved_w],DESKTOP_SPRITE_W
         mov     dword [app_cursor_saved_h],DESKTOP_SPRITE_H
+.damage:
+        lea     rcx,[app_cursor_saved_x]
+        call    video_damage_saved
         xor     eax,eax
 .out:
         app_leave

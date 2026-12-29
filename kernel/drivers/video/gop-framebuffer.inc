@@ -256,6 +256,9 @@ video_gop_pump:
 .present:
         add     rax, 3
         mov     [video_gop_next_frame], rax
+        ; Latch the accumulated bounds only when the frame is due.
+        mov     al,[video_gpu_dirty]
+        mov     [video_gop_present_kind],al
         mov     byte [video_gpu_dirty], 0
         jmp     video_gop_present
 .out:

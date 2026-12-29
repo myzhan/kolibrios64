@@ -66,8 +66,23 @@ video_gop_update:
         mov     rsi, r12
         mov     rdi, r13
         mov     r9d, [video_fb_state+VIDEO_FB_STATE.pitch]
-        mov     ecx, r9d
-        shr     ecx, 1
+        xor     r8d,r8d
+        cmp     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
+        jne     .compare
+        mov     r8d,[video_damage_rows+rbx*8]
+        mov     eax,[video_damage_rows+rbx*8+4]
+        cmp     r8d,eax
+        jae     .next
+        add     rsi,r8
+        add     rdi,r8
+        shr     r8d,2
+        shr     eax,2
+        cmp     r9d,eax
+        cmova   r9d,eax                 ; clip rounded right edge to pitch
+.compare:
+        mov     ecx,r9d
+        sub     ecx,r8d
+        shr     ecx,1
         repe    cmpsq
         je      .next
         ; Keep both pixels of each differing qword; find the last one.
@@ -177,9 +192,22 @@ video_gop_native:
         mov     rsi,[video_canvas_ptr]
         mov     rdi,[video_shadow_ptr]
         mov     r8,[video_gop_origin]
-        mov     eax,[video_canvas_stride]
-        imul    eax,[video_logical_height]
+        mov     r9d,[video_canvas_stride]
+        mov     r10d,[video_logical_height]
+        cmp     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
+        je      .partial
+        mov     eax,r9d
+        imul    eax,r10d
         xor     ecx,ecx
+        mov     r10d,1
+        jmp     .next
+.partial:
+        lea     r11,[video_damage_rows]
+.band:
+        mov     ecx,[r11]
+        mov     eax,[r11+4]
+        cmp     ecx,eax
+        jae     .advance
 .next:
         repeat 4
                 mov     rdx,[rsi+rcx+(%-1)*8]
@@ -192,5 +220,14 @@ video_gop_native:
         add     ecx,32
         cmp     ecx,eax
         jb      .next
+.advance:
+        dec     r10d
+        jz      .done
+        add     rsi,r9
+        add     rdi,r9
+        add     r8,r9
+        add     r11,8
+        jmp     .band
+.done:
         video_leave
         ret
