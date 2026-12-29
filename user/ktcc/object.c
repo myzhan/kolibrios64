@@ -3,6 +3,19 @@
  * input and transactional output, so work on a bounded snapshot per file. */
 enum { OBJECT_LIMIT=KT_OBJECT_LIMIT, OBJECT_SECTIONS=KT_OBJECT_LIMIT/sizeof(Elf64_Shdr) };
 
+static const char *array_section_name(unsigned type) {
+    switch(type) {
+    case SHT_PREINIT_ARRAY: return ".preinit_array";
+    case SHT_INIT_ARRAY: return ".init_array";
+    case SHT_FINI_ARRAY: return ".fini_array";
+    default: return NULL;
+    }
+}
+
+static int object_payload(unsigned type) {
+    return type==SHT_PROGBITS || array_section_name(type)!=NULL;
+}
+
 /* Merge tentative definitions from C and ET_REL the same way. A real
  * definition wins in either input order. Two COMMON declarations reserve
  * the larger size and stricter alignment, independently of each other. */
@@ -135,7 +148,7 @@ static unsigned char *object_image(TCCState *s,unsigned *length) {
         Elf64_Rela *r=(Elf64_Rela *)(buf+sh->sh_offset);
         for(size_t j=0;j<sh->sh_size/sizeof(*r);j++,r++) {
             int width=relocation_width(ELF64_R_TYPE(r->r_info));
-            if(target->sh_type!=SHT_PROGBITS || target->sh_size<width ||
+            if(!object_payload(target->sh_type) || target->sh_size<width ||
                r->r_offset>target->sh_size-width) tcc_error("bad relocation offset");
             unsigned char *p=buf+target->sh_offset+r->r_offset;
             r->r_addend+=width==8 ? (long)read64le(p) : (int)read32le(p);
@@ -308,6 +321,14 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
                !sh->sh_size||sh->sh_entsize!=sizeof(FileSymbol)||
                sh->sh_size%sizeof(FileSymbol)||(sh->sh_offset&7)) goto invalid;
             symbols=sh;
+        } else if(array_section_name(sh->sh_type)) {
+            /* K64 uses plain pointer arrays. Priority subsections would need
+               sorting and padding between contributions would create holes. */
+            if(strcmp(name,array_section_name(sh->sh_type)) ||
+               sh->sh_flags!=(SHF_ALLOC|SHF_WRITE) || sh->sh_info || sh->sh_link ||
+               (sh->sh_size&7) || (sh->sh_entsize && sh->sh_entsize!=8) ||
+               sh->sh_addralign>8 || (sh->sh_addralign&(sh->sh_addralign-1))) goto invalid;
+            sh->sh_addralign=8;
         } else if(sh->sh_type!=SHT_PROGBITS && sh->sh_type!=SHT_NOBITS &&
                   sh->sh_type!=SHT_RELA && sh->sh_type!=SHT_GROUP) goto invalid;
     }
@@ -383,7 +404,7 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
         if(sh->sh_link!=symbols-table || !target || target>=count ||
            sh->sh_entsize!=sizeof(Elf64_Rela) || sh->sh_size%sizeof(Elf64_Rela) ||
            (sh->sh_offset&7) || owner[i]!=owner[target] ||
-           (table[target].sh_type!=SHT_PROGBITS && !discarded[target])) goto invalid;
+           (!object_payload(table[target].sh_type) && !discarded[target])) goto invalid;
         if(discarded[target]==1) continue;
         Elf64_Rela *r=(Elf64_Rela *)(buf+sh->sh_offset);
         size_t nr=sh->sh_size/sizeof(*r);
@@ -408,7 +429,7 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
     }
     for(unsigned i=1;i<count;i++) {
         Elf64_Shdr *sh=table+i;
-        if(discarded[i] || (sh->sh_type!=SHT_PROGBITS && sh->sh_type!=SHT_NOBITS)) continue;
+        if(discarded[i] || (!object_payload(sh->sh_type) && sh->sh_type!=SHT_NOBITS)) continue;
         /* ELF permits concatenating mergeable constants without folding. */
         if(sh->sh_type==SHT_PROGBITS && (sh->sh_flags&SHF_MERGE)) {
             if(!sh->sh_entsize || sh->sh_size%sh->sh_entsize) goto invalid;
@@ -431,6 +452,7 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
         Section *sec=key?key->section:NULL;
         if(!sec) {
             sec=new_section(s,name,sh->sh_type,sh->sh_flags);
+            if(array_section_name(sh->sh_type)) sec->sh_entsize=8;
             if(key) key->section=sec;
         }
         if(sec->sh_type!=sh->sh_type||sec->sh_flags!=sh->sh_flags) goto invalid;
@@ -496,7 +518,7 @@ static void merge_object(TCCState *s,const char *path,unsigned char *buf,size_t 
         if(sh->sh_type!=SHT_RELA) continue;
         unsigned target=sh->sh_info;
         if(discarded[target]) continue;
-        if(!map[target].s || table[target].sh_type!=SHT_PROGBITS) goto invalid;
+        if(!map[target].s || !object_payload(table[target].sh_type)) goto invalid;
         Elf64_Rela *r=i==frame_index?frame_relocs:(Elf64_Rela *)(buf+sh->sh_offset);
         for(size_t j=0;j<sh->sh_size/sizeof(*r);j++,r++) {
             unsigned type=ELF64_R_TYPE(r->r_info),index=ELF64_R_SYM(r->r_info);

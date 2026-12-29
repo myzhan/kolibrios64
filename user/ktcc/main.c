@@ -389,6 +389,7 @@ static unsigned char *native_image(TCCState *s,int mode,DefTable *defs,int run,
         entry=native_entry(s,0,"__k64_tiny_init");
     }
     relocate_common_syms();
+    native_boundaries(s);
     /* The original libc exports the integer __errno. Resolve references
      * to it at the same BSS offset as the native CRT's errno, including
      * when libc.a supplied the runtime. Leave explicit definitions alone. */

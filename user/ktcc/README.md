@@ -446,6 +446,22 @@ Partial links rebuild the array in output symbol order. The linker keeps
 32-bit section numbers in memory, so actual section numbers 0xfff1 and
 0xfff2 can coexist with absolute and COMMON symbols.
 
+At final link time KTCC defines `_etext`, `_edata` and `_end` at the ends
+of .text, .data and .bss. Use `__start_hooks` and `__stop_hooks` to iterate
+over a registry of equal-sized, equally aligned entries declared with
+`__attribute__((section("hooks")))`. This works for allocated PROGBITS
+sections named with letters, digits and underscores. Use `--whole-archive`
+to include entries in otherwise unreferenced archive members. Partial links
+keep boundary references unresolved. Explicit definitions take precedence.
+Synthetic markers stay private in shared modules and in libtcc.
+
+For .preinit_array, .init_array and .fini_array the pairs are
+`__preinit_array_start` and `__preinit_array_end`, and likewise for init
+and fini. An absent array has equal markers. The K64 CRT leaves invocation
+to application code. Typed Clang arrays require a reference to their start
+marker at final link time. Iterate preinit and init forward and fini in
+reverse order. Priority subsections are unsupported.
+
 Small K64APP01 programs keep the compact layout (2 MiB
 image and 0x1ef000 writable bytes). When either limit is exceeded, KTCC
 automatically selects a 48-byte header with flag 4, except when a fixed

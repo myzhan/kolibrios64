@@ -13,6 +13,87 @@ static const char *native_symbol_name(const Elf64_Sym *sym) {
     return (const char *)symtab_section->link->data+sym->st_name;
 }
 
+/* Adapt tcc_add_linker_symbols to K64's final links. Resolve references in
+ * place so GOT entries, direct relocations and weak references all agree.
+ * Never export synthetic names or override a definition from the inputs. */
+static int native_boundary(unsigned char *provided,const char *name,Section *sec,
+                           size_t offset) {
+    unsigned index=find_elf_sym(symtab_section,name);
+    if(!index) return 0;
+    Elf64_Sym *sym=(Elf64_Sym *)symtab_section->data+index;
+    if(provided[index]) tcc_error("ambiguous section boundary '%s'",name);
+    if(sym->st_shndx!=SHN_UNDEF) return 0;
+    sym->st_shndx=sec->sh_num;
+    sym->st_value=offset;
+    sym->st_size=0;
+    sym->st_info=ELF64_ST_INFO(STB_GLOBAL,STT_NOTYPE);
+    sym->st_other=STV_HIDDEN;
+    provided[index]=1;
+    return 1;
+}
+
+static int native_boundaries(TCCState *s) {
+    int custom=0;
+    Elf64_Sym *sym;
+    for_each_elem(symtab_section,1,sym,Elf64_Sym) {
+        if(sym->st_shndx!=SHN_UNDEF) continue;
+        const char *name=native_symbol_name(sym);
+        if(!strncmp(name,"__start_",8) || !strncmp(name,"__stop_",7)) {
+            custom=1;
+            break;
+        }
+    }
+    unsigned char *provided=tcc_mallocz(symtab_section->data_offset/sizeof(*sym));
+    int any=native_boundary(provided,"_etext",text_section,text_section->data_offset);
+    any|=native_boundary(provided,"_edata",data_section,data_section->data_offset);
+    any|=native_boundary(provided,"_end",bss_section,bss_section->data_offset);
+    Section *arrays[3]={NULL,NULL,NULL};
+    const unsigned types[3]={SHT_PREINIT_ARRAY,SHT_INIT_ARRAY,SHT_FINI_ARRAY};
+    char *buf=NULL;
+    size_t capacity=0;
+    for(int i=1;i<s->nb_sections;i++) {
+        Section *sec=s->sections[i];
+        if(!(sec->sh_flags&SHF_ALLOC) || !object_payload(sec->sh_type)) continue;
+        const char *name=sec->name;
+        if(*name=='.') {
+            for(unsigned j=0;j<3;j++) if(!strcmp(name,array_section_name(types[j]))) {
+                if(arrays[j]) tcc_error("ambiguous array section '%s'",name);
+                arrays[j]=sec;
+            }
+            continue;
+        }
+        if(!custom || !*name) continue;
+        const char *p=name;
+        while(isid(*p) || isnum(*p)) p++;
+        if(*p) continue;
+        /* An identifier may exceed the ELF reader's limit in a C source. */
+        size_t size=p-name+1;
+        if(capacity<size+8) buf=tcc_realloc(buf,capacity=size+8);
+        memcpy(buf,"__start_",8);
+        memcpy(buf+8,name,size);
+        any|=native_boundary(provided,buf,sec,0);
+        memcpy(buf+1,"__stop_",7);
+        any|=native_boundary(provided,buf+1,sec,sec->data_offset);
+    }
+    tcc_free(buf);
+    for(unsigned j=0;j<3;j++) {
+        Section *sec=arrays[j];
+        char name[32];
+        const char *base=array_section_name(types[j])+1;
+        snprintf(name,sizeof(name),"__%s_start",base);
+        int start=native_boundary(provided,name,sec?sec:data_section,0);
+        /* There is no automatic constructor dispatch in the K64 CRT.
+           Require an explicit consumer before accepting Clang constructors. */
+        if(!start && sec && sec->sh_type==types[j] && sec->data_offset)
+            tcc_error("'%s' needs explicit iteration from %s",sec->name,name);
+        any|=start;
+        snprintf(name,sizeof(name),"__%s_end",base);
+        any|=native_boundary(provided,name,sec?sec:data_section,sec?sec->data_offset:0);
+    }
+    tcc_free(provided);
+    return any;
+}
+
 static unsigned native_slot(TCCState *s,NativeImports *m,DefImport *d,int shared) {
     unsigned dep=0;
     while(dep<m->deps && !def_equal(m->path[dep],d->path)) dep++;
@@ -183,6 +264,7 @@ static unsigned char *emit_module(TCCState *s,DefTable *defs,CString *definition
                         const char *module_name) {
     unsigned list[MODULE_SYMBOLS],exports=0,names=0;
     relocate_common_syms();
+    int boundaries=native_boundaries(s);
     Elf64_Sym *sym,*symbols=(Elf64_Sym *)symtab_section->data;
     for_each_elem(symtab_section,1,sym,Elf64_Sym) {
         if(!sym->st_shndx || sym->st_shndx>=s->nb_sections ||
@@ -215,7 +297,7 @@ static unsigned char *emit_module(TCCState *s,DefTable *defs,CString *definition
         if(part==1) rw=pos=(pos+4095)&~4095UL;
         for(int i=1;i<s->nb_sections;i++) {
             Section *sec=s->sections[i];
-            if(!(sec->sh_flags&SHF_ALLOC) || !sec->data_offset) continue;
+            if(!(sec->sh_flags&SHF_ALLOC) || (!sec->data_offset && !boundaries)) continue;
             int kind=sec->sh_type==SHT_NOBITS?2:(sec->sh_flags&SHF_WRITE)?1:0;
             if(kind!=part) continue;
             if(part && (sec->sh_flags&SHF_EXECINSTR)) tcc_error("writable module code");
@@ -232,6 +314,9 @@ static unsigned char *emit_module(TCCState *s,DefTable *defs,CString *definition
         if(part==1) file=pos;
     }
     if(file>MODULE_BYTES) tcc_error("module file exceeds 8 MiB");
+    /* The loader only relocates pointers strictly inside the mapped span.
+       Reserve one zero byte for a final one-past-the-end marker. */
+    if(boundaries && ++pos>MODULE_SPAN) tcc_error("module memory exceeds 64 MiB");
     relocate_syms(s,0);
     if(s->nb_errors) tcc_error(NULL);
     unsigned char *buf=tcc_mallocz(file);

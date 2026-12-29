@@ -525,6 +525,7 @@ run_qemu_desktop() {
     run_check ktcc-descriptors python3 -B tests/stage2-desktop/check-ktcc-descriptors.py --bin-dir "$bin"
     run_check ktcc-dup python3 -B tests/stage2-desktop/check-ktcc-dup.py --bin-dir "$bin"
     run_check objcopy-extract python3 -B tests/stage2-desktop/check-objcopy-extract.py --bin-dir "$bin"
+    run_check ktcc-boundaries python3 -B tests/stage2-desktop/check-ktcc-boundaries.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {
