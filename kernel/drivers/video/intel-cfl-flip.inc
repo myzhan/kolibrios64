@@ -107,7 +107,14 @@ cfl_flip_plane:
 cfl_flip_set:
         video_enter
         test    eax,eax
-        jz      .set
+        jnz     .enable
+        mov     byte [bcs_wanted],0
+        jmp     .set
+.enable:
+        cmp     byte [bcs_wedged],0
+        jne     .fail
+        cmp     byte [bcs_pending],0
+        jne     .fail
         cmp     byte [cfl_flip_wanted],1
         je      .ok
         cmp     byte [cfl_flip_pending],0
@@ -148,6 +155,8 @@ cfl_flip_set:
 ; Poll also on idle passes. Never spin for vblank. A missed latch must
 ; repair the firmware surface even if no application submits another frame.
 cfl_flip_poll:
+        cmp     byte [bcs_pending],0
+        jne     bcs_poll
         cmp     byte [cfl_flip_pending],0
         je      .ready
         video_enter
@@ -193,6 +202,17 @@ cfl_flip_poll:
         or      [rcx+40],rax
 .complete:
         mov     byte [cfl_flip_pending],0
+        ; If opt-in first returned the firmware surface, schedule the
+        ; trial even on a desktop with no further application damage.
+        cmp     byte [bcs_wanted],0
+        je      .out
+        cmp     byte [bcs_verified],0
+        jne     .out
+        mov     eax,[cfl_flip_target]
+        cmp     eax,[cfl_surface]
+        jne     .out
+        mov     byte [video_gpu_dirty],1
+.out:
         video_leave
 .ready:
         clc
@@ -205,6 +225,7 @@ cfl_flip_poll:
         ret
 
 cfl_flip_disable:
+        mov     byte [bcs_wanted],0
         mov     byte [cfl_flip_fault],1
         mov     byte [cfl_flip_wanted],0
         mov     byte [cfl_flip_pending],0

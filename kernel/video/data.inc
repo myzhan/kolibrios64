@@ -54,6 +54,24 @@ cfl_flip_copy           db 0
 cfl_flip_owned          db 0
 cfl_flip_fault          db 0
 align 8
+bcs_regs                dq 0
+bcs_phys                rq BCS_PAGES
+bcs_start               dq 0
+bcs_allocated           dd 0
+bcs_pinned              dd 0
+bcs_seq                 dd 0
+bcs_id                  dd 0
+bcs_csb                 dd 0
+bcs_work                dd 0
+bcs_flushopt            db 0
+bcs_bound               db 0
+bcs_owned               db 0
+bcs_wanted              db 0
+bcs_pending             db 0
+bcs_verified            db 0
+bcs_fault               db 0
+bcs_wedged              db 0
+align 8
 cfl_old_top             dd 0
 cfl_old_end             dd 0
 align 32

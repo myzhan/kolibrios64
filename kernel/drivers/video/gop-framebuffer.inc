@@ -269,6 +269,11 @@ video_gop_present:
         lea     rsp,[rsp+40]
         jc      .direct
         sub     rsp,40
+        call    bcs_submit
+        jc      .stream
+        add     rsp,40
+        jmp     video_frame_record
+.stream:
         call    video_stream_frame
         add     rsp,40
         jmp     .drain

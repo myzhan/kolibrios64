@@ -147,6 +147,9 @@ video_frame_record:
         cmp     byte [cfl_flip_copy],0
         je      .helpers
         or      eax,8
+        cmp     byte [bcs_pending],0
+        je      .helpers
+        or      eax,16
 .helpers:
         mov     edx,[video_frame_helpers]
         shl     edx,8

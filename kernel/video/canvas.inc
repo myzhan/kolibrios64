@@ -12,6 +12,11 @@ assert VIDEO_ENOMEM = MM_ENOMEM
 ; ECX/EDX = requested desktop size. Keep enough space for stock assets
 ; and the fixed-size fullscreen upload. Compare GOP rows in pixel pairs.
 video_resize_canvas:
+        cmp     byte [bcs_pending],0
+        je      .ready
+        mov     eax,VIDEO_EBUSY
+        ret
+.ready:
         video_enter
         mov     ebx,VIDEO_ST_WIDTH
         cmp     ecx,ebx
@@ -35,6 +40,10 @@ video_resize_canvas:
         lea     r13,[r12+r14]
         add     edx,r14d
 .resize:
+        ; The private copy context may retain read translations even
+        ; after a watchdog timeout. Never recycle these physical pages.
+        cmp     edx,[bcs_pinned]
+        cmovb   edx,[bcs_pinned]
         mov     rcx,VIDEO_CANVAS_VA
         lea     r8,[video_canvas_mapped]
         call    mm_resize_mapping

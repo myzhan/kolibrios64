@@ -51,6 +51,10 @@ desktop_frame_wake:
 ; while a client update waits for the next scanout.
 desktop_frame_pass:
         desktop_enter
+        ; Preserve the submitted canvas until the copy engine retires.
+        ; Input and client backing surfaces keep accumulating changes.
+        cmp     byte [bcs_pending],0
+        jne     .done
         call    desktop_read_tsc
         mov     r12,rax
         call    app_window_flush
