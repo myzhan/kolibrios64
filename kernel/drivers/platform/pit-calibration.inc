@@ -12,8 +12,9 @@
 ;; runs masked and one-shot with divide = 16 from 0xFFFFFFFF; a bounded
 ;; poll of port 0x61 bit 5 (OUT2) marks the end of the window; the current
 ;; count difference times the PIT frequency over the window length gives
-;; the counter frequency. The runtime also samples TSC over the same
-;; window. For each clock, keep the median of three rounds.
+;; the counter frequency. The runtime prefers paired counter snapshots
+;; within the window so that a late OUT2 poll cannot lengthen the measured
+;; interval. For each clock, keep the median of three rounds.
 ;;
 ;; Diagnostic sanity: under TCG the LAPIC bus clock is a fixed 1 GHz, so the result
 ;; must sit within 5 percent of 1 GHz / 16 = 62.5 MHz. The PIT mode 0
@@ -90,6 +91,8 @@ else
 end if
 if defined K64_RUNTIME
         lapic_write rsi, IRQ_LAPIC_INIT_COUNT, 0xFFFFFFFF
+        xor     ebp,ebp                 ; first latched PIT count, 0 if absent
+        xor     edi,edi                 ; measured PIT interval, 0 for fallback
 else
         mov     dword [rsi + IRQ_LAPIC_INIT_COUNT], 0xFFFFFFFF
 end if
@@ -100,6 +103,79 @@ end if
         in      al, dx
         test    al, IRQ_PIT_OUT2
         jnz     .window_done
+if defined K64_RUNTIME
+        ; A preempted vCPU or an SMI can observe OUT2 well after count
+        ; zero. Capture an interval while OUT2 is still low. Most polls
+        ; only check OUT2, and the original bounded wait remains in force.
+        test    edi,edi
+        jnz     .next_poll
+        test    cl,63
+        jnz     .next_poll
+        lfence
+        rdtsc
+        shl     rdx,32
+        or      rax,rdx
+        mov     r8,rax
+        lfence
+        mov     al,80h                  ; latch channel 2 without reloading it
+        out     IRQ_PIT_CMD,al
+        lapic_read r9d,rsi,IRQ_LAPIC_CUR_COUNT
+        in      al,IRQ_PIT_CH2_DATA
+        movzx   r10d,al
+        in      al,IRQ_PIT_CH2_DATA
+        movzx   eax,al
+        shl     eax,8
+        or      r10d,eax
+        lfence
+        rdtsc
+        shl     rdx,32
+        or      rax,rdx
+        sub     rax,r8
+        jbe     .next_poll
+        mov     r11,rax                 ; bound on snapshot uncertainty
+        shr     rax,1
+        add     r8,rax                  ; TSC midpoint of the register reads
+        in      al,IRQ_PIT_CTRL
+        test    al,IRQ_PIT_OUT2
+        jnz     .window_done            ; discard any possible wrap
+        test    r10d,r10d
+        jz      .next_poll
+        cmp     r10d,0C000h
+        jb      .later
+        ; Keep the narrowest first-quarter reading. The local slots in
+        ; irq_enter hold TSC, LAPIC and the TSC bracket width respectively.
+        test    ebp,ebp
+        jz      .first
+        cmp     r11,[rsp+16]
+        jae     .next_poll
+.first:
+        mov     ebp,r10d
+        mov     [rsp],r8
+        mov     [rsp+8],r9d
+        mov     [rsp+16],r11
+        jmp     .next_poll
+.later:
+        mov     ebx,ebp
+        sub     ebx,r10d
+        jbe     .next_poll
+        cmp     ebx,8000h               ; span at least half a PIT period
+        jb      .next_poll
+        sub     r8,[rsp]
+        jbe     .next_poll
+        mov     rax,r8
+        shr     rax,7
+        add     r11,[rsp+16]
+        jc      .next_poll
+        cmp     r11,rax                 ; combined read latency below 0.8%
+        ja      .next_poll
+        mov     eax,[rsp+8]
+        sub     eax,r9d
+        jbe     .next_poll
+        mov     [rsp+8],eax
+        mov     [rsp],r8
+        mov     edi,ebx
+.next_poll:
+end if
         dec     ecx
         jnz     .poll
         jmp     .fail
@@ -119,12 +195,28 @@ end if
         in      al, dx
         and     al, not IRQ_PIT_GATE
         out     dx, al
-        ; hz = (0xFFFFFFFF - current) * PIT_HZ / PIT_COUNT
+        ; hz = elapsed ticks * PIT_HZ / elapsed PIT counts
         mov     eax, 0xFFFFFFFF
         sub     eax, r14d
+if defined K64_RUNTIME
+        test    edi,edi
+        jz      .whole_window
+        mov     eax,[rsp+8]
+        mov     r15,[rsp]
+        xor     r13d,r13d
+        jmp     .scale
+.whole_window:
+        ; Retain the OUT2 method on devices without usable count latches.
+        mov     edi,IRQ_PIT_COUNT
+.scale:
+end if
         mov     rcx, IRQ_PIT_HZ
         mul     rcx
+if defined K64_RUNTIME
+        mov     ecx,edi
+else
         mov     rcx, IRQ_PIT_COUNT
+end if
         test    rcx, rcx                ; explicit zero-divisor guard
         jz      .fail
         div     rcx
@@ -141,7 +233,7 @@ if defined K64_RUNTIME
         mov     rax,r15
         mov     ecx,IRQ_PIT_HZ
         mul     rcx
-        mov     ecx,IRQ_PIT_COUNT
+        mov     ecx,edi
         cmp     rdx,rcx
         jae     .bad_tsc_sample
         div     rcx

@@ -11,6 +11,8 @@ include '../../user/common/file-write.inc'
 
 virtual at 0x100600000
 rates dq ?,?
+intervals rq 3
+report_size = $-rates
 end virtual
 
 start:
@@ -25,13 +27,20 @@ start:
         jc      .write
         call    read_tsc
         mov     r13,rax
+        mov     r14,rax
+        lea     r15,[intervals]
         mov     r12d,3
 .measure:
         call    next_second
         jc      .write
+        call    read_tsc
+        mov     rdx,rax
+        sub     rdx,r14
+        mov     [r15],rdx
+        add     r15,8
+        mov     r14,rax
         dec     r12d
         jnz     .measure
-        call    read_tsc
         sub     rax,r13
         xor     edx,edx
         mov     ecx,3
@@ -40,7 +49,7 @@ start:
 .write:
         lea     rsi,[path]
         lea     rdx,[rates]
-        mov     r10d,16
+        mov     r10d,report_size
         mov     edi,MUTATE_WRITE_FILE
         mov     eax,11
         syscall

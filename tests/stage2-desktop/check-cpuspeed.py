@@ -21,6 +21,46 @@ ROOT = HW['REPO']
 FAT = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))['Fat32']
 
 
+def delayed_kernel(work, bin_dir):
+    # QEMU TCG emulates a 1 GHz LAPIC bus. With divide by 16, 562500
+    # counter ticks delay the read after OUT2 by 9 ms. Do this in two
+    # rounds so the old three-round median alone cannot hide the error.
+    # Leave the last round undelayed and exercise the OUT2 fallback.
+    source = 'drivers/platform/pit-calibration.inc'
+    wait = """.window_done:
+if defined K64_RUNTIME
+        cmp     r12d,1
+        jne     .delay_start
+        xor     edi,edi
+        jmp     .delay_done
+.delay_start:
+        lapic_read ebx,rsi,IRQ_LAPIC_CUR_COUNT
+        sub     ebx,562500
+        mov     ecx,10000000
+.delay_poll:
+        lapic_read eax,rsi,IRQ_LAPIC_CUR_COUNT
+        cmp     eax,ebx
+        jbe     .delay_done
+        dec     ecx
+        jnz     .delay_poll
+        jmp     .fail
+.delay_done:
+end if
+"""
+    rate = '        mov     [irq_calib_hz], r9\n'
+    check_lapic = """if defined K64_RUNTIME
+        cmp     r9,IRQ_CALIB_NOMINAL-IRQ_CALIB_TOL
+        jb      .fail
+        cmp     r9,IRQ_CALIB_NOMINAL+IRQ_CALIB_TOL
+        ja      .fail
+        cmp     qword [irq_calib_s2],0
+        je      .fail
+end if
+"""
+    return HW['fixture_kernel'](work/'delayed', bin_dir, [
+        (source, '.window_done:\n', wait), (source, rate, rate+check_lapic)])
+
+
 def check(art, bin_dir):
     fork = Path(os.environ.get('FASM2_DIR', ROOT.parent / 'fasm2')).resolve()
     assembler = os.environ.get('FASMG', str(fork / 'build/fasm2-bootstrap/fasmg-macos-x64'))
@@ -38,7 +78,7 @@ def check(art, bin_dir):
         fs = FAT(disk.read_bytes())
         if not any(entry.name == 'CPURATE.BIN' for entry in fs.root()):
             return None
-        return struct.unpack('<QQ', fs.read('/CPURATE.BIN'))
+        return struct.unpack('<5Q', fs.read('/CPURATE.BIN'))
 
     with HW['machine'](art, bin_dir, serial=f'file:{serial}',
                        drives=(f'if=none,id=cpurate,file={disk},format=raw',),
@@ -50,8 +90,9 @@ def check(art, bin_dir):
         while (sample := reported()) is None and time.monotonic() < deadline:
             time.sleep(.1)
         assert sample is not None, 'TSC probe produced no result'
-        calibrated, measured = sample
-        assert measured > 0 and abs(calibrated - measured) * 20 <= measured, (calibrated, measured)
+        calibrated, measured, *seconds = sample
+        assert measured > 0 and abs(calibrated - measured) * 20 <= measured, sample
+        assert min(seconds) > 0 and measured == sum(seconds)//3, sample
 
         AC97SND['run_command'](ui, 'cpuspeed')
         label = f'CPU RUNNING AT {calibrated // 1000000:05} MHZ'
@@ -62,12 +103,17 @@ def check(art, bin_dir):
         ui.wait('CPU Speed displays the calibrated MHz', speed)
         ui.click(287, 111)
         ui.wait('close button closes CPU Speed', lambda frame: not speed(frame))
-    print(f'PASS: calibrated TSC {calibrated} Hz, sampled against the RTC at {measured} Hz')
+    print(f'PASS: calibrated TSC {calibrated} Hz, sampled against the RTC at {measured} Hz, intervals {seconds}')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
+    parser.add_argument('--pit-latency', action='store_true',
+                        help='delay two PIT endpoints and verify both TSC and LAPIC calibration')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-cpuspeed.', dir='/tmp') as work:
-        check(Path(work), args.bin_dir.resolve())
+        bin_dir = args.bin_dir.resolve()
+        if args.pit_latency:
+            bin_dir = delayed_kernel(Path(work), bin_dir)
+        check(Path(work), bin_dir)

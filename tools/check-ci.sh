@@ -683,6 +683,7 @@ run_qemu_platform() {
     run_check smp-scale python3 tests/stage2-desktop/check-smp.py "$art/smp-scale" --bin-dir "$bin" --cpus 32
     run_check gop python3 tests/stage2-desktop/check-gop-scanout.py "$art/gop" --bin-dir "$bin"
     run_check refresh-screen python3 tests/stage2-desktop/check-refresh-screen.py --bin-dir "$bin"
+    run_check pit-latency python3 tests/stage2-desktop/check-cpuspeed.py --bin-dir "$bin" --pit-latency
     mkdir -p "$art/diagnostic"
     cp build/fs-v1/disk-big.img "$art/diagnostic/disk.img"
     run_check diagnostic python3 tools/run-qemu-debug.py --no-freeze --display none \
