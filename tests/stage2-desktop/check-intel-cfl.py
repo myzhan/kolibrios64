@@ -11,6 +11,7 @@ import runpy
 import shutil
 import subprocess
 import tempfile
+import time
 from types import SimpleNamespace
 import wave
 
@@ -134,6 +135,12 @@ def check(work, bin_dir):
     hda = (ROOT / 'kernel' / hda_path).read_text()
     simulated = driver.replace('call    pci_cfg_read', 'call    fixture_cfl_cfg')
     edits = [
+        ('app/window.inc', 'call    app_drag_rect', """lea     rsi,[.drag_test]
+        call    com1_puts
+        jmp     .drag_ready
+.drag_test db 'CFL-DRAG-RECT',13,10,0
+.drag_ready:
+        call    app_drag_rect"""),
         (audio_path, audio, audio.replace('[irq_tick_count]', '[fixture_time]')),
         (DRIVER, driver, simulated),
         (DRIVER, 'call    vmm_map_mmio', 'call    fixture_cfl_map'),
@@ -313,6 +320,27 @@ fixture_regs rb 0xc5000'''),
         hw['monitor'](art, 'sendkey f6 40')
         hw['wait_frame'](art, 'native', panel)
         print('PASS native 3840x2160 Coffee Lake desktop and F6 round trip', flush=True)
+        # Grab the title using the USB mouse and verify both directions
+        # while the button is held. A full repaint must not mask a failure
+        # to use the saved rectangle. Compare the vacated area to its
+        # pre-drag pixels after the window returns.
+        def send(cmd):
+            hw['monitor'](art, cmd)
+            time.sleep(.25)
+        for step in ('mouse_move -100 -100', 'mouse_move -100 -100', 'mouse_move 0 -70'):
+            send(step)
+        before = hw['capture'](art, name='before-drag.ppm')
+        send('mouse_button 1')
+        send('mouse_move 96 64')
+        hw['wait_frame'](art, 'moving', nec['viewport_probe'](link_line, [(292, 196)], native=True))
+        send('mouse_move -96 -64')
+        hw['wait_frame'](art, 'returned', panel)
+        send('mouse_button 0')
+        after = hw['capture'](art, name='released.ppm')
+        assert b'CFL-DRAG-RECT' in (art/'serial.log').read_bytes()
+        crop = hw['runtime']['crop']
+        assert crop(before, 760, 200, 75, 280) == crop(after, 760, 200, 75, 280)
+        print('PASS 4K USB title drag, saved rectangle and restoration after release')
     # On monitor shutdown QEMU may leave the RIFF length fields unset.
     payload = bytearray((art / 'stereo.wav').read_bytes())
     if payload[:8] == b'RIFF\0\0\0\0' and payload[36:44] == b'data\0\0\0\0':

@@ -188,6 +188,13 @@ app_popup_height      dd 0
 app_popup_argument    rb 24
 app_window_order:     dq 0
 app_window_drag_owner: dq 0
+app_drag_saved:        dq 0
+app_drag_mapped:       dd 0
+app_drag_x:            dd 0
+app_drag_y:            dd 0
+app_drag_w:            dd 0
+app_drag_h:            dd 0
+app_drag_moved:        dd 0
 app_window_shape_scratch: dq 0
 app_window_shape_slots:   dq APP_WINDOW_LIMIT dup 0
 app_window_shape_xmap:    dd DISPLAY_MAX_WIDTH dup 0

@@ -15,6 +15,7 @@ APP_WINDOW_TITLE_Y = APP_BLIT_DST_Y - APP_WINDOW_TITLE_H
 APP_WINDOW_TASK_X = 78
 APP_WINDOW_TASK_GAP = 4
 APP_WINDOW_TRAY_W = 91
+include 'window-drag.inc'
 include 'skin.inc'
 include 'thread-window.inc'
 include 'task-menu.inc'
@@ -242,6 +243,27 @@ app_window_flush:
         mov     rax,[rax+window_behind]
         jmp     .background
 .front:
+        cmp     dword [app_drag_moved],0
+        je      .stationary
+        ; The traversal above already rejected dirty background clients.
+        ; A higher layer or a focus change requires ordinary composition.
+        test    r13d,r13d
+        jnz     .full
+        test    r12,r12
+        jz      .full
+        cmp     r12,[app_drag_saved]
+        jne     .full
+        cmp     r12,[app_window_drag_owner]
+        jne     .full
+        mov     rbp,r12
+        call    app_window_erase_pointer
+        call    app_drag_rect
+        mov     [rsp+32],eax
+        call    video_blit_rect
+        call    app_drag_save
+        call    app_window_draw
+        jmp     .overlay
+.stationary:
         test    r12,r12
         jz      .out
         mov     rbp, r12
@@ -257,6 +279,7 @@ app_window_flush:
         call    app_window_draw_client
         jmp     .overlay
 .full:
+        mov     qword [app_drag_saved],0
         mov     byte [app_window_dirty], 0
         call    app_window_collect_buttons
         call    desktop_taskbar_follow_switch
@@ -300,6 +323,13 @@ app_window_flush:
         mov     byte [video_gpu_dirty], 1
         call    app_window_place_pointer
 .out:
+        mov     dword [app_drag_moved],0
+        cmp     dword [app_drag_mapped],0
+        je      .clear_windows
+        cmp     qword [app_window_drag_owner],0
+        jne     .clear_windows
+        call    app_drag_release
+.clear_windows:
         mov     rax,[app_window_order]
 .clear:
         test    rax,rax
@@ -333,6 +363,10 @@ app_window_paint_order:
         jz      .done
         dec     ebx
         mov     rbp,[app_paint_list+rbx*8]
+        cmp     rbp,[app_window_drag_owner]
+        jne     .paint
+        call    app_drag_save
+.paint:
         call    app_window_draw
         jmp     .draw
 .done:
@@ -1433,6 +1467,11 @@ app_window_drag:
 .changed:
         mov     [rbp + window_left], ecx
         mov     [rbp + window_top], edx
+        cmp     rbp,[app_drag_saved]
+        jne     .redraw
+        mov     dword [app_drag_moved],1
+        ret
+.redraw:
         mov     byte [app_window_dirty], 1
 .done:
         ret
