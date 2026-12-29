@@ -32,7 +32,10 @@ static const char *target;
 static const byte magic[]="!<arch>\n";
 static const byte thin_magic[]="!<thin>\n";
 static int full_path;
-typedef struct { int bsd,darwin,wide,sorted,thin,big,indexed; } Format;
+typedef struct {
+    int bsd,darwin,wide,sorted,thin,big,indexed,windows;
+    unsigned second;  /* header offset of the COFF second linker member */
+} Format;
 static Format ar_format;
 
 static void copy(void *dst,const void *src,unsigned n) {
@@ -220,6 +223,10 @@ static void put32(byte *s,unsigned v) {
     s[0]=v>>24; s[1]=v>>16; s[2]=v>>8; s[3]=v;
 }
 
+static void put_le32(byte *s,unsigned v) {
+    s[0]=v; s[1]=v>>8; s[2]=v>>16; s[3]=v>>24;
+}
+
 /* GNU uses big endian. BSD follows the target's byte order. Reject
    nonzero high halves before narrowing to the bounded archive size. */
 static unsigned ar_word(const byte *p,unsigned width,int little) {
@@ -229,7 +236,7 @@ static unsigned ar_word(const byte *p,unsigned width,int little) {
 
 static void store_word(byte *p,unsigned width,unsigned v) {
     if(ar_format.bsd && !ar_format.big) {
-        p[0]=v; p[1]=v>>8; p[2]=v>>16; p[3]=v>>24;
+        put_le32(p,v);
         if(width==8) put32(p+4,0);
     } else {
         if(width==8) put32(p,0);
@@ -484,6 +491,9 @@ static const char *new_ref(const char *path,const char *source) {
     return thin_keep(name,n+len+1);
 }
 
+static int windows_map(const byte *first,const Member *list,unsigned num,
+                       const byte *data,byte *out,unsigned size);
+
 static int parse(const byte *file,unsigned size,Member *list,char (*pool)[256],unsigned *total,
                  Format *result) {
     if(size<8) return 0;
@@ -491,7 +501,8 @@ static int parse(const byte *file,unsigned size,Member *list,char (*pool)[256],u
     if(!f.thin && !equal(file,magic,8)) return 0;
     unsigned used=0;
     const byte *index=0,*strings=0;
-    unsigned index_size=0,strings_size=0;
+    unsigned index_size=0,strings_size=0,second_size=0;
+    byte terminator='\n';
     for(unsigned pos=8;pos<size;) {
         const byte *h=file+pos;
         unsigned n;
@@ -507,18 +518,33 @@ static int parse(const byte *file,unsigned size,Member *list,char (*pool)[256],u
         while(len && h[len-1]==' ') len--;
         if(!len) return 0;
         if((len==1 && h[0]=='/') || ar_label((const char *)h,len,"/SYM64/")) {
-            if(pos!=8) return 0;
-            f.wide=len>1;
-            index=data; index_size=n;
+            if(pos==8) {
+                f.wide=len>1;
+                index=data; index_size=n;
+            } else {
+                if(!index || f.bsd || f.wide || f.thin || f.second || len!=1 ||
+                   pos!=8+HEADER+aligned(index_size)) return 0;
+                f.second=pos;
+                f.windows=1;
+                second_size=n;
+            }
         } else if(len==2 && h[0]=='/' && h[1]=='/') {
             if(strings || used || f.bsd) return 0;
             strings=data; strings_size=n;
+            /* COFF long names end in NUL. LLVM may count one final LF
+               as part of the table. GNU uses slash followed by LF. */
+            for(unsigned k=0;k<n && data[k]!='\n';k++) if(!data[k]) {
+                if(f.thin || f.wide) return 0;
+                terminator=0;
+                f.windows=1;
+                break;
+            }
             for(unsigned k=0;k<n;) {
-                if(k+1==n && data[k]=='\n') break;
+                if(k+1==n && (data[k]=='\n' || data[k]==terminator)) break;
                 unsigned start=k;
-                while(k<n && data[k]!='\n') k++;
-                if(k>=n || k==start || data[k-1]!='/' ||
-                   !valid_member((const char *)data+start,k-start-1,f.thin)) return 0;
+                while(k<n && data[k]!=terminator) k++;
+                if(k>=n || k==start || (terminator && data[k-1]!='/') ||
+                   !valid_member((const char *)data+start,k-start-!!terminator,f.thin)) return 0;
                 k++;
             }
         } else {
@@ -540,12 +566,12 @@ static int parse(const byte *file,unsigned size,Member *list,char (*pool)[256],u
                 if(colon<len && (!proxy || !numeric(h+colon+1,len-colon-1,10,&origin) ||
                                  !origin)) return 0;
                 if(f.bsd || !numeric(h+1,colon-1,10,&at) || at>=strings_size ||
-                   (at && strings[at-1]!='\n')) return 0;
+                   (at && strings[at-1]!=terminator)) return 0;
                 name=(const char *)strings+at;
                 len=0;
-                while(at+len<strings_size && strings[at+len]!='\n') len++;
-                if(!len) return 0;
-                len--;  /* validated trailing slash */
+                while(at+len<strings_size && strings[at+len]!=terminator) len++;
+                if(!len || at+len==strings_size) return 0;
+                if(terminator) len--;  /* validated trailing slash */
             } else {
                 f.darwin=0;
                 if(h[len-1]=='/') len--;
@@ -573,6 +599,7 @@ static int parse(const byte *file,unsigned size,Member *list,char (*pool)[256],u
     }
     *total=used;
     if(index && !check_index(index,index_size,list,used,&f)) return 0;
+    if(f.second && !windows_map(index,list,used,file+f.second+HEADER,0,second_size)) return 0;
     f.indexed=index!=0;
     if(result) *result=f;
     return 1;
@@ -978,8 +1005,8 @@ static void member_date(byte *h,const Member *m) {
 
 /* Darwin marks the directory SORTED when it expects a binary search.
    Original string offsets break ties in physical member order. */
-static int ranlib_less(const byte *a,const byte *b,const byte *names,unsigned width) {
-    unsigned ai=ar_word(a,width,!ar_format.big),bi=ar_word(b,width,!ar_format.big);
+static int ranlib_less(const byte *a,const byte *b,const byte *names,unsigned width,int little) {
+    unsigned ai=ar_word(a,width,little),bi=ar_word(b,width,little);
     const byte *p=names+ai,*q=names+bi;
     while(*p && *p==*q) { p++; q++; }
     return *p==*q?ai<bi:*p<*q;
@@ -992,25 +1019,74 @@ static void ranlib_swap(byte *a,byte *b,unsigned stride) {
     copy(b,saved,stride);
 }
 
-static void ranlib_sift(Index *idx,unsigned root,unsigned n,unsigned stride) {
-    byte *p=idx->offsets;
+static void ranlib_sift(byte *p,const byte *strings,unsigned root,unsigned n,unsigned stride,int little) {
     while(2*root+1<n) {
         unsigned child=2*root+1;
-        if(child+1<n && ranlib_less(p+child*stride,p+(child+1)*stride,idx->strings,stride/2)) child++;
-        if(!ranlib_less(p+root*stride,p+child*stride,idx->strings,stride/2)) return;
+        if(child+1<n && ranlib_less(p+child*stride,p+(child+1)*stride,strings,stride/2,little)) child++;
+        if(!ranlib_less(p+root*stride,p+child*stride,strings,stride/2,little)) return;
         ranlib_swap(p+root*stride,p+child*stride,stride);
         root=child;
     }
 }
 
+static void sort_records(byte *records,const byte *names,unsigned n,unsigned stride,int little) {
+    if(n<2) return;
+    for(unsigned i=n/2;i;i--) ranlib_sift(records,names,i-1,n,stride,little);
+    while(--n) {
+        ranlib_swap(records,records+n*stride,stride);
+        ranlib_sift(records,names,0,n,stride,little);
+    }
+}
+
+/* Validate or emit the second COFF linker member from the checked first
+   map. Its offset vector includes even members with no symbols. Sort by
+   name, retaining the first map's order for equal names. */
+static int windows_map(const byte *first,const Member *list,unsigned num,
+                       const byte *data,byte *out,unsigned size) {
+    unsigned count=be32(first),owners=8+4*num;
+    if(size<owners || count>(size-owners)/2 || count>LIMIT/8) return 0;
+    if(out) {
+        put_le32(out,num);
+        for(unsigned i=0;i<num;i++) put_le32(out+4+4*i,list[i].pos);
+        put_le32(out+4+4*num,count);
+    } else {
+        if(u32(data)!=num || u32(data+4+4*num)!=count) return 0;
+        for(unsigned i=0;i<num;i++) if(u32(data+4+4*i)!=list[i].pos) return 0;
+    }
+    byte *records=reserve(count*8);
+    if(!records) return 0;
+    unsigned start=4+4*count,at=owners+2*count;
+    int ok=0;
+    for(unsigned i=0;i<count;i++) {
+        const Member *m=find_header(list,num,be32(first+4+4*i));
+        if(!m) goto done;
+        put32(records+8*i,start);
+        put32(records+8*i+4,1+(m-list));
+        start+=length((const char *)first+start)+1;
+    }
+    sort_records(records,first,count,8,0);
+    for(unsigned i=0;i<count;i++) {
+        unsigned owner=be32(records+8*i+4);
+        const byte *name=first+be32(records+8*i);
+        unsigned len=length((const char *)name)+1;
+        if(len>size-at) goto done;
+        if(out) {
+            out[owners+2*i]=owner;
+            out[owners+2*i+1]=owner>>8;
+            copy(out+at,name,len);
+        } else if(u16(data+owners+2*i)!=owner || !equal(data+at,name,len)) goto done;
+        at+=len;
+    }
+    ok=at==size || (!out && at+1==size && !data[at]);
+done:
+    release(records);
+    return ok;
+}
+
 static int sort_ranlib(Index *idx) {
     if(idx->symbols<2) return 1;
-    unsigned stride=record_size(),n=idx->symbols;
-    for(unsigned i=n/2;i;i--) ranlib_sift(idx,i-1,n,stride);
-    while(--n) {
-        ranlib_swap(idx->offsets,idx->offsets+n*stride,stride);
-        ranlib_sift(idx,0,n,stride);
-    }
+    unsigned stride=record_size();
+    sort_records(idx->offsets,idx->strings,idx->symbols,stride,!ar_format.big);
     /* Keep names contiguous in directory order too. LLVM iterates
        Darwin64 string tables sequentially in some archive readers. */
     byte *names=reserve(idx->name_bytes);
@@ -1088,17 +1164,26 @@ static int rebuild(int indexed,int create) {
             bytes+=HEADER+aligned(m->longoff+m->size+pad);
         } else {
             bytes+=HEADER+aligned(m->size);
-            if(gnu_long(m->name,n)) { m->longoff=names_size; names_size+=n+2; }
+            if(gnu_long(m->name,n)) {
+                m->longoff=names_size;
+                names_size+=n+(ar_format.windows?1:2);
+            }
         }
     }
     unsigned map=index_bytes(&idx);
     if(indexed) bytes+=HEADER+(ar_format.bsd?20+((map+7)&~7u):aligned(map));
+    unsigned second=0;
+    if(indexed && ar_format.windows) {
+        second=8+4*count+2*idx.symbols+idx.name_bytes;
+        bytes+=HEADER+aligned(second);
+    }
     if(names_size) bytes+=HEADER+aligned(names_size);
     if(bytes>LIMIT) return error("archive too large",target);
     byte *file=sparse(bytes);
     if(!file) return error("out of memory",0);
     copy(file,ar_format.thin?thin_magic:magic,8);
     unsigned pos=8;
+    byte *linker=0;
     if(indexed) {
         unsigned width=ar_format.wide?8:4;
         unsigned records=idx.symbols*record_size();
@@ -1122,6 +1207,12 @@ static int rebuild(int indexed,int create) {
             pos+=HEADER+aligned(map);
         }
         if(map_time) decimal(h+16,map_time);
+        if(second) {
+            header(file+pos,"/",second);
+            if(map_time) decimal(file+pos+16,map_time);
+            linker=file+pos+HEADER;
+            pos+=HEADER+aligned(second);
+        }
         idx.symbols=0;
         idx.name_bytes=0;
     }
@@ -1174,7 +1265,8 @@ static int rebuild(int indexed,int create) {
             h[0]='/';
             decimal(h+1,m->longoff);
             copy(longs+m->longoff,m->name,n);
-            copy(longs+m->longoff+n,"/\n",2);
+            if(ar_format.windows) longs[m->longoff+n]=0;
+            else copy(longs+m->longoff+n,"/\n",2);
         } else {
             copy(h,m->name,n);
             h[n]='/';
@@ -1188,6 +1280,10 @@ static int rebuild(int indexed,int create) {
     if(pos!=bytes || (indexed && map!=index_bytes(&idx))) {
         release(file);
         return error("archive layout error",target);
+    }
+    if(linker && !windows_map(file+8+HEADER,members,count,0,linker,second)) {
+        release(file);
+        return error("cannot build COFF linker members",target);
     }
     int saved=publish_archive(file,pos,create);
     release(file);
@@ -1883,6 +1979,7 @@ static int ranlib_archive(int touch,int use_clock) {
         else {
             byte *date=(byte *)file+8+16;
             for(unsigned i=decimal(date,map_time);i<12;i++) date[i]=' ';
+            if(ar_format.second) copy((byte *)file+ar_format.second+16,date,12);
             if(!publish(target,file,size,0)) status=error("cannot commit archive",target);
         }
     } else if(!read_archive(target,file,size,members,names,&count,&ar_format))
@@ -1909,6 +2006,7 @@ static int usage(void) {
           " s index  S omit index  c quiet create  v verbose  D deterministic\r\n"
           " U store dates   ru replace only newer files   xo restore dates\r\n"
           " T or --thin: external members   P: store and match full paths\r\n"
+          " --target=pe-x86-64: write Windows linker members with r, q or s\r\n"
           " @file: read arguments from a response file\r\n"
           " ar -M [script]   MRI librarian commands from a file or stdin\r\n");
     return 1;
@@ -1947,7 +2045,7 @@ static int ranlib_main(int argc) {
 int tool_main(const char *args) {
     int argc=split_args(args),i=0,quiet=0,indexed=1,force=0;
     char op=0,position=0;
-    int numbered=0,mri=0,thin=0,dates=0;
+    int numbered=0,mri=0,thin=0,dates=0,windows=0,have_options=0;
     unsigned occurrence=1;
     const char *anchor=0;
     ranlib=ar_is_ranlib();
@@ -1958,10 +2056,16 @@ int tool_main(const char *args) {
     if(ranlib) return ranlib_main(argc);
     if(same(paths[0],"--help")) { usage(); return 0; }
     if(same(paths[0],"--version")) { print("KolibriOS64 ar (ELF64, AMD64 COFF)\r\n"); return 0; }
-    while(i<argc && (!i || (paths[i][0]=='-' && paths[i][1]))) {
+    while(i<argc && (!have_options || (paths[i][0]=='-' && paths[i][1]))) {
         const char *p=paths[i++];
         if(same(p,"--")) break;
         if(same(p,"--thin")) { thin=1; continue; }
+        if(same(p,"--target") || same(p,"--target=pe-x86-64")) {
+            if(same(p,"--target") && (i==argc || !same(paths[i++],"pe-x86-64"))) return usage();
+            windows=1;
+            continue;
+        }
+        have_options=1;
         if(*p=='-') p++;
         for(;*p;p++) {
             if(*p=='c') quiet=1;
@@ -1985,7 +2089,7 @@ int tool_main(const char *args) {
     if(preserve_dates && op!='x') return error("o requires x",0);
     real_dates=dates>0 || newer_only;
     if(mri) {
-        if(real_dates) return usage();
+        if(real_dates || windows) return usage();
         if(op || force || !indexed || numbered || position || quiet || thin || full_path) return usage();
         if(i<argc && same(paths[i],"<")) {
             if(++i==argc) return usage();
@@ -1996,6 +2100,7 @@ int tool_main(const char *args) {
         return mri_run(script && !same(script,"-")?script:0);
     }
     if(!op && force) op='s';
+    if(windows && (thin || !indexed || (op!='r' && op!='q' && op!='s'))) return usage();
     if(!op || i>=argc || (!indexed && force) || (op=='s' && i+1!=argc)) return usage();
     if(position) {
         if((op!='m' && op!='r') || i+2>=argc) return usage();
@@ -2021,6 +2126,11 @@ int tool_main(const char *args) {
     if(found<0) return error("cannot read",target);
     if(found && !read_archive(target,file,size,members,names,&count,&ar_format))
         return error("invalid archive or missing member",target);
+    if(windows) {
+        if(ar_format.thin || ar_format.bsd || ar_format.wide)
+            return error("cannot change archive format",target);
+        ar_format.windows=1;
+    }
     if(op=='r' || op=='q') {
         if(count && ar_format.thin!=thin) return error("cannot change archive format",target);
         if(!count && thin!=ar_format.thin) ar_format=(Format){.thin=thin};
@@ -2031,7 +2141,7 @@ int tool_main(const char *args) {
         if(op=='m' && i==argc && !force) return 0;
         if(!found && !quiet) { print("ar: creating "); print(target); print("\r\n"); }
         if(update(i,argc,op,anchor,position=='a')) return 1;
-        if(found && newer_only && !replaced && !force && indexed) return 0;
+        if(found && newer_only && !replaced && !force && indexed && !windows) return 0;
     } else {
         if(op!='s' && selected_members(i,argc,op,occurrence)) return 1;
         if(op!='d' && !force) return 0;

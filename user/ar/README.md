@@ -4,7 +4,8 @@ The original KolibriOS tree ships the console version of `ar` in
 `programs/develop/binutils/bin`. Its README identifies a separate binutils-kex
 fork as the source of those binaries. This native implementation covers the
 archive operations needed by the x86-64 toolchain. It creates System V
-archives, supports GNU thin archives and can edit existing BSD and Darwin archives.
+archives, supports GNU thin archives and Windows COFF libraries, and can
+edit existing BSD and Darwin archives.
 
 ## Guest commands
 
@@ -68,6 +69,34 @@ A zero timestamp indicates an unspecified date. The extractor checks
 all selected timestamps before writing any files. A filesystem error
 while setting a date leaves the newly extracted contents in place.
 
+## Windows COFF libraries
+
+```text
+ar --target=pe-x86-64 rcs /demo.lib /main.obj /implementation.obj
+ar r /demo.lib /main.obj
+ar s --target pe-x86-64 /existing.a
+ranlib -tU /demo.lib
+```
+
+Use `--target=pe-x86-64` with `r`, `q` or `s` to create a Windows
+library or convert an ordinary 32-bit System V archive directory to the
+two COFF linker members. The option changes the archive container and
+leaves the format of the input objects intact. It requires an index and
+cannot be combined with thin, BSD or 64-bit archive directories.
+
+The first linker member lists big-endian header offsets in archive order.
+The second stores little-endian offsets for all members, then one-based
+member numbers sorted by symbol name. Duplicate names retain their input
+order. Both directories are checked against each other before updates or
+extraction. Long filenames in Windows libraries are NUL-terminated.
+The usual archive naming rules apply. Use forward slashes for subdirectories.
+Drive-qualified names and backslashes are rejected.
+
+Existing Windows libraries retain both maps on update, including with
+MRI `OPEN` and ranlib. The `S` modifier drops both maps. If all remaining
+names fit inline, supply the target again when reindexing because the
+unindexed archive has no Windows format marker.
+
 ## ranlib
 
 The separate `ranlib` command follows `ranlib_main` in the original
@@ -85,7 +114,7 @@ By default, rebuild the map and set its timestamp to zero (`-D`). Use
 `-U` for the guest RTC time in Unix seconds. The last setting wins.
 Both settings retain the dates, owners and modes of ordinary members.
 `-t` validates the existing directory and changes only the 12-byte
-map timestamp. This works even if the members of a thin archive are
+map timestamp in each linker member. This works even if the members of a thin archive are
 offline. A full rebuild needs those files. Missing or invalid maps
 fail in touch mode. A normal rebuild accepts an unindexed archive.
 
@@ -308,8 +337,8 @@ END
   and constant imports also contribute `name`. The public spelling is
   preserved for ordinal, name, no-prefix, undecorate and EXPORTAS
   records. Reindexing does not change the DLL name or export metadata.
-- PE executables, anonymous objects with additional metadata, ELF32,
-  Microsoft dual-index libraries and Mach-O symbol indexing are outside
+- PE executables, anonymous objects with additional metadata, ELF32
+  and Mach-O symbol indexing are outside
   this implementation.
 - KTCC can selectively load ELF64 members from a mixed indexed archive.
   Keep its required symbols in ELF64 members and avoid `--whole-archive`
@@ -348,6 +377,7 @@ python3.12 -Bu tests/stage2-desktop/check-ar-large.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-xindex.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-mri.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-coff.py --bin-dir build/fasm2
+python3.12 -Bu tests/stage2-desktop/check-ar-windows.py --bin-dir build/fasm2 --require-llvm
 python3.12 -Bu tests/stage2-desktop/check-ar-bsd.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-thin.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-paths.py --bin-dir build/fasm2
@@ -375,6 +405,12 @@ in the guest. It covers 65,536 BigObj sections and all five short import
 name modes. Set `K64_COFF_CLANG`, `K64_COFF_DLLTOOL`, `K64_COFF_AR`
 or `K64_COFF_LLD` to the corresponding Clang, llvm-dlltool, llvm-ar
 or lld-link executable for additional interoperability checks on the host.
+
+The Windows library test checks both maps independently and covers stale
+indices, duplicate definitions, corrupt owner tables and MRI operations.
+With `LLVM_BIN` set it also reindexes a real `llvm-lib` archive and checks
+the regenerated maps with LLVM. When that directory includes Clang,
+`lld-link` and `llvm-readobj`, the test links a client and verifies its imports.
 
 The BSD regression runs the guest tools against mixed ELF and COFF archives,
 checks both byte orders and links the edited archives with KTCC. It verifies
