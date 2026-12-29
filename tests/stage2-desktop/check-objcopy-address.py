@@ -12,6 +12,12 @@ pad = runpy.run_path(str(HERE/'check-objcopy-padding.py'))
 suite, COPY, STRIP, BIN, elf = (pad[k] for k in ('suite', 'COPY', 'STRIP', 'BIN', 'elf'))
 add = runpy.run_path(str(HERE/'check-objcopy-add-symbol.py'))
 ar = add['ar']
+srec = runpy.run_path(str(HERE/'check-objcopy-srec.py'))
+rec, header, ihex = (srec[k] for k in ('rec', 'header', 'ihex'))
+
+
+def entry(data):
+    return struct.unpack_from('<Q', data, 24)[0]
 
 
 def section(image, name):
@@ -37,12 +43,13 @@ def check(work, kernel, private, require):
     inputs = {'rom':pad['linked'](), 'image.exe':pad['pe'](), 'data.obj':elf['coff_fixture'](),
               'blob':b'abc', 'ref.o':elf['fixture'](), 'base.o':bare, 'none.a':archive,
               'client.c':b'extern long long answer; int main(void){return answer;}',
-              'guard':b'unchanged'}
+              'low':pad['linked'](0x10000, 0x10010), 'note':b'unchanged'}
     for name, content in inputs.items():
         path = work/name
         path.write_bytes(content)
         extra['/'+name] = path
     cases = [
+        (BIN+'-I binary /note /guard', 0),
         (COPY+'--change-section-vma=.data=0x100000000 --rename-section .data=.items /ref.o /high.o', 0),
         (COPY+'--adjust-section-vma .items+010 /high.o /up.o', 0),
         (COPY+'--change-section-address .it*ms-8 /up.o /down.o', 0),
@@ -64,6 +71,39 @@ def check(work, kernel, private, require):
               '--change-section-vma .data=3 /base.o /last.o', 0),
         (BIN+'--change-section-lma .hi=1 --change-section-lma .*=2 '
          '--change-section-lma .hi=6 /image.exe /last', 0),
+        # The bundled BFD keeps the last section and entry deltas.
+        # --set-start supplies a base independent of the option order.
+        (COPY+'--change-start 1 --adjust-vma 0x100000000 --set-start 16 /ref.o /shift.o', 0),
+        (COPY+'--change-addresses -0x100000000 --adjust-start -010 /shift.o /sub.o', 0),
+        (COPY+'--set-start=0x100000010 --change-start=0x24 /ref.o /entry.o', 0),
+        (COPY+'--change-section-vma .data+4 --change-addresses 12 --change-start +3 '
+              '--set-start 9 --adjust-start 5 /ref.o /rule.o', 0),
+        (COPY+'--change-addresses 0x1000 --adjust-vma 32 --change-start=0 '
+              '--dump-section .data=/bytes /ref.o /copy.o', 0),
+        (COPY+'--set-start 0xffffffffffffffff /ref.o /maximum.o', 0),
+        (COPY+'-I binary --change-addresses 0x1000 --set-start 12 --change-start 2 '
+              '--pad-to 0x1005 /blob /blob.o', 0),
+        (COPY+'--change-addresses 4096 --add-symbol answer=.data:8 /none.a /offset.a', 0),
+        ('/client.c /offset.a -o /offset.bin', 0), ('!/offset.bin', 42),
+        (BIN+'--change-addresses=-0x10000 --pad-to 0x16 /low /shifted', 0),
+        (COPY+'-O srec --change-addresses=-0x10000 /low /low.s', 0),
+        (COPY+'-I srec -O ihex --adjust-vma 0x100000 /low.s /shift.h', 0),
+        (COPY+'-I ihex -O srec --change-addresses=-0x100000 --change-start 0 /shift.h /same.s', 0),
+        (COPY+'-I ihex -O binary --change-addresses=-0x100000 --pad-to=0x16 /shift.h /reverse', 0),
+        (COPY+'-I binary -O srec --adjust-vma=0x1000 --adjust-start=0 /blob /asset.s', 0),
+        (COPY+'--change-start=-1 /ref.o /guard', 1),
+        (COPY+'--change-start 1 /maximum.o /guard', 1),
+        (COPY+'--set-start 1 --change-addresses -1 /ref.o /guard', 1),
+        (COPY+'--change-addresses 0xffffffffffffffff /ref.o /guard', 1),
+        (COPY+'-I srec -O ihex --adjust-vma -2 /low.s /guard', 1),
+        (COPY+'-I ihex -O binary --change-addresses 0xfff00000 /shift.h /guard', 1),
+        (COPY+'-I srec -O srec --change-start 0xffffffff /low.s /guard', 1),
+        (COPY+'-O binary --set-start 16 /low /guard', 1),
+        (COPY+'--set-start 32 /data.obj /guard', 1),
+        (COPY+'--change-addresses 4 /data.obj /guard', 1),
+        (COPY+'--adjust-start=-+3 /ref.o /guard', 1),
+        (COPY+'--adjust-vma=0x10000000000000000 /ref.o /guard', 1),
+        (STRIP+'--adjust-start=1 -o /guard /ref.o', 1),
         (COPY+'--change-section-address .data=4 --change-section-vma .data+1 /ref.o /guard', 1),
         (COPY+'--change-section-lma .data=4 /ref.o /guard', 1),
         (COPY+'--change-section-address .data=4 /data.obj /guard', 1),
@@ -99,6 +139,25 @@ def check(work, kernel, private, require):
         assert section(data, b'.items')==(2**32+offset, bytes(48))
         assert elf['inspect'](data)==original
     assert section(read('/new.o'), b'.data')[0]==0x2000
+    for name, vma, start in [('shift',2**32,2**32+16), ('sub',0,2**32+8),
+                             ('entry',0,2**32+52), ('maximum',0,2**64-1),
+                             ('rule',4,14), ('copy',32,0)]:
+        image = read('/'+name+'.o')
+        assert entry(image)==start and section(image, b'.data')[0]==vma, name
+        assert section(image,b'.rela.data')[0]==0 and elf['inspect'](image)==original
+    assert read('/bytes')==bytes(48)
+    assert entry(read('/blob.o'))==14 and section(read('/blob.o'),b'.data')==(4096,b'abc\0\0')
+    members, index = ar['inspect'](read('/offset.a'))
+    assert index==[('answer','base.o')] and entry(members[0][1])==4096
+    assert section(members[0][1], b'.data')[0]==4096
+    assert read('/shifted')==read('/reverse')==b'ROM'+bytes(12)+b'RAM!'+bytes(2)
+    body = rec(2,1,b'ROM')+rec(2,16,b'RAM!')
+    assert read('/low.s')==header('low.s')+body+rec(8,0x3f0001)
+    assert read('/same.s')==header('same.s')+body+rec(8,0x4f0001)
+    assert read('/asset.s')==header('asset.s')+rec(1,4096,b'abc')+rec(9,0)
+    record, number = ihex['record'], ihex['number']
+    assert read('/shift.h')==(number(4,16)+record(0,1,b'ROM')+record(0,16,b'RAM!')+
+                              number(5,0x4f0001)+record(1))
     members, index = ar['inspect'](read('/lib.a'))
     assert section(members[0][1], b'.data')[0]==0x1000 and index==[('answer', 'base.o')]
     if llvm:
@@ -106,6 +165,13 @@ def check(work, kernel, private, require):
         path.write_bytes(read('/high.o'))
         info = subprocess.check_output([llvm/'llvm-readobj', '--sections', '--relocations', path])
         assert b'Address: 0x100000000' in info and b'R_X86_64_64 external' in info
+        subprocess.run([llvm/'llvm-objcopy','--set-start=0x100000010','--change-start=0x24',
+                        work/'ref.o',work/'oracle.o'],check=True)
+        assert entry((work/'oracle.o').read_bytes())==entry(read('/entry.o'))
+        (work/'shift.h').write_bytes(read('/shift.h'))
+        subprocess.run([llvm/'llvm-objcopy','-I','ihex','-O','binary',
+                        work/'shift.h',work/'ours.bin'],check=True)
+        assert (work/'ours.bin').read_bytes()==read('/shifted')[:-2]
         print('PASS LLVM verified the 64-bit VMA and retained external relocation')
     print(f'PASS {len(cases)} guest commands, section addresses, ELF and PE ROM layout, KTCC links and guards')
 

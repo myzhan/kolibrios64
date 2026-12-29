@@ -117,9 +117,27 @@ as an ELF64 resource. Apply section additions and updates separately.
 ## Placing sections
 
 ```text
+objcopy --change-addresses 0x1000 --change-start 0 /tables.o /offset.o
+objcopy --set-start 0x400000 --adjust-start 0x20 /tables.o /entry.o
+objcopy -I ihex -O srec --adjust-vma -0x10000 /firmware.hex /low.s
 objcopy --change-section-vma .data=0x2000 /tables.o /moved.o
 objcopy -O binary --change-section-lma .boot=0x1000 --change-section-address .run=0x1800 --gap-fill 0xff /firmware.elf /rom
 ```
+
+`--change-addresses` (alias `--adjust-vma`) adds a signed offset to the
+input sections and the entry address. A matching section-specific rule
+overrides the global adjustment for that section. `--change-start` (alias
+`--adjust-start`) changes only the entry adjustment. As in the original
+binutils source, each option replaces the adjustment it controls. The
+last entry adjustment applies to the value from `--set-start`, or to
+the original entry when no base was specified.
+
+ELF64 relocatable objects and members can carry 64-bit entry addresses.
+Intel HEX and S-record conversions require all data and entry addresses
+to fit 32 bits. Binary output carries only bytes, so a global offset
+affects placement and padding there. Neither command relocates code
+or rewrites embedded pointers. An addition or subtraction that would
+wrap is an error.
 
 `--change-section-address` and its alias `--adjust-section-vma` change the
 virtual address in ELF64 relocatable output or the load address when
@@ -482,6 +500,8 @@ archive is written only after every member has been processed.
 | --- | --- |
 | `-I binary`, `-O binary` | Embed bytes in an ELF64 object or extract initialized sections. |
 | `-p`, `--preserve-dates` | Copy the access date and modification timestamp to the primary output. |
+| `--set-start value`, `--change-start delta` | Set or adjust the entry address for ELF64, Intel HEX and S-record outputs. |
+| `--change-addresses delta` | Shift section addresses and the entry point together. |
 | `--gap-fill byte`, `--pad-to address` | Fill gaps and extend the last selected range. |
 | `-j name`, `-R name` | Select or remove sections by pattern. Repeat for additional patterns. |
 | `--add-section name=file` | Append the file as a new ELF section. The final name must be unused. |

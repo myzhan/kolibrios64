@@ -3273,7 +3273,7 @@ python3 -B tests/stage2-desktop/check-objcopy-srec.py --bin-dir build/fasm2
 - `check-objcopy-imports.py` 核对 Windows 静态库中的 COFF、BigObj 和短导入记录。检查同名 DLL 成员、两张符号索引、长文件名和错误时的文件保护。加 `--require-llvm` 验证 LLVM 生成的库经客机修改后能用 lld-link 链接。
 - `check-objcopy-interleave.py` 核对分组反转、按间隔抽取连续字节、尾组不足和 PE 地址间隙，检查输出重叠、错误参数及原文件保护。客机用 KTCC 链接资源对象。加 `--require-llvm` 检查转换后的 ELF64 和 AMD64 COFF 文件。
 - `check-objcopy-padding.py` 核对 ELF64、PE 和原始资源的间隙填充和尾部补齐，包括 4 GiB 以上装载地址、交织提取、重叠和溢出拒绝。加 `--require-llvm` 逐字节对比 LLVM 生成的二进制。
-- `check-objcopy-address.py` 通过 ELF64 目标和归档、PE 与 COFF 资源验证节地址的设置和增减、按输入名匹配、通配优先级、地址越界、输出重叠保护以及 KTCC 链接运行。加 `--require-llvm` 核验 64 位虚拟地址和外部重定位。
+- `check-objcopy-address.py` 通过 ELF64 目标和归档、PE 与 COFF 资源验证节地址的设置和增减、按输入名匹配、通配优先级、地址越界、输出重叠保护以及 KTCC 链接运行。加 `--require-llvm` 核验 64 位虚拟地址和外部重定位。 另测 `--change-addresses`、`--adjust-vma`、`--change-start`、`--adjust-start` 和 ELF64 入口设置。检查显式节规则、64 位进位、下溢防护、归档重建与 Intel HEX 和 S-record 转换。固件地址仍限 32 位。
 - `check-objcopy-ihex.py` 验证 Intel HEX 的 00 至 05 记录、稀疏地址、跨 64 KiB 边界、校验和及写入失败保护。加 `--require-llvm` 启用与 LLVM 的双向比对。非零 CS 的 03 记录按 GNU 格式单独核验。
 - `check-ktcc-verbose.py` 通过 KTCC 和 libtcc 核对三级详细输出，覆盖嵌套头文件、静态库、定义文件、找不到的路径和预处理文件内容。
 - `check-objcopy-srec.py` 核对 Motorola S-record 的地址宽度、记录长度、S5/S6 计数、入口地址、校验和、非法输入保护和 Intel HEX 稀疏数据互转。可加 `--require-llvm` 交叉检查转换后的 Intel HEX。
