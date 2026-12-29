@@ -3372,6 +3372,10 @@ python3 -B tests/stage2-desktop/check-objcopy-prefix.py --bin-dir build/fasm2 --
 
 运行 `python3 -B tests/stage2-desktop/check-ar-times.py --bin-dir build/fasm2 --require-llvm`。35 条客机命令检查默认确定性归档、`U` 保存时间、`ru` 仅替换更新的成员、`xo` 恢复修改时间，以及重复文件名和损坏输入。日期覆盖闰日、2100 年和 FAT 上界 2107 年，精度为两秒。KTCC 链接执行结果应从 11 变为 42。LLVM 检查更新后的成员目录和符号索引。省略 `--require-llvm` 可在缺少 LLVM 时单独执行客机检查。
 
+### Objcopy 和 Strip 文件日期
+
+运行 `python3 -B tests/stage2-desktop/check-objcopy-dates.py --bin-dir build/fasm2 --require-llvm`。27 条命令检查 `-p` 和 `--preserve-dates` 对另存、原地修改、多个输入和归档的影响。分别比较访问日期和修改时间，确认输出不继承只读位，使用 KTCC 和 LLVM 复核目标文件。FAT 访问日期只精确到天，修改时间精确到两秒。设置时间失败时已写出的内容仍保留。
+
 ### KTCC 节组与薄归档联动
 
 ```sh

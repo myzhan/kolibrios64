@@ -112,6 +112,7 @@ static int rule_count,input_format,output_format,only,all,debug,unused,locals,te
 static char *files[2048],*output_path;
 enum { NORMAL_DWARF, STRIP_DWO, EXTRACT_DWO };
 static int file_count,editing,dumps,deterministic,debug_only,dwo;
+static int preserve_dates;
 static int elf_rules,keep_global,weaken_all,localize_hidden,keep_files,wildcard;
 static char map_text[MAP_BYTES+MAXOPT],*map_files[MAXOPT];
 static unsigned map_count,map_size,prefix_len;
@@ -485,7 +486,7 @@ static int format_code(const char *s) {
 static int options(int count,int strip) {
     enum { OPT_GLOBALIZE=256, OPT_DROP_UNUSED, OPT_PREFIX, OPT_SECTIONS,
            OPT_ALLOC_SECTIONS, OPT_DEBUGLINK, OPT_ADD_SYMBOL, OPT_REVERSE, OPT_WIDTH,
-           OPT_GAP, OPT_PAD, OPT_ADDRESS, OPT_VMA, OPT_LMA, OPT_START, OPT_SREC_LEN, OPT_LIST };
+           OPT_GAP, OPT_PAD, OPT_ADDRESS, OPT_VMA, OPT_LMA, OPT_START, OPT_SREC_LEN, OPT_DUMP, OPT_LIST };
     int end=0,have_lane=0,have_width=0;
     lane_width=1;
     srec_chunk=16;
@@ -497,6 +498,7 @@ static int options(int count,int strip) {
         if(same(p,"--version") || same(p,"-V")) return 3;
         if(same(p,"--wildcard")) { wildcard=1; continue; }
         if(same(p,"--verbose")) { verbose=1; continue; }
+        if(same(p,"--preserve-dates")) { preserve_dates=1; continue; }
         if(!strip && same(p,"--srec-forceS3")) { srec_force=1; continue; }
         if(!strip && (same(p,"--change-warnings") || same(p,"--adjust-warnings"))) {
             quiet_address=0; continue;
@@ -568,12 +570,13 @@ static int options(int count,int strip) {
             else if(!strip && same(p,"--add-symbol")) op=OPT_ADD_SYMBOL;
             else if(!strip && same(p,"--add-gnu-debuglink")) op=OPT_DEBUGLINK;
             else if(!strip && same(p,"--update-section")) op='u';
-            else if(!strip && same(p,"--dump-section")) op='p';
+            else if(!strip && same(p,"--dump-section")) op=OPT_DUMP;
             else return 0;
         } else {
             if(!p[1]) return 0;
             for(p++;*p;p++) {
                 if(*p=='v') verbose=1;
+                else if(*p=='p') preserve_dates=1;
                 else if(*p=='w') wildcard=1;
                 else if(*p=='D') deterministic=1;
                 else if(*p=='U') deterministic=0;
@@ -676,7 +679,7 @@ static int options(int count,int strip) {
             case OPT_DROP_UNUSED: action=DROP_UNUSED; break;
             case 'a': action=ADD; break;
             case 'u': action=UPDATE; break;
-            case 'p': action=DUMP; break;
+            case OPT_DUMP: action=DUMP; break;
             default: return 0;
             }
             if(!rule(action,value)) return 0;
@@ -3057,13 +3060,20 @@ static const char *rewrite_archive(byte *file,unsigned size) {
 }
 
 static const char *convert(const char *src,const char *dst) {
+    // SYS_MUTATE native file-info ABI (user/common/file-info.inc). Capture
+    // before reading or replacing the input, independently for each file.
+    // A dump has no object output unless the caller specified one.
+    enum { GET_INFO=13, SET_INFO=12, ACCESSED=4, MODIFIED=8 };
+    U32 info[4];
+    int write_object=!dump_only() || output_path;
+    int dates=preserve_dates && write_object;
     name_conflict=0;
     hex_filename=dst;
     transform_error=0;
+    if(dates && os(11,GET_INFO,src,info,0)) return "cannot read input dates";
     long bytes=snapshot(src,source_bytes,LIMIT);
     if(bytes<0) return "cannot read input or file too large";
     input_size=bytes;
-    int write_object=!dump_only() || output_path;
     if((editing || dumps || map_count) && !safe_outputs(src,dst,write_object))
         return "conflicting or protected output path";
     if(editing && !load_sections()) return "cannot read section file or payload too large";
@@ -3084,6 +3094,9 @@ static const char *convert(const char *src,const char *dst) {
             return "cannot save section dump";
     }
     if(write_object && !publish(dst,output,used)) return "cannot save output";
+    // Set only the access date and modification timestamp. In particular
+    // do not copy the source's read-only attribute to a new destination.
+    if(dates && os(11,SET_INFO,dst,info,ACCESSED|MODIFIED)) return "cannot set output dates";
     return 0;
 }
 
@@ -3120,6 +3133,7 @@ int object_main(const char *args,int strip) {
               "  --add-gnu-debuglink file\r\n"
               "  --dump-section name=file   --set-section-flags name=flags\r\n");
         print("  -g  -x  -X  -R section  -N symbol  -K symbol  --keep-file-symbols  -v\r\n"
+              "  -p  --preserve-dates  (copy access date and modification time)\r\n"
               "  -w  --wildcard  (enable symbol patterns, ! excludes matches)\r\n"
               "  --strip-dwo  (remove split DWARF sections)\r\n"
               "  --only-keep-debug  (write a separate ELF64 debug object)\r\n"

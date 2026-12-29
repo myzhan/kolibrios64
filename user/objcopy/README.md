@@ -34,6 +34,25 @@ The exported absolute symbol `_binary__asset_size` also holds the size.
 When the input path is relative, the leading slash and its corresponding
 underscore are absent.
 
+## Preserving file dates
+
+```text
+objcopy -pg /unit.o /slim.o
+strip --preserve-dates -S /first.o /second.o
+objcopy -pD /lib.a /clean.a
+```
+
+Both tools accept `-p` or `--preserve-dates`. Each primary output inherits
+its input's access date and modification timestamp, including in-place
+updates. The native filesystem interface provides one day of access
+date precision and two seconds of modification time precision. This
+option leaves creation times, attributes and separate section dumps
+alone. Archive member metadata still follows `-D` or `-U`.
+
+The tools read dates before consuming each input. They apply the saved
+dates after committing its output. A failure to set the dates returns
+an error and leaves the completed output in place.
+
 ## Reversing bytes and splitting ROM images
 
 To reverse the byte order of each four-byte word, then keep its first
@@ -462,6 +481,7 @@ archive is written only after every member has been processed.
 | Option | Effect |
 | --- | --- |
 | `-I binary`, `-O binary` | Embed bytes in an ELF64 object or extract initialized sections. |
+| `-p`, `--preserve-dates` | Copy the access date and modification timestamp to the primary output. |
 | `--gap-fill byte`, `--pad-to address` | Fill gaps and extend the last selected range. |
 | `-j name`, `-R name` | Select or remove sections by pattern. Repeat for additional patterns. |
 | `--add-section name=file` | Append the file as a new ELF section. The final name must be unused. |
@@ -559,6 +579,7 @@ assembles both entry points with fasm2.
 python3 -B tools/gen-objcopy.py --clang clang-18
 ./build_fasm2.sh
 python3 -B tests/stage2-desktop/check-objcopy.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-dates.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-symbols.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-add-symbol.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-patterns.py --bin-dir build/fasm2

@@ -517,6 +517,7 @@ run_qemu_desktop() {
     run_check gears-4k-mixed python3 -B tests/stage2-desktop/check-gears-4k.py --bin-dir "$bin" --memory 1088
     run_check ar-times python3 -B tests/stage2-desktop/check-ar-times.py --bin-dir "$bin"
     run_check ktcc-con-gets2 python3 -B tests/stage2-desktop/check-ktcc-con-gets2.py --bin-dir "$bin"
+    run_check objcopy-dates python3 -B tests/stage2-desktop/check-objcopy-dates.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {
