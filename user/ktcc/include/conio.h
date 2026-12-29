@@ -122,6 +122,7 @@ K64_CON_API void con_set_cursor_pos(int x,int y) {
     printf("\033[%d;%dH",(unsigned)y<9998?y+1:9999,(unsigned)x<9998?x+1:9999);
 }
 int k64_console_pending(void);
+int k64_console_cursor_prefix(void);
 int k64_console_key(int,int);
 K64_CON_API int con_kbhit(void) { return k64_console_pending(); }
 K64_CON_API int con_getch(void) {
@@ -176,7 +177,10 @@ K64_CON_API int con_get_input(int *buffer,int bytes) {
         if(!s) out[n++]=(char)key;
         else {
             out[n++]=27;
-            out[n++]='[';
+            /* DEC application cursor mode only changes the four
+               arrows, Home and End. Editing/function keys retain CSI. */
+            int cursor=(*s>='A' && *s<='D') || *s=='H' || *s=='F';
+            out[n++]=cursor ? k64_console_cursor_prefix() : '[';
             while(*s) out[n++]=*s++;
         }
     }

@@ -39,10 +39,45 @@ int strcmp(const char *a,const char *b) {
     return (unsigned char)*a-(unsigned char)*b;
 }
 char *strcpy(char *d,const char *s) {return memcpy(d,s,strlen(s)+1);}
+/* console_coff/console.asm keeps DECCKM in cursor_esc. The native
+   terminal supplies scan codes, so the reader needs this state here.
+   Only track bytes delivered to the console. CSI can span calls, stdio
+   buffers and the 512-byte transport boundary. Never rewrite the output. */
+static int console_app_cursor;
+int k64_console_cursor_prefix(void) { return console_app_cursor ? 'O' : '['; }
+static void console_output(const char *p,size_t n) {
+    enum { TEXT, ESC, CSI, PRIVATE, FLAGS, VALUE, OSC, OSC_ESC };
+    static unsigned state,number,literal;
+    while(n--) {
+        unsigned char c=*p++;
+        if(state==TEXT && c!=27) continue;
+        if(state==OSC || state==OSC_ESC) {
+            if(c==7 || (state==OSC_ESC && c=='\\')) state=TEXT;
+            else state=c==27 ? OSC_ESC : OSC;
+        } else if(c==27) state=ESC;
+        else if(state==ESC) state=c=='[' ? CSI : c==']' ? OSC : TEXT;
+        else if(state==CSI) {
+            number=0;
+            state=c=='?' ? PRIVATE : c=='1' ? FLAGS : TEXT;
+        } else if(state==FLAGS) state=c==';' ? VALUE : TEXT;
+        else if(state==PRIVATE || state==VALUE) {
+            if(c>='0' && c<='9' && number<1000) {
+                number=number*10+c-'0';
+                continue;
+            }
+            /* CSI 1;flags z is con_set_flags on the native terminal. */
+            if(state==VALUE && c=='z' && number<=511) literal=number&256;
+            if(state==PRIVATE && !literal && number==1 && (c=='h' || c=='l'))
+                console_app_cursor=c=='h';
+            state=TEXT;
+        }
+    }
+}
 int k64_write(const char *p,size_t n) {
     while(n) {
         long r=k64_call(14,1,(long)p,n>512?512:n,0);
         if(r<=0) return -1;
+        console_output(p,r);
         p+=r;n-=r;
     }
     return 0;

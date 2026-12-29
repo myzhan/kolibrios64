@@ -226,6 +226,7 @@ static size_t direct_io(FILE *f,char *buf,size_t bytes,int writing) {
                 else stream_error(f,n);
                 break;
             }
+            if(writing) console_output(p,n);
             done+=n;
             continue;
         }
