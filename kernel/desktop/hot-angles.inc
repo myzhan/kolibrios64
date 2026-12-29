@@ -108,7 +108,7 @@ desktop_angles_pump:
         je      .done
         lea     rdx,[rcx+HOT_ANGLES_WIDE_TEXT]
         mov     qword [desktop_menu_flag],0
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
         xor     r8d,r8d
         xor     r9d,r9d
         xor     r10d,r10d

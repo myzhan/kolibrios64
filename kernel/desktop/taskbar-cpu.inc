@@ -71,7 +71,7 @@ desktop_cpu_meter_update:
 ; Windows, drag snapshots, dock and notices are clipped to the work area.
 ; A hidden bar is painted afresh when unfolded or leaving fullscreen.
 desktop_cpu_meter_refresh:
-        cmp     byte [app_window_dirty],0
+        test    byte [app_window_dirty],0xff-APP_OVERLAY
         jne     .out
         cmp     byte [app_fullscreen_visible],0
         jne     .out
@@ -79,10 +79,6 @@ desktop_cpu_meter_refresh:
         je      .out
         cmp     dword [desktop_bar_folded],0
         jne     .out
-        cmp     qword [desktop_menu_flag],0
-        jne     .full
-        cmp     qword [app_task_menu_tid],0
-        jne     .full
         desktop_enter
         call    desktop_cpu_meter_rect
         ; Leave a distant cursor alone. If it overlaps, save its new
@@ -118,9 +114,6 @@ desktop_cpu_meter_refresh:
 .done:
         desktop_leave
 .out:
-        ret
-.full:
-        mov     byte [app_window_dirty],1
         ret
 
 desktop_cpu_meter_rect:

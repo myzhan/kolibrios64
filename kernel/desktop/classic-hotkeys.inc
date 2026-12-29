@@ -116,7 +116,7 @@ desktop_classic_end:
         mov     ecx,1+(app_catalog_end-app_catalog)/APP_CATALOG_ENTRY_BYTES
 desktop_classic_catalog:
         mov     qword [desktop_menu_flag],0
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
         jmp     app_task_start
 desktop_classic_easyshot:
         lea     rdx,[desktop_classic_shot_arg]
@@ -166,7 +166,7 @@ desktop_classic_unique:
         cmp     rcx,desktop_mouse_program
         je      .out
         mov     qword [desktop_menu_flag],0
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
         call    app_window_raise
         jmp     .out
 .advance:
@@ -181,7 +181,7 @@ desktop_classic_unique:
 
 desktop_classic_launch:
         mov     qword [desktop_menu_flag],0
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
         xor     r8d,r8d
         xor     r9d,r9d
         xor     r10d,r10d

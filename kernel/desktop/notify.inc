@@ -189,7 +189,7 @@ desktop_notice_commit:
         mov     rdi,r14
         mov     ecx,NOTICE_BYTES/8
         rep     movsq
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
         mov     rax,r12
         jmp     .out
 .no_slot:
@@ -283,7 +283,7 @@ desktop_notice_close:
         test    rax,rax
         jz      .missing
         mov     qword [rax+NOTICE_ID],0
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
         xor     eax,eax
         jmp     .out
 .missing:
@@ -304,7 +304,7 @@ desktop_notify_expire:
         cmp     r8,[rcx+NOTICE_DEADLINE]
         jb      .skip
         mov     qword [rcx+NOTICE_ID],0
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
 .skip:
         add     rcx,NOTICE_BYTES
         dec     edx
@@ -347,7 +347,7 @@ desktop_notify_hit:
         test    byte [r8+NOTICE_OPTIONS+NOTICE_REQ_FLAGS],NOTICE_NO_CLICK
         jnz     .consumed
         mov     qword [r8+NOTICE_ID],0
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
 .consumed:
         mov     eax,1
         ret
@@ -383,7 +383,7 @@ desktop_notify_draw:
         mov     r8d,r13d
         mov     r9d,r14d
         mov     dword [rsp+32],0x121212
-        call    video_fill_rect
+        call    app_overlay_fill
         lea     ecx,[r12+1]
         lea     edx,[rbx+1]
         lea     r8d,[r13-2]

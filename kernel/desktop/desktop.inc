@@ -102,7 +102,7 @@ if defined K64_RUNTIME
         mov     byte [desktop_menu_key_pending],0
         call    desktop_classic_toggle_state
         call    app_window_suspend_input
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
 .dock:
         call    desktop_dock_update
         call    app_window_pump

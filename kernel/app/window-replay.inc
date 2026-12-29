@@ -68,10 +68,6 @@ app_base_snapshot:
 .headroom:
         cmp     rax,APP_BASE_RESERVE
         jb      .release
-        cmp     qword [desktop_menu_flag],0
-        jne     .out
-        cmp     qword [app_task_menu_tid],0
-        jne     .out
         cmp     qword [app_input_panel],0
         jne     .out
         ; Do not copy a whole extra frame on every animation of a
@@ -141,10 +137,6 @@ app_replay_begin:
         jne     .fail
         cmp     qword [app_input_panel],0
         jne     .fail
-        cmp     qword [desktop_menu_flag],0
-        jne     .fail
-        cmp     qword [app_task_menu_tid],0
-        jne     .fail
         mov     rbp,[app_window_order]
 .next:
         test    rbp,rbp
@@ -162,31 +154,17 @@ app_replay_begin:
         mov     rbp,[app_window_drag_owner]
         test    rbp,rbp
         jz      .ready
-        ; A new underlay must contain no stale dock or notice pixels.
-        cmp     byte [dock_visible],0
-        jne     .fail
-        lea     rcx,[desktop_notices]
-.notice:
-        cmp     qword [rcx+NOTICE_ID],0
-        jne     .fail
-        add     rcx,NOTICE_BYTES
-        cmp     rcx,desktop_notices+NOTICE_SLOTS*NOTICE_BYTES
-        jb      .notice
         call    app_drag_bounds
         jc      .fail
 .ready:
+        call    app_overlay_uncover
+        jc      .fail
         mov     dword [app_title_bytes],0
         mov     [app_replay_grab],rbp
         mov     byte [app_replaying],1
-        call    app_window_erase_pointer
         cmp     dword [desktop_bar_h],0
         je      .ok
-        call    desktop_taskbar_draw
-        xor     r10d,r10d
-        mov     r11d,[desktop_bar_y]
-        mov     r8d,[video_logical_width]
-        mov     r9d,[desktop_bar_h]
-        call    video_damage_rect
+        call    app_bar_update
 .ok:
         app_leave
         clc
@@ -387,3 +365,15 @@ app_base_span:
         jnz     .row
         mov     r11d,r14d
         jmp     video_damage_rect
+
+; Called with the software pointer removed and the panel visible.
+app_bar_update:
+        sub     rsp,40
+        call    desktop_taskbar_draw
+        mov     r10d,[desktop_bar_x]
+        mov     r11d,[desktop_bar_y]
+        mov     r8d,[desktop_bar_w]
+        mov     r9d,[desktop_bar_h]
+        call    video_damage_rect
+        add     rsp,40
+        ret

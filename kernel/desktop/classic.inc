@@ -280,7 +280,7 @@ desktop_classic_menu_draw:
         imul    r9d,[classic_menu_row_h]
         inc     r9d
         mov     dword [rsp+32], 0xbcb5aa
-        call    video_fill_rect
+        call    app_overlay_fill
         inc     r14d
 .item:
         lea     ecx, [r15d + 1]
@@ -417,10 +417,10 @@ desktop_classic_menu_click:
         test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_MIN_LEFT
         jz      .panel_empty
         mov     dword [desktop_bar_folded],-1
-        jmp     .close
+        jmp     .bar_changed
 .expand:
         mov     dword [desktop_bar_folded],0
-        jmp     .close
+        jmp     .bar_changed
 .menu:
         cmp     ecx,TASKBAR_MENU_RIGHT
         jae     .clean
@@ -445,7 +445,7 @@ desktop_classic_menu_click:
         cmp     dword [desktop_bar_first],0
         je      .close
         sub     [desktop_bar_first],eax
-        jmp     .close
+        jmp     .page_changed
 .next_page:
         lea     edx,[rcx+APP_WINDOW_TRAY_W+TASKBAR_PAGE_W]
         sub     edx,[desktop_bar_w]
@@ -455,6 +455,8 @@ desktop_classic_menu_click:
         cmp     eax,[app_button_count]
         jae     .close
         mov     [desktop_bar_first],eax
+.page_changed:
+        or      byte [app_window_dirty],APP_BAR
         jmp     .close
 .min_right:
         add     ecx,DESKTOP_SCREEN_W
@@ -466,7 +468,7 @@ desktop_classic_menu_click:
         test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_MIN_RIGHT
         jz      .panel_empty
         mov     dword [desktop_bar_folded],1
-        jmp     .close
+        jmp     .bar_changed
 .clock:
         lea     eax,[rcx-953]
         cmp     eax,18
@@ -523,12 +525,14 @@ desktop_classic_menu_click:
 .toggle:
         call    desktop_classic_toggle_state
         jmp     .changed
+.bar_changed:
+        mov     byte [app_window_dirty],1
 .close:
         mov     qword [desktop_menu_flag], 0
 .changed:
         mov     qword [classic_last_shortcut], 0
         call    app_window_suspend_input
-        mov     byte [app_window_dirty], 1
+        or      byte [app_window_dirty],APP_OVERLAY
         mov     eax, 1
         jmp     .out
 .unused:
@@ -545,7 +549,12 @@ desktop_classic_toggle_state:
         mov     dword [classic_depth], 0
         mov     dword [classic_hover_point], -1
         mov     qword [classic_selection], 0
-        mov     qword [classic_unavailable], 0
+classic_clear_unavailable:
+        cmp     qword [classic_unavailable],0
+        je      .done
+        mov     byte [app_window_dirty],1
+        mov     qword [classic_unavailable],0
+.done:
         ret
 
 ; ECX/EDX = screen coordinates. Return whether the classic menu covers them.
@@ -585,7 +594,7 @@ desktop_classic_menu_hover:
         cmp     r12, [classic_selection + rbx*8]
         je      .out
         mov     [classic_selection + rbx*8], r12
-        mov     byte [app_window_dirty], 1
+        or      byte [app_window_dirty],APP_OVERLAY
 .out:
         desktop_leave
 .closed:
@@ -661,13 +670,13 @@ desktop_classic_menu_keys:
 .selected:
         mov     [classic_selection + rbx*8], rcx
 .dirty:
-        mov     byte [app_window_dirty], 1
+        or      byte [app_window_dirty],APP_OVERLAY
         jmp     .next
 .close:
         mov     qword [desktop_menu_flag], 0
 .closed:
         call    app_window_suspend_input
-        mov     byte [app_window_dirty], 1
+        or      byte [app_window_dirty],APP_OVERLAY
 .out:
         desktop_leave
         ret
@@ -697,7 +706,7 @@ classic_menu_activate:
         mov     [classic_page], eax
 .changed:
         mov     qword [classic_last_shortcut], 0
-        mov     byte [app_window_dirty], 1
+        or      byte [app_window_dirty],APP_OVERLAY
 .out:
         ret
 
@@ -811,12 +820,13 @@ desktop_classic_shortcut:
         ret
 
 classic_launch:
-        mov     qword [classic_unavailable], 0
+        call    classic_clear_unavailable
         test    eax, eax
         jz      .missing
         mov     [desktop_app_launch_requested], rax
         ret
 .missing:
+        mov     byte [app_window_dirty],1
         mov     [classic_unavailable], r9
         ret
 
@@ -854,7 +864,7 @@ desktop_classic_clock:
         add     dl, '0'
         mov     [rdi + 3], al
         mov     [rdi + 4], dl
-        mov     byte [app_window_dirty], 1
+        or      byte [app_window_dirty],APP_BAR
 .out:
         desktop_leave
         ret

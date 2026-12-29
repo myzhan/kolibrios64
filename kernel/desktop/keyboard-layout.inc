@@ -4,7 +4,7 @@ desktop_keyboard_select:
         je      .done
         mov     [desktop_keyboard_layout],eax
         mov     dword [input_keymap_overrides],0
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_BAR
 .done:
         ret
 

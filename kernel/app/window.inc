@@ -15,8 +15,10 @@ APP_WINDOW_TITLE_Y = APP_BLIT_DST_Y - APP_WINDOW_TITLE_H
 APP_WINDOW_TASK_X = 78
 APP_WINDOW_TASK_GAP = 4
 APP_WINDOW_TRAY_W = 91
+APP_BAR = 8
 include 'window-drag.inc'
 include 'window-replay.inc'
+include 'window-overlay.inc'
 include 'skin.inc'
 include 'thread-window.inc'
 include 'task-menu.inc'
@@ -191,8 +193,10 @@ app_window_flush:
         ; Order, lifecycle, resize and grab release stay synchronous.
         cmp     byte [video_gpu_online],0
         jne     .compose
-        cmp     byte [app_window_dirty],0
-        jne     .compose
+        test    byte [app_window_dirty],0xff-APP_OVERLAY
+        jnz     .compose
+        cmp     byte [app_window_dirty],APP_OVERLAY
+        je      .admit
         cmp     dword [app_drag_moved],0
         je      .client
         cmp     qword [app_window_drag_owner],0
@@ -214,8 +218,27 @@ app_window_flush:
         mov     r12, [app_window_front]
         call    app_window_layer_floor
         mov     r15d,eax
-        cmp     byte [app_window_dirty], 0
-        jne     .rebuild
+        ; The taskbar is disjoint from windows and transient layers.
+        ; Refresh it once, even with no windows and no base cache.
+        test    byte [app_window_dirty],APP_BAR
+        jz      .scene
+        test    byte [app_window_dirty],1 or APP_RESTACK
+        jnz     .scene
+        and     byte [app_window_dirty],0xff-APP_BAR
+        cmp     dword [desktop_bar_h],0
+        je      .scene
+        cmp     dword [desktop_bar_folded],0
+        jne     .scene
+        call    app_window_erase_pointer
+        call    app_window_collect_buttons
+        call    app_bar_update
+        call    app_bar_buttons
+        call    app_window_place_pointer
+.scene:
+        mov     al,[app_window_dirty]
+        mov     [app_overlay_changed],al
+        test    al,0xff-APP_OVERLAY
+        jnz     .rebuild
         xor     r13d,r13d
         mov     rax, [app_input_panel]
         test    rax, rax
@@ -293,7 +316,8 @@ app_window_flush:
         jne     .full
 .captured:
         mov     rbp,r12
-        call    app_window_erase_pointer
+        call    app_overlay_uncover
+        jc      .full
         cmp     dword [app_drag_moved],0
         je      .held
         call    app_drag_scroll
@@ -315,19 +339,26 @@ app_window_flush:
         call    app_window_draw
         call    app_replay_track
         jmp     .overlay
+.idle:
+        cmp     byte [app_overlay_changed],0
+        je      .out
+        call    app_overlay_uncover
+        jc      .full
+        jmp     .overlay
 .stationary:
         test    r12,r12
-        jz      .out
+        jz      .idle
         mov     rbp, r12
         cmp     byte [rbp + window_dirty], 0
-        je      .out
+        je      .idle
         test    r13d, r13d
         jnz     .stack_update
         cmp     byte [rbp+window_composite],WINDOW_COMPOSITE_OPAQUE
         jne     .full
         cmp     qword [rbp+window_shape_mask],0
         jne     .full
-        call    app_window_erase_pointer
+        call    app_overlay_uncover
+        jc      .full
         cmp     byte [rbp+window_mode],APP_WINDOW_NORMAL
         jne     .max_damage
         xor     ecx,ecx                ; no window above the foreground client
@@ -339,7 +370,8 @@ app_window_flush:
         jne     .drag
         cmp     qword [app_window_drag_owner],0
         jne     .full
-        call    app_window_erase_pointer
+        call    app_overlay_uncover
+        jc      .full
         call    app_stack_update
         jc      .full
         jmp     .overlay
@@ -384,6 +416,7 @@ app_window_flush:
         call    desktop_taskbar_follow_switch
         xor     eax,eax
         xchg    al,[app_window_dirty]
+        and     al,0xff-APP_OVERLAY-APP_BAR
         cmp     al,APP_RESTACK
         jne     .base
         call    app_replay_begin
@@ -393,20 +426,7 @@ app_window_flush:
         call    desktop_repaint_base
         call    app_base_snapshot
 .buttons:
-        cmp     dword [desktop_bar_h],0
-        je      .windows
-        cmp     dword [desktop_bar_show_apps],0
-        je      .windows
-        cmp     dword [desktop_bar_folded],0
-        jne     .windows
-        xor     ebx,ebx
-.task:
-        cmp     ebx,[app_button_count]
-        jae     .windows
-        mov     rbp,[app_button_list+rbx*8]
-        call    app_window_draw_task
-        inc     ebx
-        jmp     .task
+        call    app_bar_buttons
 .windows:
         mov     r13d,r15d
 .layer:
@@ -430,6 +450,13 @@ app_window_flush:
 .track:
         call    app_replay_track
 .overlay:
+        and     byte [app_window_dirty],0xff-APP_OVERLAY
+        mov     dword [app_overlay_count],0
+        mov     dword [app_overlay_used],0
+        mov     eax,[video_logical_width]
+        mov     [app_overlay_width],eax
+        mov     eax,[video_logical_height]
+        mov     [app_overlay_height],eax
         cmp     qword [desktop_menu_flag], 0
         je      .pointer
         call    desktop_menu_open
@@ -437,6 +464,7 @@ app_window_flush:
         call    desktop_dock_draw
         call    desktop_notify_draw
         call    app_task_menu_draw
+        call    app_overlay_trim
         call    app_window_place_pointer
 .out:
         mov     dword [app_drag_moved],0
@@ -454,6 +482,26 @@ app_window_flush:
         mov     rax,[rax+window_behind]
         jmp     .clear
 .cleared:
+        app_leave
+        ret
+
+app_bar_buttons:
+        app_enter
+        cmp     dword [desktop_bar_h],0
+        je      .done
+        cmp     dword [desktop_bar_show_apps],0
+        je      .done
+        cmp     dword [desktop_bar_folded],0
+        jne     .done
+        xor     ebx,ebx
+.task:
+        cmp     ebx,[app_button_count]
+        jae     .done
+        mov     rbp,[app_button_list+rbx*8]
+        call    app_window_draw_task
+        inc     ebx
+        jmp     .task
+.done:
         app_leave
         ret
 

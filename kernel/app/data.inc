@@ -252,6 +252,13 @@ app_base_mapped:     dd 0
 app_base_stride:     dd 0
 app_base_width:      dd 0
 app_base_height:     dd 0
+app_overlay_rects:   rd 5*APP_OVERLAY_LIMIT
+app_overlay_count:   dd 0
+app_overlay_used:    dd 0
+app_overlay_mapped:  dd 0
+app_overlay_width:   dd 0
+app_overlay_height:  dd 0
+app_overlay_changed: db 0
 app_replaying:       db 0
         align 8
 app_button_tid:      rq APP_WINDOW_LIMIT

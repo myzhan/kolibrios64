@@ -32,14 +32,14 @@ app_task_menu_open:
         mov     [app_task_menu_tid],rax
         mov     qword [app_window_drag_owner],0
         call    app_window_suspend_input
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
 .out:
         app_leave
         ret
 
 app_task_menu_dismiss:
         mov     qword [app_task_menu_tid],0
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
         ret
 
 ; Revalidate the binding on each action. A detached thread can still
@@ -173,7 +173,7 @@ app_task_menu_draw:
         mov     r9d,r14d
         mov     eax,[app_colors+SC_WORK_DARK]
         mov     [rsp+32],eax
-        call    video_fill_rect
+        call    app_overlay_fill
         lea     ecx,[r12+1]
         lea     edx,[r13+1]
         mov     r8d,[app_popup_width]

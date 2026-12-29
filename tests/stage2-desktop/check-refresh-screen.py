@@ -155,6 +155,8 @@ app_window_row:'''),
     with hardware['machine'](art, fixture, disk, memory=384, serial=f'file:{serial}'):
         hardware['wait_frame'](art, 'gop-damage',
                                lambda frame: pixel(frame) == b'\xff\x00\xff')
+        assert b'OVERLAY-OK' in serial.read_bytes()
+        print('PASS nested panels, popup, hidden client update, dock caption, notice expiry, stale cache and bar')
         assert b'STACK-REPLAY-OK' in serial.read_bytes()
         print('PASS stack replay, maximized margins, occluded updates to a moving grab and fallback')
         assert b'SCALE-DAMAGE-OK' in serial.read_bytes()

@@ -24,6 +24,7 @@ fixture_replay:
         mov     byte [app_window_dirty],1
         call    app_window_flush
         xor     ebx,ebx
+        call    .overlays
         mov     rbp,r13
         call    app_window_raise
         call    .compare
@@ -155,6 +156,98 @@ fixture_replay:
         mov     byte [app_window_dirty],1
         app_leave
         ret
+; Exercise the real painters on a changing client. Each .compare checks
+; every pixel against a fresh desktop and bounds the published damage.
+.overlays:
+        sub     rsp,40
+        mov     dword [r12+window_top],400
+        mov     byte [app_window_dirty],APP_RESTACK
+        call    app_window_flush
+        mov     ecx,32
+        mov     edx,754
+        call    desktop_classic_menu_click
+        call    .compare
+        cmp     dword [app_overlay_count],1
+        jne     .fail
+        ; A second panel and a desktop popup overlap the first.
+        mov     ecx,32
+        mov     edx,360
+        call    desktop_classic_menu_click
+        call    .large
+        cmp     dword [app_overlay_count],2
+        jne     .fail
+        push    rbx
+        sub     rsp,40
+        lea     rbx,[desktop_commands]
+        mov     eax,DESKTOP_COMMANDS
+        call    app_desktop_menu_bind
+        add     rsp,40
+        pop     rbx
+        mov     qword [app_task_menu_tid],DESKTOP_MENU_TID
+        mov     dword [app_popup_width],TASK_MENU_W
+        mov     dword [app_task_menu_x],110
+        mov     dword [app_task_menu_y],408
+        call    .large
+        cmp     dword [app_overlay_count],3
+        jne     .fail
+        ; Modify the client under both layers with no overlay event.
+        xor     dword [fixture_tile_pixels+80*4],0xabcdef
+        mov     byte [r12+window_dirty],1
+        mov     byte [video_gpu_dirty],0
+        call    app_window_flush
+        cmp     byte [video_gpu_dirty],VIDEO_DIRTY_BANDS
+        jne     .fail
+        cmp     dword [video_damage_bytes],4096
+        ja      .fail
+        call    app_task_menu_dismiss
+        mov     qword [desktop_menu_flag],0
+        call    .large
+        cmp     dword [app_overlay_mapped],0
+        jne     .fail
+        ; A dock caption, notice and a stack change in one pass.
+        mov     dword [desktop_dock+DOCK_EDGE],DOCK_BOTTOM
+        call    desktop_dock_layout
+        mov     byte [dock_visible],1
+        mov     dword [dock_hover_index],3
+        mov     dword [desktop_notice_request+NOTICE_REQ_LENGTH],2
+        mov     word [desktop_notice_request+NOTICE_REQ_TEXT],'Hi'
+        push    r12
+        push    r13
+        sub     rsp,32
+        xor     r12d,r12d
+        xor     r13d,r13d
+        call    desktop_notice_commit
+        add     rsp,32
+        pop     r13
+        pop     r12
+        mov     dword [r12+window_top],80
+        or      byte [app_window_dirty],APP_RESTACK
+        call    .compare
+        cmp     dword [app_overlay_count],3
+        jne     .fail
+        mov     qword [desktop_notices+NOTICE_DEADLINE],0
+        call    desktop_notify_expire
+        mov     dword [dock_hover_index],7
+        call    .compare
+        cmp     dword [app_overlay_count],2
+        jne     .fail
+        ; Invalid metadata must refuse restoration and reseed.
+        inc     dword [app_overlay_width]
+        mov     byte [app_window_dirty],APP_OVERLAY
+        mov     byte [video_gpu_dirty],0
+        call    app_window_flush
+        cmp     byte [video_gpu_dirty],1
+        jne     .fail
+        mov     dword [desktop_dock+DOCK_EDGE],DOCK_DISABLED
+        call    desktop_dock_update
+        call    .compare
+        mov     byte [app_window_dirty],APP_BAR
+        call    .compare
+        lea     rsi,[.overlay_ok]
+        call    com1_puts
+        add     rsp,40
+        ret
+.overlay_ok db 'OVERLAY-OK',13,10,0
 .window:
         mov     byte [rbp+task_status],APP_TASK_LIVE
         mov     byte [rbp+window_composite],WINDOW_COMPOSITE_OPAQUE

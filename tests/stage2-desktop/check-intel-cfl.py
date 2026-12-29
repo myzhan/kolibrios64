@@ -308,6 +308,18 @@ def check(work, bin_dir):
         imul    eax,r9d
         shl     eax,2
         add     [fixture_drag_bytes],rax"""),
+        ('app/window.inc', 'call    app_overlay_trim', """call    app_overlay_trim
+        cmp     byte [app_overlay_changed],APP_OVERLAY
+        jne     @f
+        cmp     byte [video_gpu_dirty],VIDEO_DIRTY_BANDS
+        jne     @f
+        lea     rsi,[.popup_trace]
+        call    com1_puts
+        mov     eax,[video_damage_bytes]
+        call    com1_puthex
+        jmp     @f
+.popup_trace db 13,10,'CFL-OVERLAY ',0
+@@:"""),
         ('app/window.inc', 'call    app_drag_scroll', """mov     qword [fixture_drag_bytes],0
         call    app_drag_scroll
         jc      .full
@@ -778,11 +790,27 @@ fixture_regs rb 0xc5000'''),
         for _ in range(18):
             hw['monitor'](art, 'mouse_move -120 120')
             time.sleep(.055)
+        before_menu = hw['capture'](art, name='before-menu.ppm')
+        menu_at = (art/'serial.log').stat().st_size
         for step in ('mouse_move 112 -61', 'mouse_move 112 -61', 'mouse_button 1', 'mouse_button 0'):
             send(step)
         hw['wait_frame'](art, 'inset-menu', lambda ppm:
                          crop(ppm, 197, 2010, 1, 1) == bytes.fromhex('bcb5aa'))
         print('PASS NEC8 inset taskbar at boot, F10 round trip, full bleed and USB menu hit')
+        send('mouse_move 0 -44')
+        send('sendkey esc 40')
+        # The fallback cursor is painted on the canvas. Move it out of
+        # the whole former menu, including the hovered row, before comparing.
+        send('mouse_move 0 44')
+
+        def restored(ppm):
+            return crop(ppm, 197, 1607, 199, 417) == crop(before_menu, 197, 1607, 199, 417)
+        hw['wait_frame'](art, 'menu-dismissed', restored)
+        menu_trace = (art/'serial.log').read_bytes()[menu_at:]
+        overlay = [int(v, 16) for v in re.findall(rb'CFL-OVERLAY 0x([0-9A-F]{16})', menu_trace)]
+        assert sum(199*417*4 <= n < 1024*1024 for n in overlay) >= 3, menu_trace[-1500:]
+        assert b'CFL-STALE' not in menu_trace
+        print('PASS 4K menu open, hover and dismissal, restored background, damage bytes', overlay)
     # On monitor shutdown QEMU may leave the RIFF length fields unset.
     payload = bytearray((art / 'stereo.wav').read_bytes())
     if payload[:8] == b'RIFF\0\0\0\0' and payload[36:44] == b'data\0\0\0\0':

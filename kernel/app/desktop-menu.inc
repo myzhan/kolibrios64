@@ -76,7 +76,7 @@ app_desktop_menu_bind:
         mov     [app_popup_height],eax
         mov     dword [app_popup_selection],0
         mov     dword [app_popup_point],-1
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
         ret
 
 app_desktop_menu_open:
@@ -128,7 +128,7 @@ app_desktop_menu_open:
         mov     qword [classic_last_shortcut],0
         mov     qword [app_window_drag_owner],0
         call    app_window_suspend_input
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
 .out:
         app_leave
         ret
@@ -165,7 +165,7 @@ app_desktop_menu_pump:
         je      .key
 .select:
         mov     [app_popup_selection],eax
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
 .key:
         mov     rax,[input_kbd_head]
         cmp     rax,[input_kbd_used]

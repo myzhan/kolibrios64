@@ -148,7 +148,7 @@ desktop_dock_update:
 .changed:
         mov     [dock_visible],r8b
         mov     [dock_hover_index],r9d
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
 .done:
         ret
 
@@ -209,7 +209,7 @@ desktop_dock_draw:
         mov     r8d,[dock_width]
         mov     r9d,[dock_height]
         mov     dword [rsp+32],DOCK_BORDER
-        call    video_fill_rect
+        call    app_overlay_fill
         mov     ecx,[dock_left]
         mov     edx,[dock_top]
         inc     ecx
@@ -416,7 +416,7 @@ desktop_dock_caption:
         mov     r9d,18
         sub     rsp,40
         mov     dword [rsp+32],DOCK_IDLE
-        call    video_fill_rect
+        call    app_overlay_fill
         add     rsp,40
         lea     ecx,[r12+6]
         lea     edx,[r13+5]
@@ -498,7 +498,7 @@ desktop_dock_publish:
         mov     ecx,DOCK_WIDE_BYTES/8
         rep     movsq
         mov     byte [dock_visible],0
-        mov     byte [app_window_dirty],1
+        or      byte [app_window_dirty],APP_OVERLAY
         call    desktop_dock_layout
         jmp     desktop_dock_update
 
