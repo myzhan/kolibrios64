@@ -552,6 +552,7 @@ run_qemu_desktop() {
     run_check objcopy-kobra python3 -B tests/stage2-desktop/check-objcopy-kobra.py --bin-dir "$bin"
     run_check epep python3 -B tests/stage2-desktop/check-epep.py --bin-dir "$bin"
     run_check ktcc-memory python3 -B tests/stage2-desktop/check-ktcc-memory.py --bin-dir "$bin"
+    run_check ktcc-cpu python3 -B tests/stage2-desktop/check-ktcc-cpu.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

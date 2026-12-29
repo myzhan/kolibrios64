@@ -248,6 +248,9 @@
      DEF(TOK_builtin_memchr, "__builtin_memchr")
      DEF(TOK_builtin_strlen, "__builtin_strlen")
      DEF(TOK_builtin_strcmp, "__builtin_strcmp")
+     DEF(TOK_builtin_cpu_init, "__builtin_cpu_init")
+     DEF(TOK_builtin_cpu_supports, "__builtin_cpu_supports")
+     DEF(TOK_builtin_cpu_is, "__builtin_cpu_is")
 #ifdef TCC_TARGET_X86_64
 #ifdef TCC_TARGET_PE
      DEF(TOK_builtin_va_start, "__builtin_va_start")

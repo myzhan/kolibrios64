@@ -189,6 +189,17 @@ literals, including concatenated literals and constant offsets.
 Other calls link to the corresponding C functions. Freestanding
 programs linking with `-nostdlib` must supply those functions.
 
+GNU x86 CPU dispatch works in executables, freestanding code and
+libtcc. `__builtin_cpu_init()` probes the CPU and
+`__builtin_cpu_supports("sse2")` queries the executing CPU each
+time. Queries use string literals and return 0 or 1. Supported names
+include MMX and SSE through `sse4.2`, `popcnt`, `aes`, `bmi`, `bmi2`,
+`lzcnt`, `x86-64` and `x86-64-v2` (lowercase). K64 currently saves
+x87/MMX and XMM with FXSAVE64. AVX, FMA, AVX2, AVX-512 and v3/v4
+therefore report unavailable even on capable hardware. For vendor
+checks use `__builtin_cpu_is("intel")` or `__builtin_cpu_is("amd")`.
+The compiler rejects unknown names and microarchitecture queries.
+
 Include `<alloca.h>` to use caller-frame `alloca(n)` without a runtime
 helper. KTCC implements `__builtin_alloca(n)` and the GNU
 `__builtin_alloca_with_align(n, bits)` and
