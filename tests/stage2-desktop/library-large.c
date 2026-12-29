@@ -77,9 +77,22 @@ int main(void) {
                 long h=proc(90,data,size);
                 if(h<0) break;
                 handles[n]=h;
+                Word *ptr=(void *)proc(29,h,"cell");
+                check(ptr);
+                tails[n]=(Word *)((char *)ptr-data[4]+data[5]-8);
+                check(!*tails[n]);
+                *tails[n]=0x100000000UL+n;
             }
+#ifdef HIGH_RAM
+            check(n==8);
+#else
             check(n>0 && n<8);
-            while(n) check(!proc(25,handles[--n],0));
+#endif
+            while(n) {
+                --n;
+                check(*tails[n]==0x100000000UL+n);
+                check(!proc(25,handles[n],0));
+            }
             check(available()==free_pages);
             handle=proc(90,data,size);
             check(handle>0 && !proc(25,handle,0));

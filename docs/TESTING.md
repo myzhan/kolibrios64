@@ -182,8 +182,12 @@ python3 tests/stage2-desktop/check-native.py --near-full "$art" "$art/disk.img"
 
 ```sh
 python3 -B tests/stage2-desktop/check-library-large.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-library-large.py --bin-dir build/fasm2 --high-memory
+python3 -B tests/stage2-desktop/check-library-large.py --bin-dir build/fasm2 --audit-high
 python3 -B tests/stage2-desktop/check-ktcc-shared.py --bin-dir build/fasm2
 ```
+
+加 `--high-memory` 会启动 5,121 MiB 的客机，同时装载八份 64 MiB 模块。每份末页必须从零开始，各自写入不同的 64 位值，逆序释放时核对内容和空闲页总数。`--audit-high` 使用相同场景和隔离内核，在释放装载暂存区时检查每个解除映射的物理页地址。此配置中高端内存充足，若文件输入、内存输入或 KPCK 解压缓冲区占用低端物理页，测试内核就会将装载标为失败。默认 256 MiB 配置仍检查低端回退和内存不足后的回滚。
 
 可执行文件导入用例通过 `PROCESS_SPAWN_CHECKED` 启动带导入表的 `K64APP01`。子程序从第二页的导入槽调用库函数并读写库的 BSS，连续启动两次都须读到全零的初始数据。缺失导出返回 `-3`，磁盘映像中已写入非零值的导入槽返回 `-1`，两种情况均在进入用户态前被拒绝。失败阶段为 `!`。
 

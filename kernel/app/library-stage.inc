@@ -20,6 +20,8 @@ app_library_stage_input:
         ret
 
 ; Append a page-rounded buffer of RDX bytes to the caller's staging area.
+; The loader only dereferences the supervisor VA. Both the packed input
+; and decoded output may span the high and identity-mapped frame pools.
 app_library_stage_append:
         app_enter
         mov     r12,rcx
@@ -28,7 +30,7 @@ app_library_stage_append:
         mov     rdi,rsi
         lea     rbx,[rsi+rdx]
 .more:
-        call    pmm_alloc_page
+        call    pmm_alloc_ram
         test    eax,eax
         jnz     .nomem
         mov     r13,rdx
@@ -46,7 +48,7 @@ app_library_stage_append:
         jmp     .out
 .uninstalled:
         mov     rcx,r13
-        call    pmm_free_page
+        call    pmm_free_ram
 .nomem:
         mov     eax,APP_ENOMEM
 .out:
@@ -68,7 +70,7 @@ app_library_stage_release:
         jnz     .retained
         sub     qword [rbx+8],MM_PAGE_SIZE
         mov     rcx,rdx
-        call    pmm_free_page
+        call    pmm_free_ram
         test    eax,eax
         jz      .advance
         jmp     .error

@@ -644,6 +644,7 @@ run_qemu_storage() {
     run_check nvme python3 tests/stage2-desktop/check-nvme.py --bin-dir "$bin"
     run_check nvme-recovery python3 tests/stage2-desktop/check-nvme-recovery.py --bin-dir "$bin"
     run_check gpt python3 tests/stage2-desktop/check-ata.py --bin-dir "$bin" --ahci --external --gpt
+    run_check library-stage-high python3 -B tests/stage2-desktop/check-library-large.py --bin-dir "$bin" --audit-high
 }
 
 run_qemu_platform() {
