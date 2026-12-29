@@ -182,57 +182,105 @@ K64_CON_API int con_get_input(int *buffer,int bytes) {
     }
     return n;
 }
+/* Console callbacks edit byte offsets, Terminal positions are character
+   cells. Backspace at the tail also removes a soft wrap. */
+static inline int k64_con_cells(const char *text,int n) {
+    int cells=0;
+    for(int i=0;i<n;i++)
+        if((text[i]&0xc0)!=0x80) cells++;
+    return cells;
+}
+static inline void k64_con_erase(int cells) {
+    char bs[64];
+    memset(bs,8,sizeof bs);
+    while(cells>0) {
+        int count=cells>64 ? 64 : cells;
+        con_write_string(bs,count);
+        cells-=count;
+    }
+}
+/* CSI D stops at column zero. Locate the insertion point relative to
+   the visible tail so scrolling during a completion is accounted for.
+   If the edit starts above the viewport, keep the physical cursor at
+   the tail. The next edit can still erase and replace the entire line. */
+static inline int k64_con_retreat(int cells) {
+    enum { columns=74 }; /* user/common/console.inc CONSOLE_TEXT_COLUMNS */
+    int x=-1,y=-1;
+    con_get_cursor_pos(&x,&y);
+    if(y<0) return 0;
+    if(cells>x) {
+        int rows=1+(cells-x-1)/columns;
+        if(rows>y) return 0;
+        y-=rows;
+        x+=rows*columns;
+    }
+    con_set_cursor_pos(x-cells,y);
+    return 1;
+}
 K64_CON_API char *con_gets2(con_gets2_callback callback,char *dst,int n) {
     if(!dst || n<=0 || con_init()) return NULL;
-    int used=0,pos=0;
+    int used=0,pos=0,inside=0;
     dst[0]=0;
     while(used<n-1) {
         int key=k64_console_key(0,0);
         if(key<0) return NULL;
-        int c=key&255, scan=key>>8, old=used, from=pos;
+        int c=key&255, scan=key>>8, from=used, erase=0;
+        /* console.asm calls the callback and accepts Enter with the
+           screen cursor *after* the suffix, even when editing inside. */
+        if(inside) con_write_string(dst+pos,used-pos);
         if(c==13) {
             dst[used++]='\n';
             dst[used]=0;
             putchar('\n');
             return dst;
         }
-        if(c==27) pos=used=0;
-        else if(!c && scan==0x47) pos=0;
+        if(c==27) {
+            erase=k64_con_cells(dst,used);
+            pos=used=from=0;
+        } else if(!c && scan==0x47) pos=0;
         else if(!c && scan==0x4f) pos=used;
-        else if(!c && scan==0x4b) { if(pos) pos--; }
-        else if(!c && scan==0x4d) { if(pos<used) pos++; }
-        else if(c==8 || (!c && scan==0x53)) {
-            if(c==8) {
-                if(!pos) continue;
-                pos--;
+        else if(!c && scan==0x4b) {
+            if(pos) do { pos--; } while(pos && (dst[pos]&0xc0)==0x80);
+        } else if(!c && scan==0x4d) {
+            if(pos<used) do { pos++; } while(pos<used && (dst[pos]&0xc0)==0x80);
+        } else if(c==8 || (!c && scan==0x53)) {
+            if(c!=8 || pos) {
+                if(c==8) do { pos--; } while(pos && (dst[pos]&0xc0)==0x80);
+                if(pos<used) {
+                    from=pos;
+                    erase=k64_con_cells(dst+pos,used-pos);
+                    int end=pos+1;
+                    while(end<used && (dst[end]&0xc0)==0x80) end++;
+                    memmove(dst+pos,dst+end,used-end+1);
+                    used-=end-pos;
+                }
             }
-            if(pos==used) continue;
-            memmove(dst+pos,dst+pos+1,used-pos);
-            used--;
         } else if(c>=32) {
+            from=pos;
+            erase=k64_con_cells(dst+pos,used-pos);
             memmove(dst+pos+1,dst+pos,used-pos+1);
             dst[pos++]=c;
             used++;
         } else if(callback) {
-            int action=callback(key,&dst,&n,&pos);
+            /* con_getch2 returns scan:character. test_gets2 and other
+               console clients expect the unhandled scan in the low
+               byte. Pushed bytes with no hardware scan remain bytes. */
+            int code=(!c || (c==9 && scan)) ? scan : key;
+            int old=k64_con_cells(dst,used);
+            int action=callback(code,&dst,&n,&pos);
             if(!dst || n<=0 || pos<0 || pos>=n) return NULL;
             size_t len=strnlen(dst,n);
             if(len>=(size_t)n || pos>(int)len) return NULL;
             used=len;
             if(action==3) return dst;
-            if(!action) continue;
-            if(action==2) old=from=0;
-        } else continue;
+            from=action ? 0 : used;
+            if(action==1) erase=old;
+        }
         dst[used]=0;
-        /* Redraw from the beginning, blank any deleted suffix and
-           place the cursor back at the insertion point. */
-        if(from) printf("\033[%dD",from);
-        con_write_string(dst,used);
-        for(int i=used;i<old;i++) putchar(' ');
-        int back=(old>used?old:used)-pos;
-        if(back) printf("\033[%dD",back);
+        if(erase) k64_con_erase(erase);
+        if(from<used) con_write_string(dst+from,used-from);
+        inside=pos<used && used<n-1 && k64_con_retreat(k64_con_cells(dst+pos,used-pos));
     }
-    dst[used]=0;
     return dst;
 }
 K64_CON_API char *con_gets(char *dst,int n) { return con_gets2(NULL,dst,n); }

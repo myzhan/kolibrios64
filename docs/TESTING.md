@@ -1134,7 +1134,7 @@ python3 -B tools/gen-ktcc-defs.py --check
 python3 -B tests/stage2-desktop/check-packaged-desktop.py build/ktcc-packaged --bin-dir build/fasm2 --ktcc-module
 python3 -B drivers/audio/generate.py --check
 python3 -B tests/stage2-desktop/check-ktcc-sound.py --device hda --bin-dir build/fasm2
-for test in cli run options stdio tcclib libc object import shared clayer-libs ini dialog boxlib tree menubar filebrowser tooltip ted ted-syntax ted-ui libimg img-scale tmpdisk samples socket sdl sound sdl-audio buf2d inputbox
+for test in cli run options stdio tcclib libc object import shared clayer-libs con-gets2 ini dialog boxlib tree menubar filebrowser tooltip ted ted-syntax ted-ui libimg img-scale tmpdisk samples socket sdl sound sdl-audio buf2d inputbox
 do
     python3 -B "tests/stage2-desktop/check-ktcc-$test.py" --bin-dir build/fasm2 || exit 1
 done
@@ -1151,6 +1151,7 @@ done
 | import | 链接 .def，核对 K64APP01 导入表、依赖文件、别名、序号零和八个模块的并存。测试函数指针、丢失的依赖及无效定义。 |
 | shared | 用 -shared 生成带 Unicode 依赖的 K64LIB03 和 .def，核对内部指针重定位、静态初始化的外部数据指针、父子进程私有状态，以及失败时保留已有文件。再用原版 C 示例 defgen 从根目录模块重建另一份定义，独立链接并运行第二个客户端。 |
 | clayer-libs | 先省略再指定 -lbox_lib、-limg，核对归档依赖、控件状态、BMP 和 PNM 像素及跨块 PNG 往返。第三个客户端同时调用对话框、INI、RasterWorks 和 MsgBox。第四个客户端用 -lconsole -lm -lc，检查控制字符回调、按键轮询和读取。 |
+| con-gets2 | 对头文件内联和 -lconsole 两个版本发送真实按键。核对 Tab 补全、F1 帮助、上下键历史替换、跨行光标、长度上限、Esc 清空和回调提前结束。 |
 | dialog | 文件及颜色选择、取消、另存为、扩展名、目录选择、对话框复用。 |
 | boxlib | 输入和全选、隐藏及恢复文本、滚轮、滚动条点击与拖动、进度条同步。 |
 | ted | 在客机编译 C 编辑器，验证反向选区、跨行剪贴板、CP866、分组撤销与重做、保存后改写历史、大小写转换及搜索替换。宿主从 FAT32 逐字节核对 7 个输出，含空文件、跨块写入及两类 KPCK 分支还原。 |
