@@ -27,8 +27,7 @@ def check(art):
             time.sleep(0.1)
         raise ValueError(f'missing expected output in {label}')
 
-    serial = art / 'serial.log'
-    wait('boot', lambda: serial.is_file() and 'K64-FOUNDATION-OK' in serial.read_text())
+    runtime['wait_foundation'](art)
     wait('scanout', lambda: runtime['parse_ppm'](
         runtime['capture'](art, name='keypanel-scanout.ppm'))[:2] == (2048, 1536))
 
