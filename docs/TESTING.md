@@ -3347,6 +3347,7 @@ python3 -B tools/gen-ktcc-mbedtls.py --check
 python3 -B tests/stage2-desktop/check-ktcc-debug.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ar-bsd.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-clang.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-zlib.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-mbedtls.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-network.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-packaged-desktop.py build/test-tls --bin-dir build/fasm2 --ktcc-mbedtls
@@ -3355,6 +3356,7 @@ python3 -B tests/stage2-desktop/check-packaged-desktop.py build/test-tls --bin-d
 - `check-ktcc-debug.py` 核对 65,540 个全局变量、入口和源码行标签，检查写入失败后保留已有文件。KolDbg 自动加载调试文件后，按函数和行号设置断点并读取变量。
 - `check-ar-bsd.py` 检查成员名、两种字节序的 32 位和 64 位索引、MRI 合并，以及遇到损坏归档时保留原文件。大端样本用 Python 独立解析，并交给客机 KTCC 链接执行。
 - `check-objcopy-clang.py` 检查 Clang 可重定位对象、独立调试文件、调试文件名填充和校验值。KTCC 直接链接、部分链接和归档链接后都运行测试程序。
+- `check-objcopy-zlib.py` 检查 ELF64 和 GNU 两种 zlib 调试节的解压、重定位、静态归档以及异常输入保护。加 `--require-llvm` 比对解压内容并用 llvm-dwarfdump 验证输出。
 - `check-ktcc-mbedtls.py` 在开启和关闭 RDRAND 的虚拟 CPU 上执行 C 程序。检查用户区间、只读页、长度上限、七个兼容回调、原版自测、证书解析、48 KiB 文件和内存中双端 TLS 1.2 通信。关闭 RDRAND 时要求随机数读取失败，检查目标缓冲区保持原值。
 - `check-ktcc-network.py` 在隔离虚拟网卡上测试 Mbed TLS 的五个套接字入口，包括 DNS、分段 TCP 响应、EOF、重复关闭和域名不存在。该测试不访问公网。
 - 成品盘测试先启动随盘的 TLS 示例，再从盘上的 C 源码和静态库重新构建并运行。模型中的随机指令只用于检查接口行为。

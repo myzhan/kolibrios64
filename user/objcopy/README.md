@@ -388,6 +388,23 @@ an existing symbol index. The extracted archive has no index.
 
 ## Clang and separate debug information
 
+To expand zlib-compressed DWARF from a relocatable ELF64 object or
+static library, use either spelling of the GNU decompression option.
+
+```text
+objcopy --decompress-debug-sections /compressed.o /plain.o
+objcopy --compress-debug-sections=none /compressed.a /plain.a
+```
+
+The reader recognizes ELF64 `SHF_COMPRESSED` sections and GNU
+`.zdebug_*` sections. It restores gABI alignment, converts GNU section
+and relocation names and checks each zlib stream against its declared
+length and Adler-32 checksum. Expanded bytes and converted names share
+a 64 MiB workspace per object, reused between archive members.
+Use a separate pass for section updates or byte transformations.
+Compression and Zstandard decoding are unsupported. Stripping debug
+sections directly does not require a decompression pass.
+
 For a freestanding, position-independent x86-64 ELF object, save its
 debug information before stripping. The `/dbg` directory must already
 exist.
@@ -612,6 +629,7 @@ python3 -B tests/stage2-desktop/check-objcopy-ihex.py --bin-dir build/fasm2 --re
 python3 -B tests/stage2-desktop/check-objcopy-srec.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-bsd.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-clang.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-zlib.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-group.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-prefix.py --bin-dir build/fasm2

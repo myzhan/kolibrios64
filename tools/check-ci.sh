@@ -169,6 +169,7 @@ run_qemu_desktop() {
     run_check objcopy-coff python3 tests/stage2-desktop/check-objcopy-coff.py --bin-dir "$bin"
     run_check objcopy-prefix python3 tests/stage2-desktop/check-objcopy-prefix.py --bin-dir "$bin"
     run_check objcopy-clang python3 tests/stage2-desktop/check-objcopy-clang.py --bin-dir "$bin"
+    run_check objcopy-zlib python3 tests/stage2-desktop/check-objcopy-zlib.py --bin-dir "$bin"
     run_check objcopy-group python3 tests/stage2-desktop/check-objcopy-group.py --bin-dir "$bin"
     run_check xdpk python3 tests/stage2-desktop/check-xdpk.py --bin-dir "$bin"
     run_check xdpk-arrays python3 tests/stage2-desktop/check-xdpk-arrays.py --bin-dir "$bin"

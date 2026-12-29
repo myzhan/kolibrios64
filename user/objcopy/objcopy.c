@@ -12,7 +12,7 @@ enum { LIMIT=64*1024*1024, MAXSEC=LIMIT/64, COFF_MAXSEC=0xfeff, MAXOPT=128, MAP_
 enum { PROGBITS=1, SYMTAB=2, STRTAB=3, RELA=4, NOTE=7, NOBITS=8,
        INIT_ARRAY=14, FINI_ARRAY=15, PREINIT_ARRAY=16, GROUP=17, SYMTAB_SHNDX=18,
        LLVM_ADDRSIG=0x6fff4c03, X86_64_UNWIND=0x70000001,
-       WRITE=1, ALLOC=2, EXEC=4, MERGE=16, SHF_GROUP=0x200,
+       WRITE=1, ALLOC=2, EXEC=4, MERGE=16, SHF_GROUP=0x200, SHF_COMPRESSED=0x800,
        GRP_COMDAT=1, LORESERVE=0xff00, ABS=0xfff1, COMMON=0xfff2, XINDEX=0xffff };
 enum { AUTO, RAW, ELF, COFF, IHEX, SREC };
 enum { STB_LOCAL=0, STB_GLOBAL=1, STB_WEAK=2, STT_SECTION=3, STT_FILE=4 };
@@ -112,7 +112,7 @@ static int rule_count,input_format,output_format,only,all,debug,unused,locals,te
 static char *files[2048],*output_path;
 enum { NORMAL_DWARF, STRIP_DWO, EXTRACT_DWO };
 static int file_count,editing,dumps,deterministic,debug_only,dwo;
-static int preserve_dates;
+static int preserve_dates,decompress;
 static int elf_rules,keep_global,weaken_all,localize_hidden,keep_files,wildcard;
 static char map_text[MAP_BYTES+MAXOPT],*map_files[MAXOPT];
 static unsigned map_count,map_size,prefix_len;
@@ -129,6 +129,7 @@ static U64 start_address;
 static byte gap_byte;
 static U64 pad_to;
 static int transform(void) { return reverse_group || stride; }
+static const char *transform_error;
 
 static int decimal_option(const char *s,unsigned *n) {
     if(*s=='+') s++;
@@ -518,6 +519,8 @@ static int options(int count,int strip) {
         if(same(p,"--wildcard")) { wildcard=1; continue; }
         if(same(p,"--verbose")) { verbose=1; continue; }
         if(same(p,"--preserve-dates")) { preserve_dates=1; continue; }
+        if(!strip && (same(p,"--decompress-debug-sections") ||
+                      same(p,"--compress-debug-sections=none"))) { decompress=1; continue; }
         if(!strip && same(p,"--srec-forceS3")) { srec_force=1; continue; }
         if(!strip && (same(p,"--change-warnings") || same(p,"--adjust-warnings"))) {
             quiet_address=0; continue;
@@ -732,6 +735,11 @@ static int options(int count,int strip) {
     }
     if(hex_output) output_format=RAW;
     if(hex_input) input_format=RAW;
+    if(decompress && (input_format==RAW || output_format==RAW || output_format==COFF ||
+                      transform() || editing)) {
+        option_error="debug decompression requires ELF64 objects without byte or section file edits";
+        return 0;
+    }
     for(int j=0;j<address_count;j++) {
         if(!(addresses[j].kind&(output_format==RAW?LMA:VMA))) {
             option_error="use --change-section-lma for binary or --change-section-vma for ELF64";
@@ -825,7 +833,7 @@ static int section_tables(void) {
 static int dump_only(void) {
     return dumps && dumps==rule_count && !elf_rules && !symbol_prefix && !section_prefix && !alloc_prefix &&
            !all && !debug && !unused && !locals &&
-           !temporary && !dwo && !debug_only && !transform() && !padding && !section_edits() && !entry_edits() &&
+           !temporary && !dwo && !debug_only && !decompress && !transform() && !padding && !section_edits() && !entry_edits() &&
            output_format!=RAW && output_format!=COFF;
 }
 
@@ -891,6 +899,75 @@ static int read_groups(void) {
     return 1;
 }
 
+// ELF relocations address uncompressed bytes even when the output keeps
+// the encoded section. Retain the logical size for both validation passes.
+// Each member starts with an empty arena. It is separate from symbol and
+// output workspaces because relocation processing still needs the data.
+static byte *debug_space;
+static unsigned debug_used;
+static const byte *zlib_pos,*zlib_end;
+extern int inflate_start(void);
+extern int inflate_next(void);
+
+int object_zlib_byte(void) {
+    return zlib_pos==zlib_end?-1:*zlib_pos++;
+}
+
+static int debug_contents(unsigned i) {
+    Section *s=sections+i;
+    const char *name=names[i];
+    int gnu=starts(name,".zdebug");
+    prior_size[i]=s->size;
+    if(!gnu && (!(s->flags&SHF_COMPRESSED) || !starts(name,".debug"))) return 1;
+    if(s->type!=PROGBITS || (s->flags&ALLOC)) return 0;
+    const byte *p=payload[i];
+    U64 n=0,alignment=s->alignment;
+    unsigned header=gnu?12:24;
+    if(s->size<header+6) return 0;
+    if(gnu) {
+        // GNU's ZLIB marker is followed by a big-endian 64-bit size.
+        if((s->flags&SHF_COMPRESSED) || u32(p)!=0x42494c5a) return 0;
+        for(unsigned k=4;k<12;k++) n=n*256+p[k];
+    } else {
+        // Little-endian Elf64_Chdr, ELFCOMPRESS_ZLIB. A strip operation
+        // can discard an unsupported compressor without decoding it.
+        if(u32(p+4) || (decompress && u32(p)!=1)) return 0;
+        n=u32(p+8)|((U64)u32(p+12)<<32);
+        alignment=u32(p+16)|((U64)u32(p+20)<<32);
+        if(alignment && !power2(alignment)) return 0;
+    }
+    prior_size[i]=n;
+    if(!decompress) return 1;
+    if(!debug_space) debug_space=workspace(LIMIT);
+    if(!debug_space || n>LIMIT-debug_used) return 0;
+    byte *out=debug_space+debug_used;
+    zlib_pos=p+header;
+    zlib_end=p+s->size;
+    if(inflate_start()) return 0;
+    for(unsigned k=0;k<n;k++) {
+        int b=inflate_next();
+        if(b<0) return 0;
+        out[k]=b;
+    }
+    // Require a validated Adler-32 trailer at exactly the advertised end.
+    if(inflate_next()!=-2 || zlib_pos!=zlib_end) return 0;
+    payload[i]=out;
+    debug_used+=n;
+    s->size=n;
+    s->flags&=~(U64)SHF_COMPRESSED;
+    s->alignment=alignment;
+    if(gnu) {
+        unsigned bytes=length(name);
+        if(bytes>LIMIT-debug_used) return 0;
+        char *plain=(char *)debug_space+debug_used;
+        plain[0]='.';
+        memcpy(plain+1,name+2,bytes-1);
+        names[i]=plain;
+        debug_used+=bytes;
+    }
+    return 1;
+}
+
 static int elf_read(void) {
     if(input_size<64) return 0;
     memcpy(&hdr,source_bytes,64);
@@ -922,18 +999,23 @@ static int elf_read(void) {
         payload[i]=s->type==NOBITS?0:source_bytes+s->offset;
     }
     if(!strings(shstrings)) return 0;
+    debug_used=0;
     for(unsigned i=1;i<sec_count;i++) {
         Section *s=sections+i;
         if(s->name>=sections[shstrings].size) return 0;
         names[i]=(const char *)payload[shstrings]+s->name;
         if(hdr.type!=1) continue;
+        if(!debug_contents(i)) {
+            transform_error="invalid or unsupported compressed debug section";
+            return 0;
+        }
         if(s->type==SYMTAB_SHNDX) {
             if(shndx || s->flags || s->info || s->entsize!=4 || (s->offset&3)) return 0;
             shndx=i;
             continue;
         }
         if(output_format==RAW && s->type!=SYMTAB) continue;
-        if((s->flags&MERGE) && (!s->entsize || s->size%s->entsize)) return 0;
+        if((s->flags&MERGE) && (!s->entsize || prior_size[i]%s->entsize)) return 0;
         if(s->type==SYMTAB) {
             if(symtab || !strings(s->link) || !s->size ||
                s->entsize!=24 || s->size%24 || s->info>s->size/24 || (s->offset&7)) return 0;
@@ -985,7 +1067,7 @@ static int elf_read(void) {
         unsigned type=sections[s->info].type;
         if(!symtab || s->link!=symtab ||
            (type!=PROGBITS && type!=X86_64_UNWIND && type!=NOBITS && !pointer_array(type))) return 0;
-        U64 size=sections[s->info].size;
+        U64 size=prior_size[s->info];
         const Reloc *r=(const Reloc *)payload[i];
         for(unsigned j=0;j<s->size/24;j++) {
             unsigned width=reloc_width((U32)r[j].info);
@@ -1281,6 +1363,8 @@ static const char *section_files(void) {
                 continue;
             }
             if(!selected(r->name)) return "cannot update an excluded section";
+            if((sections[idx].flags&SHF_COMPRESSED) || starts(names[idx],".zdebug"))
+                return "decompress debug sections before updating them";
             updated[idx]=1;
             prior_size[idx]=sections[idx].size;
         } else {
@@ -1354,7 +1438,6 @@ static int load_addresses(void) {
 
 // BFD reverses complete groups before selecting bytes. Work from the
 // original buffer so --dump-section still sees the unmodified input.
-static const char *transform_error;
 static unsigned byte_size(unsigned size) {
     if(reverse_group && size%reverse_group) {
         transform_error="section length must be divisible by --reverse-bytes";
@@ -1517,7 +1600,7 @@ static int layout(void) {
                 return 0;
             }
             unsigned target=out->info;
-            U64 size=sections[target].size;
+            U64 size=updated[target]?sections[target].size:prior_size[target];
             out->info=new_index[target];
             const Reloc *r=(const Reloc *)payload[i];
             for(unsigned j=0;j<out->size/24;j++) {
@@ -1534,6 +1617,8 @@ static int layout(void) {
         }
         const Rule *rename=i<original_count?find_rule(RENAME,names[i]):0;
         const Rule *flags=find_rule(FLAGS,names[i]);
+        if(((out->flags&SHF_COMPRESSED) || starts(names[i],".zdebug")) &&
+           (transform() || flags || (rename && rename->flags>=0))) return 0;
         if(rename || flags) {
             if(out->type!=PROGBITS && out->type!=NOBITS &&
                (out->type!=GROUP || flags || rename->flags>=0)) return 0;
@@ -1861,6 +1946,7 @@ static int emit_elf(void) {
         const char *prefix=prefix_for(target);
         int p;
         if(target!=i && ((prefix && *prefix) ||
+           (decompress && starts((const char *)payload[shstrings]+sections[target].name,".zdebug")) ||
            find_rule(RENAME,(const char *)payload[shstrings]+sections[target].name))) {
             p=reserve(5,1);
             if(p<0) return 0;
@@ -2510,6 +2596,7 @@ static const char *rewrite_object(const char *src) {
         return "split DWARF requires ELF64 input and output";
     if(debug_only && (coff || output_format==RAW || output_format==COFF))
         return "separate debug information requires ELF64 output";
+    if(decompress && coff) return "debug decompression requires ELF64 input";
     if(!coff) original_count=sec_count;
     if(only) {
         for(unsigned i=1;i<original_count;i++)
@@ -2860,7 +2947,7 @@ static const char *ar_import(Archive *a,ArMember *m) {
     if(off!=end) return "unexpected short import data";
     if(section_edits() || entry_edits()) return "cannot change addresses in a COFF import";
     if(transform()) return "cannot transform bytes in a COFF import";
-    if(input_format==ELF || output_format==ELF || elf_rules || debug_only || dwo || editing)
+    if(input_format==ELF || output_format==ELF || elf_rules || debug_only || dwo || editing || decompress)
         return "ELF operation on a COFF import";
     // Neither the public thunk nor its IAT slot can be independently
     // removed or renamed without changing the meaning of the record.
@@ -3160,6 +3247,7 @@ int object_main(const char *args,int strip) {
               "  --localize-symbols|--globalize-symbols|--keep-global-symbols|--weaken-symbols file\r\n"
               "  --add-section name=file   --update-section name=file\r\n"
               "  --extract-dwo  (retain split DWARF sections only)\r\n"
+              "  --decompress-debug-sections  (ELF64 zlib DWARF)\r\n"
               "  --add-gnu-debuglink file\r\n"
               "  --dump-section name=file   --set-section-flags name=flags\r\n");
         print("  -g  -x  -X  -R section  -N symbol  -K symbol  --keep-file-symbols  -v\r\n"

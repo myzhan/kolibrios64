@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as directory:
     shutil.copyfile(root / 'user/common/coff-tools.h', work / 'coff-tools.h')
     src = Path(shutil.copyfile(app / 'objcopy.c', work / 'objcopy.c'))
     code = compile_c(src, args.clang, extra_flags=('-Werror',))
-generated = fasm_source(code, 'objtool', 'tool_bss', read_only_tables=True)
+generated = fasm_source(code, 'objtool', 'object_bss', read_only_tables=True)
 target = app / 'core.inc'
 if args.check:
     if target.read_text() != generated:
