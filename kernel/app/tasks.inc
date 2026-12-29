@@ -158,6 +158,11 @@ virtual at 0
         window_top       dd ?
         window_width     dd ?
         window_height    dd ?
+        ; Half-open client bounds while window_dirty = 2.
+        window_damage_x  dd ?
+        window_damage_y  dd ?
+        window_damage_x2 dd ?
+        window_damage_y2 dd ?
         window_min_size  dd ?            ; nonzero enables client reflow
         window_normal_size dd ?          ; last requested unmaximized client
         window_grab_x    dd ?

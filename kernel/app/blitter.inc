@@ -82,7 +82,7 @@ app_blitter:
         add     r12,r14
         dec     r15d
         jnz     .check
-        jmp     app_h_blit.row_loop
+        jmp     app_h_blit.region_start
 .unsupported:
         mov     eax,APP_ENOTSUP
         jmp     app_h_blit.out

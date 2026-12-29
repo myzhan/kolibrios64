@@ -35,14 +35,31 @@ def maximized_fixture():
         '; GENERATED_CASES', '\n'.join(cases))
 
 
+def damage_fixture():
+    """Reference the union of dirty client bounds minus opaque windows."""
+    pixels = [0xaa004000] * (32*40)
+    for y in range(25, 38):
+        for x in range(3, 28):
+            if ((18 <= x < 24 and y < 30) or (6 <= x < 12 and y < 29)
+                    or (9 <= x < 15 and y < 34)):
+                continue
+            pixels[y*32+x] = 0x55000000 + (y-24)*28 + x
+    rows = ['        dd ' + ','.join(map(hex, pixels[i:i+32]))
+            for i in range(0, len(pixels), 32)]
+    return (here/'client-damage-fixture.inc').read_text().replace(
+        '; GENERATED_DAMAGE', '\n'.join(rows))
+
+
 def check(art, bin_dir, disk):
     fixture = hardware['fixture_kernel'](art, bin_dir, [
         ('app/data.inc', 'app_window_row:', '''fixture_client rb window_height-window_mode+4
 align 4
 fixture_resampled dd 0
 fixture_client_target rd 32*40
+FIXTURE_BYTES = window_behind-task_status+8
+fixture_layers rb 4*FIXTURE_BYTES
 app_window_row:'''),
-        ('app/window.inc', 'app_window_draw_client:', maximized_fixture() + 'app_window_draw_client:'),
+        ('app/window.inc', 'app_window_draw_client:', maximized_fixture() + damage_fixture() + 'app_window_draw_client:'),
         ('app/window.inc', '        mov     r11d,eax\n        imul    eax, [rbp + window_width]',
          '        inc     dword [fixture_resampled]\n        mov     r11d,eax\n        imul    eax, [rbp + window_width]'),
         ('desktop/desktop.inc', 'call    video_boot_desktop',
@@ -82,6 +99,8 @@ app_window_row:'''),
         hardware['wait_frame'](art, 'gop-damage',
                                lambda frame: pixel(frame) == b'\xff\x00\xff')
         assert b'MAXIMIZED-CLIENT-OK' in serial.read_bytes()
+        assert b'CLIENT-DAMAGE-OK' in serial.read_bytes()
+        print('PASS merged client damage, overlapping layers, shade and transparency fallback')
         print('PASS maximized opaque and OR clients, native copy, repeated rows, reduction and clipping')
         ui = desktop['Desktop'](art)
         ui.click(32, 754)

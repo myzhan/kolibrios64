@@ -190,7 +190,12 @@ end iterate
         add     r13,r14
         dec     r15d
         jnz     .row
-        jmp     app_h_blit.done
+        mov     r10d,[r12+CPU_FRAME_R10]
+        movzx   r11d,r10w
+        shr     r10d,16
+        mov     r8d,ebp
+        mov     r9d,[rsp+32]
+        jmp     app_h_blit.region
 
 ; Indexed pixels share bytes, gray (9) is one byte, 555 (15) one word.
 .storage db 0,1,2,0,4,0,0,0,8,8,5 dup 0,16,16,7 dup 0,24,7 dup 0,32

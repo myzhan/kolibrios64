@@ -46,6 +46,7 @@ fixture_maximized:
         lea     rax,[.end]
         cmp     r12,rax
         jb      .next
+        call    fixture_damage
         lea     rsi,[.pass]
         call    com1_puts
 .fail:

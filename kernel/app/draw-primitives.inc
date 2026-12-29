@@ -21,7 +21,11 @@ app_draw_primitive:
         mov     eax,esi
         mov     edx,ebx
         call    .store
-        jmp     app_h_blit.done
+        mov     r10d,esi
+        mov     r11d,ebx
+        mov     r8d,1
+        mov     r9d,1
+        jmp     app_h_blit.region
 
 ; EAX, EDX = checked client coordinates. An inverted pixel reads from the
 ; window's backing, even if another window currently covers this point.
@@ -56,6 +60,8 @@ app_draw_primitive:
         jz      app_h_blit.ok
         test    r13d,r13d
         jz      app_h_blit.ok
+        mov     r14d,ebx
+        mov     r15d,r13d
         imul    ebx,r10d
         add     ebx,esi
         lea     rdi,[rdi+rbx*4]
@@ -76,7 +82,11 @@ app_draw_primitive:
 .next_row:
         dec     r13d
         jnz     .row
-        jmp     app_h_blit.done
+        mov     r10d,esi
+        mov     r11d,r14d
+        mov     r8d,r12d
+        mov     r9d,r15d
+        jmp     app_h_blit.region
 
 ; __sys_draw_line advances along the longer axis, from low to high.
 ; Transform steep lines once, so every octant shares the 16.16 stepper.

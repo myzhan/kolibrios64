@@ -245,10 +245,19 @@ if defined K64_RUNTIME
         shl     esi,2
         mov     r14d,ebx
         shl     r14,2                   ; ordinary BLIT uses packed source rows
+.region_start:
+        ; Both copy paths have validated every row. Retain the actual
+        ; clipped destination until the entire copy has succeeded.
+        mov     r12,rdi
+        mov     r15d,ebp
 end if
 .row_loop:
         test    ebp, ebp
+if defined K64_RUNTIME
+        jz      .copied
+else
         jz      .done
+end if
         mov     rcx, r13
 if defined K64_RUNTIME
         mov     rdx,rdi
@@ -279,8 +288,24 @@ else
 end if
         dec     ebp
         jmp     .row_loop
+if defined K64_RUNTIME
+.copied:
+        mov     rax,[app_window_running]
+        sub     r12,[rax+window_pixels]
+        mov     eax,r12d
+        xor     edx,edx
+        div     esi                     ; backing stride in bytes
+        shr     edx,2
+        mov     r10d,edx
+        mov     r11d,eax
+        mov     r8d,ebx
+        mov     r9d,r15d
+        jmp     .region
+end if
 .done:
 if defined K64_RUNTIME
+        xor     r8d,r8d                 ; other renderers request the full client
+.region:
         call    app_window_present
 end if
         inc     qword [app_blit_count]

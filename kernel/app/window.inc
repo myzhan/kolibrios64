@@ -173,11 +173,7 @@ app_window_unlink:
 .out:
         ret
 
-; Defer drawing until all applications have yielded this tick.
-app_window_present:
-        mov     rax, [app_window_running]
-        mov     byte [rax + window_dirty], 1
-        ret
+include 'window-damage.inc'
 
 ; Repaint the base after a window changes geometry or order. Otherwise
 ; composite only changed clients and any window covering them.
@@ -239,7 +235,7 @@ app_window_flush:
         mov     r13d,1
 .background_dirty:
         cmp     byte [rax+window_dirty],0
-        jne     .full
+        jne     .stack_update
 .behind:
         mov     rax,[rax+window_behind]
         jmp     .background
@@ -277,7 +273,7 @@ app_window_flush:
         cmp     byte [rbp + window_dirty], 0
         je      .out
         test    r13d, r13d
-        jnz     .full
+        jnz     .stack_update
         cmp     byte [rbp+window_composite],WINDOW_COMPOSITE_OPAQUE
         jne     .full
         cmp     qword [rbp+window_shape_mask],0
@@ -285,13 +281,26 @@ app_window_flush:
         call    app_window_erase_pointer
         cmp     byte [rbp+window_mode],APP_WINDOW_NORMAL
         jne     .max_damage
-        call    app_window_normal_client
-        jmp     .mark_client
+        xor     ecx,ecx                ; no window above the foreground client
+        call    app_client_update
+        jmp     .overlay
+.stack_update:
+        ; A saved drag snapshot includes lower clients. Rebuild it if
+        ; any of them changes during the grab.
+        cmp     qword [app_window_drag_owner],0
+        jne     .full
+        cmp     qword [app_drag_saved],0
+        jne     .full
+        cmp     qword [app_input_panel],0
+        jne     .full
+        call    app_window_erase_pointer
+        call    app_stack_update
+        jc      .full
+        jmp     .overlay
 .max_damage:
         cmp     byte [rbp+window_mode],APP_WINDOW_MAX
         jne     .overlay                ; shaded windows have no client
         call    app_window_max_client
-.mark_client:
         call    video_damage_rect
         call    app_window_draw_client
         jmp     .overlay
