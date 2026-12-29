@@ -59,6 +59,10 @@ NEC8 诊断盘在已识别的 Coffee Lake 原生 4K 桌面默认开启 Inset pan
 
 内核按 [i915 的 Coffee Lake S、H、U 设备表](https://github.com/torvalds/linux/blob/v6.6/include/drm/i915_pciids.h)检查集显。仅在固件已经通过外接 DP 单流输出，并且线性主平面的地址、像素排列、行距和尺寸与 GOP 一致时启用。端口范围为 DDI B、C、D。保留原有模式、时钟、地址映射和链路训练结果。固件选择了其他输出或配置无法确认时继续使用普通 GOP。
 
+照片中的 `8086:3E91` 是 PCI 厂商和设备编号。前者代表 Intel，后者在 [i3-9100T 规格表](https://www.intel.com/content/www/us/en/products/sku/134871/intel-core-i39100t-processor-6m-cache-up-to-3-70-ghz/specifications.html) 中对应 UHD Graphics 630。可在原生 4K 桌面打开 VMODE 查看光标状态。将鼠标移到壁纸上，等片刻再打开窗口。读回已生效的光标地址后显示 `Cursor: Intel hardware`。显示 `Cursor: software` 时由 CPU 绘制指针。
+
+驱动参照 [i915 光标寄存器](https://github.com/torvalds/linux/blob/v6.12/drivers/gpu/drm/i915/display/intel_cursor_regs.h)和[更新顺序](https://github.com/torvalds/linux/blob/v6.12/drivers/gpu/drm/i915/display/intel_cursor.c#L680-L715)，仅在固件保留了空闲光标平面、足够的显示缓冲和水位配置，且 GOP 画面末尾有至少 16 KiB 页对齐空间时，才尝试显示 64×64 ARGB 默认箭头。驱动保留原有显存映射和水位。自定义指针、缩放、Safe Area 及硬件回读异常均使用软件路径。窗口合成仍由 CPU 执行，原生 BGRX 路径按变化范围用 SSE2 比较像素。
+
 驱动按 [Gen9 显示寄存器](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/i915_reg.h)读取链路时钟、M/N 及水平和垂直总周期，计算标称刷新率。桌面有改动时，硬件帧号变化可提前触发一次提交。计数停滞仍有定时更新，电源或输出关闭后退回 GOP 定时路径。此机制不保证垂直消隐期间完成拷贝。
 
 内核通过 [AUX 控制器](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_dp_aux.c)读取 [DPCD](https://github.com/torvalds/linux/blob/v6.6/include/drm/display/drm_dp.h) 接收能力、当前配置及各通道锁定和对齐状态。使用端口对应的同名 AUX 通道，特殊主板布线尚需实测。定期读取 [SPT/CNP 热插拔状态](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_hotplug_irq.c)。仅在先前确认收发两端时钟、通道和帧格式一致，HPD 有效且使用 8b/10b 后才启用恢复写入。

@@ -221,6 +221,8 @@ fixture_cfl:
         cmp     dword [cfl_sink], 0x04141207
         mov     ebp, 10
         jne     .failed
+        call    fixture_cursor
+        jc      .failed
         ; A stopped counter retains damage until the timer expires.
         ; Wrap to zero must release it immediately.
         mov     byte [fixture_in_test], 1

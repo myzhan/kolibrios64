@@ -135,7 +135,11 @@ def check(work, bin_dir):
     hda_path = 'drivers/audio/hda.inc'
     hda = (ROOT / 'kernel' / hda_path).read_text()
     simulated = driver.replace('call    pci_cfg_read', 'call    fixture_cfl_cfg')
+    cursor = 'drivers/video/intel-cfl-cursor.inc'
     edits = [
+        (cursor, 'call    vmm_map_mmio', 'call    fixture_cursor_map'),
+        (cursor, 'call    vmm_unmap_page', 'dec     dword [fixture_cursor_pages]'),
+        (cursor, 'mov     r13,CFL_CURSOR_VA', 'lea     r13,[fixture_cursor_store]'),
         # Exercise the NEC8 boot default without injecting USB diagnostics.
         ('video/display-mode.inc', 'if defined K64_USB_DIAG', 'if 1'),
         # Measure the actual comparison span, then check every logical
@@ -204,6 +208,7 @@ def check(work, bin_dir):
          + (HERE / 'intel-dp-audio-fixture.inc').read_text()
          + (HERE / 'intel-dp-pcm-fixture.inc').read_text()
          + (HERE / 'intel-dp-wake-fixture.inc').read_text()
+         + (HERE / 'intel-cursor-fixture.inc').read_text()
          + (HERE / 'intel-cfl-fixture.inc').read_text() + '\ncfl_init:'),
         ('video/data.inc', 'cfl_active:             db 0', '''cfl_active:             db 0
 fixture_in_test db 0
@@ -266,6 +271,9 @@ fixture_offset dd 0
 fixture_data dq fixture_single
 ''' + edid_fixtures() + '''
 fixture_mapped dd 0
+fixture_cursor_pages dd 0
+fixture_cursor_fail dd -1
+fixture_cursor_store rb 16384
 fixture_fail_at dd 0
 fixture_lock dd 0
 align 4096
@@ -455,7 +463,7 @@ fixture_regs rb 0xc5000'''),
         crossings = [i for i in range(active[0], end) if samples[i] <= 0 < samples[i+1]]
         assert sum(63 <= b-a <= 65 for a, b in zip(crossings, crossings[1:])) >= 220
     print('PASS F8 guest PCM via QEMU HDA, left then right at 750 Hz')
-    print('PASS simulated Coffee Lake DP, fallback, AUX, hotplug, HPD-high retraining backoff, multi-block EDID, '
+    print('PASS simulated Coffee Lake DP, hardware cursor resources, latch and rollback, fallback, AUX, hotplug, HPD-high retraining backoff, multi-block EDID, '
           'DDC segments, 1..15 byte replies, partial STOP, malformed replies, malformed CTA, HF-EEODB counts, DisplayID 1.3/2.0 audio, retries, HDA mirror, '
           'DP route, PCM IEC coding type, format, full packet restore, '
           'InfoFrame transmit loss and recovery, '

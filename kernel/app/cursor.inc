@@ -321,11 +321,15 @@ app_window_place_pointer:
         cmp     ax,cx
         jae     .standard
 .custom:
+        call    cfl_cursor_hide
         call    app_window_draw_cursor
         cmp     qword [app_cursor_saved],0
         jne     .damage
         jmp     .out
 .standard:
+        call    cfl_cursor_place
+        test    eax,eax
+        jnz     .hardware
         mov     rcx,[desktop_cursor_x]
         mov     rdx,[desktop_cursor_y]
         call    desktop_cursor_place
@@ -342,6 +346,7 @@ app_window_place_pointer:
 .damage:
         lea     rcx,[app_cursor_saved_x]
         call    video_damage_saved
+.hardware:
         xor     eax,eax
 .out:
         app_leave

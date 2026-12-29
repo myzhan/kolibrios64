@@ -318,6 +318,9 @@ video_display_mode:
         cmp     byte [cfl_active],0
         je      .result
         or      edx,DISPLAY_INTEL_DP
+        cmp     byte [cfl_cursor_latched],0
+        je      .result
+        or      edx,DISPLAY_INTEL_CURSOR
 .result:
         cmp     dword [video_follow_output],0
         je      .packed

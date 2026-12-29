@@ -173,6 +173,8 @@ end if
 if defined K64_RUNTIME
         mov     rax, [r12 + VIDEO_BOOTINFO.gop_framebuffer_addr]
         mov     [video_gop_pa], rax
+        mov     rcx,[r12 + VIDEO_BOOTINFO.gop_framebuffer_size]
+        mov     [video_gop_bytes],rcx
         and     eax, VIDEO_PAGE_SIZE-1
         mov     rcx, VIDEO_GOP_VA
         add     rax, rcx

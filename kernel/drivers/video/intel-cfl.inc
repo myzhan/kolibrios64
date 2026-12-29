@@ -88,6 +88,7 @@ cfl_init:
         mov     [cfl_refresh], eax
         mov     [cfl_regs], r14
         call    cfl_monitor_start
+        call    cfl_cursor_init
         jmp     .out
 .unmap:
         test    ebx, ebx
@@ -488,3 +489,4 @@ cfl_frame:
         ret
 
 include 'intel-cfl-link.inc'
+include 'intel-cfl-cursor.inc'

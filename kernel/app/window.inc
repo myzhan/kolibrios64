@@ -183,6 +183,7 @@ app_window_present:
 ; composite only changed clients and any window covering them.
 app_window_flush:
         app_enter
+        call    cfl_cursor_poll
         call    desktop_cursor_sync
         cmp     byte [app_fullscreen_visible], 0
         jne     .out

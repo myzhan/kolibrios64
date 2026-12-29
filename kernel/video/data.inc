@@ -27,6 +27,16 @@ video_selftest_mask:    dq 0
 if defined K64_RUNTIME
 video_gop_va:           dq 0
 video_gop_pa:           dq 0
+video_gop_bytes:        dq 0
+cfl_cursor_pipe:        dq 0
+cfl_cursor_check:       dq 0
+cfl_cursor_offset:      dd 0
+cfl_cursor_old_base:    dd 0
+cfl_cursor_old_pos:     dd 0
+cfl_cursor_ready:       db 0
+cfl_cursor_active:      db 0
+cfl_cursor_latched:     db 0
+align 8
 cfl_pipe_base:          dq 0
 cfl_regs:               dq 0
 cfl_next_poll:          dq 0

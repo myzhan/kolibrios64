@@ -146,6 +146,7 @@ app_h_fullscreen:
         call    video_blit_rect
         test    eax, eax
         jnz     .notready
+        call    cfl_cursor_hide
         mov     qword [app_cursor_saved],0
         mov     dword [app_fullscreen_rows], 0
         mov     ecx, [app_fullscreen_width]
