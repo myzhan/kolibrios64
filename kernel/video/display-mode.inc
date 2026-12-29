@@ -151,7 +151,7 @@ video_display_mode:
         cmp     qword [app_fullscreen_owner],0
         jne     .busy
         mov     rax,[r12+CPU_FRAME_RDX]
-        cmp     rax,GOP_VIEW_SAFE
+        cmp     rax,GOP_VIEW_INSET
         ja      .invalid
         cmp     al,[video_gop_viewport]
         je      .unchanged
@@ -314,7 +314,7 @@ video_display_mode:
         mov     ecx,[video_gop_height]
         movzx   edx,byte [video_gop_viewport]
         shl     edx,14
-        or      edx,DISPLAY_GOP or DISPLAY_VIEWPORT
+        or      edx,DISPLAY_GOP or DISPLAY_VIEWPORT or DISPLAY_INSET_PANEL
         cmp     byte [cfl_active],0
         je      .result
         or      edx,DISPLAY_INTEL_DP
@@ -401,6 +401,16 @@ video_boot_desktop:
         test    eax,eax
         jnz     .done
         mov     dword [video_follow_output],1
+if defined K64_USB_DIAG
+        ; On the NEC8 diagnostic image, keep the launcher and clock
+        ; inside the tested 4K safe rectangle without scaling the desktop.
+        cmp     dword [video_logical_width],3840
+        jb      .done
+        cmp     dword [video_logical_height],2160
+        jb      .done
+        mov     eax,GOP_VIEW_INSET
+        jmp     video_gop_set_viewport
+end if
 .done:
         ret
 

@@ -294,7 +294,17 @@ video_gop_cycle_viewport:
         mov     eax, GOP_VIEW_FIT
 .apply:
 video_gop_set_viewport:
+        mov     dl,[video_gop_viewport]
         mov     [video_gop_viewport], al
+        cmp     dl,GOP_VIEW_INSET
+        je      .layout
+        cmp     al,GOP_VIEW_INSET
+        jne     video_request_full_redraw
+.layout:
+        video_enter
+        inc     dword [app_redraw_generation]
+        call    desktop_taskbar_publish.geometry
+        video_leave
         jmp     video_request_full_redraw
 
 ; Force the next presentation to rewrite the complete output, even if

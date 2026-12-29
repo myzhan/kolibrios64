@@ -8,4 +8,5 @@ GOP_DESKTOP_HEIGHT = 768
 GOP_VIEW_FIT = 0
 GOP_VIEW_FILL = 1
 GOP_VIEW_SAFE = 2
+GOP_VIEW_INSET = 3              ; Fill the output, inset the desktop panel only
 GOP_SAFE_INSET_DIVISOR = 20       ; five percent per edge

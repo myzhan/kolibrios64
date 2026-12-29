@@ -202,6 +202,8 @@ align 4
 classic_shortcut_step dd CLASSIC_CELL
 classic_menu_left dd CLASSIC_MENU_X
 classic_menu_row_h dd CLASSIC_ROW_H
+desktop_bar_x dd 0
+desktop_bar_inset_y dd 0
 desktop_bar_y dd CLASSIC_BAR_Y
 desktop_bar_h dd TASKBAR_DEFAULT_HEIGHT
 desktop_bar_button_y dd CLASSIC_BAR_Y+3

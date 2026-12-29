@@ -8,12 +8,16 @@ TASKBAR_FOLD_W = 10
 desktop_taskbar_width:
         mov     eax,[desktop_bar_width_request]
         mov     ecx,[video_logical_width]
+        sub     ecx,[desktop_bar_x]
+        sub     ecx,[desktop_bar_x]
         test    eax,eax
         cmovz   eax,ecx
         cmp     eax,ecx
         cmova   eax,ecx
         mov     [desktop_bar_w],eax
-        mov     dword [desktop_bar_tasks_left],APP_WINDOW_TASK_X
+        mov     edx,[desktop_bar_x]
+        add     edx,APP_WINDOW_TASK_X
+        mov     [desktop_bar_tasks_left],edx
         mov     dword [desktop_bar_first],0
         mov     ecx,[desktop_bar_capacity]
         sub     eax,APP_WINDOW_TASK_X+APP_WINDOW_TRAY_W
@@ -82,12 +86,14 @@ desktop_taskbar_pages:
         cmp     eax,[app_button_count]
         jae     .out
         sub     rsp,40
-        mov     ecx,APP_WINDOW_TASK_X+3
+        mov     ecx,[desktop_bar_x]
+        add     ecx,APP_WINDOW_TASK_X+3
         mov     edx,[desktop_bar_label_y]
         mov     r8d,[desktop_bar_page_color]
         lea     r9,[taskbar_left_arrow]
         call    classic_text
         mov     ecx,[desktop_bar_w]
+        add     ecx,[desktop_bar_x]
         sub     ecx,APP_WINDOW_TRAY_W+TASKBAR_PAGE_W-3
         mov     edx,[desktop_bar_label_y]
         mov     r8d,[desktop_bar_page_color]
@@ -100,11 +106,12 @@ desktop_taskbar_pages:
 ; The little restore tab stays against the requested screen edge.
 desktop_taskbar_fold_draw:
         desktop_enter
-        xor     ebx,ebx
+        mov     ebx,[desktop_bar_x]
         lea     rbp,[taskbar_right_arrow]
         cmp     dword [desktop_bar_folded],0
         jl      .draw
         mov     ebx,[video_logical_width]
+        sub     ebx,[desktop_bar_x]
         sub     ebx,TASKBAR_FOLD_W
         lea     rbp,[taskbar_left_arrow]
 .draw:

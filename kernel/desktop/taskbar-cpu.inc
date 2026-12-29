@@ -69,6 +69,7 @@ desktop_cpu_meter_draw:
         jz      .out
         desktop_enter
         mov     ecx,[desktop_bar_w]
+        add     ecx,[desktop_bar_x]
         sub     ecx,DESKTOP_SCREEN_W-973
         mov     edx,[desktop_bar_button_y]
         mov     r8d,7
@@ -89,6 +90,7 @@ desktop_cpu_meter_draw:
         add     edx,[desktop_bar_button_h]
         sub     edx,eax
         mov     ecx,[desktop_bar_w]
+        add     ecx,[desktop_bar_x]
         sub     ecx,DESKTOP_SCREEN_W-973
         mov     r8d,7
         mov     eax,[desktop_bar_cpu_color]

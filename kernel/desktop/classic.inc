@@ -411,6 +411,7 @@ desktop_classic_menu_click:
         jnc     .item
         cmp     dword [desktop_bar_folded],0
         jne     .expand
+        sub     ecx,[desktop_bar_x]      ; controls use panel-relative coordinates
         cmp     ecx,TASKBAR_FOLD_W
         jae     .menu
         test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_MIN_LEFT

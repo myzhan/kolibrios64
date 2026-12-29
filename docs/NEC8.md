@@ -47,6 +47,8 @@ HWPROBE 中 Output 是物理输出，Desktop 是桌面实际绘制的分辨率�
 
 按 Win+R 输入 `vmode` 并回车打开 Video Mode。F6 在匹配输出和恢复 1024×768 之间切换。自动匹配只改变桌面绘制尺寸，保留固件已设置的 DP 时序。
 
+NEC8 诊断盘在已识别的 Coffee Lake 原生 4K 桌面默认开启 Inset panel。任务栏左右各留 192 像素，底部留 108 像素，壁纸铺满屏幕。最大化窗口使用内收后的工作区。按 F10 可恢复 Fit，再按 F10 内移任务栏。只在当前会话生效。
+
 在 VMODE 按 F9 或点右侧按钮切到 Safe Area，再按一次恢复 Fit。Safe Area 给每边留出 5% 黑边，便于判断屏幕边缘是否被裁掉。Ctrl+Alt+F9 仍可循环切换 Fit、Fill、Safe Area。
 
 ## Coffee Lake 显示链路

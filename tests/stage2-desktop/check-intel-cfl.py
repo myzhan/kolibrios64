@@ -136,6 +136,8 @@ def check(work, bin_dir):
     hda = (ROOT / 'kernel' / hda_path).read_text()
     simulated = driver.replace('call    pci_cfg_read', 'call    fixture_cfl_cfg')
     edits = [
+        # Exercise the NEC8 boot default without injecting USB diagnostics.
+        ('video/display-mode.inc', 'if defined K64_USB_DIAG', 'if 1'),
         # Measure the actual comparison span, then check every logical
         # pixel against the shadow. No counters in the release renderer.
         ('video/gop-update.inc', 'video_gop_native:', """video_gop_native:
@@ -340,6 +342,24 @@ fixture_regs rb 0xc5000'''),
         hw['wait_frame'](art, 'audio-unavailable', unavailable)
         hw['monitor'](art, 'sendkey f7 40')
         hw['wait_frame'](art, 'audio-off', panel)
+        inset_label = nec['viewport_probe']([(16, 'View: Inset panel', '326684', 'f0f0f0')],
+                                            [(516, 132)], native=True)
+
+        def inset(ppm):
+            if not (panel(ppm) and inset_label(ppm)):
+                return False
+            _, _, rgb = hw['runtime']['parse_ppm'](ppm)
+            def pixel(x, y):
+                at = (3840*y+x)*3
+                return rgb[at:at+3].hex()
+            return (pixel(192, 2024) == '505f7e' and pixel(224, 2037) == '006400'
+                    and pixel(3647, 2051) == '505f7e' and pixel(1620, 2052) != '000000'
+                    and pixel(1620, 2159) != '000000' and pixel(0, 2024) != '000000')
+
+        hw['wait_frame'](art, 'inset-boot', inset)
+        hw['monitor'](art, 'sendkey f10 40')
+        hw['wait_frame'](art, 'edge', nec['viewport_probe']([
+            (16, 'View: Fit', '326684', 'f0f0f0')], [(516, 132)], native=True))
         # Toggle to the legacy canvas and back. The same glyphs must
         # match both the scaled viewport and the native 1:1 coordinates.
         link_line = [(138, 'Intel DP-B   Pipe A   8 bpc', '326684', 'f0f0f0')]
@@ -402,6 +422,18 @@ fixture_regs rb 0xc5000'''),
         crop = hw['runtime']['crop']
         assert crop(before, 760, 200, 75, 280) == crop(after, 760, 200, 75, 280)
         print('PASS 4K USB title drag, saved rectangle and restoration after release')
+        send('sendkey f10 40')
+        hw['wait_frame'](art, 'inset', inset)
+        # Move to the lower left, then back to the relocated launcher.
+        # The wallpaper must reach the edge without remapping USB input.
+        for _ in range(18):
+            hw['monitor'](art, 'mouse_move -120 120')
+            time.sleep(.055)
+        for step in ('mouse_move 112 -61', 'mouse_move 112 -61', 'mouse_button 1', 'mouse_button 0'):
+            send(step)
+        hw['wait_frame'](art, 'inset-menu', lambda ppm:
+                         crop(ppm, 197, 2010, 1, 1) == bytes.fromhex('bcb5aa'))
+        print('PASS NEC8 inset taskbar at boot, F10 round trip, full bleed and USB menu hit')
     # On monitor shutdown QEMU may leave the RIFF length fields unset.
     payload = bytearray((art / 'stereo.wav').read_bytes())
     if payload[:8] == b'RIFF\0\0\0\0' and payload[36:44] == b'data\0\0\0\0':

@@ -45,6 +45,32 @@ desktop_taskbar_menu_launch:
         ret
 
 desktop_taskbar_layout:
+        ; Keep full-resolution scanout and absolute input mapping. Only
+        ; panel geometry and the published work area reserve the inset.
+        mov     dword [desktop_bar_x],0
+        mov     dword [desktop_bar_inset_y],0
+        cmp     byte [video_gpu_online],0
+        jne     .size
+        cmp     byte [video_gop_viewport],GOP_VIEW_INSET
+        jne     .size
+        test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_ENABLED
+        jz      .size
+        mov     ecx,GOP_SAFE_INSET_DIVISOR
+        mov     eax,[video_logical_width]
+        xor     edx,edx
+        div     ecx
+        ; The widest menu branch must still fit on small canvases.
+        mov     edx,[video_logical_width]
+        sub     edx,CLASSIC_MENU_STEP*CLASSIC_MENU_PANELS
+        shr     edx,1
+        cmp     eax,edx
+        cmova   eax,edx
+        mov     [desktop_bar_x],eax
+        mov     eax,[video_logical_height]
+        xor     edx,edx
+        div     ecx
+        mov     [desktop_bar_inset_y],eax
+.size:
         call    desktop_taskbar_width
         xor     edx,edx
         mov     eax,[video_logical_height]
@@ -55,23 +81,35 @@ desktop_taskbar_layout:
         test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_TOP
         jnz     .top
         sub     eax,ecx
+        sub     eax,[desktop_bar_inset_y]
         jmp     .publish
 .top:
         mov     edx,ecx
+        add     edx,[desktop_bar_inset_y]
 .publish:
         mov     [desktop_work_top],edx
         mov     [desktop_work_bottom],eax
         ; Display changes and panel layout changes replace any 48.6 override.
-        mov     dword [app_work_left],0
-        mov     [app_work_top],edx
+        mov     r9d,[desktop_bar_x]
+        mov     [app_work_left],r9d
+        mov     r9d,[desktop_bar_inset_y]
+        cmp     r9d,edx
+        cmovb   r9d,edx
+        mov     [app_work_top],r9d
+        mov     r9d,[desktop_bar_x]
         mov     r8d,[video_logical_width]
+        sub     r8d,r9d
+        sub     r8d,r9d
         mov     [app_work_width],r8d
-        mov     r8d,eax
-        sub     r8d,edx
+        mov     r8d,[video_logical_height]
+        sub     r8d,[desktop_bar_inset_y]
+        cmp     r8d,eax
+        cmova   r8d,eax
+        sub     r8d,[app_work_top]
         mov     [app_work_height],r8d
         test    edx,edx
         jz      .bar
-        xor     eax,eax
+        mov     eax,[desktop_bar_inset_y]
 .bar:
         mov     [desktop_bar_y],eax
         mov     [desktop_bar_h],ecx
@@ -103,6 +141,7 @@ desktop_taskbar_layout:
         mov     eax,[video_logical_width]
         sub     eax,CLASSIC_MENU_STEP*CLASSIC_MENU_PANELS
         mov     ecx,CLASSIC_MENU_X
+        add     ecx,[desktop_bar_x]
         cmp     eax,ecx
         cmova   eax,ecx
         mov     [classic_menu_left],eax
@@ -132,15 +171,21 @@ desktop_taskbar_contains:
         cmp     dword [desktop_bar_folded],0
         je      .full
         mov     eax,ecx
-        jl      .tab
+        jge     .right
+        sub     eax,[desktop_bar_x]
+        jmp     .tab
+.right:
         sub     eax,[video_logical_width]
+        add     eax,[desktop_bar_x]
         add     eax,TASKBAR_FOLD_W
 .tab:
         cmp     eax,TASKBAR_FOLD_W
         jae     .outside
         jmp     .vertical
 .full:
-        cmp     ecx,[desktop_bar_w]
+        mov     eax,ecx
+        sub     eax,[desktop_bar_x]
+        cmp     eax,[desktop_bar_w]
         jae     .outside
 .vertical:
         mov     eax,edx
@@ -187,6 +232,8 @@ desktop_taskbar_draw:
         imul    edx,[video_canvas_stride]
         mov     r8,[video_canvas_ptr]
         add     r8,rdx
+        mov     edx,[desktop_bar_x]
+        lea     r8,[r8+rdx*4]
         mov     r9d,[video_canvas_stride]
         mov     edx,TASKBAR_DEFAULT_HEIGHT
         cld
@@ -229,7 +276,7 @@ desktop_taskbar_draw:
         imul    eax,0x040404
         add     eax,0x687796
         mov     [rsp+32],eax
-        xor     ecx,ecx
+        mov     ecx,[desktop_bar_x]
         mov     edx,[desktop_bar_y]
         add     edx,ebx
         mov     r8d,[desktop_bar_w]
@@ -255,6 +302,7 @@ desktop_taskbar_draw:
         sub     r14d,DESKTOP_SCREEN_W
         add     r14d,[desktop_bar_w]
 .control_x:
+        add     r14d,[desktop_bar_x]
         mov     ecx,r14d
         mov     edx,[desktop_bar_button_y]
         mov     r8d,[rbx+8]
@@ -280,6 +328,7 @@ desktop_taskbar_draw:
         test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_CLOCK
         jz      .done
         mov     ecx,[desktop_bar_w]
+        add     ecx,[desktop_bar_x]
         sub     ecx,DESKTOP_SCREEN_W-987
         mov     edx,[desktop_bar_button_h]
         shr     edx,1
@@ -306,6 +355,7 @@ desktop_taskbar_language:
 .paint:
         sub     rsp,40
         mov     ecx,[desktop_bar_w]
+        add     ecx,[desktop_bar_x]
         sub     ecx,DESKTOP_SCREEN_W-953
         mov     edx,[desktop_bar_button_y]
         mov     r8d,18
@@ -320,6 +370,7 @@ desktop_taskbar_language:
         test    qword [input_kbd_mods],INPUT_MOD_CAPS
         cmovnz  r9,rcx
         mov     ecx,[desktop_bar_w]
+        add     ecx,[desktop_bar_x]
         sub     ecx,DESKTOP_SCREEN_W-955
         mov     edx,[desktop_bar_button_h]
         shr     edx,1

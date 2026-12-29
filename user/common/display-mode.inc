@@ -32,7 +32,8 @@ DISPLAY_DP_LINK = 8
 ; Original 18.24. Set logical desktop and visible output bounds together.
 ; Both axes must fit the current physical mode and desktop canvas range.
 DISPLAY_DRAW_LIMITS = 9
-DISPLAY_VIEWPORT_SET = 10      ; foreground GOP only, RDX 0 Fit, 1 Fill, 2 Safe
+DISPLAY_VIEWPORT_SET = 10      ; foreground GOP only, RDX 0 Fit, 1 Fill, 2 Safe, 3 Inset panel
+DISPLAY_INSET_PANEL = 0x10000  ; QUERY flag, mode 3 available
 DISPLAY_VIEWPORT = 0x2000      ; QUERY flag, RDX bits 14..15 hold the current mode
 DISPLAY_INTEL_DP = 0x1000
 DISPLAY_FOLLOWING = 0x800
