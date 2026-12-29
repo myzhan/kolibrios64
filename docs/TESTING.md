@@ -811,6 +811,14 @@ python3 tools/run-qemu-debug.py --desktop --disk "$art/disk.img" --art-dir "$art
 
 运行 `python3 tests/stage2-desktop/check-gears-4k.py --bin-dir build/fasm2` 在独立的 4K GOP 会话下检查 GCC 版。测试用 fasm2 组装临时加载器，验证全屏、旋转、恢复窗口和退出。
 
+全屏旋转时暂停客机，从 CR3 遍历页表，逐页核对画布、影子缓冲区、全屏缓冲区和窗口。24,457 个物理页必须互不重复，仅允许内核读写，禁止执行。恢复窗口后全屏映射应消失，退出后窗口映射也应消失，画布和影子缓冲区保持原映射。
+
+| 附加参数 | 预期分配 |
+| --- | --- |
+| `--memory 512`（默认） | 全部使用低端物理页 |
+| `--memory 1088` | 将 64 MiB 放在 4 GiB 以上，耗尽后回退到低端物理页 |
+| `--memory 5121` | 全部使用 4 GiB 及以上的物理页 |
+
 运行 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 --jobs 1 gears`。用例先从菜单打开 TinyGL 版，检查暂停、视角、缩放和恢复动画。退出后从运行框打开 `/kolibrios/3d/gears`，检查窗口边界、三个齿轮的轮廓变化、F 切换全屏并恢复，以及再次全屏后按 Esc 返回桌面。
 
 ## QEMU 菜单选择与 Pipet

@@ -41,6 +41,10 @@ include 'pmm.inc'
 include 'bootmap.inc'
 if defined K64_RUNTIME
 include 'highmem.inc'
+else
+; The standalone foundation only provides the identity-mapped pool.
+pmm_alloc_ram = pmm_alloc_page
+pmm_free_ram = pmm_free_page
 end if
 include 'vmm.inc'
 include 'resize.inc'

@@ -4,7 +4,9 @@ import argparse
 import os
 from pathlib import Path
 import runpy
+import re
 import shutil
+import struct
 import subprocess
 import tempfile
 
@@ -54,7 +56,61 @@ def scene(ppm, full=False):
     return gears
 
 
-def check(work, bin_dir, binary):
+PAGE = 4096
+FRAME = 3840 * 2160 * 4
+CANVAS = 0xffffc00040000000
+FULLSCREEN = 0xffffc0004c000000
+SURFACES = 0xffffc00050000000
+STRIDE = 4096 * 3072 * 4
+
+
+def mappings(art):
+    """Snapshot the active CR3 while the guest cannot change tasks or mappings."""
+    monitor = hw['monitor']
+    mask = 0x000ffffffffff000
+    tables = {}
+
+    def table(pa):
+        if pa not in tables:
+            assert 0 < pa < 1 << 32 and not pa % PAGE, hex(pa)
+            path = art/'table.raw'
+            path.unlink(missing_ok=True)
+            monitor(art, f'pmemsave {pa:#x} 0x1000 "{path}"')
+            tables[pa] = struct.unpack('<512Q', path.read_bytes())
+        return tables[pa]
+
+    def frames(start, size):
+        result = {}
+        for va in range(start, start+size, PAGE):
+            pa = root
+            for shift in (39, 30, 21, 12):
+                entry = table(pa)[(va >> shift) & 511]
+                if not entry & 1:
+                    break
+                assert entry & 7 == 3, (hex(va), hex(entry))
+                pa = entry & mask
+                if shift == 12:
+                    assert entry >> 63 and pa, (hex(va), hex(entry))
+                    result[va] = pa
+                else:
+                    assert not entry & 128, (hex(va), hex(entry))
+        return result
+
+    monitor(art, 'stop')
+    try:
+        regs = monitor(art, 'info registers')
+        root = int(re.search(r'\bCR3=([0-9a-fA-F]+)', regs)[1], 16) & mask
+        canvas = frames(CANVAS, 2*FRAME)
+        upload = frames(FULLSCREEN, FRAME)
+        windows = {}
+        for slot in range(26):
+            windows.update(frames(SURFACES + slot*STRIDE, 400*400*4))
+        return canvas, upload, windows
+    finally:
+        monitor(art, 'cont')
+
+
+def check(work, bin_dir, binary, memory):
     fork = Path(os.environ.get('FASM2_DIR', ROOT.parent/'fasm2')).resolve()
     assembler = os.environ.get('FASMG', fork/'build/fasm2-bootstrap/fasmg-macos-x64')
     probe = work/'run.bin'
@@ -70,7 +126,8 @@ def check(work, bin_dir, binary):
     disk.write_bytes(builder['build_image'](manifest=files, include_roms=False)[0])
     art = work/'vm'
     serial = art/'serial.log'
-    with hw['machine'](art, work, disk, machine='q35', memory=512, cpus=4,
+    board = 'q35,max-ram-below-4g=1G' if memory == 1088 else 'q35'
+    with hw['machine'](art, work, disk, machine=board, memory=memory, cpus=4,
                        serial=f'file:{serial}', vga='none',
                        devices=('VGA,vgamem_mb=64,xres=3840,yres=2160',)):
         hw['wait_frame'](art, 'boot', lambda _: serial.is_file() and
@@ -82,10 +139,25 @@ def check(work, bin_dir, binary):
         first = hw['wait_frame'](art, 'fullscreen', lambda ppm: scene(ppm, True))
         hw['wait_frame'](art, 'rotation', lambda ppm:
                          (now := scene(ppm, True)) and all(a != b for a, b in zip(first, now)))
+        canvas, upload, windows = mappings(art)
+        assert len(canvas) == 2*FRAME//PAGE and len(upload) == FRAME//PAGE, (len(canvas),len(upload))
+        assert len(windows) == (400*400*4+PAGE-1)//PAGE, len(windows)
+        pages = list(canvas.values()) + list(upload.values()) + list(windows.values())
+        assert len(pages) == len(set(pages))
+        high = sum(pa >= 1 << 32 for pa in pages)
+        if memory == 512:
+            assert high == 0
+        elif memory == 1088:
+            assert 0 < high <= 64*1024*1024//PAGE < len(pages), high
+        else:
+            assert high == len(pages), (high, len(pages))
+        print('PASS distinct supervisor RW/NX frames, high', high, 'low', len(pages)-high)
         ui.key('f')
         hw['wait_frame'](art, 'restored', scene)
+        assert mappings(art) == (canvas, {}, windows), 'fullscreen release changed live mappings'
         ui.key('esc')
         hw['wait_frame'](art, 'closed', lambda ppm: not scene(ppm))
+        assert mappings(art) == (canvas, {}, {}), 'window surface survived exit'
     print('PASS C Gears on 3840x2160 GOP, three rotating fullscreen meshes, window restore and exit')
 
 
@@ -93,6 +165,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT/'build/fasm2')
     parser.add_argument('--binary', type=Path, default=ROOT/'build/user-gears/gcc.bin')
+    parser.add_argument('--memory', type=int, choices=(512, 1088, 5121), default=512,
+                        help='MiB of guest RAM for low, mixed or high physical backing')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-gears4k.', dir='/tmp') as tmp:
-        check(Path(tmp), args.bin_dir.resolve(), args.binary.resolve())
+        check(Path(tmp), args.bin_dir.resolve(), args.binary.resolve(), args.memory)

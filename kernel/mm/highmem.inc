@@ -231,15 +231,21 @@ mm_high_lookup:
         clc
         ret
 
+; CF = high RAM that is both eligible and currently allocated.
+mm_high_owned:
+        call    mm_high_lookup
+        jnc     .out
+        bt      qword [rdx+MM_HIGH_HALF],r8
+.out:
+        ret
+
 ; Return a kernel CPU pointer in RCX for an owned high frame, or zero.
 ; Low frames remain identity mapped. Never use this result for DMA.
 mm_user_alias:
         mov     rax,rcx
         shr     rax,32
         jz      .out
-        call    mm_high_lookup
-        jnc     .bad
-        bt      qword [rdx+MM_HIGH_HALF],r8
+        call    mm_high_owned
         jnc     .bad
         mov     rax,MM_HIGH_BASE
         add     rcx,rax
@@ -249,8 +255,11 @@ mm_user_alias:
         xor     ecx,ecx
         ret
 
-; The BSP serializes user page allocation. The cursor is a global
+; The BSP serializes RAM allocation. The cursor is a global
 ; bitmap word index. Free rewinds it so recycled pages cannot be missed.
+; Return a physical frame for a CPU mapping. DMA and paging structures
+; that require identity addresses still use pmm_alloc_page.
+pmm_alloc_ram:
 pmm_alloc_user:
         cmp     qword [mm_high_free],0
         je      pmm_alloc_page
@@ -323,6 +332,7 @@ pmm_free_alias:
         mov     rax,rcx
         shr     rax,32
         jz      pmm_free_user.bad
+pmm_free_ram:
 pmm_free_user:
         mov     rax,rcx
         shr     rax,32

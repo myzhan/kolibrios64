@@ -1,4 +1,6 @@
 ; RCX base, EDX target bytes, R8 address of mapped byte count.
+; CPU-only buffers (canvas, shadow, capture, fullscreen, windows and HID
+; layouts) may span both RAM pools. Each leaf stores the full physical address.
 ; Grow without touching existing pages. Roll back the newly mapped tail
 ; on failure. A failed shootdown leaves the tail mapped for later reuse.
 mm_resize_mapping:
@@ -13,7 +15,7 @@ mm_resize_mapping:
         cmp     ebx,r14d
         jae     .trim
 .grow:
-        call    pmm_alloc_page
+        call    pmm_alloc_ram
         test    eax,eax
         jnz     .failed
         mov     rsi,rdx
@@ -28,7 +30,7 @@ mm_resize_mapping:
         jmp     .done
 .free:
         mov     rcx,rsi
-        call    pmm_free_page
+        call    pmm_free_ram
 .failed:
         mov     r15d,MM_ENOMEM
         mov     r14d,ebp
@@ -41,7 +43,7 @@ mm_resize_mapping:
         jnz     .done
         sub     ebx,MM_PAGE_SIZE
         mov     rcx,rdx
-        call    pmm_free_page
+        call    pmm_free_ram
         jmp     .trim
 .done:
         mov     [r13],ebx

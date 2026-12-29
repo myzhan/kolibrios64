@@ -395,6 +395,21 @@ vmm_map_page:
         jne     .invalid
 .flags_ok:
 
+if defined K64_RUNTIME
+        ; A high frame already has a permanent supervisor RW/NX alias.
+        ; A second kernel mapping must have the same permissions.
+        mov     rax,MM_PHYS_LIMIT
+        cmp     r14,rax
+        jb      .low_frame
+        mov     rax,MM_MAP_RW or MM_MAP_NX
+        cmp     r13,rax
+        jne     .permitted
+        mov     rcx,r14
+        call    mm_high_owned
+        jnc     .permitted
+        jmp     .owned_high
+.low_frame:
+end if
         ; ownership: allocated by the public allocator and not pinned
         mov     rbx, r14
         shr     rbx, MM_PAGE_SHIFT
@@ -405,6 +420,9 @@ vmm_map_page:
         bt      qword [mm_bitmap_pinned], rbx
         jc      .permitted
 
+if defined K64_RUNTIME
+.owned_high:
+end if
         ; the address must also fit the CPU physical width
         mov     rax, qword [mm_vmm_state + MM_VMM_STATE.pa_mask]
         not     rax
@@ -696,9 +714,7 @@ if defined K64_RUNTIME
         cmp     r14,rax
         jb      .low_frame
         mov     rcx,r14
-        call    mm_high_lookup
-        jnc     .permitted
-        bt      qword [rdx+MM_HIGH_HALF],r8
+        call    mm_high_owned
         jnc     .permitted
         jmp     .owned_high
 .low_frame:
