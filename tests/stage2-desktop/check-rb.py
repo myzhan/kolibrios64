@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import runpy
 import tempfile
+import time
 
 from fixture_manifest import fixture_manifest
 
@@ -51,6 +52,18 @@ def check(work,bin_dir):
             ui.move(950,658)
 
         first=matches(405,300,labels[0])
+        def desktop_popup(label):
+            # app_desktop_menu_open acts on the press. Keep it down until
+            # RB paints its first row, including during the boot repaint.
+            ui.move(400,280)
+            monitor=setup['RUNTIME']['monitor']
+            try:
+                monitor(ui.art,'mouse_button 2')
+                ui.wait(label,first)
+            finally:
+                monitor(ui.art,'mouse_button 0')
+            time.sleep(.15)  # separate release from the next pointer input
+
         def popup():
             launch()
             ui.wait('RB popup',first)
@@ -59,8 +72,7 @@ def check(work,bin_dir):
         # geometry and text, so a missing executable cannot silently pass.
         setup['RUNTIME']['wait_classic_desktop'](
             ui.art,'rb-ready.ppm',(ROOT/'kernel/desktop/assets/classic-base.bgrx').read_bytes())
-        icons['popup'](ui,400,280)
-        ui.wait('desktop RB opened',first)
+        desktop_popup('desktop RB opened')
         ui.move(950,658)
         for i,value in enumerate(labels):
             ui.wait(value,matches(405,300+15*i,value))
@@ -79,8 +91,7 @@ def check(work,bin_dir):
 
         for i in (0,1,2,3,4,5):
             if i==0:
-                icons['popup'](ui,400,280)
-                ui.wait('desktop RB reopened',first)
+                desktop_popup('desktop RB reopened')
             else:
                 popup()
             if i==5:
