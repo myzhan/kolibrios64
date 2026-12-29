@@ -68,6 +68,17 @@ overflow_builtins += [(sign+op+suffix+'_overflow', op.upper(),
                        kind + (' | VT_UNSIGNED' if sign == 'u' else ''))
                       for op in ('add', 'sub', 'mul') for sign in ('s', 'u')
                       for suffix, kind in (('', 'VT_INT'), ('l', 'VT_LLONG'), ('ll', 'VT_LLONG'))]
+atomic_builtins = {
+    'sync_synchronize': 'FENCE', 'sync_lock_test_and_set': 'EXCHANGE',
+    'sync_lock_release': 'CLEAR', 'sync_val_compare_and_swap': 'CAS_OLD',
+    'sync_bool_compare_and_swap': 'CAS_BOOL', 'atomic_load_n': 'LOAD',
+    'atomic_store_n': 'STORE', 'atomic_exchange_n': 'EXCHANGE',
+    'atomic_compare_exchange_n': 'CAS_EXPECT', 'atomic_thread_fence': 'FENCE',
+    'atomic_signal_fence': 'SIGNAL', 'atomic_test_and_set': 'TEST', 'atomic_clear': 'CLEAR',
+}
+for op in ('add', 'sub', 'and', 'or', 'xor', 'nand'):
+    atomic_builtins.update({f'sync_fetch_and_{op}': op.upper(), f'atomic_fetch_{op}': op.upper(),
+                            f'sync_{op}_and_fetch': op.upper(), f'atomic_{op}_fetch': op.upper()})
 with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     d = Path(tmp)
     for f in src.iterdir():
@@ -151,6 +162,14 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     }
 """ + store_marker)
             if f.name=='libtcc.c':
+                marker='    tcc_define_symbol(s, "__x86_64__", NULL);'
+                assert s.count(marker)==1
+                orders=('RELAXED', 'CONSUME', 'ACQUIRE', 'RELEASE', 'ACQ_REL', 'SEQ_CST')
+                s=s.replace(marker,marker+''.join(
+                    f'\n    tcc_define_symbol(s, "__ATOMIC_{name}", "{i}");'
+                    for i, name in enumerate(orders))+''.join(
+                    f'\n    tcc_define_symbol(s, "__GCC_HAVE_SYNC_COMPARE_AND_SWAP_{width}", "1");'
+                    for width in (1, 2, 4, 8)))
                 s=s.replace('    size_type.t = VT_LLONG;',
                             '    size_type.t = VT_LLONG | VT_LP64_LONG;')
                 # Even an empty section needs a header in the file. Keep
@@ -275,7 +294,8 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
      DEF(TOK_K64_STATIC_ASSERT, "_Static_assert")
      DEF(TOK_K64_ALIGNOF, "_Alignof")'''+''.join(
                     f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")'
-                    for name, _, _ in bit_builtins+overflow_builtins))
+                    for name, _, _ in bit_builtins+overflow_builtins)+''.join(
+                    f'\n     DEF(TOK_k64_{name}, "__{name}")' for name in atomic_builtins))
             if f.name=='tccgen.c':
                 # Keep the C implementation in both the native compiler
                 # and the self-hosted source. A prototype records metadata
@@ -340,13 +360,17 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                              before='                k64_note_effect();\n')
                 s=insert_gen('ST_FUNC void unary(void)\n{',
                              before=''.join((app/name).read_text()+'\n'
-                                            for name in ('builtins.c', 'overflow.c', 'generic.c')))
+                                            for name in ('builtins.c', 'overflow.c', 'generic.c', 'atomic.c')))
                 s=insert_gen('    case TOK_builtin_expect:',before=''.join(
                     f'    case TOK_builtin_{name}: k64_bit_builtin(K64_{op}, {width}); break;\n'
                     for name, op, width in bit_builtins))
                 s=insert_gen('    case TOK_builtin_expect:',before=''.join(
                     f'    case TOK_builtin_{name}: k64_overflow(K64_{op}, {kind}); break;\n'
                     for name, op, kind in overflow_builtins))
+                s=insert_gen('    case TOK_builtin_expect:',before=''.join(
+                    f'    case TOK_k64_{name}: k64_atomic(K64_A_{op}, '
+                    f'{int(name.startswith("atomic_"))}, {int(name.endswith("_fetch"))}); break;\n'
+                    for name, op in atomic_builtins.items()))
                 s=insert_gen('/* Parse GNUC __attribute__ extension.',
                              before=(app/'callbacks.c').read_text()+'\n')
                 s=insert_gen('            if (tcc_state->warn_unsupported)',

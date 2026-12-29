@@ -1192,6 +1192,16 @@ LIBTCCAPI TCCState *tcc_new(void)
     tcc_define_symbol(s, "i386", NULL);
 #elif defined(TCC_TARGET_X86_64)
     tcc_define_symbol(s, "__x86_64__", NULL);
+    tcc_define_symbol(s, "__ATOMIC_RELAXED", "0");
+    tcc_define_symbol(s, "__ATOMIC_CONSUME", "1");
+    tcc_define_symbol(s, "__ATOMIC_ACQUIRE", "2");
+    tcc_define_symbol(s, "__ATOMIC_RELEASE", "3");
+    tcc_define_symbol(s, "__ATOMIC_ACQ_REL", "4");
+    tcc_define_symbol(s, "__ATOMIC_SEQ_CST", "5");
+    tcc_define_symbol(s, "__GCC_HAVE_SYNC_COMPARE_AND_SWAP_1", "1");
+    tcc_define_symbol(s, "__GCC_HAVE_SYNC_COMPARE_AND_SWAP_2", "1");
+    tcc_define_symbol(s, "__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4", "1");
+    tcc_define_symbol(s, "__GCC_HAVE_SYNC_COMPARE_AND_SWAP_8", "1");
 #elif defined(TCC_TARGET_ARM)
     tcc_define_symbol(s, "__ARM_ARCH_4__", NULL);
     tcc_define_symbol(s, "__arm_elf__", NULL);
