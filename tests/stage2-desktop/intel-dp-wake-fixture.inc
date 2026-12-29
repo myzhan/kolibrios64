@@ -95,6 +95,11 @@ fixture_dp_wake_mirror:
         call    fixture_dp_poll
         call    fixture_dp_active
         jne     .bad
+        mov     ebp,195
+        call    fixture_dp_base_only
+        jc      .bad
+        call    fixture_dp_active
+        jne     .bad
         ; A new link rate on the same pipe needs new N/M values even
         ; though none of the old registers have been lost.
         mov     ebp,147
@@ -143,6 +148,92 @@ fixture_dp_wake_mirror:
         stc
         ret
 .seconds db 5,10,20,30,30,0
+
+; HPD never drops. A previously stable receiver loses its audio
+; presence, then supplies only the base EDID for multiple seconds.
+fixture_dp_base_only:
+        sub     rsp,40
+        inc     dword [r14+0x70040]
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_worked],1
+        jne     .bad
+        and     dword [r14+DP_AUD_PIN],not 4
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        lea     rax,[fixture_empty]
+        mov     [fixture_data],rax
+        mov     ebx,[fixture_reads]
+        mov     edi,DP_ROUTE_ATTEMPTS-1
+.burst:
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_scan
+        inc     ebx
+        cmp     ebx,[fixture_reads]
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_NO_PCM
+        jne     .bad
+        dec     edi
+        jnz     .burst
+        cmp     byte [hda_dp_cooldown],5
+        jne     .bad
+        add     qword [fixture_time],IRQ_TICK_HZ*5-2
+        call    fixture_dp_poll
+        cmp     ebx,[fixture_reads]
+        jne     .bad
+        call    fixture_dp_scan
+        inc     ebx
+        cmp     ebx,[fixture_reads]
+        jne     .bad
+        cmp     byte [hda_dp_cooldown],10
+        jne     .bad
+        test    dword [r14+DP_AUD_PIN],4
+        jnz     .bad
+        call    fixture_dp_original
+        jne     .bad
+        lea     rax,[fixture_single]
+        mov     [fixture_data],rax
+        add     qword [fixture_time],IRQ_TICK_HZ*10
+        cmp     byte [hda_dp_only],0
+        je      .mirror
+        mov     edi,[fixture_copies]
+        call    pcm_pending
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        call    fixture_dp_write
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        cmp     edi,[fixture_copies]
+        jne     .bad
+        cmp     byte [r14+0x100],0
+        jne     .bad
+        jmp     .retry
+.mirror:
+        cmp     qword [hda_owner],42
+        jne     .bad
+        cmp     byte [r14+0x100],2
+        jne     .bad
+.retry:
+        cmp     ebx,[fixture_reads]
+        jne     .bad
+        call    fixture_dp_scan
+        add     ebx,2
+        cmp     ebx,[fixture_reads]
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        add     rsp,40
+        clc
+        ret
+.bad:
+        add     rsp,40
+        stc
+        ret
 
 ; A known-good DP-only codec goes away but the port remains connected.
 ; Verify PCM backpressure, restart and replenishment only after a healthy
@@ -283,6 +374,12 @@ fixture_dp_wake_pcm:
         jne     .bad
         inc     edi
         cmp     edi,[fixture_copies]
+        jne     .bad
+        mov     ebp,196
+        call    fixture_dp_base_only
+        jc      .bad
+        call    fixture_dp_write
+        cmp     eax,4
         jne     .bad
         mov     ecx,2
         call    hda_dp_control

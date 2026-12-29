@@ -549,7 +549,7 @@ hda_dp_poll:
         cmp     byte [hda_dp_attempt],DP_ROUTE_ATTEMPTS
         jb      .deadline
         cmp     byte [hda_dp_cooldown],0
-        je      .out                    ; complete EDID without supported PCM
+        je      .out                    ; confirmed unsupported output
         cmp     byte [hda_dp_stalled],0
         je      .deadline
         cmp     edx,[hda_dp_frame]
@@ -661,6 +661,14 @@ hda_dp_backoff:
         jne     .slow
         cmp     byte [hda_dp_incomplete],0
         jne     .slow
+        ; With HPD still asserted a sleeping sink can present a valid
+        ; base block without its previous audio extension. Keep polling
+        ; that previously stable route, never enable it on stale EDID.
+        cmp     byte [hda_dp_worked],0
+        je      .unsupported
+        cmp     byte [hda_dp_last_block],0
+        je      .slow
+.unsupported:
         mov     byte [hda_dp_cooldown],0
         jmp     .schedule
 .slow:
