@@ -1007,7 +1007,7 @@ FTDI 夹具还核对异步 Bit Bang 模式请求、引脚读取、退出时先�
 
 运行 `python3 tests/stage2-desktop/check-network.py /tmp/k64-dhcp --bin-dir build/fasm2 --dhcp`。用例通过 Network devices 发起 DHCP 请求，检查二层和 IPv4 广播、校验和、请求选项、异常或过期回复、NAK、有限重试，以及 ACK 后界面显示的 IPv4 地址、子网掩码、网关和 DNS。
 
-运行 `python3 tests/stage2-desktop/check-dhcp-boot.py --bin-dir build/fasm2` 验证保存和冷启动。用例通过桌面切换 DHCP、静态、禁用和 Auto 模式，每次使用同一份可写 FAT32 磁盘冷启动，核对 DHCP 自动发包、静态 DNS 覆盖、手动恢复和 INI 注释保留。Auto 用例分别提供和省略 DHCP 回复，检查选择顺序、ARP 探测与通告、两种地址冲突、本链路 ICMP 和手动配置接管。
+运行 `python3 tests/stage2-desktop/check-dhcp-boot.py --bin-dir build/fasm2` 验证保存和冷启动。用例通过桌面切换 DHCP、静态、禁用和 Auto 模式，每次使用同一份可写 FAT32 磁盘冷启动，核对 DHCP 自动发包、静态 DNS 覆盖、手动恢复和 INI 注释保留。另以 e1000e 和 NEC8 原始设置冷启动，丢弃首轮请求，拒绝第二轮，再拔插网线，核对新租约、DNS 和静态配置接管。Auto 用例分别提供和省略 DHCP 回复，检查选择顺序、ARP 探测与通告、两种地址冲突、本链路 ICMP 和手动配置接管。
 
 运行 `python3 tests/stage2-desktop/check-dhcp-renew.py --bin-dir build/fasm2` 验证有限租约。隔离 Ethernet 对端使用短租约检查 T1 单播、T2 广播、不同服务器的重绑定回复、续租校验和、重新获取租约，以及旧地址撤销后的 ARP 行为。
 

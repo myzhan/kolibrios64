@@ -2958,7 +2958,7 @@ APP+ 的 ASCII View 可启动原生 x86-64 ASCIIVju。它保留原版两页 CP86
 
 ## 136. IPv4 开机模式与 NETWORK.INI
 
-启动时读取启动卷的 `/SETTINGS/NETWORK.INI`。选中的网卡使用原版的 `[ip1]`，该节没有模式时读取 `[ip?]`。识别静态 IPv4、DHCP、自动配置和禁用 IPv4。`dns_type=static` 可保留手工 DNS。初始镜像使用静态配置，启动 DHCP 失败时保留有效的静态后备设置。
+启动时读取启动卷的 `/SETTINGS/NETWORK.INI`。选中的网卡使用原版的 `[ip1]`，该节没有模式时读取 `[ip?]`。识别静态 IPv4、DHCP、自动配置和禁用 IPv4。`dns_type=static` 可保留手工 DNS。标准模拟器镜像使用静态配置，NEC8 镜像默认 DHCP。仅显式配置的有效静态地址可在等待 DHCP 时用作后备。
 
 Network devices 的 F6 选择开机模式，F5 保存到 INI 并保留其它节和注释。静态模式同时保存四个 IPv4 字段。现有 F2 和 F4 操作在当前会话生效。从可写磁盘启动时保存结果可跨重启。固件 RAM 盘内的文件修改随 RAM 盘生命周期保留。后台续租见 §180。
 

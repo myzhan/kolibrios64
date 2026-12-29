@@ -206,6 +206,41 @@ def boot_test(art, bin_dir):
         assert not any(frame[12:14] == b'\x08\x06' and frame[38:40] == b'\xa9\xfe'
                        for frame in frames(1.1))
 
+    def late_server(folder, send, frames):
+        request, reply = dhcp['exchange'](send, frames, network['checksum'],
+                                          network['GUEST_MAC'], network['PEER_MAC'])
+        # Ignore the entire first transaction. The guest must neither
+        # claim 10.0.2.15 nor need a click to start a new transaction.
+        first = request(1)
+        send(network['arp_request']())
+        assert not any(f[12:14] == network['ARP'] and f[20:22] == b'\0\2'
+                       and f[28:32] == network['GUEST_IP'] for f in frames(.4))
+        assert request(1) == first and request(1) == first
+        second = request(1)
+        assert second != first
+        reply(2, second)
+        assert request(3) == second
+        reply(6, second)
+        # Reconnect during the rejection backoff. No service is running.
+        runtime['monitor'](folder, 'set_link knet off')
+        no_discover(frames)
+        runtime['monitor'](folder, 'set_link knet on')
+        third = request(1)
+        assert third not in (first, second)
+        reply(2, third)
+        assert request(3) == third
+        reply(5, third, unicast=True)
+        ui = open_settings(folder)
+        expect_address(ui, '10.23.7.16')
+        expect(ui, '10.23.7.53', x=378, y=405, color='e9edf2', back='263b4c')
+        ui.key('f2')
+        expect(ui, 'Static settings applied.')
+        runtime['monitor'](folder, 'set_link knet off')
+        no_discover(frames)
+        runtime['monitor'](folder, 'set_link knet on')
+        no_discover(frames)
+        print('PASS NEC8 DHCP-only boot, delayed server, NAK, carrier recovery, DNS and static takeover')
+
     boot('write-dhcp', select_dhcp)
     read_ini(b'dhcp')
     boot('cold-dhcp', from_dhcp)
@@ -216,6 +251,10 @@ def boot_test(art, bin_dir):
     read_ini(b'auto')
     boot('auto-dhcp', from_auto_with_dhcp)
     boot('auto-ll', check_link_local)
+    manifest[SETTINGS] = str(root / 'user/settings/network-nec8.ini')
+    disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+    network['check'](art / 'nec8-dhcp', bin_dir, nic='e1000e', existing_disk=disk,
+                     peer_check=lambda peer, folder: late_server(folder, *network['packet_link'](peer)))
     print('PASS: cold DHCP, saved static IPv4, disabled IPv4, DNS override and INI preservation')
 
 

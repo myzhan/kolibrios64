@@ -71,6 +71,7 @@ net_dhcp_tries:    db 0
 net_dhcp_fixed_dns: dd 0
 net_dhcp_dns_fixed: db 0
 net_dhcp_auto:      db 0
+net_dhcp_retry:     db 0                ; seconds, zero for one-shot and IPv4LL
         align 8
 net_ipv4ll_when:   dq 0
 net_ipv4ll_addr:   dd 0

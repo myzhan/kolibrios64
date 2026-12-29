@@ -63,6 +63,7 @@ net_configure_boot:
         mov     rdx, [net_boot_defaults + 8]
         mov     [net_config_candidate], rax
         mov     [net_config_candidate + 8], rdx
+        xor     r15d, r15d              ; explicit static fallback address
         xor     ebp, ebp
 .field:
         lea     rax, [net_ini_fields]
@@ -86,6 +87,7 @@ net_configure_boot:
         mov     [net_config_candidate + rbp*4], eax
         test    ebp, ebp
         jnz     .next
+        inc     r15d
         mov     qword [net_config_candidate + NET_CFG_GATEWAY], 0
 .next:
         inc     ebp
@@ -97,12 +99,22 @@ net_configure_boot:
         cmp     r12d,NET_BOOT_STATIC
         je      .invalid
         call    net_reset_policy
+        call    net_config_clear
         jmp     .boot_mode
 .apply:
         call    net_reset_policy
+        ; Never claim the emulator's default address on a DHCP-only LAN.
+        cmp     r12d,NET_BOOT_DHCP
+        jne     .install
+        test    r15d,r15d
+        jnz     .install
+        call    net_config_clear
+        jmp     .dns
+.install:
         call    net_config_apply
         cmp     r12d, NET_BOOT_STATIC
         je      .success
+.dns:
         ; The original dns_type=static overrides only DNS in DHCP mode.
         lea     rdi, [net_boot_ini]
         mov     ecx, r13d
@@ -121,13 +133,16 @@ net_configure_boot:
         cmp     ax, 'ic'
         jne     .boot_mode
         mov     byte [net_dhcp_dns_fixed], 1
-        mov     eax, [net_dns]
+        mov     eax, [net_config_candidate + NET_CFG_DNS]
         mov     [net_dhcp_fixed_dns], eax
 .boot_mode:
         cmp     r12d, NET_BOOT_STATIC
         je      .success
         cmp     r12d, NET_BOOT_AUTO
-        jne     .start_dhcp
+        je      .link_local
+        mov     byte [net_dhcp_retry], DHCP_RETRY_MIN
+        jmp     .start_dhcp
+.link_local:
         mov     byte [net_dhcp_auto], 1
         call    net_config_clear
 .start_dhcp:
@@ -148,6 +163,7 @@ net_configure_boot:
 net_reset_policy:
         mov     byte [net_dhcp_dns_fixed],0
         mov     byte [net_dhcp_auto],0
+        mov     byte [net_dhcp_retry],0
         mov     qword [net_dhcp_expiry],0
         mov     dword [net_dhcp_lease],0
         mov     byte [net_dhcp_state],DHCP_IDLE

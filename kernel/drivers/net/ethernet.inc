@@ -559,12 +559,9 @@ net_usb_refresh:
         je      .activate
         mov     byte [usb_net_reset_network],0
         call    net_probe_expire_all
-        mov     byte [net_dhcp_state],DHCP_IDLE
-        mov     qword [net_dhcp_expiry],0
+        call    net_reset_policy
         mov     qword [net_dhcp_t1],0
         mov     qword [net_dhcp_t2],0
-        mov     byte [net_dhcp_auto],0
-        mov     byte [net_dhcp_dns_fixed],0
         call    net_pppoe_reset
         call    net_udp_release_all
         call    net_tcp_release_all
@@ -578,6 +575,16 @@ net_usb_refresh:
         cmp     byte [net_carrier_down],0
         jne     .bind
         call    net_neighbors_clear
+        ; Cancel the retry delay as soon as the physical link returns.
+        cmp     byte [net_dhcp_retry],0
+        je      .pending
+        movzx   eax,byte [net_dhcp_state]
+        sub     eax,DHCP_TIMEOUT
+        cmp     eax,DHCP_REJECTED-DHCP_TIMEOUT
+        ja      .pending
+        mov     byte [net_dhcp_retry],DHCP_RETRY_MIN
+        mov     qword [net_dhcp_when],0
+.pending:
         movzx   eax,byte [net_dhcp_state]
         sub     eax,DHCP_DISCOVER
         cmp     eax,DHCP_REQUEST-DHCP_DISCOVER

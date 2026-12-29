@@ -94,6 +94,9 @@ def check_programs(desktop, diagnostic=False):
                     total += 1
             continue
         expected = host.read_bytes()
+        if diagnostic and path == '/SETTINGS/NETWORK.INI':
+            expected = (ROOT / 'user/settings/network-nec8.ini').read_bytes()
+            assert b'ip_type=dhcp' in expected.splitlines()
         if diagnostic and path == '/SETTINGS/AUTORUN.DAT':
             expected = host.read_text().rstrip().encode() + b'\n/PROGRAMS/TERM.BIN "--exec /programs/hwprobe.bin --audio" 0\n'
         data = desktop.read(path)

@@ -21,6 +21,7 @@ def main():
     builder = runpy.run_path(str(TOOLS / 'build-fat32-image.py'))
     manifest = builder['load_manifest'](ROOT / 'user/desktop-manifest.json')
     manifest = {name: ROOT / path for name, path in manifest.items()}
+    manifest['/SETTINGS/NETWORK.INI'] = ROOT / 'user/settings/network-nec8.ini'
     auto = output / 'autorun.dat'
     startup = manifest['/SETTINGS/AUTORUN.DAT'].read_text().rstrip()
     auto.write_text(startup + '\n/PROGRAMS/TERM.BIN "--exec /programs/hwprobe.bin --audio" 0\n')

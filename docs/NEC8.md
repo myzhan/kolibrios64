@@ -37,6 +37,10 @@ python3 -B tests/stage2-desktop/check-nec8-image.py build/nec-report4k
 
 没有可用时序且启用 K64_GOP_4K 时，先尝试固件提供的 3840×2160 模式。设置失败后继续回退。该选项不会强制新的 DP 时序。当前用 UEFI GOP 帧缓冲，内核可在保留原时序的条件下重新训练已识别的 DP 链路。冷启动自主设定新模式和刷新率切换仍未实现。内核在外接 DP 链路稳定后自动探测显示器音频。打开 VMODE，按 F7 开关音频，按 F8 试听。
 
+## 有线网络
+
+NEC8 镜像的 `/SETTINGS/NETWORK.INI` 来自 `user/settings/network-nec8.ini`。网线接通后自动通过 DHCP 获取 IPv4、网关和 DNS，不需要打开 Network Devices。等待租约时不使用模拟器的 10.0.2.15。每轮无应答或被拒后间隔 4、8、16、32 秒继续请求，最长等 60 秒。等待时重新接通网线会取消退避。手工应用静态配置后停止自动请求。标准模拟器盘仍以静态配置启动。
+
 ## 桌面分辨率
 
 HWPROBE 中 Output 是物理输出，Desktop 是桌面实际绘制的分辨率。已识别的 Coffee Lake DP 主平面在启动应用前自动匹配屏幕。以 3840×2160 的 BGRX 输出为例，桌面也应为 3840×2160，行距为 15,360 字节。分配两个画布后预计剩余不足 64 MiB、超出支持尺寸或分配失败时沿用 1024×768。
@@ -161,4 +165,4 @@ python3.12 -B "$t/run-app-checks.py" --bin-dir "$out" --jobs 1 playnote-hda play
 
 ## 已验证范围
 
-QEMU q35 四核、OVMF、单 xHCI、USB 键鼠和 4K GOP 已在打包后的诊断镜像上启动并自动显示报告。专项测试另覆盖双 xHCI、固件交接、模拟 D3hot 恢复、集线器、设备缺失与拔插、EDID 异常和 4K 缩放。[NVMe 专项](TESTING.md#pci-nvme)在虚拟 PCI 设备上验证了双控制器、多个命名空间、冷启动读取和健康日志。尚未取得上述 NEC 实机的启动、SSD、DP 刷新率和各插口测试记录。
+QEMU q35 四核、OVMF、单 xHCI、USB 键鼠和 4K GOP 已在打包后的诊断镜像上启动并自动显示报告。专项测试另覆盖双 xHCI、固件交接、模拟 D3hot 恢复、集线器、设备缺失与拔插、EDID 异常和 4K 缩放。[NVMe 专项](TESTING.md#pci-nvme)在虚拟 PCI 设备上验证了双控制器、多个命名空间、冷启动读取和健康日志。用户已确认 NEC 实机可启动，DP 画面、USB 键鼠和手动 DHCP 可用。自动 DHCP、SSD、各物理插口和 DP 出声仍需实测。

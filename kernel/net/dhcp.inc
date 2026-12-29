@@ -2,6 +2,8 @@
 DHCP_PAYLOAD = 300
 DHCP_FIXED = 240
 DHCP_RETRIES = 3
+DHCP_RETRY_MIN = 4
+DHCP_RETRY_MAX = 60
 DHCP_INTERVAL = 2 * EVENT_TICKS_PER_SECOND
 DHCP_COOKIE = 0x63538263
 DHCP_RENEW = 8
@@ -94,6 +96,10 @@ net_dhcp_tick:
         mov     [net_dhcp_when], rax
         jmp     .send_due
 .acquire:
+        cmp     ecx,DHCP_TIMEOUT
+        je      .retry
+        cmp     ecx,DHCP_REJECTED
+        je      .retry
         dec     ecx
         cmp     ecx, DHCP_REQUEST - DHCP_DISCOVER
         ja      .idle
@@ -242,8 +248,36 @@ net_dhcp_tick:
         app_leave
 .idle:
         ret
+.retry:
+        cmp     byte [net_dhcp_retry],0
+        je      .idle
+        cmp     rax,[net_dhcp_when]
+        jb      .idle
+        ; Honor a manual configuration and the socket/probe exclusion.
+        sub     rsp,40
+        call    net_dhcp_start
+        add     rsp,40
+        test    eax,eax
+        jz      .idle
+        mov     rax,[irq_tick_count]
+        add     rax,EVENT_TICKS_PER_SECOND
+        mov     [net_dhcp_when],rax
+        ret
 .timeout:
         mov     byte [net_dhcp_state], DHCP_TIMEOUT
+net_dhcp_backoff:
+        movzx   eax,byte [net_dhcp_retry]
+        test    eax,eax
+        jz      .done
+        lea     edx,[rax+rax]
+        mov     ecx,DHCP_RETRY_MAX
+        cmp     edx,ecx
+        cmova   edx,ecx
+        mov     [net_dhcp_retry],dl
+        imul    eax,EVENT_TICKS_PER_SECOND
+        add     rax,[irq_tick_count]
+        mov     [net_dhcp_when],rax
+.done:
         ret
 
 ; R12 points to an ARP reply verified by the Ethernet receive path.
@@ -486,6 +520,9 @@ net_dhcp_receive:
         mov     r8d, [rsp + 36]
         call    net_dhcp_set_deadlines
         mov     byte [net_dhcp_state], DHCP_BOUND
+        cmp     byte [net_dhcp_retry],0
+        je      .out
+        mov     byte [net_dhcp_retry],DHCP_RETRY_MIN
         jmp     .out
 .offer:
         cmp     r14d, 2
@@ -521,6 +558,7 @@ net_dhcp_receive:
         jmp     .out
 .rejected:
         mov     byte [net_dhcp_state], DHCP_REJECTED
+        call    net_dhcp_backoff
         jmp     .out
 .restart:
         call    net_dhcp_restart
