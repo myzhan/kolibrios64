@@ -93,14 +93,15 @@ static void xp_assign(xp_file *f,xp_string name) {
 static void xp_open_file(xp_file *f,const char *mode) {
     if(f->stream) xp_close(f);
     f->stream=fopen((char *)f->name.data,mode);
+    /* Reset permits positioned writes to writable files, but also opens
+     * read-only sources. In that case a later BlockWrite reports the error. */
+    if(!f->stream && mode[0]=='r') f->stream=fopen((char *)f->name.data,"rb");
     if(!f->stream) xp_io_error=-2;
 }
 static void xp_rewrite(xp_file *f,int blocksize) {
     xp_open_file(f,"wb+");
 }
 static void xp_reset(xp_file *f,int blocksize) {
-    /* System.Reset resets the file position and permits subsequent
-     * writes. Permission checks are performed by each filesystem call. */
     xp_open_file(f,"rb+");
 }
 static void xp_seek(xp_file *f,int pos) {

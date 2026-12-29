@@ -100,6 +100,18 @@ begin
   Close(F);
   Read(F, C);
   if IOResult <> -2 then Halt(13);
+  Assign(F, '/locked.txt');
+  Reset(F);
+  if IOResult <> 0 then Halt(14);
+  Read(F, C);
+  if (C <> 'u') or (IOResult <> 0) then Halt(15);
+  Seek(F, 0);
+  C := 'X';
+  BlockWrite(F, C, 1);
+  if (IOResult <> -2) or (IOResult <> 0) then Halt(16);
+  Close(F);
+  Rewrite(F);
+  if IOResult <> -2 then Halt(17);
   WriteLn('Text streams OK')
 end.
 """
