@@ -243,6 +243,7 @@ end if
 if defined K64_RUNTIME
         call    desktop_read_tsc
         mov     [desktop_idle_start],rax
+        mov     byte [desktop_display_wake],0
 else
         pause
         call    input_test_pointer_poll
@@ -254,6 +255,11 @@ if defined K64_RUNTIME
         call    desktop_read_tsc
         sub     rax,[desktop_idle_start]
         add     [desktop_idle_tsc],rax
+        cmp     byte [desktop_display_wake],0
+        je      .service
+        call    desktop_frame_wake
+        jnc     .loop
+.service:
         call    app_idle_sample
         call    i2chid_poll
         call    serial_mouse_poll
@@ -278,6 +284,17 @@ end if
         mov     ecx, 1
         call    desktop_launch_pump
 if defined K64_RUNTIME
+        ; Present an already due, captured drag before dispatching a
+        ; potentially CPU-bound user slice. Release and resize stay on
+        ; the normal path so their events and geometry remain ordered.
+        cmp     dword [app_drag_moved],0
+        je      .apps
+        cmp     qword [app_window_drag_owner],0
+        je      .apps
+        cmp     byte [video_gpu_online],0
+        jne     .apps
+        call    desktop_frame_pass
+.apps:
         call    desktop_hotkey_pump
         call    desktop_angles_pump
         call    desktop_saver_pump
@@ -288,7 +305,7 @@ if defined K64_RUNTIME
         call    video_follow_pump
         call    desktop_cpu_meter_update
         call    desktop_classic_clock
-        call    app_window_flush
+        call    desktop_frame_pass
         call    net_pump
         call    tcp_input_drain
         call    net_frag_tick
@@ -302,7 +319,6 @@ if defined K64_RUNTIME
         call    cfl_poll
         call    hda_dp_autostart
         call    hda_dp_poll
-        call    video_gop_pump
 end if
         jmp     .loop
 
@@ -347,5 +363,6 @@ desktop_launcher_original db '/SYS/LAUNCHER',0
 desktop_autorun_config db '/SETTINGS/AUTORUN.DAT',0
 desktop_autorun_program db '/PROGRAMS/LAUNCHER.BIN',0
 
+include 'frame.inc'
 include '../drivers/platform/lapic-desktop-timer.inc'
 end if

@@ -181,8 +181,33 @@ app_window_flush:
         app_enter
         call    cfl_cursor_poll
         call    desktop_cursor_sync
+        mov     byte [desktop_frame_pending],0
         cmp     byte [app_fullscreen_visible], 0
         jne     .out
+        ; Coalesce client writes and saved drags before any canvas work.
+        ; Order, lifecycle, resize and grab release stay synchronous.
+        cmp     byte [video_gpu_online],0
+        jne     .compose
+        cmp     byte [app_window_dirty],0
+        jne     .compose
+        cmp     dword [app_drag_moved],0
+        je      .client
+        cmp     qword [app_window_drag_owner],0
+        je      .compose
+        jmp     .admit
+.client:
+        cmp     byte [desktop_scene_changed],0
+        je      .compose
+.admit:
+        call    video_frame_due
+        jnc     .compose
+        mov     byte [desktop_frame_pending],1
+        mov     byte [desktop_burst],12
+        inc     qword [video_frame_deferred]
+        app_leave
+        ret
+.compose:
+        mov     byte [desktop_scene_changed],0
         mov     r12, [app_window_front]
         call    app_window_layer_floor
         mov     r15d,eax
@@ -1516,6 +1541,18 @@ app_window_drag:
 .changed:
         mov     [rbp + window_left], ecx
         mov     [rbp + window_top], edx
+        ; Start at the first accepted title movement. Later samples may
+        ; replace its position but cannot hide time waiting in the queue.
+        cmp     byte [video_gpu_online],0
+        jne     .snapshot
+        cmp     qword [video_motion_start],0
+        jne     .snapshot
+        lfence
+        rdtsc
+        shl     rdx,32
+        or      rax,rdx
+        mov     [video_motion_start],rax
+.snapshot:
         cmp     rbp,[app_drag_saved]
         jne     .redraw
         mov     dword [app_drag_moved],1

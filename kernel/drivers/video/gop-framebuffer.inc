@@ -237,33 +237,21 @@ video_gop_pump:
         jne     .out
         cmp     byte [video_gpu_dirty], 0
         je      .out
-        ; A new hardware frame lets us present early. Keep the timer
-        ; deadline for a stalled frame counter or an unsupported route.
-        cmp     byte [cfl_active], 0
-        je      .timer
-        sub     rsp, 40
-        call    cfl_frame
-        add     rsp, 40
-        test    eax, eax
-        jz      .timer
-        cmp     edx, [cfl_last_frame]
-        je      .timer
-        mov     [cfl_last_frame], edx
-        mov     rax, [irq_tick_count]
-        jmp     .present
-.timer:
-        mov     rax, [irq_tick_count]
-        cmp     rax, [video_gop_next_frame]
-        jb      .out
-.present:
-        add     rax, 3
-        mov     [video_gop_next_frame], rax
+        sub     rsp,40
+        call    video_frame_due
+        jc      .wait
+        call    video_frame_grant
+        add     rsp,40
         ; Latch the accumulated bounds only when the frame is due.
         mov     al,[video_gpu_dirty]
         mov     [video_gop_present_kind],al
         mov     byte [video_gpu_dirty], 0
         jmp     video_gop_present
 .out:
+        ret
+
+.wait:
+        add     rsp,40
         ret
 
 video_gop_present:
@@ -290,6 +278,7 @@ video_gop_present:
         add     rsp, 56
 .drain:
         sfence                          ; drain WC stores once per frame
+        jmp     video_frame_record
 .out:
         ret
 

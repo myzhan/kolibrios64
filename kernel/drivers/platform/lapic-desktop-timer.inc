@@ -4,6 +4,7 @@ desktop_start_timer:
         xor     edx, edx
         mov     ecx, IRQ_TICK_HZ
         div     rcx
+        mov     [desktop_service_count],eax
         mov     rdx, IRQ_LAPIC_VA
 if defined K64_RUNTIME
         lapic_write rdx, IRQ_LAPIC_LVT_TIMER, IRQ_VEC_TIMER or IRQ_LVT_PERIODIC
@@ -15,4 +16,6 @@ if defined K64_RUNTIME
 else
         mov     [rdx + IRQ_LAPIC_INIT_COUNT], eax
 end if
-        ret
+        jmp     desktop_frame_clock_init
+
+include 'lapic-frame-clock.inc'

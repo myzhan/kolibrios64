@@ -206,6 +206,7 @@ video_gop_native:
         imul    eax,r10d
         xor     ecx,ecx
         mov     r10d,1
+        mov     [video_frame_bytes],rax
         jmp     .next
 .partial:
         lea     r11,[video_damage_rows]
@@ -214,6 +215,9 @@ video_gop_native:
         mov     eax,[r11+4]
         cmp     ecx,eax
         jae     .advance
+        mov     edx,eax
+        sub     edx,ecx
+        add     [video_frame_bytes],rdx
 .next:
         ; Compare four pixels at once. A mixed group still writes only
         ; the changed 64-bit pairs. Adjacent dirty pairs share one store.

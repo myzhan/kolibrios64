@@ -81,6 +81,20 @@ video_gop_height:       dd 0
 video_gop_pitch:        dd 0
 video_gop_format:       dd 0
 video_gop_next_frame:   dq 0
+video_frame_deadline    dq 0
+video_frame_begin       dq 0
+video_compose_cycles    dq 0
+video_motion_start      dq 0
+video_frame_bytes       dq 0
+video_frame_source      dd 0
+align 8
+video_frame_stats:
+video_frame_count       dq 0
+video_frame_budget      dq 0
+video_frame_deferred    dq 0
+video_frame_frequency   dq 0
+video_frame_samples     dq FRAME_SAMPLE_COUNT*(FRAME_SAMPLE_BYTES/8) dup 0
+assert $-video_frame_stats = FRAME_STATS_BYTES
 VIDEO_SCANOUT_COLUMNS = 12288
 ; The fitted rectangle has the canvas aspect ratio and cannot have more
 ; pixels than its output surface. Bound its width using the GOP byte budget.

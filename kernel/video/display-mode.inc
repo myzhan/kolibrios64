@@ -51,6 +51,8 @@ video_display_mode:
         mov     rax,[r12+CPU_FRAME_RSI]
         test    rax,rax
         jz      .query
+        cmp     rax,DISPLAY_FRAME_STATS
+        je      .frame_stats
         cmp     rax,DISPLAY_DP_LINK
         je      .link
         cmp     rax,DISPLAY_LIMIT_GET
@@ -336,6 +338,24 @@ video_display_mode:
         mov     [r12+CPU_FRAME_R8],r8
         mov     [r12+CPU_FRAME_R9],r9
         jmp     .out
+.frame_stats:
+        cmp     byte [video_gpu_online],0
+        jne     .unsupported
+        cmp     qword [r12+CPU_FRAME_R10],FRAME_STATS_BYTES
+        jne     .invalid
+        mov     rcx,[r12+CPU_FRAME_RDX]
+        mov     edx,FRAME_STATS_BYTES
+        mov     r8d,1
+        call    fsys_check_range
+        test    eax,eax
+        jnz     .status
+        mov     rax,[irq_tsc_hz]
+        mov     [video_frame_frequency],rax
+        mov     rcx,[r12+CPU_FRAME_RDX]
+        lea     rdx,[video_frame_stats]
+        mov     r8d,FRAME_STATS_BYTES
+        call    fsys_copy_to_user
+        jmp     .status
 .link:
         call    cfl_frame
         test    eax,eax

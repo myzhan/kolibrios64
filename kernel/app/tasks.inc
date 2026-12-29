@@ -600,6 +600,8 @@ app_task_start_path:
 ; and first entry can dispatch immediately.
 app_tasks_pump:
         app_enter
+        mov     rax,[irq_tick_count]
+        mov     [rsp+32],rax
         lea     rbp, [app_task_slots]
         mov     ebx, APP_PROCESS_LIMIT
 .next:
@@ -675,7 +677,7 @@ app_tasks_pump:
         and     eax, APP_THREAD_LIMIT - 1
         mov     [app_thread_id], eax
         call    app_task_run
-        jmp     .advance
+        jmp     .checkpoint
 .remote:
         mov     r13, [r14+APP_SMP_THREAD]
         cmp     byte [rbp+window_close], 0
@@ -689,6 +691,18 @@ app_tasks_pump:
         mov     eax, [r14+APP_SMP_THREAD_ID]
         mov     [app_thread_id], eax
         call    app_task_run
+.checkpoint:
+        ; A batch of CPU-bound tasks can occupy several 10 ms slices.
+        ; Once a task has restored the kernel root, FX state and BSP
+        ; tables, offer the display a checkpoint between slices. Do not
+        ; enter a second scheduler or consume button edges here.
+        cmp     byte [desktop_fast_timer],0
+        je      .advance
+        mov     rax,[irq_tick_count]
+        cmp     rax,[rsp+32]
+        je      .advance
+        mov     [rsp+32],rax
+        call    desktop_frame_wake
 .advance:
         call    app_smp_fill_task
         add     rbp, APP_TASK_SIZE

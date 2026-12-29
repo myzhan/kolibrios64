@@ -217,6 +217,17 @@ desktop_keyboard_alt_keys db KEYBOARD_EN,KEYBOARD_RU,KEYBOARD_UA,KEYBOARD_DE,KEY
 desktop_menu_key_pending db 0
 align 8
 desktop_idle_start dq 0
+desktop_tick_cycles      dq 0
+desktop_service_deadline dq 0
+desktop_service_count    dd 0
+desktop_wake_count       dd 0
+desktop_burst            db 0
+desktop_fast_timer       db 0
+desktop_display_wake     db 0
+desktop_subticks         db 0
+desktop_scene_changed    db 0
+desktop_frame_pending    db 0
+align 8
 desktop_idle_tsc dq 0
 desktop_cpu_next_tick dq 0
 desktop_cpu_last_tsc dq 0

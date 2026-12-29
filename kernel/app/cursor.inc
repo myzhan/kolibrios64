@@ -232,6 +232,10 @@ app_window_sync_pointer:
         cmp     byte [app_cursor_dirty],0
         je      .out
 .move:
+        cmp     byte [video_gpu_online],0
+        jne     .cursor
+        mov     byte [desktop_burst],12
+.cursor:
         mov     byte [app_cursor_dirty],0
         mov     [app_cursor_input_x],r12d
         mov     [app_cursor_input_y],r13d

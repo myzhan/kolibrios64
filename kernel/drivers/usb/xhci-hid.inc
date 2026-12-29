@@ -790,6 +790,26 @@ xhci_hid_start:
 
 ; Desktop pump with IF clear. Removal and hub status reads are asynchronous;
 ; debounced insertions use the bounded device enumeration path.
+; The short display wake drains only a bounded batch of completions.
+; Keep device discovery, recovery, keyboard repeat and serial maintenance
+; on the normal desktop pass. Dispatch preserves the ordering of all TRBs.
+xhci_frame_poll:
+        cmp     byte [xhci_online],0
+        je      .idle
+        input_enter
+        mov     r15d,16
+.next:
+        call    xhci_next_event
+        test    eax,eax
+        jz      .done
+        call    xhci_dispatch_event
+        dec     r15d
+        jnz     .next
+.done:
+        input_leave
+.idle:
+        ret
+
 xhci_poll:
         cmp     byte [xhci_online],0
         je      .idle

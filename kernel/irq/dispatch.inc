@@ -66,6 +66,10 @@ end if
         call    cpu_panic
         jmp     cpu_halt_forever
 .timer:
+if defined K64_RUNTIME
+        call    desktop_frame_interrupt
+        jc      .device_eoi
+end if
         inc     qword [irq_tick_count]
         inc     qword [irq_test_ticks]
         ; evidence pair for leg 6: the handler itself must run with

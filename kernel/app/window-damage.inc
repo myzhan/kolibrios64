@@ -3,6 +3,7 @@
 ; consumes them. A full client update supersedes every partial update.
 ; R10D:R11D origin, R8D:R9D size. Width zero requests the entire client.
 app_window_present:
+        mov     byte [desktop_scene_changed],1
         mov     rax,[app_window_running]
         test    r8d,r8d
         jz      .full

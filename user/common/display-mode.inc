@@ -29,6 +29,14 @@ DISPLAY_LOGICAL_FOLLOW = 7     ; RDX zero, follow effective scanout until next S
 ; 0 monitoring, 1 unplugged, 2 checking, 3 clock recovery, 4 channel
 ; equalization, 5 verification, 6 error. Bit 6 indicates retraining success.
 DISPLAY_DP_LINK = 8
+; RDX writable snapshot, R10 exact size. Header: count, period (cycles),
+; deferred passes, cycles/sec. Entries: submission TSC, composition cycles,
+; output cycles, motion-to-submit cycles, native compare bytes, flags.
+; Low two bits: 0 software / 1 pipe / 2 watchdog / 3 forced. Bit 2 partial.
+DISPLAY_FRAME_STATS = 11
+FRAME_SAMPLE_COUNT = 64
+FRAME_SAMPLE_BYTES = 48
+FRAME_STATS_BYTES = 32 + FRAME_SAMPLE_COUNT*FRAME_SAMPLE_BYTES
 ; Original 18.24. Set logical desktop and visible output bounds together.
 ; Both axes must fit the current physical mode and desktop canvas range.
 DISPLAY_DRAW_LIMITS = 9
