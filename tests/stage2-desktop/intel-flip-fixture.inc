@@ -100,10 +100,16 @@ fixture_flip_alloc:
 ; activation deliberately stalls until timeout to check rollback.
 fixture_flip_vblank:
         video_enter
+        cmp     byte [bcs_wedged],0
+        je      .cpu
+        cmp     byte [fixture_mirror_seen],0
+        je      .expire
+.cpu:
         cmp     byte [fixture_flip_tries],2
         jne     .normal
         cmp     dword [cfl_flip_target],CFL_BACK_SURF
         jne     .normal
+.expire:
         mov     rax,[irq_tick_count]
         sub     rax,CFL_FLIP_TIMEOUT
         mov     [cfl_flip_start],rax
@@ -166,3 +172,43 @@ fixture_flip_pixels:
 .seed db 'CFL-FLIP-FULL',13,10,0
 .bands db 'CFL-FLIP-BANDS',13,10,0
 .bad db 'CFL-FLIP-FAIL',13,10,0
+
+; After the copy timeout, leave the firmware restore request unlatched.
+; Damage the live private surface and verify CPU repair goes only there.
+fixture_flip_mirror:
+        cmp     byte [bcs_wedged],0
+        je      cfl_flip_mirror
+        video_enter
+        cmp     edx,0x16000000
+        jne     .bad
+        cmp     dword [bcs_quarantine],0x10000000
+        jne     .bad
+        mov     rax,CFL_PAIR_VA
+        xor     dword [rax+4096],1
+        call    cfl_flip_mirror
+        mov     rsi,[video_canvas_ptr]
+        mov     rdi,CFL_PAIR_VA
+        mov     ecx,3840*2160/2
+        cld
+        repe    cmpsq
+        jne     .bad
+        mov     rax,CFL_BACK_VA
+        cmp     dword [rax+4096],0x66778899
+        jne     .bad
+        mov     rdi,[cfl_pipe_base]
+        mov     eax,[cfl_surface]
+        cmp     [rdi+CFL_PLANE_SURF],eax
+        jne     .bad
+        mov     [rdi+CFL_PLANE_LIVE],eax
+        mov     byte [fixture_mirror_seen],1
+        lea     rsi,[.ok]
+        call    com1_puts
+        video_leave
+        ret
+.bad:
+        lea     rsi,[.fail]
+        call    com1_puts
+        video_leave
+        ret
+.ok db 'BCS-MIRROR-OK',13,10,0
+.fail db 'BCS-FAIL',13,10,0

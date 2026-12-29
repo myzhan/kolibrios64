@@ -115,7 +115,7 @@ def machine(art, output, disk):
     launcher = hw['launcher']
     esp = launcher['make_esp'](str(art), str(output))
     shutil.copyfile(disk, Path(esp) / 'EFI/RAMDISK.IMG')
-    cfg = SimpleNamespace(qemu='qemu-system-x86_64', cpu='qemu64,+popcnt', mem=256,
+    cfg = SimpleNamespace(qemu='qemu-system-x86_64', cpu='qemu64,+popcnt', mem=512,
                           smp=4, disk=None, desktop=True, display='none', hold_power=True, pcm_device='hda',
                           pcm_audio=f'wav,path={art / "stereo.wav"},out.frequency=48000')
     cmd = launcher['qemu_argv'](cfg, str(art), esp, machine='q35')
@@ -142,6 +142,12 @@ def check(work, bin_dir):
     blt = 'drivers/video/intel-cfl-blt.inc'
     memory = 'drivers/video/intel-cfl-blt-memory.inc'
     edits = [
+        (memory, 'add     rdx,[mm_high_free]', '''add     rdx,[mm_high_free]
+        cmp     byte [fixture_pair_low],0
+        je      @f
+        mov     edx,8192
+@@:'''),
+        (blt, 'call    bcs_pair_bind', 'call    fixture_pair_bind'),
         (memory, 'call    pci_cfg_read', 'mov     eax,6'),
         (memory, 'mov     r12,BCS_REG_BASE', """lea     r12,[fixture_bcs]
         mov     dword [r12+0x50e0],7
@@ -164,6 +170,10 @@ def check(work, bin_dir):
         cmp     qword [rsp+112],0x898000
         jne     @f
         lea     r14,[fixture_pointer_gtt]
+@@:
+        cmp     qword [rsp+112],0x8b0000
+        jne     @f
+        lea     r14,[fixture_pair_gtt]
 @@:'''),
         (ggtt, 'mov     r15,CFL_TLB_VA', 'lea     r15,[fixture_tlb]'),
         (ggtt, 'lea     rdx,[r12+0x101000]\n        call    vmm_map_mmio', 'call    fixture_flip_map'),
@@ -171,6 +181,7 @@ def check(work, bin_dir):
         (ggtt, 'lea     rcx,[r14+rbx]\n        call    vmm_unmap_page', 'dec     dword [fixture_flip_maps]'),
         (ggtt, 'mov     rcx,r15\n        call    vmm_unmap_page', 'dec     dword [fixture_flip_maps]'),
         (ggtt, 'call    mm_vmm_resolve', 'call    fixture_flip_resolve'),
+        (flip, 'call    cfl_flip_mirror', 'call    fixture_flip_mirror'),
         (flip, 'call    cfl_back_alloc', 'call    fixture_flip_alloc'),
         (flip, 'mov     rax,[video_gop_va]', 'mov     rax,[video_shadow_ptr]'),
         (flip, 'je      .ready\n        video_enter', 'je      .ready\n        video_enter\n        call    fixture_flip_vblank'),
@@ -319,9 +330,12 @@ fixture_flip_maps dd 0
 fixture_flip_bad_leaf db 0
 fixture_flip_delay db 0
 fixture_flip_tries db 0
-fixture_trials db 0
+fixture_pair_tries db 0
+fixture_pair_low db 0
+fixture_mirror_seen db 0
 align 4096
 fixture_pointer_gtt: rb 4096
+fixture_pair_gtt: rb 69632
 fixture_gtt: rb 69632
 fixture_tlb: rb 4096
 fixture_bcs: rb 6*4096
@@ -600,7 +614,13 @@ fixture_regs rb 0xc5000'''),
 
         copy_label('blt-idle', 'B  Try GPU copy')
         send('sendkey b 40')
-        copy_label('blt-live', 'B  GPU copy live / Off')
+        # One occupied PTE must allow the single private target to run.
+        copy_label('blt-single', 'B  GPU copy live / Off')
+        send('sendkey b 40')
+        copy_label('blt-single-off', 'B  Try GPU copy')
+        send('sendkey b 40')
+        copy_label('blt-live', 'B  Dual GPU copy / Off')
+        dual_start = (art / 'serial.log').stat().st_size
         for dx, dy in ((26, 10), (33, 10), (-41, -18), (-18, -2)):
             send(f'mouse_move {dx} {dy}')
         send('sendkey f11 40')
@@ -616,6 +636,8 @@ fixture_regs rb 0xc5000'''),
         ], [(196, 132)], native=True))
         send('sendkey esc 40')
         flip_label('flip-more', 'Flip live / Off', 'daeefa')
+        dual = (art / 'serial.log').read_bytes()[dual_start:]
+        assert b'BCS-SPARSE-A' in dual and b'BCS-SPARSE-B' in dual, dual[-1500:]
         send('sendkey b 40')
         copy_label('blt-off', 'B  Try GPU copy')
         send('sendkey b 40')
@@ -636,12 +658,16 @@ fixture_regs rb 0xc5000'''),
         assert b'CURSOR-PRIVATE-OK' in trace
         print('PASS private cursor GGTT, collision, rollback, delayed GPU, edge and ownership checks')
         assert b'BCS-PAGES-OK' in trace and b'BCS-FAIL' not in trace, trace[-1200:]
-        assert b'BCS-FULL-OK' in trace and b'BCS-SPARSE-OK' in trace, trace[-1200:]
+        assert b'BCS-FULL-OK' in trace
+        for token in (b'BCS-SINGLE-OK', b'BCS-PAIR-OK', b'BCS-MIRROR-OK'):
+            assert trace.count(token) == 1, (token, trace[-1800:])
+        assert b'BCS-ROOT-A' in trace and b'BCS-ROOT-B' in trace
+        print('PASS single fallback, both private roots, disjoint destinations, stalled return and quarantine')
         assert trace.count(b'BCS-CONFLICT-OK') == 1
         assert trace.count(b'BCS-CORRUPT') == 1
         assert trace.count(b'BCS-STALLED') == 1
         print('PASS Gen9 BCS mappings, ring, commands, deferred completion and timeout quarantine',
-              trace.count(b'BCS-FULL-OK'), 'full', trace.count(b'BCS-SPARSE-OK'), 'sparse')
+              trace.count(b'BCS-FULL-OK'), 'full', trace.count(b'BCS-SPARSE-A'), 'sparse A', trace.count(b'BCS-SPARSE-B'), 'sparse B')
         assert b'CFL-GGTT-OK' in trace and b'CFL-GGTT-FAIL' not in trace
         assert b'CFL-FLIP-FAIL' not in trace and b'CFL-STALE' not in trace
         assert trace.count(b'CFL-FLIP-FULL') >= 2

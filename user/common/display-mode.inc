@@ -46,6 +46,7 @@ DISPLAY_BLT_SET = 13           ; foreground opt-in on the F12 private plane
 DISPLAY_BLT_WANTED = 0x400000
 DISPLAY_BLT_LIVE = 0x800000    ; full trial verified after GPU completion
 DISPLAY_BLT_FAULT = 0x1000000
+DISPLAY_BLT_PAIR = 0x2000000   ; two verified private GPU destinations
 FRAME_SAMPLE_COUNT = 64
 FRAME_SAMPLE_BYTES = 48
 FRAME_STATS_BYTES = 32 + FRAME_SAMPLE_COUNT*FRAME_SAMPLE_BYTES

@@ -85,6 +85,12 @@ cfl_flip_plane:
         cmp     byte [cfl_back_ready],0
         je      .bad
         cmp     eax,CFL_BACK_SURF
+        je      .live
+        cmp     byte [cfl_flip_owned],0
+        je      .bad
+        cmp     byte [cfl_pair_ready],0
+        je      .bad
+        cmp     eax,CFL_PAIR_SURF
         jne     .bad
 .live:
         mov     edx,[rdi+CFL_PLANE_LIVE]
@@ -93,6 +99,12 @@ cfl_flip_plane:
         cmp     byte [cfl_back_ready],0
         je      .bad
         cmp     edx,CFL_BACK_SURF
+        je      .ok
+        cmp     byte [cfl_flip_owned],0
+        je      .bad
+        cmp     byte [cfl_pair_ready],0
+        je      .bad
+        cmp     edx,CFL_PAIR_SURF
         jne     .bad
 .ok:
         add     rsp,40
@@ -142,6 +154,7 @@ cfl_flip_set:
         call    cfl_cursor_private
         mov     eax,1
 .set:
+        mov     byte [cfl_pair_active],0
         mov     [cfl_flip_wanted],al
         mov     byte [cfl_flip_fault],0
         call    video_request_full_redraw
@@ -205,14 +218,13 @@ cfl_flip_poll:
         or      [rcx+40],rax
 .complete:
         mov     byte [cfl_flip_pending],0
-        ; If opt-in first returned the firmware surface, schedule the
-        ; trial even on a desktop with no further application damage.
+        ; A second private root needs its own full trial. In single
+        ; mode a return to GOP makes the private surface writable.
         cmp     byte [bcs_wanted],0
         je      .out
         cmp     byte [bcs_verified],0
         jne     .out
-        mov     eax,[cfl_flip_target]
-        cmp     eax,[cfl_surface]
+        cmp     qword [app_fullscreen_owner],0
         jne     .out
         mov     byte [video_gpu_dirty],1
 .out:
@@ -228,6 +240,7 @@ cfl_flip_poll:
         ret
 
 cfl_flip_disable:
+        mov     byte [cfl_pair_active],0
         mov     byte [bcs_wanted],0
         mov     byte [cfl_flip_fault],1
         mov     byte [cfl_flip_wanted],0
@@ -251,6 +264,12 @@ cfl_flip_begin:
         mov     rax,CFL_BACK_VA
         cmp     edx,ecx
         jne     .target
+        cmp     byte [cfl_pair_active],0
+        je      .firmware
+        mov     ecx,CFL_PAIR_SURF
+        mov     rax,CFL_PAIR_VA
+        jmp     .target
+.firmware:
         mov     ecx,[cfl_surface]
         mov     rax,[video_gop_va]
 .target:
@@ -421,16 +440,27 @@ cfl_flip_merge:
 ; the pinned surface up to date until the hardware reports the original
 ; live address again. This rare path must also support a scaled canvas.
 cfl_flip_mirror:
+        ; EDX is PLANE_SURFLIVE, which can name either private scanout.
+        ; Never let CPU repair race a late write from a timed-out engine.
+        cmp     edx,[bcs_quarantine]
+        je      .skip
+        mov     r8,CFL_BACK_VA
+        cmp     edx,CFL_BACK_SURF
+        je      .selected
+        cmp     edx,CFL_PAIR_SURF
+        jne     .skip
+        mov     r8,CFL_PAIR_VA
+.selected:
         sub     rsp,56
+        mov     [rsp+48],r8
         mov     ecx,[video_gop_width]
         mov     edx,[video_gop_height]
-        mov     r8,CFL_BACK_VA
         mov     r9d,[video_gop_pitch]
         mov     dword [rsp+32],VIDEO_FMT_BGRX
         movzx   eax,byte [video_gop_viewport]
         mov     [rsp+40],eax
         call    video_render_scanout
-        mov     rdx,CFL_BACK_VA
+        mov     rdx,[rsp+48]
         mov     ecx,[cfl_back_bytes]
 .flush:
         sub     ecx,64
@@ -438,4 +468,5 @@ cfl_flip_mirror:
         jnz     .flush
         mfence
         add     rsp,56
+.skip:
         ret

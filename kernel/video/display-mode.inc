@@ -363,6 +363,9 @@ video_display_mode:
         cmp     byte [bcs_verified],0
         je      .flip_flags
         or      edx,DISPLAY_BLT_LIVE
+        cmp     byte [cfl_pair_active],0
+        je      .flip_flags
+        or      edx,DISPLAY_BLT_PAIR
 .flip_flags:
         cmp     byte [cfl_flip_fault],0
         je      @f

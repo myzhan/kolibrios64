@@ -196,6 +196,10 @@ cfl_match_pipe:
         cmp     rsi,[cfl_flip_pipe]
         jne     .next
         cmp     eax,CFL_BACK_SURF
+        je      .geometry
+        cmp     byte [cfl_pair_ready],0
+        je      .next
+        cmp     eax,CFL_PAIR_SURF
         jne     .next
 .geometry:
         mov     eax, [rsi + 0x190]

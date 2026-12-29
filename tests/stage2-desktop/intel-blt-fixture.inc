@@ -5,17 +5,39 @@ fixture_bcs_poll:
         video_enter
         lea     rdi,[fixture_bcs]
         mov     rdx,[cfl_pipe_base]
-        mov     eax,[cfl_surface]
-        cmp     eax,[rdx+CFL_PLANE_LIVE]
-        jne     .bad
+        mov     eax,[rdx+CFL_PLANE_LIVE]
         cmp     eax,[rdx+CFL_PLANE_SURF]
+        jne     .bad
+        cmp     eax,[cfl_flip_target]
+        je      .bad
+        mov     r9,CFL_BACK_VA
+        cmp     dword [cfl_flip_target],0x10000000
+        jne     .alternate
+        cmp     eax,[cfl_surface]
+        je      .target
+        cmp     eax,0x16000000
+        jne     .bad
+        jmp     .target
+.alternate:
+        cmp     eax,0x10000000
+        jne     .bad
+        cmp     dword [cfl_flip_target],0x16000000
+        jne     .bad
+        mov     r9,CFL_PAIR_VA
+.target:
+        cmp     r9,[video_gop_origin]
         jne     .bad
         cmp     dword [rdi+0x1188],0x10001
         jne     .bad
         cmp     dword [rdi+0x230],0x1400111d
         jne     .bad
         cmp     byte [fixture_flip_tries],3
-        jae     .stall
+        jb      .run
+        ; Stall A with B visible, then check that a failed return to
+        ; GOP mirrors B only and leaves the late DMA destination alone.
+        cmp     eax,0x16000000
+        je      .stall
+.run:
         mov     rax,BCS_VA
         mov     ecx,[bcs_seq]
         cmp     ecx,[rax+0x600]
@@ -31,6 +53,10 @@ fixture_bcs_poll:
         cmp     dword [rax+0x202c],1
         jne     .bad
         mov     rdx,[bcs_phys+72]
+        cmp     dword [cfl_flip_target],0x16000000
+        jne     @f
+        mov     rdx,[bcs_phys+BCS_PAIR_ROOT*8]
+@@:
         cmp     [rax+0x20cc],edx
         jne     .bad
         shr     rdx,32
@@ -49,7 +75,7 @@ fixture_bcs_poll:
         cmp     byte [bcs_verified],0
         jne     .copy
         mov     rdx,VIDEO_CANVAS_VA
-        mov     rax,CFL_BACK_VA
+        mov     rax,[video_gop_origin]
         mov     ecx,[rdx]
         not     ecx
         cmp     [rax],ecx
@@ -75,7 +101,12 @@ fixture_bcs_poll:
         jne     .bad
         cmp     dword [rbx+28],15360
         jne     .bad
-        cmp     qword [rbx+16],0x8000000
+        mov     eax,0x8000000
+        cmp     dword [cfl_flip_target],0x16000000
+        jne     @f
+        mov     eax,0xc000000
+@@:
+        cmp     [rbx+16],rax
         jne     .bad
         cmp     qword [rbx+32],0x4000000
         jne     .bad
@@ -98,7 +129,7 @@ fixture_bcs_poll:
         add     eax,r12d
         mov     r8,[video_canvas_ptr]
         lea     r8,[r8+rax*4]
-        mov     r9,CFL_BACK_VA
+        mov     r9,[video_gop_origin]
         lea     r9,[r9+rax*4]
 .row:
         mov     rsi,r8
@@ -119,7 +150,7 @@ fixture_bcs_poll:
         cmp     [video_frame_bytes],r15
         jne     .bad
         mov     rsi,[video_canvas_ptr]
-        mov     rdi,CFL_BACK_VA
+        mov     rdi,[video_gop_origin]
         mov     ecx,3840*2160/2
         repe    cmpsq
         jne     .bad
@@ -127,6 +158,9 @@ fixture_bcs_poll:
         cmp     r15d,3840*2160*4
         je      .print
         lea     rsi,[.partial]
+        cmp     dword [cfl_flip_target],0x16000000
+        jne     .print
+        lea     rsi,[.alternate_rect]
 .print:
         call    com1_puts
         ; Fence without a new CSB record must not permit a flip.
@@ -140,11 +174,12 @@ fixture_bcs_poll:
 .finish:
         cmp     byte [bcs_verified],0
         jne     .status
-        inc     byte [fixture_trials]
-        cmp     byte [fixture_trials],2
+        cmp     byte [fixture_pair_tries],3
         jne     .status
+        cmp     byte [bcs_tested],0
+        je      .status
         ; A correct token and context event must not mask one bad pixel.
-        mov     rax,CFL_BACK_VA
+        mov     rax,[video_gop_origin]
         xor     dword [rax+15360+172],1
         lea     rsi,[.corrupt]
         call    com1_puts
@@ -166,6 +201,8 @@ fixture_bcs_poll:
         lea     rsi,[.fail]
         call    com1_puts
 .stall:
+        mov     rax,CFL_BACK_VA
+        mov     dword [rax+4096],0x66778899
         lea     rsi,[.stalled]
         call    com1_puts
         mov     rax,[irq_tick_count]
@@ -175,7 +212,8 @@ fixture_bcs_poll:
         ret
 .corrupt db 'BCS-CORRUPT',13,10,0
 .ok db 'BCS-FULL-OK',13,10,0
-.partial db 'BCS-SPARSE-OK',13,10,0
+.partial db 'BCS-SPARSE-A',13,10,0
+.alternate_rect db 'BCS-SPARSE-B',13,10,0
 .fail db 'BCS-FAIL',13,10,0
 .stalled db 'BCS-STALLED',13,10,0
 
@@ -190,27 +228,83 @@ fixture_bcs_pages:
         mov     ebp,1
         call    .verify
         jc      .bad
-        lea     r13,[r12+0xd000]
-        mov     r14,VIDEO_CANVAS_VA
+        ; Walk the actual selected PML4 from the context image. Check
+        ; that only the chosen destination is reachable, verify every
+        ; page of its GGTT and private translations against the CPU VMM.
+        mov     eax,dword [r12+0x20cc]
+        mov     edx,[r12+0x20c4]
+        shl     rdx,32
+        or      rax,rdx
+        call    fixture_bcs_workspace
+        jc      .bad
+        mov     rax,[rax]
+        call    fixture_bcs_workspace
+        jc      .bad
+        mov     rax,[rax]
+        call    fixture_bcs_workspace
+        jc      .bad
+        mov     [rsp+96],rax
         mov     r15d,8100
+        mov     ebp,1
+        mov     r14,VIDEO_CANVAS_VA
+        mov     rax,[rax+32*8]
+        call    fixture_bcs_workspace
+        jc      .bad
+        mov     r13,rax
         call    .verify
         jc      .bad
-        ; Walk PD[64] to find the destination PTEs. Independently
-        ; match their physical page to a page in the pinned workspace.
-        mov     rax,[r12+0xb000+64*8]
-        and     rax,-4096
-        xor     ecx,ecx
-.find:
-        cmp     rax,[bcs_phys+rcx*8]
-        je      .found
-        inc     ecx
-        cmp     ecx,BCS_PAGES
-        jb      .find
-        jmp     .bad
-.found:
-        shl     ecx,12
-        lea     r13,[r12+rcx]
+        mov     rax,[rsp+96]
         mov     r14,CFL_BACK_VA
+        lea     r13,[fixture_gtt]
+        lea     rsi,[.primary]
+        mov     ecx,64
+        mov     edx,96
+        cmp     dword [cfl_flip_target],0x16000000
+        jne     .root
+        mov     r14,CFL_PAIR_VA
+        lea     r13,[fixture_pair_gtt]
+        lea     rsi,[.alternate]
+        xchg    edx,ecx
+.root:
+        ; All directory entries of the other destination must be absent.
+        repeat 17
+                cmp     qword [rax+rdx*8+(%-1)*8],0
+                jne     .bad
+        end repeat
+        mov     rdi,rax
+        mov     ebx,ecx
+        mov     rax,[rdi+rbx*8]
+        call    fixture_bcs_workspace
+        jc      .bad
+        mov     [rsp+96],rax
+        ; Discontinuities in a PT group must not be hidden by a linear
+        ; walk of the kernel virtual mapping of the leaf pages.
+        xor     ecx,ecx
+.dirs:
+        mov     rax,[rdi+rbx*8]
+        call    fixture_bcs_workspace
+        jc      .bad
+        mov     rdx,[rsp+96]
+        add     rdx,rcx
+        cmp     rdx,rax
+        jne     .bad
+        mov     edx,ecx
+        shr     edx,9
+        mov     rax,[rdi+32*8+rdx]
+        call    fixture_bcs_workspace
+        jc      .bad
+        lea     rdx,[r12+0xd000+rcx]
+        cmp     rdx,rax
+        jne     .bad
+        add     ecx,4096
+        inc     ebx
+        cmp     ecx,17*4096
+        jb      .dirs
+        call    com1_puts
+        call    .verify
+        jc      .bad
+        sub     r14,8100*4096
+        mov     r13,[rsp+96]
         mov     ebp,3
         call    .verify
         jc      .bad
@@ -251,6 +345,8 @@ fixture_bcs_pages:
         stc
         ret
 .ok db 'BCS-PAGES-OK',13,10,0
+.primary db 'BCS-ROOT-A',13,10,0
+.alternate db 'BCS-ROOT-B',13,10,0
 
 ; First bind must reject even one occupied GGTT slot without clearing it
 ; or gaining a permanent hold on the desktop's dynamic allocation.
@@ -280,4 +376,88 @@ fixture_bcs_bind:
         stc
         ret
 .ok db 'BCS-CONFLICT-OK',13,10,0
+.fail db 'BCS-FAIL',13,10,0
+
+; Resolve a physical page from an actual GPU page table entry.
+fixture_bcs_workspace:
+        and     rax,-4096
+        xor     edx,edx
+.next:
+        cmp     rax,[bcs_phys+rdx*8]
+        je      .found
+        inc     edx
+        cmp     edx,BCS_PAGES
+        jb      .next
+        stc
+        ret
+.found:
+        shl     edx,12
+        mov     rax,BCS_VA
+        add     rax,rdx
+        clc
+        ret
+
+; First exercise both reasons to retain the single GPU target. Retry
+; with ample RAM and a free GGTT, including a partial bind failure.
+fixture_pair_bind:
+        video_enter
+        inc     byte [fixture_pair_tries]
+        cmp     byte [fixture_pair_tries],1
+        jne     .retry
+        mov     byte [fixture_pair_low],1
+        call    bcs_pair_bind
+        jnc     .bad
+        mov     byte [fixture_pair_low],0
+        cmp     dword [cfl_pair_bytes],0
+        jne     .bad
+        mov     qword [fixture_pair_gtt+4096],0x55667001
+        call    bcs_pair_bind
+        jnc     .bad
+        cmp     qword [fixture_pair_gtt+4096],0x55667001
+        jne     .bad
+        cmp     dword [cfl_pair_bytes],0
+        jne     .bad
+        mov     qword [fixture_pair_gtt+4096],0
+        lea     rsi,[.single]
+        call    com1_puts
+        video_leave
+        stc
+        ret
+.retry:
+        cmp     byte [fixture_pair_tries],2
+        jne     .again
+        mov     byte [fixture_flip_bad_leaf],1
+        call    bcs_pair_bind
+        jnc     .bad
+        mov     byte [fixture_flip_bad_leaf],0
+        cmp     dword [cfl_pair_bytes],0
+        jne     .bad
+        cmp     dword [fixture_flip_maps],0
+        jne     .bad
+        xor     eax,eax
+        lea     rdi,[fixture_pair_gtt]
+        mov     ecx,8100
+        cld
+        repe    scasq
+        jne     .bad
+        lea     rsi,[.pair]
+        call    com1_puts
+.again:
+        call    bcs_pair_bind
+        jc      .bad
+        cmp     dword [cfl_pair_bytes],3840*2160*4
+        jne     .bad
+        cmp     dword [fixture_flip_maps],0
+        jne     .bad
+        video_leave
+        clc
+        ret
+.bad:
+        lea     rsi,[.fail]
+        call    com1_puts
+        video_leave
+        stc
+        ret
+.single db 'BCS-SINGLE-OK',13,10,0
+.pair db 'BCS-PAIR-OK',13,10,0
 .fail db 'BCS-FAIL',13,10,0

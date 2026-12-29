@@ -142,7 +142,12 @@ bcs_commands:
         shl     ecx,16
         or      edx,ecx
         mov     [rbx+12],edx
-        mov     qword [rbx+16],BCS_DST
+        mov     ecx,BCS_DST
+        cmp     dword [cfl_flip_target],CFL_PAIR_SURF
+        jne     @f
+        mov     ecx,BCS_PAIR_DST
+@@:
+        mov     [rbx+16],rcx
         mov     qword [rbx+32],BCS_SRC
         add     rbx,40
         clc
@@ -164,6 +169,10 @@ bcs_prepare:
         rep     movsd
         mov     rdi,BCS_VA+2*4096
         mov     rax,[bcs_phys+9*8]
+        cmp     dword [cfl_flip_target],CFL_PAIR_SURF
+        jne     @f
+        mov     rax,[bcs_phys+BCS_PAIR_ROOT*8]
+@@:
         mov     [rdi+0x33*4],eax
         shr     rax,32
         mov     [rdi+0x31*4],eax
@@ -197,7 +206,7 @@ bcs_publish_pixels:
         jne     .packet
         ; Never accept a stale identical frame as proof of a real copy.
         ; This plane is inactive. Evict both canaries before submission.
-        mov     rdi,CFL_BACK_VA
+        mov     rdi,[video_gop_origin]
         mov     edx,[cfl_back_bytes]
         mov     eax,[r14]
         not     eax

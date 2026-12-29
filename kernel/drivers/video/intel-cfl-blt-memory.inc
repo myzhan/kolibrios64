@@ -1,6 +1,6 @@
 ; One private Gen9 copy context. All addresses in the batch are PPGTT
 ; offsets, never CPU pointers. The firmware scanout has no PPGTT entry.
-; The only writable pixel destination is the pinned secondary plane.
+; Each root can write only its own private destination.
 BCS_VA = 0xffffc00036c00000
 BCS_GGTT = 0x14000000
 BCS_REG_BASE = CFL_MMIO+0x300000
@@ -8,9 +8,13 @@ BCS_ENGINE = 0x22000
 BCS_BATCH = 0x200000
 BCS_SRC = 0x4000000
 BCS_DST = 0x8000000
+BCS_PAIR_DST = 0xc000000
 BCS_BATCH_BYTES = 4*4096
 BCS_PTS = (CFL_MAX_BACK+0x1fffff) shr 21
-BCS_PAGES = 13+2*BCS_PTS
+; Additional root, PDP, PD and destination leaves. Both roots share
+; the immutable batch and source translations. No live PTE swapping.
+BCS_PAIR_ROOT = 13+2*BCS_PTS
+BCS_PAGES = BCS_PAIR_ROOT+3+BCS_PTS
 BCS_RING = BCS_GGTT+4*4096
 BCS_FENCE = 0x600
 assert CFL_BACK_VA+CFL_MAX_BACK <= BCS_VA
@@ -19,7 +23,8 @@ assert BCS_REG_BASE+0x6000 <= GPU_PIXELS_VA
 assert CFL_BACK_SURF+CFL_MAX_BACK <= BCS_GGTT
 assert BCS_GGTT+5*4096 < 0x40000000
 assert BCS_SRC+CFL_MAX_BACK <= BCS_DST
-assert BCS_DST+CFL_MAX_BACK <= 0x40000000
+assert BCS_DST+CFL_MAX_BACK <= BCS_PAIR_DST
+assert BCS_PAIR_DST+CFL_MAX_BACK <= 0x40000000
 bcs_mmio_pages dd BCS_ENGINE,0xa000,0x130000,0x101000,0x800000+BCS_GGTT/512,0x4000
 
 ; Resolve one supervisor page. The resolver returns the physical address
@@ -118,8 +123,82 @@ bcs_tables:
         cmp     ebx,[cfl_back_bytes]
         jb      .leaves
         mov     rax,BCS_VA+9*4096
-        mov     ecx,(BCS_PAGES-9)*4096
+        mov     ecx,(BCS_PAIR_ROOT-9)*4096
         call    bcs_flush
+        video_leave
+        clc
+        ret
+.bad:
+        video_leave
+        stc
+        ret
+
+; Optional second private scanout. The first root remains usable even
+; when no second GGTT range or enough physical memory is available.
+; Called only on explicit opt-in with no outstanding GPU work.
+bcs_pair_bind:
+        video_enter
+        ; Preserve the desktop's 64 MiB startup headroom. Include the
+        ; worst case number of new CPU page tables for this mapping.
+        cmp     byte [cfl_pair_ready],0
+        jne     .bind
+        mov     eax,[cfl_back_bytes]
+        shr     eax,MM_PAGE_SHIFT
+        add     eax,64*1024*1024/MM_PAGE_SIZE+BCS_PTS+3
+        mov     rdx,[mm_pmm_state+MM_PMM_STATE.free_pages]
+        add     rdx,[mm_high_free]
+        cmp     rdx,rax
+        jb      .bad
+.bind:
+        mov     ecx,[cfl_back_bytes]
+        mov     edx,CFL_PAIR_SURF
+        mov     r8,CFL_PAIR_VA
+        lea     r9,[cfl_pair_bytes]
+        call    cfl_ggtt_bind
+        jc      .bad
+        ; Once published these tables are immutable. A later opt-in
+        ; still validates the entire GGTT allocation above.
+        cmp     byte [bcs_pair_built],0
+        jne     .ok
+        mov     rdi,BCS_VA+BCS_PAIR_ROOT*4096
+        mov     rax,[bcs_phys+(BCS_PAIR_ROOT+1)*8]
+        or      rax,3
+        mov     [rdi],rax
+        mov     rax,[bcs_phys+(BCS_PAIR_ROOT+2)*8]
+        or      rax,3
+        mov     [rdi+4096],rax
+        mov     rax,[bcs_phys+12*8]
+        or      rax,3
+        mov     [rdi+8192+(BCS_BATCH shr 21)*8],rax
+        xor     ebx,ebx
+.dirs:
+        mov     rax,[bcs_phys+13*8+rbx*8]
+        or      rax,3
+        mov     [rdi+8192+(BCS_SRC shr 21)*8+rbx*8],rax
+        mov     rax,[bcs_phys+(BCS_PAIR_ROOT+3)*8+rbx*8]
+        or      rax,3
+        mov     [rdi+8192+(BCS_PAIR_DST shr 21)*8+rbx*8],rax
+        inc     ebx
+        cmp     ebx,BCS_PTS
+        jb      .dirs
+        xor     ebx,ebx
+        lea     rsi,[rdi+3*4096]
+.leaves:
+        mov     rcx,CFL_PAIR_VA
+        add     rcx,rbx
+        call    bcs_page
+        jc      .bad
+        or      rax,3
+        mov     [rsi],rax
+        add     rsi,8
+        add     ebx,4096
+        cmp     ebx,[cfl_pair_bytes]
+        jb      .leaves
+        mov     rax,rdi
+        mov     ecx,(BCS_PAGES-BCS_PAIR_ROOT)*4096
+        call    bcs_flush
+        mov     byte [bcs_pair_built],1
+.ok:
         video_leave
         clc
         ret

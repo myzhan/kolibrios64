@@ -6,6 +6,15 @@ CFL_BACK_SURF = 0x10000000
 CFL_BACK_VA = 0xffffc00034000000
 CFL_GTT_VA = CFL_MMIO+0x200000
 CFL_POINTER_SURF = 0x13000000
+; Third surface overall. Keep both private scanouts outside the EFI
+; aperture and separate from the cursor and BCS command allocations.
+CFL_PAIR_SURF = 0x16000000
+CFL_PAIR_VA = 0xffffc0003a000000
+assert PCI_ECAM_VA+4096 <= CFL_PAIR_VA
+assert CFL_PAIR_VA+CFL_MAX_BACK <= VIDEO_CANVAS_VA
+assert BCS_GGTT+5*4096 <= CFL_PAIR_SURF
+assert (CFL_PAIR_SURF and 0x1fffff) = 0
+assert CFL_PAIR_SURF+CFL_MAX_BACK <= 0x40000000
 assert CFL_BACK_SURF+CFL_MAX_BACK <= CFL_POINTER_SURF
 assert CFL_POINTER_SURF+CFL_CURSOR_BYTES <= BCS_GGTT
 assert (CFL_POINTER_SURF and 0x1fffff) = 0
@@ -85,7 +94,7 @@ cfl_back_alloc:
 
 ; ECX = byte count, EDX = 2 MiB aligned graphics address,
 ; R8 = supervisor VA, R9 = address of {mapped bytes, bound flag}.
-; Only the two fixed private allocations above/below may use this helper.
+; Used only for the two fixed private scanouts and hardware cursor.
 cfl_ggtt_bind:
         video_enter
         sub     rsp,96

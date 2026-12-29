@@ -1,4 +1,4 @@
-; Experimental Gen9 BCS offload for the private half of synchronous
+; Experimental Gen9 BCS offload for private surfaces used in synchronous
 ; page flipping. One submission in flight, one context, no GT reset.
 ; Never program clocks, interrupt routing, global PAT or a busy engine.
 include 'intel-cfl-blt-memory.inc'
@@ -57,8 +57,8 @@ bcs_sleep:
         mov     eax,[rdi+0x2044]
         ret
 
-; Foreground B command. Defer engine initialization until the firmware
-; plane is live. No GPU write is ever directed at that plane.
+; Foreground B command. B may be switched off while leaving both
+; private buffers in the CPU flip rotation. Only F12 returns to GOP.
 bcs_set:
         video_enter
         test    eax,eax
@@ -81,7 +81,20 @@ bcs_set:
         jb      .bad
         call    bcs_bind
         jc      .bad
+        call    bcs_pair_bind
+        jnc     .paired
+        ; A first-time conflict leaves the existing single-surface path
+        ; intact. A lost mapping in an active pair requires restoration.
+        cmp     byte [cfl_pair_active],0
+        je      .start
+        call    cfl_flip_disable
+        call    video_request_full_redraw
+        jmp     .bad
+.paired:
+        mov     byte [cfl_pair_active],1
+.start:
         mov     byte [bcs_wanted],1
+        mov     byte [bcs_tested],0
         mov     byte [bcs_verified],0
         mov     byte [bcs_fault],0
         call    video_request_full_redraw
@@ -102,7 +115,18 @@ bcs_set:
 bcs_submit:
         cmp     byte [bcs_wanted],1
         jne     .no
+        ; Only submit against a known inactive destination and the
+        ; matching CPU mapping used by canaries and trial verification.
+        mov     rax,CFL_BACK_VA
         cmp     dword [cfl_flip_target],CFL_BACK_SURF
+        je      .target
+        cmp     byte [cfl_pair_active],1
+        jne     .no
+        cmp     dword [cfl_flip_target],CFL_PAIR_SURF
+        jne     .no
+        mov     rax,CFL_PAIR_VA
+.target:
+        cmp     [video_gop_origin],rax
         jne     .no
         ; Fullscreen programs publish directly, outside the compositor.
         cmp     qword [app_fullscreen_owner],0
@@ -248,15 +272,26 @@ bcs_poll:
         jne     .discard
         cmp     byte [bcs_verified],0
         jne     .arm
-        ; The first GPU transfer after every opt-in is a full trial.
+        ; The first transfer to each private root is a full trial.
         ; Verify all pixels in normal RAM before exposing the surface.
         mov     rsi,VIDEO_CANVAS_VA
-        mov     rdi,CFL_BACK_VA
+        mov     rdi,[video_gop_origin]
         mov     ecx,[cfl_back_bytes]
         shr     ecx,3
         cld
         repe    cmpsq
         jne     .mismatch
+        mov     al,1
+        cmp     dword [cfl_flip_target],CFL_PAIR_SURF
+        jne     @f
+        mov     al,2
+@@:
+        or      [bcs_tested],al
+        cmp     byte [cfl_pair_active],0
+        je      .verified
+        cmp     byte [bcs_tested],3
+        jne     .arm
+.verified:
         mov     byte [bcs_verified],1
 .arm:
         call    cfl_flip_commit
@@ -272,8 +307,10 @@ bcs_poll:
         stc
         ret
 .timeout:
-        ; A late DMA may still reach the private back buffer. Quarantine
-        ; it until reboot, leave the firmware surface live and untouched.
+        ; Only the submitted destination can receive a late write.
+        ; Keep the other private surface live until GOP is repainted.
+        mov     eax,[cfl_flip_target]
+        mov     [bcs_quarantine],eax
         call    bcs_sleep
         mov     byte [bcs_wedged],1
         mov     byte [bcs_pending],0

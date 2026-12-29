@@ -18,7 +18,8 @@ enum { PREVIEW = 1, KEEP = 2, REVERT = 3, LIMIT_GET = 4, LIMIT_SET = 5, LOGICAL_
        VIEWPORT = 0x2000, VIEWPORT_SHIFT = 14, VIEWPORT_SET = 10,
        INSET_SUPPORTED = 0x10000, INTEL_CURSOR = 0x20000, GOP_WC = 0x40000,
        FLIP_SET = 12, FLIP_WANTED = 0x80000, FLIP_LIVE = 0x100000, FLIP_FAULT = 0x200000,
-       BLT_SET = 13, BLT_WANTED = 0x400000, BLT_LIVE = 0x800000, BLT_FAULT = 0x1000000 };
+       BLT_SET = 13, BLT_WANTED = 0x400000, BLT_LIVE = 0x800000, BLT_FAULT = 0x1000000,
+       BLT_PAIR = 0x2000000 };
 enum { FIT = 0, FILL = 1, SAFE = 2, INSET = 3,
        VIEW_X = 336, VIEW_Y = 40, VIEW_W = 216, INSET_Y = 134 };
 enum { PAPER = 0xf0f0f0, INK = 0x121212, GREY = 0xe2e4e8, WHITE = 0xffffff,
@@ -260,6 +261,7 @@ static void draw_viewport(void)
             if (flags & (FLIP_WANTED | BLT_FAULT))
                 draw_text(VIEW_X, 210, flags & BLT_FAULT ? RED : ACCENT,
                           flags & BLT_FAULT ? "GPU copy unavailable" :
+                          flags & BLT_PAIR ? "B  Dual GPU copy / Off" :
                           flags & BLT_LIVE ? "B  GPU copy live / Off" :
                           flags & BLT_WANTED ? "B  Testing GPU copy" : "B  Try GPU copy");
             draw_text(VIEW_X, 256, ACCENT, display_info.flags & GOP_WC ?

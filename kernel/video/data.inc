@@ -50,6 +50,11 @@ cfl_flip_target         dd 0
 cfl_pointer_bytes       dd 0
 cfl_pointer_bound       db 0
 align 4
+cfl_pair_bytes          dd 0
+cfl_pair_ready          db 0
+cfl_pair_active         db 0
+assert cfl_pair_ready-cfl_pair_bytes = 4
+align 4
 cfl_back_bytes          dd 0
 cfl_back_ready          db 0
 assert cfl_pointer_bound-cfl_pointer_bytes = 4
@@ -70,6 +75,9 @@ bcs_seq                 dd 0
 bcs_id                  dd 0
 bcs_csb                 dd 0
 bcs_work                dd 0
+bcs_quarantine          dd 0
+bcs_tested              db 0
+bcs_pair_built          db 0
 bcs_flushopt            db 0
 bcs_bound               db 0
 bcs_owned               db 0
