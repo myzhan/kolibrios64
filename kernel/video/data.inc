@@ -150,7 +150,9 @@ video_gop_seeded:       db 0
 video_gop_viewport:     db GOP_VIEW_FIT
         align 8
 video_gop_columns:      dd VIDEO_SCANOUT_COLUMNS dup 0
-video_gop_row:          dd VIDEO_SCANOUT_COLUMNS dup 0
+video_scan_scaled       db 0
+align 64
+video_gop_row:          rd VIDEO_SCANOUT_COLUMNS*(1+VIDEO_MAX_HELPERS)
 assert VIDEO_GOP_LIMIT <= GPU_PIXELS_VA
 assert GOP_DESKTOP_WIDTH = VIDEO_ST_WIDTH & GOP_DESKTOP_HEIGHT = VIDEO_ST_HEIGHT
         align 4096

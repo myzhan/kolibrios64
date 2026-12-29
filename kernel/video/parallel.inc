@@ -1,5 +1,5 @@
 ; The BSP owns composition and presentation. Borrow only idle scheduler
-; lanes for large native WC submissions, never preempt a user slice.
+; lanes for large WC submissions, never preempt a user slice.
 VIDEO_MAX_HELPERS = 3
 VIDEO_STRIPE_ROWS = 16
 VIDEO_HELPER_BYTES = 512*1024
@@ -24,6 +24,11 @@ video_dispatch:
 .offer:
         call    app_smp_find_lane
         jc      .out
+        ; Slot zero is reserved for the BSP. Publish each helper's
+        ; private scaled row before handing over its state page.
+        lea     eax,[rbx+1]
+        imul    eax,VIDEO_SCANOUT_COLUMNS*4
+        mov     [r14+APP_SMP_VIDEO_ROW],eax
         mov     [video_scan_workers+rbx*8],r14
         mov     dword [r14+APP_SMP_STATE],APP_SMP_VIDEO
         mfence
@@ -51,7 +56,7 @@ video_take_stripes:
         lea     r13d,[r12+VIDEO_STRIPE_ROWS]
         cmp     r13d,[video_smp_end]
         cmova   r13d,[video_smp_end]
-        call    video_native_range
+        call    video_scan_range
         jmp     .next
 .out:
         add     rsp,40

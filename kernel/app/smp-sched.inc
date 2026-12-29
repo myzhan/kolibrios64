@@ -24,7 +24,8 @@ SMP_DTS_VALUE     = SMP_DTS_STATE + 8
 SMP_DTS_TICK      = SMP_DTS_VALUE + 8
 
 APP_SMP_VIDEO_BYTES = SMP_DTS_TICK + 8
-if APP_SMP_VIDEO_BYTES + 8 > MM_PAGE_SIZE
+APP_SMP_VIDEO_ROW = APP_SMP_VIDEO_BYTES + 4
+if APP_SMP_VIDEO_ROW + 4 > MM_PAGE_SIZE
         err 'remote application frame exceeds the CPU state page'
 end if
 

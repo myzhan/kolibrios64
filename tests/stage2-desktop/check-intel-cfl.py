@@ -140,6 +140,10 @@ def check(work, bin_dir):
     ggtt = 'drivers/video/intel-cfl-ggtt.inc'
     flip = 'drivers/video/intel-cfl-flip.inc'
     edits = [
+        ('drivers/video/gop-framebuffer.inc', 'video_gop_present:',
+         (HERE/'scaled-stripes-fixture.inc').read_text() + 'video_gop_present:'),
+        ('drivers/video/gop-framebuffer.inc', '.seed:',
+         '.seed:\n        sub     rsp,40\n        call    fixture_scaled\n        add     rsp,40'),
         (ggtt, 'call    pci_cfg_read', 'mov     eax,0x80'),
         (ggtt, 'mov     r14,CFL_GTT_VA', 'lea     r14,[fixture_gtt]'),
         (ggtt, 'mov     r15,CFL_TLB_VA', 'lea     r15,[fixture_tlb]'),
@@ -511,6 +515,8 @@ fixture_regs rb 0xc5000'''),
         print('PASS 48 USB motion reports, both 4K endpoints, saved drag updates', burst)
         traffic = [int(n, 16) for n in re.findall(rb'CFL-DRAG-RECT 0x([0-9A-F]{16})', trace)]
         assert 8*(570*366 - 474*302) in traffic, traffic
+        assert b'SCALED-STRIPES-OK' in trace and b'SCALED-STRIPES-FAIL' not in trace, trace[-700:]
+        print('PASS scaled SMP BGRX enlargement and RGBX reduction, sparse/full parity and padding')
         assert b'CFL-PARALLEL' in trace, trace[-700:]
         print('PASS 4K parallel partial frames', trace.count(b'CFL-PARALLEL'), 'drag background bytes', min(traffic), max(traffic))
         assert b'CFL-STALE' not in trace, trace[-700:]

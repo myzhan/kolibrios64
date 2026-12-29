@@ -58,23 +58,38 @@ video_gop_update:
         test    byte [video_gop_origin],15
         jz      video_gop_native
 .scaled:
+        mov     byte [video_scan_scaled],1
+        call    video_submit_ranges
+        video_leave
+        ret
+
+; The inverse of floor sampling maps each logical row to a disjoint
+; physical interval. A worker owns both that interval and its shadow.
+; R15 = AP state page or zero for the BSP. R14D accumulates input bytes.
+video_scan_range:
+        cmp     byte [video_scan_scaled],0
+        je      video_native_range
+        video_enter
+        cld
+        lea     rax,[video_gop_row]
+        test    r15,r15
+        jz      .scratch
+        mov     edx,[r15+APP_SMP_VIDEO_ROW]
+        add     rax,rdx
+.scratch:
+        mov     [rsp+24],rax
+        mov     [rsp+16],r14d
+        mov     [rsp+8],r13d
+        mov     ebx,r12d
         mov     r12, [video_canvas_ptr]
         mov     r13, [video_shadow_ptr]
         mov     r14d, [video_gop_fit_width]
         mov     r15d, [video_gop_fit_height]
         mov     rbp, [video_gop_origin]
-        xor     ebx, ebx
-        mov     eax,[video_logical_height]
-        cmp     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
-        jne     .height
-        mov     ebx,[video_damage_top]
         mov     eax,[video_canvas_stride]
         imul    eax,ebx
         add     r12,rax
         add     r13,rax
-        mov     eax,[video_damage_end]
-.height:
-        mov     [rsp+8],eax
 .row:
         mov     dword [rsp+12],VIDEO_ROW_BYTES
         cmp     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
@@ -107,6 +122,8 @@ video_gop_update:
 .compare:
         mov     ecx,r9d
         sub     ecx,r8d
+        lea     eax,[rcx*4]
+        add     [rsp+16],eax
         shr     ecx,1
         repe    cmpsq
         je      .next
@@ -170,7 +187,7 @@ video_gop_update:
         lea     r11, [rbp+r11]
         lea     r11, [r11+r8*4]
         lea     rsi, [video_gop_columns+r8*4]
-        lea     rdi, [video_gop_row]
+        mov     rdi, [rsp+24]
         xor     ecx, ecx
         cmp     dword [video_gop_format], VIDEO_FMT_RGBX
         je      .rgb
@@ -192,7 +209,7 @@ video_gop_update:
         cmp     ecx, r9d
         jb      .rgb
 .copy:
-        lea     rsi, [video_gop_row]
+        mov     rsi, [rsp+24]
         mov     rdi, r11
         mov     ecx, [rsp]
         rep     movsd
@@ -209,7 +226,9 @@ video_gop_update:
         inc     ebx
         cmp     ebx, [rsp+8]
         jb      .row
+        mov     eax,[rsp+16]
         video_leave
+        mov     r14d,eax
         ret
 
 ; Native aligned BGRX scanout. Compare in cached RAM and write only
@@ -223,6 +242,18 @@ video_gop_native:
         sub     rsp,32
         movdqu  [rsp+32],xmm0
         movdqu  [rsp+48],xmm1
+        mov     byte [video_scan_scaled],0
+        call    video_submit_ranges
+        movdqu  xmm0,[rsp+32]
+        movdqu  xmm1,[rsp+48]
+        add     rsp,32
+.done:
+        video_leave
+        ret
+
+video_submit_ranges:
+        sub     rsp,40
+        xor     r15d,r15d
         xor     r12d,r12d
         mov     r13d,[video_logical_height]
         mov     eax,[video_canvas_stride]
@@ -238,18 +269,14 @@ video_gop_native:
         xor     r14d,r14d
         test    ebx,ebx
         jnz     .shared
-        call    video_native_range
+        call    video_scan_range
         jmp     .total
 .shared:
         call    video_take_stripes
         call    video_join
 .total:
         mov     [video_frame_bytes],r14
-        movdqu  xmm0,[rsp+32]
-        movdqu  xmm1,[rsp+48]
-        add     rsp,32
-.done:
-        video_leave
+        add     rsp,40
         ret
 
 ; [R12D,R13D) rows, R14D is the private byte count across ranges.
