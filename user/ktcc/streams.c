@@ -3,7 +3,8 @@
    A stream is unbuffered until setbuf/setvbuf requests a buffer. */
 typedef long fpos_t;
 enum { RD=1, WR=2, APP=4, CON=8, TEMP=16, OWNBUF=32, LINEBUF=64, DIRTY=128,
-       ENDPOINT=256, USERFILE=512, BARE_FD=1024, FD_SHIFT=11 };
+       ENDPOINT=256, USERFILE=512, BARE_FD=1024, FD_SHIFT=11,
+       SHARED=8192, ACTIVE=16384 };
 enum { IO_FULL=0, IO_LINE=1, IO_NONE=2, IO_SIZE=1024, TMP_SIZE=32 };
 /* Export the objects as well as the original pointers. freopen resets
    the selected FILE in place, so both spellings follow redirection. */
@@ -221,6 +222,37 @@ int fileno(FILE *f) {
     return f->endpoint;
 }
 
+/* dup shares the allocated absolute pathname, not just its spelling.
+   This distinguishes aliases from two independent opens of the same
+   file and needs no changes to caller-owned FILE storage. Only the
+   active FILE may retain prefetched input or pending output. */
+static FILE *shared_peer(FILE *f,unsigned flag) {
+    if(!(f->flags&SHARED)) return 0;
+    for(int fd=0;fd<3;fd++) {
+        FILE *p=standard_stream(fd);
+        if(p!=f && p->path==f->path && (p->flags&flag)) return p;
+    }
+    for(FILE *p=open_files;p;p=p->link)
+        if(p!=f && p->path==f->path && (p->flags&flag)) return p;
+    return 0;
+}
+static void pass_position(FILE *from,FILE *to) {
+    to->pos=from->pos;
+    to->flags=(to->flags&~APP)|(from->flags&APP)|ACTIVE;
+    to->used=to->next=to->pushed=to->eof=0;
+    from->used=from->next=from->pushed=0;
+    from->flags&=~ACTIVE;
+}
+static int flush_output(FILE *);
+static int activate(FILE *f) {
+    if((f->flags&(SHARED|ACTIVE))!=SHARED) return 0;
+    FILE *p=shared_peer(f,ACTIVE);
+    if(!p) return stream_error(f,-1);
+    if(flush_output(p)) { f->error=1; return -1; }
+    pass_position(p,f);
+    return 0;
+}
+
 /* Native pipes and local socket pairs share process-owned handles.
    Query their access bits without a probe read or a zero-byte write. */
 FILE *fdopen(int fd,const char *mode) {
@@ -241,6 +273,7 @@ FILE *fdopen(int fd,const char *mode) {
     if(f) {
         if(standard_file(f)) return f;
         if(!(f->flags&BARE_FD)) { errno=EBUSY; return 0; }
+        if(activate(f)) return 0;
         /* fdopen("w") takes ownership without truncating. Retain the
            underlying descriptor's access bits for read/write/fileno. */
         f->flags=(f->flags&~(BARE_FD|RD|WR))|(allowed<<FD_SHIFT)|access;
@@ -324,7 +357,7 @@ static int flush_output(FILE *f) {
 int fflush(FILE *f) {
     if(f) {
         if(!f->flags) return stream_error(f,-1);
-        if(flush_output(f)) return -1;
+        if(activate(f) || flush_output(f)) return -1;
         if(!(f->flags&CON)) f->used=f->next=f->pushed=0;
         return 0;
     }
@@ -334,6 +367,24 @@ int fflush(FILE *f) {
     if(flush_output(&__k64_stderr)) result=-1;
     for(f=open_files;f;f=f->link) if(flush_output(f)) result=-1;
     return result;
+}
+
+int __k64_duplicate(FILE *f) {
+    if(fflush(f)) return -1;
+    FILE *copy=malloc(sizeof(*copy));
+    if(!copy) return stream_error(0,-2);
+    memset(copy,0,sizeof(*copy));
+    copy->flags=BARE_FD|(f->flags&(CON|APP|TEMP|RD|WR))|
+                ((f->flags>>FD_SHIFT)&(RD|WR));
+    if(!(f->flags&CON)) {
+        f->flags|=SHARED|ACTIVE;
+        copy->flags|=SHARED;
+        copy->path=f->path;
+        copy->generation=f->generation;
+    }
+    copy->link=open_files;
+    open_files=copy;
+    return fileno(copy);
 }
 
 /* Descriptor calls bypass stdio buffering, preserving its logical
@@ -382,6 +433,11 @@ void setbuf(FILE *f,char *buf) {
 
 static int close_stream(FILE *f,int keep_path) {
     int result=flush_output(f);
+    FILE *peer=shared_peer(f,SHARED);
+    if(peer) {
+        if(f->flags&ACTIVE) pass_position(f,peer);
+        keep_path=1; /* The last alias frees the path and removes tmpfile. */
+    }
     if(f->flags&ENDPOINT) {
         if(k64_call(10,21,f->endpoint,0,0)<0) { errno=EBADF; result=-1; }
     }
@@ -423,15 +479,17 @@ FILE *freopen(const char *name,const char *mode,FILE *f) {
     /* Keep the old absolute path for a NULL-name mode change, including
        deletion on close for a temporary stream. Never free static FILEs. */
     char *old=(!name || name==f->path)?f->path:0;
+    FILE *peer=old?shared_peer(f,SHARED):0;
     unsigned storage=f->flags&USERFILE;
     int number=(f->flags&ENDPOINT)?0:f->endpoint;
     unsigned temp=old?(f->flags&TEMP):0;
     long generation=f->generation;
-    int failed=close_stream(f,old!=0);
+    int failed=peer?activate(f):0;
+    if(close_stream(f,old!=0)) failed=-1;
     if(!failed && old && generation!=k64_generation()) failed=stream_error(0,-9);
     if(!failed) failed=mode?open_path(f,name?name:old,mode,0):stream_error(0,-1);
     if(failed) {
-        if(temp) k64_call6(11,2|(1UL<<32),(long)old,0,0,generation,0);
+        if(temp && !peer) k64_call6(11,2|(1UL<<32),(long)old,0,0,generation,0);
         free(f->path);
         f->path=0;
         f->flags=0;
@@ -440,8 +498,16 @@ FILE *freopen(const char *name,const char *mode,FILE *f) {
     } else {
         f->flags|=temp|storage;
         f->endpoint=number;
+        if(peer) {
+            /* A mode change with no new pathname retains the shared
+               description, including deletion on the last close. */
+            free(f->path);
+            f->path=old;
+            f->flags|=SHARED|ACTIVE;
+            peer->flags&=~ACTIVE;
+        }
     }
-    free(old);
+    if(!peer) free(old);
     return f;
 }
 
@@ -490,6 +556,10 @@ void clearerr(FILE *f) { f->error=f->eof=0; }
 long ftell(FILE *f) {
     if(f && (f->flags&ENDPOINT)) { errno=ESPIPE; return -1; }
     if(!f || !f->flags || (f->flags&CON)) return stream_error(0,-1);
+    if((f->flags&(SHARED|ACTIVE))==SHARED) {
+        f=shared_peer(f,ACTIVE);
+        if(!f) return stream_error(0,-1);
+    }
     return f->pos+((f->flags&DIRTY)?f->used:0);
 }
 int fgetpos(FILE *f,fpos_t *pos) {
@@ -503,7 +573,7 @@ int fseek(FILE *f,long delta,int whence) {
     if(f && (f->flags&ENDPOINT)) { errno=ESPIPE; return -1; }
     if(!f || !f->flags || (f->flags&CON) || whence<0 || whence>2)
         return stream_error(0,-1);
-    if(flush_output(f)) return -1;
+    if(activate(f) || flush_output(f)) return -1;
     long base=whence==0?0:whence==1?f->pos:file_size(f);
     if(base<0) return -1;
     if(delta < -base || delta>0x7fffffffffffffffL-base) return stream_error(0,-1);
@@ -520,7 +590,7 @@ void rewind(FILE *f) { fseek(f,0,0); clearerr(f); }
 /* A failed wide scanset match must leave the entire scalar available,
    even on a pipe or terminal. pos always names the next logical byte. */
 static int stream_unread(FILE *f,const unsigned char *bytes,unsigned n) {
-    if(!f || !(f->flags&RD) || n>sizeof(f->lookahead)-f->pushed || flush_output(f)) return 0;
+    if(!f || !(f->flags&RD) || activate(f) || n>sizeof(f->lookahead)-f->pushed || flush_output(f)) return 0;
     if(!(f->flags&(CON|ENDPOINT))) {
         if(f->pos<n) return 0;
         f->pos-=n;
@@ -536,7 +606,7 @@ int ungetc(int c,FILE *f) {
 }
 
 static size_t read_buffered(FILE *f,char *p,size_t bytes) {
-    if(flush_output(f) || f->eof) return 0;
+    if(activate(f) || flush_output(f) || f->eof) return 0;
     size_t done=0;
     while(done<bytes && f->pushed) {
         p[done++]=f->lookahead[--f->pushed];
@@ -564,6 +634,7 @@ static size_t read_buffered(FILE *f,char *p,size_t bytes) {
 }
 
 static size_t write_buffered(FILE *f,const char *p,size_t bytes) {
+    if(activate(f)) return 0;
     f->pushed=0;
     if(!f->capacity) return direct_io(f,(char *)p,bytes,1);
     if(!(f->flags&DIRTY)) {

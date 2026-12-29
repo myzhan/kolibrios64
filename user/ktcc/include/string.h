@@ -15,6 +15,8 @@ int memcmp(const void *,const void *,size_t);
 void *memchr(const void *,int,size_t);
 size_t strnlen(const char *,size_t);
 int strncmp(const char *,const char *,size_t);
+int strcasecmp(const char *,const char *);
+int strncasecmp(const char *,const char *,size_t);
 char *strncpy(char *,const char *,size_t);
 char *strncat(char *,const char *,size_t);
 char *strcat(char *,const char *);

@@ -50,6 +50,20 @@ int strncmp(const char *a,const char *b,size_t n) {
     }
     return 0;
 }
+/* Original tccpe.c maps stricmp/strnicmp to the POSIX functions.
+   In the C locale high bytes compare as unsigned values, including FF. */
+int strncasecmp(const char *a,const char *b,size_t n) {
+    while(n--) {
+        unsigned x=(unsigned char)*a++,y=(unsigned char)*b++;
+        if(x>='A' && x<='Z') x+='a'-'A';
+        if(y>='A' && y<='Z') y+='a'-'A';
+        if(x!=y || !x) return (int)x-(int)y;
+    }
+    return 0;
+}
+int strcasecmp(const char *a,const char *b) {
+    return strncasecmp(a,b,(size_t)-1);
+}
 char *strncpy(char *dst,const char *src,size_t n) {
     size_t len=strnlen(src,n);
     memcpy(dst,src,len);

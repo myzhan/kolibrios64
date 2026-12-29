@@ -2594,6 +2594,7 @@ python3 tests/stage2-desktop/run-app-checks.py --jobs 2 kpack c4
 | OBJCONV 转换格式及重定位记录 | `python3 tests/stage2-desktop/check-objconv.py --bin-dir build/fasm2` |
 | TinyCC 在系统内编译、运行、传参及失败保护 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc` |
 | TinyCC 字符串、64 位数值边界、跨 64 KiB 读写及 FAT32 内容核对 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 ktcc-streams` |
+| TinyCC 共享文件偏移、缓冲、临时文件生命周期和 DEF 解析 | `python3 -B tests/stage2-desktop/check-ktcc-dup.py --bin-dir build/fasm2` |
 | EasyShot 英俄切换、目录输入、定时截图和 PNG 校验 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 easyshot` |
 | BarsCfg 双面板设置、独立开关、快捷方式草稿及位置恢复 | `python3 tests/stage2-desktop/check-barscfg.py --bin-dir build/fasm2` |
 | 系统内 C-- 原例编译、窗口输入、控制台及定时回调 | `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 cmm-compiler` |
@@ -3552,6 +3553,7 @@ python3 -B tools/compare-ktcc-api.py --unmatched
 python3 -B tools/gen-ktcc.py --check
 python3 -B tests/stage2-desktop/check-ktcc-file.py --bin-dir build/fasm2 --require-upstream
 python3 -B tests/stage2-desktop/check-ktcc-file-storage.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-dup.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-ctype.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-clipboard.py --bin-dir build/fasm2 --require-upstream
 python3 -B tests/stage2-desktop/check-ktcc-window.py --bin-dir build/fasm2

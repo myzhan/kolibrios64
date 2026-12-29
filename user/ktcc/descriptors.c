@@ -2,6 +2,7 @@
    the stream flags and fcntl constants from the same sources as the CRT. */
 FILE *__k64_open_stream(const char *,const char *,int);
 FILE *__k64_descriptor(int);
+int __k64_duplicate(FILE *);
 long __k64_stream_io(FILE *,void *,size_t,int);
 int fileno(FILE *), fclose(FILE *), fflush(FILE *), fseek(FILE *,long,int);
 long ftell(FILE *), k64_call(long,long,long,long,long);
@@ -71,6 +72,19 @@ int close(int fd) {
     FILE *f=__k64_descriptor(fd);
     if(!f) return endpoint_io(fd,0,0,2);
     return f->flags?fclose(f):fd_error(EBADF);
+}
+int dup(int fd) {
+    FILE *f=__k64_descriptor(fd);
+    if(f) {
+        if(!f->flags) return fd_error(EBADF);
+        if(f->flags&ENDPOINT) return fd_error(ENOTSUP);
+        return __k64_duplicate(f);
+    }
+    /* An endpoint probe reports ESPIPE for live pipes and sockets and
+       EBADF after close. The kernel supplies no second ownership token. */
+    endpoint_io(fd,0,0,3);
+    if(errno==ESPIPE) errno=ENOTSUP;
+    return -1;
 }
 long lseek(int fd,long delta,int whence) {
     FILE *f=__k64_descriptor(fd);

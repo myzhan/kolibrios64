@@ -1336,7 +1336,7 @@ static int link_runtime(TCCState *s,const char *entry) {
     static const char *const dir_symbols[]={"stat","getcwd","setcwd","chdir","mkdir","rmdir",
         "opendir","readdir","closedir","telldir","seekdir","rewinddir","strerror","perror",0};
     static const char *const loader_symbols[]={"dlopen","dlclose","dlsym","dlerror",0};
-    static const char *const fd_symbols[]={"open","creat","close","read","write","lseek",
+    static const char *const fd_symbols[]={"open","creat","close","dup","read","write","lseek",
         "unlink","truncate","ftruncate","__k64_socket_io",0};
     if(link_optional(s,loader_symbols,loader_source) ||
        link_optional(s,dir_symbols,directory_source) ||
