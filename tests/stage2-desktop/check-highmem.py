@@ -110,6 +110,7 @@ def test(work, bin_dir, ram, heap, mixed=False, large=False, hole=False):
             raw = snapshot.read_bytes()
             assert raw.count(b'K64-HIGH'*512) >= 3000
         print('PASS ring aliases, shared regions, pipe, socket, futex and clipboard allocation and release')
+        print('PASS 513 shared pages across two index leaves, zeroing and full reclamation')
         print('PASS sparse 1 GiB TmpDisk, FAT32 metadata, file readback and full reclamation')
         print('PASS guest heap zeroing, cross-page file I/O, shrink, regrowth and release')
         return high_map(art, high, large)

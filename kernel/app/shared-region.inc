@@ -6,9 +6,8 @@ APP_SIZED_REGION_LENGTH = 16
 APP_SIZED_REGION_REFS = 20
 APP_SIZED_REGION_NAME = 24
 APP_SIZED_REGION_FLAGS = APP_SIZED_REGION_NAME + PROCESS_NAMED_REGION_NAME_BYTES
-; One low, identity-mapped index page per 2 MiB of actual backing.
-; Its 512 entries are full 64-bit PAs, including frames above 4 GiB.
-; Only the low index pointers are dwords. The fixed record stays 2112 B.
+; One directory PFN per 2 MiB of actual backing, zero for an unused
+; entry. Each leaf holds 512 full 64-bit PAs. The record stays 2112 B.
 APP_SIZED_REGION_LEAVES = APP_SIZED_REGION_FLAGS + 8
 APP_SIZED_REGION_DIR_COUNT = MM_LARGE_REGION_BYTES shr 21
 APP_SIZED_REGION_BYTES = APP_SIZED_REGION_LEAVES + APP_SIZED_REGION_DIR_COUNT * 4
@@ -171,11 +170,12 @@ app_sized_region_open:
         jz      .existing_frame
         test    r15d,511
         jnz     .allocate
-        call    pmm_alloc_page
+        call    pmm_alloc_ram
         test    eax,eax
         jnz     .rollback
         mov     ecx,r15d
         shr     ecx,9
+        shr     rdx,MM_PAGE_SHIFT
         mov     [r13+APP_SIZED_REGION_LEAVES+rcx*4],edx
 .allocate:
         call    pmm_alloc_user
@@ -185,6 +185,7 @@ app_sized_region_open:
         mov     ecx,r15d
         shr     ecx,9
         mov     r8d,[r13+APP_SIZED_REGION_LEAVES+rcx*4]
+        mm_index_alias r8,r9
         mov     ecx,r15d
         and     ecx,511
         test    edi,PROCESS_REGION_CREATE
@@ -480,6 +481,7 @@ app_sized_region_free_frames:
         mov     r14d,[r13+APP_SIZED_REGION_LEAVES+rbx*4]
         test    r14d,r14d
         jz      .done
+        mm_index_alias r14,rax
         xor     r15d,r15d
 .frame:
         mov     rcx,[r14+r15*8]
@@ -493,7 +495,7 @@ app_sized_region_free_frames:
         jb      .frame
 .drop:
         mov     rcx,r14
-        call    pmm_free_page
+        call    pmm_free_alias
         test    eax,eax
         jnz     .out
         mov     dword [r13+APP_SIZED_REGION_LEAVES+rbx*4],0

@@ -45,20 +45,20 @@ end macro
         mov     rax,'K64-POOL'
         mov     ecx,1024*1024/8
         rep stosq
-        expect_pages 260,13
+        expect_pages 261,13
         lea     rsi,[status]
         process_op PROCESS_FUTEX_CREATE
         jz      finish
         mov     [futex],rax
-        expect_pages 261,14
+        expect_pages 262,14
         process_op PROCESS_PIPE_CREATE
         mov     [pipe_in],rax
         mov     [pipe_out],rdx
-        expect_pages 263,15
+        expect_pages 264,15
         process_op PROCESS_SOCKET_PAIR
         mov     [socket_in],rax
         mov     [socket_out],rdx
-        expect_pages 264,16
+        expect_pages 265,16
         mov     rsi,[socket_out]
         mov     rdx,[region]
         mov     r10d,8193
@@ -66,7 +66,7 @@ end macro
         process_op PROCESS_PIPE_WRITE
         cmp     eax,8193
         jne     finish
-        expect_pages 267,17
+        expect_pages 268,17
         mov     edi,SYSTEM_CLIP_PUSH
         mov     rsi,[region]
         mov     edx,8192
@@ -74,7 +74,7 @@ end macro
         call    system
         test    rax,rax
         jnz     finish
-        expect_pages 270,18
+        expect_pages 271,18
         mov     edi,SYSTEM_CLIP_READ
         xor     esi,esi
         mov     rdx,[ring]
@@ -111,3 +111,25 @@ end macro
         mov     rsi,[ring]
         process_op PROCESS_RING_FREE
         expect_pages 0,19
+
+        ; One page beyond the directory boundary. Verify both the
+        ; 512-entry leaf and its single-entry successor, then reuse.
+        mov     esi,0x604031
+        mov     edx,PROCESS_REGION_CREATE or PROCESS_REGION_WRITE
+        mov     r10d,513*4096
+        process_op PROCESS_REGION_OPEN
+        mov     [region],rax
+        mov     rdi,rax
+        xor     eax,eax
+        mov     ecx,513*4096/8
+        repe scasq
+        jne     finish
+        mov     rdi,[region]
+        mov     rax,'K64-EDGE'
+        mov     [rdi+512*4096-4],rax
+        cmp     [rdi+512*4096-4],rax
+        jne     finish
+        expect_pages 515,23
+        mov     rsi,[region]
+        process_op PROCESS_REGION_CLOSE
+        expect_pages 0,24

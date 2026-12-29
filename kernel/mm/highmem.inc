@@ -300,6 +300,20 @@ pmm_alloc_user:
         pop     rdi
         ret
 
+; Expand a zero-extended physical frame number owned by a kernel RAM
+; index. Directory entries stay 32 bits even when their leaves move above
+; 4 GiB. This is only for live allocator-owned leaves, never user input.
+assert (MM_HIGH_LIMIT shr MM_PAGE_SHIFT) < 1 shl 32
+macro mm_index_alias dest, scratch
+        local low
+        cmp     dest,MM_PFN_COUNT
+        jb      low
+        mov     scratch,MM_HIGH_BASE shr MM_PAGE_SHIFT
+        or      dest,scratch
+low:
+        shl     dest,MM_PAGE_SHIFT
+end macro
+
 ; Kernel-owned buffers and loader scratch slots keep CPU pointers. Use
 ; this only for allocations from the managed pools, never DMA addresses.
 ; Success: RDX = zeroed supervisor alias, RCX = physical address.

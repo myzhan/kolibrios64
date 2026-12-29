@@ -7,7 +7,7 @@
         call    system
         test    rax,rax
         jnz     finish
-        expect_pages 276,20
+        expect_pages 277,20
 
         ; A directory entry and 16 sectors at the start of the data
         ; region add one leaf and three pages, including a partial tail.
@@ -17,7 +17,7 @@
         call    write
         test    rax,rax
         js      finish
-        expect_pages 280,21
+        expect_pages 281,21
         lea     rdi,[temp_file]
         xor     esi,esi
         mov     eax,4
@@ -52,4 +52,4 @@
         call    system
         test    rax,rax
         jnz     finish
-        expect_pages 270,22
+        expect_pages 271,22
