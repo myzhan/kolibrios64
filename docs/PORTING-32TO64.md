@@ -11353,3 +11353,19 @@ fasm2 编译的标准版及 NEC8 版均通过 Ventoy 布局、清单、库依赖
 | --- | --- |
 | `build/fasm2/KolibriOS64.img` | `ce8cb8401cf2ebe9386d572667b770fafe1f18df029041bedea714a95bb30914` |
 | `build/nec8/KolibriOS64.img` | `89a7be86a4984aa2ef3b26ae0ec1e74f20905489ad44b65c164058ce83f6b369` |
+
+## 1372. 同一窗口内的稀疏绘制、EPEP 和 KTCC 内存函数
+
+- `fb7fd8f` 给每个窗口保留最多八个更新矩形，文字和数字按裁剪范围提交，斜线连续步进并按段记录。超过容量时比较各对矩形合并的额外面积。缩放、换层和拖动共用遮挡表，交集只检查一次。拖动移开后核对两处后台更新及其间的未修改像素。见[显示性能说明](DISPLAY-PERFORMANCE.md)。
+- `dbcad0a` 移植原版 Clink 附带的 C 版 EPEP 查看器，安装到 `/PROGRAMS/EPEP.BIN` 和 `/SYS/DEVELOP/EPEP`。按 CI 固定的原版输入运行 42 条命令，三份 Clink 对象的报告与原程序逐字节一致。另核对 i386、AMD64、BigObj、PE32 和 PE32+ 的头、符号、导入导出与重定位。每次读取一个文件，输入和报告各限 64 MiB，归档需先提取成员。
+- `9a075d2` 让 KTCC 支持 GNU 内建的 memcpy、memmove、memset、memcmp、memchr、strlen、strcmp。24 项专项验证涵盖原版 FreeType 滚动、Mesa YYCOPY 和 Pixlib 清空操作，以及 Clang 18 对照、libtcc 和编译器自举。常量折叠限窄字符串字面量，动态调用及写操作仍依赖 C 库。
+- `c31d376` 修正 Circle 在旧版 CI 偶尔取到固件画面的问题。启动前先比对桌面底图的 1,024 个采样点，保留原有轮廓哈希、透明区域、按键和关闭恢复检查。
+
+四核 QEMU 的 4K 测试把 257×153 源图放大到 3540×2108。修改对角两个像素时，局部处理检查 365 个目标像素，完整对照检查 7,462,320 个。交叉线、部分重叠、区域表溢出、窗口层重建及全幅参考图核对通过。计数针对指定场景的合成工作量，NEC8 输入延迟、撕裂、GPU 复制和 DP 实际出声仍需真机验证。
+
+两个 fasm2 镜像均通过 Ventoy 布局、2,088 份清单文件和 50 条原生库路径检查。打包测试验证了 EPEP 的两个启动入口、KTCC 动态模块编译、重新加载和 libtcc 嵌入调用。NEC8 镜像在四核、8 GiB 下验证 4K GOP 和 e1000e 自动 DHCP 及 ARP。桌面回归覆盖 USB 输入、文件浏览、窗口层次、后台动画和屏幕键盘。
+
+| 镜像 | SHA-256 |
+| --- | --- |
+| `build/fasm2/KolibriOS64.img` | `58392728a3e2d3d5efcb99ec5c01b628b4d63c8cd2e1446e12f8bee24c31463e` |
+| `build/nec8/KolibriOS64.img` | `db840bf9e2e3cfc014fc47bd7137de43c685bb0a66df513fe473f32d15661762` |
