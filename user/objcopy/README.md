@@ -34,6 +34,29 @@ The exported absolute symbol `_binary__asset_size` also holds the size.
 When the input path is relative, the leading slash and its corresponding
 underscore are absent.
 
+## Target selection
+
+Use `--info` to list the formats accepted by each command. `-F` or
+`--target` sets the input and output together. A later `-I` or `-O`
+overrides one side. The older names `--format`, `--input-format` and
+`--output-format` select the same targets. For example,
+
+```text
+objcopy -F binary --output-target elf64-x86-64 /asset /asset.o
+strip --target elf64-x86-64 -g --output-file /small.o /unit.o
+objcopy -F pe-x86-64 --long-section-names=disable /wide.obj /short.obj
+```
+
+For AMD64 COFF objects and BigObj, `--long-section-names=keep` (the
+default) and `enable` store names longer than eight bytes in the string
+table. The `disable` setting stores only the first eight bytes of the
+final name, after renaming and prefixing. A leading slash cannot be
+written in this mode because it denotes a string table reference.
+Section definitions follow their headers, while independent symbol names
+retain their full spelling. Truncation can produce duplicate section
+names. References still use section indices. The switch belongs to
+objcopy and has no effect on ELF members in mixed archives.
+
 ## Response files
 
 Both commands expand `@file` before parsing options, including operands
@@ -692,6 +715,7 @@ python3 -B tests/stage2-desktop/check-objcopy-group.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-prefix.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-extract.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-response.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-target.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-sections.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-coff.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-xindex.py --bin-dir build/fasm2
