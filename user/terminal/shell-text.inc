@@ -9,7 +9,6 @@ clear_history:
         mov     [tail_row],rax
         mov     [write_row],rax
         mov     [column],eax
-        mov     [row_bytes],eax
         mov     [scroll_rows],eax
         mov     [utf8_needed],al
         mov     [utf8_count],al
@@ -28,8 +27,34 @@ append_string:
 .done:
         ret
 
-; Console reads may divide a UTF-8 scalar across several output chunks.
-; Keep the original source iterator and the byte indices of each row.
+; EAX = history index. Reassemble the visible UTF-8 string for the
+; common renderer. Keep R8 on the original per-column style array.
+; Each cell holds one packed UTF-8 scalar, a wide tail or zero (end).
+shell_text_row:
+        imul    eax,TEXT_PITCH
+        lea     rsi,[history]
+        add     rsi,rax
+        lea     rdi,[text_row]
+        mov     ecx,TEXT_COLS
+.cell:
+        lodsd
+        test    eax,eax
+        jz      .end
+        cmp     eax,WIDE_TAIL
+        je      .next
+.bytes:
+        stosb
+        shr     eax,8
+        jnz     .bytes
+.next:
+        loop    .cell
+.end:
+        mov     byte [rdi],0
+        lea     rcx,[text_row]
+        ret
+
+; Console reads may split UTF-8 scalars across chunks. The source
+; iterator in RSI is preserved throughout the append path.
 append_byte:
         mov     byte [redraw],1
         cmp     byte [utf8_needed],0
@@ -52,7 +77,15 @@ append_byte:
         pop     rsi
         test    eax,eax
         jnz     .replacement
-        movzx   r9d,byte [utf8_count]
+        ; For valid UTF-8, E3 80 80 through E9 BF BF encode exactly
+        ; U+3000..U+9FFF. All other scalars keep the 8-pixel advance.
+        assert CJK16_FIRST = 0x3000
+        assert CJK16_COUNT = 0x7000
+        movzx   eax,byte [utf8_bytes]
+        sub     eax,0xe3
+        cmp     eax,7
+        mov     r9d,1
+        adc     r9d,0
         jmp     .store
 .interrupted:
         mov     byte [utf8_needed],0
@@ -78,7 +111,8 @@ append_byte:
 .begin:
         mov     [utf8_needed],dl
         mov     byte [utf8_count],1
-        mov     [utf8_bytes],al
+        movzx   eax,al
+        mov     dword [utf8_bytes],eax
 .done:
         ret
 .control:
@@ -110,12 +144,16 @@ append_byte:
 .replacement:
         mov     al,'?'
 .ascii:
-        mov     [utf8_bytes],al
+        movzx   eax,al
+        mov     dword [utf8_bytes],eax
         mov     r9d,1
 .store:
-        cmp     dword [column],TEXT_COLS
-        jb      .slot
-        mov     dl,1
+        ; A wide glyph never straddles two rows. Save the actual old
+        ; cursor column so backspace can undo a one-column-short wrap.
+        mov     edx,[column]
+        lea     eax,[rdx+r9]
+        cmp     eax,TEXT_COLS
+        jbe     .slot
         call    .next_row
 .slot:
         call    .address
@@ -143,110 +181,84 @@ append_byte:
         je      .style
         xchg    eax,ecx
 .style:
-        mov     [r10+rdx*8],eax
-        mov     [r10+rdx*8+4],ecx
-        mov     eax,[row_bytes]
-        ; A cursor move can put us in the middle of a UTF-8 row. Move
-        ; only the suffix after the overwritten scalar, including its NUL.
-        cmp     byte [rdi+rax],0
-        je      .append
-        mov     ecx,eax
-.skip_scalar:
-        inc     ecx
-        mov     dl,[rdi+rcx]
-        and     dl,0xc0
-        cmp     dl,0x80
-        je      .skip_scalar
-        lea     r8d,[rax+r9]
-        cmp     r8d,ecx
-        je      .write
-        jb      .shrink
-        mov     edx,ecx
-.find_end:
-        cmp     byte [rdi+rdx],0
-        je      .expand
-        inc     edx
-        inc     r8d
-        jmp     .find_end
-.expand:
-        mov     r11b,[rdi+rdx]
-        mov     [rdi+r8],r11b
-        dec     r8d
-        dec     edx
-        cmp     edx,ecx
-        jae     .expand
-        jmp     .write
-.shrink:
-        mov     dl,[rdi+rcx]
-        mov     [rdi+r8],dl
-        inc     ecx
-        inc     r8d
-        test    dl,dl
-        jnz     .shrink
-        jmp     .write
-.append:
-        lea     ecx,[rax+r9]
-        mov     byte [rdi+rcx],0
+        shl     rcx,32
+        or      rcx,rax
+        lea     r10,[r10+rdx*8]
+        mov     r8d,[column]
+        lea     rdi,[rdi+r8*4]
+        ; Addressing either cell of a wide glyph is legal. Blank the
+        ; orphaned half without moving the suffix or its colour indices.
+        cmp     dword [rdi],WIDE_TAIL
+        jne     .right
+        mov     dword [rdi-4],' '
+        mov     [r10-8],rcx
+.right:
+        add     r8d,r9d
+        cmp     r8d,TEXT_COLS
+        jae     .write
+        cmp     dword [rdi+r9*4],WIDE_TAIL
+        jne     .write
+        mov     dword [rdi+r9*4],' '
+        mov     [r10+r9*8],rcx
 .write:
-        lea     r8,[utf8_bytes]
-        xor     ecx,ecx
-.copy:
-        mov     dl,[r8+rcx]
-        mov     [rdi+rax],dl
-        inc     eax
-        inc     ecx
-        cmp     ecx,r9d
-        jb      .copy
-        mov     [row_bytes],eax
-        inc     dword [column]
+        mov     eax,dword [utf8_bytes]
+        mov     [rdi],eax
+        mov     [r10],rcx
+        mov     [column],r8d
+        cmp     r9d,2
+        jne     .done
+        mov     dword [rdi+4],WIDE_TAIL
+        mov     [r10+8],rcx
         ret
 .erase:
-        cmp     dword [column],0
-        je      .done
+        mov     edx,[column]
+        test    edx,edx
+        jz      .done
         call    .address
-        mov     eax,[row_bytes]
-        mov     r8b,[rdi+rax]
-.previous:
-        dec     eax
-        mov     dl,[rdi+rax]
-        and     dl,0xc0
-        cmp     dl,0x80
-        je      .previous
-        mov     [row_bytes],eax
-        dec     dword [column]
-        test    r8b,r8b
-        jnz     .erase_inside
-        mov     byte [rdi+rax],0
-        cmp     dword [column],0
+        dec     edx
+        cmp     dword [rdi+rdx*4],WIDE_TAIL
+        jne     .first
+        dec     edx
+.first:
+        mov     [column],edx
+        lea     eax,[rdx+1]
+        cmp     eax,TEXT_COLS
+        jae     .truncate
+        cmp     dword [rdi+rax*4],WIDE_TAIL
+        jne     .suffix
+        inc     eax
+        cmp     eax,TEXT_COLS
+        jae     .truncate
+.suffix:
+        cmp     dword [rdi+rax*4],0
+        jne     .erase_inside
+.truncate:
+        mov     dword [rdi+rdx*4],0
+        sub     eax,edx
+        cmp     eax,2
+        jne     .check_wrap
+        mov     dword [rdi+rdx*4+4],0
+.check_wrap:
+        test    edx,edx
         jnz     .done
         lea     rdi,[wrapped_rows]
-        cmp     byte [rdi+rcx],0
-        je      .done
+        movzx   edx,byte [rdi+rcx]
+        test    edx,edx
+        jz      .done
         mov     rax,[write_row]
         cmp     rax,[tail_row]
         jne     .done
+        mov     [column],edx
         dec     qword [write_row]
         dec     qword [tail_row]
         cmp     dword [scroll_rows],0
-        je      .restore
+        je      .done
         dec     dword [scroll_rows]
-.restore:
-        mov     dword [column],TEXT_COLS
-        call    .address
-        xor     eax,eax
-.length:
-        cmp     byte [rdi+rax],0
-        je      .restored
-        inc     eax
-        jmp     .length
-.restored:
-        mov     [row_bytes],eax
         ret
 .erase_inside:
         mov     al,' '
         call    .ascii
         dec     dword [column]
-        dec     dword [row_bytes]
         ret
 .newline:
         xor     edx,edx
@@ -262,18 +274,23 @@ append_byte:
         jae     .reset
         inc     dword [scroll_rows]
 .reset:
-        call    .address
-        mov     byte [rdi],0
-        lea     rdi,[wrapped_rows]
-        mov     [rdi+rcx],dl
+        call    .clear_row
 .return:
         mov     dword [column],0
-        mov     dword [row_bytes],0
         ret
 .clear:
         push    rsi
         call    clear_history
         pop     rsi
+        ret
+; DL = previous display width on automatic wrap, zero on newline.
+.clear_row:
+        call    .address
+        lea     rax,[wrapped_rows]
+        mov     [rax+rcx],dl
+        xor     eax,eax
+        mov     ecx,TEXT_COLS
+        rep stosd
         ret
 .address:
         mov     rcx,[write_row]

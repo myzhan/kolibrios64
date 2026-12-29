@@ -15,6 +15,8 @@ include '../common/display-mode.inc'
 
 virtual at 0x100600000
 frame rd CLIENT_W * CLIENT_H
+align 8
+text_aa_state rq 2
 align 16
 vmode_bss = $
 end virtual

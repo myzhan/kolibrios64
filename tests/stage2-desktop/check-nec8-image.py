@@ -10,13 +10,30 @@ HERE = Path(__file__).resolve().parent
 HW = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
 
 
-def report_probe(lines, *, native=False):
+def coverage_line(text, fg, bg):
+    fonts = HW['REPO'] / 'user/charsets/fonts'
+    tiles = {}
+    for ch in set(text):
+        wide = ord(ch) >= 0x3000
+        width, first = (16, 0x3000) if wide else (8, 32)
+        with (fonts / f'UI{width}.A4').open('rb') as source:
+            source.seek(4+(ord(ch)-first)*width*8)
+            data = source.read(width*8)
+        levels = [n for b in data for n in (b & 15, b >> 4)]
+        weights = [n + int(n >= 8) for n in levels]
+        tiles[ch] = [bytes((f*a + b*(16-a) + 8)//16 for a in weights[i:i+width]
+                           for f,b in zip(fg,bg)) for i in range(0,len(weights),width)]
+    return b''.join(tiles[ch][y] for y in range(16) for ch in text)
+
+
+def report_probe(lines, *, native=False, coverage=False):
     rows = [(row*16, label, 'e9edf2', '10171f') for row, label in lines]
-    return viewport_probe(rows, ((204, 234), (332, 354), (332, 350)), native=native)
+    return viewport_probe(rows, ((204, 234), (332, 354), (332, 350)), native=native, coverage=coverage)
 
 
-def viewport_probe(lines, positions, *, native=False):
-    expected = [(dy, len(label)*8, HW['glyph_line'](
+def viewport_probe(lines, positions, *, native=False, coverage=False):
+    glyph_line = coverage_line if coverage else HW['glyph_line']
+    expected = [(dy, len(label)*8, glyph_line(
         label, bytes.fromhex(ink), bytes.fromhex(paper))) for dy, label, ink, paper in lines]
 
     def report(ppm):
@@ -58,12 +75,12 @@ def check(art, image, high=False):
         (4, 'HDA codec 1AF4:0012 CAD=0 OUT=03 HP=00 LINE=00 AUTO=00'),
         (5, 'PCI BDF VID:DID   Class  Type'),
     ]
-    report = report_probe(lines)
+    report = report_probe(lines, coverage=True)
     if high:
         # Check the unit after four digits, independent of UEFI reservations.
         x_offset = 8 * (len('HWPROBE  CPU 4/4 online  ') + 4)
         units = viewport_probe([(0, ' MiB  ', 'e9edf2', '10171f')],
-                               [(x+x_offset, y) for x, y in ((204, 234), (332, 354), (332, 350))])
+                               [(x+x_offset, y) for x, y in ((204, 234), (332, 354), (332, 350))], coverage=True)
         plain = report
         report = lambda ppm: plain(ppm) and units(ppm)
 

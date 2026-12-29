@@ -192,40 +192,37 @@ shell_cursor_command:
         cmovb   r8d,ecx
 .locate:
         add     rax,r9
-        mov     [write_row],rax
-        cmp     rax,[tail_row]
+        mov     r9,rax
+        ; CSI can jump past the newest line. Clear every recycled ring
+        ; slot in the gap, including any old wide-cell continuation.
+.extend:
+        cmp     r9,[tail_row]
         jbe     .seek
-        mov     [tail_row],rax
+        inc     qword [tail_row]
+        mov     rax,[tail_row]
+        mov     [write_row],rax
+        xor     edx,edx
+        call    append_byte.clear_row
+        jmp     .extend
 .seek:
+        mov     [write_row],r9
         call    append_byte.address
         mov     [column],r8d
         imul    r10d,ecx,TEXT_COLS
         lea     r11,[history_styles]
         lea     r11,[r11+r10*8]
-        xor     eax,eax
         xor     edx,edx
-.scalar:
-        cmp     edx,r8d
-        je      .saved
-        cmp     byte [rdi+rax],0
-        je      .pad
-.continuation:
-        inc     eax
-        mov     cl,[rdi+rax]
-        and     cl,0xc0
-        cmp     cl,0x80
-        je      .continuation
-        inc     edx
-        jmp     .scalar
 .pad:
-        mov     word [rdi+rax],32
+        cmp     edx,r8d
+        jae     .done
+        cmp     dword [rdi+rdx*4],0
+        jne     .next
+        mov     dword [rdi+rdx*4],' '
         mov     dword [r11+rdx*8],0xe9edf2
         mov     dword [r11+rdx*8+4],0x10171f
+.next:
         inc     edx
-        inc     eax
-        jmp     .scalar
-.saved:
-        mov     [row_bytes],eax
+        jmp     .pad
 .done:
         ret
 
@@ -238,16 +235,12 @@ shell_cursor_command:
         cmp     ecx,2
         ja      .done
         push    rbx
-        push    rbp
         mov     eax,[column]
         push    rax
-        mov     ebp,[row_bytes]
         mov     ebx,TEXT_COLS
         test    ecx,ecx
         jz      .fill
-        mov     ebp,eax                ; prefix becomes single-byte spaces
         mov     dword [column],0
-        mov     dword [row_bytes],0
         cmp     ecx,1
         jne     .fill
         inc     eax
@@ -262,7 +255,5 @@ shell_cursor_command:
 .restore:
         pop     rax
         mov     [column],eax
-        mov     [row_bytes],ebp
-        pop     rbp
         pop     rbx
         ret

@@ -45,6 +45,8 @@ dialog_reader   rq 1
 dialog_arg      rb 32
 dialog_path     rb PROCESS_PIPE_BYTES
 end if
+align 8
+text_aa_state rq 2
 end virtual
 
 start:

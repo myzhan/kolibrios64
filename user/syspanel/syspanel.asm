@@ -21,6 +21,8 @@ VIEW_HEIGHT = VIEW_BOTTOM - VIEW_TOP
 virtual at 0x100600000
 frame rd CLIENT_W * CLIENT_H
 icons rb games.TILE_BYTES
+align 8
+text_aa_state rq 2
 align 16
 CMM_DATA = $
 end virtual

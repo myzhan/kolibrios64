@@ -17,6 +17,8 @@ include '../common/serial.inc'
 include '../common/clipboard.inc'
 TEXT_UNICODE_UTF8 = 1
 TEXT_CELL_ATTRIBUTES = 1
+include '../common/cjk16.inc'
+CJK16_HEAP = 1
 
 COLS = 80
 ROWS = 25
@@ -24,7 +26,8 @@ SERIAL_BAR_Y = ROWS * 16
 SERIAL_H = SERIAL_BAR_Y + 24
 
 TEXT_COLS = CONSOLE_TEXT_COLUMNS
-TEXT_PITCH = TEXT_COLS*4 + 1
+TEXT_PITCH = TEXT_COLS*4
+WIDE_TAIL = 0xff                  ; impossible UTF-8 lead byte
 DISPLAY_ROWS = 17
 HISTORY_ROWS = 512
 CONSOLE_CHUNK = 512
@@ -34,6 +37,11 @@ frame           rd CLIENT_W * SERIAL_H
 history         rb HISTORY_ROWS * TEXT_PITCH
 history_styles  rq HISTORY_ROWS * TEXT_COLS
 wrapped_rows    rb HISTORY_ROWS
+text_row        rb TEXT_PITCH+1
+align 8
+text_aa_state   rq 2
+cjk16_data      rq 1
+cjk16_state     rb 1
 shell_fg        rd 1
 shell_bg        rd 1
 shell_bold      db 1
@@ -43,7 +51,6 @@ shell_osc_size  db 1
 shell_osc       rb WINDOW_TITLE_MAX+2
 shell_sgr_index db 1
 shell_sgr       rd 16
-row_bytes       rd 1
 utf8_bytes      rb 4
 utf8_needed     db 1
 utf8_count      db 1
@@ -116,6 +123,19 @@ end virtual
 start:
         cld
         mov     r12, rdi
+        ; Keep the optional bitmap font outside the fixed history arena.
+        ; Physical pages are only needed when a CJK glyph is requested.
+        mov     edi,PROCESS_BLOCK_RESERVE
+        mov     esi,CJK16_BYTES
+        mov     eax,SYS_PROCESS
+        syscall
+        test    rax,rax
+        jle     .no_font
+        mov     [cjk16_data],rax
+        jmp     .caption
+.no_font:
+        mov     byte [cjk16_state],2
+.caption:
         set_native_caption terminal_caption
         ; The original /SYS/TERMINAL opens the serial setup directly.
         ; Use the command scratch area before parse_program fills it.
@@ -602,9 +622,7 @@ paint_terminal:
         imul    r8d, eax, TEXT_COLS * 8
         lea     r9, [history_styles]
         add     r8, r9
-        imul    eax, TEXT_PITCH
-        lea     rcx, [history]
-        add     rcx, rax
+        call    shell_text_row
         mov     edi, 12
         mov     esi, r14d
         call    draw_styled_text
@@ -662,3 +680,4 @@ include 'shell-paste.inc'
 include '../common/clipboard-snapshot.inc'
 include '../common/clipboard-text.inc'
 include '../common/utf8.inc'
+include '../common/fileio.inc'

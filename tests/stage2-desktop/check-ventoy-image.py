@@ -261,6 +261,9 @@ def main():
     assert ramdisk == payload.read_bytes()
     desktop = Fat32(ramdisk, long_names=True)
     check_programs(desktop, args.nec8)
+    if args.nec8:
+        for name in ('UI8.A4', 'UI16.A4', 'SC-OFL.TXT'):
+            assert desktop.read('/FONTS/'+name) == (ROOT/'user/charsets/fonts'/name).read_bytes()
     for directory, pattern, target in [
         ('meforth', '*.f', '/SYS/'),
         ('kol_f_edit', '*.ced', '/KOLIBRIOS/DEVELOP/KOL_F_EDIT/'),

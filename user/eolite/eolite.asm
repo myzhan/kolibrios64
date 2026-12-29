@@ -24,6 +24,8 @@ FRAME_POINTER = 1
 TEXT_FRAME_POINTER = 1
 TEXT_DYNAMIC_STRIDE = 1
 association_storage
+align 8
+text_aa_state rq 2
 align 16
 kfm_bss = $
 end virtual

@@ -27,6 +27,8 @@ waiting     db 1
 startup     dd 1
 ini_size    rd 1
 ini         rb NET_INI_CAP
+align 8
+text_aa_state rq 2
 end virtual
 
 start:

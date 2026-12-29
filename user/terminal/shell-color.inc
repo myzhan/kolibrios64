@@ -1,4 +1,4 @@
-; The local console stores one style per UTF-8 character in the history ring.
+; The history ring stores one style per display column, including wide tails.
 SHELL_ESC = 1
 SHELL_CSI = 2
 SHELL_CSI_SKIP = 3

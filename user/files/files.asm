@@ -142,6 +142,8 @@ assoc_records   rb ASSOC_NAMED_MAX * ASSOC_NAMED_BYTES
 assoc_message   rq 1
 browse_alt      rd 1
 batch_mode      rb 1
+align 8
+text_aa_state rq 2
 align 16
 demo_bss = $
 end virtual

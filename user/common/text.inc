@@ -14,6 +14,12 @@ if defined TEXT_CELL_ATTRIBUTES
         xor     ebx,ebx
 .init:
 end if
+if defined text_aa_state
+        push    r8
+        push    r9
+        push    r10
+        push    r11
+end if
         push    r12
         push    r13
         push    r14
@@ -66,6 +72,21 @@ end if
         mov     eax, '?'
 .font:
         sub     eax, 0x20
+if defined text_aa_state
+        mov     edx,8
+if defined TEXT_CELL_ATTRIBUTES
+        call    text_cell_base
+end if
+        call    text_coverage
+        jc      .mono
+if defined TEXT_CELL_ATTRIBUTES
+        test    rbx,rbx
+        jz      .advance
+        add     rbx,8
+end if
+        jmp     .advance
+.mono:
+end if
         shl     eax, 4
         lea     rsi, [video_font]
         add     rsi, rax
@@ -165,6 +186,16 @@ if defined TEXT_CJK16
 .wide:
         cmp     r15d,2
         jb      .done
+if defined text_aa_state
+        sub     eax,CJK16_FIRST
+        mov     edx,16
+if defined TEXT_CELL_ATTRIBUTES
+        call    text_cell_base
+end if
+        call    text_coverage
+        jnc     .wide_advance
+        add     eax,CJK16_FIRST
+end if
         mov     edi,eax
         call    text_cjk_glyph
         test    rax,rax
@@ -191,10 +222,23 @@ else
         add     rdi,STRIDE-64
 end if
         loop    .wide_row
+.wide_advance:
+if defined TEXT_CELL_ATTRIBUTES
+        test    rbx,rbx
+        jz      .wide_plain
+        add     rbx,16
+.wide_plain:
+end if
         add     r13,32
         dec     r15d
         jmp     .advance
 .wide_missing:
+if defined TEXT_CELL_ATTRIBUTES
+        test    rbx,rbx
+        jz      .wide_blank
+        add     rbx,8
+.wide_blank:
+end if
         ; Keep the two-cell advance so the editor caret stays aligned.
         add     r13,32
         dec     r15d
@@ -210,6 +254,12 @@ end if
         pop     r14
         pop     r13
         pop     r12
+if defined text_aa_state
+        pop     r11
+        pop     r10
+        pop     r9
+        pop     r8
+end if
 if defined TEXT_CELL_ATTRIBUTES
         pop     rbx
 end if
@@ -262,4 +312,8 @@ end if
 
 if defined TEXT_CJK16
 include 'cjk16-draw.inc'
+end if
+
+if defined text_aa_state
+include 'text-coverage.inc'
 end if

@@ -37,6 +37,10 @@ python3 -B tests/stage2-desktop/check-nec8-image.py build/nec-report4k
 
 没有可用时序且启用 K64_GOP_4K 时，先尝试固件提供的 3840×2160 模式。设置失败后继续回退。该选项不会强制新的 DP 时序。当前用 UEFI GOP 帧缓冲，内核可在保留原时序的条件下重新训练已识别的 DP 链路。冷启动自主设定新模式和刷新率切换仍未实现。内核在外接 DP 链路稳定后自动探测显示器音频。打开 VMODE，按 F7 开关音频，按 F8 试听。
 
+## 字体
+
+诊断盘预装[灰度字形](../user/charsets/fonts/UI-COVERAGE.md)。终端、Files、Eolite、KFM、KFM2 和 KFar 的普通文本使用 8×16 英文与 16×16 中文。运行、系统面板、网络配置和 VMODE 的英文使用相同的单格字形。使用自有字库的控件、紧凑字体和桌面装饰仍可能显示点阵。缺少字库时保留原绘制路径。
+
 ## 有线网络
 
 NEC8 镜像的 `/SETTINGS/NETWORK.INI` 来自 `user/settings/network-nec8.ini`。网线接通后自动通过 DHCP 获取 IPv4、网关和 DNS，不需要打开 Network Devices。等待租约时不使用模拟器的 10.0.2.15。每轮无应答或被拒后间隔 4、8、16、32 秒继续请求，最长等 60 秒。等待时重新接通网线会取消退避。手工应用静态配置后停止自动请求。标准模拟器盘仍以静态配置启动。
