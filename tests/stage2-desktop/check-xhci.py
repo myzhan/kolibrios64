@@ -792,12 +792,15 @@ def check_nkro(case, bin_dir):
         call    xhci_mouse_report_layout'''),
         (driver, 'xhci_hid_optional:\n        sub     rsp, 40',
          '''test_bitmap:
-        db 5,1,9,6,0xa1,1,5,7,0x15,0,0x25,1,0x75,1
+        db 5,1,9,6,0xa1,1,0x85,1,5,7,0x15,0,0x25,1,0x75,1
         db 0x19,0xe0,0x29,0xe7,0x95,8,0x81,2
-        db 0x19,1,0x29,29,0x19,30,0x29,56,0x95,56,0x81,2
-        db 5,8,0x19,1,0x29,5,0x95,5,0x91,2,0x95,3,0x91,3,0xc0
+        db 0x19,1,0x29,29,0x19,30,0x29,48,0x95,48,0x81,2
+        db 5,8,0x85,3,9,1,0x95,1,0x91,2
+        db 0x85,9,9,2,9,3,0x95,2,0x91,2,0xc0
 test_bitmap_end:
 test_attempt db 0
+test_led_count db 0
+test_led_done db 'K64-SPLIT-LED-OK',13,10,0
 xhci_hid_optional:
         sub     rsp, 40
         cmp     cx,USB_SET_IDLE
@@ -811,21 +814,74 @@ xhci_hid_optional:
         jne     .normal
         bts     rcx,15                 ; reject Report on reconnection
 .normal:'''),
+        # Toggle all three locks while the first transfer in each of
+        # two snapshots is pending. Expect 0,7,0 in complete pairs.
+        ('drivers/usb/hid-boot-keys.inc', '        call    xhci_control_submit',
+         '''        cmp     dword [r12+XHCI_HID_LAYOUT],0
+        je      .real_submit
+        movzx   eax,byte [test_led_count]
+        cmp     eax,6
+        jae     .failed
+        mov     r9,0x0002000002030921
+        mov     r10d,3
+        test    al,1
+        jz      .num
+        mov     r9,0x0002000002090921
+        mov     r10d,9
+        cmp     al,3
+        jne     .check_led
+        or      r10d,0x300
+        jmp     .check_led
+.num:
+        cmp     al,2
+        jne     .check_led
+        or      r10d,0x100
+.check_led:
+        cmp     rcx,r9
+        jne     .failed
+        cmp     [rdx],r10w
+        jne     .failed
+        inc     byte [test_led_count]
+.real_submit:
+        call    xhci_control_submit'''),
+        ('drivers/usb/hid-boot-keys.inc', '        mov     [r12+KBD_LED_PENDING],rdx',
+         '''        mov     [r12+KBD_LED_PENDING],rdx
+        cmp     byte [r12+KBD_LED_NEXT],9
+        jne     .steady
+        cmp     byte [test_led_count],3
+        ja      .steady
+        xor     dword [input_kbd_mods],INPUT_MOD_NUM or INPUT_MOD_CAPS or INPUT_MOD_SCROLL
+.steady:'''),
+        ('drivers/usb/hid-boot-keys.inc', '        mov     [r12+KBD_LED_SENT],al\n.out:',
+         '''        mov     [r12+KBD_LED_SENT],al
+        cmp     dword [r12+XHCI_HID_LAYOUT],0
+        je      .out
+        cmp     byte [test_led_count],6
+        jne     .out
+        test    al,al
+        jnz     .out
+        lea     rcx,[test_led_done]
+        mov     edx,CPU_PUTS_MAX
+        jmp     cpu_com1_puts
+.out:'''),
         (driver, '        call    xhci_keyboard_report',
          '''        cmp     edx,8
         jne     .dispatch_bitmap
+        mov     al,[rcx]
+        mov     [rcx+1],al
+        mov     byte [rcx],1
         cmp     byte [rcx+2],4
         jne     .dispatch_bitmap
-        mov     word [rcx+1],0x7f8    ; usages 4..11
+        mov     word [rcx+2],0x7f8    ; usages 4..11
         call    xhci_keyboard_report
         ; Invalid intermediate bitmaps must neither release A..H nor
         ; press I. Replaying the held keys must not duplicate any text.
         mov     ebp,1
 .test_error:
-        mov     word [rcx+1],0x800
-        or      [rcx+1],bpl
+        mov     word [rcx+2],0x800
+        or      [rcx+2],bpl
         call    xhci_keyboard_report
-        mov     word [rcx+1],0x7f8
+        mov     word [rcx+2],0x7f8
         call    xhci_keyboard_report
         shl     ebp,1
         cmp     ebp,8
@@ -855,6 +911,8 @@ xhci_hid_optional:
             hardware['wait_frame'](case, marker, lambda _: serial.is_file() and
                                    marker in serial.read_text())
         wait('K64-FOUNDATION-OK')
+        wait('K64-SPLIT-LED-OK')
+        print('PASS two xHCI LED report IDs, three complete snapshots across lock changes')
         select_mouse(case, r'(?:USB|HID) Mouse')
         open_tinypad_with_pointer(case)
         for i in (1, 2):
@@ -867,6 +925,7 @@ xhci_hid_optional:
         wait('K64-NKRO-BOOT')
         monitor(case, 'sendkey a 35')
         hardware['text'](case, 'boot', 206, 269, 'abcdefgh'*2+'a', 'e9edf2', '263b4c', rows=14)
+        assert serial.read_text().count('K64-SPLIT-LED-OK') == 1
     print('PASS: Boot-capable keyboard negotiates NKRO, ignores three error bitmaps, releases eight keys, falls back after STALL')
 
 

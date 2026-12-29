@@ -100,6 +100,35 @@ static void test_bitmap_errors(void) {
     memset(scratch, 0, sizeof scratch);
 }
 
+static void test_split_leds(void) {
+    /* IDs are not in descriptor order. Never touch ID 7 (vendor bit)
+       or 9 (more than the 15 bytes available after the report ID). */
+    static const uint8_t desc[] = {
+        5,1,9,6,0xa1,1, 5,7,0x15,0,0x25,1,
+        0x85,1,0x19,4,0x29,11,0x75,1,0x95,8,0x81,2,
+        5,8,0x85,255,0x95,119,0x91,3,0x95,1,9,3,0x91,2,
+        0x85,7,9,1,0x91,2,5,0xff,9,1,0x91,2,
+        5,8,0x85,9,9,2,0x91,2,0x95,120,0x91,3,
+        0x85,10,0x95,8,0x91,3,0x95,1,9,2,0x91,2,
+        0x85,3,9,1,0x91,2,0xc0
+    };
+    memset(scratch,0,sizeof scratch);
+    assert(hid_pointer_parse(desc,sizeof desc,scratch,2)==4);
+    for (unsigned mask=0; mask<8; mask++) {
+        uint8_t leds[17];
+        memset(leds,0xa5,sizeof leds);
+        unsigned value=hid_keyboard_leds(scratch,mask,leds,0);
+        assert(value==0x0a0302 && leds[0]==3 && leds[1]==(mask&1) && leds[2]==0xa5);
+        value=hid_keyboard_leds(scratch,mask,leds,value>>16);
+        assert(value==0xff0a03 && leds[0]==10 && !leds[1] && leds[2]==((mask>>1)&1) && leds[3]==0xa5);
+        value=hid_keyboard_leds(scratch,mask,leds,value>>16);
+        assert(value==0xff10 && leds[0]==255 && leds[15]==((mask&4)<<5) && leds[16]==0xa5);
+        for (int i=1; i<15; i++) assert(!leds[i]);
+        assert(!hid_keyboard_leds(scratch,mask,leds,256));
+    }
+    memset(scratch,0,sizeof scratch);
+}
+
 static void test_keyboard(void) {
     /* Split modifiers, packed NKRO bits, and a selector array. */
     static const uint8_t descriptor[] = {
@@ -118,9 +147,9 @@ static void test_keyboard(void) {
     memset(scratch, 0, sizeof scratch);
     assert(hid_pointer_parse(descriptor, sizeof descriptor, scratch, 14) == 6);
     assert(hid_keyboard_extended(scratch));
-    assert(hid_keyboard_leds(scratch, 2, leds) == 0x603);
+    assert(hid_keyboard_leds(scratch, 2, leds, 0) == 0x603);
     assert(leds[0] == 6 && leds[1] == 128 && !leds[2]);
-    assert(hid_keyboard_leds(scratch, 5, leds) == 0x603);
+    assert(hid_keyboard_leds(scratch, 5, leds, 0) == 0x603);
     assert(leds[0] == 6 && !leds[1] && leds[2] == 3);
     assert(hid_keyboard_decode(shift, 2, scratch, out) && out[3] == (2u << 24));
     set_bits(nkro + 1, 3, 9, 511);
@@ -356,7 +385,7 @@ static void test_usage_order(void) {
     assert(hid_keyboard_decode(data,2,scratch,held));
     assert(held[0]==((1u<<5)|(1u<<9)) && held[3]==(2u<<24));
     assert(hid_consumer_decode(data,2,scratch)==(16|32));
-    assert(hid_keyboard_leds(scratch,3,leds)==1 && leds[0]==5);
+    assert(hid_keyboard_leds(scratch,3,leds, 0)==1 && leds[0]==5);
     memset(scratch,0,sizeof scratch);
 }
 
@@ -439,6 +468,7 @@ int main(void) {
     test_pointer_collections();
     test_shared_pointer_id();
     test_keyboard_consumer();
+    test_split_leds();
     test_keyboard();
     test_bitmap_errors();
     test_consumer();

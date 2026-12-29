@@ -1722,7 +1722,9 @@ python3 tests/stage2-desktop/check-xhci.py build/test-xhci/report-keyboard \
     --bin-dir build/fasm2 --report-keyboard-only
 ```
 
-使用 `--nkro-only` 验证同时支持 Boot 协议和多键无冲报告的键盘。夹具在原有中断端点上把 A 的按下改为 A 至 H 八键同时按下，释放包保持全零。按住期间依次注入 ErrorRollOver、POSTFail、ErrorUndefined 三种位图，各自还包含 I 键。错误包应整体丢弃，恢复正常报告后不得重复输入。宿主测试另用独立修饰键报告核对先前的按键状态。Tinypad 连续两次收到 `abcdefgh` 后重新接入键盘，让 Report 模式的控制传输触发 STALL。检查 Boot 模式下按一次 A 只追加一个 `a`。
+使用 `--nkro-only` 验证同时支持 Boot 协议和多键无冲报告的键盘。夹具在原有中断端点上把 A 的按下改为 A 至 H 八键同时按下，释放包仅保留报告编号。按住期间依次注入 ErrorRollOver、POSTFail、ErrorUndefined 三种位图，各自还包含 I 键。错误包应整体丢弃，恢复正常报告后不得重复输入。宿主测试另用独立修饰键报告核对先前的按键状态。Tinypad 连续两次收到 `abcdefgh` 后重新接入键盘，让 Report 模式的控制传输触发 STALL。检查 Boot 模式下按一次 A 只追加一个 `a`。
+
+同一用例将 Num Lock 放到输出报告 3，Caps Lock 和 Scroll Lock 放到报告 9。在第一份报告发出后、确认前改变锁定状态。检查三轮掩码 0、7、0 对应的六次控制传输，逐项核对 wValue、长度、编号前缀和灯位。重新接入并回退 Boot 后不能复用旧报告。UHCI 和 OHCI 的 `check-usb1-keyboard.py --reports --both` 通过集线器检查两份输出报告和两次 Caps Lock 切换。宿主模型另测编号 255、全部八种掩码、跨字节字段、越界和混有厂商数据的输出报告。
 
 ```sh
 python3 tests/stage2-desktop/check-xhci.py build/test-xhci/nkro \

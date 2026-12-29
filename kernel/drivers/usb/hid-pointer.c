@@ -526,13 +526,18 @@ int hid_keyboard_extended(const struct hid_pointer_layout *layouts) {
     return modifiers == 255 && enter && space && letters == (1u << 26) - 1;
 }
 
-/* Return the SET_REPORT length in bits 0..7 and report ID in 8..15.
+/* A keyboard may split its lock LEDs across output IDs. Return the
+ * SET_REPORT length in bits 0..7, ID in 8..15, and next safe ID in
+ * 16..23 (zero after the last one). Never send a vendor data report.
  * A numbered report carries its ID both in wValue and the data prefix. */
-unsigned hid_keyboard_leds(const struct hid_pointer_layout *layouts, unsigned mask, uint8_t *out) {
-    for (unsigned id = 0; id < HID_REPORTS; ++id) {
+unsigned hid_keyboard_leds(const struct hid_pointer_layout *layouts, unsigned mask,
+                           uint8_t *out, unsigned start) {
+    unsigned result = 0;
+    for (unsigned id = start; id < HID_REPORTS; ++id) {
         const struct hid_pointer_layout *layout = layouts + id;
         if (!layout->output_bits || layout->output_bits > 120 ||
             !(layout->led_bit[0] | layout->led_bit[1] | layout->led_bit[2])) continue;
+        if (result) return result | (id << 16);
         unsigned length = (layout->output_bits + 7) / 8 + !!id;
         for (unsigned i = 0; i < length; ++i) out[i] = 0;
         if (id) *out++ = id;
@@ -542,9 +547,9 @@ unsigned hid_keyboard_leds(const struct hid_pointer_layout *layouts, unsigned ma
                 out[bit / 8] |= 1u << (bit % 8);
             }
         }
-        return (id << 8) | length;
+        result = (id << 8) | length;
     }
-    return 0;
+    return result;
 }
 
 static int64_t read_field(const uint8_t *data, const struct hid_field *field) {

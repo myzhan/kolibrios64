@@ -167,7 +167,7 @@ usb1_keyboard_leds:
 .numbered:
         mov     rdi,[r12+USB1_KEY_BANK]
         mov     esi,ecx
-        call    hid_keyboard_leds
+        call    usb_keyboard_led_report
         test    eax,eax
         jz      .unsupported
 .submit:

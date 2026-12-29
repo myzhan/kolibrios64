@@ -209,6 +209,7 @@ usb1_keyboard_add:
         mov     [r13+USB1_KEY_QUEUE],r14
         mov     [r13+KBD_IFACE],ebx
         mov     byte [r13+KBD_LED_SENT],0xff
+        mov     byte [r13+KBD_LED_NEXT],0
         inc     qword [rbp+usb1_keyboard]
         mov     [rbp+usb_bot_slot],r12d
         mov     [r14+USB1_INTR_OWNER],r13
@@ -447,7 +448,6 @@ usb1_keyboard_poll:
         cmp     byte [r12+KBD_LED_FAILED],0
         jne     .advance
         call    usb_keyboard_led_value
-        cmp     cl,[r12+KBD_LED_SENT]
         je      .advance
         mov     [r12+KBD_LED_DATA],cl
         mov     rax,[rbp+usb12_host]
@@ -465,6 +465,8 @@ usb1_keyboard_poll:
         call    usb1_keyboard_leds
         test    eax,eax
         jnz     .led_failed
+        cmp     byte [r12+KBD_LED_NEXT],0
+        jne     .advance
         mov     al,[r12+KBD_LED_DATA]
         mov     [r12+KBD_LED_SENT],al
         jmp     .advance

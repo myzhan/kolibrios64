@@ -45,6 +45,8 @@ KBD_KEYS = 104
 assert KBD_KEYS + 16 <= XHCI_HID_ENDPOINT_SIZE
 KBD_REPEAT_AT = 88
 KBD_REPEAT_SCAN = 96
+KBD_LED_NEXT = 100                    ; next output ID, zero starts a new snapshot
+assert KBD_LED_NEXT + 1 <= KBD_KEYS
 XHCI_HID_BUTTONS = 36
 XHCI_HID_DIGITIZER = 40
 XHCI_HID_SEEN = 76
@@ -526,6 +528,7 @@ end if
         mov     [r12+KBD_IFACE],eax
         mov     byte [r12+KBD_LED_SENT],-1
         mov     byte [r12+KBD_LED_FAILED],0
+        mov     byte [r12+KBD_LED_NEXT],0
 .publish_next:
         add     rsi, XHCI_HID_CANDIDATE_SIZE
         inc     edi

@@ -246,7 +246,12 @@ xhci_hid_set1:
 xhci_hid_set1_end:
 
 ; A keyboard owns its EP0 output buffer until completion or Disable Slot.
+; ZF = no update. Finish one consistent lock-state snapshot even if
+; a key changes between reports. The next poll then starts a new cycle.
 usb_keyboard_led_value:
+        movzx   ecx,byte [r12+KBD_LED_DATA]
+        cmp     byte [r12+KBD_LED_NEXT],0
+        jne     .out
         mov     edx,[input_kbd_mods]
         mov     ecx,edx
         and     ecx,INPUT_MOD_NUM
@@ -258,6 +263,21 @@ usb_keyboard_led_value:
         and     edx,INPUT_MOD_SCROLL
         shr     edx,4
         or      ecx,edx
+        cmp     cl,[r12+KBD_LED_SENT]
+.out:
+        ret
+
+; R12 endpoint, RDI descriptor bank, ESI snapshot, RDX DMA buffer.
+; Strip the cursor from the result before forming the control request.
+usb_keyboard_led_report:
+        sub     rsp,40
+        movzx   ecx,byte [r12+KBD_LED_NEXT]
+        call    hid_keyboard_leds
+        mov     edx,eax
+        shr     edx,16
+        mov     [r12+KBD_LED_NEXT],dl
+        movzx   eax,ax
+        add     rsp,40
         ret
 
 xhci_keyboard_led_poll:
@@ -272,7 +292,6 @@ xhci_keyboard_led_poll:
         ret
 .value:
         call    usb_keyboard_led_value
-        cmp     cl,[r12+KBD_LED_SENT]
         je      .idle
         mov     r9,[r12+XHCI_HID_CONTROL]
         cmp     byte [r9+HID_CTL_STATE],HID_CTL_READY
@@ -295,7 +314,7 @@ xhci_keyboard_led_poll:
         mov     rdi,XHCI_LAYOUT_BASE
         add     rdi,rax
         mov     rdx,rbx
-        call    hid_keyboard_leds
+        call    usb_keyboard_led_report
         test    eax,eax
         jz      .failed
         mov     ebp,eax
@@ -357,6 +376,8 @@ xhci_keyboard_led_event:
         mov     qword [r12+KBD_LED_PENDING],0
         mov     r9,[r12+XHCI_HID_CONTROL]
         mov     byte [r9+HID_CTL_STATE],HID_CTL_READY
+        cmp     byte [r12+KBD_LED_NEXT],0
+        jne     .out
         mov     al,[r12+KBD_LED_DATA]
         mov     [r12+KBD_LED_SENT],al
 .out:

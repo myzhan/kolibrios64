@@ -1384,77 +1384,83 @@ hid_pointer_LBB3_17:
         pop rbp
         ret
 hid_keyboard_leds:
-        xor eax, eax
-        xor r8d, r8d
-        xor ecx, ecx
-        xor r10d, r10d
-hid_pointer_LBB4_1:
-        cmp r10, 227328
-        je hid_pointer_LBB4_16
-        movzx r9d, byte[rdi + r10 + 840]
-        lea r11d, [r9 - 121]
-        cmp r11b, -120
-        jb hid_pointer_LBB4_14
-        mov r11b, byte[rdi + r10 + 842]
-        or r11b, byte[rdi + r10 + 841]
-        or r11b, byte[rdi + r10 + 843]
-        jne hid_pointer_LBB4_4
-hid_pointer_LBB4_14:
-        add r10, 888
-        inc cl
-        add r8d, -256
-        jmp hid_pointer_LBB4_1
-hid_pointer_LBB4_4:
-        add r9d, 7
-        shr r9d, 3
-        cmp r10, 1
-        sbb r9d, -1
-        lea rax, [rdi + r10]
-        add rax, 841
-        xor edi, edi
-hid_pointer_LBB4_5:
-        cmp r9, rdi
-        je hid_pointer_LBB4_6
-        mov byte[rdx + rdi], 0
-        inc rdi
-        jmp hid_pointer_LBB4_5
-hid_pointer_LBB4_6:
-        test r10, r10
-        je hid_pointer_LBB4_8
-        mov byte[rdx], cl
-        inc rdx
-hid_pointer_LBB4_8:
         push rbp
         mov rbp, rsp
+        push r14
         push rbx
-        xor edi, edi
+        mov r8d, ecx
+        imul rax, r8, 888
+        lea r9, [rax + rdi]
+        add r9, 841
+        xor eax, eax
         push 1
         pop r10
-hid_pointer_LBB4_9:
-        cmp rdi, 3
-        je hid_pointer_LBB4_15
-        movzx r11d, byte[rax]
-        test r11d, r11d
-        je hid_pointer_LBB4_13
-        bt esi, edi
-        jae hid_pointer_LBB4_13
-        dec r11d
-        mov ecx, r11d
-        and cl, 7
-        mov ebx, r10d
-        shl ebx, cl
+hid_pointer_LBB4_1:
+        cmp r8, 255
+        ja hid_pointer_LBB4_18
+        imul rcx, r8, 888
+        movzx r11d, byte[rdi + rcx + 840]
+        lea ebx, [r11 - 121]
+        cmp bl, -120
+        jb hid_pointer_LBB4_12
+        add rcx, rdi
+        mov bl, byte[rcx + 842]
+        or bl, byte[rcx + 841]
+        or bl, byte[rcx + 843]
+        je hid_pointer_LBB4_12
+        test eax, eax
+        jne hid_pointer_LBB4_17
+        add r11d, 7
         shr r11d, 3
-        or byte[rdx + r11], bl
-hid_pointer_LBB4_13:
-        inc rdi
+        cmp r8, 1
+        sbb r11d, -1
+        xor eax, eax
+hid_pointer_LBB4_6:
+        cmp r11, rax
+        je hid_pointer_LBB4_7
+        mov byte[rdx + rax], 0
         inc rax
-        jmp hid_pointer_LBB4_9
-hid_pointer_LBB4_15:
-        sub r9d, r8d
-        mov eax, r9d
-        pop rbx
-        pop rbp
+        jmp hid_pointer_LBB4_6
+hid_pointer_LBB4_7:
+        test r8, r8
+        je hid_pointer_LBB4_9
+        mov byte[rdx], r8b
+        inc rdx
+hid_pointer_LBB4_9:
+        xor eax, eax
+hid_pointer_LBB4_10:
+        cmp rax, 3
+        je hid_pointer_LBB4_11
+        movzx ebx, byte[r9 + rax]
+        test ebx, ebx
+        je hid_pointer_LBB4_16
+        bt esi, eax
+        jae hid_pointer_LBB4_16
+        dec ebx
+        mov ecx, ebx
+        and cl, 7
+        mov r14d, r10d
+        shl r14d, cl
+        shr ebx, 3
+        or byte[rdx + rbx], r14b
 hid_pointer_LBB4_16:
+        inc rax
+        jmp hid_pointer_LBB4_10
+hid_pointer_LBB4_11:
+        mov eax, r8d
+        shl eax, 8
+        or eax, r11d
+hid_pointer_LBB4_12:
+        inc r8
+        add r9, 888
+        jmp hid_pointer_LBB4_1
+hid_pointer_LBB4_17:
+        shl r8d, 16
+        or eax, r8d
+hid_pointer_LBB4_18:
+        pop rbx
+        pop r14
+        pop rbp
         ret
 hid_keyboard_decode:
         push rbp

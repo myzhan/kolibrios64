@@ -33,7 +33,8 @@ test_bitmap:
         db 5,1,9,6,0xa1,1,0x85,3,5,7,0x15,0,0x25,1,0x75,1
         db 0x19,0xe0,0x29,0xe7,0x95,8,0x81,2
         db 0x19,4,0x29,29,0x19,30,0x29,59,0x95,56,0x81,2
-        db 5,8,0x19,1,0x29,5,0x95,5,0x91,2,0x95,3,0x91,3,0xc0
+        db 5,8,9,1,0x95,1,0x91,2
+        db 0x85,9,9,2,9,3,0x95,2,0x91,2,0xc0
         db 5,12,9,1,0xa1,1,0x85,4,0x15,0,0x25,1,0x75,1,0x95,1
         db 9,0xb5,0x81,2,0xc0
 test_bitmap_end:
@@ -151,6 +152,10 @@ usb1_keyboard_add:
         cmp     byte [test_kbd_count],2
         jne     .send
         mov     rax,0x0002000002030921
+        cmp     byte [r12+KBD_LED_NEXT],9
+        je      .request_id
+        mov     rax,0x0002000002090921
+.request_id:
         cmp     rcx,rax
         jne     .unsupported
         mov     rax,[rbp+usb12_host]
@@ -161,9 +166,18 @@ usb1_keyboard_add:
 .ohci:
         add     rax,ohci_buffer
 .data:
+        mov     dl,[r12+KBD_LED_DATA]
+        cmp     byte [r12+KBD_LED_NEXT],9
+        jne     .second
         cmp     byte [rax],3
         jne     .unsupported
-        mov     dl,[r12+KBD_LED_DATA]
+        and     dl,1
+        jmp     .payload
+.second:
+        cmp     byte [rax],9
+        jne     .unsupported
+        shr     dl,1
+.payload:
         cmp     [rax+1],dl
         jne     .unsupported
 .send:
@@ -171,6 +185,8 @@ usb1_keyboard_add:
         test    eax,eax
         jnz     .out
         cmp     byte [test_kbd_count],2
+        jne     .out
+        cmp     byte [r12+KBD_LED_NEXT],0
         jne     .out
         lea     rcx,[test_led_marker]
         mov     edx,CPU_PUTS_MAX
@@ -262,7 +278,7 @@ def check(art, bin_dir, ohci, reports):
         change('device_add usb-kbd,bus=u.0,port=2.1,id=child,usb_version=1')
         time.sleep(1.2)
         if reports:
-            USB['keys'](art, 'm')
+            USB['keys'](art, 'caps_lock', 'caps_lock', 'm')
         USB['keys'](art, 'k', 'shift-e', 'y')
         expected = prefix + ('abcdefgh' if reports else 'k') + 'Ey'
         USB['contents'](art, 'downstream', expected)
@@ -280,7 +296,7 @@ def check(art, bin_dir, ohci, reports):
             assert markers.count(b'K64-USB1-REPORT') == 3
             assert markers.count(b'K64-USB1-MEDIA') == 2
             assert b'K64-USB1-LOST' in markers
-            assert b'K64-USB1-LED' in markers
+            assert markers.count(b'K64-USB1-LED') == 3, markers
     print(f'PASS {controller} reports={reports}, pointer, keyboard, modifiers, arrows, Caps Lock, repeat, hub hotplug and reattach')
 
 
