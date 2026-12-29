@@ -35,7 +35,7 @@ app_window_present:
 ; Walk the same layers as app_window_paint_order, front to back. Keep a
 ; list of opaque blockers sorted by left edge. Only the visible pieces
 ; of a changed client may overwrite the canvas. CF requests a full paint
-; when transparency, shape masks or scaling need ordinary composition.
+; when a complex window needs ordinary composition.
 ; R15D = lowest visible layer. The pointer is already erased.
 app_stack_update:
         app_enter
@@ -91,7 +91,12 @@ app_stack_update:
         test    r13d,r13d
         jnz     .full
         cmp     byte [rbp+window_mode],APP_WINDOW_NORMAL
+        je      .update
+        cmp     byte [rbp+window_mode],APP_WINDOW_MAX
         jne     .full
+        call    app_scale_ready
+        jc      .full
+.update:
         mov     ecx,ebx
         call    app_client_update
 .cover:
@@ -165,14 +170,35 @@ app_base_update:
         mov     r15d,[rdx+12]
         jmp     app_client_update.clip
 
-; RBP normal opaque window, ECX blocker bytes. Rectangles are half open.
+; RBP opaque window, ECX blocker bytes. Rectangles are half open.
 ; Split only at a blocker top or bottom, then subtract the sorted union
 ; of horizontal intervals. Scratch space stays linear in window count.
 app_client_update:
         app_enter
         sub     rsp,16
         mov     [rsp+32],ecx
+        cmp     byte [rbp+window_mode],APP_WINDOW_MAX
+        je      .max
         call    app_window_normal_client
+        jmp     .packed
+.max:
+        call    app_window_max_client
+        cmp     r8d,[rbp+window_width]
+        jne     .scale
+        cmp     r9d,[rbp+window_height]
+        jne     .scale
+        ; The regular tile path also accepts native maximized clients.
+        cmp     byte [app_replaying],0
+        je      .packed
+        cmp     r8d,[app_work_width]
+        jne     .scale
+        lea     eax,[r9+APP_WINDOW_TITLE_H]
+        cmp     eax,[app_work_height]
+        je      .packed
+.scale:
+        call    app_scale_bounds
+        jmp     .clip
+.packed:
         mov     [rsp+36],r10d
         mov     [rsp+40],r11d
         mov     r12d,r10d
@@ -262,6 +288,7 @@ app_client_update:
         cmp     r14d,r15d
         jb      .band
 .done:
+        mov     byte [app_scale_active],0
         add     rsp,16
         app_leave
         ret
@@ -274,6 +301,8 @@ app_client_update:
         sub     r9d,r14d
         test    rbp,rbp
         jz      app_base_span
+        cmp     byte [app_scale_active],0
+        jne     .route
         mov     eax,r14d
         sub     eax,[rsp+48]
         imul    eax,[rbp+window_width]
@@ -282,6 +311,7 @@ app_client_update:
         mov     eax,[rsp+44]
         shl     eax,2
         sub     rsi,rax                ; client row relative to screen x=0
+.route:
         cmp     qword [app_drag_saved],0
         je      app_client_span
         cmp     rbp,[app_drag_saved]
@@ -299,6 +329,8 @@ app_client_update:
 
 ; [R10D,R8D), R14D top, R9D height, RSI first row at screen column zero.
 app_client_span:
+        cmp     byte [app_scale_active],0
+        jne     app_scaled_tiles
         lea     rsi,[rsi+r10*4]
         sub     r8d,r10d
         mov     eax,[video_canvas_stride]
@@ -359,9 +391,15 @@ app_drag_client_span:
         cmova   r8d,edi
         sub     r8d,r10d
         mov     r9d,r15d
+        cmp     byte [app_scale_active],0
+        je      .packed
+        call    app_scale_cache
+        jmp     .right
+.packed:
         lea     rsi,[rbx+r10*4]
         mov     r12d,2
         call    app_drag_strip
+.right:
         cmp     edi,r13d
         jae     .out
         mov     r10d,edi

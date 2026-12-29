@@ -1,0 +1,109 @@
+; Before the first 4K seed, use the empty shadow as the destination.
+; The full renderer is the independent oracle. A second full-client
+; request must compare equal on every CPU, then a one-pixel mutation
+; must repair exactly its 13x13 footprint (16 aligned pixels per row).
+fixture_scale_4k:
+        cmp     dword [video_logical_width],3840
+        jne     .skip
+        cmp     dword [video_logical_height],2160
+        jne     .skip
+        cmp     byte [app_smp_enabled],1
+        jne     .skip
+        cmp     qword [app_smp_pending_cpu],0
+        jne     .skip
+        cmp     byte [fixture_scale_checked],0
+        jne     .skip
+        mov     byte [fixture_scale_checked],1
+        app_enter
+        push    qword [app_work_left]
+        push    qword [app_work_width]
+        push    qword [video_canvas_ptr]
+        mov     eax,[video_tile_helpers]
+        push    rax
+        movzx   eax,byte [video_gpu_dirty]
+        push    rax
+        sub     rsp,40
+        mov     dword [app_work_left],0
+        mov     dword [app_work_top],0
+        mov     dword [app_work_width],3840
+        mov     dword [app_work_height],2132
+        mov     rax,[video_shadow_ptr]
+        mov     [video_canvas_ptr],rax
+        lea     rbp,[fixture_scale_task-window_mode]
+        mov     byte [rbp+window_mode],APP_WINDOW_MAX
+        mov     byte [rbp+window_dirty],1
+        mov     byte [rbp+window_composite],WINDOW_COMPOSITE_OPAQUE
+        mov     dword [rbp+window_width],257
+        mov     dword [rbp+window_height],153
+        lea     rdi,[fixture_scale_source]
+        mov     [rbp+window_pixels],rdi
+        mov     ecx,257*153
+        cld
+.pattern:
+        imul    eax,ecx,0x9e3779b1
+        stosd
+        loop    .pattern
+        call    app_window_draw_client
+        mov     byte [video_gop_seeded],1
+        mov     dword [video_tile_helpers],0
+        mov     byte [video_gpu_dirty],0
+        xor     ecx,ecx
+        call    app_client_update
+        cmp     byte [video_gpu_dirty],0
+        jne     .bad
+        cmp     dword [video_tile_helpers],0
+        je      .bad
+        xor     dword [fixture_scale_source+(76*257+128)*4],0x80000000
+        mov     byte [rbp+window_dirty],2
+        mov     dword [rbp+window_damage_x],128
+        mov     dword [rbp+window_damage_x2],129
+        mov     dword [rbp+window_damage_y],76
+        mov     dword [rbp+window_damage_y2],77
+        xor     ecx,ecx
+        call    app_client_update
+        cmp     byte [video_gpu_dirty],VIDEO_DIRTY_BANDS
+        jne     .bad
+        cmp     dword [video_damage_top],1072
+        jne     .bad
+        cmp     dword [video_damage_end],1085
+        jne     .bad
+        cmp     dword [video_damage_bytes],832
+        jne     .bad
+        mov     rdi,[video_canvas_ptr]
+        add     rdi,(1072*3840+1914)*4
+        mov     eax,[fixture_scale_source+(76*257+128)*4]
+        mov     edx,13
+.check:
+        mov     ecx,13
+        repe    scasd
+        jne     .bad
+        add     rdi,(3840-13)*4
+        dec     edx
+        jnz     .check
+        ; Any omitted or stray pixel inside the fit would be repaired.
+        mov     byte [rbp+window_dirty],1
+        mov     byte [video_gpu_dirty],0
+        xor     ecx,ecx
+        call    app_client_update
+        cmp     byte [video_gpu_dirty],0
+        jne     .bad
+        lea     rsi,[.ok]
+        jmp     .report
+.bad:
+        lea     rsi,[.fail]
+.report:
+        call    com1_puts
+        mov     byte [video_gop_seeded],0
+        add     rsp,40
+        pop     rax
+        mov     [video_gpu_dirty],al
+        pop     rax
+        mov     [video_tile_helpers],eax
+        pop     qword [video_canvas_ptr]
+        pop     qword [app_work_width]
+        pop     qword [app_work_left]
+        app_leave
+.skip:
+        ret
+.ok db 'SCALE-4K-OK',13,10,0
+.fail db 'SCALE-4K-FAIL',13,10,0

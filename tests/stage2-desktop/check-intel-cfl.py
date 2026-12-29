@@ -178,9 +178,10 @@ def check(work, bin_dir):
          'bcs_poll:\n        video_enter\n        call    fixture_bcs_poll'),
         ('drivers/video/gop-framebuffer.inc', 'video_gop_present:',
          (HERE/'compose-stripes-fixture.inc').read_text()
+         + (HERE/'scale-4k-fixture.inc').read_text()
          + (HERE/'scaled-stripes-fixture.inc').read_text() + 'video_gop_present:'),
         ('drivers/video/gop-framebuffer.inc', '.seed:',
-         '.seed:\n        sub     rsp,40\n        call    fixture_compose\n        call    fixture_scaled\n        add     rsp,40'),
+         '.seed:\n        sub     rsp,40\n        call    fixture_compose\n        call    fixture_scale_4k\n        call    fixture_scaled\n        add     rsp,40'),
         (ggtt, 'call    pci_cfg_read', 'mov     eax,0x80'),
         (ggtt, 'mov     r14,CFL_GTT_VA', '''lea     r14,[fixture_gtt]
         cmp     qword [rsp+112],0x898000
@@ -380,6 +381,10 @@ fixture_tlb: rb 4096
 fixture_bcs: rb 6*4096
 fixture_bcs_lines rb 3840*2160/16
 fixture_bad_line dd 0
+fixture_scale_checked db 0
+fixture_scale_task rb window_damage_y2-window_mode+4
+align 16
+fixture_scale_source rd 257*153
 fixture_compose_width dd 0
 fixture_compose_rows rq 733*VIDEO_SPANS
 fixture_wc_cpus dd 0
@@ -624,6 +629,8 @@ fixture_regs rb 0xc5000'''),
         assert b'CFL-COMPOSE-AP' in trace[burst_at:burst_end], trace[burst_at:burst_end][-800:]
         print('PASS serial/SMP composition, clipping, repeated paint, prior damage, sparse overflow, parallel drag frames',
               trace[burst_at:burst_end].count(b'CFL-COMPOSE-AP'))
+        assert b'SCALE-4K-OK' in trace and b'SCALE-4K-FAIL' not in trace, trace[-700:]
+        print('PASS 4K maximized SMP matches full fit, one source pixel, 13x13 target, 832 damage bytes')
         assert b'SCALED-STRIPES-OK' in trace and b'SCALED-STRIPES-FAIL' not in trace, trace[-700:]
         print('PASS scaled SMP BGRX enlargement and RGBX reduction, sparse/full parity and padding')
         assert b'CFL-PARALLEL' in trace, trace[-700:]

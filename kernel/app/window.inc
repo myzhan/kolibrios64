@@ -176,6 +176,7 @@ app_window_unlink:
 
 include 'window-damage.inc'
 include 'window-tiles.inc'
+include 'window-scale.inc'
 
 ; Repaint the base after a window changes geometry or order. Otherwise
 ; composite only changed clients and any window covering them.
@@ -365,14 +366,13 @@ app_window_flush:
 .max_damage:
         cmp     byte [rbp+window_mode],APP_WINDOW_MAX
         jne     .overlay                ; shaded windows have no client
-        call    app_window_max_client
-        cmp     r8d,[rbp+window_width]
-        jne     .scaled
-        cmp     r9d,[rbp+window_height]
-        jne     .scaled
-        call    app_client_surface
+        call    app_scale_ready
+        jc      .unscaled_damage
+        xor     ecx,ecx
+        call    app_client_update
         jmp     .overlay
-.scaled:
+.unscaled_damage:
+        call    app_window_max_client
         call    video_damage_rect
         call    app_window_draw_client
         jmp     .overlay
@@ -652,6 +652,10 @@ app_window_draw:
         test    eax,eax
         jz      .done
 .frame:
+        ; Replay composites the fitted client and margins together,
+        ; after clipping both against the new stack.
+        cmp     byte [app_replaying],0
+        jne     .title
         cmp     byte [rbp + window_mode], APP_WINDOW_MAX
         jne     .title
         cmp     qword [rbp+window_shape_mask],0

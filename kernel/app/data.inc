@@ -230,6 +230,16 @@ app_aux_windows:     rb APP_AUX_WINDOW_SIZE * APP_AUX_WINDOW_LIMIT
 app_paint_list:      rq APP_WINDOW_LIMIT
 app_window_covers:   rd 4*APP_WINDOW_LIMIT
 app_old_rects:       rd 4*APP_WINDOW_LIMIT
+app_scale_pixels:    dq 0
+app_scale_left:      dd 0
+app_scale_top:       dd 0
+app_scale_width:     dd 0
+app_scale_height:    dd 0
+app_scale_columns:   dd 0
+app_scale_rows:      dd 0
+app_scale_map:       rd DISPLAY_MAX_WIDTH
+app_scale_active:    db 0
+        align 8
 app_replay_grab:     dq 0
 app_old_bytes:       dd 0
 app_base_mapped:     dd 0

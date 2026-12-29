@@ -158,8 +158,6 @@ app_replay_begin:
         jz      .grab
         cmp     byte [rbp+window_mode],APP_WINDOW_MIN
         je      .skip
-        cmp     byte [rbp+window_mode],APP_WINDOW_MAX
-        je      .fail
         cmp     byte [rbp+window_composite],WINDOW_COMPOSITE_OPAQUE
         jne     .fail
         cmp     qword [rbp+window_shape_mask],0

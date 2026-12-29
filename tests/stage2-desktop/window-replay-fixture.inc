@@ -41,6 +41,38 @@ fixture_replay:
         mov     dword [rbp+window_left],717
         mov     dword [rbp+window_top],344
         call    .compare
+        ; Rebuild the complete fitted area with horizontal margins.
+        call    app_window_toggle_maximize
+        call    .large
+        mov     rbp,r12
+        call    app_window_raise
+        call    .compare
+        ; Capture the foreground, then change a background source pixel
+        ; whose complete projected footprint is hidden under the grab.
+        mov     [app_window_drag_owner],rbp
+        call    app_window_raise
+        mov     byte [video_gpu_dirty],0
+        call    app_window_flush
+        cmp     [app_drag_saved],rbp
+        jne     .fail
+        mov     rax,[r13+window_pixels]
+        xor     dword [rax+(8*200+16)*4],0xffffff
+        mov     byte [r13+window_dirty],2
+        mov     dword [r13+window_damage_x],16
+        mov     dword [r13+window_damage_x2],17
+        mov     dword [r13+window_damage_y],8
+        mov     dword [r13+window_damage_y2],9
+        mov     byte [video_gpu_dirty],0
+        call    app_window_flush
+        cmp     byte [video_gpu_dirty],0
+        jne     .fail
+        mov     dword [rbp+window_left],402
+        mov     dword [app_drag_moved],APP_DRAG_FINAL
+        mov     qword [app_window_drag_owner],0
+        call    .compare
+        mov     rbp,r13
+        call    app_window_toggle_maximize
+        call    .large
         ; Keep geometry by value even after the slot is unlinked.
         call    app_window_unlink
         call    app_window_unfocus
@@ -90,14 +122,19 @@ fixture_replay:
         stosd
         loop    .fill
         ret
+.large:
+        mov     r15d,1024*768*4
+        jmp     .check
 .compare:
+        mov     r15d,512*1024
+.check:
         sub     rsp,40
         inc     ebx
         mov     byte [video_gpu_dirty],0
         call    app_window_flush
         cmp     byte [video_gpu_dirty],VIDEO_DIRTY_BANDS
         jne     .fail
-        cmp     dword [video_damage_bytes],512*1024
+        cmp     [video_damage_bytes],r15d
         ja      .fail
         mov     rsi,[video_canvas_ptr]
         mov     rdi,[video_shadow_ptr]

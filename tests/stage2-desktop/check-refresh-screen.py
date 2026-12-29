@@ -36,6 +36,32 @@ def maximized_fixture():
         '; GENERATED_CASES', '\n'.join(cases))
 
 
+def scale_fixture():
+    """Test the inverse projection against forward sampling, including discarded pixels."""
+    cases = []
+    for w, h, x1, y1, x2, y2 in [
+        (5, 3, 1, 1, 4, 3), (5, 3, 4, 0, 5, 1), (1, 1, 0, 0, 1, 1),
+        (33, 20, 1, 1, 5, 8), (33, 20, 2, 2, 3, 3), (33, 20, 32, 19, 33, 20),
+        (1, 19, 0, 5, 1, 16), (18, 1, 0, 0, 18, 1), (18, 10, 2, 1, 7, 3),
+    ]:
+        fw = max(1, min(19, w*11//h))
+        fh = max(1, min(11, h*19//w))
+        left, top = 4+(19-fw)//2, 27+(11-fh)//2
+        pixels = [0xaa004000] * (32*40)
+        copied = 0
+        for y in range(fh):
+            for x in range(fw):
+                sx, sy = x*w//fw, y*h//fh
+                if x1 <= sx < x2 and y1 <= sy < y2:
+                    pixels[(top+y)*32+left+x] = 0x55000001+sy*w+sx
+                    copied += 4
+        cases.append(f'        dd {w},{h},{x1},{y1},{x2},{y2},{copied}')
+        cases.extend('        dd ' + ','.join(map(hex, pixels[i:i+32]))
+                     for i in range(0, len(pixels), 32))
+    return (here/'scale-damage-fixture.inc').read_text().replace(
+        '; GENERATED_SCALE', '\n'.join(cases))
+
+
 def damage_fixture():
     """Reference the union of dirty client bounds minus opaque windows."""
     pixels = [0xaa004000] * (32*40)
@@ -80,7 +106,7 @@ fixture_layers rb 4*FIXTURE_BYTES
 REPLAY_BYTES = task_keys-task_status
 fixture_replay_windows rb 2*REPLAY_BYTES
 app_window_row:'''),
-        ('app/window.inc', 'app_window_draw_client:', maximized_fixture() + damage_fixture() + clock_fixture()
+        ('app/window.inc', 'app_window_draw_client:', maximized_fixture() + scale_fixture() + damage_fixture() + clock_fixture()
          + (here/'sparse-damage-fixture.inc').read_text()
          + (here/'client-tiles-fixture.inc').read_text()
          + (here/'window-replay-fixture.inc').read_text()
@@ -91,7 +117,7 @@ app_window_row:'''),
         lea     ecx,[r8*4]
         add     [fixture_tile_copied],ecx'''),
         ('desktop/desktop.inc', 'call    video_boot_desktop',
-         'call    video_boot_desktop\n        call    fixture_sparse\n        call    fixture_clock\n        call    fixture_client_tiles\n        call    fixture_drag_cache\n        call    fixture_maximized\n        call    fixture_replay'),
+         'call    video_boot_desktop\n        call    fixture_sparse\n        call    fixture_clock\n        call    fixture_client_tiles\n        call    fixture_drag_cache\n        call    fixture_maximized\n        call    fixture_scale_damage\n        call    fixture_replay'),
         ('video/data.inc', 'video_gop_seeded:       db 0',
          'test_gop_corrupted:      db 0\nvideo_gop_seeded:       db 0'),
         ('drivers/video/gop-framebuffer.inc',
@@ -127,7 +153,9 @@ app_window_row:'''),
         hardware['wait_frame'](art, 'gop-damage',
                                lambda frame: pixel(frame) == b'\xff\x00\xff')
         assert b'STACK-REPLAY-OK' in serial.read_bytes()
-        print('PASS 7 bounded stack updates match full redraw, including overlap, removal, shade and fallback')
+        print('PASS stack replay, maximized margins, occluded updates to a moving grab and fallback')
+        assert b'SCALE-DAMAGE-OK' in serial.read_bytes()
+        print('PASS 9 projected source rectangles, repeated rows, discarded pixels, exact writes and padding')
         assert b'MAXIMIZED-CLIENT-OK' in serial.read_bytes()
         assert b'FRAME-CLOCK-OK' in serial.read_bytes()
         print('PASS 60 grants for 1000 requests, 100 OS ticks, 900 short wakes, idle, late frames and stalled clocks')

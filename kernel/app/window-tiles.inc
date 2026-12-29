@@ -29,12 +29,27 @@ app_client_surface:
 ; per tile row with SSE2. Stop on the first differing row. Batch adjacent
 ; changed tiles as one copy and one damage request per horizontal run.
 assert VIDEO_STRIPE_ROWS mod APP_TILE_H = 0
+assert DISPLAY_MAX_WIDTH <= VIDEO_SCANOUT_COLUMNS
+
+; Scale into one private row per worker. A zero source pitch repeats
+; that row until the next source sample or stripe boundary.
+app_scaled_tiles:
+        app_enter
+        sub     r8d,r10d
+        mov     eax,[video_canvas_stride]
+        imul    eax,r14d
+        add     rax,[video_canvas_ptr]
+        lea     rdi,[rax+r10*4]
+        xor     eax,eax
+        jmp     app_client_tiles.submit
+
 app_client_tiles:
         app_enter
         mov     [video_tile_source],rsi
-        mov     [video_tile_target],rdi
         mov     eax,[rbp+window_width]
         shl     eax,2
+.submit:
+        mov     [video_tile_target],rdi
         mov     [video_tile_pitch],eax
         mov     [video_tile_left],r10d
         mov     [video_tile_top],r14d
@@ -95,10 +110,20 @@ app_tile_range:
         shr     eax,VIDEO_STRIPE_SHIFT
         mov     [rsp+44],eax
         mov     ebp,[video_tile_pitch]
+        test    ebp,ebp
+        jnz     .packed
+        lea     rsi,[video_gop_row]
+        test    r15,r15
+        jz      .target
+        mov     eax,[r15+APP_SMP_VIDEO_ROW]
+        add     rsi,rax
+        jmp     .target
+.packed:
         mov     eax,r12d
         imul    eax,ebp
         add     rax,[video_tile_source]
         mov     rsi,rax
+.target:
         mov     eax,r12d
         imul    eax,[video_canvas_stride]
         add     rax,[video_tile_target]
@@ -114,6 +139,10 @@ app_tile_range:
         mov     eax,APP_TILE_H
         cmp     eax,r15d
         cmova   eax,r15d
+        test    ebp,ebp
+        jnz     .source
+        call    app_scale_row
+.source:
         mov     [rsp+32],eax
         mov     dword [rsp+36],-1
         xor     ebx,ebx
@@ -213,7 +242,7 @@ app_tile_range:
         lea     rdi,[rdi+r10*4]
         lea     ecx,[r8*4]
         mov     eax,ebp
-        sub     eax,ecx
+        sub     rax,rcx                 ; negative step for repeated rows
         mov     r11d,[video_canvas_stride]
         sub     r11d,ecx
 .copy:

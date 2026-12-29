@@ -184,12 +184,17 @@ app_drag_edge_strip:
         ret
 
 ; R10D/R11D = screen origin, R8D/R9D = extent, R12D = save (1) or
-; restore (0) or client upload (2). Split once at the circular seam.
+; restore (0), client (2) or repeated fitted row (3). Split at the seam.
 app_drag_strip:
         app_enter
         cld
         cmp     r12d,2
-        jne     .canvas
+        jb      .canvas
+        je      .client
+        mov     r13,rsi
+        xor     ebp,ebp
+        jmp     .cache
+.client:
         ; An uncovered client below the grab supplies its own stride.
         mov     r13,rsi
         mov     ebp,[rbp+window_width]
