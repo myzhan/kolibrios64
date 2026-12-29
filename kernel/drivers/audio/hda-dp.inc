@@ -538,6 +538,8 @@ hda_dp_poll:
         je      .out
         cmp     byte [hda_dp_state],DP_SYNC
         jne     .retry
+        cmp     byte [hda_dp_power_nid],0
+        jne     .power
         cmp     edx,[hda_dp_frame]
         jne     .configure
         mov     rax,[irq_tick_count]
@@ -598,6 +600,34 @@ hda_dp_poll:
         mov     [hda_dp_ticks],rax
         mov     byte [hda_dp_state],DP_SYNC
         jmp     .out
+.power:
+        ; One GET per desktop tick. Return the controller to the analog
+        ; codec between samples, keeping the original power undo log.
+        mov     rax,[irq_tick_count]
+        cmp     rax,[hda_dp_ticks]
+        ja      .error
+        mov     rbx,r14
+        call    hda_dp_begin
+        mov     eax,[hda_dp_address]
+        mov     [hda_codec],eax
+        movzx   ecx,byte [hda_dp_power_nid]
+        mov     edx,HDA_GET_POWER
+        call    hda_verb
+        call    hda_dp_end                  ; preserves CF and EAX
+        mov     r14,rbx
+        jc      .error
+        test    eax,HDA_POWER_ERROR
+        jnz     .error
+        test    al,al
+        jz      .awake
+        mov     rax,[irq_tick_count]
+        cmp     rax,[hda_dp_ticks]
+        jb      .out
+        jmp     .error
+.awake:
+        call    hda_dp_recheck_sink
+        jc      .lost
+        jmp     .attach
 .configure:
         call    hda_dp_recheck_sink
         jc      .lost
@@ -614,8 +644,10 @@ hda_dp_poll:
         jc      .error
         call    hda_dp_link                 ; flush and verify before any verb
         jc      .lost
+.attach:
         call    hda_dp_attach
         test    eax,eax
+        js      .out
         jz      .error
         call    hda_dp_link                 ; HPD can fall during power-up
         jc      .lost
@@ -1028,9 +1060,22 @@ hda_dp_end:
 
 ; Check the KBL display codec and the actual short connection list. Port
 ; B/C/D uses NID 5/6/7. Select the converter matching the SST pipe.
+; EAX = 1 attached, 0 failed, -1 pending a D0 transition.
 hda_dp_attach:
         app_enter
         call    hda_dp_begin
+        movzx   ebx,byte [hda_dp_power_nid]
+        test    ebx,ebx
+        jz      .discover
+        mov     byte [hda_dp_power_nid],0
+        mov     eax,[hda_dp_address]
+        mov     [hda_codec],eax
+        cmp     ebx,1
+        je      .afg_ready
+        cmp     ebx,[hda_dp_pin]
+        je      .pin_ready
+        jmp     .cvt_ready
+.discover:
         mov     byte [hda_dp_fault],DP_WHY_NO_CAD
         mov     byte [hda_dp_power],0
         mov     ebp,[hda_codec_mask]
@@ -1078,11 +1123,12 @@ hda_dp_attach:
         mov     byte [hda_dp_fault],DP_WHY_CODEC_POWER
         call    hda_dp_vendor
         jc      .bad
-        mov     ecx,1
-        xor     edx,edx
-        lea     r8,[hda_dp_power]
-        call    hda_power_output
+        mov     ebx,1
+        call    .start
         jc      .bad
+        test    al,al
+        jnz     .pending
+.afg_ready:
         call    hda_dp_vendor_awake
         jc      .bad
         mov     byte [hda_dp_fault],DP_WHY_ROUTE
@@ -1094,7 +1140,7 @@ hda_dp_attach:
         call    hda_verb
         jc      .bad
         mov     ebp,eax
-        mov     r12d,eax
+        mov     [hda_dp_pin_caps],eax
         test    eax,0x400
         setnz   byte [hda_dp_pin_power]
         and     eax,0xf00200
@@ -1111,6 +1157,10 @@ hda_dp_attach:
         jne     .bad
         call    .wake
         jc      .bad
+        test    al,al
+        jnz     .pending
+.pin_ready:
+        mov     byte [hda_dp_fault],DP_WHY_ROUTE
         call    hda_dp_sst_device
         jc      .bad
         mov     ebx,[hda_dp_pin]
@@ -1140,6 +1190,8 @@ hda_dp_attach:
         inc     edi
         jmp     .find
 .found:
+        mov     [hda_dp_conn_count],sil
+        mov     [hda_dp_conn_index],dil
         mov     ecx,ebx
         mov     edx,HDA_GET_PARAMETER+9
         call    hda_verb
@@ -1172,8 +1224,15 @@ hda_dp_attach:
         jne     .bad
         call    .wake
         jc      .bad
+        test    al,al
+        jnz     .pending
+.cvt_ready:
+        mov     byte [hda_dp_fault],DP_WHY_ROUTE
+        movzx   esi,byte [hda_dp_conn_count]
+        movzx   edi,byte [hda_dp_conn_index]
         call    hda_dp_snapshot
         jc      .bad
+        mov     r12d,[hda_dp_pin_caps]
         test    r12d,4                      ; Intel pin output amp
         jz      .stream
         mov     ebx,[hda_dp_pin]
@@ -1213,6 +1272,13 @@ hda_dp_attach:
         call    hda_dp_program
         jc      .bad
         mov     eax,1
+        jmp     .done
+.pending:
+        mov     [hda_dp_power_nid],bl
+        mov     rax,[irq_tick_count]
+        add     rax,(IRQ_TICK_HZ * HDA_POWER_POLLS + 999) / 1000
+        mov     [hda_dp_ticks],rax
+        mov     eax,-1
         jmp     .done
 .no_codec:
         ; Like snd_hdac_display_power, pulse iDisp on display power
@@ -1259,16 +1325,18 @@ hda_dp_attach:
 .wake:
         test    ebp,0x400
         jz      .awake
+.start:
+        mov     byte [hda_dp_fault],DP_WHY_CODEC_POWER
         mov     ecx,ebx
-        xor     edx,edx
         lea     r8,[hda_dp_power]
-        jmp     hda_power_output
+        jmp     hda_power_start
 .awake:
-        clc
+        xor     eax,eax
         ret
 
 ; A failed verb must not prevent best-effort cleanup of the other node.
 hda_dp_release:
+        mov     byte [hda_dp_power_nid],0
         cmp     byte [hda_dp_only],0
         je      .route
         cmp     qword [hda_owner],0

@@ -4,6 +4,13 @@ HDA_GET_POWER = 0f0500h
 HDA_POWER_POLLS = 500
 HDA_POWER_ERROR = 1 shl 8
 
+; Start D0 using the same undo log, without a synchronous settle loop.
+; CF on failure, AL = 0 when ready. A pending caller must use GET only.
+hda_power_start:
+        mov     eax,1
+        xor     edx,edx
+        jmp     hda_power_wake.begin
+
 ; ECX NID, EDX additional settle time in microseconds for the audio group.
 ; CF set on a failed verb, a power error, or an expired 500-sample budget.
 hda_power_d0:
@@ -11,7 +18,10 @@ hda_power_d0:
 hda_power_output:
 ; R8 points at the owning route's count, capacity and (NID, PS-Set) pairs.
 hda_power_wake:
+        xor     eax,eax
+.begin:
         app_enter
+        mov     ebp,eax
         mov     ebx,ecx
         mov     esi,edx
         test    r8,r8
@@ -25,7 +35,7 @@ hda_power_wake:
         test    al,al
         jnz     .snapshot
         test    esi,esi
-        jz      .ready
+        jz      .return
         jmp     .wait
 .snapshot:
         and     eax,0fh
@@ -59,7 +69,9 @@ hda_power_wake:
         test    eax,HDA_POWER_ERROR
         jnz     .fail
         test    al,al                  ; PS-Act[7:4] and PS-Set[3:0] both D0
-        jz      .ready
+        jz      .return
+        test    ebp,ebp
+        jnz     .return
         dec     edi
         jz      .fail
         mov     eax,1000
@@ -68,7 +80,7 @@ hda_power_wake:
         app_leave
         stc
         ret
-.ready:
+.return:
         app_leave
         clc
         ret

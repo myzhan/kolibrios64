@@ -92,6 +92,7 @@ hda_dp_saved dd 0
 hda_dp_address dd 0
 hda_dp_pin dd 0
 hda_dp_cvt dd 0
+hda_dp_pin_caps dd 0                ; saved through pin and converter D0
 hda_dp_frame dd 0
 hda_dp_n_mask dd 0                  ; nonzero while clock fields need restoring
 hda_dp_n_old dd 0
@@ -135,6 +136,9 @@ hda_dp_multi db 0                   ; nonzero when SST needs device entry 0
 hda_dp_ict db 0                     ; nonzero IEC coding type to restore
 hda_dp_pin_power db 0               ; WCAP_POWER, even when already in D0
 hda_dp_cvt_power db 0
+hda_dp_power_nid db 0               ; nonzero while DP_SYNC waits for D0
+hda_dp_conn_count db 0
+hda_dp_conn_index db 0
 align 4
 hda_dp_dirty dd 0
 hda_dp_old rw DP_ROUTE_FIELDS

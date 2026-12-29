@@ -216,6 +216,11 @@ fixture_dp_verb:
         jmp     .ok
 .actual:
         movzx   eax,byte [fixture_dp_power+rcx]
+        cmp     al,0x30                      ; requested D0, actual D3
+        jne     .ok
+        inc     dword [fixture_power_wait_reads]
+        cmp     byte [fixture_dp_power_fault],4
+        je      .reject
         jmp     .ok
 .power_set:
         shl     dword [fixture_dp_power_order],4
@@ -233,6 +238,10 @@ fixture_dp_verb:
         je      .reject
         jmp     .ok
 .wake:
+        cmp     byte [fixture_dp_power_fault],3
+        jne     .vendor
+        mov     byte [fixture_dp_power+rcx],0x30
+.vendor:
         cmp     byte [fixture_vendor],0x13  ; vendor enables before AFG D0
         jne     .failed
         cmp     ecx,1
@@ -838,6 +847,8 @@ fixture_dp_audio:
         jc      .bad
         call    fixture_dp_wake_mirror
         jc      .bad
+        call    fixture_dp_slow_power
+        jc      .bad
         call    fixture_dp_amp
         jc      .bad
         call    fixture_dp_route_faults
@@ -1387,6 +1398,169 @@ fixture_dp_clocks:
         dd 324000,0xaab0def5,0x80400000     ; automatic, retain unused N
         dd 540000,0xb020bf25,0x80700200
         dd 0
+
+; AFG, pin and converter complete D0 on different desktop ticks. A
+; repeated SET would both restart the transition and corrupt undo order.
+fixture_power_wait_reads dd 0
+fixture_dp_slow_power:
+        sub     rsp,40
+        mov     ebp,197
+        lea     rax,[r14+0x100]
+        mov     [hda_stream],rax
+        mov     byte [rax],2
+        mov     qword [hda_owner],42
+        mov     word [fixture_dp_power+1],0x0103
+        mov     byte [fixture_dp_power+5],2
+        call    .begin
+        mov     edi,1
+        call    .step
+        jc      .bad
+        mov     edi,5
+        call    .step
+        jc      .bad
+        mov     edi,2
+        call    .step
+        jc      .bad
+        cmp     byte [hda_dp_state],DP_ON
+        jne     .bad
+        call    fixture_dp_active
+        jne     .bad
+        cmp     dword [fixture_dp_power_order],0x152
+        jne     .bad
+        call    .disable
+        jc      .bad
+        cmp     dword [fixture_dp_power_order],0x152251
+        jne     .bad
+        ; Cancel at the pin. The converter must remain untouched.
+        inc     ebp
+        call    .begin
+        mov     edi,1
+        call    .step
+        jc      .bad
+        call    .disable
+        jc      .bad
+        cmp     dword [fixture_dp_power_order],0x1551
+        jne     .bad
+        ; Drop HPD after the SST device changed but before DIP setup.
+        inc     ebp
+        call    .begin
+        mov     edi,1
+        call    .step
+        jc      .bad
+        mov     edi,5
+        call    .step
+        jc      .bad
+        mov     dword [r14+0xc4000],0
+        call    fixture_dp_poll
+        mov     dword [r14+0xc4000],1 shl 21
+        cmp     byte [hda_dp_state],DP_WAIT
+        jne     .bad
+        cmp     dword [fixture_dp_power_order],0x152251
+        jne     .bad
+        call    .disable
+        jc      .bad
+        ; A stuck AFG consumes 500 ms of elapsed time, not 500 synchronous
+        ; calls. A lost GET response aborts before the deadline.
+        inc     ebp
+        call    .begin
+        add     qword [fixture_time],IRQ_TICK_HZ/2-2
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        cmp     dword [fixture_power_wait_reads],3
+        jne     .bad
+        mov     ecx,15
+        call    fixture_dp_reason
+        jne     .bad
+        call    .disable
+        jc      .bad
+        cmp     dword [fixture_dp_power_order],0x11
+        jne     .bad
+        inc     ebp
+        call    .begin
+        mov     byte [fixture_dp_power_fault],4
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_NO_HDA
+        jne     .bad
+        call    .disable
+        jc      .bad
+        cmp     dword [fixture_dp_power_order],0x11
+        jne     .bad
+        mov     byte [fixture_dp_power_fault],0
+        mov     qword [fixture_dp_power],0
+        mov     qword [hda_stream],0
+        mov     qword [hda_owner],0
+        mov     byte [r14+0x100],0
+        add     rsp,40
+        clc
+        ret
+.begin:
+        sub     rsp,40
+        mov     byte [fixture_dp_power_fault],3
+        mov     dword [fixture_dp_power_order],0
+        mov     dword [fixture_power_wait_reads],0
+        mov     ecx,1
+        call    hda_dp_control
+        call    fixture_dp_scan
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        add     rsp,40
+        ret
+.step:
+        sub     rsp,40
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        cmp     byte [hda_dp_power_nid],dil
+        jne     .bad
+        mov     ebx,[fixture_power_wait_reads]
+        call    hda_dp_poll                  ; same tick, no extra verb
+        cmp     ebx,[fixture_power_wait_reads]
+        jne     .bad
+        call    fixture_dp_poll
+        inc     ebx
+        cmp     ebx,[fixture_power_wait_reads]
+        jne     .bad
+        cmp     byte [hda_dp_busy],0
+        jne     .bad
+        cmp     dword [hda_codec],0
+        jne     .bad
+        cmp     byte [r14+0x100],2
+        jne     .bad
+        mov     byte [fixture_dp_power+rdi],0
+        call    fixture_dp_poll
+        add     rsp,40
+        clc
+        ret
+.disable:
+        sub     rsp,40
+        mov     ecx,2
+        call    hda_dp_control
+        cmp     byte [hda_dp_power_nid],0
+        jne     .bad
+        cmp     byte [hda_dp_power],0
+        jne     .bad
+        cmp     word [fixture_dp_power+1],0x0103
+        jne     .bad
+        cmp     byte [fixture_dp_power+5],2
+        jne     .bad
+        cmp     qword [hda_owner],42
+        jne     .bad
+        cmp     byte [r14+0x100],2
+        jne     .bad
+        cmp     dword [fixture_error],0
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        add     rsp,40
+        clc
+        ret
+.bad:
+        add     rsp,40
+        stc
+        ret
 
 ; Keep a running analog owner through failed mirror setup and F7 off.
 fixture_dp_amp:
