@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Relocatable AMD64 COFF linker, after programs/develop/clink.
+// Relocatable i386 and AMD64 COFF linker, after programs/develop/clink.
 #include "coff-tools.h"
 extern long process_call(long,long,long,long);
 extern long clink_mutate(long,const void *,long,long);
 extern long clink_cwd(char *,long);
 enum { INPUT=64*1024*1024, OUTPUT=64*1024*1024, MAX_PARTS=262144, MAX_SYMS=1048576 };
 static byte *inputs,*result,*weak_state,*regions;
-static unsigned in_used,out_used,nparts,nsecs,nsym,nmap,str_start,out_stride=18;
+static unsigned machine,in_used,out_used,nparts,nsecs,nsym,nmap,str_start,out_stride=18;
 static unsigned *mapping,*buckets,*comdats,*by_name,symbol_mask,part_mask;
 static int strict,verbose;
 static const byte big_uuid[]={0xc7,0xa1,0xba,0xd1,0xee,0xba,0xa9,0x4b,
@@ -44,7 +44,7 @@ typedef struct {
     const char *path;
     unsigned count,first,map_base,str_size,stride;
 } Module;
-static Section *groups;
+static Section *groups,*addrsig;
 static Part *parts;
 static Module mods[256];
 
@@ -104,16 +104,18 @@ static int read_module(Module *m,const char *path) {
     if(load_bounded(path,p,size)!=size) return 0;
     in_used+=size;
     int big=!u16(p);
-    unsigned n,sym,count,stamp,header=big?56:20;
+    unsigned cpu=u16(p+(big?6:0)),n,sym,count,stamp,header=big?56:20;
+    if((cpu!=COFF_AMD64 && cpu!=COFF_I386) || (machine && cpu!=machine)) return 0;
+    machine=cpu;
     if(big) {
-        if(size<56 || u16(p+2)!=65535 || u16(p+4)!=2 || u16(p+6)!=0x8664 ||
+        if(size<56 || u16(p+2)!=65535 || u16(p+4)!=2 ||
            !equal_bytes((const char *)p+12,(const char *)big_uuid,16) ||
            u32(p+28) || u32(p+32) || u32(p+36) || u32(p+40)) return 0;
         stamp=u32(p+8);
         n=u32(p+44); sym=u32(p+48); count=u32(p+52);
         out_stride=20;
     } else {
-        if(u16(p)!=0x8664 || u16(p+16) || (u16(p+18)&0x2002) || u16(p+2)>0xfeff) return 0;
+        if(u16(p+16) || (u16(p+18)&0x2002) || u16(p+2)>0xfeff) return 0;
         stamp=u32(p+4);
         n=u16(p+2); sym=u32(p+8); count=u32(p+12);
     }
@@ -285,6 +287,14 @@ static int layout_parts(void) {
         if(!old) old=5;
         g->flags=((g->flags|flags)&~0xf00000u)|((a>old?a:old)<<20);
         part->index=j;
+        if(g->name_len==13 && equal_bytes(g->name,".llvm_addrsig",13)) {
+            // Merged metadata has no addressable fragments or alignment
+            // padding. Its ULEB128 entries are rebuilt after symbol binding.
+            if(part->nrel || (flags&(128|COMDAT))) return 0;
+            addrsig=g;
+            g->size+=part->size;
+            continue;
+        }
         part->offset=(g->size+alignment-1)&~(alignment-1);
         if(part->offset>0x7fffffffu || part->size>0x7fffffffu-part->offset) return 0;
         g->size=part->offset+part->size;
@@ -410,6 +420,7 @@ static int add_symbols(Module *m,unsigned section_count,unsigned pass) {
         if(sec && sec<=section_count) {
             Part *part=parts+m->first+sec-1;
             if(value>part->size) return 0;
+            if(groups+part->index==addrsig && (value || !aux || kind!=3)) return 0;
             set_section(dest,part->index+1);
             put32(dest+8,value+part->offset);
             if(aux && kind==3) {
@@ -478,6 +489,41 @@ static int resolve_aliases(unsigned count) {
     return 1;
 }
 
+// A source index can be zero, but an auxiliary record cannot be a target.
+// An output index can grow even when the linker coalesces external names.
+static int merge_addrsig(unsigned header) {
+    if(!addrsig) return 1;
+    unsigned section=addrsig-groups,n=0;
+    byte *out=result+addrsig->data;
+    for(unsigned i=0;i<nparts;i++) {
+        Part *p=parts+i;
+        if(p->discarded || p->index!=section) continue;
+        for(unsigned k=0;k<p->size;) {
+            unsigned index=0,shift=0,b;
+            do {
+                if(k==p->size || shift>21) return 0;
+                b=p->data[k++];
+                index|=(b&127)<<shift;
+                shift+=7;
+            } while(b&128);
+            if(index>=p->sym_count || !mapping[p->map_base+index]) return 0;
+            index=mapping[p->map_base+index]-1;
+            do {
+                out[n++]=(index&127)|(index>=128?128:0);
+                index>>=7;
+            } while(index);
+        }
+    }
+    addrsig->size=n;
+    put32(result+header+40*section+16,n);
+    for(unsigned i=0;i<nsym;) {
+        byte *s=symtab+out_stride*i;
+        if(section_number(s,out_stride)==section+1) put32(s+out_stride,n);
+        i+=1+s[out_stride-1];
+    }
+    return 1;
+}
+
 static int link_objects(unsigned count) {
     symbol_mask=table_mask(nmap);
     part_mask=table_mask(nparts);
@@ -494,11 +540,11 @@ static int link_objects(unsigned count) {
     unsigned header=big?56:20;
     out_used=header+40*nsecs;
     if(big) {
-        put16(result+2,65535); put16(result+4,2); put16(result+6,0x8664);
+        put16(result+2,65535); put16(result+4,2); put16(result+6,machine);
         copy_bytes(result+12,big_uuid,16);
         put32(result+44,nsecs);
     } else {
-        put16(result,0x8664);
+        put16(result,machine);
         put16(result+2,nsecs);
     }
     byte *stamp=result+(big?8:4);
@@ -509,7 +555,9 @@ static int link_objects(unsigned count) {
         Section *g=groups+i;
         byte *h=result+header+40*i;
         if(g->size && !(g->flags&128)) {
-            g->data=reserve_bytes(g->size);
+            // At most one entry per input byte and three bytes per
+            // output index (MAX_SYMS is 2^20).
+            g->data=reserve_bytes(g==addrsig ? 3*g->size : g->size);
             if(!g->data) return 0;
         }
         if(g->rel_count) {
@@ -554,7 +602,7 @@ static int link_objects(unsigned count) {
             if(!add_symbols(mods+i,end-mods[i].first,pass)) return 0;
         }
     }
-    if(!resolve_aliases(count)) return 0;
+    if(!resolve_aliases(count) || !merge_addrsig(header)) return 0;
     for(unsigned i=0;i<nparts;i++) {
         Part *part=parts+i;
         if(part->discarded) {
@@ -569,22 +617,31 @@ static int link_objects(unsigned count) {
             continue;
         }
         Section *g=groups+part->index;
+        if(g==addrsig) continue;
         if(part->data) copy_bytes(result+g->data+part->offset,part->data,part->size);
         for(unsigned k=0;k<part->nrel;k++) {
             const byte *r=part->rel+10*k;
             unsigned offset=u32(r),index=u32(r+4),type=u16(r+8);
             byte *dest=result+g->rel;
             g->rel+=10;
-            if(!type || type==15) {
+            if(!type || (machine==COFF_AMD64 && type==15)) {
                 // ABSOLUTE is padding. PAIR carries a displacement, not a
                 // symbol index, and follows SREL32 without rebasing.
                 if(type==15 && (!k || u16(r-2)!=14)) return 0;
                 copy_bytes(dest,r,10);
                 continue;
             }
-            unsigned width=type==1 ? 8 : type==10 ? 2 : type==12 ? 1 : 4;
-            if(type>16 || offset>part->size || width>part->size-offset ||
-               index>=part->sym_count || !mapping[part->map_base+index]) return 0;
+            unsigned width=machine==COFF_I386 ? i386_width(type) :
+                           type>16 ? 0 : type==1 ? 8 : type==10 ? 2 : type==12 ? 1 : 4;
+            if(!width || offset>part->size || width>part->size-offset) return 0;
+            put32(dest,part->offset+offset);
+            put16(dest+8,type);
+            // GNU i386 absolute R_PCRLONG references have no symbol.
+            if(machine==COFF_I386 && type==20 && index==~0u) {
+                put32(dest+4,index);
+                continue;
+            }
+            if(index>=part->sym_count || !mapping[part->map_base+index]) return 0;
             unsigned idx=mapping[part->map_base+index]-1;
             if(strict && weak_state[idx]==4) {
                 if(!missing) print("Undefined symbols found, aborting\nUndefined:\n");
@@ -594,9 +651,7 @@ static int link_objects(unsigned count) {
                 weak_state[idx]=5;
                 missing=1;
             }
-            put32(dest,part->offset+offset);
             put32(dest+4,idx);
-            put16(dest+8,type);
         }
     }
     if(missing) return 0;
@@ -607,6 +662,7 @@ static int link_objects(unsigned count) {
         out_used-=out_stride*(nmap-nsym);
     }
     if(verbose) {
+        print(machine==COFF_I386?"i386 ":"AMD64 ");
         print(big?"BigObj: ":"COFF: "); print_num(nsecs); print(" sections, ");
         print_num(nsym); print(" symbol records, "); print_num(out_used); print(" bytes\n");
     }
@@ -665,7 +721,7 @@ failed:
 }
 static int usage(void) {
     print("Usage: clink [-o output.obj] [-v|--verbose] [--no-undefined] file.obj ...\n"
-          "Link AMD64 COFF or BigObj inputs into one relocatable object.\n"
+          "Link i386 or AMD64 COFF and BigObj inputs for one machine.\n"
           "--no-undefined diagnoses unresolved relocations before writing.\n"
           "Default output: a.out.obj\n");
     return 0;

@@ -1,7 +1,7 @@
 # Clink on KolibriOS64
 
-This C port of `programs/develop/clink` combines relocatable x86-64 COFF
-objects into one relocatable object. Run `/PROGRAMS/CLINK.BIN` or
+This C port of `programs/develop/clink` combines i386 or AMD64 COFF
+objects into one relocatable object for the same machine. Run `/PROGRAMS/CLINK.BIN` or
 `/SYS/DEVELOP/CLINK`. The default destination is `a.out.obj`.
 
 ```text
@@ -24,9 +24,13 @@ ar rcs /example.a /ready.obj
 - Strong definitions take precedence over COMMON and weak entries. The
   linker remaps weak fallback and function-definition auxiliary indices.
   It supports COMDAT selection, associative sections and extended
-  relocation counts. Absolute padding and PAIR records keep their original
-  fields. A PAIR requires a preceding SREL32.
-- AMD64 BigObj v2 inputs can be mixed with ordinary AMD64 COFF. The
+  relocation counts. Absolute padding and AMD64 PAIR records keep their
+  original fields. A PAIR requires a preceding SREL32.
+- i386 inputs use their own relocation widths. These include DIR32,
+  REL32, SECTION, SECREL and GNU byte and word fixups. An absolute
+  R_PCRLONG retains its all-ones symbol index. The linker rewrites
+  Clang's `.llvm_addrsig` symbol indices after coalescing definitions.
+- BigObj v2 inputs can be mixed with ordinary COFF for the same CPU. The
   result uses BigObj if any input uses that format or if the output
   exceeds 65,279 sections. BigObj has 32-bit section numbers, 20-byte
   symbol records and a 56-byte header. Section associations keep both
@@ -57,6 +61,7 @@ and execute the guest checks from the project root.
 python3 -B tools/gen-coff-tools.py --tool clink
 python3 -B tools/gen-coff-tools.py --tool clink --check
 python3.12 -Bu tests/stage2-desktop/check-clink.py --bin-dir build/fasm2
+python3.12 -Bu tests/stage2-desktop/check-clink-i386.py --bin-dir build/fasm2 --require-upstream --require-llvm
 python3.12 -Bu tests/stage2-desktop/check-obj2def.py --bin-dir build/fasm2
 ```
 
@@ -64,3 +69,8 @@ The dedicated test runs Clink and ar in a private QEMU guest. It checks a
 data section over 9 MiB, high symbol and section indices, mixed COFF
 formats, cross-object references and failure protection. Set `LLVM_BIN`
 to run an additional host check with `llvm-readobj`.
+
+The i386 test links the original `programs/develop/clink/test` objects,
+indexes a library in the guest, and compares the final x86 code produced
+by `lld-link` with a direct link. Omit `--require-upstream` to allow
+equivalent Clang-generated fixtures when the original tree is absent.
