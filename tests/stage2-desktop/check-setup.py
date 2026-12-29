@@ -11,6 +11,7 @@ import time
 from types import SimpleNamespace
 
 from fixture_manifest import fixture_manifest
+from qemu_boot import booted_qemu
 
 HERE = Path(__file__).resolve().parent
 DESKTOP = runpy.run_path(str(HERE / 'demo-session.py'))
@@ -40,18 +41,8 @@ def machine(art, bin_dir, disk, capture=None, *, pcie=False, cpu='qemu64,+popcnt
                  '-device', 'pcie-root-port,addr=0x09,port=9,chassis=9']
     else:
         argv += ['-device', 'pci-testdev,addr=0x10']
-    with (art / 'qemu.log').open('w') as log:
-        vm = subprocess.Popen(argv, cwd=art,
-                              stdout=log, stderr=subprocess.STDOUT)
-        try:
-            ui = DESKTOP['Desktop'](art)
-            serial = art / 'serial.log'
-            ui.wait('boot', lambda _: serial.is_file() and 'K64-FOUNDATION-OK' in serial.read_text())
-            yield ui
-        finally:
-            if vm.poll() is None:
-                vm.terminate()
-            vm.wait(timeout=10)
+    with booted_qemu(art, argv):
+        yield DESKTOP['Desktop'](art)
 
 
 def text(label, x, y, ink='e9edf2'):
