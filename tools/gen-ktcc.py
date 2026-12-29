@@ -57,6 +57,7 @@ mode.add_argument('--xdpk', metavar='COMMAND',
                   help='compile one Pascal command line in the current directory and exit')
 args = parser.parse_args()
 src = args.source/'programs/develop/ktcc/source'
+memory_builtins = ('memcpy', 'memmove', 'memset', 'memcmp', 'memchr', 'strlen', 'strcmp')
 bit_builtins = [('bswap'+str(width), 'BSWAP', width) for width in (16, 32, 64)]
 bit_builtins += [(name+suffix, name.upper(), width)
                  for name in ('clz', 'ctz', 'ffs', 'popcount', 'parity')
@@ -328,7 +329,8 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                     f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")'
                     for name, _, _ in bit_builtins+overflow_builtins)+''.join(
                     f'\n     DEF(TOK_k64_{name}, "__{name}")' for name in atomic_builtins)+''.join(
-                    f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")' for name in fp_builtins))
+                    f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")'
+                    for name in (*fp_builtins, *memory_builtins)))
             if f.name=='tccgen.c':
                 # Keep the C implementation in both the native compiler
                 # and the self-hosted source. A prototype records metadata
@@ -407,7 +409,17 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 s=insert_gen('ST_FUNC void unary(void)\n{',
                              before=''.join((app/name).read_text()+'\n'
                                             for name in ('builtins.c', 'overflow.c', 'generic.c',
-                                                         'atomic.c', 'stackalloc.c', 'fp-builtins.c')))
+                                                         'atomic.c', 'stackalloc.c', 'fp-builtins.c',
+                                                         'memory-builtins.c')))
+                # Only anonymous narrow string literals are immutable.
+                # A named array or a compound literal can be written later.
+                s=insert_gen('        decl_initializer_alloc(&type, &ad, VT_CONST, 2, 0, 0);',
+                             after='''
+        if ((t & VT_BTYPE) == VT_BYTE)
+            vtop->sym->r |= K64_LITERAL;''')
+                s=insert_gen('    case TOK_builtin_expect:', before=''.join(
+                    f'    case TOK_builtin_{name}:\n' for name in memory_builtins)+
+                    '        k64_memory_builtin(tok);\n        break;\n')
                 s=insert_gen('    case TOK_builtin_expect:', before=''.join(
                     f'    case TOK_builtin_{name}: {call}; break;\n'
                     for name, call in fp_builtins.items()))

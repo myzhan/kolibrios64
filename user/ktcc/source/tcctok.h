@@ -241,6 +241,13 @@
      DEF(TOK_builtin_huge_vall, "__builtin_huge_vall")
      DEF(TOK_builtin_infl, "__builtin_infl")
      DEF(TOK_builtin_nanl, "__builtin_nanl")
+     DEF(TOK_builtin_memcpy, "__builtin_memcpy")
+     DEF(TOK_builtin_memmove, "__builtin_memmove")
+     DEF(TOK_builtin_memset, "__builtin_memset")
+     DEF(TOK_builtin_memcmp, "__builtin_memcmp")
+     DEF(TOK_builtin_memchr, "__builtin_memchr")
+     DEF(TOK_builtin_strlen, "__builtin_strlen")
+     DEF(TOK_builtin_strcmp, "__builtin_strcmp")
 #ifdef TCC_TARGET_X86_64
 #ifdef TCC_TARGET_PE
      DEF(TOK_builtin_va_start, "__builtin_va_start")

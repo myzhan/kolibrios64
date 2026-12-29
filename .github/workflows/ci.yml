@@ -86,6 +86,9 @@ jobs:
             /programs/develop/ktcc/libc.obj/source/stdio/remove.c
             /programs/develop/ktcc/libc.obj/source/sys/dir.c
             /programs/develop/ktcc/libc.obj/include/sys/ksys.h
+            /contrib/sdk/samples/freetype/txview/pxdraw/context.c
+            /contrib/sdk/sources/Mesa/mesa-10.6.0/src/glsl/glcpp/glcpp-parse.c
+            /contrib/sdk/sources/pixlib-3/pxgl.c
             /programs/develop/clink/epep/example.c
             /programs/develop/clink/epep/epep.h
             /programs/system/kobra/kobra_st.s

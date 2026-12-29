@@ -258,7 +258,7 @@ static void bind_runtime(TCCState *s) {
         BIND(__va_start),BIND(__va_arg),
         BIND(printf),BIND(puts),BIND(putchar),BIND(sprintf),BIND(snprintf),
         BIND(malloc),BIND(calloc),BIND(realloc),BIND(free),
-        BIND(memcpy),BIND(memmove),BIND(memset),BIND(memcmp),
+        BIND(memcpy),BIND(memmove),BIND(memset),BIND(memcmp),BIND(memchr),
         BIND(strlen),BIND(strcmp),BIND(strcpy),BIND(atoi)
 #undef BIND
     };

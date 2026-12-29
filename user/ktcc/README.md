@@ -180,6 +180,15 @@ are preserved. On AMD64, small records containing unaligned scalar
 fields use the memory calling convention, including for returns and
 variadic arguments. Bit fields retain TinyCC's storage-unit layout.
 
+The GNU builtins `__builtin_memcpy`, `__builtin_memmove`,
+`__builtin_memset`, `__builtin_memcmp`, `__builtin_memchr`,
+`__builtin_strlen` and `__builtin_strcmp` accept calls without
+`<string.h>`. They use 64-bit pointers and `size_t`. KTCC folds
+comparisons, lengths and bounded byte searches on narrow string
+literals, including concatenated literals and constant offsets.
+Other calls link to the corresponding C functions. Freestanding
+programs linking with `-nostdlib` must supply those functions.
+
 Include `<alloca.h>` to use caller-frame `alloca(n)` without a runtime
 helper. KTCC implements `__builtin_alloca(n)` and the GNU
 `__builtin_alloca_with_align(n, bits)` and
