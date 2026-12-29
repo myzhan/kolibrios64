@@ -172,13 +172,16 @@ hda_controller_start:
         shl     eax,5
         lea     rax,[r14+rax+80h]
         mov     [hda_stream],rax
+        ; Bracket the existing link reset, including both timeout exits.
+        ; An optional iDisp wake must never require a second reset.
+        call    hda_dp_wake_begin
         mov     word [r14+0eh],7fffh
         mov     dword [r14+8],0
         mov     ecx,HDA_WAIT
 .reset:
         test    byte [r14+8],1
         loopnz  .reset
-        jnz     .io
+        jnz     .reset_failed
         ; Keep CRST low for at least 100 us. Port 61h changes its refresh
         ; bit about every 15 us and remains available while HDA is in reset.
         in      al,61h
@@ -202,7 +205,7 @@ hda_controller_start:
 .start:
         test    byte [r14+8],1
         loopz   .start
-        jz      .io
+        jz      .reset_failed
         mov     eax,[r14+30h]           ; WALLCLK is 24 MHz
         mov     ecx,HDA_WAIT
 .settle:
@@ -214,7 +217,10 @@ hda_controller_start:
 .presence:
         movzx   r13d,word [r14+0eh]
         and     r13d,7fffh
+.release:
+        call    hda_dp_wake_end
         mov     [hda_codec_mask],r13d
+        test    r13d,r13d
         jz      .io
         mov     dword [r14+20h],0
         mov     dword [r14+70h],0
@@ -249,6 +255,9 @@ hda_controller_start:
         jb      .descriptor
         xor     eax,eax
         jmp     .out
+.reset_failed:
+        xor     r13d,r13d
+        jmp     .release
 .nomem: mov     eax,APP_ENOMEM
         jmp     .out
 .io:    mov     eax,FS_EIO

@@ -100,6 +100,7 @@ hda_dp_n_target dd 0
 hda_dp_m_target dd 0
 hda_dp_ticks dq 0
 hda_dp_next dq 0
+hda_dp_wake_retry dq 0
 hda_dp_confirm dq 0                  ; sustained operation restores retry budget
 hda_dp_frame_until dq 0              ; timeout since the last observed scanout change
 hda_dp_rate dd 0                     ; link clock used by this probe
@@ -111,6 +112,7 @@ hda_dp_worked db 0                   ; previously verified on this same link
 hda_dp_state db 0
 hda_dp_auto db 1                    ; cleared on probe or explicit user selection
 hda_dp_only db 0                    ; no analog route, even while DP is off
+hda_dp_wake_owned db 0
 hda_dp_busy db 0
 hda_dp_owned db 0
 hda_dp_pipe db 0

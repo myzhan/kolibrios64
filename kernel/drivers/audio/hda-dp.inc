@@ -2,6 +2,8 @@
 ; is serialized with analog verbs on the desktop BSP.
 HDA_DP_CODEC = 0x8086280b
 HDA_CNP_IDISP = 2                      ; Intel iDisp SDI/CAD
+HSW_AUD_CHICKENBIT = 0x65f10
+SKL_AUD_CODEC_WAKE_SIGNAL = 1 shl 15
 DP_OFF = 0
 DP_WAIT = 1
 DP_SYNC = 2
@@ -226,7 +228,10 @@ hda_dp_schedule_check:
         mov     [hda_dp_ticks],rax
         ret
 
-hda_dp_link_status:
+; R14 = display BAR, R9D = frame, DX = locked DPCD configuration.
+; Controller reset can precede hda_dp_start, so check the live source
+; separately from the binding saved by the DP poller.
+hda_dp_source:
         call    hda_dp_display
         jc      .lost
         call    cfl_frame
@@ -237,10 +242,6 @@ hda_dp_link_status:
         cmp     byte [cfl_phase],CFL_IDLE
         jne     .lost
         cmp     byte [cfl_sink],7
-        jne     .lost
-        call    hda_dp_sink_config
-        jz      .lost
-        cmp     dx,[hda_dp_config]
         jne     .lost
         call    cfl_connected
         test    eax,eax
@@ -259,6 +260,19 @@ hda_dp_link_status:
         cmp     word [cfl_link_config],0
         jne     .lost
 .port:
+        call    hda_dp_sink_config
+        jz      .lost
+        clc
+        ret
+.lost:
+        stc
+        ret
+
+hda_dp_link_status:
+        call    hda_dp_source
+        jc      .lost
+        cmp     dx,[hda_dp_config]
+        jne     .lost
         mov     al,[cfl_port]
         cmp     al,[hda_dp_port]
         jne     .lost
@@ -366,6 +380,17 @@ hda_dp_recheck_sink:
 ; Wait for an actual scanout frame after asserting audio presence. Never
 ; block the desktop waiting for a vblank, or issue verbs during retraining.
 hda_dp_poll:
+        cmp     byte [hda_dp_wake_owned],0
+        je      .route
+        mov     rax,[irq_tick_count]
+        cmp     rax,[hda_dp_wake_retry]
+        jb      .return
+        sub     rsp,40
+        call    hda_dp_wake_end
+        add     rsp,40
+        cmp     byte [hda_dp_wake_owned],0
+        jne     .return
+.route:
         cmp     byte [hda_dp_port],0       ; disabled or unsupported controller
         je      .return
         mov     rax,[irq_tick_count]
@@ -1125,6 +1150,85 @@ hda_dp_release:
         mov     dword [hda_dp_n_mask],0
         app_leave
 .return:
+        ret
+
+; Gen9 i915 intel_audio_component_codec_wake_override and Intel HDA
+; hda_intel_init_chip. Only borrow a previously low override when the
+; display codec has not signaled yet. The firmware owns power requests.
+; R14 = HDA BAR on entry and return. hda_output_settle waits 1 ms.
+hda_dp_wake_begin:
+        cmp     byte [hda_dp_wake_owned],0
+        jne     .return
+        app_enter
+        call    hda_dp_supported
+        jc      .out
+        test    word [r14+0eh],1 shl HDA_CNP_IDISP
+        jnz     .out
+        call    hda_dp_source
+        jc      .out
+        test    dword [r14+HSW_AUD_CHICKENBIT],SKL_AUD_CODEC_WAKE_SIGNAL
+        jnz     .out                     ; also rejects inaccessible MMIO
+        call    hda_output_settle        ; low interval
+        jc      .out
+        call    hda_dp_source            ; recheck power before even using AUX
+        jc      .out
+        cmp     word [cfl_link_config],0
+        jne     .assert
+        call    cfl_probe_sink           ; no training authorization
+        call    hda_dp_source
+        jc      .out
+.assert:
+        mov     eax,[r14+HSW_AUD_CHICKENBIT]
+        test    eax,SKL_AUD_CODEC_WAKE_SIGNAL
+        jnz     .out
+        mov     byte [hda_dp_wake_owned],1
+        or      eax,SKL_AUD_CODEC_WAKE_SIGNAL
+        mov     [r14+HSW_AUD_CHICKENBIT],eax
+        mov     eax,[r14+HSW_AUD_CHICKENBIT]
+        cmp     eax,-1
+        je      .undo
+        test    eax,SKL_AUD_CODEC_WAKE_SIGNAL
+        jz      .undo
+        call    hda_output_settle        ; asserted through CRST and STATESTS
+        jc      .undo
+        call    hda_dp_source
+        jnc     .out
+.undo:
+        call    hda_dp_wake_end
+.out:
+        app_leave
+.return:
+        ret
+
+; Always drop our own override even if HPD fell. The audio registers
+; require PW2. If it went away, defer cleanup without accessing them.
+hda_dp_wake_end:
+        cmp     byte [hda_dp_wake_owned],0
+        je      .out
+        mov     r8,[cfl_regs]
+        mov     eax,[r8+CFL_PW]
+        cmp     eax,-1
+        je      .defer
+        and     eax,CFL_WELLS
+        cmp     eax,CFL_WELLS
+        jne     .defer
+        mov     eax,[r8+HSW_AUD_CHICKENBIT]
+        cmp     eax,-1
+        je      .defer
+        test    eax,SKL_AUD_CODEC_WAKE_SIGNAL
+        jz      .released
+        and     eax,not SKL_AUD_CODEC_WAKE_SIGNAL
+        mov     [r8+HSW_AUD_CHICKENBIT],eax
+        test    dword [r8+HSW_AUD_CHICKENBIT],SKL_AUD_CODEC_WAKE_SIGNAL
+        jnz     .defer
+.released:
+        mov     byte [hda_dp_wake_owned],0
+        jmp     hda_output_settle
+.defer:
+        mov     rax,[irq_tick_count]
+        add     rax,IRQ_TICK_HZ
+        mov     [hda_dp_wake_retry],rax
+.out:
         ret
 
 include 'hda-dp-route.inc'

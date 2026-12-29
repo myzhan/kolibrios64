@@ -757,6 +757,8 @@ fixture_dp_audio:
         mov     [fixture_data],rax
         call    fixture_dp_firmware
         jc      .bad
+        call    fixture_dp_codec_wake
+        jc      .bad
         call    fixture_dp_late_codec
         jc      .bad
         call    fixture_dp_clocks
@@ -862,6 +864,132 @@ fixture_dp_firmware:
         call    cfl_arm
         cmp     word [cfl_link_config],0x8414
         jne     .bad
+        add     rsp,40
+        clc
+        ret
+.bad:
+        add     rsp,40
+        stc
+        ret
+
+; Sample the actual signal at each 1 ms interval. Starting with a sentinel
+; 1, a complete low / high / low pulse must leave binary 1010.
+fixture_wake_trace db 0
+fixture_wake_fault db 0
+fixture_dp_wake_interval:
+        bt      dword [fixture_regs+0x65f10],15
+        rcl     byte [fixture_wake_trace],1
+        cmp     byte [fixture_wake_fault],3
+        jne     .high
+        and     dword [fixture_regs+0x45404],not (1 shl 30)
+        jmp     .ok
+.high:
+        cmp     byte [fixture_wake_trace],5
+        jne     .ok
+        cmp     byte [fixture_wake_fault],1
+        je      .fail
+        cmp     byte [fixture_wake_fault],2
+        jne     .ok
+        mov     dword [fixture_regs+0xc4000],0
+.ok:
+        clc
+        ret
+.fail:
+        stc
+        ret
+
+fixture_dp_codec_wake:
+        sub     rsp,40
+        mov     ebp,177
+        mov     byte [fixture_wake_trace],1
+        mov     word [r14+0x0e],1
+        mov     dword [r14+0x65f10],0x84208001   ; already in use
+        call    hda_dp_wake_begin
+        call    hda_dp_wake_end
+        cmp     dword [r14+0x65f10],0x84208001
+        jne     .bad
+        mov     dword [r14+0x65f10],0x84200001
+        mov     word [r14+0x0e],5               ; CAD 2 already signaled
+        call    hda_dp_wake_begin
+        mov     word [r14+0x0e],1
+        mov     dword [hda_controller_bdf],0x8000fa00
+        call    hda_dp_wake_begin
+        mov     dword [hda_controller_bdf],0x8000fb00
+        mov     dword [r14+0xc4000],0
+        call    hda_dp_wake_begin
+        mov     dword [r14+0xc4000],1 shl 21
+        cmp     byte [fixture_wake_trace],1
+        jne     .bad
+        inc     ebp
+        call    hda_dp_wake_begin
+        cmp     byte [fixture_wake_trace],5
+        jne     .bad
+        cmp     dword [r14+0x65f10],0x84208001
+        jne     .bad
+        or      dword [r14+0x65f10],0x40       ; unrelated firmware update
+        call    hda_dp_wake_end
+        cmp     dword [r14+0x65f10],0x84200041
+        jne     .bad
+        cmp     byte [fixture_wake_trace],10
+        jne     .bad
+        ; Roll back on a failed delay or a falling HPD after assertion.
+        inc     ebp
+.fault:
+        mov     byte [fixture_wake_trace],1
+        inc     byte [fixture_wake_fault]
+        call    hda_dp_wake_begin
+        cmp     byte [fixture_wake_trace],10
+        jne     .bad
+        cmp     byte [hda_dp_wake_owned],0
+        jne     .bad
+        cmp     dword [r14+0x65f10],0x84200041
+        jne     .bad
+        cmp     byte [fixture_wake_fault],2
+        jb      .fault
+        mov     byte [fixture_wake_fault],0
+        mov     dword [r14+0xc4000],1 shl 21
+        ; Losing PW2 must defer cleanup even if DP was never enabled.
+        inc     ebp
+        mov     byte [fixture_wake_trace],1
+        call    hda_dp_wake_begin
+        and     dword [r14+0x45404],not (1 shl 30)
+        call    hda_dp_wake_end
+        or      dword [r14+0x45404],1 shl 30
+        call    fixture_dp_poll
+        cmp     dword [r14+0x65f10],0x84208041
+        jne     .bad
+        add     qword [fixture_time],IRQ_TICK_HZ
+        call    fixture_dp_poll
+        cmp     byte [fixture_wake_trace],10
+        jne     .bad
+        cmp     dword [r14+0x65f10],0x84200041
+        jne     .bad
+        cmp     byte [hda_dp_wake_owned],0
+        jne     .bad
+        ; No AUX traffic or wake write after PW2 disappears during
+        ; the low interval on a firmware-only route.
+        mov     ebp,185
+        mov     byte [fixture_wake_trace],1
+        mov     byte [fixture_wake_fault],3
+        mov     word [cfl_link_config],0
+        mov     byte [fixture_dpcd_partial],1
+        call    hda_dp_wake_begin
+        cmp     byte [fixture_wake_trace],2
+        jne     .bad
+        cmp     byte [cfl_sink],7
+        jne     .bad
+        cmp     byte [hda_dp_wake_owned],0
+        jne     .bad
+        cmp     dword [r14+0x65f10],0x84200041
+        jne     .bad
+        or      dword [r14+0x45404],1 shl 30
+        mov     byte [cfl_active],1
+        mov     byte [fixture_dpcd_partial],0
+        mov     word [cfl_link_config],0x8414
+        mov     byte [fixture_wake_fault],0
+        mov     byte [fixture_wake_trace],0
+        mov     dword [r14+0x65f10],0
+        mov     word [r14+0x0e],0
         add     rsp,40
         clc
         ret

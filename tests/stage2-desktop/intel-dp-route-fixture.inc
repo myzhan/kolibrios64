@@ -58,6 +58,8 @@ fixture_dp_settle:
         je      pcm_io_delay
         cmp     eax,1000
         jne     fixture_dp_control_verb.bad
+        cmp     byte [fixture_wake_trace],0
+        jne     fixture_dp_wake_interval
         mov     byte [fixture_settled],1
         clc
         ret

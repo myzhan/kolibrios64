@@ -87,6 +87,8 @@ DP 声音探测支持 [HF-EEODB 扩展计数](https://github.com/torvalds/linux/
 
 适用范围为 00:1f.3 的 Cannon Point 控制器（`8086:a348` 或 `8086:9dc8`）、Intel `8086:280b` 显示音频 codec 和已识别并锁定的 Coffee Lake 外接 DP 单流链路。播放格式为 48 kHz、16 位双声道 PCM。暂不支持 MST。
 
+启动时，如果地址 2 尚未上报，驱动会先检查显示电源域、外接 DP 链路和接收端锁定状态。条件满足且固件未持有唤醒位时，驱动按 [i915 的显示音频唤醒顺序](https://codebrowser.dev/linux/linux/drivers/gpu/drm/i915/display/intel_audio.c.html#1087)，在[控制器原有的复位过程](https://codebrowser.dev/linux/linux/sound/hda/controllers/intel.c.html#549)中临时置位 `HSW_AUD_CHICKENBIT[15]`。读取设备状态或复位超时后清除此位。如果显示电源域已关闭，则等供电恢复再清理。驱动保留固件的电源配置。此路径已在模拟寄存器上验证，NEC 实机显示 WAIT 的原因尚未确认。
+
 如果控制器复位时只检测到模拟声卡，驱动会在后续连接 DP 音频时检查地址 2 的状态变化，读取并核对显示音频设备号。仅在收到 `8086:280b` 时记住该地址。此过程保留模拟输出和播放者，不复位控制器。它能处理显示音频延迟上报，无法唤醒从未响应的设备。
 
 - 外接 DP 锁定后，桌面自动探测音频能力。显示器支持时，模拟 HDA 和 DP 共用播放流，耳机或机身扬声器也可能同时出声。需要只在本机播放时可在 VMODE 按 F7 关闭 DP，拔插不会撤销手动关闭。再次按 F7 或主动试听可重新开启，重启后恢复自动探测。模拟插孔切换和录音独立运行。
