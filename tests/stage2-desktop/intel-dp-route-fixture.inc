@@ -67,7 +67,12 @@ fixture_dp_settle:
 ; Mode 1 loses the response after applying a command, 2 ignores the
 ; first write, 3 returns all ones, 4 ignores all writes, 5 drops HPD,
 ; 6 reports an out-of-range device index, 7 loses Naud during attach,
-; 8 resets the slot map and packet after the snapshot.
+; 8 resets the slot map and packet after the snapshot, 9 does the
+; same but loses the channel count SET response before any slot SET.
+fixture_packet_seeks dd 0
+fixture_packet_reads dd 0
+fixture_packet_writes dd 0
+fixture_xmit_starts dd 0
 fixture_dp_control_verb:
         xor     r9d,r9d
         cmp     edx,[fixture_fail_verb]
@@ -92,12 +97,15 @@ fixture_dp_control_verb:
         cmp     r9b,6
         je      .ok
         cmp     r9b,8
-        jne     .clock
+        jb      .clock
         mov     rax,0x0010203040506070
         mov     qword [fixture_slots],rax
         mov     qword [fixture_packet],-1
         mov     qword [fixture_packet+6],-1
-        jmp     .normal
+        cmp     r9b,9
+        jne     .normal
+        mov     r9b,1
+        jmp     .decode
 .clock:
         cmp     r9b,7
         jne     .hpd
@@ -161,7 +169,12 @@ fixture_dp_control_verb:
         je      .byte
         lea     r8,[fixture_index]
         cmp     eax,0x73000
-        je      .byte
+        jne     .select
+        test    edx,0x80000
+        jnz     .byte
+        inc     dword [fixture_packet_seeks]
+        jmp     .byte
+.select:
         cmp     eax,0x70100
         jne     .dip
         cmp     byte [fixture_fixed],0
@@ -187,6 +200,7 @@ fixture_dp_control_verb:
         lea     r8,[fixture_xmit]
         cmp     edx,0x732c0
         jne     .byte
+        inc     dword [fixture_xmit_starts]
         cmp     byte [fixture_reject],0
         je      .byte
         mov     byte [fixture_reject],0
@@ -200,6 +214,13 @@ fixture_dp_control_verb:
         and     dl,0xf0                     ; no slot echo on GET
         jmp     .byte
 .data:
+        test    edx,0x80000
+        jz      .write_data
+        inc     dword [fixture_packet_reads]
+        jmp     .index
+.write_data:
+        inc     dword [fixture_packet_writes]
+.index:
         movzx   eax,byte [fixture_index]
         cmp     eax,14
         jae     .bad
@@ -291,6 +312,7 @@ fixture_dp_route_faults:
         mov     ax,[rdi+4]
         mov     word [fixture_fail_skip],ax
         mov     byte [fixture_hits],0
+        mov     dword [fixture_xmit_starts],0
         mov     ecx,1
         call    hda_dp_control
         call    fixture_dp_scan
@@ -299,6 +321,13 @@ fixture_dp_route_faults:
         mov     al,[rdi+6]
         cmp     [hda_dp_state],al
         jne     .bad
+        cmp     dword [fixture_fail_verb],0x7311b
+        jne     .unwind
+        ; An ignored byte shifts the remainder. The pre-enable GET
+        ; must reject it. Only rollback may restart the previous packet.
+        cmp     dword [fixture_xmit_starts],1
+        jne     .bad
+.unwind:
         mov     ecx,2
         call    hda_dp_control
         mov     dword [r14+0xc4000],1 shl 21
@@ -368,12 +397,23 @@ fixture_dp_route_faults:
         mov     dword [fixture_fail_verb],0x72d01
         mov     word [fixture_fail_skip],0x0800
         mov     byte [fixture_hits],0
+        mov     dword [fixture_packet_seeks],0
+        mov     dword [fixture_packet_reads],0
+        mov     dword [fixture_packet_writes],0
         mov     ecx,1
         call    hda_dp_control
         call    fixture_dp_scan
         inc     dword [r14+0x70040]
         call    fixture_dp_poll
         cmp     byte [fixture_hits],1
+        jne     .bad
+        ; One seek for each data burst, five XMIT seeks and one
+        ; post-open index restore. No per-byte SET_INDEX on attach.
+        cmp     dword [fixture_packet_seeks],9
+        jne     .bad
+        cmp     dword [fixture_packet_reads],42
+        jne     .bad
+        cmp     dword [fixture_packet_writes],14
         jne     .bad
         call    fixture_dp_packet_ok
         jne     .bad
@@ -524,6 +564,12 @@ fixture_dp_route_faults:
         db 3,1,DP_NO_HDA,3
         dd 0xf3200
         db 3,3,DP_NO_HDA,3
+        dd 0x72d01                        ; slot map and packet reset
+        db 0,9,DP_NO_HDA,1
+        dd 0x73100                        ; lost response on final byte SET
+        db 9,1,DP_NO_HDA,1
+        dd 0xf3100                        ; lost last pre-enable GET, 14 restores
+        db 27,1,DP_NO_HDA,15
         dd 0
 
 ; All nodes originally requested D0, so none is in the wake/restore log.

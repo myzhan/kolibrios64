@@ -14,6 +14,7 @@ DP_DIGITAL = 9
 DP_SLOT = 10
 DP_DATA = DP_SLOT + 8
 DP_ROUTE_FIELDS = DP_DATA + 14
+DP_MAP_MASK = (1 shl DP_ROUTE_FIELDS) - (1 shl DP_SLOT)
 DP_CVT_MASK = (1 shl DP_SLOT) - (1 shl DP_TAG)
 DP_GLOBAL_MASK = (1 shl DP_VENDOR) or (1 shl DP_DEVICE)
 DP_DIG3_ICT = 0x0f
@@ -33,8 +34,8 @@ hda_dp_pcm_values:                      ; DP_FORMAT through packet byte 13
         db 0x84,0x1b,0x44,1,10 dup 0
 
 ; EBX field -> ECX node and EDX GET. Both reading and writing DIP data
-; advance the cursor. Re-address and verify each byte, so even a lost
-; reply during unwind cannot shift subsequent writes into another byte.
+; advance the cursor. Setup can seek once per burst. During unwind,
+; re-address each byte so a lost reply cannot shift subsequent writes.
 hda_dp_address_field:
         mov     ecx,8
         test    ebx,ebx
@@ -242,8 +243,13 @@ hda_dp_snapshot:
         mov     [hda_dp_old+rbx*2],ax
 .skip:
         inc     ebx
-        cmp     ebx,DP_ROUTE_FIELDS
+        cmp     ebx,DP_DATA
         jb      .next
+        call    hda_dp_address_field         ; seek packet zero, byte zero
+        jc      .bad
+        mov     esi,1
+        call    hda_dp_read_packet
+        jc      .bad
         xor     esi,esi
         mov     ebx,DP_PIN_CTL
         call    hda_dp_change
@@ -251,6 +257,9 @@ hda_dp_snapshot:
         mov     ebx,DP_XMIT
         call    hda_dp_change
         jc      .bad
+        ; Changing the source or channel count can reset both arrays
+        ; before the first slot or packet SET, even on a lost reply.
+        or      dword [hda_dp_dirty],DP_MAP_MASK
         cmp     edi,-1
         je      .ok
         mov     ebx,DP_SELECT
@@ -332,8 +341,29 @@ hda_dp_program:
         call    hda_dp_change
 .checked:
         jc      .bad
-        cmp     ebx,DP_ROUTE_FIELDS-1
+        cmp     ebx,DP_DATA-1
         jb      .next
+        ; Like ALSA hdmi_fill_audio_infoframe, let the codec increment
+        ; the data index. A missing response ends the burst immediately.
+        ; Read the whole result back before enabling transmission.
+        mov     ebx,DP_DATA
+        call    hda_dp_address_field
+        jc      .bad
+.packet:
+        mov     ecx,[hda_dp_pin]
+        movzx   edx,byte [hda_dp_pcm_values+rbx-DP_FORMAT]
+        or      edx,0x73100
+        call    hda_verb
+        jc      .bad
+        inc     ebx
+        cmp     ebx,DP_ROUTE_FIELDS
+        jb      .packet
+        mov     ebx,DP_DATA
+        call    hda_dp_address_field
+        jc      .bad
+        xor     esi,esi
+        call    hda_dp_read_packet
+        jc      .bad
         mov     byte [hda_dp_enabling],1
         mov     ebx,DP_XMIT
         mov     esi,DP_XMIT_BEST
@@ -346,6 +376,38 @@ hda_dp_program:
         jc      .bad
         add     rsp,40
         jmp     hda_dp_verify
+.bad:
+        add     rsp,40
+        stc
+        ret
+
+; Start at packet zero, byte zero. ESI = 1 snapshots the previous
+; frame for rollback, ESI = 0 checks every programmed byte.
+hda_dp_read_packet:
+        sub     rsp,40
+        mov     ebx,DP_DATA
+.next:
+        mov     ecx,[hda_dp_pin]
+        mov     edx,[hda_dp_get+DP_DATA*4]
+        call    hda_verb
+        jc      .bad
+        cmp     eax,-1
+        je      .bad
+        test    esi,esi
+        jz      .check
+        movzx   eax,al
+        mov     [hda_dp_old+rbx*2],ax
+        jmp     .advance
+.check:
+        cmp     al,[hda_dp_pcm_values+rbx-DP_FORMAT]
+        jne     .bad
+.advance:
+        inc     ebx
+        cmp     ebx,DP_ROUTE_FIELDS
+        jb      .next
+        add     rsp,40
+        clc
+        ret
 .bad:
         add     rsp,40
         stc
@@ -367,17 +429,9 @@ hda_dp_verify_packet:
         call    hda_dp_write
         jc      .restore
 .start:
-        mov     ebx,DP_DATA
-.next:
-        mov     ecx,[hda_dp_pin]
-        mov     edx,[hda_dp_get+DP_DATA*4]
-        call    hda_verb
+        xor     esi,esi
+        call    hda_dp_read_packet
         jc      .restore
-        cmp     al,[hda_dp_pcm_values+rbx-DP_FORMAT]
-        jne     .restore
-        inc     ebx
-        cmp     ebx,DP_ROUTE_FIELDS
-        jb      .next
         mov     dword [rsp+36],0
 .restore:
         mov     ebx,DP_INDEX
