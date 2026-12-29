@@ -45,6 +45,8 @@ hda_dp_autostart:
 hda_dp_control:
         test    rcx,rcx
         jz      .query
+        cmp     rcx,3
+        je      .diagnostic
         cmp     rcx,2
         je      .off
         cmp     rcx,1
@@ -69,6 +71,23 @@ hda_dp_control:
         add     rsp,40
 .query:
         movzx   eax,byte [hda_dp_state]
+        ret
+.diagnostic:
+        ; Snapshot only. Never start PCM, touch AUX, or override F7.
+        mov     eax,[hda_codec_mask]
+        and     eax,0x7fff
+        shl     eax,16
+        cmp     byte [hda_dp_auto],0
+        setne   ah
+        cmp     byte [cfl_has_hpd],0
+        je      .link
+        or      ah,2
+.link:
+        cmp     word [cfl_link_config],0
+        je      .state
+        or      ah,4
+.state:
+        mov     al,[hda_dp_state]
         ret
 .off:
         mov     byte [hda_dp_auto],0

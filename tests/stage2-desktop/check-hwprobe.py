@@ -3,7 +3,9 @@
 import argparse
 from functools import lru_cache
 from pathlib import Path
+import os
 import runpy
+import subprocess
 import tempfile
 
 from fixture_manifest import fixture_manifest
@@ -87,9 +89,75 @@ def check(work, bin_dir):
     print('PASS unattended HWPROBE CPU, GOP scanout, desktop, two xHCI hosts and QMP PCI IDs')
 
 
+def check_dp(work, bin_dir):
+    """Replay the NEC8 HDA report with real task sleeps and scripted status reads."""
+    source = (ROOT / 'user/hwprobe/hwprobe.asm').read_text()
+    start = source.index('        call    cpu_info')
+    end = source.index('        lea     rsi,[report]', start)
+    source = source[:start] + '''        mov     byte [audio_request],1
+        mov     byte [dp_present],1
+        lea     r15,[responses]
+.next:
+        call    audio_info
+        lea     rax,[responses_end]
+        cmp     r15,rax
+        jb      .next
+''' + source[end:]
+    # Mock only hardware services. The 26 identical replies require
+    # exactly 25 sleeps, and the next row must not consume an extra reply.
+    source = source.replace('query   SYSTEM_PCM_PENDING', 'xor eax,eax').replace(
+        'query   SYSTEM_HDA_INFO', 'mov eax,0x10ec0235\n        mov edx,0x01002114\n        xor r8d,r8d')
+    source = source.replace('query   SYSTEM_HDA_DP', 'call test_dp')
+    source += '''
+test_dp:
+        movsxd  rax,dword [r15]
+        add     r15,4
+        ret
+responses:
+        dd 0x50100,0x50601,0x50602,0x50603
+        dd 26 dup 0x10100
+        dd 26 dup 0x50201
+        dd 0x50600,0x50604,0x40010605
+        dd -7,3
+responses_end:
+'''
+    case = work / 'hwprobe'
+    case.mkdir()
+    (work / 'common').symlink_to(ROOT / 'user/common', target_is_directory=True)
+    src, binary = case / 'test.asm', case / 'hwprobe.bin'
+    src.write_text(source)
+    fork = Path(os.environ.get('FASM2_DIR', ROOT.parent / 'fasm2')).resolve()
+    assembler = os.environ.get('FASMG', fork / 'build/fasm2-bootstrap/fasmg-macos-x64')
+    subprocess.run([assembler, "-iInclude 'fasm2.inc'", src, binary],
+                   env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
+    files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
+    manifest = {f'/PROGRAMS/{p}.BIN': files[f'/PROGRAMS/{p}.BIN'] for p in ('LAUNCHER', 'TERM')}
+    auto = work / 'autorun.dat'
+    auto.write_text('/PROGRAMS/TERM.BIN "--exec /programs/hwprobe.bin" 0\n')
+    manifest.update({'/PROGRAMS/HWPROBE.BIN': binary, '/SETTINGS/AUTORUN.DAT': auto})
+    disk = work / 'dp.img'
+    disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
+    prefix = 'HDA codec 10EC:0235 CAD=0 OUT=14 HP=21 LINE=00 AUTO=01 DP '
+    lines = [prefix + state for state in (
+        '48k stereo', 'OFF Ahl:0001', 'WAIT aHl:0005', 'OFF aHL:0005',
+        'NO PCM aHL:0005', 'NO HDA aHL:4001', '48k stereo')]
+    assert max(map(len, lines)) < 74
+
+    def complete(frame):
+        return any(all(HW['crop'](frame, x, y+i*16, len(line)*8, 16) == glyphs(line)
+                       for i, line in enumerate(lines))
+                   for x, y in ((204, 234), (332, 354), (332, 350)))
+
+    art = work / 'dp'
+    with HW['machine'](art, bin_dir, disk, machine='q35', cpus=2, memory=256):
+        HW['wait_frame'](art, 'dp', complete)
+    print('PASS HWPROBE DP startup, bounded retries, manual off, codec mask and legacy query')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-hwprobe.', dir='/tmp') as tmp:
         check(Path(tmp), args.bin_dir.resolve())
+        check_dp(Path(tmp), args.bin_dir.resolve())

@@ -10,6 +10,9 @@ SYSTEM_USB_HOST_STATUS = 217
 SYSTEM_HDA_INFO = 219
 ; RSI 0 query, 1 mirror PCM to DisplayPort, 2 stop mirroring.
 ; EAX 0 off, 1 waiting, 2 syncing, 3 on, 4 incompatible EDID, 5 codec error.
+; RSI 3 read-only diagnostic. AL state as above. AH bits 0..2 indicate
+; pending autostart, observed HPD, validated link config. Bits 16..30
+; are the HDA codec address mask sampled during controller reset.
 SYSTEM_HDA_DP = 220
 SYSTEM_DATE = 0
 SYSTEM_PROCESSES = 1

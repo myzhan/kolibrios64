@@ -371,6 +371,16 @@ fixture_dp_audio:
         mov     dword [hda_controller_bdf],0x8000fb00
         mov     dword [hda_codec_mask],5
         mov     dword [r14+DP_AUD_PIN],0x40
+        ; A diagnostic must not consume autostart, touch the sink or
+        ; mistake a codec address mask for a count.
+        mov     ecx,3
+        call    hda_dp_control
+        cmp     eax,0x00050700
+        jne     .bad
+        cmp     byte [hda_dp_auto],1
+        jne     .bad
+        cmp     dword [fixture_reads],0
+        jne     .bad
         mov     ecx,1
         call    hda_dp_control
         inc     byte [fixture_single+255]     ; invalid checksum
@@ -379,6 +389,10 @@ fixture_dp_audio:
         jne     .bad
         call    fixture_dp_scan
         cmp     byte [hda_dp_state],DP_NO_PCM
+        jne     .bad
+        mov     ecx,3
+        call    hda_dp_control
+        cmp     eax,0x00050604
         jne     .bad
         cmp     dword [fixture_reads],4
         jne     .bad

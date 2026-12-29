@@ -408,8 +408,39 @@ audio_info:
         jne     .field
         cmp     byte [dp_present],0
         je      newline
+        ; Autorun can precede the first DP poll. Give the desktop up to
+        ; 25 sleeps of 50 ms to scan EDID and enable the stream. Never
+        ; request a route or delay when the user has switched it off.
+        mov     ebp,25
+.poll:
+        mov     esi,3
+        query   SYSTEM_HDA_DP
+        test    rax,rax
+        js      .legacy
+        mov     ebx,eax
+        cmp     al,3
+        jae     .state
+        test    al,al
+        jnz     .pending
+        test    ah,1
+        jz      .state
+.pending:
+        test    ebp,ebp
+        jz      .state
+        dec     ebp
+        push    rdi
+        mov     esi,5
+        mov     edi,PROC_SLEEP
+        mov     eax,SYS_PROCESS
+        syscall
+        pop     rdi
+        jmp     .poll
+.legacy:
         xor     esi,esi
         query   SYSTEM_HDA_DP
+        mov     ebx,3                   ; no diagnostic fields
+.state:
+        movzx   eax,al
         cmp     rax,5
         ja      newline
         lea     rsi,[dp_states]
@@ -417,6 +448,24 @@ audio_info:
         add     rsi,rax
         mov     ecx,16
         call    copy_label
+        cmp     bl,3
+        je      newline
+        ; AHL = autostart pending, HPD observed, link armed. Lowercase
+        ; means absent. Leave room for all 15 codec addresses in hex.
+        call    space
+        iterate flag,'A','H','L'
+                mov     al,flag
+                test    bh,1
+                jnz     @f
+                or      al,0x20
+@@:             stosb
+                shr     bh,1
+        end iterate
+        mov     al,':'
+        stosb
+        mov     eax,ebx
+        shr     eax,16
+        call    hex_word
         jmp     newline
 .other:
         test    rbp,rbp
