@@ -531,6 +531,7 @@ run_qemu_desktop() {
     run_check objcopy-response python3 -B tests/stage2-desktop/check-objcopy-response.py --bin-dir "$bin"
     run_check objcopy-target python3 -B tests/stage2-desktop/check-objcopy-target.py --bin-dir "$bin"
     run_check ktcc-attributes python3 -B tests/stage2-desktop/check-ktcc-attributes.py --bin-dir "$bin"
+    run_check ktcc-alias python3 -B tests/stage2-desktop/check-ktcc-alias.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

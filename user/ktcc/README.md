@@ -455,6 +455,14 @@ to include entries in otherwise unreferenced archive members. Partial links
 keep boundary references unresolved. Explicit definitions take precedence.
 Synthetic markers stay private in shared modules and in libtcc.
 
+Use `int api(void) __attribute__((weak, alias("fallback")));` to publish a
+replaceable name for a function. For data use an extern declaration, e.g.
+`extern long public_value __attribute__((alias("value")));`. The target
+must have compatible type and storage in the same C translation unit.
+Forward references and chains are supported. Aliases retain the target's
+section, offset and size through partial links. A strong definition in a
+different input overrides a weak alias in either link order.
+
 For .preinit_array, .init_array and .fini_array the pairs are
 `__preinit_array_start` and `__preinit_array_end`, and likewise for init
 and fini. An absent array has equal markers. Standard C executables,

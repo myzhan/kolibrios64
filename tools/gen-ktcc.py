@@ -239,26 +239,26 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 # Keep the C implementation in both the native compiler
                 # and the self-hosted source. A prototype records metadata
                 # only. Only its definition owns a relocation.
-                def insert_callback(marker, before='', after=''):
+                def insert_gen(marker, before='', after=''):
                     assert s.count(marker)==1, marker
                     return s.replace(marker,before+marker+after)
-                s=insert_callback('/* Parse GNUC __attribute__ extension.',
-                                  before=(app/'callbacks.c').read_text()+'\n')
-                s=insert_callback('            if (tcc_state->warn_unsupported)',
-                                  before='            if (k64_callback_attribute(ad, t)) break;\n')
-                s=insert_callback('    if (!type1.t)', before='''    if ((td & TYPE_ABSTRACT) && k64_has_callbacks(ad->callbacks))
+                s=insert_gen('/* Parse GNUC __attribute__ extension.',
+                             before=(app/'callbacks.c').read_text()+'\n')
+                s=insert_gen('            if (tcc_state->warn_unsupported)',
+                             before='            if (k64_callback_attribute(ad, t)) break;\n')
+                s=insert_gen('    if (!type1.t)', before='''    if ((td & TYPE_ABSTRACT) && k64_has_callbacks(ad->callbacks))
         tcc_error("callback attribute requires a function declaration");
 ''')
-                s=insert_callback('        while (1) { /* iterate thru each declaration */',
-                                  before='        CallbackAttributes common_callbacks = ad.callbacks;\n',
-                                  after='\n            ad.callbacks = common_callbacks;')
-                s=insert_callback('            if (ad.a.weak)', before='''            if (k64_has_callbacks(ad.callbacks))
+                s=insert_gen('        while (1) { /* iterate thru each declaration */',
+                             before='        CallbackAttributes common_callbacks = ad.callbacks;\n',
+                             after='\n            ad.callbacks = common_callbacks;')
+                s=insert_gen('            if (ad.a.weak)', before='''            if (k64_has_callbacks(ad.callbacks))
                 k64_check_callback(&type, l, &ad);
 ''')
-                s=insert_callback('                        sym->asm_label = ad.asm_label;', after='''
+                s=insert_gen('                        sym->asm_label = ad.asm_label;', after='''
                         if (k64_has_callbacks(ad.callbacks))
                             k64_merge_callbacks(sym, &ad);''')
-                s=insert_callback('                /* static inline functions are just recorded', before='''                k64_merge_callbacks(sym, &ad);
+                s=insert_gen('                /* static inline functions are just recorded', before='''                k64_merge_callbacks(sym, &ad);
                 if (k64_has_callbacks(sym->callbacks)) {
                     k64_check_callback(&type, l, &ad);
                     /* The array takes the address even if user code never
@@ -267,9 +267,37 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                     sym->type.t &= ~VT_INLINE;
                 }
 ''')
-                s=insert_callback('                    gen_function(sym);', after='''
+                s=insert_gen('                    gen_function(sym);', after='''
                     k64_emit_callback(sym, sym->callbacks.init, SHT_INIT_ARRAY);
                     k64_emit_callback(sym, sym->callbacks.fini, SHT_FINI_ARRAY);''')
+                # The old alias path indexes a native symbol table as
+                # Elf32_Sym. Keep tokens until all local definitions exist.
+                s=insert_gen('/* \'l\' is VT_LOCAL or VT_CONST to define default storage type */',
+                             before=(app/'aliases.c').read_text()+'\n')
+                s=insert_gen('    int v, has_init, r;',after='\n    K64Aliases aliases = {0};')
+                s=insert_gen('            ad->alias_target = /* save string as token, for later */',
+                             before='''            if (ad->alias_target || tokc.str.size < 2 ||
+                strlen(tokc.str.data) != tokc.str.size - 1)
+                tcc_error("invalid alias target");
+''')
+                s=insert_gen('        CallbackAttributes common_callbacks = ad.callbacks;',
+                             after='\n        int common_alias = ad.alias_target, common_weak = ad.a.weak;')
+                s=insert_gen('            ad.callbacks = common_callbacks;',after='''
+            ad.alias_target = common_alias;
+            ad.a.weak = common_weak;''')
+                s=insert_gen('            if (ad.a.weak)',before='''            if (ad.alias_target && (l != VT_CONST || (type.t & VT_TYPEDEF) ||
+                ((type.t & VT_BTYPE) != VT_FUNC && !(type.t & VT_EXTERN)) ||
+                tok == '=' || tok == '{' || ad.section))
+                tcc_error("invalid alias declaration");
+''')
+                s=s.replace('            if (ad.a.weak)', '            if (ad.a.weak && !ad.alias_target)')
+                first=s.index('                        if (ad.alias_target) {')
+                last=s.index('\n                        }',first)+len('\n                        }')
+                assert 'Elf32_Sym' in s[first:last]
+                s=s[:first]+'''                        if (ad.alias_target)
+                            k64_record_alias(&aliases, sym, &ad);'''+s[last:]
+                s=insert_gen('    return 0;\n}\n\nST_FUNC void decl(int l)',
+                             before='    k64_resolve_aliases(&aliases);\n')
                 # TinyCC flattens anonymous structures and unions into one
                 # field list. Equal offsets cannot identify all the aliases
                 # of e.g. union { struct { int x,y; }; short xy[4]; }.
