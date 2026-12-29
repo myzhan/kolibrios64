@@ -386,6 +386,30 @@ or relocations. Stripping removes only debug sections with that suffix.
 On archives the same rules apply to each ELF64 object. Stripping rebuilds
 an existing symbol index. The extracted archive has no index.
 
+## Extracting symbols
+
+```text
+objcopy --extract-symbol /unit.o /symbols.o
+objcopy --extract-symbol /library.a /symbols.a
+objcopy --extract-symbol -S -K _binary__asset_size -I binary -O elf64-x86-64 /asset /size.o
+```
+
+This objcopy option clears input section contents, sizes and relocations
+while preserving symbol values, sizes, bindings and section associations.
+The last command provides an absolute `_binary__asset_size` symbol without
+embedding the asset. KTCC checks definitions against the section size.
+Use `-S -K` as above to exclude the end symbol past the now empty section.
+Layout tables, ELF groups, COFF section definitions
+and archive indexes are rebuilt. An explicit `--add-section` still supplies
+its own data. A `--dump-section` reads the original contents.
+
+Inputs may be ELF64 relocatables, static x86-64 ELF executables, AMD64
+COFF objects (including BigObj), or archives of such objects. Static
+executables retain absolute addresses and lose the entry point and
+program headers. Dynamic images, short imports and raw output are
+unsupported. Use a separate invocation for byte transforms, padding,
+section updates, debug splitting or compression.
+
 ## Clang and separate debug information
 
 Compress DWARF in a relocatable ELF64 object or static library, convert
@@ -534,6 +558,7 @@ archive is written only after every member has been processed.
 | `--update-section name=file` | Replace one retained input section, including growing or shrinking it. |
 | `--dump-section name=file` | Write a nonempty input section verbatim, without applying relocations. |
 | `--extract-dwo` | Copy only split DWARF sections with objcopy. |
+| `--extract-symbol` | Keep symbols and section identities while clearing the input data, relocations and entry point. |
 | `--strip-dwo` | Remove split DWARF with objcopy or strip. |
 | `--only-keep-debug` | Save a separate ELF64 debug object with objcopy or strip. |
 | `--add-gnu-debuglink file` | Attach the separate file's basename and checksum using objcopy. |
@@ -642,6 +667,7 @@ python3 -B tests/stage2-desktop/check-objcopy-zlib.py --bin-dir build/fasm2 --re
 python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-group.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-prefix.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-extract.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-sections.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-coff.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-xindex.py --bin-dir build/fasm2

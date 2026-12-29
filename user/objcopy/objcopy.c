@@ -111,7 +111,7 @@ static Rule rules[MAXOPT];
 static int rule_count,input_format,output_format,only,all,debug,unused,locals,temporary,verbose,keep;
 static char *files[2048],*output_path;
 enum { NORMAL_DWARF, STRIP_DWO, EXTRACT_DWO };
-static int file_count,editing,dumps,deterministic,debug_only,dwo;
+static int file_count,editing,dumps,deterministic,debug_only,dwo,extract_symbol;
 enum { KEEP_DEBUG, DEBUG_UNPACK, DEBUG_GABI, DEBUG_GNU };
 static int preserve_dates,debug_mode;
 static int elf_rules,keep_global,weaken_all,localize_hidden,keep_files,wildcard;
@@ -540,6 +540,7 @@ static int options(int count,int strip) {
         }
         if(same(p,"--enable-deterministic-archives")) { deterministic=1; continue; }
         if(same(p,"--disable-deterministic-archives")) { deterministic=0; continue; }
+        if(!strip && same(p,"--extract-symbol")) { extract_symbol=1; continue; }
         if(same(p,"--strip-dwo") || (!strip && same(p,"--extract-dwo"))) {
             dwo=same(p,"--strip-dwo")?STRIP_DWO:EXTRACT_DWO;
             debug_only=all=debug=unused=0;
@@ -745,6 +746,16 @@ static int options(int count,int strip) {
     }
     if(hex_output) output_format=RAW;
     if(hex_input) input_format=RAW;
+    if(extract_symbol) {
+        if(output_format==RAW || transform() || padding || debug_mode || debug_only || dwo==EXTRACT_DWO) {
+            option_error="--extract-symbol requires object output without content transforms or debug splitting";
+            return 0;
+        }
+        for(int j=0;j<rule_count;j++) if(rules[j].action==UPDATE) {
+            option_error="cannot update a section cleared by --extract-symbol";
+            return 0;
+        }
+    }
     if(debug_mode>=DEBUG_GABI && section_prefix && *section_prefix) {
         option_error="compress debug sections before adding a section prefix";
         return 0;
@@ -845,7 +856,7 @@ static int section_tables(void) {
 }
 
 static int dump_only(void) {
-    return dumps && dumps==rule_count && !elf_rules && !symbol_prefix && !section_prefix && !alloc_prefix &&
+    return dumps && dumps==rule_count && !extract_symbol && !elf_rules && !symbol_prefix && !section_prefix && !alloc_prefix &&
            !all && !debug && !unused && !locals &&
            !temporary && !dwo && !debug_only && !debug_mode && !transform() && !padding && !section_edits() && !entry_edits() &&
            output_format!=RAW && output_format!=COFF;
@@ -930,7 +941,8 @@ int object_zlib_byte(void) {
 static int debug_contents(unsigned i) {
     Section *s=sections+i;
     const char *name=names[i];
-    int gnu=starts(name,".zdebug");
+    // A symbol-only object can retain a .zdebug name with no ZLIB stream.
+    int gnu=s->size && starts(name,".zdebug");
     prior_size[i]=s->size;
     if(!gnu && (!(s->flags&SHF_COMPRESSED) || !starts(name,".debug"))) return 1;
     if(s->type!=PROGBITS || (s->flags&ALLOC)) return 0;
@@ -982,14 +994,18 @@ static int debug_contents(unsigned i) {
     return 1;
 }
 
+static int load_addresses(void);
 static int elf_read(void) {
     if(input_size<64) return 0;
     memcpy(&hdr,source_bytes,64);
     if(!starts((char*)hdr.ident,"\177ELF\2\1\1") || hdr.machine!=62 || hdr.version!=1 ||
        hdr.header_size!=64 || hdr.section_size!=64 || hdr.count>=LORESERVE ||
        hdr.sections<64 || (hdr.sections&7) || !fits(hdr.sections,64) ||
-       (hdr.type!=1 && ((!dump_only() && output_format!=RAW) ||
+       (hdr.type!=1 && !extract_symbol && ((!dump_only() && output_format!=RAW) ||
                         (hdr.type!=2 && hdr.type!=3)))) return 0;
+    // Static executables have absolute st_value fields. Do not change
+    // section VMAs independently or pretend to rewrite a dynamic image.
+    if(extract_symbol && hdr.type!=1 && (hdr.type!=2 || section_edits())) return 0;
     Section zero;
     memcpy(&zero,source_bytes+hdr.sections,64);
     if(zero.type) return 0;
@@ -1018,7 +1034,7 @@ static int elf_read(void) {
         Section *s=sections+i;
         if(s->name>=sections[shstrings].size) return 0;
         names[i]=(const char *)payload[shstrings]+s->name;
-        if(hdr.type!=1) continue;
+        if(hdr.type!=1 && !extract_symbol) continue;
         if(!debug_contents(i)) {
             transform_error="invalid or unsupported compressed debug section";
             return 0;
@@ -1048,7 +1064,11 @@ static int elf_read(void) {
         } else if(s->type!=PROGBITS && s->type!=NOBITS && s->type!=NOTE &&
                   s->type!=STRTAB && s->type!=GROUP) return 0;
     }
-    if(hdr.type!=1) return 1;
+    if(hdr.type!=1 && !extract_symbol) return 1;
+    if(hdr.type==2) {
+        if((!hdr.program_count && hdr.programs) || !load_addresses()) return 0;
+        hdr.program_count=hdr.program_size=hdr.programs=0;
+    }
     if(hdr.program_count || hdr.programs) return 0;
     if(shndx && (!symtab || sections[shndx].link!=symtab ||
                  sections[shndx].size!=4ull*symcount)) return 0;
@@ -1421,6 +1441,7 @@ static int load_addresses(void) {
     for(unsigned i=0;i<count;i++) {
         Segment p;
         memcpy(&p,source_bytes+hdr.programs+i*sizeof p,sizeof p);
+        if(extract_symbol && (p.type==2 || p.type==3)) return 0; // PT_DYNAMIC or PT_INTERP
         if(p.type!=1) continue;
         if(p.filesz>p.memsz || !fits(p.offset,p.filesz) ||
            p.vaddr+p.memsz<p.vaddr || p.paddr+p.filesz<p.paddr) return 0;
@@ -1431,7 +1452,8 @@ static int load_addresses(void) {
     }
     // Some linkers leave every physical address zero. Match bfd/elf.c
     // and keep the VMAs rather than collapsing multiple segments to 0.
-    if(!n) return 1;
+    // Symbol extraction validates the load map but retains virtual addresses.
+    if(!n || extract_symbol) return 1;
     for(unsigned i=1;i<original_count;i++) {
         Section *s=sections+i;
         if(!(s->flags&ALLOC) || !raw_part(i)) continue;
@@ -1590,7 +1612,8 @@ static int layout(void) {
     if(only && !any) return 0;
     for(unsigned i=1;i<sec_count;i++) {
         Section *s=sections+i;
-        if(s->type==RELA && dwo!=EXTRACT_DWO && !all && new_index[s->info] && !find_rule(REMOVE,names[i]))
+        if(s->type==RELA && !extract_symbol && dwo!=EXTRACT_DWO && !all &&
+           new_index[s->info] && !find_rule(REMOVE,names[i]))
             new_index[i]=1;
     }
     // Split DWARF is self-contained. As in BFD, do not carry the
@@ -1659,6 +1682,14 @@ static int layout(void) {
         if(section_edits() && i<original_count && i!=symtab && i!=strtab && i!=shstrings &&
            out->type!=GROUP && out->type!=RELA && out->type!=LLVM_ADDRSIG &&
            !place_section(rename?rename->name:names[i],out)) return 0;
+        // Keep the sections that give each symbol its identity and rebuild
+        // their structural tables. Only input contents disappear. An added
+        // section still carries its own bytes, as in BFD's setup_section.
+        if(extract_symbol && i<original_count && i!=symtab && i!=strtab && i!=shstrings &&
+           i!=shndx && out->type!=GROUP) {
+            out->size=0;
+            out->flags&=~(U64)SHF_COMPRESSED;
+        }
         if((transform() || padding) && out->type==PROGBITS && i<original_count) {
             out->size=byte_size(out->size);
             if(pad_to>out->address && pad_to-out->address>out->size)
@@ -2281,7 +2312,12 @@ static int emit_coff(void) {
         byte *out=coff_section(i);
         memcpy(out,s,40);
         memset(out+20,0,16);
-        if(!(flags&128) && sections[i].size) {
+        if(extract_symbol) {
+            // Physical size, raw size, relocation and line table fields.
+            put32(out+8,0);
+            put32(out+16,0);
+            put32(out+36,flags&~RELOC_OVERFLOW);
+        } else if(!(flags&128) && sections[i].size) {
             if(u32(s+20)<head) return 0;
             unsigned n=byte_size(sections[i].size);
             int p=reserve(n,4);
@@ -2290,7 +2326,7 @@ static int emit_coff(void) {
             if(n) put32(out+20,p);
             copy_bytes(result_bytes+p,payload[i],sections[i].size);
         }
-        if(all || !nr) {
+        if((all && !extract_symbol) || !nr) {
             put32(out+36,flags&~RELOC_OVERFLOW);
             continue;
         }
@@ -2299,12 +2335,14 @@ static int emit_coff(void) {
             return 0;
         }
         if(flags&128) return 0;
-        unsigned extra=!!(flags&RELOC_OVERFLOW);
-        int p=reserve(10ull*(nr+extra),2);
-        if(p<0) return 0;
-        memcpy(result_bytes+p,source_bytes+rel-10*extra,10*(nr+extra));
-        put32(out+24,p);
-        put16(out+32,u16(s+32));
+        if(!extract_symbol) {
+            unsigned extra=!!(flags&RELOC_OVERFLOW);
+            int p=reserve(10ull*(nr+extra),2);
+            if(p<0) return 0;
+            memcpy(result_bytes+p,source_bytes+rel-10*extra,10*(nr+extra));
+            put32(out+24,p);
+            put16(out+32,u16(s+32));
+        }
         for(unsigned j=0;j<nr;j++) {
             const byte *r=source_bytes+rel+10*j;
             unsigned k=u32(r+4),type=u16(r+8);
@@ -2315,7 +2353,9 @@ static int emit_coff(void) {
             }
             unsigned bytes=type==1?8:type==10?2:type==12?1:4;
             if(k>=count || type>16 || (U64)u32(r)+bytes>sections[i].size) return 0;
-            required[k]=1;
+            // Validate even discarded relocations, but let -N remove their
+            // targets. A relocation cannot address an auxiliary record.
+            required[k]=extract_symbol?2:1;
         }
     }
     unsigned dbg=big?0xfffffffeu:0xfffe;
@@ -2325,6 +2365,10 @@ static int emit_coff(void) {
         const byte *s=table+width*i;
         unsigned sec=coff_sec(s,width),aux=s[width-1];
         if(aux>=count-i || (sec>=original_count && sec<dbg)) return 0;
+        if(extract_symbol) {
+            if(required[i]==2) required[i]=0;
+            for(unsigned j=1;j<=aux;j++) if(required[i+j]) return 0;
+        }
         if(s[width-2]==105 && !sec && !u32(s+8)) {
             const byte *a=s+width;
             if(aux!=1 || u32(a)>=count || u32(a)==i || !u32(a+4) || u32(a+4)>4) return 0;
@@ -2413,7 +2457,10 @@ static int emit_coff(void) {
                 if(big) put32(out+12,coff_index[sec]);
                 else put16(out+12,coff_index[sec]);
                 if(aux && storage==3) {
-                    put16(a+4,u16(coff_section(sec)+32));
+                    // Reset length, relocations, lines and checksum. Keep
+                    // the COMDAT parent and selection immediately following.
+                    if(extract_symbol) memset(a,0,12);
+                    else put16(a+4,u16(coff_section(sec)+32));
                     unsigned parent=u16(a+12);
                     if(big) parent|=u16(a+16)<<16;
                     // Associative COMDATs refer to their parent. LLVM
@@ -2783,7 +2830,8 @@ static const char *rewrite_object(const char *src) {
         if(!emit_coff()) return "invalid or unsupported COFF object";
     } else {
         if(output_format==COFF) return "use objconv for ELF to COFF conversion";
-        if(!place_entry(&hdr.entry)) return "entry address out of range";
+        if(extract_symbol) hdr.entry=0;
+        else if(!place_entry(&hdr.entry)) return "entry address out of range";
         if(add_count && (dwo==EXTRACT_DWO || !prepare_additions()))
             return "cannot add symbols to this object";
         memset(required,0,symcount);
@@ -3107,6 +3155,7 @@ static const char *ar_import(Archive *a,ArMember *m) {
     }
     if(off!=end) return "unexpected short import data";
     if(section_edits() || entry_edits()) return "cannot change addresses in a COFF import";
+    if(extract_symbol) return "cannot extract sections from a COFF import";
     if(transform()) return "cannot transform bytes in a COFF import";
     if(input_format==ELF || output_format==ELF || elf_rules || debug_only || dwo || editing || debug_mode)
         return "ELF operation on a COFF import";
@@ -3407,6 +3456,7 @@ int object_main(const char *args,int strip) {
               "  --strip-symbols|--keep-symbols|--strip-unneeded-symbols file\r\n"
               "  --localize-symbols|--globalize-symbols|--keep-global-symbols|--weaken-symbols file\r\n"
               "  --add-section name=file   --update-section name=file\r\n"
+              "  --extract-symbol  (keep symbols without section data or relocations)\r\n"
               "  --extract-dwo  (retain split DWARF sections only)\r\n"
               "  --compress-debug-sections[=zlib|zlib-gabi|zlib-gnu|none]\r\n"
               "  --decompress-debug-sections  (ELF64 zlib DWARF)\r\n"
