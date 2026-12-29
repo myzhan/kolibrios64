@@ -16,7 +16,8 @@ enum { WIDTH = 570, HEIGHT = 342, SYS_SYSTEM = 13, SYS_WAIT = 15,
 enum { PREVIEW = 1, KEEP = 2, REVERT = 3, LIMIT_GET = 4, LIMIT_SET = 5, LOGICAL_SET = 6, LOGICAL_FOLLOW = 7, VIRTIO = 1, GOP = 2, MANUAL = 0x100,
        PENDING = 0x200, OWN_PREVIEW = 0x400, FOLLOWING = 0x800, INTEL_DP = 0x1000,
        VIEWPORT = 0x2000, VIEWPORT_SHIFT = 14, VIEWPORT_SET = 10,
-       INSET_SUPPORTED = 0x10000, INTEL_CURSOR = 0x20000, GOP_WC = 0x40000 };
+       INSET_SUPPORTED = 0x10000, INTEL_CURSOR = 0x20000, GOP_WC = 0x40000,
+       FLIP_SET = 12, FLIP_WANTED = 0x80000, FLIP_LIVE = 0x100000, FLIP_FAULT = 0x200000 };
 enum { FIT = 0, FILL = 1, SAFE = 2, INSET = 3,
        VIEW_X = 336, VIEW_Y = 40, VIEW_W = 216, INSET_Y = 134 };
 enum { PAPER = 0xf0f0f0, INK = 0x121212, GREY = 0xe2e4e8, WHITE = 0xffffff,
@@ -249,13 +250,17 @@ static void draw_viewport(void)
         button(VIEW_X, INSET_Y, VIEW_W, mode == INSET ? BLUE : GREY,
                mode == INSET ? "F10  Restore Fit" : "F10  Inset panel");
         draw_text(VIEW_X, 164, INK, "Only the taskbar moves.");
-        draw_text(VIEW_X, 188, INK, "No black borders.");
         if (display_info.flags & INTEL_DP) {
+            unsigned flags = display_info.flags;
+            button(VIEW_X, 184, VIEW_W, flags & FLIP_WANTED ? BLUE : GREY,
+                   flags & FLIP_FAULT ? "F12  Flip unavailable" :
+                   flags & FLIP_LIVE ? "F12  Flip live / Off" :
+                   flags & FLIP_WANTED ? "F12  Flip armed / Off" : "F12  Try page flips");
             draw_text(VIEW_X, 256, ACCENT, display_info.flags & GOP_WC ?
                       "Framebuffer: PAT WC" : "Framebuffer: default");
             draw_text(VIEW_X, 230, ACCENT, display_info.flags & INTEL_CURSOR ?
                       "Cursor: Intel hardware" : "Cursor: software");
-        }
+        } else draw_text(VIEW_X, 188, INK, "No black borders.");
     } else if (mode == SAFE) {
         draw_text(VIEW_X, 138, INK, "5% margin on each edge");
     } else {
@@ -320,6 +325,7 @@ static void draw_timing(void)
 {
     char text[68];
     unsigned compose[64], submit[64], motion[64], intervals[64];
+    unsigned streamed = 0, latch[64], confirmed = 0;
     unsigned drags = 0, pairs = 0, pipe = 0, partial = 0, watchdog = 0, helpers = 0;
     draw_text(16, 14, ACCENT, "GOP frame timing");
     button(378, 10, 174, GREY, "F11 / Esc   Back");
@@ -337,6 +343,10 @@ static void draw_timing(void)
         pipe += (s->flags&3) == 1;
         watchdog += (s->flags&3) == 2;
         partial += (s->flags&4) != 0;
+        if (s->flags&8) {
+            ++streamed;
+            if (s->flags >> 16) latch[confirmed++] = tenths(s->flags >> 16);
+        }
         unsigned active = (s->flags >> 8) & 255;
         if (active > helpers) helpers = active;
         if (s->motion) {
@@ -358,15 +368,17 @@ static void draw_timing(void)
     percentile(134, "Framebuffer submit", submit, n);
     percentile(160, "Drag sample to submit", motion, drags);
     percentile(186, "Drag frame interval", intervals, pairs);
+    percentile(212, "Submit to flip observed", latch, confirmed);
     p = number(append(text, "Partial "), partial);
     p = number(append(p, "     Pipe paced "), pipe);
-    number(append(p, "     Watchdog "), watchdog);
-    draw_text(16, 222, INK, text);
+    p = number(append(p, "     Watchdog "), watchdog);
+    number(append(p, "    Streamed "), streamed);
+    draw_text(16, 236, INK, text);
     p = number(append(text, "Coalesced passes since boot: "), (unsigned)stats.deferred);
     number(append(p, "    Peak helpers "), helpers);
-    draw_text(16, 248, INK, text);
+    draw_text(16, 258, INK, text);
     draw_text(16, 284, INK, "Drag this window, then press Space for a new snapshot.");
-    draw_text(16, 310, INK, "Timing ends at CPU submission. Panel latency is excluded.");
+    draw_text(16, 310, INK, "Flip time includes polling delay. Panel response excluded.");
 }
 
 static void draw(void)
@@ -504,6 +516,10 @@ static void click(unsigned xy)
             toggle_viewport(SAFE);
             return;
         }
+        if ((display_info.flags & INTEL_DP) && y >= 184 && y < 208) {
+            change(FLIP_SET, !(display_info.flags & FLIP_WANTED));
+            return;
+        }
         if (y >= INSET_Y && y < INSET_Y+24) {
             toggle_viewport(INSET);
             return;
@@ -556,6 +572,10 @@ static int key(unsigned event, unsigned backend)
     if (scan == 1) {
         if (!(display_info.flags & OWN_PREVIEW)) return 0;
         change(REVERT, 0);
+        return 1;
+    }
+    if (scan == 0x58 && (display_info.flags & INTEL_DP)) {
+        change(FLIP_SET, !(display_info.flags & FLIP_WANTED));
         return 1;
     }
     if (scan == 0x43 || scan == 0x44) {

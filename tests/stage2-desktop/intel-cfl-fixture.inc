@@ -166,6 +166,7 @@ fixture_cfl:
         mov     eax, [video_gop_pa]
         and     eax, 0xfffffff
         mov     [r14+0x7019c], eax
+        mov     [r14+0x701ac], eax
         mov     dword [r14+0x60400], 0x92000006
         mov     dword [r14+0x64100], 0x80000006
         mov     dword [r14+0x6c05c], 0x18

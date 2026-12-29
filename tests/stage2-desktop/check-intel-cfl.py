@@ -137,7 +137,21 @@ def check(work, bin_dir):
     simulated = driver.replace('call    pci_cfg_read', 'call    fixture_cfl_cfg')
     cursor = 'drivers/video/intel-cfl-cursor.inc'
     wc = 'drivers/video/intel-cfl-wc.inc'
+    ggtt = 'drivers/video/intel-cfl-ggtt.inc'
+    flip = 'drivers/video/intel-cfl-flip.inc'
     edits = [
+        (ggtt, 'call    pci_cfg_read', 'mov     eax,0x80'),
+        (ggtt, 'mov     r14,CFL_GTT_VA', 'lea     r14,[fixture_gtt]'),
+        (ggtt, 'mov     r15,CFL_TLB_VA', 'lea     r15,[fixture_tlb]'),
+        (ggtt, 'lea     rdx,[r12+0x101000]\n        call    vmm_map_mmio', 'call    fixture_flip_map'),
+        (ggtt, 'lea     rdx,[r12+rbx+CFL_GTT_OFFSET]\n        call    vmm_map_mmio', 'call    fixture_flip_map'),
+        (ggtt, 'lea     rcx,[r14+rbx]\n        call    vmm_unmap_page', 'dec     dword [fixture_flip_maps]'),
+        (ggtt, 'mov     rcx,r15\n        call    vmm_unmap_page', 'dec     dword [fixture_flip_maps]'),
+        (ggtt, 'call    mm_vmm_resolve', 'call    fixture_flip_resolve'),
+        (flip, 'call    cfl_back_alloc', 'call    fixture_flip_alloc'),
+        (flip, 'mov     rax,[video_gop_va]', 'mov     rax,[video_shadow_ptr]'),
+        (flip, 'je      .ready\n        video_enter', 'je      .ready\n        video_enter\n        call    fixture_flip_vblank'),
+        ('video/gop-update.inc', '        add     ecx, 32', '        add     ebx,32\n        add     ecx, 32'),
         (wc, 'call    pci_cfg_read', 'call    fixture_cfl_cfg'),
         (wc, 'call    mm_vmm_resolve\n        test    eax,eax\n        jnz     .out\n        cmp     qword [rsp+40],CFL_WC_LARGE',
          'call    fixture_wc_resolve\n        test    eax,eax\n        jnz     .out\n        cmp     qword [rsp+40],CFL_WC_LARGE'),
@@ -161,6 +175,11 @@ def check(work, bin_dir):
         ('video/gop-update.inc', '        add     ecx,32', """        add     ebx,32
         add     ecx,32"""),
         ('video/gop-update.inc', '.done:\n        video_leave', """.done:
+        cmp     byte [cfl_flip_copy],0
+        je      .compare
+        call    fixture_flip_pixels
+        jmp     .skip_trace
+.compare:
         cmp     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
         jne     .skip_trace
         mov     rsi,[video_canvas_ptr]
@@ -251,11 +270,19 @@ def check(work, bin_dir):
          + (HERE / 'intel-dp-wake-fixture.inc').read_text()
          + (HERE / 'intel-cursor-fixture.inc').read_text()
          + (HERE / 'intel-wc-fixture.inc').read_text()
+         + (HERE / 'intel-flip-fixture.inc').read_text()
          + (HERE / 'intel-cfl-fixture.inc').read_text() + '\ncfl_init:'),
         ('video/data.inc', 'cfl_active:             db 0', '''cfl_active:             db 0
 align 8
 fixture_compare_bytes dq 0
 fixture_drag_bytes dq 0
+fixture_flip_maps dd 0
+fixture_flip_bad_leaf db 0
+fixture_flip_delay db 0
+fixture_flip_tries db 0
+align 4096
+fixture_gtt: rb 65536
+fixture_tlb: rb 4096
 fixture_wc_cpus dd 0
 fixture_wc_fail db 0
 fixture_in_test db 0
@@ -508,6 +535,34 @@ fixture_regs rb 0xc5000'''),
         send('sendkey esc 40')
         hw['wait_frame'](art, 'timing-back', panel)
         print('PASS VMODE frame timing snapshot and USB keyboard return')
+
+        def flip_label(name, label, bg='e2e4e8'):
+            hw['wait_frame'](art, name, nec['viewport_probe'](
+                [(188, 'F12  '+label, '121212', bg)], [(524, 132)], native=True))
+
+        flip_label('flip-idle', 'Try page flips')
+        send('sendkey f12 40')
+        flip_label('flip-on', 'Flip live / Off', 'daeefa')
+        for dx, dy in ((26, 10), (33, 10), (-41, -18), (-18, -2)):
+            send(f'mouse_move {dx} {dy}')
+        send('sendkey f11 40')
+        hw['wait_frame'](art, 'timing-latch', nec['viewport_probe']([
+            (212, 'Submit to flip observed', '121212', 'f0f0f0'),
+        ], [(196, 132)], native=True))
+        send('sendkey esc 40')
+        flip_label('flip-more', 'Flip live / Off', 'daeefa')
+        send('sendkey f12 40')
+        flip_label('flip-off', 'Try page flips')
+        send('sendkey f12 40')
+        flip_label('flip-timeout', 'Flip unavailable')
+        trace = (art / 'serial.log').read_bytes()
+        assert b'CFL-GGTT-OK' in trace and b'CFL-GGTT-FAIL' not in trace
+        assert b'CFL-FLIP-FAIL' not in trace and b'CFL-STALE' not in trace
+        assert trace.count(b'CFL-FLIP-FULL') >= 2
+        assert trace.count(b'CFL-FLIP-BANDS') >= 3
+        assert trace.count(b'CFL-LATCH') >= 5
+        print('PASS 8100 GGTT mappings, conflict, rollback, live flip parity, timeout, latches',
+              trace.count(b'CFL-LATCH'), 'partial', trace.count(b'CFL-FLIP-BANDS'))
         send('sendkey f10 40')
         hw['wait_frame'](art, 'inset', inset)
         # Move to the lower left, then back to the relocated launcher.

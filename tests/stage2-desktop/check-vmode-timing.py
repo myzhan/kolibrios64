@@ -27,6 +27,8 @@ long native_call(long service, long op, long cmd, long dest, long bytes)
         s->submit=6000;
         s->motion=(scenario == 2 || i == 15) ? 0 : 12000;
         s->flags=5 | ((i==57 ? 3 : 0)<<8);
+        if (!scenario && i%3==0) s->flags |= 8 | ((uint64_t)(i+1)*6000<<16);
+        if (i==13) s->flags |= 8; /* Still pending, no latency sample. */
     }
     return 0;
 }
@@ -48,7 +50,9 @@ void draw_text(unsigned x, unsigned y, unsigned c, const char *s)
     if (x==412 && y==134) { assert(!strcmp(s,"1.0 ms") && c==ACCENT); checked |= 8; }
     if (x==262 && y==160) { assert(!strcmp(s,scenario==2 ? "No samples" : "2.0 ms")); checked |= 16; }
     if (x==262 && y==186) { assert(!strcmp(s,scenario==2 ? "No samples" : "16.7 ms")); checked |= 32; }
-    if (x==16 && y==248) { assert(strstr(s,"Peak helpers 3")); checked |= 128; }
+    if (x==262 && y==212) { assert(!strcmp(s,scenario==2 ? "No samples" : "31.0 ms")); checked |= 256; }
+    if (x==412 && y==212) { assert(!strcmp(s,"61.0 ms") && c==RED); checked |= 512; }
+    if (x==16 && y==258) { assert(strstr(s,"Peak helpers 3")); checked |= 128; }
     if (x==16 && y==52) { assert(!strcmp(s,"No calibrated GOP samples available.")); checked |= 64; }
 }
 int main(void)
@@ -58,7 +62,7 @@ int main(void)
     for(scenario=0; scenario<3; scenario++) {
         checked=0;
         draw();
-        assert(checked==(scenario==1 ? 64 : 191));
+        assert(checked==(scenario==1 ? 64 : scenario==2 ? 447 : 959));
     }
     assert(key(0x0100, GOP) && !timing);
     click(192 | 18<<16);
