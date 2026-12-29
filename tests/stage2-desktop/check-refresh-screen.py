@@ -67,6 +67,9 @@ def damage_fixture():
     pixels = [0xaa004000] * (32*40)
     for y in range(25, 38):
         for x in range(3, 28):
+            if not ((3 <= x < 8 and 25 <= y < 28) or (22 <= x < 28 and 33 <= y < 38)
+                    or (8 <= x < 26 and 28 <= y < 30) or (15 <= x < 17 and 25 <= y < 38)):
+                continue
             if ((18 <= x < 24 and y < 30) or (6 <= x < 12 and y < 29)
                     or (9 <= x < 15 and y < 34)):
                 continue
@@ -166,7 +169,7 @@ app_window_row:'''),
         assert b'DRAG-CACHE-OK' in serial.read_bytes()
         print('PASS 64 coalesced pointer reversals, rolling background cache, overlap, wrap, disjoint moves and resize fallback')
         assert b'CLIENT-DAMAGE-OK' in serial.read_bytes()
-        print('PASS merged client damage, overlapping layers, shade and transparency fallback')
+        print('PASS disjoint and crossing damage, overlapping layers, shade and transparency fallback')
         print('PASS maximized opaque and OR clients, native copy, repeated rows, reduction and clipping')
         ui = desktop['Desktop'](art)
         ui.click(32, 754)

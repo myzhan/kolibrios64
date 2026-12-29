@@ -307,6 +307,7 @@ if defined K64_RUNTIME
         xor     r8d,r8d                 ; other renderers request the full client
 .region:
         call    app_window_present
+.published:
 end if
         inc     qword [app_blit_count]
         cmp     qword [app_blit_count], 1

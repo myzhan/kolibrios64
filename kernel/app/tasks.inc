@@ -9,6 +9,7 @@ APP_WINDOW_LIVE_BIT = 1          ; only LIVE and WINDOW have this bit
 APP_PROCESS_LIMIT = SYSTEM_MAX_PROCESSES
 APP_AUX_WINDOW_LIMIT = 15
 APP_WINDOW_LIMIT = APP_PROCESS_LIMIT + APP_AUX_WINDOW_LIMIT
+APP_DAMAGE_LIMIT = 8
 ; Catalog and path launches share every empty process slot.
 APP_THREAD_LINK_WAIT = 1
 APP_THREAD_EVENT_WAIT = 2
@@ -158,11 +159,13 @@ virtual at 0
         window_top       dd ?
         window_width     dd ?
         window_height    dd ?
-        ; Half-open client bounds while window_dirty = 2.
+        ; 0 clean, 1 full, 2..APP_DAMAGE_LIMIT+1 encode count + 1.
+        ; Half-open source edges. One staging slot for overflow selection.
         window_damage_x  dd ?
         window_damage_y  dd ?
         window_damage_x2 dd ?
         window_damage_y2 dd ?
+        window_damage_more rd 4*APP_DAMAGE_LIMIT
         window_min_size  dd ?            ; nonzero enables client reflow
         window_normal_size dd ?          ; last requested unmaximized client
         window_grab_x    dd ?

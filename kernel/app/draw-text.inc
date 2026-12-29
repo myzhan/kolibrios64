@@ -211,8 +211,16 @@ app_draw_text:
         jb      .row
         test    dword [rbp+tx_flags],DRAW_TEXT_BUFFER
         jnz     .ok
+        ; Include the whole clipped glyph run, including any smoothed
+        ; coverage and background fill. User buffer draws never reach here.
+        mov     r10d,[rbp+tx_left]
+        mov     r11d,[rbp+tx_top]
+        mov     r8d,[rbp+tx_right]
+        mov     r9d,[rbp+tx_bottom]
+        sub     r8d,r10d
+        sub     r9d,r11d
         add     rsp,tx_bytes
-        jmp     app_h_blit.done
+        jmp     app_h_blit.region
 .ok:
         xor     eax,eax
         jmp     .out

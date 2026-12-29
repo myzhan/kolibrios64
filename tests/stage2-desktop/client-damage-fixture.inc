@@ -59,6 +59,19 @@ fixture_damage:
         mov     r8d,6
         mov     r9d,5
         call    app_window_present
+        ; Two crossing strips must not fill the corners of their box.
+        mov     r10d,7
+        mov     r11d,4
+        mov     r8d,18
+        mov     r9d,2
+        call    app_window_present
+        mov     r10d,14
+        mov     r11d,1
+        mov     r8d,2
+        mov     r9d,13
+        call    app_window_present
+        cmp     byte [rbp+window_dirty],5
+        jne     .fail
         mov     r15d,WINDOW_LAYER_DESKTOP
         call    app_stack_update
         jc      .fail

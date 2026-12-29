@@ -101,7 +101,14 @@ fixture_scale_4k:
         ; crosses their union and another is far away. The source's 13x13
         ; damage must get projected without filling the intervening gap.
         mov     qword [rbp+window_tid],3
-        mov     byte [rbp+window_dirty],2
+        ; Another source change lands inside both an exposure and the
+        ; first title. It must not increase the sampled union.
+        mov     byte [rbp+window_dirty],3
+        mov     dword [rbp+window_damage_more],6
+        mov     dword [rbp+window_damage_more+4],8
+        mov     dword [rbp+window_damage_more+8],7
+        mov     dword [rbp+window_damage_more+12],9
+        xor     dword [fixture_scale_source+(8*257+6)*4],0x00331122
         xor     dword [fixture_scale_source+(76*257+128)*4],0x00112233
         mov     rdi,[video_canvas_ptr]
         ; A hidden sentinel in the matte must survive. A second one
@@ -166,6 +173,7 @@ fixture_scale_4k:
         call    app_client_update
         cmp     byte [video_gpu_dirty],0
         jne     .bad
+        call    fixture_regions_4k
         lea     rsi,[.ok]
         jmp     .report
 .bad:

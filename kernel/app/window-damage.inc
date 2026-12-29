@@ -11,16 +11,7 @@ app_window_present:
         add     r9d,r11d
         cmp     byte [rax+window_dirty],1
         je      .out
-        jb      .publish
-        cmp     r10d,[rax+window_damage_x]
-        cmova   r10d,[rax+window_damage_x]
-        cmp     r11d,[rax+window_damage_y]
-        cmova   r11d,[rax+window_damage_y]
-        cmp     r8d,[rax+window_damage_x2]
-        cmovb   r8d,[rax+window_damage_x2]
-        cmp     r9d,[rax+window_damage_y2]
-        cmovb   r9d,[rax+window_damage_y2]
-.publish:
+        ja      app_damage_accumulate
         mov     [rax+window_damage_x],r10d
         mov     [rax+window_damage_y],r11d
         mov     [rax+window_damage_x2],r8d
@@ -30,6 +21,121 @@ app_window_present:
         ret
 .full:
         mov     byte [rax+window_dirty],1
+        ret
+
+; Keep distant updates separate, including independent rows of text.
+; Each pair costs area(box) - area(union). Merge immediately when
+; the box costs no extra sampling. At capacity consider all pairs, so an
+; isolated new update need not bridge the entire window. At most 36 pairs
+; for nine rectangles. The staging slot is never published to the reader.
+assert DISPLAY_MAX_WIDTH * DISPLAY_MAX_HEIGHT < 40000000h
+app_damage_accumulate:
+        app_enter
+        mov     rbp,rax
+        lea     rbx,[rbp+window_damage_x]
+        movzx   eax,byte [rbp+window_dirty]
+        dec     eax
+        shl     eax,4
+        lea     r12,[rbx+rax]
+        mov     [r12],r10d
+        mov     [r12+4],r11d
+        mov     [r12+8],r8d
+        mov     [r12+12],r9d
+        mov     r13d,7fffffffh
+        mov     rdi,r12
+.row:
+        mov     rsi,rdi
+.pair:
+        sub     rsi,16
+        call    .cost
+        cmp     eax,r13d
+        jge     .next
+        mov     r13d,eax
+        mov     r14,rsi
+        mov     r15,rdi
+        test    eax,eax
+        jle     .merge
+.next:
+        cmp     rsi,rbx
+        ja      .pair
+        cmp     byte [rbp+window_dirty],APP_DAMAGE_LIMIT+1
+        jb      .append
+        sub     rdi,16
+        cmp     rdi,rbx
+        ja      .row
+        mov     rsi,r14
+        mov     rdi,r15
+        call    .cost
+.merge:
+        mov     [rsi],r10d
+        mov     [rsi+4],r11d
+        mov     [rsi+8],r8d
+        mov     [rsi+12],r9d
+        cmp     rdi,r12
+        je      .done
+        mov     rax,[r12]
+        mov     [rdi],rax
+        mov     rax,[r12+8]
+        mov     [rdi+8],rax
+        jmp     .done
+.append:
+        inc     byte [rbp+window_dirty]
+.done:
+        app_leave
+        ret
+
+; RSI, RDI point to two rectangles. Return the box in R10D:R11D,
+; R8D:R9D and signed excess pixels in EAX.
+.cost:
+        mov     r10d,[rsi]
+        mov     r11d,[rsi+4]
+        mov     r8d,[rsi+8]
+        mov     r9d,[rsi+12]
+        mov     ecx,r8d
+        mov     edx,r9d
+        sub     ecx,r10d
+        sub     edx,r11d
+        imul    ecx,edx
+        cmp     r10d,[rdi]
+        cmova   r10d,[rdi]
+        cmp     r11d,[rdi+4]
+        cmova   r11d,[rdi+4]
+        cmp     r8d,[rdi+8]
+        cmovb   r8d,[rdi+8]
+        cmp     r9d,[rdi+12]
+        cmovb   r9d,[rdi+12]
+        mov     eax,r8d
+        mov     edx,r9d
+        sub     eax,r10d
+        sub     edx,r11d
+        imul    eax,edx
+        sub     eax,ecx
+        mov     ecx,[rdi+8]
+        mov     edx,[rdi+12]
+        sub     ecx,[rdi]
+        sub     edx,[rdi+4]
+        imul    ecx,edx
+        sub     eax,ecx
+        ; The band clipper already skips pixels inside both rectangles.
+        ; Add back the intersection before comparing merge costs. For
+        ; each axis the overlap is len(A) + len(B) - len(box).
+        mov     ecx,[rsi+8]
+        sub     ecx,[rsi]
+        add     ecx,[rdi+8]
+        sub     ecx,[rdi]
+        sub     ecx,r8d
+        add     ecx,r10d
+        jle     .disjoint
+        mov     edx,[rsi+12]
+        sub     edx,[rsi+4]
+        add     edx,[rdi+12]
+        sub     edx,[rdi+4]
+        sub     edx,r9d
+        add     edx,r11d
+        jle     .disjoint
+        imul    ecx,edx
+        add     eax,ecx
+.disjoint:
         ret
 
 ; Walk the same layers as app_window_paint_order, front to back. Keep a
@@ -160,6 +266,66 @@ app_cover_insert:
         pop     rdi
         ret
 
+; Transient coverage is local to one client. Stack replay owns its
+; backup across source updates, old exposures and title repairs. An
+; ordinary multi-rectangle update owns it only for its own source list.
+; ECX real blocker bytes. No nested use on the serialized compositor.
+app_cover_save:
+        lea     rdx,[app_window_covers]
+        lea     r8,[app_saved_covers]
+        jmp     app_cover_copy
+app_cover_restore:
+        lea     rdx,[app_saved_covers]
+        lea     r8,[app_window_covers]
+app_cover_copy:
+        test    ecx,ecx
+        jz      .done
+.copy:
+        sub     ecx,8
+        mov     rax,[rdx+rcx]
+        mov     [r8+rcx],rax
+        jnz     .copy
+.done:
+        ret
+
+; Overlapping source regions may have a prohibitively expensive bounding
+; box. Project each independently and block already sampled intersections.
+; The replay caller passes its own screen clip and retains the extra covers.
+app_damage_regions:
+        app_enter
+        mov     ebx,ecx
+        mov     r12d,ecx
+        mov     r13,rdx
+        mov     rsi,r8
+        movzx   edi,byte [rbp+window_dirty]
+        dec     edi
+        test    r13,r13
+        jnz     .next
+        call    app_cover_save
+.next:
+        mov     ecx,ebx
+        mov     rdx,r13
+        test    rdx,rdx
+        jnz     .project
+        lea     rdx,[.screen]
+.project:
+        mov     r8,rsi
+        call    app_client_update.single
+        mov     ebx,eax
+        add     rsi,16
+        dec     edi
+        jnz     .next
+        test    r13,r13
+        jnz     .keep
+        mov     ecx,r12d
+        call    app_cover_restore
+        mov     ebx,r12d
+.keep:
+        mov     eax,ebx
+        app_leave
+        ret
+.screen dd 0,0,DISPLAY_MAX_WIDTH,DISPLAY_MAX_HEIGHT
+
 ; RBP=0, RDX -> old screen bounds. Reuse the client band subtraction
 ; with all opaque windows as blockers, writing only exposed desktop.
 app_base_update:
@@ -182,8 +348,13 @@ app_client_update:
 ; Each successfully clipped rectangle covers the next one, so even
 ; overlapping exposures and projected writes are sampled only once.
 .exposed:
+        lea     r8,[rbp+window_damage_x]
+        cmp     byte [rbp+window_dirty],2
+        ja      app_damage_regions
+.single:
         app_enter
         sub     rsp,16
+        mov     rsi,r8
         mov     [rsp+48],rdx
         mov     [rsp+32],ecx
         cmp     byte [rbp+window_mode],APP_WINDOW_MAX
@@ -213,13 +384,13 @@ app_client_update:
         mov     r12d,r10d
         mov     r14d,r11d
         cmp     byte [rbp+window_dirty],2
-        jne     .bounds
-        add     r12d,[rbp+window_damage_x]
-        add     r14d,[rbp+window_damage_y]
-        cmp     r8d,[rbp+window_damage_x2]
-        cmova   r8d,[rbp+window_damage_x2]
-        cmp     r9d,[rbp+window_damage_y2]
-        cmova   r9d,[rbp+window_damage_y2]
+        jb      .bounds
+        add     r12d,[rsi]
+        add     r14d,[rsi+4]
+        cmp     r8d,[rsi+8]
+        cmova   r8d,[rsi+8]
+        cmp     r9d,[rsi+12]
+        cmova   r9d,[rsi+12]
 .bounds:
         lea     r13d,[r10+r8]
         lea     r15d,[r11+r9]

@@ -136,17 +136,47 @@ fixture_drag_clients:
         mov     dword [rsi+window_height],40
         lea     rax,[.source]
         mov     [rsi+window_pixels],rax
-        mov     byte [rsi+window_dirty],2
+        mov     byte [rsi+window_dirty],3
         mov     dword [rsi+window_damage_x],10
         mov     dword [rsi+window_damage_x2],15
         mov     dword [rsi+window_damage_y],4
         mov     dword [rsi+window_damage_y2],12
+        mov     dword [rsi+window_damage_more],19
+        mov     dword [rsi+window_damage_more+4],25
+        mov     dword [rsi+window_damage_more+8],21
+        mov     dword [rsi+window_damage_more+12],29
         mov     byte [video_gpu_dirty],0
         mov     r15d,WINDOW_LAYER_DESKTOP
         call    app_stack_update
         jc      .fail
         cmp     byte [video_gpu_dirty],0
         jne     .fail
+        ; Expose both disjoint updates before a full client paint could
+        ; conceal a failed cache write. The gap must retain its old value.
+        mov     dword [rbp+window_left],52
+        mov     dword [rbp+window_top],51
+        call    app_drag_scroll
+        jc      .fail
+        cmp     dword [fixture_drag_target+4*(28*64+16)],55000001h+4*50+10
+        jne     .fail
+        cmp     dword [fixture_drag_target+4*(52*64+26)],55000001h+28*50+20
+        jne     .fail
+        cmp     dword [fixture_drag_target+4*(42*64+19)],64*80-42*64-19
+        jne     .fail
+        mov     dword [rbp+window_left],15
+        mov     dword [rbp+window_top],26
+        call    app_drag_scroll
+        jc      .fail
+        ; Restore the synthetic foreground after moving the cache back.
+        lea     rdi,[fixture_drag_target+4*(26*64+15)]
+        mov     edx,29
+        mov     eax,-1
+.paint:
+        mov     ecx,12
+        rep     stosd
+        add     rdi,4*(64-12)
+        dec     edx
+        jnz     .paint
         mov     byte [video_gpu_dirty],1
         mov     byte [rsi+window_dirty],1
         call    app_stack_update

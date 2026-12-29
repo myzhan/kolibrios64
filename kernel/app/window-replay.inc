@@ -310,16 +310,10 @@ app_replay_client:
         ; Extra blockers last for this client alone. Keep the original
         ; stack for the next lower window and for desktop restoration.
         mov     r12d,ebx
-        mov     r13,rdi
-        lea     rsi,[app_window_covers]
-        lea     rdi,[app_saved_covers]
         mov     ecx,ebx
-        shr     ecx,3
-        cld
-        rep     movsq
-        mov     rdi,r13
+        call    app_cover_save
         cmp     byte [rbp+window_dirty],2
-        jne     .exposures
+        jb      .exposures
         lea     rdx,[app_old_rects+rdi]
         mov     ecx,ebx
         call    app_client_update.exposed
@@ -359,11 +353,7 @@ app_replay_client:
         jmp     .title
 .restore:
         mov     ecx,r12d
-        shr     ecx,3
-        lea     rsi,[app_saved_covers]
-        lea     rdi,[app_window_covers]
-        cld
-        rep     movsq
+        call    app_cover_restore
         jmp     .done
 .full:
         mov     byte [rbp+window_dirty],1

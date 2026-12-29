@@ -19,7 +19,8 @@ app_scale_ready:
 ; Project [a,b) to [ceil(a*D/S),ceil(b*D/S)). Downsampling can leave
 ; the result empty. All four coordinates are relative to the same fit,
 ; even after the clipper cuts a hole in the middle of a sampled pixel.
-; Inputs from app_window_max_client. Outputs are screen-space edges in
+; Inputs from app_window_max_client, RSI points to the current source
+; rectangle for partial updates. Outputs are screen-space edges in
 ; R12D,R14D,R13D,R15D. The caller saved all nonvolatile registers.
 app_scale_bounds:
         mov     byte [app_scale_active],1
@@ -37,7 +38,7 @@ app_scale_bounds:
         cmp     byte [app_replaying],0
         je      .dirty
         cmp     byte [rbp+window_dirty],2
-        je      .dirty
+        jae     .dirty
         ; A stack change may expose the matte. Treat the entire area
         ; below the title as opaque, including the zero-valued borders.
         mov     r12d,[app_work_left]
@@ -50,13 +51,13 @@ app_scale_bounds:
         jmp     .map
 .dirty:
         cmp     byte [rbp+window_dirty],2
-        jne     .map
+        jb      .map
         mov     ecx,[rbp+window_width]
         iterate edge,window_damage_x,window_damage_x2,window_damage_y,window_damage_y2
                 if edge = window_damage_y
                         mov     ecx,[rbp+window_height]
                 end if
-                mov     eax,[rbp+edge]
+                mov     eax,[rsi+edge-window_damage_x]
                 cmp     eax,ecx
                 cmova   eax,ecx
                 if edge = window_damage_x | edge = window_damage_x2
