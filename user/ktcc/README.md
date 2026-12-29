@@ -175,6 +175,15 @@ size or pointer arithmetic underflow returns NULL. Callers must bound
 the size to the available stack. The original external `alloca` entry
 in libtcc1 remains available.
 
+`<math.h>` provides C99 `fpclassify`, `isfinite`, `isinf`, `isnan`,
+`isnormal`, `signbit` and the six ordered/unordered comparison macros.
+The compiler classifies binary32, binary64 and x87 extended values in
+their original precision. Comparisons with a quiet NaN are unordered.
+These operations and `HUGE_VAL`, `HUGE_VALF`, `HUGE_VALL`, `NAN` and
+`INFINITY` work without linking libm. The five result codes passed to
+`__builtin_fpclassify` must be integer constants. The `__builtin_nan`,
+`__builtin_nanf` and `__builtin_nanl` constructors accept an empty string.
+
 For naturally aligned 1, 2, 4 and 8 byte integer and pointer objects,
 KTCC emits x86-64 scalar atomics directly. The GNU `__atomic_load_n`,
 `__atomic_store_n`, `__atomic_exchange_n` and `__atomic_compare_exchange_n`

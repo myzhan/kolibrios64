@@ -79,6 +79,17 @@ atomic_builtins = {
 for op in ('add', 'sub', 'and', 'or', 'xor', 'nand'):
     atomic_builtins.update({f'sync_fetch_and_{op}': op.upper(), f'atomic_fetch_{op}': op.upper(),
                             f'sync_{op}_and_fetch': op.upper(), f'atomic_{op}_fetch': op.upper()})
+fp_builtins = {}
+for name, op in (('fpclassify', 'CLASS'), ('isfinite', 'FINITE'), ('isinf', 'INF'),
+                 ('isinf_sign', 'INF_SIGN'), ('isnan', 'NAN'), ('isnormal', 'NORMAL'),
+                 ('signbit', 'SIGN'), ('signbitf', 'SIGN'), ('signbitl', 'SIGN')):
+    fp_builtins[name] = f'k64_fp_class(K64_FP_{op})'
+for name, op in (('greater', 'GT'), ('greaterequal', 'GE'), ('less', 'LT'),
+                 ('lessequal', 'LE'), ('lessgreater', 'LG'), ('unordered', 'UNORDERED')):
+    fp_builtins['is'+name] = f'k64_fp_compare(K64_FP_{op})'
+for suffix, bt in (('f', 'FLOAT'), ('', 'DOUBLE'), ('l', 'LDOUBLE')):
+    for name in ('huge_val', 'inf', 'nan'):
+        fp_builtins[name+suffix] = f'k64_fp_special(VT_{bt}, {int(name == "nan")})'
 with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     d = Path(tmp)
     for f in src.iterdir():
@@ -142,6 +153,10 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
 #ifdef I386_ASM_16
     a32 = o32 = 0;""")
             if f.name=='x86_64-gen.c':
+                # SSE-to-x87 promotion must spill a live ST(0) by its
+                # register number. RC_ST0 is the register class mask.
+                assert s.count('save_reg(RC_ST0);')==2
+                s=s.replace('save_reg(RC_ST0);','save_reg(TREG_ST0);')
                 # gen_addrpc32 is only correct for references with a relocation.
                 # Preserve all 64 bits of literal addresses in register operands.
                 load_marker='    /* we use indirect access via got */'
@@ -298,7 +313,8 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
      DEF(TOK_K64_ALIGNOF, "_Alignof")'''+''.join(
                     f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")'
                     for name, _, _ in bit_builtins+overflow_builtins)+''.join(
-                    f'\n     DEF(TOK_k64_{name}, "__{name}")' for name in atomic_builtins))
+                    f'\n     DEF(TOK_k64_{name}, "__{name}")' for name in atomic_builtins)+''.join(
+                    f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")' for name in fp_builtins))
             if f.name=='tccgen.c':
                 # Keep the C implementation in both the native compiler
                 # and the self-hosted source. A prototype records metadata
@@ -377,7 +393,15 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 s=insert_gen('ST_FUNC void unary(void)\n{',
                              before=''.join((app/name).read_text()+'\n'
                                             for name in ('builtins.c', 'overflow.c', 'generic.c',
-                                                         'atomic.c', 'stackalloc.c')))
+                                                         'atomic.c', 'stackalloc.c', 'fp-builtins.c')))
+                s=insert_gen('    case TOK_builtin_expect:', before=''.join(
+                    f'    case TOK_builtin_{name}: {call}; break;\n'
+                    for name, call in fp_builtins.items()))
+                begin = s.index("            /* In IEEE negate(x)")
+                end = s.index("\t} else\n\t    vpushi(0);", begin)
+                s=s[:begin]+'''            k64_fp_negate(t);
+            break;
+'''+s[end:]
                 s=insert_gen('    case TOK_builtin_expect:',before=''.join(
                     f'    case TOK_builtin_{name}: k64_bit_builtin(K64_{op}, {width}); break;\n'
                     for name, op, width in bit_builtins))

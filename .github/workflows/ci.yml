@@ -72,6 +72,7 @@ jobs:
             /programs/develop/clink/test/b.obj
             /programs/develop/clink/test/rel.obj
             /programs/develop/libraries/menuetlibc/src/libc/ansi/stdlib/malloc.c
+            /contrib/sdk/sources/newlib/libc/include/math.h
             /contrib/sdk/sources/newlib/libc/include/string.h
             /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavutil/atomic.h
             /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavutil/atomic_gcc.h
