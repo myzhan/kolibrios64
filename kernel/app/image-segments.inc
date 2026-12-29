@@ -1,5 +1,5 @@
-; Keep the original 1024 inline slots. Larger images acquire low, zeroed
-; directory pages only as needed. A slot holds a supervisor CPU address
+; Keep the original 1024 inline slots. Larger images acquire zeroed
+; directory pages on demand. Both levels hold supervisor CPU addresses
 ; for reads, import patching and comparison with an inactive IPC peer.
 assert APP_LOAD_PAGES = 1024
 assert MM_IMAGE_BASE = PROCESS_IMAGE_RX_BASE
@@ -39,7 +39,7 @@ app_image_allocate:
         lea     rdi,[rbp+task_image_leaves+(rbx-2)*8]
         cmp     qword [rdi],0
         jne     .leaf
-        call    pmm_alloc_page
+        call    pmm_alloc_alias
         test    eax,eax
         jnz     .out
         mov     [rdi],rdx
@@ -80,7 +80,7 @@ app_image_drop_index:
         mov     rcx,[rdi]
         test    rcx,rcx
         jz      .done
-        call    pmm_free_page
+        call    pmm_free_alias
         test    eax,eax
         jnz     .done
         mov     qword [rdi],0
@@ -193,7 +193,7 @@ app_main_stack_release:
         cmp     ebx,MM_PAGE_SIZE/8
         jb      .word
         mov     rcx,rsi
-        call    pmm_free_page
+        call    pmm_free_alias
         test    eax,eax
         jnz     .out
         mov     qword [rbp+task_main_stack_map],0

@@ -63,6 +63,58 @@ syscall
 '''
 
 
+ACCOUNTING = '''
+format binary
+use64
+include 'process.inc'
+include 'system.inc'
+db 'K64APP01'
+dd PROCESS_IMAGE_SEGMENT_HEADER, PROCESS_IMAGE_SEGMENT_HEADER
+dq PROCESS_IMAGE_STACK or PROCESS_IMAGE_SEGMENTS
+dd 0, 0, 0, PROCESS_IMAGE_STACK_MAX
+dd PAGES * 4096, 0
+; No calls or pushes before the sample. An untouched stack has no bitmap.
+if TOUCH
+        mov byte [rsp-1], 42
+        mov byte [rsp-PROCESS_IMAGE_STACK_MAX], 17
+end if
+mov edi, SYSTEM_HIGH_MEMORY
+mov eax, SYS_SYSTEM
+syscall
+shr rdx, 12
+mov rdi, rdx
+xor eax, eax
+syscall
+'''
+
+
+def check_accounting(work, bin_dir, assembler, fork):
+    work.mkdir()
+    src = work/'account.asm'
+    src.write_text(ACCOUNTING)
+    files = {}
+    # The 512 data frames share the image directory. Its first 1024
+    # slots are inline, then each additional 512 slots require one leaf.
+    cases = [(512, 0), (513, 0), (1024, 0), (1025, 0), (1025, 1)]
+    for i, (pages, touch) in enumerate(cases):
+        dest = work/f'a{i}.bin'
+        subprocess.run([assembler, "-iInclude 'fasm2.inc'", f'-iPAGES = {pages}',
+                        f'-iTOUCH = {touch}', src, dest], cwd=work, check=True,
+                       env=dict(os.environ, INCLUDE=f"{fork}/include;{ROOT}/user/common"))
+        with dest.open('ab') as image:
+            image.truncate(pages*4096)
+        files['/'+dest.name] = dest
+    order = [0, 1, 2, 3, 4, 0, 4, 0]
+    samples = suite['run_batch'](work, bin_dir, files, [f'!/a{i}.bin' for i in order],
+                                 memory=5121)
+    free = [status for status, _ in samples]
+    assert min(free) > 0, samples
+    # Touching both ends adds two user frames and one supervisor bitmap.
+    used = [free[0] - n for n in free]
+    assert used == [0, 2, 513, 515, 518, 0, 518, 0], (free, used)
+    print('PASS high image leaves, sparse stack bitmap and exit reclamation', used)
+
+
 def check(work,bin_dir):
     fork=Path(os.environ.get('FASM2_DIR',ROOT.parent/'fasm2')).resolve()
     assembler=os.environ.get('FASMG',fork/'build/fasm2-bootstrap/fasmg-macos-x64')
@@ -96,6 +148,7 @@ def check(work,bin_dir):
     for (cmd,expected),(rc,out) in zip(cases,results,strict=True):
         assert rc==expected,(cmd,expected,rc,out,results)
     print('PASS sparse main stacks, KPCK, ten invalid headers, guards, NX and repeated release')
+    check_accounting(work/'accounting', bin_dir, assembler, fork)
 
 
 if __name__=='__main__':

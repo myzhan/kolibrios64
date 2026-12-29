@@ -251,7 +251,7 @@ app_block_restore:
         mov     r12,[rbp+task_main_stack_map]
         test    r12,r12
         jnz     .mapped
-        call    pmm_alloc_page
+        call    pmm_alloc_alias
         test    eax,eax
         jnz     .miss
         mov     [rbp+task_main_stack_map],rdx
