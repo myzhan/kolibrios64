@@ -13,8 +13,40 @@ root = desktop['ROOT']
 x, y = 700, 180
 
 
+def maximized_fixture():
+    """Cross-check packed and scaled blits against nearest-neighbor sampling."""
+    cases = []
+    for w, h in [(19, 11), (5, 3), (33, 20), (1, 1), (19, 1)]:
+        fw = max(1, min(19, w*11//h))
+        fh = max(1, min(11, h*19//w))
+        left, top = 4+(19-fw)//2, 27+(11-fh)//2
+        rows = 0 if (fw, fh) == (w, h) else min(h, fh)
+        for mode in ('WINDOW_COMPOSITE_OPAQUE', 'WINDOW_COMPOSITE_OR'):
+            cases.append(f'        dd {w},{h},{mode},{rows}')
+            pixels = [0xaa004000] * (32*40)
+            for y in range(fh):
+                for x in range(fw):
+                    index = (y*h//fh)*w + x*w//fw + 1
+                    base = 0xaa004000 if mode == 'WINDOW_COMPOSITE_OR' else 0x55000000
+                    pixels[(top+y)*32+left+x] = base | index
+            for i in range(0, len(pixels), 32):
+                cases.append('        dd ' + ','.join(map(hex, pixels[i:i+32])))
+    return (here/'maximized-client-fixture.inc').read_text().replace(
+        '; GENERATED_CASES', '\n'.join(cases))
+
+
 def check(art, bin_dir, disk):
     fixture = hardware['fixture_kernel'](art, bin_dir, [
+        ('app/data.inc', 'app_window_row:', '''fixture_client rb window_height-window_mode+4
+align 4
+fixture_resampled dd 0
+fixture_client_target rd 32*40
+app_window_row:'''),
+        ('app/window.inc', 'app_window_draw_client:', maximized_fixture() + 'app_window_draw_client:'),
+        ('app/window.inc', '        mov     r11d,eax\n        imul    eax, [rbp + window_width]',
+         '        inc     dword [fixture_resampled]\n        mov     r11d,eax\n        imul    eax, [rbp + window_width]'),
+        ('desktop/desktop.inc', 'call    video_boot_desktop',
+         'call    video_boot_desktop\n        call    fixture_maximized'),
         ('video/data.inc', 'video_gop_seeded:       db 0',
          'test_gop_corrupted:      db 0\nvideo_gop_seeded:       db 0'),
         ('drivers/video/gop-framebuffer.inc',
@@ -49,6 +81,8 @@ def check(art, bin_dir, disk):
     with hardware['machine'](art, fixture, disk, serial=f'file:{serial}'):
         hardware['wait_frame'](art, 'gop-damage',
                                lambda frame: pixel(frame) == b'\xff\x00\xff')
+        assert b'MAXIMIZED-CLIENT-OK' in serial.read_bytes()
+        print('PASS maximized opaque and OR clients, native copy, repeated rows, reduction and clipping')
         ui = desktop['Desktop'](art)
         ui.click(32, 754)
         ui.click(100, 699)

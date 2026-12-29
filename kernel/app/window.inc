@@ -284,13 +284,15 @@ app_window_flush:
         jne     .full
         call    app_window_erase_pointer
         cmp     byte [rbp+window_mode],APP_WINDOW_NORMAL
-        jne     .whole
+        jne     .max_damage
         call    app_window_normal_client
+        jmp     .mark_client
+.max_damage:
+        cmp     byte [rbp+window_mode],APP_WINDOW_MAX
+        jne     .overlay                ; shaded windows have no client
+        call    app_window_max_client
+.mark_client:
         call    video_damage_rect
-        jmp     .client
-.whole:
-        mov     byte [video_gpu_dirty],1
-.client:
         call    app_window_draw_client
         jmp     .overlay
 .full:
@@ -548,6 +550,15 @@ app_window_draw:
         jne     .title
         cmp     byte [rbp+window_composite],WINDOW_COMPOSITE_OPAQUE
         jne     .title
+        ; An opaque client filling the viewport will overwrite every
+        ; pixel. Clear only when aspect fitting leaves visible margins.
+        call    app_window_max_client
+        cmp     r8d,[app_work_width]
+        jne     .matte
+        add     r9d,APP_WINDOW_TITLE_H
+        cmp     r9d,[app_work_height]
+        je      .title
+.matte:
         mov     ecx,[app_work_left]
         mov     edx,[app_work_top]
         add     edx,APP_WINDOW_TITLE_H
@@ -631,6 +642,7 @@ app_window_draw_client:
         cmp     byte [rbp + window_mode], APP_WINDOW_MAX
         je      .maximized
         call    app_window_normal_client
+.packed:
         mov     rcx,[rbp+window_pixels]
         mov     edx,r10d
         mov     [rsp+32],r9d
@@ -642,6 +654,14 @@ app_window_draw_client:
         jmp     .done
 .maximized:
         call    app_window_max_client
+        ; Resizable applications commonly supply a native-size surface.
+        ; Preserve the original stride and OR mode in the regular blit.
+        cmp     r8d,[rbp+window_width]
+        jne     .scale
+        cmp     r9d,[rbp+window_height]
+        je      .packed
+.scale:
+        mov     edi,-1                  ; source row cached in app_window_row
         mov     r13d, r8d
         mov     r14d, r9d
         mov     r15d, r10d
@@ -652,6 +672,9 @@ app_window_draw_client:
         imul    eax, [rbp + window_height]
         xor     edx, edx
         div     r14d
+        cmp     eax,edi
+        je      .emit
+        mov     r11d,eax
         imul    eax, [rbp + window_width]
         mov     rsi, [rbp + window_pixels]
         lea     rsi, [rsi + rax*4]
@@ -672,6 +695,8 @@ app_window_draw_client:
 .next:
         dec     ecx
         jnz     .pixel
+        mov     edi,r11d                ; blit preserves RDI across rows
+.emit:
         lea     rcx, [app_window_row]
         mov     edx, r15d
         lea     r8d, [r12 + rbx]

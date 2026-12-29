@@ -1557,7 +1557,7 @@ python3 tests/stage2-desktop/check-hardware-boot.py build/test-gop/session \
 
 ### Refresh Screen
 
-`python3 tests/stage2-desktop/check-refresh-screen.py --bin-dir build/fasm2` 在 QEMU 的 GOP 首帧写入后直接改写一处物理输出像素。用例确认打开 Run 时像素仍异常，再运行 `refrscrn` 并确认像素恢复。
+`python3 tests/stage2-desktop/check-refresh-screen.py --bin-dir build/fasm2` 在 QEMU 的 GOP 首帧写入后直接改写一处物理输出像素。用例确认打开 Run 时像素仍异常，再运行 `refrscrn` 并确认像素恢复。同一测试还在独立画布上验证最大化客户区。五种源尺寸分别用不透明复制和按位或合成，对照最近邻参考图检查全部像素、边距和行尾。原尺寸复制要求重采样行数为零，放大后每个源行只重采样一次。
 
 ### Keyboard Indicators
 
