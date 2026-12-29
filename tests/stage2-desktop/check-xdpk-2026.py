@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Guest-compile the unmodified 2026 XD Pascal projects and exercise their windows."""
 import argparse
+import os
 from pathlib import Path
 import runpy
+import shutil
 import tempfile
+import time
 
 from fixture_manifest import fixture_manifest
 
@@ -60,6 +63,12 @@ def drive(ui, x, y):
     ui.wait('XDRUSH yellow speed bar', cruising)
     ui.key('p')
     ui.wait('XDRUSH pause bars', paused)
+    # XDRUSH plays 80 Hz on the Up make code, including while paused.
+    # Let the 15-tick tone finish with collision and coin sounds frozen.
+    # Holding Up longer during play alone cannot retrigger the tone.
+    runtime['monitor'](ui.art, 'sendkey up 200')
+    time.sleep(.4)
+    ui.wait('XDRUSH stays paused after Up', paused)
     ui.key('p')
     ui.wait('XDRUSH resume', lambda f: not paused(f) and cruising(f))
     runtime['monitor'](ui.art, 'sendkey up 900')
@@ -106,6 +115,22 @@ def exercise(ui, case):
     print(f'PASS {stem} guest compile, rendered animation and close', flush=True)
 
 
+def check_beep(capture):
+    try:
+        pitches = setup['PIANO']['measure_tones'](capture, .075)
+        if not any(abs(hz-80) < 3 for hz in pitches):
+            measured = sorted({round(hz, 1) for hz in pitches})
+            raise AssertionError(f'missing XDRUSH acceleration beep, measured Hz {measured}')
+    except Exception:
+        failure_dir = os.environ.get('K64_TEST_FAILURE_DIR')
+        if failure_dir and capture.is_file():
+            dest = Path(failure_dir)
+            dest.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(capture, dest/'speaker.wav')
+        raise
+    print('PASS XDRUSH pause/resume, Up make and break codes, 80 Hz PC speaker')
+
+
 def check(work, bin_dir, group, native=False):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     paths = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPK.BIN', TINYGL)
@@ -149,9 +174,7 @@ def check(work, bin_dir, group, native=False):
             exercise(ui, case)
 
     if capture:
-        pitches = setup['PIANO']['measure_tones'](capture, .075)
-        assert any(abs(hz-80) < 3 for hz in pitches), 'missing XDRUSH acceleration beep'
-        print('PASS XDRUSH pause/resume, Up make and break codes, 80 Hz PC speaker')
+        check_beep(capture)
 
 
 if __name__ == '__main__':
