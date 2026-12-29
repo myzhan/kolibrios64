@@ -34,6 +34,29 @@ The exported absolute symbol `_binary__asset_size` also holds the size.
 When the input path is relative, the leading slash and its corresponding
 underscore are absent.
 
+## Response files
+
+Both commands expand `@file` before parsing options, including operands
+following `--`. For example, `objcopy @/build.rsp /answer.o` accepts a
+response file containing
+
+```text
+--redefine-sym origin=answer
+"/objects/first build.o"
+```
+
+Use whitespace between arguments, single or double quotes for grouping,
+and a backslash to quote the next byte. A quoted empty string supplies an
+empty argument. Blank files supply none. Nested files are read relative
+to the current working directory. If a named file is absent, the original
+`@name` remains an operand.
+
+Expansion accepts 1 MiB of combined input, 1,999 files, 32 levels of
+nesting and 2,048 final arguments of at most 4,095 bytes each. Unclosed
+quotes, dangling escapes, NUL bytes and inclusion cycles fail before
+conversion. Primary outputs and section dumps cannot replace a response
+file, including in a multi-input strip.
+
 ## Preserving file dates
 
 ```text
@@ -668,6 +691,7 @@ python3 -B tests/stage2-desktop/check-objcopy-large.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-group.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-prefix.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-extract.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-objcopy-response.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-sections.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-coff.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-xindex.py --bin-dir build/fasm2

@@ -1309,6 +1309,116 @@ static int normalize(const char *name,char *out) {
 static int distinct(const char *path) {
     return normalize(path,path_b) && !same(path_a,path_b);
 }
+
+// Like libiberty expandargv, expand tokens before parsing either command.
+// The arena owns all the writable strings, including those modified by
+// options(). A trailing byte per file allows in-place splitting at EOF.
+enum { RESPONSE_BYTES=1024*1024, RESPONSE_FILES=1999, RESPONSE_DEPTH=32 };
+static const char *response_files[RESPONSE_FILES],*active[RESPONSE_DEPTH];
+static unsigned response_hash[RESPONSE_FILES];
+static unsigned response_count,response_size,expanded;
+static char *response_text;
+
+// Avoid normalizing every included filename again for every strip input.
+// Hash matches are always checked against the actual normalized spelling.
+static unsigned path_hash(void) {
+    unsigned h=0;
+    for(const char *p=path_a;*p;p++) h=h*31+(byte)*p;
+    return h;
+}
+
+static int whitespace(char c) {
+    return c==' ' || (c>='\t' && c<='\r');
+}
+
+static const char *expand_arg(char *arg,unsigned depth) {
+    if(*arg=='@' && arg[1]) {
+        const char *name=arg+1;
+        if(!normalize(name,path_a)) return "invalid response path";
+        for(unsigned i=0;i<depth;i++)
+            if(!distinct(active[i])) return "recursive response file";
+        U64 info[5];
+        const char *file=name;
+        long status=os(11,34,file,info,sizeof info);
+        // Some native mounts do not resolve embedded /./ components.
+        if(status==-3 && !same(name,path_a)) {
+            file=path_a;
+            status=os(11,34,file,info,sizeof info);
+        }
+        // An absent file leaves the original @name as a literal operand.
+        if(status==-3) goto literal;
+        if(status || (info[0]&16) || info[4]>RESPONSE_BYTES-response_size)
+            return "unreadable or oversized response file";
+        if(depth>=RESPONSE_DEPTH || response_count==RESPONSE_FILES)
+            return "too many response files";
+        if(!response_text) response_text=(char *)workspace(RESPONSE_BYTES+RESPONSE_FILES);
+        if(!response_text) return "not enough memory for response files";
+        char *p=response_text+response_size+response_count;
+        unsigned n=info[4];
+        if(load_bounded(file,(byte *)p,n)!=n) return "cannot read response file";
+        for(unsigned i=0;i<n;i++) if(!p[i]) return "NUL in response file";
+        p[n]=0;
+        response_size+=n;
+        response_hash[response_count]=path_hash();
+        response_files[response_count++]=active[depth]=name;
+        while(*p) {
+            while(whitespace(*p)) p++;
+            if(!*p) break;
+            char *word=p,*out=p,quote=0;
+            while(*p && (quote || !whitespace(*p))) {
+                char c=*p++;
+                if(c=='\\') {
+                    if(!*p) return "dangling response escape";
+                    *out++=*p++;
+                } else if(c==quote) quote=0;
+                else if(!quote && (c=='\'' || c=='"')) quote=c;
+                else *out++=c;
+            }
+            if(quote || out-word>=4096) return "invalid response argument";
+            if(*p) p++;
+            *out=0;
+            const char *err=expand_arg(word,depth+1);
+            if(err) return err;
+        }
+        return 0;
+    }
+literal:
+    if(expanded==sizeof(paths)/sizeof(*paths)) return "too many arguments";
+    paths[expanded++]=arg;
+    return 0;
+}
+
+static int expand_args(int count) {
+    // files[] is unused until option parsing. Preserve not-yet-expanded
+    // operands there while replacing paths[] from left to right.
+    memcpy(files,paths,count*sizeof(*paths));
+    for(int i=0;i<count;i++) {
+        option_error=expand_arg(files[i],0);
+        if(option_error) return -1;
+    }
+    return expanded;
+}
+
+static int response_output(const char *name) {
+    if(!normalize(name,path_a)) return 1;
+    unsigned hash=path_hash();
+    for(unsigned i=0;i<response_count;i++)
+        if(response_hash[i]==hash && !distinct(response_files[i])) return 1;
+    return 0;
+}
+
+// Reject a conflict anywhere in a multi-file strip before its first write.
+static int protected_response(void) {
+    if(output_path) {
+        if(response_output(output_path)) return 1;
+    } else if(!dump_only()) {
+        for(int i=0;i<file_count;i++) if(response_output(files[i])) return 1;
+    }
+    for(int i=0;i<rule_count;i++)
+        if(rules[i].action==DUMP && response_output(rules[i].to)) return 1;
+    return 0;
+}
+
 static int writable(const char *path) {
     // MUTATE_STAT_PATH. A new file has no attributes yet. The transaction
     // still checks the directory, media and access rights at commit time.
@@ -3427,8 +3537,11 @@ static const char *convert(const char *src,const char *dst) {
 
 int object_main(const char *args,int strip) {
     int count=split_args(args);
+    if(count>0) count=expand_args(count);
     int action=count<0?0:options(count,strip);
     const char *tool=strip?"strip":"objcopy";
+    if(action==1 && response_count && protected_response())
+        option_error="would replace response file";
     if(option_error) {
         print(tool); print(": "); print(option_error); print("\r\n");
         return 1;
@@ -3462,7 +3575,8 @@ int object_main(const char *args,int strip) {
               "  --decompress-debug-sections  (ELF64 zlib DWARF)\r\n"
               "  --add-gnu-debuglink file\r\n"
               "  --dump-section name=file   --set-section-flags name=flags\r\n");
-        print("  -g  -x  -X  -R section  -N symbol  -K symbol  --keep-file-symbols  -v\r\n"
+        print("  @file  read options and operands from a response file\r\n"
+              "  -g  -x  -X  -R section  -N symbol  -K symbol  --keep-file-symbols  -v\r\n"
               "  -p  --preserve-dates  (copy access date and modification time)\r\n"
               "  -w  --wildcard  (enable symbol patterns, ! excludes matches)\r\n"
               "  --strip-dwo  (remove split DWARF sections)\r\n"
