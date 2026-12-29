@@ -17,11 +17,14 @@ typedef struct {
     int selected;
     unsigned origin;
     const char *container;
+    uint64_t mtime;
+    const byte *ownership;
 } Member;
 static Member members[MAX_MEMBERS];
 static char names[MAX_MEMBERS][256];
 static unsigned count,allocated;
 static int verbose;
+static int real_dates,newer_only,preserve_dates,replaced;
 static const char *target;
 static const byte magic[]="!<arch>\n";
 static const byte thin_magic[]="!<thin>\n";
@@ -92,12 +95,56 @@ static void release(const void *p) {
     if(p) process_call(49,(long)p,0,0);
 }
 
-/* Missing and unreadable must stay distinct when creating an archive. */
-static int snapshot(const char *path,const byte **bytes,unsigned *size) {
+/* The archive stores decimal Unix seconds. K64 exposes a broken-down
+   modification time without a time zone. Use the same UTC calendar as
+   the native C library, including leap days and the 2100 exception. */
+static unsigned year_start(unsigned year) {
+    unsigned y=year-1;
+    return 365*y+y/4-y/100+y/400-719162;
+}
+static unsigned month_days(unsigned year,unsigned month) {
+    static const byte days[]={31,28,31,30,31,30,31,31,30,31,30,31};
+    return days[month-1]+(month==2 && !(year%4) && (year%100 || !(year%400)));
+}
+static int file_seconds(uint64_t info,uint64_t *out) {
+    if(!info) { *out=0; return 1; }
+    unsigned y=info>>48,m=(info>>40)&255,d=(info>>32)&255;
+    unsigned hour=(info>>16)&255,min=(info>>8)&255,sec=info&255;
+    if(y<1970 || m<1 || m>12 || !d || d>month_days(y,m) ||
+       hour>=24 || min>=60 || sec>=60) return 0;
+    uint64_t days=year_start(y)+d-1;
+    for(unsigned i=1;i<m;i++) days+=month_days(y,i);
+    *out=days*86400+hour*3600+min*60+sec;
+    return *out<=999999999999ull;
+}
+static int fat_stamp(uint64_t stamp,unsigned *out) {
+    if(!stamp) { *out=0; return 1; }  /* unspecified deterministic date */
+    uint64_t day=stamp/86400;
+    if(day<year_start(1980) || day>=year_start(2108)) return 0;
+    unsigned y=1980,m=1,s=stamp%86400;
+    while(day>=year_start(y+1)) y++;
+    day-=year_start(y);
+    while(day>=month_days(y,m)) { day-=month_days(y,m); m++; }
+    *out=((y-1980)<<25)|(m<<21)|((unsigned)(day+1)<<16)|
+         ((s/3600)<<11)|((s/60%60)<<5)|(s%60/2);
+    return 1;
+}
+
+/* Missing and unreadable must stay distinct when creating an archive.
+   A skipped update must not read or allocate the old input's contents. */
+static int snapshot_date(const char *path,const byte **bytes,unsigned *size,
+                         uint64_t *stamp,const Member *prior) {
     uint64_t info[5];
     long status=ar_mutate(34,path,(long)info,sizeof(info));
-    if(status==-3) return 0;
-    if(status || (info[0]&16) || info[4]>LIMIT || info[4]>2*LIMIT-allocated) return -1;
+    if(status==-3) return prior?2:0;
+    if(status || (info[0]&16)) return -1;
+    if(stamp) {
+        uint64_t t=0;
+        if(real_dates && !file_seconds(info[3],&t)) return -1;
+        if(prior && t<=prior->mtime) return 2;
+        *stamp=t;
+    }
+    if(info[4]>LIMIT || info[4]>2*LIMIT-allocated) return -1;
     unsigned n=info[4];
     byte *buf=reserve(n);
     if(!buf || load_bounded(path,buf,n)!=n) return -1;
@@ -105,6 +152,10 @@ static int snapshot(const char *path,const byte **bytes,unsigned *size) {
     *bytes=buf;
     *size=n;
     return 1;
+}
+
+static int snapshot(const char *path,const byte **bytes,unsigned *size) {
+    return snapshot_date(path,bytes,size,0,0);
 }
 
 static int response_alias(const char *path);
@@ -130,8 +181,8 @@ static int publish(const char *path,const byte *data,unsigned size,int exclusive
     return finish_write(append_bytes(data,size));
 }
 
-static unsigned decimal(byte *dst,unsigned n) {
-    byte digits[10];
+static unsigned decimal(byte *dst,uint64_t n) {
+    byte digits[20];
     unsigned size=0;
     do { digits[size++]='0'+n%10; n/=10; } while(n);
     for(unsigned i=0;i<size;i++) dst[i]=digits[size-1-i];
@@ -506,6 +557,9 @@ static int parse(const byte *file,unsigned size,Member *list,char (*pool)[256],u
             m->name=pool[used++];
             m->selected=0; m->origin=origin; m->container=0;
             m->pos=pos; m->data=data+extra; m->size=n-extra;
+            m->mtime=0;
+            for(unsigned j=16;j<28 && h[j]!=' ';j++) m->mtime=m->mtime*10+h[j]-'0';
+            m->ownership=h+28;
         }
         pos+=HEADER+(proxy?0:aligned(n));
     }
@@ -905,6 +959,12 @@ static void header(byte *h,const char *name,unsigned n) {
     if(n&1) h[HEADER+n]='\n';
 }
 
+static void member_date(byte *h,const Member *m) {
+    if(!real_dates) return;
+    decimal(h+16,m->mtime);
+    if(m->ownership) copy(h+28,m->ownership,20);
+}
+
 /* Darwin marks the directory SORTED when it expects a binary search.
    Original string offsets break ties in physical member order. */
 static int ranlib_less(const byte *a,const byte *b,const byte *names,unsigned width) {
@@ -1069,6 +1129,7 @@ static int rebuild(int indexed,int create) {
             /* Only the proxy header is present. Its size describes the
                external file, so it has no local data or alignment byte. */
             header(h,"/",0);
+            member_date(h,m);
             decimal(h+48,m->size);
             unsigned at=1+decimal(h+1,m->longoff);
             if(m->origin) {
@@ -1085,12 +1146,14 @@ static int rebuild(int indexed,int create) {
         if(ar_format.bsd) {
             unsigned pad=ar_format.darwin?(-m->size&7):0;
             bsd_header(h,m->name,m->longoff,m->size+pad);
+            member_date(h,m);
             byte *body=h+HEADER+m->longoff;
             for(unsigned j=0;j<pad;j++) body[m->size+j]='\n';
             pos+=HEADER+aligned(m->longoff+m->size+pad);
             continue;
         }
         header(h,"",m->size);
+        member_date(h,m);
         unsigned n=length(m->name);
         if(gnu_long(m->name,n)) {
             h[0]='/';
@@ -1153,11 +1216,15 @@ static void reposition(unsigned at,char op,const char *anchor,int after) {
 }
 
 static int add_ref(const char *path,const char *inner,unsigned origin,const byte *data,
-                   unsigned size,char op,const char *anchor,int after) {
+                   unsigned size,uint64_t stamp,char op,const char *anchor,int after) {
     if(!path) return error("invalid thin reference",0);
     const char *name=origin?thin_keep(inner,length(inner)+1):path;
     if(!name) return error("thin input too large",path);
     int at=op=='q'?-1:locate(name,1);
+    if(newer_only && at>=0 && stamp<=members[at].mtime) {
+        members[at].selected=1;
+        return 0;
+    }
     if(at<0 && count==MAX_MEMBERS) return error("too many members",0);
     unsigned slot=at<0?count++:(unsigned)at;
     Member *m=members+slot;
@@ -1167,7 +1234,10 @@ static int add_ref(const char *path,const char *inner,unsigned origin,const byte
     m->container=origin?path:0;
     m->origin=origin;
     m->size=size;
+    m->mtime=stamp;
+    m->ownership=0;
     m->selected=1;
+    replaced=1;
     if(anchor) reposition(slot,op,anchor,after);
     if(verbose) action(at<0?'a':'r',name);
     return 0;
@@ -1179,7 +1249,8 @@ static int add_thin(const char *path,char op,const char *anchor,int after) {
     if(!ref) return error("invalid thin input",path);
     const byte *data;
     unsigned size;
-    if(snapshot(path,&data,&size)!=1) return error("cannot read",path);
+    uint64_t stamp;
+    if(snapshot_date(path,&data,&size,&stamp,0)!=1) return error("cannot read",path);
     if(size>=8 && (equal(data,magic,8) || equal(data,thin_magic,8))) {
         if(!source) source=(MriInput *)reserve(sizeof *source);
         Format f;
@@ -1190,10 +1261,10 @@ static int add_thin(const char *path,char op,const char *anchor,int after) {
         for(unsigned j=0;j<source->n;j++) {
             Member *m=source->list+j;
             const char *name=f.thin?new_ref(ref_name(m),path):ref;
-            if(add_ref(name,m->name,f.thin?m->origin:m->pos,m->data,m->size,
+            if(add_ref(name,m->name,f.thin?m->origin:m->pos,m->data,m->size,m->mtime,
                        op,anchor,after)) return 1;
         }
-    } else if(add_ref(ref,0,0,data,size,op,anchor,after)) return 1;
+    } else if(add_ref(ref,0,0,data,size,stamp,op,anchor,after)) return 1;
     release(data);
     allocated-=size;
     return 0;
@@ -1218,9 +1289,14 @@ static int update(int first,int argc,char op,const char *anchor,int after) {
         if(at<0 && count==MAX_MEMBERS) return error("too many members",0);
         unsigned slot=at<0?count++:(unsigned)at;
         Member *m=members+slot;
-        if(snapshot(paths[i],&m->data,&m->size)!=1) return error("cannot read",paths[i]);
+        int result=snapshot_date(paths[i],&m->data,&m->size,&m->mtime,
+                                 newer_only && at>=0?m:0);
+        if(result==2) { m->selected=1; continue; }
+        if(result!=1) return error("cannot read",paths[i]);
         m->name=name;
+        m->ownership=0;
         m->selected=1;
+        replaced=1;
         if(anchor) reposition(slot,op,anchor,after);
         if(verbose) action(at<0?'a':'r',name);
     }
@@ -1296,6 +1372,9 @@ static int extract(unsigned total,const char *script) {
     static unsigned hash[MAX_MEMBERS];
     for(unsigned i=0;i<total;i++) {
         const char *name=members[extraction[i]].name;
+        unsigned stamp;
+        if(preserve_dates && !fat_stamp(members[extraction[i]].mtime,&stamp))
+            return error("date outside FAT range",name);
         if(folded(base(name),base(target))) return error("would replace archive",name);
         if(script && folded(base(name),base(script))) return error("would replace script",name);
         if(response_alias(name)) return error("would replace response file",name);
@@ -1314,6 +1393,11 @@ static int extract(unsigned total,const char *script) {
         Member *m=members+extraction[i];
         const char *path=extract_path(m->name,0);
         if(!path || !publish(path,m->data,m->size,0)) return error("cannot extract",m->name);
+        if(preserve_dates) {
+            unsigned stamp;
+            if(!fat_stamp(m->mtime,&stamp) || ar_mutate(16,path,stamp,0))
+                return error("cannot set extracted date",m->name);
+        }
         if(verbose) action('x',m->name);
     }
     return 0;
@@ -1748,10 +1832,11 @@ static int mri_run(const char *file) {
 }
 
 static int usage(void) {
-    print("Usage: ar [-]op[abiNPcsSvDT] [pos|count] archive [files...]\r\n"
+    print("Usage: ar [-]op[abiNPcsSvDUTuo] [pos|count] archive [files...]\r\n"
           " r replace  q append  m move  d delete  t list  x extract  p print\r\n"
           " r/m: a after pos, b/i before pos   d/x: N instance count\r\n"
           " s index  S omit index  c quiet create  v verbose  D deterministic\r\n"
+          " U store dates   ru replace only newer files   xo restore dates\r\n"
           " T or --thin: external members   P: store and match full paths\r\n"
           " @file: read arguments from a response file\r\n"
           " ar -M [script]   MRI librarian commands from a file or stdin\r\n");
@@ -1761,7 +1846,7 @@ static int usage(void) {
 int tool_main(const char *args) {
     int argc=split_args(args),i=0,quiet=0,indexed=1,force=0;
     char op=0,position=0;
-    int numbered=0,mri=0,thin=0;
+    int numbered=0,mri=0,thin=0,dates=0;
     unsigned occurrence=1;
     const char *anchor=0;
     if(argc<0) return usage();
@@ -1780,7 +1865,10 @@ int tool_main(const char *args) {
             else if(*p=='v') verbose=1;
             else if(*p=='T') thin=1;
             else if(*p=='P') full_path=1;
-            else if(*p=='D') continue;
+            else if(*p=='D') dates=-1;
+            else if(*p=='U') dates=1;
+            else if(*p=='u') newer_only=1;
+            else if(*p=='o') preserve_dates=1;
             else if(*p=='s') force=1;
             else if(*p=='S') indexed=0;
             else if(*p=='M' && !mri) mri=1;
@@ -1790,7 +1878,11 @@ int tool_main(const char *args) {
             else return usage();
         }
     }
+    if(newer_only && (op!='r' || dates<0)) return error("u requires r without D",0);
+    if(preserve_dates && op!='x') return error("o requires x",0);
+    real_dates=dates>0 || newer_only;
     if(mri) {
+        if(real_dates) return usage();
         if(op || force || !indexed || numbered || position || quiet || thin || full_path) return usage();
         if(i<argc && same(paths[i],"<")) {
             if(++i==argc) return usage();
@@ -1836,6 +1928,7 @@ int tool_main(const char *args) {
         if(op=='m' && i==argc && !force) return 0;
         if(!found && !quiet) { print("ar: creating "); print(target); print("\r\n"); }
         if(update(i,argc,op,anchor,position=='a')) return 1;
+        if(found && newer_only && !replaced && !force && indexed) return 0;
     } else {
         if(op!='s' && selected_members(i,argc,op,occurrence)) return 1;
         if(op!='d' && !force) return 0;

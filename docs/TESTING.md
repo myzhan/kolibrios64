@@ -3367,6 +3367,10 @@ python3 -B tests/stage2-desktop/check-objcopy-prefix.py --bin-dir build/fasm2 --
 - `ar` 用 66 条客机命令检查 `P` 选项、GNU 和 BSD 归档、薄归档、同名成员匹配、提取冲突与 KTCC 链接。LLVM 复核 GNU 文件名表和符号索引。
 - `objcopy` 用 20 条客机命令检查 `--prefix-sections` 和 `--prefix-alloc-sections`，核对重定位、节组、归档索引、COFF 和失败时的输出保护。LLVM 对照覆盖分配节前缀。移除 `--require-llvm` 后，未找到 LLVM 工具时仍可运行客机检查。
 
+### ar 时间戳和增量更新
+
+运行 `python3 -B tests/stage2-desktop/check-ar-times.py --bin-dir build/fasm2 --require-llvm`。35 条客机命令检查默认确定性归档、`U` 保存时间、`ru` 仅替换更新的成员、`xo` 恢复修改时间，以及重复文件名和损坏输入。日期覆盖闰日、2100 年和 FAT 上界 2107 年，精度为两秒。KTCC 链接执行结果应从 11 变为 42。LLVM 检查更新后的成员目录和符号索引。省略 `--require-llvm` 可在缺少 LLVM 时单独执行客机检查。
+
 ### KTCC 节组与薄归档联动
 
 ```sh

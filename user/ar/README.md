@@ -39,7 +39,34 @@ name selects the first remaining occurrence by basename, or full name with `P`.
 Repeated names select successive occurrences. The modifiers are `v` for
 verbose output, `c` for quiet creation, `s` for indexing, `S` to omit the
 index on write and `D` for deterministic headers. Updates rebuild the map
-by default. Timestamps and owner IDs are zero and the mode is 100644.
+by default. The default deterministic mode stores zero timestamps and
+owner IDs and uses mode 100644.
+
+## Incremental updates and extraction dates
+
+```text
+ar rUc /lib.a /a/item.o
+ar ru /lib.a /b/item.o
+ar xo /lib.a item.o
+```
+
+`U` records modification times as Unix seconds using a UTC calendar.
+New members have owner and group IDs zero and mode 100644. On rebuild,
+retained members keep their stored time, IDs and mode. Use `sU` to retain
+these fields while reindexing. Index headers always use zero timestamps.
+MRI scripts use deterministic output.
+
+`ru` enables `U` and replaces a matching member only if its input is
+strictly newer. An absent input is skipped only when the member already
+exists in an ordinary archive. An update that skips all inputs leaves
+the archive untouched unless an index change was requested. Use `u`
+with `r` and omit `D`.
+
+`xo` restores the modification time and access date of extracted members.
+The FAT clock covers 1980 through 2107 and rounds odd seconds down.
+A zero timestamp indicates an unspecified date. The extractor checks
+all selected timestamps before writing any files. A filesystem error
+while setting a date leaves the newly extracted contents in place.
 
 ## Full member paths
 
@@ -298,6 +325,7 @@ python3.12 -Bu tests/stage2-desktop/check-ar-coff.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-bsd.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-thin.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-ar-paths.py --bin-dir build/fasm2
+python3.12 -Bu tests/stage2-desktop/check-ar-times.py --bin-dir build/fasm2 --require-llvm
 ```
 
 The regression compiles two dependent objects inside the guest, builds an
