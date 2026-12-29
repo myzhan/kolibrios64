@@ -301,9 +301,11 @@ cfl_match_pipe:
         ret
 
 ; Native DPCD and EDID transactions. EAX is the wire header, MSB first.
-; EDID reads collect the remaining bytes from DATA2..5 after ACK. Read
-; 1..3 bytes or write 1..5 bytes (EDX then R8B in little endian order).
-; Return the payload, zero on write ACK or -1. Never overwrite busy AUX.
+; DPCD reads require the full 1..3 bytes. I2C reads accept 1..requested
+; bytes (up to 16). EDX returns the payload length, EAX the first three
+; bytes. Fetch any remaining bytes from DATA2..5 before the next request.
+; Writes take 1..5 bytes (EDX then R8B in little endian order).
+; Return zero on write ACK or -1 on error. Never overwrite busy AUX.
 CFL_AUX_ACK = 0x52000000                ; DONE, TIME_OUT_ERROR, RECEIVE_ERROR (W1C)
 CFL_AUX_READ = 0x80000000 or CFL_AUX_ACK or (3 shl 26) or (4 shl 20) or (17 shl 5) or 31
 cfl_aux_read:
@@ -372,9 +374,15 @@ cfl_aux_write:
         jmp     .out
 .data:
         movzx   ecx, bl
-        add     ecx, 2                 ; payload plus response byte
-        cmp     ecx, edx
-        jne     .bad
+        inc     ecx
+        dec     edx                    ; exclude the ACK
+        jz      .bad                   ; no forward progress
+        cmp     edx, ecx
+        ja      .bad
+        je      .payload
+        test    ebx, ebx               ; native AUX cannot be short
+        js      .bad
+.payload:
         shr     eax, 8
         jmp     .out
 .defer:

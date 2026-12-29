@@ -68,6 +68,10 @@ fixture_cfl_aux:
         mov     dword [rsi+4], 0x20000000
         ret
 .ready:
+        cmp     byte [fixture_dpcd_partial], 0
+        je      .full
+        mov     dword [rsi], 0x40300000
+.full:
         mov     dword [rsi+4], 0x001214c4
         ret
 .link:

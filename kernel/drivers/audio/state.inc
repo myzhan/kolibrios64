@@ -119,6 +119,8 @@ hda_dp_attempt db 0
 hda_dp_block_no db 0
 hda_dp_last_block db 0
 hda_dp_block_tries db 0
+hda_dp_block_used db 0              ; received byte count within this block
+hda_dp_read_max db 0                ; limit for the next slice when used > 0
 hda_dp_amp_channels db 0            ; channels to restore on the selected DP pin
 hda_dp_amp_saved dw 0               ; original left/right gain and mute
 hda_dp_amp_target dw 0              ; unmuted 0 dB, duplicated for mono reads

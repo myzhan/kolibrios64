@@ -1,8 +1,8 @@
 ; Model an E-DDC sink. MOT states: idle, segment selected, reading.
 ; A STOP discards the segment, including after a NACK or a short read.
 fixture_edid:
-        cmp     ebx,0x10005000
-        je      .abort
+        cmp     byte [fixture_abort_expected],0
+        jne     .abort
         mov     eax,[rsi+8]
         shr     eax,24
         cmp     ebx,0x40003000
@@ -19,6 +19,7 @@ fixture_edid:
         cmp     byte [fixture_nack],0
         je      .ack
         dec     byte [fixture_nack]
+        mov     byte [fixture_abort_expected],1
         mov     dword [rsi],0x40100000
         mov     dword [rsi+4],0x40000000
         ret
@@ -29,8 +30,7 @@ fixture_edid:
         jne     .bad
         cmp     byte [fixture_mot],2
         je      .bad
-        test    al,127
-        jnz     .bad
+        mov     byte [fixture_slice],0
         mov     ah,[fixture_segment]
         mov     edx,eax
         shr     edx,7
@@ -47,6 +47,9 @@ fixture_edid:
         mov     dword [rsi+4],0
         ret
 .abort:
+        cmp     ebx,0x10005000
+        jne     .bad
+        mov     byte [fixture_abort_expected],0
         cmp     byte [fixture_mot],0
         je      .bad
         inc     dword [fixture_aborts]
@@ -61,28 +64,63 @@ fixture_edid:
         cmp     r13d,0xde40023f
         jne     .bad
         mov     eax,[fixture_offset]
-        mov     ecx,0x5000500f
+        inc     byte [fixture_slice]
+        cmp     byte [fixture_slice],8
+        ja      .bad
+        movzx   r9d,bl
+        inc     r9d
+        cmp     r9d,16
+        ja      .bad
         mov     edx,eax
         and     edx,127
-        cmp     edx,112
-        jne     .verify
-        mov     ecx,0x1000500f
+        add     edx,r9d
+        cmp     edx,128
+        ja      .bad
+        je      .stop
+        cmp     byte [fixture_slice],8
+        je      .stop
+        mov     ecx,0x50005000
+        jmp     .verify
+.stop:
+        mov     ecx,0x10005000
         mov     byte [fixture_mot],0
         mov     byte [fixture_segment],0
 .verify:
+        or      cl,bl
         cmp     ecx,ebx
         jne     .bad
         mov     r8,[fixture_data]
         add     r8,rax
-        add     dword [fixture_offset],16
-        mov     dword [rsi],0x41100000
-        cmp     dword [fixture_short],-2     ; asleep, HPD high, short AUX
-        je      .short
+        cmp     dword [fixture_short],-2     ; asleep, ACK without data
+        je      .empty
         cmp     eax,[fixture_short]
-        jne     .payload
+        jne     .overrun
         mov     dword [fixture_short],-1
-.short:
-        mov     dword [rsi],0x41000000
+.empty:
+        xor     r9d,r9d
+        jmp     .fault
+.overrun:
+        cmp     eax,[fixture_overrun]
+        jne     .limited
+        inc     r9d
+.fault:
+        cmp     byte [fixture_mot],0
+        setne   [fixture_abort_expected]
+        jmp     .length
+.limited:
+        cmp     eax,[fixture_truncate]
+        jne     .cap
+        dec     r9d
+.cap:
+        movzx   ecx,byte [fixture_cap]
+        cmp     r9d,ecx
+        cmova   r9d,ecx
+        add     [fixture_offset],r9d
+.length:
+        inc     r9d
+        shl     r9d,20
+        or      r9d,0x40000000
+        mov     [rsi],r9d
 .payload:
         ; Scanout crosses a frame boundary during the final AUX read
         ; of the single-CTA sink, before AUDIO_OUTPUT_ENABLE is set.
@@ -409,7 +447,7 @@ fixture_dp_audio:
         call    fixture_dp_scan
         cmp     byte [hda_dp_state],DP_SYNC
         jne     .bad
-        cmp     dword [fixture_reads],10      ; 0..6, two bad sums, one short read
+        cmp     dword [fixture_reads],10      ; 0..6, two bad sums, one empty read
         jne     .bad
         cmp     dword [fixture_segments],9    ; every attempt on blocks 2..6
         jne     .bad
@@ -417,6 +455,9 @@ fixture_dp_audio:
         jne     .bad
         cmp     dword [fixture_offset],7*128
         jne     .bad
+        mov     ebp,155
+        call    fixture_dp_short_reads
+        jc      .bad
         mov     ebp,28
         mov     byte [fixture_reject],1
         mov     dword [r14+0x70040],0
@@ -511,12 +552,20 @@ fixture_dp_audio:
         cmp     dword [fixture_offset],32768
         jne     .bad
 
-        ; Interrupt a scan after the base and disconnect during sync.
+        ; Unplug during a partial base block, then disconnect during sync.
         mov     ebp,33
         add     qword [fixture_time],IRQ_TICK_HZ
+        mov     byte [fixture_cap],3
         call    fixture_dp_poll
+        cmp     byte [hda_dp_block_used],24
+        jne     .bad
+        cmp     byte [fixture_mot],0
+        jne     .bad
         mov     dword [r14+0xc4000],0
         call    fixture_dp_poll
+        cmp     byte [hda_dp_block_used],0
+        jne     .bad
+        mov     byte [fixture_cap],16
         lea     rax,[fixture_single]
         mov     [fixture_data],rax
         mov     dword [r14+0xc4000],1 shl 22
@@ -924,4 +973,92 @@ fixture_dp_amp:
         inc     dword [r14+0x70040]
         call    fixture_dp_poll
         add     rsp,40
+        ret
+
+; The same sink has a segment-3 CTA at odd block 7. Limit every read
+; to 1..15 bytes. Compare all 128 bytes, including the final checksum.
+fixture_dp_short_reads:
+        app_enter
+        lea     rsi,[r14+CFL_AUX+0x100]
+        mov     byte [fixture_dpcd_partial],1
+        mov     eax,0x90000002
+        call    cfl_aux_read
+        cmp     eax,-1
+        jne     .bad
+        mov     byte [fixture_dpcd_partial],0
+        mov     byte [hda_dp_block_no],7
+        mov     byte [fixture_cap],1
+.limit:
+        mov     ebx,16
+.poll:
+        call    hda_dp_block
+        cmp     byte [fixture_mot],0
+        jne     .bad
+        cmp     eax,-2
+        jne     .done
+        movzx   ecx,byte [hda_dp_block_used]
+        add     ecx,7*128
+        cmp     ecx,[fixture_offset]
+        jne     .bad
+        dec     ebx
+        jnz     .poll
+        jmp     .bad
+.done:
+        test    eax,eax
+        jnz     .bad
+        cmp     dword [fixture_offset],8*128
+        jne     .bad
+        cmp     byte [hda_dp_block_used],0
+        jne     .bad
+        push    rsi
+        lea     rsi,[fixture_multi+7*128]
+        lea     rdi,[hda_dp_edid]
+        mov     ecx,128
+        repe cmpsb
+        pop     rsi
+        jne     .bad
+        inc     byte [fixture_cap]
+        cmp     byte [fixture_cap],16
+        jb      .limit
+
+        ; The last transaction already sent STOP. Resume at offset 255.
+        mov     dword [fixture_truncate],7*128+112
+        call    hda_dp_block
+        cmp     eax,-2
+        jne     .bad
+        cmp     byte [hda_dp_block_used],127
+        jne     .bad
+        mov     dword [fixture_truncate],-1
+        call    hda_dp_block
+        test    eax,eax
+        jnz     .bad
+        cmp     dword [fixture_offset],8*128
+        jne     .bad
+        ; Overlong response on a continuation must discard the prefix.
+        mov     byte [fixture_cap],5
+        call    hda_dp_block
+        cmp     eax,-2
+        jne     .bad
+        mov     byte [fixture_cap],16
+        mov     dword [fixture_overrun],7*128+40
+        call    hda_dp_block
+        cmp     eax,-1
+        jne     .bad
+        cmp     byte [hda_dp_block_used],0
+        jne     .bad
+        cmp     byte [fixture_mot],0
+        jne     .bad
+        mov     dword [fixture_overrun],-1
+        mov     byte [hda_dp_block_no],6
+        call    hda_dp_block
+        test    eax,eax
+        jnz     .bad
+        cmp     dword [fixture_error],0
+        jne     .bad
+        app_leave
+        clc
+        ret
+.bad:
+        app_leave
+        stc
         ret

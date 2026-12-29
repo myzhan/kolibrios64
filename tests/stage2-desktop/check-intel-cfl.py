@@ -195,6 +195,12 @@ fixture_segments dd 0
 fixture_aborts dd 0
 fixture_reads dd 0
 fixture_short dd -1
+fixture_cap db 16
+fixture_slice db 0
+fixture_abort_expected db 0
+fixture_truncate dd -1
+fixture_overrun dd -1
+fixture_dpcd_partial db 0
 fixture_offset dd 0
 fixture_data dq fixture_single
 ''' + edid_fixtures() + '''
@@ -297,7 +303,7 @@ fixture_regs rb 0xc5000'''),
         assert sum(63 <= b-a <= 65 for a, b in zip(crossings, crossings[1:])) >= 220
     print('PASS F8 guest PCM via QEMU HDA, left then right at 750 Hz')
     print('PASS simulated Coffee Lake DP, fallback, AUX, hotplug, HPD-high retraining backoff, multi-block EDID, '
-          'DDC segments, malformed CTA, DisplayID 1.3/2.0 audio, retries, HDA mirror, '
+          'DDC segments, 1..15 byte replies, partial STOP, malformed replies, malformed CTA, DisplayID 1.3/2.0 audio, retries, HDA mirror, '
           'DP route, PCM IEC coding type, format, full packet restore, '
           'InfoFrame transmit loss and recovery, '
           'Intel vendor enable recovery, AFG, pin and converter D0 checks and DMA restart, '

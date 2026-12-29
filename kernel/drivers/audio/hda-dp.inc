@@ -128,6 +128,7 @@ hda_dp_rescan:
         mov     byte [hda_dp_incomplete],0
         mov     byte [hda_dp_stalled],0
         mov     byte [hda_dp_block_no],0
+        mov     byte [hda_dp_block_used],0
         mov     byte [hda_dp_block_tries],0
         mov     byte [hda_dp_state],DP_WAIT
         ret
@@ -516,11 +517,15 @@ hda_dp_clock:
         ret
 
 ; Like drm_do_probe_ddc_edid, omit the segment write for blocks 0 and 1.
-; Each new transaction (including a retry) selects its own segment. MOT
-; spans the segment, offset and all but the last 16-byte read.
+; Re-select segment and byte offset after each STOP. A sink may ACK a
+; shorter read. Keep the received prefix across ticks, but never leave
+; the bus held or issue more than eight data requests per poll.
 hda_dp_block:
         app_enter
         lea     rdi,[hda_dp_edid]
+        movzx   r12d,byte [hda_dp_block_used]
+        add     rdi,r12
+        mov     byte [hda_dp_block_used],0   ; restart at zero on error
         movzx   edx,byte [hda_dp_block_no]
         shr     edx,1
         jz      .offset
@@ -532,44 +537,73 @@ hda_dp_block:
         movzx   edx,byte [hda_dp_block_no]
         and     edx,1
         shl     edx,7
+        or      edx,r12d
         mov     eax,0x40005000
         call    cfl_aux_write
         test    eax,eax
         jnz     .abort
         mov     ebx,8
+        mov     ebp,16
+        test    r12d,r12d
+        jz      .next
+        movzx   ebp,byte [hda_dp_read_max]
 .next:
-        mov     eax,0x5000500f
-        cmp     ebx,1
-        jne     .read
-        mov     eax,0x1000500f
+        mov     r13d,128
+        sub     r13d,r12d
+        cmp     r13d,ebp
+        cmova   r13d,ebp
+        lea     eax,[r13+0x50005000-1]
+        dec     ebx
+        jz      .stop
+        lea     ecx,[r12+r13]
+        cmp     ecx,128
+        jb      .read
+.stop:
+        and     eax,not 0x40000000
 .read:
+        mov     r13d,eax
         call    cfl_aux_read
         cmp     eax,-1
-        je      .abort
-        mov     [rdi],eax
-        mov     ecx,8
+        je      .failed
+        mov     ebp,edx                     ; adapt to a shorter response
+        add     r12d,edx
+        mov     ecx,3                       ; first word also held the ACK
+        mov     r8d,8
 .copy:
-        mov     edx,[rsi+rcx]
-        bswap   edx
-        mov     [rdi+rcx-5],edx
-        add     ecx,4
-        cmp     ecx,20
-        jb      .copy
-        mov     eax,[rsi+20]
-        shr     eax,24
-        mov     [rdi+15],al
-        add     rdi,16
-        dec     ebx
+        stosb
+        dec     edx
+        jz      .received
+        shr     eax,8
+        dec     ecx
+        jnz     .copy
+        mov     eax,[rsi+r8]
+        bswap   eax
+        add     r8d,4
+        mov     ecx,4
+        jmp     .copy
+.received:
+        cmp     r12d,128
+        je      .complete
+        test    r13d,0x40000000
         jnz     .next
+        mov     [hda_dp_read_max],bpl
+        mov     [hda_dp_block_used],r12b
+        mov     eax,-2
+        jmp     .out
+.complete:
         xor     eax,eax
         mov     ecx,128
 .sum:
         add     al,[rdi+rcx-129]
         loop    .sum
         jmp     .out
+.failed:
+        test    r13d,0x40000000
+        jz      .error
 .abort:
         mov     eax,0x10005000             ; release the I2C bus
         call    cfl_aux_read
+.error:
         mov     eax,-1
 .out:
         app_leave
@@ -583,6 +617,8 @@ hda_dp_edid_pcm:
         shl     esi,8
         lea     rsi,[r14+rsi+CFL_AUX]
         call    hda_dp_block
+        cmp     eax,-2
+        je      .pending
         test    eax,eax
         jnz     .retry
         lea     rdi,[hda_dp_edid]
