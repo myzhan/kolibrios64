@@ -14,7 +14,8 @@ suite, bsd, ROOT, AR, RANLIB, MAGIC, member, inspect = (
     ran[k] for k in ('suite', 'bsd', 'ROOT', 'AR', 'RANLIB', 'MAGIC', 'member', 'inspect'))
 coff = runpy.run_path(str(HERE/'check-ar-coff.py'))
 windows = runpy.run_path(str(HERE/'check-ar-windows.py'))['inspect']
-UPSTREAM = ROOT.parent/'kolibrios/programs/develop/clink/test'
+REFERENCE = Path(os.environ.get('K64_KTCC_REFERENCE', ROOT.parent/'kolibrios/programs/develop/ktcc'))
+UPSTREAM = REFERENCE.resolve().parent/'clink/test'
 LEGACY = ('a.obj', 'b.obj', 'rel.obj')
 
 

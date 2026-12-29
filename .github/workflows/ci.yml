@@ -58,7 +58,7 @@ jobs:
         env:
           K64_NATIVE_TEST: ${{ startsWith(matrix.suite, 'qemu-') && '1' || '0' }}
         run: ./build_fasm2.sh
-      - name: Fetch original KTCC regression inputs
+      - name: Fetch original compiler and object-tool regression inputs
         if: matrix.suite == 'qemu-desktop'
         uses: actions/checkout@v5
         with:
@@ -68,6 +68,14 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /programs/develop/clink/test/a.obj
+            /programs/develop/clink/test/b.obj
+            /programs/develop/clink/test/rel.obj
+            /programs/develop/libraries/menuetlibc/src/libc/ansi/stdlib/malloc.c
+            /contrib/sdk/sources/newlib/libc/include/string.h
+            /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavutil/atomic.h
+            /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavutil/atomic_gcc.h
+            /contrib/sdk/sources/libdrm/xf86atomic.h
             /programs/develop/ktcc/source/tests/
             /programs/develop/ktcc/bin/lib/*.def
             /programs/develop/ktcc/libc.obj/source/stdio/rename.c
