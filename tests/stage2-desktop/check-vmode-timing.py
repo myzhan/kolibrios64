@@ -12,10 +12,12 @@ HOST = r"""
 #include "vmode.c"
 
 unsigned pixels[WIDTH*HEIGHT];
-static unsigned checked, scenario;
+static unsigned checked, scenario, toggle;
 long native_call(long service, long op, long cmd, long dest, long bytes)
 {
-    assert(service == SYS_SYSTEM && op == DISPLAY_MODE && cmd == 11);
+    assert(service == SYS_SYSTEM && op == DISPLAY_MODE);
+    if (cmd == 13) { assert(dest == (toggle == 0)); ++toggle; return 0; }
+    assert(cmd == 11);
     assert(dest == (long)&stats && bytes == sizeof(stats));
     if (scenario == 1) return -7;
     stats = (struct Samples){ .count=71, .period=100000, .hz=6000000 };
@@ -29,13 +31,14 @@ long native_call(long service, long op, long cmd, long dest, long bytes)
         s->motion=(scenario == 2 || i == 15) ? 0 : 12000;
         s->flags=5 | ((i==57 ? 3 : 0)<<8);
         if (!scenario && i%3==0) s->flags |= 8 | ((uint64_t)(i+1)*6000<<16);
+        if (!scenario && i%6==0) s->flags |= 16;
         if (i==13) s->flags |= 8; /* Still pending, no latency sample. */
     }
     return 0;
 }
 unsigned key_event(void) { return 0; }
 unsigned click_event(void) { return 0; }
-long query_display(struct Display *d) { (void)d; return 0; }
+long query_display(struct Display *d) { (void)d; return 3840 | 2160<<16; }
 long query_dp_link(struct DpLink *d) { (void)d; return -1; }
 void present(unsigned w, unsigned h) { assert(w==WIDTH && h==HEIGHT); }
 void draw_text(unsigned x, unsigned y, unsigned c, const char *s)
@@ -53,6 +56,8 @@ void draw_text(unsigned x, unsigned y, unsigned c, const char *s)
     if (x==262 && y==186) { assert(!strcmp(s,scenario==2 ? "No samples" : "16.7 ms")); checked |= 32; }
     if (x==262 && y==212) { assert(!strcmp(s,scenario==2 ? "No samples" : "31.0 ms")); checked |= 256; }
     if (x==412 && y==212) { assert(!strcmp(s,"61.0 ms") && c==RED); checked |= 512; }
+    if (x==16 && y==236)
+        assert(strstr(s, scenario==2 ? "CPU copy 1   GPU 0" : "CPU copy 12   GPU 11"));
     if (x==16 && y==258) { assert(strstr(s,"Peak helpers 3")); checked |= 128; }
     if (x==16 && y==284) {
         assert(!strcmp(s, scenario==2 ? "Drag >1.5x 0/0   Max --   Work P95 --" :
@@ -76,6 +81,12 @@ int main(void)
     assert(timing);
     click(406 | 18<<16);
     assert(!timing);
+    scanout=3840 | 2160<<16;
+    display_info.flags=GOP | INTEL_DP | VIEWPORT | FLIP_WANTED;
+    assert(key(0x3000,GOP) && toggle==1);
+    display_info.flags |= BLT_WANTED;
+    click(410 | 214<<16);
+    assert(toggle==2);
 }
 """
 

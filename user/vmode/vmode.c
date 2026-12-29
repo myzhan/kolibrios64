@@ -17,7 +17,8 @@ enum { PREVIEW = 1, KEEP = 2, REVERT = 3, LIMIT_GET = 4, LIMIT_SET = 5, LOGICAL_
        PENDING = 0x200, OWN_PREVIEW = 0x400, FOLLOWING = 0x800, INTEL_DP = 0x1000,
        VIEWPORT = 0x2000, VIEWPORT_SHIFT = 14, VIEWPORT_SET = 10,
        INSET_SUPPORTED = 0x10000, INTEL_CURSOR = 0x20000, GOP_WC = 0x40000,
-       FLIP_SET = 12, FLIP_WANTED = 0x80000, FLIP_LIVE = 0x100000, FLIP_FAULT = 0x200000 };
+       FLIP_SET = 12, FLIP_WANTED = 0x80000, FLIP_LIVE = 0x100000, FLIP_FAULT = 0x200000,
+       BLT_SET = 13, BLT_WANTED = 0x400000, BLT_LIVE = 0x800000, BLT_FAULT = 0x1000000 };
 enum { FIT = 0, FILL = 1, SAFE = 2, INSET = 3,
        VIEW_X = 336, VIEW_Y = 40, VIEW_W = 216, INSET_Y = 134 };
 enum { PAPER = 0xf0f0f0, INK = 0x121212, GREY = 0xe2e4e8, WHITE = 0xffffff,
@@ -256,6 +257,11 @@ static void draw_viewport(void)
                    flags & FLIP_FAULT ? "F12  Flip unavailable" :
                    flags & FLIP_LIVE ? "F12  Flip live / Off" :
                    flags & FLIP_WANTED ? "F12  Flip armed / Off" : "F12  Try page flips");
+            if (flags & (FLIP_WANTED | BLT_FAULT))
+                draw_text(VIEW_X, 210, flags & BLT_FAULT ? RED : ACCENT,
+                          flags & BLT_FAULT ? "GPU copy unavailable" :
+                          flags & BLT_LIVE ? "B  GPU copy live / Off" :
+                          flags & BLT_WANTED ? "B  Testing GPU copy" : "B  Try GPU copy");
             draw_text(VIEW_X, 256, ACCENT, display_info.flags & GOP_WC ?
                       "Framebuffer: PAT WC" : "Framebuffer: default");
             draw_text(VIEW_X, 230, ACCENT, display_info.flags & INTEL_CURSOR ?
@@ -330,7 +336,7 @@ static void draw_timing(void)
 {
     char text[68];
     unsigned compose[64], submit[64], motion[64], intervals[64];
-    unsigned streamed = 0, latch[64], confirmed = 0;
+    unsigned streamed = 0, gpu = 0, latch[64], confirmed = 0;
     unsigned work[64], measured = 0, late = 0;
     unsigned drags = 0, pairs = 0, pipe = 0, partial = 0, watchdog = 0, helpers = 0;
     draw_text(16, 14, ACCENT, "GOP frame timing");
@@ -350,7 +356,8 @@ static void draw_timing(void)
         watchdog += (s->flags&3) == 2;
         partial += (s->flags&4) != 0;
         if (s->flags&8) {
-            ++streamed;
+            if (s->flags&16) ++gpu;
+            else ++streamed;
             if (s->flags >> 16) latch[confirmed++] = tenths(s->flags >> 16);
         }
         unsigned active = (s->flags >> 8) & 255;
@@ -383,7 +390,8 @@ static void draw_timing(void)
     p = number(append(text, "Partial "), partial);
     p = number(append(p, "     Pipe paced "), pipe);
     p = number(append(p, "     Watchdog "), watchdog);
-    number(append(p, "    Streamed "), streamed);
+    p = number(append(p, "   CPU copy "), streamed);
+    number(append(p, "   GPU "), gpu);
     draw_text(16, 236, INK, text);
     p = number(append(text, "Coalesced passes since boot: "), (unsigned)stats.deferred);
     number(append(p, "    Peak helpers "), helpers);
@@ -539,6 +547,10 @@ static void click(unsigned xy)
             change(FLIP_SET, !(display_info.flags & FLIP_WANTED));
             return;
         }
+        if ((display_info.flags & FLIP_WANTED) && y >= 208 && y < 228) {
+            change(BLT_SET, !(display_info.flags & BLT_WANTED));
+            return;
+        }
         if (y >= INSET_Y && y < INSET_Y+24) {
             toggle_viewport(INSET);
             return;
@@ -591,6 +603,10 @@ static int key(unsigned event, unsigned backend)
     if (scan == 1) {
         if (!(display_info.flags & OWN_PREVIEW)) return 0;
         change(REVERT, 0);
+        return 1;
+    }
+    if (scan == 0x30 && (display_info.flags & FLIP_WANTED)) {
+        change(BLT_SET, !(display_info.flags & BLT_WANTED));
         return 1;
     }
     if (scan == 0x58 && (display_info.flags & INTEL_DP)) {

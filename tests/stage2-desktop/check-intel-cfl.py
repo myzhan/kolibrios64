@@ -139,7 +139,22 @@ def check(work, bin_dir):
     wc = 'drivers/video/intel-cfl-wc.inc'
     ggtt = 'drivers/video/intel-cfl-ggtt.inc'
     flip = 'drivers/video/intel-cfl-flip.inc'
+    blt = 'drivers/video/intel-cfl-blt.inc'
+    memory = 'drivers/video/intel-cfl-blt-memory.inc'
     edits = [
+        (memory, 'call    pci_cfg_read', 'mov     eax,6'),
+        (memory, 'mov     r12,BCS_REG_BASE', """lea     r12,[fixture_bcs]
+        mov     dword [r12+0x50e0],7
+        mov     dword [r12+0x9c],0x200"""),
+        (memory, 'call    vmm_map_mmio', 'xor     eax,eax'),
+        (memory, 'call    vmm_unmap_page', 'xor     eax,eax'),
+        (blt, 'mov     dword [rdi+0x1188],0x10001',
+         'mov     dword [rdi+0x1188],0x10001\n        mov     dword [rdi+0x2044],1'),
+        (blt, 'mov     dword [rdi+0x1188],0x10000',
+         'mov     dword [rdi+0x1188],0x10000\n        mov     dword [rdi+0x2044],0'),
+        (blt, 'call    bcs_bind\n        jc      .bad', 'call    fixture_bcs_bind\n        jc      .bad'),
+        (blt, 'bcs_poll:\n        video_enter',
+         'bcs_poll:\n        video_enter\n        call    fixture_bcs_poll'),
         ('drivers/video/gop-framebuffer.inc', 'video_gop_present:',
          (HERE/'scaled-stripes-fixture.inc').read_text() + 'video_gop_present:'),
         ('drivers/video/gop-framebuffer.inc', '.seed:',
@@ -275,6 +290,7 @@ def check(work, bin_dir):
          + (HERE / 'intel-cursor-fixture.inc').read_text()
          + (HERE / 'intel-wc-fixture.inc').read_text()
          + (HERE / 'intel-flip-fixture.inc').read_text()
+         + (HERE / 'intel-blt-fixture.inc').read_text()
          + (HERE / 'intel-cfl-fixture.inc').read_text() + '\ncfl_init:'),
         ('video/data.inc', 'cfl_active:             db 0', '''cfl_active:             db 0
 align 8
@@ -284,9 +300,11 @@ fixture_flip_maps dd 0
 fixture_flip_bad_leaf db 0
 fixture_flip_delay db 0
 fixture_flip_tries db 0
+fixture_trials db 0
 align 4096
 fixture_gtt: rb 65536
 fixture_tlb: rb 4096
+fixture_bcs: rb 6*4096
 fixture_wc_cpus dd 0
 fixture_wc_fail db 0
 fixture_in_test db 0
@@ -550,6 +568,13 @@ fixture_regs rb 0xc5000'''),
         flip_label('flip-idle', 'Try page flips')
         send('sendkey f12 40')
         flip_label('flip-on', 'Flip live / Off', 'daeefa')
+        def copy_label(name, label, color='326684'):
+            hw['wait_frame'](art, name, nec['viewport_probe'](
+                [(210, label, color, 'f0f0f0')], [(516, 132)], native=True))
+
+        copy_label('blt-idle', 'B  Try GPU copy')
+        send('sendkey b 40')
+        copy_label('blt-live', 'B  GPU copy live / Off')
         for dx, dy in ((26, 10), (33, 10), (-41, -18), (-18, -2)):
             send(f'mouse_move {dx} {dy}')
         send('sendkey f11 40')
@@ -558,11 +583,30 @@ fixture_regs rb 0xc5000'''),
         ], [(196, 132)], native=True))
         send('sendkey esc 40')
         flip_label('flip-more', 'Flip live / Off', 'daeefa')
+        send('sendkey b 40')
+        copy_label('blt-off', 'B  Try GPU copy')
+        send('sendkey b 40')
+        copy_label('blt-corrupt', 'GPU copy unavailable', 'b63a47')
+        flip_label('flip-after-corruption', 'Flip live / Off', 'daeefa')
         send('sendkey f12 40')
         flip_label('flip-off', 'Try page flips')
         send('sendkey f12 40')
         flip_label('flip-timeout', 'Flip unavailable')
+        send('sendkey f12 40')
+        flip_label('flip-retry', 'Flip live / Off', 'daeefa')
+        send('sendkey b 40')
+        copy_label('blt-stalled', 'GPU copy unavailable', 'b63a47')
+        flip_label('flip-quarantined', 'Flip unavailable')
+        send('sendkey f12 40')
+        flip_label('flip-still-quarantined', 'Flip unavailable')
         trace = (art / 'serial.log').read_bytes()
+        assert b'BCS-PAGES-OK' in trace and b'BCS-FAIL' not in trace, trace[-1200:]
+        assert b'BCS-FULL-OK' in trace and b'BCS-SPARSE-OK' in trace, trace[-1200:]
+        assert trace.count(b'BCS-CONFLICT-OK') == 1
+        assert trace.count(b'BCS-CORRUPT') == 1
+        assert trace.count(b'BCS-STALLED') == 1
+        print('PASS Gen9 BCS mappings, ring, commands, deferred completion and timeout quarantine',
+              trace.count(b'BCS-FULL-OK'), 'full', trace.count(b'BCS-SPARSE-OK'), 'sparse')
         assert b'CFL-GGTT-OK' in trace and b'CFL-GGTT-FAIL' not in trace
         assert b'CFL-FLIP-FAIL' not in trace and b'CFL-STALE' not in trace
         assert trace.count(b'CFL-FLIP-FULL') >= 2
