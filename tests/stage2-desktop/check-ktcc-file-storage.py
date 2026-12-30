@@ -17,6 +17,9 @@ LIB = '/KOLIBRIOS/DEVELOP/TCC/LIB/'
 SOURCE = r'''
 #pragma pack(push,1)
 #include <stdio.h>
+struct packed_record { char c; long data; };
+_Static_assert(sizeof(struct packed_record) == 9, "stdio changed caller packing");
+_Static_assert(sizeof(va_list) == 24 && __alignof__(va_list) == 8, "bad SysV va_list");
 #pragma pack(pop)
 #include <stdlib.h>
 #include <string.h>

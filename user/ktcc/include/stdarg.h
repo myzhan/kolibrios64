@@ -8,6 +8,8 @@
 #define __KTCC_VA_LIST
 #endif
 #endif
+/* The SysV register save layout is independent of caller packing. */
+#pragma pack(push,8)
 typedef struct {
     unsigned int gp_offset;
     unsigned int fp_offset;
@@ -17,6 +19,7 @@ typedef struct {
     };
     char *reg_save_area;
 } __ktcc_va_layout;
+#pragma pack(pop)
 
 #ifdef __KTCC_VA_LIST
 typedef struct __va_list_tag __va_list_struct;
