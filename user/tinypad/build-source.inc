@@ -1,6 +1,22 @@
 ; The native FASM frontend reads the saved path and chooses the .BIN name.
 ; Ctrl+F9 leaves diagnostics open. F9 also runs a successful native output.
-launch_assembler:
+launch_build:
+        ; Dispatch on the saved target name, including a deferred Save As.
+        lea     rsi, [filename]
+        xor     r8d, r8d
+.length:
+        cmp     byte [rsi+r8], 0
+        je      .extension
+        inc     r8d
+        jmp     .length
+.extension:
+        cmp     r8d, 2
+        jb      .assembler
+        mov     ax, [rsi+r8-2]
+        or      ah, 32
+        cmp     ax, '.c'
+        je      launch_c
+.assembler:
         mov     rsi, [assembler_pid]
         test    rsi, rsi
         jz      .prepare

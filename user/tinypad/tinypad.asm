@@ -52,6 +52,8 @@ VSCROLL_X = 625
 VSCROLL_H = ROWS * LINE_H
 DRAG_HSCROLL = 2
 DRAG_VSCROLL = 3
+C_LOG_LIMIT = 2048             ; KTCC libtcc.c error1 buffer
+C_NOTE_LIMIT = 68
 TAB_LIMIT = 8
 TAB_VISIBLE = 4
 TAB_X = 12
@@ -87,6 +89,10 @@ dirty           db 1
 doc_codec       db 1
         align 8
 message         rq 1
+build_owner     rq 1
+build_line      rd 1
+build_note      rb C_NOTE_LIMIT + 1
+        align 8
 DOC_BYTES = $ - document
 tab_documents   rb TAB_LIMIT * DOC_BYTES
 tab_count       rd 1
@@ -145,6 +151,14 @@ open_codec      db 1
 build_mode      db 1
 build_args      rb PATH_CAPACITY + 9
 assembler_pid   rq 1
+c_pid           rq 1
+c_used          rd 1
+c_action        rb 1
+c_program       rb PATH_CAPACITY + 1
+c_line_done     rb 1
+c_severity      rb 1
+c_log           rb C_LOG_LIMIT + 1
+c_chunk         rb CONSOLE_CAPACITY
 asm_mode        rb 1
 syntax_map      rb 256
 align 4
@@ -197,6 +211,10 @@ start:
         call    load_file
 .paint:
         call    index_rows
+        cmp     dword [build_line], 0
+        je      .check_reveal
+        call    c_show_line
+.check_reveal:
         cmp     byte [reveal], 0
         je      .redraw
         mov     byte [reveal], 0
@@ -204,8 +222,14 @@ start:
 .redraw:
         call    paint_editor
 .wait:
-        mov     edi, EVENT_MASK or EVENT_WINDOW_CLOSE or EVENT_SCROLL or EVENT_HSCROLL
         mov     rsi, EVENT_FOREVER
+        cmp     qword [c_pid], 0
+        je      .events
+        call    poll_c
+        jc      .paint
+        mov     esi, 2
+.events:
+        mov     edi, EVENT_MASK or EVENT_WINDOW_CLOSE or EVENT_SCROLL or EVENT_HSCROLL
         cmp     byte [dragging], 0
         je      .sleep
         mov     esi, 1
@@ -756,6 +780,12 @@ start:
         ; Original key.f10: compile the default tab and debug the result.
         mov     byte [build_mode], 3
 .build_source:
+        cmp     qword [c_pid], 0
+        je      .select_target
+        mov     byte [build_mode], 0
+        lea     rax, [c_running]
+        jmp     .notice
+.select_target:
         ; Reuse Save/Save As even when the selected build target is not
         ; visible. Modal prompts block tab changes until we switch back.
         mov     eax, [tab_default]
@@ -778,7 +808,7 @@ start:
         call    save_file
         jc      .cancel
 .launch:
-        call    launch_assembler
+        call    launch_build
         jmp     .cancel
 .toggle_default:
         mov     eax, [tab_active]
@@ -1246,6 +1276,7 @@ save_file:
         ret
 
 remember_path:
+        mov     qword [build_owner], 0
         lea     rsi, [input_path]
         lea     rdi, [filename]
         jmp     copy_path
@@ -1548,6 +1579,7 @@ include 'indent.inc'
 include 'options.inc'
 include 'recode.inc'
 include 'build-source.inc'
+include 'build-c.inc'
 
 editor_caption  db 'Tinypad'
 .end:
@@ -1555,7 +1587,7 @@ separator_line db ';', 79 dup '-', 10 dup ' ', 10
 .end:
 untitled        db 'Untitled', 0
 edited          db '*', 0
-controls        db 'Ctrl+O Open F2 Save F3 Next F4 Save As Ctrl+H Replace F9 Run F10 Debug', 0
+controls        db 'Ctrl+O Open F2 Save F3 Next Ctrl+H Replace Ctrl+F9 Build F9 Run F10 Debug', 0
 open_hint       db 'Open path   ENTER Confirm   ESC Cancel   F7 Encoding', 0
 save_hint       db 'New file path   ENTER Confirm   ESC Cancel', 0
 close_hint      db 'Unsaved changes   S Save   ENTER Discard   ESC Cancel', 0

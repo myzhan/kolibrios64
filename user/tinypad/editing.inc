@@ -82,6 +82,7 @@ replace_range:
         mov     [selection], r11d
         mov     byte [reveal], 1
         mov     r11d, edi
+        mov     qword [build_owner], 0
         mov     byte [dirty], 1
         mov     qword [message], 0
 

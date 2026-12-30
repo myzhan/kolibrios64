@@ -102,6 +102,7 @@ recode_document:
         dec     ecx
         jmp     .scan
 .modified:
+        mov     qword [build_owner], 0
         mov     byte [dirty], 1
 .success:
         lea     rax, [recode_ok]
