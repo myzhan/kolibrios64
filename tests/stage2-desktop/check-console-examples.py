@@ -39,9 +39,10 @@ def check(work, bin_dir):
     for app in ('CONGET','TESTCON2'):
         program = '/PROGRAMS/'+app+'.BIN'
         original = '/KOLIBRIOS/DEVELOP/EXAMPLES/'+app
-        assert files[program] == files[original]
-        mapping[original] = mapping[program] = files[program]
-    assert files['/SYS/TERMINAL'] == files['/PROGRAMS/TERM.BIN']
+        assert Path(files[program]).read_bytes() == Path(files[original]).read_bytes()
+        mapping[original] = files[original]
+        mapping[program] = files[program]
+    assert Path(files['/SYS/TERMINAL']).read_bytes() == Path(files['/PROGRAMS/TERM.BIN']).read_bytes()
     for key in ('/PROGRAMS/TERM.BIN','/PROGRAMS/RUN.BIN','/SYS/TERMINAL','/PROGRAMS/SHELL.BIN'):
         mapping[key] = files[key]
     colors = work/'indexed.txt'
@@ -65,7 +66,7 @@ def check(work, bin_dir):
         ui.wait('erase UTF-8 scalar',lambda f:matches(f,x,y+48,'You entered: q'))
         ui.key('ret')
         ui.wait('empty line closes CONGET',lambda f:not matches(f,x,y,prompt))
-        launch(ui,'testcon2')
+        launch(ui,'/kolibrios/develop/examples/testcon2')
         x,y = ui.wait('TESTCON2 finished',lambda f:locate(f,'[Program exited] Status 0',16))
         ui.wait('SGR inverse',lambda f:matches(f,x,y+14*16,'And this is an example of ',BG,FG))
         # 256 samples, one escape example, a blank line and the exit status.
