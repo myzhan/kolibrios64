@@ -94,6 +94,7 @@ app_upload_target:    dq 0
 app_upload_pitch:     dd 0
 app_upload_width:     dd 0
 app_upload_last:      dq 0
+app_upload_pt:        dq 0
 app_upload_stripes:   rq (DISPLAY_MAX_HEIGHT+VIDEO_STRIPE_ROWS-1)/VIDEO_STRIPE_ROWS
 ; Two dword row bounds and a 256-bit mask, one cache line per band.
 align 64

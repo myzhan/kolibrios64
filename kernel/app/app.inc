@@ -71,10 +71,32 @@ if defined K64_RUNTIME
         jz      .resolve
         mov     rax,r12
         and     rax,-1000h
-        cmp     rax,[app_upload_last]
-        jne     .resolve
+        xor     rax,[app_upload_last]
+        jnz     .different
         mov     rax,[r15-8]
         jmp     .alias
+.different:
+        ; Only the upload collector runs here. Its first normal walk
+        ; of a 4 KiB leaf proved P and US on all three ancestors. The
+        ; BSP cannot switch address space or unmap pages during this
+        ; validation. A different 2 MiB region always needs a new walk.
+        shr     rax,21
+        jnz     .resolve
+        mov     rdx,[app_upload_pt]
+        mov     eax,r12d
+        shr     eax,MM_PAGE_SHIFT
+        and     eax,511
+        mov     rcx,[rdx+rax*8]
+        test    cl,MM_PTE_P
+        jz      .resolve                ; demand-backed stack or reservation
+        test    cl,MM_PTE_US
+        jz      .fault
+        and     rcx,[mm_vmm_state+MM_VMM_STATE.pa_mask]
+        call    mm_user_alias           ; recheck ownership of every high frame
+        test    rcx,rcx
+        jz      .fault
+        mov     rax,rcx
+        jmp     .checked
 .resolve:
 end if
         mov     rcx, r12
@@ -106,11 +128,15 @@ end if
         jmp     .loop
 if defined K64_RUNTIME
 .remember:
-        mov     rax,r12
-        and     rax,-1000h
-        mov     [app_upload_last],rax
+        mov     rdx,[app_resolve_rec]   ; identity-mapped address of the PTE
+        and     rdx,-MM_PAGE_SIZE
+        mov     [app_upload_pt],rdx
         mov     rax,[app_resolve_rec+48]
-        and     rax,-1000h
+        and     rax,-MM_PAGE_SIZE
+.checked:
+        mov     rdx,r12
+        and     rdx,-MM_PAGE_SIZE
+        mov     [app_upload_last],rdx
 .alias:
         mov     [r15],rax
         add     r15,8

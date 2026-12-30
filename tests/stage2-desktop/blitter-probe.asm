@@ -1,4 +1,5 @@
 use64
+include '../../user/common/system.inc'
 include '../../user/common/window.inc'
 include '../../user/common/screen.inc'
 include '../../user/common/events.inc'
@@ -45,10 +46,37 @@ start:
 if defined WIDE_UPLOAD
         ; A real, non-page-aligned bottom-up bitmap spanning nineteen
         ; stripes. Leave the original packed BLIT visible on every edge.
-        source_start = 0x1006dfffd
         source_pitch = 2851
+if defined HIGH_UPLOAD
+        ; Cross a PT boundary in reverse, starting three bytes before
+        ; a page boundary. Require the whole heap to come from high RAM.
+        heap_base = 0x100a00000
+        heap_bytes = 3*1024*1024
+        source_start = heap_base+0x1dfffd
+        assert source_start + source_pitch*297 < heap_base+heap_bytes
+        mov     byte [stage],'H'
+        mov     edi,SYSTEM_HIGH_MEMORY
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     r14,rdx
+        mov     edi,SYSTEM_HEAP_RESIZE
+        mov     esi,heap_bytes
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     rdx,heap_base
+        cmp     rax,rdx
+        jne     report
+        mov     edi,SYSTEM_HIGH_MEMORY
+        mov     eax,SYS_SYSTEM
+        syscall
+        sub     r14,rdx
+        cmp     r14,heap_bytes
+        jne     report
+else
+        source_start = 0x1006dfffd
         assert source_start > stage
         assert source_start + source_pitch*297 < 0x100800000
+end if
         mov     byte [stage],'W'
         mov     edi,SYSTEM_WINDOW_PLACE
         mov     esi,720 or (307 shl 16)
@@ -87,6 +115,18 @@ if defined WIDE_UPLOAD
         jnz     .line
         blit 'R',wide_reverse,BLIT_CLIENT_RELATIVE,0
         blit 'S',wide_reverse,BLIT_CLIENT_RELATIVE,0
+if defined HIGH_UPLOAD
+        ; Release the heap. No successful translation may be reused by
+        ; the next syscall, even for an identical source and destination.
+        mov     byte [stage],'T'
+        mov     edi,SYSTEM_HEAP_RESIZE
+        xor     esi,esi
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        js      report
+        blit 'U',wide_reverse,BLIT_CLIENT_RELATIVE,-11
+end if
 
         ; The source buffer can be recycled after the synchronous calls.
         ; Exercise the legacy sizes, a three-page snapshot, a bad last

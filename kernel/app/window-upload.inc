@@ -17,7 +17,7 @@ app_window_upload:
         xor     r15d,r15d
         shl     ebx,2
         lea     r9,[app_upload_pages]
-        mov     qword [app_upload_last],-1
+        mov     qword [app_upload_last],-1  ; invalidate both page and PT
 .check:
         ; Signed pitch, clipping and split pixels make the number of
         ; page spans per row variable. Index the validated list by stripe.

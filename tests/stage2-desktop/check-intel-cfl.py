@@ -310,9 +310,12 @@ def check(work, bin_dir):
         sub     edx,64
 @@:
         call    app_window_drag_finish'''),
-        ('app/block-reserve.inc', 'app_block_resolve:', '''app_block_resolve:
-        cmp     byte [fixture_upload_active],0
-        jne     fixture_upload_resolve'''),
+        # Substitute a parked test root only for the first resolver call.
+        # Keep the normal walker, alias translation and fault handling.
+        ('app/block-reserve.inc', '        mov     rdi,rdx\n        call    mm_vmm_resolve\n        cmp     eax,MM_ENOENT',
+         '        mov     rdi,rdx\n        call    fixture_upload_resolve\n        cmp     eax,MM_ENOENT'),
+        ('app/app.inc', '        mov     rcx,[rdx+rax*8]\n        test    cl,MM_PTE_P',
+         '        inc     dword [fixture_upload_leaves]\n        mov     rcx,[rdx+rax*8]\n        test    cl,MM_PTE_P'),
         ('app/window-upload.inc', '        add     r11d,r13d',
          '        add     r11d,r13d\n        inc     dword [fixture_upload_reports]'),
         ('app/window-upload.inc', '        call    video_join',
@@ -424,6 +427,9 @@ def check(work, bin_dir):
 align 8
 fixture_upload_active db 0
 fixture_upload_fault db 0
+align 8
+fixture_upload_root dq 0
+fixture_upload_leaves dd 0
 align 4
 fixture_scaled_pixels dd 0
 fixture_upload_reports dd 0
@@ -433,6 +439,10 @@ fixture_upload_count dd 0
 fixture_upload_bytes dd 0
 align 4096
 fixture_upload_source rb 2*4096
+fixture_upload_pml4 rq 512
+fixture_upload_pdpt rq 512
+fixture_upload_pd rq 512
+fixture_upload_pt rq 16*512
 fixture_compare_bytes dq 0
 fixture_drag_bytes dq 0
 fixture_flip_maps dd 0
@@ -704,7 +714,7 @@ fixture_regs rb 0xc5000'''),
         print('PASS serial/SMP composition, clipping, repeated paint, prior damage, sparse overflow, parallel drag frames',
               trace[burst_at:burst_end].count(b'CFL-COMPOSE-AP'))
         assert b'UPLOAD-4K-OK' in trace and b'UPLOAD-4K-FAIL' not in trace, trace[-700:]
-        print('PASS 4K SMP and serial BLIT, 8100 page walks, repeat 0 stores, two changes 128 bytes, no partial fault and 32400 dense runs, one full report and five gapped reports')
+        print('PASS 4K SMP and serial BLIT, 16 walks + 8084 adjacent PTE checks, repeat 0 stores, two changes 128 bytes, no partial fault and 32400 dense runs, one full report and five gapped reports')
         assert b'MOTION-4K-OK' in trace and b'MOTION-4K-FAIL' not in trace, trace[-700:]
         print('PASS 3817x997 motion, 29875 cold vs 364 warm, first reversal 728, 9 panel translations, live edits, edges and helper budget')
         assert b'REGIONS-4K-OK' in trace and b'REGIONS-4K-FAIL' not in trace, trace[-700:]

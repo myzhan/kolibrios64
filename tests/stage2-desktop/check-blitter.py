@@ -53,11 +53,13 @@ def wide_reference():
     return canvas
 
 
-def check(work, bin_dir, wide=False):
+def check(work, bin_dir, wide=False, high=False):
     fork = Path(os.environ.get('FASM2_DIR', ROOT.parent / 'fasm2')).resolve()
     assembler = os.environ.get('FASMG', fork / 'build/fasm2-bootstrap/fasmg-macos-x64')
     probe = work / 'blitter.bin'
     flags = ['-iWIDE_UPLOAD = 1'] if wide else []
+    if high:
+        flags.append('-iHIGH_UPLOAD = 1')
     subprocess.run([assembler, *flags, "-iInclude 'fasm2.inc'", HERE / 'blitter-probe.asm', probe],
                    env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
@@ -76,7 +78,9 @@ def check(work, bin_dir, wide=False):
             raise ValueError(f'blitter probe failed at stage {status!r}')
         return True
 
-    with HW['machine'](guest, bin_dir, serial=f'file:{serial}', cpus=4 if wide else 2, drives=(drive,),
+    # Route the last 64 MiB above the PCI hole without a multi-GiB guest.
+    board = dict(machine='q35,max-ram-below-4g=1G', memory=1088) if high else {}
+    with HW['machine'](guest, bin_dir, **board, serial=f'file:{serial}', cpus=4 if wide else 2, drives=(drive,),
                        devices=('virtio-blk-pci,drive=desktop',)):
         HW['wait_frame'](guest, 'boot', lambda _: serial.is_file() and
                          'K64-FOUNDATION-OK' in serial.read_text())
@@ -86,6 +90,9 @@ def check(work, bin_dir, wide=False):
         area = (110, 48, 720, 307) if wide else (110, 134, 320, 200)
         HW['wait_frame'](guest, 'blitter-pixels',
                          lambda frame: HW['crop'](frame, *area) == expected)
+    if high:
+        print('PASS: 3 MiB high heap, reversed upload across two PTs and rejection after release')
+        return
     if wide:
         print('PASS: old and new display snapshots, size and mapping guards, upload ring wrap')
         print('PASS: four CPUs, real user pages, reversed 2851-byte pitch, partial stripe and borders')
@@ -101,3 +108,5 @@ if __name__ == '__main__':
         check(Path(temp), args.bin_dir.resolve())
     with tempfile.TemporaryDirectory(prefix='k64-wide-blitter.', dir='/tmp') as temp:
         check(Path(temp), args.bin_dir.resolve(), wide=True)
+    with tempfile.TemporaryDirectory(prefix='k64-high-blitter.', dir='/tmp') as temp:
+        check(Path(temp), args.bin_dir.resolve(), wide=True, high=True)

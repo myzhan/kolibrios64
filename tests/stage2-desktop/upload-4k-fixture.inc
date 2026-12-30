@@ -1,29 +1,14 @@
-; Two read-only aliases in alternating order, independent of the virtual
-; address. The kernel must preserve all 64 bits of each resolved address.
+; Use the actual MM walker on a parked PML4 for these uploads. Nothing
+; is installed into CR3. Alternate two read-only frames across 16 PTs.
 fixture_upload_resolve:
+        cmp     byte [fixture_upload_active],0
+        je      mm_vmm_resolve
         inc     dword [fixture_upload_count]
-        mov     rax,MM_LARGE_REGION_BASE
-        sub     rcx,rax
-        cmp     rcx,3840*2160*4
-        jae     .fault
-        cmp     byte [fixture_upload_fault],0
-        je      .ok
-        cmp     rcx,3840*2160*4-4096
-        jae     .fault
-.ok:
-        and     ecx,8191
-        xor     ecx,4096
-        lea     rax,[fixture_upload_source+rcx]
-        mov     [rdx+48],rax
-        mov     qword [rdx+8],4096
-        mov     qword [rdx+16],0
-        mov     qword [rdx+24],1
-        xor     eax,eax
-        ret
-.fault:
-        mov     eax,MM_ENOENT
-        ret
+        mov     r8,[fixture_upload_root]
+        jmp     mm_vmm_resolve_root
 
+assert (MM_LARGE_REGION_BASE and 3fffffffh) = 0
+assert (MM_LARGE_REGION_BASE shr 39) = 0
 ; The unseeded 4K shadow is a temporary app backing. Use the real BLIT
 ; handler including its domain checks and damage/scene publication.
 fixture_upload_4k:
@@ -36,6 +21,45 @@ fixture_upload_4k:
         sub     rsp,32
         mov     [app_window_running],rbp
         mov     qword [app_blit_count],0
+        lea     rcx,[fixture_upload_pml4]
+        call    .physical
+        mov     [fixture_upload_root],rax
+        lea     rcx,[fixture_upload_pdpt]
+        call    .physical
+        or      eax,MM_PTE_US or MM_PTE_P
+        mov     [fixture_upload_pml4],rax
+        lea     rcx,[fixture_upload_pd]
+        call    .physical
+        or      eax,MM_PTE_US or MM_PTE_P
+        mov     [fixture_upload_pdpt+(MM_LARGE_REGION_BASE shr 30)*8],rax
+        xor     ebx,ebx
+.tables:
+        mov     ecx,ebx
+        shl     ecx,12
+        lea     rcx,[fixture_upload_pt+rcx]
+        call    .physical
+        or      eax,MM_PTE_US or MM_PTE_P
+        mov     [fixture_upload_pd+rbx*8],rax
+        inc     ebx
+        cmp     ebx,16
+        jb      .tables
+        lea     rcx,[fixture_upload_source]
+        call    .physical
+        mov     rsi,rax
+        lea     rcx,[fixture_upload_source+4096]
+        call    .physical
+        mov     rdx,rax
+        or      rsi,MM_PTE_US or MM_PTE_P
+        or      rdx,MM_PTE_US or MM_PTE_P
+        bts     rsi,63
+        bts     rdx,63
+        lea     rdi,[fixture_upload_pt]
+        mov     ecx,8100/2
+.pages:
+        mov     [rdi],rdx
+        mov     [rdi+8],rsi
+        add     rdi,16
+        loop    .pages
         mov     byte [fixture_upload_active],1
         mov     dword [rbp+window_width],3840
         mov     dword [rbp+window_height],2160
@@ -56,18 +80,31 @@ fixture_upload_4k:
         mov     qword [r12+CPU_FRAME_RDX],APP_BLIT_DST_Y
         mov     qword [r12+CPU_FRAME_R10],3840
         mov     qword [r12+CPU_FRAME_R8],2160
-        ; The last source page must fault before any destination write.
-        mov     byte [fixture_upload_fault],1
+        ; Missing PTE, denied leaf, inaccessible parent, large page
+        ; and a high frame outside the 512 MiB guest. All must fail
+        ; before publishing writes, damage, workers or timing samples.
         mov     byte [rbp+window_dirty],1
-        call    .submit
-        cmp     rax,APP_EFAULT
-        jne     .bad
-        cmp     dword [fixture_upload_bytes],0
-        jne     .bad
-        cmp     dword [fixture_upload_helpers],0
-        jne     .bad
-        cmp     qword [app_blit_count],0
-        jne     .bad
+        lea     rdi,[fixture_upload_pt+8099*8]
+        mov     rsi,[rdi]
+        mov     byte [fixture_upload_fault],1
+        mov     qword [rdi],0
+        call    .denied
+        mov     [rdi],rsi
+        mov     byte [fixture_upload_fault],2
+        and     byte [rdi],0xff-MM_PTE_US
+        call    .denied
+        mov     rax,100000000h or MM_PTE_US or MM_PTE_P
+        mov     [rdi],rax
+        call    .denied
+        mov     [rdi],rsi
+        lea     rdi,[fixture_upload_pd+15*8]
+        mov     rsi,[rdi]
+        mov     byte [fixture_upload_fault],3
+        and     byte [rdi],0xff-MM_PTE_US
+        call    .denied
+        mov     qword [rdi],200000h or MM_PTE_PS or MM_PTE_US or MM_PTE_P
+        call    .denied
+        mov     [rdi],rsi
         mov     byte [fixture_upload_fault],0
         call    .submit
         test    rax,rax
@@ -225,6 +262,37 @@ fixture_upload_4k:
         pop     qword [app_window_running]
         app_leave
         ret
+.physical:
+        sub     rsp,104
+        lea     rdx,[rsp+32]
+        call    mm_vmm_resolve
+        test    eax,eax
+        jnz     .bad
+        mov     rax,[rsp+32+48]
+        mov     edx,eax
+        cmp     rax,rdx
+        jne     .bad
+        test    eax,4095
+        jnz     .bad
+        add     rsp,104
+        ret
+.denied:
+        sub     rsp,40
+        call    .submit
+        add     rsp,40
+        cmp     rax,APP_EFAULT
+        jne     .bad
+        cmp     dword [fixture_upload_bytes],0
+        jne     .bad
+        cmp     dword [fixture_upload_helpers],0
+        jne     .bad
+        cmp     dword [fixture_upload_reports],0
+        jne     .bad
+        cmp     byte [desktop_scene_changed],0
+        jne     .bad
+        cmp     qword [app_blit_count],0
+        jne     .bad
+        ret
 .promote:
         xor     byte [rdi],1
         xor     byte [rdi+777],1       ; unsampled byte
@@ -239,6 +307,7 @@ fixture_upload_4k:
         mov     dword [fixture_upload_helpers],0
         mov     dword [fixture_upload_bytes],0
         mov     dword [fixture_upload_count],0
+        mov     dword [fixture_upload_leaves],0
         mov     byte [desktop_scene_changed],0
         mov     rcx,r12
         sub     rsp,56
@@ -257,7 +326,19 @@ fixture_upload_4k:
         jne     .bad
         mov     rdx,[rsp+40]
         add     rsp,56
-        cmp     dword [fixture_upload_count],8100
+        mov     ecx,16
+        cmp     byte [fixture_upload_fault],1
+        jne     .walks
+        inc     ecx                    ; missing leaf retries normal restore
+.walks:
+        cmp     [fixture_upload_count],ecx
+        jne     .bad
+        mov     ecx,8100-16
+        cmp     byte [fixture_upload_fault],3
+        jne     .leaves
+        mov     ecx,15*511
+.leaves:
+        cmp     [fixture_upload_leaves],ecx
         jne     .bad
         test    rax,rax
         jnz     .failed_call
@@ -316,6 +397,10 @@ fixture_upload_4k:
         lea     rsi,[.fail]
         call    com1_puts
         mov     eax,[fixture_upload_count]
+        call    com1_puthex
+        mov     eax,[fixture_upload_leaves]
+        call    com1_puthex
+        movzx   eax,byte [fixture_upload_fault]
         call    com1_puthex
         mov     eax,[fixture_upload_bytes]
         call    com1_puthex
