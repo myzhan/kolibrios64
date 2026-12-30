@@ -45,6 +45,7 @@ SYSTEM = {
     'open-paths': ['@OPEN', 'SEARCHAP'],
     'doc-tools-paths': ['DOCPACK', 'CROPFLAT'],
     'startup-paths': ['LAUNCHER', 'LOADDRV'],
+    'pointer-tools-paths': ['MAGNIFY', 'MOUSEMUL'],
 }
 GROUPS = {
     'develop': (('develop',), DEVELOP),

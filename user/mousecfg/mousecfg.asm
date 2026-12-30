@@ -78,11 +78,21 @@ hidden_helper:
         jnz     .no
         cmp     dword [rsp+THREAD_INFO_WINDOW],THREAD_WINDOW_NONE
         jne     .no
-        ; Both stock services park their only thread in WaitEvent(0,-1).
         cmp     dword [rsp+THREAD_INFO_STATE],THREAD_STATE_EVENT
         jne     .no
+        ; Mad Mouse and earlier MouseMul park with no event mask.
+        ; Only the current keypad owner may also listen for lock changes
+        ; and repeated launches. Keep rejecting arbitrary hidden tasks.
         cmp     dword [rsp+THREAD_INFO_EVENTS],0
-        sete    al
+        je      .yes
+        cmp     dword [rsp+THREAD_INFO_EVENTS],EVENT_MESSAGE or EVENT_KEY_LOCKS
+        jne     .no
+        mov     edi,POINTER_NUMPAD
+        call    pointer_owner
+        cmp     rdx,[rsp+THREAD_INFO_PID]
+        jne     .no
+.yes:
+        mov     eax,1
         jmp     .out
 .no:
         xor     eax,eax

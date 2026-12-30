@@ -17,14 +17,13 @@ ZOOM = 8
 ZOOM_X = (CLIENT_W - SAMPLE_W * ZOOM) / 2
 ZOOM_Y = 54
 SAMPLE_BYTES = SAMPLE_W * SAMPLE_H * 4
+GRID_OFFSET = ZOOM_Y * STRIDE + ZOOM_X * 4
 
 virtual at 0x100600000
 frame           rd CLIENT_W * CLIENT_H
 sample          rd SAMPLE_W * SAMPLE_H
-previous        rd SAMPLE_W * SAMPLE_H
-right_bound     rd 1
-bottom_bound    rd 1
-has_sample      db 1
+last_pointer    rd 1
+last_size       rd 1
 end virtual
 
 start:
@@ -32,59 +31,23 @@ start:
         call    clear_canvas
         canvas_text 24, 18, COLOR_TITLE, heading
         canvas_text 24, 302, COLOR_MUTED, hint
-        call    present_canvas
-.track:
-        mov     edi, SYSTEM_SCREEN_INFO
-        mov     eax, SYS_SYSTEM
-        syscall
-        movzx   edx, ax
-        sub     edx, SAMPLE_W
-        mov     [right_bound], edx
-        shr     eax, 16
-        sub     eax, SAMPLE_H
-        mov     [bottom_bound], eax
+        ; Prime the sample before showing our grid, even on a held launch click.
         mov     edi, SYSTEM_SCREEN_POINTER
         mov     eax, SYS_SYSTEM
         syscall
-        test    edx, 1                 ; hold left button to keep the current sample
-        jnz     .wait
-        movzx   ecx, ax
-        shr     eax, 16
+        rol     eax, 16
+        mov     r9d, eax
+        call    update_sample
+        call    present_canvas
+        mov     edi, SYSTEM_WINDOW_CONTROL
+        mov     esi, WINDOW_ALLOW_SHADE
         xor     edx, edx
-        sub     ecx, SAMPLE_W / 2
-        cmovs   ecx, edx
-        cmp     ecx, [right_bound]
-        cmova   ecx, [right_bound]
-        sub     eax, SAMPLE_H / 2
-        cmovs   eax, edx
-        cmp     eax, [bottom_bound]
-        cmova   eax, [bottom_bound]
-        shl     eax, 16
-        or      eax, ecx
-        mov     edx, eax
-        lea     rsi, [sample]
-        mov     r10d, SAMPLE_W or (SAMPLE_H shl 16)
-        mov     edi, SYSTEM_SCREEN_READ
         mov     eax, SYS_SYSTEM
         syscall
-        cmp     eax, SAMPLE_BYTES
-        jne     .wait
-        cmp     byte [has_sample], 0
-        je      .repaint
-        lea     rsi, [sample]
-        lea     rdi, [previous]
-        mov     ecx, SAMPLE_BYTES / 4
-        repe cmpsd
-        je      .wait
-.repaint:
-        lea     rsi, [sample]
-        lea     rdi, [previous]
-        mov     ecx, SAMPLE_BYTES / 4
-        rep movsd
-        mov     byte [has_sample], 1
-        call    draw_sample
 .wait:
-        mov     edi, EVENT_KEY
+        ; Motion wakes the foreground view. The timeout keeps tracking
+        ; outside the window when another program has keyboard focus.
+        mov     edi, EVENT_KEY or EVENT_POINTER_MOVE
         mov     esi, 5
         mov     eax, SYS_WAIT_EVENT
         syscall
@@ -98,23 +61,114 @@ start:
         mov     eax, SYS_EXIT
         syscall
         ud2
+.track:
+        mov     edi, SYSTEM_POINTER_CLIENT
+        mov     eax, SYS_SYSTEM
+        syscall
+        test    rax, rax                ; shaded or minimized
+        js      .suspend
+        test    edx, 1                  ; keep the last sample until release
+        jnz     .suspend
+        call    update_sample
+        test    eax, eax
+        jz      .wait
+        mov     edi, SYSTEM_BLIT_BITMAP
+        mov     esi, BLIT_CLIENT_RELATIVE
+        lea     rdx, [grid]
+        mov     eax, SYS_SYSTEM
+        syscall
+        jmp     .wait
+.suspend:
+        mov     dword [last_size], 0
+        jmp     .wait
 
-draw_sample:
-        lea     r12, [sample]
-        mov     r13d, ZOOM_Y
+; R9D = absolute x<<16 | y. Like the original EV_MOUSE handler, retain
+; the sample across redraws so a stationary pointer over the grid cannot
+; magnify the result of the preceding redraw over and over.
+update_sample:
+        mov     r12d, r9d
+        mov     edi, SYSTEM_SCREEN_INFO
+        mov     eax, SYS_SYSTEM
+        syscall
+        cmp     eax, [last_size]
+        jne     .capture
+        cmp     r12d, [last_pointer]
+        je      .unchanged
+.capture:
+        mov     r13d, eax
+        movzx   r8d, ax
+        shr     eax, 16
+        sub     r8d, SAMPLE_W
+        jb      .unchanged
+        sub     eax, SAMPLE_H
+        jb      .unchanged
+        mov     ecx, r12d
+        shr     ecx, 16
+        movzx   edx, r12w
+        xor     edi, edi
+        sub     ecx, SAMPLE_W / 2
+        cmovs   ecx, edi
+        cmp     ecx, r8d
+        cmova   ecx, r8d
+        sub     edx, SAMPLE_H / 2
+        cmovs   edx, edi
+        cmp     edx, eax
+        cmova   edx, eax
+        shl     edx, 16
+        or      edx, ecx
+        lea     rsi, [sample]
+        mov     r10d, SAMPLE_W or (SAMPLE_H shl 16)
+        ; Original SF_GET_IMAGE reads the mouse-under pixels.
+        mov     edi, SYSTEM_SCREEN_READ_CLEAN
+        mov     eax, SYS_SYSTEM
+        syscall
+        cmp     eax, SAMPLE_BYTES
+        jne     .unchanged
+        mov     [last_pointer], r12d
+        mov     [last_size], r13d
+
+        ; The grid is also the previous sample. Touch only changed 7x7
+        ; interiors, leaving the one-pixel gaps and fixed labels intact.
+        lea     rsi, [sample]
+        lea     rdi, [frame + GRID_OFFSET]
+        xor     edx, edx
+        mov     r8d, SAMPLE_H
 .row:
-        mov     r14d, ZOOM_X
+        mov     ecx, SAMPLE_W
 .pixel:
-        mov     ecx, [r12]
-        canvas_box r14d, r13d, ZOOM - 1, ZOOM - 1, ecx
-        add     r12, 4
-        add     r14d, ZOOM
-        cmp     r14d, ZOOM_X + SAMPLE_W * ZOOM
-        jb      .pixel
-        add     r13d, ZOOM
-        cmp     r13d, ZOOM_Y + SAMPLE_H * ZOOM
-        jb      .row
-        jmp     present_canvas
+        lodsd
+        cmp     eax, [rdi]
+        je      .next
+        mov     edx, 1
+        mov     r9d, eax
+        shl     r9, 32
+        or      rax, r9
+        assert  ZOOM = 8
+        repeat ZOOM - 1
+                mov     [rdi + (%-1)*STRIDE], rax
+                mov     [rdi + (%-1)*STRIDE + 8], rax
+                mov     [rdi + (%-1)*STRIDE + 16], rax
+                mov     [rdi + (%-1)*STRIDE + 24], eax
+        end repeat
+.next:
+        add     rdi, ZOOM * 4
+        dec     ecx
+        jnz     .pixel
+        add     rdi, ZOOM * (STRIDE - SAMPLE_W * 4)
+        dec     r8d
+        jnz     .row
+        mov     eax, edx
+        ret
+.unchanged:
+        xor     eax, eax
+        ret
+
+grid:
+        dd ZOOM_X, ZOOM_Y, SAMPLE_W * ZOOM, SAMPLE_H * ZOOM
+        dd ZOOM_X, ZOOM_Y, CLIENT_W, CLIENT_H
+        dq frame
+        dd STRIDE, 0
+assert $ - grid = BLIT_RECORD_BYTES
 
 heading db 'Screen magnifier', 0
 hint    db 'Hold the left mouse button to freeze the sample.', 0
