@@ -595,6 +595,7 @@ run_qemu_desktop() {
     run_check cobj-coff python3 -B tests/stage2-desktop/check-cobj-coff.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
     run_check mtdbg-ktcc python3 -B tests/stage2-desktop/check-mtdbg-ktcc.py --bin-dir "$bin"
     run_check heed python3 -B tests/stage2-desktop/check-heed.py --bin-dir "$bin"
+    run_check entropyview-charsets python3 -B tests/stage2-desktop/check-entropyview-charsets.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {
