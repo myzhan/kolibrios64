@@ -13,6 +13,7 @@ assert DISPLAY_MAX_HEIGHT < 32768
 ; Append the maps to the circular snapshot, without reducing the maximum
 ; supported grab size. A failed optional grow leaves the snapshot usable.
 app_motion_reserve:
+        mov     byte [app_motion_repair],0
         mov     qword [app_motion_colors],0
         mov     qword [app_motion_maps],0
         mov     dword [app_motion_count],0
@@ -106,6 +107,15 @@ app_motion_begin:
         mov     [app_motion_right],r10d
         mov     [app_motion_top],edx
         mov     [app_motion_bottom],r11d
+        ; A local update invalidates its source descriptions across
+        ; all keys. Rebuild them in the next full paint, even on a hit.
+        ; Only publish the capture pointer inside this synchronous job.
+        cmp     byte [app_motion_repair],0
+        je      @f
+        mov     byte [app_motion_repair],0
+        mov     rax,[app_motion_colors]
+        mov     [app_motion_capture],rax
+@@:
         xor     ecx,ecx
 .find:
         cmp     ecx,[app_motion_count]
@@ -151,7 +161,7 @@ app_motion_begin:
         rep     stosd
         pop     rdi
         ; First comparison of a stable client builds the color table.
-        ; On a new translation, seed only the bits proven by that table.
+        ; Seed both retain and direct-copy decisions on new translations.
         cmp     dword [app_motion_count],1
         je      app_motion_classify
         cmp     qword [app_motion_colors],0
@@ -168,17 +178,17 @@ app_motion_end:
         mov     dword [app_motion_omitted],0
         ret
 
-; For variable-speed motion, classify full tiles by their *exact* flat
-; color on the first comparison. This marker is always treated as unknown,
-; even when a client uses the marker itself as a pixel. Partial tiles and
-; comparisons that short-circuit on a difference stay unclassified.
-APP_MOTION_UNKNOWN = 0753BC17h
+; A complete tile has a 64-bit description: its first pixel in bits
+; 0..31 and bit 32 set iff the tile contains a second color. No pixel
+; value is reserved. Invalidated and uncaptured tiles use all ones.
+APP_MOTION_UNKNOWN = -1
 app_motion_classify:
         app_enter
+        mov     qword [app_motion_capture],0
         mov     qword [app_motion_colors],0
         mov     eax,[app_drag_w]
         shr     eax,4
-        shl     eax,2
+        shl     eax,3
         mov     [app_motion_stride],eax
         mov     ebx,[app_drag_h]
         sub     ebx,APP_WINDOW_TITLE_H
@@ -202,10 +212,10 @@ app_motion_classify:
         mov     [app_motion_colors],rdi
         mov     [app_motion_capture],rdi
         mov     ecx,ebx
-        shr     ecx,2
-        mov     eax,APP_MOTION_UNKNOWN
+        shr     ecx,3
+        mov     rax,APP_MOTION_UNKNOWN
         cld
-        rep     stosd
+        rep     stosq
 .out:
         app_leave
         ret
@@ -227,16 +237,16 @@ app_motion_seed:
         sar     eax,4                    ; left neighbor column offset
         sar     edx,4                    ; right neighbor column offset
         mov     r11d,r12d
-        shr     r11d,2                   ; full columns, exclusive end
+        shr     r11d,3                   ; full columns, exclusive end
         test    edx,edx
         jle     @f
         sub     r11d,edx
 @@:
         sub     edx,eax
-        shl     edx,2
+        shl     edx,3
         mov     r8d,edx                  ; horizontal neighbor step
         movsxd  rax,eax
-        lea     rbx,[rsi+rax*4]
+        lea     rbx,[rsi+rax*8]
         neg     eax
         xor     r10d,r10d
         test    eax,eax
@@ -277,22 +287,56 @@ app_motion_seed:
         jle     .out
         lea     rdx,[rbx+r8]
         add     r8,r9
+        xor     r15d,r15d                ; direct copies, no skip credit
 .row:
         mov     ecx,r10d
 .tile:
-        mov     eax,[rsi+rcx*4]
-        cmp     eax,APP_MOTION_UNKNOWN
+        mov     rax,[rsi+rcx*8]
+        cmp     rax,APP_MOTION_UNKNOWN
         je      .next
-        cmp     eax,[rbx+rcx*4]
-        jne     .next
-        cmp     eax,[rdx+rcx*4]
-        jne     .next
-        cmp     eax,[r9+rcx*4]
-        jne     .next
-        cmp     eax,[r8+rcx*4]
-        jne     .next
+        cmp     rbx,r8
+        jne     .split
+        ; One complete old tile. Different first pixels, or just one
+        ; mixed tile, prove inequality. Matching mixed samples do not
+        ; prove equality, even when the first pixels coincide.
+        cmp     qword [rbx+rcx*8],APP_MOTION_UNKNOWN
+        je      .next
+        cmp     rax,[rbx+rcx*8]
+        jne     .copy
+        bt      rax,32
+        jc      .next
+        jmp     .keep
+.split:
+        ; A nonempty part of every neighbor is visible. For a flat
+        ; source, any different known flat neighbor proves a change.
+        ; A mixed/unknown neighbor alone cannot prove either result.
+        bt      rax,32
+        jc      .next
+        cmp     rax,[rbx+rcx*8]
+        jne     .different
+        cmp     rax,[rdx+rcx*8]
+        jne     .different
+        cmp     rax,[r9+rcx*8]
+        jne     .different
+        cmp     rax,[r8+rcx*8]
+        jne     .different
+.keep:
         bts     dword [rdi],ecx
         add     ebp,APP_TILE_W*APP_TILE_H*4
+        jmp     .next
+.different:
+        iterate neighbor,rbx,rdx,r9,r8
+                cmp     dword [neighbor+rcx*8+4],0
+                jne     @f
+                cmp     eax,[neighbor+rcx*8]
+                jne     .copy
+            @@:
+        end iterate
+        jmp     .next
+.copy:
+        mov     eax,[app_motion_plane]
+        bts     dword [rdi+rax],ecx
+        inc     r15d
 .next:
         inc     ecx
         cmp     ecx,r11d
@@ -305,7 +349,7 @@ app_motion_seed:
         add     rdi,r13
         dec     r14d
         jnz     .row
-        test    ebp,ebp
+        or      r15d,ebp
         jz      .out
         mov     rax,[app_motion_record]
         mov     [app_motion_lookup],rax
@@ -316,7 +360,7 @@ app_motion_seed:
 
 ; RAX = grabbed client, preserved. A proof for (x,y) depends on both
 ; C(x,y) and C(x+dx,y+dy). Invalidate damage D and D-(dx,dy) for each
-; learned displacement. Only D affects the flat source colors. A dirty
+; learned displacement. Only D affects the source descriptions. A dirty
 ; move also runs this after painting: equality with a changed *old*
 ; destination is safe for this frame but cannot become a future proof.
 app_motion_invalidate:
@@ -438,6 +482,7 @@ app_motion_invalidate:
 .return:
         ret
 .colors:
+        mov     byte [app_motion_repair],1
         mov     eax,r11d
         imul    eax,[app_motion_stride]
         lea     rdx,[rdi+rax]
@@ -445,7 +490,7 @@ app_motion_invalidate:
 .color_row:
         mov     ecx,r10d
 .color:
-        mov     dword [rdx+rcx*4],APP_MOTION_UNKNOWN
+        mov     qword [rdx+rcx*8],APP_MOTION_UNKNOWN
         inc     ecx
         cmp     ecx,r8d
         jb      .color

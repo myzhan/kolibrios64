@@ -26,6 +26,29 @@ DRIVER = 'drivers/video/intel-cfl.inc'
 builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
 
 
+def motion_fixture():
+    """A flat panel changes iff one translated corner crosses a color boundary."""
+    def panel(x, y):
+        return (x // 1280, y // 512) if x < 2560 else (2, 0)
+
+    cases = ['        dd 16,0,0,0']  # first paint learns the source
+    for dx, dy in [(0, 8), (-5, -9), (0, 3), (-11, 5), (11, -5), (0, -40), (12, 94), (-16, 0)]:
+        kept = copied = 0
+        for y in range(0, 992, 8):
+            if not 0 <= y + dy <= 992 - 8:
+                continue
+            for x in range(0, 3808, 16):
+                if not 0 <= x + dx <= 3808 - 16:
+                    continue
+                color = panel(x, y)
+                if all(panel(x + dx + a, y + dy + b) == color for a in (0, 15) for b in (0, 7)):
+                    kept += 1
+                else:
+                    copied += 1
+        cases.append(f'        dd {dx},{dy},{kept},{copied}')
+    return (HERE/'motion-4k-fixture.inc').read_text().replace('; GENERATED_PANEL_MOTION', '\n'.join(cases))
+
+
 def edid_fixtures():
     def block(*data):
         return bytes(data).ljust(127, b'\0') + bytes([-sum(data) & 255])
@@ -180,7 +203,7 @@ def check(work, bin_dir):
          'bcs_poll:\n        video_enter\n        call    fixture_bcs_poll'),
         ('drivers/video/gop-framebuffer.inc', 'video_gop_present:',
          (HERE/'compose-stripes-fixture.inc').read_text()
-         + (HERE/'motion-4k-fixture.inc').read_text()
+         + motion_fixture()
          + (HERE/'upload-4k-fixture.inc').read_text()
          + (HERE/'scale-4k-fixture.inc').read_text()
          + (HERE/'regions-4k-fixture.inc').read_text()
@@ -338,6 +361,19 @@ def check(work, bin_dir):
          '        lock add [fixture_upload_bytes],ecx\n        rep     movsb\n        pop     rdi'),
         ('app/window-upload.inc', '        rep     movsb\n        xor     eax,eax',
          '        lock add [fixture_upload_bytes],ecx\n        rep     movsb\n        xor     eax,eax'),
+        ('app/window-tiles.inc', '        call    video_dispatch', """        mov     dword [fixture_compose_work],eax
+        call    video_dispatch
+        mov     dword [fixture_compose_work+4],eax"""),
+        ('app/window.inc', '        call    app_motion_end', """        call    app_motion_end
+        video_enter
+        lea     rsi,[.budget_text]
+        call    com1_puts
+        mov     rax,[fixture_compose_work]
+        call    com1_puthex
+        video_leave
+        jmp     @f
+.budget_text db 13,10,'CFL-DRAG-WORK ',0
+@@:"""),
         ('app/window-tiles.inc', '.extend_copy:\n        shl     eax,4',
          '.extend_copy:\n        lock add [fixture_motion_direct],eax\n        shl     eax,4'),
         ('app/window-tiles.inc', '.compare:\n        lea     r8,[rsi+rbx*4]',
@@ -467,6 +503,7 @@ fixture_upload_pd rq 512
 fixture_upload_pt rq 16*512
 fixture_compare_bytes dq 0
 fixture_drag_bytes dq 0
+fixture_compose_work dq 0
 fixture_flip_maps dd 0
 fixture_flip_bad_leaf db 0
 fixture_flip_delay db 0
@@ -723,6 +760,12 @@ fixture_regs rb 0xc5000'''),
         hw['wait_frame'](art, 'moving', nec['viewport_probe'](link_line, [(292, 196)], native=True))
         send('mouse_move -96 -64')
         hw['wait_frame'](art, 'returned', panel)
+        # Explicit small moves cannot be hidden by USB report coalescing.
+        # Check both directions before the variable-speed burst.
+        send('mouse_move 4 2')
+        hw['wait_frame'](art, 'small', nec['viewport_probe'](link_line, [(200, 134)], native=True))
+        send('mouse_move -4 -2')
+        hw['wait_frame'](art, 'small-return', panel)
         # Feed a burst without waiting for a repaint after each report.
         # Intermediate frames may be dropped. The two endpoints must
         # still land on the exact pixels while the grab remains live.
@@ -751,14 +794,32 @@ fixture_regs rb 0xc5000'''),
         traffic = [int(n, 16) for n in re.findall(rb'CFL-DRAG-RECT 0x([0-9A-F]{16})', trace)]
         assert 8*(570*366 - 474*302) in traffic, traffic
         assert b'COMPOSE-STRIPES-OK' in trace and b'COMPOSE-STRIPES-FAIL' not in trace, trace[-700:]
-        assert b'CFL-COMPOSE-AP' in trace[burst_at:burst_end], trace[burst_at:burst_end][-800:]
-        print('PASS serial/SMP composition, clipping, repeated paint, prior damage, sparse overflow, parallel drag frames',
-              trace[burst_at:burst_end].count(b'CFL-COMPOSE-AP'))
+        # A cold or large client must actually use an AP. Do not demand
+        # an IPI from an already cached small translation. Inspect the
+        # exact budget passed to video_dispatch and its real offer count.
+        def budgets(data):
+            return [(int(bg, 16), int(work, 16), int(offers, 16))
+                    for bg, offers, work in re.findall(
+                        rb'CFL-DRAG-RECT 0x([0-9A-F]{16})\s+CFL-DRAG-WORK 0x([0-9A-F]{8})([0-9A-F]{8})', data)]
+        samples = budgets(trace[replay_at:])
+        assert len(samples) == len(traffic), (samples, traffic)
+        cold, reverse, right, left = budgets(trace[replay_at:burst_at])
+        assert cold[1] == 570*342*4 and max(cold[2], reverse[2]) == 1, (cold, reverse)
+        large_frames = trace[replay_at:burst_at].split(b'CFL-DRAG-RECT ')[1:3]
+        assert any(b'CFL-COMPOSE-AP' in frame for frame in large_frames), large_frames
+        for bg, work, offers in samples:
+            assert 0 < work <= cold[1] and offers <= work // (512*1024), (bg, work, offers)
+        for bg, work, offers in (right, left):
+            assert bg == 8*(570*366-566*364) and work < 512*1024 and not offers, (bg, work, offers)
+        assert len(budgets(trace[burst_at:burst_end])) == burst, samples
+        print('PASS serial/SMP composition, large-drag AP, cold and 4x2 client work bytes',
+              cold[1], right[1], left[1], 'burst offers', sum(t[2] for t in budgets(trace[burst_at:burst_end])))
         assert b'UPLOAD-4K-OK' in trace and b'UPLOAD-4K-FAIL' not in trace, trace[-700:]
         print('PASS 4K SMP and serial BLIT, 16 walks + 8084 adjacent PTE checks, repeat 0 stores, two changes 128 bytes, no partial fault and 32400 dense runs, one full report and five gapped reports')
         assert b'MOTION-4K-OK' in trace and b'MOTION-4K-FAIL' not in trace, trace[-700:]
         print('PASS 3817x997 motion, 29875 cold vs 363 warm, first reversal 728, 9 panel translations, live edits, edges and helper budget')
-        print('PASS textured drag reuses 29512 copy decisions, repairs three invalidated tiles and rechecks edges')
+        print('PASS textured drag reuses 29512 copy decisions, 29387 on new aligned shifts both ways, '
+              'same first pixel, relearned colors across shifts and edges')
         assert b'REGIONS-4K-OK' in trace and b'REGIONS-4K-FAIL' not in trace, trace[-700:]
         print('PASS 4K sparse regions, two pixels sample 365 vs 7462320, clipped text, crossed lines and overflow')
         assert b'REPLAY-4K-OK' in trace, trace[-700:]
@@ -783,7 +844,7 @@ fixture_regs rb 0xc5000'''),
         # those steps which did not get combined with another report.
         def measured(source):
             return [(int(m, 16), int(n, 16)) for m, n in re.findall(
-                rb'CFL-DRAG-RECT 0x([0-9A-F]{16})\s+(?:CFL-PARALLEL\s+)?CFL-DAMAGE 0x([0-9A-F]{16})', source)]
+                rb'CFL-DRAG-RECT 0x([0-9A-F]{16})\s+CFL-DRAG-WORK 0x[0-9A-F]{16}\s+(?:CFL-PARALLEL\s+)?CFL-DAMAGE 0x([0-9A-F]{16})', source)]
         final = measured(trace[burst_end:].split(b'CFL-DRAG-FINAL', 1)[1])
         assert final and final[0][0] == 8*(570*366 - 474*302) and 0 < final[0][1] <= 680*430*4, final
         moves = measured(trace)

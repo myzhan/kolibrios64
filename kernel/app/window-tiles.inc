@@ -272,8 +272,13 @@ app_tile_range:
         lea     eax,[rbx+APP_TILE_W]
         cmp     eax,r12d
         ja      .short
-        cmp     qword [rsp+120],0
-        jne     .classify
+        mov     rcx,[rsp+120]
+        test    rcx,rcx
+        jz      .row
+        mov     eax,ebx
+        shr     eax,4
+        cmp     qword [rcx+rax*8],APP_MOTION_UNKNOWN
+        je      .classify
 .row:
         movdqu  xmm0,[r8]
         movdqu  xmm1,[r9]
@@ -295,9 +300,9 @@ app_tile_range:
         dec     edx
         jnz     .row
         jmp     .equal
-; Same source and target loads as .row. On the first motion also
-; accumulate source differences against the first pixel, retaining all
-; 32 bits. A nonuniform match still qualifies for exact delta reuse.
+; On first capture or after damage also track differences against
+; the first source pixel, retaining all 32 bits. A nonuniform match
+; still qualifies for exact delta reuse.
 .classify:
         movd    xmm3,[r8]
         pshufd  xmm3,xmm3,0
@@ -316,20 +321,51 @@ app_tile_range:
         pcmpeqd xmm0,xmm1
         movmskps eax,xmm0
         cmp     eax,15
-        jne     .changed
+        jne     .mismatch
         add     r8,rbp
         mov     ecx,[video_canvas_stride]
         add     r9,rcx
         dec     edx
         jnz     .class_row
+        jmp     .describe
+.mismatch:
+        ; The copy decision is final. Stop reading the old canvas.
+        ; For a still-flat source inspect only the remaining source
+        ; rows until a second color appears. Keep EDX nonzero.
+        pxor    xmm2,xmm2
+        movdqa  xmm0,xmm4
+        pcmpeqd xmm0,xmm2
+        movmskps eax,xmm0
+        cmp     eax,15
+        jne     .mixed
+        cmp     edx,1
+        je      .flat
+        dec     edx
+        add     r8,rbp
+        repeat 4
+                movdqu  xmm1,[r8+(%-1)*16]
+                pxor    xmm1,xmm3
+                por     xmm4,xmm1
+        end repeat
+        jmp     .mismatch
+.describe:
         pcmpeqd xmm4,xmm1
         movmskps eax,xmm4
         cmp     eax,15
-        jne     .equal
+        jne     .mixed
+.flat:
+        movd    eax,xmm3
+        jmp     .store
+.mixed:
+        movd    eax,xmm3
+        bts     rax,32
+.store:
         mov     rcx,[rsp+120]
-        mov     eax,ebx
-        shr     eax,4
-        movd    [rcx+rax*4],xmm3
+        mov     r8d,ebx
+        shr     r8d,4
+        mov     [rcx+r8*8],rax
+        test    edx,edx
+        jnz     .changed
         jmp     .equal
 .short:
         mov     ecx,r12d

@@ -78,7 +78,7 @@ fixture_motion_4k:
         cmp     qword [video_drag_skipped],(2*(238*124-1)+2*237*123-6)*512
         jne     .bad
         ; Two columns of colored panels with a horizontal boundary
-        ; and a third region painted with the unknown marker itself.
+        ; and a third region using the former 32-bit invalid marker.
         ; Both axes differ only in the fourth byte. No hash or RGB-only
         ; comparison can justify dropping a changed tile here.
         call    app_motion_reserve
@@ -86,17 +86,17 @@ fixture_motion_4k:
         xor     ebx,ebx
         cld
 .panels:
-        xor     eax,eax
+        mov     eax,0xffffffff
         cmp     ebx,512
         jb      @f
-        mov     eax,02000000h
+        xor     eax,02000000h
 @@:
         mov     ecx,80*16
         rep     stosd
-        or      eax,01000000h
+        xor     eax,01000000h
         mov     ecx,80*16
         rep     stosd
-        mov     eax,APP_MOTION_UNKNOWN
+        mov     eax,0753bc17h
         mov     ecx,3821-160*16
         rep     stosd
         inc     ebx
@@ -106,7 +106,8 @@ fixture_motion_4k:
         mov     r13d,40
         call    .paint
         ; Crossing the right edge of each panel fails the initial
-        ; horizontal comparison. 79 full known tiles remain per panel.
+        ; horizontal comparison. Both boundary columns must still be
+        ; classified before the next displacement.
         lea     r14,[.steps]
 .step:
         mov     eax,[r14]
@@ -117,7 +118,10 @@ fixture_motion_4k:
         add     r13d,edx
         mov     r15d,[r14+8]
         call    .warm
-        add     r14,12
+        mov     eax,[r14+12]
+        cmp     [fixture_motion_direct],eax
+        jne     .bad
+        add     r14,16
         cmp     dword [r14],-1
         jne     .step
         ; The next displacement has been evicted. A changed pixel at
@@ -132,7 +136,7 @@ fixture_motion_4k:
         mov     dword [rbp+window_damage_y2],65
         mov     dword [app_motion_dx],16
         mov     r12d,23
-        mov     r15d,156*124-2
+        mov     r15d,235*124-2
         call    .warm
         mov     rax,rbp
         call    app_motion_invalidate
@@ -167,6 +171,10 @@ fixture_motion_4k:
         stosd
         inc     eax
         loop    .texture
+        ; Two mixed neighbors with identical first pixels still need
+        ; comparison. Their contents differ, including the final row.
+        mov     rdi,[rbp+window_pixels]
+        mov     dword [rdi+16*4],0
         xor     r12d,r12d
         mov     r13d,40
         call    .paint
@@ -178,6 +186,19 @@ fixture_motion_4k:
         call    .warm
         cmp     dword [fixture_motion_direct],238*124
         jne     .bad
+        ; No prior move with this magnitude or its reverse. These
+        ; copy-only maps have zero skipped bytes, yet must be consulted.
+        mov     dword [app_motion_dx],16
+        add     r12d,16
+        call    .cold
+        cmp     dword [fixture_motion_direct],237*124-1
+        jne     .bad
+        mov     dword [app_motion_dx],-16
+        sub     r12d,16
+        call    .cold
+        cmp     dword [fixture_motion_direct],237*124-1
+        jne     .bad
+        mov     dword [app_motion_dx],1
         ; A stationary producer writes 32 flat pixels on eight rows.
         ; Both the original and translated footprint must be rechecked.
         ; Of three invalidated tiles, exactly one is now equal.
@@ -209,6 +230,14 @@ fixture_motion_4k:
         call    .warm
         cmp     dword [fixture_motion_direct],238*124-1
         jne     .bad
+        ; A *new* shift must see the two freshly painted flat tiles,
+        ; using their restored descriptions rather than the +1 key.
+        mov     dword [app_motion_dx],-2
+        sub     r12d,2
+        call    .warm
+        cmp     dword [fixture_motion_direct],0
+        jne     .bad
+        mov     dword [app_motion_dx],1
         ; Change the shared edge while moving. A transient comparison
         ; with the old canvas cannot become a proof for the next move.
         mov     rdi,[rbp+window_pixels]
@@ -303,16 +332,9 @@ fixture_motion_4k:
         mov     eax,r15d
         call    com1_puthex
         jmp     $
-; dx, dy, number of proven tiles before starting comparison
-.steps  dd 16,0,0
-        dd 0,8,158*122
-        dd -5,-9,156*120
-        dd 0,3,158*122
-        dd -11,5,156*122
-        dd 11,-5,156*122
-        dd 0,-40,158*114
-        dd 12,94,156*100
-        dd -16,0,156*124
+; dx, dy, retain count and direct-copy count from the host reference
+.steps:
+        ; GENERATED_PANEL_MOTION
         dd -1
 .ok db 'MOTION-4K-OK',13,10,0
 .fail db 'MOTION-4K-FAIL ',0
