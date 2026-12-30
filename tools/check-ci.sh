@@ -569,6 +569,7 @@ run_qemu_desktop() {
     run_check objcopy-sound python3 -B tests/stage2-desktop/check-objcopy-sound.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
     run_check ktcc-varargs python3 -B tests/stage2-desktop/check-ktcc-varargs.py --bin-dir "$bin"
     run_check ktcc-mixed python3 -B tests/stage2-desktop/check-ktcc-mixed.py --bin-dir "$bin"
+    run_check clink-archive python3 -B tests/stage2-desktop/check-clink-archive.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
 }
 
 run_qemu_storage() {

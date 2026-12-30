@@ -95,14 +95,8 @@ static int claim(unsigned size,unsigned off,unsigned n) {
     }
     return 1;
 }
-static int read_module(Module *m,const char *path) {
-    uint64_t info[5];
-    if(clink_mutate(34,path,(long)info,sizeof info) || (info[0]&16) ||
-       info[4]<20 || info[4]>INPUT-in_used) return 0;
-    unsigned size=info[4];
-    byte *p=inputs+in_used;
-    if(load_bounded(path,p,size)!=size) return 0;
-    in_used+=size;
+static int read_module(Module *m,const char *path,const byte *p,unsigned size) {
+    if(size<20) return 0;
     int big=!u16(p);
     unsigned cpu=u16(p+(big?6:0)),n,sym,count,stamp,header=big?56:20;
     if((cpu!=COFF_AMD64 && cpu!=COFF_I386) || (machine && cpu!=machine)) return 0;
@@ -175,6 +169,10 @@ static const char *input_name(Module *m,const byte *s,unsigned *len) {
     if(!u32(s)) return long_name(m,u32(s+4),len);
     *len=bounded((const char *)s,8);
     return (const char *)s;
+}
+static const char *external_name(const char *s,unsigned *len) {
+    if(*len==8 && equal_bytes(s,"_EXPORTS",8)) { (*len)--; return s+1; }
+    return s;
 }
 // Section-definition auxiliaries specify the policy. The first external
 // definition in a non-associative COMDAT supplies its key.
@@ -363,7 +361,7 @@ static int add_symbols(Module *m,unsigned section_count,unsigned pass) {
         if(pass!=phase) { i+=aux+1; continue; }
         const char *name=input_name(m,s,&len);
         if(!name || !len) return 0;
-        if(len==8 && equal_bytes(name,"_EXPORTS",8)) { name++; len--; }
+        name=external_name(name,&len);
         // The original Clink disambiguates private labels as label@object.
         // Retain section symbols, file records and already qualified names.
         if((kind==3 || kind==6) && !aux && sec && sec<=section_count) {
@@ -719,14 +717,284 @@ failed:
     clink_mutate(9,0,0,0);
     return 0;
 }
+// Like ld's normal archive search, consume each library at its position
+// on the command line. A new member can refer back to earlier members.
+// Keep the list of external names in discovery order and grow it during
+// the search. Each lookup uses a separate hash of the current directory.
+enum { AR_HEADER=60, AR_MEMBERS=4096, MAX_MODULES=256 };
+typedef struct {
+    const char *name;
+    unsigned len,value;
+} Entry;
+typedef struct {
+    Entry *items;
+    unsigned *slots,mask,count;
+} Index;
+typedef struct {
+    const char *name;
+    unsigned len,offset,size,selected;
+} Member;
+static Member *members;
+static Index symbols,library;
+static char (*labels)[4096];
+static unsigned module_count,tracked;
+static const char *dirs[2048];
+static unsigned ndirs;
+
+static int init_archives(void) {
+    if(members) return 1;
+    members=workspace(AR_MEMBERS*sizeof *members);
+    labels=workspace(MAX_MODULES*sizeof *labels);
+    symbols.mask=table_mask(MAX_SYMS);
+    symbols.items=workspace(MAX_SYMS*sizeof(Entry));
+    symbols.slots=workspace(4*(symbols.mask+1));
+    library.items=workspace(MAX_SYMS*sizeof(Entry));
+    library.slots=workspace(4*(symbols.mask+1));
+    return members && labels && symbols.items && symbols.slots && library.items && library.slots;
+}
+static Entry *lookup(Index *idx,const char *name,unsigned len,int create) {
+    name=external_name(name,&len);
+    for(unsigned h=name_hash(name,len);;h++) {
+        unsigned *slot=idx->slots+(h&idx->mask);
+        if(!*slot) {
+            if(!create || idx->count==MAX_SYMS) return 0;
+            *slot=++idx->count;
+            idx->items[*slot-1]=(Entry){name,len,0};
+        }
+        Entry *e=idx->items+*slot-1;
+        if(e->len==len && equal_bytes(e->name,name,len)) return e;
+    }
+}
+// An unused declaration alone must not pull a member into a partial
+// link. Only ordinary external references with relocations create work.
+// Reuse the per-object region bitmap after the layout has been checked.
+static int track_modules(void) {
+    while(tracked<module_count) {
+        Module *m=mods+tracked++;
+        unsigned end=tracked==module_count?nparts:mods[tracked].first;
+        for(unsigned i=0;i<m->count;i++) regions[i]=0;
+        for(unsigned i=m->first;i<end;i++) {
+            const Part *p=parts+i;
+            for(unsigned j=0;j<p->nrel;j++) {
+                const byte *r=p->rel+10*j;
+                unsigned type=u16(r+8),k=u32(r+4);
+                if(!type || (machine==COFF_AMD64 && type==15) ||
+                   (machine==COFF_I386 && type==20 && k==~0u)) continue;
+                if(k>=m->count) return 0;
+                regions[k]=1;
+            }
+        }
+        for(unsigned i=0;i<m->count;) {
+            const byte *s=m->raw+i*m->stride;
+            unsigned aux=s[m->stride-1],len;
+            if(aux>=m->count-i) return 0;
+            if(s[m->stride-2]==2) {
+                unsigned defined=section_number(s,m->stride) || u32(s+8);
+                if(defined || regions[i]) {
+                    const char *name=input_name(m,s,&len);
+                    if(!name || !len) return 0;
+                    Entry *e=lookup(&symbols,name,len,1);
+                    if(!e) return 0;
+                    if(defined) e->value=1;
+                }
+            }
+            i+=1+aux;
+        }
+    }
+    return 1;
+}
+
+static int decimal(const byte *p,unsigned size,unsigned *number) {
+    unsigned i=0,v=0;
+    while(i<size && p[i]>='0' && p[i]<='9') {
+        if(v>INPUT/10) return 0;
+        v=10*v+p[i++]-'0';
+    }
+    if(!i || v>INPUT) return 0;
+    while(i<size) if(p[i++]!=' ') return 0;
+    *number=v;
+    return 1;
+}
+static unsigned be32(const byte *p) {
+    return (unsigned)p[0]<<24 | p[1]<<16 | p[2]<<8 | p[3];
+}
+static unsigned directory_word(const byte *p,unsigned width) {
+    if(width==8 && be32(p)) return ~0u;
+    return be32(p+width-4);
+}
+static unsigned member_number(unsigned pos,unsigned count) {
+    unsigned lo=0,hi=count;
+    while(lo<hi) {
+        unsigned mid=(lo+hi)/2;
+        if(members[mid].offset<pos) lo=mid+1;
+        else hi=mid;
+    }
+    return lo<count && members[lo].offset==pos?lo+1:0;
+}
+static int read_directory(const byte *p,unsigned size,unsigned width,unsigned count,
+                          const byte *second,unsigned bytes) {
+    if(size<width) return 0;
+    unsigned n=directory_word(p,width);
+    if(n>MAX_SYMS || n>(size-width)/width) return 0;
+    library.mask=table_mask(n);
+    library.count=0;
+    for(unsigned i=0;i<=library.mask;i++) library.slots[i]=0;
+    unsigned at=width*(n+1);
+    for(unsigned i=0;i<n;i++) {
+        unsigned owner=member_number(directory_word(p+width*(i+1),width),count);
+        const char *name=(const char *)p+at;
+        unsigned len=bounded(name,size-at);
+        if(!owner || !len || len>4095 || len==size-at) return 0;
+        Entry *e=lookup(&library,name,len,1);
+        if(!e) return 0;
+        if(!e->value) e->value=owner;
+        at+=len+1;
+    }
+    if(at!=size && (at+1!=size || p[at])) return 0;
+    if(!second) return 1;
+    // Windows .lib files have a second, little-endian linker member.
+    // Validate its member offsets and one-based ordinal references too.
+    if(bytes<8+4*count+2*n || u32(second)!=count || u32(second+4+4*count)!=n) return 0;
+    for(unsigned i=0;i<count;i++)
+        if(u32(second+4+4*i)!=members[i].offset) return 0;
+    at=8+4*count+2*n;
+    for(unsigned i=0;i<n;i++) {
+        unsigned ordinal=u16(second+8+4*count+2*i);
+        const char *name=(const char *)second+at;
+        unsigned len=bounded(name,bytes-at);
+        if(!ordinal || ordinal>count || !len || len>4095 || len==bytes-at) return 0;
+        Entry *e=lookup(&library,name,len,0);
+        if(!e || (library.count==n && e->value!=ordinal)) return 0;
+        at+=len+1;
+    }
+    return at==bytes || (at+1==bytes && !second[at]);
+}
+static int read_archive(const char *path,const byte *file,unsigned size) {
+    const byte *map=0,*second=0,*longs=0;
+    unsigned count=0,map_size=0,second_size=0,long_size=0,width=4;
+    if(!init_archives() || !track_modules()) return 0;
+    for(unsigned pos=8;pos<size;) {
+        const byte *h=file+pos;
+        unsigned bytes;
+        if(size-pos<AR_HEADER || h[58]!=96 || h[59]!='\n' ||
+           !decimal(h+48,10,&bytes) || bytes+(bytes&1)>size-pos-AR_HEADER) return 0;
+        const byte *data=h+AR_HEADER;
+        unsigned len=16;
+        while(len && h[len-1]==' ') len--;
+        if(!len) return 0;
+        if((len==1 && h[0]=='/') || (len==7 && equal_bytes((const char *)h,"/SYM64/",7))) {
+            if(pos==8) {
+                map=data; map_size=bytes;
+                if(len==7) width=8;
+            } else {
+                if(!map || width!=4 || second || longs || count || len!=1) return 0;
+                second=data; second_size=bytes;
+            }
+        } else if(len==2 && h[0]=='/' && h[1]=='/') {
+            if(longs || count) return 0;
+            longs=data; long_size=bytes;
+        } else {
+            if(count==AR_MEMBERS) return 0;
+            const char *name=(const char *)h;
+            if(h[0]=='/') {
+                unsigned start;
+                if(!decimal(h+1,len-1,&start) || start>=long_size ||
+                   (start && longs[start-1] && longs[start-1]!='\n')) return 0;
+                name=(const char *)longs+start;
+                unsigned left=long_size-start;
+                for(len=0;len<left && name[len] && name[len]!='\n' && len<=255;len++) {}
+                if(len==left || len>255) return 0;
+                if(name[len]=='\n') {
+                    if(!len || name[len-1]!='/') return 0;
+                    len--;
+                }
+            } else if(h[len-1]=='/') len--;
+            if(!len) return 0;
+            for(unsigned j=0;j<len;j++)
+                if((byte)name[j]<32 || name[j]=='/' || name[j]=='\\' || name[j]==':') return 0;
+            members[count++]=(Member){name,len,pos,bytes,0};
+        }
+        pos+=AR_HEADER+bytes+(bytes&1);
+    }
+    if(!map) {
+        if(size==8) return 1;
+        print("clink: archive index missing, run ranlib\n");
+        return 0;
+    }
+    if(!read_directory(map,map_size,width,count,second,second_size)) return 0;
+    for(unsigned i=0;i<symbols.count;i++) {
+        Entry *need=symbols.items+i;
+        if(need->value) continue;
+        Entry *key=lookup(&library,need->name,need->len,0);
+        if(!key) continue;
+        Member *m=members+key->value-1;
+        unsigned n=length(path);
+        if(m->selected || module_count==MAX_MODULES || n+m->len+3>4096) return 0;
+        m->selected=1;
+        char *label=labels[module_count];
+        copy_bytes((byte *)label,(const byte *)path,n);
+        label[n++]='(';
+        copy_bytes((byte *)label+n,(const byte *)m->name,m->len);
+        label[n+m->len]=')';
+        label[n+m->len+1]=0;
+        if(!read_module(mods+module_count,label,file+m->offset+AR_HEADER,m->size)) return 0;
+        module_count++;
+        if(!track_modules() || !need->value) return 0; // stale directory entry
+        if(verbose) { print("Extract "); print(label); print("\n"); }
+    }
+    return 1;
+}
+
+static const char *find_library(const char *arg) {
+    static char path[4096];
+    int exact=*arg==':';
+    if(exact) arg++;
+    unsigned len=length(arg);
+    if(!len) return 0;
+    for(unsigned i=0;i<len;i++) if(arg[i]=='/' || arg[i]=='\\' || arg[i]==':') return 0;
+    for(unsigned i=0;i<=ndirs;i++) {
+        const char *dir=i==ndirs?"":dirs[i];
+        unsigned n=length(dir);
+        if(n+len+(exact?2:7)>sizeof path) continue;
+        copy_bytes((byte *)path,(const byte *)dir,n);
+        if(n && dir[n-1]!='/') path[n++]='/';
+        if(!exact) { copy_bytes((byte *)path+n,(const byte *)"lib",3); n+=3; }
+        copy_bytes((byte *)path+n,(const byte *)arg,len);
+        n+=len;
+        if(!exact) { path[n++]='.'; path[n++]='a'; }
+        path[n]=0;
+        uint64_t info[5];
+        if(!clink_mutate(34,path,(long)info,sizeof info) && !(info[0]&16)) return path;
+    }
+    return 0;
+}
+static int read_input(const char *path,int archive_only) {
+    uint64_t info[5];
+    if(clink_mutate(34,path,(long)info,sizeof info) || (info[0]&16) ||
+       info[4]<8 || info[4]>INPUT-in_used) return 0;
+    unsigned size=info[4];
+    byte *p=inputs+in_used;
+    if(load_bounded(path,p,size)!=size) return 0;
+    in_used+=size;
+    if(equal_bytes((const char *)p,"!<arch>\n",8)) return read_archive(path,p,size);
+    if(archive_only || module_count==MAX_MODULES ||
+       !read_module(mods+module_count,path,p,size)) return 0;
+    module_count++;
+    if(verbose) { print("Read "); print(path); print("\n"); }
+    return 1;
+}
+
 static int usage(void) {
     print("Usage: clink [-o output.obj] [-v|--verbose] [--no-undefined] file.obj ...\n"
           "Link i386 or AMD64 COFF and BigObj inputs for one machine.\n"
+          "Search indexed .a and .lib archives in command order.\n"
+          "-L dir  -lname (libname.a)  -l:filename (exact library name)\n"
           "--no-undefined diagnoses unresolved relocations before writing.\n"
           "Default output: a.out.obj\n");
     return 0;
 }
 int tool_main(const char *args) {
+    static byte library_arg[2048];
     int argc=split_args(args),end=0;
     unsigned count=0;
     const char *out=0;
@@ -737,6 +1005,16 @@ int tool_main(const char *args) {
         if(same(arg,"--")) { end=1; continue; }
         if(same(arg,"--no-undefined")) { strict=1; continue; }
         if(same(arg,"-h") || same(arg,"-help") || same(arg,"--help")) return usage();
+        if(arg[0]=='-' && (arg[1]=='l' || arg[1]=='L')) {
+            char *value=paths[i]+2;
+            if(!*value) {
+                if(++i==argc) return 1;
+                value=paths[i];
+            }
+            if(arg[1]=='L') dirs[ndirs++]=value;
+            else { library_arg[count]=1; paths[count++]=value; }
+            continue;
+        }
         if(same(arg,"-v") || same(arg,"-verbose") || same(arg,"--verbose")) verbose=1;
         else if(same(arg,"-o")) {
             if(++i==argc || out) return 1;
@@ -745,20 +1023,19 @@ int tool_main(const char *args) {
     }
     if(!count) return usage();
     if(!out) out="a.out.obj";
-    if(count>256) return 1;
     inputs=workspace(INPUT);
     result=workspace(OUTPUT);
     regions=workspace(INPUT/8);
     parts=workspace(MAX_PARTS*sizeof *parts);
     if(!inputs || !result || !regions || !parts) { print("clink: out of memory\n"); return 1; }
     for(unsigned i=0;i<count;i++) {
-        if(same_path(out,paths[i]) || !read_module(mods+i,paths[i])) {
+        const char *path=library_arg[i]?find_library(paths[i]):paths[i];
+        if(!path || same_path(out,path) || !read_input(path,library_arg[i])) {
             print("clink: invalid input or output conflict: "); print(paths[i]); print("\n");
             return 1;
         }
-        if(verbose) { print("Read "); print(paths[i]); print("\n"); }
     }
-    if(!link_objects(count)) { print("clink: cannot merge objects\n"); return 1; }
+    if(!module_count || !link_objects(module_count)) { print("clink: cannot merge objects\n"); return 1; }
     if(!publish(out)) { print("clink: write failed\n"); return 1; }
     if(verbose) { print("Wrote "); print(out); print("\n"); }
     return 0;

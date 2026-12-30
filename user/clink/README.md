@@ -10,6 +10,42 @@ clink --no-undefined /joined.obj /other.obj -o /ready.obj
 ar rcs /example.a /ready.obj
 ```
 
+## Static libraries
+
+The original SDK builds an i386 MS COFF archive in
+`contrib/sdk/sources/sound/Makefile`. The SDL demo and TinyPy use
+`-lsound`. Clink accepts that archive before the TCC build converts it
+to ELF32. For a caller that references `_PlayBuffer@8`, these commands
+link the buffer functions and their sound service handle definitions.
+
+```text
+clink -v --no-undefined /client.obj -L/libs -lsound -o /partial.obj
+clink --no-undefined /client.obj /libs/libsound.a -o /partial.obj
+clink --no-undefined /client.obj -L /libs -l:sound.lib -o /partial.obj
+```
+
+Each `-L` adds a search directory. Clink tries them in command order and
+then the current directory. Use `-lname` for `libname.a` and `-l:filename`
+for an exact file name. A library is searched at its position on the
+command line. Put the referring object first, or repeat a library if
+later objects need additional definitions.
+
+The linker reads the archive index and includes only members needed by
+ordinary external relocations. References from included members can
+select earlier or later members of that library. Unused declarations
+and weak aliases alone do not trigger a search. Existing definitions,
+including COMMON, satisfy references. Verbose output lists each selected
+member. No member is extracted to disk. Clink writes a relocatable COFF
+object for the next link step.
+
+Use a GNU 32-bit or 64-bit symbol directory, or a Windows library with
+both linker members. Use `ranlib` to index a plain GNU archive first.
+Thin and BSD archives are unsupported. Each archive may contain up to
+4,096 members and 1,048,576 index entries. The input byte budget includes
+the complete archives. Only selected members count toward the module limit.
+
+## Object handling
+
 - The default preserves unresolved declarations for further linking.
   Use `--no-undefined` for the original Clink check on relocations. This
   reports each missing target once. A weak alias follows its fallback.
@@ -47,7 +83,7 @@ previous destination intact. Input paths and the destination are compared
 with ASCII case folding and dot-component removal. Avoid filesystem aliases
 such as a long name and its 8.3 spelling.
 
-Inputs must be relocatable objects. Extract archive members before linking.
+Objects and selected library members must be relocatable COFF.
 PE executables, short import records, anonymous metadata, line number tables,
 and auxiliary types other than file, section, function definition and weak
 external remain unsupported.
@@ -62,6 +98,7 @@ python3 -B tools/gen-coff-tools.py --tool clink
 python3 -B tools/gen-coff-tools.py --tool clink --check
 python3.12 -Bu tests/stage2-desktop/check-clink.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-clink-i386.py --bin-dir build/fasm2 --require-upstream --require-llvm
+python3.12 -Bu tests/stage2-desktop/check-clink-archive.py --bin-dir build/fasm2 --require-upstream --require-llvm
 python3.12 -Bu tests/stage2-desktop/check-obj2def.py --bin-dir build/fasm2
 ```
 
@@ -74,3 +111,9 @@ The i386 test links the original `programs/develop/clink/test` objects,
 indexes a library in the guest, and compares the final x86 code produced
 by `lld-link` with a direct link. Omit `--require-upstream` to allow
 equivalent Clang-generated fixtures when the original tree is absent.
+
+The archive test assembles the original SDK sound wrappers with fasm2,
+builds both archive formats in the guest and matches the final linked
+code against explicit object inputs with LLD. Additional cases cover
+AMD64, BigObj, circular dependencies, backward references, long names,
+search order, malformed indices and destination protection.
