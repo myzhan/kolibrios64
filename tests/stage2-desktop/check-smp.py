@@ -26,8 +26,7 @@ def check(art, bin_dir, cpus, machine, x2apic):
         if cpus > 1 and 'K64-SMP-USER-OK' not in log.splitlines():
             raise ValueError(f'APs did not finish their concurrent user-mode probes on {machine}\n{log}')
         ui = Desktop(art)
-        ui.click(32, 754)
-        ui.click(100, 699)
+        ui.open_run()
         for key in (*'cpuid', 'ret'):
             ui.key(key)
         label = 'Online OS processors'

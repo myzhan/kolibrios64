@@ -191,6 +191,13 @@ app_window_row:'''),
         ui = desktop['Desktop'](art)
         ui.click(32, 754)
         ui.click(100, 699)
+        # The deliberately damaged physical pixel violates the uniform
+        # 2x2 scaling required by Desktop.open_run(). Read only the prompt.
+        label = 'Open a program'
+        prompt = hardware['glyph_line'](label, bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
+        hardware['wait_frame'](art, 'refresh-run', lambda frame: any(
+            hardware['crop'](frame, left, top, len(label)*8, 16) == prompt
+            for left, top in ((214, 252), (342, 372), (342, 368))))
         for key in 'refrscrn':
             ui.key(key)
         hardware['wait_frame'](art, 'damage-survives-run',
