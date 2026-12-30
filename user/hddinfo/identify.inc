@@ -522,11 +522,29 @@ draw_control:
         lea     rsi,[id_path]
         mov     edi,202
         mov     r14d,133
-        call    info_label
+        call    .path
         lea     rsi,[smart_path]
         mov     edi,202
         mov     r14d,169
-        jmp     info_label
+.path:
+        ; Keep compact classic labels for short ASCII names. For long or
+        ; UTF-8 names, fit the suffix without cutting a multibyte character.
+        xor     eax,eax
+.scan:
+        cmp     byte [rsi+rax],0
+        je      info_label
+        cmp     byte [rsi+rax],0x80
+        jae     .unicode
+        inc     eax
+        cmp     eax,70
+        jb      .scan
+.unicode:
+        mov     rcx,rsi
+        mov     eax,52
+        call    path_display_tail
+        mov     esi,r14d
+        mov     edx,INK
+        jmp     draw_text
 
 control_tab db 'Control',0
 device_label db 'Device:',0

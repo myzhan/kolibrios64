@@ -28,7 +28,12 @@ STREAM_BEGIN = 6
 STREAM_APPEND = 7
 STREAM_COMMIT = 8
 STREAM_CANCEL = 9
-PATH_MAX = 69
+PATH_MAX = 4095
+FIELD_CELLS = 66
+LINE_EDIT_UTF8 = 1
+HTTP_UNICODE_KEYS = 1
+TEXT_UNICODE_UTF8 = 1
+include '../common/clipboard.inc'
 
 virtual at 0x100600000
 frame       rd CLIENT_W * CLIENT_H
@@ -49,7 +54,19 @@ page        rd 1
 info_page   rd 1
 edit_action rd 1
 edit_size   rd 1
-edit_len    rd 1
+input_len   rd 1
+cursor      rd 1
+first_col   rd 1
+field_column rd 1
+control_down rb 1
+select_all  rb 1
+auto_pick   rb 1
+picked      rb 1
+message     rq 1
+name_view   rb FIELD_CELLS * 4 + 1
+paste_buffer rb COMMAND_PASTE_BYTES
+paste_scratch rb COMMAND_PASTE_BYTES
+include '../common/dialog-storage.inc'
 smart_top   rd 1
 smart_count rd 1
 smart_slots rb SMART_SLOTS
@@ -63,6 +80,7 @@ smart_action rd 1
 health      rd 1
 nvme_ok     rb 1
 nvme_log    rb NVME_HEALTH_BYTES
+assert $ <= 0x1007ef000
 end virtual
 
 start:
@@ -87,10 +105,29 @@ start:
         jz      .wait
         cmp     dword [smart_action],0
         jne     .wait
-        cmp     dword [edit_action], 0
-        jne     .wait
         movzx   ebx, ax
         shr     eax, 16
+        cmp     dword [edit_action], 0
+        je      .tabs
+        sub     eax,292
+        cmp     eax,24
+        jae     .wait
+        cmp     ebx,558
+        jb      .position
+        cmp     ebx,626
+        jb      .picker
+        jmp     .wait
+.position:
+        lea     ecx,[rbx-16]
+        cmp     ecx,FIELD_CELLS*8
+        ja      .wait
+        shr     ecx,3
+        lea     rdi,[path]
+        call    http_field_position
+        mov     [cursor],ecx
+        mov     byte [select_all],0
+        jmp     .paint
+.tabs:
         cmp     eax,30
         jb      .arrows
         cmp     eax,56
@@ -136,6 +173,7 @@ start:
 .id_file:
         mov     edx,IDENTIFY_BYTES
 .file:
+        mov     byte [auto_pick],1
         sub     ebx,80
         cmp     ebx,52
         jb      .control_save
@@ -157,8 +195,8 @@ start:
         div     ecx
         jmp     .tab
 .key:
-        mov     eax, SYS_READ_KEY
-        syscall
+        mov     byte [auto_pick],0
+        call    http_read_key
         test    edx, 0x80
         jnz     .wait
         cmp     dword [smart_action],0
@@ -357,34 +395,61 @@ start:
         mov     [edit_action], eax
         mov     [edit_size], edx
         mov     [prompt], rcx
-        mov     dword [edit_len], 0
-        mov     byte [path], 0
-        jmp     .paint
-.edit_key:
-        cmp     edx, 1
+        lea     rsi,[id_path]
+        lea     rax,[smart_path]
+        cmp     edx,SMART_BYTES
+        cmove   rsi,rax
+        call    set_path
+        cmp     byte [auto_pick],0
+        je      .paint
+.picker:
+        cmp     dword [edit_action],1
+        jne     .pick_save
+        call    open_file_dialog
+        jmp     .pick_result
+.pick_save:
+        call    open_save_dialog
+.pick_result:
+        ; Minimal installations can still enter the name by hand.
+        cmp     qword [dialog_pid],0
+        je      .paint
+        mov     byte [picked],0
+.poll:
+        call    poll_file_dialog
+        test    eax,eax
+        jz      .reap
+        mov     byte [picked],1
+        jmp     .poll
+.reap:
+        mov     r10,[dialog_pid]
+        test    r10,r10
+        jz      .finished
+        mov     edi,EVENT_CHILD_EXIT
+        mov     rdx,[dialog_reader]
+        test    rdx,rdx
+        jz      .wait_child
+        or      edi,EVENT_PIPE_READ
+.wait_child:
+        mov     rsi,EVENT_FOREVER
+        mov     eax,SYS_WAIT_EVENT
+        syscall
+        jmp     .poll
+.finished:
+        cmp     byte [picked],0
         je      .cancel
-        cmp     edx, 0x1c
+        lea     rsi,[dialog_path]
+        call    set_path
+        jmp     .submit
+.edit_key:
+        cmp     edx,1
+        je      .cancel
+        cmp     dl,0x1c
         je      .submit
-        mov     ecx, [edit_len]
-        lea     rdi, [path]
-        cmp     edx, 0x0e
-        je      .erase
-        cmp     ecx, PATH_MAX
-        jae     .wait
-        cmp     al, 32
-        jb      .wait
-        cmp     al, 126
-        ja      .wait
-        mov     [rdi + rcx], al
-        inc     ecx
-        jmp     .terminate_path
-.erase:
-        test    ecx, ecx
-        jz      .wait
-        dec     ecx
-.terminate_path:
-        mov     byte [rdi + rcx], 0
-        mov     [edit_len], ecx
+        cmp     edx,0x42
+        je      .picker
+        lea     rdi,[path]
+        mov     r9d,PATH_MAX
+        call    http_field_key
         jmp     .paint
 .submit:
         cmp     byte [path], 0
@@ -409,7 +474,7 @@ start:
         lea     rdx,[smart_path]
         cmp     dword [edit_size],SMART_BYTES
         cmove   rdi,rdx
-        mov     ecx,[edit_len]
+        mov     ecx,[input_len]
         inc     ecx
         rep     movsb
 .cancel:
@@ -420,6 +485,14 @@ start:
         mov     eax, SYS_EXIT
         syscall
         ud2
+
+; Preserve the full path for I/O, independent of the visible cell count.
+set_path:
+        lea     rdi,[path]
+        mov     ecx,PATH_MAX
+        call    copy_bounded_text
+        lea     rsi,[path]
+        jmp     field_from_string
 
 read_disk:
         mov     byte [nvme_ok],0
@@ -708,9 +781,28 @@ paint:
         mov     edi, 16
         mov     esi, 273
         mov     edx, INK
-        mov     rcx, [prompt]
+        xor     ecx,ecx
+        xchg    rcx,[message]
+        test    rcx,rcx
+        cmovz   rcx,[prompt]
         call    draw_text
-        canvas_text 16, 296, INK, path
+        canvas_box 558,292,68,24,ACTIVE
+        canvas_text 562,296,INK,browse_button
+        lea     rdi,[path]
+        mov     edx,FIELD_CELLS
+        call    http_field_view
+        mov     edx,[field_column]
+        shl     edx,3
+        jz      .caret
+        cmp     byte [select_all],0
+        je      .caret
+        canvas_box 16,296,edx,16,0x266dd3
+        canvas_text 16,296,0xffffff,name_view
+        jmp     present_canvas
+.caret:
+        lea     edi,[rdx+16]
+        canvas_box edi,296,1,16,INK
+        canvas_text 16,296,INK,name_view
         jmp     present_canvas
 
 draw_live:
@@ -1008,6 +1100,7 @@ draw_smart:
 
 caption db 'Hard Disk Drive INFOrmer v0.2'
 .end:
+browse_button      db 'F8 Pick', 0
 heading            db 'HDD Info', 0
 live_tab           db 'Live', 0
 identify_tab       db 'IDENTIFY', 0
@@ -1067,3 +1160,11 @@ include '../common/text6.inc'
 font6 file '../../kernel/desktop/assets/classic-font.raw'
 include '../common/fileio.inc'
 include '../common/canvas.inc'
+include '../common/open-dialog.inc'
+include '../common/path-display.inc'
+include '../common/http-fields.inc'
+include '../common/line-edit.inc'
+include '../common/line-paste.inc'
+include '../common/clipboard-snapshot.inc'
+include '../common/clipboard-text.inc'
+include '../common/utf8.inc'
