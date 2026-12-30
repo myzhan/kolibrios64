@@ -129,6 +129,7 @@ jobs:
             /programs/develop/ktcc/libc.obj/include/clayer/msgbox.h
             /programs/develop/ktcc/libc.obj/source/ctype/is.c
             /programs/develop/ktcc/libc.obj/samples/clayer/libimg.c
+            /programs/develop/ktcc/libc.obj/samples/clayer/logo.png
             /programs/other/Weather/weather.c
             /programs/media/qr_tool/qr_tool.c
             /programs/develop/ktcc/libc.obj/samples/clayer/msgbox.c

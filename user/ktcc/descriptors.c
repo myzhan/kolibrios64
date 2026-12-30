@@ -9,22 +9,12 @@ long ftell(FILE *), k64_call(long,long,long,long,long);
 long k64_call6(long,long,long,long,long,long,long);
 long k64_generation(void);
 int __k64_absolute_path(char *,const char *);
-size_t strlen(const char *);
 long (*__k64_socket_io)(int,void *,size_t,int);
 
 static int fd_error(int code) { errno=code; return -1; }
 static int check_path(const char *path) {
     if(!path) return fd_error(EFAULT);
     if(!*path) return fd_error(ENOENT);
-    size_t n=strlen(path);
-    /* Resolve the final component as a directory before dropping a
-       trailing slash or dot. In particular, never truncate "file/". */
-    if(path[n-1]=='/' || (n>=2 && path[n-2]=='/' && path[n-1]=='.')) {
-        unsigned long info[5];
-        if(!k64_call(11,34,(long)path,(long)info,sizeof info) && (info[0]&(8|16)))
-            return fd_error(EISDIR);
-        return fd_error(ENOTDIR);
-    }
     return 0;
 }
 int open(const char *path,int flags,...) {

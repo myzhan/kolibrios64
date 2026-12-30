@@ -1265,7 +1265,12 @@ static void k64_atomic_assign(int op, int post);
     stdio = (app/'include/stdio.h').read_text()
     file_types = stdio[stdio.index('typedef struct K64File {'):stdio.index('#pragma pack(pop)')]
     file_types += (app/'include/errno.h').read_text()+'\n'+(app/'include/fcntl.h').read_text()+'\n'
-    runtime = runtime.replace('/* K64_STREAMS */',file_types+streams)
+    # Use the same CP866 scalar table and UTF-8 validator as window titles.
+    # Paths have stricter error handling and a different byte limit.
+    window = (app/'include/sys/window.h').read_text()
+    text_helpers = window[window.index('static inline unsigned k64_title_cp866'):
+                          window.index('static inline const char *k64_title_text')]
+    runtime = runtime.replace('/* K64_STREAMS */',file_types+text_helpers+streams)
     descriptors = ('typedef unsigned long size_t;\n'+file_types+
                    streams[:streams.index('/* Export the objects')]+(app/'descriptors.c').read_text())
     driver_header = (app/'include/sys/ksys.h').read_text()

@@ -1,6 +1,6 @@
 /* KTCC libc.obj DIR snapshots backed by native UTF-8 directory descriptors. */
 long k64_call6(long,long,long,long,long,long,long);
-int __k64_absolute_path(char *,const char *);
+int __k64_resolve_path(char *,const char *,int *);
 size_t strlen(const char *);
 long k64_call(long,long,long,long,long);
 void *malloc(size_t);
@@ -112,7 +112,8 @@ int stat(const char *name,struct stat *out) {
     char path[PATH_MAX];
     if(!name || !out) { errno=EFAULT; return -1; }
     if(!*name) { errno=ENOENT; return -1; }
-    if(__k64_absolute_path(path,name)<0) return -1;
+    int directory;
+    if(__k64_resolve_path(path,name,&directory)<0) return -1;
 
     /* One read obtains size, attributes and timestamps for the same
        directory entry. R9=0 omits the optional volume label. */
@@ -125,8 +126,7 @@ int stat(const char *name,struct stat *out) {
     if(rc) return fs_error(rc);
     int dir=info.attributes&(16|8); /* directories and volume roots */
     if(!dir) {
-        size_t n=strlen(name);
-        if(name[n-1]=='/' || (n>=2 && name[n-2]=='/' && name[n-1]=='.')) {
+        if(directory) {
             errno=ENOTDIR;
             return -1;
         }

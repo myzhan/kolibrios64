@@ -1269,6 +1269,21 @@ and `ftell`, and integer, floating-point and string formatting. Relative paths a
 at open time. Each transfer uses the saved path, so an open stream cannot
 follow a renamed file. Reopen streams after a volume change.
 
+Native filenames default to UTF-8. Files opened with `fopen`, `fopen_r`,
+`freopen` and `open` can also use the original one-byte encoding marker.
+Place byte 1 (CP866), 2 (UTF-16LE) or 3 (UTF-8) before the name or after
+its initial slash. Supply a two-byte terminator for UTF-16LE. These
+streams, `stat` and `unlink` resolve tagged paths before processing
+directory separators and dot components. Invalid tagged Unicode returns
+`EILSEQ`. The decoded path must fit in 4096 bytes including the terminator.
+A trailing slash or `/.` requires a directory, so opening a regular file
+with such a suffix fails with `ENOTDIR` before truncation.
+
+`tests/stage2-desktop/check-ktcc-filenames.py --require-upstream` exercises
+the original `libc.obj/samples/clayer/libimg.c` loader with its `logo.png`
+in both link modes. Without the reference tree, omit the flag to run the
+same filename checks against the installed SDK sample.
+
 The original libc.obj helpers `fopen_r(path, mode, &stream)` and
 `fclose_r(&stream)` accept caller-owned `FILE` storage. The first call
 can use an uninitialized object. Keep its address stable and close an

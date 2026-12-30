@@ -59,7 +59,55 @@ static long query_size(FILE *f,int writing) {
 }
 static long file_size(FILE *f) { return query_size(f,0); }
 
-int __k64_absolute_path(char *path,const char *name) {
+/* Decode tagged filenames before inspecting separators, drive letters and
+   dot components. Like fsys_copy_input, a slash before the tag supplies
+   the leading slash unless the decoded path already starts with one. */
+static int tagged_path(char *out,const unsigned char *s,unsigned encoding,int root) {
+    unsigned used=0;
+    for(;;) {
+        unsigned c=*s++;
+        if(encoding==2) {
+            c|=(unsigned)*s++<<8;
+            if(c>=0xd800 && c<=0xdbff) {
+                unsigned lo=s[0]|((unsigned)s[1]<<8);
+                if(lo<0xdc00 || lo>0xdfff) goto invalid;
+                c=0x10000+((c-0xd800)<<10)+(lo-0xdc00);
+                s+=2;
+            } else if(c>=0xdc00 && c<=0xdfff) goto invalid;
+        } else if(encoding==1) c=k64_title_cp866(c);
+        if(root) {
+            if(c!='/') out[used++]='/';
+            root=0;
+        }
+        if(!c) break;
+        if(encoding==3) {
+            unsigned len=k64_title_sequence(s-1);
+            if(!len) goto invalid;
+            if(used+len>=4096) return stream_error(0,-10);
+            memcpy(out+used,s-1,len);
+            s+=len-1;
+            used+=len;
+            continue;
+        }
+        unsigned len=c<128?1:c<2048?2:c<65536?3:4;
+        if(used+len>=4096) return stream_error(0,-10);
+        for(unsigned i=len-1;i;i--) {
+            out[used+i]=0x80|(c&63);
+            c>>=6;
+        }
+        out[used]=c|(len==1?0:len==2?0xc0:len==3?0xe0:0xf0);
+        used+=len;
+    }
+    out[used]=0;
+    return 0;
+invalid:
+    errno=EILSEQ;
+    return -1;
+}
+
+static int normalize_path(char *path,const char *name,int *directory) {
+    if(!*name) return stream_error(0,-1);
+    *directory=0;
     /* Resolve relative names once, before the first I/O. The kernel
        normalizes dot components only on relative paths. Preserve the
        original volume and directory if chdir runs while the file is open. */
@@ -80,11 +128,11 @@ int __k64_absolute_path(char *path,const char *name) {
     root=used>=3 && path[1]==':'?3:1;
     while(used>root && path[used-1]=='/') used--;
     while(*name) {
-        if(*name=='/') { name++; continue; }
+        if(*name=='/') { name++; if(!*name) *directory=1; continue; }
         const char *part=name;
         while(*name && *name!='/') name++;
         size_t n=name-part;
-        if(n==1 && *part=='.') continue;
+        if(n==1 && *part=='.') { if(!*name) *directory=1; continue; }
         if(n==2 && part[0]=='.' && part[1]=='.') {
             if(used<=root) return stream_error(0,-1);
             while(used>root && path[used-1]!='/') used--;
@@ -98,6 +146,33 @@ int __k64_absolute_path(char *path,const char *name) {
     }
     path[used]=0;
     return used;
+}
+
+static int resolve_tagged(char *path,const unsigned char *name,unsigned encoding,int root,int *directory) {
+    char decoded[4096];
+    if(tagged_path(decoded,name,encoding,root)<0) return -1;
+    return normalize_path(path,decoded,directory);
+}
+
+int __k64_resolve_path(char *path,const char *name,int *directory) {
+    if(!name) return stream_error(0,-11);
+    unsigned root=*name=='/';
+    const unsigned char *p=(const unsigned char *)name+root;
+    if(*p>=1 && *p<=3) return resolve_tagged(path,p+1,*p,root,directory);
+    return normalize_path(path,name,directory);
+}
+
+int __k64_absolute_path(char *path,const char *name) {
+    int directory;
+    int used=__k64_resolve_path(path,name,&directory);
+    if(used<0 || !directory) return used;
+    /* A trailing slash or /. requires a directory. Never silently truncate
+       or unlink a regular file after normalizing away that suffix. */
+    unsigned long info[5];
+    if(!k64_call6(11,34,(long)path,(long)info,sizeof info,0,0).status && (info[0]&(8|16)))
+        errno=EISDIR;
+    else errno=ENOTDIR;
+    return -1;
 }
 
 static int open_path(FILE *f,const char *name,const char *mode,int flags) {
