@@ -1135,6 +1135,43 @@ on invalid input. Use `_ksys_set_window_title_enc` to disambiguate a CP866
 string that also forms valid UTF-8. Captions stop at a character boundary
 within 63 UTF-8 bytes.
 
+## Desktop and IPC notifications
+
+The original KTCC `libc.obj/include/sys/ksys.h` defines event 5 for
+background updates and event 7 for queued IPC. Select
+`KSYS_EVM_BACKGROUND` or `KSYS_EVM_IPC` with `_ksys_set_event_mask`.
+The return value is the previous mask. The same masks work with
+`_ksys_check_event`, `_ksys_wait_event` and `_ksys_wait_event_timeout`.
+A worker waiting only for these events does not need its own window.
+
+After `KSYS_EVENT_DESKTOP`, call `_ksys_bg_get_damage(&first, &last)`
+with two `ksys_pos_t` values. This native binding for function 15.8
+returns one for an inclusive rectangle, zero for no pending updates
+and -1 for a null output pointer. It drains the caller's accumulated
+updates. A single pixel at the origin is a valid rectangle.
+Simultaneous window and desktop redraw requests generate two events.
+
+The native bindings for function 60 use an eight-byte aligned private
+queue of 25 through 65536 bytes. Allocate it in static storage or
+with `_ksys_alloc`. Register it on the receiving thread with
+`_ksys_ipc_register(area, bytes)`. A zero result indicates success.
+Pass `NULL, 0` to unregister before freeing the queue. Failed replacement
+leaves the existing queue intact. `_ksys_ipc_send(tid, data, length)`
+takes the full 64-bit TID from `_ksys_get_tid` or `_ksys_create_thread`.
+It returns zero on success, -3 for an unknown TID, -7 for no receive
+area, -10 for overflow and -12 for a locked queue.
+
+`KSYS_EVENT_IPC` stays ready while data remains. The queue header contains
+32-bit lock and used words followed by packed records. Each record has
+a 64-bit thread ID, a 64-bit length and the payload. Set
+`ksys_ipc_msg.data` to a separate destination buffer and call
+`_ksys_ipc_receive(area, bytes, &msg, capacity)`. The result is the
+payload size, zero for an empty queue, -12 for contention or -1 for
+invalid arguments or a malformed record. A short buffer returns -10
+and leaves the message queued. On success or a short buffer,
+`msg.pid` and `msg.datalen` report the sender TID and required length.
+Network, debugger and IRQ masks still require separate native interfaces.
+
 ## C worker threads
 
 The original thread_work example opens a new window at the click location.

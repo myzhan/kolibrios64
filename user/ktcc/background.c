@@ -193,6 +193,23 @@ void _ksys_bg_put_bitmap(ksys_bitmap_t *bitmap, unsigned long bytes,
     bg_leave();
 }
 
+int _ksys_bg_get_damage(ksys_pos_t *first, ksys_pos_t *last)
+{
+    unsigned x, y, ready;
+    if (!first || !last) return -1;
+    /* Original 15.8. Native R8 distinguishes an empty accumulator from a
+     * one-pixel update at the origin. Encode mov %r8d,%ecx as in read_key. */
+    __asm__ volatile("mov $13, %%eax; mov $184, %%edi; syscall; .byte 0x44,0x89,0xc1"
+                     : "=a"(x), "=d"(y), "=c"(ready) : : "edi","memory");
+    current_window()->pending_events &= ~K64_EV_BACKGROUND;
+    if (!ready) return 0;
+    first->x = x >> 16;
+    first->y = y >> 16;
+    last->x = x;
+    last->y = y;
+    return 1;
+}
+
 void _ksys_bg_redraw_bar(ksys_pos_t a, ksys_pos_t b)
 {
     if (a.x < 0 || a.y < 0 || a.x > b.x || a.y > b.y) return;

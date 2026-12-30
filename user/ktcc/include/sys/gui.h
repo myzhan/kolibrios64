@@ -23,13 +23,30 @@ enum KSYS_MOUSE_BUTTON {
     KSYS_MOUSE_MBUTTON_PRESSED=4, KSYS_MOUSE_4BUTTON_PRESSED=8, KSYS_MOUSE_5BUTTON_PRESSED=16
 };
 enum KSYS_EVENT_MASK {
-    KSYS_EVM_REDRAW=1, KSYS_EVM_KEY=2, KSYS_EVM_BUTTON=4, KSYS_EVM_MOUSE=32,
+    KSYS_EVM_REDRAW=1, KSYS_EVM_KEY=2, KSYS_EVM_BUTTON=4,
+    KSYS_EVM_BACKGROUND=16, KSYS_EVM_MOUSE=32, KSYS_EVM_IPC=64,
     KSYS_EVM_MOUSE_FILTER=0x80000000u, KSYS_EVM_CURSOR_FILTER=0x40000000
 };
 enum KSYS_EVENT {
     KSYS_EVENT_NONE=0, KSYS_EVENT_REDRAW=1, KSYS_EVENT_KEY=2,
-    KSYS_EVENT_BUTTON=3, KSYS_EVENT_MOUSE=6
+    KSYS_EVENT_BUTTON=3, KSYS_EVENT_DESKTOP=5, KSYS_EVENT_MOUSE=6, KSYS_EVENT_IPC=7
 };
+#define KSYS_EVENTS KSYS_EVENT
+/* Function 60. The kernel appends packed TID, length and payload records
+ * to the eight-byte queue header. The receive helper copies one record
+ * into the caller's storage and supplies the full-width sender TID. */
+typedef struct __attribute__((aligned(8))) {
+    unsigned lock, used;
+    unsigned char data[0];
+} ksys_ipc_buffer;
+typedef struct {
+    unsigned long pid, datalen;
+    char *data;
+} ksys_ipc_msg;
+int _ksys_ipc_register(void *area, unsigned long bytes);
+int _ksys_ipc_send(long tid, const void *data, unsigned long bytes);
+int _ksys_ipc_receive(void *area, unsigned long bytes, ksys_ipc_msg *msg, unsigned long capacity);
+
 #define KSYS_THIS_SLOT (-1)
 #define KSYS_THREAD_INFO_SIZE 1024
 enum KSYS_SLOT_STATES {

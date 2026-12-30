@@ -14,10 +14,12 @@ static ksys_pos_t position(unsigned p) {
 }
 extern void k64_worker(void);
 extern void *memset(void *,int,unsigned long);
+extern void *memmove(void *,const void *,unsigned long);
+enum { K64_EV_IPC=65536, K64_EV_BACKGROUND=524288, K64_EV_MOVE=1<<26 };
 struct Button { unsigned x,y,w,h,id; };
 typedef struct {
     long tid;
-    unsigned mask,button,mouse_state;
+    unsigned mask,button,mouse_state,pending_events;
     int started,painting,placed,mouse_valid,attached;
     unsigned key_mode,strict_ascii,pending_key,continuation;
     ksys_pos_t pointer;
@@ -105,8 +107,12 @@ int _ksys_thread_info(ksys_thread_t *p,int slot) {
     p->window_state=t.window==4?4:t.window==3?0:t.window;
     p->event_mask=slot==-1?current_window()->mask:((t.events&1)<<1)|((t.events&2048)>>11)|
         ((t.events&2)?4:0)|((t.events&(2|4|8|512|(1<<26)))?32:0);
-    for(unsigned i=0;i<16;i++) if(windows[i].tid==r.extra)
+    if(t.events&K64_EV_BACKGROUND) p->event_mask|=KSYS_EVM_BACKGROUND;
+    if(t.events&K64_EV_IPC) p->event_mask|=KSYS_EVM_IPC;
+    for(unsigned i=0;i<16;i++) if(windows[i].tid==r.extra) {
         p->key_input_mode=windows[i].key_mode;
+        p->event_mask=windows[i].mask;
+    }
     return r.value;
 }
 void _ksys_draw_number_bg(unsigned n,int x,int y,int len,unsigned color,unsigned bg) {
@@ -261,18 +267,69 @@ unsigned _ksys_get_mouse_eventstate(void) {
     return v->mouse_valid?v->mouse_state:SYS(181,0,0,0).value; }
 unsigned _ksys_get_mouse_wheels(void) { return SYS(182,0,0,0).value; }
 void _ksys_delay(unsigned ticks) { k64_call(10,4,ticks,0,0); }
+/* Native queued IPC uses the owning thread's private registration. The
+ * runtime keeps no borrowed queue address after the call returns. */
+int _ksys_ipc_register(void *area,unsigned long bytes) {
+    return k64_call(10,43,(long)area,bytes,0).value;
+}
+int _ksys_ipc_send(long tid,const void *data,unsigned long bytes) {
+    return k64_call(10,44,tid,(long)data,bytes).value;
+}
+static int ipc_overlap(void *a,unsigned long n,void *b,unsigned long m) {
+    unsigned long x=(unsigned long)a, y=(unsigned long)b;
+    return n && m && (x<=y ? y-x<n : x-y<m);
+}
+int _ksys_ipc_receive(void *area,unsigned long bytes,ksys_ipc_msg *msg,unsigned long capacity) {
+    typedef struct __attribute__((packed)) { unsigned long tid,length; } Record;
+    ksys_ipc_buffer *q=area;
+    if(!q || ((unsigned long)q&7) || bytes<25 || bytes>65536 || !msg ||
+       ipc_overlap(q,bytes,msg,sizeof(*msg)) || (!msg->data && capacity) ||
+       ipc_overlap(q,bytes,msg->data,capacity) ||
+       ipc_overlap(msg,sizeof(*msg),msg->data,capacity)) return -1;
+    unsigned expected=0;
+    if(!__atomic_compare_exchange_n(&q->lock,&expected,1,0,__ATOMIC_ACQUIRE,__ATOMIC_RELAXED))
+        return -12;
+    unsigned used=q->used;
+    int rc=-1;
+    if(used==sizeof(*q)) rc=0;
+    else if(used<=bytes && used>sizeof(*q)+sizeof(Record)) {
+        Record *r=(Record *)q->data;
+        unsigned long n=r->length;
+        unsigned available=used-sizeof(*q)-sizeof(*r);
+        if(n && n<=available) {
+            msg->pid=r->tid;
+            msg->datalen=n;
+            rc=-10;
+            if(n<=capacity) {
+                unsigned char *data=(unsigned char *)(r+1);
+                memmove(msg->data,data,n);
+                memmove(q->data,data+n,available-n);
+                q->used=sizeof(*q)+available-n;
+                rc=n;
+            }
+        }
+    }
+    __atomic_store_n(&q->lock,0,__ATOMIC_RELEASE);
+    return rc;
+}
+
 static unsigned next_event(long timeout) {
-    Window *v=attach_window();
-    if(!v->started) {
+    Window *v=current_window();
+    /* A worker can receive IPC and desktop updates without a GUI window. */
+    if(v->mask&(KSYS_EVM_REDRAW|KSYS_EVM_KEY|KSYS_EVM_BUTTON|KSYS_EVM_MOUSE))
+        v=attach_window();
+    if(v->attached && !v->started) {
         v->started=1;
         SYS(72,1,0,0);
         if(!v->placed && (v->mask&1)) return KSYS_EVENT_REDRAW;
     }
-    unsigned bits=16;
+    unsigned bits=v->attached?16:0;
+    if(v->mask&KSYS_EVM_BACKGROUND) bits|=K64_EV_BACKGROUND;
+    if(v->mask&KSYS_EVM_IPC) bits|=K64_EV_IPC;
     if(v->mask&1) bits|=2048;
     if(v->mask&2) bits|=1;
     if((v->mask&4) && v->count) bits|=2;
-    if(v->mask&32) bits|=2|4|8|512|(1<<26);
+    if(v->mask&32) bits|=2|4|8|512|K64_EV_MOVE;
     unsigned long begin=clock();
     v->mouse_valid=0;
     for(;;) {
@@ -294,8 +351,23 @@ static unsigned next_event(long timeout) {
             wait-=elapsed;
         }
         if((v->mask&32) && (v->mouse_state&7) && (wait<0 || wait>1)) wait=1;
+        int sliced=wait>0x7fffffffL;
+        if(sliced) wait=0x7fffffffL;
+        if(bits&v->pending_events) wait=0;
         long e=k64_call(15,bits,wait,0,0).value;
+        /* No registered queue, including one detached during a wait.
+         * Keep the user's mask and continue watching the other events. */
+        if(e==-7 && (bits&K64_EV_IPC)) {
+            bits&=~K64_EV_IPC;
+            continue;
+        }
         if(e<0) _ksys_exit();
+        /* SYS_WAIT_EVENT may consume several edge notifications at once.
+         * Return one original event number per call. IPC stays ready until
+         * the receiver drains it, so never latch a stale IPC notification. */
+        v->pending_events|=e&(K64_EV_BACKGROUND|K64_EV_MOVE);
+        e|=bits&v->pending_events;
+        if(!e && sliced) continue;
         if(e&16) { if(!(v->mask&4)) _ksys_exit(); v->button=1; return KSYS_EVENT_BUTTON; }
         if(e&2048) return KSYS_EVENT_REDRAW;
         if(e&1) {
@@ -311,7 +383,16 @@ static unsigned next_event(long timeout) {
             e&=~1;
             if(!e) continue;
         }
+        if(e&K64_EV_BACKGROUND) {
+            v->pending_events&=~K64_EV_BACKGROUND;
+            return KSYS_EVENT_DESKTOP;
+        }
+        /* Pending IPC must not starve pointer or button input. */
+        int ipc=(e&K64_EV_IPC)!=0;
+        e&=~K64_EV_IPC;
+        if(ipc && !e) return KSYS_EVENT_IPC;
         if(!e && !((v->mask&32) && (v->mouse_state&7))) return 0;
+        if(e&K64_EV_MOVE) v->pending_events&=~K64_EV_MOVE;
         Result sample=k64_call(3,0x434c4e54,0,0,0);
         v->pointer=position(sample.value);
         v->mouse_valid=1;
@@ -330,6 +411,7 @@ static unsigned next_event(long timeout) {
             }
         }
         if((v->mask&32) && (e || released)) return KSYS_EVENT_MOUSE;
+        if(ipc) return KSYS_EVENT_IPC;
         if(!timeout) return 0;
     }
 }

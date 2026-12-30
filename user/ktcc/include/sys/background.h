@@ -23,5 +23,7 @@ void _ksys_bg_put_bitmap(ksys_bitmap_t *bitmap, unsigned long bitmap_size,
  * changes. There can be one outstanding map per process. */
 ksys_bitmap_t *_ksys_bg_get_map(void);
 int _ksys_bg_close_map(ksys_bitmap_t *bitmap);
+/* Drain the caller's inclusive rectangle. (0,0)-(0,0) is valid. */
+int _ksys_bg_get_damage(ksys_pos_t *first, ksys_pos_t *last);
 void _ksys_bg_redraw_bar(ksys_pos_t angle1, ksys_pos_t angle2);
 #endif

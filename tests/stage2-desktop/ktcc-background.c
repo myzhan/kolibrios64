@@ -105,6 +105,20 @@ static void damage(void)
     CHECK(k64_call(15, 524288, 0, 0, 0) == 524288);
     r = k64_window_query(13, 184, 0, 0, 0);
     CHECK(r.status == 1023 && r.value == 767);
+
+    /* A single native wait can consume both redraw notifications. */
+    unsigned old = _ksys_set_event_mask(KSYS_EVM_REDRAW | KSYS_EVM_BACKGROUND);
+    CHECK(!k64_call(13, 99, 16, 0, 0));
+    _ksys_bg_redraw();
+    CHECK(_ksys_wait_event_timeout(20) == KSYS_EVENT_REDRAW);
+    CHECK(_ksys_check_event() == KSYS_EVENT_DESKTOP);
+    CHECK(_ksys_bg_get_damage(&first, &last) == 1);
+    CHECK(!first.val && last.val == _ksys_screen_size().val);
+    CHECK(!k64_call(13, 99, 16, 0, 0));
+    _ksys_bg_redraw();
+    CHECK(_ksys_wait_event_timeout(20) == KSYS_EVENT_REDRAW);
+    CHECK(_ksys_bg_get_damage(&first, &last) == 1 && !_ksys_check_event());
+    _ksys_set_event_mask(old);
 }
 
 int main(void)
