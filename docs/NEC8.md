@@ -51,7 +51,9 @@ NEC8 镜像的 `/SETTINGS/NETWORK.INI` 来自 `user/settings/network-nec8.ini`�
 
 ## 桌面分辨率
 
-HWPROBE 中 Output 是物理输出，Desktop 是桌面实际绘制的分辨率。已识别的 Coffee Lake DP 主平面在启动应用前自动匹配屏幕。以 3840×2160 的 BGRX 输出为例，桌面也应为 3840×2160，行距为 15,360 字节。分配两个画布后预计剩余不足 64 MiB、超出支持尺寸或分配失败时沿用 1024×768。
+HWPROBE 中 Output 是物理输出，Desktop 是桌面实际绘制的分辨率。已识别的 Coffee Lake DP 主平面在启动应用前自动匹配屏幕。以 3840×2160 输出为例，桌面也应为 3840×2160。画布每行 15,360 字节，固件的物理行距可以更大。分配两个画布后预计剩余不足 64 MiB、超出支持尺寸或分配失败时沿用 1024×768。
+
+原生 BGRX、RGBX 在满足行距和地址对齐条件时均可用多核 SSE2 更新。VMODE 的 F12 可试用同步翻页。出现 `CPU copy only` 表示当前像素顺序或行距需要 CPU 复制。B 键只对可直接复制的表面提供 GPU 复制试用。[翻页和复制引擎条件](DISPLAY-PERFORMANCE.md#coffee-lake-主平面同步翻页)
 
 按 Win+R 输入 `vmode` 并回车打开 Video Mode。F6 在匹配输出和恢复 1024×768 之间切换。自动匹配只改变桌面绘制尺寸，保留固件已设置的 DP 时序。
 
