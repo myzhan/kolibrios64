@@ -26,7 +26,7 @@ app_client_surface:
         ret
 
 ; Same entry as the packed loop in app_client_span. Compare 64 bytes
-; per tile row with SSE2. Stop on the first differing row. Batch adjacent
+; per tile row with AVX2 or SSE2. Stop on the first differing row. Batch adjacent
 ; changed tiles as one copy and one damage request per horizontal run.
 assert VIDEO_STRIPE_ROWS mod APP_TILE_H = 0
 assert DISPLAY_MAX_WIDTH <= VIDEO_SCANOUT_COLUMNS
@@ -126,12 +126,24 @@ app_tile_range:
         imul    eax,[video_tile_width]
         lea     r14d,[r14+rax*4]
         app_enter
-        sub     rsp,128
+        sub     rsp,304
+        ; Snapshot the same common CPU capability used for scanout.
+        ; Preserve the upper halves even when the caller owns live YMMs.
+        mov     al,[video_avx2]
+        mov     [rsp+168],al
+        test    al,al
+        jz      .save_sse
+        repeat 5,n:0
+                vmovdqu [rsp+176+n*32],ymm#n
+        end repeat
+        jmp     .saved
+.save_sse:
         movdqu  [rsp+128],xmm3
         movdqu  [rsp+144],xmm4
         movdqu  [rsp+48],xmm0
         movdqu  [rsp+64],xmm1
         movdqu  [rsp+80],xmm2
+.saved:
         mov     dword [rsp+40],0
         mov     dword [rsp+112],0
         mov     eax,r12d
@@ -308,11 +320,14 @@ app_tile_range:
         ja      .short
         mov     rcx,[rsp+120]
         test    rcx,rcx
-        jz      .row
+        jz      .ordinary
         mov     eax,ebx
         shr     eax,4
         cmp     qword [rcx+rax*8],APP_MOTION_UNKNOWN
         je      .classify
+.ordinary:
+        cmp     byte [rsp+168],0
+        jne     .wide_row
 .row:
         movdqu  xmm0,[r8]
         movdqu  xmm1,[r9]
@@ -338,6 +353,8 @@ app_tile_range:
 ; the first source pixel, retaining all 32 bits. A nonuniform match
 ; still qualifies for exact delta reuse.
 .classify:
+        cmp     byte [rsp+168],0
+        jne     .wide_classify
         movd    xmm3,[r8]
         pshufd  xmm3,xmm3,0
         pxor    xmm4,xmm4
@@ -474,14 +491,24 @@ app_tile_range:
         mov     [video_tile_gain+rcx*4],eax
         mov     eax,[rsp+112]
         mov     [app_motion_gain+rcx*4],eax
+        cmp     byte [rsp+168],0
+        je      .restore_sse
+        repeat 5,n:0
+                vmovdqu ymm#n,[rsp+176+n*32]
+        end repeat
+        jmp     .restored
+.restore_sse:
         movdqu  xmm0,[rsp+48]
         movdqu  xmm1,[rsp+64]
         movdqu  xmm2,[rsp+80]
         movdqu  xmm3,[rsp+128]
         movdqu  xmm4,[rsp+144]
-        add     rsp,128
+.restored:
+        add     rsp,304
         app_leave
         ret
+
+include 'window-tiles-avx2.inc'
 
 ; Copy [run start, EBX) and merge it with the earlier damage in just
 ; these rows. RSP+48 is the parent stripe's private coverage counter.

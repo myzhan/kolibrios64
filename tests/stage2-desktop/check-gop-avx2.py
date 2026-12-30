@@ -14,6 +14,39 @@ hw = runpy.run_path(str(HERE/'check-hardware-boot.py'))
 builder = runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
 
 
+def tile_vectors(work):
+    # One mixed and one solid match, a solid mismatch, a late second
+    # color after an early mismatch, and a last-row high-byte change.
+    src = [0xffffffff] * (89*11)
+    dst = [0xbadbad] * (93*11)
+    for x, y in [(15, 7), (63, 7), (79, 7)]:
+        src[y*89+x] ^= 1 << 31
+    expected = dst[:]
+    for y in range(11):
+        expected[y*93:y*93+83] = src[y*89:y*89+83]
+    dst = expected[:]
+    for x, y in [(32, 0), (48, 0), (79, 7), (82, 10), (22, 9)]:
+        dst[y*93+x] ^= 1 << 31
+    colors = []
+    for x in range(0, 80, 16):
+        mixed = any(src[y*89+x+i] != src[x] for i in range(16) for y in range(8))
+        colors.append(src[x] | (mixed << 32))
+    blob = work/'tiles.bin'
+    blob.write_bytes(struct.pack(f'<{len(src)+2*len(dst)}I5Q', *src, *dst, *expected, *colors))
+    return f"""        align 64
+wide_maps rd 4
+wide_rows dd 0
+wide_classes dd 0
+wide_colors dq 5 dup -1
+        dd 0
+wide_src:
+        file '{blob}'
+wide_dst = wide_src + 89*11*4
+wide_expected_dst = wide_dst + 93*11*4
+wide_expected_colors = wide_expected_dst + 93*11*4
+"""
+
+
 def vectors(work):
     data = bytearray()
     cases = []
@@ -61,7 +94,7 @@ wide_count dd 0
 wide_output rb 4160
 wide_shadow rb 3072
 wide_saved:
-        rb 96
+        rb 160
 wide_cases:
         file '{source}'
 """, '\n'.join(cases)
@@ -70,6 +103,9 @@ wide_cases:
 def check(work, bin_dir):
     data, cases = vectors(work)
     code = (HERE/'gop-avx2-fixture.inc').read_text().replace('; CASES', cases)
+    code = code.replace('        k64_report wide_ok', '        call    wide_tiles\n        k64_report wide_ok')
+    code += '\n' + (HERE/'tiles-avx2-fixture.inc').read_text()
+    data += tile_vectors(work)
     boot = '        k64_report smp_msg_tlb_ok, .fail'
     point = '        vmovdqu ymm9,[rsi+rcx]'
     # Count loads in both AVX2 loops. Output correctness alone would also
@@ -79,6 +115,8 @@ def check(work, bin_dir):
     fixture = hw['fixture_kernel'](work, bin_dir, [
         ('video/data.inc', 'video_avx2              db 0', data+'video_avx2              db 0'),
         ('video/gop-avx2.inc', wide, wide.replace(point, '        inc     dword [wide_count]\n'+point)),
+        ('app/window-tiles-avx2.inc', '.wide_row:', '.wide_row:\n        inc     dword [wide_rows]'),
+        ('app/window-tiles-avx2.inc', '.wide_classify:', '.wide_classify:\n        inc     dword [wide_classes]'),
         ('cpu/smp.inc', 'smp_tlb_selftest:', code+'\nsmp_tlb_selftest:'),
         ('core/foundation.inc', boot, boot+'\n        call    wide_test'),
     ])
@@ -93,6 +131,7 @@ def check(work, bin_dir):
             if b'WIDE-FAIL' in serial:
                 raise AssertionError(serial[-320:])
             if b'WIDE-OK' in serial:
+                print('PASS AVX2 client composition, 5 cold descriptors, 55 full rows, partial edges, masks and YMM')
                 print('PASS 16 scanout cases, all pair masks, RGBX/BGRX, damage, flip, padding and YMM')
                 return
             time.sleep(.1)
