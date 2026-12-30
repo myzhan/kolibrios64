@@ -33,7 +33,7 @@
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1392 轮复验固定路径及快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1393 轮复验固定路径及快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -51,14 +51,14 @@
 
 ### 固定路径操作验收
 
-固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 26 项增加至 **37 项**，从 10.7% 升至 **15.2%**。未记录的 206 项中，204 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
+固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 37 项增加至 **42 项**，从 15.2% 升至 **17.3%**。未记录的 201 项中，199 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
 
 | 原版源码目录 | 已核对操作 | 覆盖率 | 未记录 |
 | --- | ---: | ---: | ---: |
 | develop | 26/26 | 100.0% | 0 |
 | fs | 8/8 | 100.0% | 0 |
 | emulator | 3/3 | 100.0% | 0 |
-| system | 0/35 | 0.0% | 35 |
+| system | 5/35 | 14.3% | 30 |
 | network | 0/17 | 0.0% | 17 |
 | media | 0/14 | 0.0% | 14 |
 | demos | 0/29 | 0.0% | 29 |
@@ -67,9 +67,9 @@
 | testing | 0/8 | 0.0% | 8 |
 | other | 0/23 | 0.0% | 23 |
 | hd_load | 0/2 | 0.0% | 2 |
-| 合计 | 37/243 | 15.2% | 206 |
+| 合计 | 42/243 | 17.3% | 201 |
 
-运行 `python3 tools/porting-score.py --remaining --export-paths build/porting-paths.csv` 可导出全部 243 行记录。安装映射取自 CSV，操作记录取自以下两张明细表。
+运行 `python3 tools/porting-score.py --remaining --export-paths build/porting-paths.csv` 可导出全部 243 行记录。安装映射取自 CSV，操作记录取自以下三张明细表。
 
 每个路径只计一次。分类取原版源码目录，例如安装在 EMUL 下的 DGEN_OPEN 属于 `programs/fs/wrap_open`。同一程序需要多个专项时，须全部通过。每项只说明列出的行为，完整行为对照仍待验。
 
@@ -122,13 +122,25 @@
 | `/KOLIBRIOS/EMUL/CHIP8/CHIP8` | 自编指令测试绘图、等待按键、异或擦除和相邻像素显示 | 通过 |
 | `/KOLIBRIOS/EMUL/E80/E80` | 48K ROM、Z80 快照、按键按下和释放、无效栈、保存及恢复 | 通过 |
 
-新增专项为 [LOD](../tests/stage2-desktop/check-lod.py)、[文件管理器](../tests/stage2-desktop/check-managers-paths.py)、[压缩工具](../tests/stage2-desktop/check-archive-paths.py) 和 [模拟器](../tests/stage2-desktop/check-emulator-paths.py)。测试盘移除了对应程序的短路径别名。KFM 和 KFar 本轮支持已有目标目录，缺少的目录仍需先创建。
+文件和模拟器专项为 [LOD](../tests/stage2-desktop/check-lod.py)、[文件管理器](../tests/stage2-desktop/check-managers-paths.py)、[压缩工具](../tests/stage2-desktop/check-archive-paths.py) 和 [模拟器](../tests/stage2-desktop/check-emulator-paths.py)。测试盘移除了对应程序的短路径别名。KFM 和 KFar 本轮支持已有目标目录，缺少的目录仍需先创建。
+
+### 系统程序的原路径操作
+
+| 路径 | 验证行为 | 结果 |
+| --- | --- | --- |
+| `/SYS/SHELL` | 从脚本所在目录调用原路径 TCC，编译和运行两份程序，核对错误后继续执行、C 脚本及配置文件优先级 | 通过 |
+| `/SYS/TERMINAL` | 无参数打开串口设置，显式进入交互 Shell 或运行已编译的程序，回读磁盘输出 | 通过 |
+| `/SYS/DEVELOP/BOARD` | 原版内核日志前缀、分段写入、单实例、长路径导出，F2 打开 CEdit | 通过 |
+| `/SYS/DEVELOP/DBGBOARD` | 切换用户和内核视图，检查折行颜色、阻止重复实例，逐字节核对追加日志 | 通过 |
+| `/SYS/RUN` | 从 SYS 启动带空格的程序，识别引号后紧接的参数，查找旧短路径、浏览、取消和报错 | 通过 |
+
+[Shell 与 Terminal](../tests/stage2-desktop/check-shell-paths.py) 移除 SHELL.BIN、TERM.BIN 和 TCC.BIN，分别核对返回值 37、38、1 和 39。[Board 与 DbgBoard](../tests/stage2-desktop/check-board-paths.py) 使用 LOGGROUPS 和跨批次写入探针。[RunOD](../tests/stage2-desktop/check-runod.py) 去掉 RUNOD.BIN，还验证旧安装仅保留 FILES.BIN 时的选择器回退。系统组其余 30 项尚无本表要求的操作记录。
 
 ### 在同一版内核上复验原路径
 
 完成开发构建后，可运行 `python3 tools/check-develop-workflows.py --group all --bin-dir build/fasm2 --jobs 2`。默认从同级 `kolibrios` 仓库读取原版参考文件。指定其他目录时，将 `K64_KTCC_REFERENCE` 指向相同目录结构中的 `programs/develop/ktcc`，保留 `data/common` 下的对象和原版 libunicode 源码。测试不需要制作真机镜像。
 
-脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 只跑新增的 4 个专项，`--group all` 运行全部 19 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
+脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 3 个专项，`--group all` 跑全部 22 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
 
 ## 逐项验收记录
 
@@ -171,7 +183,7 @@
 | 应用 | 网页与 FTP 服务 | 通过 | webview ftpd |
 | 应用 | 桌面外观、图标和快捷键 | 通过 | appearance icon-drag classic-hotkeys |
 | 应用 | 成组游戏交互抽验 | 通过 | tanks-rforces-fara lasertank-bomber stock-games |
-| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，37/243 有指定操作记录 |
+| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，42/243 有指定操作记录 |
 | 应用 | 原版非固定安装目标逐项核对 | 待验 | 手工，简单 FASM 规则还有 10 个名称未匹配 |
 | 应用 | 原版配置、文件格式与跨程序调用逐项比对 | 待验 | 手工，缺完整行为矩阵 |
 | NEC8 | 真机经 Ventoy 进入桌面 | 通过 | 手工，用户反馈已启动并提供桌面照片 |

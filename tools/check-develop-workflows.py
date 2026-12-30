@@ -38,22 +38,31 @@ FILES = {
     # DGEN_OPEN belongs to programs/fs/wrap_open, the rest to programs/emulator.
     'emulator-paths': ['DGEN_OPEN', 'DGEN', 'CHIP8', 'E80'],
 }
+SYSTEM = {
+    'shell-paths': ['SHELL', 'TERMINAL'],
+    'board-paths': ['BOARD', 'DBGBOARD'],
+    'runod': ['RUN'],
+}
 GROUPS = {
     'develop': (('develop',), DEVELOP),
     'files-emulators': (('fs', 'emulator'), FILES),
-    'all': (('develop', 'fs', 'emulator'), {**DEVELOP, **FILES}),
+    'system': (('system',), SYSTEM),
+    'all': (('develop', 'fs', 'emulator', 'system'), {**DEVELOP, **FILES, **SYSTEM}),
 }
 
 
 def targets(groups, suites):
     prefixes = tuple(f'programs/{group}/' for group in groups)
+    names = {name for group in suites.values() for name in group}
     with (ROOT / 'docs/PROGRAM-PATHS.csv').open(newline='') as source:
         paths = [row['install_path'] for row in csv.DictReader(source)
-                 if row['original_target'].startswith(prefixes)]
+                 if row['original_target'].startswith(prefixes)
+                 # System has partial coverage. Keep the other groups exhaustive.
+                 and (not row['original_target'].startswith('programs/system/')
+                      or Path(row['install_path']).name in names)]
     by_name = {Path(path).name: path for path in paths}
     if len(by_name) != len(paths):
         raise ValueError('duplicate original program name')
-    names = {name for group in suites.values() for name in group}
     if names != by_name.keys():
         raise ValueError(f'update original workflow list for {sorted(names ^ by_name.keys())}')
     return by_name
@@ -93,7 +102,13 @@ def main():
                 print('PASS', name, flush=True)
     for name in sorted(failed):
         print('Unverified', programs[name])
-    print(f'Original {args.group} workflows: {len(programs)-len(failed)}/{len(programs)}')
+    passed = len(programs) - len(failed)
+    print(f'Passed {args.group} workflows in this batch: {passed}/{len(programs)}')
+    if args.group in ('system', 'all'):
+        with (ROOT / 'docs/PROGRAM-PATHS.csv').open(newline='') as source:
+            total = sum(args.group == 'all' or row['original_target'].startswith('programs/system/')
+                        for row in csv.DictReader(source))
+        print(f'Original {args.group} paths covered: {passed}/{total} ({passed/total:.1%})')
     return bool(failed)
 
 
