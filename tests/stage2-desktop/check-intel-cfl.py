@@ -437,6 +437,7 @@ def check(work, bin_dir):
         (DRIVER, driver, simulated),
         (DRIVER, 'mov     r15, [mm_boot_state + MM_BOOT_STATE.bootinfo_phys]',
          'lea     r15, [fixture_vbt_boot]'),
+        (DRIVER, 'add     rax,[irq_tick_count]', 'add     rax,[fixture_time]'),
         (DRIVER, 'call    vmm_map_mmio', 'call    fixture_cfl_map'),
         (DRIVER, 'call    vmm_unmap_page', 'dec     dword [fixture_mapped]'),
         (DRIVER, 'call    cfl_match_pipe', 'lea     r14, [fixture_regs]\n        call    cfl_match_pipe'),
@@ -478,6 +479,7 @@ def check(work, bin_dir):
          + (HERE / 'intel-blt-fixture.inc').read_text()
          + (HERE / 'intel-vbt-fixture.inc').read_text()
          + (HERE / 'intel-aux-fixture.inc').read_text()
+         + (HERE / 'intel-cfl-discovery-fixture.inc').read_text()
          + (HERE / 'intel-cfl-fixture.inc').read_text() + '\ncfl_init:'),
         ('video/data.inc', 'cfl_active:             db 0', '''cfl_active:             db 0
 align 8
@@ -610,6 +612,8 @@ fixture_dpcd_partial db 0
 fixture_offset dd 0
 fixture_data dq fixture_single
 ''' + edid_fixtures() + '''
+fixture_igd dd 0x3e928086
+fixture_map_calls dd 0
 fixture_mapped dd 0
 fixture_cursor_pages dd 0
 fixture_cursor_fail dd -1
@@ -654,7 +658,7 @@ fixture_regs rb 0xc5000'''),
             log = serial.read_bytes() if serial.exists() else b''
             if b'CFL-REGISTERS-FAIL' in log:
                 raise ValueError(log[log.index(b'CFL-REGISTERS-FAIL'):][:140])
-            return b'CFL-REGISTERS-OK' in log and b'CFL-VBT-OK' in log and b'CFL-AUX-OK' in log and b'CFL-DDC-OK' in log and b'CFL-DP-RECHECK-OK' in log and report(ppm)
+            return b'CFL-REGISTERS-OK' in log and b'CFL-DISCOVERY-OK' in log and b'CFL-VBT-OK' in log and b'CFL-AUX-OK' in log and b'CFL-DDC-OK' in log and b'CFL-DP-RECHECK-OK' in log and report(ppm)
         hw['wait_frame'](art, 'report', probe)
     auto.write_text('/PROGRAMS/VMODE.BIN "" 0\n')
     disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
@@ -1025,6 +1029,7 @@ fixture_regs rb 0xc5000'''),
         crossings = [i for i in range(active[0], end) if samples[i] <= 0 < samples[i+1]]
         assert sum(63 <= b-a <= 65 for a, b in zip(crossings, crossings[1:])) >= 220
     print('PASS F8 guest PCM via QEMU HDA, left then right at 750 Hz')
+    print('PASS 3E91 deferred boot discovery, late PLL lock, missing device, full retry budget and MMIO rollback')
     print('PASS simulated Coffee Lake DP, four-core PAT WC and framebuffer aliases, hardware cursor resources, latch and rollback, fallback, AUX, hotplug, HPD-high retraining backoff, multi-block EDID, '
           'DDC segments, 1..15 byte replies, partial STOP, malformed replies, malformed CTA, HF-EEODB counts, DisplayID 1.3/2.0 audio, retries, bounded DP recheck with live DMA, HDA mirror, '
           'DP route, PCM IEC coding type, format, full packet restore, '

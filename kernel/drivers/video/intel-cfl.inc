@@ -24,8 +24,17 @@ CFL_IDS = ($ - cfl_ids) / 2
 cfl_clock_khz dd 540000,270000,162000,324000,216000,432000
 cfl_bpc db 8,10,6,12
 
+; Only the desktop owns discovery. A late pipe must pass the same PCI,
+; aperture, mapping, plane and clock checks as at boot. Never remap a
+; live display, and leave no mappings behind between failed attempts.
 cfl_init:
+        mov     byte [cfl_boot_attempt],0
+cfl_discover:
         video_enter
+        cmp     qword [cfl_regs],0
+        jne     .out
+        movzx   ebp,byte [cfl_boot_attempt]
+        mov     byte [cfl_boot_attempt],0
         cmp     byte [video_gpu_online], 0
         jne     .out
         cmp     dword [video_gop_width], 0
@@ -67,7 +76,23 @@ cfl_init:
         jb      .map
         call    cfl_match_pipe
         test    eax, eax
-        jz      .unmap
+        jnz     .adopt
+        ; The GOP can precede an active DDI, powered well or locked
+        ; PLL. Only a completely mapped Coffee Lake aperture qualifies.
+        ; Stop on a rejected device, invalid BAR or incomplete map. Do not
+        ; keep waking a non-DP desktop after the boot window.
+        cmp     ebp,CFL_BOOT_TRIES
+        jae     .unmap
+        movzx   eax,word [.delay+rbp*2]
+        add     rax,[irq_tick_count]
+        mov     [cfl_next_poll],rax
+        inc     ebp
+        mov     [cfl_boot_attempt],bpl
+        jmp     .unmap
+.delay  dw 10,25,50,100,200,400,800,1600,3200
+CFL_BOOT_TRIES = ($-.delay)/2
+assert IRQ_TICK_HZ = 100
+.adopt:
         mov     [cfl_refresh], eax
         mov     [cfl_regs], r14
         mov     [cfl_bar_pa],r12

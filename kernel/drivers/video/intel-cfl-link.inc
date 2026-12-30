@@ -127,11 +127,15 @@ cfl_arm:
         ret
 
 cfl_poll:
-        cmp     qword [cfl_regs], 0
-        je      .return
         mov     rax, [irq_tick_count]
         cmp     rax, [cfl_next_poll]
         jb      .return
+        cmp     qword [cfl_regs],0
+        jne     .mapped
+        cmp     byte [cfl_boot_attempt],0
+        je      .return
+        jmp     cfl_discover
+.mapped:
         video_enter
         mov     r15, rax
         mov     r14, [cfl_regs]

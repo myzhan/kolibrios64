@@ -4,7 +4,7 @@ fixture_cfl_cfg:
         mov     eax, [fixture_asls]
         cmp     ecx, CFL_IGD + 0xfc
         je      .out
-        mov     eax, 0x3e928086
+        mov     eax, [fixture_igd]
         cmp     ecx, CFL_IGD
         je      .out
         mov     eax, 0x03000000
@@ -26,6 +26,7 @@ fixture_cfl_cfg:
         ret
 
 fixture_cfl_map:
+        inc     dword [fixture_map_calls]
         mov     eax, -1
         mov     rdx, CFL_MMIO
         sub     rcx, rdx
@@ -235,7 +236,8 @@ fixture_cfl:
         test    eax, eax
         jnz     .failed
         mov     dword [fixture_lock], 0x00773701 ; lane 3 lacks symbol lock
-        call    cfl_init
+        call    fixture_cfl_discovery
+        jc      .failed
         cmp     dword [cfl_refresh], 60000
         mov     ebp, 4
         jne     .failed
