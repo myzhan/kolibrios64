@@ -1633,7 +1633,7 @@ def check_sources(rep, root):
     module_files = ['action-settings.inc', 'api.inc', 'background.inc', 'classic-catalog.inc',
                     'classic-hotkeys.inc', 'classic.inc', 'cursor.inc', 'data.inc',
                     'desktop.asm', 'desktop.inc', 'dock-data.inc', 'dock.inc',
-                    'echo.inc', 'hot-angles.inc', 'hotkeys.inc', 'icon-defaults.inc',
+                    'echo.inc', 'frame.inc', 'hot-angles.inc', 'hotkeys.inc', 'icon-defaults.inc',
                     'icon-drag.inc', 'icon-ini.inc', 'icon-settings-data.inc',
                     'icon-settings.inc', 'keyboard-layout.inc',
                     'menu.inc', 'mouse-config.inc', 'notify.inc', 'screensaver.inc',
