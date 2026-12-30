@@ -134,6 +134,16 @@ app_motion_begin:
         ; Repair invalidated tiles as they are compared. Bounds have
         ; to be recomputed even on a hit after a direction change.
         mov     [app_motion_record],rcx
+        ; A large edit leaves holes in every translation. The first
+        ; paint repairs the color table, so other directions can use
+        ; those new descriptions before reading any pixel data.
+        mov     ecx,[app_motion_slot]
+        btr     [app_motion_reseed],ecx
+        jnc     .done
+        cmp     qword [app_motion_capture],0
+        jne     .done
+        cmp     qword [app_motion_colors],0
+        jne     app_motion_seed
 .done:
         ret
 .learn:
@@ -146,6 +156,7 @@ app_motion_begin:
 .append:
         inc     dword [app_motion_count]
 .slot:
+        btr     [app_motion_reseed],ecx
         mov     [app_motion_slot],ecx
         mov     dword [app_motion_credit+rcx*4],0
         mov     [app_motion_keys+rcx*4],r8d
@@ -231,7 +242,7 @@ app_motion_seed:
         mov     rdi,[app_motion_record]
         mov     r12d,[app_motion_stride]
         mov     r13d,[app_motion_pitch]
-        xor     ebp,ebp                  ; bytes already proven equal
+        mov     ebp,[app_motion_omitted] ; zero on a new translation
         mov     eax,[app_motion_dx]
         lea     edx,[rax+15]
         sar     eax,4                    ; left neighbor column offset
@@ -322,6 +333,7 @@ app_motion_seed:
         jne     .different
 .keep:
         bts     dword [rdi],ecx
+        jc      .next                    ; surviving credit already counted
         add     ebp,APP_TILE_W*APP_TILE_H*4
         jmp     .next
 .different:
@@ -372,7 +384,20 @@ app_motion_invalidate:
         dec     r14d
         jle     .reset
         lea     rsi,[rbp+window_damage_x]
-        mov     ebx,1024                ; bound work for dense damage
+        ; Bound the work by the client size. A scrolling pane in a
+        ; large window can cover thousands of tiles but still leave
+        ; most of the learned translations useful.
+        mov     eax,[app_drag_h]
+        sub     eax,APP_WINDOW_TITLE_H
+        shr     eax,3
+        mov     ebx,[app_drag_w]
+        shr     ebx,4
+        imul    eax,ebx
+        shr     eax,1
+        mov     ebx,1024
+        cmp     eax,ebx
+        cmova   ebx,eax
+        mov     [rsp+32],ebx
 .rect:
         mov     eax,[rsi+8]
         sub     eax,[rsi]
@@ -410,6 +435,10 @@ app_motion_invalidate:
         add     rsi,16
         dec     r14d
         jnz     .rect
+        sub     [rsp+32],ebx
+        cmp     dword [rsp+32],1024
+        jbe     .out
+        mov     dword [app_motion_reseed],(1 shl APP_MOTION_SLOTS)-1
         jmp     .out
 .reset:
         mov     dword [app_motion_count],0
@@ -457,44 +486,77 @@ app_motion_invalidate:
         jge     .return
         test    r13d,r13d
         js      .colors
-        mov     eax,r11d
-        imul    eax,[app_motion_pitch]
-        lea     rdx,[rdi+rax]
+        ; These maps have dword-aligned rows, even on a 64-bit host.
+        ; Round the exclusive end down *after* subtracting one. Build
+        ; a keep mask at either edge and combine them for a single word.
+        push    rbx
+        push    rsi
         mov     r15d,[app_motion_pitch]
-        mov     eax,[app_motion_plane]
-.mask_row:
+        sub     r9d,r11d
+        imul    r11d,r15d
+        lea     rdx,[rdi+r11]
         mov     ecx,r10d
-.mask_bit:
-        ; A copy bit has no skip credit. Clear both dependencies
-        ; before learning a new decision for this source position.
-        btr     dword [rdx+rax],ecx
-        btr     dword [rdx],ecx
-        jnc     @f                      ; no double charge on overlaps
-        sub     dword [app_motion_credit+r13*4],APP_TILE_W*APP_TILE_H*4
+        shr     r10d,5
+        lea     rdx,[rdx+r10*4]
+        dec     r8d
+        mov     r11d,r8d
+        shr     r11d,5
+        sub     r11d,r10d               ; last word relative to first
+        mov     r10d,1
+        shl     r10d,cl
+        dec     r10d                    ; keep low bits before left
+        mov     ecx,r8d
+        not     ecx
+        mov     r8d,-1
+        shr     r8d,cl
+        not     r8d                     ; keep high bits past right
+        mov     eax,[app_motion_plane]
+        xor     r12d,r12d               ; retained tiles removed
+.mask_row:
+        xor     esi,esi
+        mov     ebx,r10d
+.mask_word:
+        cmp     esi,r11d
+        jne     @f
+        or      ebx,r8d
 @@:
-        inc     ecx
-        cmp     ecx,r8d
-        jb      .mask_bit
+        lea     rcx,[rdx+rsi*4]
+        and     [rcx+rax],ebx           ; copy bits carry no credit
+        mov     ecx,[rcx]
+        and     [rdx+rsi*4],ebx
+        not     ebx
+        and     ecx,ebx                 ; count only newly removed bits
+        popcnt  ecx,ecx
+        add     r12d,ecx
+        xor     ebx,ebx
+        inc     esi
+        cmp     esi,r11d
+        jbe     .mask_word
         add     rdx,r15
-        inc     r11d
-        cmp     r11d,r9d
-        jb      .mask_row
+        dec     r9d
+        jnz     .mask_row
+        imul    r12d,APP_TILE_W*APP_TILE_H*4
+        sub     [app_motion_credit+r13*4],r12d
+        pop     rsi
+        pop     rbx
 .return:
         ret
 .colors:
         mov     byte [app_motion_repair],1
         mov     eax,r11d
         imul    eax,[app_motion_stride]
-        lea     rdx,[rdi+rax]
+        add     rdi,rax
+        lea     rdi,[rdi+r10*8]
         mov     r15d,[app_motion_stride]
+        sub     r8d,r10d
+        lea     edx,[r8*8]
+        sub     r15d,edx
+        mov     rax,APP_MOTION_UNKNOWN
+        cld
 .color_row:
-        mov     ecx,r10d
-.color:
-        mov     qword [rdx+rcx*8],APP_MOTION_UNKNOWN
-        inc     ecx
-        cmp     ecx,r8d
-        jb      .color
-        add     rdx,r15
+        mov     ecx,r8d
+        rep     stosq
+        add     rdi,r15
         inc     r11d
         cmp     r11d,r9d
         jb      .color_row

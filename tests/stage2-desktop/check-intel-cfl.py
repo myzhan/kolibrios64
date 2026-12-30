@@ -825,6 +825,9 @@ fixture_regs rb 0xc5000'''),
         assert b'UPLOAD-4K-OK' in trace and b'UPLOAD-4K-FAIL' not in trace, trace[-700:]
         print('PASS 4K SMP and serial BLIT, 16 walks + 8084 adjacent PTE checks, repeat 0 stores, two changes 128 bytes, no partial fault and 32400 dense runs, one full report and five gapped reports')
         assert b'MOTION-4K-OK' in trace and b'MOTION-4K-FAIL' not in trace, trace[-700:]
+        band = [int(n, 16) for n in re.findall(rb'MOTION-BAND 0x([0-9A-F]{16})', trace)]
+        assert band == [6732, 6732, 7093, 363], band
+        print('PASS 3072x256 live band update, repaint, stationary edit and reversal comparisons', band)
         print('PASS 3817x997 motion, 29875 cold vs 363 warm, first reversal 728, 9 panel translations, live edits, edges and helper budget')
         print('PASS textured drag reuses 29512 copy decisions, 29387 on new aligned shifts both ways, '
               'same first pixel, relearned colors across shifts and edges')

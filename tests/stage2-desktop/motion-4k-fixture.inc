@@ -77,6 +77,84 @@ fixture_motion_4k:
         jne     .bad
         cmp     qword [video_drag_skipped],(2*(238*124-1)+2*237*123-6)*512
         jne     .bad
+        ; A scrolling 3072x256 band within a 3817x997 window. Learn
+        ; opposite motions on a uniform canvas before changing the band.
+        call    app_motion_reserve
+        mov     rdi,[rbp+window_pixels]
+        mov     ecx,3821*997
+        xor     eax,eax
+        cld
+        rep     stosd
+        mov     r12d,2
+        mov     r13d,40
+        call    .paint
+        mov     dword [app_motion_dx],4
+        mov     dword [app_motion_dy],2
+        add     r12d,4
+        add     r13d,2
+        call    .cold
+        mov     dword [app_motion_dx],-4
+        mov     dword [app_motion_dy],-2
+        sub     r12d,4
+        sub     r13d,2
+        mov     r15d,237*123
+        call    .warm
+        mov     eax,0xff000000
+        call    .band
+        mov     dword [app_motion_dx],4
+        mov     dword [app_motion_dy],2
+        add     r12d,4
+        add     r13d,2
+        ; The union of D and D-(4,2) is 193x33 tiles. Its left
+        ; and right boundaries bisect two different bitmap words.
+        mov     r15d,238*124-193*33
+        call    .wide
+        mov     rax,rbp
+        call    app_motion_invalidate
+        mov     byte [rbp+window_dirty],0
+        add     r12d,4
+        add     r13d,2
+        call    .wide
+        add     r12d,4
+        add     r13d,2
+        ; The 191x31 interior of the 193x33 union stays unchanged.
+        mov     r15d,238*124-(193*33-191*31)
+        call    .warm
+        cmp     dword [fixture_motion_direct],193*33-191*31
+        jne     .bad
+        ; Revert while stationary. Split the notification at a word
+        ; boundary. The two translated footprints overlap by one tile.
+        xor     eax,eax
+        call    .band
+        mov     byte [rbp+window_dirty],3
+        mov     dword [rbp+window_damage_x2],128*16
+        mov     dword [rbp+window_damage_more],128*16
+        mov     dword [rbp+window_damage_more+4],20*8
+        mov     dword [rbp+window_damage_more+8],223*16
+        mov     dword [rbp+window_damage_more+12],52*8
+        mov     rax,rbp
+        call    app_motion_invalidate
+        mov     byte [rbp+window_dirty],0
+        call    .paint
+        mov     dword [app_motion_dx],-4
+        mov     dword [app_motion_dy],-2
+        sub     r12d,4
+        sub     r13d,2
+        mov     r15d,237*123-193*33
+        call    .wide
+        sub     r12d,4
+        sub     r13d,2
+        mov     r15d,237*123
+        call    .warm
+        mov     dword [app_motion_dx],4
+        mov     dword [app_motion_dy],2
+        add     r12d,4
+        add     r13d,2
+        ; The negative movement rebuilt the descriptors. Reuse them
+        ; on the positive key without counting the surviving bits twice.
+        mov     r15d,238*124
+        call    .wide
+        call    app_drag_release
         ; Two columns of colored panels with a horizontal boundary
         ; and a third region using the former 32-bit invalid marker.
         ; Both axes differ only in the fourth byte. No hash or RGB-only
@@ -263,6 +341,37 @@ fixture_motion_4k:
         call    com1_puts
         app_leave
         ret
+.band:
+        mov     rdi,[rbp+window_pixels]
+        add     rdi,(160*3821+496)*4
+        mov     edx,256
+        cld
+.fill_band:
+        mov     ecx,3072
+        rep     stosd
+        add     rdi,(3821-3072)*4
+        dec     edx
+        jnz     .fill_band
+        mov     byte [rbp+window_dirty],2
+        mov     dword [rbp+window_damage_x],31*16
+        mov     dword [rbp+window_damage_y],20*8
+        mov     dword [rbp+window_damage_x2],223*16
+        mov     dword [rbp+window_damage_y2],52*8
+        ret
+.wide:
+        sub     rsp,40
+        call    .warm
+        cmp     dword [fixture_motion_direct],0
+        jne     .bad
+        app_enter
+        lea     rsi,[.band_text]
+        call    com1_puts
+        mov     eax,[fixture_compared]
+        call    com1_puthex
+        app_leave
+        add     rsp,40
+        ret
+.band_text db 13,10,'MOTION-BAND ',0
 .cold:
         xor     r15d,r15d
 .warm:
