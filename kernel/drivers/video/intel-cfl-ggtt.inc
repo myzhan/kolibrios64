@@ -85,8 +85,11 @@ cfl_dma_identity:
 ; allocator as the desktop canvas. Keep successful backing pinned across
 ; mode changes and late flips, independent of canvas reallocations.
 cfl_back_alloc:
-        mov     ecx,[video_canvas_stride]
-        imul    ecx,[video_logical_height]
+        ; The private plane inherits the firmware stride, including
+        ; any padding after the last visible pixel on each row.
+        mov     ecx,[video_gop_pitch]
+        imul    ecx,[video_gop_height]
+        shl     ecx,2
         mov     edx,CFL_BACK_SURF
         mov     r8,CFL_BACK_VA
         lea     r9,[cfl_back_bytes]

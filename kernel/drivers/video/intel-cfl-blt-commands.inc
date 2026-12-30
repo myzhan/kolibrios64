@@ -99,7 +99,8 @@ bcs_commands:
         mov     edx,[video_logical_width]
         call    .rect
         jc      .fallback
-        mov     eax,[cfl_back_bytes]
+        mov     eax,[video_canvas_stride]
+        imul    eax,[video_logical_height]
 .end:
         cmp     rbx,r15
         je      .fallback
@@ -130,6 +131,8 @@ bcs_commands:
         ja      .invalid
         mov     ecx,[video_canvas_stride]
         mov     [rbx+28],ecx
+        mov     ecx,[video_gop_pitch]
+        shl     ecx,2
         or      ecx,BCS_ROP
         mov     dword [rbx],BCS_COPY
         mov     [rbx+4],ecx
@@ -194,6 +197,29 @@ bcs_prepare:
         video_leave
         ret
 
+; Poison the first and last visible pixel before a trial. Keep the
+; source offset independent from the physical scanout pitch.
+bcs_mark_trial:
+        mov     r10,VIDEO_CANVAS_VA
+        mov     r11,[video_gop_origin]
+        mov     edx,[video_canvas_stride]
+        imul    edx,[video_logical_height]
+        mov     eax,[r10]
+        not     eax
+        mov     [r11],eax
+        mov     eax,[r10+rdx-4]
+        not     eax
+        ; Last visible pixel, not the end of the allocation.
+        mov     edx,[cfl_back_bytes]
+        mov     ecx,[video_gop_pitch]
+        sub     ecx,[video_logical_width]
+        shl     ecx,2
+        sub     edx,ecx
+        mov     [r11+rdx-4],eax
+        clflush [r11]
+        clflush [r11+rdx-4]
+        ret
+
 ; Do not assume that firmware's BLT MOCS uses snooped reads. Reuse the
 ; presentation workers on the exact immutable rows that generated the
 ; batch. No other core writes a command, descriptor or scanout register.
@@ -205,17 +231,7 @@ bcs_publish_pixels:
         jne     .dispatch
         ; Both trials always copy the full canvas, even on a sparse frame.
         mov     byte [video_gop_present_kind],1
-        mov     r14,VIDEO_CANVAS_VA
-        mov     rdi,[video_gop_origin]
-        mov     edx,[cfl_back_bytes]
-        mov     eax,[r14]
-        not     eax
-        mov     [rdi],eax
-        mov     eax,[r14+rdx-4]
-        not     eax
-        mov     [rdi+rdx-4],eax
-        clflush [rdi]
-        clflush [rdi+rdx-4]
+        call    bcs_mark_trial
 .dispatch:
         mov     byte [video_scan_task],VIDEO_SCAN_PUBLISH
         call    video_submit_ranges

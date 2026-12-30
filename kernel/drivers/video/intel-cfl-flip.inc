@@ -6,7 +6,7 @@ CFL_PLANE_SURF = 0x19c
 CFL_PLANE_LIVE = 0x1ac
 CFL_FLIP_TIMEOUT = 10                  ; 100 ms, two periods at 20 Hz
 
-; Accept only a direct native BGRX canvas. Recheck after every geometry
+; Use a native canvas with the firmware pixel order and physical pitch. Recheck after every geometry
 ; change, including changes to the effective bounds with unchanged GOP.
 cfl_flip_native:
         cmp     byte [video_gop_wc],1
@@ -16,10 +16,12 @@ cfl_flip_native:
         cmp     byte [video_gop_viewport],GOP_VIEW_SAFE
         je      .bad
         cmp     dword [video_gop_format],VIDEO_FMT_BGRX
-        jne     .bad
+        ja      .bad
+        test    byte [video_gop_pitch],15
+        jnz     .bad
         mov     eax,[video_logical_width]
         cmp     eax,[video_gop_pitch]
-        jne     .bad
+        ja      .bad
         cmp     eax,[video_gop_width]
         jne     .bad
         mov     ecx,[video_limit_width]
@@ -62,7 +64,13 @@ cfl_flip_plane:
         test    dword [rax+0x43208],0x80000000
         jnz     .bad
         mov     eax,[rdi+0x180]
+        ; As in cfl_match_pipe, bit 20 selects RGBX in memory.
+        ; Revalidate it on every arm, including a firmware restore.
         and     eax,0x8f109f03
+        cmp     dword [video_gop_format],VIDEO_FMT_RGBX
+        jne     @f
+        xor     eax,0x100000
+@@:
         cmp     eax,0x84000000
         jne     .bad
         cmp     dword [rdi+0x1a4],0
@@ -456,7 +464,8 @@ cfl_flip_mirror:
         mov     ecx,[video_gop_width]
         mov     edx,[video_gop_height]
         mov     r9d,[video_gop_pitch]
-        mov     dword [rsp+32],VIDEO_FMT_BGRX
+        mov     eax,[video_gop_format]
+        mov     [rsp+32],eax
         movzx   eax,byte [video_gop_viewport]
         mov     [rsp+40],eax
         call    video_render_scanout

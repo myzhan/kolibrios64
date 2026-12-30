@@ -219,6 +219,11 @@ int main(void)
     assert(!timing);
     scanout=3840 | 2160<<16;
     display_info.flags=GOP | INTEL_DP | VIEWPORT | FLIP_WANTED;
+    display_info.flags |= CPU_FLIP_ONLY;
+    key(0x3000,GOP);
+    click(410 | 214<<16);
+    assert(!toggle);
+    display_info.flags &= ~CPU_FLIP_ONLY;
     assert(key(0x3000,GOP) && toggle==1);
     display_info.flags |= BLT_WANTED;
     click(410 | 214<<16);

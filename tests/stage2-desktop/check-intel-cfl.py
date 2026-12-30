@@ -163,6 +163,7 @@ def check(work, bin_dir):
         mov     edx,8192
 @@:'''),
         (blt, 'call    bcs_pair_bind', 'call    fixture_pair_bind'),
+        (memory, 'call    bcs_tables', 'call    fixture_padded_tables'),
         (memory, 'call    pci_cfg_read', 'mov     eax,6'),
         (memory, 'mov     r12,BCS_REG_BASE', """lea     r12,[fixture_bcs]
         mov     dword [r12+0x50e0],7
@@ -426,6 +427,7 @@ def check(work, bin_dir):
          + (HERE / 'intel-cursor-fixture.inc').read_text()
          + (HERE / 'intel-wc-fixture.inc').read_text()
          + (HERE / 'intel-flip-fixture.inc').read_text()
+         + (HERE / 'intel-pitch-fixture.inc').read_text() + '\n'
          + (HERE / 'intel-blt-fixture.inc').read_text()
          + (HERE / 'intel-vbt-fixture.inc').read_text()
          + (HERE / 'intel-aux-fixture.inc').read_text()
@@ -466,6 +468,7 @@ fixture_pair_gtt: rb 69632
 fixture_gtt: rb 69632
 fixture_tlb: rb 4096
 fixture_bcs: rb 6*4096
+fixture_trial rb 80*32*4
 fixture_bcs_lines rb 3840*2160/16
 fixture_bad_line dd 0
 fixture_scale_checked db 0
@@ -869,6 +872,7 @@ fixture_regs rb 0xc5000'''),
         assert b'CURSOR-PRIVATE-OK' in trace
         print('PASS private cursor GGTT, collision, rollback, delayed GPU, edge and ownership checks')
         assert b'BCS-PAGES-OK' in trace and b'BCS-FAIL' not in trace, trace[-1200:]
+        assert b'BCS-PITCH-OK' in trace
         assert b'BCS-FULL-OK' in trace
         assert b'BCS-SERIAL' in trace and b'BCS-PARALLEL' in trace, trace[-1500:]
         print('PASS exact cache-line coverage, serial fallback and parallel GPU source publication')
@@ -879,7 +883,7 @@ fixture_regs rb 0xc5000'''),
         assert trace.count(b'BCS-CONFLICT-OK') == 1
         assert trace.count(b'BCS-CORRUPT') == 1
         assert trace.count(b'BCS-STALLED') == 1
-        print('PASS Gen9 BCS mappings, ring, commands, deferred completion and timeout quarantine',
+        print('PASS Gen9 BCS mappings, independent row pitches, trial canaries, ring, commands, deferred completion and timeout quarantine',
               trace.count(b'BCS-FULL-OK'), 'full', trace.count(b'BCS-SPARSE-A'), 'sparse A', trace.count(b'BCS-SPARSE-B'), 'sparse B')
         assert b'CFL-GGTT-OK' in trace and b'CFL-GGTT-FAIL' not in trace
         assert b'CFL-FLIP-FAIL' not in trace and b'CFL-STALE' not in trace

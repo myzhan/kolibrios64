@@ -20,7 +20,7 @@ enum { PREVIEW = 1, KEEP = 2, REVERT = 3, LIMIT_GET = 4, LIMIT_SET = 5, LOGICAL_
        INSET_SUPPORTED = 0x10000, INTEL_CURSOR = 0x20000, GOP_WC = 0x40000,
        FLIP_SET = 12, FLIP_WANTED = 0x80000, FLIP_LIVE = 0x100000, FLIP_FAULT = 0x200000,
        BLT_SET = 13, BLT_WANTED = 0x400000, BLT_LIVE = 0x800000, BLT_FAULT = 0x1000000,
-       BLT_PAIR = 0x2000000 };
+       BLT_PAIR = 0x2000000, CPU_FLIP_ONLY = 0x4000000 };
 enum { FIT = 0, FILL = 1, SAFE = 2, INSET = 3,
        VIEW_X = 336, VIEW_Y = 40, VIEW_W = 216, INSET_Y = 134 };
 enum { PAPER = 0xf0f0f0, INK = 0x121212, GREY = 0xe2e4e8, WHITE = 0xffffff,
@@ -276,7 +276,9 @@ static void draw_viewport(void)
                    flags & FLIP_FAULT ? "F12  Flip unavailable" :
                    flags & FLIP_LIVE ? "F12  Flip live / Off" :
                    flags & FLIP_WANTED ? "F12  Flip armed / Off" : "F12  Try page flips");
-            if (flags & (FLIP_WANTED | BLT_FAULT))
+            if ((flags & CPU_FLIP_ONLY) && (flags & FLIP_WANTED))
+                draw_text(VIEW_X, 210, ACCENT, "CPU copy only");
+            else if (flags & (FLIP_WANTED | BLT_FAULT))
                 draw_text(VIEW_X, 210, flags & BLT_FAULT ? RED : ACCENT,
                           flags & BLT_FAULT ? "GPU copy unavailable" :
                           flags & BLT_PAIR ? "B  Dual GPU copy / Off" :
@@ -742,7 +744,7 @@ static void click(unsigned xy)
             change(FLIP_SET, !(display_info.flags & FLIP_WANTED));
             return;
         }
-        if ((display_info.flags & FLIP_WANTED) && y >= 208 && y < 228) {
+        if ((display_info.flags & (FLIP_WANTED | CPU_FLIP_ONLY)) == FLIP_WANTED && y >= 208 && y < 228) {
             change(BLT_SET, !(display_info.flags & BLT_WANTED));
             return;
         }
@@ -806,7 +808,7 @@ static int key(unsigned event, unsigned backend)
         change(REVERT, 0);
         return 1;
     }
-    if (scan == 0x30 && (display_info.flags & FLIP_WANTED)) {
+    if (scan == 0x30 && (display_info.flags & (FLIP_WANTED | CPU_FLIP_ONLY)) == FLIP_WANTED) {
         change(BLT_SET, !(display_info.flags & BLT_WANTED));
         return 1;
     }

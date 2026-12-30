@@ -104,14 +104,21 @@ bcs_tables:
         cmp     ebx,BCS_PTS
         jb      .dirs
         mov     rdi,BCS_VA+13*4096
+        mov     ebp,[video_canvas_stride]
+        imul    ebp,[video_logical_height]
         xor     ebx,ebx
 .leaves:
+        ; Only the display mapping includes row padding. Keep excess
+        ; source PTEs absent, even if the CPU owns a larger canvas.
+        cmp     ebx,ebp
+        jae     .dest
         mov     rcx,VIDEO_CANVAS_VA
         add     rcx,rbx
         call    bcs_page
         jc      .bad
         or      rax,1
         mov     [rdi],rax
+.dest:
         mov     rcx,CFL_BACK_VA
         add     rcx,rbx
         call    bcs_page
@@ -287,7 +294,10 @@ bcs_bind:
         call    .invalidate
         jc      .rollback
         mov     [bcs_regs],r12
-        mov     eax,[cfl_back_bytes]
+        mov     eax,[video_canvas_stride]
+        imul    eax,[video_logical_height]
+        add     eax,4095
+        and     eax,-4096
         mov     [bcs_pinned],eax
         mov     byte [bcs_bound],1
         jmp     .ok

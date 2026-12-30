@@ -357,6 +357,13 @@ video_display_mode:
         cmp     byte [cfl_active],0
         je      .result
         or      edx,DISPLAY_INTEL_DP
+        cmp     dword [video_gop_format],VIDEO_FMT_BGRX
+        jne     .cpu_only
+        cmp     dword [video_gop_pitch],BCS_MAX_PITCH
+        jbe     .blt
+.cpu_only:
+        or      edx,DISPLAY_CPU_FLIP_ONLY
+.blt:
         cmp     byte [bcs_fault],0
         je      @f
         or      edx,DISPLAY_BLT_FAULT
