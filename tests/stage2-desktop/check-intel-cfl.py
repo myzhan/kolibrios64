@@ -138,8 +138,8 @@ def machine(art, output, disk):
     launcher = hw['launcher']
     esp = launcher['make_esp'](str(art), str(output))
     shutil.copyfile(disk, Path(esp) / 'EFI/RAMDISK.IMG')
-    features = '+ssse3' if art.name == 'panel' else '-ssse3'
-    cfg = SimpleNamespace(qemu='qemu-system-x86_64', cpu='qemu64,+popcnt,'+features, mem=512,
+    cpu = 'max' if art.name == 'panel' else 'qemu64,+popcnt,-ssse3'
+    cfg = SimpleNamespace(qemu='qemu-system-x86_64', cpu=cpu, mem=512,
                           smp=4, disk=None, desktop=True, display='none', hold_power=True, pcm_device='hda',
                           pcm_audio=f'wav,path={art / "stereo.wav"},out.frequency=48000')
     cmd = launcher['qemu_argv'](cfg, str(art), esp, machine='q35')
@@ -287,6 +287,10 @@ def check(work, bin_dir):
         ('video/gop-update.inc', '        pop     r12', """        pop     r12
         lock add [fixture_compare_bytes],rbx
         pop     rbx"""),
+        # One counter per worker. Count AVX2 even when a mixed pair
+        # branches back to advance after its per-lane stores.
+        ('video/gop-avx2.inc', 'stream:', 'stream:\n        add     ebx,32'),
+        ('video/gop-avx2.inc', 'advance:', 'advance:\n        add     ebx,32'),
         ('video/gop-update.inc', '        add     ecx,64', '        add     ebx,64\n        add     ecx,64'),
         ('video/gop-update.inc', '        add     ecx,32', """        add     ebx,32
         add     ecx,32"""),
@@ -862,7 +866,8 @@ fixture_regs rb 0xc5000'''),
         print('PASS SSSE3 and scalar parity, edge clamps, padded pitch, XMM preservation and 737280 vector pixels per 2x pass')
         assert b'NATIVE-MASKS-OK' in trace, trace[-700:]
         assert b'RGBX-MASKS-OK' in trace, trace[-700:]
-        print('PASS padded native BGRX and RGBX, 65536 masks per format, pair guards, 32-byte tails and streaming')
+        assert b'SSE2-AVX2-MASKS-OK' in trace, trace[-700:]
+        print('PASS padded native BGRX and RGBX, 65536 masks per format on SSE2 and AVX2, pair guards, 32-byte tails and streaming')
         print('PASS scaled SMP BGRX enlargement, RGBX reduction, odd width, sparse/full parity and padding')
         print('PASS separated edges at 2x write 49152 of 12582912 output bytes, repeat writes zero')
         assert b'CFL-PARALLEL' in trace, trace[-700:]
@@ -1001,7 +1006,9 @@ fixture_regs rb 0xc5000'''),
         print('PASS Gen9 BCS mappings, independent row pitches, trial canaries, ring, commands, deferred completion and timeout quarantine',
               trace.count(b'BCS-FULL-OK'), 'full', trace.count(b'BCS-SPARSE-A'), 'sparse A', trace.count(b'BCS-SPARSE-B'), 'sparse B')
         assert b'CFL-GGTT-OK' in trace and b'CFL-GGTT-FAIL' not in trace
-        assert b'CFL-FLIP-FAIL' not in trace and b'CFL-STALE' not in trace
+        for marker in (b'CFL-FLIP-FAIL', b'CFL-STALE'):
+            at = trace.find(marker)
+            assert at == -1, trace[max(0,at-350):at+350]
         assert trace.count(b'CFL-FLIP-FULL') >= 2
         assert trace.count(b'CFL-FLIP-BANDS') >= 3
         assert trace.count(b'CFL-LATCH') >= 5

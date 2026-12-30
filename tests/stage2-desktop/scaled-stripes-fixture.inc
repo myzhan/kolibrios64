@@ -22,6 +22,11 @@ fixture_scaled:
         mov     [rsp+32],al
         mov     byte [video_gop_viewport],GOP_VIEW_FILL
         mov     dword [video_frame_helpers],0
+        ; Only the AVX2 panel guest runs this fixture. Force the
+        ; original SSE2 implementation first, between joined scans.
+        mov     al,[video_avx2]
+        mov     [rsp+34],al
+        mov     byte [video_avx2],0
         lea     rbx,[.modes]
 .mode:
         mov     eax,[rbx+16]
@@ -213,6 +218,20 @@ fixture_scaled:
         dec     r15d
         jnz     .again
 .next_mode:
+        lea     rax,[.scaled_modes-20]
+        cmp     rbx,rax
+        jne     .advance_mode
+        cmp     byte [video_avx2],0
+        jne     .both
+        cmp     byte [rsp+34],1
+        jne     .bad
+        mov     byte [video_avx2],1
+        lea     rbx,[.modes]
+        jmp     .mode
+.both:
+        lea     rsi,[.both_ok]
+        call    com1_puts
+.advance_mode:
         add     rbx,20
         lea     rax,[.starts]
         cmp     rbx,rax
@@ -234,6 +253,8 @@ fixture_scaled:
         mov     dword [video_frame_helpers],0
         mov     qword [video_frame_bytes],0
         mov     dword [video_logical_width],1024
+        mov     al,[rsp+34]
+        mov     [video_avx2],al
         mov     al,[rsp+32]
         mov     [video_gop_viewport],al
         add     rsp,48
@@ -370,8 +391,12 @@ fixture_scaled:
         imul    ebp,r8d,512*4
         call    video_damage_rect
 .submit:
+        mov     byte [video_frame_avx2_used],0
         call    video_gop_update
         mfence
+        mov     al,[video_frame_avx2_used]
+        cmp     al,[video_avx2]
+        jne     .native_bad
         cmp     byte [video_scan_task],VIDEO_SCAN_NATIVE
         jne     .native_bad
         cmp     [video_frame_bytes],rbp
@@ -439,9 +464,11 @@ fixture_scaled:
         jmp     .bad
 .rgb_ok db 'RGBX-MASKS-OK',13,10,0
 .native_ok db 'NATIVE-MASKS-OK',13,10,0
+.both_ok db 'SSE2-AVX2-MASKS-OK',13,10,0
 .modes:
         dd 1024,768,1040,VIDEO_FMT_BGRX,1024
         dd 1024,768,1040,VIDEO_FMT_RGBX,1024
+.scaled_modes:
         ; Surface width, height, pitch, format, logical width.
         dd 1501,1003,1536,VIDEO_FMT_BGRX,1024
         dd 607,357,624,VIDEO_FMT_RGBX,1024
