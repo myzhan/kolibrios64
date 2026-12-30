@@ -62,7 +62,14 @@ app_motion_reserve:
 app_motion_begin:
         mov     byte [app_motion_active],1
         cmp     byte [rbp+window_dirty],0
-        jne     .done
+        je      .clean
+        mov     rax,rbp
+        sub     rsp,40
+        call    app_motion_invalidate
+        add     rsp,40
+        cmp     dword [app_motion_count],0
+        je      .done
+.clean:
         cmp     qword [app_motion_maps],0
         je      .done
         mov     eax,[app_motion_dx]
@@ -299,4 +306,141 @@ app_motion_seed:
         mov     [app_motion_omitted],ebp
 .out:
         app_leave
+        ret
+
+; RAX = grabbed client, preserved. A proof for (x,y) depends on both
+; C(x,y) and C(x+dx,y+dy). Invalidate damage D and D-(dx,dy) for each
+; learned displacement. Only D affects the flat source colors. A dirty
+; move also runs this after painting: equality with a changed *old*
+; destination is safe for this frame but cannot become a future proof.
+app_motion_invalidate:
+        cmp     dword [app_motion_count],0
+        je      .done
+        app_enter
+        mov     rbp,rax
+        movzx   r14d,byte [rbp+window_dirty]
+        dec     r14d
+        jle     .reset
+        lea     rsi,[rbp+window_damage_x]
+        mov     ebx,1024                ; bound work for dense damage
+.rect:
+        mov     eax,[rsi+8]
+        sub     eax,[rsi]
+        add     eax,2*APP_TILE_W-2
+        shr     eax,4
+        mov     edx,[rsi+12]
+        sub     edx,[rsi+4]
+        add     edx,2*APP_TILE_H-2
+        shr     edx,3
+        imul    eax,edx
+        sub     ebx,eax
+        jb      .reset
+        mov     rdi,[app_motion_colors]
+        test    rdi,rdi
+        jz      .keys
+        mov     r13d,-1
+        xor     eax,eax
+        xor     edx,edx
+        call    .erase
+.keys:
+        mov     rdi,[app_motion_maps]
+        xor     r13d,r13d
+.key:
+        xor     eax,eax
+        xor     edx,edx
+        call    .erase
+        movsx   eax,word [app_motion_keys+r13*4]
+        movsx   edx,word [app_motion_keys+r13*4+2]
+        call    .erase
+        mov     eax,[app_motion_bytes]
+        add     rdi,rax
+        inc     r13d
+        cmp     r13d,[app_motion_count]
+        jb      .key
+        add     rsi,16
+        dec     r14d
+        jnz     .rect
+        jmp     .out
+.reset:
+        mov     dword [app_motion_count],0
+.out:
+        mov     rax,rbp
+        app_leave
+.done:
+        ret
+
+; Translate half-open pixel bounds before rounding out to whole tiles.
+; Clip to complete tiles only. A tail pixel can still affect a full
+; translated tile even though the tail itself is never cached.
+.erase:
+        mov     r10d,[rsi]
+        mov     r11d,[rsi+4]
+        mov     r8d,[rsi+8]
+        mov     r9d,[rsi+12]
+        sub     r10d,eax
+        sub     r11d,edx
+        sub     r8d,eax
+        sub     r9d,edx
+        xor     eax,eax
+        test    r10d,r10d
+        cmovs   r10d,eax
+        test    r11d,r11d
+        cmovs   r11d,eax
+        shr     r10d,4
+        shr     r11d,3
+        add     r8d,APP_TILE_W-1
+        add     r9d,APP_TILE_H-1
+        sar     r8d,4
+        sar     r9d,3
+        mov     eax,[app_drag_w]
+        shr     eax,4
+        cmp     r8d,eax
+        cmovg   r8d,eax
+        mov     eax,[app_drag_h]
+        sub     eax,APP_WINDOW_TITLE_H
+        shr     eax,3
+        cmp     r9d,eax
+        cmovg   r9d,eax
+        cmp     r10d,r8d
+        jge     .return
+        cmp     r11d,r9d
+        jge     .return
+        test    r13d,r13d
+        js      .colors
+        mov     eax,r11d
+        imul    eax,[app_motion_pitch]
+        lea     rdx,[rdi+rax]
+        mov     r15d,[app_motion_pitch]
+.mask_row:
+        mov     ecx,r10d
+.mask_bit:
+        btr     dword [rdx],ecx
+        jnc     @f                      ; no double charge on overlaps
+        sub     dword [app_motion_credit+r13*4],APP_TILE_W*APP_TILE_H*4
+@@:
+        inc     ecx
+        cmp     ecx,r8d
+        jb      .mask_bit
+        add     rdx,r15
+        inc     r11d
+        cmp     r11d,r9d
+        jb      .mask_row
+.return:
+        ret
+.colors:
+        mov     eax,r11d
+        imul    eax,[app_motion_stride]
+        lea     rdx,[rdi+rax]
+        mov     r15d,[app_motion_stride]
+.color_row:
+        mov     ecx,r10d
+.color:
+        mov     dword [rdx+rcx*4],APP_MOTION_UNKNOWN
+        inc     ecx
+        cmp     ecx,r8d
+        jb      .color
+        add     rdx,r15
+        inc     r11d
+        cmp     r11d,r9d
+        jb      .color_row
         ret

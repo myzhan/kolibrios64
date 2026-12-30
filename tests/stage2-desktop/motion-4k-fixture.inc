@@ -112,6 +112,39 @@ fixture_motion_4k:
         add     r14,12
         cmp     dword [r14],-1
         jne     .step
+        ; The next displacement has been evicted. A changed pixel at
+        ; column 2 matches the old canvas at column 1 but that match
+        ; cannot be used after this paint. Also check the inverse key.
+        mov     rdi,[rbp+window_pixels]
+        xor     dword [rdi+(64*3821+32)*4],40000000h
+        mov     byte [rbp+window_dirty],2
+        mov     dword [rbp+window_damage_x],32
+        mov     dword [rbp+window_damage_y],64
+        mov     dword [rbp+window_damage_x2],33
+        mov     dword [rbp+window_damage_y2],65
+        mov     dword [app_motion_dx],16
+        mov     r12d,23
+        mov     r15d,156*124-2
+        call    .warm
+        mov     rax,rbp
+        call    app_motion_invalidate
+        mov     byte [rbp+window_dirty],0
+        mov     dword [app_motion_dx],-16
+        mov     r12d,7
+        mov     r15d,235*124-2
+        call    .warm
+        mov     dword [app_motion_dx],16
+        mov     r12d,23
+        call    .warm
+        ; A large producer update takes the bounded reset path.
+        mov     byte [rbp+window_dirty],2
+        mov     dword [rbp+window_damage_x2],3800
+        mov     dword [rbp+window_damage_y2],990
+        mov     rax,rbp
+        call    app_motion_invalidate
+        mov     byte [rbp+window_dirty],0
+        cmp     dword [app_motion_count],0
+        jne     .bad
         call    app_drag_release
         cmp     qword [app_motion_colors],0
         jne     .bad

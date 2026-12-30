@@ -498,7 +498,7 @@ app_window_flush:
         jne     .consume
         cmp     byte [rax+window_dirty],0
         je      .consume
-        mov     dword [app_motion_count],0
+        call    app_motion_invalidate
 .consume:
         mov     byte [rax+window_dirty],0
         mov     rax,[rax+window_behind]

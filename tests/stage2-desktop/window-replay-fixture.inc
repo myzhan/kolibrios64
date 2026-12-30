@@ -214,19 +214,35 @@ fixture_replay:
         ; A stationary owner update must invalidate both the original
         ; pixel and its translated position before the next move.
         mov     rax,[r12+window_pixels]
-        xor     dword [rax+(45*200+61)*4],0xff
+        xor     dword [rax+(40*200+48)*4],0xff
         mov     byte [r12+window_dirty],2
-        mov     dword [r12+window_damage_x],61
-        mov     dword [r12+window_damage_y],45
-        mov     dword [r12+window_damage_x2],62
-        mov     dword [r12+window_damage_y2],46
+        mov     dword [r12+window_damage_x],48
+        mov     dword [r12+window_damage_y],40
+        mov     dword [r12+window_damage_x2],49
+        mov     dword [r12+window_damage_y2],41
         call    app_window_flush
-        cmp     dword [app_motion_count],0
+        cmp     dword [app_motion_count],1
+        jne     .fail
+        cmp     dword [app_motion_credit],154*512
         jne     .fail
         call    .move
-        cmp     dword [app_motion_credit],(12*13-1)*16*8*4
-        jne     .fail
+        ; Two disjoint writes accompany the next move. The second is
+        ; in the clipped tail, but its translated tile is complete.
+        mov     rax,[r12+window_pixels]
+        xor     dword [rax+(80*200+128)*4],0x77000000
+        xor     dword [rax+(104*200+193)*4],0x37
+        mov     byte [r12+window_dirty],3
+        mov     dword [r12+window_damage_x],128
+        mov     dword [r12+window_damage_y],80
+        mov     dword [r12+window_damage_x2],129
+        mov     dword [r12+window_damage_y2],81
+        mov     dword [r12+window_damage_more],193
+        mov     dword [r12+window_damage_more+4],104
+        mov     dword [r12+window_damage_more+8],194
+        mov     dword [r12+window_damage_more+12],105
         call    .move
+        cmp     dword [app_motion_credit],151*512
+        jne     .fail
         ; Repeat the same motion while the foreground changes again.
         mov     rax,[r12+window_pixels]
         xor     dword [rax+(90*200+142)*4],0x77
@@ -238,11 +254,11 @@ fixture_replay:
         ; owner is moving. Count cold, reused and invalidated paints.
         cmp     qword [video_drag_paints],5
         jne     .fail
-        cmp     qword [video_drag_reused],2
+        cmp     qword [video_drag_reused],3
         jne     .fail
         cmp     qword [video_drag_candidates],5*200*108*4
         jne     .fail
-        cmp     qword [video_drag_skipped],(2*12*13-1)*512
+        cmp     qword [video_drag_skipped],(156+154+151)*512
         jne     .fail
         ; Fill and wrap the four-entry ring with distinct displacements.
         mov     r14d,1
@@ -258,7 +274,7 @@ fixture_replay:
         jne     .fail
         ; Five previously unseen deltas after the first comparison.
         ; A slot eviction must not discard the full color table.
-        cmp     qword [video_drag_reused],2+5
+        cmp     qword [video_drag_reused],3+5
         jne     .fail
         cmp     dword [fixture_overlay_paints],0
         jne     .fail
