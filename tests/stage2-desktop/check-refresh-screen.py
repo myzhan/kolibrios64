@@ -114,6 +114,7 @@ REPLAY_BYTES = task_keys-task_status
 fixture_replay_windows rb 2*REPLAY_BYTES
 app_window_row:'''),
         ('app/window.inc', 'app_window_draw_client:', maximized_fixture() + scale_fixture() + damage_fixture() + clock_fixture()
+         + (here/'cursor-edge-fixture.inc').read_text()
          + (here/'sparse-damage-fixture.inc').read_text()
          + (here/'client-tiles-fixture.inc').read_text()
          + (here/'window-replay-fixture.inc').read_text()
@@ -129,7 +130,7 @@ app_window_row:'''),
         lea     ecx,[r8*4]
         add     [fixture_tile_copied],ecx'''),
         ('desktop/desktop.inc', 'call    video_boot_desktop',
-         'call    video_boot_desktop\n        call    fixture_sparse\n        call    fixture_clock\n        call    fixture_client_tiles\n        call    fixture_drag_cache\n        call    fixture_maximized\n        call    fixture_scale_damage\n        call    fixture_replay'),
+         'call    video_boot_desktop\n        call    fixture_cursor_edges\n        call    fixture_sparse\n        call    fixture_clock\n        call    fixture_client_tiles\n        call    fixture_drag_cache\n        call    fixture_maximized\n        call    fixture_scale_damage\n        call    fixture_replay'),
         ('video/data.inc', 'video_gop_seeded:       db 0',
          'test_gop_corrupted:      db 0\nvideo_gop_seeded:       db 0'),
         ('drivers/video/gop-framebuffer.inc',
@@ -164,6 +165,8 @@ app_window_row:'''),
     with hardware['machine'](art, fixture, disk, memory=384, serial=f'file:{serial}'):
         hardware['wait_frame'](art, 'gop-damage',
                                lambda frame: pixel(frame) == b'\xff\x00\xff')
+        assert b'CURSOR-EDGE-OK' in serial.read_bytes()
+        print('PASS all 216 software cursor edge clips, visible damage and background restoration')
         assert b'MOTION-CACHE-OK' in serial.read_bytes()
         print('PASS 11 cached title moves, ink change, recapture and release')
         print('PASS grab translation reuse, live owner updates, background writes, slot wrap and dock crossings')

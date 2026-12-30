@@ -23,7 +23,7 @@
 ; ------------------------------------------------------------------
 ; save + composite + draw the sprite at one position
 ; in
-; rcx = x, rdx = y (already clamped so the whole sprite is on screen)
+; rcx = x, rdx = y (hotspot in bounds, both blits clip at the edges)
 ; out
 ; eax = DESKTOP_OK or the video status of the save/draw
 ; ------------------------------------------------------------------

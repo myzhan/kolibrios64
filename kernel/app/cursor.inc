@@ -240,11 +240,12 @@ app_window_sync_pointer:
         mov     [app_cursor_input_x],r12d
         mov     [app_cursor_input_y],r13d
         mov     eax,[video_logical_width]
-        sub     eax,DESKTOP_SPRITE_W
+        ; Keep the hotspot on the input pixel, even at the last column.
+        dec     eax
         cmp     r12d,eax
         cmova   r12d,eax
         mov     eax,[video_logical_height]
-        sub     eax,DESKTOP_SPRITE_H
+        dec     eax
         cmp     r13d,eax
         cmova   r13d,eax
         mov     [desktop_cursor_x],r12
@@ -260,6 +261,26 @@ app_window_sync_pointer:
         app_leave
         ret
 
+; The standard arrow's save area has the full sprite stride, even when
+; the right edge clips it. Readback, screen capture and restore need that
+; original pitch. Only publish the visible rectangle to the damage table.
+app_cursor_damage:
+        mov     r10d,[app_cursor_saved_x]
+        mov     r11d,[app_cursor_saved_y]
+        mov     r8d,[video_logical_width]
+        sub     r8d,r10d
+        jbe     .out
+        mov     r9d,[video_logical_height]
+        sub     r9d,r11d
+        jbe     .out
+        cmp     r8d,[app_cursor_saved_w]
+        cmova   r8d,[app_cursor_saved_w]
+        cmp     r9d,[app_cursor_saved_h]
+        cmova   r9d,[app_cursor_saved_h]
+        jmp     video_damage_rect
+.out:
+        ret
+
 app_window_erase_pointer:
         app_enter
         xor     ecx,ecx
@@ -267,8 +288,7 @@ app_window_erase_pointer:
         test    rcx,rcx
         jz      .out
         mov     [rsp+32],rcx
-        lea     rcx,[app_cursor_saved_x]
-        call    video_damage_saved
+        call    app_cursor_damage
         mov     rcx,[rsp+32]
         mov     edx,[app_cursor_saved_x]
         mov     r8d,[app_cursor_saved_y]
@@ -348,8 +368,7 @@ app_window_place_pointer:
         mov     dword [app_cursor_saved_w],DESKTOP_SPRITE_W
         mov     dword [app_cursor_saved_h],DESKTOP_SPRITE_H
 .damage:
-        lea     rcx,[app_cursor_saved_x]
-        call    video_damage_saved
+        call    app_cursor_damage
 .hardware:
         xor     eax,eax
 .out:
