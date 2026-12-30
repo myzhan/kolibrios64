@@ -85,6 +85,9 @@ linking to produce the flat image and inspect the original debug data.
 objcopy -O binary /kobra.elf /kobra.kex
 objcopy --dump-section .debug_info=/debug /kobra.elf
 objcopy --extract-symbol /kobra.elf /map.elf
+strip -g -o /lean.elf /kobra.elf
+objcopy -S /lean.elf /release.elf
+objcopy -O binary /release.elf /release.kex
 ```
 
 Binary and firmware extraction use the load address of each selected
@@ -93,14 +96,34 @@ section's displacement within its segment, and skips uninitialized BSS.
 If all physical addresses in a multi-segment image are zero, it uses
 the virtual addresses. Overlapping or out-of-range mappings fail before
 writing. Shared images can be flattened without resolving dynamic
-references. Rewriting or stripping linked ELF32 images is unsupported.
+references.
+
+Standalone i386 ELF32 executables and shared objects support plain copies,
+debug stripping and full stripping. The entry address, program headers and
+allocated section contents stay at their original locations. Only the ELF
+header fields that locate and count the rebuilt section headers change
+inside the preserved file prefix. Debug stripping keeps static relocations
+from a link with `--emit-relocs`, remapping the symbol indices while
+preserving their absolute addresses. Full stripping drops static symbols
+and relocations. Both modes retain the mapped dynamic symbol, string, hash,
+version and relocation tables.
+
+The program headers and segment data must precede the non-allocated file
+contents and section header table. Load ranges must be ordered and
+non-overlapping in both address spaces, except for the all-zero physical
+address convention. Each allocated section must fit its load segment.
+The tools reject changes to mapped symbol indices, address or section
+edits, separate debug output, byte transforms and archive-member rewrites
+of linked images. Use `--dump-section` to save individual debug sections
+before stripping.
 
 The Kobra check assembles the original startup with fasm2 after translating
 the data directives, then links a C probe using the original linker script.
 Pass `--full-upstream` to link the original Kobra and framework C sources
 instead. That fixture places read-only data after the startup text in a
 temporary LLD script. Both links bind `end` to the script's `hEnd`.
-The guest extracts bytes and symbols without running i386 code.
+The guest checks both stripping modes, static and dynamic relocations,
+section contents and the flat image against LLVM without running i386 code.
 
 ## Original i386 COFF objects
 

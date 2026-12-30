@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Flatten the original Kobra startup and linked i386 ELF files in a K64 guest."""
+"""Strip and flatten Kobra and other linked i386 ELF files in a K64 guest."""
 import argparse
 import os
 from pathlib import Path
@@ -64,9 +64,22 @@ def kobra(work, llvm, require, full):
         objects.append('main.o')
         subprocess.run([*cc, '-x', 'c', '-', '-o', 'main.o'], cwd=work,
                        input=b'volatile int x=42; int y[512]; int main(void){return x+y[0];}', check=True)
-    subprocess.run([llvm/'ld.lld', '-nostdlib', '-T', script, '-melf_i386', '--defsym=end=hEnd',
-                    '-o', 'kobra.elf', *objects], cwd=work, check=True)
+    ld = [llvm/'ld.lld', '-nostdlib', '-T', script, '-melf_i386', '--defsym=end=hEnd']
+    subprocess.run([*ld, '-o', 'kobra.elf', *objects], cwd=work, check=True)
+    subprocess.run([*ld, '--emit-relocs', '-o', 'korrel.elf', *objects], cwd=work, check=True)
     return (work/'kobra.elf').read_bytes()
+
+
+def dynamic(work, llvm):
+    # An external symbol is needed both in data (.rel.dyn) and through
+    # the PLT. ld.lld places the ELF header itself in the first PT_LOAD.
+    subprocess.run([os.environ.get('CLANG','clang'), '-target', 'i386-linux-gnu',
+                    '-ffreestanding', '-fPIC', '-g', '-x', 'c', '-c', '-', '-o', 'dyn.o'],
+                   cwd=work, input=b'extern int external(void); int (*ptr)(void)=external;\n'
+                   b'int lookup(void) {return external()+ptr();}\n', check=True)
+    subprocess.run([llvm/'ld.lld', '-melf_i386', '-shared', '--hash-style=both', '--emit-relocs',
+                    'dyn.o', '-o', 'dyn.so'], cwd=work, check=True)
+    return (work/'dyn.so').read_bytes()
 
 
 def linked(first=0x2000, second=0x2010, vma=0x400000, high=False):
@@ -95,6 +108,49 @@ def changed(data, pos, fmt, value):
     return bytes(buf)
 
 
+def tables(image):
+    # Reuse the independent ELF32 section and symbol reader. Only its
+    # assertion on e_type is specific to relocatable objects.
+    return elf['Object'](changed(image,16,'H',1))
+
+
+def preserved(src, dst, strip_all):
+    h, out = HEADER.unpack_from(src), HEADER.unpack_from(dst)
+    assert h[:6]==out[:6] and h[7:12]==out[7:12]
+    count = h[10] if h[10]!=65535 else SECTION.unpack_from(src,h[6])[7]
+    if h[10]==65535:
+        assert SECTION.unpack_from(dst,out[6])[7]==count
+    end = h[5]+32*count
+    for typ,off,_,_,size,*_ in struct.iter_unpack('<8I',src[h[5]:end]):
+        if typ and size:
+            end=max(end,off+size)
+    assert src[52:end]==dst[52:end] and out[6]>=end
+    a,b = tables(src),tables(dst)
+    assert not any(s.startswith(('.debug','.rel.debug','.zdebug')) for s in b.names)
+    assert not any((s[3]&15)==4 for s in b.symbols)
+    if strip_all:
+        assert not b.symbols and '.strtab' not in b.names
+    else:
+        def symbols(obj):
+            return [(name,v,n,info,other,obj.names[idx] if idx<len(obj.names) else idx)
+                    for name,v,n,info,other,idx in obj.symbols if (info&15)!=4 and
+                    (idx>=len(obj.names) or not obj.names[idx].startswith(('.debug','.zdebug')))]
+        assert symbols(a)==symbols(b)
+    for i,s in enumerate(a.table):
+        name=a.names[i]
+        if s[2]&2:
+            j=b.names.index(name)
+            assert b.table[j][1:6]==s[1:6] and b.table[j][8:]==s[8:]
+            assert b.names[b.table[j][6]]==a.names[s[6]]
+            if s[1] in (4,9):
+                assert b.names[b.table[j][7]]==a.names[s[7]]
+        elif s[1] in (4,9) and not name.startswith('.rel.debug'):
+            if strip_all:
+                assert name not in b.names
+            else:
+                assert a.relocs(name)==b.relocs(name)
+
+
 def check(work, kernel, llvm, upstream, full=False):
     manifest = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
     extra = {k: manifest[k] for k in ('/PROGRAMS/OBJCOPY.BIN', '/PROGRAMS/STRIP.BIN')}
@@ -117,17 +173,57 @@ def check(work, kernel, llvm, upstream, full=False):
         (COPY+'--dump-section .run=/data /rom', 0),
         (COPY+'-O ihex /rom /flash.hex', 0), (BIN+'-I ihex /flash.hex /round', 0),
         (COPY+'-O srec /rom /flash.s', 0), (BIN+'-I srec /flash.s /sback', 0),
-        (COPY+'--extract-symbol /shared /guard', 1), (COPY+'/rom /guard', 1),
-        (STRIP+'-g -o /guard /rom', 1), (BIN+'-Ielf64-x86-64 /rom /guard', 1),
+        (COPY+'--extract-symbol /shared /guard', 1), (COPY+'/rom /plain', 0),
+        (STRIP+'-g -o /lean /rom', 0), (BIN+'/lean /lean.bin', 0),
+        (STRIP+'-s -o /high /extra', 0), (BIN+'/high /high.bin', 0),
+        (BIN+'-Ielf64-x86-64 /rom /guard', 1),
+        *((COPY+opt+' /rom /guard', 1) for opt in
+          ('-R .boot','--set-start=0x10002','--change-addresses=8','--only-keep-debug',
+           '--update-section .run=/seed','--rename-section .boot=.text','--reverse-bytes=2')),
         *((BIN+f'/bad{i} /guard', 1) for i in range(len(broken))),
+        *((STRIP+f'-g -o /guard /bad{i}', 1) for i in range(len(broken))),
     ]
+    for i, (pos,value) in enumerate(((192+120+12,0x400014), (192+160+16,120),
+                                      (192+160+8,2), (192+80+8,4))):
+        files[f'badmap{i}']=changed(rom,pos,'I',value)
+        cases.append((STRIP+f'-g -o /guard /badmap{i}',1))
+    # The first load and .boot now alias the mutable e_shoff field.
+    files['alias']=changed(changed(rom,56,'I',32),192+80+16,'I',33)
+    cases.append((STRIP+'-s -o /guard /alias',1))
     if llvm:
         files['kobra.elf'] = kobra(work, llvm, upstream, full)
+        files['korrel.elf'] = (work/'korrel.elf').read_bytes()
+        files['dyn.so'] = dynamic(work,llvm)
+        rel,dyn = tables(files['korrel.elf']),tables(files['dyn.so'])
+        assert '.rel.text' in rel.names and any(r[2]=='main' for r in rel.relocs('.rel.text'))
+        assert all(n in dyn.names for n in ('.dynsym','.dynstr','.dynamic','.rel.plt','.rel.dyn','.rel.text'))
+        assert dyn.table[dyn.names.index('.text')][3]>0
+        files['badrel'] = changed(files['korrel.elf'],rel.table[rel.names.index('.rel.text')][4],
+                                  'I',0xffffffff)
+        files['baddyn'] = changed(files['dyn.so'],dyn.table[dyn.names.index('.rel.dyn')][4]+4,
+                                  'I',0xffffff01)
+        files['badidx'] = changed(files['dyn.so'],dyn.table[dyn.names.index('.dynsym')][4]+30,
+                                  'H',dyn.names.index('.debug_info'))
+        files['badsite'] = changed(files['dyn.so'],dyn.table[dyn.names.index('.rel.dyn')][4],
+                                   'I',0xffffffff)
+        files['badva'] = changed(files['dyn.so'],dyn.table[dyn.names.index('.rel.text')][4],'I',0)
         cases.extend([
             (BIN+'/kobra.elf /kobra.kex', 0),
             (COPY+'--extract-symbol /kobra.elf /map.elf', 0),
             (COPY+'--dump-section .debug_info=/dwarf /kobra.elf', 0),
             (COPY+'-F binary /kobra.elf /inplace', 0), (BIN+'/inplace', 0),
+            (STRIP+'-F elf32-i386 -g -o /slim /kobra.elf', 0),
+            (BIN+'/slim /slim.bin', 0),
+            (COPY+'-S /slim /final', 0), (BIN+'/final /final.bin', 0),
+            (COPY+'--strip-debug /korrel.elf /rel', 0), (BIN+'/rel /rel.bin', 0),
+            (STRIP+'-N main -o /guard /korrel.elf', 1),
+            (STRIP+'-o /tiny /korrel.elf', 0), (BIN+'/tiny /tiny.bin', 0),
+            (STRIP+'-g -o /dlean /dyn.so', 0),
+            (COPY+'-S /dlean /dstrip', 0), (BIN+'/dstrip /dflat',0),
+            (COPY+'-F binary /dyn.so /indyn', 0), (STRIP+'/indyn',0),
+            (STRIP+'-g -o /guard /badrel', 1), (STRIP+'-s -o /guard /baddyn', 1),
+            (STRIP+'-g -o /guard /badidx', 1),
+            (STRIP+'-s -o /guard /badsite', 1), (STRIP+'-g -o /guard /badva', 1),
         ])
     for name, data in files.items():
         path = work/name
@@ -137,9 +233,14 @@ def check(work, kernel, llvm, upstream, full=False):
     for (cmd, expected), (status, log) in zip(cases, result, strict=True):
         assert status == expected and (status != 1 or log), (cmd, status, log[:300])
     assert b'linked image extraction' in result[0][1]
+    assert b'linked image stripping' in result[0][1]
     read = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True).read
     plain = b'ROM'+bytes(12)+b'RAM!'
-    assert all(read('/'+name) == plain for name in ('flat', 'virt', 'extended', 'dyn', 'round', 'sback'))
+    assert all(read('/'+name) == plain for name in ('flat', 'virt', 'extended', 'dyn', 'round', 'sback',
+                                                    'lean.bin', 'high.bin'))
+    assert read('/plain')==rom
+    preserved(rom,read('/lean'),False)
+    preserved(files['extra'],read('/high'),True)
     assert read('/fill') == b'ROM'+b'Z'*12+b'RAM!ZZZZ'
     assert read('/data') == b'RAM!' and read('/boot') == b'ROM'
     assert read('/guard') == files['seed'] and read('/rom') == rom
@@ -151,6 +252,22 @@ def check(work, kernel, llvm, upstream, full=False):
         assert binary('rom') == plain
         image = read('/kobra.kex')
         assert image == read('/inplace') == binary('kobra.elf')
+        for original,lean,tiny in [('kobra.elf','slim','final'),('korrel.elf','rel','tiny'),
+                                   ('dyn.so','dlean','dstrip')]:
+            for name in (lean,tiny):
+                data=read('/'+name)
+                preserved(files[original],data,name==tiny)
+                assert len(data)<len(files[original])
+                (work/name).write_bytes(data)
+                assert binary(name)==binary(original)
+                if original!='dyn.so':
+                    assert image==read('/'+name+'.bin')
+                else:
+                    reports=[subprocess.check_output([llvm/'llvm-nm','-D','-P',path],cwd=work)
+                             for path in (original,name)]
+                    assert reports[0]==reports[1] and b'external' in reports[0]
+        assert read('/dflat')==binary('dyn.so') and read('/indyn')==read('/dstrip')
+        print('PASS ELF32 stripping preserves program headers, mapped bytes, static REL and dynamic symbols/relocations')
         assert struct.unpack_from('<8s7I', image) == (b'MENUET01', 1, 36, len(image),
                                                       len(image)+0x4000, len(image)+0x4000, 0, 0)
         assert image[36] == 0xe8
