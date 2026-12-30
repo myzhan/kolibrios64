@@ -619,6 +619,9 @@ run_qemu_desktop() {
     run_check key-tools-paths python3 -B tests/stage2-desktop/check-key-tools-paths.py --bin-dir "$bin"
     run_check power-tools-paths python3 -B tests/stage2-desktop/check-power-tools-paths.py --bin-dir "$bin"
     run_check skin-tools-paths python3 -B tests/stage2-desktop/check-skin-tools-paths.py --bin-dir "$bin"
+    run_check monitor-tools-paths python3 -B tests/stage2-desktop/check-monitor-tools-paths.py --bin-dir "$bin"
+    run_check setup-tools-paths python3 -B tests/stage2-desktop/check-setup-tools-paths.py --bin-dir "$bin"
+    run_check preferences-paths python3 -B tests/stage2-desktop/check-preferences-paths.py --bin-dir "$bin"
     run_check porting-score python3 -B tools/porting-score.py --remaining
 }
 

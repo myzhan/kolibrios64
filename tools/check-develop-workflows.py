@@ -51,12 +51,19 @@ SYSTEM = {
     'key-tools-paths': ['MYKEY', 'ZKEY'],
     'power-tools-paths': ['APM', 'END', 'RDSAVE'],
     'skin-tools-paths': ['ESKIN', 'SKINCFG'],
+    'monitor-tools-paths': ['GMON', 'HDD_INFO'],
+    'setup-tools-paths': ['SETUP', '@SS'],
+}
+PREFERENCES = {
+    'preferences-paths': ['APPEARANCE', 'MOUSECFG', 'EOLITE', 'KIV'],
 }
 GROUPS = {
     'develop': (('develop',), DEVELOP),
     'files-emulators': (('fs', 'emulator'), FILES),
     'system': (('system',), SYSTEM),
-    'all': (('develop', 'fs', 'emulator', 'system'), {**DEVELOP, **FILES, **SYSTEM}),
+    'preferences': (('cmm', 'media'), PREFERENCES),
+    'all': (('develop', 'fs', 'emulator', 'system', 'cmm', 'media'),
+            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES}),
 }
 
 
@@ -66,8 +73,8 @@ def targets(groups, suites):
     with (ROOT / 'docs/PROGRAM-PATHS.csv').open(newline='') as source:
         paths = [row['install_path'] for row in csv.DictReader(source)
                  if row['original_target'].startswith(prefixes)
-                 # System has partial coverage. Keep the other groups exhaustive.
-                 and (not row['original_target'].startswith('programs/system/')
+                 # Keep the completed groups exhaustive.
+                 and (row['original_target'].startswith(('programs/develop/', 'programs/fs/', 'programs/emulator/'))
                       or Path(row['install_path']).name in names)]
     by_name = {Path(path).name: path for path in paths}
     if len(by_name) != len(paths):
