@@ -57,6 +57,31 @@ Source and output comparisons cover slash direction, ASCII case and dot
 components. Avoid filesystem aliases such as a short FAT alias for a long
 filename.
 
+## KolibriOS text encoding
+
+The fasm2 port of `programs/encoding.inc` and `kernel/trunk/encoding.inc`
+is installed at `/FASM/encoding.inc`. Add it before UTF-8 data declarations.
+The regular include search path also finds it by its short filename.
+
+```asm
+include 'encoding.inc'
+title cp866 "Привет", 0
+help: cp850 "Configuración", 13, 10, 0
+latin1 "Mälu", 0
+```
+
+For a project that uses relative paths such as `../../encoding.inc`, place
+this fasm2 header at the matching project location. Local headers take
+precedence over `/FASM`.
+
+Both labelled and unlabelled directives accept a `db` argument list,
+including numeric expressions and embedded zeroes. The assembler decodes
+the whole list as UTF-8 and emits the requested single-byte code page.
+CP866 and CP850 support every byte in their repertoires. Latin-1 also
+accepts the original boot messages' nine DOS box-drawing characters.
+Malformed UTF-8 and unrepresentable characters produce assembly errors.
+Conversion tables live in virtual areas and take no space in the program.
+
 ## Build and verify
 
 ```sh
@@ -65,12 +90,15 @@ python3 -B tools/gen-fasm.py ../fasm2 build/user-fasm/engine.inc --refresh-ui
 INCLUDE=../fasm2/include ../fasm2/build/fasm2-bootstrap/fasmg-macos-x64 "-iInclude 'fasm2.inc'" user/fasm/fasm.asm build/user-fasm/fasm.bin
 python3 -B tests/stage2-desktop/check-fasm-cli.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-fasm-predefines.py --bin-dir build/fasm2 --require-upstream
+python3 -B tests/stage2-desktop/check-fasm-encoding.py --bin-dir build/fasm2 --require-upstream
 ```
 
 The predefinition check assembles the original FASM 1.73 dialog text
-and the mousepos language selection block. It supplies pre-encoded
-strings for the latter's FASM 1 code page macros. Omit
-`--require-upstream` to allow short fixtures without a KolibriOS checkout.
+and the original mousepos language selection block. The encoding check
+assembles the kernel language switch and its Spanish and Estonian includes,
+plus the Charsets and Piano strings. Both checks pass the UTF-8 strings
+directly to the guest assembler. Omit `--require-upstream` to allow short
+fixtures without a KolibriOS checkout.
 
 After updating the desktop image, run the graphical regression with
 `python3 -B tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 fasm`.

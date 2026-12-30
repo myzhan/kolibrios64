@@ -40,20 +40,16 @@ end if
         first = body.index('if lang eq ru_RU')
         labels = body[first:body.index('end if', first)+6]
         print('Using original mousepos language branches and strings')
-    # FASM 1 encoding macros are separate from the conditional block.
-    # Encode each literal here and leave its enclosing branch intact.
+    # Compute expected bytes independently. The assembler receives the
+    # original UTF-8 directives, including their labels and terminators.
     strings = {'ru_RU': [], 'es_ES': [], 'en_US': []}
-    block = bytearray()
     for line in labels.splitlines():
         m = re.fullmatch(r'\s*(\w+)\s+(cp866|cp850|db)\s+"(.*)",\s*0', line)
         if m:
-            name, op, text = m.groups()
+            _, op, text = m.groups()
             lang = {'cp866':'ru_RU', 'cp850':'es_ES', 'db':'en_US'}[op]
             value = text.encode('ascii' if op == 'db' else op)
             strings[lang].append(value+b'\0')
-            block += name.encode()+b" db '"+value+b"', 0\n"
-        else:
-            block += line.encode()+b'\n'
     # Decode the two data branches independently of the assembler.
     def rendered(part):
         result = bytearray()
@@ -64,7 +60,7 @@ end if
                     result.append(0)
         return bytes(result)
     ru, en = texts.split(b'if lang eq ru_RU', 1)[1].split(b'else', 1)
-    return texts, bytes(block), {lang: rendered(ru if lang == 'ru_RU' else en)+b''.join(rows)
+    return texts, labels.encode(), {lang: rendered(ru if lang == 'ru_RU' else en)+b''.join(rows)
                                  for lang, rows in strings.items()}
 
 
@@ -74,10 +70,12 @@ def check(work, kernel, tools, require):
              or k.startswith('/FASM/')}
     if tools:
         extra['/PROGRAMS/FASM.BIN'] = tools/'fasm.bin'
+        if (tools/'encoding.inc').exists():
+            extra['/FASM/encoding.inc'] = tools/'encoding.inc'
     texts, block, expected = original(require)
     inputs = {
         'src/test.asm': b"use32\norg 0\ninclude 'parts.inc'\n",
-        'src/parts.inc': b"include 'traslations.inc'\ninclude 'mouse.inc'\n",
+        'src/parts.inc': b"include 'traslations.inc'\ninclude 'encoding.inc'\ninclude 'mouse.inc'\n",
         'src/traslations.inc': texts, 'src/lang.inc': b'; supplied by -dlang=...\n',
         'src/mouse.inc': block,
         'flags.asm': b"""use64

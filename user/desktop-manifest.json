@@ -1065,6 +1065,7 @@
     "/SYS/MOUSECFG": "build/user-mousecfg/mousecfg.bin",
     "/FASM": "build/user-fasm/headers",
     "/FASM/LICENSE.TXT": "user/fasm/LICENSE.txt",
+    "/FASM/encoding.inc": "user/fasm/encoding.inc",
     "/PROGRAMS/ATAKA.BIN": "build/user-ataka/ataka.bin",
     "/PROGRAMS/BINARY_MASTER.BIN": "build/user-codemaster/binary.bin",
     "/KOLIBRIOS/GAMES/CODEMASTER/BINARY_MASTER": "build/user-codemaster/binary.bin",
