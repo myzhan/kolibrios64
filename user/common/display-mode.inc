@@ -57,6 +57,14 @@ FRAME_STATS_BYTES = 32 + FRAME_SAMPLE_COUNT*FRAME_SAMPLE_BYTES
 ; candidate bytes and skipped bytes. Not limited to the last 64 frames.
 DISPLAY_DRAG_STATS = 14
 DRAG_STATS_BYTES = FRAME_STATS_BYTES + 32
+; Same prefix as 14. Independent u64 upload sequence and a circular
+; array of successful, non-empty BLIT / BLITTER submissions. Each has
+; five u64s: end TSC, validation, worker and damage cycles, next frame
+; sequence. Four u32s: input bytes, backing bytes stored, dense KiB and
+; helper CPUs that claimed rows. The next GOP submission can be unrelated.
+DISPLAY_UPLOAD_STATS = 15
+UPLOAD_SAMPLE_BYTES = 56
+UPLOAD_STATS_BYTES = DRAG_STATS_BYTES + 8 + FRAME_SAMPLE_COUNT*UPLOAD_SAMPLE_BYTES
 ; Original 18.24. Set logical desktop and visible output bounds together.
 ; Both axes must fit the current physical mode and desktop canvas range.
 DISPLAY_DRAW_LIMITS = 9

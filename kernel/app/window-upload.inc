@@ -11,6 +11,8 @@ app_window_upload:
         ja      app_h_blit.einval
         cmp     ebp,DISPLAY_MAX_HEIGHT
         ja      app_h_blit.einval
+        call    desktop_read_tsc
+        mov     [rsp+32],rax            ; first user-page check
         mov     r12,r13
         xor     r15d,r15d
         shl     ebx,2
@@ -35,6 +37,12 @@ app_window_upload:
         cmp     r15d,ebp
         jb      .check
 
+        ; Allocate only after all possible faults. Measure elapsed BSP
+        ; time including the join, never subtract TSCs from different CPUs.
+        sub     rsp,32
+        call    desktop_read_tsc
+        mov     [rsp+32],rax
+        mov     dword [rsp+52],0
         ; No worker sees user VAs to dereference or consults a user
         ; page table. The source VA only supplies the in-page offset.
         mov     [app_upload_source],r13
@@ -49,6 +57,7 @@ app_window_upload:
         xor     r15d,r15d
         mov     eax,ebx
         imul    eax,ebp
+        mov     [rsp+48],eax
         cmp     eax,VIDEO_HELPER_BYTES
         jb      .serial
         call    video_dispatch
@@ -57,16 +66,25 @@ app_window_upload:
         mov     ebx,eax
         call    video_take_stripes
         call    video_join
+        mov     [rsp+52],r8d
         mov     ebx,[app_upload_width]
         jmp     .collect
 .serial:
         call    app_upload_range
 .collect:
+        call    desktop_read_tsc
+        mov     [rsp+40],rax
         ; Only the BSP publishes damage. Reduce in row order even when
         ; helpers finished out of order, preserving the sparse merge order.
         mov     rcx,[app_window_running]
         cmp     byte [rcx+window_dirty],1
-        je      app_h_blit.done
+        jne     .diff
+        mov     r14d,[rsp+48]           ; already dirty, direct copy
+        xor     r8d,r8d
+        call    app_window_present
+        jmp     .record
+.diff:
+        xor     r14d,r14d
         mov     rax,rdi
         sub     rax,[rcx+window_pixels]
         xor     edx,edx
@@ -79,6 +97,10 @@ app_window_upload:
 .reduce:
         cmp     dword [r15],-1
         je      .next
+        ; Low dword stores bytes, high dword counts dense KiB runs.
+        ; With a bounded surface the sum cannot carry across fields.
+        assert DISPLAY_MAX_WIDTH*DISPLAY_MAX_HEIGHT*4 < 100000000h
+        add     r14,[r15+8]
         test    rdi,rdi
         jz      .begin
         ; Consecutive bands with identical horizontal masks need just
@@ -106,9 +128,35 @@ app_window_upload:
         sub     ebp,8
         ja      .reduce
         test    rdi,rdi
-        jz      app_h_blit.published
+        jz      .record
         mov     rcx,rdi
         call    .publish
+.record:
+        ; A no-op still consumed validation and comparison time. Record
+        ; it even when there is no subsequent desktop composition.
+        call    desktop_read_tsc
+        mov     ecx,dword [video_upload_count]
+        and     ecx,FRAME_SAMPLE_COUNT-1
+        imul    ecx,UPLOAD_SAMPLE_BYTES
+        lea     rcx,[video_upload_samples+rcx]
+        mov     [rcx],rax
+        mov     rdx,[rsp+32]
+        sub     rdx,[rsp+64]
+        mov     [rcx+8],rdx
+        mov     rdx,[rsp+40]
+        sub     rdx,[rsp+32]
+        mov     [rcx+16],rdx
+        sub     rax,[rsp+40]
+        mov     [rcx+24],rax
+        mov     rax,[video_frame_count]
+        mov     [rcx+32],rax
+        mov     eax,[rsp+48]
+        mov     [rcx+40],eax
+        mov     [rcx+44],r14
+        mov     eax,[rsp+52]
+        mov     [rcx+52],eax
+        inc     qword [video_upload_count]
+        add     rsp,32
         jmp     app_h_blit.published
 
 ; Merge contiguous groups in each eight-row band. Bound fragmentation by
@@ -198,7 +246,9 @@ app_upload_range:
         pxor    xmm0,xmm0
         movdqu  [r11+16],xmm0
         movdqu  [r11+32],xmm0
-        mov     dword [r11],-1       ; first changed row
+        mov     dword [r11],-1          ; first changed row
+        xor     r8d,r8d                 ; bytes written in this band
+        mov     [r11+12],r8d            ; dense KiB runs
 .row:
         xor     r9d,r9d                 ; local byte offset
         mov     eax,r13d
@@ -244,6 +294,7 @@ app_upload_range:
         movdqu  [rdi+r9+16],xmm1
         movdqu  [rdi+r9+32],xmm2
         movdqu  [rdi+r9+48],xmm3
+        add     r8d,64
         ; For a changed first group, probe three more groups distributed
         ; across a complete 1 KiB chunk. Only promote if all 12 sampled
         ; pixels differ. A positive probe always copies AND invalidates
@@ -276,6 +327,8 @@ app_upload_range:
         pop     rdi
         pop     rsi
         add     eax,960
+        add     r8d,960
+        inc     dword [r11+12]
         mov     ecx,r9d
         shr     ecx,9                    ; two mask bytes per KiB
         mov     word [r11+rcx+16],-1
@@ -303,6 +356,7 @@ app_upload_range:
         dec     rsi
         dec     rdi
         inc     ecx
+        add     r8d,ecx
         rep     movsb
         pop     rdi
         pop     rsi
@@ -330,9 +384,11 @@ app_upload_range:
         je      .finish
         test    r15d,7
         jnz     .row
+        mov     [r11+8],r8d
         add     r11,64
         jmp     .band
 .finish:
+        mov     [r11+8],r8d
         movdqu  xmm0,[rsp+32]
         movdqu  xmm1,[rsp+48]
         movdqu  xmm2,[rsp+64]

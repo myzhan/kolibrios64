@@ -241,7 +241,9 @@ fixture_upload_4k:
         mov     dword [fixture_upload_count],0
         mov     byte [desktop_scene_changed],0
         mov     rcx,r12
-        sub     rsp,40
+        sub     rsp,56
+        mov     rax,[video_upload_count]
+        mov     [rsp+40],rax
         mov     eax,[video_frame_helpers]
         mov     [rsp+32],eax
         mov     eax,[video_tile_helpers]
@@ -253,8 +255,44 @@ fixture_upload_4k:
         mov     edx,[rsp+36]
         cmp     edx,[video_tile_helpers]
         jne     .bad
-        add     rsp,40
+        mov     rdx,[rsp+40]
+        add     rsp,56
         cmp     dword [fixture_upload_count],8100
+        jne     .bad
+        test    rax,rax
+        jnz     .failed_call
+        lea     rcx,[rdx+1]
+        cmp     rcx,[video_upload_count]
+        jne     .bad
+        and     edx,FRAME_SAMPLE_COUNT-1
+        imul    edx,UPLOAD_SAMPLE_BYTES
+        lea     rdx,[video_upload_samples+rdx]
+        ; Cross-check against test-only instrumentation of actual stores
+        ; and worker claims, not the kernel's own damage bounds.
+        cmp     dword [rdx+40],3840*2160*4
+        jne     .bad
+        mov     ecx,[fixture_upload_bytes]
+        cmp     ecx,[rdx+44]
+        jne     .bad
+        mov     ecx,[fixture_upload_dense]
+        cmp     ecx,[rdx+48]
+        jne     .bad
+        mov     ecx,[fixture_upload_helpers]
+        cmp     ecx,[rdx+52]
+        jne     .bad
+        mov     rcx,[video_frame_count]
+        cmp     rcx,[rdx+32]
+        jne     .bad
+        mov     rcx,[rdx+8]
+        test    rcx,rcx
+        jz      .bad
+        add     rcx,[rdx+16]
+        add     rcx,[rdx+24]
+        cmp     rcx,[rdx]
+        ja      .bad
+        ret
+.failed_call:
+        cmp     rdx,[video_upload_count]
         jne     .bad
         ret
 .verify:

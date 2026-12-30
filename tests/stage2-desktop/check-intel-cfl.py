@@ -794,6 +794,21 @@ fixture_regs rb 0xc5000'''),
             (212, 'Drag flip interval', '121212', 'f0f0f0'),
             (266, 'Last drag   Reuse ', '326684', 'f0f0f0'),
         ], [(196, 132)], native=True))
+        send('sendkey tab 40')
+        hw['wait_frame'](art, 'timing-uploads', nec['viewport_probe']([
+            (46, 'Calls ', '121212', 'f0f0f0'),
+            (80, 'Window uploads', '326684', 'daeefa'),
+            (108, 'Page validation', '121212', 'f0f0f0'),
+            (134, 'Compare and copy', '121212', 'f0f0f0'),
+            (160, 'Damage tracking', '121212', 'f0f0f0'),
+            (212, 'Write to next submit', '121212', 'f0f0f0'),
+            (242, 'Input ', '121212', 'f0f0f0'),
+        ], [(196, 132)], native=True))
+        send('sendkey tab 40')
+        hw['wait_frame'](art, 'timing-summary', nec['viewport_probe']([
+            (108, 'Composition', '121212', 'f0f0f0'),
+        ], [(196, 132)], native=True))
+        print('PASS VMODE upload snapshot, stage timings, bandwidth and three-page cycle')
         send('sendkey esc 40')
         flip_label('flip-more', 'Flip live / Off', 'daeefa')
         dual = (art / 'serial.log').read_bytes()[dual_start:]

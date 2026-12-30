@@ -18,6 +18,35 @@ long native_call(long service, long op, long cmd, long dest, long bytes)
     assert(service == SYS_SYSTEM && op == DISPLAY_MODE);
     if (cmd == 13) { assert(dest == (toggle == 0)); ++toggle; return 0; }
     assert(dest == (long)&stats);
+    if (cmd==15) {
+        assert(bytes==6728);
+        if (scenario<4) return -7;
+        ++reads;
+        stats = (struct Samples){ .count=68, .period=100000, .hz=6000000 };
+        if (scenario==5) return 0;
+        stats.uploads=67;
+        for (unsigned i=0; i<64; ++i) {
+            struct Upload *u=&stats.upload[(3+i)&63];
+            u->input=2048;
+            u->written=i ? 1024 : 0;
+            u->dense_kib=i==63;
+            u->helpers=i==63 ? 3 : i==31;
+            u->validate=(i>=32 ? 9 : 1)*6000;
+            u->copy=(i>=32 ? 1 : 9)*6000;
+            u->damage=3000;
+            u->end=100000;
+            u->next_frame=64;
+        }
+        stats.ring[0].end=130000;
+        stats.upload[63].next_frame=68; /* still pending */
+        stats.upload[0].next_frame=3;   /* overwritten */
+        stats.ring[3].end=9999999;
+        stats.upload[1].next_frame=65;  /* backward timestamp */
+        stats.ring[1].end=90000;
+        stats.upload[2].next_frame=4;   /* oldest surviving submission */
+        stats.ring[4].end=250000;
+        return 0;
+    }
     if (cmd==14) {
         assert(bytes==3136);
         if (scenario==1 || scenario==2) return -7;
@@ -66,6 +95,29 @@ void present(unsigned w, unsigned h) { assert(w==WIDTH && h==HEIGHT); }
 void draw_text(unsigned x, unsigned y, unsigned c, const char *s)
 {
     assert(x+strlen(s)*8<=WIDTH && y+16<=HEIGHT);
+    if (paths==2) {
+        if (x==16 && y==46) {
+            assert(!strcmp(s,scenario==4 ? "Calls 64    No writes 1    Parallel 2    Peak helpers 3" :
+                                          "Calls 0    No writes 0    Parallel 0    Peak helpers 0"));
+            checked|=1;
+        }
+        if (x==262 && y==108) {assert(!strcmp(s,scenario==4 ? "1.0 ms" : "No samples")); checked|=2;}
+        if (x==412 && y==134) {assert(!strcmp(s,"9.0 ms")); checked|=4;}
+        if (x==412 && y==160) {assert(!strcmp(s,"0.5 ms")); checked|=8;}
+        if (x==412 && y==186) {assert(!strcmp(s,"10.5 ms") && c==ACCENT); checked|=16;}
+        if (x==412 && y==212) {assert(!strcmp(s,"5.0 ms")); checked|=32;}
+        if (x==16 && y==242) {
+            assert(!strcmp(s,scenario==4 ? "Input 128 KiB   Wrote 63 KiB   Bulk 1 KiB" :
+                                           "Input 0 KiB   Wrote 0 KiB   Bulk 0 KiB"));
+            checked|=64;
+        }
+        if (x==16 && y==266) {
+            assert(!strcmp(s,scenario==4 ? "Next submit pairs 60/63" : "Next submit pairs 0/0"));
+            checked|=128;
+        }
+        return;
+    }
+    if (scenario>=4) return;
     if (paths) {
         if (x==16 && y==266) {
             const char *expected = scenario==2 ? "Last drag   No tiled client data" :
@@ -144,6 +196,23 @@ int main(void)
     draw();
     assert(checked==2175 && reads==4);
     assert(key(0x0100, GOP) && !timing);
+    scenario=4;
+    assert(key(0x5700,GOP) && timing);
+    draw();
+    assert(have_uploads && reads==5);
+    click(206 | 16<<16);
+    assert(paths==1);
+    checked=0;
+    assert(key(0x0f09,GOP) && paths==2);
+    draw();
+    assert(checked==255 && reads==5);
+    scenario=5;
+    checked=0;
+    assert(key(0x3920,GOP));
+    draw();
+    assert(checked==195 && reads==6);
+    click(206 | 16<<16);
+    assert(!paths && key(0x0100, GOP) && !timing);
     click(192 | 18<<16);
     assert(timing);
     click(406 | 18<<16);
@@ -166,4 +235,4 @@ if __name__ == '__main__':
                         '-Wall', '-I', app, '-x', 'c', '-', '-o', out],
                        input=HOST, text=True, check=True)
         subprocess.run([out], check=True)
-        print('PASS VMODE timing, independent composition and output peaks, wrapped ring, median, p95, paired CPU/GPU flip latency, missing confirmations, idle and old kernels')
+        print('PASS VMODE timing, independent composition and output peaks, wrapped ring, median, p95, paired CPU/GPU flip latency, upload stages and sequence pairing, missing confirmations, idle and old kernels')

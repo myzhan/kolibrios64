@@ -87,6 +87,7 @@ def check(work, bin_dir, wide=False):
         HW['wait_frame'](guest, 'blitter-pixels',
                          lambda frame: HW['crop'](frame, *area) == expected)
     if wide:
+        print('PASS: old and new display snapshots, size and mapping guards, upload ring wrap')
         print('PASS: four CPUs, real user pages, reversed 2851-byte pitch, partial stripe and borders')
         return
     print('PASS: native 73 clipping, frame and client origins, reversed odd pitch, split pixels and guards')

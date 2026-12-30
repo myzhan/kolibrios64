@@ -55,6 +55,8 @@ video_display_mode:
         je      .frame_stats
         cmp     rax,DISPLAY_DRAG_STATS
         je      .drag_stats
+        cmp     rax,DISPLAY_UPLOAD_STATS
+        je      .upload_stats
         cmp     rax,DISPLAY_DP_LINK
         je      .link
         cmp     rax,DISPLAY_LIMIT_GET
@@ -394,6 +396,9 @@ video_display_mode:
         mov     [r12+CPU_FRAME_R8],r8
         mov     [r12+CPU_FRAME_R9],r9
         jmp     .out
+.upload_stats:
+        mov     edx,UPLOAD_STATS_BYTES
+        jmp     .copy_stats
 .drag_stats:
         mov     edx,DRAG_STATS_BYTES
         jmp     .copy_stats

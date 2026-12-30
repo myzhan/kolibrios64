@@ -156,6 +156,9 @@ video_drag_reused       dq 0
 video_drag_candidates   dq 0
 video_drag_skipped      dq 0
 assert $-video_frame_stats = DRAG_STATS_BYTES
+video_upload_count      dq 0
+video_upload_samples    dq FRAME_SAMPLE_COUNT*(UPLOAD_SAMPLE_BYTES/8) dup 0
+assert $-video_frame_stats = UPLOAD_STATS_BYTES
 VIDEO_SCANOUT_COLUMNS = 12288
 ; The fitted rectangle has the canvas aspect ratio and cannot have more
 ; pixels than its output surface. Bound its width using the GOP byte budget.

@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <stddef.h>
 
 extern long native_call(long, long, long, long, long);
 extern unsigned key_event(void), click_event(void);
@@ -285,15 +286,29 @@ struct Sample {
 struct Drag {
     uint64_t paints, reused, candidates, skipped;
 };
+struct Upload {
+    uint64_t end, validate, copy, damage, next_frame;
+    uint32_t input, written, dense_kib, helpers;
+};
 struct Samples {
     uint64_t count, period, deferred, hz;
     struct Sample ring[64];
     struct Drag drag;
+    uint64_t uploads;
+    struct Upload upload[64];
 };
-enum { FRAME_STATS = 11, DRAG_STATS = 14, FRAME_BYTES = 3104 };
-_Static_assert(sizeof(struct Samples)==FRAME_BYTES+32, "DISPLAY_DRAG_STATS");
+enum { FRAME_STATS = 11, DRAG_STATS = 14, UPLOAD_STATS = 15,
+       FRAME_BYTES = 3104, DRAG_BYTES = 3136 };
+_Static_assert(offsetof(struct Samples, drag)==FRAME_BYTES, "DISPLAY_FRAME_STATS");
+_Static_assert(offsetof(struct Samples, uploads)==DRAG_BYTES, "DISPLAY_DRAG_STATS");
+_Static_assert(sizeof(struct Samples)==6728, "DISPLAY_UPLOAD_STATS");
 static struct Samples stats;
-static unsigned timing, paths, sampled;
+static unsigned timing, paths, sampled, have_uploads;
+
+static void next_page(void)
+{
+    if (++paths == (have_uploads ? 3u : 2u)) paths = 0;
+}
 
 static unsigned tenths(uint64_t cycles)
 {
@@ -403,7 +418,61 @@ static void draw_paths(unsigned first, unsigned n)
         draw_text(16, 266, INK, "Last drag   No tiled client data");
     }
     draw_text(16, 287, INK, "Red >2 frames drag, >1 other. Includes polling, excludes panel.");
-    draw_text(16, 310, INK, "Space: sample    Tab: summary    F12 enables flips in VMODE.");
+    draw_text(16, 310, INK, have_uploads ?
+              "Space to sample    Tab for uploads    F12 for flips in VMODE" :
+              "Space to sample    Tab for summary    F12 for flips in VMODE");
+}
+
+/* A write may be occluded, coalesced with other updates or superseded.
+   Pair it only to the next actual submission, never to a later occupant
+   of the same ring slot. Multiple writes can precede one submission. */
+static void draw_uploads(void)
+{
+    unsigned checks[64], copies[64], damage[64], total[64], gaps[64];
+    unsigned n = stats.uploads > 64 ? 64 : (unsigned)stats.uploads;
+    unsigned unchanged = 0, parallel = 0, peak = 0, pairs = 0;
+    uint64_t input = 0, written = 0, dense = 0;
+    for (unsigned i = 0; i < n; ++i) {
+        const struct Upload *u = &stats.upload[(stats.uploads-n+i)&63];
+        checks[i] = tenths(u->validate);
+        copies[i] = tenths(u->copy);
+        damage[i] = tenths(u->damage);
+        total[i] = tenths(u->validate + u->copy + u->damage);
+        input += u->input;
+        written += u->written;
+        dense += u->dense_kib;
+        parallel += u->helpers != 0;
+        if (u->helpers > peak) peak = u->helpers;
+        if (!u->written) {
+            ++unchanged;
+        } else if (u->next_frame < stats.count && stats.count-u->next_frame <= 64) {
+            uint64_t end = stats.ring[u->next_frame&63].end;
+            if (end >= u->end) gaps[pairs++] = tenths(end-u->end);
+        }
+    }
+    char text[80], *p = number(append(text, "Calls "), n);
+    p = number(append(p, "    No writes "), unchanged);
+    p = number(append(p, "    Parallel "), parallel);
+    number(append(p, "    Peak helpers "), peak);
+    draw_text(16, 46, INK, text);
+    box(12, 76, 546, 24, BLUE);
+    draw_text(16, 80, ACCENT, "Window uploads");
+    draw_text(262, 80, ACCENT, "Median");
+    draw_text(412, 80, ACCENT, "95th pct");
+    percentile(108, "Page validation", checks, n, 1);
+    percentile(134, "Compare and copy", copies, n, 1);
+    percentile(160, "Damage tracking", damage, n, 1);
+    percentile(186, "Total upload", total, n, 1);
+    percentile(212, "Write to next submit", gaps, pairs, 1);
+    p = number(append(text, "Input "), (unsigned)((input+1023)/1024));
+    p = number(append(p, " KiB   Wrote "), (unsigned)((written+1023)/1024));
+    append(number(append(p, " KiB   Bulk "), (unsigned)dense), " KiB");
+    draw_text(16, 242, INK, text);
+    p = number(append(text, "Next submit pairs "), pairs);
+    number(append(p, "/"), n-unchanged);
+    draw_text(16, 266, INK, text);
+    draw_text(16, 287, INK, "Next submit may include other windows or skip hidden pixels.");
+    draw_text(16, 310, INK, "Space to sample    Tab for summary    Red exceeds one frame.");
 }
 
 static void draw_timing(void)
@@ -415,11 +484,15 @@ static void draw_timing(void)
     unsigned compose_peak = 0, have_compose_peak = 0;
     unsigned drags = 0, pairs = 0, pipe = 0, partial = 0, watchdog = 0, helpers = 0;
     draw_text(16, 14, ACCENT, "GOP frame timing");
-    button(186, 10, 176, BLUE, paths ? "Tab  Summary" : "Tab  Flip paths");
     button(378, 10, 174, GREY, "F11 / Esc   Back");
     /* Reuse the same snapshot across pages, including key-up events. */
     if (!sampled) {
-        long rc = OS(SYS_SYSTEM, DISPLAY_MODE, DRAG_STATS, &stats, sizeof(stats));
+        long rc = OS(SYS_SYSTEM, DISPLAY_MODE, UPLOAD_STATS, &stats, sizeof(stats));
+        have_uploads = !rc;
+        if (rc) {
+            if (paths == 2) paths = 0;
+            rc = OS(SYS_SYSTEM, DISPLAY_MODE, DRAG_STATS, &stats, DRAG_BYTES);
+        }
         if (rc) {
             /* Older kernels only know the original frame ring. */
             stats.drag = (struct Drag){0};
@@ -428,12 +501,18 @@ static void draw_timing(void)
         sampled = !rc && stats.count && stats.hz && stats.period &&
                   stats.period <= UINT64_MAX/2 ? 1 : 2;
     }
+    button(186, 10, 176, BLUE, !paths ? "Tab  Flip paths" :
+           paths == 1 && have_uploads ? "Tab  Uploads" : "Tab  Summary");
     if (sampled != 1) {
         draw_text(16, 52, INK, "No calibrated GOP samples available.");
         return;
     }
     unsigned n = stats.count > 64 ? 64 : (unsigned)stats.count;
     unsigned first = (unsigned)stats.count - n;
+    if (paths == 2) {
+        draw_uploads();
+        return;
+    }
     if (paths) {
         draw_paths(first, n);
         return;
@@ -629,7 +708,7 @@ static void click(unsigned xy)
     unsigned x = xy & 65535, y = xy >> 16;
     if (timing) {
         if (x >= 378 && x < 552 && y >= 10 && y < 34) timing = 0;
-        if (x >= 186 && x < 362 && y >= 10 && y < 34) paths ^= 1;
+        if (x >= 186 && x < 362 && y >= 10 && y < 34) next_page();
         return;
     }
     if ((display_info.flags & 255) == GOP && x >= 176 && x < 320 && y >= 12 && y < 36) {
@@ -701,7 +780,7 @@ static int key(unsigned event, unsigned backend)
     }
     if (timing) {
         if (scan == 1) timing = 0;
-        if (scan == 15) paths ^= 1;
+        if (scan == 15) next_page();
         if (scan == 0x39 || ch == ' ') sampled = 0;
         return 1;
     }

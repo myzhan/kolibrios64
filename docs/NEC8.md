@@ -39,7 +39,7 @@ python3 -B tests/stage2-desktop/check-nec8-image.py build/nec-report4k
 
 ## 显示性能
 
-VMODE 的 F11 打开[帧耗时页面](DISPLAY-PERFORMANCE.md)。它分别报告合成、帧缓冲提交、拖动位置采样至提交的耗时和连续拖动的帧间隔，便于定位卡顿阶段。GOP 默认软件节拍为 60 Hz。已识别的 DP 输出使用实际管线帧号和标称周期。
+VMODE 的 F11 打开[帧耗时页面](DISPLAY-PERFORMANCE.md)。它分别报告合成、帧缓冲提交、拖动位置采样至提交的耗时和连续拖动的帧间隔，便于定位卡顿阶段。在 F11 中按两次 Tab 打开 [Window uploads](DISPLAY-PERFORMANCE.md#定位应用提交耗时)，查看应用写入窗口前后的耗时、写入量及实际参与的辅助核数量。按空格刷新快照。GOP 默认软件节拍为 60 Hz。已识别的 DP 输出使用实际管线帧号和标称周期。
 
 ## 字体
 

@@ -2,6 +2,7 @@ use64
 include '../../user/common/window.inc'
 include '../../user/common/screen.inc'
 include '../../user/common/events.inc'
+include '../../user/common/display-mode.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
@@ -22,6 +23,18 @@ macro blit tag,params,flags,status
         mov     edi,SYSTEM_BLIT_BITMAP
         mov     esi,flags
         mov     rdx,params
+        mov     eax,13
+        syscall
+        cmp     rax,status
+        jne     report
+end macro
+
+macro snapshot tag,operation,dest,bytes,status
+        mov     byte [stage],tag
+        mov     edi,SYSTEM_DISPLAY_MODE
+        mov     esi,operation
+        mov     rdx,dest
+        mov     r10d,bytes
         mov     eax,13
         syscall
         cmp     rax,status
@@ -74,6 +87,56 @@ if defined WIDE_UPLOAD
         jnz     .line
         blit 'R',wide_reverse,BLIT_CLIENT_RELATIVE,0
         blit 'S',wide_reverse,BLIT_CLIENT_RELATIVE,0
+
+        ; The source buffer can be recycled after the synchronous calls.
+        ; Exercise the legacy sizes, a three-page snapshot, a bad last
+        ; page and wrap in a real user mapping. Preserve the guard byte.
+        mov     rbp,0x100600ffd
+        snapshot '1',DISPLAY_FRAME_STATS,rbp,FRAME_STATS_BYTES,0
+        snapshot '2',DISPLAY_DRAG_STATS,rbp,DRAG_STATS_BYTES,0
+        snapshot '3',DISPLAY_UPLOAD_STATS,rbp,DRAG_STATS_BYTES,-1
+        snapshot '4',DISPLAY_UPLOAD_STATS,0x100800000-UPLOAD_STATS_BYTES+1,UPLOAD_STATS_BYTES,-11
+        mov     byte [rbp+UPLOAD_STATS_BYTES],0x5a
+        snapshot '5',DISPLAY_UPLOAD_STATS,rbp,UPLOAD_STATS_BYTES,0
+        cmp     byte [rbp+UPLOAD_STATS_BYTES],0x5a
+        jne     report
+        mov     r14,[rbp+DRAG_STATS_BYTES]
+        cmp     r14,3
+        jb      report
+        lea     eax,[r14-1]
+        and     eax,FRAME_SAMPLE_COUNT-1
+        imul    eax,UPLOAD_SAMPLE_BYTES
+        cmp     dword [rbp+rax+DRAG_STATS_BYTES+8+40],711*297*4
+        jne     report
+        mov     byte [stage],'6'
+        mov     r15d,FRAME_SAMPLE_COUNT+1
+.repeat:
+        lea     rdi,[base]
+        mov     esi,CLIENT_X
+        mov     edx,CLIENT_Y
+        mov     r10d,1
+        mov     r8d,1
+        mov     eax,SYS_BLIT
+        syscall
+        test    rax,rax
+        jnz     report
+        dec     r15d
+        jnz     .repeat
+        snapshot '7',DISPLAY_UPLOAD_STATS,rbp,UPLOAD_STATS_BYTES,0
+        add     r14,FRAME_SAMPLE_COUNT+1
+        cmp     [rbp+DRAG_STATS_BYTES],r14
+        jne     report
+        lea     rsi,[rbp+DRAG_STATS_BYTES+8]
+        mov     ecx,FRAME_SAMPLE_COUNT
+.slot:
+        cmp     dword [rsi+40],4
+        jne     report
+        cmp     dword [rsi+44],4
+        ja      report
+        cmp     qword [rsi+48],0        ; neither bulk nor parallel
+        jne     report
+        add     rsi,UPLOAD_SAMPLE_BYTES
+        loop    .slot
         mov     byte [stage],'0'
         jmp     report
 wide_reverse:
