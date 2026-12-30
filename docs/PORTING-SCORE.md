@@ -2,7 +2,7 @@
 
 以原版 `8d5545ae7` 为参照。为避免几百项编译器回归掩盖一个未解决的实机故障，暂定系统、驱动、工具链、应用和 NEC8 各占 20 分。每组 10 项，每项 2 分。通过得满分，失败或缺少证据得零分。总分表示这 50 项的验收进度，无法推算所有原版行为的实现比例或剩余工时。扩充清单时另开版本，保留旧分母。
 
-**最近完整验收通过 34/50，失败 4 项，待验 12 项。** 自动项通过 31/33，手工项通过 3/17。两项自动失败和两项真机失败分开追踪。
+**最近完整验收通过 35/50，失败 3 项，待验 12 项。** 自动项通过 32/33，手工项通过 3/17。一项自动失败和两项真机失败分开追踪。
 
 自动项取同一轮完整回归，同一行的检查必须全部通过。手工项按最近一次可见的真机反馈或对照记录更新。仿真结果只计入前四组。按相同手工记录回算，分数沿用 v1 清单。
 
@@ -11,12 +11,13 @@
 | [44374e7](https://github.com/myzhan/kolibrios64/actions/runs/52715791871) | 786/788 | 34/50 | 68 | bcc-lib、ktcc-blitter |
 | [6d17b75](https://github.com/myzhan/kolibrios64/actions/runs/52760838125) | 789/790 | 35/50 | 70 | ktcc-file-storage |
 | [31af219](https://github.com/myzhan/kolibrios64/actions/runs/52763602858) | 790/792 | 34/50 | 68 | ntfs-rename、ktcc-file-storage |
+| [8cfa25e](https://github.com/myzhan/kolibrios64/actions/runs/52766870615) | 792/793 | 35/50 | 70 | ktcc-file-storage |
 
-当前表对应 `31af219`。宿主 99/99、桌面 503/504、存储 107/108、平台 27/27、网络 54/54。CI 的分组用于分配任务。NTFS 改名测试在输入命令时漏了首字母，尚未运行该步文件操作。文件流测试在包含头文件时触发对齐断言。两项已分别在 `0e39239` 和 `1a63e1a` 后通过本地复测，待新版远端回归确认。一次检查失败表示验收未通过，不足以断定被测功能失效。
+当前表对应 `8cfa25e`。宿主 99/99、桌面 504/505、存储 108/108、平台 27/27、网络 54/54。NTFS 改名本轮通过，分数回升 2 分。该版本早于改用 AUTORUN 的 `0e39239`。唯一失败的 [ktcc-file-storage 检查](https://github.com/myzhan/kolibrios64/actions/runs/52766870615/job/163321383063)仍在包含头文件时触发 `va_list` 对齐断言。`1a63e1a` 已修复后续版本，内置运行库和独立 libc.a 通过本地复测，等待同一版本的完整远端回归。本地绘图和调度测试没有单独加分。
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `50772df` 和原版 `8d5545ae7` 统计。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7f0aac0` 和原版 `8d5545ae7` 统计。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -24,9 +25,9 @@
 | 其中的开发工具路径 | 26/26 | 100% | 功能需逐项核对 |
 | 字面 FASM 构建规则的程序名称 | 255/265 | 96.2% | 10 个没有同名候选 |
 | 原版 KTCC `sys/ksys.h` 命名入口 | 130/130 | 100% | 参数、返回值及错误处理需逐项核对 |
-| 桌面 C 测试源码中出现调用语法的入口 | 109/130 | 83.8% | 21 个未直接引用 |
+| 桌面 C 测试源码中出现调用语法的入口 | 130/130 | 100% | 仍需核对执行分支和实际行为 |
 
-清单含 505 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。运行 `python3 tools/compare-ktcc-api.py --test-references --unmatched` 列出缺少 C 测试引用的入口。后者扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。出现调用语法无法证明分支执行或结果正确。
+清单含 505 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 34 份直接引用这些入口的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。出现调用语法无法证明分支执行或结果正确。
 
 ## 逐项验收记录
 
@@ -37,10 +38,10 @@
 | 系统 | 多核调度、线程与互斥 | 通过 | smp native-smp-parallel-4 mutex-four |
 | 系统 | 进程保护和通信 | 通过 | protection ipc |
 | 系统 | FAT32、长路径、目录复制 | 通过 | stage2-fs fat32_model long-paths native-directory-copy |
-| 系统 | NTFS 文件复制、改名和删除 | 失败 | ntfs-copy ntfs-rename ntfs-delete |
+| 系统 | NTFS 文件复制、改名和删除 | 通过 | ntfs-copy ntfs-rename ntfs-delete |
 | 系统 | DHCP 续租和 TCP 双向连接 | 通过 | dhcp-boot dhcp-renew tcp-active tcp-listen |
 | 系统 | 窗口层次、重绘和任务栏 | 通过 | window-control window-shape refresh-screen taskbar-tray |
-| 系统 | 130 个 ksys 入口逐项对照正常与错误返回 | 待验 | 手工，当前 130/130 同名，缺逐项行为对照表 |
+| 系统 | 130 个 ksys 入口逐项对照正常与错误返回 | 待验 | 手工，130/130 同名且有 C 测试引用，缺逐项行为对照表 |
 | 系统 | 中断分发和定时器 | 通过 | stage2-irq irq-pending pit-latency |
 | 驱动 | USB 2.0 存储及热插拔 | 通过 | ehci-storage ehci-hotplug |
 | 驱动 | USB 3.x、双主控与键鼠 | 通过 | usb-superspeed usb-dual-hosts usb-keyboards usb-pointers |
