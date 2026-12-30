@@ -598,6 +598,7 @@ run_qemu_desktop() {
     run_check entropyview-charsets python3 -B tests/stage2-desktop/check-entropyview-charsets.py --bin-dir "$bin"
     run_check tinypad-ktcc python3 -B tests/stage2-desktop/check-tinypad-ktcc.py --bin-dir "$bin"
     run_check mstate-scancode python3 -B tests/stage2-desktop/check-mstate-scancode.py --bin-dir "$bin"
+    run_check cedit-path python3 -B tests/stage2-desktop/check-cedit-path.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

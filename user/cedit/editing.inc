@@ -95,14 +95,26 @@ end if
         je      page_up
         cmp     dl, 0x51
         je      page_down
+if ~ defined TEXTEDIT
+        cmp     dl, 0x0e
+        je      block_backspace
+else
         cmp     dl, 0x0e
         je      erase_back
+end if
         cmp     dl, 0x53
         je      erase_forward
         cmp     dl, 0x1c
         je      enter_newline
         cmp     dl, 0x0f
         jne     .printable
+if ~ defined TEXTEDIT
+        test    byte [mods], 3
+        jnz     block_outdent
+        mov     ecx, [rbp+t_anchor]
+        cmp     ecx, [rbp+t_pos]
+        jne     block_indent
+end if
         mov     al, 9
         jmp     insert_char
 .printable:
@@ -148,6 +160,12 @@ enter_newline:
         jmp     .next
 
 control_key:
+if ~ defined TEXTEDIT
+        cmp     dl, 0x48
+        je      block_up
+        cmp     dl, 0x50
+        je      block_down
+end if
         cmp     dl, 0x1e               ; A
         je      select_all
         cmp     dl, 0x2e               ; C

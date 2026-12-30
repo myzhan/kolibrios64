@@ -1,0 +1,171 @@
+(*
+    Block editing for the K64 CEdit document store. Adapted from
+    programs/develop/cedit/SRC/Text.ob07, Indent and MoveLines.
+    Copyright 2021-2023 Anton Krotov
+    SPDX-License-Identifier: GPL-3.0-or-later
+
+    Byte offsets refer to normalized LF text (UTF-8 or CP866). Only LF,
+    space and tab are interpreted. Non-ASCII scalars pass through intact.
+    The caller records a single undo transaction for the changed span.
+*)
+MODULE Blocks;
+IMPORT SYSTEM;
+
+CONST
+    indent = 1; outdent = 2; moveUp = 3; moveDown = 4;
+    tabWidth = 4;
+    atEdge = -1; full = -2; selectionOnly = -3;
+
+(* state is an array of five 64-bit integers:
+   in/out caret, selection anchor, bookmark (-1 if absent);
+   out first byte and exclusive end of the range to replace.
+   Result is the length in dst, or a negative status. *)
+PROCEDURE [systemv] EditBlock* (src, dst, len, capacity, mode, state: INTEGER): INTEGER;
+VAR
+    cursor, anchor, mark, oldMark, first, last, mid, step, i, j, n, top, limit: INTEGER;
+    c: CHAR;
+    many, beginLine: BOOLEAN;
+BEGIN
+    SYSTEM.GET(state, cursor);
+    SYSTEM.GET(state + 8, anchor);
+    SYSTEM.GET(state + 16, mark);
+    oldMark := mark;
+
+    (* Both cursor rows participate even if the endpoint is in column 0. *)
+    first := MIN(cursor, anchor);
+    last := MAX(cursor, anchor);
+    c := 0X;
+    WHILE (first > 0) & (c # 0AX) DO
+        SYSTEM.GET(src + first - 1, c);
+        IF c # 0AX THEN DEC(first) END
+    END;
+    c := 0X;
+    WHILE (last < len) & (c # 0AX) DO
+        SYSTEM.GET(src + last, c);
+        IF c # 0AX THEN INC(last) END
+    END;
+
+    n := atEdge;
+    IF (mode = indent) OR (mode = outdent) THEN
+        n := 0;
+        limit := capacity - len + last - first;
+        i := first;
+        beginLine := TRUE;
+        WHILE ((i < last) OR beginLine) & (n >= 0) DO
+            IF beginLine THEN
+                top := i;
+                IF mode = indent THEN
+                    IF n < limit THEN
+                        SYSTEM.PUT(dst + n, 9X);
+                        INC(n)
+                    ELSE
+                        n := full
+                    END
+                ELSE
+                    (* A tab ends the first tab stop even after spaces. *)
+                    c := " ";
+                    WHILE (i < last) & (i - top < tabWidth) & (c = " ") DO
+                        SYSTEM.GET(src + i, c);
+                        IF (c = " ") OR (c = 9X) THEN INC(i) END
+                    END
+                END;
+                IF (oldMark >= top) & (oldMark <= i) THEN
+                    mark := first + n
+                END;
+                beginLine := FALSE
+            END;
+            IF (i < last) & (n >= 0) THEN
+                IF n < limit THEN
+                    IF (i > top) & (oldMark = i) THEN mark := first + n END;
+                    SYSTEM.GET(src + i, c);
+                    SYSTEM.PUT(dst + n, c);
+                    INC(i);
+                    INC(n);
+                    beginLine := c = 0AX
+                ELSE
+                    n := full
+                END
+            END
+        END;
+        IF n >= 0 THEN
+            IF oldMark > last THEN INC(mark, n - (last - first)) END;
+            IF oldMark = last THEN mark := first + n END;
+            anchor := first;
+            cursor := first + n;
+            IF n = last - first THEN n := selectionOnly END
+        END
+    ELSIF ((mode = moveUp) & (first > 0)) OR ((mode = moveDown) & (last < len)) THEN
+        (* Swap two adjacent spans separated by a single LF. Leave the
+           next delimiter, or a missing final newline, outside the swap. *)
+        many := FALSE;
+        i := MIN(cursor, anchor);
+        WHILE (i < MAX(cursor, anchor)) & ~many DO
+            SYSTEM.GET(src + i, c);
+            many := c = 0AX;
+            INC(i)
+        END;
+        anchor := first;
+        top := last;
+        c := 0X;
+        IF mode = moveUp THEN
+            mid := first - 1;
+            first := mid;
+            WHILE (first > 0) & (c # 0AX) DO
+                SYSTEM.GET(src + first - 1, c);
+                IF c # 0AX THEN DEC(first) END
+            END;
+            step := first - mid - 1
+        ELSE
+            mid := last;
+            INC(last);
+            WHILE (last < len) & (c # 0AX) DO
+                SYSTEM.GET(src + last, c);
+                IF c # 0AX THEN INC(last) END
+            END;
+            step := last - mid
+        END;
+        n := 0;
+        FOR i := mid + 1 TO last - 1 DO
+            SYSTEM.GET(src + i, c);
+            SYSTEM.PUT(dst + n, c);
+            INC(n)
+        END;
+        SYSTEM.PUT(dst + n, 0AX);
+        INC(n);
+        FOR j := first TO mid - 1 DO
+            SYSTEM.GET(src + j, c);
+            SYSTEM.PUT(dst + n, c);
+            INC(n)
+        END;
+        IF (mark >= first) & (mark <= last) THEN
+            IF mark <= mid THEN INC(mark, last - mid)
+            ELSE DEC(mark, mid + 1 - first)
+            END
+        END;
+        IF many THEN
+            IF mode = moveUp THEN
+                cursor := anchor + step;
+                anchor := top + step
+            ELSE
+                INC(anchor, step);
+                cursor := top + step
+            END
+        ELSE
+            INC(cursor, step);
+            SYSTEM.GET(state + 8, anchor);
+            INC(anchor, step)
+        END
+    END;
+    SYSTEM.PUT(state, cursor);
+    SYSTEM.PUT(state + 8, anchor);
+    SYSTEM.PUT(state + 16, mark);
+    SYSTEM.PUT(state + 24, first);
+    SYSTEM.PUT(state + 32, last)
+    RETURN n
+END EditBlock;
+
+(* Akron emits zero symbol sizes. This next symbol delimits the leaf. *)
+PROCEDURE [systemv] EndBlock* (): INTEGER;
+    RETURN 0
+END EndBlock;
+END Blocks.

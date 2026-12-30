@@ -533,6 +533,12 @@ menu_tools db 'tools',0
 item_tools_0 db 'Duplicate line',0
 item_tools_1 db 'Uppercase',0
 item_tools_2 db 'Lowercase',0
+if ~ defined TEXTEDIT
+item_tools_3 db 'Move up   Ctrl+Up',0
+item_tools_4 db 'Move down Ctrl+Dn',0
+item_tools_5 db 'Indent    Tab',0
+item_tools_6 db 'Unindent Shft+Tab',0
+end if
 menu_options db 'options',0
 item_options_0 db 'Auto-indent',0
 align 8
@@ -552,7 +558,11 @@ menus:
         dq actions_language
         dd 328, 1
         dq actions_program
+if defined TEXTEDIT
         dd 393, 3
+else
+        dd 393, 7
+end if
         dq actions_tools
         dd 442, 1
         dq actions_options
@@ -593,5 +603,11 @@ actions_tools:
         dq item_tools_0, duplicate_line
         dq item_tools_1, upper_selection
         dq item_tools_2, lower_selection
+if ~ defined TEXTEDIT
+        dq item_tools_3, block_up
+        dq item_tools_4, block_down
+        dq item_tools_5, block_indent
+        dq item_tools_6, block_outdent
+end if
 actions_options:
         dq item_options_0, toggle_indent

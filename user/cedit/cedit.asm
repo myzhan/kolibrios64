@@ -17,7 +17,11 @@ include '../common/clipboard.inc'
 TABS = 4
 include '../common/editor-limits.inc'
 DOC_CAP = CEDIT_CAPACITY
+if defined TEXTEDIT
 HISTORY_HEADER = 32
+else
+HISTORY_HEADER = 40               ; also track bookmarks inside block edits
+end if
 ; Retain even a full-document replacement and its trailing size field.
 HISTORY_CAP = 2*DOC_CAP + HISTORY_HEADER + 4
 STORE_BYTES = (TABS+1)*DOC_CAP + TABS*HISTORY_CAP
@@ -105,6 +109,14 @@ dialog_reader rq 1
 dialog_path rb PROCESS_PIPE_BYTES
 name_path rb PROCESS_PATH_BYTES
 save_bytes rb 4096
+if ~ defined TEXTEDIT
+align 8
+block_cursor    rq 1
+block_anchor    rq 1
+block_mark      rq 1
+block_first     rq 1
+block_end       rq 1
+end if
 if defined TEXTEDIT
 align 8
 te_ink rq 1
@@ -317,6 +329,10 @@ exit_app:
 include '../common/docpack-ipc.inc'
 include 'document.inc'
 include 'editing.inc'
+if ~ defined TEXTEDIT
+include 'block-actions.inc'
+include 'blocks.inc'
+end if
 include 'controls.inc'
 include 'paint.inc'
 include '../common/open-dialog.inc'
