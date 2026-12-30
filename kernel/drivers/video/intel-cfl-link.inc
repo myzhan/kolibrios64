@@ -35,8 +35,11 @@ cfl_monitor_start:
         movzx   edi, byte [cfl_port]
         shl     edi, 8
         lea     rdi, [r14 + rdi + CFL_DDI_BUF]
-        lea     rsi, [rdi + 0x10]
+        movzx   esi, byte [cfl_port]
+        call    cfl_aux_select
+        jc      .schedule
         call    cfl_arm
+.schedule:
         mov     rax, [irq_tick_count]
         add     rax, IRQ_TICK_HZ
         mov     [cfl_next_check], rax
@@ -128,7 +131,9 @@ cfl_poll:
         movzx   edi, byte [cfl_port]
         shl     edi, 8
         lea     rdi, [r14 + rdi + CFL_DDI_BUF]
-        lea     rsi, [rdi + 0x10]
+        movzx   esi, byte [cfl_port]
+        call    cfl_aux_select
+        jc      .out
         cmp     byte [cfl_has_hpd], 0
         je      .sample
         call    cfl_connected

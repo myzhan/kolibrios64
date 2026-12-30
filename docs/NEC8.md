@@ -71,7 +71,11 @@ NEC8 诊断盘在已识别的 Coffee Lake 原生 4K 桌面默认开启 Inset pan
 
 驱动按 [Gen9 显示寄存器](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/i915_reg.h)读取链路时钟、M/N 及水平和垂直总周期，计算标称刷新率。桌面有改动时，硬件帧号变化可提前触发一次提交。计数停滞仍有定时更新，电源或输出关闭后退回 GOP 定时路径。此机制不保证垂直消隐期间完成拷贝。
 
-内核通过 [AUX 控制器](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_dp_aux.c)读取 [DPCD](https://github.com/torvalds/linux/blob/v6.6/include/drm/display/drm_dp.h) 接收能力、当前配置及各通道锁定和对齐状态。使用端口对应的同名 AUX 通道，特殊主板布线尚需实测。定期读取 [SPT/CNP 热插拔状态](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_hotplug_irq.c)。仅在先前确认收发两端时钟、通道和帧格式一致，HPD 有效且使用 8b/10b 后才启用恢复写入。
+内核通过 [AUX 控制器](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_dp_aux.c)读取 [DPCD](https://github.com/torvalds/linux/blob/v6.6/include/drm/display/drm_dp.h) 接收能力、当前配置及各通道锁定和对齐状态。显示链路和音频 EDID 共用固件指定的 AUX 通道。定期读取 [SPT/CNP 热插拔状态](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_hotplug_irq.c)。仅在先前确认收发两端时钟、通道和帧格式一致，HPD 有效且使用 8b/10b 后才启用恢复写入。
+
+启动时从核显 PCI [ASLS](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/intel_pci_config.h#L95) 获取 [OpRegion](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_opregion.c#L904-L950)。只读取低 4 GiB 的 ACPI NVS 或可回收区域。优先检查外置 VBT，支持 2.0 绝对地址和 2.1 以后版本的相对偏移，再检查内置表。核对签名、长度和校验和后，从 [BDB 子设备](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_vbt_defs.h#L371-L480)解析外接 DP B、C、D 的 [AUX 映射](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_bios.c#L3276-L3321)。热插拔检测、信号驱动和 HDA 引脚仍对应物理端口。没有有效表时沿用同名通道。表内出现通道争用、同一端口多种映射或未支持的通道时，停用受影响端口的 AUX 访问，保留固件画面。
+
+QEMU 用模拟固件互换 B、C 的 AUX 通道，核对 DPCD 读写和音频 EDID 请求的寄存器地址。尚未取得 NEC8 实机的 VBT，无法据此判断该机的布线或确认 DP 出声。
 
 重连或持续失锁时，按 [i915 的链路训练流程](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_dp_link_training.c)和 [DDI 控制顺序](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_ddi.c)，保留固件配置的时序和通道数，写入接收端链路参数，执行时钟恢复、通道均衡及锁定复查。各通道共用发送电平，根据接收端请求选择固件已编程的[电平表](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_ddi_buf_trans.c)条目。连续三次训练失败后，若 HPD 保持连接，按 5、10、20、30 秒的间隔重试，此后每 30 秒一次。等待期间仍每秒采样，若链路自己恢复锁定，立即结束等待并保留当前配置。到期也要重新核对接收端能力、通道状态和发送端配置。拔线后清除重试记录。失败时恢复发送端寄存器，无法保证更换成不支持原时序的显示器后有图像。
 

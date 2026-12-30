@@ -125,6 +125,7 @@ cfl_lanes:              db 0
 cfl_depth:              db 0
 cfl_pipe:               db 0
 cfl_active:             db 0
+cfl_aux_ports:          db 0,1,2,3
 align 8
 video_gop_width:        dd 0
 video_gop_height:       dd 0

@@ -71,6 +71,10 @@ cfl_init:
         mov     [cfl_refresh], eax
         mov     [cfl_regs], r14
         mov     [cfl_bar_pa],r12
+        mov     ecx, CFL_IGD + 0xfc
+        call    pci_cfg_read
+        mov     r15, [mm_boot_state + MM_BOOT_STATE.bootinfo_phys]
+        call    cfl_vbt_init
         call    cfl_monitor_start
         call    cfl_cursor_init
         jmp     .out
@@ -430,8 +434,8 @@ cfl_probe_sink:
         mov     dword [cfl_sink], 0
         mov     word [cfl_sink_config], 0
         movzx   esi, byte [cfl_port]
-        shl     esi, 8
-        lea     rsi, [r14 + rsi + CFL_AUX]
+        call    cfl_aux_select
+        jc      .out
         mov     eax, 0x90000002        ; DPCD_REV, MAX_LINK_RATE, MAX_LANE_COUNT
         call    cfl_aux_read
         cmp     eax, -1
@@ -526,6 +530,7 @@ cfl_frame:
         mov     byte [cfl_active], 0
         ret
 
+include 'intel-cfl-vbt.inc'
 include 'intel-cfl-link.inc'
 include 'intel-cfl-cursor.inc'
 include 'intel-cfl-wc.inc'

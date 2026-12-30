@@ -880,7 +880,9 @@ fixture_dp_firmware:
         mov     byte [hda_dp_auto],1
         call    cfl_probe_sink
         lea     rdi,[r14+0x64100]
-        lea     rsi,[rdi+0x10]
+        mov     esi,1
+        call    cfl_aux_select
+        jc      .bad
         call    cfl_arm
         cmp     word [cfl_link_config],0
         jne     .bad
@@ -950,7 +952,9 @@ fixture_dp_firmware:
         call    hda_dp_control
         mov     dword [r14+0xc4000],1 shl 21
         lea     rdi,[r14+0x64100]
-        lea     rsi,[rdi+0x10]
+        mov     esi,1
+        call    cfl_aux_select
+        jc      .bad
         call    cfl_arm
         cmp     word [cfl_link_config],0x8414
         jne     .bad
@@ -1762,7 +1766,9 @@ fixture_dp_amp:
 ; to 1..15 bytes. Compare all 128 bytes, including the final checksum.
 fixture_dp_short_reads:
         app_enter
-        lea     rsi,[r14+CFL_AUX+0x100]
+        mov     esi,1
+        call    cfl_aux_select
+        jc      .bad
         mov     byte [fixture_dpcd_partial],1
         mov     eax,0x90000002
         call    cfl_aux_read

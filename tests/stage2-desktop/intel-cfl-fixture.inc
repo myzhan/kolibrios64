@@ -1,6 +1,9 @@
 ; QEMU still scans out its actual VGA framebuffer. Simulate only the IGD
 ; configuration, the display register pages and replies at the AUX boundary.
 fixture_cfl_cfg:
+        mov     eax, [fixture_asls]
+        cmp     ecx, CFL_IGD + 0xfc
+        je      .out
         mov     eax, 0x3e928086
         cmp     ecx, CFL_IGD
         je      .out
@@ -36,6 +39,25 @@ fixture_cfl_map:
         ret
 
 fixture_cfl_aux:
+        ; Follow both DDI B and C across sink probes, training and EDID.
+        lea     rax, [r14+CFL_AUX+0x200]
+        cmp     byte [cfl_port], 1
+        je      @f
+        sub     rax, 0x100
+@@:
+        cmp     rax, rsi
+        je      @f
+        mov     byte [fixture_aux_bad], 1
+@@:
+        mov     al, 1
+        cmp     ebx, 0x90000000
+        jae     @f
+        mov     al, 2
+        cmp     ebx, 0x80000000
+        jae     @f
+        mov     al, 4
+@@:
+        or      [fixture_aux_seen], al
         inc     byte [fixture_requests]
         mov     dword [rsi], 0x40400000
         cmp     ebx, 0x80000000
@@ -197,6 +219,10 @@ fixture_cfl:
         cmp     byte [fixture_requests], 0
         mov     ebp, 3
         jne     .failed
+        call    fixture_vbt
+        mov     ebp, eax
+        test    eax, eax
+        jnz     .failed
         mov     dword [fixture_lock], 0x00773701 ; lane 3 lacks symbol lock
         call    cfl_init
         cmp     dword [cfl_refresh], 60000
@@ -211,7 +237,7 @@ fixture_cfl:
         cmp     dword [fixture_mapped], CFL_PAGE_COUNT
         mov     ebp, 7
         jne     .failed
-        mov     dword [r14+0x64110], 0x80000000
+        mov     dword [r14+0x64210], 0x80000000
         call    cfl_probe_sink
         cmp     byte [fixture_requests], 4
         mov     ebp, 8
@@ -219,7 +245,7 @@ fixture_cfl:
         cmp     dword [cfl_sink], 0
         mov     ebp, 9
         jne     .failed
-        mov     dword [r14+0x64110], 0
+        mov     dword [r14+0x64210], 0
         mov     dword [fixture_lock], 0x00777701
         call    cfl_probe_sink
         cmp     dword [cfl_sink], 0x04141207
@@ -439,6 +465,12 @@ fixture_cfl:
 .audio:
         call    fixture_dp_audio
         jc      .failed
+        mov     ebp, 0x710
+        cmp     byte [fixture_aux_bad], 0
+        jne     .failed
+        mov     ebp, 0x711
+        cmp     byte [fixture_aux_seen], 7
+        jne     .failed
         ; Keep only a synthetic ready indication for the live UI.
         ; No real CNP port is armed. The guest writes to the QEMU HDA.
         mov     byte [hda_dp_state], DP_ON
@@ -471,5 +503,5 @@ fixture_cfl:
         add     qword [fixture_time], 10
         jmp     cfl_poll
 .delays db 5,10,20,30,30,0
-.pass db 'CFL-REGISTERS-OK',13,10,0
+.pass db 'CFL-VBT-OK',13,10,'CFL-REGISTERS-OK',13,10,0
 .error db 'CFL-REGISTERS-FAIL',13,10,0

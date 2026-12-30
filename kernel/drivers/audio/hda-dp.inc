@@ -871,8 +871,8 @@ hda_dp_block:
 hda_dp_edid_pcm:
         app_enter
         movzx   esi,byte [hda_dp_port]
-        shl     esi,8
-        lea     rsi,[r14+rsi+CFL_AUX]
+        call    cfl_aux_select
+        jc      .retry
         call    hda_dp_block
         cmp     eax,-2
         je      .pending

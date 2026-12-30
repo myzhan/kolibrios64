@@ -390,6 +390,8 @@ def check(work, bin_dir):
         lea     r14,[fixture_regs]
 @@:''')),
         (DRIVER, driver, simulated),
+        (DRIVER, 'mov     r15, [mm_boot_state + MM_BOOT_STATE.bootinfo_phys]',
+         'lea     r15, [fixture_vbt_boot]'),
         (DRIVER, 'call    vmm_map_mmio', 'call    fixture_cfl_map'),
         (DRIVER, 'call    vmm_unmap_page', 'dec     dword [fixture_mapped]'),
         (DRIVER, 'call    cfl_match_pipe', 'lea     r14, [fixture_regs]\n        call    cfl_match_pipe'),
@@ -425,6 +427,7 @@ def check(work, bin_dir):
          + (HERE / 'intel-wc-fixture.inc').read_text()
          + (HERE / 'intel-flip-fixture.inc').read_text()
          + (HERE / 'intel-blt-fixture.inc').read_text()
+         + (HERE / 'intel-vbt-fixture.inc').read_text()
          + (HERE / 'intel-cfl-fixture.inc').read_text() + '\ncfl_init:'),
         ('video/data.inc', 'cfl_active:             db 0', '''cfl_active:             db 0
 align 8
@@ -441,6 +444,7 @@ fixture_upload_dense dd 0
 fixture_upload_count dd 0
 fixture_upload_bytes dd 0
 align 4096
+fixture_opregion rb 12288
 fixture_upload_source rb 2*4096
 fixture_upload_pml4 rq 512
 fixture_upload_pdpt rq 512
@@ -478,6 +482,11 @@ fixture_compose_rows rq 733*VIDEO_SPANS
 fixture_wc_cpus dd 0
 fixture_wc_fail db 0
 fixture_in_test db 0
+fixture_vbt_boot rb sizeof.K64BOOTINFO
+fixture_vbt_desc rb 40
+fixture_asls dd 0
+fixture_aux_seen db 0
+fixture_aux_bad db 0
 fixture_requests db 0
 fixture_controls:
 fixture_vendor db 0x10
@@ -580,7 +589,7 @@ fixture_regs rb 0xc5000'''),
             log = serial.read_bytes() if serial.exists() else b''
             if b'CFL-REGISTERS-FAIL' in log:
                 raise ValueError(log[log.index(b'CFL-REGISTERS-FAIL'):][:140])
-            return b'CFL-REGISTERS-OK' in log and report(ppm)
+            return b'CFL-REGISTERS-OK' in log and b'CFL-VBT-OK' in log and report(ppm)
         hw['wait_frame'](art, 'report', probe)
     auto.write_text('/PROGRAMS/VMODE.BIN "" 0\n')
     disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
