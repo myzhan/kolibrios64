@@ -353,7 +353,21 @@ hda_dp_source:
         cmp     byte [cfl_phase],CFL_IDLE
         jne     .lost
         cmp     byte [cfl_sink],7
+        je      .check_hpd
+        ; A single incomplete periodic sample must not flush active PCM.
+        ; Never attach, restart or accept a new source on this grace path.
+        cmp     byte [hda_dp_state],DP_ON
         jne     .lost
+        cmp     byte [hda_dp_owned],2
+        jne     .lost
+        mov     rax,[irq_tick_count]
+        cmp     rax,[cfl_audio_hold_until]
+        jae     .lost
+        cmp     byte [cfl_has_hpd],1
+        jne     .lost
+        cmp     word [cfl_link_config],0
+        je      .lost
+.check_hpd:
         call    cfl_connected
         test    eax,eax
         jz      .no_hpd

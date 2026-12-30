@@ -306,7 +306,26 @@ fixture_cfl:
         mov     dword [r14+0x64e60], 0x2016
         mov     dword [r14+0x64e88], 0x5012
         mov     dword [r14+0x6c00c], 0x11223344
+        ; A first, incomplete read has no trusted route to hold. Only
+        ; the deferred sample may arm the newly discovered link.
+        mov     ebp, 0x727
+        mov     qword [fixture_time], 88
+        mov     dword [fixture_aux_header], 0x90020202
+        mov     dword [fixture_aux_status], 0x50000000
+        mov     byte [fixture_aux_errors], 2
         call    cfl_monitor_start
+        cmp     word [cfl_link_config], 0
+        jne     .failed
+        cmp     qword [cfl_audio_hold_until], 0
+        jne     .failed
+        cmp     qword [cfl_next_check], 90
+        jne     .failed
+        mov     qword [fixture_time], 90
+        call    cfl_poll
+        cmp     byte [cfl_resample], 0
+        jne     .failed
+        cmp     byte [cfl_sink], 7
+        jne     .failed
         mov     ebp, 15
         cmp     word [cfl_link_config], 0x8414
         jne     .failed

@@ -405,6 +405,8 @@ def check(work, bin_dir):
         (DRIVER, 'call    vmm_unmap_page', 'dec     dword [fixture_mapped]'),
         (DRIVER, 'call    cfl_match_pipe', 'lea     r14, [fixture_regs]\n        call    cfl_match_pipe'),
         (DRIVER, 'mov     [rsi], r13d', 'call    fixture_cfl_aux'),
+        ('drivers/video/intel-cfl-link.inc', 'mov     r15, [irq_tick_count]',
+         'mov     r15, [fixture_time]'),
         ('drivers/video/intel-cfl-link.inc', 'mov     rax, [irq_tick_count]\n        cmp',
          'mov     rax, [fixture_time]\n        cmp'),
         ('drivers/video/intel-cfl-link.inc', 'mov     [rdi + CFL_TP], eax\n        mov     eax, [rdi + CFL_TP]\n        mov     ebp, 16',
@@ -615,7 +617,7 @@ fixture_regs rb 0xc5000'''),
             log = serial.read_bytes() if serial.exists() else b''
             if b'CFL-REGISTERS-FAIL' in log:
                 raise ValueError(log[log.index(b'CFL-REGISTERS-FAIL'):][:140])
-            return b'CFL-REGISTERS-OK' in log and b'CFL-VBT-OK' in log and b'CFL-AUX-OK' in log and b'CFL-DDC-OK' in log and report(ppm)
+            return b'CFL-REGISTERS-OK' in log and b'CFL-VBT-OK' in log and b'CFL-AUX-OK' in log and b'CFL-DDC-OK' in log and b'CFL-DP-RECHECK-OK' in log and report(ppm)
         hw['wait_frame'](art, 'report', probe)
     auto.write_text('/PROGRAMS/VMODE.BIN "" 0\n')
     disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
@@ -963,7 +965,7 @@ fixture_regs rb 0xc5000'''),
         assert sum(63 <= b-a <= 65 for a, b in zip(crossings, crossings[1:])) >= 220
     print('PASS F8 guest PCM via QEMU HDA, left then right at 750 Hz')
     print('PASS simulated Coffee Lake DP, four-core PAT WC and framebuffer aliases, hardware cursor resources, latch and rollback, fallback, AUX, hotplug, HPD-high retraining backoff, multi-block EDID, '
-          'DDC segments, 1..15 byte replies, partial STOP, malformed replies, malformed CTA, HF-EEODB counts, DisplayID 1.3/2.0 audio, retries, HDA mirror, '
+          'DDC segments, 1..15 byte replies, partial STOP, malformed replies, malformed CTA, HF-EEODB counts, DisplayID 1.3/2.0 audio, retries, bounded DP recheck with live DMA, HDA mirror, '
           'DP route, PCM IEC coding type, format, full packet restore, '
           'InfoFrame transmit loss and recovery, '
           'Intel vendor enable recovery, AFG, pin and converter D0 checks and DMA restart, '

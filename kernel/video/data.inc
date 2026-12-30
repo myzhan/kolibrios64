@@ -95,6 +95,7 @@ cfl_pipe_base:          dq 0
 cfl_regs:               dq 0
 cfl_next_poll:          dq 0
 cfl_next_check:         dq 0
+cfl_audio_hold_until:   dq 0            ; only for an already playing, HPD-high stream
 cfl_retry_after:        dq 0            ; slow training retries, independent of DPCD sampling
 cfl_saved_tp:           dd 0
 cfl_saved_buf:          dd 0
@@ -114,6 +115,7 @@ cfl_unchanged:          db 0
 cfl_wait_ticks:         db 0
 cfl_recovered:          db 0
 cfl_has_hpd:            db 0
+cfl_resample:           db 0            ; one deferred DPCD retry per normal interval
 align 4
 cfl_last_frame:         dd 0
 cfl_refresh:            dd 0

@@ -534,6 +534,7 @@ cfl_probe_read:
 
 cfl_probe_sink:
         video_enter
+        mov     qword [cfl_audio_hold_until],0
         mov     dword [cfl_sink], 0
         mov     word [cfl_sink_config], 0
         mov     dword [cfl_probe_aux], 0x01000100
@@ -644,6 +645,7 @@ cfl_frame:
 .lost:
         mov     byte [cfl_frame_fault], CFL_FRAME_PATH
 .drop:
+        mov     qword [cfl_audio_hold_until],0
         mov     byte [cfl_active], 0
         ret
 

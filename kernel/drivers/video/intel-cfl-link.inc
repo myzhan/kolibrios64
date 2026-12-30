@@ -15,6 +15,26 @@ CFL_FAILED = 6
 CFL_FAST_ATTEMPTS = 3
 CFL_MAX_FAILURES = CFL_FAST_ATTEMPTS + 3
 assert IRQ_TICK_HZ = 100
+CFL_RESAMPLE_TICKS = 2
+CFL_HOLD_TICKS = 4
+
+; One fresh sample on another desktop tick after a temporary controller
+; failure. Never replay NACKs, malformed replies, a stuck transaction or
+; a missing route. R15 = now. A retry is read-only and cannot start CR.
+cfl_defer_sample:
+        movzx   eax,byte [cfl_probe_fault]
+        sub     eax,2                 ; busy, timeout, receive error, DEFER
+        cmp     eax,3
+        ja      .no
+        mov     byte [cfl_resample],1
+        lea     rax,[r15+CFL_RESAMPLE_TICKS]
+        mov     [cfl_next_check],rax
+        mov     [cfl_next_poll],rax
+        clc
+        ret
+.no:
+        stc
+        ret
 
 cfl_monitor_start:
         video_enter
@@ -40,9 +60,11 @@ cfl_monitor_start:
         jc      .schedule
         call    cfl_arm
 .schedule:
-        mov     rax, [irq_tick_count]
-        add     rax, IRQ_TICK_HZ
-        mov     [cfl_next_check], rax
+        mov     r15, [irq_tick_count]
+        mov     byte [cfl_resample],0
+        lea     rax,[r15+IRQ_TICK_HZ]
+        mov     [cfl_next_check],rax
+        call    cfl_defer_sample
         video_leave
         ret
 
@@ -155,7 +177,33 @@ cfl_poll:
         jb      .out
         lea     rax, [r15 + IRQ_TICK_HZ]
         mov     [cfl_next_check], rax
+        movzx   ebp,word [cfl_sink_config]
+        movzx   r12d,byte [cfl_resample]
+        mov     byte [cfl_resample],0
         call    cfl_probe_sink
+        cmp     byte [cfl_probe_fault],0
+        je      .sampled
+        ; Debounce/training and failed-link backoff own their deadlines.
+        ; A second error restores the regular poll interval, even on HPD.
+        test    r12d,r12d
+        jnz     .out
+        cmp     byte [cfl_phase],CFL_IDLE
+        jne     .out
+        call    cfl_defer_sample
+        jc      .out
+        ; Do not publish stale sink bits or grant training permission.
+        ; Only an established, matched and monitored link can bridge the
+        ; short wait for a fresh read. HPD and source are still checked.
+        test    bp,bp
+        jz      .out
+        cmp     bp,[cfl_link_config]
+        jne     .out
+        cmp     byte [cfl_has_hpd],1
+        jne     .out
+        lea     rax,[r15+CFL_HOLD_TICKS]
+        mov     [cfl_audio_hold_until],rax
+        jmp     .out
+.sampled:
         cmp     word [cfl_link_config], 0
         jne     .trusted
         call    cfl_arm
@@ -163,10 +211,7 @@ cfl_poll:
         jnz     .ok
         jmp     .out
 .trusted:
-        ; A partial sample cannot prove a lane lost lock. Leave the
-        ; source unchanged until a complete status read is available.
-        cmp     byte [cfl_probe_fault], 0
-        jne     .out
+        ; Only a complete sample can prove that a lane lost lock.
         test    byte [cfl_sink], 4
         jnz     .ok
         cmp     byte [cfl_phase], CFL_IDLE
@@ -251,6 +296,9 @@ cfl_poll:
         ja      .clear
         call    cfl_restore             ; no AUX traffic on disconnected sink
 .clear:
+        mov     qword [cfl_audio_hold_until],0
+        mov     byte [cfl_resample],0
+        mov     word [cfl_sink_config],0
         mov     dword [cfl_sink], 0
         mov     byte [cfl_recovered], 0
         mov     byte [cfl_attempts], 0

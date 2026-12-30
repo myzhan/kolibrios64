@@ -306,6 +306,9 @@ fixture_dp_pcm:
         cmp     rdx,42
         jne     .bad
 
+        call    fixture_dp_resample
+        jc      .bad
+
         ; Lose only Maud between polls while presence and HPD stay high.
         ; Reject the write before copying, release DMA, then re-arm.
         mov     ebp,85
