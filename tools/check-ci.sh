@@ -628,6 +628,9 @@ run_qemu_desktop() {
     run_check preferences-paths python3 -B tests/stage2-desktop/check-preferences-paths.py --bin-dir "$bin"
     run_check developer-extras-paths python3 -B tests/stage2-desktop/check-developer-extras-paths.py --bin-dir "$bin"
     run_check panel-extras-paths python3 -B tests/stage2-desktop/check-panel-extras-paths.py --bin-dir "$bin"
+    run_check editing-paths python3 -B tests/stage2-desktop/check-editing-paths.py --bin-dir "$bin"
+    run_check cmm-files-paths python3 -B tests/stage2-desktop/check-cmm-files-paths.py --bin-dir "$bin"
+    run_check capture-paths python3 -B tests/stage2-desktop/check-capture-paths.py --bin-dir "$bin"
     run_check porting-score python3 -B tools/porting-score.py --remaining
 }
 

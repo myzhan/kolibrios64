@@ -33,12 +33,14 @@
 | [2560e70](https://github.com/myzhan/kolibrios64/actions/runs/52799860163) | 814/814 | 36/50 | 72 | 无 |
 | [36bcf63](https://github.com/myzhan/kolibrios64/actions/runs/52803338005) | 816/816 | 36/50 | 72 | 无 |
 | [8ee8cc5](https://github.com/myzhan/kolibrios64/actions/runs/52808504160) | 820/820 | 36/50 | 72 | 无 |
+| [04c2a3a](https://github.com/myzhan/kolibrios64/actions/runs/52811619476) | 824/824 | 36/50 | 72 | 无 |
+| [1789766](https://github.com/myzhan/kolibrios64/actions/runs/52831598451) | 845/846 | 36/50 | 72 | shell-console |
 
-当前表对应 `8ee8cc5`。宿主 99/99、桌面 530/530、存储 109/109、平台 28/28、网络 54/54。15/15 个分组成功。相较 `36bcf63` 新增通过 `cedit-path`、`develop-3d`、`mstate-scancode` 和 `scancode-report`。计分表引用的 91 个独立检查全部通过。这次运行早于下列本地操作记录，不能据此确认较新提交已通过 CI。
+当前表按完整日志 `1789766` 复算。宿主 99/99、桌面 551/552、存储 111/111、平台 30/30、网络 54/54。14/15 个分组成功。相较 `04c2a3a` 新增通过 22 项，`shell-console` 由通过转为失败。计分表引用的 91 项独立检查均通过，`shell-console` 在该样本之外。此版本早于下列本地操作记录。后续修复的远端结果需按对应提交单独核对。
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1400 轮复验固定路径、快捷方式和 KTCC 入口，数量不变。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1401 轮复验固定路径、快捷方式和 KTCC 入口，数量不变。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -52,11 +54,11 @@
 
 在本地 QEMU 测试用 FAT32 盘上，按原版路径读回的 241 个文件均与对应的 64 位产物逐字节一致，原生程序头和入口范围检查通过。其余两个路径缺少映射。此项不验证进程启动、动态导入、交互操作或行为一致性。CI 的 `original-paths` 检查固定映射和当次构建产物。可用 `python3 tools/compare-program-paths.py --check-map docs/PROGRAM-PATHS.csv --ramdisk build/fs-v1/disk-desktop.img` 复核。更新原版或安装路径时，用 `--reference-map docs/PROGRAM-PATHS.csv` 导出后审查差异。
 
-清单含 506 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 37 份直接引用这些入口的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。出现调用语法无法证明分支执行或结果正确。
+清单含 506 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 38 份直接引用这些入口的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。出现调用语法无法证明分支执行或结果正确。
 
 ### 固定路径操作验收
 
-固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 69 项增加至 **81 项**，从 28.4% 升至 **33.3%**。未记录的 162 项中，160 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
+固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 81 项增加至 **87 项**，从 33.3% 升至 **35.8%**。未记录的 156 项中，154 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
 
 | 原版源码目录 | 已核对操作 | 覆盖率 | 未记录 |
 | --- | ---: | ---: | ---: |
@@ -65,22 +67,23 @@
 | emulator | 3/3 | 100.0% | 0 |
 | system | 35/35 | 100.0% | 0 |
 | network | 0/17 | 0.0% | 17 |
-| media | 1/14 | 7.1% | 13 |
+| media | 2/14 | 14.3% | 12 |
 | demos | 0/29 | 0.0% | 29 |
 | games | 0/52 | 0.0% | 52 |
-| cmm | 8/26 | 30.8% | 18 |
+| cmm | 13/26 | 50.0% | 13 |
 | testing | 0/8 | 0.0% | 8 |
 | other | 0/23 | 0.0% | 23 |
 | hd_load | 0/2 | 0.0% | 2 |
-| 合计 | 81/243 | 33.3% | 162 |
+| 合计 | 87/243 | 35.8% | 156 |
 
 | 记录版本 | 通过的本地专项 | 指定操作有记录 | 已映射待核对 | 未映射 | 本批新增记录 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `17897664` | 34 | 69/243 | 172 | 2 | 基准 |
 | `228f696f` | 37 | 76/243 | 165 | 2 | 7 |
-| 第 1400 轮 | 39 | 81/243 | 160 | 2 | 5 |
+| `02d0e5d0` | 39 | 81/243 | 160 | 2 | 5 |
+| 第 1401 轮 | 42 | 87/243 | 154 | 2 | 6 |
 
-上表按已通过的专项累计。第 1400 轮的 2 个新专项在更新后的内核复验，前 37 个专项沿用上一轮记录。相对 `17897664` 增加 12 项，移除 0 项，覆盖率提高 4.9 个百分点。
+上表按已通过的专项累计。第 1401 轮在新版内核复验 3 个新专项，前 39 个专项沿用之前的记录。相对 `02d0e5d0` 增加 6 项，移除 0 项，覆盖率提高 2.5 个百分点。
 
 运行 `python3 tools/porting-score.py --remaining --export-paths build/porting-paths.csv` 可导出全部 243 行记录。安装映射取自 CSV，操作记录取自以下四张明细表。
 
@@ -194,8 +197,16 @@
 | `/SYS/APP_PLUS` | 等待 SEARCHAP 延迟挂载，检查无附加卷时的提示和继续打开选项 | 通过 |
 | `/SYS/SYSPANEL` | 读取原版配置，通过 /k 启动带空格和逗号参数的外部程序，使用相对路径启动 BARSCFG | 通过 |
 | `/SYS/BARSCFG` | 调整任务栏和 Docky，核对原版 INI、F5 重载、快捷方式保留和只读保护 | 通过 |
+| `/SYS/DEVELOP/MENU` | 用 LMENU 传递参数并回写选项，检查键盘、鼠标、取消、短映射和原版客户端 | 通过 |
+| `/KOLIBRIOS/UTILS/NOTES` | 打开带空格路径，移动条目并保留 CRLF 和 CP866 内容，两窗口写冲突后 F5 重读 | 通过 |
+| `/SYS/FILE MANAGERS/KFM2` | 从指定目录启动搜索，回到原窗格选中首屏以外的文件并改名，用剪贴板复制后核对 FAT32 内容 | 通过 |
+| `/SYS/SEARCH` | 按指定路径递归搜索，排除目录外同名项，从结果打开 KFM2 或 Eolite 并定位文件 | 通过 |
+| `/SYS/SCRSHOOT` | DIRECT 跳过已有文件，反向选择两角，裁剪保存 BMP，Ctrl+C 复制，F6 恢复整图后逐字节核对 | 通过 |
+| `/SYS/EASYSHOT` | 隐藏窗口后分别复制和保存 PNG，用 ClipView 读取两种截图的顺序、类型和字节数 | 通过 |
 
-[比对和剪贴板](../tests/stage2-desktop/check-developer-extras-paths.py)与[面板工具](../tests/stage2-desktop/check-panel-extras-paths.py)分别验证上述五项。
+本轮复验脚本覆盖[菜单与笔记](../tests/stage2-desktop/check-editing-paths.py)、[文件管理与搜索](../tests/stage2-desktop/check-cmm-files-paths.py)和[截图工具](../tests/stage2-desktop/check-capture-paths.py)。
+
+[比对和剪贴板](../tests/stage2-desktop/check-developer-extras-paths.py)与[面板工具](../tests/stage2-desktop/check-panel-extras-paths.py)分别验证 DIFF、CLIPVIEW、APP_PLUS、SYSPANEL 和 BARSCFG。
 
 [联合测试](../tests/stage2-desktop/check-preferences-paths.py)移除四个程序的短别名，在同一卷放置不同内容的两份 SYSTEM.INI。原版配置的前缀超过 16 KiB。核对修改保留注释、无关节以及备用配置的原始内容。
 
@@ -203,7 +214,7 @@
 
 完成开发构建后，可运行 `python3 tools/check-develop-workflows.py --group all --bin-dir build/fasm2 --jobs 2`。默认从同级 `kolibrios` 仓库读取原版参考文件。指定其他目录时，将 `K64_KTCC_REFERENCE` 指向相同目录结构中的 `programs/develop/ktcc`，保留 `data/common` 下的对象和原版 libunicode 源码。测试不需要制作真机镜像。
 
-脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 17 个专项，`--group preferences` 跑 1 个联合专项，`--group extras` 跑 2 个专项，`--group all` 跑全部 39 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
+脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 17 个专项，`--group preferences` 跑 1 个联合专项，`--group extras` 跑 2 个专项，`--group utilities` 跑 3 个专项，`--group all` 跑全部 42 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
 
 ## 逐项验收记录
 
@@ -246,7 +257,7 @@
 | 应用 | 网页与 FTP 服务 | 通过 | webview ftpd |
 | 应用 | 桌面外观、图标和快捷键 | 通过 | appearance icon-drag classic-hotkeys |
 | 应用 | 成组游戏交互抽验 | 通过 | tanks-rforces-fara lasertank-bomber stock-games |
-| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，81/243 有指定操作记录 |
+| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，87/243 有指定操作记录 |
 | 应用 | 原版非固定安装目标逐项核对 | 待验 | 手工，简单 FASM 规则还有 10 个名称未匹配 |
 | 应用 | 原版配置、文件格式与跨程序调用逐项比对 | 待验 | 手工，缺完整行为矩阵 |
 | NEC8 | 真机经 Ventoy 进入桌面 | 通过 | 手工，用户反馈已启动并提供桌面照片 |

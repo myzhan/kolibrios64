@@ -1780,7 +1780,7 @@ python3 tests/stage2-desktop/check-xhci.py build/test-xhci/pointers \
     --bin-dir build/fasm2 --pointers-only
 ```
 
-[应用多媒体键测试](../tests/stage2-desktop/media_hid.py)为测试内核提供 Consumer Control 报告描述符，用 QEMU USB 平板的 X 坐标传递六个按键位。每次操作都通过 xHCI 接收报告，检查按下和释放事件，再验证 MidAMP、AC97SND、ListPlay、FPlay、WebView 和 fNav 的响应。普通鼠标仍可独立使用。此测试未覆盖实体键盘的描述符枚举。GitHub Actions 的桌面分组为额外的测试内核构建预留时间，单组上限 75 分钟，其余分组仍为 60 分钟。
+[应用多媒体键测试](../tests/stage2-desktop/media_hid.py)为测试内核提供 Consumer Control 报告描述符，用 QEMU USB 平板的 X 坐标传递六个按键位。每次操作都通过 xHCI 接收报告，检查按下和释放事件，再验证 MidAMP、AC97SND、ListPlay、FPlay、WebView 和 fNav 的响应。普通鼠标仍可独立使用。此测试未覆盖实体键盘的描述符枚举。GitHub Actions 的桌面分组为额外的测试内核构建预留时间，单组上限 105 分钟，其余分组仍为 60 分钟。
 
 多媒体键测试将 QEMU 平板的前三个按键位描述为 Consumer Control 的音量增加、减少和静音。用 QMP 依次发送具名按键事件，检查音量弹窗从 5 格升到 6 格、回到 5 格并静音。保持静音键按下时拔掉设备，核对完整的六个 Set 1 按下与释放事件。宿主模型另外覆盖原版 18 个用法、数组选择值、分离的报告编号、指针和媒体共享报告，以及截断包。Fplay 的应用测试通过 QEMU 的媒体键检查播放、暂停和停止后回到首帧。 `check-ac97snd.py` 检查独立播放列表对主窗口的控制和 ListPlay 切歌，`check-midamp.py` 检查停止后重播、暂停与停止，`check-webview.py` 用浏览器前进和后退键核对页面标题。
 
@@ -3590,6 +3590,10 @@ python3 -B tests/stage2-desktop/check-ktcc-clipboard.py --bin-dir build/fasm2 --
 python3 -B tests/stage2-desktop/check-ktcc-window.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-ktcc-memory64.py --bin-dir build/fasm2
 ```
+
+剪贴板专项还在 512 MiB 的客机里用 KTCC 编译 [4K 图像测试](../tests/stage2-desktop/ktcc-clip-capture.c)。前台程序建立 3840×2160 逻辑桌面，独立进程验证快照所有权。按行读取原始 BGRX，逐像素比对 BGR24 的整屏、右下角和跨页裁剪区。分配共享区使空闲内存少于整图所需，确认失败后空闲页数、历史版本和已有条目不变。创建者退出后，控制台程序重发图像并比对全部 24,883,228 字节。
+
+运行 `python3 -B tools/check-develop-workflows.py --group utilities --bin-dir build/fasm2` 可以复验菜单、笔记、文件管理、搜索和两个截图工具。截图专项只安装原版程序路径，在同一张快照上反向选取包含最后一列和最后一行的区域，比对裁剪和恢复后的 BMP。另检查 EASYSHOT 的 PNG、ClipView 的历史顺序和预览像素。
 
 原版源码放在 `../kolibrios` 时，文件专项直接编译原版 KTCC 的 `rename.c`、`remove.c` 和 `sys/dir.c`，剪贴板专项提取原版 PasswordGen 的复制函数。没有原版树时，可去掉两条客机命令的 `--require-upstream` 运行本地用例。文件测试检查跨 4 GiB 偏移不回绕、短读字节数、目录记录编码、工作目录截断和子进程参数。测试盘使用 FAT32，不能据此证明超过 4 GiB 的单文件可写。
 

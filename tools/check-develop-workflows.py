@@ -64,14 +64,20 @@ EXTRAS = {
     'developer-extras-paths': ['DIFF', 'CLIPVIEW'],
     'panel-extras-paths': ['APP_PLUS', 'SYSPANEL', 'BARSCFG'],
 }
+UTILITIES = {
+    'editing-paths': ['MENU', 'NOTES'],
+    'cmm-files-paths': ['KFM2', 'SEARCH'],
+    'capture-paths': ['SCRSHOOT', 'EASYSHOT'],
+}
 GROUPS = {
+    'utilities': (('cmm', 'media'), UTILITIES),
     'extras': (('cmm',), EXTRAS),
     'develop': (('develop',), DEVELOP),
     'files-emulators': (('fs', 'emulator'), FILES),
     'system': (('system',), SYSTEM),
     'preferences': (('cmm', 'media'), PREFERENCES),
     'all': (('develop', 'fs', 'emulator', 'system', 'cmm', 'media'),
-            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES, **EXTRAS}),
+            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES, **EXTRAS, **UTILITIES}),
 }
 
 
