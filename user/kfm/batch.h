@@ -11,19 +11,70 @@ static void batch_refresh(void) {
 }
 
 static int copy_here;
+static char target_directory[PATH_LIMIT];
+
+static int transfer_dialog(unsigned action) {
+    return action == COPY_AS || action == MOVE_AS || action == COPY_HERE ||
+           (KFAR_COPY_DIALOG && (action == COPY_ITEMS || action == MOVE_ITEMS));
+}
+
+static int transfer_group(unsigned action, unsigned marked) {
+    return KFAR_COPY_DIALOG && (action == COPY_ITEMS || action == MOVE_ITEMS ||
+                                (action == COPY_HERE && marked > 1));
+}
+
+static const char *transfer_base(unsigned action) {
+    return panes[action == COPY_HERE || KFAR_COPY_DIALOG ? active : active ^ 1].path;
+}
+
+// Resolve once on submission. The editor is shared with other operations
+// and a stream/tree copy can span many event-loop iterations.
+static const char *transfer_target(unsigned action, unsigned marked) {
+    const char *base = transfer_base(action);
+    unsigned n = ft_length(prompt, sizeof prompt);
+    if (!n || n == sizeof prompt) return "Invalid name.";
+    if (*prompt == '/' || (n >= 3 && prompt[1] == ':' && prompt[2] == '/'))
+        copy_text(target_directory, PATH_LIMIT, prompt);
+    else if (!ft_join(target_directory, base, prompt, n)) return "Target path too long.";
+
+    n = ft_length(target_directory, PATH_LIMIT);
+    if (!ft_directory(target_directory, n)) return "Invalid name.";
+    unsigned long info[8];
+    if (!transfer_group(action, marked) && target_directory[n-1] != '/') {
+        // KFar also accepts an existing directory without a trailing slash.
+        if (KFAR_COPY_DIALOG && !ft_stat(target_directory, info) && (info[1] & DIRECTORY)) return 0;
+        while (n && target_directory[n-1] != '/') --n;
+        copy_text(batch.target_name, sizeof batch.target_name, target_directory + n);
+    }
+    // Preserve the slash in / and 0:/ roots. Other directory names are
+    // stored without a trailing slash, as in the two panels.
+    if (n > 1 && target_directory[n-1] == '/' && !(n == 3 && target_directory[1] == ':')) --n;
+    target_directory[n] = 0;
+    if (target_directory[n-1] != '/' && compare_text(base, target_directory)) {
+        if (ft_stat(target_directory, info) || !(info[1] & DIRECTORY))
+            return "Destination folder not found.";
+    }
+    return 0;
+}
+
 static void start_batch(unsigned op) {
-    // Shift+F5 copies only the cursor item, independent of panel marks.
     copy_here = op == COPY_HERE;
-    if (copy_here) op = COPY_AS;
     static unsigned selected_rows[ITEM_LIMIT];
     batch.rows = selected_rows;
     Pane *pane = panes + active;
-    unsigned marked = copy_here ? 0 : marked_count(pane);
+    unsigned marked = marked_count(pane);
     batch.count = batch.cursor = batch.applying = 0;
     batch.target_name[0] = 0;
-    if (op == COPY_AS || op == MOVE_AS) {
-        copy_text(batch.target_name, sizeof batch.target_name, prompt);
-        op = op == COPY_AS ? COPY_ITEMS : MOVE_ITEMS;
+    if (transfer_dialog(op)) {
+        // A bare new name in Shift+F5 still duplicates the cursor item.
+        // A folder or a multi-selection copies the marked entries by name.
+        const char *error = transfer_target(op, marked);
+        if (error) { status = error; return; }
+        if (copy_here && (!KFAR_COPY_DIALOG ||
+                          (*batch.target_name && current() && !current()->parent))) marked = 0;
+        op = op == MOVE_AS || op == MOVE_ITEMS ? MOVE_ITEMS : COPY_ITEMS;
+    } else if (op != DELETE_ITEMS) {
+        copy_text(target_directory, PATH_LIMIT, panes[active ^ 1].path);
     }
     batch.op = op;
     batch.paste = batch.preview = 0;
@@ -52,7 +103,7 @@ static const char *check_entry(Item *item) {
     if (batch.op != COPY_ITEMS && (item->attributes & 1)) return "Read-only item.";
     if (batch.op == DELETE_ITEMS) return 0;
     const char *name = batch.target_name[0] ? batch.target_name : item->name;
-    if (!child_path(dest_path, panes[copy_here ? active : active ^ 1].path, name)) return "Target path too long.";
+    if (!child_path(dest_path, target_directory, name)) return "Target path too long.";
     unsigned long info[8];
     long rc = ft_stat(dest_path, info);
     if (!rc) return "Destination already exists.";

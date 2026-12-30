@@ -48,7 +48,7 @@ def source():
     tables = ',\n'.join('{' + ','.join(str(ord(c)) for c in
         bytes(range(128, 256)).decode(codec, errors='replace')) + '}' for codec in codecs)
     engine += '\nstatic const unsigned short legacy_codepoints[][128] = {\n' + tables + '};\n'
-    return engine + '''
+    return '#define KFAR_COPY_DIALOG 1\n' + engine + '''
 #include "kfar.c"
 #define update_media far_tick
 #define paint far_paint

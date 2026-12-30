@@ -342,6 +342,11 @@ static const char *copy_file_list(Pane *pane, unsigned op) {
     return ft_publish();
 }
 
+// The original KFar edits paths relative to the active panel. Classic
+// KFM edits the final name relative to the opposite panel.
+#ifndef KFAR_COPY_DIALOG
+#define KFAR_COPY_DIALOG 0
+#endif
 #include "batch.h"
 
 enum { COMMAND_COUNT=12 };
@@ -361,7 +366,7 @@ static const char *const help[] = {
     "Alt+F1 and Alt+F2 select the left and right volume.",
     "Ctrl+F3 through Ctrl+F6 sort by name, type, size and date.",
     "Insert marks one item. Ctrl+A marks all. Ctrl+KP- clears marks.",
-    "F5 copies, F6 moves. Edit the name for a single unmarked item.",
+    "F5 copies, F6 moves. Use folder/name or folder/ to keep the name.",
     "Shift+F6 renames. F7 creates a folder. F9 creates a file.",
     "Alt+Enter shows totals. Shift+W tiles, Ctrl+W stretches wallpaper.",
     "Ctrl+C Copy   Ctrl+X Cut   Ctrl+V Paste here   Esc Back"
@@ -657,7 +662,7 @@ static void dialog_key(unsigned raw, unsigned character) {
     }
     if (raw != 0x1c) return;
     unsigned action = dialog;
-    if (name_dialog() && !ft_name(prompt, sizeof prompt)) {
+    if (name_dialog() && !transfer_dialog(action) && !ft_name(prompt, sizeof prompt)) {
         dialog = BROWSE;
         status = "Invalid name.";
         return;
@@ -691,7 +696,11 @@ static void begin_action(unsigned action) {
         return;
     }
     Item *item = current();
-    if (marked_count(&panes[active])) dialog = action;
+    unsigned marked = marked_count(&panes[active]);
+    if (KFAR_COPY_DIALOG && (action == COPY_ITEMS || action == MOVE_ITEMS) &&
+        (marked || (item && !item->parent))) {
+        begin_destination(marked ? action : action == COPY_ITEMS ? COPY_AS : MOVE_AS, active ^ 1);
+    } else if (marked) dialog = action;
     else if (item && !item->parent) {
         if (action == COPY_ITEMS || action == MOVE_ITEMS)
             begin_name(action == COPY_ITEMS ? COPY_AS : MOVE_AS, item->name);
@@ -721,7 +730,8 @@ static int on_key(unsigned raw, unsigned character, unsigned modifiers) {
     status = 0;
     if ((modifiers & SHIFT) && raw == 0x3f) {
         Item *item=current();
-        if (item && !item->parent) begin_name(COPY_HERE, item->name);
+        if (KFAR_COPY_DIALOG && marked_count(pane)) begin_destination(COPY_HERE, active);
+        else if (item && !item->parent) begin_name(COPY_HERE, item->name);
     } else if ((modifiers & SHIFT) && raw == 0x40) {
         Item *item=current();
         if (item && !item->parent) {
