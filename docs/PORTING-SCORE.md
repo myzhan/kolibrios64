@@ -28,12 +28,13 @@
 | [82e9934](https://github.com/myzhan/kolibrios64/actions/runs/52784853840) | 804/804 | 36/50 | 72 | 无 |
 | [49a848e](https://github.com/myzhan/kolibrios64/actions/runs/52787494765) | 805/806 | 36/50 | 72 | smp-scale |
 | [2a17547](https://github.com/myzhan/kolibrios64/actions/runs/52792055826) | 808/808 | 36/50 | 72 | 无 |
+| [42bd042](https://github.com/myzhan/kolibrios64/actions/runs/52794682026) | 810/811 | 36/50 | 72 | cmm64 |
 
-当前表对应 `2a17547`。宿主 99/99、桌面 519/519、存储 108/108、平台 28/28、网络 54/54。15 个分组均成功。相较 `49a848e` 新增通过 `fasm-imports`、`ktcc-sqlite`，原有的 `smp-scale` 恢复通过。计分表直接引用的 91 个独立检查全部通过。
+当前表对应 `42bd042`。宿主 99/99、桌面 520/521、存储 109/109、平台 28/28、网络 54/54。14/15 个分组成功。相较 `2a17547` 新增通过 `develop-paths`、`fasm-globals`、`rdsave`。唯一失败的 [cmm64](https://github.com/myzhan/kolibrios64/actions/runs/52794682026/job/163416642436) 在检查文件夹选择器时被鼠标遮住标题。修正测试后已在本地复验，等待远端确认。计分表引用的 91 个独立检查全部通过。
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1393 轮复验固定路径及快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1394 轮复验固定路径及快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -51,14 +52,14 @@
 
 ### 固定路径操作验收
 
-固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 37 项增加至 **42 项**，从 15.2% 升至 **17.3%**。未记录的 201 项中，199 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
+固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 42 项增加至 **46 项**，从 17.3% 升至 **18.9%**。未记录的 197 项中，195 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
 
 | 原版源码目录 | 已核对操作 | 覆盖率 | 未记录 |
 | --- | ---: | ---: | ---: |
 | develop | 26/26 | 100.0% | 0 |
 | fs | 8/8 | 100.0% | 0 |
 | emulator | 3/3 | 100.0% | 0 |
-| system | 5/35 | 14.3% | 30 |
+| system | 9/35 | 25.7% | 26 |
 | network | 0/17 | 0.0% | 17 |
 | media | 0/14 | 0.0% | 14 |
 | demos | 0/29 | 0.0% | 29 |
@@ -67,7 +68,7 @@
 | testing | 0/8 | 0.0% | 8 |
 | other | 0/23 | 0.0% | 23 |
 | hd_load | 0/2 | 0.0% | 2 |
-| 合计 | 42/243 | 17.3% | 201 |
+| 合计 | 46/243 | 18.9% | 197 |
 
 运行 `python3 tools/porting-score.py --remaining --export-paths build/porting-paths.csv` 可导出全部 243 行记录。安装映射取自 CSV，操作记录取自以下三张明细表。
 
@@ -133,14 +134,18 @@
 | `/SYS/DEVELOP/BOARD` | 原版内核日志前缀、分段写入、单实例、长路径导出，F2 打开 CEdit | 通过 |
 | `/SYS/DEVELOP/DBGBOARD` | 切换用户和内核视图，检查折行颜色、阻止重复实例，逐字节核对追加日志 | 通过 |
 | `/SYS/RUN` | 从 SYS 启动带空格的程序，识别引号后紧接的参数，查找旧短路径、浏览、取消和报错 | 通过 |
+| `/SYS/DOCPACK` | 打开内置手册与离线 FASM 手册，逐字节比对 CEdit 另存结果，验证 Quark 512 KiB 边界和超限拒绝 | 通过 |
+| `/SYS/CROPFLAT` | 实测逻辑与物理裁切、重复参数、单轴更改、非法尺寸和自动恢复全屏 | 通过 |
+| `/SYS/@OPEN` | 从独立工作目录启动原版配置指定的编辑器，改写并回读 C 和汇编源码，强制打开选择器 | 通过 |
+| `/SYS/SEARCHAP` | 使用带空格的长目录绑定 /kolibrios，保留独立 /k 目标，检查 Board 诊断 | 通过 |
 
-[Shell 与 Terminal](../tests/stage2-desktop/check-shell-paths.py) 移除 SHELL.BIN、TERM.BIN 和 TCC.BIN，分别核对返回值 37、38、1 和 39。[Board 与 DbgBoard](../tests/stage2-desktop/check-board-paths.py) 使用 LOGGROUPS 和跨批次写入探针。[RunOD](../tests/stage2-desktop/check-runod.py) 去掉 RUNOD.BIN，还验证旧安装仅保留 FILES.BIN 时的选择器回退。系统组其余 30 项尚无本表要求的操作记录。
+[Shell 与 Terminal](../tests/stage2-desktop/check-shell-paths.py) 移除 SHELL.BIN、TERM.BIN 和 TCC.BIN，分别核对返回值 37、38、1 和 39。[Board 与 DbgBoard](../tests/stage2-desktop/check-board-paths.py) 使用 LOGGROUPS 和跨批次写入探针。[RunOD](../tests/stage2-desktop/check-runod.py) 去掉 RUNOD.BIN，还验证旧安装仅保留 FILES.BIN 时的选择器回退。[文档和裁切](../tests/stage2-desktop/check-doc-tools-paths.py) 核对文件内容与实际显示边界。[程序关联](../tests/stage2-desktop/check-open-paths.py) 使用原版 assoc.ini 和独立工作目录。系统组其余 26 项尚无本表要求的操作记录。
 
 ### 在同一版内核上复验原路径
 
 完成开发构建后，可运行 `python3 tools/check-develop-workflows.py --group all --bin-dir build/fasm2 --jobs 2`。默认从同级 `kolibrios` 仓库读取原版参考文件。指定其他目录时，将 `K64_KTCC_REFERENCE` 指向相同目录结构中的 `programs/develop/ktcc`，保留 `data/common` 下的对象和原版 libunicode 源码。测试不需要制作真机镜像。
 
-脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 3 个专项，`--group all` 跑全部 22 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
+脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 5 个专项，`--group all` 跑全部 24 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
 
 ## 逐项验收记录
 
@@ -183,7 +188,7 @@
 | 应用 | 网页与 FTP 服务 | 通过 | webview ftpd |
 | 应用 | 桌面外观、图标和快捷键 | 通过 | appearance icon-drag classic-hotkeys |
 | 应用 | 成组游戏交互抽验 | 通过 | tanks-rforces-fara lasertank-bomber stock-games |
-| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，42/243 有指定操作记录 |
+| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，46/243 有指定操作记录 |
 | 应用 | 原版非固定安装目标逐项核对 | 待验 | 手工，简单 FASM 规则还有 10 个名称未匹配 |
 | 应用 | 原版配置、文件格式与跨程序调用逐项比对 | 待验 | 手工，缺完整行为矩阵 |
 | NEC8 | 真机经 Ventoy 进入桌面 | 通过 | 手工，用户反馈已启动并提供桌面照片 |
@@ -198,3 +203,8 @@
 | NEC8 | 4K 中英文文字平滑且清晰 | 待验 | 手工，曾反馈锯齿，缺新版实机反馈 |
 
 运行 `python3 tools/porting-score.py --remaining` 复算并列出尚未通过的项目。用 `--logs` 指向同一轮 GitHub Actions 日志 ZIP 或其解压目录可重算自动项。工具核对 15 个分组的检出版本和日志结尾，输出分组统计和失败检查。另加 `--compare-logs 上轮.zip` 会列出新增、恢复、转失败和消失的检查。核实差异后再更新表中状态、链接与统计。实机项只依据真机记录更新。[验收范围](PORTING-32TO64.md#11-复刻验收范围)和[显示计时定义](DISPLAY-PERFORMANCE.md)。
+
+
+### 导出可核查的明细
+
+运行 `python3 -B tools/porting-score.py --remaining --export-paths build/porting-paths.csv --export-checks build/porting-checks.csv`。第一份 CSV 包含 243 个原版目标的安装位置、指定操作和对应脚本。第二份 CSV 包含 50 项验收结果和证据。加上 `--logs` 和完整的 Actions 日志 ZIP 时，自动验收行附带提交版本、失败及缺失的检查。手工行沿用最近记录。CI 的 `porting-score` 检查核对分组总数、逐项清单与复验脚本的对应关系。运行具体脚本的结果另计。

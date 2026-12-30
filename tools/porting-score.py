@@ -5,6 +5,7 @@ import csv
 from collections import Counter
 from pathlib import Path
 import re
+import runpy
 import zipfile
 
 TABLE = Path(__file__).resolve().parents[1] / 'docs/PORTING-SCORE.md'
@@ -109,6 +110,21 @@ def path_coverage(rows, show_remaining, export_paths=None):
                 raise ValueError(f'原路径实测记录不符 {row}')
             covered[path] = behavior
 
+    # Require a runnable suite for each recorded path and vice versa. A
+    # similarly named test in an older CI job may exercise a different binary.
+    runner = runpy.run_path(str(TABLE.parents[1]/'tools/check-develop-workflows.py'))
+    groups, suites = runner['GROUPS']['all']
+    programs = runner['targets'](groups, suites)
+    recipes = {}
+    for suite, names in suites.items():
+        script = runner['TESTS']/f'check-{suite}.py'
+        if not script.is_file():
+            raise ValueError(f'缺少复验脚本 {script}')
+        for name in names:
+            recipes.setdefault(programs[name], []).append(str(script.relative_to(runner['ROOT'])))
+    if recipes.keys() != covered.keys():
+        raise ValueError(f'复验脚本与操作记录不符 {sorted(recipes.keys() ^ covered.keys())}')
+
     # Keep the original source directory as the category. For example,
     # DGEN_OPEN is installed under EMUL, but is built by programs/fs.
     categories = {}
@@ -131,14 +147,15 @@ def path_coverage(rows, show_remaining, export_paths=None):
         with export_paths.open('w', encoding='utf-8-sig', newline='') as stream:
             out = csv.writer(stream)
             out.writerow(['原版源码目录', '原版构建目标', '原版安装路径', '64 位产物',
-                          '安装映射', '原路径操作记录', '验证行为'])
+                          '安装映射', '原路径操作记录', '验证行为', '复验脚本'])
             for entry in entries:
                 path = entry['install_path']
                 source = entry['original_target']
                 payload = targets[path]
                 out.writerow([source.split('/')[1], source, path, payload,
                               '已映射' if payload else '缺失',
-                              '通过' if path in covered else '未记录', covered.get(path, '')])
+                              '通过' if path in covered else '未记录', covered.get(path, ''),
+                              ' '.join(recipes.get(path, []))])
 
 
 def main():
@@ -148,6 +165,8 @@ def main():
     parser.add_argument('--remaining', action='store_true', help='list failed and unverified acceptance items')
     parser.add_argument('--export-paths', type=Path, metavar='CSV',
                         help='export installed paths and recorded local QEMU workflows')
+    parser.add_argument('--export-checks', type=Path, metavar='CSV',
+                        help='export the 50 acceptance items with evidence and outstanding checks')
     args = parser.parse_args()
     if args.compare_logs and not args.logs:
         parser.error('--compare-logs requires --logs')
@@ -155,6 +174,7 @@ def main():
     checks = None
     sampled = set()
     remaining = []
+    items = []
     sources = {"自动": Counter(), "手工": Counter()}
     if args.logs:
         revision, suites, checks = load(args.logs)
@@ -186,6 +206,15 @@ def main():
             state = '失败' if False in results else '待验' if None in results else '通过'
             if state != recorded:
                 print(f'{group} {title} {recorded} → {state}')
+        details = []
+        if checks is not None and not manual:
+            for name in evidence.split():
+                if name not in checks:
+                    details.append(f'{name} 缺失')
+                elif not checks[name]:
+                    details.append(f'{name} 失败')
+        items.append([group, title, state, '手工' if manual else '自动', evidence,
+                      revision if checks is not None and not manual else '', '，'.join(details)])
         if state != '通过':
             remaining.append((state, group, title))
         sources["手工" if manual else "自动"][state] += 1
@@ -215,6 +244,11 @@ def main():
         for index, row in enumerate(sorted(remaining), 1):
             print(f'{index:2}.', *row)
     path_coverage(rows, args.remaining, args.export_paths)
+    if args.export_checks:
+        with args.export_checks.open('w', encoding='utf-8-sig', newline='') as stream:
+            out = csv.writer(stream)
+            out.writerow(['验收组', '验收项', '状态', '方式', 'CI 检查名或手工证据', '复算的 CI 版本', '未通过的检查'])
+            out.writerows(items)
 
 
 if __name__ == '__main__':
