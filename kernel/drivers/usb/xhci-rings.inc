@@ -256,6 +256,19 @@ xhci_wait_event:
         input_leave
         ret
 
+; ZF = a completion is available. The BSP display deadline check must
+; neither dequeue a TRB nor ring a doorbell in the interrupted task.
+xhci_frame_ready:
+        cmp     byte [xhci_online],1
+        jne     .out
+        mov     eax,[xhci_event_index]
+        shl     eax,4
+        mov     eax,[xhci_events+rax+12]
+        and     eax,1
+        cmp     eax,[xhci_event_cycle]
+.out:
+        ret
+
 ; Consume one event. EAX = 0 if empty, otherwise RDX parameter,
 ; R8D status, R9D control. Keep ERDP in sync while polling.
 xhci_next_event:

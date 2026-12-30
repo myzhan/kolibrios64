@@ -1,3 +1,41 @@
+; BSP short LAPIC wake in CPL3. CF clear only when the desktop has work
+; and can use a frame now. No polling, drawing, or scheduling on this stack.
+desktop_frame_user_due:
+        cmp     byte [video_gpu_online],0
+        jne     .skip
+        cmp     byte [video_gop_seeded],0
+        je      .skip
+        mov     rax,[app_task_running]
+        test    rax,rax
+        jz      .skip
+        cmp     byte [rax+task_debug_state],0
+        jne     .skip
+        mov     rax,[input_mouse_edge_write]
+        cmp     rax,[app_window_edge_read]
+        jne     .skip
+        cmp     byte [desktop_frame_pending],0
+        jne     .due
+        cmp     byte [desktop_scene_changed],0
+        jne     .due
+        cmp     byte [video_gpu_dirty],0
+        jne     .due
+        cmp     dword [app_drag_moved],0
+        jne     .due
+        ; A new report may be the first indication that a drag moved.
+        ; Avoid parking on every millisecond of an idle grab.
+        sub     rsp,40
+        call    xhci_frame_ready
+        je      .check
+        call    xhci2.xhci_frame_ready
+.check:
+        lea     rsp,[rsp+40]
+        jne     .skip
+.due:
+        jmp     video_frame_due
+.skip:
+        stc
+        ret
+
 ; The full desktop pass handles events, device management and applications.
 ; Short wakes service only xHCI completions, pointer motion and a due frame.
 ; Never move a grab past an unconsumed button transition.

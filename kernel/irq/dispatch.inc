@@ -68,7 +68,7 @@ end if
 .timer:
 if defined K64_RUNTIME
         call    desktop_frame_interrupt
-        jc      .device_eoi
+        jc      .display_wake
 end if
         inc     qword [irq_tick_count]
         inc     qword [irq_test_ticks]
@@ -137,6 +137,17 @@ end if
         leave
         ret
 if defined K64_RUNTIME
+.display_wake:
+        lapic_write rsi, IRQ_LAPIC_EOI, 0
+        mov     rcx, [rbp-8]
+        test    byte [rcx+CPU_FRAME_CS], 3
+        jz      .done
+        ; A user slice can hide almost an entire desktop service interval.
+        ; Only inspect readiness here. Park before touching any scene state.
+        call    desktop_frame_user_due
+        jc      .done
+        mov     rcx, [rbp-8]
+        jmp     app_task_display_frame
 .pci_msix:
         call    pci_msix_irq
         jmp     .device_eoi

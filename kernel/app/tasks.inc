@@ -740,6 +740,10 @@ app_task_run:
         jnz     .defer
 .project:
         lock inc qword [app_task_switches]
+        ; The final qword of this BSP stack frame belongs to the current
+        ; dispatch. Only a display deadline in user mode sets it nonzero.
+        mov     qword [rsp+32], 0
+.restore_slice:
         mov     [app_task_host_rsp], rsp
         mov     [app_task_running], rbp
         mov     [app_thread_running], r13
@@ -769,6 +773,15 @@ app_task_run:
         mov     rcx, r13
         call    app_thread_restore_segments
         fxrstor64 [r13 + thread_fx]
+        cmp     qword [rsp+32], 0
+        je      .dispatch_user
+        ; Continue the interrupted BSP slice with its original deadline.
+        ; Do not offer it to an AP or advance the scheduler a second time.
+        mov     qword [rsp+32], 0
+        mov     byte [r13+thread_frame_ready], 0
+        lea     rsp, [r13+THREAD_SIZE-CPU_FRAME_SIZE]
+        jmp     cpu_iret_user_frame
+.dispatch_user:
         mov     r14, [r13+thread_smp_cpu]
         test    r14, r14
         jnz     .remote
@@ -938,6 +951,13 @@ app_task_run:
         mov     qword [app_thread_running], 0
         mov     qword [app_window_running], 0
         call    app_smp_publish
+        mov     r13, [rsp+32]
+        test    r13, r13
+        jz      .defer
+        ; Kernel CR3, RSP0 and FX state are restored. The frame pump
+        ; neither dispatches another task nor consumes button transitions.
+        call    desktop_frame_wake
+        jmp     .restore_slice
 .defer:
         app_leave
         ret
@@ -953,6 +973,13 @@ app_task_yield:
 .resume:
         app_leave
         ret
+
+; A short display interrupt returns to this exact user frame. The
+; scheduler's stack is private to this dispatch and IF remains clear.
+app_task_display_frame:
+        mov     rax, [app_task_host_rsp]
+        mov     rdx, [app_thread_running]
+        mov     [rax+32], rdx
 
 ; The timer has acknowledged its interrupt and supplies the complete
 ; user frame. Parking this frame permits user-only resume alongside APs.
