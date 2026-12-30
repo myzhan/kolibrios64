@@ -3,6 +3,11 @@
 
 //This should be in sync with the declaration on our lib/libtcc1.c
 /* GCC compatible definition of va_list. */
+#if defined(__TINYC__) && defined(__has_builtin)
+#if __has_builtin(__builtin_va_arg)
+#define __KTCC_VA_LIST
+#endif
+#endif
 typedef struct {
     unsigned int gp_offset;
     unsigned int fp_offset;
@@ -11,9 +16,19 @@ typedef struct {
         char *overflow_arg_area;
     };
     char *reg_save_area;
-} __va_list_struct;
+} __ktcc_va_layout;
 
+#ifdef __KTCC_VA_LIST
+typedef struct __va_list_tag __va_list_struct;
+typedef __builtin_va_list va_list;
+_Static_assert(sizeof(va_list) == sizeof(__ktcc_va_layout) &&
+               __alignof__(va_list) == __alignof__(__ktcc_va_layout),
+               "va_list does not match the SysV runtime");
+#undef __KTCC_VA_LIST
+#else
+typedef __ktcc_va_layout __va_list_struct;
 typedef __va_list_struct va_list[1];
+#endif
 
 void __va_start(__va_list_struct *ap, void *fp);
 void *__va_arg(__va_list_struct *ap, int arg_type, int size, int align);

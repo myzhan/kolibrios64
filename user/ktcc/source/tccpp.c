@@ -3205,14 +3205,13 @@ static int next_argstream(Sym **nested_list, int can_read_stream, TokenString *w
 
 /* The generated __builtin_, __atomic_ and __sync_ token block
    contains only implemented operations. Do not claim arbitrary
-   names by prefix or report C keywords or PE-only varargs. */
+   names by prefix or report C keywords. */
 static int k64_has_builtin(int id)
 {
     return (id >= TOK_builtin_types_compatible_p && id <= TOK_builtin_expect) ||
            id == TOK_builtin_choose_expr ||
            (id >= TOK_K64_ALLOCA && id <= TOK_K64_ALLOCA_MAX) ||
-           (id >= TOK_builtin_bswap16 && id <= TOK_builtin_trap) ||
-           id == TOK_builtin_va_arg_types;
+           (id >= TOK_builtin_bswap16 && id <= TOK_builtin_va_arg_types);
 }
 
 /* do macro substitution of current token with macro 's' and add

@@ -79,6 +79,7 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /programs/develop/libraries/menuetlibc/include/sys/djtypes.h
             /contrib/sdk/sources/sound/
             /programs/develop/clink/test/a.obj
             /programs/develop/clink/test/b.obj

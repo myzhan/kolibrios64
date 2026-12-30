@@ -21,9 +21,10 @@ enum {
 
 void __va_start(__va_list_struct *ap, void *fp)
 {
-    memset(ap, 0, sizeof(__va_list_struct));
-    *ap = *(__va_list_struct *)((char *)fp - 16);
-    ap->overflow_arg_area = (char *)fp + ap->overflow_offset;
+    const unsigned int *meta = (const unsigned int *)((char *)fp - 16);
+    ap->gp_offset = meta[0];
+    ap->fp_offset = meta[1];
+    ap->overflow_arg_area = (char *)fp + meta[2];
     ap->reg_save_area = (char *)fp - 176 - 16;
 }
 
@@ -42,11 +43,15 @@ void *__va_arg(__va_list_struct *ap,
         goto use_overflow_area;
 
     case __va_float_reg:
-        if (ap->fp_offset < 128 + 48) {
-            ap->fp_offset += 16;
-            return ap->reg_save_area + ap->fp_offset - 16;
+        /* An SSE aggregate of two eightbytes uses two XMM slots.
+           Their low halves are the only live bytes for scalar SysV
+           arguments. Join the halves in the first slot's spare space. */
+        if (ap->fp_offset + 2 * size <= 128 + 48) {
+            char *slot = ap->reg_save_area + ap->fp_offset;
+            ap->fp_offset += 2 * size;
+            if (size == 16) memcpy(slot + 8, slot + 16, 8);
+            return slot;
         }
-        size = 8;
         goto use_overflow_area;
 
     case __va_stack:

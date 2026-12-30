@@ -1011,6 +1011,7 @@ static int tcc_compile(TCCState *s1)
 
     func_old_type.t = VT_FUNC;
     func_old_type.ref = sym_push(SYM_FIELD, &int_type, FUNC_CDECL, FUNC_OLD);
+    k64_init_va_list();
 #ifdef TCC_TARGET_ARM
     arm_init(s1);
 #endif

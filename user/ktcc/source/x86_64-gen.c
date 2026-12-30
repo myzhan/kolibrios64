@@ -1523,52 +1523,21 @@ void gfunc_prolog(CType *func_type)
     func_sub_sp_offset = ind;
     func_ret_sub = 0;
 
-    if (func_type->ref->c == FUNC_ELLIPSIS) {
-        int seen_reg_num, seen_sse_num, seen_stack_size;
-        seen_reg_num = seen_sse_num = 0;
-        /* frame pointer and return address */
-        seen_stack_size = PTR_SIZE * 2;
-        /* count the number of seen parameters */
-        sym = func_type->ref;
-        while ((sym = sym->next) != NULL) {
-            type = &sym->type;
-            mode = classify_x86_64_arg(type, NULL, &size, &align, &reg_count);
-            switch (mode) {
-            default:
-            stack_arg:
-                seen_stack_size = ((seen_stack_size + align - 1) & -align) + size;
-                break;
-
-            case x86_64_mode_integer:
-                if (seen_reg_num + reg_count <= 8) {
-                    seen_reg_num += reg_count;
-                } else {
-                    seen_reg_num = 8;
-                    goto stack_arg;
-                }
-                break;
-
-            case x86_64_mode_sse:
-                if (seen_sse_num + reg_count <= 8) {
-                    seen_sse_num += reg_count;
-                } else {
-                    seen_sse_num = 8;
-                    goto stack_arg;
-                }
-                break;
-            }
-        }
-
+    int va_gp = 0, va_fp = 0, va_stack = 0;
+    func_var = func_type->ref->c == FUNC_ELLIPSIS;
+    if (func_var) {
         loc -= 16;
-        /* movl $0x????????, -0x10(%rbp) */
+        /* Fill these displacements after assigning named parameters.
+           Keep offsets, as the code buffer can move during emission. */
         o(0xf045c7);
-        gen_le32(seen_reg_num * 8);
-        /* movl $0x????????, -0xc(%rbp) */
+        va_gp = ind;
+        gen_le32(0);
         o(0xf445c7);
-        gen_le32(seen_sse_num * 16 + 48);
-        /* movl $0x????????, -0x8(%rbp) */
+        va_fp = ind;
+        gen_le32(0);
         o(0xf845c7);
-        gen_le32(seen_stack_size);
+        va_stack = ind;
+        gen_le32(0);
 
         /* save all register passing arguments */
         for (i = 0; i < 8; i++) {
@@ -1647,6 +1616,12 @@ void gfunc_prolog(CType *func_type)
         }
         sym_push(sym->v & ~SYM_FIELD, type,
                  VT_LOCAL | VT_LVAL, param_addr);
+    }
+
+    if (func_var) {
+        write32le(cur_text_section->data + va_gp, reg_param_index * 8);
+        write32le(cur_text_section->data + va_fp, 48 + sse_param_index * 16);
+        write32le(cur_text_section->data + va_stack, addr);
     }
 
 #ifdef CONFIG_TCC_BCHECK

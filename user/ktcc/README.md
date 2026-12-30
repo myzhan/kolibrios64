@@ -172,6 +172,19 @@ and the scalar names `float _Complex`, `double _Complex` and
 `long double _Complex` are recognized for type queries only.
 Complex storage, arithmetic and calls remain unsupported.
 
+The GNU variadic builtins work without headers. Use
+`__builtin_va_list`, `__builtin_va_start(ap, last)`,
+`__builtin_va_copy(copy, ap)`, `__builtin_va_arg(ap, type)` and
+`__builtin_va_end(ap)`. The list has the same one-element array type
+as `va_list` in `<stdarg.h>`. Each copy advances independently. Request
+the promoted type (`int` for small integers and `double` for `float`).
+The AMD64 prologue follows the fixed arguments past six integer and
+eight SSE argument registers, accounting for a hidden return pointer.
+Two-double records use two SSE slots. Aggregates requiring a split
+between integer and SSE registers retain TinyCC's ABI limitations.
+Freestanding links need the TinyCC `__va_start` and `__va_arg`
+helpers and `memmove` for list copies.
+
 GNU scalar machine modes work in typedefs, parameters, variables and
 fields. For example, `typedef unsigned int Addr __attribute__((mode(pointer)));`
 selects unsigned long on SysV AMD64. Integer modes `QI`/`byte`, `HI`,

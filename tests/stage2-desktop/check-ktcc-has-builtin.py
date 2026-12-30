@@ -95,12 +95,11 @@ def probes():
     names = re.findall(r'DEF\((TOK_\w+), "(__\w+)"\)', (tree/'tcctok.h').read_text())
     dispatch = set(re.findall(r'\bcase (TOK_\w+):', (tree/'tccgen.c').read_text()))
     supported = [name for token, name in names if token in dispatch
-                 and name.startswith(('__builtin_', '__sync_', '__atomic_'))
-                 and name != '__builtin_va_start']  # Only for PE targets.
+                 and name.startswith(('__builtin_', '__sync_', '__atomic_'))]
     assert len(supported) > 120
     checks = [f'#if !__has_builtin({name})\n#error missing {name}\n#endif\n'
               for name in supported]
-    for name in ('__builtin_va_start', '__builtin_ia32_pause', '__builtin_sin',
+    for name in ('__builtin_va_list', '__builtin_ia32_pause', '__builtin_sin',
                  '__builtin_memcpy_chk', '__builtin_addressof', '__atomic_load',
                  '__sync_missing', '_Alignof', '_Static_assert', 'inline', 'memcpy'):
         checks.append(f'#if __has_builtin({name})\n#error unexpected {name}\n#endif\n')

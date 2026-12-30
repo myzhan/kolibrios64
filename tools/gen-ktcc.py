@@ -61,6 +61,7 @@ memory_builtins = ('memcpy', 'memmove', 'memset', 'memcmp', 'memchr', 'strlen', 
 cpu_builtins = ('cpu_init', 'cpu_supports', 'cpu_is')
 hint_builtins = ('prefetch', 'assume_aligned', 'expect_with_probability')
 control_builtins = ('assume', 'unreachable', 'trap')
+va_builtins = ('va_arg', 'va_copy', 'va_end')
 bit_builtins = [('bswap'+str(width), 'BSWAP', width) for width in (16, 32, 64)]
 bit_builtins += [(name+suffix, name.upper(), width)
                  for name in ('clz', 'ctz', 'ffs', 'popcount', 'parity')
@@ -157,6 +158,37 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
 #ifdef I386_ASM_16
     a32 = o32 = 0;""")
             if f.name=='x86_64-gen.c':
+                # Capture the actual end of the named arguments, including
+                # any implicit structure-return pointer and stack padding.
+                # Keep the original frame layout for __va_start.
+                prolog=s.rindex('void gfunc_prolog(CType *func_type)')
+                first=s.index('    if (func_type->ref->c == FUNC_ELLIPSIS) {',prolog)
+                last=s.index('        /* save all register passing arguments */',first)
+                s=s[:first]+'''    int va_gp = 0, va_fp = 0, va_stack = 0;
+    func_var = func_type->ref->c == FUNC_ELLIPSIS;
+    if (func_var) {
+        loc -= 16;
+        /* Fill these displacements after assigning named parameters.
+           Keep offsets, as the code buffer can move during emission. */
+        o(0xf045c7);
+        va_gp = ind;
+        gen_le32(0);
+        o(0xf445c7);
+        va_fp = ind;
+        gen_le32(0);
+        o(0xf845c7);
+        va_stack = ind;
+        gen_le32(0);
+
+'''+s[last:]
+                pos=s.index('#ifdef CONFIG_TCC_BCHECK',first)
+                s=s[:pos]+'''    if (func_var) {
+        write32le(cur_text_section->data + va_gp, reg_param_index * 8);
+        write32le(cur_text_section->data + va_fp, 48 + sse_param_index * 16);
+        write32le(cur_text_section->data + va_stack, addr);
+    }
+
+'''+s[pos:]
                 marker='static X86_64_Mode classify_x86_64_inner(CType *ty)'
                 assert s.count(marker)==1
                 s=s.replace(marker,(app/'packed-abi.c').read_text()+'\n'+marker)
@@ -188,6 +220,9 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     }
 """ + store_marker)
             if f.name=='libtcc.c':
+                marker='    func_old_type.ref = sym_push(SYM_FIELD, &int_type, FUNC_CDECL, FUNC_OLD);'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker+'\n    k64_init_va_list();')
                 marker='    define_push(TOK___TIME__, MACRO_OBJ, NULL, NULL);'
                 assert s.count(marker)==1
                 s=s.replace(marker,marker+'''
@@ -272,14 +307,13 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 assert s.count(marker)==1
                 s=s.replace(marker,'''/* The generated __builtin_, __atomic_ and __sync_ token block
    contains only implemented operations. Do not claim arbitrary
-   names by prefix or report C keywords or PE-only varargs. */
+   names by prefix or report C keywords. */
 static int k64_has_builtin(int id)
 {
     return (id >= TOK_builtin_types_compatible_p && id <= TOK_builtin_expect) ||
            id == TOK_builtin_choose_expr ||
            (id >= TOK_K64_ALLOCA && id <= TOK_K64_ALLOCA_MAX) ||
-           (id >= TOK_builtin_bswap16 && id <= TOK_builtin_trap) ||
-           id == TOK_builtin_va_arg_types;
+           (id >= TOK_builtin_bswap16 && id <= TOK_builtin_va_arg_types);
 }
 
 '''+marker)
@@ -379,10 +413,17 @@ static int k64_has_builtin(int id)
                     assert s.count(marker)==1
                     s=s.replace(marker,marker+addition)
             if f.name=='tcctok.h':
+                marker='''#ifdef TCC_TARGET_PE
+     DEF(TOK_builtin_va_start, "__builtin_va_start")
+#else'''
+                assert s.count(marker)==1
+                s=s.replace(marker,'''     DEF(TOK_builtin_va_start, "__builtin_va_start")
+#ifndef TCC_TARGET_PE''')
                 marker='     DEF(TOK_builtin_expect, "__builtin_expect")'
                 assert s.count(marker)==1
                 s=s.replace(marker,marker+'''
      DEF(TOK_K64_HAS_BUILTIN, "__has_builtin")
+     DEF(TOK_K64_VA_LIST, "__builtin_va_list")
      DEF(TOK_K64_GENERIC, "_Generic")
      DEF(TOK_K64_COMPLEX, "_Complex")
      DEF(TOK_builtin_choose_expr, "__builtin_choose_expr")
@@ -396,7 +437,7 @@ static int k64_has_builtin(int id)
                     f'\n     DEF(TOK_k64_{name}, "__{name}")' for name in atomic_builtins)+''.join(
                     f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")'
                     for name in (*fp_builtins, *memory_builtins, *cpu_builtins, *hint_builtins,
-                                 *control_builtins)))
+                                 *control_builtins, *va_builtins)))
             if f.name=='tccgen.c':
                 # Keep the C implementation in both the native compiler
                 # and the self-hosted source. A prototype records metadata
@@ -566,7 +607,11 @@ static int k64_has_builtin(int id)
                              before=''.join((app/name).read_text()+'\n'
                                             for name in ('builtins.c', 'overflow.c', 'generic.c',
                                                          'atomic.c', 'stackalloc.c', 'fp-builtins.c',
-                                                         'memory-builtins.c', 'cpu-builtins.c', 'hints.c')))
+                                                         'memory-builtins.c', 'cpu-builtins.c', 'hints.c',
+                                                         'varargs.c')))
+                s=insert_gen('    case TOK_builtin_va_arg_types:', before=''.join(
+                    f'    case TOK_builtin_{name}:\n' for name in ('va_start', *va_builtins))+
+                    '        k64_va_builtin(tok);\n        break;\n')
                 s=insert_gen('    case TOK_builtin_expect:', before=''.join(
                     f'    case TOK_builtin_{name}:\n' for name in cpu_builtins)+
                     '        k64_cpu_builtin(tok);\n        break;\n')
@@ -879,6 +924,29 @@ static int k64_has_builtin(int id)
     assert len(conversion_names)==6
     first = lib.index('enum __va_arg_type {')
     varargs = lib[first:lib.index('#endif /* __x86_64__ */',first)]
+    # Copy only the three metadata words saved by gfunc_prolog, without
+    # reading the caller's saved RBP as an unused fourth member.
+    first=varargs.index('    memset(ap, 0, sizeof(__va_list_struct));')
+    last=varargs.index('    ap->reg_save_area',first)
+    varargs=varargs[:first]+'''    const unsigned int *meta = (const unsigned int *)((char *)fp - 16);
+    ap->gp_offset = meta[0];
+    ap->fp_offset = meta[1];
+    ap->overflow_arg_area = (char *)fp + meta[2];
+'''+varargs[last:]
+    first=varargs.index('        if (ap->fp_offset < 128 + 48)')
+    last=varargs.index('    case __va_stack:',first)
+    varargs=varargs[:first]+'''        /* An SSE aggregate of two eightbytes uses two XMM slots.
+           Their low halves are the only live bytes for scalar SysV
+           arguments. Join the halves in the first slot's spare space. */
+        if (ap->fp_offset + 2 * size <= 128 + 48) {
+            char *slot = ap->reg_save_area + ap->fp_offset;
+            ap->fp_offset += 2 * size;
+            if (size == 16) memcpy(slot + 8, slot + 16, 8);
+            return slot;
+        }
+        goto use_overflow_area;
+
+'''+varargs[last:]
     crtmain = (app/'crtmain.c').read_text()
     runtime = (app/'runtime.c').read_text().replace('/* TCC_VARARGS */',varargs)
     streams, perror_source = (app/'streams.c').read_text().split('/* K64_PERROR */')
