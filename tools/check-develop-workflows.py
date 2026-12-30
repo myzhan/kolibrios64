@@ -49,6 +49,8 @@ SYSTEM = {
     'task-tools-paths': ['CPU', 'TINFO'],
     'calendar-color-paths': ['CALENDAR', 'COLRDIAL'],
     'key-tools-paths': ['MYKEY', 'ZKEY'],
+    'power-tools-paths': ['APM', 'END', 'RDSAVE'],
+    'skin-tools-paths': ['ESKIN', 'SKINCFG'],
 }
 GROUPS = {
     'develop': (('develop',), DEVELOP),

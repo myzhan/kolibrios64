@@ -616,6 +616,8 @@ run_qemu_desktop() {
     run_check task-tools-paths python3 -B tests/stage2-desktop/check-task-tools-paths.py --bin-dir "$bin"
     run_check calendar-color-paths python3 -B tests/stage2-desktop/check-calendar-color-paths.py --bin-dir "$bin"
     run_check key-tools-paths python3 -B tests/stage2-desktop/check-key-tools-paths.py --bin-dir "$bin"
+    run_check power-tools-paths python3 -B tests/stage2-desktop/check-power-tools-paths.py --bin-dir "$bin"
+    run_check skin-tools-paths python3 -B tests/stage2-desktop/check-skin-tools-paths.py --bin-dir "$bin"
     run_check porting-score python3 -B tools/porting-score.py --remaining
 }
 

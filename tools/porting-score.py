@@ -71,7 +71,17 @@ def compare(old, new):
     }
 
 
-def path_coverage(rows, show_remaining, export_paths=None):
+def suite_outcome(names, checks):
+    if not names or checks is None:
+        return '无专项' if not names else '未复算'
+    if any(checks.get(name) is False for name in names):
+        return '失败'
+    if any(name not in checks for name in names):
+        return '缺检查'
+    return '通过'
+
+
+def path_coverage(rows, show_remaining, export_paths=None, checks=None, revision=''):
     """Keep the install map, guest checks and v1 score on separate denominators."""
     with TABLE.with_name('PROGRAM-PATHS.csv').open(newline='') as source:
         entries = list(csv.DictReader(source))
@@ -115,13 +125,21 @@ def path_coverage(rows, show_remaining, export_paths=None):
     runner = runpy.run_path(str(TABLE.parents[1]/'tools/check-develop-workflows.py'))
     groups, suites = runner['GROUPS']['all']
     programs = runner['targets'](groups, suites)
+    ci = (runner['ROOT']/'tools/check-ci.sh').read_text()
+    jobs = {}
     recipes = {}
     for suite, names in suites.items():
         script = runner['TESTS']/f'check-{suite}.py'
         if not script.is_file():
             raise ValueError(f'缺少复验脚本 {script}')
+        relative = str(script.relative_to(runner['ROOT']))
+        label = 'thread-example' if suite == 'thread' else suite
+        invocation = rf'^ +run_check {re.escape(label)} +[^\n]* {re.escape(relative)}(?: |$)'
+        if not re.search(invocation, ci, re.M):
+            raise ValueError(f'CI 未登记 {label} {relative}')
         for name in names:
-            recipes.setdefault(programs[name], []).append(str(script.relative_to(runner['ROOT'])))
+            recipes.setdefault(programs[name], []).append(relative)
+            jobs.setdefault(programs[name], []).append(label)
     if recipes.keys() != covered.keys():
         raise ValueError(f'复验脚本与操作记录不符 {sorted(recipes.keys() ^ covered.keys())}')
 
@@ -143,11 +161,24 @@ def path_coverage(rows, show_remaining, export_paths=None):
         if show_remaining or passed:
             print(f'  {group}  {fraction}  {percent}  未记录 {missing}')
 
+    # Older runs may use earlier versions of the same script. Report
+    # matching job names separately, never backfill the local evidence.
+    outcomes = {path: suite_outcome(jobs.get(path), checks) for path in targets}
+    if checks is not None:
+        totals = Counter(outcomes.values())
+        print(f"同名 CI 专项对应路径 通过 {totals['通过']}/{len(targets)}  "
+              f"失败 {totals['失败']}  缺检查 {totals['缺检查']}  无专项 {totals['无专项']}")
+        if show_remaining:
+            for path, result in sorted(outcomes.items()):
+                if result in ('缺检查', '失败'):
+                    print('  ', path, result, ' '.join(k for k in jobs[path] if not checks.get(k)))
+
     if export_paths:
         with export_paths.open('w', encoding='utf-8-sig', newline='') as stream:
             out = csv.writer(stream)
             out.writerow(['原版源码目录', '原版构建目标', '原版安装路径', '64 位产物',
-                          '安装映射', '原路径操作记录', '验证行为', '复验脚本'])
+                          '安装映射', '原路径操作记录', '验证行为', '复验脚本',
+                          '对应 CI 检查', '同名专项结果', '复算的 CI 版本'])
             for entry in entries:
                 path = entry['install_path']
                 source = entry['original_target']
@@ -155,7 +186,8 @@ def path_coverage(rows, show_remaining, export_paths=None):
                 out.writerow([source.split('/')[1], source, path, payload,
                               '已映射' if payload else '缺失',
                               '通过' if path in covered else '未记录', covered.get(path, ''),
-                              ' '.join(recipes.get(path, []))])
+                              ' '.join(recipes.get(path, [])), ' '.join(jobs.get(path, [])),
+                              outcomes[path], revision])
 
 
 def main():
@@ -171,6 +203,7 @@ def main():
     if args.compare_logs and not args.logs:
         parser.error('--compare-logs requires --logs')
     counts = {group: Counter() for group in GROUPS}
+    revision = ''
     checks = None
     sampled = set()
     remaining = []
@@ -243,7 +276,7 @@ def main():
     if args.remaining:
         for index, row in enumerate(sorted(remaining), 1):
             print(f'{index:2}.', *row)
-    path_coverage(rows, args.remaining, args.export_paths)
+    path_coverage(rows, args.remaining, args.export_paths, checks, revision)
     if args.export_checks:
         with args.export_checks.open('w', encoding='utf-8-sig', newline='') as stream:
             out = csv.writer(stream)
