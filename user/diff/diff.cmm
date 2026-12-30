@@ -1,7 +1,9 @@
 // Visual text comparer by den po (jdp@bk.ru), adapted from diff.c and if.h.
-// Fixed collections replace the 32-bit TCollection and register operations.
-#define FILE_MAX 131072
-#define LINE_MAX 4096
+// Keep data in native blocks. Only the line indexes are 32-bit offsets.
+#define FILE_MAX (64*1024*1024)
+#define LINE_MAX (1024*1024)
+#define PROCESS_BLOCK_ALLOC 48
+#define PROCESS_BLOCK_FREE 49
 #define MAX_PATH 4096
 #define mincmpstrings 2
 #define maxcmpstrings 10
@@ -28,15 +30,17 @@ extern void draw_text(int x,int y,dword color,const char *text);
 extern void decimal_text(char *out, int value);
 
 struct FileLines {
-    byte data[FILE_MAX];
+    byte *data;
     char path[MAX_PATH];
     int Count, longest;
-    int start[LINE_MAX], length[LINE_MAX], links[LINE_MAX];
+    int *start, *length, *links;
 };
-static struct FileLines files[3];
-static int srcfile, dstfile, spare;
-static int srcfilenums[LINE_MAX*2], dstfilenums[LINE_MAX*2];
-static int diffs[LINE_MAX*2], diffcount, rows, cursor, page;
+// Each side has an inactive slot for transactional loading and re-reading.
+static struct FileLines files[4];
+static int srcfile, dstfile;
+static int *srcfilenums, *dstfilenums, *diffs;
+static byte *changed_rows;
+static int diffcount, rows, cursor, page;
 static int prompt, focus, typed, caret, failed;
 static int verthoriz, shownums, linex;
 static char input_text[MAX_PATH];
@@ -45,12 +49,42 @@ static int first(struct FileLines *f, int i) {
     return f->length[i] ? f->data[f->start[i]] : 0;
 }
 
-// Preserve embedded zeroes and compare the entire line, including hidden columns.
-static int getstrings(struct FileLines *f, int size) {
-    int i=0, cache[256];
+static void *allocate(long bytes) {
+    long block=cmm_call(10,PROCESS_BLOCK_ALLOC,bytes,0,0);
+    return block>0 ? (void *)block : NULL;
+}
+
+static void release(void *block) {
+    if (block) cmm_call(10,PROCESS_BLOCK_FREE,(long)block,0,0);
+}
+
+static void discard(struct FileLines *f) {
+    release(f->data);
+    release(f->start);
+    f->data=NULL;
+    f->start=NULL;
+    f->length=NULL;
+    f->links=NULL;
     f->Count=f->longest=0;
+    f->path[0]=0;
+}
+
+// Preserve embedded zeroes and compare the entire line, including hidden columns.
+// Size the three index arrays by the actual number of lines.
+static int getstrings(struct FileLines *f, int size) {
+    int i=0, cache[256], count=0;
+    if (!size) return 1;
     WHILE(i<size) {
-        if (f->Count==LINE_MAX) return 0;
+        if (++count>LINE_MAX) return 0;
+        WHILE(i<size && f->data[i]!=13 && f->data[i]!=10) i++;
+        if (i<size && f->data[i++]==13 && i<size && f->data[i]==10) i++;
+    }
+    f->start=allocate(3*count*sizeof(int));
+    if (!f->start) return 0;
+    f->length=f->start+count;
+    f->links=f->length+count;
+    i=0;
+    WHILE(i<size) {
         int n=f->Count++;
         f->start[n]=i;
         WHILE(i<size && f->data[i]!=13 && f->data[i]!=10) i++;
@@ -116,6 +150,7 @@ static void compare() {
                 int gap=drop ? bs : bd;
                 WHILE(gap--) {
                     diffs[diffcount++]=rows;
+                    changed_rows[rows]=0;
                     srcfilenums[rows]=drop ? bsp++ : -1;
                     dstfilenums[rows]=drop ? -1 : bdp++;
                     rows++;
@@ -123,7 +158,19 @@ static void compare() {
                 continue;
             }
             diffs[diffcount++]=rows;
-        } else if (!left || !right) diffs[diffcount++]=rows;
+            // Determine the highlighting once. Scrolling horizontally
+            // should touch only visible columns, even for very long lines.
+            changed_rows[rows]=1;
+            for (int k=0; k<src->length[bsp] && k<dst->length[bdp]; k++) {
+                if (src->data[src->start[bsp]+k]==dst->data[dst->start[bdp]+k]) {
+                    changed_rows[rows]=2;
+                    break;
+                }
+            }
+        } else {
+            changed_rows[rows]=0;
+            if (!left || !right) diffs[diffcount++]=rows;
+        }
         srcfilenums[rows]=left ? bsp++ : -1;
         dstfilenums[rows]=right ? bdp++ : -1;
         rows++;
@@ -133,33 +180,78 @@ static void compare() {
     if (diffcount && diffs[0]>=(verthoriz ? ROWS/2 : ROWS)) page=cursor=diffs[0];
 }
 
+static int stage(struct FileLines *f, const char *path) {
+    qword stat[8];
+    if (cmm_call(8,(long)path,(long)stat,0,0)<0 || stat[0]>FILE_MAX) return 0;
+    f->data=allocate(stat[0]+1);
+    if (!f->data) return 0;
+    long size=load_bounded((char *)path,f->data,stat[0]);
+    if (size!=(long)stat[0] || !getstrings(f,(int)size)) return 0;
+    int i=0;
+    do { f->path[i]=path[i]; } while (path[i++]);
+    return 1;
+}
+
+// A failed Go operation must leave both filenames, both texts, the current
+// row, and the old line alignment untouched. NULL keeps that side as-is.
+static void load_pair(const char *left,const char *right) {
+    int a=left ? srcfile^2 : srcfile, b=right ? dstfile^2 : dstfile;
+    if (left && !stage(&files[a],left)) failed=1;
+    else if (right && !stage(&files[b],right)) failed=2;
+    else {
+        int count=files[a].Count+files[b].Count;
+        if (!count) count=1;
+        int *alignment=allocate(count*(3*sizeof(int)+1));
+        if (alignment) {
+            release(srcfilenums);
+            srcfilenums=alignment;
+            dstfilenums=alignment+count;
+            diffs=dstfilenums+count;
+            changed_rows=(byte *)(diffs+count);
+            if (left) discard(&files[srcfile]);
+            if (right) discard(&files[dstfile]);
+            srcfile=a;
+            dstfile=b;
+            failed=0;
+            compare();
+            return;
+        }
+        failed=5;
+    }
+    if (left) discard(&files[a]);
+    if (right) discard(&files[b]);
+}
+
 static void load_side(int side) {
-    struct FileLines *f=&files[spare];
-    long size=load_bounded(input_text,f->data,FILE_MAX);
-    if (size<0 || !getstrings(f,(int)size)) {failed=side;return;}
-    failed=0;
-    for (int i=0; i<=typed; i++) f->path[i]=input_text[i];
-    // Publish only after both limits pass. Reuse the old side as scratch.
-    if (side==1) { srcfile >< spare; }
-    else { dstfile >< spare; }
-    compare();
+    if (side==1) load_pair(input_text,NULL);
+    else load_pair(NULL,input_text);
+}
+
+// diff_gui.h EventGo, in the current window and without another process.
+static void EventGo() {
+    if (!files[srcfile].path[0] || !files[dstfile].path[0]) {failed=3;return;}
+    load_pair(files[srcfile].path,files[dstfile].path);
 }
 
 static void getparam(const char *args) {
     for (int side=1; side<=2; side++) {
-        if (*args++!='"') {failed=3;return;}
-        typed=0;
-        WHILE(*args!='"') {
-            if (!*args || typed==MAX_PATH-1) {failed=3;return;}
-            input_text[typed++]=*args++;
-        }
-        if (!typed) {failed=3;return;}
-        input_text[typed]=0;
-        load_side(side);
-        if (failed) return;
-        args++;
         WHILE(*args==' ') args++;
+        char *out=side==1 ? files[2].path : files[3].path;
+        int quoted=*args=='"';
+        if (quoted) args++;
+        typed=0;
+        WHILE(*args && *args!=(quoted ? '"' : ' ')) {
+            if (typed==MAX_PATH-1) {failed=3;return;}
+            out[typed++]=*args++;
+        }
+        if (!typed || (quoted && !*args)) {failed=3;return;}
+        out[typed]=0;
+        if (quoted) args++;
+        if (*args && *args!=' ') {failed=3;return;}
     }
+    WHILE(*args==' ') args++;
+    if (*args) {failed=3;return;}
+    load_pair(files[2].path,files[3].path);
 }
 
 // if.h shares the line and column offsets between both panes.
@@ -167,8 +259,17 @@ static int visible_rows() {
     return verthoriz ? ROWS/2 : ROWS;
 }
 
+static int number_columns() {
+    if (!shownums) return 0;
+    int n=files[srcfile].Count;
+    if (n<files[dstfile].Count) n=files[dstfile].Count;
+    if (n>=1000000) return 8;
+    if (n>=100000) return 7;
+    return n>=10000 ? 6 : 5;
+}
+
 static int visible_cols() {
-    return (verthoriz ? 75 : 37) - (shownums ? 5 : 0);
+    return (verthoriz ? 75 : 37) - number_columns();
 }
 
 static int scroll_column(int column) {
@@ -189,18 +290,12 @@ static void drawline(int x,y,slot,ln,other,peer,int changed) {
     if (shownums) {
         decimal_text(temp,ln+1);
         draw_text(x,y,MUTED,temp);
-        x+=38;
+        x+=number_columns()*8-2;
     }
     int width=visible_cols(), n=f->length[ln], m=peer<0 ? 0 : g->length[peer];
     // Keep full replacements in the row color. For partial edits use the
     // original positional comparison, even if the viewport starts mid-line.
-    int partial=0;
-    if (changed && m)
-        for (int k=0; k<n && k<m; k++)
-            if (f->data[f->start[ln]+k]==g->data[g->start[peer]+k]) {
-                partial=1;
-                break;
-            }
+    int partial=changed==2;
     int i=0, start=0;
     dword ink=TEXT;
     WHILE(i<width && i+linex<n) {
@@ -245,6 +340,14 @@ static void printpanel() {
     if (page>rows-height) page=rows>height ? rows-height : 0;
     clear_canvas();
     draw_text(20,14,TITLE,"Diff Tool");
+    fill_box(16,74,96,PANEL,18);
+    draw_text(24,75,TITLE,"Enter Go");
+    if (files[srcfile].path[0] && files[dstfile].path[0]) {
+        char count[12];
+        decimal_text(count,diffcount);
+        draw_text(136,75,MUTED,"Differences");
+        draw_text(238,75,TITLE,count);
+    }
     draw_text(125,14,MUTED,verthoriz ? "F5 Side by side" : "F5 Stack panes");
     draw_text(282,14,MUTED,shownums ? "F6 Hide numbers" : "F6 Show numbers");
     char column[12];
@@ -264,7 +367,7 @@ static void printpanel() {
         int y1=verthoriz ? y-3 : y, y2=verthoriz ? y+height*ROW_H : y;
         int x2=verthoriz ? 14 : 323, width=verthoriz ? 611 : 302;
         int a=srcfilenums[i], b=dstfilenums[i];
-        int changed=a>=0 && b>=0 && !equal(&files[srcfile],a,&files[dstfile],b);
+        int changed=changed_rows[i];
         if (a==-1) fill_box(x2,y2,width,GAINED,ROW_H);
         else if (b==-1) fill_box(14,y1,width,LOST,ROW_H);
         else if (changed) {
@@ -291,9 +394,10 @@ static void printpanel() {
         fill_box(24+8*(caret-offset),306,8,TITLE,2);
     } else draw_text(20,299,MUTED,
         failed==4 ? "Cannot start the file picker." :
-        failed==3 ? "Expected two quoted paths." :
-        failed==1 ? "First file unavailable or over 128 KiB / 4096 lines." :
-        failed==2 ? "Second file unavailable or over 128 KiB / 4096 lines." :
+        failed==3 ? "Select two files. Quote paths containing spaces." :
+        failed==5 ? "Not enough memory for the comparison." :
+        failed==1 ? "Cannot read first file. Limit: 64 MiB and 1048576 lines." :
+        failed==2 ? "Cannot read second file. Limit: 64 MiB and 1048576 lines." :
         !diffcount && files[srcfile].path[0] && files[dstfile].path[0] ?
         "Files are identical." :
         "Insert Browse   Tab Switch   Arrows Scroll   F7 Next   F8 Previous");
@@ -355,6 +459,7 @@ static int select_row(int n) {
 
 static int navigate(int scan) {
     switch (scan) {
+        case 0x1c: case 0x11c: EventGo(); return 1;
         case 15: begin_path(3-focus); return 1;
         case 0x152: EventInsert(focus); return 1;
         case 0x3d: begin_path(1); return 1;
@@ -384,7 +489,6 @@ static int navigate(int scan) {
 void main(const char *args) {
     srcfile=0;
     dstfile=1;
-    spare=2;
     shownums=1;
     focus=1;
     if (args[0]) getparam(args);
@@ -400,6 +504,8 @@ void main(const char *args) {
                 int button=shownums ? 594 : 538;
                 if (x>=button-4 && x<button+28) EventInsert(side);
                 else begin_path(side);
+            } else if (!prompt && x>=16 && x<112 && y>=74 && y<92) {
+                EventGo();
             } else if (prompt) {
                 if (x<24 || x>=616 || y<286 || y>309) continue;
                 int column=(caret>72 ? caret-72 : 0)+(x-20)/8;

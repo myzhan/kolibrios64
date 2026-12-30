@@ -96,4 +96,7 @@ choose_file:
 include '../common/open-dialog.inc'
 include '../common/fileio.inc'
 include '../common/canvas.inc'
+include '../common/native-calls.inc'
+font = video_font
+cmm_call = native_call
 include 'core.inc'
