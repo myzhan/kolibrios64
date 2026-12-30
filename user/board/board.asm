@@ -1,10 +1,12 @@
 ; Native Debug Board for kernel diagnostics and application messages.
 use64
+include '../common/process.inc'
+include '../common/tmpdisk.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 if defined CONSOLE_BOARD
 WINDOW_CLIENT_WIDTH = 656
@@ -25,8 +27,6 @@ SYS_MUTATE = 11
 BOARD_COLS = 80
 if defined CONSOLE_BOARD
 include '../common/file-write.inc'
-include '../common/process.inc'
-include '../common/tmpdisk.inc'
 VISIBLE_COLS = BOARD_COLS
 LINE_TOP = 32
 LINE_H = 16
@@ -60,9 +60,11 @@ end if
 line_offsets   rd DEBUG_LOG_RECORDS + 1
 if defined CONSOLE_BOARD
 line_source    rb DEBUG_LOG_RECORDS + 1
+line_prefix    rd DEBUG_LOG_RECORDS + 1
 save_status    rb 48
 end if
-path           rb 128
+path           rb PROCESS_PATH_BYTES
+legacy_editor  rb 1
 sequence       rq 1
 saved_sequence rq 1
 record_count   rd 1
@@ -77,7 +79,6 @@ start:
         cld
         lea     rsi, [default_path]
         cmp     byte [rdi], 0
-if defined CONSOLE_BOARD
         jne     .argument
         push    rdi
         mov     edi, SYSTEM_TMPDISK
@@ -93,16 +94,31 @@ if defined CONSOLE_BOARD
 .argument:
         mov     rsi, rdi
 .copy_path:
-else
-        cmovne  rsi, rdi
-end if
         lea     rdi, [path]
-        mov     ecx, 127
+        mov     ecx, PROCESS_PATH_BYTES - 1
         call    copy_bounded_text
         mov     qword [sequence], -1
         mov     qword [saved_sequence], -1
 if defined CONSOLE_BOARD
         mov     byte [mode], BOARD_BOTH
+else
+        mov     byte [mode], DEBUG_APPLICATION
+        ; The existing desktop shortcut BOARD.BIN opens TinyPad. The
+        ; upstream /SYS/DEVELOP/BOARD command opens /SYS/DEVELOP/CEDIT.
+        mov     edi, PROCESS_EXEC_PATH
+        lea     rsi, [records]
+        mov     edx, PROCESS_PATH_BYTES
+        mov     eax, SYS_PROCESS
+        syscall
+        cmp     rax, 4
+        jl      .title
+        lea     rcx, [records]
+        mov     eax, [rcx + rax - 4]
+        or      eax, 0x20202000
+        cmp     eax, '.bin'
+        sete    [legacy_editor]
+.title:
+end if
         mov     edi, SYSTEM_WINDOW_TITLE
         lea     rsi, [caption]
         mov     edx, caption_end - caption
@@ -114,9 +130,6 @@ if defined CONSOLE_BOARD
         mov     esi, 1
         mov     eax, SYS_SYSTEM
         syscall
-else
-        mov     byte [mode], DEBUG_APPLICATION
-end if
         mov     edi, SYSTEM_WINDOW_PLACE
         mov     esi, CLIENT_W or (CLIENT_H shl 16)
         mov     edx, BOARD_X or (BOARD_Y shl 16)
@@ -131,20 +144,14 @@ end if
 .paint:
         call    draw_board
 .wait:
-if defined CONSOLE_BOARD
         mov     edi, EVENT_MASK or EVENT_SCROLL or EVENT_WINDOW_CLOSE
-else
-        mov     edi, EVENT_MASK
-end if
         mov     esi, UPDATE_TICKS
         mov     eax, SYS_WAIT_EVENT
         syscall
-if defined CONSOLE_BOARD
         test    eax, EVENT_WINDOW_CLOSE
         jnz     .exit
         test    eax, EVENT_SCROLL
         jnz     .wheel
-end if
         test    eax, EVENT_KEY
         jnz     .key
         test    eax, EVENT_POINTER
@@ -184,14 +191,13 @@ end if
         je      .open
         cmp     edx, 0x3e
         je      .save
-if defined CONSOLE_BOARD
         cmp     edx, 0x148
         je      .up
         cmp     edx, 0x150
         je      .down
         cmp     edx, 0x147
         je      .head
-else
+if ~ defined CONSOLE_BOARD
         cmp     edx, 0x14d
         je      .right
         cmp     edx, 0x14b
@@ -217,7 +223,6 @@ end if
         mov     dword [scroll], 0
         call    index_lines
         jmp     .paint
-if defined CONSOLE_BOARD
 .up:
         mov     eax, 1
         jmp     .scroll
@@ -239,7 +244,7 @@ if defined CONSOLE_BOARD
         mov     eax, [line_count]
         mov     [scroll], eax
         jmp     .paint
-else
+if ~ defined CONSOLE_BOARD
 .right:
         mov     dword [first_column], BOARD_COLS - VISIBLE_COLS
         jmp     .paint
@@ -275,8 +280,14 @@ else
 end if
         test    eax, eax
         jnz     .paint
-        mov     edi, PROC_SPAWN
         lea     rsi, [editor_path]
+if ~ defined CONSOLE_BOARD
+        cmp     byte [legacy_editor], 0
+        je      .launch_editor
+        lea     rsi, [tinypad_path]
+.launch_editor:
+end if
+        mov     edi, PROCESS_SPAWN_CHECKED
         lea     rdx, [path]
         mov     eax, SYS_PROCESS
         syscall
@@ -294,7 +305,6 @@ end if
         syscall
         ud2
 
-if defined CONSOLE_BOARD
 ; Prefer the already running instance with the lowest PID.
 already_open:
         mov     edi, PROCESS_SELF
@@ -313,10 +323,31 @@ already_open:
 .record:
         cmp     qword [r9 + SYSTEM_PROCESS_PID], r12
         jae     .next
+        cmp     dword [r9 + SYSTEM_PROCESS_MODE], SYSTEM_PROCESS_CLOSING
+        je      .next
+        ; Menu launches carry the configured task name. Run and other
+        ; tools use the executable basename, independent of window title.
         lea     rsi, [r9 + SYSTEM_PROCESS_NAME]
         lea     rdi, [caption]
         mov     ecx, caption_end - caption + 1
         repe    cmpsb
+        je      .old
+        lea     rsi, [r9 + SYSTEM_PROCESS_NAME]
+        lea     rdi, [program_name]
+        mov     ecx, program_end - program_name
+.name:
+        lodsb
+        or      al, 0x20
+        scasb
+        jne     .next
+        loop    .name
+        cmp     byte [rsi], 0
+        je      .old
+        mov     eax, [rsi]
+        or      eax, 0x20202000
+        cmp     eax, '.bin'
+        jne     .next
+        cmp     byte [rsi+4], 0
         je      .old
 .next:
         add     r9, SYSTEM_PROCESS_SIZE
@@ -328,7 +359,6 @@ already_open:
 .old:
         stc
         ret
-end if
 
 refresh:
         mov     edi, SYSTEM_DEBUG_READ
@@ -343,10 +373,59 @@ refresh:
         je      .unchanged
         mov     [sequence], rdx
         mov     [record_count], eax
+        call    classify_lines
         mov     eax, 1
         ret
 .unchanged:
         xor     eax, eax
+        ret
+
+; Original 63.1 writers also use a textual kernel prefix. Classify
+; only at an actual line boundary, never at a screen wrap or mid-line.
+; Each refresh supplies the whole snapshot, including prefixes split
+; over several writes. Only the display tags change, not the log bytes.
+classify_lines:
+        lea     rsi, [records]
+        mov     ecx, [record_count]
+        mov     r8d, -1                 ; previous physical source
+        xor     edx, edx                ; current display source
+.next:
+        test    ecx, ecx
+        jz      .done
+        dec     ecx
+        lodsw
+        cmp     al, r8b
+        je      .tag
+        mov     r8b, al
+        mov     dl, al
+        cmp     al, DEBUG_APPLICATION
+        jne     .tag
+        cmp     ah, 'K'
+        jne     .tag
+if defined CONSOLE_BOARD
+        cmp     ecx, 2
+        jb      .tag
+        cmp     dword [rsi], DEBUG_APPLICATION or (':' shl 8) or (DEBUG_APPLICATION shl 16) or (' ' shl 24)
+        je      .kernel                 ; K: followed by a space
+        cmp     dword [rsi], DEBUG_APPLICATION or (' ' shl 8) or (DEBUG_APPLICATION shl 16) or (':' shl 24)
+        jne     .tag
+else
+        cmp     ecx, 3
+        jb      .tag
+        cmp     dword [rsi], DEBUG_APPLICATION or (' ' shl 8) or (DEBUG_APPLICATION shl 16) or (':' shl 24)
+        jne     .tag
+        cmp     word [rsi+4], DEBUG_APPLICATION or (' ' shl 8)
+        jne     .tag
+end if
+.kernel:
+        mov     dl, DEBUG_KERNEL
+.tag:
+        mov     [rsi-2], dl
+        cmp     ah, 10
+        jne     .next
+        mov     r8d, -1
+        jmp     .next
+.done:
         ret
 
 ; Collect lines and their offsets for paging.
@@ -356,6 +435,8 @@ index_lines:
         lea     r8, [line_offsets]
 if defined CONSOLE_BOARD
         lea     rbx, [line_source]
+        lea     r12, [line_prefix]
+        xor     r14d, r14d              ; first physical row of a logical message
 end if
         mov     dword [r8], 0
         mov     ecx, [record_count]
@@ -388,12 +469,17 @@ if defined CONSOLE_BOARD
         test    r9d, r9d
         jz      .first
         cmp     r10b, [rbx + rdx]
-        jne     .wrap
+        jne     .source_changed
         cmp     r9d, BOARD_COLS
         jb      .append
-.wrap:
         call    .line_end
+        jmp     .first
+.source_changed:
+        call    .line_end
+        mov     r14d, edx
 .first:
+        mov     eax, [r8 + r14 * 4]
+        mov     [r12 + rdx * 4], eax
         mov     [rbx + rdx], r10b
         mov     eax, r11d
 else
@@ -409,6 +495,9 @@ end if
         jmp     .next_record
 .new_line:
         call    .line_end
+if defined CONSOLE_BOARD
+        mov     r14d, edx
+end if
         jmp     .next_record
 .done:
         mov     byte [rdi], 0
@@ -574,14 +663,14 @@ log_line_color:
         cmp     byte [r8 + r12], DEBUG_KERNEL
         je      .done
         mov     edx, COLOR_TEXT
-        cmp     byte [rcx+1], ':'
-        je      .prefix
-        cmp     word [rcx], 'K '
+        ; Wrapped rows inherit their logical line's severity. Even when
+        ; the first row has scrolled away, the original prefix is indexed.
+        lea     r8, [line_prefix]
+        mov     eax, [r8 + r12 * 4]
+        lea     r8, [display_text]
+        cmp     byte [r8 + rax + 1], ':'
         jne     .done
-        cmp     byte [rcx+2], ':'
-        jne     .done
-.prefix:
-        movzx   eax, byte [rcx]
+        movzx   eax, byte [r8 + rax]
         lea     r8, [severities]
 .find:
         cmp     byte [r8], 0
@@ -596,8 +685,6 @@ log_line_color:
         ret
 
 severities:
-        db 'K'
-        dd 0xffff55
         db 'L'
         dd 0xffffff
         db 'I'
@@ -609,6 +696,8 @@ severities:
         db 'S'
         dd 0x55ff55
         db 0
+program_name db 'dbgboard'
+program_end:
 caption db 'Console Board'
 caption_end db 0
 controls db 'Tab  Mode    F2  Open log', 0
@@ -616,9 +705,6 @@ next_mode db BOARD_BOTH, DEBUG_KERNEL, DEBUG_APPLICATION
 mode_labels dq kernel_label, app_label, both_label
 both_label db 'Both', 0
 default_path db '/CONSOLE.LOG', 0
-temporary_path db '/tmp0/BOARDLOG.TXT', 0
-editor_path db '/PROGRAMS/CEDIT.BIN', 0
-view_error db 'Could not open log in CEdit.', 0
 else
 ; RCX points to at most 80 CP866 bytes, ESI is the client row.
 draw_log_line:
@@ -668,9 +754,15 @@ draw_log_line:
 
 board_font file '../charsets/fonts/cp866-6x9.raw'
 default_path db '/BOARDLOG.TXT', 0
-editor_path  db '/PROGRAMS/TINYPAD.BIN', 0
-view_error   db 'Could not open log in Tinypad.', 0
+program_name db 'board'
+program_end:
+caption db 'Debug Board'
+caption_end db 0
+tinypad_path db '/SYS/TINYPAD', 0
 end if
+temporary_path db '/tmp0/BOARDLOG.TXT', 0
+editor_path db '/SYS/DEVELOP/CEDIT', 0
+view_error db 'Could not open the log editor.', 0
 kernel_label db 'Kernel', 0
 app_label    db 'User', 0
 save_ok      db 'Log saved.', 0
