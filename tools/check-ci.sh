@@ -612,6 +612,7 @@ run_qemu_desktop() {
     run_check doc-tools-paths python3 -B tests/stage2-desktop/check-doc-tools-paths.py --bin-dir "$bin"
     run_check startup-paths python3 -B tests/stage2-desktop/check-startup-paths.py --bin-dir "$bin"
     run_check pointer-tools-paths python3 -B tests/stage2-desktop/check-pointer-tools-paths.py --bin-dir "$bin"
+    run_check task-tools-paths python3 -B tests/stage2-desktop/check-task-tools-paths.py --bin-dir "$bin"
     run_check porting-score python3 -B tools/porting-score.py --remaining
 }
 

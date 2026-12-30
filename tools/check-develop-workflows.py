@@ -46,6 +46,7 @@ SYSTEM = {
     'doc-tools-paths': ['DOCPACK', 'CROPFLAT'],
     'startup-paths': ['LAUNCHER', 'LOADDRV'],
     'pointer-tools-paths': ['MAGNIFY', 'MOUSEMUL'],
+    'task-tools-paths': ['CPU', 'TINFO'],
 }
 GROUPS = {
     'develop': (('develop',), DEVELOP),

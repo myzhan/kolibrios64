@@ -15,13 +15,17 @@ include '../common/console.inc'
 include '../common/system.inc'
 include '../common/screen.inc'
 include '../common/thread-info.inc'
+include '../common/process.inc'
 
 virtual at 0x100600000
 frame           rd CLIENT_W*CLIENT_H
 record          rb THREAD_INFO_SIZE
 tid             rq 1
 slot            rq 1
+tracked_tid     rq 1
+target_pid      rq 1
 number          rb 21
+address         rb 19
 event_names     rb 27
 blink           rb 1
 slot_label      rb 5
@@ -64,16 +68,59 @@ start:
         syscall
         jmp     .select
 .argument:
+        cmp     word [rsi],'p '
+        je      .by_pid
         call    read_number
         jc      .usage
         call    skip_space
         cmp     byte [rsi],0
         jne     .usage
+        test    rax,rax
+        jle     .usage
+        ; Lifetime TIDs are tagged. Bare small numbers still mean a
+        ; reusable global slot, as in the original ThreadInfo program.
+        bt      rax,PROCESS_THREAD_TAG
+        jnc     .select
+        mov     [tracked_tid],rax
+        jmp     .track
+.by_pid:
+        add     rsi,2
+        call    skip_space
+        call    read_number
+        jc      .usage
+        test    rax,rax
+        jle     .usage
+        bt      rax,PROCESS_THREAD_TAG
+        jc      .usage
+        mov     [target_pid],rax
+        call    skip_space
+        xor     eax,eax
+        cmp     byte [rsi],0
+        je      .lookup
+        call    read_number
+        jc      .usage
+        cmp     rax,PROCESS_THREAD_LIMIT
+        jae     .usage
+        call    skip_space
+        cmp     byte [rsi],0
+        jne     .usage
+.lookup:
+        mov     rsi,[target_pid]
+        mov     rdx,rax
+        mov     edi,PROCESS_THREAD_LOOKUP
+        mov     eax,SYS_PROCESS
+        syscall
+        test    rax,rax
+        jle     .gone
+        mov     [tracked_tid],rax
+        jmp     .track
 .select:
         test    rax,rax
         jle     .usage
         mov     [slot],rax
 .refresh:
+        cmp     qword [tracked_tid],0
+        jne     .track
         mov     rsi,[slot]
         lea     r10,[record]
         mov     edi,PROCESS_SLOT_INFO
@@ -82,12 +129,45 @@ start:
         test    rax,rax
         js      .usage
         mov     [tid],rdx
+        jmp     .display
+.track:
+        ; Resolve the lifetime identifier on every sample. Reusing a
+        ; worker index must never redirect an existing inspector window.
+        mov     rsi,[tracked_tid]
+        mov     rdx,-1
+        lea     r10,[record]
+        mov     edi,SYSTEM_THREAD_INFO
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        jnz     .gone
+        mov     [tid],rdx
+        mov     rsi,rdx
+        mov     edi,PROCESS_THREAD_SLOT
+        mov     eax,SYS_PROCESS
+        syscall
+        test    rax,rax
+        jle     .gone
+        mov     [slot],rax
+.display:
         call    paint
         mov     ebp,28
         jmp     .present
+.gone:
+        canvas_box 0,0,CLIENT_W,CLIENT_H,0xffffff
+        canvas_text 13,13,0,unavailable
+        mov     rax,[tracked_tid]
+        test    rax,rax
+        jz      .static
+        lea     rdi,[number]
+        call    format_decimal
+        canvas_text 13,35,0,number
+        jmp     .static
 .usage:
         canvas_box 0,0,CLIENT_W,CLIENT_H,0xffffff
         canvas_text 13,13,0,usage
+        canvas_text 13,35,0,usage_pid
+.static:
         mov     rbp,EVENT_FOREVER
 .present:
         call    present_canvas
@@ -103,7 +183,25 @@ start:
         mov     eax,SYS_READ_KEY
         syscall
         cmp     edx,1
+        je      .exit
+        cmp     rbp,EVENT_FOREVER
+        je      .wait
+        mov     rax,[slot]
+        cmp     edx,0x148
+        je      .previous
+        cmp     edx,0x150
         jne     .wait
+        cmp     rax,PROCESS_THREAD_LIMIT*SYSTEM_MAX_PROCESSES
+        jae     .wait
+        inc     rax
+        jmp     .change
+.previous:
+        cmp     rax,1
+        jbe     .wait
+        dec     rax
+.change:
+        mov     qword [tracked_tid],0
+        jmp     .select
 .exit:
         xor     edi,edi
         mov     eax,SYS_EXIT
@@ -164,6 +262,7 @@ paint:
         lea     rdi,[slot_text]
         call    format_decimal
         canvas_text 237,13,0,slot_label
+        canvas_text 237,387,0,slot_keys
         cmp     qword [tid],0
         je      .done
         ; The original name field holds twelve characters.
@@ -188,14 +287,59 @@ paint:
         mov     rax,qword [record+THREAD_INFO_CYCLES]
         mov     esi,123
         call    numeric
-        canvas_text 237,145,0,bytes
         mov     rax,qword [record+THREAD_INFO_PRIVATE_KIB]
         shl     rax,10
         mov     esi,145
         call    numeric
+        mov     rax,1000000000000
+        shr     rax,10
+        cmp     qword [record+THREAD_INFO_PRIVATE_KIB],rax
+        jae     .wide_bytes
+        canvas_text 237,145,0,bytes
+.wide_bytes:
+        ; Show both the owning PID and the worker's lifetime ID. Keep
+        ; all 16 hexadecimal address digits for native images above 4 GiB.
+        canvas_text 129,189,0,tid_label
         mov     rax,[tid]
         mov     esi,189
         call    numeric
+        canvas_text 237,211,0,pid_label
+        mov     rax,qword [record+THREAD_INFO_PID]
+        lea     rdi,[number]
+        call    format_decimal
+        canvas_text 277,211,0,number
+        canvas_text 237,233,0,priority_label
+        mov     eax,dword [record+THREAD_INFO_PRIORITY]
+        lea     rdi,[number]
+        call    format_decimal
+        canvas_text 317,233,0,number
+        canvas_text 237,255,0,index_label
+        mov     eax,dword [record+THREAD_INFO_ID]
+        lea     rdi,[number]
+        call    format_decimal
+        canvas_text 317,255,0,number
+        mov     rax,qword [record+THREAD_INFO_CODE]
+        lea     rdi,[address]
+        mov     word [rdi],'0x'
+        mov     ecx,16
+        lea     r8,[hex_digits]
+.digit:
+        mov     edx,eax
+        and     edx,15
+        mov     dl,[r8+rdx]
+        mov     [rdi+rcx+1],dl
+        shr     rax,4
+        loop    .digit
+        mov     byte [rdi+18],0
+        canvas_text 237,167,0,address
+        ; Current native image bases also fit in the decimal column.
+        mov     rax,qword [record+THREAD_INFO_CODE]
+        mov     rdx,1000000000000
+        cmp     rax,rdx
+        jae     .wide_address
+        mov     esi,167
+        call    numeric
+.wide_address:
         lea     r13,[metrics]
 .metric:
         movzx   esi,byte [r13]
@@ -206,10 +350,6 @@ paint:
         movzx   ecx,byte [r13+1]
         lea     rdx,[record]
         mov     eax,[rdx+rcx]
-        cmp     ecx,THREAD_INFO_CODE
-        jne     .narrow
-        mov     rax,[rdx+rcx]
-.narrow:
         cmp     ecx,THREAD_INFO_ORDER
         jne     .format
         cmp     eax,-1
@@ -268,7 +408,15 @@ decode_events:
 
 caption db 'ThreadInfo',0
 .end:
-usage db 'Usage: /sys/tinfo [slot]',0
+usage db 'Usage: /sys/tinfo [slot | lifetime TID]',0
+usage_pid db '       /sys/tinfo p PID [thread index]',0
+unavailable db 'Thread unavailable or exited.',0
+tid_label db 'TID',0
+pid_label db 'PID',0
+priority_label db 'Priority',0
+index_label db 'Index',0
+slot_keys db 'Up/Down  Change slot',0
+hex_digits db '0123456789ABCDEF'
 labels db 'Name',0,'Thread state',0,'Window state',0,'Event mask',0,'Keyboard mode',0
        db 'CPU usage',0,'Mem usage',0,'Mem address',0,'Identifier',0,'Win stack pos',0
        db 'X',0,'Y',0,'Size X',0,'Size Y',0,'Client X',0,'Client Y',0,'Client Size X',0,'Client Size Y',0
@@ -293,7 +441,7 @@ maximized db 'Max',0
 minimized db 'Min',0
 no_window db 'No window',0
 shaded db 'RollUp',0
-metrics db 2,THREAD_INFO_WINDOW,3,THREAD_INFO_EVENTS,7,THREAD_INFO_CODE,9,THREAD_INFO_ORDER
+metrics db 2,THREAD_INFO_WINDOW,3,THREAD_INFO_EVENTS,9,THREAD_INFO_ORDER
         db 10,THREAD_INFO_X,11,THREAD_INFO_Y,12,THREAD_INFO_W,13,THREAD_INFO_H
         db 14,THREAD_INFO_CLIENT_X,15,THREAD_INFO_CLIENT_Y,16,THREAD_INFO_CLIENT_W,17,THREAD_INFO_CLIENT_H,0
 
