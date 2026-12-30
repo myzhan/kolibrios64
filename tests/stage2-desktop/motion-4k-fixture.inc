@@ -369,6 +369,57 @@ fixture_motion_4k:
         cmp     dword [fixture_motion_direct],238*124-1
         jne     .bad
         call    app_drag_release
+
+        ; Test fresh diagonal keys. All first pixels differ except one
+        ; deliberately planted match. The rest of that tile must change.
+        ; The positive displacement reaches the partial right/bottom
+        ; strips. The negative displacement crosses stripe boundaries.
+        call    app_motion_reserve
+        mov     rdi,[rbp+window_pixels]
+        mov     ecx,3821*997
+        xor     eax,eax
+.diagonal:
+        stosd
+        inc     eax
+        loop    .diagonal
+        mov     rdi,[rbp+window_pixels]
+        mov     dword [rdi+(3*3821+5)*4],0
+        mov     dword [rdi+(3*3821+21)*4],0x80000010
+        mov     r12d,2
+        mov     r13d,40
+        call    .paint
+        mov     dword [app_motion_dx],1
+        mov     dword [app_motion_dy],0
+        inc     r12d
+        call    .cold
+        mov     dword [app_motion_dx],5
+        mov     dword [app_motion_dy],3
+        add     r12d,5
+        add     r13d,3
+        call    .cold
+        cmp     dword [fixture_motion_probes],238*124-1
+        jne     .bad
+        cmp     dword [fixture_compared],364
+        jne     .bad
+        mov     dword [app_motion_dx],-7
+        mov     dword [app_motion_dy],-5
+        sub     r12d,7
+        sub     r13d,5
+        call    .cold
+        cmp     dword [fixture_motion_probes],237*123
+        jne     .bad
+        cmp     dword [fixture_compared],724
+        jne     .bad
+        mov     dword [app_motion_dx],5
+        mov     dword [app_motion_dy],3
+        add     r12d,5
+        add     r13d,3
+        call    .cold
+        cmp     dword [fixture_motion_direct],238*124
+        jne     .bad
+        cmp     dword [fixture_motion_probes],0
+        jne     .bad
+        call    app_drag_release
         lea     rsi,[.ok]
         call    com1_puts
         app_leave
@@ -408,6 +459,7 @@ fixture_motion_4k:
         sub     rsp,40
         mov     dword [fixture_compared],0
         mov     dword [fixture_motion_direct],0
+        mov     dword [fixture_motion_probes],0
         mov     dword [video_tile_helpers],0
         call    app_motion_begin
         imul    eax,r15d,16*8*4
@@ -418,6 +470,7 @@ fixture_motion_4k:
         mov     eax,239*125
         sub     eax,r15d
         sub     eax,[fixture_motion_direct]
+        sub     eax,[fixture_motion_probes]
         cmp     eax,[fixture_compared]
         jne     .bad
         imul    eax,r15d,512
@@ -465,6 +518,8 @@ fixture_motion_4k:
         mov     eax,[fixture_compared]
         call    com1_puthex
         mov     eax,[fixture_motion_direct]
+        call    com1_puthex
+        mov     eax,[fixture_motion_probes]
         call    com1_puthex
         mov     eax,[app_motion_omitted]
         call    com1_puthex

@@ -215,6 +215,22 @@ app_tile_range:
         mov     [rsp+120],r10
         mov     [rsp+96],r8
         mov     [rsp+104],r9
+        ; A recording row is wholly within both clients vertically.
+        ; The optional sample reads only packed, immutable backing data.
+        xor     eax,eax
+        test    r9,r9
+        jz      .probe_ready
+        test    ebp,ebp
+        jz      .probe_ready
+        cmp     qword [app_motion_probe],0
+        je      .probe_ready
+        mov     eax,r14d
+        sub     eax,[video_tile_top]
+        shr     eax,3
+        imul    eax,[app_motion_stride]
+        add     rax,[app_motion_colors]
+.probe_ready:
+        mov     [rsp+160],rax
 .tile:
         mov     r8,[rsp+96]
         test    r8,r8
@@ -266,6 +282,24 @@ app_tile_range:
         lea     ebx,[rbx+rax-APP_TILE_W]
         jmp     .next
 .compare:
+        mov     rax,[rsp+160]
+        test    rax,rax
+        jz      .canvas
+        cmp     ebx,[app_motion_left]
+        jb      .canvas
+        cmp     ebx,[app_motion_right]
+        ja      .canvas
+        mov     ecx,ebx
+        shr     ecx,4
+        cmp     dword [rax+rcx*8+4],1   ; mixed, known and complete
+        jne     .canvas
+        mov     edx,[rax+rcx*8]
+        mov     rax,[app_motion_probe]
+        add     rax,rsi
+        cmp     edx,[rax+rbx*4]         ; C(x,y) vs C(x+dx,y+dy)
+        je      .canvas                 ; one match proves nothing
+        jmp     .changed
+.canvas:
         lea     r8,[rsi+rbx*4]
         lea     r9,[rdi+rbx*4]
         mov     edx,[rsp+32]

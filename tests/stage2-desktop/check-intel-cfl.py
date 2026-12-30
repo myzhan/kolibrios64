@@ -376,8 +376,10 @@ def check(work, bin_dir):
 @@:"""),
         ('app/window-tiles.inc', '.extend_copy:\n        shl     eax,4',
          '.extend_copy:\n        lock add [fixture_motion_direct],eax\n        shl     eax,4'),
-        ('app/window-tiles.inc', '.compare:\n        lea     r8,[rsi+rbx*4]',
-         '.compare:\n        lock inc dword [fixture_compared]\n        lea     r8,[rsi+rbx*4]'),
+        ('app/window-tiles.inc', '.canvas:\n        lea     r8,[rsi+rbx*4]',
+         '.canvas:\n        lock inc dword [fixture_compared]\n        lea     r8,[rsi+rbx*4]'),
+        ('app/window-tiles.inc', '        je      .canvas                 ; one match proves nothing',
+         '        je      .canvas\n        lock inc dword [fixture_motion_probes]'),
         ('app/window-damage.inc', 'app_client_span:', '''app_client_span:
         mov     eax,r8d
         sub     eax,r10d
@@ -542,6 +544,7 @@ align 4
 fixture_replay_pixels dd 0
 fixture_compared dd 0
 fixture_motion_direct dd 0
+fixture_motion_probes dd 0
 fixture_draw_frame db CPU_FRAME_SIZE dup 0
 align 16
 fixture_scale_source rd 257*153
@@ -844,6 +847,8 @@ fixture_regs rb 0xc5000'''),
         assert band == [6732, 363, 7093, 363], band
         print('PASS 3072x256 live band update, repaint, stationary edit and reversal comparisons', band)
         print('PASS 3817x997 motion, 29875 cold vs 363 warm, first reversal 728, 9 panel translations, live edits, edges and helper budget')
+        print('PASS mixed diagonal shifts +5/+3 and -7/-5, 29511 and 29151 source mismatches, '
+              '364 and 724 canvas comparisons, repeated shift reuses all 29512 decisions')
         print('PASS textured drag reuses 29512 copy decisions, 29387 on new aligned shifts both ways, '
               'same first pixel, relearned colors across shifts and edges')
         assert b'REGIONS-4K-OK' in trace and b'REGIONS-4K-FAIL' not in trace, trace[-700:]

@@ -217,6 +217,7 @@ app_drag_title_valid:  db 0
 app_motion_maps:       dq 0
 app_motion_colors:     dq 0
 app_motion_capture:    dq 0
+app_motion_probe:      dq 0
 app_motion_stride:     dd 0
 app_motion_repair:     db 0
 app_motion_reseed:     dd 0

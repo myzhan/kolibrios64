@@ -217,6 +217,7 @@ app_motion_end:
         app_leave
 .finish:
         mov     qword [app_motion_capture],0
+        mov     qword [app_motion_probe],0
         mov     byte [app_motion_active],0
         mov     qword [app_motion_record],0
         mov     qword [app_motion_lookup],0
@@ -272,6 +273,27 @@ app_motion_classify:
 ; Only scan the metadata, before deciding how many workers are needed.
 app_motion_seed:
         app_enter
+        ; Mixed tiles on an unaligned move have no exact counterpart
+        ; in the table. Let each worker test a single translated source
+        ; pixel before accessing the old canvas. A live write makes the
+        ; old destination unreliable, even outside the edited source.
+        cmp     byte [rbp+window_dirty],0
+        jne     .metadata
+        cmp     qword [app_motion_capture],0
+        jne     .metadata
+        mov     eax,[app_motion_dx]
+        mov     edx,[app_motion_dy]
+        test    eax,APP_TILE_W-1
+        jnz     .probe
+        test    edx,APP_TILE_H-1
+        jz      .metadata
+.probe:
+        imul    edx,[rbp+window_width]
+        add     eax,edx
+        cdqe
+        shl     rax,2
+        mov     [app_motion_probe],rax
+.metadata:
         mov     rsi,[app_motion_colors]
         mov     rdi,[app_motion_record]
         mov     r12d,[app_motion_stride]
