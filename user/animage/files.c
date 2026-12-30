@@ -107,7 +107,7 @@ static void paste(void) {
     long items=OS(13,4,0,0,0);
     if(items<=0) return;
     long len=image_item_size(items-1);
-    if(len<28 || len>8*1024*1024) return;
+    if(len<28 || len>64*1024*1024) return;
     if((unsigned long)len>scratch_capacity) {
         if(!allocate(12UL*area+len)) return;
         scratch_capacity=len;
@@ -115,8 +115,8 @@ static void paste(void) {
     Byte *buf=(Byte *)scratch();
     if(OS(13,5,items-1,buf,len)!=len) return;
     unsigned w=get32(buf+8),h=get32(buf+12);
-    if(get32(buf)!=len || get32(buf+4)!=1 || !dimensions(w,h) ||
-       get32(buf+16)!=24 || w*h*3+28!=(unsigned)len) return;
+    if(get32(buf)!=len || get32(buf+4)!=1 || !w || !h || w>65535 || h>65535 ||
+       get32(buf+16)!=24 || 3UL*w*h+28!=(unsigned long)len) return;
     int left=sel?x1:0,top=sel?y1:0;
     /* Clip the destination to the marquee, retaining the clipboard's
      * original pitch when advancing to the next row (menu_instruments.inc). */

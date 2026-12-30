@@ -178,7 +178,7 @@ void region(int action) {
         long count=cmm_clip_count(&revision);
         CmmClipMeta meta;
         long n=count>0 ? cmm_clip_read((dword)count-1,NULL,0,revision,&meta) : 0;
-        if (n<31 || n>8*1024*1024 || meta.type!=1) { message="No clipboard image"; return; }
+        if (n<31 || n>64*1024*1024 || meta.type!=1) { message="No clipboard image"; return; }
         ImgBuffer input(n);
         if (!input.p || cmm_clip_read((dword)count-1,input.p,n,revision,&meta)!=n) return;
         dword *header=(dword *)input.p;
