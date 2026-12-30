@@ -4,14 +4,34 @@ INI_SLOT_BYTES = HOTKEY_RECORD_BYTES + HOTKEY_NAME_BYTES
 INI_INVALID = 4
 INI_PRESENT = 5
 
-import_ini:
-        lea     rdi, [entry]
-        lea     rax, [ini_default]
-        cmp     byte [rdi], 0
-        cmove   rdi, rax
+startup_ini:
+        mov     byte [ini_native], 1
+        lea     rdi, [ini_original]
+        call    ini_read
+        cmp     rax, -3
+        jne     import_ini.loaded
+        ret
+
+ini_read:
         lea     rsi, [ini_buffer]
         mov     edx, INI_CAPACITY
-        call    load_bounded
+        jmp     load_bounded
+
+import_ini:
+        mov     byte [ini_native], 1
+        lea     rdi, [entry]
+        cmp     byte [rdi], 0
+        jne     .read
+        lea     rdi, [ini_original]
+        call    ini_read
+        cmp     rax, -3
+        jne     .loaded
+        ; Keep the old /MYKEY.INI import's short-name preferences.
+        mov     byte [ini_native], 0
+        lea     rdi, [ini_default]
+.read:
+        call    ini_read
+.loaded:
         test    rax, rax
         jle     .failed
         lea     r12, [ini_buffer]
@@ -247,8 +267,11 @@ import_ini:
         add     r12, INI_SLOT_BYTES
         jmp     .next_slot
 .finish:
+        cmp     dword [ini_count], 0
+        je      .apply
         test    r14d, r14d
         jz      .no_bindings
+.apply:
         lea     rsi, [ini_table]
         lea     rdi, [table]
         mov     ecx, HOTKEY_TABLE_BYTES / 8
@@ -371,6 +394,44 @@ ini_decimal:
 ; Resolve legacy /sys and relative application names to native programs.
 ; A nominated path only qualifies when its executable header is native.
 ini_resolve:
+        cmp     byte [ini_native], 0
+        je      .legacy_first
+        call    .original
+        test    rax, rax
+        jnz     .done
+        jmp     .legacy
+.legacy_first:
+        push    rsi
+        call    .legacy
+        pop     rsi
+        test    rax, rax
+        jnz     .done
+.original:
+        ; Relative original paths are rooted at /SYS/ even when the INI
+        ; is in a settings directory. Preserve full paths with spaces.
+        cmp     byte [rsi], '/'
+        je      .verify
+        cmp     word [rsi + 1], ':/'
+        je      .verify
+        push    rsi
+        lea     rdi, [ini_path]
+        mov     eax, '/SYS'
+        stosd
+        mov     al, '/'
+        stosb
+        mov     ecx, HOTKEY_PATH_BYTES - 6
+        call    copy_bounded_text
+        cmp     byte [rsi + rax], 0
+        jne     .over
+        lea     rsi, [ini_path]
+        call    .verify
+        pop     rsi
+.done:
+        ret
+.over:
+        pop     rsi
+        jmp     .bad
+.legacy:
         cmp     byte [rsi], 0
         je      .bad
         cmp     word [rsi + 1], ':/'
@@ -527,6 +588,7 @@ ini_cp866:
         dw 0x0401, 0x0451, 0x0404, 0x0454, 0x0407, 0x0457, 0x040e, 0x045e
         dw 0x00b0, 0x2219, 0x00b7, 0x221a, 0x2116, 0x00a4, 0x25a0, 0x00a0
 
+ini_original db '/SYS/SETTINGS/MYKEY.INI', 0
 ini_default  db '/MYKEY.INI', 0
 ini_main     db 'main', 0
 ini_keynum   db 'keynum', 0

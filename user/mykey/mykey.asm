@@ -15,7 +15,11 @@ unicode_metadata_end:
         align 8
 unicode_validate dq 0
 
-TEXT_CYRILLIC_UTF8 = 1
+TEXT_UNICODE_UTF8 = 1
+HTTP_UNICODE_KEYS = 1
+LINE_EDIT_UTF8 = 1
+include '../common/screen.inc'
+include '../common/clipboard.inc'
 include '../common/window.inc'
 include '../common/events.inc'
 include '../common/system.inc'
@@ -34,7 +38,16 @@ frame           rd CLIENT_W * CLIENT_H
 table           rb HOTKEY_TABLE_BYTES
 selection       rd 1
 first_row       rd 1
-length          rd 1
+input_len       rd 1
+first_col       rd 1
+cursor          rd 1
+field_column    rd 1
+control_down    rb 1
+select_all      rb 1
+adding          rb 1
+name_view       rb HOTKEY_PATH_BYTES
+paste_buffer    rb COMMAND_PASTE_BYTES
+paste_scratch   rb COMMAND_PASTE_BYTES
 message         rq 1
 mode            db 1
 entry           rb HOTKEY_PATH_BYTES
@@ -44,6 +57,7 @@ ini_utf8        rb INI_CAPACITY * 3 + 1
 ini_slots       rb INI_SLOTS * (HOTKEY_RECORD_BYTES + HOTKEY_NAME_BYTES)
 ini_table       rb HOTKEY_TABLE_BYTES
 ini_path        rb HOTKEY_PATH_BYTES
+ini_native      rb 1
 ini_header      rq 1
 ini_count       rd 1
 ini_message     rb 64
@@ -52,6 +66,22 @@ end virtual
 start:
         cld
         call    read_table
+        ; An existing native table (including a deliberately cleared one)
+        ; takes priority. Preview the original installation's INI otherwise.
+        lea     rdi, [native_table]
+        xor     esi, esi
+        mov     eax, 4
+        syscall
+        cmp     rax, -3
+        je      .startup
+        test    rax, rax
+        js      .paint
+        mov     rdi, rax
+        mov     eax, 6
+        syscall
+        jmp     .paint
+.startup:
+        call    startup_ini
 .paint:
         call    draw_editor
 .wait:
@@ -68,7 +98,31 @@ start:
         jz      .wait
         cmp     byte [mode], 0
         jne     .wait
+        movzx   ecx, ax
         shr     eax, 16
+        cmp     eax, 30
+        jae     .fields
+        sub     ecx, 80
+        cmp     ecx, 5*56
+        jae     .wait
+        cmp     ecx, 56
+        jb      .add
+        cmp     ecx, 2*56
+        jb      .reload
+        cmp     ecx, 3*56
+        jb      .save
+        cmp     ecx, 4*56
+        jb      .read_ini
+        jmp     .export
+.fields:
+        cmp     eax, 232
+        jb      .rows
+        cmp     eax, 248
+        jb      .program
+        cmp     eax, 264
+        jb      .arguments
+        jmp     .wait
+.rows:
         sub     eax, ROW_TOP
         cmp     eax, VISIBLE_ROWS * ROW_HEIGHT
         jae     .wait
@@ -76,8 +130,9 @@ start:
         add     eax, [first_row]
         jmp     .select
 .key:
-        mov     eax, SYS_READ_KEY
-        syscall
+        call    http_read_key
+        test    edx, edx
+        jz      .wait
         test    edx, 0x80
         jnz     .wait
         cmp     byte [mode], 1
@@ -102,6 +157,10 @@ start:
         je      .name
         cmp     edx, 0x42
         je      .import
+        cmp     edx, 0x43
+        je      .export
+        cmp     edx, 0x152
+        je      .add
         cmp     edx, 0x153
         je      .delete
         xor     eax, eax
@@ -133,7 +192,32 @@ start:
         cmp     ecx, eax
         cmovl   ecx, eax
         mov     [first_row], ecx
-        jmp     .paint
+        cmp     byte [adding], 0
+        je      .paint
+        jmp     .capture
+.add:
+        ; The original Add workflow captures a new key and then its name.
+        xor     eax, eax
+.free:
+        mov     ebx, eax
+        call    record_at
+        mov     eax, ebx
+        cmp     dword [rbp + HOTKEY_CHORD], 0
+        jne     .next
+        cmp     byte [rbp + HOTKEY_PATH], 0
+        jne     .next
+        cmp     byte [rbp + HOTKEY_ARGS], 0
+        jne     .next
+        cmp     byte [r14], 0
+        jne     .next
+        mov     byte [adding], 1
+        jmp     .select
+.next:
+        inc     eax
+        cmp     eax, HOTKEY_LIMIT
+        jb      .free
+        lea     rax, [full]
+        jmp     .message
 .capture:
         mov     edx, HOTKEY_CAPTURE_EXACT
         jmp     .capture_start
@@ -148,7 +232,7 @@ start:
         jmp     .paint
 .capture_key:
         cmp     edx, 1
-        je      .stop_capture
+        je      .cancel_capture
         mov     esi, HOTKEY_CAPTURE_READ
         call    hotkey_service
         test    eax, eax
@@ -158,11 +242,17 @@ start:
         call    record_at
         mov     [rbp + HOTKEY_CHORD], ebx
         call    mark_dirty
+        jmp     .stop_capture
+.cancel_capture:
+        mov     byte [adding], 0
 .stop_capture:
         mov     esi, HOTKEY_CAPTURE
         xor     edx, edx
         call    hotkey_service
-        jmp     .dismiss
+        cmp     byte [adding], 0
+        je      .dismiss
+        mov     byte [adding], 0
+        jmp     .name
 .program:
         mov     byte [mode], 2
         jmp     .prompt
@@ -172,44 +262,55 @@ start:
 .name:
         mov     byte [mode], 4
         jmp     .prompt
+.read_ini:
+        mov     byte [entry], 0
+        call    import_ini
+        jmp     .paint
+.export:
+        mov     byte [mode], 6
+        jmp     .paint
 .import:
         mov     byte [mode], 5
-.prompt:
         mov     byte [entry], 0
-        mov     dword [length], 0
+        jmp     .focus
+.prompt:
+        mov     eax, [selection]
+        call    record_at
+        lea     rsi, [rbp + HOTKEY_PATH]
+        cmp     byte [mode], 2
+        je      .copy
+        lea     rsi, [rbp + HOTKEY_ARGS]
+        cmp     byte [mode], 3
+        je      .copy
+        mov     rsi, r14
+.copy:
+        lea     rdi, [entry]
+        mov     ecx, HOTKEY_PATH_BYTES - 1
+        call    copy_bounded_text
+.focus:
+        lea     rsi, [entry]
+        call    field_from_string
         jmp     .paint
 .edit_key:
         cmp     edx, 1
         je      .dismiss
-        cmp     edx, 0x1c
+        cmp     dl, 0x1c
         je      .submit
-        mov     ecx, [length]
-        cmp     edx, 0x0e
-        je      .backspace
-        cmp     al, 32
-        jb      .wait
-        cmp     al, 126
-        ja      .wait
-        mov     edi, HOTKEY_PATH_BYTES - 1
-        mov     esi, HOTKEY_NAME_CHARS
+        cmp     byte [mode], 6
+        je      .wait
+        lea     rdi, [entry]
+        mov     r9d, HOTKEY_PATH_BYTES - 1
+        mov     ecx, HOTKEY_NAME_BYTES - 1
         cmp     byte [mode], 4
-        cmove   edi, esi
-        cmp     ecx, edi
-        jae     .wait
-        lea     rdi, [entry]
-        mov     [rdi + rcx], al
-        inc     ecx
-        jmp     .changed
-.backspace:
-        test    ecx, ecx
-        jz      .wait
-        dec     ecx
-.changed:
-        mov     [length], ecx
-        lea     rdi, [entry]
-        mov     byte [rdi + rcx], 0
+        cmove   r9d, ecx
+        call    http_field_key
         jmp     .paint
 .submit:
+        cmp     byte [mode], 6
+        jne     .submit_field
+        call    export_ini
+        jmp     .dismiss
+.submit_field:
         mov     eax, [selection]
         call    record_at
         lea     rdi, [rbp + HOTKEY_PATH]
@@ -220,7 +321,26 @@ start:
         je      .store_field
         mov     rdi, r14
         cmp     byte [mode], 4
-        je      .store_field
+        jne     .import_field
+        ; Count characters, not UTF-8 bytes, for the original name limit.
+        xor     ecx, ecx
+        mov     ebx, HOTKEY_NAME_CHARS
+        lea     rdi, [entry]
+.count_name:
+        cmp     ecx, [input_len]
+        jae     .name_ok
+        dec     ebx
+        js      .long_name
+        call    line_next
+        jmp     .count_name
+.name_ok:
+        mov     rdi, r14
+        jmp     .store_field
+.long_name:
+        lea     rax, [too_long]
+        mov     [message], rax
+        jmp     .dismiss
+.import_field:
         call    import_ini
         jmp     .dismiss
 .store_field:
@@ -233,7 +353,7 @@ start:
         rep stosq
         mov     rdi, rdx
         lea     rsi, [entry]
-        mov     ecx, [length]
+        mov     ecx, [input_len]
         inc     ecx
         rep movsb
         call    mark_dirty
@@ -265,7 +385,9 @@ start:
         call    read_table
         jmp     .paint
 .report_failure:
+        mov     byte [adding], 0
         lea     rax, [failed]
+.message:
         mov     [message], rax
         jmp     .paint
 .exit:
@@ -312,6 +434,16 @@ draw_editor:
         canvas_box 0, 0, CLIENT_W, 30, COLOR_PANEL
         canvas_text 12, 7, COLOR_TITLE, heading
         canvas_text 376, 7, COLOR_TITLE, program_heading
+        canvas_box 80, 3, 52, 24, COLOR_SELECTED
+        canvas_text 94, 7, COLOR_TEXT, add_button
+        canvas_box 136, 3, 52, 24, COLOR_SELECTED
+        canvas_text 146, 7, COLOR_TEXT, load_button
+        canvas_box 192, 3, 52, 24, COLOR_SELECTED
+        canvas_text 202, 7, COLOR_TEXT, save_button
+        canvas_box 248, 3, 52, 24, COLOR_SELECTED
+        canvas_text 254, 7, COLOR_TEXT, read_button
+        canvas_box 304, 3, 52, 24, COLOR_SELECTED
+        canvas_text 310, 7, COLOR_TEXT, write_button
         mov     r12d, [first_row]
         mov     r13d, ROW_TOP
 .row:
@@ -356,6 +488,9 @@ draw_editor:
         mov     rcx, [message]
         cmp     byte [mode], 0
         je      .status
+        lea     rcx, [export_prompt]
+        cmp     byte [mode], 6
+        je      .status
         lea     rcx, [capture_prompt]
         cmp     byte [mode], 1
         je      .status
@@ -376,7 +511,23 @@ draw_editor:
         call    draw_text
         cmp     byte [mode], 2
         jb      .help
-        canvas_text 12, 288, COLOR_TEXT, entry
+        cmp     byte [mode], 6
+        je      .help
+        lea     rdi, [entry]
+        mov     edx, 76
+        call    http_field_view
+        mov     edx, [field_column]
+        shl     edx, 3
+        cmp     byte [select_all], 0
+        je      .caret
+        test    edx, edx
+        jz      .caret
+        canvas_box 12, 288, edx, 16, COLOR_SELECTED
+.caret:
+        mov     edi, [field_column]
+        lea     edi, [rdi*8+12]
+        canvas_box edi, 304, 6, 2, COLOR_TITLE
+        canvas_text 12, 288, COLOR_TEXT, name_view
         jmp     present_canvas
 .help:
         canvas_text 12, 284, COLOR_MUTED, help
@@ -385,18 +536,27 @@ draw_editor:
 
 include 'key-names.inc'
 include 'import-ini.inc'
+include 'export-ini.inc'
+native_table    db '/MYKEY.DAT',0
+add_button      db 'Add',0
+load_button     db 'Load',0
+save_button     db 'Save',0
+read_button     db '< INI',0
+write_button    db '> INI',0
+full            db 'All shortcut slots are in use.',0
+too_long        db 'Use up to 31 characters in a shortcut name.',0
 
 heading         db 'Hotkeys', 0
 program_heading db 'Name or program path', 0
 path_heading    db 'Program', 0
 args_heading    db 'Arguments', 0
 help            db 'F1 Exact  F6 Either side  F2 Path  F3 Args  F7 Name', 0
-help_more       db 'F4 Save  F5 Load  F8 Import INI  Del Clear  Home/End', 0
+help_more       db 'F4 Save  F5 Load  F8 Import INI  F9 Export INI  Del Clear  Home/End', 0
 capture_prompt  db 'Press a key combination (Esc cancels).', 0
 program_prompt  db 'Absolute program path (Enter to apply).', 0
 args_prompt     db 'Program arguments (Enter to apply).', 0
 name_prompt     db 'Shortcut name (blank uses the program path).', 0
-ini_prompt      db 'INI path (Enter uses /MYKEY.INI).', 0
+ini_prompt      db 'INI path (Enter uses /SYS/SETTINGS/MYKEY.INI or /MYKEY.INI).', 0
 loaded          db 'Active shortcuts loaded.', 0
 dirty           db 'Unsaved changes.', 0
 saved           db 'Shortcuts saved.', 0
@@ -405,3 +565,10 @@ digits          db '0123456789ABCDEF'
 
 include '../common/fileio.inc'
 include '../common/canvas.inc'
+
+include '../common/line-edit.inc'
+include '../common/http-fields.inc'
+include '../common/line-paste.inc'
+include '../common/clipboard-snapshot.inc'
+include '../common/clipboard-text.inc'
+include '../common/utf8.inc'
