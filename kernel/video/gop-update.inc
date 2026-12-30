@@ -21,6 +21,7 @@ video_gop_seed:
         lea     rdi, [video_gop_columns]
         mov     ecx, r14d
         rep     movsd
+        call    video_prepare_shuffle
         ; The viewport is fixed until the next seed. Share inverse maps
         ; across all spans and workers, including empty downscaled cells.
         mov     ecx,[video_logical_width]
@@ -66,6 +67,9 @@ VIDEO_SCAN_SCALED = 1
 VIDEO_SCAN_PUBLISH = 2
 VIDEO_SCAN_TILES = 3
 VIDEO_SCAN_UPLOAD = 4
+VIDEO_SCAN_SHUFFLE = 5
+
+include 'gop-shuffle.inc'
 
 video_gop_update:
         video_enter
@@ -94,6 +98,13 @@ video_gop_update:
         test    byte [video_gop_origin],15
         jz      video_gop_native
 .scaled:
+        cmp     byte [video_shuffle_ready],1
+        jne     .scalar
+        cmp     byte [app_tasks_ready],0
+        je      .scalar
+        mov     byte [video_scan_task],VIDEO_SCAN_SHUFFLE
+        jmp     video_submit_simd
+.scalar:
         mov     byte [video_scan_task],VIDEO_SCAN_SCALED
         call    video_submit_ranges
         video_leave
@@ -218,6 +229,12 @@ video_scan_range:
         add     r11,rbp
         lea     r11,[r11+r8*4]
         mov     rdi,[rsp+24]
+        cmp     byte [video_scan_task],VIDEO_SCAN_SHUFFLE
+        jne     .scalar
+        call    video_shuffle_row
+        mov     r8,[rsp+24]
+        jmp     .copy
+.scalar:
         cmp     dword [video_gop_format],VIDEO_FMT_RGBX
         je      .convert
         cmp     ecx,[video_gop_fit_width]
@@ -304,11 +321,12 @@ video_scan_range:
 video_stream_frame:
         video_enter
 video_gop_native:
+        mov     byte [video_scan_task],VIDEO_SCAN_NATIVE
+video_submit_simd:
         ; Preserve the interrupted SSE state. No MXCSR changes or FP math.
         sub     rsp,32
         movdqu  [rsp+32],xmm0
         movdqu  [rsp+48],xmm1
-        mov     byte [video_scan_task],VIDEO_SCAN_NATIVE
         call    video_submit_ranges
         movdqu  xmm0,[rsp+32]
         movdqu  xmm1,[rsp+48]

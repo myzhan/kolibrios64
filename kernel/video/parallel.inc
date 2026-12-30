@@ -81,6 +81,15 @@ video_smp_enter_ap:
         movdqu  [rsp+32],xmm0
         movdqu  [rsp+48],xmm1
         xor     r14d,r14d
+        cmp     byte [video_scan_task],VIDEO_SCAN_SHUFFLE
+        jne     .publish
+        ; A helper without SSSE3 must decline before claiming a stripe.
+        mov     eax,1
+        cpuid
+        bt      ecx,9
+        jnc     .done
+        jmp     .take
+.publish:
         cmp     byte [video_scan_task],VIDEO_SCAN_PUBLISH
         jne     .take
         ; The BSP validated its own cache line size and instruction set.

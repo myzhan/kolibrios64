@@ -52,6 +52,26 @@ fixture_scaled:
         mov     byte [video_gpu_dirty],0
         cmp     dword [video_gop_pitch],1040
         je      .native
+        mov     al,[video_shuffle_ready]
+        mov     [rsp+33],al
+        ; No plan is needed for unscaled BGRX or >2:1 reduction.
+        mov     edx,[video_gop_width]
+        cmp     edx,1023
+        jne     .ratio
+        cmp     dword [video_gop_format],VIDEO_FMT_BGRX
+        je      .no_plan
+.ratio:
+        cmp     edx,511
+        je      .no_plan
+        cmp     al,1
+        jne     .bad
+        call    .check_loads
+        jc      .bad
+        jmp     .passes
+.no_plan:
+        test    al,al
+        jnz     .bad
+.passes:
         mov     r15d,4
 .again:
         cmp     r15d,2
@@ -98,8 +118,43 @@ fixture_scaled:
 .full:
         mov     byte [video_gop_present_kind],1
 .update:
+        ; The same three dense rectangles run with and without the plan.
+        mov     al,[rsp+33]
+        cmp     r15d,3
+        jne     @f
+        xor     eax,eax
+@@:
+        mov     [video_shuffle_ready],al
+        mov     dword [fixture_shuffle_pixels],0
+        pcmpeqd xmm0,xmm0
+        pxor    xmm1,xmm1
         call    video_gop_update
         sfence
+        pmovmskb eax,xmm0
+        cmp     eax,0xffff
+        jne     .bad
+        pmovmskb eax,xmm1
+        test    eax,eax
+        jnz     .bad
+        cmp     byte [video_shuffle_ready],0
+        je      .scalar
+        cmp     byte [video_scan_task],VIDEO_SCAN_SHUFFLE
+        jne     .bad
+        cmp     r15d,4
+        jne     .count_bytes
+        cmp     dword [fixture_shuffle_pixels],0
+        je      .bad
+        cmp     dword [video_gop_width],2048
+        jne     .count_bytes
+        cmp     dword [fixture_shuffle_pixels],160*3*2*768
+        jne     .bad
+        jmp     .count_bytes
+.scalar:
+        cmp     byte [video_scan_task],VIDEO_SCAN_SCALED
+        jne     .bad
+        cmp     dword [fixture_shuffle_pixels],0
+        jne     .bad
+.count_bytes:
         mov     eax,160*3*768*4
         cmp     r15d,4
         je      .count
@@ -167,6 +222,12 @@ fixture_scaled:
         lea     rsi,[.ok]
         jmp     .report
 .bad:
+        mov     eax,[video_gop_width]
+        call    com1_puthex
+        mov     eax,r15d
+        call    com1_puthex
+        mov     eax,[fixture_shuffle_pixels]
+        call    com1_puthex
         lea     rsi,[.fail]
 .report:
         call    com1_puts
@@ -184,6 +245,30 @@ fixture_scaled:
         pop     qword [video_gop_width]
         video_leave
 .skip:
+        ret
+; Check all groups including the last (which can be missed by a
+; sparsely damaged frame). A masked-out byte must not cause a load
+; outside the visible row even if allocation padding would hide it.
+.check_loads:
+        mov     ecx,[video_gop_width]
+        and     ecx,not 3
+        mov     edi,[video_logical_width]
+        shl     edi,2
+.group:
+        sub     ecx,4
+        mov     edx,[video_shuffle_offset+rcx]
+        shr     edx,1
+        sbb     eax,eax
+        and     eax,16
+        lea     eax,[rdx+rax+16]
+        cmp     edi,eax
+        jb      .invalid
+        test    ecx,ecx
+        jnz     .group
+        clc
+        ret
+.invalid:
+        stc
         ret
 .reference:
         sub     rsp,56
@@ -362,6 +447,10 @@ fixture_scaled:
         dd 607,357,624,VIDEO_FMT_RGBX,1024
         dd 1023,768,1041,VIDEO_FMT_BGRX,1023
         dd 2048,1536,2064,VIDEO_FMT_BGRX,1024
+        dd 2048,1536,2064,VIDEO_FMT_RGBX,1024
+        dd 997,743,1013,VIDEO_FMT_BGRX,1024
+        dd 511,311,520,VIDEO_FMT_RGBX,1024
+        dd 1023,768,1041,VIDEO_FMT_RGBX,1023
 .starts dd 864,0,416
-.ok db 'SCALED-STRIPES-OK',13,10,0
+.ok db 'SCALED-STRIPES-OK',13,10,'SHUFFLE-ROWS-OK',13,10,0
 .fail db 'SCALED-STRIPES-FAIL',13,10,0

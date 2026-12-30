@@ -115,7 +115,8 @@ def machine(art, output, disk):
     launcher = hw['launcher']
     esp = launcher['make_esp'](str(art), str(output))
     shutil.copyfile(disk, Path(esp) / 'EFI/RAMDISK.IMG')
-    cfg = SimpleNamespace(qemu='qemu-system-x86_64', cpu='qemu64,+popcnt', mem=512,
+    features = '+ssse3' if art.name == 'panel' else '-ssse3'
+    cfg = SimpleNamespace(qemu='qemu-system-x86_64', cpu='qemu64,+popcnt,'+features, mem=512,
                           smp=4, disk=None, desktop=True, display='none', hold_power=True, pcm_device='hda',
                           pcm_audio=f'wav,path={art / "stereo.wav"},out.frequency=48000')
     cmd = launcher['qemu_argv'](cfg, str(art), esp, machine='q35')
@@ -250,6 +251,11 @@ def check(work, bin_dir):
         # Count stores at the physical copy, separately from logical damage.
         ('video/gop-update.inc', '        mov     ecx, [rsp]\n        rep     movsd',
          '        mov     ecx, [rsp]\n        lock add [fixture_scaled_pixels],ecx\n        rep     movsd'),
+        # Count actual vectorized columns once per run, before vertical reuse.
+        ('video/gop-shuffle.inc', '.vector:', '''        mov     eax,esi
+        sub     eax,ecx
+        lock add [fixture_shuffle_pixels],eax
+.vector:'''),
         ('video/gop-update.inc', 'video_gop_native:', """video_gop_native:
         mov     qword [fixture_compare_bytes],0"""),
         ('video/gop-update.inc', 'video_native_range:', """video_native_range:
@@ -262,6 +268,8 @@ def check(work, bin_dir):
         ('video/gop-update.inc', '        add     ecx,32', """        add     ebx,32
         add     ecx,32"""),
         ('video/gop-update.inc', '.done:\n        video_leave', """.done:
+        cmp     byte [video_scan_task],VIDEO_SCAN_NATIVE
+        jne     .skip_trace
         cmp     byte [cfl_flip_copy],0
         je      .compare
         call    fixture_flip_pixels
@@ -442,6 +450,7 @@ fixture_upload_root dq 0
 fixture_upload_leaves dd 0
 align 4
 fixture_scaled_pixels dd 0
+fixture_shuffle_pixels dd 0
 fixture_upload_reports dd 0
 fixture_upload_helpers dd 0
 fixture_upload_dense dd 0
@@ -755,6 +764,8 @@ fixture_regs rb 0xc5000'''),
         assert b'SCALE-4K-OK' in trace and b'SCALE-4K-FAIL' not in trace, trace[-700:]
         print('PASS 4K maximized SMP matches full fit, one source pixel, 13x13 target, 832 damage bytes')
         assert b'SCALED-STRIPES-OK' in trace and b'SCALED-STRIPES-FAIL' not in trace, trace[-700:]
+        assert b'SHUFFLE-ROWS-OK' in trace, trace[-700:]
+        print('PASS SSSE3 and scalar parity, edge clamps, padded pitch, XMM preservation and 737280 vector pixels per 2x pass')
         assert b'NATIVE-MASKS-OK' in trace, trace[-700:]
         assert b'RGBX-MASKS-OK' in trace, trace[-700:]
         print('PASS padded native BGRX and RGBX, 65536 masks per format, pair guards, 32-byte tails and streaming')
