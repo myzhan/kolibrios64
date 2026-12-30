@@ -948,7 +948,7 @@ struct TCCState {
 #define VT_IMPORT  0x00004000  /* win32: extern data imported from dll */
 #define VT_EXPORT  0x00008000  /* win32: data exported from dll */
 #define VT_WEAK    0x00010000  /* weak symbol */
-#define VT_TLS     0x00040000  /* thread-local storage */
+#define VT_ATOMIC  0x00040000  /* scalar atomic qualifier */
 #define VT_VIS_SHIFT    19     /* shift for symbol visibility, overlapping
 				  bitfield values, because bitfields never
 				  have linkage and hence never have

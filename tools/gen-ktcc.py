@@ -74,6 +74,10 @@ overflow_builtins += [(sign+op+suffix+'_overflow', op.upper(),
                       for op in ('add', 'sub', 'mul') for sign in ('s', 'u')
                       for suffix, kind in (('', 'VT_INT'), ('l', 'VT_LLONG'), ('ll', 'VT_LLONG'))]
 atomic_builtins = {
+    'c11_atomic_init': 'INIT', 'c11_atomic_store': 'STORE', 'c11_atomic_load': 'LOAD',
+    'c11_atomic_exchange': 'EXCHANGE', 'c11_atomic_compare_exchange_strong': 'CAS_EXPECT',
+    'c11_atomic_compare_exchange_weak': 'CAS_EXPECT', 'c11_atomic_thread_fence': 'FENCE',
+    'c11_atomic_signal_fence': 'SIGNAL', 'atomic_is_lock_free': 'LOCK_FREE',
     'sync_synchronize': 'FENCE', 'sync_lock_test_and_set': 'EXCHANGE',
     'sync_lock_release': 'CLEAR', 'sync_val_compare_and_swap': 'CAS_OLD',
     'sync_bool_compare_and_swap': 'CAS_BOOL', 'atomic_load_n': 'LOAD',
@@ -82,6 +86,8 @@ atomic_builtins = {
     'atomic_signal_fence': 'SIGNAL', 'atomic_test_and_set': 'TEST', 'atomic_clear': 'CLEAR',
 }
 for op in ('add', 'sub', 'and', 'or', 'xor', 'nand'):
+    if op != 'nand':
+        atomic_builtins[f'c11_atomic_fetch_{op}'] = op.upper()
     atomic_builtins.update({f'sync_fetch_and_{op}': op.upper(), f'atomic_fetch_{op}': op.upper(),
                             f'sync_{op}_and_fetch': op.upper(), f'atomic_{op}_fetch': op.upper()})
 fp_builtins = {}
@@ -158,6 +164,8 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
 #ifdef I386_ASM_16
     a32 = o32 = 0;""")
             if f.name=='x86_64-gen.c':
+                s=s.replace('ft &= ~(VT_VOLATILE | VT_CONSTANT);',
+                            'ft &= ~(VT_VOLATILE | VT_CONSTANT | VT_ATOMIC);')
                 # Capture the actual end of the named arguments, including
                 # any implicit structure-return pointer and stack padding.
                 # Keep the original frame layout for __va_start.
@@ -470,6 +478,10 @@ static int k64_has_builtin(int id)
         } else {
 '''+s[last:]
             if f.name=='tcc.h':
+                # This frontend has no TLS backend. Dedicate its unused
+                # qualifier bit below the bit-field position instead.
+                s=s.replace('#define VT_TLS     0x00040000  /* thread-local storage */',
+                            '#define VT_ATOMIC  0x00040000  /* scalar atomic qualifier */')
                 # Use the spare bits in Attribute for byte alignments up
                 # to a page, keeping the attribute word at 32 bits.
                 s=s.replace('aligned       : 5, /* alignement (0..16) */',
@@ -527,6 +539,7 @@ static int k64_has_builtin(int id)
      DEF(TOK_K64_ALLOCA, "__builtin_alloca")
      DEF(TOK_K64_ALLOCA_ALIGN, "__builtin_alloca_with_align")
      DEF(TOK_K64_ALLOCA_MAX, "__builtin_alloca_with_align_and_max")
+     DEF(TOK_K64_ATOMIC, "_Atomic")
      DEF(TOK_K64_ALIGNAS, "_Alignas")
      DEF(TOK_K64_ALIGNOF, "_Alignof")'''+''.join(
                     f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")'
@@ -752,7 +765,7 @@ static void k64_mixed_va(CType *type, int gp_offset, int align);
                     for name, op, kind in overflow_builtins))
                 s=insert_gen('    case TOK_builtin_expect:',before=''.join(
                     f'    case TOK_k64_{name}: k64_atomic(K64_A_{op}, '
-                    f'{int(name.startswith("atomic_"))}, {int(name.endswith("_fetch"))}); break;\n'
+                    f'{2 if name.startswith("c11_") else int(name.startswith("atomic_"))}, {int(name.endswith("_fetch"))}); break;\n'
                     for name, op in atomic_builtins.items()))
                 s=insert_gen('    case TOK_builtin_expect:', before=''.join(
                     f'    case TOK_builtin_{name}:\n' for name in control_builtins)+
@@ -959,6 +972,70 @@ static void k64_mixed_va(CType *type, int gp_offset, int align);
                 # reveals the object type, including array and pointer.
                 s=insert_gen('static void k64_static_assert(void);',
                              before=(app/'alignas.c').read_text()+'\n')
+                # Keep atomicity on declared lvalues until the point of
+                # assignment. The converted scalar result is unqualified.
+                s=insert_gen('ST_FUNC void vstore(void)\n{', before='''
+static void k64_atomic_assign(int op, int post);
+''')
+                s=insert_gen('    ft = vtop[-1].type.t;', after='''
+    if (ft & VT_ATOMIC) {
+        k64_atomic_assign('=', 0);
+        return;
+    }''')
+                s=insert_gen('    vdup(); /* save lvalue */', before='''    if (vtop->type.t & VT_ATOMIC) {
+        vpushi(1);
+        k64_atomic_assign(c > TOK_MID ? '+' : '-', post);
+        return;
+    }
+''')
+                s=insert_gen('        t = tok;\n        next();\n        if (t == \'=\') {', before='''        if (vtop->type.t & VT_ATOMIC) {
+            t = tok;
+            next();
+            expr_eq();
+            k64_atomic_assign(t == '=' ? t : t & 0x7f, 0);
+            return;
+        }
+''')
+                s=insert_gen('        case TOK_EXTENSION:\n            /* currently, we really ignore extension */',
+                             before='''        case TOK_K64_ATOMIC:
+            next();
+            if (tok == '(') {
+                AttributeDef atom;
+                int id;
+                next();
+                if (!parse_btype(&type1, &atom))
+                    tcc_error("expected a type in _Atomic");
+                /* An empty abstract function argument list is otherwise
+                   parsed as a grouping by this version of TinyCC. */
+                if (tok == '(') {
+                    next();
+                    if (tok == ')')
+                        tcc_error("atomic function type");
+                    unget_tok('(');
+                }
+                type_decl(&type1, &atom, &id, TYPE_ABSTRACT);
+                skip(')');
+                if ((type1.t & (VT_STORAGE | VT_ATOMIC | VT_CONSTANT | VT_VOLATILE)) ||
+                    (t & VT_ATOMIC))
+                    tcc_error("invalid qualified atomic type");
+                type1.t |= VT_ATOMIC;
+                goto basic_type2;
+            }
+            t |= VT_ATOMIC;
+            break;
+''')
+                s=insert_gen('    type->t = t;\n    return type_found;', before='''    if ((t & VT_ATOMIC) && ((t & (VT_ARRAY | VT_VLA)) ||
+        (!is_integer_btype(t & VT_BTYPE) && (t & VT_BTYPE) != VT_BOOL &&
+         (t & VT_BTYPE) != VT_PTR && (t & VT_BTYPE) != VT_ENUM)))
+        tcc_error("expected a scalar integer or pointer atomic type");
+''')
+                s=insert_gen('            qualifiers |= VT_CONSTANT;\n            goto redo;', after='''
+        case TOK_K64_ATOMIC:
+            qualifiers |= VT_ATOMIC;
+            goto redo;''')
+                s=s.replace('t1 &= ~(VT_CONSTANT | VT_VOLATILE);\n        t2 &= ~(VT_CONSTANT | VT_VOLATILE);',
+                            't1 &= ~(VT_CONSTANT | VT_VOLATILE | VT_ATOMIC);\n'
+                            '        t2 &= ~(VT_CONSTANT | VT_VOLATILE | VT_ATOMIC);')
                 s=insert_gen('        case TOK_EXTENSION:\n            /* currently, we really ignore extension */',
                              before='''        case TOK_K64_ALIGNAS:
             k64_alignas(ad);
@@ -987,6 +1064,13 @@ static void k64_mixed_va(CType *type, int gp_offset, int align);
                              before='            k64_object_alignment(&type, &ad, v, l);\n')
                 s=insert_gen('                    if (ad1.a.aligned) {',
                              before='                    k64_apply_alignment(&type1, &ad1, bit_size >= 0);\n')
+                s=insert_gen('                    k64_apply_alignment(&type1, &ad1, bit_size >= 0);', after='''
+                    if (type1.t & VT_ATOMIC) {
+                        if (bit_size >= 0)
+                            tcc_error("atomic bit-field");
+                        if (ad1.a.aligned < align)
+                            ad1.a.aligned = align;
+                    }''')
                 s=insert_gen('    s->asm_label = 0;',
                              after='\n    s->object_align = s->strict_align = s->initialized = 0;')
                 s=s.replace('                    if (!has_init)\n                        goto no_alloc;',

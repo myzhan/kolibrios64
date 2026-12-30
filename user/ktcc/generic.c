@@ -47,7 +47,7 @@ static int k64_query_type(CType *type)
     }
     if (complex_type && !is_float(type->t))
         tcc_error("expected floating type with _Complex");
-    type->t &= ~(VT_CONSTANT | VT_VOLATILE);
+    type->t &= ~(VT_CONSTANT | VT_VOLATILE | VT_ATOMIC);
     return complex_type;
 }
 
@@ -219,7 +219,7 @@ static void k64_generic(void)
     control = vtop->type;
     vpop();
     convert_parameter_type(&control);
-    control.t &= ~VT_VLA;
+    control.t &= ~(VT_VLA | VT_ATOMIC);
     if (control.t & VT_BITFIELD)
         control.t &= ~(VT_BITFIELD | (0xfff << VT_STRUCT_SHIFT));
     do {

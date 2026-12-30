@@ -369,7 +369,7 @@ void load(int r, SValue *sv)
     ft = sv->type.t & ~VT_DEFSIGN;
     fc = sv->c.i;
 
-    ft &= ~(VT_VOLATILE | VT_CONSTANT);
+    ft &= ~(VT_VOLATILE | VT_CONSTANT | VT_ATOMIC);
 
 #ifndef TCC_TARGET_PE
     if ((fr & (VT_VALMASK | VT_SYM | VT_LVAL)) == (VT_CONST | VT_LVAL)) {
@@ -541,7 +541,7 @@ void store(int r, SValue *v)
     ft = v->type.t;
     fc = v->c.i;
     fr = v->r & VT_VALMASK;
-    ft &= ~(VT_VOLATILE | VT_CONSTANT);
+    ft &= ~(VT_VOLATILE | VT_CONSTANT | VT_ATOMIC);
     bt = ft & VT_BTYPE;
 
 #ifndef TCC_TARGET_PE

@@ -2304,8 +2304,8 @@ static int compare_types(CType *type1, CType *type2, int unqualified)
     t2 &= ~VT_LP64_LONG;
     if (unqualified) {
         /* strip qualifiers before comparing */
-        t1 &= ~(VT_CONSTANT | VT_VOLATILE);
-        t2 &= ~(VT_CONSTANT | VT_VOLATILE);
+        t1 &= ~(VT_CONSTANT | VT_VOLATILE | VT_ATOMIC);
+        t2 &= ~(VT_CONSTANT | VT_VOLATILE | VT_ATOMIC);
     }
     /* Default Vs explicit signedness only matters for char */
     if ((t1 & VT_BTYPE) != VT_BYTE) {
@@ -2558,12 +2558,18 @@ static void k64_note_effect(void)
 }
 
 /* store vtop in lvalue pushed on stack */
+
+static void k64_atomic_assign(int op, int post);
 ST_FUNC void vstore(void)
 {
     int sbt, dbt, ft, r, t, size, align, bit_size, bit_pos, rc, delayed_cast;
 
     k64_note_effect();
     ft = vtop[-1].type.t;
+    if (ft & VT_ATOMIC) {
+        k64_atomic_assign('=', 0);
+        return;
+    }
     sbt = vtop->type.t & VT_BTYPE;
     dbt = ft & VT_BTYPE;
     if ((((sbt == VT_INT || sbt == VT_SHORT) && dbt == VT_BYTE) ||
@@ -2734,6 +2740,11 @@ ST_FUNC void vstore(void)
 ST_FUNC void inc(int post, int c)
 {
     test_lvalue();
+    if (vtop->type.t & VT_ATOMIC) {
+        vpushi(1);
+        k64_atomic_assign(c > TOK_MID ? '+' : '-', post);
+        return;
+    }
     vdup(); /* save lvalue */
     if (post) {
         if (!nocode_wanted)
@@ -3365,6 +3376,12 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
                     }
                     size = type_size(&type1, &align);
                     k64_apply_alignment(&type1, &ad1, bit_size >= 0);
+                    if (type1.t & VT_ATOMIC) {
+                        if (bit_size >= 0)
+                            tcc_error("atomic bit-field");
+                        if (ad1.a.aligned < align)
+                            ad1.a.aligned = align;
+                    }
                     if (ad1.a.aligned) {
                         if (member_align < ad1.a.aligned)
                             member_align = ad1.a.aligned;
@@ -3537,6 +3554,32 @@ static int parse_btype(CType *type, AttributeDef *ad)
     t = 0;
     while(1) {
         switch(tok) {
+        case TOK_K64_ATOMIC:
+            next();
+            if (tok == '(') {
+                AttributeDef atom;
+                int id;
+                next();
+                if (!parse_btype(&type1, &atom))
+                    tcc_error("expected a type in _Atomic");
+                /* An empty abstract function argument list is otherwise
+                   parsed as a grouping by this version of TinyCC. */
+                if (tok == '(') {
+                    next();
+                    if (tok == ')')
+                        tcc_error("atomic function type");
+                    unget_tok('(');
+                }
+                type_decl(&type1, &atom, &id, TYPE_ABSTRACT);
+                skip(')');
+                if ((type1.t & (VT_STORAGE | VT_ATOMIC | VT_CONSTANT | VT_VOLATILE)) ||
+                    (t & VT_ATOMIC))
+                    tcc_error("invalid qualified atomic type");
+                type1.t |= VT_ATOMIC;
+                goto basic_type2;
+            }
+            t |= VT_ATOMIC;
+            break;
         case TOK_K64_ALIGNAS:
             k64_alignas(ad);
             break;
@@ -3740,6 +3783,10 @@ the_end:
 #else
         t = (t & ~VT_BTYPE) | VT_LLONG | VT_LP64_LONG;
 #endif
+    if ((t & VT_ATOMIC) && ((t & (VT_ARRAY | VT_VLA)) ||
+        (!is_integer_btype(t & VT_BTYPE) && (t & VT_BTYPE) != VT_BOOL &&
+         (t & VT_BTYPE) != VT_PTR && (t & VT_BTYPE) != VT_ENUM)))
+        tcc_error("expected a scalar integer or pointer atomic type");
     type->t = t;
     return type_found;
 }
@@ -3940,6 +3987,9 @@ static void k64_decl_body(CType *type, AttributeDef *ad, int *v, int td)
         case TOK_CONST2:
         case TOK_CONST3:
             qualifiers |= VT_CONSTANT;
+            goto redo;
+        case TOK_K64_ATOMIC:
+            qualifiers |= VT_ATOMIC;
             goto redo;
         case TOK_VOLATILE1:
         case TOK_VOLATILE2:
@@ -4540,7 +4590,7 @@ static int k64_query_type(CType *type)
     }
     if (complex_type && !is_float(type->t))
         tcc_error("expected floating type with _Complex");
-    type->t &= ~(VT_CONSTANT | VT_VOLATILE);
+    type->t &= ~(VT_CONSTANT | VT_VOLATILE | VT_ATOMIC);
     return complex_type;
 }
 
@@ -4712,7 +4762,7 @@ static void k64_generic(void)
     control = vtop->type;
     vpop();
     convert_parameter_type(&control);
-    control.t &= ~VT_VLA;
+    control.t &= ~(VT_VLA | VT_ATOMIC);
     if (control.t & VT_BITFIELD)
         control.t &= ~(VT_BITFIELD | (0xfff << VT_STRUCT_SHIFT));
     do {
@@ -4765,10 +4815,10 @@ static void k64_generic(void)
     skip(')');
 }
 
-/* Scalar GCC atomics for the native x86-64 frontend. The same emitter
+/* Scalar C11 and GCC atomics for the native x86-64 frontend. The same emitter
    runs in the host seed, the guest compiler, and libtcc. */
 enum {
-    K64_A_FENCE, K64_A_SIGNAL, K64_A_LOAD, K64_A_STORE, K64_A_EXCHANGE,
+    K64_A_LOCK_FREE = -2, K64_A_INIT, K64_A_FENCE, K64_A_SIGNAL, K64_A_LOAD, K64_A_STORE, K64_A_EXCHANGE,
     K64_A_CLEAR, K64_A_TEST, K64_A_CAS_OLD, K64_A_CAS_BOOL, K64_A_CAS_EXPECT,
     K64_A_ADD, K64_A_SUB, K64_A_AND, K64_A_OR, K64_A_XOR, K64_A_NAND
 };
@@ -4807,8 +4857,10 @@ static void k64_atomic_emit(int op, int width, int uns, int after)
             g(0xb9);                    /* mov ecx,1 */
             gen_le32(1);
         }
+        if (op == K64_A_STORE && after)
+            o(0xc88948);                /* assignment yields the new value */
         k64_atomic_mem(width, 0, byte ? 0x86 : 0x87, 0x0a); /* xchg [r10],rcx */
-        if (op == K64_A_STORE || op == K64_A_CLEAR)
+        if ((op == K64_A_STORE && !after) || op == K64_A_CLEAR)
             return;
         if (op == K64_A_TEST) {
             o(0xc984);                  /* test cl,cl */
@@ -4816,7 +4868,8 @@ static void k64_atomic_emit(int op, int width, int uns, int after)
             o(0xc0b60f);
             return;
         }
-        o(0xc88948);                    /* mov rax,rcx */
+        if (op != K64_A_STORE)
+            o(0xc88948);                /* mov rax,rcx */
     } else if (op <= K64_A_CAS_EXPECT) {
         if (op == K64_A_CAS_EXPECT)
             k64_atomic_mem(width, 0, byte ? 0x8a : 0x8b, 0x03); /* mov rax,[r11] */
@@ -4858,6 +4911,104 @@ static void k64_atomic_emit(int op, int width, int uns, int after)
         o(0xc089);                      /* remove stale upper bits */
 }
 
+/* C11 pointer arithmetic uses elements. The GNU fetch builtins take
+   byte counts, so the C11 and implicit paths scale before entering XADD. */
+static int k64_atomic_stride(CType *ptr)
+{
+    CType *item = pointed_type(ptr);
+    int align, size = type_size(item, &align);
+    if (size <= 0 || (item->t & VT_VLA) || (item->t & VT_BTYPE) == VT_VOID ||
+        (item->t & VT_BTYPE) == VT_FUNC)
+        tcc_error("atomic pointer arithmetic needs a complete object type");
+    return size;
+}
+
+static void k64_atomic_scale(int stride)
+{
+    if (stride != 1) {
+        vpushi(stride);
+        gen_op('*');
+    }
+}
+
+/* The target address and RHS are evaluated once. A general compound
+   assignment keeps those operands in frame slots over the CMPXCHG retry
+   and lets the normal C expression generator perform the promotions. */
+static void k64_atomic_assign(int op, int post)
+{
+    CType value = vtop[-1].type;
+    int bt = value.t & VT_BTYPE, rhs = vtop->type.t & VT_BTYPE;
+    int align, width = type_size(&value, &align), retry, kind = -1;
+    k64_note_effect();
+    if (value.t & VT_CONSTANT)
+        tcc_error("assignment to const atomic object");
+    value.t &= ~(VT_ATOMIC | VT_VOLATILE | VT_STORAGE);
+    if (op == '=') {
+        kind = K64_A_STORE;
+        gen_assign_cast(&value);
+    } else if (bt == VT_PTR) {
+        CType offset = {VT_LLONG, NULL};
+        if ((op != '+' && op != '-') || (!is_integer_btype(rhs) && rhs != VT_ENUM && rhs != VT_BOOL))
+            tcc_error("invalid atomic pointer operation");
+        gen_cast(&offset);
+        k64_atomic_scale(k64_atomic_stride(&value));
+        kind = op == '+' ? K64_A_ADD : K64_A_SUB;
+    } else if (bt != VT_BOOL && (is_integer_btype(rhs) || rhs == VT_BOOL || rhs == VT_ENUM)) {
+        if (op == '+') kind = K64_A_ADD;
+        if (op == '-') kind = K64_A_SUB;
+        if (op == '&') kind = K64_A_AND;
+        if (op == '|') kind = K64_A_OR;
+        if (op == '^') kind = K64_A_XOR;
+        if (kind >= 0)
+            gen_cast(&value);
+    }
+    if (nocode_wanted) {
+        vpop();
+        vpop();
+        vset(&value, VT_LOCAL, 0);
+        return;
+    }
+    if (kind < 0 && !is_integer_btype(rhs) && rhs != VT_BOOL && rhs != VT_ENUM)
+        tcc_error("expected an integer operand for atomic compound assignment");
+    gv(RC_INT);
+    vswap();
+    vtop->type = value;
+    mk_pointer(&vtop->type);
+    gaddrof();
+    gv(RC_INT);
+    vswap();
+    save_regs(0);
+    if (kind >= 0) {
+        gv(RC_RCX);
+        vpop();
+        gv(RC_R10);
+        vpop();
+        k64_atomic_emit(kind, width, value.t & VT_UNSIGNED, !post);
+    } else {
+        retry = ind;
+        vpushv(vtop - 1);
+        indir();
+        gv(RC_RAX);
+        save_regs(0);
+        vdup();
+        vpushv(vtop - 2);
+        gen_op(op);
+        gen_cast(&value);
+        gv(RC_RCX);
+        vpop();
+        gv(RC_RAX);
+        vpop();
+        vpop();
+        gv(RC_R10);
+        vpop();
+        k64_atomic_mem(width, 1, width == 1 ? 0xb00f : 0xb10f, 0x0a);
+        oad(0x850f, retry - ind - 6);   /* jne retry */
+        if (!post)
+            o(0xc88948);
+    }
+    vset(&value, TREG_RAX, 0);
+}
+
 /* Order and weak arguments may have side effects. A run-time order
    always maps to the strongest ordering supported by this instruction. */
 static int k64_atomic_order(int op, int failure)
@@ -4889,12 +5040,56 @@ static void k64_atomic_value(CType *value)
         gv(RC_INT);
 }
 
+/* Evaluate the size and address once. A supported width is a power of
+   two up to eight and the address must be a multiple of that width. */
+static void k64_atomic_lock_free(void)
+{
+    CType word = {VT_LLONG | VT_UNSIGNED, NULL}, boolean = {VT_BOOL, NULL};
+    expr_eq();
+    gen_cast(&word);
+    if (!nocode_wanted)
+        gv(RC_INT);
+    skip(',');
+    expr_eq();
+    gen_cast(&word);
+    skip(')');
+    if (nocode_wanted) {
+        vpop();
+        vpop();
+        vset(&boolean, VT_LOCAL, 0);
+        return;
+    }
+    gv(RC_INT);
+    save_regs(0);
+    gv(RC_RCX);
+    vpop();
+    gv(RC_RAX);
+    vpop();
+    o(0xc10948);                       /* or rcx,rax (address | width) */
+    o(0xc8ff48);                       /* dec rax (width - 1) */
+    o(0x08f88348);                     /* cmp rax,8 */
+    o(0xc2920f);                       /* setb dl */
+    o(0xc18548);                       /* test rcx,rax */
+    o(0xc0940f);                       /* sete al */
+    o(0xd020);                         /* and al,dl */
+    o(0xc0b60f);                       /* movzx eax,al */
+    vset(&boolean, TREG_RAX, 0);
+}
+
+/* modern selects legacy __sync (0), GNU __atomic (1) or C11 (2). */
 static void k64_atomic(int op, int modern, int after)
 {
     CType result, value, expected;
     int bt, size = 0, align, args = 0, compare, operand, flag, success, failure;
+    int init = op == K64_A_INIT;
     next();
     skip('(');
+    if (op == K64_A_LOCK_FREE) {
+        k64_atomic_lock_free();
+        return;
+    }
+    if (init)
+        op = K64_A_STORE;
     result.t = VT_VOID;
     result.ref = NULL;
     flag = op == K64_A_TEST || (modern && op == K64_A_CLEAR);
@@ -4905,15 +5100,17 @@ static void k64_atomic(int op, int modern, int after)
         if ((vtop->type.t & VT_BTYPE) != VT_PTR)
             tcc_error("atomic operation requires a pointer");
         value = *pointed_type(&vtop->type);
+        if (modern == 2 && !(value.t & VT_ATOMIC))
+            tcc_error("C11 operation requires an atomic object");
         if (op != K64_A_LOAD && (value.t & VT_CONSTANT))
             tcc_error("atomic operation requires writable storage");
-        value.t &= ~(VT_VOLATILE | VT_CONSTANT | VT_STORAGE);
+        value.t &= ~(VT_VOLATILE | VT_CONSTANT | VT_STORAGE | VT_ATOMIC);
         if (flag) {
             value.t = VT_BYTE | VT_UNSIGNED;
             value.ref = NULL;
         }
         bt = value.t & VT_BTYPE;
-        if ((!is_integer_btype(bt) && bt != VT_PTR && !(modern && bt == VT_BOOL && op < K64_A_ADD)) ||
+        if ((!is_integer_btype(bt) && bt != VT_PTR && !(modern && (bt == VT_BOOL || bt == VT_ENUM) && op < K64_A_ADD)) ||
             (value.t & (VT_ARRAY | VT_VLA)))
             tcc_error("atomic operation requires an integer or pointer object");
         size = type_size(&value, &align);
@@ -4942,18 +5139,21 @@ static void k64_atomic(int op, int modern, int after)
         }
         if (operand) {
             if (op >= K64_A_ADD && bt == VT_PTR) {
-                /* GCC pointer fetch operations count bytes, not elements. */
+                if (modern == 2 && op != K64_A_ADD && op != K64_A_SUB)
+                    tcc_error("invalid atomic pointer operation");
                 value.t = VT_LLONG | VT_UNSIGNED;
                 value.ref = NULL;
             }
             k64_atomic_value(&value);
+            if (modern == 2 && op >= K64_A_ADD && bt == VT_PTR)
+                k64_atomic_scale(k64_atomic_stride(&result));
             ++args;
         }
-        if (modern)
+        if (modern && !init)
             skip(',');
     }
-    if (modern) {
-        if (op == K64_A_CAS_EXPECT) {
+    if (modern && !init) {
+        if (op == K64_A_CAS_EXPECT && modern == 1) {
             k64_atomic_order(-1, 0);
             skip(',');
         }
@@ -6284,6 +6484,15 @@ ST_FUNC void unary(void)
     case TOK_builtin_umul_overflow: k64_overflow(K64_MUL, VT_INT | VT_UNSIGNED); break;
     case TOK_builtin_umull_overflow: k64_overflow(K64_MUL, VT_LLONG | VT_UNSIGNED); break;
     case TOK_builtin_umulll_overflow: k64_overflow(K64_MUL, VT_LLONG | VT_UNSIGNED); break;
+    case TOK_k64_c11_atomic_init: k64_atomic(K64_A_INIT, 2, 0); break;
+    case TOK_k64_c11_atomic_store: k64_atomic(K64_A_STORE, 2, 0); break;
+    case TOK_k64_c11_atomic_load: k64_atomic(K64_A_LOAD, 2, 0); break;
+    case TOK_k64_c11_atomic_exchange: k64_atomic(K64_A_EXCHANGE, 2, 0); break;
+    case TOK_k64_c11_atomic_compare_exchange_strong: k64_atomic(K64_A_CAS_EXPECT, 2, 0); break;
+    case TOK_k64_c11_atomic_compare_exchange_weak: k64_atomic(K64_A_CAS_EXPECT, 2, 0); break;
+    case TOK_k64_c11_atomic_thread_fence: k64_atomic(K64_A_FENCE, 2, 0); break;
+    case TOK_k64_c11_atomic_signal_fence: k64_atomic(K64_A_SIGNAL, 2, 0); break;
+    case TOK_k64_atomic_is_lock_free: k64_atomic(K64_A_LOCK_FREE, 1, 0); break;
     case TOK_k64_sync_synchronize: k64_atomic(K64_A_FENCE, 0, 0); break;
     case TOK_k64_sync_lock_test_and_set: k64_atomic(K64_A_EXCHANGE, 0, 0); break;
     case TOK_k64_sync_lock_release: k64_atomic(K64_A_CLEAR, 0, 0); break;
@@ -6297,22 +6506,27 @@ ST_FUNC void unary(void)
     case TOK_k64_atomic_signal_fence: k64_atomic(K64_A_SIGNAL, 1, 0); break;
     case TOK_k64_atomic_test_and_set: k64_atomic(K64_A_TEST, 1, 0); break;
     case TOK_k64_atomic_clear: k64_atomic(K64_A_CLEAR, 1, 0); break;
+    case TOK_k64_c11_atomic_fetch_add: k64_atomic(K64_A_ADD, 2, 0); break;
     case TOK_k64_sync_fetch_and_add: k64_atomic(K64_A_ADD, 0, 0); break;
     case TOK_k64_atomic_fetch_add: k64_atomic(K64_A_ADD, 1, 0); break;
     case TOK_k64_sync_add_and_fetch: k64_atomic(K64_A_ADD, 0, 1); break;
     case TOK_k64_atomic_add_fetch: k64_atomic(K64_A_ADD, 1, 1); break;
+    case TOK_k64_c11_atomic_fetch_sub: k64_atomic(K64_A_SUB, 2, 0); break;
     case TOK_k64_sync_fetch_and_sub: k64_atomic(K64_A_SUB, 0, 0); break;
     case TOK_k64_atomic_fetch_sub: k64_atomic(K64_A_SUB, 1, 0); break;
     case TOK_k64_sync_sub_and_fetch: k64_atomic(K64_A_SUB, 0, 1); break;
     case TOK_k64_atomic_sub_fetch: k64_atomic(K64_A_SUB, 1, 1); break;
+    case TOK_k64_c11_atomic_fetch_and: k64_atomic(K64_A_AND, 2, 0); break;
     case TOK_k64_sync_fetch_and_and: k64_atomic(K64_A_AND, 0, 0); break;
     case TOK_k64_atomic_fetch_and: k64_atomic(K64_A_AND, 1, 0); break;
     case TOK_k64_sync_and_and_fetch: k64_atomic(K64_A_AND, 0, 1); break;
     case TOK_k64_atomic_and_fetch: k64_atomic(K64_A_AND, 1, 1); break;
+    case TOK_k64_c11_atomic_fetch_or: k64_atomic(K64_A_OR, 2, 0); break;
     case TOK_k64_sync_fetch_and_or: k64_atomic(K64_A_OR, 0, 0); break;
     case TOK_k64_atomic_fetch_or: k64_atomic(K64_A_OR, 1, 0); break;
     case TOK_k64_sync_or_and_fetch: k64_atomic(K64_A_OR, 0, 1); break;
     case TOK_k64_atomic_or_fetch: k64_atomic(K64_A_OR, 1, 1); break;
+    case TOK_k64_c11_atomic_fetch_xor: k64_atomic(K64_A_XOR, 2, 0); break;
     case TOK_k64_sync_fetch_and_xor: k64_atomic(K64_A_XOR, 0, 0); break;
     case TOK_k64_atomic_fetch_xor: k64_atomic(K64_A_XOR, 1, 0); break;
     case TOK_k64_sync_xor_and_fetch: k64_atomic(K64_A_XOR, 0, 1); break;
@@ -7150,6 +7364,13 @@ static void expr_eq(void)
         tok == TOK_A_XOR || tok == TOK_A_OR ||
         tok == TOK_A_SHL || tok == TOK_A_SAR) {
         test_lvalue();
+        if (vtop->type.t & VT_ATOMIC) {
+            t = tok;
+            next();
+            expr_eq();
+            k64_atomic_assign(t == '=' ? t : t & 0x7f, 0);
+            return;
+        }
         t = tok;
         next();
         if (t == '=') {

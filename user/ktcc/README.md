@@ -292,14 +292,31 @@ KTCC emits x86-64 scalar atomics directly. The GNU `__atomic_load_n`,
 `__atomic_store_n`, `__atomic_exchange_n` and `__atomic_compare_exchange_n`
 operations include failure writeback through the expected pointer. Both
 `__atomic` and `__sync` support the fetch-before and fetch-after forms
-of add, sub, and, or, xor and nand. Pointer increments count bytes.
+of add, sub, and, or, xor and nand. GNU pointer increments count bytes.
 The legacy lock, compare-and-swap and synchronize operations, byte flags,
 thread and signal fences and the six `__ATOMIC_*` memory orders work in
 the guest compiler and libtcc. Weak CAS uses the strong instruction.
 The compiler may strengthen weaker orders to sequential consistency.
-This covers scalar builtins only, without generic aggregate operations,
-16 byte objects, the `_Atomic` qualifier or the legacy optional list of
-protected variables.
+The legacy optional list of protected variables remains unsupported.
+
+The installed `<stdatomic.h>` includes the C11 integer and boolean
+aliases, pointer-sized aliases, `atomic_flag`, fences and explicit and
+default-order operations. The compiler also accepts the `__c11_atomic_*`
+operations used by the original KolibriOS newlib header.
+`_Atomic(type)`, `_Atomic int` and `int * _Atomic` preserve atomicity on
+lvalues. An aligned x86-64 scalar load uses a single MOV. Stores use
+memory XCHG, integer and pointer increments use LOCK XADD, and other
+compound assignments retry LOCK CMPXCHG with a saved address and right
+operand. C11 pointer arithmetic counts elements, including negative
+offsets. The lock-free query checks both size and natural alignment.
+
+The supported atomic objects are naturally aligned integers,
+booleans, enums and pointers up to eight bytes. Atomic floating-point
+and aggregate objects, bit-fields, 16-byte values, pointer arithmetic
+on variable-length array types and compound updates with a floating
+right operand remain unsupported. The guest regression
+`tests/stage2-desktop/check-ktcc-stdatomic.py` checks native instructions,
+object equality across bootstrap stages and two competing threads.
 
 The integer builtins `__builtin_bswap16`, `__builtin_bswap32` and
 `__builtin_bswap64` return unsigned values of the indicated width.
