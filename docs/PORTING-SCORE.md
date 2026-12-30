@@ -24,8 +24,9 @@
 | [d52cf88](https://github.com/myzhan/kolibrios64/actions/runs/52772294270) | 795/795 | 36/50 | 72 | 无 |
 | [e25af18](https://github.com/myzhan/kolibrios64/actions/runs/52774890741) | 796/796 | 36/50 | 72 | 无 |
 | [e2b7646](https://github.com/myzhan/kolibrios64/actions/runs/52777593504) | 797/798 | 35/50 | 70 | bcc-lib |
+| [b69fb29](https://github.com/myzhan/kolibrios64/actions/runs/52781615066) | 800/801 | 35/50 | 70 | bcc-lib |
 
-当前表对应 `e2b7646`。宿主 99/99、桌面 510/510、存储 107/108、平台 27/27、网络 54/54。15 个分组中 14 个成功。相较 `e25af18` 新增通过 `fasm-predefines`、`ktcc-events`，已有的 [bcc-lib](https://github.com/myzhan/kolibrios64/actions/runs/52777593504/job/163357968446) 转为失败，客机重编的 BINCLOCK 与安装包不同。计分表直接引用的 91 个独立检查中有 90 个通过。后续提交 `4d7d4f39` 和 `87b45f5d` 已同步 BINCLOCK，当前本地复验通过。待包含修复的整轮远端回归结束后再计分。
+当前表对应 `b69fb29`。宿主 99/99、桌面 512/512、存储 107/108、平台 28/28、网络 54/54。15 个分组中 14 个成功。相较 `e2b7646` 新增通过 `fasm-encoding`、`frame-slice`、`ktcc-drawing`。唯一失败的 [bcc-lib](https://github.com/myzhan/kolibrios64/actions/runs/52781615066/job/163371680034) 仍为客机重编的 BINCLOCK 与安装包不同。计分表直接引用的 91 个独立检查中有 90 个通过。后续提交 `4d7d4f39` 和 `87b45f5d` 已同步 BINCLOCK，本地复验和 [82e9934 的存储分组](https://github.com/myzhan/kolibrios64/actions/runs/52784853840/job/163382832432) 通过。待包含修复的整轮远端回归结束后再计分。
 
 ## 源码与清单覆盖
 
@@ -47,7 +48,7 @@
 
 ### 从原版路径运行的开发工具抽验
 
-本地 QEMU 从 26 个原版开发路径中的 9 个启动程序并完成下表操作，覆盖 34.6%。上一轮为 5/26，本轮新增 4 个，还缺 17 个。分母来自 `PROGRAM-PATHS.csv` 中 `programs/develop/` 的固定路径。该数字只统计下表列出的专项，其他路径有待汇总及复验。每项只说明本次主操作的结果，完整行为对照仍待验。
+本地 QEMU 从 26 个原版开发路径中的 12 个启动程序并完成下表操作，覆盖 46.2%。上一轮为 9/26，本轮新增 3 个，还缺 14 个。分母来自 `PROGRAM-PATHS.csv` 中 `programs/develop/` 的固定路径。该数字只统计下表列出的专项，其他路径有待汇总及复验。每项只说明本次主操作的结果，完整行为对照仍待验。
 
 | 路径 | 验证行为 | 结果 |
 | --- | --- | --- |
@@ -60,8 +61,11 @@
 | `/KOLIBRIOS/DEVELOP/TINYBASIC/TINYBASIC` | 将 BASIC 转成 C 并用客机 KTCC 编译，核对跳转、返回栈、异常和 LANDER 的 20 轮输入 | 通过 |
 | `/KOLIBRIOS/DEVELOP/EXAMPLES/CONGET` | 编辑输入行，空行退出 | 通过 |
 | `/KOLIBRIOS/DEVELOP/EXAMPLES/TESTCON2` | 核对 256 种 VGA 属性、滚动回看和退出状态 | 通过 |
+| `/SYS/DEVELOP/MTDBG` | 打开客机 KTCC 生成的带栈设置和调试符号的程序，定位源码行、数据和 BSS，损坏的 .dbg 回退到 .map | 通过 |
+| `/KOLIBRIOS/DEVELOP/KOLDBG` | 核对同一产物的符号与初始数据，另验挂起启动、断点、单步、读取运行中进程的内存和恢复运行 | 通过 |
+| `/SYS/DEVELOP/HEED` | 跨行和跨页搜索、相对跳转、逆序选区和剪贴板操作，保存重开并两次逐字节核对 FAT32 文件 | 通过 |
 
-前四项由 [develop-paths](../tests/stage2-desktop/check-develop-paths.py) 在同一台客机中依次运行 10 条命令。其余项目见 [h2d2b](../tests/stage2-desktop/check-h2d2b.py)、[cobj-coff](../tests/stage2-desktop/check-cobj-coff.py)、[tinybas](../tests/stage2-desktop/check-tinybas.py) 和 [console-examples](../tests/stage2-desktop/check-console-examples.py)。`python3 tools/porting-score.py --remaining` 对照 CSV 核对路径、去重并列出未记录的路径。运行该命令只复算已有记录，不启动客机。
+前四项由 [develop-paths](../tests/stage2-desktop/check-develop-paths.py) 在同一台客机中依次运行 10 条命令。其余项目见 [h2d2b](../tests/stage2-desktop/check-h2d2b.py)、[cobj-coff](../tests/stage2-desktop/check-cobj-coff.py)、[tinybas](../tests/stage2-desktop/check-tinybas.py)、[console-examples](../tests/stage2-desktop/check-console-examples.py)、[mtdbg-ktcc](../tests/stage2-desktop/check-mtdbg-ktcc.py)、[koldbg](../tests/stage2-desktop/check-koldbg.py) 和 [heed](../tests/stage2-desktop/check-heed.py)。`python3 tools/porting-score.py --remaining` 对照 CSV 核对路径、去重并列出未记录的路径。运行该命令只复算已有记录，不启动客机。
 
 ## 逐项验收记录
 
