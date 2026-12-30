@@ -37,11 +37,8 @@ bool Equals(addr p, int n, const char *key)
 
 bool ReplaceFile(addr path, addr buffer, dword size, bool create_only)
 {
-    // K64 exposes MUTATE_WRITE_FILE as one atomic path-based write.  The
-    // former 6/7/8 staged stream sequence was a legacy ABI and cannot create
-    // a new FAT32 entry on the native kernel.  The caller still tracks
-    // create_only to avoid replacing a file opened by another Notes instance.
-    return cmm_call(11,0,path,buffer,size)>=0;
+    // MUTATE_CREATE_ONLY refuses to overwrite a newly created notebook.
+    return cmm_call(11,create_only ? 5 : 0,path,buffer,size)>=0;
 }
 
 #define MAX_LINE_CHARS 128
@@ -69,6 +66,19 @@ void EventActivateLine(int line_n)
     notebox.offset = notebox.shift = notebox.shift_old = 0;
     notebox.cl_curs_x = notebox.cl_curs_y = 0;
     if (notebox.pos>notebox.size) notebox.pos=notebox.size;
+}
+
+// Ctrl+Up/Down moves the entire reminder, including its checkbox.
+void MoveReminder(int destination)
+{
+    int row=notes.cur_y;
+    if (notes.locked || destination<0 || destination>=notes.count) return;
+    NOTE_LINE temp;
+    memmov(#temp,(addr)&notes.lines[row],sizeof(NOTE_LINE));
+    memmov((addr)&notes.lines[row],(addr)&notes.lines[destination],sizeof(NOTE_LINE));
+    memmov((addr)&notes.lines[destination],#temp,sizeof(NOTE_LINE));
+    EventActivateLine(destination);
+    notes.SaveTxt();
 }
 
 void EventDeleteCurrentNode()
@@ -116,7 +126,8 @@ void draw_window()
     DrawRectangle3D(0,0,WIN_W-1,TITLE_H-1,0xBB6535,0xCD6F3B);
     DrawRectangle3D(1,1,WIN_W-3,TITLE_H-3,0xEFBFA4,0xDD8452);
     DrawBar(2,2,WIN_W-4,TITLE_H-4,0xE08C5E);
-    const char *caption=notes.locked ? "Invalid notes file" :
+    const char *caption=notes.conflict ? "File changed - F5 reload" :
+                        notes.locked ? "Invalid notes file" :
                         notes.save_failed ? "Could not save notes" : WINDOW_CAPTION;
     WriteText(9,6,0x90,0xA9613A,caption);
     WriteText(7,5,0x90,0xFFFFFF,caption);
@@ -219,8 +230,26 @@ bool EventKey()
     else switch (key_scancode)
     {
         case SCAN_CODE_ESC: return false;
-        case SCAN_CODE_DOWN: EventActivateLine(notes.cur_y+1); break;
-        case SCAN_CODE_UP: EventActivateLine(notes.cur_y-1); break;
+        case SCAN_CODE_F5:
+            if (notes.locked || !notes.save_failed) {
+                notes.OpenTxt(notes.txt_path);
+                EventActivateLine(notes.cur_y);
+            }
+            break;
+        case SCAN_CODE_ENTER:
+            if (notes.cur_y+1<notes.count) {
+                EventActivateLine(notes.cur_y+1);
+                notebox.pos=0;
+            }
+            break;
+        case SCAN_CODE_DOWN:
+            if (ctrl) MoveReminder(notes.cur_y+1);
+            else EventActivateLine(notes.cur_y+1);
+            break;
+        case SCAN_CODE_UP:
+            if (ctrl) MoveReminder(notes.cur_y-1);
+            else EventActivateLine(notes.cur_y-1);
+            break;
         case SCAN_CODE_HOME:
         case SCAN_CODE_END:
         case SCAN_CODE_LEFT:
@@ -281,7 +310,13 @@ void EventDragWindow()
 
 void main()
 {
-    if (param[0]) notes.OpenTxt(#param);
+    if (param[0]=='"') {
+        int end=strlen(#param)-1;
+        if (end<=1 || param[end]!='"') return;
+        param[end]=0;
+        notes.OpenTxt(#param+1);
+    }
+    else if (param[0]) notes.OpenTxt(#param);
     else notes.OpenTxt((addr)"/SYS/NOTES.TXT");
     LoadIniSettings();
     Form.left=LimitPosition(Form.left,GetScreenWidth()+1-WIN_W);

@@ -19,9 +19,12 @@ void NOTE_LINE::Delete()
 struct NOTES : llist
 {
     addr txt_path;
-    char txt_data[4097];
+    // Keep the exact opened bytes until the next successful save. Another
+    // Notes window (or a text editor) may update the file between edits.
+    char txt_data[4097], scratch[4097];
+    int original_size;
     NOTE_LINE lines[LINES_COUNT];
-    bool locked, save_failed, new_file;
+    bool locked, save_failed, new_file, conflict, crlf;
 
     int OpenTxt(addr file_path);
     void SaveTxt();
@@ -34,12 +37,15 @@ int NOTES::OpenTxt(addr file_path)
     int i=0, linepos, item_n=0;
     count = LINES_COUNT;
     txt_path = file_path;
+    for (int line=0; line<count; line++) lines[line].Delete();
+    conflict=save_failed=crlf=new_file=false;
     int size = load_bounded(txt_path, #txt_data, 4096);
+    original_size=size;
     if (size == -3 || size == 0)
     {
-        // Create a complete blank notebook immediately. This also covers
-        // kernels that report a missing path as a zero-byte read.
-        new_file=true;
+        // Missing files require exclusive creation. Empty files already
+        // exist and can be initialized if they are still empty.
+        new_file=(size==-3);
         locked=false;
         SaveTxt();
         return 1;
@@ -56,6 +62,9 @@ int NOTES::OpenTxt(addr file_path)
     // Keep a malformed or oversized notebook read-only.
     locked = true;
     if (size<5) || (!Equals(#txt_data, 5, "notes")) return 0;
+    // The 32-bit C-- reader skips two bytes at the start of every
+    // record. Keep stock CRLF notebooks readable by both versions.
+    crlf=(size>=7 && txt_data[5]=='\r' && txt_data[6]=='\n');
     i += 5;
     while (i<size) && (item_n<count)
     {
@@ -79,7 +88,12 @@ int NOTES::OpenTxt(addr file_path)
 
     // Older SaveTxt wrote one extra empty item after the visible list.
     while (i<size && (txt_data[i]=='\n' || txt_data[i]=='\r')) i++;
-    if (i<size && !(size-i==2 && txt_data[i]=='-' && txt_data[i+1]==' ')) return 0;
+    if (i<size) {
+        if (i+2>size || txt_data[i]!='-' || txt_data[i+1]!=' ') return 0;
+        i+=2;
+        while (i<size && (txt_data[i]=='\n' || txt_data[i]=='\r')) i++;
+        if (i!=size) return 0;
+    }
     locked = false;
     return 1;
 }
@@ -88,16 +102,33 @@ void NOTES::SaveTxt()
 {
     int i;
     if (locked) return;
-    strcpy(#txt_data, "notes");
+    if (!new_file) {
+        // Detect edits completed before this save. A transient I/O error
+        // never grants permission to discard the old file.
+        int bytes=load_bounded(txt_path,#scratch,4096);
+        if (bytes<0 && bytes!=-3 && bytes!=-10) {
+            save_failed=true;
+            return;
+        }
+        if (bytes!=original_size || strncmp(#txt_data,#scratch,bytes)) {
+            locked=conflict=true;
+            return;
+        }
+    }
+    strcpy(#scratch, "notes");
     for (i=0; i<count; i++)
     {
-        if (lines[i].state==false) strcat(#txt_data, "\n- ");
-        else strcat(#txt_data, "\n+ ");
-        strcat(#txt_data, lines[i].data);
+        strcat(#scratch,crlf ? "\r\n" : "\n");
+        strcat(#scratch,lines[i].state ? "+ " : "- ");
+        strcat(#scratch,lines[i].data);
     }
-    // Do not replace a file created by another instance since OpenTxt.
-    save_failed = !ReplaceFile(txt_path, #txt_data, strlen(#txt_data), new_file);
-    if (!save_failed) new_file=false;
+    int size=strlen(#scratch);
+    save_failed = !ReplaceFile(txt_path,#scratch,size,new_file);
+    if (!save_failed) {
+        new_file=false;
+        original_size=size;
+        memmov(#txt_data,#scratch,size);
+    }
 }
 
 void NOTES::DrawList()
