@@ -1,18 +1,23 @@
 ; Native port of rgimad's KolibriOS EntropyView.
 use64
+include '../common/process.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 include '../common/window.inc'
 include '../common/events.inc'
+include '../common/system.inc'
+include '../common/notify.inc'
+TEXT_UNICODE_UTF8 = 1
 
 SYS_OPEN = 4
 SYS_READ = 5
 SYS_CLOSE = 6
-PATH_MAX = 127
+PATH_MAX = PROCESS_PATH_BYTES - 1
+PATH_COLUMNS = (CLIENT_W - 36) / 8
 READ_SIZE = 4096
 HIST_X = 64
 HIST_Y = 280
@@ -35,8 +40,6 @@ end virtual
 
 start:
         cld
-        cmp     byte [rdi], 0
-        je      .paint
         mov     rsi, rdi
         lea     rdi, [request]
         mov     ecx, PATH_MAX
@@ -50,14 +53,38 @@ start:
 .copy_char:
         lodsb
         test    al, al
-        jz      .open_arg
+        jz      .end_arg
         cmp     al, ah
-        je      .open_arg
+        je      .end_quote
+        dec     ecx
+        js      .usage
         stosb
-        loop    .copy_char
+        jmp     .copy_char
+.end_quote:
+        cmp     byte [rsi], 0
+        jne     .usage
+        jmp     .open_arg
+.end_arg:
+        test    ah, ah
+        jnz     .usage
 .open_arg:
         mov     byte [rdi], 0
+        cmp     byte [request], 0
+        je      .usage
         call    open_histogram
+        cmp     qword [message], 0
+        je      .paint
+        lea     rsi, [file_notice]
+        jmp     .notify
+.usage:
+        lea     rsi, [usage_notice]
+.notify:
+        ; Match the original shell notifications without spawning @notify.
+        mov     edi, SYSTEM_NOTICE_POST
+        mov     eax, SYS_SYSTEM
+        syscall
+        mov     edi, 1
+        jmp     .quit
 .paint:
         call    paint_histogram
 .wait:
@@ -119,6 +146,7 @@ start:
         jmp     .paint
 .exit:
         xor     edi, edi
+.quit:
         mov     eax, SYS_EXIT
         syscall
         ud2
@@ -189,7 +217,9 @@ paint_histogram:
         canvas_text 18, 12, COLOR_TITLE, title
         cmp     byte [path], 0
         je      .plot
-        canvas_text 18, 34, COLOR_TEXT, path
+        lea     rcx, [path]
+        mov     esi, 34
+        call    draw_path
         mov     rax, [total]
         lea     rdi, [number]
         call    format_decimal
@@ -238,10 +268,52 @@ paint_histogram:
 .prompt:
         canvas_box 0, 265, CLIENT_W, 55, COLOR_BACK
         canvas_text 18, 266, COLOR_TITLE, open_path
-        canvas_text 18, 291, COLOR_TEXT, request
+        lea     rcx, [request]
+        mov     esi, 291
+        call    draw_path
         jmp     present_canvas
 
+; Keep the basename and the current typing position visible on long paths.
+draw_path:
+        mov     edi, 18
+        mov     edx, COLOR_TEXT
+        mov     r8, rcx
+.length:
+        cmp     byte [r8], 0
+        je      .tail
+        inc     r8
+        jmp     .length
+.tail:
+        sub     r8, PATH_COLUMNS
+        cmp     rcx, r8
+        jae     draw_text
+        add     r8, 3
+.boundary:
+        mov     al, [r8]
+        and     al, 0xc0
+        cmp     al, 0x80
+        jne     .suffix
+        inc     r8
+        jmp     .boundary
+.suffix:
+        push    r8
+        push    rsi
+        lea     rcx, [ellipsis]
+        call    draw_text
+        pop     rsi
+        pop     rcx
+        mov     edi, 18 + 3*8
+        mov     edx, COLOR_TEXT
+        jmp     draw_text
+
 scale       dd 7
+ellipsis    db '...', 0
+usage_notice dd usage_text.end-usage_text, 6, NOTICE_TITLE, 0, 100
+usage_text   db 'Use from shell like:', 10, 'entropyview somefile.txt'
+.end:
+file_notice  dd file_text.end-file_text, 2, NOTICE_TITLE, 0, 100
+file_text    db 'File not found'
+.end:
 title       db 'EntropyView', 0
 byte_label  db 'Bytes', 0
 first_byte  db '00', 0
