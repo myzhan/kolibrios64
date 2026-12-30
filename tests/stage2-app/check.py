@@ -2088,7 +2088,9 @@ def check_sources(rep, root):
     reserved = re.compile(r'^[ \t]*(?:(\w+):?[ \t]+)?rb[ \t]+([^;\n]+)', re.M)
     rep.check('source.data_no_rb', 0 < runtime < end_runtime and not
               reserved.search(checked_data[:runtime] + checked_data[end_runtime:]))
-    rep.equal('source.runtime_scratch', reserved.findall(checked_data[runtime:end_runtime]),
+    scratch = [(name, size.rstrip()) for name, size in
+               reserved.findall(checked_data[runtime:end_runtime])]
+    rep.equal('source.runtime_scratch', scratch,
               [('app_image_row', 'VIDEO_MAX_WIDTH * 4'),
                ('service_slots', 'SERVICE_BYTES*DRIVER_SERVICE_LIMIT'),
                ('app_ipc_scratch', 'IPC_MAX_BYTES'), ('app_popup_argument', '24'),
@@ -2096,7 +2098,8 @@ def check_sources(rep, root):
                ('app_skin_input', 'SKIN_MAX_BYTES+1'),
                ('acpi_info_records', 'ACPI_INFO_LIMIT*ACPI_INFO_SIZE'),
                ('app_cwd_encoded', 'FS_PATH_MAX*2'),
-               ('app_aux_windows', 'APP_AUX_WINDOW_SIZE * APP_AUX_WINDOW_LIMIT')])
+               ('app_aux_windows', 'APP_AUX_WINDOW_SIZE * APP_AUX_WINDOW_LIMIT'),
+               ('app_old_owners', '16*APP_WINDOW_LIMIT')])
 
     # task 115 adjudication: the fsprobe guest evidence snapshot page.
     # The hosted program's file syscalls reuse fsys_bounce as their
