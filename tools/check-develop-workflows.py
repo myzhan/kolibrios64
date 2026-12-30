@@ -47,6 +47,8 @@ SYSTEM = {
     'startup-paths': ['LAUNCHER', 'LOADDRV'],
     'pointer-tools-paths': ['MAGNIFY', 'MOUSEMUL'],
     'task-tools-paths': ['CPU', 'TINFO'],
+    'calendar-color-paths': ['CALENDAR', 'COLRDIAL'],
+    'key-tools-paths': ['MYKEY', 'ZKEY'],
 }
 GROUPS = {
     'develop': (('develop',), DEVELOP),

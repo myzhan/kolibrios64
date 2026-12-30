@@ -268,6 +268,14 @@ They do not enable automatic vectorization in TinyCC. For vendor
 checks use `__builtin_cpu_is("intel")` or `__builtin_cpu_is("amd")`.
 The compiler rejects unknown names and microarchitecture queries.
 
+For direct feature queries, include `<cpuid.h>`. The `__cpuid` and
+`__cpuid_count` macros issue the instruction directly. Use
+`__get_cpuid_max`, `__get_cpuid` or `__get_cpuid_count` to check the
+basic or extended leaf range. The caller checks subleaf availability
+for the specific leaf. Before issuing `xgetbv` with ECX zero, check
+`bit_OSXSAVE` in leaf 1 ECX. The inline assembler also accepts
+`rdtscp`, `lfence`, `mfence`, `sfence` and `pause`.
+
 Include `<alloca.h>` to use caller-frame `alloca(n)` without a runtime
 helper. KTCC implements `__builtin_alloca(n)` and the GNU
 `__builtin_alloca_with_align(n, bits)` and
