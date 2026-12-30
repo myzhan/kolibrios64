@@ -48,6 +48,7 @@ app_drag_rect:
         ret
 
 app_drag_release:
+        mov     qword [app_motion_colors],0
         mov     qword [app_motion_maps],0
         mov     dword [app_motion_count],0
         mov     qword [app_drag_saved],0

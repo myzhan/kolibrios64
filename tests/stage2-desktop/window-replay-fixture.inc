@@ -256,6 +256,10 @@ fixture_replay:
         jb      .shift
         cmp     dword [app_motion_count],APP_MOTION_SLOTS
         jne     .fail
+        ; Five previously unseen deltas after the first comparison.
+        ; A slot eviction must not discard the full color table.
+        cmp     qword [video_drag_reused],2+5
+        jne     .fail
         cmp     dword [fixture_overlay_paints],0
         jne     .fail
         ; Enter and leave the dock. Each endpoint must unpeel it before

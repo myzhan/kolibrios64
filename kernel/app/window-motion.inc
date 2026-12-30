@@ -13,6 +13,7 @@ assert DISPLAY_MAX_HEIGHT < 32768
 ; Append the maps to the circular snapshot, without reducing the maximum
 ; supported grab size. A failed optional grow leaves the snapshot usable.
 app_motion_reserve:
+        mov     qword [app_motion_colors],0
         mov     qword [app_motion_maps],0
         mov     dword [app_motion_count],0
         mov     eax,[app_drag_w]
@@ -136,13 +137,166 @@ app_motion_begin:
         cld
         rep     stosd
         pop     rdi
+        ; First comparison of a stable client builds the color table.
+        ; On a new translation, seed only the bits proven by that table.
+        cmp     dword [app_motion_count],1
+        je      app_motion_classify
+        cmp     qword [app_motion_colors],0
+        jne     app_motion_seed
         ret
 
 ; The synchronous tile dispatch has joined every worker. Other windows,
 ; held grabs and partial client updates must never use this job's map.
 app_motion_end:
+        mov     qword [app_motion_capture],0
         mov     byte [app_motion_active],0
         mov     qword [app_motion_record],0
         mov     qword [app_motion_lookup],0
         mov     dword [app_motion_omitted],0
+        ret
+
+; For variable-speed motion, classify full tiles by their *exact* flat
+; color on the first comparison. This marker is always treated as unknown,
+; even when a client uses the marker itself as a pixel. Partial tiles and
+; comparisons that short-circuit on a difference stay unclassified.
+APP_MOTION_UNKNOWN = 0753BC17h
+app_motion_classify:
+        app_enter
+        mov     qword [app_motion_colors],0
+        mov     eax,[app_drag_w]
+        shr     eax,4
+        shl     eax,2
+        mov     [app_motion_stride],eax
+        mov     ebx,[app_drag_h]
+        sub     ebx,APP_WINDOW_TITLE_H
+        shr     ebx,3
+        imul    ebx,eax
+        mov     edi,[app_motion_bytes]
+        imul    edi,APP_MOTION_SLOTS
+        add     rdi,[app_motion_maps]
+        mov     rcx,APP_DRAG_VA
+        lea     rdx,[rdi+rbx]
+        sub     rdx,rcx
+        cmp     rdx,APP_DRAG_BYTES
+        ja      .out
+        cmp     edx,[app_drag_mapped]
+        jbe     .clear
+        lea     r8,[app_drag_mapped]
+        call    mm_resize_mapping
+        test    eax,eax
+        jnz     .out
+.clear:
+        mov     [app_motion_colors],rdi
+        mov     [app_motion_capture],rdi
+        mov     ecx,ebx
+        shr     ecx,2
+        mov     eax,APP_MOTION_UNKNOWN
+        cld
+        rep     stosd
+.out:
+        app_leave
+        ret
+
+; For each complete tile T, T+(dx,dy) intersects at most four tiles of
+; the old client. If T and *all* of them have the same known flat color,
+; the destination is correct before this paint. Use floor and ceil for
+; signed deltas. Aligned translations have coincident neighbor addresses.
+; Only scan the metadata, before deciding how many workers are needed.
+app_motion_seed:
+        app_enter
+        mov     rsi,[app_motion_colors]
+        mov     rdi,[app_motion_record]
+        mov     r12d,[app_motion_stride]
+        mov     r13d,[app_motion_pitch]
+        xor     ebp,ebp                  ; bytes already proven equal
+        mov     eax,[app_motion_dx]
+        lea     edx,[rax+15]
+        sar     eax,4                    ; left neighbor column offset
+        sar     edx,4                    ; right neighbor column offset
+        mov     r11d,r12d
+        shr     r11d,2                   ; full columns, exclusive end
+        test    edx,edx
+        jle     @f
+        sub     r11d,edx
+@@:
+        sub     edx,eax
+        shl     edx,2
+        mov     r8d,edx                  ; horizontal neighbor step
+        movsxd  rax,eax
+        lea     rbx,[rsi+rax*4]
+        neg     eax
+        xor     r10d,r10d
+        test    eax,eax
+        cmovg   r10d,eax
+        cmp     r10d,r11d
+        jge     .out
+        mov     eax,[app_motion_dy]
+        lea     edx,[rax+7]
+        sar     eax,3
+        sar     edx,3
+        mov     r14d,[app_drag_h]
+        sub     r14d,APP_WINDOW_TITLE_H
+        shr     r14d,3
+        test    edx,edx
+        jle     @f
+        sub     r14d,edx
+@@:
+        sub     edx,eax
+        imul    edx,r12d
+        lea     r9,[rbx+rdx]             ; second neighbor row
+        test    eax,eax
+        jns     .down
+        ; Negative dy skips initial candidate bands, not old bands.
+        neg     eax
+        sub     r14d,eax
+        mov     edx,eax
+        imul    edx,r13d
+        add     rdi,rdx
+        imul    eax,r12d
+        add     rsi,rax
+        jmp     .bounds
+.down:
+        imul    eax,r12d
+        add     rbx,rax
+        add     r9,rax
+.bounds:
+        test    r14d,r14d
+        jle     .out
+        lea     rdx,[rbx+r8]
+        add     r8,r9
+.row:
+        mov     ecx,r10d
+.tile:
+        mov     eax,[rsi+rcx*4]
+        cmp     eax,APP_MOTION_UNKNOWN
+        je      .next
+        cmp     eax,[rbx+rcx*4]
+        jne     .next
+        cmp     eax,[rdx+rcx*4]
+        jne     .next
+        cmp     eax,[r9+rcx*4]
+        jne     .next
+        cmp     eax,[r8+rcx*4]
+        jne     .next
+        bts     dword [rdi],ecx
+        add     ebp,APP_TILE_W*APP_TILE_H*4
+.next:
+        inc     ecx
+        cmp     ecx,r11d
+        jb      .tile
+        add     rsi,r12
+        add     rbx,r12
+        add     rdx,r12
+        add     r9,r12
+        add     r8,r12
+        add     rdi,r13
+        dec     r14d
+        jnz     .row
+        test    ebp,ebp
+        jz      .out
+        mov     rax,[app_motion_record]
+        mov     [app_motion_lookup],rax
+        mov     [app_motion_omitted],ebp
+.out:
+        app_leave
         ret

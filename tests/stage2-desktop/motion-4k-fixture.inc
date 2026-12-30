@@ -45,7 +45,10 @@ fixture_motion_4k:
         mov     dword [app_motion_dy],-2
         mov     r12d,6
         mov     r13d,42
-        call    .cold
+        ; The first reversal can already reuse the known flat tiles.
+        ; Four translated tiles touch the one unknown tile.
+        mov     r15d,237*123-4
+        call    .warm
         mov     r12d,2
         mov     r13d,40
         mov     r15d,237*123-2
@@ -60,11 +63,57 @@ fixture_motion_4k:
         call    app_drag_release
         cmp     qword [video_drag_paints],5
         jne     .bad
-        cmp     qword [video_drag_reused],3
+        cmp     qword [video_drag_reused],4
         jne     .bad
         cmp     qword [video_drag_candidates],5*3817*997*4
         jne     .bad
-        cmp     qword [video_drag_skipped],(2*(238*124-1)+237*123-2)*512
+        cmp     qword [video_drag_skipped],(2*(238*124-1)+2*237*123-6)*512
+        jne     .bad
+        ; Two columns of colored panels with a horizontal boundary
+        ; and a third region painted with the unknown marker itself.
+        ; Both axes differ only in the fourth byte. No hash or RGB-only
+        ; comparison can justify dropping a changed tile here.
+        call    app_motion_reserve
+        mov     rdi,[rbp+window_pixels]
+        xor     ebx,ebx
+        cld
+.panels:
+        xor     eax,eax
+        cmp     ebx,512
+        jb      @f
+        mov     eax,02000000h
+@@:
+        mov     ecx,80*16
+        rep     stosd
+        or      eax,01000000h
+        mov     ecx,80*16
+        rep     stosd
+        mov     eax,APP_MOTION_UNKNOWN
+        mov     ecx,3821-160*16
+        rep     stosd
+        inc     ebx
+        cmp     ebx,997
+        jb      .panels
+        xor     r12d,r12d
+        mov     r13d,40
+        call    .paint
+        ; Crossing the right edge of each panel fails the initial
+        ; horizontal comparison. 79 full known tiles remain per panel.
+        lea     r14,[.steps]
+.step:
+        mov     eax,[r14]
+        mov     edx,[r14+4]
+        mov     [app_motion_dx],eax
+        mov     [app_motion_dy],edx
+        add     r12d,eax
+        add     r13d,edx
+        mov     r15d,[r14+8]
+        call    .warm
+        add     r14,12
+        cmp     dword [r14],-1
+        jne     .step
+        call    app_drag_release
+        cmp     qword [app_motion_colors],0
         jne     .bad
         lea     rsi,[.ok]
         call    com1_puts
@@ -86,8 +135,11 @@ fixture_motion_4k:
         sub     eax,r15d
         cmp     eax,[fixture_compared]
         jne     .bad
-        test    r15d,r15d
-        jnz     .limited
+        imul    eax,r15d,512
+        mov     ecx,3817*997*4
+        sub     ecx,eax
+        cmp     ecx,VIDEO_HELPER_BYTES
+        jb      .limited
         cmp     dword [video_tile_helpers],0
         je      .bad
         jmp     .ok_paint
@@ -132,5 +184,16 @@ fixture_motion_4k:
         mov     eax,r15d
         call    com1_puthex
         jmp     $
+; dx, dy, number of proven tiles before starting comparison
+.steps  dd 16,0,0
+        dd 0,8,158*122
+        dd -5,-9,156*120
+        dd 0,3,158*122
+        dd -11,5,156*122
+        dd 11,-5,156*122
+        dd 0,-40,158*114
+        dd 12,94,156*100
+        dd -16,0,156*124
+        dd -1
 .ok db 'MOTION-4K-OK',13,10,0
 .fail db 'MOTION-4K-FAIL ',0

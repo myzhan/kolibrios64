@@ -199,6 +199,10 @@ app_drag_h:            dd 0
 app_drag_moved:        dd 0
         align 8
 app_motion_maps:       dq 0
+app_motion_colors:     dq 0
+app_motion_capture:    dq 0
+app_motion_stride:     dd 0
+        align 8
 app_motion_record:     dq 0
 app_motion_lookup:     dq 0
 app_motion_pitch:      dd 0

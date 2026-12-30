@@ -108,6 +108,8 @@ app_client_tiles:
 .finish:
         cmp     qword [app_motion_record],0
         je      @f
+        ; A newly seeded mask also learned every additional equal tile.
+        add     edx,[app_motion_omitted]
         mov     ecx,[app_motion_slot]
         mov     [app_motion_credit+rcx*4],edx
 @@:
@@ -124,7 +126,9 @@ app_tile_range:
         imul    eax,[video_tile_width]
         lea     r14d,[r14+rax*4]
         app_enter
-        sub     rsp,80
+        sub     rsp,128
+        movdqu  [rsp+128],xmm3
+        movdqu  [rsp+144],xmm4
         movdqu  [rsp+48],xmm0
         movdqu  [rsp+64],xmm1
         movdqu  [rsp+80],xmm2
@@ -170,6 +174,7 @@ app_tile_range:
         mov     [rsp+32],eax
         mov     dword [rsp+36],-1
         xor     ebx,ebx
+        mov     r10,[app_motion_capture]
         mov     r8,[app_motion_lookup]
         mov     r9,[app_motion_record]
         mov     rcx,r8
@@ -179,11 +184,24 @@ app_tile_range:
         sub     eax,[video_tile_top]
         mov     ecx,eax
         shr     ecx,3
+        test    r10,r10
+        jz      .offset
+        cmp     dword [rsp+32],APP_TILE_H
+        jne     .partial
+        mov     edx,ecx
+        imul    edx,[app_motion_stride]
+        add     r10,rdx
+        jmp     .offset
+.partial:
+        xor     r10d,r10d
+.offset:
         imul    ecx,[app_motion_pitch]
         test    r8,r8
         jz      .record
         add     r8,rcx
-        jmp     .plain
+        ; A new displacement may have a partial proof and still learn.
+        test    r9,r9
+        jz      .plain
 .record:
         cmp     eax,[app_motion_top]
         jb      .outside
@@ -194,16 +212,38 @@ app_tile_range:
 .outside:
         xor     r9d,r9d
 .plain:
+        mov     [rsp+120],r10
         mov     [rsp+96],r8
         mov     [rsp+104],r9
 .tile:
         mov     r8,[rsp+96]
         test    r8,r8
         jz      .compare
-        mov     eax,ebx
-        shr     eax,4
-        bt      dword [r8],eax
-        jc      .retained
+        ; Skip a run of known tiles in one operation. The last dword's
+        ; tail bits are zero, so clipped columns still reach .compare.
+        mov     ecx,ebx
+        shr     ecx,4
+        mov     eax,ecx
+        shr     eax,5
+        mov     edx,[r8+rax*4]
+        shr     edx,cl
+        test    dl,1
+        jz      .compare
+        not     edx
+        mov     eax,32
+        bsf     ecx,edx
+        cmovnz  eax,ecx
+        shl     eax,4
+        lea     eax,[rbx+rax-APP_TILE_W]
+        mov     [rsp+116],eax
+        ; Flush a changed run up to the first retained tile only.
+        cmp     dword [rsp+36],-1
+        je      .skip
+        call    .run
+        mov     dword [rsp+36],-1
+.skip:
+        mov     ebx,[rsp+116]
+        jmp     .next
 .compare:
         lea     r8,[rsi+rbx*4]
         lea     r9,[rdi+rbx*4]
@@ -211,6 +251,8 @@ app_tile_range:
         lea     eax,[rbx+APP_TILE_W]
         cmp     eax,r12d
         ja      .short
+        cmp     qword [rsp+120],0
+        jne     .classify
 .row:
         movdqu  xmm0,[r8]
         movdqu  xmm1,[r9]
@@ -231,6 +273,42 @@ app_tile_range:
         add     r9,rcx
         dec     edx
         jnz     .row
+        jmp     .equal
+; Same source and target loads as .row. On the first motion also
+; accumulate source differences against the first pixel, retaining all
+; 32 bits. A nonuniform match still qualifies for exact delta reuse.
+.classify:
+        movd    xmm3,[r8]
+        pshufd  xmm3,xmm3,0
+        pxor    xmm4,xmm4
+.class_row:
+        pxor    xmm0,xmm0
+        repeat 4
+                movdqu  xmm1,[r8+(%-1)*16]
+                movdqu  xmm2,[r9+(%-1)*16]
+                pxor    xmm2,xmm1
+                por     xmm0,xmm2
+                pxor    xmm1,xmm3
+                por     xmm4,xmm1
+        end repeat
+        pxor    xmm1,xmm1
+        pcmpeqd xmm0,xmm1
+        movmskps eax,xmm0
+        cmp     eax,15
+        jne     .changed
+        add     r8,rbp
+        mov     ecx,[video_canvas_stride]
+        add     r9,rcx
+        dec     edx
+        jnz     .class_row
+        pcmpeqd xmm4,xmm1
+        movmskps eax,xmm4
+        cmp     eax,15
+        jne     .equal
+        mov     rcx,[rsp+120]
+        mov     eax,ebx
+        shr     eax,4
+        movd    [rcx+rax*4],xmm3
         jmp     .equal
 .short:
         mov     ecx,r12d
@@ -296,7 +374,9 @@ app_tile_range:
         movdqu  xmm0,[rsp+48]
         movdqu  xmm1,[rsp+64]
         movdqu  xmm2,[rsp+80]
-        add     rsp,80
+        movdqu  xmm3,[rsp+128]
+        movdqu  xmm4,[rsp+144]
+        add     rsp,128
         app_leave
         ret
 

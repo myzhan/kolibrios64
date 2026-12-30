@@ -655,7 +655,7 @@ fixture_regs rb 0xc5000'''),
         print('PASS serial/SMP composition, clipping, repeated paint, prior damage, sparse overflow, parallel drag frames',
               trace[burst_at:burst_end].count(b'CFL-COMPOSE-AP'))
         assert b'MOTION-4K-OK' in trace and b'MOTION-4K-FAIL' not in trace, trace[-700:]
-        print('PASS 3817x997 motion, 29875 cold vs 364 warm tiles, reversal, clipped edges and helper budget')
+        print('PASS 3817x997 motion, 29875 cold vs 364 warm, first reversal 728, 9 panel translations, edges and helper budget')
         assert b'REGIONS-4K-OK' in trace and b'REGIONS-4K-FAIL' not in trace, trace[-700:]
         print('PASS 4K sparse regions, two pixels sample 365 vs 7462320, clipped text, crossed lines and overflow')
         assert b'REPLAY-4K-OK' in trace, trace[-700:]
