@@ -433,7 +433,10 @@ video_display_mode:
         or      eax,[cfl_sink]
         or      rdx,rax
         mov     [r12+CPU_FRAME_R9],rdx
+        mov     eax,[cfl_probe_aux]
+        shl     rax,32
         mov     edx,[cfl_port]
+        or      rdx,rax
         mov     [r12+CPU_FRAME_RDX],rdx
         mov     edx,[cfl_clock]
         mov     [r12+CPU_FRAME_R8],rdx

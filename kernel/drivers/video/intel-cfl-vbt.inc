@@ -1,5 +1,6 @@
 ; Gen9 external DP. A VBT child can bind a DDI to a different AUX engine.
 ; Leave the actual port (HPD, PHY, transcoder, HDA) unchanged.
+; Returns EAX = channel and RSI = register base.
 ; ESI = DDI B..D, R14 = display registers. CF rejects ambiguous routes.
 cfl_aux_select:
         cmp     esi, 3
@@ -8,6 +9,7 @@ cfl_aux_select:
         movzx   esi, byte [rax+rsi]
         test    esi, esi
         jz      .bad
+        mov     eax, esi
         shl     esi, 8
         lea     rsi, [r14+rsi+CFL_AUX]
         clc

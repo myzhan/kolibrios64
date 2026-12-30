@@ -126,6 +126,11 @@ cfl_depth:              db 0
 cfl_pipe:               db 0
 cfl_active:             db 0
 cfl_aux_ports:          db 0,1,2,3
+; DISPLAY_DP_LINK, high dword of RDX. Only updated by sink probes.
+cfl_probe_aux:          db 0
+cfl_probe_fault:        db 0
+cfl_probe_retry:        db 0
+cfl_probe_version:      db 0
 align 8
 video_gop_width:        dd 0
 video_gop_height:       dd 0

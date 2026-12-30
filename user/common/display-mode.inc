@@ -23,6 +23,10 @@ DISPLAY_LIMIT_SET = 5
 DISPLAY_LOGICAL_SET = 6
 DISPLAY_LOGICAL_FOLLOW = 7     ; RDX zero, follow effective scanout until next SET
 ; Coffee Lake SST. RAX millihertz, RDX bytes port/lanes/bpc/pipe,
+; RDX bytes 4..7: last DPCD probe AUX channel (1=B), fault, hardware
+; retries, format (1, zero if absent). Fault: 0 none, 1 no route, 2 busy,
+; 3 hardware timeout, 4 receive error, 5 DEFER limit, 6 rejected,
+; 7 malformed response, 8 controller did not finish.
 ; R8 symbol clock kHz, R9 bytes link flags/rev/max rate/max lanes
 ; and live frame counter in bits 63:32. Link flags 1 caps, 2 matching
 ; rate and lane count, 4 all lanes locked and aligned. Bits 3..5 are

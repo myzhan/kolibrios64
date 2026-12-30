@@ -163,7 +163,16 @@ static void draw_dp_link(void)
     *p++ = port >= 1 && port <= 3 ? 'A' + port : '?';
     p = append(p, "   Pipe ");
     *p++ = pipe < 26 ? 'A' + pipe : '?';
-    append(number(append(p, "   "), bpc), " bpc");
+    p = append(number(append(p, "   "), bpc), " bpc");
+    unsigned aux = (link.path >> 32) & 255;
+    unsigned fault = (link.path >> 40) & 255;
+    unsigned retries = (link.path >> 48) & 255;
+    int diagnostics = (link.path >> 56) == 1;
+    if (diagnostics) {
+        p = append(p, "   AUX ");
+        *p++ = aux >= 1 && aux <= 3 ? 'A' + aux : '?';
+        *p = 0;
+    }
     draw_text(16, 138, ACCENT, text);
 
     p = number(append(text, "Refresh: "), refresh_millihz / 1000);
@@ -175,11 +184,19 @@ static void draw_dp_link(void)
     draw_text(16, 164, INK, text);
 
     p = number(append(text, "Link: "), link.clock_khz / 1000);
-    number(append(p, " MHz x"), lanes);
+    p = number(append(p, " MHz x"), lanes);
+    if (diagnostics && retries) number(append(p, "   Retry "), retries);
     draw_text(16, 190, INK, text);
 
     unsigned state = link.status & 7, phase = (link.status >> 3) & 7;
+    static const char *const faults[] = {
+        0, "No AUX route", "AUX busy", "AUX timeout", "AUX receive error",
+        "AUX defer limit", "AUX request rejected", "Invalid DPCD response",
+        "AUX controller stalled"
+    };
     const char *message = phase == 1 ? "DisplayPort disconnected" :
+                          diagnostics && fault && fault < sizeof faults / sizeof *faults ?
+                              faults[fault] :
                           phase == 2 ? "Checking receiver" :
                           phase == 3 ? "Recovering link clock" :
                           phase == 4 ? "Equalizing lanes" :

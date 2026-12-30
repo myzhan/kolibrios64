@@ -340,6 +340,8 @@ cfl_match_pipe:
 ; Return zero on write ACK or -1 on error. Never overwrite busy AUX.
 CFL_AUX_ACK = 0x52000000                ; DONE, TIME_OUT_ERROR, RECEIVE_ERROR (W1C)
 CFL_AUX_READ = 0x80000000 or CFL_AUX_ACK or (3 shl 26) or (4 shl 20) or (17 shl 5) or 31
+; On error ECX carries the DISPLAY_DP_LINK fault. Only completed
+; transactions with TIME_OUT_ERROR or RECEIVE_ERROR may be retried.
 cfl_aux_read:
         xor     edx, edx
 cfl_aux_write:
@@ -360,7 +362,7 @@ cfl_aux_write:
         mov     edi, 4
 .retry:
         test    dword [rsi], 0x80000000
-        jnz     .bad
+        jnz     .busy
         mov     [rsi + 4], ebx
         test    ebx, 0x10000000
         jnz     .issue
@@ -377,17 +379,17 @@ cfl_aux_write:
         jns     .ready
         mov     ecx, 100
         call    platform_delay_us
-        jc      .bad
+        jc      .stuck
         dec     ebp
         jnz     .wait
-        jmp     .bad
+        jmp     .stuck
 .ready:
         mov     eax, [rsi + 4]
         mov     dword [rsi], CFL_AUX_ACK
         mov     ecx, edx
         and     ecx, CFL_AUX_ACK
         cmp     ecx, 0x40000000
-        jne     .bad
+        jne     .hardware
         shr     edx, 20
         and     edx, 31
         jz      .bad
@@ -397,7 +399,7 @@ cfl_aux_write:
         cmp     al, 0x80               ; I2C_DEFER
         je      .defer
         test    al, al                 ; AUX_ACK
-        jnz     .bad
+        jnz     .rejected
         test    ebx, 0x10000000
         jnz     .data
         cmp     edx, 1
@@ -419,11 +421,67 @@ cfl_aux_write:
         jmp     .out
 .defer:
         dec     edi
-        jz      .bad
+        jz      .exhausted
         mov     ecx, 400
         call    platform_delay_us
         jnc     .retry
+.stuck:
+        mov     ecx, 8
+        jmp     .fail
+.busy:
+        mov     ecx, 2
+        jmp     .fail
+.hardware:
+        test    ecx, 0x10000000
+        jnz     .timeout
+        test    ecx, 0x02000000
+        jz      .bad
+        mov     ecx, 4
+        jmp     .fail
+.timeout:
+        mov     ecx, 3
+        jmp     .fail
+.exhausted:
+        mov     ecx, 5
+        jmp     .fail
+.rejected:
+        mov     ecx, 6
+        jmp     .fail
 .bad:
+        mov     ecx, 7
+.fail:
+        mov     eax, -1
+.out:
+        video_leave
+        ret
+
+; One additional hardware attempt shared by the entire sample.
+; Do not replay I2C pointer operations, training reads or writes.
+cfl_probe_read:
+        video_enter
+        mov     ebp, eax
+        call    cfl_aux_read
+        cmp     eax, -1
+        jne     .out
+        cmp     byte [cfl_probe_retry], 0
+        jne     .fault
+        cmp     ecx, 3
+        je      .retry
+        cmp     ecx, 4
+        jne     .fault
+        mov     ecx, 400
+        call    platform_delay_us
+        jnc     .retry
+        mov     ecx, 4
+        jmp     .fault
+.retry:
+        inc     byte [cfl_probe_retry]
+        mov     eax, ebp
+        call    cfl_aux_read
+        cmp     eax, -1
+        jne     .out
+.fault:
+        mov     [cfl_probe_fault], cl
         mov     eax, -1
 .out:
         video_leave
@@ -433,15 +491,26 @@ cfl_probe_sink:
         video_enter
         mov     dword [cfl_sink], 0
         mov     word [cfl_sink_config], 0
+        mov     dword [cfl_probe_aux], 0x01000100
         movzx   esi, byte [cfl_port]
         call    cfl_aux_select
         jc      .out
+        mov     [cfl_probe_aux], al
+        mov     byte [cfl_probe_fault], 0
+        ; Some receivers return stale data on the first access after
+        ; low power. Discard a one-byte DPCD_REV before reading caps.
+        mov     eax, 0x90000000
+        call    cfl_probe_read
+        cmp     eax, -1
+        je      .out
         mov     eax, 0x90000002        ; DPCD_REV, MAX_LINK_RATE, MAX_LANE_COUNT
-        call    cfl_aux_read
+        call    cfl_probe_read
         cmp     eax, -1
         je      .out
         cmp     al, 0x10
-        jb      .out
+        jb      .malformed
+        cmp     al, 0xff
+        je      .malformed
         mov     ecx, eax
         shr     ecx, 16
         mov     [cfl_caps], cl
@@ -450,7 +519,7 @@ cfl_probe_sink:
         or      al, 1
         mov     [cfl_sink], eax
         mov     eax, 0x90010001        ; LINK_BW_SET, LANE_COUNT_SET
-        call    cfl_aux_read
+        call    cfl_probe_read
         cmp     eax, -1
         je      .out
         mov     ebx, eax
@@ -468,7 +537,7 @@ cfl_probe_sink:
 .initial:
         or      byte [cfl_sink], 2
         mov     eax, 0x90020202        ; LANE0_1_STATUS through LANE_ALIGN_STATUS_UPDATED
-        call    cfl_aux_read
+        call    cfl_probe_read
         cmp     eax, -1
         je      .out
         call    cfl_lane_status
@@ -479,6 +548,9 @@ cfl_probe_sink:
         ; only after rate, lane count, lane status and alignment match.
         mov     [cfl_sink_config], bx
         or      byte [cfl_sink], 4
+        jmp     .out
+.malformed:
+        mov     byte [cfl_probe_fault], 7
 .out:
         video_leave
         ret

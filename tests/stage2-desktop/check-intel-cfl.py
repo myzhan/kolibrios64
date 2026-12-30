@@ -428,6 +428,7 @@ def check(work, bin_dir):
          + (HERE / 'intel-flip-fixture.inc').read_text()
          + (HERE / 'intel-blt-fixture.inc').read_text()
          + (HERE / 'intel-vbt-fixture.inc').read_text()
+         + (HERE / 'intel-aux-fixture.inc').read_text()
          + (HERE / 'intel-cfl-fixture.inc').read_text() + '\ncfl_init:'),
         ('video/data.inc', 'cfl_active:             db 0', '''cfl_active:             db 0
 align 8
@@ -487,6 +488,9 @@ fixture_vbt_desc rb 40
 fixture_asls dd 0
 fixture_aux_seen db 0
 fixture_aux_bad db 0
+fixture_aux_header dd 0
+fixture_aux_status dd 0
+fixture_aux_errors db 0
 fixture_requests db 0
 fixture_controls:
 fixture_vendor db 0x10
@@ -589,12 +593,12 @@ fixture_regs rb 0xc5000'''),
             log = serial.read_bytes() if serial.exists() else b''
             if b'CFL-REGISTERS-FAIL' in log:
                 raise ValueError(log[log.index(b'CFL-REGISTERS-FAIL'):][:140])
-            return b'CFL-REGISTERS-OK' in log and b'CFL-VBT-OK' in log and report(ppm)
+            return b'CFL-REGISTERS-OK' in log and b'CFL-VBT-OK' in log and b'CFL-AUX-OK' in log and report(ppm)
         hw['wait_frame'](art, 'report', probe)
     auto.write_text('/PROGRAMS/VMODE.BIN "" 0\n')
     disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
     panel = nec['viewport_probe']([
-        (138, 'Intel DP-B   Pipe A   8 bpc', '326684', 'f0f0f0'),
+        (138, 'Intel DP-B   Pipe A   8 bpc   AUX C', '326684', 'f0f0f0'),
         (164, 'Refresh: 60.000 Hz', '121212', 'f0f0f0'),
         (190, 'Link: 540 MHz x4', '121212', 'f0f0f0'),
         (216, 'Link retrained and locked', '326684', 'f0f0f0'),
@@ -648,7 +652,7 @@ fixture_regs rb 0xc5000'''),
             (16, 'View: Fit', '326684', 'f0f0f0')], [(516, 132)], native=True))
         # Toggle to the legacy canvas and back. The same glyphs must
         # match both the scaled viewport and the native 1:1 coordinates.
-        link_line = [(138, 'Intel DP-B   Pipe A   8 bpc', '326684', 'f0f0f0')]
+        link_line = [(138, 'Intel DP-B   Pipe A   8 bpc   AUX C', '326684', 'f0f0f0')]
         hw['monitor'](art, 'sendkey f6 40')
         hw['wait_frame'](art, 'fit', nec['viewport_probe'](link_line, [(196, 132)]))
         hw['monitor'](art, 'sendkey f6 40')

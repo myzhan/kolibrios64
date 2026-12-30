@@ -59,6 +59,11 @@ fixture_cfl_aux:
 @@:
         or      [fixture_aux_seen], al
         inc     byte [fixture_requests]
+        cmp     byte [fixture_aux_errors], 0
+        je      @f
+        cmp     ebx, [fixture_aux_header]
+        je      fixture_aux_error
+@@:
         mov     dword [rsi], 0x40400000
         cmp     ebx, 0x80000000
         jb      fixture_edid
@@ -74,6 +79,8 @@ fixture_cfl_aux:
         je      .zero
         cmp     ebx, 0x90000e00
         je      .zero
+        cmp     ebx, 0x90000000
+        je      .prime
         cmp     ebx, 0x90000002
         je      .caps
         cmp     ebx, 0x90010001
@@ -83,8 +90,12 @@ fixture_cfl_aux:
         mov     eax, [fixture_lock]
         mov     [rsi+4], eax
         ret
+.prime:
+        mov     dword [rsi], 0x40200000
+        mov     dword [rsi+4], 0x00ffffff
+        ret
 .caps:
-        cmp     byte [fixture_requests], 1
+        cmp     byte [fixture_requests], 2
         jne     .ready
         mov     dword [rsi], 0x40100000
         mov     dword [rsi+4], 0x20000000
@@ -231,7 +242,7 @@ fixture_cfl:
         cmp     dword [cfl_sink], 0x04141203
         mov     ebp, 5
         jne     .failed
-        cmp     byte [fixture_requests], 4
+        cmp     byte [fixture_requests], 5
         mov     ebp, 6
         jne     .failed
         cmp     dword [fixture_mapped], CFL_PAGE_COUNT
@@ -239,8 +250,11 @@ fixture_cfl:
         jne     .failed
         mov     dword [r14+0x64210], 0x80000000
         call    cfl_probe_sink
-        cmp     byte [fixture_requests], 4
+        cmp     byte [fixture_requests], 5
         mov     ebp, 8
+        jne     .failed
+        cmp     dword [cfl_probe_aux], 0x01000202
+        mov     ebp, 0x725
         jne     .failed
         cmp     dword [cfl_sink], 0
         mov     ebp, 9
@@ -251,6 +265,8 @@ fixture_cfl:
         cmp     dword [cfl_sink], 0x04141207
         mov     ebp, 10
         jne     .failed
+        call    fixture_aux_recovery
+        jc      .failed
         call    fixture_cursor
         jc      .failed
         ; A stopped counter retains damage until the timer expires.
@@ -314,6 +330,19 @@ fixture_cfl:
         jne     .failed
         cmp     dword [fixture_writes], 0
         jne     .failed
+        ; Partial status during debounce must not start training.
+        mov     ebp, 0x726
+        mov     dword [fixture_aux_status], 0x42000000
+        mov     byte [fixture_aux_errors], 2
+        call    .advance
+        cmp     dword [cfl_probe_aux], 0x01010402
+        jne     .failed
+        cmp     dword [fixture_writes], 0
+        jne     .failed
+        cmp     byte [cfl_phase], CFL_CHECK
+        jne     .failed
+        mov     rax, [fixture_time]
+        mov     [cfl_next_check], rax
         ; Failed AUX write must restore source and stop repeated resets.
         mov     ebp, 17
         call    .advance
@@ -503,5 +532,5 @@ fixture_cfl:
         add     qword [fixture_time], 10
         jmp     cfl_poll
 .delays db 5,10,20,30,30,0
-.pass db 'CFL-VBT-OK',13,10,'CFL-REGISTERS-OK',13,10,0
+.pass db 'CFL-AUX-OK',13,10,'CFL-VBT-OK',13,10,'CFL-REGISTERS-OK',13,10,0
 .error db 'CFL-REGISTERS-FAIL',13,10,0

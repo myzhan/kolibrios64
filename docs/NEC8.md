@@ -75,6 +75,10 @@ NEC8 诊断盘在已识别的 Coffee Lake 原生 4K 桌面默认开启 Inset pan
 
 启动时从核显 PCI [ASLS](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/intel_pci_config.h#L95) 获取 [OpRegion](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_opregion.c#L904-L950)。只读取低 4 GiB 的 ACPI NVS 或可回收区域。优先检查外置 VBT，支持 2.0 绝对地址和 2.1 以后版本的相对偏移，再检查内置表。核对签名、长度和校验和后，从 [BDB 子设备](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_vbt_defs.h#L371-L480)解析外接 DP B、C、D 的 [AUX 映射](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_bios.c#L3276-L3321)。热插拔检测、信号驱动和 HDA 引脚仍对应物理端口。没有有效表时沿用同名通道。表内出现通道争用、同一端口多种映射或未支持的通道时，停用受影响端口的 AUX 访问，保留固件画面。
 
+每轮接收端采样先[预读一次 DPCD_REV](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/display/drm_dp_helper.c#L580-L603)，丢弃可能过时的首字节。整轮采样共享一次额外的硬件重试。对已结束的事务，[超时后直接重试，接收错误等待 400 微秒](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_dp_aux.c#L291-L329)。忙碌的控制器、拒绝或短回复不会触发这次重试。训练写入和 EDID 的 I²C 指针操作不使用该机制。未读全通道状态时，驱动不据此发起重新训练。
+
+VMODE 的第一行分别显示 DP 端口和 AUX 控制器，例如 `Intel DP-B   Pipe A   8 bpc   AUX C`。链路速率之后的 `Retry 1` 表示最近一轮采样用过额外重试。错误行可区分无路由、忙碌、超时、接收错误、延迟回复耗尽、拒绝、格式错误和控制器未完成。这里显示的是 DPCD 采样结果。音频的 EDID、编解码器及播放状态仍见 F7。
+
 QEMU 用模拟固件互换 B、C 的 AUX 通道，核对 DPCD 读写和音频 EDID 请求的寄存器地址。尚未取得 NEC8 实机的 VBT，无法据此判断该机的布线或确认 DP 出声。
 
 重连或持续失锁时，按 [i915 的链路训练流程](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_dp_link_training.c)和 [DDI 控制顺序](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_ddi.c)，保留固件配置的时序和通道数，写入接收端链路参数，执行时钟恢复、通道均衡及锁定复查。各通道共用发送电平，根据接收端请求选择固件已编程的[电平表](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_ddi_buf_trans.c)条目。连续三次训练失败后，若 HPD 保持连接，按 5、10、20、30 秒的间隔重试，此后每 30 秒一次。等待期间仍每秒采样，若链路自己恢复锁定，立即结束等待并保留当前配置。到期也要重新核对接收端能力、通道状态和发送端配置。拔线后清除重试记录。失败时恢复发送端寄存器，无法保证更换成不支持原时序的显示器后有图像。

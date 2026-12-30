@@ -63,6 +63,8 @@ cfl_connected:
 ; trusting this AUX channel for any write. Keep the original spread option.
 cfl_arm:
         video_enter
+        cmp     byte [cfl_probe_fault], 0
+        jne     .out
         test    byte [cfl_sink], 2
         jz      .out
         call    cfl_connected
@@ -161,6 +163,10 @@ cfl_poll:
         jnz     .ok
         jmp     .out
 .trusted:
+        ; A partial sample cannot prove a lane lost lock. Leave the
+        ; source unchanged until a complete status read is available.
+        cmp     byte [cfl_probe_fault], 0
+        jne     .out
         test    byte [cfl_sink], 4
         jnz     .ok
         cmp     byte [cfl_phase], CFL_IDLE
