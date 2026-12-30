@@ -23,7 +23,8 @@ else
 LOG_INTERVAL = 60 * EVENT_TICKS_PER_SECOND
 end if
 LOG_POINTS = 4096
-LOG_PATH_MAX = 127
+LOG_PATH_MAX = PROCESS_PATH_BYTES-1
+TEXT_UNICODE_UTF8 = 1
 
 virtual at 0x100600000
 frame       rd CLIENT_W * CLIENT_H
@@ -44,10 +45,13 @@ log_length  dd 1
 log_start   dq 1
 log_due     dq 1
 log_status  dq 1
+driver_path rb PROCESS_PATH_BYTES
+include '../common/dialog-storage.inc'
 log_path    rb LOG_PATH_MAX+1
 auto_path   rb LOG_PATH_MAX+1
 log_points  rq LOG_POINTS       ; elapsed minutes and Tctl (two dwords)
 log_bytes   rb 32*LOG_POINTS+64
+assert $ <= 0x1007ef000
 end virtual
 
 start:
@@ -56,11 +60,17 @@ start:
         set_native_caption title
         mov     dword [node],0
         mov     byte [expanded],1
-        call    open_sensor
         mov     rsi,rbx
         call    log_arguments
+        call    open_sensor
 .read:
         call    log_poll
+        call    poll_file_dialog
+        test    eax,eax
+        jz      .continue
+        lea     rsi,[dialog_path]
+        call    log_export
+.continue:
         cmp     byte [log_prompt],0
         je      .sensor
         call    log_path_prompt
@@ -71,6 +81,26 @@ start:
         mov     r12,rax
         call    clear_canvas
         canvas_text 20, 16, COLOR_TITLE, title
+        canvas_box 164,10,116,28,COLOR_PANEL
+        canvas_box 292,10,116,28,COLOR_PANEL
+        canvas_box 420,10,116,28,COLOR_PANEL
+        lea     rcx,[compact_label]
+        lea     rax,[expand_label]
+        cmp     byte [expanded],0
+        cmove   rcx,rax
+        mov     edi,176
+        mov     esi,16
+        mov     edx,COLOR_TEXT
+        call    draw_text
+        lea     rcx,[start_label]
+        lea     rax,[stop_label]
+        cmp     byte [log_active],0
+        cmovne  rcx,rax
+        mov     edi,304
+        mov     esi,16
+        mov     edx,COLOR_TEXT
+        call    draw_text
+        canvas_text 432,16,COLOR_TEXT,save_label
         mov     dword [node_label],'Node'
         mov     eax,[node]
         shl     eax,8
@@ -96,10 +126,23 @@ start:
 .present:
         call    present_canvas
 .wait:
-        mov     edi,EVENT_KEY
+        mov     edi,EVENT_MASK
+        mov     r10,[dialog_pid]
+        test    r10,r10
+        jz      .await
+        ; The picker owns input. Keep collecting timed samples in the
+        ; background, even if the user leaves the save dialog open.
+        mov     edi,EVENT_CHILD_EXIT
+        mov     rdx,[dialog_reader]
+        test    rdx,rdx
+        jz      .await
+        or      edi,EVENT_PIPE_READ
+.await:
         mov     esi,200
         mov     eax,SYS_WAIT_EVENT
         syscall
+        test    eax,EVENT_POINTER
+        jnz     .pointer
         test    eax,EVENT_KEY
         jz      .read
         mov     eax,SYS_READ_KEY
@@ -124,6 +167,34 @@ start:
         cmp     eax,AMD_THERMAL_NODES
         jae     .wait
         mov     [node],eax
+        jmp     .read
+.pointer:
+        mov     edi,POLL_CLIENT
+        mov     eax,SYS_POLL
+        syscall
+        test    edx,POLL_PRESS
+        jz      .wait
+        cmp     byte [log_prompt],0
+        jne     .wait
+        movzx   ecx,ax
+        shr     eax,16
+        sub     eax,10
+        cmp     eax,28
+        jae     .wait
+        sub     ecx,164
+        cmp     ecx,116
+        jb      .toggle
+        sub     ecx,128
+        cmp     ecx,116
+        jb      .logging
+        sub     ecx,128
+        cmp     ecx,116
+        jae     .wait
+        cmp     dword [log_count],0
+        je      .save
+        call    open_save_dialog
+        test    rax,rax
+        js      .save
         jmp     .read
 .toggle:
         xor     byte [expanded],1
@@ -242,10 +313,16 @@ format_millidegrees:
 
 include 'log.inc'
 include '../common/canvas.inc'
+include '../common/open-dialog.inc'
 
 title db 'AMD Temperature'
 .end:
         db 0
+compact_label db 'Compact',0
+expand_label  db 'Details',0
+start_label   db 'Start log',0
+stop_label    db 'Stop log',0
+save_label    db 'Save log',0
 keys    db '0-7 Node   Tab Details   L Start/stop log   S Save   Esc Close',0
 absent  db 'Temperature sensor unavailable.',0
 dash    db '-',0

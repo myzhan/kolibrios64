@@ -1,7 +1,11 @@
 sensor_path db '/kolibrios/drivers/sensors/k10temp.sys',0
 
 open_sensor:
+        lea     rsi,[driver_path]
+        cmp     byte [rsi],0
+        jne     .load
         lea     rsi,[sensor_path]
+.load:
         xor     edx,edx
         mov     edi,SYSTEM_DRIVER_LOAD_PATH
         mov     eax,SYS_SYSTEM

@@ -1,4 +1,5 @@
-; The original -s/path.grf argument starts logging and saves after each point.
+; Original AMDtemp parser.inc accepts -d and -s in either order.
+; Parse completely before loading the selected service or starting the log.
 log_arguments:
 .leading:
         cmp     byte [rsi],' '
@@ -7,11 +8,16 @@ log_arguments:
         jmp     .leading
 .option:
         cmp     byte [rsi],0
-        je      .done
+        je      .complete
         mov     ax,[rsi]
         or      ah,0x20
+        lea     rdi,[driver_path]
+        cmp     ax,'-d'
+        je      .consume
+        lea     rdi,[auto_path]
         cmp     ax,'-s'
         jne     .invalid
+.consume:
         add     rsi,2
 .space:
         cmp     byte [rsi],' '
@@ -25,12 +31,12 @@ log_arguments:
         mov     dl,34
         inc     rsi
 .copy:
-        lea     rdi,[auto_path]
         xor     ecx,ecx
 .char:
-        lodsb
+        mov     al,[rsi]
         test    al,al
         jz      .end
+        inc     rsi
         cmp     al,dl
         je      .tail
         cmp     ecx,LOG_PATH_MAX
@@ -41,23 +47,20 @@ log_arguments:
 .end:
         cmp     dl,34
         je      .invalid
-        jmp     .start
 .tail:
-        lodsb
-        cmp     al,' '
-        je      .tail
-        test    al,al
-        jnz     .invalid
-.start:
         test    ecx,ecx
         jz      .invalid
         mov     byte [rdi],0
-        jmp     log_toggle
+        jmp     .leading
+.complete:
+        cmp     byte [auto_path],0
+        jne     log_toggle
+        ret
 .invalid:
         mov     byte [auto_path],0
+        mov     byte [driver_path],0
         lea     rax,[log_usage]
         mov     [log_status],rax
-.done:
         ret
 
 log_toggle:
@@ -134,10 +137,14 @@ log_export:
         mov     r13d,[log_count]
         mov     ecx,r13d
         mov     r15d,70000
-.highest:
+        xor     r8d,r8d
+.bounds:
         cmp     r15d,[r14+rcx*8-4]
         cmovl   r15d,[r14+rcx*8-4]
-        loop    .highest
+        cmp     r8d,[r14+rcx*8-4]
+        cmovg   r8d,[r14+rcx*8-4]
+        loop    .bounds
+        push    r8
         lea     rdi,[log_bytes]
         mov     ax,'0 '
         stosw
@@ -145,12 +152,26 @@ log_export:
         inc     rax
         call    format_decimal
         dec     rdi
-        mov     eax,' 0 '
-        stosw
+        mov     al,' '
+        stosb
+        pop     rax
+        ; Custom sensors can report temperatures below zero. Keep all
+        ; samples in Graph's visible range, with signed overflow guards.
+        test    eax,eax
+        jz      .zero
+        call    format_millidegrees
+        jmp     .maximum
+.zero:
+        mov     al,'0'
+        stosb
+.maximum:
         mov     al,' '
         stosb
         mov     eax,r15d
         add     eax,1000
+        jno     .safe
+        mov     eax,0x7fffffff
+.safe:
         call    format_millidegrees
         mov     al,10
         stosb
@@ -282,7 +303,7 @@ log_path_key:
 
 log_default     db '/AMDTEMP.GRF',0
 log_default_bytes = $-log_default-1
-log_usage       db 'Usage: amdtemp [-s/path.grf]',0
+log_usage       db 'Usage: amdtemp [-d/path/to/sensor.sys] [-s/path.grf]',0
 log_saved       db 'Graph log saved.',0
 log_empty       db 'Start logging before saving.',0
 log_full        db 'Log full. Save the recorded samples.',0
