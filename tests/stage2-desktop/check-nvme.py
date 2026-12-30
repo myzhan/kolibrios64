@@ -86,8 +86,7 @@ def filename(art, shortcut, medium):
 
 def check_health(art, size):
     desktop = runpy.run_path(str(HERE / 'demo-session.py'))['Desktop'](art)
-    desktop.click(32, 754)
-    desktop.click(100, 699)
+    desktop.open_run()
     USB['keys'](art, *'hddinfo', 'ret')
 
     def text(tag, x, y, value):
