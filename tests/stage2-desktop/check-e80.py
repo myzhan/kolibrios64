@@ -17,9 +17,12 @@ ROOT = ui_helpers['ROOT']
 X, Y = 244, 168
 
 
-def prepare(work):
+def prepare(work, *, original=False):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
+    if original:
+        manifest.pop('/PROGRAMS/E80.BIN', None)
+        manifest.pop('/PROGRAMS/FILES.BIN', None)
     header = bytearray(27)
     struct.pack_into('<HBB', header, 23, 0xfffc, 1, 6)
     ram = bytearray(49152)
@@ -40,12 +43,16 @@ def prepare(work):
     return disk
 
 
-def check(art):
+def check(art, *, original=False):
     ui = ui_helpers['Desktop'](art)
     serial = art / 'serial.log'
     ui.wait('desktop ready', lambda _: serial.exists() and b'K64-FOUNDATION-OK' in serial.read_bytes())
-    for point in ((32, 754), (100, 570), (300, 518), (500, 596)):
-        ui.click(*point)
+    if original:
+        run_command = runpy.run_path(str(HERE / 'check-ac97snd.py'))['run_command']
+        run_command(ui, '/kolibrios/emul/e80/e80')
+    else:
+        for point in ((32, 754), (100, 570), (300, 518), (500, 596)):
+            ui.click(*point)
     ui.move(960, 640)
 
     def text(label):
@@ -104,7 +111,7 @@ def check(art):
     ui.key('ret')
     text('Loaded /BACKUP.SNA')
     color('backup restores saved Z80 program', (255, 0, 0))
-    print('PASS: e80 menu, 48K ROM, Z80 snapshot, key press/release, invalid stack, backup, SCR and reset')
+    print('PASS: e80 launch, 48K ROM, Z80 snapshot, key press/release, invalid stack, backup, SCR and reset')
 
 
 if __name__ == '__main__':
