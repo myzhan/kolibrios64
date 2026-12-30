@@ -377,6 +377,7 @@ video_native_range:
         end repeat
         mov     al,[video_avx2]
         mov     [rsp+208],al
+        mov     byte [rsp+209],0
         test    al,al
         jz      .format
         ; Preserve every lane, including when called from a syscall.
@@ -600,6 +601,11 @@ purge video_swap_rb
 purge video_wide_span
 purge video_wide_lane
 video_native_restore:
+        ; One idempotent write per active stripe, never per vector.
+        cmp     byte [rsp+209],0
+        je      @f
+        mov     byte [video_frame_avx2_used],1
+@@:
         cmp     byte [rsp+208],0
         je      .legacy
         vmovdqu ymm9,[rsp+112]

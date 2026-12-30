@@ -315,14 +315,16 @@ struct Samples {
     struct Drag drag;
     uint64_t uploads;
     struct Upload upload[64];
+    uint64_t avx2_frames;
 };
-enum { FRAME_STATS = 11, DRAG_STATS = 14, UPLOAD_STATS = 15,
+enum { FRAME_STATS = 11, DRAG_STATS = 14, UPLOAD_STATS = 15, VECTOR_STATS = 16,
        FRAME_BYTES = 3104, DRAG_BYTES = 3136 };
 _Static_assert(offsetof(struct Samples, drag)==FRAME_BYTES, "DISPLAY_FRAME_STATS");
 _Static_assert(offsetof(struct Samples, uploads)==DRAG_BYTES, "DISPLAY_DRAG_STATS");
-_Static_assert(sizeof(struct Samples)==6728, "DISPLAY_UPLOAD_STATS");
+_Static_assert(offsetof(struct Samples, avx2_frames)==6728, "DISPLAY_UPLOAD_STATS");
+_Static_assert(sizeof(struct Samples)==6736, "DISPLAY_VECTOR_STATS");
 static struct Samples stats;
-static unsigned timing, paths, sampled, have_uploads;
+static unsigned timing, paths, sampled, have_uploads, have_vectors;
 
 static void next_page(void)
 {
@@ -498,7 +500,7 @@ static void draw_timing(void)
 {
     char text[68];
     unsigned compose[64], submit[64], motion[64], intervals[64];
-    unsigned streamed = 0, gpu = 0, latch[64], confirmed = 0;
+    unsigned avx2 = 0, streamed = 0, gpu = 0, latch[64], confirmed = 0;
     unsigned work[64], measured = 0, late = 0;
     unsigned compose_peak = 0, have_compose_peak = 0;
     unsigned drags = 0, pairs = 0, pipe = 0, partial = 0, watchdog = 0, helpers = 0;
@@ -506,7 +508,11 @@ static void draw_timing(void)
     button(378, 10, 174, GREY, "F11 / Esc   Back");
     /* Reuse the same snapshot across pages, including key-up events. */
     if (!sampled) {
-        long rc = OS(SYS_SYSTEM, DISPLAY_MODE, UPLOAD_STATS, &stats, sizeof(stats));
+        long rc = OS(SYS_SYSTEM, DISPLAY_MODE, VECTOR_STATS, &stats, sizeof(stats));
+        have_vectors = !rc;
+        if (rc)
+            rc = OS(SYS_SYSTEM, DISPLAY_MODE, UPLOAD_STATS, &stats,
+                    offsetof(struct Samples, avx2_frames));
         have_uploads = !rc;
         if (rc) {
             if (paths == 2) paths = 0;
@@ -538,6 +544,7 @@ static void draw_timing(void)
     }
     for (unsigned i = 0; i < n; ++i) {
         const struct Sample *s = &stats.ring[(first+i)&63];
+        if (have_vectors) avx2 += (stats.avx2_frames >> ((first+i)&63)) & 1;
         compose[i] = tenths(s->compose);
         submit[i] = tenths(s->submit);
         pipe += (s->flags&3) == 1;
@@ -571,6 +578,11 @@ static void draw_timing(void)
     p = number(append(p, "     Frames "), n);
     number(append(p, "     Drag samples "), drags);
     draw_text(16, 46, INK, text);
+    if (have_vectors) {
+        p = number(append(text, "AVX2 "), avx2);
+        number(append(p, "/"), n);
+        draw_text(456, 46, avx2 ? ACCENT : INK, text);
+    }
     box(12, 76, 546, 24, BLUE);
     draw_text(16, 80, ACCENT, "CPU timings");
     draw_text(262, 80, ACCENT, "Median");

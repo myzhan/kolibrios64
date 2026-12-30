@@ -55,6 +55,8 @@ video_display_mode:
         je      .frame_stats
         cmp     rax,DISPLAY_DRAG_STATS
         je      .drag_stats
+        cmp     rax,DISPLAY_VECTOR_STATS
+        je      .vector_stats
         cmp     rax,DISPLAY_UPLOAD_STATS
         je      .upload_stats
         cmp     rax,DISPLAY_DP_LINK
@@ -403,6 +405,9 @@ video_display_mode:
         mov     [r12+CPU_FRAME_R8],r8
         mov     [r12+CPU_FRAME_R9],r9
         jmp     .out
+.vector_stats:
+        mov     edx,VECTOR_STATS_BYTES
+        jmp     .copy_stats
 .upload_stats:
         mov     edx,UPLOAD_STATS_BYTES
         jmp     .copy_stats

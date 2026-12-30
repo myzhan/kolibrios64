@@ -18,6 +18,13 @@ long native_call(long service, long op, long cmd, long dest, long bytes)
     assert(service == SYS_SYSTEM && op == DISPLAY_MODE);
     if (cmd == 13) { assert(dest == (toggle == 0)); ++toggle; return 0; }
     assert(dest == (long)&stats);
+    if (cmd==16) {
+        assert(bytes==6736);
+        if (scenario) return -7;
+        /* Reuse the wrapped frame data below with a vector bitset. */
+        cmd=14;
+        bytes=3136;
+    }
     if (cmd==15) {
         assert(bytes==6728);
         if (scenario<4) return -7;
@@ -70,6 +77,7 @@ long native_call(long service, long op, long cmd, long dest, long bytes)
         return 0;
     }
     stats = (struct Samples){ .count=71, .period=100000, .hz=6000000 };
+    if (!scenario) stats.avx2_frames=0x8000000000000081ULL;
     if (!scenario) stats.drag=(struct Drag){5,3,50000000000ULL,29550000000ULL};
     for (unsigned i=0; i<64; i++) {
         unsigned slot=(i+7)%64;
@@ -146,6 +154,10 @@ void draw_text(unsigned x, unsigned y, unsigned c, const char *s)
         }
         return;
     }
+    if (x==456 && y==46) {
+        assert(!scenario && c==ACCENT && !strcmp(s,"AVX2 3/64"));
+        checked |= 4096;
+    }
     if (x==16 && y==46) {
         assert(!strcmp(s, scenario==2 ? "Budget 16.7 ms     Frames 64     Drag samples 0" :
                                         "Budget 16.7 ms     Frames 64     Drag samples 63"));
@@ -181,13 +193,17 @@ int main(void)
         assert(key(0x3920, GOP));
         checked=0;
         draw();
-        assert(checked==(scenario==1 ? 64 : scenario==2 ? 1471 : 1983));
+        assert(checked==(scenario==1 ? 64 : scenario==2 ? 1471 : 1983+4096));
         unsigned before=reads;
         checked=0;
         assert(key(0x0f09, GOP) && paths);
         draw();
         assert(checked==(scenario==1 ? 0 : 2176) && reads==before);
         click(206 | 16<<16);
+        if (!scenario) {
+            assert(paths==2 && have_vectors && have_uploads);
+            click(206 | 16<<16);
+        }
         assert(!paths);
     }
     checked=0;
@@ -240,4 +256,4 @@ if __name__ == '__main__':
                         '-Wall', '-I', app, '-x', 'c', '-', '-o', out],
                        input=HOST, text=True, check=True)
         subprocess.run([out], check=True)
-        print('PASS VMODE timing, independent composition and output peaks, wrapped ring, median, p95, paired CPU/GPU flip latency, upload stages and sequence pairing, missing confirmations, idle and old kernels')
+        print('PASS VMODE timing, AVX2 frame count, independent composition and output peaks, wrapped ring, median, p95, paired CPU/GPU flip latency, upload stages and sequence pairing, missing confirmations, idle and old kernels')

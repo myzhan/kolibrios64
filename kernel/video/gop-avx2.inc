@@ -37,14 +37,18 @@ next_lane:
 end macro
 
 macro video_wide_span rgb*
-        local stream, compare, mixed, advance
+        local stream, compare, mixed, advance, flip
         cmp     byte [cfl_flip_copy],0
-        je      compare
+        jne     flip
+        mov     byte [rsp+209],1
+        jmp     compare
+flip:
         ; Streaming stores need a 32-byte aligned target, even when
         ; the viewport or hardware pitch is only 16-byte aligned.
         lea     rdx,[r8+rcx]
         test    dl,31
         jnz     .stream
+        mov     byte [rsp+209],1
 stream:
         vmovdqu ymm9,[rsi+rcx]
         if rgb

@@ -99,9 +99,51 @@ def check(work, bin_dir):
         raise TimeoutError(serial[-320:])
 
 
+def panel(work, bin_dir):
+    # Use the unmodified production kernel and VMODE. A positive numerator
+    # must come from actual native submissions, including parallel stripes.
+    desktop = runpy.run_path(str(HERE/'demo-session.py'))['Desktop']
+    matches = runpy.run_path(str(HERE/'check-mp3info.py'))['matches']
+    disk = work/'panel.img'
+    disk.write_bytes(builder['build_image'](include_roms=False, manifest={
+        '/PROGRAMS/RUN.BIN': ROOT/'build/user-vmode/vmode.bin'})[0])
+    for cpu, enabled in [('max', True), ('max,-avx2', False)]:
+        art = work/('avx2' if enabled else 'sse')
+        log = art/'serial.log'
+        with hw['machine'](art, bin_dir, disk, cpus=4, cpu=cpu, memory=256, serial=f'file:{log}'):
+            ui = desktop(art)
+            ui.wait('desktop', lambda _: log.is_file() and b'K64-FOUNDATION-OK' in log.read_bytes())
+            ui.key('meta_l-r')
+            paper = bytes.fromhex('f0f0f0')
+            ink = bytes.fromhex('326684' if enabled else '121212')
+            ui.wait('VMODE', lambda f: matches(f, 196, 148, 'UEFI GOP', bytes.fromhex('121212'), paper))
+            # Start scaled at 1024x768, then use VMODE itself to select
+            # 1:1 scanout. The first group of scaled records must stay zero.
+            ui.key('f11')
+            ui.wait('scaled timing', lambda f: matches(f, 636, 178, 'AVX2 0/', bytes.fromhex('121212'), paper))
+            ui.key('esc')
+            ui.wait('back to mode', lambda f: matches(f, 196, 148, 'UEFI GOP', bytes.fromhex('121212'), paper))
+            ui.key('f6')
+            crop = hw['runtime']['crop']
+
+            def label(ppm, x, y, text, color):
+                return crop(ppm, x, y, 8*len(text), 16) == hw['glyph_line'](text, color, paper)
+
+            hw['wait_frame'](art, 'native', lambda ppm: label(ppm, 196, 148, 'UEFI GOP', bytes.fromhex('121212')))
+            ui.key('f11')
+
+            def count(ppm):
+                for n in (range(1,65) if enabled else [0]):
+                    if label(ppm, 636, 178, f'AVX2 {n}/', ink):
+                        return n+1
+            actual = hw['wait_frame'](art, 'frame-count', count)-1
+            print('PASS VMODE F11', cpu, 'AVX2 frames', actual)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, required=True)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-avx2-', dir='/tmp') as tmp:
         check(Path(tmp), args.bin_dir.resolve())
+        panel(Path(tmp), args.bin_dir.resolve())

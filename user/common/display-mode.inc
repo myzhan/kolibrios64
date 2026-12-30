@@ -70,6 +70,10 @@ DRAG_STATS_BYTES = FRAME_STATS_BYTES + 32
 DISPLAY_UPLOAD_STATS = 15
 UPLOAD_SAMPLE_BYTES = 56
 UPLOAD_STATS_BYTES = DRAG_STATS_BYTES + 8 + FRAME_SAMPLE_COUNT*UPLOAD_SAMPLE_BYTES
+; Same prefix as 15, then one bit per frame ring slot. Set if at least
+; one native scanout worker actually processed an AVX2 span in that frame.
+DISPLAY_VECTOR_STATS = 16
+VECTOR_STATS_BYTES = UPLOAD_STATS_BYTES + 8
 ; Original 18.24. Set logical desktop and visible output bounds together.
 ; Both axes must fit the current physical mode and desktop canvas range.
 DISPLAY_DRAW_LIMITS = 9

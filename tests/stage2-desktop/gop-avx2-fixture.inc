@@ -36,12 +36,27 @@ wide_case:
         vmovdqu ymm10,[rbp+32]
         vmovdqu ymm11,[rbp+64]
         mov     dword [wide_count],0
+        mov     byte [video_frame_avx2_used],0
         xor     r12d,r12d
         mov     r13d,32
         xor     r14d,r14d
         call    video_native_range
         sfence
         cmp     r14d,ebx
+        jne     wide_fail
+        ; Simulate a full ring. Place the opposite bit at the next
+        ; slot and check both replacement and preservation of neighbors.
+        mov     qword [video_frame_count],127
+        mov     rax,0xa5a5a5a5a5a5a5a5
+        cmp     dword [rsp+32],0
+        je      @f
+        btr     rax,63
+@@:
+        mov     [video_frame_avx2_mask],rax
+        btc     rax,63
+        mov     rbx,rax
+        call    video_frame_record
+        cmp     [video_frame_avx2_mask],rbx
         jne     wide_fail
         mov     edx,[rsp+32]
         cmp     [wide_count],edx

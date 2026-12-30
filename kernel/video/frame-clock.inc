@@ -107,6 +107,7 @@ video_frame_grant:
 .save_ticks:
         add     rax,[irq_tick_count]
         mov     [video_gop_next_frame],rax
+        mov     byte [video_frame_avx2_used],0
         mov     qword [video_frame_bytes],0
         mov     dword [video_frame_helpers],0
         ret
@@ -120,6 +121,14 @@ video_frame_record:
         or      rax,rdx
         mov     ecx,dword [video_frame_count]
         and     ecx,FRAME_SAMPLE_COUNT-1
+        ; All scanout workers have joined. Replace the bit on wrap, even
+        ; for scalar frames, GPU submissions and frames with no damage.
+        assert FRAME_SAMPLE_COUNT = 64
+        btr     [video_frame_avx2_mask],rcx
+        cmp     byte [video_frame_avx2_used],0
+        je      @f
+        bts     [video_frame_avx2_mask],rcx
+@@:
         imul    ecx,FRAME_SAMPLE_BYTES
         lea     rcx,[video_frame_samples+rcx]
         mov     [rcx],rax
