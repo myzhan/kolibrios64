@@ -365,14 +365,27 @@ video_submit_ranges:
 
 ; [R12D,R13D) rows, R14D is the private byte count across ranges.
 ; The canvas, damage table and mappings remain immutable until join.
+include 'gop-avx2.inc'
+
 video_native_range:
         ; The caller already preserves XMM0/1 on both BSP and AP. Keep
         ; the additional vector registers private to this range.
         push    r12
-        sub     rsp,112
+        sub     rsp,224
         repeat 7, n:2
                 movdqu  [rsp+(%-1)*16],xmm#n
         end repeat
+        mov     al,[video_avx2]
+        mov     [rsp+208],al
+        test    al,al
+        jz      .format
+        ; Preserve every lane, including when called from a syscall.
+        ; VZEROUPPER would also clear unrelated caller registers.
+        vmovdqu [rsp+112],ymm9
+        vmovdqu [rsp+144],ymm10
+        vmovdqu [rsp+176],ymm11
+        vmovdqu ymm11,[video_avx2_shuffle]
+.format:
         cmp     dword [video_gop_format],VIDEO_FMT_RGBX
         jne     video_native_loop0
         pcmpeqd xmm8,xmm8
@@ -436,6 +449,10 @@ video_native_loop#rgb:
         sub     edx,ecx
         add     r14d,edx
 .operation:
+        cmp     byte [rsp+208],0
+        je      .sse
+        video_wide_span rgb
+.sse:
         cmp     byte [cfl_flip_copy],0
         je      .blocks
         ; Both surfaces may be two frames apart. Stream the exact union
@@ -580,10 +597,18 @@ video_native_loop#rgb:
         jmp     .band
 end iterate
 purge video_swap_rb
+purge video_wide_span
+purge video_wide_lane
 video_native_restore:
+        cmp     byte [rsp+208],0
+        je      .legacy
+        vmovdqu ymm9,[rsp+112]
+        vmovdqu ymm10,[rsp+144]
+        vmovdqu ymm11,[rsp+176]
+.legacy:
         repeat 7, n:2
                 movdqu  xmm#n,[rsp+(%-1)*16]
         end repeat
-        add     rsp,112
+        add     rsp,224
         pop     r12
         ret

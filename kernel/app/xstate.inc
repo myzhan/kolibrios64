@@ -24,7 +24,7 @@ end macro
 ; Called once on the BSP before INIT/SIPI and on each participating AP.
 ; Do not inherit arbitrary firmware XCR0 contents. Check both the feature
 ; bits and the actual component layout before programming this CPU.
-; Returns EAX=1 on success. Otherwise keep only the FXSAVE context.
+; Returns EAX=1 on success, EDX=1 for AVX2. Otherwise keep only the FXSAVE context.
 app_xstate_local:
         push    rbx
         xor     eax,eax
@@ -56,6 +56,11 @@ app_xstate_local:
         xor     edx,edx
         mov     eax,APP_XSTATE_MASK
         xsetbv
+        mov     eax,7
+        cpuid
+        xor     edx,edx
+        bt      ebx,5
+        setc    dl
         mov     eax,1
         pop     rbx
         ret
@@ -64,5 +69,6 @@ app_xstate_local:
         and     rax,not (1 shl 18)
         mov     cr4,rax
         xor     eax,eax
+        xor     edx,edx
         pop     rbx
         ret

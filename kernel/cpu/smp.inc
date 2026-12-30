@@ -42,6 +42,7 @@ smp_init:
         app_enter
         call    app_xstate_local
         mov     [app_use_xsave],al
+        mov     [video_avx2],dl
         mov     r12, IRQ_LAPIC_VA
         mov     ecx, 'APIC'
         call    acpi_find_table
@@ -389,6 +390,11 @@ smp_ap_entry:
         call    app_xstate_local
         test    eax,eax
         jz      .park                  ; incompatible task context
+        ; Workers share the same scan routine. Restrict it to the
+        ; feature set available to all participating processors.
+        test    edx,edx
+        jnz     .state_ready
+        mov     byte [video_avx2],0
 .state_ready:
         lea     rcx, [r12+SMP_CPU_SYSCALL]
         call    cpu_syscall_set_context

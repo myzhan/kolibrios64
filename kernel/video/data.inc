@@ -200,6 +200,7 @@ video_gop_seeded:       db 0
 video_gop_viewport:     db GOP_VIEW_FIT
         align 8
 video_gop_columns:      dd VIDEO_SCANOUT_COLUMNS dup 0
+video_avx2              db 0
 video_shuffle_ready     db 0
 align 16
 assert VIDEO_SCANOUT_COLUMNS mod 4 = 0

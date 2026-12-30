@@ -531,6 +531,7 @@ run_qemu_desktop() {
     run_check ktcc-img-scale python3 -B tests/stage2-desktop/check-ktcc-img-scale.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
     run_check gears-4k-high python3 -B tests/stage2-desktop/check-gears-4k.py --bin-dir "$bin" --memory 5121
     run_check gears-4k-mixed python3 -B tests/stage2-desktop/check-gears-4k.py --bin-dir "$bin" --memory 1088
+    run_check gears-4k-avx2 python3 -B tests/stage2-desktop/check-gears-4k.py --bin-dir "$bin" --memory 1088 --cpu max
     run_check ar-times python3 -B tests/stage2-desktop/check-ar-times.py --bin-dir "$bin"
     run_check ktcc-con-gets2 python3 -B tests/stage2-desktop/check-ktcc-con-gets2.py --bin-dir "$bin"
     run_check objcopy-dates python3 -B tests/stage2-desktop/check-objcopy-dates.py --bin-dir "$bin"
@@ -773,6 +774,7 @@ run_qemu_platform() {
     run_check coretemp python3 tests/stage2-desktop/check-coretemp.py --bin-dir "$bin"
     run_check smp-scale python3 tests/stage2-desktop/check-smp.py "$art/smp-scale" --bin-dir "$bin" --cpus 32
     run_check gop python3 tests/stage2-desktop/check-gop-scanout.py "$art/gop" --bin-dir "$bin"
+    run_check gop-avx2 python3 -B tests/stage2-desktop/check-gop-avx2.py --bin-dir "$bin"
     run_check refresh-screen python3 tests/stage2-desktop/check-refresh-screen.py --bin-dir "$bin"
     run_check frame-slice python3 tests/stage2-desktop/check-frame-slice.py --bin-dir "$bin"
     run_check tlb-trim python3 -B tests/stage2-desktop/check-tlb-trim.py --bin-dir "$bin"

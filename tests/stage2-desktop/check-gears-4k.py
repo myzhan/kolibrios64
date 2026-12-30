@@ -110,7 +110,7 @@ def mappings(art):
         monitor(art, 'cont')
 
 
-def check(work, bin_dir, binary, memory):
+def check(work, bin_dir, binary, memory, cpu):
     fork = Path(os.environ.get('FASM2_DIR', ROOT.parent/'fasm2')).resolve()
     assembler = os.environ.get('FASMG', fork/'build/fasm2-bootstrap/fasmg-macos-x64')
     probe = work/'run.bin'
@@ -127,7 +127,7 @@ def check(work, bin_dir, binary, memory):
     art = work/'vm'
     serial = art/'serial.log'
     board = 'q35,max-ram-below-4g=1G' if memory == 1088 else 'q35'
-    with hw['machine'](art, work, disk, machine=board, memory=memory, cpus=4,
+    with hw['machine'](art, work, disk, machine=board, memory=memory, cpus=4, cpu=cpu,
                        serial=f'file:{serial}', vga='none',
                        devices=('VGA,vgamem_mb=64,xres=3840,yres=2160',)):
         hw['wait_frame'](art, 'boot', lambda _: serial.is_file() and
@@ -167,6 +167,7 @@ if __name__ == '__main__':
     parser.add_argument('--binary', type=Path, default=ROOT/'build/user-gears/gcc.bin')
     parser.add_argument('--memory', type=int, choices=(512, 1088, 5121), default=512,
                         help='MiB of guest RAM for low, mixed or high physical backing')
+    parser.add_argument('--cpu', default='qemu64,+popcnt', help='QEMU processor model')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-gears4k.', dir='/tmp') as tmp:
-        check(Path(tmp), args.bin_dir.resolve(), args.binary.resolve(), args.memory)
+        check(Path(tmp), args.bin_dir.resolve(), args.binary.resolve(), args.memory, args.cpu)
