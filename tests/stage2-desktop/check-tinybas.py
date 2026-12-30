@@ -21,6 +21,87 @@ SAMPLES = {'l': 'lander', 'h': 'hammurabi', 'u': 'hurkle', 'm': 'mugwump',
 PROGRAMS = ('a', 'b', 'n', 'e', *SAMPLES)
 
 
+ORIGINAL = '/KOLIBRIOS/DEVELOP/TINYBASIC/TINYBASIC'
+BRANCHES = b"""10 INPUT X,Y
+20 PRINT "SECOND ",Y
+30 IF X=1 THEN LET X=32767+1-1
+40 IF X=2 THEN GOSUB 40
+50 IF X=3 THEN GOTO 999
+60 IF X=4 THEN RETURN
+70 IF X=5 THEN PRINT 12/(Y+2)
+80 IF X=6 THEN PRINT -Y
+90 IF X=7 THEN PRINT Y/(-1)
+100 IF X=8 THEN GOSUB 118+1
+110 END
+120 PRINT "OK ",Y*3-(-1)
+130 RETURN
+"""
+
+
+def check_translations(work, bin_dir, files):
+    """Compare the interpreter to the C backend in fresh console processes."""
+    suite = runpy.run_path(str(HERE/'check-ktcc-upstream.py'))
+    work.mkdir()
+    extra = {ORIGINAL: files[ORIGINAL]}
+    commands, streams, expected = [], [], []
+
+    def add(cmd, status, text, stream=b''):
+        commands.append(cmd)
+        streams.append(stream)
+        expected.append((status, text.encode()))
+
+    def program(stem, source, options, cases):
+        path = '/'+stem+'.bas'
+        host = work/(stem+'.bas')
+        host.write_bytes(source)
+        extra[path.upper()] = host
+        base = '!'+ORIGINAL+' '+options
+        add(base+' -Oc '+path, 0, 'Saved '+path+'.c')
+        add('-Werror '+path+'.c -o /'+stem+'.bin', 0, 'TCC: /'+stem+'.bin')
+        for stream, status, output in cases:
+            add(base+' '+path, status, output, stream)
+            add('!/'+stem+'.bin', status, output, stream)
+
+    branches = [(b'8-2\n', 0, 'SECOND -2\nOK -5\n')]
+    for stream, status, message, label in (
+            (b'1,-2\n', 15, 'Overflow', 30),
+            (b'2,-2\n', 17, 'Too many gosubs', 40),
+            (b'3,-2\n', 1, 'Invalid line number', 50),
+            (b'4,-2\n', 13, 'RETURN without GOSUB', 60),
+            (b'5,-2\n', 14, 'Divide by zero', 70),
+            (b'6,-32768\n', 15, 'Overflow', 80),
+            (b'7,-32768\n', 15, 'Overflow', 90),
+            (b'8,32768\n', 15, 'Overflow', 10)):
+        branches.append((stream, status, f'Runtime error: {message}, line label {label}\n'))
+    program('branch', BRANCHES, '-n m -g 2', branches)
+    # Label zero denotes the first unnumbered line. A repeated optional
+    # label resolves to its first occurrence. Reaching EOF is successful.
+    program('zero', b'10 GOTO 0\n20 END\nGOTO 30\n30 PRINT "FIRST"\n40 GOTO 50\n'
+            b'30 PRINT "WRONG"\n50 PRINT "LAST"\n', '--line-numbers=optional',
+            [(b'', 0, 'FIRST\nLAST\n')])
+    program('exact', b'10 GOTO 11\n20 END\n', '-no',
+            [(b'', 1, 'Runtime error: Invalid line number, line label 10\n')])
+    program('implied', b'10 GOTO 12\nPRINT "BAD"\nPRINT "NEXT"\nEND\n', '-ni',
+            [(b'', 0, 'NEXT\n')])
+    program('source', b'REM sample\nPRINT 1/0\n', '-no',
+            [(b'', 14, 'Runtime error: Divide by zero\n')])
+    # Include a bundled upstream sample as an unmodified C translation.
+    sample = '/KOLIBRIOS/DEVELOP/TINYBASIC/BAS/LANDER.BAS'
+    extra[sample] = files[sample]
+    add('!'+ORIGINAL+' --output=c '+sample, 0, 'Saved '+sample+'.c')
+    add('-Werror '+sample+'.c -o /lander.bin', 0, 'TCC: /lander.bin')
+    add('!/lander.bin', 1, 'Time:1 Alt:950 Velocity:50 Fuel:145 Thrust:5', b'5\n\x04')
+
+    add('!/lander.bin', 0, 'You crashed!\nTime:20 Alt:0 Velocity:50 Fuel:50', b'5\n'*20)
+    actual = suite['run_batch'](work, bin_dir, extra, commands, stdin=streams, memory=256)
+    for cmd, (code, text), (status, output) in zip(commands, expected, actual, strict=True):
+        output = output.replace(b'\r', b'')
+        assert code == status and text in output, (cmd, code, text, status, output[:512])
+        if cmd == '!/zero.bin':
+            assert output == text, output
+    print('PASS Tiny BASIC original path, C translations, computed labels, INPUT, GOSUB depth and runtime failures')
+
+
 def answer(ui, value):
     for ch in value:
         ui.key({',': 'comma', '-': 'minus'}.get(ch, ch))
@@ -52,8 +133,9 @@ def line(ui, text):
 def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     disk, serial = work / 'desktop.img', work / 'serial.log'
-    files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
-    manifest = {p: files[p] for p in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TINYBAS.BIN', '/PROGRAMS/TERM.BIN')}
+    files = {p.upper(): v for p, v in fixture_manifest(builder, ROOT/'user/desktop-manifest.json').items()}
+    check_translations(work/'translations', bin_dir, files)
+    manifest = {p: files[p] for p in (ORIGINAL, '/PROGRAMS/RUN.BIN', '/PROGRAMS/TINYBAS.BIN', '/PROGRAMS/TERM.BIN')}
     manifest.update({p: v for p, v in files.items()
                      if p == '/PROGRAMS/TCC.BIN' or '/TCC/INCLUDE/' in p})
     source = (b'10 PRINT "NUMBER?"\r\n20 INPUT A\r\n30 LET A=A*6\r\n40 GOSUB 100\r\n'
@@ -82,7 +164,7 @@ def check(work, bin_dir):
         ui = Desktop(work)
         ui.wait('boot', lambda _: serial.is_file() and b'K64-FOUNDATION-OK' in serial.read_bytes())
 
-        run(ui, '/a.bas')
+        run(ui, '/a.bas', ORIGINAL.lower()+' ')
         line(ui, 'NUMBER?')
         ui.key('7')
         ui.key('ret')

@@ -1275,49 +1275,6 @@ tb_formatter__L_str_25:
         db 73,78,80,85,84,0
 tb_formatter__L_str_26:
         db 37,99,37,99,0
-generate_main:
-        push rbp
-        mov rbp, rsp
-        push r15
-        push r14
-        push rbx
-        sub rsp, 1032
-        lea rsi, [tb_generatec__L_str]
-        lea rbx, [rbp - 1056]
-        mov rdi, rbx
-        call tb_strcpy
-        lea rsi, [tb_generatec__L_str_1]
-        mov rdi, rbx
-        call tb_strcat
-        lea rsi, [tb_generatec__L_str_2]
-        mov rdi, rbx
-        call tb_strcat
-        lea rsi, [tb_generatec__L_str_3]
-        mov rdi, rbx
-        call tb_strcat
-        mov rax, qword[tb_generatec_this]
-        mov r14, qword[rax + 8]
-        mov rdi, r14
-        call tb_strlen
-        mov r15, rax
-        mov rdi, rbx
-        call tb_strlen
-        lea rsi, [r15 + rax]
-        inc rsi
-        mov rdi, r14
-        call tb_realloc
-        mov rcx, qword[tb_generatec_this]
-        mov qword[rcx + 8], rax
-        mov rdi, rax
-        mov rsi, rbx
-        call tb_strcat
-        add rsp, 1032
-        pop rbx
-        pop r14
-        pop r15
-        pop rbp
-        ret
-tb_generatec__Lfunc_end0:
 new_CProgram:
         push rbp
         mov rbp, rsp
@@ -1363,7 +1320,7 @@ new_CProgram:
         pop r14
         pop rbp
         ret
-tb_generatec__Lfunc_end1:
+tb_generatec__Lfunc_end0:
 tb_generatec_generate:
         push rbp
         mov rbp, rsp
@@ -1372,133 +1329,115 @@ tb_generatec_generate:
         push r13
         push r12
         push rbx
-        sub rsp, 1112
+        sub rsp, 200
         mov rbx, rsi
         mov qword[tb_generatec_this], rdi
         mov rax, qword[rdi]
         mov qword[tb_generatec_data], rax
-        lea r13, [rbp - 1152]
-tb_generatec__LBB2_1:
-        mov rbx, qword[rbx]
-        test rbx, rbx
-        je tb_generatec__LBB2_10
-        cmp dword[rbx], 0
-        je tb_generatec__LBB2_7
-        push 16
-        pop rdi
-        call tb_malloc
-        mov edx, dword[rbx]
-        mov dword[rax], edx
-        and qword[rax + 8], 0
-        mov rcx, qword[tb_generatec_data]
-        mov rdi, rcx
-        xor r8d, r8d
-tb_generatec__LBB2_4:
-        mov rsi, r8
-        mov rdi, qword[rdi + 8]
-        test rdi, rdi
-        je tb_generatec__LBB2_6
-        mov r8, rdi
-        cmp dword[rdi], edx
-        jl tb_generatec__LBB2_4
-tb_generatec__LBB2_6:
-        mov qword[rax + 8], rdi
-        test rsi, rsi
-        cmovne rcx, rsi
-        mov qword[rcx + 8], rax
-        mov rdi, r13
-        lea rsi, [tb_generatec__L_str_4]
+        mov rdi, qword[tb_generatec_options]
+        call qword[rdi + 64]
+        lea rsi, [tb_generatec__L_str]
+        lea r14, [rbp - 240]
+        mov rdi, r14
+        mov edx, eax
         xor eax, eax
         call tb_sprintf
-        mov rax, qword[tb_generatec_data]
-        mov r14, qword[rax + 16]
+        mov rdi, qword[tb_generatec_this]
+        add rdi, 8
+        mov rsi, r14
+        call tb_generatec_append
+        mov rdi, qword[tb_generatec_this]
+        add rdi, 8
+        lea rsi, [tb_generatec__L_str_1]
+        call tb_generatec_append
+        mov rdi, qword[tb_generatec_this]
+        add rdi, 8
+        lea rsi, [tb_generatec__L_str_2]
+        call tb_generatec_append
+        mov rdi, qword[tb_generatec_options]
+        call qword[rdi + 40]
+        test eax, eax
+        lea rax, [tb_generatec__L_str_3]
+        lea rcx, [tb_generatec__L_str_4]
+        cmove rcx, rax
+        mov qword[rbp - 48], rcx
+        xor r13d, r13d
+        xor r12d, r12d
+tb_generatec__LBB1_1:
+        mov rbx, qword[rbx]
+        test rbx, rbx
+        je tb_generatec__LBB1_2
+        mov eax, dword[rbx]
+        test eax, eax
+        jne tb_generatec__LBB1_14
+        xor ecx, ecx
+        push 1
+        pop r15
+        test r13d, r13d
+        jne tb_generatec__LBB1_15
+tb_generatec__LBB1_14:
         mov rdi, r14
-        call tb_strlen
-        mov r15, rax
-        mov rdi, r13
-        call tb_strlen
-        lea rsi, [r15 + rax]
-        inc rsi
+        lea rsi, [tb_generatec__L_str_5]
+        mov rdx, qword[rbp - 48]
+        mov ecx, eax
+        mov r8d, r12d
+        xor eax, eax
+        call tb_sprintf
+        mov rdi, qword[tb_generatec_this]
+        add rdi, 8
+        mov rsi, r14
+        call tb_generatec_append
+        mov ecx, dword[rbx]
+        test ecx, ecx
+        push 1
+        pop rax
+        cmove r13d, eax
+        mov r15d, r13d
+tb_generatec__LBB1_15:
         mov rdi, r14
-        call tb_realloc
-        mov rcx, qword[tb_generatec_data]
-        mov qword[rcx + 16], rax
-        mov rdi, rax
-        mov rsi, r13
-        call tb_strcat
-tb_generatec__LBB2_7:
+        lea rsi, [tb_generatec__L_str_6]
+        mov edx, r12d
+        xor eax, eax
+        call tb_sprintf
+        mov rdi, qword[tb_generatec_data]
+        add rdi, 16
+        mov rsi, r14
+        call tb_generatec_append
         mov rdi, qword[rbx + 8]
         call tb_generatec_output_statement
         test rax, rax
-        je tb_generatec__LBB2_9
-        mov r14, rax
-        mov rax, qword[tb_generatec_data]
-        mov r15, qword[rax + 16]
-        mov rdi, r15
-        call tb_strlen
-        mov r12, rax
-        mov rdi, r14
-        call tb_strlen
-        lea rsi, [r12 + rax]
-        add rsi, 2
-        mov rdi, r15
-        call tb_realloc
-        mov rcx, qword[tb_generatec_data]
-        mov qword[rcx + 16], rax
-        mov rdi, rax
-        mov rsi, r14
-        call tb_strcat
-        mov rax, qword[tb_generatec_data]
-        mov rdi, qword[rax + 16]
-        lea rsi, [tb_generatec__L_str_5]
-        call tb_strcat
-        mov rdi, r14
+        je tb_generatec__LBB1_17
+        mov r13, rax
+        mov rdi, qword[tb_generatec_data]
+        add rdi, 16
+        mov rsi, rax
+        call tb_generatec_append
+        mov rdi, r13
         call tb_free
-tb_generatec__LBB2_9:
+tb_generatec__LBB1_17:
+        mov rdi, qword[tb_generatec_data]
+        add rdi, 16
+        lea rsi, [tb_generatec__L_str_7]
+        call tb_generatec_append
         add rbx, 16
-        jmp tb_generatec__LBB2_1
-tb_generatec__LBB2_10:
-        lea rsi, [tb_generatec__L_str_28]
-        lea rbx, [rbp - 1152]
-        mov rdi, rbx
-        call tb_strcpy
-        lea rsi, [tb_generatec__L_str_29]
-        mov rdi, rbx
-        call tb_strcat
-        lea rsi, [tb_generatec__L_str_30]
-        lea r14, [rbp - 128]
-        push 13
-        pop rdx
-        mov rdi, r14
-        xor eax, eax
-        call tb_sprintf
-        mov rdi, rbx
-        mov rsi, r14
-        call tb_strcat
-        mov rax, qword[tb_generatec_this]
-        mov r15, qword[rax + 8]
-        mov rdi, r15
-        call tb_strlen
-        mov r12, rax
-        mov rdi, rbx
-        call tb_strlen
-        lea rsi, [r12 + rax]
-        inc rsi
-        mov rdi, r15
-        call tb_realloc
-        mov rcx, qword[tb_generatec_this]
-        mov qword[rcx + 8], rax
-        mov rdi, rax
-        mov rsi, rbx
-        call tb_strcat
+        inc r12d
+        mov r13d, r15d
+        jmp tb_generatec__LBB1_1
+tb_generatec__LBB1_2:
+        mov rdi, qword[tb_generatec_this]
+        add rdi, 8
+        lea rsi, [tb_generatec__L_str_8]
+        call tb_generatec_append
+        lea rbx, [rbp - 144]
         mov byte[rbx], 0
         push 1
         pop r12
-        lea r13, [tb_generatec__L_str_32]
+        lea r13, [tb_generatec__L_str_33]
+        lea r14, [rbp - 60]
         xor r15d, r15d
-tb_generatec__LBB2_11:
+tb_generatec__LBB1_3:
         cmp r15d, 26
-        je tb_generatec__LBB2_17
+        je tb_generatec__LBB1_9
         mov rax, qword[tb_generatec_data]
         mov edx, r12d
         mov ecx, r15d
@@ -1507,12 +1446,12 @@ tb_generatec__LBB2_11:
         shr eax, 1
         and edx, eax
         test edx, 67108863
-        je tb_generatec__LBB2_16
-        cmp byte[rbp - 1152], 0
+        je tb_generatec__LBB1_8
+        cmp byte[rbp - 144], 0
         mov rsi, r13
-        je tb_generatec__LBB2_15
-        lea rsi, [tb_generatec__L_str_31]
-tb_generatec__LBB2_15:
+        je tb_generatec__LBB1_7
+        lea rsi, [tb_generatec__L_str_32]
+tb_generatec__LBB1_7:
         lea edx, [r15 + 97]
         mov rdi, r14
         xor eax, eax
@@ -1520,75 +1459,14 @@ tb_generatec__LBB2_15:
         mov rdi, rbx
         mov rsi, r14
         call tb_strcat
-tb_generatec__LBB2_16:
+tb_generatec__LBB1_8:
         inc r15d
-        jmp tb_generatec__LBB2_11
-tb_generatec__LBB2_17:
-        cmp byte[rbp - 1152], 0
-        je tb_generatec__LBB2_19
-        lea rsi, [tb_generatec__L_str_33]
-        lea rbx, [rbp - 1152]
-        mov rdi, rbx
-        call tb_strcat
-        mov rax, qword[tb_generatec_this]
-        mov r14, qword[rax + 8]
-        mov rdi, r14
-        call tb_strlen
-        mov r15, rax
-        mov rdi, rbx
-        call tb_strlen
-        lea rsi, [r15 + rax]
-        inc rsi
-        mov rdi, r14
-        call tb_realloc
-        mov rcx, qword[tb_generatec_this]
-        mov qword[rcx + 8], rax
-        mov rdi, rax
-        mov rsi, rbx
-        call tb_strcat
-tb_generatec__LBB2_19:
-        mov rax, qword[tb_generatec_data]
-        test byte[rax], 1
-        je tb_generatec__LBB2_21
+        jmp tb_generatec__LBB1_3
+tb_generatec__LBB1_9:
+        cmp byte[rbp - 144], 0
+        je tb_generatec__LBB1_11
         lea rsi, [tb_generatec__L_str_34]
-        lea rbx, [rbp - 1152]
-        mov rdi, rbx
-        call tb_strcpy
-        lea rsi, [tb_generatec__L_str_35]
-        mov rdi, rbx
-        call tb_strcat
-        lea r14, [tb_generatec__L_str_36]
-        mov rdi, rbx
-        mov rsi, r14
-        call tb_strcat
-        lea rsi, [tb_generatec__L_str_37]
-        mov rdi, rbx
-        call tb_strcat
-        lea rsi, [tb_generatec__L_str_38]
-        mov rdi, rbx
-        call tb_strcat
-        lea rsi, [tb_generatec__L_str_39]
-        mov rdi, rbx
-        call tb_strcat
-        lea rsi, [tb_generatec__L_str_40]
-        mov rdi, rbx
-        call tb_strcat
-        mov rdi, rbx
-        mov rsi, r14
-        call tb_strcat
-        lea rsi, [tb_generatec__L_str_41]
-        mov rdi, rbx
-        call tb_strcat
-        lea rsi, [tb_generatec__L_str_42]
-        mov rdi, rbx
-        call tb_strcat
-        lea rsi, [tb_generatec__L_str_43]
-        mov rdi, rbx
-        call tb_strcat
-        lea rsi, [tb_generatec__L_str_44]
-        mov rdi, rbx
-        call tb_strcat
-        lea rsi, [tb_generatec__L_str_3]
+        lea rbx, [rbp - 144]
         mov rdi, rbx
         call tb_strcat
         mov rax, qword[tb_generatec_this]
@@ -1607,104 +1485,21 @@ tb_generatec__LBB2_19:
         mov rdi, rax
         mov rsi, rbx
         call tb_strcat
-tb_generatec__LBB2_21:
-        mov rdi, qword[tb_generatec_options]
-        call qword[rdi + 40]
-        test eax, eax
-        lea rax, [tb_generatec__L_str_13]
-        lea rbx, [tb_generatec__L_str_16]
-        cmove rbx, rax
-        mov edi, 128
-        call tb_malloc
-        mov r14, rax
-        lea rsi, [tb_generatec__L_str_45]
-        mov rdi, rax
-        call tb_strcpy
-        lea rsi, [tb_generatec__L_str_46]
-        mov rdi, r14
-        call tb_strcat
-        mov r15, qword[tb_generatec_data]
-        lea r12, [rbp - 1152]
-tb_generatec__LBB2_22:
-        mov r15, qword[r15 + 8]
-        test r15, r15
-        je tb_generatec__LBB2_24
-        mov ecx, dword[r15]
-        mov rdi, r12
-        lea rsi, [tb_generatec__L_str_47]
-        mov rdx, rbx
-        mov r8d, ecx
-        xor eax, eax
-        call tb_sprintf
-        mov rdi, r14
-        call tb_strlen
-        mov r13, rax
-        mov rdi, r12
-        call tb_strlen
-        lea rsi, [rax + r13]
-        inc rsi
-        mov rdi, r14
-        call tb_realloc
-        mov r14, rax
-        mov rdi, rax
-        mov rsi, r12
-        call tb_strcat
-        jmp tb_generatec__LBB2_22
-tb_generatec__LBB2_24:
-        mov rdi, r14
-        call tb_strlen
-        lea rsi, [rax + 12]
-        mov rdi, r14
-        call tb_realloc
-        mov rbx, rax
-        lea rsi, [tb_generatec__L_str_48]
-        mov rdi, rax
-        call tb_strcat
-        mov rdi, rbx
-        call tb_strlen
-        mov r14, rax
-        mov rax, qword[tb_generatec_data]
-        mov rdi, qword[rax + 16]
-        call tb_strlen
-        lea rdi, [r14 + rax]
-        add rdi, 31
-        call tb_malloc
-        mov r14, rax
-        lea rsi, [tb_generatec__L_str_49]
-        mov rdi, rax
-        call tb_strcpy
-        mov rdi, r14
-        mov rsi, rbx
-        call tb_strcat
+tb_generatec__LBB1_11:
+        mov rdi, qword[tb_generatec_this]
+        add rdi, 8
+        lea rsi, [tb_generatec__L_str_9]
+        call tb_generatec_append
+        mov rdi, qword[tb_generatec_this]
+        add rdi, 8
         mov rax, qword[tb_generatec_data]
         mov rsi, qword[rax + 16]
-        mov rdi, r14
-        call tb_strcat
-        lea rsi, [tb_generatec__L_str_3]
-        mov rdi, r14
-        call tb_strcat
-        mov rax, qword[tb_generatec_this]
-        mov r15, qword[rax + 8]
-        mov rdi, r15
-        call tb_strlen
-        mov r12, rax
-        mov rdi, r14
-        call tb_strlen
-        lea rsi, [r12 + rax]
-        inc rsi
-        mov rdi, r15
-        call tb_realloc
-        mov rcx, qword[tb_generatec_this]
-        mov qword[rcx + 8], rax
-        mov rdi, rax
-        mov rsi, r14
-        call tb_strcat
-        mov rdi, rbx
-        call tb_free
-        mov rdi, r14
-        call tb_free
-        call generate_main
-        add rsp, 1112
+        call tb_generatec_append
+        mov rdi, qword[tb_generatec_this]
+        add rdi, 8
+        lea rsi, [tb_generatec__L_str_10]
+        call tb_generatec_append
+        add rsp, 200
         pop rbx
         pop r12
         pop r13
@@ -1712,7 +1507,7 @@ tb_generatec__LBB2_24:
         pop r15
         pop rbp
         ret
-tb_generatec__Lfunc_end2:
+tb_generatec__Lfunc_end1:
 tb_generatec_destroy:
         push rbp
         mov rbp, rsp
@@ -1723,38 +1518,68 @@ tb_generatec_destroy:
         mov rax, qword[rdi]
         mov rcx, rdi
         test rax, rax
-        je tb_generatec__LBB3_7
+        je tb_generatec__LBB2_7
         mov qword[tb_generatec_data], rax
         mov rdi, qword[rax + 8]
-tb_generatec__LBB3_2:
+tb_generatec__LBB2_2:
         test rdi, rdi
-        je tb_generatec__LBB3_4
+        je tb_generatec__LBB2_4
         mov r14, qword[rdi + 8]
         call tb_free
         mov rdi, r14
-        jmp tb_generatec__LBB3_2
-tb_generatec__LBB3_4:
+        jmp tb_generatec__LBB2_2
+tb_generatec__LBB2_4:
         mov rdi, qword[tb_generatec_data]
         mov rax, qword[rdi + 16]
         test rax, rax
-        je tb_generatec__LBB3_6
+        je tb_generatec__LBB2_6
         mov rdi, rax
         call tb_free
         mov rdi, qword[tb_generatec_data]
-tb_generatec__LBB3_6:
+tb_generatec__LBB2_6:
         call tb_free
         mov rcx, qword[tb_generatec_this]
-tb_generatec__LBB3_7:
+tb_generatec__LBB2_7:
         mov rdi, qword[rcx + 8]
         test rdi, rdi
-        je tb_generatec__LBB3_9
+        je tb_generatec__LBB2_9
         call tb_free
-tb_generatec__LBB3_9:
+tb_generatec__LBB2_9:
         mov rdi, rbx
         pop rbx
         pop r14
         pop rbp
         jmp tb_free
+tb_generatec__Lfunc_end2:
+tb_generatec_append:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r12
+        push rbx
+        mov rbx, rsi
+        mov r14, rdi
+        mov rdi, qword[rdi]
+        call tb_strlen
+        mov r15, rax
+        mov r12, qword[r14]
+        mov rdi, rbx
+        call tb_strlen
+        lea rsi, [r15 + rax]
+        inc rsi
+        mov rdi, r12
+        call tb_realloc
+        mov qword[r14], rax
+        add r15, rax
+        mov rdi, r15
+        mov rsi, rbx
+        pop rbx
+        pop r12
+        pop r14
+        pop r15
+        pop rbp
+        jmp tb_strcpy
 tb_generatec__Lfunc_end3:
 tb_generatec_output_statement:
         push rbp
@@ -1768,22 +1593,24 @@ tb_generatec_output_statement:
         test rdi, rdi
         je tb_generatec__LBB4_1
         mov eax, dword[rdi]
+        test eax, eax
+        je tb_generatec__LBB4_1
         cmp eax, 8
-        je tb_generatec__LBB4_54
+        je tb_generatec__LBB4_55
         cmp eax, 2
-        je tb_generatec__LBB4_12
+        je tb_generatec__LBB4_13
         cmp eax, 3
-        je tb_generatec__LBB4_38
+        je tb_generatec__LBB4_39
         cmp eax, 4
-        je tb_generatec__LBB4_41
+        je tb_generatec__LBB4_42
         cmp eax, 5
-        je tb_generatec__LBB4_43
-        cmp eax, 6
         je tb_generatec__LBB4_44
-        cmp eax, 7
+        cmp eax, 6
         je tb_generatec__LBB4_45
+        cmp eax, 7
+        je tb_generatec__LBB4_46
         cmp eax, 1
-        jne tb_generatec__LBB4_58
+        jne tb_generatec__LBB4_59
         mov r15, qword[rdi + 8]
         mov rdi, qword[r15 + 8]
         call tb_generatec_output_expression
@@ -1797,7 +1624,7 @@ tb_generatec_output_statement:
         mov rbx, rax
         mov edx, dword[r15]
         add edx, 96
-        lea rsi, [tb_generatec__L_str_7]
+        lea rsi, [tb_generatec__L_str_12]
         mov rdi, rax
         mov rcx, r14
         xor eax, eax
@@ -1812,15 +1639,22 @@ tb_generatec_output_statement:
         shl edx, cl
         and edx, 134217726
         or dword[rax], edx
-        jmp tb_generatec__LBB4_60
-tb_generatec__LBB4_43:
-        push 8
-        pop rdi
+        jmp tb_generatec__LBB4_61
+tb_generatec__LBB4_39:
+        mov rax, qword[rdi + 8]
+        mov rdi, qword[rax]
+        call tb_generatec_output_expression
+        test rax, rax
+        je tb_generatec__LBB4_1
+        mov r14, rax
+        mov rdi, rax
+        call tb_strlen
+        lea rdi, [rax + 27]
         call tb_malloc
         mov rbx, rax
-        lea rsi, [tb_generatec__L_str_22]
-        jmp tb_generatec__LBB4_59
-tb_generatec__LBB4_45:
+        lea rsi, [tb_generatec__L_str_23]
+        jmp tb_generatec__LBB4_41
+tb_generatec__LBB4_46:
         mov r15, qword[rdi + 8]
         push 1
         pop r14
@@ -1836,19 +1670,19 @@ tb_generatec__LBB4_45:
         mov byte[rax], r12b
         mov r15, qword[r15]
         test r15, r15
-        je tb_generatec__LBB4_53
+        je tb_generatec__LBB4_54
         lea r12, [rbp - 48]
-tb_generatec__LBB4_47:
+tb_generatec__LBB4_48:
         mov eax, dword[r15]
         cmp eax, 1
-        je tb_generatec__LBB4_50
+        je tb_generatec__LBB4_51
         test eax, eax
-        jne tb_generatec__LBB4_51
+        jne tb_generatec__LBB4_52
         mov rsi, qword[r15 + 8]
         mov rdi, r12
         call tb_escape
-        jmp tb_generatec__LBB4_51
-tb_generatec__LBB4_50:
+        jmp tb_generatec__LBB4_52
+tb_generatec__LBB4_51:
         mov r13, qword[rbp - 48]
         mov rdi, r13
         call tb_strlen
@@ -1857,7 +1691,7 @@ tb_generatec__LBB4_50:
         call tb_realloc
         mov qword[rbp - 48], rax
         mov rdi, rax
-        lea rsi, [tb_generatec__L_str_10]
+        lea rsi, [tb_generatec__L_str_15]
         call tb_strcat
         mov rdi, qword[r15 + 8]
         call tb_generatec_output_expression
@@ -1873,19 +1707,19 @@ tb_generatec__LBB4_50:
         call tb_realloc
         mov r14, rax
         mov rdi, rax
-        lea rsi, [tb_generatec__L_str_24]
+        lea rsi, [tb_generatec__L_str_27]
         call tb_strcat
         mov rdi, r14
         mov rsi, r13
         call tb_strcat
         mov rdi, r13
         call tb_free
-tb_generatec__LBB4_51:
+tb_generatec__LBB4_52:
         mov r15, qword[r15 + 16]
         test r15, r15
-        jne tb_generatec__LBB4_47
+        jne tb_generatec__LBB4_48
         mov rbx, qword[rbp - 48]
-tb_generatec__LBB4_53:
+tb_generatec__LBB4_54:
         mov rdi, rbx
         call tb_strlen
         mov rbx, rax
@@ -1896,22 +1730,51 @@ tb_generatec__LBB4_53:
         call tb_malloc
         mov rbx, rax
         mov rdx, qword[rbp - 48]
-        lea rsi, [tb_generatec__L_str_25]
+        lea rsi, [tb_generatec__L_str_28]
         mov rdi, rax
         mov rcx, r14
         xor eax, eax
         call tb_sprintf
         mov rdi, qword[rbp - 48]
         call tb_free
-        jmp tb_generatec__LBB4_37
-tb_generatec__LBB4_44:
+        jmp tb_generatec__LBB4_38
+tb_generatec__LBB4_42:
+        mov rax, qword[rdi + 8]
+        mov rdi, qword[rax]
+        call tb_generatec_output_expression
+        test rax, rax
+        je tb_generatec__LBB4_1
+        mov r14, rax
+        mov rdi, rax
+        call tb_strlen
+        lea rdi, [rax + 12]
+        call tb_malloc
+        mov rbx, rax
+        lea rsi, [tb_generatec__L_str_24]
+tb_generatec__LBB4_41:
+        mov rdi, rax
+        mov rdx, r14
+        xor eax, eax
+        call tb_sprintf
+        jmp tb_generatec__LBB4_38
+tb_generatec__LBB4_1:
+        xor ebx, ebx
+        jmp tb_generatec__LBB4_61
+tb_generatec__LBB4_45:
         push 9
         pop rdi
         call tb_malloc
         mov rbx, rax
-        lea rsi, [tb_generatec__L_str_23]
-        jmp tb_generatec__LBB4_59
-tb_generatec__LBB4_12:
+        lea rsi, [tb_generatec__L_str_26]
+        jmp tb_generatec__LBB4_60
+tb_generatec__LBB4_44:
+        push 16
+        pop rdi
+        call tb_malloc
+        mov rbx, rax
+        lea rsi, [tb_generatec__L_str_25]
+        jmp tb_generatec__LBB4_60
+tb_generatec__LBB4_13:
         mov rbx, qword[rdi + 8]
         mov rdi, qword[rbx]
         call tb_generatec_output_expression
@@ -1928,66 +1791,20 @@ tb_generatec__LBB4_12:
         mov r13, rax
         mov eax, dword[rbx + 8]
         test eax, eax
-        je tb_generatec__LBB4_13
+        je tb_generatec__LBB4_14
         cmp eax, 5
-        je tb_generatec__LBB4_23
+        je tb_generatec__LBB4_24
         cmp eax, 2
-        je tb_generatec__LBB4_20
-        cmp eax, 3
         je tb_generatec__LBB4_21
-        cmp eax, 4
+        cmp eax, 3
         je tb_generatec__LBB4_22
+        cmp eax, 4
+        je tb_generatec__LBB4_23
         cmp eax, 1
-        jne tb_generatec__LBB4_25
-        lea rsi, [tb_generatec__L_str_14]
-        jmp tb_generatec__LBB4_24
-tb_generatec__LBB4_58:
-        push 24
-        pop rdi
-        call tb_malloc
-        mov rbx, rax
-        lea rsi, [tb_generatec__L_str_6]
-tb_generatec__LBB4_59:
-        mov rdi, rax
-        call tb_strcpy
-        jmp tb_generatec__LBB4_60
-tb_generatec__LBB4_41:
-        mov rax, qword[rdi + 8]
-        mov rdi, qword[rax]
-        call tb_generatec_output_expression
-        test rax, rax
-        je tb_generatec__LBB4_1
-        mov r14, rax
-        mov rdi, rax
-        call tb_strlen
-        lea rdi, [rax + 12]
-        call tb_malloc
-        mov rbx, rax
-        lea rsi, [tb_generatec__L_str_21]
-        jmp tb_generatec__LBB4_40
-tb_generatec__LBB4_38:
-        mov rax, qword[rdi + 8]
-        mov rdi, qword[rax]
-        call tb_generatec_output_expression
-        test rax, rax
-        je tb_generatec__LBB4_1
-        mov r14, rax
-        mov rdi, rax
-        call tb_strlen
-        lea rdi, [rax + 27]
-        call tb_malloc
-        mov rbx, rax
-        lea rsi, [tb_generatec__L_str_20]
-tb_generatec__LBB4_40:
-        mov rdi, rax
-        mov rdx, r14
-        xor eax, eax
-        call tb_sprintf
-        jmp tb_generatec__LBB4_37
-tb_generatec__LBB4_1:
-        xor ebx, ebx
-        jmp tb_generatec__LBB4_60
-tb_generatec__LBB4_54:
+        jne tb_generatec__LBB4_26
+        lea rsi, [tb_generatec__L_str_18]
+        jmp tb_generatec__LBB4_25
+tb_generatec__LBB4_55:
         mov r14, qword[rdi + 8]
         push 1
         pop rdi
@@ -1996,20 +1813,22 @@ tb_generatec__LBB4_54:
         mov byte[rax], 0
         mov r15, qword[r14]
         test r15, r15
-        je tb_generatec__LBB4_55
-tb_generatec__LBB4_56:
-        push 18
+        je tb_generatec__LBB4_56
+tb_generatec__LBB4_57:
+        push 24
         pop rdi
         call tb_malloc
         mov r12, rax
+        xor r8d, r8d
         cmp r15, qword[r14]
-        lea rdx, [tb_generatec__L_str_5]
-        lea rax, [tb_generatec__L_str_27]
+        sete r8b
+        lea rdx, [tb_generatec__L_str_31]
+        lea rax, [tb_generatec__L_str_30]
         cmove rdx, rax
         mov ecx, dword[r15]
         add ecx, 96
         mov rdi, r12
-        lea rsi, [tb_generatec__L_str_26]
+        lea rsi, [tb_generatec__L_str_29]
         xor eax, eax
         call tb_sprintf
         mov rdi, rbx
@@ -2038,41 +1857,51 @@ tb_generatec__LBB4_56:
         mov dword[rcx], eax
         mov r15, qword[r15 + 8]
         test r15, r15
-        jne tb_generatec__LBB4_56
-        jmp tb_generatec__LBB4_57
-tb_generatec__LBB4_55:
+        jne tb_generatec__LBB4_57
+        jmp tb_generatec__LBB4_58
+tb_generatec__LBB4_59:
+        push 24
+        pop rdi
+        call tb_malloc
+        mov rbx, rax
+        lea rsi, [tb_generatec__L_str_11]
+tb_generatec__LBB4_60:
+        mov rdi, rax
+        call tb_strcpy
+        jmp tb_generatec__LBB4_61
+tb_generatec__LBB4_56:
         mov rcx, qword[tb_generatec_data]
         mov eax, dword[rcx]
-tb_generatec__LBB4_57:
+tb_generatec__LBB4_58:
         or eax, 1
         mov dword[rcx], eax
-        jmp tb_generatec__LBB4_60
-tb_generatec__LBB4_20:
-        lea rsi, [tb_generatec__L_str_15]
-        jmp tb_generatec__LBB4_24
-tb_generatec__LBB4_22:
-        lea rsi, [tb_generatec__L_str_17]
-        jmp tb_generatec__LBB4_24
+        jmp tb_generatec__LBB4_61
 tb_generatec__LBB4_21:
-        lea rsi, [tb_generatec__L_str_16]
-        jmp tb_generatec__LBB4_24
+        lea rsi, [tb_generatec__L_str_19]
+        jmp tb_generatec__LBB4_25
 tb_generatec__LBB4_23:
-        lea rsi, [tb_generatec__L_str_18]
-        jmp tb_generatec__LBB4_24
-tb_generatec__LBB4_13:
-        lea rsi, [tb_generatec__L_str_13]
+        lea rsi, [tb_generatec__L_str_20]
+        jmp tb_generatec__LBB4_25
+tb_generatec__LBB4_22:
+        lea rsi, [tb_generatec__L_str_4]
+        jmp tb_generatec__LBB4_25
 tb_generatec__LBB4_24:
+        lea rsi, [tb_generatec__L_str_21]
+        jmp tb_generatec__LBB4_25
+tb_generatec__LBB4_14:
+        lea rsi, [tb_generatec__L_str_3]
+tb_generatec__LBB4_25:
         mov rdi, r13
         call tb_strcpy
-tb_generatec__LBB4_25:
+tb_generatec__LBB4_26:
         test r14, r14
-        je tb_generatec__LBB4_30
+        je tb_generatec__LBB4_31
         test r15, r15
-        je tb_generatec__LBB4_30
+        je tb_generatec__LBB4_31
         test r13, r13
-        je tb_generatec__LBB4_30
+        je tb_generatec__LBB4_31
         test r12, r12
-        je tb_generatec__LBB4_30
+        je tb_generatec__LBB4_31
         mov rdi, r15
         call tb_strlen
         mov qword[rbp - 56], rax
@@ -2094,7 +1923,7 @@ tb_generatec__LBB4_25:
         mov r15, qword[rbp - 64]
         call tb_malloc
         mov rbx, rax
-        lea rsi, [tb_generatec__L_str_19]
+        lea rsi, [tb_generatec__L_str_22]
         mov rdi, rax
         mov rdx, r15
         mov rcx, r13
@@ -2102,31 +1931,31 @@ tb_generatec__LBB4_25:
         mov r9, r14
         xor eax, eax
         call tb_sprintf
-        jmp tb_generatec__LBB4_31
-tb_generatec__LBB4_30:
+        jmp tb_generatec__LBB4_32
+tb_generatec__LBB4_31:
         xor ebx, ebx
         test r15, r15
-        je tb_generatec__LBB4_32
-tb_generatec__LBB4_31:
+        je tb_generatec__LBB4_33
+tb_generatec__LBB4_32:
         mov rdi, r15
         call tb_free
-tb_generatec__LBB4_32:
+tb_generatec__LBB4_33:
         test r13, r13
-        je tb_generatec__LBB4_34
+        je tb_generatec__LBB4_35
         mov rdi, r13
         call tb_free
-tb_generatec__LBB4_34:
+tb_generatec__LBB4_35:
         test r12, r12
-        je tb_generatec__LBB4_36
+        je tb_generatec__LBB4_37
         mov rdi, r12
         call tb_free
-tb_generatec__LBB4_36:
-        test r14, r14
-        je tb_generatec__LBB4_60
 tb_generatec__LBB4_37:
+        test r14, r14
+        je tb_generatec__LBB4_61
+tb_generatec__LBB4_38:
         mov rdi, r14
         call tb_free
-tb_generatec__LBB4_60:
+tb_generatec__LBB4_61:
         mov rax, rbx
         add rsp, 24
         pop rbx
@@ -2196,20 +2025,22 @@ tb_generatec__LBB5_11:
         mov r15, rax
         mov rdi, r13
         call tb_strlen
-        lea rsi, [r15 + rax]
-        add rsi, 2
-        mov rdi, r14
-        call tb_realloc
-        mov r14, rax
+        lea rdi, [r15 + rax]
+        add rdi, 16
+        call tb_malloc
+        mov r15, rax
         movsx ecx, r12b
         mov rdi, rax
-        lea rsi, [tb_generatec__L_str_8]
-        mov rdx, rax
+        lea rsi, [tb_generatec__L_str_13]
+        mov rdx, r14
         mov r8, r13
         xor eax, eax
         call tb_sprintf
+        mov rdi, r14
+        call tb_free
         mov rdi, r13
         call tb_free
+        mov r14, r15
 tb_generatec__LBB5_14:
         add rbx, 16
         jmp tb_generatec__LBB5_4
@@ -2285,20 +2116,22 @@ tb_generatec__LBB6_11:
         mov r15, rax
         mov rdi, r13
         call tb_strlen
-        lea rsi, [r15 + rax]
-        add rsi, 2
-        mov rdi, r14
-        call tb_realloc
-        mov r14, rax
+        lea rdi, [r15 + rax]
+        add rdi, 16
+        call tb_malloc
+        mov r15, rax
         movsx ecx, r12b
         mov rdi, rax
-        lea rsi, [tb_generatec__L_str_8]
-        mov rdx, rax
+        lea rsi, [tb_generatec__L_str_13]
+        mov rdx, r14
         mov r8, r13
         xor eax, eax
         call tb_sprintf
+        mov rdi, r14
+        call tb_free
         mov rdi, r13
         call tb_free
+        mov r14, r15
 tb_generatec__LBB6_14:
         add rbx, 16
         jmp tb_generatec__LBB6_4
@@ -2336,7 +2169,7 @@ tb_generatec_output_factor:
         mov rbx, rax
         mov edx, dword[r14 + 8]
         add edx, 96
-        lea rsi, [tb_generatec__L_str_9]
+        lea rsi, [tb_generatec__L_str_14]
         mov rdi, rax
         xor eax, eax
         call tb_sprintf
@@ -2355,7 +2188,7 @@ tb_generatec__LBB7_8:
         call tb_malloc
         mov rbx, rax
         mov edx, dword[r14 + 8]
-        lea rsi, [tb_generatec__L_str_10]
+        lea rsi, [tb_generatec__L_str_15]
         mov rdi, rax
         xor eax, eax
         call tb_sprintf
@@ -2371,7 +2204,7 @@ tb_generatec__LBB7_4:
         lea rdi, [rax + 3]
         call tb_malloc
         mov rbx, rax
-        lea rsi, [tb_generatec__L_str_11]
+        lea rsi, [tb_generatec__L_str_16]
         mov rdi, rax
         mov rdx, r15
         xor eax, eax
@@ -2385,10 +2218,10 @@ tb_generatec__LBB7_9:
         jne tb_generatec__LBB7_12
         mov rdi, rbx
         call tb_strlen
-        lea rdi, [rax + 2]
+        lea rdi, [rax + 13]
         call tb_malloc
         mov r14, rax
-        lea rsi, [tb_generatec__L_str_12]
+        lea rsi, [tb_generatec__L_str_17]
         mov rdi, rax
         mov rdx, rbx
         xor eax, eax
@@ -2418,105 +2251,75 @@ tb_generatec__LBB7_12:
         ret
 tb_generatec__Lfunc_end7:
 tb_generatec__L_str:
-        db 105,110,116,32,109,97,105,110,32,40,118,111,105,100,41,32,123,10,0
+        db 35,100,101,102,105,110,101,32,66,65,83,95,76,73,77,73,84,32,37,100,10,0
 tb_generatec__L_str_1:
-        db 98,97,115,95,101,120,101,99,32,40,48,41,59,10,0
+        db 47,42,32,82,117,110,116,105,109,101,32,101,109,105,116,116,101,100,32,98,121,32,84,105,110,121,32,66,65,83,73,67,32,49,46,48,46,52,32,45,79,99,46,32,84,104,101,32,103,101,110,101,114,97,116,111,114,32,115,117,112,112,108,105,101,115,10,32,32,32,66,65,83,95,76,73,77,73,84,44,32,98,97,115,95,116,97,114,103,101,116,40,41,44,32,118,97,114,105,97,98,108,101,32,100,101,99,108,97,114,97,116,105,111,110,115,32,97,110,100,32,116,104,101,32,112,114,111,103,114,97,109,32,98,111,100,121,46,32,42,47,10,35,105,110,99,108,117,100,101,32,60,115,116,100,105,111,46,104,62,10,35,105,110,99,108,117,100,101,32,60,115,116,100,108,105,98,46,104,62,10,10,115,116,97,116,105,99,32,105,110,116,32,98,97,115,95,112,99,44,32,98,97,115,95,108,105,110,101,44,32,98,97,115,95,100,101,112,116,104,59,10,115,116,97,116,105,99,32,105,110,116,32,98,97,115,95,115,116,97,99,107,91,66,65,83,95,76,73,77,73,84,32,63,32,66,65,83,95,76,73,77,73,84,32,58,32,49,93,59,10,115,116,97,116,105,99,32,105,110,116,32,98,97,115,95,116,97,114,103,101,116,40,105,110,116,32,108,97,98,101,108,41,59,10,10,115,116,97,116,105,99,32,118,111,105,100,32,98,97,115,95,101,114,114,111,114,40,105,110,116,32,99,111,100,101,44,32,99,111,110,115,116,32,99,104,97,114,32,42,109,101,115,115,97,103,101,41,10,123,10,32,32,32,32,112,114,105,110,116,102,40,34,82,117,110,116,105,109,101,32,101,114,114,111,114,58,32,37,115,34,44,109,101,115,115,97,103,101,41,59,10,32,32,32,32,105,102,32,40,98,97,115,95,108,105,110,101,41,32,112,114,105,110,116,102,40,34,44,32,108,105,110,101,32,108,97,98,101,108,32,37,100,34,44,98,97,115,95,108,105,110,101,41,59,10,32,32,32,32,112,117,116,99,104,97,114,40,39,92,110,39,41,59,10,32,32,32,32,101,120,105,116,40,99,111,100,101,41,59,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,98,97,115,95,99,104,101,99,107,40,105,110,116,32,118,97,108,117,101,41,10,123,10,32,32,32,32,105,102,32,40,118,97,108,117,101,32,60,32,45,51,50,55,54,56,32,124,124,32,118,97,108,117,101,32,62,32,51,50,55,54,55,41,32,98,97,115,95,101,114,114,111,114,40,49,53,44,34,79,118,101,114,102,108,111,119,34,41,59,10,32,32,32,32,114,101,116,117,114,110,32,118,97,108,117,101,59,10,125,10,10,47,42,32,84,104,101,32,111,112,101,114,97,110,100,115,32,97,114,101,32,97,108,114,101,97,100,121,32,99,104,101,99,107,101,100,46,32,65,108,108,32,102,111,117,114,32,111,112,101,114,97,116,105,111,110,115,32,102,105,116,32,105,110,32,97,32,67,32,105,110,116,10,32,32,32,98,101,102,111,114,101,32,110,97,114,114,111,119,105,110,103,44,32,105,110,99,108,117,100,105,110,103,32,45,51,50,55,54,56,32,100,105,118,105,100,101,100,32,98,121,32,45,49,46,32,42,47,10,115,116,97,116,105,99,32,105,110,116,32,98,97,115,95,111,112,40,105,110,116,32,108,101,102,116,44,32,105,110,116,32,111,112,44,32,105,110,116,32,114,105,103,104,116,41,10,123,10,32,32,32,32,115,119,105,116,99,104,32,40,111,112,41,32,123,10,32,32,32,32,99,97,115,101,32,39,43,39,58,32,114,101,116,117,114,110,32,98,97,115,95,99,104,101,99,107,40,108,101,102,116,32,43,32,114,105,103,104,116,41,59,10,32,32,32,32,99,97,115,101,32,39,45,39,58,32,114,101,116,117,114,110,32,98,97,115,95,99,104,101,99,107,40,108,101,102,116,32,45,32,114,105,103,104,116,41,59,10,32,32,32,32,99,97,115,101,32,39,42,39,58,32,114,101,116,117,114,110,32,98,97,115,95,99,104,101,99,107,40,108,101,102,116,32,42,32,114,105,103,104,116,41,59,10,32,32,32,32,100,101,102,97,117,108,116,58,10,32,32,32,32,32,32,32,32,105,102,32,40,33,114,105,103,104,116,41,32,98,97,115,95,101,114,114,111,114,40,49,52,44,34,68,105,118,105,100,101,32,98,121,32,122,101,114,111,34,41,59,10,32,32,32,32,32,32,32,32,114,101,116,117,114,110,32,98,97,115,95,99,104,101,99,107,40,108,101,102,116,32,47,32,114,105,103,104,116,41,59,10,32,32,32,32,125,10,125,10,10,115,116,97,116,105,99,32,105,110,116,32,98,97,115,95,105,110,112,117,116,40,105,110,116,32,102,105,114,115,116,41,10,123,10,32,32,32,32,115,116,97,116,105,99,32,105,110,116,32,99,104,59,10,32,32,32,32,105,110,116,32,115,105,103,110,44,32,118,97,108,117,101,61,48,59,10,32,32,32,32,105,102,32,40,102,105,114,115,116,41,32,99,104,61,48,59,10,32,32,32,32,100,111,32,123,10,32,32,32,32,32,32,32,32,115,105,103,110,61,99,104,61,61,39,45,39,32,63,32,45,49,32,58,32,49,59,10,32,32,32,32,32,32,32,32,99,104,61,103,101,116,99,104,97,114,40,41,59,10,32,32,32,32,32,32,32,32,105,102,32,40,99,104,61,61,69,79,70,32,124,124,32,99,104,61,61,52,41,32,101,120,105,116,40,49,41,59,10,32,32,32,32,125,32,119,104,105,108,101,32,40,99,104,60,39,48,39,32,124,124,32,99,104,62,39,57,39,41,59,10,32,32,32,32,100,111,32,123,10,32,32,32,32,32,32,32,32,118,97,108,117,101,61,98,97,115,95,99,104,101,99,107,40,49,48,42,118,97,108,117,101,43,115,105,103,110,42,40,99,104,45,39,48,39,41,41,59,10,32,32,32,32,32,32,32,32,99,104,61,103,101,116,99,104,97,114,40,41,59,10,32,32,32,32,125,32,119,104,105,108,101,32,40,99,104,62,61,39,48,39,32,38,38,32,99,104,60,61,39,57,39,41,59,10,32,32,32,32,114,101,116,117,114,110,32,118,97,108,117,101,59,10,125,10,10,47,42,32,98,97,115,95,112,99,32,97,108,114,101,97,100,121,32,112,111,105,110,116,115,32,116,111,32,116,104,101,32,102,111,108,108,111,119,105,110,103,32,115,116,97,116,101,109,101,110,116,46,32,42,47,10,115,116,97,116,105,99,32,118,111,105,100,32,98,97,115,95,101,120,101,99,40,105,110,116,32,108,97,98,101,108,41,10,123,10,32,32,32,32,105,102,32,40,98,97,115,95,100,101,112,116,104,62,61,66,65,83,95,76,73,77,73,84,41,32,98,97,115,95,101,114,114,111,114,40,49,55,44,34,84,111,111,32,109,97,110,121,32,103,111,115,117,98,115,34,41,59,10,32,32,32,32,98,97,115,95,115,116,97,99,107,91,98,97,115,95,100,101,112,116,104,43,43,93,61,98,97,115,95,112,99,59,10,32,32,32,32,98,97,115,95,112,99,61,98,97,115,95,116,97,114,103,101,116,40,108,97,98,101,108,41,59,10,125,10,10,115,116,97,116,105,99,32,118,111,105,100,32,98,97,115,95,114,101,116,117,114,110,40,118,111,105,100,41,10,123,10,32,32,32,32,105,102,32,40,33,98,97,115,95,100,101,112,116,104,41,32,98,97,115,95,101,114,114,111,114,40,49,51,44,34,82,69,84,85,82,78,32,119,105,116,104,111,117,116,32,71,79,83,85,66,34,41,59,10,32,32,32,32,98,97,115,95,112,99,61,98,97,115,95,115,116,97,99,107,91,45,45,98,97,115,95,100,101,112,116,104,93,59,10,125,10,0
 tb_generatec__L_str_2:
-        db 101,120,105,116,32,40,69,95,82,69,84,85,82,78,95,87,73,84,72,79,85,84,95,71,79,83,85,66,41,59,10,0
+        db 10,115,116,97,116,105,99,32,105,110,116,32,98,97,115,95,116,97,114,103,101,116,40,105,110,116,32,108,97,98,101,108,41,10,123,10,0
 tb_generatec__L_str_3:
-        db 125,10,0
-tb_generatec__L_str_4:
-        db 108,98,108,95,37,100,58,10,0
-tb_generatec__L_str_5:
-        db 10,0
-tb_generatec__L_str_6:
-        db 85,110,114,101,99,111,103,110,105,115,101,100,32,115,116,97,116,101,109,101,110,116,46,0
-tb_generatec__L_str_7:
-        db 37,99,61,37,115,59,0
-tb_generatec__L_str_8:
-        db 37,115,37,99,37,115,0
-tb_generatec__L_str_9:
-        db 37,99,0
-tb_generatec__L_str_10:
-        db 37,100,0
-tb_generatec__L_str_11:
-        db 40,37,115,41,0
-tb_generatec__L_str_12:
-        db 45,37,115,0
-tb_generatec__L_str_13:
         db 61,61,0
-tb_generatec__L_str_14:
-        db 33,61,0
-tb_generatec__L_str_15:
-        db 60,0
-tb_generatec__L_str_16:
+tb_generatec__L_str_4:
         db 60,61,0
+tb_generatec__L_str_5:
+        db 32,32,32,32,105,102,32,40,108,97,98,101,108,37,115,37,100,41,32,114,101,116,117,114,110,32,37,100,59,10,0
+tb_generatec__L_str_6:
+        db 32,32,32,32,99,97,115,101,32,37,100,58,32,98,97,115,95,108,105,110,101,61,37,100,59,32,0
+tb_generatec__L_str_7:
+        db 32,98,114,101,97,107,59,10,0
+tb_generatec__L_str_8:
+        db 32,32,32,32,98,97,115,95,101,114,114,111,114,40,49,44,34,73,110,118,97,108,105,100,32,108,105,110,101,32,110,117,109,98,101,114,34,41,59,10,32,32,32,32,114,101,116,117,114,110,32,48,59,10,125,10,10,0
+tb_generatec__L_str_9:
+        db 105,110,116,32,109,97,105,110,40,118,111,105,100,41,10,123,10,32,32,32,32,102,111,114,32,40,59,59,41,32,115,119,105,116,99,104,32,40,98,97,115,95,112,99,43,43,41,32,123,10,0
+tb_generatec__L_str_10:
+        db 32,32,32,32,100,101,102,97,117,108,116,58,32,114,101,116,117,114,110,32,48,59,10,32,32,32,32,125,10,125,10,0
+tb_generatec__L_str_11:
+        db 85,110,114,101,99,111,103,110,105,115,101,100,32,115,116,97,116,101,109,101,110,116,46,0
+tb_generatec__L_str_12:
+        db 37,99,61,37,115,59,0
+tb_generatec__L_str_13:
+        db 98,97,115,95,111,112,40,37,115,44,39,37,99,39,44,37,115,41,0
+tb_generatec__L_str_14:
+        db 37,99,0
+tb_generatec__L_str_15:
+        db 37,100,0
+tb_generatec__L_str_16:
+        db 40,37,115,41,0
 tb_generatec__L_str_17:
-        db 62,0
+        db 98,97,115,95,99,104,101,99,107,40,45,37,115,41,0
 tb_generatec__L_str_18:
-        db 62,61,0
+        db 33,61,0
 tb_generatec__L_str_19:
-        db 105,102,32,40,37,115,37,115,37,115,41,32,123,37,115,125,0
+        db 60,0
 tb_generatec__L_str_20:
-        db 108,97,98,101,108,61,37,115,59,32,103,111,116,111,32,103,111,116,111,95,98,108,111,99,107,59,0
+        db 62,0
 tb_generatec__L_str_21:
-        db 98,97,115,95,101,120,101,99,40,37,115,41,59,0
+        db 62,61,0
 tb_generatec__L_str_22:
-        db 114,101,116,117,114,110,59,0
+        db 105,102,32,40,37,115,37,115,37,115,41,32,123,37,115,125,0
 tb_generatec__L_str_23:
-        db 101,120,105,116,40,48,41,59,0
+        db 98,97,115,95,112,99,61,98,97,115,95,116,97,114,103,101,116,40,37,115,41,59,0
 tb_generatec__L_str_24:
-        db 44,0
+        db 98,97,115,95,101,120,101,99,40,37,115,41,59,0
 tb_generatec__L_str_25:
-        db 112,114,105,110,116,102,40,34,37,115,92,110,34,37,115,41,59,0
+        db 98,97,115,95,114,101,116,117,114,110,40,41,59,0
 tb_generatec__L_str_26:
-        db 37,115,37,99,32,61,32,98,97,115,95,105,110,112,117,116,40,41,59,0
+        db 101,120,105,116,40,48,41,59,0
 tb_generatec__L_str_27:
-        db 1 dup 0
+        db 44,0
 tb_generatec__L_str_28:
-        db 35,105,110,99,108,117,100,101,32,60,115,116,100,105,111,46,104,62,10,0
+        db 112,114,105,110,116,102,40,34,37,115,92,110,34,37,115,41,59,0
 tb_generatec__L_str_29:
-        db 35,105,110,99,108,117,100,101,32,60,115,116,100,108,105,98,46,104,62,10,0
+        db 37,115,37,99,32,61,32,98,97,115,95,105,110,112,117,116,40,37,100,41,59,0
 tb_generatec__L_str_30:
-        db 35,100,101,102,105,110,101,32,69,95,82,69,84,85,82,78,95,87,73,84,72,79,85,84,95,71,79,83,85,66,32,37,100,10,0
+        db 1 dup 0
 tb_generatec__L_str_31:
-        db 44,37,99,0
+        db 10,0
 tb_generatec__L_str_32:
-        db 115,104,111,114,116,32,105,110,116,32,37,99,0
+        db 44,37,99,0
 tb_generatec__L_str_33:
-        db 59,10,0
+        db 115,104,111,114,116,32,105,110,116,32,37,99,0
 tb_generatec__L_str_34:
-        db 115,104,111,114,116,32,105,110,116,32,98,97,115,95,105,110,112,117,116,32,40,118,111,105,100,41,32,123,10,0
-tb_generatec__L_str_35:
-        db 105,110,116,32,99,104,32,61,32,48,44,32,115,105,103,110,44,32,118,97,108,117,101,59,10,0
-tb_generatec__L_str_36:
-        db 100,111,32,123,10,0
-tb_generatec__L_str_37:
-        db 105,102,32,40,99,104,32,61,61,32,39,45,39,41,32,115,105,103,110,32,61,32,45,49,59,32,101,108,115,101,32,115,105,103,110,32,61,32,49,59,10,0
-tb_generatec__L_str_38:
-        db 99,104,32,61,32,103,101,116,99,104,97,114,32,40,41,59,32,105,102,32,40,99,104,32,61,61,32,69,79,70,41,32,101,120,105,116,32,40,49,41,59,10,0
-tb_generatec__L_str_39:
-        db 125,32,119,104,105,108,101,32,40,99,104,32,60,32,39,48,39,32,124,124,32,99,104,32,62,32,39,57,39,41,59,10,0
-tb_generatec__L_str_40:
-        db 118,97,108,117,101,32,61,32,48,59,10,0
-tb_generatec__L_str_41:
-        db 118,97,108,117,101,32,61,32,49,48,32,42,32,118,97,108,117,101,32,43,32,40,99,104,32,45,32,39,48,39,41,59,10,0
-tb_generatec__L_str_42:
-        db 99,104,32,61,32,103,101,116,99,104,97,114,32,40,41,59,10,0
-tb_generatec__L_str_43:
-        db 125,32,119,104,105,108,101,32,40,99,104,32,62,61,32,39,48,39,32,38,38,32,99,104,32,60,61,32,39,57,39,41,59,10,0
-tb_generatec__L_str_44:
-        db 114,101,116,117,114,110,32,115,105,103,110,32,42,32,118,97,108,117,101,59,10,0
-tb_generatec__L_str_45:
-        db 103,111,116,111,95,98,108,111,99,107,58,10,0
-tb_generatec__L_str_46:
-        db 105,102,32,40,33,108,97,98,101,108,41,32,103,111,116,111,32,108,98,108,95,115,116,97,114,116,59,10,0
-tb_generatec__L_str_47:
-        db 105,102,32,40,108,97,98,101,108,37,115,37,100,41,32,103,111,116,111,32,108,98,108,95,37,100,59,10,0
-tb_generatec__L_str_48:
-        db 108,98,108,95,115,116,97,114,116,58,10,0
-tb_generatec__L_str_49:
-        db 118,111,105,100,32,98,97,115,95,101,120,101,99,32,40,105,110,116,32,108,97,98,101,108,41,32,123,10,0
+        db 59,10,0
 interpret_let_statement:
         push rbp
         mov rbp, rsp
@@ -3160,82 +2963,71 @@ tb_interpret_interpret_term:
         mov rbp, rsp
         push r15
         push r14
-        push r13
         push r12
         push rbx
-        push rax
         mov rbx, rdi
         mov rdi, qword[rdi]
         call tb_interpret_interpret_factor
-        mov r12d, eax
+        mov r14d, eax
         add rbx, 8
         push 14
-        pop r14
-        push 15
         pop r15
+        push 15
+        pop r12
 tb_interpret__LBB13_1:
         mov rbx, qword[rbx]
         test rbx, rbx
-        je tb_interpret__LBB13_12
+        je tb_interpret__LBB13_11
         mov rax, qword[tb_interpret_this]
         mov rax, qword[rax]
         mov rdi, qword[rax + 136]
         call qword[rdi + 16]
         test eax, eax
-        jne tb_interpret__LBB13_12
+        jne tb_interpret__LBB13_11
         mov eax, dword[rbx]
         cmp eax, 2
-        je tb_interpret__LBB13_7
+        je tb_interpret__LBB13_6
         cmp eax, 1
         jne tb_interpret__LBB13_10
         mov rdi, qword[rbx + 8]
         call tb_interpret_interpret_factor
-        mov r13d, eax
-        imul r13d, r12d
-        movsx eax, r13w
-        cmp eax, r13d
-        je tb_interpret__LBB13_11
-        mov rax, qword[tb_interpret_this]
-        mov rax, qword[rax]
-        mov rcx, qword[rax + 8]
-        mov rdi, qword[rax + 136]
-        mov ecx, dword[rcx]
-        mov esi, r15d
-        xor edx, edx
-        call qword[rdi + 8]
-        jmp tb_interpret__LBB13_11
-tb_interpret__LBB13_7:
+        imul r14d, eax
+        movsx eax, r14w
+        mov esi, r12d
+        cmp eax, r14d
+        jne tb_interpret__LBB13_9
+        jmp tb_interpret__LBB13_10
+tb_interpret__LBB13_6:
         mov rdi, qword[rbx + 8]
         call tb_interpret_interpret_factor
         test eax, eax
-        je tb_interpret__LBB13_9
+        je tb_interpret__LBB13_7
         mov ecx, eax
-        mov eax, r12d
+        mov eax, r14d
         cdq
         idiv ecx
-        mov r13d, eax
-        jmp tb_interpret__LBB13_11
+        mov esi, r12d
+        mov r14d, eax
+        cmp eax, 32768
+        jge tb_interpret__LBB13_9
+        jmp tb_interpret__LBB13_10
+tb_interpret__LBB13_7:
+        mov esi, r15d
 tb_interpret__LBB13_9:
         mov rax, qword[tb_interpret_this]
         mov rax, qword[rax]
         mov rcx, qword[rax + 8]
         mov rdi, qword[rax + 136]
         mov ecx, dword[rcx]
-        mov esi, r14d
         xor edx, edx
         call qword[rdi + 8]
 tb_interpret__LBB13_10:
-        mov r13d, r12d
-tb_interpret__LBB13_11:
         add rbx, 16
-        mov r12d, r13d
         jmp tb_interpret__LBB13_1
-tb_interpret__LBB13_12:
-        mov eax, r12d
-        add rsp, 8
+tb_interpret__LBB13_11:
+        mov eax, r14d
         pop rbx
         pop r12
-        pop r13
         pop r14
         pop r15
         pop rbp
@@ -7479,7 +7271,7 @@ tb_runtime_format_to:
         mov r13, rdx
         mov rbx, rsi
         mov r14, rdi
-        lea rdi, [tb_runtime__L_str_19]
+        lea rdi, [tb_runtime__L_str_20]
         mov qword[rbp - 48], rdx
 tb_runtime__LBB24_2:
         movzx eax, byte[rbx]
@@ -7491,7 +7283,7 @@ tb_runtime__LBB24_2:
         movsx esi, al
         mov rdi, r14
         call tb_runtime_write_char
-        lea rdi, [tb_runtime__L_str_19]
+        lea rdi, [tb_runtime__L_str_20]
         jmp tb_runtime__LBB24_2
 tb_runtime__LBB24_5:
         inc rbx
@@ -7565,7 +7357,7 @@ tb_runtime__LBB24_23:
         push 37
         pop rsi
         call tb_runtime_write_char
-        lea rdi, [tb_runtime__L_str_19]
+        lea rdi, [tb_runtime__L_str_20]
         cmp byte[rbx], 37
         jne tb_runtime__LBB24_2
         jmp tb_runtime__LBB24_51
@@ -7618,7 +7410,7 @@ tb_runtime__LBB24_36:
         mov rdi, r14
         call tb_runtime_write_char
 tb_runtime__LBB24_34:
-        lea rdi, [tb_runtime__L_str_19]
+        lea rdi, [tb_runtime__L_str_20]
         jmp tb_runtime__LBB24_51
 tb_runtime__LBB24_37:
         mov rax, qword[r13 + 8]
@@ -7640,7 +7432,7 @@ tb_runtime__LBB24_41:
         push 45
         pop rsi
         call tb_runtime_write_char
-        lea rdi, [tb_runtime__L_str_19]
+        lea rdi, [tb_runtime__L_str_20]
         neg r13
         dec r12d
 tb_runtime__LBB24_43:
@@ -7683,7 +7475,7 @@ tb_runtime__LBB24_48:
 tb_runtime__LBB24_49:
         cmp ebx, -1
         jne tb_runtime__LBB24_48
-        lea rdi, [tb_runtime__L_str_19]
+        lea rdi, [tb_runtime__L_str_20]
         mov rbx, qword[rbp - 56]
 tb_runtime__LBB24_51:
         inc rbx
@@ -8351,23 +8143,23 @@ tb_main:
         push r12
         push rbx
         sub rsp, 88
-        mov r15, rdi
+        mov rbx, rdi
         push 14
         pop rdi
         push 2
-        pop r12
-        mov rsi, r12
+        pop r15
+        mov rsi, r15
         xor edx, edx
         xor ecx, ecx
         xor r8d, r8d
         call native_call
+        lea r14, [tb_runtime_argument]
         cmp rax, 1
         jne tb_runtime__LBB38_1
-        lea r14, [tb_runtime_argument]
         mov rdi, r14
-        mov rsi, r15
+        mov rsi, rbx
         call tb_runtime_strcpy
-        lea rax, [tb_runtime__L_str_16]
+        lea rax, [tb_runtime__L_str_17]
         mov qword[tb_runtime_arguments], rax
         movsx eax, byte[tb_runtime_argument]
         push 1
@@ -8390,13 +8182,13 @@ tb_runtime__LBB38_7:
         call native_call
         test rax, rax
         jne tb_runtime__LBB38_9
-        lea r15, [tb_runtime_argument]
-        mov qword[tb_runtime_arguments+8], r15
-        mov rdi, r15
+        lea rbx, [tb_runtime_argument]
+        mov qword[tb_runtime_arguments+8], rbx
+        mov rdi, rbx
         call tb_runtime_strlen
         mov r14, rax
-        add r14, r15
-        mov rbx, r12
+        add r14, rbx
+        mov rbx, r15
 tb_runtime__LBB38_9:
         lea rsi, [tb_runtime_arguments]
 tb_runtime__LBB38_10:
@@ -8453,16 +8245,48 @@ tb_runtime__LBB38_24:
         mov r14, rdx
         cmp al, 34
         jne tb_runtime__LBB38_10
-        lea rdi, [tb_runtime__L_str_18]
+        lea rdi, [tb_runtime__L_str_19]
         call tb_runtime_fail
 tb_runtime__LBB38_1:
-        mov rdi, r15
-        call tb_runtime_strlen
-        add rax, -4067
-        cmp rax, -4097
-        jae tb_runtime__LBB38_3
+        lea rsi, [tb_runtime__L__const_tb_main_prefix]
+        mov rdi, r14
+        call tb_runtime_strcpy
+        lea rdx, [tb_runtime_argument+8]
+        push 10
+        pop rdi
+        push 31
+        pop rsi
+        mov ecx, 4087
+        xor r8d, r8d
+        call native_call
         push 1
-        pop rbx
+        pop r15
+        test rax, rax
+        js tb_runtime__LBB38_47
+        mov r12, rax
+        mov rdi, rbx
+        call tb_runtime_strlen
+        add rax, r12
+        add rax, -4086
+        cmp rax, -4097
+        jb tb_runtime__LBB38_47
+        lea rdi, [r12 + r14]
+        add rdi, 8
+        lea rsi, [tb_runtime__L_str_15]
+        call tb_runtime_strcpy
+        mov rdi, r14
+        mov rsi, rbx
+        call tb_runtime_strcat
+        lea rdx, [tb_runtime__L_str_16]
+        push 10
+        pop rdi
+        push 26
+        pop rsi
+        mov rcx, r14
+        xor r8d, r8d
+        call native_call
+        mov r15, rax
+        shr r15, 63
         jmp tb_runtime__LBB38_47
 tb_runtime__LBB38_26:
         push 1
@@ -8477,7 +8301,7 @@ tb_runtime__LBB38_27:
         mov r15, rsi
         mov r13, qword[rsi + 8*rax]
         mov rdi, r13
-        lea rsi, [tb_runtime__L_str_20]
+        lea rsi, [tb_runtime__L_str_21]
         call tb_runtime_strcmp
         test eax, eax
         je tb_runtime__LBB38_29
@@ -8495,7 +8319,7 @@ tb_runtime__LBB38_27:
         movsxd rax, ebx
         mov rax, qword[rsi + 8*rax]
         mov qword[rbp - 56], rax
-        lea rdi, [tb_runtime__L_str_22]
+        lea rdi, [tb_runtime__L_str_23]
         mov esi, ecx
         mov dword[rbp - 60], ecx
         call tb_runtime_strchr
@@ -8508,7 +8332,7 @@ tb_runtime__LBB38_42:
         jmp tb_runtime__LBB38_43
 tb_runtime__LBB38_29:
         mov rax, rbx
-        lea r13, [tb_runtime__L_str_21]
+        lea r13, [tb_runtime__L_str_22]
         mov ebx, r14d
 tb_runtime__LBB38_44:
         mov rsi, r15
@@ -8532,17 +8356,17 @@ tb_runtime__LBB38_37:
         cmp byte[rbp - 60], 79
         jne tb_runtime__LBB38_38
         mov rdi, rax
-        lea rsi, [tb_runtime__L_str_23]
-        call tb_runtime_strcmp
-        test eax, eax
-        je tb_runtime__LBB38_42
-        mov rdi, qword[rbp - 56]
         lea rsi, [tb_runtime__L_str_24]
         call tb_runtime_strcmp
         test eax, eax
         je tb_runtime__LBB38_42
         mov rdi, qword[rbp - 56]
         lea rsi, [tb_runtime__L_str_25]
+        call tb_runtime_strcmp
+        test eax, eax
+        je tb_runtime__LBB38_42
+        mov rdi, qword[rbp - 56]
+        lea rsi, [tb_runtime__L_str_26]
         call tb_runtime_strcmp
         test eax, eax
         je tb_runtime__LBB38_42
@@ -8555,29 +8379,10 @@ tb_runtime__LBB38_46:
         and qword[rsi + 8*r12], 0
         mov edi, r12d
         call main
-        mov ebx, eax
+        mov r15d, eax
         call tb_runtime_flush_console
-        jmp tb_runtime__LBB38_47
-tb_runtime__LBB38_3:
-        lea rbx, [tb_runtime_argument]
-        lea rsi, [tb_runtime__L__const_tb_main_prefix]
-        mov rdi, rbx
-        call tb_runtime_strcpy
-        mov rdi, rbx
-        mov rsi, r15
-        call tb_runtime_strcat
-        lea rdx, [tb_runtime__L_str_15]
-        push 10
-        pop rdi
-        push 26
-        pop rsi
-        mov rcx, rbx
-        xor r8d, r8d
-        call native_call
-        mov rbx, rax
-        shr rbx, 63
 tb_runtime__LBB38_47:
-        mov eax, ebx
+        mov eax, r15d
         add rsp, 88
         pop rbx
         pop r12
@@ -8587,7 +8392,7 @@ tb_runtime__LBB38_47:
         pop rbp
         ret
 tb_runtime__LBB38_49:
-        lea rdi, [tb_runtime__L_str_17]
+        lea rdi, [tb_runtime__L_str_18]
         call tb_runtime_fail
 tb_runtime__Lfunc_end38:
 tb_runtime__L_str:
@@ -8620,30 +8425,31 @@ tb_runtime__L_str_13:
         db 46,111,117,116,0
 tb_runtime__L_str_14:
         db 67,97,110,110,111,116,32,99,114,101,97,116,101,32,101,120,101,99,117,116,97,98,108,101,46,32,67,104,101,99,107,32,116,104,101,32,100,101,115,116,105,110,97,116,105,111,110,32,97,110,100,32,114,101,109,111,118,101,32,97,110,121,32,112,114,101,118,105,111,117,115,32,98,117,105,108,100,46,10,0
-        align 16
 tb_runtime__L__const_tb_main_prefix:
-        db 45,45,101,120,101,99,32,47,80,82,79,71,82,65,77,83,47,84,73,78,89,66,65,83,46,66,73,78,32,0
+        db 45,45,101,120,101,99,32,34,0
 tb_runtime__L_str_15:
-        db 47,80,82,79,71,82,65,77,83,47,84,69,82,77,46,66,73,78,0
+        db 34,32,0
 tb_runtime__L_str_16:
-        db 116,105,110,121,98,97,115,0
+        db 47,80,82,79,71,82,65,77,83,47,84,69,82,77,46,66,73,78,0
 tb_runtime__L_str_17:
-        db 84,111,111,32,109,97,110,121,32,111,112,116,105,111,110,115,46,10,0
+        db 116,105,110,121,98,97,115,0
 tb_runtime__L_str_18:
-        db 85,110,116,101,114,109,105,110,97,116,101,100,32,112,97,116,104,46,10,0
+        db 84,111,111,32,109,97,110,121,32,111,112,116,105,111,110,115,46,10,0
 tb_runtime__L_str_19:
-        db 48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102,0
+        db 85,110,116,101,114,109,105,110,97,116,101,100,32,112,97,116,104,46,10,0
 tb_runtime__L_str_20:
-        db 45,45,111,117,116,112,117,116,0
+        db 48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102,0
 tb_runtime__L_str_21:
-        db 45,79,108,115,116,0
+        db 45,45,111,117,116,112,117,116,0
 tb_runtime__L_str_22:
-        db 103,110,78,111,0
+        db 45,79,108,115,116,0
 tb_runtime__L_str_23:
-        db 101,120,101,0
+        db 103,110,78,111,0
 tb_runtime__L_str_24:
-        db 108,115,116,0
+        db 101,120,101,0
 tb_runtime__L_str_25:
+        db 108,115,116,0
+tb_runtime__L_str_26:
         db 99,0
 align 16
 tb_initial:

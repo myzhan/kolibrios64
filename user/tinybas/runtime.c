@@ -194,9 +194,13 @@ static int normalize_options(int argc) {
 
 int tb_main(const char *raw) {
     if (OS(14,2,0,0,0)!=1) {
-        const char prefix[]="--exec /PROGRAMS/TINYBAS.BIN ";
-        if (strlen(raw)+sizeof prefix>sizeof argument) return 1;
+        // Re-open the actual installation path, including the original
+        // extensionless executable under /KOLIBRIOS/DEVELOP/TINYBASIC.
+        const char prefix[]="--exec \"";
         strcpy(argument,prefix);
+        long length=OS(10,31,argument+sizeof prefix-1,sizeof argument-sizeof prefix,0);
+        if (length<0 || length+strlen(raw)+sizeof prefix+2>sizeof argument) return 1;
+        strcpy(argument+sizeof prefix-1+length,"\" ");
         strcat(argument,raw);
         return OS(10,26,"/PROGRAMS/TERM.BIN",argument,0)<0;
     }

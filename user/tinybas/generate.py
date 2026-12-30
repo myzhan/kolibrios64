@@ -1,5 +1,6 @@
 """Compile the twelve original Tiny BASIC 1.0.4 translation units for K64."""
 from pathlib import Path
+import json
 import os
 import re
 import shutil
@@ -29,12 +30,43 @@ def adapt(path):
 ''' + code[code.index('  /* clean up and return success */'):]
         code = code.replace('exit(0);', 'exit(code);')
         code = code.replace('if (! strcmp ("lst", option))', 'if (!*option || ! strcmp ("lst", option))')
+    if path.stem == 'interpret':
+        # The original division path omitted the one signed overflow
+        # possible for two int16 operands. Match -Oexe and -Oc here.
+        code = code.replace('result_store /= divisor;', """{
+            result_store /= divisor;
+            if (result_store > 32767)
+              this->priv->errors->set_code
+                (this->priv->errors, E_OVERFLOW, 0, this->priv->line->label);
+          }""")
     if path.stem == 'generatec':
         code = code.replace('declaration[60]', 'declaration[80]')
-        # The first read examines ch to set the sign, and EOF must not
-        # loop indefinitely when the translated program is run with stdin.
-        code = code.replace('short int ch, sign, value;', 'int ch = 0, sign, value;')
-        code = code.replace('ch = getchar ();', 'ch = getchar (); if (ch == EOF) exit (1);', 1)
+        # Keep upstream statement generation. Dispatch by program counter
+        # instead of C recursion and check each intermediate BASIC value.
+        code = code.replace('strlen (factor_text) + 2);\n    sprintf (factor_buffer, "-%s"',
+                            'strlen (factor_text) + 13);\n    sprintf (factor_buffer, "bas_check(-%s)"')
+        for left, right in [('term_text', 'factor_text'), ('expression_text', 'term_text')]:
+            at = code.index(f'        {left} = realloc ({left},')
+            end = code.index(f'        free ({right});', at)
+            code = code[:at] + f"""        char *result = malloc (strlen ({left}) + strlen ({right}) + 16);
+        sprintf (result, "bas_op(%s,'%c',%s)", {left}, operator_char, {right});
+        free ({left});
+        {left} = result;
+""" + code[end:]
+        code = code.replace('label=%s; goto goto_block;', 'bas_pc=bas_target(%s);')
+        code = code.replace('return_text = malloc (8);', 'return_text = malloc (16);')
+        code = code.replace('strcpy (return_text, "return;");', 'strcpy (return_text, "bas_return();");')
+        code = code.replace('var_text = malloc (18);', 'var_text = malloc (24);')
+        code = code.replace('"%s%c = bas_input();",', '"%s%c = bas_input(%d);",')
+        code = code.replace("variable->variable + 'a' - 1);", "variable->variable + 'a' - 1, variable == inputn->first);")
+        code = code.replace('if (! statement)', 'if (!statement || statement->class == STATEMENT_NONE)')
+        # Generate the runtime from real C source, preserving quotes and
+        # backslashes in the text embedded in the compiler image.
+        runtime = json.dumps((here/'translated.c').read_text())
+        dispatch = (here/'dispatch.h').read_text().replace('/* TRANSLATED_RUNTIME */', runtime)
+        code = (code[:code.index('static void generate_line (')]
+                + code[code.index('static void generate_variables ('):code.index('static void generate_bas_input (')]
+                + dispatch + code[code.index('static void destroy ('):])
         # Literal percent and backslash characters must survive C printf.
         at = code.index('case OUTPUT_STRING:', code.index('static char *output_print'))
         end = code.index('case OUTPUT_EXPRESSION:', at)
