@@ -19,8 +19,9 @@ def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     disk, serial = work / 'desktop.img', work / 'serial.log'
     manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
-    disk.write_bytes(builder['build_image'](manifest={p: manifest[p] for p in
-                     ('/PROGRAMS/RUN.BIN', '/PROGRAMS/THREAD.BIN')})[0])
+    path = '/KOLIBRIOS/DEVELOP/EXAMPLES/THREAD'
+    files = {name: manifest[name] for name in ('/PROGRAMS/RUN.BIN', path)}
+    disk.write_bytes(builder['build_image'](manifest=files)[0])
 
     def pattern(text):
         return [bool(font[ord(c)*9+j] & (1 << i)) for j in range(9) for c in text for i in range(6)]
@@ -59,14 +60,14 @@ def check(work, bin_dir):
         HW['wait_frame'](work, 'boot', lambda _:
                          serial.exists() and 'K64-FOUNDATION-OK' in serial.read_text())
         ui = desktop(work)
-        run(ui, 'thread')
+        run(ui, path.lower())
         visible(0)
         ui.key('esc')  # Key events are deliberately ignored.
         for i in range(15):
             create(i)
         # The worker pool is full, but another process must still get a
         # primary window. Closing it should restore the 16th window.
-        run(ui, 'thread')
+        run(ui, path.lower())
         visible(0)
         close(0)
         visible(15)
@@ -89,7 +90,7 @@ def check(work, bin_dir):
         background = strip(HW['capture'](work, name='background.ppm'))
         # Close the first title bar via its exposed 16 px strip. Worker 1
         # must still own a window and be able to start a new worker itself.
-        run(ui, 'thread')
+        run(ui, path.lower())
         visible(0)
         create(0)
         close(0)
@@ -107,4 +108,4 @@ if __name__ == '__main__':
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-thread.', dir='/tmp') as tmp:
         check(Path(tmp), args.bin_dir.resolve())
-    print('PASS Thread example, 16 distinct windows, lifetime cap and independent close order')
+    print('PASS /KOLIBRIOS/DEVELOP/EXAMPLES/THREAD, 16 distinct windows, lifetime cap and independent close order')

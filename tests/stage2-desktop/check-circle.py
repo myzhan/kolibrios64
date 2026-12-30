@@ -31,7 +31,9 @@ def check(art, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     manifest = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     disk = art / 'desktop.img'
-    disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+    path = '/KOLIBRIOS/DEVELOP/EXAMPLES/CIRCLE'
+    files = {name: manifest[name] for name in ('/PROGRAMS/RUN.BIN', path)}
+    disk.write_bytes(builder['build_image'](manifest=files)[0])
     serial = art / 'serial.log'
     with HW['machine'](art, bin_dir, disk, serial=f'file:{serial}'):
         ui = DESKTOP['Desktop'](art)
@@ -42,23 +44,36 @@ def check(art, bin_dir):
         desktop = [base[i*4:i*4+3][::-1] for i in SAMPLES]
         ui.wait('desktop behind Circle', lambda f: tiles(f) == desktop)
         launch = runpy.run_path(str(HERE / 'check-ac97snd.py'))['run_command']
-        launch(ui, '/kolibrios/develop/examples/circle')
+        launch(ui, path.lower())
 
         def shaped(frame):
             current = tiles(frame)
             mask = bytes(color in (YELLOW, BLUE) for color in current)
-            return (sha256(mask).hexdigest() == MASK_HASH
-                    and all(bit or actual == previous
-                            for bit, actual, previous in zip(mask, current, desktop))
-                    and pixel(frame, 182, 124) == BLUE)
+            if sha256(mask).hexdigest() != MASK_HASH:
+                return False
+            # The source mask is scaled by 4. Verify the other fifteen
+            # pixels in every cell, including the clipped close button.
+            for y in range(128):
+                for x in range(128):
+                    if mask[(y // 4) * 32 + x // 4]:
+                        color = BLUE if 78 <= x < 91 and 20 <= y < 33 else YELLOW
+                    else:
+                        start = 4 * ((y + 100) * 1024 + x + 100)
+                        color = base[start:start+3][::-1]
+                    if pixel(frame, x + 100, y + 100) != color:
+                        return False
+            return True
 
         ui.wait('Circle mask matches the original', shaped)
         ui.key('spc')
         ui.wait('ordinary key leaves Circle open', shaped)
+        ui.click(177, 124)  # One pixel to the left of the button.
+        ui.move(260, 130)
+        ui.wait('yellow region leaves Circle open', shaped)
         ui.click(182, 124)
         ui.move(260, 130)
         ui.wait('blue button closes Circle', lambda frame: tiles(frame) == desktop)
-    print('PASS Circle original silhouette, transparent tiles, ignored keys and close button')
+    print('PASS', path, '16384 scaled pixels, transparent tiles, ignored keys and close button')
 
 
 if __name__ == '__main__':
