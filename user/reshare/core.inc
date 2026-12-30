@@ -7,7 +7,7 @@ cmm_entry:
         push r13
         push r12
         push rbx
-        push rax
+        sub rsp, 40
         cmp byte[rdi], 100
         jne cmm_LBB0_4
         cmp byte[rdi + 1], 97
@@ -15,7 +15,7 @@ cmm_entry:
         cmp byte[rdi + 2], 101
         jne cmm_LBB0_4
         cmp byte[rdi + 3], 109
-        je cmm_LBB0_28
+        je cmm_LBB0_33
 cmm_LBB0_4:
         lea rbx, [frame]
         push 10
@@ -33,7 +33,7 @@ cmm_LBB0_4:
         add rax, rbx
         add rax, -13
         xor ecx, ecx
-        lea rdx, [cmm_L_str_5]
+        lea rdx, [cmm_L_str_6]
 cmm_LBB0_6:
         cmp rcx, 13
         je cmm_LBB0_8
@@ -44,81 +44,58 @@ cmm_LBB0_6:
         cmp dil, 26
         movzx edi, r8b
         cmovae edi, esi
+        lea rsi, [rcx + 1]
         cmp dil, byte[rcx + rdx]
-        lea rcx, [rcx + 1]
+        mov rcx, rsi
         je cmm_LBB0_6
         jmp cmm_LBB0_10
 cmm_LBB0_8:
         call service_state
         test eax, eax
-        js cmm_LBB0_28
+        js cmm_LBB0_33
         xor r14d, r14d
 cmm_LBB0_10:
-        xor ebx, ebx
+        lea rsi, [cmm_L__const_start_ui_caption]
+        push 36
+        pop rcx
+        lea rdx, [rbp - 80]
+        mov rdi, rdx
+        rep movsb
         push 13
-        pop rdi
+        pop rbx
+        push 35
+        pop rcx
+        mov rdi, rbx
+        mov rsi, rcx
+        xor r8d, r8d
+        call cmm_call
         push 31
         pop rsi
         mov edx, 36569856
         mov ecx, 5243008
-        xor r8d, r8d
-        call cmm_call
-        test rax, rax
-        js cmm_LBB0_30
-        call service_state
-        push 1
-        pop r12
-        test eax, eax
-        jg cmm_LBB0_18
-        test r14b, r14b
-        je cmm_LBB0_14
-        lea rdx, [cmm_L_str_6]
-        lea rcx, [cmm_L_str_7]
-        push 10
-        pop rdi
-        push 26
-        pop rsi
-        xor r8d, r8d
-        call cmm_call
-        mov ebx, r12d
-        test rax, rax
-        js cmm_LBB0_18
-cmm_LBB0_14:
-        xor ecx, ecx
-        push 15
-        pop rbx
-        push 5
-        pop r14
-cmm_LBB0_15:
-        mov r15d, ecx
-        cmp ecx, 100
-        je cmm_LBB0_17
         mov rdi, rbx
-        xor esi, esi
-        mov rdx, r14
-        xor ecx, ecx
         xor r8d, r8d
         call cmm_call
+        test rax, rax
+        js cmm_LBB0_34
         call service_state
-        lea ecx, [r15 + 1]
+        mov ebx, eax
         test eax, eax
-        jle cmm_LBB0_15
-cmm_LBB0_17:
-        xor ebx, ebx
-        cmp r15d, 100
-        setae bl
-cmm_LBB0_18:
-        mov dword[service_failed], ebx
+        jle cmm_LBB0_12
+cmm_LBB0_20:
+        mov dword[published], ebx
         push 15
         pop rbx
         push 3
         pop r14
         push -1
         pop r15
-        mov r13w, 192
-cmm_LBB0_19:
+        mov r12, 1099511627776
+        push 1
+        pop r13
+cmm_LBB0_21:
         call draw_tabs
-cmm_LBB0_20:
+cmm_LBB0_22:
         mov rdi, rbx
         mov rsi, r14
         mov rdx, r15
@@ -126,47 +103,44 @@ cmm_LBB0_20:
         xor r8d, r8d
         call cmm_call
         test al, 1
-        jne cmm_LBB0_21
+        jne cmm_LBB0_23
         test al, 2
-        je cmm_LBB0_20
+        je cmm_LBB0_22
         call poll_client
         mov ecx, eax
         and ecx, 65280
-        mov rdx, rax
-        shr rdx, 40
-        and edx, 1
-        lea esi, [rax - 524288]
-        cmp esi, 1835008
-        setb sil
-        cmp ecx, 768
-        setb cl
-        and cl, sil
-        and cl, dl
-        cmp cl, 1
-        jne cmm_LBB0_20
-        jmp cmm_LBB0_26
-cmm_LBB0_21:
+        cmp ecx, 767
+        ja cmm_LBB0_22
+        mov rcx, rax
+        and rcx, r12
+        je cmm_LBB0_22
+        lea ecx, [rax - 2359296]
+        cmp ecx, -1835008
+        jb cmm_LBB0_22
+        jmp cmm_LBB0_30
+cmm_LBB0_23:
         call read_scan
         cmp eax, 1
-        je cmm_LBB0_29
+        je cmm_LBB0_32
         cmp eax, 15
-        jne cmm_LBB0_20
+        jne cmm_LBB0_22
         mov edx, dword[active_tab]
         add edx, edx
         cmp edx, 9
-        cmovge edx, r12d
-        jmp cmm_LBB0_27
-cmm_LBB0_26:
+        cmovge edx, r13d
+        jmp cmm_LBB0_31
+cmm_LBB0_30:
         xor edx, edx
-        div r13w
-        mov edx, r12d
+        mov cx, 192
+        div cx
+        mov edx, r13d
         mov ecx, eax
         shl edx, cl
-cmm_LBB0_27:
+cmm_LBB0_31:
         mov dword[active_tab], edx
-        jmp cmm_LBB0_19
-cmm_LBB0_29:
-        add rsp, 8
+        jmp cmm_LBB0_21
+cmm_LBB0_32:
+        add rsp, 40
         pop rbx
         pop r12
         pop r13
@@ -174,8 +148,57 @@ cmm_LBB0_29:
         pop r15
         pop rbp
         ret
-cmm_LBB0_28:
-        add rsp, 8
+cmm_LBB0_12:
+        sete al
+        xor r14b, 1
+        or r14b, al
+        jne cmm_LBB0_16
+        lea rdx, [cmm_L_str_7]
+        lea rcx, [cmm_L_str_8]
+        xor ebx, ebx
+        push 10
+        pop rdi
+        push 26
+        pop rsi
+        xor r8d, r8d
+        call cmm_call
+        cmp rax, -3
+        jne cmm_LBB0_15
+        lea rdx, [cmm_L_str_9]
+        lea rcx, [cmm_L_str_8]
+        push 10
+        pop rdi
+        push 26
+        pop rsi
+        xor r8d, r8d
+        call cmm_call
+cmm_LBB0_15:
+        test rax, rax
+        js cmm_LBB0_20
+cmm_LBB0_16:
+        push 101
+        pop r12
+        xor ebx, ebx
+        push 15
+        pop r14
+        push 5
+        pop r15
+cmm_LBB0_17:
+        dec r12d
+        je cmm_LBB0_20
+        mov rdi, r14
+        xor esi, esi
+        mov rdx, r15
+        xor ecx, ecx
+        xor r8d, r8d
+        call cmm_call
+        call service_state
+        test eax, eax
+        jle cmm_LBB0_17
+        mov ebx, eax
+        jmp cmm_LBB0_20
+cmm_LBB0_33:
+        add rsp, 40
         pop rbx
         pop r12
         pop r13
@@ -183,12 +206,14 @@ cmm_LBB0_28:
         pop r15
         pop rbp
         jmp start_daemon
-cmm_LBB0_30:
+cmm_LBB0_34:
         call fail
 start_daemon:
         push rbp
         mov rbp, rsp
+        push r15
         push r14
+        push r12
         push rbx
         sub rsp, 16
         push 13
@@ -202,19 +227,21 @@ start_daemon:
         lea rdi, [cmm_L_str]
         push 40
         pop rsi
-        lea rdx, [rbp - 20]
+        lea rdx, [rbp - 36]
         call memopen
         cmp rax, -4
         jne cmm_LBB1_1
         add rsp, 16
         pop rbx
+        pop r12
         pop r14
+        pop r15
         pop rbp
         ret
 cmm_LBB1_1:
         mov rbx, rax
         test rax, rax
-        js cmm_LBB1_14
+        js cmm_LBB1_22
         lea rdi, [cmm_L_str_1]
         mov esi, 536576
         call create_region
@@ -223,18 +250,19 @@ cmm_LBB1_1:
         xor edx, edx
         call unpack_icons
         test eax, eax
-        jne cmm_LBB1_14
+        jne cmm_LBB1_22
         lea rdi, [cmm_L_str_2]
         mov esi, 97200
         call create_region
-        mov r14, rax
+        mov r15, rax
         push 1
-        pop rdx
+        pop r14
         mov rdi, rax
         mov esi, 97200
+        mov edx, r14d
         call unpack_icons
         test eax, eax
-        jne cmm_LBB1_14
+        jne cmm_LBB1_22
         lea rdi, [cmm_L_str_3]
         mov esi, 97200
         call create_region
@@ -244,7 +272,7 @@ cmm_LBB1_1:
 cmm_LBB1_5:
         cmp rcx, 24300
         je cmm_LBB1_7
-        mov edi, dword[r14 + 4*rcx]
+        mov edi, dword[r15 + 4*rcx]
         cmp edi, -3486762
         mov r8d, edi
         cmove r8d, edx
@@ -268,47 +296,84 @@ cmm_LBB1_8:
         jmp cmm_LBB1_8
 cmm_LBB1_9:
         xor eax, eax
-        lea rcx, [metadata]
+        lea r15, [metadata]
 cmm_LBB1_10:
-        cmp rax, 40
+        cmp rax, 36
         je cmm_LBB1_11
-        mov edx, dword[rax + rcx]
-        mov dword[rbx + rax], edx
+        mov ecx, dword[rax + r15]
+        mov dword[rbx + rax], ecx
         add rax, 4
         jmp cmm_LBB1_10
 cmm_LBB1_11:
+        lea rdi, [cmm_L_str_1]
+        call publish
+        push 2
+        pop r12
+        test eax, eax
+        je cmm_LBB1_19
+        lea rdi, [cmm_L_str_2]
+        call publish
+        test eax, eax
+        je cmm_LBB1_19
+        lea rdi, [cmm_L_str_3]
+        call publish
+        test eax, eax
+        je cmm_LBB1_19
+        lea rdi, [cmm_L_str_4]
+        call publish
+        test eax, eax
+        je cmm_LBB1_19
+        lea rdx, [cmm_L_str_5]
+        push 10
+        pop rdi
+        push 41
+        pop rsi
+        push 8
+        pop rcx
+        push 36
+        pop r8
+        call cmm_call
+        test rax, rax
+        js cmm_LBB1_19
+        xor ecx, ecx
+cmm_LBB1_17:
+        cmp rcx, 36
+        je cmm_LBB1_18
+        mov edx, dword[rcx + r15]
+        mov dword[rax + rcx], edx
+        add rcx, 4
+        jmp cmm_LBB1_17
+cmm_LBB1_18:
+        mov r12d, r14d
+cmm_LBB1_19:
+        mov dword[rbx + 36], r12d
         push 15
         pop rbx
         push -1
         pop r14
-cmm_LBB1_12:
+cmm_LBB1_20:
         mov rdi, rbx
         xor esi, esi
         mov rdx, r14
         xor ecx, ecx
         xor r8d, r8d
         call cmm_call
-        jmp cmm_LBB1_12
-cmm_LBB1_14:
+        jmp cmm_LBB1_20
+cmm_LBB1_22:
         call fail
 memopen:
         push rbp
         mov rbp, rsp
-        xor ecx, ecx
-        xor eax, eax
-cmm_LBB2_1:
-        cmp rcx, 64
-        je cmm_LBB2_4
-        movsx r8, byte[rdi]
-        test r8, r8
-        je cmm_LBB2_4
-        shl r8, cl
-        or rax, r8
-        add rcx, 8
-        inc rdi
-        jmp cmm_LBB2_1
-cmm_LBB2_4:
+        push r14
+        push rbx
+        mov rbx, rdx
+        mov r14d, esi
+        call resource_key
         mov rdi, rax
+        mov esi, r14d
+        mov rdx, rbx
+        pop rbx
+        pop r14
         pop rbp
         jmp region_open
 create_region:
@@ -334,6 +399,25 @@ cmm_LBB3_2:
         call memclose
 cmm_LBB3_4:
         call fail
+resource_key:
+        push rbp
+        mov rbp, rsp
+        xor ecx, ecx
+        xor eax, eax
+cmm_LBB4_1:
+        cmp rcx, 64
+        je cmm_LBB4_3
+        movsx rdx, byte[rdi]
+        test rdx, rdx
+        je cmm_LBB4_3
+        shl rdx, cl
+        or rax, rdx
+        add rcx, 8
+        inc rdi
+        jmp cmm_LBB4_1
+cmm_LBB4_3:
+        pop rbp
+        ret
 fail:
         push rbp
         mov rbp, rsp
@@ -356,6 +440,29 @@ memclose:
         xor r8d, r8d
         pop rbp
         jmp cmm_call
+publish:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        mov rbx, rdi
+        call resource_key
+        push 10
+        pop rdi
+        push 93
+        pop rsi
+        mov rdx, rax
+        mov rcx, rbx
+        xor r8d, r8d
+        call cmm_call
+        xor ecx, ecx
+        test rax, rax
+        sete cl
+        mov eax, ecx
+        add rsp, 8
+        pop rbx
+        pop rbp
+        ret
 service_state:
         push rbp
         mov rbp, rsp
@@ -367,20 +474,18 @@ service_state:
         xor esi, esi
         call memopen
         test rax, rax
-        js cmm_LBB6_1
+        js cmm_LBB8_1
         cmp dword[rbp - 12], 40
-        jne cmm_LBB6_4
-        xor ebx, ebx
-        cmp dword[rax + 36], 0
-        setne bl
-cmm_LBB6_4:
+        jne cmm_LBB8_4
+        mov ebx, dword[rax + 36]
+cmm_LBB8_4:
         mov rdi, rax
         call memclose
-        jmp cmm_LBB6_5
-cmm_LBB6_1:
+        jmp cmm_LBB8_5
+cmm_LBB8_1:
         push -1
         pop rbx
-cmm_LBB6_5:
+cmm_LBB8_5:
         mov eax, ebx
         add rsp, 8
         pop rbx
@@ -396,76 +501,67 @@ draw_tabs:
         push rbx
         sub rsp, 728
         call clear_canvas
-        lea rsi, [cmm_L_str_8]
+        lea rsi, [cmm_L_str_10]
         push 1
         pop rdx
         xor edi, edi
         call DrawFlatButton
-        lea rsi, [cmm_L_str_9]
+        lea rsi, [cmm_L_str_11]
         push 2
         pop rdx
         mov edi, 192
         call DrawFlatButton
-        lea rsi, [cmm_L_str_10]
+        lea rsi, [cmm_L_str_12]
         push 4
         pop rdx
         mov edi, 384
         call DrawFlatButton
-        lea rsi, [cmm_L_str_11]
+        lea rsi, [cmm_L_str_13]
         push 8
         pop rdx
         mov edi, 576
         call DrawFlatButton
-        cmp dword[service_failed], 0
-        je cmm_LBB7_1
-cmm_LBB7_17:
-        lea rcx, [cmm_L_str_12]
-        push 10
-        pop rdi
-        push 52
-        pop rsi
-        mov edx, 11397364
-        jmp cmm_LBB7_20
-cmm_LBB7_1:
+        cmp dword[published], 0
+        je cmm_LBB9_18
         mov eax, dword[active_tab]
         test al, 1
-        jne cmm_LBB7_2
+        jne cmm_LBB9_2
         push 75
         pop r15
         push 18
         pop r12
         test al, 2
-        jne cmm_LBB7_4
+        jne cmm_LBB9_4
         test al, 4
         lea rax, [cmm_L_str_4]
         lea rdi, [cmm_L_str_3]
         cmove rdi, rax
-        jmp cmm_LBB7_6
-cmm_LBB7_2:
+        jmp cmm_LBB9_6
+cmm_LBB9_2:
         mov r15d, 131
         push 32
         pop r12
         lea rdi, [cmm_L_str_1]
-        jmp cmm_LBB7_6
-cmm_LBB7_4:
+        jmp cmm_LBB9_6
+cmm_LBB9_4:
         lea rdi, [cmm_L_str_2]
-cmm_LBB7_6:
+cmm_LBB9_6:
         lea rdx, [rbp - 48]
         xor esi, esi
         call memopen
         test rax, rax
-        js cmm_LBB7_17
+        js cmm_LBB9_18
         mov rbx, rax
         cmp dword[active_tab], 8
         mov eax, dword[rbp - 48]
-        jne cmm_LBB7_12
+        jne cmm_LBB9_12
         cmp eax, 507
-        jne cmm_LBB7_19
+        jne cmm_LBB9_17
         xor eax, eax
         mov rcx, rbx
-cmm_LBB7_10:
+cmm_LBB9_10:
         cmp rax, 169
-        je cmm_LBB7_18
+        je cmm_LBB9_19
         movzx edx, word[rcx]
         movzx esi, byte[rcx + 2]
         shl esi, 16
@@ -473,15 +569,15 @@ cmm_LBB7_10:
         mov dword[rbp + 4*rax - 768], esi
         add rcx, 3
         inc rax
-        jmp cmm_LBB7_10
-cmm_LBB7_12:
+        jmp cmm_LBB9_10
+cmm_LBB9_12:
         mov edx, r12d
         imul edx, edx
         mov ecx, edx
         imul ecx, r15d
         shl ecx, 2
         cmp eax, ecx
-        jne cmm_LBB7_19
+        jne cmm_LBB9_17
         push 48
         pop r14
         mov eax, r14d
@@ -500,9 +596,9 @@ cmm_LBB7_12:
         xor r13d, r13d
         xor eax, eax
         mov qword[rbp - 64], rdx
-cmm_LBB7_14:
+cmm_LBB9_14:
         cmp qword[rbp - 88], r13
-        je cmm_LBB7_15
+        je cmm_LBB9_15
         imul ecx, r14d, 768
         movsxd rcx, ecx
         lea rsi, [frame]
@@ -534,25 +630,18 @@ cmm_LBB7_14:
         inc r13
         add r15, rdx
         mov r14d, ecx
-        jmp cmm_LBB7_14
-cmm_LBB7_18:
-        lea rdi, [frame+830948]
-        lea rsi, [rbp - 768]
-        push 13
-        pop rdx
-        call draw_sprite
-        jmp cmm_LBB7_19
-cmm_LBB7_15:
-        mov rbx, qword[rbp - 56]
-cmm_LBB7_19:
+        jmp cmm_LBB9_14
+cmm_LBB9_17:
         mov rdi, rbx
         call memclose
-        lea rcx, [cmm_L_str_13]
+cmm_LBB9_18:
+        lea rcx, [cmm_L_str_14]
         push 10
         pop rdi
-        mov esi, 540
-        mov edx, 11320525
-cmm_LBB7_20:
+        push 52
+        pop rsi
+        mov edx, 11397364
+cmm_LBB9_24:
         call draw_text
         call present_canvas
         add rsp, 728
@@ -563,6 +652,30 @@ cmm_LBB7_20:
         pop r15
         pop rbp
         ret
+cmm_LBB9_19:
+        lea rdi, [frame+830948]
+        lea rsi, [rbp - 768]
+        push 13
+        pop rdx
+        call draw_sprite
+        jmp cmm_LBB9_20
+cmm_LBB9_15:
+        mov rbx, qword[rbp - 56]
+cmm_LBB9_20:
+        mov rdi, rbx
+        call memclose
+        cmp dword[published], 2
+        jne cmm_LBB9_22
+        lea rcx, [cmm_L_str_15]
+        jmp cmm_LBB9_23
+cmm_LBB9_22:
+        lea rcx, [cmm_L_str_16]
+cmm_LBB9_23:
+        push 10
+        pop rdi
+        mov esi, 540
+        mov edx, 11320525
+        jmp cmm_LBB9_24
 DrawFlatButton:
         push rbp
         mov rbp, rsp
@@ -617,23 +730,32 @@ metadata:
         dd 507
         dd 1
 cmm_L_str_5:
-        db 47,115,121,115,47,64,114,101,115,104,97,114,101,0
+        db 82,69,83,72,65,82,69,95,77,69,84,65,0
 cmm_L_str_6:
-        db 47,80,82,79,71,82,65,77,83,47,82,69,83,72,65,82,69,46,66,73,78,0
+        db 47,115,121,115,47,64,114,101,115,104,97,114,101,0
+        align 16
+cmm_L__const_start_ui_caption:
+        db 64,82,69,83,72,65,82,69,32,45,32,83,104,97,114,101,100,32,114,101,115,111,117,114,99,101,115,32,115,101,114,118,105,99,101,0
 cmm_L_str_7:
-        db 100,97,101,109,111,110,0
+        db 47,83,89,83,47,64,82,69,83,72,65,82,69,0
 cmm_L_str_8:
-        db 73,67,79,78,83,51,50,32,32,32,51,50,120,51,50,0
+        db 100,97,101,109,111,110,0
 cmm_L_str_9:
-        db 73,67,79,78,83,49,56,32,32,32,49,56,120,49,56,0
+        db 47,80,82,79,71,82,65,77,83,47,82,69,83,72,65,82,69,46,66,73,78,0
 cmm_L_str_10:
-        db 73,67,79,78,83,49,56,87,32,32,49,56,120,49,56,0
+        db 73,67,79,78,83,51,50,32,32,32,51,50,120,51,50,0
 cmm_L_str_11:
-        db 67,72,69,67,75,66,79,88,32,32,49,51,120,49,51,0
+        db 73,67,79,78,83,49,56,32,32,32,49,56,120,49,56,0
 cmm_L_str_12:
-        db 83,104,97,114,101,100,32,114,101,115,111,117,114,99,101,115,32,99,111,117,108,100,32,110,111,116,32,98,101,32,111,112,101,110,101,100,46,0
+        db 73,67,79,78,83,49,56,87,32,32,49,56,120,49,56,0
 cmm_L_str_13:
-        db 84,97,98,32,110,97,109,101,115,32,97,114,101,32,116,104,101,32,107,101,121,115,32,102,111,114,32,111,112,101,110,105,110,103,32,116,104,101,32,114,101,97,100,45,111,110,108,121,32,115,104,97,114,101,100,32,114,101,103,105,111,110,115,46,0
+        db 67,72,69,67,75,66,79,88,32,32,49,51,120,49,51,0
+cmm_L_str_14:
+        db 83,104,97,114,101,100,32,114,101,115,111,117,114,99,101,115,32,99,111,117,108,100,32,110,111,116,32,98,101,32,111,112,101,110,101,100,46,0
+cmm_L_str_15:
+        db 78,97,116,105,118,101,32,107,101,121,115,32,111,110,108,121,46,32,78,97,109,101,100,32,114,101,115,111,117,114,99,101,115,32,99,111,117,108,100,32,110,111,116,32,98,101,32,112,117,98,108,105,115,104,101,100,46,0
+cmm_L_str_16:
+        db 79,112,101,110,32,82,69,83,72,65,82,69,95,77,69,84,65,32,97,110,100,32,116,104,101,32,116,97,98,32,110,97,109,101,115,32,97,115,32,114,101,97,100,45,111,110,108,121,32,115,104,97,114,101,100,32,114,101,103,105,111,110,115,46,0
 align 16
 cmm_initial:
         align 4
@@ -645,7 +767,7 @@ cmm_constructors:
 cmm_constructors_end:
 virtual at CMM_DATA
         align 4
-service_failed:
+published:
         rb 4
 align 16
 cmm_rw:

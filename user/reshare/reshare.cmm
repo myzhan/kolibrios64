@@ -24,11 +24,16 @@ extern void draw_text(int x,int y,dword color,const char *text);
 extern void decimal_text(char *out,int value);
 extern void draw_sprite(dword *dest,const dword *src,int side);
 
-static long memopen(const char *name,int bytes,dword *actual)
+static qword resource_key(const char *name)
 {
     qword key=0;
     for (int i=0; i<8 && name[i]; i++) key |= (qword)name[i] << (8*i);
-    return region_open(key,bytes,actual);
+    return key;
+}
+
+static long memopen(const char *name,int bytes,dword *actual)
+{
+    return region_open(resource_key(name),bytes,actual);
 }
 
 static void memclose(long base)
@@ -66,6 +71,33 @@ static void replace_2cols(dword *dest,const dword *src,int bytes)
 // The last word becomes visible only after all four resources are populated.
 static const dword metadata[]={ICONS32_COUNT,32,ICONS18_COUNT,18,
                               ICONS18_COUNT,18,13,13,sizeof(checkbox_flag),1};
+// The original 68.22 names refer to the same read-only resources as
+// existing native clients. No additional copies of the sheets are needed.
+#define PROCESS_REGION_PUBLISH 93
+#define PROCESS_NAMED_REGION_OPEN 41
+#define REGION_EXCLUSIVE 8
+#define META_WORDS 9
+
+static int publish(const char *name)
+{
+    return cmm_call(10,PROCESS_REGION_PUBLISH,resource_key(name),(long)name,0)==0;
+}
+
+static int publish_names()
+{
+    if (!publish("ICONS32") || !publish("ICONS18") ||
+        !publish("ICONS18W") || !publish("CHECKBOX")) return 0;
+
+    // RESHARE_META has no K64 readiness word. Its last field is the
+    // checkbox size, set only after publishing all four complete sheets.
+    long base=cmm_call(10,PROCESS_NAMED_REGION_OPEN,(long)"RESHARE_META",
+                       REGION_EXCLUSIVE,META_WORDS*4);
+    if (base<0) return 0;
+    volatile dword *original=(volatile dword *)base;
+    for (int i=0; i<META_WORDS; i++) original[i]=metadata[i];
+    return 1;
+}
+
 static void start_daemon()
 {
     cmm_call(13,82,0,0,0);
@@ -83,7 +115,9 @@ static void start_daemon()
     byte *shared_chbox=create_region("CHECKBOX",sizeof(checkbox_flag));
     for (int i=0; i<sizeof(checkbox_flag); i++) shared_chbox[i]=checkbox_flag[i];
     volatile dword *meta=(volatile dword *)base;
-    for (int i=0; i<10; i++) meta[i]=metadata[i];
+    for (int i=0; i<9; i++) meta[i]=metadata[i];
+    // Old kernels can still serve integer-key clients.
+    meta[9]=publish_names() ? 1 : 2;
     loop() cmm_call(15,0,-1,0,0);
 }
 
@@ -93,26 +127,31 @@ static int service_state()
     dword actual;
     long base=memopen("RESHMETA",0,&actual);
     if (base<0) return -1;
-    int ready=actual==sizeof(metadata) && ((dword *)base)[9];
+    int ready=actual==sizeof(metadata) ? ((dword *)base)[9] : 0;
     memclose(base);
     return ready;
 }
 
 static int service_ready(int publisher_found)
 {
-    if (service_state()>0) return 1;
-    if (!publisher_found && cmm_call(10,26,(long)"/PROGRAMS/RESHARE.BIN",(long)"daemon",0)<0)
-        return 0;
+    int state=service_state();
+    if (state>0) return state;
+    if (!publisher_found && state<0) {
+        long pid=cmm_call(10,26,(long)"/SYS/@RESHARE",(long)"daemon",0);
+        if (pid==-3) pid=cmm_call(10,26,(long)"/PROGRAMS/RESHARE.BIN",(long)"daemon",0);
+        if (pid<0) return 0;
+    }
     for (int i=0; i<100; i++) {
         cmm_call(15,0,5,0,0);
-        if (service_state()>0) return 1;
+        state=service_state();
+        if (state>0) return state;
     }
     return 0;
 }
 
 enum { ACTIVE_ICONS32=1, ACTIVE_ICONS18=2, ACTIVE_ICONS18W=4, ACTIVE_CHECKBOX=8 };
 static int active_tab=ACTIVE_ICONS32;
-static int service_failed;
+static int published;
 
 static void DrawFlatButton(int x,const char *label,int id)
 {
@@ -145,9 +184,14 @@ static int draw_tab_icons32()
     dword actual;
     long base=memopen(name,0,&actual);
     if (base<0) return 0;
+    int valid=0;
     if (active_tab==ACTIVE_CHECKBOX) {
-        if (actual==sizeof(checkbox_flag)) draw_checkbox((byte *)base);
+        if (actual==sizeof(checkbox_flag)) {
+            draw_checkbox((byte *)base);
+            valid=1;
+        }
     } else if (actual==iconw*iconw*4*count) {
+        valid=1;
         int x=0,y=RESY;
         char number[12];
         for (int i=0; i<count; i++) {
@@ -162,7 +206,7 @@ static int draw_tab_icons32()
         }
     }
     memclose(base);
-    return 1;
+    return valid;
 }
 
 static void draw_tabs()
@@ -172,16 +216,20 @@ static void draw_tabs()
     DrawFlatButton(BTNW,"ICONS18   18x18",ACTIVE_ICONS18);
     DrawFlatButton(BTNW*2,"ICONS18W  18x18",ACTIVE_ICONS18W);
     DrawFlatButton(BTNW*3,"CHECKBOX  13x13",ACTIVE_CHECKBOX);
-    if (service_failed || !draw_tab_icons32())
+    if (!published || !draw_tab_icons32())
         draw_text(10,52,0xade8f4,"Shared resources could not be opened.");
-    else draw_text(10,540,0xacbccd,"Tab names are the keys for opening the read-only shared regions.");
+    else if (published==2)
+        draw_text(10,540,0xacbccd,"Native keys only. Named resources could not be published.");
+    else draw_text(10,540,0xacbccd,"Open RESHARE_META and the tab names as read-only shared regions.");
     present_canvas();
 }
 
 static void start_ui(int publisher_found)
 {
+    const char caption[]="@RESHARE - Shared resources service";
+    cmm_call(13,35,(long)caption,sizeof(caption)-1,0);
     if (cmm_call(13,31,WINW|(WINH<<16),128|(80<<16),0)<0) fail();
-    service_failed=!service_ready(publisher_found);
+    published=service_ready(publisher_found);
     draw_tabs();
     loop() {
         long events=cmm_call(15,3,-1,0,0);
