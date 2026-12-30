@@ -42,6 +42,7 @@ SYSTEM = {
     'shell-paths': ['SHELL', 'TERMINAL'],
     'board-paths': ['BOARD', 'DBGBOARD'],
     'runod': ['RUN'],
+    'open-paths': ['@OPEN', 'SEARCHAP'],
 }
 GROUPS = {
     'develop': (('develop',), DEVELOP),

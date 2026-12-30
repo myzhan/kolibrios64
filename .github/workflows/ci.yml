@@ -79,6 +79,7 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /data/common/settings/assoc.ini
             /data/Tupfile.lua
             /data/common/media/ImgF/dither.obj
             /data/common/lib/iconv.obj

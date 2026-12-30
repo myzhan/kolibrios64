@@ -607,6 +607,7 @@ run_qemu_desktop() {
     run_check archive-paths python3 -B tests/stage2-desktop/check-archive-paths.py --bin-dir "$bin"
     run_check board-paths python3 -B tests/stage2-desktop/check-board-paths.py --bin-dir "$bin"
     run_check shell-paths python3 -B tests/stage2-desktop/check-shell-paths.py --bin-dir "$bin"
+    run_check open-paths python3 -B tests/stage2-desktop/check-open-paths.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {
