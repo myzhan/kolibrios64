@@ -1255,6 +1255,12 @@ Use `qsort` and `bsearch` from `<stdlib.h>` with a comparator taking two
 The in-place heap sort needs no allocation and is unstable. Binary search
 expects the same ordering and returns a matching record or a null pointer.
 
+## SQLite
+
+Run `sqlite /data.db` from CMD to create or query a database. The
+[SQLite guide](sqlite/README.md) covers script execution, rebuilding
+the engine in the guest and the single-connection storage limitations.
+
 ## Standard I/O
 
 The addresses of `stdin`, `stdout` and `stderr` can initialize static

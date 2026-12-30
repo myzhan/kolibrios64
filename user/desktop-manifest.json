@@ -203,6 +203,8 @@
     "/KOLIBRIOS/DEVELOP/OBERON07/COPYING.GPLV3": "user/ob07/COPYING.GPLv3",
     "/KOLIBRIOS/DEVELOP/OBERON07/COPYING.LGPLV3": "user/ob07/COPYING.LGPLv3",
     "/KOLIBRIOS/DEVELOP/OBERON07/README.MD": "user/ob07/README.md",
+    "/PROGRAMS/SQLITE.BIN": "build/user-ktcc/sqlite.bin",
+    "/KOLIBRIOS/DEVELOP/TCC/SQLITE.ZIP": "build/user-ktcc/sqlite/sqlite.zip",
     "/PROGRAMS/TCC.BIN": "build/user-ktcc/ktcc.bin",
     "/KOLIBRIOS/DEVELOP/TCC/TCC": "build/user-ktcc/ktcc.bin",
     "/KOLIBRIOS/DEVELOP/TCC/COPYING": "user/ktcc/COPYING",

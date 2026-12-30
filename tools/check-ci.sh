@@ -205,6 +205,7 @@ run_qemu_desktop() {
     run_check xdpk-native-dialogs python3 tests/stage2-desktop/check-xdpk-dialogs.py --native --bin-dir "$bin"
     run_check xdpk-native-tinygl python3 tests/stage2-desktop/check-xdpk-tinygl.py --native --bin-dir "$bin"
     run_check xdpk-native-2026 python3 tests/stage2-desktop/check-xdpk-2026.py --native --bin-dir "$bin"
+    run_check ktcc-sqlite python3 -B tests/stage2-desktop/check-ktcc-sqlite.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
     run_check ktcc-linker python3 tests/stage2-desktop/check-ktcc-linker.py --bin-dir "$bin"
     run_check ktcc-ldscript python3 tests/stage2-desktop/check-ktcc-ldscript.py --bin-dir "$bin"
     run_check ob07 python3 -B tests/stage2-desktop/check-ob07.py --bin-dir "$bin"

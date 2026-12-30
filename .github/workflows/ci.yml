@@ -83,6 +83,7 @@ jobs:
             /programs/develop/libraries/menuetlibc/include/sys/djtypes.h
             /contrib/sdk/sources/sound/
             /contrib/sdk/sources/sqlite3/kolibri_vfs.c
+            /contrib/sdk/sources/sqlite3/sqlite3.c
             /contrib/sdk/sources/sqlite3/sqlite3.h
             /programs/develop/clink/test/a.obj
             /programs/develop/clink/test/b.obj
