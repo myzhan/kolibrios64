@@ -2,16 +2,16 @@
 
 以原版 `8d5545ae7` 为参照。为避免几百项编译器回归掩盖一个未解决的实机故障，暂定系统、驱动、工具链、应用和 NEC8 各占 20 分。每组 10 项，每项 2 分。通过得满分，失败或缺少证据得零分。总分表示这 50 项的验收进度，无法推算所有原版行为的实现比例或剩余工时。扩充清单时另开版本，保留旧分母。
 
-**最近完整验收通过 36/50，失败 2 项，待验 12 项。** 自动项通过 33/33，手工项通过 3/17。两项失败均来自最近的真机反馈。
+**最近完整验收通过 35/50，失败 3 项，待验 12 项。** 自动项通过 32/33，手工项通过 3/17。BCC 有一项回归，另两项失败来自最近的真机反馈。
 
 | 验收组 | 通过 | 失败 | 待验 | 距离全通过还差 |
 | --- | ---: | ---: | ---: | ---: |
 | 系统 | 9/10 | 0 | 1 | 1 |
 | 驱动 | 8/10 | 0 | 2 | 2 |
-| 工具链 | 9/10 | 0 | 1 | 1 |
+| 工具链 | 8/10 | 1 | 1 | 2 |
 | 应用 | 7/10 | 0 | 3 | 3 |
 | NEC8 | 3/10 | 2 | 5 | 7 |
-| 合计 | 36/50 | 2 | 12 | 14 |
+| 合计 | 35/50 | 3 | 12 | 15 |
 
 自动项取同一轮完整回归，同一行的检查必须全部通过。手工项按最近一次可见的真机反馈或对照记录更新。仿真结果只计入前四组。按相同手工记录回算，分数沿用 v1 清单。
 
@@ -23,12 +23,13 @@
 | [8cfa25e](https://github.com/myzhan/kolibrios64/actions/runs/52766870615) | 792/793 | 35/50 | 70 | ktcc-file-storage |
 | [d52cf88](https://github.com/myzhan/kolibrios64/actions/runs/52772294270) | 795/795 | 36/50 | 72 | 无 |
 | [e25af18](https://github.com/myzhan/kolibrios64/actions/runs/52774890741) | 796/796 | 36/50 | 72 | 无 |
+| [e2b7646](https://github.com/myzhan/kolibrios64/actions/runs/52777593504) | 797/798 | 35/50 | 70 | bcc-lib |
 
-当前表对应 `e25af18`。宿主 99/99、桌面 508/508、存储 108/108、平台 27/27、网络 54/54。15 个分组全部通过。相较 `d52cf88` 新增通过 `objcopy-pe-strip` 一项，无转失败或缺失的检查。计分表中 33 个自动验收项直接引用的 91 个独立检查全部通过，新增的专项未改变验收项的状态。后续本地测试及进行中的远端检查不单独加分。
+当前表对应 `e2b7646`。宿主 99/99、桌面 510/510、存储 107/108、平台 27/27、网络 54/54。15 个分组中 14 个成功。相较 `e25af18` 新增通过 `fasm-predefines`、`ktcc-events`，已有的 [bcc-lib](https://github.com/myzhan/kolibrios64/actions/runs/52777593504/job/163357968446) 转为失败，客机重编的 BINCLOCK 与安装包不同。计分表直接引用的 91 个独立检查中有 90 个通过。后续提交 `4d7d4f39` 和 `87b45f5d` 已同步 BINCLOCK，当前本地复验通过。待包含修复的整轮远端回归结束后再计分。
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `97516675` 和原版 `8d5545ae7` 统计。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -42,7 +43,21 @@
 
 在本地 QEMU 测试用 FAT32 盘上，按原版路径读回的 241 个文件均与对应的 64 位产物逐字节一致，原生程序头和入口范围检查通过。其余两个路径缺少映射。此项不验证进程启动、动态导入、交互操作或行为一致性。CI 的 `original-paths` 检查固定映射和当次构建产物。可用 `python3 tools/compare-program-paths.py --check-map docs/PROGRAM-PATHS.csv --ramdisk build/fs-v1/disk-desktop.img` 复核。更新原版或安装路径时，用 `--reference-map docs/PROGRAM-PATHS.csv` 导出后审查差异。
 
-清单含 506 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 36 份直接引用这些入口的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。出现调用语法无法证明分支执行或结果正确。
+清单含 506 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 37 份直接引用这些入口的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。出现调用语法无法证明分支执行或结果正确。
+
+### 从原版路径运行的开发工具抽验
+
+本轮本地 QEMU 实际从 26 个原版开发路径中的 5 个启动程序，逐项记录如下。分母来自 `PROGRAM-PATHS.csv` 中 `programs/develop/` 的固定路径。该数字只统计下表列出的专项，其他路径有待汇总及复验。每项只说明本次主操作的结果，完整行为对照仍待验。
+
+| 路径 | 验证行为 | 结果 |
+| --- | --- | --- |
+| `/SYS/DEVELOP/FASM` | 生成 ELF64，并在输入有错时保留成功产物 | 通过 |
+| `/KOLIBRIOS/DEVELOP/UTILS/OBJCONV` | 将该对象转换成 AMD64 COFF 再转回 ELF64，保留可链接符号 | 通过 |
+| `/KOLIBRIOS/DEVELOP/TCC/TCC` | C 调用转换后的汇编函数，传入 4,294,967,303，返回 8,589,934,599，编译错误不破坏原程序 | 通过 |
+| `/KOLIBRIOS/DEVELOP/C--/C--` | 编译 Base64 工具，编码上一步的程序，逐字节比对并验证缺失文件报错 | 通过 |
+| `/SYS/DEVELOP/H2D2B` | 鼠标双向选择、拖出边界、双击、插入覆盖、剪贴板和键盘输入 | 通过 |
+
+前四项由 [develop-paths](../tests/stage2-desktop/check-develop-paths.py) 在同一台客机中依次运行 10 条命令。最后一项见 [h2d2b](../tests/stage2-desktop/check-h2d2b.py)。
 
 ## 逐项验收记录
 
@@ -75,7 +90,7 @@
 | 工具链 | XD Pascal 原生与交叉编译 | 通过 | xdpk-native xdpk-cross |
 | 工具链 | C-- 语言与源码编译 | 通过 | cmm-language cmm-source |
 | 工具链 | 归档、COFF 和 ELF 对象转换 | 通过 | ar-coff objcopy-coff objcopy-elf32 clink-i386 |
-| 工具链 | BCC 库和实例 | 通过 | bcc-lib bcc-examples |
+| 工具链 | BCC 库和实例 | 失败 | bcc-lib bcc-examples |
 | 工具链 | 原版 SDK 各库导出接口逐项运行核对 | 待验 | 手工，地址解析不覆盖调用行为 |
 | 工具链 | 紧凑布局下的 libc 文件流 | 通过 | ktcc-file-storage |
 | 应用 | 文件管理器、批量操作和压缩包 | 通过 | files-nav kfm kfar-zip-ui |
