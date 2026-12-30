@@ -87,6 +87,9 @@ jobs:
             /data/common/lib/pixlib.obj
             /data/common/lib/string.obj
             /programs/develop/libraries/menuetlibc/include/sys/djtypes.h
+            /contrib/sdk/sources/Intel-2D/sna/sna.h
+            /contrib/sdk/sources/Intel-2D/sna/sna_cpuid.h
+            /contrib/sdk/sources/Intel-2D/sna/sna_cpu.c
             /contrib/sdk/sources/sound/
             /contrib/sdk/sources/sqlite3/kolibri_vfs.c
             /contrib/sdk/sources/sqlite3/sqlite3.c

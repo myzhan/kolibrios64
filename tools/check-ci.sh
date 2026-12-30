@@ -568,6 +568,7 @@ run_qemu_desktop() {
     run_check epep python3 -B tests/stage2-desktop/check-epep.py --bin-dir "$bin"
     run_check ktcc-memory python3 -B tests/stage2-desktop/check-ktcc-memory.py --bin-dir "$bin"
     run_check ktcc-cpu python3 -B tests/stage2-desktop/check-ktcc-cpu.py --bin-dir "$bin"
+    run_check ktcc-cpuid python3 -B tests/stage2-desktop/check-ktcc-cpuid.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
     run_check avra python3 -B tests/stage2-desktop/check-avra.py --bin-dir "$bin"
     run_check ktcc-hints python3 -B tests/stage2-desktop/check-ktcc-hints.py --bin-dir "$bin"
     run_check ktcc-choose python3 -B tests/stage2-desktop/check-ktcc-choose.py --bin-dir "$bin"
@@ -613,6 +614,8 @@ run_qemu_desktop() {
     run_check startup-paths python3 -B tests/stage2-desktop/check-startup-paths.py --bin-dir "$bin"
     run_check pointer-tools-paths python3 -B tests/stage2-desktop/check-pointer-tools-paths.py --bin-dir "$bin"
     run_check task-tools-paths python3 -B tests/stage2-desktop/check-task-tools-paths.py --bin-dir "$bin"
+    run_check calendar-color-paths python3 -B tests/stage2-desktop/check-calendar-color-paths.py --bin-dir "$bin"
+    run_check key-tools-paths python3 -B tests/stage2-desktop/check-key-tools-paths.py --bin-dir "$bin"
     run_check porting-score python3 -B tools/porting-score.py --remaining
 }
 

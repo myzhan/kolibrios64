@@ -88,7 +88,13 @@ ALT(DEF_ASM_OP2(btcw, 0x0fba, 7, OPC_MODRM | OPC_WLQ, OPT_IM8, OPT_REGW | OPT_EA
      DEF_ASM_OP0(rdmsr, 0x0f32)
      DEF_ASM_OP0(rdpmc, 0x0f33)
      DEF_ASM_OP0(ud2, 0x0f0b)
-     DEF_ASM_OP0(syscall, 0x0f05)
+     DEF_ASM_OP0(syscall, 0xf05)
+     DEF_ASM_OP0(xgetbv, 0xf01d0)
+     DEF_ASM_OP0(rdtscp, 0xf01f9)
+     DEF_ASM_OP0(lfence, 0xfaee8)
+     DEF_ASM_OP0(mfence, 0xfaef0)
+     DEF_ASM_OP0(sfence, 0xfaef8)
+     DEF_ASM_OP0(pause, 0xf390)
 
      /* NOTE: we took the same order as gas opcode definition order */
 ALT(DEF_ASM_OP2(movb, 0xa0, 0, OPC_BWLQ, OPT_ADDR, OPT_EAX))

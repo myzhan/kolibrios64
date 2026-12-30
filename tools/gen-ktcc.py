@@ -114,7 +114,11 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 # Native thread trampolines use SYSCALL directly.
                 marker='DEF_ASM_OP0(ud2, 0x0f0b)'
                 assert s.count(marker)==1
-                s=s.replace(marker,marker+'\n     DEF_ASM_OP0(syscall, 0x0f05)')
+                fixed = {'syscall': 0x0f05, 'xgetbv': 0x0f01d0, 'rdtscp': 0x0f01f9,
+                         'lfence': 0x0faee8, 'mfence': 0x0faef0, 'sfence': 0x0faef8,
+                         'pause': 0xf390}
+                s=s.replace(marker,marker+''.join(f'\n     DEF_ASM_OP0({name}, {code:#x})'
+                                                for name,code in fixed.items()))
             if f.name=='i386-asm.c':
                 # In long mode ModRM 00/101 is RIP-relative. Symbolic operands
                 # use PC32, numeric disp32 uses a no-base SIB. RIP points past
@@ -122,6 +126,15 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 def patch_asm(old,new):
                     assert s.count(old)==1, old
                     return s.replace(old,new)
+                # CPUID dispatch in Intel SNA reads XCR0 with XGETBV.
+                # Fixed three-byte opcodes include their ModRM byte.
+                s=patch_asm('static const uint16_t op0_codes[]', 'static const uint32_t op0_codes[]')
+                s=patch_asm('            if (b & 0xff00) \n                g(b >> 8);',
+                            '            if (b > 0xffff) {\n'
+                            '                if (nb_ops) tcc_error("unexpected assembly operands");\n'
+                            '                g(b >> 16);\n'
+                            '            }\n'
+                            '            if (b > 0xff)\n                g(b >> 8);')
                 # A VT_LLOCAL slot contains the address of an indirect
                 # operand, even for an 8/16/32-bit pointee. Reload that
                 # address at pointer width before a memory access or store.

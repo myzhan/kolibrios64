@@ -225,7 +225,7 @@ static const ASMInstr asm_instrs[] = {
     { 0, },
 };
 
-static const uint16_t op0_codes[] = {
+static const uint32_t op0_codes[] = {
 #define ALT(x)
 #define DEF_ASM_OP0(x, opcode) opcode,
 #define DEF_ASM_OP0L(name, opcode, group, instr_type)
@@ -728,7 +728,11 @@ ST_FUNC void asm_opcode(TCCState *s1, int opcode)
                     a32 = addr32 = 1;
             }
 #endif
-            if (b & 0xff00)
+            if (b > 0xffff) {
+                if (nb_ops) tcc_error("unexpected assembly operands");
+                g(b >> 16);
+            }
+            if (b > 0xff)
                 g(b >> 8);
             g(b);
             return;
