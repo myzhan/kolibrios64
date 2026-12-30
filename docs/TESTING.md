@@ -1293,6 +1293,10 @@ python3 tests/stage2-desktop/check-large-window.py --bin-dir build/fasm2
 
 `python3 tests/stage2-desktop/check-cropflat.py --bin-dir build/fasm2` 在 VirtIO 和 GOP 上检查输出四边、单轴更改、超出物理尺寸时整体拒绝、USB 数位板定位、Video Mode 的有效区域及恢复。VirtIO 用例通过 RFB 缩小和放大宿主窗口，GOP 用例切换 Fit、Fill 和 Safe Area。两条路径还检查 800×480 的开始菜单点击、DispTest 全屏退出、奇数宽度及逻辑尺寸恢复。
 
+## 共享图标
+
+`python3 tests/stage2-desktop/check-reshare-sheets.py --bin-dir build/fasm2` 先从 /SYS 读取自定义的两个 RGBA 图集，再以尾部 CRC 错误和等字节数错误尺寸验证两种回退。客机分别用名称和整数键打开同一映射，逐字节检查透明度。保持读取端打开，改变系统工作区两种配色并发出刷新事件，复核 ICONS18W 的全部内容。
+
 ## Docky
 
 `python3 tests/stage2-desktop/check-dock.py --bin-dir build/fasm2` 从默认启动项导入原版 DOCKY.INI，再从 System Panel 配置停靠条，验证 F4 切换分隔线、横竖方向的分隔位置、四边定位、自动隐藏、满边显示和鼠标提示。用例新增一个带参数的快捷方式，读回 FAT32 配置，重启后从停靠条点击打开 Tinypad 文档。
@@ -1302,6 +1306,8 @@ python3 tests/stage2-desktop/check-large-window.py --bin-dir build/fasm2
 `python3 tests/stage2-desktop/check-deskcfg.py --bin-dir build/fasm2` 通过 `/deskcfg` 及应用名启动程序，检查停用时保存位置和满边模式、重启后仍保持停用、恢复所选停靠边及运行中切换位置。宿主比较配置记录并核对快捷方式字节保持一致。
 
 ## 任务栏
+
+`python3 tests/stage2-desktop/check-panel-menu-paths.py --bin-dir build/fasm2` 从保存的禁用状态启动，在原路径运行 @TASKBAR 重载配置。顶部和底部各验证一次 @MENU，包括键盘开关、鼠标点击、程序不存在后重试、通过 @OPEN 将文档交给关联程序。测试程序记录收到的工作区坐标、路径及参数，关机后比较原来的配置文件。
 
 `python3 tests/stage2-desktop/check-taskbar.py --bin-dir build/fasm2` 通过 Panels 把任务栏移到顶部并增高，检查菜单方向和点击启动、重新定位的快捷方式、最大化窗口边界，以及重启恢复、F5 重载 INI 后原生设置保持不变和隐藏任务栏后的 Ctrl+Esc。
 
@@ -3557,7 +3563,7 @@ python3 -B tests/stage2-desktop/check-objconv-archive.py --bin-dir build/fasm2 -
 python3 -B tests/stage2-desktop/check-objconv-imports.py --bin-dir build/fasm2 --require-llvm
 ```
 
-共享内存用例在 5121 MiB 和 192 MiB 客机中现场编译三个 C 程序。每轮逐像素核对 3840×2160 帧，检查只读进程写入异常、跨页文件访问、私有页丢弃、三种编码的路径和总空闲页数。低内存配置连续两次尝试分配 1 GiB 并核对回滚。`--full` 还在大内存配置下连续两次成功分配 1 GiB 并访问末字节。该参数会增加宿主内存用量。
+共享内存用例在 5121 MiB 和 192 MiB 客机中现场编译三个 C 程序。分别创建命名区和带公开名称的 64 位整数键区，核对线程按名打开、进程按键打开时地址一致，并在关闭进程映射后复查线程保留的引用。每轮逐像素核对 3840×2160 帧，检查只读进程写入异常、跨页文件访问、私有页丢弃、三种编码的路径和总空闲页数。低内存配置连续两次尝试分配 1 GiB 并核对回滚。`--full` 还在大内存配置下连续两次成功分配 1 GiB 并访问末字节。该参数会增加宿主内存用量。
 
 FASM 命令行测试逐项核对 18,002 个标签的名称和 64 位地址，覆盖多遍汇编与失败后保留原输出。测试还检查超过 9 MiB 的文件嵌入。
 

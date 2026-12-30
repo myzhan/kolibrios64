@@ -53,6 +53,9 @@ SYSTEM = {
     'skin-tools-paths': ['ESKIN', 'SKINCFG'],
     'monitor-tools-paths': ['GMON', 'HDD_INFO'],
     'setup-tools-paths': ['SETUP', '@SS'],
+    'panel-menu-paths': ['@TASKBAR', '@MENU'],
+    'service-tools-paths': ['@NOTIFY', '@RESHARE', 'AMDTEMP'],
+    'desktop-launchers-paths': ['@DOCKY', '@ICON'],
 }
 PREFERENCES = {
     'preferences-paths': ['APPEARANCE', 'MOUSECFG', 'EOLITE', 'KIV'],
@@ -74,7 +77,8 @@ def targets(groups, suites):
         paths = [row['install_path'] for row in csv.DictReader(source)
                  if row['original_target'].startswith(prefixes)
                  # Keep the completed groups exhaustive.
-                 and (row['original_target'].startswith(('programs/develop/', 'programs/fs/', 'programs/emulator/'))
+                 and (row['original_target'].startswith(('programs/develop/', 'programs/fs/', 'programs/emulator/',
+                                                            'programs/system/'))
                       or Path(row['install_path']).name in names)]
     by_name = {Path(path).name: path for path in paths}
     if len(by_name) != len(paths):
