@@ -6,6 +6,7 @@ APP_DRAG_BYTES = VIDEO_CAPTURE_VA - APP_DRAG_VA
 assert APP_DRAG_BYTES >= 3840*2160*4
 
 app_drag_save:
+        mov     byte [app_drag_title_valid],0
         app_enter
         mov     qword [app_drag_saved],0
         call    app_drag_bounds
@@ -48,6 +49,7 @@ app_drag_rect:
         ret
 
 app_drag_release:
+        mov     byte [app_drag_title_valid],0
         mov     qword [app_motion_colors],0
         mov     qword [app_motion_maps],0
         mov     dword [app_motion_count],0
@@ -56,6 +58,77 @@ app_drag_release:
         xor     edx,edx
         lea     r8,[app_drag_mapped]
         jmp     mm_resize_mapping
+
+; The skin painter owns a packed scratch row set for one full title.
+; After adding the caption and controls, keep the finished pixels there
+; until another title or skin overwrites it. No extra surface allocation.
+; This runs before any higher layer, overlay or pointer is drawn.
+app_drag_title_save:
+        cmp     rbp,[app_drag_saved]
+        jne     .out
+        cmp     rbp,[app_window_front]
+        jne     .out
+        cmp     byte [rbp+window_mode],APP_WINDOW_NORMAL
+        jne     .out
+        mov     r9d,[app_drag_w]
+        cmp     r9d,[rbp+window_width]  ; packed stride must match the client
+        jne     .out
+        sub     rsp,40
+        lea     rcx,[app_skin_title]
+        mov     edx,r12d
+        mov     r8d,r13d
+        mov     dword [rsp+32],APP_WINDOW_TITLE_H
+        call    video_readback_rect
+        add     rsp,40
+        test    eax,eax
+        jnz     .out
+        mov     eax,[app_colors+SC_GRAB_TEXT]
+        mov     [app_drag_title_ink],eax
+        mov     al,[desktop_font_height]
+        mov     ah,[desktop_font_smoothing]
+        mov     [app_drag_title_font],ax
+        mov     byte [app_drag_title_valid],1
+.out:
+        ret
+
+; Called only after app_drag_scroll rechecked the same opaque top-level
+; owner and geometry. A title is a separate layer: run its comparisons
+; before the client starts using the displacement maps and statistics.
+app_drag_title_paint:
+        cmp     byte [app_drag_title_valid],1
+        jne     .miss
+        test    byte [rbp+task_status],APP_WINDOW_LIVE_BIT
+        jz      .miss
+        cmp     byte [rbp+window_close],0
+        jne     .miss
+        cmp     byte [app_scale_active],0
+        jne     .miss
+        mov     eax,[app_colors+SC_GRAB_TEXT]
+        cmp     eax,[app_drag_title_ink]
+        jne     .miss
+        mov     al,[desktop_font_height]
+        mov     ah,[desktop_font_smoothing]
+        cmp     ax,[app_drag_title_font]
+        jne     .miss
+        mov     r8d,[app_drag_w]
+        cmp     r8d,[rbp+window_width]
+        jne     .miss
+        app_enter
+        mov     r10d,[app_drag_x]
+        mov     r14d,[app_drag_y]
+        mov     r9d,APP_WINDOW_TITLE_H
+        lea     rsi,[app_skin_title]
+        mov     eax,r10d
+        shl     eax,2
+        sub     rsi,rax
+        add     r8d,r10d
+        call    app_client_span
+        app_leave
+        clc
+        ret
+.miss:
+        stc
+        ret
 
 ; Recheck eligibility before each incremental update, including overlays.
 app_drag_bounds:

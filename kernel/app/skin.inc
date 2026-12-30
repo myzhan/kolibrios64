@@ -185,6 +185,7 @@ app_skin_install:
         ; SKIN_PARAMS.margin stores right, left, bottom, top as words.
         ; Publish only after validating every source and control.
         mov     rax,[r14+4]
+        mov     byte [app_drag_title_valid],0
         mov     [app_skin_margins],rax
         lea     rdi,[app_colors]
         mov     ecx,SC_MAX_SIZE/4
@@ -287,6 +288,7 @@ app_skin_install:
 
 ; RBP = window, R12D/R13D = position, R9D = width.
 app_skin_draw:
+        mov     byte [app_drag_title_valid],0
         app_enter
         cld
         mov     ebx,r9d

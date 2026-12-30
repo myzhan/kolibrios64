@@ -181,6 +181,19 @@ fixture_replay:
         cmp     dword [app_overlay_count],1
         jne     .fail
         mov     dword [fixture_overlay_paints],0
+        ; Save the original finished title independently of the cache.
+        mov     dword [fixture_title_hits],0
+        mov     dword [fixture_title_draws],0
+        lea     rcx,[fixture_title_pixels]
+        mov     edx,[r12+window_left]
+        mov     r8d,[r12+window_top]
+        mov     r9d,200
+        sub     rsp,48
+        mov     dword [rsp+32],APP_WINDOW_TITLE_H
+        call    video_readback_rect
+        add     rsp,48
+        test    eax,eax
+        jnz     .fail
         mov     byte [app_motion_pending],1
         mov     qword [video_drag_paints],99
         mov     rbp,r12
@@ -267,6 +280,7 @@ fixture_replay:
         mov     dword [app_drag_moved],1
         mov     byte [video_gpu_dirty],0
         call    app_window_flush
+        call    .check_title
         inc     r14d
         cmp     r14d,7
         jb      .shift
@@ -278,6 +292,30 @@ fixture_replay:
         jne     .fail
         cmp     dword [fixture_overlay_paints],0
         jne     .fail
+        cmp     dword [fixture_title_hits],11
+        jne     .fail
+        cmp     dword [fixture_title_draws],0
+        jne     .fail
+        ; Color setters can update grab text without changing geometry.
+        ; A stale title must miss, render afresh, and be reusable again.
+        xor     dword [app_colors+SC_GRAB_TEXT],0x00ffffff
+        call    .move
+        cmp     dword [fixture_title_draws],1
+        jne     .fail
+        lea     rsi,[fixture_title_pixels]
+        lea     rdi,[app_skin_title]
+        mov     ecx,200*APP_WINDOW_TITLE_H
+        cld
+        repe    cmpsd
+        je      .fail
+        call    .move
+        cmp     dword [fixture_title_hits],12
+        jne     .fail
+        xor     dword [app_colors+SC_GRAB_TEXT],0x00ffffff
+        call    .move
+        cmp     dword [fixture_title_draws],2
+        jne     .fail
+        call    .check_title
         ; Enter and leave the dock. Each endpoint must unpeel it before
         ; capturing newly covered pixels or restoring the cached ones.
         mov     dword [r12+window_left],374
@@ -294,6 +332,8 @@ fixture_replay:
         call    desktop_dock_update
         mov     qword [app_window_drag_owner],0
         call    .compare
+        cmp     byte [app_drag_title_valid],0
+        jne     .fail
         cmp     qword [app_motion_maps],0
         jne     .fail
         mov     rbp,r12
@@ -340,6 +380,23 @@ fixture_replay:
         dec     edx
         jnz     .verify_move
         add     rsp,40
+        ret
+.check_title:
+        mov     eax,[r12+window_top]
+        imul    eax,[video_canvas_stride]
+        add     rax,[video_canvas_ptr]
+        mov     edi,[r12+window_left]
+        lea     rdi,[rax+rdi*4]
+        lea     rsi,[fixture_title_pixels]
+        mov     edx,APP_WINDOW_TITLE_H
+        cld
+.title_row:
+        mov     ecx,200
+        repe    cmpsd
+        jne     .fail
+        add     rdi,(1024-200)*4
+        dec     edx
+        jnz     .title_row
         ret
 .motion_ok db 'MOTION-CACHE-OK',13,10,0
 
@@ -511,6 +568,10 @@ fixture_replay:
 .fail:
         lea     rsi,[.bad]
         call    com1_puts
+        mov     eax,[fixture_title_hits]
+        call    com1_puthex
+        mov     eax,[fixture_title_draws]
+        call    com1_puthex
         mov     rax,[video_drag_paints]
         call    com1_puthex
         mov     rax,[video_drag_reused]

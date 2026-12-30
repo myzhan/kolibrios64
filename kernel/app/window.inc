@@ -324,13 +324,6 @@ app_window_flush:
         je      .held
         call    app_drag_scroll
         jc      .full
-        ; Departing strips report their own writes. The new title is
-        ; always repainted. The opaque client publishes only changed tiles.
-        mov     r10d,[app_drag_x]
-        mov     r11d,[app_drag_y]
-        mov     r8d,[app_drag_w]
-        mov     r9d,APP_WINDOW_TITLE_H
-        call    video_damage_rect
         test    r14d,r14d
         jz      .drag_draw
         ; Scroll first, so a lower client's new pixels are routed using
@@ -338,8 +331,20 @@ app_window_flush:
         call    app_stack_update
         jc      .full
 .drag_draw:
+        call    app_drag_title_paint
+        jc      .redraw_title
+        call    app_motion_begin
+        call    app_window_draw_client
+        jmp     .drag_done
+.redraw_title:
+        mov     r10d,[app_drag_x]
+        mov     r11d,[app_drag_y]
+        mov     r8d,[app_drag_w]
+        mov     r9d,APP_WINDOW_TITLE_H
+        call    video_damage_rect
         call    app_motion_begin
         call    app_window_draw
+.drag_done:
         call    app_motion_end
         call    app_replay_track
         jmp     .overlay
@@ -805,6 +810,7 @@ app_window_draw:
         lea     r9,[app_window_shade_label]
         call    video_puts
 .client:
+        call    app_drag_title_save
         cmp     qword [rbp+window_shape_mask],0
         je      .ordinary
         ; Restore the title, then draw only the opaque client pixels.

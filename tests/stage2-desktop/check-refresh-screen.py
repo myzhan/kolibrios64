@@ -103,6 +103,9 @@ fixture_client_target rd 32*40
 fixture_drag_target rd 64*80
 fixture_tile_copied dd 0
 fixture_overlay_paints dd 0
+fixture_title_hits dd 0
+fixture_title_draws dd 0
+fixture_title_pixels rd 200*24
 fixture_tile_pixels rd 3835*19
 fixture_tile_canvas rd 3840*24
 FIXTURE_BYTES = window_behind-task_status+8
@@ -117,6 +120,9 @@ app_window_row:'''),
          + (here/'drag-cache-fixture.inc').read_text() + 'app_window_draw_client:'),
         ('app/window.inc', '        mov     r11d,eax\n        imul    eax, [rbp + window_width]',
          '        inc     dword [fixture_resampled]\n        mov     r11d,eax\n        imul    eax, [rbp + window_width]'),
+        ('app/skin.inc', 'app_skin_draw:', 'app_skin_draw:\n        inc     dword [fixture_title_draws]'),
+        ('app/window-drag.inc', '        call    app_client_span',
+         '        inc     dword [fixture_title_hits]\n        call    app_client_span'),
         ('app/window-overlay.inc', 'app_overlay_fill:',
          'app_overlay_fill:\n        inc     dword [fixture_overlay_paints]'),
         ('app/window-tiles.inc', '.copy:', '''.copy:
@@ -159,6 +165,7 @@ app_window_row:'''),
         hardware['wait_frame'](art, 'gop-damage',
                                lambda frame: pixel(frame) == b'\xff\x00\xff')
         assert b'MOTION-CACHE-OK' in serial.read_bytes()
+        print('PASS 11 cached title moves, ink change, recapture and release')
         print('PASS grab translation reuse, live owner updates, background writes, slot wrap and dock crossings')
         assert b'OVERLAY-OK' in serial.read_bytes()
         print('PASS nested panels, popup, hidden client update, dock caption, notice expiry, stale cache and bar')

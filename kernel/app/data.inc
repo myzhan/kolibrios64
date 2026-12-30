@@ -210,6 +210,9 @@ app_drag_y:            dd 0
 app_drag_w:            dd 0
 app_drag_h:            dd 0
 app_drag_moved:        dd 0
+app_drag_title_ink:    dd 0
+app_drag_title_font:   dw 0
+app_drag_title_valid:  db 0
         align 8
 app_motion_maps:       dq 0
 app_motion_colors:     dq 0

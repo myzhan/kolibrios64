@@ -269,6 +269,7 @@ app_h_screen:
         test    eax, eax
         jnz     .signed
 .title_done:
+        mov     byte [app_drag_title_valid],0
         mov     byte [rbp + window_caption + rbx], 0
         or      byte [app_window_dirty],APP_RESTACK
         xor     eax, eax
@@ -548,6 +549,7 @@ app_h_screen:
         jne     .unsupported
         cmp     ebx,WINDOW_ALLOW_SHADE
         jne     .toggle_shade
+        mov     byte [app_drag_title_valid],0
         mov     byte [rbp+window_can_shade],1
         or      byte [app_window_dirty],APP_RESTACK
         jmp     .visibility_done
