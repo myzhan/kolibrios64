@@ -17,6 +17,8 @@ FILE_DIALOG_LONG = 1
 include '../common/pipe.inc'
 
 CAPACITY = 512 * 1024
+PATTERN_MAX = 64
+OFFSET_CHARS = 10                     ; 0x plus eight hex digits
 PATH_MAX = PROCESS_PIPE_BYTES - 1
 LINE_BYTES = 16
 VIEW_ROWS = 12
@@ -28,14 +30,16 @@ P_OPEN = 1
 P_SAVE = 2
 P_GO = 3
 P_FIND = 4
-P_DISCARD_OPEN = 5
-P_DISCARD_EXIT = 6
+P_BLOCK = 5
+P_DISCARD_OPEN = 6
+P_DISCARD_EXIT = 7
 
 virtual at 0x100600000
 frame          rd CLIENT_W * CLIENT_H
 bytes          rb CAPACITY
 candidate      rb CAPACITY
-pattern        rb 64
+pattern        rb PATTERN_MAX
+end_text       rb OFFSET_CHARS + 1
 input_text     rb PATH_MAX + 1
 path           rb PATH_MAX + 1
 dialog_path    rb PROCESS_PIPE_BYTES
@@ -47,6 +51,7 @@ offset_text    rb 9
 byte_text      rb 3
 ascii_text     rb 2
 input_size     rd 1
+end_size       rd 1
 length         rd 1
 cursor         rd 1
 top_offset     rd 1
@@ -55,6 +60,7 @@ pattern_size   rd 1
 ctrl           dd 0
 message        rq 1
 prompt         db 1
+prompt_mode    db 1
 dirty          db 1
 insert_mode    db 1
 ascii_mode     db 1
@@ -114,7 +120,13 @@ start:
         test    edx, POLL_PRESS
         jz      .wait
         cmp     byte [prompt], 0
+        je      .click
+        cmp     byte [prompt], P_BLOCK
         jne     .wait
+        mov     ecx, [input_size]
+        or      ecx, [end_size]
+        jnz     .wait
+.click:
         movzx   ecx, ax
         shr     eax, 16
         sub     eax, VIEW_Y
@@ -140,6 +152,9 @@ start:
         mov     byte [ascii_mode], 0
 .clicked:
         add     eax, r12d
+        cmp     byte [prompt], P_BLOCK
+        jne     .position
+        call    .start_anchor
         jmp     .position
 .key:
         mov     eax, SYS_READ_KEY
@@ -156,6 +171,7 @@ start:
         jnz     .wait
         cmp     byte [prompt], 0
         jne     .prompt_key
+.normal_key:
         cmp     edx, 1
         je      .escape
         cmp     edx, 0x3c
@@ -334,10 +350,16 @@ start:
         mov     byte [low_nibble], 0
         jmp     .paint
 .select:
-        xor     byte [selecting], 1
-        mov     eax, [cursor]
-        mov     [anchor], eax
-        jmp     .paint
+        cmp     byte [selecting], 0
+        jne     .escape
+        mov     eax, P_BLOCK
+        jmp     .begin_prompt
+.start_anchor:
+        mov     byte [prompt], 0
+        mov     byte [selecting], 1
+        mov     ecx, [cursor]
+        mov     [anchor], ecx
+        ret
 .copy:
         mov     ebx, edx
         call    selected_range
@@ -446,8 +468,11 @@ start:
         mov     eax, P_DISCARD_EXIT
 .begin_prompt:
         mov     [prompt], al
+        mov     byte [prompt_mode], 0
         mov     dword [input_size], 0
         mov     byte [input_text], 0
+        mov     dword [end_size], 0
+        mov     byte [end_text], 0
         mov     qword [message], 0
         jmp     .paint
 .prompt_key:
@@ -466,24 +491,84 @@ start:
         mov     byte [prompt], 0
         jmp     .paint
 .type_prompt:
+        cmp     edx, 0x0f
+        je      .prompt_tab
+        cmp     byte [prompt], P_BLOCK
+        je      .block_key
         cmp     byte [prompt], P_SAVE
         jne     .prompt_input
         cmp     edx, 0x3d
         je      .browse_save
-.prompt_input:
+        jmp     .prompt_input
+.prompt_tab:
+        cmp     byte [prompt], P_GO
+        jb      .wait
+        jne     .toggle_field
+        inc     byte [prompt_mode]
+        cmp     byte [prompt_mode], 3
+        jb      .paint
+        mov     byte [prompt_mode], 0
+        jmp     .paint
+.toggle_field:
+        xor     byte [prompt_mode], 1
+        jmp     .paint
+.block_key:
+        ; Ctrl+B followed immediately by movement still extends from the caret.
         mov     ecx, [input_size]
+        or      ecx, [end_size]
+        jnz     .block_input
+        test    dword [ctrl], 3
+        jz      .movement
+        cmp     edx, 0x30
+        je      .cancel_prompt
+        cmp     edx, 0x147
+        je      .anchor_move
+        cmp     edx, 0x14f
+        jne     .wait
+.movement:
+        cmp     edx, 0x147
+        jb      .block_input
+        cmp     edx, 0x151
+        ja      .block_input
+.anchor_move:
+        call    .start_anchor
+        jmp     .normal_key
+.block_input:
+        cmp     edx, 0x1c
+        jne     .prompt_input
+        cmp     dword [input_size], 0
+        je      .first_field
+        cmp     dword [end_size], 0
+        jne     .confirm_block
+        mov     byte [prompt_mode], 1
+        jmp     .paint
+.first_field:
+        mov     byte [prompt_mode], 0
+        jmp     .paint
+.prompt_input:
+        lea     rdi, [input_text]
+        lea     r8, [input_size]
+        mov     r9d, PATH_MAX
+        cmp     byte [prompt], P_BLOCK
+        jne     .read_field
+        mov     r9d, OFFSET_CHARS
+        cmp     byte [prompt_mode], 0
+        je      .read_field
+        lea     rdi, [end_text]
+        lea     r8, [end_size]
+.read_field:
+        mov     ecx, [r8]
         cmp     edx, 0x1c
         je      .confirm_prompt
         cmp     edx, 0x0e
         je      .prompt_backspace
-        cmp     ecx, PATH_MAX
+        cmp     ecx, r9d
         jae     .wait
         cmp     al, 32
         jb      .wait
         cmp     al, 126
         ja      .wait
-        lea     rdx, [input_text]
-        mov     [rdx + rcx], al
+        mov     [rdi + rcx], al
         inc     ecx
         jmp     .prompt_updated
 .prompt_backspace:
@@ -491,9 +576,8 @@ start:
         jz      .wait
         dec     ecx
 .prompt_updated:
-        lea     rdx, [input_text]
-        mov     byte [rdx + rcx], 0
-        mov     [input_size], ecx
+        mov     byte [rdi + rcx], 0
+        mov     [r8], ecx
         jmp     .paint
 .confirm_prompt:
         test    ecx, ecx
@@ -506,8 +590,20 @@ start:
         je      .save_new
         cmp     eax, P_GO
         je      .goto_offset
+        cmp     byte [prompt_mode], 0
+        je      .hex_pattern
+        cmp     ecx, PATTERN_MAX
+        ja      .too_long
+        lea     rsi, [input_text]
+        call    set_pattern
+        jmp     .find_first
+.too_long:
+        lea     rax, [long_pattern]
+        jmp     .notice
+.hex_pattern:
         call    parse_pattern
         jc      .bad_input
+.find_first:
         mov     ecx, [cursor]
 .search:
         call    search_pattern
@@ -518,11 +614,47 @@ start:
         lea     rax, [not_found]
         jmp     .notice
 .goto_offset:
+        lea     rsi, [input_text]
         call    parse_offset
         jc      .bad_input
-        cmp     eax, [length]
-        ja      .bad_input
+        cmp     byte [prompt_mode], 1
+        jb      .absolute
+        je      .forward
+        mov     edx, [cursor]
+        sub     edx, eax
+        jc      .out_of_range
+        mov     eax, edx
         jmp     .position
+.forward:
+        add     eax, [cursor]
+.absolute:
+        cmp     eax, [length]
+        ja      .out_of_range
+        jmp     .position
+.confirm_block:
+        mov     byte [prompt], 0
+        lea     rsi, [input_text]
+        call    parse_offset
+        jc      .bad_input
+        mov     ebx, eax
+        lea     rsi, [end_text]
+        call    parse_offset
+        jc      .bad_input
+        ; HEED takes inclusive endpoints in either order. Internally the
+        ; caret is at the first byte and the anchor is one past the last.
+        cmp     eax, ebx
+        jbe     .ordered
+        xchg    eax, ebx
+.ordered:
+        cmp     ebx, [length]
+        jae     .out_of_range
+        inc     ebx
+        mov     [anchor], ebx
+        mov     byte [selecting], 1
+        jmp     .position
+.out_of_range:
+        lea     rax, [outside_file]
+        jmp     .notice
 .bad_input:
         lea     rax, [invalid_hex]
         jmp     .notice
@@ -774,10 +906,13 @@ hex_digit:
         stc
         ret
 
+; RSI points to a NUL-terminated hexadecimal offset.
 parse_offset:
-        lea     rsi, [input_text]
         cmp     word [rsi], '0x'
+        je      .prefix
+        cmp     word [rsi], '0X'
         jne     .start
+.prefix:
         add     rsi, 2
 .start:
         cmp     byte [rsi], 0
@@ -821,7 +956,7 @@ parse_pattern:
         mov     edx, eax
         jmp     .next
 .put:
-        cmp     ecx, 64
+        cmp     ecx, PATTERN_MAX
         jae     .invalid
         or      eax, edx
         stosb
@@ -830,17 +965,27 @@ parse_pattern:
         jmp     .next
 .end:
         test    edx, edx
-        jns     .invalid
+        js      .complete
+        ; The original pads an unpaired high nibble with zero.
+        cmp     ecx, PATTERN_MAX
+        jae     .invalid
+        mov     [rdi], dl
+        inc     ecx
+.complete:
         test    ecx, ecx
         jz      .invalid
-        mov     [pattern_size], ecx
         lea     rsi, [candidate]
+        jmp     set_pattern
+.invalid:
+        stc
+        ret
+
+; Publish only a complete, validated query so F7 survives invalid input.
+set_pattern:
+        mov     [pattern_size], ecx
         lea     rdi, [pattern]
         rep movsb
         clc
-        ret
-.invalid:
-        stc
         ret
 
 ; ECX starting offset. RAX is the first match or CF on exhaustion.
@@ -1013,11 +1158,26 @@ paint_editor:
         movzx   eax, byte [prompt]
         lea     rcx, [prompts]
         mov     rcx, [rcx + rax * 8 - 8]
+        cmp     byte [prompt_mode], 1
+        jb      .caption
+        lea     rcx, [back_prompt]
+        ja      .caption
+        lea     rcx, [alternate_prompts]
+        mov     rcx, [rcx + rax * 8 - P_GO * 8]
+.caption:
         mov     edi, 18
         mov     esi, 277
         mov     edx, COLOR_TITLE
         call    draw_text
+        cmp     byte [prompt], P_BLOCK
+        je      .block
         canvas_text 18, 298, COLOR_TEXT, input_text
+        jmp     .present
+.block:
+        canvas_text 18, 298, COLOR_MUTED, from_label
+        canvas_text 66, 298, COLOR_TEXT, input_text
+        canvas_text 170, 298, COLOR_MUTED, to_label
+        canvas_text 202, 298, COLOR_TEXT, end_text
 .present:
         jmp     present_canvas
 
@@ -1072,20 +1232,30 @@ clipboard_msg db 'Clipboard item unavailable or too large.', 0
 read_error    db 'Cannot open file, or file exceeds 512 KiB.', 0
 write_error   db 'Cannot save the file.', 0
 invalid_hex   db 'Invalid hexadecimal input.', 0
+outside_file  db 'Offset outside file.', 0
+long_pattern  db 'Search text exceeds 64 bytes.', 0
 not_found     db 'Pattern not found.', 0
 open_prompt   db 'Open file path. Enter opens, Esc cancels.', 0
 save_prompt   db 'Save file path. Enter saves, F3 browses, Esc cancels.', 0
 picker_error  db 'Could not start the save dialog.', 0
-go_prompt     db 'Go to offset (hex). Enter jumps.', 0
-find_prompt   db 'Find hex bytes, optionally separated by spaces.', 0
+go_prompt     db 'Go to absolute hex offset. Tab changes mode, Enter jumps.', 0
+forward_prompt db 'Go forward by hex offset. Tab changes mode, Enter jumps.', 0
+back_prompt   db 'Go back by hex offset. Tab changes mode, Enter jumps.', 0
+find_prompt   db 'Find hex bytes. Tab switches to ASCII, Enter searches, F7 repeats.', 0
+ascii_prompt  db 'Find ASCII text. Tab switches to hex, Enter searches, F7 repeats.', 0
+block_prompt  db 'Block start (hex). Tab to end, Enter selects, arrows extend from caret.', 0
+end_prompt    db 'Block end (inclusive hex). Tab to start, Enter selects.', 0
+from_label    db 'From', 0
+to_label      db 'To', 0
 discard_open  db 'Discard unsaved changes and open another file? Y or Esc.', 0
 discard_exit  db 'Discard unsaved changes and exit? Y or Esc.', 0
-help          db 'F2 Save  F3 Open  F4 Save as  F5 Offset  F6 Find  Tab Column  `/~ Code page', 0
+help          db 'F2 Save F3 Open F4 Save as F5 Offset F6 Find Ctrl+B Block Tab Column `/~ CP', 0
 digits        db '0123456789ABCDEF'
 zero_byte     db 0
 align 8
 prompts       dq open_prompt, save_prompt, go_prompt, find_prompt
-              dq discard_open, discard_exit
+              dq block_prompt, discard_open, discard_exit
+alternate_prompts dq forward_prompt, ascii_prompt, end_prompt
 codepage_names dq cp866_name, cp1251_name, koi8_name
 codepage_fonts dq cp866_glyphs, cp1251_glyphs, koi8_glyphs
 cp866_glyphs  file '../charsets/fonts/cp866-8x16.raw':2048, 2048
