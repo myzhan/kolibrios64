@@ -160,6 +160,37 @@ fixture_upload_4k:
         repe    cmpsd
         jne     .bad
         call    .verify
+        ; Two narrow runs start on the last row of band 0 and span
+        ; both a whole band and a single row in band 2. The identical
+        ; mask on row 31 must not fill the gap. Row 32 has only one run.
+        mov     byte [rbp+window_dirty],0
+        mov     rdi,[rbp+window_pixels]
+        add     rdi,7*3840*4
+        mov     ecx,10
+.columns:
+        xor     byte [rdi+17*4],1
+        xor     byte [rdi+1234*4],1
+        add     rdi,3840*4
+        loop    .columns
+        mov     rdi,[rbp+window_pixels]
+        xor     byte [rdi+(31*3840+17)*4],1
+        xor     byte [rdi+(31*3840+1234)*4],1
+        xor     byte [rdi+(32*3840+17)*4],1
+        call    .submit
+        test    rax,rax
+        jnz     .bad
+        cmp     dword [fixture_upload_reports],5
+        jne     .bad
+        cmp     dword [fixture_upload_bytes],23*64
+        jne     .bad
+        cmp     byte [rbp+window_dirty],5
+        jne     .bad
+        lea     rsi,[.strips]
+        lea     rdi,[rbp+window_damage_x]
+        mov     ecx,16
+        repe    cmpsd
+        jne     .bad
+        call    .verify
         ; Every source dword is in 0..2047. All pixels now differ.
         mov     byte [rbp+window_dirty],0
         mov     rdi,[rbp+window_pixels]
@@ -169,6 +200,8 @@ fixture_upload_4k:
         call    .submit
         test    rax,rax
         jnz     .bad
+        cmp     dword [fixture_upload_reports],1
+        jne     .bad
         cmp     dword [fixture_upload_dense],3840*2160*4/1024
         jne     .bad
         cmp     dword [fixture_upload_bytes],3840*2160*4
@@ -201,6 +234,7 @@ fixture_upload_4k:
         movdqu  [rdi+1008],xmm0
         ret
 .submit:
+        mov     dword [fixture_upload_reports],0
         mov     dword [fixture_upload_dense],0
         mov     dword [fixture_upload_helpers],0
         mov     dword [fixture_upload_bytes],0
@@ -252,6 +286,7 @@ fixture_upload_4k:
         jmp     $
 .rectangles dd 16,123,32,124,3808,123,3824,124
 .mixed dd 0,2159,256,2160,1792,2159,1808,2160,3584,2159,3840,2160
+.strips dd 16,7,32,17,1232,7,1248,17,16,31,32,33,1232,31,1248,32
 .full dd 0,0,3840,2160
 .ok db 'UPLOAD-4K-OK',13,10,0
 .fail db 'UPLOAD-4K-FAIL ',0

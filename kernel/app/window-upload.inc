@@ -75,15 +75,40 @@ app_window_upload:
         mov     r12d,edx
         mov     r13d,eax
         lea     r15,[app_upload_bands]
+        xor     edi,edi                 ; pending run, or no changed rows
 .reduce:
         cmp     dword [r15],-1
         je      .next
-        mov     rcx,r15
+        test    rdi,rdi
+        jz      .begin
+        ; Consecutive bands with identical horizontal masks need just
+        ; one scan and one set of damage requests. Compare actual row
+        ; bounds, not band indices, to avoid bridging unchanged lines.
+        mov     eax,[rdi+4]
+        inc     eax
+        cmp     eax,[r15]
+        jne     .flush
+        repeat 4
+                mov     rax,[r15+16+(%-1)*8]
+                cmp     rax,[rdi+16+(%-1)*8]
+                jne     .flush
+        end repeat
+        mov     eax,[r15+4]
+        mov     [rdi+4],eax
+        jmp     .next
+.flush:
+        mov     rcx,rdi
         call    .publish
+.begin:
+        mov     rdi,r15
 .next:
         add     r15,64
         sub     ebp,8
         ja      .reduce
+        test    rdi,rdi
+        jz      app_h_blit.published
+        mov     rcx,rdi
+        call    .publish
         jmp     app_h_blit.published
 
 ; Merge contiguous groups in each eight-row band. Bound fragmentation by
