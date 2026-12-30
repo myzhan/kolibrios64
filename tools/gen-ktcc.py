@@ -59,6 +59,7 @@ args = parser.parse_args()
 src = args.source/'programs/develop/ktcc/source'
 memory_builtins = ('memcpy', 'memmove', 'memset', 'memcmp', 'memchr', 'strlen', 'strcmp')
 cpu_builtins = ('cpu_init', 'cpu_supports', 'cpu_is')
+hint_builtins = ('prefetch', 'assume_aligned', 'expect_with_probability')
 bit_builtins = [('bswap'+str(width), 'BSWAP', width) for width in (16, 32, 64)]
 bit_builtins += [(name+suffix, name.upper(), width)
                  for name in ('clz', 'ctz', 'ffs', 'popcount', 'parity')
@@ -331,7 +332,7 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                     for name, _, _ in bit_builtins+overflow_builtins)+''.join(
                     f'\n     DEF(TOK_k64_{name}, "__{name}")' for name in atomic_builtins)+''.join(
                     f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")'
-                    for name in (*fp_builtins, *memory_builtins, *cpu_builtins)))
+                    for name in (*fp_builtins, *memory_builtins, *cpu_builtins, *hint_builtins)))
             if f.name=='tccgen.c':
                 # Keep the C implementation in both the native compiler
                 # and the self-hosted source. A prototype records metadata
@@ -411,7 +412,7 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                              before=''.join((app/name).read_text()+'\n'
                                             for name in ('builtins.c', 'overflow.c', 'generic.c',
                                                          'atomic.c', 'stackalloc.c', 'fp-builtins.c',
-                                                         'memory-builtins.c', 'cpu-builtins.c')))
+                                                         'memory-builtins.c', 'cpu-builtins.c', 'hints.c')))
                 s=insert_gen('    case TOK_builtin_expect:', before=''.join(
                     f'    case TOK_builtin_{name}:\n' for name in cpu_builtins)+
                     '        k64_cpu_builtin(tok);\n        break;\n')
@@ -442,6 +443,17 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                     f'    case TOK_k64_{name}: k64_atomic(K64_A_{op}, '
                     f'{int(name.startswith("atomic_"))}, {int(name.endswith("_fetch"))}); break;\n'
                     for name, op in atomic_builtins.items()))
+                # Replace the old no-op __builtin_expect. Its dedicated
+                # logical expression parser has no other callers.
+                begin = s.index('    case TOK_builtin_expect:')
+                end = s.index('    case TOK_builtin_types_compatible_p:', begin)
+                s = s[:begin] + ''.join(f'    case TOK_builtin_{name}:\n'
+                                         for name in ('expect', *hint_builtins)) + (
+                    '        k64_hint_builtin(tok);\n        break;\n') + s[end:]
+                s = s.replace('static void expr_lor_const(void);\n', '')
+                begin = s.index('/* XXX: fix this mess */\nstatic void expr_land_const(')
+                end = s.index('static void expr_land(void)\n{', begin)
+                s = s[:begin] + s[end:]
                 s=insert_gen('/* Parse GNUC __attribute__ extension.',
                              before=(app/'callbacks.c').read_text()+'\n'+
                                     (app/'modes.c').read_text()+'\n')

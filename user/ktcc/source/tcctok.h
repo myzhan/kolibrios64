@@ -251,6 +251,9 @@
      DEF(TOK_builtin_cpu_init, "__builtin_cpu_init")
      DEF(TOK_builtin_cpu_supports, "__builtin_cpu_supports")
      DEF(TOK_builtin_cpu_is, "__builtin_cpu_is")
+     DEF(TOK_builtin_prefetch, "__builtin_prefetch")
+     DEF(TOK_builtin_assume_aligned, "__builtin_assume_aligned")
+     DEF(TOK_builtin_expect_with_probability, "__builtin_expect_with_probability")
 #ifdef TCC_TARGET_X86_64
 #ifdef TCC_TARGET_PE
      DEF(TOK_builtin_va_start, "__builtin_va_start")

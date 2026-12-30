@@ -86,6 +86,8 @@ jobs:
             /programs/develop/ktcc/libc.obj/source/stdio/remove.c
             /programs/develop/ktcc/libc.obj/source/sys/dir.c
             /programs/develop/ktcc/libc.obj/include/sys/ksys.h
+            /contrib/sdk/sources/newlib/libc/pe/list.h
+            /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libpostproc/postprocess_template.c
             /contrib/toolchain/avra/src/
             /contrib/toolchain/avra/examples/
             /contrib/sdk/samples/freetype/txview/pxdraw/context.c

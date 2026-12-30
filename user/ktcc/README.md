@@ -189,6 +189,21 @@ literals, including concatenated literals and constant offsets.
 Other calls link to the corresponding C functions. Freestanding
 programs linking with `-nostdlib` must supply those functions.
 
+Use `__builtin_prefetch(address[, write[, locality]])` for the cache
+hints used by newlib's list iterators and FFmpeg. Both read (0, default)
+and write (1) intent use baseline x86-64 instructions. Locality 0, 1,
+2 and 3 (default) select PREFETCHNTA, PREFETCHT2, PREFETCHT1 and
+PREFETCHT0 respectively. Intent and locality must be constants.
+The address expression runs once. The hint does not read the object.
+
+`__builtin_expect(value, expected)` and
+`__builtin_expect_with_probability(value, expected, probability)` return
+the value as a 64-bit signed long. The probability must be a constant
+in [0, 1]. `__builtin_assume_aligned(pointer, alignment[, offset])`
+returns the pointer as `void *` and evaluates the optional integer
+offset. Alignment is a constant power of two in bytes. KTCC checks
+these hints without reordering branches or changing memory accesses.
+
 GNU x86 CPU dispatch works in executables, freestanding code and
 libtcc. `__builtin_cpu_init()` probes the CPU and
 `__builtin_cpu_supports("sse2")` queries the executing CPU each
