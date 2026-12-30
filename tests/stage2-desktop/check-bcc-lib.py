@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the native BCC32 C library examples and both BinClock ports."""
 import argparse
+import json
 from pathlib import Path
 import runpy
 import subprocess
@@ -71,10 +72,19 @@ def clock(ui, name):
             if value>9 or not glyph(f,x+2,79,str(value),(128,0,0)):
                 return None
             digits.append(value)
-        if digits[:4]!=[2,1,4,2] or digits[4]>=6: return None
+        hour,minute,second=(10*digits[i]+digits[i+1] for i in (0,2,4))
+        if hour>=24 or minute>=60 or second>=60: return None
         heading=all(glyph(f,3+6*i,3,c,(0,0,128)) for i,c in enumerate('BinClock'))
         if heading!=(name=='menuet_clock'): return None
-        return 1+10*digits[4]+digits[5]
+        # Compiling, running the GUI and host sleep can all advance the
+        # RTC past the boot minute. Compare all six digits with QEMU's
+        # clock, allowing for a display tick and the screenshot round trip.
+        reply=setup['DESKTOP']['runtime']['monitor'](ui.art,'qom-get rtc date')
+        rtc=json.loads(reply[reply.index('{'):reply.rindex('}')+1])
+        expected=rtc['tm_hour']*3600+rtc['tm_min']*60+rtc['tm_sec']
+        shown=hour*3600+minute*60+second
+        if (expected-shown)%86400>2: return None
+        return 1+shown
 
     run(ui,name)
     first=ui.wait(name+' packed BCD and digit labels', stamp)
