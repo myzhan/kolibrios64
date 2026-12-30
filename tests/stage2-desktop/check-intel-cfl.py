@@ -328,6 +328,8 @@ def check(work, bin_dir):
          '        lock add [fixture_upload_bytes],ecx\n        rep     movsb\n        pop     rdi'),
         ('app/window-upload.inc', '        rep     movsb\n        xor     eax,eax',
          '        lock add [fixture_upload_bytes],ecx\n        rep     movsb\n        xor     eax,eax'),
+        ('app/window-tiles.inc', '.extend_copy:\n        shl     eax,4',
+         '.extend_copy:\n        lock add [fixture_motion_direct],eax\n        shl     eax,4'),
         ('app/window-tiles.inc', '.compare:\n        lea     r8,[rsi+rbx*4]',
          '.compare:\n        lock inc dword [fixture_compared]\n        lea     r8,[rsi+rbx*4]'),
         ('app/window-damage.inc', 'app_client_span:', '''app_client_span:
@@ -466,6 +468,7 @@ fixture_scale_task rb window_tid-window_mode+8
 align 4
 fixture_replay_pixels dd 0
 fixture_compared dd 0
+fixture_motion_direct dd 0
 fixture_draw_frame db CPU_FRAME_SIZE dup 0
 align 16
 fixture_scale_source rd 257*153
@@ -716,7 +719,8 @@ fixture_regs rb 0xc5000'''),
         assert b'UPLOAD-4K-OK' in trace and b'UPLOAD-4K-FAIL' not in trace, trace[-700:]
         print('PASS 4K SMP and serial BLIT, 16 walks + 8084 adjacent PTE checks, repeat 0 stores, two changes 128 bytes, no partial fault and 32400 dense runs, one full report and five gapped reports')
         assert b'MOTION-4K-OK' in trace and b'MOTION-4K-FAIL' not in trace, trace[-700:]
-        print('PASS 3817x997 motion, 29875 cold vs 364 warm, first reversal 728, 9 panel translations, live edits, edges and helper budget')
+        print('PASS 3817x997 motion, 29875 cold vs 363 warm, first reversal 728, 9 panel translations, live edits, edges and helper budget')
+        print('PASS textured drag reuses 29512 copy decisions, repairs three invalidated tiles and rechecks edges')
         assert b'REGIONS-4K-OK' in trace and b'REGIONS-4K-FAIL' not in trace, trace[-700:]
         print('PASS 4K sparse regions, two pixels sample 365 vs 7462320, clipped text, crossed lines and overflow')
         assert b'REPLAY-4K-OK' in trace, trace[-700:]

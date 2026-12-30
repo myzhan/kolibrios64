@@ -219,6 +219,7 @@ app_motion_stride:     dd 0
 app_motion_record:     dq 0
 app_motion_lookup:     dq 0
 app_motion_pitch:      dd 0
+app_motion_plane:      dd 0
 app_motion_bytes:      dd 0
 app_motion_count:      dd 0
 app_motion_next:       dd 0

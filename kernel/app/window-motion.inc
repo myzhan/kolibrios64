@@ -1,8 +1,8 @@
 ; For a stable, opaque client C at old origin O, the destination of
 ; C(x,y) after moving by (dx,dy) contains C(x+dx,y+dy) inside the
 ; overlap. Whether these two tiles are equal is independent of O.
-; Remember only proven equalities, never hashes or background pixels.
-; Each map has one bit per 16x8 tile. Round rows to dwords so workers
+; Two bit planes identify tiles to retain and tiles to copy. Unknown
+; tiles still require comparison. Round rows to dwords so workers
 ; own disjoint words even for narrow clients and clipped last stripes.
 APP_MOTION_SLOTS = 4
 assert APP_TILE_W = 16
@@ -33,6 +33,8 @@ app_motion_reserve:
         add     ecx,7
         shr     ecx,3
         imul    eax,ecx
+        mov     [app_motion_plane],eax
+        add     eax,eax
         mov     [app_motion_bytes],eax
         mov     r9,APP_DRAG_VA
         add     r9,rdx
@@ -77,23 +79,6 @@ app_motion_begin:
         mov     r8d,edx
         shl     r8d,16
         mov     r8w,ax
-        xor     ecx,ecx
-.find:
-        cmp     ecx,[app_motion_count]
-        jae     .learn
-        cmp     r8d,[app_motion_keys+rcx*4]
-        je      .hit
-        inc     ecx
-        jmp     .find
-.hit:
-        mov     eax,[app_motion_credit+rcx*4]
-        mov     [app_motion_omitted],eax
-        imul    ecx,[app_motion_bytes]
-        add     rcx,[app_motion_maps]
-        mov     [app_motion_lookup],rcx
-.done:
-        ret
-.learn:
         ; Both the source and the old client must cover the *whole*
         ; tile. Never learn the title, newly covered edges or tail tiles.
         neg     eax
@@ -121,6 +106,27 @@ app_motion_begin:
         mov     [app_motion_right],r10d
         mov     [app_motion_top],edx
         mov     [app_motion_bottom],r11d
+        xor     ecx,ecx
+.find:
+        cmp     ecx,[app_motion_count]
+        jae     .learn
+        cmp     r8d,[app_motion_keys+rcx*4]
+        je      .hit
+        inc     ecx
+        jmp     .find
+.hit:
+        mov     [app_motion_slot],ecx
+        mov     eax,[app_motion_credit+rcx*4]
+        mov     [app_motion_omitted],eax
+        imul    ecx,[app_motion_bytes]
+        add     rcx,[app_motion_maps]
+        mov     [app_motion_lookup],rcx
+        ; Repair invalidated tiles as they are compared. Bounds have
+        ; to be recomputed even on a hit after a direction change.
+        mov     [app_motion_record],rcx
+.done:
+        ret
+.learn:
         cmp     ecx,APP_MOTION_SLOTS
         jb      .append
         mov     ecx,[app_motion_next]
@@ -411,9 +417,13 @@ app_motion_invalidate:
         imul    eax,[app_motion_pitch]
         lea     rdx,[rdi+rax]
         mov     r15d,[app_motion_pitch]
+        mov     eax,[app_motion_plane]
 .mask_row:
         mov     ecx,r10d
 .mask_bit:
+        ; A copy bit has no skip credit. Clear both dependencies
+        ; before learning a new decision for this source position.
+        btr     dword [rdx+rax],ecx
         btr     dword [rdx],ecx
         jnc     @f                      ; no double charge on overlaps
         sub     dword [app_motion_credit+r13*4],APP_TILE_W*APP_TILE_H*4

@@ -41,6 +41,8 @@ fixture_motion_4k:
         mov     r13d,44
         mov     r15d,238*124-1
         call    .warm
+        cmp     dword [fixture_motion_direct],1
+        jne     .bad
         mov     dword [app_motion_dx],-4
         mov     dword [app_motion_dy],-2
         mov     r12d,6
@@ -49,10 +51,14 @@ fixture_motion_4k:
         ; Four translated tiles touch the one unknown tile.
         mov     r15d,237*123-4
         call    .warm
+        cmp     dword [fixture_motion_direct],0
+        jne     .bad
         mov     r12d,2
         mov     r13d,40
         mov     r15d,237*123-2
         call    .warm
+        cmp     dword [fixture_motion_direct],2
+        jne     .bad
         ; A nonadjacent reuse must survive the direction change.
         mov     dword [app_motion_dx],4
         mov     dword [app_motion_dy],2
@@ -60,6 +66,8 @@ fixture_motion_4k:
         mov     r13d,42
         mov     r15d,238*124-1
         call    .warm
+        cmp     dword [fixture_motion_direct],1
+        jne     .bad
         call    app_drag_release
         cmp     qword [video_drag_paints],5
         jne     .bad
@@ -148,6 +156,80 @@ fixture_motion_4k:
         call    app_drag_release
         cmp     qword [app_motion_colors],0
         jne     .bad
+
+        ; Every neighbor in this texture differs. The second move must
+        ; copy the whole overlap without comparing any complete tile.
+        call    app_motion_reserve
+        mov     rdi,[rbp+window_pixels]
+        mov     ecx,3821*997
+        xor     eax,eax
+.texture:
+        stosd
+        inc     eax
+        loop    .texture
+        xor     r12d,r12d
+        mov     r13d,40
+        call    .paint
+        mov     dword [app_motion_dx],1
+        mov     dword [app_motion_dy],0
+        inc     r12d
+        call    .cold
+        inc     r12d
+        call    .warm
+        cmp     dword [fixture_motion_direct],238*124
+        jne     .bad
+        ; A stationary producer writes 32 flat pixels on eight rows.
+        ; Both the original and translated footprint must be rechecked.
+        ; Of three invalidated tiles, exactly one is now equal.
+        mov     rdi,[rbp+window_pixels]
+        add     rdi,(64*3821+16)*4
+        mov     edx,8
+.fill:
+        mov     ecx,32
+        mov     eax,0x1371ab55
+        rep     stosd
+        add     rdi,(3821-32)*4
+        dec     edx
+        jnz     .fill
+        mov     byte [rbp+window_dirty],2
+        mov     dword [rbp+window_damage_x],16
+        mov     dword [rbp+window_damage_y],64
+        mov     dword [rbp+window_damage_x2],48
+        mov     dword [rbp+window_damage_y2],72
+        mov     rax,rbp
+        call    app_motion_invalidate
+        mov     byte [rbp+window_dirty],0
+        call    .paint
+        inc     r12d
+        call    .warm
+        cmp     dword [fixture_motion_direct],238*124-3
+        jne     .bad
+        inc     r12d
+        mov     r15d,1
+        call    .warm
+        cmp     dword [fixture_motion_direct],238*124-1
+        jne     .bad
+        ; Change the shared edge while moving. A transient comparison
+        ; with the old canvas cannot become a proof for the next move.
+        mov     rdi,[rbp+window_pixels]
+        xor     dword [rdi+(64*3821+32)*4],0x44000000
+        mov     byte [rbp+window_dirty],2
+        inc     r12d
+        call    .cold
+        cmp     dword [fixture_motion_direct],238*124-3
+        jne     .bad
+        mov     rax,rbp
+        call    app_motion_invalidate
+        mov     byte [rbp+window_dirty],0
+        inc     r12d
+        call    .warm
+        cmp     dword [fixture_motion_direct],238*124-3
+        jne     .bad
+        inc     r12d
+        call    .warm
+        cmp     dword [fixture_motion_direct],238*124
+        jne     .bad
+        call    app_drag_release
         lea     rsi,[.ok]
         call    com1_puts
         app_leave
@@ -157,6 +239,7 @@ fixture_motion_4k:
 .warm:
         sub     rsp,40
         mov     dword [fixture_compared],0
+        mov     dword [fixture_motion_direct],0
         mov     dword [video_tile_helpers],0
         call    app_motion_begin
         imul    eax,r15d,16*8*4
@@ -166,6 +249,7 @@ fixture_motion_4k:
         call    app_motion_end
         mov     eax,239*125
         sub     eax,r15d
+        sub     eax,[fixture_motion_direct]
         cmp     eax,[fixture_compared]
         jne     .bad
         imul    eax,r15d,512
@@ -211,6 +295,8 @@ fixture_motion_4k:
         lea     rsi,[.fail]
         call    com1_puts
         mov     eax,[fixture_compared]
+        call    com1_puthex
+        mov     eax,[fixture_motion_direct]
         call    com1_puthex
         mov     eax,[app_motion_omitted]
         call    com1_puthex

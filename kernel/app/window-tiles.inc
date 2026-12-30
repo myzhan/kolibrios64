@@ -108,7 +108,7 @@ app_client_tiles:
 .finish:
         cmp     qword [app_motion_record],0
         je      @f
-        ; A newly seeded mask also learned every additional equal tile.
+        ; New or repaired equalities add to the existing skip credit.
         add     edx,[app_motion_omitted]
         mov     ecx,[app_motion_slot]
         mov     [app_motion_credit+rcx*4],edx
@@ -228,7 +228,7 @@ app_tile_range:
         mov     edx,[r8+rax*4]
         shr     edx,cl
         test    dl,1
-        jz      .compare
+        jz      .copy_mask
         not     edx
         mov     eax,32
         bsf     ecx,edx
@@ -243,6 +243,27 @@ app_tile_range:
         mov     dword [rsp+36],-1
 .skip:
         mov     ebx,[rsp+116]
+        jmp     .next
+.copy_mask:
+        ; A prior paint at the same displacement proved that these
+        ; tiles differ. Read the source once when flushing the run,
+        ; without loading the old canvas. Keep them in the SMP budget.
+        mov     edx,[app_motion_plane]
+        add     r8,rdx
+        mov     edx,[r8+rax*4]
+        shr     edx,cl
+        test    dl,1
+        jz      .compare
+        not     edx
+        mov     eax,32
+        bsf     ecx,edx
+        cmovnz  eax,ecx
+        cmp     dword [rsp+36],-1
+        jne     .extend_copy
+        mov     [rsp+36],ebx
+.extend_copy:
+        shl     eax,4
+        lea     ebx,[rbx+rax-APP_TILE_W]
         jmp     .next
 .compare:
         lea     r8,[rsi+rbx*4]
@@ -343,6 +364,18 @@ app_tile_range:
         mov     dword [rsp+36],-1
         jmp     .next
 .changed:
+        mov     r8,[rsp+104]
+        test    r8,r8
+        jz      .queue
+        cmp     ebx,[app_motion_left]
+        jb      .queue
+        cmp     ebx,[app_motion_right]
+        ja      .queue
+        mov     edx,[app_motion_plane]
+        mov     eax,ebx
+        shr     eax,4
+        bts     dword [r8+rdx],eax
+.queue:
         cmp     dword [rsp+36],-1
         jne     .next
         mov     [rsp+36],ebx
