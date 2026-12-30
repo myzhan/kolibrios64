@@ -216,10 +216,37 @@ size and commit must not exceed reserve. Omitted fields keep their values.
 A plain copy preserves every byte. Header edits refresh the PE checksum
 over the complete file, including any overlay. Editing an image with a
 certificate table is rejected to protect its signature. These switches
-apply only to standalone PE images with objcopy. Section and symbol
-edits, stripping, image rebasing and alignment changes are unsupported
-for linked PE output. Headers alone cannot turn an arbitrary program
-into a working EFI application.
+apply only to standalone PE images with objcopy. Run header edits and
+stripping as separate commands. Arbitrary section and symbol edits,
+image rebasing and alignment changes are unsupported for linked PE output.
+
+## Stripping linked PE images
+
+The original SDL tests use `strip -s` before extracting a flat program.
+TinyPy and the SDK SQLite shell use `strip -S` in the same build step.
+
+```text
+strip -s /sdltest -o /sdltest
+objcopy /sdltest -O binary
+strip -S /tinypy
+objcopy /tinypy -O binary
+```
+
+On unsigned i386 PE32 and AMD64 PE32+ images, `strip -S` and
+`objcopy --strip-debug` drop DWARF and other debug sections, file records
+and function debug auxiliaries. The remaining COFF definitions follow
+the new section numbers. Full stripping (`strip -s`, `objcopy -S`) and
+`--strip-unneeded` also remove the COFF symbols. Long live section names
+such as `.eh_frame` still require a string table.
+
+The tools preserve live section RVAs, file offsets and contents, including
+PE imports, exports and base relocations. They clear holes from interior
+debug sections and reclaim trailing debug data. The output retains the
+overlay and gets a new checksum. Raw section data must be in file order,
+followed by the COFF symbol and string tables when present. The tools
+reject signed images, nonempty PE debug directories, COFF link fixups
+and line tables, and edits that would remove the entry point or part of
+a live data directory.
 
 ## Response files
 
@@ -919,6 +946,7 @@ python3 -B tests/stage2-desktop/check-objcopy-extract.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-response.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-target.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-pe.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objcopy-pe-strip.py --bin-dir build/fasm2 --require-upstream --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-sections.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-coff.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-i386.py --bin-dir build/fasm2 --require-upstream --require-llvm

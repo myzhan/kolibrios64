@@ -92,7 +92,7 @@ def check(work, kernel, tools):
         (COPY+'--subsystem efi-app /signed.exe', 1),
         (COPY+'--heap 1024,2048 /test.exe', 1),
         (STRIP+'--heap 20000 -o /guard /test.exe', 1),
-        (STRIP+'-g -o /guard /boot.efi', 1),
+        (STRIP+'-g -o /guard /signed.exe', 1),
     ]
     subsystems = dict(native=1, windows=2, console=3, posix=7, wince=9, xbox=14)
     subsystems.update({'efi-app': 10, 'efi-bsd': 11, 'efi-rtd': 12, 'sal-rtd': 13})

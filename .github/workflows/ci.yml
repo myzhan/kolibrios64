@@ -99,6 +99,8 @@ jobs:
             /programs/develop/ktcc/source/tests/
             /programs/develop/ktcc/source/win32/include/time.h
             /programs/develop/ktcc/bin/lib/*.def
+            /programs/develop/ktcc/bin/kos32-tcc.exe
+            /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/doc/print_options.exe
             /programs/develop/ktcc/libc.obj/source/stdio/rename.c
             /programs/develop/ktcc/libc.obj/source/stdio/remove.c
             /programs/develop/ktcc/libc.obj/source/sys/dir.c

@@ -870,7 +870,6 @@ static int options(int count,int strip) {
             return 0;
         }
     }
-    if(strip && (input_format==PE32 || output_format==PE32)) return 0;
     if(pe_edits() && (input_format==RAW || output_format==RAW ||
                       elf_format(input_format) || elf_format(output_format))) {
         option_error="PE header options require PE image input and output";
@@ -3633,13 +3632,145 @@ static int firmware_decode(void) {
     return 1;
 }
 
+// Strip the final PE image before the SDK's objcopy -O binary step.
+// Keep all live section RVAs and raw file offsets. Holes from interior
+// debug sections are cleared. A trailing debug span can be reclaimed.
+static int strip_pe(unsigned field,unsigned dirs) {
+    const byte *opt=source_bytes+field;
+    byte *out=result_bytes+field;
+    unsigned n=original_count-1,table=field+u16(opt-4),nd=u32(opt+dirs-4);
+    unsigned hdr_size=u32(opt+60),align=u32(opt+32);
+    unsigned off=u32(opt-12),count=u32(opt-8);
+    unsigned last=hdr_size,trim=0,kept=0,init=0,removed=0;
+    int long_names=0;
+    U64 image=hdr_size,top=hdr_size;
+    if(!align || (align&(align-1)) || (count && !off) || count>LIMIT/18) return 0;
+    // A mapped CodeView directory may reference external debug data by
+    // file offset. Do not move an overlay or leave a stale reference.
+    if(nd>6 && (u32(opt+dirs+48) || u32(opt+dirs+52))) return 0;
+    for(unsigned i=1;i<=n;i++) {
+        const byte *s=source_bytes+table+40*(i-1);
+        unsigned rva=u32(s+12),size=u32(s+16),pos=u32(s+20),flags=u32(s+36);
+        unsigned span=u32(s+8)?u32(s+8):size;
+        U64 end=(U64)rva+span;
+        // These are fully linked images. PE base relocations live in a
+        // data directory and remain intact, unlike COFF link fixups.
+        if(u32(s+24) || u32(s+28) || u32(s+32) || end>0xffffffffu ||
+           (s[0]=='/' && !off)) return 0;
+        if(size) {
+            if(pos<last || !fits(pos,size)) return 0;
+            last=pos+size;
+        }
+        if(end>image) image=end;
+        if(flags&SCN_DATA) init+=size;
+        if(!selected(names[i]) || same(names[i],".gnu_debuglink")) {
+            if(flags&(SCN_CODE|SCN_EXEC|SCN_WRITE|SCN_BSS)) return 0;
+            unsigned entry=u32(opt+16);
+            if(entry && entry>=rva && entry<end) return 0;
+            for(unsigned j=0;j<nd;j++) {
+                const byte *dir=opt+dirs+8*j;
+                unsigned addr=u32(dir),length=u32(dir+4);
+                if((addr || length) && addr<end && (U64)addr+(length?length:1)>rva) return 0;
+            }
+            if(size) {
+                if(!trim) trim=pos;
+                memset(result_bytes+pos,0,size);
+            }
+            if(flags&SCN_DATA) removed+=size;
+            continue;
+        }
+        if(size) trim=0;
+        if(s[0]=='/') long_names=1;
+        if(end>top) top=end;
+        memcpy(result_bytes+table+40*kept,s,40);
+        coff_index[i]=++kept;
+    }
+    if(!kept || (off && off<last)) return 0;
+    memset(result_bytes+table+40*kept,0,40*(n-kept));
+    put16(out-18,kept);
+    put16(out-2,u16(opt-2)|0x204|((all || unused)?8:0));
+    // Some GNU linkers already exclude debug sections from initialized
+    // data. Adjust totals only when they describe the original layout.
+    if(init==u32(opt+8)) put32(out+8,init-removed);
+    if(((image+align-1)&-(U64)align)==u32(opt+56))
+        put32(out+56,(top+align-1)&-(U64)align);
+
+    unsigned tail=off?off:last,len=0;
+    const byte *symbols=source_bytes+tail;
+    if(off) {
+        if(!fits(off,18*count+4)) return 0;
+        tail+=18*count;
+        len=u32(source_bytes+tail);
+        if(len<4 || !fits(tail,len) || (len>4 && source_bytes[tail+len-1])) return 0;
+        tail+=len;
+    }
+    const byte *strings=symbols+18*count;
+    // Keep padding between the raw data and the COFF table, as well as
+    // standalone overlays. Long live names can require a string table
+    // even after the last symbol has gone (e.g. the SDK's .eh_frame).
+    used=trim?trim:last;
+    if(off && off>last) {
+        memcpy(result_bytes+used,source_bytes+last,off-last);
+        used+=off-last;
+    }
+    unsigned start=used;
+    for(unsigned i=0;i<count;) {
+        const byte *s=symbols+18*i;
+        unsigned sec=u16(s+12),type=u16(s+14),storage=s[16],aux=s[17];
+        char buf[9];
+        if(aux>=count-i || (sec>n && sec<0xfffe) || !coff_symbol(s,strings,len,buf)) return 0;
+        i+=1+aux;
+        if(all || unused || sec==0xfffe || (storage>=100 && storage<=103) ||
+           (sec && sec<=n && !coff_index[sec])) continue;
+        // Function auxiliary records point at debug symbols and line
+        // numbers. Drop them while keeping the live function definition.
+        int definition=storage==3 && !type && aux==1 && sec && sec<=n;
+        if(aux && !definition && !(aux==1 && (storage==2 || storage==3) && (type&0x30)==0x20))
+            return 0;
+        unsigned bytes=definition?36:18;
+        int p=reserve(bytes,1);
+        if(p<0) return 0;
+        byte *dest=result_bytes+p;
+        memcpy(dest,s,bytes);
+        dest[17]=definition;
+        if(sec && sec<=n) put16(dest+12,coff_index[sec]);
+        if(definition) {
+            byte *a=dest+18;
+            if(a[14] || (u16(a+12) && u16(a+12)!=sec)) return 0;
+            if(u16(a+12)) put16(a+12,coff_index[sec]);
+            put16(a+6,0);
+        }
+    }
+    unsigned base=used;
+    int need_strings=base!=start || long_names;
+    if(need_strings) {
+        if(reserve(4,1)<0) return 0;
+        for(unsigned i=1;i<=n;i++) if(coff_index[i]) {
+            byte *s=result_bytes+table+40*(coff_index[i]-1);
+            if(!coff_put_name(s,0,names[i],base,1)) return 0;
+        }
+        for(unsigned p=start;p<base;) {
+            byte *s=result_bytes+p;
+            if(!u32(s) && !coff_put_name(s,0,(const char *)strings+u32(s+4),base,0)) return 0;
+            p+=18*(1+s[17]);
+        }
+        put32(result_bytes+base,used-base);
+    }
+    put32(out-12,need_strings?start:0);
+    put32(out-8,(base-start)/18);
+    int p=reserve(input_size-tail,1);
+    if(p<0) return 0;
+    memcpy(result_bytes+p,source_bytes+tail,input_size-tail);
+    return 1;
+}
+
 // PE32/PE32+ is a linked image, so never repack its sections as an
 // unlinked COFF object. Preserve the DOS stub, directories and overlay.
 static const char *rewrite_pe(void) {
     if(rule_count || extract_symbol || add_count || elf_rules || symbol_prefix || section_prefix || alloc_prefix ||
-       debug || all || unused || temporary || locals || keep || dwo || debug_only || debug_mode ||
+       (debug && pe_edits()) || temporary || locals || keep || dwo || debug_only || debug_mode ||
        transform() || padding || coff_names_set || section_edits() || entry_edits())
-        return "PE images support only header edits or plain copying";
+        return "use a plain PE copy, header edits or stripping separately";
 
     // coff_read has already bounded the header, section table and raw data.
     unsigned pos=u32(source_bytes+60),field=pos+24;
@@ -3656,12 +3787,13 @@ static const char *rewrite_pe(void) {
         unsigned off=u32(header+directories+32),size=u32(header+directories+36);
         if(off || size) {
             if(!size || off<u32(header+60) || !fits(off,size)) return "invalid PE certificate table";
-            if(pe_edits()) return "cannot edit a signed PE image";
+            if(pe_edits() || debug) return "cannot edit a signed PE image";
         }
     }
     memcpy(result_bytes,source_bytes,input_size);
     used=input_size;
-    if(!pe_edits()) return 0;
+    if(!pe_edits() && !debug) return 0;
+    if(debug && !strip_pe(field,directories)) return "invalid or unsupported PE strip layout";
     byte *out=result_bytes+field;
     if(subsystem.set) put16(out+68,subsystem.value);
     if(major_version.set) put16(out+48,major_version.value);
@@ -4375,6 +4507,7 @@ int object_main(const char *args,int strip) {
               "  elf64-x86-64             ELF64 relocatable objects\r\n"
               "  pe-i386                  i386 COFF objects and BigObj\r\n"
               "  pe-x86-64, pei-x86-64    AMD64 COFF objects and BigObj\r\n"
+              "  pei-i386, pei-x86-64     PE32 and PE32+ image stripping\r\n"
               "  binary                   raw bytes\r\n");
         if(!strip) print("  pe-i386 to elf32-i386    MS COFF objects and archives\r\n"
                          "  elf32-i386, elf64-x86-64 linked image extraction\r\n"
