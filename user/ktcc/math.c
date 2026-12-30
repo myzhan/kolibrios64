@@ -86,6 +86,11 @@ double modf(double x,double *whole) {
     *whole=v.d;
     return math_signed(x-v.d,x);
 }
+double trunc(double x) {
+    double i;
+    modf(x,&i);
+    return i;
+}
 double floor(double x) {
     double i;
     double f=modf(x,&i);
