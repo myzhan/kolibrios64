@@ -1,12 +1,12 @@
 /* SQLite 3.36.0, adapted from KolibriOS contrib/sdk/sources/sqlite3/kolibri_vfs.c.
  * The engine remains the original amalgamation. K64 uses 64-bit file
  * offsets and the native C library for all I/O and timing.
- * One named region reserves each main database until the connection closes.
- * This VFS supports rollback journals, not WAL or concurrent connections. */
+ * Named shared pages coordinate rollback-journal locks across processes. */
 #include "sqlite3.h"
 /* Keep assertion paths stable when rebuilding from different directories. */
 #line 10 "vfs.c"
 #include <assert.h>
+#include <stdatomic.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/ksys.h>
@@ -21,6 +21,22 @@
 extern int __k64_absolute_path(char *,const char *);
 sqlite3_vfs *sqlite3_kosvfs(void);
 
+/* SQLite's rollback-journal locks belong to individual connections, even
+ * when one thread uses multiple handles. Pages start zeroed and disappear
+ * when the last user closes the mapping or exits. */
+typedef struct {
+  long tid;
+  int level;
+} KosLock;
+#define KOS_LOCKS 128
+typedef struct {
+  atomic_long guard;
+  KosLock holders[KOS_LOCKS];
+} KosLockTable;
+_Static_assert(sizeof(KosLockTable)<=4096, "lock table must fit one page");
+
+static int kosUnlock(sqlite3_file *, int);
+
 /*
 ** When using this VFS, the sqlite3_file* handles that SQLite uses are
 ** actually pointers to instances of type KosFile.
@@ -29,7 +45,10 @@ typedef struct KosFile KosFile;
 struct KosFile {
   sqlite3_file base;              /* Base class. Must be first. */
   int fd;
-  char reservation[32];
+  int readonly;
+  char region[32];
+  KosLockTable *table;
+  KosLock *held;
   char *removeOnClose;
 
   char *aBuffer;                  /* Pointer to malloc'd buffer */
@@ -57,6 +76,7 @@ static int kosDirectWrite(
 
   nWrite = write(p->fd, zBuf, iAmt);
   if( nWrite!=iAmt ){
+    if( nWrite>=0 || errno==EDQUOT ) return SQLITE_FULL;
     return SQLITE_IOERR_WRITE;
   }
 
@@ -95,7 +115,11 @@ static int kosClose(sqlite3_file *pFile){
     if( unlink(p->removeOnClose) && rc==SQLITE_OK ) rc = SQLITE_IOERR_DELETE;
     sqlite3_free(p->removeOnClose);
   }
-  if( p->reservation[0] ) _ksys_shm_close(p->reservation);
+  if( p->table ){
+    kosUnlock(pFile, SQLITE_LOCK_NONE);
+    _ksys_shm_close(p->region);
+  }
+  p->base.pMethods = 0;
   return rc;
 }
 
@@ -153,6 +177,7 @@ static int kosWrite(
 ){
   KosFile *p = (KosFile*)pFile;
 
+  if( p->readonly ) return SQLITE_READONLY;
   if( p->aBuffer ){
     char *z = (char *)zBuf;       /* Pointer to remaining data to write */
     int n = iAmt;                 /* Number of bytes at z */
@@ -198,7 +223,9 @@ static int kosTruncate(sqlite3_file *pFile, sqlite_int64 size){
   KosFile *p = (KosFile*)pFile;
   int rc = kosFlushBuffer(p);
   if( rc!=SQLITE_OK ) return rc;
-  return ftruncate(p->fd, size) ? SQLITE_IOERR_TRUNCATE : SQLITE_OK;
+  if( p->readonly ) return SQLITE_READONLY;
+  if( !ftruncate(p->fd, size) ) return SQLITE_OK;
+  return errno==EDQUOT ? SQLITE_FULL : SQLITE_IOERR_TRUNCATE;
 }
 
 /* K64 completes write() synchronously. Drain the journal and verify the
@@ -233,23 +260,99 @@ static int kosFileSize(sqlite3_file *pFile, sqlite_int64 *pSize){
 }
 
 
-/* kosOpen obtains exclusive ownership for the whole lifetime. No competing
- * writer can have a reserved lock when checking for a hot journal. */
-static int kosLock(sqlite3_file *pFile, int eLock){
-  return SQLITE_OK;
+/* Hold the guard only while inspecting/changing the lock table. A process
+ * may exit without calling xClose, including in this critical section.
+ * TIDs distinguish a dead holder from a new occupant of its scheduler slot. */
+static long kosEnter(KosLockTable *t){
+  long me = _ksys_get_tid();
+  for(;;){
+    long guard = atomic_load_explicit(&t->guard, memory_order_relaxed);
+    if( !guard || !_ksys_get_thread_slot(guard) ){
+      if( atomic_compare_exchange_strong_explicit(&t->guard, &guard, me,
+                memory_order_acquire, memory_order_relaxed) ) return me;
+    }else{
+      _ksys_thread_yield();
+    }
+  }
 }
-static int kosUnlock(sqlite3_file *pFile, int eLock){
-  return SQLITE_OK;
+static void kosLeave(KosLockTable *t){
+  atomic_store_explicit(&t->guard, 0, memory_order_release);
 }
-static int kosCheckReservedLock(sqlite3_file *pFile, int *pResOut){
-  *pResOut = 0;
+
+/* Drop abandoned locks before checking for active writers. In particular,
+ * after a writer dies, the next reader must see its journal as hot. */
+static int kosScan(KosLockTable *t, long me, KosLock *skip, KosLock **vacant){
+  int highest = SQLITE_LOCK_NONE;
+  for(int i=0; i<KOS_LOCKS; ++i){
+    KosLock *lock = &t->holders[i];
+    if( lock==skip ) continue;
+    if( lock->tid && lock->tid!=me && !_ksys_get_thread_slot(lock->tid) )
+      lock->tid = 0;
+    if( !lock->tid ){
+      if( vacant ) *vacant = lock;
+    }else if( lock->level>highest ){
+      highest = lock->level;
+    }
+  }
+  return highest;
+}
+
+static int kosLock(sqlite3_file *pFile, int level){
+  KosFile *p = (KosFile*)pFile;
+  KosLockTable *t = p->table;
+  if( !t || (p->held && p->held->level>=level) ) return SQLITE_OK;
+  long me = kosEnter(t);
+  KosLock *slot = p->held;
+  int others = kosScan(t, me, slot, slot ? NULL : &slot);
+  int rc = SQLITE_BUSY;
+  /* A RESERVED writer can coexist with readers. An EXCLUSIVE request
+   * waiting for readers to leave becomes PENDING and bars new readers. */
+  if( slot && others<(level==SQLITE_LOCK_SHARED ? SQLITE_LOCK_PENDING
+                                                : SQLITE_LOCK_RESERVED) ){
+    slot->tid = me;
+    p->held = slot;
+    if( level==SQLITE_LOCK_EXCLUSIVE && others!=SQLITE_LOCK_NONE ){
+      slot->level = SQLITE_LOCK_PENDING;
+    }else{
+      slot->level = level;
+      rc = SQLITE_OK;
+    }
+  }
+  kosLeave(t);
+  return rc;
+}
+
+static int kosUnlock(sqlite3_file *pFile, int level){
+  KosFile *p = (KosFile*)pFile;
+  if( p->held ){
+    kosEnter(p->table);
+    p->held->level = level;
+    if( level==SQLITE_LOCK_NONE ){
+      p->held->tid = 0;
+      p->held = NULL;
+    }
+    kosLeave(p->table);
+  }
   return SQLITE_OK;
 }
 
-/*
-** No xFileControl() verbs are implemented by this VFS.
-*/
+static int kosCheckReservedLock(sqlite3_file *pFile, int *pResOut){
+  KosLockTable *t = ((KosFile*)pFile)->table;
+  *pResOut = 0;
+  if( t ){
+    long me = kosEnter(t);
+    *pResOut = kosScan(t, me, NULL, NULL)>=SQLITE_LOCK_RESERVED;
+    kosLeave(t);
+  }
+  return SQLITE_OK;
+}
+
 static int kosFileControl(sqlite3_file *pFile, int op, void *pArg){
+  KosFile *p = (KosFile*)pFile;
+  if( op==SQLITE_FCNTL_LOCKSTATE ){
+    *(int*)pArg = p->held ? p->held->level : SQLITE_LOCK_NONE;
+    return SQLITE_OK;
+  }
   return SQLITE_NOTFOUND;
 }
 
@@ -295,6 +398,7 @@ static int kosOpen(
   int oflags = 0;                 /* flags to pass to open() call */
   char *aBuf = 0;
 
+  memset(p, 0, sizeof(KosFile));
   if( zName==0 ){
     return SQLITE_IOERR;
   }
@@ -311,10 +415,9 @@ static int kosOpen(
   if( flags&SQLITE_OPEN_READONLY )  oflags |= O_RDONLY;
   if( flags&SQLITE_OPEN_READWRITE ) oflags |= O_RDWR;
 
-  memset(p, 0, sizeof(KosFile));
-
   p->fd = open(zName, oflags, 0600);
-  if( p->fd<0 && errno==EACCES && (flags&SQLITE_OPEN_MAIN_DB) && (oflags&O_RDWR) ){
+  if( p->fd<0 && errno==EACCES && (flags&SQLITE_OPEN_MAIN_DB)
+      && !(flags&SQLITE_OPEN_EXCLUSIVE) && (oflags&O_RDWR) ){
     flags &= ~(SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE);
     flags |= SQLITE_OPEN_READONLY;
     p->fd = open(zName, O_RDONLY);
@@ -324,20 +427,23 @@ static int kosOpen(
     return SQLITE_CANTOPEN;
   }
   p->aBuffer = aBuf;
+  p->readonly = flags&SQLITE_OPEN_READONLY;
   if( flags&SQLITE_OPEN_MAIN_DB ){
     struct stat s;
     char *mapping;
     if( fstat(p->fd, &s) ){
-      close(p->fd);
+      kosClose(pFile);
       return SQLITE_IOERR_FSTAT;
     }
-    sqlite3_snprintf(sizeof(p->reservation), p->reservation, "sqlite_%x_%x",
+    sqlite3_snprintf(sizeof(p->region), p->region, "sqlite_%x_%x",
                      s.st_dev, s.st_ino);
-    int rc = _ksys_shm_open(p->reservation, KSYS_SHM_CREATE, 4096, &mapping);
-    if( rc ){
-      close(p->fd);
+    int rc = _ksys_shm_open(p->region, KSYS_SHM_OPEN_ALWAYS|KSYS_SHM_WRITE,
+                            4096, &mapping);
+    if( !mapping ){
+      kosClose(pFile);
       return rc==10 ? SQLITE_BUSY : SQLITE_CANTOPEN;
     }
+    p->table = (KosLockTable*)mapping;
   }
   if( flags&SQLITE_OPEN_DELETEONCLOSE ){
     p->removeOnClose = sqlite3_mprintf("%s", zName);

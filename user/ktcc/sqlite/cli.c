@@ -82,12 +82,18 @@ int main(int argc, char **argv)
         return 0;
     }
     if (argc==2 && !strcmp(argv[1],"--help")) {
-        puts("sqlite [database [SQL | -read script.sql]]");
+        puts("sqlite [-readonly] [database [SQL | -read script.sql]]");
         return 0;
+    }
+    int flags=SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE;
+    if (argc>1 && (!strcmp(argv[1],"-readonly") || !strcmp(argv[1],"--readonly"))) {
+        flags=SQLITE_OPEN_READONLY;
+        ++argv;
+        --argc;
     }
     const char *name=argc>1?argv[1]:":memory:";
     sqlite3 *db=NULL;
-    if (sqlite3_open(name,&db)!=SQLITE_OK) {
+    if (sqlite3_open_v2(name,&db,flags,NULL)!=SQLITE_OK) {
         fprintf(stderr,"Cannot open %s: %s\n",name,sqlite3_errmsg(db));
         sqlite3_close(db);
         return 1;

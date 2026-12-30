@@ -40,7 +40,7 @@ _ksys_draw_pixel,user/ktcc/include/sys/gui.h,ktcc-drawing.c
 _ksys_draw_text,user/ktcc/include/sys/gui.h,ktcc-box-archive.c ktcc-drawing.c
 _ksys_driver_control,user/ktcc/include/sys/ksys.h,ktcc-tmpdisk.c
 _ksys_end_draw,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-blitter.c ktcc-buf2d.c ktcc-drawing.c ktcc-drawlimits.c ktcc-inputbox.c ktcc-mouse.c ktcc-msgbox.c ktcc-ramdisk.c ktcc-window.c
-_ksys_exec,user/ktcc/include/sys/file.h,ktcc-file.c ktcc-terminate.c
+_ksys_exec,user/ktcc/include/sys/file.h,ktcc-file.c ktcc-sqlite.c ktcc-terminate.c
 _ksys_exit,user/ktcc/include/sys/gui.h,ktcc-tcclib.c ktcc-window.c
 _ksys_file_create,user/ktcc/include/sys/file.h,ktcc-dirkey.c ktcc-file.c
 _ksys_file_delete,user/ktcc/include/sys/file.h,ktcc-file.c

@@ -1,8 +1,9 @@
 # SQLite 3.36.0 on KolibriOS64
 
 Run `sqlite /data.db` from CMD or `term --exec /programs/sqlite.bin /data.db`
-from Run. The file is created on first write. With no database argument
-the console uses an in-memory database.
+from Run. By default the console creates the database if it is missing.
+Use `sqlite -readonly /data.db` to open an existing database for queries.
+With no database argument the console uses an in-memory database.
 
 ```text
 CREATE TABLE notes(id INTEGER PRIMARY KEY, body TEXT);
@@ -62,15 +63,28 @@ Use `--refresh` in place of `--check` to regenerate them. The script
 uses `tools/gen-ktcc.py --host-only` and fasm2. Pass `--host PATH` to reuse
 a standalone KTCC compiler built from the current sources.
 `tests/stage2-desktop/check-ktcc-sqlite.py` also compares the guest build
-against the original image, tests both link modes and validates the
-resulting FAT database with the host SQLite library.
+against the original image, tests both link modes, exercises concurrent
+clients and validates the resulting FAT database with the host SQLite
+library. Its recovery test exits a child after flushing dirty pages in an
+uncommitted transaction. The parent keeps a connection open, recovers the
+journal and checks that the interrupted update was rolled back.
 
-## Storage limits
+## Transactions and storage
 
-The engine is single-threaded and uses in-memory temporary storage.
-Each main database connection reserves a named region keyed by its
-normalized path. A second open of that path is refused until the first
-connection closes. Avoid aliases and concurrent access from other
-programs. There is no WAL support. The VFS flushes the journal through
-synchronous filesystem writes. K64 has no separate hardware cache barrier
-for this API, so power-loss durability has not been verified.
+The engine uses in-memory temporary storage. Each connection must remain
+on its opening thread. The engine is built with `SQLITE_THREADSAFE=0`, so
+use separate processes for concurrent calls. Connections using the K64
+VFS can share a database in rollback-journal mode. A reader can see the
+last committed version during a writer's reserved lock. Once the writer
+requests exclusive access, new readers receive `SQLITE_BUSY` until the
+writer commits or rolls back. If another reader blocks `COMMIT`, retry
+after it finishes or issue `ROLLBACK`. C clients can set a busy timeout
+with `sqlite3_busy_timeout`.
+
+The VFS keeps up to 128 active locks per database in a named shared page
+keyed by the volume and normalized path. Disk aliases with different path
+keys and programs that bypass the VFS do not participate in locking. Avoid
+renaming or replacing an open file. The VFS supports rollback journals
+only. It flushes journal data through synchronous filesystem writes. K64
+has no separate hardware cache barrier for this API, so power-loss
+durability has not been verified.

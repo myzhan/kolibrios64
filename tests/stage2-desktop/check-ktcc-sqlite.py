@@ -65,6 +65,9 @@ def check(work, bin_dir, require_upstream):
         ('!/p.bin', 0, 'PASS SQLite C bindings and truncation'),
         (cli+' /data.db', 0, 'inventory'),
         (cli+' /data.db "PRAGMA integrity_check;"', 0, 'ok'),
+        (cli+' -readonly /data.db "SELECT name FROM inventory WHERE id=1;"', 0, 'beta'),
+        (cli+' --readonly /data.db "DELETE FROM inventory;"', 1, 'SQL error 8:'),
+        (cli+' -readonly /missing.db "SELECT 1;"', 1, 'Cannot open /missing.db'),
     ]
     commands = [case[0] for case in cases]
     interaction = b'.tables\n.schema\nSELECT count(*)\nFROM inventory;\n.quit\n\x04'
@@ -73,6 +76,8 @@ def check(work, bin_dir, require_upstream):
     for (cmd, status, expected), (actual, output) in zip(cases, results, strict=True):
         if actual!=status or expected.encode() not in output.replace(b'\r',b''):
             raise AssertionError((cmd, actual, output[:1024]))
+        if cmd == '!/p.bin':
+            assert b'PASS SQLite transactions and hot journal recovery' in output, output
         if cmd == cli+' /data.db':
             assert b'CREATE TABLE inventory' in output and b'2\n' in output.replace(b'\r',b''), output
     disk = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
@@ -86,6 +91,7 @@ def check(work, bin_dir, require_upstream):
     assert shipped[24:32]==b'CMDIPC64' and shipped[224:]==rebuilt[224:]
     assert rebuilt==lzma.decompress((ROOT/'user/ktcc/sqlite/cli.img.xz').read_bytes())
     assert not any(e.name.upper().endswith('-JOURNAL') for e in disk.readdir('/'))
+    assert not any(e.name.upper() in ('MISSING.DB', 'TRUNCATE.JRN') for e in disk.readdir('/'))
     database = work/'data.db'
     database.write_bytes(disk.read('/DATA.DB'))
     assert database.read_bytes().startswith(b'SQLite format 3\x00')
@@ -93,7 +99,7 @@ def check(work, bin_dir, require_upstream):
         assert db.execute('PRAGMA integrity_check').fetchone() == ('ok',)
         assert db.execute('SELECT * FROM inventory ORDER BY id').fetchall() == [
             (1, 'beta', b'\0\x01\xff'), (4294967297, '中文', bytes(9000))]
-    print('PASS KTCC guest SQLite build, CLI, two link modes, SQL extensions and host database integrity')
+    print('PASS KTCC guest SQLite build, CLI, two link modes, transactions, hot journal recovery and host database integrity')
 
 
 if __name__ == '__main__':
