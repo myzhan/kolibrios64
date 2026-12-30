@@ -24,6 +24,10 @@ static int key_pair(enum KSYS_SCANCODES key, int extended)
 {
     if (extended && !expect(KSYS_SCANCODE_EXT << 8)) return 0;
     if (!expect(key << 8)) return 0;
+    if (key == KSYS_SCANCODE_LCTRL || key == KSYS_SCANCODE_EXT_RCTRL) {
+        unsigned ctrl = _ksys_get_control_key_state() & (KSYS_CONTROL_LCTRL|KSYS_CONTROL_RCTRL);
+        if (ctrl != (extended ? KSYS_CONTROL_RCTRL : KSYS_CONTROL_LCTRL)) return 0;
+    }
     if (extended && !expect(KSYS_SCANCODE_EXT << 8)) return 0;
     return expect((key | 0x80) << 8);
 }
@@ -101,6 +105,7 @@ int main(void)
     CHECK(key_pair(KSYS_SCANCODE_EXT_NUMPAD_ENTER, 1));
     CHECK(key_pair(KSYS_SCANCODE_LCTRL, 0));
     CHECK(key_pair(KSYS_SCANCODE_EXT_RCTRL, 1));
+    CHECK(!(_ksys_get_control_key_state() & (KSYS_CONTROL_LCTRL|KSYS_CONTROL_RCTRL)));
     CHECK(key_pair(KSYS_SCANCODE_F11, 0));
 
     /* A minimized subscriber receives modifier-only, make and break

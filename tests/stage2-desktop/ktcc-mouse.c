@@ -43,6 +43,11 @@ int main(void)
     mouse(KSYS_MOUSE_SET_DOUBLE_CLICK_DELAY, delay);
     _ksys_set_window_title("Ready");
     CHECK(key('p'));
+    CHECK(!_ksys_center_mouse());
+    ksys_pos_t center = _ksys_get_mouse_pos(KSYS_MOUSE_SCREEN_POS);
+    ksys_pos_t screen = _ksys_screen_size();
+    CHECK(center.x == (screen.x+1)/2 && center.y == (screen.y+1)/2);
+    CHECK(_ksys_set_mouse_settings(KSYS_MOUSE_SET_POS, 65535u) != 0);
     CHECK(!_ksys_set_mouse_pos(240, 210));
     CHECK(_ksys_set_mouse_pos(65535, 0));
     ksys_pos_t pos = _ksys_get_mouse_pos(KSYS_MOUSE_SCREEN_POS);
@@ -76,6 +81,22 @@ int main(void)
     CHECK(!_ksys_delete_cursor(raw) && !_ksys_set_cursor(0));
     _ksys_set_window_title("Arrow");
 
+    /* Original 37.7 consumes the two signed 16-bit counters together.
+       Reading a vertical up event must not borrow from horizontal. */
+    for (int i=0; i<2; ++i) {
+        unsigned value=0;
+        for (int wait=0; !value && wait<1000; ++wait) {
+            _ksys_delay(1);
+            value=_ksys_get_mouse_wheels();
+        }
+        if (value != (i ? 0xffffu : 1u)) {
+            unsigned failure[3] = {__LINE__, i, value};
+            k64_call(11,0,(long)"/fail.dat",(long)failure,sizeof failure);
+            return 1;
+        }
+        CHECK(!_ksys_get_mouse_wheels());
+        _ksys_set_window_title(i ? "WheelUp" : "WheelDown");
+    }
     CHECK(buttons(1));
     CHECK(mouse(KSYS_MOUSE_SIM_STATE, 32));
     CHECK(!mouse(KSYS_MOUSE_SIM_STATE, 6) && buttons(7));

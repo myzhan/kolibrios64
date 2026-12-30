@@ -85,7 +85,13 @@ def check(work, bin_dir):
                                           ('ctrl_r-f6', 'f7')), 1):
                 stage(index)
                 for key in keys:
-                    ui.key(key)
+                    if key in ('ctrl', 'ctrl_r'):
+                        # Hold the key until the C client can query the live
+                        # modifier bits independently from queued scan codes.
+                        suite['setup']['RUNTIME']['monitor'](art, f'sendkey {key} 750')
+                        time.sleep(1)
+                    else:
+                        ui.key(key)
             stage(4)
             print('PASS', mode, 'KTCC layout tables, independent languages, USB ASCII,')
             print('     106 scan codes, keypad, E0 make/break and background hotkey snapshots')

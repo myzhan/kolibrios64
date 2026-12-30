@@ -58,6 +58,18 @@ int main(void) {
     ksys70_status_t r;
     ksys_bdfe_t info;
     ksys70_t k={0};
+    /* Exercise the installed inline entry points alongside the original
+       stdio callers. Preserve a nonempty directory across failed deletes. */
+    CHECK(!_ksys_mkdir("/move one"));
+    CHECK(_ksys_mkdir("/move one")!=0);
+    CHECK(!_ksys_file_create("/move one/f"));
+    CHECK(_ksys_file_delete("/move one")!=0);
+    CHECK(!_ksys_file_rename("/move one","/renamed"));
+    CHECK(_ksys_file_rename("/move one/f","/orphan")==5);
+    CHECK(!_ksys_file_rename("/renamed/f","/renamed/long file.txt"));
+    CHECK(!_ksys_file_delete("/renamed/long file.txt"));
+    CHECK(_ksys_file_delete("/renamed/long file.txt")==5);
+    CHECK(!_ksys_file_delete("/renamed"));
     CHECK(!original_mkdir("/work"));
     original_setcwd("/work");
     int need=_ksys_getcwd(buf,sizeof(buf));

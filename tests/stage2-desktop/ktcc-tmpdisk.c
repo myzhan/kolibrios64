@@ -46,6 +46,21 @@ int main(void)
 {
     ksys_drv_hand_t driver = _ksys_load_driver("tmpdisk");
     assert(driver != 0);
+    assert(!_ksys_load_driver_opt("/sys/drivers/absent.sys", ""));
+    assert(_ksys_load_driver_opt("/SYS/DRIVERS/tmpdisk.sys", "check") == driver);
+    /* Cross the 1 KiB native debug writer limit. Check the snapshot
+       without taking any records away from the shared board reader. */
+    static char message[1026];
+    static unsigned char board[8192 * 2];
+    memset(message, 'K', 1024);
+    message[1024]='!';
+    _ksys_debug_puts(message);
+    long records=k64_call(13,38,(long)board,sizeof board,0);
+    assert(records>=1025 && records<=8192);
+    for(int i=0;i<1025;i++) {
+        unsigned long p=(records-1025+i)*2;
+        assert(board[p]==1 && board[p+1]==message[i]);
+    }
     check_ioctl(driver);
     assert(sectors(5) == 67584);
     assert(tmpdisk_create(driver, 5, 67585) == TMPDISK_INVALID_ID);

@@ -50,6 +50,10 @@ def check(work, bin_dir):
                     data = fat['Fat32'](disk.read_bytes(), long_names=True).read('/FAIL.DAT')
                 except fat['Fat32Error']:
                     data = None
+                if data and len(data)==12:
+                    step = int.from_bytes(data[4:8], 'little')
+                    value = int.from_bytes(data[8:], 'little')
+                    raise AssertionError(f'wheel step {step}, read {value:#010x}')
                 if data:
                     raise AssertionError(f"ktcc-mouse.c failed on line {int.from_bytes(data, 'little')}")
                 raise
@@ -65,6 +69,11 @@ def check(work, bin_dir):
         ui.key('d')
         state('Arrow', cursor['arrow']())
         print('PASS KTCC mouse settings, CUR file, memory, raw hotspots and stale handles')
+        # QEMU HMP's Z axis is positive up. The guest ABI is positive down.
+        for delta, title in ((-1, 'WheelDown'), (1, 'WheelUp')):
+            setup['RUNTIME']['monitor'](art, f'mouse_move 0 0 {delta}')
+            state(title)
+        print('PASS pointer centering, both vertical wheel directions and consume-on-read')
         setup['RUNTIME']['monitor'](art, 'mouse_button 1')
         state('USB')
         setup['RUNTIME']['monitor'](art, 'mouse_button 0')

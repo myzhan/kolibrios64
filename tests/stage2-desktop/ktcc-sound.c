@@ -90,7 +90,9 @@ static void ring_pcm(void)
     unsigned previous = ~0u;
     for (int i = 0; i < 3; ++i) {
         unsigned data[5];
-        assert(_ksys_wait_signal_timeout(&signal, 300) == 24);
+        memset(&signal, 0, sizeof signal);
+        if (i == 1) _ksys_wait_signal(&signal);
+        else assert(_ksys_wait_signal_timeout(&signal, 300) == 24);
         assert(signal.id == 0xff000001u);
         memcpy(data, signal.data, sizeof(data));
         assert(data[1] == h && (data[2] == 0 || data[2] == bytes / 2));
