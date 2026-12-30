@@ -92,6 +92,13 @@ entry:
         jz      .end_text
         cmp     al,bl
         je      .quoted_end
+        cmp     al,13                  ; accept CRLF from text files and scripts
+        jne     .slash
+        cmp     byte [rsi],10
+        je      .newline
+        mov     al,10
+        jmp     .store
+.slash:
         cmp     al,92
         jne     .store
         mov     ah,[rsi]
@@ -121,22 +128,12 @@ entry:
         jnz     .bad
         jmp     .submit
 .quoted_end:
-        ; The original test_ctrl app places Idcp directly after the quote.
-        cmp     byte [rsi],' '
-        jne     .flag
-.options:
-        call    skip_spaces
-        lodsb
-        test    al,al
-        jz      .submit
-        cmp     al,'-'
-        jne     .bad
+        ; Notify 3 parse_flags scans the entire suffix: both 'text'Idcp
+        ; and 'text' I d -cp are valid. Unquoted input remains plain text.
 .flag:
         lodsb
         test    al,al
         jz      .submit
-        cmp     al,' '
-        je      .options
         cmp     al,'d'
         je      .pin
         cmp     al,'c'
@@ -182,8 +179,7 @@ entry:
 .empty:
         cmp     r14d,SYSTEM_NOTICE_POST
         jne     .bad
-        mov     dword [request+NOTICE_REQ_ICON],6
-        mov     dword [request+NOTICE_REQ_FLAGS],NOTICE_TITLE
+        mov     dword [request+NOTICE_REQ_FLAGS],NOTICE_TITLE or NOTICE_PIN
         lea     rsi,[usage]
         mov     ecx,usage.end-usage
         rep     movsb
@@ -277,8 +273,17 @@ write_handle:
         ret
 
 icons db 'AEWONIFCMDS'
-usage db 'Notify 3',10,'@notify "Text" -dtI',10,'d: pin  c: no click  t: title  p: progress'
+; The original help stays visible until clicked. Group all eleven icons
+; into the eight available rows of a single native notification.
+usage db 'NOTIFY 3',10,'@notify "Text" -dtI',10
+      db 'd disable timeout   c disable click',10
+      db 't title   p progress (p0-p100)',10
+      db 'A application   E error   W warning',10
+      db 'O ok   N network   I info   F folder',10
+      db 'C component   M mail   D download',10
+      db 'S audio player'
 .end:
+assert usage.end-usage <= NOTICE_TEXT_MAX
 
 include 'notify.inc'
 include 'controller.inc'
