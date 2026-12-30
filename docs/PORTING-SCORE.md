@@ -2,7 +2,15 @@
 
 以原版 `8d5545ae7` 为参照。为避免几百项编译器回归掩盖一个未解决的实机故障，暂定系统、驱动、工具链、应用和 NEC8 各占 20 分。每组 10 项，每项 2 分。通过得满分，失败或缺少证据得零分。总分表示这 50 项的验收进度，无法推算所有原版行为的实现比例或剩余工时。扩充清单时另开版本，保留旧分母。
 
-自动项取 [6d17b75 的完整回归](https://github.com/myzhan/kolibrios64/actions/runs/52760838125)，同一行的检查必须全部通过。按名称去重，宿主 99/99、桌面 501/502、存储 108/108、平台 27/27、网络 54/54。这里的分组是 CI 调度分组。工具链第 10 项已在 `1a63e1a` 后通过本地复测，等远端通过再计。手工项按最近一次可见的真机反馈或对照记录更新。仿真结果只计入前四组。
+自动项取同一轮完整回归，同一行的检查必须全部通过。手工项按最近一次可见的真机反馈或对照记录更新。仿真结果只计入前四组。按相同手工记录回算，分数沿用 v1 清单。
+
+| 已结束的回归 | 单项通过 | 验收项 | 得分 | 失败的回归检查 |
+| --- | ---: | ---: | ---: | --- |
+| [44374e7](https://github.com/myzhan/kolibrios64/actions/runs/52715791871) | 786/788 | 34/50 | 68 | bcc-lib、ktcc-blitter |
+| [6d17b75](https://github.com/myzhan/kolibrios64/actions/runs/52760838125) | 789/790 | 35/50 | 70 | ktcc-file-storage |
+| [31af219](https://github.com/myzhan/kolibrios64/actions/runs/52763602858) | 790/792 | 34/50 | 68 | ntfs-rename、ktcc-file-storage |
+
+当前表对应 `31af219`。宿主 99/99、桌面 503/504、存储 107/108、平台 27/27、网络 54/54。CI 的分组用于分配任务。NTFS 改名测试在输入命令时漏了首字母，尚未运行该步文件操作。文件流测试在包含头文件时触发对齐断言。两项已分别在 `0e39239` 和 `1a63e1a` 后通过本地复测，待新版远端回归确认。一次检查失败表示验收未通过，不足以断定被测功能失效。
 
 | 组别 | 验收项 | 状态 | CI 检查名或手工证据 |
 | --- | --- | --- | --- |
@@ -11,7 +19,7 @@
 | 系统 | 多核调度、线程与互斥 | 通过 | smp native-smp-parallel-4 mutex-four |
 | 系统 | 进程保护和通信 | 通过 | protection ipc |
 | 系统 | FAT32、长路径、目录复制 | 通过 | stage2-fs fat32_model long-paths native-directory-copy |
-| 系统 | NTFS 文件复制、改名和删除 | 通过 | ntfs-copy ntfs-rename ntfs-delete |
+| 系统 | NTFS 文件复制、改名和删除 | 失败 | ntfs-copy ntfs-rename ntfs-delete |
 | 系统 | DHCP 续租和 TCP 双向连接 | 通过 | dhcp-boot dhcp-renew tcp-active tcp-listen |
 | 系统 | 窗口层次、重绘和任务栏 | 通过 | window-control window-shape refresh-screen taskbar-tray |
 | 系统 | 130 个 ksys 入口逐项对照正常与错误返回 | 待验 | 手工，当前 130/130 同名，缺逐项行为对照表 |
@@ -57,4 +65,4 @@
 | NEC8 | 本机模拟音频输出 | 待验 | 手工，缺独立播放记录 |
 | NEC8 | 4K 中英文文字平滑且清晰 | 待验 | 手工，曾反馈锯齿，缺新版实机反馈 |
 
-运行 `python3 tools/porting-score.py` 复算。用 `--logs` 指向同一轮 GitHub Actions 日志 ZIP 或其解压目录可重算自动项，核实差异后再更新表中状态、链接与统计。实机项只依据真机记录更新。[验收范围](PORTING-32TO64.md#11-复刻验收范围)和[显示计时定义](DISPLAY-PERFORMANCE.md)。
+运行 `python3 tools/porting-score.py` 复算。用 `--logs` 指向同一轮 GitHub Actions 日志 ZIP 或其解压目录可重算自动项。工具核对 15 个分组的检出版本和日志结尾，输出分组统计和失败检查。核实差异后再更新表中状态、链接与统计。实机项只依据真机记录更新。[验收范围](PORTING-32TO64.md#11-复刻验收范围)和[显示计时定义](DISPLAY-PERFORMANCE.md)。

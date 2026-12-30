@@ -10,11 +10,16 @@ TABLE = Path(__file__).resolve().parents[1] / 'docs/PORTING-SCORE.md'
 GROUPS = ('系统', '驱动', '工具链', '应用', 'NEC8')
 SHARDS = {'host': 3, 'qemu-desktop': 6, 'qemu-storage': 2, 'qemu-platform': 1, 'qemu-network': 3}
 JOB = re.compile(r'\d+_Regression \(([\w-]+) (\d+)_(\d+)\)\.txt')
+# Each job checks out this repository first, followed by fasm2 and
+# (in desktop jobs) the upstream 32-bit tree. Use only the first SHA.
+HEAD = re.compile(rb'^\S+Z ([a-f0-9]{40})\r?$', re.M)
 RESULT = re.compile(rb'^\S+Z (PASS|FAIL) ([\w.-]+)\r?$', re.M)
 
 
 def read_checks(names, read):
     checks = {}
+    revision = None
+    suites = {suite: Counter() for suite in SHARDS}
     expected = {(suite, part, count) for suite, count in SHARDS.items()
                 for part in range(1, count + 1)}
     for name in names:
@@ -23,7 +28,15 @@ def read_checks(names, read):
             continue
         suite, part, count = match.groups()
         key = suite, int(part), int(count)
-        results = RESULT.findall(read(name))
+        log = read(name)
+        head = HEAD.search(log)
+        if not head or b'Cleaning up orphan processes' not in log:
+            raise ValueError(f'无法核实检出版本或日志结尾 {name}')
+        if revision is None:
+            revision = head[1].decode()
+        elif revision != head[1].decode():
+            raise ValueError(f'检出版本不一致 {name}')
+        results = RESULT.findall(log)
         if key not in expected or not results:
             raise ValueError(f'重复、未知或空分组 {name}')
         expected.remove(key)
@@ -32,9 +45,10 @@ def read_checks(names, read):
             if label in checks:
                 raise ValueError(f'重复检查 {label}')
             checks[label] = status == b'PASS'
+            suites[suite][status] += 1
     if expected:
         raise ValueError(f'缺少分组 {sorted(expected)}')
-    return checks
+    return revision, suites, checks
 
 
 def load(path):
@@ -48,13 +62,21 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--logs', type=Path, help='Actions log ZIP or extracted directory')
     args = parser.parse_args()
-    checks = load(args.logs) if args.logs else None
     counts = {group: Counter() for group in GROUPS}
-    if checks is not None:
-        print(f'CI {sum(checks.values())}/{len(checks)}')
-    for row in TABLE.read_text().splitlines():
-        if not row.startswith('| ') or row.startswith(('| 组别 ', '| ---')):
-            continue
+    checks = None
+    if args.logs:
+        revision, suites, checks = load(args.logs)
+        print(f'CI {sum(checks.values())}/{len(checks)}  {revision}')
+        for suite, results in suites.items():
+            print(f"  {suite} {results[b'PASS']}/{sum(results.values())}")
+        for label, passed in sorted(checks.items()):
+            if not passed:
+                print(f'  FAIL {label}')
+    rows = TABLE.read_text().splitlines()
+    start = rows.index('| 组别 | 验收项 | 状态 | CI 检查名或手工证据 |') + 2
+    for row in rows[start:]:
+        if not row.startswith('| '):
+            break
         group, title, recorded, evidence = (s.strip() for s in row.strip('|').split('|'))
         if recorded not in ('通过', '失败', '待验'):
             raise ValueError(row)
