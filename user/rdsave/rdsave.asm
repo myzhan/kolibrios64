@@ -12,6 +12,8 @@ include '../common/system.inc'
 include '../common/disk.inc'
 include '../common/screen.inc'
 include '../common/events.inc'
+include '../common/volumes.inc'
+INI_BYTES = 16384
 SYS_MUTATE = 11
 STREAM_BEGIN = 6
 STREAM_APPEND = 7
@@ -24,16 +26,35 @@ path rb 128
 status rq 1
 size_bytes rq 1
 generation rq 1
+media_generation rq 1
 offset rq 1
 volumes rd 1
 path_len rd 1
 editing rb 1
 replace_text rb 1
 busy rb 1
+hidden rb 1
+ini rb INI_BYTES
 end virtual
 
 start:
         cld
+        ; END/light passes a single h for noninteractive autosave. Do
+        ; not treat arbitrary filenames starting with h as that switch.
+        movzx   eax, word [rdi]
+        or      al, 0x20
+        cmp     eax, 'h'
+        jne     .interactive
+        mov     byte [hidden], 1
+        mov     edi, SYSTEM_WINDOW_VISIBLE
+        xor     esi, esi
+        mov     eax, SYS_SYSTEM
+        syscall
+        test    rax, rax
+        jnz     .write_failed
+        call    query
+        jmp     .settings
+.interactive:
         push    rdi
         set_native_caption caption
         mov     eax, SYS_SYSTEM
@@ -50,6 +71,13 @@ start:
         pop     rsi
         cmp     byte [rsi], 0
         jne     .argument
+.settings:
+        ; Respect the original [RDSave] path, including subdirectories.
+        ; A broken configuration must not silently choose a different
+        ; output file for a hidden save.
+        call    load_settings
+        test    eax, eax
+        jnz     .configured
         lea     rsi, [default_path]
         lea     rdi, [path]
         mov     ecx, 127
@@ -61,16 +89,31 @@ start:
         bsf     eax, ecx
         add     al, '0'
         mov     [path], al
-        jmp     .draw
+.configured:
+        cmp     byte [hidden], 0
+        je      .draw
+        cmp     byte [path], 0
+        je      .invalid_path
+        jmp     .save
 .argument:
         lea     rdi, [path]
         mov     ecx, 127
         call    copy_bounded_text
         mov     [path_len], eax
-        jmp     .save
+        ; A truncated argument may refer to an unrelated existing file.
+        cmp     byte [rsi+rax], 0
+        je      .save
+        mov     byte [path], 0
+        mov     dword [path_len], 0
+        lea     rbp, [bad_path]
+        jmp     .message
 .draw:
+        cmp     byte [hidden], 0
+        jne     .background
         call    paint
 .wait:
+        cmp     byte [hidden], 0
+        jne     .copy
         mov     edi, EVENT_MASK
         mov     rsi, EVENT_FOREVER
         cmp     byte [busy], 0
@@ -101,7 +144,7 @@ start:
         cmp     rax, -12
         je      .changed
         test    rax, rax
-        js      .failed
+        jle     .failed
         mov     rbx, rax
         mov     rdx, rax
         lea     rsi, [buffer]
@@ -207,6 +250,8 @@ start:
         cmp     eax, '/fd/'
         jne     .file
         lea     rbp, [bad_path]
+        cmp     byte [hidden], 0
+        jne     .message                ; never implicitly overwrite a floppy
         cmp     dword [path_len], 5
         jne     .message
         movzx   esi, byte [path+4]
@@ -226,14 +271,17 @@ start:
         cmp     dword [volumes], 0
         je      .draw
         lea     rbp, [bad_path]
-        cmp     byte [path+1], ':'
-        jne     .message
-        cmp     byte [path+2], '/'
+        cmp     byte [path], '/'
+        je      .resolve
+        cmp     word [path+1], ':/'
         jne     .message
         cmp     byte [path+3], 0
         je      .message
-        movzx   eax, byte [path]
-        sub     eax, '0'
+.resolve:
+        lea     rsi, [path]
+        mov     edi, VOLUMES_PATH
+        mov     eax, SYS_VOLUMES
+        syscall
         cmp     eax, DISK_MAX_VOLUMES
         jae     .message
         bt      [volumes], eax
@@ -241,6 +289,8 @@ start:
         lea     rsi, [path]
         xor     edx, edx
         mov     edi, STREAM_BEGIN
+        bts     rdi, MUTATE_CHECK_MEDIA_BIT
+        mov     r8, [media_generation]
         mov     eax, SYS_MUTATE
         syscall
         test    rax, rax
@@ -273,8 +323,92 @@ start:
 .message:
         mov     [status], rbp
         jmp     .draw
+.background:
+        cmp     byte [busy], 0
+        jne     .copy
+        mov     rax, [status]
+        lea     rcx, [saved]
+        xor     edi, edi
+        cmp     rax, rcx
+        je      .return
+        lea     rcx, [no_image]
+        inc     edi
+        cmp     rax, rcx
+        je      .return
+        lea     rcx, [no_target]
+        inc     edi
+        cmp     rax, rcx
+        je      .return
+        lea     rcx, [bad_path]
+        cmp     rax, rcx
+        je      .invalid_path
+        lea     rcx, [modified]
+        cmp     rax, rcx
+        jne     .write_failed
+        mov     edi, 5
+        jmp     .return
+.invalid_path:
+        mov     edi, 3
+        jmp     .return
+.write_failed:
+        mov     edi, 4
+.return:
+        mov     eax, SYS_EXIT
+        syscall
+        ud2
+
+load_settings:
+        lea     rdi, [app_ini]
+        call    .read
+        cmp     rax, -3
+        jne     .loaded
+        lea     rdi, [legacy_ini]
+        call    .read
+        cmp     rax, -3
+        je      .default
+.loaded:
+        test    rax, rax
+        js      .bad
+        mov     ecx, eax
+        lea     rdi, [ini]
+        lea     rsi, [rd_section]
+        lea     rdx, [path_key]
+        call    ini_value
+        jc      .default
+        test    ecx, ecx
+        jz      .default
+        cmp     ecx, 127
+        ja      .bad
+        mov     rdi, rsi
+        mov     edx, ecx
+        xor     eax, eax
+        repne scasb
+        je      .bad
+        mov     [path_len], edx
+        mov     ecx, edx
+        lea     rdi, [path]
+        rep movsb
+        mov     byte [rdi], 0
+        mov     eax, 1
+        ret
+.bad:
+        lea     rax, [bad_path]
+        mov     [status], rax
+        mov     eax, -1
+        ret
+.default:
+        xor     eax, eax
+        ret
+.read:
+        lea     rsi, [ini]
+        mov     edx, INI_BYTES
+        jmp     load_bounded
 
 query:
+        mov     edi, VOLUMES_SNAPSHOT
+        mov     eax, SYS_VOLUMES
+        syscall
+        mov     [media_generation], r9
         mov     dword [volumes], 0
         xor     esi, esi
         mov     edi, SYSTEM_RAMDISK_READ
@@ -350,6 +484,11 @@ quit:
 
 include '../common/canvas.inc'
 include '../common/fileio.inc'
+include '../common/ini.inc'
+app_ini db '/SYS/SETTINGS/APP.INI',0
+legacy_ini db '/SETTINGS/APP.INI',0
+rd_section db 'RDSave',0
+path_key db 'path',0
 caption db 'RDsave 1.44'
 .end:
 label_path db 'RAM-drive will be saved as',0
