@@ -109,12 +109,18 @@ fixture_motion_4k:
         ; and right boundaries bisect two different bitmap words.
         mov     r15d,238*124-193*33
         call    .wide
-        mov     rax,rbp
-        call    app_motion_invalidate
-        mov     byte [rbp+window_dirty],0
+        cmp     dword [fixture_motion_direct],0
+        jne     .bad
+        cmp     byte [rbp+window_dirty],0
+        jne     .bad
         add     r12d,4
         add     r13d,2
+        ; The live paint learned the new band. On the very next move
+        ; metadata must recover its interior and both boundaries.
+        mov     r15d,238*124-(193*33-191*31)
         call    .wide
+        cmp     dword [fixture_motion_direct],193*33-191*31
+        jne     .bad
         add     r12d,4
         add     r13d,2
         ; The 191x31 interior of the 193x33 union stays unchanged.
@@ -142,6 +148,8 @@ fixture_motion_4k:
         sub     r13d,2
         mov     r15d,237*123-193*33
         call    .wide
+        cmp     dword [fixture_motion_direct],0
+        jne     .bad
         sub     r12d,4
         sub     r13d,2
         mov     r15d,237*123
@@ -154,6 +162,8 @@ fixture_motion_4k:
         ; on the positive key without counting the surviving bits twice.
         mov     r15d,238*124
         call    .wide
+        cmp     dword [fixture_motion_direct],0
+        jne     .bad
         call    app_drag_release
         ; Two columns of colored panels with a horizontal boundary
         ; and a third region using the former 32-bit invalid marker.
@@ -216,9 +226,8 @@ fixture_motion_4k:
         mov     r12d,23
         mov     r15d,235*124-2
         call    .warm
-        mov     rax,rbp
-        call    app_motion_invalidate
-        mov     byte [rbp+window_dirty],0
+        cmp     byte [rbp+window_dirty],0
+        jne     .bad
         mov     dword [app_motion_dx],-16
         mov     r12d,7
         mov     r15d,235*124-2
@@ -325,9 +334,8 @@ fixture_motion_4k:
         call    .cold
         cmp     dword [fixture_motion_direct],238*124-3
         jne     .bad
-        mov     rax,rbp
-        call    app_motion_invalidate
-        mov     byte [rbp+window_dirty],0
+        cmp     byte [rbp+window_dirty],0
+        jne     .bad
         inc     r12d
         call    .warm
         cmp     dword [fixture_motion_direct],238*124-3
@@ -335,6 +343,30 @@ fixture_motion_4k:
         inc     r12d
         call    .warm
         cmp     dword [fixture_motion_direct],238*124
+        jne     .bad
+        ; Restore just the first pixel of tile 2. With dx=1 the old
+        ; destination intersects the edit only in tile 1. Tile 2's copy
+        ; is still valid, tile 1 must be compared and then retained.
+        mov     rdi,[rbp+window_pixels]
+        xor     dword [rdi+(64*3821+32)*4],0x44000000
+        mov     byte [rbp+window_dirty],2
+        mov     dword [rbp+window_damage_x],32
+        mov     dword [rbp+window_damage_x2],33
+        mov     dword [rbp+window_damage_y2],65
+        inc     r12d
+        call    .cold
+        cmp     dword [fixture_motion_direct],238*124-2
+        jne     .bad
+        cmp     byte [rbp+window_dirty],0
+        jne     .bad
+        inc     r12d
+        call    .warm
+        cmp     dword [fixture_motion_direct],238*124-1
+        jne     .bad
+        inc     r12d
+        mov     r15d,1
+        call    .warm
+        cmp     dword [fixture_motion_direct],238*124-1
         jne     .bad
         call    app_drag_release
         lea     rsi,[.ok]
@@ -361,8 +393,6 @@ fixture_motion_4k:
 .wide:
         sub     rsp,40
         call    .warm
-        cmp     dword [fixture_motion_direct],0
-        jne     .bad
         app_enter
         lea     rsi,[.band_text]
         call    com1_puts

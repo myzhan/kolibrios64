@@ -13,6 +13,7 @@ assert DISPLAY_MAX_HEIGHT < 32768
 ; Append the maps to the circular snapshot, without reducing the maximum
 ; supported grab size. A failed optional grow leaves the snapshot usable.
 app_motion_reserve:
+        mov     dword [app_motion_reseed],0
         mov     byte [app_motion_repair],0
         mov     qword [app_motion_colors],0
         mov     qword [app_motion_maps],0
@@ -137,6 +138,10 @@ app_motion_begin:
         ; A large edit leaves holes in every translation. The first
         ; paint repairs the color table, so other directions can use
         ; those new descriptions before reading any pixel data.
+        ; During a live edit this paint still compares against the OLD
+        ; destination. Defer this slot's reseed until the next clean move.
+        cmp     byte [rbp+window_dirty],0
+        jne     .done
         mov     ecx,[app_motion_slot]
         btr     [app_motion_reseed],ecx
         jnc     .done
@@ -156,7 +161,10 @@ app_motion_begin:
 .append:
         inc     dword [app_motion_count]
 .slot:
+        cmp     byte [rbp+window_dirty],0
+        jne     @f
         btr     [app_motion_reseed],ecx
+@@:
         mov     [app_motion_slot],ecx
         mov     dword [app_motion_credit+rcx*4],0
         mov     [app_motion_keys+rcx*4],r8d
@@ -182,6 +190,32 @@ app_motion_begin:
 ; The synchronous tile dispatch has joined every worker. Other windows,
 ; held grabs and partial client updates must never use this job's map.
 app_motion_end:
+        ; Only a partial update successfully admitted by app_motion_begin
+        ; can publish a recording map while dirty. A reset or a missed
+        ; capture leaves consumption to the ordinary window cleanup.
+        cmp     byte [rbp+window_dirty],2
+        jb      .finish
+        cmp     qword [app_motion_record],0
+        je      .finish
+        app_enter
+        mov     r13d,[app_motion_slot]
+        mov     rdi,[app_motion_record]
+        movzx   r14d,byte [rbp+window_dirty]
+        dec     r14d
+        lea     rsi,[rbp+window_damage_x]
+        ; The source descriptions now describe the new client. Only the
+        ; active map has gained transient decisions, and only where the old
+        ; destination overlaps D. Other maps were masked before dispatch.
+.moved:
+        mov     eax,[app_motion_dx]
+        mov     edx,[app_motion_dy]
+        call    app_motion_invalidate.erase
+        add     rsi,16
+        dec     r14d
+        jnz     .moved
+        mov     byte [rbp+window_dirty],0
+        app_leave
+.finish:
         mov     qword [app_motion_capture],0
         mov     byte [app_motion_active],0
         mov     qword [app_motion_record],0
@@ -372,9 +406,8 @@ app_motion_seed:
 
 ; RAX = grabbed client, preserved. A proof for (x,y) depends on both
 ; C(x,y) and C(x+dx,y+dy). Invalidate damage D and D-(dx,dy) for each
-; learned displacement. Only D affects the source descriptions. A dirty
-; move also runs this after painting: equality with a changed *old*
-; destination is safe for this frame but cannot become a future proof.
+; learned displacement. Only D affects the source descriptions.
+; app_motion_end handles the translated footprint after a dirty move.
 app_motion_invalidate:
         cmp     dword [app_motion_count],0
         je      .done
@@ -441,6 +474,7 @@ app_motion_invalidate:
         mov     dword [app_motion_reseed],(1 shl APP_MOTION_SLOTS)-1
         jmp     .out
 .reset:
+        mov     dword [app_motion_reseed],0
         mov     dword [app_motion_count],0
 .out:
         mov     rax,rbp
