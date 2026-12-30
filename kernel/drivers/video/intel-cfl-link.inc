@@ -208,6 +208,34 @@ cfl_poll:
         mov     [cfl_audio_hold_until],rax
         jmp     .out
 .sampled:
+        ; A complete LINK_BW_SET reply can disagree with the cached
+        ; route even with continuous HPD. Check the actual source before
+        ; using an old rate to train or waiting forever for it to return.
+        cmp     byte [cfl_sink],1
+        jne     .matched
+        assert cfl_pipe-cfl_port = 3
+        mov     r12d,[cfl_port]       ; port, lanes, depth, pipe
+        mov     ebp,[cfl_clock]
+        call    cfl_match_pipe
+        test    eax,eax
+        jz      .invalid
+        mov     [cfl_refresh],eax
+        cmp     ebp,[cfl_clock]
+        jne     .rebind
+        cmp     r12d,[cfl_port]
+        je      .matched
+.rebind:
+        ; A new source invalidates the retraining and audio permissions.
+        ; Read its own AUX route and lane lock before publishing a match.
+        call    cfl_monitor_start
+        jmp     .out
+.invalid:
+        mov     byte [cfl_active],0
+        mov     byte [cfl_frame_fault],CFL_FRAME_PATH
+        mov     word [cfl_link_config],0
+        mov     dword [cfl_sink],0
+        jmp     .out
+.matched:
         cmp     word [cfl_link_config], 0
         jne     .trusted
         call    cfl_arm

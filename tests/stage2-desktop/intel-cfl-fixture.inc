@@ -110,7 +110,8 @@ fixture_cfl_aux:
         ret
 .link:
         mov     dword [rsi], 0x40300000
-        mov     dword [rsi+4], 0x00148400
+        mov     eax,[fixture_link_reply]
+        mov     [rsi+4],eax
         ret
 .coding:
         mov     dword [rsi], 0x40300000
@@ -268,6 +269,8 @@ fixture_cfl:
         mov     ebp, 10
         jne     .failed
         call    fixture_aux_recovery
+        jc      .failed
+        call    fixture_cfl_rebind
         jc      .failed
         call    fixture_cursor
         jc      .failed

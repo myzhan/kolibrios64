@@ -75,6 +75,10 @@ NEC8 诊断盘在已识别的 Coffee Lake 原生 4K 桌面默认开启 Inset pan
 
 内核通过 [AUX 控制器](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_dp_aux.c)读取 [DPCD](https://github.com/torvalds/linux/blob/v6.6/include/drm/display/drm_dp.h) 接收能力、当前配置及各通道锁定和对齐状态。显示链路和音频 EDID 共用固件指定的 AUX 通道。定期读取 [SPT/CNP 热插拔状态](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_hotplug_irq.c)。仅在先前确认收发两端时钟、通道和帧格式一致，HPD 有效且使用 8b/10b 后才启用恢复写入。
 
+固件刚交接时，若核显、显存孔径和寄存器页均已通过检查，但还没有符合条件的 DP 管线，内核撤销临时映射并继续使用 GOP。在后续桌面轮询中依次间隔 0.1、0.25、0.5、1、2、4、8、16、32 秒重查，每次核对 PCI、BAR、显存布局和时钟。最多重试 9 次，按实际执行时间累计约 63.85 秒，调度延迟会延长这一时间。设备不再符合条件或映射不完整会提前停止。首次找到管线前不发 AUX 请求。超过上述窗口仍未识别的设备继续使用 GOP。
+
+接收端完整返回的速率或通道配置与缓存不符时，内核重新核对当前显示管线。源端确已变化时，重新读取该链路的 DPCD 和锁定状态。只有接收端报告变化时不会直接采信新速率。无法验证源端时撤销旧训练许可，待后续轮询重新确认。此路径沿用固件时序，不会主动切换显示模式。QEMU 模拟 8086:3E91 的延迟上电、时钟锁定、4K60 与 4K30 互换以及掉锁恢复，检查无训练写入和音频可用条件。真机等待链路的原因仍未确定。
+
 启动时从核显 PCI [ASLS](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/intel_pci_config.h#L95) 获取 [OpRegion](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_opregion.c#L904-L950)。只读取低 4 GiB 的 ACPI NVS 或可回收区域。优先检查外置 VBT，支持 2.0 绝对地址和 2.1 以后版本的相对偏移，再检查内置表。核对签名、长度和校验和后，从 [BDB 子设备](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_vbt_defs.h#L371-L480)解析外接 DP B、C、D 的 [AUX 映射](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_bios.c#L3276-L3321)。热插拔检测、信号驱动和 HDA 引脚仍对应物理端口。没有有效表时沿用同名通道。表内出现通道争用、同一端口多种映射或未支持的通道时，停用受影响端口的 AUX 访问，保留固件画面。
 
 每轮接收端采样先[预读一次 DPCD_REV](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/display/drm_dp_helper.c#L580-L603)，丢弃可能过时的首字节。整轮采样共享一次额外的硬件重试。对已结束的事务，[超时后直接重试，接收错误等待 400 微秒](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_dp_aux.c#L291-L329)。忙碌的控制器、拒绝或短回复不会触发这次重试。训练写入和 EDID 的 I²C 指针操作不使用该机制。未读全通道状态时，驱动不据此发起重新训练。
