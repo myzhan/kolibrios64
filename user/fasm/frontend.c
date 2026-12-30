@@ -3,7 +3,7 @@
 typedef unsigned char Byte;
 extern long native_call(long,long,long,long,long);
 extern long compile_source(const char *,const char *,unsigned long,const char *,const void *);
-extern const char *engine_version(void),*log_text(void),*pick_result(void);
+extern const char *engine_version(void),*log_text(void),*pick_result(void),*predefinition_rules(void);
 extern void open_file_dialog(void),present(int,int);
 extern unsigned long field_key(void),field_pointer(void);
 extern long text_clip_read(void *,unsigned long),text_clip_push(const char *,unsigned long);
@@ -217,7 +217,10 @@ typedef struct {
     unsigned console;
 } EngineOptions;
 static EngineOptions settings;
-static char initial[PATH+64],includes[PATH+16];
+/* Expanded startup text includes the fasm2 prelude, -i commands and the
+ * optional FASM 1 identifier comparison rules embedded in the binary. */
+static char initial[PATH*8],includes[PATH+16];
+static int token_definitions;
 static unsigned ninitial,ndirs;
 static int have_output;
 static void reset_options(int console) {
@@ -226,7 +229,7 @@ static void reset_options(int console) {
     settings.memory=1024*1024*1024;settings.console=console;
     settings.initial=initial;settings.dirs=includes;
     copy(initial,"include '/FASM/FASM2.INC'\n",sizeof initial);
-    ninitial=length(initial);ndirs=0;
+    ninitial=length(initial);ndirs=0;token_definitions=0;
 }
 static int add_option(char *buf,unsigned *pos,unsigned cap,const char *s,char end) {
     unsigned n=length(s);
@@ -465,6 +468,7 @@ static int usage(int status) {
               "  --include directory  Add an INCLUDE directory (repeatable)\r\n"
               "  -p passes   -e errors   -r stack depth   -m KiB\r\n"
               "  -v 0|1|2    Diagnostic trace level    -n  No logo or summary\r\n"
+              "  -dNAME=VALUE  Define a text symbol (repeatable)\r\n"
               "  -d          Emit KolDbg labels       -s path  Set label file\r\n"
               "  --          End options\r\n");
     return status;
@@ -498,8 +502,49 @@ static int argument(const char **cursor,char *out) {
     out[n]=0;*cursor=p;
     return 1;
 }
+/* -d by itself is the KolibriOS label switch. Tupfiles also use the
+ * host assembler's -dNAME=VALUE. Unlike an integer assignment the latter
+ * preserves token lists, quoted strings and empty definitions. */
+static int identifier(const char *s,unsigned n) {
+    if(!n || n>255) return 0;
+    for(unsigned i=0;i<n;i++) {
+        char c=s[i];
+        if((c>='a' && c<='z') || (c>='A' && c<='Z') || c=='_' ||
+           (i && c>='0' && c<='9')) continue;
+        return 0;
+    }
+    return 1;
+}
+static unsigned definition_name(const char *s) {
+    unsigned n=0;
+    while(s[n] && s[n]!='=') n++;
+    return s[n] && identifier(s,n)?n:0;
+}
+static int initial_text(const char *s,unsigned n) {
+    if(n>=sizeof initial-ninitial) return 0;
+    memcpy(initial+ninitial,s,n);ninitial+=n;
+    initial[ninitial]=0;
+    return 1;
+}
+static int predefine(const char *s) {
+    unsigned n=definition_name(s);
+    if(!n) return 0;
+    const char *value=s+n+1;
+    unsigned size=length(value);
+    if(!initial_text("define ",7) || !initial_text(s,n) || !initial_text(" ",1) ||
+       !initial_text(value,size) || !initial_text("\n",1)) return 0;
+    if(!identifier(value,size)) return 1;
+    if(!token_definitions) {
+        const char *scope="define __k64_predefs __k64_predefs\n";
+        if(!initial_text(scope,length(scope))) return 0;
+        token_definitions=1;
+    }
+    const char *prefix="define __k64_predefs.";
+    return initial_text(prefix,length(prefix)) && initial_text(s,n) && initial_text(" 1\n",3);
+}
 static int frontend_option(char opt,const char *value) {
     unsigned x;
+    if(opt=='d') return predefine(value);
     if(opt=='i') return add_option(initial,&ninitial,sizeof initial,value,'\n');
     if(opt=='s') {copy(debug_path,value,PATH);emit_symbols=1;return 1;}
     unsigned max=opt=='v'?2:opt=='p'?65536:opt=='r'?10000:opt=='m'?1048576:2147483647;
@@ -526,7 +571,14 @@ static int cli_options(const char *arg,int *quiet) {
         if(same_path(word,"--help") || same_path(word,"-h")) return 2;
         if(same_path(word,"--version")) return 3;
         if(same_path(word,"-n")) {*quiet=1;continue;}
-        if(same_path(word,"-d")) {emit_symbols=1;continue;}
+        if(same_path(word,"-d")) {
+            const char *next=arg;
+            if(argument(&next,word)==1 && definition_name(word)) {
+                if(!predefine(word)) return 0;
+                arg=next;
+            } else emit_symbols=1;
+            continue;
+        }
         if(same_path(word,"--include")) {
             if(argument(&arg,word)!=1 ||
                !add_option(includes,&ndirs,sizeof includes-6,word,';')) return 0;
@@ -540,6 +592,10 @@ static int cli_options(const char *arg,int *quiet) {
             value=word;
         }
         if(!frontend_option(opt,value)) return 0;
+    }
+    if(token_definitions) {
+        const char *rules=predefinition_rules();
+        if(!initial_text(rules,length(rules))) return 0;
     }
     return !rc && *source;
 }
@@ -559,7 +615,7 @@ static void report(unsigned passes,long elapsed) {
 static int classic_cli(const char *arg,int *run,int *debug) {
     const char *tail=arg;
     if(consume_option(&tail,"-d ")) while(*tail==' ') ++tail;
-    if(*tail=='-') return 0;
+    if(*tail=='-' || (tail!=arg && definition_name(tail))) return 0;
     for(const char *p=tail;*p;p++) {
         if(*p=='"') return 0;
         if(*p==',') {

@@ -302,6 +302,7 @@ run_qemu_desktop() {
     run_check ac97snd python3 tests/stage2-desktop/check-ac97snd.py "$art/ac97snd" --bin-dir "$bin"
     run_check libini python3 tests/stage2-desktop/check-libini.py --bin-dir "$bin"
     run_check fasm-cli python3 -B tests/stage2-desktop/check-fasm-cli.py --bin-dir "$bin"
+    run_check fasm-predefines python3 -B tests/stage2-desktop/check-fasm-predefines.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
     run_check kpackl python3 -B tests/stage2-desktop/check-kpackl.py --bin-dir "$bin"
     run_check kernpack python3 -B tests/stage2-desktop/check-kernpack.py --bin-dir "$bin"
     run_check guest-tools python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 fasm kpack

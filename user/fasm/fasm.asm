@@ -48,6 +48,11 @@ compile_source:
 engine_version:
         mov rax,engine.version_string+engine_bias
         ret
+predefinition_rules:
+        lea rax,[.data]
+        ret
+.data:  file 'predefines.inc'
+        db 0
 log_text:
         mov rax,engine.log_data+engine_bias
         ret

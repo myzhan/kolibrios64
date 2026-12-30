@@ -96,6 +96,8 @@ jobs:
             /contrib/sdk/sources/libdrm/xf86atomic.h
             /contrib/sdk/sources/gcc_eh/unwind-pe.h
             /contrib/sdk/sources/gcc_eh/unwind-dw2-fde.h
+            /programs/develop/fasm/1.73/traslations.inc
+            /programs/other/mousepos/mousepos.asm
             /programs/develop/ktcc/source/tests/
             /programs/develop/ktcc/source/win32/include/time.h
             /programs/develop/ktcc/bin/lib/*.def

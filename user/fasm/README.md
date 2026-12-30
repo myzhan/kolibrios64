@@ -11,6 +11,8 @@ followed by the command arguments to launch a terminal.
 
 ```text
 fasm /src/example.asm
+fasm -dlang=ru_RU /src/strings.asm /ru.bin
+fasm -d -dUEFI=1 -dextended_primary_loader=1 /src/loader.asm /boot.bin
 fasm -n -p 100 -e 5 -s /trace.dbg /src/example.asm /trace.bin
 fasm -i "BASE = 11" -i "delta = BASE + 4" --include "/my dir" "/src/guest code.asm"
 tcc /main.c "/src/guest code.o" -o /proof.bin
@@ -28,9 +30,20 @@ tcc /main.c "/src/guest code.o" -o /proof.bin
 - `-v 0` reports normal diagnostics, `-v 1` adds the error stack, and
   `-v 2` also traces display directives. `-n` suppresses the banner and
   summary. `--` ends option parsing.
-- `-d` writes a sibling `.dbg` map. `-s path` chooses its filename. The
-  format is KolDbg text, with absolute label addresses. A separate private block
-  grows on demand up to 64 MiB. It is reused across assembly passes and
+- `-dNAME=VALUE` and `-d NAME=VALUE` define text symbols. Names are
+  case-sensitive ASCII identifiers of up to 255 bytes starting with
+  a letter or underscore. Definitions and `-i` commands are applied in
+  order. Quote an entire definition containing spaces, for example
+  `"-dTITLE='Build log'"`. Use `-dEMPTY=` for an empty value.
+- Identifier-valued definitions also support the FASM 1 idioms
+  `if lang eq ru_RU` and `else if lang eq es_ES`, including in nested
+  includes. This compatibility rule covers single-identifier comparisons.
+  Expressions and unrelated conditionals retain fasm2 semantics.
+- Standalone `-d` writes a sibling `.dbg` map. `-s path` chooses its filename. The
+  format is KolDbg text, with absolute label addresses.
+  Use `-d -- name=value.asm` if a source filename resembles a definition.
+  A separate private block grows on demand up to 64 MiB.
+  It is reused across assembly passes and
   released when the build finishes.
   It differs from the binary FASM 1 symbol dump.
 - Double quotes group arguments containing spaces. Inside quotes, use
@@ -51,7 +64,13 @@ mkdir -p build/user-fasm
 python3 -B tools/gen-fasm.py ../fasm2 build/user-fasm/engine.inc --refresh-ui
 INCLUDE=../fasm2/include ../fasm2/build/fasm2-bootstrap/fasmg-macos-x64 "-iInclude 'fasm2.inc'" user/fasm/fasm.asm build/user-fasm/fasm.bin
 python3 -B tests/stage2-desktop/check-fasm-cli.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-fasm-predefines.py --bin-dir build/fasm2 --require-upstream
 ```
+
+The predefinition check assembles the original FASM 1.73 dialog text
+and the mousepos language selection block. It supplies pre-encoded
+strings for the latter's FASM 1 code page macros. Omit
+`--require-upstream` to allow short fixtures without a KolibriOS checkout.
 
 After updating the desktop image, run the graphical regression with
 `python3 -B tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 fasm`.
