@@ -91,12 +91,14 @@ batch_hidden db 1
 filter_failed db 1
 output_explicit db 1
 inflate_storage
+ZIP_CLI_BSS = $
 assert $ <= 0x1007ef000
 end virtual
 
 if defined MINIUNZ
 include '../miniunz/main.inc'
 else
+UNZ_RELATIVE_OUTPUT = 1
 start:
         cld
         mov     dword [archive_fd], -1

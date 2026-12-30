@@ -604,6 +604,7 @@ run_qemu_desktop() {
     run_check lod python3 -B tests/stage2-desktop/check-lod.py --bin-dir "$bin"
     run_check emulator-paths python3 -B tests/stage2-desktop/check-emulator-paths.py --bin-dir "$bin"
     run_check managers-paths python3 -B tests/stage2-desktop/check-managers-paths.py --bin-dir "$bin"
+    run_check archive-paths python3 -B tests/stage2-desktop/check-archive-paths.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

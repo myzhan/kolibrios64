@@ -1,15 +1,13 @@
 /* Stream single-volume ZIP archives through the native staged file API. */
-extern long native_call(long,long,long,long,long);
+#include "zip-cli.h"
 extern unsigned zip_seed(void);
-#define OS(n,a,b,c,d) native_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
 
 #include "deflate.c"
 
-enum { SYS_OPEN=4, SYS_READ, SYS_CLOSE, SYS_SEEK, SYS_STAT, SYS_PROCESS=10,
-       SYS_MUTATE=11, SYS_CONSOLE=14 };
+enum { SYS_OPEN=4, SYS_READ, SYS_CLOSE, SYS_SEEK, SYS_STAT, SYS_MUTATE=11 };
 enum { STAGE_BEGIN=6, STAGE_APPEND, STAGE_COMMIT, STAGE_ABORT, FILE_INFO=13,
-       CON_READ=0, CON_WRITE, CON_INFO, CON_ATTACHED=1, SPAWN_CHECKED=26 };
-enum { PATH_BYTES=4096, ARGS=256, TAIL_BYTES=65535+22, WRITE_NEW=0, WRITE_OVER=1,
+       CON_READ=0, CON_WRITE };
+enum { ARGS=PATH_BYTES/2, TAIL_BYTES=65535+22, WRITE_NEW=0, WRITE_OVER=1,
        WRITE_APPEND=2, FLAG_ENCRYPTED=1, FLAG_DESCRIPTOR=8, FLAG_UTF8=0x800 };
 #define ZIP_LIMIT 0xffffffffu
 #define LOCAL_MAGIC 0x04034b50
@@ -24,25 +22,11 @@ struct member {
 
 static struct member members[ARGS];
 static char text[PATH_BYTES], archive[PATH_BYTES], input_path[PATH_BYTES];
-static char *args[ARGS], *password;
+static char *password;
 static unsigned char input[BLOCK_BYTES], tail[TAIL_BYTES], header[46];
 static unsigned crc_table[256], keys[3], random_state, position;
 static unsigned old_offset, old_bytes, old_count, comment_at, comment_bytes;
 static int mode, level, count;
-
-static int length(const char *str)
-{
-    int n=0;
-    while(str[n]) ++n;
-    return n;
-}
-
-static void copy(char *out, const char *in)
-{
-    while((*out++=*in++)) {}
-}
-
-static int space(char c) { return c==' ' || c=='\t'; }
 
 static void console(const char *message)
 {
@@ -55,69 +39,40 @@ static void console(const char *message)
     }
 }
 
-static int launch(const char *command)
-{
-    const char *prefix="--exec /PROGRAMS/MINIZIP.BIN ";
-    int head=length(prefix);
-    if(length(command)>=PATH_BYTES-head) return 1;
-    copy(text,prefix);
-    copy(text+head,command);
-    return OS(SYS_PROCESS,SPAWN_CHECKED,"/PROGRAMS/TERM.BIN",text,0)<0;
-}
-
-static void native_path(char *out, const char *in)
-{
-    if(in[0]!='/' && !(in[0] && in[1]==':' && in[2]=='/')) *out++='/';
-    copy(out,in);
-}
-
 static int parameters(const char *command)
 {
-    int argc=0, used=0;
-    while(*command) {
-        while(space(*command)) ++command;
-        if(!*command) break;
-        if(argc==ARGS) return 0;
-        int quoted=*command=='"';
-        if(quoted) ++command;
-        args[argc++]=text+used;
-        while(*command && (quoted ? *command!='"' : !space(*command)))
-            text[used++]=*command++;
-        if(quoted) {
-            if(*command++!='"') return 0;
-            if(*command && !space(*command)) return 0;
-        }
-        text[used++]=0;
-    }
+    int option;
+    char *next=text, *p;
     level=6;
-    for(int i=0;i<argc;++i) {
-        char *p=args[i];
-        if(p[0]=='-' && p[1]) {
+    while((p=next_arg(&command,&next,&option))) {
+        if(option && p[1]) {
             while(*++p) {
                 if(*p=='a' || *p=='A') mode=WRITE_APPEND;
                 else if(*p=='o' || *p=='O') mode=WRITE_OVER;
                 else if(*p>='0' && *p<='9') level=*p-'0';
                 else if(*p=='p' || *p=='P') {
-                    if(p[1] || ++i==argc || !*args[i]) return 0;
-                    password=args[i];
+                    if(p[1] || !(password=next_arg(&command,&next,&option))) return 0;
                     break;
                 } else return 0;
             }
         } else if(!*archive) {
-            if(!*p || length(p)>PATH_BYTES-6) return 0;
-            native_path(archive,p);
+            int n=native_path(archive,p);
+            if(!n) return 0;
             int suffix=0;
             for(const char *s=p;*s;++s) {
                 if(*s=='/') suffix=0;
                 else if(*s=='.') suffix=1;
             }
-            if(!suffix) copy(archive+length(archive),".zip");
+            if(!suffix) {
+                if(n>PATH_BYTES-5) return 0;
+                copy(archive+n,".zip");
+            }
         } else {
-            if(!*p || length(p)>PATH_BYTES-2) return 0;
+            if(count==ARGS) return 0;
             members[count++].name=p;
         }
     }
-    return *archive!=0;
+    return !*command && *archive;
 }
 
 static unsigned little(const unsigned char *s, int n)
@@ -371,7 +326,7 @@ static int confirm(void)
 
 int minizip_main(const char *options)
 {
-    if(OS(SYS_CONSOLE,CON_INFO,0,0,0)!=CON_ATTACHED) return launch(options);
+    if(OS(SYS_CONSOLE,CON_INFO,0,0,0)!=CON_ATTACHED) return launch(text,options);
     if(!parameters(options)) {
         console("Usage: minizip [-o|-a] [-0 to -9] [-p password] file.zip [files...]\n");
         return 1;
@@ -401,7 +356,11 @@ int minizip_main(const char *options)
     const char *error="MiniZip: could not copy the old archive data.\n";
     int ok=old<0 || transfer(old,0,old_offset);
     for(int i=0;i<count && ok;++i) {
-        native_path(input_path,members[i].name);
+        if(!native_path(input_path,members[i].name)) {
+            ok=0;
+            error="MiniZip: invalid input path.\n";
+            break;
+        }
         long fd=OS(SYS_OPEN,input_path,0,0,0);
         ok=fd>=0;
         if(ok) {

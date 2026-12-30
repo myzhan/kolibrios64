@@ -319,22 +319,11 @@ zip_default_output:
         jne     .done
         lea     rsi, [archive_path]
         lea     rdi, [output_path]
-        mov     byte [rdi], '/'
+        ; Preserve a relative archive's parent. The native file API
+        ; resolves it against the caller's working directory, just as it
+        ; did for SYS_OPEN. Adding a leading slash here would use root.
         cmp     byte [rsi], 0
         je      .empty
-        cmp     byte [rsi], '/'
-        je      .scan
-        cmp     word [rsi + 1], ':/'
-        je      .scan
-        inc     rdi
-        ; A shorter replacement path may leave stale bytes after its NUL.
-        push    rdi
-        mov     rdi, rsi
-        mov     ecx, PATH_BYTES - 1
-        xor     eax, eax
-        repne   scasb
-        pop     rdi
-        jne     .empty
 .scan:
         mov     r8, rdi                ; start of last component
         xor     edx, edx

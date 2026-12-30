@@ -1,89 +1,27 @@
 include '../common/console.inc'
 
+native_call:
+        mov     rax,rdi
+        mov     rdi,rsi
+        mov     rsi,rdx
+        mov     rdx,rcx
+        mov     r10,r8
+        syscall
+        ret
+
 start:
         cld
-        mov     r12,rdi
-        mov     edi,CONSOLE_INFO
-        mov     eax,SYS_CONSOLE
-        syscall
-        cmp     eax,CONSOLE_ATTACHED
-        jne     launch_terminal
+        and     rsp,-16
+        call    miniunz_options
+        test    eax,eax
+        js      usage
+        cmp     eax,2
+        je      .parsed
+        mov     edi,eax
+        jmp     terminate
+.parsed:
         mov     dword [archive_fd],-1
         mov     byte [output_explicit],1
-        mov     word [output_path],'/'
-        lea     r13,[cli_text]
-.next:
-        call    cli_next
-        test    rax,rax
-        js      usage
-        jz      .parsed
-        mov     rsi,rax
-        test    edx,edx
-        jz      .value
-        inc     rsi
-        cmp     byte [rsi],0
-        je      usage
-.option:
-        lodsb
-        test    al,al
-        jz      .next
-        or      al,32
-        cmp     al,'l'
-        je      .list
-        cmp     al,'v'
-        je      .list
-        cmp     al,'o'
-        je      .overwrite
-        cmp     al,'x'
-        je      .paths
-        cmp     al,'e'
-        je      .flat
-        cmp     byte [rsi],0
-        jne     usage
-        cmp     al,'d'
-        je      .destination
-        cmp     al,'p'
-        jne     usage
-        call    cli_next
-        test    rax,rax
-        jle     usage
-        mov     [password],rax
-        jmp     .next
-.destination:
-        call    cli_next
-        test    rax,rax
-        jle     usage
-        mov     rsi,rax
-        lea     rdi,[output_path]
-        call    native_path
-        jmp     .next
-.list:
-        mov     byte [list_only],1
-        jmp     .option
-.overwrite:
-        mov     byte [overwrite],1
-        jmp     .option
-.paths:
-        mov     byte [flatten],0
-        jmp     .option
-.flat:
-        mov     byte [flatten],1
-        jmp     .option
-.value:
-        cmp     byte [archive_path],0
-        jne     .member
-        lea     rdi,[archive_path]
-        call    native_path
-        jmp     .next
-.member:
-        cmp     dword [filter_count],0
-        jne     usage
-        mov     dword [filter_count],1
-        mov     [cli_filters],rax
-        jmp     .next
-.parsed:
-        cmp     byte [archive_path],0
-        je      usage
         call    zip_open
         test    eax,eax
         jz      .open
@@ -120,40 +58,6 @@ start:
 .failed:
         lea     rsi,[failed]
         jmp     fail
-
-native_path:
-        mov     ecx,PATH_BYTES-1
-        cmp     byte [rsi],'/'
-        je      .copy
-        cmp     word [rsi+1],':/'
-        je      .copy
-        mov     al,'/'
-        stosb
-        dec     ecx
-.copy:
-        call    copy_bounded_text
-        cmp     byte [rsi+rax],0
-        jne     usage
-        ret
-
-launch_terminal:
-        lea     rdi,[cli_text]
-        lea     rsi,[exec_prefix]
-        mov     ecx,exec_prefix.end-exec_prefix
-        rep     movsb
-        mov     rsi,r12
-        mov     ecx,PROCESS_ARGUMENT_BYTES-1-(exec_prefix.end-exec_prefix)
-        call    copy_bounded_text
-        cmp     byte [rsi+rax],0
-        jne     error
-        mov     edi,PROCESS_SPAWN_CHECKED
-        lea     rsi,[terminal]
-        lea     rdx,[cli_text]
-        mov     eax,SYS_PROCESS
-        syscall
-        test    rax,rax
-        js      error
-        jmp     success
 
 usage:
         lea     rsi,[help]
@@ -301,9 +205,6 @@ mini_committed:
         xor     eax,eax
         ret
 
-terminal db '/PROGRAMS/TERM.BIN',0
-exec_prefix db '--exec /PROGRAMS/MINIUNZ.BIN '
-.end:
 help db 'Usage: miniunz [-exvlo] [-p password] file.zip [member] [-d directory]',10
      db '-e flatten paths, -x retain paths, -v/-l list, -o overwrite',10,0
 bad_archive db 'MiniUnz: cannot open ZIP archive.',10,0
@@ -315,3 +216,4 @@ extracting db 'Extracting ',0
 newline db 10,0
 
 include 'list.inc'
+include 'core.inc'

@@ -303,11 +303,18 @@ zip_target:
 
 zip_check_output:
         lea     rsi, [output_path]
+if defined UNZ_RELATIVE_OUTPUT
+        ; UNZ accepts relative user destinations. Member validation in
+        ; zip_target is independent of the destination's spelling.
+        cmp     byte [rsi], 0
+        je      zip_error
+else
         cmp     byte [rsi], '/'
         je      .absolute
         cmp     word [rsi + 1], ':/'
         jne     zip_error
 .absolute:
+end if
         cmp     byte [output_explicit], 0
         jne     .stat
         jmp     zip_mkdir
