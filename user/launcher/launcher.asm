@@ -20,7 +20,6 @@ virtual at 0x100600000
 config    rq 1
 program   rb PROCESS_PATH_BYTES
 argument  rb PROCESS_ARGUMENT_BYTES
-duration  rb 12
 end virtual
 
 start:
@@ -67,6 +66,8 @@ start:
         jmp     .end_line
 .parse:
         mov     rsi,r12
+        mov     r15,r12
+        sub     r15,[config]
         lea     r12,[r14+1]
         call    skip_spaces
         cmp     rsi,r14
@@ -76,25 +77,24 @@ start:
         lea     rdi,[program]
         mov     ecx,PROCESS_PATH_BYTES-1
         call    read_field
-        jc      .line
+        jc      .malformed
         cmp     byte [program],0
-        je      .line
+        je      .malformed
         lea     rdi,[argument]
         mov     ecx,PROCESS_ARGUMENT_BYTES-1
         call    read_field
-        jc      .line
-        lea     rdi,[duration]
-        mov     ecx,11
-        call    read_field
-        jc      .line
+        jc      .malformed
+        call    read_delay
+        jc      .malformed
         call    skip_spaces
         cmp     rsi,r14
-        jae     .delay
+        jae     .spawn
         cmp     byte [rsi],'#'
-        jne     .line
-.delay:
-        call    read_delay
-        jc      .line
+        je      .spawn
+.malformed:
+        DEBUGF  1,'L: skipped AUTORUN.DAT at byte %u\n',r15
+        jmp     .line
+.spawn:
         lea     rsi,[program]
         lea     rdx,[argument]
         mov     edi,PROCESS_SPAWN_CHECKED
@@ -137,11 +137,10 @@ start:
 skip_spaces:
         cmp     rsi,r14
         jae     .out
+        cmp     byte [rsi],0
+        je      .out
         cmp     byte [rsi],' '
-        je      .advance
-        cmp     byte [rsi],9
-        jne     .out
-.advance:
+        ja      .out
         inc     rsi
         jmp     skip_spaces
 .out:
@@ -167,9 +166,7 @@ read_field:
         test    dl,dl
         jnz     .quoted
         cmp     al,' '
-        je      .done
-        cmp     al,9
-        je      .done
+        jbe     .done
         cmp     al,34
         je      .invalid
         jmp     .store
@@ -179,11 +176,13 @@ read_field:
         inc     rsi
         cmp     rsi,r14
         jae     .done
+        ; A doubled quote carries one literal quote to the child,
+        ; e.g. a quoted driver path inside a quoted argument field.
+        cmp     byte [rsi],34
+        je      .store
         cmp     byte [rsi],' '
-        je      .done
-        cmp     byte [rsi],9
-        jne     .invalid
-        jmp     .done
+        jbe     .done
+        jmp     .invalid
 .store:
         test    ecx,ecx
         jz      .invalid
@@ -202,30 +201,54 @@ read_field:
         stc
         ret
 
-; EBP = signed delay. The sleep operation accepts up to INT32_MAX.
+; Parse a signed 32-bit delay within this line. As in the original
+; get_number, a comment may begin immediately after the final digit.
 read_delay:
-        lea     rsi,[duration]
+        call    skip_spaces
+        cmp     rsi,r14
+        jae     .invalid
+        xor     r8d,r8d
+        cmp     byte [rsi],34
+        jne     .sign
+        inc     rsi
+        mov     r8b,34
+.sign:
+        cmp     rsi,r14
+        jae     .invalid
         xor     edx,edx
         cmp     byte [rsi],'-'
         jne     .begin
         inc     rsi
-        mov     edx,1
+        inc     edx
 .begin:
+        mov     ecx,0x7fffffff
+        add     ecx,edx               ; -2147483648 is also a wait
         xor     ebp,ebp
-        cmp     byte [rsi],0
-        je      .invalid
+        mov     rdi,rsi
 .digit:
+        cmp     rsi,r14
+        jae     .end
         movzx   eax,byte [rsi]
         sub     eax,'0'
         cmp     eax,9
-        ja      .invalid
+        ja      .end
         imul    rbp,10
         add     rbp,rax
-        cmp     rbp,0x7fffffff
+        cmp     rbp,rcx
         ja      .invalid
         inc     rsi
-        cmp     byte [rsi],0
-        jne     .digit
+        jmp     .digit
+.end:
+        cmp     rsi,rdi
+        je      .invalid
+        test    r8b,r8b
+        jz      .signed
+        cmp     rsi,r14
+        jae     .invalid
+        cmp     byte [rsi],r8b
+        jne     .invalid
+        inc     rsi
+.signed:
         test    edx,edx
         jz      .done
         neg     ebp

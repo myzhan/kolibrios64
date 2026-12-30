@@ -44,6 +44,7 @@ SYSTEM = {
     'runod': ['RUN'],
     'open-paths': ['@OPEN', 'SEARCHAP'],
     'doc-tools-paths': ['DOCPACK', 'CROPFLAT'],
+    'startup-paths': ['LAUNCHER', 'LOADDRV'],
 }
 GROUPS = {
     'develop': (('develop',), DEVELOP),
