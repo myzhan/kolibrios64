@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import runpy
+import shutil
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -78,12 +79,20 @@ def main():
     mode.add_argument('--ktcc-module', action='store_true', help='launch EPEP and AVRA, then build and run the packaged C module sample')
     mode.add_argument('--ktcc-mbedtls', action='store_true', help='rebuild and run the packaged TLS demo')
     mode.add_argument('--pascal', action='store_true', help='compile and run the installed XD Pascal examples')
+    parser.add_argument('--ramdisk', type=Path, help='use development files instead of a packaged disk')
     args = parser.parse_args()
     art = args.art_dir.resolve()
     art.mkdir(parents=True, exist_ok=True)
     for filename in ('serial.log', 'monitor.sock', 'vnc.sock'):
         (art / filename).unlink(missing_ok=True)
-    image = args.bin_dir.resolve() / 'KolibriOS64.img'
+    if args.ramdisk:
+        # Present staged files directly through QEMU's virtual FAT drive.
+        esp = Path(runner['make_esp'](str(art), args.bin_dir))
+        shutil.copyfile(args.ramdisk, esp/'EFI/RAMDISK.IMG')
+        drive = f'file=fat:rw:{esp},format=raw'
+    else:
+        image = args.bin_dir.resolve() / 'KolibriOS64.img'
+        drive = f'file={image},format=raw,snapshot=on'
     config = SimpleNamespace(qemu='qemu-system-x86_64', mem=256 if args.resize else 160, cpu='qemu64,+popcnt',
                              desktop=True, display='none', disk=None)
     if args.ktcc_mbedtls:
@@ -91,8 +100,7 @@ def main():
     if args.ktcc_module or args.ktcc_mbedtls or args.pascal:
         config.smp = 2
         config.mem = 256
-    command = runner['qemu_argv'](config, str(art), None,
-                                  boot_drive=f'file={image},format=raw,snapshot=on')
+    command = runner['qemu_argv'](config, str(art), None, boot_drive=drive)
     script = 'check-keypanel.py' if args.keypanel else 'check-runtime.py'
     check = [sys.executable, '-u', str(HERE / script), str(art)]
     if args.resize:

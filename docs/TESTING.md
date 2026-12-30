@@ -39,21 +39,27 @@ K64_NATIVE_TEST=1 OUTDIR=build/test-bin ./build_fasm2.sh
 
 分支推送、Pull Request 和手动触发都会执行构建及回归。Ubuntu runner 使用固定版本的 `myzhan/fasm2`，宿主、桌面、存储、平台和网络五组分别拆为 3、6、2、1、3 个并行作业。按各组的用例顺序轮流分配，每项只执行一次。例如 `K64_CI_PART=2 K64_CI_TOTAL=3 bash tools/check-ci.sh qemu-network` 单独运行网络组第二份。本地运行 `bash tools/check-ci.sh qemu` 仍会执行全部四组 QEMU 用例。全部回归通过后，推送 `v*` 标签会把桌面作业校验的 `KolibriOS64.img` 和 SHA-256 上传到同标签的 GitHub Release。
 
+日常分支、Pull Request 和默认的手动运行均使用 `--no-image`。桌面作业把本次生成的加载器、内核和桌面 RAM 盘放进 QEMU 的虚拟 FAT 目录，验证屏幕键盘、动态缩放、Pascal、KTCC、AVRA 和 TLS 示例。宿主检查直接核对 RAM 盘清单与导入表。平台作业从三个文件验证安装、回滚和两个临时 UEFI 布局。即使工作目录里有旧版成品盘，也不会读取它。
+
+仅在手动运行时勾选 `package_image` 或推送 `v*` 发布标签时才打包、核验并上传 Ventoy 镜像。该流程还会检查分区、校验和、从成品盘提取文件、损坏输入和安装器命令行。手动勾选只生成工作流工件，发布标签才创建 GitHub Release。
+
 失败作业会上传 `regression-logs-<作业>-<分片号>`。等待桌面或硬件用例画面超时时，工件会保留最后一帧压缩截图。`run-app-checks.py` 把并行应用的证据分开放在各自的用例名目录下。硬件用例还会保存最近的 QEMU 和串口日志，PCM 波形校验失败会保留 WAV。网卡用例如果在 QEMU 启动前报 `not enough memory to complete the assembly`，失败发生在宿主汇编测试内核的阶段。
 
 Linux 作业先用固定版本的 fasm2 自举汇编器。原宿主在初始 16 MiB 堆用尽后依赖低地址映射，装配较大的内核时可能因地址空间碎片而失败。`tools/ci-fasmg.sh` 仅在临时源码副本中把 ELF BSS 堆扩到 1,792 MiB，物理页按需分配。自举完成后用新宿主再次构建自己，逐字节比较两份可执行文件，再将同一宿主用于后续构建和回归。
 
 桌面作业从 `KolibriOS/kolibrios` 的固定提交 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357` 取出原版 KTCC 测试集、导出定义和文件操作源码，通过 `K64_KTCC_REFERENCE` 指定 `programs/develop/ktcc` 目录。未设置时，本地继续使用 `../kolibrios/programs/develop/ktcc`。
 
-每项功能分别提交并推送。每次推送后派一个 agent 按完整提交 SHA 跟踪 GitHub Actions，记录运行链接及各组结果。可用 `gh run list --commit "$(git rev-parse HEAD)"` 找到对应运行，再用 `gh run view RUN_ID --log-failed` 检查失败步骤。排队中和执行中的作业仍需跟踪。
+每项功能分别提交，按里程碑合并推送。每次推送后派一个 agent 按完整提交 SHA 跟踪 GitHub Actions，记录运行链接及各组结果。可用 `gh run list --commit "$(git rev-parse HEAD)"` 找到对应运行，再用 `gh run view RUN_ID --log-failed` 检查失败步骤。排队中和执行中的作业仍需跟踪。
 
-本地复跑 CI 的检查入口如下。两个阶段共用已构建的镜像。
+在本地复跑日常 CI 时，两个阶段共用开发构建。
 
 ```sh
-K64_NATIVE_TEST=1 ./build_fasm2.sh
-bash tools/check-ci.sh host
-bash tools/check-ci.sh qemu
+K64_NATIVE_TEST=1 ./build_fasm2.sh --no-image
+K64_CI_PACKAGE=0 bash tools/check-ci.sh host
+K64_CI_PACKAGE=0 bash tools/check-ci.sh qemu
 ```
+
+单独运行 `tools/check-ci.sh` 且未指定 `K64_CI_PACKAGE` 时，仍按成品盘进行验证。
 
 ## 宿主全量检查
 

@@ -235,13 +235,7 @@ def check_programs(desktop, diagnostic=False):
     print(f'PASS {len(installed)} native paths, {len(set(installed.values()))} program payloads')
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--bin-dir', type=Path)
-    parser.add_argument('--nec8', action='store_true', help='check the NEC8 diagnostic image and automatic report')
-    args = parser.parse_args()
-    if args.bin_dir is None:
-        args.bin_dir = ROOT / ('build/nec8' if args.nec8 else 'build/fasm2')
+def check_disk(args):
     image = args.bin_dir / 'KolibriOS64.img'
     disk = image.read_bytes()
     digest = image.with_suffix('.img.sha256').read_text().split()
@@ -261,6 +255,21 @@ def main():
     ramdisk = esp.read('/EFI/RAMDISK.IMG')
     payload = args.bin_dir / 'disk-probe.img' if args.nec8 else ROOT / 'build/fs-v1/disk-desktop.img'
     assert ramdisk == payload.read_bytes()
+    print('PASS EFI partition geometry, bootloader, kernel and desktop RAM disk')
+    return ramdisk
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bin-dir', type=Path)
+    parser.add_argument('--nec8', action='store_true', help='check the NEC8 diagnostic image and automatic report')
+    parser.add_argument('--ramdisk', type=Path, help='use development files instead of a packaged disk')
+    args = parser.parse_args()
+    if args.bin_dir is None:
+        args.bin_dir = ROOT / ('build/nec8' if args.nec8 else 'build/fasm2')
+    if args.ramdisk and args.nec8:
+        parser.error('--nec8 requires a packaged diagnostic disk')
+    ramdisk = args.ramdisk.read_bytes() if args.ramdisk else check_disk(args)
     desktop = Fat32(ramdisk, long_names=True)
     check_programs(desktop, args.nec8)
     if args.nec8:
@@ -320,7 +329,7 @@ def main():
     ]:
         assert desktop.read(path) == (ROOT / source).read_bytes(), path
         assert not desktop.resolve(path).attr & 1, path
-    print('PASS EFI partition geometry, bootloader, kernel and desktop RAM disk with writable settings')
+    print('PASS desktop RAM disk files and writable settings')
 
 
 if __name__ == '__main__':

@@ -24,6 +24,15 @@ run_check() {
     run_selected "$@"
 }
 
+# Keep each check in the same shard. Development runs always select the
+# current RAM disk, even if an old release image is present in the tree.
+run_payload_check() {
+    if [[ ${K64_CI_PACKAGE:-1} == 0 ]]; then
+        set -- "$@" --ramdisk "$PWD/build/fs-v1/disk-desktop.img"
+    fi
+    run_check "$@"
+}
+
 run_selected() {
     local name=$1
     shift
@@ -51,7 +60,7 @@ wait_host_slot() {
 }
 
 run_qemu_desktop() {
-    run_check desktop python3 tests/stage2-desktop/check-packaged-desktop.py "$art/desktop" --bin-dir "$bin" --resize
+    run_payload_check desktop python3 tests/stage2-desktop/check-packaged-desktop.py "$art/desktop" --bin-dir "$bin" --resize
     run_check tanks-rforces-fara python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 tanks rforces fara arcanii
     run_check almaz-levels python3 tests/stage2-desktop/check-almaz.py --bin-dir "$bin"
     run_check almaz-megamaze-phenix python3 tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 almaz megamaze phenix dungeons dgen
@@ -453,9 +462,9 @@ run_qemu_desktop() {
     run_check goexample python3 tests/stage2-desktop/check-goexample.py --bin-dir "$bin"
     run_check xdpk-img-generated python3 -B user/xdpk/img/build.py --check
     run_check ktcc-defs python3 -B tools/gen-ktcc-defs.py --check
-    run_check xdpk-packaged python3 -B tests/stage2-desktop/check-packaged-desktop.py "$art/xdpk-packaged" --bin-dir "$bin" --pascal
-    run_check ktcc-packaged python3 -B tests/stage2-desktop/check-packaged-desktop.py "$art/ktcc-packaged" --bin-dir "$bin" --ktcc-module
-    run_check mbedtls-packaged python3 -B tests/stage2-desktop/check-packaged-desktop.py "$art/mbedtls-packaged" --bin-dir "$bin" --ktcc-mbedtls
+    run_payload_check xdpk-packaged python3 -B tests/stage2-desktop/check-packaged-desktop.py "$art/xdpk-packaged" --bin-dir "$bin" --pascal
+    run_payload_check ktcc-packaged python3 -B tests/stage2-desktop/check-packaged-desktop.py "$art/ktcc-packaged" --bin-dir "$bin" --ktcc-module
+    run_payload_check mbedtls-packaged python3 -B tests/stage2-desktop/check-packaged-desktop.py "$art/mbedtls-packaged" --bin-dir "$bin" --ktcc-mbedtls
     run_check ktcc-clayer python3 tests/stage2-desktop/check-ktcc-clayer.py --bin-dir "$bin"
     run_check ktcc-object python3 tests/stage2-desktop/check-ktcc-object.py --bin-dir "$bin"
     run_check ktcc-import python3 tests/stage2-desktop/check-ktcc-import.py --bin-dir "$bin"
@@ -527,7 +536,7 @@ run_qemu_desktop() {
     run_check objcopy-extract python3 -B tests/stage2-desktop/check-objcopy-extract.py --bin-dir "$bin"
     run_check ktcc-boundaries python3 -B tests/stage2-desktop/check-ktcc-boundaries.py --bin-dir "$bin"
     run_check ranlib python3 -B tests/stage2-desktop/check-ranlib.py --bin-dir "$bin"
-    run_check input-panel python3 -B tests/stage2-desktop/check-packaged-desktop.py "$art/input-panel" --bin-dir "$bin" --keypanel
+    run_payload_check input-panel python3 -B tests/stage2-desktop/check-packaged-desktop.py "$art/input-panel" --bin-dir "$bin" --keypanel
     run_check objcopy-response python3 -B tests/stage2-desktop/check-objcopy-response.py --bin-dir "$bin"
     run_check objcopy-target python3 -B tests/stage2-desktop/check-objcopy-target.py --bin-dir "$bin"
     run_check ktcc-attributes python3 -B tests/stage2-desktop/check-ktcc-attributes.py --bin-dir "$bin"
@@ -685,7 +694,7 @@ run_qemu_storage() {
 }
 
 run_qemu_platform() {
-    run_check install-efi python3 tests/stage2-desktop/check-install-uefi.py --bin-dir "$bin" --qemu
+    run_payload_check install-efi python3 tests/stage2-desktop/check-install-uefi.py --bin-dir "$bin" --qemu
     run_check serial python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin"
     run_check serial-usb python3 tests/stage2-desktop/check-serial.py --bin-dir "$bin" --usb
     run_check serial-acm python3 tests/stage2-desktop/check-serial.py --acm-fixture
@@ -992,7 +1001,7 @@ case ${1:-} in
         run_check boot-contract python3 tools/check-boot-contract.py --artifact "$bin/BOOTX64.EFI"
         run_check vmode-timing python3 -B tests/stage2-desktop/check-vmode-timing.py
         run_check desktop-size python3 tests/stage2-fs/check-desktop-size.py
-        run_check image python3 tests/stage2-desktop/check-ventoy-image.py --bin-dir "$bin"
+        run_payload_check image python3 tests/stage2-desktop/check-ventoy-image.py --bin-dir "$bin"
         ;;
     qemu)
         run_qemu_desktop

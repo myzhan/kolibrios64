@@ -295,17 +295,22 @@ def boot(work, target, mode, missing_ram=False):
     print(f'PASS OVMF {mode} boot and application launch from the installed files')
 
 
-def check(work, image, qemu):
-    image = image.resolve()
-    digest = hashlib.sha256(image.read_bytes()).hexdigest()
+def check(work, image, qemu, ramdisk=None):
     limit = 92 * 1024 * 1024
     check_size = installer['check_ramdisk_size']
     check_size(64 * 1024 * 1024 + 512)
     check_size(limit)
     for size in (0, limit - 1, limit + 512):
         rejects(lambda: check_size(size), 'invalid RAM disk size')
-    files = extract(image, digest)
-    corrupt_images(work, image)
+    if ramdisk:
+        files = {name: (image.parent/name).read_bytes() for name in (BOOT, KERNEL)}
+        files[RAM] = ramdisk.read_bytes()
+        installer['check_payloads'](files)
+    else:
+        image = image.resolve()
+        digest = hashlib.sha256(image.read_bytes()).hexdigest()
+        files = extract(image, digest)
+        corrupt_images(work, image)
     conflict_and_rollback(work, files)
     for mode in ('usb', 'disk'):
         with tempfile.TemporaryDirectory(dir=work) as tmp:
@@ -316,8 +321,11 @@ def check(work, image, qemu):
                 fallback = target/'EFI/BOOT'/BOOT
                 fallback.parent.mkdir(parents=True)
                 fallback.write_bytes(b'Existing fallback loader')
-            subprocess.run([sys.executable, '-B', TOOL, '--mode', mode, '--image', image,
-                            '--target', target, '--sha256', digest], check=True)
+            if ramdisk:
+                install(files, target, mode)
+            else:
+                subprocess.run([sys.executable, '-B', TOOL, '--mode', mode, '--image', image,
+                                '--target', target, '--sha256', digest], check=True)
             if mode == 'disk':
                 assert fallback.read_bytes() == b'Existing fallback loader'
                 base = target/'EFI/KolibriOS64'
@@ -341,6 +349,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT/'build/fasm2')
     parser.add_argument('--qemu', action='store_true', help='boot both layouts in OVMF')
+    parser.add_argument('--ramdisk', type=Path, help='use development files instead of a packaged disk')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-esp.', dir='/tmp') as tmp:
-        check(Path(tmp), args.bin_dir/'KolibriOS64.img', args.qemu)
+        check(Path(tmp), args.bin_dir/'KolibriOS64.img', args.qemu, args.ramdisk)

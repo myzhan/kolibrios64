@@ -6,6 +6,11 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      package_image:
+        description: Build and verify the Ventoy release image
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,6 +41,7 @@ jobs:
     # A desktop shard took 59m25s before the additional USB fixture kernels.
     timeout-minutes: ${{ matrix.suite == 'qemu-desktop' && 75 || 60 }}
     env:
+      K64_CI_PACKAGE: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch' && inputs.package_image) && '1' || '0' }}
       FASM2_DIR: ${{ github.workspace }}/.ci-fasm2
     steps:
       - uses: actions/checkout@v5
@@ -54,10 +60,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y qemu-system-x86 python3-pil ovmf
-      - name: Build the release image
+      - name: Build kernel, applications and desktop RAM disk
         env:
           K64_NATIVE_TEST: ${{ startsWith(matrix.suite, 'qemu-') && '1' || '0' }}
-        run: ./build_fasm2.sh
+        run: |
+          if [ "$K64_CI_PACKAGE" = 1 ]; then
+            ./build_fasm2.sh --ventoy
+          else
+            ./build_fasm2.sh --no-image
+          fi
       - name: Fetch original compiler and object-tool regression inputs
         if: matrix.suite == 'qemu-desktop'
         uses: actions/checkout@v5
@@ -113,11 +124,11 @@ jobs:
           K64_CI_PART: ${{ matrix.part }}
           K64_CI_TOTAL: ${{ matrix.total }}
       - name: Package the tested image and checksum
-        if: matrix.suite == 'qemu-desktop' && matrix.part == 1
+        if: env.K64_CI_PACKAGE == '1' && matrix.suite == 'qemu-desktop' && matrix.part == 1
         working-directory: build/fasm2
         run: sha256sum KolibriOS64.img > KolibriOS64.img.sha256
       - uses: actions/upload-artifact@v5
-        if: matrix.suite == 'qemu-desktop' && matrix.part == 1
+        if: env.K64_CI_PACKAGE == '1' && matrix.suite == 'qemu-desktop' && matrix.part == 1
         with:
           name: KolibriOS64
           path: |
