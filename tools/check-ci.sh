@@ -703,6 +703,13 @@ run_qemu_storage() {
         run_check "native-smp-parallel-$cpu_count" python3 tests/stage2-desktop/check-native.py "$parallel_art" \
             "$parallel_art/disk.img" --boot-bin-dir "$bin" --cpus "$cpu_count" --smp-parallel
     done
+    for cpu_count in 2 4; do
+        parallel_art="$art/native-ymm-$cpu_count"
+        mkdir -p "$parallel_art"
+        cp build/native-test/disk.img "$parallel_art/disk.img"
+        run_check "native-ymm-$cpu_count" python3 tests/stage2-desktop/check-native.py "$parallel_art" \
+            "$parallel_art/disk.img" --boot-bin-dir "$bin" --cpus "$cpu_count" --ymm
+    done
     mkdir -p "$art/native-directory-copy"
     cp build/native-test/disk.img "$art/native-directory-copy/disk.img"
     run_check native-directory-copy python3 tests/stage2-desktop/check-native.py \

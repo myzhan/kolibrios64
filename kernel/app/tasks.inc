@@ -28,8 +28,7 @@ APP_EXEC_MAGIC = 'K64APP01'
 APP_EXEC_HEADER_SIZE = 24
 APP_EXEC_LONG_ARGUMENTS = 1
 APP_TASK_KEY_WORDS = 6
-APP_TASK_FX_SIZE = 512
-APP_TASK_FX_MXCSR = 24
+include 'xstate.inc'
 WINDOW_EXT_BUTTON_CAP = 16
 
 ; Measure each slice on the logical CPU that runs it.
@@ -116,7 +115,7 @@ virtual at 0
         thread_gs_sel    dw ?
         align 8
         thread_cwd       dq ?
-        align 16
+        align 64
         thread_fx:
                          rb APP_TASK_FX_SIZE
         ; The deepest dependency can enter the KPCK decoder with seven
@@ -301,12 +300,13 @@ virtual at 0
         task_futex_queue rq 2           ; circular private wait list
         task_futex_pages rq FUTEX_PAGE_COUNT
         task_futex_busy  rq PROCESS_FUTEX_OBJECT_LIMIT / 64
-        align 16
+        align 64
         task_threads     rb THREAD_SIZE * APP_THREAD_LIMIT
         align 16
         task_loader_stack rb 16384
         task_loader_top:
         APP_TASK_SIZE = $
+        assert (thread_fx or THREAD_SIZE or task_threads or APP_TASK_SIZE) mod 64 = 0
 end virtual
 
 task_tree_source = task_fs_job + (fs_job_source - fs_job_context)
@@ -343,8 +343,8 @@ app_runtime_init:
         call    cpu_user_fault_set_handler
         test    eax, eax
         jnz     .rollback
-        ; x86-64 guarantees FXSR. Use the legacy x87/SSE context for
-        ; the current QEMU CPU and start it even if firmware used TS.
+        ; Firmware may have left the task-switched bit set. OSFXSR
+        ; also covers machines without an enabled YMM context.
         mov     rax, cr0
         and     rax, not ((1 shl 2) or (1 shl 3)) ; EM, TS
         mov     cr0, rax
@@ -769,10 +769,10 @@ app_task_run:
 .stacks_ready:
         lea     rcx, [r13 + THREAD_SIZE]
         call    cpu_set_rsp0
-        fxsave64 [app_task_host_fx]
+        app_xstate xsave64,fxsave64,app_task_host_fx
         mov     rcx, r13
         call    app_thread_restore_segments
-        fxrstor64 [r13 + thread_fx]
+        app_xstate xrstor64,fxrstor64,r13+thread_fx
         cmp     qword [rsp+32], 0
         je      .dispatch_user
         ; Continue the interrupted BSP slice with its original deadline.
@@ -910,9 +910,9 @@ app_task_run:
         add     [rcx+thread_runtime_tsc],rax
         lock add [rbp+task_runtime_tsc],rax
         add     [app_bsp_runtime_tsc],rax
-        fxsave64 [rcx + thread_fx]
+        app_xstate xsave64,fxsave64,rcx+thread_fx
         call    app_thread_save_segments
-        fxrstor64 [app_task_host_fx]
+        app_xstate xrstor64,fxrstor64,app_task_host_fx
         mov     rax, [mm_vmm_state + MM_VMM_STATE.root_phys]
         mov     cr3, rax
         cmp     byte [rbp + task_status], APP_TASK_EMPTY
@@ -1069,6 +1069,8 @@ app_thread_reset:
         mov     qword [rcx + thread_gs_base], 0
         mov     word [rcx + thread_fs_sel], 0
         mov     word [rcx + thread_gs_sel], 0
+        ; Reset zeroed XSTATE_BV: XRSTOR initializes every enabled
+        ; component. Provide the same defaults for FXRSTOR and MXCSR.
         mov     word [rcx + thread_fx], 0x037f
         mov     dword [rcx + thread_fx + APP_TASK_FX_MXCSR], 0x1f80
         ret

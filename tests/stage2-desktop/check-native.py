@@ -297,7 +297,7 @@ def check_library_ptes(art, high_memory):
 
 
 def check_native(art, disk, near_full=False, long_names=False, rename_fault=False,
-                 directory_move=False, directory_copy=False, smp_parallel=False, library_sharing=False, high_memory=False):
+                 directory_move=False, directory_copy=False, smp_parallel=False, ymm=False, library_sharing=False, high_memory=False):
     original_clusters = allocated(Fat32(disk.read_bytes())) if directory_copy else set()
     before = Fat32(disk.read_bytes()) if near_full or (rename_fault and not directory_move) else None
     serial = art / 'serial.log'
@@ -346,7 +346,7 @@ def check_native(art, disk, near_full=False, long_names=False, rename_fault=Fals
     if library_sharing:
         keys('shift-m')
     elif smp_parallel:
-        keys('s')
+        keys('shift-s' if ymm else 's')
     elif near_full:
         keys('l')
     elif long_names:
@@ -402,6 +402,8 @@ def check_native(art, disk, near_full=False, long_names=False, rename_fault=Fals
         return
 
     if smp_parallel:
+        if ymm:
+            print('PASS: clean worker state, AVX2 and two independent 512-byte YMM contexts')
         print('PASS: a sibling AP read the replacement mapping')
         return
 
@@ -663,6 +665,8 @@ if __name__ == '__main__':
                       help='verify native recursive copying on the ordinary native image')
     mode.add_argument('--smp-parallel', action='store_true',
                       help='observe two threads of one process running on different APs')
+    mode.add_argument('--ymm', action='store_true',
+                      help='verify all YMM registers across parallel execution, preemption and syscalls')
     mode.add_argument('--library-sharing', action='store_true',
                       help='inspect two processes sharing immutable native library frames')
     mode.add_argument('--directory-move-fault-bin', type=Path,
@@ -690,11 +694,13 @@ if __name__ == '__main__':
             machine = 'q35' if args.cpus > 255 else 'pc'
             with hardware['machine'](art, args.boot_bin_dir.resolve(), machine=machine, memory=args.memory_mib,
                                      serial=f'file:{art / "serial.log"}', cpus=args.cpus,
+                                     cpu='max' if args.ymm else 'qemu64,+popcnt',
                                      drives=(f'if=none,id=blk0,file={disk},format=raw',),
                                      devices=('virtio-blk-pci-transitional,drive=blk0',)):
                 check_native(art, disk, near_full=args.near_full, long_names=args.long_names,
                              directory_move=args.directory_move, directory_copy=args.directory_copy,
-                             smp_parallel=args.smp_parallel, library_sharing=args.library_sharing,
+                             smp_parallel=args.smp_parallel or args.ymm, ymm=args.ymm,
+                             library_sharing=args.library_sharing,
                              high_memory=(args.memory_mib or 0) > 4096)
         elif args.rename_fault_bin:
             check_rename_fault(args.artifact_dir.resolve(), args.disk.resolve(),

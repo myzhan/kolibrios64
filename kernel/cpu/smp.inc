@@ -40,6 +40,8 @@ end if
 
 smp_init:
         app_enter
+        call    app_xstate_local
+        mov     [app_use_xsave],al
         mov     r12, IRQ_LAPIC_VA
         mov     ecx, 'APIC'
         call    acpi_find_table
@@ -382,6 +384,12 @@ smp_ap_entry:
         call    cfl_wc_local
         jc      .park
 .pat_ready:
+        cmp     byte [app_use_xsave],0
+        je      .state_ready
+        call    app_xstate_local
+        test    eax,eax
+        jz      .park                  ; incompatible task context
+.state_ready:
         lea     rcx, [r12+SMP_CPU_SYSCALL]
         call    cpu_syscall_set_context
         test    eax, eax

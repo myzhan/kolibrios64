@@ -45,6 +45,9 @@ pipe_probe_buffer rb PROCESS_PIPE_BYTES
                 align 8
 smp_probe_page  rq 1
 smp_probe_stage rd 1
+smp_ymm         rb 1
+smp_ymm_main    rb 512
+smp_ymm_child   rb 512
                 align 4096
 spawn_test_pages rb 8192
 tgl_test_frames rd 2*16*16
@@ -122,6 +125,8 @@ start:
         je      directory_copy_probe
         cmp     byte [rdi], 'y'
         je      volume_move_full_probe
+        cmp     byte [rdi], 'S'
+        je      smp_ymm_probe
         cmp     byte [rdi], 's'
         je      smp_parallel_probe
         mov     r14b, 'A'
@@ -1621,6 +1626,55 @@ child_error:
         jmp     exit
 
 ; The host observes both user threads before asking us to replace a mapping.
+; Require enabled AVX2 before touching the extended registers. Check the
+; entire register file, with distinct low/high qwords and worker patterns.
+smp_ymm_probe:
+        mov     r14b,'V'
+        mov     eax,1
+        cpuid
+        and     ecx,0x1c000000
+        cmp     ecx,0x1c000000
+        jne     failure
+        xor     ecx,ecx
+        xgetbv
+        cmp     eax,7
+        jne     failure
+        test    edx,edx
+        jnz     failure
+        mov     eax,7
+        xor     ecx,ecx
+        cpuid
+        test    ebx,32
+        jz      failure
+        mov     byte [smp_ymm],1
+        lea     rsi,[smp_ymm_a]
+        call    smp_ymm_load
+        jmp     smp_parallel_probe
+
+smp_ymm_load:
+        iterate reg,ymm0,ymm1,ymm2,ymm3,ymm4,ymm5,ymm6,ymm7,ymm8,ymm9,ymm10,ymm11,ymm12,ymm13,ymm14,ymm15
+                vmovdqu reg,[rsi+(%-1)*32]
+        end iterate
+        ret
+smp_ymm_expect:
+        iterate reg,ymm0,ymm1,ymm2,ymm3,ymm4,ymm5,ymm6,ymm7,ymm8,ymm9,ymm10,ymm11,ymm12,ymm13,ymm14,ymm15
+                vmovdqu [rdi+(%-1)*32],reg
+        end iterate
+        cld
+        mov     ecx,64
+        repe cmpsq
+        jne     failure
+        ret
+smp_ymm_zero dq 64 dup 0
+smp_ymm_a:
+        repeat 64
+                dq 0x1122334455667700 + %
+        end repeat
+smp_ymm_b:
+        repeat 64
+                dq 0xffeeddccbbaa9900 - %
+        end repeat
+
 smp_parallel_probe:
         mov     r14b, 'S'
         mov     edi, PROCESS_SHARED_OPEN
@@ -1692,6 +1746,12 @@ smp_parallel_probe:
         cmp     dword [r13+4094], 0
         jne     failure
         mov     dword [r13+4094], 'swap'
+        cmp     byte [smp_ymm],0
+        je      .publish
+        lea     rsi,[smp_ymm_a]
+        lea     rdi,[smp_ymm_main]
+        call    smp_ymm_expect
+.publish:
         mov     dword [smp_probe_stage], 2
 .wait_remap:
         pause
@@ -1715,6 +1775,14 @@ smp_parallel_worker:
         mov     rbx, [smp_probe_page]
         cmp     dword [rbx], 0x13579bdf
         jne     failure
+        cmp     byte [smp_ymm],0
+        je      .publish
+        lea     rsi,[smp_ymm_zero]
+        lea     rdi,[smp_ymm_child]
+        call    smp_ymm_expect
+        lea     rsi,[smp_ymm_b]
+        call    smp_ymm_load
+.publish:
         mov     dword [smp_probe_stage], 1
         mov     r15d, 0x534d5002
 .spin:
@@ -1727,6 +1795,17 @@ smp_parallel_worker:
         jne     failure
         cmp     word [r13], 'ap'
         jne     failure
+        cmp     byte [smp_ymm],0
+        je      .echo
+        lea     rsi,[smp_ymm_b]
+        lea     rdi,[smp_ymm_child]
+        call    smp_ymm_expect
+        ; Exercise an AVX2 instruction on the worker as well as VMOVDQU.
+        vpcmpeqd ymm15,ymm15,ymm15
+        vpmovmskb eax,ymm15
+        cmp     eax,-1
+        jne     failure
+.echo:
         mov     dword [r13+4096], 'echo'
         mov     dword [smp_probe_stage], 3
         mov     edi, 3

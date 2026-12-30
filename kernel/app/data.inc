@@ -260,15 +260,17 @@ platform_aml_registry:    db 81920 dup 0
 app_skin_pixels:     rd 2 * SKIN_PIXELS
 app_skin_title:      rd DISPLAY_MAX_WIDTH * APP_WINDOW_TITLE_H
 app_window_row:      dd DISPLAY_MAX_WIDTH dup 0
-        align 16
+app_use_xsave:       db 0
+        align 64
 app_task_host_fx:
         db APP_TASK_FX_SIZE dup 0
-; Each task is 16-byte aligned. The final byte makes fasm2 emit the gap
+; Each task is 64-byte aligned. The final byte makes fasm2 emit the gap
 ; as zeros in one operation, instead of evaluating one operand per word.
 app_surface_mapped:  dd APP_WINDOW_LIMIT dup 0
         align 16
 app_cwd_encoded:     rb FS_PATH_MAX*2
 app_cwd_slots:       rq APP_THREAD_LIMIT*APP_PROCESS_LIMIT
+        align 64
 app_task_slots:      rb APP_TASK_SIZE * APP_PROCESS_LIMIT - 1
                      db 0
 app_aux_windows:     rb APP_AUX_WINDOW_SIZE * APP_AUX_WINDOW_LIMIT

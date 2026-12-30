@@ -320,10 +320,9 @@ app_smp_enter_ap:
         mov     dword [r12+APP_SMP_STATE], APP_SMP_RUNNING
         mov     rax, [r12+APP_SMP_ROOT]
         mov     cr3, rax
-        mov     rax, [r12+APP_SMP_THREAD]
-        fxrstor64 [rax+thread_fx]
+        mov     rcx, [r12+APP_SMP_THREAD]
+        app_xstate xrstor64,fxrstor64,rcx+thread_fx
         sub     rsp, 32
-        mov     rcx, rax
         call    app_thread_restore_segments
         add     rsp, 32
         mov     rsi, IRQ_LAPIC_VA
@@ -363,10 +362,9 @@ app_smp_capture:
         mov     rax, IRQ_LAPIC_VA
         lapic_write rax, IRQ_LAPIC_LVT_TIMER, IRQ_LVT_MASK
         lapic_write rax, IRQ_LAPIC_INIT_COUNT, 0
-        mov     rdx, [r12+APP_SMP_THREAD]
-        fxsave64 [rdx+thread_fx]
         mov     rsi, rcx
-        mov     rcx, rdx
+        mov     rcx, [r12+APP_SMP_THREAD]
+        app_xstate xsave64,fxsave64,rcx+thread_fx
         sub     rsp, 32
         call    app_thread_save_segments
         add     rsp, 32
