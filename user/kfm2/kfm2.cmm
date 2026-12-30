@@ -8,8 +8,79 @@ static void panel_path(int x,int y,int width,dword ink,const char *path);
 #include "settings.cmm"
 #include "context.cmm"
 static void run_manager(void);
+static int exact_name(const char *,const char *);
+
+// Prefer the original install tree. Older K64 media only carried .BIN files.
+static const char *installed_tool(const char *path,const char *legacy) {
+    qword info[8];
+    RETURN ft_stat(path,info)==-3 ? legacy : path;
+}
+static void new_window(const char *path) {
+    spawn_tool(installed_tool("/SYS/FILE MANAGERS/KFM2","/PROGRAMS/KFM2.BIN"),path);
+}
+static void search_directory(const char *path) {
+    dword n=ft_length(path,PATH_LIMIT);
+    IF (!n || n==PATH_LIMIT || !ft_directory(path,n)) {status="Invalid search path.";RETURN;}
+    IF (installed_tool("/SYS/SEARCH",0)) {
+        spawn_tool("/SYS/SEARCH",path);
+        RETURN;
+    }
+    // Older K64 media expect an explicit --root, including for paths with spaces.
+    static const char prefix[]="--root ";
+    IF (n>PATH_LIMIT-sizeof(prefix)) {status="Invalid search path.";RETURN;}
+    ft_append(ft_append(source_path,prefix),path);
+    spawn_tool("/PROGRAMS/SEARCH.BIN",source_path);
+}
+
+// misc/kfm2.c forwards the whole command line to Eolite's handle_param.
+// Keep it intact, including spaces, and preserve the slash on volume roots.
+static void open_argument(const char *arg) {
+    int properties=arg[0]=='-' && arg[1]=='p' && arg[2]==' ';
+    IF (properties) arg+=3;
+    dword n=ft_length(arg,PATH_LIMIT);
+    IF (!n || n==PATH_LIMIT || !ft_directory(arg,n)) {
+        status="Enter an absolute file or folder path.";
+        RETURN;
+    }
+    copy_text(dest_path,PATH_LIMIT,arg);
+    dword root=arg[0]=='/' ? 1 : 3;
+    IF (n>root && dest_path[n-1]=='/') dest_path[--n]=0;
+    qword entry[8];
+    IF (n==root && !properties) {open_initial_directory(panes,dest_path);RETURN;}
+    IF (ft_stat(dest_path,entry)) {status="Path not found.";RETURN;}
+    IF ((entry[1]&DIRECTORY) && !properties) {open_initial_directory(panes,dest_path);RETURN;}
+    dword at=n;
+    WHILE (at && dest_path[at-1]!='/') --at;
+    IF (!at || at==n) {status="Choose a file or folder.";RETURN;}
+    copy_text(source_path,PATH_LIMIT,dest_path+at);
+    dest_path[at]=0;
+    open_initial_directory(panes,dest_path);
+    // Prefer the exact spelling on case-sensitive media. Accept an
+    // unambiguous case-insensitive match for FAT paths typed by the user.
+    dword match=panes->count,folded=0;
+    FOR (dword i=0;i<panes->count;i++) {
+        const char *name=panes->items[i].name;
+        IF (compare_text(name,source_path)) CONTINUE;
+        match=i;
+        IF (exact_name(name,source_path)) {folded=1; BREAK;}
+        folded++;
+    }
+    IF (folded!=1) {status="Item not found.";RETURN;}
+    move_selection(panes,match);
+    IF (properties) show_file_info();
+}
 
 void main(const char *arg) {
+    IF (arg[0]=='\\' && arg[1]=='s' && (!arg[2] || arg[2]==' ')) {
+        search_directory(arg[2] && arg[3] ? arg+3 : "/sys");
+        IF (!status) RETURN;
+    } ELSE IF (arg[0]=='-' && ((arg[1]=='d' && arg[2]==' ') ||
+              (arg[1]=='v' && (arg[2]=='0' || arg[2]=='1') && arg[3]==' '))) {
+        // Delegate the original clipboard commands intact. The Eolite
+        // worker checks the mode, path and transfer record before writing.
+        spawn_tool(installed_tool("/SYS/FILE MANAGERS/EOLITE","/PROGRAMS/EOLITE.BIN"),arg);
+        IF (!status) RETURN;
+    }
     long base = create_canvas(2 * sizeof(Pane),800,440,704,320);
     if (base <= 0) return;
     panes = (Pane *)base;
@@ -19,7 +90,6 @@ void main(const char *arg) {
     dword volume = volume_mask ? __builtin_ctzl(volume_mask) : 0;
     set_volume(panes, volume);
     set_volume(panes+1, volume);
-    if (*arg == '/' || (*arg >= '0' && *arg < '0'+PHYSICAL_VOLUMES && arg[1] == ':'))
-        open_initial_directory(panes, arg);
+    IF (*arg && !status) open_argument(arg);
     run_manager();
 }

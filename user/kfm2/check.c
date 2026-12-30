@@ -79,7 +79,13 @@ long ft_push(void *a,unsigned n) {
 long ft_read(void *a,unsigned b,unsigned long *c){return -1;}
 unsigned long ft_revision(void){return revision;}
 long ft_pop_at(unsigned long n){assert(n==revision);++revision;return 0;}
-long ft_stat(const char *p,unsigned long *n){return -1;}
+static int original_tools;
+long ft_stat(const char *p,unsigned long *n){
+    if (!strcmp(p,"/SYS/SEARCH") || !strcmp(p,"/SYS/FILE MANAGERS/KFM2") ||
+        !strcmp(p,"/SYS/FILE MANAGERS/EOLITE"))
+        return original_tools?0:-3;
+    return -1;
+}
 long ft_mutate(unsigned a,const char *b,const char *c,unsigned long d){abort();}
 unsigned long kfm_key_event(void){return 0;}
 unsigned kfm_media(unsigned long *a){*a=0;return 1;}
@@ -142,6 +148,17 @@ static void check_dual_worker(void) {
     loaded=0;assert(check_worker() && !worker_pid && loaded==2);
 }
 int main(void) {
+    // These wrapper modes delegate before allocating the two-pane canvas.
+    cmm_entry("\\s /Work Space");
+    assert(!strcmp(tool,"/PROGRAMS/SEARCH.BIN") && !strcmp(argument,"--root /Work Space"));
+    original_tools=1;
+    cmm_entry("\\s");
+    assert(!strcmp(tool,"/SYS/SEARCH") && !strcmp(argument,"/sys"));
+    cmm_entry("-v1 0:/Move Here");
+    assert(!strcmp(tool,"/SYS/FILE MANAGERS/EOLITE") && !strcmp(argument,"-v1 0:/Move Here"));
+    cmm_entry("-d /path/Remove Me");
+    assert(!strcmp(tool,"/SYS/FILE MANAGERS/EOLITE") && !strcmp(argument,"-d /path/Remove Me"));
+    original_tools=0;
     asset("dev.raw",devices,sizeof devices);
     asset("../../kernel/desktop/assets/classic-menu.bgrx",icons,sizeof icons);
     asset("../../kernel/desktop/assets/classic-font.raw",font_data,sizeof font_data);
@@ -208,6 +225,16 @@ int main(void) {
     assert(panes[0].selected==2);
     key_kfm2(0x21,0,CTRL);
     assert(!strcmp(tool,"/PROGRAMS/SEARCH.BIN") && !strcmp(argument,"--root 0:/A/B/C"));
+    original_tools=1;
+    key_kfm2(0x21,0,CTRL);
+    assert(!strcmp(tool,"/SYS/SEARCH") && !strcmp(argument,"0:/A/B/C"));
+    key_kfm2(0x31,0,CTRL);
+    assert(!strcmp(tool,"/SYS/FILE MANAGERS/KFM2") && !strcmp(argument,"0:/A/B/C"));
+    panes[0].selected=1;
+    key_kfm2(0x1c,0,CTRL);
+    assert(!strcmp(tool,"/SYS/FILE MANAGERS/KFM2") && !strcmp(argument,"0:/A/B/C/Folder"));
+    panes[0].selected=2;
+    original_tools=0;
     mouse_mods=CTRL;
     click_kfm2(((LIST_TOP+6*ROW_HEIGHT)<<16)+5);
     assert(marked_count(panes)==2 && current()->marked && panes->items[2].marked && !last_click);

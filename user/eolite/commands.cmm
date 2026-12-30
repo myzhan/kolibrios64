@@ -70,11 +70,19 @@ static int key_kfm2(unsigned raw,unsigned ch,unsigned mods) {
             unsigned volume=drive_at(raw-2);
             if (volume<VOLUME_LIMIT) set_volume(p,volume);
         } else if ((raw&127)==0x1c) {
+#if !SINGLE_LIST
+            if (current() && current()->directory && !current()->parent) {
+                if (item_path(source_path,p,current())) new_window(source_path);
+                else status="Path too long.";
+                return 0;
+            }
+#endif
             open_with();
         } else if (raw>=0x3b && raw<=0x3e) sort_column(p,raw-0x3b);
         else if (raw==0x19) selected_path(0);
         else if (raw==0x16) mark_items(p,0);
         else if (raw==0x21) {
+#if SINGLE_LIST
             // Pass one unquoted path, including spaces and a possible volume prefix.
             static const char prefix[]="--root ";
             unsigned n=ft_length(p->path,PATH_LIMIT);
@@ -82,8 +90,17 @@ static int key_kfm2(unsigned raw,unsigned ch,unsigned mods) {
             copy_text(source_path,PATH_LIMIT,prefix);
             copy_text(source_path+sizeof(prefix)-1,PATH_LIMIT-sizeof(prefix)+1,p->path);
             spawn_tool("/PROGRAMS/SEARCH.BIN",source_path);
+#else
+            search_directory(p->path);
+#endif
         }
-        else if (raw==0x31) spawn_tool(SINGLE_LIST ? "/PROGRAMS/EOLITE.BIN" : "/PROGRAMS/KFM2.BIN",p->path);
+        else if (raw==0x31) {
+#if SINGLE_LIST
+            spawn_tool("/PROGRAMS/EOLITE.BIN",p->path);
+#else
+            new_window(p->path);
+#endif
+        }
         else if (raw==0x1f || raw==0x14) set_wallpaper(raw==0x14);
         else if (raw==0x22) {
             unsigned n=ft_length(p->path,PATH_LIMIT);

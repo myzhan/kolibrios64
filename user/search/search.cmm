@@ -34,6 +34,7 @@ int visible=10;
 // eolite/search.c uses lib/patterns/select_list.h with an 18px BoxLib bar.
 scroll_bar scroll1={18,0,0,0,18,0,0,0,0,PANEL,SELECTED,MUTED};
 const char *open_error;
+const char *manager;
 char chosen_path[PATH_SIZE], chosen_dir[PATH_SIZE];
 opendialog open_folder_dialog={2,0,0,0,#chosen_dir,0,#open_dialog_path,
                               #draw_window_search,0,#chosen_path,0,0,420,0,320,0};
@@ -188,8 +189,11 @@ void EventChooseSearchInPath() {
 
 void EventShowFileInFolder() {
     if (selection>=snapshot(match_count)) return;
-    open_error=cmm_call(10,26,(addr)"/PROGRAMS/FILES.BIN",(addr)results[selection].path,0)<0
-        ? "Could not open Files." : NULL;
+    // Eolite's EventShowFileInFolder sends the complete path, so the
+    // manager can select the file rather than just open its parent.
+    const char *tool=manager ? manager : "/PROGRAMS/FILES.BIN";
+    open_error=cmm_call(10,26,(addr)tool,(addr)results[selection].path,0)<0
+        ? "Could not open file manager." : NULL;
 }
 
 void EventRunFile() {
@@ -320,6 +324,8 @@ const char *status_text(int busy)
     if (root_error) return "Cannot open the starting directory.";
     if (incomplete) return "Some results or directories were omitted.";
     if (snapshot(cancelled)) return "Search cancelled.";
+    if (manager) return active_field==RESULT_LIST ?
+        "Enter opens. F9 shows in folder. Tab edits." : "F9 shows the result in its folder.";
     if (active_field==RESULT_LIST) return "Enter opens. F9 shows in Files. Tab edits.";
     return "F9 opens the result in Files.";
 }
@@ -357,7 +363,8 @@ void paint(int busy) {
             const char *message=status_text(busy);
             if (!busy && !open_error && !root_error && !snapshot(cancelled)) {
                 if (incomplete) message="Some entries omitted.";
-                else if (active_field==RESULT_LIST) message="Enter opens. F9 shows in Files.";
+                else if (active_field==RESULT_LIST) message=manager ?
+                    "Enter opens. F9 shows in folder." : "Enter opens. F9 shows in Files.";
             }
             WriteText(60,STATUS_Y,0x90,MUTED,message);
         }
@@ -370,13 +377,18 @@ void main() {
     // Upstream limits the outer frame to 370x250, including its title.
     EnableWindowResize(370,226);
     SetEventMask(EVM_REDRAW+EVM_KEY+EVM_MOUSE+EVM_BUTTON);
-    // Preserve plain query arguments. File managers pass a complete path
-    // after --root, so spaces in a directory name require no shell quoting.
+    // Original misc/search.c forwards a directory to Eolite as "\s PATH".
+    // Keep K64's plain query and --root entry points and Files preview.
+    int stock=param[0]=='/' || (param[0]>='0' && param[0]<='9' && param[1]==':' && param[2]=='/');
     int scoped=param[0]=='-' && param[1]=='-' && param[2]=='r' && param[3]=='o' &&
                param[4]=='o' && param[5]=='t' && param[6]==' ' && param[7];
-    IF (scoped) {
+    IF (stock || !file_exists("/PROGRAMS/FILES.BIN")) {
+        if (file_exists("/SYS/FILE MANAGERS/EOLITE")) manager="/SYS/FILE MANAGERS/EOLITE";
+        else if (file_exists("/SYS/FILE MANAGERS/KFM2")) manager="/SYS/FILE MANAGERS/KFM2";
+    }
+    IF (stock || scoped) {
         edit_box_set_text stdcall (#query,"");
-        edit_box_set_text stdcall (#folder,param+7);
+        edit_box_set_text stdcall (#folder,stock ? param : param+7);
     } ELSE {
         edit_box_set_text stdcall (#query,param);
         edit_box_set_text stdcall (#folder,"/");
