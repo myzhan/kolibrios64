@@ -50,6 +50,14 @@ memset:
         mov     rax,r8
         ret
 
+; SysV (buffer, size, section, key, value, capacity) to ini_store.
+panel_value:
+        xchg    rsi,rdx
+        xchg    rcx,rdx
+        jmp     ini_store
+include '../common/fileio.inc'
+include '../common/ini.inc'
+include '../common/ini-edit.inc'
 include '../common/open-dialog.inc'
 include '../common/native-calls.inc'
 include '../common/text.inc'

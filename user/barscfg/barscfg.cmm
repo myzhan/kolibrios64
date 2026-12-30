@@ -7,6 +7,8 @@ extern dword key_event(), click_event();
 extern void present(dword, dword);
 extern void draw_text(dword, dword, dword, const char *);
 extern long open_file_dialog();
+extern long load_bounded(const char *, void *, long);
+extern int panel_value(char *, int, const char *, const char *, const char *, int);
 extern int poll_file_dialog();
 extern char dialog_path[] __attribute__((visibility("hidden")));
 extern qword dialog_pid __attribute__((visibility("hidden")));
@@ -171,6 +173,60 @@ byte LoadCfg()
     return 1;
 }
 
+// The desktop service stores the native record. On an original volume
+// /SYS/SETTINGS may be the only directory present on the first save.
+static long save_panel(int operation, int selector, addr buffer)
+{
+    long result=OS(SYS_SYSTEM,operation,selector,buffer,0);
+    if (result!=-3) return result;
+    OS(11,1,"/SETTINGS",0,0);
+    return OS(SYS_SYSTEM,operation,selector,buffer,0);
+}
+
+// Retain comments, custom programs, color tables and unknown sections.
+// Stage all values in one private copy before replacing the file once.
+static char ini_text[160*1024+1];
+static int ini_length;
+static int put(const char *section, const char *key, int value)
+{
+    ini_length=panel_value(ini_text,ini_length,section,key,itoa(value),sizeof(ini_text)-1);
+    return ini_length>=0;
+}
+
+static int sync_ini(byte panel, const Dock *dock)
+{
+    const char *path=panel==TASKBAR ? "/SYS/SETTINGS/TASKBAR.INI" : "/SYS/SETTINGS/DOCKY.INI";
+    int limit=panel==TASKBAR ? 65536 : sizeof(ini_text)-1;
+    ini_length=(int)load_bounded(path,ini_text,limit);
+    // /SETTINGS/TASKBAR.INI is the native factory reset source for F5.
+    // Only a stock /SYS/SETTINGS file participates in live write-back.
+    if (ini_length==-3) return 1;
+    if (ini_length<0) return 0;
+    for (int i=0;i<ini_length;i++) if (!ini_text[i]) return 0;
+    if (panel==TASKBAR) {
+        // Stock Attachment=0 means top. Both margins follow the one
+        // original offset control, including the spelling ButtonBottOffset.
+        if (!put("Flags","Attachment",!tbAttachment) ||
+            !put("Flags","SoftenUp",tbSoftenUp.checked) ||
+            !put("Flags","SoftenDown",tbSoftenDown.checked) ||
+            !put("Flags","MinLeftButton",tbMinLeftButton.checked) ||
+            !put("Flags","MinRightButton",tbMinRightButton.checked) ||
+            !put("Flags","Clock",tbClock.checked) ||
+            !put("Flags","CpuUsage",tbCpuUsage.checked) ||
+            !put("Flags","ChangeLang",tbChangeLang.checked) ||
+            !put("Flags","MenuButton",tbMenuButton.checked) ||
+            !put("Variables","PanelHeight",tbPanelHeight.value) ||
+            !put("Variables","SoftenHeight",tbSoftenHeight.value) ||
+            !put("Variables","ButtonTopOffset",tbButtonOffset.value) ||
+            !put("Variables","ButtonBottOffset",tbButtonOffset.value)) return 0;
+    } else {
+        if (!put("@","location",dock->edge) ||
+            !put("@","fsize",(dock->flags & FULL)!=0) ||
+            !put("@","ashow",(dock->flags & ALWAYS)!=0)) return 0;
+    }
+    return ini_length<=limit && OS(11,0,path,ini_text,ini_length)==0;
+}
+
 // The system service persists settings and updates the running panel.
 void SaveSettingsAndRestartProcess(byte panel)
 {
@@ -184,13 +240,13 @@ void SaveSettingsAndRestartProcess(byte panel)
         taskbar_config.height = tbPanelHeight.value;
         taskbar_config.soften = tbSoftenHeight.value;
         taskbar_config.offset = tbButtonOffset.value;
-        result = OS(SYS_SYSTEM,SYSTEM_TASKBAR,1,#taskbar_config,0);
+        result = save_panel(SYSTEM_TASKBAR,1,#taskbar_config);
     } ELSE {
         dock_config.flags = (dock_config.flags & ~(FULL|ALWAYS)) |
             dkFsize.checked*FULL | dkAshow.checked*ALWAYS;
-        result = OS(SYS_SYSTEM,SYSTEM_DOCK,DOCK_WRITE_WIDE,#dock_config,0);
+        result = save_panel(SYSTEM_DOCK,DOCK_WRITE_WIDE,#dock_config);
     }
-    status = result ? -1 : 1;
+    status = result ? -1 : sync_ini(panel,&dock_config) ? 1 : -3;
 }
 
 // Live position changes must not publish the shortcut editor's draft.
@@ -201,13 +257,13 @@ void ApplyDockPosition(dword edge,full,always)
     if (OS(SYS_SYSTEM,SYSTEM_DOCK,DOCK_READ_WIDE,#live_dock,0)<0) return;
     live_dock.edge=edge;
     live_dock.flags=(live_dock.flags & ~(FULL|ALWAYS)) | full*FULL | always*ALWAYS;
-    if (OS(SYS_SYSTEM,SYSTEM_DOCK,DOCK_WRITE_WIDE,#live_dock,0)!=0) return;
+    if (save_panel(SYSTEM_DOCK,DOCK_WRITE_WIDE,#live_dock)!=0) return;
     dkLocation=edge;
     if (edge) preferred_edge=edge;
     dock_config.flags=full*FULL | always*ALWAYS | (edge ? 0 : preferred_edge<<8);
     dkFsize.checked=full;
     dkAshow.checked=always;
-    status=3;
+    status=sync_ini(DOCKY,&live_dock) ? 3 : -3;
 }
 
 void reload_taskbar()
@@ -346,6 +402,7 @@ void DrawWindowContent()
     draw_text(17, 408, status < 0 ? RED : status > 0 ? ACCENT : INK,
               status == 4 ? "Taskbar updated." :
               status == 3 ? (panel_type==TASKBAR ? "Docky updated." : "Docky updated. F2 saves shortcut edits.") :
+              status == -3 ? "Applied to native settings. Could not update the INI file." :
               status == -2 ? "Could not reload TASKBAR.INI." :
               status == 2 ? "INI reloaded. F2 saves the panel settings." :
               status < 0 ? "Could not save panel settings." : status > 0 ? "Settings applied." : hint);
