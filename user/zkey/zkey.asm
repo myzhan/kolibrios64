@@ -10,6 +10,8 @@ include '../common/window.inc'
 include '../common/events.inc'
 include '../common/system.inc'
 include '../common/keypanel.inc'
+include '../common/keyboard-layout.inc'
+TEXT_UNICODE_UTF8 = 1
 
 KEY_RECORD_SIZE = 20
 KEY_NORMAL = 0x677889
@@ -20,10 +22,21 @@ virtual at 0x100600000
 frame          rd CLIENT_W * CLIENT_H
 modifiers      rd 1
 status         rq 1
+effective      rd 1
+caption        rb 5
+state:
+layout         rd 1
+physical       rd 1
+normal         rb KEYBOARD_MAP_BYTES
+shift          rb KEYBOARD_MAP_BYTES
+alt            rb KEYBOARD_MAP_BYTES
+STATE_BYTES = $-state
+sample         rb STATE_BYTES
 end virtual
 
 start:
         cld
+        call    update_map
         lea     rax, [default_status]
         mov     [status], rax
         mov     edi, SYSTEM_INPUT_PANEL
@@ -43,12 +56,22 @@ start:
         syscall
         ud2
 .paint:
+        call    update_map
+.repaint:
         call    paint_keyboard
 .wait:
-        mov     edi, EVENT_POINTER
-        mov     rsi, EVENT_FOREVER
+        ; Layout edits have no notification. Compare the actual three
+        ; tables, not just the layout ID, and blit only when they change.
+        mov     edi, EVENT_POINTER or EVENT_KEY_LOCKS
+        mov     esi, EVENT_TICKS_PER_SECOND/5
         mov     eax, SYS_WAIT_EVENT
         syscall
+        test    eax, EVENT_POINTER
+        jnz     .pointer
+        call    update_map
+        je      .wait
+        jmp     .repaint
+.pointer:
         mov     edi, POLL_CLIENT
         mov     eax, SYS_POLL
         syscall
@@ -57,6 +80,24 @@ start:
         movzx   ebx, ax
         shr     eax, 16
         mov     r12d, eax
+        sub     eax, 12
+        cmp     eax, 24
+        jae     .keys
+        lea     ecx, [rbx-194]
+        cmp     ecx, 108
+        jae     .wait
+        ; Explicit change of the system session layout only.
+        mov     esi, [layout]
+        inc     esi
+        cmp     esi, KEYBOARD_LAYOUT_COUNT
+        jb      .switch
+        xor     esi, esi
+.switch:
+        mov     edi, SYSTEM_KEYBOARD_LAYOUT
+        mov     eax, SYS_SYSTEM
+        syscall
+        jmp     .paint
+.keys:
         lea     r13, [keys]
 .find:
         movzx   eax, word [r13]
@@ -98,8 +139,11 @@ start:
         mov     [status], rcx
         jmp     .paint
 
+include 'layout.inc'
+
 paint_keyboard:
         call    clear_canvas
+        call    draw_layout
         canvas_text 24, 16, COLOR_TITLE, heading
         lea     r12, [keys]
 .key:
@@ -113,16 +157,16 @@ paint_keyboard:
         jz      .box
         mov     ecx, KEY_MODIFIER
         mov     r9d, KEY_LATCHED
-        test    [modifiers], eax
+        test    [effective], eax
         cmovnz  ecx, r9d
 .box:
         call    fill_box
+        call    key_caption
         movzx   edi, word [r12]
         movzx   esi, word [r12 + 2]
         add     edi, 4
         add     esi, 3
         mov     edx, COLOR_TEXT
-        lea     rcx, [r12 + 12]
         call    draw_text
         add     r12, KEY_RECORD_SIZE
         lea     rax, [keys_end]
@@ -162,6 +206,11 @@ keys:
         key 324,  56,  24, 22, 0x44, 0, "F10"
         key 350,  56,  24, 22, 0x57, 0, "F11"
         key 376,  56,  24, 22, 0x58, 0, "F12"
+        key 427,  56,  32, 22, 0x137, 0, "Prt"
+        key 462,  56,  32, 22, 0x145, 0, "Brk"
+        key 497,  56,  40, 22, 0x15b, 0, "LWin"
+        key 540,  56,  40, 22, 0x15c, 0, "RWin"
+        key 583,  56,  40, 22, 0x15d, 0, "Menu"
         key  24,  87,  24, 22, 0x29, 0, "`"
         key  50,  87,  24, 22, 0x02, 0, "1"
         key  76,  87,  24, 22, 0x03, 0, "2"
