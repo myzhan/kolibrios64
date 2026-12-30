@@ -479,6 +479,12 @@ using `// #define` and `// #undef` comments. This includes headers.
 - `tcc -E -dD -P1 -o /main.i /main.c` interleaves the report with the
   expanded source. The output can be compiled with `tcc -c /main.i`.
 
+Command-line `-D` and `-U` options and libtcc's `tcc_define_symbol` and
+`tcc_undefine_symbol` affect application sources, including their headers.
+At executable link time KTCC restores its target macro definitions before
+compiling the bundled C library and startup code. This lets an application
+use names such as `SHARED` even when the library uses the same identifier.
+
 ## Argument lists and search paths
 
 With a source or link input, `-v` prints the version and the driver's

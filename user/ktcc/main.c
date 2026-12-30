@@ -1391,13 +1391,23 @@ static int link_optional(TCCState *s,const char *const *names,const char *source
     return 0;
 }
 
+/* TinyCC keeps a single macro stack. Save its boundary and the active
+ * binding of each predefined token before applying driver or libtcc
+ * options. #undef clears the token table without popping the stack, so
+ * just discarding newer definitions cannot undo -U or shadowing. Macro
+ * symbols use prev for stack order and next for function parameters.
+ * Their otherwise unused prev_tok can hold the original token binding. */
+static Sym *target_defines;
+
 static int link_runtime(TCCState *s,const char *entry) {
     /* Treat the embedded CRT like a prebuilt library. Source dialect and
      * code generation switches belong only to the user's inputs. */
+    free_defines(target_defines);
+    for(Sym *d=target_defines;d;d=d->prev)
+        if(d->v>=TOK_IDENT && d->v<tok_ident)
+            table_ident[d->v-TOK_IDENT]->sym_define=d->prev_tok;
     gnu_ext=tcc_ext=1;
     s->nocommon=1;
-    if(s->char_is_unsigned) tcc_undefine_symbol(s,"__CHAR_UNSIGNED__");
-    tcc_undefine_symbol(s,"__STRICT_ANSI__");
     s->char_is_unsigned=s->old_struct_init_code=s->ms_extensions=s->dollars_in_identifiers=0;
     /* Either half may already have been pulled from an explicit libc.a.
      * Only the default C entry needs an adapter that calls main. */
@@ -1451,6 +1461,9 @@ static void compiler_target(TCCState *s) {
     tcc_undefine_symbol(s,"unix");
     tcc_define_symbol(s,"__KOLIBRIOS64__","1");
     tcc_set_lib_path(s,"/KOLIBRIOS/DEVELOP/TCC");
+    target_defines=define_stack;
+    for(Sym *d=target_defines;d;d=d->prev)
+        d->prev_tok=define_find(d->v);
 }
 
 #ifndef K64_EMBEDDED
