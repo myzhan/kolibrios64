@@ -52,6 +52,10 @@ mm_high_fb              dq 0
 mm_high_fb_end          dq 0
 mm_high_hint            dd MM_PFN_COUNT / 64, 0
 mm_high_banks           dq MM_HIGH_BANKS dup 0
+; One BSP-only journal for the leaves in a single page table.
+mm_trim_busy            dd 0
+        align 64
+mm_trim_saved           dq 512 dup 0
 end if
 
 ; boot information cached from INIT_PARAMS and BootInfo

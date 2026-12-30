@@ -15,6 +15,7 @@ SMP_IPI_VECTOR   = 0xf2
 SMP_TLB_VECTOR   = 0xf3
 SMP_TLB_INVALIDATE = 1
 SMP_TLB_SAMPLE   = 2
+SMP_TLB_RANGE    = 3
 SMP_TLB_SPINS    = 0x01000000
 SMP_CPU_STATE    = 0
 SMP_CPU_GDTR     = 8
@@ -23,6 +24,7 @@ SMP_CPU_TSS      = 96
 SMP_CPU_SYSCALL  = 208
 SMP_CPU_TLB_VA   = 224
 SMP_CPU_TLB_OP   = 232
+SMP_CPU_TLB_PAGES = 236
 SMP_CPU_TLB_VALUE = 240
 SMP_CPU_PROBE     = 248
 SMP_CPU_PAUSED_RSP  = 256
@@ -410,14 +412,21 @@ smp_ipi_ack:
 .done:
         ret
 
-; BSP only. RCX is the shared kernel VA, EDX is INVALIDATE or the boot
-; probe's SAMPLE, with R8 containing the expected sample. A timeout keeps
+; BSP only. RCX is the shared kernel VA. EDX selects a single-page
+; INVALIDATE, RANGE (R8D = 1..512 pages), or the boot probe's SAMPLE
+; (R8 = expected value). A timeout keeps
 ; the destination mailbox reserved until its outstanding command finishes.
 smp_tlb_command:
         app_enter
         pushfq
         pop     rbp
         cli
+        cmp     edx, SMP_TLB_RANGE
+        jne     @f
+        lea     eax, [r8-1]
+        cmp     eax, 511
+        ja      .failed
+@@:
         mov     r15, rcx
         mov     edi, edx
         mov     rsi, r8
@@ -448,6 +457,7 @@ smp_tlb_command:
         jmp     .failed
 .send:
         mov     [r14+SMP_CPU_TLB_VA], r15
+        mov     [r14+SMP_CPU_TLB_PAGES], esi
         mov     [r14+SMP_CPU_TLB_OP], edi
         mfence
         lapic_ipi r12, ebx, SMP_TLB_VECTOR
@@ -483,7 +493,19 @@ smp_tlb_ipi:
         mov     eax, [rdx+SMP_CPU_TLB_OP]
         mov     rcx, [rdx+SMP_CPU_TLB_VA]
         cmp     eax, SMP_TLB_INVALIDATE
+        je      .one
+        cmp     eax, SMP_TLB_RANGE
         jne     .sample
+        ; Keep the operation outstanding through the last page. A delayed
+        ; IPI only needs its private mailbox, never the BSP's saved PTEs.
+        mov     eax,[rdx+SMP_CPU_TLB_PAGES]
+.range:
+        invlpg  [rcx]
+        add     rcx,MM_PAGE_SIZE
+        dec     eax
+        jnz     .range
+        jmp     .ack
+.one:
         invlpg  [rcx]
         jmp     .ack
 .sample:

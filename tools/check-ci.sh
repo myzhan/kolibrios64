@@ -764,6 +764,7 @@ run_qemu_platform() {
     run_check gop python3 tests/stage2-desktop/check-gop-scanout.py "$art/gop" --bin-dir "$bin"
     run_check refresh-screen python3 tests/stage2-desktop/check-refresh-screen.py --bin-dir "$bin"
     run_check frame-slice python3 tests/stage2-desktop/check-frame-slice.py --bin-dir "$bin"
+    run_check tlb-trim python3 -B tests/stage2-desktop/check-tlb-trim.py --bin-dir "$bin"
     run_check pit-latency python3 tests/stage2-desktop/check-cpuspeed.py --bin-dir "$bin" --pit-latency
     mkdir -p "$art/diagnostic"
     cp build/fs-v1/disk-big.img "$art/diagnostic/disk.img"
