@@ -19,7 +19,7 @@ extern void draw_button(dword *dest,int offset,int width,int color,int height);
 enum { W=560, H=445, ROWS=16, LIMIT=512, PATH=4096 };
 enum { TAB_SKINS, TAB_WALLPAPERS, TAB_SCREENSAVERS };
 enum { PAPER=0xf0f0f0, INK=0x121212, PANEL=0xdce0e7, BLUE=0x326684, WHITE=0xffffff };
-static const char ini_path[]="/SETTINGS/SYSTEM.INI";
+static const char *ini_path;
 static const char style[]="style", saver_section[]="screensaver";
 static const char *const pages[]={"Skins","Wallpapers","Screensaver"};
 static const char *const modes[]={"Stretch","Tiled","Auto"};
@@ -29,7 +29,7 @@ struct TabState { int active_tab; };
 struct Selection { int cur_y, first; };
 TabState tabs;
 Selection select_list;
-char data[4096], folder_path[PATH], opendir_path[PATH];
+char data[65536], folder_path[PATH], opendir_path[PATH];
 char default_skin[PATH], default_wallp[PATH], previous_skin[PATH], previous_wallp[PATH];
 char ss_available[4097], previous_ss[PATH];
 int bytes, minutes, mode;
@@ -47,7 +47,12 @@ dword colors[10], scan[1024], thumbnail[240*180];
 byte record[1024];
 
 int load_settings() {
+    ini_path="/SYS/SETTINGS/SYSTEM.INI";
     bytes=(int)load_bounded(ini_path,data,sizeof data);
+    if (bytes==-3) {
+        ini_path="/SETTINGS/SYSTEM.INI";
+        bytes=(int)load_bounded(ini_path,data,sizeof data);
+    }
     if (bytes==-3) bytes=0;
     return bytes>=0;
 }

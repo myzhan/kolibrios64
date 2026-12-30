@@ -10,7 +10,8 @@ core = (root / "core.inc").read_text()
 
 assert "enum { SPEED, ACCELERATION, DOUBLE_CLICK, EMULATION, MADMOUSE, COMMOUSE, SETTINGS };" in src
 assert "check_order[] = { EMULATION, COMMOUSE, MADMOUSE };" in src
-assert "#define INI_CAP 16384" in src
+assert "#define INI_CAP 65536" in src
+assert src.index('"/SYS/SETTINGS/SYSTEM.INI"') < src.index('"/SETTINGS/SYSTEM.INI"')
 assert "load_bounded(ini_path,ini_data,INI_CAP)" in src
 assert "IF (x<53 || x>=88" in src
 assert "if (RefreshHelpers()<0)" in src

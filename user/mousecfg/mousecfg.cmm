@@ -100,11 +100,15 @@ void LoadCfg() {
 }
 
 // Reload on every change so edits from other settings panels survive.
-#define INI_CAP 16384
+#define INI_CAP 65536
 static char ini_data[INI_CAP];
-static const char ini_path[] = "/SETTINGS/SYSTEM.INI";
 void SaveCfg(int id,value) {
+    const char *ini_path="/SYS/SETTINGS/SYSTEM.INI";
     long size = load_bounded(ini_path,ini_data,INI_CAP);
+    IF (size==-3) {
+        ini_path="/SETTINGS/SYSTEM.INI";
+        size=load_bounded(ini_path,ini_data,INI_CAP);
+    }
     IF (size==-3) size=0;
     const char *section = id==COMMOUSE ? mouse_driver_section : mouse_ini_section;
     IF (size>=0) size=ini_store(ini_data,section,mouse_ini_keys[id],(int)size,itoa(value),INI_CAP);

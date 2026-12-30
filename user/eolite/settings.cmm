@@ -22,7 +22,8 @@ static dword number_setting(int bytes,i,dword lo,hi,fallback) {
 
 static void read_preferences(void) {
     char smooth[16];
-    int bytes=load_bounded("/SETTINGS/SYSTEM.INI",config,sizeof config);
+    int bytes=load_bounded("/SYS/SETTINGS/SYSTEM.INI",config,sizeof config);
+    IF (bytes==-3) bytes=load_bounded("/SETTINGS/SYSTEM.INI",config,sizeof config);
     smoothing=!(bytes>0 && get_setting("system","font smoothing",config,bytes,smooth,sizeof smooth)
                 && !compare_text(smooth,"off"));
     bytes=load_bounded(config_path,config,sizeof config);
