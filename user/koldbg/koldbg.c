@@ -29,7 +29,7 @@ static const struct { const char *name; Byte index,bits,shift; } aliases[]={
 _Static_assert(18+ALIASES<=REG_ROOM,"register symbol space");
 static Word child, regs[18], last[18];
 static int state, valid, changed, restarting;
-static char executable[4096], args[4096], sidecar[4101];
+static char executable[4096], args[4096];
 
 static Byte memory[128];
 static Word live_bytes;
@@ -177,26 +177,6 @@ static void snapshot(void) {
     if (read_live(regs[0],1)) pages=0;
 }
 
-// KolDbg tries <basename>.dbg and then .map without reporting a missing
-// optional sidecar. Preserve explicit errors for load-symbols.
-static void auto_symbols(void) {
-    int cut=0,dot=-1;
-    for (;executable[cut];++cut) {
-        if (executable[cut]=='/') dot=-1;
-        if (executable[cut]=='.') dot=cut;
-    }
-    if (dot>=0) cut=dot;
-    copy(sidecar,executable,cut);
-    for (int i=0;i<2;i++) {
-        copy(sidecar+cut,i?".map":".dbg",4);
-        long fd=native_call(4,(long)sidecar,0,0,0);
-        if (fd<0) continue;
-        native_call(6,fd,0,0,0);
-        load_map(sidecar);
-        if (symbols[4].name) return;
-    }
-}
-
 static void launch(void) {
     if (!*executable) { log_line("load <path> [arguments]"); return; }
     long pid=native_call(10,SPAWN_SUSPENDED,(long)executable,(long)args,0);
@@ -208,7 +188,6 @@ static void launch(void) {
     base=entry=size=offset=rx_bytes=global_bytes=pages=0;
     builtins();
     load_image(executable);
-    auto_symbols();
     snapshot();
     // OnLoad returns focus to the debugger before accepting commands.
     native_call(13,99,4,0,0);
@@ -500,6 +479,8 @@ static void render(void) {
     if (size) {
         begin("Entry "); hex(entry,16); append("   Size "); hex(size,8);
         draw_text(208,135,SILVER,line);
+        location(base+offset,scrollback?13:27);
+        draw_text(536,135,GREEN,line);
     }
     following=offset;
     Word left=live_bytes ? live_bytes : view_end()-offset;

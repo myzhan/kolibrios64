@@ -36,7 +36,8 @@ static int len,caret,logged,pos,code;
 static Word base,size,entry,offset,following,previous[64];
 static int pages;
 static Byte *image;
-static Word rx_bytes,global_bytes;
+static Word rx_bytes,global_bytes,rw_offset;
+static unsigned *addresses;
 
 static void put(char c) {
     if (pos<COLS) line[pos++]=c;
@@ -108,6 +109,7 @@ static void builtins(void) {
         release(symbols);
         map=0;
     }
+    addresses=0;
     symbols=basic;
     map_end=4;
     symbols[0]=(Symbol){"base",base};
@@ -116,37 +118,68 @@ static void builtins(void) {
     symbols[3]=(Symbol){"$",base+offset};
     symbols[4].name=0;
 }
+// A compact KTCC executable initializes its writable area at startup.
+// Unlike segmented images the compact header alone says nothing about
+// globals. Only project data when the 224-byte KTCC startup is present.
+// With imports or -stack the startup follows the outer image metadata.
+static Word compact_data(const Byte *data,Word n,Word start) {
+    if (start<40 || n-start<224-40) return 0;
+    Word prefix=start-40;
+    const Byte *stub=data+prefix;
+    if (little(stub,8)!=0x313050504134364bUL || little(stub+8,4)!=24 ||
+        little(stub+12,4)!=40 || little(stub+16,8)!=1 ||
+        little(stub+40,8)!=0xfc8949f0e48348fcUL || // cld, and rsp,-16, mov r12,rdi
+        little(stub+66,8)!=0x100600000UL || little(stub+80,2)!=0xa4f3) return 0;
+    Word rx=prefix+little(stub+32,4),copy_bytes=little(stub+36,4);
+    if (rx<prefix+224 || rx>n || n-rx!=copy_bytes || copy_bytes>0x1ef000) return 0;
+    return rx;
+}
+
+static void auto_symbols(void);
 static void load_image(const char *name) {
     if (!*name) { log_line("Provide a file path."); return; }
     Word n;
     Byte *data=read_owned(name,LIMIT,&n);
     if (!data) { log_line("Cannot read image (empty, missing or larger than 64 MiB)."); return; }
-    Word start=0,address=0,rx=0,rw=0;
+    Word start=0,address=0,rx=0,rw=0,delta=GLOBAL_OFFSET;
     if (n>=8 && little(data,8)==0x313050504134364bUL) { // K64APP01
         if (n<24) goto invalid;
         Word flags=little(data+16,8);
-        Word header=(flags&4)?48:(flags&2)?40:24;
+        Word header=(flags&4)?48:(flags&10)?40:24;
         start=little(data+12,4);
-        if (flags>7 || little(data+8,4)!=header || start<header || start>=n) goto invalid;
+        if (flags>15 || little(data+8,4)!=header || start<header || start>=n) goto invalid;
         address=0x100400000UL;
+        if (header>=40) {
+            // Match app.inc's shared import and stack fields.
+            if (!(flags&2) && (little(data+24,8) || little(data+32,4))) goto invalid;
+            Word stack=little(data+36,4);
+            if (flags&8) {
+                if (!stack || (stack&4095) || stack>128*1024*1024) goto invalid;
+            } else if (stack) goto invalid;
+        }
         if (flags&4) {
             // Mirror app_image_segments before exposing either region.
-            if (!(flags&2) && (little(data+24,8) || little(data+32,8))) goto invalid;
             rx=little(data+40,4);
             rw=little(data+44,4);
             if ((rx&4095) || start>=rx || rx>n || n-rx>rw || rw>GLOBAL_LIMIT) goto invalid;
             address=0x400000000UL;
         } else if (n>2*1024*1024) goto invalid;
+        else if ((rx=compact_data(data,n,start))) {
+            delta=0x200000;
+            rw=0x1ef000;  // KTCC RW_LIMIT, excluding the argument page and stack.
+        }
     }
     release(image);
     image=data;
     rx_bytes=rx;
     global_bytes=rw;
+    rw_offset=delta;
     pages=0;
     base=address; size=n; entry=address+start; offset=start; code=address!=0;
     if (path!=name) copy(path,name,sizeof path-1);
     builtins();
     begin("Loaded "); append(path); log_line(line);
+    if (base) auto_symbols();
     return;
 invalid:
     release(data);
@@ -154,24 +187,90 @@ invalid:
 }
 
 // The file includes the immutable initializer at base+rx_bytes. Its
-// writable alias starts at 0x408000000, followed by zero-filled BSS.
+// writable alias starts at base+rw_offset, followed by zero-filled BSS.
 // Reconstruct one row at a time without allocating the entire BSS.
 static Word view_end(void) {
-    return offset>=GLOBAL_OFFSET ? GLOBAL_OFFSET+global_bytes : size;
+    return offset>=rw_offset ? rw_offset+global_bytes : size;
 }
 static const Byte *image_row(Word at) {
     static Byte row[16];
     if (at<size) return image+at;
-    Word index=at-GLOBAL_OFFSET;
+    Word index=at-rw_offset;
     for (unsigned i=0;i<sizeof row;i++)
         row[i]=index+i<size-rx_bytes ? image[rx_bytes+index+i] : 0;
     return row;
 }
 static char *spaces(char *s) { while (*s==' ' || *s=='\t') ++s; return s; }
-static void load_map(const char *name) {
+// Keep expression lookup in declaration order. MTDBG's symbols.inc also
+// indexes by address for find_symbol and find_near_symbol. Use 32-bit
+// indices within the map and retain full 64-bit addresses. For aliases,
+// place the first symbol (KTCC's function name) at the rightmost position.
+static int later(unsigned a,unsigned b) {
+    Word x=symbols[a].value,y=symbols[b].value;
+    return x>y || (x==y && a<b);
+}
+static void sift(unsigned root,unsigned end) {
+    unsigned value=addresses[root];
+    while (root*2+1<end) {
+        unsigned next=root*2+1;
+        if (next+1<end && later(addresses[next+1],addresses[next])) ++next;
+        if (!later(addresses[next],value)) break;
+        addresses[root]=addresses[next];
+        root=next;
+    }
+    addresses[root]=value;
+}
+static void index_addresses(void) {
+    unsigned count=map_end-4;
+    for (unsigned i=0;i<count;i++) addresses[i]=i+4;
+    for (unsigned i=count/2;i;i--) sift(i-1,count);
+    while (count>1) {
+        unsigned high=addresses[0];
+        addresses[0]=addresses[--count];
+        addresses[count]=high;
+        sift(0,count);
+    }
+}
+static const Symbol *near_symbol(Word address) {
+    if (!addresses) return 0;
+    unsigned lo=0,hi=map_end-4;
+    while (lo<hi) {
+        unsigned mid=lo+(hi-lo)/2;
+        if (symbols[addresses[mid]].value<=address) lo=mid+1;
+        else hi=mid;
+    }
+    if (!lo) return 0;
+    const Symbol *s=&symbols[addresses[lo-1]];
+    // Never carry an RX label across the hole before globals.
+    if (s->value<base || (address-base>=rw_offset && s->value-base<rw_offset)) return 0;
+    return s;
+}
+static void location(Word address,int columns) {
+    begin("");
+    const Symbol *s=near_symbol(address);
+    if (!s) return;
+    append(s->name);
+    Word delta=address-s->value;
+    if (delta) {
+        append("+0x");
+        int digits=1;
+        for (Word t=delta;t>=16;t>>=4) ++digits;
+        hex(delta,digits);
+    }
+    if (pos>columns) copy(line+columns-3,"...",3);
+}
+static void operand_address(Word address) {
+    hex(address,16);
+    const Symbol *s=near_symbol(address);
+    if (s && s->value==address) {
+        append(" <"); append(s->name); put('>');
+        if (pos>43) { copy(line+39,"...>",4); pos=43; }
+    }
+}
+static void read_map(const char *name,int optional) {
     Word n;
     char *text=(char *)read_owned(name,MAP_BYTES,&n);
-    if (!text) { log_line("Cannot load map (limit 64 MiB)."); return; }
+    if (!text) { if (!optional) log_line("Cannot load map (limit 64 MiB)."); return; }
     // Count candidate rows before inserting terminators. An embedded NUL
     // would otherwise silently truncate a binary or damaged map.
     Word rows=0;
@@ -182,7 +281,8 @@ static void load_map(const char *name) {
         if (p<text+n && !*p) { release(text); log_line("Invalid map file."); return; }
         ++p;
     }
-    long storage=native_call(10,48,(rows+4+REG_ROOM+1)*sizeof(Symbol),0,0);
+    Word capacity=rows+4+REG_ROOM+1;
+    long storage=native_call(10,48,capacity*sizeof(Symbol)+rows*sizeof(unsigned),0,0);
     if (storage<=0) { release(text); log_line("Insufficient memory for symbols."); return; }
     Symbol *next=(Symbol *)storage;
     int section=1,count=4;
@@ -226,7 +326,28 @@ static void load_map(const char *name) {
     symbols=next;
     map_end=count;
     symbols[count].name=0;
+    addresses=(unsigned *)(next+capacity);
+    index_addresses();
     begin("Symbols loaded: "); number(count-4); log_line(line);
+}
+static void load_map(const char *name) { read_map(name,0); }
+
+// The original MTDBG load command searches for the sibling .dbg file.
+// Also accept KolDbg's .map fallback. Dots in directories do not count.
+static void auto_symbols(void) {
+    static char sidecar[sizeof path+4];
+    int cut=0,dot=-1;
+    for (;path[cut];++cut) {
+        if (path[cut]=='/') dot=-1;
+        if (path[cut]=='.') dot=cut;
+    }
+    if (dot>=0) cut=dot;
+    copy(sidecar,path,cut);
+    for (int i=0;i<2;i++) {
+        copy(sidecar+cut,i?".map":".dbg",4);
+        read_map(sidecar,1);
+        if (map) break;
+    }
 }
 static int expression(const char *arg,Word *n) {
     symbols[3].value=base+offset;
@@ -264,7 +385,8 @@ static int command(char *cmd) {
     if (!*op) return 0;
     if (equal(op,"quit") || equal(op,"exit")) return 1;
     if (equal(op,"h") || equal(op,"help")) {
-        log_line("load <file>    reload    load-symbols <GNU map>    ps    quit");
+        log_line("load <file>    reload    load-symbols <.dbg or .map>    ps    quit");
+        log_line("Native images automatically load .dbg or .map labels. The header shows name+offset.");
         log_line("d [address]    hex dump              u [address]    basic x86-64 listing");
         log_line("? <expression>    hex constants, symbols, base, entry, size, $, + - * / ( )");
         log_line("PgUp/PgDn   page      Up/Down   command history      Esc   clear / quit");
@@ -281,7 +403,7 @@ static int command(char *cmd) {
         if (!size) { log_line("No image loaded."); return 0; }
         if (*arg) {
             if (!expression(arg,&n)) return 0;
-            if (n>=base && (n-base<size || n-base-GLOBAL_OFFSET<global_bytes)) offset=n-base;
+            if (n>=base && (n-base<size || n-base-rw_offset<global_bytes)) offset=n-base;
             else if (n<size) offset=n;
             else { log_line("Address outside image."); return 0; }
         }
@@ -321,20 +443,20 @@ static int instruction(const Byte *p, Word left, Word address) {
     }
     if ((op==0xe8 || op==0xe9) && i+4<=left) {
         append(op==0xe8 ? "call " : "jmp ");
-        hex(address+i+4+(int)little(p+i,4),16); return i+4;
+        operand_address(address+i+4+(int)little(p+i,4)); return i+4;
     }
     if ((op==0xeb || (op&0xf0)==0x70) && i<left) {
         static const char *const branch[]={"jo","jno","jb","jae","je","jne","jbe","ja",
             "js","jns","jp","jnp","jl","jge","jle","jg"};
         append(op==0xeb ? "jmp" : branch[op&15]); put(' ');
-        hex(address+i+1+(signed char)p[i],16); return i+1;
+        operand_address(address+i+1+(signed char)p[i]); return i+1;
     }
     if (i<left && (op==0x89 || op==0x8b || op==0x31 || op==0x33 || op==0x85 ||
                    op==0x01 || op==0x29 || op==0x39 || op==0x8d)) {
         unsigned modrm=p[i++], src=((modrm>>3)&7)+((rex&4)<<1), dst=(modrm&7)+((rex&1)<<3);
         if ((modrm&0xc7)==5 && (op==0x8d || op==0x8b) && i+4<=left) {
             append(op==0x8d ? "lea " : "mov "); reg_name(src,wide); append(", [");
-            hex(address+i+4+(int)little(p+i,4),16); put(']'); return i+4;
+            operand_address(address+i+4+(int)little(p+i,4)); put(']'); return i+4;
         }
         if (modrm>=0xc0 && op!=0x8d) {
             append(op==0x85 ? "test " : op==0x01 ? "add " : op==0x29 ? "sub " :
@@ -360,6 +482,8 @@ static void render(void) {
     begin(code ? "CODE   " : "DATA   "); append("BASE "); hex(base,16);
     append("    ENTRY "); hex(entry,16); append("    SIZE "); hex(size,8);
     draw_text(8,6,VALUE,line);
+    location(base+offset,22);
+    draw_text(584,6,NAME,line);
     following=offset;
     if (!size) draw_text(8,36,NAME,"Use load <path> to inspect a native K64APP01 or raw file.");
     for (int row=0; row<IMAGE_ROWS && following<view_end(); row++) {
@@ -462,8 +586,8 @@ static int key(unsigned event) {
     } else if (sc==0x49) {
         // Preserve instruction boundaries when reversing a previous page.
         if (pages) offset=previous[--pages];
-        else if (offset>=GLOBAL_OFFSET)
-            offset=offset-GLOBAL_OFFSET>IMAGE_ROWS*16 ? offset-IMAGE_ROWS*16 : GLOBAL_OFFSET;
+        else if (offset>=rw_offset)
+            offset=offset-rw_offset>IMAGE_ROWS*16 ? offset-IMAGE_ROWS*16 : rw_offset;
         else if (!code) offset=offset>IMAGE_ROWS*16 ? offset-IMAGE_ROWS*16 : 0;
         else offset=offset>entry-base ? entry-base : 0;
     } else if (sc==0x4b && caret) caret--;

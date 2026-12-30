@@ -55,7 +55,7 @@ def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     disk, serial = work / 'desktop.img', work / 'serial.log'
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
-    manifest = {p: files[p] for p in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/KOLDBG.BIN', '/PROGRAMS/SCANCODE.BIN')}
+    manifest = {p: files[p] for p in ('/PROGRAMS/RUN.BIN', '/KOLIBRIOS/DEVELOP/KOLDBG', '/PROGRAMS/SCANCODE.BIN')}
     probe = work / 'step.bin'
     # PROCESS_SELF, NOP, CALL inc_r12, MOV ECX,3, LOOP $, NOP, exit, inc_r12.
     probe.write_bytes(struct.pack('<8sIIQ', b'K64APP01', 24, 24, 0) +
@@ -86,7 +86,7 @@ def check(work, bin_dir):
         def loaded(f):
             return status(f, 'Suspended') and matches(f, 128, 111, '0000000100400018', SILVER, BACK)
 
-        run(ui, 'koldbg /programs/scancode.bin native64')
+        run(ui, '/kolibrios/develop/koldbg /programs/scancode.bin native64')
         ui.wait('suspended at first instruction', loaded)
         command('help')
         ui.wait('original help groups', lambda f: log(f, 'List of known command groups'))

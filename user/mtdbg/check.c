@@ -28,6 +28,9 @@ long native_call(long n,long a,long b,long c,long d) {
     (void)b; (void)c; (void)d;
     if (n==4) {
         if (equal((const char *)a,"map")) file_data=".text\n  0x100400018 main\r\n.debug\n0x52 skipped\n.data\n0x100400100 data\n";
+        else if (equal((const char *)a,"obj.v1/app.dbg"))
+            file_data="0x100400020 later\n0x100400018 first\n0x100400018 app.c:3\n";
+        else if (equal((const char *)a,"obj.v1/app.map")) file_data="0x100400018 fallback";
         else if (equal((const char *)a,"wide")) file_data=large_map;
         else if (equal((const char *)a,"binary")) file_data="0x7 part\0broken";
         else if (equal((const char *)a,"empty")) file_data=".debug\n0x1 ignored\n";
@@ -82,6 +85,36 @@ static long sample_length(const char *name) {
         memcpy(dst+rx,"INIT",4);
         return rx+4;
     }
+    if (equal(name,"compact") || equal(name,"wrong_copy") || equal(name,"not_ktcc")) {
+        // A minimal compact KTCC startup, with no outer -stack header.
+        const unsigned meta[]={24,40,1,0,0,0,224,4};
+        memset(dst,0,228);
+        memcpy(dst,"K64APP01",8);
+        memcpy(dst+8,meta,sizeof meta);
+        memcpy(dst+40,"\xfc\x48\x83\xe4\xf0\x49\x89\xfc",8);
+        Word destination=0x100600000UL;
+        memcpy(dst+66,&destination,8);
+        dst[80]=0xf3; dst[81]=0xa4;
+        memcpy(dst+224,"TEST",4);
+        if (equal(name,"wrong_copy")) dst[36]=8;
+        if (equal(name,"not_ktcc")) dst[40]=0x90;
+        return 228;
+    }
+    if (equal(name,"obj.v1/app.bin")) {
+        memcpy(dst,sample,sizeof sample);
+        return sizeof sample-1;
+    }
+    if (equal(name,"stack") || equal(name,"stack_big") ||
+        equal(name,"stack_zero") || equal(name,"stack_odd")) {
+        unsigned h[]={48,48,13,0,0,0,0,128*1024*1024,4096,32};
+        if (equal(name,"stack_big")) h[7]+=4096;
+        if (equal(name,"stack_zero")) h[7]=0;
+        if (equal(name,"stack_odd")) h[7]=4095;
+        memcpy(dst,"K64APP01",8);
+        memcpy(dst+8,h,sizeof h);
+        dst[48]=0xc3;
+        return 4096;
+    }
     if (equal(name,"bad_flags")) {
         memcpy(dst,sample,sizeof sample);
         ((Byte *)dst)[16]=4;
@@ -135,6 +168,8 @@ int main(int argc,char **argv) {
     run("load-symbols wide");
     assert(map_end==70004);
     result("sym69999",0x400000000UL+69999);
+    location(0x400000000UL+69999,22); assert(equal(line,"sym69999"));
+    location(0x400000000UL+999,22); assert(equal(line,"sym999"));
     run("load-symbols missing");
     run("load-symbols binary");
     run("load-symbols empty");
@@ -157,6 +192,30 @@ int main(int argc,char **argv) {
         const Byte byte=op;
         begin(""); assert(instruction(&byte,1,0)==1);
     }
+    run("load obj.v1/app.bin");
+    assert(map_end==7 && !expression("fallback",&n));
+    result("app.c:3",entry);
+    assert(!near_symbol(entry-1));
+    location(entry,22); assert(equal(line,"first"));
+    location(entry+7,22); assert(equal(line,"first+0x7"));
+    location(entry+8,22); assert(equal(line,"later"));
+    begin(""); assert(instruction((Byte *)"\xe8\x03\0\0\0",5,entry)==5);
+    assert(equal(line,"call 0000000100400020 <later>"));
+    fail_alloc=2;
+    run("load-symbols map");
+    location(entry,22); assert(equal(line,"first"));
+    run("load compact"); assert(rx_bytes==224 && base+rw_offset==0x100600000UL);
+    run("d 100600000"); render();
+    assert(!memcmp(image_row(offset),"TEST\0\0\0\0",8));
+    key(0x4900); assert(offset==rw_offset);
+    run("d 1007eefff"); render();
+    assert(following==rw_offset+global_bytes && !*image_row(offset));
+    run("d 1007ef000"); assert(offset+1==following);
+    run("load wrong_copy"); run("d 100600000"); assert(!global_bytes && offset==40);
+    run("load not_ktcc"); run("d 100600000"); assert(!global_bytes && offset==40);
+    run("load stack"); assert(entry==0x400000030UL && map_end==4);
+    run("load stack_big"); run("load stack_zero"); run("load stack_odd");
+    assert(equal(path,"stack") && entry==0x400000030UL);
     run("load segment");
     assert(size==9*1024*1024+4 && entry==0x400000040UL && base==0x400000000UL);
     run("d 408000000"); render();
