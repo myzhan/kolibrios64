@@ -127,6 +127,10 @@ DP 声音探测支持 [HF-EEODB 扩展计数](https://github.com/torvalds/linux/
 
 驱动通过 I²C-over-AUX 校验 EDID 基础块，按声明的扩展数量顺序读取，最多检查 255 个扩展。块 0 和 1 直接向地址 `0x50` 写入偏移。块 2 起先向 `0x30` 写入段号。每个节拍最多处理一块中的八次数据读取，每次最多 16 字节。
 
+按 [DRM 的地址阶段与 STOP 请求](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/display/drm_dp_helper.c#L1735-L1788)，通常先用三字节 AUX 请求选择地址，在数据传输中保持总线，最后按当前地址和方向发 STOP。显示器拒绝独立地址请求时，下一轮改用把地址和数据合在一起的请求。重新扫描时恢复标准时序。
+
+写段号或偏移时，若显示器返回 I²C DEFER 或[已写字节数](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/i915/display/intel_dp_aux.c#L425-L450)为零，改为[查询写入状态](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/display/drm_dp_helper.c#L1484-L1495)，避免重复写入。每个 I²C 请求[最多重试七次](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/display/drm_dp_helper.c#L1644-L1669)，有延迟时提前结束本节拍的数据读取。QEMU 的 `CFL-DDC-OK` 核对第 7 号扩展的全部 128 字节、超限释放及兼容时序。该检查不能确认 NEC8 真机的链路建立或实际声音输出。
+
 参考 [DRM 对 I²C 短回复的处理](https://github.com/torvalds/linux/blob/v6.6/drivers/gpu/drm/display/drm_dp_helper.c#L1690-L1716)，若显示器确认了请求但返回的字节较少，驱动保留已收前缀，并在该块中缩短后续请求。每个节拍结束前发送 STOP，续读时重选段号和准确的字节偏移。空回复、超长回复、读取失败或校验和错误会从块首重试，每块共尝试三次。拔线后丢弃未完成的数据。基础块无效会终止本轮探测，单个坏扩展不影响后续块。原生 DPCD 读取仍要求回复长度完全匹配。
 
 只接受通过校验、数据块边界和音频描述符长度合法的 CTA 第 3 版及以上扩展。找到 Basic Audio 或符合双声道、48 kHz、16 位要求的 LPCM 短描述符后停止扫描。读取失败或未找到匹配项时显示 `no PCM in EDID`。

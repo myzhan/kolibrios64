@@ -1,6 +1,6 @@
 ; Model an E-DDC sink. MOT states: idle, segment selected, reading.
 ; A STOP discards the segment, including after a NACK or a short read.
-fixture_edid:
+fixture_edid_data:
         cmp     byte [fixture_abort_expected],0
         jne     .abort
         mov     eax,[rsi+8]
@@ -76,9 +76,13 @@ fixture_edid:
         add     edx,r9d
         cmp     edx,128
         ja      .bad
+        cmp     byte [fixture_ddc_compact],0
+        je      .mot
+        cmp     edx,128
         je      .stop
         cmp     byte [fixture_slice],8
         je      .stop
+.mot:
         mov     ecx,0x50005000
         jmp     .verify
 .stop:
@@ -555,6 +559,9 @@ fixture_dp_audio:
         jne     .bad
         mov     ebp,155
         call    fixture_dp_short_reads
+        jc      .bad
+        mov     ebp,0x727
+        call    fixture_ddc_transactions
         jc      .bad
         mov     ebp,28
         mov     byte [fixture_reject],1

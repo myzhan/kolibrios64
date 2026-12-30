@@ -267,6 +267,7 @@ hda_dp_restart:
         mov     byte [hda_dp_worked],0
         mov     byte [hda_dp_wake_tried],0
 hda_dp_rescan:
+        mov     byte [hda_dp_compact],0
         mov     byte [hda_dp_incomplete],0
         mov     byte [hda_dp_stalled],0
         mov     byte [hda_dp_block_no],0
@@ -783,23 +784,35 @@ hda_dp_block:
         movzx   r12d,byte [hda_dp_block_used]
         add     rdi,r12
         mov     byte [hda_dp_block_used],0   ; restart at zero on error
+        mov     ebx,8
+        cmp     byte [hda_dp_block_no],2
+        jb      .offset
+        mov     r15d,0x40003000
+        call    .start
+        jc      .bad_start
         movzx   edx,byte [hda_dp_block_no]
         shr     edx,1
-        jz      .offset
-        mov     eax,0x40003000
+        mov     eax,r15d
         call    cfl_aux_write
         test    eax,eax
         jnz     .abort
+        call    .budget
 .offset:
+        mov     r15d,0x40005000
+        call    .start
+        jc      .bad_start
         movzx   edx,byte [hda_dp_block_no]
         and     edx,1
         shl     edx,7
         or      edx,r12d
-        mov     eax,0x40005000
+        mov     eax,r15d
         call    cfl_aux_write
         test    eax,eax
         jnz     .abort
-        mov     ebx,8
+        call    .budget
+        mov     r15d,0x50005000
+        call    .start
+        jc      .bad_start
         mov     ebp,16
         test    r12d,r12d
         jz      .next
@@ -809,8 +822,11 @@ hda_dp_block:
         sub     r13d,r12d
         cmp     r13d,ebp
         cmova   r13d,ebp
-        lea     eax,[r13+0x50005000-1]
+        lea     eax,[r15+r13-1]
         dec     ebx
+        cmp     byte [hda_dp_compact],0
+        je      .read
+        test    ebx,ebx
         jz      .stop
         lea     ecx,[r12+r13]
         cmp     ecx,128
@@ -822,6 +838,15 @@ hda_dp_block:
         call    cfl_aux_read
         cmp     eax,-1
         je      .failed
+        ; After a delayed read, close this slice at the first possible
+        ; STOP. A compact bridge needs one last transfer with MOT clear.
+        test    r8d,r8d
+        jz      .bytes
+        test    ebx,ebx
+        jz      .bytes
+        xor     ebx,ebx
+        mov     bl,[hda_dp_compact]
+.bytes:
         mov     ebp,edx                     ; adapt to a shorter response
         add     r12d,edx
         mov     ecx,3                       ; first word also held the ACK
@@ -839,10 +864,19 @@ hda_dp_block:
         mov     ecx,4
         jmp     .copy
 .received:
+        test    r13d,0x40000000
+        jz      .closed
+        cmp     r12d,128
+        je      .close
+        test    ebx,ebx
+        jnz     .next
+.close:
+        call    .release
+        test    eax,eax
+        jnz     .fallback
+.closed:
         cmp     r12d,128
         je      .complete
-        test    r13d,0x40000000
-        jnz     .next
         mov     [hda_dp_read_max],bpl
         mov     [hda_dp_block_used],r12b
         mov     eax,-2
@@ -858,13 +892,51 @@ hda_dp_block:
         test    r13d,0x40000000
         jz      .error
 .abort:
-        mov     eax,0x10005000             ; release the I2C bus
+        cmp     byte [hda_dp_compact],0
+        je      .bare_abort
+        mov     eax,0x10005000              ; legacy bridge needs STOP on data
         call    cfl_aux_read
+        jmp     .error
+.bare_abort:
+        call    .release
+        jmp     .error
+.bad_start:
+        call    .release
+.fallback:
+        ; Retry from byte zero on the next poll. A fresh scan always
+        ; negotiates framing again, including after replacing a monitor.
+        mov     byte [hda_dp_compact],1
 .error:
         mov     eax,-1
 .out:
         app_leave
         ret
+
+; R15D keeps the address and direction through a deferred write.
+; Explicit START also issues the repeated START on direction changes.
+.start:
+        cmp     byte [hda_dp_compact],0
+        jne     .ready
+        mov     eax,r15d
+        sub     rsp,40
+        call    cfl_aux_address
+        add     rsp,40
+        test    eax,eax
+        jnz     .rejected
+.budget:
+        test    r8d,r8d
+        jz      .ready
+        mov     ebx,1
+.ready:
+        clc
+        ret
+.rejected:
+        stc
+        ret
+.release:
+        mov     eax,r15d
+        and     eax,not 0x40000000
+        jmp     cfl_aux_address
 
 ; One 128-byte transfer per desktop tick, even for 255 extensions. EAX
 ; is -1 while scanning, 0 without usable PCM, 1 on a validated match.

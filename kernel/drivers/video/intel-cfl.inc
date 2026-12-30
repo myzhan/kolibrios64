@@ -340,6 +340,16 @@ cfl_match_pipe:
 ; Return zero on write ACK or -1 on error. Never overwrite busy AUX.
 CFL_AUX_ACK = 0x52000000                ; DONE, TIME_OUT_ERROR, RECEIVE_ERROR (W1C)
 CFL_AUX_READ = 0x80000000 or CFL_AUX_ACK or (3 shl 26) or (4 shl 20) or (17 shl 5) or 31
+CFL_AUX_ADDRESS = CFL_AUX_READ - (1 shl 20)
+; EAX = address-only I2C START or STOP, opcode in the high nibble.
+; A three-byte request has neither a length byte nor a data register.
+cfl_aux_address:
+        video_enter
+        mov     ebx,eax
+        mov     r13d,CFL_AUX_ADDRESS
+        jmp     cfl_aux_write.start
+
+; R8D returns the number of retries on I2C ACK.
 ; On error ECX carries the DISPLAY_DP_LINK fault. Only completed
 ; transactions with TIME_OUT_ERROR or RECEIVE_ERROR may be retried.
 cfl_aux_read:
@@ -360,10 +370,15 @@ cfl_aux_write:
         add     r13d, ecx
 .start:
         mov     edi, 4
+        test    ebx, ebx
+        js      .retry
+        mov     edi, 8                 ; initial request plus seven I2C retries
 .retry:
         test    dword [rsi], 0x80000000
         jnz     .busy
         mov     [rsi + 4], ebx
+        cmp     r13d, CFL_AUX_ADDRESS
+        je      .issue
         test    ebx, 0x10000000
         jnz     .issue
         mov     [rsi + 8], r12d
@@ -397,13 +412,35 @@ cfl_aux_write:
         cmp     al, 0x20               ; AUX_DEFER
         je      .defer
         cmp     al, 0x80               ; I2C_DEFER
-        je      .defer
+        je      .i2c_wait
         test    al, al                 ; AUX_ACK
         jnz     .rejected
+        mov     r8d, 8
+        sub     r8d, edi
+        cmp     r13d, CFL_AUX_ADDRESS
+        je      .address
         test    ebx, 0x10000000
         jnz     .data
         cmp     edx, 1
+        je      .ack
+        ; A bridge may report the write count M after the ACK. EDID
+        ; segment and offset writes are exactly one byte. Never accept
+        ; this extension for native writes or a count beyond the request.
+        test    ebx, ebx
+        js      .bad
+        cmp     edx, 2
         jne     .bad
+        test    bl, bl
+        jnz     .bad
+        test    ah, ah
+        jz      .i2c_wait
+        cmp     ah, 1
+        jne     .bad
+        jmp     .ack
+.address:
+        cmp     edx, 1
+        jne     .bad
+.ack:
         xor     eax, eax
         jmp     .out
 .data:
@@ -419,6 +456,14 @@ cfl_aux_write:
 .payload:
         shr     eax, 8
         jmp     .out
+.i2c_wait:
+        test    ebx, ebx
+        js      .rejected
+        test    ebx, 0x10000000
+        jnz     .defer
+        ; Preserve MOT, address, size and the original write data.
+        ; Query completion rather than issuing the I2C write twice.
+        or      ebx, 0x20000000        ; DP_AUX_I2C_WRITE_STATUS_UPDATE
 .defer:
         dec     edi
         jz      .exhausted

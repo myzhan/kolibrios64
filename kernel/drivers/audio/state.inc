@@ -122,6 +122,7 @@ hda_dp_owned db 0
 hda_dp_pipe db 0
 hda_dp_port db 0
 hda_dp_attempt db 0
+hda_dp_compact db 0                ; bridge rejected address-only I2C framing
 hda_dp_block_no db 0
 hda_dp_last_block db 0
 hda_dp_block_tries db 0

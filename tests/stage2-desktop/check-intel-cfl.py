@@ -421,6 +421,7 @@ def check(work, bin_dir):
         cmp     byte [fixture_in_test],0
         jne     fixture_dp_verb'''),
         (DRIVER, 'cfl_init:', (HERE / 'intel-dp-route-fixture.inc').read_text()
+         + (HERE / 'intel-ddc-fixture.inc').read_text() + '\n'
          + (HERE / 'intel-dp-audio-fixture.inc').read_text()
          + (HERE / 'intel-dp-pcm-fixture.inc').read_text()
          + (HERE / 'intel-dp-wake-fixture.inc').read_text()
@@ -536,6 +537,15 @@ fixture_sample dd 0x76541234
 fixture_pin db 5
 fixture_cvt db 2
 fixture_sel db 1
+fixture_ddc_address dd 0
+fixture_ddc_payload dd 0
+fixture_ddc_stops dd 0
+fixture_ddc_wait db 0
+fixture_ddc_issued db 0
+fixture_ddc_queries db 0
+fixture_ddc_zero db 0
+fixture_ddc_delay_read db 0
+fixture_ddc_compact db 0
 fixture_mot db 0
 fixture_segment db 0
 fixture_nack db 0
@@ -596,7 +606,7 @@ fixture_regs rb 0xc5000'''),
             log = serial.read_bytes() if serial.exists() else b''
             if b'CFL-REGISTERS-FAIL' in log:
                 raise ValueError(log[log.index(b'CFL-REGISTERS-FAIL'):][:140])
-            return b'CFL-REGISTERS-OK' in log and b'CFL-VBT-OK' in log and b'CFL-AUX-OK' in log and report(ppm)
+            return b'CFL-REGISTERS-OK' in log and b'CFL-VBT-OK' in log and b'CFL-AUX-OK' in log and b'CFL-DDC-OK' in log and report(ppm)
         hw['wait_frame'](art, 'report', probe)
     auto.write_text('/PROGRAMS/VMODE.BIN "" 0\n')
     disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
