@@ -156,6 +156,18 @@ ISO C constraint.
 KTCC also accepts the C11 type queries `_Generic` and `_Alignof(type)`,
 and `_Static_assert(condition, "message")` at file scope, in blocks and
 inside structs or unions. This leaves the advertised C standard unchanged.
+
+`<stdalign.h>` provides `alignas`, `alignof` and both C11 feature macros.
+Use `_Alignas(type)` or a constant power of two up to 4096 bytes on
+objects and non-bit-field members. Zero has no effect. The strongest
+specifier on a declaration applies to every declarator and cannot
+reduce the type's natural alignment. Explicit requests on different
+declarations must agree. Local storage over 16-byte alignment uses
+padded frame slots or an aligned VLA base. Aligned records retain
+their stride, stack argument and return alignment across calls.
+`__alignof__(object)` reports the declared object alignment while
+`_Alignof(type)` queries the type itself.
+
 For example, `_Generic((x), long: print_long, long long: print_ll)(x)`
 selects a function without evaluating the controlling expression. Only
 the selected expression executes. Both integer types occupy eight bytes

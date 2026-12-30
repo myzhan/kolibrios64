@@ -447,6 +447,7 @@ typedef struct SValue {
     unsigned short r;      /* register + flags */
     unsigned short r2;     /* second register, used for 'long long'
                               type. If not used, set to VT_CONST */
+    int object_align;      /* explicit alignment of an lvalue */
     CValue c;              /* constant, if VT_CONST */
     struct Sym *sym;       /* symbol, if (VT_SYM | VT_CONST) */
 } SValue;
@@ -454,7 +455,7 @@ typedef struct SValue {
 struct Attribute {
     unsigned
         func_call     : 3, /* calling convention (0..5), see below */
-        aligned       : 5, /* alignement (0..16) */
+        aligned       : 13, /* bytes, 0..4096 */
         packed        : 1,
         func_export   : 1,
         func_import   : 1,
@@ -462,8 +463,7 @@ struct Attribute {
         func_proto    : 1,
         mode          : 4,
         weak          : 1,
-        visibility    : 2,
-        fill          : 8; // 8 bits left to fit well in union below
+        visibility    : 2;
 };
 
 /* GNUC attribute definition */
@@ -472,6 +472,7 @@ typedef struct AttributeDef {
     CallbackAttributes callbacks;
     struct Attribute a;
     struct Section *section;
+    unsigned c_alignment:13, alignas_seen:1, register_object:1, realign:1;
     int alias_target;    /* token */
     int asm_label;    /* associated asm label */
 } AttributeDef;
@@ -497,6 +498,7 @@ typedef struct Sym {
         long jnext; /* next jump label */
         CallbackAttributes callbacks; /* function identifier */
     };
+    unsigned object_align:13, strict_align:1, initialized:1;
     struct Sym *prev; /* prev symbol in stack */
     struct Sym *prev_tok; /* previous symbol for this token */
 } Sym;

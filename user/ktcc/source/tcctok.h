@@ -141,6 +141,7 @@
      DEF(TOK_K64_ALLOCA, "__builtin_alloca")
      DEF(TOK_K64_ALLOCA_ALIGN, "__builtin_alloca_with_align")
      DEF(TOK_K64_ALLOCA_MAX, "__builtin_alloca_with_align_and_max")
+     DEF(TOK_K64_ALIGNAS, "_Alignas")
      DEF(TOK_K64_ALIGNOF, "_Alignof")
      DEF(TOK_builtin_bswap16, "__builtin_bswap16")
      DEF(TOK_builtin_bswap32, "__builtin_bswap32")

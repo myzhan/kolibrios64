@@ -1,10 +1,10 @@
 /* Assign the argument registers in source order. A two-lane aggregate
    uses either every required register or none. After a spill a later
    scalar can still fill the last register in either bank. */
-static int k64_place_arguments(int *count, int *gp, int *fp)
+static int k64_place_arguments(int *count, int *gp, int *fp, int *saved_sp)
 {
     int stack[VSTACK_SIZE], bytes = 0, left, frame, i, size, align, n, r;
-    int copy = 0;
+    int copy = 0, stack_align = 16;
     X86_64_Mode mode;
     for (i = 0; i < *count; ++i) {
         CType *ty = &vtop[i + 1 - *count].type;
@@ -21,6 +21,8 @@ static int k64_place_arguments(int *count, int *gp, int *fp)
             *fp += nfp;
             stack[i] = -1;
         } else {
+            if (stack_align < align)
+                stack_align = align;
             if ((ty->t & VT_BTYPE) == VT_STRUCT)
                 copy = 1;
             bytes = (bytes + align - 1) & -align;
@@ -35,6 +37,15 @@ static int k64_place_arguments(int *count, int *gp, int *fp)
         gv(RC_INT);
     /* A structure copy can call memmove. Reserve its complete aligned
        outgoing frame before doing any such calls. */
+    if (stack_align > 16) {
+        /* The first stack argument, not the return address, starts on
+           the extended boundary. Restore the exact pre-call SP even
+           when there are dynamic arrays or alloca blocks in scope. */
+        *saved_sp = loc = (loc - PTR_SIZE) & -PTR_SIZE;
+        gen_vla_sp_save(loc);
+        oad(0xe48148, -stack_align);
+        frame = (frame + stack_align - 1) & -stack_align;
+    }
     if (copy)
         oad(0xec8148, frame);
     for (i = *count - 1; i >= 0; --i) {

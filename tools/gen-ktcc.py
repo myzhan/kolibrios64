@@ -235,7 +235,8 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 last=s.index('    /* XXX This should be superfluous.',begin)
                 s=s[:begin]+'''    int size, align, r, args_size, i, reg_count;
     int nb_reg_args = 0, nb_sse_args = 0, sse_reg, gen_reg;
-    args_size = k64_place_arguments(&nb_args, &nb_reg_args, &nb_sse_args);
+    int saved_sp = 0;
+    args_size = k64_place_arguments(&nb_args, &nb_reg_args, &nb_sse_args, &saved_sp);
     gen_reg = nb_reg_args;
     sse_reg = nb_sse_args;
 
@@ -267,6 +268,15 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
             break;
 
 '''+s[pos:]
+                s=s.replace('    if (args_size)\n        gadd_sp(args_size);',
+                            '    if (saved_sp)\n        gen_vla_sp_restore(saved_sp);\n'
+                            '    else if (args_size)\n        gadd_sp(args_size);')
+                s=s.replace('addr = (addr + align - 1) & -align;',
+                            'addr = 16 + ((addr - 16 + align - 1) & -align);')
+                s=s.replace('    /* We align to 16 bytes rather than align */\n'
+                            '    /* and ~15, %rsp */\n    o(0xf0e48348);',
+                            '    if (align > 16)\n        oad(0xe48148, -align);\n'
+                            '    else\n        o(0xf0e48348); /* and ~15, %rsp */')
                 # SSE-to-x87 promotion must spill a live ST(0) by its
                 # register number. RC_ST0 is the register class mask.
                 assert s.count('save_reg(RC_ST0);')==2
@@ -460,6 +470,21 @@ static int k64_has_builtin(int id)
         } else {
 '''+s[last:]
             if f.name=='tcc.h':
+                # Use the spare bits in Attribute for byte alignments up
+                # to a page, keeping the attribute word at 32 bits.
+                s=s.replace('aligned       : 5, /* alignement (0..16) */',
+                            'aligned       : 13, /* bytes, 0..4096 */')
+                s=s.replace('visibility    : 2,\n        fill          : 8; // 8 bits left to fit well in union below',
+                            'visibility    : 2;')
+                s=s.replace('    CValue c;              /* constant',
+                            '    int object_align;      /* explicit alignment of an lvalue */\n'
+                            '    CValue c;              /* constant')
+                s=s.replace('    int alias_target;    /* token */',
+                            '    unsigned c_alignment:13, alignas_seen:1, register_object:1, realign:1;\n'
+                            '    int alias_target;    /* token */')
+                s=s.replace('    struct Sym *prev; /* prev symbol in stack */',
+                            '    unsigned object_align:13, strict_align:1, initialized:1;\n'
+                            '    struct Sym *prev; /* prev symbol in stack */')
                 marker='typedef struct Sym {\n    int v;    /* symbol token */\n    int asm_label;    /* associated asm label */'
                 assert s.count(marker)==1
                 s=s.replace(marker,marker.rsplit('\n',1)[0]+'''
@@ -502,6 +527,7 @@ static int k64_has_builtin(int id)
      DEF(TOK_K64_ALLOCA, "__builtin_alloca")
      DEF(TOK_K64_ALLOCA_ALIGN, "__builtin_alloca_with_align")
      DEF(TOK_K64_ALLOCA_MAX, "__builtin_alloca_with_align_and_max")
+     DEF(TOK_K64_ALIGNAS, "_Alignas")
      DEF(TOK_K64_ALIGNOF, "_Alignof")'''+''.join(
                     f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")'
                     for name, _, _ in bit_builtins+overflow_builtins)+''.join(
@@ -929,6 +955,121 @@ static void k64_mixed_va(CType *type, int gp_offset, int align);
                 start=s.index('ElfW(Sym) *esym;\n                /* put a common area */')
                 end=s.index('esym->st_shndx = SHN_COMMON;',start)+len('esym->st_shndx = SHN_COMMON;')
                 s=s[:start]+'k64_put_common(sym, align, size);'+s[end:]
+                # Keep the C11 request separate until the declarator
+                # reveals the object type, including array and pointer.
+                s=insert_gen('static void k64_static_assert(void);',
+                             before=(app/'alignas.c').read_text()+'\n')
+                s=insert_gen('        case TOK_EXTENSION:\n            /* currently, we really ignore extension */',
+                             before='''        case TOK_K64_ALIGNAS:
+            k64_alignas(ad);
+            break;
+''')
+                s=s.replace('        case TOK_REGISTER:\n        case TOK_AUTO:',
+                            '        case TOK_REGISTER:\n            ad->register_object = 1;\n'
+                            '            next();\n            break;\n        case TOK_AUTO:')
+                s=insert_gen('    unsigned inherited = ad->a.mode;',after='''
+    if (td == TYPE_ABSTRACT && ad->alignas_seen)
+        tcc_error("_Alignas in type name");''')
+                s=insert_gen('                    l = FUNC_NEW;',before='''                    if (ad1.alignas_seen)
+                        tcc_error("_Alignas on parameter");
+''')
+                s=insert_gen('            expect("declaration list");',after='''
+        if (ad.alignas_seen)
+            tcc_error("_Alignas on parameter");''')
+                s=insert_gen('        CallbackAttributes common_callbacks = ad.callbacks;',
+                             before='        unsigned common_alignment = ad.a.aligned;\n')
+                s=s.replace('            ad.a.aligned = 0;', '            ad.a.aligned = common_alignment;')
+                s=s.replace('            ad->a.aligned = n;', '''            if (n > 4096)
+                tcc_error("alignment exceeds 4096");
+            if (ad->a.aligned < n)
+                ad->a.aligned = n;''')
+                s=insert_gen('            if (k64_has_callbacks(ad.callbacks))\n                k64_check_callback(&type, l, &ad);',
+                             before='            k64_object_alignment(&type, &ad, v, l);\n')
+                s=insert_gen('                    if (ad1.a.aligned) {',
+                             before='                    k64_apply_alignment(&type1, &ad1, bit_size >= 0);\n')
+                s=insert_gen('    s->asm_label = 0;',
+                             after='\n    s->object_align = s->strict_align = s->initialized = 0;')
+                s=s.replace('                    if (!has_init)\n                        goto no_alloc;',
+                            '                    if (!has_init && !ad->realign)\n                        goto no_alloc;')
+                s=s.replace('                    if ((btype.t & VT_EXTERN) || ((type.t & VT_BTYPE) == VT_FUNC) ||',
+                            '''                    if ((btype.t & VT_EXTERN) && has_init) {
+                        if (l != VT_CONST)
+                            tcc_error("initialized extern object in block scope");
+                        type.t &= ~VT_EXTERN;
+                    }
+                    if (((btype.t & VT_EXTERN) && !has_init && !ad.realign) ||
+                        ((type.t & VT_BTYPE) == VT_FUNC) ||''')
+                s=insert_gen('                           ss = sym_push(ass->v, &ass->type, ass->r, offset + ass->c);',
+                             after='\n                           ss->object_align = ass->object_align;')
+                s=insert_gen('                        ss = sym_push(v | SYM_FIELD, &type1, 0, offset);',
+                             after='\n                        ss->object_align = ad1.a.aligned;')
+                s=insert_gen('                        sym = external_sym(v, &type, r);',after='''
+                        if ((type.t & VT_BTYPE) != VT_FUNC) {
+                            sym->object_align = ad.a.aligned;
+                            if (ad.c_alignment) sym->strict_align = 1;
+                        }''')
+                s=insert_gen('            /* update symbol definition */',before='''            sym->object_align = ad->a.aligned;
+            if (ad->c_alignment) sym->strict_align = 1;
+            if (has_init) sym->initialized = 1;
+''')
+                # GNU expression alignment queries see the object or member
+                # alignment. C11 _Alignof(type) still sees only its type.
+                s=insert_gen('    vtop->c = *vc;',after='\n    vtop->object_align = 0;')
+                for func in ('gaddrof','indir'):
+                    s=insert_gen('ST_FUNC void '+func+'(void)\n{',
+                                 after='\n    vtop->object_align = 0;')
+                s=insert_gen('ST_FUNC void gen_op(int op)\n{',
+                             after='\n    vtop[-1].object_align = vtop->object_align = 0;')
+                s=insert_gen('static void gen_cast(CType *type)\n{',
+                             after='\n    vtop->object_align = 0;')
+                s=s.replace('static void unary_type(CType *type)','static int unary_type(CType *type)')
+                s=s.replace('    unary();\n    *type = vtop->type;\n    vpop();\n    nocode_wanted = a;',
+                            '    unary();\n    int align = vtop->object_align;\n    *type = vtop->type;\n'
+                            '    vpop();\n    nocode_wanted = a;\n    return align;')
+                s=s.replace('        unary_type(&type); // Perform a in_sizeof = 0;',
+                            '        int object_align = unary_type(&type);')
+                s=insert_gen('            vpushs(align);',
+                             before='            if (align < object_align) align = object_align;\n')
+                s=insert_gen('            vtop->type = s->type;\n            vtop->type.t |= qualifiers;',
+                             after='\n            vtop->object_align = s->object_align;')
+                # Allocate extra room in fixed frames for alignments greater
+                # than the SysV RBP guarantee. Keep each VLA base pointer in
+                # an ordinary slot and align its actual dynamic allocation.
+                s=s.replace('        vset(&s->type, r, s->c);','''        if ((r & VT_VALMASK) == VT_LOCAL && !(s->type.t & VT_VLA))
+            k64_frame_value(&s->type, r, s->c, s->c, s->object_align);
+        else
+            vset(&s->type, r, s->c);
+        vtop->object_align = s->object_align;''')
+                s=s.replace('        loc = (loc - size) & -align;\n        addr = loc;',
+                            '        addr = k64_frame_slot(size, (type->t & VT_VLA) ? PTR_SIZE : align);')
+                s=s.replace('            sym_push(v, type, r, addr);',
+                            '            sym_push(v, type, r, addr)->object_align = align;')
+                s=s.replace('            vset(type, r, addr);',
+                            '            k64_frame_value(type, r, addr, addr, align);')
+                s=s.replace('        decl_initializer(type, sec, addr, 1, 0);','''        int old_base = k64_init_base, old_align = k64_init_align;
+        k64_init_base = addr;
+        k64_init_align = align;
+        decl_initializer(type, sec, addr, 1, 0);
+        k64_init_base = old_base;
+        k64_init_align = old_align;''')
+                s=s.replace('        vset(&dtype, VT_LOCAL|VT_LVAL, c);',
+                            '        k64_frame_value(&dtype, VT_LOCAL|VT_LVAL, c, k64_init_base, k64_init_align);')
+                s=s.replace('        vseti(VT_LOCAL, c);',
+                            '        k64_frame_value(&size_type, VT_LOCAL, c, k64_init_base, k64_init_align);')
+                s=s.replace('        gen_vla_alloc(type, a);','''        a = k64_natural_alignment(type);
+        gen_vla_alloc(type, a > k64_init_align ? a : k64_init_align);''')
+                s=s.replace('                    loc = (loc - size) & -align;\n                    ret.type = s->type;',
+                            '                    int base = k64_frame_slot(size, align);\n                    ret.type = s->type;')
+                s=s.replace('                    vseti(VT_LOCAL, loc);\n                    ret.c = vtop->c;',
+                            '                    k64_frame_value(&size_type, VT_LOCAL, base, base, align);\n'
+                            '                    ret.c.i = base;')
+                s=insert_gen('            /* return value */\n            for (r = ret.r',before='''
+            if (!ret_nregs) {
+                type_size(&ret.type, &align);
+                k64_frame_value(&ret.type, ret.r, ret.c.i, ret.c.i, align);
+                continue;
+            }
+''')
                 # The original N_FUN and N_SLINE sites have both the active
                 # source location and the section-relative instruction offset.
                 # Keep the latter in ELF64 local labels, not 32-bit STABS.

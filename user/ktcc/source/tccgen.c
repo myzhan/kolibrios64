@@ -84,7 +84,7 @@ static void block(int *bsym, int *csym, int *case_sym, int *def_sym, int case_re
 static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r, int has_init, int v, int scope);
 static int decl0(int l, int is_for_loop_init);
 static void expr_eq(void);
-static void unary_type(CType *type);
+static int unary_type(CType *type);
 static void vla_runtime_type_size(CType *type, int *a);
 static void vla_sp_restore(void);
 static void vla_sp_restore_root(void);
@@ -173,6 +173,7 @@ ST_FUNC Sym *sym_push2(Sym **ps, int v, int t, long c)
     }
     s = sym_malloc();
     s->asm_label = 0;
+    s->object_align = s->strict_align = s->initialized = 0;
     s->v = v;
     s->type.t = t;
     s->type.ref = NULL;
@@ -356,6 +357,7 @@ static void vsetc(CType *type, int r, CValue *vc)
     vtop->r = r;
     vtop->r2 = VT_CONST;
     vtop->c = *vc;
+    vtop->object_align = 0;
 }
 
 /* push constant of type "type" with useless value */
@@ -685,6 +687,7 @@ static void move_reg(int r, int s, int t)
 /* get address of vtop (vtop MUST BE an lvalue) */
 ST_FUNC void gaddrof(void)
 {
+    vtop->object_align = 0;
     if (vtop->r & VT_REF && !nocode_wanted)
         gv(RC_INT);
     vtop->r &= ~VT_LVAL;
@@ -1687,6 +1690,7 @@ static void check_comparison_pointer_types(SValue *p1, SValue *p2, int op)
 /* generic gen_op: handles types problems */
 ST_FUNC void gen_op(int op)
 {
+    vtop[-1].object_align = vtop->object_align = 0;
     int u, t1, t2, bt1, bt2, t;
     CType type1;
 
@@ -1962,6 +1966,7 @@ static void force_charshort_cast(int t)
 /* cast 'vtop' to 'type'. Casting to bitfields is forbidden. */
 static void gen_cast(CType *type)
 {
+    vtop->object_align = 0;
     int sbt, dbt, sf, df, c, p;
 
     /* special delayed cast for char/short */
@@ -2903,6 +2908,8 @@ static void k64_decl_body(CType *type, AttributeDef *ad, int *v, int td);
 static void type_decl(CType *type, AttributeDef *ad, int *v, int td)
 {
     unsigned inherited = ad->a.mode;
+    if (td == TYPE_ABSTRACT && ad->alignas_seen)
+        tcc_error("_Alignas in type name");
     k64_decl_body(type, ad, v, td);
     k64_apply_mode(type, ad->a.mode);
     ad->a.mode = inherited;
@@ -2981,7 +2988,10 @@ static void parse_attribute(AttributeDef *ad)
             } else {
                 n = MAX_ALIGN;
             }
-            ad->a.aligned = n;
+            if (n > 4096)
+                tcc_error("alignment exceeds 4096");
+            if (ad->a.aligned < n)
+                ad->a.aligned = n;
             break;
         case TOK_PACKED1:
         case TOK_PACKED2:
@@ -3068,6 +3078,139 @@ static void parse_attribute(AttributeDef *ad)
     skip(')');
     }
 }
+
+/* C11 alignment specifiers belong to the declared object or member,
+   never to the base type or to a tag defined in the same declaration. */
+static int k64_complete_type(CType *type);
+
+static void k64_alignas(AttributeDef *ad)
+{
+    CType type;
+    AttributeDef operand;
+    int saved = nocode_wanted, bt, n;
+    uint64_t value;
+    next();
+    skip('(');
+    nocode_wanted = K64_TRACK_EFFECTS;
+    if (parse_btype(&type, &operand)) {
+        type_decl(&type, &operand, &n, TYPE_ABSTRACT);
+        if (type.t & VT_STORAGE)
+            tcc_error("invalid type in _Alignas");
+        value = k64_complete_type(&type);
+        if (operand.a.aligned > value)
+            value = operand.a.aligned;
+    } else {
+        expr_const1();
+        bt = vtop->type.t & VT_BTYPE;
+        if ((!is_integer_btype(bt) && bt != VT_BOOL && bt != VT_ENUM) ||
+            (vtop->r & (VT_VALMASK | VT_LVAL | VT_SYM)) != VT_CONST ||
+            nocode_wanted == K64_HAS_EFFECTS)
+            tcc_error("expected an integer constant or type in _Alignas");
+        value = bt == VT_LLONG ? vtop->c.i : (uint32_t)vtop->c.i;
+        vpop();
+    }
+    nocode_wanted = saved;
+    skip(')');
+    if (value > 4096 || (value & (value - 1)))
+        tcc_error("_Alignas requires zero or a power of two up to 4096");
+    ad->alignas_seen = 1;
+    if (ad->c_alignment < value)
+        ad->c_alignment = value;
+}
+
+static int k64_natural_alignment(CType *type)
+{
+    int align;
+    while (type->t & VT_VLA)
+        type = &type->ref->type;
+    type_size(type, &align);
+    return align;
+}
+
+static void k64_apply_alignment(CType *type, AttributeDef *ad, int bitfield)
+{
+    int bt = type->t & VT_BTYPE;
+    if (!ad->alignas_seen)
+        return;
+    if (ad->register_object || bitfield || (type->t & VT_TYPEDEF) ||
+        bt == VT_VOID || bt == VT_FUNC)
+        tcc_error("_Alignas requires an object or non-bit-field member");
+    if (ad->c_alignment) {
+        if (ad->c_alignment < k64_natural_alignment(type))
+            tcc_error("_Alignas cannot reduce natural alignment");
+        if (ad->a.aligned < ad->c_alignment)
+            ad->a.aligned = ad->c_alignment;
+    }
+}
+
+/* Symbols keep the required alignment separately from the type. An
+   extern declaration may omit it, but explicit requests must agree
+   and a later definition must honor the declaration. */
+static void k64_object_alignment(CType *type, AttributeDef *ad, int v, int scope)
+{
+    Sym *old;
+    int prior, requested;
+    k64_apply_alignment(type, ad, 0);
+    ad->realign = 0;
+    if ((type->t & (VT_TYPEDEF | VT_INLINE)) || (type->t & VT_BTYPE) == VT_FUNC ||
+        (scope != VT_CONST && !(type->t & VT_EXTERN)))
+        return;
+    old = sym_find(v);
+    if (!old || (old->type.t & VT_BTYPE) == VT_FUNC)
+        return;
+    prior = old->object_align;
+    requested = ad->a.aligned;
+    if (ad->c_alignment && prior && prior != ad->c_alignment)
+        tcc_error("conflicting _Alignas declarations");
+    if (old->strict_align && !ad->c_alignment &&
+        (!(type->t & VT_EXTERN) || tok == '='))
+        tcc_error("definition must match previous _Alignas");
+    if (!(old->type.t & VT_EXTERN) && ad->c_alignment && !old->strict_align) {
+        /* Realign an earlier tentative definition in BSS or COMMON.
+           Reuse its ELF symbol so existing references follow the move. */
+        if (old->initialized || scope != VT_CONST)
+            tcc_error("conflicting _Alignas definition");
+        ad->realign = 1;
+        type->t = (type->t & ~VT_EXTERN) | (old->type.t & VT_STATIC);
+    }
+    if (prior > requested)
+        ad->a.aligned = prior;
+}
+
+/* RBP is aligned to 16. Reserve a padded slot so an aligned address can
+   be recomputed at each use, even on a jump past the declaration. The
+   extra space is part of the fixed frame, not a per-iteration alloca. */
+static int k64_frame_slot(int size, int align)
+{
+    int base, unit = align > 16 ? 16 : align;
+    if (size < 0 || (long)loc - size - align < -2147483647L)
+        tcc_error("stack frame too large");
+    base = (loc - size) & -unit;
+    loc = base - (align - unit);
+    return base;
+}
+
+static void k64_frame_value(CType *type, int flags, int addr, int base, int align)
+{
+    if (align <= 16 || nocode_wanted) {
+        vset(type, flags, addr);
+        return;
+    }
+    vset(&size_type, VT_LOCAL, base);
+    vpushs(-align);
+    gen_op('&');
+    if (addr != base) {
+        vpushs(addr - base);
+        gen_op('+');
+    }
+    vtop->type = *type;
+    vtop->r |= flags & ~VT_VALMASK;
+}
+
+/* All writes of a local initializer, including zero-fill of omitted
+   fields, are relative to the same aligned base. Save this pair around
+   nested compound literals and initializer expressions. */
+static int k64_init_base, k64_init_align;
 
 static void k64_static_assert(void);
 
@@ -3221,6 +3364,7 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
                                   get_tok_str(v, NULL));
                     }
                     size = type_size(&type1, &align);
+                    k64_apply_alignment(&type1, &ad1, bit_size >= 0);
                     if (ad1.a.aligned) {
                         if (member_align < ad1.a.aligned)
                             member_align = ad1.a.aligned;
@@ -3304,11 +3448,13 @@ static void struct_decl(CType *type, AttributeDef *ad, int u)
                         ass = type1.ref;
                         while ((ass = ass->next) != NULL) {
                            ss = sym_push(ass->v, &ass->type, ass->r, offset + ass->c);
+                           ss->object_align = ass->object_align;
                            *ps = ss;
                            ps = &ss->next;
                         }
                     } else if (v) {
                         ss = sym_push(v | SYM_FIELD, &type1, 0, offset);
+                        ss->object_align = ad1.a.aligned;
                         *ps = ss;
                         ps = &ss->next;
                     }
@@ -3391,6 +3537,9 @@ static int parse_btype(CType *type, AttributeDef *ad)
     t = 0;
     while(1) {
         switch(tok) {
+        case TOK_K64_ALIGNAS:
+            k64_alignas(ad);
+            break;
         case TOK_EXTENSION:
             /* currently, we really ignore extension */
             next();
@@ -3498,6 +3647,9 @@ static int parse_btype(CType *type, AttributeDef *ad)
             next();
             break;
         case TOK_REGISTER:
+            ad->register_object = 1;
+            next();
+            break;
         case TOK_AUTO:
         case TOK_RESTRICT1:
         case TOK_RESTRICT2:
@@ -3664,6 +3816,8 @@ static void post_type(CType *type, AttributeDef *ad)
                             goto old_proto;
                         }
                     }
+                    if (ad1.alignas_seen)
+                        tcc_error("_Alignas on parameter");
                     l = FUNC_NEW;
                     if ((pt.t & VT_BTYPE) == VT_VOID && tok == ')')
                         break;
@@ -3877,6 +4031,7 @@ ST_FUNC int lvalue_type(int t)
 /* indirection with full error checking and bound check */
 ST_FUNC void indir(void)
 {
+    vtop->object_align = 0;
     if ((vtop->type.t & VT_BTYPE) != VT_PTR) {
         if ((vtop->type.t & VT_BTYPE) == VT_FUNC)
             return;
@@ -6020,7 +6175,7 @@ ST_FUNC void unary(void)
         t = tok;
         next();
         in_sizeof++;
-        unary_type(&type); // Perform a in_sizeof = 0;
+        int object_align = unary_type(&type);
         size = type_size(&type, &align);
         if (t == TOK_SIZEOF) {
             if (!(type.t & VT_VLA)) {
@@ -6031,6 +6186,7 @@ ST_FUNC void unary(void)
                 vla_runtime_type_size(&type, &align);
             }
         } else {
+            if (align < object_align) align = object_align;
             vpushs(align);
         }
         vtop->type.t |= VT_UNSIGNED;
@@ -6401,7 +6557,11 @@ ST_FUNC void unary(void)
         } else {
             r = s->r;
         }
-        vset(&s->type, r, s->c);
+        if ((r & VT_VALMASK) == VT_LOCAL && !(s->type.t & VT_VLA))
+            k64_frame_value(&s->type, r, s->c, s->c, s->object_align);
+        else
+            vset(&s->type, r, s->c);
+        vtop->object_align = s->object_align;
         /* if forward reference, we must point to s */
         if (vtop->r & VT_SYM) {
             vtop->sym = s;
@@ -6447,6 +6607,7 @@ ST_FUNC void unary(void)
             /* change type to field type, and set to lvalue */
             vtop->type = s->type;
             vtop->type.t |= qualifiers;
+            vtop->object_align = s->object_align;
             /* an array is never an lvalue */
             if (!(vtop->type.t & VT_ARRAY)) {
                 vtop->r |= lvalue_type(vtop->type.t);
@@ -6505,13 +6666,13 @@ ST_FUNC void unary(void)
                     while (size & (size - 1))
                         size = (size | (size - 1)) + 1;
 #endif
-                    loc = (loc - size) & -align;
+                    int base = k64_frame_slot(size, align);
                     ret.type = s->type;
                     ret.r = VT_LOCAL | VT_LVAL;
                     /* pass it as 'int' to avoid structure arg passing
                        problems */
-                    vseti(VT_LOCAL, loc);
-                    ret.c = vtop->c;
+                    k64_frame_value(&size_type, VT_LOCAL, base, base, align);
+                    ret.c.i = base;
                     nb_args++;
                 }
             } else {
@@ -6565,6 +6726,12 @@ ST_FUNC void unary(void)
 
             if (ret_nregs && (ret.type.t & VT_BTYPE) == VT_STRUCT) {
                 k64_mixed_result(&s->type, 0);
+                continue;
+            }
+
+            if (!ret_nregs) {
+                type_size(&ret.type, &align);
+                k64_frame_value(&ret.type, ret.r, ret.c.i, ret.c.i, align);
                 continue;
             }
             /* return value */
@@ -7024,16 +7191,18 @@ static void expr_type(CType *type)
 
 /* parse a unary expression and return its type without any side
    effect. */
-static void unary_type(CType *type)
+static int unary_type(CType *type)
 {
     int a;
 
     a = nocode_wanted;
     nocode_wanted = 1;
     unary();
+    int align = vtop->object_align;
     *type = vtop->type;
     vpop();
     nocode_wanted = a;
+    return align;
 }
 
 /* parse a constant expression and return value in vtop.  */
@@ -7748,7 +7917,7 @@ static void init_putv(CType *type, Section *sec, unsigned long c,
         }
         vtop--;
     } else {
-        vset(&dtype, VT_LOCAL|VT_LVAL, c);
+        k64_frame_value(&dtype, VT_LOCAL|VT_LVAL, c, k64_init_base, k64_init_align);
         vswap();
         vstore();
         vpop();
@@ -7763,7 +7932,7 @@ static void init_putz(CType *t, Section *sec, unsigned long c, int size)
         /* nothing to do because globals are already set to zero */
     } else {
         vpush_global_sym(&func_old_type, TOK_memset);
-        vseti(VT_LOCAL, c);
+        k64_frame_value(&size_type, VT_LOCAL, c, k64_init_base, k64_init_align);
 #ifdef TCC_TARGET_ARM
         vpushs(size);
         vpushi(0);
@@ -7799,7 +7968,8 @@ static void decl_initializer(CType *type, Section *sec, unsigned long c,
         }
 
         vla_runtime_type_size(type, &a);
-        gen_vla_alloc(type, a);
+        a = k64_natural_alignment(type);
+        gen_vla_alloc(type, a > k64_init_align ? a : k64_init_align);
         gen_vla_sp_save(c);
         vla_sp_loc = c;
         vlas_in_scope++;
@@ -8131,8 +8301,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
             loc--;
         }
 #endif
-        loc = (loc - size) & -align;
-        addr = loc;
+        addr = k64_frame_slot(size, (type->t & VT_VLA) ? PTR_SIZE : align);
 #ifdef CONFIG_TCC_BCHECK
         /* handles bounds */
         /* XXX: currently, since we do only one pass, we cannot track
@@ -8149,10 +8318,10 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
 #endif
         if (v) {
             /* local variable */
-            sym_push(v, type, r, addr);
+            sym_push(v, type, r, addr)->object_align = align;
         } else {
             /* push local reference */
-            vset(type, r, addr);
+            k64_frame_value(type, r, addr, addr, align);
         }
     } else {
         Sym *sym;
@@ -8182,7 +8351,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
                        initialized. It is incorrect to initialized it
                        twice */
                     /* no init data, we won't add more to the symbol */
-                    if (!has_init)
+                    if (!has_init && !ad->realign)
                         goto no_alloc;
                 }
             }
@@ -8225,6 +8394,9 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
                 sym = sym_push(v, type, r | VT_SYM, 0);
                 sym->asm_label = ad->asm_label;
             }
+            sym->object_align = ad->a.aligned;
+            if (ad->c_alignment) sym->strict_align = 1;
+            if (has_init) sym->initialized = 1;
             /* update symbol definition */
             if (sec) {
                 put_extern_sym(sym, sec, addr, size);
@@ -8255,7 +8427,12 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
 #endif
     }
     if (has_init || (type->t & VT_VLA)) {
+        int old_base = k64_init_base, old_align = k64_init_align;
+        k64_init_base = addr;
+        k64_init_align = align;
         decl_initializer(type, sec, addr, 1, 0);
+        k64_init_base = old_base;
+        k64_init_align = old_align;
         /* restore parse state if needed */
         if (init_str.str) {
             end_macro();
@@ -8299,6 +8476,8 @@ static void func_decl_list(Sym *func_sym)
            tok != TOK_ASM1 && tok != TOK_ASM2 && tok != TOK_ASM3) {
         if (!parse_btype(&btype, &ad))
             expect("declaration list");
+        if (ad.alignas_seen)
+            tcc_error("_Alignas on parameter");
         if (((btype.t & VT_BTYPE) == VT_ENUM ||
              (btype.t & VT_BTYPE) == VT_STRUCT) &&
             tok == ';') {
@@ -8601,6 +8780,7 @@ static int decl0(int l, int is_for_loop_init)
             next();
             continue;
         }
+        unsigned common_alignment = ad.a.aligned;
         CallbackAttributes common_callbacks = ad.callbacks;
         int common_alias = ad.alias_target, common_weak = ad.a.weak;
         while (1) { /* iterate thru each declaration */
@@ -8638,6 +8818,7 @@ static int decl0(int l, int is_for_loop_init)
                     expect(";");
             }
 
+            k64_object_alignment(&type, &ad, v, l);
             if (k64_has_callbacks(ad.callbacks))
                 k64_check_callback(&type, l, &ad);
             if (ad.alias_target && (l != VT_CONST || (type.t & VT_TYPEDEF) ||
@@ -8787,7 +8968,13 @@ static int decl0(int l, int is_for_loop_init)
                     has_init = (tok == '=');
                     if (has_init && (type.t & VT_VLA))
                         tcc_error("Variable length array cannot be initialized");
-                    if ((btype.t & VT_EXTERN) || ((type.t & VT_BTYPE) == VT_FUNC) ||
+                    if ((btype.t & VT_EXTERN) && has_init) {
+                        if (l != VT_CONST)
+                            tcc_error("initialized extern object in block scope");
+                        type.t &= ~VT_EXTERN;
+                    }
+                    if (((btype.t & VT_EXTERN) && !has_init && !ad.realign) ||
+                        ((type.t & VT_BTYPE) == VT_FUNC) ||
                         ((type.t & VT_ARRAY) && (type.t & VT_STATIC) &&
                          !has_init && l == VT_CONST && type.ref->c < 0)) {
                         /* external variable or function */
@@ -8795,6 +8982,10 @@ static int decl0(int l, int is_for_loop_init)
                            arrays of null size are considered as
                            extern */
                         sym = external_sym(v, &type, r);
+                        if ((type.t & VT_BTYPE) != VT_FUNC) {
+                            sym->object_align = ad.a.aligned;
+                            if (ad.c_alignment) sym->strict_align = 1;
+                        }
                         sym->asm_label = ad.asm_label;
                         if (k64_has_callbacks(ad.callbacks))
                             k64_merge_callbacks(sym, &ad);
@@ -8820,7 +9011,7 @@ static int decl0(int l, int is_for_loop_init)
                 }
                 next();
             }
-            ad.a.aligned = 0;
+            ad.a.aligned = common_alignment;
         }
     }
     k64_resolve_aliases(&aliases);

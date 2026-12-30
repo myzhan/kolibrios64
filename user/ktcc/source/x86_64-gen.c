@@ -1356,10 +1356,10 @@ static int arg_prepare_reg(int idx) {
 /* Assign the argument registers in source order. A two-lane aggregate
    uses either every required register or none. After a spill a later
    scalar can still fill the last register in either bank. */
-static int k64_place_arguments(int *count, int *gp, int *fp)
+static int k64_place_arguments(int *count, int *gp, int *fp, int *saved_sp)
 {
     int stack[VSTACK_SIZE], bytes = 0, left, frame, i, size, align, n, r;
-    int copy = 0;
+    int copy = 0, stack_align = 16;
     X86_64_Mode mode;
     for (i = 0; i < *count; ++i) {
         CType *ty = &vtop[i + 1 - *count].type;
@@ -1376,6 +1376,8 @@ static int k64_place_arguments(int *count, int *gp, int *fp)
             *fp += nfp;
             stack[i] = -1;
         } else {
+            if (stack_align < align)
+                stack_align = align;
             if ((ty->t & VT_BTYPE) == VT_STRUCT)
                 copy = 1;
             bytes = (bytes + align - 1) & -align;
@@ -1390,6 +1392,15 @@ static int k64_place_arguments(int *count, int *gp, int *fp)
         gv(RC_INT);
     /* A structure copy can call memmove. Reserve its complete aligned
        outgoing frame before doing any such calls. */
+    if (stack_align > 16) {
+        /* The first stack argument, not the return address, starts on
+           the extended boundary. Restore the exact pre-call SP even
+           when there are dynamic arrays or alloca blocks in scope. */
+        *saved_sp = loc = (loc - PTR_SIZE) & -PTR_SIZE;
+        gen_vla_sp_save(loc);
+        oad(0xe48148, -stack_align);
+        frame = (frame + stack_align - 1) & -stack_align;
+    }
     if (copy)
         oad(0xec8148, frame);
     for (i = *count - 1; i >= 0; --i) {
@@ -1448,7 +1459,8 @@ void gfunc_call(int nb_args)
     CType type;
     int size, align, r, args_size, i, reg_count;
     int nb_reg_args = 0, nb_sse_args = 0, sse_reg, gen_reg;
-    args_size = k64_place_arguments(&nb_args, &nb_reg_args, &nb_sse_args);
+    int saved_sp = 0;
+    args_size = k64_place_arguments(&nb_args, &nb_reg_args, &nb_sse_args, &saved_sp);
     gen_reg = nb_reg_args;
     sse_reg = nb_sse_args;
 
@@ -1524,7 +1536,9 @@ void gfunc_call(int nb_args)
 
     oad(0xb8, nb_sse_args < 8 ? nb_sse_args : 8); /* mov nb_sse_args, %eax */
     gcall_or_jmp(0);
-    if (args_size)
+    if (saved_sp)
+        gen_vla_sp_restore(saved_sp);
+    else if (args_size)
         gadd_sp(args_size);
     vtop--;
 }
@@ -1609,7 +1623,7 @@ void gfunc_prolog(CType *func_type)
                 param_addr = loc;
                 k64_store_mixed(mode, loc, arg_regs[reg_param_index++], sse_param_index++);
             } else {
-                addr = (addr + align - 1) & -align;
+                addr = 16 + ((addr - 16 + align - 1) & -align);
                 param_addr = addr;
                 addr += size;
             }
@@ -1626,7 +1640,7 @@ void gfunc_prolog(CType *func_type)
                     ++sse_param_index;
                 }
             } else {
-                addr = (addr + align - 1) & -align;
+                addr = 16 + ((addr - 16 + align - 1) & -align);
                 param_addr = addr;
                 addr += size;
             }
@@ -1634,7 +1648,7 @@ void gfunc_prolog(CType *func_type)
 
         case x86_64_mode_memory:
         case x86_64_mode_x87:
-            addr = (addr + align - 1) & -align;
+            addr = 16 + ((addr - 16 + align - 1) & -align);
             param_addr = addr;
             addr += size;
             break;
@@ -1649,7 +1663,7 @@ void gfunc_prolog(CType *func_type)
                     ++reg_param_index;
                 }
             } else {
-                addr = (addr + align - 1) & -align;
+                addr = 16 + ((addr - 16 + align - 1) & -align);
                 param_addr = addr;
                 addr += size;
             }
@@ -2304,9 +2318,10 @@ ST_FUNC void gen_vla_alloc(CType *type, int align) {
     /* sub r,%rsp */
     o(0x2b48);
     o(0xe0 | REG_VALUE(r));
-    /* We align to 16 bytes rather than align */
-    /* and ~15, %rsp */
-    o(0xf0e48348);
+    if (align > 16)
+        oad(0xe48148, -align);
+    else
+        o(0xf0e48348); /* and ~15, %rsp */
     vpop();
 #endif
 }

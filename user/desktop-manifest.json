@@ -424,6 +424,7 @@
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/ERRNO.H": "user/ktcc/include/errno.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/FCNTL.H": "user/ktcc/include/fcntl.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/KOLIBRI.H": "user/ktcc/include/kolibri.h",
+    "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/STDALIGN.H": "user/ktcc/include/stdalign.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/STDARG.H": "user/ktcc/include/stdarg.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/STDDEF.H": "user/ktcc/include/stddef.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/STDINT.H": "user/ktcc/include/stdint.h",
