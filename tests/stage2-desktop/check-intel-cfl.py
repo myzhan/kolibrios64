@@ -455,6 +455,18 @@ def check(work, bin_dir):
         je      @f
         lea     rax,[fixture_regs]
 @@:''')),
+        # During the late-display case substitute only the hardware scan
+        # between the production HDA cache lookup and its completion.
+        (hda_path, '        jnz     .cached', '''        jnz     .cached
+        cmp     byte [fixture_cnp_replay],0
+        je      @f
+        inc     byte [fixture_cnp_replay]
+        call    hda_select_codec
+        mov     r15d,1
+        test    eax,eax
+        cmovnz  r15d,eax
+        jmp     .finish
+@@:'''),
         (hda_path, 'mov     byte [rdx+3],1ch', '''mov     byte [rdx+3],1ch
         cmp     byte [fixture_in_test],0
         je      @f
@@ -663,7 +675,8 @@ fixture_regs rb 0xc5000'''),
             if b'CFL-REGISTERS-FAIL' in log:
                 raise ValueError(log[log.index(b'CFL-REGISTERS-FAIL'):][:140])
             ready = (b'CFL-REGISTERS-OK', b'CFL-DISCOVERY-OK', b'CFL-SOURCE-OK',
-                     b'CFL-VBT-OK', b'CFL-AUX-OK', b'CFL-DDC-OK', b'CFL-DP-RECHECK-OK')
+                     b'CFL-VBT-OK', b'CFL-AUX-OK', b'CFL-DDC-OK', b'CFL-DP-RECHECK-OK',
+                     b'CNP-LATE-AUDIO-OK')
             return all(marker in log for marker in ready) and report(ppm)
         hw['wait_frame'](art, 'report', probe)
     auto.write_text('/PROGRAMS/VMODE.BIN "" 0\n')
@@ -1039,6 +1052,7 @@ fixture_regs rb 0xc5000'''),
         assert sum(63 <= b-a <= 65 for a, b in zip(crossings, crossings[1:])) >= 220
     print('PASS F8 guest PCM via QEMU HDA, left then right at 750 Hz')
     print('PASS 3E91 deferred boot discovery, late PLL lock, missing device, full retry budget and MMIO rollback')
+    print('PASS CNP early codec discovery, cached failure, power loss and one late DP-only probe')
     print('PASS DP source rate change, read-only adoption, audio eligibility, loss of PLL lock and recovery')
     print('PASS simulated Coffee Lake DP, four-core PAT WC and framebuffer aliases, hardware cursor resources, latch and rollback, fallback, AUX, hotplug, HPD-high retraining backoff, multi-block EDID, '
           'DDC segments, 1..15 byte replies, partial STOP, malformed replies, malformed CTA, HF-EEODB counts, DisplayID 1.3/2.0 audio, retries, bounded DP recheck with live DMA, HDA mirror, '

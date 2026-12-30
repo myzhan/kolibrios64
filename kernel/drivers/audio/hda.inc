@@ -123,6 +123,7 @@ hda_init:
         call    vmm_unmap_page
         jmp     .scan
 .ready:
+        mov     byte [hda_dp_deferred],0
         call    hda_pci_finish
         mov     r15d,1
 .finish:
@@ -217,6 +218,10 @@ hda_controller_start:
 .presence:
         movzx   r13d,word [r14+0eh]
         and     r13d,7fffh
+        jnz     .release
+        ; A completed reset can report no codecs before display power.
+        ; Reset timeouts, allocation and ring failures never arm a retry.
+        call    hda_dp_defer
 .release:
         call    hda_dp_wake_end
         mov     [hda_codec_mask],r13d
@@ -288,7 +293,12 @@ hda_select_codec:
         cmp     ebp,-1
         je      .io
         call    hda_dp_supported
-        jc      .io
+        jnc     .digital
+        ; iDisp answered and no analog path worked, but the GOP pipe
+        ; may still be awaiting discovery. Keep the normal PCI rollback.
+        call    hda_dp_defer
+        jmp     .io
+.digital:
         mov     [hda_codec],ebp
         mov     dword [hda_codec_id],HDA_DP_CODEC
         xor     eax,eax

@@ -128,6 +128,9 @@ fixture_dp_write:
         app_leave
         ret
 
+fixture_cnp_replay db 0
+fixture_cnp_ready db 'CNP-LATE-AUDIO-OK',13,10,0
+
 fixture_dp_pcm:
         sub     rsp,40
         mov     ebp,35
@@ -144,14 +147,70 @@ fixture_dp_pcm:
         call    hda_select_codec
         cmp     eax,FS_EIO
         jne     .bad
+        cmp     byte [hda_dp_deferred],0  ; never defer a different PCI function
+        jne     .bad
         mov     dword [hda_controller_bdf],0x8000fb00
+        ; A DP-only codec was found before the GOP pipe. Keep the real
+        ; negative cache across requests while the display is unavailable.
+        mov     eax,[ac97_probed]
+        mov     [rsp+32],eax
+        mov     eax,[hda_probed]
+        mov     [rsp+36],eax
+        mov     dword [ac97_probed],APP_ENOENT
+        mov     dword [hda_probed],0
+        mov     byte [pcm_backend],0
+        mov     byte [fixture_cnp_replay],1
+        mov     byte [hda_dp_auto],1
         mov     byte [cfl_active],0
-        call    hda_select_codec
+        call    hda_init
+        cmp     eax,FS_EIO
+        jne     .bad
+        cmp     byte [hda_dp_deferred],1
+        jne     .bad
+        call    hda_init
         cmp     eax,FS_EIO
         jne     .bad
         mov     byte [cfl_active],1
+        mov     byte [cfl_sink],3
+        mov     ecx,1
+        call    hda_dp_control
+        cmp     eax,APP_EINVAL
+        jne     .bad
+        mov     ecx,4
+        call    hda_dp_control
+        call    hda_dp_autostart
+        cmp     byte [fixture_cnp_replay],2
+        jne     .bad
+        cmp     byte [hda_dp_auto],1
+        jne     .bad
         cmp     byte [hda_dp_state],DP_OFF
         jne     .bad
+        cmp     dword [hda_probed],FS_EIO
+        jne     .bad
+        mov     byte [cfl_sink],7
+        call    hda_dp_autostart
+        call    hda_dp_autostart
+        cmp     byte [fixture_cnp_replay],3
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_WAIT
+        jne     .bad
+        cmp     byte [hda_dp_only],1
+        jne     .bad
+        cmp     byte [pcm_backend],PCM_HDA
+        jne     .bad
+        cmp     dword [hda_probed],1
+        jne     .bad
+        mov     ecx,2
+        call    hda_dp_control
+        mov     byte [fixture_cnp_replay],0
+        mov     byte [hda_dp_deferred],0
+        mov     byte [hda_dp_only],0
+        mov     eax,[rsp+32]
+        mov     [ac97_probed],eax
+        mov     eax,[rsp+36]
+        mov     [hda_probed],eax
+        lea     rsi,[fixture_cnp_ready]
+        call    com1_puts
 
         mov     ebp,36
         mov     dword [hda_codec_mask],12

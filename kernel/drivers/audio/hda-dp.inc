@@ -77,11 +77,35 @@ hda_dp_control:
         je      .off
         cmp     rcx,1
         jne     .invalid
-        mov     byte [hda_dp_auto],0
         cmp     byte [hda_dp_state],DP_OFF
-        jne     .query
+        je      .enable
+        mov     byte [hda_dp_auto],0    ; PCM may have already selected iDisp
+        jmp     .query
+.enable:
         cmp     byte [cfl_active],1
         jne     .invalid
+        ; Only an enable request on a locked link can retire a cached
+        ; early failure. Never reset a live adapter or retry from a query.
+        cmp     byte [hda_dp_deferred],1
+        jne     .prepare
+        cmp     byte [pcm_backend],0
+        jne     .prepare
+        cmp     dword [hda_probed],FS_EIO
+        jne     .prepare
+        call    hda_dp_display
+        jc      .invalid
+        cmp     byte [cfl_phase],CFL_IDLE
+        jne     .invalid
+        cmp     byte [cfl_sink],7
+        jne     .invalid
+        call    hda_dp_sink_config
+        jz      .invalid
+        mov     byte [hda_dp_deferred],2
+        mov     dword [hda_probed],0
+.prepare:
+        ; The desktop can lose the pipe between VMODE's snapshot and
+        ; an F7/F8 request. A rejected request must not cancel autostart.
+        mov     byte [hda_dp_auto],0
         sub     rsp,40
         call    pcm_prepare
         add     rsp,40
@@ -209,6 +233,27 @@ hda_dp_reason:
         ret
 .none:
         xor     eax,eax
+.out:
+        ret
+
+; The CNP controller at 00:1f.3 can be probed before the display
+; engine. This hint survives failure rollback and never owns resources.
+hda_dp_defer:
+        cmp     byte [hda_dp_deferred],0
+        jne     .out
+        cmp     dword [hda_controller_bdf],0x8000fb00
+        jne     .out
+        mov     eax,[hda_controller_id]
+        call    hda_is_cnp
+        jne     .out
+        cmp     byte [cfl_active],1
+        jne     .early
+        cmp     byte [cfl_phase],CFL_IDLE
+        jne     .early
+        cmp     byte [cfl_sink],7
+        je      .out
+.early:
+        mov     byte [hda_dp_deferred],1
 .out:
         ret
 

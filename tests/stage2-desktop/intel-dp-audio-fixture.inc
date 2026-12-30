@@ -426,6 +426,16 @@ fixture_dp_audio:
         mov     ecx,2
         call    fixture_dp_reason
         jne     .bad
+        ; Race a manual enable with power loss after the panel snapshot.
+        ; The rejected request must leave the pending boot probe intact.
+        mov     ecx,1
+        call    hda_dp_control
+        cmp     eax,APP_EINVAL
+        jne     .bad
+        cmp     byte [hda_dp_auto],1
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_OFF
+        jne     .bad
         mov     byte [cfl_active],1
         mov     dword [r14+0x45404],-1
         call    cfl_frame
@@ -460,8 +470,11 @@ fixture_dp_audio:
         jne     .bad
         cmp     dword [fixture_reads],0
         jne     .bad
-        mov     ecx,1
-        call    hda_dp_control
+        call    hda_dp_autostart
+        cmp     byte [hda_dp_auto],0
+        jne     .bad
+        cmp     byte [hda_dp_state],DP_WAIT
+        jne     .bad
         inc     byte [fixture_single+255]     ; invalid checksum
         call    fixture_dp_poll
         cmp     dword [fixture_reads],1       ; base only

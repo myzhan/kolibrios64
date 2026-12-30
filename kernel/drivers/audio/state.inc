@@ -114,6 +114,7 @@ hda_dp_worked db 0                   ; previously verified on this same link
 hda_dp_state db 0
 hda_dp_fault db 0                    ; last failed check on this route
 hda_dp_auto db 1                    ; cleared on probe or explicit user selection
+hda_dp_deferred db 0                ; 1 early CNP probe missed display, 2 retry consumed
 hda_dp_only db 0                    ; no analog route, even while DP is off
 hda_dp_wake_owned db 0
 hda_dp_wake_tried db 0               ; one live pulse until a stable or new link
