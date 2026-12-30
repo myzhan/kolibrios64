@@ -26,12 +26,14 @@
 | [e2b7646](https://github.com/myzhan/kolibrios64/actions/runs/52777593504) | 797/798 | 35/50 | 70 | bcc-lib |
 | [b69fb29](https://github.com/myzhan/kolibrios64/actions/runs/52781615066) | 800/801 | 35/50 | 70 | bcc-lib |
 | [82e9934](https://github.com/myzhan/kolibrios64/actions/runs/52784853840) | 804/804 | 36/50 | 72 | 无 |
+| [49a848e](https://github.com/myzhan/kolibrios64/actions/runs/52787494765) | 805/806 | 36/50 | 72 | smp-scale |
+| [2a17547](https://github.com/myzhan/kolibrios64/actions/runs/52792055826) | 808/808 | 36/50 | 72 | 无 |
 
-当前表对应 `82e9934`。宿主 99/99、桌面 515/515、存储 108/108、平台 28/28、网络 54/54。15 个分组均成功。相较 `b69fb29` 新增通过 `fasm-paths`、`ktcc-filenames`、`original-paths`，原有的 [bcc-lib](https://github.com/myzhan/kolibrios64/actions/runs/52784853840/job/163382832432) 恢复通过。计分表直接引用的 91 个独立检查全部通过。
+当前表对应 `2a17547`。宿主 99/99、桌面 519/519、存储 108/108、平台 28/28、网络 54/54。15 个分组均成功。相较 `49a848e` 新增通过 `fasm-imports`、`ktcc-sqlite`，原有的 `smp-scale` 恢复通过。计分表直接引用的 91 个独立检查全部通过。
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1391 轮复验固定路径及快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1392 轮复验固定路径及快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -47,9 +49,31 @@
 
 清单含 506 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 37 份直接引用这些入口的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。出现调用语法无法证明分支执行或结果正确。
 
-### 从原版路径运行的开发工具抽验
+### 固定路径操作验收
 
-本地 QEMU 从 26 个原版开发路径中的 26 个启动程序并完成下表操作，覆盖 100.0%。上一轮为 15/26，本轮新增 11 个。分母来自 `PROGRAM-PATHS.csv` 中 `programs/develop/` 的固定路径。该数字只统计下表列出的开发工具专项，其余 217 个非开发路径另行跟踪。每项只说明本次主操作的结果，完整行为对照仍待验。
+固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 26 项增加至 **37 项**，从 10.7% 升至 **15.2%**。未记录的 206 项中，204 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
+
+| 原版源码目录 | 已核对操作 | 覆盖率 | 未记录 |
+| --- | ---: | ---: | ---: |
+| develop | 26/26 | 100.0% | 0 |
+| fs | 8/8 | 100.0% | 0 |
+| emulator | 3/3 | 100.0% | 0 |
+| system | 0/35 | 0.0% | 35 |
+| network | 0/17 | 0.0% | 17 |
+| media | 0/14 | 0.0% | 14 |
+| demos | 0/29 | 0.0% | 29 |
+| games | 0/52 | 0.0% | 52 |
+| cmm | 0/26 | 0.0% | 26 |
+| testing | 0/8 | 0.0% | 8 |
+| other | 0/23 | 0.0% | 23 |
+| hd_load | 0/2 | 0.0% | 2 |
+| 合计 | 37/243 | 15.2% | 206 |
+
+运行 `python3 tools/porting-score.py --remaining --export-paths build/porting-paths.csv` 可导出全部 243 行记录。安装映射取自 CSV，操作记录取自以下两张明细表。
+
+每个路径只计一次。分类取原版源码目录，例如安装在 EMUL 下的 DGEN_OPEN 属于 `programs/fs/wrap_open`。同一程序需要多个专项时，须全部通过。每项只说明列出的行为，完整行为对照仍待验。
+
+### 从原版路径运行的开发工具抽验
 
 | 路径 | 验证行为 | 结果 |
 | --- | --- | --- |
@@ -82,11 +106,29 @@
 
 前四项由 [develop-paths](../tests/stage2-desktop/check-develop-paths.py) 在同一台客机中依次运行 10 条命令。另起客机检查桌面 FASM 通过终端重新启动的路径。其余项目见 [h2d2b](../tests/stage2-desktop/check-h2d2b.py)、[cobj-coff](../tests/stage2-desktop/check-cobj-coff.py)、[tinybas](../tests/stage2-desktop/check-tinybas.py)、[console-examples](../tests/stage2-desktop/check-console-examples.py)、[mtdbg-ktcc](../tests/stage2-desktop/check-mtdbg-ktcc.py)、[koldbg](../tests/stage2-desktop/check-koldbg.py)、[heed](../tests/stage2-desktop/check-heed.py)、[tinypad-ktcc](../tests/stage2-desktop/check-tinypad-ktcc.py)、[entropyview-charsets](../tests/stage2-desktop/check-entropyview-charsets.py)、[cedit-path](../tests/stage2-desktop/check-cedit-path.py)、[mstate-scancode](../tests/stage2-desktop/check-mstate-scancode.py)、[circle](../tests/stage2-desktop/check-circle.py)、[thread](../tests/stage2-desktop/check-thread.py) 和 [develop-3d](../tests/stage2-desktop/check-develop-3d.py)。`python3 tools/porting-score.py --remaining` 对照 CSV 核对路径、去重并列出未记录的路径。运行该命令只复算已有记录，不启动客机。
 
-### 在同一版内核上复验 26 个开发路径
+### 文件工具及模拟器的原路径操作
 
-完成开发构建后，可运行 `python3 tools/check-develop-workflows.py --bin-dir build/fasm2 --jobs 2`。默认从同级 `kolibrios` 仓库读取原版参考文件。指定其他目录时，将 `K64_KTCC_REFERENCE` 指向相同目录结构中的 `programs/develop/ktcc`，保留 `data/common` 下的对象和原版 libunicode 源码。测试不需要制作真机镜像。
+| 路径 | 验证行为 | 结果 |
+| --- | --- | --- |
+| `/SYS/LOD` | 取消、按多种扩展名过滤、将带空格的文件路径交给 TinyPad 并显示内容 | 通过 |
+| `/SYS/FILE MANAGERS/OPENDIAL` | 去掉 FILES.BIN 后分页和排序，返回上级目录恢复选中项，切换文件过滤器 | 通过 |
+| `/KOLIBRIOS/UTILS/KFM/KFM` | 复制和移动至子目录，回读文件，检查原目标中的文件未改变 | 通过 |
+| `/SYS/FILE MANAGERS/KFAR` | 指定单项和多选目标目录，检查重名时整批停止，核对跨目录移动与副本 | 通过 |
+| `/KOLIBRIOS/UTILS/MINIZIP/MINIZIP` | 从终端和 Shell 压缩、追加，独立读取 ZIP 数据并检查相对路径 | 通过 |
+| `/KOLIBRIOS/UTILS/MINIZIP/MINIUNZ` | 列表、指定成员解压、保留目录与平铺模式、缺失成员报错 | 通过 |
+| `/SYS/UNZ` | 原版文件和目录选择器、F5 解压、拒绝覆盖及从 Shell 使用相对路径 | 通过 |
+| `/KOLIBRIOS/EMUL/DGEN/DGEN_OPEN` | 向同目录的模拟器传入带空格的测试文件名，核对程序运行画面 | 通过 |
+| `/KOLIBRIOS/EMUL/DGEN/DGEN` | 自编 68000 和 Z80 诊断程序、显示、GST 存取、重置、双手柄及配置持久化 | 通过 |
+| `/KOLIBRIOS/EMUL/CHIP8/CHIP8` | 自编指令测试绘图、等待按键、异或擦除和相邻像素显示 | 通过 |
+| `/KOLIBRIOS/EMUL/E80/E80` | 48K ROM、Z80 快照、按键按下和释放、无效栈、保存及恢复 | 通过 |
 
-脚本核对 CSV 中的开发程序清单，调用 15 个 QEMU 专项，分别保存日志。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
+新增专项为 [LOD](../tests/stage2-desktop/check-lod.py)、[文件管理器](../tests/stage2-desktop/check-managers-paths.py)、[压缩工具](../tests/stage2-desktop/check-archive-paths.py) 和 [模拟器](../tests/stage2-desktop/check-emulator-paths.py)。测试盘移除了对应程序的短路径别名。KFM 和 KFar 本轮支持已有目标目录，缺少的目录仍需先创建。
+
+### 在同一版内核上复验原路径
+
+完成开发构建后，可运行 `python3 tools/check-develop-workflows.py --group all --bin-dir build/fasm2 --jobs 2`。默认从同级 `kolibrios` 仓库读取原版参考文件。指定其他目录时，将 `K64_KTCC_REFERENCE` 指向相同目录结构中的 `programs/develop/ktcc`，保留 `data/common` 下的对象和原版 libunicode 源码。测试不需要制作真机镜像。
+
+脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 只跑新增的 4 个专项，`--group all` 运行全部 19 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
 
 ## 逐项验收记录
 
@@ -129,7 +171,7 @@
 | 应用 | 网页与 FTP 服务 | 通过 | webview ftpd |
 | 应用 | 桌面外观、图标和快捷键 | 通过 | appearance icon-drag classic-hotkeys |
 | 应用 | 成组游戏交互抽验 | 通过 | tanks-rforces-fara lasertank-bomber stock-games |
-| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，缺逐项执行记录 |
+| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，37/243 有指定操作记录 |
 | 应用 | 原版非固定安装目标逐项核对 | 待验 | 手工，简单 FASM 规则还有 10 个名称未匹配 |
 | 应用 | 原版配置、文件格式与跨程序调用逐项比对 | 待验 | 手工，缺完整行为矩阵 |
 | NEC8 | 真机经 Ventoy 进入桌面 | 通过 | 手工，用户反馈已启动并提供桌面照片 |

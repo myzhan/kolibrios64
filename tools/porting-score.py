@@ -70,7 +70,7 @@ def compare(old, new):
     }
 
 
-def path_coverage(rows, show_remaining):
+def path_coverage(rows, show_remaining, export_paths=None):
     """Keep the install map, guest checks and v1 score on separate denominators."""
     with TABLE.with_name('PROGRAM-PATHS.csv').open(newline='') as source:
         entries = list(csv.DictReader(source))
@@ -93,25 +93,52 @@ def path_coverage(rows, show_remaining):
         if show_remaining:
             for name in missing:
                 print('  ', name)
-    covered = set()
-    start = rows.index('| 路径 | 验证行为 | 结果 |') + 2
-    for row in rows[start:]:
-        if not row.startswith('| '):
-            break
-        name, behavior, result = (s.strip() for s in row.strip('|').split('|'))
-        path = name.strip('`')
-        if path not in paths or not targets[path] or path in covered or not behavior or result != '通过':
-            raise ValueError(f'开发路径实测记录不符 {row}')
-        covered.add(path)
-    summary = (f'本地 QEMU 从 {len(paths)} 个原版开发路径中的 {len(covered)} 个启动程序'
-               f'并完成下表操作，覆盖 {len(covered)/len(paths):.1%}。')
-    if not any(row.startswith(summary) for row in rows):
-        raise ValueError(f'开发路径汇总应为 {summary}')
-    print(f'原路径启动并完成指定操作（本地记录，独立于计分表） {len(covered)}/{len(paths)}'
-          f'  {len(covered)/len(paths):.1%}  未记录 {len(paths - covered)}')
-    if show_remaining:
-        for path in sorted(paths - covered):
-            print('  ', path)
+    covered = {}
+    header = '| 路径 | 验证行为 | 结果 |'
+    if header not in rows:
+        raise ValueError('未找到原路径操作记录')
+    for start, line in enumerate(rows):
+        if line != header:
+            continue
+        for row in rows[start+2:]:
+            if not row.startswith('| '):
+                break
+            name, behavior, result = (s.strip() for s in row.strip('|').split('|'))
+            path = name.strip('`')
+            if not targets.get(path) or path in covered or not behavior or result != '通过':
+                raise ValueError(f'原路径实测记录不符 {row}')
+            covered[path] = behavior
+
+    # Keep the original source directory as the category. For example,
+    # DGEN_OPEN is installed under EMUL, but is built by programs/fs.
+    categories = {}
+    for entry in entries:
+        category = entry['original_target'].split('/')[1]
+        categories.setdefault(category, set()).add(entry['install_path'])
+    print('原路径启动并完成指定操作（本地记录，独立于计分表）')
+    for group, names in [('合计', set(targets)), *sorted(categories.items())]:
+        passed = len(covered.keys() & names)
+        missing = len(names) - passed
+        fraction = f'{passed}/{len(names)}'
+        percent = f'{passed/len(names):.1%}'
+        summary = f'| {group} | {fraction} | {percent} | {missing} |'
+        if summary not in rows:
+            raise ValueError(f'原路径实测汇总应为 {summary}')
+        if show_remaining or passed:
+            print(f'  {group}  {fraction}  {percent}  未记录 {missing}')
+
+    if export_paths:
+        with export_paths.open('w', encoding='utf-8-sig', newline='') as stream:
+            out = csv.writer(stream)
+            out.writerow(['原版源码目录', '原版构建目标', '原版安装路径', '64 位产物',
+                          '安装映射', '原路径操作记录', '验证行为'])
+            for entry in entries:
+                path = entry['install_path']
+                source = entry['original_target']
+                payload = targets[path]
+                out.writerow([source.split('/')[1], source, path, payload,
+                              '已映射' if payload else '缺失',
+                              '通过' if path in covered else '未记录', covered.get(path, '')])
 
 
 def main():
@@ -119,6 +146,8 @@ def main():
     parser.add_argument('--logs', type=Path, help='Actions log ZIP or extracted directory')
     parser.add_argument('--compare-logs', type=Path, help='previous complete run to compare with --logs')
     parser.add_argument('--remaining', action='store_true', help='list failed and unverified acceptance items')
+    parser.add_argument('--export-paths', type=Path, metavar='CSV',
+                        help='export installed paths and recorded local QEMU workflows')
     args = parser.parse_args()
     if args.compare_logs and not args.logs:
         parser.error('--compare-logs requires --logs')
@@ -185,7 +214,7 @@ def main():
     if args.remaining:
         for index, row in enumerate(sorted(remaining), 1):
             print(f'{index:2}.', *row)
-    path_coverage(rows, args.remaining)
+    path_coverage(rows, args.remaining, args.export_paths)
 
 
 if __name__ == '__main__':
