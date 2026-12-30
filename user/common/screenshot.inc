@@ -30,6 +30,18 @@ BUTTON_H = 32
 
 virtual at 0x100600000
 frame        rd CLIENT_W * CLIENT_H
+shot_origin  rd 1
+full_w       rd 1
+full_h       rd 1
+fit_w        rd 1
+fit_h        rd 1
+fit_x        rd 1
+fit_y        rd 1
+corner_x     rd 1
+corner_y     rd 1
+last_x       rd 1
+last_y       rd 1
+selecting    rb 1
 snapshot_storage
 preview      rd PREVIEW_W * PREVIEW_H
 SHOT_PATH_CHARS = 260
@@ -66,12 +78,38 @@ end virtual
 
 start:
         cld
+        mov     rbx,rdi
         mov     dword [sequence], 1
         lea     rsi,[shot_default]
         lea     rdi,[shot_pattern]
         call    shot_copy
         mov     dword [shot_digits],4
         mov     dword [delay],EVENT_TICKS_PER_SECOND
+        test    rbx,rbx
+        jz      .interactive
+        cmp     dword [rbx],'DIRE'
+        jne     .interactive
+        cmp     word [rbx+4],'CT'
+        jne     .interactive
+        mov     edi,SYSTEM_WINDOW_VISIBLE
+        xor     esi,esi
+        call    system_call
+        test    rax,rax
+        jnz     .direct_error
+        xor     edi,edi
+        mov     esi,1
+        mov     eax,SYS_WAIT_EVENT
+        syscall
+        call    take_snapshot
+        test    eax,eax
+        jnz     .direct_error
+        call    save_shot
+        test    eax,eax
+        jz      .exit
+.direct_error:
+        mov     edi,1
+        jmp     .exit_status
+.interactive:
         lea     rax, [ready]
         mov     [message], rax
 .paint:
@@ -113,6 +151,13 @@ start:
         jnz     .wait
         cmp     byte [shot_field],0
         jne     .editing
+        cmp     edx,0x40
+        je      .whole
+        cmp     edx,0x2e
+        jne     @f
+        cmp     word [shot_keys],0
+        jne     .copy
+@@:
         cmp     edx,0x3d
         je      .settings
         cmp     edx,0x3e
@@ -138,6 +183,24 @@ start:
         jz      .wait
         cmp     byte [shot_field],0
         jne     .edit_click
+        cmp     byte [have_preview],0
+        je      .buttons
+        cmp     byte [recording],0
+        jne     .buttons
+        movzx   ecx,ax
+        sub     ecx,PREVIEW_X
+        cmp     ecx,PREVIEW_W
+        jae     .buttons
+        mov     ecx,eax
+        shr     ecx,16
+        sub     ecx,PREVIEW_Y
+        cmp     ecx,PREVIEW_H
+        jae     .buttons
+        call    shot_corner
+        test    rax,rax
+        jz      .wait
+        jmp     .status
+.buttons:
         mov     ecx,eax
         shr     ecx,16
         sub     ecx,278
@@ -164,6 +227,30 @@ start:
         je      .increase
         jmp     .decrease
 include '../scrshoot/controls.inc'
+.whole:
+        cmp     byte [have_preview],0
+        je      .wait
+        call    shot_whole
+        lea     rax,[captured]
+        jmp     .status
+.copy:
+        cmp     byte [have_preview],0
+        je      .wait
+        cmp     byte [recording],0
+        jne     .wait
+        cmp     byte [selecting],1
+        je      .wait
+        mov     esi,[shot_origin]
+        mov     edx,[shot_height]
+        shl     edx,16
+        or      edx,[shot_width]
+        mov     edi,SYSTEM_CLIP_CAPTURE
+        call    system_call
+        test    rax,rax
+        lea     rax,[copied]
+        jz      .status
+        lea     rax,[copy_error]
+        jmp     .status
 .capture:
         cmp     byte [recording], 0
         jne     .take
@@ -187,6 +274,12 @@ include '../scrshoot/controls.inc'
         lea     rax, [capture_error]
         test    ebx, ebx
         jnz     .failure
+        mov     byte [have_preview],0
+        mov     byte [selecting],0
+        mov     eax,[shot_width]
+        mov     [full_w],eax
+        mov     eax,[shot_height]
+        mov     [full_h],eax
         call    build_preview
         lea     rax, [capture_error]
         jc      .failure
@@ -198,6 +291,8 @@ include '../scrshoot/controls.inc'
         lea     rax, [captured]
         jmp     .status
 .secondary:
+        cmp     byte [selecting],1
+        je      .wait
         cmp     byte [recording],0
         jne     .wait
         cmp     byte [have_preview], 0
@@ -223,6 +318,7 @@ include '../scrshoot/controls.inc'
         ud2
 
 include 'screenshot-stream.inc'
+include '../scrshoot/selection.inc'
 
 build_preview:
         lea     rdi, [preview]
@@ -245,13 +341,19 @@ build_preview:
         div     dword [shot_height]
         mov     r13d, eax
 .center:
+        mov     [fit_w],r13d
+        mov     [fit_h],r14d
         mov     eax, PREVIEW_H
         sub     eax, r14d
         shr     eax, 1
+        lea     edx,[rax+PREVIEW_Y]
+        mov     [fit_y],edx
         imul    eax, PREVIEW_W
         mov     ecx, PREVIEW_W
         sub     ecx, r13d
         shr     ecx, 1
+        lea     edx,[rcx+PREVIEW_X]
+        mov     [fit_x],edx
         add     eax, ecx
         lea     r12, [preview]
         lea     r12, [r12+rax*4]
@@ -293,6 +395,10 @@ paint_shot:
         cmp     byte [shot_field],0
         jne     shot_settings_paint
         canvas_text 24, 18, COLOR_TITLE, heading
+        cmp     byte [have_preview],0
+        je      @f
+        canvas_text 24, 254, COLOR_MUTED, selection_help
+@@:
         mov     edi, 24
         mov     esi, 36
         mov     edx, COLOR_MUTED
@@ -310,6 +416,7 @@ paint_shot:
         add     rdi, STRIDE - PREVIEW_W * 4
         dec     edx
         jnz     .preview
+        call    shot_mark
 .buttons:
         xor     ebx, ebx
 .button:
@@ -382,6 +489,11 @@ increase_label    db 'Increase delay (Up)', 0
 decrease_label    db 'Decrease delay (Down)', 0
 delay_label       db 'Delay (1/100 s)', 0
 ready             db 'Ready', 0
+copied            db 'Image copied to clipboard.',0
+copy_error        db 'Clipboard copy failed.',0
+other_corner      db 'Click the opposite corner or press F6 to reset.',0
+region_ready      db 'Selection ready. F2 saves, Ctrl+C copies, F6 resets.',0
+selection_help    db 'Two corners   Ctrl+C Copy   F6 Reset',0
 capture_error     db 'Could not read the desktop', 0
 save_error        db 'Could not save the screenshot', 0
 align 8

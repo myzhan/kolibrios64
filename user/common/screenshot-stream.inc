@@ -4,6 +4,9 @@ system_call:
         ret
 
 take_snapshot:
+if SHOT_PNG = 0
+        mov     dword [shot_origin],0
+end if
         mov     edi, SYSTEM_SCREEN_CAPTURE
         call    system_call
         test    eax, eax
@@ -43,6 +46,9 @@ read_rows:
         mov     [batch_count], ecx
         mov     edx, edi
         shl     edx, 16
+if SHOT_PNG = 0
+        add     edx,[shot_origin]
+end if
         lea     rsi, [pixels]
         mov     r10d, ecx
         shl     r10d, 16
