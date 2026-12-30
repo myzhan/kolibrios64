@@ -77,6 +77,15 @@ draw_layout:
         mov     esi, 16
         mov     edx, COLOR_TITLE
         call    draw_text
+        cmp     dword [output_mode],0
+        jne     .raw
+        canvas_box 307,12,48,24,KEY_MODIFIER
+        canvas_text 311,16,COLOR_TEXT,text_mode
+        jmp     .lights
+.raw:
+        canvas_box 307,12,48,24,KEY_LATCHED
+        canvas_text 311,16,COLOR_TEXT,scan_mode
+.lights:
         lock_light 360,64,caps_label
         lock_light 448,128,num_label
         lock_light 536,256,scroll_label
@@ -224,3 +233,7 @@ input_text_codepoint:
 .cp866:
 include '../common/cp866-unicode.inc'
 assert $-.cp866 = 256
+
+; The original ASCII position also delivers non-Latin layout text.
+text_mode db 'ASCII',0
+scan_mode db 'SCAN',0

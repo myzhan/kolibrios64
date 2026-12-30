@@ -20,7 +20,7 @@ app_h_keypanel:
         test    bl, bl
         jz      .invalid
         mov     r13, [r12 + CPU_FRAME_RDX]
-        cmp     r13, PANEL_SHIFT or PANEL_CTRL or PANEL_ALT or PANEL_CAPS
+        cmp     r13, PANEL_SHIFT or PANEL_CTRL or PANEL_ALT or PANEL_CAPS or PANEL_SCAN_ONLY
         ja      .invalid
         mov     rax, [input_kbd_used]
         sub     rax, [input_kbd_head]
@@ -67,6 +67,10 @@ app_h_keypanel:
         jz      .translate
         xor     r15d,INPUT_MOD_CAPS
 .translate:
+        ; A raw tap still sends modifier transitions and the matching
+        ; break. No change to the physical keyboard or receiver mode.
+        test    r13b, PANEL_SCAN_ONLY
+        jnz     .make
         test    ebx, INPUT_RAW_E0_FLAG
         jnz     .make
         mov     r11d,r15d

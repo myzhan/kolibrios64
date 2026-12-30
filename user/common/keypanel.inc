@@ -6,3 +6,4 @@ PANEL_SHIFT = 1
 PANEL_CTRL = 2
 PANEL_ALT = 4
 PANEL_CAPS = 8
+PANEL_SCAN_ONLY = 16          ; send raw make/break with no translated text

@@ -261,6 +261,19 @@ def check(work, bin_dir):
         tap(86, 148, 0x1e, 'ф')
         click(244, 592)
         tap(86, 148, 0x1e, 'Ф', 1)
+        # Raw mode suppresses text without losing make codes, Shift,
+        # extended keys, or changing the system's selected layout.
+        face('ASCII', 311, 16, off)
+        click(192+330, 420+22)
+        face('SCAN', 311, 16, on)
+        tap(86, 148, 0x1e, '')
+        click(244, 592)
+        tap(86, 148, 0x1e, '', 1)
+        tap(439, 65, 0x137, '')
+        click(192+330, 420+22)
+        face('ASCII', 311, 16, off)
+        tap(86, 148, 0x1e, 'ф')
+        print('PASS SCAN, shifted and extended raw events, translated text restored')
         print('PASS live keymaps, German QWERTZ, Russian Unicode input with unchanged raw scan codes')
 
 

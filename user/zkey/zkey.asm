@@ -23,6 +23,7 @@ frame          rd CLIENT_W * CLIENT_H
 modifiers      rd 1
 status         rq 1
 effective      rd 1
+output_mode    rd 1
 caption        rb 5
 state:
 layout         rd 1
@@ -83,6 +84,12 @@ start:
         sub     eax, 12
         cmp     eax, 24
         jae     .keys
+        lea     ecx, [rbx-307]
+        cmp     ecx, 48
+        jae     .layout
+        xor     dword [output_mode], PANEL_SCAN_ONLY
+        jmp     .paint
+.layout:
         lea     ecx, [rbx-194]
         cmp     ecx, 108
         jae     .wait
@@ -127,6 +134,7 @@ start:
 .tap:
         movzx   esi, word [r13 + 8]
         mov     edx, [modifiers]
+        or      edx, [output_mode]
         mov     edi, SYSTEM_INPUT_TAP
         mov     eax, SYS_SYSTEM
         syscall
