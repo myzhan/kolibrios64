@@ -34,7 +34,7 @@
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1394 轮复验固定路径及快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1395 轮复验固定路径、快捷方式和 KTCC 入口，数量不变。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -52,14 +52,14 @@
 
 ### 固定路径操作验收
 
-固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 42 项增加至 **46 项**，从 17.3% 升至 **18.9%**。未记录的 197 项中，195 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
+固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 46 项增加至 **52 项**，从 18.9% 升至 **21.4%**。未记录的 191 项中，189 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
 
 | 原版源码目录 | 已核对操作 | 覆盖率 | 未记录 |
 | --- | ---: | ---: | ---: |
 | develop | 26/26 | 100.0% | 0 |
 | fs | 8/8 | 100.0% | 0 |
 | emulator | 3/3 | 100.0% | 0 |
-| system | 9/35 | 25.7% | 26 |
+| system | 15/35 | 42.9% | 20 |
 | network | 0/17 | 0.0% | 17 |
 | media | 0/14 | 0.0% | 14 |
 | demos | 0/29 | 0.0% | 29 |
@@ -68,7 +68,7 @@
 | testing | 0/8 | 0.0% | 8 |
 | other | 0/23 | 0.0% | 23 |
 | hd_load | 0/2 | 0.0% | 2 |
-| 合计 | 46/243 | 18.9% | 197 |
+| 合计 | 52/243 | 21.4% | 191 |
 
 运行 `python3 tools/porting-score.py --remaining --export-paths build/porting-paths.csv` 可导出全部 243 行记录。安装映射取自 CSV，操作记录取自以下三张明细表。
 
@@ -138,14 +138,20 @@
 | `/SYS/CROPFLAT` | 实测逻辑与物理裁切、重复参数、单轴更改、非法尺寸和自动恢复全屏 | 通过 |
 | `/SYS/@OPEN` | 从独立工作目录启动原版配置指定的编辑器，改写并回读 C 和汇编源码，强制打开选择器 | 通过 |
 | `/SYS/SEARCHAP` | 使用带空格的长目录绑定 /kolibrios，保留独立 /k 目标，检查 Board 诊断 | 通过 |
+| `/SYS/LAUNCHER` | 按原路径读取自动启动列表，核对空白、注释、引号、长参数、等待与错误项后继续执行 | 通过 |
+| `/SYS/LOADDRV` | 从启动列表载入真实服务，验证 IOCTL 结果、参数内容、重复句柄、卸载再加载和错误诊断 | 通过 |
+| `/SYS/CPU` | 核对进程负载、64 位周期、私有内存、线程表、过滤、终止、默认启动、运行程序及 END 确认后重启 | 通过 |
+| `/SYS/TINFO` | 右键检查工作线程的 TID、优先级、事件和完整地址，复用槽位后仍能识别原线程已退出 | 通过 |
+| `/SYS/MAGNIFY` | 逐像素核对鼠标下的 40×30 采样、冻结与恢复、边界及卷起行为 | 通过 |
+| `/SYS/MOUSEMUL` | 验证重复调用、NumLock、八向移动、按住释放、动态步长和 MouseCfg 停用 | 通过 |
 
-[Shell 与 Terminal](../tests/stage2-desktop/check-shell-paths.py) 移除 SHELL.BIN、TERM.BIN 和 TCC.BIN，分别核对返回值 37、38、1 和 39。[Board 与 DbgBoard](../tests/stage2-desktop/check-board-paths.py) 使用 LOGGROUPS 和跨批次写入探针。[RunOD](../tests/stage2-desktop/check-runod.py) 去掉 RUNOD.BIN，还验证旧安装仅保留 FILES.BIN 时的选择器回退。[文档和裁切](../tests/stage2-desktop/check-doc-tools-paths.py) 核对文件内容与实际显示边界。[程序关联](../tests/stage2-desktop/check-open-paths.py) 使用原版 assoc.ini 和独立工作目录。系统组其余 26 项尚无本表要求的操作记录。
+[Shell 与 Terminal](../tests/stage2-desktop/check-shell-paths.py) 移除 SHELL.BIN、TERM.BIN 和 TCC.BIN，分别核对返回值 37、38、1 和 39。[Board 与 DbgBoard](../tests/stage2-desktop/check-board-paths.py) 使用 LOGGROUPS 和跨批次写入探针。[RunOD](../tests/stage2-desktop/check-runod.py) 去掉 RUNOD.BIN，还验证旧安装仅保留 FILES.BIN 时的选择器回退。[文档和裁切](../tests/stage2-desktop/check-doc-tools-paths.py) 核对文件内容与实际显示边界。[程序关联](../tests/stage2-desktop/check-open-paths.py) 使用原版 assoc.ini 和独立工作目录。[启动及驱动](../tests/stage2-desktop/check-startup-paths.py) 记录加载服务句柄和实际应答。[进程及线程](../tests/stage2-desktop/check-task-tools-paths.py) 通过独立负载核对线程生存期和重新启动。[指针工具](../tests/stage2-desktop/check-pointer-tools-paths.py) 逐像素核对放大结果并注入 USB 数字小键盘输入。系统组其余 20 项尚无本表要求的操作记录。
 
 ### 在同一版内核上复验原路径
 
 完成开发构建后，可运行 `python3 tools/check-develop-workflows.py --group all --bin-dir build/fasm2 --jobs 2`。默认从同级 `kolibrios` 仓库读取原版参考文件。指定其他目录时，将 `K64_KTCC_REFERENCE` 指向相同目录结构中的 `programs/develop/ktcc`，保留 `data/common` 下的对象和原版 libunicode 源码。测试不需要制作真机镜像。
 
-脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 5 个专项，`--group all` 跑全部 24 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
+脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 8 个专项，`--group all` 跑全部 27 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
 
 ## 逐项验收记录
 
@@ -188,7 +194,7 @@
 | 应用 | 网页与 FTP 服务 | 通过 | webview ftpd |
 | 应用 | 桌面外观、图标和快捷键 | 通过 | appearance icon-drag classic-hotkeys |
 | 应用 | 成组游戏交互抽验 | 通过 | tanks-rforces-fara lasertank-bomber stock-games |
-| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，46/243 有指定操作记录 |
+| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，52/243 有指定操作记录 |
 | 应用 | 原版非固定安装目标逐项核对 | 待验 | 手工，简单 FASM 规则还有 10 个名称未匹配 |
 | 应用 | 原版配置、文件格式与跨程序调用逐项比对 | 待验 | 手工，缺完整行为矩阵 |
 | NEC8 | 真机经 Ventoy 进入桌面 | 通过 | 手工，用户反馈已启动并提供桌面照片 |
