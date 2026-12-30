@@ -82,19 +82,11 @@ def check(work, bin_dir, tools, require):
     if tools:
         extra['/PROGRAMS/FASM.BIN'] = tools/'fasm.bin'
         extra['/FASM/encoding.inc'] = tools/'encoding.inc'
+        extra['/FASM/macros.inc'] = tools/'macros.inc'
     data = sources(require)
     data['boot.asm'] = b"include 'encoding.inc'\ninclude 'all.inc'\n"
     data['charset.asm'] = b"include 'encoding.inc'\ninclude 'charset.inc'\n"
-    # RECT in programs/macros.inc declares four constants without bytes.
-    data['piano.asm'] = b"""include 'encoding.inc'
-struc RECT a,b,c,d
-    .X = a
-    .Y = b
-    .W = c
-    .H = d
-end struc
-include 'piano.inc'
-"""
+    data['piano.asm'] = b"include 'encoding.inc'\ninclude 'macros.inc'\ninclude 'piano.inc'\n"
     data['table.asm'] = b"include 'encoding.inc'\ninclude 'encoding.inc'\n"
     for enc in ('cp866', 'cp850', 'latin1'):
         data['table.asm'] += (enc+' 0,').encode()+b','.join(str(i).encode() for i in range(1,128))

@@ -107,6 +107,9 @@ jobs:
             /programs/demos/gears/fps.c
             /programs/develop/fasm/1.73/traslations.inc
             /programs/other/mousepos/mousepos.asm
+            /programs/KOSfuncs.inc
+            /programs/demos/plasma/plasma.asm
+            /programs/develop/examples/template/template.asm
             /programs/develop/ktcc/source/tests/
             /programs/develop/ktcc/source/win32/include/time.h
             /programs/develop/ktcc/bin/lib/*.def

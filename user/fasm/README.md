@@ -35,7 +35,7 @@ tcc /main.c "/src/guest code.o" -o /proof.bin
   a letter or underscore. Definitions and `-i` commands are applied in
   order. Quote an entire definition containing spaces, for example
   `"-dTITLE='Build log'"`. Use `-dEMPTY=` for an empty value.
-- Identifier-valued definitions also support the FASM 1 idioms
+- Identifier-valued definitions and FIX aliases support the FASM 1 idioms
   `if lang eq ru_RU` and `else if lang eq es_ES`, including in nested
   includes. This compatibility rule covers single-identifier comparisons.
   Expressions and unrelated conditionals retain fasm2 semantics.
@@ -73,6 +73,30 @@ A missing absolute path fails even when a source directory has a file
 with the same name. Search directories retain the complete relative path,
 including any `../` components.
 
+## Original KolibriOS application macros
+
+Use the headers installed under `/PROGRAMS` when preserving the original
+directory layout. Programs with bare include names can also use the
+same headers from `/FASM`. For example, put the original Mousepos source
+in `/PROGRAMS/other/mousepos/` and run
+
+```text
+fasm -dlang=ru_RU /PROGRAMS/other/mousepos/mousepos.asm /mousepos
+```
+
+The fasm2 port of `macros.inc` implements the flat `MENUET01` header,
+`KOS_APP_START` and `KOS_APP_END` and their MEOS aliases, `CODE`, `DATA`,
+`UDATA`, optional `__params`, `mcall` with the default interrupt 40h,
+`mpack`, event constants, `RECT`, `BOX`, `system_colors` and
+`process_information`. The syscall constants in `KOSfuncs.inc` come
+from the original `programs/KOSfuncs.inc`. Library import macros,
+global data collection and alternate syscall paths remain outside
+this subset.
+
+These commands cross-assemble for 32-bit KolibriOS. A `MENUET01` file
+requires a compatible 32-bit runtime. The native K64 application format
+is `K64APP01`.
+
 ## KolibriOS text encoding
 
 The fasm2 port of `programs/encoding.inc` and `kernel/trunk/encoding.inc`
@@ -88,8 +112,6 @@ latin1 "Mälu", 0
 
 For `/PROGRAMS/other/mousepos/mousepos.asm`, the original
 `include "../../encoding.inc"` resolves to `/PROGRAMS/encoding.inc`.
-Place this fasm2 header there to keep that directive unchanged, or
-explicitly include `/FASM/encoding.inc` to use the installed copy.
 
 Both labelled and unlabelled directives accept a `db` argument list,
 including numeric expressions and embedded zeroes. The assembler decodes
@@ -109,13 +131,18 @@ python3 -B tests/stage2-desktop/check-fasm-cli.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-fasm-predefines.py --bin-dir build/fasm2 --require-upstream
 python3 -B tests/stage2-desktop/check-fasm-encoding.py --bin-dir build/fasm2 --require-upstream
 python3 -B tests/stage2-desktop/check-fasm-paths.py --bin-dir build/fasm2 --require-upstream
+python3 -B tests/stage2-desktop/check-fasm-kos.py --bin-dir build/fasm2 --require-upstream
 ```
 
 The predefinition check assembles the original FASM 1.73 dialog text
 and the original mousepos language selection block. The encoding check
 assembles the kernel language switch and its Spanish and Estonian includes,
 plus the Charsets and Piano strings. Both checks pass the UTF-8 strings
-directly to the guest assembler. Omit `--require-upstream` to allow short
+directly to the guest assembler. The KOS check assembles the complete
+Mousepos, Plasma and template sources. It uses the template's Tup-style
+generated `lang.inc` files with `lang fix ru_RU`, `fr_FR` and `en_US`.
+It checks layouts, code, text and labels without running the 32-bit
+programs. Omit `--require-upstream` to allow short
 fixtures without a KolibriOS checkout.
 
 After updating the desktop image, run the graphical regression with

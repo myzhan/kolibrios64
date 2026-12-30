@@ -218,7 +218,7 @@ typedef struct {
 } EngineOptions;
 static EngineOptions settings;
 /* Expanded startup text includes the fasm2 prelude, -i commands and the
- * optional FASM 1 identifier comparison rules embedded in the binary. */
+ * FASM 1 identifier comparison rules embedded in the binary. */
 static char initial[PATH*8],includes[PATH+16];
 static int token_definitions;
 static unsigned ninitial,ndirs;
@@ -228,7 +228,7 @@ static void reset_options(int console) {
     settings.depth=console?10000:2000;settings.trace=console?0:3;
     settings.memory=1024*1024*1024;settings.console=console;
     settings.initial=initial;settings.dirs=includes;
-    copy(initial,"include '/FASM/FASM2.INC'\n",sizeof initial);
+    copy(initial,predefinition_rules(),sizeof initial);
     ninitial=length(initial);ndirs=0;token_definitions=0;
 }
 static int add_option(char *buf,unsigned *pos,unsigned cap,const char *s,char end) {
@@ -534,11 +534,7 @@ static int predefine(const char *s) {
     if(!initial_text("define ",7) || !initial_text(s,n) || !initial_text(" ",1) ||
        !initial_text(value,size) || !initial_text("\n",1)) return 0;
     if(!identifier(value,size)) return 1;
-    if(!token_definitions) {
-        const char *scope="define __k64_predefs __k64_predefs\n";
-        if(!initial_text(scope,length(scope))) return 0;
-        token_definitions=1;
-    }
+    token_definitions=1;
     const char *prefix="define __k64_predefs.";
     return initial_text(prefix,length(prefix)) && initial_text(s,n) && initial_text(" 1\n",3);
 }
@@ -594,7 +590,7 @@ static int cli_options(const char *arg,int *quiet) {
         if(!frontend_option(opt,value)) return 0;
     }
     if(token_definitions) {
-        const char *rules=predefinition_rules();
+        const char *rules="__k64_predefs.enable\n";
         if(!initial_text(rules,length(rules))) return 0;
     }
     return !rc && *source;
