@@ -53,8 +53,14 @@ dialog_result:
         jmp     load_skin
 .colors:
         cmp     [dialog_kind],SAVE_DTP
-        je      .save
+        je      save_palette
         lea     rdi,[dialog_path]
+        jmp     load_palette
+open_dtp_argument:
+        mov     rdi,[dtp_argument]
+        mov     qword [dtp_argument],0
+load_palette:
+        mov     rbx,rdi
         lea     rsi,[incoming]
         mov     edx,SC_BASE_SIZE
         call    load_bounded
@@ -64,6 +70,10 @@ dialog_result:
         mov     rdi,[palette]
         mov     ecx,SC_BASE_SIZE/4
         rep     movsd
+        mov     rsi,rbx
+        lea     rdi,[dtp_path]
+        mov     ecx,PROCESS_PATH_BYTES-1
+        call    copy_bounded_text
         mov     byte [changed],1
         mov     dword [digits],0
         lea     rax,[imported]
@@ -71,7 +81,7 @@ dialog_result:
 .bad:
         lea     rax,[bad_dtp]
         jmp     report
-.save:
+save_palette:
         lea     rsi,[dialog_path]
         mov     rdx,[palette]
         mov     r10d,SC_BASE_SIZE

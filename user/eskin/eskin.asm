@@ -9,19 +9,17 @@ include '../common/console.inc'
 include '../common/process.inc'
 include '../common/system.inc'
 include '../common/screen.inc'
-include '../common/setup.inc'
 include '../common/fileio.inc'
 include '../common/ini.inc'
+include 'style-ini.inc'
 
 virtual at 0x100600000
-ini rb SETUP_INI_CAP
+ini rb STYLE_INI_CAP+1
+style_path rq 1
 length rd 1
 program rb PROCESS_PATH_BYTES
 argument rb PROCESS_ARGUMENT_BYTES
-skin rb SKIN_MAX_BYTES
-skin_file_workspace = $
 end virtual
-include '../common/skin-file.inc'
 
 start:
         cld
@@ -29,22 +27,21 @@ start:
         xor     esi,esi
         mov     eax,SYS_SYSTEM
         syscall
-        lea     rdi,[ini_path]
-        lea     rsi,[ini]
-        mov     edx,SETUP_INI_CAP
-        call    load_bounded
+        call    read_style_ini
         test    rax,rax
-        jle     .done
+        js      .done
         mov     [length],eax
+        xor     ebx,ebx                 ; original ini_get_int default: flat
         lea     rdx,[buttons_key]
         call    lookup
-        jc      .background
+        jc      .style
         cmp     ecx,1
         jne     .background
         movzx   ebx,byte [rsi]
         sub     ebx,'0'
         cmp     ebx,1
         ja      .background
+.style:
         mov     edi,SYSTEM_GET_BUTTON_STYLE
         mov     eax,SYS_SYSTEM
         syscall
@@ -105,14 +102,10 @@ start:
         lea     rdi,[program]
         call    wait_file
         jc      .done
-        lea     rdi,[program]
-        lea     rsi,[skin]
-        call    load_skin_bytes
-        test    rax,rax
-        jle     .done
-        mov     rdx,rax
-        lea     rsi,[skin]
-        mov     edi,SYSTEM_SET_SKIN
+        ; Use the same validated SKIN/KPCK loader as native 48.8.
+        lea     rsi,[program]
+        xor     edx,edx
+        mov     edi,SYSTEM_SET_SKIN_PATH
         mov     eax,SYS_SYSTEM
         syscall
 .done:
@@ -173,7 +166,6 @@ wait_file:
         stc
         ret
 
-ini_path db '/SETTINGS/SYSTEM.INI',0
 section_name db 'style',0
 buttons_key db 'buttons_gradient',0
 program_key db 'bg_program',0

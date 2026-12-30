@@ -12,12 +12,13 @@ include '../common/window.inc'
 include '../common/system.inc'
 include '../common/screen.inc'
 include '../common/events.inc'
-include '../common/setup.inc'
 include '../common/disk.inc'
 include '../common/fileio.inc'
 include '../common/file-write.inc'
 include '../common/button.inc'
 include '../common/ini.inc'
+include '../eskin/style-ini.inc'
+INI_LONG_VALUES = 256             ; native early boot accepts 255 path bytes
 include '../common/ini-edit.inc'
 include '../common/canvas.inc'
 
@@ -25,7 +26,11 @@ virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
 button_style rd 1
 skin rb SKIN_MAX_BYTES
-ini rb SETUP_INI_CAP+1
+ini rb STYLE_INI_CAP+1
+style_path rq 1
+dtp_argument rq 1
+dtp_path rb PROCESS_PATH_BYTES
+standalone_palette rd SC_BASE_SIZE/4
 disk_info rd DISK_INFO_SIZE/4
 source rq 1
 path rb PROCESS_PATH_BYTES
@@ -58,10 +63,27 @@ start:
         syscall
         lea     rax,[empty_path]
         mov     [source],rax
+        call    read_style_ini
+        cmp     byte [rbx],0
+        je      .configured
+        ; Like upstream SkinCfg, dispatch by the final extension. An
+        ; explicit DTP edits the configured SKN copy, never the source.
         mov     rdi,rbx
-        cmp     byte [rdi],0
-        jne     load_skin
-        call    read_ini
+        mov     ecx,PROCESS_ARGUMENT_BYTES
+        mov     r8,rax
+        xor     eax,eax
+        repne   scasb
+        jne     invalid
+        sub     rdi,rbx
+        cmp     edi,5
+        jb      .skin
+        mov     eax,[rbx+rdi-5]
+        or      eax,0x20202000
+        cmp     eax,'.dtp'
+        jne     .skin
+        mov     [dtp_argument],rbx
+        mov     rax,r8
+.configured:
         test    eax,eax
         jle     stock
         mov     ecx,eax
@@ -75,9 +97,11 @@ start:
         cmp     byte [rsi],'/'
         jne     stock
         mov     byte [rsi+rcx],0
-        cmp     ecx,255
-        ja      stock
-        mov     rdi,rsi
+        cmp     ecx,PROCESS_PATH_BYTES
+        jae     stock
+        mov     rbx,rsi
+.skin:
+        mov     rdi,rbx
         jmp     load_skin
 stock:
         lea     rdi,[shkvorka]
@@ -123,9 +147,27 @@ load_skin:
         call    copy_bounded_text
         mov     dword [digits],0
         mov     [changed],r14b          ; save unpacked when the source is KPCK
+        mov     byte [dtp_path],0
+        cmp     qword [dtp_argument],0
+        jne     open_dtp_argument
         lea     rax,[hint]
         jmp     report
 invalid:
+        cmp     qword [dtp_argument],0
+        je      .bad
+        ; An independent DTP still works without a SKN on the volume.
+        ; It can be applied and exported but cannot become a boot skin.
+        lea     rsi,[standalone_palette]
+        mov     edi,SYSTEM_GET_COLORS
+        mov     edx,SC_BASE_SIZE
+        mov     eax,SYS_SYSTEM
+        syscall
+        cmp     rax,SC_BASE_SIZE
+        jne     .bad
+        lea     rax,[standalone_palette]
+        mov     [palette],rax
+        jmp     open_dtp_argument
+.bad:
         lea     rax,[bad]
 report:
         mov     [message],rax
@@ -140,6 +182,9 @@ paint:
         canvas_button 380,8,116,26,COLOR_PANEL
         canvas_text 390,13,COLOR_TEXT,open_label
         mov     rcx,[source]
+        lea     rax,[dtp_path]
+        cmp     byte [rax],0
+        cmovne  rcx,rax
         mov     edi,16
         mov     esi,44
         mov     edx,COLOR_MUTED
@@ -186,7 +231,10 @@ paint:
         mov     rbx,[palette]
         canvas_box 294,76,202,167,[rbx+SC_FRAME]
         canvas_box 296,78,198,26,[rbx+SC_GRAB]
+        cmp     dword [length],0
+        je      .plain
         call    preview_title
+.plain:
         canvas_text 308,83,[rbx+SC_GRAB_TEXT],preview
         canvas_box 296,104,198,137,[rbx+SC_WORK]
         canvas_text 310,122,[rbx+SC_WORK_TEXT],sample
@@ -208,7 +256,9 @@ paint:
         canvas_button 400,252,96,26,COLOR_PANEL
         canvas_text 300,257,COLOR_TEXT,load_dtp_label
         canvas_text 406,257,COLOR_TEXT,save_dtp_label
-        canvas_text 294,284,COLOR_MUTED,pick_hint
+        canvas_button 294,281,124,22,COLOR_PANEL
+        canvas_text 306,284,COLOR_TEXT,apply_dtp_label
+        canvas_text 428,284,COLOR_MUTED,pick_hint
         canvas_button 14,309,128,28,COLOR_PANEL
         canvas_button 152,309,144,28,COLOR_PANEL
         canvas_button 306,309,190,28,COLOR_PANEL
@@ -275,6 +325,8 @@ wait_input:
         je      save_colors_as
         cmp     edx,0x41
         je      choose_rgb
+        cmp     edx,0x42
+        je      apply_colors
         cmp     dl,0x48
         je      previous
         cmp     dl,0x50
@@ -370,6 +422,14 @@ click:
         xor     ebp,ebp
         jmp     set_gradient
 .dtp:
+        cmp     eax,281
+        jb      .files
+        cmp     eax,303
+        jae     wait_event
+        cmp     ecx,418
+        jb      apply_colors
+        jmp     wait_event
+.files:
         sub     eax,252
         cmp     eax,26
         jae     wait_event
@@ -425,13 +485,32 @@ install:
         mov     eax,-1
         test    eax,eax
         ret
+; Original direct color Apply (48.2 followed by 48.4) must not replace
+; the current title bitmaps or the extension colors beyond the ten entries.
+apply_colors:
+        mov     rsi,[palette]
+        test    rsi,rsi
+        jz      invalid
+        mov     edx,SC_BASE_SIZE
+        mov     edi,SYSTEM_SET_COLORS
+        mov     eax,SYS_SYSTEM
+        syscall
+        cmp     rax,SC_BASE_SIZE
+        jne     invalid
+        mov     edi,SYSTEM_REFRESH_SCREEN
+        mov     eax,SYS_SYSTEM
+        syscall
+        lea     rax,[colors_applied]
+        jmp     report
 apply:
+        cmp     dword [length],0
+        je      apply_colors
         call    install
         jnz     invalid
         lea     rax,[applied]
         jmp     report
 set_gradient:
-        call    read_ini
+        call    read_style_ini
         cmp     rax,-3
         jne     .check
         xor     eax,eax
@@ -444,12 +523,12 @@ set_gradient:
         lea     rdx,[gradient_key]
         lea     r8,[gradient_values]
         lea     r8,[r8+rbp*2]
-        mov     r9d,SETUP_INI_CAP
+        mov     r9d,STYLE_INI_CAP
         call    ini_store
         test    eax,eax
         js      failed
         mov     r10d,eax
-        lea     rsi,[ini_path]
+        mov     rsi,[style_path]
         lea     rdx,[ini]
         call    write
         js      failed
@@ -460,8 +539,21 @@ set_gradient:
         lea     rbx,[style_saved]
         jmp     save_status
 save:
+        cmp     dword [length],0
+        jne     .install
+        lea     rax,[need_skin]
+        jmp     report
+.install:
         call    install
         jnz     invalid
+        call    read_style_ini
+        cmp     rax,-3
+        jne     .check
+        xor     eax,eax
+.check:
+        test    rax,rax
+        js      failed
+        mov     ebp,eax
         cmp     byte [changed],0
         jne     .custom
         ; A previously saved absolute path can be reused directly.
@@ -469,33 +561,34 @@ save:
         cmp     byte [rbx],'/'
         jne     .custom
         mov     rdi,rbx
-        mov     ecx,128                 ; maximum INI string including NUL
+        mov     ecx,INI_VALUE_BYTES
         xor     eax,eax
         repne   scasb
         je      .config
 .custom:
         lea     rbx,[custom]
+        lea     rax,[original_ini]
+        lea     rdx,[original_custom]
+        cmp     [style_path],rax
+        cmove   rbx,rdx
 .config:
-        call    read_ini
-        cmp     rax,-3
-        jne     .check
-        xor     eax,eax
-.check:
-        test    rax,rax
-        js      failed
-        mov     ecx,eax
+        mov     ecx,ebp
         lea     rdi,[ini]
         lea     rsi,[style]
         lea     rdx,[key]
         mov     r8,rbx
-        mov     r9d,SETUP_INI_CAP
+        mov     r9d,STYLE_INI_CAP
         call    ini_store
         test    eax,eax
         js      failed
         mov     ebp,eax
         lea     rax,[custom]
         cmp     rbx,rax
+        je      .write_skin
+        lea     rax,[original_custom]
+        cmp     rbx,rax
         jne     .write_ini
+.write_skin:
         mov     rsi,rbx
         lea     rdx,[skin]
         mov     r10d,[length]
@@ -503,7 +596,7 @@ save:
         js      failed
 .write_ini:
         mov     r10d,ebp
-        lea     rsi,[ini_path]
+        mov     rsi,[style_path]
         lea     rdx,[ini]
         call    write
         js      failed
@@ -526,20 +619,22 @@ save_status:
 .unknown:
         lea     rax,[written]
         jmp     report
-read_ini:
-        lea     rdi,[ini_path]
-        lea     rsi,[ini]
-        mov     edx,SETUP_INI_CAP
-        jmp     load_bounded
 export:
         mov     rdx,[palette]
         test    rdx,rdx
         jz      invalid
         lea     rsi,[dtp]
+        lea     rbx,[exported]
+        lea     rax,[original_ini]
+        cmp     [style_path],rax
+        jne     .write
+        lea     rsi,[original_dtp]
+        lea     rbx,[original_exported]
+.write:
         mov     r10d,SC_BASE_SIZE
         call    write
         js      failed
-        lea     rax,[exported]
+        mov     rax,rbx
         jmp     report
 write:
         mov     eax,11
@@ -570,7 +665,8 @@ empty_path db 0
 open_label db 'Open SKN F4',0
 load_dtp_label db 'Load DTP F5',0
 save_dtp_label db 'Save DTP F6',0
-pick_hint db 'Click a swatch or use F7',0
+apply_dtp_label db 'Apply DTP F8',0
+pick_hint db 'F7 Color',0
 choose db 'Choose a skin',0
 stock_name db 'Shkvorka',0
 alt_name db 'AreaSq',0
@@ -582,6 +678,8 @@ save_label db 'Save boot  F2',0
 export_label db 'Export colors  F3',0
 hint db 'Select a row and type six hex digits (RRGGBB).',0
 applied db 'Applied for this session.',0
+colors_applied db 'Colors applied. Window skin unchanged.',0
+need_skin db 'Open a skin before saving boot settings.',0
 saved db 'Skin saved for next boot.',0
 volatile_save db 'Saved to RAM disk only. Changes are lost at shutdown.',0
 written db 'Skin settings written.',0
@@ -592,7 +690,9 @@ shkvorka db '/SYS/DEFAULT.SKN',0
 areasq db '/KOLIBRIOS/RES/SKINS/AREASQ.SKN',0
 custom db '/SETTINGS/CUSTOM.SKN',0
 dtp db '/SETTINGS/COLORS.DTP',0
-ini_path db '/SETTINGS/SYSTEM.INI',0
+original_custom db '/SYS/SETTINGS/CUSTOM.SKN',0
+original_dtp db '/SYS/SETTINGS/COLORS.DTP',0
+original_exported db 'Colors exported to /SYS/SETTINGS/COLORS.DTP',0
 gradient_key db 'buttons_gradient',0
 gradient_values db '0',0,'1',0
 gradient_label db '3D',0

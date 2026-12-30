@@ -228,6 +228,7 @@ def prepare_directory(node):
 def build_image(size_mib=None, manifest=None, *, data_reserve_bytes=None,
                 include_roms=True, diagnostic_big=False, hidden_sectors=HIDDEN_SECTORS,
                 writable_paths=("/SETTINGS/SYSTEM.INI", "/SETTINGS/NETWORK.INI",
+                                "/SYS/SETTINGS/SYSTEM.INI", "/SYS/SETTINGS/RDSAVE.INI",
                                 "/SYS/SETTINGS/ASSOC.INI", "/SETTINGS/ASSOC.INI", "/SETTINGS/LANG.INI", "/SETTINGS/APP.INI",
                                 "/SETTINGS/KFAR.INI", "/SETTINGS/KEYMAP.KEY", "/SETTINGS/TASKBAR.INI", "/SYS/SETTINGS/APPICONS.INI", "/SYS/NOTES.TXT",
                                 "/SETTINGS/ICON.INI", "/SETTINGS/APP_PLUS.INI", "/SYS/SETTINGS/DOCKY.INI",
