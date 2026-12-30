@@ -108,13 +108,7 @@ static time_t bdfe_time(const unsigned char *p) {
     return mktime(&t);
 }
 
-int stat(const char *name,struct stat *out) {
-    char path[PATH_MAX];
-    if(!name || !out) { errno=EFAULT; return -1; }
-    if(!*name) { errno=ENOENT; return -1; }
-    int directory;
-    if(__k64_resolve_path(path,name,&directory)<0) return -1;
-
+static int stat_path(const char *path,int directory,int pinned,long generation,struct stat *out) {
     /* One read obtains size, attributes and timestamps for the same
        directory entry. R9=0 omits the optional volume label. */
     struct {
@@ -122,7 +116,7 @@ int stat(const char *name,struct stat *out) {
         unsigned char created[8],accessed[8],modified[8];
         unsigned long size;
     } info;
-    long rc=k64_call6(11,34,(long)path,(long)&info,sizeof info,0,0);
+    long rc=k64_call6(11,34|((long)pinned<<32),(long)path,(long)&info,sizeof info,generation,0);
     if(rc) return fs_error(rc);
     int dir=info.attributes&(16|8); /* directories and volume roots */
     if(!dir) {
@@ -156,5 +150,78 @@ int stat(const char *name,struct stat *out) {
     out->st_ctime=bdfe_time(info.created);
     out->st_atime=bdfe_time(info.accessed);
     out->st_mtime=bdfe_time(info.modified);
+    return 0;
+}
+
+int stat(const char *name,struct stat *out) {
+    char path[PATH_MAX];
+    if(!name || !out) { errno=EFAULT; return -1; }
+    if(!*name) { errno=ENOENT; return -1; }
+    int directory;
+    if(__k64_resolve_path(path,name,&directory)<0) return -1;
+    return stat_path(path,directory,0,0,out);
+}
+
+/* Newlib's KolibriOS access() uses existence for X_OK. DOS entries have
+   no separate execute bit. Check the writable flag without opening a file
+   for output, truncating it, or changing the caller's working directory. */
+int access(const char *name,int mode) {
+    if(mode&~(R_OK|W_OK|X_OK)) { errno=EINVAL; return -1; }
+    struct stat s;
+    if(stat(name,&s)<0) return -1;
+    if(!S_ISDIR(s.st_mode) && (mode&W_OK) && !(s.st_mode&S_IWUSR)) {
+        errno=EACCES;
+        return -1;
+    }
+    return 0;
+}
+
+/* Standard descriptors may have been redirected to regular files.
+   The kernel's endpoint query and the socket layer's seek probe check
+   liveness without dequeuing data, flushing streams or seeking files. */
+extern FILE *__k64_descriptor(int);
+extern unsigned k64_terminal_pid(void);
+extern long (*__k64_socket_io)(int,void *,size_t,int);
+static int descriptor_mode(int fd,FILE *f) {
+    if(f && f->flags) {
+        if((f->flags&CON) || !(f->flags&ENDPOINT)) {
+            unsigned rw=(f->flags>>FD_SHIFT)&(RD|WR);
+            if(!rw) rw=f->flags&(RD|WR);
+            return ((f->flags&CON)?S_IFCHR:S_IFREG) |
+                   (rw&RD?S_IRUSR:0) | (rw&WR?S_IWUSR:0);
+        }
+    } else if((unsigned)fd>=0x7e000000) {
+        if(__k64_socket_io) {
+            int previous=errno;
+            if(__k64_socket_io(fd,0,0,3)<0 && errno==ESPIPE) {
+                errno=previous;
+                return S_IFSOCK|S_IRUSR|S_IWUSR;
+            }
+        }
+        errno=EBADF;
+        return -1;
+    }
+    long rw=k64_call(10,89,fd,0,0);
+    if(rw<=0) { errno=EBADF; return -1; }
+    return (rw==3?S_IFSOCK:S_IFIFO) | (rw&RD?S_IRUSR:0) | (rw&WR?S_IWUSR:0);
+}
+
+int fstat(int fd,struct stat *out) {
+    if(!out) { errno=EFAULT; return -1; }
+    FILE *f=__k64_descriptor(fd);
+    int mode=descriptor_mode(fd,f);
+    if(mode<0) return -1;
+    if(S_ISREG(mode)) return stat_path(f->path,0,1,f->generation,out);
+    struct stat s={0};
+    s.st_mode=mode;
+    *out=s;
+    return 0;
+}
+
+int isatty(int fd) {
+    int mode=descriptor_mode(fd,__k64_descriptor(fd));
+    if(mode<0) return 0;
+    if(S_ISCHR(mode) && k64_terminal_pid()) return 1;
+    errno=ENOTTY;
     return 0;
 }

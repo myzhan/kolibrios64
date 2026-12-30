@@ -9,7 +9,7 @@ long ftell(FILE *), k64_call(long,long,long,long,long);
 long k64_call6(long,long,long,long,long,long,long);
 long k64_generation(void);
 int __k64_absolute_path(char *,const char *);
-long (*__k64_socket_io)(int,void *,size_t,int);
+extern long (*__k64_socket_io)(int,void *,size_t,int);
 
 static int fd_error(int code) { errno=code; return -1; }
 static int check_path(const char *path) {

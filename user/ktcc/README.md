@@ -1313,8 +1313,22 @@ standard streams. For an endpoint from `_ksys_posix_pipe2`, it creates a
 stream that owns the handle until `fclose`. A second wrapper fails with
 EBUSY. Seek and tell fail with ESPIPE. Raw local socket pair handles from
 SYS_PROCESS 83 accept update mode. The descriptor indices returned by
-the network library belong to a separate table. Regular files use
-`fopen` with paths.
+the network library belong to a separate table. Use `open` for a regular
+file descriptor and `fdopen` to transfer it to a stream.
+
+`fstat` in `<sys/stat.h>` shares the path metadata and media generation
+checks used by file I/O. It leaves the file position and stdio buffers
+alone. Call `fflush` first if pending stream output should count toward
+the size. Use `S_ISCHR`, `S_ISFIFO` and `S_ISSOCK` to distinguish console
+streams, pipes and sockets. `isatty` in `<unistd.h>` checks the actual
+console attachment and follows redirection.
+
+`access` accepts `F_OK`, `R_OK`, `W_OK` and `X_OK`. It checks the DOS
+read-only attribute for file writes. As in the original newlib port,
+`X_OK` tests existence because DOS has no executable permission bit.
+`tests/stage2-desktop/check-ktcc-fdstat.py --require-upstream` runs the
+original SQLite KolibriOS VFS journal, size and permission callbacks
+against these interfaces.
 
 The guest linker resolves all 175 distinct names from the original
 `libc.def` with `-lc` and the automatic runtime units. Console routines

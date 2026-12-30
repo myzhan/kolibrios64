@@ -1349,7 +1349,9 @@ int sprintf(char *,const char *,...);
     # Keep directory snapshots and the original libc error table out of
     # executables that need neither. Host and guest use identical headers.
     directory = '#define NULL ((void *)0)\ntypedef unsigned long size_t;\n'
-    for header in ('errno.h','sys/dir.h','sys/dirent.h','time.h','sys/stat.h'):
+    # fstat/isatty inspect live FILE flags, including redirected standard streams.
+    directory += file_types + streams[:streams.index('/* Export the objects')]
+    for header in ('sys/dir.h','sys/dirent.h','time.h','sys/stat.h','unistd.h'):
         directory += re.sub(r'^#include .*$', '', (app/'include'/header).read_text(), flags=re.M)
     native = (app.parent/'common/dirent.h').read_text()
     directory += native[native.index('typedef struct'):native.index('_Static_assert')]
@@ -1360,6 +1362,7 @@ int sprintf(char *,const char *,...);
     directory += libc_source('string/strerror.c').replace('int __errno;', '').replace(
         'default:', 'case EEXIST: return "File exists"; case EBUSY: return "Resource busy"; '
         'case EBADF: return "Bad descriptor"; case ESPIPE: return "Illegal seek"; '
+        'case ENOTTY: return "Not a terminal"; '
         'case EISDIR: return "Is a directory"; case ENOTDIR: return "Not a directory"; '
         'case EPIPE: return "Broken pipe"; case EOVERFLOW: return "Value too large"; default:')
     directory += '\n' + perror_source

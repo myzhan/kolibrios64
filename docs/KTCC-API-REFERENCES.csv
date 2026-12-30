@@ -44,7 +44,7 @@ _ksys_exec,user/ktcc/include/sys/file.h,ktcc-file.c ktcc-terminate.c
 _ksys_exit,user/ktcc/include/sys/gui.h,ktcc-tcclib.c ktcc-window.c
 _ksys_file_create,user/ktcc/include/sys/file.h,ktcc-dirkey.c ktcc-file.c
 _ksys_file_delete,user/ktcc/include/sys/file.h,ktcc-file.c
-_ksys_file_info,user/ktcc/include/sys/file.h,ktcc-dirkey.c ktcc-file.c ktcc-filenames.c
+_ksys_file_info,user/ktcc/include/sys/file.h,ktcc-dirkey.c ktcc-fdstat.c ktcc-file.c ktcc-filenames.c
 _ksys_file_read,user/ktcc/include/sys/file.h,ktcc-dirkey.c ktcc-file.c
 _ksys_file_read_file,user/ktcc/include/sys/file.h,ktcc-file.c
 _ksys_file_rename,user/ktcc/include/sys/file.h,ktcc-file.c
@@ -93,7 +93,7 @@ _ksys_load_file_enc,user/ktcc/include/sys/ksys.h,ktcc-shm.c
 _ksys_minimize_all_windows,user/ktcc/include/sys/window.h,ktcc-window.c
 _ksys_minimize_current_window,user/ktcc/include/sys/window.h,ktcc-keyboard.c ktcc-window.c
 _ksys_mkdir,user/ktcc/include/sys/file.h,ktcc-file.c
-_ksys_posix_pipe2,user/ktcc/include/sys/ksys.h,ktcc-descriptors.c ktcc-dup.c ktcc-pipe.c ktcc-tcclib.c
+_ksys_posix_pipe2,user/ktcc/include/sys/ksys.h,ktcc-descriptors.c ktcc-dup.c ktcc-fdstat.c ktcc-pipe.c ktcc-tcclib.c
 _ksys_posix_read,user/ktcc/include/sys/ksys.h,ktcc-pipe.c
 _ksys_posix_write,user/ktcc/include/sys/ksys.h,ktcc-pipe.c
 _ksys_read_dir,user/ktcc/include/sys/file.h,ktcc-dirkey.c ktcc-file.c

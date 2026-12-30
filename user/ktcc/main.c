@@ -1417,7 +1417,7 @@ static int link_runtime(TCCState *s,const char *entry) {
     /* Link optional libc units only when the input has an unresolved
        reference. Keep the formatter out of small C and C-- executables. */
     static const char *const date_symbols[]={"strftime","asctime","asctime_r","ctime","ctime_r",0};
-    static const char *const dir_symbols[]={"stat","getcwd","setcwd","chdir","mkdir","rmdir",
+    static const char *const dir_symbols[]={"stat","fstat","access","isatty","getcwd","setcwd","chdir","mkdir","rmdir",
         "opendir","readdir","closedir","telldir","seekdir","rewinddir","strerror","perror",0};
     static const char *const loader_symbols[]={"dlopen","dlclose","dlsym","dlerror",0};
     static const char *const fd_symbols[]={"open","creat","close","dup","read","write","lseek",

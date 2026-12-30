@@ -3,6 +3,7 @@
 extern int errno;
 extern int __errno;
 #define EINVAL 22
+#define ENOTTY 25
 #define ERANGE 34
 #define ENOTSUP   2  // Function is not supported
 #define EUNKNFS   3  // Unknown file system

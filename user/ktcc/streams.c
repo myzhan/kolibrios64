@@ -10,6 +10,8 @@ enum { IO_FULL=0, IO_LINE=1, IO_NONE=2, IO_SIZE=1024, TMP_SIZE=32 };
    the selected FILE in place, so both spellings follow redirection. */
 FILE __k64_stdin={RD|CON}, __k64_stdout={WR|CON}, __k64_stderr={WR|CON};
 FILE *stdin=&__k64_stdin, *stdout=&__k64_stdout, *stderr=&__k64_stderr;
+/* Shared by descriptor I/O and fstat without linking the network library. */
+long (*__k64_socket_io)(int,void *,size_t,int);
 static FILE *open_files;
 static int console_scan;
 typedef struct { long status; size_t bytes; } Transfer;
@@ -828,7 +830,6 @@ int rename(const char *from,const char *to) {
 
 /* K64_PERROR */
 /* Optional directory unit also contains the original strerror table. */
-typedef struct K64File FILE;
 extern FILE *stderr;
 int fprintf(FILE *,const char *,...);
 void perror(const char *prefix) {
