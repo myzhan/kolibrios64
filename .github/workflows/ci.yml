@@ -80,6 +80,11 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /data/Tupfile.lua
+            /data/common/media/ImgF/dither.obj
+            /data/common/lib/iconv.obj
+            /data/common/lib/kmenu.obj
+            /data/common/lib/pixlib.obj
+            /data/common/lib/string.obj
             /programs/develop/libraries/menuetlibc/include/sys/djtypes.h
             /contrib/sdk/sources/sound/
             /contrib/sdk/sources/sqlite3/kolibri_vfs.c

@@ -1,4 +1,4 @@
-; Native cObj library export listing.
+; cObj export listing for native libraries and KolibriOS COFF objects.
 use64
 include '../common/process.inc'
 include '../common/console.inc'
@@ -16,6 +16,19 @@ argument   rb PROCESS_ARGUMENT_BYTES
 command    rb PROCESS_ARGUMENT_BYTES
 name       rb LIBRARY_NAME_BYTES
 number     rb 24
+align 8
+coff_scratch dq ?
+coff_exports dq ?
+coff_alt     dq ?
+coff_primary dq ?
+coff_head    dd ?
+coff_nsec    dd ?
+coff_stride  dd ?
+coff_nsym    dd ?
+coff_width   dd ?
+coff_kind    dd ?
+coff_first   dd ?
+coff_slots   dd ?
 end virtual
 
 start:
@@ -54,7 +67,7 @@ start:
         mov     eax,SYS_PROCESS
         syscall
         test    rax,rax
-        js      library_error
+        js      coff_load
         mov     r13,rax
         xor     r14d,r14d
 .next:
@@ -172,11 +185,12 @@ print:
 .done:
         ret
 
+include 'coff.inc'
 include '../common/decimal.inc'
 terminal db '/PROGRAMS/TERM.BIN',0
-prefix db '--exec /PROGRAMS/COBJ.BIN '
+prefix db '--exec /SYS/DEVELOP/COBJ '
 prefix_end:
-usage_text db 'Usage: cobj <native library>',10
+usage_text db 'Usage: cobj <native library or COFF object>',10
 usage_end:
 open_error db 'cObj: could not load the native library.',10
 open_error_end:
