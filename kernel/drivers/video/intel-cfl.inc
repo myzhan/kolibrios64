@@ -557,11 +557,41 @@ cfl_probe_read:
         video_leave
         ret
 
+; DX = DPCD LINK_BW_SET and LANE_COUNT_SET. Use the actual DDI,
+; which VBT may route to a differently numbered AUX channel.
+; A zero TP register is allowed only for read-only firmware scanout.
+cfl_framing:
+        movzx   ecx, byte [cfl_port]
+        shl     ecx, 8
+        mov     eax, [r14 + rcx + CFL_DDI_BUF + CFL_TP]
+        test    eax, eax
+        jnz     .active
+        cmp     word [cfl_link_config], 0
+        jne     .bad
+        ret
+.active:
+        mov     ecx, eax
+        and     ecx, 0xc8000780        ; enabled, normal SST, no FEC
+        cmp     ecx, 0x80000300
+        jne     .bad
+        shr     eax, 3                 ; TP bit 18 -> LANE_COUNT_SET bit 7
+        xor     eax, edx
+        test    eax, 0x8000
+        jnz     .bad
+        ret
+.bad:
+        stc
+        ret
+
+CFL_FRAMING_CHANGED = 1
+CFL_FRAMING_CONFLICT = 2
+
 cfl_probe_sink:
         video_enter
         mov     qword [cfl_audio_hold_until],0
         mov     dword [cfl_sink], 0
         mov     word [cfl_sink_config], 0
+        mov     byte [cfl_probe_reframe], 0
         mov     dword [cfl_probe_aux], 0x01000100
         movzx   esi, byte [cfl_port]
         call    cfl_aux_select
@@ -601,12 +631,21 @@ cfl_probe_sink:
         imul    eax, eax, 27000
         cmp     eax, [cfl_clock]
         jne     .out
-        cmp     word [cfl_link_config], 0
-        je      .initial
-        cmp     bx, [cfl_link_config]
+        mov     dx, bx
+        call    cfl_framing
+        jc      .status
+        mov     cx, [cfl_link_config]
+        test    cx, cx
+        jz      .initial
+        xor     cx, bx
+        jz      .initial
+        cmp     cx, 0x8000             ; only enhanced framing changed
         jne     .out
+        mov     byte [cfl_probe_reframe], CFL_FRAMING_CHANGED
+        jmp     .out
 .initial:
         or      byte [cfl_sink], 2
+.status:
         mov     eax, 0x90020202        ; LANE0_1_STATUS through LANE_ALIGN_STATUS_UPDATED
         call    cfl_probe_read
         cmp     eax, -1
@@ -614,6 +653,14 @@ cfl_probe_sink:
         call    cfl_lane_status
         cmp     eax, 2
         jne     .out
+        ; Never overwrite the receiver's new framing while it still
+        ; reports locked lanes. A genuine loss of lock above continues
+        ; through the existing training and source validation path.
+        test    byte [cfl_sink], 2
+        jnz     .publish
+        mov     byte [cfl_probe_reframe], CFL_FRAMING_CONFLICT
+        jmp     .out
+.publish:
         ; Firmware scanout may be locked even when cfl_arm cannot
         ; safely take over link training. Publish the read-only result
         ; only after rate, lane count, lane status and alignment match.

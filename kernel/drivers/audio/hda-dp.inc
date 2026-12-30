@@ -432,6 +432,8 @@ hda_dp_source:
 .port:
         call    hda_dp_sink_config
         jz      .lost
+        call    cfl_framing             ; TP can change between display polls
+        jc      .lost
         clc
         ret
 .mmio:

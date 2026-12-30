@@ -610,6 +610,7 @@ fixture_dp_audio:
         mov     [cfl_pipe_base],rax
         mov     dword [r14+0x72008],0xc0000000
         mov     dword [r14+0x64200],0x80000006
+        mov     dword [r14+0x64240],0x80040300  ; enabled C, enhanced SST
         or      dword [r14+0x45404],1 shl 6
         mov     dword [r14+0xc4000],1 shl 22
         call    fixture_dp_poll
@@ -738,6 +739,7 @@ fixture_dp_audio:
         mov     dword [r14+0xc4000],1 shl 21
         and     dword [r14+0x45404],not (1 shl 6)
         mov     dword [r14+0x64200],0
+        mov     dword [r14+0x64240],0
         mov     dword [r14+0x72008],0
         mov     byte [fixture_pin],5
         mov     byte [fixture_cvt],2

@@ -103,6 +103,12 @@ cfl_arm:
         cmp     eax, -1
         je      .out
         mov     ebx, eax
+        ; The readback cannot transfer an earlier lane lock to a new mode.
+        cmp     word [cfl_sink_config], 0
+        je      @f
+        cmp     bx, [cfl_sink_config]
+        jne     .out
+@@:
         movzx   eax, al
         imul    eax, eax, 27000
         cmp     eax, [cfl_clock]
@@ -223,7 +229,11 @@ cfl_poll:
         cmp     ebp,[cfl_clock]
         jne     .rebind
         cmp     r12d,[cfl_port]
-        je      .matched
+        jne     .rebind
+        cmp     byte [cfl_probe_reframe],CFL_FRAMING_CONFLICT
+        je      .out
+        cmp     byte [cfl_probe_reframe],CFL_FRAMING_CHANGED
+        jne     .matched
 .rebind:
         ; A new source invalidates the retraining and audio permissions.
         ; Read its own AUX route and lane lock before publishing a match.

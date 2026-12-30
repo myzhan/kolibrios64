@@ -671,7 +671,8 @@ fixture_regs rb 0xc5000'''),
     report = nec['report_probe']([
         (0, 'HWPROBE  CPU 4/4 online'),
         (1, 'Output   3840x2160  32bpp BGRX  pitch 15360 B  GOP  DP-B 60.000Hz'),
-        (2, 'Desktop  3840x2160  32bpp BGRX  pitch 15360 B  540MHz x4 RESTORED VMODE F8'),
+        # The mirror test ends on a newly adopted, never retrained link.
+        (2, 'Desktop  3840x2160  32bpp BGRX  pitch 15360 B  540MHz x4 OK VMODE F8'),
         (4, 'HDA codec 1AF4:0012 CAD=0 OUT=03 HP=00 LINE=00 AUTO=00 DP 48k stereo'),
     ], native=True)
     with machine(art, output, disk):
@@ -681,7 +682,7 @@ fixture_regs rb 0xc5000'''),
                 raise ValueError(log[log.index(b'MOTION-4K-FAIL'):][:140])
             if b'CFL-REGISTERS-FAIL' in log:
                 raise ValueError(log[log.index(b'CFL-REGISTERS-FAIL'):][:140])
-            ready = (b'CFL-REGISTERS-OK', b'CFL-DISCOVERY-OK', b'CFL-SOURCE-OK',
+            ready = (b'CFL-REGISTERS-OK', b'CFL-DISCOVERY-OK', b'CFL-SOURCE-OK', b'CFL-FRAMING-OK',
                      b'CFL-VBT-OK', b'CFL-AUX-OK', b'CFL-DDC-OK', b'CFL-DP-RECHECK-OK',
                      b'CNP-LATE-AUDIO-OK')
             return all(marker in log for marker in ready) and report(ppm)
@@ -692,7 +693,7 @@ fixture_regs rb 0xc5000'''),
         (138, 'Intel DP-B   Pipe A   8 bpc   AUX C', '326684', 'f0f0f0'),
         (164, 'Refresh: 60.000 Hz', '121212', 'f0f0f0'),
         (190, 'Link: 540 MHz x4', '121212', 'f0f0f0'),
-        (216, 'Link retrained and locked', '326684', 'f0f0f0'),
+        (216, 'Link matched and locked', '326684', 'f0f0f0'),
         (242, 'Frame counter: 0', '121212', 'f0f0f0'),
         (268, 'F7 DP audio: off', '121212', 'f0f0f0'),
     ], [(196, 132)], native=True)
@@ -1065,6 +1066,7 @@ fixture_regs rb 0xc5000'''),
     print('PASS F8 guest PCM via QEMU HDA, left then right at 750 Hz')
     print('PASS 3E91 deferred boot discovery, late PLL lock, missing device, full retry budget and MMIO rollback')
     print('PASS CNP early codec discovery, cached failure, power loss and one late DP-only probe')
+    print('PASS DP framing changes in both orders, live PCM reattach, analog stream preservation and no training writes')
     print('PASS DP source rate change, read-only adoption, audio eligibility, loss of PLL lock and recovery')
     print('PASS simulated Coffee Lake DP, four-core PAT WC and framebuffer aliases, hardware cursor resources, latch and rollback, fallback, AUX, hotplug, HPD-high retraining backoff, multi-block EDID, '
           'DDC segments, 1..15 byte replies, partial STOP, malformed replies, malformed CTA, HF-EEODB counts, DisplayID 1.3/2.0 audio, retries, bounded DP recheck with live DMA, HDA mirror, '

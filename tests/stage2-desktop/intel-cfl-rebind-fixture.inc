@@ -39,6 +39,48 @@ fixture_cfl_rebind:
         jne     .bad
         cmp     dword [cfl_refresh],60000
         jne     .bad
+        ; Sink-only change must not acquire a route. Once TP agrees,
+        ; require a fresh lock without changing rate or lane count.
+        mov     ebp,0x750
+        mov     dword [fixture_link_reply],0x00140400
+        call    .sample
+        call    .sample                 ; beyond the first debounce sample
+        cmp     byte [cfl_phase],CFL_IDLE
+        jne     .bad
+        cmp     dword [fixture_writes],0
+        jne     .bad
+        cmp     byte [cfl_sink],1
+        jne     .bad
+        cmp     word [cfl_link_config],0x8414
+        jne     .bad
+        call    hda_dp_source
+        jnc     .bad
+        inc     ebp
+        mov     dword [r14+0x64140],0x80000300
+        call    .sample
+        cmp     word [cfl_link_config],0x0414
+        jne     .bad
+        call    hda_dp_source
+        jc      .bad
+        cmp     dx,0x0414
+        jne     .bad
+        ; Reverse the order. Audio must stop before the next AUX poll.
+        inc     ebp
+        mov     dword [r14+0x64140],0x80040300
+        call    hda_dp_source
+        jnc     .bad
+        call    .sample
+        cmp     byte [cfl_sink],1
+        jne     .bad
+        mov     dword [fixture_link_reply],0x00148400
+        call    .sample
+        cmp     word [cfl_link_config],0x8414
+        jne     .bad
+        call    hda_dp_source
+        jc      .bad
+        cmp     dx,0x8414
+        jne     .bad
+        mov     ebp,0x753
         mov     dword [fixture_link_reply],0x000a8400
         mov     dword [r14+CFL_DPLL_STATUS],0
         call    .sample

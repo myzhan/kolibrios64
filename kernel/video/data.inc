@@ -103,6 +103,7 @@ cfl_saved_boost:        dd 0
 cfl_boost_mask:         dd 0
 cfl_link_config:       dw 0
 cfl_sink_config:       dw 0            ; locked DPCD sample, never permits retraining
+cfl_probe_reframe:     db 0            ; framing change or locked source/sink conflict
 cfl_audio_hpd:         db 0            ; HPD also observed between display polls
 cfl_spread:             db 0
 cfl_caps:               db 0

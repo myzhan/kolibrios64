@@ -100,6 +100,42 @@ fixture_dp_wake_mirror:
         jc      .bad
         call    fixture_dp_active
         jne     .bad
+        ; Change TP first while the mirror is live. Never retrain
+        ; over AUX or interrupt the analog owner during either switch.
+        mov     ebp,0x754
+        mov     ebx,[fixture_writes]
+.reframe:
+        xor     dword [r14+0x64140],1 shl 18
+        call    fixture_dp_poll
+        cmp     byte [hda_dp_state],DP_WAIT
+        jne     .bad
+        call    fixture_dp_original
+        jne     .bad
+        xor     dword [fixture_link_reply],0x8000
+        call    fixture_cfl_rebind.sample
+        cmp     byte [cfl_recovered],0
+        jne     .bad
+        call    fixture_dp_scan
+        cmp     byte [hda_dp_state],DP_SYNC
+        jne     .bad
+        inc     dword [r14+0x70040]
+        call    fixture_dp_poll
+        call    fixture_dp_active
+        jne     .bad
+        mov     ax,[cfl_link_config]
+        cmp     ax,[hda_dp_config]
+        jne     .bad
+        cmp     qword [hda_owner],42
+        jne     .bad
+        cmp     byte [r14+0x100],2
+        jne     .bad
+        cmp     ebx,[fixture_writes]
+        jne     .bad
+        inc     ebp
+        cmp     ebp,0x756
+        jb      .reframe
+        lea     rsi,[.framed]
+        call    com1_puts
         ; A new link rate on the same pipe needs new N/M values even
         ; though none of the old registers have been lost.
         mov     ebp,147
@@ -147,6 +183,7 @@ fixture_dp_wake_mirror:
         add     rsp,40
         stc
         ret
+.framed db 'CFL-FRAMING-OK',13,10,0
 .seconds db 5,10,20,30,30,0
 
 ; HPD never drops. A previously stable receiver loses its audio
