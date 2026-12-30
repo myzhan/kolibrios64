@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Recount the v1 acceptance sample, optionally using one Actions run."""
 import argparse
+import csv
 from collections import Counter
 from pathlib import Path
 import re
@@ -67,6 +68,31 @@ def compare(old, new):
         '转为失败': {k for k in shared if old[k] and not new[k]},
         '本轮缺失': old.keys() - new.keys(),
     }
+
+
+def development_coverage(rows, show_remaining):
+    """Count recorded original-path guest runs separately from v1 and historical CI."""
+    with TABLE.with_name('PROGRAM-PATHS.csv').open(newline='') as source:
+        paths = {row['install_path'] for row in csv.DictReader(source)
+                 if row['original_target'].startswith('programs/develop/')}
+    covered = set()
+    start = rows.index('| 路径 | 验证行为 | 结果 |') + 2
+    for row in rows[start:]:
+        if not row.startswith('| '):
+            break
+        name, behavior, result = (s.strip() for s in row.strip('|').split('|'))
+        path = name.strip('`')
+        if path not in paths or path in covered or not behavior or result != '通过':
+            raise ValueError(f'开发路径实测记录不符 {row}')
+        covered.add(path)
+    summary = f'本地 QEMU 从 {len(paths)} 个原版开发路径中的 {len(covered)} 个启动'
+    if not any(row.startswith(summary) for row in rows):
+        raise ValueError(f'开发路径汇总应为 {summary}')
+    print(f'原路径启动并完成指定操作（本地记录，独立于计分表） {len(covered)}/{len(paths)}'
+          f'  {len(covered)/len(paths):.1%}  未记录 {len(paths - covered)}')
+    if show_remaining:
+        for path in sorted(paths - covered):
+            print('  ', path)
 
 
 def main():
@@ -140,6 +166,7 @@ def main():
     if args.remaining:
         for index, row in enumerate(sorted(remaining), 1):
             print(f'{index:2}.', *row)
+    development_coverage(rows, args.remaining)
 
 
 if __name__ == '__main__':

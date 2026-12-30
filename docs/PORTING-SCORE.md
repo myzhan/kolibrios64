@@ -47,7 +47,7 @@
 
 ### 从原版路径运行的开发工具抽验
 
-本轮本地 QEMU 实际从 26 个原版开发路径中的 5 个启动程序，逐项记录如下。分母来自 `PROGRAM-PATHS.csv` 中 `programs/develop/` 的固定路径。该数字只统计下表列出的专项，其他路径有待汇总及复验。每项只说明本次主操作的结果，完整行为对照仍待验。
+本地 QEMU 从 26 个原版开发路径中的 9 个启动程序并完成下表操作，覆盖 34.6%。上一轮为 5/26，本轮新增 4 个，还缺 17 个。分母来自 `PROGRAM-PATHS.csv` 中 `programs/develop/` 的固定路径。该数字只统计下表列出的专项，其他路径有待汇总及复验。每项只说明本次主操作的结果，完整行为对照仍待验。
 
 | 路径 | 验证行为 | 结果 |
 | --- | --- | --- |
@@ -56,8 +56,12 @@
 | `/KOLIBRIOS/DEVELOP/TCC/TCC` | C 调用转换后的汇编函数，传入 4,294,967,303，返回 8,589,934,599，编译错误不破坏原程序 | 通过 |
 | `/KOLIBRIOS/DEVELOP/C--/C--` | 编译 Base64 工具，编码上一步的程序，逐字节比对并验证缺失文件报错 | 通过 |
 | `/SYS/DEVELOP/H2D2B` | 鼠标双向选择、拖出边界、双击、插入覆盖、剪贴板和键盘输入 | 通过 |
+| `/SYS/DEVELOP/COBJ` | 列出原版 dither、4 个 KPCK 库及客机汇编的 libunicode 的导出名称，拒绝损坏的对象 | 通过 |
+| `/KOLIBRIOS/DEVELOP/TINYBASIC/TINYBASIC` | 将 BASIC 转成 C 并用客机 KTCC 编译，核对跳转、返回栈、异常和 LANDER 的 20 轮输入 | 通过 |
+| `/KOLIBRIOS/DEVELOP/EXAMPLES/CONGET` | 编辑输入行，空行退出 | 通过 |
+| `/KOLIBRIOS/DEVELOP/EXAMPLES/TESTCON2` | 核对 256 种 VGA 属性、滚动回看和退出状态 | 通过 |
 
-前四项由 [develop-paths](../tests/stage2-desktop/check-develop-paths.py) 在同一台客机中依次运行 10 条命令。最后一项见 [h2d2b](../tests/stage2-desktop/check-h2d2b.py)。
+前四项由 [develop-paths](../tests/stage2-desktop/check-develop-paths.py) 在同一台客机中依次运行 10 条命令。其余项目见 [h2d2b](../tests/stage2-desktop/check-h2d2b.py)、[cobj-coff](../tests/stage2-desktop/check-cobj-coff.py)、[tinybas](../tests/stage2-desktop/check-tinybas.py) 和 [console-examples](../tests/stage2-desktop/check-console-examples.py)。`python3 tools/porting-score.py --remaining` 对照 CSV 核对路径、去重并列出未记录的路径。运行该命令只复算已有记录，不启动客机。
 
 ## 逐项验收记录
 
