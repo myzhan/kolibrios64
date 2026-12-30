@@ -73,11 +73,28 @@ Supported records include source names, function boundaries, line
 numbers, nested blocks, global and static data, local variables, arguments
 and AVR register ranges. Types can be integer ranges, floating-point
 ranges, pointers, aliases and arrays of up to four dimensions. Type 15
-defaults to void. Structures, unions, enums and split STABS records are
-unsupported. Compiler options, include-file markers and local common
-records are ignored as in the original backend. Without COFF output the
-two STABS directives are skipped. The COFF line table holds up to 65535
-records including function entries, with up to 64 nested blocks.
+defaults to void. Named and anonymous structure, union and enumeration
+tags use the original compact LCC syntax.
+
+    .stabs "byte:t1=r1;0;255;",128,0,0,0
+    .stabs "state:T2=eidle:0,busy:1,;",128,0,0,0
+    .stabs "payload:T3=u1raw:1,0,8;mode:2,0,8;;",128,0,0,0
+    .stabs "node:T4=s3next:5=*4,0,16;\\",128,0,0,0
+    .stabs "value:3,16,8;;",128,0,0,0
+
+The aggregate size counts bytes. STABS member offsets and widths count
+bits. COFF stores ordinary member offsets in bytes and bit-field offsets
+and widths in bits. Enums occupy one byte as in AVRA's AVR Studio backend.
+Define types before using them. Pointers may refer to the enclosing tag.
+References are resolved after the final function and local symbols are
+known. Two trailing backslashes inside the quotes continue an N_LSYM
+string in the next .stabs record, up to 65535 bytes total. Inline type
+assignments can nest up to 16 levels.
+
+Compiler options, include-file markers and local common records are ignored
+as in the original backend. Without COFF output the two STABS directives
+are skipped. The COFF line table holds up to 65535 records including
+function entries, with up to 64 nested blocks.
 
 ## Build and regression
 
@@ -88,13 +105,15 @@ from the repository root and assemble avra.asm with fasm2.
     python3 -B tests/stage2-desktop/check-avra.py --bin-dir build/fasm2
 
 With a sibling kolibrios checkout, the test builds the original assembler
-on the host and compares the original ATmega328P and throttle examples.
+on the host and compares the original ATmega328P and throttle examples
+and the structure and union examples from the original COFF writer.
 Temporary host compatibility edits define overlapping copies, use the
 actual directive name, clear the listing separator after an include and
 restore the external COFF field widths on LP64 hosts. The comparison
 skips the COFF timestamp and the dated listing header. An independent
-decoder checks offsets, line entries, symbol references, register values
-and a 64-function fixture ending at the flash limit. Use --require-upstream
+decoder checks offsets, line entries, symbol references, register values,
+tag indices, member locations, split declarations and a 64-function
+fixture ending at the flash limit. Use --require-upstream
 to require this checkout.
 The standalone guest fixtures also check HEX checksums and addresses,
 AVR object records, symbols, listings, diagnostics and output protection.

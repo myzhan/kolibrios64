@@ -72,6 +72,59 @@ other: nop
 .db 0xaa
 """
 
+# Directly exercise the original stab_add_tag_type examples in the host
+# reference. Each is first in its file so even the old tag index is valid.
+REFERENCE_TAGS = {
+    'stag': 'stag:T17=s2i:1,0,8;c:2,8,8;;',
+    'utag': '2:T18=u2a:2,0,8;b:1,0,8;c:6,0,16;;',
+}
+
+
+def tag_example(tag):
+    return ('.device ATmega8\n.stabs "int:t1=r1;-128;127;",128,0,0,0\n'
+            '.stabs "byte:t2=r1;0;255;",128,0,0,0\n'
+            '.stabs "word:t6=r1;-32768;32767;",128,0,0,0\n'
+            f'.stabs "{tag}",128,0,0,0\nnop\n').encode()
+
+
+# Include the split linktag from parse_stabs. Additional locals after the
+# tag definitions force all references to be rebased to the final indices.
+TAGS = br""".device ATmega328P
+.dseg
+_queue: .byte 92
+data_area: .byte 2
+.cseg
+.stabs "main.c",100,0,0,entry
+.stabs "int:t1=r1;-128;127;",128,0,0,0
+.stabs "byte:t2=r1;0;255;",128,0,0,0
+.stabs "word:t6=r1;-32768;32767;",128,0,0,0
+.stabs "linktag:T19=s46next:20=*19,0,16;last:20,16,16;a:21=ar1;0;2;22=ar1;0;3;1,32,96;\\",128,0,0,0
+.stabs "b:23=ar1;0;4;24=ar1;0;5;2,128,240;;",128,0,0,0
+.stabs "links:t25=ar1;0;1;19",128,0,0,0
+.stabs "queue:G25",32,0,0,0
+.stabs "state:T26=einvalid:-1,ok:0,unavailable:0x7f,;",128,0,0,0
+.stabs "flags:T27=s1enabled:2,0,1;reserved:2,1,7;;",128,0,0,0
+.stabs "payload_type:T28=u2raw:6,0,16;status:26,0,8;bits:27,0,8;;",128,0,0,0
+.stabs "payload_alias:t29=28",128,0,0,0
+.stabs "payload:S29",38,0,0,data_area
+.stabs "create:F20",36,0,0,entry
+.stabs "arg:p20",160,0,0,6
+.stabs "local:19",128,0,0,-48
+.stabs "reg:r26",64,0,0,17
+.stabn 68,0,13,entry-entry
+entry: ret
+"""
+
+
+def split_enum():
+    members = [f'long_member_{i}:{i},' for i in range(80)]
+    parts = [''.join(members[i:i+10]) for i in range(0,len(members),10)]
+    parts[0] = 'long_tag:T65535=e'+parts[0]
+    parts[-1] += ';'
+    body = ''.join('.stabs "'+s+(r'\\' if i<len(parts)-1 else '')+'",128,0,0,0\n'
+                   for i,s in enumerate(parts))
+    return ('.device ATmega8\n'+body+'nop\n').encode()
+
 
 def high_functions():
     # Force growth of every offset-based table. The final return ends
@@ -150,6 +203,52 @@ def debug_coff(read):
     assert ihex(read('/debug.eep.hex'))=={0:0xaa}
 
 
+def check_tags(read):
+    entries, lines = decode_coff(read('/tags.cof'),ihex(read('/tags.hex')),0x100)
+    labels = [e[0] for e in entries]
+    assert labels == ['main.c','payload','create','.bf','arg','local','reg','.ef',
+                      'linktag','next','last','a','b','.eos','queue',
+                      'state','invalid','ok','unavailable','.eos',
+                      'flags','enabled','reserved','.eos',
+                      'payload_type','raw','status','bits','.eos','.text','.bss'], labels
+    by_name = {e[0]:e for e in entries}
+    index = {e[0]:e[1] for e in entries}
+    assert lines==[(index['create'],0),(0,1)]
+    assert entries[0][2]==index['linktag']==16
+    assert entries[2][2:]==(0,1,0x68,2,struct.pack('<IIIIH',16,2,102,16,0))
+
+    def check_entry(name,value,section,kind,storage,tag,size,dims=()):
+        flags = struct.pack('<IHH4H2x',index[tag],0,size,*dims,*([0]*(4-len(dims))))
+        expected = (value,section,kind,storage,flags)
+        assert by_name[name][2:]==expected, (name,by_name[name],expected)
+
+    for i,tag,size,kind,cls in ((13,'linktag',46,8,10),(19,'state',1,10,15),
+                               (23,'flags',1,8,10),(28,'payload_type',2,9,12)):
+        check_entry(tag,0,-2,kind,cls,tag,size)
+        assert entries[i][2:]==(size,-1,0,102,struct.pack('<I2xH10x',index[tag],size))
+    check_entry('next',0,-1,0x18,8,'linktag',2)
+    check_entry('last',2,-1,0x18,8,'linktag',2)
+    check_entry('a',4,-1,0xf2,8,'linktag',12,(3,4))
+    check_entry('b',16,-1,0xfc,8,'linktag',30,(5,6))
+    check_entry('queue',0x100,2,0x38,3,'linktag',92,(2,))
+    for name,val in (('invalid',0xffffffff),('ok',0),('unavailable',127)):
+        check_entry(name,val,-1,1,16,'state',1)
+    check_entry('enabled',0,-1,12,18,'flags',1)
+    check_entry('reserved',1,-1,12,18,'flags',7)
+    check_entry('raw',0,-1,4,11,'payload_type',2)
+    check_entry('status',0,-1,10,11,'state',1)
+    check_entry('bits',0,-1,8,11,'flags',1)
+    check_entry('payload',0x15c,2,9,3,'payload_type',2)
+    check_entry('arg',6,-1,0x18,9,'linktag',2)
+    check_entry('local',0xffffffd1,-1,8,1,'linktag',46)
+    check_entry('reg',0xffffff11,-1,10,17,'state',1)
+    extra, lines = decode_coff(read('/split.cof'),ihex(read('/split.hex')),0x60)
+    assert not lines and len(extra)==84
+    for n in range(80):
+        assert extra[n+1]==(f'long_member_{n}',2*n+2,n,-1,1,16,struct.pack('<6xH10x',1))
+    print('PASS AVR COFF struct/union/enum, bit fields, self references, multidimensional arrays and split tags')
+
+
 def debug_errors():
     for directive in (b'.stabs "unterminated', b'.stabs "f:F15",36,0,0,missing',
                       b'.stabn 68,0,3,entry', b'.stabs "t:t1=r1;0;4294967296;",128,0,0,0',
@@ -162,6 +261,16 @@ def debug_errors():
                       b'.stabn 68,0,1,entry-entry\n.stabs "",36,0,0,entry-entry'):
         yield (b'.device ATmega8\n.stabs "int:t1=r1;-32768;32767;",128,0,0,0\n'
                b'.stabs "func:F1",36,0,0,entry\nentry: nop\nother:\n'+directive+b'\n')
+    preamble = b'.device ATmega8\nnop\n.stabs "byte:t1=r1;0;255;",128,0,0,0\n'
+    for desc in ('s0f:1,0,8;;','s65536f:1,0,8;;','s1f:88,0,8;;','s1f:2,0,8;;',
+                 's1f:1,0,9;;','s1f:1,4294967295,8;;','s1f:1,0,0;;','s1f:1,0,8;',
+                 's1f:1,0,7;g:1,6,2;;','u2f:1,8,8;;','s2f:3=*2,0,8;;',
+                 's2f:2=*2,0,16;;','einvalid:4294967296,;','eone:1;','eone:1,;bad',
+                 'e;',r's1field:1,0,8;\\'):
+        yield preamble+f'.stabs "tag:T2={desc}",128,0,0,0\n'.encode()
+    yield preamble+br'''.stabs "tag:T2=evalue:1,\\",128,0,0,0
+.stabs ";",100,0,0,0
+'''
 
 
 def original(work, extra, require):
@@ -211,7 +320,11 @@ def original(work, extra, require):
                     '-Wno-implicit-function-declaration', '-I', source, '-w', *sources,
                     '-o', ref/'avra'], check=True)
     expected = {}
-    for stem in ('testcode_avra-1_3_0', 'throttle'):
+    for stem, tag in REFERENCE_TAGS.items():
+        path = ref/(stem+'.asm')
+        path.write_bytes(tag_example(tag))
+        extra['/'+path.name] = path
+    for stem in ('testcode_avra-1_3_0', 'throttle', *REFERENCE_TAGS):
         cmd = ['--coff', '-l', stem+'.lst', '-m', stem+'.map', stem+'.asm']
         report = subprocess.run([ref/'avra', *cmd], cwd=ref, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, timeout=30)
@@ -253,7 +366,8 @@ def check(work, kernel, private, require):
     }
     broken = {f'bad{i}.asm': data for i,data in enumerate(debug_errors())}
     inputs.update(broken)
-    inputs.update({'debug.asm': STABS, 'high.asm': high_functions(), 'guard.cof': b'keep existing symbols'})
+    inputs.update({'debug.asm': STABS, 'high.asm': high_functions(), 'guard.cof': b'keep existing symbols',
+                   'tags.asm': TAGS, 'split.asm': split_enum()})
     for name, data in inputs.items():
         path = work/name
         path.parent.mkdir(exist_ok=True)
@@ -262,7 +376,7 @@ def check(work, kernel, private, require):
     good = ['--version', '--devices', '--help',
             '--coff -D N=42 -I /lib -o /flash.hex -e /data.hex -l /out.lst -m /out.map "demo file.asm"',
             '-D YES /sub/one.asm', 'warn.asm', 'date.asm', '-fI -D YES cond.asm',
-            '-d /symbols.cof /debug.asm', '--coff high.asm', *expected]
+            '-d /symbols.cof /debug.asm', '--coff high.asm', '--coff tags.asm', '--coff split.asm', *expected]
     bad = ['--unknown', '-I', '-d dup.asm dup.asm', '-o /dup.asm dup.asm',
            '-l /same -m /same dup.asm', 'missing.asm', 'dup.asm bad.asm',
            'self.asm', 'long.asm', 'bad.asm', 'fail.asm', 'over.asm',
@@ -286,6 +400,7 @@ def check(work, kernel, private, require):
     entries, lines = decode_coff(read('/demo file.cof'),flash,0x60)
     assert len(entries)==2 and not lines
     debug_coff(read)
+    check_tags(read)
     functions, positions = decode_coff(read('/high.cof'),ihex(read('/high.hex')),0x60)
     assert len(functions)==64*3+2 and len(positions)==64*2
     for n in range(64):
@@ -308,6 +423,7 @@ def check(work, kernel, private, require):
     names = {item.name.lower() for item in disk.readdir('/')}
     for suffix in ('.hex','.obj','.eep.hex'):
         assert all(stem+suffix not in names for stem in ('fail','over','long','rec','self','tiny','short','args'))
+        assert all(Path(name).stem+suffix not in names for name in broken)
     assert 'same' not in names
     print('PASS', len(cmds), 'guest AVRA commands, macro arguments, nested includes, sparse HEX checksums,')
     print('AVR records, listings, maps, RTC substitution, diagnostics and preserved files')

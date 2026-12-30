@@ -576,12 +576,12 @@ assemble:
         push r13
         push r12
         push rbx
-        sub rsp, 136
+        sub rsp, 152
         mov rax, qword[rdi]
         push -1
         pop r14
         cmp qword[rax + 16], 0
-        je avra_LBB12_41
+        je avra_LBB12_44
         mov rbx, rdi
         lea rdi, [terminal_out]
         lea rsi, [avra_L_str_13]
@@ -590,11 +590,11 @@ assemble:
         mov rdi, rbx
         call load_arg_defines
         test eax, eax
-        je avra_LBB12_41
+        je avra_LBB12_44
         mov rdi, rbx
         call predef_dev
         test eax, eax
-        je avra_LBB12_41
+        je avra_LBB12_44
         mov rdi, rbx
         call def_orglist
         mov rax, qword[rbx]
@@ -608,12 +608,12 @@ assemble:
         mov rdi, rbx
         call test_orglist
         test r15d, r15d
-        je avra_LBB12_41
+        je avra_LBB12_44
         cmp dword[rbx + 124], 0
         je avra_LBB12_5
-avra_LBB12_41:
+avra_LBB12_44:
         mov eax, r14d
-        add rsp, 136
+        add rsp, 152
         pop rbx
         pop r12
         pop r13
@@ -627,18 +627,18 @@ avra_LBB12_5:
         mov rdi, rbx
         call load_arg_defines
         test eax, eax
-        je avra_LBB12_41
+        je avra_LBB12_44
         mov rdi, rbx
         call predef_dev
         test eax, eax
-        je avra_LBB12_41
+        je avra_LBB12_44
         mov rax, qword[rbx]
         mov rax, qword[rax + 16]
         mov rsi, qword[rax + 8]
         mov rdi, rbx
         call open_out_files
         test eax, eax
-        je avra_LBB12_41
+        je avra_LBB12_44
         lea rdi, [terminal_out]
         lea rsi, [avra_L_str_14]
         xor eax, eax
@@ -649,39 +649,60 @@ avra_LBB12_5:
         mov rdi, rbx
         call parse_file
         test eax, eax
-        je avra_LBB12_41
+        je avra_LBB12_44
         cmp dword[rbx + 124], 0
-        jne avra_LBB12_41
+        jne avra_LBB12_44
         lea rdi, [terminal_out]
         lea rsi, [avra_L_str_15]
         xor eax, eax
         call fprintf
         mov rdi, rbx
         call print_orglist
-        mov rsi, qword[ci]
-        test rsi, rsi
-        je avra_LBB12_40
-        cmp dword[rsi + 92], -1
-        je avra_LBB12_13
-        mov esi, dword[rsi + 80]
+        mov rcx, qword[ci]
+        test rcx, rcx
+        je avra_LBB12_43
+        cmp dword[rcx + 80], 0
+        jne avra_LBB12_45
+        cmp dword[rcx + 116], -1
+        je avra_LBB12_14
+        mov esi, dword[rcx + 104]
         mov rdi, rbx
         call stab_end_function
-        mov rsi, qword[ci]
-avra_LBB12_13:
-        mov ecx, dword[rsi + 88]
-        mov eax, 4294967295
+        mov rcx, qword[ci]
+avra_LBB12_14:
+        add rcx, 88
         push 18
-        pop r8
+        pop r14
+avra_LBB12_15:
+        mov rcx, qword[rcx]
+        test rcx, rcx
+        je avra_LBB12_16
+        mov rax, qword[rcx + 8]
+        mov rsi, qword[rax]
+        mov edi, dword[rcx + 16]
+        mov rax, qword[ci]
+        mov eax, dword[rax + 16]
+        xor edx, edx
+        div r14d
+        mov edx, dword[rcx + 20]
+        add eax, edx
+        dec eax
+        mov dword[rsi + rdi], eax
+        jmp avra_LBB12_15
+avra_LBB12_16:
+        mov rsi, qword[ci]
+        mov ecx, dword[rsi + 112]
+        mov eax, 4294967295
         cmp rcx, rax
-        je avra_LBB12_15
+        je avra_LBB12_18
         mov rdi, qword[rsi + 8]
         mov eax, dword[rsi + 16]
         xor edx, edx
-        div r8d
+        div r14d
         mov dword[rdi + rcx + 8], eax
-avra_LBB12_15:
+avra_LBB12_18:
         mov ecx, dword[rsi + 48]
-        mov edi, dword[rsi + 80]
+        mov edi, dword[rsi + 104]
         xor eax, eax
         mov qword[rbp - 48], rax
         push 6
@@ -689,35 +710,34 @@ avra_LBB12_15:
         mov eax, ecx
         xor edx, edx
         div r8d
-        mov r15d, eax
-        cmp dword[rsi + 84], -1
-        jne avra_LBB12_17
-        mov dword[rsi + 84], 96
-avra_LBB12_17:
+        mov r12d, eax
+        cmp dword[rsi + 108], -1
+        jne avra_LBB12_20
+        mov dword[rsi + 108], 96
+avra_LBB12_20:
         mov eax, edi
         add eax, 100
         mov dword[rbp - 72], eax
         lea eax, [rdi + rcx]
         add eax, 100
-        mov dword[rbp - 64], eax
+        mov dword[rbp - 68], eax
         xorps xmm0, xmm0
-        lea r14, [rbp - 160]
-        movaps dqword[r14], xmm0
+        lea r15, [rbp - 176]
+        movaps dqword[r15], xmm0
         push 1
         pop r13
         mov dword[rsp], r13d
-        lea rsi, [avra_L_str_447]
+        lea rsi, [avra_L_str_448]
         push 3
-        pop r12
-        mov rdi, r14
+        pop r9
+        mov rdi, r15
         xor edx, edx
         mov ecx, r13d
         xor r8d, r8d
-        mov r9d, r12d
         call coff_symbol
-        mov rax, qword[r14]
+        mov rax, qword[r15]
         mov rcx, qword[ci]
-        mov ecx, dword[rcx + 80]
+        mov ecx, dword[rcx + 104]
         mov byte[rax + 18], cl
         mov byte[rax + 19], ch
         mov edx, ecx
@@ -725,32 +745,29 @@ avra_LBB12_17:
         mov byte[rax + 20], dl
         shr ecx, 24
         mov byte[rax + 21], cl
-        mov byte[rax + 24], r15b
-        mov ecx, r15d
-        shr ecx, 8
-        mov dword[rbp - 68], ecx
-        mov byte[rax + 25], cl
+        mov byte[rax + 24], r12b
+        mov dword[rbp - 76], r12d
+        shr r12d, 8
+        mov byte[rax + 25], r12b
         mov rax, qword[ci]
-        mov edx, dword[rax + 84]
+        mov edx, dword[rax + 108]
         mov dword[rsp], r13d
-        lea rsi, [avra_L_str_448]
+        lea rsi, [avra_L_str_449]
         push 2
         pop rcx
-        mov rdi, r14
+        mov rdi, r15
         xor r8d, r8d
-        mov r9d, r12d
+        push 3
+        pop r9
         call coff_symbol
         mov r13, qword[ci]
         mov eax, dword[r13 + 32]
         add eax, dword[r13 + 16]
-        add eax, dword[r14 + 8]
+        add eax, dword[r15 + 8]
         xor edx, edx
-        push 18
-        pop rcx
-        div ecx
-        mov dword[rbp - 60], eax
-        lea rax, [r13 + 56]
-        mov qword[rbp - 104], rax
+        div r14d
+        mov dword[rbp - 64], eax
+        lea rsi, [r13 + 56]
         mov rax, qword[r13 + 56]
         mov edx, dword[r13 + 64]
         mov dword[rax], edx
@@ -758,82 +775,82 @@ avra_LBB12_17:
         mov rdx, qword[rax + 8]
         lea rdi, [rdx + 20]
         lea rax, [rdx + 60]
-        mov qword[rbp - 96], rax
+        mov qword[rbp - 104], rax
         mov dword[rdx], 133650
         mov r8d, dword[rbx + 284]
         lea eax, [r8 - 2107]
         cmp eax, -137
-        jb avra_LBB12_23
+        mov qword[rbp - 112], rsi
+        jb avra_LBB12_26
         mov r10d, dword[rbx + 288]
         test r10d, r10d
-        je avra_LBB12_23
+        je avra_LBB12_26
         cmp r10d, 12
-        ja avra_LBB12_23
+        ja avra_LBB12_26
         mov rcx, rdi
-        mov qword[rbp - 88], rdx
+        mov qword[rbp - 96], rdx
+        mov dword[rbp - 60], r12d
         mov eax, dword[rbx + 292]
-        mov qword[rbp - 80], rax
+        mov qword[rbp - 88], rax
         mov eax, dword[rbx + 296]
         mov dword[rbp - 52], eax
         mov eax, dword[rbx + 300]
         mov dword[rbp - 56], eax
         mov eax, dword[rbx + 304]
         mov qword[rbp - 48], rax
-        lea r11d, [r8 + 1]
+        lea r14d, [r8 + 1]
         dec r10
-        xor r9d, r9d
+        xor r11d, r11d
         mov esi, 1970
-        lea rdi, [coff_timestamp.days]
-avra_LBB12_21:
-        cmp esi, r11d
-        je avra_LBB12_22
+        push 100
+        pop r9
+        lea r12, [coff_timestamp.days]
+avra_LBB12_24:
+        cmp esi, r14d
+        je avra_LBB12_25
         test sil, 3
-        je avra_LBB12_30
+        je avra_LBB12_33
         xor eax, eax
-        jmp avra_LBB12_32
-avra_LBB12_30:
+        jmp avra_LBB12_35
+avra_LBB12_33:
         mov eax, esi
         xor edx, edx
-        push 100
-        pop r14
-        div r14d
+        div r9d
         mov al, 1
         test edx, edx
-        jne avra_LBB12_32
+        jne avra_LBB12_35
         mov eax, esi
         xor edx, edx
-        mov r14d, 400
-        div r14d
+        mov edi, 400
+        div edi
         test edx, edx
         sete al
-avra_LBB12_32:
+avra_LBB12_35:
         cmp esi, r8d
-        jae avra_LBB12_33
+        jae avra_LBB12_36
         movzx eax, al
-        add r9d, eax
-        add r9d, 365
-avra_LBB12_37:
+        add r11d, eax
+        add r11d, 365
+avra_LBB12_40:
         inc esi
-        jmp avra_LBB12_21
-avra_LBB12_33:
+        jmp avra_LBB12_24
+avra_LBB12_36:
         xor edx, edx
-avra_LBB12_34:
+avra_LBB12_37:
         cmp r10, rdx
-        je avra_LBB12_37
-        movzx r14d, byte[rdx + rdi]
+        je avra_LBB12_40
+        movzx edi, byte[rdx + r12]
         cmp rdx, 1
-        mov r12d, r15d
         sete r15b
         and r15b, al
         movzx r15d, r15b
-        add r9d, r15d
-        mov r15d, r12d
-        add r9d, r14d
+        add r11d, r15d
+        add r11d, edi
         inc rdx
-        jmp avra_LBB12_34
-avra_LBB12_22:
-        mov rax, qword[rbp - 80]
-        add eax, r9d
+        jmp avra_LBB12_37
+avra_LBB12_25:
+        mov rax, qword[rbp - 88]
+        add eax, r11d
         dec eax
         imul rax, rax, 86400
         imul edx, dword[rbp - 52], 3600
@@ -845,10 +862,11 @@ avra_LBB12_22:
         cmp rsi, rax
         cmovae rsi, rax
         mov qword[rbp - 48], rsi
-        lea r14, [rbp - 160]
-        mov rdx, qword[rbp - 88]
+        lea r15, [rbp - 176]
+        mov r12d, dword[rbp - 60]
+        mov rdx, qword[rbp - 96]
         mov rdi, rcx
-avra_LBB12_23:
+avra_LBB12_26:
         mov rcx, qword[rbp - 48]
         mov byte[rdx + 4], cl
         mov byte[rdx + 5], ch
@@ -857,7 +875,7 @@ avra_LBB12_23:
         mov byte[rdx + 6], al
         shr ecx, 24
         mov byte[rdx + 7], cl
-        mov ecx, dword[rbp - 64]
+        mov ecx, dword[rbp - 68]
         mov byte[rdx + 8], cl
         mov byte[rdx + 9], ch
         mov eax, ecx
@@ -865,7 +883,7 @@ avra_LBB12_23:
         mov byte[rdx + 10], al
         shr ecx, 24
         mov byte[rdx + 11], cl
-        mov ecx, dword[rbp - 60]
+        mov ecx, dword[rbp - 64]
         mov byte[rdx + 12], cl
         mov byte[rdx + 13], ch
         mov eax, ecx
@@ -874,93 +892,96 @@ avra_LBB12_23:
         shr ecx, 24
         mov byte[rdx + 15], cl
         mov word[rdx + 18], 255
-        mov r12, rdx
-        lea rsi, [avra_L_str_447]
+        mov r14, rdx
+        lea rsi, [avra_L_str_448]
         push 5
         pop rdx
         call memcpy
-        mov eax, dword[r13 + 80]
-        mov rdx, r12
-        mov byte[r12 + 36], al
+        mov eax, dword[r13 + 104]
+        mov rdx, r14
+        mov byte[r14 + 36], al
         mov byte[rdx + 37], ah
         mov ecx, eax
         shr ecx, 16
-        mov byte[r12 + 38], cl
+        mov byte[r14 + 38], cl
         shr eax, 24
-        mov byte[r12 + 39], al
-        mov dword[r12 + 40], 100
+        mov byte[r14 + 39], al
+        mov dword[r14 + 40], 100
         mov ecx, dword[rbp - 72]
-        mov byte[r12 + 48], cl
+        mov byte[r14 + 48], cl
         mov byte[rdx + 49], ch
         mov eax, ecx
         shr eax, 16
-        mov byte[r12 + 50], al
+        mov byte[r14 + 50], al
         shr ecx, 24
-        mov byte[r12 + 51], cl
-        mov byte[r12 + 54], r15b
-        mov eax, dword[rbp - 68]
-        mov byte[r12 + 55], al
-        mov dword[r12 + 56], 32
-        mov r15, r12
-        lea rsi, [avra_L_str_448]
+        mov byte[r14 + 51], cl
+        mov eax, dword[rbp - 76]
+        mov byte[r14 + 54], al
+        mov byte[r14 + 55], r12b
+        mov dword[r14 + 56], 32
+        lea rsi, [avra_L_str_449]
         push 4
         pop rdx
-        mov rdi, qword[rbp - 96]
+        mov rdi, qword[rbp - 104]
         call memcpy
-        mov eax, dword[r13 + 84]
-        mov rdx, r12
-        mov dword[r12 + 68], eax
-        mov eax, dword[r13 + 84]
-        mov byte[r12 + 72], al
+        mov eax, dword[r13 + 108]
+        mov rdx, r14
+        mov dword[r14 + 68], eax
+        mov eax, dword[r13 + 108]
+        mov byte[r14 + 72], al
         mov byte[rdx + 73], ah
         mov ecx, eax
         shr ecx, 16
-        mov byte[r12 + 74], cl
+        mov byte[r14 + 74], cl
         shr eax, 24
-        mov byte[r12 + 75], al
-        mov dword[r12 + 96], 64
+        mov byte[r14 + 75], al
+        mov dword[r14 + 96], 64
         lea rax, [r13 + 40]
-        mov qword[rbp - 144], rax
+        mov qword[rbp - 160], rax
         lea rax, [r13 + 8]
-        mov qword[rbp - 136], rax
+        mov qword[rbp - 152], rax
         add r13, 24
-        mov qword[rbp - 128], r13
-        mov qword[rbp - 120], r14
-        mov rax, qword[rbp - 104]
-        mov qword[rbp - 112], rax
+        mov qword[rbp - 144], r13
+        mov qword[rbp - 136], r15
+        mov rax, qword[rbp - 112]
+        mov qword[rbp - 128], rax
         xor r14d, r14d
-avra_LBB12_24:
+avra_LBB12_27:
         cmp r14, 5
-        je avra_LBB12_38
-        mov r15, qword[rbp + 8*r14 - 144]
+        je avra_LBB12_41
+        mov r15, qword[rbp + 8*r14 - 160]
         xor r12d, r12d
-avra_LBB12_26:
+avra_LBB12_29:
         mov eax, dword[r15 + 8]
         cmp r12, rax
-        jae avra_LBB12_27
+        jae avra_LBB12_30
         mov rax, qword[r15]
         movzx edi, byte[rax + r12]
         mov rax, qword[ci]
         mov rsi, qword[rax]
         call fputc
         inc r12
-        jmp avra_LBB12_26
-avra_LBB12_27:
+        jmp avra_LBB12_29
+avra_LBB12_30:
         inc r14
-        jmp avra_LBB12_24
-avra_LBB12_38:
+        jmp avra_LBB12_27
+avra_LBB12_41:
         mov rax, qword[ci]
         mov rax, qword[rax]
         cmp dword[rax + 20], 0
-        jne avra_LBB12_40
+        jne avra_LBB12_43
         dec dword[depth]
-avra_LBB12_40:
+avra_LBB12_43:
         mov rdi, rbx
         call write_map_file
         mov rdi, rbx
         call close_out_files
         mov r14d, dword[rbx + 124]
-        jmp avra_LBB12_41
+        jmp avra_LBB12_44
+avra_LBB12_45:
+        lea rsi, [avra_L_str_447]
+        mov rdi, rbx
+        call coff_error
 load_arg_defines:
         push rbp
         mov rbp, rsp
@@ -1774,7 +1795,7 @@ avra_LBB20_5:
         mov rax, qword[rax + 352]
         test rax, rax
         cmovne r12, rax
-        mov edi, 640
+        mov edi, 664
         call malloc
         mov qword[ci], rax
         lea rsi, [avra_L_str_235]
@@ -1784,14 +1805,15 @@ avra_LBB20_5:
         mov qword[rcx], rax
         test rax, rax
         je avra_LBB20_26
-        mov edi, 786432
+        mov edi, 1048576
         call malloc
         mov rdi, qword[ci]
-        mov qword[rdi + 72], rax
-        mov dword[rax + 180], 1
-        and qword[rax + 184], 0
-        or dword[rdi + 92], -1
-        or qword[rdi + 84], -1
+        mov qword[rdi + 96], rax
+        mov dword[rax + 240], 1
+        and qword[rax + 244], 0
+        and dword[rax + 252], 0
+        or dword[rdi + 116], -1
+        or qword[rdi + 108], -1
         add rdi, 56
         push 4
         pop rsi
@@ -1809,12 +1831,12 @@ avra_LBB20_7:
         je avra_LBB20_7
         add edx, dword[rcx + 12]
         add edx, edx
-        cmp edx, dword[rax + 80]
+        cmp edx, dword[rax + 104]
         jbe avra_LBB20_7
-        mov dword[rax + 80], edx
+        mov dword[rax + 104], edx
         jmp avra_LBB20_7
 avra_LBB20_12:
-        mov edi, dword[rax + 80]
+        mov edi, dword[rax + 104]
         mov rcx, qword[rbx + 8]
         mov ecx, dword[rcx + 8]
         add ecx, ecx
@@ -1828,7 +1850,7 @@ avra_LBB20_12:
         mov rcx, qword[ci]
         mov rdx, qword[rcx]
         mov qword[rdx + 8], rax
-        mov ecx, dword[rcx + 80]
+        mov ecx, dword[rcx + 104]
         xor edx, edx
 avra_LBB20_14:
         cmp rcx, rdx
@@ -1855,7 +1877,7 @@ avra_LBB20_16:
         mov r10d, dword[rbx + 300]
         mov r11d, dword[rbx + 304]
         lea r13, [ctime.date]
-        lea rsi, [avra_L_str_472]
+        lea rsi, [avra_L_str_473]
         mov rdi, r13
         xor eax, eax
         push r11
@@ -1904,10 +1926,10 @@ avra_LBB20_25:
         pop rbp
         ret
 avra_LBB20_26:
-        lea rsi, [avra_L_str_470]
+        lea rsi, [avra_L_str_471]
         jmp avra_LBB20_28
 avra_LBB20_27:
-        lea rsi, [avra_L_str_471]
+        lea rsi, [avra_L_str_472]
 avra_LBB20_28:
         mov rdi, rbx
         call coff_error
@@ -3181,7 +3203,7 @@ avra_LBB29_11:
         pop rbp
         ret
 avra_LBB29_12:
-        lea rdi, [avra_L_str_454]
+        lea rdi, [avra_L_str_455]
         call fatal
 get_device:
         push rbp
@@ -3619,8 +3641,8 @@ avra_LBB42_24:
         neg ecx
 avra_LBB42_26:
         cmp sil, 88
-        lea r10, [avra_L_str_455]
-        lea rax, [avra_L_str_456]
+        lea r10, [avra_L_str_456]
+        lea rax, [avra_L_str_457]
         cmovne r10, rax
         lea r9, [rbp - 66]
 avra_LBB42_27:
@@ -3945,25 +3967,25 @@ def_dev:
         push rbx
         mov rbx, rdi
         mov edx, dword[LastDevice]
-        lea rsi, [avra_L_str_457]
+        lea rsi, [avra_L_str_458]
         call def_var
         movsxd rax, dword[LastDevice]
         shl rax, 5
         lea r14, [device_list]
         mov edx, dword[rax + r14 + 8]
-        lea rsi, [avra_L_str_458]
-        mov rdi, rbx
-        call def_var
-        movsxd rax, dword[LastDevice]
-        shl rax, 5
-        mov edx, dword[rax + r14 + 20]
         lea rsi, [avra_L_str_459]
         mov rdi, rbx
         call def_var
         movsxd rax, dword[LastDevice]
         shl rax, 5
-        mov edx, dword[rax + r14 + 16]
+        mov edx, dword[rax + r14 + 20]
         lea rsi, [avra_L_str_460]
+        mov rdi, rbx
+        call def_var
+        movsxd rax, dword[LastDevice]
+        shl rax, 5
+        mov edx, dword[rax + r14 + 16]
+        lea rsi, [avra_L_str_461]
         mov rdi, rbx
         pop rbx
         pop r14
@@ -5697,7 +5719,7 @@ write_prog_word:
         test r15d, r15d
         js avra_LBB60_18
         lea ecx, [r15 + 2]
-        cmp ecx, dword[rax + 80]
+        cmp ecx, dword[rax + 104]
         ja avra_LBB60_18
         mov rax, qword[rax]
         mov rax, qword[rax + 8]
@@ -5776,7 +5798,7 @@ avra_LBB60_17:
         pop rbp
         ret
 avra_LBB60_18:
-        lea rsi, [avra_L_str_473]
+        lea rsi, [avra_L_str_474]
         mov rdi, r14
         call coff_error
 term_string:
@@ -6744,7 +6766,7 @@ fatal:
         push rbx
         push rax
         mov rbx, rdi
-        lea rdi, [avra_L_str_461]
+        lea rdi, [avra_L_str_462]
         call print
         mov rdi, rbx
         call print
@@ -6757,7 +6779,7 @@ perror:
         push rbx
         push rax
         mov rbx, rdi
-        lea rdi, [avra_L_str_462]
+        lea rdi, [avra_L_str_463]
         call print
         mov rdi, rbx
         call print
@@ -6916,7 +6938,7 @@ avra_LBB73_35:
         mov rcx, r12
         test eax, eax
         je avra_LBB73_35
-        lea rdi, [avra_L_str_463]
+        lea rdi, [avra_L_str_464]
         call fatal
 avra_LBB73_36:
         cmp byte[r15], 114
@@ -6966,7 +6988,7 @@ avra_LBB73_38:
         mov rcx, r15
         test eax, eax
         je avra_LBB73_38
-        lea rdi, [avra_L_str_466]
+        lea rdi, [avra_L_str_467]
         call fatal
 avra_LBB73_39:
         mov rax, qword[rbp - 56]
@@ -7043,19 +7065,19 @@ avra_LBB73_56:
         pop rbp
         ret
 avra_LBB73_60:
-        lea rdi, [avra_L_str_464]
-        call fatal
-avra_LBB73_40:
-        lea rdi, [avra_L_str_467]
-        call fatal
-avra_LBB73_61:
         lea rdi, [avra_L_str_465]
         call fatal
-avra_LBB73_57:
+avra_LBB73_40:
         lea rdi, [avra_L_str_468]
         call fatal
-avra_LBB73_59:
+avra_LBB73_61:
+        lea rdi, [avra_L_str_466]
+        call fatal
+avra_LBB73_57:
         lea rdi, [avra_L_str_469]
+        call fatal
+avra_LBB73_59:
+        lea rdi, [avra_L_str_470]
         call fatal
 log_2:
         push rbp
@@ -8014,7 +8036,7 @@ avra_LBB93_4:
         pop rbp
         ret
 avra_LBB93_5:
-        lea rdi, [avra_L_str_474]
+        lea rdi, [avra_L_str_475]
         call fatal
 itoa:
         push rbp
@@ -10747,13 +10769,13 @@ parse_stab:
         push r13
         push r12
         push rbx
-        sub rsp, 72
+        sub rsp, 136
         cmp dword[rdi + 312], 0
-        je avra_LBB111_136
+        je avra_LBB111_175
         cmp qword[ci], 0
-        je avra_LBB111_136
+        je avra_LBB111_175
         mov ebx, edx
-        mov r12, rdi
+        mov r15, rdi
         add rsi, 6
         mov rdi, rsi
         call duplicate
@@ -10768,19 +10790,20 @@ avra_LBB111_5:
         inc r14
         jmp avra_LBB111_3
 avra_LBB111_6:
-        mov qword[rbp - 80], r14
+        mov qword[rbp - 104], r14
         test ebx, ebx
-        mov dword[rbp - 72], ebx
+        mov qword[rbp - 48], r15
+        mov dword[rbp - 56], ebx
         je avra_LBB111_15
         cmp al, 34
-        jne avra_LBB111_147
+        jne avra_LBB111_184
         inc r14
         push 34
         pop rsi
         mov rdi, r14
         call strchr
         test rax, rax
-        je avra_LBB111_149
+        je avra_LBB111_186
         mov byte[rax], 0
         add rax, 2
 avra_LBB111_10:
@@ -10794,43 +10817,44 @@ avra_LBB111_12:
         jmp avra_LBB111_10
 avra_LBB111_13:
         cmp ecx, 44
-        jne avra_LBB111_143
-        mov qword[rbp - 80], rax
+        jne avra_LBB111_176
+        mov qword[rbp - 104], rax
         jmp avra_LBB111_16
 avra_LBB111_15:
         xor r14d, r14d
 avra_LBB111_16:
-        lea r15, [rbp - 80]
+        lea r12, [rbp - 104]
         push 44
         pop r13
-        mov rdi, r12
-        mov rsi, r15
+        mov rbx, qword[rbp - 48]
+        mov rdi, rbx
+        mov rsi, r12
         mov edx, r13d
         call stab_number
-        mov rbx, rax
-        mov rdi, r12
-        mov rsi, r15
+        mov r15, rax
+        mov rdi, rbx
+        mov rsi, r12
         mov edx, r13d
         call stab_number
-        mov rdi, r12
         mov r12, rax
-        mov qword[rbp - 48], rdi
-        mov rsi, r15
+        mov rdi, rbx
+        mov rbx, r15
+        lea rsi, [rbp - 104]
         mov edx, r13d
-        mov r13, rbx
         call stab_number
-        cmp rbx, 255
-        ja avra_LBB111_144
+        cmp r15, 255
+        ja avra_LBB111_180
         test r12, r12
-        js avra_LBB111_144
+        js avra_LBB111_180
         cmp r12, 255
-        jg avra_LBB111_144
+        jg avra_LBB111_180
         mov r15, rax
         test rax, rax
-        js avra_LBB111_144
+        js avra_LBB111_180
         cmp r15, 65535
-        jg avra_LBB111_144
-        mov r12, qword[rbp - 80]
+        jg avra_LBB111_180
+        mov r12, qword[rbp - 104]
+        mov r13, qword[rbp - 48]
 avra_LBB111_22:
         movzx eax, byte[r12]
         cmp eax, 32
@@ -10841,67 +10865,128 @@ avra_LBB111_24:
         inc r12
         jmp avra_LBB111_22
 avra_LBB111_25:
-        mov qword[rbp - 80], r12
+        mov qword[rbp - 104], r12
         mov rdi, r12
         xor esi, esi
         call get_next_token
         test rax, rax
-        jne avra_LBB111_145
+        jne avra_LBB111_181
         cmp byte[r12], 0
-        je avra_LBB111_146
-        cmp dword[rbp - 72], 0
-        je avra_LBB111_41
-        mov qword[rbp - 88], r12
-        cmp r13d, 40
-        je avra_LBB111_136
-        cmp r13d, 60
-        je avra_LBB111_136
-        cmp r13d, 132
-        je avra_LBB111_136
-        cmp r13d, 100
-        jne avra_LBB111_50
+        je avra_LBB111_182
+        push 18
+        pop rax
+        cmp dword[rbp - 56], 0
+        je avra_LBB111_39
+        cmp rbx, 128
+        jne avra_LBB111_39
         mov rdi, r14
         call length
         mov ebx, eax
+        cmp eax, 2
+        jb avra_LBB111_32
+        lea eax, [rbx - 2]
+        cmp byte[r14 + rax], 92
+        jne avra_LBB111_32
+        lea ecx, [rbx - 1]
+        mov r15b, 1
+        cmp byte[r14 + rcx], 92
+        mov ecx, eax
+        je avra_LBB111_34
+avra_LBB111_32:
+        mov r15, qword[ci]
+        cmp dword[r15 + 80], 0
+        je avra_LBB111_38
+        lea eax, [rbx - 2]
+        xor r15d, r15d
+        mov ecx, ebx
+avra_LBB111_34:
+        test ecx, ecx
+        je avra_LBB111_183
+        mov rdi, qword[ci]
+        mov edx, 65535
+        sub edx, dword[rdi + 80]
+        cmp ecx, edx
+        ja avra_LBB111_183
+        add rdi, 72
+        inc ebx
+        test r15b, r15b
+        cmovne ebx, eax
+        mov esi, ebx
+        call append_record
+        mov rdi, rax
+        mov rsi, r14
+        mov rdx, rbx
+        call memcpy
+        test r15b, r15b
+        jne avra_LBB111_175
+        mov r15, qword[ci]
+        mov r14, qword[r15 + 72]
+        and dword[r15 + 80], 0
+avra_LBB111_38:
+        mov qword[rbp - 120], r12
+        mov ebx, 128
+        mov dword[rbp - 56], 0
+        jmp avra_LBB111_74
+avra_LBB111_39:
+        mov rcx, qword[ci]
+        mov qword[rbp - 64], rcx
+        cmp dword[rcx + 80], 0
+        jne avra_LBB111_189
+        cmp dword[rbp - 56], 0
+        je avra_LBB111_55
+        mov qword[rbp - 120], r12
+        cmp ebx, 36
+        je avra_LBB111_71
+        cmp ebx, 40
+        je avra_LBB111_175
+        cmp ebx, 60
+        je avra_LBB111_175
+        cmp ebx, 132
+        je avra_LBB111_175
+        cmp ebx, 100
+        jne avra_LBB111_70
+        mov rdi, r14
+        mov r15d, eax
+        call length
+        mov r8d, r15d
+        mov ebx, eax
         test eax, eax
-        je avra_LBB111_35
+        je avra_LBB111_49
         lea eax, [rbx - 1]
         movzx eax, byte[r14 + rax]
         cmp eax, 47
-        je avra_LBB111_136
+        je avra_LBB111_175
         cmp eax, 92
-        je avra_LBB111_136
-avra_LBB111_35:
-        mov rax, qword[ci]
-        cmp dword[rax + 92], -1
-        je avra_LBB111_37
-        mov r15, qword[rbp - 48]
-        mov rdi, r15
+        je avra_LBB111_175
+avra_LBB111_49:
+        mov rax, qword[rbp - 64]
+        cmp dword[rax + 116], -1
+        je avra_LBB111_51
+        mov rdi, r13
         mov rsi, r12
         xor edx, edx
         call stab_address
-        mov rdi, r15
+        mov rdi, r13
         mov esi, eax
         call stab_end_function
-avra_LBB111_37:
+        mov r8d, r15d
+avra_LBB111_51:
         test ebx, ebx
-        je avra_LBB111_136
+        je avra_LBB111_175
         mov rdi, qword[ci]
-        mov ecx, dword[rdi + 88]
+        mov ecx, dword[rdi + 112]
         mov eax, 4294967295
         cmp rcx, rax
-        je avra_LBB111_40
+        je avra_LBB111_54
         mov rsi, qword[rdi + 8]
         mov eax, dword[rdi + 16]
-        push 18
-        pop r8
         xor edx, edx
         div r8d
         mov dword[rsi + rcx + 8], eax
-avra_LBB111_40:
+avra_LBB111_54:
         add rdi, 8
         mov dword[rsp], 1
-        lea rsi, [avra_L_str_484]
+        lea rsi, [avra_L_str_487]
         push -2
         pop rcx
         push 103
@@ -10910,7 +10995,7 @@ avra_LBB111_40:
         xor r8d, r8d
         call coff_symbol
         mov rcx, qword[ci]
-        mov dword[rcx + 88], eax
+        mov dword[rcx + 112], eax
         mov rcx, qword[rcx + 8]
         mov eax, eax
         lea rdi, [rcx + rax + 18]
@@ -10918,310 +11003,237 @@ avra_LBB111_40:
         pop rdx
         mov rsi, r14
         call coff_name
-        jmp avra_LBB111_136
-avra_LBB111_41:
-        mov rdi, qword[rbp - 48]
+        jmp avra_LBB111_175
+avra_LBB111_55:
+        mov r14d, eax
+        mov rdi, r13
         mov rsi, r12
         call stab_location
         mov rdi, qword[ci]
-        cmp eax, dword[rdi + 108]
-        jb avra_LBB111_150
-        mov r14d, eax
-        mov dword[rdi + 108], eax
-        cmp r13d, 224
-        je avra_LBB111_65
-        cmp r13d, 192
-        mov r8, qword[rbp - 48]
-        je avra_LBB111_63
-        cmp r13d, 68
-        jne avra_LBB111_155
+        cmp eax, dword[rdi + 132]
+        jb avra_LBB111_191
+        mov r12d, eax
+        mov dword[rdi + 132], eax
+        cmp ebx, 224
+        je avra_LBB111_66
+        cmp ebx, 192
+        je avra_LBB111_64
+        cmp ebx, 68
+        jne avra_LBB111_202
         test r15d, r15d
-        je avra_LBB111_151
-        mov eax, dword[rdi + 100]
+        je avra_LBB111_192
+        mov eax, dword[rdi + 124]
         cmp eax, r15d
-        ja avra_LBB111_151
-        cmp r14d, dword[rdi + 80]
-        jae avra_LBB111_151
+        ja avra_LBB111_192
+        cmp r12d, dword[rdi + 104]
+        jae avra_LBB111_192
         test eax, eax
-        je avra_LBB111_77
+        je avra_LBB111_132
         mov eax, r15d
         shr eax, 8
-        jmp avra_LBB111_78
-avra_LBB111_50:
-        cmp r13d, 36
-        jne avra_LBB111_52
-        cmp byte[r14], 0
-        je avra_LBB111_89
-avra_LBB111_52:
-        push 58
-        pop rsi
-        mov rdi, r14
-        call strchr
-        test rax, rax
-        je avra_LBB111_157
-        lea rsi, [rax + 1]
-        mov byte[rax], 0
-        cmp r13d, 128
-        jne avra_LBB111_69
-        cmp byte[rsi], 116
-        jne avra_LBB111_69
-        add rax, 2
-        lea rbx, [rbp - 96]
-        mov qword[rbx], rax
-        push 61
-        pop rdx
-        mov r13, qword[rbp - 48]
-        mov rdi, r13
-        mov rsi, rbx
-        call stab_type_id
-        and dword[rbp - 56], 0
-        and qword[rbp - 64], 0
-        mov r14d, eax
-        mov rsi, qword[rbx]
-        movzx eax, byte[rsi]
-        cmp eax, 42
-        je avra_LBB111_129
-        cmp eax, 97
-        je avra_LBB111_120
-        cmp eax, 114
-        jne avra_LBB111_130
-        inc rsi
-        lea r15, [rbp - 96]
-        mov qword[r15], rsi
-        push 59
-        pop r12
-        mov rdi, r13
-        mov rsi, r15
-        mov edx, r12d
-        call stab_type_id
-        mov rdi, r13
-        mov rsi, r15
-        mov edx, r12d
-        call stab_number
-        mov rbx, rax
-        mov rdi, r13
-        mov rsi, r15
-        mov edx, r12d
-        call stab_number
-        mov rcx, qword[r15]
-        cmp byte[rcx], 0
-        jne avra_LBB111_167
-        mov rcx, rbx
-        or rcx, rax
-        je avra_LBB111_134
-        lea rcx, [rbx - 4]
-        test rcx, -5
-        jne avra_LBB111_137
-        test rax, rax
-        jne avra_LBB111_137
-        xor eax, eax
-        cmp rbx, 4
-        sete al
-        xor eax, 7
-        mov word[rbp - 64], ax
-        mov word[rbp - 62], bx
-        jmp avra_LBB111_135
-avra_LBB111_63:
-        cmp dword[rdi + 632], 64
-        jae avra_LBB111_156
+        jmp avra_LBB111_133
+avra_LBB111_64:
+        cmp dword[rdi + 656], 64
+        jae avra_LBB111_203
         add rdi, 8
         mov dword[rsp], 1
-        lea rsi, [avra_L_str_509]
+        lea rsi, [avra_L_str_525]
         push 1
         pop rcx
         push 100
         pop r9
-        mov edx, r14d
+        mov edx, r12d
         xor r8d, r8d
         call coff_symbol
         mov rcx, qword[ci]
-        mov edx, dword[rcx + 632]
+        mov edx, dword[rcx + 656]
         lea esi, [rdx + 1]
-        mov dword[rcx + 632], esi
-        mov dword[rcx + 8*rdx + 120], r15d
-        mov dword[rcx + 8*rdx + 124], eax
-        jmp avra_LBB111_136
-avra_LBB111_65:
-        mov eax, dword[rdi + 632]
+        mov dword[rcx + 656], esi
+        mov dword[rcx + 8*rdx + 144], r15d
+        mov dword[rcx + 8*rdx + 148], eax
+        jmp avra_LBB111_175
+avra_LBB111_66:
+        mov eax, dword[rdi + 656]
         test eax, eax
-        mov rbx, qword[rbp - 48]
-        je avra_LBB111_153
+        je avra_LBB111_197
         dec eax
-        cmp dword[rdi + 8*rax + 120], r15d
-        jne avra_LBB111_153
+        cmp dword[rdi + 8*rax + 144], r15d
+        jne avra_LBB111_197
         add rdi, 8
         mov dword[rsp], 1
-        lea rsi, [avra_L_str_511]
+        lea rsi, [avra_L_str_527]
         push 1
         pop rcx
         push 100
         pop r9
-        mov edx, r14d
+        mov edx, r12d
         xor r8d, r8d
         call coff_symbol
         mov rcx, qword[ci]
         mov rdx, qword[rcx + 8]
         mov eax, eax
-        movzx esi, word[rcx + 104]
+        movzx esi, word[rcx + 128]
         mov word[rdx + rax + 22], si
-        mov eax, dword[rcx + 632]
+        mov eax, dword[rcx + 656]
         dec eax
-        mov dword[rcx + 632], eax
-        mov esi, dword[rcx + 8*rax + 124]
+        mov dword[rcx + 656], eax
+        mov esi, dword[rcx + 8*rax + 148]
         mov rdi, qword[rcx + 8]
         mov eax, dword[rcx + 16]
-        push 18
-        pop rcx
         xor edx, edx
-        div ecx
+        div r14d
         mov dword[rdi + rsi + 30], eax
         test r15d, r15d
-        jne avra_LBB111_136
-        mov rdi, rbx
-        mov esi, r14d
-        jmp avra_LBB111_90
-avra_LBB111_69:
+        jne avra_LBB111_175
+        mov rdi, r13
+        mov esi, r12d
+        jmp avra_LBB111_140
+avra_LBB111_70:
+        mov dword[rbp - 56], 0
+        jmp avra_LBB111_73
+avra_LBB111_71:
         cmp byte[r14], 0
-        je avra_LBB111_154
+        je avra_LBB111_139
+        push 36
+        pop rbx
+        mov al, 1
+        mov dword[rbp - 56], eax
+avra_LBB111_73:
+        mov r15, qword[rbp - 64]
+avra_LBB111_74:
+        push 58
+        pop rsi
+        mov rdi, r14
+        call strchr
+        test rax, rax
+        je avra_LBB111_190
+        lea rsi, [rax + 1]
+        mov qword[rbp - 168], rsi
+        mov byte[rax], 0
+        cmp ebx, 128
+        jne avra_LBB111_83
+        movzx ecx, byte[rsi]
+        cmp ecx, 116
+        je avra_LBB111_97
+        cmp ecx, 84
+        jne avra_LBB111_83
+        add rax, 2
+        lea rsi, [rbp - 72]
+        mov qword[rsi], rax
+        push 61
+        pop rdx
+        mov rdi, r13
+        call stab_type_id
+        mov rdi, qword[ci]
+        mov rcx, qword[rdi + 96]
+        mov r15d, eax
+        shl r15, 4
+        cmp word[rcx + r15], 0
+        jne avra_LBB111_198
+        mov r12, qword[rbp - 72]
+        movzx eax, byte[r12]
+        cmp eax, 115
+        setne cl
+        mov dword[rbp - 108], ecx
+        mov dword[rbp - 124], eax
+        je avra_LBB111_102
+        cmp eax, 101
+        je avra_LBB111_141
+        cmp eax, 117
+        jne avra_LBB111_206
+        push 12
+        pop rbx
+        push 11
+        pop rax
+        mov dword[rbp - 76], eax
+        mov r13w, 9
+        jmp avra_LBB111_103
+avra_LBB111_83:
+        cmp byte[r14], 0
+        je avra_LBB111_187
         movzx ecx, byte[rsi]
         test ecx, ecx
-        je avra_LBB111_154
-        cmp r13d, 36
-        jne avra_LBB111_84
+        je avra_LBB111_187
+        cmp byte[rbp - 56], 0
+        je avra_LBB111_92
         or ecx, 32
         cmp ecx, 102
-        jne avra_LBB111_158
+        jne avra_LBB111_193
         add rax, 2
-        mov r15, qword[rbp - 48]
-        mov rdi, r15
+        mov rdi, r13
         mov rsi, rax
         call stab_type
-        mov qword[rbp - 72], rax
-        mov rdi, r15
+        mov qword[rbp - 56], rax
+        mov r15, rdx
+        mov rdi, r13
         mov rsi, r12
         xor edx, edx
         call stab_address
         mov ebx, eax
         mov rax, qword[ci]
-        cmp dword[rax + 92], -1
-        je avra_LBB111_75
-        mov rdi, r15
+        cmp dword[rax + 116], -1
+        je avra_LBB111_89
+        mov rdi, r13
         mov esi, ebx
         call stab_end_function
         mov rax, qword[ci]
-avra_LBB111_75:
-        cmp ebx, dword[rax + 108]
-        jb avra_LBB111_159
-        mov dword[rax + 108], ebx
-        mov dword[rax + 96], ebx
-        and qword[rax + 100], 0
+avra_LBB111_89:
+        cmp ebx, dword[rax + 132]
+        jb avra_LBB111_194
+        shr r15, 32
+        mov dword[rax + 132], ebx
+        mov dword[rax + 120], ebx
+        and qword[rax + 124], 0
         mov rdi, r12
         call duplicate
         mov r12, qword[ci]
-        mov qword[r12 + 112], rax
+        mov qword[r12 + 136], rax
         add r12, 8
         push 2
         pop r13
-        mov r15, qword[rbp - 48]
-        mov rdi, r15
-        mov rsi, qword[rbp - 72]
+        mov rdi, qword[rbp - 48]
+        mov rsi, qword[rbp - 56]
         mov edx, r13d
         call derived_type
+        mov dword[rsp], 1
         push 1
         pop rcx
-        mov dword[rsp], ecx
         mov rdi, r12
         mov rsi, r14
         mov edx, ebx
-        mov r14d, ecx
         mov r8d, eax
         mov r9d, r13d
         call coff_symbol
-        mov rcx, qword[ci]
-        mov dword[rcx + 92], eax
-        mov rsi, qword[rcx + 8]
-        mov edi, eax
-        push 18
-        pop r8
-        xor edx, edx
-        div r8d
-        add eax, 2
-        mov dword[rsi + rdi + 18], eax
-        mov eax, dword[rcx + 48]
-        mov edx, dword[rcx + 80]
-        add eax, edx
-        add eax, 100
-        mov dword[rsi + rdi + 26], eax
-        mov eax, dword[rcx + 92]
-        xor edx, edx
-        div r8d
-        mov rdi, r15
-        mov esi, eax
-        xor edx, edx
-        call coff_line
         mov rdi, qword[ci]
+        mov dword[rdi + 116], eax
+        mov r12, qword[rdi + 8]
+        mov r14d, eax
+        test r15d, r15d
+        je avra_LBB111_100
         add rdi, 8
-        mov dword[rsp], r14d
-        lea rsi, [avra_L_str_503]
-        push 101
-        pop r9
-        mov edx, ebx
-        mov ecx, r14d
-        xor r8d, r8d
-        call coff_symbol
-        jmp avra_LBB111_136
-avra_LBB111_77:
-        mov dword[rdi + 100], r15d
-        mov rcx, qword[rdi + 8]
-        mov edx, dword[rdi + 92]
-        mov eax, r15d
-        shr eax, 8
-        mov word[rcx + rdx + 58], r15w
-avra_LBB111_78:
-        mov dword[rdi + 104], r15d
-        mov dword[rdi + 636], r14d
-        xor ecx, ecx
-avra_LBB111_79:
-        mov edx, dword[rdi + 632]
-        cmp rcx, rdx
-        jae avra_LBB111_83
-        mov rdx, qword[rdi + 8]
-        mov esi, dword[rdi + 8*rcx + 124]
-        cmp word[rdx + rsi + 22], 0
-        jne avra_LBB111_82
-        mov byte[rdx + rsi + 22], r15b
-        mov byte[rdx + rsi + 23], al
-avra_LBB111_82:
-        inc rcx
-        jmp avra_LBB111_79
-avra_LBB111_83:
-        mov eax, dword[rdi + 100]
-        sub r15d, eax
-        inc r15d
-        mov rdi, r8
         mov esi, r14d
         mov edx, r15d
-        call coff_line
-        jmp avra_LBB111_136
-avra_LBB111_84:
-        mov rdx, qword[ci]
-        add rdx, 8
-        cmp r13d, 64
-        je avra_LBB111_95
-        cmp r13d, 38
-        je avra_LBB111_91
-        cmp r13d, 32
-        jne avra_LBB111_103
+        call coff_reference
+        mov rdi, qword[ci]
+        push 18
+        pop rsi
+        jmp avra_LBB111_101
+avra_LBB111_92:
+        add r15, 8
+        cmp ebx, 64
+        je avra_LBB111_109
+        cmp ebx, 38
+        je avra_LBB111_105
+        cmp ebx, 32
+        jne avra_LBB111_117
         cmp ecx, 71
-        jne avra_LBB111_158
+        jne avra_LBB111_193
         add rax, 2
-        mov r12, qword[rbp - 48]
-        mov rdi, r12
+        mov rdi, r13
         mov rsi, rax
         call stab_type
-        mov r15, rax
-        mov qword[rbp - 64], rax
-        mov dword[rbp - 56], edx
+        mov r12, rax
+        mov r15, rdx
         mov rdi, r14
         call length
         lea edi, [rax + 2]
@@ -11231,7 +11243,7 @@ avra_LBB111_84:
         lea rdi, [rax + 1]
         mov rsi, r14
         call strcpy
-        mov rdi, r12
+        mov rdi, r13
         mov rsi, rbx
         xor edx, edx
         call test_label
@@ -11239,300 +11251,562 @@ avra_LBB111_84:
         cmove rbx, r14
         push 1
         pop rdx
-        mov rdi, r12
+        mov rdi, r13
         mov rsi, rbx
+        mov rbx, r15
         call stab_address
-        mov r12d, eax
+        mov r15d, eax
         mov rax, qword[ci]
         add rax, 24
-        mov qword[rbp - 72], rax
-        jmp avra_LBB111_94
-avra_LBB111_89:
-        mov rbx, qword[rbp - 48]
-        mov rdi, rbx
-        mov rsi, r12
-        call stab_location
-        mov rdi, rbx
-        mov esi, eax
-avra_LBB111_90:
-        call stab_end_function
-        jmp avra_LBB111_136
-avra_LBB111_91:
-        mov qword[rbp - 72], rdx
-        cmp ecx, 86
-        je avra_LBB111_93
-        cmp ecx, 83
-        jne avra_LBB111_158
-avra_LBB111_93:
+        mov qword[rbp - 64], rax
+        jmp avra_LBB111_108
+avra_LBB111_97:
         add rax, 2
-        mov rbx, qword[rbp - 48]
-        mov rdi, rbx
+        lea rbx, [rbp - 168]
+        mov qword[rbx], rax
+        mov rdi, r13
+        mov rsi, rbx
+        xor edx, edx
+        call stab_reference
+        mov rax, qword[rbx]
+        cmp byte[rax], 0
+        je avra_LBB111_175
+        lea rsi, [avra_L_str_489]
+        jmp avra_LBB111_99
+avra_LBB111_100:
+        mov eax, r14d
+        xor edx, edx
+        push 18
+        pop rsi
+        div esi
+        add eax, 2
+        mov dword[r12 + r14 + 18], eax
+avra_LBB111_101:
+        mov eax, dword[rdi + 48]
+        mov ecx, dword[rdi + 104]
+        add eax, ecx
+        add eax, 100
+        mov dword[r12 + r14 + 26], eax
+        mov eax, dword[rdi + 116]
+        xor edx, edx
+        div esi
+        mov rdi, qword[rbp - 48]
+        mov esi, eax
+        xor edx, edx
+        call coff_line
+        mov rdi, qword[ci]
+        add rdi, 8
+        mov dword[rsp], 1
+        lea rsi, [avra_L_str_520]
+        push 1
+        pop rcx
+        push 101
+        pop r9
+        mov edx, ebx
+        xor r8d, r8d
+        call coff_symbol
+        jmp avra_LBB111_175
+avra_LBB111_102:
+        push 10
+        pop rbx
+        push 8
+        pop rax
+        mov dword[rbp - 76], eax
+        mov r13w, 8
+avra_LBB111_103:
+        inc r12
+        lea rsi, [rbp - 72]
+        mov qword[rsi], r12
+        mov rdi, qword[rbp - 48]
+        call stab_integer
+        mov qword[rbp - 88], rax
+        add rax, -65536
+        cmp rax, -65535
+        jb avra_LBB111_204
+        movzx r13d, r13w
+        mov rdi, qword[ci]
+        mov r12, qword[rbp - 72]
+        mov dword[rbp - 112], 0
+        mov r8d, r13d
+        jmp avra_LBB111_142
+avra_LBB111_105:
+        cmp ecx, 86
+        je avra_LBB111_107
+        cmp ecx, 83
+        jne avra_LBB111_193
+avra_LBB111_107:
+        mov qword[rbp - 64], r15
+        add rax, 2
+        mov rdi, r13
         mov rsi, rax
         call stab_type
-        mov r15, rax
-        mov qword[rbp - 64], rax
-        mov dword[rbp - 56], edx
+        mov rbx, rdx
         push 1
         pop rdx
-        mov rdi, rbx
+        mov rdi, r13
         mov rsi, r12
+        mov r12, rax
         call stab_address
-        mov r12d, eax
-avra_LBB111_94:
-        mov ebx, r15d
-        shr ebx, 16
+        mov r15d, eax
+avra_LBB111_108:
         push 3
         pop r9
         push 2
         pop r10
         mov al, 1
-        jmp avra_LBB111_109
-avra_LBB111_95:
-        mov qword[rbp - 72], rdx
+        jmp avra_LBB111_123
+avra_LBB111_109:
         add ecx, -80
         cmp ecx, 34
-        ja avra_LBB111_158
+        ja avra_LBB111_193
         mov rdx, 17179869189
         bt rdx, rcx
-        jae avra_LBB111_158
+        jae avra_LBB111_193
+        mov qword[rbp - 64], r15
         add rax, 2
-        mov rbx, qword[rbp - 48]
-        mov rdi, rbx
+        mov rdi, r13
         mov rsi, rax
         call stab_type
-        mov r15, rax
-        mov qword[rbp - 64], rax
-        mov dword[rbp - 56], edx
-        lea rsi, [rbp - 88]
-        mov rdi, rbx
+        mov r12, rax
+        mov rbx, rdx
+        lea rsi, [rbp - 120]
+        mov rdi, r13
         xor edx, edx
         call stab_number
-        mov rbx, r15
-        shr rbx, 16
-        lea ecx, [rbx - 3]
-        cmp cx, -2
-        setb cl
-        cmp bx, 4
-        setne dl
-        test dl, cl
-        jne avra_LBB111_165
+        mov rcx, r12
+        shr rcx, 16
+        movzx edx, cx
+        lea esi, [rdx - 3]
+        cmp esi, -2
+        setb sil
+        cmp edx, 4
+        setne dil
+        test dil, sil
+        jne avra_LBB111_200
         test rax, rax
-        js avra_LBB111_165
-        movzx ecx, bx
+        js avra_LBB111_200
+        movzx ecx, cx
         add rcx, rax
         cmp rcx, 32
-        jg avra_LBB111_165
-        movzx edx, bx
+        jg avra_LBB111_200
         shl edx, 3
         push -1
         pop r10
         xor ecx, ecx
         push 17
         pop r9
-        mov r12d, r10d
-avra_LBB111_101:
+        mov r15d, r10d
+avra_LBB111_115:
         cmp edx, ecx
-        je avra_LBB111_108
+        je avra_LBB111_122
         mov esi, 255
         shl esi, cl
         not esi
         mov edi, eax
         shl edi, cl
-        and r12d, esi
-        or r12d, edi
+        and r15d, esi
+        or r15d, edi
         inc eax
         add ecx, 8
-        jmp avra_LBB111_101
-avra_LBB111_103:
-        mov qword[rbp - 72], rdx
-        cmp r13d, 128
-        je avra_LBB111_106
-        cmp r13d, 160
-        jne avra_LBB111_158
+        jmp avra_LBB111_115
+avra_LBB111_117:
+        cmp ebx, 128
+        je avra_LBB111_120
+        cmp ebx, 160
+        jne avra_LBB111_193
         cmp cl, 112
-        jne avra_LBB111_158
-avra_LBB111_106:
-        xor r12d, r12d
-        cmp r13d, 128
-        sete r12b
+        jne avra_LBB111_193
+avra_LBB111_120:
+        mov qword[rbp - 64], r15
+        xor r15d, r15d
+        cmp ebx, 128
+        sete r15b
         xor eax, eax
-        cmp r13d, 160
+        cmp ebx, 160
         sete al
         add rsi, rax
-        mov rbx, qword[rbp - 48]
-        mov rdi, rbx
+        mov rdi, r13
         call stab_type
-        mov r15, rax
-        mov qword[rbp - 64], rax
-        mov dword[rbp - 56], edx
-        lea rsi, [rbp - 88]
-        mov rdi, rbx
+        mov r12, rax
+        mov qword[rbp - 56], rdx
+        lea rsi, [rbp - 120]
+        mov rdi, r13
         xor edx, edx
         call stab_number
-        add r12, rax
-        movsxd rax, r12d
-        cmp rax, r12
-        jne avra_LBB111_166
+        add r15, rax
+        movsxd rax, r15d
+        cmp rax, r15
+        jne avra_LBB111_205
         xor eax, eax
-        cmp r13d, 128
+        cmp ebx, 128
         setne al
-        mov ebx, r15d
-        shr ebx, 16
         lea r9d, [8*rax + 1]
         push -1
         pop r10
-avra_LBB111_108:
         xor eax, eax
-avra_LBB111_109:
-        test bx, bx
-        je avra_LBB111_160
+        mov rbx, qword[rbp - 56]
+        jmp avra_LBB111_123
+avra_LBB111_122:
+        xor eax, eax
+avra_LBB111_123:
+        mov rdx, r12
+        shr rdx, 16
+        test dx, dx
+        je avra_LBB111_195
         test al, al
-        je avra_LBB111_116
-        mov rax, qword[rbp - 48]
-        mov rcx, qword[rax + 8]
+        je avra_LBB111_130
+        mov rcx, qword[r13 + 8]
         mov eax, dword[rcx + 12]
-        cmp r12d, eax
-        jb avra_LBB111_163
+        cmp r15d, eax
+        jb avra_LBB111_196
         add eax, dword[rcx + 16]
-        cmp eax, r12d
-        jbe avra_LBB111_163
-        sub eax, r12d
-        movzx ecx, bx
-        cmp eax, ecx
-        jb avra_LBB111_163
+        sub eax, r15d
+        jbe avra_LBB111_196
+        movzx ecx, dx
+        cmp ecx, eax
+        ja avra_LBB111_196
         mov rax, qword[ci]
-        cmp dword[rax + 84], r12d
-        jbe avra_LBB111_116
-        mov dword[rax + 84], r12d
-avra_LBB111_116:
-        mov r13, r15
-        shr r13, 32
-        movzx r8d, r15w
+        cmp dword[rax + 108], r15d
+        jbe avra_LBB111_130
+        mov dword[rax + 108], r15d
+avra_LBB111_130:
+        mov qword[rbp - 48], rdx
+        mov r13, 281470681743360
+        and r13, r12
+        mov qword[rbp - 56], rbx
+        shr rbx, 32
         xor eax, eax
-        test r13w, r13w
+        mov rcx, r13
+        or rcx, rbx
         setne al
+        movzx r8d, r12w
         mov dword[rsp], eax
-        mov r15, qword[rbp - 72]
-        mov rdi, r15
+        mov qword[rbp - 96], r12
+        mov r12, qword[rbp - 64]
+        mov rdi, r12
         mov rsi, r14
-        mov edx, r12d
+        mov edx, r15d
         mov ecx, r10d
         call coff_symbol
-        test r13w, r13w
-        je avra_LBB111_136
-        mov rcx, qword[r15]
-        mov eax, eax
-        add rax, rcx
-        add rax, 27
-        mov word[rax - 3], bx
+        or r13, rbx
+        je avra_LBB111_175
+        movzx ecx, word[rbp - 48]
+        mov rdi, r12
+        mov esi, eax
+        mov edx, ebx
+        mov r8, qword[rbp - 96]
+        mov r9, qword[rbp - 56]
+        jmp avra_LBB111_174
+avra_LBB111_132:
+        mov dword[rdi + 124], r15d
+        mov rcx, qword[rdi + 8]
+        mov edx, dword[rdi + 116]
+        mov eax, r15d
+        shr eax, 8
+        mov word[rcx + rdx + 58], r15w
+avra_LBB111_133:
+        mov dword[rdi + 128], r15d
+        mov dword[rdi + 660], r12d
         xor ecx, ecx
-avra_LBB111_118:
-        cmp rcx, 4
-        je avra_LBB111_136
-        movzx edx, word[rbp + 2*rcx - 60]
-        mov word[rax + 2*rcx - 1], dx
+avra_LBB111_134:
+        mov edx, dword[rdi + 656]
+        cmp rcx, rdx
+        jae avra_LBB111_138
+        mov rdx, qword[rdi + 8]
+        mov esi, dword[rdi + 8*rcx + 148]
+        cmp word[rdx + rsi + 22], 0
+        jne avra_LBB111_137
+        mov byte[rdx + rsi + 22], r15b
+        mov byte[rdx + rsi + 23], al
+avra_LBB111_137:
         inc rcx
-        jmp avra_LBB111_118
-avra_LBB111_120:
-        cmp byte[rsi + 1], 114
-        jne avra_LBB111_164
-        add rsi, 2
-        lea r15, [rbp - 96]
-        mov qword[r15], rsi
-        push 59
+        jmp avra_LBB111_134
+avra_LBB111_138:
+        mov eax, dword[rdi + 124]
+        sub r15d, eax
+        inc r15d
+        mov rdi, r13
+        mov esi, r12d
+        mov edx, r15d
+        call coff_line
+        jmp avra_LBB111_175
+avra_LBB111_139:
+        mov rdi, r13
+        mov rsi, r12
+        call stab_location
+        mov rdi, r13
+        mov esi, eax
+avra_LBB111_140:
+        call stab_end_function
+        jmp avra_LBB111_175
+avra_LBB111_141:
+        inc r12
+        mov qword[rbp - 72], r12
+        push 10
+        pop r8
+        push 15
         pop rbx
+        push 16
+        pop rax
+        mov dword[rbp - 76], eax
+        push 10
+        pop r13
+        mov al, 1
+        mov dword[rbp - 112], eax
+        push 1
+        pop rax
+        mov qword[rbp - 88], rax
+        mov dword[rbp - 108], 0
+avra_LBB111_142:
+        add rdi, 24
+        cmp byte[r14], 0
+        lea rsi, [avra_L_str_503]
+        cmovne rsi, r14
+        mov dword[rsp], 1
+        xor r14d, r14d
+        push -2
+        pop rcx
+        xor edx, edx
+        mov r9d, ebx
+        call coff_symbol
+        mov esi, eax
+        xor edx, edx
+        push 18
+        pop rcx
+        div ecx
+        mov edx, eax
+        inc edx
+        mov r9, rdx
+        shl r9, 32
+        mov rdi, qword[ci]
+        mov rax, qword[rdi + 96]
+        mov rbx, qword[rbp - 88]
+        mov r8, rbx
+        shl r8, 16
+        or r8, r13
+        mov qword[rax + r15], r8
+        mov qword[rax + r15 + 8], r9
+        add rdi, 24
+        mov qword[rbp - 96], rdx
+        mov ecx, ebx
+        mov qword[rbp - 136], r8
+        mov qword[rbp - 144], r9
+        call coff_aux
+        mov al, byte[r12]
+        cmp al, 59
+        je avra_LBB111_199
+        lea rcx, [8*rbx]
+        mov qword[rbp - 152], rcx
+        mov rsi, 864708720641179649
+        lea rbx, [rbp - 72]
+        mov r13, qword[rbp - 48]
+avra_LBB111_144:
+        cmp al, 59
+        je avra_LBB111_172
+        push 1
+        pop rcx
+avra_LBB111_146:
+        cmp al, 59
+        ja avra_LBB111_148
+        movzx edx, al
+        bt rsi, rdx
+        jb avra_LBB111_149
+avra_LBB111_148:
+        mov al, byte[r12 + rcx]
+        inc rcx
+        jmp avra_LBB111_146
+avra_LBB111_149:
+        cmp al, 58
+        jne avra_LBB111_178
+        cmp rcx, 1
+        je avra_LBB111_178
+        lea rax, [r12 + rcx]
+        mov qword[rbp - 72], rax
+        mov byte[r12 + rcx - 1], 0
+        cmp byte[rbp - 112], 0
+        je avra_LBB111_153
         mov rdi, r13
-        mov rsi, r15
-        mov edx, ebx
-        call stab_type_id
-        mov rdi, r13
-        mov rsi, r15
-        mov edx, ebx
+        mov rsi, rbx
+        push 44
+        pop rdx
         call stab_number
-        mov r12, rax
+        mov r10, rax
+        mov qword[rbp - 56], r14
+        mov r9d, dword[rbp - 76]
+        mov r14, qword[rbp - 88]
+        mov ebx, r14d
+        mov r11, r14
+        xor r15d, r15d
+        xor r13d, r13d
+        xor eax, eax
+        mov qword[rbp - 64], rax
+        xor r14d, r14d
+        jmp avra_LBB111_169
+avra_LBB111_153:
         mov rdi, r13
-        mov rsi, r15
-        mov edx, ebx
+        mov rsi, rbx
+        xor edx, edx
+        call stab_reference
+        mov r15, rax
+        mov qword[rbp - 160], rdx
+        mov rax, qword[rbp - 72]
+        cmp byte[rax], 44
+        jne avra_LBB111_179
+        inc rax
+        mov qword[rbp - 72], rax
+        mov rdi, r13
+        mov rsi, rbx
+        push 44
+        pop rdx
+        call stab_number
+        mov rdi, r13
+        mov r13, rax
+        mov rsi, rbx
+        push 59
+        pop rdx
         call stab_number
         mov rbx, rax
-        mov rsi, qword[r15]
-        mov rdi, r13
-        call stab_type
-        mov qword[rbp - 64], rax
-        mov dword[rbp - 56], edx
-        sub rbx, r12
-        jl avra_LBB111_162
-        cmp rbx, 65534
-        jg avra_LBB111_162
-        shr rax, 16
-        test ax, ax
-        je avra_LBB111_162
-        mov ecx, 65535
-        mov rsi, rax
-        and rsi, rcx
-        inc rbx
-        imul rsi, rbx
-        cmp rsi, rcx
-        jg avra_LBB111_162
-        cmp edx, 65535
-        ja avra_LBB111_162
-        push 2
+        mov eax, r14d
+        cmp r13, rax
+        jl avra_LBB111_177
+        test rbx, rbx
+        jle avra_LBB111_177
+        lea r9, [rbx + r13]
+        cmp r9, qword[rbp - 152]
+        jg avra_LBB111_177
+        mov r11, r15
+        shr r15, 16
+        movzx eax, r15w
+        lea ecx, [8*rax]
+        test r13, r13
+        setne dl
+        cmp rbx, rcx
+        ja avra_LBB111_177
+        and dl, byte[rbp - 108]
+        jne avra_LBB111_177
+        mov r10, r13
+        cmp dword[rbp - 124], 115
+        cmovne r9d, r14d
+        mov r14, qword[rbp - 160]
+        mov rdx, r14
+        shr rdx, 32
+        cmp dword[rbp - 96], edx
+        jne avra_LBB111_164
+        mov edi, r11d
+        shr edi, 4
+        and edi, 4095
+avra_LBB111_161:
+        mov esi, edi
+        test edi, edi
+        je avra_LBB111_163
+        mov r8d, esi
+        and r8d, 3
+        mov edi, esi
+        shr edi, 2
+        cmp r8d, 1
+        jne avra_LBB111_161
+avra_LBB111_163:
+        test esi, esi
+        je avra_LBB111_188
+avra_LBB111_164:
+        mov rdi, r9
+        mov r13, r11
+        mov rsi, -4294967296
+        and r13, rsi
+        mov r8, r11
+        mov rsi, -281474976710656
+        and r8, rsi
+        test r10b, 7
+        mov qword[rbp - 56], r9
+        mov qword[rbp - 64], r8
+        jne avra_LBB111_167
+        cmp rbx, rcx
+        jne avra_LBB111_167
+        shr r10, 3
+        mov rcx, 281470681743360
+        test r11, rcx
+        mov rbx, qword[rbp - 88]
+        cmovne ebx, eax
+        test edx, edx
+        cmovne ebx, eax
+        mov r9d, dword[rbp - 76]
+        jmp avra_LBB111_169
+avra_LBB111_167:
+        cmp r11w, 10
+        push 18
+        pop r9
+        ja avra_LBB111_170
+        movzx eax, r11w
+        mov ecx, 1084
+        bt ecx, eax
+        jae avra_LBB111_170
+avra_LBB111_169:
+        mov rdi, qword[ci]
+        add rdi, 24
+        movzx r8d, r11w
+        mov dword[rsp], 1
+        mov rsi, r12
+        mov edx, r10d
+        push -1
         pop rcx
-        mov rdi, qword[rbp - 48]
-avra_LBB111_127:
-        cmp rcx, -1
-        je avra_LBB111_132
-        mov edx, ecx
-        movzx edx, word[rbp + 2*rdx - 60]
-        mov word[rbp + 2*rcx - 58], dx
-        dec rcx
-        jmp avra_LBB111_127
-avra_LBB111_129:
-        inc rsi
-        mov rdi, r13
-        call stab_type
-        push 1
-        pop rdx
-        mov rdi, r13
-        mov rsi, rax
-        call derived_type
-        mov word[rbp - 64], ax
-        mov word[rbp - 62], 2
-        jmp avra_LBB111_135
-avra_LBB111_130:
-        movsx eax, al
-        add eax, -58
-        cmp eax, -10
-        jb avra_LBB111_164
-        mov rdi, r13
-        call stab_type
-        mov qword[rbp - 64], rax
-        mov dword[rbp - 56], edx
-        jmp avra_LBB111_135
-avra_LBB111_132:
-        mov word[rbp - 60], bx
-        imul eax, ebx
-        mov word[rbp - 62], ax
-        mov rsi, qword[rbp - 64]
-        push 3
-        pop rdx
-        call derived_type
-avra_LBB111_133:
-        mov word[rbp - 64], ax
-        jmp avra_LBB111_135
-avra_LBB111_134:
-        mov word[rbp - 64], 1
-avra_LBB111_135:
-        mov rax, qword[ci]
-        mov rax, qword[rax + 72]
-        mov ecx, r14d
-        imul rcx, rcx, 12
-        mov edx, dword[rbp - 56]
-        mov dword[rax + rcx + 8], edx
-        mov rdx, qword[rbp - 64]
-        mov qword[rax + rcx], rdx
-avra_LBB111_136:
-        add rsp, 72
+        mov r12, r11
+        call coff_symbol
+        mov rdi, qword[ci]
+        add rdi, 24
+        mov rdx, r14
+        shr rdx, 32
+        cmove edx, dword[rbp - 96]
+        mov rcx, 281470681743360
+        and r13, rcx
+        shl r15d, 16
+        or r15, qword[rbp - 64]
+        movzx r8d, r12w
+        or r8, r13
+        or r8, r15
+        mov esi, eax
+        mov ecx, ebx
+        mov r9, r14
+        call coff_aux
+        mov r12, qword[rbp - 72]
+        mov al, byte[r12]
+        mov r14, qword[rbp - 56]
+        mov r13, qword[rbp - 48]
+        mov rsi, 864708720641179649
+        lea rbx, [rbp - 72]
+        jmp avra_LBB111_144
+avra_LBB111_170:
+        mov eax, r11d
+        and eax, 65532
+        cmp eax, 12
+        je avra_LBB111_169
+        lea rsi, [avra_L_str_509]
+        jmp avra_LBB111_207
+avra_LBB111_172:
+        cmp byte[r12 + 1], 0
+        jne avra_LBB111_201
+        mov rdi, qword[ci]
+        add rdi, 24
+        mov dword[rsp], 1
+        lea rsi, [avra_L_str_511]
+        push -1
+        pop rcx
+        push 102
+        pop r9
+        mov rbx, qword[rbp - 88]
+        mov edx, ebx
+        xor r8d, r8d
+        call coff_symbol
+        mov rdi, qword[ci]
+        add rdi, 24
+        mov esi, eax
+        mov rdx, qword[rbp - 96]
+        mov ecx, ebx
+        mov r8, qword[rbp - 136]
+        mov r9, qword[rbp - 144]
+avra_LBB111_174:
+        call coff_aux
+avra_LBB111_175:
+        add rsp, 136
         pop rbx
         pop r12
         pop r13
@@ -11540,136 +11814,100 @@ avra_LBB111_136:
         pop r15
         pop rbp
         ret
-avra_LBB111_137:
-        cmp rbx, rax
-        jg avra_LBB111_168
-        test rbx, rbx
-        jns avra_LBB111_140
-        mov ecx, 2147483648
-        cmp rax, rcx
-        jge avra_LBB111_168
-avra_LBB111_140:
-        test rbx, rbx
-        js avra_LBB111_142
-        xor ecx, ecx
-        cmp rax, 65536
-        setge cl
-        lea rdx, [rax - 256]
-        cmp rdx, 65280
-        mov dx, 15
-        sbb dx, 0
-        cmp rax, 256
-        lea eax, [rcx + rcx + 2]
-        push 1
-        pop rcx
-        cmovge ecx, eax
-        mov word[rbp - 62], cx
-        push 12
-        pop rax
-        cmovge eax, edx
-        jmp avra_LBB111_133
-avra_LBB111_142:
-        cmp rbx, -128
-        setb cl
-        cmp rax, 127
-        setg dl
-        or dl, cl
-        cmp rbx, -32768
-        setae cl
-        cmp rax, 32768
-        setl al
-        and al, cl
-        mov ecx, edx
-        and cl, al
-        xor al, 1
-        movzx eax, al
-        lea eax, [2*rax + 2]
-        movzx ecx, cl
-        xor ecx, 5
-        test dl, dl
-        push 1
-        pop rdx
-        cmovne edx, eax
-        mov word[rbp - 62], dx
-        push 2
-        pop rax
-        cmovne eax, ecx
-        jmp avra_LBB111_133
-avra_LBB111_143:
-        lea rsi, [avra_L_str_477]
-avra_LBB111_148:
-        mov rdi, r12
-        call coff_error
-avra_LBB111_144:
+avra_LBB111_176:
         lea rsi, [avra_L_str_478]
-        jmp avra_LBB111_161
-avra_LBB111_145:
-        lea rsi, [avra_L_str_479]
-        jmp avra_LBB111_161
-avra_LBB111_146:
-        lea rsi, [avra_L_str_480]
-        jmp avra_LBB111_161
-avra_LBB111_147:
-        lea rsi, [avra_L_str_475]
-        jmp avra_LBB111_148
-avra_LBB111_149:
-        lea rsi, [avra_L_str_476]
-        jmp avra_LBB111_148
-avra_LBB111_150:
-        lea rsi, [avra_L_str_506]
-        jmp avra_LBB111_161
-avra_LBB111_151:
+avra_LBB111_185:
+        mov rdi, r15
+        call coff_error
+avra_LBB111_177:
         lea rsi, [avra_L_str_507]
-        jmp avra_LBB111_152
-avra_LBB111_153:
-        lea rsi, [avra_L_str_510]
-        mov rdi, rbx
-        call coff_error
-avra_LBB111_154:
-        lea rsi, [avra_L_str_486]
-        jmp avra_LBB111_161
-avra_LBB111_155:
-        lea rsi, [avra_L_str_512]
-        jmp avra_LBB111_152
-avra_LBB111_156:
-        lea rsi, [avra_L_str_508]
-avra_LBB111_152:
-        mov rdi, r8
-        call coff_error
-avra_LBB111_157:
-        lea rsi, [avra_L_str_485]
-        jmp avra_LBB111_161
-avra_LBB111_158:
-        lea rsi, [avra_L_str_489]
-        jmp avra_LBB111_161
-avra_LBB111_159:
-        lea rsi, [avra_L_str_502]
-        jmp avra_LBB111_161
-avra_LBB111_160:
+        jmp avra_LBB111_207
+avra_LBB111_178:
+        lea rsi, [avra_L_str_505]
+        jmp avra_LBB111_99
+avra_LBB111_179:
+        lea rsi, [avra_L_str_506]
+        jmp avra_LBB111_99
+avra_LBB111_180:
+        lea rsi, [avra_L_str_479]
+        jmp avra_LBB111_207
+avra_LBB111_181:
+        lea rsi, [avra_L_str_480]
+        jmp avra_LBB111_99
+avra_LBB111_182:
+        lea rsi, [avra_L_str_481]
+        jmp avra_LBB111_99
+avra_LBB111_183:
+        lea rsi, [avra_L_str_482]
+        jmp avra_LBB111_99
+avra_LBB111_184:
+        lea rsi, [avra_L_str_476]
+        jmp avra_LBB111_185
+avra_LBB111_186:
+        lea rsi, [avra_L_str_477]
+        jmp avra_LBB111_185
+avra_LBB111_187:
         lea rsi, [avra_L_str_490]
-        jmp avra_LBB111_161
-avra_LBB111_162:
-        lea rsi, [avra_L_str_498]
-        jmp avra_LBB111_161
-avra_LBB111_163:
+        jmp avra_LBB111_99
+avra_LBB111_188:
+        lea rsi, [avra_L_str_508]
+        jmp avra_LBB111_207
+avra_LBB111_189:
+        lea rsi, [avra_L_str_483]
+        jmp avra_LBB111_99
+avra_LBB111_190:
+        lea rsi, [avra_L_str_488]
+        jmp avra_LBB111_99
+avra_LBB111_191:
+        lea rsi, [avra_L_str_522]
+        jmp avra_LBB111_99
+avra_LBB111_192:
+        lea rsi, [avra_L_str_523]
+        jmp avra_LBB111_99
+avra_LBB111_193:
+        lea rsi, [avra_L_str_493]
+        jmp avra_LBB111_99
+avra_LBB111_194:
+        lea rsi, [avra_L_str_519]
+        jmp avra_LBB111_207
+avra_LBB111_195:
+        lea rsi, [avra_L_str_494]
+        jmp avra_LBB111_99
+avra_LBB111_196:
+        lea rsi, [avra_L_str_495]
+        jmp avra_LBB111_99
+avra_LBB111_197:
+        lea rsi, [avra_L_str_526]
+        jmp avra_LBB111_99
+avra_LBB111_198:
+        lea rsi, [avra_L_str_500]
+        jmp avra_LBB111_99
+avra_LBB111_199:
+        lea rsi, [avra_L_str_504]
+        jmp avra_LBB111_207
+avra_LBB111_200:
         lea rsi, [avra_L_str_491]
-        jmp avra_LBB111_161
-avra_LBB111_164:
-        lea rsi, [avra_L_str_499]
+        jmp avra_LBB111_99
+avra_LBB111_201:
+        lea rsi, [avra_L_str_510]
+        jmp avra_LBB111_99
+avra_LBB111_202:
+        lea rsi, [avra_L_str_528]
+        jmp avra_LBB111_99
+avra_LBB111_203:
+        lea rsi, [avra_L_str_524]
+        jmp avra_LBB111_99
+avra_LBB111_204:
+        lea rsi, [avra_L_str_502]
+        jmp avra_LBB111_207
+avra_LBB111_205:
+        lea rsi, [avra_L_str_492]
+avra_LBB111_99:
         mov rdi, r13
         call coff_error
-avra_LBB111_165:
-        lea rsi, [avra_L_str_487]
-        jmp avra_LBB111_161
-avra_LBB111_166:
-        lea rsi, [avra_L_str_488]
-        jmp avra_LBB111_161
-avra_LBB111_167:
-        lea rsi, [avra_L_str_496]
-        jmp avra_LBB111_161
-avra_LBB111_168:
-        lea rsi, [avra_L_str_497]
-avra_LBB111_161:
+avra_LBB111_206:
+        lea rsi, [avra_L_str_501]
+avra_LBB111_207:
         mov rdi, qword[rbp - 48]
         call coff_error
 strncmp:
@@ -11958,84 +12196,84 @@ avra_LBB116_2:
         mov rax, qword[rax]
         mov dword[rax], r15d
         mov byte[rax + 4], 68
-        lea rcx, [avra_L_str_513]
+        lea rcx, [avra_L_str_529]
         mov qword[rax + 8], rcx
         and qword[rax + 16], 0
         mov dword[rax + 24], r15d
         mov byte[rax + 28], 73
-        lea rcx, [avra_L_str_514]
+        lea rcx, [avra_L_str_530]
         mov qword[rax + 32], rcx
         and qword[rax + 40], 0
         and dword[rax + 48], 0
         mov byte[rax + 52], r12b
-        lea rcx, [avra_L_str_515]
+        lea rcx, [avra_L_str_531]
         mov qword[rax + 56], rcx
-        lea rcx, [avra_L_str_516]
+        lea rcx, [avra_L_str_532]
         mov qword[rax + 64], rcx
         mov dword[rax + 72], ebx
         mov byte[rax + 76], r12b
-        lea rcx, [avra_L_str_517]
+        lea rcx, [avra_L_str_533]
         mov qword[rax + 80], rcx
-        lea rcx, [avra_L_str_518]
+        lea rcx, [avra_L_str_534]
         mov qword[rax + 88], rcx
         and dword[rax + 96], 0
         mov byte[rax + 100], r12b
-        lea rcx, [avra_L_str_519]
+        lea rcx, [avra_L_str_535]
         mov qword[rax + 104], rcx
         and qword[rax + 112], 0
         and dword[rax + 120], 0
         mov byte[rax + 124], r12b
-        lea rcx, [avra_L_str_520]
+        lea rcx, [avra_L_str_536]
         mov qword[rax + 128], rcx
         and qword[rax + 136], 0
         and dword[rax + 144], 0
         mov byte[rax + 148], r12b
-        lea rcx, [avra_L_str_521]
+        lea rcx, [avra_L_str_537]
         mov qword[rax + 152], rcx
         and qword[rax + 160], 0
         and dword[rax + 168], 0
         mov byte[rax + 172], 104
-        lea rcx, [avra_L_str_522]
+        lea rcx, [avra_L_str_538]
         mov qword[rax + 176], rcx
         and qword[rax + 184], 0
         and dword[rax + 192], 0
         mov byte[rax + 196], 119
-        lea rcx, [avra_L_str_523]
+        lea rcx, [avra_L_str_539]
         mov qword[rax + 200], rcx
         and qword[rax + 208], 0
         mov dword[rax + 216], r15d
         mov byte[rax + 220], 87
-        lea rcx, [avra_L_str_524]
+        lea rcx, [avra_L_str_540]
         mov qword[rax + 224], rcx
         and qword[rax + 232], 0
         mov dword[rax + 240], 4
         mov byte[rax + 244], 102
-        lea rcx, [avra_L_str_525]
+        lea rcx, [avra_L_str_541]
         mov qword[rax + 248], rcx
         and qword[rax + 256], 0
         mov dword[rax + 264], ebx
         mov byte[rax + 268], 108
-        lea rcx, [avra_L_str_526]
+        lea rcx, [avra_L_str_542]
         mov qword[rax + 272], rcx
         and qword[rax + 280], 0
         mov dword[rax + 288], ebx
         mov byte[rax + 292], 111
-        lea rcx, [avra_L_str_527]
+        lea rcx, [avra_L_str_543]
         mov qword[rax + 296], rcx
         and qword[rax + 304], 0
         mov dword[rax + 312], ebx
         mov byte[rax + 316], 109
-        lea rcx, [avra_L_str_528]
+        lea rcx, [avra_L_str_544]
         mov qword[rax + 320], rcx
         and qword[rax + 328], 0
         mov dword[rax + 336], ebx
         mov byte[rax + 340], 100
-        lea rcx, [avra_L_str_529]
+        lea rcx, [avra_L_str_545]
         mov qword[rax + 344], rcx
         and qword[rax + 352], 0
         mov dword[rax + 360], ebx
         mov byte[rax + 364], 101
-        lea rcx, [avra_L_str_530]
+        lea rcx, [avra_L_str_546]
         mov qword[rax + 368], rcx
         and qword[rax + 376], 0
         lea eax, [r13 + 1]
@@ -12043,7 +12281,7 @@ avra_LBB116_2:
         lea rdi, [8*r15]
         call malloc
         mov r12, rax
-        lea rax, [avra_L_str_531]
+        lea rax, [avra_L_str_547]
         mov qword[r12], rax
         lea rdi, [r12 + 8]
         mov edx, r13d
@@ -12198,6 +12436,15 @@ avra_LBB118_1:
         jne avra_LBB118_1
         pop rbp
         ret
+coff_error:
+        push rbp
+        mov rbp, rsp
+        mov rcx, rsi
+        lea rdx, [avra_L_str_450]
+        xor esi, esi
+        xor eax, eax
+        call print_msg
+        call avra_abort
 stab_end_function:
         push rbp
         mov rbp, rsp
@@ -12205,23 +12452,23 @@ stab_end_function:
         push rax
         mov rax, rdi
         mov rdi, qword[ci]
-        cmp dword[rdi + 92], -1
-        je avra_LBB119_7
-        cmp dword[rdi + 632], 0
-        jne avra_LBB119_7
+        cmp dword[rdi + 116], -1
+        je avra_LBB120_7
+        cmp dword[rdi + 656], 0
+        jne avra_LBB120_7
         mov ebx, esi
-        cmp dword[rdi + 108], esi
-        ja avra_LBB119_7
-        cmp dword[rdi + 96], ebx
-        jae avra_LBB119_7
-        cmp dword[rdi + 100], 0
-        je avra_LBB119_6
-        cmp dword[rdi + 636], ebx
-        jae avra_LBB119_7
-avra_LBB119_6:
+        cmp dword[rdi + 132], esi
+        ja avra_LBB120_7
+        cmp dword[rdi + 120], ebx
+        jae avra_LBB120_7
+        cmp dword[rdi + 124], 0
+        je avra_LBB120_6
+        cmp dword[rdi + 660], ebx
+        jae avra_LBB120_7
+avra_LBB120_6:
         add rdi, 8
         mov dword[rsp], 1
-        lea rsi, [avra_L_str_450]
+        lea rsi, [avra_L_str_452]
         push 1
         pop rcx
         push 101
@@ -12232,12 +12479,12 @@ avra_LBB119_6:
         mov rcx, qword[ci]
         mov rdx, qword[rcx + 8]
         mov eax, eax
-        movzx esi, word[rcx + 104]
+        movzx esi, word[rcx + 128]
         mov word[rdx + rax + 22], si
         mov rsi, qword[rcx + 8]
-        mov edi, dword[rcx + 92]
+        mov edi, dword[rcx + 116]
         mov eax, ebx
-        sub eax, dword[rcx + 96]
+        sub eax, dword[rcx + 120]
         mov dword[rsi + rdi + 22], eax
         mov eax, dword[rcx + 16]
         push 18
@@ -12249,14 +12496,14 @@ avra_LBB119_6:
         xor edx, edx
         div r8d
         mov dword[rsi + rdi + 66], eax
-        mov dword[rcx + 108], ebx
-        or dword[rcx + 92], -1
+        mov dword[rcx + 132], ebx
+        or dword[rcx + 116], -1
         add rsp, 8
         pop rbx
         pop rbp
         ret
-avra_LBB119_7:
-        lea rsi, [avra_L_str_449]
+avra_LBB120_7:
+        lea rsi, [avra_L_str_451]
         mov rdi, rax
         call coff_error
 coff_symbol:
@@ -12311,15 +12558,6 @@ coff_symbol:
         pop r15
         pop rbp
         ret
-coff_error:
-        push rbp
-        mov rbp, rsp
-        mov rcx, rsi
-        lea rdx, [avra_L_str_451]
-        xor esi, esi
-        xor eax, eax
-        call print_msg
-        call avra_abort
 append_record:
         push rbp
         mov rbp, rsp
@@ -12376,7 +12614,7 @@ avra_LBB122_9:
         pop rbp
         ret
 avra_LBB122_10:
-        lea rdi, [avra_L_str_452]
+        lea rdi, [avra_L_str_453]
         call fatal
 coff_name:
         push rbp
@@ -12447,120 +12685,143 @@ stab_number:
         mov rbp, rsp
         push r15
         push r14
+        push rbx
+        push rax
+        mov r14d, edx
+        mov rbx, rsi
+        mov r15, rdi
+        call stab_integer
+        mov rcx, qword[rbx]
+        cmp byte[rcx], r14b
+        jne avra_LBB125_4
+        test r14b, r14b
+        je avra_LBB125_3
+        inc rcx
+        mov qword[rbx], rcx
+avra_LBB125_3:
+        add rsp, 8
+        pop rbx
+        pop r14
+        pop r15
+        pop rbp
+        ret
+avra_LBB125_4:
+        lea rsi, [avra_L_str_484]
+        mov rdi, r15
+        call coff_error
+stab_integer:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
         push r13
         push r12
         push rbx
         sub rsp, 56
-        mov qword[rbp - 48], rdi
+        mov qword[rbp - 56], rdi
         mov qword[rbp - 64], rsi
         mov rax, qword[rsi]
-avra_LBB125_1:
+avra_LBB126_1:
         movzx r8d, byte[rax]
         cmp r8d, 32
-        je avra_LBB125_3
+        je avra_LBB126_3
         cmp r8d, 9
-        jne avra_LBB125_4
-avra_LBB125_3:
+        jne avra_LBB126_4
+avra_LBB126_3:
         inc rax
-        jmp avra_LBB125_1
-avra_LBB125_4:
-        mov dword[rbp - 56], edx
+        jmp avra_LBB126_1
+avra_LBB126_4:
         xor ecx, ecx
         cmp r8b, 45
         sete cl
-        lea rbx, [rax + rcx]
+        lea r13, [rax + rcx]
         push 10
         pop r9
         cmp byte[rax + rcx], 48
-        jne avra_LBB125_7
+        jne avra_LBB126_7
         movsx edx, byte[rax + rcx + 1]
         lea esi, [rdx - 65]
         lea edi, [rdx + 32]
         cmp esi, 26
         cmovae edi, edx
         cmp edi, 120
-        jne avra_LBB125_7
-        lea rbx, [rax + rcx]
-        add rbx, 2
+        jne avra_LBB126_7
+        lea r13, [rax + rcx]
+        add r13, 2
         push 16
         pop r9
         mov r14b, 1
-        jmp avra_LBB125_8
-avra_LBB125_7:
+        jmp avra_LBB126_8
+avra_LBB126_7:
         xor r14d, r14d
-avra_LBB125_8:
+avra_LBB126_8:
         mov eax, 2147483648
         lea rdi, [rax + 2147483647]
-        mov dword[rbp - 52], r8d
+        mov dword[rbp - 44], r8d
         cmp r8b, 45
         cmove rdi, rax
         xor esi, esi
-        xor r15d, r15d
+        xor ebx, ebx
         mov qword[rbp - 80], r9
         mov qword[rbp - 72], rdi
-avra_LBB125_9:
-        mov r13b, byte[rbx + rsi]
-        movsx r12d, r13b
+avra_LBB126_9:
+        mov r12b, byte[r13 + rsi]
+        movsx r15d, r12b
         test r14b, r14b
-        je avra_LBB125_11
-        mov edi, r12d
+        je avra_LBB126_11
+        mov edi, r15d
         mov qword[rbp - 88], rsi
         call isxdigit
         mov rdi, qword[rbp - 72]
         mov rsi, qword[rbp - 88]
         mov r9, qword[rbp - 80]
-        jmp avra_LBB125_12
-avra_LBB125_11:
-        lea ecx, [r12 - 48]
+        jmp avra_LBB126_12
+avra_LBB126_11:
+        lea ecx, [r15 - 48]
         xor eax, eax
         cmp ecx, 10
         setb al
-avra_LBB125_12:
+avra_LBB126_12:
         test eax, eax
-        je avra_LBB125_17
-        lea eax, [r12 - 48]
+        je avra_LBB126_17
+        lea eax, [r15 - 48]
         cmp eax, 10
-        jb avra_LBB125_15
-        lea ecx, [r12 - 65]
-        lea eax, [r12 + 32]
+        jb avra_LBB126_15
+        lea ecx, [r15 - 65]
+        lea eax, [r15 + 32]
         cmp ecx, 26
-        cmovae eax, r12d
+        cmovae eax, r15d
         add eax, -87
-avra_LBB125_15:
-        mov rcx, r15
+avra_LBB126_15:
+        mov rcx, rbx
         imul rcx, r9
-        movsxd r15, eax
-        add r15, rcx
-        cmp r15, rdi
-        jg avra_LBB125_24
+        movsxd rbx, eax
+        add rbx, rcx
+        cmp rbx, rdi
+        jg avra_LBB126_23
         inc rsi
-        jmp avra_LBB125_9
-avra_LBB125_17:
+        jmp avra_LBB126_9
+avra_LBB126_17:
         test rsi, rsi
-        je avra_LBB125_26
-        add rbx, rsi
-        mov ecx, dword[rbp - 56]
-avra_LBB125_19:
-        cmp r13b, 32
-        je avra_LBB125_21
-        movzx eax, r13b
+        je avra_LBB126_25
+        add r13, rsi
+avra_LBB126_19:
+        cmp r12b, 32
+        je avra_LBB126_21
+        movzx eax, r12b
         cmp eax, 9
-        jne avra_LBB125_22
-avra_LBB125_21:
-        mov r13b, byte[rbx + 1]
-        inc rbx
-        jmp avra_LBB125_19
-avra_LBB125_22:
-        cmp r13b, cl
-        jne avra_LBB125_27
-        cmp cl, 1
-        sbb rbx, -1
-        mov rax, r15
+        jne avra_LBB126_22
+avra_LBB126_21:
+        mov r12b, byte[r13 + 1]
+        inc r13
+        jmp avra_LBB126_19
+avra_LBB126_22:
+        mov rax, rbx
         neg rax
-        cmp byte[rbp - 52], 45
+        cmp byte[rbp - 44], 45
         mov rcx, qword[rbp - 64]
-        mov qword[rcx], rbx
-        cmovne rax, r15
+        mov qword[rcx], r13
+        cmovne rax, rbx
         add rsp, 56
         pop rbx
         pop r12
@@ -12569,17 +12830,14 @@ avra_LBB125_22:
         pop r15
         pop rbp
         ret
-avra_LBB125_24:
-        lea rsi, [avra_L_str_481]
-avra_LBB125_25:
-        mov rdi, qword[rbp - 48]
+avra_LBB126_23:
+        lea rsi, [avra_L_str_485]
+avra_LBB126_24:
+        mov rdi, qword[rbp - 56]
         call coff_error
-avra_LBB125_26:
-        lea rsi, [avra_L_str_482]
-        jmp avra_LBB125_25
-avra_LBB125_27:
-        lea rsi, [avra_L_str_483]
-        jmp avra_LBB125_25
+avra_LBB126_25:
+        lea rsi, [avra_L_str_486]
+        jmp avra_LBB126_24
 stab_address:
         push rbp
         mov rbp, rsp
@@ -12590,33 +12848,33 @@ stab_address:
         xor edx, edx
         call test_label
         test rax, rax
-        je avra_LBB126_7
+        je avra_LBB127_7
         cmp dword[rax + 20], r14d
-        jne avra_LBB126_7
+        jne avra_LBB127_7
         mov eax, dword[rax + 16]
         test eax, eax
-        js avra_LBB126_7
+        js avra_LBB127_7
         test r14d, r14d
-        jne avra_LBB126_6
+        jne avra_LBB127_6
         mov rcx, qword[ci]
-        mov ecx, dword[rcx + 80]
+        mov ecx, dword[rcx + 104]
         shr ecx, 1
         cmp eax, ecx
-        ja avra_LBB126_9
+        ja avra_LBB127_9
         add eax, eax
-avra_LBB126_6:
+avra_LBB127_6:
         pop rbx
         pop r14
         pop rbp
         ret
-avra_LBB126_7:
-        lea rsi, [avra_L_str_492]
-avra_LBB126_8:
+avra_LBB127_7:
+        lea rsi, [avra_L_str_496]
+avra_LBB127_8:
         mov rdi, rbx
         call coff_error
-avra_LBB126_9:
-        lea rsi, [avra_L_str_493]
-        jmp avra_LBB126_8
+avra_LBB127_9:
+        lea rsi, [avra_L_str_497]
+        jmp avra_LBB127_8
 stab_location:
         push rbp
         mov rbp, rsp
@@ -12626,23 +12884,23 @@ stab_location:
         push rax
         mov rbx, rdi
         mov r15, qword[ci]
-        cmp dword[r15 + 92], -1
-        je avra_LBB127_4
+        cmp dword[r15 + 116], -1
+        je avra_LBB128_4
         mov r14, rsi
         push 45
         pop rsi
         mov rdi, r14
         call strchr
         test rax, rax
-        je avra_LBB127_3
+        je avra_LBB128_3
         mov rdi, rax
         inc rdi
         mov byte[rax], 0
-        mov rsi, qword[r15 + 112]
+        mov rsi, qword[r15 + 136]
         call nocase_strcmp
         test eax, eax
-        jne avra_LBB127_6
-avra_LBB127_3:
+        jne avra_LBB128_6
+avra_LBB128_3:
         mov rdi, rbx
         mov rsi, r14
         xor edx, edx
@@ -12652,14 +12910,300 @@ avra_LBB127_3:
         pop r15
         pop rbp
         jmp stab_address
-avra_LBB127_4:
-        lea rsi, [avra_L_str_494]
-        jmp avra_LBB127_5
-avra_LBB127_6:
-        lea rsi, [avra_L_str_495]
-avra_LBB127_5:
+avra_LBB128_4:
+        lea rsi, [avra_L_str_498]
+        jmp avra_LBB128_5
+avra_LBB128_6:
+        lea rsi, [avra_L_str_499]
+avra_LBB128_5:
         mov rdi, rbx
         call coff_error
+stab_reference:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 40
+        mov r15, rdi
+        cmp edx, 17
+        jae avra_LBB129_37
+        mov r12d, edx
+        mov r14, rsi
+        mov rdi, r15
+        call stab_integer
+        mov rbx, rax
+        mov rax, -65536
+        lea rcx, [rbx + rax]
+        cmp rcx, rax
+        jbe avra_LBB129_38
+        mov rax, qword[r14]
+        cmp byte[rax], 61
+        mov rcx, qword[ci]
+        mov rcx, qword[rcx + 96]
+        jne avra_LBB129_11
+        shl rbx, 4
+        cmp dword[rcx + rbx + 12], 0
+        jne avra_LBB129_39
+        lea rcx, [rax + 1]
+        mov qword[rbp - 72], rcx
+        xorps xmm0, xmm0
+        movaps dqword[rbp - 64], xmm0
+        movzx ecx, byte[rax + 1]
+        cmp ecx, 42
+        je avra_LBB129_22
+        cmp ecx, 97
+        je avra_LBB129_13
+        cmp ecx, 114
+        jne avra_LBB129_23
+        add rax, 2
+        lea r13, [rbp - 72]
+        mov qword[r13], rax
+        push 59
+        pop r12
+        mov rdi, r15
+        mov rsi, r13
+        mov edx, r12d
+        call stab_type_id
+        mov rdi, r15
+        mov rsi, r13
+        mov edx, r12d
+        call stab_number
+        mov r12, rax
+        mov rdi, r15
+        mov rsi, r13
+        push 59
+        pop rdx
+        call stab_number
+        mov rcx, r12
+        or rcx, rax
+        je avra_LBB129_26
+        lea rcx, [r12 - 4]
+        test rcx, -5
+        jne avra_LBB129_27
+        test rax, rax
+        jne avra_LBB129_27
+        xor eax, eax
+        cmp r12, 4
+        sete al
+        xor eax, 7
+        mov word[rbp - 64], ax
+        mov word[rbp - 62], r12w
+        jmp avra_LBB129_34
+avra_LBB129_11:
+        shl rbx, 4
+        cmp word[rcx + rbx], 0
+        je avra_LBB129_40
+        add rcx, rbx
+        movups xmm0, dqword[rcx]
+        movaps dqword[rbp - 64], xmm0
+        mov r12, qword[rbp - 56]
+        jmp avra_LBB129_36
+avra_LBB129_13:
+        cmp byte[rax + 2], 114
+        jne avra_LBB129_42
+        add rax, 3
+        lea r13, [rbp - 72]
+        mov qword[r13], rax
+        push 59
+        pop rdx
+        mov rdi, r15
+        mov rsi, r13
+        call stab_type_id
+        mov rdi, r15
+        mov rsi, r13
+        push 59
+        pop rdx
+        call stab_number
+        mov qword[rbp - 80], rax
+        mov rdi, r15
+        mov rsi, r13
+        push 59
+        pop rdx
+        call stab_number
+        mov r13, rax
+        inc r12d
+        mov rdi, r15
+        lea rsi, [rbp - 72]
+        mov edx, r12d
+        call stab_reference
+        mov qword[rbp - 64], rax
+        mov qword[rbp - 56], rdx
+        sub r13, qword[rbp - 80]
+        jl avra_LBB129_41
+        cmp r13, 65534
+        jg avra_LBB129_41
+        shr rax, 16
+        test ax, ax
+        je avra_LBB129_41
+        mov ecx, 65535
+        mov rsi, rax
+        and rsi, rcx
+        inc r13
+        imul rsi, r13
+        cmp rsi, rcx
+        jg avra_LBB129_41
+        and edx, -65536
+        jne avra_LBB129_41
+        push 2
+        pop rcx
+avra_LBB129_20:
+        cmp rcx, -1
+        je avra_LBB129_25
+        mov edx, ecx
+        movzx edx, word[rbp + 2*rdx - 60]
+        mov word[rbp + 2*rcx - 58], dx
+        dec rcx
+        jmp avra_LBB129_20
+avra_LBB129_22:
+        add rax, 2
+        lea rsi, [rbp - 72]
+        mov qword[rsi], rax
+        inc r12d
+        mov rdi, r15
+        mov edx, r12d
+        call stab_reference
+        mov r12, rdx
+        mov qword[rbp - 64], rax
+        mov qword[rbp - 56], rdx
+        push 1
+        pop rdx
+        mov rdi, r15
+        mov rsi, rax
+        call derived_type
+        mov word[rbp - 64], ax
+        mov word[rbp - 62], 2
+        jmp avra_LBB129_35
+avra_LBB129_23:
+        movsx eax, cl
+        add eax, -58
+        cmp eax, -10
+        jb avra_LBB129_42
+        inc r12d
+        lea rsi, [rbp - 72]
+        mov rdi, r15
+        mov edx, r12d
+        call stab_reference
+        mov r12, rdx
+        mov qword[rbp - 64], rax
+        mov qword[rbp - 56], rdx
+        jmp avra_LBB129_35
+avra_LBB129_25:
+        mov word[rbp - 60], r13w
+        imul eax, r13d
+        mov word[rbp - 62], ax
+        mov rsi, qword[rbp - 64]
+        mov r12, qword[rbp - 56]
+        push 3
+        pop rdx
+        mov rdi, r15
+        call derived_type
+        mov word[rbp - 64], ax
+        jmp avra_LBB129_35
+avra_LBB129_26:
+        mov word[rbp - 64], 1
+        jmp avra_LBB129_34
+avra_LBB129_27:
+        cmp r12, rax
+        jg avra_LBB129_44
+        test r12, r12
+        jns avra_LBB129_30
+        mov ecx, 2147483648
+        cmp rax, rcx
+        jge avra_LBB129_44
+avra_LBB129_30:
+        test r12, r12
+        js avra_LBB129_32
+        xor ecx, ecx
+        cmp rax, 65536
+        setge cl
+        lea rdx, [rax - 256]
+        cmp rdx, 65280
+        mov dx, 15
+        sbb dx, 0
+        cmp rax, 256
+        lea eax, [rcx + rcx + 2]
+        push 1
+        pop rcx
+        cmovge ecx, eax
+        mov word[rbp - 62], cx
+        push 12
+        pop rax
+        cmovge eax, edx
+        jmp avra_LBB129_33
+avra_LBB129_32:
+        cmp r12, -128
+        setb cl
+        cmp rax, 127
+        setg dl
+        or dl, cl
+        cmp r12, -32768
+        setae cl
+        cmp rax, 32768
+        setl al
+        and al, cl
+        mov ecx, edx
+        and cl, al
+        xor al, 1
+        movzx eax, al
+        lea eax, [2*rax + 2]
+        movzx ecx, cl
+        xor ecx, 5
+        test dl, dl
+        push 1
+        pop rdx
+        cmovne edx, eax
+        mov word[rbp - 62], dx
+        push 2
+        pop rax
+        cmovne eax, ecx
+avra_LBB129_33:
+        mov word[rbp - 64], ax
+avra_LBB129_34:
+        xor r12d, r12d
+avra_LBB129_35:
+        mov rax, qword[rbp - 72]
+        mov qword[r14], rax
+        mov rax, qword[ci]
+        mov rax, qword[rax + 96]
+        movaps xmm0, dqword[rbp - 64]
+        movups dqword[rax + rbx], xmm0
+avra_LBB129_36:
+        mov rax, qword[rbp - 64]
+        mov rdx, r12
+        add rsp, 40
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+avra_LBB129_37:
+        lea rsi, [avra_L_str_513]
+        jmp avra_LBB129_43
+avra_LBB129_38:
+        lea rsi, [avra_L_str_512]
+        jmp avra_LBB129_43
+avra_LBB129_39:
+        lea rsi, [avra_L_str_500]
+        jmp avra_LBB129_43
+avra_LBB129_40:
+        lea rsi, [avra_L_str_514]
+        jmp avra_LBB129_43
+avra_LBB129_41:
+        lea rsi, [avra_L_str_516]
+        jmp avra_LBB129_43
+avra_LBB129_42:
+        lea rsi, [avra_L_str_517]
+avra_LBB129_43:
+        mov rdi, r15
+        call coff_error
+avra_LBB129_44:
+        lea rsi, [avra_L_str_515]
+        jmp avra_LBB129_43
 stab_type:
         push rbp
         mov rbp, rsp
@@ -12672,22 +13216,60 @@ stab_type:
         xor edx, edx
         call stab_type_id
         mov rcx, qword[ci]
-        mov rcx, qword[rcx + 72]
+        mov rcx, qword[rcx + 96]
         mov eax, eax
-        imul rax, rax, 12
+        shl rax, 4
         cmp word[rcx + rax], 0
-        je avra_LBB128_2
+        je avra_LBB130_2
         add rcx, rax
         mov rax, qword[rcx]
-        mov edx, dword[rcx + 8]
+        mov rdx, qword[rcx + 8]
         add rsp, 8
         pop rbx
         pop rbp
         ret
-avra_LBB128_2:
-        lea rsi, [avra_L_str_505]
+avra_LBB130_2:
+        lea rsi, [avra_L_str_514]
         mov rdi, rbx
         call coff_error
+coff_aux:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push rbx
+        sub rsp, 24
+        mov ebx, ecx
+        mov r14d, esi
+        mov r15, rdi
+        mov qword[rbp - 40], r8
+        mov qword[rbp - 32], r9
+        test edx, edx
+        je avra_LBB131_2
+        mov rdi, r15
+        mov esi, r14d
+        call coff_reference
+avra_LBB131_2:
+        mov rax, qword[r15]
+        mov ecx, r14d
+        add rax, rcx
+        add rax, 27
+        mov word[rax - 3], bx
+        xor ecx, ecx
+avra_LBB131_3:
+        cmp rcx, 4
+        je avra_LBB131_4
+        movzx edx, word[rbp + 2*rcx - 36]
+        mov word[rax + 2*rcx - 1], dx
+        inc rcx
+        jmp avra_LBB131_3
+avra_LBB131_4:
+        add rsp, 24
+        pop rbx
+        pop r14
+        pop r15
+        pop rbp
+        ret
 stab_type_id:
         push rbp
         mov rbp, rsp
@@ -12698,18 +13280,18 @@ stab_type_id:
         mov rcx, -65536
         lea rdx, [rax + rcx]
         cmp rdx, rcx
-        jbe avra_LBB129_2
+        jbe avra_LBB132_2
         add rsp, 8
         pop rbx
         pop rbp
         ret
-avra_LBB129_2:
-        lea rsi, [avra_L_str_500]
+avra_LBB132_2:
+        lea rsi, [avra_L_str_512]
         mov rdi, rbx
         call coff_error
 derived_type:
         test si, -16384
-        jne avra_LBB130_2
+        jne avra_LBB133_2
         lea eax, [4*rsi]
         and eax, 65472
         shl edx, 4
@@ -12718,11 +13300,38 @@ derived_type:
         or esi, eax
         mov eax, esi
         ret
-avra_LBB130_2:
+avra_LBB133_2:
         push rbp
         mov rbp, rsp
-        lea rsi, [avra_L_str_501]
+        lea rsi, [avra_L_str_518]
         call coff_error
+coff_reference:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push rbx
+        push rax
+        mov ebx, edx
+        mov r14d, esi
+        mov r15, rdi
+        push 24
+        pop rdi
+        call malloc
+        mov rcx, qword[ci]
+        mov rdx, qword[rcx + 88]
+        add r14d, 18
+        mov qword[rax], rdx
+        mov qword[rax + 8], r15
+        mov dword[rax + 16], r14d
+        mov dword[rax + 20], ebx
+        mov qword[rcx + 88], rax
+        add rsp, 8
+        pop rbx
+        pop r14
+        pop r15
+        pop rbp
+        ret
 coff_line:
         push rbp
         mov rbp, rsp
@@ -12733,7 +13342,7 @@ coff_line:
         mov ecx, -393210
         add ecx, dword[rdi + 48]
         cmp ecx, 5
-        jbe avra_LBB131_2
+        jbe avra_LBB135_2
         mov r14d, edx
         mov ebx, esi
         add rdi, 40
@@ -12754,8 +13363,8 @@ coff_line:
         pop r14
         pop rbp
         ret
-avra_LBB131_2:
-        lea rsi, [avra_L_str_504]
+avra_LBB135_2:
+        lea rsi, [avra_L_str_521]
         mov rdi, rax
         call coff_error
 avra_L_str:
@@ -14513,174 +15122,206 @@ avra_L_str_445:
 avra_L_str_446:
         db 111,117,116,32,111,102,32,109,101,109,111,114,121,0
 avra_L_str_447:
-        db 46,116,101,120,116,0
+        db 117,110,102,105,110,105,115,104,101,100,32,99,111,110,116,105,110,117,97,116,105,111,110,0
 avra_L_str_448:
-        db 46,98,115,115,0
+        db 46,116,101,120,116,0
 avra_L_str_449:
-        db 105,110,118,97,108,105,100,32,102,117,110,99,116,105,111,110,32,101,110,100,32,111,114,32,117,110,99,108,111,115,101,100,32,98,108,111,99,107,0
+        db 46,98,115,115,0
 avra_L_str_450:
-        db 46,101,102,0
-avra_L_str_451:
         db 65,86,82,32,67,79,70,70,58,32,37,115,0
+avra_L_str_451:
+        db 105,110,118,97,108,105,100,32,102,117,110,99,116,105,111,110,32,101,110,100,32,111,114,32,117,110,99,108,111,115,101,100,32,98,108,111,99,107,0
 avra_L_str_452:
+        db 46,101,102,0
+avra_L_str_453:
         db 67,79,70,70,32,116,97,98,108,101,32,116,111,111,32,108,97,114,103,101,0
 coff_timestamp.days:
         db 31,28,31,30,31,30,31,31,30,31,30,31
-avra_L_str_454:
-        db 99,108,111,99,107,32,117,110,97,118,97,105,108,97,98,108,101,0
 avra_L_str_455:
-        db 48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70,0
+        db 99,108,111,99,107,32,117,110,97,118,97,105,108,97,98,108,101,0
 avra_L_str_456:
-        db 48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102,0
+        db 48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70,0
 avra_L_str_457:
-        db 95,95,68,69,86,73,67,69,95,95,0
+        db 48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102,0
 avra_L_str_458:
-        db 95,95,70,76,65,83,72,95,83,73,90,69,95,95,0
+        db 95,95,68,69,86,73,67,69,95,95,0
 avra_L_str_459:
-        db 95,95,69,69,80,82,79,77,95,83,73,90,69,95,95,0
+        db 95,95,70,76,65,83,72,95,83,73,90,69,95,95,0
 avra_L_str_460:
-        db 95,95,82,65,77,95,83,73,90,69,95,95,0
+        db 95,95,69,69,80,82,79,77,95,83,73,90,69,95,95,0
 avra_L_str_461:
-        db 97,118,114,97,58,32,0
+        db 95,95,82,65,77,95,83,73,90,69,95,95,0
 avra_L_str_462:
-        db 97,118,114,97,58,32,99,97,110,110,111,116,32,114,101,97,100,32,0
+        db 97,118,114,97,58,32,0
 avra_L_str_463:
-        db 100,117,112,108,105,99,97,116,101,32,111,117,116,112,117,116,32,111,114,32,105,110,112,117,116,32,111,118,101,114,119,114,105,116,116,101,110,0
+        db 97,118,114,97,58,32,99,97,110,110,111,116,32,114,101,97,100,32,0
 avra_L_str_464:
-        db 105,110,99,108,117,100,101,32,110,101,115,116,105,110,103,32,108,105,109,105,116,32,101,120,99,101,101,100,101,100,0
+        db 100,117,112,108,105,99,97,116,101,32,111,117,116,112,117,116,32,111,114,32,105,110,112,117,116,32,111,118,101,114,119,114,105,116,116,101,110,0
 avra_L_str_465:
-        db 116,111,111,32,109,97,110,121,32,111,114,32,116,111,111,32,108,97,114,103,101,32,115,111,117,114,99,101,32,102,105,108,101,115,0
+        db 105,110,99,108,117,100,101,32,110,101,115,116,105,110,103,32,108,105,109,105,116,32,101,120,99,101,101,100,101,100,0
 avra_L_str_466:
-        db 111,117,116,112,117,116,32,119,111,117,108,100,32,111,118,101,114,119,114,105,116,101,32,97,110,32,105,110,112,117,116,0
+        db 116,111,111,32,109,97,110,121,32,111,114,32,116,111,111,32,108,97,114,103,101,32,115,111,117,114,99,101,32,102,105,108,101,115,0
 avra_L_str_467:
-        db 116,111,111,32,109,97,110,121,32,111,117,116,112,117,116,115,0
+        db 111,117,116,112,117,116,32,119,111,117,108,100,32,111,118,101,114,119,114,105,116,101,32,97,110,32,105,110,112,117,116,0
 avra_L_str_468:
-        db 99,97,110,110,111,116,32,114,101,97,100,32,119,111,114,107,105,110,103,32,100,105,114,101,99,116,111,114,121,0
+        db 116,111,111,32,109,97,110,121,32,111,117,116,112,117,116,115,0
 avra_L_str_469:
-        db 112,97,116,104,32,116,111,111,32,108,111,110,103,0
+        db 99,97,110,110,111,116,32,114,101,97,100,32,119,111,114,107,105,110,103,32,100,105,114,101,99,116,111,114,121,0
 avra_L_str_470:
-        db 109,105,115,115,105,110,103,32,111,117,116,112,117,116,32,112,97,116,104,0
+        db 112,97,116,104,32,116,111,111,32,108,111,110,103,0
 avra_L_str_471:
-        db 112,114,111,103,114,97,109,32,101,120,99,101,101,100,115,32,100,101,118,105,99,101,0
+        db 109,105,115,115,105,110,103,32,111,117,116,112,117,116,32,112,97,116,104,0
 avra_L_str_472:
-        db 37,48,52,100,45,37,48,50,100,45,37,48,50,100,32,37,48,50,100,58,37,48,50,100,58,37,48,50,100,10,0
+        db 112,114,111,103,114,97,109,32,101,120,99,101,101,100,115,32,100,101,118,105,99,101,0
 avra_L_str_473:
-        db 112,114,111,103,114,97,109,32,97,100,100,114,101,115,115,32,99,104,97,110,103,101,100,32,105,110,32,112,97,115,115,32,116,119,111,0
+        db 37,48,52,100,45,37,48,50,100,45,37,48,50,100,32,37,48,50,100,58,37,48,50,100,58,37,48,50,100,10,0
 avra_L_str_474:
-        db 102,111,114,109,97,116,116,101,114,32,111,118,101,114,102,108,111,119,0
+        db 112,114,111,103,114,97,109,32,97,100,100,114,101,115,115,32,99,104,97,110,103,101,100,32,105,110,32,112,97,115,115,32,116,119,111,0
 avra_L_str_475:
-        db 109,105,115,115,105,110,103,32,111,112,101,110,105,110,103,32,113,117,111,116,101,0
+        db 102,111,114,109,97,116,116,101,114,32,111,118,101,114,102,108,111,119,0
 avra_L_str_476:
-        db 117,110,116,101,114,109,105,110,97,116,101,100,32,115,116,114,105,110,103,0
+        db 109,105,115,115,105,110,103,32,111,112,101,110,105,110,103,32,113,117,111,116,101,0
 avra_L_str_477:
-        db 101,120,112,101,99,116,101,100,32,99,111,109,109,97,32,97,102,116,101,114,32,115,116,114,105,110,103,0
+        db 117,110,116,101,114,109,105,110,97,116,101,100,32,115,116,114,105,110,103,0
 avra_L_str_478:
-        db 83,84,65,66,83,32,102,105,101,108,100,32,111,117,116,32,111,102,32,114,97,110,103,101,0
+        db 101,120,112,101,99,116,101,100,32,99,111,109,109,97,32,97,102,116,101,114,32,115,116,114,105,110,103,0
 avra_L_str_479:
-        db 116,111,111,32,109,97,110,121,32,102,105,101,108,100,115,0
+        db 83,84,65,66,83,32,102,105,101,108,100,32,111,117,116,32,111,102,32,114,97,110,103,101,0
 avra_L_str_480:
-        db 109,105,115,115,105,110,103,32,97,100,100,114,101,115,115,32,111,114,32,111,102,102,115,101,116,0
+        db 116,111,111,32,109,97,110,121,32,102,105,101,108,100,115,0
 avra_L_str_481:
-        db 110,117,109,98,101,114,32,116,111,111,32,108,97,114,103,101,0
+        db 109,105,115,115,105,110,103,32,97,100,100,114,101,115,115,32,111,114,32,111,102,102,115,101,116,0
 avra_L_str_482:
-        db 101,120,112,101,99,116,101,100,32,110,117,109,101,114,105,99,32,102,105,101,108,100,0
+        db 105,110,118,97,108,105,100,32,99,111,110,116,105,110,117,97,116,105,111,110,32,108,101,110,103,116,104,0
 avra_L_str_483:
-        db 109,97,108,102,111,114,109,101,100,32,110,117,109,101,114,105,99,32,102,105,101,108,100,0
+        db 105,110,116,101,114,114,117,112,116,101,100,32,99,111,110,116,105,110,117,97,116,105,111,110,0
 avra_L_str_484:
-        db 46,102,105,108,101,0
+        db 109,97,108,102,111,114,109,101,100,32,110,117,109,101,114,105,99,32,102,105,101,108,100,0
 avra_L_str_485:
-        db 109,105,115,115,105,110,103,32,115,121,109,98,111,108,32,100,101,115,99,114,105,112,116,111,114,0
+        db 110,117,109,98,101,114,32,116,111,111,32,108,97,114,103,101,0
 avra_L_str_486:
-        db 109,105,115,115,105,110,103,32,110,97,109,101,32,111,114,32,116,121,112,101,0
+        db 101,120,112,101,99,116,101,100,32,110,117,109,101,114,105,99,32,102,105,101,108,100,0
 avra_L_str_487:
-        db 105,110,118,97,108,105,100,32,65,86,82,32,114,101,103,105,115,116,101,114,32,114,97,110,103,101,0
+        db 46,102,105,108,101,0
 avra_L_str_488:
-        db 102,114,97,109,101,32,111,102,102,115,101,116,32,111,117,116,32,111,102,32,114,97,110,103,101,0
+        db 109,105,115,115,105,110,103,32,115,121,109,98,111,108,32,100,101,115,99,114,105,112,116,111,114,0
 avra_L_str_489:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,46,115,116,97,98,115,32,100,101,115,99,114,105,112,116,111,114,0
+        db 116,114,97,105,108,105,110,103,32,116,121,112,101,32,100,97,116,97,0
 avra_L_str_490:
-        db 111,98,106,101,99,116,32,104,97,115,32,118,111,105,100,32,116,121,112,101,0
+        db 109,105,115,115,105,110,103,32,110,97,109,101,32,111,114,32,116,121,112,101,0
 avra_L_str_491:
-        db 105,110,118,97,108,105,100,32,82,65,77,32,115,121,109,98,111,108,0
+        db 105,110,118,97,108,105,100,32,65,86,82,32,114,101,103,105,115,116,101,114,32,114,97,110,103,101,0
 avra_L_str_492:
-        db 109,105,115,115,105,110,103,32,108,97,98,101,108,32,111,114,32,105,110,99,111,114,114,101,99,116,32,115,101,103,109,101,110,116,0
+        db 102,114,97,109,101,32,111,102,102,115,101,116,32,111,117,116,32,111,102,32,114,97,110,103,101,0
 avra_L_str_493:
-        db 99,111,100,101,32,108,97,98,101,108,32,111,117,116,115,105,100,101,32,105,109,97,103,101,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,46,115,116,97,98,115,32,100,101,115,99,114,105,112,116,111,114,0
 avra_L_str_494:
-        db 108,105,110,101,32,111,117,116,115,105,100,101,32,102,117,110,99,116,105,111,110,0
+        db 111,98,106,101,99,116,32,104,97,115,32,118,111,105,100,32,116,121,112,101,0
 avra_L_str_495:
-        db 119,114,111,110,103,32,102,117,110,99,116,105,111,110,32,108,97,98,101,108,0
+        db 105,110,118,97,108,105,100,32,82,65,77,32,115,121,109,98,111,108,0
 avra_L_str_496:
-        db 116,114,97,105,108,105,110,103,32,114,97,110,103,101,32,100,97,116,97,0
+        db 109,105,115,115,105,110,103,32,108,97,98,101,108,32,111,114,32,105,110,99,111,114,114,101,99,116,32,115,101,103,109,101,110,116,0
 avra_L_str_497:
-        db 105,110,118,97,108,105,100,32,116,121,112,101,32,114,97,110,103,101,0
+        db 99,111,100,101,32,108,97,98,101,108,32,111,117,116,115,105,100,101,32,105,109,97,103,101,0
 avra_L_str_498:
-        db 97,114,114,97,121,32,115,105,122,101,32,111,117,116,32,111,102,32,114,97,110,103,101,0
+        db 108,105,110,101,32,111,117,116,115,105,100,101,32,102,117,110,99,116,105,111,110,0
 avra_L_str_499:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,116,121,112,101,32,100,101,102,105,110,105,116,105,111,110,0
+        db 119,114,111,110,103,32,102,117,110,99,116,105,111,110,32,108,97,98,101,108,0
 avra_L_str_500:
-        db 116,121,112,101,32,110,117,109,98,101,114,32,111,117,116,32,111,102,32,114,97,110,103,101,0
+        db 116,97,103,32,116,121,112,101,32,97,108,114,101,97,100,121,32,100,101,102,105,110,101,100,0
 avra_L_str_501:
-        db 116,111,111,32,109,97,110,121,32,100,101,114,105,118,101,100,32,116,121,112,101,115,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,116,97,103,32,107,105,110,100,0
 avra_L_str_502:
-        db 111,118,101,114,108,97,112,112,105,110,103,32,102,117,110,99,116,105,111,110,115,0
+        db 116,97,103,32,115,105,122,101,32,111,117,116,32,111,102,32,114,97,110,103,101,0
 avra_L_str_503:
-        db 46,98,102,0
+        db 46,97,110,111,110,0
 avra_L_str_504:
-        db 116,111,111,32,109,97,110,121,32,108,105,110,101,32,114,101,99,111,114,100,115,0
+        db 101,109,112,116,121,32,116,97,103,0
 avra_L_str_505:
-        db 117,110,100,101,102,105,110,101,100,32,116,121,112,101,0
+        db 105,110,118,97,108,105,100,32,109,101,109,98,101,114,32,110,97,109,101,0
 avra_L_str_506:
-        db 99,111,100,101,32,108,97,98,101,108,115,32,111,117,116,32,111,102,32,111,114,100,101,114,0
+        db 109,105,115,115,105,110,103,32,109,101,109,98,101,114,32,111,102,102,115,101,116,0
 avra_L_str_507:
-        db 105,110,118,97,108,105,100,32,115,111,117,114,99,101,32,108,105,110,101,0
+        db 105,110,118,97,108,105,100,32,109,101,109,98,101,114,32,98,111,117,110,100,115,0
 avra_L_str_508:
-        db 98,108,111,99,107,32,110,101,115,116,105,110,103,32,116,111,111,32,100,101,101,112,0
+        db 114,101,99,117,114,115,105,118,101,32,109,101,109,98,101,114,32,110,101,101,100,115,32,97,32,112,111,105,110,116,101,114,0
 avra_L_str_509:
-        db 46,98,98,0
+        db 105,110,118,97,108,105,100,32,98,105,116,45,102,105,101,108,100,32,116,121,112,101,0
 avra_L_str_510:
-        db 117,110,109,97,116,99,104,101,100,32,98,108,111,99,107,32,101,110,100,0
+        db 116,114,97,105,108,105,110,103,32,116,97,103,32,100,97,116,97,0
 avra_L_str_511:
-        db 46,101,98,0
+        db 46,101,111,115,0
 avra_L_str_512:
-        db 117,110,115,117,112,112,111,114,116,101,100,32,46,115,116,97,98,110,32,99,111,100,101,0
+        db 116,121,112,101,32,110,117,109,98,101,114,32,111,117,116,32,111,102,32,114,97,110,103,101,0
 avra_L_str_513:
-        db 100,101,102,105,110,101,0
+        db 116,121,112,101,32,110,101,115,116,105,110,103,32,116,111,111,32,100,101,101,112,0
 avra_L_str_514:
-        db 105,110,99,108,117,100,101,112,97,116,104,0
+        db 117,110,100,101,102,105,110,101,100,32,116,121,112,101,0
 avra_L_str_515:
-        db 108,105,115,116,109,97,99,0
+        db 105,110,118,97,108,105,100,32,116,121,112,101,32,114,97,110,103,101,0
 avra_L_str_516:
-        db 49,0
+        db 97,114,114,97,121,32,115,105,122,101,32,111,117,116,32,111,102,32,114,97,110,103,101,0
 avra_L_str_517:
-        db 109,97,120,95,101,114,114,111,114,115,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,116,121,112,101,32,100,101,102,105,110,105,116,105,111,110,0
 avra_L_str_518:
-        db 49,48,0
+        db 116,111,111,32,109,97,110,121,32,100,101,114,105,118,101,100,32,116,121,112,101,115,0
 avra_L_str_519:
-        db 99,111,102,102,0
+        db 111,118,101,114,108,97,112,112,105,110,103,32,102,117,110,99,116,105,111,110,115,0
 avra_L_str_520:
-        db 100,101,118,105,99,101,115,0
+        db 46,98,102,0
 avra_L_str_521:
-        db 118,101,114,115,105,111,110,0
+        db 116,111,111,32,109,97,110,121,32,108,105,110,101,32,114,101,99,111,114,100,115,0
 avra_L_str_522:
-        db 104,101,108,112,0
+        db 99,111,100,101,32,108,97,98,101,108,115,32,111,117,116,32,111,102,32,111,114,100,101,114,0
 avra_L_str_523:
-        db 119,114,97,112,0
+        db 105,110,118,97,108,105,100,32,115,111,117,114,99,101,32,108,105,110,101,0
 avra_L_str_524:
-        db 119,97,114,110,0
+        db 98,108,111,99,107,32,110,101,115,116,105,110,103,32,116,111,111,32,100,101,101,112,0
 avra_L_str_525:
-        db 102,105,108,101,116,121,112,101,0
+        db 46,98,98,0
 avra_L_str_526:
-        db 108,105,115,116,102,105,108,101,0
+        db 117,110,109,97,116,99,104,101,100,32,98,108,111,99,107,32,101,110,100,0
 avra_L_str_527:
-        db 111,117,116,102,105,108,101,0
+        db 46,101,98,0
 avra_L_str_528:
-        db 109,97,112,102,105,108,101,0
+        db 117,110,115,117,112,112,111,114,116,101,100,32,46,115,116,97,98,110,32,99,111,100,101,0
 avra_L_str_529:
-        db 100,101,98,117,103,102,105,108,101,0
+        db 100,101,102,105,110,101,0
 avra_L_str_530:
-        db 101,101,112,102,105,108,101,0
+        db 105,110,99,108,117,100,101,112,97,116,104,0
 avra_L_str_531:
+        db 108,105,115,116,109,97,99,0
+avra_L_str_532:
+        db 49,0
+avra_L_str_533:
+        db 109,97,120,95,101,114,114,111,114,115,0
+avra_L_str_534:
+        db 49,48,0
+avra_L_str_535:
+        db 99,111,102,102,0
+avra_L_str_536:
+        db 100,101,118,105,99,101,115,0
+avra_L_str_537:
+        db 118,101,114,115,105,111,110,0
+avra_L_str_538:
+        db 104,101,108,112,0
+avra_L_str_539:
+        db 119,114,97,112,0
+avra_L_str_540:
+        db 119,97,114,110,0
+avra_L_str_541:
+        db 102,105,108,101,116,121,112,101,0
+avra_L_str_542:
+        db 108,105,115,116,102,105,108,101,0
+avra_L_str_543:
+        db 111,117,116,102,105,108,101,0
+avra_L_str_544:
+        db 109,97,112,102,105,108,101,0
+avra_L_str_545:
+        db 100,101,98,117,103,102,105,108,101,0
+avra_L_str_546:
+        db 101,101,112,102,105,108,101,0
+avra_L_str_547:
         db 97,118,114,97,0
 virtual at tool_bss
         align 8

@@ -6,25 +6,34 @@
 
 enum {
     AVR_MAGIC=0x0a12, COFF_RAW=20+2*40, SYMESZ=18, LINESZ=6,
-    C_AUTO=1, C_EXT=2, C_STAT=3, C_ARG=9, C_REGPARM=17, C_BLOCK=100,
-    C_FCN=101, C_FILE=103, N_ABS=-1, N_DEBUG=-2,
+    T_STRUCT=8, T_UNION=9, T_ENUM=10,
+    C_AUTO=1, C_EXT=2, C_STAT=3, C_MOS=8, C_ARG=9, C_STRTAG=10, C_MOU=11,
+    C_UNTAG=12, C_ENTAG=15, C_MOE=16, C_REGPARM=17, C_FIELD=18, C_BLOCK=100,
+    C_FCN=101, C_EOS=102, C_FILE=103, N_ABS=-1, N_DEBUG=-2,
     N_GSYM=0x20, N_FUN=0x24, N_STSYM=0x26, N_LCSYM=0x28, N_OPT=0x3c,
     N_RSYM=0x40, N_SLINE=0x44, N_SO=0x64, N_LSYM=0x80, N_SOL=0x84,
     N_PSYM=0xa0, N_LBRAC=0xc0, N_RBRAC=0xe0
 };
 typedef struct {
     uint16_t code, bytes, dim[4];
+    unsigned tag; // one-based record index within globals, also for derived types
 } CoffType;
 typedef struct {
     byte *data;
     unsigned size, capacity;
 } CoffTable;
+typedef struct CoffTagRef {
+    struct CoffTagRef *next;
+    CoffTable *table;
+    unsigned offset, tag;
+} CoffTagRef;
 typedef struct {
     unsigned level, offset;
 } CoffBlock;
 typedef struct {
     FILE *out;
-    CoffTable symbols, globals, lines, strings;
+    CoffTable symbols, globals, lines, strings, split;
+    CoffTagRef *references;
     CoffType *types;
     unsigned flash, bss, file_index, function, start, first_line, last_line, last_pc;
     char *function_label;
@@ -78,6 +87,19 @@ static unsigned coff_symbol(CoffTable *table,const char *name,unsigned value,
     p[17]=aux;
     return off;
 }
+// Locals and functions precede globals in the file, even when their
+// directives follow a tag. Resolve tag indices once both tables are final.
+static void coff_reference(CoffTable *table,unsigned off,unsigned tag) {
+    CoffTagRef *ref=malloc(sizeof(*ref));
+    *ref=(CoffTagRef){ci->references,table,off+SYMESZ,tag};
+    ci->references=ref;
+}
+static void coff_aux(CoffTable *table,unsigned off,unsigned tag,unsigned size,CoffType t) {
+    if (tag) coff_reference(table,off,tag);
+    byte *aux=table->data+off+SYMESZ;
+    put16(aux+6,size);
+    for (unsigned i=0;i<4;i++) put16(aux+8+2*i,t.dim[i]);
+}
 static void coff_line(struct prog_info *pi,unsigned value,unsigned line) {
     if (ci->lines.size/LINESZ==65535) coff_error(pi,"too many line records");
     byte *p=append_record(&ci->lines,LINESZ);
@@ -113,7 +135,7 @@ static void write_coff_program(struct prog_info *pi,int address,int data) {
 }
 
 // Parse decimal or hexadecimal STABS fields without wrapping at 32 bits.
-static long stab_number(struct prog_info *pi,char **field,char separator) {
+static long stab_integer(struct prog_info *pi,char **field) {
     char *s=*field;
     while (IS_HOR_SPACE(*s)) s++;
     int negative=*s=='-';
@@ -129,9 +151,14 @@ static long stab_number(struct prog_info *pi,char **field,char separator) {
     }
     if (s==first) coff_error(pi,"expected numeric field");
     while (IS_HOR_SPACE(*s)) s++;
-    if (*s!=separator) coff_error(pi,"malformed numeric field");
-    *field=s+!!separator;
+    *field=s;
     return negative?-v:v;
+}
+static long stab_number(struct prog_info *pi,char **field,char separator) {
+    long n=stab_integer(pi,field);
+    if (**field!=separator) coff_error(pi,"malformed numeric field");
+    if (separator) (*field)++;
+    return n;
 }
 static unsigned stab_type_id(struct prog_info *pi,char **s,char sep) {
     long n=stab_number(pi,s,sep);
@@ -147,14 +174,23 @@ static unsigned derived_type(struct prog_info *pi,CoffType t,unsigned kind) {
     if (t.code&0xc000) coff_error(pi,"too many derived types");
     return ((t.code&~15u)<<2)|(kind<<4)|(t.code&15);
 }
-static void stab_definition(struct prog_info *pi,char *s) {
-    unsigned id=stab_type_id(pi,&s,'=');
+// GetStabType permits assignments inside a field or array element type.
+// Return the first unconsumed delimiter to the caller.
+static CoffType stab_reference(struct prog_info *pi,char **field,unsigned depth) {
+    if (depth>16) coff_error(pi,"type nesting too deep");
+    long id=stab_integer(pi,field);
+    if (id<1 || id>65535) coff_error(pi,"type number out of range");
+    if (**field!='=') {
+        if (!ci->types[id].code) coff_error(pi,"undefined type");
+        return ci->types[id];
+    }
+    if (ci->types[id].tag) coff_error(pi,"tag type already defined");
+    char *s=*field+1;
     CoffType t={0};
     if (*s=='r') {
         s++;
         stab_type_id(pi,&s,';');
         long lo=stab_number(pi,&s,';'),hi=stab_number(pi,&s,';');
-        if (*s) coff_error(pi,"trailing range data");
         if (!lo && !hi) t.code=1;
         else if ((lo==4 || lo==8) && hi==0) {
             t.code=lo==4?6:7;
@@ -170,13 +206,15 @@ static void stab_definition(struct prog_info *pi,char *s) {
             }
         }
     } else if (*s=='*') {
-        t.code=derived_type(pi,stab_type(pi,s+1),1);
+        s++;
+        t=stab_reference(pi,&s,depth+1);
+        t.code=derived_type(pi,t,1);
         t.bytes=2;
     } else if (s[0]=='a' && s[1]=='r') {
         s+=2;
         stab_type_id(pi,&s,';');
         long lo=stab_number(pi,&s,';'), hi=stab_number(pi,&s,';');
-        t=stab_type(pi,s);
+        t=stab_reference(pi,&s,depth+1);
         if (lo>hi || hi-lo>=65535 || !t.bytes || t.bytes*(hi-lo+1)>65535 || t.dim[3])
             coff_error(pi,"array size out of range");
         for (unsigned i=3;i;i--) t.dim[i]=t.dim[i-1];
@@ -184,9 +222,81 @@ static void stab_definition(struct prog_info *pi,char *s) {
         t.bytes*=t.dim[0];
         t.code=derived_type(pi,t,3);
     } else if (isdigit(*s)) {
-        t=stab_type(pi,s);
+        t=stab_reference(pi,&s,depth+1);
     } else coff_error(pi,"unsupported type definition");
+    *field=s;
     ci->types[id]=t;
+    return t;
+}
+// LCC tags from AVRA's stab_add_tag_type. The STABS aggregate size is in
+// bytes, but a member's offset and width are in bits. Ordinary COFF
+// members use byte offsets. C_FIELD retains sub-byte locations and widths.
+static void stab_tag(struct prog_info *pi,char *name,char *s) {
+    unsigned id=stab_type_id(pi,&s,'=');
+    if (ci->types[id].code) coff_error(pi,"tag type already defined");
+    unsigned storage, member;
+    CoffType t={0};
+    if (*s=='s') {
+        t.code=T_STRUCT; storage=C_STRTAG; member=C_MOS;
+    } else if (*s=='u') {
+        t.code=T_UNION; storage=C_UNTAG; member=C_MOU;
+    } else if (*s=='e') {
+        t.code=T_ENUM; storage=C_ENTAG; member=C_MOE;
+    } else coff_error(pi,"unsupported tag kind");
+    s++;
+    // The original AVR Studio backend uses FundamentalTypes[T_INT].Size
+    // (one byte) for both an enum's size and its member type field.
+    long size=t.code==T_ENUM?1:stab_integer(pi,&s);
+    if (size<1 || size>65535) coff_error(pi,"tag size out of range");
+    t.bytes=size;
+    unsigned off=coff_symbol(&ci->globals,*name?name:".anon",0,N_DEBUG,t.code,storage,1);
+    t.tag=off/SYMESZ+1;
+    ci->types[id]=t; // permit pointers back to the tag being defined
+    coff_aux(&ci->globals,off,t.tag,t.bytes,t);
+    unsigned end=0;
+    if (*s==';') coff_error(pi,"empty tag");
+    while (*s!=';') {
+        char *field=s;
+        while (*s && *s!=':' && *s!=',' && *s!=';') s++;
+        if (s==field || *s!=':') coff_error(pi,"invalid member name");
+        *s++=0;
+        unsigned value, cls=member, bytes=t.bytes;
+        CoffType item={0};
+        if (t.code==T_ENUM) {
+            value=stab_number(pi,&s,',');
+            item.code=t.bytes;
+        } else {
+            item=stab_reference(pi,&s,0);
+            if (*s!=',') coff_error(pi,"missing member offset");
+            s++;
+            long bit=stab_number(pi,&s,','), width=stab_number(pi,&s,';');
+            if (bit<end || width<=0 || bit+width>size*8 || width>8*item.bytes ||
+                (t.code==T_UNION && bit!=0))
+                coff_error(pi,"invalid member bounds");
+            if (t.code==T_STRUCT) end=bit+width;
+            if (item.tag==t.tag) {
+                unsigned d=item.code>>4;
+                while (d && (d&3)!=1) d>>=2;
+                if (!d) coff_error(pi,"recursive member needs a pointer");
+            }
+            if (bit%8 || width!=8*item.bytes) {
+                if (!((item.code>=2 && item.code<=5) || item.code==T_ENUM ||
+                      (item.code>=12 && item.code<=15)))
+                    coff_error(pi,"invalid bit-field type");
+                cls=C_FIELD;
+                value=bit;
+                bytes=width;
+            } else {
+                value=bit/8;
+                if (item.tag || item.dim[0]) bytes=item.bytes;
+            }
+        }
+        off=coff_symbol(&ci->globals,field,value,N_ABS,item.code,cls,1);
+        coff_aux(&ci->globals,off,item.tag ?: t.tag,bytes,item);
+    }
+    if (s[1]) coff_error(pi,"trailing tag data");
+    off=coff_symbol(&ci->globals,".eos",t.bytes,N_ABS,0,C_EOS,1);
+    coff_aux(&ci->globals,off,t.tag,t.bytes,t);
 }
 static unsigned stab_address(struct prog_info *pi,char *name,int segment) {
     struct label *label=test_label(pi,name,NULL);
@@ -218,7 +328,8 @@ static void stab_function(struct prog_info *pi,char *name,CoffType type,char *la
     ci->function_label=duplicate(label);
     ci->function=coff_symbol(&ci->symbols,name,address,1,derived_type(pi,type,2),C_EXT,1);
     byte *aux=ci->symbols.data+ci->function+SYMESZ;
-    put32(aux,ci->function/SYMESZ+2);
+    if (type.tag) coff_reference(&ci->symbols,ci->function,type.tag);
+    else put32(aux,ci->function/SYMESZ+2);
     put32(aux+8,COFF_RAW+ci->flash+ci->lines.size);
     coff_line(pi,ci->function/SYMESZ,0);
     coff_symbol(&ci->symbols,".bf",address,1,0,C_FCN,1);
@@ -286,8 +397,14 @@ static void stab_string(struct prog_info *pi,unsigned kind,char *name,char *oper
     char *desc=strchr(name,':');
     if (!desc) coff_error(pi,"missing symbol descriptor");
     *desc++=0;
+    if (kind==N_LSYM && *desc=='T') {
+        stab_tag(pi,name,desc+1);
+        return;
+    }
     if (kind==N_LSYM && *desc=='t') {
-        stab_definition(pi,desc+1);
+        desc++;
+        stab_reference(pi,&desc,0);
+        if (*desc) coff_error(pi,"trailing type data");
         return;
     }
     if (!*name || !*desc) coff_error(pi,"missing name or type");
@@ -335,12 +452,9 @@ static void stab_string(struct prog_info *pi,unsigned kind,char *name,char *oper
         if (value<low || value>=high || t.bytes>high-value) coff_error(pi,"invalid RAM symbol");
         if (ci->bss>value) ci->bss=value;
     }
-    unsigned offset=coff_symbol(symbols,name,value,section,t.code,storage,!!t.dim[0]);
-    if (t.dim[0]) {
-        byte *aux=symbols->data+offset+SYMESZ;
-        put16(aux+6,t.bytes);
-        for (unsigned i=0;i<4;i++) put16(aux+8+2*i,t.dim[i]);
-    }
+    int aux=t.dim[0] || t.tag;
+    unsigned offset=coff_symbol(symbols,name,value,section,t.code,storage,aux);
+    if (aux) coff_aux(symbols,offset,t.tag,t.bytes,t);
 }
 
 // Recognize the directive in the unmodified input. The regular parser
@@ -367,6 +481,20 @@ static int parse_stab(struct prog_info *pi,char *line,int string) {
     while (IS_HOR_SPACE(*s)) s++;
     if (get_next_token(s,TERM_END)) coff_error(pi,"too many fields");
     if (!*s) coff_error(pi,"missing address or offset");
+    // The original linktag example splits an N_LSYM over several .stabs
+    // records using two trailing backslashes inside the quotes.
+    if (string && kind==N_LSYM) {
+        unsigned n=length(name);
+        int more=n>=2 && name[n-2]=='\\' && name[n-1]=='\\';
+        if (more || ci->split.size) {
+            if (more) n-=2;
+            if (!n || n>65535-ci->split.size) coff_error(pi,"invalid continuation length");
+            memcpy(append_record(&ci->split,n+!more),name,n+!more);
+            if (more) return True;
+            name=(char *)ci->split.data;
+            ci->split.size=0;
+        }
+    } else if (ci->split.size) coff_error(pi,"interrupted continuation");
     if (string) stab_string(pi,kind,name,s);
     else stab_position(pi,kind,number,s);
     return True;
@@ -386,7 +514,10 @@ static unsigned coff_timestamp(time_t t) {
 }
 static void write_coff_file(struct prog_info *pi) {
     if (!ci) return;
+    if (ci->split.size) coff_error(pi,"unfinished continuation");
     if (ci->function!=UINT32_MAX) stab_end_function(pi,ci->flash);
+    for (CoffTagRef *r=ci->references;r;r=r->next)
+        put32(r->table->data+r->offset,ci->symbols.size/SYMESZ+r->tag-1);
     if (ci->file_index!=UINT32_MAX)
         put32(ci->symbols.data+ci->file_index+8,ci->symbols.size/SYMESZ);
     unsigned lines=COFF_RAW+ci->flash, syms=lines+ci->lines.size;
