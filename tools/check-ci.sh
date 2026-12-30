@@ -565,6 +565,7 @@ run_qemu_desktop() {
     run_check avra python3 -B tests/stage2-desktop/check-avra.py --bin-dir "$bin"
     run_check ktcc-hints python3 -B tests/stage2-desktop/check-ktcc-hints.py --bin-dir "$bin"
     run_check ktcc-choose python3 -B tests/stage2-desktop/check-ktcc-choose.py --bin-dir "$bin"
+    run_check ktcc-has-builtin python3 -B tests/stage2-desktop/check-ktcc-has-builtin.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

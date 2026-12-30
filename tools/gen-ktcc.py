@@ -60,6 +60,7 @@ src = args.source/'programs/develop/ktcc/source'
 memory_builtins = ('memcpy', 'memmove', 'memset', 'memcmp', 'memchr', 'strlen', 'strcmp')
 cpu_builtins = ('cpu_init', 'cpu_supports', 'cpu_is')
 hint_builtins = ('prefetch', 'assume_aligned', 'expect_with_probability')
+control_builtins = ('assume', 'unreachable', 'trap')
 bit_builtins = [('bswap'+str(width), 'BSWAP', width) for width in (16, 32, 64)]
 bit_builtins += [(name+suffix, name.upper(), width)
                  for name in ('clz', 'ctz', 'ffs', 'popcount', 'parity')
@@ -187,6 +188,13 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     }
 """ + store_marker)
             if f.name=='libtcc.c':
+                marker='    define_push(TOK___TIME__, MACRO_OBJ, NULL, NULL);'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker+'''
+    /* A function-like builtin has the usual argument list, but a
+       null replacement list, unlike an empty user-defined macro. */
+    define_push(TOK_K64_HAS_BUILTIN, MACRO_FUNC, NULL,
+                sym_push2(&define_stack, tok_alloc("x", 1)->tok | SYM_FIELD, 0, 0));''')
                 marker='    tcc_define_symbol(s, "__x86_64__", NULL);'
                 assert s.count(marker)==1
                 orders=('RELAXED', 'CONSUME', 'ACQUIRE', 'RELEASE', 'ACQ_REL', 'SEQ_CST')
@@ -256,6 +264,43 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     }
 '''+marker)
             if f.name=='tccpp.c':
+                # As for __LINE__, a special macro has no stored body.
+                marker='if (s && !macro_is_equal(s->d, str->str))'
+                assert s.count(marker)==1
+                s=s.replace(marker,'if (s && (!s->d || !macro_is_equal(s->d, str->str)))')
+                marker='/* do macro substitution of current token with macro'
+                assert s.count(marker)==1
+                s=s.replace(marker,'''/* The generated __builtin_, __atomic_ and __sync_ token block
+   contains only implemented operations. Do not claim arbitrary
+   names by prefix or report C keywords or PE-only varargs. */
+static int k64_has_builtin(int id)
+{
+    return (id >= TOK_builtin_types_compatible_p && id <= TOK_builtin_expect) ||
+           id == TOK_builtin_choose_expr ||
+           (id >= TOK_K64_ALLOCA && id <= TOK_K64_ALLOCA_MAX) ||
+           (id >= TOK_builtin_bswap16 && id <= TOK_builtin_trap) ||
+           id == TOK_builtin_va_arg_types;
+}
+
+'''+marker)
+                marker='            /* now subst each arg */'
+                assert s.count(marker)==1
+                s=s.replace(marker,'''            /* Query the unexpanded identifier. A wrapper macro can
+               expand its own arguments before it calls this builtin. */
+            if (s->v == TOK_K64_HAS_BUILTIN && !s->d) {
+                int *p = args->d;
+                if (*p == TOK_NOSUBST)
+                    ++p;
+                if (*p < TOK_IDENT || p[1])
+                    tcc_error("__has_builtin requires a single identifier");
+                cstrval = k64_has_builtin(*p) ? "1" : "0";
+                tok_str_free(args->d);
+                sym_free(args);
+                t1 = TOK_PPNUM;
+                goto add_cstr1;
+            }
+
+'''+marker)
                 # The backend uses the same 64-bit registers for long and
                 # long long. Keep their different C ranks through token
                 # buffering, including inline functions and macro expansion.
@@ -337,6 +382,7 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 marker='     DEF(TOK_builtin_expect, "__builtin_expect")'
                 assert s.count(marker)==1
                 s=s.replace(marker,marker+'''
+     DEF(TOK_K64_HAS_BUILTIN, "__has_builtin")
      DEF(TOK_K64_GENERIC, "_Generic")
      DEF(TOK_K64_COMPLEX, "_Complex")
      DEF(TOK_builtin_choose_expr, "__builtin_choose_expr")
@@ -349,7 +395,8 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                     for name, _, _ in bit_builtins+overflow_builtins)+''.join(
                     f'\n     DEF(TOK_k64_{name}, "__{name}")' for name in atomic_builtins)+''.join(
                     f'\n     DEF(TOK_builtin_{name}, "__builtin_{name}")'
-                    for name in (*fp_builtins, *memory_builtins, *cpu_builtins, *hint_builtins)))
+                    for name in (*fp_builtins, *memory_builtins, *cpu_builtins, *hint_builtins,
+                                 *control_builtins)))
             if f.name=='tccgen.c':
                 # Keep the C implementation in both the native compiler
                 # and the self-hosted source. A prototype records metadata
@@ -550,6 +597,9 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                     f'    case TOK_k64_{name}: k64_atomic(K64_A_{op}, '
                     f'{int(name.startswith("atomic_"))}, {int(name.endswith("_fetch"))}); break;\n'
                     for name, op in atomic_builtins.items()))
+                s=insert_gen('    case TOK_builtin_expect:', before=''.join(
+                    f'    case TOK_builtin_{name}:\n' for name in control_builtins)+
+                    '        k64_control_builtin(tok);\n        break;\n')
                 # Replace the old no-op __builtin_expect. Its dedicated
                 # logical expression parser has no other callers.
                 begin = s.index('    case TOK_builtin_expect:')

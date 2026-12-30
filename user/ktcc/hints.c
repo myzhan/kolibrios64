@@ -6,6 +6,34 @@ static int k64_hint_integer(void)
     return is_integer_btype(bt) || bt == VT_ENUM || bt == VT_BOOL;
 }
 
+/* Assume is a promise to the optimizer. Even a call or increment in
+   its argument must be checked without causing a side effect. */
+static void k64_control_builtin(int op)
+{
+    next();
+    skip('(');
+    if (op == TOK_builtin_assume) {
+        int saved = nocode_wanted, saved_const = const_wanted, bt;
+        nocode_wanted = K64_DISCARDED;
+        const_wanted = 0;
+        expr_eq();
+        bt = vtop->type.t & VT_BTYPE;
+        if (!k64_hint_integer() && !is_float(bt) && bt != VT_PTR && bt != VT_FUNC)
+            tcc_error("__builtin_assume expects a scalar condition");
+        vpop();
+        nocode_wanted = saved;
+        const_wanted = saved_const;
+    }
+    skip(')');
+    if (op != TOK_builtin_assume) {
+        k64_note_effect();
+        if (!nocode_wanted)
+            o(0x0b0f);  /* UD2. Do not fall through an unreachable path. */
+    }
+    vseti(VT_LOCAL, 0);
+    vtop->type.t = VT_VOID;
+}
+
 static uint64_t k64_hint_constant(int probability)
 {
     int saved = nocode_wanted;

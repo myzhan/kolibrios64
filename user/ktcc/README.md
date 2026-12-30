@@ -214,6 +214,15 @@ returns the pointer as `void *` and evaluates the optional integer
 offset. Alignment is a constant power of two in bytes. KTCC checks
 these hints without reordering branches or changing memory accesses.
 
+The preprocessor implements `__has_builtin(identifier)` in directives
+and ordinary C expressions. It recognizes KTCC's builtins, including
+the supported `__sync_` and `__atomic_` operations. Unknown identifiers
+yield zero. A wrapper macro can expand an alias before querying it.
+Clang's `__builtin_assume(condition)` checks a scalar expression
+without evaluating it. KTCC does not optimize based on that promise.
+`__builtin_trap()` and `__builtin_unreachable()` emit x86 UD2 when
+evaluated. Reaching either instruction faults the calling program.
+
 GNU x86 CPU dispatch works in executables, freestanding code and
 libtcc. `__builtin_cpu_init()` probes the CPU and
 `__builtin_cpu_supports("sse2")` queries the executing CPU each

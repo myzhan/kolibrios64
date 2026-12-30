@@ -1174,6 +1174,10 @@ LIBTCCAPI TCCState *tcc_new(void)
     define_push(TOK___FILE__, MACRO_OBJ, NULL, NULL);
     define_push(TOK___DATE__, MACRO_OBJ, NULL, NULL);
     define_push(TOK___TIME__, MACRO_OBJ, NULL, NULL);
+    /* A function-like builtin has the usual argument list, but a
+       null replacement list, unlike an empty user-defined macro. */
+    define_push(TOK_K64_HAS_BUILTIN, MACRO_FUNC, NULL,
+                sym_push2(&define_stack, tok_alloc("x", 1)->tok | SYM_FIELD, 0, 0));
 
     /* define __TINYC__ 92X  */
     a = 0; b = 9; c = 26;

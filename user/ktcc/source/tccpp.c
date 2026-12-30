@@ -1396,7 +1396,7 @@ ST_INLN void define_push(int v, int macro_type, TokenString *str, Sym *first_arg
 
     if (str) {
         s = define_find(v);
-        if (s && !macro_is_equal(s->d, str->str))
+        if (s && (!s->d || !macro_is_equal(s->d, str->str)))
             tcc_warning("%s redefined", get_tok_str(v, NULL));
     }
 
@@ -3203,6 +3203,18 @@ static int next_argstream(Sym **nested_list, int can_read_stream, TokenString *w
     }
 }
 
+/* The generated __builtin_, __atomic_ and __sync_ token block
+   contains only implemented operations. Do not claim arbitrary
+   names by prefix or report C keywords or PE-only varargs. */
+static int k64_has_builtin(int id)
+{
+    return (id >= TOK_builtin_types_compatible_p && id <= TOK_builtin_expect) ||
+           id == TOK_builtin_choose_expr ||
+           (id >= TOK_K64_ALLOCA && id <= TOK_K64_ALLOCA_MAX) ||
+           (id >= TOK_builtin_bswap16 && id <= TOK_builtin_trap) ||
+           id == TOK_builtin_va_arg_types;
+}
+
 /* do macro substitution of current token with macro 's' and add
    result to (tok_str,tok_len). 'nested_list' is the list of all
    macros we got inside to avoid recursing. Return non zero if no
@@ -3345,6 +3357,21 @@ static int macro_subst_tok(
             }
 
             parse_flags = saved_parse_flags;
+
+            /* Query the unexpanded identifier. A wrapper macro can
+               expand its own arguments before it calls this builtin. */
+            if (s->v == TOK_K64_HAS_BUILTIN && !s->d) {
+                int *p = args->d;
+                if (*p == TOK_NOSUBST)
+                    ++p;
+                if (*p < TOK_IDENT || p[1])
+                    tcc_error("__has_builtin requires a single identifier");
+                cstrval = k64_has_builtin(*p) ? "1" : "0";
+                tok_str_free(args->d);
+                sym_free(args);
+                t1 = TOK_PPNUM;
+                goto add_cstr1;
+            }
 
             /* now subst each arg */
             mstr = macro_arg_subst(nested_list, mstr, args);

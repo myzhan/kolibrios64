@@ -132,6 +132,7 @@
      DEF(TOK_builtin_frame_address, "__builtin_frame_address")
      DEF(TOK_builtin_return_address, "__builtin_return_address")
      DEF(TOK_builtin_expect, "__builtin_expect")
+     DEF(TOK_K64_HAS_BUILTIN, "__has_builtin")
      DEF(TOK_K64_GENERIC, "_Generic")
      DEF(TOK_K64_COMPLEX, "_Complex")
      DEF(TOK_builtin_choose_expr, "__builtin_choose_expr")
@@ -256,6 +257,9 @@
      DEF(TOK_builtin_prefetch, "__builtin_prefetch")
      DEF(TOK_builtin_assume_aligned, "__builtin_assume_aligned")
      DEF(TOK_builtin_expect_with_probability, "__builtin_expect_with_probability")
+     DEF(TOK_builtin_assume, "__builtin_assume")
+     DEF(TOK_builtin_unreachable, "__builtin_unreachable")
+     DEF(TOK_builtin_trap, "__builtin_trap")
 #ifdef TCC_TARGET_X86_64
 #ifdef TCC_TARGET_PE
      DEF(TOK_builtin_va_start, "__builtin_va_start")
