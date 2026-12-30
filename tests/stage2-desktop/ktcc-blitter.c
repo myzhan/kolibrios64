@@ -5,6 +5,29 @@
 
 static uint32_t pixels[8][14];
 
+static void odd_reverse(void)
+{
+    /* Match the assembly probe even when the linker moves this array.
+       The low row's first BGRX pixel straddles a 4 KiB boundary. */
+    static unsigned char storage[4096 + 3*137];
+    unsigned char *rows = storage + ((4093u - (uintptr_t)storage) & 4095u);
+    for (unsigned y = 0; y < 3; ++y)
+        for (unsigned x = 0; x < 33; ++x) {
+            uint32_t color = 0x8100f100u + (33*y+x)*0x10101u;
+            for (unsigned i = 0; i < 4; ++i)
+                rows[y*137+x*4+i] = (unsigned char)(color >> (8*i));
+        }
+    ksys_blitter_params_t p = {0};
+    p.dst_x = 257;
+    p.dst_y = 103;
+    p.src_w = p.dst_w = 33;
+    p.src_h = p.dst_h = 3;
+    p.bitmap = rows + 2*137;
+    p.pitch = (uint32_t)-137;
+    _ksys_blitter(KSYS_BLIT_CLIENT_RELATIVE, &p);
+    _ksys_blitter(KSYS_BLIT_CLIENT_RELATIVE, &p);
+}
+
 static void copy(uint32_t flags, int dx, int dy, unsigned w, unsigned h,
                  int sx, int sy, const void *data, int pitch)
 {
@@ -39,6 +62,7 @@ int main(void)
     copy(KSYS_BLIT_COPY, 100, 22, 6, 7, 3, 0, pixels, 56);
     copy(client, 317, 198, UINT32_MAX, UINT32_MAX, 1, 2, pixels, 56);
     copy(UINT32_MAX, 40, 50, 9, 6, 4, 5, pixels[7], -56);
+    odd_reverse();
 
     /* Invalid inputs must leave every previously drawn pixel untouched. */
     _ksys_blitter(client, NULL);
