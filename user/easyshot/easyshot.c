@@ -21,9 +21,11 @@ qword deadline;
 char save_path[4096]="/", save_file_name[4096], selected[4096];
 // Original LANG_RUS captions, with UTF-8 status text and file paths.
 bool ru;
-enum { READY, RECORDING, NO_DIR, EXHAUSTED, WRITE_ERROR, HIDE_ERROR, TOO_LONG, SAVED };
+enum { READY, RECORDING, NO_DIR, EXHAUSTED, WRITE_ERROR, HIDE_ERROR, TOO_LONG, SAVED, COPIED, COPY_ERROR };
 int status=READY;
 const char *StatusText() {
+    if (status==COPIED) return ru ? "Снимок скопирован" : "Image copied to clipboard.";
+    if (status==COPY_ERROR) return ru ? "Ошибка копирования" : "Clipboard copy failed.";
     if (status==SAVED) return save_file_name;
     if (status==RECORDING) return ru ? "Запись кадров экрана" : "Recording desktop frames";
     if (status==NO_DIR) return ru ? "Папка для сохранения не существует!" : "Saving directory not found";
@@ -76,6 +78,8 @@ void DrawWindow() {
     for (int i=0;i<=2;i++) DrawBar(PD+210,i*5+PD+9,15,2,sc.button_text);
     DrawPathUTF8(PD,35+PD,(int)frame_w-2*PD,1,sc.work_text,StatusText(),1,sc.light);
     if (show_settings) {
+        WriteTextUTF8(PD,SETTINGS_Y-26,0x90,sc.work_text,
+            ru ? "Ctrl+C: снимок без настроек" : "Ctrl+C copies when settings are closed");
         WriteTextUTF8(PD,SETTINGS_Y,0x90,sc.work_text,ru ? "Задержка в секундах" : "Delay in seconds");
         DrawCaptButton(192,SETTINGS_Y-6,28,24,BTN_LESS,sc.button,sc.button_text,"-");
         WriteText(232,SETTINGS_Y,0x90,sc.work_text,itoa(delay));
@@ -125,11 +129,17 @@ bool MakeScreenshot() {
     return true;
 }
 
-void EventScreenshotClick() {
+void EventScreenshotClick(bool clipboard) {
     if (recording) return;
     if (cmm_call(13,15,1,0,0)) { status=HIDE_ERROR; return; }
     cmm_call(15,0,delay*100+1,0,0);
-    MakeScreenshot();
+    if (clipboard) {
+        status=COPY_ERROR;
+        if (!cmm_call(13,12,0,0,0)) {
+            if (!cmm_call(13,223,0,0,0)) status=COPIED;
+            cmm_call(13,14,0,0,0);
+        }
+    } else MakeScreenshot();
     cmm_call(13,15,0,0,0);
 }
 void NextFrame() {
@@ -161,6 +171,9 @@ void main() {
         cmm_call(0,MakeScreenshot() ? 0 : 1,0,0,0);
         return;
     }
+    // Prefer the original temporary volume when it has been mounted.
+    if ((cmm_call(13,73,0,0,0)&1) && dir_exists("/tmp0/1"))
+        edit_box_set_text stdcall (#edit_save, "/tmp0/1");
     ru=(byte)cmm_call(13,115,0,0,0)==3;
     SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON+EVM_MOUSE);
     loop() {
@@ -173,7 +186,7 @@ void main() {
         if (event==evButton) {
             int id=GetButtonID();
             if (id==1) ExitProcess();
-            if (id==BTN_SCREENSHOT) EventScreenshotClick();
+            if (id==BTN_SCREENSHOT) EventScreenshotClick(false);
             if (id==BTN_RECORD) EventRecordingClick();
             if (id==BTN_SETTINGS) show_settings=!show_settings;
             if (id==BTN_CHOOSE_SAVING_PATH) EventChooseSavePathClick();
@@ -182,7 +195,9 @@ void main() {
         } else if (event==evKey) {
             GetKey();
             if (key_scancode==SCAN_CODE_ESC) ExitProcess();
-            if (key_scancode==SCAN_CODE_ENTER) EventScreenshotClick();
+            if (key_scancode==SCAN_CODE_ENTER) EventScreenshotClick(false);
+            else if (key_scancode==46 && !show_settings && (key_modifier&(KEY_LCTRL|KEY_RCTRL)))
+                EventScreenshotClick(true);
             else if (key_scancode==64) ru=!ru;
             else if (key_scancode==60) EventRecordingClick();
             else if (key_scancode==72 || key_scancode==80) ChangeDelay(key_scancode==72 ? 1 : -1);
