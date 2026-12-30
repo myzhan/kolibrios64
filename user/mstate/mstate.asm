@@ -26,6 +26,10 @@ binary      rb 11
 hexadecimal rb 9
 extended    rb 9
 report      rd 1
+press_mask  rd 1
+lift_mask   rd 1
+press_text  rb 9
+lift_text   rb 9
 wheel       rd 1
 wheel_text  rb 9
 end virtual
@@ -45,9 +49,20 @@ end macro
 start:
         cld
         set_native_caption caption
+        ; Center the complete window in the current logical desktop.
+        mov     edi,SYSTEM_SCREEN_INFO
+        mov     eax,SYS_SYSTEM
+        syscall
+        movzx   edx,ax
+        sub     edx,CLIENT_W
+        shr     edx,1
+        shr     eax,16
+        sub     eax,CLIENT_H+24
+        shr     eax,1
+        shl     eax,16
+        or      edx,eax
         mov     edi,SYSTEM_WINDOW_PLACE
         mov     esi,CLIENT_W or (CLIENT_H shl 16)
-        mov     edx,((1024-CLIENT_W)/2) or (((768-CLIENT_H-24)/2) shl 16)
         xor     r10d,r10d
         mov     eax,SYS_SYSTEM
         syscall
@@ -68,16 +83,29 @@ start:
         syscall
         cmp     ebx,edx
         jne     .update
+        cmp     [press_mask],r8d
+        jne     .update
+        cmp     [lift_mask],r9d
+        jne     .update
         cmp     eax,[report]
         je      .wait
 .update:
         mov     [report],eax
+        mov     [press_mask],r8d
+        mov     [lift_mask],r9d
         mov     ebx,edx
         call    paint
 .wait:
-        xor     edi,edi
+        ; Wake on client presses or motion. Button changes outside the
+        ; client and the global wheel have no dedicated wait event.
+        mov     edi,EVENT_POINTER or EVENT_AUX_POINTER or EVENT_POINTER_MOVE
         mov     esi,2
         mov     eax,SYS_WAIT_EVENT
+        syscall
+        test    eax,EVENT_POINTER or EVENT_AUX_POINTER
+        jz      .sample
+        mov     edi,POLL_CLIENT
+        mov     eax,SYS_POLL
         syscall
         jmp     .sample
 .exit:
@@ -113,7 +141,17 @@ paint:
         lea     rdi,[wheel_text+7]
         mov     eax,[wheel]
         call    hex_value
-        canvas_text 38,160,PAPER,buttons_heading
+        lea     rdi,[press_text+7]
+        mov     eax,[press_mask]
+        call    hex_value
+        lea     rdi,[lift_text+7]
+        mov     eax,[lift_mask]
+        call    hex_value
+        canvas_text 38,128,PAPER,buttons_heading
+        canvas_text 30,144,PAPER,press_heading
+        canvas_text 94,144,PAPER,press_text
+        canvas_text 30,160,PAPER,lift_heading
+        canvas_text 94,160,PAPER,lift_text
         canvas_text 38,176,PAPER,binary_heading
         canvas_text 78,176,PAPER,binary
         canvas_text 38,192,PAPER,hex_heading
@@ -140,6 +178,8 @@ hex_value:
 caption         db 'MouseState'
 .end:           db 0
 buttons_heading db 'Buttons state:',0
+press_heading   db 'down: 0x',0
+lift_heading    db '  up: 0x',0
 binary_heading  db 'bin: ',0
 hex_heading     db 'hex: 0x',0
 ext_heading     db 'ext: 0x',0
