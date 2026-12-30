@@ -832,6 +832,8 @@ void main() {
             for ch in origin+path:
                 ui.key(HTTP['KEYS'].get(ch,ch))
         def choose_folder():
+            # The destination button overlaps the picker title in the next frame.
+            ui.move(996,698)
             ui.wait('DL folder picker',lambda f:picker_visible(f,'Choose folder'))
         def download_ready():
             ui.wait('DL ready',text(125+dx,198+dy,'Ready to download',bg='ddd7cf'))
