@@ -31,7 +31,7 @@
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1390 轮复验固定路径及快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1391 轮复验固定路径及快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -49,11 +49,11 @@
 
 ### 从原版路径运行的开发工具抽验
 
-本地 QEMU 从 26 个原版开发路径中的 15 个启动程序并完成下表操作，覆盖 57.7%。上一轮为 12/26，本轮新增 3 个，还缺 11 个。分母来自 `PROGRAM-PATHS.csv` 中 `programs/develop/` 的固定路径。该数字只统计下表列出的专项，其他路径有待汇总及复验。每项只说明本次主操作的结果，完整行为对照仍待验。
+本地 QEMU 从 26 个原版开发路径中的 26 个启动程序并完成下表操作，覆盖 100.0%。上一轮为 15/26，本轮新增 11 个。分母来自 `PROGRAM-PATHS.csv` 中 `programs/develop/` 的固定路径。该数字只统计下表列出的开发工具专项，其余 217 个非开发路径另行跟踪。每项只说明本次主操作的结果，完整行为对照仍待验。
 
 | 路径 | 验证行为 | 结果 |
 | --- | --- | --- |
-| `/SYS/DEVELOP/FASM` | 生成 ELF64，并在输入有错时保留成功产物 | 通过 |
+| `/SYS/DEVELOP/FASM` | 生成 ELF64，输入有错时保留成功产物，另验桌面 --cli 在没有短路径时输出完全相同的对象 | 通过 |
 | `/KOLIBRIOS/DEVELOP/UTILS/OBJCONV` | 将该对象转换成 AMD64 COFF 再转回 ELF64，保留可链接符号 | 通过 |
 | `/KOLIBRIOS/DEVELOP/TCC/TCC` | C 调用转换后的汇编函数，传入 4,294,967,303，返回 8,589,934,599，编译错误不破坏原程序 | 通过 |
 | `/KOLIBRIOS/DEVELOP/C--/C--` | 编译 Base64 工具，编码上一步的程序，逐字节比对并验证缺失文件报错 | 通过 |
@@ -68,8 +68,25 @@
 | `/SYS/TINYPAD` | 用 KTCC 编译单个 C 源文件，定位错误、修正并运行，另验跨标签保存、头文件诊断与 KolDbg 加载符号 | 通过 |
 | `/SYS/DEVELOP/ENTROPYV` | 区分前缀相同的长路径，检查直方图、缺参及读文件错误，重载失败时保留原结果 | 通过 |
 | `/SYS/DEVELOP/CHARSETS` | 鼠标翻页、放大和读键，用 ClipView 核对字符及扫描码的十进制、十六进制四条记录 | 通过 |
+| `/SYS/DEVELOP/CEDIT` | 双向移动多行、缩进与反缩进、整组撤销重做、书签跟随，保存 UTF-8 和 CP866 文件并验证容量不足时原文不变 | 通过 |
+| `/SYS/DEVELOP/MSTATE` | 居中打开，按下和释放五个 USB 鼠标按钮，核对复合状态、变化掩码及双向滚轮 | 通过 |
+| `/SYS/DEVELOP/SCANCODE` | 字节及组合视图、16 条历史、Esc、E0 扩展键、E1 Pause、Ctrl 和 NumLock 状态 | 通过 |
+| `/KOLIBRIOS/DEVELOP/EXAMPLES/CIRCLE` | 核对 128×128 全部像素、透明区和按钮边界，普通按键不关闭，点击蓝色按钮后恢复背景 | 通过 |
+| `/KOLIBRIOS/DEVELOP/EXAMPLES/THREAD` | 创建 16 个窗口，测试线程上限、独立进程及主窗口关闭后由工作线程继续创建窗口 | 通过 |
+| `/KOLIBRIOS/3D/TEST_GLU1` | 核对三色材质、点线面模式、旋转、拖动和缩放复原 | 通过 |
+| `/KOLIBRIOS/3D/TEST_GLU2` | 核对三色材质、点线面模式、旋转、拖动和缩放复原 | 通过 |
+| `/KOLIBRIOS/3D/TEXTURES1` | 地球贴图、经线、旋转、工具栏与键盘缩放，退出后恢复桌面 | 通过 |
+| `/SYS/3D/GEARS` | 三组齿轮着色与动画，暂停、转动相机、缩放、继续及退出 | 通过 |
+| `/KOLIBRIOS/3D/INFO3DS/INFO3DS` | 编辑块树、启动独立坐标窗口、修改及平均顶点坐标，保存新文件并逐字节核对两个 3DS 文件 | 通过 |
+| `/KOLIBRIOS/3D/INFO3DS/INFO3DS_U` | 切换材质、平滑着色和线框模式，核对预览恢复 | 通过 |
 
-前四项由 [develop-paths](../tests/stage2-desktop/check-develop-paths.py) 在同一台客机中依次运行 10 条命令。其余项目见 [h2d2b](../tests/stage2-desktop/check-h2d2b.py)、[cobj-coff](../tests/stage2-desktop/check-cobj-coff.py)、[tinybas](../tests/stage2-desktop/check-tinybas.py)、[console-examples](../tests/stage2-desktop/check-console-examples.py)、[mtdbg-ktcc](../tests/stage2-desktop/check-mtdbg-ktcc.py)、[koldbg](../tests/stage2-desktop/check-koldbg.py)、[heed](../tests/stage2-desktop/check-heed.py)、[tinypad-ktcc](../tests/stage2-desktop/check-tinypad-ktcc.py) 和 [entropyview-charsets](../tests/stage2-desktop/check-entropyview-charsets.py)。`python3 tools/porting-score.py --remaining` 对照 CSV 核对路径、去重并列出未记录的路径。运行该命令只复算已有记录，不启动客机。
+前四项由 [develop-paths](../tests/stage2-desktop/check-develop-paths.py) 在同一台客机中依次运行 10 条命令。另起客机检查桌面 FASM 通过终端重新启动的路径。其余项目见 [h2d2b](../tests/stage2-desktop/check-h2d2b.py)、[cobj-coff](../tests/stage2-desktop/check-cobj-coff.py)、[tinybas](../tests/stage2-desktop/check-tinybas.py)、[console-examples](../tests/stage2-desktop/check-console-examples.py)、[mtdbg-ktcc](../tests/stage2-desktop/check-mtdbg-ktcc.py)、[koldbg](../tests/stage2-desktop/check-koldbg.py)、[heed](../tests/stage2-desktop/check-heed.py)、[tinypad-ktcc](../tests/stage2-desktop/check-tinypad-ktcc.py)、[entropyview-charsets](../tests/stage2-desktop/check-entropyview-charsets.py)、[cedit-path](../tests/stage2-desktop/check-cedit-path.py)、[mstate-scancode](../tests/stage2-desktop/check-mstate-scancode.py)、[circle](../tests/stage2-desktop/check-circle.py)、[thread](../tests/stage2-desktop/check-thread.py) 和 [develop-3d](../tests/stage2-desktop/check-develop-3d.py)。`python3 tools/porting-score.py --remaining` 对照 CSV 核对路径、去重并列出未记录的路径。运行该命令只复算已有记录，不启动客机。
+
+### 在同一版内核上复验 26 个开发路径
+
+完成开发构建后，可运行 `python3 tools/check-develop-workflows.py --bin-dir build/fasm2 --jobs 2`。默认从同级 `kolibrios` 仓库读取原版参考文件。指定其他目录时，将 `K64_KTCC_REFERENCE` 指向相同目录结构中的 `programs/develop/ktcc`，保留 `data/common` 下的对象和原版 libunicode 源码。测试不需要制作真机镜像。
+
+脚本核对 CSV 中的开发程序清单，调用 15 个 QEMU 专项，分别保存日志。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
 
 ## 逐项验收记录
 
