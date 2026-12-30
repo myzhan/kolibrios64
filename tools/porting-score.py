@@ -64,6 +64,7 @@ def main():
     args = parser.parse_args()
     counts = {group: Counter() for group in GROUPS}
     checks = None
+    sources = {"自动": Counter(), "手工": Counter()}
     if args.logs:
         revision, suites, checks = load(args.logs)
         print(f'CI {sum(checks.values())}/{len(checks)}  {revision}')
@@ -86,6 +87,7 @@ def main():
             state = '失败' if False in results else '待验' if None in results else '通过'
             if state != recorded:
                 print(f'{group} {title} {recorded} → {state}')
+        sources["手工" if evidence.startswith("手工") else "自动"][state] += 1
         counts[group][state] += 1
     total = Counter()
     for group, values in counts.items():
@@ -93,6 +95,8 @@ def main():
             raise ValueError(f'{group} v1 必须有 10 项')
         total.update(values)
         print(f"{group} {values['通过']}/10  失败 {values['失败']}  待验 {values['待验']}")
+    for source, values in sources.items():
+        print(f"{source} 通过 {values['通过']}/{sum(values.values())}  失败 {values['失败']}  待验 {values['待验']}")
     print(f"合计 {total['通过']}/50  失败 {total['失败']}  待验 {total['待验']}  {total['通过']*2}/100")
 
 

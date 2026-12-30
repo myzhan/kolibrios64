@@ -23,10 +23,24 @@ def entries(path):
     return set(ENTRY.findall(text))
 
 
+def test_references(directory):
+    # Count only spelled-out call sites in the desktop C fixtures. Ignore
+    # comments, strings and character constants, including escaped quotes.
+    skip = re.compile(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', re.S)
+    calls = re.compile(r'\b(_ksys_\w+)\s*\(')
+    references = set()
+    for path in directory.glob('*.c'):
+        source = skip.sub(' ', path.read_text().replace('\\\n', ''))
+        references.update(calls.findall(source))
+    return references
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--upstream', type=Path, default=ROOT.parent / 'kolibrios')
     parser.add_argument('--unmatched', action='store_true', help='list missing names')
+    parser.add_argument('--test-references', action='store_true',
+                        help='count references in desktop C fixtures, without inferring execution')
     args = parser.parse_args()
     original = entries(args.upstream / 'programs/develop/ktcc/libc.obj/include/sys/ksys.h')
     manifest = json.loads((ROOT / 'user/desktop-manifest.json').read_text())
@@ -39,6 +53,14 @@ def main():
     print(f'Original sys/ksys.h: {len(original)} named entries')
     print(f'Installed K64 headers: {len(original & native)} matching names, '
           f'{len(missing)} unmatched')
+    if args.test_references:
+        references = test_references(ROOT / 'tests/stage2-desktop')
+        absent = original - references
+        print(f'Desktop C test sources: {len(original & references)}/{len(original)} '
+              f'names in call syntax, {len(absent)} unreferenced')
+        if args.unmatched:
+            for entry in sorted(absent):
+                print(f'No C test reference: {entry}')
     if args.unmatched:
         for entry in sorted(missing):
             print(entry)
