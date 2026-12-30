@@ -11,7 +11,9 @@ video_dispatch:
         xor     ebx,ebx
         cmp     eax,VIDEO_HELPER_BYTES
         jb      .out
-        ; Tile composition touches WB memory only, independent of GOP PAT.
+        ; Client uploads and tile composition touch only WB memory.
+        cmp     byte [video_scan_task],VIDEO_SCAN_UPLOAD
+        je      .lanes
         cmp     byte [video_scan_task],VIDEO_SCAN_TILES
         je      .lanes
         cmp     byte [video_gop_wc],1
@@ -135,6 +137,10 @@ video_join:
 .skip:
         test    ebx,ebx
         jnz     .next
+        ; A client upload is not a compose or output job. Even an
+        ; unchanged submission can use helpers without creating a frame.
+        cmp     byte [video_scan_task],VIDEO_SCAN_UPLOAD
+        je      .done
         ; Count only helpers that completed work. Composition can run
         ; several jobs before one presentation, so keep its peak per job.
         cmp     byte [video_scan_task],VIDEO_SCAN_TILES

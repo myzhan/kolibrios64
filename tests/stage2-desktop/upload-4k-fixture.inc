@@ -64,6 +64,8 @@ fixture_upload_4k:
         jne     .bad
         cmp     dword [fixture_upload_bytes],0
         jne     .bad
+        cmp     dword [fixture_upload_helpers],0
+        jne     .bad
         cmp     qword [app_blit_count],0
         jne     .bad
         mov     byte [fixture_upload_fault],0
@@ -84,6 +86,12 @@ fixture_upload_4k:
         jne     .bad
         cmp     byte [rbp+window_dirty],0
         jne     .bad
+        ; A helper must have compared actual pixels. Upload activity
+        ; must never leak into the recorded output or composition counts.
+        cmp     dword [fixture_upload_helpers],0
+        je      .bad
+        cmp     dword [fixture_upload_helpers],VIDEO_MAX_HELPERS
+        ja      .bad
         ; Opposite ends of the same row, including an X-only difference.
         mov     rdi,[rbp+window_pixels]
         xor     byte [rdi+(123*3840+17)*4+3],1
@@ -105,6 +113,28 @@ fixture_upload_4k:
         repe    cmpsd
         jne     .bad
         call    .verify
+        ; Replay on the BSP with the same aliases and destinations.
+        mov     byte [app_smp_enabled],0
+        mov     byte [rbp+window_dirty],0
+        mov     rdi,[rbp+window_pixels]
+        xor     byte [rdi+(123*3840+17)*4+3],1
+        xor     dword [rdi+(123*3840+3823)*4],0xabcd
+        call    .submit
+        mov     byte [app_smp_enabled],1
+        test    rax,rax
+        jnz     .bad
+        cmp     dword [fixture_upload_helpers],0
+        jne     .bad
+        cmp     dword [fixture_upload_bytes],128
+        jne     .bad
+        cmp     byte [rbp+window_dirty],3
+        jne     .bad
+        lea     rsi,[.rectangles]
+        lea     rdi,[rbp+window_damage_x]
+        mov     ecx,8
+        repe    cmpsd
+        jne     .bad
+        call    .verify
         lea     rsi,[.ok]
         call    com1_puts
         mov     byte [fixture_upload_active],0
@@ -117,12 +147,23 @@ fixture_upload_4k:
         app_leave
         ret
 .submit:
+        mov     dword [fixture_upload_helpers],0
         mov     dword [fixture_upload_bytes],0
         mov     dword [fixture_upload_count],0
         mov     byte [desktop_scene_changed],0
         mov     rcx,r12
         sub     rsp,40
+        mov     eax,[video_frame_helpers]
+        mov     [rsp+32],eax
+        mov     eax,[video_tile_helpers]
+        mov     [rsp+36],eax
         call    app_h_blit
+        mov     edx,[rsp+32]
+        cmp     edx,[video_frame_helpers]
+        jne     .bad
+        mov     edx,[rsp+36]
+        cmp     edx,[video_tile_helpers]
+        jne     .bad
         add     rsp,40
         cmp     dword [fixture_upload_count],8100
         jne     .bad

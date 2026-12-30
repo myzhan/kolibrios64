@@ -88,7 +88,16 @@ app_task_running:     dq 0
 app_thread_running:   dq 0
 app_window_running:   dq 0
 ; At most one partial head plus ceil(row bytes / page) spans per row.
+app_upload_source:    dq 0
+app_upload_step:      dq 0
+app_upload_target:    dq 0
+app_upload_pitch:     dd 0
+app_upload_width:     dd 0
 app_upload_last:      dq 0
+app_upload_stripes:   rq (DISPLAY_MAX_HEIGHT+VIDEO_STRIPE_ROWS-1)/VIDEO_STRIPE_ROWS
+; Two dword row bounds and a 256-bit mask, one cache line per band.
+align 64
+app_upload_bands:     rq 8*((DISPLAY_MAX_HEIGHT+7)/8)
 app_upload_pages:     rq DISPLAY_MAX_HEIGHT*(1+(DISPLAY_MAX_WIDTH*4+4095)/4096)
 app_shared_futex_queue: dq app_shared_futex_queue, app_shared_futex_queue
 app_futex_serial:     dq 0

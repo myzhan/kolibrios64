@@ -43,11 +43,22 @@ def reference():
     return canvas
 
 
-def check(work, bin_dir):
+def wide_reference():
+    canvas = bytearray.fromhex('294689') * (720 * 307)
+    for y in range(297):
+        start = ((y+5)*720+3)*3
+        row = b''.join((((296-y)*711+x)*0x192d65 & 0xffffff).to_bytes(3, 'big')
+                       for x in range(711))
+        canvas[start:start+len(row)] = row
+    return canvas
+
+
+def check(work, bin_dir, wide=False):
     fork = Path(os.environ.get('FASM2_DIR', ROOT.parent / 'fasm2')).resolve()
     assembler = os.environ.get('FASMG', fork / 'build/fasm2-bootstrap/fasmg-macos-x64')
     probe = work / 'blitter.bin'
-    subprocess.run([assembler, "-iInclude 'fasm2.inc'", HERE / 'blitter-probe.asm', probe],
+    flags = ['-iWIDE_UPLOAD = 1'] if wide else []
+    subprocess.run([assembler, *flags, "-iInclude 'fasm2.inc'", HERE / 'blitter-probe.asm', probe],
                    env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     disk = work / 'test.img'
@@ -65,15 +76,19 @@ def check(work, bin_dir):
             raise ValueError(f'blitter probe failed at stage {status!r}')
         return True
 
-    with HW['machine'](guest, bin_dir, serial=f'file:{serial}', cpus=2, drives=(drive,),
+    with HW['machine'](guest, bin_dir, serial=f'file:{serial}', cpus=4 if wide else 2, drives=(drive,),
                        devices=('virtio-blk-pci,drive=desktop',)):
         HW['wait_frame'](guest, 'boot', lambda _: serial.is_file() and
                          'K64-FOUNDATION-OK' in serial.read_text())
         Desktop(guest).key('meta_l-r')
         HW['wait_frame'](guest, 'blitter-status', done)
-        expected = reference()
+        expected = wide_reference() if wide else reference()
+        area = (110, 48, 720, 307) if wide else (110, 134, 320, 200)
         HW['wait_frame'](guest, 'blitter-pixels',
-                         lambda frame: HW['crop'](frame, 110, 134, 320, 200) == expected)
+                         lambda frame: HW['crop'](frame, *area) == expected)
+    if wide:
+        print('PASS: four CPUs, real user pages, reversed 2851-byte pitch, partial stripe and borders')
+        return
     print('PASS: native 73 clipping, frame and client origins, reversed odd pitch, split pixels and guards')
 
 
@@ -83,3 +98,5 @@ if __name__ == '__main__':
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-blitter.', dir='/tmp') as temp:
         check(Path(temp), args.bin_dir.resolve())
+    with tempfile.TemporaryDirectory(prefix='k64-wide-blitter.', dir='/tmp') as temp:
+        check(Path(temp), args.bin_dir.resolve(), wide=True)

@@ -9,7 +9,11 @@ org APP_BASE
         dq 0
 
 virtual at 0x100600000
-base rd 320*200
+if defined WIDE_UPLOAD
+        base rd 720*307
+else
+        base rd 320*200
+end if
 stage rb 1
 end virtual
 
@@ -25,6 +29,58 @@ macro blit tag,params,flags,status
 end macro
 
 start:
+if defined WIDE_UPLOAD
+        ; A real, non-page-aligned bottom-up bitmap spanning nineteen
+        ; stripes. Leave the original packed BLIT visible on every edge.
+        source_start = 0x1006dfffd
+        source_pitch = 2851
+        assert source_start > stage
+        assert source_start + source_pitch*297 < 0x100800000
+        mov     byte [stage],'W'
+        mov     edi,SYSTEM_WINDOW_PLACE
+        mov     esi,720 or (307 shl 16)
+        mov     edx,110 or (24 shl 16)
+        xor     r10d,r10d
+        mov     eax,13
+        syscall
+        test    rax,rax
+        jnz     report
+        lea     rdi,[base]
+        mov     ecx,720*307
+        mov     eax,0x294689
+        rep stosd
+        lea     rdi,[base]
+        mov     esi,CLIENT_X
+        mov     edx,CLIENT_Y
+        mov     r10d,720
+        mov     r8d,307
+        mov     eax,SYS_BLIT
+        syscall
+        test    rax,rax
+        jnz     report
+        mov     rdi,source_start
+        mov     edx,297
+        xor     ecx,ecx
+.line:
+        lea     rsi,[rdi+711*4]
+.pixel:
+        imul    eax,ecx,0x192d65
+        stosd
+        inc     ecx
+        cmp     rdi,rsi
+        jb      .pixel
+        add     rdi,source_pitch-711*4
+        dec     edx
+        jnz     .line
+        blit 'R',wide_reverse,BLIT_CLIENT_RELATIVE,0
+        blit 'S',wide_reverse,BLIT_CLIENT_RELATIVE,0
+        mov     byte [stage],'0'
+        jmp     report
+wide_reverse:
+        dd 3,5,711,297,0,0,711,297
+        dq source_start+296*source_pitch
+        dd -source_pitch,0
+else
         mov     byte [stage],'P'
         mov     edi,SYSTEM_WINDOW_PLACE
         mov     esi,320 or (200 shl 16)
@@ -84,6 +140,7 @@ start:
         blit 'B',reserved,BLIT_CLIENT_RELATIVE,-1
         blit 'C',bad_tail,BLIT_CLIENT_RELATIVE,-11
         mov     byte [stage],'0'
+end if
 report:
         xor     edi,edi
         lea     rsi,[result]

@@ -183,8 +183,26 @@ def check(work, bin_dir):
          + (HERE/'scale-4k-fixture.inc').read_text()
          + (HERE/'regions-4k-fixture.inc').read_text()
          + (HERE/'scaled-stripes-fixture.inc').read_text() + 'video_gop_present:'),
+        # A loaded host can run the entire BSP in one timeslice before
+        # scheduling the first AP. During the synthetic parity checks
+        # only, let one offered lane claim real rows first. No fake
+        # completions or helper counts, and no waiting in live frames.
+        ('video/parallel.inc', '.out:\n        mov     eax,ebx', '''.out:
+        test    ebx,ebx
+        jz      .ready
+        cmp     byte [fixture_check_parallel],0
+        je      .ready
+        mov     ecx,1000000
+.wait_claim:
+        cmp     [video_smp_cursor],r12d
+        jne     .ready
+        pause
+        dec     ecx
+        jnz     .wait_claim
+.ready:
+        mov     eax,ebx'''),
         ('drivers/video/gop-framebuffer.inc', '.seed:',
-         '.seed:\n        sub     rsp,40\n        call    fixture_compose\n        call    fixture_scale_4k\n        call    fixture_scaled\n        add     rsp,40'),
+         '.seed:\n        sub     rsp,40\n        mov     byte [fixture_check_parallel],1\n        call    fixture_compose\n        call    fixture_scale_4k\n        call    fixture_scaled\n        mov     byte [fixture_check_parallel],0\n        add     rsp,40'),
         (ggtt, 'call    pci_cfg_read', 'mov     eax,0x80'),
         (ggtt, 'mov     r14,CFL_GTT_VA', '''lea     r14,[fixture_gtt]
         cmp     qword [rsp+112],0x898000
@@ -292,12 +310,14 @@ def check(work, bin_dir):
         ('app/block-reserve.inc', 'app_block_resolve:', '''app_block_resolve:
         cmp     byte [fixture_upload_active],0
         jne     fixture_upload_resolve'''),
+        ('app/window-upload.inc', '        call    video_join',
+         '        call    video_join\n        mov     [fixture_upload_helpers],r8d'),
         ('app/window-upload.inc', '        movdqu  [rdi+r9],xmm0',
-         '        add     dword [fixture_upload_bytes],64\n        movdqu  [rdi+r9],xmm0'),
+         '        lock add dword [fixture_upload_bytes],64\n        movdqu  [rdi+r9],xmm0'),
         ('app/window-upload.inc', '        rep     movsb\n        pop     rdi',
-         '        add     [fixture_upload_bytes],ecx\n        rep     movsb\n        pop     rdi'),
+         '        lock add [fixture_upload_bytes],ecx\n        rep     movsb\n        pop     rdi'),
         ('app/window-upload.inc', '        rep     movsb\n        xor     eax,eax',
-         '        add     [fixture_upload_bytes],ecx\n        rep     movsb\n        xor     eax,eax'),
+         '        lock add [fixture_upload_bytes],ecx\n        rep     movsb\n        xor     eax,eax'),
         ('app/window-tiles.inc', '.compare:\n        lea     r8,[rsi+rbx*4]',
          '.compare:\n        lock inc dword [fixture_compared]\n        lea     r8,[rsi+rbx*4]'),
         ('app/window-damage.inc', 'app_client_span:', '''app_client_span:
@@ -398,6 +418,7 @@ align 8
 fixture_upload_active db 0
 fixture_upload_fault db 0
 align 4
+fixture_upload_helpers dd 0
 fixture_upload_count dd 0
 fixture_upload_bytes dd 0
 align 4096
@@ -420,6 +441,7 @@ fixture_bcs: rb 6*4096
 fixture_bcs_lines rb 3840*2160/16
 fixture_bad_line dd 0
 fixture_scale_checked db 0
+fixture_check_parallel db 0
 fixture_scale_task rb window_tid-window_mode+8
 align 4
 fixture_replay_pixels dd 0
@@ -672,7 +694,7 @@ fixture_regs rb 0xc5000'''),
         print('PASS serial/SMP composition, clipping, repeated paint, prior damage, sparse overflow, parallel drag frames',
               trace[burst_at:burst_end].count(b'CFL-COMPOSE-AP'))
         assert b'UPLOAD-4K-OK' in trace and b'UPLOAD-4K-FAIL' not in trace, trace[-700:]
-        print('PASS 4K BLIT, 8100 page walks, repeat 0 stores, two changes 128 bytes and no partial fault')
+        print('PASS 4K SMP and serial BLIT, 8100 page walks, repeat 0 stores, two changes 128 bytes and no partial fault')
         assert b'MOTION-4K-OK' in trace and b'MOTION-4K-FAIL' not in trace, trace[-700:]
         print('PASS 3817x997 motion, 29875 cold vs 364 warm, first reversal 728, 9 panel translations, live edits, edges and helper budget')
         assert b'REGIONS-4K-OK' in trace and b'REGIONS-4K-FAIL' not in trace, trace[-700:]

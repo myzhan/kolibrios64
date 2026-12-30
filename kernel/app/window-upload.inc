@@ -5,54 +5,175 @@
 ; dimensions, RDI = first destination, ESI = backing stride in bytes.
 assert DISPLAY_MAX_WIDTH <= 4096
 assert MM_PAGE_SIZE = 4096
+assert VIDEO_STRIPE_ROWS mod 8 = 0
 app_window_upload:
         cmp     ebx,DISPLAY_MAX_WIDTH
         ja      app_h_blit.einval
         cmp     ebp,DISPLAY_MAX_HEIGHT
         ja      app_h_blit.einval
         mov     r12,r13
-        mov     r15d,ebp
+        xor     r15d,r15d
         shl     ebx,2
         lea     r9,[app_upload_pages]
         mov     qword [app_upload_last],-1
 .check:
+        ; Signed pitch, clipping and split pixels make the number of
+        ; page spans per row variable. Index the validated list by stripe.
+        test    r15d,VIDEO_STRIPE_ROWS-1
+        jnz     .resolve
+        mov     eax,r15d
+        shr     eax,VIDEO_STRIPE_SHIFT
+        mov     [app_upload_stripes+rax*8],r9
+.resolve:
         mov     rcx,r12
         mov     edx,ebx
         call    app_check_range.collect
         test    eax,eax
         jnz     app_h_blit.out
         add     r12,r14
-        dec     r15d
-        jnz     .check
+        inc     r15d
+        cmp     r15d,ebp
+        jb      .check
 
-        ; A full repaint is already pending during surface creation.
-        ; Do not read the old backing in that case.
-        mov     rax,[app_window_running]
-        cmp     byte [rax+window_dirty],1
-        je      .direct
-        sub     rsp,144
-        movdqu  [rsp+80],xmm0
-        movdqu  [rsp+96],xmm1
-        movdqu  [rsp+112],xmm2
-        movdqu  [rsp+128],xmm3
-        movdqu  [rsp+144],xmm4
-        movdqu  [rsp+160],xmm5
-        mov     rcx,[rax+window_pixels]
+        ; No worker sees user VAs to dereference or consults a user
+        ; page table. The source VA only supplies the in-page offset.
+        mov     [app_upload_source],r13
+        mov     [app_upload_step],r14
+        mov     [app_upload_target],rdi
+        mov     [app_upload_pitch],esi
+        mov     [app_upload_width],ebx
+        mov     byte [video_scan_task],VIDEO_SCAN_UPLOAD
+        xor     r12d,r12d
+        mov     r13d,ebp
+        xor     r14d,r14d
+        xor     r15d,r15d
+        mov     eax,ebx
+        imul    eax,ebp
+        cmp     eax,VIDEO_HELPER_BYTES
+        jb      .serial
+        call    video_dispatch
+        test    eax,eax
+        jz      .serial
+        mov     ebx,eax
+        call    video_take_stripes
+        call    video_join
+        mov     ebx,[app_upload_width]
+        jmp     .collect
+.serial:
+        call    app_upload_range
+.collect:
+        ; Only the BSP publishes damage. Reduce in row order even when
+        ; helpers finished out of order, preserving the sparse merge order.
+        mov     rcx,[app_window_running]
+        cmp     byte [rcx+window_dirty],1
+        je      app_h_blit.done
         mov     rax,rdi
-        sub     rax,rcx
+        sub     rax,[rcx+window_pixels]
         xor     edx,edx
         div     esi
         shr     edx,2
-        mov     [rsp+32],edx            ; destination X
-        mov     [rsp+36],eax            ; destination Y
-        lea     r12,[app_upload_pages]
-        xor     r15d,r15d
+        mov     r12d,edx
+        mov     r13d,eax
+        lea     r15,[app_upload_bands]
+.reduce:
+        cmp     dword [r15],-1
+        je      .next
+        mov     rcx,r15
+        call    .publish
+.next:
+        add     r15,64
+        sub     ebp,8
+        ja      .reduce
+        jmp     app_h_blit.published
+
+; Merge contiguous groups in each eight-row band. Bound fragmentation by
+; joining everything after the seventh gap, then let the existing sparse
+; damage tracker combine adjacent bands and earlier calls.
+.publish:
+        app_enter
+        mov     rbp,rcx
+        mov     r14d,ebx
+        shr     r14d,2
+        add     ebx,63
+        shr     ebx,6
+        xor     esi,esi
+        mov     edi,APP_DAMAGE_LIMIT
+.scan:
+        bt      dword [rbp+16],esi
+        jc      .run
+        inc     esi
+        cmp     esi,ebx
+        jb      .scan
+        jmp     .done
+.run:
+        imul    r10d,esi,16
+        dec     edi
+        jnz     .extend
+        mov     esi,ebx
+        jmp     .emit
+.extend:
+        inc     esi
+        cmp     esi,ebx
+        jae     .emit
+        bt      dword [rbp+16],esi
+        jc      .extend
+.emit:
+        imul    r8d,esi,16
+        cmp     r8d,r14d
+        cmova   r8d,r14d
+        sub     r8d,r10d
+        add     r10d,r12d
+        mov     r11d,[rbp]
+        mov     r9d,[rbp+4]
+        sub     r9d,r11d
+        inc     r9d
+        add     r11d,r13d
+        call    app_window_present
+        cmp     esi,ebx
+        jb      .scan
+.done:
+        app_leave
+        ret
+
+; R12D:R13D = local row bounds, R14D = cumulative bytes assigned to
+; this CPU. Each stripe starts at an eight-row boundary. No two CPUs
+; write the same destination bytes or share a band record.
+app_upload_range:
+        mov     eax,r13d
+        sub     eax,r12d
+        imul    eax,[app_upload_width]
+        add     r14d,eax
+        app_enter
+        mov     ebp,r13d
+        mov     r15d,r12d
+        mov     ebx,[app_upload_width]
+        mov     esi,[app_upload_pitch]
+        mov     edi,esi
+        imul    edi,r15d
+        add     rdi,[app_upload_target]
+        mov     r14,[app_upload_step]
+        mov     r13,r14
+        imul    r13,r15
+        add     r13,[app_upload_source]
+        shr     r12d,VIDEO_STRIPE_SHIFT
+        mov     r12,[app_upload_stripes+r12*8]
+        mov     rax,[app_window_running]
+        cmp     byte [rax+window_dirty],1
+        je      .direct
+        sub     rsp,96
+        movdqu  [rsp+32],xmm0
+        movdqu  [rsp+48],xmm1
+        movdqu  [rsp+64],xmm2
+        movdqu  [rsp+80],xmm3
+        movdqu  [rsp+96],xmm4
+        movdqu  [rsp+112],xmm5
+        lea     r11,[app_upload_bands+r15*8]
         cld
 .band:
         pxor    xmm0,xmm0
-        movdqu  [rsp+48],xmm0
-        movdqu  [rsp+64],xmm0
-        mov     dword [rsp+40],-1       ; first changed row
+        movdqu  [r11+16],xmm0
+        movdqu  [r11+32],xmm0
+        mov     dword [r11],-1       ; first changed row
 .row:
         xor     r9d,r9d                 ; local byte offset
         mov     eax,r13d
@@ -128,12 +249,12 @@ app_window_upload:
 .changed:
         mov     ecx,r9d
         shr     ecx,6
-        bts     dword [rsp+48],ecx
-        cmp     dword [rsp+40],-1
+        bts     dword [r11+16],ecx
+        cmp     dword [r11],-1
         jne     @f
-        mov     [rsp+40],r15d
+        mov     [r11],r15d
 @@:
-        mov     [rsp+44],r15d            ; last changed row
+        mov     [r11+4],r15d            ; last changed row
 .next:
         mov     r9d,eax
         cmp     eax,r10d
@@ -145,77 +266,24 @@ app_window_upload:
         add     r13,r14
         inc     r15d
         cmp     r15d,ebp
-        je      .flush
+        je      .finish
         test    r15d,7
         jnz     .row
-.flush:
-        cmp     dword [rsp+40],-1
-        je      .advance
-        mov     rcx,rsp
-        call    .publish
-.advance:
-        cmp     r15d,ebp
-        jb      .band
-        movdqu  xmm0,[rsp+80]
-        movdqu  xmm1,[rsp+96]
-        movdqu  xmm2,[rsp+112]
-        movdqu  xmm3,[rsp+128]
-        movdqu  xmm4,[rsp+144]
-        movdqu  xmm5,[rsp+160]
-        add     rsp,144
-        jmp     app_h_blit.published
-
-; Merge contiguous groups in each eight-row band. Bound fragmentation by
-; joining everything after the seventh gap, then let the existing sparse
-; damage tracker combine adjacent bands and earlier calls.
-.publish:
-        app_enter
-        mov     rbp,rcx
-        mov     r13d,ebx
-        shr     r13d,2
-        add     ebx,63
-        shr     ebx,6
-        xor     esi,esi
-        mov     edi,APP_DAMAGE_LIMIT
-.scan:
-        bt      dword [rbp+48],esi
-        jc      .run
-        inc     esi
-        cmp     esi,ebx
-        jb      .scan
-        jmp     .done
-.run:
-        imul    r10d,esi,16
-        dec     edi
-        jnz     .extend
-        mov     esi,ebx
-        jmp     .emit
-.extend:
-        inc     esi
-        cmp     esi,ebx
-        jae     .emit
-        bt      dword [rbp+48],esi
-        jc      .extend
-.emit:
-        imul    r8d,esi,16
-        cmp     r8d,r13d
-        cmova   r8d,r13d
-        sub     r8d,r10d
-        add     r10d,[rbp+32]
-        mov     r11d,[rbp+40]
-        mov     r9d,[rbp+44]
-        sub     r9d,r11d
-        inc     r9d
-        add     r11d,[rbp+36]
-        call    app_window_present
-        cmp     esi,ebx
-        jb      .scan
-.done:
+        add     r11,64
+        jmp     .band
+.finish:
+        movdqu  xmm0,[rsp+32]
+        movdqu  xmm1,[rsp+48]
+        movdqu  xmm2,[rsp+64]
+        movdqu  xmm3,[rsp+80]
+        movdqu  xmm4,[rsp+96]
+        movdqu  xmm5,[rsp+112]
+        add     rsp,96
         app_leave
         ret
 
 .direct:
-        lea     r12,[app_upload_pages]
+        sub     ebp,r15d
         mov     r15,rsi
         sub     r15,rbx
         cld
@@ -240,4 +308,5 @@ app_window_upload:
         add     r13,r14
         dec     ebp
         jnz     .copy_row
-        jmp     app_h_blit.done
+        app_leave
+        ret
