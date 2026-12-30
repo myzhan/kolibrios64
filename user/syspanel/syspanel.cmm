@@ -49,7 +49,11 @@ extern void panel_present(int, int);
 
 static Item rows[MAX_ITEMS];
 static Section groups[MAX_GROUPS];
-static char labels[MAX_ITEMS][32], game_ini[8193];
+static char labels[MAX_ITEMS][32], game_ini[65537];
+// All resolved relative names fit in the input length plus one /SYS/
+// prefix per record. Keep pointers valid while the catalog is displayed.
+static char sys_paths[sizeof(game_ini)+5*MAX_ITEMS];
+static int sys_used;
 static const Item *items;
 static const Section *visible_groups;
 static const char *window_title, *status, *argument_base;
@@ -96,17 +100,8 @@ void load_ini_config(const char *key, const char *value)
     }
 }
 
-// Stock /k/, /kg/ and short names are mapped by the packaged native table.
-// An explicit path outside the table must name a native executable.
-static const char *resolve_target(const char *path, const char *arg)
+static const char *native_target(const char *path)
 {
-    for (const Target *t = game_targets; t->source; t++) {
-        if (!same(t->source, path)) continue;
-        byte info[64];
-        if (extra_mode && arg && *arg == '/' && cmm_call(8,(long)arg,#info,0,0)) return NULL;
-        return t->binary;
-    }
-    if (*path != '/' && (!*path || path[1] != ':' || path[2] != '/')) return NULL;
     long fd = cmm_call(4,(long)path,0,0,0);
     if (fd < 0) return NULL;
     char magic[8];
@@ -115,6 +110,35 @@ static const char *resolve_target(const char *path, const char *arg)
     if (n != 8) return NULL;
     for (int i = 0; i < 8; i++) if (magic[i] != "K64APP01"[i]) return NULL;
     return path;
+}
+
+// APP_PLUS accepts the original relative system names as well as /k
+// and /kolibrios paths. Prefer an actual installed native application.
+static const char *resolve_target(const char *path, const char *arg)
+{
+    if (!*path) return NULL;
+    int absolute=*path=='/' || (path[1]==':' && path[2]=='/');
+    if (extra_mode) {
+        const char *resolved=path;
+        if (!absolute) {
+            int n=0;
+            while (path[n]) n++;
+            if (n>4090 || sys_used+n+6>sizeof(sys_paths)) return NULL;
+            char *dest=sys_paths+sys_used;
+            for (int i=0;i<5;i++) dest[i]="/SYS/"[i];
+            for (int i=0;i<=n;i++) dest[5+i]=path[i];
+            sys_used+=n+6;
+            resolved=dest;
+        }
+        if (native_target(resolved)) return resolved;
+    }
+    for (const Target *t = game_targets; t->source; t++) {
+        if (!same(t->source, path)) continue;
+        byte info[64];
+        if (extra_mode && arg && *arg == '/' && cmm_call(8,(long)arg,#info,0,0)) return NULL;
+        return t->binary;
+    }
+    return absolute && !extra_mode ? native_target(path) : NULL;
 }
 
 byte process_sections(char *sec_name, int len)
@@ -178,6 +202,7 @@ int load_catalog(const char *path)
     default_icon = 35;
     int config = 1;
     char *p = game_ini;
+    if (size>=3 && (byte)p[0]==0xef && (byte)p[1]==0xbb && (byte)p[2]==0xbf) p+=3;
     while (*p) {
         if ((byte)*p <= ' ') { p++; continue; }
         char *line = p;
@@ -351,7 +376,8 @@ void main(char *param)
             return;
         }
     }
-    extra_mode = param && same(param, "/settings/app_plus.ini");
+    extra_mode = param && (same(param, "/sys/settings/app_plus.ini") ||
+                           same(param, "/settings/app_plus.ini"));
     int games = extra_mode || (param && same(param, "/settings/games.ini"));
     const Catalog *view = games ? &games_view : &system_view;
     have_icons = load_bounded(view->image, icons, view->bytes) == view->bytes;

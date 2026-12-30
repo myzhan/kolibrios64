@@ -8,7 +8,8 @@
 #define CONX 28
 #define BTN_MANUAL_SEARCH 10
 #define BTN_OPEN_ANYWAY 11
-#define APP_PLUS_INI_PATH "/settings/app_plus.ini"
+#define APP_PLUS_INI_PATH "/sys/settings/app_plus.ini"
+#define NATIVE_INI_PATH "/settings/app_plus.ini"
 
 extern "C" const dword warning_icon[];
 char folder[4096];
@@ -20,10 +21,40 @@ bool SetAdditionalSystemDirectory(const char *path) {
     return cmm_call(13,59,(addr)path,0,0)==0;
 }
 void EventOpenApp() {
-    if (!file_exists(APP_PLUS_INI_PATH)) message="Could not read /settings/app_plus.ini.";
-    else if (RunProgram("/PROGRAMS/SYSPANEL.BIN",APP_PLUS_INI_PATH)<0)
-        message="Could not start System Panel.";
+    const char *path=APP_PLUS_INI_PATH;
+    CmmFileInfo info;
+    int error=GetFileInfo(path,&info);
+    if (error==-3) {
+        path=NATIVE_INI_PATH;
+        error=GetFileInfo(path,&info);
+    }
+    if (error || (info.attributes & 16) || !info.size || info.size>65536) {
+        message="Could not read APP_PLUS.INI.";
+        return;
+    }
+    int pid=RunProgram("/SYS/SYSPANEL",path);
+    if (pid==-3) pid=RunProgram("/PROGRAMS/SYSPANEL.BIN",path);
+    if (pid<0) message="Could not start System Panel.";
     else ExitProcess();
+}
+// WaitAutosearch in app_plus.c lets SEARCHAP finish binding the external
+// directory before declaring floppy mode. Bound the wait for a stuck helper.
+struct AppProcess { qword pid; char name[32]; dword threads,mode; };
+static bool searching() {
+    AppProcess tasks[11];
+    long count=cmm_call(13,1,#tasks,sizeof(tasks),0);
+    for (int i=0;i<count;i++) {
+        if (tasks[i].mode==3) continue;
+        const char *s=tasks[i].name;
+        int n=0;
+        while (n<8 && (s[n]|32)=="searchap"[n]) ++n;
+        if (n==8 && (!s[n] || (s[n]=='.' && (s[n+1]|32)=='b' &&
+            (s[n+2]|32)=='i' && (s[n+3]|32)=='n' && !s[n+4]))) return true;
+    }
+    return false;
+}
+void WaitAutosearch() {
+    for (int i=0;i<500 && searching();i++) cmm_call(10,4,2,0,0);
 }
 void CheckKosMounted() {
     if (dir_exists("/kolibrios")) { EventOpenApp(); return; }
@@ -73,7 +104,14 @@ void EventButton(int id) {
 }
 void main() {
     if (param[0]) { SetAdditionalSystemDirectory(param); return; }
+    // Do not expose an unpainted window during a delayed volume search.
+    bool waiting=searching();
+    if (waiting) {
+        cmm_call(13,82,0,0,0);
+        WaitAutosearch();
+    }
     CheckKosMounted();
+    if (waiting) cmm_call(13,82,1,0,0);
     SetEventMask(EVM_REDRAW+EVM_KEY+EVM_BUTTON);
     loop() switch(WaitEvent()) {
         case evButton: EventButton(GetButtonID()); break;
