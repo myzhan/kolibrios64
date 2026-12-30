@@ -184,7 +184,7 @@ static int decimal_option(const char *s,unsigned *n) {
 typedef struct {
     const char *name,*section,*before;
     U64 value;
-    unsigned info,index,anchor,output;
+    unsigned info,index,anchor,output,negative;
 } Addition;
 static Addition additions[MAXOPT];
 static unsigned add_count;
@@ -324,6 +324,7 @@ static int add_symbol(char *name) {
         a.section=section;
     } else number=section;
     if(!symbol_value(number,&a.value)) return 0;
+    a.negative=*number=='-';
     // BFD defaults to global only in the complete absence of flags.
     int binding=flag?-1:STB_GLOBAL,type=0;
     while(flag) {
@@ -348,7 +349,6 @@ static int add_symbol(char *name) {
     }
     a.info=((binding<0?STB_LOCAL:binding)<<4)|type;
     additions[add_count++]=a;
-    elf_rules=1;
     return 1;
 }
 
@@ -857,7 +857,7 @@ static int options(int count,int strip) {
         return 0;
     }
     if(hex_input && ((!hex_output && output_format!=RAW) || rule_count || address_count ||
-                     transform() || elf_rules || debug_only || dwo)) {
+                     transform() || add_count || elf_rules || debug_only || dwo)) {
         option_error="firmware input requires binary, ihex or srec output without section edits";
         return 0;
     }
@@ -986,7 +986,7 @@ static int section_tables(void) {
 }
 
 static int dump_only(void) {
-    return dumps && dumps==rule_count && !extract_symbol && !elf_rules && !symbol_prefix && !section_prefix && !alloc_prefix &&
+    return dumps && dumps==rule_count && !extract_symbol && !add_count && !elf_rules && !symbol_prefix && !section_prefix && !alloc_prefix &&
            !all && !debug && !unused && !locals &&
            !temporary && !dwo && !debug_only && !debug_mode && !transform() && !padding && !section_edits() && !entry_edits() &&
            output_format!=RAW && !coff_format(output_format);
@@ -2957,10 +2957,14 @@ static int normalize_coff32(void) {
 
 // Original Clink objects from Clang carry .llvm_addrsig. Each ULEB128
 // entry indexes the COFF symbol table including its auxiliary slots.
-// Filtering preserves record order, so the new bytes always fit in place.
+// Insertion can grow a ULEB128 reference (127 -> 128). When adding
+// symbols, rebuild the section after other payloads, before the string
+// table. Filtering alone can only shrink it, so keep the old raw offset.
 static int coff_addrsig(unsigned i,byte *section,unsigned count) {
     const byte *p=payload[i],*end=p+sections[i].size;
-    byte *out=result_bytes+u32(section+20);
+    int pos=add_count?reserve(0,4):(int)u32(section+20);
+    if(pos<0) return 0;
+    byte *out=result_bytes+pos;
     unsigned n=0;
     while(p<end) {
         unsigned index=addrsig_next(&p,end);
@@ -2968,13 +2972,90 @@ static int coff_addrsig(unsigned i,byte *section,unsigned count) {
         unsigned k=sym_index[index];
         if(k==~0u) continue;
         do {
+            if(add_count && n>=LIMIT-(unsigned)pos) return 0;
             out[n++]=(k&127)|(k>=128?128:0);
             k>>=7;
         } while(k);
     }
-    if(n<sections[i].size) memset(out+n,0,sections[i].size-n);
+    if(add_count) used+=n;
+    else if(n<sections[i].size) memset(out+n,0,sections[i].size-n);
     put32(section+16,n);
-    if(!n) put32(section+20,0);
+    put32(section+20,n?pos:0);
+    return 1;
+}
+
+// Resolve against the actual output spelling, including truncation in
+// short-name mode. All header fields here were emitted by coff_put_name.
+static const char *coff_final_section(const byte *s,unsigned base,char *buf) {
+    if(*s!='/') {
+        memcpy(buf,s,8);
+        buf[8]=0;
+        return buf;
+    }
+    unsigned index=0;
+    for(unsigned i=1;i<8 && s[i];i++) index=index*10+s[i]-'0';
+    return (const char *)result_bytes+base+index;
+}
+
+static int coff_added_name(const char *name) {
+    for(unsigned j=0;j<add_count;j++) {
+        Addition *a=additions+j;
+        if(same(name,a->name) || ((a->info>>4)==STB_WEAK &&
+           starts(name,".weak.") && same(name+6,a->name))) {
+            add_error="added symbol already defined";
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// Index positions count auxiliary records. A weak definition is a COFF
+// weak external, SEARCH_ALIAS auxiliary and private static fallback.
+static unsigned coff_slots(const Addition *a) {
+    return (a->info>>4)==STB_WEAK?3:1;
+}
+static int coff_additions(unsigned pos,unsigned base) {
+    unsigned width=coff_width;
+    for(unsigned j=0;j<add_count;j++) {
+        const Addition *a=additions+j;
+        byte *out=result_bytes+pos+width*a->output;
+        memset(out,0,width*coff_slots(a));
+        unsigned sec=~0u;
+        if(a->section) {
+            sec=0;
+            for(unsigned i=1;i<original_count;i++) {
+                if(!coff_index[i]) continue;
+                byte *s=coff_section(i);
+                char buf[9];
+                if(!same(a->section,coff_final_section(s,base,buf))) continue;
+                if(sec || a->value>u32(s+16)) {
+                    add_error="ambiguous or invalid added symbol section or offset";
+                    return 0;
+                }
+                sec=coff_index[i];
+            }
+            if(!sec) { add_error="added symbol section not found"; return 0; }
+        } else if(a->value>0xffffffffu && (!a->negative || a->value<(U64)-2147483648ll)) {
+            add_error="COFF symbol value exceeds 32 bits";
+            return 0;
+        }
+        if(!coff_put_name(out,0,a->name,base,0)) return 0;
+        unsigned type=(a->info&15)==2?0x20:0;
+        if((a->info>>4)==STB_WEAK) {
+            put16(out+width-4,type);
+            out[width-2]=105;
+            out[width-1]=1;
+            put32(out+width,a->output+2);
+            put32(out+width+4,3);
+            out+=2*width;
+            if(!coff_put_name(out,".weak.",a->name,base,0)) return 0;
+        }
+        put32(out+8,a->value);
+        if(width==20) put32(out+12,sec);
+        else put16(out+12,sec);
+        put16(out+width-4,type);
+        out[width-2]=(a->info>>4)==STB_GLOBAL?2:3;
+    }
     return 1;
 }
 
@@ -3036,6 +3117,9 @@ static int emit_coff(void) {
             put32(out+36,flags&~RELOC_OVERFLOW);
         } else if(!(flags&128) && sections[i].size) {
             if(u32(s+20)<head) return 0;
+            // Address-significance sections have no relocations and are
+            // emitted after assigning indices to all newly added symbols.
+            if(add_count && ends(coff_original[i],".llvm_addrsig")) continue;
             unsigned n=byte_size(sections[i].size);
             int p=reserve(n,4);
             if(p<0) return 0;
@@ -3096,6 +3180,18 @@ static int emit_coff(void) {
         }
         i+=1+aux;
     }
+    // Each archive member has a different table and different anchors.
+    for(unsigned j=0;j<add_count;j++) {
+        Addition *a=additions+j;
+        a->anchor=~0u;
+        if(starts(a->name,".weak.")) {
+            for(unsigned k=0;k<add_count;k++)
+                if((additions[k].info>>4)==STB_WEAK && same(a->name+6,additions[k].name)) {
+                    add_error="added symbol conflicts with weak fallback";
+                    return 0;
+                }
+        }
+    }
     unsigned kept=0;
     for(unsigned i=0;i<count;) {
         const byte *s=table+width*i;
@@ -3105,6 +3201,14 @@ static int emit_coff(void) {
         if(!original) return 0;
         const char *name=output_name(original);
         if(!name) return 0;
+        for(unsigned j=0;j<add_count;j++) {
+            Addition *a=additions+j;
+            if(a->before && a->anchor==~0u && same(a->before,original)) {
+                a->anchor=i;
+                a->output=kept;
+                kept+=coff_slots(a);
+            }
+        }
         int local=storage!=2 && storage!=105;
         int discard=all || (debug && (storage==103 || sec==dbg)) ||
                     (local && (locals || unused || (temporary && starts(name,".L")))) ||
@@ -3126,9 +3230,23 @@ static int emit_coff(void) {
         }
         i+=1+aux;
     }
+    for(unsigned j=0;j<add_count;j++) {
+        Addition *a=additions+j;
+        if(!a->before) {
+            a->output=kept;
+            kept+=coff_slots(a);
+        } else if(a->anchor==~0u) {
+            add_error="before symbol not found";
+            return 0;
+        }
+    }
     if(stride && kept) {
         transform_error="cannot interleave with retained symbols";
         return 0;
+    }
+    if(!extract_symbol) for(unsigned i=1;i<original_count;i++) {
+        if(coff_index[i] && ends(coff_original[i],".llvm_addrsig") &&
+           !coff_addrsig(i,coff_section(i),count)) return 0;
     }
     int pos=reserve(width*kept+4,4);
     if(pos<0) return 0;
@@ -3139,8 +3257,6 @@ static int emit_coff(void) {
         if(!coff_index[i]) continue;
         byte *s=coff_section(i);
         if(!coff_put_name(s,prefix_for(i),names[i],base,1)) return 0;
-        if(!extract_symbol && ends(coff_original[i],".llvm_addrsig") &&
-           !coff_addrsig(i,s,count)) return 0;
         unsigned rel,nr;
         if(!relocation_table(result_bytes,used,s,coff_header+40*selected_count,&rel,&nr)) return 0;
         for(unsigned j=0;j<nr;j++) {
@@ -3172,6 +3288,10 @@ static int emit_coff(void) {
             }
             if(section_def && short_coff_sections) memcpy(out,coff_section(sec),8);
             else if(!name || !coff_put_name(out,prefix,name,base,0)) return 0;
+            if(add_count) {
+                const char *final=coff_symbol(out,result_bytes+base,used-base,buf);
+                if(!final || coff_added_name(final)) return 0;
+            }
             byte *a=out+width;
             if(aux && storage==105) {
                 unsigned fallback=sym_index[u32(a)];
@@ -3207,6 +3327,7 @@ static int emit_coff(void) {
         }
         i+=1+aux;
     }
+    if(!coff_additions(pos,base)) return 0;
     put32(result_bytes+base,used-base);
     return 1;
 }
@@ -3515,7 +3636,7 @@ static int firmware_decode(void) {
 // PE32/PE32+ is a linked image, so never repack its sections as an
 // unlinked COFF object. Preserve the DOS stub, directories and overlay.
 static const char *rewrite_pe(void) {
-    if(rule_count || extract_symbol || elf_rules || symbol_prefix || section_prefix || alloc_prefix ||
+    if(rule_count || extract_symbol || add_count || elf_rules || symbol_prefix || section_prefix || alloc_prefix ||
        debug || all || unused || temporary || locals || keep || dwo || debug_only || debug_mode ||
        transform() || padding || coff_names_set || section_edits() || entry_edits())
         return "PE images support only header edits or plain copying";
@@ -3597,6 +3718,7 @@ static const char *rewrite_object(const char *src) {
             if(!normalize_coff32()) return "unsupported i386 COFF to ELF32 conversion";
         } else coff=1;
     }
+    if(add_count && output_format==RAW) return "adding symbols requires object output";
     if(elf_rules && (coff || output_format==RAW || coff_format(output_format)))
         return "symbol binding requires ELF output";
     if(dwo && (coff || input_format==RAW || output_format==RAW || coff_format(output_format)))
@@ -3630,7 +3752,7 @@ static const char *rewrite_object(const char *src) {
         if(section_edits() || entry_edits()) return "cannot edit addresses in COFF output";
         if(elf_format(output_format)) return "use objconv for COFF to ELF conversion";
         if(hdr.type==2) return rewrite_pe();
-        if(!emit_coff()) return "invalid or unsupported COFF object";
+        if(!emit_coff()) return add_error?add_error:"invalid or unsupported COFF object";
     } else {
         if(coff_format(output_format)) return "use objconv for ELF to COFF conversion";
         if(extract_symbol) hdr.entry=0;
@@ -3960,6 +4082,7 @@ static const char *ar_import(Archive *a,ArMember *m) {
     if(section_edits() || entry_edits()) return "cannot change addresses in a COFF import";
     if(extract_symbol) return "cannot extract sections from a COFF import";
     if(transform()) return "cannot transform bytes in a COFF import";
+    if(add_count) return "cannot add symbols to a COFF import";
     if(elf_format(input_format) || elf_format(output_format) || elf_rules || debug_only || dwo || editing || debug_mode)
         return "ELF operation on a COFF import";
     // Neither the public thunk nor its IAT slot can be independently

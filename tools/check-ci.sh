@@ -571,6 +571,7 @@ run_qemu_desktop() {
     run_check ktcc-mixed python3 -B tests/stage2-desktop/check-ktcc-mixed.py --bin-dir "$bin"
     run_check ktcc-alignas python3 -B tests/stage2-desktop/check-ktcc-alignas.py --bin-dir "$bin"
     run_check clink-archive python3 -B tests/stage2-desktop/check-clink-archive.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
+    run_check objcopy-coff-symbol python3 -B tests/stage2-desktop/check-objcopy-coff-symbol.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
 }
 
 run_qemu_storage() {

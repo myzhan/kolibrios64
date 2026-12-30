@@ -76,7 +76,7 @@ def check(work, bin_dir, require, tools):
         (STRIP+'-s -o /stripped.o /ref.o', 0),
         (COPY+'--add-symbol restored=.data:8 /stripped.o /restored.o', 0),
         (STRIP+'--add-symbol entry=4 -o /keep /ref.o', 1),
-        (COPY+'--add-symbol entry=4 /ref.obj /keep', 1),
+        (COPY+'--add-symbol entry=0x100000000 /ref.obj /keep', 1),
         (COPY+'--add-symbol entry=4 -O binary /ref.o /keep', 1),
     ]
     bad = ['=3', 'missing=', 'x=0x', 'x=0xz', 'x=09', 'x=18446744073709551616',

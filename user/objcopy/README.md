@@ -486,10 +486,11 @@ The COFF options `debug`, `share` and `noload` mark discardable
 initialized data, shared memory and linker removal respectively.
 Alignment, COMDAT ownership and retained relocations survive the edit.
 
-## Adding ELF symbols
+## Adding ELF and COFF symbols
 
 `--add-symbol name=[section:]value[,flags]` defines a zero-size symbol in
-an ELF relocatable output, including objects created from binary files.
+an ELF or x86 COFF relocatable output, including ELF objects created from
+binary files.
 Repeat the option to define several names. For example, publish a data
 field eight bytes into the section and a constant representing its size.
 
@@ -509,9 +510,19 @@ With no flags, a symbol is global. With flags, it defaults to local unless
 `global`, `export` or `weak` is present. The supported types are `function`
 and `object`. Objcopy rejects duplicate definitions, unknown flags, missing
 anchors and absent or ambiguous target sections. It builds symbol tables
-for stripped inputs and creates an extended section-index table when the
-first high section gains a definition. In a library the same rules apply
-to each member and an existing index is rebuilt.
+for stripped inputs and creates an ELF extended section-index table when
+the first high section gains a definition. In a library the same rules
+apply to each member and an existing index is rebuilt.
+
+For i386 and AMD64 COFF, including BigObj, absolute values range from
+-2147483648 to 4294967295. Section names match the final spelling, even
+when `--long-section-names=disable` truncates a name to eight bytes.
+`function` sets the COFF function type. A weak definition uses a weak
+external with an alias auxiliary pointing at a static `.weak.<name>`
+fallback. Insertions preserve relocation targets, weak references and
+LLVM address-significance entries, including references that need more
+bytes after renumbering. Linked PE images and compact import records
+cannot receive additional definitions.
 
 ## Symbol names
 
@@ -799,7 +810,7 @@ archive is written only after every member has been processed.
 | `--prefix-alloc-sections prefix` | Override the general prefix for allocated input sections. |
 | `--set-section-flags name=flags` | Set ELF or COFF section attributes using alloc, data, readonly and code. The contents and load markers are accepted. |
 | `--redefine-sym old=new` | Rename a symbol. The relocation targets follow the rebuilt symbol table. |
-| `--add-symbol name=[section:]value[,flags]` | Add an absolute or section-relative ELF definition. |
+| `--add-symbol name=[section:]value[,flags]` | Add an absolute or section-relative ELF or COFF definition. |
 | `--redefine-syms file` | Read pairs of old and new names from a file. |
 | `--prefix-symbols prefix` | Prepend the prefix to all named symbols after renaming. |
 | `-L name`, `--localize-symbol name` | Make a global or weak ELF definition local. |
@@ -889,6 +900,7 @@ python3 -B tests/stage2-desktop/check-objcopy-sound.py --bin-dir build/fasm2 --r
 python3 -B tests/stage2-desktop/check-objcopy-dates.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-symbols.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-add-symbol.py --bin-dir build/fasm2 --require-llvm
+python3 -B tests/stage2-desktop/check-objcopy-coff-symbol.py --bin-dir build/fasm2 --require-upstream --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-patterns.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-archive.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-imports.py --bin-dir build/fasm2 --require-llvm
