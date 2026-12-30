@@ -69,7 +69,7 @@ jobs:
           else
             ./build_fasm2.sh --no-image
           fi
-      - name: Fetch original compiler and object-tool regression inputs
+      - name: Fetch original install rules and compiler regression inputs
         if: matrix.suite == 'qemu-desktop'
         uses: actions/checkout@v5
         with:
@@ -79,6 +79,7 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /data/Tupfile.lua
             /programs/develop/libraries/menuetlibc/include/sys/djtypes.h
             /contrib/sdk/sources/sound/
             /programs/develop/clink/test/a.obj

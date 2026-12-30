@@ -7,9 +7,13 @@ only candidates, including commands whose upstream name starts with @.
 """
 import argparse
 from collections import Counter
+import csv
+import io
 import json
 from pathlib import Path
 import re
+import runpy
+import struct
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,7 +27,7 @@ def upstream_targets(tup):
         if '.' in Path(dest).name or '*' in dest or src.startswith('/../'):
             continue
         base = '/' if dest.upper().startswith('KOLIBRIOS/') else '/SYS/'
-        yield base + dest.upper(), src.split('/')[1]
+        yield base + dest.upper(), 'programs' + src
 
 
 # Some programs have build rules but no literal install target. Look only
@@ -61,6 +65,54 @@ def compare_build_names(programs, paths, show_matches):
     print(f'Literal FASM rules: {found} name candidates, {missing} without a name match')
 
 
+def path_map(targets, paths):
+    output = io.StringIO()
+    writer = csv.writer(output, lineterminator='\n')
+    writer.writerow(('original_target', 'install_path', 'native_payload'))
+    for dest, source in sorted(targets.items()):
+        writer.writerow((source, dest, paths.get(dest, '')))
+    return output.getvalue()
+
+
+def check_header(payload):
+    # Only the common native header and entry range. Imports, mappings
+    # and actual execution still require guest checks.
+    if len(payload) < 24:
+        return False
+    magic, header, entry, flags = struct.unpack_from('<8sIIQ', payload)
+    if magic != b'K64APP01' or flags & ~15:
+        return False
+    expected = 48 if flags & 4 else 40 if flags & 10 else 24
+    if header != expected or not header <= entry < len(payload):
+        return False
+    if header >= 40:
+        if not flags & 2 and any(payload[24:36]):
+            return False
+        stack, = struct.unpack_from('<I', payload, 36)
+        if bool(flags & 8) != bool(stack) or stack % 4096 or stack > 128 << 20:
+            return False
+    if flags & 4:
+        rx, rw = struct.unpack_from('<II', payload, 40)
+        return entry < rx and rx % 4096 == 0 and 0 <= len(payload) - rx <= rw <= 256 << 20
+    return len(payload) <= 2 << 20
+
+
+def check_disk(image, targets, paths):
+    model = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
+    disk = model['Fat32'](image.read_bytes(), long_names=True)
+    matched = sorted(targets.keys() & paths.keys())
+    if not matched:
+        raise ValueError('No matching application paths')
+    for dest in matched:
+        data = disk.read(dest)
+        if data != (ROOT/paths[dest]).read_bytes():
+            raise ValueError(f'{dest} does not match {paths[dest]}')
+        if not check_header(data):
+            raise ValueError(f'{dest} has an invalid native header or entry offset')
+    print(f'FAT32 payload and native header: {len(matched)}/{len(targets)} original paths, '
+          f'{len(targets)-len(matched)} absent from manifest')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--upstream', type=Path, default=ROOT.parent / 'kolibrios')
@@ -69,6 +121,10 @@ def main():
                         help='show name-only candidates for manual source review')
     parser.add_argument('--fasm-targets', action='store_true',
                         help='also find simple FASM build rules with no matching packaged name')
+    maps = parser.add_mutually_exclusive_group()
+    maps.add_argument('--reference-map', type=Path, help='write original and native paths as CSV')
+    maps.add_argument('--check-map', type=Path, help='fail if the recorded path mapping changed')
+    parser.add_argument('--ramdisk', type=Path, help='compare FAT32 files to built native applications')
     args = parser.parse_args()
     targets = dict(upstream_targets(args.upstream / 'data/Tupfile.lua'))
     manifest = json.loads((ROOT / 'user/desktop-manifest.json').read_text())
@@ -79,12 +135,19 @@ def main():
     binaries = {v for v in manifest.values()
                 if v.startswith('build/user-') and v.endswith('.bin')}
     paths = {k.upper(): v for k, v in manifest.items() if v in binaries}
+    if args.reference_map:
+        args.reference_map.write_text(path_map(targets, paths), encoding='utf-8')
+    if args.check_map and args.check_map.read_text(encoding='utf-8') != path_map(targets, paths):
+        raise ValueError('Installation paths changed. Review the --reference-map diff.')
+    if args.ramdisk:
+        check_disk(args.ramdisk, targets, paths)
     catalog = (ROOT / 'kernel/desktop/classic-catalog.inc').read_text()
     pins = re.findall(r"^\s*desktop_pin [^\n]*,'([^']+)'", catalog, re.M)
     print(f'{len(binaries)} distinct application payloads, '
           f'{sum(pin.upper() in paths for pin in pins)}/{len(pins)} shortcut targets')
     counts = Counter()
-    for dest, group in sorted(targets.items()):
+    for dest, source in sorted(targets.items()):
+        group = source.split('/')[1]
         candidate = '/PROGRAMS/' + Path(dest).name.lstrip('@') + '.BIN'
         match = 'path' if dest in paths else 'name' if candidate in apps else 'unmatched'
         counts[group, match] += 1
@@ -93,7 +156,7 @@ def main():
         if args.unmatched and match == 'unmatched':
             print(dest)
     print('source         path  name  unmatched  total')
-    groups = sorted(set(targets.values()))
+    groups = sorted({source.split('/')[1] for source in targets.values()})
     for group in groups + ['ALL']:
         values = [sum(counts[g, m] for g in groups if group in (g, 'ALL'))
                   for m in ('path', 'name', 'unmatched')]
