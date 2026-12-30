@@ -45,6 +45,30 @@ check_sized_region:
         cmp     rdx, REGION_TEST_BYTES
         jne     failure
         call    create_named_regions
+        ; A numeric key may coexist with an unrelated string of the same
+        ; spelling. Neither a collision nor a bad argument changes it.
+        lea     rdx,[named_private]
+        call    publish_region
+        cmp     rax,-4
+        jne     failure
+        lea     rdx,[named_too_long]
+        call    publish_region
+        cmp     rax,-1
+        jne     failure
+        lea     rdx,[region_alias]
+        call    publish_region
+        test    rax,rax
+        jnz     failure
+        lea     rdx,[region_other]
+        call    publish_region
+        cmp     rax,-4
+        jne     failure
+        lea     rsi,[region_alias]
+        mov     edx,PROCESS_NAMED_REGION_CREATE
+        mov     r10d,1
+        call    named_open
+        cmp     rax,-4
+        jne     failure
         lea     rdx, [region_read_arg]
         call    spawn_probe
         mov     rbx, rax
@@ -79,6 +103,14 @@ check_sized_region:
         mov     r10d, REGION_TEST_BYTES
         call    open_sized_region
         cmp     rax, r13
+        jne     failure
+        ; The last reader exited. Reusing the same slot and key must not
+        ; silently republish the alias.
+        lea     rsi,[region_alias]
+        xor     edx,edx
+        xor     r10d,r10d
+        call    named_open
+        cmp     rax,-3
         jne     failure
         cmp     dword [r13], 0
         jne     failure
@@ -117,6 +149,35 @@ sized_region_reader:
         cmp     rdx, REGION_TEST_BYTES
         jne     child_error
         mov     r13, rax
+        lea     rdx,[region_other]
+        call    publish_region
+        cmp     rax,-5
+        jne     child_error
+        lea     rsi,[region_alias]
+        mov     edx,PROCESS_NAMED_REGION_WRITE
+        call    named_open
+        cmp     rax,-5
+        jne     child_error
+        xor     edx,edx
+        call    named_open
+        cmp     rax,r13
+        jne     child_error
+        cmp     rdx,REGION_TEST_BYTES
+        jne     child_error
+        mov     edi,PROCESS_THREAD_REGION_OPEN
+        xor     edx,edx
+        call    process
+        cmp     rax,r13
+        jne     child_error
+        ; The process has one open through either spelling. The thread
+        ; reference must keep the pages live after both processes close.
+        call    named_close
+        test    rax,rax
+        jnz     child_error
+        mov     rsi,r13
+        call    close_sized_region
+        cmp     rax,-3
+        jne     child_error
         call    receive_message
         mov     rbx, rdx
         call    send_child
@@ -139,6 +200,14 @@ sized_region_nx_fault:
         call    rax                     ; data, including the last page, is NX
         jmp     child_error
 
+publish_region:
+        mov     edi,PROCESS_REGION_PUBLISH
+        mov     rsi,'K64large'
+        xor     r10d,r10d
+        jmp     process
+
+region_alias db 'K64large.alias',0
+region_other db 'K64large.other',0
 open_sized_region:
         mov     edi, PROCESS_REGION_OPEN
         mov     rsi, 'K64large'

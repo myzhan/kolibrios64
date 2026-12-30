@@ -938,6 +938,8 @@ assert ($ - app_process_ops) / 8 = PROCESS_RANDOM_BYTES
         dq app_random_bytes
 assert ($ - app_process_ops) / 8 = PROCESS_BLOCK_RESERVE
         dq app_block_reserve
+assert ($ - app_process_ops) / 8 = PROCESS_REGION_PUBLISH
+        dq app_region_publish
 APP_PROCESS_OP_COUNT = ($ - app_process_ops) / 8
 
 include 'random.inc'

@@ -17,7 +17,77 @@ if PROCESS_REGION_MAX_BYTES <> MM_LARGE_REGION_BYTES
         err 'shared region syscall maximum must match its aperture'
 end if
 
-; A zero key is reserved for string names. Only REFS denotes occupancy.
+; The numeric and named namespaces are independent unless a creator
+; explicitly publishes a name. Publication and lookup run on the BSP.
+; Validate the whole name and both identities before changing the record.
+app_region_publish:
+        mov     r14,[r12+CPU_FRAME_RSI]
+        test    r14,r14
+        jz      app_h_process.invalid
+        cmp     qword [r12+CPU_FRAME_R10],0
+        jne     app_h_process.invalid
+        mov     rcx,[r12+CPU_FRAME_RDX]
+        mov     edx,PROCESS_NAMED_REGION_NAME_BYTES
+        call    app_read_bounded_string
+        test    eax,eax
+        jnz     app_h_process.signed
+        cmp     byte [app_proc_buffer],0
+        je      app_h_process.invalid
+        lea     r13,[app_sized_regions]
+        xor     r15d,r15d
+        xor     ebx,ebx
+.next:
+        cmp     dword [r13+APP_SIZED_REGION_REFS],0
+        je      .advance
+        cmp     [r13+APP_SIZED_REGION_KEY],r14
+        jne     .check_name
+        mov     rax,[rbp+task_pid]
+        cmp     [r13+APP_SIZED_REGION_OWNER],rax
+        jne     app_sized_region_open.denied
+        bt      dword [rbp+task_shared_regions],ebx
+        jnc     app_h_process.missing
+        cmp     byte [r13+APP_SIZED_REGION_NAME],0
+        jne     app_sized_region_open.exists
+        mov     r15,r13
+        jmp     .advance
+.check_name:
+        call    app_region_name_equal
+        je      app_sized_region_open.exists
+.advance:
+        add     r13,APP_SIZED_REGION_BYTES
+        inc     ebx
+        cmp     ebx,MM_NATIVE_REGION_SLOTS
+        jb      .next
+        test    r15,r15
+        jz      app_h_process.missing
+        mov     r13,r15
+        call    app_region_set_name
+        jmp     app_h_process.ok
+
+; Both strings have a terminator within PROCESS_NAMED_REGION_NAME_BYTES.
+app_region_name_equal:
+        xor     ecx,ecx
+.compare:
+        mov     dl,[app_proc_buffer+rcx]
+        cmp     [r13+APP_SIZED_REGION_NAME+rcx],dl
+        jne     .done
+        inc     ecx
+        test    dl,dl
+        jnz     .compare
+.done:
+        ret
+
+app_region_set_name:
+        xor     ecx,ecx
+.copy:
+        mov     al,[app_proc_buffer+rcx]
+        mov     [r13+APP_SIZED_REGION_NAME+rcx],al
+        inc     ecx
+        test    al,al
+        jnz     .copy
+        ret
+
+; A zero key is reserved for named-only regions. Only REFS denotes occupancy.
 ; The BSP owns this lookup and the complete mapping operation.
 app_named_region:
         mov     rcx, [r12 + CPU_FRAME_RSI]
@@ -74,19 +144,14 @@ app_sized_region_open:
         cmove   r15d, ebx
         jmp     .next
 .occupied:
-        cmp     [r13 + APP_SIZED_REGION_KEY], rsi
-        jne     .next
         test    rsi, rsi
-        jnz     .existing
-        xor     ecx, ecx
-.compare:
-        mov     dl, [app_proc_buffer + rcx]
-        cmp     [r13 + APP_SIZED_REGION_NAME + rcx], dl
-        jne     .next
-        inc     ecx
-        test    dl, dl
-        jnz     .compare
-        jmp     .named_existing
+        jz      .name
+        cmp     [r13 + APP_SIZED_REGION_KEY], rsi
+        je      .existing
+        jmp     .next
+.name:
+        call    app_region_name_equal
+        je      .named_existing
 .next:
         inc     ebx
         add     r13, APP_SIZED_REGION_BYTES
@@ -216,17 +281,15 @@ app_sized_region_open:
         mov     rax, [rbp + task_pid]
         mov     [r13 + APP_SIZED_REGION_OWNER], rax
         mov     [r13 + APP_SIZED_REGION_KEY], rsi
+        ; A recycled numeric slot cannot inherit its former name or
+        ; the peer-write permission of a previous named allocation.
+        mov     byte [r13 + APP_SIZED_REGION_NAME], 0
+        mov     byte [r13 + APP_SIZED_REGION_FLAGS], 0
         test    rsi, rsi
         jnz     .mapped
         mov     al, [r12 + CPU_FRAME_RDX]
         mov     [r13 + APP_SIZED_REGION_FLAGS], al
-        xor     ecx, ecx
-.copy_name:
-        mov     al, [app_proc_buffer + rcx]
-        mov     [r13 + APP_SIZED_REGION_NAME + rcx], al
-        inc     ecx
-        test    al, al
-        jnz     .copy_name
+        call    app_region_set_name
 .mapped:
         inc     dword [r13 + APP_SIZED_REGION_REFS]
         bts     dword [rbp + task_shared_regions], ebx

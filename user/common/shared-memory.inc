@@ -39,3 +39,10 @@ PROCESS_NAMED_REGION_CREATE = 8
 ; A read-only view must still close before the process requests a writer.
 PROCESS_THREAD_REGION_OPEN = 67
 PROCESS_THREAD_REGION_CLOSE = 68
+
+; Publish an optional, unique name for an existing integer region. Only
+; its creator holding a mapping may do this, once. RSI = key, RDX = name,
+; R10 = 0. Returns zero on success. Both lookups identify the same object
+; and the same idempotent process open. Thread references remain counted.
+; Publishing grants read-only access to peers, including OPEN_ALWAYS.
+PROCESS_REGION_PUBLISH = 93
