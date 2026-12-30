@@ -13,6 +13,10 @@ MIB = 1024**2
 
 
 def check():
+    memory = runpy.run_path(str(ROOT/'tools/run-qemu-debug.py'))['desktop_memory_mib']
+    for size, expected in ((0,128), (50,128), (51,160), (80,160), (81,192), (84,192), (92,192)):
+        assert memory(size*MIB) == expected, size
+    assert memory(80*MIB+1) == 192
     assert len(build()[0]) == 34*MIB
     with TemporaryDirectory() as tmp:
         source = Path(tmp)/'file'

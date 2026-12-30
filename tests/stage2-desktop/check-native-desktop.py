@@ -35,7 +35,19 @@ def check(guest, bin_dir, virtio, low_memory=False):
         size = (3840, 2160)
         bin_dir = GOP['build_loader'](guest, bin_dir, size)
         devices = ('VGA,vgamem_mb=64,xres=3840,yres=2160',)
-    with HW['machine'](guest, bin_dir, disk, serial=f'file:{serial}', devices=devices,
+    ramdisk = disk
+    if low_memory:
+        # Lock the pressure test to the 160 MiB guest and 80 MiB disk
+        # that reproduce exhaustion. SDK growth must not turn this into
+        # an OVMF allocation failure before VMODE can run.
+        builder = runpy.run_path(str(HW['REPO']/'tools/build-fat32-image.py'))
+        files = builder['load_manifest'](HW['REPO']/'user/desktop-manifest.json')
+        fixture = {p: src for p, src in files.items() if p in (
+            '/PROGRAMS/RUN.BIN', '/PROGRAMS/VMODE.BIN', '/PROGRAMS/CROPFLAT.BIN',
+            '/PROGRAMS/SYSPANEL.BIN') or p.startswith(('/SETTINGS/', '/SYS/SETTINGS/'))}
+        ramdisk = guest/'low.img'
+        ramdisk.write_bytes(builder['build_image'](size_mib=80, manifest=fixture)[0])
+    with HW['machine'](guest, bin_dir, ramdisk, serial=f'file:{serial}', devices=devices,
                        memory=160 if low_memory else 256, vga='none', vnc_socket=vnc):
         ui = Desktop(guest)
 

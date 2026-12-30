@@ -137,7 +137,8 @@ hda_model_done db 0'''),
         launcher = hardware['launcher']
         esp = launcher['make_esp'](str(art), str(fixture))
         shutil.copyfile(ramdisk, Path(esp) / 'EFI/RAMDISK.IMG')
-        opts = SimpleNamespace(qemu='qemu-system-x86_64', mem=160, cpu='qemu64,+popcnt',
+        memory = launcher['desktop_memory_mib'](ramdisk.stat().st_size)
+        opts = SimpleNamespace(qemu='qemu-system-x86_64', mem=memory, cpu='qemu64,+popcnt',
                                disk=None, desktop=True, display='none', hold_power=True)
         vm = subprocess.Popen(launcher['qemu_argv'](opts, str(art), esp), cwd=art)
         try:

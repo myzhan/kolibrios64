@@ -74,10 +74,8 @@ def machine(art, bin_dir, ramdisk=None, *, machine='pc', serial='none',
         shutil.copyfile(ramdisk, payload)
     else:
         payload.unlink(missing_ok=True)
-    # Preserve the 128 MiB budget for small fixtures. Full desktop disks
-    # grew from 50 to 61 MiB and exhausted OVMF pages before kernel entry.
     if memory is None:
-        memory = 160 if ramdisk and payload.stat().st_size > (50 << 20) else 128
+        memory = launcher['desktop_memory_mib'](payload.stat().st_size if ramdisk else 0)
     if x2apic or cpus > 255:
         cpu += ',+x2apic,enforce=on'
     devices = tuple(devices)

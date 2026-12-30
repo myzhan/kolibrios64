@@ -33,7 +33,7 @@ UEFI 引导器加载 64 位内核，传递固件内存图和显示信息。内�
 K64_NATIVE_TEST=1 OUTDIR=build/test-bin ./build_fasm2.sh
 ```
 
-构建会生成普通内核、FAT32 的 `disk.img`、`disk-big.img`、`disk-app.img`、`disk-desktop.img` 和 `build/native-test/disk.img`。桌面盘从 42 MiB 起按簇占用自动扩容，上限 92 MiB。UEFI 优先申请连续内存。分段加载时，首段为 36 MiB，后续最多七段。总容量不超过 64 MiB 时每段 4 MiB，更大时每段 8 MiB，末段按实际长度读取。完整镜像的常规启动测试使用 160 MiB 内存，缩放和编译模块测试使用 256 MiB。`python3 tests/stage2-fs/check-desktop-size.py` 检查默认容量、显式容量、自动扩容和引导上限。自动扩容时保留 6 MiB 加 65 KiB，供两份壁纸和设置写入。打包检查验证至少能容纳两份带头部的壁纸。基础文件系统布局测试仍使用 34 MiB 的固定几何参数。APP 检查生成 QEMU 诊断所用的 CHIP-8 模型证据。各 QEMU 用例都应从生成的镜像复制一份独立磁盘，复验写入用例时需要重新复制。
+构建会生成普通内核、FAT32 的 `disk.img`、`disk-big.img`、`disk-app.img`、`disk-desktop.img` 和 `build/native-test/disk.img`。桌面盘从 42 MiB 起按簇占用自动扩容，上限 92 MiB。UEFI 优先申请连续内存。分段加载时，首段为 36 MiB，后续最多七段。总容量不超过 64 MiB 时每段 4 MiB，更大时每段 8 MiB，末段按实际长度读取。QEMU 常规测试按启动盘字节数分配客机内存。50 MiB 及以下用 128 MiB，超过 50 MiB 至 80 MiB 用 160 MiB，更大的盘用 192 MiB。仅有封装镜像时使用 192 MiB。低内存 GOP 回退验证固定用 160 MiB 客机和 80 MiB 开发盘，仅装入启动面板、运行对话框、VMODE、CROPFLAT 和设置，确保 4K 内存申请失败后还能切至 1080p。缩放和编译模块测试使用 256 MiB。`python3 tests/stage2-fs/check-desktop-size.py` 检查默认容量、显式容量、自动扩容和引导上限。自动扩容时保留 6 MiB 加 65 KiB，供两份壁纸和设置写入。打包检查验证至少能容纳两份带头部的壁纸。基础文件系统布局测试仍使用 34 MiB 的固定几何参数。APP 检查生成 QEMU 诊断所用的 CHIP-8 模型证据。各 QEMU 用例都应从生成的镜像复制一份独立磁盘，复验写入用例时需要重新复制。
 
 ## GitHub Actions
 
@@ -2308,7 +2308,7 @@ python3 tests/stage2-desktop/check-widgets.py --bin-dir build/fasm2
 
 运行 `python3 tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 mgb`，通过文件关联加载 104 字节基准记录，编辑两列注释并复制结果。QEMU 执行全部 15 项，测试从 FAT32 读回保存的分数和注释，再重新打开文件、取消第二次测试并检查截断记录的提示。测试只要求每项完成至少一次，避免把宿主或虚拟机的速度当作固定阈值。`check-dock.py` 另测重新启动后从 KGB 图标打开 MGB。
 
-运行 `python3 tests/stage2-desktop/check-bbench.py --bin-dir build/fasm2`，从系统面板进入 BirdBench，先单选整数测试并取消，再执行全部 17 项。随机读写使用另外预留 8 MiB 的测试盘。128 MiB 内存启动用例使用发行桌面盘。测试在独立的 FAT32 镜像中核对临时目录清理、HTML 报告数量、各项速率、校准导出值和对照表，同时检查 WebView 页签。此用例不设性能门槛。随后使用 160 MiB 内存、启动内存盘和 2048×1536 VirtIO 显卡重新启动，检查系统面板启动 BirdBench、内存复制与打开报告的完整流程。
+运行 `python3 tests/stage2-desktop/check-bbench.py --bin-dir build/fasm2`，从系统面板进入 BirdBench，先单选整数测试并取消，再执行全部 17 项。随机读写使用另外预留 8 MiB 的测试盘。128 MiB 内存启动用例使用发行桌面盘。测试在独立的 FAT32 镜像中核对临时目录清理、HTML 报告数量、各项速率、校准导出值和对照表，同时检查 WebView 页签。此用例不设性能门槛。随后使用与 VMODE 相同的客机内存预算、启动内存盘和 2048×1536 VirtIO 显卡重新启动，检查系统面板启动 BirdBench、内存复制与打开报告的完整流程。
 
 运行 `python3 tests/stage2-desktop/check-appearance.py --bin-dir build/fasm2`，从系统面板打开 Appearance，切换 AreaSq 和 Dawn，验证临时壁纸的取消删除、确认删除及默认项保护，拖动屏保滑块至两端，检查 FAT32 配置和壁纸缓存。再次启动后核对拉伸后的桌面像素和屏保时间，再禁用屏保。测试使用独立可写磁盘。
 
@@ -2641,7 +2641,7 @@ UEFI 安装测试加 `--qemu` 会在临时目录构建模拟 U 盘和硬盘，�
 
 `tools/gen-ktcc.py --check` 在宿主机运行编译器探针，检查多文件链接、无法解析的符号、超大数据段及禁止覆盖输入。它还会用本地 Clang 重新生成汇编并比对，编译器版本会影响生成结果。
 
-`rdsave` 用例在 160 MiB 内存下启动。源盘预置 Docky 配置，避免第一次进入桌面自动写入配置。测试先尝试保存到源盘，再导出到另一块 FAT32 盘，逐字节比较整个镜像，包括空闲扇区。
+`rdsave` 用例按完整启动盘容量设置客机内存。源盘预置 Docky 配置，避免第一次进入桌面自动写入配置。测试先尝试保存到源盘，再导出到另一块 FAT32 盘，逐字节比较整个镜像，包括空闲扇区。
 
 `python3 tests/stage2-blk/check-image-runs.py` 覆盖 RAM 盘连续和分段访问、跨段写入及导出。配合 `python3 tests/stage2-mm/check.py` 检查 BootInfo 中分段地址的范围、类型、对齐和重叠。
 

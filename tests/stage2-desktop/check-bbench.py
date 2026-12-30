@@ -120,13 +120,14 @@ def check(work, bin_dir):
 
     # A RAM disk plus 2048x1536 scanout previously left the panel unable
     # to spawn even a second process. Exercise allocation and handoff to a
-    # third process using the same 160 MiB configuration as Video Mode.
+    # third process using the same RAM disk budget as Video Mode.
     # The constrained boot uses the normal desktop RAM disk. The larger
     # drive used for random I/O need not fit a contiguous UEFI allocation.
     disk = ROOT/'build/fs-v1/disk-desktop.img'
     guest = work/'low-memory'
     serial = guest/'serial.log'
-    with HW['machine'](guest, bin_dir, disk, memory=160, serial=f'file:{serial}',
+    memory = HW['launcher']['desktop_memory_mib'](disk.stat().st_size)
+    with HW['machine'](guest, bin_dir, disk, memory=memory, serial=f'file:{serial}',
                        devices=('virtio-vga,xres=2048,yres=1536',), vga='none'):
         ui = SETUP['DESKTOP']['Desktop'](guest)
         ui.wait('boot', lambda _: serial.is_file() and b'K64-FOUNDATION-OK' in serial.read_bytes())
@@ -141,7 +142,7 @@ def check(work, bin_dir):
         ui.click(305, 376)
         ui.key('ret')
         ui.wait('RAM disk report', lambda f: WEB['tab_label'](f, 0, 'BirdBench', count=1))
-    print('PASS 160 MiB RAM disk, VirtIO scanout, memory copy and report viewer')
+    print(f'PASS {memory} MiB guest with RAM disk, VirtIO scanout, memory copy and report viewer')
 
 
 if __name__ == '__main__':

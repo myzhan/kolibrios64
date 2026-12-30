@@ -117,7 +117,7 @@ def run_case(name, qemu, cpus, boot_drive, base_disk, source_esp, manifest):
             opts.cpu += ',+rdrand'
         # Match the packaged desktop's memory budget for the full boot volume.
         if name == 'rdsave':
-            opts.mem = 160
+            opts.mem = launcher['desktop_memory_mib'](base_disk.stat().st_size)
         if name == 'appplus-volume':
             opts.mem = 256
         if name in ('httpget', 'dl', 'webview', 'telnet', 'vncc', 'ircc', 'ftpc'):
