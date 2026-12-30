@@ -57,6 +57,22 @@ Source and output comparisons cover slash direction, ASCII case and dot
 components. Avoid filesystem aliases such as a short FAT alias for a long
 filename.
 
+## Source and binary paths
+
+For a relative `include`, FASM first searches the directory of the file
+containing the directive. It then searches the `--include` directories in
+command-line order, followed by `/FASM` and finally the current working
+directory. This follows the original KolibriOS FASM 1.73 search order.
+Nested includes start in the selected header's directory. A relative
+`file` directive searches the containing directory and then the working
+directory, including when reading just a range of the binary.
+
+Both directives accept forward slashes and backslashes. Absolute paths
+such as `/data/blocks.bin` and `0:/src/lang.inc` select only that location.
+A missing absolute path fails even when a source directory has a file
+with the same name. Search directories retain the complete relative path,
+including any `../` components.
+
 ## KolibriOS text encoding
 
 The fasm2 port of `programs/encoding.inc` and `kernel/trunk/encoding.inc`
@@ -70,9 +86,10 @@ help: cp850 "Configuración", 13, 10, 0
 latin1 "Mälu", 0
 ```
 
-For a project that uses relative paths such as `../../encoding.inc`, place
-this fasm2 header at the matching project location. Local headers take
-precedence over `/FASM`.
+For `/PROGRAMS/other/mousepos/mousepos.asm`, the original
+`include "../../encoding.inc"` resolves to `/PROGRAMS/encoding.inc`.
+Place this fasm2 header there to keep that directive unchanged, or
+explicitly include `/FASM/encoding.inc` to use the installed copy.
 
 Both labelled and unlabelled directives accept a `db` argument list,
 including numeric expressions and embedded zeroes. The assembler decodes
@@ -91,6 +108,7 @@ INCLUDE=../fasm2/include ../fasm2/build/fasm2-bootstrap/fasmg-macos-x64 "-iInclu
 python3 -B tests/stage2-desktop/check-fasm-cli.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-fasm-predefines.py --bin-dir build/fasm2 --require-upstream
 python3 -B tests/stage2-desktop/check-fasm-encoding.py --bin-dir build/fasm2 --require-upstream
+python3 -B tests/stage2-desktop/check-fasm-paths.py --bin-dir build/fasm2 --require-upstream
 ```
 
 The predefinition check assembles the original FASM 1.73 dialog text

@@ -92,12 +92,43 @@ def adapt(source):
     return '\n'.join(result)+'\n'
 
 
+def adapt_file_search(body):
+    """Place K64's explicit path policy in the two upstream lookup loops."""
+    # prepare_file_path is shared by include and file. The assembly core
+    # already computed the full length of the including file's directory.
+    # K64 can suppress that prefix for an absolute operand.
+    def change(old, new):
+        nonlocal body
+        if body.count(old) != 1:
+            raise ValueError('missing or ambiguous fasm2 path hook: '+old)
+        body=body.replace(old,new)
+
+    change('parent_path_cut:\n\tmov\tesi,[ebx+SourceEntry.name]\n\tsub\tecx,esi',
+           'parent_path_cut:\n\tmov\tesi,[ebx+SourceEntry.name]\n\tsub\tecx,esi\n\tcall\thost_path_prefix')
+    # FASM 1.73 core/preproce.inc tries INCLUDE before the current
+    # directory. Keep the local name in read_source's persistent cache
+    # because trying a long include path may relocate assembly_workspace.
+    cwd='\tmov\tesi,[local_path]\n\tcall\tread_source\n\ttest\teax,eax\n\tjnz\tinclude_read\n\tmov\tebx,esi\n'
+    change(cwd+'\tmov\tesi,[include_paths]', '''\tmov\tebx,esi
+\tcmp\tbyte [host_absolute_path],0
+\tjne\tinclude_not_found
+\tsub\tesi,[assembly_workspace.memory_start]
+\tadd\t[local_path],esi
+\tmov\tesi,[include_paths]''')
+    change('\tjz\tinclude_not_found', '\tjz\thost_try_current_directory')
+    change('    include_not_found:', '    host_try_current_directory:\n'+cwd+'    include_not_found:')
+    return body
+
+
 def generate(src,target):
     text=[(src/"version.inc").read_text(),'version_string db "flat assembler  version g.",VERSION,0']
     for name in modules:
         # Scope trampoline names to the source module. The engine uses global
         # procedure labels, so FASM's local '.' labels cannot span the branch.
-        body=adapt((src/(name+'.inc')).read_text()).replace('k64_',f'fasmg_{name}_')
+        source=(src/(name+'.inc')).read_text()
+        if name=='directives':
+            source=adapt_file_search(source)
+        body=adapt(source).replace('k64_',f'fasmg_{name}_')
         if name == 'directives':
             # Record addresses at definition time. Numeric constants share
             # the same internal type, but never pass these label sites.

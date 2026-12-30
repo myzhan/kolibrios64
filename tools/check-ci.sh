@@ -578,6 +578,7 @@ run_qemu_desktop() {
     run_check objcopy-coff-symbol python3 -B tests/stage2-desktop/check-objcopy-coff-symbol.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
     run_check ktcc-stdatomic python3 -B tests/stage2-desktop/check-ktcc-stdatomic.py --bin-dir "$bin"
     run_check objcopy-pe-strip python3 -B tests/stage2-desktop/check-objcopy-pe-strip.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
+    run_check fasm-paths python3 -B tests/stage2-desktop/check-fasm-paths.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
 }
 
 run_qemu_storage() {

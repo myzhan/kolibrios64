@@ -146,6 +146,33 @@ finish:
         pop rbp
         ret
 
+; prepare_file_path passes the length-prefixed operand in EDX and the
+; including directory length in ECX. Never prepend that directory or an
+; INCLUDE search path to an absolute name, including a volume-qualified
+; one. Keep the caller's spelling intact in the cache and diagnostics.
+host_path_prefix:
+        mov byte [host_absolute_path],0
+        mov edx,edx
+        cmp dword [r15+rdx],0
+        je .relative
+        cmp byte [r15+rdx+4],'/'
+        je .absolute
+        cmp byte [r15+rdx+4],92
+        je .absolute
+        cmp dword [r15+rdx],2
+        jb .relative
+        cmp byte [r15+rdx+4],'0'
+        jb .relative
+        cmp byte [r15+rdx+4],'9'
+        ja .relative
+        cmp byte [r15+rdx+5],':'
+        jne .relative
+.absolute:
+        mov byte [host_absolute_path],1
+        xor ecx,ecx
+.relative:
+        ret
+
 ; Adapt assembler path separators. Include paths handed to the engine use
 ; forward slashes; backslashes also occur in the standard macro headers.
 adapt_path:
@@ -428,6 +455,7 @@ staging rd 1
 log_used rd 1
 log_data rb 4096
 path_buffer rb PROCESS_PATH_BYTES
+host_absolute_path rb 1
 assert $ <= engine_data_offset
 end virtual
 include '../../build/user-fasm/engine.inc'
