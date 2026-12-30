@@ -58,12 +58,29 @@ def load(path):
         return read_checks(archive.namelist(), archive.read)
 
 
+def compare(old, new):
+    shared = old.keys() & new.keys()
+    return {
+        '新增通过': {k for k in new.keys() - old.keys() if new[k]},
+        '新增失败': {k for k in new.keys() - old.keys() if not new[k]},
+        '恢复通过': {k for k in shared if new[k] and not old[k]},
+        '转为失败': {k for k in shared if old[k] and not new[k]},
+        '本轮缺失': old.keys() - new.keys(),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--logs', type=Path, help='Actions log ZIP or extracted directory')
+    parser.add_argument('--compare-logs', type=Path, help='previous complete run to compare with --logs')
+    parser.add_argument('--remaining', action='store_true', help='list failed and unverified acceptance items')
     args = parser.parse_args()
+    if args.compare_logs and not args.logs:
+        parser.error('--compare-logs requires --logs')
     counts = {group: Counter() for group in GROUPS}
     checks = None
+    sampled = set()
+    remaining = []
     sources = {"自动": Counter(), "手工": Counter()}
     if args.logs:
         revision, suites, checks = load(args.logs)
@@ -73,6 +90,11 @@ def main():
         for label, passed in sorted(checks.items()):
             if not passed:
                 print(f'  FAIL {label}')
+        if args.compare_logs:
+            previous, _, old = load(args.compare_logs)
+            print(f'对比 {previous}  {sum(old.values())}/{len(old)}')
+            for label, names in compare(old, checks).items():
+                print(f'  {label} {len(names)}', *sorted(names))
     rows = TABLE.read_text().splitlines()
     start = rows.index('| 组别 | 验收项 | 状态 | CI 检查名或手工证据 |') + 2
     for row in rows[start:]:
@@ -82,12 +104,17 @@ def main():
         if recorded not in ('通过', '失败', '待验'):
             raise ValueError(row)
         state = recorded
-        if checks is not None and not evidence.startswith('手工'):
+        manual = evidence.startswith('手工')
+        if not manual:
+            sampled.update(evidence.split())
+        if checks is not None and not manual:
             results = [checks.get(name) for name in evidence.split()]
             state = '失败' if False in results else '待验' if None in results else '通过'
             if state != recorded:
                 print(f'{group} {title} {recorded} → {state}')
-        sources["手工" if evidence.startswith("手工") else "自动"][state] += 1
+        if state != '通过':
+            remaining.append((state, group, title))
+        sources["手工" if manual else "自动"][state] += 1
         counts[group][state] += 1
     total = Counter()
     def verify_summary(group, values):
@@ -104,9 +131,15 @@ def main():
         total.update(values)
         print(f"{group} {values['通过']}/10  失败 {values['失败']}  待验 {values['待验']}")
     verify_summary("合计", total)
+    if checks is not None:
+        print(f"计分表引用的独立检查 通过 {sum(bool(checks.get(k)) for k in sampled)}/{len(sampled)}"
+              f"  缺失 {len(sampled - checks.keys())}")
     for source, values in sources.items():
         print(f"{source} 通过 {values['通过']}/{sum(values.values())}  失败 {values['失败']}  待验 {values['待验']}")
     print(f"合计 {total['通过']}/50  失败 {total['失败']}  待验 {total['待验']}  {total['通过']*2}/100")
+    if args.remaining:
+        for index, row in enumerate(sorted(remaining), 1):
+            print(f'{index:2}.', *row)
 
 
 if __name__ == '__main__':
