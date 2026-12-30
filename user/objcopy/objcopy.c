@@ -2773,6 +2773,188 @@ static int coff_put_name(byte *field,const char *prefix,const char *name,unsigne
 static unsigned coff_sec(const byte *s,unsigned width) {
     return width==20?u32(s+12):u16(s+12);
 }
+
+// The SDK's libsound Makefile.tcc archives MS COFF objects and then uses
+// objcopy -O elf32-i386 --redefine-syms=symbols on the entire archive.
+// Normalize one member at a time. The existing ELF reader/writer handles
+// option processing, local/global ordering and all final index changes.
+static int coff32_image(void) {
+    unsigned width=coff_width,dir=width==20?48:8;
+    if(hdr.machine!=COFF_I386 || hdr.type!=1 || original_count>=LORESERVE-3 ||
+       (width==18 && (u16(source_bytes+16) || (u16(source_bytes+18)&0x2002)))) return 0;
+    unsigned head=coff_header+40*(original_count-1);
+    unsigned off=u32(source_bytes+dir),count=u32(source_bytes+dir+4),len=0;
+    if(count>=LIMIT/sizeof(Symbol) || (!off && count) || !fits(off,width*count)) return 0;
+    const byte *table=source_bytes+off,*strings=table+width*count;
+    if(off) {
+        if(off<head || !fits(off,width*count+4)) return 0;
+        len=u32(strings);
+        if(len<4 || !fits(off+width*count,len) || (len>4 && strings[len-1])) return 0;
+    }
+    unsigned n=original_count;
+    for(unsigned i=1;i<original_count;i++) {
+        const byte *s=source_bytes+coff_header+40*(i-1);
+        if(u16(s+32)) coff_index[i]=n++;
+    }
+    unsigned syms=n++,str=n++,shstr=n++;
+    if(n>=LORESERVE || reserve(sizeof(Header32)+n*sizeof(Section32),1)<0) return 0;
+    memset(result_bytes,0,used);
+    Header32 *e=(Header32 *)result_bytes;
+    memcpy(e->ident,"\177ELF\1\1\1",7);
+    e->type=1; e->machine=3; e->version=1;
+    e->sections=e->header_size=sizeof(Header32);
+    e->section_size=sizeof(Section32);
+    e->count=n; e->names=shstr;
+    Section32 *out=(Section32 *)(result_bytes+e->sections);
+    unsigned base=used;
+    if(add_string("")<0) return 0;
+    for(unsigned i=1;i<original_count;i++) {
+        const byte *s=source_bytes+coff_header+40*(i-1);
+        unsigned flags=u32(s+36);
+        int bss=!!(flags&SCN_BSS);
+        // Section-relative addresses only. Do not silently reinterpret
+        // COMDATs, linker directives, TLS templates or CodeView as data.
+        if(!*names[i] || sections[i].address || u32(s+8) || u32(s+28) || u16(s+34) ||
+           (flags&~(SCN_CODE|SCN_DATA|SCN_BSS|SCN_EXEC|SCN_READ|SCN_WRITE|
+                    RELOC_OVERFLOW|0xf00000u)) || ((flags>>20)&15)==15 ||
+           !(flags&(SCN_CODE|SCN_DATA|SCN_BSS)) || (bss && u32(s+20)) ||
+           starts(names[i],".tls") || starts(names[i],".debug") || starts(names[i],".zdebug"))
+            return 0;
+        int p=add_string(names[i]);
+        if(p<0) return 0;
+        out[i]=(Section32){.name=p-base,.type=bss?NOBITS:PROGBITS,.size=sections[i].size,
+            .flags=ALLOC | (flags&SCN_WRITE?WRITE:0) | (flags&(SCN_EXEC|SCN_CODE)?EXEC:0),
+            .alignment=sections[i].alignment};
+        if(coff_index[i]) {
+            int label=add_prefixed(".rel",names[i]);
+            if(label<0) return 0;
+            out[coff_index[i]]=(Section32){.name=label-base,.type=REL,.flags=INFO_LINK,
+                .link=syms,.info=i,.alignment=4,.entsize=8};
+        }
+    }
+    int a=add_string(".symtab"),b=add_string(".strtab"),c=add_string(".shstrtab");
+    if(a<0 || b<0 || c<0) return 0;
+    out[shstr]=(Section32){.name=c-base,.type=STRTAB,.offset=base,.size=used-base,.alignment=1};
+    int pos=reserve((count+1)*sizeof(Symbol32),4);
+    if(pos<0) return 0;
+    out[syms]=(Section32){.name=a-base,.type=SYMTAB,.offset=pos,.alignment=4,
+                          .link=str,.info=1,.entsize=sizeof(Symbol32)};
+    out[str]=(Section32){.name=b-base,.type=STRTAB,.offset=used,.alignment=1};
+    Symbol32 *symbols=(Symbol32 *)(result_bytes+pos);
+    symbols[0]=(Symbol32){0};
+    unsigned k=1;
+    memset(sym_index,0,sizeof(U32)*count);
+    if(add_string("")<0) return 0;
+    for(unsigned i=0;i<count;) {
+        const byte *s=table+i*width;
+        unsigned sec=coff_sec(s,width),aux=s[width-1],storage=s[width-2],value=u32(s+8);
+        unsigned type=u16(s+width-4);
+        char buf[9];
+        const char *name=coff_symbol(s,strings,len,buf);
+        if(!name || !*name || aux>=count-i || (type && type!=32)) return 0;
+        Symbol32 v={.value=value,.info=type?2:0};
+        if(storage==103 && aux && sec==(width==20?0xfffffffeu:0xfffe)) {
+            unsigned bytes=aux*width;
+            int file=reserve(bytes+1,1);
+            if(file<0) return 0;
+            memcpy(result_bytes+file,s+width,bytes);
+            result_bytes[file+bytes]=0;
+            v=(Symbol32){.name=file-out[str].offset,.info=STT_FILE,.index=ABS};
+        } else {
+            if(storage!=2 && storage!=3) return 0;
+            if(storage==2) v.info|=STB_GLOBAL<<4;
+            if(sec==(width==20?0xffffffffu:0xffff)) v.index=ABS;
+            else if(sec>=original_count) return 0;
+            else if(sec) {
+                if(value>out[sec].size) return 0;
+                v.index=sec;
+            } else if(storage!=2 || value) return 0;
+            if(storage==3 && sec && sec<original_count && !value && !type && same(name,names[sec])) {
+                // fasm2 omits the section auxiliary. Other producers may
+                // include one, but an associative section requires a group.
+                if(aux && (aux!=1 || s[width+14])) return 0;
+                v.info=STT_SECTION;
+            } else {
+                if(aux) return 0;
+                int p=add_string(name);
+                if(p<0) return 0;
+                v.name=p-out[str].offset;
+            }
+        }
+        symbols[k]=v;
+        sym_index[i]=k++;
+        i+=1+aux;
+    }
+    out[syms].size=k*sizeof(Symbol32);
+    out[str].size=used-out[str].offset;
+    for(unsigned i=1;i<original_count;i++) {
+        const byte *s=source_bytes+coff_header+40*(i-1);
+        unsigned rel,nrel;
+        if(!relocation_table(source_bytes,input_size,s,head,&rel,&nrel)) return 0;
+        Section32 *data=out+i;
+        if(data->type==NOBITS) {
+            if(nrel) return 0;
+            continue;
+        }
+        int start=reserve(data->size,data->alignment);
+        if(start<0) return 0;
+        data->offset=start;
+        byte *bytes=result_bytes+start;
+        memcpy(bytes,payload[i],data->size);
+        if(!nrel) continue;
+        Section32 *fixups=out+coff_index[i];
+        int rpos=reserve(8ull*nrel,4);
+        if(rpos<0) return 0;
+        fixups->offset=rpos;
+        // new_symbols is idle until ELF selection. Each nibble covers
+        // one relocated dword, including unaligned and overlapping sites.
+        byte *busy=(byte *)new_symbols;
+        memset(busy,0,(data->size+7)/8);
+        for(unsigned j=0;j<nrel;j++) {
+            const byte *r=source_bytes+rel+j*10;
+            unsigned at=u32(r),index=u32(r+4),kind=u16(r+8);
+            if(!kind) continue;
+            if((kind!=6 && kind!=20) || index>=count || !sym_index[index] ||
+               (U64)at+4>data->size) return 0;
+            for(unsigned z=at;z<at+4;z++) {
+                unsigned bit=1u<<(z&7);
+                if(busy[z>>3]&bit) return 0;
+                busy[z>>3]|=bit;
+            }
+            // IMAGE_REL_I386_REL32 is relative to the end of the field,
+            // R_386_PC32 to its start. Both store addends in the bytes.
+            if(kind==20) put32(bytes+at,u32(bytes+at)-4);
+            byte *record=result_bytes+rpos+fixups->size;
+            put32(record,at);
+            put32(record+4,(sym_index[index]<<8)|(kind==6?1:2));
+            fixups->size+=8;
+        }
+    }
+    return 1;
+}
+
+static int normalize_coff32(void) {
+    static byte *image;
+    if(editing || dumps || debug_mode || coff_names_set || extract_symbol || debug_only ||
+       dwo || transform() || padding || section_edits() || entry_edits()) return 0;
+    if(!image) image=workspace(LIMIT);
+    if(!image) return 0;
+    byte *input=source_bytes,*output=result_bytes;
+    unsigned bytes=input_size;
+    result_bytes=image;
+    int ok=coff32_image();
+    result_bytes=output;
+    if(!ok) return 0;
+    elf32=1;
+    source_bytes=image;
+    input_size=used;
+    used=0;
+    ok=elf_read(0);
+    source_bytes=input;
+    input_size=bytes;
+    return ok;
+}
+
 // Original Clink objects from Clang carry .llvm_addrsig. Each ULEB128
 // entry indexes the COFF symbol table including its auxiliary slots.
 // Filtering preserves record order, so the new bytes always fit in place.
@@ -3411,7 +3593,9 @@ static const char *rewrite_object(const char *src) {
     } else {
         if(!coff_read()) return "unsupported input format";
         if(!coff_target(hdr.machine)) return "PE machine does not match target";
-        coff=1;
+        if(output_format==ELF32) {
+            if(!normalize_coff32()) return "unsupported i386 COFF to ELF32 conversion";
+        } else coff=1;
     }
     if(elf_rules && (coff || output_format==RAW || coff_format(output_format)))
         return "symbol binding requires ELF output";
@@ -3964,7 +4148,7 @@ static const char *rewrite_archive(byte *file,unsigned size) {
             if(error) return error;
             content=result_bytes;
             n=used;
-            if(coff) {
+            if(coff && !elf32) {
                 m->coff_stride=coff_width;
                 unsigned directory=coff_width==20?48:8;
                 m->symbols=u32(content+directory);
@@ -4069,7 +4253,8 @@ int object_main(const char *args,int strip) {
               "  pe-i386                  i386 COFF objects and BigObj\r\n"
               "  pe-x86-64, pei-x86-64    AMD64 COFF objects and BigObj\r\n"
               "  binary                   raw bytes\r\n");
-        if(!strip) print("  elf32-i386, elf64-x86-64 linked image extraction\r\n"
+        if(!strip) print("  pe-i386 to elf32-i386    MS COFF objects and archives\r\n"
+                         "  elf32-i386, elf64-x86-64 linked image extraction\r\n"
                          "  pei-i386, pei-x86-64     PE32 and PE32+ images\r\n"
                          "  ihex, srec               firmware records\r\n");
         return 0;

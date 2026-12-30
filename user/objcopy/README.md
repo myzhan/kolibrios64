@@ -145,6 +145,41 @@ word relocations, and Clang's `.llvm_addrsig` records. A byte transform
 requires removing that metadata section first. Short import members
 retain their original payload. Link i386 output with a 32-bit linker.
 
+## SDK sound library conversion
+
+The original `contrib/sdk/sources/sound/Makefile.tcc` assembles the
+sound service wrappers as i386 MS COFF, archives them, then converts
+the archive in place for the 32-bit ELF toolchain. With all the object
+files and the upstream `symbols` map in the working directory, use
+the original objcopy command.
+
+```text
+objcopy -O elf32-i386 --redefine-syms=symbols libsound.a
+objcopy -I pe-i386 -O elf32-i386 --redefine-syms=symbols client.obj client.o
+```
+
+The converter accepts ordinary i386 MS COFF and i386 BigObj inputs.
+It preserves section alignment, code, initialized data, zero-fill storage,
+local and external symbols, absolute definitions and section references.
+DIR32 maps to R_386_32. REL32 maps to R_386_PC32 after subtracting four
+from the implicit addend to account for the different PC conventions.
+The rename map applies to both definitions and references. An indexed
+archive receives a new symbol directory with the converted offsets.
+The operation preserves i386 instructions and calling conventions.
+The result is intended for a 32-bit linker.
+
+The intermediate image must fit 64 MiB and have fewer than 65,280
+sections including relocation and string tables. PE images, COMDAT,
+TLS, weak and common symbols, imports, CodeView, linker directives,
+overlapping fixups and relocation kinds other than DIR32, REL32 and
+padding are rejected. Perform section-file operations, byte transforms
+and address edits separately. Use Objconv for x86-64 conversions.
+
+The sound regression uses fasm2's proc32 macros with the original
+18 assembly sources. It checks all 24 renamed functions and four handle
+aliases, then links a probe with LLD and verifies the resolved addresses
+without executing the original i386 code.
+
 ## COFF section names
 
 For i386 and AMD64 COFF objects and BigObj, `--long-section-names=keep` (the
@@ -850,6 +885,7 @@ python3 -B tools/gen-objcopy.py --clang clang-18
 python3 -B tests/stage2-desktop/check-objcopy.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-elf32.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-kobra.py --bin-dir build/fasm2 --require-llvm --require-upstream
+python3 -B tests/stage2-desktop/check-objcopy-sound.py --bin-dir build/fasm2 --require-llvm --require-upstream
 python3 -B tests/stage2-desktop/check-objcopy-dates.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-symbols.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-add-symbol.py --bin-dir build/fasm2 --require-llvm
