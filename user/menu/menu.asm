@@ -23,6 +23,7 @@ align 8
 press_token rq 1
 previous_xy rd 1
 pixel rd 1
+info rb 64
 shape rb CLIENT_W*(CLIENT_H+24)/4
 scratch_end = $
 assert scratch_end < 0x100800000-16384
@@ -32,23 +33,35 @@ start:
         and     rsp, -16
         cld
         mov     r15d, 2
-        lea     r12, [default_file]
-        test    rdi, rdi
+        mov     r13, rdi
+        mov     rsi, rdi
+        lea     rdi, [state]
+        call    taskbar_argument
+        test    eax, eax
+        jnz     .default
+        test    r13, r13
         jz      .default
-        cmp     byte [rdi], 0
+        cmp     byte [r13], 0
         jne     .load
 .default:
-        mov     rdi, r12
+        lea     r13, [original_file]
 .load:
-        mov     r13, rdi
+        mov     rdi, r13
         lea     rsi, [contents]
         mov     edx, LIMIT
         call    load_bounded
         test    rax, rax
         jns     .parse
-        cmp     r13, r12
-        jne     .place
         cmp     rax, -3
+        jne     .place
+        lea     rcx, [original_file]
+        cmp     r13, rcx
+        jne     .fallback
+        lea     r13, [default_file]
+        jmp     .load
+.fallback:
+        lea     rcx, [default_file]
+        cmp     r13, rcx
         jne     .place
         lea     rdi, [contents]
         lea     rsi, [stock]
@@ -68,26 +81,30 @@ start:
         mov     eax, SYS_SYSTEM
         mov     edi, SYSTEM_SCREEN_WORKAREA
         syscall
-        mov     ecx, eax
-        shr     ecx, 16
-        movzx   eax, dx
-        shr     edx, 16
+        mov     ebx, eax
+        shr     ebx, 16
+        add     ebx, 5
+        mov     r12d, edx
+        mov     r13d, r8d
+        mov     esi, edx
+        shr     esi, 16
+        lea     rdi, [state]
+        call    anchor_menu
+        test    eax, eax
         jnz     .top
+        movzx   eax, r12w
         inc     eax
-        sub     eax, r8d
+        sub     eax, r13d
         sub     eax, CLIENT_H
         jns     .fit
         xor     eax, eax
         jmp     .fit
 .top:
-        mov     eax, edx
+        mov     eax, r12d
+        shr     eax, 16
 .fit:
         shl     eax, 16
-        lea     ebx, [rax+rcx+5]
-        lea     rdi, [state]
-        mov     esi, edx
-        call    anchor_menu
-        mov     edx, ebx
+        lea     edx, [rax+rbx]
         mov     eax, SYS_SYSTEM
         mov     edi, SYSTEM_WINDOW_PLACE
         mov     esi, CLIENT_W or (CLIENT_H shl 16)
@@ -225,20 +242,66 @@ start:
         jz      .paint
         mov     r12, rax
         lea     rdi, [state]
+        call    installed
+        mov     r13, rax
+        mov     rdi, rax
+        call    stat_target
+        cmp     rax, -3
+        je      .alias
+        test    rax, rax
+        js      .failed
+        test    byte [info+8], 0x10
+        jnz     .open
+        mov     rsi, r13
+        xor     edx, edx
+        call    spawn
+        test    rax, rax
+        jns     .exit
+.open:
+        ; Like the original menu, hand documents to the configured
+        ; association dispatcher, preserving the entire path with spaces.
+        lea     rdi, [opener]
+        call    stat_target
+        test    rax, rax
+        js      .failed
+        lea     rsi, [opener]
+        mov     rdx, r13
+        call    spawn
+        jmp     .result
+.alias:
+        ; The asynchronous loader raises even a missing program's
+        ; window. Avoid that focus change so the user can retry.
+        mov     rdi, r12
+        call    stat_target
+        test    rax, rax
+        js      .failed
+        lea     rdi, [state]
         call    arguments
         mov     rdx, rax
         mov     rsi, r12
-        mov     edi, PROCESS_SPAWN_CHECKED
-        mov     eax, SYS_PROCESS
-        syscall
+        call    spawn
+.result:
         test    rax, rax
         jns     .exit
+.failed:
         mov     r15d, 1
         jmp     .paint
 .exit:
         xor     edi, edi
         mov     eax, SYS_EXIT
         syscall
+
+stat_target:
+        lea     rsi, [info]
+        mov     eax, 8                  ; SYS_STAT
+        syscall
+        ret
+
+spawn:
+        mov     edi, PROCESS_SPAWN_CHECKED
+        mov     eax, SYS_PROCESS
+        syscall
+        ret
 
 sample:
         mov     eax, SYS_SYSTEM
@@ -250,6 +313,8 @@ sample:
         ret
 
 include 'native.inc'
+original_file db '/SYS/SETTINGS/MENU.DAT',0
+opener db '/SYS/@OPEN',0
 default_file db '/SETTINGS/MENU.DAT',0
 stock file 'menu.dat'
 stock_end:

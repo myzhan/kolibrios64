@@ -34,6 +34,8 @@ simulated_kernel:
         je      .poll
         cmp     eax, SYS_EXIT
         je      .exit
+        cmp     eax, 8
+        je      .not_found
         cmp     eax, 4
         je      .not_found
         cmp     eax, SYS_BLIT

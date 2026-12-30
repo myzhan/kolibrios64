@@ -10,7 +10,8 @@ typedef struct {
     Item rows[ITEMS];
     int path[PAGES], depth, error, panels, from_top;
     const char *args;
-    char executable[4096];
+    char executable[4096], original[4096];
+    int edge;
 } Menu;
 _Static_assert(sizeof(Menu) <= 32768, "menu state allocation");
 
@@ -20,6 +21,28 @@ static int id(char **s) {
     int n = *(*s)++ - '0';
     if (digit(**s)) n = n*10 + *(*s)++ - '0';
     return n;
+}
+
+// TASKBAR.ASM supplies six four-hex-digit fields. Keep a normal
+// filename argument intact unless the entire geometry record is valid.
+int taskbar_argument(Menu *m, const char *arg) {
+    m->edge = -1;
+    if (!arg) return 0;
+    unsigned fields[6];
+    for (int i=0; i<6; ++i) {
+        unsigned v=0;
+        for (int j=0; j<4; ++j) {
+            unsigned c=(unsigned char)*arg++;
+            if (c-'0'<10) c-='0';
+            else if ((c|32)-'a'<6) c=(c|32)-'a'+10;
+            else return 0;
+            v=v*16+c;
+        }
+        fields[i]=v;
+    }
+    if (*arg || !fields[1] || !fields[3] || !fields[4] || fields[5]>1) return 0;
+    m->edge=fields[5];
+    return 1;
 }
 
 int parse_menu(Menu *m, char *text) {
@@ -79,7 +102,24 @@ static int same(const char *a, const char *b) {
     return *a==*b;
 }
 
+// MENU.DAT relative paths are relative to the original system directory.
+// Keep this candidate separate from the flat-image compatibility path.
+static int original_path(Menu *m, const char *target) {
+    char *p=m->original;
+    if (*target!='/' && !(digit(target[0]) && target[1]==':' && target[2]=='/'))
+        for (const char *q="/SYS/"; *q; ++q) *p++=*q;
+    while (*target) {
+        if (p==m->original+sizeof(m->original)-1) return 0;
+        *p++=*target++;
+    }
+    *p=0;
+    return 1;
+}
+
+const char *installed(Menu *m) { return m->original; }
+
 static const char *resolve(Menu *m, const char *target) {
+    if (!original_path(m,target)) return 0;
     m->args = "";
     if (same(target,"/sys/welcome.htm")) {
         m->args=target;
@@ -130,8 +170,10 @@ void set_width(Menu *m, unsigned width) {
     m->panels=n<1 ? 1 : n>PANELS ? PANELS : n;
 }
 
-void anchor_menu(Menu *m, unsigned work_top) {
-    m->from_top = work_top != 0;
+int anchor_menu(Menu *m, unsigned work_top) {
+    // Safe-area mode reserves space above a bottom bar as well.
+    m->from_top = m->edge<0 ? work_top!=0 : !m->edge;
+    return m->from_top;
 }
 
 // Return the first visible ancestor. Each child starts level with its

@@ -6,6 +6,18 @@ TASKBAR_MENU_RIGHT = 55
 ; Button coordinates are relative to the panel, not the screen.
 desktop_taskbar_menu_launch:
         desktop_enter
+        ; Both toggle callers suspend the foreground window's input.
+        ; A second Super or button press dismisses the active @MENU via
+        ; its focus-lost handler without starting a second copy.
+        cmp     byte [desktop_menu_original],0
+        je      .launch
+        mov     rax,[app_window_front]
+        test    rax,rax
+        jz      .launch
+        mov     rcx,[desktop_menu_pid]
+        cmp     rcx,[rax+task_pid]
+        je      .done
+.launch:
         lea     rdi,[desktop_menu_argument]
         mov     eax,TASKBAR_FOLD_W
         call    .hex
@@ -25,6 +37,8 @@ desktop_taskbar_menu_launch:
         lea     rcx,[desktop_menu_program]
         lea     rdx,[desktop_menu_argument]
         call    desktop_classic_launch
+        mov     [desktop_menu_pid],rax
+.done:
         desktop_leave
         ret
 .hex:

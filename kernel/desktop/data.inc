@@ -198,6 +198,9 @@ desktop_end_program db FS_PATH_MAX dup 0
 desktop_menu_program db FS_PATH_MAX dup 0
 desktop_shot_program db FS_PATH_MAX dup 0
 desktop_mouse_program db FS_PATH_MAX dup 0
+align 8
+desktop_menu_pid dq 0
+desktop_menu_original db 0
 desktop_menu_argument db 25 dup 0
 align 4
 classic_shortcut_step dd CLASSIC_CELL

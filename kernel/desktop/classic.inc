@@ -495,9 +495,10 @@ desktop_classic_menu_click:
         je      .unused
         call    classic_menu_item_at
         jc      .close
+        call    app_window_suspend_input
         xor     edi, edi
         call    classic_menu_activate
-        jmp     .changed
+        jmp     .consumed
 .hide:
         call    app_window_toggle_desktop
         jmp     .close
@@ -516,22 +517,25 @@ desktop_classic_menu_click:
         jne     .tray_program
         lea     rcx,[taskbar_monitor_path]
 .tray_program:
+        call    app_window_suspend_input   ; preserves RCX
         xor     edx,edx
         xor     r8d,r8d
         xor     r9d,r9d
         xor     r10d,r10d
         call    app_task_start_path
-        jmp     .close
+        mov     qword [desktop_menu_flag],0
+        jmp     .consumed
 .toggle:
+        call    app_window_suspend_input
         call    desktop_classic_toggle_state
-        jmp     .changed
+        jmp     .consumed
 .bar_changed:
         mov     byte [app_window_dirty],1
 .close:
         mov     qword [desktop_menu_flag], 0
-.changed:
-        mov     qword [classic_last_shortcut], 0
         call    app_window_suspend_input
+.consumed:
+        mov     qword [classic_last_shortcut], 0
         or      byte [app_window_dirty],APP_OVERLAY
         mov     eax, 1
         jmp     .out

@@ -34,7 +34,8 @@ desktop_taskbar_ini_restore:
         add     rsp,40
         test    eax,eax
         jz      desktop_taskbar_layout
-        ret
+        ; A user may install MENU.DAT without installing TASKBAR.INI.
+        jmp     desktop_taskbar_find_menu
 
 desktop_taskbar_ini_reload:
         desktop_enter
@@ -149,6 +150,7 @@ desktop_taskbar_ini_reload:
         add     rbx,24
         cmp     rbx,taskbar_app_paths_end
         jb      .program
+        call    desktop_taskbar_find_menu
         xor     r15d,r15d
 .done:
         test    r14d,r14d
@@ -216,6 +218,46 @@ desktop_taskbar_ini_reload:
         lea     rdi,[desktop_taskbar_text]
         mov     ecx,r13d
         jmp     ini_value
+
+; Select the configurable launcher at boot or INI reload, off the input
+; path. Keep explicit overrides and the built-in menu on minimal volumes.
+desktop_taskbar_find_menu:
+        mov     byte [desktop_menu_original],0
+        cmp     byte [desktop_menu_program],0
+        jne     .done
+        desktop_enter
+        sub     rsp,FS_STAT_SIZE
+        mov     ebx,[fs_active_volume]
+        lea     rcx,[taskbar_original_menu]
+        lea     rdx,[rsp+32]
+        call    fs_stat
+        test    eax,eax
+        jnz     .restore
+        test    byte [rsp+40],FS_ATTR_DIRECTORY
+        jnz     .restore
+        lea     rcx,[taskbar_menu_default]
+        lea     rdx,[rsp+32]
+        call    fs_stat
+        test    eax,eax
+        jnz     .restore
+        test    byte [rsp+40],FS_ATTR_DIRECTORY
+        jnz     .restore
+        lea     rsi,[taskbar_menu_default]
+        lea     rdi,[desktop_menu_program]
+        mov     ecx,taskbar_menu_default_end-taskbar_menu_default
+        cld
+        rep     movsb
+        mov     byte [desktop_menu_original],1
+.restore:
+        test    ebx,ebx
+        js      .out
+        mov     eax,ebx
+        call    fs_select_volume
+.out:
+        add     rsp,FS_STAT_SIZE
+        desktop_leave
+.done:
+        ret
 
 ; Trimmed RSI/ECX byte span. Exactly three comma-separated decimal
 ; components. An invalid entry never replaces even part of the default.
@@ -286,7 +328,9 @@ taskbar_shot_key db 'PrnScr',0
 taskbar_mouse_key db 'MouseEmul',0
 taskbar_run_default db '/sys/RUN',0
 taskbar_end_default db '/sys/END',0
-taskbar_menu_default db '/sys/@MENU',0
+taskbar_original_menu db '/SYS/SETTINGS/MENU.DAT',0
+taskbar_menu_default db '/SYS/@MENU',0
+taskbar_menu_default_end:
 taskbar_shot_default db '/sys/SCRSHOOT',0
 taskbar_shot_alt db '/sys/easyshot',0
 taskbar_mouse_default db '/sys/MOUSEMUL',0

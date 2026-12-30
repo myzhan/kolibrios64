@@ -38,6 +38,21 @@ int main(void) {
     read_data("menu.dat",source,65536);
     read_data("../../kernel/desktop/assets/classic-menu.bgrx",icons,sizeof icons);
     read_data("../charsets/fonts/cp866-8x16.raw",font,sizeof font);
+    assert(taskbar_argument(&m,"000a002D0000001C001c0001"));
+    assert(!anchor_menu(&m,32));
+    assert(taskbar_argument(&m,"000a002d0000002300230000"));
+    assert(anchor_menu(&m,0));
+    assert(!taskbar_argument(&m,"000a002d0000002300230002"));
+    assert(!taskbar_argument(&m,"000a002d0000002300230001.dat"));
+    assert(!taskbar_argument(&m,"000a002d000000230023"));
+    assert(!taskbar_argument(&m,"/menu.dat"));
+    assert(!anchor_menu(&m,0));
+    assert(original_path(&m,"2:/docs/x y") && same(installed(&m),"2:/docs/x y"));
+    memset(buffer,'x',4091);
+    buffer[4091]=0;
+    assert(!resolve(&m,buffer));
+    buffer[4090]=0;
+    assert(original_path(&m,buffer) && strlen(installed(&m))==4095);
     assert(same(resolve(&m,"develop/pipet"),"/SYS/DEVELOP/PIPET"));
     assert(same(resolve(&m,"pipet"),"/PROGRAMS/pipet.BIN"));
     assert(parse(source)==16);
@@ -86,6 +101,7 @@ int main(void) {
     assert(same(navigate(&m,0x1c,0),"/PROGRAMS/KFM2.BIN"));
     assert(parse("#0\n00 Files |File Managers/Eolite\n##")==1);
     assert(same(navigate(&m,0x1c,0),"/PROGRAMS/EOLITE.BIN"));
+    assert(same(installed(&m),"/SYS/File Managers/Eolite"));
     assert(parse("#0\n00 Files |File Managers/kfar\n##")==1);
     assert(same(navigate(&m,0x1c,0),"/PROGRAMS/KFAR.BIN"));
     assert(parse("#0\n00 A |@1\n#1\n00 B |@2\n#2\n00 C |@3\n"

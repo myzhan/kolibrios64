@@ -100,8 +100,10 @@ if defined K64_RUNTIME
         cmp     byte [desktop_menu_key_pending],0
         je      .dock
         mov     byte [desktop_menu_key_pending],0
-        call    desktop_classic_toggle_state
+        ; Starting a task immediately raises its window. Suspend the old
+        ; focus before launch so @MENU does not receive its own dismissal.
         call    app_window_suspend_input
+        call    desktop_classic_toggle_state
         or      byte [app_window_dirty],APP_OVERLAY
 .dock:
         call    desktop_dock_update
