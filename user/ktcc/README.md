@@ -259,9 +259,12 @@ libtcc. `__builtin_cpu_init()` probes the CPU and
 `__builtin_cpu_supports("sse2")` queries the executing CPU each
 time. Queries use string literals and return 0 or 1. Supported names
 include MMX and SSE through `sse4.2`, `popcnt`, `aes`, `bmi`, `bmi2`,
-`lzcnt`, `x86-64` and `x86-64-v2` (lowercase). K64 currently saves
-x87/MMX and XMM with FXSAVE64. AVX, FMA, AVX2, AVX-512 and v3/v4
-therefore report unavailable even on capable hardware. For vendor
+`lzcnt`, `x86-64`, `x86-64-v2` and `x86-64-v3` (lowercase). For
+AVX, AVX2, F16C, FMA and other YMM features, KTCC checks the CPU,
+OSXSAVE and XCR0 before reporting support. A CPU without an enabled
+YMM context uses the FXSAVE64 path. AVX-512 and v4 stay unavailable.
+These queries can dispatch to separately assembled vector routines.
+They do not enable automatic vectorization in TinyCC. For vendor
 checks use `__builtin_cpu_is("intel")` or `__builtin_cpu_is("amd")`.
 The compiler rejects unknown names and microarchitecture queries.
 

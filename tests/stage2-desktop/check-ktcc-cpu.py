@@ -34,8 +34,20 @@ int probe(unsigned *out, int x) {
     __builtin_cpu_init();
     __builtin_cpu_init();
     if (!before || !HAS("sse2") || !HAS("x86-64") || !HAS("mmx")) return 1;
-    if (HAS("avx") || HAS("avx2") || HAS("avx512f") || HAS("fma") ||
-        HAS("xsave") || HAS("x86-64-v3") || HAS("x86-64-v4")) return 2;
+    if (HAS("avx512f") || HAS("x86-64-v4") || HAS("xsaves")) return 2;
+    out[40]=HAS("xsave");
+    out[41]=HAS("avx");
+    out[42]=HAS("avx2");
+    out[43]=HAS("fma");
+    out[44]=HAS("f16c");
+    out[45]=HAS("x86-64-v3");
+    out[46]=HAS("xsaveopt");
+    out[47]=HAS("xsavec");
+    out[48]=HAS("avxvnni");
+    out[49]=HAS("vaes");
+    out[50]=HAS("vpclmulqdq");
+    out[51]=HAS("fma4");
+    out[52]=HAS("xop");
     if ((x==7)+HAS("mmx")+HAS("sse2")!=3) return 3;
     if ((x==8)+HAS("sse2")!=1) return 4;
     if ((0x1234567800000000UL+x)*2+HAS("mmx")!=0x2468acf00000000fUL) return 5;
@@ -50,11 +62,12 @@ int probe(unsigned *out, int x) {
 
 REFERENCE = br'''
 typedef struct { unsigned a,b,c,d; } Cpu;
-static Cpu query(unsigned leaf) {
+static Cpu subleaf(unsigned leaf,unsigned sub) {
     Cpu r;
-    __asm__ volatile("cpuid" : "=a"(r.a),"=b"(r.b),"=c"(r.c),"=d"(r.d) : "a"(leaf),"c"(0));
+    __asm__ volatile("cpuid" : "=a"(r.a),"=b"(r.b),"=c"(r.c),"=d"(r.d) : "a"(leaf),"c"(sub));
     return r;
 }
+static Cpu query(unsigned leaf) { return subleaf(leaf,0); }
 int probe(unsigned *,int);
 int reference(int intel) {
     unsigned out[64];
@@ -75,8 +88,25 @@ int reference(int intel) {
     __asm__ volatile("" : "+r"(sentinel));
     if (sentinel!=0x76543210abcdef00UL) return 6;
     if (rc) return rc;
-    if (out[0]!=!intel || out[1]!=intel) return 7;
-    if (intel && (!(c1 & (1U<<28)) || !(b7 & (1U<<5)))) return 8;
+    if (out[0]!=!intel || out[1]!=!!intel) return 7;
+    unsigned xcr=0,save=0,vnni=0;
+    if (c1 & (1U<<27)) {
+        __asm__ volatile("xgetbv" : "=a"(xcr) : "c"(0) : "edx");
+        save=subleaf(13,1).a;
+    }
+    if (query(0).a>=7 && query(7).a) vnni=subleaf(7,1).a & 16;
+    if (xcr!=(intel ? 7 : 0)) return 8;
+    if (intel && !!(b7&32)!=(intel==1)) return 59;
+    if (out[40]!=!!intel || out[41]!=!!intel) return 50;
+    if (out[42]!=(intel && !!(b7&32))) return 51;
+    if (out[43]!=(intel && !!(c1&(1<<12)))) return 52;
+    if (out[44]!=(intel && !!(c1&(1<<29)))) return 53;
+    if (out[45]!=(intel && out[2] && out[43] && out[44] && (c1&(1<<22)) &&
+                  (ce&32) && (b7&0x128)==0x128)) return 54;
+    if (out[46]!=!!(save&1) || out[47]!=!!(save&2)) return 55;
+    if (out[48]!=(intel && !!vnni)) return 56;
+    if (out[49]!=(intel && !!(c7&512)) || out[50]!=(intel && !!(c7&1024))) return 57;
+    if (out[51]!=(intel && !!(ce&65536)) || out[52]!=(intel && !!(ce&2048))) return 58;
     if (!intel && query(0).a>=7) return 9;
     if (out[2]!=!!((ce & 1) && (c1 & 0x982201)==0x982201)) return 10;
 ''' + b''.join(f'    if (out[{i}]!=(({reg} >> {bit}) & 1)) return {i+8};\n'.encode()
@@ -94,7 +124,7 @@ __attribute__((constructor)) static void prepare(void) {
 }
 int main(int argc, char **argv) {
     if (!ready) return 43;
-    return reference(argc>1 && argv[1][0]=='i');
+    return reference(argc>1 ? (argv[1][0]=='i' ? 1 : 2) : 0);
 }
 '''
 RAW = CPU + br'''
@@ -202,17 +232,20 @@ def check(work, binary, host):
     if original:
         print('PASS original FreeType rectangle and glyph dispatch')
     # Reuse the exact application and object on a second CPU. Its CPUID
-    # offers AVX2, but the current K64 task switch cannot preserve YMM.
-    second = work/'intel'
-    second.mkdir()
-    copy = {'/ref.o': work/'ref.o', '/main.c': work/'main.c'}
-    for name in ('check.bin', 'cpu.o', 'raw.bin'):
-        (second/name).write_bytes(disk.read('/'+name))
-        copy['/'+name] = second/name
-    commands = ['!/check.bin intel', '!/raw.bin', 'cpu.o ref.o -run main.c intel']
-    results = suite['run_batch'](second, binary, copy, commands, cpu='max,vendor=GenuineIntel', memory=256)
-    for cmd, (rc, log) in zip(commands, results):
-        assert rc == 42, (cmd, rc, log[:500])
+    # and XCR0 must now permit YMM operations, including on a CPU
+    # with AVX but no AVX2.
+    for model in ('max', 'max,-avx2'):
+        second = work/model.replace(',', '_')
+        second.mkdir()
+        copy = {'/ref.o': work/'ref.o', '/main.c': work/'main.c'}
+        for name in ('check.bin', 'cpu.o', 'raw.bin'):
+            (second/name).write_bytes(disk.read('/'+name))
+            copy['/'+name] = second/name
+        tag = 'intel' if model == 'max' else 'avx'
+        commands = ['!/check.bin '+tag, '!/raw.bin', 'cpu.o ref.o -run main.c '+tag]
+        results = suite['run_batch'](second, binary, copy, commands, cpu=model+',vendor=GenuineIntel', memory=256)
+        for cmd, (rc, log) in zip(commands, results):
+            assert rc == 42, (cmd, rc, log[:500])
     print('PASS Intel cross-boot, CPUID and K64 SIMD context checks on guest-generated binaries')
 
 
