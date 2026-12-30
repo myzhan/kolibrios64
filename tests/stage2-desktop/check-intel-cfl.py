@@ -254,9 +254,10 @@ def check(work, bin_dir):
         ('video/gop-update.inc', 'video_native_range:', """video_native_range:
         push    rbx
         xor     ebx,ebx"""),
-        ('video/gop-update.inc', '.restore:', """.restore:
+        ('video/gop-update.inc', '        pop     r12', """        pop     r12
         lock add [fixture_compare_bytes],rbx
         pop     rbx"""),
+        ('video/gop-update.inc', '        add     ecx,64', '        add     ebx,64\n        add     ecx,64'),
         ('video/gop-update.inc', '        add     ecx,32', """        add     ebx,32
         add     ecx,32"""),
         ('video/gop-update.inc', '.done:\n        video_leave', """.done:
@@ -728,6 +729,8 @@ fixture_regs rb 0xc5000'''),
         assert b'SCALE-4K-OK' in trace and b'SCALE-4K-FAIL' not in trace, trace[-700:]
         print('PASS 4K maximized SMP matches full fit, one source pixel, 13x13 target, 832 damage bytes')
         assert b'SCALED-STRIPES-OK' in trace and b'SCALED-STRIPES-FAIL' not in trace, trace[-700:]
+        assert b'NATIVE-MASKS-OK' in trace, trace[-700:]
+        print('PASS padded native BGRX, 65536 pixel masks, unchanged pair guards and 32-byte tails')
         print('PASS scaled SMP BGRX enlargement, RGBX reduction, odd width, sparse/full parity and padding')
         print('PASS separated edges at 2x write 49152 of 12582912 output bytes, repeat writes zero')
         assert b'CFL-PARALLEL' in trace, trace[-700:]

@@ -46,6 +46,8 @@ fixture_scaled:
         call    .reference
         call    video_gop_seed
         mov     byte [video_gpu_dirty],0
+        cmp     dword [video_gop_pitch],1040
+        je      .native
         mov     r15d,4
 .again:
         cmp     r15d,2
@@ -151,6 +153,7 @@ fixture_scaled:
         jne     .bad
         dec     r15d
         jnz     .again
+.next_mode:
         add     rbx,20
         lea     rax,[.starts]
         cmp     rbx,rax
@@ -190,7 +193,115 @@ fixture_scaled:
         call    video_render_scanout
         add     rsp,56
         ret
+; 512 rows of 64 groups. One full and one partial update cover all
+; 65,536 possible 16-pixel difference masks. Poison unchanged pairs in
+; the destination so an unnecessary store also fails the comparison.
+; The third pass starts 32 bytes into each row and ends in a half block.
+.native:
+        ; The top and bottom margins are never touched by the mask loop.
+        mov     r8,r13
+        call    .reference
+        xor     r15d,r15d
+.pass:
+        mov     byte [video_gpu_dirty],0
+        mov     dword [video_frame_helpers],0
+        lea     rsi,[r12+128*1040*4]
+        lea     rdi,[r13+128*1040*4]
+        mov     r8,[video_canvas_ptr]
+        mov     r9,[video_shadow_ptr]
+        add     r8,128*1024*4
+        add     r9,128*1024*4
+        xor     r10d,r10d
+        mov     ebp,512
+.y_mask:
+        xor     ecx,ecx
+.x_mask:
+        mov     rax,[r8+rcx*4]
+        mov     rdx,rax
+        not     rdx
+        mov     [rsi+rcx*4],rdx
+        mov     [rdi+rcx*4],rdx
+        cmp     r15d,2
+        jne     .mask
+        cmp     ecx,8
+        jb      .pair_next
+.mask:
+        mov     r11d,r15d
+        shl     r11d,15
+        or      r11d,r10d
+        ; Repeat the mask in the high word for odd 16-pixel groups.
+        movzx   r11d,r11w
+        imul    r11d,r11d,0x10001
+        shr     r11d,cl
+        test    r11b,3
+        jz      .pair_next
+        mov     [rdi+rcx*4],rax
+        test    r11b,1
+        jz      .high
+        xor     dword [r9+rcx*4],0x80000000
+.high:
+        test    r11b,2
+        jz      .pair_next
+        xor     dword [r9+rcx*4+4],1
+.pair_next:
+        add     ecx,2
+        test    ecx,15
+        jnz     .x_mask
+        inc     r10d
+        cmp     ecx,1024
+        jb      .x_mask
+        add     rsi,1040*4
+        add     rdi,1040*4
+        add     r8,1024*4
+        add     r9,1024*4
+        dec     ebp
+        jnz     .y_mask
+        mov     byte [video_gop_present_kind],1
+        mov     ebp,1024*768*4
+        test    r15d,r15d
+        jz      .submit
+        mov     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
+        lea     r10d,[r15*8-8]
+        mov     r11d,128
+        mov     r8d,1024
+        sub     r8d,r10d
+        mov     r9d,512
+        imul    ebp,r8d,512*4
+        call    video_damage_rect
+.submit:
+        call    video_gop_update
+        mfence
+        cmp     byte [video_scan_task],VIDEO_SCAN_NATIVE
+        jne     .native_bad
+        cmp     [video_frame_bytes],rbp
+        jne     .native_bad
+        cmp     [fixture_compare_bytes],rbp
+        jne     .native_bad
+        mov     ecx,r14d
+        mov     rsi,r12
+        mov     rdi,r13
+        repe    cmpsd
+        jne     .native_bad
+        mov     rsi,[video_canvas_ptr]
+        mov     rdi,[video_shadow_ptr]
+        mov     ecx,1024*768/2
+        repe    cmpsq
+        jne     .native_bad
+        inc     r15d
+        cmp     r15d,3
+        jb      .pass
+        lea     rsi,[.native_ok]
+        call    com1_puts
+        jmp     .next_mode
+.native_bad:
+        mov     eax,r15d
+        call    com1_puthex
+        mov     eax,ecx
+        call    com1_puthex
+        jmp     .bad
+.native_ok db 'NATIVE-MASKS-OK',13,10,0
 .modes:
+        dd 1024,768,1040,VIDEO_FMT_BGRX,1024
         ; Surface width, height, pitch, format, logical width.
         dd 1501,1003,1536,VIDEO_FMT_BGRX,1024
         dd 607,357,624,VIDEO_FMT_RGBX,1024

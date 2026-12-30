@@ -77,8 +77,12 @@ video_gop_update:
         jnz     .scaled
         cmp     eax,[video_gop_fit_width]
         jne     .scaled
+        ; Physical rows can have padding or a horizontal viewport offset.
+        ; The inner loop only needs a complete, aligned destination row.
         cmp     eax,[video_gop_pitch]
-        jne     .scaled
+        ja      .scaled
+        test    byte [video_gop_pitch],3
+        jnz     .scaled
         shl     eax,2
         cmp     eax,[video_canvas_stride]
         jne     .scaled
@@ -296,7 +300,7 @@ video_scan_range:
 ; Native aligned BGRX scanout. Compare in cached RAM and write only
 ; changed pixel pairs, even between distant edges of a moving window.
 ; No framebuffer reads, per-pixel resampling or MMIO stores to the gap.
-; The generic path handles padding, odd widths, scaling and RGBX.
+; The generic path handles unaligned surfaces, odd widths, scaling and RGBX.
 video_stream_frame:
         video_enter
 video_gop_native:
@@ -344,6 +348,13 @@ video_submit_ranges:
 ; [R12D,R13D) rows, R14D is the private byte count across ranges.
 ; The canvas, damage table and mappings remain immutable until join.
 video_native_range:
+        ; The caller already preserves XMM0/1 on both BSP and AP. Keep
+        ; the additional vector registers private to this range.
+        push    r12
+        sub     rsp,96
+        repeat 6, n:2
+                movdqu  [rsp+(%-1)*16],xmm#n
+        end repeat
         mov     rsi,[video_canvas_ptr]
         mov     rdi,[video_shadow_ptr]
         mov     r8,[video_gop_origin]
@@ -354,14 +365,24 @@ video_native_range:
         imul    eax,r12d
         add     rsi,rax
         add     rdi,rax
-        add     r8,rax
+        mov     eax,[video_gop_pitch]
+        shl     eax,2
+        mov     edx,eax
+        imul    edx,r12d
+        add     r8,rdx
         cmp     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
         je      .partial
-        mov     eax,r9d
-        imul    eax,r10d
-        xor     ecx,ecx
-        mov     r10d,1
         xor     r11d,r11d
+        cmp     eax,r9d
+        jne     .whole_row
+        ; Identical strides allow all assigned rows to share one span.
+        imul    eax,r10d
+        mov     r10d,1
+        jmp     .whole
+.whole_row:
+        mov     eax,r9d
+.whole:
+        xor     ecx,ecx
         add     r14d,eax
         jmp     .operation
 .partial:
@@ -378,7 +399,7 @@ video_native_range:
         add     r14d,edx
 .operation:
         cmp     byte [cfl_flip_copy],0
-        je      .next
+        je      .blocks
         ; Both surfaces may be two frames apart. Stream the exact union
         ; of changed spans without comparing against a newer shadow.
 .stream:
@@ -390,7 +411,63 @@ video_native_range:
         cmp     ecx,eax
         jb      .stream
         jmp     .span_done
-.next:
+; The comparison mask has one equality bit per dword. Reduce to one
+; bit per *unchanged pair* before deciding to write a complete block.
+; Keep loaded pixels live until both the shadow and the GOP are updated.
+.blocks:
+        lea     edx,[rcx+64]
+        cmp     edx,eax
+        ja      .tail
+        repeat 4, src:0, old:4
+                movdqu  xmm#src,[rsi+rcx+(%-1)*16]
+                movdqu  xmm#old,[rdi+rcx+(%-1)*16]
+                pcmpeqd xmm#old,xmm#src
+        end repeat
+        packssdw xmm4,xmm5
+        packssdw xmm6,xmm7
+        packsswb xmm4,xmm6
+        pmovmskb edx,xmm4
+        cmp     edx,0ffffh
+        je      .block_done
+        mov     r12d,edx
+        shr     r12d,1
+        and     edx,r12d
+        and     edx,05555h
+        jnz     .mixed
+        repeat 4, n:0
+                movdqu  [rdi+rcx+(%-1)*16],xmm#n
+        end repeat
+        repeat 4, n:0
+                movdqa  [r8+rcx+(%-1)*16],xmm#n
+        end repeat
+.block_done:
+        add     ecx,64
+        cmp     ecx,eax
+        jb      .blocks
+        jmp     .span_done
+.mixed:
+        repeat 4, n:0
+                test    edx,1 shl (n*4)
+                jnz     .keep_low#n
+                test    edx,4 shl (n*4)
+                jnz     .write_low#n
+                movdqu  [rdi+rcx+n*16],xmm#n
+                movdqa  [r8+rcx+n*16],xmm#n
+                jmp     .pair_done#n
+            .write_low#n:
+                movq    [rdi+rcx+n*16],xmm#n
+                movq    [r8+rcx+n*16],xmm#n
+                jmp     .pair_done#n
+            .keep_low#n:
+                test    edx,4 shl (n*4)
+                jnz     .pair_done#n
+                movhps  [rdi+rcx+n*16+8],xmm#n
+                movhps  [r8+rcx+n*16+8],xmm#n
+            .pair_done#n:
+        end repeat
+        jmp     .block_done
+.tail:
+        ; At most one 32-byte group remains in the span.
         ; Compare four pixels at once. A mixed group still writes only
         ; the changed 64-bit pairs. Adjacent dirty pairs share one store.
         repeat 2, n:0
@@ -418,11 +495,9 @@ video_native_range:
             .skip#n:
         end repeat
         add     ecx,32
-        cmp     ecx,eax
-        jb      .next
 .span_done:
         test    r11,r11
-        jz      .restore
+        jz      .advance
         add     r11,8
         test    r11b,VIDEO_ROW_BYTES-1
         jnz     .band
@@ -435,7 +510,15 @@ video_native_range:
         jz      .restore
         add     rsi,r9
         add     rdi,r9
-        add     r8,r9
+        mov     eax,[video_gop_pitch]
+        lea     r8,[r8+rax*4]
+        test    r11,r11
+        jz      .whole_row
         jmp     .band
 .restore:
+        repeat 6, n:2
+                movdqu  xmm#n,[rsp+(%-1)*16]
+        end repeat
+        add     rsp,96
+        pop     r12
         ret
