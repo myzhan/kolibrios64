@@ -1128,6 +1128,18 @@ python3 -B tests/stage2-desktop/check-xdpk-tinygl.py --bin-dir build/fasm2
 
 `python3 -B tests/stage2-desktop/check-reclevel.py --bin-dir build/fasm2` 在 QEMU 中使用静音输入。测试从运行窗口启动安装版 RECLEVEL，分别覆盖麦克风、线路输入和纯输出设备。麦克风用例还在客机内用 KTCC 重新编译随盘 C 源码。测试检查增益回读、声道顺序、采样帧数、静音峰值和错误返回。真实输入电平需另做[实机测试](NEC8-AUDIO.md)。
 
+## Clink 静态库选择
+
+开发内核和应用可用后，运行以下检查。最后一项使用原版 SDK 声音库和 LLVM 工具。原版仓库放在同级 `kolibrios` 目录时可直接运行，也可将 `K64_KTCC_REFERENCE` 指向原版 `programs/develop/ktcc`。
+
+```sh
+python3 -B tests/stage2-desktop/check-clink.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-clink-i386.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-clink-archive.py --bin-dir build/fasm2 --require-upstream --require-llvm
+```
+
+归档用例检查无索引、GNU、Windows 和 BSD/Darwin 格式，以及循环依赖、长名称、重名定义和错误保护。用 LLD 比较库内按需选取与直接提供对象文件时的代码及重定位。未安装原版源码时，去掉 `--require-upstream` 可使用替代样本。
+
 ## KTCC 客机自举
 
 运行 `python3 -B tests/stage2-desktop/check-ktcc-bootstrap.py --bin-dir build/fasm2`。测试盘只预装 TCC、Run、TERM、源码和所需 SDK 文件。用随盘 TCC 编译第一代，再用第一代重新编译相同源码，逐字节比较两代程序。第二代负责构建 C 示例、XD Pascal 和 C-- 编译器。用新编译器构建并运行原版 Hello.pas 和 Base64 示例，检查输出。另检查编译失败是否保留上次产物。
@@ -1136,15 +1148,15 @@ python3 -B tests/stage2-desktop/check-xdpk-tinygl.py --bin-dir build/fasm2
 
 ## KTCC 分离编译、静态库、共享库和 C 接口
 
-先执行 `./build_fasm2.sh`。以下专项已加入 qemu-desktop 分组，分别用独立 FAT32 盘启动双核 QEMU。若宿主无法绑定 Unix socket，使用 `export K64_QEMU_MONITOR_PIPE=1` 可让使用 `tools/run-qemu-debug.py` 的桌面会话通过命名管道发送 HMP 命令。启动程序和检查程序需使用相同的环境变量，每个虚拟机使用独立的工件目录。
+开发测试使用 `./build_fasm2.sh --no-image` 生成内核、应用和桌面 RAM 盘。以下专项已加入 qemu-desktop 分组，分别用独立 FAT32 盘启动双核 QEMU。若宿主无法绑定 Unix socket，使用 `export K64_QEMU_MONITOR_PIPE=1` 可让使用 `tools/run-qemu-debug.py` 的桌面会话通过命名管道发送 HMP 命令。启动程序和检查程序需使用相同的环境变量，每个虚拟机使用独立的工件目录。
 
 ```sh
 python3 -B tools/gen-ktcc.py --check
 python3 -B tools/gen-ktcc-defs.py --check
-python3 -B tests/stage2-desktop/check-packaged-desktop.py build/ktcc-packaged --bin-dir build/fasm2 --ktcc-module
+python3 -B tests/stage2-desktop/check-packaged-desktop.py build/ktcc-packaged --bin-dir build/fasm2 --ramdisk build/fs-v1/disk-desktop.img --ktcc-module
 python3 -B drivers/audio/generate.py --check
 python3 -B tests/stage2-desktop/check-ktcc-sound.py --device hda --bin-dir build/fasm2
-for test in cli run options stdio tcclib libc object import shared clayer-libs con-gets2 con-input stat descriptors ini dialog boxlib tree menubar filebrowser tooltip ted ted-syntax ted-ui libimg img-scale tmpdisk samples socket sdl sound sdl-audio buf2d inputbox
+for test in alignas mixed varargs cli run options stdio tcclib libc object import shared clayer-libs con-gets2 con-input stat descriptors ini dialog boxlib tree menubar filebrowser tooltip ted ted-syntax ted-ui libimg img-scale tmpdisk samples socket sdl sound sdl-audio buf2d inputbox
 do
     python3 -B "tests/stage2-desktop/check-ktcc-$test.py" --bin-dir build/fasm2 || exit 1
 done
@@ -1152,6 +1164,9 @@ done
 
 | 专项 | 验证内容 |
 | --- | --- |
+| alignas | 用 Clang 与 KTCC 双向传递高对齐结构体，对照 ELF64 节和对象地址，并用自举编译器验证局部变量、变长数组、重复声明及错误处理。 |
+| mixed | 混合整数和浮点字段、寄存器不足时的整对象栈传递、返回值及变参副本。 |
+| varargs | 对照 Clang 与原版 MenuetLibC，验证寄存器保存区、栈参数和变参访问。 |
 | options | 编译选项、字符符号、头文件选择、C99 扩展、GNU 汇编预处理、ELF COMMON 合并、无标准库入口及 10 个错误路径。 |
 | run | 编译并前台运行 C 源码，传递空参数、含空格参数、长参数和字面量 @。验证键盘、退出码、-bench、警告选项及各类失败后的 FAT 簇和目录。 |
 | tcclib | 执行随盘五个 TinyCC 示例，分别用隐式运行库和显式 -lc 检查分配式格式化、管道权限、双向流、模块作用域、引用计数、逐线程错误和重复卸载。 |
@@ -2243,7 +2258,7 @@ python3 tests/stage2-desktop/check-indexed-demos.py /tmp/k64-demos
 
 `python3 tests/stage2-desktop/check-draw-primitives.py --bin-dir build/fasm2` 对照客户区像素核对原版画点、矩形、线段、反色、渐变和边界裁剪。MGB 应用专项另查这些绘图路径的集成。
 
-`python3 tests/stage2-desktop/check-blitter.py --bin-dir build/fasm2` 按像素独立判断源、目标边界，检查跨边界复制、反向行距、客户区坐标和标题栏保护。
+`python3 tests/stage2-desktop/check-blitter.py --bin-dir build/fasm2` 按像素独立判断源、目标边界，检查跨边界复制、反向行距、客户区坐标和标题栏保护。高内存用例使用 1088 MiB 的 Q35 客机，将低地址分配上限设为 1 GiB。用户程序核对高地址池的空闲字节数，分配 3 MiB 堆并跨两个页表反向提交位图。释放后重复调用必须返回地址错误。
 
 内核接口可用 `python3 tests/stage2-desktop/check-put-image.py --bin-dir build/fasm2` 独立验证。它比较九种格式的实际像素，并覆盖奇数宽度、正负行偏移、裁剪及越界拒绝。
 
