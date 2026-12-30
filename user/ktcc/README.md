@@ -891,6 +891,15 @@ BGR output and destruction. The module's decode and encode options use
 the [Pascal ABI](../xdpk/img/bridge.c). Use the C archive for the full
 clayer API and its integer codec options.
 
+All three C interfaces support `img_is_img(data, length)` for BMP,
+GIF, JPEG, PNG and PNM signatures. It checks the signature only. The
+decoder still has to validate the file. The same interfaces provide
+`img_crop(image, left, top, width, height)`. It replaces the selected
+layer's storage, updates its dimensions and returns the image-owned
+pixel pointer. Invalid rectangles and allocation failures return NULL
+and leave the image intact. Indexed 8-bit images supplied by XD Pascal
+retain their 256-entry palette.
+
 All three C interfaces and XD Pascal share the same scaling code for
 8-bit grayscale, BGR and BGRA images. Convert palette images first.
 `LIBIMG_SCALE_INTEGER` multiplies each crop dimension by the first
@@ -898,7 +907,18 @@ parameter. `LIBIMG_SCALE_TILE` repeats the crop up to the requested
 edges. For proportional scaling, `FIT_MIN` fits inside the rectangle
 and `FIT_MAX` covers it. `FIT_WIDTH` and `FIT_HEIGHT` use the selected
 dimension alone. For these fits and `STRETCH`, choose nearest neighbor
-or bilinear interpolation. Bicubic and Lanczos are unsupported.
+or bilinear interpolation. The original LibImg scale.asm dispatches
+bilinear interpolation. Bicubic and Lanczos are reserved values and
+return NULL.
+
+To size a preview before allocating pixels, use the KIV geometry query
+`img_get_scaled_size(width, height, mode, p1, p2)`. The LP64 C ABI returns
+a `LibImgSize` with `Width` and `Height` in one eight-byte value. Both
+fields are zero for invalid geometry. Pass the crop dimensions to get
+the same result as `img_scale`. The query shares all seven supported
+modes with the scaler and uses 64-bit products for aspect ratios.
+A caller-supplied destination chain must have a matching layer count,
+dimensions and formats, with disjoint source and destination buffers.
 
 For example, this creates a new chain of frames with a maximum size of
 320 by 240 pixels. It preserves frame order and delays.

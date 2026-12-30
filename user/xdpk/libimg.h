@@ -65,22 +65,10 @@ typedef struct {
     int capabilities;
 } xp_tformatstableentry;
 
-#define LIBIMG_FORMAT_GIF 4
 #define IMAGE_BPP1 6
 #define IMAGE_BPP8G IMAGE_BPP8g
-static int xp_img_format(void *file,int size) {
-    unsigned char *p=file;
-    if(!p || size<2) return 0;
-    if(size>=8 && p[0]==137 && p[1]=='P' && p[2]=='N' && p[3]=='G' &&
-       p[4]==13 && p[5]==10 && p[6]==26 && p[7]==10) return LIBIMG_FORMAT_PNG;
-    if(p[0]=='B' && p[1]=='M') return LIBIMG_FORMAT_BMP;
-    if(p[0]=='P' && p[1]>='1' && p[1]<='6') return LIBIMG_FORMAT_PNM;
-    if(size>=6 && p[0]=='G' && p[1]=='I' && p[2]=='F' && p[3]=='8' &&
-       (p[4]=='7' || p[4]=='9') && p[5]=='a') return LIBIMG_FORMAT_GIF;
-    if(size>=3 && p[0]==255 && p[1]==216 && p[2]==255) return 6;
-    return 0;
-}
-static int xp_img_is_img(void *file,int size) { return xp_img_format(file,size)!=0; }
+#define xp_img_format k64_img_format
+#define xp_img_is_img img_is_img
 
 static unsigned xp_img_bits(unsigned type) {
     return type==IMAGE_BPP1?1:type==8?2:type==9?4:(type==1 || type==IMAGE_BPP8G)?8:0;

@@ -523,7 +523,7 @@ run_qemu_desktop() {
     run_check ktcc-run-options python3 -B tests/stage2-desktop/check-ktcc-run-options.py --bin-dir "$bin"
     run_check objcopy-srec python3 -B tests/stage2-desktop/check-objcopy-srec.py --bin-dir "$bin"
     run_check ktcc-verbose python3 -B tests/stage2-desktop/check-ktcc-verbose.py --bin-dir "$bin"
-    run_check ktcc-img-scale python3 -B tests/stage2-desktop/check-ktcc-img-scale.py --bin-dir "$bin"
+    run_check ktcc-img-scale python3 -B tests/stage2-desktop/check-ktcc-img-scale.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
     run_check gears-4k-high python3 -B tests/stage2-desktop/check-gears-4k.py --bin-dir "$bin" --memory 5121
     run_check gears-4k-mixed python3 -B tests/stage2-desktop/check-gears-4k.py --bin-dir "$bin" --memory 1088
     run_check ar-times python3 -B tests/stage2-desktop/check-ar-times.py --bin-dir "$bin"

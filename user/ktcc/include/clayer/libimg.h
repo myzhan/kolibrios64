@@ -10,7 +10,9 @@
 #include <sys/ksys.h>
 
 #define LIBIMG_FORMAT_BMP 1
+#define LIBIMG_FORMAT_GIF 4
 #define LIBIMG_FORMAT_PNG 5
+#define LIBIMG_FORMAT_JPEG 6
 #define LIBIMG_FORMAT_PNM 11
 #define LIBIMG_ENCODE_STRICT_SPECIFIC 0x01
 #define LIBIMG_ENCODE_STRICT_BIT_DEPTH 0x02
@@ -23,6 +25,7 @@
 #define ROTATE_270_CW 3
 #define ROTATE_90_CCW ROTATE_270_CW
 #define ROTATE_270_CCW ROTATE_90_CW
+#define IMAGE_BPP8i 1
 #define IMAGE_BPP24 2
 #define IMAGE_BPP32 3
 #define IMAGE_BPP8g 7
@@ -52,6 +55,11 @@ typedef struct Image {
     uint32_t Flags, Delay;
 } Image;
 
+/* The old EAX/ECX pair is one eight-byte SysV return value on LP64. */
+typedef struct LibImgSize {
+    uint32_t Width, Height;
+} LibImgSize;
+
 /* Define K64_LIBIMG_EXTERNAL when linking -limg instead of inlining.
  * The original C API types the raw buffers returned by img_to_rgb,
  * img_encode and img_resize_data as Image *. Only the last is image-owned. */
@@ -61,6 +69,9 @@ Image *img_resize_data(Image *, unsigned, unsigned);
 int32_t img_count(Image *);
 bool img_destroy_layer(Image *);
 bool img_destroy(Image *);
+int img_is_img(void *, int);
+void *img_crop(Image *, unsigned, unsigned, unsigned, unsigned);
+LibImgSize img_get_scaled_size(unsigned, unsigned, unsigned, unsigned, unsigned);
 Image *img_from_file(const char *);
 Image *img_decode(void *, uint32_t, uint32_t);
 Image *img_encode(Image *, unsigned, unsigned);
@@ -153,6 +164,27 @@ K64_IMG_API bool img_destroy(Image *img)
         img = next;
     }
     return true;
+}
+
+/* Match the file signatures understood by the LibImg converter family.
+ * Recognition is independent of the availability of a decoder module. */
+static inline unsigned k64_img_format(void *file, int size)
+{
+    unsigned char *p = file;
+    if (!p || size < 2) return 0;
+    if (size >= 8 && p[0] == 137 && p[1] == 'P' && p[2] == 'N' && p[3] == 'G' &&
+        p[4] == 13 && p[5] == 10 && p[6] == 26 && p[7] == 10) return LIBIMG_FORMAT_PNG;
+    if (p[0] == 'B' && p[1] == 'M') return LIBIMG_FORMAT_BMP;
+    if (p[0] == 'P' && p[1] >= '1' && p[1] <= '6') return LIBIMG_FORMAT_PNM;
+    if (size >= 6 && p[0] == 'G' && p[1] == 'I' && p[2] == 'F' && p[3] == '8' &&
+        (p[4] == '7' || p[4] == '9') && p[5] == 'a') return LIBIMG_FORMAT_GIF;
+    if (size >= 3 && p[0] == 255 && p[1] == 216 && p[2] == 255) return LIBIMG_FORMAT_JPEG;
+    return 0;
+}
+
+K64_IMG_API int img_is_img(void *file, int size)
+{
+    return k64_img_format(file, size) != 0;
 }
 
 /* The converters return a process block with a 44-byte RAW header followed
@@ -476,6 +508,34 @@ static inline bool k64_img_rect(Image *p, unsigned x, unsigned y, unsigned w, un
            w <= p->Width - x && h <= p->Height - y;
 }
 
+/* img.crop replaces one layer's storage and returns the new owned pixels.
+ * The XD Pascal indexed layout places its palette in the same block. */
+K64_IMG_API void *img_crop(Image *img, unsigned x, unsigned y, unsigned w, unsigned h)
+{
+    if (!k64_img_rect(img, x, y, w, h)) return NULL;
+    int indexed = img->Type == IMAGE_BPP8i;
+    unsigned step = indexed ? 1 : k64_img_step(img);
+    if (!step || (indexed && (!img->Palette || !k64_img_size(img->Width, img->Height, IMAGE_BPP8g))))
+        return NULL;
+    size_t pitch = (size_t)img->Width * step, line = (size_t)w * step;
+    size_t bytes = line * h, palette = (bytes + 3) & ~(size_t)3;
+    unsigned char *dst = malloc(indexed ? palette + 256 * sizeof(uint32_t) : bytes);
+    if (!dst) return NULL;
+    unsigned char *src = (unsigned char *)img->Data + y * pitch + x * step;
+    if (pitch == line) memcpy(dst, src, bytes);
+    else for (unsigned row = 0; row < h; row++)
+        memcpy(dst + row * line, src + row * pitch, line);
+    if (indexed) {
+        memcpy(dst + palette, img->Palette, 256 * sizeof(uint32_t));
+        img->Palette = (uint32_t *)(dst + palette);
+    }
+    free(img->Data);
+    img->Data = (uint32_t *)dst;
+    img->Width = w;
+    img->Height = h;
+    return dst;
+}
+
 K64_IMG_API void img_fill_color(Image *img, unsigned w, unsigned h, unsigned color)
 {
     if (!k64_img_rect(img, 0, 0, w, h) || img->Type != IMAGE_BPP32) return;
@@ -521,74 +581,152 @@ static inline void k64_img_scale_pixels(Image *src, unsigned sx, unsigned sy, un
     dst->Flags = src->Flags;
     dst->Delay = src->Delay;
     unsigned step = k64_img_channels(src->Type);
-    unsigned ix = UINT32_MAX / w, iy = UINT32_MAX / h;
     unsigned char *out = (unsigned char *)dst->Data;
+    unsigned char *base = (unsigned char *)src->Data + ((size_t)sy * src->Width + sx) * step;
+    size_t pitch = (size_t)src->Width * step, line = (size_t)w * step;
+    if (mode == LIBIMG_SCALE_TILE) {
+        for (unsigned y = 0; y < h; y++, out += line) {
+            if (y >= sh) {
+                memcpy(out, out - sh * line, line);
+                continue;
+            }
+            for (unsigned x = 0; x < w; x += sw)
+                memcpy(out + x * step, base + y * pitch, (w - x < sw ? w - x : sw) * step);
+        }
+        return;
+    }
+    unsigned ix = UINT32_MAX / w, iy = UINT32_MAX / h;
+    /* Increment the exact quotient and remainder of x * span / w.
+     * Avoid division in the inner loop and preserve both truncations in
+     * the original bilinear path, even when either axis has one sample. */
+    unsigned span = inter ? sw - 1 : sw;
+    unsigned advance = (span / w) * step, remainder = span % w;
+    unsigned right = sw > 1 ? step : 0;
     for (unsigned y = 0; y < h; y++) {
         unsigned fy = y * (inter ? sh - 1 : sh);
-        unsigned row = sy + (mode == LIBIMG_SCALE_TILE ? y % sh : fy / h);
+        unsigned row = fy / h, ry = fy % h;
+        if (!inter && y && ry >= sh) {
+            memcpy(out, out - line, line);
+            out += line;
+            continue;
+        }
+        unsigned char *a = base + row * pitch;
+        if (!inter && w == sw) {
+            memcpy(out, a, line);
+            out += line;
+            continue;
+        }
+        unsigned rx = 0;
         for (unsigned x = 0; x < w; x++) {
-            unsigned fx = x * (inter ? sw - 1 : sw);
-            unsigned col = sx + (mode == LIBIMG_SCALE_TILE ? x % sw : fx / w);
-            size_t i = ((size_t)row * src->Width + col) * step;
-            unsigned char *a = (unsigned char *)src->Data + i;
-            unsigned char *b = a + (sh > 1 && inter ? src->Width * step : 0);
-            unsigned right = sw > 1 ? step : 0;
+            unsigned char *b = a + (sh > 1 && inter ? pitch : 0);
             for (unsigned c = 0; c < step; c++) {
                 if (!inter) *out++ = a[c];
                 else {
-                    unsigned u = k64_img_interp(a[c], a[c + right], fx % w, w, ix);
-                    unsigned v = k64_img_interp(b[c], b[c + right], fx % w, w, ix);
-                    *out++ = k64_img_interp(u, v, fy % h, h, iy);
+                    unsigned u = k64_img_interp(a[c], a[c + right], rx, w, ix);
+                    unsigned v = k64_img_interp(b[c], b[c + right], rx, w, ix);
+                    *out++ = k64_img_interp(u, v, ry, h, iy);
                 }
+            }
+            a += advance;
+            rx += remainder;
+            if (rx >= w) {
+                rx -= w;
+                a += step;
             }
         }
     }
 }
 
-/* Like scale.asm, INTEGER takes the factor in parameter 1 and TILE repeats
- * the crop, including partial edge tiles. For aspect fits, compare ratios
- * without fixed-point overflow and round the other dimension to a pixel. */
+/* KIV queries FIT_MIN before centering the picture on its canvas. Share
+ * the calculation with img_scale so the allocation matches the preview.
+ * Cross products and rounding use the LP64 width, without 16.16 overflow. */
+K64_IMG_API LibImgSize img_get_scaled_size(unsigned sw, unsigned sh, unsigned mode,
+                                          unsigned w, unsigned h)
+{
+    LibImgSize result = {0, 0};
+    if (!sw || !sh || sw > 65535 || sh > 65535 || w > 65535 || h > 65535 ||
+        !mode || mode > LIBIMG_SCALE_FIT_MAX) return result;
+    if (mode == LIBIMG_SCALE_INTEGER) {
+        if (!w || w > 65535/sw || w > 65535/sh) return result;
+        h = w * sh;
+        w *= sw;
+    } else if (mode >= LIBIMG_SCALE_FIT_MIN) {
+        if ((!w && mode != LIBIMG_SCALE_FIT_HEIGHT) || (!h && mode != LIBIMG_SCALE_FIT_WIDTH))
+            return result;
+        uint64_t a = (uint64_t)w * sh, b = (uint64_t)h * sw;
+        if (mode == LIBIMG_SCALE_FIT_WIDTH ||
+            (mode != LIBIMG_SCALE_FIT_HEIGHT && ((a <= b) == (mode == LIBIMG_SCALE_FIT_MIN)))) {
+            h = (a + sw/2) / sw;
+            if (!h) h = 1;
+        } else {
+            w = (b + sh/2) / sh;
+            if (!w) w = 1;
+        }
+    }
+    if (!w || !h || w > 65535 || h > 65535) return result;
+    result.Width = w;
+    result.Height = h;
+    return result;
+}
+
+/* Refuse cycles and broken links before writing or allocating a result. */
+static inline Image *k64_img_chain(Image *node)
+{
+    Image *slow = node, *fast = node;
+    while (fast && fast->Previous) {
+        fast = fast->Previous->Previous;
+        slow = slow->Previous;
+        if (slow == fast) return NULL;
+    }
+    while (node && node->Previous) {
+        if (node->Previous->Next != node) return NULL;
+        node = node->Previous;
+    }
+    for (Image *p = node; p && p->Next; p = p->Next)
+        if (p->Next->Previous != p) return NULL;
+    return node;
+}
+
+/* Distinct descriptors can still refer to overlapping pixel buffers. */
+static inline bool k64_img_overlap(Image *a, Image *b)
+{
+    size_t x = (size_t)a->Data, y = (size_t)b->Data;
+    if (x <= y) return y - x < k64_img_size(a->Width, a->Height, a->Type);
+    return x - y < k64_img_size(b->Width, b->Height, b->Type);
+}
+
 K64_IMG_API Image *img_scale(Image *src, unsigned sx, unsigned sy, unsigned sw,
                              unsigned sh, Image *dst, unsigned mode, unsigned inter,
                              unsigned w, unsigned h)
 {
-    if (!src || !sw || !sh || sw > 65535 || sh > 65535 || w > 65535 || h > 65535 ||
-        !mode || mode > LIBIMG_SCALE_FIT_MAX || inter > LIBIMG_INTER_BILINEAR) return NULL;
-    if (mode == LIBIMG_SCALE_INTEGER) {
-        if (!w || w > 65535/sw || w > 65535/sh) return NULL;
-        h = w * sh;
-        w *= sw;
-        inter = LIBIMG_INTER_NONE;
-    } else if (mode == LIBIMG_SCALE_TILE) {
-        inter = LIBIMG_INTER_NONE;
-    } else if (mode >= LIBIMG_SCALE_FIT_MIN) {
-        if ((!w && mode != LIBIMG_SCALE_FIT_HEIGHT) || (!h && mode != LIBIMG_SCALE_FIT_WIDTH))
-            return NULL;
-        if (mode == LIBIMG_SCALE_FIT_WIDTH ||
-            (mode != LIBIMG_SCALE_FIT_HEIGHT && ((w * sh <= h * sw) == (mode == LIBIMG_SCALE_FIT_MIN)))) {
-            h = (w * sh + sw/2) / sw;
-            if (!h) h = 1;
-        } else {
-            w = (h * sw + sh/2) / sh;
-            if (!w) w = 1;
-        }
-    }
+    if (!src || inter > LIBIMG_INTER_BILINEAR) return NULL;
+    LibImgSize size = img_get_scaled_size(sw, sh, mode, w, h);
+    if (!size.Width) return NULL;
+    w = size.Width;
+    h = size.Height;
+    if (mode == LIBIMG_SCALE_TILE || mode == LIBIMG_SCALE_INTEGER) inter = LIBIMG_INTER_NONE;
     /* Validate a supplied target chain before touching its first pixel.
      * A new chain owns only its own allocations, even on partial failure. */
-    src = k64_img_first(src);
-    Image *out = k64_img_first(dst);
-    if (src == out) return NULL;
+    src = k64_img_chain(src);
+    Image *out = k64_img_chain(dst);
+    if (!src || (dst && !out) || src == out) return NULL;
     Image *target = out;
     for (Image *p = src; p; p = p->Next) {
         if (!k64_img_step(p) || !k64_img_rect(p, sx, sy, sw, sh) ||
             !k64_img_size(w, h, p->Type)) return NULL;
         if (out) {
-            if (!target || !target->Data || target->Data == p->Data || target->Type != p->Type ||
+            if (!target || !target->Data || target->Type != p->Type ||
                 target->Width != w || target->Height != h) return NULL;
             target = target->Next;
         }
     }
     if (target) return NULL;
+    for (target = out; target; target = target->Next) {
+        for (Image *q = src; q; q = q->Next)
+            if (k64_img_overlap(target, q)) return NULL;
+        for (Image *q = out; q != target; q = q->Next)
+            if (k64_img_overlap(target, q)) return NULL;
+    }
     target = out;
     Image *prev = NULL;
     for (Image *p = src; p; p = p->Next) {

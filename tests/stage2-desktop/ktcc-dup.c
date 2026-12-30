@@ -33,12 +33,12 @@ static void definitions(void) {
     TCCState s={0};
     int fd=open("/libimg.def",O_RDONLY);
     assert(fd>=3 && pe_load_def(&s,fd)==0);
-    assert(!strcmp(s.library,"LIBIMG.K64") && s.count==12 && !strcmp(s.last,"img_scale"));
+    assert(!strcmp(s.library,"LIBIMG.K64") && s.count==14 && !strcmp(s.last,"img_get_scaled_size"));
     long at=lseek(fd,0,SEEK_CUR);
     assert(at>50 && at==lseek(fd,0,SEEK_END) && !close(fd));
     fd=open("/other.def",O_RDONLY);
     assert(fd>=3 && lseek(fd,4,SEEK_SET)==4 && !pe_load_def(&s,fd));
-    assert(!strcasecmp(s.library,"mixed.dll") && s.count==14);
+    assert(!strcasecmp(s.library,"mixed.dll") && s.count==16);
     assert(!strcmp(s.last,"hello") && s.ordinal==21 && !close(fd));
     fd=open("/bad.def",O_RDONLY);
     assert(fd>=3 && pe_load_def(&s,fd)==-1 && !lseek(fd,0,SEEK_SET) && !close(fd));

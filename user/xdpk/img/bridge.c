@@ -98,3 +98,11 @@ Image *bridge_scale(Image *src, int x, int y, int w, int h,
 {
     return xp_img_scale(src, x, y, w, h, dst, mode, inter, p1, p2);
 }
+void *bridge_crop(Image *img, unsigned x, unsigned y, unsigned w, unsigned h)
+{
+    return img_crop(img, x, y, w, h);
+}
+LibImgSize bridge_get_scaled_size(unsigned sw, unsigned sh, unsigned mode, unsigned w, unsigned h)
+{
+    return img_get_scaled_size(sw, sh, mode, w, h);
+}

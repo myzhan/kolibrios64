@@ -7,11 +7,11 @@ org base
         dd image_end-base,(exports_end-exports)/8
         dd image_end-base,image_end-base,0,entry-base
 exports:
-iterate name, is_img,count,decode,encode,draw,create,destroy,to_rgb2,flip,rotate,convert,scale
+iterate name, is_img,count,decode,encode,draw,create,destroy,to_rgb2,flip,rotate,convert,scale,crop,get_scaled_size
         dd bridge_#name-base, label_#name-base
 end iterate
 exports_end:
-iterate name, is_img,count,decode,encode,draw,create,destroy,to_rgb2,flip,rotate,convert,scale
+iterate name, is_img,count,decode,encode,draw,create,destroy,to_rgb2,flip,rotate,convert,scale,crop,get_scaled_size
         label_#name db 'img_',`name,0
 end iterate
 align 16
