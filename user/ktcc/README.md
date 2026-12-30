@@ -1710,6 +1710,16 @@ signals an error. Match each successful open with `_ksys_shm_close(name)`
 on the same thread. Up to 1 GiB can be requested per object. Creation
 commits the backing pages immediately and can fail under memory pressure.
 
+A native publisher can call `k64_region_create(key, bytes)`, fill the
+buffer, then call `k64_region_publish(key, name)` once. Use a nonzero
+64-bit key and a unique name of 1 to 31 bytes. A successful publication
+returns zero. Peers can open the same read-only bytes by name with
+`_ksys_shm_open` or by key with `k64_region_read(key, bytes)`. A zero
+size accepts any existing length. An exact length mismatch returns null.
+Use `k64_region_close(base)` once for the process mapping. Each successful
+thread open still needs its own close. Both identifiers disappear when
+the last reference is released.
+
 ## Function 70, window controls and diagnostics
 
 The native `<sys/ksys.h>` includes file, clipboard and window interfaces.

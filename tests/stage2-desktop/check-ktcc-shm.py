@@ -32,12 +32,14 @@ def check(work, bin_dir, memory, full):
         commands.append('!/owner.bin pressure')
     elif full:
         commands.append('!/owner.bin full')
-    commands.extend(['!/owner.bin'] * 2)
+    commands.extend(['!/owner.bin', '!/owner.bin alias', '!/owner.bin'])
     results = suite['run_batch'](work, bin_dir, files, commands, memory=memory)
     for cmd, (status, out) in zip(commands, results, strict=True):
         assert status == 0, (memory, cmd, status, out[:512], results[:3])
-        if cmd == '!/owner.bin':
+        if cmd in ('!/owner.bin', '!/owner.bin alias'):
             assert b'4K frame' in out and b'private blocks and encoded file loads OK' in out, out
+        if cmd.endswith(' alias'):
+            assert b'published frame released' in out, out
         if cmd.endswith(' pressure'):
             assert b'allocation rollback OK' in out
         if cmd.endswith(' full'):

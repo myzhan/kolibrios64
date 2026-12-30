@@ -8,6 +8,23 @@ long k64_call6(long service, long rdi, long rsi, long rdx, long r10, long r8, lo
 static inline long k64_random_bytes(void *buffer,size_t length) {
     return k64_call(10,91,(long)buffer,(long)length,0);
 }
+/* Process-scoped integer regions. A creator can publish one read-only
+ * name for use with _ksys_shm_open. A keyed read checks the exact byte
+ * count unless bytes is zero. Close the returned address once per process. */
+static inline void *k64_region_create(unsigned long key,size_t bytes) {
+    long p=k64_call(10,27,(long)key,3,(long)bytes);
+    return p>0?(void *)p:0;
+}
+static inline const void *k64_region_read(unsigned long key,size_t bytes) {
+    long p=k64_call(10,27,(long)key,0,(long)bytes);
+    return p>0?(const void *)p:0;
+}
+static inline long k64_region_publish(unsigned long key,const char *name) {
+    return k64_call(10,93,(long)key,(long)name,0);
+}
+static inline long k64_region_close(const void *base) {
+    return k64_call(10,28,(long)base,0,0);
+}
 /* Anonymous private ranges. Reserve does not commit data pages.
  * Use free/realloc with the base. A failed first touch can fault.
  * Discard rounds the offset down and the length up independently. */

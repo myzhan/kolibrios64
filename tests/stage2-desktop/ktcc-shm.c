@@ -13,6 +13,7 @@
 #define REGION_BYTES (ROUNDED+((ROUNDED/4096+511)/512)*4096)
 #define NAME "K64.Frame"
 #define SECRET "K64.Private"
+#define KEY 0xda55123400000001UL
 #define CHECK(expr) do { if(!(expr)) return __LINE__; } while(0)
 extern long run_child(const char *);
 extern long free_bytes(int);
@@ -29,6 +30,13 @@ int main(void) {
     CHECK(_ksys_shm_open(SECRET,KSYS_SHM_WRITE,0,&s)==10 && s==0);
     CHECK(_ksys_shm_open(SECRET,KSYS_SHM_READ,0,&s)==ROUNDED && s);
     CHECK(s[BYTES+12]==17);
+    const char *alias=k64_region_read(KEY,0);
+    if(alias) {
+        CHECK(alias==s && !k64_region_read(KEY,LENGTH-1));
+        CHECK(k64_region_publish(KEY,"K64.Other")==-5);
+        CHECK(!k64_region_close(alias));
+        CHECK(s[BYTES+12]==17);
+    }
 #ifdef FAULT
     s[BYTES+12]=99;
     return 1;
@@ -40,7 +48,7 @@ int main(void) {
     frame[PIXELS-1]=0x11223344u;
     _ksys_shm_close(NAME);
     /* The thread owns the remaining read-only reference until exit. */
-    return 42;
+    return alias ? 43 : 42;
 #endif
 }
 #else
@@ -107,7 +115,8 @@ static int pressure(int full) {
 }
 int main(int argc,char **argv) {
     char *p,*q,*s;
-    if(argc>1) return pressure(argv[1][0]=='f');
+    int publish=argc>1 && argv[1][0]=='a';
+    if(argc>1 && !publish) return pressure(argv[1][0]=='f');
     CHECK(_ksys_shm_open(NAME,KSYS_SHM_CREATE,0,&p)==33 && !p);
     CHECK(_ksys_shm_open(NAME,KSYS_SHM_CREATE,1024*MIB+1,&p)==33 && !p);
     CHECK(_ksys_shm_open(NAME,KSYS_SHM_OPEN,0,&p)==5 && !p);
@@ -120,7 +129,16 @@ int main(int argc,char **argv) {
     CHECK(_ksys_shm_open(NAME,KSYS_SHM_CREATE,4096,&q)==10 && !q);
     CHECK(_ksys_shm_open(NAME,KSYS_SHM_OPEN_ALWAYS,1,&q)==ROUNDED && q==p);
     _ksys_shm_close(NAME);
-    CHECK(_ksys_shm_open(SECRET,KSYS_SHM_CREATE,LENGTH,&s)==0 && s && p!=s);
+    if(publish) {
+        s=k64_region_create(KEY,LENGTH);
+        CHECK(s && s!=p && k64_region_read(KEY,LENGTH)==s);
+        CHECK(k64_region_publish(KEY,NAME)==-4);
+        CHECK(k64_region_publish(KEY,SECRET)==0);
+        CHECK(_ksys_shm_open(SECRET,KSYS_SHM_READ,0,&q)==ROUNDED && q==s);
+        CHECK(!k64_region_close(s));
+    } else {
+        CHECK(_ksys_shm_open(SECRET,KSYS_SHM_CREATE,LENGTH,&s)==0 && s && p!=s);
+    }
     CHECK((unsigned long)p>0xffffffffUL && (unsigned long)s>0xffffffffUL);
     if(high>=2*REGION_BYTES) {
         long used=high-free_bytes(221);
@@ -136,13 +154,18 @@ int main(int argc,char **argv) {
     CHECK(!s[BYTES+12]);
     p[BYTES+12]=13;
     s[BYTES+12]=17;
-    CHECK(run_child("/peer.bin")==42);
+    CHECK(run_child("/peer.bin")==(publish?43:42));
     CHECK(frame[PIXELS-1]==0x11223344u);
     CHECK(run_child("/fault.bin")==-9 && s[BYTES+12]==17);
     /* Use a direct kernel read of a buffer spanning the last two pages. */
     CHECK(!k64_call(11,0,(long)"/px.dat",(long)(p+BYTES-4),17));
     _ksys_shm_close(NAME);
     _ksys_shm_close(SECRET);
+    if(publish) {
+        CHECK(!k64_region_read(KEY,0));
+        CHECK(_ksys_shm_open(SECRET,KSYS_SHM_READ,0,&q)==5 && !q);
+        puts("published frame released");
+    }
     long left=free_bytes(85),left_high=free_bytes(221);
     if(left!=before || left_high!=high) {
         printf("unrecovered bytes total=%ld high=%ld\n",before-left,high-left_high);
