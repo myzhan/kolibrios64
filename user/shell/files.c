@@ -61,6 +61,23 @@ static void shell_initial_directory(void)
     if (n < 2 || n > PATH_BYTES || current_path[n-1]) copy(current_path, "/");
 }
 
+/* Original Shell starts an absolute script in its containing directory.
+ * Parse argv[0] separately: quoted file names can have spaces, and the
+ * remaining arguments may themselves contain slashes. Keep K64 device
+ * and distribution aliases in the caller's volume context. */
+static void shell_startup_directory(const char *args)
+{
+    copy(command, args);
+    Arguments a = shell_argument(command);
+    if (!shell_volume_zero(a.word)) return;
+    char *end = shell_path(first_path, a.word, current_path);
+    if (!end || !program_exists(first_path)) return;
+    while (end > first_path && end[-1] != '/') --end;
+    if (end == first_path) return;
+    *end = 0;
+    if (!shell_set_cwd(first_path)) shell_initial_directory();
+}
+
 void shell_cd(char *args)
 {
     if (!file_single_path(args)) return;

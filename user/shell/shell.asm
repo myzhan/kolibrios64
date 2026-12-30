@@ -51,18 +51,32 @@ start:
         je      .attached
 if defined CLASSIC_CMD
         jmp     classic_terminal
-end if
-        mov     edi, PROC_SPAWN        ; direct execution opens a terminal
-        lea     rsi,[terminal_path]
-        mov     rdx,r12
-        mov     eax, SYS_PROCESS
+else
+        ; An unchecked spawn can return a PID even for a missing file.
+        ; Prefer the original path. Old disks may have only TERM.BIN.
+        mov     eax,SYS_STAT
+        lea     rdi,[terminal_path]
+        lea     rsi,[file_info]
         syscall
-        xor     edi, edi
+        lea     rsi,[legacy_terminal]
+        mov     rdx,r12
+        cmp     rax,-3
+        je      .launch
+        lea     rsi,[terminal_path]
+        ; A bare /SYS/TERMINAL is the original serial application.
+        ; Preserve the complete argument page for nonempty commands.
+        cmp     byte [rdx],0
+        jne     .launch
+        lea     rdx,[shell_mode]
+.launch:
+        mov     edi,PROCESS_SPAWN_CHECKED
+        mov     eax,SYS_PROCESS
+        syscall
+        xor     edi,edi
         test    rax, rax
-        setns   al
-        xor     al, 1
-        movzx   edi, al
+        sets    dil
         jmp     shell_exit
+end if
 .attached:
         and     rsp,-16
         mov     rdi,r12
@@ -374,7 +388,13 @@ name_mv         db 'mv', 0
 name_run        db 'run', 0
 name_clear      db 'clear', 0
 name_exit       db 'exit', 0
+if defined CLASSIC_CMD
 terminal_path   db '/PROGRAMS/TERM.BIN', 0
+else
+terminal_path   db '/SYS/TERMINAL', 0
+legacy_terminal db '/PROGRAMS/TERM.BIN', 0
+shell_mode      db '--shell', 0
+end if
 name_notify     db '@notify', 0
 notify_path     db '/sys/@notify', 0
 welcome         db 'KolibriOS64 Shell', 10, 'Type help for commands.', 10, 0

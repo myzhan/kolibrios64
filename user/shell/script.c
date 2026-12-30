@@ -39,6 +39,14 @@ enum { NOT_SCRIPT, HANDLED, RUN_TCC };
  * Match KTCC's double quotes even inside a word such as -I"my dir".
  * Keep the original spelling for the compiler, not the parsed tokens. */
 static char compiler_flags[256];
+static const char ktcc_path[] = "/kolibrios/develop/tcc/tcc";
+static const char ktcc_legacy[] = "/programs/tcc.bin";
+
+static int compiler_name(const char *name, const char *lower)
+{
+    const char *end = path_prefix(name, lower);
+    return end && !*end;
+}
 
 static int compiler_options(const char *text)
 {
@@ -85,9 +93,9 @@ static int compiler_header(ScriptInput *input)
     Arguments exe = shell_argument(line);
     if (!exe.word) return NOT_SCRIPT;
     if (equal(exe.word, "/usr/bin/env")) exe = shell_argument(exe.rest);
-    if (!exe.word || !(equal(exe.word, "tcc") || equal(exe.word, "/usr/local/bin/tcc") ||
-                      equal(exe.word, "/usr/bin/tcc") || equal(exe.word, "/programs/tcc.bin") ||
-                      equal(exe.word, "/kolibrios/develop/tcc/tcc"))) return NOT_SCRIPT;
+    if (!exe.word || !(compiler_name(exe.word, "tcc") || equal(exe.word, "/usr/local/bin/tcc") ||
+                      equal(exe.word, "/usr/bin/tcc") || compiler_name(exe.word, ktcc_legacy) ||
+                      compiler_name(exe.word, ktcc_path))) return NOT_SCRIPT;
     Arguments flag = shell_argument(exe.rest);
     if (!flag.word || !equal(flag.word, "-run") || !compiler_options(flag.rest)) {
         print("Expected tcc -run in script header.\n");

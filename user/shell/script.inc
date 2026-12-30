@@ -15,6 +15,14 @@ shell_stat:
         syscall
         ret
 
+shell_exec_path:
+        mov     rsi,rdi
+        mov     edx,PROCESS_PATH_BYTES
+        mov     edi,PROCESS_EXEC_PATH
+        mov     eax,SYS_PROCESS
+        syscall
+        ret
+
 ; Return the K64 wait result as a SysV pair in RAX and RDX.
 shell_spawn_wait:
         mov     eax,edx

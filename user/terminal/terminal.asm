@@ -31,6 +31,7 @@ WIDE_TAIL = 0xff                  ; impossible UTF-8 lead byte
 DISPLAY_ROWS = 17
 HISTORY_ROWS = 512
 CONSOLE_CHUNK = 512
+SYS_STAT = 8
 
 virtual at 0x100600000
 frame           rd CLIENT_W * SERIAL_H
@@ -137,7 +138,10 @@ start:
         mov     byte [cjk16_state],2
 .caption:
         set_native_caption terminal_caption
-        ; The original /SYS/TERMINAL opens the serial setup directly.
+        ; A bare /SYS/TERMINAL opens the original serial setup. Commands
+        ; and explicit --exec modes must work through either install path.
+        cmp     byte [r12],0
+        jne     .arguments
         ; Use the command scratch area before parse_program fills it.
         mov     edi,PROCESS_EXEC_PATH
         lea     rsi,[program_path]
@@ -159,6 +163,19 @@ start:
         call    serial_session
         jmp     .exit
 .arguments:
+        cmp     dword [r12], '--sh'
+        jne     .exec
+        cmp     word [r12+4], 'el'
+        jne     .shell
+        cmp     byte [r12+6], 'l'
+        jne     .shell
+        cmp     byte [r12+7],0
+        je      .interactive
+        cmp     byte [r12+7],' '
+        jne     .shell
+        add     r12,8
+        jmp     .shell
+.exec:
         cmp     dword [r12], '--ex'
         jne     .serial_arg
         cmp     word [r12+4], 'ec'
@@ -195,6 +212,7 @@ start:
         cmp     byte [r12 + 6], 0
         jne     .shell
         call    serial_session
+.interactive:
         xor     r12d,r12d
 .shell:
         mov     [shell_argument],r12
@@ -503,18 +521,28 @@ start_shell:
         mov     byte [exit_mode],0
         mov     byte [key_mode],0
         call    clear_history
-        mov     edi, PROC_SPAWN_CONSOLE
-        lea     rsi,[shell_path]
-        mov     rdx,[shell_argument]
         cmp     byte [program_mode],0
         jne     .program
+        ; PROC_SPAWN_CONSOLE starts the loader asynchronously. Check
+        ; before launch so disks with only the former alias still work.
+        mov     eax,SYS_STAT
+        lea     rdi,[shell_path]
+        lea     rsi,[out_buffer]
+        syscall
+        lea     rsi,[shell_path]
+        lea     rdi,[legacy_shell]
+        cmp     rax,-3
+        cmove   rsi,rdi
+        mov     rdx,[shell_argument]
         mov     qword [shell_argument],0
         jmp     .spawn
 .program:
         lea     rsi,[program_path]
+        mov     rdx,[shell_argument]
         cmp     byte [rsi],0
         je      .failed
 .spawn:
+        mov     edi, PROC_SPAWN_CONSOLE
         mov     eax,SYS_PROCESS
         syscall
         test    rax, rax
@@ -657,7 +685,8 @@ paint_terminal:
         jmp     present_canvas
 
 serial_path   db '/sys/terminal'
-shell_path    db '/PROGRAMS/SHELL.BIN', 0
+shell_path    db '/SYS/SHELL', 0
+legacy_shell  db '/PROGRAMS/SHELL.BIN', 0
 launch_failed db 'Could not launch Shell.', 0
 finished_caption db 'Terminal [Finished]'
 .end:

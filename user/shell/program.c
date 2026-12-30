@@ -4,6 +4,7 @@
 typedef struct { long error, status; } Child;
 #pragma GCC visibility push(hidden)
 extern long shell_stat(const char *path, void *info);
+extern long shell_exec_path(char *path);
 extern Child shell_spawn_wait(const char *path, const char *args, int console);
 extern void shell_quit(unsigned long status);
 extern const char notify_path[];
@@ -12,6 +13,17 @@ extern const unsigned int shell_visible_count;
 
 static void shell_profile(void)
 {
+    /* programs/system/shell/shell.c looks beside argv[0] first. A .shell
+     * in the directory inherited from the caller is not a startup file. */
+    long n = shell_exec_path(first_path);
+    if (n > 0 && n < PATH_BYTES) {
+        while (n && first_path[n-1] != '/') --n;
+        if (n && n <= PATH_BYTES - (long)sizeof(".shell")) {
+            copy(first_path + n, ".shell");
+            if (shell_script(first_path, 0)) return;
+        }
+    }
+    if (shell_script("/sys/settings/.shell", 0)) return;
     if (shell_script("/k/PROGRAMS/.shell", 0)) return;
     if (shell_script("/PROGRAMS/.shell", 0)) return;
     if (shell_script("/k/SETTINGS/.shell", 0)) return;
@@ -19,10 +31,18 @@ static void shell_profile(void)
 }
 
 /* SYS_STAT places the directory flag after the 64-bit size. */
-static int program_exists(void)
+static int program_exists(const char *path)
 {
     unsigned long info[8];
-    return !shell_stat(first_path, info) && !(info[1] & 0x10);
+    return !shell_stat(path, info) && !(info[1] & 0x10);
+}
+
+/* An interpreter specified in a script must not pick up a file named
+ * tcc in the script directory. Only probe the two installation paths. */
+static const char *installed_compiler(void)
+{
+    if (program_exists(ktcc_path)) return ktcc_path;
+    return program_exists(ktcc_legacy) ? ktcc_legacy : 0;
 }
 
 /* The original Shell searches the working directory and /sys. Native
@@ -31,19 +51,23 @@ static int program_exists(void)
 int shell_find_program(const char *name, int classic)
 {
     if (!shell_path(first_path, name, current_path)) return 0;
-    if (program_exists()) return 1;
+    if (program_exists(first_path)) return 1;
     if (*name == '/' || name[1] == ':') return 0;
 
-    if (shell_path(first_path, name, "/sys") && program_exists()) return 1;
+    if (shell_path(first_path, name, "/sys") && program_exists(first_path)) return 1;
     for (const char *p = name; *p; ++p)
         if (*p == '/' || *p == ':') return 0;
-    if (shell_path(first_path, name, "k:/PROGRAMS") && program_exists()) return 1;
+    if (!classic && compiler_name(name, "tcc")) {
+        const char *compiler = installed_compiler();
+        if (compiler) { copy(first_path, compiler); return 1; }
+    }
+    if (shell_path(first_path, name, "k:/PROGRAMS") && program_exists(first_path)) return 1;
     char *end = shell_path(first_path, name, "/PROGRAMS");
     if (!end) return 0;
-    if (program_exists()) return 1;
+    if (program_exists(first_path)) return 1;
     if (!classic || end - first_path > PATH_BYTES - 5) return 0;
     copy(end, ".bin");
-    return program_exists();
+    return program_exists(first_path);
 }
 
 static void run_child(const char *path, const char *args, int console, int notify)
@@ -68,7 +92,8 @@ static int run_script(const char *args, int console, int background)
     /* The file descriptor used for probing has been closed. Preserve the
      * caller's quotes, empty arguments and literal @names after argv[0]. */
     static char tail[PATH_BYTES];
-    static const char compiler[] = "/PROGRAMS/TCC.BIN";
+    const char *compiler = installed_compiler();
+    if (!compiler) { print("Cannot find the TCC compiler.\n"); return HANDLED; }
     unsigned n = length(first_path);
     unsigned flags = length(compiler_flags);
     unsigned start = flags ? 7 + flags : 6;
@@ -98,7 +123,12 @@ static void shell_named(char *name, char *args)
         print("Unknown command. Type help.\n");
         return;
     }
-    if (!run_script(args, 0, 0)) shell_proc_background(first_path, args);
+    if (run_script(args, 0, 0)) return;
+    /* Build scripts consume compiler diagnostics and use the output on
+     * the very next line. As with run -c, wait on the shared console. */
+    if (compiler_name(first_path, ktcc_path) || compiler_name(first_path, ktcc_legacy))
+        run_child(first_path, args, 1, 0);
+    else shell_proc_background(first_path, args);
 }
 
 void shell_run(char *args)
@@ -108,10 +138,11 @@ void shell_run(char *args)
     int console = equal(a.word, "-c");
     int background = equal(a.word, "-b");
     if (console || background) a = shell_argument(a.rest);
-    if (!a.word || !shell_path(first_path, a.word, current_path)) {
+    if (!a.word || !*a.word) {
         shell_usage();
         return;
     }
+    if (!shell_find_program(a.word, 0)) { shell_error(); return; }
     if (run_script(a.rest, console, background)) return;
     if (background) shell_proc_background(first_path, a.rest);
     else run_child(first_path, a.rest, console, 0);

@@ -23,6 +23,7 @@ extern void shell_write(const char *text, unsigned count);
 static void shell_named(char *name, char *args);
 static void shell_profile(void);
 static void shell_initial_directory(void);
+static void shell_startup_directory(const char *args);
 int shell_script(const char *path, int classic);
 
 static Alias shortcuts[ALIAS_COUNT];
@@ -318,6 +319,7 @@ void shell_main(char *args, int classic)
     shell_initial_directory();
     if (!classic) print(welcome);
     if (*args) {
+        if (!classic) shell_startup_directory(args);
         copy(command, args);
         shell_invoke(execute_line, 0, command);
     } else if (classic) {
