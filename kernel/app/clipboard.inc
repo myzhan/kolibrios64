@@ -13,6 +13,8 @@ app_h_clipboard:
         app_enter
         mov     r12, rcx
         mov     eax, [r12 + CPU_FRAME_RDI]
+        cmp     eax, SYSTEM_CLIP_CAPTURE
+        je      .capture
         cmp     eax, SYSTEM_CLIP_PASTE_HOTKEY
         je      .paste
         cmp     eax, SYSTEM_CLIP_COUNT
@@ -117,6 +119,11 @@ app_h_clipboard:
         mov     [app_paste_left],edx
         mov     dword [app_paste_index],0
         jmp     .out
+.capture:
+        mov     rcx,[r12+CPU_FRAME_RSI]
+        mov     rdx,[r12+CPU_FRAME_RDX]
+        call    app_clip_capture
+        jmp     .out
 .push_block:
         mov     r8d, CLIPBOARD_TEXT_BLOCK
         jmp     .encoded
@@ -153,6 +160,10 @@ app_clipboard_push:
 app_clipboard_push_encoded:
         app_enter
         mov     eax,CLIPBOARD_MAX_BYTES
+        cmp     r8,CLIPBOARD_IMAGE
+        jne     @f
+        mov     eax,CLIPBOARD_MAX_IMAGE_BYTES
+@@:
         test    rdx,rdx
         jz      .invalid
         cmp     rdx,rax
@@ -336,6 +347,8 @@ app_clipboard_clear:
 .out:
         app_leave
         ret
+
+include 'clip-capture.inc'
 
 ; RCX=head. The next link must be read before PMM returns the page.
 app_clip_free_chain:

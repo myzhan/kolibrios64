@@ -24,7 +24,12 @@ SYSTEM_CLIP_CLEAR = 8
 
 CLIPBOARD_MAX_ITEMS = 1024
 CLIPBOARD_MAX_BYTES = 8 * 1024 * 1024
-CLIPBOARD_MAX_IMAGE_BYTES = CLIPBOARD_MAX_BYTES
+; BGR24 and BGRX32 can exceed 8 MiB on a UHD desktop.
+CLIPBOARD_MAX_IMAGE_BYTES = 64 * 1024 * 1024
+; Copy a rectangle from the caller's immutable SYSTEM_SCREEN_CAPTURE.
+; RSI = x | y<<16, RDX = width | height<<16. Zero for both selects
+; the entire snapshot. RAX = 0 or negative error, capture stays valid.
+SYSTEM_CLIP_CAPTURE = 223
 COMMAND_PASTE_BYTES = 4096     ; bounded command-line scratch space
 CLIPBOARD_TEXT = 0
 CLIPBOARD_IMAGE = 1
