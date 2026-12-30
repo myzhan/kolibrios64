@@ -180,8 +180,14 @@ as `va_list` in `<stdarg.h>`. Each copy advances independently. Request
 the promoted type (`int` for small integers and `double` for `float`).
 The AMD64 prologue follows the fixed arguments past six integer and
 eight SSE argument registers, accounting for a hidden return pointer.
-Two-double records use two SSE slots. Aggregates requiring a split
-between integer and SSE registers retain TinyCC's ABI limitations.
+Two-double records use two SSE slots. For records of up to 16 bytes,
+KTCC classifies each eightbyte independently, including nested records,
+member arrays and unions. For example, both `struct { long n; double x; }`
+and the reversed layout use one integer register and one XMM register.
+If either bank is exhausted, the whole argument goes on the stack
+and a later scalar can still use the other bank. Mixed results use
+RAX and XMM0. Variadic access reconstructs the record in a private
+temporary, preserving the register save area for copies of the list.
 Freestanding links need the TinyCC `__va_start` and `__va_arg`
 helpers and `memmove` for list copies.
 

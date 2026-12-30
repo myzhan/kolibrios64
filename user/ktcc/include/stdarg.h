@@ -24,7 +24,6 @@ typedef __builtin_va_list va_list;
 _Static_assert(sizeof(va_list) == sizeof(__ktcc_va_layout) &&
                __alignof__(va_list) == __alignof__(__ktcc_va_layout),
                "va_list does not match the SysV runtime");
-#undef __KTCC_VA_LIST
 #else
 typedef __ktcc_va_layout __va_list_struct;
 typedef __va_list_struct va_list[1];
@@ -34,8 +33,13 @@ void __va_start(__va_list_struct *ap, void *fp);
 void *__va_arg(__va_list_struct *ap, int arg_type, int size, int align);
 
 #define va_start(ap, last) __va_start(ap, __builtin_frame_address(0))
+#ifdef __KTCC_VA_LIST
+#undef __KTCC_VA_LIST
+#define va_arg(ap, type) __builtin_va_arg(ap, type)
+#else
 #define va_arg(ap, type)                                                \
     (*(type *)(__va_arg(ap, __builtin_va_arg_types(type), sizeof(type), __alignof__(type))))
+#endif
 #define va_copy(dest, src) (*(dest) = *(src))
 #define va_end(ap)
 

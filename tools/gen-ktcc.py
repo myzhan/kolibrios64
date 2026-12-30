@@ -196,6 +196,77 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 assert s.count(marker)==1
                 s=s.replace(marker,marker.replace('size > 16',
                             'size > 16 || ((ty->t & VT_BTYPE) == VT_STRUCT && k64_unaligned(ty, 0))'))
+                # Preserve the two independent INTEGER/SSE register banks
+                # instead of merging every field into one record class.
+                marker='  x86_64_mode_x87\n} X86_64_Mode;'
+                assert s.count(marker)==1
+                s=s.replace(marker,'''  x86_64_mode_x87,
+  x86_64_mode_int_sse,
+  x86_64_mode_sse_int
+} X86_64_Mode;''')
+                first=s.index('static X86_64_Mode classify_x86_64_inner(')
+                last=s.index('static X86_64_Mode classify_x86_64_arg(',first)
+                scalar=s[first:last]
+                scalar=scalar[:scalar.index('    X86_64_Mode mode;')]+scalar[scalar.index('    switch (ty->t'):]
+                scalar=scalar[:scalar.index('    case VT_STRUCT:')]+'    }\n'+scalar[scalar.index('    assert(0);'):]
+                s=s[:first]+scalar+(app/'mixed-abi.c').read_text()+'\n'+s[last:]
+                marker='''            mode = classify_x86_64_inner(ty);
+            switch (mode) {'''
+                assert s.count(marker)==1
+                s=s.replace(marker,'''            mode = (ty->t & VT_BTYPE) == VT_STRUCT ?
+                   k64_record_mode(ty) : classify_x86_64_inner(ty);
+            switch (mode) {
+            case x86_64_mode_sse_int:
+            case x86_64_mode_int_sse:
+                *reg_count = 2;
+                ret_t = VT_STRUCT; /* handled by k64_mixed_result */
+                break;
+''')
+                marker='    case x86_64_mode_sse: return __va_float_reg;'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker+'''
+    case x86_64_mode_int_sse: return 3;
+    case x86_64_mode_sse_int: return 4;''')
+                first=s.rindex('void gfunc_call(int nb_args)')
+                pos=s.rindex('/* Generate function call.',0,first)
+                s=s[:pos]+(app/'call-abi.c').read_text()+'\n'+s[pos:]
+                first=s.rindex('void gfunc_call(int nb_args)')
+                begin=s.index('    int size, align, r, args_size',first)
+                last=s.index('    /* XXX This should be superfluous.',begin)
+                s=s[:begin]+'''    int size, align, r, args_size, i, reg_count;
+    int nb_reg_args = 0, nb_sse_args = 0, sse_reg, gen_reg;
+    args_size = k64_place_arguments(&nb_args, &nb_reg_args, &nb_sse_args);
+    gen_reg = nb_reg_args;
+    sse_reg = nb_sse_args;
+
+'''+s[last:]
+                pos=s.index('        /* Alter stack entry type', first)
+                s=s[:pos]+'''        if (k64_mixed(mode)) {
+            k64_load_mixed(mode, arg_prepare_reg(--gen_reg), --sse_reg);
+            vtop--;
+            continue;
+        }
+'''+s[pos:]
+                # A destination starting at XMM1 overlaps the low pair.
+                move=s.index('                    /* movaps %xmm0, %xmmN */',first)
+                mid=s.index('                    /* movaps %xmm1, %xmmN */',move)
+                end=s.index('                }',mid)
+                s=s[:move]+s[mid:end]+s[move:mid]+s[end:]
+                pos=s.index('        case x86_64_mode_sse:',s.rindex('    /* define parameters */'))
+                s=s[:pos]+'''        case x86_64_mode_int_sse:
+        case x86_64_mode_sse_int:
+            if (reg_param_index < REGN && sse_param_index < 8) {
+                loc = (loc - 16) & -align;
+                param_addr = loc;
+                k64_store_mixed(mode, loc, arg_regs[reg_param_index++], sse_param_index++);
+            } else {
+                addr = (addr + align - 1) & -align;
+                param_addr = addr;
+                addr += size;
+            }
+            break;
+
+'''+s[pos:]
                 # SSE-to-x87 promotion must spill a live ST(0) by its
                 # register number. RC_ST0 is the register class mask.
                 assert s.count('save_reg(RC_ST0);')==2
@@ -445,6 +516,21 @@ static int k64_has_builtin(int id)
                 def insert_gen(marker, before='', after=''):
                     assert s.count(marker)==1, marker
                     return s.replace(marker,before+marker+after)
+                s=insert_gen('ST_FUNC void unary(void)\n{',before='''
+static void k64_mixed_result(CType *type, int returning);
+static void k64_mixed_va(CType *type, int gp_offset, int align);
+
+''')
+                s=insert_gen('            /* return value */\n            for (r = ret.r',before='''
+            if (ret_nregs && (ret.type.t & VT_BTYPE) == VT_STRUCT) {
+                k64_mixed_result(&s->type, 0);
+                continue;
+            }
+''')
+                s=insert_gen('                } else {\n                    /* returning structure packed into registers */',
+                             before='''                } else if ((ret_type.t & VT_BTYPE) == VT_STRUCT) {
+                    k64_mixed_result(&func_vt, 1);
+''')
                 s=insert_gen('/* enum/struct/union declaration.',
                              before='static void k64_static_assert(void);\n\n')
                 s=insert_gen('                parse_btype(&btype, &ad1);',before='''                if (tok == TOK_K64_STATIC_ASSERT) {

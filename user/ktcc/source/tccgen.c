@@ -3958,6 +3958,10 @@ static void vpush_tokc(int t)
     vsetc(&type, VT_CONST, &tokc);
 }
 
+
+static void k64_mixed_result(CType *type, int returning);
+static void k64_mixed_va(CType *type, int gp_offset, int align);
+
 /* Integer builtins shared by the guest compiler, libtcc and the host seed.
    Inserted into tccgen.c immediately before unary(). */
 enum { K64_BSWAP, K64_CLZ, K64_CTZ, K64_FFS, K64_POPCOUNT, K64_PARITY };
@@ -5756,7 +5760,7 @@ static void k64_va_call(int op, const char *name, int n)
 static void k64_va_builtin(int op)
 {
     CType type;
-    int align, size, bt;
+    int align, size, bt, kind;
     next();
     skip('(');
     k64_va_operand(op != TOK_builtin_va_end);
@@ -5795,7 +5799,12 @@ static void k64_va_builtin(int op)
             tcc_error("expected complete object type for __builtin_va_arg");
         if (bt == VT_BOOL || bt == VT_SHORT || bt == VT_BYTE || bt == VT_FLOAT)
             tcc_error("request the promoted type in __builtin_va_arg");
-        vpushi(classify_x86_64_va_arg(&type));
+        kind = classify_x86_64_va_arg(&type);
+        if (kind == 3 || kind == 4) {
+            k64_mixed_va(&type, kind == 3 ? 0 : 8, align);
+            return;
+        }
+        vpushi(kind);
         vpushi(size);
         vpushi(align);
         k64_va_call(op, "__va_arg", 4);
@@ -6553,6 +6562,11 @@ ST_FUNC void unary(void)
                 vtop -= (nb_args + 1);
             }
 
+
+            if (ret_nregs && (ret.type.t & VT_BTYPE) == VT_STRUCT) {
+                k64_mixed_result(&s->type, 0);
+                continue;
+            }
             /* return value */
             for (r = ret.r + ret_nregs + !ret_nregs; r-- > ret.r;) {
                 vsetc(&ret.type, r, &ret.c);
@@ -7233,6 +7247,8 @@ static void block(int *bsym, int *csym, int *case_sym, int *def_sym,
                     vswap();
                     /* copy structure value to pointer */
                     vstore();
+                } else if ((ret_type.t & VT_BTYPE) == VT_STRUCT) {
+                    k64_mixed_result(&func_vt, 1);
                 } else {
                     /* returning structure packed into registers */
                     int r, size, addr, align;

@@ -1034,7 +1034,9 @@ typedef enum X86_64_Mode {
   x86_64_mode_memory,
   x86_64_mode_integer,
   x86_64_mode_sse,
-  x86_64_mode_x87
+  x86_64_mode_x87,
+  x86_64_mode_int_sse,
+  x86_64_mode_sse_int
 } X86_64_Mode;
 
 static X86_64_Mode classify_x86_64_merge(X86_64_Mode a, X86_64_Mode b)
@@ -1091,9 +1093,6 @@ static int k64_unaligned(CType *type, int offset)
 
 static X86_64_Mode classify_x86_64_inner(CType *ty)
 {
-    X86_64_Mode mode;
-    Sym *f;
-
     switch (ty->t & VT_BTYPE) {
     case VT_VOID: return x86_64_mode_none;
 
@@ -1111,17 +1110,142 @@ static X86_64_Mode classify_x86_64_inner(CType *ty)
 
     case VT_LDOUBLE: return x86_64_mode_x87;
 
-    case VT_STRUCT:
-        f = ty->ref;
-
-        mode = x86_64_mode_none;
-        for (f = f->next; f; f = f->next)
-            mode = classify_x86_64_merge(mode, classify_x86_64_inner(&f->type));
-
-        return mode;
     }
-
     assert(0);
+}
+
+/* Classify scalar leaves at their final byte offsets, including elements
+   of member arrays and overlapping alternatives of a union. One integer
+   in an eightbyte takes precedence over any floats sharing that lane. */
+static void k64_classify_fields(CType *ty, int offset, X86_64_Mode *lanes)
+{
+    int size, align, i, lane;
+    Sym *field;
+    X86_64_Mode mode;
+    if (offset < 0 || offset >= 16)
+        return;
+    if (ty->t & VT_ARRAY) {
+        size = type_size(&ty->ref->type, &align);
+        if (size > 0)
+            for (i = 0; i < ty->ref->c && offset < 16; ++i, offset += size)
+                k64_classify_fields(&ty->ref->type, offset, lanes);
+        return;
+    }
+    if ((ty->t & VT_BTYPE) == VT_STRUCT) {
+        for (field = ty->ref->next; field; field = field->next)
+            k64_classify_fields(&field->type, offset + field->c, lanes);
+        return;
+    }
+    mode = (ty->t & VT_BITFIELD) ? x86_64_mode_integer : classify_x86_64_inner(ty);
+    size = type_size(ty, &align);
+    for (lane = offset / 8; lane < 2 && 8 * lane < offset + size; ++lane)
+        lanes[lane] = classify_x86_64_merge(lanes[lane], mode);
+}
+
+static X86_64_Mode k64_record_mode(CType *ty)
+{
+    X86_64_Mode lanes[2] = {x86_64_mode_none, x86_64_mode_none};
+    k64_classify_fields(ty, 0, lanes);
+    if (lanes[0] == x86_64_mode_integer && lanes[1] == x86_64_mode_sse)
+        return x86_64_mode_int_sse;
+    if (lanes[0] == x86_64_mode_sse && lanes[1] == x86_64_mode_integer)
+        return x86_64_mode_sse_int;
+    return classify_x86_64_merge(lanes[0], lanes[1]);
+}
+
+static int k64_mixed(X86_64_Mode mode)
+{
+    return mode == x86_64_mode_int_sse || mode == x86_64_mode_sse_int;
+}
+
+/* Read exactly the bytes of the source object. For a short integer tail
+   load the last eight bytes and shift, avoiding an out-of-bounds load
+   even for a packed nine-byte object at the end of a page. */
+static void k64_load_mixed(X86_64_Mode mode, int gp, int xmm)
+{
+    int align, size = type_size(&vtop->type, &align);
+    int off = mode == x86_64_mode_int_sse ? 0 : 8;
+    vtop->type = char_pointer_type;
+    gaddrof();
+    gv(RC_RAX);
+    o(!off && size < 16 ? 0x6e0f66 : 0x7e0ff3); /* movd/movq xmm, [rax+disp] */
+    g(0x40 | (xmm << 3));
+    g(8 - off);
+    orex(1, TREG_RAX, gp, 0x8b);
+    g(0x40 | (REG_VALUE(gp) << 3));
+    g(off ? size - 8 : 0);
+    if (off && size < 16) {
+        orex(1, gp, 0, 0xc1);
+        g(0xe8 | REG_VALUE(gp));
+        g((16 - size) * 8);
+    }
+}
+
+static void k64_store_mixed(X86_64_Mode mode, int addr, int gp, int xmm)
+{
+    int off = mode == x86_64_mode_int_sse ? 0 : 8;
+    gen_modrm64(0x89, gp, VT_LOCAL, NULL, addr + off);
+    o(0xd60f66);
+    gen_modrm(xmm, VT_LOCAL, NULL, addr + 8 - off);
+}
+
+/* Called with the return expression on vtop for a return statement.
+   A caller instead receives a normal addressable temporary. */
+static void k64_mixed_result(CType *type, int returning)
+{
+    X86_64_Mode mode = k64_record_mode(type);
+    if (returning) {
+        k64_load_mixed(mode, REG_IRET, 0);
+    } else {
+        if (!nocode_wanted) {
+            loc = (loc - 16) & -16;
+            k64_store_mixed(mode, loc, REG_IRET, 0);
+        }
+        vset(type, VT_LOCAL | VT_LVAL, loc);
+    }
+}
+
+/* va_list stores the GPR and XMM lanes in non-adjacent areas. Reassemble
+   them in the caller's own temporary, never modifying a shared save area
+   or advancing either register counter on an overflow-area access. */
+static void k64_mixed_va(CType *type, int gp_offset, int align)
+{
+    int spill, done;
+    if (nocode_wanted) {
+        vpop();
+        vset(type, VT_LOCAL, 0);
+        return;
+    }
+    save_regs(1);
+    gv(RC_RAX);
+    loc = (loc - 16) & -16;
+    o(0x303883);                  /* cmp dword [rax],48 */
+    spill = oad(0x830f, 0);       /* jae stack */
+    oad(0x047881, 176);           /* cmp dword [rax+4],176 */
+    spill = oad(0x830f, spill);
+    o(0x10508b48);                /* mov rdx,[rax+16] */
+    o(0x088b);                    /* mov ecx,[rax] */
+    o(0x0a0c8b48);                /* mov rcx,[rdx+rcx] */
+    gen_modrm64(0x89, TREG_RCX, VT_LOCAL, NULL, loc + gp_offset);
+    o(0x04488b);                  /* mov ecx,[rax+4] */
+    o(0x0a0c8b48);
+    gen_modrm64(0x89, TREG_RCX, VT_LOCAL, NULL, loc + 8 - gp_offset);
+    o(0x080083);                  /* add dword [rax],8 */
+    o(0x10044083);                /* add dword [rax+4],16 */
+    gen_modrm64(0x8d, TREG_RAX, VT_LOCAL, NULL, loc);
+    done = gjmp(0);
+    gsym(spill);
+    o(0x08488b48);                /* mov rcx,[rax+8] */
+    if (align > 8) {
+        o(0x0fc18348);            /* add rcx,15 */
+        o(0xf0e18348);            /* and rcx,-16 */
+    }
+    o(0x10518d48);                /* lea rdx,[rcx+16] */
+    o(0x08508948);                /* mov [rax+8],rdx */
+    o(0xc88948);                  /* mov rax,rcx */
+    gsym(done);
+    vpop();
+    vset(type, REG_IRET | VT_LVAL, 0);
 }
 
 static X86_64_Mode classify_x86_64_arg(CType *ty, CType *ret, int *psize, int *palign, int *reg_count)
@@ -1143,8 +1267,15 @@ static X86_64_Mode classify_x86_64_arg(CType *ty, CType *ret, int *psize, int *p
         if (size > 16 || ((ty->t & VT_BTYPE) == VT_STRUCT && k64_unaligned(ty, 0))) {
             mode = x86_64_mode_memory;
         } else {
-            mode = classify_x86_64_inner(ty);
+            mode = (ty->t & VT_BTYPE) == VT_STRUCT ?
+                   k64_record_mode(ty) : classify_x86_64_inner(ty);
             switch (mode) {
+            case x86_64_mode_sse_int:
+            case x86_64_mode_int_sse:
+                *reg_count = 2;
+                ret_t = VT_STRUCT; /* handled by k64_mixed_result */
+                break;
+
             case x86_64_mode_integer:
                 if (size > 8) {
                     *reg_count = 2;
@@ -1194,6 +1325,8 @@ ST_FUNC int classify_x86_64_va_arg(CType *ty)
     default: return __va_stack;
     case x86_64_mode_integer: return __va_gen_reg;
     case x86_64_mode_sse: return __va_float_reg;
+    case x86_64_mode_int_sse: return 3;
+    case x86_64_mode_sse_int: return 4;
     }
 }
 
@@ -1220,6 +1353,92 @@ static int arg_prepare_reg(int idx) {
       return arg_regs[idx];
 }
 
+/* Assign the argument registers in source order. A two-lane aggregate
+   uses either every required register or none. After a spill a later
+   scalar can still fill the last register in either bank. */
+static int k64_place_arguments(int *count, int *gp, int *fp)
+{
+    int stack[VSTACK_SIZE], bytes = 0, left, frame, i, size, align, n, r;
+    int copy = 0;
+    X86_64_Mode mode;
+    for (i = 0; i < *count; ++i) {
+        CType *ty = &vtop[i + 1 - *count].type;
+        int ngp = 0, nfp = 0;
+        mode = classify_x86_64_arg(ty, NULL, &size, &align, &n);
+        if (k64_mixed(mode))
+            ngp = nfp = 1;
+        else if (mode == x86_64_mode_integer)
+            ngp = n;
+        else if (mode == x86_64_mode_sse)
+            nfp = n;
+        if ((ngp || nfp) && *gp + ngp <= REGN && *fp + nfp <= 8) {
+            *gp += ngp;
+            *fp += nfp;
+            stack[i] = -1;
+        } else {
+            if ((ty->t & VT_BTYPE) == VT_STRUCT)
+                copy = 1;
+            bytes = (bytes + align - 1) & -align;
+            stack[i] = bytes;
+            bytes += size;
+        }
+    }
+    if (!bytes)
+        return 0;
+    left = frame = (bytes + 15) & -16;
+    if ((vtop->r & VT_VALMASK) == VT_CMP)
+        gv(RC_INT);
+    /* A structure copy can call memmove. Reserve its complete aligned
+       outgoing frame before doing any such calls. */
+    if (copy)
+        oad(0xec8148, frame);
+    for (i = *count - 1; i >= 0; --i) {
+        int off = stack[i];
+        if (off < 0)
+            continue;
+        vrotb(*count - i);
+        classify_x86_64_arg(&vtop->type, NULL, &size, &align, &n);
+        if (copy) {
+            r = get_reg(RC_INT);
+            orex(1, 0, r, 0x8d);
+            g(0x84 | (REG_VALUE(r) << 3));  /* lea r,[rsp+off] */
+            g(0x24);
+            gen_le32(off);
+            vset(&vtop->type, r | VT_LVAL, 0);
+            vswap();
+            vstore();
+        } else {
+            if (left > off + size)
+                oad(0xec8148, left - off - size);
+            switch (vtop->type.t & VT_BTYPE) {
+            case VT_LDOUBLE:
+                gv(RC_ST0);
+                oad(0xec8148, size);
+                o(0x7cdb);             /* fstpt 0(%rsp) */
+                g(0x24);
+                g(0);
+                break;
+            case VT_FLOAT:
+            case VT_DOUBLE:
+                r = gv(RC_FLOAT);
+                o(0x50);               /* push %rax */
+                o(0xd60f66);           /* movq %xmmN,(%rsp) */
+                o(0x04 + REG_VALUE(r)*8);
+                o(0x24);
+                break;
+            default:
+                r = gv(RC_INT);
+                orex(0, r, 0, 0x50 + REG_VALUE(r));
+                break;
+            }
+            left = off;
+        }
+        vpop();
+        --*count;
+    }
+    return frame;
+}
+
 /* Generate function call. The function address is pushed first, then
    all the parameters in call order. This functions pops all the
    parameters and the function address. */
@@ -1227,205 +1446,11 @@ void gfunc_call(int nb_args)
 {
     X86_64_Mode mode;
     CType type;
-    int size, align, r, args_size, stack_adjust, run_start, run_end, i, reg_count;
-    int nb_reg_args = 0;
-    int nb_sse_args = 0;
-    int sse_reg, gen_reg;
-
-    /* calculate the number of integer/float register arguments */
-    for(i = 0; i < nb_args; i++) {
-        mode = classify_x86_64_arg(&vtop[-i].type, NULL, &size, &align, &reg_count);
-        if (mode == x86_64_mode_sse)
-            nb_sse_args += reg_count;
-        else if (mode == x86_64_mode_integer)
-            nb_reg_args += reg_count;
-    }
-
-    /* arguments are collected in runs. Each run is a collection of 8-byte aligned arguments
-       and ended by a 16-byte aligned argument. This is because, from the point of view of
-       the callee, argument alignment is computed from the bottom up. */
-    /* for struct arguments, we need to call memcpy and the function
-       call breaks register passing arguments we are preparing.
-       So, we process arguments which will be passed by stack first. */
+    int size, align, r, args_size, i, reg_count;
+    int nb_reg_args = 0, nb_sse_args = 0, sse_reg, gen_reg;
+    args_size = k64_place_arguments(&nb_args, &nb_reg_args, &nb_sse_args);
     gen_reg = nb_reg_args;
     sse_reg = nb_sse_args;
-    run_start = 0;
-    args_size = 0;
-    while (run_start != nb_args) {
-        int run_gen_reg = gen_reg, run_sse_reg = sse_reg;
-
-        run_end = nb_args;
-        stack_adjust = 0;
-        for(i = run_start; (i < nb_args) && (run_end == nb_args); i++) {
-            mode = classify_x86_64_arg(&vtop[-i].type, NULL, &size, &align, &reg_count);
-            switch (mode) {
-            case x86_64_mode_memory:
-            case x86_64_mode_x87:
-            stack_arg:
-                if (align == 16)
-                    run_end = i;
-                else
-                    stack_adjust += size;
-                break;
-
-            case x86_64_mode_sse:
-                sse_reg -= reg_count;
-                if (sse_reg + reg_count > 8) goto stack_arg;
-                break;
-
-            case x86_64_mode_integer:
-                gen_reg -= reg_count;
-                if (gen_reg + reg_count > REGN) goto stack_arg;
-                break;
-	    default: break; /* nothing to be done for x86_64_mode_none */
-            }
-        }
-
-        gen_reg = run_gen_reg;
-        sse_reg = run_sse_reg;
-
-        /* adjust stack to align SSE boundary */
-        if (stack_adjust &= 15) {
-            /* fetch cpu flag before the following sub will change the value */
-            if (vtop >= vstack && (vtop->r & VT_VALMASK) == VT_CMP)
-                gv(RC_INT);
-
-            stack_adjust = 16 - stack_adjust;
-            o(0x48);
-            oad(0xec81, stack_adjust); /* sub $xxx, %rsp */
-            args_size += stack_adjust;
-        }
-
-        for(i = run_start; i < run_end;) {
-            /* Swap argument to top, it will possibly be changed here,
-              and might use more temps. At the end of the loop we keep
-              in on the stack and swap it back to its original position
-              if it is a register. */
-            SValue tmp = vtop[0];
-            int arg_stored = 1;
-
-            vtop[0] = vtop[-i];
-            vtop[-i] = tmp;
-            mode = classify_x86_64_arg(&vtop->type, NULL, &size, &align, &reg_count);
-
-            switch (vtop->type.t & VT_BTYPE) {
-            case VT_STRUCT:
-                if (mode == x86_64_mode_sse) {
-                    if (sse_reg > 8)
-                        sse_reg -= reg_count;
-                    else
-                        arg_stored = 0;
-                } else if (mode == x86_64_mode_integer) {
-                    if (gen_reg > REGN)
-                        gen_reg -= reg_count;
-                    else
-                        arg_stored = 0;
-                }
-
-                if (arg_stored) {
-                    /* allocate the necessary size on stack */
-                    o(0x48);
-                    oad(0xec81, size); /* sub $xxx, %rsp */
-                    /* generate structure store */
-                    r = get_reg(RC_INT);
-                    orex(1, r, 0, 0x89); /* mov %rsp, r */
-                    o(0xe0 + REG_VALUE(r));
-                    vset(&vtop->type, r | VT_LVAL, 0);
-                    vswap();
-                    vstore();
-                    args_size += size;
-                }
-                break;
-
-            case VT_LDOUBLE:
-                assert(0);
-                break;
-
-            case VT_FLOAT:
-            case VT_DOUBLE:
-                assert(mode == x86_64_mode_sse);
-                if (sse_reg > 8) {
-                    --sse_reg;
-                    r = gv(RC_FLOAT);
-                    o(0x50); /* push $rax */
-                    /* movq %xmmN, (%rsp) */
-                    o(0xd60f66);
-                    o(0x04 + REG_VALUE(r)*8);
-                    o(0x24);
-                    args_size += size;
-                } else {
-                    arg_stored = 0;
-                }
-                break;
-
-            default:
-                assert(mode == x86_64_mode_integer);
-                /* simple type */
-                /* XXX: implicit cast ? */
-                if (gen_reg > REGN) {
-                    --gen_reg;
-                    r = gv(RC_INT);
-                    orex(0,r,0,0x50 + REG_VALUE(r)); /* push r */
-                    args_size += size;
-                } else {
-                    arg_stored = 0;
-                }
-                break;
-            }
-
-            /* And swap the argument back to it's original position.  */
-            tmp = vtop[0];
-            vtop[0] = vtop[-i];
-            vtop[-i] = tmp;
-
-            if (arg_stored) {
-              vrotb(i+1);
-              assert((vtop->type.t == tmp.type.t) && (vtop->r == tmp.r));
-              vpop();
-              --nb_args;
-              --run_end;
-            } else {
-              ++i;
-            }
-        }
-
-        /* handle 16 byte aligned arguments at end of run */
-        run_start = i = run_end;
-        while (i < nb_args) {
-            /* Rotate argument to top since it will always be popped */
-            mode = classify_x86_64_arg(&vtop[-i].type, NULL, &size, &align, &reg_count);
-            if (align != 16)
-              break;
-
-            vrotb(i+1);
-
-            if ((vtop->type.t & VT_BTYPE) == VT_LDOUBLE) {
-                gv(RC_ST0);
-                oad(0xec8148, size); /* sub $xxx, %rsp */
-                o(0x7cdb); /* fstpt 0(%rsp) */
-                g(0x24);
-                g(0x00);
-                args_size += size;
-            } else {
-                assert(mode == x86_64_mode_memory);
-
-                /* allocate the necessary size on stack */
-                o(0x48);
-                oad(0xec81, size); /* sub $xxx, %rsp */
-                /* generate structure store */
-                r = get_reg(RC_INT);
-                orex(1, r, 0, 0x89); /* mov %rsp, r */
-                o(0xe0 + REG_VALUE(r));
-                vset(&vtop->type, r | VT_LVAL, 0);
-                vswap();
-                vstore();
-                args_size += size;
-            }
-
-            vpop();
-            --nb_args;
-        }
-    }
 
     /* XXX This should be superfluous.  */
     save_regs(0); /* save used temporary registers */
@@ -1438,6 +1463,11 @@ void gfunc_call(int nb_args)
     assert(sse_reg <= 8);
     for(i = 0; i < nb_args; i++) {
         mode = classify_x86_64_arg(&vtop->type, &type, &size, &align, &reg_count);
+        if (k64_mixed(mode)) {
+            k64_load_mixed(mode, arg_prepare_reg(--gen_reg), --sse_reg);
+            vtop--;
+            continue;
+        }
         /* Alter stack entry type so that gv() knows how to treat it */
         vtop->type = type;
         if (mode == x86_64_mode_sse) {
@@ -1445,12 +1475,12 @@ void gfunc_call(int nb_args)
                 sse_reg -= 2;
                 gv(RC_FRET); /* Use pair load into xmm0 & xmm1 */
                 if (sse_reg) { /* avoid redundant movaps %xmm0, %xmm0 */
-                    /* movaps %xmm0, %xmmN */
-                    o(0x280f);
-                    o(0xc0 + (sse_reg << 3));
                     /* movaps %xmm1, %xmmN */
                     o(0x280f);
                     o(0xc1 + ((sse_reg+1) << 3));
+                    /* movaps %xmm0, %xmmN */
+                    o(0x280f);
+                    o(0xc0 + (sse_reg << 3));
                 }
             } else {
                 assert(reg_count == 1);
@@ -1572,6 +1602,19 @@ void gfunc_prolog(CType *func_type)
         type = &sym->type;
         mode = classify_x86_64_arg(type, NULL, &size, &align, &reg_count);
         switch (mode) {
+        case x86_64_mode_int_sse:
+        case x86_64_mode_sse_int:
+            if (reg_param_index < REGN && sse_param_index < 8) {
+                loc = (loc - 16) & -align;
+                param_addr = loc;
+                k64_store_mixed(mode, loc, arg_regs[reg_param_index++], sse_param_index++);
+            } else {
+                addr = (addr + align - 1) & -align;
+                param_addr = addr;
+                addr += size;
+            }
+            break;
+
         case x86_64_mode_sse:
             if (sse_param_index + reg_count <= 8) {
                 /* save arguments passed by register */

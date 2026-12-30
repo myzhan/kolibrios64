@@ -64,7 +64,7 @@ static void k64_va_call(int op, const char *name, int n)
 static void k64_va_builtin(int op)
 {
     CType type;
-    int align, size, bt;
+    int align, size, bt, kind;
     next();
     skip('(');
     k64_va_operand(op != TOK_builtin_va_end);
@@ -103,7 +103,12 @@ static void k64_va_builtin(int op)
             tcc_error("expected complete object type for __builtin_va_arg");
         if (bt == VT_BOOL || bt == VT_SHORT || bt == VT_BYTE || bt == VT_FLOAT)
             tcc_error("request the promoted type in __builtin_va_arg");
-        vpushi(classify_x86_64_va_arg(&type));
+        kind = classify_x86_64_va_arg(&type);
+        if (kind == 3 || kind == 4) {
+            k64_mixed_va(&type, kind == 3 ? 0 : 8, align);
+            return;
+        }
+        vpushi(kind);
         vpushi(size);
         vpushi(align);
         k64_va_call(op, "__va_arg", 4);
