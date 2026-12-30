@@ -17,7 +17,10 @@ fixture_clock:
 .advance:
         call    fc_video_frame_due
         jc      .timer
+        mov     byte [fc_video_frame_avx2_used],1
         call    fc_video_frame_grant
+        cmp     byte [fc_video_frame_avx2_used],0
+        jne     .fail
         inc     ebx
         call    fc_video_frame_due
         jnc     .fail
@@ -125,3 +128,4 @@ fc_video_frame_deadline dq 0
 fc_video_frame_bytes dq 0
 fc_video_gop_next_frame dq 0
 fc_video_frame_helpers dd 0
+fc_video_frame_avx2_used db 0
