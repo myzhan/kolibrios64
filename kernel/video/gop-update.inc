@@ -21,6 +21,16 @@ video_gop_seed:
         lea     rdi, [video_gop_columns]
         mov     ecx, r14d
         rep     movsd
+        ; The viewport is fixed until the next seed. Share inverse maps
+        ; across all spans and workers, including empty downscaled cells.
+        mov     ecx,[video_logical_width]
+        mov     r8d,r14d
+        lea     rdi,[video_gop_edge_x]
+        call    .edges
+        mov     ecx,[video_logical_height]
+        mov     r8d,r15d
+        lea     rdi,[video_gop_edge_y]
+        call    .edges
         mov     rsi, [video_canvas_ptr]
         mov     rdi, [video_shadow_ptr]
         mov     ecx, [video_canvas_stride]
@@ -29,6 +39,22 @@ video_gop_seed:
         rep     movsq
         mov     byte [video_gop_seeded], 1
         video_leave
+        ret
+
+; edge[i] = ceil(i * physical / logical). The canvas and fitted
+; viewport limits bound both the numerator and the final endpoint.
+.edges:
+        lea     r9d,[rcx-1]
+        xor     r10d,r10d
+.edge:
+        mov     eax,r9d
+        xor     edx,edx
+        div     ecx
+        mov     [rdi+r10*4],eax
+        add     r9d,r8d
+        inc     r10d
+        cmp     r10d,ecx
+        jbe     .edge
         ret
 
 ; Compare the BGRX canvas to the last frame in normal RAM, not in MMIO.
@@ -95,8 +121,6 @@ video_scan_range:
         mov     ebx,r12d
         mov     r12, [video_canvas_ptr]
         mov     r13, [video_shadow_ptr]
-        mov     r14d, [video_gop_fit_width]
-        mov     r15d, [video_gop_fit_height]
         mov     rbp, [video_gop_origin]
         mov     eax,[video_canvas_stride]
         imul    eax,ebx
@@ -108,8 +132,6 @@ video_scan_range:
         jne     .whole
         mov     dword [rsp+12],0
 .span:
-        mov     rsi,r12
-        mov     rdi,r13
         mov     r9d,[video_fb_state+VIDEO_FB_STATE.pitch]
         mov     eax,ebx
         shl     eax,VIDEO_ROW_SHIFT
@@ -119,16 +141,12 @@ video_scan_range:
         mov     eax,[video_damage_rows+rax+4]
         cmp     r8d,eax
         jae     .advance
-        add     rsi,r8
-        add     rdi,r8
         shr     r8d,2
         shr     eax,2
         cmp     r9d,eax
         cmova   r9d,eax
         jmp     .compare
 .whole:
-        mov     rsi,r12
-        mov     rdi,r13
         mov     r9d,[video_fb_state+VIDEO_FB_STATE.pitch]
         xor     r8d,r8d
 .compare:
@@ -136,73 +154,95 @@ video_scan_range:
         sub     ecx,r8d
         lea     eax,[rcx*4]
         add     [rsp+16],eax
+        mov     r14d,r9d                ; logical span end, including padding
+.find:
+        lea     rsi,[r12+r8*4]
+        lea     rdi,[r13+r8*4]
         shr     ecx,1
         repe    cmpsq
         je      .next
-        ; Keep both pixels of each differing qword; find the last one.
         neg     ecx
-        lea     r8d, [r9+rcx*2-2]
-.suffix:
-        mov     rax, [r12+r9*4-8]
-        cmp     rax, [r13+r9*4-8]
-        jne     .snapshot
-        sub     r9d, 2
-        jmp     .suffix
+        lea     r9d,[r14+rcx*2]         ; past first different pair
+        lea     r8d,[r9-2]
+        ; Grow a run by looking backward within the next cache line.
+        ; Dense rows take one probe per 64 bytes. A full clean gap
+        ; splits the run, and its already compared pairs are skipped.
+.extend:
+        lea     r15d,[r9+16]
+        cmp     r15d,r14d
+        cmova   r15d,r14d
+        mov     edx,r15d
+.probe:
+        cmp     edx,r9d
+        je      .snapshot
+        mov     rax,[r12+rdx*4-8]
+        cmp     rax,[r13+rdx*4-8]
+        jne     .include
+        sub     edx,2
+        jmp     .probe
+.include:
+        mov     r9d,edx
+        jmp     .extend
 .snapshot:
-        lea     rsi, [r12+r8*4]
-        lea     rdi, [r13+r8*4]
-        mov     ecx, r9d
-        sub     ecx, r8d
-        shr     ecx, 1
+        lea     rsi,[r12+r8*4]
+        lea     rdi,[r13+r8*4]
+        mov     ecx,r9d
+        sub     ecx,r8d
+        shr     ecx,1
         rep     movsq
 
-        ; Clip before projection, including the last odd-width pixel.
-        mov     ecx, [video_logical_width]
-        cmp     r8d, ecx
-        jae     .next
-        cmp     r9d, ecx
-        cmova   r9d, ecx
-        imul    r8d, r14d
-        lea     eax, [r8+rcx-1]
-        xor     edx, edx
-        div     ecx
-        mov     r8d, eax
-        imul    r9d, r14d
-        lea     eax, [r9+rcx-1]
-        xor     edx, edx
-        div     ecx
-        mov     r9d, eax
-        sub     r9d, r8d
-        jz      .next
-        mov     [rsp], r9d             ; physical pixels in the span
-
-        mov     eax, ebx
-        imul    eax, r15d
-        mov     ecx, [video_logical_height]
-        lea     eax, [rax+rcx-1]
-        xor     edx, edx
-        div     ecx
-        mov     r11d, eax              ; physical first row
-        lea     eax, [rbx+1]
-        imul    eax, r15d
-        mov     ecx, [video_logical_height]
-        lea     eax, [rax+rcx-1]
-        xor     edx, edx
-        div     ecx
-        sub     eax, r11d
-        jz      .next
-        mov     [rsp+4], eax           ; number of repeated physical rows
-
-        mov     r10d, [video_gop_pitch]
-        shl     r10d, 2
-        imul    r11, r10
-        lea     r11, [rbp+r11]
-        lea     r11, [r11+r8*4]
-        lea     rsi, [video_gop_columns+r8*4]
-        mov     rdi, [rsp+24]
-        xor     ecx, ecx
-        cmp     dword [video_gop_format], VIDEO_FMT_RGBX
-        je      .rgb
+        ; Keep the shadow current even for invisible padding and rows
+        ; or columns omitted by nearest-neighbour reduction.
+        mov     ecx,[video_logical_width]
+        cmp     r8d,ecx
+        jae     .resume
+        cmp     r9d,ecx
+        cmova   r9d,ecx
+        mov     r8d,[video_gop_edge_x+r8*4]
+        mov     r9d,[video_gop_edge_x+r9*4]
+        sub     r9d,r8d
+        jz      .resume
+        mov     [rsp],r9d
+        mov     r11d,[video_gop_edge_y+rbx*4]
+        mov     eax,[video_gop_edge_y+rbx*4+4]
+        sub     eax,r11d
+        jz      .resume
+        mov     [rsp+4],eax
+        mov     r10d,[video_gop_pitch]
+        shl     r10d,2
+        imul    r11,r10
+        add     r11,rbp
+        lea     r11,[r11+r8*4]
+        mov     rdi,[rsp+24]
+        cmp     dword [video_gop_format],VIDEO_FMT_RGBX
+        je      .convert
+        cmp     ecx,[video_gop_fit_width]
+        jne     .scale
+        ; 1:1 BGRX also covers padded and horizontally inset surfaces.
+        lea     r8,[r12+r8*4]
+        jmp     .copy
+.scale:
+        add     ecx,ecx
+        cmp     ecx,[video_gop_fit_width]
+        jne     .gather
+        ; At exactly 2x every projected edge is even. Load each source
+        ; pixel once, duplicating it before reusing the row vertically.
+        shr     r8d,1
+        lea     rsi,[r12+r8*4]
+        xor     ecx,ecx
+.double:
+        mov     eax,[rsi+rcx*2]
+        mov     edx,eax
+        shl     rax,32
+        or      rax,rdx
+        mov     [rdi+rcx*4],rax
+        add     ecx,2
+        cmp     ecx,r9d
+        jb      .double
+        jmp     .sampled
+.gather:
+        lea     rsi,[video_gop_columns+r8*4]
+        xor     ecx,ecx
 .bgr:
         mov     eax, [rsi+rcx*4]
         mov     eax, [r12+rax*4]
@@ -210,7 +250,10 @@ video_scan_range:
         inc     ecx
         cmp     ecx, r9d
         jb      .bgr
-        jmp     .copy
+        jmp     .sampled
+.convert:
+        lea     rsi,[video_gop_columns+r8*4]
+        xor     ecx,ecx
 .rgb:
         mov     eax, [rsi+rcx*4]
         mov     eax, [r12+rax*4]
@@ -220,14 +263,21 @@ video_scan_range:
         inc     ecx
         cmp     ecx, r9d
         jb      .rgb
+.sampled:
+        mov     r8,rdi
 .copy:
-        mov     rsi, [rsp+24]
+        mov     rsi,r8
         mov     rdi, r11
         mov     ecx, [rsp]
         rep     movsd
         add     r11, r10
         dec     dword [rsp+4]
         jnz     .copy
+.resume:
+        mov     r8d,r15d
+        mov     ecx,r14d
+        sub     ecx,r8d
+        ja      .find
 .next:
         cmp     dword [rsp+12],VIDEO_ROW_BYTES
         jb      .span

@@ -246,6 +246,9 @@ def check(work, bin_dir):
         ('video/display-mode.inc', 'if defined K64_USB_DIAG', 'if 1'),
         # Measure the actual comparison span, then check every logical
         # pixel against the shadow independently of the runtime statistics.
+        # Count stores at the physical copy, separately from logical damage.
+        ('video/gop-update.inc', '        mov     ecx, [rsp]\n        rep     movsd',
+         '        mov     ecx, [rsp]\n        lock add [fixture_scaled_pixels],ecx\n        rep     movsd'),
         ('video/gop-update.inc', 'video_gop_native:', """video_gop_native:
         mov     qword [fixture_compare_bytes],0"""),
         ('video/gop-update.inc', 'video_native_range:', """video_native_range:
@@ -422,6 +425,7 @@ align 8
 fixture_upload_active db 0
 fixture_upload_fault db 0
 align 4
+fixture_scaled_pixels dd 0
 fixture_upload_reports dd 0
 fixture_upload_helpers dd 0
 fixture_upload_dense dd 0
@@ -710,7 +714,8 @@ fixture_regs rb 0xc5000'''),
         assert b'SCALE-4K-OK' in trace and b'SCALE-4K-FAIL' not in trace, trace[-700:]
         print('PASS 4K maximized SMP matches full fit, one source pixel, 13x13 target, 832 damage bytes')
         assert b'SCALED-STRIPES-OK' in trace and b'SCALED-STRIPES-FAIL' not in trace, trace[-700:]
-        print('PASS scaled SMP BGRX enlargement and RGBX reduction, sparse/full parity and padding')
+        print('PASS scaled SMP BGRX enlargement, RGBX reduction, odd width, sparse/full parity and padding')
+        print('PASS separated edges at 2x write 49152 of 12582912 output bytes, repeat writes zero')
         assert b'CFL-PARALLEL' in trace, trace[-700:]
         print('PASS 4K parallel partial frames', trace.count(b'CFL-PARALLEL'), 'drag background bytes', min(traffic), max(traffic))
         assert b'CFL-STALE' not in trace, trace[-700:]

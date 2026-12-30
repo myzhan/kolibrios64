@@ -18,15 +18,20 @@ fixture_scaled:
         movzx   eax,byte [video_gop_present_kind]
         push    rax
         sub     rsp,48
+        mov     al,[video_gop_viewport]
+        mov     [rsp+32],al
+        mov     byte [video_gop_viewport],GOP_VIEW_FILL
         mov     dword [video_frame_helpers],0
         lea     rbx,[.modes]
 .mode:
+        mov     eax,[rbx+16]
+        mov     [video_logical_width],eax
         mov     rax,[rbx]
         mov     [video_gop_width],rax
         mov     rax,[rbx+8]
         mov     [video_gop_pitch],rax
         mov     r12,[video_gop_va]
-        lea     r13,[r12+8*1024*1024]
+        lea     r13,[r12+16*1024*1024]
         mov     r14d,[video_gop_pitch]
         imul    r14d,[video_gop_height]
         mov     ecx,r14d
@@ -41,8 +46,22 @@ fixture_scaled:
         call    .reference
         call    video_gop_seed
         mov     byte [video_gpu_dirty],0
-        mov     r15d,2
+        mov     r15d,4
 .again:
+        cmp     r15d,2
+        ja      .dense
+        ; Both changes are in one full-width candidate interval. Also
+        ; change the last padding pixel when the logical width is odd.
+        mov     rdi,[video_canvas_ptr]
+        mov     ecx,768
+.edges:
+        xor     dword [rdi],0x5b3701a3
+        xor     qword [rdi+1022*4],-1
+        add     rdi,1024*4
+        loop    .edges
+        mov     dword [fixture_scaled_pixels],0
+        jmp     .full
+.dense:
         xor     ebp,ebp
 .stripe:
         mov     r10d,[.starts+rbp*4]
@@ -68,19 +87,55 @@ fixture_scaled:
         cmp     ebp,3
         jb      .stripe
         mov     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
-        cmp     r15d,1
-        jne     .update
+        cmp     r15d,4
+        je      .update
+.full:
         mov     byte [video_gop_present_kind],1
 .update:
         call    video_gop_update
         sfence
         mov     eax,160*3*768*4
-        cmp     r15d,1
-        jne     .count
+        cmp     r15d,4
+        je      .count
         mov     eax,1024*768*4
 .count:
         cmp     rax,[video_frame_bytes]
         jne     .bad
+        cmp     r15d,2
+        ja      .parity
+        ; Use the forward floor sampling formula as an independent
+        ; oracle for which output columns lie in either changed pair.
+        mov     ecx,[video_gop_width]
+        cmp     ecx,[video_gop_fit_width]
+        jne     .bad
+        mov     esi,[video_gop_height]
+        cmp     esi,[video_gop_fit_height]
+        jne     .bad
+        xor     ebp,ebp
+        xor     edi,edi
+.column:
+        mov     eax,edi
+        imul    eax,[video_logical_width]
+        xor     edx,edx
+        div     ecx
+        cmp     eax,2
+        jb      .hit
+        cmp     eax,1022
+        jb      .skip_column
+.hit:
+        inc     ebp
+.skip_column:
+        inc     edi
+        cmp     edi,ecx
+        jb      .column
+        imul    ebp,esi
+        cmp     [fixture_scaled_pixels],ebp
+        jne     .bad
+        mov     dword [fixture_scaled_pixels],0
+        call    video_gop_update
+        cmp     dword [fixture_scaled_pixels],0
+        jne     .bad
+.parity:
         mov     r8,r13
         call    .reference
         mfence
@@ -96,7 +151,7 @@ fixture_scaled:
         jne     .bad
         dec     r15d
         jnz     .again
-        add     rbx,16
+        add     rbx,20
         lea     rax,[.starts]
         cmp     rbx,rax
         jb      .mode
@@ -110,6 +165,9 @@ fixture_scaled:
         call    com1_puts
         mov     dword [video_frame_helpers],0
         mov     qword [video_frame_bytes],0
+        mov     dword [video_logical_width],1024
+        mov     al,[rsp+32]
+        mov     [video_gop_viewport],al
         add     rsp,48
         pop     rax
         mov     [video_gop_present_kind],al
@@ -133,8 +191,11 @@ fixture_scaled:
         add     rsp,56
         ret
 .modes:
-        dd 1501,1003,1536,VIDEO_FMT_BGRX
-        dd 607,357,624,VIDEO_FMT_RGBX
+        ; Surface width, height, pitch, format, logical width.
+        dd 1501,1003,1536,VIDEO_FMT_BGRX,1024
+        dd 607,357,624,VIDEO_FMT_RGBX,1024
+        dd 1023,768,1041,VIDEO_FMT_BGRX,1023
+        dd 2048,1536,2064,VIDEO_FMT_BGRX,1024
 .starts dd 864,0,416
 .ok db 'SCALED-STRIPES-OK',13,10,0
 .fail db 'SCALED-STRIPES-FAIL',13,10,0

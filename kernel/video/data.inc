@@ -191,6 +191,9 @@ video_gop_seeded:       db 0
 video_gop_viewport:     db GOP_VIEW_FIT
         align 8
 video_gop_columns:      dd VIDEO_SCANOUT_COLUMNS dup 0
+; Inverse projection of logical pixel boundaries, including the far edge.
+video_gop_edge_x:       rd DISPLAY_MAX_WIDTH+1
+video_gop_edge_y:       rd DISPLAY_MAX_HEIGHT+1
 video_scan_task         db 0
 align 8
 video_tile_helpers      dd 0
