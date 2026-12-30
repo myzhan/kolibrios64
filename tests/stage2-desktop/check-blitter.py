@@ -35,6 +35,11 @@ def reference():
                     index = (7-y if reverse else y)*14 + x
                     color = 0x8100f100 + index*0x10101
                     canvas[pos:pos+3] = color.to_bytes(4, 'big')[1:]
+    for y in range(3):
+        for x in range(33):
+            color = 0x8100f100 + ((2-y)*33+x)*0x10101
+            pos = ((103+y)*320+257+x)*3
+            canvas[pos:pos+3] = color.to_bytes(4, 'little')[:3][::-1]
     return canvas
 
 
@@ -69,7 +74,7 @@ def check(work, bin_dir):
         expected = reference()
         HW['wait_frame'](guest, 'blitter-pixels',
                          lambda frame: HW['crop'](frame, 110, 134, 320, 200) == expected)
-    print('PASS: native 73 clipping, frame and client origins, reversed pitch and guards')
+    print('PASS: native 73 clipping, frame and client origins, reversed odd pitch, split pixels and guards')
 
 
 if __name__ == '__main__':

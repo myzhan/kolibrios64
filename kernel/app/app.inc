@@ -35,6 +35,17 @@
 
 app_check_range:
         app_enter
+if defined K64_RUNTIME
+        xor     r15d,r15d
+        jmp     .start
+; R9 is the next BSP upload slot. Only used for one checked scanline
+; at a time, with all user threads of this address space quiesced.
+.collect:
+        app_enter
+        mov     r15,r9
+        xor     r8d,r8d
+.start:
+end if
         test    rdx, rdx
         jz      .ok
         js      .fault
@@ -55,6 +66,17 @@ end if
 .loop:
         cmp     r12, r13
         jae     .ok
+if defined K64_RUNTIME
+        test    r15,r15
+        jz      .resolve
+        mov     rax,r12
+        and     rax,-1000h
+        cmp     rax,[app_upload_last]
+        jne     .resolve
+        mov     rax,[r15-8]
+        jmp     .alias
+.resolve:
+end if
         mov     rcx, r12
         mov     rdx, app_resolve_rec
 if defined K64_RUNTIME
@@ -68,6 +90,10 @@ end if
         jne     .fault                  ; only 4 KiB leaves in the domain
         cmp     qword [app_resolve_rec + 24], 1
         jne     .fault                  ; effective US over the whole path
+if defined K64_RUNTIME
+        test    r15,r15
+        jnz     .remember
+end if
         test    r14d, r14d
         jz      .next
         cmp     qword [app_resolve_rec + 16], 1
@@ -78,7 +104,25 @@ end if
         add     rax, 0x1000
         mov     r12, rax
         jmp     .loop
+if defined K64_RUNTIME
+.remember:
+        mov     rax,r12
+        and     rax,-1000h
+        mov     [app_upload_last],rax
+        mov     rax,[app_resolve_rec+48]
+        and     rax,-1000h
+.alias:
+        mov     [r15],rax
+        add     r15,8
+        jmp     .next
+end if
 .ok:
+if defined K64_RUNTIME
+        test    r15,r15
+        jz      @f
+        mov     r9,r15
+@@:
+end if
         xor     eax, eax
         jmp     .out
 .fault:
@@ -221,19 +265,19 @@ else
         cmp     eax, [rcx + window_height]
         ja      .einval
 end if
-        ; full source range validation, read-only
-        mov     eax, ebx
-        imul    eax, ebp
-        shl     rax, 2                  ; w * h * 4 bytes
-        mov     rcx, r13
-        mov     rdx, rax
-        xor     r8d, r8d
-        call    app_check_range
-        test    eax, eax
-        jnz     .out
 if defined K64_RUNTIME
-        ; Derive a kernel destination only after both bounds and the
-        ; entire source have passed validation. A row can span four pages.
+        ; Keep the packed BLIT domain check across row boundaries.
+        mov     edx,ebx
+        imul    edx,ebp
+        shl     rdx,2
+        add     rdx,r13
+        jc      .bad_source
+        mov     rax,APP_USER_VA_LIMIT
+        mm_native_range_limit r13
+        cmp     rdx,rax
+        ja      .bad_source
+        ; The common upload path validates every visible source page
+        ; before touching the backing. Ordinary BLIT has packed rows.
         mov     rax,[app_window_running]
         mov     esi,[rax+window_width]
         sub     r14d,APP_BLIT_DST_X
@@ -246,33 +290,31 @@ if defined K64_RUNTIME
         mov     r14d,ebx
         shl     r14,2                   ; ordinary BLIT uses packed source rows
 .region_start:
-        ; Both copy paths have validated every row. Retain the actual
-        ; clipped destination until the entire copy has succeeded.
-        mov     r12,rdi
-        mov     r15d,ebp
-end if
+        jmp     app_window_upload
+.bad_source:
+        mov     eax,APP_EFAULT
+        jmp     .out
+else
+        ; full source range validation, read-only
+        mov     eax, ebx
+        imul    eax, ebp
+        shl     rax, 2                  ; w * h * 4 bytes
+        mov     rcx, r13
+        mov     rdx, rax
+        xor     r8d, r8d
+        call    app_check_range
+        test    eax, eax
+        jnz     .out
 .row_loop:
         test    ebp, ebp
-if defined K64_RUNTIME
-        jz      .copied
-else
         jz      .done
-end if
         mov     rcx, r13
-if defined K64_RUNTIME
-        mov     rdx,rdi
-else
         mov     rdx, app_bounce
-end if
         mov     r8d, ebx
-        shl     r8, 2                   ; one packed w * 4 row
+        shl     r8, 2
         call    app_copy_from_user
         test    eax, eax
         jnz     .out
-if defined K64_RUNTIME
-        add     rdi,rsi
-        add     r13,r14                 ; BLITTER may have padded or reversed rows
-else
         mov     dword [rsp+32], 1       ; h = 1
         mov     rcx, app_bounce
         mov     edx, r14d
@@ -285,22 +327,8 @@ else
         shl     rax, 2
         add     r13, rax                ; next source row
         inc     r15d                    ; next destination row
-end if
         dec     ebp
         jmp     .row_loop
-if defined K64_RUNTIME
-.copied:
-        mov     rax,[app_window_running]
-        sub     r12,[rax+window_pixels]
-        mov     eax,r12d
-        xor     edx,edx
-        div     esi                     ; backing stride in bytes
-        shr     edx,2
-        mov     r10d,edx
-        mov     r11d,eax
-        mov     r8d,ebx
-        mov     r9d,r15d
-        jmp     .region
 end if
 .done:
 if defined K64_RUNTIME

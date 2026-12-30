@@ -87,6 +87,9 @@ service_slots rb SERVICE_BYTES*DRIVER_SERVICE_LIMIT
 app_task_running:     dq 0
 app_thread_running:   dq 0
 app_window_running:   dq 0
+; At most one partial head plus ceil(row bytes / page) spans per row.
+app_upload_last:      dq 0
+app_upload_pages:     rq DISPLAY_MAX_HEIGHT*(1+(DISPLAY_MAX_WIDTH*4+4095)/4096)
 app_shared_futex_queue: dq app_shared_futex_queue, app_shared_futex_queue
 app_futex_serial:     dq 0
 app_next_tid:         dq 0

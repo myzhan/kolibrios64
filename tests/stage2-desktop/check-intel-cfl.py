@@ -179,6 +179,7 @@ def check(work, bin_dir):
         ('drivers/video/gop-framebuffer.inc', 'video_gop_present:',
          (HERE/'compose-stripes-fixture.inc').read_text()
          + (HERE/'motion-4k-fixture.inc').read_text()
+         + (HERE/'upload-4k-fixture.inc').read_text()
          + (HERE/'scale-4k-fixture.inc').read_text()
          + (HERE/'regions-4k-fixture.inc').read_text()
          + (HERE/'scaled-stripes-fixture.inc').read_text() + 'video_gop_present:'),
@@ -288,6 +289,15 @@ def check(work, bin_dir):
         sub     edx,64
 @@:
         call    app_window_drag_finish'''),
+        ('app/block-reserve.inc', 'app_block_resolve:', '''app_block_resolve:
+        cmp     byte [fixture_upload_active],0
+        jne     fixture_upload_resolve'''),
+        ('app/window-upload.inc', '        movdqu  [rdi+r9],xmm0',
+         '        add     dword [fixture_upload_bytes],64\n        movdqu  [rdi+r9],xmm0'),
+        ('app/window-upload.inc', '        rep     movsb\n        pop     rdi',
+         '        add     [fixture_upload_bytes],ecx\n        rep     movsb\n        pop     rdi'),
+        ('app/window-upload.inc', '        rep     movsb\n        xor     eax,eax',
+         '        add     [fixture_upload_bytes],ecx\n        rep     movsb\n        xor     eax,eax'),
         ('app/window-tiles.inc', '.compare:\n        lea     r8,[rsi+rbx*4]',
          '.compare:\n        lock inc dword [fixture_compared]\n        lea     r8,[rsi+rbx*4]'),
         ('app/window-damage.inc', 'app_client_span:', '''app_client_span:
@@ -385,6 +395,13 @@ def check(work, bin_dir):
          + (HERE / 'intel-cfl-fixture.inc').read_text() + '\ncfl_init:'),
         ('video/data.inc', 'cfl_active:             db 0', '''cfl_active:             db 0
 align 8
+fixture_upload_active db 0
+fixture_upload_fault db 0
+align 4
+fixture_upload_count dd 0
+fixture_upload_bytes dd 0
+align 4096
+fixture_upload_source rb 2*4096
 fixture_compare_bytes dq 0
 fixture_drag_bytes dq 0
 fixture_flip_maps dd 0
@@ -654,6 +671,8 @@ fixture_regs rb 0xc5000'''),
         assert b'CFL-COMPOSE-AP' in trace[burst_at:burst_end], trace[burst_at:burst_end][-800:]
         print('PASS serial/SMP composition, clipping, repeated paint, prior damage, sparse overflow, parallel drag frames',
               trace[burst_at:burst_end].count(b'CFL-COMPOSE-AP'))
+        assert b'UPLOAD-4K-OK' in trace and b'UPLOAD-4K-FAIL' not in trace, trace[-700:]
+        print('PASS 4K BLIT, 8100 page walks, repeat 0 stores, two changes 128 bytes and no partial fault')
         assert b'MOTION-4K-OK' in trace and b'MOTION-4K-FAIL' not in trace, trace[-700:]
         print('PASS 3817x997 motion, 29875 cold vs 364 warm, first reversal 728, 9 panel translations, live edits, edges and helper budget')
         assert b'REGIONS-4K-OK' in trace and b'REGIONS-4K-FAIL' not in trace, trace[-700:]

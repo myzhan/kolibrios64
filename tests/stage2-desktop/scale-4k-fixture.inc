@@ -175,6 +175,7 @@ fixture_scale_4k:
         jne     .bad
         call    fixture_regions_4k
         call    fixture_motion_4k
+        call    fixture_upload_4k
         lea     rsi,[.ok]
         jmp     .report
 .bad:

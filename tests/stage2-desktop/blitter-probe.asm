@@ -56,6 +56,27 @@ start:
         blit '4',through_title,0,0
         blit '5',bottom_right,BLIT_CLIENT_RELATIVE,0
         blit '6',reverse,BLIT_CLIENT_RELATIVE,0
+        ; Reverse odd pitch. The low row starts three bytes before a
+        ; page boundary, splitting the X channel from its BGR bytes.
+        mov     rdi,0x10064fffd
+        xor     edx,edx
+.rows:
+        xor     ecx,ecx
+.cols:
+        imul    eax,edx,33
+        add     eax,ecx
+        imul    eax,010101h
+        add     eax,0x8100f100
+        mov     [rdi+rcx*4],eax
+        inc     ecx
+        cmp     ecx,33
+        jb      .cols
+        add     rdi,137
+        inc     edx
+        cmp     edx,3
+        jb      .rows
+        blit 'D',odd_reverse,BLIT_CLIENT_RELATIVE,0
+        blit 'E',odd_reverse,BLIT_CLIENT_RELATIVE,0
         blit '7',invisible,0,0
         blit '8',normal,BLIT_CLIENT_RELATIVE or 1,-6
         blit '9',0x100800000-BLIT_RECORD_BYTES+1,0,-11
@@ -99,6 +120,10 @@ bitmap invisible,0x80000000,0x80000000,12,8,0,0,0,56,0
 bitmap short_pitch,8,10,7,3,2,1,pixels,47,0
 bitmap reserved,8,10,7,3,2,1,pixels,56,1
 bitmap bad_tail,8,10,7,3,0,0,0x100800000-112,56,0
+odd_reverse:
+        dd 257,103,33,3,0,0,33,3
+        dq 0x10064fffd+2*137
+        dd -137,0
 result db '/RESULT.TXT',0
 pixels:
 repeat 14*8

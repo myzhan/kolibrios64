@@ -1,0 +1,159 @@
+; Two read-only aliases in alternating order, independent of the virtual
+; address. The kernel must preserve all 64 bits of each resolved address.
+fixture_upload_resolve:
+        inc     dword [fixture_upload_count]
+        mov     rax,MM_LARGE_REGION_BASE
+        sub     rcx,rax
+        cmp     rcx,3840*2160*4
+        jae     .fault
+        cmp     byte [fixture_upload_fault],0
+        je      .ok
+        cmp     rcx,3840*2160*4-4096
+        jae     .fault
+.ok:
+        and     ecx,8191
+        xor     ecx,4096
+        lea     rax,[fixture_upload_source+rcx]
+        mov     [rdx+48],rax
+        mov     qword [rdx+8],4096
+        mov     qword [rdx+16],0
+        mov     qword [rdx+24],1
+        xor     eax,eax
+        ret
+.fault:
+        mov     eax,MM_ENOENT
+        ret
+
+; The unseeded 4K shadow is a temporary app backing. Use the real BLIT
+; handler including its domain checks and damage/scene publication.
+fixture_upload_4k:
+        app_enter
+        push    qword [app_window_running]
+        push    qword [app_blit_count]
+        push    qword [app_stage]
+        movzx   eax,byte [desktop_scene_changed]
+        push    rax
+        sub     rsp,32
+        mov     [app_window_running],rbp
+        mov     qword [app_blit_count],0
+        mov     byte [fixture_upload_active],1
+        mov     dword [rbp+window_width],3840
+        mov     dword [rbp+window_height],2160
+        mov     rdi,[video_canvas_ptr]
+        mov     [rbp+window_pixels],rdi
+        lea     rdi,[fixture_upload_source]
+        xor     eax,eax
+        cld
+.fill:
+        stosd
+        inc     eax
+        cmp     eax,2048
+        jb      .fill
+        lea     r12,[fixture_draw_frame]
+        mov     rax,MM_LARGE_REGION_BASE
+        mov     [r12+CPU_FRAME_RDI],rax
+        mov     qword [r12+CPU_FRAME_RSI],APP_BLIT_DST_X
+        mov     qword [r12+CPU_FRAME_RDX],APP_BLIT_DST_Y
+        mov     qword [r12+CPU_FRAME_R10],3840
+        mov     qword [r12+CPU_FRAME_R8],2160
+        ; The last source page must fault before any destination write.
+        mov     byte [fixture_upload_fault],1
+        mov     byte [rbp+window_dirty],1
+        call    .submit
+        cmp     rax,APP_EFAULT
+        jne     .bad
+        cmp     dword [fixture_upload_bytes],0
+        jne     .bad
+        cmp     qword [app_blit_count],0
+        jne     .bad
+        mov     byte [fixture_upload_fault],0
+        call    .submit
+        test    rax,rax
+        jnz     .bad
+        cmp     dword [fixture_upload_bytes],3840*2160*4
+        jne     .bad
+        call    .verify
+        ; Reposting the same image must not schedule a frame.
+        mov     byte [rbp+window_dirty],0
+        call    .submit
+        test    rax,rax
+        jnz     .bad
+        cmp     dword [fixture_upload_bytes],0
+        jne     .bad
+        cmp     byte [desktop_scene_changed],0
+        jne     .bad
+        cmp     byte [rbp+window_dirty],0
+        jne     .bad
+        ; Opposite ends of the same row, including an X-only difference.
+        mov     rdi,[rbp+window_pixels]
+        xor     byte [rdi+(123*3840+17)*4+3],1
+        xor     dword [rdi+(123*3840+3823)*4],0xabcd
+        call    .submit
+        test    rax,rax
+        jnz     .bad
+        cmp     dword [fixture_upload_bytes],128
+        jne     .bad
+        cmp     qword [app_blit_count],3
+        jne     .bad
+        cmp     byte [desktop_scene_changed],1
+        jne     .bad
+        cmp     byte [rbp+window_dirty],3
+        jne     .bad
+        lea     rsi,[.rectangles]
+        lea     rdi,[rbp+window_damage_x]
+        mov     ecx,8
+        repe    cmpsd
+        jne     .bad
+        call    .verify
+        lea     rsi,[.ok]
+        call    com1_puts
+        mov     byte [fixture_upload_active],0
+        add     rsp,32
+        pop     rax
+        mov     [desktop_scene_changed],al
+        pop     qword [app_stage]
+        pop     qword [app_blit_count]
+        pop     qword [app_window_running]
+        app_leave
+        ret
+.submit:
+        mov     dword [fixture_upload_bytes],0
+        mov     dword [fixture_upload_count],0
+        mov     byte [desktop_scene_changed],0
+        mov     rcx,r12
+        sub     rsp,40
+        call    app_h_blit
+        add     rsp,40
+        cmp     dword [fixture_upload_count],8100
+        jne     .bad
+        ret
+.verify:
+        mov     rdi,[rbp+window_pixels]
+        xor     edx,edx
+        cld
+.page:
+        mov     esi,edx
+        and     esi,1
+        xor     esi,1
+        shl     esi,12
+        lea     rsi,[fixture_upload_source+rsi]
+        mov     ecx,1024
+        repe    cmpsd
+        jne     .bad
+        inc     edx
+        cmp     edx,8100
+        jb      .page
+        ret
+.bad:
+        lea     rsi,[.fail]
+        call    com1_puts
+        mov     eax,[fixture_upload_count]
+        call    com1_puthex
+        mov     eax,[fixture_upload_bytes]
+        call    com1_puthex
+        mov     rax,[app_blit_count]
+        call    com1_puthex
+        jmp     $
+.rectangles dd 16,123,32,124,3808,123,3824,124
+.ok db 'UPLOAD-4K-OK',13,10,0
+.fail db 'UPLOAD-4K-FAIL ',0

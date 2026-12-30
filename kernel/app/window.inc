@@ -177,6 +177,7 @@ app_window_unlink:
         ret
 
 include 'window-damage.inc'
+include 'window-upload.inc'
 include 'window-tiles.inc'
 include 'window-motion.inc'
 include 'window-scale.inc'

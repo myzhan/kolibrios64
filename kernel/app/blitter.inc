@@ -69,19 +69,8 @@ app_blitter:
         js      .fault
         add     r13,rax
         jo      .fault
-        mov     r12,r13
         mov     ebx,ebp
         mov     ebp,r15d
-.check:
-        mov     rcx,r12
-        lea     rdx,[rbx*4]
-        xor     r8d,r8d
-        call    app_check_range
-        test    eax,eax
-        jnz     app_h_blit.out
-        add     r12,r14
-        dec     r15d
-        jnz     .check
         jmp     app_h_blit.region_start
 .unsupported:
         mov     eax,APP_ENOTSUP
