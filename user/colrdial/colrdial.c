@@ -33,11 +33,17 @@ enum {
     SLIDER_STEP = 25, SLIDER_WIDTH = 15, SLIDER_HEIGHT = 226,
     HISTORY_X = 403, HISTORY_Y = 25, HISTORY_STEP = 24,
     HEX_X = 351, HEX_WIDTH = 53,
-    SYS_PROCESS = 10, SYS_WAIT_EVENT = 15, EVENT_KEY = 1, EVENT_POINTER = 2,
-    PROCESS_SHARED_OPEN = 14, POINTER_PRESSED = 0x100, POINTER_HELD = 1
+    SYS_PROCESS = 10, SYS_SYSTEM = 13, SYS_WAIT_EVENT = 15,
+    EVENT_KEY = 1, EVENT_POINTER = 2, EVENT_WINDOW_CLOSE = 16,
+    PROCESS_SHARED_OPEN = 14, PROCESS_NAMED_REGION_OPEN = 41,
+    PROCESS_NAMED_REGION_WRITE = 1, PROCESS_THREAD_SLOT = 69,
+    SYSTEM_WINDOW_PLACE = 31, SYSTEM_WINDOW_GEOMETRY = 40,
+    SYSTEM_WINDOW_CLOSE_EVENTS = 72, TITLE_HEIGHT = 24,
+    POINTER_PRESSED = 0x100, POINTER_HELD = 1
 };
 
-extern long native_call(long, long, long, long, long);
+typedef struct { long status; unsigned long value; } Reply;
+extern Reply native_call(long, long, long, long, long);
 extern int key_event(void);
 extern unsigned long pointer_state(void);
 extern void present(int, int);
@@ -48,6 +54,15 @@ static unsigned hue[TONE_SIZE];
 static unsigned tone[TONE_SIZE * TONE_SIZE];
 static unsigned selected, base;
 static struct ColorDialogState *state, standalone;
+/* Original colrdial.mac communication area. No pointers cross the ABI. */
+struct ClassicDialog {
+    unsigned short status, type;
+    unsigned short width, x, height, y;
+    unsigned slot, color_type, color, initialized;
+    unsigned recent[COLOR_DIALOG_HISTORY];
+};
+_Static_assert(sizeof(struct ClassicDialog) == 68, "ColorDialog shared layout");
+static volatile struct ClassicDialog *classic;
 static char hex[7];
 static int used, editing, replace_hex, drag;
 
@@ -68,12 +83,75 @@ static void choose(unsigned rgb)
     used = 6;
 }
 
+/* PROC_LIB emits eight PID nibbles with '0' added even for 10..15.
+ * Its templates and other callers also use the ordinary A..F spellings. */
+static int classic_name(const char *name)
+{
+    static const char suffix[] = "_color_dialog";
+    for (int i = 0; i < 8; ++i) {
+        unsigned c = (unsigned char)name[i];
+        if (!(c >= '0' && c <= '?') && hex_digit(c) < 0) return 0;
+    }
+    for (unsigned i = 0; i < sizeof suffix; ++i)
+        if (name[8+i] != suffix[i]) return 0;
+    return 1;
+}
+
+static int open_classic(const char *name)
+{
+    Reply region = native_call(SYS_PROCESS, PROCESS_NAMED_REGION_OPEN, (long)name,
+                               PROCESS_NAMED_REGION_WRITE, 0);
+    if (region.status <= 0 || region.value < sizeof *classic) return 0;
+    classic = (volatile struct ClassicDialog *)region.status;
+    if (classic->type || (classic->status != 2 && classic->status != 0)) return 0;
+    long slot = native_call(SYS_PROCESS, PROCESS_THREAD_SLOT, -1, 0, 0).status;
+    if (slot <= 0) return 0;
+    unsigned position = (unsigned)classic->x | ((unsigned)classic->y << 16);
+    if (native_call(SYS_SYSTEM, SYSTEM_WINDOW_PLACE, W | (H << 16), position, 0).status < 0 ||
+        native_call(SYS_SYSTEM, SYSTEM_WINDOW_CLOSE_EVENTS, 1, 0, 0).status < 0) return 0;
+
+    state = &standalone;
+    state->count = COLOR_DIALOG_HISTORY;
+    if (classic->initialized != 1) {
+        for (int i = 0; i < COLOR_DIALOG_HISTORY; ++i) classic->recent[i] = 0x06beee;
+        classic->initialized = 1;
+    }
+    for (int i = 0; i < COLOR_DIALOG_HISTORY; ++i)
+        state->recent[i] = classic->recent[i] & 0xffffff;
+    choose(state->recent[0]);
+    classic->slot = (unsigned)slot;
+    return 1;
+}
+
+static int finish(int result)
+{
+    if (!classic) return result;
+    Reply window = native_call(SYS_SYSTEM, SYSTEM_WINDOW_GEOMETRY, 0, 0, 0);
+    if (window.status >= 0) {
+        classic->x = (unsigned short)window.status;
+        classic->y = (unsigned short)((window.status >> 16) - TITLE_HEIGHT);
+        classic->width = (unsigned short)window.value;
+        classic->height = (unsigned short)((window.value >> 16) + TITLE_HEIGHT);
+    }
+    if (result) {
+        classic->color_type = 0;
+        classic->color = selected;
+        for (int i = 0; i < COLOR_DIALOG_HISTORY; ++i)
+            classic->recent[i] = state->recent[i];
+    }
+    /* PROC_LIB polls the flag without waiting for process termination.
+     * Publish it after the geometry, history and result are all visible. */
+    classic->status = result ? 1 : 3;
+    return result;
+}
+
 static int initial_color(const char *argument)
 {
     if (!*argument) {
         choose(0x06beee);
         return 1;
     }
+    if (classic_name(argument)) return open_classic(argument);
     if (*argument == '@') {
         unsigned long key = 0;
         for (int i = 1; i <= 16; ++i) {
@@ -82,7 +160,7 @@ static int initial_color(const char *argument)
             key = (key << 4) | (unsigned)digit;
         }
         if (argument[17] || !key) return 0;
-        long page = native_call(SYS_PROCESS, PROCESS_SHARED_OPEN, key, 0, 0);
+        long page = native_call(SYS_PROCESS, PROCESS_SHARED_OPEN, key, 0, 0).status;
         if (page <= 0) return 0;
         state = (struct ColorDialogState *)page;
         choose(state->initial_rgb);
@@ -245,7 +323,8 @@ static int click(int x, int y)
         }
     } else if (state && x >= HISTORY_X && x < HISTORY_X+65 && y >= HISTORY_Y) {
         unsigned row = (y-HISTORY_Y)/HISTORY_STEP;
-        if (row < COLOR_DIALOG_HISTORY && row < state->count) choose(state->recent[row]);
+        if ((y-HISTORY_Y)%HISTORY_STEP < 16 && row < COLOR_DIALOG_HISTORY && row < state->count)
+            choose(state->recent[row]);
     }
     return 0;
 }
@@ -280,15 +359,16 @@ int color_dialog_main(const char *argument)
     drag = -1;
     paint();
     for (;;) {
-        long event = native_call(SYS_WAIT_EVENT, EVENT_KEY | EVENT_POINTER, drag >= 0 ? 2 : -1, 0, 0);
-        if (event < 0) return 0;
+        long event = native_call(SYS_WAIT_EVENT, EVENT_KEY | EVENT_POINTER | EVENT_WINDOW_CLOSE,
+                                 drag >= 0 ? 2 : -1, 0, 0).status;
+        if (event < 0 || (event & EVENT_WINDOW_CLOSE)) return finish(0);
         if (event & EVENT_KEY) {
             int key = key_event(), scan = key >> 8;
             if (scan & 0x80) continue;
-            if (scan == 1) return 0;
-            if (scan == 28) {
+            if (scan == 1) return finish(0);
+            if (scan == 28 || scan == 0x11c) {
                 int result = accept();
-                if (result) return result;
+                if (result) return finish(result);
             } else if (scan == 15) {
                 editing = replace_hex = 1;
             } else if (editing) {
@@ -303,7 +383,7 @@ int color_dialog_main(const char *argument)
             if (xy < 0) continue;
             int x = xy & 65535, y = xy >> 16;
             int result = buttons & POINTER_PRESSED ? click(x,y) : 0;
-            if (result) return result < 0 ? 0 : result;
+            if (result) return finish(result < 0 ? 0 : result);
             if (drag >= 0 && (buttons & POINTER_HELD)) set_channel(y);
             if ((buttons & POINTER_PRESSED) || drag >= 0) paint();
         }

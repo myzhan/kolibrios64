@@ -8,106 +8,157 @@ color_dialog_main:
         push r12
         push rbx
         push rax
-        movzx eax, byte[rdi]
-        test eax, eax
-        je colrdial_LBB0_1
-        mov rbx, rdi
-        cmp eax, 35
+        movzx r14d, byte[rdi]
+        test r14d, r14d
         je colrdial_LBB0_15
-        cmp eax, 64
-        jne colrdial_LBB0_16
+        mov rbx, rdi
+        xor r15d, r15d
+colrdial_LBB0_2:
+        cmp r15, 8
+        je colrdial_LBB0_6
+        movzx edi, byte[rbx + r15]
+        mov eax, edi
+        and al, -16
+        cmp al, 48
+        je colrdial_LBB0_5
+        call hex_digit
+        test eax, eax
+        js colrdial_LBB0_9
+colrdial_LBB0_5:
+        inc r15
+        jmp colrdial_LBB0_2
+colrdial_LBB0_6:
+        xor eax, eax
+        lea rcx, [classic_name.suffix]
+colrdial_LBB0_7:
+        cmp rax, 14
+        je colrdial_LBB0_23
+        mov dl, byte[rbx + rax + 8]
+        lea rsi, [rax + 1]
+        cmp dl, byte[rax + rcx]
+        mov rax, rsi
+        je colrdial_LBB0_7
+colrdial_LBB0_9:
+        cmp r14d, 35
+        je colrdial_LBB0_107
+        cmp r14d, 64
+        jne colrdial_LBB0_108
         xor r15d, r15d
         xor r14d, r14d
-colrdial_LBB0_5:
+colrdial_LBB0_12:
         cmp r15, 16
-        je colrdial_LBB0_11
+        je colrdial_LBB0_115
         movsx edi, byte[rbx + r15 + 1]
         call hex_digit
         test eax, eax
-        js colrdial_LBB0_7
+        js colrdial_LBB0_112
         shl r14, 4
         mov eax, eax
         or r14, rax
         inc r15
-        jmp colrdial_LBB0_5
+        jmp colrdial_LBB0_12
 colrdial_LBB0_15:
-        inc rbx
+        mov edi, 442094
 colrdial_LBB0_16:
-        xor r15d, r15d
-        xor r14d, r14d
-colrdial_LBB0_17:
-        cmp r15, 6
-        je colrdial_LBB0_20
-        movsx edi, byte[rbx + r15]
-        call hex_digit
-        test eax, eax
-        js colrdial_LBB0_7
-        shl r14d, 4
-        or r14d, eax
-        inc r15
-        jmp colrdial_LBB0_17
-colrdial_LBB0_20:
-        cmp byte[rbx + 6], 0
-        je colrdial_LBB0_21
-colrdial_LBB0_7:
-        xor r12d, r12d
-colrdial_LBB0_8:
-        mov eax, r12d
-colrdial_LBB0_9:
-        add rsp, 8
-        pop rbx
-        pop r12
-        pop r13
-        pop r14
-        pop r15
-        pop rbp
-        ret
-colrdial_LBB0_1:
-        mov r14d, 442094
-colrdial_LBB0_21:
-        mov rbx, qword[state]
-        mov edi, r14d
         call choose
-        test rbx, rbx
-        jne colrdial_LBB0_23
-        lea rbx, [standalone]
-        mov qword[state], rbx
-        jmp colrdial_LBB0_23
-colrdial_LBB0_11:
-        xor r12d, r12d
-        cmp byte[rbx + 17], 0
-        jne colrdial_LBB0_8
-        test r14, r14
-        je colrdial_LBB0_8
-        xor r12d, r12d
+colrdial_LBB0_17:
+        mov rax, qword[state]
+        test rax, rax
+        jne colrdial_LBB0_19
+        lea rax, [standalone]
+        mov qword[state], rax
+colrdial_LBB0_19:
+        cmp dword[rax + 4], 0
+        jne colrdial_LBB0_36
+        push 2
+        pop rcx
+colrdial_LBB0_21:
+        cmp rcx, 12
+        je colrdial_LBB0_35
+        mov dword[rax + 4*rcx], 442094
+        inc rcx
+        jmp colrdial_LBB0_21
+colrdial_LBB0_23:
+        xor r15d, r15d
         push 10
         pop rdi
-        push 14
+        push 41
         pop rsi
-        mov rdx, r14
+        push 1
+        pop rcx
+        mov rdx, rbx
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        jle colrdial_LBB0_123
+        cmp rdx, 68
+        jb colrdial_LBB0_123
+        mov qword[classic], rax
+        cmp word[rax + 2], 0
+        jne colrdial_LBB0_123
+        movzx ecx, word[rax]
+        cmp cx, 2
+        je colrdial_LBB0_28
+        cmp word[rax], 0
+        jne colrdial_LBB0_123
+colrdial_LBB0_28:
+        xor r15d, r15d
+        push 10
+        pop rdi
+        push 69
+        pop rsi
+        push -1
+        pop rdx
         xor ecx, ecx
         xor r8d, r8d
         call native_call
         test rax, rax
-        jle colrdial_LBB0_8
+        jle colrdial_LBB0_123
         mov rbx, rax
+        mov rax, qword[classic]
+        movzx edx, word[rax + 6]
+        movzx ecx, word[rax + 10]
+        shl ecx, 16
+        or rcx, rdx
+        xor r15d, r15d
+        push 13
+        pop rdi
+        push 31
+        pop rsi
+        mov edx, 19923454
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        js colrdial_LBB0_123
+        xor r15d, r15d
+        push 13
+        pop rdi
+        push 72
+        pop rsi
+        push 1
+        pop rdx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        js colrdial_LBB0_123
+        lea rax, [standalone]
         mov qword[state], rax
-        mov edi, dword[rax]
-        call choose
-colrdial_LBB0_23:
-        cmp dword[rbx + 4], 0
-        jne colrdial_LBB0_24
-        push 2
-        pop rax
-colrdial_LBB0_30:
-        cmp rax, 12
-        je colrdial_LBB0_31
-        mov dword[rbx + 4*rax], 442094
-        inc rax
-        jmp colrdial_LBB0_30
-colrdial_LBB0_31:
-        mov dword[rbx + 4], 10
-colrdial_LBB0_24:
+        mov dword[standalone+4], 10
+        mov r14, qword[classic]
+        mov ecx, dword[r14 + 24]
+        cmp ecx, 1
+        je colrdial_LBB0_125
+        xor ecx, ecx
+colrdial_LBB0_33:
+        cmp rcx, 10
+        je colrdial_LBB0_124
+        mov dword[r14 + 4*rcx + 28], 442094
+        inc rcx
+        jmp colrdial_LBB0_33
+colrdial_LBB0_35:
+        mov dword[rax + 4], 10
+colrdial_LBB0_36:
         mov eax, 16711680
         xor edx, edx
         lea rsi, [make_palette.channel]
@@ -115,10 +166,10 @@ colrdial_LBB0_24:
         pop rdi
         lea r13, [hue]
         xor r9d, r9d
-colrdial_LBB0_25:
+colrdial_LBB0_37:
         movsxd r8, r9d
         cmp rdx, 6
-        je colrdial_LBB0_26
+        je colrdial_LBB0_42
         mov ecx, dword[rsi + 4*rdx]
         mov r10d, 255
         shl r10d, cl
@@ -127,9 +178,9 @@ colrdial_LBB0_25:
         mov r14d, edi
         xor r11d, r11d
         mov ebx, edi
-colrdial_LBB0_34:
+colrdial_LBB0_39:
         sub ebx, 1
-        jb colrdial_LBB0_35
+        jb colrdial_LBB0_41
         test dl, 1
         cmove r14d, r11d
         lea r15, [r8 + 4*r11]
@@ -141,284 +192,273 @@ colrdial_LBB0_34:
         or eax, r14d
         inc r11
         mov r14d, ebx
-        jmp colrdial_LBB0_34
-colrdial_LBB0_35:
+        jmp colrdial_LBB0_39
+colrdial_LBB0_41:
         add r9d, r11d
         inc rdx
-        jmp colrdial_LBB0_25
-colrdial_LBB0_26:
+        jmp colrdial_LBB0_37
+colrdial_LBB0_42:
         lea rcx, [4*r8]
         add rcx, r13
-colrdial_LBB0_27:
+colrdial_LBB0_43:
         cmp r8, 255
-        jg colrdial_LBB0_37
+        jg colrdial_LBB0_45
         inc r8
         mov dword[rcx], eax
         add rcx, 4
-        jmp colrdial_LBB0_27
-colrdial_LBB0_37:
+        jmp colrdial_LBB0_43
+colrdial_LBB0_45:
         mov edi, dword[selected]
         call enter_tone
         or dword[drag], -1
         push 15
         pop rbx
-        push 3
+        push 19
         pop r14
-colrdial_LBB0_38:
+colrdial_LBB0_46:
         call paint
-colrdial_LBB0_39:
+colrdial_LBB0_47:
         xor eax, eax
         cmp dword[drag], 0
         setns al
         lea rdx, [rax + 2*rax]
         dec rdx
-        xor r12d, r12d
+        xor r15d, r15d
         mov rdi, rbx
         mov rsi, r14
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        test rax, rax
-        js colrdial_LBB0_8
-        mov r15, rax
-        test r15b, 1
-        je colrdial_LBB0_63
+        mov r12, rax
+        mov rax, -9223372036854775792
+        test r12, rax
+        jne colrdial_LBB0_122
+        test r12b, 1
+        je colrdial_LBB0_61
         call key_event
         test ax, ax
-        js colrdial_LBB0_39
+        js colrdial_LBB0_47
         mov ecx, eax
         sar ecx, 8
-        cmp ecx, 15
-        je colrdial_LBB0_61
-        cmp ecx, 28
-        je colrdial_LBB0_49
         cmp ecx, 1
-        je colrdial_LBB0_8
+        je colrdial_LBB0_122
+        mov edx, eax
+        and edx, -98560
+        cmp edx, 7168
+        jne colrdial_LBB0_53
+        call accept
+        test eax, eax
+        je colrdial_LBB0_60
+        jmp colrdial_LBB0_119
+colrdial_LBB0_53:
+        cmp ecx, 15
+        jne colrdial_LBB0_55
+        mov al, 1
+        mov byte[replace_hex], al
+        mov byte[editing], al
+        jmp colrdial_LBB0_60
+colrdial_LBB0_55:
         cmp byte[editing], 1
-        jne colrdial_LBB0_62
+        jne colrdial_LBB0_60
         cmp ecx, 339
-        je colrdial_LBB0_48
-        cmp ecx, 14
-        sete dl
+        je colrdial_LBB0_59
         mov bl, byte[replace_hex]
-        and dl, bl
-        cmp dl, 1
-        jne colrdial_LBB0_51
-colrdial_LBB0_48:
+        cmp ecx, 14
+        jne colrdial_LBB0_89
+        test bl, 1
+        je colrdial_LBB0_89
+colrdial_LBB0_59:
         and dword[used], 0
         xor eax, eax
         mov byte[replace_hex], al
         mov byte[hex], al
-        jmp colrdial_LBB0_62
-colrdial_LBB0_49:
-        call accept
-        test eax, eax
-        jne colrdial_LBB0_50
-        jmp colrdial_LBB0_62
-colrdial_LBB0_61:
-        mov al, 1
-        mov byte[replace_hex], al
-        mov byte[editing], al
-colrdial_LBB0_62:
+colrdial_LBB0_60:
         call paint
         push 15
         pop rbx
-        push 3
+        push 19
         pop r14
-colrdial_LBB0_63:
-        test r15b, 2
-        jne colrdial_LBB0_65
+colrdial_LBB0_61:
+        test r12b, 2
+        jne colrdial_LBB0_63
         cmp dword[drag], 0
-        js colrdial_LBB0_39
-colrdial_LBB0_65:
+        js colrdial_LBB0_47
+colrdial_LBB0_63:
         call pointer_state
-        test eax, eax
-        sets cl
-        bt rax, 32
-        setae dl
-        or dl, cl
-        cmp dl, 1
-        jne colrdial_LBB0_67
-        or dword[drag], -1
-        test eax, eax
-        js colrdial_LBB0_39
-colrdial_LBB0_67:
         mov r12, rax
         shr r12, 32
+        test eax, eax
+        js colrdial_LBB0_65
+        mov ecx, r12d
+        and ecx, 1
+        jne colrdial_LBB0_66
+colrdial_LBB0_65:
+        or dword[drag], -1
+        test eax, eax
+        js colrdial_LBB0_47
+colrdial_LBB0_66:
         mov r15d, eax
         shr r15d, 16
         bt r12d, 8
-        jae colrdial_LBB0_88
+        jae colrdial_LBB0_80
         movzx ecx, ax
         mov byte[editing], 0
         lea edx, [r15 - 280]
         cmp edx, 21
-        ja colrdial_LBB0_72
+        ja colrdial_LBB0_71
         lea edx, [rcx - 296]
         cmp edx, 80
         jae colrdial_LBB0_70
         call accept
         test eax, eax
-        jne colrdial_LBB0_91
-        jmp colrdial_LBB0_88
+        je colrdial_LBB0_80
+        jmp colrdial_LBB0_121
 colrdial_LBB0_70:
         lea edx, [rcx - 402]
         cmp edx, 80
-        jb colrdial_LBB0_71
-colrdial_LBB0_72:
+        jb colrdial_LBB0_120
+colrdial_LBB0_71:
+        lea edx, [rcx - 351]
+        cmp edx, 52
+        ja colrdial_LBB0_74
         lea edx, [r15 - 9]
-        cmp edx, 22
-        setb dl
-        lea esi, [rcx - 351]
-        cmp esi, 53
-        setb sil
-        and sil, dl
-        cmp sil, 1
-        jne colrdial_LBB0_74
+        cmp edx, 21
+        ja colrdial_LBB0_74
         mov al, 1
         mov byte[replace_hex], al
         mov byte[editing], al
-        jmp colrdial_LBB0_88
+        jmp colrdial_LBB0_80
 colrdial_LBB0_74:
         lea edx, [r15 - 10]
-        cmp edx, 256
-        setb sil
-        lea edi, [rcx - 10]
-        cmp edi, 20
-        setb dil
-        and dil, sil
-        cmp dil, 1
-        jne colrdial_LBB0_76
+        lea esi, [rcx - 10]
+        cmp esi, 19
+        ja colrdial_LBB0_77
+        cmp edx, 255
+        ja colrdial_LBB0_77
         mov eax, edx
         mov edi, dword[r13 + 4*rax]
         call choose
         mov edi, dword[selected]
         call enter_tone
-        jmp colrdial_LBB0_88
-colrdial_LBB0_76:
-        mov edi, 256
-        cmp edx, edi
-        setb dl
+        jmp colrdial_LBB0_80
+colrdial_LBB0_77:
         lea esi, [rcx - 40]
-        cmp esi, edi
-        setb sil
-        and sil, dl
-        cmp sil, 1
-        jne colrdial_LBB0_78
+        or edx, esi
+        cmp edx, 255
+        ja colrdial_LBB0_85
         mov eax, r15d
         shl eax, 8
         add eax, ecx
         add eax, -2600
         lea rcx, [tone]
         mov edi, dword[rcx + 4*rax]
-colrdial_LBB0_87:
+colrdial_LBB0_79:
         call choose
-colrdial_LBB0_88:
-        test r12b, 1
-        sete cl
+colrdial_LBB0_80:
         mov eax, dword[drag]
+        test r12b, 1
+        je colrdial_LBB0_83
         test eax, eax
-        sets dl
-        or dl, cl
-        je colrdial_LBB0_89
+        js colrdial_LBB0_83
+        mov edi, r15d
+        call set_channel
+        mov eax, dword[drag]
+colrdial_LBB0_83:
         bt r12d, 8
-        jb colrdial_LBB0_38
+        jb colrdial_LBB0_46
         test eax, eax
-        jns colrdial_LBB0_38
-        jmp colrdial_LBB0_39
-colrdial_LBB0_78:
-        lea edx, [r15 - 40]
-        cmp edx, 226
-        setb sil
+        js colrdial_LBB0_47
+        jmp colrdial_LBB0_46
+colrdial_LBB0_85:
         lea edx, [rcx - 316]
-        cmp edx, 75
-        setb dil
-        and dil, sil
-        cmp dil, 1
-        jne colrdial_LBB0_81
+        cmp edx, 74
+        ja colrdial_LBB0_92
+        lea esi, [r15 - 40]
+        cmp esi, 225
+        ja colrdial_LBB0_92
         movzx eax, dl
         mov cl, 25
         div cl
         movzx ecx, ah
         cmp cl, 14
-        ja colrdial_LBB0_88
+        ja colrdial_LBB0_80
         movzx eax, al
         mov dword[drag], eax
         mov edi, r15d
         call set_channel
-        jmp colrdial_LBB0_88
-colrdial_LBB0_51:
+        jmp colrdial_LBB0_80
+colrdial_LBB0_89:
+        mov r15d, dword[used]
         cmp ecx, 14
-        sete cl
-        mov r12d, dword[used]
-        test r12d, r12d
-        setne dl
-        test cl, dl
-        je colrdial_LBB0_52
+        jne colrdial_LBB0_99
+        test r15d, r15d
+        je colrdial_LBB0_99
         xor eax, eax
         mov byte[replace_hex], al
-        dec r12d
-        mov dword[used], r12d
+        dec r15d
+        mov dword[used], r15d
         lea rcx, [hex]
-        mov byte[r12 + rcx], al
-        je colrdial_LBB0_62
-        jmp colrdial_LBB0_58
-colrdial_LBB0_81:
+        mov byte[r15 + rcx], al
+        jne colrdial_LBB0_104
+        jmp colrdial_LBB0_60
+colrdial_LBB0_92:
         cmp eax, 1638400
-        jb colrdial_LBB0_88
-        mov rsi, qword[state]
-        test rsi, rsi
-        je colrdial_LBB0_88
+        jb colrdial_LBB0_80
         add ecx, -403
         cmp ecx, 64
-        ja colrdial_LBB0_88
+        ja colrdial_LBB0_80
+        mov rsi, qword[state]
+        test rsi, rsi
+        je colrdial_LBB0_80
         lea ecx, [r15 - 25]
         mov eax, ecx
         xor edx, edx
         mov di, 24
         div di
         cmp ecx, 239
-        ja colrdial_LBB0_88
+        ja colrdial_LBB0_80
+        cmp dx, 15
+        ja colrdial_LBB0_80
         movzx eax, ax
         cmp dword[rsi + 4], eax
-        jbe colrdial_LBB0_88
+        jbe colrdial_LBB0_80
         mov edi, dword[rsi + 4*rax + 8]
-        jmp colrdial_LBB0_87
-colrdial_LBB0_52:
+        jmp colrdial_LBB0_79
+colrdial_LBB0_99:
         movzx edi, al
         call hex_digit
         test eax, eax
-        js colrdial_LBB0_62
+        js colrdial_LBB0_60
         xor ecx, ecx
         test bl, 1
-        jne colrdial_LBB0_55
-        mov ecx, r12d
-        cmp r12d, 5
-        jg colrdial_LBB0_56
-colrdial_LBB0_55:
+        jne colrdial_LBB0_102
+        mov ecx, r15d
+        cmp r15d, 5
+        jg colrdial_LBB0_103
+colrdial_LBB0_102:
         mov eax, eax
         lea rdx, [digits]
         mov al, byte[rax + rdx]
-        lea r12d, [rcx + 1]
-        mov dword[used], r12d
+        lea r15d, [rcx + 1]
+        mov dword[used], r15d
         mov ecx, ecx
         lea rdx, [hex]
         mov byte[rcx + rdx], al
-colrdial_LBB0_56:
+colrdial_LBB0_103:
         xor ecx, ecx
         mov byte[replace_hex], cl
-        mov eax, r12d
+        mov eax, r15d
         lea rdx, [hex]
         mov byte[rax + rdx], cl
-colrdial_LBB0_58:
+colrdial_LBB0_104:
         and dword[selected], 0
         xor ebx, ebx
-        test r12d, r12d
-        cmovle r12d, ebx
+        test r15d, r15d
+        cmovle r15d, ebx
         xor r14d, r14d
-colrdial_LBB0_59:
-        cmp r12, rbx
-        je colrdial_LBB0_62
+colrdial_LBB0_105:
+        cmp r15, rbx
+        je colrdial_LBB0_60
         shl r14d, 4
         lea rax, [hex]
         movsx edi, byte[rbx + rax]
@@ -426,25 +466,93 @@ colrdial_LBB0_59:
         or r14d, eax
         mov dword[selected], r14d
         inc rbx
-        jmp colrdial_LBB0_59
-colrdial_LBB0_89:
-        mov edi, r15d
-        call set_channel
-        jmp colrdial_LBB0_38
-colrdial_LBB0_50:
-        mov r12d, eax
-        jmp colrdial_LBB0_8
-colrdial_LBB0_71:
+        jmp colrdial_LBB0_105
+colrdial_LBB0_107:
+        inc rbx
+colrdial_LBB0_108:
+        xor r15d, r15d
+        xor r14d, r14d
+colrdial_LBB0_109:
+        cmp r15, 6
+        je colrdial_LBB0_113
+        movsx edi, byte[rbx + r15]
+        call hex_digit
+        test eax, eax
+        js colrdial_LBB0_112
+        shl r14d, 4
+        or r14d, eax
+        inc r15
+        jmp colrdial_LBB0_109
+colrdial_LBB0_112:
+        xor r15d, r15d
+        jmp colrdial_LBB0_123
+colrdial_LBB0_113:
+        xor r15d, r15d
+        cmp byte[rbx + 6], 0
+        jne colrdial_LBB0_123
+        mov edi, r14d
+        jmp colrdial_LBB0_16
+colrdial_LBB0_115:
+        xor r15d, r15d
+        cmp byte[rbx + 17], 0
+        jne colrdial_LBB0_123
+        test r14, r14
+        je colrdial_LBB0_123
+        xor r15d, r15d
+        push 10
+        pop rdi
+        push 14
+        pop rsi
+        mov rdx, r14
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        jle colrdial_LBB0_123
+        mov qword[state], rax
+        mov edi, dword[rax]
+        jmp colrdial_LBB0_16
+colrdial_LBB0_119:
+        mov r15d, eax
+        jmp colrdial_LBB0_122
+colrdial_LBB0_120:
         push -1
-        pop rcx
-        jmp colrdial_LBB0_92
-colrdial_LBB0_91:
-        mov ecx, eax
-colrdial_LBB0_92:
-        xor eax, eax
-        test ecx, ecx
-        cmovg eax, ecx
-        jmp colrdial_LBB0_9
+        pop rax
+colrdial_LBB0_121:
+        xor r15d, r15d
+        test eax, eax
+        cmovg r15d, eax
+colrdial_LBB0_122:
+        mov edi, r15d
+        call finish
+colrdial_LBB0_123:
+        mov eax, r15d
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+colrdial_LBB0_124:
+        mov dword[r14 + 24], 1
+colrdial_LBB0_125:
+        xor ecx, ecx
+        mov edx, 16777215
+colrdial_LBB0_126:
+        cmp rcx, 10
+        je colrdial_LBB0_128
+        mov esi, dword[r14 + 4*rcx + 28]
+        and esi, edx
+        mov dword[rax + 4*rcx + 8], esi
+        inc rcx
+        jmp colrdial_LBB0_126
+colrdial_LBB0_128:
+        mov edi, dword[standalone+8]
+        call choose
+        mov dword[r14 + 12], ebx
+        jmp colrdial_LBB0_17
 enter_tone:
         push rbp
         mov rbp, rsp
@@ -471,8 +579,8 @@ enter_tone:
         xor edx, edi
         mov dword[rbp - 52], edx
         shl eax, 8
-        lea r9, [tone]
-        xor r10d, r10d
+        xor r9d, r9d
+        lea r10, [tone]
         xor r11d, r11d
         xor ebx, ebx
 colrdial_LBB1_1:
@@ -481,7 +589,7 @@ colrdial_LBB1_1:
         mov r14d, r11d
         shr r14d, 8
         add r14d, dword[rbp - 60]
-        mov r15d, r10d
+        mov r15d, r9d
         shr r15d, 8
         add r15d, dword[rbp - 56]
         mov r12d, eax
@@ -501,7 +609,7 @@ colrdial_LBB1_3:
         mov ecx, r8d
         shr ecx, 8
         or ecx, esi
-        mov dword[r9 + 4*rdi], ecx
+        mov dword[r10 + 4*rdi], ecx
         inc rdi
         add r8d, r14d
         add edx, r15d
@@ -509,9 +617,9 @@ colrdial_LBB1_3:
         jmp colrdial_LBB1_3
 colrdial_LBB1_4:
         inc rbx
-        add r9, 1024
         add r11d, dword[rbp - 52]
-        add r10d, dword[rbp - 44]
+        add r9d, dword[rbp - 44]
+        add r10, 1024
         add eax, dword[rbp - 48]
         jmp colrdial_LBB1_1
 colrdial_LBB1_6:
@@ -531,7 +639,7 @@ paint:
         push r13
         push r12
         push rbx
-        push rax
+        sub rsp, 24
         xor r12d, r12d
         xor edi, edi
         xor esi, esi
@@ -620,26 +728,28 @@ colrdial_LBB2_2:
         mov r8d, 2915230
         call box
 colrdial_LBB2_4:
-        mov r15d, 316
-        xor ebx, ebx
-        push 15
-        pop r12
+        mov r15d, 321
+        xor r13d, r13d
 colrdial_LBB2_5:
-        cmp rbx, 12
+        cmp r13, 12
         je colrdial_LBB2_6
-        mov r13d, dword[selected]
+        mov ebx, dword[selected]
         mov ecx, r14d
-        shr r13d, cl
+        shr ebx, cl
         lea rax, [paint.tracks]
-        mov r8d, dword[rbx + rax]
-        mov edi, r15d
+        mov r8d, dword[r13 + rax]
+        lea r12d, [r15 - 5]
+        mov edi, r12d
         push 40
         pop rsi
-        mov edx, r12d
+        mov dword[rbp - 44], r14d
+        push 15
+        pop r14
+        mov edx, r14d
         mov ecx, 226
         call box
-        not r13d
-        movzx eax, r13b
+        not ebx
+        movzx eax, bl
         imul eax, eax, 214
         xor edx, edx
         mov cx, 255
@@ -647,22 +757,23 @@ colrdial_LBB2_5:
         add eax, 40
         movzx esi, ax
         lea rax, [paint.sliders]
-        mov r8d, dword[rbx + rax]
-        mov edi, r15d
-        mov edx, r12d
+        mov r8d, dword[r13 + rax]
+        mov edi, r12d
+        mov edx, r14d
+        mov r14d, dword[rbp - 44]
         push 12
         pop rcx
         call box
-        lea rax, [paint.names.rel]
-        movsxd rdx, dword[rbx + rax]
+        lea rax, [reltable.paint]
+        movsxd rdx, dword[r13 + rax]
         add rdx, rax
-        lea edi, [r15 + 5]
+        mov edi, r15d
         mov esi, 268
         xor ecx, ecx
         call draw_label
-        add rbx, 4
-        add r15d, 25
+        add r13, 4
         add r14d, -8
+        add r15d, 25
         jmp colrdial_LBB2_5
 colrdial_LBB2_6:
         lea rdx, [colrdial_L_str_3]
@@ -684,7 +795,7 @@ colrdial_LBB2_8:
 colrdial_LBB2_9:
         cmp r15, 10
         je colrdial_LBB2_10
-        imul ebx, r15d, 24
+        imul rbx, r15, 24
         lea esi, [rbx + 25]
         mov edi, 403
         mov edx, r14d
@@ -715,16 +826,16 @@ colrdial_LBB2_18:
         shr edx, cl
         and edx, 15
         mov dl, byte[rdx + r12]
-        mov byte[rbp + rax - 47], dl
+        mov byte[rbp + rax - 51], dl
         inc rax
         add ecx, -4
         jmp colrdial_LBB2_18
 colrdial_LBB2_19:
-        mov byte[rbp - 41], 0
+        mov byte[rbp - 45], 0
         add ebx, 29
         mov edi, 426
         mov esi, ebx
-        lea rdx, [rbp - 47]
+        lea rdx, [rbp - 51]
         xor ecx, ecx
         call draw_label
         mov r13, r14
@@ -742,7 +853,7 @@ colrdial_LBB2_10:
         call button
         mov edi, 510
         mov esi, 304
-        add rsp, 8
+        add rsp, 24
         pop rbx
         pop r12
         pop r13
@@ -750,23 +861,78 @@ colrdial_LBB2_10:
         pop r15
         pop rbp
         jmp present
+finish:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        mov ebx, edi
+        cmp qword[classic], 0
+        je colrdial_LBB3_9
+        push 13
+        pop rdi
+        push 40
+        pop rsi
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        mov rcx, qword[classic]
+        test rax, rax
+        js colrdial_LBB3_3
+        mov word[rcx + 6], ax
+        shr eax, 16
+        add eax, -24
+        mov word[rcx + 10], ax
+        mov word[rcx + 4], dx
+        shr edx, 16
+        add edx, 24
+        mov word[rcx + 8], dx
+colrdial_LBB3_3:
+        test ebx, ebx
+        je colrdial_LBB3_4
+        mov dword[rcx + 16], 0
+        mov eax, dword[selected]
+        mov dword[rcx + 20], eax
+        xor eax, eax
+        mov rdx, qword[state]
+colrdial_LBB3_6:
+        cmp rax, 10
+        je colrdial_LBB3_7
+        mov esi, dword[rdx + 4*rax + 8]
+        mov dword[rcx + 4*rax + 28], esi
+        inc rax
+        jmp colrdial_LBB3_6
+colrdial_LBB3_7:
+        mov ax, 1
+        jmp colrdial_LBB3_8
+colrdial_LBB3_4:
+        mov ax, 3
+colrdial_LBB3_8:
+        mov word[rcx], ax
+colrdial_LBB3_9:
+        mov eax, ebx
+        add rsp, 8
+        pop rbx
+        pop rbp
+        ret
 accept:
         cmp dword[used], 0
-        je colrdial_LBB3_1
+        je colrdial_LBB4_1
         mov rcx, qword[state]
         test rcx, rcx
-        je colrdial_LBB3_3
+        je colrdial_LBB4_3
         mov esi, dword[rcx + 4]
         cmp esi, 10
         push 10
         pop rdx
         cmovb edx, esi
         test esi, esi
-        je colrdial_LBB3_6
+        je colrdial_LBB4_6
         mov eax, dword[rcx + 8]
         cmp eax, dword[selected]
-        je colrdial_LBB3_9
-colrdial_LBB3_6:
+        je colrdial_LBB4_9
+colrdial_LBB4_6:
         push rbp
         mov rbp, rsp
         cmp esi, 10
@@ -775,27 +941,27 @@ colrdial_LBB3_6:
         lea esi, [rdx - 1]
         lea rsi, [rcx + 4*rsi]
         add rsi, 8
-colrdial_LBB3_7:
+colrdial_LBB4_7:
         cmp eax, -1
-        je colrdial_LBB3_8
+        je colrdial_LBB4_8
         mov edi, eax
         mov edi, dword[rcx + 4*rdi + 8]
         mov dword[rsi], edi
         dec eax
         add rsi, -4
-        jmp colrdial_LBB3_7
-colrdial_LBB3_1:
+        jmp colrdial_LBB4_7
+colrdial_LBB4_1:
         xor eax, eax
         ret
-colrdial_LBB3_8:
+colrdial_LBB4_8:
         mov eax, dword[selected]
         mov dword[rcx + 8], eax
         mov dword[rcx + 4], edx
         pop rbp
-        jmp colrdial_LBB3_9
-colrdial_LBB3_3:
+        jmp colrdial_LBB4_9
+colrdial_LBB4_3:
         mov eax, dword[selected]
-colrdial_LBB3_9:
+colrdial_LBB4_9:
         or eax, 16777216
         ret
 set_channel:
@@ -804,10 +970,10 @@ set_channel:
         cmp edi, 41
         push 40
         pop rax
-        cmovae eax, edi
+        cmovge eax, edi
         mov ecx, 265
         cmp eax, ecx
-        cmovae eax, ecx
+        cmovge eax, ecx
         imul eax, eax, 255
         add eax, -10200
         mov cx, 225
@@ -838,9 +1004,9 @@ choose:
         xor eax, eax
         lea rdx, [digits]
         lea rsi, [hex]
-colrdial_LBB5_1:
+colrdial_LBB6_1:
         cmp rax, 6
-        je colrdial_LBB5_2
+        je colrdial_LBB6_2
         mov r8d, edi
         shr r8d, cl
         and r8d, 15
@@ -848,8 +1014,8 @@ colrdial_LBB5_1:
         mov byte[rax + rsi], r8b
         inc rax
         add ecx, -4
-        jmp colrdial_LBB5_1
-colrdial_LBB5_2:
+        jmp colrdial_LBB6_1
+colrdial_LBB6_2:
         mov byte[hex+6], 0
         mov dword[used], 6
         pop rbp
@@ -859,7 +1025,7 @@ hex_digit:
         mov rbp, rsp
         lea eax, [rdi - 48]
         cmp eax, 10
-        jb colrdial_LBB6_2
+        jb colrdial_LBB7_2
         or edi, 32
         lea eax, [rdi - 97]
         add edi, -87
@@ -867,7 +1033,7 @@ hex_digit:
         push -1
         pop rax
         cmovb eax, edi
-colrdial_LBB6_2:
+colrdial_LBB7_2:
         pop rbp
         ret
 box:
@@ -882,21 +1048,21 @@ box:
         imul r9, rsi, 2040
         mov rdi, 4301258752
         add rdi, r9
-colrdial_LBB7_1:
+colrdial_LBB8_1:
         mov r9, rax
         cmp rsi, rcx
-        jge colrdial_LBB7_5
-        jmp colrdial_LBB7_2
-colrdial_LBB7_4:
+        jl colrdial_LBB8_2
+        jmp colrdial_LBB8_5
+colrdial_LBB8_4:
         mov dword[rdi + 4*r9], r8d
         inc r9
-colrdial_LBB7_2:
+colrdial_LBB8_2:
         cmp r9, rdx
-        jl colrdial_LBB7_4
+        jl colrdial_LBB8_4
         inc rsi
         add rdi, 2040
-        jmp colrdial_LBB7_1
-colrdial_LBB7_5:
+        jmp colrdial_LBB8_1
+colrdial_LBB8_5:
         pop rbp
         ret
 draw_label:
@@ -911,43 +1077,43 @@ draw_label:
         mov r15d, esi
         mov r12d, edi
         call glyphs
-        mov ecx, r15d
+        movsxd rcx, r15d
         movsxd rdx, r12d
         imul rcx, rcx, 2040
         lea rdx, [rcx + 4*rdx]
         mov rcx, 4301258752
         add rcx, rdx
-colrdial_LBB8_1:
+colrdial_LBB9_1:
         movzx edx, byte[r14]
         test rdx, rdx
-        je colrdial_LBB8_10
+        je colrdial_LBB9_10
         lea rdx, [rdx + 8*rdx]
         add rdx, rax
         mov rsi, rcx
         xor edi, edi
-colrdial_LBB8_3:
+colrdial_LBB9_3:
         cmp rdi, 9
-        je colrdial_LBB8_11
+        je colrdial_LBB9_11
         xor r8d, r8d
-colrdial_LBB8_5:
+colrdial_LBB9_5:
         cmp r8, 6
-        je colrdial_LBB8_6
+        je colrdial_LBB9_6
         movzx r9d, byte[rdx + rdi]
         bt r9d, r8d
-        jae colrdial_LBB8_9
+        jae colrdial_LBB9_9
         mov dword[rsi + 4*r8], ebx
-colrdial_LBB8_9:
+colrdial_LBB9_9:
         inc r8
-        jmp colrdial_LBB8_5
-colrdial_LBB8_6:
+        jmp colrdial_LBB9_5
+colrdial_LBB9_6:
         inc rdi
         add rsi, 2040
-        jmp colrdial_LBB8_3
-colrdial_LBB8_11:
+        jmp colrdial_LBB9_3
+colrdial_LBB9_11:
         inc r14
         add rcx, 24
-        jmp colrdial_LBB8_1
-colrdial_LBB8_10:
+        jmp colrdial_LBB9_1
+colrdial_LBB9_10:
         pop rbx
         pop r12
         pop r14
@@ -988,6 +1154,8 @@ button:
         align 16
 digits:
         db 48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70,0
+classic_name.suffix:
+        db 95,99,111,108,111,114,95,100,105,97,108,111,103,0
         align 16
 make_palette.channel:
         dd 0
@@ -1007,10 +1175,10 @@ paint.sliders:
         dd 7864183
         dd 7829503
         align 4
-paint.names.rel:
-        dd colrdial_L_str-paint.names.rel
-        dd colrdial_L_str_1-paint.names.rel
-        dd colrdial_L_str_2-paint.names.rel
+reltable.paint:
+        dd colrdial_L_str-reltable.paint
+        dd colrdial_L_str_1-reltable.paint
+        dd colrdial_L_str_2-reltable.paint
 colrdial_L_str:
         db 82,0
 colrdial_L_str_1:
@@ -1048,6 +1216,9 @@ hex:
         align 4
 used:
         rb 4
+        align 8
+classic:
+        rb 8
         align 16
 hue:
         rb 1024
