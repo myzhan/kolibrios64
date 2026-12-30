@@ -1,0 +1,60 @@
+# 64 位移植验收计分表 v1
+
+以原版 `8d5545ae7` 为参照。为避免几百项编译器回归掩盖一个未解决的实机故障，暂定系统、驱动、工具链、应用和 NEC8 各占 20 分。每组 10 项，每项 2 分。通过得满分，失败或缺少证据得零分。总分表示这 50 项的验收进度，无法推算所有原版行为的实现比例或剩余工时。扩充清单时另开版本，保留旧分母。
+
+自动项取 [6d17b75 的完整回归](https://github.com/myzhan/kolibrios64/actions/runs/52760838125)，同一行的检查必须全部通过。按名称去重，宿主 99/99、桌面 501/502、存储 108/108、平台 27/27、网络 54/54。这里的分组是 CI 调度分组。工具链第 10 项已在 `1a63e1a` 后通过本地复测，等远端通过再计。手工项按最近一次可见的真机反馈或对照记录更新。仿真结果只计入前四组。
+
+| 组别 | 验收项 | 状态 | CI 检查名或手工证据 |
+| --- | --- | --- | --- |
+| 系统 | UEFI 启动和桌面初始化 | 通过 | boot-contract desktop |
+| 系统 | 4 GiB 以上分配和图形上传 | 通过 | highmem gears-4k-high |
+| 系统 | 多核调度、线程与互斥 | 通过 | smp native-smp-parallel-4 mutex-four |
+| 系统 | 进程保护和通信 | 通过 | protection ipc |
+| 系统 | FAT32、长路径、目录复制 | 通过 | stage2-fs fat32_model long-paths native-directory-copy |
+| 系统 | NTFS 文件复制、改名和删除 | 通过 | ntfs-copy ntfs-rename ntfs-delete |
+| 系统 | DHCP 续租和 TCP 双向连接 | 通过 | dhcp-boot dhcp-renew tcp-active tcp-listen |
+| 系统 | 窗口层次、重绘和任务栏 | 通过 | window-control window-shape refresh-screen taskbar-tray |
+| 系统 | 130 个 ksys 入口逐项对照正常与错误返回 | 待验 | 手工，当前 130/130 同名，缺逐项行为对照表 |
+| 系统 | 中断分发和定时器 | 通过 | stage2-irq irq-pending pit-latency |
+| 驱动 | USB 2.0 存储及热插拔 | 通过 | ehci-storage ehci-hotplug |
+| 驱动 | USB 3.x、双主控与键鼠 | 通过 | usb-superspeed usb-dual-hosts usb-keyboards usb-pointers |
+| 驱动 | AHCI 热插拔与 NVMe 恢复 | 通过 | ahci-hotplug nvme-recovery |
+| 驱动 | Intel 和 Realtek 有线收发 | 通过 | intel-i219 rtl8168 rtl8169 |
+| 驱动 | HDA 和 AC97 播放与采集 | 通过 | hda hda-capture ac97snd ac97-capture |
+| 驱动 | Coffee Lake 显示与 DP 音频寄存器模拟 | 通过 | intel-cfl vmode-dp |
+| 驱动 | USB 串口和 UART | 通过 | serial-usb serial-uart |
+| 驱动 | 设备清单、驱动装载和服务调用 | 通过 | driver-inventory drvinst driver-services |
+| 驱动 | 原版范围内的硬件型号逐项初始化和读写核对 | 待验 | 手工，见 DRIVER-COMPATIBILITY.md，排除 Wi-Fi 和 PS/2 |
+| 驱动 | NEC8 各型号的固件、核显、网卡、声卡组合验证 | 待验 | 手工，缺跨机型记录 |
+| 工具链 | fasm 汇编和命令行 | 通过 | native-fasm fasm-cli |
+| 工具链 | KTCC 自举与原版 TinyCC 样例 | 通过 | ktcc-bootstrap ktcc-upstream ktcc-tcctest |
+| 工具链 | libtcc 嵌入、共享模块和链接 | 通过 | ktcc-libtcc ktcc-shared ktcc-linker |
+| 工具链 | KTCC 图形与声音库 | 通过 | ktcc-blitter ktcc-libimg ktcc-sound-hda |
+| 工具链 | XD Pascal 原生与交叉编译 | 通过 | xdpk-native xdpk-cross |
+| 工具链 | C-- 语言与源码编译 | 通过 | cmm-language cmm-source |
+| 工具链 | 归档、COFF 和 ELF 对象转换 | 通过 | ar-coff objcopy-coff objcopy-elf32 clink-i386 |
+| 工具链 | BCC 库和实例 | 通过 | bcc-lib bcc-examples |
+| 工具链 | 原版 SDK 各库导出接口逐项运行核对 | 待验 | 手工，地址解析不覆盖调用行为 |
+| 工具链 | 紧凑布局下的 libc 文件流 | 失败 | ktcc-file-storage |
+| 应用 | 文件管理器、批量操作和压缩包 | 通过 | files-nav kfm kfar-zip-ui |
+| 应用 | 终端中文和文本编辑 | 通过 | terminal-cjk tinypad-clipboard tinypad-scroll |
+| 应用 | 图片浏览和背景设置 | 通过 | jpegview kiv-wallpaper zsea-bmp |
+| 应用 | 音频解码和视频播放 | 通过 | flac vorbis fplay-avc |
+| 应用 | 网页与 FTP 服务 | 通过 | webview ftpd |
+| 应用 | 桌面外观、图标和快捷键 | 通过 | appearance icon-drag classic-hotkeys |
+| 应用 | 成组游戏交互抽验 | 通过 | tanks-rforces-fara lasertank-bomber stock-games |
+| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，缺逐项执行记录 |
+| 应用 | 原版非固定安装目标逐项核对 | 待验 | 手工，简单 FASM 规则还有 10 个名称未匹配 |
+| 应用 | 原版配置、文件格式与跨程序调用逐项比对 | 待验 | 手工，缺完整行为矩阵 |
+| NEC8 | 真机经 Ventoy 进入桌面 | 通过 | 手工，用户反馈已启动并提供桌面照片 |
+| NEC8 | VMODE 可切换至 4K | 通过 | 手工，用户反馈切换成功 |
+| NEC8 | 有线网卡手动获取地址 | 通过 | 手工，用户反馈点击 DHCP 后可获取地址 |
+| NEC8 | 启动后自动获取地址 | 待验 | 手工，已改自动 DHCP，缺实机复测 |
+| NEC8 | USB 2.0 和 3.0 各端口键鼠及重插 | 待验 | 手工，缺逐端口记录 |
+| NEC8 | 4K 全屏无黑边且任务栏可见 | 失败 | 手工，最近反馈需安全区才能看到任务栏 |
+| NEC8 | 4K60 拖动帧间隔 P95 ≤ 18.67 ms，采样到提交 P95 ≤ 33.33 ms | 待验 | 手工，曾反馈拖动卡顿，缺新版计时数据 |
+| NEC8 | DP 左右声道播放 | 失败 | 手工，最近反馈 waiting for link |
+| NEC8 | 本机模拟音频输出 | 待验 | 手工，缺独立播放记录 |
+| NEC8 | 4K 中英文文字平滑且清晰 | 待验 | 手工，曾反馈锯齿，缺新版实机反馈 |
+
+运行 `python3 tools/porting-score.py` 复算。用 `--logs` 指向同一轮 GitHub Actions 日志 ZIP 或其解压目录可重算自动项，核实差异后再更新表中状态、链接与统计。实机项只依据真机记录更新。[验收范围](PORTING-32TO64.md#11-复刻验收范围)和[显示计时定义](DISPLAY-PERFORMANCE.md)。
