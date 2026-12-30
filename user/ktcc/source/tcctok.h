@@ -133,6 +133,8 @@
      DEF(TOK_builtin_return_address, "__builtin_return_address")
      DEF(TOK_builtin_expect, "__builtin_expect")
      DEF(TOK_K64_GENERIC, "_Generic")
+     DEF(TOK_K64_COMPLEX, "_Complex")
+     DEF(TOK_builtin_choose_expr, "__builtin_choose_expr")
      DEF(TOK_K64_STATIC_ASSERT, "_Static_assert")
      DEF(TOK_K64_ALLOCA, "__builtin_alloca")
      DEF(TOK_K64_ALLOCA_ALIGN, "__builtin_alloca_with_align")

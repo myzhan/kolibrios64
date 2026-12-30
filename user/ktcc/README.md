@@ -162,6 +162,16 @@ the selected expression executes. Both integer types occupy eight bytes
 on this target, but a selector distinguishes them, including the `L` and
 `LL` suffixes. The legacy function declaration and linker ABI are unchanged.
 
+GNU `__builtin_choose_expr(condition, yes, no)` requires an integer
+constant expression. Both arms are checked, and only the selected
+arm executes. Its original type, array size and lvalue or function
+designator are preserved. This supports newlib's nested `__generic`
+and real-valued `tgmath` selection macros. In
+`__builtin_types_compatible_p`, distinct enum tags compare unequal,
+and the scalar names `float _Complex`, `double _Complex` and
+`long double _Complex` are recognized for type queries only.
+Complex storage, arithmetic and calls remain unsupported.
+
 GNU scalar machine modes work in typedefs, parameters, variables and
 fields. For example, `typedef unsigned int Addr __attribute__((mode(pointer)));`
 selects unsigned long on SysV AMD64. Integer modes `QI`/`byte`, `HI`,

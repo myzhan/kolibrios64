@@ -240,6 +240,21 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 val != (addr_t)(int)val)
                 tcc_error("absolute relocation exceeds 32 bits");
 """+s[pos:]
+            if f.name=='tccasm.c':
+                # Parse inline assembly in a discarded GNU statement
+                # expression, but leave its operands and registers alone.
+                marker='    /* save all values in the memory */\n    save_regs(0);'
+                assert s.count(marker)==1
+                s=s.replace(marker,'''    if (nocode_wanted) {
+        for (i = 0; i < nb_operands; ++i) {
+            tcc_free(operands[i].constraint);
+            vpop();
+        }
+        cstr_free(&astr);
+        next();
+        return;
+    }
+'''+marker)
             if f.name=='tccpp.c':
                 # The backend uses the same 64-bit registers for long and
                 # long long. Keep their different C ranks through token
@@ -323,6 +338,8 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 assert s.count(marker)==1
                 s=s.replace(marker,marker+'''
      DEF(TOK_K64_GENERIC, "_Generic")
+     DEF(TOK_K64_COMPLEX, "_Complex")
+     DEF(TOK_builtin_choose_expr, "__builtin_choose_expr")
      DEF(TOK_K64_STATIC_ASSERT, "_Static_assert")
      DEF(TOK_K64_ALLOCA, "__builtin_alloca")
      DEF(TOK_K64_ALLOCA_ALIGN, "__builtin_alloca_with_align")
@@ -382,6 +399,9 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 s=insert_gen('    case TOK_builtin_expect:',before='''    case TOK_K64_GENERIC:
         k64_generic();
         break;
+    case TOK_builtin_choose_expr:
+        k64_choose_expr();
+        break;
     case TOK_K64_ALIGNOF:
         k64_alignof();
         break;
@@ -389,8 +409,95 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     case TOK_K64_ALLOCA_ALIGN: k64_stackalloc(1); break;
     case TOK_K64_ALLOCA_MAX: k64_stackalloc(2); break;
 ''')
-                s=s.replace('vpushi(is_compatible_types(&type1, &type2));',
-                            'vpushi(k64_types_match(&type1, &type2));')
+                begin = s.index('    case TOK_builtin_types_compatible_p:')
+                end = s.index('    case TOK_builtin_constant_p:', begin)
+                s = s[:begin]+'''    case TOK_builtin_types_compatible_p:
+        k64_compatible_types();
+        break;
+'''+s[end:]
+                # An unevaluated expression can still have a nonconstant
+                # left or right operand. Never retain the other operand's
+                # VT_CONST marker or emit branches for a discarded arm.
+                for call, indent in (('gen_opi(op);', ' '*12), ('gen_opf(op);', ' '*8)):
+                    s=insert_gen(call+'\n'+indent+'} else {\n'+indent+'    vtop--;',
+                                 after='\n'+indent+'    vtop->r = VT_LOCAL;')
+                for inv, expr in ((1,'expr_land'), (0,'expr_lor')):
+                    s=insert_gen('''        } else {
+            int t = 0;
+            save_regs(1);
+            for(;;) {
+                t = gvtst('''+str(inv)+', t);', before=f'''        }} else if (nocode_wanted) {{
+            vpop();
+            next();
+            {expr}();
+            vpop();
+            vseti(VT_LOCAL, 0);
+''')
+                s=s.replace('            if (vtop != vstack) {\n                /* needed to avoid',
+                            '            if (!nocode_wanted && vtop != vstack) {\n                /* needed to avoid')
+                s=s.replace("            if (tok == ':' && gnu_ext) {\n                gv_dup();",
+                            """            if (nocode_wanted) {
+                tt = 0;
+                if (tok != ':' || !gnu_ext) {
+                    vpop();
+                    gexpr();
+                }
+            } else if (tok == ':' && gnu_ext) {
+                gv_dup();""")
+                s=s.replace('            u = gjmp(0);\n            gsym(tt);\n            expr_cond();',
+                            '            u = nocode_wanted ? 0 : gjmp(0);\n            gsym(tt);\n            expr_cond();')
+                s=insert_gen('            /* now we convert second operand */', before='''
+            if (nocode_wanted) {
+                vtop->type = type;
+                vtop->r = VT_LOCAL | (islv ? VT_LVAL : 0);
+                vtop->r2 = VT_CONST;
+                return;
+            }
+''')
+                # An unselected reference must not pull a static inline
+                # body (and possibly an otherwise undefined symbol) in.
+                s=s.replace('if (!s->c)\n                put_extern_sym(s, text_section, 0, 0);',
+                            'if (!s->c && nocode_wanted != K64_DISCARDED)\n                put_extern_sym(s, text_section, 0, 0);')
+                # GNU statement expressions can contain control flow.
+                # In particular a return in a discarded block must not
+                # enter the containing function's return jump chain.
+                s=insert_gen('ST_FUNC int gvtst(int inv, int t)\n{',after='''
+    if (nocode_wanted) {
+        vpop();
+        return t;
+    }''')
+                s=insert_gen('            gen_assign_cast(&func_vt);',after='''
+            if (nocode_wanted) {
+                vpop();
+                skip(';');
+                return;
+            }''')
+                s=s.replace('        rsym = gjmp(rsym); /* jmp */',
+                            '        if (!nocode_wanted) rsym = gjmp(rsym);')
+                s=s.replace('            ggoto();','            if (nocode_wanted) vpop(); else ggoto();')
+                end=s.index('                gjmp_addr(s->jnext);')+len('                gjmp_addr(s->jnext);')
+                begin=s.rindex('            vla_sp_restore_root();',0,end)
+                s=s[:begin]+'            if (!nocode_wanted) {\n'+''.join(
+                    '    '+line+'\n' for line in s[begin:end].splitlines())+'            }'+s[end:]
+                s=insert_gen('static void init_putz(CType *t, Section *sec, unsigned long c, int size)\n{',
+                             after='\n    if (nocode_wanted) return;')
+                s=insert_gen("""ST_FUNC void gexpr(void)
+{
+    while (1) {
+        expr_eq();
+        if (tok != ',')
+            break;""",after='''
+        if (const_wanted)
+            k64_note_effect();''')
+                # newlib tgmath.h tests whether (typeof(x))1.5 == 1.
+                s=insert_gen('            /* XXX: also handles tests ? */', before='''
+        case TOK_EQ: case TOK_NE: case TOK_LT: case TOK_GT: case TOK_LE: case TOK_GE:
+            v1->c.i = op == TOK_EQ ? f1 == f2 : op == TOK_NE ? f1 != f2 :
+                      op == TOK_LT ? f1 < f2 : op == TOK_GT ? f1 > f2 :
+                      op == TOK_LE ? f1 <= f2 : f1 >= f2;
+            vtop--;
+            return;
+''')
                 # An ignored operand of an overflow predicate can still
                 # contain a call or store, even inside a comma expression.
                 s=insert_gen('/* store vtop in lvalue pushed on stack */',

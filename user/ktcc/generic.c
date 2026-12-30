@@ -7,6 +7,8 @@ static int k64_types_match(CType *a, CType *b)
     if (!is_compatible_types(a, b))
         return 0;
     bt = a->t & VT_BTYPE;
+    if (bt == VT_ENUM)
+        return a->ref == b->ref;
     if (bt == VT_LLONG)
         return !((a->t ^ b->t) & VT_LP64_LONG);
     if (bt == VT_PTR) {
@@ -30,22 +32,61 @@ static int k64_types_match(CType *a, CType *b)
     return 1;
 }
 
-static void k64_static_assert(void)
+/* The real-valued newlib tgmath macros also query the corresponding
+   complex types. Keep their scalar type names distinct in a type query
+   without exposing an arithmetic or calling convention for _Complex. */
+static int k64_query_type(CType *type)
 {
-    int saved = nocode_wanted, valid, bt;
-    char message[256];
+    int complex_type = tok == TOK_K64_COMPLEX;
+    if (complex_type)
+        next();
+    parse_type(type);
+    if (!complex_type && tok == TOK_K64_COMPLEX) {
+        complex_type = 1;
+        next();
+    }
+    if (complex_type && !is_float(type->t))
+        tcc_error("expected floating type with _Complex");
+    type->t &= ~(VT_CONSTANT | VT_VOLATILE);
+    return complex_type;
+}
+
+static void k64_compatible_types(void)
+{
+    CType a, b;
+    int first, second;
     next();
     skip('(');
+    first = k64_query_type(&a);
+    skip(',');
+    second = k64_query_type(&b);
+    skip(')');
+    vpushi(first == second && k64_types_match(&a, &b));
+}
+
+static int k64_constant_condition(const char *name)
+{
+    int saved = nocode_wanted, valid, bt;
     nocode_wanted = K64_TRACK_EFFECTS;
     expr_const1();
     bt = vtop->type.t & VT_BTYPE;
     if ((!is_integer_btype(bt) && bt != VT_BOOL && bt != VT_ENUM) ||
         (vtop->r & (VT_VALMASK | VT_LVAL | VT_SYM)) != VT_CONST ||
         nocode_wanted == K64_HAS_EFFECTS)
-        tcc_error("_Static_assert requires an integer constant expression");
+        tcc_error("%s requires an integer constant expression", name);
     valid = bt == VT_LLONG ? vtop->c.i != 0 : (uint32_t)vtop->c.i != 0;
     vpop();
     nocode_wanted = saved;
+    return valid;
+}
+
+static void k64_static_assert(void)
+{
+    int valid;
+    char message[256];
+    next();
+    skip('(');
+    valid = k64_constant_condition("_Static_assert");
     skip(',');
     if (tok != TOK_STR)
         expect("string literal in _Static_assert");
@@ -96,7 +137,7 @@ static void k64_save_association(TokenString *expr)
     tok_str_new(expr);
     while (tok != ')' || nesting) {
         if (tok < 0)
-            tcc_error("unterminated _Generic");
+            tcc_error("unterminated selection");
         if (!nesting) {
             if (tok == ',' && !middle)
                 break;
@@ -109,27 +150,60 @@ static void k64_save_association(TokenString *expr)
             ++nesting;
         if (tok == ')' || tok == ']' || tok == '}')
             if (--nesting < 0)
-                tcc_error("unbalanced delimiter in _Generic");
+                tcc_error("unbalanced delimiter in selection");
         tok_str_add_tok(expr);
         next();
     }
     if (!expr->len)
-        expect("expression in _Generic");
+        expect("selection expression");
     tok_str_add(expr, -1);
     tok_str_add(expr, 0);
 }
 
-static void k64_parse_association(K64Association *item)
+static void k64_parse_association(TokenString *expr)
 {
     ParseState state;
     save_parse_state(&state);
-    begin_macro(&item->expr, 0);
+    begin_macro(expr, 0);
     next();
     expr_eq();
     if (tok != -1)
-        tcc_error("unexpected token in _Generic expression");
+        tcc_error("unexpected token in selection expression");
+    /* alloc=0 releases the token buffer, but leaves its owner intact. */
     end_macro();
     restore_parse_state(&state);
+}
+
+/* Check the discarded expression first. Replaying a saved first arm last
+   keeps the selected SValue, including its address and any pending
+   comparison jumps, intact. There is no ?: conversion between the arms. */
+enum { K64_DISCARDED = 4 };
+
+static void k64_choose_expr(void)
+{
+    TokenString selected;
+    int first, saved = nocode_wanted, saved_const = const_wanted;
+    next();
+    skip('(');
+    first = k64_constant_condition("__builtin_choose_expr");
+    skip(',');
+    if (first) {
+        k64_save_association(&selected);
+        skip(',');
+    }
+    nocode_wanted = K64_DISCARDED;
+    const_wanted = 0;
+    expr_eq();
+    vpop();
+    nocode_wanted = saved;
+    const_wanted = saved_const;
+    if (first) {
+        k64_parse_association(&selected);
+    } else {
+        skip(',');
+        expr_eq();
+    }
+    skip(')');
 }
 
 static void k64_generic(void)
@@ -183,13 +257,13 @@ static void k64_generic(void)
        the chosen one last, preserving its lvalue or function designator. */
     for (p = list; p; p = p->next) {
         if (p != selected) {
-            k64_parse_association(p);
+            k64_parse_association(&p->expr);
             vpop();
         }
     }
     nocode_wanted = saved;
     const_wanted = saved_const;
-    k64_parse_association(selected);
+    k64_parse_association(&selected->expr);
     while (list) {
         p = list->next;
         tcc_free(list);

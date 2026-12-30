@@ -1121,6 +1121,10 @@ static void gv_dup(void)
  * Generate a test for any value (jump, comparison and integers) */
 ST_FUNC int gvtst(int inv, int t)
 {
+    if (nocode_wanted) {
+        vpop();
+        return t;
+    }
     int v = vtop->r & VT_VALMASK;
     if (v != VT_CMP && v != VT_JMP && v != VT_JMPI) {
         vpushi(0);
@@ -1526,6 +1530,7 @@ static void gen_opic(int op)
                     gen_opi(op);
             } else {
                 vtop--;
+                vtop->r = VT_LOCAL;
             }
         }
     }
@@ -1572,6 +1577,13 @@ static void gen_opif(int op)
             }
             f1 /= f2;
             break;
+
+        case TOK_EQ: case TOK_NE: case TOK_LT: case TOK_GT: case TOK_LE: case TOK_GE:
+            v1->c.i = op == TOK_EQ ? f1 == f2 : op == TOK_NE ? f1 != f2 :
+                      op == TOK_LT ? f1 < f2 : op == TOK_GT ? f1 > f2 :
+                      op == TOK_LE ? f1 <= f2 : f1 >= f2;
+            vtop--;
+            return;
             /* XXX: also handles tests ? */
         default:
             goto general_case;
@@ -1591,6 +1603,7 @@ static void gen_opif(int op)
             gen_opf(op);
         } else {
             vtop--;
+            vtop->r = VT_LOCAL;
         }
     }
 }
@@ -4328,6 +4341,8 @@ static int k64_types_match(CType *a, CType *b)
     if (!is_compatible_types(a, b))
         return 0;
     bt = a->t & VT_BTYPE;
+    if (bt == VT_ENUM)
+        return a->ref == b->ref;
     if (bt == VT_LLONG)
         return !((a->t ^ b->t) & VT_LP64_LONG);
     if (bt == VT_PTR) {
@@ -4351,22 +4366,61 @@ static int k64_types_match(CType *a, CType *b)
     return 1;
 }
 
-static void k64_static_assert(void)
+/* The real-valued newlib tgmath macros also query the corresponding
+   complex types. Keep their scalar type names distinct in a type query
+   without exposing an arithmetic or calling convention for _Complex. */
+static int k64_query_type(CType *type)
 {
-    int saved = nocode_wanted, valid, bt;
-    char message[256];
+    int complex_type = tok == TOK_K64_COMPLEX;
+    if (complex_type)
+        next();
+    parse_type(type);
+    if (!complex_type && tok == TOK_K64_COMPLEX) {
+        complex_type = 1;
+        next();
+    }
+    if (complex_type && !is_float(type->t))
+        tcc_error("expected floating type with _Complex");
+    type->t &= ~(VT_CONSTANT | VT_VOLATILE);
+    return complex_type;
+}
+
+static void k64_compatible_types(void)
+{
+    CType a, b;
+    int first, second;
     next();
     skip('(');
+    first = k64_query_type(&a);
+    skip(',');
+    second = k64_query_type(&b);
+    skip(')');
+    vpushi(first == second && k64_types_match(&a, &b));
+}
+
+static int k64_constant_condition(const char *name)
+{
+    int saved = nocode_wanted, valid, bt;
     nocode_wanted = K64_TRACK_EFFECTS;
     expr_const1();
     bt = vtop->type.t & VT_BTYPE;
     if ((!is_integer_btype(bt) && bt != VT_BOOL && bt != VT_ENUM) ||
         (vtop->r & (VT_VALMASK | VT_LVAL | VT_SYM)) != VT_CONST ||
         nocode_wanted == K64_HAS_EFFECTS)
-        tcc_error("_Static_assert requires an integer constant expression");
+        tcc_error("%s requires an integer constant expression", name);
     valid = bt == VT_LLONG ? vtop->c.i != 0 : (uint32_t)vtop->c.i != 0;
     vpop();
     nocode_wanted = saved;
+    return valid;
+}
+
+static void k64_static_assert(void)
+{
+    int valid;
+    char message[256];
+    next();
+    skip('(');
+    valid = k64_constant_condition("_Static_assert");
     skip(',');
     if (tok != TOK_STR)
         expect("string literal in _Static_assert");
@@ -4417,7 +4471,7 @@ static void k64_save_association(TokenString *expr)
     tok_str_new(expr);
     while (tok != ')' || nesting) {
         if (tok < 0)
-            tcc_error("unterminated _Generic");
+            tcc_error("unterminated selection");
         if (!nesting) {
             if (tok == ',' && !middle)
                 break;
@@ -4430,27 +4484,60 @@ static void k64_save_association(TokenString *expr)
             ++nesting;
         if (tok == ')' || tok == ']' || tok == '}')
             if (--nesting < 0)
-                tcc_error("unbalanced delimiter in _Generic");
+                tcc_error("unbalanced delimiter in selection");
         tok_str_add_tok(expr);
         next();
     }
     if (!expr->len)
-        expect("expression in _Generic");
+        expect("selection expression");
     tok_str_add(expr, -1);
     tok_str_add(expr, 0);
 }
 
-static void k64_parse_association(K64Association *item)
+static void k64_parse_association(TokenString *expr)
 {
     ParseState state;
     save_parse_state(&state);
-    begin_macro(&item->expr, 0);
+    begin_macro(expr, 0);
     next();
     expr_eq();
     if (tok != -1)
-        tcc_error("unexpected token in _Generic expression");
+        tcc_error("unexpected token in selection expression");
+    /* alloc=0 releases the token buffer, but leaves its owner intact. */
     end_macro();
     restore_parse_state(&state);
+}
+
+/* Check the discarded expression first. Replaying a saved first arm last
+   keeps the selected SValue, including its address and any pending
+   comparison jumps, intact. There is no ?: conversion between the arms. */
+enum { K64_DISCARDED = 4 };
+
+static void k64_choose_expr(void)
+{
+    TokenString selected;
+    int first, saved = nocode_wanted, saved_const = const_wanted;
+    next();
+    skip('(');
+    first = k64_constant_condition("__builtin_choose_expr");
+    skip(',');
+    if (first) {
+        k64_save_association(&selected);
+        skip(',');
+    }
+    nocode_wanted = K64_DISCARDED;
+    const_wanted = 0;
+    expr_eq();
+    vpop();
+    nocode_wanted = saved;
+    const_wanted = saved_const;
+    if (first) {
+        k64_parse_association(&selected);
+    } else {
+        skip(',');
+        expr_eq();
+    }
+    skip(')');
 }
 
 static void k64_generic(void)
@@ -4504,13 +4591,13 @@ static void k64_generic(void)
        the chosen one last, preserving its lvalue or function designator. */
     for (p = list; p; p = p->next) {
         if (p != selected) {
-            k64_parse_association(p);
+            k64_parse_association(&p->expr);
             vpop();
         }
     }
     nocode_wanted = saved;
     const_wanted = saved_const;
-    k64_parse_association(selected);
+    k64_parse_association(&selected->expr);
     while (list) {
         p = list->next;
         tcc_free(list);
@@ -5788,6 +5875,9 @@ ST_FUNC void unary(void)
     case TOK_K64_GENERIC:
         k64_generic();
         break;
+    case TOK_builtin_choose_expr:
+        k64_choose_expr();
+        break;
     case TOK_K64_ALIGNOF:
         k64_alignof();
         break;
@@ -5918,18 +6008,7 @@ ST_FUNC void unary(void)
         k64_hint_builtin(tok);
         break;
     case TOK_builtin_types_compatible_p:
-        {
-            CType type1, type2;
-            next();
-            skip('(');
-            parse_type(&type1);
-            skip(',');
-            parse_type(&type2);
-            skip(')');
-            type1.t &= ~(VT_CONSTANT | VT_VOLATILE);
-            type2.t &= ~(VT_CONSTANT | VT_VOLATILE);
-            vpushi(k64_types_match(&type1, &type2));
-        }
+        k64_compatible_types();
         break;
     case TOK_builtin_constant_p:
         {
@@ -6141,7 +6220,7 @@ ST_FUNC void unary(void)
                effect to generate code for it at the end of the
                compilation unit. Inline function as always
                generated in the text section. */
-            if (!s->c)
+            if (!s->c && nocode_wanted != K64_DISCARDED)
                 put_extern_sym(s, text_section, 0, 0);
             r = VT_SYM | VT_CONST;
         } else {
@@ -6461,6 +6540,12 @@ static void expr_land(void)
                 nocode_wanted = saved_nocode_wanted;
             }
             gen_cast(&cti);
+        } else if (nocode_wanted) {
+            vpop();
+            next();
+            expr_land();
+            vpop();
+            vseti(VT_LOCAL, 0);
         } else {
             int t = 0;
             save_regs(1);
@@ -6499,6 +6584,12 @@ static void expr_lor(void)
                 gen_cast(&ctb);
             }
             gen_cast(&cti);
+        } else if (nocode_wanted) {
+            vpop();
+            next();
+            expr_lor();
+            vpop();
+            vseti(VT_LOCAL, 0);
         } else {
             int t = 0;
             save_regs(1);
@@ -6556,7 +6647,7 @@ static void expr_cond(void)
             }
         }
         else {
-            if (vtop != vstack) {
+            if (!nocode_wanted && vtop != vstack) {
                 /* needed to avoid having different registers saved in
                    each branch */
                 if (is_float(vtop->type.t)) {
@@ -6572,7 +6663,13 @@ static void expr_cond(void)
                     gv(rc);
                     save_regs(1);
             }
-            if (tok == ':' && gnu_ext) {
+            if (nocode_wanted) {
+                tt = 0;
+                if (tok != ':' || !gnu_ext) {
+                    vpop();
+                    gexpr();
+                }
+            } else if (tok == ':' && gnu_ext) {
                 gv_dup();
                 tt = gvtst(1, 0);
             } else {
@@ -6583,7 +6680,7 @@ static void expr_cond(void)
             sv = *vtop; /* save value to handle it later */
             vtop--; /* no vpop so that FP stack is not flushed */
             skip(':');
-            u = gjmp(0);
+            u = nocode_wanted ? 0 : gjmp(0);
             gsym(tt);
             expr_cond();
             type2 = vtop->type;
@@ -6643,6 +6740,13 @@ static void expr_cond(void)
                that `(expr ? a : b).mem` does not error  with "lvalue expected" */
             islv = (vtop->r & VT_LVAL) && (sv.r & VT_LVAL) && VT_STRUCT == (type.t & VT_BTYPE);
 
+
+            if (nocode_wanted) {
+                vtop->type = type;
+                vtop->r = VT_LOCAL | (islv ? VT_LVAL : 0);
+                vtop->r2 = VT_CONST;
+                return;
+            }
             /* now we convert second operand */
             gen_cast(&type);
             if (islv) {
@@ -6718,6 +6822,8 @@ ST_FUNC void gexpr(void)
         expr_eq();
         if (tok != ',')
             break;
+        if (const_wanted)
+            k64_note_effect();
         vpop();
         next();
     }
@@ -6937,6 +7043,11 @@ static void block(int *bsym, int *csym, int *case_sym, int *def_sym,
         if (tok != ';') {
             gexpr();
             gen_assign_cast(&func_vt);
+            if (nocode_wanted) {
+                vpop();
+                skip(';');
+                return;
+            }
 #ifdef TCC_TARGET_ARM64
             // Perhaps it would be better to use this for all backends:
             greturn();
@@ -6999,7 +7110,7 @@ static void block(int *bsym, int *csym, int *case_sym, int *def_sym,
             vtop--; /* NOT vpop() because on x86 it would flush the fp stack */
         }
         skip(';');
-        rsym = gjmp(rsym); /* jmp */
+        if (!nocode_wanted) rsym = gjmp(rsym);
     } else if (tok == TOK_BREAK) {
         /* compute jump */
         if (!bsym)
@@ -7153,7 +7264,7 @@ static void block(int *bsym, int *csym, int *case_sym, int *def_sym,
             gexpr();
             if ((vtop->type.t & VT_BTYPE) != VT_PTR)
                 expect("pointer");
-            ggoto();
+            if (nocode_wanted) vpop(); else ggoto();
         } else if (tok >= TOK_UIDENT) {
             s = label_find(tok);
             /* put forward definition if needed */
@@ -7163,11 +7274,13 @@ static void block(int *bsym, int *csym, int *case_sym, int *def_sym,
                 if (s->r == LABEL_DECLARED)
                     s->r = LABEL_FORWARD;
             }
-            vla_sp_restore_root();
-            if (s->r & LABEL_FORWARD)
-                s->jnext = gjmp(s->jnext);
-            else
-                gjmp_addr(s->jnext);
+            if (!nocode_wanted) {
+                vla_sp_restore_root();
+                if (s->r & LABEL_FORWARD)
+                    s->jnext = gjmp(s->jnext);
+                else
+                    gjmp_addr(s->jnext);
+            }
             next();
         } else {
             expect("label identifier");
@@ -7463,6 +7576,7 @@ static void init_putv(CType *type, Section *sec, unsigned long c,
 /* put zeros for variable based init */
 static void init_putz(CType *t, Section *sec, unsigned long c, int size)
 {
+    if (nocode_wanted) return;
     if (sec) {
         /* nothing to do because globals are already set to zero */
     } else {

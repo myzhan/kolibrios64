@@ -1098,6 +1098,15 @@ ST_FUNC void asm_instr(void)
     if (tok != ';')
         expect("';'");
 
+    if (nocode_wanted) {
+        for (i = 0; i < nb_operands; ++i) {
+            tcc_free(operands[i].constraint);
+            vpop();
+        }
+        cstr_free(&astr);
+        next();
+        return;
+    }
     /* save all values in the memory */
     save_regs(0);
 
