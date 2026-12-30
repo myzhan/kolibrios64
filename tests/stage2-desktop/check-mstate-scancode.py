@@ -6,6 +6,7 @@ from pathlib import Path
 import runpy
 import socket
 import tempfile
+import time
 
 from fixture_manifest import fixture_manifest
 
@@ -80,8 +81,10 @@ def check_keyboard(ui):
 
     def row(frame, index, raw, name, character=None, grouped=False):
         top = y+55+16*index
-        state = 'Ext' if raw == 0xe0 else 'Up' if raw & 0x80 else 'Down'
+        state = {0xe0: 'Ext', 0xe1: 'Ext2'}.get(raw, 'Up' if raw & 0x80 else 'Down')
         digits = ('E0 ' if grouped else '') + f'{raw:02X}'
+        if name == 'Pause':
+            digits = 'E1 9D C5' if raw & 0x80 else 'E1 1D 45'
         return (text(digits, x+24, top)(frame) and text(state, x+160, top)(frame)
                 and text(f'{raw:06d}', x+520, top)(frame)
                 and (not name or text(name, x+384, top)(frame))
@@ -109,12 +112,59 @@ def check_keyboard(ui):
     ui.wait('event view retains the latest 16 grouped keys', lambda f:
             row(f, 0, 1, 'Esc') and row(f, 6, 0x4b, 'Left-A', grouped=True)
             and row(f, 10, 0x4b, 'Num 4') and row(f, 15, 0x9c, 'Num Ent', grouped=True))
+
+    def modifiers(frame, ctrl=False, num=False):
+        return (text('Ctrl', x+376, y+12, TITLE if ctrl else 'acbccd')(frame)
+                and text('Num', x+424, y+12, TITLE if num else 'acbccd')(frame))
+
+    with socket.socket(socket.AF_UNIX) as sock:
+        sock.settimeout(10)
+        sock.connect(str(ui.art / 'qmp.sock'))
+        with sock.makefile('rwb') as stream:
+            stream.readline()
+            qmp(stream, 'qmp_capabilities')
+
+            def key(name, down):
+                event = {'type': 'key', 'data': {'down': down, 'key': {'type': 'qcode', 'data': name}}}
+                qmp(stream, 'input-send-event', events=[event])
+
+            key('pause', True)
+            ui.wait('Pause make without a modifier change', lambda f:
+                    row(f, 15, 0x45, 'Pause') and modifiers(f))
+            time.sleep(.75)  # Past the USB repeat delay of 40 ticks.
+            key('pause', False)
+            ui.wait('one Pause make and break without repeats', lambda f:
+                    row(f, 13, 0x9c, 'Num Ent', grouped=True) and row(f, 14, 0x45, 'Pause')
+                    and row(f, 15, 0xc5, 'Pause') and modifiers(f))
+            ui.click(x+534, y+17)
+            ui.move(970, 680)
+            pause = [(0xe1, None), (0x1d, 'Break'), (0x45, '--------'),
+                     (0xe1, None), (0x9d, 'Break'), (0xc5, '--------')]
+            ui.wait('original Ext2 bytes and names', lambda f:
+                    all(row(f, 10+i, *item) for i, item in enumerate(pause)))
+            ui.key('num_lock')
+            ui.wait('actual Num Lock toggles', lambda f: modifiers(f, num=True))
+            key('ctrl', True)
+            ui.wait('actual Ctrl held', lambda f: modifiers(f, ctrl=True, num=True))
+            key('pause', True)
+            ui.wait('Ctrl+Pause', lambda f: row(f, 15, 0x45, '--------')
+                    and modifiers(f, ctrl=True, num=True))
+            key('pause', False)
+            ui.wait('Pause release does not release Ctrl or Num Lock', lambda f:
+                    row(f, 15, 0xc5, '--------') and modifiers(f, ctrl=True, num=True))
+            key('ctrl', False)
+            ui.wait('real Ctrl released', lambda f: modifiers(f, num=True))
+            ui.key('num_lock')
+            ui.wait('Num Lock restored', lambda f: modifiers(f))
+    ui.click(x+534, y+17)
+    ui.move(970, 680)
+    ui.wait('back to grouped events', text('Events  /  Esc closes', x+160, y+12, 'acbccd'))
     ui.key('esc')
     ui.wait('event mode closes on Esc', lambda f: not text('Key SCAN-codes', x+24, y+12, TITLE)(f))
-    print('PASS /SYS/DEVELOP/SCANCODE byte and grouped histories, E0, Esc, key names and shifted input')
+    print('PASS /SYS/DEVELOP/SCANCODE histories, E0, Esc, key names, E1 Pause, no repeat and Ctrl/Num Lock')
 
 
-def check(work, bin_dir, tools):
+def check(work, bin_dir, tools, report):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     # Omit both /PROGRAMS aliases. Run must resolve the original paths directly.
@@ -124,6 +174,15 @@ def check(work, bin_dir, tools):
             manifest[path] = tools / (Path(path).name.lower() + '.bin')
     disk, serial = work / 'input.img', work / 'serial.log'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+    if report:
+        # QEMU offers both protocols. Select its validated report layout and
+        # suppress the Boot packet fallback so a pass requires the HID decoder.
+        driver = 'drivers/usb/xhci-hid.inc'
+        bin_dir = HW['fixture_kernel'](work, bin_dir, [
+            (driver, '        call    hid_keyboard_extended', '        mov     eax,1'),
+            (driver, '        call    xhci_boot_keyboard\n        jmp     .resubmit',
+             '        jmp     .resubmit'),
+        ])
     with HW['machine'](work, bin_dir, disk, serial=f'file:{serial}', qmp=True):
         ui = runner['DESKTOP']['Desktop'](work)
         ui.wait('USB keyboard and pointer ready', lambda _: serial.is_file()
@@ -136,6 +195,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
     parser.add_argument('--tools', type=Path, help='directory containing isolated mstate.bin and scancode.bin')
+    parser.add_argument('--report', action='store_true', help='exercise the Report protocol in a private kernel')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-input-tools.', dir='/tmp') as work:
-        check(Path(work), args.bin_dir.resolve(), args.tools)
+        check(Path(work), args.bin_dir.resolve(), args.tools, args.report)

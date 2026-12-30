@@ -93,6 +93,9 @@ end macro
 INPUT_KBD_ENTRY     = 16                ; ascii qword + raw scancode qword
 INPUT_SCANCODE_BREAK = 0x80
 INPUT_RAW_E0_FLAG   = 0x100             ; extended keys store raw | 0x100
+; USB Pause is one extended key per edge. Keep the 9-bit ABI and avoid
+; feeding the display-only E1 sequence to the Ctrl or Num Lock handlers.
+INPUT_SC_PAUSE      = INPUT_RAW_E0_FLAG or 0x45
 
 if defined K64_RUNTIME
 INPUT_MOUSE_EDGE_CAP = 32              ; power of two, keeps the newest edges

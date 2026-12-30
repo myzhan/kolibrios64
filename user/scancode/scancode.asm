@@ -20,7 +20,10 @@ USED = NEXT_SLOT + 4
 RING_SIZE = USED + 4
 RAW_EXTENDED = 0x100
 RAW_RELEASE = 0x80
+RAW_PAUSE = RAW_EXTENDED or 0x45       ; INPUT_SC_PAUSE in kernel/input/api.inc
+; Only the byte history carries the following private display tags.
 PREFIX_ROW = 0x200
+PAUSE_PART = 0x400
 SWITCH_X = 464
 SWITCH_Y = 7
 SWITCH_W = 152
@@ -104,6 +107,10 @@ start:
         lea     rdi, [events]
         call    append
         lea     rdi, [octets]
+        mov     ecx, edx
+        and     ecx, not RAW_RELEASE
+        cmp     ecx, RAW_PAUSE
+        je      .pause
         test    edx, RAW_EXTENDED
         jz      .single
         push    rax
@@ -113,6 +120,17 @@ start:
 .single:
         call    append
         jmp     .paint
+.pause:
+        ; Expand only in the viewer. One physical USB edge corresponds
+        ; to three bytes in the original SCANCODE display.
+        mov     eax, PREFIX_ROW or 0xe1
+        call    append
+        mov     eax, edx
+        and     eax, RAW_RELEASE
+        or      eax, PAUSE_PART or 0x1d
+        call    append
+        add     eax, 0x45 - 0x1d
+        jmp     .single
 .exit:
         xor     edi, edi
         mov     eax, SYS_EXIT
@@ -147,6 +165,20 @@ paint_history:
         canvas_text 160, 12, COLOR_MUTED, byte_hint
         canvas_text SWITCH_X+8, 10, COLOR_TEXT, show_events
 .columns:
+        mov     edi, SYSTEM_CONTROL_KEYS
+        mov     eax, SYS_SYSTEM
+        syscall
+        mov     ebx, eax
+        mov     edx, COLOR_MUTED
+        mov     eax, COLOR_TITLE
+        test    ebx, (1 shl 2) or (1 shl 3)
+        cmovnz  edx, eax
+        canvas_text 376, 12, edx, ctrl_label
+        mov     edx, COLOR_MUTED
+        mov     eax, COLOR_TITLE
+        test    ebx, 1 shl 7
+        cmovnz  edx, eax
+        canvas_text 424, 12, edx, num_label
         canvas_text 24, 33, COLOR_MUTED, raw_header
         canvas_text 160, 33, COLOR_MUTED, state_header
         canvas_text 264, 33, COLOR_MUTED, key_header
@@ -165,6 +197,10 @@ paint_history:
         lea     rdi, [scan_text]
         cmp     byte [byte_view], 0
         jne     .raw
+        mov     eax, r13d
+        and     eax, RAW_EXTENDED or 0x7f
+        cmp     eax, RAW_PAUSE
+        je      .pause
         test    r13d, RAW_EXTENDED
         jz      .raw
         mov     word [rdi], 'E0'
@@ -182,7 +218,17 @@ paint_history:
         mov     [rdi + 1], cl
         mov     byte [rdi + 2], 0
         canvas_text 24, r14d, COLOR_TEXT, scan_text
-
+        jmp     .decimal
+.pause:
+        lea     rcx, [pause_down]
+        lea     rax, [pause_up]
+        test    r13d, RAW_RELEASE
+        cmovnz  rcx, rax
+        mov     edi, 24
+        mov     esi, r14d
+        mov     edx, COLOR_TEXT
+        call    draw_text
+.decimal:
         movzx   eax, r13b
         mov     ecx, 6
         lea     rdi, [decimal_text]
@@ -197,7 +243,12 @@ paint_history:
 
         test    r13d, PREFIX_ROW
         jz      .state
+        cmp     r13b, 0xe1
+        je      .prefix2
         canvas_text 160, r14d, COLOR_TEXT, prefix
+        jmp     .next
+.prefix2:
+        canvas_text 160, r14d, COLOR_TEXT, prefix2
         jmp     .next
 .state:
         mov     edi, 160
@@ -210,7 +261,7 @@ paint_history:
         call    draw_text
 
         mov     eax, r13d
-        and     eax, RAW_EXTENDED or 0x7f
+        and     eax, PAUSE_PART or RAW_EXTENDED or 0x7f
         lea     rcx, [names]
         lea     rdx, [names_end]
 .lookup:
@@ -318,6 +369,9 @@ names:
         named_key 0x15b, 'Menu-1'
         named_key 0x15c, 'Menu-2'
         named_key 0x15d, 'Menu-3'
+        named_key RAW_PAUSE, 'Pause'
+        named_key PAUSE_PART or 0x1d, 'Break'
+        named_key PAUSE_PART or 0x45, '--------'
 names_end:
 caption      db 'Keyboard scancodes'
 .end:
@@ -334,5 +388,10 @@ decimal_header db 'Byte (dec)', 0
 pressed      db 'Down', 0
 released     db 'Up', 0
 prefix       db 'Ext', 0
+prefix2      db 'Ext2', 0
+pause_down   db 'E1 1D 45', 0
+pause_up     db 'E1 9D C5', 0
+ctrl_label   db 'Ctrl', 0
+num_label    db 'Num', 0
 hex_digits   db '0123456789ABCDEF'
 include '../common/canvas.inc'
