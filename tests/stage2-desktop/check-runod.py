@@ -109,7 +109,10 @@ def check(art, bin_dir):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     # Old installations have only FILES.BIN. Check both open and save there.
     files = {k: v for k, v in files.items() if k.upper() != '/SYS/FILE MANAGERS/OPENDIAL'}
+    files.pop('/PROGRAMS/RUNOD.BIN', None)
     files['/' + PROBE] = probe
+    files['/SYS/PROBE RUN'] = probe
+    files['/PROGRAMS/OLDPROBE.BIN'] = probe
     for name, data in {'SOURCE.BIN': b'ZBC', 'EXIST.BIN': b'old'}.items():
         source = art / name
         source.write_bytes(data)
@@ -134,7 +137,7 @@ def check(art, bin_dir):
                        devices=('virtio-blk-pci-transitional,drive=runod',)):
         ui = DESKTOP['Desktop'](art)
         ui.wait('boot', lambda _: serial.is_file() and 'K64-FOUNDATION-OK' in serial.read_text())
-        AC97SND['run_command'](ui, 'runod')
+        AC97SND['run_command'](ui, '/sys/run')
         ui.wait('RunOD', text('Type the name of a program', CLIENT_X+8, CLIENT_Y+4))
         type_line(ui, 'missing')
         ui.key('ret')
@@ -157,11 +160,20 @@ def check(art, bin_dir):
         ui.wait('arguments delivered to the picked program', launched)
         ui.wait('RunOD stays open after launching',
                 text('Program started successfully.', CLIENT_X+8, CLIENT_Y+82, 'ade8f4'))
+        for cmd, name in [('"probe run"42 "two words"', 'SYS.OK'),
+                          ('oldprobe 42 "two words"', 'ALIAS.OK')]:
+            ui.key('ctrl-a')
+            type_line(ui, cmd)
+            ui.key('ret')
+            def complete(_):
+                fs = FAT(disk.read_bytes(), long_names=True)
+                return any(e.name == name for e in fs.root()) and fs.read('/'+name) == b'OK'
+            ui.wait('RunOD executes ' + cmd, complete)
         ui.key('esc')
         ui.wait('Escape closes RunOD', lambda frame:
                 not text('Type the name of a program', CLIENT_X+8, CLIENT_Y+4)(frame))
         check_save_dialog(ui, disk)
-    print('PASS: RunOD Browse, Insert, cancellation, quoted launch path, arguments and result')
+    print('PASS: /SYS/RUN system lookup, legacy fallback, adjacent arguments, Browse, Insert, cancellation, quoted launch path, arguments and result')
     print('PASS: Heed Save As browses, cancels, rejects invalid names, creates and confirms replacement')
 
 

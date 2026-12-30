@@ -203,6 +203,10 @@ if defined RUN_WITH_PICKER
         jmp     .paint
 end if
 .run:
+if defined RUN_WITH_PICKER
+        xor     r13d,r13d
+.parse:
+end if
         call    parse_command
         jc      .invalid
         mov     edi, PROCESS_SPAWN_CHECKED
@@ -210,6 +214,15 @@ end if
         mov     rdx, r12
         mov     eax, SYS_PROCESS
         syscall
+if defined RUN_WITH_PICKER
+        ; Only a missing bare /SYS name may try the legacy alias. Do not
+        ; hide loader errors, or redirect an explicit path to a namesake.
+        cmp     rax,-3
+        jne     @f
+        test    r13d,r13d
+        jnz     .parse
+@@:
+end if
         cmp     rax, -1
         je      .arguments
         test    rax, rax
@@ -245,7 +258,8 @@ end if
         jmp     .paint
 
 ; Split a possibly quoted path from optional arguments and translate a
-; bare program name to /PROGRAMS/<name>.BIN.
+; bare name to /SYS/<name> in RunOD, then /PROGRAMS/<name>.BIN.
+; The desktop's classic Run keeps its short command namespace.
 parse_command:
         lea     rsi, [command]
 .leading:
@@ -293,6 +307,10 @@ parse_command:
         jmp     .scan
 .found_quote:
         lea     r12, [rsi + rcx + 1]
+if defined RUN_WITH_PICKER
+        ; Upstream RunOD permits "path"arguments without a separator.
+        jmp     .args
+else
         cmp     byte [r12], 0
         je      .size
         cmp     byte [r12],9
@@ -300,6 +318,7 @@ parse_command:
         cmp     byte [r12], ' '
         je      .args
         jmp     .bad
+end if
 .end:
         test    bl, bl
         jnz     .bad
@@ -320,6 +339,19 @@ parse_command:
         lea     rdi,[target]
         test    r10b,1
         jnz     .copy
+if defined RUN_WITH_PICKER
+        xor     r13d,1                  ; first lookup, then one alias attempt
+        jz      .legacy
+        cmp     ecx,PATH_MAX-5
+        ja      .bad
+        mov     eax,'/SYS'
+        stosd
+        mov     al,'/'
+        stosb
+        mov     rsi,r8
+        jmp     .literal
+.legacy:
+end if
         mov     eax,PATH_MAX-10
         test    r10b,2
         jnz     .alias_size
