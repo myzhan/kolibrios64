@@ -37,8 +37,8 @@ tcc /main.c "/src/guest code.o" -o /proof.bin
   `"-dTITLE='Build log'"`. Use `-dEMPTY=` for an empty value.
 - Identifier-valued definitions and FIX aliases support the FASM 1 idioms
   `if lang eq ru_RU` and `else if lang eq es_ES`, including in nested
-  includes. This compatibility rule covers single-identifier comparisons.
-  Expressions and unrelated conditionals retain fasm2 semantics.
+  includes. Symbol comparisons support `eq`, identifier lists with `in`
+  and negation. Numeric expressions retain fasm2 semantics.
 - Standalone `-d` writes a sibling `.dbg` map. `-s path` chooses its filename. The
   format is KolDbg text, with absolute label addresses.
   Use `-d -- name=value.asm` if a source filename resembles a definition.
@@ -89,12 +89,34 @@ The fasm2 port of `macros.inc` implements the flat `MENUET01` header,
 `UDATA`, optional `__params`, `mcall` with the default interrupt 40h,
 `mpack`, event constants, `RECT`, `BOX`, `system_colors` and
 `process_information`. The syscall constants in `KOSfuncs.inc` come
-from the original `programs/KOSfuncs.inc`. Global data collection and
-alternate syscall paths remain outside this subset.
+from the original `programs/KOSfuncs.inc`. Alternate syscall paths
+remain outside this subset.
 
 These commands cross-assemble for 32-bit KolibriOS. A `MENUET01` file
 requires a compatible 32-bit runtime. The native K64 application format
 is `K64APP01`.
+
+### Global data blocks
+
+`macros.inc` includes `kglobals.inc`. You can also include the latter
+directly for 32-bit or 64-bit sources. Surround declarations with
+`iglobal` and `endg` for initialized data, or `uglobal` and `endg` for
+reserved space. Within a macro definition, the corresponding spellings
+are `iglobal_nested`, `uglobal_nested` and `endg_nested`.
+
+`DATA` collects the initialized blocks and `UDATA` reserves space for
+uninitialized ones. For manual placement use `IncludeIGlobals` and
+`IncludeUGlobals` or combine them with `IncludeAllGlobals`. Each call
+consumes the pending blocks in reverse declaration order. Within each
+block the declarations retain their source order. The assembler lays
+out uninitialized blocks at the actual destination address, including
+alignment, then reserves only their size. Initializer values inside
+these blocks do not become file contents.
+
+The headers also handle symbolic `equ` aliases for unbound names in
+conditional fields and global blocks. For example, GIF Lite uses
+`COLOR_ORDER equ PALETTE` and tests the mode with
+`if ~ (COLOR_ORDER in <PALETTE,MENUETOS,OTHER>)`.
 
 ### Libraries and procedure calls
 
@@ -152,6 +174,7 @@ python3 -B tests/stage2-desktop/check-fasm-encoding.py --bin-dir build/fasm2 --r
 python3 -B tests/stage2-desktop/check-fasm-paths.py --bin-dir build/fasm2 --require-upstream
 python3 -B tests/stage2-desktop/check-fasm-kos.py --bin-dir build/fasm2 --require-upstream
 python3 -B tests/stage2-desktop/check-fasm-imports.py --bin-dir build/fasm2 --require-upstream
+python3 -B tests/stage2-desktop/check-fasm-globals.py --bin-dir build/fasm2 --require-upstream
 ```
 
 The predefinition check assembles the original FASM 1.73 dialog text
@@ -165,8 +188,11 @@ It checks layouts, code, text and labels without running the 32-bit
 programs. The imports check assembles the original libunicode library,
 its console client, testcon, eskin and the KTCC sprintf example. It
 checks COFF relocations, import slots, names, call instructions and
-stack cleanup. Omit `--require-upstream` to allow short fixtures without
-a KolibriOS checkout.
+stack cleanup. The globals check assembles the complete original GIF
+Viewer and three standalone configurations of its decoder. It also
+uses the global blocks from Unz's file tree and SysXTree, and checks
+64-bit pointers in nested declarations. Omit `--require-upstream` to
+allow short fixtures without a KolibriOS checkout.
 
 After updating the desktop image, run the graphical regression with
 `python3 -B tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 fasm`.

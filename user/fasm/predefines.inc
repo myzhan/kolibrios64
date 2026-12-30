@@ -1,10 +1,97 @@
 include '/FASM/FASM2.INC'
 define __k64_predefs __k64_predefs
+__k64_predefs.available = 1
 
-; FASM 1 compares identifier spellings in "if lang eq ru_RU". fasmg
-; normally evaluates both sides as expressions. Only intercept this
-; literal form for a command-line text definition or FIX alias, leaving
-; numeric expressions and normal conditionals to the assembler.
+; Compare symbolic names in legacy FASM 1 conditions. Leave numeric
+; expressions, register operations and unrelated conditions to fasm2.
+calminstruction __k64_predefs.compare: &line&
+    local id, token, stmt, key, expr, invert, items, rest
+    match key =fix? token?, line
+    jyes done
+    match =if? expr, line
+    jno next
+    arrange stmt, =if
+    jump parse
+next:
+    match =else? =if? expr, line
+    jno ordinary
+    arrange stmt, =else =if
+parse:
+    compute invert, 0
+    match ~ (expr), expr
+    jyes negative
+    match ~ expr, expr
+    jno positive
+negative:
+    compute invert, 1
+positive:
+    match (expr), expr
+    match id:name =eq? token:name, expr, :
+    jno list
+    arrange items, token
+    jump compare
+list:
+    match id:name =in? <items>, expr, :
+    jno ordinary
+compare:
+    transform id, fix
+    jyes literal
+    arrange key, id
+    transform key, __k64_predefs
+    jyes defined_text
+    ; An EQU alias for an unbound identifier represents a literal
+    ; spelling. Aliases of numbers and defined labels are expressions.
+    transform id
+    jno ordinary
+    match key:name, id, :
+    jno ordinary
+    check defined id
+    jyes ordinary
+    jump literal
+defined_text:
+    transform id
+    jno ordinary
+literal:
+    match key:name, id, :
+    jno ordinary
+    stringify id
+trim_id:
+    check id shr (8 * (lengthof id - 1)) <= 32
+    jno have_id
+    compute id, string (id and (1 shl (8 * (lengthof id - 1)) - 1))
+    jump trim_id
+have_id:
+    arrange items, items,
+item:
+    match token:name =, rest?, items, :
+    jno ordinary
+    transform token, fix
+    match key:name, token, :
+    jno ordinary
+    stringify token
+trim_token:
+    check token shr (8 * (lengthof token - 1)) <= 32
+    jno have_token
+    compute token, string (token and (1 shl (8 * (lengthof token - 1)) - 1))
+    jump trim_token
+have_token:
+    check token eq id
+    jyes found
+    arrange items, rest
+    match , items
+    jno item
+    jump result
+found:
+    compute invert, 1 - invert
+result:
+    arrange line, stmt invert
+    jump done
+ordinary:
+    transform line, fix
+done:
+    assemble line
+end calminstruction
+
 macro __k64_predefs.enable chain
     chain
     __k64_predefs.active = 1
@@ -14,51 +101,7 @@ macro __k64_predefs.enable chain
         purge ?, include?
     end macro
     calminstruction ?! &line&
-        local id, token, stmt, key
-        match key =fix? token?, line
-        jyes done
-        match =if? id:name =eq? token:name, line, :
-        jno next
-        arrange stmt, =if
-        jump compare
-    next:
-        match =else? =if? id:name =eq? token:name, line, :
-        jno ordinary
-        arrange stmt, =else =if
-    compare:
-        transform id, fix
-        jyes literal
-        arrange key, id
-        transform key, __k64_predefs
-        jno ordinary
-        transform id
-        jno ordinary
-    literal:
-        transform token, fix
-        match key:name, token, :
-        jno ordinary
-        match key:name, id, :
-        jno ordinary
-        stringify token
-        stringify id
-        ; MATCH includes horizontal whitespace before the operator.
-    trim:
-        check id shr (8 * (lengthof id - 1)) <= 32
-        jno ready
-        compute id, string (id and (1 shl (8 * (lengthof id - 1)) - 1))
-        jump trim
-    ready:
-        check token eq id
-        jno inverse
-        arrange line, stmt 1
-        jump done
-    inverse:
-        arrange line, stmt 0
-        jump done
-    ordinary:
-        transform line, fix
-    done:
-        assemble line
+        call __k64_predefs.compare, line
     end calminstruction
 end macro
 

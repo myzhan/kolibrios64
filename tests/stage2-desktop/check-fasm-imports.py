@@ -16,7 +16,7 @@ SOURCES = {
     'eskin': 'system/eskin/eskin.asm',
     'sprintf': 'develop/ktcc/libc.obj/samples/fasm/sprintf_test.asm',
 }
-HEADERS = ('macros.inc', 'proc32.inc', 'dll.inc', 'KOSfuncs.inc')
+HEADERS = ('macros.inc', 'kglobals.inc', 'proc32.inc', 'dll.inc', 'KOSfuncs.inc')
 
 
 def u32(data, offset):

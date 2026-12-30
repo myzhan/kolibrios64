@@ -12,7 +12,7 @@ cli, suite, ROOT, FASM, programs = (defs[k] for k in ('cli', 'suite', 'ROOT', 'F
 MOUSE = 'other/mousepos/mousepos.asm'
 PLASMA = 'demos/plasma/plasma.asm'
 TEMPLATE = 'develop/examples/template/template.asm'
-HEADERS = ('macros.inc', 'KOSfuncs.inc', 'encoding.inc')
+HEADERS = ('macros.inc', 'kglobals.inc', 'KOSfuncs.inc', 'encoding.inc')
 SDK = {'/PROGRAMS/'+s for s in HEADERS}
 
 
@@ -142,7 +142,7 @@ end if
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT/'build/fasm2')
-    parser.add_argument('--tools', type=Path, help='private directory containing fasm.bin and the three SDK headers')
+    parser.add_argument('--tools', type=Path, help='private directory containing fasm.bin and SDK headers')
     parser.add_argument('--require-upstream', action='store_true')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-fasm-kos.', dir='/tmp') as tmp:

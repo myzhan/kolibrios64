@@ -5,6 +5,8 @@
 if ~ definite __kos_macros_loaded
 __kos_macros_loaded = 1
 
+include 'kglobals.inc'
+
 ; KolibriOS dll.obj uses absolute addresses. Each library descriptor
 ; points to a writable array of name pointers that the loader replaces
 ; with resolved entry points. Terminate each table with one zero DWORD.
@@ -75,6 +77,7 @@ end macro
 
 macro DATA?
     __data:
+    IncludeIGlobals
 end macro
 
 macro UDATA?
@@ -86,6 +89,7 @@ macro UDATA?
         __end:
     end if
     __udata:
+    IncludeUGlobals
 end macro
 
 macro MEOS_APP_END?

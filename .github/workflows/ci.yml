@@ -113,6 +113,10 @@ jobs:
             /programs/develop/libraries/console_coff/examples/testcon.asm
             /programs/system/eskin/eskin.asm
             /programs/develop/ktcc/libc.obj/samples/fasm/sprintf_test.asm
+            /programs/other/outdated/gifview/gifview.asm
+            /programs/other/outdated/gifview/gif_lite.inc
+            /programs/other/outdated/sysxtree/sysxtree.asm
+            /programs/fs/unz/file_tree.inc
             /programs/KOSfuncs.inc
             /programs/demos/plasma/plasma.asm
             /programs/develop/examples/template/template.asm

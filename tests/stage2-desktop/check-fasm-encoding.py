@@ -83,6 +83,7 @@ def check(work, bin_dir, tools, require):
         extra['/PROGRAMS/FASM.BIN'] = tools/'fasm.bin'
         extra['/FASM/encoding.inc'] = tools/'encoding.inc'
         extra['/FASM/macros.inc'] = tools/'macros.inc'
+        extra['/FASM/kglobals.inc'] = tools/'kglobals.inc'
     data = sources(require)
     data['boot.asm'] = b"include 'encoding.inc'\ninclude 'all.inc'\n"
     data['charset.asm'] = b"include 'encoding.inc'\ninclude 'charset.inc'\n"
