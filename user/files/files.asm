@@ -25,7 +25,6 @@ include '../common/file-path.inc'
 include '../common/disk.inc'
 include '../common/tmpdisk.inc'
 include '../common/virtdisk.inc'
-FILE_DIALOG_OPENDIAL = 1
 SYS_SYSTEM = 13
 MUT_MKDIR = 1
 MUT_DELETE = 2
@@ -962,6 +961,19 @@ start:
 .parent_end:
         test    al, al
         jnz     .scan_parent
+        ; Keep the UTF-8 leaf, excluding the separator except at volume root
+        ; where RDI already points to the first character.
+        mov     rcx, rsi
+        mov     rsi, rdi
+        cmp     byte [rsi], '/'
+        jne     .copy_leaf
+        inc     rsi
+.copy_leaf:
+        sub     rcx, rsi
+        push    rdi
+        lea     rdi, [od_focus]
+        rep     movsb
+        pop     rdi
         mov     byte [rdi], 0
         call    reset_marks
         mov     dword [page_number], 0
@@ -1364,6 +1376,7 @@ load_directory:
         call    query_virtual_volumes
         mov     qword [message], 0
         mov     dword [selected], 0
+        mov     dword [od_focus_row], 0
         mov     dword [entry_count], 0
         mov     byte [more_pages], 0
         mov     byte [current_volume_label], 0
@@ -1396,10 +1409,37 @@ load_directory:
         test    rax, rax
         js      .close_with_error
         shr     eax, 10
+        cmp     byte [od_focus], 0
+        je      .by_number
+        ; Search each page once without allocating a directory snapshot.
+        ; The lookahead record belongs to the next page.
+        push    rax
+        mov     esi, PAGE_ROWS
+        cmp     eax, esi
+        cmovb   esi, eax
+        lea     rdi, [entries]
+        dialog_call od_find_page
+        test    eax, eax
+        pop     rax
+        jnz     .found
+        cmp     eax, PAGE_ROWS
+        ja      .advance
+        ; The child disappeared. Reopen at the first row.
+        mov     edi, r12d
+        mov     eax, SYS_CLOSE
+        syscall
+        pop     r13
+        pop     r12
+        mov     byte [od_focus], 0
+        jmp     load_directory
+.found:
+        mov     [page_number], r13d
+.by_number:
         cmp     eax, PAGE_ROWS
         jbe     .count
         cmp     r13d, [page_number]
         je      .full_page
+.advance:
         inc     r13d
         lea     rsi, [entries + PAGE_ROWS * DIRENT_SIZE]
         lea     rdi, [entries]
@@ -1418,6 +1458,8 @@ load_directory:
 .count:
         mov     [page_number], r13d
         mov     [entry_count], eax
+        mov     eax, [od_focus_row]
+        mov     [selected], eax
         mov     edi,SYSTEM_VOLUME_LABEL
         lea     rsi,[directory]
         lea     rdx,[current_volume_label]
@@ -1428,6 +1470,7 @@ load_directory:
         mov     edi, r12d
         mov     eax, SYS_CLOSE
         syscall
+        mov     byte [od_focus], 0
         pop     r13
         pop     r12
         ret
@@ -1440,6 +1483,7 @@ load_directory:
         mov     dword [page_number], 0
         lea     rax, [text_read_error]
         mov     [message], rax
+        mov     byte [od_focus], 0
         pop     r13
         pop     r12
         ret

@@ -107,6 +107,8 @@ def check(art, bin_dir):
                    env={**os.environ, 'INCLUDE': str(fork / 'include')}, check=True)
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
+    # Old installations have only FILES.BIN. Check both open and save there.
+    files = {k: v for k, v in files.items() if k.upper() != '/SYS/FILE MANAGERS/OPENDIAL'}
     files['/' + PROBE] = probe
     for name, data in {'SOURCE.BIN': b'ZBC', 'EXIST.BIN': b'old'}.items():
         source = art / name

@@ -110,6 +110,17 @@ static void check_order(void) {
 }
 int main(void) {
     check_order();
+    Entry folders[3]={{0}};
+    folders[0].attr=folders[2].attr=16;
+    memcpy(folders[0].alias,"DIR        ",11);
+    strcpy((char *)folders[1].name,"目录");
+    strcpy((char *)folders[2].name,"目录");
+    strcpy((char *)od_focus,"目录");
+    assert(od_find_page(folders,3) && od_focus_row==2);
+    assert(!od_find_page(folders,2)); // A file with that name is not the child.
+    strcpy((char *)od_focus,"DIR");
+    assert(od_find_page(folders,3) && od_focus_row==0);
+    od_focus[0]=0;
     media_generation=7;
     strcpy((char *)catalog[0].name,"z");catalog[0].size=length;
     strcpy((char *)catalog[1].name,"b");

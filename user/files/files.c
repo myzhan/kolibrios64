@@ -116,9 +116,30 @@ static int copy_page(Entry *out,unsigned *page) {
     return count;
 }
 
+// On Backspace find the directory we just left in the current view.
+// A saved row number can point at another entry after a sort or a rename.
+Byte od_focus[PATH_BYTES];
+unsigned od_focus_row;
+static int matches_directory(Entry *e) {
+    if(!(e->attr&16)) return 0;
+    if(!e->name[0]) alias_name(e);
+    for(unsigned i=0;i<sizeof e->name;i++) {
+        if(e->name[i]!=od_focus[i]) return 0;
+        if(!od_focus[i]) return 1;
+    }
+    return 0;
+}
+
 int od_sorted(int fd,Entry *out,unsigned *page) {
     if(od_marked) return copy_page(out,page);
     int result=read_catalog(fd,out);
+    if(!result && od_focus[0]) {
+        for(unsigned i=0;i<total;i++) if(matches_directory(item(i))) {
+            *page=i/11;
+            od_focus_row=i%11;
+            break;
+        }
+    }
     if(!result) result=copy_page(out,page);
     od_heap(0);
     return result;
@@ -548,4 +569,12 @@ void od_paint_edit(unsigned *pixels, unsigned readonly) {
     } else {
         draw_text(12,298,0xacbccd,"ENTER Confirm   ESC Cancel");
     }
+}
+
+int od_find_page(Entry *rows,unsigned count) {
+    for(unsigned i=0;i<count;i++) if(matches_directory(rows+i)) {
+        od_focus_row=i;
+        return 1;
+    }
+    return 0;
 }

@@ -5,6 +5,9 @@ if ~ defined FILE_DIALOG_LONG
         err 'File picker needs long path storage and a pipe reader'
 end if
 include 'pipe.inc'
+; Some callers only include pipe.inc. Resolve the loader error before
+; transferring the writer, and fall back only for a missing OPENDIAL.
+DIALOG_SPAWN_CHECKED = 26
 open_folder_dialog:
         lea     rsi,[folder_prefix]
         jmp     start_file_dialog
@@ -43,10 +46,10 @@ if defined FILE_DIALOG_FILTERED
         jnz     .copy_filter
 .spawn_picker:
 end if
-if defined FILE_DIALOG_OPENDIAL
+if ~ defined FILE_DIALOG_XTREE
         lea     rsi,[opendial_program]
         lea     rdx,[dialog_arg]
-        mov     edi,PROCESS_SPAWN_CHECKED
+        mov     edi,DIALOG_SPAWN_CHECKED
         mov     eax,10
         syscall
         cmp     rax,-3
@@ -54,7 +57,7 @@ if defined FILE_DIALOG_OPENDIAL
 end if
         lea     rsi,[picker_program]
         lea     rdx,[dialog_arg]
-        xor     edi,edi                ; PROC_SPAWN
+        mov     edi,DIALOG_SPAWN_CHECKED
         mov     eax,10
         syscall
 .spawned:
@@ -128,7 +131,7 @@ close_dialog_pipe:
         syscall
         ret
 
-if defined FILE_DIALOG_OPENDIAL
+if ~ defined FILE_DIALOG_XTREE
 opendial_program db '/SYS/File Managers/OPENDIAL',0
 end if
 folder_prefix db '@dirp:'

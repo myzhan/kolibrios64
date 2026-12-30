@@ -17,6 +17,8 @@ CONTENT = 'LOD passed a path containing a space'
 def prepare(disk):
     builder = image_test['builder']
     manifest = fixture_manifest(builder, root / 'user/desktop-manifest.json')
+    for alias in ('/PROGRAMS/LOD.BIN', '/PROGRAMS/FILES.BIN', '/PROGRAMS/TINYPAD.BIN'):
+        manifest.pop(alias, None)
     with tempfile.TemporaryDirectory() as temp:
         content = Path(temp) / 'body'
         content.write_text(CONTENT + '\n')
@@ -67,9 +69,13 @@ def check(art, disk):
     entries = fat.root()
     ui.move(1000, 700)                  # Keep the cursor off the file rows.
     original = next(i for i, entry in enumerate(entries) if entry.name == 'PICK')
-    launch('/sys/lod /programs/tinypad.bin')
+    launch('/sys/lod /sys/tinypad')
     ui.keys(*(['right'] * (original // 11)), *(['down'] * (original % 11)))
     files_row('unfiltered chooser', 'PICK', original % 11, True)
+    ui.key('ret')
+    files_row('directory entered', 'SUBDIR', 0, True)
+    ui.key('backspace')
+    files_row('parent restores original page and row', 'PICK', original % 11, True)
     ui.key('esc')
 
     filtered = [entry for entry in entries if entry.is_dir or entry.name.lower().endswith(('.txt', '.log'))]
@@ -87,6 +93,11 @@ def check(art, disk):
     ui.keys('alt-f2', 'down', 'ret')
     files_row('sort directories first', 'SUBDIR', 0, True)
     files_row('sort filtered results by type', 'KEEP01.LOG', 1, False)
+    ui.key('backspace')
+    by_name = sorted((e.name for e in filtered if e.is_dir), key=str.lower)
+    files_row('parent follows sorted and filtered view', 'PICK', by_name.index('PICK') % 11, True)
+    ui.key('ret')
+    files_row('sorted directory reentered', 'SUBDIR', 0, True)
     ui.key('right')
     files_row('filtered second page', TARGET, 0, True)
     ui.key('home')
@@ -108,11 +119,21 @@ def check(art, disk):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('path', type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('path', type=Path, nargs='?')
+    mode.add_argument('--bin-dir', type=Path)
     parser.add_argument('disk', type=Path, nargs='?')
     parser.add_argument('--prepare', action='store_true')
     args = parser.parse_args()
-    if args.prepare:
+    if args.bin_dir:
+        setup = runpy.run_path(str(Path(__file__).with_name('check-setup.py')))
+        with tempfile.TemporaryDirectory(prefix='k64-lod.', dir='/tmp') as temp:
+            work = Path(temp)
+            disk = work / 'desktop.img'
+            prepare(disk)
+            with setup['machine'](work / 'guest', args.bin_dir.resolve(), disk, memory=256):
+                check(work / 'guest', disk)
+    elif args.prepare:
         prepare(args.path.resolve())
     else:
         check(args.path.resolve(), args.disk.resolve())
