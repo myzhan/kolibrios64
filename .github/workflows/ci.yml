@@ -107,6 +107,11 @@ jobs:
             /programs/demos/gears/fps.c
             /programs/develop/fasm/1.73/traslations.inc
             /programs/other/mousepos/mousepos.asm
+            /programs/develop/libraries/libunicode/libunicode.asm
+            /programs/develop/libraries/libunicode/examples/console.asm
+            /programs/develop/libraries/console_coff/examples/testcon.asm
+            /programs/system/eskin/eskin.asm
+            /programs/develop/ktcc/libc.obj/samples/fasm/sprintf_test.asm
             /programs/KOSfuncs.inc
             /programs/demos/plasma/plasma.asm
             /programs/develop/examples/template/template.asm

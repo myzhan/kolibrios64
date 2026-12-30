@@ -128,6 +128,23 @@ def generate(src,target):
         source=(src/(name+'.inc')).read_text()
         if name=='directives':
             source=adapt_file_search(source)
+        if name=='assembler':
+            # The original libc.obj sprintf_test.asm uses an indented
+            # // comment. The tokenizer drops leading whitespace. Only
+            # accept // at the start of a logical line, preserving quoted
+            # strings, division, continuations and retain-comments mode.
+            site="\tcmp\tal,';'\n\tjne\tpreprocess_syntactical_character"
+            if source.count(site)!=1:
+                raise ValueError('missing or ambiguous fasm2 comment hook')
+            source=source.replace(site, """        cmp al,3Bh
+        je k64_comment
+        cmp al,'/'
+        jne preprocess_syntactical_character
+        cmp edi,[preprocessing_workspace.memory_start]
+        jne preprocess_syntactical_character
+        cmp byte [esi],'/'
+        jne preprocess_syntactical_character
+    k64_comment:""")
         body=adapt(source).replace('k64_',f'fasmg_{name}_')
         if name == 'directives':
             # Record addresses at definition time. Numeric constants share

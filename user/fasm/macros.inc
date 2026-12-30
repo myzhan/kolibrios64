@@ -5,6 +5,53 @@
 if ~ definite __kos_macros_loaded
 __kos_macros_loaded = 1
 
+; KolibriOS dll.obj uses absolute addresses. Each library descriptor
+; points to a writable array of name pointers that the loader replaces
+; with resolved entry points. Terminate each table with one zero DWORD.
+macro library definitions*&
+    iterate <lib*,filename*>, definitions
+        dd __#lib#_library_table__, __#lib#_library_name__
+    end iterate
+    dd 0
+    iterate <lib*,filename*>, definitions
+        align 4
+        __#lib#_library_name__ db filename, 0
+    end iterate
+end macro
+
+macro import lib*, definitions*&
+    align 4
+    __#lib#_library_table__:
+    iterate <entry*,external*>, definitions
+        if used entry
+            entry dd __#entry#_import_name__
+        end if
+    end iterate
+    dd 0
+    iterate <entry*,external*>, definitions
+        if used entry
+            align 4
+            __#entry#_import_name__ db external, 0
+        end if
+    end iterate
+end macro
+
+macro export definitions*&
+    iterate <entry*,external*>, definitions
+        dd __#entry#_export_name__, entry
+    end iterate
+    dd 0
+    iterate <entry*,external*>, definitions
+        align 4
+        __#entry#_export_name__ db external, 0
+    end iterate
+end macro
+
+macro m2m dest*, src*
+    push src
+    pop dest
+end macro
+
 macro MEOS_APP_START?
     use32
     org 0

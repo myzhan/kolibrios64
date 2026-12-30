@@ -89,13 +89,32 @@ The fasm2 port of `macros.inc` implements the flat `MENUET01` header,
 `UDATA`, optional `__params`, `mcall` with the default interrupt 40h,
 `mpack`, event constants, `RECT`, `BOX`, `system_colors` and
 `process_information`. The syscall constants in `KOSfuncs.inc` come
-from the original `programs/KOSfuncs.inc`. Library import macros,
-global data collection and alternate syscall paths remain outside
-this subset.
+from the original `programs/KOSfuncs.inc`. Global data collection and
+alternate syscall paths remain outside this subset.
 
 These commands cross-assemble for 32-bit KolibriOS. A `MENUET01` file
 requires a compatible 32-bit runtime. The native K64 application format
 is `K64APP01`.
+
+### Libraries and procedure calls
+
+The same SDK includes KolibriOS `library`, `import`, `export` and
+`m2m` macros. In a flat application, `library` emits pairs of import
+table and filename addresses. Each `import` emits only the slots and
+names used by the application. In an i386 MS COFF library, `export`
+emits name and entry point pairs with relocations. All three tables
+end in a zero DWORD.
+
+Include `proc32.inc` for `proc`, `stdcall`, `invoke`, `ccall` and
+`cinvoke`. Each call argument occupies one DWORD, including a short
+quoted immediate. Split larger arguments explicitly. For manual
+loading, include `dll.inc` after `macros.inc` and `proc32.inc`, then
+use `stdcall dll.Load, import_table`. A KX application can point its
+header directly at that table. These helpers target the 32-bit loader.
+
+The assembler also accepts `//` at the beginning of a logical line
+after optional whitespace, as in the original KTCC `sprintf_test.asm`.
+Use a semicolon for comments after an instruction.
 
 ## KolibriOS text encoding
 
@@ -132,6 +151,7 @@ python3 -B tests/stage2-desktop/check-fasm-predefines.py --bin-dir build/fasm2 -
 python3 -B tests/stage2-desktop/check-fasm-encoding.py --bin-dir build/fasm2 --require-upstream
 python3 -B tests/stage2-desktop/check-fasm-paths.py --bin-dir build/fasm2 --require-upstream
 python3 -B tests/stage2-desktop/check-fasm-kos.py --bin-dir build/fasm2 --require-upstream
+python3 -B tests/stage2-desktop/check-fasm-imports.py --bin-dir build/fasm2 --require-upstream
 ```
 
 The predefinition check assembles the original FASM 1.73 dialog text
@@ -142,8 +162,11 @@ directly to the guest assembler. The KOS check assembles the complete
 Mousepos, Plasma and template sources. It uses the template's Tup-style
 generated `lang.inc` files with `lang fix ru_RU`, `fr_FR` and `en_US`.
 It checks layouts, code, text and labels without running the 32-bit
-programs. Omit `--require-upstream` to allow short
-fixtures without a KolibriOS checkout.
+programs. The imports check assembles the original libunicode library,
+its console client, testcon, eskin and the KTCC sprintf example. It
+checks COFF relocations, import slots, names, call instructions and
+stack cleanup. Omit `--require-upstream` to allow short fixtures without
+a KolibriOS checkout.
 
 After updating the desktop image, run the graphical regression with
 `python3 -B tests/stage2-desktop/run-app-checks.py --bin-dir build/fasm2 fasm`.
