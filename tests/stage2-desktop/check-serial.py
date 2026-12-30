@@ -16,7 +16,9 @@ desktop = runpy.run_path(str(HERE / 'demo-session.py'))
 root = desktop['ROOT']
 runtime = desktop['runtime']
 launcher = runtime['runner']
-Fat32 = runpy.run_path(str(root / 'tests/stage2-fs/fat32_model.py'))['Fat32']
+fat_model = runpy.run_path(str(root / 'tests/stage2-fs/fat32_model.py'))
+Fat32 = fat_model['Fat32']
+Fat32Error = fat_model['Fat32Error']
 TOTAL = 2351
 
 

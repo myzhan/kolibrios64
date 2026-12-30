@@ -62,15 +62,21 @@ def run_probe(work, bin_dir, mode, codec):
                 ui.key(key)
             ui.key('ret')
             until = time.monotonic() + 20
+            last_error = None
             while time.monotonic() < until:
-                fs = serial['Fat32'](disk.read_bytes())
-                if any(entry.name == 'RECORD.TXT' for entry in fs.root()):
-                    result = fs.read('/RECORD.TXT')
-                    assert result == b'P', f'capture failed at stage {result!r}'
-                    break
+                # A host snapshot may see the new directory entry before
+                # the guest has flushed the corresponding FAT sectors.
+                try:
+                    fs = serial['Fat32'](disk.read_bytes())
+                    if any(entry.name == 'RECORD.TXT' for entry in fs.root()):
+                        result = fs.read('/RECORD.TXT')
+                        assert result == b'P', f'capture failed at stage {result!r}'
+                        break
+                except serial['Fat32Error'] as error:
+                    last_error = error
                 time.sleep(.2)
             else:
-                raise AssertionError('capture probe did not report')
+                raise AssertionError('capture probe did not report') from last_error
         finally:
             vm.terminate()
             vm.wait(timeout=10)
