@@ -600,7 +600,7 @@ fasm_ui_LBB4_80:
         test eax, eax
         jne fasm_ui_LBB4_27
 fasm_ui_LBB4_83:
-        lea rdi, [fasm_ui_L_str_50]
+        lea rdi, [fasm_ui_L_str_51]
         call status
         jmp fasm_ui_LBB4_27
 fasm_ui_LBB4_84:
@@ -618,7 +618,7 @@ fasm_ui_LBB4_84:
         call edit_box_key
         jmp fasm_ui_LBB4_27
 fasm_ui_LBB4_77:
-        lea rdi, [fasm_ui_L_str_49]
+        lea rdi, [fasm_ui_L_str_50]
         call status
         jmp fasm_ui_LBB4_27
 fasm_ui_LBB4_3:
@@ -813,7 +813,7 @@ fasm_ui_LBB7_3:
         cmp eax, 4096
         jb fasm_ui_LBB7_9
 fasm_ui_LBB7_6:
-        lea rdi, [fasm_ui_L_str_14]
+        lea rdi, [fasm_ui_L_str_15]
         call status
         xor eax, eax
 fasm_ui_LBB7_21:
@@ -864,7 +864,7 @@ fasm_ui_LBB7_12:
         lea rdi, [rcx + r14]
         add rdi, 4096
         neg eax
-        lea rsi, [fasm_ui_L_str_15]
+        lea rsi, [fasm_ui_L_str_16]
         mov edx, eax
         jmp fasm_ui_LBB7_18
 fasm_ui_LBB7_16:
@@ -878,7 +878,7 @@ fasm_ui_LBB7_16:
         add rdi, 4096
         mov edx, 4096
         sub edx, eax
-        lea rsi, [fasm_ui_L_str_16]
+        lea rsi, [fasm_ui_L_str_17]
 fasm_ui_LBB7_18:
         call copy
         jmp fasm_ui_LBB7_20
@@ -949,7 +949,7 @@ fasm_ui_LBB8_15:
 fasm_ui_LBB8_16:
         cmp byte[r14], 0
         je fasm_ui_LBB8_14
-        lea rsi, [fasm_ui_L_str_19]
+        lea rsi, [fasm_ui_L_str_20]
         mov rdi, r14
         call same_path
         test eax, eax
@@ -957,7 +957,7 @@ fasm_ui_LBB8_16:
         mov rax, qword[rbp - 56]
         jmp fasm_ui_LBB8_19
 fasm_ui_LBB8_7:
-        lea rdi, [fasm_ui_L_str_17]
+        lea rdi, [fasm_ui_L_str_18]
 fasm_ui_LBB8_23:
         call status
         xor eax, eax
@@ -967,10 +967,10 @@ fasm_ui_LBB8_11:
         push 1
         pop rax
         jne fasm_ui_LBB8_24
-        lea rdi, [fasm_ui_L_str_18]
+        lea rdi, [fasm_ui_L_str_19]
         jmp fasm_ui_LBB8_23
 fasm_ui_LBB8_20:
-        lea rsi, [fasm_ui_L_str_20]
+        lea rsi, [fasm_ui_L_str_21]
         mov rdi, r14
         call same_path
         test eax, eax
@@ -991,7 +991,7 @@ fasm_ui_LBB8_24:
         pop rbp
         ret
 fasm_ui_LBB8_22:
-        lea rdi, [fasm_ui_L_str_21]
+        lea rdi, [fasm_ui_L_str_22]
         jmp fasm_ui_LBB8_23
         align 16
 fasm_ui_LCPI9_0:
@@ -1075,10 +1075,10 @@ compile:
         call same_path
         test eax, eax
         je fasm_ui_LBB10_6
-        lea rdi, [fasm_ui_L_str_23]
+        lea rdi, [fasm_ui_L_str_24]
         jmp fasm_ui_LBB10_3
 fasm_ui_LBB10_2:
-        lea rdi, [fasm_ui_L_str_22]
+        lea rdi, [fasm_ui_L_str_23]
 fasm_ui_LBB10_3:
         call status
 fasm_ui_LBB10_8:
@@ -1096,20 +1096,20 @@ fasm_ui_LBB10_6:
         test eax, eax
         je fasm_ui_LBB10_8
 fasm_ui_LBB10_9:
-        lea rdi, [fasm_ui_L_str_24]
+        lea rdi, [fasm_ui_L_str_25]
         call status
         call draw
         call assemble
         mov byte[ran], 1
         cmp rax, -2
         jne fasm_ui_LBB10_11
-        lea rdi, [fasm_ui_L_str_25]
+        lea rdi, [fasm_ui_L_str_26]
         jmp fasm_ui_LBB10_3
 fasm_ui_LBB10_11:
         mov rbx, rax
         test rax, rax
         js fasm_ui_LBB10_12
-        lea rdi, [fasm_ui_L_str_27]
+        lea rdi, [fasm_ui_L_str_28]
         call status
         lea rsi, [output]
         push 8
@@ -1130,7 +1130,7 @@ fasm_ui_LBB10_11:
         mov rsi, rbx
         call decimal
         mov rbx, rax
-        lea rsi, [fasm_ui_L_str_28]
+        lea rsi, [fasm_ui_L_str_29]
         push 9
         pop rdx
         mov rdi, rax
@@ -1139,7 +1139,7 @@ fasm_ui_LBB10_11:
         mov rsi, qword[rbp - 80]
         mov rdi, rbx
         call decimal
-        lea rsi, [fasm_ui_L_str_29]
+        lea rsi, [fasm_ui_L_str_30]
         push 8
         pop rdx
         mov rdi, rax
@@ -1149,7 +1149,7 @@ fasm_ui_LBB10_15:
         pop rax
         jmp fasm_ui_LBB10_16
 fasm_ui_LBB10_12:
-        lea rdi, [fasm_ui_L_str_26]
+        lea rdi, [fasm_ui_L_str_27]
         jmp fasm_ui_LBB10_3
 execute:
         push rbp
@@ -1173,7 +1173,7 @@ execute:
         call native_call
         cmp rax, -12
         jne fasm_ui_LBB11_4
-        lea rdi, [fasm_ui_L_str_30]
+        lea rdi, [fasm_ui_L_str_31]
         jmp fasm_ui_LBB11_3
 fasm_ui_LBB11_4:
         and qword[child], 0
@@ -1213,7 +1213,7 @@ fasm_ui_LBB11_4:
         call native_call
         cmp r12, 8
         sete cl
-        lea rax, [fasm_ui_L_str_33]
+        lea rax, [fasm_ui_L_str_34]
 fasm_ui_LBB11_9:
         test cl, 1
         je fasm_ui_LBB11_11
@@ -1225,7 +1225,7 @@ fasm_ui_LBB11_9:
         inc r13
         jmp fasm_ui_LBB11_9
 fasm_ui_LBB11_5:
-        lea rdi, [fasm_ui_L_str_31]
+        lea rdi, [fasm_ui_L_str_32]
         jmp fasm_ui_LBB11_3
 fasm_ui_LBB11_11:
         test cl, 1
@@ -1254,7 +1254,7 @@ fasm_ui_LBB11_20:
         inc rax
         jmp fasm_ui_LBB11_15
 fasm_ui_LBB11_7:
-        lea rdi, [fasm_ui_L_str_32]
+        lea rdi, [fasm_ui_L_str_33]
 fasm_ui_LBB11_3:
         add rsp, 8
         pop rbx
@@ -1265,7 +1265,7 @@ fasm_ui_LBB11_3:
         pop rbp
         jmp status
 fasm_ui_LBB11_12:
-        lea rdi, [fasm_ui_L_str_34]
+        lea rdi, [fasm_ui_L_str_35]
         jmp fasm_ui_LBB11_28
 fasm_ui_LBB11_21:
         test edx, edx
@@ -1273,7 +1273,7 @@ fasm_ui_LBB11_21:
         lea eax, [r14 - 4094]
         cmp eax, -4098
         ja fasm_ui_LBB11_24
-        lea rdi, [fasm_ui_L_str_36]
+        lea rdi, [fasm_ui_L_str_37]
         jmp fasm_ui_LBB11_28
 fasm_ui_LBB11_26:
         lea rdx, [output]
@@ -1285,11 +1285,11 @@ fasm_ui_LBB11_26:
         call native_call
         mov qword[child], rax
         test rax, rax
-        lea rax, [fasm_ui_L_str_40]
-        lea rdi, [fasm_ui_L_str_41]
+        lea rax, [fasm_ui_L_str_41]
+        lea rdi, [fasm_ui_L_str_42]
         jmp fasm_ui_LBB11_27
 fasm_ui_LBB11_18:
-        lea rdi, [fasm_ui_L_str_35]
+        lea rdi, [fasm_ui_L_str_36]
         jmp fasm_ui_LBB11_28
 fasm_ui_LBB11_24:
         mov r15b, 34
@@ -1304,7 +1304,7 @@ fasm_ui_LBB11_24:
         lea eax, [r14 + 2]
         mov byte[rax + rbx], 0
 fasm_ui_LBB11_25:
-        lea rdx, [fasm_ui_L_str_37]
+        lea rdx, [fasm_ui_L_str_38]
         push 10
         pop rdi
         push 26
@@ -1314,8 +1314,8 @@ fasm_ui_LBB11_25:
         call native_call
         mov qword[child], rax
         test rax, rax
-        lea rax, [fasm_ui_L_str_38]
-        lea rdi, [fasm_ui_L_str_39]
+        lea rax, [fasm_ui_L_str_39]
+        lea rdi, [fasm_ui_L_str_40]
 fasm_ui_LBB11_27:
         cmovg rdi, rax
 fasm_ui_LBB11_28:
@@ -1366,7 +1366,7 @@ fasm_ui_LBB12_1:
         mov esi, r14d
         push 62
         pop rdx
-        lea rcx, [fasm_ui_L_str_44]
+        lea rcx, [fasm_ui_L_str_45]
         call button
         mov esi, r14d
         mov r14d, r12d
@@ -1429,7 +1429,7 @@ fasm_ui_LBB12_14:
         add rbx, 88
         jmp fasm_ui_LBB12_1
 fasm_ui_LBB12_2:
-        lea rcx, [fasm_ui_L_str_45]
+        lea rcx, [fasm_ui_L_str_46]
         push 3
         pop rsi
         push 80
@@ -1437,13 +1437,13 @@ fasm_ui_LBB12_2:
         mov edi, 369
         mov edx, ebx
         call button
-        lea rcx, [fasm_ui_L_str_46]
+        lea rcx, [fasm_ui_L_str_47]
         push 28
         pop rsi
         mov edi, 369
         mov edx, ebx
         call button
-        lea rcx, [fasm_ui_L_str_47]
+        lea rcx, [fasm_ui_L_str_48]
         push 53
         pop rsi
         mov edi, 369
@@ -1479,7 +1479,7 @@ fasm_ui_LBB12_2:
         xor r8d, r8d
         call box
 fasm_ui_LBB12_4:
-        lea rdx, [fasm_ui_L_str_48]
+        lea rdx, [fasm_ui_L_str_49]
         push 25
         pop rdi
         push 81
@@ -1630,7 +1630,7 @@ fasm_ui_LBB15_3:
         inc rdi
         jmp fasm_ui_LBB15_1
 fasm_ui_LBB15_4:
-        lea rax, [rbp - 64]
+        lea rax, [rbp - 72]
         mov qword[rax], rdi
         lea rsi, [fasm_ui_L_str_7]
         mov rdi, rax
@@ -1640,14 +1640,14 @@ fasm_ui_LBB15_4:
         xor r15d, r15d
         jmp fasm_ui_LBB15_7
 fasm_ui_LBB15_6:
-        mov rbx, qword[rbp - 64]
+        mov rbx, qword[rbp - 72]
         lea rsi, [fasm_ui_L_str_8]
         mov rdi, rbx
         call same_path
         test eax, eax
         sete r15b
         cmove r14, rbx
-        mov qword[rbp - 64], r14
+        mov qword[rbp - 72], r14
 fasm_ui_LBB15_7:
         push 14
         pop rdi
@@ -1663,11 +1663,11 @@ fasm_ui_LBB15_7:
         pop r12
         mov edi, r12d
         call reset_options
-        and dword[rbp - 56], 0
-        and dword[rbp - 52], 0
-        mov rbx, qword[rbp - 64]
+        and dword[rbp - 64], 0
+        and dword[rbp - 60], 0
+        mov rbx, qword[rbp - 72]
         test r15b, r15b
-        je fasm_ui_LBB15_22
+        je fasm_ui_LBB15_23
         lea r14, [rbp - 144]
         mov qword[r14], rbx
         lea rsi, [fasm_ui_L_str_1]
@@ -1675,7 +1675,7 @@ fasm_ui_LBB15_7:
         call consume_option
         mov r14, qword[r14]
         test eax, eax
-        je fasm_ui_LBB15_18
+        je fasm_ui_LBB15_19
         dec r14
 fasm_ui_LBB15_11:
         mov r15b, byte[r14 + 1]
@@ -1683,100 +1683,129 @@ fasm_ui_LBB15_11:
         cmp r15b, 32
         je fasm_ui_LBB15_11
         mov qword[rbp - 144], r14
-        jmp fasm_ui_LBB15_19
+        jmp fasm_ui_LBB15_20
 fasm_ui_LBB15_13:
         test r15b, r15b
         je fasm_ui_LBB15_16
         push -1
-        jmp fasm_ui_LBB15_15
+fasm_ui_LBB15_15:
+        pop r14
+        jmp fasm_ui_LBB15_116
 fasm_ui_LBB15_16:
+        push 1
+        pop r14
+        lea rdx, [source]
+        push 10
+        pop rdi
+        push 31
+        pop rsi
+        mov ecx, 4096
+        xor r8d, r8d
+        call native_call
+        mov r15, rax
+        add rax, -4096
+        cmp rax, -4095
+        jb fasm_ui_LBB15_116
         lea rdi, [fasm_ui_L_str_9]
         call length
-        mov r15d, eax
-        mov r14, qword[rbp - 64]
-        mov rdi, r14
+        mov ebx, eax
+        lea rdi, [fasm_ui_L_str_10]
         call length
-        add eax, r15d
-        cmp eax, 4095
-        ja fasm_ui_LBB15_106
-        lea rbx, [fasm_start.launch]
+        mov r13d, ebx
+        lea rbx, [r15 + r13]
+        mov eax, eax
+        mov qword[rbp - 56], rax
+        lea r12, [rbx + rax]
+        mov rdi, qword[rbp - 72]
+        mov qword[rbp - 48], rdi
+        call length
+        mov eax, eax
+        add rax, r12
+        cmp rax, 4095
+        ja fasm_ui_LBB15_116
+        lea r14, [fasm_start.launch]
         lea rsi, [fasm_ui_L_str_9]
-        mov r12d, 4096
-        mov rdi, rbx
+        mov rdi, r14
+        mov rdx, r13
+        call memcpy
+        add r13, r14
+        lea rsi, [source]
+        mov rdi, r13
+        mov rdx, r15
+        call memcpy
+        mov edi, ebx
+        add rdi, r14
+        lea rsi, [fasm_ui_L_str_10]
+        mov r15, qword[rbp - 56]
+        mov rdx, r15
+        call memcpy
+        add ebx, r15d
+        lea rdi, [rbx + r14]
         mov edx, 4096
+        sub edx, ebx
+        mov rsi, qword[rbp - 48]
         call copy
-        mov edi, r15d
-        add rdi, rbx
-        sub r12d, r15d
-        mov rsi, r14
-        mov edx, r12d
-        call copy
-        lea rdx, [fasm_ui_L_str_10]
+        lea rdx, [fasm_ui_L_str_11]
         push 10
         pop rdi
         push 26
         pop rsi
-        mov rcx, rbx
+        mov rcx, r14
         xor r8d, r8d
         call native_call
         xor r14d, r14d
         test rax, rax
         setle r14b
         jmp fasm_ui_LBB15_116
-fasm_ui_LBB15_18:
-        mov r15b, byte[r14]
 fasm_ui_LBB15_19:
+        mov r15b, byte[r14]
+fasm_ui_LBB15_20:
         cmp r15b, 45
-        je fasm_ui_LBB15_22
+        je fasm_ui_LBB15_23
         cmp r14, rbx
-        je fasm_ui_LBB15_99
+        je fasm_ui_LBB15_100
         mov rdi, r14
         call definition_name
         test eax, eax
-        je fasm_ui_LBB15_99
-fasm_ui_LBB15_22:
+        je fasm_ui_LBB15_100
+fasm_ui_LBB15_23:
         lea r14, [rbp - 144]
         mov qword[r14], rbx
         xor ecx, ecx
         lea r12, [source]
         lea r15, [cli_options.word]
         xor ebx, ebx
-fasm_ui_LBB15_23:
-        mov dword[rbp - 44], ecx
 fasm_ui_LBB15_24:
+        mov dword[rbp - 48], ecx
+fasm_ui_LBB15_25:
         mov rdi, r14
         call argument
         test eax, eax
-        jle fasm_ui_LBB15_79
+        jle fasm_ui_LBB15_80
         cmp byte[cli_options.word], 45
         setne al
         or al, bl
         test al, 1
-        je fasm_ui_LBB15_29
+        je fasm_ui_LBB15_30
         cmp byte[source], 0
         mov rdi, r12
-        je fasm_ui_LBB15_28
+        je fasm_ui_LBB15_29
         cmp byte[output], 0
         lea rdi, [output]
-        jne fasm_ui_LBB15_82
-fasm_ui_LBB15_28:
+        jne fasm_ui_LBB15_83
+fasm_ui_LBB15_29:
         mov rsi, r15
         mov edx, 4096
         call copy
-        jmp fasm_ui_LBB15_24
-fasm_ui_LBB15_29:
-        mov rdi, r15
-        lea rsi, [fasm_ui_L_str_52]
-        call same_path
-        mov ecx, dword[rbp - 44]
-        test eax, eax
-        setne bl
-        jne fasm_ui_LBB15_23
+        jmp fasm_ui_LBB15_25
+fasm_ui_LBB15_30:
         mov rdi, r15
         lea rsi, [fasm_ui_L_str_53]
         call same_path
+        mov ecx, dword[rbp - 48]
         test eax, eax
-        jne fasm_ui_LBB15_118
+        setne bl
+        jne fasm_ui_LBB15_24
         mov rdi, r15
         lea rsi, [fasm_ui_L_str_54]
         call same_path
@@ -1786,127 +1815,132 @@ fasm_ui_LBB15_29:
         lea rsi, [fasm_ui_L_str_55]
         call same_path
         test eax, eax
-        jne fasm_ui_LBB15_119
+        jne fasm_ui_LBB15_118
         mov rdi, r15
         lea rsi, [fasm_ui_L_str_56]
+        call same_path
+        test eax, eax
+        jne fasm_ui_LBB15_119
+        mov rdi, r15
+        lea rsi, [fasm_ui_L_str_57]
         call same_path
         push 1
         pop rcx
         test eax, eax
-        jne fasm_ui_LBB15_23
-        mov rdi, r15
-        lea rsi, [fasm_ui_L_str_57]
-        call same_path
-        test eax, eax
-        je fasm_ui_LBB15_39
-        mov rax, qword[rbp - 144]
-        mov qword[rbp - 72], rax
-        lea rdi, [rbp - 72]
-        call argument
-        cmp eax, 1
-        jne fasm_ui_LBB15_54
-        mov rdi, r15
-        call definition_name
-        test eax, eax
-        je fasm_ui_LBB15_54
-        mov rdi, r15
-        call predefine
-        test eax, eax
-        je fasm_ui_LBB15_82
-        mov rax, qword[rbp - 72]
-        mov qword[rbp - 144], rax
-        mov ecx, dword[rbp - 44]
-        jmp fasm_ui_LBB15_23
-fasm_ui_LBB15_39:
+        jne fasm_ui_LBB15_24
         mov rdi, r15
         lea rsi, [fasm_ui_L_str_58]
         call same_path
         test eax, eax
-        je fasm_ui_LBB15_45
+        je fasm_ui_LBB15_40
+        mov rax, qword[rbp - 144]
+        mov qword[rbp - 80], rax
+        lea rdi, [rbp - 80]
+        call argument
+        cmp eax, 1
+        jne fasm_ui_LBB15_55
+        mov rdi, r15
+        call definition_name
+        test eax, eax
+        je fasm_ui_LBB15_55
+        mov rdi, r15
+        call predefine
+        test eax, eax
+        je fasm_ui_LBB15_83
+        mov rax, qword[rbp - 80]
+        mov qword[rbp - 144], rax
+        mov ecx, dword[rbp - 48]
+        jmp fasm_ui_LBB15_24
+fasm_ui_LBB15_40:
+        mov rdi, r15
+        lea rsi, [fasm_ui_L_str_59]
+        call same_path
+        test eax, eax
+        je fasm_ui_LBB15_46
         mov rdi, r14
         call argument
         xor r13d, r13d
         cmp eax, 1
-        jne fasm_ui_LBB15_83
+        jne fasm_ui_LBB15_84
         lea rdi, [includes]
         lea rsi, [ndirs]
         mov edx, 4106
         mov rcx, r15
         push 59
-fasm_ui_LBB15_42:
+fasm_ui_LBB15_43:
         pop r8
         call add_option
-fasm_ui_LBB15_44:
-        mov ecx, dword[rbp - 44]
-        test eax, eax
-        jne fasm_ui_LBB15_23
-        jmp fasm_ui_LBB15_83
 fasm_ui_LBB15_45:
+        mov ecx, dword[rbp - 48]
+        test eax, eax
+        jne fasm_ui_LBB15_24
+        jmp fasm_ui_LBB15_84
+fasm_ui_LBB15_46:
         movzx edx, byte[cli_options.word+1]
         xor r13d, r13d
         test edx, edx
-        je fasm_ui_LBB15_83
+        je fasm_ui_LBB15_84
         cmp byte[cli_options.word+2], 0
         lea rcx, [cli_options.word+2]
-        jne fasm_ui_LBB15_48
+        jne fasm_ui_LBB15_49
         mov rdi, r14
-        mov dword[rbp - 48], edx
+        mov dword[rbp - 56], edx
         call argument
-        mov edx, dword[rbp - 48]
+        mov edx, dword[rbp - 56]
         mov rcx, r15
         cmp eax, 1
-        jne fasm_ui_LBB15_83
-fasm_ui_LBB15_48:
+        jne fasm_ui_LBB15_84
+fasm_ui_LBB15_49:
         or edx, 32
         cmp edx, 115
-        je fasm_ui_LBB15_53
+        je fasm_ui_LBB15_54
         cmp edx, 105
-        je fasm_ui_LBB15_52
+        je fasm_ui_LBB15_53
         cmp edx, 100
-        jne fasm_ui_LBB15_55
+        jne fasm_ui_LBB15_56
         mov rdi, rcx
         call predefine
-        jmp fasm_ui_LBB15_44
-fasm_ui_LBB15_52:
+        jmp fasm_ui_LBB15_45
+fasm_ui_LBB15_53:
         lea rdi, [initial]
         lea rsi, [ninitial]
         mov edx, 32768
         push 10
-        jmp fasm_ui_LBB15_42
-fasm_ui_LBB15_53:
+        jmp fasm_ui_LBB15_43
+fasm_ui_LBB15_54:
         lea rdi, [debug_path]
         mov rsi, rcx
         mov edx, 4096
         call copy
-fasm_ui_LBB15_54:
-        mov dword[emit_symbols], 1
-        mov ecx, dword[rbp - 44]
-        jmp fasm_ui_LBB15_23
 fasm_ui_LBB15_55:
+        mov dword[emit_symbols], 1
+        mov ecx, dword[rbp - 48]
+        jmp fasm_ui_LBB15_24
+fasm_ui_LBB15_56:
         movzx esi, dl
         push 2
         pop r8
         cmp dl, 118
-        je fasm_ui_LBB15_61
+        je fasm_ui_LBB15_62
         cmp dl, 112
-        je fasm_ui_LBB15_59
+        je fasm_ui_LBB15_60
         cmp esi, 114
-        jne fasm_ui_LBB15_60
+        jne fasm_ui_LBB15_61
         mov r8d, 10000
-        jmp fasm_ui_LBB15_61
-fasm_ui_LBB15_59:
-        mov r8d, 65536
-        jmp fasm_ui_LBB15_61
+        jmp fasm_ui_LBB15_62
 fasm_ui_LBB15_60:
+        mov r8d, 65536
+        jmp fasm_ui_LBB15_62
+fasm_ui_LBB15_61:
         cmp dl, 109
         mov r8d, 2147483647
         mov eax, 1048576
         cmove r8d, eax
-fasm_ui_LBB15_61:
-        mov dword[rbp - 48], esi
+fasm_ui_LBB15_62:
+        mov dword[rbp - 56], esi
         mov al, byte[rcx]
         test al, al
-        je fasm_ui_LBB15_83
+        je fasm_ui_LBB15_84
         mov esi, edx
         cmp r8d, 9
         push 9
@@ -1914,13 +1948,13 @@ fasm_ui_LBB15_61:
         cmovb r9d, r8d
         inc rcx
         xor edi, edi
-fasm_ui_LBB15_63:
+fasm_ui_LBB15_64:
         test al, al
-        je fasm_ui_LBB15_67
+        je fasm_ui_LBB15_68
         movsx r10d, al
         add r10d, -48
         cmp r10d, r9d
-        ja fasm_ui_LBB15_82
+        ja fasm_ui_LBB15_83
         mov eax, r8d
         sub eax, r10d
         xor r13d, r13d
@@ -1929,107 +1963,107 @@ fasm_ui_LBB15_63:
         pop r11
         div r11d
         cmp edi, eax
-        ja fasm_ui_LBB15_83
+        ja fasm_ui_LBB15_84
         imul edi, edi, 10
         add edi, r10d
         mov al, byte[rcx]
         inc rcx
-        jmp fasm_ui_LBB15_63
-fasm_ui_LBB15_67:
+        jmp fasm_ui_LBB15_64
+fasm_ui_LBB15_68:
         xor r13d, r13d
         cmp sil, 118
-        je fasm_ui_LBB15_69
+        je fasm_ui_LBB15_70
         test edi, edi
-        je fasm_ui_LBB15_83
-fasm_ui_LBB15_69:
+        je fasm_ui_LBB15_84
+fasm_ui_LBB15_70:
         cmp sil, 101
-        mov eax, dword[rbp - 48]
-        je fasm_ui_LBB15_74
+        mov eax, dword[rbp - 56]
+        je fasm_ui_LBB15_75
         cmp eax, 114
-        je fasm_ui_LBB15_73
+        je fasm_ui_LBB15_74
         cmp eax, 112
-        jne fasm_ui_LBB15_75
+        jne fasm_ui_LBB15_76
         mov dword[settings], edi
-        mov ecx, dword[rbp - 44]
-        jmp fasm_ui_LBB15_23
-fasm_ui_LBB15_73:
-        mov dword[settings+8], edi
-        mov ecx, dword[rbp - 44]
-        jmp fasm_ui_LBB15_23
+        mov ecx, dword[rbp - 48]
+        jmp fasm_ui_LBB15_24
 fasm_ui_LBB15_74:
-        mov dword[settings+4], edi
-        mov ecx, dword[rbp - 44]
-        jmp fasm_ui_LBB15_23
+        mov dword[settings+8], edi
+        mov ecx, dword[rbp - 48]
+        jmp fasm_ui_LBB15_24
 fasm_ui_LBB15_75:
+        mov dword[settings+4], edi
+        mov ecx, dword[rbp - 48]
+        jmp fasm_ui_LBB15_24
+fasm_ui_LBB15_76:
         cmp sil, 118
-        jne fasm_ui_LBB15_77
+        jne fasm_ui_LBB15_78
         test edi, edi
         lea eax, [rdi + rdi - 1]
         cmove eax, edi
         mov dword[settings+12], eax
-        mov ecx, dword[rbp - 44]
-        jmp fasm_ui_LBB15_23
-fasm_ui_LBB15_77:
+        mov ecx, dword[rbp - 48]
+        jmp fasm_ui_LBB15_24
+fasm_ui_LBB15_78:
         cmp sil, 109
-        jne fasm_ui_LBB15_83
+        jne fasm_ui_LBB15_84
         shl edi, 10
         mov dword[settings+16], edi
-        mov ecx, dword[rbp - 44]
-        jmp fasm_ui_LBB15_23
-fasm_ui_LBB15_79:
+        mov ecx, dword[rbp - 48]
+        jmp fasm_ui_LBB15_24
+fasm_ui_LBB15_80:
         mov r13d, eax
         cmp byte[token_definitions], 1
-        jne fasm_ui_LBB15_81
-        lea r14, [fasm_ui_L_str_59]
+        jne fasm_ui_LBB15_82
+        lea r14, [fasm_ui_L_str_60]
         mov rdi, r14
         call length
         mov rdi, r14
         mov esi, eax
         call initial_text
         test eax, eax
-        je fasm_ui_LBB15_82
-fasm_ui_LBB15_81:
+        je fasm_ui_LBB15_83
+fasm_ui_LBB15_82:
         test r13d, r13d
         sete al
         cmp byte[source], 0
         setne cl
         and cl, al
         movzx r13d, cl
-        jmp fasm_ui_LBB15_83
-fasm_ui_LBB15_82:
-        xor r13d, r13d
+        jmp fasm_ui_LBB15_84
 fasm_ui_LBB15_83:
+        xor r13d, r13d
+fasm_ui_LBB15_84:
         xor ebx, ebx
-        cmp dword[rbp - 44], 0
-        jne fasm_ui_LBB15_86
+        cmp dword[rbp - 48], 0
+        jne fasm_ui_LBB15_87
         mov r15b, 1
-fasm_ui_LBB15_85:
+fasm_ui_LBB15_86:
         call engine_version
         mov rdi, rax
         call print_cli
-        lea rdi, [fasm_ui_L_str_11]
+        lea rdi, [fasm_ui_L_str_12]
         call print_cli
         xor r14d, r14d
         test bl, bl
         mov ebx, r15d
         jne fasm_ui_LBB15_116
-fasm_ui_LBB15_86:
+fasm_ui_LBB15_87:
         cmp r13d, 1
-        jne fasm_ui_LBB15_97
+        jne fasm_ui_LBB15_98
         cmp dword[emit_symbols], 0
-        je fasm_ui_LBB15_90
+        je fasm_ui_LBB15_91
         cmp byte[debug_path], 0
-        jne fasm_ui_LBB15_90
+        jne fasm_ui_LBB15_91
         call symbol_path
         test eax, eax
-        je fasm_ui_LBB15_105
-fasm_ui_LBB15_90:
+        je fasm_ui_LBB15_106
+fasm_ui_LBB15_91:
         call clock_ticks
         mov r14, rax
         call assemble
         mov r15, rax
         test rax, rax
-        js fasm_ui_LBB15_104
+        js fasm_ui_LBB15_105
         test bl, bl
         je fasm_ui_LBB15_114
         call clock_ticks
@@ -2052,45 +2086,45 @@ fasm_ui_LBB15_90:
         call decimal
         mov rdi, rax
         cmp r14, 1
-        lea rcx, [fasm_ui_L_str_69]
-        lea rax, [fasm_ui_L_str_28]
+        lea rcx, [fasm_ui_L_str_70]
+        lea rax, [fasm_ui_L_str_29]
         cmove rax, rcx
-fasm_ui_LBB15_95:
+fasm_ui_LBB15_96:
         mov cl, byte[rax]
         test cl, cl
         je fasm_ui_LBB15_113
         inc rax
         mov byte[rdi], cl
         inc rdi
-        jmp fasm_ui_LBB15_95
-fasm_ui_LBB15_97:
+        jmp fasm_ui_LBB15_96
+fasm_ui_LBB15_98:
         xor r14d, r14d
         cmp r13d, 2
         setne r14b
-        lea rdi, [fasm_ui_L_str_51]
-fasm_ui_LBB15_98:
+        lea rdi, [fasm_ui_L_str_52]
+fasm_ui_LBB15_99:
         call print_cli
         jmp fasm_ui_LBB15_116
-fasm_ui_LBB15_99:
-        lea rax, [r14 + 1]
 fasm_ui_LBB15_100:
+        lea rax, [r14 + 1]
+fasm_ui_LBB15_101:
         test r15b, r15b
-        je fasm_ui_LBB15_22
+        je fasm_ui_LBB15_23
         movzx ecx, r15b
         cmp ecx, 34
-        je fasm_ui_LBB15_22
+        je fasm_ui_LBB15_23
         cmp ecx, 44
         je fasm_ui_LBB15_107
         mov r15b, byte[rax]
         inc rax
-        jmp fasm_ui_LBB15_100
-fasm_ui_LBB15_104:
+        jmp fasm_ui_LBB15_101
+fasm_ui_LBB15_105:
         cmp r15, -2
-        lea rax, [fasm_ui_L_str_13]
-        lea rcx, [fasm_ui_L_str_11]
+        lea rax, [fasm_ui_L_str_14]
+        lea rcx, [fasm_ui_L_str_12]
         cmove rcx, rax
         cmp r15, -4
-        lea rdi, [fasm_ui_L_str_12]
+        lea rdi, [fasm_ui_L_str_13]
         cmovne rdi, rcx
         call print_cli
         xor r14d, r14d
@@ -2098,23 +2132,11 @@ fasm_ui_LBB15_104:
         sete r14b
         xor r14d, 3
         jmp fasm_ui_LBB15_116
-fasm_ui_LBB15_105:
+fasm_ui_LBB15_106:
         lea rdi, [summary]
         call print_cli
-fasm_ui_LBB15_106:
         push 1
-fasm_ui_LBB15_15:
-        pop r14
-fasm_ui_LBB15_116:
-        mov eax, r14d
-        add rsp, 104
-        pop rbx
-        pop r12
-        pop r13
-        pop r14
-        pop r15
-        pop rbp
-        ret
+        jmp fasm_ui_LBB15_15
 fasm_ui_LBB15_107:
         xor eax, eax
         cmp r14, rbx
@@ -2130,8 +2152,8 @@ fasm_ui_LBB15_107:
         call native_call
         test rax, rax
         jle fasm_ui_LBB15_112
-        lea rsi, [rbp - 56]
-        lea rdx, [rbp - 52]
+        lea rsi, [rbp - 64]
+        lea rdx, [rbp - 60]
         mov rdi, r14
         call classic_fields
         test eax, eax
@@ -2150,9 +2172,9 @@ fasm_ui_LBB15_107:
         pop r13
         mov r15b, 1
         xor ebx, ebx
-        jmp fasm_ui_LBB15_85
+        jmp fasm_ui_LBB15_86
 fasm_ui_LBB15_112:
-        lea rdi, [fasm_ui_L_str_51]
+        lea rdi, [fasm_ui_L_str_52]
         call print_cli
         mov r14d, r12d
         jmp fasm_ui_LBB15_116
@@ -2179,7 +2201,7 @@ fasm_ui_LBB15_113:
         add sil, 48
         lea rdi, [r14 + 3]
         mov byte[r14 + 2], sil
-        lea rsi, [fasm_ui_L_str_70]
+        lea rsi, [fasm_ui_L_str_71]
         mov rdx, rcx
         call memcpy
         add r14, 13
@@ -2187,8 +2209,8 @@ fasm_ui_LBB15_113:
         mov rdi, r14
         call decimal
         cmp qword[rbp - 144], 1
-        lea rcx, [fasm_ui_L_str_71]
-        lea rsi, [fasm_ui_L_str_72]
+        lea rcx, [fasm_ui_L_str_72]
+        lea rsi, [fasm_ui_L_str_73]
         cmove rsi, rcx
         push 16
         pop rdx
@@ -2197,29 +2219,40 @@ fasm_ui_LBB15_113:
         lea rdi, [summary]
         call print_cli
 fasm_ui_LBB15_114:
-        mov edi, dword[rbp - 52]
+        mov edi, dword[rbp - 60]
         xor r14d, r14d
-        mov eax, dword[rbp - 56]
+        mov eax, dword[rbp - 64]
         or eax, edi
         je fasm_ui_LBB15_116
         call execute
         cmp qword[child], 0
-        jg fasm_ui_LBB15_116
+        jle fasm_ui_LBB15_117
+fasm_ui_LBB15_116:
+        mov eax, r14d
+        add rsp, 104
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+fasm_ui_LBB15_117:
         push 3
         pop r14
         lea rdi, [summary]
-        jmp fasm_ui_LBB15_98
+        jmp fasm_ui_LBB15_99
 fasm_ui_LBB15_118:
         push 2
         pop r13
-        jmp fasm_ui_LBB15_83
+        jmp fasm_ui_LBB15_84
 fasm_ui_LBB15_119:
-        cmp dword[rbp - 44], 0
+        cmp dword[rbp - 48], 0
         sete r15b
         push 3
         pop r13
         mov bl, 1
-        jmp fasm_ui_LBB15_85
+        jmp fasm_ui_LBB15_86
 length:
         push rbp
         mov rbp, rsp
@@ -2302,7 +2335,7 @@ fasm_ui_LBB18_5:
         lea eax, [rdx - 4092]
         cmp eax, -4097
         jae fasm_ui_LBB18_8
-        lea rbx, [fasm_ui_L_str_65]
+        lea rbx, [fasm_ui_L_str_66]
         jmp fasm_ui_LBB18_7
 fasm_ui_LBB18_8:
         mov r14d, edx
@@ -2312,7 +2345,7 @@ fasm_ui_LBB18_8:
         mov rdx, r14
         call memcpy
         add r14, r15
-        lea rsi, [fasm_ui_L_str_66]
+        lea rsi, [fasm_ui_L_str_67]
         push 5
         pop rdx
         mov rdi, r14
@@ -2320,7 +2353,7 @@ fasm_ui_LBB18_8:
         lea rsi, [source]
         mov rdi, r15
         call same_path
-        lea rbx, [fasm_ui_L_str_67]
+        lea rbx, [fasm_ui_L_str_68]
         test eax, eax
         jne fasm_ui_LBB18_7
         lea rdi, [debug_path]
@@ -2383,7 +2416,7 @@ fasm_ui_LBB19_6:
         add rdi, rax
         mov edx, 4112
         sub edx, eax
-        lea rsi, [fasm_ui_L_str_68]
+        lea rsi, [fasm_ui_L_str_69]
         call copy
         mov eax, dword[ndirs]
         add eax, 6
@@ -2959,7 +2992,7 @@ predefine:
         mov rdi, r15
         call length
         mov r12d, eax
-        lea rdi, [fasm_ui_L_str_60]
+        lea rdi, [fasm_ui_L_str_61]
         push 7
         pop rsi
         call initial_text
@@ -2970,7 +3003,7 @@ predefine:
         call initial_text
         test eax, eax
         je fasm_ui_LBB30_1
-        lea rdi, [fasm_ui_L_str_61]
+        lea rdi, [fasm_ui_L_str_62]
         push 1
         pop rsi
         call initial_text
@@ -2981,7 +3014,7 @@ predefine:
         call initial_text
         test eax, eax
         je fasm_ui_LBB30_1
-        lea rdi, [fasm_ui_L_str_62]
+        lea rdi, [fasm_ui_L_str_63]
         push 1
         pop r13
         mov esi, r13d
@@ -2994,7 +3027,7 @@ predefine:
         test eax, eax
         je fasm_ui_LBB30_10
         mov byte[token_definitions], 1
-        lea r15, [fasm_ui_L_str_63]
+        lea r15, [fasm_ui_L_str_64]
         mov rdi, r15
         call length
         mov rdi, r15
@@ -3008,7 +3041,7 @@ predefine:
         mov r13d, 0
         test eax, eax
         je fasm_ui_LBB30_10
-        lea rdi, [fasm_ui_L_str_64]
+        lea rdi, [fasm_ui_L_str_65]
         push 3
         pop rsi
         add rsp, 8
@@ -3126,141 +3159,143 @@ fasm_ui_L_str_7:
 fasm_ui_L_str_8:
         db 45,45,99,108,105,0
 fasm_ui_L_str_9:
-        db 45,45,101,120,101,99,32,47,80,82,79,71,82,65,77,83,47,70,65,83,77,46,66,73,78,32,45,45,99,108,105,32,0
+        db 45,45,101,120,101,99,32,34,0
 fasm_ui_L_str_10:
-        db 47,80,82,79,71,82,65,77,83,47,84,69,82,77,46,66,73,78,0
+        db 34,32,45,45,99,108,105,32,0
 fasm_ui_L_str_11:
-        db 13,10,0
+        db 47,80,82,79,71,82,65,77,83,47,84,69,82,77,46,66,73,78,0
 fasm_ui_L_str_12:
-        db 73,110,118,97,108,105,100,32,111,114,32,99,111,110,102,108,105,99,116,105,110,103,32,115,111,117,114,99,101,44,32,111,117,116,112,117,116,32,111,114,32,100,101,98,117,103,32,112,97,116,104,115,46,13,10,0
+        db 13,10,0
 fasm_ui_L_str_13:
-        db 79,117,116,112,117,116,32,119,114,105,116,116,101,110,44,32,99,97,110,110,111,116,32,119,114,105,116,101,32,100,101,98,117,103,32,105,110,102,111,114,109,97,116,105,111,110,46,13,10,0
+        db 73,110,118,97,108,105,100,32,111,114,32,99,111,110,102,108,105,99,116,105,110,103,32,115,111,117,114,99,101,44,32,111,117,116,112,117,116,32,111,114,32,100,101,98,117,103,32,112,97,116,104,115,46,13,10,0
 fasm_ui_L_str_14:
-        db 83,111,117,114,99,101,32,112,97,116,104,32,100,111,101,115,32,110,111,116,32,102,105,116,32,116,104,101,32,105,110,112,117,116,32,102,105,101,108,100,115,0
+        db 79,117,116,112,117,116,32,119,114,105,116,116,101,110,44,32,99,97,110,110,111,116,32,119,114,105,116,101,32,100,101,98,117,103,32,105,110,102,111,114,109,97,116,105,111,110,46,13,10,0
 fasm_ui_L_str_15:
-        db 66,73,78,0
+        db 83,111,117,114,99,101,32,112,97,116,104,32,100,111,101,115,32,110,111,116,32,102,105,116,32,116,104,101,32,105,110,112,117,116,32,102,105,101,108,100,115,0
 fasm_ui_L_str_16:
-        db 46,66,73,78,0
+        db 66,73,78,0
 fasm_ui_L_str_17:
-        db 65,115,115,101,109,98,108,121,32,112,97,116,104,32,116,111,111,32,108,111,110,103,0
+        db 46,66,73,78,0
 fasm_ui_L_str_18:
-        db 69,120,112,101,99,116,101,100,32,105,110,112,117,116,44,111,117,116,112,117,116,44,112,97,116,104,0
+        db 65,115,115,101,109,98,108,121,32,112,97,116,104,32,116,111,111,32,108,111,110,103,0
 fasm_ui_L_str_19:
-        db 114,117,110,0
+        db 69,120,112,101,99,116,101,100,32,105,110,112,117,116,44,111,117,116,112,117,116,44,112,97,116,104,0
 fasm_ui_L_str_20:
-        db 100,98,103,0
+        db 114,117,110,0
 fasm_ui_L_str_21:
-        db 69,120,112,101,99,116,101,100,32,114,117,110,32,111,114,32,100,98,103,32,97,102,116,101,114,32,116,104,101,32,100,105,114,101,99,116,111,114,121,0
+        db 100,98,103,0
 fasm_ui_L_str_22:
-        db 69,110,116,101,114,32,105,110,112,117,116,32,97,110,100,32,111,117,116,112,117,116,32,112,97,116,104,115,0
+        db 69,120,112,101,99,116,101,100,32,114,117,110,32,111,114,32,100,98,103,32,97,102,116,101,114,32,116,104,101,32,100,105,114,101,99,116,111,114,121,0
 fasm_ui_L_str_23:
-        db 67,104,111,111,115,101,32,97,110,32,111,117,116,112,117,116,32,100,105,102,102,101,114,101,110,116,32,102,114,111,109,32,116,104,101,32,115,111,117,114,99,101,0
+        db 69,110,116,101,114,32,105,110,112,117,116,32,97,110,100,32,111,117,116,112,117,116,32,112,97,116,104,115,0
 fasm_ui_L_str_24:
-        db 65,115,115,101,109,98,108,105,110,103,46,46,46,0
+        db 67,104,111,111,115,101,32,97,110,32,111,117,116,112,117,116,32,100,105,102,102,101,114,101,110,116,32,102,114,111,109,32,116,104,101,32,115,111,117,114,99,101,0
 fasm_ui_L_str_25:
-        db 79,117,116,112,117,116,32,119,114,105,116,116,101,110,44,32,99,97,110,110,111,116,32,119,114,105,116,101,32,100,101,98,117,103,32,105,110,102,111,114,109,97,116,105,111,110,0
+        db 65,115,115,101,109,98,108,105,110,103,46,46,46,0
 fasm_ui_L_str_26:
-        db 65,115,115,101,109,98,108,121,32,102,97,105,108,101,100,0
+        db 79,117,116,112,117,116,32,119,114,105,116,116,101,110,44,32,99,97,110,110,111,116,32,119,114,105,116,101,32,100,101,98,117,103,32,105,110,102,111,114,109,97,116,105,111,110,0
 fasm_ui_L_str_27:
-        db 65,115,115,101,109,98,108,121,32,115,117,99,99,101,115,115,102,117,108,0
+        db 65,115,115,101,109,98,108,121,32,102,97,105,108,101,100,0
 fasm_ui_L_str_28:
-        db 32,112,97,115,115,101,115,44,32,0
+        db 65,115,115,101,109,98,108,121,32,115,117,99,99,101,115,115,102,117,108,0
 fasm_ui_L_str_29:
-        db 32,98,121,116,101,115,46,0
+        db 32,112,97,115,115,101,115,44,32,0
 fasm_ui_L_str_30:
-        db 80,114,111,103,114,97,109,32,105,115,32,114,117,110,110,105,110,103,0
+        db 32,98,121,116,101,115,46,0
 fasm_ui_L_str_31:
-        db 69,110,116,101,114,32,97,110,32,111,117,116,112,117,116,32,112,97,116,104,0
+        db 80,114,111,103,114,97,109,32,105,115,32,114,117,110,110,105,110,103,0
 fasm_ui_L_str_32:
-        db 67,97,110,110,111,116,32,111,112,101,110,32,111,117,116,112,117,116,32,102,105,108,101,0
+        db 69,110,116,101,114,32,97,110,32,111,117,116,112,117,116,32,112,97,116,104,0
 fasm_ui_L_str_33:
-        db 75,54,52,65,80,80,48,49,0
+        db 67,97,110,110,111,116,32,111,112,101,110,32,111,117,116,112,117,116,32,102,105,108,101,0
 fasm_ui_L_str_34:
-        db 82,117,110,32,97,110,100,32,68,101,98,117,103,32,114,101,113,117,105,114,101,32,97,32,110,97,116,105,118,101,32,75,54,52,65,80,80,48,49,32,101,120,101,99,117,116,97,98,108,101,0
+        db 75,54,52,65,80,80,48,49,0
 fasm_ui_L_str_35:
-        db 73,110,118,97,108,105,100,32,100,101,98,117,103,103,101,114,32,112,97,116,104,0
+        db 82,117,110,32,97,110,100,32,68,101,98,117,103,32,114,101,113,117,105,114,101,32,97,32,110,97,116,105,118,101,32,75,54,52,65,80,80,48,49,32,101,120,101,99,117,116,97,98,108,101,0
 fasm_ui_L_str_36:
-        db 68,101,98,117,103,103,101,114,32,112,97,116,104,32,116,111,111,32,108,111,110,103,0
+        db 73,110,118,97,108,105,100,32,100,101,98,117,103,103,101,114,32,112,97,116,104,0
 fasm_ui_L_str_37:
-        db 47,80,82,79,71,82,65,77,83,47,75,79,76,68,66,71,46,66,73,78,0
+        db 68,101,98,117,103,103,101,114,32,112,97,116,104,32,116,111,111,32,108,111,110,103,0
 fasm_ui_L_str_38:
-        db 68,101,98,117,103,103,101,114,32,115,116,97,114,116,101,100,0
+        db 47,80,82,79,71,82,65,77,83,47,75,79,76,68,66,71,46,66,73,78,0
 fasm_ui_L_str_39:
-        db 67,97,110,110,111,116,32,115,116,97,114,116,32,75,111,108,68,98,103,0
+        db 68,101,98,117,103,103,101,114,32,115,116,97,114,116,101,100,0
 fasm_ui_L_str_40:
-        db 80,114,111,103,114,97,109,32,115,116,97,114,116,101,100,0
+        db 67,97,110,110,111,116,32,115,116,97,114,116,32,75,111,108,68,98,103,0
 fasm_ui_L_str_41:
+        db 80,114,111,103,114,97,109,32,115,116,97,114,116,101,100,0
+fasm_ui_L_str_42:
         db 67,97,110,110,111,116,32,115,116,97,114,116,32,112,114,111,103,114,97,109,0
         align 4
 reltable.draw:
-        dd fasm_ui_L_str_42-reltable.draw
         dd fasm_ui_L_str_43-reltable.draw
         dd fasm_ui_L_str_44-reltable.draw
-fasm_ui_L_str_42:
-        db 32,73,110,70,105,108,101,58,0
+        dd fasm_ui_L_str_45-reltable.draw
 fasm_ui_L_str_43:
-        db 79,117,116,70,105,108,101,58,0
+        db 32,73,110,70,105,108,101,58,0
 fasm_ui_L_str_44:
+        db 79,117,116,70,105,108,101,58,0
+fasm_ui_L_str_45:
         db 32,32,32,80,97,116,104,58,0
         align 8
 canvas:
         dq box
         dq field_glyph
-fasm_ui_L_str_45:
-        db 67,79,77,80,73,76,69,0
 fasm_ui_L_str_46:
-        db 32,32,82,85,78,0
+        db 67,79,77,80,73,76,69,0
 fasm_ui_L_str_47:
-        db 32,68,69,66,85,71,0
+        db 32,32,82,85,78,0
 fasm_ui_L_str_48:
-        db 71,101,110,101,114,97,116,101,32,100,101,98,117,103,32,105,110,102,111,114,109,97,116,105,111,110,0
+        db 32,68,69,66,85,71,0
 fasm_ui_L_str_49:
-        db 67,97,110,110,111,116,32,99,111,112,121,32,115,101,108,101,99,116,105,111,110,0
+        db 71,101,110,101,114,97,116,101,32,100,101,98,117,103,32,105,110,102,111,114,109,97,116,105,111,110,0
 fasm_ui_L_str_50:
-        db 67,97,110,110,111,116,32,112,97,115,116,101,58,32,101,120,112,101,99,116,101,100,32,115,105,110,103,108,101,45,108,105,110,101,32,116,101,120,116,32,116,104,97,116,32,102,105,116,115,0
+        db 67,97,110,110,111,116,32,99,111,112,121,32,115,101,108,101,99,116,105,111,110,0
 fasm_ui_L_str_51:
-        db 85,115,97,103,101,58,32,102,97,115,109,32,91,111,112,116,105,111,110,115,93,32,115,111,117,114,99,101,32,91,111,117,116,112,117,116,93,13,10,32,32,45,105,32,99,111,109,109,97,110,100,32,32,73,110,115,101,114,116,32,97,110,32,105,110,105,116,105,97,108,32,97,115,115,101,109,98,108,121,32,99,111,109,109,97,110,100,32,40,114,101,112,101,97,116,97,98,108,101,41,13,10,32,32,45,45,105,110,99,108,117,100,101,32,100,105,114,101,99,116,111,114,121,32,32,65,100,100,32,97,110,32,73,78,67,76,85,68,69,32,100,105,114,101,99,116,111,114,121,32,40,114,101,112,101,97,116,97,98,108,101,41,13,10,32,32,45,112,32,112,97,115,115,101,115,32,32,32,45,101,32,101,114,114,111,114,115,32,32,32,45,114,32,115,116,97,99,107,32,100,101,112,116,104,32,32,32,45,109,32,75,105,66,13,10,32,32,45,118,32,48,124,49,124,50,32,32,32,32,68,105,97,103,110,111,115,116,105,99,32,116,114,97,99,101,32,108,101,118,101,108,32,32,32,32,45,110,32,32,78,111,32,108,111,103,111,32,111,114,32,115,117,109,109,97,114,121,13,10,32,32,45,100,78,65,77,69,61,86,65,76,85,69,32,32,68,101,102,105,110,101,32,97,32,116,101,120,116,32,115,121,109,98,111,108,32,40,114,101,112,101,97,116,97,98,108,101,41,13,10,32,32,45,100,32,32,32,32,32,32,32,32,32,32,69,109,105,116,32,75,111,108,68,98,103,32,108,97,98,101,108,115,32,32,32,32,32,32,32,45,115,32,112,97,116,104,32,32,83,101,116,32,108,97,98,101,108,32,102,105,108,101,13,10,32,32,45,45,32,32,32,32,32,32,32,32,32,32,69,110,100,32,111,112,116,105,111,110,115,13,10,0
+        db 67,97,110,110,111,116,32,112,97,115,116,101,58,32,101,120,112,101,99,116,101,100,32,115,105,110,103,108,101,45,108,105,110,101,32,116,101,120,116,32,116,104,97,116,32,102,105,116,115,0
 fasm_ui_L_str_52:
-        db 45,45,0
+        db 85,115,97,103,101,58,32,102,97,115,109,32,91,111,112,116,105,111,110,115,93,32,115,111,117,114,99,101,32,91,111,117,116,112,117,116,93,13,10,32,32,45,105,32,99,111,109,109,97,110,100,32,32,73,110,115,101,114,116,32,97,110,32,105,110,105,116,105,97,108,32,97,115,115,101,109,98,108,121,32,99,111,109,109,97,110,100,32,40,114,101,112,101,97,116,97,98,108,101,41,13,10,32,32,45,45,105,110,99,108,117,100,101,32,100,105,114,101,99,116,111,114,121,32,32,65,100,100,32,97,110,32,73,78,67,76,85,68,69,32,100,105,114,101,99,116,111,114,121,32,40,114,101,112,101,97,116,97,98,108,101,41,13,10,32,32,45,112,32,112,97,115,115,101,115,32,32,32,45,101,32,101,114,114,111,114,115,32,32,32,45,114,32,115,116,97,99,107,32,100,101,112,116,104,32,32,32,45,109,32,75,105,66,13,10,32,32,45,118,32,48,124,49,124,50,32,32,32,32,68,105,97,103,110,111,115,116,105,99,32,116,114,97,99,101,32,108,101,118,101,108,32,32,32,32,45,110,32,32,78,111,32,108,111,103,111,32,111,114,32,115,117,109,109,97,114,121,13,10,32,32,45,100,78,65,77,69,61,86,65,76,85,69,32,32,68,101,102,105,110,101,32,97,32,116,101,120,116,32,115,121,109,98,111,108,32,40,114,101,112,101,97,116,97,98,108,101,41,13,10,32,32,45,100,32,32,32,32,32,32,32,32,32,32,69,109,105,116,32,75,111,108,68,98,103,32,108,97,98,101,108,115,32,32,32,32,32,32,32,45,115,32,112,97,116,104,32,32,83,101,116,32,108,97,98,101,108,32,102,105,108,101,13,10,32,32,45,45,32,32,32,32,32,32,32,32,32,32,69,110,100,32,111,112,116,105,111,110,115,13,10,0
 fasm_ui_L_str_53:
-        db 45,45,104,101,108,112,0
+        db 45,45,0
 fasm_ui_L_str_54:
-        db 45,104,0
+        db 45,45,104,101,108,112,0
 fasm_ui_L_str_55:
-        db 45,45,118,101,114,115,105,111,110,0
+        db 45,104,0
 fasm_ui_L_str_56:
-        db 45,110,0
+        db 45,45,118,101,114,115,105,111,110,0
 fasm_ui_L_str_57:
-        db 45,100,0
+        db 45,110,0
 fasm_ui_L_str_58:
-        db 45,45,105,110,99,108,117,100,101,0
+        db 45,100,0
 fasm_ui_L_str_59:
-        db 95,95,107,54,52,95,112,114,101,100,101,102,115,46,101,110,97,98,108,101,10,0
+        db 45,45,105,110,99,108,117,100,101,0
 fasm_ui_L_str_60:
-        db 100,101,102,105,110,101,32,0
+        db 95,95,107,54,52,95,112,114,101,100,101,102,115,46,101,110,97,98,108,101,10,0
 fasm_ui_L_str_61:
-        db 32,0
+        db 100,101,102,105,110,101,32,0
 fasm_ui_L_str_62:
-        db 10,0
+        db 32,0
 fasm_ui_L_str_63:
-        db 100,101,102,105,110,101,32,95,95,107,54,52,95,112,114,101,100,101,102,115,46,0
+        db 10,0
 fasm_ui_L_str_64:
-        db 32,49,10,0
+        db 100,101,102,105,110,101,32,95,95,107,54,52,95,112,114,101,100,101,102,115,46,0
 fasm_ui_L_str_65:
-        db 68,101,98,117,103,32,112,97,116,104,32,116,111,111,32,108,111,110,103,0
+        db 32,49,10,0
 fasm_ui_L_str_66:
-        db 46,100,98,103,0
+        db 68,101,98,117,103,32,112,97,116,104,32,116,111,111,32,108,111,110,103,0
 fasm_ui_L_str_67:
-        db 67,104,111,111,115,101,32,97,32,100,101,98,117,103,32,112,97,116,104,32,100,105,102,102,101,114,101,110,116,32,102,114,111,109,32,116,104,101,32,115,111,117,114,99,101,32,97,110,100,32,111,117,116,112,117,116,0
+        db 46,100,98,103,0
 fasm_ui_L_str_68:
-        db 47,70,65,83,77,0
+        db 67,104,111,111,115,101,32,97,32,100,101,98,117,103,32,112,97,116,104,32,100,105,102,102,101,114,101,110,116,32,102,114,111,109,32,116,104,101,32,115,111,117,114,99,101,32,97,110,100,32,111,117,116,112,117,116,0
 fasm_ui_L_str_69:
-        db 32,112,97,115,115,44,32,0
+        db 47,70,65,83,77,0
 fasm_ui_L_str_70:
-        db 32,115,101,99,111,110,100,115,44,32,0
+        db 32,112,97,115,115,44,32,0
 fasm_ui_L_str_71:
-        db 32,98,121,116,101,46,13,10,0
+        db 32,115,101,99,111,110,100,115,44,32,0
 fasm_ui_L_str_72:
+        db 32,98,121,116,101,46,13,10,0
+fasm_ui_L_str_73:
         db 32,98,121,116,101,115,46,13,10,0
 virtual at ui_bss
         align 16
@@ -3300,6 +3335,9 @@ scroll:
 fasm_start.launch:
         rb 4096
         align 16
+source:
+        rb 4096
+        align 16
 debug_path:
         rb 4096
         align 16
@@ -3326,9 +3364,6 @@ ndirs:
         align 4
 token_definitions:
         rb 1
-        align 16
-source:
-        rb 4096
         align 16
 output:
         rb 4096

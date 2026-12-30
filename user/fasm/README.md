@@ -6,8 +6,9 @@ fields, Compile, Run, Debug and the KolDbg label checkbox. The classic
 `-d input,output,directory,run` and `,dbg` forms are supported.
 
 In a console session the same application assembles a single file,
-writes diagnostics and exits. From Run, use `/PROGRAMS/FASM.BIN --cli`
-followed by the command arguments to launch a terminal.
+writes diagnostics and exits. From Run, use `/SYS/DEVELOP/FASM --cli`
+followed by the command arguments to launch a terminal. The terminal
+runs the same executable, including when started as `/PROGRAMS/FASM.BIN`.
 
 ```text
 fasm /src/example.asm

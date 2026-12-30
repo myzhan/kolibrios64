@@ -632,10 +632,18 @@ int fasm_start(const char *arg) {
     if(OS(14,2,0,0,0)!=1) {
         if(!explicit_cli) return -1;
         static char launch[PATH];
-        const char *prefix="--exec /PROGRAMS/FASM.BIN --cli ";
-        unsigned n=length(prefix);
-        if(n+length(arg)>=PATH) return 1;
-        copy(launch,prefix,PATH);
+        // Reopen this installation in the terminal, even when the short
+        // desktop alias is absent. The terminal accepts a quoted path.
+        const char *prefix="--exec \"", *suffix="\" --cli ";
+        long size=OS(10,31,source,PATH,0);
+        if(size<=0 || size>=PATH) return 1;
+        unsigned n=length(prefix), tail=length(suffix);
+        if(n+size+tail+length(arg)>=PATH) return 1;
+        memcpy(launch,prefix,n);
+        memcpy(launch+n,source,size);
+        n+=size;
+        memcpy(launch+n,suffix,tail);
+        n+=tail;
         copy(launch+n,arg,PATH-n);
         return OS(10,26,"/PROGRAMS/TERM.BIN",launch,0)>0?0:1;
     }

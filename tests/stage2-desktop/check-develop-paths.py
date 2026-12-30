@@ -79,6 +79,21 @@ def check(work, bin_dir):
     assert disk.read('/WIDE.BIN.B64') == base64.b64encode(wide)
     print(f'PASS {len(PATHS)}/{len(original)} original develop paths in this test, {len(cases)} commands')
     print('PASS FASM ELF64, Objconv AMD64 COFF round trip, KTCC wide call and C-- Base64 of the result')
+    # A pre-attached console bypasses the desktop --cli launcher. Exercise
+    # its second process without /PROGRAMS/FASM.BIN and compare the object.
+    setup = runpy.run_path(str(HERE / 'check-setup.py'))
+    session = runpy.run_path(str(HERE / 'check-ktcc.py'))['compiler_session']
+    launch = {p: files[p] for p in (FASM, '/PROGRAMS/TERM.BIN', '/PROGRAMS/RUN.BIN')}
+    launch.update((p, src) for p, src in extra.items() if p.startswith('/FASM/') or p in ('/FASM', '/ADD.ASM'))
+    image = work / 'desktop.img'
+    image.write_bytes(suite['builder']['build_image'](manifest=launch, include_roms=False)[0])
+    art = work / 'desktop'
+    with setup['machine'](art, bin_dir, image, pcie=True, memory=256):
+        _, run, line, binary = session(art, image)
+        run('/sys/develop/fasm --cli /add.asm /test.bin')
+        line('[Program exited] Status 0')
+        assert binary() == disk.read('/ADD.O')
+    print('PASS FASM Run --cli without an alias produces the same ELF64 object')
 
 
 if __name__ == '__main__':
