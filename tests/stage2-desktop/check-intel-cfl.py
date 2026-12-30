@@ -312,6 +312,8 @@ def check(work, bin_dir):
         jne     fixture_upload_resolve'''),
         ('app/window-upload.inc', '        call    video_join',
          '        call    video_join\n        mov     [fixture_upload_helpers],r8d'),
+        ('app/window-upload.inc', '        rep     movsq',
+         '        lock inc dword [fixture_upload_dense]\n        lock add dword [fixture_upload_bytes],960\n        rep     movsq'),
         ('app/window-upload.inc', '        movdqu  [rdi+r9],xmm0',
          '        lock add dword [fixture_upload_bytes],64\n        movdqu  [rdi+r9],xmm0'),
         ('app/window-upload.inc', '        rep     movsb\n        pop     rdi',
@@ -419,6 +421,7 @@ fixture_upload_active db 0
 fixture_upload_fault db 0
 align 4
 fixture_upload_helpers dd 0
+fixture_upload_dense dd 0
 fixture_upload_count dd 0
 fixture_upload_bytes dd 0
 align 4096
@@ -694,7 +697,7 @@ fixture_regs rb 0xc5000'''),
         print('PASS serial/SMP composition, clipping, repeated paint, prior damage, sparse overflow, parallel drag frames',
               trace[burst_at:burst_end].count(b'CFL-COMPOSE-AP'))
         assert b'UPLOAD-4K-OK' in trace and b'UPLOAD-4K-FAIL' not in trace, trace[-700:]
-        print('PASS 4K SMP and serial BLIT, 8100 page walks, repeat 0 stores, two changes 128 bytes and no partial fault')
+        print('PASS 4K SMP and serial BLIT, 8100 page walks, repeat 0 stores, two changes 128 bytes, no partial fault and 32400 dense runs')
         assert b'MOTION-4K-OK' in trace and b'MOTION-4K-FAIL' not in trace, trace[-700:]
         print('PASS 3817x997 motion, 29875 cold vs 364 warm, first reversal 728, 9 panel translations, live edits, edges and helper budget')
         assert b'REGIONS-4K-OK' in trace and b'REGIONS-4K-FAIL' not in trace, trace[-700:]

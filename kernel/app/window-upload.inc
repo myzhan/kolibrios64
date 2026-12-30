@@ -219,7 +219,42 @@ app_upload_range:
         movdqu  [rdi+r9+16],xmm1
         movdqu  [rdi+r9+32],xmm2
         movdqu  [rdi+r9+48],xmm3
-        jmp     .changed
+        ; For a changed first group, probe three more groups distributed
+        ; across a complete 1 KiB chunk. Only promote if all 12 sampled
+        ; pixels differ. A positive probe always copies AND invalidates
+        ; the entire remainder. A negative one resumes the exact scan.
+        test    r9d,1023
+        jnz     .changed
+        lea     ecx,[r9+1024]
+        cmp     ecx,r10d
+        ja      .changed
+        movdqu  xmm0,[rdx+r9+336]
+        movdqu  xmm1,[rdi+r9+336]
+        pcmpeqd xmm0,xmm1
+        movdqu  xmm2,[rdx+r9+672]
+        movdqu  xmm3,[rdi+r9+672]
+        pcmpeqd xmm2,xmm3
+        por     xmm0,xmm2
+        movdqu  xmm4,[rdx+r9+1008]
+        movdqu  xmm5,[rdi+r9+1008]
+        pcmpeqd xmm4,xmm5
+        por     xmm0,xmm4
+        movmskps ecx,xmm0
+        test    ecx,ecx
+        jnz     .changed
+        push    rsi
+        push    rdi
+        lea     rsi,[rdx+rax]
+        add     rdi,rax
+        mov     ecx,960/8
+        rep     movsq
+        pop     rdi
+        pop     rsi
+        add     eax,960
+        mov     ecx,r9d
+        shr     ecx,9                    ; two mask bytes per KiB
+        mov     word [r11+rcx+16],-1
+        jmp     .bounds
 .fragment:
         ; Page breaks can split even a single pixel. Resume comparison at
         ; the next 16-pixel boundary without ever loading outside a leaf.
@@ -250,6 +285,7 @@ app_upload_range:
         mov     ecx,r9d
         shr     ecx,6
         bts     dword [r11+16],ecx
+.bounds:
         cmp     dword [r11],-1
         jne     @f
         mov     [r11],r15d

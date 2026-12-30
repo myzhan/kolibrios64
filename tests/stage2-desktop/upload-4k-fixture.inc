@@ -135,6 +135,52 @@ fixture_upload_4k:
         repe    cmpsd
         jne     .bad
         call    .verify
+        ; Dense and sparse updates sharing the same row. Force the
+        ; first and last KiB to expand, leaving a third sparse change
+        ; in the middle. Verify the exact order and full promoted areas.
+        mov     byte [rbp+window_dirty],0
+        mov     rdi,[rbp+window_pixels]
+        add     rdi,2159*3840*4
+        call    .promote
+        xor     byte [rdi+1800*4+1],1
+        add     rdi,14*1024
+        call    .promote
+        call    .submit
+        test    rax,rax
+        jnz     .bad
+        cmp     dword [fixture_upload_dense],2
+        jne     .bad
+        cmp     dword [fixture_upload_bytes],2048+64
+        jne     .bad
+        cmp     byte [rbp+window_dirty],4
+        jne     .bad
+        lea     rsi,[.mixed]
+        lea     rdi,[rbp+window_damage_x]
+        mov     ecx,12
+        repe    cmpsd
+        jne     .bad
+        call    .verify
+        ; Every source dword is in 0..2047. All pixels now differ.
+        mov     byte [rbp+window_dirty],0
+        mov     rdi,[rbp+window_pixels]
+        mov     eax,-1
+        mov     ecx,3840*2160
+        rep     stosd
+        call    .submit
+        test    rax,rax
+        jnz     .bad
+        cmp     dword [fixture_upload_dense],3840*2160*4/1024
+        jne     .bad
+        cmp     dword [fixture_upload_bytes],3840*2160*4
+        jne     .bad
+        cmp     byte [rbp+window_dirty],2
+        jne     .bad
+        lea     rsi,[.full]
+        lea     rdi,[rbp+window_damage_x]
+        mov     ecx,4
+        repe    cmpsd
+        jne     .bad
+        call    .verify
         lea     rsi,[.ok]
         call    com1_puts
         mov     byte [fixture_upload_active],0
@@ -146,7 +192,16 @@ fixture_upload_4k:
         pop     qword [app_window_running]
         app_leave
         ret
+.promote:
+        xor     byte [rdi],1
+        xor     byte [rdi+777],1       ; unsampled byte
+        pcmpeqd xmm0,xmm0
+        movdqu  [rdi+336],xmm0
+        movdqu  [rdi+672],xmm0
+        movdqu  [rdi+1008],xmm0
+        ret
 .submit:
+        mov     dword [fixture_upload_dense],0
         mov     dword [fixture_upload_helpers],0
         mov     dword [fixture_upload_bytes],0
         mov     dword [fixture_upload_count],0
@@ -196,5 +251,7 @@ fixture_upload_4k:
         call    com1_puthex
         jmp     $
 .rectangles dd 16,123,32,124,3808,123,3824,124
+.mixed dd 0,2159,256,2160,1792,2159,1808,2160,3584,2159,3840,2160
+.full dd 0,0,3840,2160
 .ok db 'UPLOAD-4K-OK',13,10,0
 .fail db 'UPLOAD-4K-FAIL ',0
