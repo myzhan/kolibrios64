@@ -1015,7 +1015,25 @@ def assemble_probe(name, path, *definitions):
                    env=dict(os.environ, INCLUDE=str(fork / 'include')), check=True)
 
 
+def schedule_script(boot, script):
+    # This is the writable FAT32 fixture, never the NTFS volume under test.
+    # Keep the original startup programs and replace our entry on a reboot.
+    volume = image_test['Fat32'](boot.read_bytes())
+    path = '/SETTINGS/AUTORUN.DAT'
+    entry = volume.resolve(path)
+    startup = [line for line in volume.read(path).splitlines()
+               if line.strip() and not line.startswith((b'#', b'/PROGRAMS/TERM.BIN '))]
+    startup.append(f'/PROGRAMS/TERM.BIN "/{script}" 0'.encode('ascii'))
+    data = b'\n'.join(startup) + b'\n'
+    if not len(data) <= entry.size <= volume.cluster_bytes:
+        raise ValueError(f'cannot fit {script} in the fixture startup file')
+    with boot.open('r+b') as disk:
+        disk.seek(volume.cluster_off(entry.cluster))
+        disk.write(data.ljust(entry.size, b' '))
+
+
 def run_shell_fixture(art, bin_dir, boot, sources, script, done_path='/DONE.OK'):
+    schedule_script(boot, script)
     launch = art / 'q'
     serial = launch / 'serial.log'
     serial.unlink(missing_ok=True)
@@ -1030,25 +1048,6 @@ def run_shell_fixture(art, bin_dir, boot, sources, script, done_path='/DONE.OK')
                 raise AssertionError(f'boot did not reach desktop, see {serial}')
             time.sleep(0.1)
         ui = image_test['ImageDesktop'](launch)
-        ui.key('meta_l-r')
-        title = 'Open a program'
-        glyphs = hw['glyph_line'](title, bytes.fromhex('ade8f4'), bytes.fromhex('182532'))
-        row_bytes = len(title) * 24
-
-        def run_dialog(frame):
-            for x, y in ((214, 252), (342, 372)):
-                at = (y * 1024 + x) * 3
-                if all(frame[at + row * 3072:at + row * 3072 + row_bytes] ==
-                       glyphs[row * row_bytes:(row + 1) * row_bytes] for row in range(16)):
-                    return x, y
-            return None
-
-        x, y = ui.wait('Run dialog', run_dialog)
-        command = f'term /{script}'
-        ui.type_line(command)
-        ui.text('Run command', x + 2, y + 73, command, 'e9edf2', '263b4c')
-        ui.keys('ret')
-
         def done(_):
             try:
                 return image_test['Fat32'](boot.read_bytes()).read(done_path) == b''
