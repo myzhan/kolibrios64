@@ -626,6 +626,8 @@ run_qemu_desktop() {
     run_check service-tools-paths python3 -B tests/stage2-desktop/check-service-tools-paths.py --bin-dir "$bin"
     run_check desktop-launchers-paths python3 -B tests/stage2-desktop/check-desktop-launchers-paths.py --bin-dir "$bin"
     run_check preferences-paths python3 -B tests/stage2-desktop/check-preferences-paths.py --bin-dir "$bin"
+    run_check developer-extras-paths python3 -B tests/stage2-desktop/check-developer-extras-paths.py --bin-dir "$bin"
+    run_check panel-extras-paths python3 -B tests/stage2-desktop/check-panel-extras-paths.py --bin-dir "$bin"
     run_check porting-score python3 -B tools/porting-score.py --remaining
 }
 

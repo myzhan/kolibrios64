@@ -60,13 +60,18 @@ SYSTEM = {
 PREFERENCES = {
     'preferences-paths': ['APPEARANCE', 'MOUSECFG', 'EOLITE', 'KIV'],
 }
+EXTRAS = {
+    'developer-extras-paths': ['DIFF', 'CLIPVIEW'],
+    'panel-extras-paths': ['APP_PLUS', 'SYSPANEL', 'BARSCFG'],
+}
 GROUPS = {
+    'extras': (('cmm',), EXTRAS),
     'develop': (('develop',), DEVELOP),
     'files-emulators': (('fs', 'emulator'), FILES),
     'system': (('system',), SYSTEM),
     'preferences': (('cmm', 'media'), PREFERENCES),
     'all': (('develop', 'fs', 'emulator', 'system', 'cmm', 'media'),
-            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES}),
+            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES, **EXTRAS}),
 }
 
 

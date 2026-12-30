@@ -38,7 +38,7 @@
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1399 轮复验固定路径、快捷方式和 KTCC 入口，数量不变。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1400 轮复验固定路径、快捷方式和 KTCC 入口，数量不变。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -56,7 +56,7 @@
 
 ### 固定路径操作验收
 
-固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 69 项增加至 **76 项**，从 28.4% 升至 **31.3%**。未记录的 167 项中，165 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
+固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 69 项增加至 **81 项**，从 28.4% 升至 **33.3%**。未记录的 162 项中，160 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
 
 | 原版源码目录 | 已核对操作 | 覆盖率 | 未记录 |
 | --- | ---: | ---: | ---: |
@@ -68,11 +68,19 @@
 | media | 1/14 | 7.1% | 13 |
 | demos | 0/29 | 0.0% | 29 |
 | games | 0/52 | 0.0% | 52 |
-| cmm | 3/26 | 11.5% | 23 |
+| cmm | 8/26 | 30.8% | 18 |
 | testing | 0/8 | 0.0% | 8 |
 | other | 0/23 | 0.0% | 23 |
 | hd_load | 0/2 | 0.0% | 2 |
-| 合计 | 76/243 | 31.3% | 167 |
+| 合计 | 81/243 | 33.3% | 162 |
+
+| 记录版本 | 通过的本地专项 | 指定操作有记录 | 已映射待核对 | 未映射 | 本批新增记录 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `17897664` | 34 | 69/243 | 172 | 2 | 基准 |
+| `228f696f` | 37 | 76/243 | 165 | 2 | 7 |
+| 第 1400 轮 | 39 | 81/243 | 160 | 2 | 5 |
+
+上表按已通过的专项累计。第 1400 轮的 2 个新专项在更新后的内核复验，前 37 个专项沿用上一轮记录。相对 `17897664` 增加 12 项，移除 0 项，覆盖率提高 4.9 个百分点。
 
 运行 `python3 tools/porting-score.py --remaining --export-paths build/porting-paths.csv` 可导出全部 243 行记录。安装映射取自 CSV，操作记录取自以下四张明细表。
 
@@ -171,9 +179,9 @@
 
 [任务栏与菜单](../tests/stage2-desktop/check-panel-menu-paths.py)、[桌面快捷方式和停靠栏](../tests/stage2-desktop/check-desktop-launchers-paths.py)及[通知、共享资源和温度工具](../tests/stage2-desktop/check-service-tools-paths.py)从原版安装路径启动。系统目录的 35 项均有专项记录，仍需核对各程序的其他行为。
 
-[Shell 与 Terminal](../tests/stage2-desktop/check-shell-paths.py) 移除 SHELL.BIN、TERM.BIN 和 TCC.BIN，分别核对返回值 37、38、1 和 39。[Board 与 DbgBoard](../tests/stage2-desktop/check-board-paths.py) 使用 LOGGROUPS 和跨批次写入探针。[RunOD](../tests/stage2-desktop/check-runod.py) 去掉 RUNOD.BIN，还验证旧安装仅保留 FILES.BIN 时的选择器回退。[文档和裁切](../tests/stage2-desktop/check-doc-tools-paths.py) 核对文件内容与实际显示边界。[程序关联](../tests/stage2-desktop/check-open-paths.py) 使用原版 assoc.ini 和独立工作目录。[启动及驱动](../tests/stage2-desktop/check-startup-paths.py) 记录加载服务句柄和实际应答。[进程及线程](../tests/stage2-desktop/check-task-tools-paths.py) 通过独立负载核对线程生存期和重新启动。[指针工具](../tests/stage2-desktop/check-pointer-tools-paths.py) 逐像素核对放大结果并注入 USB 数字小键盘输入。[日历和颜色对话框](../tests/stage2-desktop/check-calendar-color-paths.py) 测试原路径和共享区。[快捷键和虚拟键盘](../tests/stage2-desktop/check-key-tools-paths.py) 通过独立程序记录收到的参数和按键。[电源和 RAM 盘](../tests/stage2-desktop/check-power-tools-paths.py) 核对保存结果及失败时的关机保护。[皮肤和配色](../tests/stage2-desktop/check-skin-tools-paths.py) 使用三次启动核对应用、持久化及独立配色。[监控和磁盘诊断](../tests/stage2-desktop/check-monitor-tools-paths.py) 核对持续运行和报告回读。[设置和屏保](../tests/stage2-desktop/check-setup-tools-paths.py) 运行完整的空闲周期。系统组其余 7 项尚无本表要求的操作记录。
+[Shell 与 Terminal](../tests/stage2-desktop/check-shell-paths.py) 移除 SHELL.BIN、TERM.BIN 和 TCC.BIN，分别核对返回值 37、38、1 和 39。[Board 与 DbgBoard](../tests/stage2-desktop/check-board-paths.py) 使用 LOGGROUPS 和跨批次写入探针。[RunOD](../tests/stage2-desktop/check-runod.py) 去掉 RUNOD.BIN，还验证旧安装仅保留 FILES.BIN 时的选择器回退。[文档和裁切](../tests/stage2-desktop/check-doc-tools-paths.py) 核对文件内容与实际显示边界。[程序关联](../tests/stage2-desktop/check-open-paths.py) 使用原版 assoc.ini 和独立工作目录。[启动及驱动](../tests/stage2-desktop/check-startup-paths.py) 记录加载服务句柄和实际应答。[进程及线程](../tests/stage2-desktop/check-task-tools-paths.py) 通过独立负载核对线程生存期和重新启动。[指针工具](../tests/stage2-desktop/check-pointer-tools-paths.py) 逐像素核对放大结果并注入 USB 数字小键盘输入。[日历和颜色对话框](../tests/stage2-desktop/check-calendar-color-paths.py) 测试原路径和共享区。[快捷键和虚拟键盘](../tests/stage2-desktop/check-key-tools-paths.py) 通过独立程序记录收到的参数和按键。[电源和 RAM 盘](../tests/stage2-desktop/check-power-tools-paths.py) 核对保存结果及失败时的关机保护。[皮肤和配色](../tests/stage2-desktop/check-skin-tools-paths.py) 使用三次启动核对应用、持久化及独立配色。[监控和磁盘诊断](../tests/stage2-desktop/check-monitor-tools-paths.py) 核对持续运行和报告回读。[设置和屏保](../tests/stage2-desktop/check-setup-tools-paths.py) 运行完整的空闲周期。
 
-### 共用设置的 C-- 和媒体程序
+### C-- 和媒体程序
 
 | 路径 | 验证行为 | 结果 |
 | --- | --- | --- |
@@ -181,6 +189,13 @@
 | `/KOLIBRIOS/UTILS/APPEARANCE` | 加载原版屏保超时，拖动滑块保存为一分钟，冷启动复核 | 通过 |
 | `/SYS/MEDIA/KIV` | 命令行指定平铺，独立核对壁纸像素和重新启动所需的程序及参数 | 通过 |
 | `/SYS/FILE MANAGERS/EOLITE` | 使用带空格的原路径启动，F10 切换大图标与字号，核对 APP.INI 和重启后状态 | 通过 |
+| `/SYS/DEVELOP/DIFF` | 比对 CRLF 和 LF 文件，检查第 10001 行差异，重读失败保留两侧结果，成功后刷新 | 通过 |
+| `/SYS/DEVELOP/CLIPVIEW` | Ctrl+C 恢复历史条目并保留格式和编码，测试原始数据和从原路径调用 HEED、TINYPAD、CEDIT | 通过 |
+| `/SYS/APP_PLUS` | 等待 SEARCHAP 延迟挂载，检查无附加卷时的提示和继续打开选项 | 通过 |
+| `/SYS/SYSPANEL` | 读取原版配置，通过 /k 启动带空格和逗号参数的外部程序，使用相对路径启动 BARSCFG | 通过 |
+| `/SYS/BARSCFG` | 调整任务栏和 Docky，核对原版 INI、F5 重载、快捷方式保留和只读保护 | 通过 |
+
+[比对和剪贴板](../tests/stage2-desktop/check-developer-extras-paths.py)与[面板工具](../tests/stage2-desktop/check-panel-extras-paths.py)分别验证上述五项。
 
 [联合测试](../tests/stage2-desktop/check-preferences-paths.py)移除四个程序的短别名，在同一卷放置不同内容的两份 SYSTEM.INI。原版配置的前缀超过 16 KiB。核对修改保留注释、无关节以及备用配置的原始内容。
 
@@ -188,7 +203,7 @@
 
 完成开发构建后，可运行 `python3 tools/check-develop-workflows.py --group all --bin-dir build/fasm2 --jobs 2`。默认从同级 `kolibrios` 仓库读取原版参考文件。指定其他目录时，将 `K64_KTCC_REFERENCE` 指向相同目录结构中的 `programs/develop/ktcc`，保留 `data/common` 下的对象和原版 libunicode 源码。测试不需要制作真机镜像。
 
-脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 17 个专项，`--group preferences` 跑 1 个联合专项，`--group all` 跑全部 37 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
+脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 17 个专项，`--group preferences` 跑 1 个联合专项，`--group extras` 跑 2 个专项，`--group all` 跑全部 39 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
 
 ## 逐项验收记录
 
@@ -231,7 +246,7 @@
 | 应用 | 网页与 FTP 服务 | 通过 | webview ftpd |
 | 应用 | 桌面外观、图标和快捷键 | 通过 | appearance icon-drag classic-hotkeys |
 | 应用 | 成组游戏交互抽验 | 通过 | tanks-rforces-fara lasertank-bomber stock-games |
-| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，76/243 有指定操作记录 |
+| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，81/243 有指定操作记录 |
 | 应用 | 原版非固定安装目标逐项核对 | 待验 | 手工，简单 FASM 规则还有 10 个名称未匹配 |
 | 应用 | 原版配置、文件格式与跨程序调用逐项比对 | 待验 | 手工，缺完整行为矩阵 |
 | NEC8 | 真机经 Ventoy 进入桌面 | 通过 | 手工，用户反馈已启动并提供桌面照片 |
@@ -251,5 +266,7 @@
 ### 导出可核查的明细
 
 运行 `python3 -B tools/porting-score.py --remaining --export-paths build/porting-paths.csv --export-checks build/porting-checks.csv`。第一份 CSV 包含 243 个原版目标的安装位置、指定操作和对应脚本。第二份 CSV 包含 50 项验收结果和证据。加上 `--logs` 和完整的 Actions 日志 ZIP 时，自动验收行附带提交版本、失败及缺失的检查。手工行沿用最近记录。CI 的 `porting-score` 检查核对分组总数、逐项清单与复验脚本的对应关系。运行具体脚本的结果另计。
+
+保留前一轮导出的路径 CSV 后，运行 `python3 -B tools/porting-score.py --compare-paths build/previous-paths.csv --export-paths build/porting-paths.csv`。程序会先确认两轮的原版路径集合完全一致，再列出新增、移除、净变化和覆盖率的百分点变化。这里统计每条路径是否已有指定操作记录，同一路径增加更多操作时不重复计数。
 
 提供完整日志时，路径 CSV 还列出对应 CI 检查名、同名专项结果和版本。每个路径关联的检查全部成功才记为通过，任一失败记为失败，其余按缺检查或无专项区分。旧提交中的同名脚本可能覆盖不同操作，因此这列只用于追查对应版本的回归情况，不更改本地操作记录或 50 项验收得分。

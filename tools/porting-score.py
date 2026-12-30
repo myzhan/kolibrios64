@@ -81,7 +81,31 @@ def suite_outcome(names, checks):
     return '通过'
 
 
-def path_coverage(rows, show_remaining, export_paths=None, checks=None, revision=''):
+def compare_paths(previous, targets, covered):
+    with previous.open(encoding='utf-8-sig', newline='') as source:
+        reader = csv.DictReader(source)
+        if not {'原版安装路径', '原路径操作记录'} <= set(reader.fieldnames or ()):
+            raise ValueError('请使用 --export-paths 导出的 CSV')
+        old = {}
+        for row in reader:
+            path = row['原版安装路径']
+            state = row['原路径操作记录']
+            if path in old or state not in ('通过', '未记录'):
+                raise ValueError(f'重复路径或无效操作记录 {path}')
+            old[path] = state == '通过'
+    if old.keys() != targets.keys():
+        raise ValueError(f'两轮原版安装路径不同，无法同口径比较 {sorted(old.keys() ^ targets.keys())}')
+    before = {path for path, passed in old.items() if passed}
+    delta = len(covered) - len(before)
+    print(f'原路径操作记录 {len(before)}/{len(targets)} → {len(covered)}/{len(targets)}  '
+          f'净变化 {delta:+d} 项  {100*delta/len(targets):+.1f} 个百分点')
+    for label, paths in [('新增记录', covered.keys() - before), ('移除记录', before - covered.keys())]:
+        print(f'  {label} {len(paths)}')
+        for path in sorted(paths):
+            print('   ', path)
+
+
+def path_coverage(rows, show_remaining, export_paths=None, checks=None, revision='', previous_paths=None):
     """Keep the install map, guest checks and v1 score on separate denominators."""
     with TABLE.with_name('PROGRAM-PATHS.csv').open(newline='') as source:
         entries = list(csv.DictReader(source))
@@ -161,6 +185,12 @@ def path_coverage(rows, show_remaining, export_paths=None, checks=None, revision
         if show_remaining or passed:
             print(f'  {group}  {fraction}  {percent}  未记录 {missing}')
 
+    unmapped = sum(not value for value in targets.values())
+    print(f'已记录 {len(covered)}  已映射待核对 {len(targets)-unmapped-len(covered)}  '
+          f'未映射 {unmapped}  对应复验专项 {len(suites)}')
+    if previous_paths:
+        compare_paths(previous_paths, targets, covered)
+
     # Older runs may use earlier versions of the same script. Report
     # matching job names separately, never backfill the local evidence.
     outcomes = {path: suite_outcome(jobs.get(path), checks) for path in targets}
@@ -195,6 +225,8 @@ def main():
     parser.add_argument('--logs', type=Path, help='Actions log ZIP or extracted directory')
     parser.add_argument('--compare-logs', type=Path, help='previous complete run to compare with --logs')
     parser.add_argument('--remaining', action='store_true', help='list failed and unverified acceptance items')
+    parser.add_argument('--compare-paths', type=Path, metavar='CSV',
+                        help='compare recorded operations with an earlier --export-paths CSV')
     parser.add_argument('--export-paths', type=Path, metavar='CSV',
                         help='export installed paths and recorded local QEMU workflows')
     parser.add_argument('--export-checks', type=Path, metavar='CSV',
@@ -276,7 +308,7 @@ def main():
     if args.remaining:
         for index, row in enumerate(sorted(remaining), 1):
             print(f'{index:2}.', *row)
-    path_coverage(rows, args.remaining, args.export_paths, checks, revision)
+    path_coverage(rows, args.remaining, args.export_paths, checks, revision, args.compare_paths)
     if args.export_checks:
         with args.export_checks.open('w', encoding='utf-8-sig', newline='') as stream:
             out = csv.writer(stream)
