@@ -51,6 +51,10 @@ static int path(char *dst, const char *value) {
     return copy(dst+5,4091,value);
 }
 
+// A settings-only file can turn off the dock without losing any saved pins.
+// Keep a complete, disabled stock layout importable on its first boot.
+enum { INVALID_DOCK, IMPORT_DOCK, STOP_DOCK };
+
 // The loader provides zeroed storage and one spare byte at data[size].
 int parse_dock(char *data, unsigned long size, struct Dock *out) {
     char *p = data, *end = data+size;
@@ -110,5 +114,6 @@ int parse_dock(char *data, unsigned long size, struct Dock *out) {
     }
     for (unsigned i = 0; i < out->count; ++i)
         if (!out->pins[i].path[0]) return 0;
-    return out->count != 0;
+    if (out->count) return IMPORT_DOCK;
+    return out->edge == 0 ? STOP_DOCK : INVALID_DOCK;
 }

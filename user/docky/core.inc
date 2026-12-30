@@ -28,9 +28,8 @@ docky_LBB0_4:
         add r14, rsi
         mov rax, 9433728075
         mov qword[rbx], rax
-        lea rax, [rbx + 16]
-        mov qword[rbp - 64], rax
-        mov qword[rbp - 48], 0
+        xor eax, eax
+        mov qword[rbp - 48], rax
 docky_LBB0_5:
         mov r13, rdi
         cmp rdi, r14
@@ -89,7 +88,7 @@ docky_LBB0_20:
 docky_LBB0_27:
         xor r12d, r12d
         cmp byte[r15], 0
-        jne docky_LBB0_56
+        jne docky_LBB0_58
         mov byte[r15 - 1], 0
         call trim
         mov r15, rax
@@ -102,18 +101,17 @@ docky_LBB0_27:
         test eax, eax
         jne docky_LBB0_5
         cmp byte[r15], 0
-        je docky_LBB0_56
+        je docky_LBB0_58
         mov eax, dword[rbx + 12]
         cmp rax, 15
-        ja docky_LBB0_56
+        ja docky_LBB0_58
         lea ecx, [rax + 1]
         mov dword[rbx + 12], ecx
         imul rax, rax, 8232
-        mov rcx, qword[rbp - 64]
-        lea rdx, [rcx + rax]
-        mov qword[rbp - 48], rdx
-        lea rdi, [rcx + rax]
-        add rdi, 8
+        lea rcx, [rbx + rax]
+        add rcx, 16
+        mov qword[rbp - 48], rcx
+        lea rdi, [rbx + rax + 24]
         push 32
         pop rsi
         mov rdx, r15
@@ -121,7 +119,7 @@ docky_LBB0_27:
         mov rdi, r13
         test eax, eax
         jne docky_LBB0_5
-        jmp docky_LBB0_56
+        jmp docky_LBB0_58
 docky_LBB0_32:
         mov byte[rdi - 1], 0
         call trim
@@ -143,7 +141,7 @@ docky_LBB0_32:
         cmp r12d, 47
         je docky_LBB0_44
         test r12d, r12d
-        je docky_LBB0_56
+        je docky_LBB0_58
         mov r15, rdx
         cmp byte[r15 + 1], 58
         jne docky_LBB0_45
@@ -162,12 +160,13 @@ docky_LBB0_33:
         mov rdi, r12
         call number
         mov dword[rbx + 4], eax
-        mov qword[rbp - 48], 0
+        xor ecx, ecx
+        mov qword[rbp - 48], rcx
         mov rdi, r13
         mov r12d, 0
         cmp eax, 4
         jbe docky_LBB0_5
-        jmp docky_LBB0_56
+        jmp docky_LBB0_58
 docky_LBB0_49:
         mov rdi, r15
         lea rsi, [docky_L_str_5]
@@ -216,17 +215,18 @@ docky_LBB0_37:
         call number
         cmp eax, 1
         ja docky_LBB0_48
-        cmp r12d, 1
+        xor ecx, ecx
+        test r12d, r12d
+        sete cl
         push -2
         pop rdx
-        sbb edx, 0
+        sub edx, ecx
         and edx, dword[rbx + 8]
-        xor r12b, 1
-        mov ecx, r12d
         shl eax, cl
         or eax, edx
         mov dword[rbx + 8], eax
-        mov qword[rbp - 48], 0
+        xor eax, eax
+        mov qword[rbp - 48], rax
         mov rdi, r13
         jmp docky_LBB0_5
 docky_LBB0_51:
@@ -272,7 +272,7 @@ docky_LBB0_7:
         jne docky_LBB0_7
 docky_LBB0_48:
         xor r12d, r12d
-docky_LBB0_56:
+docky_LBB0_58:
         mov eax, r12d
         add rsp, 24
         pop rbx
@@ -283,10 +283,17 @@ docky_LBB0_56:
         pop rbp
         ret
 docky_LBB0_55:
-        xor r12d, r12d
         test eax, eax
-        setne r12b
-        jmp docky_LBB0_56
+        je docky_LBB0_57
+        push 1
+        pop r12
+        jmp docky_LBB0_58
+docky_LBB0_57:
+        xor r12d, r12d
+        cmp dword[rbx + 4], 0
+        sete r12b
+        add r12d, r12d
+        jmp docky_LBB0_58
 trim:
         push rbp
         mov rbp, rsp
@@ -354,20 +361,19 @@ docky_LBB2_5:
 copy:
         push rbp
         mov rbp, rsp
-        mov eax, esi
-        dec rax
-        xor ecx, ecx
+        dec esi
+        xor eax, eax
 docky_LBB3_1:
-        mov sil, byte[rdx + rcx]
-        test sil, sil
+        mov cl, byte[rdx + rax]
+        test cl, cl
         je docky_LBB3_5
-        cmp eax, ecx
+        cmp esi, eax
         je docky_LBB3_3
-        mov byte[rdi + rcx], sil
-        inc rcx
+        mov byte[rdi + rax], cl
+        inc rax
         jmp docky_LBB3_1
 docky_LBB3_5:
-        mov byte[rdi + rcx], 0
+        mov byte[rdi + rax], 0
         push 1
         pop rax
         jmp docky_LBB3_6

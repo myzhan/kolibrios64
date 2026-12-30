@@ -3,7 +3,7 @@
 #include <string.h>
 #include "docky.c"
 
-static char input[65537];
+static char input[160*1024+1];
 static struct Dock dock;
 
 static int parse(const char *text) {
@@ -24,6 +24,9 @@ int main(void) {
     assert(!strcmp(dock.pins[0].path,"/SYS/media/midamp"));
     assert(!strcmp(dock.pins[1].path,"1:/My App"));
     assert(!strcmp(dock.pins[2].path,"/SYS/@VOLUME"));
+    assert(parse("[@]\nlocation=0") == STOP_DOCK);
+    assert(parse("[@]\nlocation=0\n[Pin]\npath=setup") == IMPORT_DOCK);
+    assert(!parse("[@]\nlocation=1"));
     assert(!parse("[@]\nlocation=5\n[X]\npath=test"));
     assert(!parse("[X]\npath=test\nicon=131"));
     assert(!parse("[X]\npath=test\n$=2"));
