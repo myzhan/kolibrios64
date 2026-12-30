@@ -12,13 +12,15 @@ ORIGINAL = ROOT.parent/'kolibrios/programs/other/PasswordGen/passwordgen.c'
 
 
 def check(work, bin_dir, require_upstream):
-    extra = {'/CLIP.C': HERE/'ktcc-clipboard.c'}
+    extra = {'/CLIP.C': HERE/'ktcc-clipboard.c', '/FRAME.C': HERE/'ktcc-clip-capture.c'}
     commands = [
         ('-c /clip.c -o /clip.o', None),
         ('/clip.o -o /clip.bin', None),
         ('!/clip.bin write', b'clipboard producer OK'),
         ('!/clip.bin read', b'clipboard consumer OK'),
         ('!/clip.bin limits', b'clipboard limits OK'),
+        ('/frame.c -o /frame.bin', None),
+        ('!/frame.bin', b'4K clipboard OK'),
     ]
     if ORIGINAL.is_file():
         # Extract just the original clipboard helper. Supply its application
@@ -46,9 +48,10 @@ int main(void) {
                          ('!/clip.bin original', b'original clipboard writer OK')])
     elif require_upstream:
         raise FileNotFoundError(ORIGINAL)
-    answers = suite['run_batch'](work, bin_dir, extra, [cmd for cmd, _ in commands])
-    for (cmd, message), (status, log) in zip(commands, answers):
+    answers = suite['run_batch'](work, bin_dir, extra, [cmd for cmd, _ in commands], memory=512)
+    for (cmd, message), (status, log) in zip(commands, answers, strict=True):
         assert status == 0 and (not message or message in log), (cmd, status, log)
+    print('PASS 4K capture, all 8294400 pixels, subrectangles, foreign owner, low-memory rollback, 24883228-byte round trip')
     print('PASS KTCC object link, cross-process history, typed snapshots and private copies')
     print('PASS text encodings, block selection, image headers, raw binary, 8 MiB and 1024 slots')
     if ORIGINAL.is_file():

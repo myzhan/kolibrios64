@@ -1747,6 +1747,13 @@ Use the public wrappers when porting the original C applications.
   before accessing the private copy. Release a successful copy with
   `_ksys_free`. Native history publication leaves no application-owned
   lock to recover, so `_ksys_clip_unlock` returns -1.
+  Image slots accept up to 64 MiB including the image header. Other
+  payloads retain the 8 MiB limit. After a successful screen capture
+  (`k64_call(13,12,0,0,0)`), `k64_clip_capture(x,y,width,height)` stores
+  a rectangle as top-down BGR24 with a 28-byte header. Use four zeros
+  for the entire snapshot. The call returns zero on success or a negative
+  error. The owner can take more crops until it releases the snapshot
+  with `k64_call(13,14,0,0,0)` or exits. Published images remain valid.
 - Keep the full `long` PID or TID for remote window operations. Slot
   numbers can be reused. Restoring a window leaves focus unchanged.
 - `_ksys_get_memory_info` returns the total page count or -1. Its record

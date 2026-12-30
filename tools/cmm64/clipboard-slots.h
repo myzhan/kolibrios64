@@ -10,7 +10,7 @@ static addr cmm_clip_slot(dword index,bool latest) {
     if (index>=(dword)count) return 0;
     CmmClipMeta meta;
     long n=cmm_clip_read(index,0,0,revision,&meta);
-    if (n<=0 || n>8*1024*1024) return 0;
+    if (n<=0 || n>(meta.type==1 ? 64 : 8)*1024*1024) return 0;
     bool text=meta.type==0 || meta.type==4;
     if (latest && (!text || n>3*65535)) return 0;
     dword offset=text ? 12 : 8;

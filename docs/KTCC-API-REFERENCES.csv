@@ -15,10 +15,10 @@ _ksys_center_mouse,user/ktcc/include/sys/gui.h,ktcc-mouse.c
 _ksys_change_window,user/ktcc/include/sys/gui.h,ktcc-drawing.c
 _ksys_check_event,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-buf2d.c ktcc-events.c ktcc-keyboard.c
 _ksys_clear_window_title,user/ktcc/include/sys/gui.h,ktcc-drawing.c
-_ksys_clip_get,user/ktcc/include/sys/clipboard.h,ktcc-clipboard.c
-_ksys_clip_num,user/ktcc/include/sys/clipboard.h,ktcc-clipboard.c
-_ksys_clip_pop,user/ktcc/include/sys/clipboard.h,ktcc-clipboard.c
-_ksys_clip_set,user/ktcc/include/sys/clipboard.h,ktcc-clipboard.c
+_ksys_clip_get,user/ktcc/include/sys/clipboard.h,ktcc-clip-capture.c ktcc-clipboard.c
+_ksys_clip_num,user/ktcc/include/sys/clipboard.h,ktcc-clip-capture.c ktcc-clipboard.c
+_ksys_clip_pop,user/ktcc/include/sys/clipboard.h,ktcc-clip-capture.c ktcc-clipboard.c
+_ksys_clip_set,user/ktcc/include/sys/clipboard.h,ktcc-clip-capture.c ktcc-clipboard.c
 _ksys_clip_unlock,user/ktcc/include/sys/clipboard.h,ktcc-clipboard.c
 _ksys_create_thread,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-events.c ktcc-keyboard.c ktcc-tcclib.c ktcc-terminate.c ktcc-thread-stack.c ktcc-window.c
 _ksys_create_window,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-blitter.c ktcc-buf2d.c ktcc-drawing.c ktcc-drawlimits.c ktcc-inputbox.c ktcc-keyboard.c ktcc-mouse.c ktcc-msgbox.c ktcc-power.c ktcc-ramdisk.c ktcc-window.c
@@ -26,7 +26,7 @@ _ksys_debug_putc,user/ktcc/include/sys/ksys.h,ktcc-memory64.c
 _ksys_debug_puts,user/ktcc/include/sys/gui.h,ktcc-tmpdisk.c
 _ksys_define_button,user/ktcc/include/sys/gui.h,ktcc-drawing.c
 _ksys_del_sys_hotkey,user/ktcc/include/sys/keyboard.h,ktcc-keyboard.c
-_ksys_delay,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-box-archive.c ktcc-drawing.c ktcc-keyboard.c ktcc-mouse.c ktcc-terminate.c ktcc-window.c
+_ksys_delay,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-box-archive.c ktcc-clip-capture.c ktcc-drawing.c ktcc-keyboard.c ktcc-mouse.c ktcc-terminate.c ktcc-window.c
 _ksys_delete_button,user/ktcc/include/sys/gui.h,ktcc-drawing.c
 _ksys_delete_cursor,user/ktcc/include/sys/mouse.h,ktcc-mouse.c
 _ksys_dlopen,user/ktcc/include/sys/dll.h,ktcc-dll.c
@@ -40,7 +40,7 @@ _ksys_draw_pixel,user/ktcc/include/sys/gui.h,ktcc-drawing.c
 _ksys_draw_text,user/ktcc/include/sys/gui.h,ktcc-box-archive.c ktcc-drawing.c
 _ksys_driver_control,user/ktcc/include/sys/ksys.h,ktcc-tmpdisk.c
 _ksys_end_draw,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-blitter.c ktcc-buf2d.c ktcc-drawing.c ktcc-drawlimits.c ktcc-inputbox.c ktcc-mouse.c ktcc-msgbox.c ktcc-ramdisk.c ktcc-window.c
-_ksys_exec,user/ktcc/include/sys/file.h,ktcc-file.c ktcc-sqlite.c ktcc-terminate.c
+_ksys_exec,user/ktcc/include/sys/file.h,ktcc-clip-capture.c ktcc-file.c ktcc-sqlite.c ktcc-terminate.c
 _ksys_exit,user/ktcc/include/sys/gui.h,ktcc-tcclib.c ktcc-window.c
 _ksys_file_create,user/ktcc/include/sys/file.h,ktcc-dirkey.c ktcc-file.c
 _ksys_file_delete,user/ktcc/include/sys/file.h,ktcc-file.c
@@ -51,7 +51,7 @@ _ksys_file_rename,user/ktcc/include/sys/file.h,ktcc-file.c
 _ksys_file_write,user/ktcc/include/sys/file.h,ktcc-dirkey.c ktcc-file.c
 _ksys_file_write_file,user/ktcc/include/sys/file.h,ktcc-file.c
 _ksys_focus_window,user/ktcc/include/sys/window.h,ktcc-window.c
-_ksys_free,user/ktcc/include/sys/ksys.h,ktcc-clipboard.c ktcc-events.c ktcc-filenames.c ktcc-mouse.c ktcc-shm.c
+_ksys_free,user/ktcc/include/sys/ksys.h,ktcc-clip-capture.c ktcc-clipboard.c ktcc-events.c ktcc-filenames.c ktcc-mouse.c ktcc-shm.c
 _ksys_futex_create,user/ktcc/include/sys/futex.h,mutex-probe.c
 _ksys_futex_destroy,user/ktcc/include/sys/futex.h,mutex-probe.c
 _ksys_futex_wait,user/ktcc/include/sys/futex.h,mutex-probe.c
@@ -74,7 +74,7 @@ _ksys_get_mouse_eventstate,user/ktcc/include/sys/gui.h,ktcc-box-archive.c
 _ksys_get_mouse_pos,user/ktcc/include/sys/gui.h,ktcc-box-archive.c ktcc-drawlimits.c ktcc-mouse.c
 _ksys_get_mouse_wheels,user/ktcc/include/sys/gui.h,ktcc-mouse.c
 _ksys_get_ns_count,user/ktcc/include/sys/ksys.h,ktcc-streams.c
-_ksys_get_ram_size,user/ktcc/include/sys/ksys.h,ktcc-memory64.c ktcc-shm.c
+_ksys_get_ram_size,user/ktcc/include/sys/ksys.h,ktcc-clip-capture.c ktcc-memory64.c ktcc-shm.c
 _ksys_get_skin_height,user/ktcc/include/sys/gui.h,ktcc-drawing.c
 _ksys_get_system_colors,user/ktcc/include/sys/gui.h,ktcc-drawing.c
 _ksys_get_thread_slot,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-events.c ktcc-terminate.c ktcc-thread-stack.c ktcc-window.c

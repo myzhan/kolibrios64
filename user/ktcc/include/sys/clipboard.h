@@ -15,6 +15,16 @@ enum KSYS_CLIP_TYPES {
     KSYS_CLIP_FILES = 3, KSYS_CLIP_TEXT_BLOCK = 4
 };
 #define KSYS_CLIP_MAX_BYTES (8*1024*1024)
+#define KSYS_CLIP_MAX_IMAGE_BYTES (64*1024*1024)
+
+/* Publish a BGR24 rectangle of the current process's existing capture.
+ * All zero arguments select the whole capture. Preserve the snapshot
+ * for subsequent crops or file saves. */
+static inline long k64_clip_capture(unsigned x, unsigned y, unsigned w, unsigned h)
+{
+    if ((x | y | w | h) > 65535u) return -1;
+    return k64_call(13, 223, x | (y << 16), w | (h << 16), 0);
+}
 
 static inline int _ksys_clip_num(void)
 {
@@ -56,7 +66,8 @@ static inline char *_ksys_clip_get(int n)
     if (count < 0) return (char *)-1;
     if (n < 0 || n >= count) return (char *)1;
     long bytes = k64_clip_read(n, NULL, 0, revision, meta);
-    if (bytes <= 0 || bytes > KSYS_CLIP_MAX_BYTES || meta[0] > KSYS_CLIP_TEXT_BLOCK)
+    if (bytes <= 0 || meta[0] > KSYS_CLIP_TEXT_BLOCK ||
+        bytes > (meta[0] == KSYS_CLIP_IMAGE ? KSYS_CLIP_MAX_IMAGE_BYTES : KSYS_CLIP_MAX_BYTES))
         return (char *)1;
     int text = meta[0] == KSYS_CLIP_TEXT || meta[0] == KSYS_CLIP_TEXT_BLOCK;
     unsigned prefix = text ? 12 : meta[0] == KSYS_CLIP_IMAGE ? 0 : 8;
@@ -83,12 +94,12 @@ static inline char *_ksys_clip_get(int n)
 static inline int _ksys_clip_set(int n, char *buffer)
 {
     uint32_t type, encoding;
-    if (n <= 8 || n > KSYS_CLIP_MAX_BYTES + 12 ||
+    if (n <= 8 || n > KSYS_CLIP_MAX_IMAGE_BYTES ||
         (uintptr_t)buffer < 4096 || (uintptr_t)buffer > (uintptr_t)-1 - (unsigned)n)
         return 1;
     memcpy(&type, buffer + 4, 4);
     if (type == KSYS_CLIP_TEXT || type == KSYS_CLIP_TEXT_BLOCK) {
-        if (n <= 12) return 1;
+        if (n <= 12 || n - 12 > KSYS_CLIP_MAX_BYTES) return 1;
         memcpy(&encoding, buffer + 8, 4);
         if (encoding > KSYS_CLIP_KOI8R) return 1;
         return k64_call(13, type == KSYS_CLIP_TEXT ? 131 : 206,
@@ -98,8 +109,7 @@ static inline int _ksys_clip_set(int n, char *buffer)
         if (n - 8 > KSYS_CLIP_MAX_BYTES) return 1;
         return k64_call(13, 6, (long)(buffer + 8), n - 8, type) != 0;
     }
-    if (type != KSYS_CLIP_IMAGE || n > KSYS_CLIP_MAX_BYTES ||
-        !__ksys_clip_image(buffer, n)) return 1;
+    if (type != KSYS_CLIP_IMAGE || !__ksys_clip_image(buffer, n)) return 1;
     uint32_t length;
     memcpy(&length, buffer, 4);
     if (length == (unsigned)n)
