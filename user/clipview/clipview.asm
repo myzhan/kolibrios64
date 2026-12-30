@@ -20,6 +20,7 @@ include '../common/process.inc'
 include '../common/tmpdisk.inc'
 include '../common/volumes.inc'
 include '../common/screen.inc'
+include '../common/keyboard-layout.inc'
 
 virtual at 0x100600000
 frame rq 1
@@ -124,9 +125,14 @@ spawn_editor:
         ret
 
 read_scan:
-        mov     eax,SYS_READ_KEY
+        mov     edi,SYSTEM_READ_KEY_EVENT
+        mov     eax,SYS_SYSTEM
         syscall
         mov     eax,edx
+        test    r9b,INPUT_ACTIVITY_CTRL
+        jz      .out
+        or      eax,0x200
+.out:
         ret
 poll_press:
         mov     edi,POLL_CLIENT

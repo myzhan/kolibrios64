@@ -23,7 +23,8 @@ enum { SLOT_DATA_TYPE_TEXT, SLOT_IMAGE, SLOT_RAW, SLOT_FILES, SLOT_BLOCK };
 #define IS_TEXT(t) ((t)==SLOT_DATA_TYPE_TEXT || (t)==SLOT_BLOCK)
 enum { LIST_VIEW, TEXT_VIEW, HEX_VIEW, IMAGE_VIEW };
 enum { KEY_EVENT=1, POINTER_EVENT=2, WHEEL_EVENT=8, REDRAW_EVENT=2048, CLIP_EVENT=16384 };
-enum { PGUP=0x149, PGDN=0x151, F4=0x3e, F5=0x3f };
+enum { PGUP=0x149, PGDN=0x151, F4=0x3e, F5=0x3f, CTRL_C=0x22e };
+enum { PUSH=6, PUSH_TEXT=131, PUSH_BLOCK=206 };
 
 struct LIST {
     int count, first, visible, anchor;
@@ -151,8 +152,7 @@ int SelectList_DrawLine(int i)
     draw_text(232, yyy, INK, line_text);
     // Clip the preview before drawing the two stock per-slot actions.
     DrawBar(TEXT_X-8,yyy,VIEW_W-TEXT_X+8,LINE_H,0x182532);
-    if (IS_TEXT(cdata.type))
-        draw_text(TEXT_X,yyy,TITLE,"TEXT");
+    draw_text(TEXT_X,yyy,TITLE,"TEXT");
     draw_text(HEX_X,yyy,TITLE,"HEX");
     return 1;
 }
@@ -238,6 +238,7 @@ void DrawWindowContent()
         ClipViewSelectListDraw();
         if (message) draw_text(24,frame_h-20,TITLE,message);
     } else {
+        draw_text(VIEW_W-176,14,TITLE,"Ctrl+C Copy again");
         draw_text(24,37,MUTED,cdata.type == SLOT_IMAGE ? image_hint :
                   "Tab: Text / Hex   Page Up / Down: Scroll   Esc: Back");
         if (mode == IMAGE_VIEW) ImagePreview();
@@ -344,11 +345,19 @@ void Preview(int slot_id)
     DrawWindowContent();
 }
 
+// Prefer the original distribution layout. Keep compatibility with older
+// minimal images containing only /PROGRAMS shortcuts.
+long Launch(const char *original, const char *fallback, const char *params)
+{
+    long result=spawn_editor(original,params);
+    if (result==-3) result=spawn_editor(fallback,params);
+    return result;
+}
+
 void OpenEditor(int key)
 {
     if (!IS_TEXT(cdata.type) || cdata.size > cedit_limit) return;
-    const char *path = key == F5 || cdata.size > tiny_limit ?
-                       "/PROGRAMS/CEDIT.BIN" : "/PROGRAMS/TINYPAD.BIN";
+    int cedit = key == F5 || cdata.size > tiny_limit;
     const char *prefix = "--clipboard ";
     char args[56];
     char *p = args;
@@ -356,22 +365,12 @@ void OpenEditor(int key)
     p = append_number(p, selection);
     *p++ = ' ';
     append_number(p, revision);
-    if (spawn_editor(path, args) < 0) {
+    if (Launch(cedit ? "/SYS/DEVELOP/CEDIT" : "/SYS/TINYPAD",
+               cedit ? "/PROGRAMS/CEDIT.BIN" : "/PROGRAMS/TINYPAD.BIN",args)<0) {
         editor_failed = 1;
         message = "Could not start editor.";
         DrawWindowContent();
     }
-}
-
-void EventOpenAsText(int slot_id)
-{
-    if (!IS_TEXT(cdata.type)) return;
-    if (cdata.size > cedit_limit) {
-        Preview(slot_id);
-        return;
-    }
-    selection = slot_id;
-    OpenEditor(F5);
 }
 
 // Heed opens a complete C-- slot (including its original size/type header).
@@ -401,47 +400,82 @@ int SaveSlotContents(addr data, int size, char *path, qword generation)
     return 0;
 }
 
-void EventOpenAsHex(int slot_id)
+// Original clipview.c exposes both actions on each row. TEXT passes only
+// content and HEX passes the entire slot, including its C-- container.
+// Native CEdit can open real text directly by revision, retaining encoding.
+void OpenSlot(int slot_id, int hex)
 {
-    int header=IS_TEXT(cdata.type) ? 12 : 8;
+    if (!hex && IS_TEXT(cdata.type)) {
+        if (cdata.size>cedit_limit) Preview(slot_id);
+        else {
+            selection=slot_id;
+            OpenEditor(F5);
+        }
+        return;
+    }
+    int header=hex ? (IS_TEXT(cdata.type) ? 12 : 8) : 0;
     int size=cdata.size+header;
-    if (size>HEED_LIMIT) {
-        // The native hex preview can page through larger items than Heed.
-        selection=slot_id;
-        mode=HEX_VIEW;
+    if (size>(hex ? HEED_LIMIT : cedit_limit)) {
+        selection=list.anchor=slot_id;
+        mode=hex ? HEX_VIEW : TEXT_VIEW;
         offset=editor_failed=0;
         DrawWindowContent();
         return;
     }
     long data=resize_heap(size);
     if (data<=0) {
-        message="Not enough memory for HEX.";
+        message="Not enough memory for this slot.";
         DrawWindowContent();
         return;
     }
     char path[64];
     if (clip_read(slot_id,(byte *)(data+header),cdata.size,revision,-1,&cdata)==cdata.size) {
-        ESDWORD[data]=size;
-        ESDWORD[data+4]=header==12 ? (cdata.type==SLOT_BLOCK ? 1 : 0) : cdata.type==SLOT_IMAGE ? 2 : 3;
-        if (header==12) ESDWORD[data+8]=cdata.encoding;
+        if (hex) {
+            ESDWORD[data]=size;
+            ESDWORD[data+4]=header==12 ? (cdata.type==SLOT_BLOCK ? 1 : 0) : cdata.type==SLOT_IMAGE ? 2 : 3;
+            if (header==12) ESDWORD[data+8]=cdata.encoding;
+        }
         if (!(temporary_disk(0)&1)) temporary_disk(2);
         qword generation=media_generation();
         if (!(temporary_disk(0)&1)) message="Could not create temporary disk.";
-        else if (!SaveSlotContents(data,size,path,generation)) message="Could not write temporary HEX file.";
-        else if (spawn_editor("/PROGRAMS/HEED.BIN",path)<0) {
+        else if (!SaveSlotContents(data,size,path,generation)) message="Could not write temporary slot file.";
+        else if (Launch(hex ? "/SYS/DEVELOP/HEED" : "/SYS/DEVELOP/CEDIT",
+                        hex ? "/PROGRAMS/HEED.BIN" : "/PROGRAMS/CEDIT.BIN",path)<0) {
             // Only a successful CREATE_ONLY grants ownership of this path.
             mutate(UNLINK,path,0,0,generation);
-            message="Could not start Heed.";
+            message=hex ? "Could not start Heed." : "Could not start CEdit.";
         }
     } else message="Clipboard item changed.";
     resize_heap(0);
     if (message) DrawWindowContent();
 }
 
+// Promote an older item without deleting any later entries. Use the full
+// revision-checked data and preserve the original type and encoding.
+void CopyAgain()
+{
+    long data=resize_heap(cdata.size);
+    long result=-1;
+    if (data>0) {
+        if (clip_read(selection,(byte *)data,cdata.size,revision,-1,&cdata)==cdata.size) {
+            int operation=cdata.type==SLOT_BLOCK ? PUSH_BLOCK :
+                          cdata.type==SLOT_DATA_TYPE_TEXT ? PUSH_TEXT : PUSH;
+            result=cmm_call(13,operation,data,cdata.size,IS_TEXT(cdata.type) ? cdata.encoding : cdata.type);
+        }
+        resize_heap(0);
+    }
+    mode=LIST_VIEW;
+    if (result>=0) list.anchor=list.count;
+    Refresh();
+    message=result>=0 ? "Copied to the latest clipboard slot." : "Could not copy this clipboard slot.";
+    DrawWindowContent();
+}
+
 void Click(int x, int y)
 {
     if (mode) {
-        if (y >= FOOTER && x >= VIEW_W-200 && x < VIEW_W-24)
+        if (y>=10 && y<34 && x>=VIEW_W-184 && x<VIEW_W-24) CopyAgain();
+        else if (y >= FOOTER && x >= VIEW_W-200 && x < VIEW_W-24)
             OpenEditor(x>=VIEW_W-96 && cdata.size<=tiny_limit ? F5 : F4);
     } else if (y >= LIST_Y && y < LIST_Y + LINE_H*list.visible) {
         if (x<24 || x>=VIEW_W-24) return;
@@ -450,8 +484,7 @@ void Click(int x, int y)
         message=NULL;
         if (x<TEXT_X-8) Preview(slot_id);
         else if (!ReadMetadata(slot_id)) Refresh();
-        else if (x>=HEX_X-8) EventOpenAsHex(slot_id);
-        else EventOpenAsText(slot_id);
+        else OpenSlot(slot_id,x>=HEX_X-8);
     } else if (y >= BUTTON_Y && y < BUTTON_Y+28) {
         x -= 24;
         if (x >= 0 && x < 4*BUTTON_STEP && x%BUTTON_STEP < BUTTON_STEP-8) ListButton(BT_DELETE_LAST+x/BUTTON_STEP);
@@ -461,7 +494,10 @@ void Click(int x, int y)
 void DetailKey(int key)
 {
     int span = RowBytes()*DETAIL_ROWS;
-    if (key == 1) {
+    if (key == CTRL_C) {
+        CopyAgain();
+        return;
+    } else if (key == 1) {
         mode = LIST_VIEW;
     } else if (key == 15) {
         if (mode != HEX_VIEW) mode = HEX_VIEW;
