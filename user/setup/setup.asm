@@ -41,7 +41,8 @@ saved_length rd 1
 code rb 3
 number rb 24
 notice rq 1
-ini rb SETUP_INI_CAP
+style_path rq 1
+ini rb STYLE_INI_CAP+1
 end virtual
 
 start:
@@ -49,7 +50,9 @@ start:
         mov     esi,SETUP_GET
         test    rdi,rdi
         jz      .interactive
-        cmp     dword [rdi],'BOOT'
+        mov     eax,[rdi]
+        or      eax,0x20202020
+        cmp     eax,'boot'
         jne     .interactive
         cmp     byte [rdi+4],0
         jne     .interactive
@@ -303,10 +306,9 @@ apply_settings:
         lea     rax,[applied]
         jmp     report
 save:
-        lea     rdi,[ini_path]
-        lea     rsi,[ini]
-        mov     edx,SETUP_INI_CAP
-        call    load_bounded
+        ; Refresh before editing so concurrent skin / screen saver changes
+        ; survive. Save to the same path that supplied the settings.
+        call    read_style_ini
         cmp     rax,-3                   ; new configuration file
         jne     .check
         xor     eax,eax
@@ -358,7 +360,7 @@ save:
         test    eax,eax
         js      save_failed
         mov     r10d,eax
-        lea     rsi,[ini_path]
+        mov     rsi,[style_path]
         lea     rdx,[ini]
         mov     edi,MUTATE_WRITE_FILE
         mov     eax,11
@@ -377,7 +379,7 @@ edit_low_level:
 store_value:
         lea     rdi,[ini]
         mov     ecx,[saved_length]
-        mov     r9d,SETUP_INI_CAP
+        mov     r9d,STYLE_INI_CAP
         call    ini_store
         mov     [saved_length],eax
         ret
@@ -426,7 +428,7 @@ on_ini db 'on',0
 applied db 'Applied for this session.',0
 saved db 'Settings saved for next boot.',0
 save_error db 'Could not save the settings.',0
-ini_path db '/SETTINGS/SYSTEM.INI',0
+include '../eskin/style-ini.inc'
 ini_section db 'system',0
 language_key db 'language',0
 speaker_key db 'speaker mute',0

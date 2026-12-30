@@ -1,7 +1,9 @@
 ; Read the stock [mouse] and [loaded drivers] settings before the desktop
 ; starts. Same bounded, case-insensitive INI reader as native settings tools.
+; EDX = number of keys. SETUP BOOT restores only the three pointer values.
 desktop_mouse_configure:
         desktop_enter
+        mov     r12d,edx
         mov     r13d,ecx
         xor     ebx,ebx
 .entry:
@@ -34,7 +36,7 @@ desktop_mouse_configure:
         call    input_pointer_config
 .next:
         inc     ebx
-        cmp     ebx,POINTER_SETTING_COUNT
+        cmp     ebx,r12d
         jb      .entry
         desktop_leave
         ret

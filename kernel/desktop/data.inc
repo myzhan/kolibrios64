@@ -110,7 +110,8 @@ desktop_saver_deadline dq 0
 desktop_saver_last     dq 0
 desktop_saver_pid      dq 0
 desktop_saver_program  db FS_PATH_MAX dup 0
-desktop_saver_text     db SETUP_INI_CAP+1 dup 0
+desktop_saver_text     db DESKTOP_SYSTEM_INI_CAP+1 dup 0
+desktop_saver_ready    db 0
 desktop_language       db 0
 desktop_font_height    db 16
 desktop_font_smoothing db 0

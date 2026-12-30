@@ -1,25 +1,56 @@
-; Restore system settings once, before starting desktop applications.
-desktop_setup_restore:
-        desktop_enter
-        mov     r14d,[fs_active_volume]
+; SETUP, @SS and pointer configuration share one bounded read at boot.
+; Probe again on explicit reload so an original installed later takes effect.
+; Only ENOENT permits a fallback. Empty or unreadable originals never do.
+; The caller preserves the active volume and the nonvolatile registers.
+desktop_read_system_ini:
+        sub     rsp,40
+        lea     rcx,[desktop_original_ini]
+        xor     edx,edx
+        call    fs_open
+        cmp     eax,FS_ENOENT
+        jne     .opened
         lea     rcx,[desktop_saver_ini]
         xor     edx,edx
         call    fs_open
+.opened:
         test    eax,eax
-        jnz     .restore_volume
+        jnz     .done
         mov     ebx,edx
         mov     ecx,edx
         lea     rdx,[desktop_saver_text]
-        mov     r8d,SETUP_INI_CAP+1
+        mov     r8d,DESKTOP_SYSTEM_INI_CAP+1
         call    fs_read
         mov     r13d,edx
-        mov     r15d,eax
+        mov     ebp,eax
         mov     ecx,ebx
         call    fs_close
-        test    r15d,r15d
+        mov     eax,ebp
+        test    eax,eax
+        jnz     .done
+        cmp     r13d,DESKTOP_SYSTEM_INI_CAP
+        jbe     .done
+        mov     eax,FS_EINVAL
+.done:
+        add     rsp,40
+        ret
+
+desktop_setup_restore:
+        desktop_enter
+        mov     r14d,[fs_active_volume]
+        call    desktop_read_system_ini
+        test    eax,eax
         jnz     .restore_volume
-        cmp     r13d,SETUP_INI_CAP
-        ja      .restore_volume
+        mov     edx,POINTER_DOUBLE_CLICK+1
+        cmp     byte [desktop_saver_ready],0
+        jne     .mouse
+        ; Parse the untouched file before the skin lookup adds a terminator.
+        call    desktop_saver_parse
+        mov     ecx,r13d
+        call    i2chid_settings
+        mov     edx,POINTER_SETTING_COUNT
+.mouse:
+        mov     ecx,r13d
+        call    desktop_mouse_configure
         lea     rdi,[desktop_saver_text]
         mov     ecx,r13d
         lea     rsi,[setup_section]

@@ -17,7 +17,11 @@ start:
         mov     eax,SYS_SYSTEM
         syscall
         xor     edi,edi
+        ; A missing SYSTEM.INI means there is no configured saver.
+        cmp     rax,-3
+        je      .exit
         test    rax,rax
         setnz   dil
+.exit:
         xor     eax,eax
         syscall

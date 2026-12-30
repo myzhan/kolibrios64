@@ -1,5 +1,6 @@
 ; Native desktop implementation of the @SS idle monitor. Timeout is in
 ; minutes, and every completed input event starts a new idle interval.
+DESKTOP_SYSTEM_INI_CAP = 64*1024   ; ESkin, SkinCfg and Setup
 desktop_touchpad_reload:
         cmp     byte [i2c_online],0
         je      .absent
@@ -11,32 +12,50 @@ desktop_touchpad_reload:
         mov     rax,APP_ENOENT
         ret
 desktop_saver_configure:
-        mov     eax,1
-        jmp     desktop_saver_read
+        ; The initial settings pass loaded the timer. Start counting only
+        ; after the driver has finished configuring the video mode.
+        mov     byte [desktop_saver_ready],1
+        jmp     desktop_saver_reset
 desktop_saver_reload:
         xor     eax,eax
 desktop_saver_read:
         desktop_enter
         mov     r15d,eax
         mov     r14d,[fs_active_volume]
-        lea     rcx,[desktop_saver_ini]
-        mov     r8d,SETUP_INI_CAP+1
-        call    desktop_read_settings
-        cmp     eax,SETUP_INI_CAP
-        ja      .failed
-        mov     r13d,eax
+        call    desktop_read_system_ini
+        mov     ebx,eax
+        test    eax,eax
+        jnz     .failed
         test    r15d,r15d
         jz      .settings
-        mov     ecx,eax
+        mov     ecx,r13d
         call    i2chid_settings
-        cmp     r15d,2
-        jne     .mouse
+        jmp     .ok
+.settings:
+        call    desktop_saver_parse
+        call    desktop_saver_reset
+.ok:
         xor     ebx,ebx
         jmp     .restore
-.mouse:
-        mov     ecx,r13d
-        call    desktop_mouse_configure
-.settings:
+.failed:
+        ; A deleted or oversized file must not repeatedly launch a stale
+        ; program on every desktop tick. An explicit @SS can rearm it.
+        test    r15d,r15d
+        jnz     .restore
+        mov     byte [desktop_saver_program],0
+.restore:
+        test    r14d,r14d
+        js      .done
+        mov     eax,r14d
+        call    fs_select_volume
+.done:
+        movsxd  rax,ebx
+        desktop_leave
+        ret
+
+; R13D is the validated byte count in desktop_saver_text.
+desktop_saver_parse:
+        sub     rsp,40
         mov     qword [desktop_saver_interval],15*60*EVENT_TICKS_PER_SECOND
         mov     byte [desktop_saver_program],0
         lea     rdx,[desktop_saver_key_time]
@@ -68,19 +87,7 @@ desktop_saver_read:
         rep     movsb
         mov     byte [rdi],0
 .reset:
-        call    desktop_saver_reset
-        xor     ebx,ebx
-        jmp     .restore
-.failed:
-        mov     ebx,-1
-.restore:
-        test    r14d,r14d
-        js      .done
-        mov     eax,r14d
-        call    fs_select_volume
-.done:
-        movsxd  rax,ebx
-        desktop_leave
+        add     rsp,40
         ret
 .lookup:
         lea     rdi,[desktop_saver_text]
@@ -154,7 +161,19 @@ desktop_saver_pump:
         jne     .next
         cmp     byte [rcx], 0
         jne     .next
-        mov     rcx, [r10 + 8]
+        ; An original installation may have no /PROGRAMS/*.BIN at all.
+        ; The task loader is asynchronous, so check the original path
+        ; before selecting the legacy alias, not after it returns a PID.
+        sub     rsp,40+FS_STAT_SIZE
+        mov     [rsp+32+FS_STAT_SIZE],r10
+        lea     rcx,[desktop_saver_program]
+        lea     rdx,[rsp+32]
+        call    fs_stat
+        mov     r10,[rsp+32+FS_STAT_SIZE]
+        add     rsp,40+FS_STAT_SIZE
+        cmp     eax,FS_ENOENT
+        jne     .native
+        mov     rcx,[r10+8]
         jmp     .launch
 .next:
         add     r10, 16
@@ -173,6 +192,7 @@ desktop_saver_pump:
 .out:
         ret
 
+desktop_original_ini   db '/SYS/SETTINGS/SYSTEM.INI', 0
 desktop_saver_ini      db '/SETTINGS/SYSTEM.INI', 0
 desktop_saver_section  db 'screensaver', 0
 desktop_saver_key_time db 'timeout', 0
