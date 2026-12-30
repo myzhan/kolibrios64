@@ -64,6 +64,9 @@ app_client_tiles:
         mov     eax,[video_tile_width]
         imul    eax,r13d
         shl     eax,2
+        ; A previously learned translation can turn a multi-megabyte
+        ; client into a few edge strips. Budget lanes for uncached work.
+        sub     eax,[app_motion_omitted]
         call    video_dispatch
         mov     ebx,eax
         xor     r14d,r14d
@@ -72,6 +75,7 @@ app_client_tiles:
         ; A single range avoids locked queue operations on small jobs.
         call    app_tile_range
         mov     eax,[video_tile_gain]
+        mov     edx,[app_motion_gain]
         jmp     .finish
 .parallel:
         mov     [rsp+32],r13d
@@ -83,29 +87,37 @@ app_client_tiles:
         add     ecx,VIDEO_STRIPE_ROWS-1
         shr     ecx,VIDEO_STRIPE_SHIFT
         xor     eax,eax
+        xor     edx,edx
 .sum:
         add     eax,[video_tile_gain+rcx*4-4]
+        add     edx,[app_motion_gain+rcx*4-4]
         dec     ecx
         jnz     .sum
 .finish:
+        cmp     qword [app_motion_record],0
+        je      @f
+        mov     ecx,[app_motion_slot]
+        mov     [app_motion_credit+rcx*4],edx
+@@:
         add     [video_damage_bytes],eax
         call    video_damage_trim
         app_leave
         ret
 
-; R12D:R13D = half-open local row bounds. Charge all inspected pixels
-; to R14D, including unchanged tiles, so helper participation is exact.
+; R12D:R13D = half-open local row bounds. Count assigned pixels
+; in R14D so even helpers that only checked a reuse mask are counted.
 app_tile_range:
         mov     eax,r13d
         sub     eax,r12d
         imul    eax,[video_tile_width]
         lea     r14d,[r14+rax*4]
         app_enter
-        sub     rsp,64
+        sub     rsp,80
         movdqu  [rsp+48],xmm0
         movdqu  [rsp+64],xmm1
         movdqu  [rsp+80],xmm2
         mov     dword [rsp+40],0
+        mov     dword [rsp+112],0
         mov     eax,r12d
         shr     eax,VIDEO_STRIPE_SHIFT
         mov     [rsp+44],eax
@@ -146,7 +158,41 @@ app_tile_range:
         mov     [rsp+32],eax
         mov     dword [rsp+36],-1
         xor     ebx,ebx
+        mov     r8,[app_motion_lookup]
+        mov     r9,[app_motion_record]
+        mov     rcx,r8
+        or      rcx,r9
+        jz      .plain
+        mov     eax,r14d
+        sub     eax,[video_tile_top]
+        mov     ecx,eax
+        shr     ecx,3
+        imul    ecx,[app_motion_pitch]
+        test    r8,r8
+        jz      .record
+        add     r8,rcx
+        jmp     .plain
+.record:
+        cmp     eax,[app_motion_top]
+        jb      .outside
+        cmp     eax,[app_motion_bottom]
+        ja      .outside
+        add     r9,rcx
+        jmp     .plain
+.outside:
+        xor     r9d,r9d
+.plain:
+        mov     [rsp+96],r8
+        mov     [rsp+104],r9
 .tile:
+        mov     r8,[rsp+96]
+        test    r8,r8
+        jz      .compare
+        mov     eax,ebx
+        shr     eax,4
+        bt      dword [r8],eax
+        jc      .retained
+.compare:
         lea     r8,[rsi+rbx*4]
         lea     r9,[rdi+rbx*4]
         mov     edx,[rsp+32]
@@ -189,6 +235,18 @@ app_tile_range:
         dec     edx
         jnz     .short
 .equal:
+        mov     r8,[rsp+104]
+        test    r8,r8
+        jz      .retained
+        cmp     ebx,[app_motion_left]
+        jb      .retained
+        cmp     ebx,[app_motion_right]
+        ja      .retained
+        mov     eax,ebx
+        shr     eax,4
+        bts     dword [r8],eax
+        add     dword [rsp+112],APP_TILE_W*APP_TILE_H*4
+.retained:
         cmp     dword [rsp+36],-1
         je      .next
         call    .run
@@ -221,10 +279,12 @@ app_tile_range:
         mov     eax,[rsp+40]
         mov     ecx,[rsp+44]
         mov     [video_tile_gain+rcx*4],eax
+        mov     eax,[rsp+112]
+        mov     [app_motion_gain+rcx*4],eax
         movdqu  xmm0,[rsp+48]
         movdqu  xmm1,[rsp+64]
         movdqu  xmm2,[rsp+80]
-        add     rsp,64
+        add     rsp,80
         app_leave
         ret
 

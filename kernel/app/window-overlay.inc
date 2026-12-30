@@ -208,3 +208,27 @@ app_overlay_validate:
 .fail:
         stc
         ret
+
+; Both departing and arriving pixels matter. Test each footprint before
+; the circular snapshot reads the new background, without including the
+; space between two disjoint positions. R13D:R14D old, R15D:EBX new.
+app_overlay_drag:
+        app_enter
+        mov     esi,r15d
+        mov     r12d,r13d
+        add     r13d,[app_drag_w]
+        mov     r15d,r14d
+        add     r15d,[app_drag_h]
+        call    app_overlay_touch
+        cmp     byte [app_overlay_kept],1
+        jne     .done
+        mov     r12d,esi
+        mov     r14d,ebx
+        mov     r13d,esi
+        add     r13d,[app_drag_w]
+        mov     r15d,ebx
+        add     r15d,[app_drag_h]
+        call    app_overlay_touch
+.done:
+        app_leave
+        ret

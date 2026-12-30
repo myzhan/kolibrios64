@@ -178,6 +178,7 @@ app_window_unlink:
 
 include 'window-damage.inc'
 include 'window-tiles.inc'
+include 'window-motion.inc'
 include 'window-scale.inc'
 
 ; Repaint the base after a window changes geometry or order. Otherwise
@@ -316,7 +317,7 @@ app_window_flush:
         jne     .full
 .captured:
         mov     rbp,r12
-        call    app_overlay_uncover
+        call    app_overlay_clients
         jc      .full
         cmp     dword [app_drag_moved],0
         je      .held
@@ -336,7 +337,9 @@ app_window_flush:
         call    app_stack_update
         jc      .full
 .drag_draw:
+        call    app_motion_begin
         call    app_window_draw
+        call    app_motion_end
         call    app_replay_track
         jmp     .overlay
 .idle:
@@ -489,6 +492,14 @@ app_window_flush:
 .clear:
         test    rax,rax
         jz      .cleared
+        ; A stationary grab can also receive a client update. Invalidate
+        ; learned translations before consuming the producer's dirty bit.
+        cmp     rax,[app_drag_saved]
+        jne     .consume
+        cmp     byte [rax+window_dirty],0
+        je      .consume
+        mov     dword [app_motion_count],0
+.consume:
         mov     byte [rax+window_dirty],0
         mov     rax,[rax+window_behind]
         jmp     .clear

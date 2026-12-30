@@ -25,6 +25,7 @@ fixture_replay:
         call    app_window_flush
         xor     ebx,ebx
         call    .overlays
+        call    .motion
         mov     rbp,r13
         call    app_window_raise
         call    .compare
@@ -156,6 +157,144 @@ fixture_replay:
         mov     byte [app_window_dirty],1
         app_leave
         ret
+; Use a live grab and a stationary dock. Leave the desktop between
+; steps untouched so the reference cannot silently repair old damage.
+.motion:
+        sub     rsp,40
+        movzx   eax,byte [app_tasks_ready]
+        mov     [rsp+32],eax
+        mov     byte [app_tasks_ready],1
+        mov     dword [desktop_dock+DOCK_EDGE],DOCK_BOTTOM
+        call    desktop_dock_layout
+        mov     byte [dock_visible],1
+        mov     dword [dock_hover_index],-1
+        mov     rdi,[r12+window_pixels]
+        mov     ecx,200*108
+        mov     eax,0x7fe12b34
+        cld
+        rep     stosd
+        mov     [app_window_drag_owner],r12
+        mov     byte [app_window_dirty],1
+        call    app_window_flush
+        cmp     [app_drag_saved],r12
+        jne     .fail
+        cmp     dword [app_overlay_count],1
+        jne     .fail
+        mov     dword [fixture_overlay_paints],0
+        call    .move
+        cmp     dword [app_motion_count],1
+        jne     .fail
+        cmp     dword [app_motion_credit],12*13*16*8*4
+        jne     .fail
+        ; A background client writes under the grab in the same pass.
+        mov     rax,[r13+window_pixels]
+        xor     dword [rax+4],0x3377
+        mov     byte [r13+window_dirty],1
+        call    .move
+        cmp     dword [app_motion_count],1
+        jne     .fail
+        ; A stationary owner update must invalidate both the original
+        ; pixel and its translated position before the next move.
+        mov     rax,[r12+window_pixels]
+        xor     dword [rax+(45*200+61)*4],0xff
+        mov     byte [r12+window_dirty],2
+        mov     dword [r12+window_damage_x],61
+        mov     dword [r12+window_damage_y],45
+        mov     dword [r12+window_damage_x2],62
+        mov     dword [r12+window_damage_y2],46
+        call    app_window_flush
+        cmp     dword [app_motion_count],0
+        jne     .fail
+        call    .move
+        cmp     dword [app_motion_credit],(12*13-1)*16*8*4
+        jne     .fail
+        call    .move
+        ; Repeat the same motion while the foreground changes again.
+        mov     rax,[r12+window_pixels]
+        xor     dword [rax+(90*200+142)*4],0x77
+        mov     byte [r12+window_dirty],1
+        call    .move
+        cmp     dword [app_motion_count],0
+        jne     .fail
+        ; Fill and wrap the four-entry ring with distinct displacements.
+        mov     r14d,1
+.shift:
+        add     [r12+window_left],r14d
+        mov     dword [app_drag_moved],1
+        mov     byte [video_gpu_dirty],0
+        call    app_window_flush
+        inc     r14d
+        cmp     r14d,7
+        jb      .shift
+        cmp     dword [app_motion_count],APP_MOTION_SLOTS
+        jne     .fail
+        cmp     dword [fixture_overlay_paints],0
+        jne     .fail
+        ; Enter and leave the dock. Each endpoint must unpeel it before
+        ; capturing newly covered pixels or restoring the cached ones.
+        mov     dword [r12+window_left],374
+        mov     dword [r12+window_top],594
+        call    .move
+        cmp     dword [fixture_overlay_paints],1
+        jne     .fail
+        mov     dword [r12+window_left],44
+        mov     dword [r12+window_top],78
+        call    .move
+        cmp     dword [fixture_overlay_paints],2
+        jne     .fail
+        mov     dword [desktop_dock+DOCK_EDGE],DOCK_DISABLED
+        call    desktop_dock_update
+        mov     qword [app_window_drag_owner],0
+        call    .compare
+        cmp     qword [app_motion_maps],0
+        jne     .fail
+        mov     rbp,r12
+        lea     rdi,[fixture_tile_pixels]
+        call    .window
+        mov     byte [app_window_dirty],1
+        call    app_window_flush
+        mov     eax,[rsp+32]
+        mov     [app_tasks_ready],al
+        lea     rsi,[.motion_ok]
+        call    com1_puts
+        add     rsp,40
+        ret
+.move:
+        add     dword [r12+window_left],4
+        add     dword [r12+window_top],2
+        mov     dword [app_drag_moved],1
+        mov     byte [video_gpu_dirty],0
+        sub     rsp,40
+        call    app_window_flush
+        cmp     byte [video_gpu_dirty],VIDEO_DIRTY_BANDS
+        jne     .fail
+        cmp     [app_drag_saved],r12
+        jne     .fail
+        ; No old highlight or stale source pixel inside the moving client.
+        mov     rsi,[r12+window_pixels]
+        mov     eax,[r12+window_top]
+        add     eax,APP_WINDOW_TITLE_H
+        imul    eax,[video_canvas_stride]
+        add     rax,[video_canvas_ptr]
+        mov     edi,[r12+window_left]
+        lea     rdi,[rax+rdi*4]
+        mov     edx,108
+        cmp     dword [r12+window_left],378
+        jne     @f
+        mov     edx,740-DOCK_CELL-596-APP_WINDOW_TITLE_H
+@@:
+        cld
+.verify_move:
+        mov     ecx,200
+        repe    cmpsd
+        jne     .fail
+        add     rdi,4*(1024-200)
+        dec     edx
+        jnz     .verify_move
+        add     rsp,40
+        ret
+.motion_ok db 'MOTION-CACHE-OK',13,10,0
+
 ; Exercise the real painters on a changing client. Each .compare checks
 ; every pixel against a fresh desktop and bounds the published damage.
 .overlays:

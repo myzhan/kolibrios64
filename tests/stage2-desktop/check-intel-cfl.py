@@ -178,6 +178,7 @@ def check(work, bin_dir):
          'bcs_poll:\n        video_enter\n        call    fixture_bcs_poll'),
         ('drivers/video/gop-framebuffer.inc', 'video_gop_present:',
          (HERE/'compose-stripes-fixture.inc').read_text()
+         + (HERE/'motion-4k-fixture.inc').read_text()
          + (HERE/'scale-4k-fixture.inc').read_text()
          + (HERE/'regions-4k-fixture.inc').read_text()
          + (HERE/'scaled-stripes-fixture.inc').read_text() + 'video_gop_present:'),
@@ -287,6 +288,8 @@ def check(work, bin_dir):
         sub     edx,64
 @@:
         call    app_window_drag_finish'''),
+        ('app/window-tiles.inc', '.compare:\n        lea     r8,[rsi+rbx*4]',
+         '.compare:\n        lock inc dword [fixture_compared]\n        lea     r8,[rsi+rbx*4]'),
         ('app/window-damage.inc', 'app_client_span:', '''app_client_span:
         mov     eax,r8d
         sub     eax,r10d
@@ -403,6 +406,7 @@ fixture_scale_checked db 0
 fixture_scale_task rb window_tid-window_mode+8
 align 4
 fixture_replay_pixels dd 0
+fixture_compared dd 0
 fixture_draw_frame db CPU_FRAME_SIZE dup 0
 align 16
 fixture_scale_source rd 257*153
@@ -650,6 +654,8 @@ fixture_regs rb 0xc5000'''),
         assert b'CFL-COMPOSE-AP' in trace[burst_at:burst_end], trace[burst_at:burst_end][-800:]
         print('PASS serial/SMP composition, clipping, repeated paint, prior damage, sparse overflow, parallel drag frames',
               trace[burst_at:burst_end].count(b'CFL-COMPOSE-AP'))
+        assert b'MOTION-4K-OK' in trace and b'MOTION-4K-FAIL' not in trace, trace[-700:]
+        print('PASS 3817x997 motion, 29875 cold vs 364 warm tiles, reversal, clipped edges and helper budget')
         assert b'REGIONS-4K-OK' in trace and b'REGIONS-4K-FAIL' not in trace, trace[-700:]
         print('PASS 4K sparse regions, two pixels sample 365 vs 7462320, clipped text, crossed lines and overflow')
         assert b'REPLAY-4K-OK' in trace, trace[-700:]

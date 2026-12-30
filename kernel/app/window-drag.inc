@@ -28,6 +28,7 @@ app_drag_save:
         test    eax,eax
         jnz     .out
 .snapshot:
+        call    app_motion_reserve
         call    app_drag_rect
         mov     [rsp+32],eax
         call    video_readback_rect
@@ -47,6 +48,8 @@ app_drag_rect:
         ret
 
 app_drag_release:
+        mov     qword [app_motion_maps],0
+        mov     dword [app_motion_count],0
         mov     qword [app_drag_saved],0
         mov     rcx,APP_DRAG_VA
         xor     edx,edx
@@ -100,12 +103,24 @@ app_drag_scroll:
         mov     r14d,[app_drag_y]
         mov     r15d,r10d
         mov     ebx,r11d
+        cmp     byte [app_overlay_kept],1
+        jne     .scroll
+        call    app_overlay_drag
+        cmp     byte [app_overlay_kept],2
+        je      .invalid
+.scroll:
         xor     r12d,r12d
         call    app_drag_edges
         xchg    r13d,r15d
         xchg    r14d,ebx
         inc     r12d
         call    app_drag_edges
+        mov     eax,r13d
+        sub     eax,[app_drag_x]
+        mov     [app_motion_dx],eax
+        mov     eax,r14d
+        sub     eax,[app_drag_y]
+        mov     [app_motion_dy],eax
         mov     [app_drag_x],r13d
         mov     [app_drag_y],r14d
         app_leave

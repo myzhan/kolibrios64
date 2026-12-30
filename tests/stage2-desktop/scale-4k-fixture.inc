@@ -174,6 +174,7 @@ fixture_scale_4k:
         cmp     byte [video_gpu_dirty],0
         jne     .bad
         call    fixture_regions_4k
+        call    fixture_motion_4k
         lea     rsi,[.ok]
         jmp     .report
 .bad:
