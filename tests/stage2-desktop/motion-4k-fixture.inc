@@ -58,6 +58,14 @@ fixture_motion_4k:
         mov     r15d,238*124-1
         call    .warm
         call    app_drag_release
+        cmp     qword [video_drag_paints],5
+        jne     .bad
+        cmp     qword [video_drag_reused],3
+        jne     .bad
+        cmp     qword [video_drag_candidates],5*3817*997*4
+        jne     .bad
+        cmp     qword [video_drag_skipped],(2*(238*124-1)+237*123-2)*512
+        jne     .bad
         lea     rsi,[.ok]
         call    com1_puts
         app_leave

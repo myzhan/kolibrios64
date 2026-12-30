@@ -52,6 +52,11 @@ DISPLAY_BLT_PAIR = 0x2000000   ; two verified private GPU destinations
 FRAME_SAMPLE_COUNT = 64
 FRAME_SAMPLE_BYTES = 48
 FRAME_STATS_BYTES = 32 + FRAME_SAMPLE_COUNT*FRAME_SAMPLE_BYTES
+; Same snapshot as 11, followed by four u64s for the most recent title
+; move gesture: tiled client paints, paints skipping at least one tile,
+; candidate bytes and skipped bytes. Not limited to the last 64 frames.
+DISPLAY_DRAG_STATS = 14
+DRAG_STATS_BYTES = FRAME_STATS_BYTES + 32
 ; Original 18.24. Set logical desktop and visible output bounds together.
 ; Both axes must fit the current physical mode and desktop canvas range.
 DISPLAY_DRAW_LIMITS = 9

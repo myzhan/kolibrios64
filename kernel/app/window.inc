@@ -1627,6 +1627,7 @@ app_window_press:
         mov     [rbp + window_grab_x], ecx
         mov     [rbp + window_grab_y], eax
         mov     [app_window_drag_owner], rbp
+        mov     byte [app_motion_pending],1
         ; Capture an underlay even if this title already had focus.
         or      byte [app_window_dirty],APP_RESTACK
         jmp     .done
@@ -1722,6 +1723,16 @@ app_window_drag:
 .changed:
         mov     [rbp + window_left], ecx
         mov     [rbp + window_top], edx
+        ; A focus click without actual movement preserves the previous
+        ; measurement. Recapturing the underlay does not start a new drag.
+        cmp     byte [app_motion_pending],0
+        je      .motion_clock
+        mov     byte [app_motion_pending],0
+        mov     qword [video_drag_paints],0
+        mov     qword [video_drag_reused],0
+        mov     qword [video_drag_candidates],0
+        mov     qword [video_drag_skipped],0
+.motion_clock:
         ; Start at the first accepted title movement. Later samples may
         ; replace its position but cannot hide time waiting in the queue.
         cmp     byte [video_gpu_online],0

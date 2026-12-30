@@ -282,11 +282,16 @@ static void draw_viewport(void)
 struct Sample {
     uint64_t end, compose, submit, motion, compared, flags;
 };
+struct Drag {
+    uint64_t paints, reused, candidates, skipped;
+};
 struct Samples {
     uint64_t count, period, deferred, hz;
     struct Sample ring[64];
+    struct Drag drag;
 };
-_Static_assert(sizeof(struct Samples)==3104, "DISPLAY_FRAME_STATS");
+enum { FRAME_STATS = 11, DRAG_STATS = 14, FRAME_BYTES = 3104 };
+_Static_assert(sizeof(struct Samples)==FRAME_BYTES+32, "DISPLAY_DRAG_STATS");
 static struct Samples stats;
 static unsigned timing, paths, sampled;
 
@@ -383,8 +388,21 @@ static void draw_paths(unsigned first, unsigned n)
     out = number(append(out, "    GPU "), path[1].drags);
     number(append(out, "    Intervals "), pairs);
     draw_text(16, 242, INK, text);
-    draw_text(16, 266, INK, "Red above 2 frames for drag latency, 1 for other timings.");
-    draw_text(16, 287, INK, "Includes polling. Panel response is not measured.");
+    const struct Drag *d = &stats.drag;
+    if (d->paints && d->paints <= UINT32_MAX && d->reused <= d->paints &&
+        d->candidates && d->skipped <= d->candidates) {
+        uint64_t total = d->candidates, saved = d->skipped;
+        while (total > UINT64_MAX / 1000) { total >>= 1; saved >>= 1; }
+        unsigned permille = saved * 1000 / total;
+        out = number(append(text, "Last drag   Reuse "), d->reused);
+        out = number(append(out, "/"), d->paints);
+        out = number(append(out, "   Skipped "), permille/10);
+        append(number(append(out, "."), permille%10), "% of bytes");
+        draw_text(16, 266, ACCENT, text);
+    } else {
+        draw_text(16, 266, INK, "Last drag   No tiled client data");
+    }
+    draw_text(16, 287, INK, "Red >2 frames drag, >1 other. Includes polling, excludes panel.");
     draw_text(16, 310, INK, "Space: sample    Tab: summary    F12 enables flips in VMODE.");
 }
 
@@ -401,7 +419,12 @@ static void draw_timing(void)
     button(378, 10, 174, GREY, "F11 / Esc   Back");
     /* Reuse the same snapshot across pages, including key-up events. */
     if (!sampled) {
-        long rc = OS(SYS_SYSTEM, DISPLAY_MODE, 11, &stats, sizeof(stats));
+        long rc = OS(SYS_SYSTEM, DISPLAY_MODE, DRAG_STATS, &stats, sizeof(stats));
+        if (rc) {
+            /* Older kernels only know the original frame ring. */
+            stats.drag = (struct Drag){0};
+            rc = OS(SYS_SYSTEM, DISPLAY_MODE, FRAME_STATS, &stats, FRAME_BYTES);
+        }
         sampled = !rc && stats.count && stats.hz && stats.period &&
                   stats.period <= UINT64_MAX/2 ? 1 : 2;
     }

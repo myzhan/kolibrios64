@@ -66,7 +66,19 @@ app_client_tiles:
         shl     eax,2
         ; A previously learned translation can turn a multi-megabyte
         ; client into a few edge strips. Budget lanes for uncached work.
-        sub     eax,[app_motion_omitted]
+        ; Account once on the BSP, including cold and invalidated paints.
+        ; Never count a stationary write or another layer under the grab.
+        cmp     byte [app_motion_active],0
+        je      .dispatch
+        inc     qword [video_drag_paints]
+        add     [video_drag_candidates],rax
+        mov     edx,[app_motion_omitted]
+        test    edx,edx
+        jz      .dispatch
+        inc     qword [video_drag_reused]
+        add     [video_drag_skipped],rdx
+        sub     eax,edx
+.dispatch:
         call    video_dispatch
         mov     ebx,eax
         xor     r14d,r14d

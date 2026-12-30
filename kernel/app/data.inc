@@ -216,6 +216,9 @@ app_motion_left:       dd 0
 app_motion_right:      dd 0
 app_motion_top:        dd 0
 app_motion_bottom:     dd 0
+app_motion_active:     db 0
+app_motion_pending:    db 0
+        align 8
 app_window_shape_scratch: dq 0
 app_window_shape_slots:   dq APP_WINDOW_LIMIT dup 0
 app_window_shape_xmap:    dd DISPLAY_MAX_WIDTH dup 0

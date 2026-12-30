@@ -181,7 +181,25 @@ fixture_replay:
         cmp     dword [app_overlay_count],1
         jne     .fail
         mov     dword [fixture_overlay_paints],0
-        call    .move
+        mov     byte [app_motion_pending],1
+        mov     qword [video_drag_paints],99
+        mov     rbp,r12
+        mov     dword [rbp+window_grab_x],0
+        mov     dword [rbp+window_grab_y],0
+        mov     ecx,[rbp+window_left]
+        mov     edx,[rbp+window_top]
+        call    app_window_drag
+        cmp     qword [video_drag_paints],99
+        jne     .fail
+        mov     ecx,[rbp+window_left]
+        mov     edx,[rbp+window_top]
+        add     ecx,4
+        add     edx,2
+        call    app_window_drag
+        mov     byte [video_gpu_dirty],0
+        call    app_window_flush
+        cmp     qword [video_drag_paints],1
+        jne     .fail
         cmp     dword [app_motion_count],1
         jne     .fail
         cmp     dword [app_motion_credit],12*13*16*8*4
@@ -215,6 +233,16 @@ fixture_replay:
         mov     byte [r12+window_dirty],1
         call    .move
         cmp     dword [app_motion_count],0
+        jne     .fail
+        ; Ignore stationary updates and background writes even when the
+        ; owner is moving. Count cold, reused and invalidated paints.
+        cmp     qword [video_drag_paints],5
+        jne     .fail
+        cmp     qword [video_drag_reused],2
+        jne     .fail
+        cmp     qword [video_drag_candidates],5*200*108*4
+        jne     .fail
+        cmp     qword [video_drag_skipped],(2*12*13-1)*512
         jne     .fail
         ; Fill and wrap the four-entry ring with distinct displacements.
         mov     r14d,1
@@ -463,6 +491,14 @@ fixture_replay:
 .fail:
         lea     rsi,[.bad]
         call    com1_puts
+        mov     rax,[video_drag_paints]
+        call    com1_puthex
+        mov     rax,[video_drag_reused]
+        call    com1_puthex
+        mov     rax,[video_drag_candidates]
+        call    com1_puthex
+        mov     rax,[video_drag_skipped]
+        call    com1_puthex
         mov     eax,ebx
         call    com1_puthex
         movzx   eax,byte [video_gpu_dirty]

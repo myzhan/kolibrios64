@@ -59,6 +59,7 @@ app_motion_reserve:
 ; after lower clients have completed and before painting any overlay.
 ; app_drag_scroll recorded the displacement between composed positions.
 app_motion_begin:
+        mov     byte [app_motion_active],1
         cmp     byte [rbp+window_dirty],0
         jne     .done
         cmp     qword [app_motion_maps],0
@@ -140,6 +141,7 @@ app_motion_begin:
 ; The synchronous tile dispatch has joined every worker. Other windows,
 ; held grabs and partial client updates must never use this job's map.
 app_motion_end:
+        mov     byte [app_motion_active],0
         mov     qword [app_motion_record],0
         mov     qword [app_motion_lookup],0
         mov     dword [app_motion_omitted],0

@@ -745,6 +745,7 @@ fixture_regs rb 0xc5000'''),
             (160, 'CPU drag sample to flip', '121212', 'f0f0f0'),
             (186, 'GPU drag sample to flip', '121212', 'f0f0f0'),
             (212, 'Drag flip interval', '121212', 'f0f0f0'),
+            (266, 'Last drag   Reuse ', '326684', 'f0f0f0'),
         ], [(196, 132)], native=True))
         send('sendkey esc 40')
         flip_label('flip-more', 'Flip live / Off', 'daeefa')

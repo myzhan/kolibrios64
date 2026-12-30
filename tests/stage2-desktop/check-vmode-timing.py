@@ -17,12 +17,19 @@ long native_call(long service, long op, long cmd, long dest, long bytes)
 {
     assert(service == SYS_SYSTEM && op == DISPLAY_MODE);
     if (cmd == 13) { assert(dest == (toggle == 0)); ++toggle; return 0; }
-    assert(cmd == 11);
-    assert(dest == (long)&stats && bytes == sizeof(stats));
+    assert(dest == (long)&stats);
+    if (cmd==14) {
+        assert(bytes==3136);
+        if (scenario==1 || scenario==2) return -7;
+    } else {
+        assert(cmd==11 && bytes==3104 && (scenario==1 || scenario==2));
+        assert(!stats.drag.paints && !stats.drag.candidates);
+    }
     ++reads;
     if (scenario == 1) return -7;
     if (scenario == 3) {
         stats = (struct Samples){ .count=8, .period=100000, .hz=6000000 };
+        stats.drag=(struct Drag){UINT32_MAX,UINT32_MAX,UINT64_MAX,UINT64_MAX};
         const unsigned delay[] = {10,5,0,20,25,19,30,0};
         const unsigned drag[] = {18,30,2,5,0,3,1,2};
         const unsigned flags[] = {8,24,24,8,24,24,8,0};
@@ -34,6 +41,7 @@ long native_call(long service, long op, long cmd, long dest, long bytes)
         return 0;
     }
     stats = (struct Samples){ .count=71, .period=100000, .hz=6000000 };
+    if (!scenario) stats.drag=(struct Drag){5,3,50000000000ULL,29550000000ULL};
     for (unsigned i=0; i<64; i++) {
         unsigned slot=(i+7)%64;
         struct Sample *s=&stats.ring[slot];
@@ -59,6 +67,13 @@ void draw_text(unsigned x, unsigned y, unsigned c, const char *s)
 {
     assert(x+strlen(s)*8<=WIDTH && y+16<=HEIGHT);
     if (paths) {
+        if (x==16 && y==266) {
+            const char *expected = scenario==2 ? "Last drag   No tiled client data" :
+                scenario==3 ? "Last drag   Reuse 4294967295/4294967295   Skipped 100.0% of bytes" :
+                              "Last drag   Reuse 3/5   Skipped 59.1% of bytes";
+            assert(!strcmp(s,expected) && c==(scenario==2 ? INK : ACCENT));
+            checked |= 2048;
+        }
         if (scenario == 3) {
             if (x==16 && y==46) {
                 assert(!strcmp(s,"Confirmed / submitted    CPU 3/3    GPU 3/4"));
@@ -119,7 +134,7 @@ int main(void)
         checked=0;
         assert(key(0x0f09, GOP) && paths);
         draw();
-        assert(checked==(scenario==1 ? 0 : 128) && reads==before);
+        assert(checked==(scenario==1 ? 0 : 2176) && reads==before);
         click(206 | 16<<16);
         assert(!paths);
     }
@@ -127,7 +142,7 @@ int main(void)
     click(206 | 16<<16);
     assert(paths && key(0x3920, GOP));
     draw();
-    assert(checked==127 && reads==4);
+    assert(checked==2175 && reads==4);
     assert(key(0x0100, GOP) && !timing);
     click(192 | 18<<16);
     assert(timing);
