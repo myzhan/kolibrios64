@@ -14,43 +14,25 @@ start:
         mov     eax,SYS_WAIT_EVENT
         syscall
         test    eax,eax
-        jz      .paint
+        jz      .tick
         test    eax,EVENT_REDRAW
         jnz     .paint
-        mov     eax,SYS_READ_KEY
+        ; Capture Ctrl with the key, even if focus changed during the chord.
+        mov     edi,SYSTEM_READ_KEY_EVENT
+        mov     eax,SYS_SYSTEM
         syscall
         test    edx,edx
         jz      .poll
-        mov     ecx,edx
-        and     ecx,0x7f
-        cmp     ecx,0x1d
-        jne     .ordinary
-        mov     ecx,edx
-        shr     ecx,8
-        and     ecx,1
-        test    dl,0x80
-        jnz     .released
-        bts     [ctrl_down],ecx
-        jmp     .key
-.released:
-        btr     [ctrl_down],ecx
-        jmp     .key
-.ordinary:
         test    dl,0x80
         jnz     .key
         mov     dword [notice],0
         cmp     byte [edit_mode],0
         jne     .confirm_key
-        cmp     byte [dropdown],0
-        jne     .list_key
-        cmp     edx,1
-        je      .escape
+        ; Upstream handles Tab and month shortcuts before per-control keys.
         cmp     edx,0x0f
         je      .tab
-        cmp     edx,0x147
-        je      .today
-        cmp     dword [ctrl_down],0
-        je      .by_focus
+        test    r9b,INPUT_ACTIVITY_CTRL
+        jz      .ordinary
         lea     ecx,[rdx-0x3b]
         cmp     ecx,9
         jbe     .shortcut
@@ -59,12 +41,19 @@ start:
         ja      .key
         add     ecx,10
 .shortcut:
+        mov     byte [dropdown],0
         inc     ecx
         mov     [month],ecx
         call    commit_year
         call    clamp_day
         jmp     .paint
-.by_focus:
+.ordinary:
+        cmp     byte [dropdown],0
+        jne     .list_key
+        cmp     edx,1
+        je      .escape
+        cmp     edx,0x147
+        je      .today
         cmp     byte [focus],2
         je      .edit_year
         cmp     byte [focus],1
@@ -99,7 +88,20 @@ start:
         cmp     edx,0x150
         je      .day
         jmp     .key
+.tick:
+        ; Midnight invalidates the date markers. Other ticks need only
+        ; update the clock. Leave an in-progress time edit untouched.
+        mov     edi,SYSTEM_DATE
+        mov     eax,SYS_SYSTEM
+        syscall
+        cmp     eax,[today]
+        jne     .paint
+        cmp     byte [edit_mode],2
+        je      .key
+        call    refresh_clock
+        jmp     .key
 .tab:
+        mov     byte [dropdown],0
         call    commit_year
         inc     byte [focus]
         cmp     byte [focus],3

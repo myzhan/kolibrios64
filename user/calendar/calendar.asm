@@ -16,6 +16,10 @@ GRID_Y = 70
 CELL_W = 84
 CELL_H = 30
 CONTROLS_Y = 260
+COLOR_SUNDAY = 0xff9393
+COLOR_TODAY = 0xff6060
+COLOR_DAY_ACTIVE = 0xefb52d
+COLOR_DAY_INACTIVE = 0x75b9d5
 
 virtual at 0x100600000
 frame           rd CLIENT_W * CLIENT_H
@@ -25,7 +29,6 @@ day             rd 1
 today           rd 1
 decimal_text    rb 21
 button_style    rd 1
-ctrl_down       rd 1
 draft_year      rd 1
 draft_time      rd 1
 notice          rd 1
@@ -39,6 +42,7 @@ week_offset     rb 1
 words           rq CAL_WORDS
 end virtual
 include '../common/events.inc'
+include '../common/keyboard-layout.inc'
 include '../common/screen.inc'
 include '../common/button.inc'
 
@@ -158,6 +162,21 @@ first_weekday:
         mov     eax, edx
         ret
 
+; EAX = column, EDX = regular ink. English starts on Sunday, Russian on Monday.
+; As in the original draw_week and draw_days, mark the same weekday in both.
+weekday_ink:
+        cmp     byte [week_offset],0
+        je      .monday_first
+        test    eax,eax
+        jmp     .choose
+.monday_first:
+        cmp     eax,6
+.choose:
+        jne     .out
+        mov     edx,COLOR_SUNDAY
+.out:
+        ret
+
 paint_calendar:
         call    read_button_style
         call    clear_canvas
@@ -168,7 +187,9 @@ paint_calendar:
         imul    edi, r12d, CELL_W
         add     edi, GRID_X + 12
         mov     esi, 49
-        mov     edx, COLOR_MUTED
+        mov     eax,r12d
+        mov     edx,COLOR_MUTED
+        call    weekday_ink
         lea     rcx,[words+12*8]
         mov     rcx,[rcx+r12*8]
         call    draw_text
@@ -185,6 +206,7 @@ paint_calendar:
         xor     edx, edx
         mov     ecx, 7
         div     ecx
+        mov     ebp,edx
         imul    r12d, edx, CELL_W
         add     r12d, GRID_X
         imul    r13d, eax, CELL_H
@@ -204,15 +226,34 @@ paint_calendar:
         mov     eax, r14d
         lea     rdi, [decimal_text]
         call    format_decimal
+        ; The selected day stays visible while the month/year control owns
+        ; focus. Today has an independent mark when browsing another day.
+        cmp     r14d,[day]
+        jne     .date
+        mov     ecx,COLOR_DAY_ACTIVE
+        cmp     byte [focus],0
+        je      .mark
+        mov     ecx,COLOR_DAY_INACTIVE
+.mark:
+        canvas_box r12d,r13d,CELL_W-3,3,ecx
+.date:
         mov     eax, [year]
         shl     eax, 8
         or      eax, [month]
         shl     eax, 8
         or      eax, r14d
-        mov     edx, COLOR_TEXT
         cmp     eax, [today]
-        jne     .number
+        jne     .weekday_color
+        cmp     r14d,[day]
+        je      .today
+        canvas_box r12d,r13d,CELL_W-3,3,COLOR_TODAY
+.today:
         mov     edx, COLOR_TITLE
+        jmp     .number
+.weekday_color:
+        mov     eax,ebp
+        mov     edx,COLOR_TEXT
+        call    weekday_ink
 .number:
         lea     edi, [r12d + 12]
         lea     esi, [r13d + 5]

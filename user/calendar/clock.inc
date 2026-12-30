@@ -72,6 +72,23 @@ clock_error:
         mov     dword [notice],3
         ret
 
+; Same rectangle in the backing surface and displayed client.
+refresh_clock:
+        canvas_box 236,12,196,26,COLOR_BACK
+        call    draw_clock
+        lea     rdx,[.region]
+        mov     edi,SYSTEM_BLIT_BITMAP
+        mov     esi,BLIT_CLIENT_RELATIVE
+        mov     eax,SYS_SYSTEM
+        syscall
+        ret
+.region:
+        dd 236,12,196,26
+        dd 236,12,CLIENT_W,CLIENT_H
+        dq frame
+        dd STRIDE,0
+assert $-.region = BLIT_RECORD_BYTES
+
 draw_clock:
         mov     eax,[draft_time]
         cmp     byte [edit_mode],2
