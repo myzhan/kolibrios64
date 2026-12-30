@@ -71,7 +71,7 @@ video_gop_update:
         video_enter
         cld
         cmp     dword [video_gop_format], VIDEO_FMT_BGRX
-        jne     .scaled
+        ja      .scaled
         mov     eax,[video_logical_width]
         test    eax,7
         jnz     .scaled
@@ -297,10 +297,10 @@ video_scan_range:
         mov     r14d,eax
         ret
 
-; Native aligned BGRX scanout. Compare in cached RAM and write only
+; Native aligned BGRX or RGBX scanout. Compare in cached RAM and write only
 ; changed pixel pairs, even between distant edges of a moving window.
 ; No framebuffer reads, per-pixel resampling or MMIO stores to the gap.
-; The generic path handles unaligned surfaces, odd widths, scaling and RGBX.
+; The generic path handles unaligned surfaces, odd widths and scaling.
 video_stream_frame:
         video_enter
 video_gop_native:
@@ -351,10 +351,30 @@ video_native_range:
         ; The caller already preserves XMM0/1 on both BSP and AP. Keep
         ; the additional vector registers private to this range.
         push    r12
-        sub     rsp,96
-        repeat 6, n:2
+        sub     rsp,112
+        repeat 7, n:2
                 movdqu  [rsp+(%-1)*16],xmm#n
         end repeat
+        cmp     dword [video_gop_format],VIDEO_FMT_RGBX
+        jne     video_native_loop0
+        pcmpeqd xmm8,xmm8
+        psrlw   xmm8,8                  ; 00ff00ff, red and blue only
+        jmp     video_native_loop1
+
+; SSE2 on every worker. Swap the two masked bytes in each dword while
+; preserving both green and X. Never swizzle the cached BGRX shadow.
+macro video_swap_rb pixel*
+        movdqa  xmm4,pixel
+        pand    xmm4,xmm8
+        pxor    pixel,xmm4
+        pshuflw xmm4,xmm4,0xb1
+        pshufhw xmm4,xmm4,0xb1
+        por     pixel,xmm4
+end macro
+
+; Specialize once per range. No format branch in the BGRX hot loop.
+iterate rgb,0,1
+video_native_loop#rgb:
         mov     rsi,[video_canvas_ptr]
         mov     rdi,[video_shadow_ptr]
         mov     r8,[video_gop_origin]
@@ -405,6 +425,10 @@ video_native_range:
 .stream:
         movdqu  xmm0,[rsi+rcx]
         movdqu  xmm1,[rsi+rcx+16]
+        if rgb
+                video_swap_rb xmm0
+                video_swap_rb xmm1
+        end if
         movntdq [r8+rcx],xmm0
         movntdq [r8+rcx+16],xmm1
         add     ecx, 32
@@ -438,6 +462,9 @@ video_native_range:
                 movdqu  [rdi+rcx+(%-1)*16],xmm#n
         end repeat
         repeat 4, n:0
+                if rgb
+                        video_swap_rb xmm#n
+                end if
                 movdqa  [r8+rcx+(%-1)*16],xmm#n
         end repeat
 .block_done:
@@ -452,16 +479,25 @@ video_native_range:
                 test    edx,4 shl (n*4)
                 jnz     .write_low#n
                 movdqu  [rdi+rcx+n*16],xmm#n
+                if rgb
+                        video_swap_rb xmm#n
+                end if
                 movdqa  [r8+rcx+n*16],xmm#n
                 jmp     .pair_done#n
             .write_low#n:
                 movq    [rdi+rcx+n*16],xmm#n
+                if rgb
+                        video_swap_rb xmm#n
+                end if
                 movq    [r8+rcx+n*16],xmm#n
                 jmp     .pair_done#n
             .keep_low#n:
                 test    edx,4 shl (n*4)
                 jnz     .pair_done#n
                 movhps  [rdi+rcx+n*16+8],xmm#n
+                if rgb
+                        video_swap_rb xmm#n
+                end if
                 movhps  [r8+rcx+n*16+8],xmm#n
             .pair_done#n:
         end repeat
@@ -483,14 +519,23 @@ video_native_range:
                 cmp     edx,3
                 je      .hi#n
                 movdqu  [rdi+rcx+(%-1)*16],xmm0
+                if rgb
+                        video_swap_rb xmm0
+                end if
                 movdqa  [r8+rcx+(%-1)*16],xmm0
                 jmp     .skip#n
             .lo#n:
                 movq    [rdi+rcx+(%-1)*16],xmm0
+                if rgb
+                        video_swap_rb xmm0
+                end if
                 movq    [r8+rcx+(%-1)*16],xmm0
                 jmp     .skip#n
             .hi#n:
                 movhps  [rdi+rcx+(%-1)*16+8],xmm0
+                if rgb
+                        video_swap_rb xmm0
+                end if
                 movhps  [r8+rcx+(%-1)*16+8],xmm0
             .skip#n:
         end repeat
@@ -507,7 +552,7 @@ video_native_range:
         add     r11,VIDEO_ROW_BYTES
 .advance:
         dec     r10d
-        jz      .restore
+        jz      video_native_restore
         add     rsi,r9
         add     rdi,r9
         mov     eax,[video_gop_pitch]
@@ -515,10 +560,12 @@ video_native_range:
         test    r11,r11
         jz      .whole_row
         jmp     .band
-.restore:
-        repeat 6, n:2
+end iterate
+purge video_swap_rb
+video_native_restore:
+        repeat 7, n:2
                 movdqu  xmm#n,[rsp+(%-1)*16]
         end repeat
-        add     rsp,96
+        add     rsp,112
         pop     r12
         ret

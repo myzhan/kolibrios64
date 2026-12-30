@@ -42,6 +42,10 @@ fixture_scaled:
         mov     ecx,r14d
         mov     rdi,r13
         rep     stosd
+        cmp     dword [video_gop_pitch],1040
+        jne     @f
+        call    .tint
+@@:
         mov     r8,r12
         call    .reference
         call    video_gop_seed
@@ -235,6 +239,18 @@ fixture_scaled:
         shr     r11d,cl
         test    r11b,3
         jz      .pair_next
+        cmp     dword [video_gop_format],VIDEO_FMT_RGBX
+        jne     .expected
+        ; Independent scalar conversion for each pixel in the pair.
+        mov     rdx,rax
+        shr     rdx,32
+        bswap   eax
+        ror     eax,8
+        bswap   edx
+        ror     edx,8
+        shl     rdx,32
+        or      rax,rdx
+.expected:
         mov     [rdi+rcx*4],rax
         test    r11b,1
         jz      .high
@@ -290,18 +306,57 @@ fixture_scaled:
         inc     r15d
         cmp     r15d,3
         jb      .pass
+        ; CPU flip stream must also convert without disturbing the
+        ; canonical shadow. Compare to an independent full render.
+        mov     r8,r13
+        call    .reference
+        video_enter
+        mov     byte [video_gop_present_kind],1
+        mov     byte [cfl_flip_copy],1
+        call    video_submit_ranges
+        mov     byte [cfl_flip_copy],0
+        sfence
+        video_leave
+        mov     rsi,r12
+        mov     rdi,r13
+        mov     ecx,r14d
+        repe    cmpsd
+        jne     .native_bad
+        mov     rsi,[video_canvas_ptr]
+        mov     rdi,[video_shadow_ptr]
+        mov     ecx,1024*768/2
+        repe    cmpsq
+        jne     .native_bad
+        call    .tint
         lea     rsi,[.native_ok]
+        cmp     dword [video_gop_format],VIDEO_FMT_RGBX
+        jne     @f
+        lea     rsi,[.rgb_ok]
+@@:
         call    com1_puts
         jmp     .next_mode
+.tint:
+        ; Reversible, distinct colors and X bytes in opposite lanes.
+        mov     rax,0x67d5039a8321f045
+        mov     rdi,[video_canvas_ptr]
+        mov     ecx,1024*768/2
+.tint_pair:
+        xor     [rdi],rax
+        add     rdi,8
+        dec     ecx
+        jnz     .tint_pair
+        ret
 .native_bad:
         mov     eax,r15d
         call    com1_puthex
         mov     eax,ecx
         call    com1_puthex
         jmp     .bad
+.rgb_ok db 'RGBX-MASKS-OK',13,10,0
 .native_ok db 'NATIVE-MASKS-OK',13,10,0
 .modes:
         dd 1024,768,1040,VIDEO_FMT_BGRX,1024
+        dd 1024,768,1040,VIDEO_FMT_RGBX,1024
         ; Surface width, height, pitch, format, logical width.
         dd 1501,1003,1536,VIDEO_FMT_BGRX,1024
         dd 607,357,624,VIDEO_FMT_RGBX,1024

@@ -743,7 +743,8 @@ fixture_regs rb 0xc5000'''),
         print('PASS 4K maximized SMP matches full fit, one source pixel, 13x13 target, 832 damage bytes')
         assert b'SCALED-STRIPES-OK' in trace and b'SCALED-STRIPES-FAIL' not in trace, trace[-700:]
         assert b'NATIVE-MASKS-OK' in trace, trace[-700:]
-        print('PASS padded native BGRX, 65536 pixel masks, unchanged pair guards and 32-byte tails')
+        assert b'RGBX-MASKS-OK' in trace, trace[-700:]
+        print('PASS padded native BGRX and RGBX, 65536 masks per format, pair guards, 32-byte tails and streaming')
         print('PASS scaled SMP BGRX enlargement, RGBX reduction, odd width, sparse/full parity and padding')
         print('PASS separated edges at 2x write 49152 of 12582912 output bytes, repeat writes zero')
         assert b'CFL-PARALLEL' in trace, trace[-700:]
