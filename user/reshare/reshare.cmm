@@ -58,12 +58,20 @@ static void *create_region(const char *name,int bytes)
     return (void *)base;
 }
 
-static void replace_2cols(dword *dest,const dword *src,int bytes)
+static dword last_work, last_dark;
+
+static void refresh_icons(dword *dest,const dword *src,int bytes)
 {
+    dword colors[10];
+    if (cmm_call(13,120,(long)colors,sizeof(colors),0)!=sizeof(colors)) return;
+    dword work=colors[5]|0xff000000, dark=colors[2]|0xff000000;
+    if (last_work==work && last_dark==dark) return;
+    last_work=work;
+    last_dark=dark;
     for (int i=0; i<bytes/4; i++) {
         dword color=src[i];
-        if (color==0xffffffff) color=0xff182532;
-        else if (color==0xffcacbd6) color=0xff263b4c;
+        if (color==0xffffffff) color=work;
+        else if (color==0xffcacbd6) color=dark;
         dest[i]=color;
     }
 }
@@ -111,14 +119,21 @@ static void start_daemon()
     dword *shared_i16=create_region("ICONS18",size16);
     if (unpack_icons(shared_i16,size16,1)) fail();
     dword *shared_i16w=create_region("ICONS18W",size16);
-    replace_2cols(shared_i16w,shared_i16,size16);
+    refresh_icons(shared_i16w,shared_i16,size16);
     byte *shared_chbox=create_region("CHECKBOX",sizeof(checkbox_flag));
     for (int i=0; i<sizeof(checkbox_flag); i++) shared_chbox[i]=checkbox_flag[i];
     volatile dword *meta=(volatile dword *)base;
     for (int i=0; i<9; i++) meta[i]=metadata[i];
     // Old kernels can still serve integer-key clients.
     meta[9]=publish_names() ? 1 : 2;
-    loop() cmm_call(15,0,-1,0,0);
+    loop() {
+        // A system style refresh or a wallpaper change may replace the
+        // palette. Always rebuild from the unmodified ICONS18 mapping.
+        long events=cmm_call(15,2048|524288,-1,0,0);
+        if (events<0) fail();
+        if (events & 524288) cmm_call(13,184,0,0,0);
+        refresh_icons(shared_i16w,shared_i16,size16);
+    }
 }
 
 // Distinguish an absent publisher from one still decoding the sheets.
@@ -232,7 +247,7 @@ static void start_ui(int publisher_found)
     published=service_ready(publisher_found);
     draw_tabs();
     loop() {
-        long events=cmm_call(15,3,-1,0,0);
+        long events=cmm_call(15,3|2048,-1,0,0);
         if (events & 1) {
             int scan=read_scan();
             if (scan==SCAN_CODE_ESC) return;
@@ -244,7 +259,7 @@ static void start_ui(int publisher_found)
             int x=(word)mouse,y=(word)(mouse>>16);
             if (!((mouse>>32)&0x100) || y<PAD || y>=PAD+BTNH || x>=WINW) continue;
             active_tab=1<<(x/BTNW);
-        } else continue;
+        } else if (!(events & 2048)) continue;
         draw_tabs();
     }
 }

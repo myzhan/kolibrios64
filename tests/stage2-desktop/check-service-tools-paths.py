@@ -116,6 +116,35 @@ start:
         mov     rcx,[rbx+16]
         repe    cmpsb
         jne     bad
+        lea     rax,[data_ICONS18W]
+        cmp     rax,[rbx+24]
+        jne     .close
+        ; Keep a live reader across an explicit desktop palette refresh.
+        mov     edi,121
+        lea     rsi,[style]
+        mov     edx,24
+        mov     eax,13
+        syscall
+        cmp     rax,24
+        jne     bad
+        mov     edi,110
+        mov     eax,13
+        syscall
+        mov     r14d,200
+.changed:
+        xor     edi,edi
+        mov     esi,2
+        mov     eax,15
+        syscall
+        mov     rdi,r12
+        lea     rsi,[updated]
+        mov     rcx,[rbx+16]
+        repe    cmpsb
+        je      .close
+        dec     r14d
+        jnz     .changed
+        jmp     bad
+.close:
         mov     edi,PROCESS_THREAD_REGION_CLOSE
         mov     rsi,rbx
         mov     eax,10
@@ -138,6 +167,7 @@ finish:
         xor     edi,edi
         xor     eax,eax
         syscall
+style   dd 0x586786,0xfefefe,0x124365,0xf2efec,0x333333,0x765432
 ok      db 'complete',8 dup 0
 result  db '/CHECK.TXT',0
 resources:
@@ -154,13 +184,22 @@ def assemble(work, name, source):
     return binary
 
 
-def shared_client(work):
+def shared_client(work, large=None, small=None):
     assets = ROOT/'user/reshare/assets'
-    small = zlib.decompress((assets/'icons18.bgra.z').read_bytes())
-    colors = {0xffffffff: 0xff182532, 0xffcacbd6: 0xff263b4c}
-    themed = b''.join(struct.pack('<I', colors.get(c, c)) for c, in struct.iter_unpack('<I', small))
+    if small is None:
+        small = zlib.decompress((assets/'icons18.bgra.z').read_bytes())
+    if large is None:
+        large = zlib.decompress((assets/'icons32.bgra.z').read_bytes())
+
+    def recolor(work_color, dark):
+        colors = {0xffffffff: work_color, 0xffcacbd6: dark}
+        return b''.join(struct.pack('<I', colors.get(c, c)) for c, in struct.iter_unpack('<I', small))
+
+    themed = recolor(0xffddd7cf, 0xffc5bdb9)
+    changed = recolor(0xff765432, 0xff124365)
+    assert themed != changed
     resources = {'RESHARE_META': struct.pack('<9I', 131, 32, 75, 18, 75, 18, 13, 13, 507),
-                 'ICONS32': zlib.decompress((assets/'icons32.bgra.z').read_bytes()),
+                 'ICONS32': large,
                  'ICONS18': small, 'ICONS18W': themed,
                  'CHECKBOX': (assets/'checkbox.bgr').read_bytes()}
     table, images = [], []
@@ -169,6 +208,9 @@ def shared_client(work):
         path.write_bytes(data)
         table.append(f"db '{key}',{16-len(key)} dup 0\ndq {len(data)},data_{key}")
         images.append(f"data_{key} file '{path}'")
+    updated = work/'updated.raw'
+    updated.write_bytes(changed)
+    images.append(f"updated file '{updated}'")
     source = CLIENT+'\n'.join(table+['db 0']+images)
     return assemble(work, 'reader', source)
 

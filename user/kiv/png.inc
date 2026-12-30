@@ -756,7 +756,8 @@ png_paeth:
 .out:
         ret
 
-; EAX logical x, RSI reconstructed scanline; return BGR over black.
+; EAX logical x, RSI reconstructed scanline. Viewers composite against
+; the selected matte. Shared image sheets retain straight BGRA.
 read_png_pixel:
         movzx   r8d, byte [rbp + image_png_depth]
         cmp     r8d, 8
@@ -862,6 +863,9 @@ read_png_pixel:
 .opaque:
         mov     eax, r10d
 .out:
+if defined PNG_KEEP_ALPHA
+        or      eax, 0xff000000
+end if
         ret
 .rgba:
         call    png_sample
@@ -889,6 +893,11 @@ png_sample:
 
 ; The normal viewer composites PNG on black. Icon strips use white.
 png_pixel_alpha:
+if defined PNG_KEEP_ALPHA
+        shl     edx, 24
+        or      eax, edx
+        ret
+end if
         cmp     dword [rbp + image_png_matte], 0
         je      png_alpha
 blend_white:

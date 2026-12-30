@@ -29,9 +29,9 @@ def check(art):
         for i in range(width * width):
             b, g, r, a = source[4 * i:4 * i + 4]
             if background and (r, g, b, a) == (255, 255, 255, 255):
-                r, g, b = 24, 37, 50
+                r, g, b = 221, 215, 207
             elif background and (r, g, b, a) == (202, 203, 214, 255):
-                r, g, b = 38, 59, 76
+                r, g, b = 197, 189, 185
             if 0 < a < 255:
                 continue
             points.append((CLIENT_X + (48 - width) // 2 + i % width, CLIENT_Y + ICON_TOP + i // width))
