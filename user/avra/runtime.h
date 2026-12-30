@@ -91,7 +91,7 @@ typedef struct File {
     unsigned size, capacity, pos;
 } FILE;
 enum { EOF=-1 };
-static FILE inputs[255], outputs[5], terminal_out;
+static FILE inputs[255], outputs[6], terminal_out;
 static unsigned ninputs, noutputs, depth;
 #define stderr (&terminal_out)
 extern long avra_cwd(char *);
@@ -148,7 +148,7 @@ static FILE *fopen(const char *name,const char *mode) {
     }
     for (unsigned i=0;i<ninputs;i++)
         if (same_path(inputs[i].name,name)) fatal("output would overwrite an input");
-    if (noutputs==5) fatal("too many outputs");
+    if (noutputs==sizeof outputs / sizeof outputs[0]) fatal("too many outputs");
     FILE *fp=outputs+noutputs++;
     fp->name=name;
     fp->capacity=4096;

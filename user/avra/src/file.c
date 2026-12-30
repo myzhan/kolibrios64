@@ -40,6 +40,10 @@ int open_out_files(struct prog_info *pi, char *filename)
     pi->obj_file = open_obj_file(pi, buff);
     strcpy(&buff[length], ".eep.hex");
     pi->eep_hfi = open_hex_file(GET_ARG(pi->args, ARG_EEPFILE) ?: buff);
+    if (GET_ARG(pi->args,ARG_COFF) || GET_ARG(pi->args,ARG_DEBUGFILE)) {
+        strcpy(&buff[length], ".cof");
+        open_coff_file(pi, GET_ARG(pi->args, ARG_DEBUGFILE) ?: buff);
+    }
     if (pi->list_on) {
         pi->list_file = fopen(GET_ARG(pi->args, ARG_LISTFILE), "w");
         if (pi->list_file)
@@ -118,6 +122,7 @@ void write_prog_word(struct prog_info *pi, int address, int data)
 {
     write_obj_record(pi, address, data);
     address *= 2;
+    if (ci) write_coff_program(pi,address,data);
     if(pi->hfi->segment != (address >> 16)) {
       if(pi->hfi->count != 0)
         do_hex_line(pi->hfi);

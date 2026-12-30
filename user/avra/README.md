@@ -12,7 +12,7 @@ and LF and included together from avra.c.
 On a writable disk run
 
     avra --devices
-    avra -I /avr -D BAUD=9600 -l /demo.lst -m /demo.map /demo.asm
+    avra --coff -I /avr -D BAUD=9600 -l /demo.lst -m /demo.map /demo.asm
 
 For example, a small demo.asm for the ATmega328P is
 
@@ -48,9 +48,36 @@ Logical input lines and expanded macro lines are limited to 255 bytes.
 The limits are 32 active source files, 255 source records, 65535 lines per
 source, 64 nested macro calls and 10 arguments per macro.
 
-The optional COFF/STABS debugger backend uses 32-bit host structures
-upstream and is omitted. AVRA rejects --coff, -d, -w and alternate program
-formats. The AVR .obj records use the original nine-byte record layout.
+The AVR .obj records use the original nine-byte record layout. AVRA
+rejects -w and alternate program formats.
+
+## AVR Studio COFF
+
+Use --coff for demo.cof or -d /folder/output.cof to enable COFF with a
+custom name. Output includes the .text program image with erased flash
+bytes in the gaps, and a .bss header. EEPROM stays in the EEPROM HEX file.
+The C writer in src/coff.c adapts Bob Harris's original AVRA backend.
+It writes fixed-width little-endian headers, six-byte line records and
+18-byte symbol and auxiliary entries. AVR code labels are converted from
+word to byte addresses. Data labels already use byte addresses.
+
+For source debugging, include LCC-style .stabs and .stabn records.
+
+    .device ATmega328P
+    .stabs "demo.c",100,0,0,start
+    .stabs "loop:F15",36,0,0,start
+    .stabn 68,0,12,start-start
+    start: rjmp start
+
+Supported records include source names, function boundaries, line
+numbers, nested blocks, global and static data, local variables, arguments
+and AVR register ranges. Types can be integer ranges, floating-point
+ranges, pointers, aliases and arrays of up to four dimensions. Type 15
+defaults to void. Structures, unions, enums and split STABS records are
+unsupported. Compiler options, include-file markers and local common
+records are ignored as in the original backend. Without COFF output the
+two STABS directives are skipped. The COFF line table holds up to 65535
+records including function entries, with up to 64 nested blocks.
 
 ## Build and regression
 
@@ -62,8 +89,12 @@ from the repository root and assemble avra.asm with fasm2.
 
 With a sibling kolibrios checkout, the test builds the original assembler
 on the host and compares the original ATmega328P and throttle examples.
-Two host compatibility edits define overlapping copies and the listing
-separator after an include. Only the timestamp header is excluded from
-the listing comparison. Use --require-upstream to require this checkout.
+Temporary host compatibility edits define overlapping copies, use the
+actual directive name, clear the listing separator after an include and
+restore the external COFF field widths on LP64 hosts. The comparison
+skips the COFF timestamp and the dated listing header. An independent
+decoder checks offsets, line entries, symbol references, register values
+and a 64-function fixture ending at the flash limit. Use --require-upstream
+to require this checkout.
 The standalone guest fixtures also check HEX checksums and addresses,
 AVR object records, symbols, listings, diagnostics and output protection.

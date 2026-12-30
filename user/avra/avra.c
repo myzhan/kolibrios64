@@ -6,6 +6,7 @@
 #include "src/avra.h"
 #include "src/device.h"
 #include "src/args.c"
+#include "src/coff.c"
 #include "src/avra.c"
 #include "src/device.c"
 #include "src/directiv.c"
@@ -23,6 +24,8 @@ static const char usage[] =
     "  -I directory     Add an include directory (repeatable)\n"
     "  -o file          Program HEX output (default input.hex)\n"
     "  -e file          EEPROM HEX output (default input.eep.hex)\n"
+    "  --coff           Generate AVR Studio COFF debug information (.cof)\n"
+    "  -d file          Set the COFF output filename and enable --coff\n"
     "  -l file          Generate a listing\n"
     "  -m file          Generate a symbol map\n"
     "  -W NoRegDef      Suppress register alias warnings\n"
@@ -68,7 +71,7 @@ int tool_main(const char *args) {
     if (!n || GET_ARG(a,ARG_HELP)) { print(usage); return 0; }
     if (GET_ARG(a,ARG_VER)) return 0;
     if (GET_ARG(a,ARG_DEVICES)) { list_devices(); return 0; }
-    if (GET_ARG(a,ARG_COFF) || GET_ARG(a,ARG_DEBUGFILE) || GET_ARG(a,ARG_WRAP)
+    if (GET_ARG(a,ARG_WRAP)
         || (GET_ARG(a,ARG_FILEFORMAT) && GET_ARG(a,ARG_FILEFORMAT)!=(void *)INTEL))
         fatal("unsupported output format or option");
     if (!a->first_data || a->first_data->next) fatal("expected one source file");

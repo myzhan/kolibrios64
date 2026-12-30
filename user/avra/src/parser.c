@@ -216,7 +216,11 @@ int parse_line(struct prog_info *pi, char *line)
     while(IS_HOR_SPACE(*line)) line++;          /* At first remove leading spaces / tabs */
     if(IS_END_OR_COMMENT(*line))                /* Skip comment line or empty line */
         return(True);
-                                /* Meta information translation */
+    if (*line=='.' && !nocase_strncmp(line,".stab",5) && line[5] && IS_HOR_SPACE(line[6])) {
+        if (tolower(line[5])=='s') return parse_stab(pi,line,True);
+        if (tolower(line[5])=='n') return parse_stab(pi,line,False);
+    }
+    /* Meta information translation */
     ptr=line;
     k=0;
     while((ptr=strchr(ptr, '%')) != NULL) {
@@ -288,6 +292,7 @@ int parse_line(struct prog_info *pi, char *line)
                     return(False);
                 }
                 strcpy(label->name, &pi->fi->scratch[0]);
+                label->segment=pi->segment;
                 switch(pi->segment) {
                     case SEGMENT_CODE:
                         label->value = pi->cseg_addr;

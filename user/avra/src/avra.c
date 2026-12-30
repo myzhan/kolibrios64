@@ -105,6 +105,7 @@ int assemble(struct prog_info *pi) {
                 return -1;
             printf("done\n\n");
             print_orglist(pi);
+            write_coff_file(pi);
             write_map_file(pi);
             close_out_files(pi);
             return pi->error_count;

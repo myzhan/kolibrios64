@@ -204,6 +204,7 @@ struct label
     struct label *next;
     char *name;
     int value;
+    int segment;
 };
 
 struct macro
