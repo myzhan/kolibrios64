@@ -2,7 +2,16 @@
 
 以原版 `8d5545ae7` 为参照。为避免几百项编译器回归掩盖一个未解决的实机故障，暂定系统、驱动、工具链、应用和 NEC8 各占 20 分。每组 10 项，每项 2 分。通过得满分，失败或缺少证据得零分。总分表示这 50 项的验收进度，无法推算所有原版行为的实现比例或剩余工时。扩充清单时另开版本，保留旧分母。
 
-**最近完整验收通过 35/50，失败 3 项，待验 12 项。** 自动项通过 32/33，手工项通过 3/17。一项自动失败和两项真机失败分开追踪。
+**最近完整验收通过 36/50，失败 2 项，待验 12 项。** 自动项通过 33/33，手工项通过 3/17。两项失败均来自最近的真机反馈。
+
+| 验收组 | 通过 | 失败 | 待验 | 距离全通过还差 |
+| --- | ---: | ---: | ---: | ---: |
+| 系统 | 9/10 | 0 | 1 | 1 |
+| 驱动 | 8/10 | 0 | 2 | 2 |
+| 工具链 | 9/10 | 0 | 1 | 1 |
+| 应用 | 7/10 | 0 | 3 | 3 |
+| NEC8 | 3/10 | 2 | 5 | 7 |
+| 合计 | 36/50 | 2 | 12 | 14 |
 
 自动项取同一轮完整回归，同一行的检查必须全部通过。手工项按最近一次可见的真机反馈或对照记录更新。仿真结果只计入前四组。按相同手工记录回算，分数沿用 v1 清单。
 
@@ -12,12 +21,13 @@
 | [6d17b75](https://github.com/myzhan/kolibrios64/actions/runs/52760838125) | 789/790 | 35/50 | 70 | ktcc-file-storage |
 | [31af219](https://github.com/myzhan/kolibrios64/actions/runs/52763602858) | 790/792 | 34/50 | 68 | ntfs-rename、ktcc-file-storage |
 | [8cfa25e](https://github.com/myzhan/kolibrios64/actions/runs/52766870615) | 792/793 | 35/50 | 70 | ktcc-file-storage |
+| [d52cf88](https://github.com/myzhan/kolibrios64/actions/runs/52772294270) | 795/795 | 36/50 | 72 | 无 |
 
-当前表对应 `8cfa25e`。宿主 99/99、桌面 504/505、存储 108/108、平台 27/27、网络 54/54。NTFS 改名本轮通过，分数回升 2 分。该版本早于改用 AUTORUN 的 `0e39239`。唯一失败的 [ktcc-file-storage 检查](https://github.com/myzhan/kolibrios64/actions/runs/52766870615/job/163321383063)仍在包含头文件时触发 `va_list` 对齐断言。`1a63e1a` 已修复后续版本，内置运行库和独立 libc.a 通过本地复测，等待同一版本的完整远端回归。本地绘图和调度测试没有单独加分。
+当前表对应 `d52cf88`。宿主 99/99、桌面 507/507、存储 108/108、平台 27/27、网络 54/54。15 个分组全部通过。上轮的 [ktcc-file-storage](https://github.com/myzhan/kolibrios64/actions/runs/52772294270/job/163339878431) 本轮通过，工具链增加 1 个验收项，总分增加 2 分。后续版本的本地测试及进行中的远端检查不单独加分。
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `7f0aac0` 和原版 `8d5545ae7` 统计。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `4d7d4f3` 和原版 `8d5545ae7` 统计。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -27,7 +37,11 @@
 | 原版 KTCC `sys/ksys.h` 命名入口 | 130/130 | 100% | 参数、返回值及错误处理需逐项核对 |
 | 桌面 C 测试源码中出现调用语法的入口 | 130/130 | 100% | 仍需核对执行分支和实际行为 |
 
-清单含 505 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 34 份直接引用这些入口的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。出现调用语法无法证明分支执行或结果正确。
+[逐程序对照表](PROGRAM-PATHS.csv)列出原版构建目标、安装路径、64 位产物。按原版源码目录计，开发 26/26、系统 35/35、文件 8/8、网络 17/17、媒体 14/14、模拟器 3/3、演示 29/29、游戏 52/52、C-- 26/26、测试 8/8、其他 23/23、引导工具 0/2。
+
+在本地 QEMU 测试用 FAT32 盘上，按原版路径读回的 241 个文件均与对应的 64 位产物逐字节一致，原生程序头和入口范围检查通过。其余两个路径缺少映射。此项不验证进程启动、动态导入、交互操作或行为一致性。CI 的 `original-paths` 检查固定映射和当次构建产物。可用 `python3 tools/compare-program-paths.py --check-map docs/PROGRAM-PATHS.csv --ramdisk build/fs-v1/disk-desktop.img` 复核。更新原版或安装路径时，用 `--reference-map docs/PROGRAM-PATHS.csv` 导出后审查差异。
+
+清单含 505 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 35 份直接引用这些入口的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。出现调用语法无法证明分支执行或结果正确。
 
 ## 逐项验收记录
 
@@ -62,7 +76,7 @@
 | 工具链 | 归档、COFF 和 ELF 对象转换 | 通过 | ar-coff objcopy-coff objcopy-elf32 clink-i386 |
 | 工具链 | BCC 库和实例 | 通过 | bcc-lib bcc-examples |
 | 工具链 | 原版 SDK 各库导出接口逐项运行核对 | 待验 | 手工，地址解析不覆盖调用行为 |
-| 工具链 | 紧凑布局下的 libc 文件流 | 失败 | ktcc-file-storage |
+| 工具链 | 紧凑布局下的 libc 文件流 | 通过 | ktcc-file-storage |
 | 应用 | 文件管理器、批量操作和压缩包 | 通过 | files-nav kfm kfar-zip-ui |
 | 应用 | 终端中文和文本编辑 | 通过 | terminal-cjk tinypad-clipboard tinypad-scroll |
 | 应用 | 图片浏览和背景设置 | 通过 | jpegview kiv-wallpaper zsea-bmp |

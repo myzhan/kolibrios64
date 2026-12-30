@@ -90,11 +90,20 @@ def main():
         sources["手工" if evidence.startswith("手工") else "自动"][state] += 1
         counts[group][state] += 1
     total = Counter()
+    def verify_summary(group, values):
+        passed, failed, pending = (values[key] for key in ('通过', '失败', '待验'))
+        expected = (f'| {group} | {passed}/{sum(values.values())} | {failed} | '
+                    f'{pending} | {failed+pending} |')
+        if checks is None and expected not in rows:
+            raise ValueError(f'汇总与逐项记录不符，应为 {expected}')
+
     for group, values in counts.items():
         if sum(values.values()) != 10:
             raise ValueError(f'{group} v1 必须有 10 项')
+        verify_summary(group, values)
         total.update(values)
         print(f"{group} {values['通过']}/10  失败 {values['失败']}  待验 {values['待验']}")
+    verify_summary("合计", total)
     for source, values in sources.items():
         print(f"{source} 通过 {values['通过']}/{sum(values.values())}  失败 {values['失败']}  待验 {values['待验']}")
     print(f"合计 {total['通过']}/50  失败 {total['失败']}  待验 {total['待验']}  {total['通过']*2}/100")
