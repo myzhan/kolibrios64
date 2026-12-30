@@ -30,7 +30,7 @@ for an exact file name. A library is searched at its position on the
 command line. Put the referring object first, or repeat a library if
 later objects need additional definitions.
 
-The linker reads the archive index and includes only members needed by
+The linker reads or builds an in-memory index and includes only members needed by
 ordinary external relocations. References from included members can
 select earlier or later members of that library. Unused declarations
 and weak aliases alone do not trigger a search. Existing definitions,
@@ -38,11 +38,23 @@ including COMMON, satisfy references. Verbose output lists each selected
 member. No member is extracted to disk. Clink writes a relocatable COFF
 object for the next link step.
 
-Use a GNU 32-bit or 64-bit symbol directory, or a Windows library with
-both linker members. Use `ranlib` to index a plain GNU archive first.
-Thin and BSD archives are unsupported. Each archive may contain up to
-4,096 members and 1,048,576 index entries. The input byte budget includes
-the complete archives. Only selected members count toward the module limit.
+Clink accepts GNU 32-bit and 64-bit symbol directories, Windows libraries
+with both linker members and BSD/Darwin archives with inline or extended
+`#1/length` names. It reads both byte orders of `__.SYMDEF` and
+`__.SYMDEF_64`, including their `SORTED` variants.
+
+For a library created with `ar rcS`, Clink scans the symbol tables of
+matching COFF and BigObj members without writing an index to the archive.
+Non-object data and other CPUs are skipped. If two members offer the same
+name, the first provider in the directory or scan wins. If both members
+are required for different names, the normal duplicate-definition and
+COMDAT rules apply. A malformed index, a selected member missing its
+advertised definition or a broken candidate symbol table fails the link.
+
+Thin archives and member paths containing directories are unsupported.
+Each archive may contain up to 4,096 members with names up to 255 bytes
+and 1,048,576 index entries. The input byte budget includes the complete
+archives. Only selected members count toward the module limit.
 
 ## Object handling
 
@@ -113,7 +125,9 @@ by `lld-link` with a direct link. Omit `--require-upstream` to allow
 equivalent Clang-generated fixtures when the original tree is absent.
 
 The archive test assembles the original SDK sound wrappers with fasm2,
-builds both archive formats in the guest and matches the final linked
-code against explicit object inputs with LLD. Additional cases cover
+builds indexed and unindexed GNU archives and a Windows library in the
+guest, and reads BSD and Darwin archives produced by `llvm-ar` when
+available. LLD checks the final linked code against explicit object
+inputs. Additional cases cover
 AMD64, BigObj, circular dependencies, backward references, long names,
 search order, malformed indices and destination protection.
