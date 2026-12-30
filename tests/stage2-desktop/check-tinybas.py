@@ -207,7 +207,7 @@ def check(work, bin_dir):
     assert b'100%% RESULT %d' in c and b'bas_exec(100)' in c, c
     # Check the translation outside the guest with the same console input.
     translated = work / 'sample'
-    subprocess.run([os.environ.get('CLANG', 'clang'), '-x', 'c', '-std=c11', '-O2',
+    subprocess.run([os.environ.get('HOST_CC', 'cc'), '-x', 'c', '-std=c11', '-O2',
                     '-Werror', '-o', translated, '-'], input=c, check=True)
     result = subprocess.run([translated], input=b'7\n', capture_output=True, timeout=5, check=True)
     assert result.stdout == b'NUMBER?\n100% RESULT 42\n', result.stdout
