@@ -2,16 +2,16 @@
 
 以原版 `8d5545ae7` 为参照。为避免几百项编译器回归掩盖一个未解决的实机故障，暂定系统、驱动、工具链、应用和 NEC8 各占 20 分。每组 10 项，每项 2 分。通过得满分，失败或缺少证据得零分。总分表示这 50 项的验收进度，无法推算所有原版行为的实现比例或剩余工时。扩充清单时另开版本，保留旧分母。
 
-**最近完整验收通过 35/50，失败 3 项，待验 12 项。** 自动项通过 32/33，手工项通过 3/17。BCC 有一项回归，另两项失败来自最近的真机反馈。
+**最近完整验收得分 72/100，通过 36/50，失败 2 项，待验 12 项。** 自动项通过 33/33，手工项通过 3/17。两项失败均来自最近的 NEC8 真机反馈。
 
 | 验收组 | 通过 | 失败 | 待验 | 距离全通过还差 |
 | --- | ---: | ---: | ---: | ---: |
 | 系统 | 9/10 | 0 | 1 | 1 |
 | 驱动 | 8/10 | 0 | 2 | 2 |
-| 工具链 | 8/10 | 1 | 1 | 2 |
+| 工具链 | 9/10 | 0 | 1 | 1 |
 | 应用 | 7/10 | 0 | 3 | 3 |
 | NEC8 | 3/10 | 2 | 5 | 7 |
-| 合计 | 35/50 | 3 | 12 | 15 |
+| 合计 | 36/50 | 2 | 12 | 14 |
 
 自动项取同一轮完整回归，同一行的检查必须全部通过。手工项按最近一次可见的真机反馈或对照记录更新。仿真结果只计入前四组。按相同手工记录回算，分数沿用 v1 清单。
 
@@ -25,12 +25,13 @@
 | [e25af18](https://github.com/myzhan/kolibrios64/actions/runs/52774890741) | 796/796 | 36/50 | 72 | 无 |
 | [e2b7646](https://github.com/myzhan/kolibrios64/actions/runs/52777593504) | 797/798 | 35/50 | 70 | bcc-lib |
 | [b69fb29](https://github.com/myzhan/kolibrios64/actions/runs/52781615066) | 800/801 | 35/50 | 70 | bcc-lib |
+| [82e9934](https://github.com/myzhan/kolibrios64/actions/runs/52784853840) | 804/804 | 36/50 | 72 | 无 |
 
-当前表对应 `b69fb29`。宿主 99/99、桌面 512/512、存储 107/108、平台 28/28、网络 54/54。15 个分组中 14 个成功。相较 `e2b7646` 新增通过 `fasm-encoding`、`frame-slice`、`ktcc-drawing`。唯一失败的 [bcc-lib](https://github.com/myzhan/kolibrios64/actions/runs/52781615066/job/163371680034) 仍为客机重编的 BINCLOCK 与安装包不同。计分表直接引用的 91 个独立检查中有 90 个通过。后续提交 `4d7d4f39` 和 `87b45f5d` 已同步 BINCLOCK，本地复验和 [82e9934 的存储分组](https://github.com/myzhan/kolibrios64/actions/runs/52784853840/job/163382832432) 通过。待包含修复的整轮远端回归结束后再计分。
+当前表对应 `82e9934`。宿主 99/99、桌面 515/515、存储 108/108、平台 28/28、网络 54/54。15 个分组均成功。相较 `b69fb29` 新增通过 `fasm-paths`、`ktcc-filenames`、`original-paths`，原有的 [bcc-lib](https://github.com/myzhan/kolibrios64/actions/runs/52784853840/job/163382832432) 恢复通过。计分表直接引用的 91 个独立检查全部通过。
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1390 轮复验固定路径及快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -48,7 +49,7 @@
 
 ### 从原版路径运行的开发工具抽验
 
-本地 QEMU 从 26 个原版开发路径中的 12 个启动程序并完成下表操作，覆盖 46.2%。上一轮为 9/26，本轮新增 3 个，还缺 14 个。分母来自 `PROGRAM-PATHS.csv` 中 `programs/develop/` 的固定路径。该数字只统计下表列出的专项，其他路径有待汇总及复验。每项只说明本次主操作的结果，完整行为对照仍待验。
+本地 QEMU 从 26 个原版开发路径中的 15 个启动程序并完成下表操作，覆盖 57.7%。上一轮为 12/26，本轮新增 3 个，还缺 11 个。分母来自 `PROGRAM-PATHS.csv` 中 `programs/develop/` 的固定路径。该数字只统计下表列出的专项，其他路径有待汇总及复验。每项只说明本次主操作的结果，完整行为对照仍待验。
 
 | 路径 | 验证行为 | 结果 |
 | --- | --- | --- |
@@ -64,8 +65,11 @@
 | `/SYS/DEVELOP/MTDBG` | 打开客机 KTCC 生成的带栈设置和调试符号的程序，定位源码行、数据和 BSS，损坏的 .dbg 回退到 .map | 通过 |
 | `/KOLIBRIOS/DEVELOP/KOLDBG` | 核对同一产物的符号与初始数据，另验挂起启动、断点、单步、读取运行中进程的内存和恢复运行 | 通过 |
 | `/SYS/DEVELOP/HEED` | 跨行和跨页搜索、相对跳转、逆序选区和剪贴板操作，保存重开并两次逐字节核对 FAT32 文件 | 通过 |
+| `/SYS/TINYPAD` | 用 KTCC 编译单个 C 源文件，定位错误、修正并运行，另验跨标签保存、头文件诊断与 KolDbg 加载符号 | 通过 |
+| `/SYS/DEVELOP/ENTROPYV` | 区分前缀相同的长路径，检查直方图、缺参及读文件错误，重载失败时保留原结果 | 通过 |
+| `/SYS/DEVELOP/CHARSETS` | 鼠标翻页、放大和读键，用 ClipView 核对字符及扫描码的十进制、十六进制四条记录 | 通过 |
 
-前四项由 [develop-paths](../tests/stage2-desktop/check-develop-paths.py) 在同一台客机中依次运行 10 条命令。其余项目见 [h2d2b](../tests/stage2-desktop/check-h2d2b.py)、[cobj-coff](../tests/stage2-desktop/check-cobj-coff.py)、[tinybas](../tests/stage2-desktop/check-tinybas.py)、[console-examples](../tests/stage2-desktop/check-console-examples.py)、[mtdbg-ktcc](../tests/stage2-desktop/check-mtdbg-ktcc.py)、[koldbg](../tests/stage2-desktop/check-koldbg.py) 和 [heed](../tests/stage2-desktop/check-heed.py)。`python3 tools/porting-score.py --remaining` 对照 CSV 核对路径、去重并列出未记录的路径。运行该命令只复算已有记录，不启动客机。
+前四项由 [develop-paths](../tests/stage2-desktop/check-develop-paths.py) 在同一台客机中依次运行 10 条命令。其余项目见 [h2d2b](../tests/stage2-desktop/check-h2d2b.py)、[cobj-coff](../tests/stage2-desktop/check-cobj-coff.py)、[tinybas](../tests/stage2-desktop/check-tinybas.py)、[console-examples](../tests/stage2-desktop/check-console-examples.py)、[mtdbg-ktcc](../tests/stage2-desktop/check-mtdbg-ktcc.py)、[koldbg](../tests/stage2-desktop/check-koldbg.py)、[heed](../tests/stage2-desktop/check-heed.py)、[tinypad-ktcc](../tests/stage2-desktop/check-tinypad-ktcc.py) 和 [entropyview-charsets](../tests/stage2-desktop/check-entropyview-charsets.py)。`python3 tools/porting-score.py --remaining` 对照 CSV 核对路径、去重并列出未记录的路径。运行该命令只复算已有记录，不启动客机。
 
 ## 逐项验收记录
 
@@ -98,7 +102,7 @@
 | 工具链 | XD Pascal 原生与交叉编译 | 通过 | xdpk-native xdpk-cross |
 | 工具链 | C-- 语言与源码编译 | 通过 | cmm-language cmm-source |
 | 工具链 | 归档、COFF 和 ELF 对象转换 | 通过 | ar-coff objcopy-coff objcopy-elf32 clink-i386 |
-| 工具链 | BCC 库和实例 | 失败 | bcc-lib bcc-examples |
+| 工具链 | BCC 库和实例 | 通过 | bcc-lib bcc-examples |
 | 工具链 | 原版 SDK 各库导出接口逐项运行核对 | 待验 | 手工，地址解析不覆盖调用行为 |
 | 工具链 | 紧凑布局下的 libc 文件流 | 通过 | ktcc-file-storage |
 | 应用 | 文件管理器、批量操作和压缩包 | 通过 | files-nav kfm kfar-zip-ui |

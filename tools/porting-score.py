@@ -70,11 +70,29 @@ def compare(old, new):
     }
 
 
-def development_coverage(rows, show_remaining):
-    """Count recorded original-path guest runs separately from v1 and historical CI."""
+def path_coverage(rows, show_remaining):
+    """Keep the install map, guest checks and v1 score on separate denominators."""
     with TABLE.with_name('PROGRAM-PATHS.csv').open(newline='') as source:
-        paths = {row['install_path'] for row in csv.DictReader(source)
-                 if row['original_target'].startswith('programs/develop/')}
+        entries = list(csv.DictReader(source))
+    targets = {row['install_path']: row['native_payload'] for row in entries}
+    if not targets or '' in targets or len(targets) != len(entries):
+        raise ValueError('原版安装路径为空或重复')
+    paths = {row['install_path'] for row in entries
+             if row['original_target'].startswith('programs/develop/')}
+    if not paths:
+        raise ValueError('缺少原版开发路径')
+    for title, names in [('原版发行脚本的固定程序路径', targets), ('其中的开发工具路径', paths)]:
+        missing = sorted(name for name in names if not targets[name])
+        matched = len(names) - len(missing)
+        fraction = f'{matched}/{len(names)}'
+        percent = f'{matched/len(names):.1%}' if missing else '100%'
+        prefix = f'| {title} | {fraction} | {percent} |'
+        if not any(row.startswith(prefix) for row in rows):
+            raise ValueError(f'安装路径汇总应为 {prefix}')
+        print(f'{title}（CSV 映射） {fraction}  {percent}  未映射 {len(missing)}')
+        if show_remaining:
+            for name in missing:
+                print('  ', name)
     covered = set()
     start = rows.index('| 路径 | 验证行为 | 结果 |') + 2
     for row in rows[start:]:
@@ -82,10 +100,11 @@ def development_coverage(rows, show_remaining):
             break
         name, behavior, result = (s.strip() for s in row.strip('|').split('|'))
         path = name.strip('`')
-        if path not in paths or path in covered or not behavior or result != '通过':
+        if path not in paths or not targets[path] or path in covered or not behavior or result != '通过':
             raise ValueError(f'开发路径实测记录不符 {row}')
         covered.add(path)
-    summary = f'本地 QEMU 从 {len(paths)} 个原版开发路径中的 {len(covered)} 个启动'
+    summary = (f'本地 QEMU 从 {len(paths)} 个原版开发路径中的 {len(covered)} 个启动程序'
+               f'并完成下表操作，覆盖 {len(covered)/len(paths):.1%}。')
     if not any(row.startswith(summary) for row in rows):
         raise ValueError(f'开发路径汇总应为 {summary}')
     print(f'原路径启动并完成指定操作（本地记录，独立于计分表） {len(covered)}/{len(paths)}'
@@ -166,7 +185,7 @@ def main():
     if args.remaining:
         for index, row in enumerate(sorted(remaining), 1):
             print(f'{index:2}.', *row)
-    development_coverage(rows, args.remaining)
+    path_coverage(rows, args.remaining)
 
 
 if __name__ == '__main__':
