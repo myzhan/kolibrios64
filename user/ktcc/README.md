@@ -274,7 +274,23 @@ For direct feature queries, include `<cpuid.h>`. The `__cpuid` and
 basic or extended leaf range. The caller checks subleaf availability
 for the specific leaf. Before issuing `xgetbv` with ECX zero, check
 `bit_OSXSAVE` in leaf 1 ECX. The inline assembler also accepts
-`rdtscp`, `lfence`, `mfence`, `sfence` and `pause`.
+`rdtscp`, `lfence`, `mfence`, `sfence`, `pause` and `vzeroupper`.
+
+The AT&T inline assembler accepts explicit `%xmm0` through `%xmm15`
+and their clobber names. Use `%%` for literal register names in
+extended asm. SSE2 packed operations, aligned and unaligned moves,
+streaming stores, byte masks and shuffles are available. Check CPU
+support before using the SSSE3 or SSE4.1 forms or issuing AVX
+instructions. Use GPR or memory constraints to pass buffers.
+Automatic XMM operand allocation and general AVX assembly remain
+outside this implementation.
+
+`tests/stage2-desktop/check-ktcc-simd.py` compares the guest compiler's
+instruction bytes with fasm2. It also checks the original FFmpeg 2.8
+Snow SSE2 horizontal transform against the same function compiled
+independently with Clang. The scalar transform differs at two positions
+in the width-128 input, where the SIMD source uses different rounding
+at the start of the third lifting step.
 
 Include `<alloca.h>` to use caller-frame `alloca(n)` without a runtime
 helper. KTCC implements `__builtin_alloca(n)` and the GNU

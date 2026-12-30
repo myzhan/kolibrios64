@@ -104,6 +104,10 @@ jobs:
             /contrib/sdk/sources/newlib/libc/include/sys/cdefs.h
             /contrib/sdk/sources/Mesa/mesa-10.6.0/src/util/macros.h
             /contrib/sdk/sources/newlib/libc/include/tgmath.h
+            /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavcodec/snow.h
+            /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavcodec/snow_dwt.h
+            /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavcodec/snow_dwt.c
+            /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavcodec/x86/snowdsp.c
             /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavutil/atomic.h
             /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavutil/atomic_gcc.h
             /contrib/sdk/sources/libdrm/xf86atomic.h

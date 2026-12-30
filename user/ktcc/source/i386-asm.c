@@ -27,7 +27,7 @@
 
 #define TOK_ASM_first TOK_ASM_clc
 #define TOK_ASM_last TOK_ASM_emms
-#define TOK_ASM_alllast TOK_ASM_pxor
+#define TOK_ASM_alllast TOK_ASM_prefetcht2
 
 #define OPC_JMP        0x01  /* jmp operand */
 #define OPC_B          0x02  /* only used with OPC_WL */
@@ -82,6 +82,7 @@ enum {
     OPT_ADDR,   /* OP_EA with only offset */
     OPT_INDIR,  /* *(expr) */
     /* composite types */
+    OPT_MEM,
     OPT_COMPOSITE_FIRST,
     OPT_IM,     /* IM8 | IM16 | IM32 | IM64 */
     OPT_REG,    /* REG8 | REG16 | REG32 | REG64 */
@@ -139,7 +140,7 @@ enum {
 
 typedef struct ASMInstr {
     uint16_t sym;
-    uint16_t opcode;
+    uint32_t opcode;
     uint16_t instr_type;
     uint8_t nb_ops;
     uint8_t op_type[MAX_OPERANDS]; /* see OP_xxx */
@@ -316,6 +317,9 @@ static void parse_operand(TCCState *s1, Operand *op)
                 op->type |= OP_CL;
             else if (op->type == OP_REG16 && op->reg == TREG_XDX)
                 op->type |= OP_DX;
+        } else if (tok >= TOK_ASM_xmm8 && tok <= TOK_ASM_xmm15) {
+            op->type = OP_SSE;
+            op->reg = tok - TOK_ASM_xmm8 + 8;
         } else if (tok >= TOK_ASM_dr0 && tok <= TOK_ASM_dr7) {
             op->type = OP_DB;
             op->reg = tok - TOK_ASM_dr0;
@@ -680,6 +684,9 @@ ST_FUNC void asm_opcode(TCCState *s1, int opcode)
             op1 = pa->op_type[i];
             op2 = op1 & 0x1f;
             switch(op2) {
+            case OPT_MEM:
+                v = OP_EA;
+                break;
             case OPT_IM:
                 v = OP_IM8 | OP_IM16 | OP_IM32 | OP_IM64;
                 break;
@@ -728,8 +735,8 @@ ST_FUNC void asm_opcode(TCCState *s1, int opcode)
                     a32 = addr32 = 1;
             }
 #endif
+            if (nb_ops) tcc_error("unexpected assembly operands");
             if (b > 0xffff) {
-                if (nb_ops) tcc_error("unexpected assembly operands");
                 g(b >> 16);
             }
             if (b > 0xff)
@@ -877,10 +884,8 @@ ST_FUNC void asm_opcode(TCCState *s1, int opcode)
             }
         }
     }
-    op1 = v >> 8;
-    if (op1)
-        g(op1);
-    g(v);
+    /* REX.R and REX.B depend on the final ModRM operand order. */
+    unsigned encoding = v;
 
     /* search which operand will used for modrm */
     modrm_index = 0;
@@ -923,7 +928,37 @@ ST_FUNC void asm_opcode(TCCState *s1, int opcode)
             }
         }
 
-        asm_modrm(reg, &ops[modrm_index], &rip_end);
+    }
+
+    /* Legacy mandatory prefix, then REX, then 0F [38/3A] opcode.
+       XMM8..15 may be either ModRM field, including the r/m field
+       of an immediate shift whose reg field is an opcode extension. */
+    unsigned rex = 0;
+    if (encoding > 0xffffff)
+        g(encoding >> 24);
+    else if (encoding > 0xffff)
+        g(encoding >> 16);
+    if (pa->instr_type & OPC_MODRM) {
+        Operand *rm = &ops[modrm_index];
+        if (reg >= 8)
+            rex |= 4;
+        if ((rm->type & OP_SSE) && rm->reg >= 8)
+            rex |= 1;
+        if ((encoding == 0x660f6e || encoding == 0x660f7e) && (rm->type & OP_REG64))
+            rex |= 8;
+        if (rex)
+            g(0x40 | rex);
+    }
+    if (encoding > 0xffffff)
+        g(encoding >> 16);
+    if (encoding > 0xff)
+        g(encoding >> 8);
+    g(encoding);
+    if (pa->instr_type & OPC_MODRM) {
+        Operand *rm = &ops[modrm_index];
+        if (rm->type & OP_SSE)
+            rm->reg &= 7;
+        asm_modrm(reg & 7, rm, &rip_end);
     }
 
     /* emit constants */
@@ -1515,6 +1550,9 @@ ST_FUNC void asm_clobber(uint8_t *clobber_regs, const char *str)
         return;
     ts = tok_alloc(str, strlen(str));
     reg = ts->tok;
+    if ((reg >= TOK_ASM_xmm0 && reg <= TOK_ASM_xmm7) ||
+        (reg >= TOK_ASM_xmm8 && reg <= TOK_ASM_xmm15))
+        return;
     if (reg >= TOK_ASM_eax && reg <= TOK_ASM_edi) {
         reg -= TOK_ASM_eax;
     } else if (reg >= TOK_ASM_ax && reg <= TOK_ASM_di) {

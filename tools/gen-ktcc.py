@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Translate the KolibriOS TinyCC 0.9.26 C sources to native fasm2."""
 import argparse
+import ktcc_simd
 import json
 import os
 from pathlib import Path
@@ -110,13 +111,16 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
             s = f.read_text(encoding='latin1')
             s = re.sub(r'^\s*#\s*include\s*<[^>]+>', '', s, flags=re.M)
             s = s.replace('sscanf(TCC_VERSION, "%d.%d.%d", &a, &b, &c);','a = 0; b = 9; c = 26;')
+            if f.name=='i386-tok.h':
+                s=ktcc_simd.tokens(s)
             if f.name=='x86_64-asm.h':
+                s=ktcc_simd.instructions(s)
                 # Native thread trampolines use SYSCALL directly.
                 marker='DEF_ASM_OP0(ud2, 0x0f0b)'
                 assert s.count(marker)==1
                 fixed = {'syscall': 0x0f05, 'xgetbv': 0x0f01d0, 'rdtscp': 0x0f01f9,
                          'lfence': 0x0faee8, 'mfence': 0x0faef0, 'sfence': 0x0faef8,
-                         'pause': 0xf390}
+                         'pause': 0xf390, 'vzeroupper': 0xc5f877}
                 s=s.replace(marker,marker+''.join(f'\n     DEF_ASM_OP0({name}, {code:#x})'
                                                 for name,code in fixed.items()))
             if f.name=='i386-asm.c':
@@ -130,8 +134,8 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 # Fixed three-byte opcodes include their ModRM byte.
                 s=patch_asm('static const uint16_t op0_codes[]', 'static const uint32_t op0_codes[]')
                 s=patch_asm('            if (b & 0xff00) \n                g(b >> 8);',
+                            '            if (nb_ops) tcc_error("unexpected assembly operands");\n'
                             '            if (b > 0xffff) {\n'
-                            '                if (nb_ops) tcc_error("unexpected assembly operands");\n'
                             '                g(b >> 16);\n'
                             '            }\n'
                             '            if (b > 0xff)\n                g(b >> 8);')
@@ -176,6 +180,7 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     }
 #ifdef I386_ASM_16
     a32 = o32 = 0;""")
+                s=ktcc_simd.encoder(s)
             if f.name=='x86_64-gen.c':
                 s=s.replace('ft &= ~(VT_VOLATILE | VT_CONSTANT);',
                             'ft &= ~(VT_VOLATILE | VT_CONSTANT | VT_ATOMIC);')
