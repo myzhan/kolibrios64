@@ -590,6 +590,7 @@ run_qemu_desktop() {
             --upstream "$original/../../.." --check-map docs/PROGRAM-PATHS.csv \
             --ramdisk build/fs-v1/disk-desktop.img
     fi
+    run_check develop-paths python3 -B tests/stage2-desktop/check-develop-paths.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {
@@ -717,6 +718,7 @@ run_qemu_storage() {
     run_check nvme-recovery python3 tests/stage2-desktop/check-nvme-recovery.py --bin-dir "$bin"
     run_check gpt python3 tests/stage2-desktop/check-ata.py --bin-dir "$bin" --ahci --external --gpt
     run_check library-stage-high python3 -B tests/stage2-desktop/check-library-large.py --bin-dir "$bin" --audit-high
+    run_check rdsave python3 -B tests/stage2-desktop/run-app-checks.py --bin-dir "$bin" --jobs 2 rdsave rdsave-no-image
 }
 
 run_qemu_platform() {
