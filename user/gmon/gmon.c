@@ -21,7 +21,7 @@ enum { WIDTH = 310, HEIGHT = 460, HISTORY = 286, TOP = 88, GRAPH_H = 102,
 enum { WAIT_KEY = 1, WAIT_CLICK = 2, WAIT_CLOSE = 16 };
 enum { STOPPED, RUNNING, STOPPING, PASSED, FAILED };
 enum { INFO, TESTS, CONFIG, ABOUT, BOARD };
-enum { BOARD_SENSORS = 114, ID_UGURU = 0x10000 };
+enum { BOARD_SENSORS = 114, TSC_FREQUENCY = 118, ID_UGURU = 0x10000 };
 
 #define OS(n,a,b,c,d) native_call((n), (long)(a), (long)(b), (long)(c), (long)(d))
 
@@ -42,11 +42,12 @@ static unsigned tab, profile, interval;
 static unsigned position, filled, cpu_percent, ram_percent;
 static unsigned colors[3];
 static const unsigned palette[] = {CPU, RAM, TEMP, 0xff7070, 0xe6a6ff, 0xffffff};
-static uint64_t free_bytes;
+static uint64_t free_bytes, total_bytes, tsc_mhz;
 static long temperature;
 static struct Clock previous;
-static uint8_t history[3][HISTORY];
-static volatile unsigned worker_state;
+static uint8_t history[6][HISTORY];
+static unsigned worker_state, continuous;
+static uint64_t verified;
 static volatile uint64_t memory_pattern[8192];
 static unsigned family, model, mmx, mhz, cpu_count;
 static char vendor[13], number[24];
@@ -79,6 +80,8 @@ static void button(unsigned x, unsigned y, unsigned w, const char *label, int ac
 
 static void cpu_info(void)
 {
+    long hz = OS(13, TSC_FREQUENCY, 0, 0, 0);
+    if (hz > 0) tsc_mhz = (hz + 500000) / 1000000;
     unsigned registers[4];
     cpu_id(0, registers);
     unsigned max_leaf = registers[0];
@@ -97,6 +100,11 @@ static void cpu_info(void)
     }
 }
 
+static unsigned temperature_point(long n)
+{
+    return n < 0 ? NO_DATA : n > 100000 ? 100 : n / 1000;
+}
+
 static void sample(void)
 {
     struct Clock current;
@@ -110,13 +118,16 @@ static void sample(void)
         cpu_percent = busy >= available ? 100 : busy * 100 / available;
     }
     previous = current;
-    uint64_t total = memory_info(&free_bytes);
-    if (total && free_bytes <= total) ram_percent = (total - free_bytes) * 100 / total;
+    total_bytes = memory_info(&free_bytes);
+    if (total_bytes && free_bytes <= total_bytes)
+        ram_percent = (total_bytes - free_bytes) * 100 / total_bytes;
     temperature = OS(13, 65, 0, 0, 0);
     if (temperature < 0) temperature = OS(13, 64, 0, 0, 0);
     history[0][position] = cpu_percent;
     history[1][position] = ram_percent;
-    history[2][position] = temperature < 0 ? NO_DATA : temperature > 100000 ? 100 : temperature / 1000;
+    history[2][position] = temperature_point(temperature);
+    for (unsigned i = 0; i < 3; ++i)
+        history[3+i][position] = board_available ? temperature_point(board.temperature[i]) : NO_DATA;
     position = (position + 1) % HISTORY;
     if (filled < HISTORY) ++filled;
 }
@@ -135,10 +146,31 @@ static void plot(unsigned series, unsigned color)
     }
 }
 
-void run_test(unsigned test)
+static unsigned state_now(void)
 {
+    return __atomic_load_n(&worker_state, __ATOMIC_ACQUIRE);
+}
+
+static void set_state(unsigned state)
+{
+    __atomic_store_n(&worker_state, state, __ATOMIC_RELEASE);
+}
+
+static void reset_test(void)
+{
+    __atomic_store_n(&verified, 0, __ATOMIC_RELAXED);
+    set_state(STOPPED);
+}
+
+/* Pass the run mode with the thread argument so it is fixed for this job.
+   Each counter increment represents a fully checked batch, even when the
+   user requests a stop midway through it. */
+void run_test(unsigned argument)
+{
+    unsigned test = argument & 3;
+    int sustained = argument & 4;
     const uint64_t expected[] = {0x7ab9e2debb47a000ULL, 4096, 8192};
-    for (unsigned batch = 0; batch < 8192 && worker_state == RUNNING; ++batch) {
+    for (uint64_t batch = 0; (sustained || batch < 8192) && state_now() == RUNNING; ++batch) {
         int good = 1;
         if (test == 3) {
             uint64_t seed = 0xa5a5a5a5a5a5a5a5ULL ^ batch;
@@ -149,25 +181,41 @@ void run_test(unsigned test)
             good = test_batch(test) == expected[test];
         }
         if (!good) {
-            worker_state = FAILED;
+            set_state(FAILED);
             return;
         }
+        __atomic_store_n(&verified, batch + 1, __ATOMIC_RELAXED);
     }
     unsigned state = RUNNING;
     if (!__atomic_compare_exchange_n(&worker_state, &state, PASSED, 0,
-                                      __ATOMIC_RELAXED, __ATOMIC_RELAXED))
-        worker_state = STOPPED;
+                                      __ATOMIC_RELEASE, __ATOMIC_RELAXED))
+        set_state(STOPPED);
 }
 
-static void toggle_test(void)
+static void stop_test(void)
 {
-    unsigned state = worker_state;
+    unsigned state = RUNNING;
+    __atomic_compare_exchange_n(&worker_state, &state, STOPPING, 0,
+                                 __ATOMIC_RELEASE, __ATOMIC_RELAXED);
+}
+
+static void toggle_test(unsigned state)
+{
     if (state == RUNNING) {
-        __atomic_compare_exchange_n(&worker_state, &state, STOPPING, 0,
-                                     __ATOMIC_RELAXED, __ATOMIC_RELAXED);
+        stop_test();
     } else if (state != STOPPING) {
-        worker_state = RUNNING;
-        if (OS(10, 2, worker_entry, profile, 0) < 0) worker_state = FAILED;
+        __atomic_store_n(&verified, 0, __ATOMIC_RELAXED);
+        set_state(RUNNING);
+        if (OS(10, 2, worker_entry, profile | (continuous << 2), 0) < 0) set_state(FAILED);
+    }
+}
+
+static void toggle_mode(void)
+{
+    unsigned state = state_now();
+    if (state != RUNNING && state != STOPPING) {
+        continuous ^= 1;
+        reset_test();
     }
 }
 
@@ -262,17 +310,27 @@ static void draw_board(void)
 static void draw(void)
 {
     box(0, 0, WIDTH, HEIGHT, BACK);
-    text(12, 10, colors[0], "CPU load");
-    value(142, 10, cpu_percent, '%', colors[0]);
-    text(12, 34, colors[1], "Memory used");
-    value(142, 34, ram_percent, '%', colors[1]);
-    text(12, 58, colors[2], "CPU temperature");
-    if (temperature < 0) text(142, 58, colors[2], "N/A");
-    else value(142, 58, temperature / 1000, 'C', colors[2]);
+    if (tab == BOARD) {
+        static const char *const channels[] = {"Temperature 1", "Temperature 2", "Temperature 3"};
+        for (unsigned i = 0; i < 3; ++i) {
+            unsigned y = 10 + 24 * i;
+            text(12, y, colors[i], channels[i]);
+            if (board.temperature[i] == INT32_MIN) text(142, y, colors[i], "N/A");
+            else sensor_value(142, y, board.temperature[i] / 1000, 'C');
+        }
+    } else {
+        text(12, 10, colors[0], "CPU load");
+        value(142, 10, cpu_percent, '%', colors[0]);
+        text(12, 34, colors[1], "Memory used");
+        value(142, 34, ram_percent, '%', colors[1]);
+        text(12, 58, colors[2], "CPU temperature");
+        if (temperature < 0) text(142, 58, colors[2], "N/A");
+        else value(142, 58, temperature / 1000, 'C', colors[2]);
+    }
     for (unsigned i = 0; i < 3; ++i) box(280, 12 + i * 24, 16, 12, colors[i]);
     box(12, TOP, HISTORY, GRAPH_H, PANEL);
     for (unsigned i = 0; i <= 100; i += 10) box(12, TOP + i, HISTORY, 1, GRID);
-    for (unsigned i = 0; i < 3; ++i) plot(i, colors[i]);
+    for (unsigned i = 0; i < 3; ++i) plot((tab == BOARD ? 3 : 0) + i, colors[i]);
     unsigned tab_width = board_available ? 57 : 72;
     for (unsigned i = 0; i < (board_available ? 5u : 4u); ++i)
         button(12 + tab_width * i, 202, tab_width - 2, tabs[i], tab == i);
@@ -292,13 +350,24 @@ static void draw(void)
         text(150, 330, INK, mmx ? "Yes" : "N/A");
         text(12, 352, INK, "Free memory KiB");
         value(150, 352, free_bytes >> 10, 0, INK);
+        text(12, 374, INK, "Total memory KiB");
+        value(150, 374, total_bytes >> 10, 0, INK);
+        text(12, 396, INK, "TSC MHz");
+        if (tsc_mhz) value(150, 396, tsc_mhz, 0, INK);
+        else text(150, 396, INK, "N/A");
+        text(12, 418, INK, "Monitor chip");
+        text(150, 418, INK, board_available ? board_name(board.id) : "N/A");
         break;
     case TESTS:
         for (unsigned i = 0; i < 4; ++i) button(12 + 72 * i, 242, 70, profiles[i], profile == i);
-        unsigned state = worker_state;
+        unsigned state = state_now();
         button(12, 280, 102, state == RUNNING ? "Stop" : "Start", state == RUNNING);
         static const char *const states[] = {"Ready", "Running", "Stopping", "Passed", "Failed"};
         text(126, 284, INK, states[state]);
+        button(12, 320, 134, "Continuous (C)", continuous);
+        text(12, 360, INK, "Batches");
+        value(126, 360, __atomic_load_n(&verified, __ATOMIC_RELAXED), 0, INK);
+        text(12, 396, INK, continuous ? "Click a test to start or stop." : "Single run: 8192 checked batches.");
         break;
     case CONFIG:
         text(12, 242, INK, "Update interval (10 ms)");
@@ -334,11 +403,19 @@ static void input(unsigned x, unsigned y)
     if (y >= 202 && y < 226 && (!board_available || x < 297))
         tab = (x - 12) / (board_available ? 57 : 72);
     if (tab == TESTS) {
-        if (y >= 242 && y < 266 && worker_state != RUNNING && worker_state != STOPPING) {
-            profile = (x - 12) / 72;
-            worker_state = STOPPED;
+        if (y >= 242 && y < 266 && (x - 12) % 72 < 70) {
+            unsigned selected = (x - 12) / 72;
+            unsigned state = state_now();
+            if (state == RUNNING) {
+                if (selected == profile) stop_test();
+            } else if (state != STOPPING) {
+                profile = selected;
+                reset_test();
+                if (continuous) toggle_test(STOPPED);
+            }
         }
-        if (y >= 280 && y < 304 && x < 114) toggle_test();
+        if (y >= 320 && y < 344 && x < 146) toggle_mode();
+        if (y >= 280 && y < 304 && x < 114) toggle_test(state_now());
     }
     if (tab == CONFIG && y >= 270 && y < 294) {
         if (x >= 104 && x < 138 && interval > 10) interval -= 10;
@@ -367,12 +444,13 @@ int gmon_main(void)
         unsigned timeout = due > now ? due - now : 1;
         if (tab == TESTS && timeout > 10) timeout = 10;
         long event = OS(15, WAIT_KEY | WAIT_CLICK | WAIT_CLOSE, timeout, 0, 0);
-        if (event < 0 || event & WAIT_CLOSE) return 0;
+        if (event < 0 || event & WAIT_CLOSE) break;
         if (event & WAIT_KEY) {
             unsigned key = key_event() >> 8;
-            if (key == 1) return 0;
+            if (key == 1) break;
             if (key >= 0x3b && key <= 0x3e + board_available) tab = key - 0x3b;
-            if (tab == TESTS && key == 0x1c) toggle_test();
+            if (tab == TESTS && key == 0x1c) toggle_test(state_now());
+            if (tab == TESTS && key == 0x2e) toggle_mode();
         }
         unsigned before = interval;
         if (event & WAIT_CLICK) {
@@ -381,4 +459,6 @@ int gmon_main(void)
         }
         if (interval != before) due = clock_ticks() + interval;
     }
+    stop_test();
+    return 0;
 }
