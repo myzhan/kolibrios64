@@ -101,6 +101,7 @@ jobs:
             /kernel/trunk/data32sp.inc
             /programs/develop/charsets/charsets.asm
             /programs/media/piano/piano.asm
+            /programs/demos/gears/fps.c
             /programs/develop/fasm/1.73/traslations.inc
             /programs/other/mousepos/mousepos.asm
             /programs/develop/ktcc/source/tests/

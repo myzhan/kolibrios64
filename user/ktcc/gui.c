@@ -23,7 +23,7 @@ typedef struct {
     int started,painting,placed,mouse_valid,attached;
     unsigned key_mode,strict_ascii,pending_key,continuation;
     ksys_pos_t pointer;
-    unsigned left,top,width,height,count;
+    unsigned width,height,count,active;
     struct Button buttons[256];
 } Window;
 static Window windows[16]; /* PROCESS_THREAD_LIMIT */
@@ -127,18 +127,24 @@ ksys_pos_t _ksys_screen_size(void) {
     return xy;
 }
 void _ksys_get_system_colors(ksys_colors_table_t *p) { SYS(120,p,sizeof(*p),0); }
-unsigned _ksys_get_skin_height(void) { return 24; }
+unsigned _ksys_get_skin_height(void) {
+    unsigned x,y,caption;
+    /* Original 48.4. The native work area snapshot returns height in R8. */
+    __asm__ volatile("mov $13, %%eax; mov $161, %%edi; syscall; .byte 0x44,0x89,0xc1"
+                     : "=a"(x), "=d"(y), "=c"(caption) : : "edi","memory");
+    return caption;
+}
 void _ksys_set_window_title(const char *s) {
     unsigned n=s?strlen(s):0;
     SYS(35,s,n>63?63:n,0);
 }
 static int place(unsigned x,unsigned y,unsigned w,unsigned h) {
     ksys_pos_t size=_ksys_screen_size();
-    unsigned sw=size.x+1,sh=size.y+1;
+    unsigned sw=size.x+1,sh=size.y+1,caption=_ksys_get_skin_height();
     if(w<128) w=128;
-    if(w>sw || !h || sh<=24 || h>sh-24) return 0;
+    if(w>sw || !h || sh<=caption || h>sh-caption) return 0;
     if(x>sw-w) x=sw-w;
-    if(y>sh-h-24) y=sh-h-24;
+    if(y>sh-h-caption) y=sh-h-caption;
     return SYS(31,pair(h,w),pair(y,x),0).value>=0;
 }
 void _ksys_change_window(int x,int y,int w,int h) {
@@ -146,11 +152,12 @@ void _ksys_change_window(int x,int y,int w,int h) {
     Result g=SYS(40,0,0,0);
     if(g.value<0) return;
     if(x==-1) x=(unsigned short)g.value;
-    if(y==-1) y=(unsigned short)(g.value>>16)-24;
+    if(y==-1) y=(unsigned short)(g.value>>16)-_ksys_get_skin_height();
     if(w==-1) w=(unsigned short)g.extra;
     if(h==-1) h=(unsigned short)(g.extra>>16);
-    if(place(x,y,w,h)) { v->left=x; v->top=y; v->width=w; v->height=h; v->placed=1; }
+    if(place(x,y,w,h)) { v->width=w<128?128:w; v->height=h; v->placed=1; }
 }
+static void button_cancel(Window *v);
 void _ksys_start_draw(void) {
     current_window()->painting=1;
 }
@@ -159,15 +166,19 @@ void _ksys_end_draw(void) {
 }
 void _ksys_create_window(unsigned x,unsigned y,unsigned w,unsigned h,const char *s,
                          unsigned bg,unsigned style) {
+    unsigned kind=style&15;
+    if(kind>4) return;
     Window *v=attach_window();
-    /* Repaints with unchanged requested geometry must not undo dragging. */
-    if(!v->placed || x!=v->left || y!=v->top || w!=v->width || h!=v->height) {
-        if(!place(x,y,w,h)) { if(!v->placed) _ksys_exit(); return; }
-        v->left=x; v->top=y; v->width=w; v->height=h; v->placed=1;
+    /* Function 0 establishes geometry only once. Repaints after a move or
+       function 67 must use the existing client instead of moving it back. */
+    if(!v->placed) {
+        if(!place(x,y,w,h)) { _ksys_exit(); return; }
+        v->width=w<128?128:w; v->height=h; v->placed=1;
     }
-    if(v->painting) v->count=0;
-    if(s) _ksys_set_window_title(s);
-    _ksys_draw_bar(0,0,w<128?128:w,h,bg&0xffffff);
+    if(v->painting) { button_cancel(v); v->count=0; }
+    if(s && (style&0x10)) _ksys_set_window_title(s);
+    if(kind!=1 && !(style&0x40))
+        _ksys_draw_bar(0,0,v->width,v->height,(bg&0xffffff)|((style&0x80)<<24));
 }
 void _ksys_draw_pixel(unsigned x,unsigned y,unsigned color) { SYS(156,x,y,color); }
 void _ksys_draw_bar(unsigned x,unsigned y,unsigned w,unsigned h,unsigned color) {
@@ -179,34 +190,101 @@ void _ksys_draw_line(int x,int y,int x2,int y2,unsigned color) {
 void _ksys_draw_text(const char *s,unsigned x,unsigned y,unsigned n,unsigned color) {
     if(s) k64_call6(13,159,pair(x,y),color,(long)s,n,0);
 }
+/* gui/button.inc draws inclusive endpoints, while the mouse hit rectangle
+ * excludes its last row and column. Keep original flag bits until delivery. */
+static unsigned button_hit(Window *v) {
+    for(unsigned i=v->count;i;i--) {
+        struct Button *b=&v->buttons[i-1];
+        if(v->pointer.x-b->x<b->w && v->pointer.y-b->y<b->h) return i;
+    }
+    return 0;
+}
+static void button_frame(struct Button *b) {
+    if(b->id&0x20000000) return;
+    int inset=!(b->id&0x40000000);
+    int x=b->x+inset, y=b->y+inset;
+    int r=b->x+b->w-inset, d=b->y+b->h-inset;
+    if(r<=x || d<=y) return;
+    _ksys_draw_line(x,y,r,y,0x01000000);
+    _ksys_draw_line(x,d,r,d,0x01000000);
+    if(d>y+1) {
+        _ksys_draw_line(x,y+1,x,d-1,0x01000000);
+        _ksys_draw_line(r,y+1,r,d-1,0x01000000);
+    }
+}
+static void button_cancel(Window *v) {
+    if(v->active) button_frame(&v->buttons[v->active-1]);
+    v->active=0;
+}
 void _ksys_delete_button(unsigned id) {
     Window *v=current_window();
-    for(unsigned i=0;i<v->count;i++) if(v->buttons[i].id==(id&0xffffff)) {
-        for(--v->count;i<v->count;i++) v->buttons[i]=v->buttons[i+1];
-        break;
+    unsigned kept=0;
+    for(unsigned i=0;i<v->count;i++) {
+        struct Button *b=&v->buttons[i];
+        if(!((b->id^id)&0xffffff)) {
+            if(v->active==i+1) button_cancel(v);
+            continue;
+        }
+        if(kept!=i) v->buttons[kept]=*b;
+        if(v->active==i+1) v->active=kept+1;
+        ++kept;
+    }
+    v->count=kept;
+}
+
+/* The 3D style limits each channel's slope near black and white.
+ * A constant body needs just one rectangle, regardless of its height. */
+static unsigned button_slope(unsigned c,unsigned divisor) {
+    c&=255;
+    unsigned span=2*(c<128?c:256-c);
+    return (span>64?64:span)/divisor;
+}
+static void button_draw(unsigned x,unsigned y,unsigned w,unsigned h,unsigned bg) {
+    bg&=0xffffff;
+    if(w<3 || h<4) {
+        _ksys_draw_bar(x,y,w,h,bg);
+        return;
+    }
+    unsigned style=SYS(123,0,0,0).value;
+    unsigned step=0;
+    if(style==1 && h<=66) {
+        step=(button_slope(bg>>16,h-2)<<16)|(button_slope(bg>>8,h-2)<<8)|button_slope(bg,h-2);
+    }
+    unsigned color=bg+step*((h-3)/2);
+    unsigned half=(color>>1)&0x7f7f7f;
+    _ksys_draw_bar(x+1,y,w-1,1,half);
+    _ksys_draw_bar(x+1,y+1,w-1,1,half|0x808080);
+    if(!step) _ksys_draw_bar(x+1,y+2,w-1,h-3,color);
+    else for(unsigned row=2;row<h-1;row++,color-=step)
+        _ksys_draw_bar(x+1,y+row,w-1,1,color);
+    unsigned quarter=(color>>2)&0x3f3f3f;
+    _ksys_draw_bar(x+1,y+h-1,w-1,1,quarter*3);
+    _ksys_draw_bar(x+1,y+h,w-1,1,quarter*2);
+    half=(bg>>1)&0x7f7f7f;
+    _ksys_draw_bar(x,y+1,1,h-1,half);
+    _ksys_draw_bar(x+w,y+1,1,h-1,half);
+    if(!style) {
+        _ksys_draw_bar(x+1,y+1,1,h-2,half|0x808080);
+        _ksys_draw_bar(x+w-1,y+2,1,h-3,half+((half>>1)&0x7f7f7f));
     }
 }
 void _ksys_define_button(unsigned x,unsigned y,unsigned w,unsigned h,unsigned id,unsigned color) {
+    if(id&0x80000000u) { _ksys_delete_button(id); return; }
+    if(x>=32768 || y>=32768 || !w || !h || w>=32768 || h>=32768) return;
     Window *v=current_window();
-    _ksys_delete_button(id);
-    if((id&0x80000000u) || !w || !h || v->count==256) return;
+    if(v->count==256) return;
     struct Button *b=&v->buttons[v->count++];
-    b->x=x; b->y=y; b->w=w; b->h=h; b->id=id&0xffffff;
-    if(id&0x40000000) return;
-    _ksys_draw_bar(x,y,w,h,color);
-    if(!(id&0x20000000)) {
-        _ksys_draw_bar(x,y,w,1,0xffffff);
-        _ksys_draw_bar(x,y,1,h,0xffffff);
-        _ksys_draw_bar(x+w-1,y,1,h,0x808080);
-        _ksys_draw_bar(x,y+h-1,w,1,0x808080);
-    }
+    b->x=x; b->y=y; b->w=w; b->h=h; b->id=id;
+    if(!(id&0x40000000)) button_draw(x,y,w,h,color);
 }
 unsigned _ksys_get_button(void) {
     Window *v=current_window();
     unsigned id=v->button; v->button=0; return id; }
 unsigned _ksys_set_event_mask(unsigned m) {
     Window *v=current_window();
-    unsigned old=v->mask; v->mask=m; return old; }
+    unsigned old=v->mask;
+    if(!(m&KSYS_EVM_BUTTON)) button_cancel(v);
+    v->mask=m; return old; }
 void _ksys_set_key_input_mode(ksys_key_input_mode_t mode) {
     Window *v=current_window();
     if(mode!=KSYS_KEY_INPUT_MODE_ASCII && mode!=KSYS_KEY_INPUT_MODE_SCANC) return;
@@ -328,7 +406,7 @@ static unsigned next_event(long timeout) {
     if(v->mask&KSYS_EVM_IPC) bits|=K64_EV_IPC;
     if(v->mask&1) bits|=2048;
     if(v->mask&2) bits|=1;
-    if((v->mask&4) && v->count) bits|=2;
+    if((v->mask&4) && v->count) bits|=2|4;
     if(v->mask&32) bits|=2|4|8|512|K64_EV_MOVE;
     unsigned long begin=clock();
     v->mouse_valid=0;
@@ -350,7 +428,7 @@ static unsigned next_event(long timeout) {
             if(elapsed>=(unsigned long)timeout) return 0;
             wait-=elapsed;
         }
-        if((v->mask&32) && (v->mouse_state&7) && (wait<0 || wait>1)) wait=1;
+        if((v->active || ((v->mask&32) && (v->mouse_state&7))) && (wait<0 || wait>1)) wait=1;
         int sliced=wait>0x7fffffffL;
         if(sliced) wait=0x7fffffffL;
         if(bits&v->pending_events) wait=0;
@@ -390,8 +468,8 @@ static unsigned next_event(long timeout) {
         /* Pending IPC must not starve pointer or button input. */
         int ipc=(e&K64_EV_IPC)!=0;
         e&=~K64_EV_IPC;
-        if(ipc && !e) return KSYS_EVENT_IPC;
-        if(!e && !((v->mask&32) && (v->mouse_state&7))) return 0;
+        if(ipc && !e && !v->active) return KSYS_EVENT_IPC;
+        if(!e && !v->active && !((v->mask&32) && (v->mouse_state&7))) return 0;
         if(e&K64_EV_MOVE) v->pending_events&=~K64_EV_MOVE;
         Result sample=k64_call(3,0x434c4e54,0,0,0);
         v->pointer=position(sample.value);
@@ -399,18 +477,30 @@ static unsigned next_event(long timeout) {
         unsigned held=(sample.extra&7)|((sample.extra>>8)&7);
         unsigned released=(v->mouse_state&7)&~held;
         v->mouse_state=held|(sample.extra&0x700)|(released<<16);
-        v->mouse_state|=SYS(181,0,0,0).value&0x018080f8;
+        Result buttons=SYS(181,0,0,0);
+        v->mouse_state|=buttons.value&0x018080f8;
         if(e&512) SYS(102,0,0,0);
         if(e&8) SYS(50,0,0,0);
-        if((v->mask&4) && (sample.extra&256)) {
-            for(unsigned i=v->count;i;i--) {
-                struct Button *b=&v->buttons[i-1];
-                if(v->pointer.x-b->x<b->w && v->pointer.y-b->y<b->h) {
-                    v->button=b->id; return KSYS_EVENT_BUTTON;
-                }
+        /* Like gui/mouse.inc, dispatch on release over the pressed
+           rectangle. Keep auxiliary presses as mouse input for clients
+           that request it, including XD Pascal's button adapter. */
+        unsigned presses=(v->mask&KSYS_EVM_MOUSE)?0x100:0x700;
+        if(!v->active && (v->mask&KSYS_EVM_BUTTON) && (sample.extra&presses)) {
+            v->active=button_hit(v);
+            if(v->active) button_frame(&v->buttons[v->active-1]);
+        } else if(v->active && !(buttons.extra&7)) {
+            unsigned active=v->active;
+            button_cancel(v);
+            if(active==button_hit(v)) {
+                unsigned id=v->buttons[active-1].id&0xffffff;
+                if(id==0xffff) SYS(15,1,0,0);
+                else { v->button=id; return KSYS_EVENT_BUTTON; }
             }
         }
-        if((v->mask&32) && (e || released)) return KSYS_EVENT_MOUSE;
+        /* Presses owned by a system button are consumed by the button
+           handler. A second mouse event can cause the client to redraw
+           and discard the pressed button before the pointer is released. */
+        if(!v->active && (v->mask&32) && (e || released)) return KSYS_EVENT_MOUSE;
         if(ipc) return KSYS_EVENT_IPC;
         if(!timeout) return 0;
     }

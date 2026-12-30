@@ -234,6 +234,7 @@ run_qemu_desktop() {
     run_check ktcc-file python3 -B tests/stage2-desktop/check-ktcc-file.py --bin-dir "$bin"
     run_check ktcc-background python3 -B tests/stage2-desktop/check-ktcc-background.py --bin-dir "$bin"
     run_check ktcc-events python3 -B tests/stage2-desktop/check-ktcc-events.py --bin-dir "$bin"
+    run_check ktcc-drawing python3 -B tests/stage2-desktop/check-ktcc-drawing.py --bin-dir "$bin"
     run_check ktcc-keyboard python3 -B tests/stage2-desktop/check-ktcc-keyboard.py --bin-dir "$bin"
     run_check ktcc-mouse python3 -B tests/stage2-desktop/check-ktcc-mouse.py --bin-dir "$bin"
     run_check ktcc-rtc python3 -B tests/stage2-desktop/check-ktcc-rtc.py --bin-dir "$bin"

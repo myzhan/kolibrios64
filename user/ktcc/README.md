@@ -1122,11 +1122,12 @@ Click either button or double-click a line to change the status text.
 
 `<sys/ksys.h>` includes the declarations in `<sys/gui.h>`. The linker
 adds the window implementation once if any input needs it. Coordinates
-within a window are relative to the client. The frame adds a 24-pixel
-title bar and the minimum client width is 128. The runtime handles up to
-256 buttons per window. It supports one window per thread and a subset
-of the original styles and event masks. Thread records retain 64-bit
-addresses and report accumulated runtime cycles in `cpu_usage`.
+within a window are relative to the client. Use `_ksys_get_skin_height()`
+for the native caption height (24 pixels by default). The minimum client
+width is 128. The runtime handles one window per thread, up to 256 buttons
+per window and a subset of the original styles and event masks. Thread
+records retain 64-bit addresses and report accumulated runtime cycles
+in `cpu_usage`.
 `debug_printf` writes up to 1024 bytes per call to the system debug log.
 
 Window creation and title changes accept the original CP866, UTF-16LE and
@@ -1134,6 +1135,22 @@ UTF-8 encoding tags. Untagged text defaults to UTF-8 and falls back to CP866
 on invalid input. Use `_ksys_set_window_title_enc` to disambiguate a CP866
 string that also forms valid UTF-8. Captions stop at a character boundary
 within 63 UTF-8 bytes.
+
+Function 0 sets the geometry on first creation. Use `_ksys_change_window`
+to resize or reposition a window. Repainting keeps its current geometry.
+Style bit 4 selects a supplied caption, type 1 or bit 6 preserves the client
+pixels, and bit 7 selects the original blue gradient. The native desktop
+still owns the frame and caption controls.
+
+Buttons follow the system's flat or gradient setting. Bit 30 defines an
+invisible hit target and bit 29 suppresses the press outline. Several
+rectangles can share a 24-bit ID. Releasing over the pressed rectangle
+delivers its ID, and `_ksys_delete_button` removes every match. Callers
+requesting both button and mouse events still receive secondary clicks
+as mouse input. Very small buttons (width below 3 or height below 4)
+use a solid fill. Run `tests/stage2-desktop/check-ktcc-drawing.py` to
+compare complete client images and exercise these events with both the
+embedded runtime and `libc.a`.
 
 ## Desktop and IPC notifications
 
