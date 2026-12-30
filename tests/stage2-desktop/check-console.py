@@ -396,10 +396,12 @@ def check(art, disk):
     command('uptime')
     terminal_text('monotonic-uptime','Uptime: 0 day(s), ')
     check_free(command, wait_frame)
-    command('ps shell.bin')
+    # Terminal opens /SYS/SHELL on a full desktop. The explicit legacy
+    # /programs/shell.bin invocation below still checks the old alias.
+    command('ps shell')
     terminal_text('process-heading','PID       NAME')
     wait_frame('process-details',lambda f:any(
-        text_at(f,'SHELL.BIN',204+10*8,234+16*row) for row in range(17)))
+        text_at(f,'SHELL ',204+10*8,234+16*row) for row in range(17)))
     terminal_text('process-stats','  CPU ')
     command('sleep 1')
     command('sleep -1')
@@ -508,16 +510,35 @@ def check(art, disk):
     key('ret')
     terminal_text('restart', '0:/> ')
     processes()
-    wait_frame('console-task', lambda frame: any(
-        text_at(frame, 'SHELL.BIN', 500, y, TEXT, b'\x18\x25\x32') and
-        text_at(frame, 'Console', 855, y, TEXT, b'\x18\x25\x32')
-        for y in range(421, 600, 18)))
+    def manager_origin(frame):
+        return next(((x,y) for x,y in ((192,224),(320,344),(320,340))
+                     if text_at(frame,'Process manager',x+12,y+12,
+                                b'\xad\xe8\xf4',b'\x18\x25\x32')), None)
+
+    def console_task(frame):
+        origin = manager_origin(frame)
+        if not origin:
+            return False
+        x,y = origin
+        # CPU now shows Private KiB before the thread and window columns.
+        return any(text_at(frame,'SHELL ',x+180,row,TEXT,b'\x18\x25\x32') and
+                   text_at(frame,'Console',x+554,row,TEXT,b'\x18\x25\x32')
+                   for row in range(y+59,y+59+11*18,18))
+
+    wait_frame('console-task', console_task)
     key('esc')
     key('esc')                         # close while Shell is blocked in read
     processes()
-    wait_frame('closed', lambda image: text_at(image, 'Processes', 372, 283,
-                                                         TEXT, b'\x36\x56\x72')
-                       and crop(image, 372, 301, 220, 16) == b'\x18\x25\x32' * (220 * 16))
+
+    def manager_alone(frame):
+        origin = manager_origin(frame)
+        if not origin:
+            return False
+        x,y = origin
+        return (text_at(frame,'Processes ',x+180,y+59,TEXT,b'\x36\x56\x72') and
+                crop(frame,x+12,y+77,220,16) == b'\x18\x25\x32' * (220 * 16))
+
+    wait_frame('closed', manager_alone)
     print('PASS: blocking child wait, exit status, session restart and cleanup of a blocked shell')
 
 
