@@ -600,6 +600,7 @@ run_qemu_desktop() {
     run_check mstate-scancode python3 -B tests/stage2-desktop/check-mstate-scancode.py --bin-dir "$bin"
     run_check cedit-path python3 -B tests/stage2-desktop/check-cedit-path.py --bin-dir "$bin"
     run_check scancode-report python3 -B tests/stage2-desktop/check-mstate-scancode.py --bin-dir "$bin" --report
+    run_check develop-3d python3 -B tests/stage2-desktop/check-develop-3d.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

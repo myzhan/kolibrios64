@@ -72,7 +72,7 @@ def check_gcc(d):
     print('PASS: GCC Gears window geometry, RGB animation, fullscreen toggle and fullscreen exit')
 
 
-def check(art):
+def check(art, original=False):
     d = helpers['Desktop'](art)
     grid = [(x,y) for y in range(73,450,3) for x in range(52,449,3)]
     def scene(rgb):
@@ -100,7 +100,10 @@ def check(art):
     bg=tuple(ref[4*(y*1024+x):4*(y*1024+x)+3][::-1])
     desktop=lambda rgb: helpers['pixels'](rgb,[(x,y)])[0] == bg
     d.wait('desktop',desktop)
-    d.menu(2,5)
+    if original:
+        run_command(d, '/sys/3d/gears')
+    else:
+        d.menu(2,5)
     first=d.wait('three lit gear meshes',scene)
     d.wait('counter-rotating gears',lambda rgb:(v:=scene(rgb)) and v!=first)
     d.key('p')
@@ -120,7 +123,8 @@ def check(art):
     d.key('esc')
     d.wait('desktop restored',desktop)
     print('PASS: gear surfaces and shading, rotation, pause, camera, zoom, resume and exit')
-    check_gcc(d)
+    if not original:
+        check_gcc(d)
 
 
 if __name__ == '__main__':

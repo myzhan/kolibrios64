@@ -2707,44 +2707,43 @@ demo_LBB4_1:
         lea rcx, [visible]
         mov r13d, dword[rcx + 4*rax]
         imul r15, r13, 24
-        lea rcx, [nodes]
-        cmp dword[r15 + rcx + 8], 16656
-        jne demo_LBB4_28
-        add r15, rcx
-        mov rax, qword[i3_data]
+        lea rax, [nodes]
+        cmp dword[r15 + rax + 8], 16656
+        jne demo_LBB4_34
+        add r15, rax
+        mov rcx, qword[i3_data]
         mov edx, dword[r15]
-        movzx edx, word[rax + rdx + 6]
-        test edx, edx
-        je demo_LBB4_28
-        mov edi, r13d
+        cmp word[rcx + rdx + 6], 0
+        je demo_LBB4_34
+        mov edx, r13d
 demo_LBB4_4:
-        mov esi, edi
-        mov r8d, edi
-        sub edi, 1
+        mov ecx, edx
+        mov esi, edx
+        sub edx, 1
         jb demo_LBB4_6
-        imul r9, r8, 24
-        mov r9d, dword[r9 + rcx + 12]
-        cmp r9d, dword[r15 + 12]
+        imul rdi, rsi, 24
+        mov edi, dword[rdi + rax + 12]
+        cmp edi, dword[r15 + 12]
         jae demo_LBB4_4
 demo_LBB4_6:
-        inc esi
-        imul rdi, r8, 24
-        mov edi, dword[rdi + rcx + 16]
+        inc ecx
+        imul rdx, rsi, 24
+        mov edx, dword[rdx + rax + 16]
 demo_LBB4_7:
-        cmp esi, edi
+        cmp ecx, edx
         jae demo_LBB4_8
-        mov esi, esi
-        imul rsi, rsi, 24
-        lea r12, [rcx + rsi]
-        cmp dword[rsi + rcx + 8], 16672
-        je demo_LBB4_11
-        mov esi, dword[r12 + 16]
+        mov ecx, ecx
+        imul rcx, rcx, 24
+        lea r12, [rax + rcx]
+        cmp dword[rcx + rax + 8], 16672
+        je demo_LBB4_9
+        mov ecx, dword[r12 + 16]
         jmp demo_LBB4_7
-demo_LBB4_28:
+demo_LBB4_34:
         lea rax, [demo_L_str_151]
-demo_LBB4_25:
+demo_LBB4_31:
         mov qword[status], rax
-demo_LBB4_26:
+demo_LBB4_32:
         add rsp, 24
         pop rbx
         pop r12
@@ -2754,31 +2753,52 @@ demo_LBB4_26:
         pop rbp
         ret
 demo_LBB4_8:
-        mov dword[rbp - 48], edx
         xor r12d, r12d
+demo_LBB4_9:
+        lea rdx, [launch_editor.executable]
+        xor ebx, ebx
+        push 10
+        pop rdi
+        push 31
+        pop rsi
+        mov ecx, 4096
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        jle demo_LBB4_10
+        mov ecx, -16656
+        add ecx, dword[r15 + 8]
+        mov rax, 281474976776193
+        cmp ecx, 48
+        ja demo_LBB4_16
+        bt rax, rcx
+        jae demo_LBB4_16
+        mov rcx, qword[i3_data]
+        mov edx, dword[r15]
+        movzx ebx, word[rcx + rdx + 6]
+demo_LBB4_16:
+        mov dword[rbp - 48], ebx
         xor ecx, ecx
-        jmp demo_LBB4_14
-demo_LBB4_11:
-        mov dword[rbp - 48], edx
-        xor ecx, ecx
+        test r12, r12
+        je demo_LBB4_20
         mov edx, -16656
         add edx, dword[r12 + 8]
         cmp edx, 48
-        ja demo_LBB4_14
-        mov rsi, 281474976776193
-        bt rsi, rdx
-        jae demo_LBB4_14
+        ja demo_LBB4_20
+        bt rax, rdx
+        jae demo_LBB4_20
+        mov rax, qword[i3_data]
         mov ecx, dword[r12]
         movzx ecx, word[rax + rcx + 6]
-demo_LBB4_14:
+demo_LBB4_20:
         mov dword[rbp - 44], ecx
         lea rdi, [channel]
         call new_pair
         mov qword[rbp - 56], rax
         test rax, rax
-        js demo_LBB4_15
+        js demo_LBB4_21
         mov rbx, rax
-        lea rdx, [demo_L_str_153]
+        lea rdx, [launch_editor.executable]
         lea rcx, [demo_L_str_154]
         push 10
         pop rdi
@@ -2787,7 +2807,7 @@ demo_LBB4_14:
         xor r8d, r8d
         call native_call
         test rax, rax
-        jle demo_LBB4_17
+        jle demo_LBB4_23
         mov r14, rax
         mov qword[editor_pid], rax
         mov dword[target], r13d
@@ -2801,7 +2821,7 @@ demo_LBB4_14:
         call native_call
         lea rbx, [demo_L_str_156]
         test rax, rax
-        jne demo_LBB4_18
+        jne demo_LBB4_24
         push 10
         pop rdi
         push 6
@@ -2812,7 +2832,7 @@ demo_LBB4_14:
         mov rdx, r14
         call native_call
         test rax, rax
-        js demo_LBB4_18
+        js demo_LBB4_24
         mov rsi, qword[channel]
         mov rax, qword[i3_data]
         mov ecx, dword[r15]
@@ -2823,10 +2843,10 @@ demo_LBB4_14:
         pop rdi
         call stream_all
         test eax, eax
-        je demo_LBB4_18
+        je demo_LBB4_24
         mov ecx, dword[rbp - 44]
         test ecx, ecx
-        je demo_LBB4_24
+        je demo_LBB4_30
         mov rsi, qword[channel]
         mov rax, qword[i3_data]
         mov edx, dword[r12]
@@ -2837,24 +2857,27 @@ demo_LBB4_14:
         pop rdi
         call stream_all
         test eax, eax
-        je demo_LBB4_18
-demo_LBB4_24:
+        je demo_LBB4_24
+demo_LBB4_30:
         lea rax, [demo_L_str_157]
-        jmp demo_LBB4_25
-demo_LBB4_15:
-        and qword[channel], 0
+        jmp demo_LBB4_31
+demo_LBB4_10:
         lea rax, [demo_L_str_152]
-        jmp demo_LBB4_25
-demo_LBB4_17:
+        jmp demo_LBB4_31
+demo_LBB4_21:
+        and qword[channel], 0
+        lea rax, [demo_L_str_153]
+        jmp demo_LBB4_31
+demo_LBB4_23:
         lea rbx, [demo_L_str_155]
-demo_LBB4_18:
+demo_LBB4_24:
         mov qword[status], rbx
         mov rdi, qword[rbp - 56]
         call close_endpoint
         mov rdi, qword[channel]
         call close_endpoint
         and qword[channel], 0
-        jmp demo_LBB4_26
+        jmp demo_LBB4_32
         align 4
 demo_LCPI5_0:
         dd 0x41000000
@@ -5529,9 +5552,9 @@ demo_L_str_150:
 demo_L_str_151:
         db 83,101,108,101,99,116,32,97,32,110,111,110,101,109,112,116,121,32,118,101,114,116,105,99,101,115,32,108,105,115,116,32,40,52,49,49,48,41,0
 demo_L_str_152:
-        db 78,111,32,108,111,99,97,108,32,115,111,99,107,101,116,32,97,118,97,105,108,97,98,108,101,0
+        db 67,97,110,110,111,116,32,108,111,99,97,116,101,32,116,104,101,32,99,111,111,114,100,105,110,97,116,101,32,101,100,105,116,111,114,0
 demo_L_str_153:
-        db 47,80,82,79,71,82,65,77,83,47,73,78,70,79,51,68,83,46,66,73,78,0
+        db 78,111,32,108,111,99,97,108,32,115,111,99,107,101,116,32,97,118,97,105,108,97,98,108,101,0
 demo_L_str_154:
         db 64,99,111,111,114,100,115,0
 demo_L_str_155:
@@ -5679,6 +5702,9 @@ receive_edits.pending:
         align 4
 target:
         rb 4
+        align 16
+launch_editor.executable:
+        rb 4096
 align 16
 demo_rw:
         rb demo_initial_end - demo_initial

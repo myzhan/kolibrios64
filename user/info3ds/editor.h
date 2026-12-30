@@ -17,6 +17,7 @@ static void close_endpoint(long h) {
     if(h>0) native_call(10,21,h,0,0);
 }
 static void launch_editor(void) {
+    static char executable[4096];
     if(editor_pid) {native_call(13,99,4,editor_pid,0);return;}
     U idx=visible[sel];
     if(nodes[idx].id!=0x4110 || !records(&nodes[idx])) {
@@ -28,10 +29,16 @@ static void launch_editor(void) {
     Node *faces=NULL;
     for(U i=parent+1;i<nodes[parent].end;i=nodes[i].end)
         if(nodes[i].id==0x4120) {faces=&nodes[i];break;}
+    // The coordinate window is another instance of this executable.
+    // PROCESS_EXEC_PATH also works on installations without a .BIN alias.
+    if(native_call(10,31,(long)executable,sizeof executable,0)<=0) {
+        status="Cannot locate the coordinate editor";
+        return;
+    }
     Session s={0,records(&nodes[idx]),faces?records(faces):0};
     s.endpoint=new_pair(&channel);
     if(s.endpoint<0) {channel=0;status="No local socket available";return;}
-    long pid=native_call(10,26,(long)"/PROGRAMS/INFO3DS.BIN",(long)"@coords",0);
+    long pid=native_call(10,26,(long)executable,(long)"@coords",0);
     if(pid<=0) {status="Cannot start coordinate window";goto fail;}
     editor_pid=pid;
     target=idx;

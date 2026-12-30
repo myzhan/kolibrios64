@@ -11,7 +11,7 @@ h = runpy.run_path(str(here/'demo-session.py'))
 run = runpy.run_path(str(here/'check-ac97snd.py'))['run_command']
 
 
-def check(art):
+def check(art, original=False):
     d = h['Desktop'](art)
     ref = (h['ROOT']/'kernel/desktop/assets/classic-base.bgrx').read_bytes()
     i = 4*(213*1024+113)
@@ -21,8 +21,9 @@ def check(art):
         return h['pixels'](frame, [(113,213)])[0] == bg
 
     d.wait('desktop', desktop)
-    for demo in (0,1,2):
-        run(d, f'glu{demo}')
+    demos = (1, 2) if original else (0, 1, 2)
+    for demo in demos:
+        run(d, f'/kolibrios/3d/test_glu{demo}' if original else f'glu{demo}')
         d.move(900,690)
         w,y0,height = (500,154,400) if demo else (320,124,245)
 

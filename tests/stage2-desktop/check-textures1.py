@@ -8,10 +8,14 @@ from zlib import crc32
 h = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
 
 
-def check(art):
+def check(art, original=False):
     d = h['Desktop'](art)
-    h['open_additional_panel'](d)
-    h['launch_additional_app'](d, 'Globe')
+    if original:
+        run = runpy.run_path(str(Path(__file__).with_name('check-ac97snd.py')))['run_command']
+        run(d, '/kolibrios/3d/textures1')
+    else:
+        h['open_additional_panel'](d)
+        h['launch_additional_app'](d, 'Globe')
     d.move(900, 690)
 
     def stats(frame):
@@ -54,7 +58,13 @@ def check(art):
     d.click(65, 69)
     observe('meridians restored', lambda s: s==first)
     d.key('esc')
-    d.wait('return to APP+', lambda f: h['pixels'](f, [(145,285)]) == ((240,240,240),))
+    if original:
+        base = (h['ROOT'] / 'kernel/desktop/assets/classic-base.bgrx').read_bytes()
+        offset = 4 * (285 * 1024 + 145)
+        bg = tuple(base[offset:offset+3][::-1])
+        d.wait('desktop restored', lambda f: h['pixels'](f, [(145,285)]) == (bg,))
+    else:
+        d.wait('return to APP+', lambda f: h['pixels'](f, [(145,285)]) == ((240,240,240),))
     print('PASS Globe texture, meridians, rotation, toolbar and keyboard zoom')
 
 
