@@ -43,6 +43,7 @@ SYSTEM = {
     'board-paths': ['BOARD', 'DBGBOARD'],
     'runod': ['RUN'],
     'open-paths': ['@OPEN', 'SEARCHAP'],
+    'doc-tools-paths': ['DOCPACK', 'CROPFLAT'],
 }
 GROUPS = {
     'develop': (('develop',), DEVELOP),

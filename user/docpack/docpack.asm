@@ -1,3 +1,6 @@
+; DocPack - KolibriOS documentation
+; Copyright (C) 2006-2026 KolibriOS team
+; Authors: Ivushkin Andrey aka Willow, Burer
 ; KolibriOS Documentation. Original English layout and scancode mnemonics.
 use64
 APP_BASE = 0x100400000
@@ -26,10 +29,16 @@ include '../common/process.inc'
 include '../common/system.inc'
 include '../common/screen.inc'
 include '../common/clipboard.inc'
+include '../common/editor-limits.inc'
+DOC_MAX = 524288
+SYS_PROCESS = 10
+SYS_STAT = 8
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
 notice rq 1
 reader rq 1
+doc_name rq 1
+doc_stat rb 64
 doc_arg rb 128
 char_text rb 2
 end virtual
@@ -120,6 +129,7 @@ start:
         call    launch
         jmp     .draw
 quit:
+        xor     edi,edi
         xor     eax, eax
         syscall
 
@@ -131,18 +141,31 @@ launch:
         call    send_document
         jmp     .check
 .web:
-        lea     rsi, [browser]
-        xor     edi, edi
-        mov     eax, 10
-        syscall
+        lea     rdi,[browser]
+        call    spawn_installed
+        ; On a standalone SDK disk the local FASM manual is usable even
+        ; when no web browser has been installed.
+        cmp     rax,-3
+        jne     .check
+        cmp     byte [r12+8],'f'
+        jne     .check
+        lea     rdx,[fasm_manual]
+        call    send_document
 .check:
-        test    rax, rax
+        test    rax,rax
         jns     .out
-        lea     rcx, [unavailable]
-        mov     [notice], rcx
-        mov     rsi, [r12+24]
-        cmp     byte [rsi], '/'
-        je      .out
+        lea     rcx,[unavailable]
+        mov     [notice],rcx
+        mov     rsi,[r12+24]
+        cmp     byte [rsi],'/'
+        jne     .copy_link
+        mov     edi,PROCESS_SPAWN_CHECKED
+        lea     rsi,[notify_path]
+        lea     rdx,[notify_text]
+        mov     eax,SYS_PROCESS
+        syscall
+        jmp     .failed
+.copy_link:
         mov     rdi, rsi
         xor     eax, eax
         mov     ecx, 128
@@ -162,12 +185,45 @@ launch:
 .out:
         ret
 
-; Keep DocPack's source snapshot alive through the final queued copy.
-; All but the last packet fill the queue, so one record is outstanding.
+; RDI points to the original and legacy program paths, RDX to the
+; argument. A checked launch reports loader errors before IPC starts.
+spawn_installed:
+        push    rdi
+        push    rdx
+        mov     rsi,[rdi]
+        mov     edi,PROCESS_SPAWN_IDENTIFIED
+        mov     eax,SYS_PROCESS
+        syscall
+        pop     rcx
+        pop     r8
+        cmp     rax,-3
+        jne     .done
+        mov     rsi,[r8+8]
+        mov     rdx,rcx
+        mov     edi,PROCESS_SPAWN_IDENTIFIED
+        mov     eax,SYS_PROCESS
+        syscall
+.done:
+        ret
+
+; The English texts are part of DocPack as in the original. A disk copy
+; can override one document without rebuilding the launcher. Never mask
+; a truncated, oversized or unreadable override with a different text.
 send_document:
-        mov     rsi,rdx
+        mov     [doc_name],rdx
+        mov     rdi,rdx
+        lea     rsi,[doc_stat]
+        mov     eax,SYS_STAT
+        syscall
+        cmp     rax,-3
+        je      .embedded
+        test    rax,rax
+        js      .out
+        cmp     qword [doc_stat],DOC_MAX
+        ja      .invalid
+        mov     rsi,[doc_name]
         mov     edi,PROCESS_LOAD_FILE
-        mov     eax,10
+        mov     eax,SYS_PROCESS
         syscall
         test    rax,rax
         js      .out
@@ -176,8 +232,23 @@ send_document:
         mov     r14,rdx
         test    rdx,rdx
         jz      .failed
-        cmp     rdx,524288
+        cmp     rdx,DOC_MAX
         ja      .failed
+        jmp     .snapshot
+.embedded:
+        mov     r15,[r12+32]
+        test    r15,r15
+        jz      .invalid
+        xor     r13d,r13d
+        mov     r14d,[r15]
+        add     r15,4
+.snapshot:
+        ; Reject a binary override before starting a text-only viewer.
+        mov     rdi,r15
+        mov     rcx,r14
+        xor     eax,eax
+        repne scasb
+        je      .failed
         lea     rdi,[doc_arg]
         mov     al,'*'
         stosb
@@ -185,21 +256,31 @@ send_document:
         call    format_decimal
         mov     byte [rdi-1],':'
         push    rdi
-        mov     eax,10
+        mov     eax,SYS_PROCESS
         mov     edi,PROCESS_THREAD_SELF
         syscall
         pop     rdi
         call    format_decimal
         mov     byte [rdi-1],':'
-        mov     rsi,[r12+24]
-        add     rsi,10                    ; /SYS/DOCS/
+        mov     rsi,[doc_name]
+        mov     rdx,rsi
+.basename:
+        mov     al,[rdx]
+        inc     rdx
+        cmp     al,'/'
+        cmove   rsi,rdx
+        test    al,al
+        jnz     .basename
         mov     ecx,64
         call    copy_bounded_text
-        mov     edi,PROCESS_SPAWN_IDENTIFIED
-        mov     rsi,[reader]
+        ; CEdit rejects a sized IPC transfer above its per-tab capacity.
+        ; Quark can receive the full original 512 KiB payload.
+        mov     rdi,[reader]
+        lea     rax,[quark]
+        cmp     r14,CEDIT_CAPACITY
+        cmova   rdi,rax
         lea     rdx,[doc_arg]
-        mov     eax,10
-        syscall
+        call    spawn_installed
         test    rax,rax
         js      .failed
         mov     rbx,rdx
@@ -213,7 +294,7 @@ send_document:
         cmp     r14,r10
         cmovb   r10,r14
         push    r10
-        mov     eax,10
+        mov     eax,SYS_PROCESS
         syscall
         pop     r10
         test    rax,rax
@@ -239,12 +320,18 @@ send_document:
         sub     r14,r10
         jnz     .chunk
 .release:
-        mov     eax,10
+        test    r13,r13
+        jz      .result
+        mov     eax,SYS_PROCESS
         mov     edi,PROCESS_BLOCK_FREE
         mov     rsi,r13
         syscall
+.result:
         mov     rax,r14
 .out:
+        ret
+.invalid:
+        mov     rax,-1
         ret
 include '../common/fileio.inc'
 
@@ -390,10 +477,20 @@ paint:
 include '../common/canvas.inc'
 caption db 'KolibriOS Documentation'
 .end:
-quark db '/PROGRAMS/QUARK.BIN',0
+align 8
+quark dq quark_path,quark_alias
+editor dq editor_path,editor_alias
+browser dq browser_path,browser_alias
+quark_path db '/KOLIBRIOS/UTILS/QUARK',0
+quark_alias db '/PROGRAMS/QUARK.BIN',0
 quark_notice db 'Viewer: Quark',0
-editor db '/PROGRAMS/CEDIT.BIN',0
-browser db '/PROGRAMS/WEBVIEW.BIN',0
+editor_path db '/SYS/DEVELOP/CEDIT',0
+editor_alias db '/PROGRAMS/CEDIT.BIN',0
+browser_path db '/SYS/NETWORK/WEBVIEW',0
+browser_alias db '/PROGRAMS/WEBVIEW.BIN',0
+fasm_manual db '/KOLIBRIOS/DEVELOP/FASM/FASM.TXT',0
+notify_path db '/SYS/@NOTIFY',0
+notify_text db "'DocPack\nCould not open the documentation' -tE",0
 unavailable db 'Could not open.',0
 link_copied db 'Web link copied.',0
 label_l db 'License',0
@@ -429,50 +526,72 @@ groups:
         dq group_1
         dd GAP,ONLINE_Y,GROUP_W*2+GAP,ONLINE_H,20,0
         dq group_2
-ITEM_BYTES = 32
+ITEM_BYTES = 40
 items:
         dd COL1,FIRST_Y+0*ROW_H
         db 'l',38,0,0
         dd 0
-        dq label_l,arg_l
+        dq label_l,arg_l,doc_l
         dd COL1,FIRST_Y+1*ROW_H
         db 'h',35,0,0
         dd 0
-        dq label_h,arg_h
+        dq label_h,arg_h,doc_h
         dd COL1,FIRST_Y+2*ROW_H
         db 'k',37,0,0
         dd 0
-        dq label_k,arg_k
+        dq label_k,arg_k,doc_k
         dd COL1,FIRST_Y+3*ROW_H
         db 'c',46,0,0
         dd 0
-        dq label_c,arg_c
+        dq label_c,arg_c,doc_c
         dd COL2,FIRST_Y+0*ROW_H
         db 'd',32,0,0
         dd 0
-        dq label_d,arg_d
+        dq label_d,arg_d,doc_d
         dd COL2,FIRST_Y+1*ROW_H
         db 's',31,0,0
         dd 0
-        dq label_s,arg_s
+        dq label_s,arg_s,doc_s
         dd COL2,FIRST_Y+2*ROW_H
         db 'n',49,0,0
         dd 0
-        dq label_n,arg_n
+        dq label_n,arg_n,doc_n
         dd COL2,FIRST_Y+3*ROW_H
         db 'i',23,0,0
         dd 0
-        dq label_i,arg_i
+        dq label_i,arg_i,doc_i
         dd COL2,FIRST_Y+4*ROW_H
         db 'o',24,0,0
         dd 0
-        dq label_o,arg_o
+        dq label_o,arg_o,doc_o
         dd COL1,LINK_Y
         db 'w',17,10,0
         dd 0
-        dq label_w,arg_w
+        dq label_w,arg_w,0
         dd COL2,LINK_Y
         db 'f',33,0,0
         dd 0
-        dq label_f,arg_f
+        dq label_f,arg_f,0
 ITEM_COUNT = ($-items)/ITEM_BYTES
+
+
+; The first dword is the exact byte count, excluding any terminator.
+macro document name, source
+        local body,finish
+        align 4
+        name dd finish-body
+body:
+        file source
+finish:
+        assert finish-body > 0 & finish-body <= DOC_MAX
+end macro
+
+document doc_l, 'copying.txt'
+document doc_h, 'hot_keys.txt'
+document doc_k, 'kfar_keys.txt'
+document doc_c, 'credits.txt'
+document doc_d, 'mtdbg.txt'
+document doc_s, 'sysfuncs.txt'
+document doc_n, 'stack.txt'
+document doc_i, 'ini.txt'
+document doc_o, 'opendial.txt'
