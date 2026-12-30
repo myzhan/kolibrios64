@@ -285,7 +285,14 @@ def check(work, bin_dir):
         lock add [fixture_double_columns],edx
 .wide_double:'''),
         # Count actual vectorized columns once per run, before vertical reuse.
-        ('video/gop-shuffle.inc', '.vector:', '''        mov     eax,esi
+        ('video/gop-shuffle.inc', '.pairs:', '''        lea     eax,[rsi+4]
+        sub     eax,ecx
+        and     eax,-8
+        lock add [fixture_wide_columns],eax
+.pairs:'''),
+        ('video/gop-shuffle.inc', 'jz      .vector', 'jz      .count_narrow'),
+        ('video/gop-shuffle.inc', '.vector:', '''.count_narrow:
+        mov     eax,esi
         sub     eax,ecx
         lock add [fixture_shuffle_pixels],eax
 .vector:'''),
@@ -520,6 +527,7 @@ fixture_upload_leaves dd 0
 align 4
 fixture_scaled_pixels dd 0
 fixture_double_columns dd 0
+fixture_wide_columns dd 0
 fixture_scaled_vectors dd 0
 fixture_shuffle_pixels dd 0
 fixture_upload_reports dd 0
@@ -874,8 +882,12 @@ fixture_regs rb 0xc5000'''),
         print('PASS 4K retained client, 31369 vs 8081520 sampled pixels, overlapping exposures, matte, title and source damage')
         assert b'SCALE-4K-OK' in trace and b'SCALE-4K-FAIL' not in trace, trace[-700:]
         print('PASS 4K maximized SMP matches full fit, one source pixel, 13x13 target, 832 damage bytes')
-        assert b'SCALED-STRIPES-OK' in trace and b'SCALED-STRIPES-FAIL' not in trace, trace[-700:]
+        if b'SCALED-STRIPES-FAIL' in trace:
+            raise AssertionError(trace.split(b'SCALED-STRIPES-FAIL')[0][-200:])
+        assert b'SCALED-STRIPES-OK' in trace, trace[-700:]
         assert b'SHUFFLE-ROWS-OK' in trace, trace[-700:]
+        assert b'FRACTIONAL-AVX2-OK' in trace, trace[-700:]
+        print('PASS 3840 BGRX and 2880 RGBX column maps, 1382400 and 1032192 AVX2 columns')
         assert b'SCALED-AVX2-OK' in trace, trace[-700:]
         print('PASS scaled AVX2 and fallback, 98304 clean comparisons, 737280 duplicated columns per format and YMM9')
         print('PASS SSSE3 and scalar parity, edge clamps, padded pitch, XMM preservation and 737280 vector pixels per 2x pass')

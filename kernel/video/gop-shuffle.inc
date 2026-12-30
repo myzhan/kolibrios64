@@ -76,6 +76,10 @@ video_prepare_shuffle:
 .skip:
         ret
 
+; EAX permits AVX2 for horizontal enlargement or equal width. Each four
+; consecutive samples then span at most four source pixels. The plan
+; already clamps both windows, including the last group of an odd row.
+; Return R8D = 1 if a full eight-pixel AVX2 group ran, zero otherwise.
 ; R8D = first physical column, R9D = number of columns. R12 points at
 ; the logical row. RDI advances through this worker's private row. Only
 ; the requested pixels are written, including when both edges are odd.
@@ -83,6 +87,7 @@ video_shuffle_row:
         add     r9d,r8d
         mov     ecx,r8d
         lea     esi,[r8+3]
+        lea     r8d,[rax+rax]           ; 2 = eligible, 1 = wide group completed
         and     esi,not 3
         cmp     ecx,esi
         jne     .edge
@@ -91,6 +96,37 @@ video_shuffle_row:
         and     esi,not 3
         cmp     ecx,esi
         jae     .tail
+        test    r8d,r8d
+        jz      .vector
+        ; Each half uses the existing four-pixel PSHUFB plan. Loading
+        ; independent windows avoids gathers and a second mask table.
+        sub     esi,4
+        cmp     ecx,esi
+        jae     .quad
+        mov     r8d,1
+.pairs:
+        mov     edx,[video_shuffle_offset+rcx]
+        mov     eax,[video_shuffle_offset+rcx+4]
+        shr     edx,1
+        shr     eax,1
+        vmovdqu xmm9,[r12+rdx]
+        vinserti128 ymm9,ymm9,[r12+rax],1
+        vpshufb ymm9,ymm9,qqword [video_shuffle_low+rcx*4]
+        vmovdqu [rdi],ymm9
+        add     rdi,32
+        add     ecx,8
+        cmp     ecx,esi
+        jb      .pairs
+        ja      .tail
+.quad:
+        mov     edx,[video_shuffle_offset+rcx]
+        shr     edx,1
+        vmovdqu xmm9,[r12+rdx]
+        vpshufb xmm9,xmm9,dqword [video_shuffle_low+rcx*4]
+        vmovdqu [rdi],xmm9
+        add     rdi,16
+        add     ecx,4
+        jmp     .tail
 .vector:
         mov     edx,[video_shuffle_offset+rcx]
         shr     edx,1
@@ -126,4 +162,5 @@ video_shuffle_row:
         jb      .edge
         jmp     .blocks
 .done:
+        and     r8d,1
         ret

@@ -78,9 +78,10 @@ fixture_scaled:
         jnz     .bad
 .passes:
         mov     r15d,4
-        cmp     dword [video_gop_width],2048
-        jne     .again
-        inc     r15d                     ; a second 2x pass using AVX2
+        mov     eax,[video_gop_width]
+        cmp     eax,[video_logical_width]
+        jbe     .again
+        inc     r15d                     ; second dense enlargement with AVX2
 .again:
         mov     byte [video_avx2],0
         cmp     r15d,5
@@ -121,13 +122,18 @@ fixture_scaled:
         add     rdi,1024*4
         dec     edx
         jnz     .y
+        test    r15d,r15d
+        jz      .next_stripe
         xor     r11d,r11d
         mov     r8d,160
         mov     r9d,768
         call    video_damage_rect
+.next_stripe:
         inc     ebp
         cmp     ebp,3
         jb      .stripe
+        test    r15d,r15d
+        jz      .next_mode
         mov     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
         cmp     r15d,4
         jae     .update
@@ -143,6 +149,7 @@ fixture_scaled:
         mov     [video_shuffle_ready],al
         mov     dword [fixture_shuffle_pixels],0
         mov     dword [fixture_double_columns],0
+        mov     dword [fixture_wide_columns],0
         vpcmpeqd ymm9,ymm9,ymm9
         pcmpeqd xmm0,xmm0
         pxor    xmm1,xmm1
@@ -159,12 +166,40 @@ fixture_scaled:
         jnz     .bad
         cmp     r15d,5
         jne     .ordinary
+        cmp     dword [video_gop_width],2048
+        je      .double
+        cmp     dword [fixture_shuffle_pixels],0
+        jne     .bad
+        cmp     dword [fixture_double_columns],0
+        jne     .bad
+        mov     eax,[fixture_wide_columns]
+        test    eax,eax
+        jz      .bad
+        cmp     dword [video_gop_width],3840
+        jne     .aspect
+        cmp     eax,600*3*768
+        jne     .bad
+        jmp     .count_bytes
+.aspect:
+        cmp     dword [video_gop_width],2880
+        jne     .count_bytes
+        cmp     eax,448*3*768
+        jne     .bad
+        jmp     .count_bytes
+.double:
+        cmp     dword [fixture_wide_columns],0
+        jne     .bad
         cmp     dword [fixture_double_columns],160*3*2*768
         jne     .bad
         cmp     dword [fixture_shuffle_pixels],0
         jne     .bad
         jmp     .count_bytes
 .ordinary:
+        cmp     r15d,2
+        je      @f
+        cmp     dword [fixture_wide_columns],0
+        jne     .bad
+@@:
         cmp     dword [fixture_double_columns],0
         jne     .bad
         cmp     byte [video_shuffle_ready],0
@@ -251,6 +286,11 @@ fixture_scaled:
         jne     .bad
         dec     r15d
         jnz     .again
+        ; Three dense XOR passes leave one pattern in the live VMODE
+        ; canvas. Undo it before the next seed without submitting damage.
+        mov     eax,[video_gop_width]
+        cmp     eax,[video_logical_width]
+        ja      .dense
 .next_mode:
         lea     rax,[.scaled_modes-20]
         cmp     rbx,rax
@@ -504,6 +544,9 @@ fixture_scaled:
         dd 1024,768,1040,VIDEO_FMT_RGBX,1024
 .scaled_modes:
         ; Surface width, height, pitch, format, logical width.
+        ; Exercise both 4K column maps with padded rows in each 16 MiB buffer.
+        dd 3840,960,3856,VIDEO_FMT_BGRX,1024
+        dd 2880,960,2896,VIDEO_FMT_RGBX,1024
         dd 1501,1003,1536,VIDEO_FMT_BGRX,1024
         dd 607,357,624,VIDEO_FMT_RGBX,1024
         dd 1023,768,1041,VIDEO_FMT_BGRX,1023
@@ -513,5 +556,5 @@ fixture_scaled:
         dd 511,311,520,VIDEO_FMT_RGBX,1024
         dd 1023,768,1041,VIDEO_FMT_RGBX,1023
 .starts dd 864,0,416
-.ok db 'SCALED-AVX2-OK',13,10,'SCALED-STRIPES-OK',13,10,'SHUFFLE-ROWS-OK',13,10,0
+.ok db 'FRACTIONAL-AVX2-OK',13,10,'SCALED-AVX2-OK',13,10,'SCALED-STRIPES-OK',13,10,'SHUFFLE-ROWS-OK',13,10,0
 .fail db 'SCALED-STRIPES-FAIL',13,10,0

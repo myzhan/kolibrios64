@@ -126,7 +126,7 @@ video_scan_range:
         ; This path also runs before OSXSAVE and without a shuffle plan.
         ; Keep the full YMM register private to the stripe, including APs.
         sub     rsp,48
-        mov     word [rsp+32],0          ; available, used
+        mov     dword [rsp+32],0         ; available, used, single-window groups
         mov     qword [rsp+40],0         ; optional exact 2x shuffle mask
         cmp     byte [app_tasks_ready],0
         je      .narrow
@@ -135,6 +135,8 @@ video_scan_range:
         mov     byte [rsp+32],1
         vmovdqu [rsp+48],ymm9
         mov     eax,[video_logical_width]
+        cmp     eax,[video_gop_fit_width]
+        setbe   byte [rsp+34]
         add     eax,eax
         cmp     eax,[video_gop_fit_width]
         jne     .narrow
@@ -295,7 +297,9 @@ video_scan_range:
         cmp     r9d,8
         jae     .wide_double
 .shuffle:
+        movzx   eax,byte [rsp+34]
         call    video_shuffle_row
+        or      [rsp+33],r8b
 .shuffled:
         mov     r8,[rsp+24]
         jmp     .copy
