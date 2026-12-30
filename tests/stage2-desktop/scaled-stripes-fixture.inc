@@ -78,7 +78,18 @@ fixture_scaled:
         jnz     .bad
 .passes:
         mov     r15d,4
+        cmp     dword [video_gop_width],2048
+        jne     .again
+        inc     r15d                     ; a second 2x pass using AVX2
 .again:
+        mov     byte [video_avx2],0
+        cmp     r15d,5
+        je      .enable_wide
+        cmp     r15d,2
+        jne     .selected
+.enable_wide:
+        mov     byte [video_avx2],1
+.selected:
         cmp     r15d,2
         ja      .dense
         ; Both changes are in one full-width candidate interval. Also
@@ -119,7 +130,7 @@ fixture_scaled:
         jb      .stripe
         mov     byte [video_gop_present_kind],VIDEO_DIRTY_BANDS
         cmp     r15d,4
-        je      .update
+        jae     .update
 .full:
         mov     byte [video_gop_present_kind],1
 .update:
@@ -131,16 +142,31 @@ fixture_scaled:
 @@:
         mov     [video_shuffle_ready],al
         mov     dword [fixture_shuffle_pixels],0
+        mov     dword [fixture_double_columns],0
+        vpcmpeqd ymm9,ymm9,ymm9
         pcmpeqd xmm0,xmm0
         pxor    xmm1,xmm1
         call    video_gop_update
         sfence
+        vpmovmskb eax,ymm9
+        cmp     eax,-1
+        jne     .bad
         pmovmskb eax,xmm0
         cmp     eax,0xffff
         jne     .bad
         pmovmskb eax,xmm1
         test    eax,eax
         jnz     .bad
+        cmp     r15d,5
+        jne     .ordinary
+        cmp     dword [fixture_double_columns],160*3*2*768
+        jne     .bad
+        cmp     dword [fixture_shuffle_pixels],0
+        jne     .bad
+        jmp     .count_bytes
+.ordinary:
+        cmp     dword [fixture_double_columns],0
+        jne     .bad
         cmp     byte [video_shuffle_ready],0
         je      .scalar
         cmp     byte [video_scan_task],VIDEO_SCAN_SHUFFLE
@@ -162,7 +188,7 @@ fixture_scaled:
 .count_bytes:
         mov     eax,160*3*768*4
         cmp     r15d,4
-        je      .count
+        jae     .count
         mov     eax,1024*768*4
 .count:
         cmp     rax,[video_frame_bytes]
@@ -198,8 +224,16 @@ fixture_scaled:
         cmp     [fixture_scaled_pixels],ebp
         jne     .bad
         mov     dword [fixture_scaled_pixels],0
+        mov     dword [fixture_scaled_vectors],0
+        mov     byte [video_frame_avx2_used],0
         call    video_gop_update
         cmp     dword [fixture_scaled_pixels],0
+        jne     .bad
+        movzx   eax,byte [video_avx2]
+        cmp     al,[video_frame_avx2_used]
+        jne     .bad
+        imul    eax,1024*768/8
+        cmp     [fixture_scaled_vectors],eax
         jne     .bad
 .parity:
         mov     r8,r13
@@ -479,5 +513,5 @@ fixture_scaled:
         dd 511,311,520,VIDEO_FMT_RGBX,1024
         dd 1023,768,1041,VIDEO_FMT_RGBX,1023
 .starts dd 864,0,416
-.ok db 'SCALED-STRIPES-OK',13,10,'SHUFFLE-ROWS-OK',13,10,0
+.ok db 'SCALED-AVX2-OK',13,10,'SCALED-STRIPES-OK',13,10,'SHUFFLE-ROWS-OK',13,10,0
 .fail db 'SCALED-STRIPES-FAIL',13,10,0

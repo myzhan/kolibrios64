@@ -1,3 +1,14 @@
+; VPMOVZXDQ spreads four pixels to the low dword of each qword.
+; VPSHUFB duplicates each one in place and optionally converts BGRX.
+video_double_bgrx:
+        repeat 2
+                db 0,1,2,3,0,1,2,3,8,9,10,11,8,9,10,11
+        end repeat
+video_double_rgbx:
+        repeat 2
+                db 2,1,0,3,2,1,0,3,10,9,8,11,10,9,8,11
+        end repeat
+
 ; Native 1:1 spans are multiples of eight pixels. Keep the shadow in
 ; BGRX and map each changed qword to exactly one output pair. No masked
 ; memory operations or read/modify/write cycles on framebuffer memory.

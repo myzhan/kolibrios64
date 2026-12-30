@@ -140,7 +140,7 @@ def check(work, bin_dir):
 
 def panel(work, bin_dir):
     # Use the unmodified production kernel and VMODE. A positive numerator
-    # must come from actual native submissions, including parallel stripes.
+    # must come from actual scanout submissions, including parallel stripes.
     desktop = runpy.run_path(str(HERE/'demo-session.py'))['Desktop']
     matches = runpy.run_path(str(HERE/'check-mp3info.py'))['matches']
     disk = work/'panel.img'
@@ -156,27 +156,26 @@ def panel(work, bin_dir):
             paper = bytes.fromhex('f0f0f0')
             ink = bytes.fromhex('326684' if enabled else '121212')
             ui.wait('VMODE', lambda f: matches(f, 196, 148, 'UEFI GOP', bytes.fromhex('121212'), paper))
-            # Start scaled at 1024x768, then use VMODE itself to select
-            # 1:1 scanout. The first group of scaled records must stay zero.
-            ui.key('f11')
-            ui.wait('scaled timing', lambda f: matches(f, 636, 178, 'AVX2 0/', bytes.fromhex('121212'), paper))
-            ui.key('esc')
-            ui.wait('back to mode', lambda f: matches(f, 196, 148, 'UEFI GOP', bytes.fromhex('121212'), paper))
-            ui.key('f6')
             crop = hw['runtime']['crop']
 
             def label(ppm, x, y, text, color):
                 return crop(ppm, x, y, 8*len(text), 16) == hw['glyph_line'](text, color, paper)
 
+            def count(ppm, match=label):
+                for n in (range(1,65) if enabled else [0]):
+                    if match(ppm, 636, 178, f'AVX2 {n}/', ink):
+                        return n+1
+            # Exercise actual 1024x768 scaled output before switching to 1:1.
+            ui.key('f11')
+            scaled = ui.wait('scaled timing', lambda frame: count(frame, matches))-1
+            ui.key('esc')
+            ui.wait('back to mode', lambda f: matches(f, 196, 148, 'UEFI GOP', bytes.fromhex('121212'), paper))
+            ui.key('f6')
             hw['wait_frame'](art, 'native', lambda ppm: label(ppm, 196, 148, 'UEFI GOP', bytes.fromhex('121212')))
             ui.key('f11')
 
-            def count(ppm):
-                for n in (range(1,65) if enabled else [0]):
-                    if label(ppm, 636, 178, f'AVX2 {n}/', ink):
-                        return n+1
             actual = hw['wait_frame'](art, 'frame-count', count)-1
-            print('PASS VMODE F11', cpu, 'AVX2 frames', actual)
+            print('PASS VMODE F11', cpu, 'scaled AVX2 frames', scaled, 'native', actual)
 
 
 if __name__ == '__main__':

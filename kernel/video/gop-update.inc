@@ -123,6 +123,27 @@ video_scan_range:
         cmp     byte [video_scan_task],VIDEO_SCAN_UPLOAD
         je      app_upload_range
         video_enter
+        ; This path also runs before OSXSAVE and without a shuffle plan.
+        ; Keep the full YMM register private to the stripe, including APs.
+        sub     rsp,48
+        mov     word [rsp+32],0          ; available, used
+        mov     qword [rsp+40],0         ; optional exact 2x shuffle mask
+        cmp     byte [app_tasks_ready],0
+        je      .narrow
+        cmp     byte [video_avx2],0
+        je      .narrow
+        mov     byte [rsp+32],1
+        vmovdqu [rsp+48],ymm9
+        mov     eax,[video_logical_width]
+        add     eax,eax
+        cmp     eax,[video_gop_fit_width]
+        jne     .narrow
+        lea     rax,[video_double_bgrx]
+        lea     rdx,[video_double_rgbx]
+        cmp     dword [video_gop_format],VIDEO_FMT_RGBX
+        cmove   rax,rdx
+        mov     [rsp+40],rax
+.narrow:
         cld
         lea     rax,[video_gop_row]
         test    r15,r15
@@ -171,6 +192,25 @@ video_scan_range:
         add     [rsp+16],eax
         mov     r14d,r9d                ; logical span end, including padding
 .find:
+        ; Skip four equal qwords at once. Stop at the first mismatched
+        ; pair so the gaps, run extension and edge projection stay exact.
+        cmp     ecx,8
+        jb      .pairs
+        cmp     byte [rsp+32],0
+        je      .pairs
+        mov     byte [rsp+33],1
+.wide_find:
+        vmovdqu ymm9,[r12+r8*4]
+        vpcmpeqq ymm9,ymm9,[r13+r8*4]
+        vmovmskpd edx,ymm9
+        xor     edx,15
+        jnz     .wide_found
+        add     r8d,8
+        sub     ecx,8
+        jz      .next
+        cmp     ecx,8
+        jae     .wide_find
+.pairs:
         lea     rsi,[r12+r8*4]
         lea     rdi,[r13+r8*4]
         shr     ecx,1
@@ -179,6 +219,11 @@ video_scan_range:
         neg     ecx
         lea     r9d,[r14+rcx*2]         ; past first different pair
         lea     r8d,[r9-2]
+        jmp     .extend
+.wide_found:
+        bsf     edx,edx
+        lea     r8d,[r8+rdx*2]
+        lea     r9d,[r8+2]
         ; Grow a run by looking backward within the next cache line.
         ; Dense rows take one probe per 64 bytes. A full clean gap
         ; splits the run, and its already compared pairs are skipped.
@@ -231,7 +276,27 @@ video_scan_range:
         mov     rdi,[rsp+24]
         cmp     byte [video_scan_task],VIDEO_SCAN_SHUFFLE
         jne     .scalar
+        mov     rsi,[rsp+40]
+        test    rsi,rsi
+        jz      .shuffle
+        ; Each projected boundary is even at 2x. A load takes exactly
+        ; four source pixels and fills eight columns of private scratch.
+        cmp     r9d,8
+        jb      .shuffle
+        mov     byte [rsp+33],1
+.wide_double:
+        vpmovzxdq ymm9,dqword [r12+r8*2]
+        vpshufb ymm9,ymm9,[rsi]
+        vmovdqu [rdi],ymm9
+        add     rdi,32
+        add     r8d,8
+        sub     r9d,8
+        jz      .shuffled
+        cmp     r9d,8
+        jae     .wide_double
+.shuffle:
         call    video_shuffle_row
+.shuffled:
         mov     r8,[rsp+24]
         jmp     .copy
 .scalar:
@@ -309,7 +374,15 @@ video_scan_range:
         inc     ebx
         cmp     ebx, [rsp+8]
         jb      .row
+        cmp     byte [rsp+32],0
+        je      .restore
+        vmovdqu ymm9,[rsp+48]
+        cmp     byte [rsp+33],0
+        je      .restore
+        mov     byte [video_frame_avx2_used],1
+.restore:
         mov     eax,[rsp+16]
+        add     rsp,48
         video_leave
         mov     r14d,eax
         ret
