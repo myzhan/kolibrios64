@@ -61,9 +61,17 @@ static void native_opcode(TCCState *s, int opcode)
         asm_opcode(s, opcode);
     }
 }
+/* Translate the original drawing interrupt after loading the input
+ * registers. Preserve tccasm.c's normal token and constraint cleanup. */
+#include "draw.h"
+#define asm_gen_code(ops, n, out, store, regs, reg) do { \
+    asm_gen_code(ops, n, out, store, regs, reg); \
+    if (!(store)) native_drawing(ops, n, out, astr1); \
+} while (0)
 #define asm_opcode native_opcode
 #include "tccasm.c"
 #undef asm_opcode
+#undef asm_gen_code
 #include "i386-asm.c"
 #undef ONE_SOURCE
 /* libtcc creates the function type for implicit calls at the start of

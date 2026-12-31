@@ -2,6 +2,21 @@
  * resolve archives, common symbols, GOT entries and relocations. Only
  * the image layout, syscall entry points and launch protocol are K64. */
 #include "image.h"
+
+/* Use the installed compiler's definition parser, import stubs and
+ * loader metadata. Retain the original TinyCC ELF link for other inputs. */
+enum { OBJECT_LIMIT = 64U << 20 };
+static void trace_link_file(const char *path, int found)
+{
+    if (tcc_state->verbose == 3 || (tcc_state->verbose == 2 && found))
+        printf("%s %s\n",found ? "->" : "nf",path);
+}
+#include "def.h"
+#define K64_IMPORTS_ONLY
+#include "imports.h"
+#undef K64_IMPORTS_ONLY
+static DefTable definitions;
+
 typedef struct { long status, value; } NativeResult;
 extern NativeResult k64_call(long,long,long,long,long);
 #define native_call k64_call
@@ -104,6 +119,10 @@ static int link_program(TCCState *s, const char *name, char *args)
     for (int i = 0; i < sizeof(slots)/sizeof(slots[0]); i++)
         slots[i] = add_elf_sym(symtab_section,0,0,ELF64_ST_INFO(STB_GLOBAL,STT_FUNC),
                                0,SHN_ABS,hooks[i].name);
+    /* Resolve K64 imports before fixing visibility. Otherwise the ELF
+     * linker builds a Unix PLT for these new functions, bypassing the
+     * loader-patched K64 stubs on the first call. */
+    NativeImports *imports = native_imports(s, &definitions, 0);
     Elf64_Sym *sym;
     for_each_elem(symtab_section,1,sym,Elf64_Sym)
         if (sym->st_shndx != SHN_UNDEF) sym->st_other = STV_HIDDEN;
@@ -111,9 +130,14 @@ static int link_program(TCCState *s, const char *name, char *args)
 
     /* Recompute addresses before applying any relocations if initialized
      * data or BSS outgrows the compact 2 MiB layout. */
-    unsigned long code = RX_BASE, data = RW_BASE, prefix = 0;
+    unsigned long code = RX_BASE, data = RW_BASE;
+    unsigned header = 40, metadata, prefix;
     unsigned long rx, rw, copy;
     for (;;) {
+        metadata = imports->count ? header + native_import_bytes(imports)
+                                  : header == SEGMENT_HEADER ? header : 0;
+        if (metadata > 4096) tcc_error("application import table exceeds one page");
+        prefix = (metadata+15)&~15u;
         rx = prefix + STARTUP_BYTES;
         rw = 0;
         for (int part = 0; part < 3; part++) {
@@ -140,12 +164,12 @@ static int link_program(TCCState *s, const char *name, char *args)
             if (part == 1) copy = rw;
         }
         rx = (rx+15) & ~15UL;
-        if (prefix || (rx+copy <= RX_LIMIT && rw <= RW_LIMIT)) break;
-        prefix = SEGMENT_HEADER;
+        if (header == SEGMENT_HEADER || (rx+copy <= RX_LIMIT && rw <= RW_LIMIT)) break;
+        header = SEGMENT_HEADER;
         code = SEGMENT_RX;
         data = SEGMENT_RW;
     }
-    if (prefix) rx = (rx+4095) & ~4095UL;
+    if (header == SEGMENT_HEADER) rx = (rx+4095) & ~4095UL;
     if (rx+copy > (64UL<<20)) tcc_error("native file too large");
     Elf64_Sym *symbols = (Elf64_Sym *)symtab_section->data;
     for (int i = 0; i < sizeof(slots)/sizeof(slots[0]); i++)
@@ -158,15 +182,25 @@ static int link_program(TCCState *s, const char *name, char *args)
     memcpy(image+prefix,startup,STARTUP_BYTES);
     if (prefix) {
         memcpy(image,"K64APP01",8);
-        write32le(image+8,prefix);
+        write32le(image+8,header);
         write32le(image+12,prefix+40);
-        write64le(image+16,5);
-        write32le(image+40,rx);
-        write32le(image+44,rw);
+        write64le(image+16,1 | (imports->count ? 2 : 0) | (header == SEGMENT_HEADER ? 4 : 0));
+        if (header == SEGMENT_HEADER) {
+            write32le(image+40,rx);
+            write32le(image+44,rw);
+        }
+        if (imports->count) {
+            write32le(image+24,imports->deps);
+            write32le(image+28,imports->count);
+            write32le(image+32,metadata);
+            unsigned cursor = header+4*imports->deps+12*imports->count;
+            native_write_imports(imports,image,header,&cursor,rx);
+            if (cursor != metadata) tcc_error("invalid import metadata size");
+        }
     }
     write64le(image+prefix+24,start);
     write32le(image+prefix+32,rx-prefix);
-    write32le(image+prefix+36,prefix ? 0 : copy);
+    write32le(image+prefix+36,header == SEGMENT_HEADER ? 0 : copy);
     for (int i = 1; i < s->nb_sections; i++) {
         Section *sec = s->sections[i];
         if (!(sec->sh_flags & SHF_ALLOC) || sec->sh_type == SHT_NOBITS || !sec->data_offset) continue;

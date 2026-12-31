@@ -41,7 +41,22 @@ def check(work, bin_dir):
     files = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
     extra = {p: v for p,v in files.items() if p.startswith((BASE,SDK+'LIBMAKER/')) or p in
              (BUILD+'TINYCC.RSP',BUILD+'I386.RSP',BUILD+'LIBMAKER.RSP',SDK+'LIB/LIBC.A')}
+    imports = runpy.run_path(str(HERE/'check-ktcc-import.py'))
+    extra['/import.c'] = HERE/'ktcc-import.c'
+    for path in ('/LIB/BASE64.K64','/LIB/UNICODE.K64',imports['UNICODE_DEF']):
+        extra[path] = files[path]
     for name, body in {
+        'b.def': 'LIBRARY BASE64.K64\nEXPORTS\nencode_alias=base64_encode\nencode_ordinal @0 NONAME\nbase64_decode\n',
+        'bad.def': 'LIBRARY BAD.K64\nEXPORTS\nmissing @256\n',
+        'largeimp.c': r'''#include <stdio.h>
+extern unsigned long utf8_count_codepoints(const char *);
+static char bytes[5<<20];
+int main(void) {
+    bytes[sizeof(bytes)-1]=42;
+    printf("large imports %lu %d\n",utf8_count_codepoints("hello"),bytes[sizeof(bytes)-1]);
+    return 0;
+}
+''',
         'legacy.c': r'''#include <stdio.h>
 int explicit(void) { return 1; }
 int main(void) {
@@ -58,6 +73,8 @@ int main(void) {
 }
 old(x) long x; { return x; }
 ''',
+        'badint.c': 'void f(void) { __asm__ volatile("int $0x40"::"a"(5),"b"(100)); }\n',
+
         'input.h': '#define BASE 40\n',
         'answer.c': '#include "input.h"\nlong answer(long add) { return BASE + add; }\n',
         'main.c': r'''#include <stdio.h>
@@ -177,6 +194,15 @@ int main(void) {
     add('!/cc64 -w -fimplicit-long -run /legacy.c', b'width 8 4')
     add('!/cc64 -w -fimplicit-long -fno-implicit-long -run /legacy.c', b'width 4 4')
     add('!/cc64 -w -fimplicit-long -run /oldcall.c', b'K&R 4294967338')
+    add('!/cc64 -c /badint.c -o /badint.o', b'unsupported int 0x40 service', 1)
+    udef = imports['UNICODE_DEF'].lower()
+    add(f'!/cc64 /import.c /b.def {udef} -MD -o /import.bin')
+    add('!/import.bin', b'KTCC imports OK')
+    add(f'!/cc64 /largeimp.c {udef} -o /largeimp.bin')
+    add('!/largeimp.bin', b'large imports 5 42')
+    add(f'!/cc64 {udef} -run /largeimp.c', b'large imports 5 42')
+    add('!/cc64 /bad.def /main.c -o /import.bin', b'invalid definition file', 1)
+    add('!/import.bin', b'KTCC imports OK')
     root = BASE.lower()
     build = f'-DONE_SOURCE -I{root}k64 -I{root} -c {root}k64/driver.c'
     for driver, obj, binary in [('cc64','self','second'),('second','again','third')]:
@@ -202,6 +228,11 @@ int main(void) {
     for (cmd, marker, status), (code, log) in zip(cmds,results,strict=True):
         assert code == status and marker in log, (cmd,code,log[-500:])
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
+    imports['check_imports'](fs.read('/import.bin'),'/LIB/BASE64.K64')
+    assert b'/b.def' in fs.read('/import.d') and udef.encode() in fs.read('/import.d')
+    header, _, flags, libraries, patches = struct.unpack_from('<IIQII',fs.read('/largeimp.bin'),8)
+    assert (header,flags,libraries,patches)==(48,7,1,1)
+    print('PASS K&R result width, legacy interrupt diagnostics, compact and segmented K64 imports')
     for bits in (64,32):
         stem = f'/cc{bits}'
         assert fs.read(stem).startswith(b'K64APP01')

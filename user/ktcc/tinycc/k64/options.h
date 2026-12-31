@@ -64,6 +64,13 @@ static int add_argument(Arguments *args, const char *value, unsigned depth)
 
 static int add_input(TCCState *s, const char *name, int type)
 {
+    if (type == TCC_FILETYPE_BINARY && def_equal(tcc_fileextension(name),".def")) {
+        if (!native_target(s) && s->output_type != TCC_OUTPUT_MEMORY)
+            tcc_error("definition files require native output");
+        read_def(&definitions,name);
+        dynarray_add((void ***)&s->target_deps,&s->nb_target_deps,tcc_strdup(name));
+        return 0;
+    }
     if (!prelude_len || type != TCC_FILETYPE_C)
         return tcc_add_file(s,name,type);
     parse_flags = 0;

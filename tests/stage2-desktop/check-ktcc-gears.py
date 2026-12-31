@@ -125,7 +125,7 @@ def check_uhd(work, bin_dir, executable, module):
     print('PASS guest-built /KOLIBRIOS/3D/GEARS rotating on native 3840x2160 GOP, restore and exit')
 
 
-def check(work, bin_dir, uhd):
+def check(work, bin_dir, uhd=False, app=None):
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     paths = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/TCC.BIN', '/LIB/TINYGL.K64',
              DEF, LIBM, SDK+'BUILD/GEARS.RSP')
@@ -137,20 +137,28 @@ def check(work, bin_dir, uhd):
         ref = ROOT.parent/'kolibrios/programs'/relative/Path(name).name
         if ref.is_file():
             assert source==ref.read_bytes(), name
+    if app is not None:
+        manifest = {p:f for p,f in manifest.items() if p in ('/LIB/TINYGL.K64','/PROGRAMS/RUN.BIN')}
+        manifest['/TEST.BIN'] = app
     disk = work/'disk.img'
     disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
     art = work/'vm'
     with setup['machine'](art, bin_dir, disk, memory=256):
         ui, run, line, binary = ktcc['compiler_session'](art, disk)
-        run('tcc @'+SDK.lower()+'build/gears.rsp -MD -o /test.bin')
-        line('TCC: /test.bin')
-        line('[Program exited] Status 0')
-        ui.key('esc')
-        deps = ktcc['Fat32'](disk.read_bytes(), long_names=True).read('/TEST.D').upper().split()
-        for name in (DEF, LIBM, GEARS+'MAIN.C', GEARS+'FPS.C', GEARS+'GL/GL.H', GEARS+'GL/GLU.H'):
-            assert name.encode() in deps, (name, deps)
+        if app is None:
+            run('tcc @'+SDK.lower()+'build/gears.rsp -MD -o /test.bin')
+            line('TCC: /test.bin')
+            line('[Program exited] Status 0')
+            ui.key('esc')
+            deps = ktcc['Fat32'](disk.read_bytes(), long_names=True).read('/TEST.D').upper().split()
+            for name in (DEF, LIBM, GEARS+'MAIN.C', GEARS+'FPS.C', GEARS+'GL/GL.H', GEARS+'GL/GLU.H'):
+                assert name.encode() in deps, (name, deps)
         executable = binary()
-        print('PASS guest KTCC original main.c, fps.c, GL headers and', imports(executable), 'TinyGL imports')
+        if app is not None:
+            assert executable == Path(app).read_bytes()
+        count = imports(executable)
+        assert count == 25, count
+        print('PASS guest', 'KTCC' if app is None else 'TinyCC', 'Gears with', count, 'TinyGL imports')
         pixels = setup['DESKTOP']['pixels']
         probes = [(0, 767), (1023, 767), (300, 103), (237, 245), (243, 396)]
         background = ui.wait('desktop', lambda f: pixels(f, probes))
