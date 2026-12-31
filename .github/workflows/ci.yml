@@ -147,6 +147,7 @@ jobs:
             /programs/emulator/e80/
             /contrib/other/font_conv/
             /programs/other/font_conv/
+            /contrib/other/lua-5.2.0/
             /programs/fs/unzip60/
             /programs/media/qr_tool/
             /programs/develop/ktcc/source/

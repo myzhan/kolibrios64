@@ -39,6 +39,12 @@ def check(work, bin_dir, tinycc=False):
             projects[name] = [p for p in inputs if not p.endswith('/FUNZIP.C')]
             projects['FUNZIP'] = [folder+n+'.C' for n in ('FUNZIP','CRC32','GLOBALS','INFLATE')]
             assert set(projects['FUNZIP']) <= set(inputs)
+        elif name == 'LUA':
+            projects[name] = [p for p in inputs if not p.endswith('/LUAC.C')]
+            core = ('LAPI LAUXLIB LCODE LCTYPE LDEBUG LDO LDUMP LFUNC LGC LLEX LMEM LOBJECT '
+                    'LOPCODES LPARSER LSTATE LSTRING LTABLE LTM LUNDUMP LVM LZIO LUAC')
+            projects['LUAC'] = [folder+n+'.C' for n in core.split()]
+            assert set(inputs) == set(projects[name]+projects['LUAC'])
         elif name == 'JPEG':
             for tool, members in JPEG_TOOLS.items():
                 projects[tool.upper()] = [folder+n.upper()+'.C' for n in members.split()]
