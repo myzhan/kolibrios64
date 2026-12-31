@@ -22,8 +22,8 @@ static int open_raster(int fd,unsigned long preserve,struct k64_decoded_image *i
 static int load_file(const char *name) {
     int fd=OS(4,name,0,0,0);
     if(fd<0) return 0;
-    /* Preserve the undo slots and possibly enlarged clipboard scratch. */
-    unsigned long preserve=(12UL*area+scratch_capacity+3)&~3UL;
+    /* A failed load must preserve even the full-sized pre-crop slots. */
+    unsigned long preserve=16UL*stride+28;
     struct k64_decoded_image image;
     int ok=open_raster(fd,preserve,&image);
     OS(6,fd,0,0,0);
@@ -89,7 +89,8 @@ static int save_file(const char *name) {
     }
     status="Cannot save file"; return 0;
 }
-extern long image_item_size(unsigned index);
+extern long image_count(unsigned long *);
+extern long image_read(long,void *,unsigned long,unsigned long,long);
 static int copy_selection(void) {
     if(!sel) return 0;
     Byte *buf=(Byte *)scratch();
@@ -103,27 +104,41 @@ static int copy_selection(void) {
     }
     return OS(13,6,buf,bytes,1)>=0;
 }
+/* menu_instruments.inc::ReadCB_Img walks backwards past text slots.
+ * Query, validate and copy against a single revision. Stage only the
+ * visible pixels before creating an undo entry, even for UHD sources. */
 static void paste(void) {
-    long items=OS(13,4,0,0,0);
-    if(items<=0) return;
-    long len=image_item_size(items-1);
-    if(len<28 || len>64*1024*1024) return;
-    if((unsigned long)len>scratch_capacity) {
-        if(!allocate(12UL*area+len)) return;
-        scratch_capacity=len;
+    unsigned long revision;
+    long items=image_count(&revision);
+    for(long index=items-1;index>=0;--index) {
+        long len=image_read(index,0,0,revision,-1);
+        Byte header[28];
+        if(len<0) break;
+        if(len<31 || len>64*1024*1024) continue;
+        if(image_read(index,header,28,revision,0)!=28) break;
+        unsigned w=get32(header+8),h=get32(header+12),bits=get32(header+16);
+        if(get32(header)!=len || get32(header+4)!=1 || !w || !h || w>65535 || h>65535 ||
+           (bits!=24 && bits!=32) || 28UL+(bits/8UL)*w*h!=(unsigned long)len) continue;
+
+        int left=sel?x1:0,top=sel?y1:0;
+        int cols=min(w,sel?x2-x1+1:width),rows=min(h,sel?y2-y1+1:height);
+        unsigned step=bits/8,row=cols*step;
+        Byte *buf=(Byte *)scratch();
+        if(cols==(int)w) {
+            if(image_read(index,buf,row*rows,revision,28)!=row*rows) break;
+        } else {
+            int y;
+            for(y=0;y<rows;++y) {
+                if(image_read(index,buf+row*y,row,revision,28UL+step*w*y)!=row) break;
+            }
+            if(y!=rows) break;
+        }
+        snapshot();
+        for(int y=0;y<rows;++y) for(int x=0;x<cols;++x) {
+            Byte *p=buf+row*y+step*x;
+            canvas[(top+y)*width+left+x]=p[0]|(p[1]<<8)|(p[2]<<16);
+        }
+        return;
     }
-    Byte *buf=(Byte *)scratch();
-    if(OS(13,5,items-1,buf,len)!=len) return;
-    unsigned w=get32(buf+8),h=get32(buf+12);
-    if(get32(buf)!=len || get32(buf+4)!=1 || !w || !h || w>65535 || h>65535 ||
-       get32(buf+16)!=24 || 3UL*w*h+28!=(unsigned long)len) return;
-    int left=sel?x1:0,top=sel?y1:0;
-    /* Clip the destination to the marquee, retaining the clipboard's
-     * original pitch when advancing to the next row (menu_instruments.inc). */
-    int cols=min(w,sel?x2-x1+1:width),rows=min(h,sel?y2-y1+1:height);
-    snapshot();
-    for(int y=0;y<rows;++y) for(int x=0;x<cols;++x) {
-        Byte *p=buf+28+3*(y*w+x);
-        canvas[(top+y)*width+left+x]=p[0]|(p[1]<<8)|(p[2]<<16);
-    }
+    status="No clipboard image";
 }

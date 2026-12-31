@@ -77,14 +77,15 @@ void read_icon(const char *name) {
     if (!source) { message="Cannot open image"; return; }
     libimg_image *src=(libimg_image *)source;
     addr image=0;
-    if (src->w<=256 && src->h<=256) image=img_convert_layer(source,0,IMAGE_BPP32,0,0);
+    if (valid_canvas(src->w,src->h)) image=img_convert_layer(source,0,IMAGE_BPP32,0,0);
     img_destroy(source);
-    if (!image) { message="Cannot open (max 256 x 256)"; return; }
+    if (!image) { message="Cannot open (2 MP limit)"; return; }
     replace_image(image);
     for (int i=0;i<w*h;i++) pixels[i]&=0xffffff;
     if (name!=path) strcpy(#path,name);
     info[0]=0;
     preferred_zoom=11;
+    view_x=view_y=0;
     message="Loaded";
 }
 bool save_icon(const char *name,bool png,bool create_only) {
@@ -203,17 +204,23 @@ void draw_window() {
     for (int i=0;i<8;i++) icon_button(TOOL+i,4,40+i*28,38+i,tool==i);
     DrawBar(34,32,area_w,area_h,0xc0c0c0);
     zoom=larger(1,smaller(preferred_zoom,smaller((area_w-2)/w,(area_h-2)/h)));
-    canvas_x=34+(area_w-w*zoom)/2;
-    canvas_y=32+(area_h-h*zoom)/2;
-    DrawRectangle(canvas_x-1,canvas_y-1,w*zoom+1,h*zoom+1,0x808080);
+    // Keep 1:1 cells on oversized canvases. Screen coordinates refer
+    // to this viewport, never to an offscreen or scaled drawing surface.
+    visible_w=smaller(w,(area_w-2)/zoom);
+    visible_h=smaller(h,(area_h-2)/zoom);
+    view_x=clamp(view_x,w-visible_w);
+    view_y=clamp(view_y,h-visible_h);
+    canvas_x=34+(area_w-visible_w*zoom)/2;
+    canvas_y=32+(area_h-visible_h*zoom)/2;
+    DrawRectangle(canvas_x-1,canvas_y-1,visible_w*zoom+1,visible_h*zoom+1,0x808080);
     dword *displayed=tool==CAPTURE && capture_valid ? data_of(screen_copy) : pixels;
     int side=zoom-(zoom>=5);
     int x1=smaller(start_x,end_x),x2=larger(start_x,end_x);
     int y1=smaller(start_y,end_y),y2=larger(start_y,end_y);
-    for (int y=0;y<h;y++) for (int x=0;x<w;x++) {
+    for (int y=view_y;y<view_y+visible_h;y++) for (int x=view_x;x<view_x+visible_w;x++) {
         dword c=displayed[y*w+x];
         if (selected && x>=x1 && x<=x2 && y>=y1 && y<=y2) c=MixColors(c,0xaae5ef,64);
-        DrawBar(canvas_x+x*zoom,canvas_y+y*zoom,side,side,c);
+        DrawBar(canvas_x+(x-view_x)*zoom,canvas_y+(y-view_y)*zoom,side,side,c);
     }
     swatch(sidebar,color1); swatch(sidebar+117,color2);
     draw_palette(sidebar);
@@ -224,6 +231,12 @@ void draw_window() {
     int scale=larger(1,larger((w+219)/220,(h+preview_h-1)/preview_h));
     for (int y=0;y<h;y+=scale) for (int x=0;x<w;x+=scale)
         PutPixel(sidebar+6+x/scale,340+y/scale,displayed[y*w+x]);
+    preview_scale=scale;
+    if (visible_w<w || visible_h<h) {
+        DrawRectangle(sidebar+6+view_x/scale,340+view_y/scale,
+                      (visible_w-1)/scale,(visible_h-1)/scale,0xff6800);
+        if (!message) message="Arrows / click preview";
+    }
     label_button(MINUS,35,Form.height-29,22,"-");
     label_button(PLUS,62,Form.height-29,22,"+");
     char label[64];
@@ -271,7 +284,7 @@ void command(int id) {
         else img_rotate(picture,id==TURN_L ? ROTATE_90_CCW : ROTATE_90_CW);
         adopt(picture);
     }
-    if (id>=CROP && id<=PASTE) region(id);
+    if (id>=CROP && id<=PASTE_NEW) region(id);
     if (id==TEST) testing=1;
     if (id==TILE) message=cmm_call(13,34,(addr)pixels,w|(h<<16),1) ? "Background failed" : "Background set";
     if (id==REPLACE && snapshot())
@@ -302,11 +315,11 @@ void finish_entry() {
             int c=input_text[i];
             if ((c=='x' || c=='X') && !sep) sep=1;
             else if (c<'0' || c>'9') { width=0; break; }
-            else if (sep) height=clamp(height*10+c-'0',257);
-            else width=clamp(width*10+c-'0',257);
+            else if (sep) height=clamp(height*10+c-'0',MAX_SIDE+1);
+            else width=clamp(width*10+c-'0',MAX_SIDE+1);
         }
-        if (width && height && width<=256 && height<=256) new_canvas(width,height,true);
-        else message="Use 1x1 to 256x256";
+        if (valid_canvas(width,height)) new_canvas(width,height,true);
+        else message="Max side 4096, 2 MP";
     }
     editing=0;
 }
@@ -363,11 +376,17 @@ void keyboard() {
         }
         if (k==38 || k==19) command(k==38 ? TURN_L : TURN_R);
         if (k==20) command(TEST);
-        if (k==46 || k==45 || k==47) command(k==46 ? COPY : k==45 ? CUT : PASTE);
+        if (k==37) command(CROP);
+        if (k==46 || k==45) command(k==46 ? COPY : CUT);
+        if (k==47) command((key_modifier&(KEY_LSHIFT|KEY_RSHIFT)) ? PASTE_NEW : PASTE);
         if (k==75 || k==77) command(k==75 ? LEFT : RIGHT);
         if (k==72 || k==80) command(k==72 ? UP : DOWN);
         return;
     }
+    if (k==71) view_x=view_y=0;
+    if (k==79) { view_x=w-visible_w; view_y=h-visible_h; }
+    if (k==75 || k==77) view_x=clamp(view_x+(k==75 ? -32 : 32),w-visible_w);
+    if (k==72 || k==80) view_y=clamp(view_y+(k==72 ? -32 : 32),h-visible_h);
     if (k==47 && selected && !dragging) {
         cut_source=false;
         move_selection(0,0);
@@ -392,11 +411,15 @@ bool pointer() {
         info[0]=0;
         dragging=0;
         if (x>=sidebar && x<sidebar+STRIP_WIDTH) {
-            palette_click(x-sidebar,y,mouse.pkm);
+            int px=(x-sidebar-6)*preview_scale,py=(y-340)*preview_scale;
+            if (px>=0 && py>=0 && px<w && py<h) {
+                view_x=px-visible_w/2;
+                view_y=py-visible_h/2;
+            } else palette_click(x-sidebar,y,mouse.pkm);
             return true;
         }
-        if (x<canvas_x || y<canvas_y || x>=canvas_x+zoom*w || y>=canvas_y+zoom*h) return false;
-        int column=(x-canvas_x)/zoom,row=(y-canvas_y)/zoom;
+        if (x<canvas_x || y<canvas_y || x>=canvas_x+zoom*visible_w || y>=canvas_y+zoom*visible_h) return false;
+        int column=view_x+(x-canvas_x)/zoom,row=view_y+(y-canvas_y)/zoom;
         if (tool==SELECT && inside_selection(column,row)) {
             grab_selection(column,row);
             return true;
@@ -411,7 +434,8 @@ bool pointer() {
         dragging=DRAWING;
     }
     if (!dragging) return false;
-    int column=clamp((x-canvas_x)/zoom,w-1),row=clamp((y-canvas_y)/zoom,h-1);
+    int column=view_x+clamp((x-canvas_x)/zoom,visible_w-1);
+    int row=view_y+clamp((y-canvas_y)/zoom,visible_h-1);
     if (dragging==DRAWING) shape(column,row);
     else move_selection(column-grab_x,row-grab_y);
     if (!mouse.held) {
@@ -437,7 +461,13 @@ void main() {
     cursors[4].Load(#CursorRectangle,sizeof(CursorRectangle));
     cursors[5].Load(#CursorBar,sizeof(CursorBar));
     cursors[6].Load(#CursorSelect,sizeof(CursorSelect));
-    if (param[0]) read_icon(param);
+    if (param[0]=='"') {
+        int n=strlen(#param);
+        if (n>2 && param[n-1]=='"') {
+            param[n-1]=0;
+            read_icon(param+1);
+        }
+    } else if (param[0]) read_icon(param);
     else if (file_exists(path)) read_icon(path);
     if (!picture) new_canvas(32,32,false);
     if (!picture) ExitProcess();

@@ -12,6 +12,8 @@ include '../common/events.inc'
 include '../common/screen.inc'
 include '../common/system.inc'
 include '../common/image-record.inc'
+include '../common/clipboard.inc'
+include '../common/keyboard-layout.inc'
 MAX_DIMENSION = 4096
 GIF_STILL_IMAGE = 1
 SYS_READ = 5
@@ -78,16 +80,46 @@ pick_pending:
         cmp     qword [dialog_pid],0
         setne   al
         ret
-image_item_size:
-        mov     esi,edi
-        xor     edx,edx
-        xor     r10d,r10d
-        mov     edi,5
+editor_key:
+        mov     edi,SYSTEM_READ_KEY_EVENT
         mov     eax,SYS_SYSTEM
         syscall
-        cmp     edx,1
+        ; Retain the Set 1 code and queued modifiers, including Ctrl
+        ; released before the editor processed the key.
+        movzx   r9d,r9b
+        shl     r9d,24
+        shl     edx,8
+        cmp     eax,127
+        jbe     @f
+        xor     eax,eax
+@@:     or      eax,edx
+        or      eax,r9d
+        ret
+
+image_count:
+        push    rdi
+        mov     edi,SYSTEM_CLIP_COUNT
+        mov     eax,SYS_SYSTEM
+        syscall
+        pop     rdi
+        mov     [rdi],rdx
+        ret
+; (slot, destination, size, revision, byte offset or -1). Only return
+; image data from the exact snapshot used to look up this history item.
+image_read:
+        mov     r9,r8
+        mov     r8,rcx
+        mov     r10,rdx
+        mov     rdx,rsi
+        mov     rsi,rdi
+        mov     edi,SYSTEM_CLIP_SNAPSHOT
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        js      .out
+        cmp     edx,CLIPBOARD_IMAGE
         je      .out
-        mov     rax,-1
+        xor     eax,eax
 .out:   ret
 ; Return the client position and buttons together, including queued clicks.
 pointer_state:

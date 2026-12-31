@@ -1,6 +1,14 @@
 // Each history entry owns one complete image, including its dimensions.
 // A drag takes one snapshot, shared by the previews of all its endpoints.
 #define HISTORY 24
+// The original fixed 256x256 cell arrays are now heap-backed. Match the
+// raster budget of ANIMAGE so both editors can round-trip the same canvas.
+#define MAX_SIDE 4096
+#define MAX_PIXELS 2097152
+bool valid_canvas(unsigned width,unsigned height) {
+    return width && height && width<=MAX_SIDE && height<=MAX_SIDE && width*height<=MAX_PIXELS;
+}
+int view_x,view_y,visible_w,visible_h,preview_scale;
 int w,h,zoom=11,canvas_x,canvas_y,tool;
 int start_x,start_y,end_x,end_y,dragging,selected;
 addr selection_base;
@@ -20,6 +28,8 @@ int larger(int a,int b) { return a>b ? a : b; }
 int clamp(int n,int maxval) { return smaller(larger(n,0),maxval); }
 dword *data_of(addr handle) { return (dword *)((libimg_image *)handle)->imgsrc; }
 void adopt(addr handle) {
+    if (w!=(int)((libimg_image *)handle)->w || h!=(int)((libimg_image *)handle)->h)
+        view_x=view_y=0;
     picture=handle;
     w=((libimg_image *)handle)->w;
     h=((libimg_image *)handle)->h;
@@ -27,7 +37,15 @@ void adopt(addr handle) {
     finish_selection();
 }
 void push(addr *items,int *count,addr handle) {
-    if (*count==HISTORY) {
+    // Retain 24 ordinary icon edits, without pinning 24 large rasters.
+    qword pixels_used=(qword)((libimg_image *)handle)->w*((libimg_image *)handle)->h;
+    for (int i=0;i<*count;i++) {
+        libimg_image *old=(libimg_image *)items[i];
+        pixels_used+=(qword)old->w*old->h;
+    }
+    while (*count && (*count==HISTORY || pixels_used>6UL*MAX_PIXELS)) {
+        libimg_image *old=(libimg_image *)items[0];
+        pixels_used-=(qword)old->w*old->h;
         img_destroy(items[0]);
         for (int i=1;i<HISTORY;i++) items[i-1]=items[i];
         --*count;
@@ -147,6 +165,7 @@ bool sample_screen() {
     return true;
 }
 void start_capture() {
+    if (w>screen.w || h>screen.h) { message="Canvas exceeds screen"; return; }
     screen_copy=img_create(w,h,IMAGE_BPP32);
     if (screen_copy) capture_rgb=(byte *)cmm_try_allocate(w*h*3);
     if (!capture_rgb) {
@@ -160,7 +179,7 @@ void start_capture() {
     tool=CAPTURE;
     sample_screen();
 }
-enum {CROP=30,COPY,CUT,PASTE};
+enum {CROP=30,COPY,CUT,PASTE,PASTE_NEW};
 void region(int action) {
     int x=selected ? smaller(start_x,end_x) : 0,y=selected ? smaller(start_y,end_y) : 0;
     int cols=selected ? larger(start_x,end_x)-x+1 : w,rows=selected ? larger(start_y,end_y)-y+1 : h;
@@ -173,28 +192,48 @@ void region(int action) {
         replace_image(part);
         return;
     }
-    if (action==PASTE) {
+    if (action==PASTE || action==PASTE_NEW) {
+        // ReadCB_Img in ANIMAGE walks back past newer non-image entries.
+        // Keep every query and copy pinned to the same clipboard revision.
         qword revision;
         long count=cmm_clip_count(&revision);
-        CmmClipMeta meta;
-        long n=count>0 ? cmm_clip_read((dword)count-1,NULL,0,revision,&meta) : 0;
-        if (n<31 || n>64*1024*1024 || meta.type!=1) { message="No clipboard image"; return; }
-        ImgBuffer input(n);
-        if (!input.p || cmm_clip_read((dword)count-1,input.p,n,revision,&meta)!=n) return;
-        dword *header=(dword *)input.p;
-        unsigned u=header[2],v=header[3];
-        if (header[0]!=n || header[1]!=1 || header[4]!=24 || !u || !v ||
-            u>65535 || v>65535 || 28+3UL*u*v!=(qword)n) return;
-        addr under=copy_canvas();
-        if (!under) return;
-        if (!snapshot()) { img_destroy(under); return; }
-        selection_base=under;
-        tool=SELECT;
-        selected=1;
-        start_x=x; start_y=y;
-        end_x=x+smaller(w-x,u)-1; end_y=y+smaller(h-y,v)-1;
-        for (int j=0;j<=end_y-y;j++) for (int i=0;i<=end_x-x;i++)
-            pixels[(y+j)*w+x+i]=img_bgr(input.p+28+3*(j*u+i));
+        for (long index=count-1;index>=0;index--) {
+            CmmClipMeta meta;
+            long n=cmm_clip_read((dword)index,NULL,0,revision,&meta);
+            if (n<0) break;
+            if (n<31 || n>64*1024*1024 || meta.type!=1) continue;
+            ImgBuffer input(n);
+            if (!input.p) { message="Not enough memory"; return; }
+            if (cmm_clip_read((dword)index,input.p,n,revision,&meta)!=n) break;
+            dword *header=(dword *)input.p;
+            unsigned u=header[2],v=header[3],bits=header[4];
+            if (header[0]!=n || header[1]!=1 || (bits!=24 && bits!=32) || !u || !v ||
+                u>65535 || v>65535 || 28+(bits/8UL)*u*v!=(qword)n) continue;
+            if (action==PASTE_NEW) {
+                if (!valid_canvas(u,v)) { message="Clipboard image too large"; return; }
+                addr copy=img_create(u,v,IMAGE_BPP32);
+                if (!copy) { message="Not enough memory"; return; }
+                replace_image(copy);
+                x=y=view_x=view_y=0;
+                cols=w; rows=h;
+            } else {
+                addr under=copy_canvas();
+                if (!under) return;
+                if (!snapshot()) { img_destroy(under); return; }
+                selection_base=under;
+                tool=SELECT;
+                selected=1;
+                // A smaller marquee is the destination clip, not just
+                // the anchor. The source pitch is still the original u.
+                cols=smaller(cols,u); rows=smaller(rows,v);
+                start_x=x; start_y=y;
+                end_x=x+cols-1; end_y=y+rows-1;
+            }
+            for (int j=0;j<rows;j++) for (int i=0;i<cols;i++)
+                pixels[(y+j)*w+x+i]=img_bgr(input.p+28+(bits/8)*(j*u+i));
+            return;
+        }
+        message="No clipboard image";
         return;
     }
     // ANIMAGE BGR24 layout, also consumed by ClipView.

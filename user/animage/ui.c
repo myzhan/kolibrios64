@@ -1,11 +1,11 @@
 static const char *const menus[]={"File","Edit","Instruments","Filters"};
 static const int menu_x[]={0,38,77,165};
 static const char *const file_menu[]={"New","Open","Save","Save as","Exit"};
-static const char *const edit_menu[]={"Undo","Redo","Copy","Paste","Cut","Clear screen","Select all"};
+static const char *const edit_menu[]={"Undo","Redo","Copy","Paste","Cut","Clear screen","Select all","Crop  Ctrl+K"};
 static const char *const instruments[]={"Pencil","Brush","Spray","Lastik","Flood fill","Pipetka","Line","Rectangle","Circle","Ellips","Hard contour"};
 static const char *const filters[]={"Reflection |","Reflection -"};
 static const char *const *const entries[]={file_menu,edit_menu,instruments,filters};
-static const int lengths[]={5,7,11,2};
+static const int lengths[]={5,8,11,2};
 static void box(int x,int y,int w,int h,Pixel color) {
     int right=min(x+w,W),bottom=min(y+h,H);
     for(int j=max(0,y);j<bottom;++j) for(int i=max(0,x);i<right;++i) frame[j*W+i]=color;
@@ -141,6 +141,7 @@ static void action(int m,int item) {
         }
         if(item==5) { snapshot(); for(unsigned i=0;i<area;++i) canvas[i]=0xffffff; sel=0; }
         if(item==6) selection(0,0,width-1,height-1);
+        if(item==7) crop_selection();
     } else if(m==2) tool=item;
     else reflect(item);
 }
@@ -149,8 +150,8 @@ static int zoom_key(int ch) {
     for(int i=0;i<6;++i) if(keys[i]==ch) return i;
     return -1;
 }
-static void keyboard(int event) {
-    int scan=event>>8,ch=event&255;
+static void keyboard(unsigned event) {
+    int scan=(event>>8)&65535,ch=event&255;
     if(scan&128) return;
     if(scan==1) { if(modal || menu || sel || poly) { modal=menu=sel=poly=dragging=0; } else quit=1; return; }
     if(modal) {
@@ -165,6 +166,22 @@ static void keyboard(int event) {
         else if(scan==0x153) s[0]=0;
         else if(ch>=32 && ch<127 && n<(modal==1?PATH_BYTES-1:5) && (modal==1 || (ch>='0' && ch<='9'))) {
             s[n]=ch; s[n+1]=0;
+        }
+        return;
+    }
+    if(dragging) return;
+    if(event&(4u<<24)) {
+        switch(scan) {
+        case 0x1e: action(1,6); break;   /* Ctrl+A */
+        case 0x2e: action(1,2); break;   /* Ctrl+C */
+        case 0x2d: action(1,4); break;   /* Ctrl+X */
+        case 0x2f: action(1,3); break;   /* Ctrl+V */
+        case 0x25: action(1,7); break;   /* Ctrl+K */
+        case 0x2c: action(1,0); break;   /* Ctrl+Z */
+        case 0x15: action(1,1); break;   /* Ctrl+Y */
+        case 0x1f: action(0,event&(3u<<24)?3:2); break;
+        case 0x18: action(0,1); break;   /* Ctrl+O */
+        case 0x31: action(0,0); break;   /* Ctrl+N */
         }
         return;
     }
@@ -235,7 +252,14 @@ void editor_main(const char *arg) {
     if(!blank(640,400)) return;
     load_cursors();
     brush=1;
-    if(*arg && !load_file(arg)) status="Cannot open image";
+    if(*arg=='"') {
+        unsigned n=count(arg);
+        if(n>2 && n<=PATH_BYTES+1 && arg[n-1]=='"') {
+            memcpy(edit,arg+1,n-2); edit[n-2]=0;
+            arg=edit;
+        }
+    }
+    if(*arg && (count(arg)>=PATH_BYTES || !load_file(arg))) status="Cannot open image";
     draw();
     while(!quit) {
         if(pick_pending()) {
@@ -244,7 +268,7 @@ void editor_main(const char *arg) {
         }
         /* EVENT_POINTER wakes for clicks. Sample motion on timeout too. */
         long ev=OS(15,7,(dragging || pick_pending())?2:5,0,0);
-        if(ev&1) { keyboard(key_event()); draw(); }
+        if(ev&1) { keyboard(editor_key()); draw(); }
         if(!ev || (ev&6) || dragging) {
             unsigned long state=pointer_state();
             int xy=(int)state,buttons=state>>32,x=xy&65535,y=(unsigned)xy>>16;

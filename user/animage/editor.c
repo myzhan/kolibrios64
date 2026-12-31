@@ -5,7 +5,8 @@
 typedef unsigned char Byte;
 typedef unsigned Pixel;
 extern long native_call(long,long,long,long,long), color_dialog_wait(long);
-extern int key_event(void),pick_pending(void);
+extern unsigned editor_key(void);
+extern int pick_pending(void);
 extern unsigned long pointer_state(void);
 extern const char *pick_result(void);
 extern void open_file_dialog(void),present(int,int);
@@ -17,7 +18,10 @@ extern __attribute__((visibility("hidden"))) const Byte brush_masks[5][400],spra
 #define OS(n,a,b,c,d) native_call(n,(long)(a),(long)(b),(long)(c),(long)(d))
 enum { W=575,H=376,VX=3,VY=74,VW=553,VH=283,MAX_SIDE=4096,MAX_PIXELS=2097152 };
 static Pixel *arena,*canvas;
-static unsigned area,scratch_capacity;
+// Keep the allocation stride fixed across crops. Each undo slot stores
+// its own tightly packed raster and dimensions.
+static unsigned area,stride;
+static int slot_width[3],slot_height[3];
 static int width,height,slot,back,forward;
 static int tool,brush,zoom_index,pan_x,pan_y,menu,modal,quit;
 static int dragging,first_x,first_y,last_x,last_y,sel,x1,y1,x2,y2,move_sel,poly;
@@ -47,7 +51,8 @@ static int allocate(unsigned bytes) {
 static void install(int w,int h) {
     width=w; height=h; area=(unsigned)w*h;
     canvas=arena; slot=back=forward=0; sel=poly=dragging=pan_x=pan_y=zoom_index=0;
-    scratch_capacity=area*4+28;
+    stride=area;
+    slot_width[0]=w; slot_height[0]=h;
 }
 static int blank(int w,int h) {
     if(!dimensions(w,h) || !allocate(16UL*w*h+28)) return 0;
@@ -55,7 +60,8 @@ static int blank(int w,int h) {
 }
 static void snapshot(void) {
     slot=(slot+1)%3;
-    Pixel *next=arena+slot*area;
+    slot_width[slot]=width; slot_height[slot]=height;
+    Pixel *next=arena+slot*stride;
     memcpy(next,canvas,area*4); canvas=next;
     if(back<2) ++back;
     forward=0;
@@ -63,9 +69,26 @@ static void snapshot(void) {
 static void history(int redo) {
     if(redo && forward) { slot=(slot+1)%3; --forward; ++back; }
     else if(!redo && back) { slot=(slot+2)%3; --back; ++forward; }
-    canvas=arena+slot*area; poly=0;
+    if(width!=slot_width[slot] || height!=slot_height[slot]) {
+        width=slot_width[slot]; height=slot_height[slot]; area=width*height;
+        sel=pan_x=pan_y=0;
+    }
+    canvas=arena+slot*stride; poly=0;
 }
-static Pixel *scratch(void) { return arena+area*3; }
+static Pixel *scratch(void) { return arena+stride*3; }
+static void crop_selection(void) {
+    if(!sel) { status="Select an area to crop"; return; }
+    int cols=x2-x1+1,rows=y2-y1+1;
+    if(cols==width && rows==height) return;
+    Pixel *source=canvas;
+    snapshot();
+    for(int y=0;y<rows;++y)
+        memcpy(canvas+y*cols,source+(y+y1)*width+x1,cols*4);
+    width=slot_width[slot]=cols;
+    height=slot_height[slot]=rows;
+    area=width*height;
+    sel=pan_x=pan_y=0;
+}
 static void dot(int x,int y,Pixel color) {
     if((unsigned)x<(unsigned)width && (unsigned)y<(unsigned)height) canvas[y*width+x]=color;
 }
@@ -176,7 +199,7 @@ static void stroke(int x,int y,int first) {
     case 4: if(first) flood(x,y); break;
     case 5: ink=canvas[y*width+x]&0xffffff; break;
     case 6: case 7: case 8: case 9: case 10:
-        memcpy(canvas,arena+((slot+2)%3)*area,area*4);
+        memcpy(canvas,arena+((slot+2)%3)*stride,area*4);
         if(tool==6 || tool==10) {
             line(first_x,first_y,x,y,ink);
             poly=tool==10;
