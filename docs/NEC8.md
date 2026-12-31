@@ -55,7 +55,9 @@ HWPROBE 中 Output 是物理输出，Desktop 是桌面实际绘制的分辨率�
 
 按 Win+R 输入 `vmode` 并回车打开 Video Mode。F6 在匹配输出和恢复 1024×768 之间切换。自动匹配只改变桌面绘制尺寸，保留固件已设置的 DP 时序。
 
-标准盘和 NEC8 诊断盘在已识别的 Coffee Lake 原生 4K 桌面默认开启 Inset panel。任务栏左右各留 192 像素，底部留 108 像素，壁纸铺满屏幕。最大化窗口使用内收后的工作区。按 F10 可恢复 Fit，再按 F10 内移任务栏。只在当前会话生效。
+原生 4K 启动后，28 像素高的任务栏默认占据第 2132 至 2159 行，左右贴边。驱动读取 [PIPESRC](https://codebrowser.dev/linux/linux/drivers/gpu/drm/i915/display/intel_display_regs.h.html#394) 和 [PLANE_POS](https://codebrowser.dev/linux/linux/drivers/gpu/drm/i915/display/skl_universal_plane_regs.h.html#112)。若主平面底部超出管线源区域，任务栏、最大化工作区和指针按实际可见行数布局。该调整保留原生画布和完整壁纸。
+
+显示器内部的裁切可能无法从核显寄存器读出。若屏幕底部连指针也看不到，在 VMODE 的原生 Fit 模式下，将鼠标箭头尖端停在屏幕最下方仍可见的一行，保持 VMODE 在前台，按 **End**。面板的 Bottom 数值是可见行数，任务栏底边贴齐该行。仅接受底部四分之一区域内的校准，**Home** 恢复完整高度。切换分辨率时暂不应用，返回原生 Fit 时重新生效。校准仅对当前会话有效。**F10** 仍可以手动切换到四周留白的 Inset panel。
 
 在 VMODE 按 F9 或点右侧按钮切到 Safe Area，再按一次恢复 Fit。Safe Area 给每边留出 5% 黑边，便于判断屏幕边缘是否被裁掉。Ctrl+Alt+F9 仍可循环切换 Fit、Fill、Safe Area。
 

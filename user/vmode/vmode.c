@@ -13,10 +13,10 @@ struct DpLink { uint64_t path, clock_khz, status; };
 extern long query_dp_link(struct DpLink *);
 
 enum { WIDTH = 570, HEIGHT = 342, SYS_SYSTEM = 13, SYS_WAIT = 15,
-       KEY = 1, CLICK = 2, CLOSE = 16, SCREEN_INFO = 9, PLACE = 31, TITLE = 35, CLOSE_EVENTS = 72, DISPLAY_MODE = 94, HDA_DP = 220 };
+       KEY = 1, CLICK = 2, CLOSE = 16, SCREEN_INFO = 9, SCREEN_POINTER = 11, PLACE = 31, TITLE = 35, CLOSE_EVENTS = 72, DISPLAY_MODE = 94, HDA_DP = 220 };
 enum { PREVIEW = 1, KEEP = 2, REVERT = 3, LIMIT_GET = 4, LIMIT_SET = 5, LOGICAL_SET = 6, LOGICAL_FOLLOW = 7, VIRTIO = 1, GOP = 2, MANUAL = 0x100,
        PENDING = 0x200, OWN_PREVIEW = 0x400, FOLLOWING = 0x800, INTEL_DP = 0x1000,
-       VIEWPORT = 0x2000, VIEWPORT_SHIFT = 14, VIEWPORT_SET = 10,
+       VIEWPORT = 0x2000, VIEWPORT_SHIFT = 14, VIEWPORT_SET = 10, BOTTOM = 17,
        INSET_SUPPORTED = 0x10000, INTEL_CURSOR = 0x20000, GOP_WC = 0x40000,
        FLIP_SET = 12, FLIP_WANTED = 0x80000, FLIP_LIVE = 0x100000, FLIP_FAULT = 0x200000,
        BLT_SET = 13, BLT_WANTED = 0x400000, BLT_LIVE = 0x800000, BLT_FAULT = 0x1000000,
@@ -633,7 +633,14 @@ static void draw(void)
     }
     if (backend == GOP && scanout > 0) {
         draw_text(16, 78, INK, "Firmware selects the output mode at boot.");
-        draw_text(16, 104, INK, "Ctrl+Alt+F9 cycles Fit, Fill and Safe Area.");
+        if (viewport() == FIT && OS(SYS_SYSTEM, SCREEN_INFO, 0, 0, 0) == scanout) {
+            long bottom = OS(SYS_SYSTEM, DISPLAY_MODE, BOTTOM, 0xffff, 0);
+            if (bottom > 0) {
+                char *end = number(append(text, "Bottom "), bottom);
+                append(end, "  End: use pointer  Home: reset");
+                draw_text(16, 104, ACCENT, text);
+            }
+        } else draw_text(16, 104, INK, "Ctrl+Alt+F9 cycles Fit, Fill and Safe Area.");
         button(176, 12, 144, GREY, "F11  Timing");
         draw_viewport();
         if (display_info.flags & INTEL_DP) draw_dp_link();
@@ -826,6 +833,18 @@ static int key(unsigned event, unsigned backend)
     }
     if (scan == 0x58 && (display_info.flags & INTEL_DP)) {
         change(FLIP_SET, !(display_info.flags & FLIP_WANTED));
+        return 1;
+    }
+    /* Use the last visible hotspot, inclusive. The firmware cannot report
+       cropping applied inside a monitor. Keep the original 1:1 scanout. */
+    if (backend == GOP && (scan == 0x14f || scan == 0x147) && viewport() == FIT) {
+        unsigned height = 0;
+        if (scan == 0x14f) {
+            long point = OS(SYS_SYSTEM, SCREEN_POINTER, 0, 0, 0);
+            if (point < 0) return 1;
+            height = ((unsigned)point >> 16) + 1;
+        }
+        change(BOTTOM, height);
         return 1;
     }
     if (scan == 0x43 || scan == 0x44) {

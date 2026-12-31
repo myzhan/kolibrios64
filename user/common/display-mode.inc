@@ -73,6 +73,9 @@ UPLOAD_STATS_BYTES = DRAG_STATS_BYTES + 8 + FRAME_SAMPLE_COUNT*UPLOAD_SAMPLE_BYT
 ; Same prefix as 15, then one bit per frame ring slot. Set if at least
 ; one native scanout worker actually processed an AVX2 span in that frame.
 DISPLAY_VECTOR_STATS = 16
+; Native GOP only. RDX = visible height in pixels (0 restores all rows,
+; 0xffff reads the active height). Does not scale or crop the framebuffer.
+DISPLAY_BOTTOM = 17
 VECTOR_STATS_BYTES = UPLOAD_STATS_BYTES + 8
 ; Original 18.24. Set logical desktop and visible output bounds together.
 ; Both axes must fit the current physical mode and desktop canvas range.

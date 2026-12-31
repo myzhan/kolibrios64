@@ -267,8 +267,6 @@ def check(work, bin_dir):
         (cursor, 'call    vmm_map_mmio', 'call    fixture_cursor_map'),
         (cursor, 'call    vmm_unmap_page', 'dec     dword [fixture_cursor_pages]'),
         (cursor, 'mov     r13,CFL_CURSOR_VA', 'lea     r13,[fixture_cursor_store]'),
-        # Exercise the NEC8 boot default without injecting USB diagnostics.
-        ('video/display-mode.inc', 'if defined K64_USB_DIAG', 'if 1'),
         # Measure the actual comparison span, then check every logical
         # pixel against the shadow independently of the runtime statistics.
         # Count stores at the physical copy, separately from logical damage.
@@ -785,16 +783,6 @@ fixture_regs rb 0xc5000'''),
                     and pixel(3647, 2051) == '505f7e' and pixel(1620, 2052) != '000000'
                     and pixel(1620, 2159) != '000000' and pixel(0, 2024) != '000000')
 
-        hw['wait_frame'](art, 'inset-boot', inset)
-        hw['monitor'](art, 'sendkey f10 40')
-        hw['wait_frame'](art, 'edge', nec['viewport_probe']([
-            (16, 'View: Fit', '326684', 'f0f0f0')], [(516, 132)], native=True))
-        # Toggle to the legacy canvas and back. The same glyphs must
-        # match both the scaled viewport and the native 1:1 coordinates.
-        link_line = [(138, 'Intel DP-B   Pipe A   8 bpc   AUX C', '326684', 'f0f0f0')]
-        hw['monitor'](art, 'sendkey f6 40')
-        hw['wait_frame'](art, 'fit', nec['viewport_probe'](link_line, [(196, 132)]))
-        hw['monitor'](art, 'sendkey f6 40')
         fit = nec['viewport_probe']([(16, 'View: Fit', '326684', 'f0f0f0')],
                                     [(516, 132)], native=True)
 
@@ -815,6 +803,41 @@ fixture_regs rb 0xc5000'''),
         def native(ppm):
             return panel(ppm) and fit(ppm) and taskbar(ppm)
 
+        hw['wait_frame'](art, 'edge-boot', native)
+        # Bottom clipping must not inset the sides, resample the picture
+        # or leave the pointer stranded below the accessible work area.
+        def move_y(delta):
+            while delta:
+                step = max(-120, min(120, delta))
+                hw['monitor'](art, f'mouse_move 0 {step}')
+                time.sleep(.08)
+                delta -= step
+        move_y(2071 - 387)
+        hw['monitor'](art, 'sendkey end 40')
+        def bottom(ppm):
+            if not panel(ppm):
+                return False
+            rgb = hw['runtime']['parse_ppm'](ppm)[2]
+            def pixel(x, y):
+                at = (3840*y+x)*3
+                return rgb[at:at+3].hex()
+            return (pixel(0, 2044) == '505f7e' and pixel(32, 2057) == '006400'
+                    and pixel(3839, 2071) == '505f7e' and pixel(1620, 2159) != '000000')
+        hw['wait_frame'](art, 'calibrated', bottom)
+        move_y(120)
+        hw['monitor'](art, 'sendkey end 40')
+        time.sleep(.2)
+        hw['wait_frame'](art, 'clamped', bottom)
+        move_y(387 - 2071)
+        hw['monitor'](art, 'sendkey home 40')
+        hw['wait_frame'](art, 'reset-bottom', native)
+        print('PASS full-width bottom edge at boot, End calibration, USB clamp and Home reset')
+        # Toggle to the legacy canvas and back. The same glyphs must
+        # match both the scaled viewport and the native 1:1 coordinates.
+        link_line = [(138, 'Intel DP-B   Pipe A   8 bpc   AUX C', '326684', 'f0f0f0')]
+        hw['monitor'](art, 'sendkey f6 40')
+        hw['wait_frame'](art, 'fit', nec['viewport_probe'](link_line, [(196, 132)]))
+        hw['monitor'](art, 'sendkey f6 40')
         hw['wait_frame'](art, 'native', native)
         hw['monitor'](art, 'sendkey f9 40')
         hw['wait_frame'](art, 'safe', lambda ppm: taskbar(ppm, safe=True))
@@ -1083,7 +1106,7 @@ fixture_regs rb 0xc5000'''),
             send(step)
         hw['wait_frame'](art, 'inset-menu', lambda ppm:
                          crop(ppm, 197, 2010, 1, 1) == bytes.fromhex('bcb5aa'))
-        print('PASS NEC8 inset taskbar at boot, F10 round trip, full bleed and USB menu hit')
+        print('PASS optional F10 inset taskbar, full bleed and USB menu hit')
         send('mouse_move 0 -44')
         send('sendkey esc 40')
         # The fallback cursor is painted on the canvas. Move it out of

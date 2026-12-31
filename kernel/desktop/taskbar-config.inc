@@ -61,6 +61,33 @@ desktop_taskbar_menu_launch:
 desktop_taskbar_layout:
         ; Keep full-resolution scanout and absolute input mapping. Only
         ; panel geometry and the published work area reserve the inset.
+        ; Clip input and window placement at the same visible edge.
+        ; The compositor still fills every row at the native stride.
+        mov     eax,[video_logical_height]
+        cmp     byte [video_gpu_online],0
+        jne     .height
+        cmp     byte [video_gop_viewport],GOP_VIEW_FIT
+        jne     .height
+        cmp     eax,[video_gop_height]
+        jne     .height
+        mov     ecx,[video_logical_width]
+        cmp     ecx,[video_gop_width]
+        jne     .height
+        cmp     qword [app_fullscreen_owner],0
+        jne     .height
+        mov     ecx,[video_gop_bottom]
+        test    ecx,ecx
+        jz      .height
+        cmp     eax,ecx
+        cmova   eax,ecx
+.height:
+        mov     [video_pointer_height],eax
+        dec     eax
+        cmp     [input_mouse_y],rax
+        jbe     .panel
+        mov     [input_mouse_y],rax
+        mov     byte [app_cursor_dirty],1
+.panel:
         mov     dword [desktop_bar_x],0
         mov     dword [desktop_bar_inset_y],0
         cmp     byte [video_gpu_online],0
@@ -80,14 +107,14 @@ desktop_taskbar_layout:
         cmp     eax,edx
         cmova   eax,edx
         mov     [desktop_bar_x],eax
-        mov     eax,[video_logical_height]
+        mov     eax,[video_pointer_height]
         xor     edx,edx
         div     ecx
         mov     [desktop_bar_inset_y],eax
 .size:
         call    desktop_taskbar_width
         xor     edx,edx
-        mov     eax,[video_logical_height]
+        mov     eax,[video_pointer_height]
         xor     ecx,ecx
         test    dword [desktop_taskbar+TASKBAR_FLAGS],TASKBAR_ENABLED
         jz      .publish
@@ -115,7 +142,7 @@ desktop_taskbar_layout:
         sub     r8d,r9d
         sub     r8d,r9d
         mov     [app_work_width],r8d
-        mov     r8d,[video_logical_height]
+        mov     r8d,[video_pointer_height]
         sub     r8d,[desktop_bar_inset_y]
         cmp     r8d,eax
         cmova   r8d,eax

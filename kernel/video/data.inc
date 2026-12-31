@@ -187,6 +187,8 @@ video_canvas_mapped:    dd 0
 video_capture_mapped:   dd 0
 video_logical_width:    dd VIDEO_ST_WIDTH
 video_logical_height:   dd VIDEO_ST_HEIGHT
+video_pointer_height:   dd VIDEO_ST_HEIGHT
+video_gop_bottom:       dd 0
 video_desktop_width:    dd VIDEO_ST_WIDTH
 video_desktop_height:   dd VIDEO_ST_HEIGHT
 video_limit_width:      dd 0

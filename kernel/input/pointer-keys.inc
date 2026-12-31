@@ -30,13 +30,13 @@ input_pointer_key:
 .up:
         lea     rdx, [input_mouse_y]
         mov     ecx, -16
-        mov     r11d, [video_logical_height]
+        mov     r11d, [video_pointer_height]
         dec     r11d
         jmp     .move
 .down:
         lea     rdx, [input_mouse_y]
         mov     ecx, 16
-        mov     r11d, [video_logical_height]
+        mov     r11d, [video_pointer_height]
         dec     r11d
 .move:
         test    r10d, INPUT_SCANCODE_BREAK

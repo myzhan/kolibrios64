@@ -163,7 +163,7 @@ input_mad_mouse_jump:
         test    ecx,ecx
         jz      .top
         lea     eax,[rcx+1]
-        cmp     eax,[video_logical_height]
+        cmp     eax,[video_pointer_height]
         jne     .out
         mov     ecx,1
         ret
@@ -175,7 +175,7 @@ input_mad_mouse_jump:
         mov     edx,1
         ret
 .top:
-        mov     ecx,[video_logical_height]
+        mov     ecx,[video_pointer_height]
         sub     ecx,2
 .out:
         ret

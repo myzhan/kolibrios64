@@ -357,6 +357,46 @@ cfl_match_pipe:
         video_leave
         ret
 
+; Only after cfl_match_pipe has verified the linear primary and SST timing.
+; PIPESRC encodes width-1 above height-1. PLANE_POS is the destination
+; within the pipe, distinct from PLANE_OFFSET in the backing store.
+; Return zero if the entire plane fits or the measurements are implausible.
+cfl_visible_height:
+        mov     rdx,[cfl_pipe_base]
+        test    rdx,rdx
+        jz      .full
+        mov     eax,[rdx-0x10000+0x1c]
+        mov     ecx,eax
+        shr     ecx,16
+        inc     ecx
+        cmp     ecx,[video_gop_width]
+        jne     .full
+        movzx   eax,ax
+        inc     eax
+        mov     ecx,[video_gop_height]
+        cmp     eax,ecx
+        ja      .full
+        mov     edx,[rdx+0x18c]
+        test    dx,dx
+        jnz     .full
+        shr     edx,16
+        sub     eax,edx
+        jbe     .full
+        cmp     eax,ecx
+        jae     .full
+        cmp     eax,DISPLAY_LOGICAL_MIN_HEIGHT
+        jb      .full
+        mov     edx,ecx
+        shr     edx,2
+        sub     ecx,edx
+        cmp     eax,ecx
+        jae     .out
+.full:
+        xor     eax,eax
+.out:
+        ret
+
+
 ; Native DPCD and EDID transactions. EAX is the wire header, MSB first.
 ; DPCD reads require the full 1..3 bytes. I2C reads accept 1..requested
 ; bytes (up to 16). EDX returns the payload length, EAX the first three

@@ -65,6 +65,8 @@ video_display_mode:
         je      .limits
         cmp     rax,DISPLAY_LIMIT_SET
         je      .limits
+        cmp     rax,DISPLAY_BOTTOM
+        je      .viewport
         cmp     rax,DISPLAY_BLT_SET
         je      .viewport
         cmp     rax,DISPLAY_FLIP_SET
@@ -163,6 +165,8 @@ video_display_mode:
         cmp     qword [app_fullscreen_owner],0
         jne     .busy
         mov     rax,[r12+CPU_FRAME_RDX]
+        cmp     qword [r12+CPU_FRAME_RSI],DISPLAY_BOTTOM
+        je      .bottom
         cmp     qword [r12+CPU_FRAME_RSI],DISPLAY_BLT_SET
         jne     .flip_arg
         cmp     rax,1
@@ -176,6 +180,38 @@ video_display_mode:
         ja      .invalid
         call    cfl_flip_set
         jmp     .status
+.bottom:
+        cmp     rax,0xffff
+        jne     .set_bottom
+        mov     eax,[video_pointer_height]
+        jmp     .out
+.set_bottom:
+        test    rax,rax
+        jz      .apply_bottom
+        mov     edx,[video_gop_height]
+        cmp     edx,[video_logical_height]
+        jne     .unsupported
+        mov     ecx,[video_gop_width]
+        cmp     ecx,[video_logical_width]
+        jne     .unsupported
+        cmp     byte [video_gop_viewport],GOP_VIEW_FIT
+        jne     .unsupported
+        cmp     rax,rdx
+        ja      .invalid
+        ; Reject a stray key near the middle of the screen.
+        mov     ecx,edx
+        shr     ecx,2
+        sub     edx,ecx
+        cmp     eax,edx
+        jb      .invalid
+        cmp     eax,DISPLAY_LOGICAL_MIN_HEIGHT
+        jb      .invalid
+.apply_bottom:
+        mov     [video_gop_bottom],eax
+        inc     dword [app_redraw_generation]
+        call    desktop_taskbar_publish.geometry
+        call    video_request_full_redraw
+        jmp     .unchanged
 .viewport_arg:
         cmp     rax,GOP_VIEW_INSET
         ja      .invalid
@@ -503,21 +539,13 @@ video_boot_desktop:
         cmp     rdx,rax
         jb      .done
         sub     rsp,40
+        call    cfl_visible_height
+        mov     [video_gop_bottom],eax
         call    video_match_output
         add     rsp,40
         test    eax,eax
         jnz     .done
         mov     dword [video_follow_output],1
-if defined K64_USB_DIAG
-        ; On the NEC8 diagnostic image, keep the launcher and clock
-        ; inside the tested 4K safe rectangle without scaling the desktop.
-        cmp     dword [video_logical_width],3840
-        jb      .done
-        cmp     dword [video_logical_height],2160
-        jb      .done
-        mov     eax,GOP_VIEW_INSET
-        jmp     video_gop_set_viewport
-end if
 .done:
         ret
 

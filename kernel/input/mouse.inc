@@ -80,7 +80,7 @@ if defined K64_RUNTIME
         cmp     byte [input_pointer_settings+POINTER_WRAP*8],0
         je      .clamp_y
         cqo
-        mov     ecx,[video_logical_height]
+        mov     ecx,[video_pointer_height]
         idiv    rcx
         lea     rax,[rdx+rcx]
         test    rdx,rdx
@@ -94,7 +94,7 @@ end if
         jmp     .y_store
 .y_high:
 if defined K64_RUNTIME
-        mov     edx, [video_logical_height]
+        mov     edx, [video_pointer_height]
         dec     edx
         cmp     rax, rdx
         cmova   rax, rdx
@@ -121,6 +121,10 @@ if defined K64_RUNTIME
         mov     qword [input_mouse_transition],0
         mov     [input_usb_pointer_buttons],r10d
         call    .combined_buttons
+        mov     eax,[video_pointer_height]
+        dec     eax
+        cmp     ecx,eax
+        cmova   ecx,eax
         cmp     qword [input_mad_mouse_owner],0
         je      .absolute_position
         call    input_mad_mouse_jump

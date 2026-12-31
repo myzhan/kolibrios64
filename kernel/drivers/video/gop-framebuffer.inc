@@ -323,6 +323,8 @@ video_gop_cycle_viewport:
 video_gop_set_viewport:
         mov     dl,[video_gop_viewport]
         mov     [video_gop_viewport], al
+        cmp     dword [video_gop_bottom],0
+        jne     .layout
         cmp     dl,GOP_VIEW_INSET
         je      .layout
         cmp     al,GOP_VIEW_INSET

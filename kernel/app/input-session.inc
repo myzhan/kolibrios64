@@ -51,7 +51,7 @@ app_input_session:
 .move:
         cmp     edx,[video_logical_width]
         jae     .invalid
-        cmp     ecx,[video_logical_height]
+        cmp     ecx,[video_pointer_height]
         jae     .invalid
         mov     qword [input_mouse_transition],0
         mov     [input_mouse_x],rdx

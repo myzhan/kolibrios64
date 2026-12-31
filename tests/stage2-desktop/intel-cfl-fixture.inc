@@ -239,6 +239,27 @@ fixture_cfl:
         mov     dword [fixture_lock], 0x00773701 ; lane 3 lacks symbol lock
         call    fixture_cfl_discovery
         jc      .failed
+        ; Firmware can expose all 2160 GOP rows while the pipe clips the
+        ; primary plane. Don't infer a margin when every row is visible.
+        mov     ebp,0x734
+        mov     dword [r14+0x6001c], (3839 shl 16) or 2159
+        call    cfl_visible_height
+        test    eax,eax
+        jnz     .failed
+        mov     dword [r14+0x7018c], 37 shl 16
+        call    cfl_visible_height
+        cmp     eax,2123
+        jne     .failed
+        mov     dword [r14+0x7018c], 0
+        mov     dword [r14+0x6001c], -1
+        call    cfl_visible_height
+        test    eax,eax
+        jnz     .failed
+        mov     dword [r14+0x6001c], (3839 shl 16) or 2071
+        call    cfl_visible_height
+        cmp     eax,2072
+        jne     .failed
+        mov     dword [r14+0x6001c], (3839 shl 16) or 2159
         cmp     dword [cfl_refresh], 60000
         mov     ebp, 4
         jne     .failed
