@@ -28,11 +28,45 @@
 ; eax = DESKTOP_OK or the video status of the save/draw
 ; ------------------------------------------------------------------
 
+if defined K64_RUNTIME
+; Standard arrow only. ECX/EDX = hotspot. Bit 0 reflects X, bit 1
+; reflects Y. Use the same bounds for software and the Gen9 plane.
+desktop_cursor_edges:
+        xor     eax,eax
+        lea     r8d,[rcx+DESKTOP_SPRITE_W]
+        cmp     r8d,[video_logical_width]
+        seta    al
+        lea     r8d,[rdx+DESKTOP_SPRITE_H]
+        cmp     r8d,[video_pointer_height]
+        jbe     .done
+        or      al,2
+.done:
+        ret
+end if
+
 desktop_cursor_place:
         desktop_enter
         cld
         mov     r12, rcx
         mov     r13, rdx
+if defined K64_RUNTIME
+        lea     rsi,[desktop_cursor_sprite]
+        ; Keep input coordinates unchanged. Only move the origin of
+        ; the saved rectangle and reflect the sprite around its tip.
+        call    desktop_cursor_edges
+        test    al,1
+        jz      .y
+        sub     r12d,DESKTOP_SPRITE_W-1
+.y:
+        test    al,2
+        jz      .save
+        sub     r13d,DESKTOP_SPRITE_H-1
+.save:
+        imul    eax,DESKTOP_SPRITE_BYTES
+        add     rsi,rax
+        mov     [app_cursor_saved_x],r12d
+        mov     [app_cursor_saved_y],r13d
+end if
         ; save the background under the sprite, packed 12 dword rows
         lea     rcx, [desktop_cursor_save]
         mov     rdx, r12
@@ -58,7 +92,7 @@ desktop_cursor_place:
 ; composite the sprite over the save buffer into the draw buffer:
 ; a transparent code keeps the saved pixel, other codes select a CUR color
 ; in
-; nothing; reads desktop_cursor_sprite and desktop_cursor_save
+; RSI = oriented sprite. Read the background from desktop_cursor_save.
 ; out
 ; eax = DESKTOP_OK; desktop_cursor_draw holds the packed BGRX result
 ; ------------------------------------------------------------------
@@ -66,7 +100,9 @@ desktop_cursor_place:
 desktop_cursor_composite:
         desktop_enter
         cld
+if ~ defined K64_RUNTIME
         lea     rsi, [desktop_cursor_sprite]
+end if
         lea     rdi, [desktop_cursor_save]
         lea     rdx, [desktop_cursor_draw]
         lea     r8, [desktop_cursor_palette]
@@ -201,6 +237,26 @@ desktop_cursor_sprite:
                 end repeat
         end repeat
 desktop_cursor_sprite_end:
+
+if defined K64_RUNTIME
+        ; Expand the original indexed arrow once at assembly time.
+        repeat 3, flags:1
+                repeat DESKTOP_SPRITE_H, y:0
+                        repeat DESKTOP_SPRITE_W, x:0
+                                sx = x
+                                sy = y
+                                if flags and 1
+                                        sx = DESKTOP_SPRITE_W-1-x
+                                end if
+                                if flags and 2
+                                        sy = DESKTOP_SPRITE_H-1-y
+                                end if
+                                load cursor_sample:byte from desktop_cursor_sprite + sy*DESKTOP_SPRITE_W + sx
+                                db cursor_sample
+                        end repeat
+                end repeat
+        end repeat
+end if
 
 if desktop_cursor_sprite_end - desktop_cursor_sprite <> DESKTOP_SPRITE_BYTES
         err 'the classic cursor sprite has the wrong size'

@@ -664,15 +664,18 @@ static void draw(void)
         draw_text(16, 44, INK, text);
     }
     if (backend == GOP && scanout > 0) {
-        draw_text(16, 78, INK, "Firmware selects the output mode at boot.");
         if (viewport() == FIT && OS(SYS_SYSTEM, SCREEN_INFO, 0, 0, 0) == scanout) {
+            draw_text(16, 78, INK, "End: use pointer   Home: reset");
             long bottom = OS(SYS_SYSTEM, DISPLAY_MODE, BOTTOM, 0xffff, 0);
             if (bottom > 0) {
                 char *end = number(append(text, "Bottom "), bottom);
-                append(end, "  End: use pointer  Home: reset");
+                append(end, "  PgUp/Dn: 32px  Up/Down: 1px");
                 draw_text(16, 104, ACCENT, text);
             }
-        } else draw_text(16, 104, INK, "Ctrl+Alt+F9 cycles Fit, Fill and Safe Area.");
+        } else {
+            draw_text(16, 78, INK, "Firmware selects the output mode at boot.");
+            draw_text(16, 104, INK, "Ctrl+Alt+F9 cycles Fit, Fill and Safe Area.");
+        }
         button(176, 12, 144, GREY, "F11  Timing");
         draw_viewport();
         if (display_info.flags & INTEL_DP) draw_dp_link();
@@ -867,14 +870,28 @@ static int key(unsigned event, unsigned backend)
         change(FLIP_SET, !(display_info.flags & FLIP_WANTED));
         return 1;
     }
-    /* Use the last visible hotspot, inclusive. The firmware cannot report
-       cropping applied inside a monitor. Keep the original 1:1 scanout. */
-    if (backend == GOP && (scan == 0x14f || scan == 0x147) && viewport() == FIT) {
-        unsigned height = 0;
+    /* A monitor can crop the bottom rows without reporting the loss
+       to the GPU. Allow adjustment even with the pointer out of view. */
+    if (backend == GOP && viewport() == FIT && scanout > 0 &&
+        (scan == 0x14f || scan == 0x147 || scan == 0x149 || scan == 0x151 ||
+         scan == 0x148 || scan == 0x150) &&
+        OS(SYS_SYSTEM, SCREEN_INFO, 0, 0, 0) == scanout) {
+        long height = 0;
         if (scan == 0x14f) {
             long point = OS(SYS_SYSTEM, SCREEN_POINTER, 0, 0, 0);
             if (point < 0) return 1;
             height = ((unsigned)point >> 16) + 1;
+        } else if (scan != 0x147) {
+            long current = OS(SYS_SYSTEM, DISPLAY_MODE, BOTTOM, 0xffff, 0);
+            if (current <= 0) return 1;
+            long full = (unsigned)scanout >> 16;
+            long min = full - full/4;
+            if (min < 480) min = 480;
+            height = current + (scan == 0x149 ? -32 : scan == 0x151 ? 32 :
+                                scan == 0x148 ? -1 : 1);
+            if (height < min) height = min;
+            if (height > full) height = full;
+            if (height == current) return 1;
         }
         change(BOTTOM, height);
         return 1;

@@ -821,32 +821,54 @@ fixture_regs rb 0xc5000'''),
         hw['wait_frame'](art, 'edge-boot', native)
         # Bottom clipping must not inset the sides, resample the picture
         # or leave the pointer stranded below the accessible work area.
-        def move_y(delta):
+        def move_axis(delta, horizontal=False):
             while delta:
                 step = max(-120, min(120, delta))
-                hw['monitor'](art, f'mouse_move 0 {step}')
+                hw['monitor'](art, f'mouse_move {step} 0' if horizontal else f'mouse_move 0 {step}')
                 time.sleep(.08)
                 delta -= step
-        move_y(2071 - 387)
-        hw['monitor'](art, 'sendkey end 40')
-        def bottom(ppm):
-            if not panel(ppm):
-                return False
+        def bottom(height, tip):
+            def check(ppm):
+                if not panel(ppm):
+                    return False
+                rgb = hw['runtime']['parse_ppm'](ppm)[2]
+                def pixel(x, y):
+                    at = (3840*y+x)*3
+                    return rgb[at:at+3].hex()
+                return (pixel(0, height-28) == '505f7e' and pixel(32, height-15) == '006400'
+                        and pixel(3839, height-1) == '505f7e' and pixel(1620, 2159) != '000000'
+                        and pixel(517, tip) == '000000' and pixel(518, tip-2) == 'ffffff'
+                        and pixel(523, tip-14) == 'ffffff' and pixel(524, tip-16) == '000000')
+            return check
+        move_axis(2159 - 387)
+        hw['wait_frame'](art, 'last-row-arrow', bottom(2160, 2159))
+        def corner(ppm):
             rgb = hw['runtime']['parse_ppm'](ppm)[2]
-            def pixel(x, y):
-                at = (3840*y+x)*3
-                return rgb[at:at+3].hex()
-            return (pixel(0, 2044) == '505f7e' and pixel(32, 2057) == '006400'
-                    and pixel(3839, 2071) == '505f7e' and pixel(1620, 2159) != '000000')
-        hw['wait_frame'](art, 'calibrated', bottom)
-        move_y(120)
+            def sample(dx, dy):
+                i = (3840*(2159-dy) + 3839-dx)*3
+                return rgb[i:i+3].hex()
+            return (sample(0, 0) == '000000' and sample(1, 2) == 'ffffff'
+                    and sample(6, 14) == 'ffffff' and sample(7, 16) == '000000')
+        move_axis(3839 - 517, True)
+        hw['wait_frame'](art, 'bottom-right-arrow', corner)
+        move_axis(517 - 3839, True)
+        hw['wait_frame'](art, 'corner-erased', bottom(2160, 2159))
+        for key, height, tip in [('pgup', 2128, 2127), ('up', 2127, 2126),
+                                 ('down', 2128, 2126), ('pgdn', 2160, 2126)]:
+            hw['monitor'](art, f'sendkey {key} 40')
+            # Restoring the full height makes the stationary arrow upright again.
+            hw['wait_frame'](art, 'edge-'+key, bottom(height, tip) if key != 'pgdn' else native)
+        move_axis(2071 - 2126)
+        hw['monitor'](art, 'sendkey end 40')
+        hw['wait_frame'](art, 'calibrated', bottom(2072, 2071))
+        move_axis(120)
         hw['monitor'](art, 'sendkey end 40')
         time.sleep(.2)
-        hw['wait_frame'](art, 'clamped', bottom)
-        move_y(387 - 2071)
+        hw['wait_frame'](art, 'clamped', bottom(2072, 2071))
+        move_axis(387 - 2071)
         hw['monitor'](art, 'sendkey home 40')
         hw['wait_frame'](art, 'reset-bottom', native)
-        print('PASS full-width bottom edge at boot, End calibration, USB clamp and Home reset')
+        print('PASS full-width taskbar, visible last-row arrow, keyboard steps, End, USB clamp and Home')
         # Toggle to the legacy canvas and back. The same glyphs must
         # match both the scaled viewport and the native 1:1 coordinates.
         link_line = [(138, 'Intel DP-B   Pipe A   8 bpc   AUX C', '326684', 'f0f0f0')]

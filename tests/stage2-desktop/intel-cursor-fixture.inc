@@ -39,6 +39,9 @@ fixture_cursor:
         mov     r13d,[video_logical_height]
         mov     dword [video_logical_width],3840
         mov     dword [video_logical_height],2160
+        mov     eax,[video_pointer_height]
+        mov     [rsp+32],eax
+        mov     dword [video_pointer_height],2160
         mov     eax,[cfl_surface]
         add     eax,3840*2160*4
         cmp     eax,[cfl_cursor_offset]
@@ -104,6 +107,8 @@ fixture_cursor:
         jc      .bad
         mov     [video_logical_width],r12d
         mov     [video_logical_height],r13d
+        mov     eax,[rsp+32]
+        mov     [video_pointer_height],eax
         mov     [video_gop_bytes],r15
         mov     dword [r14+0x7017c],0
         mov     dword [r14+0x70140],0
@@ -199,8 +204,8 @@ fixture_private_cursor:
         mov     r12,[video_frame_count]
         movzx   r13d,byte [video_gpu_dirty]
         mov     ebx,[app_cursor_input_x]
-        mov     dword [input_mouse_x],3839
-        mov     dword [input_mouse_y],2159
+        mov     dword [input_mouse_x],3840-DESKTOP_SPRITE_W
+        mov     dword [input_mouse_y],2160-DESKTOP_SPRITE_H
         inc     qword [input_mouse_edge_write]
         call    desktop_frame_input
         jnc     .failed
@@ -209,7 +214,7 @@ fixture_private_cursor:
         jne     .failed
         call    desktop_frame_input
         jc      .failed
-        cmp     dword [r14+0x70088],(2159 shl 16) or 3839
+        cmp     dword [r14+0x70088],((2160-DESKTOP_SPRITE_H) shl 16) or (3840-DESKTOP_SPRITE_W)
         jne     .failed
         cmp     [app_cursor_input_x],ebx
         jne     .failed
@@ -221,7 +226,7 @@ fixture_private_cursor:
         mov     dword [input_mouse_x],25
         call    desktop_frame_input
         mov     dword [video_limit_width],0
-        cmp     dword [r14+0x70088],(2159 shl 16) or 3839
+        cmp     dword [r14+0x70088],((2160-DESKTOP_SPRITE_H) shl 16) or (3840-DESKTOP_SPRITE_W)
         jne     .failed
         ; Never rewrite the position or base of a replacement plane.
         mov     dword [r14+0x70084],0x02000000
@@ -229,10 +234,28 @@ fixture_private_cursor:
         call    desktop_frame_input
         cmp     dword [r14+0x70084],0x02000000
         jne     .failed
-        cmp     dword [r14+0x70088],(2159 shl 16) or 3839
+        cmp     dword [r14+0x70088],((2160-DESKTOP_SPRITE_H) shl 16) or (3840-DESKTOP_SPRITE_W)
         jne     .failed
         mov     dword [r14+0x70084],0x13000000
         mov     byte [bcs_pending],0
+        ; The hardware plane must yield at a clipped edge, and resume
+        ; when the arrow fits. Exercise a monitor-cropped height too.
+        mov     dword [video_pointer_height],2072
+        mov     dword [input_mouse_y],2071
+        call    cfl_cursor_place
+        test    eax,eax
+        jnz     .failed
+        cmp     dword [r14+0x70080],0
+        jne     .failed
+        mov     dword [video_pointer_height],2160
+        mov     dword [input_mouse_x],3839
+        call    cfl_cursor_place
+        test    eax,eax
+        jnz     .failed
+        mov     dword [input_mouse_x],25
+        call    cfl_cursor_place
+        test    eax,eax
+        jz      .failed
         call    cfl_cursor_release_private
         cmp     dword [r14+0x70080],0
         jne     .failed

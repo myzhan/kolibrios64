@@ -261,9 +261,8 @@ app_window_sync_pointer:
         app_leave
         ret
 
-; The standard arrow's save area has the full sprite stride, even when
-; the right edge clips it. Readback, screen capture and restore need that
-; original pitch. Only publish the visible rectangle to the damage table.
+; The saved origin may differ from the hotspot. Preserve the save pitch
+; during readback and restore. Only publish visible damage.
 app_cursor_damage:
         mov     r10d,[app_cursor_saved_x]
         mov     r11d,[app_cursor_saved_y]
@@ -361,10 +360,6 @@ app_window_place_pointer:
         jnz     .out
         lea     rax,[desktop_cursor_save]
         mov     [app_cursor_saved],rax
-        mov     eax,[desktop_cursor_x]
-        mov     [app_cursor_saved_x],eax
-        mov     eax,[desktop_cursor_y]
-        mov     [app_cursor_saved_y],eax
         mov     dword [app_cursor_saved_w],DESKTOP_SPRITE_W
         mov     dword [app_cursor_saved_h],DESKTOP_SPRITE_H
 .damage:

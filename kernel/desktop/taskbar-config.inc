@@ -81,7 +81,11 @@ desktop_taskbar_layout:
         cmp     eax,ecx
         cmova   eax,ecx
 .height:
+        cmp     [video_pointer_height],eax
+        je      .clamp
+        mov     byte [app_cursor_dirty],1
         mov     [video_pointer_height],eax
+.clamp:
         dec     eax
         cmp     [input_mouse_y],rax
         jbe     .panel

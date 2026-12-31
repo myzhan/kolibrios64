@@ -253,16 +253,18 @@ cfl_cursor_native:
         call    cfl_cursor_live
         lea     rsp,[rsp+40]
         jc      .bad
-        ; The plane clips the sprite itself. Keep the hotspot on the
-        ; actual input pixel even at the bottom and right edges.
+        ; The plane contains only the upright arrow. At an edge let
+        ; the compositor draw its reflected counterpart, without
+        ; modifying live cursor memory or moving the click target.
+        mov     ecx,[input_mouse_x]
         mov     edx,[input_mouse_y]
-        cmp     edx,[video_gop_height]
-        jae     .bad
+        sub     rsp,40
+        call    desktop_cursor_edges
+        add     rsp,40
+        test    eax,eax
+        jnz     .bad
         shl     edx,16
-        mov     eax,[input_mouse_x]
-        cmp     eax,[video_gop_width]
-        jae     .bad
-        or      edx,eax
+        or      edx,ecx
         mov     eax,[cfl_cursor_offset]
         clc
         ret
