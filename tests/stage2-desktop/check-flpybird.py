@@ -59,30 +59,41 @@ def play(art,d):
     before=d.wait('bird descends',lambda f:(cy if (cy:=bird_at(f)) is not None and cy>216 else None))
     d.key('spc')
     d.wait('space changes vertical velocity',lambda f:(cy:=bird_at(f)) is not None and cy<before-5)
-    # Track the first pipe. Its body columns are visible to the right of the
-    # bird before collision. Use its actual mouth to choose a flight target.
-    target=205
+    # Lock onto the first complete opening while it is still clear of the
+    # bird. Looking it up again during transit can mistake the sprite for
+    # the end of the gap, or start steering toward the next pipe too early.
+    def opening(frame):
+        for x in range(124,390,4):
+            if pixel(frame,x,4)==SKY:
+                continue
+            for y in range(41,229):
+                if (pixel(frame,x,y-1)!=SKY and pixel(frame,x,y+100)!=SKY
+                        and all(pixel(frame,x,y+i)==SKY for i in range(100))):
+                    return y
+        return None
+    gap=d.wait('first unobscured 100-pixel opening',opening)
+    # Jumping lifts the sprite 50 pixels. With an 80-pixel safe range
+    # this leaves 13 pixels above and 17 below for input latency.
+    target=gap+63
     last_jump=0.0
-    until=time.monotonic()+22
+    trail=[]
+    until=time.monotonic()+35
     while time.monotonic()<until:
         f=capture()
         cy=bird_at(f)
         if cy is None:
+            if score_mark(f,'0',244,157):
+                raise ValueError(f'collision before score, gap={gap}, y={trail[-24:]}')
             continue
         if score_mark(f,'1',118,10) and not score_mark(f,'0',118,10):
             break
-        for x in range(112,390,3):
-            if pixel(f,x,4) not in (SKY,palette[0]):
-                for gap in range(40,232):
-                    if pixel(f,x,gap)==SKY and pixel(f,x,gap+2)==SKY and pixel(f,x,gap+70)==SKY:
-                        target=gap+65
-                        break
-                break
+        if not trail or trail[-1]!=cy:
+            trail.append(cy)
         if cy>=target and time.monotonic()-last_jump>.22:
             h['runtime']['monitor'](art,'sendkey spc 25')
             last_jump=time.monotonic()
     else:
-        raise ValueError('failed to navigate the first pipe and score')
+        raise ValueError(f'first pipe timeout, gap={gap}, y={trail[-24:]}')
     def over(f):
         return pixel(f,0,0)==SKY and bird_at(f) is None and score_mark(f,'1',244,157)
     d.wait('collision and score on game over',over,timeout=8)
