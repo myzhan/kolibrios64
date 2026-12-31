@@ -34,6 +34,7 @@ ORIGINALS = (
     ('develop/tinybasic', SDK, 'TinyBasic.c'),
     ('develop/clink', SDK+'CLINK/', 'main.c cdict/cdict.h cvec/cvec.h epep/epep.h'),
     ('develop/obj2def', SDK+'OBJ2DEF/', 'main.c epep/epep.h'),
+    ('demos/SDL', SDK+'SDLTEST/', 'SDLTest.c SDLTest_old.c'),
     ('demos/kmatrix', SDK+'KMATRIX/', 'main.c'),
     ('other/man2html', SDK+'MAN2HTML/', 'man2html.c abbrev.c cgibase.c strdefs.c defs.h'),
     ('other/Weather', SDK+'WEATHER/', 'weather.c json/json.c json/json.h'),

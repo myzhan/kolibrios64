@@ -142,6 +142,7 @@ jobs:
             /programs/other/tte/
             /programs/other/kpack/kerpack_linux/lzma_c/
             /programs/system/kobra/
+            /programs/demos/SDL/
             /programs/fs/unzip60/
             /programs/media/qr_tool/
             /programs/develop/ktcc/source/

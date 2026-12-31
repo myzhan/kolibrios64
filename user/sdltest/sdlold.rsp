@@ -1,0 +1,5 @@
+-Werror
+-include
+SDL.h
+/kolibrios/develop/tcc/sdltest/sdltest_old.c
+-lSDL

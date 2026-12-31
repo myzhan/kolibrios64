@@ -39,6 +39,10 @@ def check(work, bin_dir):
             for tool, members in JPEG_TOOLS.items():
                 projects[tool.upper()] = [folder+n.upper()+'.C' for n in members.split()]
             assert set(inputs) == {p for tool in JPEG_TOOLS for p in projects[tool.upper()]}
+        elif name == 'SDLTEST':
+            projects[name] = [folder+'SDLTEST.C']
+            projects['SDLOLD'] = [folder+'SDLTEST_OLD.C']
+            assert set(inputs) == set(projects[name]+projects['SDLOLD'])
         elif name == 'MINIZIP':
             projects['MINIUNZ'] = [folder+n for n in ('MINIUNZ.C','UNZIP.C','IOAPI.C')]
             projects['MINIZIP'] = [folder+n for n in ('MINIZIP.C','ZIP.C','IOAPI.C')]

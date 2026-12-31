@@ -1,0 +1,3 @@
+-Werror
+/kolibrios/develop/tcc/sdltest/sdltest.c
+-lSDL
