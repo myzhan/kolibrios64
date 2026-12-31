@@ -45,6 +45,32 @@ KMatrix uses its project headers for console and fullscreen graphics.
 See [man2html](../man2html/PORTING.md) for a four-file build and its
 output file precautions.
 
+## Build the original TinyCC 0.9.26 driver
+
+The SDK carries the KolibriOS TinyCC C sources in `TINYCC/`. Each compiler
+below runs in a 64-bit process. Choose the recipe for the desired ELF target.
+The commands assume that `/tmp0/1` is mounted and writable.
+
+```text
+tcc @/kolibrios/develop/tcc/build/tinycc.rsp -o /tmp0/1/cc64
+tcc @/kolibrios/develop/tcc/build/i386.rsp -o /tmp0/1/cc32
+/tmp0/1/cc64 -c /kolibrios/develop/tcc/examples/ex3.c -o /tmp0/1/fib.o
+tcc /tmp0/1/fib.o -o /tmp0/1/fib
+/tmp0/1/fib 12
+```
+
+The example prints `fib(12) = 144`. The original compiler emits ELF objects.
+Use the installed KTCC for the K64APP01 link. The i386 build is a cross
+compiler for freestanding code. Supply matching headers and libraries when
+targeting i386. The guest loader does not run the resulting i386 ELF files.
+The original driver identifies both ELF targets as Linux. It has no `-run`,
+external Unix strip utility, process environment or companion compiler
+dispatch via `-m32` or `-m64`. Select the desired binary directly.
+
+The private `TINYCC/K64` files configure the build and adapt timing and
+ELF64 object output. The x86-64 build emits a zero on fallthrough from
+`int main`. The original compiler sources remain unchanged.
+
 ## Build and use the COFF tools
 
 KTCC compiles both original utilities without source changes. The resulting

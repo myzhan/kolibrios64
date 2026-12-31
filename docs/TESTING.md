@@ -3680,7 +3680,7 @@ tcc -I/kolibrios/develop/tcc/2048 /kolibrios/develop/tcc/2048/k64.c -o /tmp0/1/t
 - 2048 的 8 个 C 文件和 7 个头文件保持原样。k64.c 将它们合并编译，适配 Menuet、32 位内联中断及指针宽度。原来的 72 字节存档可在两版间互读。单格数值超过 99999 时显示为 2 的幂。额外用例检查无可移动方块、错误存档和只读介质。
 - 2048 和 FoxHunt 的预装版用 Clang 18 从同一份 C 生成汇编，再由 fasm2 组装。原版 32 位启动文件和旧系统库不参与链接。
 
-完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 23 个项目的 133 个 C 文件和 68 个头文件，并和原版、清单中的本地文件比对。200 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
+完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 26 个项目的 146 个 C 文件和 78 个头文件，并和原版、清单中的本地文件比对。223 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
 
 ```sh
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
@@ -3699,6 +3699,10 @@ KTCC 生成器的检查还会重编 SQLite CLI，比较内嵌运行库和 fasm2 
 在桌面开发盘内打开终端，指定可写的输出位置。下面假设已挂载可写卷 `/tmp0/1`。
 
 ```sh
+tcc @/kolibrios/develop/tcc/build/tinycc.rsp -o /tmp0/1/cc64
+tcc @/kolibrios/develop/tcc/build/i386.rsp -o /tmp0/1/cc32
+tcc @/kolibrios/develop/tcc/build/tte.rsp -o /tmp0/1/te
+tcc @/kolibrios/develop/tcc/build/beat.rsp -o /tmp0/1/beat.bin
 tcc @/kolibrios/develop/tcc/build/clink.rsp -o /tmp0/1/clink.bin
 tcc @/kolibrios/develop/tcc/build/obj2def.rsp -o /tmp0/1/obj2def.bin
 tcc @/kolibrios/develop/tcc/build/thashview.rsp -o /tmp0/1/hv.bin
@@ -3725,7 +3729,30 @@ tcc @/kolibrios/develop/tcc/build/miniunz.rsp -o /tmp0/1/miniunz.bin
 | 应用及演示 | `graph`、`kmatrix`、`man2html`、`passwordgen`、`thashview`、`weather` |
 | 游戏 | `2048`、`flpybird`、`foxhunt` |
 
-`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 23 个项目。检查 24 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 133 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 26 个项目。检查 28 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 146 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+
+### 用原版 TinyCC 编译 C，再用 KTCC 链接
+
+两个 TinyCC 0.9.26 都运行在 64 位客机中，分别生成 x86-64 和 i386 的 ELF 文件。`TINYCC` 下的 9 个 C 文件、8 个头文件、`stab.def` 和 `COPYING` 与原版一致。两个构建各编译其中 8 个 C 文件，区别在于目标代码生成器。专用配置和 C 适配文件位于 `TINYCC/K64`。以下命令使用上面生成的 `cc64`，运行结果应为 `fib(12) = 144`。
+
+```sh
+/tmp0/1/cc64 -c /kolibrios/develop/tcc/examples/ex3.c -o /tmp0/1/fib.o
+tcc /tmp0/1/fib.o -o /tmp0/1/fib
+/tmp0/1/fib 12
+```
+
+- `check-ktcc-tinycc.py` 在 QEMU 内分别验证 ELF32 和 ELF64 机器号、地址宽度和静态链接入口。64 位适配层修正 RELA 加数、节表对齐和 `main` 末尾的隐式返回。第一代由预装 KTCC 编译，后两代由上一代生成目标文件，均用 KTCC 链接。后两代的目标文件和最终程序分别逐字节相同，第三代还编译运行了原版 ex1、ex3 和 ex5。
+- `check-ktcc-tinycc-suite.py` 与预装编译器的 `check-ktcc-upstream.py` 共用 79 个 C 用例和 13 个预处理用例。自编版使用 `-c`，由预装 KTCC 链接成功编译的目标文件。检查原版预期输出、编译错误和程序返回值。
+- 自编版保留 ELF 目标的 Linux 版本字样，缺少 `-run`、外部 strip、环境变量和跨架构自动切换。32 位目标需要另供匹配的头和库。i386 ELF 仅检查生成结果，未在 K64 上执行。
+- `check-ktcc-tte.py` 验证原版 TTE 和预装版的同键编辑结果、查找、剪贴板、退出保护、长行、新建文件和版本通知。自编版使用 74×17 的 Terminal，按字节索引，Ctrl+V 经终端输入单行。
+- `check-ktcc-beat.py` 用客机编译的 Beat 调整速度和拍号，通过 QEMU AC97 录音核对重音、普通拍交替。采样优先取自程序所在目录，缺少时读取 SDK 中的两份原始 RAW 文件。
+
+```sh
+for test in ktcc-tinycc ktcc-tinycc-suite ktcc-recipes ktcc-tte ktcc-beat develop-paths
+do
+    python3 -B tests/stage2-desktop/check-$test.py --bin-dir build/fasm2 || exit 1
+done
+```
 
 ### 从原版 C 编译 AVRA、UnRTF 和 libpng
 
