@@ -45,6 +45,38 @@ KMatrix uses its project headers for console and fullscreen graphics.
 See [man2html](../man2html/PORTING.md) for a four-file build and its
 output file precautions.
 
+## Build and use the COFF tools
+
+KTCC compiles both original utilities without source changes. The resulting
+64-bit executables process i386 object files. See [Clink](../clink/README.md)
+and [Obj2Def](../obj2def/README.md) for their input and output constraints.
+
+```text
+tcc -Werror /kolibrios/develop/tcc/clink/main.c -o /tmp0/1/link32
+tcc -Werror /kolibrios/develop/tcc/obj2def/main.c -o /tmp0/1/def32
+```
+
+The SDK also includes a native example in `/KOLIBRIOS/DEVELOP/TCC/COFF`.
+The following shell commands assume an empty writable working directory.
+The installed tools handle the two 64-bit pointers in each export record.
+
+```text
+run -c tcc -Werror -c /kolibrios/develop/tcc/coff/wide.c -o impl.o
+run -c tcc -Werror -c /kolibrios/develop/tcc/coff/table.c -o exports.o
+run -c /kolibrios/develop/utils/objconv -fcoff64 impl.o impl.obj
+run -c /kolibrios/develop/utils/objconv -fcoff64 exports.o exports.obj
+run -c /sys/develop/clink --no-undefined impl.obj exports.obj -o joined.obj
+run -c /kolibrios/develop/utils/objconv -felf64 joined.obj round.o
+run -c tcc -shared round.o -o wide.k64
+run -c /sys/develop/obj2def --library /tmp0/1/wide.k64 joined.obj
+run -c tcc /kolibrios/develop/tcc/coff/client.c joined.def -o client.bin
+run -c ./client.bin
+```
+
+Use the actual absolute path of `wide.k64` for `--library` if working
+outside `/tmp0/1`. The client prints `wide_add returned 8589934599`.
+For a static link, replace `joined.def` with `round.o`.
+
 ## Embedding TinyCC
 
 The SDK ships `libtcc.h`, `libtcc.a` and the original C example.
