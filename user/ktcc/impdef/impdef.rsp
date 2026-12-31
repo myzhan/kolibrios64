@@ -1,0 +1,4 @@
+-Werror
+-DTCC_TARGET_X86_64
+-I/kolibrios/develop/tcc/impdef
+/kolibrios/develop/tcc/impdef/tiny_impdef.c

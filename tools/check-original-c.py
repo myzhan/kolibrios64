@@ -39,6 +39,7 @@ ORIGINALS = (
     ('other/Weather', SDK+'WEATHER/', 'weather.c json/json.c json/json.h'),
     ('other/TinyHashView', SDK+'THASHVIEW/', 'thashview.c'),
     ('develop/ktcc/source', SDK+'LIBMAKER/', 'win32/tools/tiny_libmaker.c elf.h'),
+    ('develop/ktcc/source/win32/tools', SDK+'IMPDEF/', 'tiny_impdef.c'),
     ('fs/minizip', SDK+'MINIZIP/', 'minizip.c miniunz.c zip.c unzip.c ioapi.c zip.h unzip.h ioapi.h crypt.h'),
     ('develop/backy', SDK+'BACKY/', 'Backy.c Backy_lang.h Backy_lib.h'),
     ('develop/tinypy', SDK+'TINYPY/', 'std_modules/bitwise/bitwise.c std_modules/bitwise/init.c '

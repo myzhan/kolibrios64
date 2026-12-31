@@ -137,6 +137,8 @@ jobs:
             /programs/fs/minizip/
             /programs/develop/ktcc/source/win32/tools/tiny_libmaker.c
             /programs/develop/ktcc/source/elf.h
+            /programs/develop/ktcc/source/win32/tools/tiny_impdef.c
+            /data/common/lib/libpng16.dll
             /programs/develop/ktcc/source/tests/
             /programs/develop/ktcc/source/win32/include/time.h
             /programs/develop/ktcc/bin/lib/*.def

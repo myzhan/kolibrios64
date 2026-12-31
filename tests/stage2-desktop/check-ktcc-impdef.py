@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and run the port of TinyCC's tiny_impdef on PE and native exports."""
+"""Build upstream tiny_impdef and the K64 port, then compare real exports."""
 import argparse
 import os
 from pathlib import Path
@@ -15,6 +15,10 @@ suite = runpy.run_path(str(HERE/'check-ktcc-upstream.py'))
 ROOT, SDK = suite['ROOT'], suite['SDK']
 SOURCE = SDK+'TINY_IMPDEF.C'
 TOOL = '/PROGRAMS/IMPDEF.BIN'
+STOCK = SDK+'IMPDEF/'
+RECIPE = SDK+'BUILD/IMPDEF.RSP'
+PRIVATE = ('TINY_IMPDEF.C', 'WINDOWS.H', 'MALLOC.H', 'IO.H')
+LONG_NAME = b'export_'+b'x'*259
 
 
 def fixture(wide):
@@ -44,6 +48,19 @@ def fixture(wide):
     return data
 
 
+def stock_fixture(wide):
+    # The original parser calculates one RVA adjustment from .edata for
+    # both the directory and its strings. Put the names in that section,
+    # keeping the ordinal-only entry and reversed name ordinals. Cross
+    # the original 256-byte realloc threshold even without libpng16.dll.
+    data = fixture(wide)
+    struct.pack_into('<2I', data, 0x240, 0x1070, 0x1080)
+    struct.pack_into('<I', data, 0x98+(240 if wide else 224)-124, 0x200)
+    data[0x270:0x276] = data[0x410:0x416]
+    data[0x280:0x281+len(LONG_NAME)] = LONG_NAME+b'\0'
+    return data
+
+
 def llvm_names(path):
     reader = os.getenv('LLVM_READOBJ') or shutil.which('llvm-readobj')
     if not reader:
@@ -58,6 +75,9 @@ def check(work, bin_dir):
     paths = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
     files = {k: paths[k] for k in (SOURCE, TOOL, '/LIB/BASE64.K64', '/LIB/UNICODE.K64',
                                     SDK+'LIB/UNICODE.DEF')}
+    files[RECIPE] = paths[RECIPE]
+    for name in PRIVATE:
+        files[STOCK+name] = paths[STOCK+name]
     files['/x.c'] = HERE/'ktcc-shared-math.c'
     files['/client.c'] = HERE/'ktcc-shared-main.c'
 
@@ -66,6 +86,8 @@ def check(work, bin_dir):
         path.write_bytes(data)
         files['/'+name] = path
 
+    add('stock32.dll', stock_fixture(False))
+    add('stock64.dll', stock_fixture(True))
     add('small.dll', fixture(False))
     add('wide.dll', fixture(True))
     add('short.dll', fixture(False)[:0x430])
@@ -103,10 +125,33 @@ def check(work, bin_dir):
     run('!/tool.bin /small.dll /wide.dll', 1)
     run('!/tool.bin /small.dll -o /small.dll.def', 0)
     run('!/tool.bin /wide.dll -o /short.dll', 1)  # read-only image file
-    original = ROOT.parent/'kolibrios/data/common/lib/libpng16.dll'
+    # Build both single-machine versions from the very same original
+    # source. Neither reads K64 modules or resolves cross-section strings.
+    run('@'+RECIPE.lower()+' -MD -o /stock64.bin')
+    run('@'+RECIPE.lower()+' -UTCC_TARGET_X86_64 -MD -o /stock32.bin')
+    verbose = len(commands)
+    run('!/stock64.bin -v /stock64.dll')
+    run('!/stock32.bin /stock32.dll -o /i386.def')
+    run('!'+TOOL+' /stock64.dll -o /native64.def')
+    run('!/tool.bin /stock32.dll -o /native32.def')
+    # Keep the original parser's restrictions separate from the native
+    # port's checks above. A failed extraction must not truncate a .def.
+    wrong = len(commands)
+    run('!/stock64.bin /stock32.dll -o /stock64.def', 1)
+    run('!/stock32.bin /stock64.dll -o /i386.def', 1)
+    run('!/stock64.bin /wide.dll -o /stock64.def', 1)
+    run('!/stock32.bin /small.dll -o /i386.def', 1)
+    run('!/stock64.bin /missing.dll -o /stock64.def', 1)
+    run('!/stock32.bin /stock32.dll -o', 1)
+    reference = suite['REFERENCE'].resolve()
+    upstream = reference/'source/win32/tools/tiny_impdef.c'
+    if upstream.is_file():
+        assert Path(files[STOCK+'TINY_IMPDEF.C']).read_bytes() == upstream.read_bytes()
+    original = reference.parents[2]/'data/common/lib/libpng16.dll'
     if original.is_file():
         files['/libpng16.dll'] = original
         run('!/tool.bin /libpng16.dll')
+        run('!/stock32.bin /libpng16.dll -o /stockpng.def')
 
     results = suite['run_batch'](work, bin_dir, files, commands)
     for command, status, (rc, output) in zip(commands, expected, results):
@@ -114,7 +159,28 @@ def check(work, bin_dir):
     assert results[1][1].splitlines() == [b'--> /small.dll', b'<-- small.def',
                                           b'2 symbol(s) found']
     assert results[7][1].splitlines() == [b'KTCC shared OK']
+    assert results[verbose][1].splitlines() == [
+        b'--> /stock64.dll', b'<-- stock64.def', b'2 symbol(s) found']
+    for _, log in results[wrong:wrong+4]:
+        assert b'could not get exported function names' in log, log
+    assert b'no such file' in results[wrong+4][1]
+    assert b'Usage: tiny_impdef' in results[wrong+5][1]
     volume = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
+    assert volume.read('/STOCK32.BIN') != volume.read('/STOCK64.BIN')
+    for bits, dest in [('32', 'I386'), ('64', 'STOCK64')]:
+        exe = '/STOCK'+bits
+        assert volume.read(exe+'.BIN').startswith(b'K64APP01')
+        deps = volume.read(exe+'.D').upper().split()
+        for name in PRIVATE:
+            assert (STOCK+name).encode() in deps, (name, deps)
+        assert SOURCE.encode() not in deps
+        name = 'stock'+bits+'.dll'
+        expected_def = b'LIBRARY '+name.encode()+b'\n\nEXPORTS\nAlpha\n'+LONG_NAME+b'\n'
+        assert volume.read('/'+dest+'.DEF') == volume.read('/NATIVE'+bits+'.DEF') == expected_def
+        names = llvm_names(work/name)
+        if names is not None:
+            assert names == [b'Alpha', LONG_NAME], names
+    print('PASS original tiny_impdef, PE32/PE32+, long exports, ordinal filtering and machine selection')
     module = volume.read('/MATH.K64')
     size, _, rw, span = struct.unpack_from('<4I',module,8)
     assert size == len(module) and size-rw >= 98305 and span-size >= 2 << 20
@@ -136,6 +202,7 @@ def check(work, bin_dir):
     assert rows[:3] == [b'LIBRARY /math.k64', b'', b'EXPORTS'] and sorted(rows[3:]) == [
         b'advance', b'balance'], rows
     if original.is_file():
+        assert volume.read('/STOCKPNG.DEF') == volume.read('/LIBPNG16.DEF')
         lines = volume.read('/LIBPNG16.DEF').splitlines()
         assert lines[:3] == [b'LIBRARY libpng16.dll', b'', b'EXPORTS']
         assert {b'png_create_read_struct', b'png_get_image_width', b'png_read_image'} <= set(lines[3:])
