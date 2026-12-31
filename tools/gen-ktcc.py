@@ -1781,7 +1781,7 @@ include 'startup.inc'
     # own member so programs already using -lconsole do not load it twice.
     # A freestanding TINY.O entry can call libc without supplying main.
     sdk_library('c',{'crt':runtime,'crtmain':crtmain,'dlfcn':loader,'gui':gui,
-                     'directory':directory,'descriptors':descriptors,'pipe':pipe_source,
+                     'directory':directory,'descriptors':descriptors,'pipe':pipe_source,'timefmt':fmt,
                      'console':(app/'console.c').read_text()})
     sdk_library('m',{'math':math_source})
     for name in ('box_lib','img','console','http'):

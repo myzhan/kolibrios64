@@ -386,6 +386,7 @@
     "/KOLIBRIOS/DEVELOP/TCC/QRTOOL/KOS32SYS.H": "user/qrtool/k64/kos32sys.h",
     "/KOLIBRIOS/DEVELOP/TCC/BUILD/QRTOOL.RSP": "user/qrtool/qrtool.rsp",
     "/KOLIBRIOS/DEVELOP/TCC/TINYCC/K64/STARTUP.H": "user/ktcc/source/host-startup.inc",
+    "/KOLIBRIOS/DEVELOP/TCC/TINYCC/K64/OPTIONS.H": "user/ktcc/tinycc/k64/options.h",
     "/KOLIBRIOS/DEVELOP/TCC/TINYCC/K64/LINK.H": "user/ktcc/tinycc/k64/link.h",
     "/KOLIBRIOS/DEVELOP/TCC/SOURCE/IMAGE.H": "user/ktcc/image.h",
     "/KOLIBRIOS/DEVELOP/TCC/SOURCE/RUN.H": "user/ktcc/run.h",

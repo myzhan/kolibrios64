@@ -69,6 +69,44 @@ int main(int n, char **v) {
     return 23;
 }
 ''',
+        'prefix.h': '#define BEFORE 38\n',
+        'second.h': '#ifndef BEFORE\n#error wrong order\n#endif\n#define SUM (BEFORE + 4)\n',
+        'inc.rsp': '; use both forced includes\r\n-include\r\n/prefix.h\r\n-include\r\n/second.h\r\n',
+        'both.rsp': '@/inc.rsp\n/left.c\n/right.c\n',
+        'long.rsp': 'x'*1100+'\n',
+        'swap.c': r"""#include <stdio.h>
+int main(void) {
+    unsigned v = 0x1234cd89;
+    unsigned swapped = __builtin_bswap32(v++);
+    printf("%x %x\n",swapped,v);
+    return 0;
+}
+""",
+        'loop.rsp': '@/loop.rsp\n',
+        'left.c': 'int left(void) { return SUM + __LINE__; }\n',
+        'right.c': r'''#include <stdio.h>
+#if !__KOLIBRIOS64__ || __STDC_HOSTED__ || defined(__unix__) || defined(unix) || defined(__linux__)
+#error wrong target
+#endif
+int left(void);
+int main(void) { printf("forced %d %d\n",left(),SUM); }
+''',
+        'abi.c': r'''#include <stdio.h>
+#include <time.h>
+#include <sys/gui.h>
+_Static_assert(sizeof(ksys_ipc_buffer)==8, "IPC header size");
+_Static_assert(sizeof(void*)==8, "LP64");
+int main(void) {
+    struct tm tm = {0};
+    char date[32];
+    tm.tm_year = 126;
+    tm.tm_mday = 1;
+    strftime(date,sizeof date,"%Y-%m-%d",&tm);
+    printf("ABI %d %d %s\n",(int)sizeof(ksys_ipc_buffer),(int)__alignof__(ksys_ipc_buffer),date);
+    return 0;
+}
+''',
+        'fail.c': '_Static_assert(sizeof(long)==4, "wrong ABI");\n',
         'missing.c': 'extern int missing(void); int main(void) {return missing();}\n',
         'width.c': 'int width(void) {return sizeof(long)+sizeof(void *);}\n',
         'bad.c': 'int broken(void) { return unknown_name; }\n',
@@ -107,6 +145,17 @@ int main(int n, char **v) {
     add('!/cc64 -run /args.c "hi you" ""', b'/args.c <hi you> <>', 23)
     add('!/cc64 -o /direct.bin -run /args.c', b'-run cannot be combined', 1)
     add('!/cc64 -run /bad.c', b'unknown_name', 1)
+    add('!/cc64 -run /args.c @missing -include', b'/args.c <@missing> <-include>', 23)
+    add('!/cc64 @/both.rsp -MD -o /forced.bin')
+    add('!/forced.bin', b'forced 43 42')
+    add('!/cc64 @/inc.rsp -E /left.c -o /forced.i')
+    add('!/cc64 -include', b'missing argument to -include', 1)
+    add('!/cc64 @/long.rsp', b'response line too long', 1)
+    add('!/cc64 -run /swap.c', b'89cd3412 1234cd8a')
+    add('!/cc64 @/loop.rsp', b'recursively include', 1)
+    add('!/cc64 -c /fail.c -o /fail.o', b'', 1)
+    for compiler in ('','!/cc64 '):
+        add(compiler+'-run /abi.c', b'ABI 8 8 2026-01-01')
     root = BASE.lower()
     build = f'-DONE_SOURCE -I{root}k64 -I{root} -c {root}k64/driver.c'
     for driver, obj, binary in [('cc64','self','second'),('second','again','third')]:
@@ -144,6 +193,11 @@ int main(int n, char **v) {
             assert elf_text(fs.read(stem+suffix),bits,kind) == bytes.fromhex('b82a000000c3')
     print('PASS both original TinyCC generators, ELF32/64 objects and static ELF entry points')
     assert b'return 40 + add;' in fs.read('/answer.i')
+    assert b'38 + 4' in fs.read('/forced.i')
+    deps = fs.read('/forced.d')
+    for name in (b'/left.c',b'/right.c',b'/prefix.h',b'/second.h'):
+        assert name in deps, (name,deps)
+    print('PASS nested response files, forced include order, argument boundaries, IPC ABI and libc time')
     assert b'/input.h' in fs.read('/answer.d')
     assert fs.read('/test.bin') == fs.read('/merged.bin')
     print('PASS preprocess, -MD, direct and partial linking, native 64-bit execution and diagnostics')

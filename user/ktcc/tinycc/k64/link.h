@@ -16,6 +16,11 @@ static int native_target(TCCState *s)
 
 static int configure_output(TCCState *s, int type)
 {
+    /* This revision predates the C11 keyword. Retain the compile-time
+     * check, including repeated assertions within the same scope. */
+    if (type != TCC_OUTPUT_PREPROCESS)
+        tcc_define_symbol(s,"_Static_assert(expr,msg)",
+                          "extern char __k64_assertion[1 / !!(expr)]");
     if (!native_target(s) && type != TCC_OUTPUT_MEMORY)
         return tcc_set_output_type(s, type);
     /* Bypass Unix crt1.o and crti.o but retain normal include and library

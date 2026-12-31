@@ -101,6 +101,10 @@ static int output_object(TCCState *s, const char *name)
 
 /* Enable only the CLI's run dispatch. Upstream tccrun.c targets a
  * different process ABI, so native execution is handled in link.h. */
+#include "options.h"
+#define main upstream_main
+#define tcc_new native_compiler
+#define tcc_add_file add_input
 #define TCC_IS_NATIVE
 #define tcc_run run_program
 #define tcc_set_output_type configure_output

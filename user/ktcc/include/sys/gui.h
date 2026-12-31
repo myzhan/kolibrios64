@@ -35,8 +35,9 @@ enum KSYS_EVENT {
 /* Function 60. The kernel appends packed TID, length and payload records
  * to the eight-byte queue header. The receive helper copies one record
  * into the caller's storage and supplies the full-width sender TID. */
-typedef struct __attribute__((aligned(8))) {
-    unsigned lock, used;
+typedef struct {
+    unsigned lock __attribute__((aligned(8)));
+    unsigned used;
     unsigned char data[0];
 } ksys_ipc_buffer;
 typedef struct {

@@ -92,29 +92,35 @@ can replace `-ljpeg` at link time.
 
 ## Build the original TinyCC 0.9.26 driver
 
-The SDK carries the KolibriOS TinyCC C sources in `TINYCC/`. Each compiler
-below runs in a 64-bit process. Choose the recipe for the desired ELF target.
-The commands assume that `/tmp0/1` is mounted and writable.
+The SDK carries the KolibriOS TinyCC C sources in `TINYCC/`. Both drivers
+run in 64-bit processes. Use a writable volume such as `/tmp0/1` for output.
 
 ```text
 tcc @/kolibrios/develop/tcc/build/tinycc.rsp -o /tmp0/1/cc64
-tcc @/kolibrios/develop/tcc/build/i386.rsp -o /tmp0/1/cc32
-/tmp0/1/cc64 -c /kolibrios/develop/tcc/examples/ex3.c -o /tmp0/1/fib.o
-tcc /tmp0/1/fib.o -o /tmp0/1/fib
+/tmp0/1/cc64 @/kolibrios/develop/tcc/build/tinycc.rsp -o /tmp0/1/cc2
+/tmp0/1/cc2 -run /kolibrios/develop/tcc/examples/ex3.c 12
+/tmp0/1/cc2 /kolibrios/develop/tcc/examples/ex3.c -o /tmp0/1/fib
 /tmp0/1/fib 12
 ```
 
-The example prints `fib(12) = 144`. The original compiler emits ELF objects.
-Use the installed KTCC for the K64APP01 link. The i386 build is a cross
-compiler for freestanding code. Supply matching headers and libraries when
-targeting i386. The guest loader does not run the resulting i386 ELF files.
-The original driver identifies both ELF targets as Linux. It has no `-run`,
-external Unix strip utility, process environment or companion compiler
-dispatch via `-m32` or `-m64`. Select the desired binary directly.
+Both runs print `fib(12) = 144`. The first build uses the installed KTCC.
+The resulting compiler can rebuild itself, produce K64APP01 executables
+using the static SDK archives, and run a C source with arguments. Use
+`-c` for ELF64 objects and `-nostdlib -static` for freestanding ELF.
+An SDK response file contains one argument per line. Blank lines and
+lines starting with a semicolon are ignored. Up to 16 levels of nested
+files are supported. Each `-include` applies to every C input in order.
 
-The private `TINYCC/K64` files configure the build and adapt timing and
-ELF64 object output. The x86-64 build emits a zero on fallthrough from
-`int main`. The original compiler sources remain unchanged.
+Build the i386 cross compiler with
+`tcc @/kolibrios/develop/tcc/build/i386.rsp -o /tmp0/1/cc32`.
+Supply matching headers and libraries for that target. K64 cannot run
+i386 ELF files. The original version banner reports Linux for the ELF
+targets. Select the compiler explicitly since neither driver dispatches
+to a companion with `-m32` or `-m64`.
+
+Private `TINYCC/K64` files handle timing, target selection, native
+startup, linking and execution. The original compiler sources remain
+unchanged. The x86-64 build returns zero on fallthrough from `int main`.
 
 ## Build and use the COFF tools
 
