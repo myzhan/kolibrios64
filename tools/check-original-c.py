@@ -33,6 +33,8 @@ ORIGINALS = (
     ('games/flpybird', SDK+'flpybird/', 'flpybird.c images.h'),
     ('develop/tinybasic', SDK, 'TinyBasic.c'),
     ('develop/clink/epep', SDK+'CLINK/EPEP/', 'example.c'),
+    ('emulator/e80', SDK+'E80/', 'e80.c keyboard.c 48.h system/msgbox.c z80/macros.c '
+                                    'z80/op_cb.c z80/op_dd_fd.c z80/op_ed.c z80/opcodes.c z80/opddfdcb.c z80/tables.h z80/z80.c z80/z80.h'),
     ('develop/clink', SDK+'CLINK/', 'main.c cdict/cdict.h cvec/cvec.h epep/epep.h'),
     ('develop/obj2def', SDK+'OBJ2DEF/', 'main.c epep/epep.h'),
     ('demos/SDL', SDK+'SDLTEST/', 'SDLTest.c SDLTest_old.c'),
@@ -80,6 +82,14 @@ ORIGINALS = (
     ('system/shell', SDK+'SHELL/', 'shell.c all.h globals.h prototypes.h system/boolean.h system/kolibri.h '
                               'locale/eng/globals.h locale/rus/globals.h '+shell_inputs()),
 )
+
+
+def original_path(folder, name):
+    # E80 includes its macro file relative to the decoder. The local
+    # shim includes the upstream macro body, then wraps reads to 16 bits.
+    if folder == SDK+'E80/' and name == 'z80/macros.c':
+        folder += 'ORIGINAL/'
+    return (folder+name).upper()
 
 
 def tinybas_project(upstream, disk):
@@ -157,7 +167,7 @@ def check(upstream, ramdisk):
     projects = (*ORIGINALS, tinybas_project(upstream, disk))
     for directory, folder, names in projects:
         for name in names.split():
-            path = (folder+name).upper()
+            path = original_path(folder, name)
             root = upstream if directory.startswith('contrib/') else upstream/'programs'
             original = (root/directory/name).read_bytes()
             if path == SDK+'WEATHER/WEATHER.C':

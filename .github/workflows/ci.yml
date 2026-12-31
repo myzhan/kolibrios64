@@ -144,6 +144,7 @@ jobs:
             /programs/system/kobra/
             /programs/demos/SDL/
             /programs/demos/gears/
+            /programs/emulator/e80/
             /programs/fs/unzip60/
             /programs/media/qr_tool/
             /programs/develop/ktcc/source/

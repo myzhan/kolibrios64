@@ -656,6 +656,7 @@ run_qemu_desktop() {
     run_check ktcc-man2html python3 -B tests/stage2-desktop/check-ktcc-man2html.py --bin-dir "$bin"
     run_check ktcc-kmatrix python3 -B tests/stage2-desktop/check-ktcc-kmatrix.py --bin-dir "$bin"
     run_check ktcc-epep python3 -B tests/stage2-desktop/check-ktcc-epep.py --bin-dir "$bin"
+    run_check ktcc-e80 python3 -B tests/stage2-desktop/check-ktcc-e80.py --bin-dir "$bin"
     run_check ktcc-clink python3 -B tests/stage2-desktop/check-ktcc-clink.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
     run_check ktcc-obj2def python3 -B tests/stage2-desktop/check-ktcc-obj2def.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
     run_check ktcc-coff-pipeline python3 -B tests/stage2-desktop/check-ktcc-coff-pipeline.py --bin-dir "$bin"

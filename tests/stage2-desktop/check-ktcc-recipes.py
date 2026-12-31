@@ -31,7 +31,7 @@ def check(work, bin_dir):
         # Use the installed SDK directory for projects with a separate
         # subtree. A single source distribution can build multiple apps.
         name = (directory.split('/')[1] if folder == SDK else folder.strip('/').split('/')[-1]).upper()
-        inputs = [(folder+f).upper() for f in units.split() if f.lower().endswith('.c')]
+        inputs = [sdk['original_path'](folder, f) for f in units.split() if f.lower().endswith('.c')]
         if name == 'TINYCC':
             projects[name] = [p for p in inputs if not p.endswith('/I386-GEN.C')]
             projects['I386'] = [p for p in inputs if not p.endswith('/X86_64-GEN.C')]

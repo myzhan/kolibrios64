@@ -1,0 +1,9 @@
+-Werror
+-DAUTOBUILD
+-DLANG_ENG
+-I/kolibrios/develop/tcc/e80
+-include
+stdlib.h
+/kolibrios/develop/tcc/e80/e80.c
+/kolibrios/develop/tcc/e80/z80/z80.c
+/kolibrios/develop/tcc/e80/k64.c
