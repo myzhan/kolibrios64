@@ -19,10 +19,11 @@ def check(work, bin_dir):
     basic = sdk['TINYBAS'].upper()
     projects = {}
     for directory, folder, units in sdk['ORIGINALS']:
-        name = directory.split('/')[1].upper()
-        if name == 'TINYHASHVIEW':
-            name = 'THASHVIEW'
-        projects[name] = [(folder+f).upper() for f in units.split() if f.endswith('.c')]
+        # Use the installed SDK directory for projects with a separate
+        # subtree. A single source distribution can build multiple apps.
+        name = (directory.split('/')[1] if folder == SDK else folder.strip('/').split('/')[-1]).upper()
+        inputs = [(folder+f).upper() for f in units.split() if f.endswith('.c')]
+        projects[name] = inputs
     projects['TINYBAS'] = [p for p in files if p.startswith(basic+'SRC/') and p.endswith('.C')]
     assert len(projects['TINYBAS']) == 12
     assert set(p for p in files if p.startswith(BUILD)) == {BUILD+n+'.RSP' for n in projects}

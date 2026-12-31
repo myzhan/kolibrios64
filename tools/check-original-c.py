@@ -38,6 +38,7 @@ ORIGINALS = (
     ('other/man2html', SDK+'MAN2HTML/', 'man2html.c abbrev.c cgibase.c strdefs.c defs.h'),
     ('other/Weather', SDK+'WEATHER/', 'weather.c json/json.c json/json.h'),
     ('other/TinyHashView', SDK+'THASHVIEW/', 'thashview.c'),
+    ('develop/ktcc/source', SDK+'LIBMAKER/', 'win32/tools/tiny_libmaker.c elf.h'),
     ('develop/backy', SDK+'BACKY/', 'Backy.c Backy_lang.h Backy_lib.h'),
     ('develop/tinypy', SDK+'TINYPY/', 'std_modules/bitwise/bitwise.c std_modules/bitwise/init.c '
                               'std_modules/file/init.c std_modules/ksys/init.c std_modules/math/init.c '
