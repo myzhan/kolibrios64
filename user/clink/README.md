@@ -10,6 +10,40 @@ clink --no-undefined /joined.obj /other.obj -o /ready.obj
 ar rcs /example.a /ready.obj
 ```
 
+## Build the original Clink inside KolibriOS64
+
+`upstream/` contains byte-for-byte copies of `main.c`, `cdict/cdict.h`,
+`cvec/cvec.h` and `epep/epep.h` from `programs/develop/clink` at KolibriOS
+revision `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`. The three header
+libraries share the MIT notice in `upstream/LICENSE`. The desktop image
+installs these files under `/KOLIBRIOS/DEVELOP/TCC/CLINK/`.
+
+Place a pair of ordinary i386 COFF objects at `/a.obj` and `/b.obj`.
+The first command follows the original `test.bat` and writes
+`a.out.obj` in the current directory. The next two commands build a
+reusable 64-bit Clink executable and run it with verbose logging.
+
+```text
+run -c tcc -Werror -run /kolibrios/develop/tcc/clink/main.c /a.obj /b.obj
+run -c tcc -Werror /kolibrios/develop/tcc/clink/main.c -o /stock
+run -c /stock -v /a.obj /b.obj -o /joined.obj
+```
+
+The original program always writes an i386 COFF header. Use ordinary
+i386 object inputs with matching section order. It concatenates section
+payloads without alignment padding and copies LLVM address-significance
+bytes without updating their symbol indices. For the original sample
+objects, `_main` begins at byte 10 in the combined `.text` section.
+The preinstalled `/SYS/DEVELOP/CLINK` places it at byte 16 and updates
+`.llvm_addrsig` to refer to `_f`.
+
+Use a fresh output path with the original program. It opens the output
+before checking all relocation targets and can leave an incomplete file
+when a symbol is missing. The preinstalled linker's `--no-undefined`
+option checks those references and preserves the previous output on error.
+The library, AMD64 and BigObj features below apply to the preinstalled
+`clink.c` port.
+
 ## Static libraries
 
 The original SDK builds an i386 MS COFF archive in
@@ -108,11 +142,18 @@ and execute the guest checks from the project root.
 ```sh
 python3 -B tools/gen-coff-tools.py --tool clink
 python3 -B tools/gen-coff-tools.py --tool clink --check
+python3.12 -Bu tests/stage2-desktop/check-ktcc-clink.py --bin-dir build/fasm2 --require-upstream
 python3.12 -Bu tests/stage2-desktop/check-clink.py --bin-dir build/fasm2
 python3.12 -Bu tests/stage2-desktop/check-clink-i386.py --bin-dir build/fasm2 --require-upstream --require-llvm
 python3.12 -Bu tests/stage2-desktop/check-clink-archive.py --bin-dir build/fasm2 --require-upstream --require-llvm
 python3.12 -Bu tests/stage2-desktop/check-obj2def.py --bin-dir build/fasm2
 ```
+
+The KTCC test compiles the installed original source on a private FAT32
+volume. It checks the three upstream i386 examples and a pair of fasm2
+objects with code and data relocations, long names and `_EXPORTS`.
+It also checks duplicate and unresolved symbols. Omit `--require-upstream`
+to allow Clang to build equivalent C fixtures without a reference checkout.
 
 The dedicated test runs Clink and ar in a private QEMU guest. It checks a
 data section over 9 MiB, high symbol and section indices, mixed COFF
