@@ -92,6 +92,7 @@ static TCCState *native_compiler(void)
     tcc_undefine_symbol(s,"__linux");
     tcc_undefine_symbol(s,"linux");
     tcc_define_symbol(s,"__KOLIBRIOS64__","1");
+    tcc_define_symbol(s,"__STDC_NO_ATOMICS__","1");
     /* Evaluate the operand exactly once, even when it contains a call.
      * This vintage of the frontend supports GNU statement expressions. */
     tcc_define_symbol(s,"__builtin_bswap32(x)",

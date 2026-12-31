@@ -2,7 +2,6 @@
  * KolibriOS64 transport and private heap for Vasiliy Kosenko's Kobra.
  * The original service handles commands, group membership and multicast. */
 #include <stdint.h>
-#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 #include <kobra.h>
@@ -26,6 +25,22 @@ static void finish_dispatch(Message *);
 #undef asm
 
 typedef unsigned long Id;
+#if defined(__TINYC__) && defined(__KOLIBRIOS64__) && defined(__x86_64__) && __STDC_NO_ATOMICS__
+/* The original TinyCC 0.9.26 lacks C11 atomics. Both publication
+ * boundaries need a locked 64-bit increment and a compiler barrier.
+ * No caller needs the previous value. */
+typedef unsigned long Sequence;
+static void advance(Sequence *seq) {
+    __asm__ volatile("lock\n\tincq (%%rax)" : : "a"(seq) : "memory", "cc");
+}
+#else
+#include <stdatomic.h>
+typedef atomic_ulong Sequence;
+static void advance(Sequence *seq) {
+    atomic_fetch_add(seq, 1);
+}
+#endif
+
 enum { DEPTH = 8 };
 #define LIST_KEY   0x696c5f6172626f6bUL  /* kobra_li */
 #define THREAD_KEY 0x32745f6172626f6bUL  /* kobra_t2 */
@@ -34,12 +49,12 @@ enum { DEPTH = 8 };
 typedef struct { unsigned mask; char name[128]; } ProcessGroup;
 typedef struct { Id mask; char name[128]; } Group;
 typedef struct {
-    atomic_ulong sequence;
+    Sequence sequence;
     Id pid[PROCESSES];
     ProcessGroup group[GROUPS];
 } Legacy;
 typedef struct {
-    atomic_ulong sequence;
+    Sequence sequence;
     Id broker_tid, id[CLIENTS];
     Group group[GROUPS];
 } Directory;
@@ -120,8 +135,8 @@ static void *dispatch_buffer(size_t n) {
 }
 
 static void publish(void) {
-    atomic_fetch_add(&directory->sequence, 1);
-    atomic_fetch_add(&legacy->sequence, 1);
+    advance(&directory->sequence);
+    advance(&legacy->sequence);
     memcpy(directory->id, endpoints, sizeof(endpoints));
     memcpy(legacy->pid, endpoints, sizeof(legacy->pid));
     for (int i = 0; i < GROUPS; i++) {
@@ -137,8 +152,8 @@ static void publish(void) {
         strcpy(directory->group[i].name, mask ? g->name : "");
         strcpy(legacy->group[i].name, legacy->group[i].mask ? g->name : "");
     }
-    atomic_fetch_add(&legacy->sequence, 1);
-    atomic_fetch_add(&directory->sequence, 1);
+    advance(&legacy->sequence);
+    advance(&directory->sequence);
 }
 
 int kolibri_get_my_tid(void) { return 0; } /* reserved broker slot */

@@ -26,8 +26,9 @@ CLIENT = r'''
 #include <stdlib.h>
 
 typedef struct { unsigned mask; char name[128]; } Group;
-typedef struct { unsigned long seq, pid[11]; Group groups[30]; } View;
+typedef struct { volatile unsigned long seq; unsigned long pid[11]; Group groups[30]; } View;
 static const View *view;
+static const volatile unsigned long *thread_seq;
 #define CHECK(condition) do { if (!(condition)) { printf("failed line %d\n", __LINE__); exit(2); } } while (0)
 
 static void send_request(const void *msg, int size) {
@@ -47,12 +48,15 @@ static void barrier(void) {
     CHECK(k64_call(10, 7, (long)reply, sizeof(reply), 0) == 11);
     CHECK(!memcmp(reply, "kobra_list", 11));
     CHECK(view->seq && !(view->seq & 1));
+    CHECK(*thread_seq == view->seq);
 }
 
 int main(void) {
     char *named = NULL, *bad = NULL;
     view = k64_region_read(0x696c5f6172626f6bUL, 4096);
     CHECK(view && view->pid[0]);
+    thread_seq = k64_region_read(0x32745f6172626f6bUL, 8192);
+    CHECK(thread_seq);
     CHECK(_ksys_shm_open("kobra_list", 0, 4096, &named) == 4096 && named == (const char *)view);
     CHECK(_ksys_shm_open("kobra_list", 1, 4096, &bad) != 4096 && bad == NULL);
     send_request("R", 1);
@@ -69,8 +73,11 @@ int main(void) {
     memset(name, 'x', sizeof(name));
     name[0] = 'J';
     name[127] = 0;
+    unsigned long before = view->seq;
     send_request(name, 128);
     send_request(name, 128);
+    barrier();
+    CHECK(view->seq == before+2); /* exactly one publication for two joins */
     for (int i = 2; i < 30; i++) {
         char group[8];
         sprintf(group, "Jg%d", i);
@@ -112,7 +119,7 @@ int main(void) {
 '''
 
 
-def check(work, bin_dir):
+def check(work, bin_dir, service=None, *, tinycc=False):
     manifest = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
     files = {p.upper(): v for p, v in manifest.items()}
     extra = {RECIPE: files[RECIPE]}
@@ -124,8 +131,7 @@ def check(work, bin_dir):
             assert Path(files[key]).read_bytes() == (ROOT/'user/kobra'/base/name).read_bytes(), key
     deps = [key for key in extra if not key.endswith('.TXT')]
 
-    # The scratch volume starts without either installed binary. Build the
-    # daemon at its original path and point the shared probe there.
+    # Point the probe at the original path. No installed binary is copied.
     extra['/KOBRA/GPL3.TXT'] = files[PROJECT+'GPL3.TXT']
     fork = Path(os.environ.get('FASM2_DIR', ROOT.parent/'fasm2')).resolve()
     assembler = os.environ.get('FASMG', fork/'build/fasm2-bootstrap/fasmg-macos-x64')
@@ -139,9 +145,26 @@ def check(work, bin_dir):
     extra['/KTEST.BIN'] = work/'ktest.bin'
     (work/'client.c').write_text(CLIENT)
     extra['/CLIENT.C'] = work/'client.c'
-    commands = ['@'+RECIPE.lower()+' -MD -o '+SERVICE.lower(),
-                '-Werror /client.c -o /client', '!/ktest.bin', '!/client']
-    results = suite['run_batch'](work, bin_dir, extra, commands, memory=256)
+    commands = []
+    compiler = 'KTCC'
+    if service is not None:
+        # The recipes suite has already built the daemon with TinyCC.
+        compiler = 'TinyCC'
+        extra[SERVICE] = service
+    else:
+        if tinycc:
+            compiler = 'self-hosted TinyCC'
+            build = SDK+'BUILD/TINYCC.RSP'
+            extra.update({p: v for p, v in files.items()
+                          if p.startswith(SDK+'TINYCC/') or p in (build, SDK+'LIB/LIBC.A')})
+            commands += ['@'+build.lower()+' -o /seed', '!/seed @'+build.lower()+' -o /cc',
+                         '!/cc -v']
+            # The upstream driver lists only compilation units and headers.
+            deps.remove(RECIPE)
+        commands.append(('!/cc ' if tinycc else '')+'@'+RECIPE.lower()+' -MD -o '+SERVICE.lower())
+    # Keep the C client on KTCC to test both compilers against one wire ABI.
+    commands += ['-Werror /client.c -o /client', '!/ktest.bin', '!/client']
+    results = suite['run_batch'](work, bin_dir, extra, commands, memory=384 if tinycc else 256)
     for command, (status, output) in zip(commands, results, strict=True):
         assert status == 0, (command, status, output[-900:])
     assert b'directory and cleanup OK' in results[-1][1], results[-1]
@@ -149,10 +172,19 @@ def check(work, bin_dir):
     binary = fs.read(SERVICE)
     assert binary.startswith(b'K64APP01') and binary != Path(files[SERVICE]).read_bytes()
     assert not any(f.name.upper() == 'KOBRA.BIN' for f in fs.readdir('/PROGRAMS'))
-    rule = fs.read('/KOBRA/KOBRA.D').upper()
-    for key in deps:
-        assert key.encode() in rule, (key, rule)
-    print('PASS guest KTCC @kobra.rsp, original Kobra C at', SERVICE, len(binary), 'bytes')
+    if service is not None:
+        assert binary == Path(service).read_bytes()
+    else:
+        if tinycc:
+            assert b'0.9.26 (x86-64' in results[2][1], results[2]
+        else:
+            deps.append(SDK+'INCLUDE/STDATOMIC.H')
+        rule = fs.read('/KOBRA/KOBRA.D').upper()
+        for key in deps:
+            assert key.encode() in rule, (key, rule)
+    if tinycc or service is not None:
+        assert bytes.fromhex('f0 48 ff 00') in binary, 'missing lock incq (%rax)'
+    print('PASS guest', compiler, '@kobra.rsp, original Kobra C at', SERVICE, len(binary), 'bytes')
     print('PASS process and thread multicast, FIFO retry, NUL payload, 120-byte boundary, dead TID cleanup')
     print('PASS read-only kobra_list, duplicate and malformed joins, 126-byte name, 30 groups, leave/reuse')
 
@@ -160,6 +192,7 @@ def check(work, bin_dir):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT/'build/fasm2')
+    parser.add_argument('--tinycc', action='store_true', help='bootstrap TinyCC twice before building Kobra')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-ktcc-kobra.', dir='/tmp') as tmp:
-        check(Path(tmp), args.bin_dir.resolve())
+        check(Path(tmp), args.bin_dir.resolve(), tinycc=args.tinycc)
