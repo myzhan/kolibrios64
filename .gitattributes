@@ -54,6 +54,7 @@ user/unimg/upstream/** -text -whitespace
 user/scc/upstream/** -text -whitespace
 user/beat/upstream/** -text -whitespace
 user/tte/upstream/** -text -whitespace
+user/unzip60/upstream/** -text -whitespace
 user/ktcc/tinycc/upstream/** -text -whitespace
 user/ktcc/libjpeg/upstream/** -text -whitespace
 user/ktcc/libjpeg/tools/** -text -whitespace

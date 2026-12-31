@@ -40,6 +40,10 @@ ORIGINALS = (
     ('other/TinyHashView', SDK+'THASHVIEW/', 'thashview.c'),
     ('media/Beat', SDK+'BEAT/', 'Beat.c Beat_lang.h Beat_lib.h'),
     ('other/tte', SDK+'TTE/', 'tte.c getline.c notify.c'),
+    ('fs/unzip60', SDK+'UNZIP60/', 'consts.h crc32.c crc32.h crypt.h ebcdic.h envargs.c explode.c extract.c '
+                                       'fileio.c globals.c globals.h inflate.c inflate.h kolibri/config.h '
+                                       'kolibri/kos32.c list.c match.c process.c ttyio.c ttyio.h unshrink.c '
+                                       'unzip.c unzip.h unzpriv.h unzvers.h zip.h zipinfo.c'),
     ('develop/ktcc/source', SDK+'TINYCC/', 'tcc.c libtcc.c tccpp.c tccgen.c tccelf.c tccasm.c i386-asm.c '
                                          'x86_64-gen.c i386-gen.c tcc.h libtcc.h elf.h stab.h tcctok.h '
                                          'i386-tok.h x86_64-asm.h i386-asm.h'),
@@ -183,6 +187,7 @@ def check(upstream, ramdisk):
     print('PASS SCC original example, header and assembly intrinsics')
     for source, target in (('media/Beat/Beep1.raw', 'BEAT/BEEP1.RAW'),
                            ('media/Beat/Beep2.raw', 'BEAT/BEEP2.RAW'),
+                           ('fs/unzip60/LICENSE', 'UNZIP60/LICENSE'),
                            ('develop/ktcc/source/stab.def', 'TINYCC/STAB.DEF'),
                            ('develop/ktcc/source/COPYING', 'TINYCC/COPYING'),
                            ('other/Weather/json/LICENSE', 'WEATHER/JSON/LICENSE'),
