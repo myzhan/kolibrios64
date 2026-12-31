@@ -177,15 +177,17 @@ int __k64_absolute_path(char *path,const char *name) {
     return -1;
 }
 
+/* As with plain "r", an explicit "rt" reads the original bytes.
+   Accept one text or binary marker, including on redirected streams. */
 static int open_path(FILE *f,const char *name,const char *mode,int flags) {
     if(!name || !*name) return stream_error(0,-1);
     if(mode) {
         char m=*mode++;
         if(m!='r' && m!='w' && m!='a') return stream_error(0,-1);
-        int plus=0,exclusive=0,binary=0;
+        int plus=0,exclusive=0,format=0;
         for(;*mode;mode++) {
             if(*mode=='+' && !plus) plus=1;
-            else if(*mode=='b' && !binary) binary=1;
+            else if((*mode=='b' || *mode=='t') && !format) format=1;
             else if(*mode=='x' && m=='w' && !exclusive) exclusive=1;
             else return stream_error(0,-1);
         }
@@ -335,10 +337,10 @@ static int activate(FILE *f) {
 FILE *fdopen(int fd,const char *mode) {
     if(!mode || (*mode!='r' && *mode!='w' && *mode!='a')) { errno=EINVAL; return 0; }
     int append=*mode=='a',access=*mode++=='r'?RD:WR;
-    int plus=0,binary=0;
+    int plus=0,format=0;
     for(;*mode;mode++) {
         if(*mode=='+' && !plus) plus=1;
-        else if(*mode=='b' && !binary) binary=1;
+        else if((*mode=='b' || *mode=='t') && !format) format=1;
         else { errno=EINVAL; return 0; }
     }
     if(plus) access=RD|WR;

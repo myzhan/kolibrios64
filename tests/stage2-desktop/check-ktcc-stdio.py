@@ -16,6 +16,7 @@ builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
 CLIENT = r'''
 #include <assert.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,6 +41,22 @@ static void content(const char *path, const char *want)
     assert(feof(r) && !ferror(r));
     assert(!memcmp(text, want, strlen(want)));
     assert(!fclose(r));
+}
+
+static void text_modes(void)
+{
+    FILE *f = fopen("/modes.txt", "wt+");
+    assert(f && fwrite("a\r\n", 1, 3, f) == 3);
+    assert(freopen(NULL, "a+t", f) == f);
+    assert(!fseek(f, 0, SEEK_SET) && fputc('b', f) == 'b' && !fclose(f));
+    assert(!fopen("/modes.txt", "wbt") && errno == EINVAL);
+    assert(!fopen("/modes.txt", "wtt") && errno == EINVAL);
+    int fd = open("/modes.txt", O_RDONLY);
+    assert(fd >= 0 && !fdopen(fd, "rtb") && errno == EINVAL);
+    f = fdopen(fd, "rt");
+    char buf[4];
+    assert(f && fread(buf, 1, 4, f) == 4 && !memcmp(buf, "a\r\nb", 4));
+    assert(!fclose(f));
 }
 
 static void buffers(void)
@@ -160,13 +177,14 @@ static void errors(void)
 int main(int argc, char **argv)
 {
     if (argc == 1) {
+        text_modes();
         buffers();
         puts("buffer modes and seek OK");
         errors();
         puts("flush errors OK");
         temporary();
         puts("temporary files OK");
-        assert(freopen("/read.txt", "r", stdin) == stdin);
+        assert(freopen("/read.txt", "rt", stdin) == stdin);
         assert(!setvbuf(stdin, NULL, _IOFBF, 5));
         assert(getchar() == 'a' && gets(input) == input && !strcmp(input, "bc"));
         int v = 0;
