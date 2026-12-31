@@ -35,6 +35,10 @@ def check(work, bin_dir, tinycc=False):
         if name == 'TINYCC':
             projects[name] = [p for p in inputs if not p.endswith('/I386-GEN.C')]
             projects['I386'] = [p for p in inputs if not p.endswith('/X86_64-GEN.C')]
+        elif name == 'UNZIP60':
+            projects[name] = [p for p in inputs if not p.endswith('/FUNZIP.C')]
+            projects['FUNZIP'] = [folder+n+'.C' for n in ('FUNZIP','CRC32','GLOBALS','INFLATE')]
+            assert set(projects['FUNZIP']) <= set(inputs)
         elif name == 'JPEG':
             for tool, members in JPEG_TOOLS.items():
                 projects[tool.upper()] = [folder+n.upper()+'.C' for n in members.split()]

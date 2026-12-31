@@ -50,7 +50,7 @@ ORIGINALS = (
                                                        'RangeCoderBit.h RangeCoderBitTree.h common.h lzma.h'),
     ('system/kobra', SDK+'KOBRA/', 'kobra.c kobra.h'),
     ('fs/unzip60', SDK+'UNZIP60/', 'consts.h crc32.c crc32.h crypt.h ebcdic.h envargs.c explode.c extract.c '
-                                       'fileio.c globals.c globals.h inflate.c inflate.h kolibri/config.h '
+                                       'fileio.c funzip.c globals.c globals.h inflate.c inflate.h kolibri/config.h '
                                        'kolibri/kos32.c list.c match.c process.c ttyio.c ttyio.h unshrink.c '
                                        'unzip.c unzip.h unzpriv.h unzvers.h zip.h zipinfo.c'),
     ('media/qr_tool', SDK+'QRTOOL/', 'lib/decode.c lib/identify.c lib/quirc.c lib/quirc.h lib/quirc_internal.h '

@@ -1,0 +1,13 @@
+-Werror
+-DKOS32
+-DFUNZIP
+-DNO_CRYPT
+-DNO_EXCEPT_SIGNALS
+-DNO_UID_GID
+-DUSE_FWRITE
+-I/kolibrios/develop/tcc/unzip60/k64
+-I/kolibrios/develop/tcc/unzip60
+/kolibrios/develop/tcc/unzip60/k64/filter.c
+/kolibrios/develop/tcc/unzip60/crc32.c
+/kolibrios/develop/tcc/unzip60/globals.c
+/kolibrios/develop/tcc/unzip60/inflate.c

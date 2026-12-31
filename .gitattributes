@@ -70,3 +70,4 @@ user/avra/upstream/** -text -whitespace
 user/unrtf/upstream/** -text -whitespace
 user/avra/includes/*.inc -text -whitespace
 user/font_conv/upstream/** -text -whitespace
+user/unzip60/funzip/upstream/** -text -whitespace
