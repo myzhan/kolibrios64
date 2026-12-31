@@ -9,6 +9,7 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 from xdpk_native import bootstrap_native, check_native_tinygl, check_native_units
 from native_fasm import compile_c, fasm_source
@@ -1577,9 +1578,6 @@ include 'startup.inc'
         if {p.name for p in target.iterdir()} != set(generated):
             raise SystemExit('unexpected files in guest compiler source directory')
     host_flags=['-DK64_HOST', '-DK64_HOST_INCLUDE='+json.dumps(str(app/'include'))]
-    standalone=args.host_only is not None or args.xdpk is not None
-    if standalone:
-        host_flags.append('-DK64_HOST_STANDALONE')
     subprocess.run([args.clang, *host_flags, '-std=gnu11', '-Wno-pointer-sign',
                     '-fno-strict-aliasing', '-fwrapv', '-O1', 'main.c', '-o', 'host', '-lm'],
                    cwd=d, check=True)
@@ -1695,7 +1693,7 @@ include 'startup.inc'
         return blob
 
     def compile_client(name, directory=None, filename='core.inc'):
-        # Replace the host's dummy startup with startup.inc at assembly time.
+        # Reassemble the common startup with the client's entry and data offsets.
         folder = app.parent/(directory or name)
         shutil.copyfile(folder/(name+'.c'), d/'client.c')
         subprocess.run([d/'host','-Werror -Iinclude client.c -o client.bin'],cwd=d,check=True)
@@ -1721,6 +1719,10 @@ include 'startup.inc'
     compile_client('tiny_impdef','ktcc','tiny_impdef.inc')
     compile_client('binclock','bcc_lib','binclock.inc')
     if args.check:
+        # The CLI snapshot embeds the C runtime. Catch a stale copy before
+        # the longer guest transaction and journal-recovery checks run.
+        subprocess.run([sys.executable, '-B', app/'sqlite/build.py', '--check',
+                        '--source', args.source, '--host', d/'host'], check=True)
         original_pascal = args.source/'programs/develop/XDPascal/xdpk/projects2025'
         check_pascal_tinygl(original_pascal.parent/'units/TinyGL.pas', pascal/'tinygl.inc')
         check_native_units(original_pascal.parent/'units', pascal/'native/units')

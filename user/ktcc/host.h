@@ -22,13 +22,9 @@ static unsigned long bench_ms(void) {
 }
 
 const unsigned char *startup_template(void) {
-#ifdef K64_HOST_STANDALONE
     static const unsigned char image[224]={
 #include "host-startup.inc"
     };
-#else
-    static const unsigned char image[224]="K64APP01\030\0\0\0\050\0\0\0\001";
-#endif
     return image;
 }
 static long host_call(long n,long op,long ptr,long len,long unused) {
