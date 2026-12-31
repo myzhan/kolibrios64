@@ -284,7 +284,9 @@ def check_desktop(art, vnc_socket=None):
     launch_app()
 
     def task_visible(frame, index=0):
-        x = TASK_BUTTON_X[index]
+        # A click at y=754 now leaves the reflected arrow over y=744.
+        # Sample inside the same button, beyond its 12-pixel footprint.
+        x = TASK_BUTTON_X[index] + 20
         return crop(frame, x, 744, 1, 1) != crop(initial, x, 744, 1, 1)
 
     ibm_colors = b'\xad\xe8\xf4'
