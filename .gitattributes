@@ -69,3 +69,4 @@ user/ktcc/libpng/upstream/** -text -whitespace
 user/avra/upstream/** -text -whitespace
 user/unrtf/upstream/** -text -whitespace
 user/avra/includes/*.inc -text -whitespace
+user/font_conv/upstream/** -text -whitespace

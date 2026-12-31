@@ -145,6 +145,8 @@ jobs:
             /programs/demos/SDL/
             /programs/demos/gears/
             /programs/emulator/e80/
+            /contrib/other/font_conv/
+            /programs/other/font_conv/
             /programs/fs/unzip60/
             /programs/media/qr_tool/
             /programs/develop/ktcc/source/

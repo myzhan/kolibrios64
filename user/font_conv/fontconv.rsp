@@ -1,0 +1,4 @@
+-Werror
+-include
+/kolibrios/develop/tcc/fontconv/k64.h
+/kolibrios/develop/tcc/fontconv/convert.c

@@ -66,6 +66,7 @@ ORIGINALS = (
                                                 'rdbmp.c rdgif.c rdppm.c rdtarga.c rdswitch.c rdcolmap.c '
                                                 'wrbmp.c wrgif.c wrppm.c wrtarga.c transupp.c '
                                                 'cderror.h cdjpeg.h transupp.h'),
+    ('contrib/other/font_conv', SDK+'FONTCONV/', 'convert.c'),
     ('contrib/toolchain/avra/src', SDK+'AVRA/', 'avra.c device.c parser.c expr.c mnemonic.c directiv.c macro.c '
                                             'file.c map.c coff.c args.c stdextra.c args.h avra.h coff.h device.h misc.h'),
     ('media/unrtf', SDK+'UNRTF/', 'attr.c attr.h convert.c convert.h defs.h error.c error.h hash.c hash.h html.c html.h '
@@ -210,6 +211,8 @@ def check(upstream, ramdisk):
                            ('system/kobra/gpl3.txt', 'KOBRA/GPL3.TXT'),
                            ('develop/libraries/TinyGL/include/GL/gl.h', 'GEARS/GL/GL.H'),
                            ('develop/libraries/TinyGL/include/GL/glu.h', 'GEARS/GL/GLU.H'),
+                           ('other/font_conv/char.txt', 'FONTCONV/CHAR.TXT'),
+                           ('other/font_conv/char2.txt', 'FONTCONV/CHAR2.TXT'),
                            ('fs/unzip60/LICENSE', 'UNZIP60/LICENSE'),
                            ('develop/ktcc/source/stab.def', 'TINYCC/STAB.DEF'),
                            ('develop/ktcc/source/COPYING', 'TINYCC/COPYING'),
