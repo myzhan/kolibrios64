@@ -27,7 +27,30 @@ text_coverage:
         mov     eax,10                  ; SYS_PROCESS
         syscall
         test    rax,rax
+        jg      .validate
+        ; Explicit /FONTS maps take priority at any resolution. For a
+        ; native 4K desktop use the bundled maps, independently per width.
+        mov     edi,9                   ; SYSTEM_SCREEN_INFO
+        mov     eax,13                  ; SYS_SYSTEM
+        syscall
+        test    rax,rax
         jle     .unavailable
+        cmp     ax,3840
+        jb      .unavailable
+        shr     eax,16
+        cmp     eax,2160
+        jb      .unavailable
+        lea     rsi,[.uhd_latin]
+        cmp     r12d,8
+        je      .uhd
+        lea     rsi,[.uhd_wide]
+.uhd:
+        mov     edi,51
+        mov     eax,10
+        syscall
+        test    rax,rax
+        jle     .unavailable
+.validate:
         mov     rsi,rax
         cmp     rdx,r15
         jne     .release
@@ -126,6 +149,8 @@ end if
         ret
 .latin db '/FONTS/UI8.A4',0
 .wide  db '/FONTS/UI16.A4',0
+.uhd_latin db '/FONTS/UHD/UI8.A4',0
+.uhd_wide  db '/FONTS/UHD/UI16.A4',0
 
 if defined TEXT_CELL_ATTRIBUTES
 ; Paint the complete styled cell before blending, including blank glyphs.

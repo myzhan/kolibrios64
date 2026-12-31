@@ -41,7 +41,7 @@ VMODE 的 F11 打开[帧耗时页面](DISPLAY-PERFORMANCE.md)。它分别报告�
 
 ## 字体
 
-高分辨率桌面可使用[灰度字形](../user/charsets/fonts/UI-COVERAGE.md)。终端、Files、Eolite、KFM、KFM2 和 KFar 的普通文本使用 8×16 英文与 16×16 中文。运行、系统面板、网络配置和 VMODE 的英文使用相同的单格字形。使用自有字库的控件、紧凑字体和桌面装饰仍可能显示点阵。缺少字库时保留原绘制路径。
+标准镜像在 3840×2160 及以上的原生桌面默认加载 `/FONTS/UHD` 内的[灰度字形](../user/charsets/fonts/UI-COVERAGE.md)。终端、Files、Eolite、KFM、KFM2 和 KFar 的普通文本使用 8×16 英文与 16×16 中文。运行、系统面板、网络配置和 VMODE 的英文使用相同的单格字形。使用自有字库的控件、紧凑字体和桌面装饰仍可能显示点阵。缺少字库时保留原绘制路径。
 
 ## 有线网络
 

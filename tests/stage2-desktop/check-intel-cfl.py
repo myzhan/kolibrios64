@@ -714,6 +714,11 @@ fixture_regs rb 0xc5000'''),
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     manifest = {f'/PROGRAMS/{p}.BIN': files[f'/PROGRAMS/{p}.BIN']
                 for p in ('LAUNCHER', 'TERM', 'HWPROBE', 'VMODE')}
+    # Exercise the standard 4K font selection on the hardware report.
+    # The second boot below also covers a volume with no optional fonts.
+    uhd = {p: f for p, f in files.items() if p.startswith('/FONTS/UHD/')}
+    assert {'/FONTS/UHD/UI8.A4', '/FONTS/UHD/UI16.A4'} <= uhd.keys()
+    manifest.update(uhd)
     auto = work / 'autorun.dat'
     auto.write_text('/PROGRAMS/TERM.BIN "--exec /programs/hwprobe.bin --audio" 0\n')
     manifest['/SETTINGS/AUTORUN.DAT'] = auto
@@ -727,7 +732,7 @@ fixture_regs rb 0xc5000'''),
         # The mirror test ends on a newly adopted, never retrained link.
         (2, 'Desktop  3840x2160  32bpp BGRX  pitch 15360 B  540MHz x4 OK VMODE F8'),
         (4, 'HDA codec 1AF4:0012 CAD=0 OUT=03 HP=00 LINE=00 AUTO=00 DP 48k stereo'),
-    ], native=True)
+    ], native=True, coverage=True)
     with machine(art, output, disk):
         def probe(ppm):
             log = serial.read_bytes() if serial.exists() else b''
@@ -740,6 +745,8 @@ fixture_regs rb 0xc5000'''),
                      b'CNP-LATE-AUDIO-OK', b'CNP-STREAM-OK')
             return all(marker in log for marker in ready) and report(ppm)
         hw['wait_frame'](art, 'report', probe)
+    for path in uhd:
+        del manifest[path]
     auto.write_text('/PROGRAMS/VMODE.BIN "" 0\n')
     disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
     panel = nec['viewport_probe']([
