@@ -3643,3 +3643,24 @@ python3 -B tests/stage2-desktop/check-blitter.py --bin-dir build/fasm2
 ## 中英文固定宽度文字
 
 `python3 -B tests/stage2-desktop/check-terminal-cjk.py --bin-dir build/fasm2` 启动两次。点阵盘检查 512 字节边界的 UTF-8、双格覆盖、换行、退格和颜色。灰度盘按字形覆盖率和前后景色逐像素比对。NEC8 启动报告另查 4K 输出中的灰度文字。
+
+## 直接编译原版 PasswordGen 和 Graph
+
+使用带 KTCC 的 64 位桌面，在可写卷上打开终端。以下命令直接读发行目录的源文件，示例输出到已挂载的 `/tmp0/1`。目录不存在时可改用其他可写目录。
+
+```sh
+tcc /kolibrios/develop/tcc/passwordgen.c -o /tmp0/1/pw.bin
+tcc /kolibrios/develop/tcc/graph/main.c /kolibrios/develop/tcc/graph/func.c /kolibrios/develop/tcc/graph/parser.c -o /tmp0/1/g.bin
+```
+
+[PasswordGen](../user/passwordgen/passwordgen.c) 和 [Graph](../user/graph/tcc_current/) 的四个 C 文件和两个头文件从原版 `8d5545ae7` 原样收录。两个 QEMU 专项先检查源文件摘要，再实际编译、链接和运行。PasswordGen 验证两个构建产物逐字节相等。Graph 分开编译后目标文件的对齐填充可能不同，测试分别运行两个产物并比较曲线采样结果。原版 Graph 的 `isalpha` 用来识别空白字符，`isdigit` 也由应用实现。额外的测试使用自定义分类函数，检查 `strtol` 和 `sscanf` 仍能解析十六进制值和限宽十进制值。
+
+桌面预装版使用同一份原版源码以及单独的 C 适配层。PasswordGen 的原始编译版按原程序使用 `srand(time(0)*2/3)` 和 `rand()`，仅用于源码兼容性验证。预装版通过系统调用取得随机字节，拒绝不能等分的区间，随机源不可用时报告错误。Graph 预装版对原版的参数声明差异进行适配，并先检查文件和表达式边界。两个程序都用 fasm2 组装。保留现有生成器的宿主工具版本可用以下命令检查生成结果。
+
+```sh
+python3 -B tools/gen-passwordgen.py --clang /usr/bin/clang --upstream ../kolibrios --check
+python3 -B tools/gen-graph.py --clang /opt/homebrew/opt/llvm@18/bin/clang --upstream ../kolibrios --check
+python3 -B tools/check-develop-workflows.py --group media-c --bin-dir build/fasm2 --jobs 2
+```
+
+前两条命令使用本轮 macOS 上的编译器路径。其他主机可指定相应版本的 Clang。第三条同时复验 ANIMAGE、ICONEDIT、PIXIE、PALITRA 和 FILLSCR 的原路径以及图像文件、取色、背景配置和音频输出。

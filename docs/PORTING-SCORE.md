@@ -35,12 +35,14 @@
 | [8ee8cc5](https://github.com/myzhan/kolibrios64/actions/runs/52808504160) | 820/820 | 36/50 | 72 | 无 |
 | [04c2a3a](https://github.com/myzhan/kolibrios64/actions/runs/52811619476) | 824/824 | 36/50 | 72 | 无 |
 | [1789766](https://github.com/myzhan/kolibrios64/actions/runs/52831598451) | 845/846 | 36/50 | 72 | shell-console |
+| [02d0e5d](https://github.com/myzhan/kolibrios64/actions/runs/52836404952) | 849/852 | 36/50 | 72 | shell-console、cmm64、heart |
+| [25a8a9f](https://github.com/myzhan/kolibrios64/actions/runs/52865499093) | 853/855 | 36/50 | 72 | cmm64、heart |
 
-当前表按完整日志 `1789766` 复算。宿主 99/99、桌面 551/552、存储 111/111、平台 30/30、网络 54/54。14/15 个分组成功。相较 `04c2a3a` 新增通过 22 项，`shell-console` 由通过转为失败。计分表引用的 91 项独立检查均通过，`shell-console` 在该样本之外。此版本早于下列本地操作记录。后续修复的远端结果需按对应提交单独核对。
+当前表按完整日志 `25a8a9f` 复算。宿主 99/99、桌面 559/561、存储 111/111、平台 30/30、网络 54/54。13/15 个分组成功。相较 `02d0e5d`，新增通过 3 项，`shell-console` 恢复通过。计分表引用的 91 项独立检查均通过。两个失败项分别涉及 @RESHARE 主题色和 Blocks 打开模型的文件管理器。第 1402 轮在本地修订了两项测试，远端结果另计。
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1401 轮复验固定路径、快捷方式和 KTCC 入口，数量不变。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1402 轮复验固定路径和快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -58,7 +60,7 @@
 
 ### 固定路径操作验收
 
-固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 81 项增加至 **87 项**，从 33.3% 升至 **35.8%**。未记录的 156 项中，154 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
+固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 87 项增加至 **94 项**，从 35.8% 升至 **38.7%**。未记录的 149 项中，147 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
 
 | 原版源码目录 | 已核对操作 | 覆盖率 | 未记录 |
 | --- | ---: | ---: | ---: |
@@ -67,23 +69,24 @@
 | emulator | 3/3 | 100.0% | 0 |
 | system | 35/35 | 100.0% | 0 |
 | network | 0/17 | 0.0% | 17 |
-| media | 2/14 | 14.3% | 12 |
+| media | 5/14 | 35.7% | 9 |
 | demos | 0/29 | 0.0% | 29 |
 | games | 0/52 | 0.0% | 52 |
-| cmm | 13/26 | 50.0% | 13 |
+| cmm | 15/26 | 57.7% | 11 |
 | testing | 0/8 | 0.0% | 8 |
-| other | 0/23 | 0.0% | 23 |
+| other | 2/23 | 8.7% | 21 |
 | hd_load | 0/2 | 0.0% | 2 |
-| 合计 | 87/243 | 35.8% | 156 |
+| 合计 | 94/243 | 38.7% | 149 |
 
 | 记录版本 | 通过的本地专项 | 指定操作有记录 | 已映射待核对 | 未映射 | 本批新增记录 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `17897664` | 34 | 69/243 | 172 | 2 | 基准 |
 | `228f696f` | 37 | 76/243 | 165 | 2 | 7 |
 | `02d0e5d0` | 39 | 81/243 | 160 | 2 | 5 |
-| 第 1401 轮 | 42 | 87/243 | 154 | 2 | 6 |
+| `25a8a9f6` | 42 | 87/243 | 154 | 2 | 6 |
+| 第 1402 轮 | 46 | 94/243 | 147 | 2 | 7 |
 
-上表按已通过的专项累计。第 1401 轮在新版内核复验 3 个新专项，前 39 个专项沿用之前的记录。相对 `02d0e5d0` 增加 6 项，移除 0 项，覆盖率提高 2.5 个百分点。
+上表按已通过的专项累计。第 1402 轮在新版内核复验 4 个新专项，前 42 个专项沿用之前的记录。相对 `25a8a9f6` 增加 7 项，移除 0 项，覆盖率提高 2.9 个百分点。
 
 运行 `python3 tools/porting-score.py --remaining --export-paths build/porting-paths.csv` 可导出全部 243 行记录。安装映射取自 CSV，操作记录取自以下四张明细表。
 
@@ -184,7 +187,7 @@
 
 [Shell 与 Terminal](../tests/stage2-desktop/check-shell-paths.py) 移除 SHELL.BIN、TERM.BIN 和 TCC.BIN，分别核对返回值 37、38、1 和 39。[Board 与 DbgBoard](../tests/stage2-desktop/check-board-paths.py) 使用 LOGGROUPS 和跨批次写入探针。[RunOD](../tests/stage2-desktop/check-runod.py) 去掉 RUNOD.BIN，还验证旧安装仅保留 FILES.BIN 时的选择器回退。[文档和裁切](../tests/stage2-desktop/check-doc-tools-paths.py) 核对文件内容与实际显示边界。[程序关联](../tests/stage2-desktop/check-open-paths.py) 使用原版 assoc.ini 和独立工作目录。[启动及驱动](../tests/stage2-desktop/check-startup-paths.py) 记录加载服务句柄和实际应答。[进程及线程](../tests/stage2-desktop/check-task-tools-paths.py) 通过独立负载核对线程生存期和重新启动。[指针工具](../tests/stage2-desktop/check-pointer-tools-paths.py) 逐像素核对放大结果并注入 USB 数字小键盘输入。[日历和颜色对话框](../tests/stage2-desktop/check-calendar-color-paths.py) 测试原路径和共享区。[快捷键和虚拟键盘](../tests/stage2-desktop/check-key-tools-paths.py) 通过独立程序记录收到的参数和按键。[电源和 RAM 盘](../tests/stage2-desktop/check-power-tools-paths.py) 核对保存结果及失败时的关机保护。[皮肤和配色](../tests/stage2-desktop/check-skin-tools-paths.py) 使用三次启动核对应用、持久化及独立配色。[监控和磁盘诊断](../tests/stage2-desktop/check-monitor-tools-paths.py) 核对持续运行和报告回读。[设置和屏保](../tests/stage2-desktop/check-setup-tools-paths.py) 运行完整的空闲周期。
 
-### C-- 和媒体程序
+### C、C-- 和媒体程序
 
 | 路径 | 验证行为 | 结果 |
 | --- | --- | --- |
@@ -203,8 +206,17 @@
 | `/SYS/SEARCH` | 按指定路径递归搜索，排除目录外同名项，从结果打开 KFM2 或 Eolite 并定位文件 | 通过 |
 | `/SYS/SCRSHOOT` | DIRECT 跳过已有文件，反向选择两角，裁剪保存 BMP，Ctrl+C 复制，F6 恢复整图后逐字节核对 | 通过 |
 | `/SYS/EASYSHOT` | 隐藏窗口后分别复制和保存 PNG，用 ClipView 读取两种截图的顺序、类型和字节数 | 通过 |
+| `/SYS/MEDIA/ANIMAGE` | 从历史剪贴板读取图片，裁剪、撤销和重做，导出 PNG 后逐像素比对 | 通过 |
+| `/SYS/MEDIA/ICONEDIT` | 平移大图、裁剪选区、跨程序粘贴，核对 BMP 与 PNG | 通过 |
+| `/SYS/MEDIA/PIXIE` | 从 APP.INI 恢复紧凑窗口，切歌并检查 AC97snd 输出和配置 | 通过 |
+| `/SYS/MEDIA/PALITRA` | 屏幕取色到第二槽，保存背景设置并通过 ESkin 重放 | 通过 |
+| `/SYS/MEDIA/FILLSCR` | 431 字节参数绘制 6×6 色块，验证所有 36 格的颜色 | 通过 |
+| `/KOLIBRIOS/UTILS/PASSWORDGEN` | KTCC 直接编译原版 C，与安装版分别选取字符集和生成，安装版编辑后经 ClipView 核对 | 通过 |
+| `/KOLIBRIOS/UTILS/GRAPH` | KTCC 编译 3 个原版 C 文件，直接及分步链接，两种产物和安装版各采样两条曲线共 54 点 | 通过 |
 
-本轮复验脚本覆盖[菜单与笔记](../tests/stage2-desktop/check-editing-paths.py)、[文件管理与搜索](../tests/stage2-desktop/check-cmm-files-paths.py)和[截图工具](../tests/stage2-desktop/check-capture-paths.py)。
+第 1402 轮新增[图像编辑](../tests/stage2-desktop/check-image-editor-paths.py)、[取色、背景和音乐播放器](../tests/stage2-desktop/check-color-media-paths.py)、[PasswordGen](../tests/stage2-desktop/check-passwordgen-paths.py) 和 [Graph](../tests/stage2-desktop/check-graph-paths.py)。两个 C 程序共 4 个 C 文件、2 个头文件，测试逐个核对原版文件摘要。`/SYS/GRAPH` 对应另一个 C++ 版本，独立计数。
+
+第 1401 轮复验脚本覆盖[菜单与笔记](../tests/stage2-desktop/check-editing-paths.py)、[文件管理与搜索](../tests/stage2-desktop/check-cmm-files-paths.py)和[截图工具](../tests/stage2-desktop/check-capture-paths.py)。
 
 [比对和剪贴板](../tests/stage2-desktop/check-developer-extras-paths.py)与[面板工具](../tests/stage2-desktop/check-panel-extras-paths.py)分别验证 DIFF、CLIPVIEW、APP_PLUS、SYSPANEL 和 BARSCFG。
 
@@ -214,7 +226,7 @@
 
 完成开发构建后，可运行 `python3 tools/check-develop-workflows.py --group all --bin-dir build/fasm2 --jobs 2`。默认从同级 `kolibrios` 仓库读取原版参考文件。指定其他目录时，将 `K64_KTCC_REFERENCE` 指向相同目录结构中的 `programs/develop/ktcc`，保留 `data/common` 下的对象和原版 libunicode 源码。测试不需要制作真机镜像。
 
-脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 17 个专项，`--group preferences` 跑 1 个联合专项，`--group extras` 跑 2 个专项，`--group utilities` 跑 3 个专项，`--group all` 跑全部 42 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
+脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 17 个专项，`--group preferences` 跑 1 个联合专项，`--group extras` 跑 2 个专项，`--group utilities` 跑 3 个专项，`--group media-c` 跑 4 个专项，`--group all` 跑全部 46 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
 
 ## 逐项验收记录
 
@@ -257,7 +269,7 @@
 | 应用 | 网页与 FTP 服务 | 通过 | webview ftpd |
 | 应用 | 桌面外观、图标和快捷键 | 通过 | appearance icon-drag classic-hotkeys |
 | 应用 | 成组游戏交互抽验 | 通过 | tanks-rforces-fara lasertank-bomber stock-games |
-| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，87/243 有指定操作记录 |
+| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，94/243 有指定操作记录 |
 | 应用 | 原版非固定安装目标逐项核对 | 待验 | 手工，简单 FASM 规则还有 10 个名称未匹配 |
 | 应用 | 原版配置、文件格式与跨程序调用逐项比对 | 待验 | 手工，缺完整行为矩阵 |
 | NEC8 | 真机经 Ventoy 进入桌面 | 通过 | 手工，用户反馈已启动并提供桌面照片 |

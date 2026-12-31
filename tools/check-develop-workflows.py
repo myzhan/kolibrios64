@@ -69,15 +69,23 @@ UTILITIES = {
     'cmm-files-paths': ['KFM2', 'SEARCH'],
     'capture-paths': ['SCRSHOOT', 'EASYSHOT'],
 }
+MEDIA_C = {
+    'image-editor-paths': ['ICONEDIT', 'ANIMAGE'],
+    'color-media-paths': ['PIXIE', 'PALITRA', 'FILLSCR'],
+    'passwordgen-paths': ['PASSWORDGEN'],
+    # /SYS/GRAPH is the separate C++ edition. Never credit it here.
+    'graph-paths': ['/KOLIBRIOS/UTILS/GRAPH'],
+}
 GROUPS = {
+    'media-c': (('cmm', 'media', 'other'), MEDIA_C),
     'utilities': (('cmm', 'media'), UTILITIES),
     'extras': (('cmm',), EXTRAS),
     'develop': (('develop',), DEVELOP),
     'files-emulators': (('fs', 'emulator'), FILES),
     'system': (('system',), SYSTEM),
     'preferences': (('cmm', 'media'), PREFERENCES),
-    'all': (('develop', 'fs', 'emulator', 'system', 'cmm', 'media'),
-            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES, **EXTRAS, **UTILITIES}),
+    'all': (('develop', 'fs', 'emulator', 'system', 'cmm', 'media', 'other'),
+            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES, **EXTRAS, **UTILITIES, **MEDIA_C}),
 }
 
 
@@ -90,8 +98,8 @@ def targets(groups, suites):
                  # Keep the completed groups exhaustive.
                  and (row['original_target'].startswith(('programs/develop/', 'programs/fs/', 'programs/emulator/',
                                                             'programs/system/'))
-                      or Path(row['install_path']).name in names)]
-    by_name = {Path(path).name: path for path in paths}
+                      or row['install_path'] in names or Path(row['install_path']).name in names)]
+    by_name = {(path if path in names else Path(path).name): path for path in paths}
     if len(by_name) != len(paths):
         raise ValueError('duplicate original program name')
     if names != by_name.keys():
