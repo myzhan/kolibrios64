@@ -13,6 +13,8 @@ SYSTEM_HDA_INFO = 219
 ; RSI 3 read-only diagnostic. AL state as above. AH bits 0..2 indicate
 ; pending autostart, observed HPD, validated link config. Bits 16..30
 ; are the HDA codec address mask sampled during controller reset.
+; RSI 5 reads the latest output fault. Low bytes are stage, SD_STS,
+; SD_CTL low. A successful write clears the report.
 SYSTEM_HDA_DP = 220
 SYSTEM_DATE = 0
 SYSTEM_PROCESSES = 1

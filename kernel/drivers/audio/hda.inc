@@ -10,6 +10,19 @@ HDA_RIRB = 1024
 HDA_BDL = 3072
 HDA_WAIT = 200000
 
+; SYSTEM_HDA_DP 5: stage in bits 7:0, SD_STS in 15:8, low SD_CTL in
+; 23:16. A successful playback write clears the previous failure.
+HDA_FAIL_STOP = 1
+HDA_FAIL_ASSERT = 2
+HDA_FAIL_RELEASE = 3
+HDA_FAIL_RUN = 4
+HDA_FAIL_FIFO = 5
+HDA_FAIL_DESCRIPTOR = 6
+HDA_FAIL_READY = 7
+HDA_FAIL_DP = 8
+HDA_FAIL_COPY = 9
+HDA_FAIL_BUSY = 10
+
 hda_init:
         app_enter
         mov     eax,[hda_probed]
@@ -345,13 +358,16 @@ hda_pending:
         call    hda_dp_ready
         add     rsp,40
         test    eax,eax
-        jnz     .return
+        jz      .queue
+        mov     dword [hda_playback_fault],HDA_FAIL_DP
+        ret
 .queue:
         cmp     qword [hda_owner],0
         je      .idle
         mov     rdx,[hda_stream]
-        test    byte [rdx+3],18h        ; descriptor or FIFO error
-        jnz     .stop
+        mov     eax,[rdx]
+        test    eax,18h shl 24          ; descriptor or FIFO error
+        jnz     hda_output_error
         mov     rax,HDA_MMIO
         mov     eax,[rax+30h]
         mov     ecx,eax
@@ -396,7 +412,6 @@ hda_pending:
         mov     qword [hda_owner],0
 .idle:
         xor     eax,eax
-.return:
         ret
 
 ; RSI user data, R13D byte count, R14D channels, R15 owner.
@@ -418,7 +433,10 @@ hda_write:
         mov     r8,r13
         call    pcm_copy_from_user
         test    eax,eax
-        jnz     .out
+        jz      .copied
+        mov     dword [hda_playback_fault],HDA_FAIL_COPY
+        jmp     .out
+.copied:
         mov     r12d,edx
 .stream:
         cmp     qword [hda_owner],0
@@ -450,27 +468,96 @@ hda_write:
         mov     [hda_write_pos],ebx
         cmp     qword [hda_owner],0
         jne     .accepted
-        mov     rax,HDA_MMIO
-        mov     eax,[rax+30h]
-        mov     [hda_polled],eax
-        mov     [hda_owner],r15
         mov     rdx,[hda_stream]
-        mov     byte [rdx],2
-        test    byte [rdx],2
-        jz      .failed
-        test    byte [rdx+3],18h
-        jnz     .failed
+        call    hda_output_start
+        test    eax,eax
+        jnz     .out
+        mov     [hda_owner],r15
 .accepted:
+        mov     dword [hda_playback_fault],0
         mov     eax,r13d
         jmp     .out
+.busy:
+        mov     dword [hda_playback_fault],HDA_FAIL_BUSY
+        mov     eax,FS_EBUSY
+.out:
+        app_leave
+        ret
+
+; RDX = output descriptor. On Cannon Point, hold just this stream
+; off the link until its DMA FIFO has filled (HDA 1.0a §4.5.7.2).
+; Older ICH controllers have a different SSYNC offset.
+hda_output_start:
+        mov     rax,HDA_MMIO
+        mov     r8,rax
+        xor     r10d,r10d
+        mov     eax,[hda_controller_id]
+        call    hda_is_cnp
+        jne     .start
+        mov     rcx,rdx
+        sub     rcx,r8
+        sub     ecx,80h
+        shr     ecx,5                   ; descriptor index, not stream tag
+        bts     r10d,ecx
+        or      [r8+38h],r10d
+.start:
+        mov     byte [rdx],2
+        mov     r9d,[r8+30h]
+        mov     ecx,HDA_WAIT
+.running:
+        mov     eax,[rdx]               ; sample SD_CTL and SD_STS together
+        test    eax,18h shl 24          ; DESE can clear RUN by itself
+        jnz     .failed
+        test    al,2
+        jz      .wait
+        test    r10d,r10d
+        jz      .ready
+        test    eax,20h shl 24          ; FIFORDY, no LPIB until release
+        jnz     .ready
+.wait:
+        mov     r11d,[r8+30h]
+        sub     r11d,r9d
+        cmp     r11d,24000              ; 1 ms at 24 MHz, including wrap
+        jae     .failed
+        pause
+        loop    .running                ; also bound a stopped WALLCLK
 .failed:
+        mov     r11d,HDA_FAIL_RUN
+        test    al,2
+        jz      .stop
+        mov     r11d,HDA_FAIL_READY
+.stop:
+        call    hda_output_error
+        jmp     .release
+.ready:
+        mov     eax,[r8+30h]
+        mov     [hda_polled],eax
+        xor     eax,eax
+.release:
+        test    r10d,r10d
+        jz      .out
+        not     r10d
+        and     [r8+38h],r10d
+.out:
+        ret
+
+; EAX holds the pre-stop snapshot. A descriptor error takes precedence
+; over a simultaneous FIFO error. Acknowledge W1C only on the next reset.
+hda_output_error:
+        test    eax,18h shl 24
+        jz      hda_output_fault
+        mov     r11d,HDA_FAIL_FIFO
+        test    eax,10h shl 24
+        jz      hda_output_fault
+        mov     r11d,HDA_FAIL_DESCRIPTOR
+hda_output_fault:
+        and     eax,0xff0000ff
+        rol     eax,16
+        or      eax,r11d
+        mov     [hda_playback_fault],eax
         mov     byte [rdx],0
         mov     qword [hda_owner],0
         mov     eax,FS_EIO
-        jmp     .out
-.busy:  mov     eax,FS_EBUSY
-.out:
-        app_leave
         ret
 
 hda_stream_reset:
@@ -497,8 +584,8 @@ hda_stream_reset:
         mov     [hda_cleared],eax
         ret
 .io:
-        mov     eax,FS_EIO
-        ret
+        mov     eax,[rdx]
+        jmp     hda_output_fault
 
 ; A failed analog probe may already have tagged a DAC. Never send the
 ; digital-only stream to that DAC, even if its pin was enabled.
@@ -510,21 +597,27 @@ hda_output_tag:
 .out:
         ret
 
-; RDX selects an independent input or output descriptor.
+; RDX selects an independent input or output descriptor. Return the
+; failed handshake in R11D without changing playback diagnostics here.
 hda_reset_descriptor:
+        mov     r11d,HDA_FAIL_STOP
         mov     byte [rdx],0
         mov     ecx,HDA_WAIT
 .stop:
         test    byte [rdx],2
         loopnz  .stop
         jnz     .io
+        mov     r11d,HDA_FAIL_ASSERT
         mov     byte [rdx],1
+        call    hda_reset_delay
         mov     ecx,HDA_WAIT
 .assert:
         test    byte [rdx],1
         loopz   .assert
         jz      .io
+        mov     r11d,HDA_FAIL_RELEASE
         mov     byte [rdx],0
+        call    hda_reset_delay
         mov     ecx,HDA_WAIT
 .release:
         test    byte [rdx],1
@@ -534,6 +627,22 @@ hda_reset_descriptor:
         ret
 .io:
         mov     eax,FS_EIO
+        ret
+
+; Match intel_hda's azx_stream_reset StallExec(3) after each SRST edge.
+; The first WALLCLK read flushes the write to the same MMIO device.
+hda_reset_delay:
+        mov     rax,HDA_MMIO
+        mov     r8d,[rax+30h]
+        mov     ecx,512
+.wait:
+        mov     r9d,[rax+30h]
+        sub     r9d,r8d
+        cmp     r9d,72
+        jae     .out
+        pause
+        loop    .wait
+.out:
         ret
 
 ; RAX BDL physical address, RDX descriptor.

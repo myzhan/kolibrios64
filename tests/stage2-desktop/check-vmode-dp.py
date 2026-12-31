@@ -7,7 +7,7 @@ import tempfile
 
 APP = Path(__file__).resolve().parents[2] / 'user/vmode'
 CASES = '''F8_PLAY CLICK_PLAY SYNC_THEN_PLAY TIMEOUT NO_DEVICE OTHER_OWNER QUEUED
-           MUTED ZERO_VOLUME F7_OFF F8_CANCEL WINDOW_CLOSE LINK_LOSS WRITE_FAIL
+           MUTED ZERO_VOLUME F7_OFF F8_CANCEL WINDOW_CLOSE LINK_LOSS WRITE_FAIL DMA_FAIL PENDING_FAIL
            KEY_RELEASE PLAIN_GOP OUTSIDE HPD_LOW POWER_LOST NO_CAD LEGACY_WAIT'''.split()
 HOST = r'''
 #include <assert.h>
@@ -21,7 +21,7 @@ static enum scenario scenario;
 static long now, volume = 8;
 static int route = 3, enabled, disabled, writes, stops, pending, elapsed_frames;
 static int waits, interrupted, volume_queries;
-static int drew_button, drew_left, drew_right, drew_done, drew_reason;
+static int drew_failure, drew_button, drew_left, drew_right, drew_done, drew_reason;
 static unsigned event = 0x4200;
 
 long query_display(struct Display *p)
@@ -56,6 +56,10 @@ void draw_text(unsigned x, unsigned y, unsigned color, const char *s)
         drew_reason = 1;
     }
     if (strncmp(s, "F8", 2)) return;
+    assert(strlen(s) <= 38);
+    if (!strcmp(s, "F8  PCM #3 -1") && scenario == WRITE_FAIL) drew_failure = 1;
+    if (!strcmp(s, "F8  BDL error #1 -9 0010") && scenario == DMA_FAIL) drew_failure = 1;
+    if (!strcmp(s, "F8  FIFO error #4 -9 0208") && scenario == PENDING_FAIL) drew_failure = 1;
     drew_button = 1;
     if (strstr(s, "Left")) drew_left = 1;
     if (strstr(s, "Right")) {
@@ -132,6 +136,13 @@ long native_call(long service, long op, long a, long b, long c)
     case DISPLAY_MODE: assert(a == LIMIT_GET); return 3840 | 2160<<16;
     case 164: return now;
     case 220:  /* SYSTEM_HDA_DP */
+        if (a == 5) {
+            assert(!stops);
+            if (scenario == DMA_FAIL) return 0x001006;
+            if (scenario == PENDING_FAIL) return 0x020805;
+            assert(scenario == WRITE_FAIL);
+            return -7;
+        }
         if (a == 4) {
             if (scenario == PLAIN_GOP) return 0;
             if (scenario == POWER_LOST) return 0x51601;
@@ -157,11 +168,13 @@ long native_call(long service, long op, long a, long b, long c)
         return volume;
     case 62:  /* SYSTEM_PCM_PENDING */
         assert(route == 3);
+        if (scenario == PENDING_FAIL && writes) return -9;
         if (scenario == OTHER_OWNER) return -12;
         if (scenario == QUEUED) return 1;
         return pending;
     case 61:  /* SYSTEM_PCM_WRITE */
         check_pcm((const int16_t *)a, b, c);
+        if (scenario == DMA_FAIL) return -9;
         if (scenario == WRITE_FAIL && writes == 2) return -1;
         ++writes;
         ++pending;
@@ -196,7 +209,12 @@ int main(int argc, char **argv)
         assert(enabled == (scenario == SYNC_THEN_PLAY));
     } else if (scenario >= F7_OFF && scenario <= LINK_LOSS) {
         assert(interrupted && writes == interrupted && stops == 1 && !drew_done);
+    } else if (scenario == DMA_FAIL) {
+        assert(!writes && !stops && !drew_done && drew_failure);
+    } else if (scenario == PENDING_FAIL) {
+        assert(writes == 4 && stops == 1 && !drew_done && drew_failure);
     } else if (scenario == WRITE_FAIL) {
+        assert(drew_failure);
         assert(writes == 2 && stops == 1 && !drew_done);
     } else {
         assert(!writes && !stops && !drew_left && !drew_right && !drew_done);

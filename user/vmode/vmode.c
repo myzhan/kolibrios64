@@ -86,6 +86,33 @@ static void stop_test(const char *message)
     test_label = message;
 }
 
+/* Read before STOP can reset the descriptor. Keep errors from older
+   kernels useful even when the extended controller report is missing. */
+static void playback_failure(long result, unsigned block)
+{
+    static const char *const stage[] = {
+        "PCM", "Stop timeout", "Reset assert", "Reset release",
+        "Run timeout", "FIFO error", "BDL error", "FIFO timeout",
+        "DP changed", "Sample copy", "Queue busy"
+    };
+    static const char hex[] = "0123456789ABCDEF";
+    static char message[64];
+    long report = OS(SYS_SYSTEM, HDA_DP, 5, 0, 0);
+    unsigned code = report > 0 ? report & 255 : 0;
+    char *out = append(message, "F8  ");
+    out = append(out, stage[code < sizeof stage/sizeof *stage ? code : 0]);
+    out = number(append(out, " #"), block);
+    out = append(out, result < 0 ? " -" : " ");
+    out = number(out, result < 0 ? 0u - (unsigned)result : (unsigned)result);
+    if (code && code <= 7) {
+        *out++ = ' ';
+        for (int shift = 20; shift >= 8; shift -= 4)
+            *out++ = hex[(report >> shift) & 15];
+        *out = 0;
+    }
+    stop_test(message);
+}
+
 static void start_test(void)
 {
     if (test_deadline) {
@@ -119,6 +146,10 @@ static void test_step(void)
     }
     if (state != DP_ON) return;
     long pending = OS(SYS_SYSTEM, PCM_PENDING, 0, 0, 0);
+    if (pending < 0 && pending != -12) {
+        playback_failure(pending, sent ? sent : 1);
+        return;
+    }
     if (pending < 0 || (!sent && pending)) {
         stop_test("F8  Audio busy or unavailable");
         return;
@@ -142,8 +173,9 @@ static void test_step(void)
             samples[2*i+right] = wave[(i>>1)&31]*gain/256;
             samples[2*i+1-right] = 0;
         }
-        if (OS(SYS_SYSTEM, PCM_WRITE, samples, sizeof samples, 2) != sizeof samples) {
-            stop_test("F8  Playback failed");
+        long written = OS(SYS_SYSTEM, PCM_WRITE, samples, sizeof samples, 2);
+        if (written != sizeof samples) {
+            playback_failure(written, sent + 1);
             return;
         }
         ++pending;

@@ -112,10 +112,15 @@ fixture_analog_verb:
 fixture_dp_copy:
         cmp     byte [fixture_in_test],0
         je      app_copy_from_user
+        cmp     byte [fixture_hda_case],9
+        je      .fault
         inc     dword [fixture_copies]
         mov     eax,[rcx]
         mov     [rdx],eax
         xor     eax,eax
+        ret
+.fault:
+        mov     eax,APP_EFAULT
         ret
 
 fixture_dp_write:
@@ -130,6 +135,188 @@ fixture_dp_write:
 
 fixture_cnp_replay db 0
 fixture_cnp_ready db 'CNP-LATE-AUDIO-OK',13,10,0
+fixture_hda_ready db 'CNP-STREAM-OK',13,10,0
+fixture_hda_case db 0
+fixture_hda_reads db 0
+
+; A stuck handshake. Shorten only the modeled timeout, retaining the
+; production poll, status read and error path for each phase.
+fixture_hda_reset:
+        cmp     byte [fixture_in_test],0
+        je      .out
+        cmp     byte [fixture_hda_case],r11b
+        jne     .out
+        mov     ecx,2
+        cmp     r11b,1
+        je      .stop
+        xor     byte [rdx],1
+        ret
+.stop:
+        mov     byte [rdx],2
+.out:
+        ret
+
+; The synthetic CNP takes one poll to latch RUN and another to fill
+; the FIFO. On failure, advance WALLCLK across wrap in 500 us steps.
+fixture_hda_run:
+        cmp     byte [fixture_in_test],0
+        je      .out
+        inc     byte [fixture_hda_reads]
+        cmp     byte [fixture_hda_case],11
+        je      .legacy
+        cmp     byte [fixture_hda_case],0
+        je      .delayed
+        cmp     dword [r8+38h],0x180    ; ISS=8, unrelated stream 7 held
+        jne     .bad
+        cmp     byte [fixture_hda_case],4
+        je      .no_run
+        cmp     byte [fixture_hda_case],7
+        je      .timeout
+        cmp     byte [fixture_hda_case],5
+        je      .fifo
+        cmp     byte [fixture_hda_case],6
+        jne     .delayed
+        mov     byte [rdx],0           ; DESE clears RUN in hardware
+        mov     byte [rdx+3],18h
+        ret
+.fifo:
+        mov     byte [rdx+3],8
+        ret
+.no_run:
+        mov     byte [rdx],0
+.timeout:
+        add     dword [r8+30h],12000
+        ret
+.legacy:
+        cmp     dword [r8+38h],0x80
+        jne     .bad
+        ; Legacy RUN can also latch late, with no FIFORDY.
+.delayed:
+        mov     byte [rdx],0
+        cmp     byte [fixture_hda_reads],1
+        je      .out
+        mov     byte [rdx],2
+        cmp     byte [fixture_hda_reads],3
+        jb      .out
+        mov     byte [rdx+3],20h
+.out:
+        ret
+.bad:
+        inc     dword [fixture_error]
+        ret
+
+; Same DP-only PCM path as the first user write. Use descriptor 8 here
+; and 4 in the rest of the fixture, independently of stream tag 3.
+fixture_hda_cases:
+        app_enter
+        lea     rax,[r14+0x180]
+        mov     [hda_stream],rax
+        mov     dword [r14+38h],0x80
+        lea     rdi,[.failures]
+.next:
+        mov     ebx,[rdi]
+        mov     [fixture_hda_case],bl
+        mov     dword [r14+30h],-2400
+        mov     byte [r14+0x183],0
+        call    fixture_dp_write
+        cmp     eax,FS_EIO
+        jne     .bad
+        cmp     byte [r14+0x180],0
+        jne     .bad
+        cmp     qword [hda_owner],0
+        jne     .bad
+        cmp     dword [r14+38h],0x80
+        jne     .bad
+        mov     ecx,5
+        call    hda_dp_control
+        cmp     eax,ebx
+        jne     .bad
+        mov     ecx,5
+        call    hda_dp_control
+        cmp     eax,ebx                ; reading a failure cannot clear it
+        jne     .bad
+        add     rdi,4
+        cmp     dword [rdi],0
+        jne     .next
+        cmp     byte [fixture_hda_reads],2
+        jne     .bad
+        mov     byte [fixture_hda_case],9
+        call    fixture_dp_write
+        cmp     eax,APP_EFAULT
+        jne     .bad
+        mov     ecx,5
+        call    hda_dp_control
+        cmp     eax,9
+        jne     .bad
+
+        mov     byte [fixture_hda_case],10
+        call    fixture_dp_write
+        cmp     eax,4
+        jne     .bad
+        cmp     byte [fixture_hda_reads],3
+        jne     .bad
+        cmp     dword [r14+38h],0x80
+        jne     .bad
+        mov     ecx,5
+        call    hda_dp_control
+        test    eax,eax
+        jnz     .bad
+        cmp     qword [hda_owner],42
+        jne     .bad
+        mov     qword [hda_owner],43
+        call    fixture_dp_write
+        cmp     eax,FS_EBUSY
+        jne     .bad
+        mov     ecx,5
+        call    hda_dp_control
+        cmp     eax,10
+        jne     .bad
+        cmp     qword [hda_owner],43
+        jne     .bad
+        mov     byte [r14+0x183],8     ; error after a successful start
+        call    pcm_pending
+        cmp     eax,FS_EIO
+        jne     .bad
+        mov     ecx,5
+        call    hda_dp_control
+        cmp     eax,0x020805
+        jne     .bad
+        cmp     qword [hda_owner],0
+        jne     .bad
+
+        mov     byte [fixture_hda_case],11
+        mov     dword [hda_controller_id],0x26688086
+        call    fixture_dp_write
+        cmp     eax,4
+        jne     .bad
+        cmp     byte [fixture_hda_reads],2
+        jne     .bad
+        mov     ecx,42
+        call    pcm_stop
+        test    eax,eax
+        jnz     .bad
+        cmp     dword [fixture_copies],9
+        jne     .bad
+        cmp     dword [fixture_error],0
+        jne     .bad
+        mov     byte [fixture_hda_case],0
+        mov     dword [fixture_copies],0
+        mov     dword [hda_controller_id],HDA_CNL_H
+        mov     dword [r14+38h],0
+        mov     dword [r14+30h],0
+        lea     rax,[r14+0x100]
+        mov     [hda_stream],rax
+        lea     rsi,[fixture_hda_ready]
+        call    com1_puts
+        app_leave
+        clc
+        ret
+.bad:
+        app_leave
+        stc
+        ret
+.failures:
+        dd 0x020001,0x000002,0x010003,0x000004,0x020805,0x001806,0x020007,0
 
 fixture_dp_pcm:
         sub     rsp,40
@@ -305,6 +492,10 @@ fixture_dp_pcm:
         call    fixture_dp_write
         cmp     eax,FS_EBUSY
         jne     .bad
+        mov     ecx,5
+        call    hda_dp_control
+        cmp     eax,8
+        jne     .bad
         ; The final AUX read advances to 0xffffffff. Only the wrap to
         ; zero below is a new frame since enabling audio presence.
         mov     dword [r14+0x70040],-2
@@ -346,6 +537,8 @@ fixture_dp_pcm:
         mov     eax,[pcm_volume_level]
         mov     [rsp+32],eax
         mov     dword [pcm_volume_level],10
+        call    fixture_hda_cases
+        jc      .bad
         call    fixture_dp_write
         cmp     eax,4
         jne     .bad

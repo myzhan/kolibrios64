@@ -516,7 +516,15 @@ def check(work, bin_dir):
         cmp     byte [fixture_in_test],0
         je      @f
         mov     byte [rdx+3],0
+        mov     byte [fixture_hda_reads],0
 @@:'''),
+        # Model the stream handshakes in the BAR, not the driver's
+        # decisions. The live QEMU controller bypasses these callbacks.
+        *((hda_path, f'mov     ecx,HDA_WAIT\n.{phase}:\n        test    byte [rdx]',
+           f'mov     ecx,HDA_WAIT\n        call    fixture_hda_reset\n.{phase}:\n        test    byte [rdx]')
+          for phase in ('stop', 'assert', 'release')),
+        (hda_path, '.running:\n        mov     eax,[rdx]',
+         '.running:\n        call    fixture_hda_run\n        mov     eax,[rdx]'),
         ('drivers/audio/volume.inc', 'call    app_copy_from_user', 'call    fixture_dp_copy'),
         # cfl_init runs before desktop_start_timer. Check the delay request
         # in the codec model without relying on the inactive LAPIC timer.
@@ -729,7 +737,7 @@ fixture_regs rb 0xc5000'''),
                 raise ValueError(log[log.index(b'CFL-REGISTERS-FAIL'):][:140])
             ready = (b'CFL-REGISTERS-OK', b'CFL-DISCOVERY-OK', b'CFL-SOURCE-OK', b'CFL-FRAMING-OK',
                      b'CFL-VBT-OK', b'CFL-AUX-OK', b'CFL-DDC-OK', b'CFL-DP-RECHECK-OK',
-                     b'CNP-LATE-AUDIO-OK')
+                     b'CNP-LATE-AUDIO-OK', b'CNP-STREAM-OK')
             return all(marker in log for marker in ready) and report(ppm)
         hw['wait_frame'](art, 'report', probe)
     auto.write_text('/PROGRAMS/VMODE.BIN "" 0\n')

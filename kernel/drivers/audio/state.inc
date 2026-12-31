@@ -87,6 +87,7 @@ hda_probed dd 0
 hda_codec dd 0
 hda_controller_id dd 0
 hda_controller_bdf dd 0
+hda_playback_fault dd 0              ; cached SYSTEM_HDA_DP 5, output only
 hda_codec_mask dd 0
 hda_dp_saved dd 0
 hda_dp_address dd 0

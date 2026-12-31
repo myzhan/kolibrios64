@@ -69,6 +69,8 @@ hda_dp_autostart:
 hda_dp_control:
         test    rcx,rcx
         jz      .query
+        cmp     rcx,5
+        je      .playback
         cmp     rcx,4
         je      .detail
         cmp     rcx,3
@@ -123,6 +125,11 @@ hda_dp_control:
         add     rsp,40
 .query:
         movzx   eax,byte [hda_dp_state]
+        ret
+.playback:
+        ; Read only the cached failure. Do not probe, acknowledge status
+        ; or disturb a running stream, even while DP is disabled.
+        mov     eax,[hda_playback_fault]
         ret
 .detail:
         sub     rsp,40
