@@ -40,25 +40,31 @@ def fixture(work):
     return program
 
 
-def check(work, bin_dir):
+def check(work, bin_dir, executable=None):
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     paths = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/TCC.BIN',
              '/LIB/MSGBOX.K64', SDK+'BUILD/E80.RSP')
     manifest = {p: f for p, f in files.items() if p in paths or p.startswith((SDK+'INCLUDE/', E80))}
-    # No preinstalled E80, helper binary or external ROM on the test disk.
-    required = set()
-    source = ROOT/'user/e80/upstream'
-    for file in source.rglob('*'):
-        if file.is_file():
-            relative = file.relative_to(source)
-            prefix = 'ORIGINAL/' if relative.as_posix()=='z80/macros.c' else ''
-            path = E80+prefix+str(relative).upper()
-            assert Path(manifest[path]).read_bytes()==file.read_bytes(), path
-            reference = ROOT.parent/'kolibrios/programs/emulator/e80'/relative
-            if reference.is_file():
-                assert reference.read_bytes()==file.read_bytes(), relative
-            required.add(path.encode())
-    assert len(required)==13
+    if executable is not None:
+        # A separate batch has already verified the compiler dependencies.
+        # Boot a clean guest with its output and no installed E80.
+        manifest = {p: f for p, f in manifest.items() if p in ('/PROGRAMS/RUN.BIN', '/LIB/MSGBOX.K64')}
+        manifest['/TEST.BIN'] = executable
+    else:
+        # No preinstalled E80, helper binary or external ROM on the test disk.
+        required = set()
+        source = ROOT/'user/e80/upstream'
+        for file in source.rglob('*'):
+            if file.is_file():
+                relative = file.relative_to(source)
+                prefix = 'ORIGINAL/' if relative.as_posix()=='z80/macros.c' else ''
+                path = E80+prefix+str(relative).upper()
+                assert Path(manifest[path]).read_bytes()==file.read_bytes(), path
+                reference = ROOT.parent/'kolibrios/programs/emulator/e80'/relative
+                if reference.is_file():
+                    assert reference.read_bytes()==file.read_bytes(), relative
+                required.add(path.encode())
+        assert len(required)==13
     program = fixture(work)
     manifest.update({'/KEYS.SNA': work/'keys.sna', '/BAD.SNA': work/'bad.sna'})
     disk = work/'disk.img'
@@ -66,19 +72,20 @@ def check(work, bin_dir):
     art = work/'vm'
     with setup['machine'](art, bin_dir, disk, memory=256):
         ui, run, line, binary = ktcc['compiler_session'](art, disk, timeout=60)
-        run('tcc @'+SDK.lower()+'build/e80.rsp -MD -o /test.bin')
-        line('TCC: /test.bin')
-        line('[Program exited] Status 0')
-        ui.key('esc')
-
         def read(path):
             return ktcc['Fat32'](disk.read_bytes(), long_names=True).read(path)
 
-        deps = set(read('/TEST.D').upper().split())
-        required.add((E80+'Z80/MACROS.C').encode())
-        assert required<=deps, required-deps
-        assert binary().startswith(b'K64APP01')
-        print('PASS guest KTCC E80 original frontend, key map, MsgBox, ROM and Z80 decoder tables')
+        if executable is None:
+            run('tcc @'+SDK.lower()+'build/e80.rsp -MD -o /test.bin')
+            line('TCC: /test.bin')
+            line('[Program exited] Status 0')
+            ui.key('esc')
+
+            deps = set(read('/TEST.D').upper().split())
+            required.add((E80+'Z80/MACROS.C').encode())
+            assert required<=deps, required-deps
+            assert binary().startswith(b'K64APP01')
+            print('PASS guest KTCC E80 original frontend, key map, MsgBox, ROM and Z80 decoder tables')
 
         def caption(frame):
             return runtime['caption_at'](frame,TITLE,250,168)

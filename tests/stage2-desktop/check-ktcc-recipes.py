@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild all SDK projects from the shipped response files on a clean guest."""
+"""Rebuild SDK projects from shipped response files with KTCC or the guest-built TinyCC."""
 import argparse
 from pathlib import Path
 import runpy
@@ -22,7 +22,7 @@ JPEG_TOOLS = {
 }
 
 
-def check(work, bin_dir):
+def check(work, bin_dir, tinycc=False):
     files = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
     files = {p.upper(): v for p, v in files.items()}
     basic = sdk['TINYBAS'].upper()
@@ -62,11 +62,41 @@ def check(work, bin_dir):
     # uppercased copies collides with mixed-case names from FAT snapshots.
     extra = {p: f for p, f in files.items() if p in libs or p in sources or p.startswith(BUILD) or
              (p.startswith((SDK, basic)) and p.endswith(('.H','.DEF')) and not p.startswith(SDK+'INCLUDE/'))}
+    total = len(projects)
+    if tinycc:
+        # The original frontend still needs aggregate initialization fixes
+        # (Clink), implicit long (SCC), C11 atomics (Kobra) and native
+        # library imports (Gears). Keep testing all four with installed KTCC.
+        for name in ('CLINK', 'SCC', 'KOBRA', 'GEARS'):
+            del projects[name]
     commands = [f'@{BUILD.lower()}{name.lower()}.rsp -MD -o /{name.lower()}.bin' for name in projects]
-    results = suite['run_batch'](work, bin_dir, extra, commands, memory=256)
+    compiler = 'KTCC'
+    if tinycc:
+        # Run only the initial build with the installed compiler. Build
+        # the rest from source with the resulting x86-64 TinyCC driver.
+        compiler = 'TinyCC'
+        extra[SDK+'LIB/LIBC.A'] = files[SDK+'LIB/LIBC.A']
+        commands = ['@'+BUILD.lower()+'tinycc.rsp -o /cc']+['!/cc '+cmd for cmd in commands]
+        # Exercise the fresh binary on an independent KPCK payload and
+        # round-trip the output of the original LZMA encoder.
+        extra['/FONT.KP'] = HERE/'fixtures/tahoma.kp'
+        commands += ['!/kpack.bin -d /font.kp /font', '!/kpack.bin /font /new.kp',
+                     '!/kpack.bin -d /new.kp /copy']
+    results = suite['run_batch'](work, bin_dir, extra, commands, memory=384 if tinycc else 256)
+    if tinycc:
+        code, log = results.pop(0)
+        assert code == 0, (code,log)
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
+    if tinycc:
+        stock = runpy.run_path(str(HERE/'check-kpack.py'))
+        runs = results[len(projects):]
+        assert len(runs) == 3 and all(rc == 0 for rc,_ in runs), runs
+        results = results[:len(projects)]
+        raw = stock['unpack'](fs.read('/FONT.KP'))
+        assert raw == fs.read('/FONT') == fs.read('/COPY') == stock['unpack'](fs.read('/NEW.KP'))
+        print('PASS TinyCC-built KPack, stock input and independent round trip')
     images = set()
-    for name, (code, log) in zip(projects, results):
+    for name, (code, log) in zip(projects, results, strict=True):
         assert code == 0, (name, code, log)
         image = fs.read('/'+name+'.BIN')
         assert image.startswith(b'K64APP01') and image not in images, name
@@ -75,12 +105,19 @@ def check(work, bin_dir):
         for unit in projects[name]:
             assert unit.encode() in deps, (name, unit, deps[:500])
         print('PASS', name, len(projects[name]), 'original C units', len(image), 'bytes')
-    print('PASS guest KTCC response files', len(images), 'distinct native programs')
+    print('PASS guest', compiler, 'response files', len(images), 'of', total, 'distinct native programs')
+    if tinycc:
+        app = work/'emulator.bin'
+        app.write_bytes(fs.read('/E80.BIN'))
+        # Keep the monitor socket short even under a long macOS TMPDIR.
+        with tempfile.TemporaryDirectory(prefix='k64-e80-run.', dir='/tmp') as tmp:
+            runpy.run_path(str(HERE/'check-ktcc-e80.py'))['check'](Path(tmp), bin_dir, app)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT/'build/fasm2')
+    parser.add_argument('--tinycc', action='store_true', help='use the original driver built inside the guest')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-recipes.') as tmp:
-        check(Path(tmp), args.bin_dir.resolve())
+        check(Path(tmp), args.bin_dir.resolve(), args.tinycc)
