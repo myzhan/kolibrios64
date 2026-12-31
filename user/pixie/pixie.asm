@@ -194,6 +194,9 @@ include '../common/native-calls.inc'
 cmm_call = native_call
 cmm_ticks = clock_ticks
 include '../common/ini.inc'
+INI_LONG_VALUES = PROCESS_PATH_BYTES
+include '../common/ini-edit.inc'
+include '../common/fileio.inc'
 TEXT_CYRILLIC_UTF8 = 1
 include '../common/text.inc'
 font = video_font

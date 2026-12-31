@@ -17,8 +17,6 @@ enum { LIST = 0x313031, BORDER = 0x121212, TEXT = 0xadaead, BRIGHT = 0xeeeeee,
 
 #define OS(n,a,b,c,d) cmm_call((n),(long)(a),(long)(b),(long)(c),(long)(d))
 
-static const char settings[] = "/SETTINGS/PIXIE.INI";
-static const char settings_prefix[] = "[Pixie]\nlast_folder=";
 char work_folder[PATH], remove_path[PATH];
 addr buf;
 word files_mas[CAPACITY];
@@ -145,6 +143,12 @@ void select_row(dword row) {
 }
 
 
+long launch_tool(const char *original, const char *legacy, const char *argument) {
+    qword entry[8];
+    const char *path=OS(SYS_STAT,original,entry,0,0)==-3 ? legacy : original;
+    return OS(SYS_PROCESS,SPAWN_CHECKED,path,argument,0);
+}
+
 void EventStopPlaying()
 {
     queued = NO_TRACK;
@@ -224,7 +228,7 @@ int EventCheckSongFinished()
             queued = NO_TRACK;
             return 1;
         }
-        player_run_id = OS(SYS_PROCESS, SPAWN_CHECKED, "/PROGRAMS/AC97SND.BIN", argument, 0);
+        player_run_id = launch_tool("/SYS/MEDIA/AC97SND", "/PROGRAMS/AC97SND.BIN", argument);
         IF (player_run_id > 0) {
             current_playing_file_n = queued;
             select_row(current_playing_file_n);
@@ -284,7 +288,7 @@ void EventShowTagInfo() {
     char path[PATH];
     full_path(list.cur_y, path);
     IF (length((addr)name) >= 4 && compare((addr)name + length((addr)name) - 4, (addr)".mp3") == 0) {
-        IF (OS(SYS_PROCESS, SPAWN_CHECKED, "/PROGRAMS/MP3INFO.BIN", path, 0) > 0) return;
+        IF (launch_tool("/SYS/MEDIA/MP3INFO", "/PROGRAMS/MP3INFO.BIN", path) > 0) return;
     }
     qword record[8];
     IF (OS(SYS_STAT, path, record, 0, 0)) { status = "Could not read file information"; return; }
@@ -531,7 +535,7 @@ void click(dword point) {
         else IF (x >= 184 && x < 207) EventRepeatClick();
         else IF (x >= 207 && x < 231) EventShuffleClick();
         else IF (x >= 258 && x < 280) EventFileDialogOpen();
-        else IF (x >= 288 && x < 310) OS(SYS_PROCESS, SPAWN_CHECKED, "/PROGRAMS/VOLUME.BIN", 0, 0);
+        else IF (x >= 288 && x < 310) launch_tool("/SYS/@VOLUME", "/PROGRAMS/VOLUME.BIN", 0);
     } else IF (y >= HEADER && y < height() - FOOTER) {
         IF (list.count > ROWS && x >= WIDTH - 9) {
             int thumb=thumb_size();

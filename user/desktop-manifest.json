@@ -1287,6 +1287,7 @@
     "/PROGRAMS/MP3INFO.BIN": "build/user-mp3info/mp3info.bin",
     "/SYS/MEDIA/MP3INFO": "build/user-mp3info/mp3info.bin",
     "/PROGRAMS/AC97SND.BIN": "build/user-ac97snd/ac97snd.bin",
+    "/SYS/MEDIA/AC97SND": "build/user-ac97snd/ac97snd.bin",
     "/PROGRAMS/LISTPLAY.BIN": "build/user-listplay/listplay.bin",
     "/SYS/MEDIA/LISTPLAY": "build/user-listplay/listplay.bin",
     "/PROGRAMS/STARTMUS.BIN": "build/user-startmus/startmus.bin",

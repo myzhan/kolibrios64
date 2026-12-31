@@ -1,3 +1,8 @@
+static const char app_ini[] = "/SYS/SETTINGS/APP.INI";
+static const char settings[] = "/SETTINGS/PIXIE.INI";
+static const char settings_prefix[] = "[Pixie]\nlast_folder=";
+static char config[65536];
+
 char *store_number(char *out, const char *key, dword value) {
     dword size = length((addr)key);
     memcpy(out, key, size);
@@ -14,6 +19,24 @@ void SaveIniConfig() {
     char content[PATH + 128];
     dword n = sizeof(settings_prefix) - 1, size = length(#work_folder);
     remember_position();
+    // APP.INI is shared. Reload at exit, patch only our section and
+    // publish once. Never overwrite a partial read or fall back on EIO.
+    int count = (int)load_bounded(app_ini,config,sizeof config);
+    IF (count != -3) {
+        IF (count < 0) return;
+        count = ini_store(config,"Pixie","last_folder",count,work_folder,sizeof config);
+        const char *keys[] = {"window_mode","win_x_normal","win_y_normal","win_x_small","win_y_small"};
+        dword values[] = {window_mode,window_x[0],window_y[0],window_x[1],window_y[1]};
+        FOR (int i=0; i<5 && count>=0; i++) {
+            char value[12];
+            char *end = store_number(value,"",values[i]);
+            end[-1] = 0;
+            count = ini_store(config,"Pixie",keys[i],count,value,sizeof config);
+        }
+        IF (count>0) OS(SYS_MUTATE,0,app_ini,config,count);
+        return;
+    }
+    // Preserve the private LF-delimited format of older K64 disks.
     memcpy(content, settings_prefix, n);
     memcpy(content + n, work_folder, size);
     n += size;
@@ -44,14 +67,13 @@ void LoadIniConfig(char folder[PATH]) {
     window_y[0] = 90;
     // Clamp to the current lower-right corner on first use.
     window_x[1] = window_y[1] = 65535;
-    char content[PATH + 128];
-    long fd = OS(SYS_OPEN, settings, 0, 0, 0);
-    IF (fd < 0) return;
-    int got = (int)OS(SYS_READ, fd, content, sizeof(content), 0);
-    OS(SYS_CLOSE, fd, 0, 0, 0);
+    char *content = config;
+    int got = (int)load_bounded(app_ini,config,sizeof config);
+    int legacy = got == -3;
+    IF (legacy) got = (int)load_bounded(settings,config,sizeof config);
     IF (got <= 0) return;
     pixie_setting(content, (dword)got, "last_folder", folder, PATH);
-    window_mode = load_number(content, got, "compact", 0) == 1;
+    window_mode = load_number(content, got, legacy ? "compact" : "window_mode", 0) == 1;
     window_x[0] = load_number(content, got, "win_x_normal", window_x[0]);
     window_y[0] = load_number(content, got, "win_y_normal", window_y[0]);
     window_x[1] = load_number(content, got, "win_x_small", window_x[1]);

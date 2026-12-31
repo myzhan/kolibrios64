@@ -5,6 +5,8 @@ extern long delete_file(const char *path, long generation);
 extern dword modifiers();
 extern long window_origin(dword size);
 extern int pixie_setting(const char *ini, dword size, const char *key, char *out, dword capacity);
+extern long load_bounded(const char *, char *, long);
+extern int ini_store(char *, const char *, const char *, int, const char *, int);
 extern long key_event();
 extern dword click_event();
 extern qword pointer_event(), drag_pointer(), work_area();

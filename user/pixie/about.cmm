@@ -2,7 +2,7 @@
 // title bar and event queue so the playlist keeps advancing underneath.
 void EventShowAbout() {
     IF (about_pid>0 && child_status(about_pid)==BUSY) return;
-    about_pid=OS(SYS_PROCESS,SPAWN_CHECKED,"/PROGRAMS/PIXIE.BIN","--about",0);
+    about_pid=launch_tool("/SYS/MEDIA/PIXIE","/PROGRAMS/PIXIE.BIN","--about");
     IF (about_pid<0) { about_pid=0; status="Could not open help"; }
 }
 
