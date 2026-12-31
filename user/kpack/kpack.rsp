@@ -1,0 +1,7 @@
+-Werror
+-I/kolibrios/develop/tcc/kpack
+/kolibrios/develop/tcc/kpack/kpack.c
+/kolibrios/develop/tcc/kpack/lzmaencoder.c
+/kolibrios/develop/tcc/kpack/matchfinder.c
+/kolibrios/develop/tcc/kpack/rangecoder.c
+-lbox_lib

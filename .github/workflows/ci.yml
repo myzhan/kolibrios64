@@ -140,6 +140,7 @@ jobs:
             /programs/fs/minizip/
             /programs/media/Beat/
             /programs/other/tte/
+            /programs/other/kpack/kerpack_linux/lzma_c/
             /programs/fs/unzip60/
             /programs/media/qr_tool/
             /programs/develop/ktcc/source/
