@@ -177,6 +177,7 @@ jobs:
             /programs/other/PasswordGen/passwordgen.c
             /programs/other/graph/branches/tcc_current/
             /programs/other/Weather/weather.c
+            /programs/other/Weather/json/
             /programs/other/TinyHashView/thashview.c
             /programs/media/qr_tool/qr_tool.c
             /programs/develop/ktcc/libc.obj/samples/clayer/msgbox.c

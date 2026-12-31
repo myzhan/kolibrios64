@@ -1,0 +1,10 @@
+-Werror
+-DK64_HTTP_EXTERNAL
+-DK64_LIBIMG_EXTERNAL
+-Dhttp_get=weather_get
+-Dmain=weather_main
+/kolibrios/develop/tcc/weather/weather.c
+/kolibrios/develop/tcc/weather/json/json.c
+/kolibrios/develop/tcc/weather/k64.c
+-lhttp
+-limg

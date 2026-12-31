@@ -25,6 +25,8 @@ ORIGINALS = (
     ('develop/obj2def', SDK+'OBJ2DEF/', 'main.c epep/epep.h'),
     ('demos/kmatrix', SDK+'KMATRIX/', 'main.c'),
     ('other/man2html', SDK+'MAN2HTML/', 'man2html.c abbrev.c cgibase.c strdefs.c defs.h'),
+    ('other/Weather', SDK+'WEATHER/', 'weather.c json/json.c json/json.h'),
+    ('other/TinyHashView', SDK+'THASHVIEW/', 'thashview.c'),
 )
 
 
@@ -48,17 +50,30 @@ def check(upstream, ramdisk):
     read = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))['Fat32']
     disk = read(ramdisk.read_bytes(), long_names=True)
     totals = Counter()
+    redacted = 0
     projects = (*ORIGINALS, tinybas_project(upstream, disk))
     for directory, folder, names in projects:
         for name in names.split():
             path = (folder+name).upper()
             original = (upstream/'programs'/directory/name).read_bytes()
+            if path == SDK+'WEATHER/WEATHER.C':
+                # Only replace the example inside the second block comment.
+                # Never include its value in the repository, image or log.
+                notice, _, rest = original.partition(b'*/')
+                prefix, end, body = rest.partition(b'*/')
+                prefix, count = re.subn(rb'("Token": ")[0-9a-fA-F]{32}"',
+                                        rb'\g<1>OFFLINE_EXAMPLE_NO_API_KEY_00000"', prefix)
+                if not prefix.lstrip().startswith(b'/*') or not end or count != 1:
+                    raise ValueError('Unexpected Weather example comment')
+                original = notice + b'*/' + prefix + end + body
+                redacted += 1
+                print('PASS Weather example redacted, executable source unchanged')
             if (ROOT/manifest[path]).read_bytes() != original:
                 raise ValueError(f'Local source differs from {directory}/{name}')
             if disk.read(path) != original:
                 raise ValueError(f'Packaged source differs at {path}')
             totals[Path(name).suffix] += 1
-        print('PASS', directory, len(names.split()), 'original files')
+        print('PASS', directory, len(names.split()), 'verified files')
     # Clink's three libraries ship an identical notice. Obj2Def uses
     # a different EPEP revision and ships its own adjacent license.
     for tool, libs in [('clink', ('cdict','cvec','epep')), ('obj2def', ('epep',))]:
@@ -67,7 +82,12 @@ def check(upstream, ramdisk):
             notice = (upstream/'programs/develop'/tool/lib/'LICENSE').read_bytes()
             if disk.read(path) != notice or (ROOT/manifest[path]).read_bytes() != notice:
                 raise ValueError(f'License differs for {tool}/{lib}')
-    print(f"PASS {sum(totals.values())} unchanged files in {len(projects)} SDK projects "
+    notice = (upstream/'programs/other/Weather/json/LICENSE').read_bytes()
+    path = SDK+'WEATHER/JSON/LICENSE'
+    if disk.read(path) != notice or (ROOT/manifest[path]).read_bytes() != notice:
+        raise ValueError('License differs for Weather/json')
+    print(f"PASS {sum(totals.values())-redacted} unchanged files and {redacted} redacted "
+          f"in {len(projects)} SDK projects "
           f"({totals['.c']} C sources and {totals['.h']} headers)")
 
 
