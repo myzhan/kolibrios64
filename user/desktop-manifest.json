@@ -585,6 +585,8 @@
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/TIME.H": "user/ktcc/include/time.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/STRING.H": "user/ktcc/include/string.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/STRINGS.H": "user/ktcc/include/strings.h",
+    "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/TYPES.H": "user/ktcc/include/sys/types.h",
+    "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/UTIME.H": "user/ktcc/include/utime.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/UNISTD.H": "user/ktcc/include/unistd.h",
     "/PROGRAMS/KTERM.BIN": "build/user-kterm/kterm.bin",
     "/KOLIBRIOS/UTILS/KTERM/KTERM": "build/user-kterm/kterm.bin",

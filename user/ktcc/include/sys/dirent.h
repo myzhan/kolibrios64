@@ -4,12 +4,10 @@
 #define _DIRENT_H_
 
 #include <sys/dir.h>
-#include <stddef.h>
+#include <sys/types.h>
 
 #define IS_FOLDER 16
 #define IS_FILE   0
-
-typedef unsigned ino_t;
 
 struct dirent {
     ino_t d_ino;           //File serial number.

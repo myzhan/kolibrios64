@@ -2,14 +2,7 @@
 #define K64_SYS_STAT_H
 
 #include <sys/dirent.h>
-#include <time.h>
-
-typedef unsigned mode_t;
-typedef unsigned dev_t;
-#ifndef K64_OFF_T
-#define K64_OFF_T
-typedef long off_t;
-#endif
+#include <sys/types.h>
 
 #define S_IFMT  0170000
 #define S_IFREG 0100000

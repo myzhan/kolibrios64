@@ -1483,7 +1483,7 @@ int sprintf(char *,const char *,...);
     directory = '#define NULL ((void *)0)\ntypedef unsigned long size_t;\n'
     # fstat/isatty inspect live FILE flags, including redirected standard streams.
     directory += file_types + streams[:streams.index('/* Export the objects')]
-    for header in ('sys/dir.h','sys/dirent.h','time.h','sys/stat.h','unistd.h'):
+    for header in ('time.h','sys/types.h','sys/dir.h','sys/dirent.h','sys/stat.h','unistd.h','utime.h'):
         directory += re.sub(r'^#include .*$', '', (app/'include'/header).read_text(), flags=re.M)
     native = (app.parent/'common/dirent.h').read_text()
     directory += native[native.index('typedef struct'):native.index('_Static_assert')]

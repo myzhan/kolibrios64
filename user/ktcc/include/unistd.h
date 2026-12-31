@@ -1,13 +1,8 @@
 #ifndef K64_UNISTD_H
 #define K64_UNISTD_H
-#include <stddef.h>
 #include <sys/dir.h>
+#include <sys/types.h>
 
-typedef long ssize_t;
-#ifndef K64_OFF_T
-#define K64_OFF_T
-typedef long off_t;
-#endif
 #define STDIN_FILENO 0
 #define STDOUT_FILENO 1
 #define STDERR_FILENO 2

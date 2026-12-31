@@ -162,6 +162,43 @@ int stat(const char *name,struct stat *out) {
     return stat_path(path,directory,0,0,out);
 }
 
+/* The BDFE time ABI stores a binary UTC date and time, with years in
+   the FAT range. Pack both before submitting a single masked update. */
+static int bdfe_store_time(unsigned char *out,time_t stamp) {
+    struct tm tm;
+    if(!gmtime_r(&stamp,&tm) || tm.tm_year<80 || tm.tm_year>207) {
+        errno=EOVERFLOW;
+        return -1;
+    }
+    out[0]=tm.tm_sec;
+    out[1]=tm.tm_min;
+    out[2]=tm.tm_hour;
+    out[4]=tm.tm_mday;
+    out[5]=tm.tm_mon+1;
+    out[6]=tm.tm_year+1900;
+    out[7]=(tm.tm_year+1900)>>8;
+    return 0;
+}
+
+int utime(const char *name,const struct utimbuf *times) {
+    char path[PATH_MAX];
+    unsigned char info[32]={0};
+    if(!name) { errno=EFAULT; return -1; }
+    if(!*name) { errno=ENOENT; return -1; }
+    int directory;
+    if(__k64_resolve_path(path,name,&directory)<0) return -1;
+    if(directory) {
+        struct stat s;
+        if(stat_path(path,1,0,0,&s)<0) return -1;
+    }
+    time_t at=times?times->actime:time(NULL);
+    time_t mt=times?times->modtime:at;
+    if(bdfe_store_time(info+16,at)<0 || bdfe_store_time(info+24,mt)<0) return -1;
+    /* SET_BDFE, accessed and modified only. Keep attributes and creation. */
+    long rc=k64_call6(11,35,(long)path,(long)info,sizeof info,0,4|8);
+    return rc?fs_error(rc):0;
+}
+
 /* Newlib's KolibriOS access() uses existence for X_OK. DOS entries have
    no separate execute bit. Check the writable flag without opening a file
    for output, truncating it, or changing the caller's working directory. */
