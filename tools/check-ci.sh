@@ -632,6 +632,7 @@ run_qemu_desktop() {
     run_check editing-paths python3 -B tests/stage2-desktop/check-editing-paths.py --bin-dir "$bin"
     run_check cmm-files-paths python3 -B tests/stage2-desktop/check-cmm-files-paths.py --bin-dir "$bin"
     run_check capture-paths python3 -B tests/stage2-desktop/check-capture-paths.py --bin-dir "$bin"
+    run_check image-conversion-paths python3 -B tests/stage2-desktop/check-image-conversion-paths.py --bin-dir "$bin"
     run_check image-editor-paths python3 -B tests/stage2-desktop/check-image-editor-paths.py --bin-dir "$bin"
     run_check color-media-paths python3 -B tests/stage2-desktop/check-color-media-paths.py --bin-dir "$bin"
     run_check passwordgen-paths python3 -B tests/stage2-desktop/check-passwordgen-paths.py --bin-dir "$bin"

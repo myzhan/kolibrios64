@@ -71,6 +71,7 @@ UTILITIES = {
     'capture-paths': ['SCRSHOOT', 'EASYSHOT'],
 }
 MEDIA_C = {
+    'image-conversion-paths': ['IMG_TRANSFORM', 'ZSEA'],
     'image-editor-paths': ['ICONEDIT', 'ANIMAGE'],
     'color-media-paths': ['PIXIE', 'PALITRA', 'FILLSCR'],
     'passwordgen-paths': ['PASSWORDGEN'],
