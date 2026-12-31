@@ -72,9 +72,11 @@ BLK_FLOPPY_BYTES = 80 * 2 * 18 * 512
 BLK_RAMDISK_SPLIT_BYTES = 36 * 1024 * 1024
 BLK_RAMDISK_CHUNK_BYTES = 4 * 1024 * 1024
 ; Image size selects the tail layout without changing BootInfo v1.
-; All previously valid split disks keep their 4 MiB boundaries.
+; Keep 4 MiB tails through 64 MiB and 8 MiB tails through 92 MiB.
 BLK_RAMDISK_SMALL_LIMIT = 64 * 1024 * 1024
 BLK_RAMDISK_LARGE_CHUNK = 8 * 1024 * 1024
+BLK_RAMDISK_LARGE_LIMIT = 92 * 1024 * 1024
+BLK_RAMDISK_EXTENDED_CHUNK = 16 * 1024 * 1024
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ; PCI configuration space access, the frozen CF8/CFC mechanism

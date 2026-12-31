@@ -94,7 +94,7 @@ def main():
         image = args.bin_dir.resolve() / 'KolibriOS64.img'
         drive = f'file={image},format=raw,snapshot=on'
     # A packaged EFI disk may be supplied without a separate RAM image.
-    memory = runner['desktop_memory_mib'](args.ramdisk.stat().st_size) if args.ramdisk else 192
+    memory = runner['desktop_memory_mib'](args.ramdisk.stat().st_size) if args.ramdisk else 256
     config = SimpleNamespace(qemu='qemu-system-x86_64', mem=256 if args.resize else memory, cpu='qemu64,+popcnt',
                              desktop=True, display='none', disk=None)
     if args.ktcc_mbedtls:

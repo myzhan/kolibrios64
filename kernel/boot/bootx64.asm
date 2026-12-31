@@ -419,6 +419,9 @@ if ~ defined K64_SMOKE_TEST
         cmp     qword [ramdisk_size], K64_RAMDISK_SMALL_LIMIT
         jbe     .chunk_read_size
         mov     eax, K64_RAMDISK_LARGE_CHUNK
+        cmp     qword [ramdisk_size], K64_RAMDISK_LARGE_LIMIT
+        jbe     .chunk_read_size
+        mov     eax, K64_RAMDISK_EXTENDED_CHUNK
 .chunk_read_size:
         cmp     r14, rax
         cmovb   rax, r14
@@ -2349,6 +2352,9 @@ proc load_boot_ramdisk uses r12 r13 r14
         cmp     qword [ramdisk_size], K64_RAMDISK_SMALL_LIMIT
         jbe     .chunk_pages
         mov     r14d, K64_RAMDISK_LARGE_CHUNK / PAGE_SIZE
+        cmp     qword [ramdisk_size], K64_RAMDISK_LARGE_LIMIT
+        jbe     .chunk_pages
+        mov     r14d, K64_RAMDISK_EXTENDED_CHUNK / PAGE_SIZE
 .chunk_pages:
         cmp     r12, r14
         cmovb   r14, r12
@@ -2409,7 +2415,7 @@ fid_guid        db EFI_FILE_INFO_ID
 
 if ~ defined K64_SMOKE_TEST
 ramdisk_path du '\EFI\RAMDISK.IMG', 0
-msg_ramdisk_invalid du 'RAMDISK.IMG must be sector-aligned and at most 92 MiB', 0
+msg_ramdisk_invalid du 'RAMDISK.IMG must be sector-aligned and at most 148 MiB', 0
 end if
 
 kernel_file_path du '\EFI\KERNEL64.BIN', 0

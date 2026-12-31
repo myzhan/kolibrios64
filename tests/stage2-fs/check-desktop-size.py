@@ -14,7 +14,8 @@ MIB = 1024**2
 
 def check():
     memory = runpy.run_path(str(ROOT/'tools/run-qemu-debug.py'))['desktop_memory_mib']
-    for size, expected in ((0,128), (50,128), (51,160), (80,160), (81,192), (84,192), (92,192)):
+    for size, expected in ((0,128), (50,128), (51,160), (80,160), (81,192), (84,192), (92,192),
+                           (100,192), (101,224), (128,224), (129,256), (148,256)):
         assert memory(size*MIB) == expected, size
     assert memory(80*MIB+1) == 192
     assert len(build()[0]) == 34*MIB
@@ -36,10 +37,12 @@ def check():
         del image, disk
 
         manifest.update({f'/B{i}': source for i in range(24)})
-        assert builder['BOOT_LIMIT_MIB'] == 92
+        assert builder['BOOT_LIMIT_MIB'] == 148
         assert 64*MIB < len(build(manifest=manifest)[0]) < 92*MIB
         manifest.update({f'/B{i}': source for i in range(24,44)})
         assert len(build(manifest=manifest)[0]) == 92*MIB
+        manifest.update({f'/B{i}': source for i in range(44,99)})
+        assert len(build(manifest=manifest)[0]) == 148*MIB
         manifest['/OVER'] = source
         try:
             build(manifest=manifest)
@@ -52,7 +55,7 @@ def check():
         disk = Fat32(image, long_names=True)
         free = sum(disk.fat_entry(c) == 0 for c in range(2, disk.clusters+2))
         assert free * disk.cluster_bytes >= 9*MIB
-        assert len(image) > 92*MIB
+        assert len(image) > 148*MIB
         for args in ({'data_reserve_bytes': -1}, {'data_reserve_bytes': 0, 'size_mib': 34}):
             try:
                 build(**args)

@@ -296,7 +296,7 @@ def boot(work, target, mode, missing_ram=False):
 
 
 def check(work, image, qemu, ramdisk=None):
-    limit = 92 * 1024 * 1024
+    limit = 148 * 1024 * 1024
     check_size = installer['check_ramdisk_size']
     check_size(64 * 1024 * 1024 + 512)
     check_size(limit)

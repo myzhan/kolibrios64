@@ -822,7 +822,11 @@ def desktop_memory_mib(ramdisk_bytes):
     """Test the OVMF guest in 32 MiB steps as the desktop RAM disk grows."""
     if ramdisk_bytes <= 50 << 20:
         return 128
-    return 160 if ramdisk_bytes <= 80 << 20 else 192
+    if ramdisk_bytes <= 80 << 20:
+        return 160
+    if ramdisk_bytes <= 100 << 20:
+        return 192
+    return 224 if ramdisk_bytes <= 128 << 20 else 256
 
 
 def make_esp(art, bin_dir):

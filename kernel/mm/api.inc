@@ -466,9 +466,11 @@ MM_BOOTINFO_FLAG_RAMDISK_SPLIT = 0x40
 MM_RAMDISK_SPLIT_BYTES       = 36 * 1024 * 1024
 MM_RAMDISK_CHUNK_BYTES = 4 * 1024 * 1024
 ; Image size selects the tail layout without changing BootInfo v1.
-; All previously valid split disks keep their 4 MiB boundaries.
+; Keep 4 MiB tails through 64 MiB and 8 MiB tails through 92 MiB.
 MM_RAMDISK_SMALL_LIMIT = 64 * 1024 * 1024
 MM_RAMDISK_LARGE_CHUNK = 8 * 1024 * 1024
+MM_RAMDISK_LARGE_LIMIT = 92 * 1024 * 1024
+MM_RAMDISK_EXTENDED_CHUNK = 16 * 1024 * 1024
 MM_BOOTINFO_FLAG_KNOWN       = 0x7F
 MM_BOOTINFO_RESERVED_QWORDS = 7
 

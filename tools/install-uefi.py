@@ -67,8 +67,8 @@ def check_loader(efi):
 
 
 def check_ramdisk_size(size):
-    # Match K64_BOOT_RAMDISK_MAX, including images using the large tail chunks.
-    require(0 < size <= 92*MIB and not size % 512, 'invalid RAM disk size')
+    # Match K64_BOOT_RAMDISK_MAX, including 16 MiB tail chunks.
+    require(0 < size <= 148*MIB and not size % 512, 'invalid RAM disk size')
 
 
 def check_payloads(files):
@@ -90,7 +90,8 @@ def check_payloads(files):
 def extract(image, sha256=None):
     with image.open('rb') as stream:
         info = os.fstat(stream.fileno())
-        require(stat.S_ISREG(info.st_mode) and 512 <= info.st_size <= 160*MIB,
+        # Allow a 148 MiB RAM disk, a 64 MiB kernel and the outer FAT volume.
+        require(stat.S_ISREG(info.st_mode) and 512 <= info.st_size <= 224*MIB,
                 'expected a regular KolibriOS64.img file')
         data = stream.read(info.st_size+1)
     require(len(data) == info.st_size, 'image size changed during read')

@@ -35,7 +35,7 @@ blk_ramdisk_span:
         jb      .head_limit
         ; Select the same tail layout as EFI and MM. R10 limits a
         ; transfer to the current extent even across nonadjacent pages.
-if BLK_RAMDISK_CHUNK_BYTES <> (1 shl 22) | BLK_RAMDISK_LARGE_CHUNK <> (1 shl 23)
+if BLK_RAMDISK_CHUNK_BYTES <> (1 shl 22) | BLK_RAMDISK_LARGE_CHUNK <> (1 shl 23) | BLK_RAMDISK_EXTENDED_CHUNK <> (1 shl 24)
         err 'RAM disk tail chunk shifts must match BootInfo'
 end if
         mov     eax, ecx
@@ -48,9 +48,16 @@ end if
         mov     r11d, BLK_RAMDISK_CHUNK_BYTES
         jmp     .tail
 .large:
+        cmp     qword [blk_ramdisk_bytes], BLK_RAMDISK_LARGE_LIMIT
+        ja      .extended
         shr     eax, 23
         and     r10d, BLK_RAMDISK_LARGE_CHUNK - 1
         mov     r11d, BLK_RAMDISK_LARGE_CHUNK
+        jmp     .tail
+.extended:
+        shr     eax, 24
+        and     r10d, BLK_RAMDISK_EXTENDED_CHUNK - 1
+        mov     r11d, BLK_RAMDISK_EXTENDED_CHUNK
 .tail:
         sub     r11d, r10d
         push    r11

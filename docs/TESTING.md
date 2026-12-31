@@ -33,7 +33,7 @@ UEFI 引导器加载 64 位内核，传递固件内存图和显示信息。内�
 K64_NATIVE_TEST=1 OUTDIR=build/test-bin ./build_fasm2.sh
 ```
 
-构建会生成普通内核、FAT32 的 `disk.img`、`disk-big.img`、`disk-app.img`、`disk-desktop.img` 和 `build/native-test/disk.img`。桌面盘从 42 MiB 起按簇占用自动扩容，上限 92 MiB。UEFI 优先申请连续内存。分段加载时，首段为 36 MiB，后续最多七段。总容量不超过 64 MiB 时每段 4 MiB，更大时每段 8 MiB，末段按实际长度读取。QEMU 常规测试按启动盘字节数分配客机内存。50 MiB 及以下用 128 MiB，超过 50 MiB 至 80 MiB 用 160 MiB，更大的盘用 192 MiB。仅有封装镜像时使用 192 MiB。低内存 GOP 回退验证固定用 160 MiB 客机和 80 MiB 开发盘，仅装入启动面板、运行对话框、VMODE、CROPFLAT 和设置，确保 4K 内存申请失败后还能切至 1080p。缩放和编译模块测试使用 256 MiB。`python3 tests/stage2-fs/check-desktop-size.py` 检查默认容量、显式容量、自动扩容和引导上限。自动扩容时保留 6 MiB 加 65 KiB，供两份壁纸和设置写入。打包检查验证至少能容纳两份带头部的壁纸。基础文件系统布局测试仍使用 34 MiB 的固定几何参数。APP 检查生成 QEMU 诊断所用的 CHIP-8 模型证据。各 QEMU 用例都应从生成的镜像复制一份独立磁盘，复验写入用例时需要重新复制。
+构建会生成普通内核、FAT32 的 `disk.img`、`disk-big.img`、`disk-app.img`、`disk-desktop.img` 和 `build/native-test/disk.img`。桌面盘从 42 MiB 起按簇占用自动扩容，上限 148 MiB。UEFI 优先申请连续内存。分段加载时，首段为 36 MiB，后续最多七段。总容量不超过 64 MiB 时每段 4 MiB，超过 64 MiB 至 92 MiB 时每段 8 MiB，超过 92 MiB 时每段 16 MiB，末段按实际长度读取。QEMU 常规测试按启动盘字节数分配客机内存。50 MiB 及以下用 128 MiB，超过 50 MiB 至 80 MiB 用 160 MiB，超过 80 MiB 至 100 MiB 用 192 MiB，超过 100 MiB 至 128 MiB 用 224 MiB，更大的盘用 256 MiB。仅有封装镜像时使用 256 MiB。低内存 GOP 回退验证固定用 160 MiB 客机和 80 MiB 开发盘，仅装入启动面板、运行对话框、VMODE、CROPFLAT 和设置，确保 4K 内存申请失败后还能切至 1080p。缩放和编译模块测试使用 256 MiB。`python3 tests/stage2-fs/check-desktop-size.py` 检查默认容量、显式容量、自动扩容和引导上限。自动扩容时保留 6 MiB 加 65 KiB，供两份壁纸和设置写入。打包检查验证至少能容纳两份带头部的壁纸。基础文件系统布局测试仍使用 34 MiB 的固定几何参数。APP 检查生成 QEMU 诊断所用的 CHIP-8 模型证据。各 QEMU 用例都应从生成的镜像复制一份独立磁盘，复验写入用例时需要重新复制。
 
 ## GitHub Actions
 

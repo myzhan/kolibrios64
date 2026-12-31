@@ -649,6 +649,9 @@ if defined K64_RUNTIME
         cmp     qword [rdi + MM_BOOTINFO.initramfs_size], MM_RAMDISK_SMALL_LIMIT
         jbe     .count_tail_slots
         mov     ecx, MM_RAMDISK_LARGE_CHUNK
+        cmp     qword [rdi + MM_BOOTINFO.initramfs_size], MM_RAMDISK_LARGE_LIMIT
+        jbe     .count_tail_slots
+        mov     ecx, MM_RAMDISK_EXTENDED_CHUNK
 .count_tail_slots:
         lea     eax, [rax + rcx - 1]
         xor     edx, edx
@@ -780,6 +783,9 @@ if defined K64_RUNTIME
         cmp     r9, MM_RAMDISK_SMALL_LIMIT
         jbe     .check_split
         mov     r15d, MM_RAMDISK_LARGE_CHUNK
+        cmp     r9, MM_RAMDISK_LARGE_LIMIT
+        jbe     .check_split
+        mov     r15d, MM_RAMDISK_EXTENDED_CHUNK
 .check_split:
         mov     esi, r9d
         sub     esi, MM_RAMDISK_SPLIT_BYTES
@@ -901,6 +907,9 @@ if defined K64_RUNTIME
         cmp     rdx, MM_RAMDISK_SMALL_LIMIT
         jbe     .pin_split
         mov     r15d, MM_RAMDISK_LARGE_CHUNK
+        cmp     rdx, MM_RAMDISK_LARGE_LIMIT
+        jbe     .pin_split
+        mov     r15d, MM_RAMDISK_EXTENDED_CHUNK
 .pin_split:
         mov     esi, edx
         sub     esi, MM_RAMDISK_SPLIT_BYTES

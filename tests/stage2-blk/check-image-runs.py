@@ -148,7 +148,7 @@ def ramdisk_probe(mem, base):
         assert resolve(split+1, 13, ctypes.byref(n)) == head_end+gap+1 and n.value == 13
     # Seven physically reversed allocations with guard bytes. Stream from
     # the end of the head to the second tail, then touch all six tail cuts.
-    for chunk in (4 << 20, 8 << 20):
+    for chunk in (4 << 20, 8 << 20, 16 << 20):
         backing = ctypes.create_string_buffer(7 * (chunk + 1024))
         tails = [ctypes.addressof(backing) + i*(chunk+1024) for i in reversed(range(7))]
         boot[136//8] = split + 7*chunk
@@ -176,7 +176,7 @@ def ramdisk_probe(mem, base):
             buf.raw = bytes(2048)
             assert transfer(cut//512-1, 2, buf, 0) == 0
             assert buf.raw == expected
-    print('PASS RAM disk contiguous and 4/8 MiB seven-chunk reads, writes, generation and export spans')
+    print('PASS RAM disk contiguous and 4/8/16 MiB seven-chunk reads, writes, generation and export spans')
 
 
 def probe(path):
