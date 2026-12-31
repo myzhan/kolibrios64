@@ -1822,11 +1822,16 @@ scan_request(char *c) {
         c=skip_till_newline(c);
         break;
     case V('s','o'):
+        curpos=0;
         c += j;
         h = c;
         while (*c && *c != '\n') c++;
-        if (*c) *c++ = 0;
+        /* scan_troff tests h[-1] for a newline before every request.
+           Temporarily terminate the path, then restore the line boundary. */
+        int newline = *c;
+        *c = 0;
         include_page(h);
+        if (newline) *c++ = '\n';
         break;
     case V('t','a'):
         c=c+j;
@@ -2959,7 +2964,7 @@ STRDEF *foundpages=NULL;
 
 static void convert(char *filename) {
     fname = filename;
-    char *buf = read_page(filename);
+    char *buf = read_page(filename, 0);
     if (!buf) fail("Cannot read manual page\n");
     stdinit();
     scan_troff(buf+1,0,NULL);

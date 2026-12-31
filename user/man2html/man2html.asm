@@ -18,6 +18,9 @@ start:
         cld
         and     rsp,-16
         mov     r12,rdi
+        test    r12,r12
+        lea     rsi,[empty_args]
+        cmovz   r12,rsi
         mov     edi,CONSOLE_INFO
         mov     eax,SYS_CONSOLE
         syscall
@@ -32,24 +35,46 @@ start:
         call    run_man2html
         ud2
 .terminal:
+        ; Reopen the actual executable, including a renamed or spaced path.
+        ; Keep room for the closing quote, separator and argument terminator.
         lea     rdi,[terminal_args]
         lea     rsi,[terminal_prefix]
         mov     ecx,terminal_prefix.end-terminal_prefix
         rep movsb
+        mov     rsi,rdi
+        mov     edi,PROCESS_EXEC_PATH
+        mov     edx,PROCESS_ARGUMENT_BYTES-2-(terminal_prefix.end-terminal_prefix)
+        mov     eax,SYS_PROCESS
+        syscall
+        test    rax,rax
+        jle     .failure
+        lea     rdi,[terminal_args+terminal_prefix.end-terminal_prefix]
+        add     rdi,rax
+        mov     word [rdi],'" '
+        add     rdi,2
+        mov     ecx,PROCESS_ARGUMENT_BYTES-3-(terminal_prefix.end-terminal_prefix)
+        sub     ecx,eax
         mov     rsi,r12
-        mov     ecx,PROCESS_ARGUMENT_BYTES-1-(terminal_prefix.end-terminal_prefix)
         call    copy_bounded_text
         cmp     byte [rsi+rax],0
         jne     .failure
         lea     rsi,[terminal_path]
-        lea     rdx,[terminal_args]
-        mov     edi,PROCESS_SPAWN_CHECKED
-        mov     eax,SYS_PROCESS
-        syscall
+        call    .spawn
+        cmp     rax,-3
+        jne     .status
+        lea     rsi,[terminal_alias]
+        call    .spawn
+.status:
         test    rax,rax
         js      .failure
         xor     edi,edi
         jmp     quit
+.spawn:
+        lea     rdx,[terminal_args]
+        mov     edi,PROCESS_SPAWN_CHECKED
+        mov     eax,SYS_PROCESS
+        syscall
+        ret
 .failure:
         mov     edi,1
 quit:
@@ -64,8 +89,10 @@ native_call:
         mov     r10,r8
         syscall
         ret
-terminal_path db '/PROGRAMS/TERM.BIN',0
-terminal_prefix db '--exec! /PROGRAMS/MAN2HTML.BIN '
+empty_args db 0
+terminal_path db '/SYS/TERMINAL',0
+terminal_alias db '/PROGRAMS/TERM.BIN',0
+terminal_prefix db '--exec! "'
 .end:
 include '../common/fileio.inc'
 include 'core.inc'

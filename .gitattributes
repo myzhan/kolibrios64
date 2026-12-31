@@ -37,3 +37,4 @@ user/flpybird/images.h -text
 user/tinybas/inc/*.h -text -whitespace
 user/tinybas/src/*.c -text -whitespace
 user/tinybasic/TinyBasic.c -text -whitespace
+user/man2html/upstream/* -text -whitespace

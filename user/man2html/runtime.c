@@ -39,7 +39,7 @@ static char *strncpy(char *d,const char *s,size_t n) {
     return d;
 }
 
-static char *read_page(const char *path) {
+static char *read_page(const char *path, int included) {
     unsigned long info[16];
     if(OS(8,path,info,0,0)<0 || (info[1]&16) || info[0]>(8UL<<20)) return NULL;
     FILE *f=fopen(path,"r");
@@ -58,7 +58,9 @@ static char *read_page(const char *path) {
         if(!buf[i]) fail("Expected plain text\n");
         if(buf[i]!='\r') buf[pos++]=buf[i];
     }
-    buf[pos++]='\n';
+    /* The original .so reader terminates with a newline instead of
+       appending an extra paragraph. Preserve a final non-newline byte. */
+    if(!included || buf[pos-1]!='\n') buf[pos++]='\n';
     memset(buf+pos,0,14);
     return buf;
 }
@@ -86,7 +88,7 @@ static void include_page(char *name) {
     fname=xmalloc(dir+len+1);
     memcpy(fname,parent,dir);
     strcpy(fname+dir,name);
-    char *page=read_page(fname);
+    char *page=read_page(fname,1);
     if(!page) fail("Cannot read included manual page\n");
     scan_troff(page+1,0,NULL);
     free(page);
@@ -140,7 +142,10 @@ _Noreturn void run_man2html(const char *raw) {
     convert(paths[0]);
     fclose(out);
     out->path=NULL;
-    if(count==1 && OS(10,26,"/PROGRAMS/WEBVIEW.BIN",temp,0)<0)
-        fail("Cannot launch WebView\n");
+    if(count==1) {
+        const char *viewer="/SYS/NETWORK/WEBVIEW";
+        if(OS(8,viewer,stat,0,0)==-3) viewer="/PROGRAMS/WEBVIEW.BIN";
+        if(OS(10,26,viewer,temp,0)<0) fail("Cannot launch WebView\n");
+    }
     exit(0);
 }
