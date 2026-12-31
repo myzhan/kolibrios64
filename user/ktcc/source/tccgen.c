@@ -9077,7 +9077,7 @@ static int decl0(int l, int is_for_loop_init)
                type. Only accepted when defining global data */
             if (l == VT_LOCAL || tok < TOK_DEFINE)
                 break;
-            btype.t = VT_INT;
+            btype.t = tcc_state->implicit_long ? (VT_LLONG | VT_LP64_LONG) : VT_INT;
         }
         if (((btype.t & VT_BTYPE) == VT_ENUM ||
              (btype.t & VT_BTYPE) == VT_STRUCT) &&

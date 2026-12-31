@@ -1454,7 +1454,7 @@ static int link_runtime(TCCState *s,const char *entry) {
             table_ident[d->v-TOK_IDENT]->sym_define=d->prev_tok;
     gnu_ext=tcc_ext=1;
     s->nocommon=1;
-    s->char_is_unsigned=s->old_struct_init_code=s->ms_extensions=s->dollars_in_identifiers=0;
+    s->implicit_long=s->char_is_unsigned=s->old_struct_init_code=s->ms_extensions=s->dollars_in_identifiers=0;
     /* Either half may already have been pulled from an explicit libc.a.
      * Only the default C entry needs an adapter that calls main. */
     if(!startup_symbol("__k64_close_streams") && link_source(s,runtime_source)) return 1;

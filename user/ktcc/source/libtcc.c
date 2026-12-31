@@ -1011,6 +1011,12 @@ static int tcc_compile(TCCState *s1)
 
     func_old_type.t = VT_FUNC;
     func_old_type.ref = sym_push(SYM_FIELD, &int_type, FUNC_CDECL, FUNC_OLD);
+    /* An implicit call is a forward declaration, not a definition. */
+    func_old_type.ref->a.func_proto = 1;
+    /* Some K&R compilers pass pointers through implicit return types.
+       Keep the default C dialect and explicitly typed calls unchanged. */
+    if (s1->implicit_long)
+        func_old_type.ref->type.t = VT_LLONG | VT_LP64_LONG;
     k64_init_va_list();
 #ifdef TCC_TARGET_ARM
     arm_init(s1);
@@ -1606,6 +1612,7 @@ static int tcc_set_warning(TCCState *s, const char *warning_name, int value)
 }
 
 static const FlagDef flag_defs[] = {
+    { offsetof(TCCState, implicit_long), 0, "implicit-long" },
     { offsetof(TCCState, char_is_unsigned), 0, "unsigned-char" },
     { offsetof(TCCState, char_is_unsigned), FD_INVERT, "signed-char" },
     { offsetof(TCCState, nocommon), FD_INVERT, "common" },

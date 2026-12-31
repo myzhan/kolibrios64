@@ -342,7 +342,17 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 s=s.replace(marker,'    tcc_free(s1->k64_headers);\n    tcc_free(s1->deps_outfile);')
                 marker='    func_old_type.ref = sym_push(SYM_FIELD, &int_type, FUNC_CDECL, FUNC_OLD);'
                 assert s.count(marker)==1
-                s=s.replace(marker,marker+'\n    k64_init_va_list();')
+                s=s.replace(marker,marker+'''
+    /* An implicit call is a forward declaration, not a definition. */
+    func_old_type.ref->a.func_proto = 1;
+    /* Some K&R compilers pass pointers through implicit return types.
+       Keep the default C dialect and explicitly typed calls unchanged. */
+    if (s1->implicit_long)
+        func_old_type.ref->type.t = VT_LLONG | VT_LP64_LONG;
+    k64_init_va_list();''')
+                marker='static const FlagDef flag_defs[] = {'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker+'\n    { offsetof(TCCState, implicit_long), 0, "implicit-long" },')
                 marker='    define_push(TOK___TIME__, MACRO_OBJ, NULL, NULL);'
                 assert s.count(marker)==1
                 s=s.replace(marker,marker+'''
@@ -555,6 +565,9 @@ static int k64_has_builtin(int id)
         } else {
 '''+s[last:]
             if f.name=='tcc.h':
+                marker='    int old_struct_init_code;'
+                assert s.count(marker)==1
+                s=s.replace(marker,'    int implicit_long; /* legacy untyped declarations */\n'+marker)
                 marker='    char *deps_outfile; /* option -MF */'
                 assert s.count(marker)==1
                 s=s.replace(marker,'    char *deps_outfile; /* option -MF */\n    char *k64_headers; /* ordered -include directives */\n    int k64_headers_len, k64_headers_cap, k64_use_headers;')
@@ -629,6 +642,9 @@ static int k64_has_builtin(int id)
                     for name in (*fp_builtins, *memory_builtins, *cpu_builtins, *hint_builtins,
                                  *control_builtins, *va_builtins)))
             if f.name=='tccgen.c':
+                marker='if (l == VT_LOCAL || tok < TOK_DEFINE)\n                break;\n            btype.t = VT_INT;'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker.replace('= VT_INT;', '= tcc_state->implicit_long ? (VT_LLONG | VT_LP64_LONG) : VT_INT;'))
                 # Keep the C implementation in both the native compiler
                 # and the self-hosted source. A prototype records metadata
                 # only. Only its definition owns a relocation.
