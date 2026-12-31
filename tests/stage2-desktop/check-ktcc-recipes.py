@@ -54,6 +54,7 @@ def check(work, bin_dir):
     assert set(p for p in files if p.startswith(BUILD)) == {BUILD+n+'.RSP' for n in projects}
     # No installed copies of the apps, generated objects or native wrappers.
     libs = {SDK+'LIB/LIB'+lib+'.A' for lib in ('BOX_LIB', 'CONSOLE', 'CRYPTAL', 'HTTP', 'IMG', 'JPEG', 'M', 'SDL', 'Z')}
+    libs.add(SDK+'LIB/TINYGL.DEF')
     sources = {unit for units in projects.values() for unit in units}
     roots = tuple(SDK+name+'/' for name in projects)
     sources.update(p for p in files if p.startswith(roots) and p.endswith('.C'))

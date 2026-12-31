@@ -57,6 +57,7 @@ user/tte/upstream/** -text -whitespace
 user/kpack/upstream/** -text -whitespace
 user/kobra/upstream/** -text -whitespace
 user/sdltest/upstream/** -text -whitespace
+user/gears/upstream/** -text -whitespace
 user/unzip60/upstream/** -text -whitespace
 user/qrtool/upstream/** -text -whitespace
 user/ktcc/tinycc/upstream/** -text -whitespace

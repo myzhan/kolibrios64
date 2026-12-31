@@ -1,0 +1,9 @@
+-Werror
+-I/kolibrios/develop/tcc/gears
+-include
+/kolibrios/develop/tcc/gears/kosgl.h
+/kolibrios/develop/tcc/gears/main.c
+/kolibrios/develop/tcc/gears/fps.c
+/kolibrios/develop/tcc/gears/kosgl.c
+/kolibrios/develop/tcc/lib/tinygl.def
+-lm
