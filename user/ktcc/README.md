@@ -111,7 +111,7 @@ An SDK response file contains one argument per line. Blank lines and
 lines starting with a semicolon are ignored. Up to 16 levels of nested
 files are supported. Each `-include` applies to every C input in order.
 
-The x86-64 compiler can build all 42 SDK programs. Try these with the
+The x86-64 compiler can build all 46 SDK programs. Try these with the
 same response files used by the installed compiler.
 
 ```text
@@ -130,6 +130,29 @@ Pass a module's `.def` file with the C inputs for native links or `-run`.
 Gears imports 25 TinyGL functions this way. The drawing adapter recognizes
 the original input-only `int $0x40` register forms for pixel, text,
 rectangle and line drawing. Other services in this form produce an error.
+
+For Lua, the font converter and the Info-ZIP stream filter, build from
+the terminal on a writable volume. These commands work with `tcc` or
+the guest-built `cc64`.
+
+```text
+tcc @/kolibrios/develop/tcc/build/lua.rsp -o /tmp0/1/lua
+tcc @/kolibrios/develop/tcc/build/luac.rsp -o /tmp0/1/luac
+/tmp0/1/luac -o /tmp0/1/demo.luac /kolibrios/develop/lua/console.lua
+/tmp0/1/lua /tmp0/1/demo.luac
+tcc @/kolibrios/develop/tcc/build/fontconv.rsp -o /tmp0/1/fontconv
+/tmp0/1/fontconv /kolibrios/develop/tcc/fontconv/char2.txt /tmp0/1/char2.mt -1
+tcc @/kolibrios/develop/tcc/build/funzip.rsp -o /tmp0/1/funzip
+/tmp0/1/funzip -o /tmp0/1/first.c /kolibrios/develop/tcc/sqlite.zip
+```
+
+Run Lua console scripts from Terminal. Start graphical scripts such as
+`/tmp0/1/lua /kolibrios/develop/lua/calc.lua` from Run. Lua 5.2 bytecode
+uses 64-bit sizes. Load bytecode only from trusted sources. The font
+converter takes `-0` for the fixed-width sheet and `-1` for variable widths.
+FunZip reads the first ZIP member or a single gzip member. Pass `-` to read
+stdin. The optional `-o` requires a new file and keeps warnings out of the
+binary output. Encrypted input is unsupported.
 
 Build the i386 cross compiler with
 `tcc @/kolibrios/develop/tcc/build/i386.rsp -o /tmp0/1/cc32`.
@@ -1461,6 +1484,11 @@ read, write and append modes, update streams, byte offsets with `fseek`
 and `ftell`, and integer, floating-point and string formatting. Relative paths are anchored
 at open time. Each transfer uses the saved path, so an open stream cannot
 follow a renamed file. Reopen streams after a volume change.
+
+`fopen`, `fopen_r`, `fdopen` and `freopen` accept an explicit text marker
+such as `rt`, `w+t` or `at`. K64 preserves every byte, including CRLF.
+Use at most one of `t` and `b`. Repeated or conflicting markers fail with
+`EINVAL` before a file is opened for writing.
 
 Native filenames default to UTF-8. Files opened with `fopen`, `fopen_r`,
 `freopen` and `open` can also use the original one-byte encoding marker.

@@ -66,9 +66,9 @@
 
 ### 原版 C 源码直接编译
 
-在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1414 轮覆盖 35 个应用与工具源码项目、202 个 C 文件和 106 个头文件。其中 307 个文件逐字节相同，Weather 只替换了注释中的示例密钥。另行比对 Clink、Obj2Def、TinyPy 和 Weather 所用 JSON 库的许可。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
+在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1416 轮覆盖 37 个应用与工具源码项目、238 个 C 文件和 130 个头文件。其中 367 个文件逐字节相同，Weather 只替换了注释中的示例密钥。另行比对 Clink、Obj2Def、TinyPy 和 Weather 所用 JSON 库的许可。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
 
-[批量编译测试](../tests/stage2-desktop/check-ktcc-recipes.py)用盘内参数文件从 35 个项目编译 42 个独立程序，逐一检查原版 C 依赖。MiniZip 和 MiniUnz 共享一个源码目录，TinyCC 的两个目标和 IJG 的五个工具各自共享源码目录。[Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
+[批量编译测试](../tests/stage2-desktop/check-ktcc-recipes.py)用盘内参数文件从 37 个项目编译 46 个独立程序，逐一检查原版 C 依赖。MiniZip 和 MiniUnz 共享一个源码目录，TinyCC 的两个目标和 IJG 的五个工具各自共享源码目录。[Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
 
 第 1407 轮增加 [Backy](../tests/stage2-desktop/check-ktcc-backy.py)、[TinyPy](../tests/stage2-desktop/check-ktcc-tinypy.py) 和 [Shell](../tests/stage2-desktop/check-ktcc-shell.py)。新增 55 个原版 C 文件和 11 个头文件，全部与原版逐字节一致。64 位系统调用及数据宽度适配单独维护。三者均在 QEMU 中运行新编译的程序，保留原预装版本。Shell 的原安装路径已有操作记录，Backy 和 TinyPy 不在固定清单内。
 
@@ -85,6 +85,8 @@
 第 1413 至 1414 轮加入 KPack、Kobra、两个 SDL 示例、Gears、EPEP 和 E80。原版 TinyCC 的 x86-64 自举版可独立链接并执行 K64 程序，已验证 38 份参数文件。预装 KTCC 覆盖全部 42 份。两组数字共享同一批输入，不能相加。新增专项不改变固定路径操作或实机验收分数。
 
 第 1415 轮新增 Clink、SCC、Kobra 和 Gears 的自举编译及运行检查。两条编译路径均通过 42/42，覆盖同一组 35 个项目。编译覆盖率仅针对开发盘中的参数文件。
+
+第 1416 轮新增 [Lua 和 luac](../tests/stage2-desktop/check-ktcc-lua.py)、[FontConv](../tests/stage2-desktop/check-ktcc-fontconv.py) 和 [FunZip](../tests/stage2-desktop/check-ktcc-funzip.py)。预装 KTCC 和客机自举的 TinyCC 同时达到 46/46。新增的 36 个 C 文件和 24 个头文件均与原版逐字节相同。四个程序均已运行，未增加下表的固定路径操作记录。
 
 ### 固定路径操作验收
 

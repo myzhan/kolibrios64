@@ -3680,7 +3680,7 @@ tcc -I/kolibrios/develop/tcc/2048 /kolibrios/develop/tcc/2048/k64.c -o /tmp0/1/t
 - 2048 的 8 个 C 文件和 7 个头文件保持原样。k64.c 将它们合并编译，适配 Menuet、32 位内联中断及指针宽度。原来的 72 字节存档可在两版间互读。单格数值超过 99999 时显示为 2 的幂。额外用例检查无可移动方块、错误存档和只读介质。
 - 2048 和 FoxHunt 的预装版用 Clang 18 从同一份 C 生成汇编，再由 fasm2 组装。原版 32 位启动文件和旧系统库不参与链接。
 
-完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 35 个项目的 202 个 C 文件和 106 个头文件，并和原版、清单中的本地文件比对。307 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
+完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 37 个项目的 238 个 C 文件和 130 个头文件，并和原版、清单中的本地文件比对。367 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
 
 ```sh
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
@@ -3724,19 +3724,33 @@ tcc @/kolibrios/develop/tcc/build/miniunz.rsp -o /tmp0/1/miniunz.bin
 
 | 类别 | 参数文件名，不含扩展名 |
 | --- | --- |
-| 工具链 | `tinycc`、`i386`、`avra`、`epep`、`clink`、`obj2def`、`tinybas`（1.0.4）、`tinybasic`（IL）、`tinypy`、`libmaker`、`impdef`、`scc` |
-| 系统与文件工具 | `shell`、`backy`、`minizip`、`miniunz`、`unzip60`、`unimg`、`unrtf`、`tte`、`kpack`、`kobra` |
+| 工具链 | `tinycc`、`i386`、`avra`、`epep`、`clink`、`obj2def`、`tinybas`（1.0.4）、`tinybasic`（IL）、`tinypy`、`libmaker`、`impdef`、`scc`、`lua`、`luac`、`fontconv` |
+| 系统与文件工具 | `shell`、`backy`、`minizip`、`miniunz`、`unzip60`、`funzip`、`unimg`、`unrtf`、`tte`、`kpack`、`kobra` |
 | 图像和音频 | `qrtool`、`beat`、`cjpeg`、`djpeg`、`jpegtran`、`rdjpgcom`、`wrjpgcom` |
 | 应用及演示 | `graph`、`kmatrix`、`man2html`、`passwordgen`、`thashview`、`weather`、`gears`、`sdltest`、`sdlold`、`e80` |
 | 游戏 | `2048`、`flpybird`、`foxhunt` |
 
-`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 35 个项目。检查 42 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 202 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 37 个项目。检查 46 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 238 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
 
-用 `python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2 --tinycc` 验证另一条编译路径。预装 KTCC 只负责生成第一代编译器，自举版编译同一组 42 个程序。测试核查依赖，用新生成的 KPack 解包、重压和还原字体，再把这批输出中的 Clink、SCC、Kobra、Gears 和 E80 分别放入独立客机运行。SCC 的五个样例由主机和客机 fasm2 分别汇编并逐字节比对。Gears 检查 25 个 TinyGL 导入函数、旋转、帧率显示和全屏切换。
+用 `python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2 --tinycc` 验证另一条编译路径。预装 KTCC 只负责生成第一代编译器，自举版编译同一组 46 个程序。测试核查依赖，用新生成的 KPack 解包、重压和还原字体，再把这批输出中的 Clink、SCC、Kobra、Gears 和 E80 分别放入独立客机运行。SCC 的五个样例由主机和客机 fasm2 分别汇编并逐字节比对。Gears 检查 25 个 TinyGL 导入函数、旋转、帧率显示和全屏切换。
 
 `epep.rsp` 用原版 Clink 所附的 EPEP 报告程序读取常规 i386、AMD64 COFF 和 PE32、PE32+。独立适配层保留超过 4 GiB 的地址和栈、堆大小。直接编译 `clink/epep/example.c` 供普通 COFF 使用。测试包括 fasm2 生成的 PE64 和 Clink 合并输出。BigObj 和 KPCK 未纳入此命令行程序。
 
 `e80.rsp` 编译原版 E80、键盘映射和 Z80 解释器。适配层独立提供文件、窗口、消息框和 16 位地址回绕。测试盘使用自制诊断快照，核对键盘输入、SNA 和 SCR 数据，以及同一执行片内 IX 和 IY 越过地址边界的读取。
+
+### 在系统内重建 Lua、luac、FontConv 和 FunZip
+
+[KTCC 手册](../user/ktcc/README.md#build-the-original-tinycc-0926-driver) 给出四个工具的编译命令。专项测试直接执行客机编出的文件。Lua 解释器和 luac 分别用到 33 和 22 个原版 C 文件，共享 21 个。FunZip 与 UnZip 共享 3 个 C 文件。
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-lua.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-fontconv.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-funzip.py --bin-dir build/fasm2 --require-upstream
+```
+
+- Lua 检查两套编译器生成的 luac 输出能否逐字节匹配，并交叉执行单文件和去调试信息的多文件字节码。覆盖交互提示符、脚本参数、模块查找、协程、错误恢复、子进程退出码、二进制读写和计算器按钮。图形脚本从运行框启动，命令行脚本使用终端。
+- FontConv 直接用 `-run` 运行原版 `convert.c`，再用参数文件开启 4 KiB 文件缓冲。独立解码两个原版文本字库，各核验 256 个字形。固定宽度输出 2304 字节，可变宽度输出 2560 字节。另测跨页 CRLF、最后一行无换行、输入错误和文件打开失败。
+- FunZip 检查普通 ZIP 的首个条目和单段 gzip 输入，覆盖存储、Deflate、流式数据描述符、截断、CRC 和长度错误。指定 `-o` 只创建新文件，失败时清理本次输出。参考树提供 `testmake.zip`。未启用加密输入，也未验收分卷和 ZIP64。
 
 ### 编译原版 UnZip、QR Tool 和 JPEG 工具
 
@@ -3772,7 +3786,7 @@ python3 -B tests/stage2-desktop/check-ktcc-libjpeg.py --bin-dir build/fasm2
 /tmp0/1/fib 12
 ```
 
-- `check-ktcc-tinycc.py` 在 QEMU 内分别验证 ELF32 和 ELF64 机器号、地址宽度和静态链接入口。64 位适配层修正 RELA 加数、节表对齐和 `main` 末尾的隐式返回。第一代由预装 KTCC 编译，后两代由上一代直接编译并链接。还验证嵌套参数文件、多文件强制包含、IPC 对齐、时间格式化和独立的汇编输入。后两代的目标文件和最终程序分别逐字节相同，第三代还编译运行了原版 ex1、ex3 和 ex5。
+- `check-ktcc-tinycc.py` 在 QEMU 内分别验证 ELF32 和 ELF64 机器号、地址宽度和静态链接入口。64 位适配层修正 RELA 加数、节表对齐和 `main` 末尾的隐式返回。十六进制浮点字面量直接按目标精度舍入，测试核对三种正无穷常量、x87 最大有限值和最小正次正规数。第一代由预装 KTCC 编译，后两代由上一代直接编译并链接。还验证嵌套参数文件、多文件强制包含、IPC 对齐、时间格式化和独立的汇编输入。后两代的目标文件和最终程序分别逐字节相同，第三代还编译运行了原版 ex1、ex3 和 ex5。
 - `check-ktcc-tinycc-suite.py` 与预装编译器的 `check-ktcc-upstream.py` 共用 79 个 C 用例和 13 个预处理用例。C 用例分别走自编版的原生 `-run` 和 `-c` 加预装 KTCC 链接两条路径。检查原版预期输出、编译错误和程序返回值。
 - 自编版保留 ELF 目标的 Linux 版本字样，缺少外部 strip、环境变量和跨架构自动切换。32 位目标需要另供匹配的头和库。i386 ELF 仅检查生成结果，未在 K64 上执行。
 - `check-ktcc-tte.py` 验证原版 TTE 和预装版的同键编辑结果、查找、剪贴板、退出保护、长行、新建文件和版本通知。自编版使用 74×17 的 Terminal，按字节索引，Ctrl+V 经终端输入单行。
