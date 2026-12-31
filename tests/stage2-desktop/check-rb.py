@@ -39,13 +39,23 @@ def check(work,bin_dir):
     ini=work/'icon.ini'
     ini.write_bytes(b'[desktop]\nright_click=rb\n'+original)
     manifest[config]=ini
+    # All three boot importers can still be pending while the wallpaper
+    # and pointer already look idle. RB dismisses on focus loss. Observe
+    # a real foreground handoff after the last launcher entry instead of
+    # assuming the first unobstructed frame marks the end of startup.
+    startup='/SYS/SETTINGS/AUTORUN.DAT' if '/SYS/SETTINGS/AUTORUN.DAT' in manifest else '/SETTINGS/AUTORUN.DAT'
+    autorun=work/'autorun.dat'
+    autorun.write_bytes(Path(manifest[startup]).read_bytes()+b'\n/PROGRAMS/RUN.BIN "" -1\n')
+    manifest[startup]=autorun
     disk=work/'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     with setup['machine'](work/'guest',bin_dir,disk) as ui:
-        def launch(args='@400,280'):
-            ui.key('meta_l-r')
+        def wait_run():
             ui.wait('Run',lambda f:any(setup['MATCH'](f,x,y,'Open a program',
                 bytes.fromhex('ade8f4'),bytes.fromhex('182532')) for x,y in ((214,252),(342,372))))
+        def launch(args='@400,280'):
+            ui.key('meta_l-r')
+            wait_run()
             for c in 'rb '+args:
                 ui.key({' ':'spc','@':'shift-2',',':'comma'}.get(c,c))
             ui.key('ret')
@@ -81,6 +91,8 @@ def check(work,bin_dir):
 
         # Exercise the actual desktop hook. The built-in menu has different
         # geometry and text, so a missing executable cannot silently pass.
+        wait_run()
+        ui.key('esc')
         setup['RUNTIME']['wait_classic_desktop'](ui.art,'rb-ready.ppm',asset)
         desktop_popup('desktop RB opened')
         ui.move(950,658)
