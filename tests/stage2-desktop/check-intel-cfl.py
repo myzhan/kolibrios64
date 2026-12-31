@@ -322,7 +322,11 @@ def check(work, bin_dir):
         pop     rbx"""),
         # One counter per worker. Count AVX2 even when a mixed pair
         # branches back to advance after its per-lane stores.
-        ('video/gop-avx2.inc', 'stream:', 'stream:\n        add     ebx,32'),
+        # Charge actual streamed stores, including both peeled edges.
+        ('video/gop-avx2.inc', '        vmovntdq [r8+rcx+off],ymm9',
+         '        add     ebx,32\n        vmovntdq [r8+rcx+off],ymm9'),
+        ('video/gop-avx2.inc', '        vmovntdq [r8+rcx],xmm9',
+         '        add     ebx,16\n        vmovntdq [r8+rcx],xmm9'),
         ('video/gop-avx2.inc', 'advance:', 'advance:\n        add     ebx,32'),
         ('video/gop-update.inc', '        add     ecx,64', '        add     ebx,64\n        add     ecx,64'),
         ('video/gop-update.inc', '        add     ecx,32', """        add     ebx,32

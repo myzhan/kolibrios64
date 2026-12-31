@@ -6,7 +6,6 @@ wide_test:
         cmp     byte [video_avx2],1
         jne     wide_fail
         mov     dword [video_canvas_stride],96
-        mov     dword [video_gop_pitch],32
         lea     rax,[wide_shadow]
         mov     [video_shadow_ptr],rax
 ; CASES
@@ -19,6 +18,7 @@ wide_case:
         sub     rsp,40
         inc     r15d
         mov     [rsp+32],edx
+        mov     [rsp+36],eax
         mov     [video_canvas_ptr],rbp
         lea     rsi,[rbp+3072]
         lea     rdi,[wide_shadow]
@@ -36,6 +36,7 @@ wide_case:
         vmovdqu ymm10,[rbp+32]
         vmovdqu ymm11,[rbp+64]
         mov     dword [wide_count],0
+        mov     dword [wide_bulk],0
         mov     byte [video_frame_avx2_used],0
         xor     r12d,r12d
         mov     r13d,32
@@ -59,6 +60,9 @@ wide_case:
         cmp     [video_frame_avx2_mask],rbx
         jne     wide_fail
         mov     edx,[rsp+32]
+        mov     eax,[rsp+36]
+        cmp     [wide_bulk],eax
+        jne     wide_fail
         cmp     [wide_count],edx
         jne     wide_fail
         vmovdqu [wide_saved],ymm9

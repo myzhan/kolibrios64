@@ -77,14 +77,24 @@ wide_upload_dst rb 3344
 def vectors(work):
     data = bytearray()
     cases = []
-    for fmt, stream, partial, offset in product(range(2), range(2), range(2), (0, 16)):
+    for fmt, stream, partial, offset, pitch in product(range(2), range(2), range(2), (0, 16), (96, 112, 128)):
         canvas = bytearray()
         old = bytearray()
         output = bytearray([0x77]) * (128*32+64)
         shadow = bytearray()
         damage = bytearray()
+        groups = bulk = 0
         for y in range(32):
             spans = [(0, 32), (64, 96)] if partial else [(0, 96)]
+            # Equal strides collapse whole rows into a single span.
+            if partial or pitch != 96 or y == 0:
+                for lo, hi in spans:
+                    n = 96*32 if not partial and pitch == 96 else hi-lo
+                    if stream and (offset+pitch*y+lo)%32:
+                        n -= 32  # two 16-byte edges, even for a one-group span
+                    groups += n//32
+                    if stream:
+                        bulk += n//128
             damage += struct.pack('<8I', *(v for pair in spans for v in pair), *([0]*(8-2*len(spans))))
             for x in range(24):
                 # All 16 pair masks, differing in either the first or second pixel.
@@ -98,25 +108,28 @@ def vectors(work):
                 active = any(lo <= x*4 < hi for lo, hi in spans)
                 shadow += pixel if active and not stream else previous
                 if active and (stream or dirty):
-                    start = offset+y*128+x*4
+                    start = offset+y*pitch+x*4
                     output[start:start+4] = pixel if fmt else pixel[2::-1]+pixel[3:]
         assert len(canvas) == len(old) == len(shadow) == 3072
         start = len(data)
         data += canvas + old + shadow + output + damage
         assert len(data)-start == 14400
         cases.append(f'''        mov     dword [video_gop_format],{fmt}
+        mov     dword [video_gop_pitch],{pitch//4}
         mov     byte [cfl_flip_copy],{stream}
         mov     byte [video_gop_present_kind],{partial*2}
         lea     rax,[wide_output+{offset}]
         mov     [video_gop_origin],rax
         lea     rbp,[wide_cases+{start}]
         mov     ebx,{32*(64 if partial else 96)}
-        mov     edx,{32*(2 if partial else 3) if not stream or not offset else 0}
+        mov     edx,{groups}
+        mov     eax,{bulk}
         call    wide_case''')
     source = work/'vectors.bin'
     source.write_bytes(data)
     return f"""        align 64
 wide_count dd 0
+wide_bulk dd 0
         align 64
 wide_output rb 4160
 wide_shadow rb 3072
@@ -136,13 +149,17 @@ def check(work, bin_dir):
     data += tile_vectors(work) + upload_vectors(work)
     boot = '        k64_report smp_msg_tlb_ok, .fail'
     point = '        vmovdqu ymm9,[rsi+rcx]'
-    # Count loads in both AVX2 loops. Output correctness alone would also
+    # Count AVX2 comparisons and streaming stores. Output correctness alone would also
     # pass if every update silently went through the old SSE2 path.
     wide = (ROOT/'kernel/video/gop-avx2.inc').read_text()
-    assert wide.count(point) == 2
+    store = '        vmovntdq [r8+rcx+off],ymm9'
+    assert wide.count(point) == wide.count(store) == wide.count('\nbulk:\n') == 1
+    counted = wide.replace(point, '        inc     dword [wide_count]\n'+point)
+    counted = counted.replace(store, '        inc     dword [wide_count]\n'+store)
+    counted = counted.replace('\nbulk:\n', '\nbulk:\n        inc     dword [wide_bulk]\n')
     fixture = hw['fixture_kernel'](work, bin_dir, [
         ('video/data.inc', 'video_avx2              db 0', data+'video_avx2              db 0'),
-        ('video/gop-avx2.inc', wide, wide.replace(point, '        inc     dword [wide_count]\n'+point)),
+        ('video/gop-avx2.inc', wide, counted),
         ('app/window-tiles-avx2.inc', '.wide_row:', '.wide_row:\n        inc     dword [wide_rows]'),
         ('app/window-tiles-avx2.inc', '.wide_classify:', '.wide_classify:\n        inc     dword [wide_classes]'),
         ('app/window-upload-avx2.inc', '        vmovdqu ymm0,[rdx+r9]',
@@ -163,7 +180,7 @@ def check(work, bin_dir):
             if b'WIDE-OK' in serial:
                 print('PASS AVX2/SSE2 upload, 48 wide groups, split pixels, negative step, guards, damage and YMM')
                 print('PASS AVX2 client composition, 5 cold descriptors, 55 full rows, partial edges, masks and YMM')
-                print('PASS 16 scanout cases, all pair masks, RGBX/BGRX, damage, flip, padding and YMM')
+                print('PASS 48 scanout cases, pair masks, RGBX/BGRX, alternating pitch, 128-byte flips, damage and YMM')
                 return
             time.sleep(.1)
         raise TimeoutError(serial[-320:])

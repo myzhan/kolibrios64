@@ -685,6 +685,8 @@ video_native_loop#rgb:
 end iterate
 purge video_swap_rb
 purge video_wide_span
+purge video_flip_edge
+purge video_flip_vector
 purge video_wide_lane
 video_native_restore:
         ; One idempotent write per active stripe, never per vector.

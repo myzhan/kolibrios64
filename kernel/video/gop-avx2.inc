@@ -47,28 +47,68 @@ low_clean:
 next_lane:
 end macro
 
+macro video_flip_vector rgb*,off*
+        vmovdqu ymm9,[rsi+rcx+off]
+        if rgb
+                vpshufb ymm9,ymm9,ymm11
+        end if
+        vmovntdq [r8+rcx+off],ymm9
+end macro
+
+macro video_flip_edge rgb*
+        vmovdqu xmm9,[rsi+rcx]
+        if rgb
+                vpshufb xmm9,xmm9,xmm11
+        end if
+        vmovntdq [r8+rcx],xmm9
+end macro
+
 macro video_wide_span rgb*
-        local stream, compare, mixed, advance, flip
+        local stream, bulk, tail, finish, edge, compare, mixed, advance, flip
         cmp     byte [cfl_flip_copy],0
         jne     flip
         mov     byte [rsp+209],1
         jmp     compare
 flip:
-        ; Streaming stores need a 32-byte aligned target, even when
-        ; the viewport or hardware pitch is only 16-byte aligned.
+        ; Native spans cover whole 32-byte groups, but the destination
+        ; can start 16 bytes into a group. Peel exactly one XMM at each
+        ; end in that case. Never touch pitch padding or a clean gap.
+        mov     r12d,eax
         lea     rdx,[r8+rcx]
         test    dl,31
-        jnz     .stream
-        mov     byte [rsp+209],1
-stream:
-        vmovdqu ymm9,[rsi+rcx]
-        if rgb
-                vpshufb ymm9,ymm9,ymm11
-        end if
-        vmovntdq [r8+rcx],ymm9
-        add     ecx,  32
+        jz      stream
+        video_flip_edge rgb
+        add     ecx,16
+        sub     eax,16
         cmp     ecx,eax
-        jb      stream
+        je      edge
+stream:
+        mov     byte [rsp+209],1
+        ; Keep the WC stream sequential and branch once per 128 bytes.
+        ; Only enter the unrolled loop for complete groups.
+        lea     edx,[rcx+128]
+        cmp     edx,eax
+        ja      tail
+bulk:
+        repeat 4
+                video_flip_vector rgb,(%-1)*32
+        end repeat
+        mov     ecx,edx
+        add     edx,128
+        cmp     edx,eax
+        jbe     bulk
+        cmp     ecx,eax
+        je      finish
+tail:
+        video_flip_vector rgb,0
+        add     ecx,32
+        cmp     ecx,eax
+        jb      tail
+finish:
+        cmp     eax,r12d
+        je      .span_done
+edge:
+        video_flip_edge rgb
         jmp     .span_done
 compare:
         vmovdqu ymm9,[rsi+rcx]
