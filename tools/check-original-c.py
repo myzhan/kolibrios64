@@ -43,6 +43,7 @@ ORIGINALS = (
     ('other/kpack/kerpack_linux/lzma_c', SDK+'KPACK/', 'LZMAEncoder.c MatchFinder.c RangeCoder.c '
                                                        'LZMAEncoder.h MatchFinder.h RangeCoder.h '
                                                        'RangeCoderBit.h RangeCoderBitTree.h common.h lzma.h'),
+    ('system/kobra', SDK+'KOBRA/', 'kobra.c kobra.h'),
     ('fs/unzip60', SDK+'UNZIP60/', 'consts.h crc32.c crc32.h crypt.h ebcdic.h envargs.c explode.c extract.c '
                                        'fileio.c globals.c globals.h inflate.c inflate.h kolibri/config.h '
                                        'kolibri/kos32.c list.c match.c process.c ttyio.c ttyio.h unshrink.c '
@@ -193,6 +194,7 @@ def check(upstream, ramdisk):
     for source, target in (('media/Beat/Beep1.raw', 'BEAT/BEEP1.RAW'),
                            ('media/Beat/Beep2.raw', 'BEAT/BEEP2.RAW'),
                            ('other/kpack/kerpack_linux/lzma_c/readme.txt', 'KPACK/README.TXT'),
+                           ('system/kobra/gpl3.txt', 'KOBRA/GPL3.TXT'),
                            ('fs/unzip60/LICENSE', 'UNZIP60/LICENSE'),
                            ('develop/ktcc/source/stab.def', 'TINYCC/STAB.DEF'),
                            ('develop/ktcc/source/COPYING', 'TINYCC/COPYING'),

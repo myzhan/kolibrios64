@@ -55,6 +55,7 @@ user/scc/upstream/** -text -whitespace
 user/beat/upstream/** -text -whitespace
 user/tte/upstream/** -text -whitespace
 user/kpack/upstream/** -text -whitespace
+user/kobra/upstream/** -text -whitespace
 user/unzip60/upstream/** -text -whitespace
 user/qrtool/upstream/** -text -whitespace
 user/ktcc/tinycc/upstream/** -text -whitespace

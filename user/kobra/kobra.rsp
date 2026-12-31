@@ -1,0 +1,4 @@
+-Werror
+-I/kolibrios/develop/tcc/kobra/k64
+-I/kolibrios/develop/tcc/kobra
+/kolibrios/develop/tcc/kobra/k64/k64.c
