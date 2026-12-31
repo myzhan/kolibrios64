@@ -161,7 +161,9 @@ void checksum_main(const char *arg) {
             int alg=(py-6)/30;
             if (px>=10 && px<70) compute(alg);
             else if (px>=610 && px<652 && sums[alg][0]) {
-                if (OS(13,6,sums[alg],2*digest_bytes[alg],0)>=0)
+                // The original Paste accepts only CP866 text slots.
+                // Preserve the ASCII digest while tagging the clipboard entry.
+                if (OS(13,131,sums[alg],2*digest_bytes[alg],1)>=0)
                     NOTICE("Copied to clipboard!",6);
             }
         } else if (py>=96 && py<116) {

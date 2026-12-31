@@ -41,3 +41,4 @@ user/man2html/upstream/* -text -whitespace
 user/kmatrix/main.c -text -whitespace
 user/clink/upstream/** -text -whitespace
 user/obj2def/upstream/** -text -whitespace
+user/thashview/upstream/** -text -whitespace

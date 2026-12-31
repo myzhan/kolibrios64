@@ -429,6 +429,7 @@
     "/KOLIBRIOS/DEVELOP/TCC/MAN2HTML/DEFS.H": "user/man2html/upstream/defs.h",
     "/KOLIBRIOS/DEVELOP/TCC/MAN2HTML/MAN2HTML.C": "user/man2html/upstream/man2html.c",
     "/KOLIBRIOS/DEVELOP/TCC/MAN2HTML/STRDEFS.C": "user/man2html/upstream/strdefs.c",
+    "/KOLIBRIOS/DEVELOP/TCC/THASHVIEW/THASHVIEW.C": "user/thashview/upstream/thashview.c",
     "/KOLIBRIOS/DEVELOP/TCC/TINYBASIC.C": "user/tinybasic/TinyBasic.c",
     "/KOLIBRIOS/DEVELOP/TCC/KMATRIX/MAIN.C": "user/kmatrix/main.c",
     "/KOLIBRIOS/DEVELOP/TCC/KMATRIX/FONT.H": "user/kmatrix/font.h",

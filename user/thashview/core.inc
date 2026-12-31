@@ -1640,11 +1640,11 @@ thash_LBB12_41:
         lea rax, [digest_bytes]
         movsxd rcx, dword[rax + 4*rdi]
         add rcx, rcx
+        mov esi, 131
         push 13
         pop rdi
-        push 6
-        pop rsi
-        xor r8d, r8d
+        push 1
+        pop r8
         call native_call
         test rax, rax
         js thash_LBB12_62
