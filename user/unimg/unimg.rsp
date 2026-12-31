@@ -1,0 +1,5 @@
+-Werror
+-DK64_CONSOLE_EXTERNAL
+-I/kolibrios/develop/tcc/unimg
+/kolibrios/develop/tcc/unimg/k64.c
+-lconsole
