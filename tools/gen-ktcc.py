@@ -105,6 +105,12 @@ for suffix, bt in (('f', 'FLOAT'), ('', 'DOUBLE'), ('l', 'LDOUBLE')):
         fp_builtins[name+suffix] = f'k64_fp_special(VT_{bt}, {int(name == "nan")})'
 with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     d = Path(tmp)
+    fork=Path(os.environ.get('FASM2_DIR',root.parent/'fasm2')).resolve()
+    fasmg=Path(os.environ.get('FASMG',fork/'build/fasm2-bootstrap/fasmg-macos-x64')).resolve()
+    # Assemble the input-only 40h drawing bridge once, for all KTCC frontends.
+    subprocess.run([fasmg,"-iInclude 'fasm2.inc'",app/'fasm/draw40.asm',d/'draw40.bin'],
+                   env=dict(os.environ,INCLUDE=str(fork/'include')),cwd=d,check=True)
+    draw_pre,draw_post=(d/'draw40.bin').read_bytes().split(struct.pack('<I',0x12345678))
     for f in src.iterdir():
         if f.suffix in ('.c','.h','.def'):
             # The freestanding layer supplies only the C interfaces used by
@@ -406,6 +412,46 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
         return;
     }
 '''+marker)
+                marker='    tcc_assemble_inline(tcc_state, astr1.data, astr1.size - 1);'
+                assert s.count(marker)==1
+                bridge='''    if (!strcmp(astr1.data, "int $0x40")) {
+        /* Only translate calls with a known, input-only register ABI.
+           Never execute a 32-bit OS interrupt in the 64-bit guest. */
+        static const unsigned char pre[] = {PRE_BYTES}, post[] = {POST_BYTES};
+        unsigned mask = 0;
+        int service = -1, operation = 0;
+        for (i = 0; i < nb_operands; ++i) {
+            ASMOperand *op = operands + i;
+            if (op->reg < 0 || op->reg > 7 || op->is_memory ||
+                op->constraint[0] != "acdb--SD"[op->reg] || op->constraint[1])
+                tcc_error("invalid int 0x40 register");
+            mask |= 1u << op->reg;
+            if (op->reg == 0 && op->vt->r == VT_CONST)
+                service = op->vt->c.i;
+        }
+        /* A/B/C/D for pixel, rectangle and line. Text adds SI and
+           optionally DI, defaulting to a zero background. */
+        if (!nb_outputs && mask == 15 && nb_operands == 4) {
+            if (service == 1) operation = 156;
+            if (service == 13) operation = 157;
+            if (service == 38) operation = 158;
+        }
+        if (!nb_outputs && service == 4 &&
+            ((mask == 79 && nb_operands == 5) || (mask == 207 && nb_operands == 6)))
+            operation = 159;
+        if (!operation)
+            tcc_error("unsupported int 0x40 service or operands");
+        for (i = 0; i < sizeof(pre); ++i) g(pre[i]);
+        gen_le32(operation);
+        if (!(mask & 128)) {
+            g(0x45); g(0x31); g(0xc9); /* xor r9d,r9d */
+        }
+        for (i = 0; i < sizeof(post); ++i) g(post[i]);
+    } else {
+        tcc_assemble_inline(tcc_state, astr1.data, astr1.size - 1);
+    }'''
+                s=s.replace(marker,bridge.replace('PRE_BYTES',','.join(map(str,draw_pre)))
+                                         .replace('POST_BYTES',','.join(map(str,draw_post))))
             if f.name=='tccpp.c':
                 # As for __LINE__, a special macro has no stored body.
                 marker='if (s && !macro_is_equal(s->d, str->str))'
@@ -1483,8 +1529,6 @@ int sprintf(char *,const char *,...);
                                  ','.join(map(json.dumps,names))+',0};')
     # Both the standalone driver and the embedded compiler must start
     # their output with the exact fasm2-generated native entry stubs.
-    fork=Path(os.environ.get('FASM2_DIR',root.parent/'fasm2')).resolve()
-    fasmg=Path(os.environ.get('FASMG',fork/'build/fasm2-bootstrap/fasmg-macos-x64')).resolve()
     for include in ('process.inc','volumes.inc','clipboard.inc'):
         shutil.copyfile(root/'user/common'/include,d/include)
     shutil.copyfile(app/'startup.inc',d/'startup.inc')

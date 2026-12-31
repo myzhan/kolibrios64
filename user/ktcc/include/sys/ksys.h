@@ -6,6 +6,10 @@
 #include <sys/futex.h>
 #include <sys/dll.h>
 
+#if defined(__TINYC__) && !defined(asm_inline)
+#define asm_inline __asm__ __volatile__
+#endif
+
 /* Original 18.13. The version record identifies the native executable ABI. */
 typedef struct {
     uint8_t a,b,c,d,debug_label,ABI_low;

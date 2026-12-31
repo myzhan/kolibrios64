@@ -1806,3 +1806,16 @@ Use the public wrappers when porting the original C applications.
   failure. A failed transfer can leave a partially written disk.
   With this exact raw image size the desktop boots from a separate
   FAT32 disk. Larger system images require file export instead.
+
+## Legacy inline drawing calls
+
+The native x86-64 compiler accepts the literal GNU inline assembly template
+`"int $0x40"` with fixed, input-only registers for functions 1, 4, 13 and
+38. The service number in `"a"` must be a compile-time integer constant.
+Use `"b"`, `"c"` and `"d"` for the remaining operands. Function 4 also takes
+`"S"` for the count and an optional `"D"` for the background or offscreen
+buffer. Pass actual pointers to KTCC, since an explicit cast to a 32-bit
+integer loses part of the address. The bridge preserves the registers
+around a native system call. Unsupported functions and operand layouts
+for this template are compile errors. The compiler does not translate
+arbitrary code sequences or provide a 32-bit binary loader.
