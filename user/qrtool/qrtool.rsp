@@ -1,0 +1,12 @@
+-Werror
+-I/kolibrios/develop/tcc/qrtool
+-I/kolibrios/develop/tcc/qrtool/lib
+-DK64_LIBIMG_EXTERNAL
+/kolibrios/develop/tcc/qrtool/qr_tool.c
+/kolibrios/develop/tcc/qrtool/lib/quirc.c
+/kolibrios/develop/tcc/qrtool/lib/identify.c
+/kolibrios/develop/tcc/qrtool/lib/decode.c
+/kolibrios/develop/tcc/qrtool/lib/version_db.c
+-lbox_lib
+-limg
+-lm

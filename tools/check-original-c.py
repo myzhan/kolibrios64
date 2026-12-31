@@ -44,6 +44,8 @@ ORIGINALS = (
                                        'fileio.c globals.c globals.h inflate.c inflate.h kolibri/config.h '
                                        'kolibri/kos32.c list.c match.c process.c ttyio.c ttyio.h unshrink.c '
                                        'unzip.c unzip.h unzpriv.h unzvers.h zip.h zipinfo.c'),
+    ('media/qr_tool', SDK+'QRTOOL/', 'lib/decode.c lib/identify.c lib/quirc.c lib/quirc.h lib/quirc_internal.h '
+                                       'lib/version_db.c qr_tool.c'),
     ('develop/ktcc/source', SDK+'TINYCC/', 'tcc.c libtcc.c tccpp.c tccgen.c tccelf.c tccasm.c i386-asm.c '
                                          'x86_64-gen.c i386-gen.c tcc.h libtcc.h elf.h stab.h tcctok.h '
                                          'i386-tok.h x86_64-asm.h i386-asm.h'),

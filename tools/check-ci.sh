@@ -656,6 +656,7 @@ run_qemu_desktop() {
     run_check ktcc-beat python3 -B tests/stage2-desktop/check-ktcc-beat.py --bin-dir "$bin"
     run_check ktcc-tte python3 -B tests/stage2-desktop/check-ktcc-tte.py --bin-dir "$bin"
     run_check ktcc-unzip60 python3 -B tests/stage2-desktop/check-ktcc-unzip60.py --bin-dir "$bin"
+    run_check ktcc-qrtool python3 -B tests/stage2-desktop/check-ktcc-qrtool.py --bin-dir "$bin"
     run_check ktcc-recipes python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir "$bin"
     run_check ktcc-weather python3 -B tests/stage2-desktop/check-ktcc-weather.py --bin-dir "$bin"
     run_check ktcc-thashview python3 -B tests/stage2-desktop/check-ktcc-thashview.py --bin-dir "$bin"

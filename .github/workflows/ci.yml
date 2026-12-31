@@ -141,6 +141,7 @@ jobs:
             /programs/media/Beat/
             /programs/other/tte/
             /programs/fs/unzip60/
+            /programs/media/qr_tool/
             /programs/develop/ktcc/source/
             /data/common/lib/libpng16.dll
             /programs/fs/unimg/
