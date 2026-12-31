@@ -1,0 +1,15 @@
+-Werror
+-include
+/kolibrios/develop/tcc/avra/compat.h
+/kolibrios/develop/tcc/avra/avra.c
+/kolibrios/develop/tcc/avra/device.c
+/kolibrios/develop/tcc/avra/parser64.c
+/kolibrios/develop/tcc/avra/expr.c
+/kolibrios/develop/tcc/avra/mnemonic.c
+/kolibrios/develop/tcc/avra/directiv.c
+/kolibrios/develop/tcc/avra/macro.c
+/kolibrios/develop/tcc/avra/file.c
+/kolibrios/develop/tcc/avra/map.c
+/kolibrios/develop/tcc/avra/coff64.c
+/kolibrios/develop/tcc/avra/args.c
+/kolibrios/develop/tcc/avra/stdextra.c

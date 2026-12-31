@@ -154,6 +154,7 @@ jobs:
             /contrib/sdk/sources/newlib/libc/pe/list.h
             /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libpostproc/postprocess_template.c
             /contrib/toolchain/avra/src/
+            /contrib/toolchain/avra/includes/
             /contrib/toolchain/avra/examples/
             /contrib/sdk/samples/freetype/txview/pxdraw/context.c
             /contrib/sdk/sources/Mesa/mesa-10.6.0/src/glsl/glcpp/glcpp-parse.c

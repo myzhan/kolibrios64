@@ -348,7 +348,9 @@ def check(work, kernel, private, require):
         'bad.asm': b'.device ATmega8\nldi r2, 42\n',
         'bad.hex': b'keep existing output',
         'self.asm': b'.include "self.asm"\n',
-        'long.asm': b'.device ATmega8\n.db "'+b'a'*400+b'"\n',
+        # 511 bytes plus the NUL fit. The next byte must cause a diagnostic.
+        'limit.asm': b'.device ATmega8\n.db "'+b'a'*504+b'" \n',
+        'long.asm': b'.device ATmega8\n.db "'+b'a'*506+b'"\n',
         'dup.asm': b'.device ATmega8\nnop\n',
         'fail.asm': b'.device ATmega8\nrjmp missing\n',
         'over.asm': b'.device ATmega8\nnop\n.org 0\nnop\n',
@@ -376,7 +378,7 @@ def check(work, kernel, private, require):
     good = ['--version', '--devices', '--help',
             '--coff -D N=42 -I /lib -o /flash.hex -e /data.hex -l /out.lst -m /out.map "demo file.asm"',
             '-D YES /sub/one.asm', 'warn.asm', 'date.asm', '-fI -D YES cond.asm',
-            '-d /symbols.cof /debug.asm', '--coff high.asm', '--coff tags.asm', '--coff split.asm', *expected]
+            '-d /symbols.cof /debug.asm', '--coff high.asm', '--coff tags.asm', '--coff split.asm', 'limit.asm', *expected]
     bad = ['--unknown', '-I', '-d dup.asm dup.asm', '-o /dup.asm dup.asm',
            '-l /same -m /same dup.asm', 'missing.asm', 'dup.asm bad.asm',
            'self.asm', 'long.asm', 'bad.asm', 'fail.asm', 'over.asm',
@@ -392,6 +394,8 @@ def check(work, kernel, private, require):
     assert b'literal %s %d' in results[5][1]
     disk = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
     read = disk.read
+    assert ihex(read('/limit.hex')) == dict(enumerate(b'a'*504))
+    assert b'Line too long' in results[cmds.index('long.asm')][1]
     flash = ihex(read('/flash.hex'))
     assert flash == {**dict(enumerate(bytes.fromhex('0ae21be2010ffccf'))),65536:0x34,65537:0x12}, flash
     assert ihex(read('/data.hex')) == dict(enumerate(b'\x01\x02\x03\x04'))

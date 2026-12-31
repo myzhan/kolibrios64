@@ -42,6 +42,8 @@ ORIGINALS = (
     ('develop/ktcc/source/win32/tools', SDK+'IMPDEF/', 'tiny_impdef.c'),
     ('fs/unimg', SDK+'UNIMG/', 'fat12.c'),
     ('develop/scc', SDK+'SCC/', 'cc1.c cc2.c cc3.c cc4.c GETARG.C cc.h NOTICE.H'),
+    ('contrib/toolchain/avra/src', SDK+'AVRA/', 'avra.c device.c parser.c expr.c mnemonic.c directiv.c macro.c '
+                                            'file.c map.c coff.c args.c stdextra.c args.h avra.h coff.h device.h misc.h'),
     ('fs/minizip', SDK+'MINIZIP/', 'minizip.c miniunz.c zip.c unzip.c ioapi.c zip.h unzip.h ioapi.h crypt.h'),
     ('develop/backy', SDK+'BACKY/', 'Backy.c Backy_lang.h Backy_lib.h'),
     ('develop/tinypy', SDK+'TINYPY/', 'std_modules/bitwise/bitwise.c std_modules/bitwise/init.c '
@@ -113,7 +115,8 @@ def check(upstream, ramdisk):
     for directory, folder, names in projects:
         for name in names.split():
             path = (folder+name).upper()
-            original = (upstream/'programs'/directory/name).read_bytes()
+            root = upstream if directory.startswith('contrib/') else upstream/'programs'
+            original = (root/directory/name).read_bytes()
             if path == SDK+'WEATHER/WEATHER.C':
                 # Only replace the example inside the second block comment.
                 # Never include its value in the repository, image or log.

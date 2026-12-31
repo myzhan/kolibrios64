@@ -1261,7 +1261,7 @@ parse_file:
         push rax
         mov r15, rsi
         mov rbx, rdi
-        mov edi, 552
+        mov edi, 1064
         call malloc
         test rax, rax
         je avra_LBB16_1
@@ -1323,7 +1323,7 @@ avra_LBB16_12:
         cmp dword[r12 + 16], 255
         jge avra_LBB16_40
         mov qword[r14 + 8], r12
-        and qword[r14 + 532], 0
+        and qword[r14 + 1044], 0
         lea rsi, [avra_L_str_200]
         mov rdi, r15
         call fopen
@@ -1338,18 +1338,18 @@ avra_LBB16_12:
 avra_LBB16_35:
         test cl, 1
         jne avra_LBB16_20
-        cmp dword[r14 + 536], 0
+        cmp dword[r14 + 1048], 0
         jne avra_LBB16_20
         mov rcx, qword[r14]
         mov rdi, rbx
         mov rsi, r13
-        mov edx, 256
+        mov edx, 512
         call fgets_new
         test rax, rax
         je avra_LBB16_36
-        mov eax, dword[r14 + 532]
+        mov eax, dword[r14 + 1044]
         inc eax
-        mov dword[r14 + 532], eax
+        mov dword[r14 + 1044], eax
         cmp eax, 65536
         jge avra_LBB16_19
         mov qword[rbx + 56], r13
@@ -3406,7 +3406,7 @@ avra_LBB40_2:
         mov rdi, r12
         mov qword[rbp - 48], rsi
         call strstr
-        mov r8d, dword[r13 + 532]
+        mov r8d, dword[r13 + 1044]
         lea rdi, [terminal_out]
         test rax, rax
         je avra_LBB40_6
@@ -4144,7 +4144,7 @@ parse_directive:
         push rbx
         sub rsp, 40
         mov rbx, rdi
-        mov edi, 272
+        mov edi, 528
         add rdi, qword[rbx + 16]
         push 1
         pop r15
@@ -4154,7 +4154,7 @@ parse_directive:
 avra_LBB56_1:
         mov r13, qword[rbx + 16]
         movsxd rdi, r12d
-        movsx ecx, byte[r13 + rdi + 272]
+        movsx ecx, byte[r13 + rdi + 528]
         test ecx, ecx
         je avra_LBB56_3
         lea edx, [rcx - 97]
@@ -4162,14 +4162,14 @@ avra_LBB56_1:
         cmp edx, 26
         movzx edx, sil
         cmovae edx, ecx
-        mov byte[r13 + rdi + 272], dl
+        mov byte[r13 + rdi + 528], dl
         inc edi
         mov r12d, edi
         jmp avra_LBB56_1
 avra_LBB56_3:
         mov qword[rbp - 56], rax
         mov dword[rbp - 44], r12d
-        lea rdi, [r13 + 273]
+        lea rdi, [r13 + 529]
         call get_directive_type
         mov r14d, eax
         lea eax, [r14 - 26]
@@ -4234,7 +4234,7 @@ avra_LBB56_3:
         je avra_LBB56_112
         cmp r14d, -1
         jne avra_LBB56_67
-        add r13, 272
+        add r13, 528
         lea rdx, [avra_L_str_132]
         mov rdi, rbx
         xor esi, esi
@@ -4835,7 +4835,7 @@ avra_LBB56_143:
         mov qword[rax + 64], 1
         jmp avra_LBB56_67
 avra_LBB56_145:
-        mov dword[r13 + 536], 1
+        mov dword[r13 + 1048], 1
         jmp avra_LBB56_67
 avra_LBB56_146:
         test r8, r8
@@ -5258,7 +5258,7 @@ avra_LBB56_232:
         mov rdi, rbx
         call def_orglist
         mov rax, qword[rbx + 16]
-        mov rax, qword[rax + 544]
+        mov rax, qword[rax + 1056]
         test rax, rax
         je avra_LBB56_234
         mov ecx, dword[rbp - 44]
@@ -5943,14 +5943,14 @@ avra_LBB64_10:
         mov rcx, qword[rsi]
         add rsi, 16
         mov rdi, r14
-        mov edx, 256
+        mov edx, 512
         call fgets_new
         mov r13, qword[r14 + 16]
         test rax, rax
         je avra_LBB64_60
-        mov eax, dword[r13 + 532]
+        mov eax, dword[r13 + 1044]
         inc eax
-        mov dword[r13 + 532], eax
+        mov dword[r13 + 1044], eax
         cmp eax, 65535
         jg avra_LBB64_71
         xor r15d, r15d
@@ -6218,7 +6218,7 @@ avra_LBB64_62:
         mov rax, qword[r14 + 16]
         mov rcx, qword[rax + 8]
         mov qword[rbx + 16], rcx
-        mov eax, dword[rax + 532]
+        mov eax, dword[rax + 1044]
         mov dword[rbx + 24], eax
         mov qword[rbp - 56], rbx
         add rbx, 32
@@ -6382,14 +6382,14 @@ avra_LBB66_2:
         mov rcx, qword[rsi]
         add rsi, 16
         mov rdi, r14
-        mov edx, 256
+        mov edx, 512
         call fgets_new
         mov rsi, qword[r14 + 16]
         test rax, rax
         je avra_LBB66_13
-        mov eax, dword[rsi + 532]
+        mov eax, dword[rsi + 1044]
         inc eax
-        mov dword[rsi + 532], eax
+        mov dword[rsi + 1044], eax
         cmp eax, 65536
         jge avra_LBB66_4
         add rsi, 16
@@ -6496,12 +6496,12 @@ check_conditional:
         push r13
         push r12
         push rbx
-        sub rsp, 264
+        sub rsp, 520
         mov r13d, r8d
         mov rbx, rcx
         mov r15, rdx
         mov r14, rdi
-        lea rdi, [rbp - 304]
+        lea rdi, [rbp - 560]
         call strcpy
         and dword[rbx], 0
         push 1
@@ -6509,7 +6509,7 @@ check_conditional:
 avra_LBB68_1:
         lea ecx, [rax - 1]
         movsxd rcx, ecx
-        movzx ecx, byte[rbp + rcx - 304]
+        movzx ecx, byte[rbp + rcx - 560]
         cmp ecx, 9
         je avra_LBB68_28
         cmp ecx, 32
@@ -6526,7 +6526,7 @@ avra_LBB68_5:
         mov dword[rbp - 44], eax
         cdqe
         lea r12, [rax + rbp]
-        add r12, -304
+        add r12, -560
         lea rsi, [avra_L_str_194]
         push 2
         pop rdx
@@ -6608,7 +6608,7 @@ avra_LBB68_12:
         pop r12
 avra_LBB68_27:
         mov eax, r12d
-        add rsp, 264
+        add rsp, 520
         pop rbx
         pop r12
         pop r13
@@ -7981,11 +7981,11 @@ write_obj_record:
         call fputc
         mov rax, qword[rbx + 16]
         mov rsi, qword[rbx + 72]
-        movzx edi, byte[rax + 533]
+        movzx edi, byte[rax + 1045]
         call fputc
         mov rax, qword[rbx + 16]
         mov rsi, qword[rbx + 72]
-        movzx edi, byte[rax + 532]
+        movzx edi, byte[rax + 1044]
         call fputc
         xor edi, edi
         cmp qword[rbx + 24], 0
@@ -8211,7 +8211,7 @@ expand_macro:
         push r13
         push r12
         push rbx
-        sub rsp, 408
+        sub rsp, 664
         mov r14, rdx
         mov qword[rbp - 64], rsi
         mov r13, rdi
@@ -8337,7 +8337,7 @@ avra_LBB97_40:
         test rax, rax
         mov rdi, qword[rbp - 48]
         je avra_LBB97_42
-        mov edi, 1536
+        mov edi, 3072
         call malloc
         test rax, rax
         je avra_LBB97_16
@@ -8448,7 +8448,7 @@ avra_LBB97_79:
         cmp ecx, dword[rdx + 16]
         jne avra_LBB97_79
         mov ecx, dword[r15 + 8]
-        cmp ecx, dword[rax + 532]
+        cmp ecx, dword[rax + 1044]
         jne avra_LBB97_79
         mov rax, qword[r13 + 24]
         test rax, rax
@@ -8514,7 +8514,7 @@ avra_LBB97_7:
         mov qword[rcx], r15
         mov qword[r13 + 256], r15
         mov rax, qword[r13 + 16]
-        mov ecx, dword[rax + 532]
+        mov ecx, dword[rax + 1044]
         mov dword[r15 + 8], ecx
         mov rax, qword[rax + 8]
         mov qword[r15 + 16], rax
@@ -8539,7 +8539,7 @@ avra_LBB97_10:
         add rax, 32
         push 1
         pop r12
-        lea rbx, [rbp - 448]
+        lea rbx, [rbp - 704]
 avra_LBB97_11:
         mov rax, qword[rax]
         mov qword[r13 + 32], rax
@@ -8554,7 +8554,7 @@ avra_LBB97_11:
         test rcx, rcx
         cmovne rcx, rbx
         mov qword[r13 + 56], rcx
-        mov byte[rbp - 448], 0
+        mov byte[rbp - 704], 0
         mov r12, qword[rax + 8]
         mov rdi, r12
         mov rsi, qword[rbp - 64]
@@ -8577,8 +8577,8 @@ avra_LBB97_11:
         mov qword[rbp - 88], r12
         mov rdi, r12
         call length
-        add eax, -244
-        cmp eax, -256
+        add eax, -500
+        cmp eax, -512
         mov r12d, 0
         jb avra_LBB97_128
         movsxd rax, r13d
@@ -8589,7 +8589,7 @@ avra_LBB97_11:
         mov rcx, 576460756598404609
         bt rcx, rax
         jae avra_LBB97_95
-        lea rbx, [rbp - 448]
+        lea rbx, [rbp - 704]
         mov rdi, rbx
         mov rsi, qword[rbp - 88]
         call strcpy
@@ -8641,13 +8641,13 @@ avra_LBB97_99:
         je avra_LBB97_106
         test eax, eax
         je avra_LBB97_104
-        lea rbx, [rbp - 448]
+        lea rbx, [rbp - 704]
         mov rdi, rbx
         cmp eax, 59
         je avra_LBB97_102
         call length
-        add eax, -255
-        cmp eax, -256
+        add eax, -511
+        cmp eax, -512
         jb avra_LBB97_125
         add r12, r13
         mov rdi, rbx
@@ -8665,7 +8665,7 @@ avra_LBB97_106:
         jae avra_LBB97_107
         cmp eax, ebx
         jge avra_LBB97_109
-        lea rbx, [rbp - 448]
+        lea rbx, [rbp - 704]
         mov rdi, rbx
         call length
         mov r13d, eax
@@ -8674,7 +8674,7 @@ avra_LBB97_106:
         mov rdi, r12
         call length
         add eax, r13d
-        cmp eax, 255
+        cmp eax, 511
         ja avra_LBB97_125
         mov rdi, rbx
         mov rsi, r12
@@ -8696,8 +8696,8 @@ avra_LBB97_115:
         jmp avra_LBB97_99
 avra_LBB97_102:
         call length
-        add eax, -255
-        cmp eax, -256
+        add eax, -511
+        cmp eax, -512
         jb avra_LBB97_125
         mov rdi, rbx
         lea rsi, [avra_L_str_26]
@@ -8707,7 +8707,7 @@ avra_LBB97_102:
 avra_LBB97_104:
         mov r13, qword[rbp - 48]
         mov rdi, r13
-        lea rbx, [rbp - 448]
+        lea rbx, [rbp - 704]
         mov rsi, rbx
         call parse_line
         mov r12d, eax
@@ -8740,13 +8740,13 @@ avra_LBB97_95:
         inc dword[rax + 16]
         dec r13d
         movsxd r14, r13d
-        lea rbx, [rbp - 448]
+        lea rbx, [rbp - 704]
         mov rdi, rbx
         mov rsi, qword[rbp - 80]
         mov rdx, r14
         call strncpy
         lea r12, [r14 + rbp]
-        add r12, -448
+        add r12, -704
         mov byte[r12], 0
         mov rdi, rbx
         call length
@@ -8798,7 +8798,7 @@ avra_LBB97_127:
         call print_msg
 avra_LBB97_128:
         mov eax, r12d
-        add rsp, 408
+        add rsp, 664
         pop rbx
         pop r12
         pop r13
@@ -9039,7 +9039,7 @@ avra_LBB101_28:
         lea rdx, [avra_L_str_434]
         jmp avra_LBB101_21
 avra_LBB101_30:
-        mov edi, 272
+        mov edi, 528
         add rdi, qword[rbx + 16]
         mov rsi, r12
         call strcpy
@@ -9050,7 +9050,7 @@ avra_LBB101_30:
 avra_LBB101_31:
         lea eax, [r12 - 1]
         movsxd r14, eax
-        movsx edi, byte[rbx + r14 + 272]
+        movsx edi, byte[rbx + r14 + 528]
         movzx r15d, dil
         call isalnum
         test eax, eax
@@ -9070,7 +9070,7 @@ avra_LBB101_34:
         cmp r15d, 58
         jne avra_LBB101_35
 avra_LBB101_37:
-        mov byte[rbx + r14 + 272], 0
+        mov byte[rbx + r14 + 528], 0
         mov rbx, r13
         cmp dword[r13 + 312], 0
         je avra_LBB101_39
@@ -9080,7 +9080,7 @@ avra_LBB101_63:
         mov rdi, qword[rbx + 16]
 avra_LBB101_64:
         movsxd rax, r12d
-        movzx ecx, byte[rdi + rax + 272]
+        movzx ecx, byte[rdi + rax + 528]
         cmp rcx, 59
         ja avra_LBB101_70
         bt rsi, rcx
@@ -9102,7 +9102,7 @@ avra_LBB101_66:
         jmp avra_LBB101_77
 avra_LBB101_39:
         add rbx, 24
-        mov r15d, 272
+        mov r15d, 528
         xor r14d, r14d
         mov qword[rbp - 48], rbx
         mov qword[rbp - 56], r12
@@ -9133,7 +9133,7 @@ avra_LBB101_45:
         mov r12, qword[rbp - 56]
         jmp avra_LBB101_40
 avra_LBB101_46:
-        mov r15d, 272
+        mov r15d, 528
         mov rbx, r13
         mov rsi, qword[r13 + 16]
         add rsi, r15
@@ -9149,7 +9149,7 @@ avra_LBB101_46:
         call test_variable
         test rax, rax
         jne avra_LBB101_71
-        mov esi, 272
+        mov esi, 528
         add rsi, qword[rbx + 16]
         lea rdx, [avra_L_str_437]
         mov rdi, rbx
@@ -9163,7 +9163,7 @@ avra_LBB101_46:
         je avra_LBB101_50
         mov r14, rax
         and qword[rax], 0
-        mov r15d, 272
+        mov r15d, 528
         mov rdi, qword[rbx + 16]
         add rdi, r15
         call length
@@ -9215,18 +9215,18 @@ avra_LBB101_35:
         jmp avra_LBB101_71
 avra_LBB101_70:
         lea rsi, [rdi + rax]
-        add rsi, 272
-        add rdi, 272
+        add rsi, 528
+        add rdi, 528
         call strcpy
 avra_LBB101_71:
         mov rax, qword[rbx + 16]
-        movzx ecx, byte[rax + 272]
+        movzx ecx, byte[rax + 528]
         cmp ecx, 46
         je avra_LBB101_73
         cmp ecx, 35
         jne avra_LBB101_79
 avra_LBB101_73:
-        mov qword[rax + 544], r14
+        mov qword[rax + 1056], r14
         mov rdi, rbx
         call parse_directive
         mov r15d, eax
@@ -9319,7 +9319,7 @@ parse_mnemonic:
         push rbx
         sub rsp, 40
         mov r14, rdi
-        mov r12d, 272
+        mov r12d, 528
         mov rdi, qword[rdi + 16]
         add rdi, r12
         push 1

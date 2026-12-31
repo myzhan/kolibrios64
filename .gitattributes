@@ -53,3 +53,5 @@ user/ktcc/impdef/upstream/** -text -whitespace
 user/unimg/upstream/** -text -whitespace
 user/scc/upstream/** -text -whitespace
 user/ktcc/libpng/upstream/** -text -whitespace
+user/avra/upstream/** -text -whitespace
+user/avra/includes/*.inc -text -whitespace

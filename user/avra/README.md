@@ -28,8 +28,28 @@ The default program, EEPROM and AVR Studio object names are demo.hex,
 demo.eep.hex and demo.obj. Use -o and -e to override the two Intel HEX
 paths. The listing includes an RTC timestamp. Source includes are read
 from the current directory, explicit -I directories and the main source
-directory. Supply the device register definitions used by your source.
-The device table and instruction limits are built in.
+directory. The desktop includes 45 original register definition files. For
+example, use `.include "m16def.inc"` and pass the directory on the
+command line.
+
+    avra -I /kolibrios/develop/avra/include /demo.asm
+
+Run `avra --devices` to check the built-in device list. Both builds
+assemble RAMEND loads for 31 of these files. The original device table
+lacks ATmega165, 169, 2560, 2561, 3250, 325, 3290, 329, 406, 649, 64,
+8535 and AT90PWM2 and 3. Their .device directives report an error.
+
+## Rebuild from the original C files
+
+    tcc @/kolibrios/develop/tcc/build/avra.rsp -o /tmp0/1/avra.bin
+
+The SDK uses the 12 C files and five headers under upstream/ byte for
+byte. Separate C bindings in k64/ adapt file buffering, comparison
+prototypes, parser state and the 32-bit AVR Studio COFF disk layout.
+This build retains the original 255-byte input buffer limit. It can
+skip excess text after a semicolon on simple unquoted lines. Use a
+separate output directory as the original program can create output
+files before the assembly succeeds.
 
 ## Native port
 
@@ -44,7 +64,7 @@ The port corrects mismatched string comparison prototypes, aliasing in
 the old prefix removal code, .ifndef selection, skipped .elif handling
 and the lifetime of an included file's last listing line. It checks
 macro expansion, segment ranges, input/output aliases and output errors.
-Logical input lines and expanded macro lines are limited to 255 bytes.
+Logical input lines and expanded macro lines are limited to 511 bytes.
 The limits are 32 active source files, 255 source records, 65535 lines per
 source, 64 nested macro calls and 10 arguments per macro.
 
