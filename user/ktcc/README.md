@@ -45,6 +45,34 @@ KMatrix uses its project headers for console and fullscreen graphics.
 See [man2html](../man2html/PORTING.md) for a four-file build and its
 output file precautions.
 
+## Build the JPEG tools from the KolibriOS SDK
+
+This software is based in part on the work of the Independent JPEG Group.
+The unmodified IJG 6b library sources, original Makefile and license in
+`LIBJPEG/README` accompany the tools in `JPEG/`. The four public headers
+are in `INCLUDE/`. Include `stddef.h` and `stdio.h` before `jpeglib.h`.
+Link C clients with `-ljpeg`. The library uses the upstream `jmemnobs`
+memory manager and `NO_GETENV`. All working data must fit in memory.
+
+```text
+tcc @/kolibrios/develop/tcc/build/cjpeg.rsp -o /tmp0/1/cjpeg
+tcc @/kolibrios/develop/tcc/build/djpeg.rsp -o /tmp0/1/djpeg
+tcc @/kolibrios/develop/tcc/build/jpegtran.rsp -o /tmp0/1/jpegtran
+tcc @/kolibrios/develop/tcc/build/wrjpgcom.rsp -o /tmp0/1/wrjpgcom
+tcc @/kolibrios/develop/tcc/build/rdjpgcom.rsp -o /tmp0/1/rdjpgcom
+/tmp0/1/cjpeg -progressive /tmp0/1/in.ppm /tmp0/1/a.jpg
+/tmp0/1/jpegtran -rotate 90 /tmp0/1/a.jpg /tmp0/1/b.jpg
+/tmp0/1/djpeg -bmp /tmp0/1/b.jpg /tmp0/1/b.bmp
+/tmp0/1/wrjpgcom -comment K64 /tmp0/1/b.jpg /tmp0/1/c.jpg
+/tmp0/1/rdjpgcom /tmp0/1/c.jpg
+```
+
+Supply an input PPM and unused output names. The private tool headers
+select IJG's two-file command line, buffer I/O and refuse to overwrite
+existing output. Use `tcc @/kolibrios/develop/tcc/libjpeg/build.rsp -o /tmp0/1/jpeg.o`
+to rebuild all 46 library units as one relocatable ELF64 object. The object
+can replace `-ljpeg` at link time.
+
 ## Build the original TinyCC 0.9.26 driver
 
 The SDK carries the KolibriOS TinyCC C sources in `TINYCC/`. Each compiler

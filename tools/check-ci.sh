@@ -667,6 +667,7 @@ run_qemu_desktop() {
     run_check avra-includes python3 -B tests/stage2-desktop/check-avra-includes.py --bin-dir "$bin"
     run_check ktcc-avra python3 -B tests/stage2-desktop/check-ktcc-avra.py --bin-dir "$bin"
     run_check ktcc-unrtf python3 -B tests/stage2-desktop/check-ktcc-unrtf.py --bin-dir "$bin"
+    run_check ktcc-libjpeg python3 -B tests/stage2-desktop/check-ktcc-libjpeg.py --bin-dir "$bin"
     run_check ktcc-libpng python3 -B tests/stage2-desktop/check-ktcc-libpng.py --bin-dir "$bin"
     run_check ktcc-zlib python3 -B tests/stage2-desktop/check-ktcc-zlib.py --bin-dir "$bin"
     run_check ktcc-unimg python3 -B tests/stage2-desktop/check-ktcc-unimg.py --bin-dir "$bin"

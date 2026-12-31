@@ -13,6 +13,15 @@ SDK = sdk['SDK']
 BUILD = SDK+'BUILD/'
 
 
+JPEG_TOOLS = {
+    'cjpeg': 'cjpeg cdjpeg rdbmp rdgif rdppm rdtarga rdswitch',
+    'djpeg': 'djpeg cdjpeg wrbmp wrgif wrppm wrtarga rdcolmap',
+    'jpegtran': 'jpegtran cdjpeg rdswitch transupp',
+    'rdjpgcom': 'rdjpgcom',
+    'wrjpgcom': 'wrjpgcom',
+}
+
+
 def check(work, bin_dir):
     files = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
     files = {p.upper(): v for p, v in files.items()}
@@ -26,6 +35,10 @@ def check(work, bin_dir):
         if name == 'TINYCC':
             projects[name] = [p for p in inputs if not p.endswith('/I386-GEN.C')]
             projects['I386'] = [p for p in inputs if not p.endswith('/X86_64-GEN.C')]
+        elif name == 'JPEG':
+            for tool, members in JPEG_TOOLS.items():
+                projects[tool.upper()] = [folder+n.upper()+'.C' for n in members.split()]
+            assert set(inputs) == {p for tool in JPEG_TOOLS for p in projects[tool.upper()]}
         elif name == 'MINIZIP':
             projects['MINIUNZ'] = [folder+n for n in ('MINIUNZ.C','UNZIP.C','IOAPI.C')]
             projects['MINIZIP'] = [folder+n for n in ('MINIZIP.C','ZIP.C','IOAPI.C')]
@@ -36,7 +49,7 @@ def check(work, bin_dir):
     assert len(projects['TINYBAS']) == 12
     assert set(p for p in files if p.startswith(BUILD)) == {BUILD+n+'.RSP' for n in projects}
     # No installed copies of the apps, generated objects or native wrappers.
-    libs = {SDK+'LIB/LIB'+lib+'.A' for lib in ('CONSOLE', 'CRYPTAL', 'HTTP', 'IMG', 'SDL', 'Z')}
+    libs = {SDK+'LIB/LIB'+lib+'.A' for lib in ('CONSOLE', 'CRYPTAL', 'HTTP', 'IMG', 'JPEG', 'SDL', 'Z')}
     sources = {unit for units in projects.values() for unit in units}
     roots = tuple(SDK+name+'/' for name in projects)
     sources.update(p for p in files if p.startswith(roots) and p.endswith('.C'))

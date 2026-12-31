@@ -1,0 +1,13 @@
+-Werror
+-I/kolibrios/develop/tcc/jpeg
+-I/kolibrios/develop/tcc/libjpeg
+-include
+/kolibrios/develop/tcc/jpeg/k64.h
+/kolibrios/develop/tcc/jpeg/cjpeg.c
+/kolibrios/develop/tcc/jpeg/cdjpeg.c
+/kolibrios/develop/tcc/jpeg/rdbmp.c
+/kolibrios/develop/tcc/jpeg/rdgif.c
+/kolibrios/develop/tcc/jpeg/rdppm.c
+/kolibrios/develop/tcc/jpeg/rdtarga.c
+/kolibrios/develop/tcc/jpeg/rdswitch.c
+-ljpeg

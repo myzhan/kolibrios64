@@ -39,13 +39,16 @@ class Archive:
             return '-DHAVE_UNISTD_H -Izlib' + (' -include gzprint.h' if name == 'gzwrite' else '')
         return '-DPNG_CONFIGURE_LIBPNG -DHAVE_CONFIG_H -Ilibpng'
 
+    def export_names(self):
+        api = (self.source/self.api).read_text().split('EXPORTS')[1]
+        return {s.strip() for s in api.splitlines() if s.strip() and not s.startswith(';')}
+
     def check_exports(self, data):
         if not data.startswith(b'!<arch>\n/ '):
             raise ValueError('Missing '+self.library+' symbol index')
         count, = struct.unpack_from('>I', data, 68)
         names = {s.decode() for s in data[72+4*count:].split(b'\0', count)[:count]}
-        api = (self.source/self.api).read_text().split('EXPORTS')[1]
-        expected = {s.strip() for s in api.splitlines() if s.strip() and not s.startswith(';')}
+        expected = self.export_names()
         if len(expected) != self.exports or not expected <= names:
             raise ValueError('Unexpected '+self.library+' export list, missing '+str(sorted(expected-names)))
 
@@ -57,7 +60,7 @@ class Archive:
         shutil.copytree(APP/'include', stage/'include')
         if self.directory == 'zlib':
             shutil.copyfile(self.port/'gzprint.h', stage/'gzprint.h')
-        else:
+        elif self.directory == 'libpng':
             for header in ZLIB.public:
                 shutil.copyfile(ZLIB.source/header, stage/'include'/header)
         (stage/self.directory).mkdir()
@@ -97,5 +100,40 @@ class Archive:
             self.build(parser.parse_args(),Path(tmp))
 
 
+class JPEGArchive(Archive):
+    @staticmethod
+    def make_units(source):
+        # Follow LIBOBJECTS including the selected memory manager, instead
+        # of compiling all the platform-specific jmem*.c files together.
+        make = (source/'Makefile').read_text().replace('\\\n', ' ')
+        variables = dict(re.findall(r'^(\w+)[ \t]*=[ \t]*(.*)$', make, re.M))
+        def expand(key):
+            for token in variables[key].split():
+                if token.startswith('$(') and token.endswith(')'):
+                    yield from expand(token[2:-1])
+                elif token.endswith('.o'):
+                    yield token[:-2]
+                else:
+                    raise ValueError('Unrecognized libjpeg object '+token)
+        names = list(expand('LIBOBJECTS'))
+        if len(names) != 46 or len(set(names)) != 46:
+            raise ValueError('Unexpected libjpeg object list')
+        return names
+
+    def units(self):
+        names = self.make_units(self.source)
+        if set(names) != {p.stem for p in self.source.glob('*.c')}:
+            raise ValueError('Unexpected libjpeg source tree')
+        return names
+
+    def flags(self, name):
+        return '-DNO_GETENV -Ilibjpeg'
+
+    def export_names(self):
+        header = (self.source/self.api).read_text()
+        return set(re.findall(r'^EXTERN\([^)]+\)\s+(jpeg_\w+)\s+JPP\(',header,re.M))
+
+
+JPEG = JPEGArchive('libjpeg','libjpeg','jpeglib.h',48,('jconfig.h','jerror.h','jmorecfg.h','jpeglib.h'))
 ZLIB = Archive('zlib','libz','zlib.def',65,('zlib.h','zconf.h'))
 PNG = Archive('libpng','libpng16','libpng16.def',241,('png.h','pngconf.h','pnglibconf.h'))

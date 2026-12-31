@@ -47,6 +47,10 @@ ORIGINALS = (
     ('develop/ktcc/source/win32/tools', SDK+'IMPDEF/', 'tiny_impdef.c'),
     ('fs/unimg', SDK+'UNIMG/', 'fat12.c'),
     ('develop/scc', SDK+'SCC/', 'cc1.c cc2.c cc3.c cc4.c GETARG.C cc.h NOTICE.H'),
+    ('contrib/sdk/sources/libjpeg', SDK+'JPEG/', 'cjpeg.c djpeg.c jpegtran.c rdjpgcom.c wrjpgcom.c cdjpeg.c '
+                                                'rdbmp.c rdgif.c rdppm.c rdtarga.c rdswitch.c rdcolmap.c '
+                                                'wrbmp.c wrgif.c wrppm.c wrtarga.c transupp.c '
+                                                'cderror.h cdjpeg.h transupp.h'),
     ('contrib/toolchain/avra/src', SDK+'AVRA/', 'avra.c device.c parser.c expr.c mnemonic.c directiv.c macro.c '
                                             'file.c map.c coff.c args.c stdextra.c args.h avra.h coff.h device.h misc.h'),
     ('media/unrtf', SDK+'UNRTF/', 'attr.c attr.h convert.c convert.h defs.h error.c error.h hash.c hash.h html.c html.h '
@@ -110,6 +114,23 @@ def check_libpng(upstream, manifest, disk):
     print('PASS libpng, 15 original C files, 9 headers, license, README, Makefile and exports')
 
 
+def check_libjpeg(upstream, manifest, disk):
+    directory = upstream/'contrib/sdk/sources/libjpeg'
+    jpeg = runpy.run_path(str(ROOT/'tools/ktcc_archive.py'))['JPEG']
+    inputs = [name+'.c' for name in jpeg.make_units(directory)]
+    headers = sorted(p.name for p in directory.glob('*.h')
+                     if p.name not in ('cderror.h','cdjpeg.h','transupp.h'))
+    if len(headers) != 11:
+        raise ValueError('Unexpected KolibriOS libjpeg headers')
+    for name in inputs+headers+['README','Makefile']:
+        folder = 'INCLUDE/' if name in jpeg.public else 'LIBJPEG/'
+        path = SDK+folder+name.upper()
+        original = (directory/name).read_bytes()
+        if (ROOT/manifest[path]).read_bytes() != original or disk.read(path) != original:
+            raise ValueError(f'Local or packaged libjpeg file differs at {path}')
+    print('PASS libjpeg, 46 original C files, 11 headers, README and Makefile')
+
+
 def check(upstream, ramdisk):
     manifest = json.loads((ROOT/'user/desktop-manifest.json').read_text())
     manifest = {k.upper(): v for k, v in manifest.items()}
@@ -117,6 +138,7 @@ def check(upstream, ramdisk):
     disk = read(ramdisk.read_bytes(), long_names=True)
     check_zlib(upstream, manifest, disk)
     check_libpng(upstream, manifest, disk)
+    check_libjpeg(upstream, manifest, disk)
     totals = Counter()
     redacted = 0
     projects = (*ORIGINALS, tinybas_project(upstream, disk))
