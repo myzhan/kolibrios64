@@ -1048,7 +1048,9 @@ void main() {
             for n in range(size*size):
                 color=int.from_bytes(raw[n*4:n*4+4],'little')
                 if size==32 and not color: color=0xabcdef
-                if work_colors: color={0xffffffff:0x182532,0xffcacbd6:0x263b4c}.get(color,color)
+                # The guest starts with Default.SKN. @RESHARE uses its
+                # work area and dark shades (system colors 5 and 2).
+                if work_colors: color={0xffffffff:0xddd7cf,0xffcacbd6:0xc5bdb9}.get(color,color)
                 expected.append((color&0xffffff).to_bytes(3,'big'))
             ui.wait(f'C-- shared icons {size} work={work_colors}',lambda f:all(
                 pixel(f,x+n%size,214+n//size)==rgb for n,rgb in enumerate(expected)))
