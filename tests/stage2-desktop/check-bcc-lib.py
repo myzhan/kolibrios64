@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the native BCC32 C library examples and both BinClock ports."""
 import argparse
+import faulthandler
 import json
 from pathlib import Path
 import runpy
@@ -176,4 +177,10 @@ if __name__=='__main__':
     parser.add_argument('--bin-dir',type=Path,default=root/'build/fasm2')
     args=parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-bcclib.',dir='/tmp') as tmp:
-        check(Path(tmp),args.bin_dir.resolve())
+        # Leave a Python stack trace in the per-case log before the CI
+        # process-group watchdog fires, even for a blocked monitor read.
+        faulthandler.dump_traceback_later(240)
+        try:
+            check(Path(tmp),args.bin_dir.resolve())
+        finally:
+            faulthandler.cancel_dump_traceback_later()

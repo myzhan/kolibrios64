@@ -36,7 +36,14 @@ run_payload_check() {
 run_selected() {
     local name=$1
     shift
-    if K64_TEST_FAILURE_DIR="$PWD/$art/failures/$name" "$@" >"$art/$name.log" 2>&1; then
+    # A stalled guest used to consume the rest of the storage job and
+    # prevent its logs from being uploaded. Bound the whole process group,
+    # retain the failing status and keep running the remaining checks.
+    if [[ ${GITHUB_ACTIONS:-} == true && ${SUITE:-} == qemu-storage ]]; then
+        printf 'RUN %s\n' "$name"
+        set -- timeout --verbose --kill-after=30s 8m "$@"
+    fi
+    if PYTHONUNBUFFERED=1 K64_TEST_FAILURE_DIR="$PWD/$art/failures/$name" "$@" >"$art/$name.log" 2>&1; then
         printf 'PASS %s\n' "$name"
     else
         printf 'FAIL %s\n' "$name" >&2
