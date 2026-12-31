@@ -3,7 +3,6 @@
 import argparse
 from pathlib import Path
 import runpy
-import shutil
 import struct
 import tempfile
 
@@ -123,5 +122,5 @@ if __name__ == '__main__':
     with tempfile.TemporaryDirectory(prefix='k64-tracert-test-', dir='/tmp') as directory:
         art = Path(directory)
         disk = art / 'disk.img'
-        shutil.copyfile(args.disk, disk)
+        network['static_desktop'](disk, args.disk)
         network['check'](art, args.bin_dir.resolve(), existing_disk=disk, peer_check=check_peer)

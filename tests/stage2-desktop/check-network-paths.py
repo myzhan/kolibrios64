@@ -88,10 +88,9 @@ def exchange(peer, art):
 def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
-    paths = ('/PROGRAMS/RUN.BIN', STATUS, CONFIG, SERVICE)
+    paths = ('/PROGRAMS/RUN.BIN', STATUS, CONFIG, SERVICE, '/SETTINGS/NETWORK.INI')
     disk = work/'network.img'
     manifest = {p:files[p] for p in paths}
-    manifest['/SETTINGS/NETWORK.INI'] = ROOT/'user/settings/network-nec8.ini'
     disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
     net['check'](work/'vm', bin_dir, nic=NIC, existing_disk=disk, peer_check=exchange)
 

@@ -21,7 +21,6 @@ def main():
     builder = runpy.run_path(str(TOOLS / 'build-fat32-image.py'))
     manifest = builder['load_manifest'](ROOT / 'user/desktop-manifest.json')
     manifest = {name: ROOT / path for name, path in manifest.items()}
-    manifest['/SETTINGS/NETWORK.INI'] = ROOT / 'user/settings/network-nec8.ini'
     for font in ('UI8.A4', 'UI16.A4', 'SC-OFL.TXT'):
         manifest['/FONTS/' + font] = ROOT / 'user/charsets/fonts' / font
     auto = output / 'autorun.dat'

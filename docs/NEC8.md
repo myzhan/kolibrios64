@@ -47,7 +47,7 @@ VMODE 的 F11 打开[帧耗时页面](DISPLAY-PERFORMANCE.md)。它分别报告�
 
 ## 有线网络
 
-NEC8 镜像的 `/SETTINGS/NETWORK.INI` 来自 `user/settings/network-nec8.ini`。网线接通后自动通过 DHCP 获取 IPv4、网关和 DNS，不需要打开 Network Devices。等待租约时不使用模拟器的 10.0.2.15。每轮无应答或被拒后间隔 4、8、16、32 秒继续请求，最长等 60 秒。等待时重新接通网线会取消退避。手工应用静态配置后停止自动请求。标准模拟器盘仍以静态配置启动。
+标准盘和 NEC8 诊断盘共用 `user/settings/network.ini`。网线接通后自动通过 DHCP 获取 IPv4、网关和 DNS，不需要打开 Network Devices。等待租约时不使用模拟器的 10.0.2.15。每轮无应答或被拒后间隔 4、8、16、32 秒继续请求，最长等 60 秒。等待时重新接通网线会取消退避。手工应用静态配置后停止自动请求。只有需要固定地址的隔离网络测试使用 `tests/stage2-desktop/network-static.ini`。
 
 ## 桌面分辨率
 

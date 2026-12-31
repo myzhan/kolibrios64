@@ -135,6 +135,7 @@ def boot_test(art, bin_dir):
     source = art / 'network.ini'
     source.write_bytes(INITIAL)
     manifest = fixture_manifest(builder, root / 'user/desktop-manifest.json')
+    default_network = manifest[SETTINGS]
     manifest[SETTINGS] = str(source)
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
 
@@ -239,7 +240,7 @@ def boot_test(art, bin_dir):
         no_discover(frames)
         runtime['monitor'](folder, 'set_link knet on')
         no_discover(frames)
-        print('PASS NEC8 DHCP-only boot, delayed server, NAK, carrier recovery, DNS and static takeover')
+        print('PASS default desktop DHCP-only boot, delayed server, NAK, carrier recovery, DNS and static takeover')
 
     boot('write-dhcp', select_dhcp)
     read_ini(b'dhcp')
@@ -251,7 +252,7 @@ def boot_test(art, bin_dir):
     read_ini(b'auto')
     boot('auto-dhcp', from_auto_with_dhcp)
     boot('auto-ll', check_link_local)
-    manifest[SETTINGS] = str(root / 'user/settings/network-nec8.ini')
+    manifest[SETTINGS] = default_network
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     network['check'](art / 'nec8-dhcp', bin_dir, nic='e1000e', existing_disk=disk,
                      peer_check=lambda peer, folder: late_server(folder, *network['packet_link'](peer)))

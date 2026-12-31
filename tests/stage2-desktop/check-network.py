@@ -782,6 +782,20 @@ def check_ncm_fixture():
     print('PASS CDC-NCM NTB16 and chained RX, carrier changes after notification recovery, RNDIS keepalive and removal during EP0 reset')
 
 
+def static_desktop(disk, source=None, *, listen=False):
+    """Isolated packet peers have no DHCP service. Keep their fixed IP local."""
+    from fixture_manifest import fixture_manifest, snapshot_manifest
+    builder = runpy.run_path(str(REPO / 'tools/build-fat32-image.py'))
+    if source is None:
+        manifest = fixture_manifest(builder, REPO / 'user/desktop-manifest.json')
+    else:
+        manifest = builder['load_manifest'](snapshot_manifest(source, disk.parent / 'files', REPO))
+    manifest['/SETTINGS/NETWORK.INI'] = Path(__file__).with_name('network-static.ini')
+    if listen:
+        manifest['/PROGRAMS/TCPSERVE.BIN'] = REPO / 'build/native-test/tcpserve.bin'
+    disk.write_bytes(builder['build_image'](manifest=manifest)[0])
+
+
 def check(art, bin_dir, dns=False, tftp=False, config=False, tcp=False, nic='virtio-net-pci',
           listen=False, sntp=False, dhcp=False, *, existing_disk=None, peer_check=None, require_msi=False):
     global GUEST_MAC
@@ -789,13 +803,7 @@ def check(art, bin_dir, dns=False, tftp=False, config=False, tcp=False, nic='vir
     art.mkdir(parents=True, exist_ok=True)
     disk = existing_disk if existing_disk is not None else art / 'disk.img'
     if existing_disk is None:
-        if listen:
-            builder = runpy.run_path(str(REPO / 'tools/build-fat32-image.py'))
-            manifest = builder['load_manifest'](REPO / 'user/desktop-manifest.json')
-            manifest['/PROGRAMS/TCPSERVE.BIN'] = REPO / 'build/native-test/tcpserve.bin'
-            disk.write_bytes(builder['build_image'](manifest=manifest)[0])
-        else:
-            shutil.copy2(REPO / 'build/fs-v1/disk-desktop.img', disk)
+        static_desktop(disk, listen=listen)
     esp = ecm_fixture_esp(art, bin_dir) if nic == 'usb-ecm' else launcher['make_esp'](str(art), str(bin_dir))
     args = SimpleNamespace(qemu='qemu-system-x86_64', mem=128, cpu='qemu64,+popcnt',
                            disk=str(disk), desktop=True, display='none')

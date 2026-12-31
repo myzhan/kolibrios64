@@ -31,6 +31,7 @@ def make_desktop(work):
     manifest = builder['load_manifest'](manifest_path)
     key = next(path for path in manifest if path.upper() == '/PROGRAMS/NETSTAT.BIN')
     manifest[key] = netstat
+    manifest['/SETTINGS/NETWORK.INI'] = HERE / 'network-static.ini'
     disk = work / 'desktop.img'
     disk.write_bytes(builder['build_image'](manifest=manifest)[0])
     return disk
