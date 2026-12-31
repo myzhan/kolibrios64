@@ -2,20 +2,31 @@
 static unsigned class_of(int c) {
     return (unsigned)c<256 ? __is[c+1] : 0;
 }
-int isalnum(int c) {return class_of(c)&1;}
-int isalpha(int c) {return class_of(c)&2;}
-int iscntrl(int c) {return class_of(c)&4;}
-int isdigit(int c) {return class_of(c)&8;}
-int isgraph(int c) {return class_of(c)&16;}
-int islower(int c) {return class_of(c)&32;}
-int isprint(int c) {return class_of(c)&64;}
-int ispunct(int c) {return class_of(c)&128;}
-int isspace(int c) {return class_of(c)&256;}
-int isupper(int c) {return class_of(c)&512;}
-int isxdigit(int c) {return class_of(c)&1024;}
-int isblank(int c) {return c==' ' || c=='\t';}
-int isascii(int c) {return (unsigned)c<128;}
-int toascii(int c) {return c&127;}
+/* The runtime is linked as a single unit. A program defining one of
+   these names (e.g. TCC Graph) must not pull a duplicate strong definition.
+   Keep libc parsing on the private C-locale table even when overridden. */
+#define CTYPE_DEFAULT(name, expression) \
+    __attribute__((weak)) int name(int c) {return (expression);}
+CTYPE_DEFAULT(isalnum, class_of(c)&1)
+CTYPE_DEFAULT(isalpha, class_of(c)&2)
+CTYPE_DEFAULT(iscntrl, class_of(c)&4)
+CTYPE_DEFAULT(isdigit, class_of(c)&8)
+CTYPE_DEFAULT(isgraph, class_of(c)&16)
+CTYPE_DEFAULT(islower, class_of(c)&32)
+CTYPE_DEFAULT(isprint, class_of(c)&64)
+CTYPE_DEFAULT(ispunct, class_of(c)&128)
+CTYPE_DEFAULT(isspace, class_of(c)&256)
+CTYPE_DEFAULT(isupper, class_of(c)&512)
+CTYPE_DEFAULT(isxdigit, class_of(c)&1024)
+CTYPE_DEFAULT(isblank, c==' ' || c=='\t')
+CTYPE_DEFAULT(isascii, (unsigned)c<128)
+CTYPE_DEFAULT(toascii, c&127)
+#undef CTYPE_DEFAULT
+
+static int libc_digit(int c) {return class_of(c)&8;}
+static int libc_alpha(int c) {return class_of(c)&2;}
+static int libc_space(int c) {return class_of(c)&256;}
+static int libc_hex(int c) {return class_of(c)&1024;}
 
 void *calloc(size_t count,size_t size) {
     if(size && count>(size_t)-1/size) return 0;
@@ -159,17 +170,17 @@ char *strrev(char *s) {
 
 int errno;
 static int digit_value(unsigned char c) {
-    if(isdigit(c)) return c-'0';
-    if(isalpha(c)) return (c|32)-'a'+10;
+    if(libc_digit(c)) return c-'0';
+    if(libc_alpha(c)) return (c|32)-'a'+10;
     return 36;
 }
 static unsigned long parse_integer(const char *s,char **end,int base,int uns) {
     if(end) *end=(char *)s;
     if(base && (base<2 || base>36)) {errno=22; return 0;}
-    while(isspace(*s)) ++s;
+    while(libc_space(*s)) ++s;
     int negative=*s=='-';
     if(negative || *s=='+') ++s;
-    if((base==0 || base==16) && s[0]=='0' && (s[1]=='x' || s[1]=='X') && isxdigit(s[2])) {
+    if((base==0 || base==16) && s[0]=='0' && (s[1]=='x' || s[1]=='X') && libc_hex(s[2])) {
         s+=2;
         base=16;
     }

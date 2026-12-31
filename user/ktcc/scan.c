@@ -28,7 +28,7 @@ static void scan_take(ScanInput *in) {
     in->pending=scan_empty;
 }
 static void scan_space(ScanInput *in) {
-    while(isspace(scan_peek(in))) scan_take(in);
+    while(libc_space(scan_peek(in))) scan_take(in);
 }
 static void *scan_arg(__va_list_struct *ap) {
     return *(void **)__va_arg(ap,__va_gen_reg,8,8);
@@ -55,7 +55,7 @@ static int scan_integer(ScanInput *in,unsigned width,int base,unsigned long *out
         digits=1;
         if(width>=2 && (!base || base==16) &&
            (scan_peek(in)=='x' || scan_peek(in)=='X') &&
-           (in->file || isxdigit(in->text[in->used+1]))) {
+           (in->file || libc_hex(in->text[in->used+1]))) {
             scan_take(in);
             --width;
             base=16;
@@ -162,7 +162,7 @@ static int scan_fields(ScanInput *in,const char *format,__va_list_struct *ap) {
     int converted=0;
     while(*p) {
         unsigned char ch=*p++;
-        if(isspace(ch)) { scan_space(in); continue; }
+        if(libc_space(ch)) { scan_space(in); continue; }
         if(ch!='%' || *p=='%') {
             if(ch=='%') ++p;
             if(scan_peek(in)<0) goto input_failure;
@@ -173,7 +173,7 @@ static int scan_fields(ScanInput *in,const char *format,__va_list_struct *ap) {
         int suppress=*p=='*';
         if(suppress) ++p;
         unsigned width=0;
-        while(isdigit((unsigned char)*p)) {
+        while(libc_digit((unsigned char)*p)) {
             unsigned digit=*p++-'0';
             width=width>(~0U-digit)/10?~0U:width*10+digit;
         }
@@ -199,7 +199,7 @@ static int scan_fields(ScanInput *in,const char *format,__va_list_struct *ap) {
             int *dst=suppress?0:scan_arg(ap);
             unsigned count=0;
             while(count<width && scan_peek(in)>=0) {
-                if(ch=='s' && isspace(scan_peek(in))) break;
+                if(ch=='s' && libc_space(scan_peek(in))) break;
                 unsigned char raw[4];
                 size_t mark=in->used;
                 int scalar=scan_utf8(in,raw);
@@ -238,7 +238,7 @@ static int scan_fields(ScanInput *in,const char *format,__va_list_struct *ap) {
             size_t start=in->used;
             while(width && scan_peek(in)>=0) {
                 unsigned c=scan_peek(in);
-                if(ch=='s' && isspace(c)) break;
+                if(ch=='s' && libc_space(c)) break;
                 if(ch=='[' && !(map[c/64]&(1UL<<(c%64)))) break;
                 if(dst && in->file) dst[in->used-start]=c;
                 scan_take(in);
