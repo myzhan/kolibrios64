@@ -65,11 +65,29 @@ def tinybas_project(upstream, disk):
     return directory, TINYBAS, ' '.join(units+headers)
 
 
+def check_zlib(upstream, manifest, disk):
+    # Shared library inputs are independent of the app counts. Take the
+    # original build list and header set directly from the pinned checkout.
+    directory = upstream/'contrib/sdk/sources/zlib'
+    names = re.findall(r'"([a-z0-9]+\.c)"', (directory/'Tupfile.lua').read_text())
+    headers = sorted(path.name for path in directory.glob('*.h'))
+    if len(set(names)) != 15 or len(headers) != 11:
+        raise ValueError('Unexpected KolibriOS zlib source tree')
+    for name in names+headers+['README', 'Tupfile.lua', 'zlib.def']:
+        folder = 'INCLUDE/' if name in ('zlib.h','zconf.h') else 'ZLIB/'
+        path = SDK+folder+name.upper()
+        original = (directory/name).read_bytes()
+        if (ROOT/manifest[path]).read_bytes() != original or disk.read(path) != original:
+            raise ValueError(f'Local or packaged zlib file differs at {path}')
+    print('PASS zlib, 15 original C files, 11 headers, README, build list and exports')
+
+
 def check(upstream, ramdisk):
     manifest = json.loads((ROOT/'user/desktop-manifest.json').read_text())
     manifest = {k.upper(): v for k, v in manifest.items()}
     read = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))['Fat32']
     disk = read(ramdisk.read_bytes(), long_names=True)
+    check_zlib(upstream, manifest, disk)
     totals = Counter()
     redacted = 0
     projects = (*ORIGINALS, tinybas_project(upstream, disk))

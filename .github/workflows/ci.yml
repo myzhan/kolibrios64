@@ -133,6 +133,7 @@ jobs:
             /programs/KOSfuncs.inc
             /programs/demos/plasma/plasma.asm
             /programs/develop/examples/template/template.asm
+            /contrib/sdk/sources/zlib/
             /programs/develop/ktcc/source/win32/tools/tiny_libmaker.c
             /programs/develop/ktcc/source/elf.h
             /programs/develop/ktcc/source/tests/

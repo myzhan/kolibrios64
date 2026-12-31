@@ -46,4 +46,5 @@ user/thashview/upstream/** -text -whitespace
 user/backy/upstream/** -text -whitespace
 user/tinypy/upstream/** -text -whitespace
 user/shell/upstream/** -text -whitespace
+user/ktcc/zlib/upstream/** -text -whitespace
 user/ktcc/libmaker/upstream/** -text -whitespace

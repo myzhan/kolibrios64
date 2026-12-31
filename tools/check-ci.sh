@@ -658,6 +658,7 @@ run_qemu_desktop() {
     run_check ktcc-shell python3 -B tests/stage2-desktop/check-ktcc-shell.py --bin-dir "$bin"
     run_check ktcc-utime python3 -B tests/stage2-desktop/check-ktcc-utime.py --bin-dir "$bin"
     run_check ktcc-original-libmaker python3 -B tests/stage2-desktop/check-ktcc-original-libmaker.py --bin-dir "$bin"
+    run_check ktcc-zlib python3 -B tests/stage2-desktop/check-ktcc-zlib.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {
