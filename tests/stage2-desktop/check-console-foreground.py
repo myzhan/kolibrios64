@@ -4,6 +4,7 @@ import argparse
 import os
 from pathlib import Path
 import runpy
+import shutil
 import subprocess
 import tempfile
 import time
@@ -53,7 +54,7 @@ def contains(text):
 def check(work, bin_dir, source):
     disk = disk_image(work, source)
     esp = launcher['make_esp'](str(work), str(bin_dir))
-    opts = SimpleNamespace(qemu='qemu-system-x86_64', mem=128, cpu='qemu64,+popcnt',
+    opts = SimpleNamespace(qemu='qemu-system-x86_64', mem=launcher['desktop_memory_mib'](disk.stat().st_size), cpu='qemu64,+popcnt',
                            smp=2, disk=str(disk), desktop=True, display='none')
     argv = launcher['qemu_argv'](opts, str(work), esp)
     with (work / 'qemu.log').open('w') as log:
@@ -74,8 +75,9 @@ def check(work, bin_dir, source):
                     time.sleep(.06)
                 ui.key('ret')
 
-            ui.wait('desktop', lambda _: 'K64-FOUNDATION-OK' in
-                    (work / 'serial.log').read_text())
+            # The serial milestone precedes any screen checks. Repeated
+            # monitor screendumps during firmware startup stall slow runners.
+            runtime['wait_foundation'](work)
             open_shell()
             prompt = contains('Inner waiting for Up and z')
             command('run -c /programs/conprobe.bin')
@@ -98,10 +100,22 @@ def check(work, bin_dir, source):
             open_shell()
             command('run -c /programs/conprobe.bin list')
             ui.wait('old nested tasks reaped', contains('Previous foreground processes closed'))
+        except Exception:
+            if dest := os.environ.get('K64_TEST_FAILURE_DIR'):
+                evidence = Path(dest)
+                evidence.mkdir(parents=True, exist_ok=True)
+                for name in ('serial.log', 'qemu.log'):
+                    if (work / name).is_file():
+                        shutil.copyfile(work / name, evidence / name)
+            raise
         finally:
             if vm.poll() is None:
                 vm.terminate()
-                vm.wait(timeout=10)
+                try:
+                    vm.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    vm.kill()
+                    vm.wait()
     print('PASS nested console delegation, input isolation, loader failure and teardown')
 
 
