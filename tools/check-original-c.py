@@ -41,6 +41,7 @@ ORIGINALS = (
     ('develop/ktcc/source', SDK+'LIBMAKER/', 'win32/tools/tiny_libmaker.c elf.h'),
     ('develop/ktcc/source/win32/tools', SDK+'IMPDEF/', 'tiny_impdef.c'),
     ('fs/unimg', SDK+'UNIMG/', 'fat12.c'),
+    ('develop/scc', SDK+'SCC/', 'cc1.c cc2.c cc3.c cc4.c GETARG.C cc.h NOTICE.H'),
     ('fs/minizip', SDK+'MINIZIP/', 'minizip.c miniunz.c zip.c unzip.c ioapi.c zip.h unzip.h ioapi.h crypt.h'),
     ('develop/backy', SDK+'BACKY/', 'Backy.c Backy_lang.h Backy_lib.h'),
     ('develop/tinypy', SDK+'TINYPY/', 'std_modules/bitwise/bitwise.c std_modules/bitwise/init.c '
@@ -114,7 +115,7 @@ def check(upstream, ramdisk):
                 raise ValueError(f'Local source differs from {directory}/{name}')
             if disk.read(path) != original:
                 raise ValueError(f'Packaged source differs at {path}')
-            totals[Path(name).suffix] += 1
+            totals[Path(name).suffix.lower()] += 1
         print('PASS', directory, len(names.split()), 'verified files')
     # Clink's three libraries ship an identical notice. Obj2Def uses
     # a different EPEP revision and ships its own adjacent license.
@@ -124,6 +125,14 @@ def check(upstream, ramdisk):
             notice = (upstream/'programs/develop'/tool/lib/'LICENSE').read_bytes()
             if disk.read(path) != notice or (ROOT/manifest[path]).read_bytes() != notice:
                 raise ValueError(f'License differs for {tool}/{lib}')
+    # Compiler fixtures are input to the rebuilt SCC, separate from the
+    # sources that build the compiler itself.
+    for name in ('EXAMPLE.C', 'klib.h', 'INTRINS.ASM'):
+        path = SDK+'SCC/EXAMPLE/'+name.upper()
+        reference = (upstream/'programs/develop/scc/example'/name).read_bytes()
+        if disk.read(path) != reference or (ROOT/manifest[path]).read_bytes() != reference:
+            raise ValueError(f'Original SCC example differs at {path}')
+    print('PASS SCC original example, header and assembly intrinsics')
     for source, target in (('other/Weather/json/LICENSE', 'WEATHER/JSON/LICENSE'),
                            ('develop/tinypy/LICENSE.txt', 'TINYPY/LICENSE.TXT')):
         notice = (upstream/'programs'/source).read_bytes()

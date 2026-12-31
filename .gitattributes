@@ -51,3 +51,4 @@ user/ktcc/libmaker/upstream/** -text -whitespace
 user/minizip/upstream/** -text -whitespace
 user/ktcc/impdef/upstream/** -text -whitespace
 user/unimg/upstream/** -text -whitespace
+user/scc/upstream/** -text -whitespace

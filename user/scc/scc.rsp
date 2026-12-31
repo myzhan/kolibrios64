@@ -1,0 +1,9 @@
+-fimplicit-long
+-w
+-include
+/kolibrios/develop/tcc/scc/k64.h
+/kolibrios/develop/tcc/scc/cc1.c
+/kolibrios/develop/tcc/scc/cc2.c
+/kolibrios/develop/tcc/scc/cc3.c
+/kolibrios/develop/tcc/scc/cc4.c
+/kolibrios/develop/tcc/scc/k64.c
