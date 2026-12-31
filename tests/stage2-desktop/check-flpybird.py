@@ -6,7 +6,8 @@ import runpy
 import time
 
 h=runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
-X,Y=312,220
+# Original source centers against the inclusive maximum screen coordinates.
+X,Y=(1023-400)//2,(767-376)//2+24
 SKY=b'\x00\xff\xff'
 assets=(h['ROOT']/'user/flpybird/sprites.bin').read_bytes()
 palette=[int.from_bytes(assets[i:i+4],'little').to_bytes(3,'big') for i in range(0,244,4)]
@@ -39,6 +40,10 @@ def check(art):
     d.click(925,557)
     d.click(925,557)
     d.move(740,630)
+    play(art,d)
+
+
+def play(art,d):
     d.wait('original Floppy Bird two-pipe menu',menu)
     d.key('2')
     def capture():

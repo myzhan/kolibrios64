@@ -30,3 +30,5 @@ user/passwordgen/passwordgen.c -text -whitespace
 # Keep the supplied game sources in their original encoding and line endings.
 user/foxhunt/foxhunt.c -text -whitespace
 user/foxhunt/globals.h -text -whitespace
+user/flpybird/flpybird.c -text
+user/flpybird/images.h -text

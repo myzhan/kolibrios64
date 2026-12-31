@@ -1760,6 +1760,14 @@ include 'startup.inc'
     compile_client('reclevel')
     compile_client('drv_test')
     compile_client('backy')
+    for filename in ('flpybird.c', 'images.h'):
+        original = args.source/'programs/games/flpybird'/filename
+        local = app.parent/'flpybird'/filename
+        if original.read_bytes() != local.read_bytes():
+            raise SystemExit(f'{local} differs from the upstream input')
+    shutil.copyfile(app.parent/'flpybird/images.h', d/'images.h')
+    compile_client('flpybird')
+    (d/'images.h').unlink()
     compile_client('tiny_impdef','ktcc','tiny_impdef.inc')
     compile_client('binclock','bcc_lib','binclock.inc')
     if args.check:

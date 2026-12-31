@@ -441,6 +441,8 @@
     "/KOLIBRIOS/DEVELOP/TCC/FOXHUNT/FOXHUNT.C": "user/foxhunt/foxhunt.c",
     "/KOLIBRIOS/DEVELOP/TCC/FOXHUNT/GLOBALS.H": "user/foxhunt/globals.h",
     "/KOLIBRIOS/DEVELOP/TCC/FOXHUNT/ALL.H": "user/foxhunt/all.h",
+    "/KOLIBRIOS/DEVELOP/TCC/FLPYBIRD/FLPYBIRD.C": "user/flpybird/flpybird.c",
+    "/KOLIBRIOS/DEVELOP/TCC/FLPYBIRD/IMAGES.H": "user/flpybird/images.h",
     "/KOLIBRIOS/DEVELOP/TCC/DRV_TEST.C": "user/drv_test/drv_test.c",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/TCCLIB.H": "user/ktcc/include/tcclib.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/DLFCN.H": "user/ktcc/include/dlfcn.h",
