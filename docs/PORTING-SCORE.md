@@ -42,8 +42,9 @@
 | [85bc6da](https://github.com/myzhan/kolibrios64/actions/runs/52940099142) | 870/870 | 36/50 | 72 | 无 |
 | [16a9839](https://github.com/myzhan/kolibrios64/actions/runs/52952466345) | 873/873 | 36/50 | 72 | 无 |
 | [63fb7dd](https://github.com/myzhan/kolibrios64/actions/runs/52955868019) | 877/877 | 36/50 | 72 | 无 |
+| [dad61a1](https://github.com/myzhan/kolibrios64/actions/runs/52958996261) | 882/882 | 36/50 | 72 | 无 |
 
-按 `63fb7dd` 完整日志复算，宿主 99/99、桌面 583/583、存储 111/111、平台 30/30、网络 54/54，15/15 个分组成功。计分表引用的 91 个检查全部通过。与 `16a9839` 相比，新增 Backy、头文件搜索、Shell 和 TinyPy 4 项通过。
+按 `dad61a1` 完整日志复算，宿主 99/99、桌面 587/587、存储 111/111、平台 30/30、网络 55/55，15/15 个分组成功。与 `63fb7dd` 相比，新增 MiniZip、原版 LibMaker、utime、zlib 和网络路径 5 项通过。
 
 ## 源码与清单覆盖
 
@@ -65,9 +66,9 @@
 
 ### 原版 C 源码直接编译
 
-在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1411 轮覆盖 26 个应用与工具源码项目、146 个 C 文件和 78 个头文件。其中 223 个文件逐字节相同，Weather 只替换了注释中的示例密钥。另行比对 Clink、Obj2Def、TinyPy 和 Weather 所用 JSON 库的许可。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
+在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1412 轮覆盖 29 个应用与工具源码项目、183 个 C 文件和 95 个头文件。其中 277 个文件逐字节相同，Weather 只替换了注释中的示例密钥。另行比对 Clink、Obj2Def、TinyPy 和 Weather 所用 JSON 库的许可。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
 
-[批量编译测试](../tests/stage2-desktop/check-ktcc-recipes.py)用盘内参数文件从 26 个项目编译 28 个独立程序，逐一检查原版 C 依赖。MiniZip 和 MiniUnz 共享一个源码目录，TinyCC 的两个目标也共享一个源码目录。[Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
+[批量编译测试](../tests/stage2-desktop/check-ktcc-recipes.py)用盘内参数文件从 29 个项目编译 35 个独立程序，逐一检查原版 C 依赖。MiniZip 和 MiniUnz 共享一个源码目录，TinyCC 的两个目标和 IJG 的五个工具各自共享源码目录。[Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
 
 第 1407 轮增加 [Backy](../tests/stage2-desktop/check-ktcc-backy.py)、[TinyPy](../tests/stage2-desktop/check-ktcc-tinypy.py) 和 [Shell](../tests/stage2-desktop/check-ktcc-shell.py)。新增 55 个原版 C 文件和 11 个头文件，全部与原版逐字节一致。64 位系统调用及数据宽度适配单独维护。三者均在 QEMU 中运行新编译的程序，保留原预装版本。Shell 的原安装路径已有操作记录，Backy 和 TinyPy 不在固定清单内。
 
@@ -78,6 +79,8 @@
 第 1410 轮新增 [AVRA](../tests/stage2-desktop/check-ktcc-avra.py) 和 [UnRTF](../tests/stage2-desktop/check-ktcc-unrtf.py)，共增加 28 个 C 文件和 22 个头文件。两版 AVRA 均能使用 [45 份芯片定义](../tests/stage2-desktop/check-avra-includes.py)中的 31 份，另 14 份被设备表拒绝。[libpng](../tests/stage2-desktop/check-ktcc-libpng.py) 与 zlib 另计，两库合计 30 个 C 文件、20 个头文件。
 
 第 1411 轮新增 [TinyCC 的两个目标](../tests/stage2-desktop/check-ktcc-tinycc.py)、[TTE](../tests/stage2-desktop/check-ktcc-tte.py) 和 [Beat](../tests/stage2-desktop/check-ktcc-beat.py)，合计增加 13 个原版 C 文件和 10 个头文件。另验 `stab.def`、TinyCC 许可证和两份节拍采样。原版 x86-64 编译器通过 [92 个原版用例](../tests/stage2-desktop/check-ktcc-tinycc-suite.py)，第二、三代编译器的 378,168 字节逐字节相同。生成 K64APP01 仍使用预装 KTCC 完成链接。
+
+第 1412 轮新增 [UnZip 6.0](../tests/stage2-desktop/check-ktcc-unzip60.py)、[QR Tool](../tests/stage2-desktop/check-ktcc-qrtool.py) 和 [五个 IJG 工具](../tests/stage2-desktop/check-ktcc-libjpeg.py)，共增加 37 个原版 C 文件和 17 个头文件。另计的 zlib、libpng 和 libjpeg 三个库合计 76 个 C 文件和 31 个头文件。KTCC 数学库新增 `rint`，覆盖四种舍入模式。更新后原版 TinyCC 的第二、三代编译器均为 378,200 字节，逐字节一致。
 
 ### 固定路径操作验收
 

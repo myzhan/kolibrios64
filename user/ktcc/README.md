@@ -45,6 +45,23 @@ KMatrix uses its project headers for console and fullscreen graphics.
 See [man2html](../man2html/PORTING.md) for a four-file build and its
 output file precautions.
 
+## Build UnZip and QR Tool
+
+```text
+tcc @/kolibrios/develop/tcc/build/unzip60.rsp -o /tmp0/1/uz
+/tmp0/1/uz -l /kolibrios/develop/tcc/sqlite.zip
+tcc @/kolibrios/develop/tcc/build/qrtool.rsp -o /tmp0/1/qr
+/tmp0/1/qr
+```
+
+UnZip 6.0 includes the original Kolibri file handling code. It maps
+spaces in extracted filenames to underscores. Use unencrypted archives.
+See `UNZIP60/LICENSE` for the Info-ZIP license.
+
+The original QR Tool and quirc sources use private headers for the 64-bit
+GUI, OpenDialog and image interfaces. Use Ctrl+O to select an image or
+pass the image path as the first argument.
+
 ## Build the JPEG tools from the KolibriOS SDK
 
 This software is based in part on the work of the Independent JPEG Group.
@@ -1671,8 +1688,9 @@ The last example deliberately terminates with status 1.
 
 ## Math and pipes
 
-Include <math.h> for the 31 math functions used by math_test.c and the
-math regression suite. KTCC links the implementation on demand. Very
+Include <math.h> for the math library. The rint function uses the current
+x87 rounding mode and preserves the sign of zero. KTCC links the
+implementation on demand. Very
 large trigonometric arguments can lose precision with x87. Full errno
 and floating-point environment handling are still incomplete.
 

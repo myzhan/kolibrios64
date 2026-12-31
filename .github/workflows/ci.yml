@@ -198,7 +198,6 @@ jobs:
             /programs/develop/tinypy/tinypy/
             /programs/develop/tinypy/std_modules/
             /programs/system/shell/
-            /programs/media/qr_tool/qr_tool.c
             /programs/develop/ktcc/libc.obj/samples/clayer/msgbox.c
             /programs/develop/ktcc/libc.obj/samples/clayer/boxlib.c
             /programs/develop/ktcc/libc.obj/samples/dir_example.c

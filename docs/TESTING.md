@@ -3680,7 +3680,7 @@ tcc -I/kolibrios/develop/tcc/2048 /kolibrios/develop/tcc/2048/k64.c -o /tmp0/1/t
 - 2048 的 8 个 C 文件和 7 个头文件保持原样。k64.c 将它们合并编译，适配 Menuet、32 位内联中断及指针宽度。原来的 72 字节存档可在两版间互读。单格数值超过 99999 时显示为 2 的幂。额外用例检查无可移动方块、错误存档和只读介质。
 - 2048 和 FoxHunt 的预装版用 Clang 18 从同一份 C 生成汇编，再由 fasm2 组装。原版 32 位启动文件和旧系统库不参与链接。
 
-完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 26 个项目的 146 个 C 文件和 78 个头文件，并和原版、清单中的本地文件比对。223 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
+完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 29 个项目的 183 个 C 文件和 95 个头文件，并和原版、清单中的本地文件比对。277 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
 
 ```sh
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
@@ -3724,12 +3724,36 @@ tcc @/kolibrios/develop/tcc/build/miniunz.rsp -o /tmp0/1/miniunz.bin
 
 | 类别 | 参数文件名，不含扩展名 |
 | --- | --- |
-| 工具链 | `clink`、`obj2def`、`tinybas`（1.0.4）、`tinybasic`（IL）、`tinypy`、`libmaker`、`impdef`、`scc` |
-| 系统与文件工具 | `shell`、`backy`、`minizip`、`miniunz`、`unimg` |
+| 工具链 | `tinycc`、`i386`、`avra`、`clink`、`obj2def`、`tinybas`（1.0.4）、`tinybasic`（IL）、`tinypy`、`libmaker`、`impdef`、`scc` |
+| 系统与文件工具 | `shell`、`backy`、`minizip`、`miniunz`、`unzip60`、`unimg`、`unrtf`、`tte` |
+| 图像和音频 | `qrtool`、`beat`、`cjpeg`、`djpeg`、`jpegtran`、`rdjpgcom`、`wrjpgcom` |
 | 应用及演示 | `graph`、`kmatrix`、`man2html`、`passwordgen`、`thashview`、`weather` |
 | 游戏 | `2048`、`flpybird`、`foxhunt` |
 
-`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 26 个项目。检查 28 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 146 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 29 个项目。检查 35 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 183 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+
+### 编译原版 UnZip、QR Tool 和 JPEG 工具
+
+```sh
+tcc @/kolibrios/develop/tcc/build/unzip60.rsp -o /tmp0/1/uz
+/tmp0/1/uz -l /kolibrios/develop/tcc/sqlite.zip
+tcc @/kolibrios/develop/tcc/build/qrtool.rsp -o /tmp0/1/qr
+/tmp0/1/qr
+tcc @/kolibrios/develop/tcc/build/cjpeg.rsp -o /tmp0/1/cjpeg
+tcc @/kolibrios/develop/tcc/build/djpeg.rsp -o /tmp0/1/djpeg
+/tmp0/1/cjpeg -progressive /tmp0/1/in.ppm /tmp0/1/a.jpg
+/tmp0/1/djpeg -bmp /tmp0/1/a.jpg /tmp0/1/decoded.bmp
+```
+
+为图像示例准备 `in.ppm`，并使用尚未存在的输出文件名。QR Tool 可用 Ctrl+O 选择文件。UnZip 使用原版 `kolibri/kos32.c`，提取文件时把空格换成下划线。当前构建不支持加密压缩包。Zip64 测试使用小文件的 64 位目录结构，未覆盖超过 FAT32 单文件上限的数据。
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-unzip60.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-qrtool.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-libjpeg.py --bin-dir build/fasm2
+```
+
+专项分别检查解压、UTF-8 路径和 CRC 报错，二维码预览、识别、复制和粘贴，以及 JPEG 渐进编码、缩放、灰度、无损旋转和注释读写。libjpeg 6b 的 46 个原版 C 文件和 11 个头文件单独计入库清单。KTCC 在客机内逐个编译后由 `tiny_libmaker` 重新归档，核对全部 48 个公开入口和 300,246 字节的库文件。用 `LIBJPEG/BUILD.RSP` 生成单个 ELF64 目标，和两份静态库分别链接解码器，比较三份 PPM 输出。
 
 ### 用原版 TinyCC 编译 C，再用 KTCC 链接
 
