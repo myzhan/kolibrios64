@@ -3680,7 +3680,7 @@ tcc -I/kolibrios/develop/tcc/2048 /kolibrios/develop/tcc/2048/k64.c -o /tmp0/1/t
 - 2048 的 8 个 C 文件和 7 个头文件保持原样。k64.c 将它们合并编译，适配 Menuet、32 位内联中断及指针宽度。原来的 72 字节存档可在两版间互读。单格数值超过 99999 时显示为 2 的幂。额外用例检查无可移动方块、错误存档和只读介质。
 - 2048 和 FoxHunt 的预装版用 Clang 18 从同一份 C 生成汇编，再由 fasm2 组装。原版 32 位启动文件和旧系统库不参与链接。
 
-完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 13 个项目的 37 个 C 文件和 28 个头文件，并和原版、清单中的本地文件比对。64 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
+完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 16 个项目的 92 个 C 文件和 39 个头文件，并和原版、清单中的本地文件比对。130 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
 
 ```sh
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
@@ -3703,17 +3703,42 @@ tcc @/kolibrios/develop/tcc/build/clink.rsp -o /tmp0/1/clink.bin
 tcc @/kolibrios/develop/tcc/build/obj2def.rsp -o /tmp0/1/obj2def.bin
 tcc @/kolibrios/develop/tcc/build/thashview.rsp -o /tmp0/1/hv.bin
 tcc @/kolibrios/develop/tcc/build/weather.rsp -o /tmp0/1/weather.bin
+tcc @/kolibrios/develop/tcc/build/tinypy.rsp -o /tmp0/1/tp.bin
+tcc @/kolibrios/develop/tcc/build/shell.rsp -o /tmp0/1/shell.bin
+tcc @/kolibrios/develop/tcc/build/backy.rsp -o /tmp0/1/backy.bin
 ```
 
 把文件名换成下表中的项目名，保留 `.rsp`。参数文件使用绝对路径，包含所需的编译选项、源码顺序和链接库，输出路径由调用者选择。
 
 | 类别 | 参数文件名，不含扩展名 |
 | --- | --- |
-| 工具链 | `clink`、`obj2def`、`tinybas`（1.0.4）、`tinybasic`（IL） |
+| 工具链 | `clink`、`obj2def`、`tinybas`（1.0.4）、`tinybasic`（IL）、`tinypy` |
+| 系统与文件工具 | `shell`、`backy` |
 | 应用及演示 | `graph`、`kmatrix`、`man2html`、`passwordgen`、`thashview`、`weather` |
 | 游戏 | `2048`、`flpybird`、`foxhunt` |
 
-`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译全部 13 个项目。检查 13 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 37 个原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译全部 16 个项目。检查 16 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 92 个原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+
+### 原版入口与 64 位适配
+
+KTCC 的 `-include` 可以把适配头放在原版源文件前处理。以 Backy 为例，下面这条命令展开了参数文件，主输入仍是原版的 `Backy.c`。
+
+```sh
+tcc -Werror -include /kolibrios/develop/tcc/backy/k64.h /kolibrios/develop/tcc/backy/backy.c -o /tmp0/1/backy.bin
+```
+
+多个 `-include` 按顺序处理，对每个 C 或预处理汇编输入生效。内部运行库和不预处理的汇编输入不加载这些头。支持 `-E`、`-MD` 和 libtcc 的 `tcc_set_options`，原版文件的文件名及行号保留。
+
+- Backy 的适配头提供文件接口、日期转换和路径检查。与预装版交叉核对 7 份备份，包括 UTF-8 文件名、空文件及二进制内容。原版一次读入整个文件，同秒同名备份可覆盖。预装版保留独占创建行为。
+- TinyPy 的 `vm.c` 包含原版 `tpmain.c`，处理负整数和带符号的指数。另用 C 适配文件和窗口接口。测试脚本编译、无源码导入缓存、异常、二进制文件、Clicker 和 SDL 局部更新。原版模块列表未启用 socket。
+- Shell 的 `shell64.c` 包含原版 `shell.c`，连同 31 个命令和 7 个模块一起编译。检查英语和俄语版本、嵌套脚本、别名、重定向、文件操作和交互历史。`lsmod` 显示原生驱动名称、类型和实例数。关机、终止进程和旧版共享内存协议未实测。
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-include.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-backy.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-tinypy.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-shell.py --bin-dir build/fasm2
+```
 
 ## 在客机中编译原版 Tiny BASIC、Man2HTML 和 KMatrix
 
