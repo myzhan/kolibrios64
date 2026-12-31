@@ -39,12 +39,13 @@
 | [25a8a9f](https://github.com/myzhan/kolibrios64/actions/runs/52865499093) | 853/855 | 36/50 | 72 | cmm64、heart |
 | [7479fd0](https://github.com/myzhan/kolibrios64/actions/runs/52879821397) | 858/859 | 36/50 | 72 | ktcc-sqlite |
 | [d039f98](https://github.com/myzhan/kolibrios64/actions/runs/52919241528) | 867/867 | 36/50 | 72 | 无 |
+| [85bc6da](https://github.com/myzhan/kolibrios64/actions/runs/52940099142) | 870/870 | 36/50 | 72 | 无 |
 
-按 `d039f98` 完整日志复算，宿主 99/99、桌面 573/573、存储 111/111、平台 30/30、网络 54/54，15/15 个分组成功。计分表引用的 91 个检查全部通过。与 `7479fd0` 相比，新增 8 项通过，`ktcc-sqlite` 恢复通过。两轮之间的 [8c3fc94](https://github.com/myzhan/kolibrios64/actions/runs/52900211348) 也有 15/15 个分组成功。
+按 `85bc6da` 完整日志复算，宿主 99/99、桌面 576/576、存储 111/111、平台 30/30、网络 54/54，15/15 个分组成功。计分表引用的 91 个检查全部通过。与 `d039f98` 相比，新增 Clink、Obj2Def 和 COFF 联合测试 3 项通过。
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1405 轮复验固定路径和快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1406 轮复验固定路径和快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -62,13 +63,13 @@
 
 ### 原版 C 源码直接编译
 
-在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1405 轮覆盖 11 个项目、34 个 C 文件和 27 个头文件，共 61 个文件逐字节相同。Clink 和 Obj2Def 的许可另行比对。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
+在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1406 轮覆盖 13 个项目、37 个 C 文件和 28 个头文件。其中 64 个文件逐字节相同，Weather 只替换了注释中的示例密钥。Clink、Obj2Def 和 Weather 所用 JSON 库的许可另行比对。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
 
-本轮新增的 [Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
+[批量编译测试](../tests/stage2-desktop/check-ktcc-recipes.py)用盘内参数文件编译 13 个项目，检查每个 C 输入都出现在依赖清单中。[Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
 
 ### 固定路径操作验收
 
-固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 96 项增加至 **98 项**，从 39.5% 升至 **40.3%**。未记录的 145 项中，143 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
+固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 98 项增加至 **100 项**，从 40.3% 升至 **41.2%**。未记录的 143 项中，141 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
 
 | 原版源码目录 | 已核对操作 | 覆盖率 | 未记录 |
 | --- | ---: | ---: | ---: |
@@ -82,9 +83,9 @@
 | games | 2/52 | 3.8% | 50 |
 | cmm | 15/26 | 57.7% | 11 |
 | testing | 0/8 | 0.0% | 8 |
-| other | 3/23 | 13.0% | 20 |
+| other | 5/23 | 21.7% | 18 |
 | hd_load | 0/2 | 0.0% | 2 |
-| 合计 | 98/243 | 40.3% | 145 |
+| 合计 | 100/243 | 41.2% | 143 |
 
 | 记录版本 | 通过的本地专项 | 指定操作有记录 | 已映射待核对 | 未映射 | 本批新增记录 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -95,8 +96,9 @@
 | `7479fd05` | 46 | 94/243 | 147 | 2 | 7 |
 | `8c3fc94e` | 48 | 96/243 | 145 | 2 | 2 |
 | `d039f984` | 50 | 98/243 | 143 | 2 | 2 |
+| `6d30b7f9` | 52 | 100/243 | 141 | 2 | 2 |
 
-上表按已通过的专项累计。第 1404 轮复验 Man2HTML 和 KMatrix，两个 Tiny BASIC 的客机重编测试不重复计入路径。新增 2 项、移除 0 项，覆盖率提高 0.8 个百分点。
+上表按已通过的专项累计。第 1406 轮复验 Man2HTML、KMatrix、[TinyHashView](../tests/stage2-desktop/check-ktcc-thashview.py) 和 [Weather](../tests/stage2-desktop/check-ktcc-weather.py)。新增 2 项、移除 0 项，覆盖率提高 0.8 个百分点。
 
 运行 `python3 tools/porting-score.py --remaining --export-paths build/porting-paths.csv` 可导出全部 243 行记录。安装映射取自 CSV，操作记录取自以下五张明细表。
 
@@ -224,6 +226,8 @@
 | `/KOLIBRIOS/UTILS/PASSWORDGEN` | KTCC 直接编译原版 C，与安装版分别选取字符集和生成，安装版编辑后经 ClipView 核对 | 通过 |
 | `/KOLIBRIOS/UTILS/GRAPH` | KTCC 编译 3 个原版 C 文件，直接及分步链接，两种产物和安装版各采样两条曲线共 54 点 | 通过 |
 | `/KOLIBRIOS/UTILS/MAN2HTML` | 从原路径转换手册，核对原版 4 个 C 文件在客机编译后的 HTML 正文和索引，另验引用、输入保护和 WebView 预览 | 通过 |
+| `/KOLIBRIOS/UTILS/THASHVIEW` | 从原路径及客机重编版读取同一二进制文件，核对三种校验值、打开文件对话框、双向剪贴板和匹配结果 | 通过 |
+| `/KOLIBRIOS/UTILS/WEATHER` | 原路径及客机重编版从隔离的本地服务读取相同样本，核对气压、湿度、风速、图标和手动刷新，另验无配置提示 | 通过 |
 | `/KOLIBRIOS/DEMOS/KMATRIX` | 原路径启动检查版本、全屏调色及退出，KTCC 重编原版 main.c，验证速度诊断、80×25 模式和鼠标唤醒 | 通过 |
 
 第 1402 轮新增[图像编辑](../tests/stage2-desktop/check-image-editor-paths.py)、[取色、背景和音乐播放器](../tests/stage2-desktop/check-color-media-paths.py)、[PasswordGen](../tests/stage2-desktop/check-passwordgen-paths.py) 和 [Graph](../tests/stage2-desktop/check-graph-paths.py)。两个 C 程序共 4 个 C 文件、2 个头文件，测试逐个核对原版文件摘要。`/SYS/GRAPH` 对应另一个 C++ 版本，独立计数。
@@ -247,7 +251,7 @@ FoxHunt 也通过了客机编译、胜负、重开和退出测试。原版固定
 
 完成开发构建后，可运行 `python3 tools/check-develop-workflows.py --group all --bin-dir build/fasm2 --jobs 2`。默认从同级 `kolibrios` 仓库读取原版参考文件。指定其他目录时，将 `K64_KTCC_REFERENCE` 指向相同目录结构中的 `programs/develop/ktcc`，保留 `data/common` 下的对象和原版 libunicode 源码。测试不需要制作真机镜像。
 
-脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 17 个专项，`--group preferences` 跑 1 个联合专项，`--group extras` 跑 2 个专项，`--group utilities` 跑 3 个专项，`--group media-c` 跑 4 个专项，`--group games-c` 跑 2 个专项，`--group tools-c` 跑 2 个专项，`--group all` 跑全部 50 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
+脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 17 个专项，`--group preferences` 跑 1 个联合专项，`--group extras` 跑 2 个专项，`--group utilities` 跑 3 个专项，`--group media-c` 跑 4 个专项，`--group games-c` 跑 2 个专项，`--group tools-c` 跑 4 个专项，`--group all` 跑全部 52 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
 
 ## 逐项验收记录
 
@@ -290,7 +294,7 @@ FoxHunt 也通过了客机编译、胜负、重开和退出测试。原版固定
 | 应用 | 网页与 FTP 服务 | 通过 | webview ftpd |
 | 应用 | 桌面外观、图标和快捷键 | 通过 | appearance icon-drag classic-hotkeys |
 | 应用 | 成组游戏交互抽验 | 通过 | tanks-rforces-fara lasertank-bomber stock-games |
-| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，98/243 有指定操作记录 |
+| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，100/243 有指定操作记录 |
 | 应用 | 原版非固定安装目标逐项核对 | 待验 | 手工，简单 FASM 规则还有 10 个名称未匹配 |
 | 应用 | 原版配置、文件格式与跨程序调用逐项比对 | 待验 | 手工，缺完整行为矩阵 |
 | NEC8 | 真机经 Ventoy 进入桌面 | 通过 | 手工，用户反馈已启动并提供桌面照片 |

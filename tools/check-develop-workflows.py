@@ -84,6 +84,8 @@ GAMES_C = {
 TOOLS_C = {
     'ktcc-man2html': ['MAN2HTML'],
     'ktcc-kmatrix': ['KMATRIX'],
+    'ktcc-weather': ['WEATHER'],
+    'ktcc-thashview': ['THASHVIEW'],
 }
 GROUPS = {
     'tools-c': (('other', 'demos'), TOOLS_C),
