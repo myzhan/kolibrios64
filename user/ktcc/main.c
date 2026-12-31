@@ -1175,6 +1175,9 @@ static void set_dialect(TCCState *s,const char *name) {
 static int compiler_option(TCCState *s,char *arg,char ***cursor) {
     if(!strcmp(arg,"-nostdinc")) s->nostdinc=1;
     else if(!strcmp(arg,"-nostdlib")) s->nostdlib=1;
+    /* The original KolibriOS flag requests a file without BSS bytes.
+       native_image already reserves SHT_NOBITS without serializing it. */
+    else if(!strcmp(arg,"-nobss")) return 1;
     else if(!strcmp(arg,"-P") || !strcmp(arg,"-P0")) s->Pflag=LINE_MACRO_OUTPUT_FORMAT_NONE;
     else if(!strcmp(arg,"-P1")) s->Pflag=LINE_MACRO_OUTPUT_FORMAT_STD;
     else if(!strcmp(arg,"-dM") || !strcmp(arg,"-dD")) s->dflag=arg[2];
@@ -1590,7 +1593,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
                "tcc \"-run -Iinc -Llib -lfoo\" script.c [arguments...]\r\n"
                "tcc - reads source from stdin (Ctrl+D ends input)\r\n"
                "tcc [-iwithprefix dir] [-Olevel] (sets __OPTIMIZE__ only)\r\n"
-               "tcc [-g] [-bench] [-W[no-]warning] file.c\r\n"
+               "tcc [-g] [-nobss] [-bench] [-W[no-]warning] file.c\r\n"
                "tcc [-std=c99|gnu99] [-f[no-]flag] [-x c|assembler|none] infile\r\n"
                "tcc -nostdlib file.c (entry: int _start(char *raw_args) or __k64_start)\r\n"
                "tcc main.o [module.def] -L dir -l name -o output\r\n"
