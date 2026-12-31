@@ -3756,6 +3756,15 @@ tcc @/kolibrios/develop/tcc/build/outline.rsp -o /tmp0/1/outline
 
 运行 `python3 -B tests/stage2-desktop/check-ktcc-expat.py --bin-dir build/fasm2`。两个编译器分别编译原版 Expat 及两个程序，按字节核对输出和错误信息。流式测试让中文标签跨过 8192 字节边界，检查恰好 16 KiB 的输入、内部实体、默认属性和空文档。文件测试覆盖大小端 UTF-16、Latin-1、320 条记录、截断及路径不存在。原版参考仓可用时，另读 Mesa 的 `wayland-drm.xml`。
 
+### 在系统内重建 OpenJPEG 1.4.0
+
+```sh
+python3 -B tools/gen-ktcc-openjpeg.py --check
+python3 -B tests/stage2-desktop/check-ktcc-openjpeg.py --bin-dir build/fasm2
+```
+
+第一条命令核对 306966 字节的 `libopenjpeg.a`。第二条用 KTCC 和自举 TinyCC 分别编译并交叉链接，核对 21 个公开入口。宿主 Clang 独立编译原版 C 与时钟适配，交叉验证 79×53 的有符号 12 位灰度 J2K、分为四块的 RGB JP2 和不可逆 9/7 变换的 J2K。原版 `dwt.c` 的两个指针转整数警告来自低四位对齐检查。客机采用标量变换。示例见 [终端命令](../user/ktcc/README.md#build-and-test-openjpeg-140)。
+
 ### 重建 Vorbis 库
 
 ```sh

@@ -11797,3 +11797,7 @@ C 运行库接受显式文本模式，保留文件内的 CRLF。FontConv 可以�
 x86-64 TinyCC 的 `-shared` 复用安装版 KTCC 的 K64LIB03 写入器、重定位表、导出定义和多文件回滚逻辑。原版 TinyCC 的 C 文件和头文件保持不变。自编版可直接解析 `-L` 路径里的导入定义并链接只含数据的模块。`-nostdlib -shared` 保留 ELF64 ET_DYN 输出。
 
 [共享库专项](../tests/stage2-desktop/check-ktcc-tinycc-shared.py) 在客机交叉运行两个编译器生成的客户端和模块，检查大于 32 位的初始值、静态指针、Unicode 依赖、子进程数据隔离、链接失败和输出重名。该功能面向原生 x86-64，i386 仍只生成交叉编译产物。
+
+## 1421. 在客机重建 OpenJPEG 1.4.0
+
+[OpenJPEG 专项](../tests/stage2-desktop/check-ktcc-openjpeg.py) 在 KTCC 和自举 TinyCC 中重建 JPEG 2000 库，核对 21 个入口。原版 46 份文件按字节保留。原 `j2k_lib.c` 中取得时间的调用已被注释，`lrintf.c` 中没有有效实现。客机静态库使用 17 个原版 C 单元、独立时钟适配及数学库舍入函数。四种客机链接组合与宿主参考编译互读 12 份 J2K 和 JP2 数据。

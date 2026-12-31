@@ -153,6 +153,20 @@ def check_libpng(upstream, manifest, disk):
     print('PASS libpng, 15 original C files, 9 headers, license, README, Makefile and exports')
 
 
+def check_openjpeg(upstream, manifest, disk):
+    directory = upstream/'contrib/sdk/sources/libopenjpeg'
+    units = re.findall(r'"(\w+\.c)"', (directory/'Tupfile.lua').read_text())
+    headers = [p.name for p in directory.glob('*.h')]
+    if len(set(units)) != 20 or len(headers) != 24:
+        raise ValueError('Unexpected OpenJPEG inputs')
+    for name in units+headers+['Makefile', 'Tupfile.lua']:
+        path = SDK+('INCLUDE/' if name=='openjpeg.h' else 'LIBOPENJPEG/')+name.upper()
+        original = (directory/name).read_bytes()
+        if (ROOT/manifest[path]).read_bytes() != original or disk.read(path) != original:
+            raise ValueError(f'Local or packaged OpenJPEG file differs at {path}')
+    print('PASS OpenJPEG, 17 original C units, 2 archived C files, LUT generator, 24 headers and build files')
+
+
 def check_libvorbis(upstream, manifest, disk):
     directory = upstream/'contrib/sdk/sources/libvorbis-1.3.7'
     # The Tupfile lists two standalone programs alongside the library.
@@ -213,6 +227,7 @@ def check(upstream, ramdisk):
     disk = read(ramdisk.read_bytes(), long_names=True)
     check_zlib(upstream, manifest, disk)
     check_libpng(upstream, manifest, disk)
+    check_openjpeg(upstream, manifest, disk)
     check_libvorbis(upstream, manifest, disk)
     check_libogg(upstream, manifest, disk)
     check_libjpeg(upstream, manifest, disk)

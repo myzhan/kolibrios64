@@ -108,6 +108,24 @@ The sample contains synthetic packets and requires no audio codec.
 The last command rebuilds both library units into a single relocatable
 ELF64 object that can replace `-logg` when linking a program.
 
+## Build and test OpenJPEG 1.4.0
+
+Include `<openjpeg.h>` and link with `-lopenjpeg -lm`. The SDK contains
+a small test client that creates and verifies synthetic 79×53 images.
+Use a writable directory and a new output name.
+
+```text
+tcc /kolibrios/develop/tcc/libopenjpeg/selftest.c -lopenjpeg -lm -o /tmp0/1/jp
+/tmp0/1/jp write rgb /tmp0/1/image.jp2
+/tmp0/1/jp read rgb /tmp0/1/image.jp2
+tcc @/kolibrios/develop/tcc/libopenjpeg/build.rsp -o /tmp0/1/openjpeg.o
+```
+
+The last command builds a relocatable object that can replace
+`-lopenjpeg`. The test client also accepts `gray` for signed 12-bit
+samples and `lossy` for the irreversible 9/7 transform, both in J2K
+codestreams. The port uses the native C clock and rounds with libm.
+
 ## Build and test Vorbis
 
 Use `-lvorbisfile` for file decoding or `-lvorbisenc` for encoding, followed
