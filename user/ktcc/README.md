@@ -90,6 +90,24 @@ existing output. Use `tcc @/kolibrios/develop/tcc/libjpeg/build.rsp -o /tmp0/1/j
 to rebuild all 46 library units as one relocatable ELF64 object. The object
 can replace `-ljpeg` at link time.
 
+## Read and write Ogg packets
+
+The SDK supplies the original libogg 1.3.5 sources, `<ogg/ogg.h>` and
+`-logg`. The upstream checkout omits the license file, so `LIBOGG/COPYING`
+comes from the Homebrew libogg 1.3.5 distribution. Build and run the
+packet example on a writable volume with an unused output name.
+
+```text
+tcc /kolibrios/develop/tcc/libogg/selftest.c -logg -o /tmp0/1/ot
+/tmp0/1/ot write /tmp0/1/data.ogg
+/tmp0/1/ot read /tmp0/1/data.ogg
+tcc @/kolibrios/develop/tcc/libogg/build.rsp -o /tmp0/1/ogg.o
+```
+
+The sample contains synthetic packets and requires no audio codec.
+The last command rebuilds both library units into a single relocatable
+ELF64 object that can replace `-logg` when linking a program.
+
 ## Build the original TinyCC 0.9.26 driver
 
 The SDK carries the KolibriOS TinyCC C sources in `TINYCC/`. Both drivers

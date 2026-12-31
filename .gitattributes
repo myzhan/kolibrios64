@@ -73,3 +73,4 @@ user/font_conv/upstream/** -text -whitespace
 user/unzip60/funzip/upstream/** -text -whitespace
 user/lua/upstream/** -text -whitespace
 user/ktcc/expat/upstream/** -text -whitespace
+user/ktcc/libogg/upstream/** -text -whitespace

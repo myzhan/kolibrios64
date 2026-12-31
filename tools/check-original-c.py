@@ -150,6 +150,25 @@ def check_libpng(upstream, manifest, disk):
     print('PASS libpng, 15 original C files, 9 headers, license, README, Makefile and exports')
 
 
+def check_libogg(upstream, manifest, disk):
+    directory = upstream/'contrib/sdk/sources/libogg-1.3.5'
+    sources = re.findall(r'"(src/\w+\.c)"', (directory/'Tupfile.lua').read_text())
+    if set(sources) != {'src/bitwise.c', 'src/framing.c'}:
+        raise ValueError('Unexpected libogg build inputs')
+    headers = ['config.h', 'src/crctable.h', 'include/ogg/config_types.h',
+               'include/ogg/ogg.h', 'include/ogg/os_types.h']
+    for name in sources+headers+['AUTHORS', 'CHANGES', 'README.md', 'Makefile', 'Tupfile.lua']:
+        path = SDK+('' if name.startswith('include/') else 'LIBOGG/')+name.upper()
+        original = (directory/name).read_bytes()
+        if (ROOT/manifest[path]).read_bytes() != original or disk.read(path) != original:
+            raise ValueError(f'Local or packaged libogg file differs at {path}')
+    # This checkout omits COPYING. Ship the matching libogg 1.3.5 notice
+    # separately and compare it to the local distribution copy.
+    if disk.read(SDK+'LIBOGG/COPYING') != (ROOT/'user/ktcc/libogg/COPYING').read_bytes():
+        raise ValueError('Incorrect libogg notice')
+    print('PASS libogg, 2 original C files, 5 headers, authors, changes, README and build files')
+
+
 def check_libjpeg(upstream, manifest, disk):
     directory = upstream/'contrib/sdk/sources/libjpeg'
     jpeg = runpy.run_path(str(ROOT/'tools/ktcc_archive.py'))['JPEG']
@@ -174,6 +193,7 @@ def check(upstream, ramdisk):
     disk = read(ramdisk.read_bytes(), long_names=True)
     check_zlib(upstream, manifest, disk)
     check_libpng(upstream, manifest, disk)
+    check_libogg(upstream, manifest, disk)
     check_libjpeg(upstream, manifest, disk)
     totals = Counter()
     redacted = 0

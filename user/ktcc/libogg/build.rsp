@@ -1,0 +1,4 @@
+-Werror
+-r
+/kolibrios/develop/tcc/libogg/src/bitwise.c
+/kolibrios/develop/tcc/libogg/src/framing.c

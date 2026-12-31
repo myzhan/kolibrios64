@@ -3751,6 +3751,17 @@ tcc @/kolibrios/develop/tcc/build/outline.rsp -o /tmp0/1/outline
 
 运行 `python3 -B tests/stage2-desktop/check-ktcc-expat.py --bin-dir build/fasm2`。两个编译器分别编译原版 Expat 及两个程序，按字节核对输出和错误信息。流式测试让中文标签跨过 8192 字节边界，检查恰好 16 KiB 的输入、内部实体、默认属性和空文档。文件测试覆盖大小端 UTF-16、Latin-1、320 条记录、截断及路径不存在。原版参考仓可用时，另读 Mesa 的 `wayland-drm.xml`。
 
+### 在系统内读写 Ogg 封装
+
+```text
+tcc @/kolibrios/develop/tcc/libogg/build.rsp -o /tmp0/1/ogg.o
+tcc /kolibrios/develop/tcc/libogg/selftest.c -logg -o /tmp0/1/ot
+/tmp0/1/ot write /tmp0/1/data.ogg
+/tmp0/1/ot read /tmp0/1/data.ogg
+```
+
+运行 `python3 -B tools/gen-ktcc-libogg.py --check` 核对静态库，再运行 `python3 -B tests/stage2-desktop/check-ktcc-libogg.py --bin-dir build/fasm2`。KTCC 和自举 TinyCC 运行原版位流与封装自测，分别链接盘内库和两份重建库。测试从盘中读回合成数据，独立核对空包、255 字节包的结束标记、70000 字节跨页包、64 位位置、CRC 错误后的恢复和截断拒绝。该用例只验证 Ogg 封装层。
+
 ### 在系统内重建 Lua、luac、FontConv 和 FunZip
 
 [KTCC 手册](../user/ktcc/README.md#build-the-original-tinycc-0926-driver) 给出四个工具的编译命令。专项测试直接执行客机编出的文件。Lua 解释器和 luac 分别用到 33 和 22 个原版 C 文件，共享 21 个。FunZip 与 UnZip 共享 3 个 C 文件。
