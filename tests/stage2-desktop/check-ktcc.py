@@ -14,7 +14,8 @@ def compiler_session(art, disk=None, *, timeout=35):
     if disk is None:
         disk = art/'disk.img'
     ui = session['Desktop'](art)
-    keys = {' ': 'spc', '/': 'slash', '.': 'dot', '-': 'minus', '=': 'equal', '_': 'shift-minus', '@': 'shift-2'}
+    keys = {' ': 'spc', '/': 'slash', '.': 'dot', '-': 'minus', '=': 'equal', '_': 'shift-minus', '@': 'shift-2',
+            '"': 'shift-apostrophe'}
 
     def run(command):
         ui.open_run()

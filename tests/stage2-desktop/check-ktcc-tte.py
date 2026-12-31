@@ -47,7 +47,7 @@ def check(work, bin_dir):
     art = work/'vm'
     with setup['machine'](art, bin_dir, disk, pcie=True, memory=256):
         ui, run, line, _ = ktcc['compiler_session'](art, disk)
-        run('/sys/terminal --exec '+SDK.lower()+'tcc @'+RECIPE.lower()+' -MD -o /te')
+        run(SDK.lower()+'tcc @'+RECIPE.lower()+' -MD -o /te')
         line('TCC: /te')
         line('[Program exited] Status 0')
         ui.key('esc')

@@ -94,6 +94,28 @@ def check(work, bin_dir):
         line('[Program exited] Status 0')
         assert binary() == disk.read('/ADD.O')
     print('PASS FASM Run --cli without an alias produces the same ELF64 object')
+    # Start the compiler from Run on a disk without either /PROGRAMS
+    # alias. Also exercise a path that must be quoted by --exec.
+    launch = {p: files[p] for p in (TCC, '/SYS/TERMINAL', '/PROGRAMS/RUN.BIN')}
+    launch['/My Tools/C Compiler'] = files[TCC]
+    launch.update((p,v) for p,v in files.items() if p.startswith(suite['SDK']+'INCLUDE/'))
+    launch['/MAIN.C'] = extra['/MAIN.C']
+    image.write_bytes(suite['builder']['build_image'](manifest=launch, include_roms=False)[0])
+    art = work / 'compiler'
+    with setup['machine'](art, bin_dir, image, pcie=True, memory=256):
+        ui, run, line, binary = session(art, image)
+        run(TCC.lower()+' -c /main.c -o /test.bin')
+        line('TCC: /test.bin')
+        line('[Program exited] Status 0')
+        obj = binary()
+        assert obj.startswith(b'\x7fELF\x02\x01')
+        ui.key('esc')
+        run('"/my tools/c compiler" -c /main.c -o /copy.o')
+        line('TCC: /copy.o')
+        line('[Program exited] Status 0')
+        assert suite['fat']['Fat32'](image.read_bytes(),long_names=True).read('/copy.o') == obj
+    print('PASS desktop launch at the original TCC path and a spaced filename')
+
 
 
 if __name__ == '__main__':

@@ -58,23 +58,46 @@ open_terminal:
         lea     rsi,[prefix]
         mov     ecx,prefix_end - prefix
         rep     movsb
+        ; Reopen the actual launch path, including renamed tools and
+        ; long filenames. Reserve a quote, separator and argument NUL.
+        mov     rsi,rdi
+        mov     edi,PROCESS_EXEC_PATH
+        mov     edx,PROCESS_ARGUMENT_BYTES - (prefix_end - prefix) - 2
+        mov     eax,SYS_PROCESS
+        syscall
+        test    rax,rax
+        jle     failed
+        lea     rdi,[command + (prefix_end - prefix)]
+        add     rdi,rax
+        mov     word [rdi],'" '
+        add     rdi,2
+        mov     ecx,PROCESS_ARGUMENT_BYTES - (prefix_end - prefix) - 2
+        sub     ecx,eax
         mov     rsi,r12
         test    rsi,rsi
         jnz     .copy
         lea     rsi,[empty]
 .copy:
-        mov     ecx,PROCESS_ARGUMENT_BYTES - (prefix_end - prefix)
         call    copy_argument
         jc      failed
-        mov     edi,PROCESS_SPAWN_CHECKED
         lea     rsi,[terminal]
-        lea     rdx,[command]
-        mov     eax,SYS_PROCESS
-        syscall
+        call    .spawn
+        cmp     rax,-3
+        jne     .status
+        lea     rsi,[terminal_alias]
+        call    .spawn
+.status:
         test    rax,rax
         js      failed
         xor     edi,edi
         jmp     exit
+
+.spawn:
+        mov     edi,PROCESS_SPAWN_CHECKED
+        lea     rdx,[command]
+        mov     eax,SYS_PROCESS
+        syscall
+        ret
 
 copy_argument:
         lodsb
@@ -94,11 +117,12 @@ exit:
         mov     eax,SYS_EXIT
         syscall
 
-terminal db '/PROGRAMS/TERM.BIN',0
+terminal db '/SYS/TERMINAL',0
+terminal_alias db '/PROGRAMS/TERM.BIN',0
 if defined CONSOLE_EDIT_KEYS
-prefix db '--exec= /PROGRAMS/',tool_file,'.BIN '
+prefix db '--exec= "'
 else
-prefix db '--exec /PROGRAMS/',tool_file,'.BIN '
+prefix db '--exec "'
 end if
 prefix_end:
 empty db 0
