@@ -32,3 +32,8 @@ user/foxhunt/foxhunt.c -text -whitespace
 user/foxhunt/globals.h -text -whitespace
 user/flpybird/flpybird.c -text
 user/flpybird/images.h -text
+
+# Upstream tool and application inputs, including original line endings.
+user/tinybas/inc/*.h -text -whitespace
+user/tinybas/src/*.c -text -whitespace
+user/tinybasic/TinyBasic.c -text -whitespace

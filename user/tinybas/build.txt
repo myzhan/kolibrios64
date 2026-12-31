@@ -1,0 +1,15 @@
+-D_KOLIBRI
+-Werror
+-I/kolibrios/develop/tinybasic/inc
+/kolibrios/develop/tinybasic/src/common.c
+/kolibrios/develop/tinybasic/src/errors.c
+/kolibrios/develop/tinybasic/src/expression.c
+/kolibrios/develop/tinybasic/src/formatter.c
+/kolibrios/develop/tinybasic/src/generatec.c
+/kolibrios/develop/tinybasic/src/interpret.c
+/kolibrios/develop/tinybasic/src/options.c
+/kolibrios/develop/tinybasic/src/parser.c
+/kolibrios/develop/tinybasic/src/statement.c
+/kolibrios/develop/tinybasic/src/tinybasic.c
+/kolibrios/develop/tinybasic/src/token.c
+/kolibrios/develop/tinybasic/src/tokeniser.c

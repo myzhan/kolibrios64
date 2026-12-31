@@ -1956,7 +1956,7 @@ include 'startup.inc'
         shutil.copyfile(root/'tests/stage2-desktop/ktcc-streams.c',d/'streams.c')
         subprocess.run([d/'host','-Werror -Iinclude streams.c -o streams.bin'],cwd=d,check=True)
         assert b'Wednesday\0' in verify('streams.bin')
-        shutil.copyfile(args.source/'programs/develop/tinybasic/TinyBasic.c',d/'basic.c')
+        shutil.copyfile(app.parent/'tinybasic/TinyBasic.c',d/'basic.c')
         subprocess.run([d/'host','-Iinclude basic.c -o basic.bin'],cwd=d,check=True)
         verify('basic.bin')
         examples = ['cmm_template/t.c','cmm_console/console.c','cmm_timers/timers.c',

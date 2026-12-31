@@ -114,7 +114,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--clang', default='clang')
     parser.add_argument('--original', type=Path,
-                        default=ROOT.parent / 'kolibrios/programs/develop/tinybasic/TinyBasic.c')
+                        default=ROOT/'user/tinybasic/TinyBasic.c')
+    parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
     app = ROOT / 'user/tinybasic'
     with tempfile.TemporaryDirectory() as directory:
@@ -122,7 +123,13 @@ def main():
         (work / 'interpreter.c').write_text(adapt(args.original.read_text()))
         source = Path(shutil.copyfile(app / 'platform.c', work / 'platform.c'))
         assembly = compile_c(source, args.clang, extra_flags=('-std=c23',))
-        (app / 'core.inc').write_text(fasm_source(assembly, 'tinybasic', '0x100600000', initialized_data=True))
+        data = fasm_source(assembly, 'tinybasic', '0x100600000', initialized_data=True)
+        target = app/'core.inc'
+        if args.check:
+            if target.read_text() != data:
+                raise SystemExit('Regenerate '+str(target))
+        else:
+            target.write_text(data)
 
 
 if __name__ == '__main__':
