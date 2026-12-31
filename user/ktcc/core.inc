@@ -1044,23 +1044,123 @@ ktcc_LBB24_2:
 open:
         push rbp
         mov rbp, rsp
-        mov rsi, rdi
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 88
+        mov r15, rdi
         push 4
         pop rdi
+        mov rsi, r15
         xor edx, edx
         xor ecx, ecx
         xor r8d, r8d
         call native_call
-        lea ecx, [rax + 1]
         test rax, rax
+        js ktcc_LBB25_14
+        mov rbx, rax
+        cmp rax, 4
+        jae ktcc_LBB25_2
+        lea r14d, [rbx + 1]
+        jmp ktcc_LBB25_15
+ktcc_LBB25_2:
+        mov r14d, 65536
+        xor r13d, r13d
+        lea r12, [kt_inputs]
+ktcc_LBB25_3:
+        cmp r13, 960
+        je ktcc_LBB25_13
+        cmp qword[r13 + r12], 0
+        je ktcc_LBB25_6
+        inc r14d
+        add r13, 24
+        jmp ktcc_LBB25_3
+ktcc_LBB25_6:
+        push 11
+        pop rdi
+        push 38
+        pop rsi
+        lea rcx, [rbp - 128]
+        mov rdx, r15
+        xor r8d, r8d
+        call native_call
+        test rax, rax
+        js ktcc_LBB25_13
+        mov r15, qword[rbp - 128]
+        cmp r15, 67108864
+        ja ktcc_LBB25_13
+        cmp r15, 1
+        mov rdi, r15
+        adc rdi, 0
+        call malloc
+        mov qword[rbp - 48], rax
+        test rax, rax
+        je ktcc_LBB25_13
+        mov qword[rbp - 56], r15
+        xor r15d, r15d
+ktcc_LBB25_10:
+        mov rcx, qword[rbp - 56]
+        sub rcx, r15
+        jbe ktcc_LBB25_17
+        mov rax, qword[rbp - 48]
+        lea rdx, [rax + r15]
+        mov eax, 8192
+        cmp rcx, rax
+        cmovae rcx, rax
+        push 5
+        pop rdi
+        mov rsi, rbx
+        xor r8d, r8d
+        call native_call
+        add r15, rax
+        test rax, rax
+        jg ktcc_LBB25_10
+        mov rdi, qword[rbp - 48]
+        call free
+ktcc_LBB25_13:
+        push 6
+        pop rdi
+        mov rsi, rbx
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+ktcc_LBB25_14:
         push -1
-        pop rax
-        cmovns eax, ecx
+        pop r14
+ktcc_LBB25_15:
+        mov eax, r14d
+        add rsp, 88
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
         pop rbp
         ret
+ktcc_LBB25_17:
+        push 6
+        pop rdi
+        mov rsi, rbx
+        xor edx, edx
+        xor ecx, ecx
+        xor r8d, r8d
+        call native_call
+        mov rax, qword[rbp - 48]
+        mov qword[r13 + r12], rax
+        mov rax, qword[rbp - 56]
+        mov qword[r13 + r12 + 8], rax
+        and qword[r13 + r12 + 16], 0
+        jmp ktcc_LBB25_15
 close:
         push rbp
         mov rbp, rsp
+        push rbx
+        push rax
+        cmp edi, 65535
+        jg ktcc_LBB26_2
         dec edi
         movsxd rsi, edi
         push 6
@@ -1068,45 +1168,102 @@ close:
         xor edx, edx
         xor ecx, ecx
         xor r8d, r8d
+        call native_call
+        jmp ktcc_LBB26_5
+ktcc_LBB26_2:
+        push -1
+        pop rax
+        cmp edi, 65575
+        ja ktcc_LBB26_5
+        add edi, -65536
+        imul rcx, rdi, 24
+        lea rbx, [kt_inputs]
+        mov rdi, qword[rcx + rbx]
+        test rdi, rdi
+        je ktcc_LBB26_5
+        add rbx, rcx
+        call free
+        and qword[rbx], 0
+        xor eax, eax
+ktcc_LBB26_5:
+        add rsp, 8
+        pop rbx
         pop rbp
-        jmp native_call
+        ret
 read:
         push rbp
         mov rbp, rsp
+        push r14
+        push rbx
         mov rcx, rdx
         mov rdx, rsi
+        cmp edi, 65536
+        jl ktcc_LBB27_6
+        push -1
+        pop rbx
+        cmp edi, 65575
+        ja ktcc_LBB27_14
+        add edi, -65536
+        imul rax, rdi, 24
+        lea r14, [kt_inputs]
+        mov rsi, qword[rax + r14]
+        test rsi, rsi
+        je ktcc_LBB27_14
+        add r14, rax
+        mov rbx, qword[r14 + 8]
+        mov rax, qword[r14 + 16]
+        sub rbx, rax
+        cmp rcx, rbx
+        cmovb rbx, rcx
+        test rbx, rbx
+        je ktcc_LBB27_5
+        add rsi, rax
+        mov rdi, rdx
+        mov rdx, rbx
+        call memcpy
+        mov rax, qword[r14 + 16]
+ktcc_LBB27_5:
+        add rax, rbx
+        mov qword[r14 + 16], rax
+        jmp ktcc_LBB27_14
+ktcc_LBB27_6:
         test edi, edi
-        je ktcc_LBB27_4
+        je ktcc_LBB27_10
         dec edi
         movsxd rsi, edi
         push 5
         pop rdi
         xor r8d, r8d
         call native_call
-ktcc_LBB27_2:
-        test rax, rax
-        js ktcc_LBB27_3
+        mov rbx, rax
 ktcc_LBB27_8:
+        test rbx, rbx
+        js ktcc_LBB27_9
+ktcc_LBB27_14:
+        mov rax, rbx
+        pop rbx
+        pop r14
         pop rbp
         ret
-ktcc_LBB27_4:
-        xor eax, eax
+ktcc_LBB27_10:
+        xor ebx, ebx
         test rcx, rcx
-        je ktcc_LBB27_8
+        je ktcc_LBB27_14
         test byte[kt_stdin_eof], 1
-        jne ktcc_LBB27_8
+        jne ktcc_LBB27_14
         push 14
         pop rdi
         push 9
         pop rsi
         xor r8d, r8d
         call native_call
+        mov rbx, rax
         test rax, rax
-        jne ktcc_LBB27_2
+        jne ktcc_LBB27_8
         mov byte[kt_stdin_eof], 1
-        xor eax, eax
-        jmp ktcc_LBB27_8
-ktcc_LBB27_3:
+        xor ebx, ebx
+        jmp ktcc_LBB27_14
+ktcc_LBB27_9:
         lea rsi, [ktcc_L_str_4]
         push 2
         pop rdi
@@ -6873,7 +7030,7 @@ ktcc_LBB67_47:
         call read
         add r15d, eax
         test rax, rax
-        jne ktcc_LBB67_47
+        jg ktcc_LBB67_47
         mov edi, r13d
         call close
         lea rdi, [ktcc_L_str_557]
@@ -56343,7 +56500,7 @@ ktcc_LBB433_4:
         call read
         add r14, rax
         test rax, rax
-        jne ktcc_LBB433_4
+        jg ktcc_LBB433_4
         mov edi, r13d
         call close
         lea rdi, [ktcc_L_str_2314]
@@ -61576,7 +61733,7 @@ ktcc_LBB469_7:
         call read
         add ebx, eax
         test rax, rax
-        jne ktcc_LBB469_7
+        jg ktcc_LBB469_7
         jmp ktcc_LBB469_17
 ktcc_LBB469_9:
         mov edi, r12d
@@ -62920,7 +63077,7 @@ cmm_source:
         push rbx
         sub rsp, 120
         cmp ecx, 16
-        je ktcc_LBB487_55
+        je ktcc_LBB487_57
         mov r13d, ecx
         mov r15, rdx
         mov ebx, esi
@@ -62928,7 +63085,7 @@ cmm_source:
         mov edi, 4100
         call tcc_malloc
         mov r14, rax
-        mov qword[rbp - 72], r15
+        mov qword[rbp - 64], r15
         mov rdi, r15
         mov rsi, rax
         call canonical
@@ -62937,7 +63094,7 @@ cmm_source:
         xor r13d, r13d
 ktcc_LBB487_2:
         cmp r15, r13
-        je ktcc_LBB487_6
+        je ktcc_LBB487_5
         mov rdi, qword[r12 + 8*r13 + 32]
         mov rsi, r14
         call strcmp
@@ -62945,11 +63102,8 @@ ktcc_LBB487_2:
         test eax, eax
         jne ktcc_LBB487_2
         lea rdi, [ktcc_L_str_2591]
+        jmp ktcc_LBB487_55
 ktcc_LBB487_5:
-        mov rsi, qword[rbp - 72]
-        xor eax, eax
-        call tcc_error
-ktcc_LBB487_6:
         mov qword[r12 + 8*r15 + 32], r14
         xorps xmm0, xmm0
         lea r15, [rbp - 160]
@@ -62957,23 +63111,24 @@ ktcc_LBB487_6:
         mov edi, 4096
         call tcc_malloc
         mov r13, rax
-ktcc_LBB487_7:
+ktcc_LBB487_6:
         mov edx, 4096
         mov edi, ebx
         mov rsi, r13
         call read
         test rax, rax
+        js ktcc_LBB487_54
         je ktcc_LBB487_10
         mov ecx, dword[r12 + 24]
         add ecx, eax
         mov dword[r12 + 24], ecx
         cmp ecx, 1048577
-        jae ktcc_LBB487_54
+        jae ktcc_LBB487_56
         mov rdi, r15
         mov rsi, r13
         mov edx, eax
         call cmm_copy
-        jmp ktcc_LBB487_7
+        jmp ktcc_LBB487_6
 ktcc_LBB487_10:
         mov edi, ebx
         call close
@@ -62987,7 +63142,7 @@ ktcc_LBB487_10:
         mov ecx, dword[rbp - 152]
         cmp rax, rcx
         mov ebx, dword[rbp - 48]
-        jne ktcc_LBB487_57
+        jne ktcc_LBB487_59
         mov rdi, r15
         call cmm_strip_comments
         jmp ktcc_LBB487_14
@@ -63022,7 +63177,7 @@ ktcc_LBB487_18:
         cmp byte[r13 - 1], 10
         jne ktcc_LBB487_51
 ktcc_LBB487_21:
-        mov qword[rbp - 64], r15
+        mov qword[rbp - 72], r15
         mov rdi, r13
         call cmm_space
         cmp byte[rax], 35
@@ -63043,7 +63198,7 @@ ktcc_LBB487_21:
         cmp rax, r15
         je ktcc_LBB487_26
 ktcc_LBB487_24:
-        mov r15, qword[rbp - 64]
+        mov r15, qword[rbp - 72]
 ktcc_LBB487_25:
         mov rbx, qword[rbp - 56]
         jmp ktcc_LBB487_51
@@ -63053,7 +63208,7 @@ ktcc_LBB487_26:
         lea rdi, [rax + 7]
         call cmm_space
         cmp byte[rax], 34
-        mov r15, qword[rbp - 64]
+        mov r15, qword[rbp - 72]
         jne ktcc_LBB487_25
         xor ebx, ebx
         xor esi, esi
@@ -63072,15 +63227,15 @@ ktcc_LBB487_31:
         mov qword[rbp - 88], rax
         mov qword[rbp - 96], rsi
         test rsi, rsi
-        je ktcc_LBB487_59
+        je ktcc_LBB487_61
         cmp dl, 34
-        jne ktcc_LBB487_59
+        jne ktcc_LBB487_61
         mov edx, r13d
         mov rsi, qword[rbp - 56]
         sub edx, esi
         mov rdi, qword[rbp - 104]
         call cmm_copy
-        mov rdi, qword[rbp - 72]
+        mov rdi, qword[rbp - 64]
         push 47
         pop rsi
         call strrchr
@@ -63097,7 +63252,7 @@ ktcc_LBB487_31:
         mov edi, 4100
         call tcc_malloc
         mov rcx, r15
-        sub rcx, qword[rbp - 72]
+        sub rcx, qword[rbp - 64]
         inc rcx
         test r15, r15
         cmove rcx, r15
@@ -63114,7 +63269,7 @@ ktcc_LBB487_34:
         mov rax, qword[r12]
         cmp ecx, dword[rax + 184]
         jge ktcc_LBB487_49
-        mov rsi, qword[rbp - 72]
+        mov rsi, qword[rbp - 64]
         mov rbx, qword[rbp - 128]
         test ecx, ecx
         mov dword[rbp - 56], ecx
@@ -63134,7 +63289,7 @@ ktcc_LBB487_37:
         mov rax, qword[rbp - 120]
         add eax, ebx
         cmp eax, -4098
-        jbe ktcc_LBB487_58
+        jbe ktcc_LBB487_60
         mov rdi, r15
         mov rdx, rbx
         call memcpy
@@ -63188,7 +63343,7 @@ ktcc_LBB487_49:
         call free
         mov rbx, r13
 ktcc_LBB487_50:
-        mov r15, qword[rbp - 64]
+        mov r15, qword[rbp - 72]
 ktcc_LBB487_51:
         inc r13
         jmp ktcc_LBB487_15
@@ -63208,7 +63363,7 @@ ktcc_LBB487_52:
         lea rbx, [rax + rcx]
         add rbx, 2
         mov r13, rbx
-        mov r15, qword[rbp - 64]
+        mov r15, qword[rbp - 72]
         jmp ktcc_LBB487_15
 ktcc_LBB487_53:
         sub r13d, ebx
@@ -63228,22 +63383,28 @@ ktcc_LBB487_53:
         pop rbp
         jmp free
 ktcc_LBB487_54:
-        lea rdi, [ktcc_L_str_2593]
-ktcc_LBB487_56:
+        lea rdi, [ktcc_L_str_2314]
+ktcc_LBB487_55:
+        mov rsi, qword[rbp - 64]
         xor eax, eax
         call tcc_error
-ktcc_LBB487_55:
-        lea rdi, [ktcc_L_str_2590]
-        jmp ktcc_LBB487_56
-ktcc_LBB487_57:
-        lea rdi, [ktcc_L_str_2594]
-        jmp ktcc_LBB487_5
+ktcc_LBB487_56:
+        lea rdi, [ktcc_L_str_2593]
 ktcc_LBB487_58:
-        lea rdi, [ktcc_L_str_2619]
-        jmp ktcc_LBB487_56
+        xor eax, eax
+        call tcc_error
+ktcc_LBB487_57:
+        lea rdi, [ktcc_L_str_2590]
+        jmp ktcc_LBB487_58
 ktcc_LBB487_59:
+        lea rdi, [ktcc_L_str_2594]
+        jmp ktcc_LBB487_55
+ktcc_LBB487_60:
+        lea rdi, [ktcc_L_str_2619]
+        jmp ktcc_LBB487_58
+ktcc_LBB487_61:
         lea rdi, [ktcc_L_str_2592]
-        jmp ktcc_LBB487_56
+        jmp ktcc_LBB487_58
 cmm_skip_literal:
         push rbp
         mov rbp, rsp
@@ -64824,7 +64985,7 @@ ktcc_LBB513_8:
         call read
         add r12, rax
         test rax, rax
-        jne ktcc_LBB513_8
+        jg ktcc_LBB513_8
         mov edi, ebx
         call close
         lea rdi, [ktcc_L_str_2314]
@@ -84068,6 +84229,9 @@ bins:
         align 4
 pp_file:
         rb 4
+        align 16
+kt_inputs:
+        rb 960
         align 4
 kt_stdin_eof:
         rb 1

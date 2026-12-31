@@ -318,17 +318,71 @@ int printf(const char *fmt,...) { char buf[2304];FORMAT(buf,sizeof(buf));fputs(b
 
 #endif
 
+/* The kernel provides eight simultaneous file handles, while TinyCC
+ * allows 32 nested includes. Keep the first four handles streaming.
+ * For deeper inputs copy the file into compiler-owned storage and
+ * release its kernel handle before entering the next header. Positive
+ * logical handles preserve #line accounting and stdin stays at zero. */
+enum { KT_INPUT_BASE=0x10000 };
+static struct KTInput {
+    unsigned char *data;
+    size_t size, pos;
+} kt_inputs[40];
+
 KT_PRIVATE int open(const char *name,int flags,...) {
     long fd=call(4,name,0,0,0);
-    return fd<0?-1:fd+1;
+    if(fd<0) return -1;
+    if(fd<4) return fd+1;
+    unsigned slot=0;
+    while(slot<sizeof(kt_inputs)/sizeof(kt_inputs[0]) && kt_inputs[slot].data) slot++;
+    unsigned long info[8];
+    if(slot==sizeof(kt_inputs)/sizeof(kt_inputs[0]) ||
+       call(11,38,name,info,0)<0 || info[0]>KT_OBJECT_LIMIT) goto fail;
+    size_t size=info[0], pos=0;
+    unsigned char *data=malloc(size?size:1);
+    if(!data) goto fail;
+    while(pos<size) {
+        size_t n=size-pos;
+        long got=call(5,fd,data+pos,n>8192?8192:n,0);
+        if(got<=0) { free(data); goto fail; }
+        pos+=got;
+    }
+    call(6,fd,0,0,0);
+    kt_inputs[slot].data=data;
+    kt_inputs[slot].size=size;
+    kt_inputs[slot].pos=0;
+    return KT_INPUT_BASE+slot;
+fail:
+    call(6,fd,0,0,0);
+    return -1;
 }
-KT_PRIVATE int close(int fd) {return call(6,fd-1,0,0,0);}
+static struct KTInput *kt_input(int fd) {
+    unsigned slot=(unsigned)fd-KT_INPUT_BASE;
+    if(slot>=sizeof(kt_inputs)/sizeof(kt_inputs[0]) || !kt_inputs[slot].data) return NULL;
+    return &kt_inputs[slot];
+}
+KT_PRIVATE int close(int fd) {
+    if(fd<KT_INPUT_BASE) return call(6,fd-1,0,0,0);
+    struct KTInput *input=kt_input(fd);
+    if(!input) return -1;
+    free(input->data);
+    input->data=NULL;
+    return 0;
+}
 /* tcc_open("-", ...) maps to descriptor zero. TinyCC may check the
  * end of a buffer more than once, even after Ctrl+D has been consumed.
  * Do not let another refill steal the next foreground program's input. */
 static int kt_stdin_eof;
 KT_PRIVATE long read(int fd,void *data,size_t n) {
     long r;
+    if(fd>=KT_INPUT_BASE) {
+        struct KTInput *input=kt_input(fd);
+        if(!input) return -1;
+        if(n>input->size-input->pos) n=input->size-input->pos;
+        if(n) memcpy(data,input->data+input->pos,n);
+        input->pos+=n;
+        return n;
+    }
     if(fd) r=call(5,fd-1,data,n,0);
     else {
         if(!n || kt_stdin_eof) return 0;

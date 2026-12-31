@@ -24,6 +24,7 @@ int main(void) {
     return first() + VALUE - BASE;
 }
 ''',
+    '/depth.c': '#include "/inc/d0.h"\nint main(void) {return DEPTH;}\n',
     '/probe.c': 'int answer = VALUE;\n',
     '/fn.S': '.text\n.globl fn\nfn:\n mov $VALUE,%eax\n ret\n',
     '/raw.s': '.text\n.globl raw\nraw:\n mov $2,%eax\n ret\n',
@@ -36,7 +37,8 @@ int main(int argc, char **argv) {
         if (!s) return 1;
         if (!i && tcc_set_options(s,"-I/inc -include config.h")) return 2;
         if (tcc_set_output_type(s,TCC_OUTPUT_MEMORY)) return 3;
-        if (tcc_compile_string(s,"#ifndef BASE\n#define BASE 0\n#endif\n"
+        if (tcc_compile_string(s,"#include \"/inc/d0.h\"\n#if DEPTH != 32\n#error depth\n#endif\n"
+                              "#ifndef BASE\n#define BASE 0\n#endif\n"
                                "int main(void){return BASE;}\n")) return 4;
         int rc=tcc_run(s,argc,argv);
         tcc_delete(s);
@@ -46,6 +48,15 @@ int main(int argc, char **argv) {
 }
 ''',
 }
+
+
+# The last header is larger than two lexer refills. Walk back through
+# every suspended parent and consume a definition after the include.
+for level in reversed(range(32)):
+    SOURCES[f'/inc/d{level}.h'] = (
+        '/*'+'x'*18000+'*/\n#define D31 1\n' if level == 31 else
+        f'#include "d{level+1}.h"\n#define D{level} (D{level+1}+1)\n')
+SOURCES['/inc/d0.h'] += '#define DEPTH D0\n'
 
 
 def check(work, bin_dir):
@@ -65,16 +76,24 @@ def check(work, bin_dir):
         '-include', '-include absent.h -c /probe.c',
         '@/flags.rsp -E /probe.c -o /inc/config.h',
         '@/flags.rsp -MD -MF /inc/nested.h -c /probe.c',
+        '-MD /depth.c -o /depth.bin', '!/depth.bin',
+        '-E -P /depth.c -o /inc/d31.h',
+
     ]
     results = suite['run_batch'](work, bin_dir, extra, commands)
     for i, (code, log) in enumerate(results):
-        if i < 10:
-            assert code == {1:42, 4:42, 8:44, 9:42}.get(i, 0), (commands[i], code, log)
+        if i < 10 or i in (14, 15):
+            assert code == {1:42, 4:42, 8:44, 9:42, 15:32}.get(i, 0), (commands[i], code, log)
         else:
             assert code, (commands[i], log)
     assert results[5][1].strip() == b'int answer = 42;', results[5]
     assert b'missing argument' in results[10][1] and b'absent.h' in results[11][1]
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
+    deps = fs.read('/DEPTH.D').lower()
+    for level in range(32):
+        assert f'/inc/d{level}.h'.encode() in deps, deps
+    assert fs.read('/INC/D31.H') == SOURCES['/inc/d31.h'].encode()
+    print('PASS 32 nested headers in KTCC and libtcc, large leaf, parent resumption and -MD')
     deps = fs.read('/PROG.D').lower()
     for path in ('/inc/config.h', '/inc/nested.h', '/extra config.h', '/first.c', '/main.c'):
         assert fs.read(path.upper()) == SOURCES[path].encode(), path
