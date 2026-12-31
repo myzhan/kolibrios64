@@ -23,3 +23,6 @@ user/ob07/source/*.ob07 -text -whitespace
 user/xdpk/examples/**/*.pas -text -whitespace
 user/xdpk/projects2026/*.pas -text -whitespace
 user/xdpk/units/*.pas -text -whitespace
+
+# Preserve original TCC inputs including CRLF and trailing whitespace.
+user/passwordgen/passwordgen.c -text -whitespace

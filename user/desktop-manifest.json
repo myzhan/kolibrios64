@@ -413,6 +413,7 @@
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/RAMDISK.H": "user/ktcc/include/sys/ramdisk.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/SYS/KSYS.H": "user/ktcc/include/sys/ksys.h",
     "/KOLIBRIOS/DEVELOP/TCC/BACKY.C": "user/backy/backy.c",
+    "/KOLIBRIOS/DEVELOP/TCC/PASSWORDGEN.C": "user/passwordgen/passwordgen.c",
     "/KOLIBRIOS/DEVELOP/TCC/DRV_TEST.C": "user/drv_test/drv_test.c",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/TCCLIB.H": "user/ktcc/include/tcclib.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/DLFCN.H": "user/ktcc/include/dlfcn.h",
