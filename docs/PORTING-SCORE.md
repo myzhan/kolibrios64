@@ -37,12 +37,13 @@
 | [1789766](https://github.com/myzhan/kolibrios64/actions/runs/52831598451) | 845/846 | 36/50 | 72 | shell-console |
 | [02d0e5d](https://github.com/myzhan/kolibrios64/actions/runs/52836404952) | 849/852 | 36/50 | 72 | shell-console、cmm64、heart |
 | [25a8a9f](https://github.com/myzhan/kolibrios64/actions/runs/52865499093) | 853/855 | 36/50 | 72 | cmm64、heart |
+| [7479fd0](https://github.com/myzhan/kolibrios64/actions/runs/52879821397) | 858/859 | 36/50 | 72 | ktcc-sqlite |
 
-当前表按完整日志 `25a8a9f` 复算。宿主 99/99、桌面 559/561、存储 111/111、平台 30/30、网络 54/54。13/15 个分组成功。相较 `02d0e5d`，新增通过 3 项，`shell-console` 恢复通过。计分表引用的 91 项独立检查均通过。两个失败项分别涉及 @RESHARE 主题色和 Blocks 打开模型的文件管理器。第 1402 轮在本地修订了两项测试，远端结果另计。
+当前表按完整日志 `7479fd0` 复算。宿主 99/99、桌面 564/565、存储 111/111、平台 30/30、网络 54/54。14/15 个分组成功。相较 `25a8a9f`，新增通过 4 项，`cmm64` 和 `heart` 恢复通过。计分表引用的 91 项独立检查均通过。SQLite CLI 的预装快照与客机重编产物不同。第 1403 轮已在本地同步快照并通过字节比对、事务和日志恢复回归。
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1402 轮复验固定路径和快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1403 轮复验固定路径和快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -56,11 +57,11 @@
 
 在本地 QEMU 测试用 FAT32 盘上，按原版路径读回的 241 个文件均与对应的 64 位产物逐字节一致，原生程序头和入口范围检查通过。其余两个路径缺少映射。此项不验证进程启动、动态导入、交互操作或行为一致性。CI 的 `original-paths` 检查固定映射和当次构建产物。可用 `python3 tools/compare-program-paths.py --check-map docs/PROGRAM-PATHS.csv --ramdisk build/fs-v1/disk-desktop.img` 复核。更新原版或安装路径时，用 `--reference-map docs/PROGRAM-PATHS.csv` 导出后审查差异。
 
-清单含 506 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 38 份直接引用这些入口的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。出现调用语法无法证明分支执行或结果正确。
+清单含 506 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 39 份直接引用这些入口的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。出现调用语法无法证明分支执行或结果正确。
 
 ### 固定路径操作验收
 
-固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 87 项增加至 **94 项**，从 35.8% 升至 **38.7%**。未记录的 149 项中，147 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
+固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 94 项增加至 **96 项**，从 38.7% 升至 **39.5%**。未记录的 147 项中，145 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
 
 | 原版源码目录 | 已核对操作 | 覆盖率 | 未记录 |
 | --- | ---: | ---: | ---: |
@@ -71,12 +72,12 @@
 | network | 0/17 | 0.0% | 17 |
 | media | 5/14 | 35.7% | 9 |
 | demos | 0/29 | 0.0% | 29 |
-| games | 0/52 | 0.0% | 52 |
+| games | 2/52 | 3.8% | 50 |
 | cmm | 15/26 | 57.7% | 11 |
 | testing | 0/8 | 0.0% | 8 |
 | other | 2/23 | 8.7% | 21 |
 | hd_load | 0/2 | 0.0% | 2 |
-| 合计 | 94/243 | 38.7% | 149 |
+| 合计 | 96/243 | 39.5% | 147 |
 
 | 记录版本 | 通过的本地专项 | 指定操作有记录 | 已映射待核对 | 未映射 | 本批新增记录 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -84,11 +85,12 @@
 | `228f696f` | 37 | 76/243 | 165 | 2 | 7 |
 | `02d0e5d0` | 39 | 81/243 | 160 | 2 | 5 |
 | `25a8a9f6` | 42 | 87/243 | 154 | 2 | 6 |
-| 第 1402 轮 | 46 | 94/243 | 147 | 2 | 7 |
+| `7479fd05` | 46 | 94/243 | 147 | 2 | 7 |
+| 第 1403 轮 | 48 | 96/243 | 145 | 2 | 2 |
 
-上表按已通过的专项累计。第 1402 轮在新版内核复验 4 个新专项，前 42 个专项沿用之前的记录。相对 `25a8a9f6` 增加 7 项，移除 0 项，覆盖率提高 2.9 个百分点。
+上表按已通过的专项累计。第 1403 轮复验 2 个新专项，前 46 个专项在 `7479fd05` 的 CI 中均通过。新增 2 项、移除 0 项，覆盖率提高 0.8 个百分点。
 
-运行 `python3 tools/porting-score.py --remaining --export-paths build/porting-paths.csv` 可导出全部 243 行记录。安装映射取自 CSV，操作记录取自以下四张明细表。
+运行 `python3 tools/porting-score.py --remaining --export-paths build/porting-paths.csv` 可导出全部 243 行记录。安装映射取自 CSV，操作记录取自以下五张明细表。
 
 每个路径只计一次。分类取原版源码目录，例如安装在 EMUL 下的 DGEN_OPEN 属于 `programs/fs/wrap_open`。同一程序需要多个专项时，须全部通过。每项只说明列出的行为，完整行为对照仍待验。
 
@@ -222,11 +224,20 @@
 
 [联合测试](../tests/stage2-desktop/check-preferences-paths.py)移除四个程序的短别名，在同一卷放置不同内容的两份 SYSTEM.INI。原版配置的前缀超过 16 KiB。核对修改保留注释、无关节以及备用配置的原始内容。
 
+### 原版 C 游戏
+
+| 路径 | 验证行为 | 结果 |
+| --- | --- | --- |
+| `/KOLIBRIOS/GAMES/2048` | 原版路径和客机 KTCC 版依次读取同一存档，验证合并、分数、最高分、重开与回读 | 通过 |
+| `/SYS/GAMES/FLPYBIRD` | KTCC 原样编译并逐字节比对预装版，从原路径启动，检验两档速度、穿管得分、碰撞和重开 | 通过 |
+
+FoxHunt 也通过了客机编译、胜负、重开和退出测试。原版固定路径表未收录该程序，因此分母和分子均不计它。[源码核查与复验方法](TESTING.md#原版-c-游戏在-64-位系统内编译)列出五个应用的适配范围。
+
 ### 在同一版内核上复验原路径
 
 完成开发构建后，可运行 `python3 tools/check-develop-workflows.py --group all --bin-dir build/fasm2 --jobs 2`。默认从同级 `kolibrios` 仓库读取原版参考文件。指定其他目录时，将 `K64_KTCC_REFERENCE` 指向相同目录结构中的 `programs/develop/ktcc`，保留 `data/common` 下的对象和原版 libunicode 源码。测试不需要制作真机镜像。
 
-脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 17 个专项，`--group preferences` 跑 1 个联合专项，`--group extras` 跑 2 个专项，`--group utilities` 跑 3 个专项，`--group media-c` 跑 4 个专项，`--group all` 跑全部 46 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
+脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 17 个专项，`--group preferences` 跑 1 个联合专项，`--group extras` 跑 2 个专项，`--group utilities` 跑 3 个专项，`--group media-c` 跑 4 个专项，`--group games-c` 跑 2 个专项，`--group all` 跑全部 48 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
 
 ## 逐项验收记录
 
@@ -269,7 +280,7 @@
 | 应用 | 网页与 FTP 服务 | 通过 | webview ftpd |
 | 应用 | 桌面外观、图标和快捷键 | 通过 | appearance icon-drag classic-hotkeys |
 | 应用 | 成组游戏交互抽验 | 通过 | tanks-rforces-fara lasertank-bomber stock-games |
-| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，94/243 有指定操作记录 |
+| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，96/243 有指定操作记录 |
 | 应用 | 原版非固定安装目标逐项核对 | 待验 | 手工，简单 FASM 规则还有 10 个名称未匹配 |
 | 应用 | 原版配置、文件格式与跨程序调用逐项比对 | 待验 | 手工，缺完整行为矩阵 |
 | NEC8 | 真机经 Ventoy 进入桌面 | 通过 | 手工，用户反馈已启动并提供桌面照片 |

@@ -159,6 +159,13 @@ jobs:
             /programs/develop/ktcc/libc.obj/source/ctype/is.c
             /programs/develop/ktcc/libc.obj/samples/clayer/libimg.c
             /programs/develop/ktcc/libc.obj/samples/clayer/logo.png
+            /programs/games/2048/
+            /programs/games/foxhunt/foxhunt.c
+            /programs/games/foxhunt/globals.h
+            /programs/games/flpybird/flpybird.c
+            /programs/games/flpybird/images.h
+            /programs/other/PasswordGen/passwordgen.c
+            /programs/other/graph/branches/tcc_current/
             /programs/other/Weather/weather.c
             /programs/media/qr_tool/qr_tool.c
             /programs/develop/ktcc/libc.obj/samples/clayer/msgbox.c

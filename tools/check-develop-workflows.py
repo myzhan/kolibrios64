@@ -76,7 +76,12 @@ MEDIA_C = {
     # /SYS/GRAPH is the separate C++ edition. Never credit it here.
     'graph-paths': ['/KOLIBRIOS/UTILS/GRAPH'],
 }
+GAMES_C = {
+    'ktcc-2048': ['2048'],
+    'ktcc-flpybird': ['FLPYBIRD'],
+}
 GROUPS = {
+    'games-c': (('games',), GAMES_C),
     'media-c': (('cmm', 'media', 'other'), MEDIA_C),
     'utilities': (('cmm', 'media'), UTILITIES),
     'extras': (('cmm',), EXTRAS),
@@ -84,8 +89,8 @@ GROUPS = {
     'files-emulators': (('fs', 'emulator'), FILES),
     'system': (('system',), SYSTEM),
     'preferences': (('cmm', 'media'), PREFERENCES),
-    'all': (('develop', 'fs', 'emulator', 'system', 'cmm', 'media', 'other'),
-            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES, **EXTRAS, **UTILITIES, **MEDIA_C}),
+    'all': (('develop', 'fs', 'emulator', 'system', 'cmm', 'media', 'other', 'games'),
+            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES, **EXTRAS, **UTILITIES, **MEDIA_C, **GAMES_C}),
 }
 
 

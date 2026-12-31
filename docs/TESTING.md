@@ -3664,3 +3664,32 @@ python3 -B tools/check-develop-workflows.py --group media-c --bin-dir build/fasm
 ```
 
 前两条命令使用本轮 macOS 上的编译器路径。其他主机可指定相应版本的 Clang。第三条同时复验 ANIMAGE、ICONEDIT、PIXIE、PALITRA 和 FILLSCR 的原路径以及图像文件、取色、背景配置和音频输出。
+
+## 原版 C 游戏在 64 位系统内编译
+
+桌面版的 TCC 目录提供源码。以下命令使用已经挂载的可写卷 `/tmp0/1`。
+
+```sh
+tcc /kolibrios/develop/tcc/flpybird/flpybird.c -o /tmp0/1/bird.bin
+tcc /kolibrios/develop/tcc/foxhunt/foxhunt.c -o /tmp0/1/fox.bin
+tcc -I/kolibrios/develop/tcc/2048 /kolibrios/develop/tcc/2048/k64.c -o /tmp0/1/tiles.bin
+```
+
+- Floppy Bird 的 C 和图像头文件均保持原样。客机 KTCC 原样编译，预装版通过同一 KTCC 后端和 fasm2 启动代码构建。回归比较整个可执行文件，另验原版内联绘图的像素、矩形、直线、文字、缓冲区和错误诊断。
+- FoxHunt 的主文件和 globals.h 保持原样。all.h 将游戏用到的接口映射到 64 位窗口、事件和绘图服务。客机测试盘不预装 FoxHunt，程序必须由 KTCC 编译生成。
+- 2048 的 8 个 C 文件和 7 个头文件保持原样。k64.c 将它们合并编译，适配 Menuet、32 位内联中断及指针宽度。原来的 72 字节存档可在两版间互读。单格数值超过 99999 时显示为 2 的幂。额外用例检查无可移动方块、错误存档和只读介质。
+- 2048 和 FoxHunt 的预装版用 Clang 18 从同一份 C 生成汇编，再由 fasm2 组装。原版 32 位启动文件和旧系统库不参与链接。
+
+完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 5 个应用的 14 个 C 文件和 11 个头文件，并和原版、清单中的本地文件分别逐字节比对。
+
+```sh
+python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
+python3 -B tools/check-develop-workflows.py --group games-c --bin-dir build/fasm2 --jobs 2
+python3 -B tests/stage2-desktop/check-ktcc-2048.py --bin-dir build/fasm2 --edge
+python3 -B tests/stage2-desktop/check-ktcc-foxhunt.py --bin-dir build/fasm2 --original ../kolibrios/programs/games/foxhunt
+python3 -B tools/gen-2048.py --check --clang /opt/homebrew/opt/llvm@18/bin/clang --upstream ../kolibrios
+python3 -B tools/gen-foxhunt.py --check --clang /opt/homebrew/opt/llvm@18/bin/clang --original ../kolibrios/programs/games/foxhunt
+python3 -B tools/gen-ktcc.py --check --clang /usr/bin/clang
+```
+
+KTCC 生成器的检查还会重编 SQLite CLI，比较内嵌运行库和 fasm2 启动段。运行库变更后，使用 `python3 -B user/ktcc/sqlite/build.py --refresh` 更新快照，再运行生成器检查和 `check-ktcc-sqlite.py` 的客机回归。

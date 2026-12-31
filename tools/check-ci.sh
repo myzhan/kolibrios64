@@ -636,6 +636,12 @@ run_qemu_desktop() {
     run_check passwordgen-paths python3 -B tests/stage2-desktop/check-passwordgen-paths.py --bin-dir "$bin"
     run_check graph-paths python3 -B tests/stage2-desktop/check-graph-paths.py --bin-dir "$bin"
     run_check porting-score python3 -B tools/porting-score.py --remaining
+    run_check ktcc-2048 python3 -B tests/stage2-desktop/check-ktcc-2048.py --bin-dir "$bin" --edge
+    run_check ktcc-foxhunt python3 -B tests/stage2-desktop/check-ktcc-foxhunt.py --bin-dir "$bin"
+    run_check ktcc-flpybird python3 -B tests/stage2-desktop/check-ktcc-flpybird.py --bin-dir "$bin"
+    if [[ -n ${K64_KTCC_REFERENCE:-} || -f "$original/../../../data/Tupfile.lua" ]]; then
+        run_check original-c python3 -B tools/check-original-c.py --upstream "$original/../../.."
+    fi
 }
 
 run_qemu_storage() {
