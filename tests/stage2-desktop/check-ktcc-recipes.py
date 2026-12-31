@@ -23,7 +23,10 @@ def check(work, bin_dir):
         # subtree. A single source distribution can build multiple apps.
         name = (directory.split('/')[1] if folder == SDK else folder.strip('/').split('/')[-1]).upper()
         inputs = [(folder+f).upper() for f in units.split() if f.lower().endswith('.c')]
-        if name == 'MINIZIP':
+        if name == 'TINYCC':
+            projects[name] = [p for p in inputs if not p.endswith('/I386-GEN.C')]
+            projects['I386'] = [p for p in inputs if not p.endswith('/X86_64-GEN.C')]
+        elif name == 'MINIZIP':
             projects['MINIUNZ'] = [folder+n for n in ('MINIUNZ.C','UNZIP.C','IOAPI.C')]
             projects['MINIZIP'] = [folder+n for n in ('MINIZIP.C','ZIP.C','IOAPI.C')]
             assert set(inputs) == set(projects['MINIUNZ']+projects['MINIZIP'])
@@ -40,7 +43,7 @@ def check(work, bin_dir):
     # run_batch supplies the standard include tree directly. Re-adding
     # uppercased copies collides with mixed-case names from FAT snapshots.
     extra = {p: f for p, f in files.items() if p in libs or p in sources or p.startswith(BUILD) or
-             (p.startswith((SDK, basic)) and p.endswith('.H') and not p.startswith(SDK+'INCLUDE/'))}
+             (p.startswith((SDK, basic)) and p.endswith(('.H','.DEF')) and not p.startswith(SDK+'INCLUDE/'))}
     commands = [f'@{BUILD.lower()}{name.lower()}.rsp -MD -o /{name.lower()}.bin' for name in projects]
     results = suite['run_batch'](work, bin_dir, extra, commands, memory=256)
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)

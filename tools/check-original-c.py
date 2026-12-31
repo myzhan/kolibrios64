@@ -38,6 +38,9 @@ ORIGINALS = (
     ('other/man2html', SDK+'MAN2HTML/', 'man2html.c abbrev.c cgibase.c strdefs.c defs.h'),
     ('other/Weather', SDK+'WEATHER/', 'weather.c json/json.c json/json.h'),
     ('other/TinyHashView', SDK+'THASHVIEW/', 'thashview.c'),
+    ('develop/ktcc/source', SDK+'TINYCC/', 'tcc.c libtcc.c tccpp.c tccgen.c tccelf.c tccasm.c i386-asm.c '
+                                         'x86_64-gen.c i386-gen.c tcc.h libtcc.h elf.h stab.h tcctok.h '
+                                         'i386-tok.h x86_64-asm.h i386-asm.h'),
     ('develop/ktcc/source', SDK+'LIBMAKER/', 'win32/tools/tiny_libmaker.c elf.h'),
     ('develop/ktcc/source/win32/tools', SDK+'IMPDEF/', 'tiny_impdef.c'),
     ('fs/unimg', SDK+'UNIMG/', 'fat12.c'),
@@ -154,12 +157,14 @@ def check(upstream, ramdisk):
         if disk.read(path) != reference or (ROOT/manifest[path]).read_bytes() != reference:
             raise ValueError(f'Original SCC example differs at {path}')
     print('PASS SCC original example, header and assembly intrinsics')
-    for source, target in (('other/Weather/json/LICENSE', 'WEATHER/JSON/LICENSE'),
+    for source, target in (('develop/ktcc/source/stab.def', 'TINYCC/STAB.DEF'),
+                           ('develop/ktcc/source/COPYING', 'TINYCC/COPYING'),
+                           ('other/Weather/json/LICENSE', 'WEATHER/JSON/LICENSE'),
                            ('develop/tinypy/LICENSE.txt', 'TINYPY/LICENSE.TXT')):
         notice = (upstream/'programs'/source).read_bytes()
         path = SDK+target
         if disk.read(path) != notice or (ROOT/manifest[path]).read_bytes() != notice:
-            raise ValueError(f'License differs for {source}')
+            raise ValueError(f'Support file differs for {source}')
     print(f"PASS {sum(totals.values())-redacted} unchanged files and {redacted} redacted "
           f"in {len(projects)} SDK projects "
           f"({totals['.c']} C sources and {totals['.h']} headers)")

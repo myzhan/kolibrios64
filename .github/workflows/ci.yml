@@ -137,14 +137,10 @@ jobs:
             /programs/media/unrtf/
             /contrib/sdk/sources/zlib/
             /programs/fs/minizip/
-            /programs/develop/ktcc/source/win32/tools/tiny_libmaker.c
-            /programs/develop/ktcc/source/elf.h
-            /programs/develop/ktcc/source/win32/tools/tiny_impdef.c
+            /programs/develop/ktcc/source/
             /data/common/lib/libpng16.dll
             /programs/fs/unimg/
             /programs/develop/scc/
-            /programs/develop/ktcc/source/tests/
-            /programs/develop/ktcc/source/win32/include/time.h
             /programs/develop/ktcc/bin/lib/*.def
             /programs/develop/ktcc/bin/kos32-tcc.exe
             /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/doc/print_options.exe

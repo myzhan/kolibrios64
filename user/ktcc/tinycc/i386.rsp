@@ -1,0 +1,6 @@
+-Werror
+-DK64_CROSS_I386
+-DONE_SOURCE
+-I/kolibrios/develop/tcc/tinycc/k64
+/kolibrios/develop/tcc/tinycc/tcc.c
+-lm

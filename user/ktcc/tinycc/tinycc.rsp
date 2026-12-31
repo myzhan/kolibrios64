@@ -1,0 +1,6 @@
+-Werror
+-DONE_SOURCE
+-I/kolibrios/develop/tcc/tinycc/k64
+-I/kolibrios/develop/tcc/tinycc
+/kolibrios/develop/tcc/tinycc/k64/driver.c
+-lm
