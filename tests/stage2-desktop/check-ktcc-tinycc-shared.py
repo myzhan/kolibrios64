@@ -30,6 +30,25 @@ def check(work, bin_dir):
         path = work/Path(name).name
         path.write_text(body)
         extra['/'+name] = path
+    boundaries = runpy.run_path(str(HERE/'check-ktcc-boundaries.py'))
+    clang = boundaries['clang']
+    for name, data in {
+        'trace.o': clang(boundaries['TRACE']),
+        'cb.o': clang(boundaries['CALLBACKS']),
+        'arrays.c': boundaries['ARRAYS'],
+        'registry.c': boundaries['REGISTRY'] + boundaries['SINGLE'] + boundaries['ENTRY'],
+        'auto.c': boundaries['AUTO'],
+        'mix.c': boundaries['MIXED'],
+        'early.o': clang(boundaries['priority_unit']('a','.120',True)),
+        'late.o': clang(boundaries['priority_unit']('b','.301',True)),
+        'badarray.c': b'int entry __attribute__((section(".init_array.65536")))=7;',
+        'huge.c': b'volatile char bytes[3<<20]; void set(void) {bytes[sizeof(bytes)-1]=42;}'
+                  b'void (*init)(void) __attribute__((section(".init_array")))=set;'
+                  b'int main(void){return bytes[sizeof(bytes)-1];}',
+    }.items():
+        path = work/name
+        path.write_bytes(data)
+        extra['/'+name] = path
     cases = []
     def add(cmd, marker=b'', status=0):
         cases.append((cmd, marker, status))
@@ -68,9 +87,22 @@ def check(work, bin_dir):
     add('!/cc -shared /data.c -o /math.k64 -MD -MF /absent/side.d', b'/absent/side.d', 1)
     add('!/cc -shared /data.c -o /keep.k64 -MD -MF /absent/file.d', status=1)
     add('!/app', b'KTCC shared OK')
+    add('!/cc2 -run /registry.c', status=17)
+    add('!/cc2 /trace.o /auto.c -o /auto')
+    add('!/auto', b'ABMRLC', 42)
+    add('!/auto E', b'ABMLC', 37)
+    add('!/auto X', b'ABM', 39)
+    add('!/cc2 /trace.o -run /mix.c', b'AMBRLC', 42)
+    add('!/cc2 /cb.o -run /arrays.c', status=42)
+    add('!/cc2 /late.o /early.o -run /auto.c', b'abABMRL21', 42)
+    add('!/cc2 -run /huge.c', status=42)
+    add('!/cc2 /badarray.c /auto.c -o /auto', b'invalid callback array', 1)
+    add('!/auto', b'ABMRLC', 42)
     results = suite['run_batch'](work, bin_dir, extra, [c[0] for c in cases], memory=256)
     for (cmd, marker, expected), (status, log) in zip(cases, results, strict=True):
         assert status == expected and marker in log, (cmd, status, log)
+        if expected in (37, 39, 42):
+            assert log == marker, (cmd, log)  # no duplicate callbacks or cleanup after _Exit
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
     shared['check_library'](fs.read('/math.k64'), fs.read('/math.def'))
     deps = fs.read('/math.d').lower()
@@ -84,6 +116,7 @@ def check(work, bin_dir):
     assert fs.read('/keep.def') == (work/'keep.def').read_bytes()
     assert not any(f.name.upper() in ('BLOCK.DEF', 'KEEP.K64') for f in fs.readdir('/'))
     print('PASS native shared output, imports, .def lookup, exported data, pointers and isolated BSS')
+    print('PASS section boundaries, ordered ELF64 callback arrays, explicit iteration, exit and _Exit')
     print('PASS freestanding ELF64 shared output, dependency paths, input protection and rollback')
 
 

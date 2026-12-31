@@ -1004,6 +1004,11 @@ constant priorities, e.g. `__attribute__((constructor(120)))`. A prototype
 can supply the attributes. Only the function definition in that translation
 unit emits a pointer. Static inline callbacks are retained.
 
+The self-built x86-64 TinyCC linker also processes these arrays for
+native executables and `-run`. Supply an object with ELF64 callback arrays
+or use explicit section attributes in C. The original TinyCC parser does
+not provide KTCC's constructor and destructor attribute extensions.
+
 The same arrays accept Clang ELF64 callbacks and explicitly placed function
 pointers. An optional decimal suffix from 0 to 65535 sets the
 priority, e.g. `.init_array.120`. Numbered entries run in ascending priority

@@ -61,6 +61,11 @@ static int configure_output(TCCState *s, int type)
     return rc;
 }
 
+static int link_source(TCCState *s, const char *source)
+{
+    return tcc_compile_string(s,source);
+}
+
 static int needs_symbol(const char *name)
 {
     int i = find_elf_sym(symtab_section, name);
@@ -166,7 +171,13 @@ static int link_program(TCCState *s, const char *name, char *args)
     if (sizeof startup != STARTUP_BYTES) tcc_error("invalid startup template");
     s->output_type = TCC_OUTPUT_EXE;
     link_crt(s, entry);
+    int entry_index = startup_symbol(entry);
+    if (!entry_index) tcc_error("missing startup '%s'",entry);
+    NativeArrays arrays;
+    native_arrays(s,&arrays);
+    link_array_startup(s,entry_index,&arrays);
     relocate_common_syms();
+    native_boundaries(s,&arrays);
     for (int i = 0; i < sizeof(slots)/sizeof(slots[0]); i++)
         slots[i] = add_elf_sym(symtab_section,0,0,ELF64_ST_INFO(STB_GLOBAL,STT_FUNC),
                                0,SHN_ABS,hooks[i].name);
@@ -194,14 +205,11 @@ static int link_program(TCCState *s, const char *name, char *args)
         for (int part = 0; part < 3; part++) {
             for (int i = 1; i < s->nb_sections; i++) {
                 Section *sec = s->sections[i];
-                if (!(sec->sh_flags & SHF_ALLOC)) continue;
+                if (!(sec->sh_flags & SHF_ALLOC) || array_section_name(sec->sh_type)) continue;
                 int kind = sec->sh_type == SHT_NOBITS ? 2 : !!(sec->sh_flags & SHF_WRITE);
                 if (kind != part) continue;
                 if (part && (sec->sh_flags & SHF_EXECINSTR))
                     tcc_error("writable code in '%s'",sec->name);
-                if (sec->sh_type == SHT_INIT_ARRAY || sec->sh_type == SHT_FINI_ARRAY ||
-                    sec->sh_type == SHT_PREINIT_ARRAY)
-                    tcc_error("unsupported initialization array '%s'",sec->name);
                 unsigned long align = sec->sh_addralign;
                 if (align < s->section_align) align = s->section_align;
                 if (align < 16) align = 16;
@@ -212,7 +220,8 @@ static int link_program(TCCState *s, const char *name, char *args)
                 *pos += sec->data_offset;
                 if (rx > (64UL<<20) || rw > SEGMENT_RW_LIMIT) tcc_error("native image too large");
             }
-            if (part == 1) copy = rw;
+            if (part == 1)
+                copy = rw = native_place_arrays(&arrays,data,rw,s->section_align,SEGMENT_RW_LIMIT);
         }
         rx = (rx+15) & ~15UL;
         if (header == SEGMENT_HEADER || (rx+copy <= RX_LIMIT && rw <= RW_LIMIT)) break;

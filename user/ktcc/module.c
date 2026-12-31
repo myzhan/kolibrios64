@@ -434,3 +434,78 @@ static unsigned char *emit_module(TCCState *s,DefTable *defs,CString *definition
     else cstr_free(&def);
     return buf;
 }
+
+static int startup_symbol(const char *name) {
+    int i=find_elf_sym(symtab_section,name);
+    Elf64_Sym *tab=(Elf64_Sym *)symtab_section->data;
+    return i && tab[i].st_shndx!=SHN_UNDEF?i:0;
+}
+
+static int link_source(TCCState *s,const char *source);
+
+/* Compile the small C dispatcher only for arrays the program does not
+ * already traverse. In particular a manual init loop need not take over
+ * fini. Register fini first so the existing LIFO atexit chain runs it
+ * after user callbacks, on return from main or exit, but never _Exit. */
+static void link_array_startup(TCCState *s,int entry,NativeArrays *arrays) {
+    unsigned active=0;
+    for(int j=0;j<ARRAY_KINDS;j++) {
+        if(!arrays->first[j]) continue;
+        const char *base=array_section_name(native_array_types[j])+1;
+        char marker[32];
+        snprintf(marker,sizeof(marker),"__%s_start",base);
+        if(find_elf_sym(symtab_section,marker)) continue;
+        snprintf(marker,sizeof(marker),"__%s_end",base);
+        if(startup_symbol(marker)) tcc_error("conflicting callback boundary '%s'",marker);
+        active|=1u<<j;
+    }
+    if(!active) return;
+    if(find_elf_sym(symtab_section,"__k64_array_main"))
+        tcc_error("reserved symbol '__k64_array_main'");
+    CString src;
+    cstr_new(&src);
+    cstr_cat(&src,"typedef void (*callback)(void); int main(int,char **);",-1);
+    if(active&(1u<<FINI)) cstr_cat(&src,
+        "int atexit(callback); extern callback __fini_array_start[], __fini_array_end[];"
+        "static void finish(void) { callback *p=__fini_array_end;"
+        " while(p!=__fini_array_start) { --p; if(*p) (*p)(); } }",-1);
+    cstr_cat(&src,"int __k64_array_main(int argc,char **argv) { callback *p;",-1);
+    if(active&(1u<<FINI)) cstr_cat(&src,"if(atexit(finish)) return 1;",-1);
+    for(int j=PREINIT;j<=INIT;j++) if(active&(1u<<j)) {
+        char loop[192];
+        const char *base=array_section_name(native_array_types[j])+1;
+        snprintf(loop,sizeof(loop),
+            "extern callback __%s_start[], __%s_end[];"
+            " for(p=__%s_start; p!=__%s_end; ++p) if(*p) (*p)();",base,base,base,base);
+        cstr_cat(&src,loop,-1);
+    }
+    cstr_cat(&src,"return main(argc,argv);}",0);
+    int failed=link_source(s,src.data);
+    cstr_free(&src);
+    if(failed) tcc_error(NULL);
+
+    /* Redirect only the CRT's call, after argc/argv setup. Leave references
+     * to main from application code (including recursive calls) untouched.
+     * CRT0's assembly label has no ELF size, but ends at its exit stub. */
+    Elf64_Sym *tab=(Elf64_Sym *)symtab_section->data,*start=tab+entry;
+    unsigned main_id=find_elf_sym(symtab_section,"main");
+    int adapter=startup_symbol("__k64_array_main");
+    Section *sec=s->sections[start->st_shndx];
+    size_t limit=start->st_value+start->st_size;
+    int stub=startup_symbol("__k64_crt_exit");
+    if(!start->st_size && entry==startup_symbol("_start") && stub &&
+       tab[stub].st_shndx==start->st_shndx) limit=tab[stub].st_value;
+    if(sec->reloc && adapter && main_id) {
+        Elf64_Rela *r;
+        for_each_elem(sec->reloc,0,r,Elf64_Rela) {
+            unsigned type=ELF64_R_TYPE(r->r_info);
+            if(ELF64_R_SYM(r->r_info)==main_id && r->r_offset>start->st_value &&
+               r->r_offset<limit && (type==R_X86_64_PC32 || type==R_X86_64_PLT32) &&
+               sec->data[r->r_offset-1]==0xe8) {
+                r->r_info=ELF64_R_INFO(adapter,type);
+                return;
+            }
+        }
+    }
+    tcc_error("callback arrays require a standard C entry");
+}
