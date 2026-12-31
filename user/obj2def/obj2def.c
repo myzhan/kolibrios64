@@ -74,7 +74,7 @@ static int native_exports(const char *path) {
 
 static uint64_t u64(const byte *p) { return u32(p) | (uint64_t)u32(p+4)<<32; }
 static const byte *object,*symbols,*section_headers,*section_indices,*rows;
-static unsigned file_size,sections,count,width,slots;
+static unsigned file_size,sections,count,width,slots,table_bytes;
 static byte *primary;
 static unsigned *refs;
 
@@ -94,8 +94,9 @@ static int is_table(const byte *name,unsigned n) {
 // on the rows we read, ignoring unrelated data after the terminator.
 static int begin_table(const byte *data,unsigned bytes,unsigned ptr_size) {
     width=ptr_size;
-    slots=(bytes/(2*width))*2;
-    if(slots<4) return 0;
+    table_bytes=bytes;
+    slots=bytes/width;
+    if(slots<3) return 0;
     long p=object_reserve(slots*sizeof(unsigned));
     if(p<=0) return 0;
     refs=(unsigned *)p;
@@ -377,10 +378,19 @@ static int elf_table(void) {
 }
 
 static int export_rows(int elf) {
+    // KolibriOS programs/macros.inc emits a single dd 0 followed by
+    // the names. Accept this i386 convention only at a known boundary:
+    // end of section or start of a name referenced by the table.
+    int compact=!elf && width==4;
+    const byte *end=rows+table_bytes;
     for(unsigned i=0;i<slots;i+=2) {
         const byte *row=rows+i*width;
-        unsigned ref=refs[i],value=refs[i+1];
+        unsigned ref=refs[i];
         uint64_t ptr=width==4?u32(row):u64(row);
+        if(compact && !ref && !ptr && row+4==end)
+            return i!=0 && (i+1==slots || !refs[i+1]);
+        if(i+1==slots) return 0;
+        unsigned value=refs[i+1];
         uint64_t target=width==4?u32(row+4):u64(row+8);
         if(!ref && !value && !ptr && !target) return i!=0;
         if(!ref || ref==~0u || value==~0u) return 0;
@@ -411,6 +421,8 @@ static int export_rows(int elf) {
         unsigned off=base+add;
         const char *name=(const char *)data+off;
         if(!emit_name(name,limit-off)) return 0;
+        if(compact && data<=rows && data+limit==rows+table_bytes &&
+           data+off>rows && data+off<end) end=data+off;
         // Original iconv and kmenu use { "START", 0 } for no initializer.
         if(!value && !target && !(width==4 && i==0 && same(name,"START"))) return 0;
     }
