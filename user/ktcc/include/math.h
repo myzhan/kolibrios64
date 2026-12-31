@@ -53,6 +53,7 @@ double log10(double _x);
 double modf(double _x, double* _pint);
 double pow(double _x, double _y);
 double round(double _x);
+double rint(double _x);
 double trunc(double _x);
 double sin(double _x);
 double sinh(double _x);

@@ -92,7 +92,7 @@ def check(work, bin_dir):
             elif stem=='x':
                 line('math OK')
                 line('[Program exited] Status 0')
-                print('PASS all 31 math functions, x87 control word and binary64 edge cases')
+                print('PASS math functions, rint in four rounding modes, x87 control word and binary64 edge cases')
             elif stem=='m':
                 line('[Program exited] Status 0')
                 for expected in ('fmod of 5.3 / 2 is 1.300000','fmod of 18.5 / 4.2 is 1.700000',

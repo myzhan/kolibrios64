@@ -53,6 +53,21 @@ int main(void) {
     }
     __asm__ volatile("fnstcw %0":"=m"(after));
     assert(before==after);
+    /* Exercise both ties, negative zero and all four x87 directions. */
+    const int pos[] = {2,2,3,2}, neg[] = {-2,-3,-2,-2};
+    for (int mode=0; mode<4; mode++) {
+        unsigned short control=(before & ~0xc00) | (mode<<10);
+        __asm__ volatile("fldcw %0"::"m"(control));
+        assert(rint(2.5)==pos[mode] && rint(-2.5)==neg[mode]);
+        __asm__ volatile("fnstcw %0":"=m"(after));
+        assert(control==after);
+    }
+    __asm__ volatile("fldcw %0"::"m"(before));
+    assert(rint(1.5)==2 && rint(-3.5)==-4);
+    z.d=rint(-tiny.d);
+    assert(z.bits==0x8000000000000000UL);
+    assert(rint(inf.d)==inf.d && isnan(rint(nan.d)));
+    assert(rint(0x1p53)==0x1p53);
     assert(frexp(tiny.d,&n)==.5 && n==-1073);
     assert(ldexp(.5,n)==tiny.d);
     assert(frexp(0,&n)==0 && n==0);

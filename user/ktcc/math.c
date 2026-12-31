@@ -86,6 +86,13 @@ double modf(double x,double *whole) {
     *whole=v.d;
     return math_signed(x-v.d,x);
 }
+/* Follow the caller's x87 rounding direction. FRNDINT preserves
+ * signed zero and raises inexact on non-integral finite inputs. */
+double rint(double x) {
+    double result;
+    __asm__ volatile("fldl %1; frndint; fstpl %0":"=m"(result):"m"(x));
+    return result;
+}
 double trunc(double x) {
     double i;
     modf(x,&i);
