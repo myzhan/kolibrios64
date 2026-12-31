@@ -137,6 +137,7 @@ jobs:
             /programs/media/unrtf/
             /contrib/sdk/sources/zlib/
             /programs/fs/minizip/
+            /programs/media/Beat/
             /programs/develop/ktcc/source/
             /data/common/lib/libpng16.dll
             /programs/fs/unimg/

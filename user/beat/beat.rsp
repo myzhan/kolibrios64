@@ -1,0 +1,3 @@
+-Werror
+-I/kolibrios/develop/tcc/beat
+/kolibrios/develop/tcc/beat/beat.c
