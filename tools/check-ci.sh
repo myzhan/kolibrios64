@@ -856,6 +856,7 @@ run_qemu_network() {
     run_check sntp python3 tests/stage2-desktop/check-network.py "$art/sntp" --bin-dir "$bin" --sntp
     run_check dhcp python3 tests/stage2-desktop/check-network.py "$art/dhcp" --bin-dir "$bin" --dhcp
     run_check dhcp-boot python3 tests/stage2-desktop/check-dhcp-boot.py --bin-dir "$bin"
+    run_check network-paths python3 -B tests/stage2-desktop/check-network-paths.py --bin-dir "$bin"
     run_check zeroconf python3 tests/stage2-desktop/check-zeroconf.py --bin-dir "$bin"
     run_check dhcp-renew python3 tests/stage2-desktop/check-dhcp-renew.py --bin-dir "$bin"
     run_check ftpd python3 tests/stage2-desktop/check-ftpd.py "$art/ftpd" --bin-dir "$bin"

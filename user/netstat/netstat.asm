@@ -128,11 +128,19 @@ start:
         cmp     eax, 26
         jae     .wait
         lea     rsi, [netcfg_path]
+        call    .configure
+        test    rax, rax
+        jns     .read
+        ; Minimal developer disks may contain just the short alias.
+        lea     rsi, [netcfg_alias]
+        call    .configure
+        jmp     .read
+.configure:
         xor     edx, edx
         mov     edi, PROCESS_SPAWN_CHECKED
         mov     eax, SYS_PROCESS
         syscall
-        jmp     .read
+        ret
 .right:
         sub     ecx, 386
         cmp     ecx, 238
@@ -525,7 +533,8 @@ ip_tx    db 'IPv4 TX', 0
 download db 'Download (kB/s)', 0
 upload db 'Upload (kB/s)', 0
 configure db 'Configure', 0
-netcfg_path db '/PROGRAMS/NETCFG.BIN', 0
+netcfg_path db '/SYS/NETWORK/NETCFG', 0
+netcfg_alias db '/PROGRAMS/NETCFG.BIN', 0
 heading      db 'Network status', 0
 include '../common/net-device.inc'
 interfaces_label db 'Interfaces', 0
