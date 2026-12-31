@@ -1,16 +1,20 @@
 ; Native FillScr. Set a stretched, session-local desktop background.
 use64
+include '../common/process.inc'
 APP_BASE = 0x100400000
 org APP_BASE
         db 'K64APP01'
         dd 24, start - APP_BASE
-        dq 0
+        dq PROCESS_IMAGE_LONG_ARGUMENTS
 
 include '../common/system.inc'
 include '../common/screen.inc'
 
 SYS_EXIT = 0
-TILE_LIMIT = 6
+; Even the stock 6x6 grid exceeds 127 bytes. One argument page also
+; accommodates 16x16 full-width decimal RGB triples with spaces.
+TILE_LIMIT = 16
+RANDOM_SIDE = 6
 COLOR_LIMIT = TILE_LIMIT * TILE_LIMIT
 
 virtual at 0x100600000
@@ -32,7 +36,7 @@ start:
         jne     .invalid
         rdtsc
         xor     eax,edx
-        mov     ecx,COLOR_LIMIT
+        mov     ecx,RANDOM_SIDE * RANDOM_SIDE
 .random:
         imul    eax,eax,1664525
         add     eax,1013904223
@@ -41,7 +45,7 @@ start:
         mov     [rdi],edx
         add     rdi,4
         loop    .random
-        mov     ebx,TILE_LIMIT
+        mov     ebx,RANDOM_SIDE
         jmp     .apply
 .parse:
         xor     r12d,r12d

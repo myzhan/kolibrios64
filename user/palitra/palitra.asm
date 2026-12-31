@@ -44,6 +44,7 @@ drag_color    rd 1
 right_down    db 1
 picking       db 1
 effect_error  db 1
+recipe        rb 20             ; mode, two eight-digit hex values, NUL
 press_token   rq 1
 sample_point  rd 1
 sample        rd PICK_SIDE * PICK_SIDE
@@ -74,6 +75,11 @@ start:
         je      .hidden_gradient
         cmp     bl, 'b'
         je      .hidden_noise
+        ; The stock save_eskin_ini also emits C and S for checkers and silk.
+        cmp     bl, 'c'
+        je      .hidden_checkers
+        cmp     bl, 's'
+        je      .hidden_silk
 .window:
         mov     edi, SYSTEM_WINDOW_PLACE
         mov     esi, CLIENT_W or (CLIENT_H shl 16)
@@ -176,7 +182,9 @@ start:
 .pick_complete:
         mov     eax, [sample + (PICK_SIDE * PICK_SIDE / 2) * 4]
         and     eax, 0xffffff
-        mov     [colors], eax
+        movzx   ecx, byte [picking]
+        lea     rdi, [colors]
+        mov     [rdi + rcx*4 - 4], eax
         mov     byte [picking], 0
         jmp     .paint
 .hidden_gradient:
@@ -184,6 +192,12 @@ start:
         jmp     .hidden
 .hidden_noise:
         mov     eax, EFFECT_NOISY
+        jmp     .hidden
+.hidden_checkers:
+        mov     eax, EFFECT_CHECKERS
+        jmp     .hidden
+.hidden_silk:
+        mov     eax, EFFECT_SILKY
 .hidden:
         call    apply_effect
         jmp     .exit
@@ -279,8 +293,6 @@ select_at_point:
         mov     [rdi + r14*4], eax
         jmp     .changed
 .side:
-        test    r14d, r14d
-        jnz     .none
         lea     eax, [r12 - 340]
         cmp     eax, 22
         jae     .none
@@ -290,10 +302,15 @@ select_at_point:
         lea     eax, [r13 - 49]
         cmp     eax, 22
         jae     .none
-        mov     byte [picking], 1
+        ; The same left/right slot choice as the color grid. Confirm the
+        ; screen sample with a left press, or cancel either slot with Esc.
+        inc     r14d
+        mov     [picking], r14b
         mov     qword [press_token], -1
         jmp     .changed
 .next_scheme:
+        test    r14d, r14d
+        jnz     .none
         inc     dword [scheme]
         cmp     dword [scheme], 6
         jb      .changed
@@ -320,11 +337,13 @@ select_at_point:
         cmp     edx, 24
         jae     .none
         lea     eax, [rbx + rax*2]
+        lea     rsi, [effect_codes]
+        mov     dl, [rsi + rax]
+        mov     [recipe], dl
         call    apply_effect
         test    eax,eax
         js      .effect_status
-        xor     r8d,r8d
-        call    save_bg_settings
+        call    save_recipe
 .effect_status:
         test    eax, eax
         sets    [effect_error]
@@ -441,6 +460,12 @@ paint_palette:
         jmp     .buttons
 .screen:
         call    draw_screen_sample
+        cmp     byte [picking], 2
+        je      .second
+        canvas_text 342, 78, 0, primary_text
+        jmp     .buttons
+.second:
+        canvas_text 342, 78, 0, secondary_text
 .buttons:
         canvas_box 340, 13, 22, 22, EDGE
         canvas_box 341, 14, 20, 20, INSET
@@ -578,7 +603,13 @@ draw_screen_sample:
 
 format_hex:
         mov     eax, [colors]
+        cmp     byte [picking], 0
+        je      .field
+        mov     eax, [sample + (PICK_SIDE * PICK_SIDE / 2) * 4]
+        and     eax, 0xffffff
+.field:
         lea     rdi, [hex_value + 7]
+write_hex:
         lea     r8, [hex_digits]
         mov     ecx, 8
 .digit:
@@ -604,6 +635,8 @@ channel_names   db 'R', 0, 'G', 0, 'B', 0, 'A', 0
 hex_digits      db '0123456789ABCDEF'
 next_text       db '>>', 0
 picker_text     db 'P', 0
+primary_text    db 'P1', 0
+secondary_text  db 'P2', 0
 background_text db 'Background', 0
 gradient_text   db 'Gradient', 0
 noise_text      db 'Noisy', 0

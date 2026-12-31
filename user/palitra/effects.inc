@@ -1,3 +1,55 @@
+; Original save_eskin_ini records a command for ESkin. Older K64 volumes
+; use the cached tile alone and must clear a previous KIV launch instead.
+effect_codes db 'HBCS'
+palette_path db '/sys/media/palitra',0
+save_recipe:
+        lea     rdi,[bg_original_ini]
+        lea     rsi,[bg_ini]
+        mov     edx,SETUP_INI_CAP
+        call    load_bounded
+        cmp     rax,-3
+        je      .legacy
+        test    rax,rax
+        js      .done
+        mov     ecx,eax
+        lea     r8,[palette_path]
+        lea     rdx,[bg_program]
+        call    .store
+        test    eax,eax
+        js      .done
+        mov     ebx,eax
+        mov     byte [recipe+1],' '
+        mov     eax,[colors]
+        lea     rdi,[recipe+9]
+        call    write_hex
+        mov     byte [recipe+10],' '
+        mov     eax,[colors+4]
+        lea     rdi,[recipe+18]
+        call    write_hex
+        mov     byte [recipe+19],0
+        mov     ecx,ebx
+        lea     r8,[recipe]
+        lea     rdx,[bg_param]
+        call    .store
+        test    eax,eax
+        js      .done
+        mov     r10d,eax
+        lea     rsi,[bg_original_ini]
+        lea     rdx,[bg_ini]
+        mov     edi,MUTATE_WRITE_FILE
+        mov     eax,11
+        syscall
+.done:
+        ret
+.store:
+        lea     rdi,[bg_ini]
+        lea     rsi,[bg_style]
+        mov     r9d,SETUP_INI_CAP
+        jmp     ini_store
+.legacy:
+        xor     r8d,r8d
+        jmp     save_bg_settings
+
 ; Create the original Palitra tiles and publish one complete backdrop.
 apply_effect:
         lea     rdi, [tile]
