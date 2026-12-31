@@ -18,7 +18,7 @@ fixture_upload_4k:
         push    qword [app_stage]
         movzx   eax,byte [desktop_scene_changed]
         push    rax
-        sub     rsp,32
+        sub     rsp,48
         mov     [app_window_running],rbp
         mov     qword [app_blit_count],0
         lea     rcx,[fixture_upload_pml4]
@@ -123,6 +123,10 @@ fixture_upload_4k:
         jne     .bad
         cmp     byte [rbp+window_dirty],0
         jne     .bad
+        movzx   eax,byte [video_avx2]
+        imul    eax,3840*2160*4/64
+        cmp     [fixture_upload_wide],eax
+        jne     .bad
         ; A helper must have compared actual pixels. Upload activity
         ; must never leak into the recorded output or composition counts.
         cmp     dword [fixture_upload_helpers],0
@@ -151,12 +155,19 @@ fixture_upload_4k:
         jne     .bad
         call    .verify
         ; Replay on the BSP with the same aliases and destinations.
+        mov     al,[video_avx2]
+        mov     [rsp+32],al
+        mov     byte [video_avx2],0
         mov     byte [app_smp_enabled],0
         mov     byte [rbp+window_dirty],0
         mov     rdi,[rbp+window_pixels]
         xor     byte [rdi+(123*3840+17)*4+3],1
         xor     dword [rdi+(123*3840+3823)*4],0xabcd
         call    .submit
+        mov     dl,[rsp+32]
+        mov     [video_avx2],dl
+        cmp     dword [fixture_upload_wide],0
+        jne     .bad
         mov     byte [app_smp_enabled],1
         test    rax,rax
         jnz     .bad
@@ -239,6 +250,10 @@ fixture_upload_4k:
         jnz     .bad
         cmp     dword [fixture_upload_reports],1
         jne     .bad
+        movzx   eax,byte [video_avx2]
+        imul    eax,3840*2160*4/1024
+        cmp     [fixture_upload_wide],eax
+        jne     .bad
         cmp     dword [fixture_upload_dense],3840*2160*4/1024
         jne     .bad
         cmp     dword [fixture_upload_bytes],3840*2160*4
@@ -252,9 +267,12 @@ fixture_upload_4k:
         jne     .bad
         call    .verify
         lea     rsi,[.ok]
+        lea     rax,[.wide_ok]
+        cmp     byte [video_avx2],0
+        cmovne  rsi,rax
         call    com1_puts
         mov     byte [fixture_upload_active],0
-        add     rsp,32
+        add     rsp,48
         pop     rax
         mov     [desktop_scene_changed],al
         pop     qword [app_stage]
@@ -302,6 +320,7 @@ fixture_upload_4k:
         movdqu  [rdi+1008],xmm0
         ret
 .submit:
+        mov     dword [fixture_upload_wide],0
         mov     dword [fixture_upload_reports],0
         mov     dword [fixture_upload_dense],0
         mov     dword [fixture_upload_helpers],0
@@ -411,5 +430,6 @@ fixture_upload_4k:
 .mixed dd 0,2159,256,2160,1792,2159,1808,2160,3584,2159,3840,2160
 .strips dd 16,7,32,17,1232,7,1248,17,16,31,32,33,1232,31,1248,32
 .full dd 0,0,3840,2160
+.wide_ok db 'UPLOAD-4K-OK-AVX2',13,10,0
 .ok db 'UPLOAD-4K-OK',13,10,0
 .fail db 'UPLOAD-4K-FAIL ',0

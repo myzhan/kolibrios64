@@ -233,22 +233,34 @@ app_upload_range:
         mov     rax,[app_window_running]
         cmp     byte [rax+window_dirty],1
         je      .direct
-        sub     rsp,96
+        ; Keep the boot-time common SIMD choice for this worker's
+        ; entire range. Callers may have live upper register halves.
+        sub     rsp,144
+        mov     al,[video_avx2]
+        mov     [rsp+160],al
+        test    al,al
+        jz      .save_sse
+        repeat 4,n:0
+                vmovdqu [rsp+32+n*32],ymm#n
+        end repeat
+        jmp     .saved
+.save_sse:
         movdqu  [rsp+32],xmm0
         movdqu  [rsp+48],xmm1
         movdqu  [rsp+64],xmm2
         movdqu  [rsp+80],xmm3
         movdqu  [rsp+96],xmm4
         movdqu  [rsp+112],xmm5
+.saved:
         lea     r11,[app_upload_bands+r15*8]
         cld
 .band:
-        pxor    xmm0,xmm0
-        movdqu  [r11+16],xmm0
-        movdqu  [r11+32],xmm0
         mov     dword [r11],-1          ; first changed row
         xor     r8d,r8d                 ; bytes written in this band
         mov     [r11+12],r8d            ; dense KiB runs
+        repeat 4,n:0
+                mov     [r11+16+n*8],r8
+        end repeat
 .row:
         xor     r9d,r9d                 ; local byte offset
         mov     eax,r13d
@@ -265,6 +277,9 @@ app_upload_range:
         test    r9d,63
         jnz     .fragment
 .group:
+        cmp     byte [rsp+160],0
+        jne     .wide_group
+.sse_group:
         lea     eax,[r9+64]
         cmp     eax,r10d
         ja      .fragment
@@ -289,11 +304,17 @@ app_upload_range:
         pcmpeqd xmm4,xmm5
         movmskps ecx,xmm4
         cmp     ecx,15
-        je      .next
+        jne     .sse_dirty
+        mov     r9d,eax
+        cmp     eax,r10d
+        jb      .sse_group
+        jmp     .page_done
+.sse_dirty:
         movdqu  [rdi+r9],xmm0
         movdqu  [rdi+r9+16],xmm1
         movdqu  [rdi+r9+32],xmm2
         movdqu  [rdi+r9+48],xmm3
+.dirty:
         add     r8d,64
         ; For a changed first group, probe three more groups distributed
         ; across a complete 1 KiB chunk. Only promote if all 12 sampled
@@ -304,6 +325,8 @@ app_upload_range:
         lea     ecx,[r9+1024]
         cmp     ecx,r10d
         ja      .changed
+        cmp     byte [rsp+160],0
+        jne     .wide_probe
         movdqu  xmm0,[rdx+r9+336]
         movdqu  xmm1,[rdi+r9+336]
         pcmpeqd xmm0,xmm1
@@ -318,6 +341,7 @@ app_upload_range:
         movmskps ecx,xmm0
         test    ecx,ecx
         jnz     .changed
+.promote:
         push    rsi
         push    rdi
         lea     rsi,[rdx+rax]
@@ -374,6 +398,7 @@ app_upload_range:
         mov     r9d,eax
         cmp     eax,r10d
         jb      .group
+.page_done:
         xor     eax,eax
         cmp     r9d,ebx
         jb      .page
@@ -389,13 +414,21 @@ app_upload_range:
         jmp     .band
 .finish:
         mov     [r11+8],r8d
+        cmp     byte [rsp+160],0
+        je      .restore_sse
+        repeat 4,n:0
+                vmovdqu ymm#n,[rsp+32+n*32]
+        end repeat
+        jmp     .restored
+.restore_sse:
         movdqu  xmm0,[rsp+32]
         movdqu  xmm1,[rsp+48]
         movdqu  xmm2,[rsp+64]
         movdqu  xmm3,[rsp+80]
         movdqu  xmm4,[rsp+96]
         movdqu  xmm5,[rsp+112]
-        add     rsp,96
+.restored:
+        add     rsp,144
         app_leave
         ret
 
@@ -427,3 +460,5 @@ app_upload_range:
         jnz     .copy_row
         app_leave
         ret
+
+include 'window-upload-avx2.inc'

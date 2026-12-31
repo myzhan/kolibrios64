@@ -392,6 +392,10 @@ def check(work, bin_dir):
          '        call    video_join\n        mov     [fixture_upload_helpers],r8d'),
         ('app/window-upload.inc', '        rep     movsq',
          '        lock inc dword [fixture_upload_dense]\n        lock add dword [fixture_upload_bytes],960\n        rep     movsq'),
+        ('app/window-upload-avx2.inc', '        vmovdqu ymm0,[rdx+r9]',
+         '        lock inc dword [fixture_upload_wide]\n        vmovdqu ymm0,[rdx+r9]'),
+        ('app/window-upload-avx2.inc', '        vmovdqu [rdi+r9],ymm0',
+         '        lock add dword [fixture_upload_bytes],64\n        vmovdqu [rdi+r9],ymm0'),
         ('app/window-upload.inc', '        movdqu  [rdi+r9],xmm0',
          '        lock add dword [fixture_upload_bytes],64\n        movdqu  [rdi+r9],xmm0'),
         ('app/window-upload.inc', '        rep     movsb\n        pop     rdi',
@@ -553,6 +557,7 @@ fixture_upload_helpers dd 0
 fixture_upload_dense dd 0
 fixture_upload_count dd 0
 fixture_upload_bytes dd 0
+fixture_upload_wide dd 0
 align 4096
 fixture_opregion rb 12288
 fixture_upload_source rb 2*4096
@@ -883,8 +888,8 @@ fixture_regs rb 0xc5000'''),
         assert len(budgets(trace[burst_at:burst_end])) == burst, samples
         print('PASS serial/SMP composition, large-drag AP, cold and 4x2 client work bytes',
               cold[1], right[1], left[1], 'burst offers', sum(t[2] for t in budgets(trace[burst_at:burst_end])))
-        assert b'UPLOAD-4K-OK' in trace and b'UPLOAD-4K-FAIL' not in trace, trace[-700:]
-        print('PASS 4K SMP and serial BLIT, 16 walks + 8084 adjacent PTE checks, repeat 0 stores, two changes 128 bytes, no partial fault and 32400 dense runs, one full report and five gapped reports')
+        assert b'UPLOAD-4K-OK-AVX2' in trace and b'UPLOAD-4K-FAIL' not in trace, trace[-700:]
+        print('PASS 4K AVX2/SSE2 BLIT, 518400 unchanged groups on AVX2, SMP and serial, 16 walks + 8084 adjacent PTE checks, repeat 0 stores, two changes 128 bytes, no partial fault and 32400 dense runs, one full report and five gapped reports')
         assert b'MOTION-4K-OK' in trace and b'MOTION-4K-FAIL' not in trace, trace[-700:]
         band = [int(n, 16) for n in re.findall(rb'MOTION-BAND 0x([0-9A-F]{16})', trace)]
         assert band == [6732, 363, 7093, 363], band

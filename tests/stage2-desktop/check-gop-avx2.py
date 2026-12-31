@@ -47,6 +47,33 @@ wide_expected_colors = wide_expected_dst + 93*11*4
 """
 
 
+def upload_vectors(work):
+    pages = bytes((i*17 + (i >> 12)) & 255 for i in range(8192))
+    expected = bytearray([0xa5])*3344
+    for y in range(3):
+        start = 4 + 1112*y
+        expected[start:start+1100] = (pages[8191-y:] + pages[:1099-y])
+    initial = expected[:]
+    for y in range(3):
+        for pos in (0, 3, 127, 1024, 1099):
+            initial[4 + 1112*y + pos] ^= 128
+    # Both fragments at the split pixel, two whole groups and the
+    # final byte of the row. Fragments only write from the first mismatch.
+    written = sum((1+y) + (64-3) + 2*64 + 1 for y in range(3))
+    band = struct.pack('<4I32s', 0, 2, written, 0, b'\x03\x00\x03')
+    blob = work/'upload.bin'
+    blob.write_bytes(pages + initial + expected + band)
+    return f"""        align 4096
+wide_upload_pages:
+        file '{blob}'
+wide_upload_initial = wide_upload_pages + 8192
+wide_upload_expected = wide_upload_initial + 3344
+wide_upload_clean dd 0
+wide_upload_groups dd 0
+wide_upload_dst rb 3344
+"""
+
+
 def vectors(work):
     data = bytearray()
     cases = []
@@ -94,7 +121,7 @@ wide_count dd 0
 wide_output rb 4160
 wide_shadow rb 3072
 wide_saved:
-        rb 160
+        rb 192
 wide_cases:
         file '{source}'
 """, '\n'.join(cases)
@@ -103,9 +130,10 @@ wide_cases:
 def check(work, bin_dir):
     data, cases = vectors(work)
     code = (HERE/'gop-avx2-fixture.inc').read_text().replace('; CASES', cases)
-    code = code.replace('        k64_report wide_ok', '        call    wide_tiles\n        k64_report wide_ok')
+    code = code.replace('        k64_report wide_ok', '        call    wide_tiles\n        call    wide_upload\n        k64_report wide_ok')
     code += '\n' + (HERE/'tiles-avx2-fixture.inc').read_text()
-    data += tile_vectors(work)
+    code += '\n' + (HERE/'upload-avx2-fixture.inc').read_text()
+    data += tile_vectors(work) + upload_vectors(work)
     boot = '        k64_report smp_msg_tlb_ok, .fail'
     point = '        vmovdqu ymm9,[rsi+rcx]'
     # Count loads in both AVX2 loops. Output correctness alone would also
@@ -117,6 +145,8 @@ def check(work, bin_dir):
         ('video/gop-avx2.inc', wide, wide.replace(point, '        inc     dword [wide_count]\n'+point)),
         ('app/window-tiles-avx2.inc', '.wide_row:', '.wide_row:\n        inc     dword [wide_rows]'),
         ('app/window-tiles-avx2.inc', '.wide_classify:', '.wide_classify:\n        inc     dword [wide_classes]'),
+        ('app/window-upload-avx2.inc', '        vmovdqu ymm0,[rdx+r9]',
+         '        inc     dword [wide_upload_groups]\n        vmovdqu ymm0,[rdx+r9]'),
         ('cpu/smp.inc', 'smp_tlb_selftest:', code+'\nsmp_tlb_selftest:'),
         ('core/foundation.inc', boot, boot+'\n        call    wide_test'),
     ])
@@ -131,6 +161,7 @@ def check(work, bin_dir):
             if b'WIDE-FAIL' in serial:
                 raise AssertionError(serial[-320:])
             if b'WIDE-OK' in serial:
+                print('PASS AVX2/SSE2 upload, 48 wide groups, split pixels, negative step, guards, damage and YMM')
                 print('PASS AVX2 client composition, 5 cold descriptors, 55 full rows, partial edges, masks and YMM')
                 print('PASS 16 scanout cases, all pair masks, RGBX/BGRX, damage, flip, padding and YMM')
                 return
