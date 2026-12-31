@@ -1,0 +1,5 @@
+-Werror
+/kolibrios/develop/tcc/man2html/man2html.c
+/kolibrios/develop/tcc/man2html/cgibase.c
+/kolibrios/develop/tcc/man2html/abbrev.c
+/kolibrios/develop/tcc/man2html/strdefs.c

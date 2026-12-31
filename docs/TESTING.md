@@ -3680,7 +3680,7 @@ tcc -I/kolibrios/develop/tcc/2048 /kolibrios/develop/tcc/2048/k64.c -o /tmp0/1/t
 - 2048 的 8 个 C 文件和 7 个头文件保持原样。k64.c 将它们合并编译，适配 Menuet、32 位内联中断及指针宽度。原来的 72 字节存档可在两版间互读。单格数值超过 99999 时显示为 2 的幂。额外用例检查无可移动方块、错误存档和只读介质。
 - 2048 和 FoxHunt 的预装版用 Clang 18 从同一份 C 生成汇编，再由 fasm2 组装。原版 32 位启动文件和旧系统库不参与链接。
 
-完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 11 个项目的 34 个 C 文件和 27 个头文件，并和原版、清单中的本地文件分别逐字节比对。
+完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 13 个项目的 37 个 C 文件和 28 个头文件，并和原版、清单中的本地文件比对。64 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
 
 ```sh
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
@@ -3693,6 +3693,27 @@ python3 -B tools/gen-ktcc.py --check --clang /usr/bin/clang
 ```
 
 KTCC 生成器的检查还会重编 SQLite CLI，比较内嵌运行库和 fasm2 启动段。运行库变更后，使用 `python3 -B user/ktcc/sqlite/build.py --refresh` 更新快照，再运行生成器检查和 `check-ktcc-sqlite.py` 的客机回归。
+
+## 在系统内用一条命令编译原版 C 项目
+
+在桌面开发盘内打开终端，指定可写的输出位置。下面假设已挂载可写卷 `/tmp0/1`。
+
+```sh
+tcc @/kolibrios/develop/tcc/build/clink.rsp -o /tmp0/1/clink.bin
+tcc @/kolibrios/develop/tcc/build/obj2def.rsp -o /tmp0/1/obj2def.bin
+tcc @/kolibrios/develop/tcc/build/thashview.rsp -o /tmp0/1/hv.bin
+tcc @/kolibrios/develop/tcc/build/weather.rsp -o /tmp0/1/weather.bin
+```
+
+把文件名换成下表中的项目名，保留 `.rsp`。参数文件使用绝对路径，包含所需的编译选项、源码顺序和链接库，输出路径由调用者选择。
+
+| 类别 | 参数文件名，不含扩展名 |
+| --- | --- |
+| 工具链 | `clink`、`obj2def`、`tinybas`（1.0.4）、`tinybasic`（IL） |
+| 应用及演示 | `graph`、`kmatrix`、`man2html`、`passwordgen`、`thashview`、`weather` |
+| 游戏 | `2048`、`flpybird`、`foxhunt` |
+
+`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译全部 13 个项目。检查 13 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 37 个原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
 
 ## 在客机中编译原版 Tiny BASIC、Man2HTML 和 KMatrix
 
@@ -3709,7 +3730,11 @@ python3 -B tests/stage2-desktop/check-ktcc-kmatrix.py --bin-dir build/fasm2 --or
 
 前两条命令复验生成的 fasm2 输入，使用本轮 macOS 的系统 Clang。客机 1.0.4 测试盘不含预装解释器。测试检查交互输入、解析失败、列表输出和 C 生成。对同一段 BASIC，手工调用 KTCC 编译 C 与原版 `-Oexe` 异步调用 KTCC 的产物须逐字节一致，均须打印 `PRODUCT 42`。另用 3 MiB 静态数组检查 `-nobss`，包括文件大小、每页初值和写入。IL 版执行脚本后再键入表达式验算。
 
-`tools-c` 同时运行 [Man2HTML](../user/man2html/PORTING.md) 和 KMatrix。Man2HTML 比较两版转换后的正文和索引，跳过格式不同的页尾时间。KMatrix 两版使用同一份原版 main.c，兼容接口独立放在项目头文件中。可选的 `--uhd` 通过 QEMU 模拟 3840×2160 的 GOP 输出，切换到原生桌面后检查预装版的右侧字形和底行覆盖。该项不测真机帧率。
+`tools-c` 运行 [Man2HTML](../user/man2html/PORTING.md)、KMatrix、TinyHashView 和 Weather。Man2HTML 比较两版转换后的正文和索引，跳过格式不同的页尾时间。KMatrix 两版使用同一份原版 main.c，兼容接口独立放在项目头文件中。可选的 `--uhd` 通过 QEMU 模拟 3840×2160 的 GOP 输出，切换到原生桌面后检查预装版的右侧字形和底行覆盖。该项不测真机帧率。
+
+[TinyHashView](../user/thashview/README.md) 直接链接 `-lcryptal`。两版读取同一份二进制文件，检查 MD5、SHA1、SHA256 和双向复制粘贴。原版粘贴要求 CP866 标签，预装版复制时已设置该标签。
+
+[Weather](../tests/stage2-desktop/check-ktcc-weather.py) 先直接编译原版两个 C 文件，在没有配置时核对通知。再用参数文件链接外置 `k64.c`，为原版地址补上 HTTPS，并只接收原程序会处理的重绘和按钮事件。测试使用隔离的 QEMU 转发和虚拟配置，比较预装版及重编版的气压、湿度、风速、图标和刷新效果。WebView 中继可见完整请求，测试用离线占位符，不需要真实密钥。未验证公网天气服务。
 
 ## 用原版 C 链接器和导出工具生成 64 位程序的接口
 

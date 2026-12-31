@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Rebuild all SDK projects from the shipped response files on a clean guest."""
+import argparse
+from pathlib import Path
+import runpy
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+suite = runpy.run_path(str(HERE/'check-ktcc-upstream.py'))
+ROOT = suite['ROOT']
+sdk = runpy.run_path(str(ROOT/'tools/check-original-c.py'))
+SDK = sdk['SDK']
+BUILD = SDK+'BUILD/'
+
+
+def check(work, bin_dir):
+    files = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
+    files = {p.upper(): v for p, v in files.items()}
+    basic = sdk['TINYBAS'].upper()
+    projects = {}
+    for directory, folder, units in sdk['ORIGINALS']:
+        name = directory.split('/')[1].upper()
+        if name == 'TINYHASHVIEW':
+            name = 'THASHVIEW'
+        projects[name] = [(folder+f).upper() for f in units.split() if f.endswith('.c')]
+    projects['TINYBAS'] = [p for p in files if p.startswith(basic+'SRC/') and p.endswith('.C')]
+    assert len(projects['TINYBAS']) == 12
+    assert set(p for p in files if p.startswith(BUILD)) == {BUILD+n+'.RSP' for n in projects}
+    # No installed copies of the apps, generated objects or native wrappers.
+    libs = {SDK+'LIB/LIB'+lib+'.A' for lib in ('CRYPTAL', 'HTTP', 'IMG')}
+    sources = {unit for units in projects.values() for unit in units}
+    sources.update((SDK+'2048/K64.C', SDK+'WEATHER/K64.C'))
+    extra = {p: f for p, f in files.items() if p in libs or p in sources or p.startswith(BUILD) or
+             (p.startswith((SDK, basic)) and p.endswith('.H'))}
+    commands = [f'@{BUILD.lower()}{name.lower()}.rsp -MD -o /{name.lower()}.bin' for name in projects]
+    results = suite['run_batch'](work, bin_dir, extra, commands, memory=256)
+    fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
+    images = set()
+    for name, (code, log) in zip(projects, results):
+        assert code == 0, (name, code, log)
+        image = fs.read('/'+name+'.BIN')
+        assert image.startswith(b'K64APP01') and image not in images, name
+        images.add(image)
+        deps = fs.read('/'+name+'.D').upper()
+        for unit in projects[name]:
+            assert unit.encode() in deps, (name, unit, deps[:500])
+        print('PASS', name, len(projects[name]), 'original C units', len(image), 'bytes')
+    print('PASS guest KTCC response files', len(images), 'distinct native programs')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bin-dir', type=Path, default=ROOT/'build/fasm2')
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix='k64-recipes.') as tmp:
+        check(Path(tmp), args.bin_dir.resolve())
