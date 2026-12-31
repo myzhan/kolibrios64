@@ -39,6 +39,7 @@ ORIGINALS = (
     ('other/Weather', SDK+'WEATHER/', 'weather.c json/json.c json/json.h'),
     ('other/TinyHashView', SDK+'THASHVIEW/', 'thashview.c'),
     ('media/Beat', SDK+'BEAT/', 'Beat.c Beat_lang.h Beat_lib.h'),
+    ('other/tte', SDK+'TTE/', 'tte.c getline.c notify.c'),
     ('develop/ktcc/source', SDK+'TINYCC/', 'tcc.c libtcc.c tccpp.c tccgen.c tccelf.c tccasm.c i386-asm.c '
                                          'x86_64-gen.c i386-gen.c tcc.h libtcc.h elf.h stab.h tcctok.h '
                                          'i386-tok.h x86_64-asm.h i386-asm.h'),

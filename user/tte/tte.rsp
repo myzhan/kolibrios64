@@ -1,0 +1,7 @@
+-Werror
+-DTCC_BUILD
+-DK64_CONSOLE_EXTERNAL
+-I/kolibrios/develop/tcc/tte
+/kolibrios/develop/tcc/tte/k64.c
+/kolibrios/develop/tcc/tte/getline.c
+-lconsole
