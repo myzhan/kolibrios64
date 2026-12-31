@@ -334,6 +334,12 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
     }
 """ + store_marker)
             if f.name=='libtcc.c':
+                marker='        ch = file->buf_ptr[0];'
+                assert s.count(marker)==1
+                s=s.replace(marker,'        k64_preinclude();\n        ch = file->buf_ptr[0];')
+                marker='    tcc_free(s1->deps_outfile);'
+                assert s.count(marker)==1
+                s=s.replace(marker,'    tcc_free(s1->k64_headers);\n    tcc_free(s1->deps_outfile);')
                 marker='    func_old_type.ref = sym_push(SYM_FIELD, &int_type, FUNC_CDECL, FUNC_OLD);'
                 assert s.count(marker)==1
                 s=s.replace(marker,marker+'\n    k64_init_va_list();')
@@ -398,6 +404,9 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 tcc_error("absolute relocation exceeds 32 bits");
 """+s[pos:]
             if f.name=='tccasm.c':
+                marker='    ret = tcc_assemble_internal(s1, do_preprocess);'
+                assert s.count(marker)==1
+                s=s.replace(marker,'    if (do_preprocess) k64_preinclude();\n    ret = tcc_assemble_internal(s1, do_preprocess);')
                 # Parse inline assembly in a discarded GNU statement
                 # expression, but leave its operands and registers alone.
                 marker='    /* save all values in the memory */\n    save_regs(0);'
@@ -453,6 +462,9 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 s=s.replace(marker,bridge.replace('PRE_BYTES',','.join(map(str,draw_pre)))
                                          .replace('POST_BYTES',','.join(map(str,draw_post))))
             if f.name=='tccpp.c':
+                marker='    preprocess_init(s1);\n    ch = file->buf_ptr[0];'
+                assert s.count(marker)==1
+                s=s.replace(marker,'    preprocess_init(s1);\n    k64_preinclude();\n    ch = file->buf_ptr[0];')
                 # As for __LINE__, a special macro has no stored body.
                 marker='if (s && !macro_is_equal(s->d, str->str))'
                 assert s.count(marker)==1
@@ -543,6 +555,9 @@ static int k64_has_builtin(int id)
         } else {
 '''+s[last:]
             if f.name=='tcc.h':
+                marker='    char *deps_outfile; /* option -MF */'
+                assert s.count(marker)==1
+                s=s.replace(marker,'    char *deps_outfile; /* option -MF */\n    char *k64_headers; /* ordered -include directives */\n    int k64_headers_len, k64_headers_cap, k64_use_headers;')
                 # This frontend has no TLS backend. Dedicate its unused
                 # qualifier bit below the bit-field position instead.
                 s=s.replace('#define VT_TLS     0x00040000  /* thread-local storage */',

@@ -885,6 +885,8 @@ struct TCCState {
     int do_bench; /* option -bench */
     int gen_deps; /* option -MD  */
     char *deps_outfile; /* option -MF */
+    char *k64_headers; /* ordered -include directives */
+    int k64_headers_len, k64_headers_cap, k64_use_headers;
 #if defined(TCC_TARGET_MEOS) && !defined (TCC_TARGET_KX)
     int nobss; /* option -nobss, omit BSS section (KolibriOS-only) */
 #endif

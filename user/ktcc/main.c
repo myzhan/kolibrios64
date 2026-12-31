@@ -39,6 +39,7 @@ struct Sym;
 static void k64_put_common(struct Sym *sym,int align,int size);
 static int k64_debug_lines;
 static void k64_debug_line(void);
+static void k64_preinclude(void);
 /* TinyCC stores working symbols in the same type as disk symbols. Keep
  * the 24-byte ELF format at the file boundary, but allow every section
  * number in memory, including 0xfff1 and 0xfff2. Reserve special values
@@ -108,6 +109,42 @@ static int link_candidate(const char *path) {
     if(stat(path,&st)==0 && !S_ISDIR(st.st_mode)) return 1;
     trace_link_file(path,0);
     return 0;
+}
+
+/* Process forced headers through the regular preprocessor. The synthetic
+ * file has no parent directory, so quoted paths start at the compiler's
+ * working directory and then follow -I and -isystem in their normal order.
+ * Its EOF returns to the actual input, preserving its name and line one. */
+static void k64_preinclude(void) {
+    TCCState *s=tcc_state;
+    if(!s->k64_use_headers) return;
+    s->k64_use_headers=0;
+    if(!s->k64_headers_len) return;
+    *s->include_stack_ptr++=file;
+    tcc_open_bf(s,"<command-line>",s->k64_headers_len);
+    memcpy(file->buffer,s->k64_headers,s->k64_headers_len);
+    if(s->do_debug) put_stabs(file->filename,N_BINCL,0,0,0);
+}
+
+static void force_header(TCCState *s,const char *path) {
+    const char begin[]="#include \"";
+    const char end[]="\"\n";
+    size_t n=strlen(path);
+    if(n>=sizeof(file->filename) || strchr(path,'"') || strchr(path,'\r') || strchr(path,'\n') || path[n-1]=='\\')
+        tcc_error("invalid -include path");
+    size_t bytes=sizeof(begin)-1+n+sizeof(end)-1;
+    if(bytes>KT_OBJECT_LIMIT-s->k64_headers_len) tcc_error("too many -include directives");
+    if(s->k64_headers_len+bytes>s->k64_headers_cap) {
+        int cap=s->k64_headers_cap?s->k64_headers_cap:128;
+        while(cap<s->k64_headers_len+bytes) cap*=2;
+        s->k64_headers=tcc_realloc(s->k64_headers,cap);
+        s->k64_headers_cap=cap;
+    }
+    char *dst=s->k64_headers+s->k64_headers_len;
+    memcpy(dst,begin,sizeof(begin)-1);
+    memcpy(dst+sizeof(begin)-1,path,n);
+    memcpy(dst+sizeof(begin)-1+n,end,sizeof(end)-1);
+    s->k64_headers_len+=bytes;
 }
 
 #include "object.c"
@@ -876,7 +913,7 @@ static void expand_argument(Arguments *args,char *value,int depth) {
                                !strcmp(value,"--defsym") || !strcmp(value,"--Ttext") ||
                                !strcmp(value,"--section-alignment") || !strcmp(value,"--stack") ||
                                !strcmp(value,"-isystem") || !strcmp(value,"-iwithprefix") ||
-                               !strcmp(value,"-MF");
+                               !strcmp(value,"-MF") || !strcmp(value,"-include");
         }
         dynarray_add((void ***)&args->argv,&args->argc,value);
         return;
@@ -1189,6 +1226,11 @@ static int compiler_option(TCCState *s,char *arg,char ***cursor) {
             if(s->verbose<3) s->verbose++;
         }
     }
+    else if(!strncmp(arg,"-include",8)) {
+        char *path=arg[8]?arg+8:*(*cursor)++;
+        if(!path || !*path) tcc_error("missing argument for '-include'");
+        force_header(s,path);
+    }
     else if(!strcmp(arg,"-MD")) s->gen_deps=1;
     else if(!strcmp(arg,"-fPIC") || !strcmp(arg,"-fpic")) return 1;
     else if(!strncmp(arg,"-std=",5)) set_dialect(s,arg+5);
@@ -1243,6 +1285,7 @@ static int compiler_option(TCCState *s,char *arg,char ***cursor) {
  * tccpp as they occur. In -dM mode there is no ordinary token stream,
  * including for the comment printer. Both streams borrow the same FILE. */
 static void preprocess_output(TCCState *s,FILE *out) {
+    s->k64_use_headers=1;
     s->output_type=TCC_OUTPUT_PREPROCESS;
     s->ppfp=s->dflag=='M'?NULL:out;
     if(!s->ppfp) s->option_C=0;
@@ -1603,7 +1646,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
                "tcc -r -o combined.o file.c|file.o|file.a ...\r\n"
                "tcc @args.txt (one argument per line)\r\n"
                "tcc -v (inputs), -vv (opened files), -vvv (also missing candidates)\r\n"
-               "tcc [-B dir] [-isystem dir] [-nostdinc] -print-search-dirs\r\n"
+               "tcc [-include file] [-B dir] [-isystem dir] [-nostdinc] -print-search-dirs\r\n"
                "tcc -E [-P|-P1] [-C] [-dM|-dD] [-o file.i] file.c\r\n"
                "tcc -o /hello.bin /kolibrios/develop/tcc/hello.c\r\n");
         return 0;

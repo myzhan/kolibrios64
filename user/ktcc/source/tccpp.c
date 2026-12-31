@@ -3728,6 +3728,7 @@ ST_FUNC int tcc_preprocess(TCCState *s1)
     int token_seen, spcs, level;
 
     preprocess_init(s1);
+    k64_preinclude();
     ch = file->buf_ptr[0];
     tok_flags = TOK_FLAG_BOL | TOK_FLAG_BOF;
     parse_flags = PARSE_FLAG_PREPROCESS

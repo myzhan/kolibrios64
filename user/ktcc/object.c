@@ -71,6 +71,9 @@ static int compile_input_unit(TCCState *s,int kind,const char *text) {
         sec->next=saved;
         saved=sec;
     }
+    /* Forced headers belong to user translation units only. Internal
+     * CRT and library compilations bypass this entry point. */
+    s->k64_use_headers=kind!=TCC_FILETYPE_ASM;
     int result;
 #ifdef K64_EMBEDDED
     if(text) result=core_compile_string(s,text);
