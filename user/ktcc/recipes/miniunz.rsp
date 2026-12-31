@@ -1,0 +1,9 @@
+-Werror
+-Dunix
+-DHAVE_UNISTD_H
+-DK64_MINIUNZ
+-I/kolibrios/develop/tcc/minizip
+/kolibrios/develop/tcc/minizip/k64.c
+/kolibrios/develop/tcc/minizip/zip32.c
+/kolibrios/develop/tcc/minizip/ioapi.c
+-lz

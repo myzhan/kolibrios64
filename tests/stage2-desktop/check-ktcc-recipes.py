@@ -23,12 +23,17 @@ def check(work, bin_dir):
         # subtree. A single source distribution can build multiple apps.
         name = (directory.split('/')[1] if folder == SDK else folder.strip('/').split('/')[-1]).upper()
         inputs = [(folder+f).upper() for f in units.split() if f.endswith('.c')]
-        projects[name] = inputs
+        if name == 'MINIZIP':
+            projects['MINIUNZ'] = [folder+n for n in ('MINIUNZ.C','UNZIP.C','IOAPI.C')]
+            projects['MINIZIP'] = [folder+n for n in ('MINIZIP.C','ZIP.C','IOAPI.C')]
+            assert set(inputs) == set(projects['MINIUNZ']+projects['MINIZIP'])
+        else:
+            projects[name] = inputs
     projects['TINYBAS'] = [p for p in files if p.startswith(basic+'SRC/') and p.endswith('.C')]
     assert len(projects['TINYBAS']) == 12
     assert set(p for p in files if p.startswith(BUILD)) == {BUILD+n+'.RSP' for n in projects}
     # No installed copies of the apps, generated objects or native wrappers.
-    libs = {SDK+'LIB/LIB'+lib+'.A' for lib in ('CRYPTAL', 'HTTP', 'IMG', 'SDL')}
+    libs = {SDK+'LIB/LIB'+lib+'.A' for lib in ('CRYPTAL', 'HTTP', 'IMG', 'SDL', 'Z')}
     sources = {unit for units in projects.values() for unit in units}
     roots = tuple(SDK+name+'/' for name in projects)
     sources.update(p for p in files if p.startswith(roots) and p.endswith('.C'))
