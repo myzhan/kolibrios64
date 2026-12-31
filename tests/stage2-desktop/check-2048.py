@@ -23,16 +23,9 @@ def prepare(disk):
         source = Path(tmp)/'2048.dat'
         source.write_bytes(struct.pack('<18I',14,39,*START))
         entries[SAVE] = source
-        image = bytearray(builder['build_image'](manifest=entries)[0])
-        volume = fat(image)
-        parent = volume.resolve('/SYS/GAMES').cluster
-        off = volume.cluster_off(parent)
-        for i in range(off,off+volume.cluster_bytes,32):
-            if image[i:i+11] == b'2048    DAT':
-                image[i+11] &= ~1
-                break
-        else:
-            raise AssertionError('save entry absent')
+        # The games directory can span several clusters on a full desktop.
+        image = builder['build_image'](manifest=entries, writable_paths=(SAVE,))[0]
+        assert fat(image).read(SAVE) == source.read_bytes()
         disk.write_bytes(image)
 
 

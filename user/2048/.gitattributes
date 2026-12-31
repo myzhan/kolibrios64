@@ -1,0 +1,4 @@
+# Keep the vendored C sources byte-exact even on autocrlf checkouts.
+*.c -text
+*.h -text
+board.c whitespace=-blank-at-eol
