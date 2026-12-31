@@ -169,6 +169,11 @@ An SDK response file contains one argument per line. Blank lines and
 lines starting with a semicolon are ignored. Up to 16 levels of nested
 files are supported. Each `-include` applies to every C input in order.
 
+KTCC and libtcc support the original 32 levels of nested C headers.
+When four kernel file handles are in use, the compiler buffers deeper
+inputs and releases their handles before processing child includes.
+The Vorbis encoder can include `<vorbis/vorbisenc.h>` directly.
+
 The x86-64 compiler can build all 53 SDK programs. Try these with the
 same response files used by the installed compiler.
 

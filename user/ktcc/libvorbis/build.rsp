@@ -1,7 +1,5 @@
 -Werror
 -r
--include
-ogg/ogg.h
 -I/kolibrios/develop/tcc/libvorbis/lib
 /kolibrios/develop/tcc/libvorbis/lib/block.c
 /kolibrios/develop/tcc/libvorbis/lib/sharedbook.c

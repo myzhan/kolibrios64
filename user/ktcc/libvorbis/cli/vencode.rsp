@@ -2,8 +2,6 @@
 -Dmain=vorbis_example
 -DBINARY_OUTPUT
 -DENCODE
--include
-ogg/ogg.h
 /kolibrios/develop/tcc/libvorbis/examples/encoder_example.c
 /kolibrios/develop/tcc/libvorbis/cli/main.c
 -lvorbisenc
