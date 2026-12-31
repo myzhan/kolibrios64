@@ -3756,6 +3756,15 @@ tcc @/kolibrios/develop/tcc/build/outline.rsp -o /tmp0/1/outline
 
 运行 `python3 -B tests/stage2-desktop/check-ktcc-expat.py --bin-dir build/fasm2`。两个编译器分别编译原版 Expat 及两个程序，按字节核对输出和错误信息。流式测试让中文标签跨过 8192 字节边界，检查恰好 16 KiB 的输入、内部实体、默认属性和空文档。文件测试覆盖大小端 UTF-16、Latin-1、320 条记录、截断及路径不存在。原版参考仓可用时，另读 Mesa 的 `wayland-drm.xml`。
 
+### 重建 Vorbis 库
+
+```sh
+python3 -B tools/gen-ktcc-libvorbis.py --check
+python3 -B tests/stage2-desktop/check-ktcc-libvorbis.py --bin-dir build/fasm2
+```
+
+第一项核对 `libvorbis.a`、`libvorbisfile.a` 和 `libvorbisenc.a`。第二项在客机内用 KTCC 和自举 TinyCC 重编原版库、核对 78 个公开入口，交叉链接并验证单声道 5033 帧合成样本、注释、流结束、精确定位和无效数据。宿主机用 Clang 独立编译同版 C 源码，双向验证编码结果。可通过 `CLANG` 指定编译器。
+
 ### 在系统内读写 Ogg 封装
 
 ```text

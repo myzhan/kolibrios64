@@ -150,6 +150,23 @@ def check_libpng(upstream, manifest, disk):
     print('PASS libpng, 15 original C files, 9 headers, license, README, Makefile and exports')
 
 
+def check_libvorbis(upstream, manifest, disk):
+    directory = upstream/'contrib/sdk/sources/libvorbis-1.3.7'
+    # The Tupfile lists two standalone programs alongside the library.
+    units = re.findall(r'"(lib/\w+\.c)"', (directory/'Tupfile.lua').read_text())
+    sources = [name for name in units if name not in ('lib/tone.c', 'lib/barkmel.c')]
+    headers = ['config.h']+[p.relative_to(directory).as_posix()
+                            for sub in ('lib','include') for p in (directory/sub).rglob('*.h')]
+    if len(set(sources)) != 22 or len(headers) != 46:
+        raise ValueError('Unexpected libvorbis inputs')
+    for name in sources+headers+['AUTHORS', 'COPYING', 'config.h.in', 'Makefile', 'Tupfile.lua']:
+        path = SDK+('' if name.startswith('include/') else 'LIBVORBIS/')+name.upper()
+        original = (directory/name).read_bytes()
+        if (ROOT/manifest[path]).read_bytes() != original or disk.read(path) != original:
+            raise ValueError(f'Local or packaged libvorbis file differs at {path}')
+    print('PASS libvorbis, 22 original C files, 46 headers, authors, license and build files')
+
+
 def check_libogg(upstream, manifest, disk):
     directory = upstream/'contrib/sdk/sources/libogg-1.3.5'
     sources = re.findall(r'"(src/\w+\.c)"', (directory/'Tupfile.lua').read_text())
@@ -193,6 +210,7 @@ def check(upstream, ramdisk):
     disk = read(ramdisk.read_bytes(), long_names=True)
     check_zlib(upstream, manifest, disk)
     check_libpng(upstream, manifest, disk)
+    check_libvorbis(upstream, manifest, disk)
     check_libogg(upstream, manifest, disk)
     check_libjpeg(upstream, manifest, disk)
     totals = Counter()

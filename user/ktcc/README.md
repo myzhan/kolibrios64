@@ -108,6 +108,22 @@ The sample contains synthetic packets and requires no audio codec.
 The last command rebuilds both library units into a single relocatable
 ELF64 object that can replace `-logg` when linking a program.
 
+## Build and test Vorbis
+
+Use `-lvorbisfile` for file decoding or `-lvorbisenc` for encoding, followed
+by `-lvorbis -logg -lm`. The SDK carries the original 1.3.7 library sources
+and headers. This sample writes and verifies a synthetic mono stream.
+
+```text
+tcc /kolibrios/develop/tcc/libvorbis/selftest.c -lvorbisfile -lvorbisenc -lvorbis -logg -lm -o /tmp0/1/vt
+/tmp0/1/vt write /tmp0/1/test.ogg
+/tmp0/1/vt read /tmp0/1/test.ogg
+```
+
+Use `@/kolibrios/develop/tcc/libvorbis/build.rsp`, `file.rsp` and `enc.rsp`
+in that directory to rebuild the three libraries as relocatable ELF64
+objects. Supply a separate `-o` path for each.
+
 ## Build the original TinyCC 0.9.26 driver
 
 The SDK carries the KolibriOS TinyCC C sources in `TINYCC/`. Both drivers

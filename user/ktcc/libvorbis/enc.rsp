@@ -1,0 +1,4 @@
+-Werror
+-r
+-I/kolibrios/develop/tcc/libvorbis/lib
+/kolibrios/develop/tcc/libvorbis/lib/vorbisenc.c

@@ -135,6 +135,7 @@ jobs:
             /programs/develop/examples/template/template.asm
             /contrib/sdk/sources/expat/
             /contrib/sdk/sources/Mesa/mesa-10.6.0/src/egl/wayland/wayland-drm/wayland-drm.xml
+            /contrib/sdk/sources/libvorbis-1.3.7/
             /contrib/sdk/sources/libogg-1.3.5/
             /contrib/sdk/sources/libjpeg/
             /contrib/sdk/sources/libpng/

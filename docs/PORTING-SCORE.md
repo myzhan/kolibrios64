@@ -92,6 +92,8 @@
 
 [libogg](../tests/stage2-desktop/check-ktcc-libogg.py) 的 2 个 C 文件和 5 个头文件另计。与 zlib、libpng、libjpeg 合计 78 个 C 文件、36 个头文件。两套编译器分别运行原库自测和跨页读写测试。
 
+第 1418 轮加入 [libvorbis 1.3.7](../tests/stage2-desktop/check-ktcc-libvorbis.py) 的 22 个 C 文件、46 个头文件，分为核心、文件解码和编码三个静态库。加上先前单独核对的四个库，共 100 个 C 文件和 82 个头文件。
+
 ### 固定路径操作验收
 
 固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 103 项增加至 **105 项**，从 42.4% 升至 **43.2%**。未记录的 138 项中，136 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
