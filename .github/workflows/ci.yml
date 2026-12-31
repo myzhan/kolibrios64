@@ -133,6 +133,8 @@ jobs:
             /programs/KOSfuncs.inc
             /programs/demos/plasma/plasma.asm
             /programs/develop/examples/template/template.asm
+            /contrib/sdk/sources/expat/
+            /contrib/sdk/sources/Mesa/mesa-10.6.0/src/egl/wayland/wayland-drm/wayland-drm.xml
             /contrib/sdk/sources/libjpeg/
             /contrib/sdk/sources/libpng/
             /programs/media/unrtf/

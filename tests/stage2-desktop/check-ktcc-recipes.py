@@ -45,6 +45,12 @@ def check(work, bin_dir, tinycc=False):
                     'LOPCODES LPARSER LSTATE LSTRING LTABLE LTM LUNDUMP LVM LZIO LUAC')
             projects['LUAC'] = [folder+n+'.C' for n in core.split()]
             assert set(inputs) == set(projects[name]+projects['LUAC'])
+        elif name == 'EXPAT':
+            # xmltok.c also includes xmltok_impl.c and xmltok_ns.c.
+            shared = [p for p in inputs if p.startswith(folder+'LIB/')]
+            for tool in ('ELEMENTS', 'OUTLINE'):
+                projects[tool] = shared+[folder+'EXAMPLES/'+tool+'.C']
+            assert set(inputs) == set(projects['ELEMENTS']+projects['OUTLINE'])
         elif name == 'JPEG':
             for tool, members in JPEG_TOOLS.items():
                 projects[tool.upper()] = [folder+n.upper()+'.C' for n in members.split()]
@@ -66,7 +72,8 @@ def check(work, bin_dir, tinycc=False):
     libs = {SDK+'LIB/LIB'+lib+'.A' for lib in ('BOX_LIB', 'CONSOLE', 'CRYPTAL', 'HTTP', 'IMG', 'JPEG', 'M', 'SDL', 'Z')}
     libs.add(SDK+'LIB/TINYGL.DEF')
     sources = {unit for units in projects.values() for unit in units}
-    roots = tuple(SDK+name+'/' for name in projects)
+    # Shared source directories need not match any of their tool names.
+    roots = tuple(folder.upper() for _, folder, _ in sdk['ORIGINALS'] if folder != SDK)
     sources.update(p for p in files if p.startswith(roots) and p.endswith('.C'))
     # run_batch supplies the standard include tree directly. Re-adding
     # uppercased copies collides with mixed-case names from FAT snapshots.

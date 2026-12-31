@@ -1,0 +1,13 @@
+-Werror
+-DHAVE_EXPAT_CONFIG_H
+-Dmain=expat_example
+-Dfread=expat_read
+-Dfeof=expat_eof
+-Dferror=expat_error
+-I/kolibrios/develop/tcc/expat
+-I/kolibrios/develop/tcc/expat/lib
+/kolibrios/develop/tcc/expat/lib/xmlparse.c
+/kolibrios/develop/tcc/expat/lib/xmlrole.c
+/kolibrios/develop/tcc/expat/lib/xmltok.c
+/kolibrios/develop/tcc/expat/examples/outline.c
+/kolibrios/develop/tcc/expat/k64.c

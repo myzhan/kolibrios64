@@ -111,7 +111,7 @@ An SDK response file contains one argument per line. Blank lines and
 lines starting with a semicolon are ignored. Up to 16 levels of nested
 files are supported. Each `-include` applies to every C input in order.
 
-The x86-64 compiler can build all 46 SDK programs. Try these with the
+The x86-64 compiler can build all 48 SDK programs. Try these with the
 same response files used by the installed compiler.
 
 ```text
@@ -130,6 +130,18 @@ Pass a module's `.def` file with the C inputs for native links or `-run`.
 Gears imports 25 TinyGL functions this way. The drawing adapter recognizes
 the original input-only `int $0x40` register forms for pixel, text,
 rectangle and line drawing. Other services in this form produce an error.
+
+Both compilers can build the original Expat 2.1.0 parser and its two
+examples. Use a trusted XML file, or omit the file and type a document
+followed by Ctrl+D. Use a file for binary encodings such as UTF-16.
+`elements` prints the element hierarchy and `outline` includes attributes.
+
+```text
+tcc @/kolibrios/develop/tcc/build/elements.rsp -o /tmp0/1/elements
+tcc @/kolibrios/develop/tcc/build/outline.rsp -o /tmp0/1/outline
+/tmp0/1/elements /tmp0/1/input.xml
+/tmp0/1/outline -
+```
 
 For Lua, the font converter and the Info-ZIP stream filter, build from
 the terminal on a writable volume. These commands work with `tcc` or

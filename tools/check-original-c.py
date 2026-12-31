@@ -62,6 +62,11 @@ ORIGINALS = (
     ('develop/ktcc/source/win32/tools', SDK+'IMPDEF/', 'tiny_impdef.c'),
     ('fs/unimg', SDK+'UNIMG/', 'fat12.c'),
     ('develop/scc', SDK+'SCC/', 'cc1.c cc2.c cc3.c cc4.c GETARG.C cc.h NOTICE.H'),
+    ('contrib/sdk/sources/expat', SDK+'EXPAT/',
+        'examples/elements.c examples/outline.c expat_config.h lib/xmlparse.c lib/xmlrole.c '
+        'lib/xmltok.c lib/xmltok_impl.c lib/xmltok_ns.c lib/ascii.h lib/asciitab.h lib/expat.h '
+        'lib/expat_external.h lib/iasciitab.h lib/internal.h lib/latin1tab.h lib/nametab.h '
+        'lib/utf8tab.h lib/xmlrole.h lib/xmltok.h lib/xmltok_impl.h'),
     ('contrib/sdk/sources/libjpeg', SDK+'JPEG/', 'cjpeg.c djpeg.c jpegtran.c rdjpgcom.c wrjpgcom.c cdjpeg.c '
                                                 'rdbmp.c rdgif.c rdppm.c rdtarga.c rdswitch.c rdcolmap.c '
                                                 'wrbmp.c wrgif.c wrppm.c wrtarga.c transupp.c '
@@ -220,12 +225,14 @@ def check(upstream, ramdisk):
                            ('develop/libraries/TinyGL/include/GL/glu.h', 'GEARS/GL/GLU.H'),
                            ('other/font_conv/char.txt', 'FONTCONV/CHAR.TXT'),
                            ('other/font_conv/char2.txt', 'FONTCONV/CHAR2.TXT'),
+                           ('contrib/sdk/sources/expat/COPYING', 'EXPAT/COPYING'),
                            ('fs/unzip60/LICENSE', 'UNZIP60/LICENSE'),
                            ('develop/ktcc/source/stab.def', 'TINYCC/STAB.DEF'),
                            ('develop/ktcc/source/COPYING', 'TINYCC/COPYING'),
                            ('other/Weather/json/LICENSE', 'WEATHER/JSON/LICENSE'),
                            ('develop/tinypy/LICENSE.txt', 'TINYPY/LICENSE.TXT')):
-        notice = (upstream/'programs'/source).read_bytes()
+        base = upstream if source.startswith('contrib/') else upstream/'programs'
+        notice = (base/source).read_bytes()
         path = SDK+target
         if disk.read(path) != notice or (ROOT/manifest[path]).read_bytes() != notice:
             raise ValueError(f'Support file differs for {source}')
