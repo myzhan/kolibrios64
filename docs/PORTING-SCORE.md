@@ -40,8 +40,9 @@
 | [7479fd0](https://github.com/myzhan/kolibrios64/actions/runs/52879821397) | 858/859 | 36/50 | 72 | ktcc-sqlite |
 | [d039f98](https://github.com/myzhan/kolibrios64/actions/runs/52919241528) | 867/867 | 36/50 | 72 | 无 |
 | [85bc6da](https://github.com/myzhan/kolibrios64/actions/runs/52940099142) | 870/870 | 36/50 | 72 | 无 |
+| [16a9839](https://github.com/myzhan/kolibrios64/actions/runs/52952466345) | 873/873 | 36/50 | 72 | 无 |
 
-按 `85bc6da` 完整日志复算，宿主 99/99、桌面 576/576、存储 111/111、平台 30/30、网络 54/54，15/15 个分组成功。计分表引用的 91 个检查全部通过。与 `d039f98` 相比，新增 Clink、Obj2Def 和 COFF 联合测试 3 项通过。
+按 `16a9839` 完整日志复算，宿主 99/99、桌面 579/579、存储 111/111、平台 30/30、网络 54/54，15/15 个分组成功。计分表引用的 91 个检查全部通过。与 `85bc6da` 相比，新增批量编译、THashView 和 Weather 3 项通过。
 
 ## 源码与清单覆盖
 
@@ -63,9 +64,9 @@
 
 ### 原版 C 源码直接编译
 
-在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1409 轮覆盖 21 个应用与工具源码项目、105 个 C 文件和 46 个头文件。其中 150 个文件逐字节相同，Weather 只替换了注释中的示例密钥。另行比对 Clink、Obj2Def、TinyPy 和 Weather 所用 JSON 库的许可。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
+在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1410 轮覆盖 23 个应用与工具源码项目、133 个 C 文件和 68 个头文件。其中 200 个文件逐字节相同，Weather 只替换了注释中的示例密钥。另行比对 Clink、Obj2Def、TinyPy 和 Weather 所用 JSON 库的许可。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
 
-[批量编译测试](../tests/stage2-desktop/check-ktcc-recipes.py)用盘内参数文件从 21 个项目编译 22 个独立程序，逐一检查原版 C 依赖。MiniZip 和 MiniUnz 共享一个源码目录。[Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
+[批量编译测试](../tests/stage2-desktop/check-ktcc-recipes.py)用盘内参数文件从 23 个项目编译 24 个独立程序，逐一检查原版 C 依赖。MiniZip 和 MiniUnz 共享一个源码目录。[Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
 
 第 1407 轮增加 [Backy](../tests/stage2-desktop/check-ktcc-backy.py)、[TinyPy](../tests/stage2-desktop/check-ktcc-tinypy.py) 和 [Shell](../tests/stage2-desktop/check-ktcc-shell.py)。新增 55 个原版 C 文件和 11 个头文件，全部与原版逐字节一致。64 位系统调用及数据宽度适配单独维护。三者均在 QEMU 中运行新编译的程序，保留原预装版本。Shell 的原安装路径已有操作记录，Backy 和 TinyPy 不在固定清单内。
 
@@ -73,9 +74,11 @@
 
 第 1409 轮新增 [Small-C](../tests/stage2-desktop/check-ktcc-scc.py)、[Tiny Impdef](../tests/stage2-desktop/check-ktcc-impdef.py) 和 [UnImg](../tests/stage2-desktop/check-ktcc-unimg.py)，新增 7 个 C 文件和 2 个头文件，均与原版相同。Small-C 的示例、示例头和汇编运行库另验，不计入编译器源码数量。客机和宿主机 fasm2 的 5 组组装结果完全一致。原版示例的 i386 输出尚未运行。
 
+第 1410 轮新增 [AVRA](../tests/stage2-desktop/check-ktcc-avra.py) 和 [UnRTF](../tests/stage2-desktop/check-ktcc-unrtf.py)，共增加 28 个 C 文件和 22 个头文件。两版 AVRA 均能使用 [45 份芯片定义](../tests/stage2-desktop/check-avra-includes.py)中的 31 份，另 14 份被设备表拒绝。[libpng](../tests/stage2-desktop/check-ktcc-libpng.py) 与 zlib 另计，两库合计 30 个 C 文件、20 个头文件。
+
 ### 固定路径操作验收
 
-固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 100 项增加至 **103 项**，从 41.2% 升至 **42.4%**。未记录的 140 项中，138 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
+固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 103 项增加至 **105 项**，从 42.4% 升至 **43.2%**。未记录的 138 项中，136 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
 
 | 原版源码目录 | 已核对操作 | 覆盖率 | 未记录 |
 | --- | ---: | ---: | ---: |
@@ -84,14 +87,14 @@
 | emulator | 3/3 | 100.0% | 0 |
 | system | 35/35 | 100.0% | 0 |
 | network | 3/17 | 17.6% | 14 |
-| media | 5/14 | 35.7% | 9 |
+| media | 7/14 | 50.0% | 7 |
 | demos | 1/29 | 3.4% | 28 |
 | games | 2/52 | 3.8% | 50 |
 | cmm | 15/26 | 57.7% | 11 |
 | testing | 0/8 | 0.0% | 8 |
 | other | 5/23 | 21.7% | 18 |
 | hd_load | 0/2 | 0.0% | 2 |
-| 合计 | 103/243 | 42.4% | 140 |
+| 合计 | 105/243 | 43.2% | 138 |
 
 | 记录版本 | 通过的本地专项 | 指定操作有记录 | 已映射待核对 | 未映射 | 本批新增记录 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -104,8 +107,9 @@
 | `d039f984` | 50 | 98/243 | 143 | 2 | 2 |
 | `6d30b7f9` | 52 | 100/243 | 141 | 2 | 2 |
 | `a5e176a3` | 53 | 103/243 | 138 | 2 | 3 |
+| `d72f1e40` | 54 | 105/243 | 136 | 2 | 2 |
 
-上表按已通过的专项累计。第 1408 轮在有线网络专项中新增 3 项、移除 0 项，覆盖率提高 1.2 个百分点。
+上表按已通过的专项累计。第 1410 轮在[图像转换专项](../tests/stage2-desktop/check-image-conversion-paths.py)中新增 2 项、移除 0 项，覆盖率提高 0.8 个百分点。
 
 运行 `python3 tools/porting-score.py --remaining --export-paths build/porting-paths.csv` 可导出全部 243 行记录。安装映射取自 CSV，操作记录取自以下六张明细表。
 
@@ -225,6 +229,8 @@
 | `/SYS/SEARCH` | 按指定路径递归搜索，排除目录外同名项，从结果打开 KFM2 或 Eolite 并定位文件 | 通过 |
 | `/SYS/SCRSHOOT` | DIRECT 跳过已有文件，反向选择两角，裁剪保存 BMP，Ctrl+C 复制，F6 恢复整图后逐字节核对 | 通过 |
 | `/SYS/EASYSHOT` | 隐藏窗口后分别复制和保存 PNG，用 ClipView 读取两种截图的顺序、类型和字节数 | 通过 |
+| `/KOLIBRIOS/MEDIA/IMG_TRANSFORM` | 读取由客机编译的 PNG 示例生成的图片，设置四个控制点并导出，逐一核对 32,768 个像素 | 通过 |
+| `/KOLIBRIOS/MEDIA/ZSEA/ZSEA` | 从原路径打开导出图片，核对尺寸、原大预览的全部像素、放大及还原 | 通过 |
 | `/SYS/MEDIA/ANIMAGE` | 从历史剪贴板读取图片，裁剪、撤销和重做，导出 PNG 后逐像素比对 | 通过 |
 | `/SYS/MEDIA/ICONEDIT` | 平移大图、裁剪选区、跨程序粘贴，核对 BMP 与 PNG | 通过 |
 | `/SYS/MEDIA/PIXIE` | 从 APP.INI 恢复紧凑窗口，切歌并检查 AC97snd 输出和配置 | 通过 |
@@ -268,7 +274,7 @@ FoxHunt 也通过了客机编译、胜负、重开和退出测试。原版固定
 
 完成开发构建后，可运行 `python3 tools/check-develop-workflows.py --group all --bin-dir build/fasm2 --jobs 2`。默认从同级 `kolibrios` 仓库读取原版参考文件。指定其他目录时，将 `K64_KTCC_REFERENCE` 指向相同目录结构中的 `programs/develop/ktcc`，保留 `data/common` 下的对象和原版 libunicode 源码。测试不需要制作真机镜像。
 
-脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 17 个专项，`--group preferences` 跑 1 个联合专项，`--group extras` 跑 2 个专项，`--group utilities` 跑 3 个专项，`--group media-c` 跑 4 个专项，`--group games-c` 跑 2 个专项，`--group tools-c` 跑 4 个专项，`--group network` 跑 1 个专项，`--group all` 跑全部 53 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
+脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 17 个专项，`--group preferences` 跑 1 个联合专项，`--group extras` 跑 2 个专项，`--group utilities` 跑 3 个专项，`--group media-c` 跑 5 个专项，`--group games-c` 跑 2 个专项，`--group tools-c` 跑 4 个专项，`--group network` 跑 1 个专项，`--group all` 跑全部 54 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
 
 ## 逐项验收记录
 
@@ -311,7 +317,7 @@ FoxHunt 也通过了客机编译、胜负、重开和退出测试。原版固定
 | 应用 | 网页与 FTP 服务 | 通过 | webview ftpd |
 | 应用 | 桌面外观、图标和快捷键 | 通过 | appearance icon-drag classic-hotkeys |
 | 应用 | 成组游戏交互抽验 | 通过 | tanks-rforces-fara lasertank-bomber stock-games |
-| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，103/243 有指定操作记录 |
+| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，105/243 有指定操作记录 |
 | 应用 | 原版非固定安装目标逐项核对 | 待验 | 手工，简单 FASM 规则还有 10 个名称未匹配 |
 | 应用 | 原版配置、文件格式与跨程序调用逐项比对 | 待验 | 手工，缺完整行为矩阵 |
 | NEC8 | 真机经 Ventoy 进入桌面 | 通过 | 手工，用户反馈已启动并提供桌面照片 |

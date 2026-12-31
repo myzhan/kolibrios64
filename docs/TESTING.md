@@ -3680,7 +3680,7 @@ tcc -I/kolibrios/develop/tcc/2048 /kolibrios/develop/tcc/2048/k64.c -o /tmp0/1/t
 - 2048 的 8 个 C 文件和 7 个头文件保持原样。k64.c 将它们合并编译，适配 Menuet、32 位内联中断及指针宽度。原来的 72 字节存档可在两版间互读。单格数值超过 99999 时显示为 2 的幂。额外用例检查无可移动方块、错误存档和只读介质。
 - 2048 和 FoxHunt 的预装版用 Clang 18 从同一份 C 生成汇编，再由 fasm2 组装。原版 32 位启动文件和旧系统库不参与链接。
 
-完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 21 个项目的 105 个 C 文件和 46 个头文件，并和原版、清单中的本地文件比对。150 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
+完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 23 个项目的 133 个 C 文件和 68 个头文件，并和原版、清单中的本地文件比对。200 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
 
 ```sh
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
@@ -3709,7 +3709,9 @@ tcc @/kolibrios/develop/tcc/build/backy.rsp -o /tmp0/1/backy.bin
 tcc @/kolibrios/develop/tcc/build/libmaker.rsp -o /tmp0/1/maker.bin
 tcc @/kolibrios/develop/tcc/build/impdef.rsp -o /tmp0/1/impdef.bin
 tcc @/kolibrios/develop/tcc/build/scc.rsp -o /tmp0/1/scc.bin
+tcc @/kolibrios/develop/tcc/build/avra.rsp -o /tmp0/1/avra.bin
 tcc @/kolibrios/develop/tcc/build/unimg.rsp -o /tmp0/1/unimg.bin
+tcc @/kolibrios/develop/tcc/build/unrtf.rsp -o /tmp0/1/rtf.bin
 tcc @/kolibrios/develop/tcc/build/minizip.rsp -o /tmp0/1/minizip.bin
 tcc @/kolibrios/develop/tcc/build/miniunz.rsp -o /tmp0/1/miniunz.bin
 ```
@@ -3723,7 +3725,37 @@ tcc @/kolibrios/develop/tcc/build/miniunz.rsp -o /tmp0/1/miniunz.bin
 | 应用及演示 | `graph`、`kmatrix`、`man2html`、`passwordgen`、`thashview`、`weather` |
 | 游戏 | `2048`、`flpybird`、`foxhunt` |
 
-`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 21 个项目。检查 22 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 105 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 23 个项目。检查 24 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 133 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+
+### 从原版 C 编译 AVRA、UnRTF 和 libpng
+
+AVRA 1.3.0 的 12 个 C 文件和 5 个头文件直接来自 `contrib/toolchain/avra/src`。独立 C 适配层处理流缓冲、函数声明、包含文件生命周期和 COFF 的 32 位磁盘字段。用以下命令组装包含 `.include "m16def.inc"` 的示例。建议用单独的输出目录，原版可能在汇编失败前就已创建文件。
+
+```sh
+/tmp0/1/avra.bin -I /kolibrios/develop/avra/include /tmp0/1/demo.asm
+```
+
+两版 AVRA 均对 45 份原始定义文件运行了测试。31 份能正确组装读取 RAMEND 高低字节的指令，14 份因原版设备表缺项而报错。详见 [AVRA 说明](../user/avra/README.md)。另与宿主参考程序比对 HEX、EEPROM、AVR Studio 对象、清单、符号表和 COFF，排除时间戳和输入路径差异。
+
+GNU UnRTF 0.18.1 使用 `programs/media/unrtf` 中的 16 个 C 文件和 17 个头文件。独立入口处理最外层属性栈、长词、图片开关和文件输出。可用 `/tmp0/1/rtf.bin --text /tmp0/1/doc.rtf -o /tmp0/1/doc.txt` 写入新文件。HTML、文本、VT、PS、LaTeX、WPML 和语法树转储的测试样本与预装版逐字节相同。原版 `ps.c` 的转义会产生警告，PS 支持仍不完整。预装版保留额外的 Unicode 控制字和图片重命名处理。
+
+libpng 1.6.5 按库单独统计。用以下命令在客机重编 15 个原版单元并运行示例。`-lpng16` 与 `-lpng` 均可使用。
+
+```sh
+tcc @/kolibrios/develop/tcc/libpng/build.rsp -o /tmp0/1/png.o
+tcc /kolibrios/develop/tcc/libpng/pngcopy.c -lpng16 -lz -lm -o /tmp0/1/pngcopy.bin
+/tmp0/1/pngcopy.bin /tmp0/1/in.png /tmp0/1/out.png
+```
+
+复验时，客机另用 TINY_LIBMAKER 重建静态库，比较全部 453,692 字节和 241 个要求的导出符号。测试包括调色板透明度、交错 16 位灰度、压缩文本和截断输入后的恢复。可在仓库根目录运行以下命令。
+
+```sh
+python3 -B tools/gen-ktcc-libpng.py --check
+for test in avra ktcc-avra avra-includes ktcc-unrtf ktcc-libpng image-conversion-paths
+do
+    python3 -B tests/stage2-desktop/check-$test.py --bin-dir build/fasm2 || exit 1
+done
+```
 
 ### 从原版 Small-C 源码到 fasm2
 
