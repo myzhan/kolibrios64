@@ -16,9 +16,36 @@ static void resolve_jump_list(int chain, int returning)
     }
     gsym(chain);
 }
+/* -fimplicit-long is for old K&R programs that pass addresses in
+ * untyped results. Keep the ordinary int type (and explicit int) intact.
+ * Only decl0 can introduce an untyped file-scope declaration. The parser
+ * calls parse_btype(&btype, ...) there, in function parameter lists and
+ * in struct definitions. Leave all other uses and the prototype alone. */
+static int implicit_long;
+static int parse_btype(CType *, AttributeDef *);
+static int legacy_btype(CType *type, AttributeDef *ad, const char *caller)
+{
+    if (parse_btype(type, ad)) return 1;
+    if (!implicit_long || cur_text_section || strcmp(caller, "decl0") ||
+        tok < TOK_DEFINE || tok == TOK_ASM1 || tok == TOK_ASM2 || tok == TOK_ASM3)
+        return 0;
+    type->t = VT_LLONG;
+    type->ref = NULL;
+    return 1;
+}
+#define k64_base(t,a) legacy_btype(t,a,__func__)
+#define btype_K64_SELECT , k64_base
+#define K64_PICK_BASE(arg,fn,...) fn
+#define K64_EXPAND_BASE(...) K64_PICK_BASE(__VA_ARGS__)
+#define parse_btype(t,a) K64_EXPAND_BASE(t##_K64_SELECT,parse_btype)(t,a)
 #define gsym(chain) resolve_jump_list((chain), (void *)&(chain) == &rsym)
 #include "aggregate.h"
 #undef gsym
+#undef parse_btype
+#undef K64_EXPAND_BASE
+#undef K64_PICK_BASE
+#undef btype_K64_SELECT
+#undef k64_base
 
 #include "tccelf.c"
 #include "x86_64-gen.c"
@@ -39,7 +66,20 @@ static void native_opcode(TCCState *s, int opcode)
 #undef asm_opcode
 #include "i386-asm.c"
 #undef ONE_SOURCE
+/* libtcc creates the function type for implicit calls at the start of
+ * each C unit. Its return width must match a later K&R definition. */
+static Sym *legacy_symbol(int v, CType *type, int r, int c)
+{
+    Sym *sym = sym_push(v,type,r,c);
+    if (type == &int_type && v == SYM_FIELD && c == FUNC_OLD) {
+        sym->a.func_proto = 1;
+        if (implicit_long) sym->type.t = VT_LLONG;
+    }
+    return sym;
+}
+#define sym_push legacy_symbol
 #include "libtcc.c"
+#undef sym_push
 
 #include "link.h"
 

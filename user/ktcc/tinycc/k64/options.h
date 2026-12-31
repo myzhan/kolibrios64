@@ -23,6 +23,10 @@ static int add_argument(Arguments *args, const char *value, unsigned depth)
         return 0;
     }
     if (!args->literal) {
+        if (!strcmp(value,"-fimplicit-long") || !strcmp(value,"-fno-implicit-long")) {
+            implicit_long = value[2] == 'i';
+            return 0;
+        }
         if (!strcmp(value,"-include")) {
             args->header = 1;
             return 0;

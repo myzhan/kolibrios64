@@ -15,7 +15,7 @@ SCC = suite['SDK']+'SCC/'
 RECIPE = suite['SDK']+'BUILD/SCC.RSP'
 
 
-def check(work, bin_dir):
+def check(work, bin_dir, app=None):
     files = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
     extra = {p:v for p,v in files.items() if p.startswith((SCC, '/FASM/')) or
              p in (RECIPE, '/FASM', '/SYS/DEVELOP/FASM')}
@@ -50,17 +50,25 @@ def check(work, bin_dir):
         ('!/scc.bin badinc.c', 7, b'include name too long'),
         ('!/scc.bin missing.c', 7, b'open error'),
     ]
+    if app is not None:
+        # Use the exact program from the native recipe build. The caller
+        # has already verified its C dependencies in that same filesystem.
+        extra['/SCC.BIN'] = app
+        cases.pop(0)
     for name in ('const','calc','sum','pair','sample'):
         cases.append((f'!/SYS/DEVELOP/FASM --include {example} /{name}.asm /{name}.bin', 0, b''))
     results = suite['run_batch'](work,bin_dir,extra,[cmd for cmd,_,_ in cases],memory=256)
-    for (cmd,status,marker),(code,log) in zip(cases,results):
+    for (cmd,status,marker),(code,log) in zip(cases,results,strict=True):
         assert code == status and marker in log, (cmd,code,log[-500:])
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
     compiler = fs.read('/SCC.BIN')
     assert compiler.startswith(b'K64APP01')
-    deps = fs.read('/SCC.D').upper()
-    for unit in ('CC1.C','CC2.C','CC3.C','CC4.C','GETARG.C','CC.H','NOTICE.H'):
-        assert (SCC+unit).encode() in deps, unit
+    if app is None:
+        deps = fs.read('/SCC.D').upper()
+        for unit in ('CC1.C','CC2.C','CC3.C','CC4.C','GETARG.C','CC.H','NOTICE.H'):
+            assert (SCC+unit).encode() in deps, unit
+    else:
+        assert compiler == Path(app).read_bytes()
     print('PASS guest Small-C, 5 original C units,',len(compiler),'bytes')
     assert fs.read('/CONST.BIN') == bytes.fromhex('55 89 e5 b8 2a 00 00 00 5d c3')
     assert b'IMUL EBX' in fs.read('/CALC.ASM') and b'MOV EAX,7' in fs.read('/CALC.ASM')

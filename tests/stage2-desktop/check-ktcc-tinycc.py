@@ -42,6 +42,22 @@ def check(work, bin_dir):
     extra = {p: v for p,v in files.items() if p.startswith((BASE,SDK+'LIBMAKER/')) or p in
              (BUILD+'TINYCC.RSP',BUILD+'I386.RSP',BUILD+'LIBMAKER.RSP',SDK+'LIB/LIBC.A')}
     for name, body in {
+        'legacy.c': r'''#include <stdio.h>
+int explicit(void) { return 1; }
+int main(void) {
+    printf("width %d %d\n",(int)sizeof(implicit()),(int)sizeof(explicit()));
+    return 0;
+}
+implicit() { return 1; }
+''',
+        'oldcall.c': r'''#include <stdio.h>
+int main(void) {
+    long v = old(0x10000002aL);
+    printf("K&R %ld\n",v);
+    return 0;
+}
+old(x) long x; { return x; }
+''',
         'input.h': '#define BASE 40\n',
         'answer.c': '#include "input.h"\nlong answer(long add) { return BASE + add; }\n',
         'main.c': r'''#include <stdio.h>
@@ -158,6 +174,9 @@ int main(void) {
     add('!/cc64 -c /fail.c -o /fail.o', b'', 1)
     for compiler in ('','!/cc64 '):
         add(compiler+'-run /abi.c', b'ABI 8 8 2026-01-01')
+    add('!/cc64 -w -fimplicit-long -run /legacy.c', b'width 8 4')
+    add('!/cc64 -w -fimplicit-long -fno-implicit-long -run /legacy.c', b'width 4 4')
+    add('!/cc64 -w -fimplicit-long -run /oldcall.c', b'K&R 4294967338')
     root = BASE.lower()
     build = f'-DONE_SOURCE -I{root}k64 -I{root} -c {root}k64/driver.c'
     for driver, obj, binary in [('cc64','self','second'),('second','again','third')]:
