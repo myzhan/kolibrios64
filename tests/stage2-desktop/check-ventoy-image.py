@@ -79,7 +79,7 @@ def check_links(desktop, manifest, importing_apps):
     print(f'PASS {len(exports)} native library paths, {len(requests)} static imports across installed paths')
 
 
-def check_programs(desktop, diagnostic=False):
+def check_programs(desktop):
     manifest = json.loads((ROOT / 'user/desktop-manifest.json').read_text())
     importing_apps = set()
     installed = {}
@@ -98,8 +98,6 @@ def check_programs(desktop, diagnostic=False):
             assert not any(line.startswith(b'ip=') for line in expected.splitlines()), path
             assert b'dns_type=auto' in expected.splitlines(), path
             assert b'ip_type=dhcp' in expected.splitlines()
-        if diagnostic and path == '/SETTINGS/AUTORUN.DAT':
-            expected = host.read_text().rstrip().encode() + b'\n/PROGRAMS/TERM.BIN "--exec /programs/hwprobe.bin --audio" 0\n'
         data = desktop.read(path)
         assert data == expected, path
         total += 1
@@ -254,7 +252,7 @@ def check_disk(args):
     ]:
         assert esp.read(path) == host.read_bytes(), path
     ramdisk = esp.read('/EFI/RAMDISK.IMG')
-    payload = args.bin_dir / 'disk-probe.img' if args.nec8 else ROOT / 'build/fs-v1/disk-desktop.img'
+    payload = ROOT / 'build/fs-v1/disk-desktop.img'
     assert ramdisk == payload.read_bytes()
     print('PASS EFI partition geometry, bootloader, kernel and desktop RAM disk')
     return ramdisk
@@ -262,20 +260,12 @@ def check_disk(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--bin-dir', type=Path)
-    parser.add_argument('--nec8', action='store_true', help='check the NEC8 diagnostic image and automatic report')
+    parser.add_argument('--bin-dir', type=Path, default=ROOT / 'build/fasm2')
     parser.add_argument('--ramdisk', type=Path, help='use development files instead of a packaged disk')
     args = parser.parse_args()
-    if args.bin_dir is None:
-        args.bin_dir = ROOT / ('build/nec8' if args.nec8 else 'build/fasm2')
-    if args.ramdisk and args.nec8:
-        parser.error('--nec8 requires a packaged diagnostic disk')
     ramdisk = args.ramdisk.read_bytes() if args.ramdisk else check_disk(args)
     desktop = Fat32(ramdisk, long_names=True)
-    check_programs(desktop, args.nec8)
-    if args.nec8:
-        for name in ('UI8.A4', 'UI16.A4', 'SC-OFL.TXT'):
-            assert desktop.read('/FONTS/'+name) == (ROOT/'user/charsets/fonts'/name).read_bytes()
+    check_programs(desktop)
     for directory, pattern, target in [
         ('meforth', '*.f', '/SYS/'),
         ('kol_f_edit', '*.ced', '/KOLIBRIOS/DEVELOP/KOL_F_EDIT/'),

@@ -12,16 +12,14 @@
 
 ## 构建
 
-在仓库根目录执行。诊断镜像自动运行 HWPROBE，遇到键鼠都不能用的情况也能拍照记录。单独的 AUTORUN.DAT 只用于诊断盘。
+在仓库根目录执行以下命令即可生成并检查唯一的 Ventoy 镜像 `build/fasm2/KolibriOS64.img`。开发和回归测试使用 `./build_fasm2.sh --no-image`，无需重新打包。
 
 ```sh
-K64_GOP_4K=1 K64_USB_DIAG=1 OUTDIR=build/nec8 ./build_fasm2.sh --no-image
-python3 -B tools/build-nec8-image.py
-python3 -B tests/stage2-desktop/check-ventoy-image.py --nec8
-python3 -B tests/stage2-desktop/check-nec8-image.py build/nec-report4k
+./build_fasm2.sh
+python3 -B tests/stage2-desktop/check-ventoy-image.py
 ```
 
-产物为 `build/nec8/KolibriOS64.img`。标准构建执行 `./build_fasm2.sh`，生成 `build/fasm2/KolibriOS64.img`。标准盘也可在终端运行 `/programs/hwprobe.bin`。如需日常使用的 4K 优先回退，执行 `K64_GOP_4K=1 ./build_fasm2.sh`。
+启动后直接进入桌面。需要硬件报告时按 Win+R，输入 `term --exec /programs/hwprobe.bin --audio`。没有 EDID 时如需优先尝试 4K，可在构建时设置 `K64_GOP_4K=1`。
 
 引导器按以下顺序选择用来匹配固件模式的分辨率。
 
@@ -43,11 +41,11 @@ VMODE 的 F11 打开[帧耗时页面](DISPLAY-PERFORMANCE.md)。它分别报告�
 
 ## 字体
 
-诊断盘预装[灰度字形](../user/charsets/fonts/UI-COVERAGE.md)。终端、Files、Eolite、KFM、KFM2 和 KFar 的普通文本使用 8×16 英文与 16×16 中文。运行、系统面板、网络配置和 VMODE 的英文使用相同的单格字形。使用自有字库的控件、紧凑字体和桌面装饰仍可能显示点阵。缺少字库时保留原绘制路径。
+高分辨率桌面可使用[灰度字形](../user/charsets/fonts/UI-COVERAGE.md)。终端、Files、Eolite、KFM、KFM2 和 KFar 的普通文本使用 8×16 英文与 16×16 中文。运行、系统面板、网络配置和 VMODE 的英文使用相同的单格字形。使用自有字库的控件、紧凑字体和桌面装饰仍可能显示点阵。缺少字库时保留原绘制路径。
 
 ## 有线网络
 
-标准盘和 NEC8 诊断盘共用 `user/settings/network.ini`。网线接通后自动通过 DHCP 获取 IPv4、网关和 DNS，不需要打开 Network Devices。等待租约时不使用模拟器的 10.0.2.15。每轮无应答或被拒后间隔 4、8、16、32 秒继续请求，最长等 60 秒。等待时重新接通网线会取消退避。手工应用静态配置后停止自动请求。只有需要固定地址的隔离网络测试使用 `tests/stage2-desktop/network-static.ini`。
+有线网卡默认读取 `user/settings/network.ini`。网线接通后自动通过 DHCP 获取 IPv4、网关和 DNS，不需要打开 Network Devices。等待租约时不使用模拟器的 10.0.2.15。每轮无应答或被拒后间隔 4、8、16、32 秒继续请求，最长等 60 秒。等待时重新接通网线会取消退避。手工应用静态配置后停止自动请求。只有需要固定地址的隔离网络测试使用 `tests/stage2-desktop/network-static.ini`。
 
 ## 桌面分辨率
 
@@ -57,7 +55,7 @@ HWPROBE 中 Output 是物理输出，Desktop 是桌面实际绘制的分辨率�
 
 按 Win+R 输入 `vmode` 并回车打开 Video Mode。F6 在匹配输出和恢复 1024×768 之间切换。自动匹配只改变桌面绘制尺寸，保留固件已设置的 DP 时序。
 
-NEC8 诊断盘在已识别的 Coffee Lake 原生 4K 桌面默认开启 Inset panel。任务栏左右各留 192 像素，底部留 108 像素，壁纸铺满屏幕。最大化窗口使用内收后的工作区。按 F10 可恢复 Fit，再按 F10 内移任务栏。只在当前会话生效。
+标准盘和 NEC8 诊断盘在已识别的 Coffee Lake 原生 4K 桌面默认开启 Inset panel。任务栏左右各留 192 像素，底部留 108 像素，壁纸铺满屏幕。最大化窗口使用内收后的工作区。按 F10 可恢复 Fit，再按 F10 内移任务栏。只在当前会话生效。
 
 在 VMODE 按 F9 或点右侧按钮切到 Safe Area，再按一次恢复 Fit。Safe Area 给每边留出 5% 黑边，便于判断屏幕边缘是否被裁掉。Ctrl+Alt+F9 仍可循环切换 Fit、Fill、Safe Area。
 
@@ -101,7 +99,7 @@ DP 声音探测支持 [HF-EEODB 扩展计数](https://github.com/torvalds/linux/
 
 [板载模拟音频适配与测试](NEC8-AUDIO.md)列出控制器、输出切换、录音选源、测试命令及实机待验项。
 
-诊断盘自动运行 `/programs/hwprobe.bin --audio`。该选项触发与正常播放相同的 PCM 初始化，不播放声音或占用录音流。普通 `hwprobe` 保持只读。HDA 行显示编解码器厂商和设备号、地址 CAD、主输出 OUT、耳机 HP 和额外线路输出 LINE 的十六进制节点编号。节点 00 表示没有单独配置该引脚。AUTO 是自动切换掩码，01 为主输出，02 为耳机，04 为附加线路输出，00 表示没有已确认的自动切换结果。主输出可能是线路输出。该行不能证明实际扬声器已经发声。
+在终端运行 `/programs/hwprobe.bin --audio`。该选项触发与正常播放相同的 PCM 初始化，不播放声音或占用录音流。普通 `hwprobe` 保持只读。HDA 行显示编解码器厂商和设备号、地址 CAD、主输出 OUT、耳机 HP 和额外线路输出 LINE 的十六进制节点编号。节点 00 表示没有单独配置该引脚。AUTO 是自动切换掩码，01 为主输出，02 为耳机，04 为附加线路输出，00 表示没有已确认的自动切换结果。主输出可能是线路输出。该行不能证明实际扬声器已经发声。
 
 ### DP 独立播放与镜像
 
@@ -114,7 +112,7 @@ DP 声音探测支持 [HF-EEODB 扩展计数](https://github.com/torvalds/linux/
 如果控制器复位时只检测到模拟声卡，驱动会在后续连接 DP 音频时检查地址 2 的状态变化，读取并核对显示音频设备号。仅在收到 `8086:280b` 时记住该地址。此过程保留模拟输出和播放者，不复位控制器。它能处理显示音频延迟上报，无法唤醒从未响应的设备。
 
 - 外接 DP 锁定后，桌面自动探测音频能力。显示器支持时，模拟 HDA 和 DP 共用播放流，耳机或机身扬声器也可能同时出声。需要只在本机播放时可在 VMODE 按 F7 关闭 DP，拔插不会撤销手动关闭。再次按 F7 或主动试听可重新开启，重启后恢复自动探测。模拟插孔切换和录音独立运行。
-- 诊断盘的 HWPROBE 报告显示启动时的 DP 音频状态。看到 WAIT 或 SYNC 时可打开 VMODE 查看实时状态。选择显示器的 DP 音源，确认显示器有扬声器或耳机输出。将音量调低，按 F8 或点击试听按钮，先听左声道再听右声道。再次按 F8 可取消。试听使用 750 Hz 短音，峰值为满幅的 1/8，保留系统音量和静音设置。开机不播放测试音。
+- HWPROBE 报告显示查询时的 DP 音频状态。看到 WAIT 或 SYNC 时可打开 VMODE 查看实时状态。选择显示器的 DP 音源，确认显示器有扬声器或耳机输出。将音量调低，按 F8 或点击试听按钮，先听左声道再听右声道。再次按 F8 可取消。试听使用 750 Hz 短音，峰值为满幅的 1/8，保留系统音量和静音设置。开机不播放测试音。
 - 试听只能确认送出的声道顺序。镜像时要从显示器扬声器或显示器耳机孔确认声音来源。没有 PCM 能力、链路断开或播放设备被占用时，面板会提示检查或重试。
 - 只有显示音频 codec 或所有模拟 HDA 路由初始化失败时，首次初始化 PCM 自动探测 DP。HWPROBE 显示 `8086:280b` 和实际 CAD，OUT、HP、LINE、AUTO 均为 00。独立播放使用流标签 3，避开模拟初始化可能已设置的标签 1。此时不轮询模拟插孔，麦克风和线路录音启动均返回 `ENOENT`。
 - 纯数字模式下，F7 关闭或拔线会停止 DMA、释放播放者并丢弃旧队列。手动关闭后可按 F7 开启或按 F8 试听。拔线后重新连接会自动探测，应用可重新提交音频，已中断的曲目不会自动续播。
@@ -179,7 +177,7 @@ python3.12 -B "$t/run-app-checks.py" --bin-dir "$out" --jobs 1 playnote-hda play
 
 ## 真机验收
 
-1. 显示器通过 DP 直连，开机前接好键鼠。用 UEFI 启动诊断盘。记录 CPU 在线数、Output、Desktop、像素格式、pitch 和 PCI 设备 ID。四核配置期望 4 个在线 CPU。Output 应为 3840×2160，Desktop 为逻辑分辨率，可以不同。通过显示器信息菜单核实实际刷新率。检查屏幕四角、颜色、鼠标定位和窗口拖动。
+1. 显示器通过 DP 直连，开机前接好键鼠。用 UEFI 启动系统后打开 HWPROBE。记录 CPU 在线数、Output、Desktop、像素格式、pitch 和 PCI 设备 ID。四核配置期望 4 个在线 CPU。Output 应为 3840×2160，Desktop 为逻辑分辨率，可以不同。通过显示器信息菜单核实实际刷新率。检查屏幕四角、颜色、鼠标定位和窗口拖动。
 2. 检查各 xHCI 控制器。阶段 08 表示初始化完成。on 表示在线，ports、pwr、conn、OC 依次表示根端口总数、供电数、连接数和过流数。正常情况下 OC 为零。HID 中 K+ 表示键盘，M+ 表示指针。设备可以分布在不同控制器上。桌面诊断栏中 USB 的 01 位为键盘，02 位为指针，03 表示两者均存在。连接集线器时根端口连接数可能小于设备数。
 3. 分别验证前后可用的 USB 2.0 和 3.0 插口。键鼠互换、同组和跨组都要测，包含冷启动、重启、进桌面后接入、单独拔插以及通过集线器接入。普通低速和全速 HID 接在 USB 3.x 插口时可以走 USB 2.0 逻辑端口。记录物理插口位置，避免仅凭枚举速率判断插口类型。
 4. 测试字母、修饰键、锁定键、连续输入、双击、滚轮和拖动。按住按键或拖动时拔掉设备，确认没有卡键，重新接入后恢复。只接键盘时可用 Alt 加方向键移动指针、Alt 加 Enter 点击。
@@ -207,4 +205,4 @@ python3.12 -B "$t/run-app-checks.py" --bin-dir "$out" --jobs 1 playnote-hda play
 
 ## 已验证范围
 
-QEMU q35 四核、OVMF、单 xHCI、USB 键鼠和 4K GOP 已在打包后的诊断镜像上启动并自动显示报告。专项测试另覆盖双 xHCI、固件交接、模拟 D3hot 恢复、集线器、设备缺失与拔插、EDID 异常和 4K 缩放。[NVMe 专项](TESTING.md#pci-nvme)在虚拟 PCI 设备上验证了双控制器、多个命名空间、冷启动读取和健康日志。用户已确认 NEC 实机可启动，DP 画面、USB 键鼠和手动 DHCP 可用。自动 DHCP、SSD、各物理插口和 DP 出声仍需实测。
+QEMU q35 四核、OVMF、单 xHCI、USB 键鼠和 4K GOP 已在标准镜像上启动并通过 USB 键盘打开硬件报告。专项测试另覆盖双 xHCI、固件交接、模拟 D3hot 恢复、集线器、设备缺失与拔插、EDID 异常和 4K 缩放。[NVMe 专项](TESTING.md#pci-nvme)在虚拟 PCI 设备上验证了双控制器、多个命名空间、冷启动读取和健康日志。用户已确认 NEC 实机可启动，DP 画面、USB 键鼠和手动 DHCP 可用。自动 DHCP、SSD、各物理插口和 DP 出声仍需实测。

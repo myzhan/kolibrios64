@@ -613,7 +613,7 @@ MOV 的 A-law 和 μ-law 用例覆盖两种音频描述版本，检查套用音�
 
 ## AC’97 和 HDA 输入
 
-[NEC8 板载音频](NEC8-AUDIO.md)列出 Cannon Point PCI 模型、三路输出、双 ADC 和实际播放波形的验证命令。诊断镜像用 QEMU hda-output 启动，核对 HWPROBE 中的编解码器标识、地址、模拟输出和自动切换掩码。普通 HWPROBE 测试不初始化音频。
+[NEC8 板载音频](NEC8-AUDIO.md)列出 Cannon Point PCI 模型、三路输出、双 ADC 和实际播放波形的验证命令。在标准桌面中按需启动 `HWPROBE --audio`，通过 QEMU 的 hda-output 核对编解码器标识、地址、模拟输出和自动切换掩码。省略 `--audio` 时不初始化音频。
 
 `python3 tests/stage2-desktop/check-ac97-capture.py --bin-dir build/fasm2` 先用寄存器模型检查 ICH 和 SiS 输入寄存器、DMA 内容、FIFO 错误、复位超时和缓冲清理。再用 QEMU AC’97 静音输入验证描述符环回绕、暂停读取后继续、缓冲区校验、进程互斥、退出释放和线路输入重启。此用例不使用宿主麦克风，无法判断实体录音的音量和音质。
 
@@ -1122,7 +1122,7 @@ python3 -B tests/stage2-desktop/check-xdpk-tinygl.py --bin-dir build/fasm2
 
 详见 [XDPK 运行说明](../user/xdpk/README.md)。
 
-运行 `python3 -B tests/stage2-desktop/check-ventoy-image.py` 验证标准盘。在同一命令末尾加 `--nec8` 验证诊断盘。两者都会核对 SHA-256、EFI 和内核文件、内嵌 RAM 盘、展开目录后的所有清单文件及程序导入表。诊断盘另检查自动启动项中 HWPROBE 的音频参数。
+运行 `python3 -B tests/stage2-desktop/check-ventoy-image.py` 验证标准盘。测试核对 SHA-256、EFI 和内核文件、内嵌 RAM 盘、展开目录后的所有清单文件及程序导入表。开发时加 `--ramdisk build/fs-v1/disk-desktop.img` 可直接核对桌面文件和导入表，跳过外层封装检查。
 
 ## 录音电平
 
@@ -1625,11 +1625,11 @@ python3 tests/stage2-desktop/check-input-fallback.py build/test-usb/input \
 
 `python3 tests/stage2-desktop/check-irq-pending.py --bin-dir build/fasm2` 在自检等待循环关闭中断前读取 RFLAGS，验证第 20 次和第 10 次周期中断返回时 IF 已清零。另在两个阶段交界处注入待处理的 LAPIC 定时器请求。
 
-真机在 UEFI 菜单有鼠标、进入 KolibriOS64 后鼠标无响应时，保持鼠标插在主机上冷启动，优先比较同一端口在固件菜单和桌面的行为。若桌面缺少鼠标，拍下顶部的 `USB xHCI: ...` 状态行；有 COM1 则保存 `K64-USB-HOST`、`K64-USB-PORTS` 和 `K64-USB-DEVICE`。主控记录的阶段为 `00` 未发现 PCI xHCI、`01` BAR0、`02` 寄存器、`03` 固件交接、`04` 就绪/复位、`05` DMA/启动、`06` 命令环、`07` 枚举、`08` 就绪。端口记录的 `total`、`pp`、`conn`、`oc` 分别为根端口总数、PORTSC 报告已供电、已连接、过流的数量（十六进制），`ppc` 表示主控是否支持独立控制根端口电源。`pp` 是寄存器读数，不是实测 USB 口的 5 V 电压。
+真机在 UEFI 菜单有鼠标、进入 KolibriOS64 后鼠标无响应时，保持鼠标插在主机上冷启动，优先比较同一端口在固件菜单和桌面的行为。若键盘可用，按 Win+R 运行 `term --exec /programs/hwprobe.bin --audio`，记录报告中的 xHCI 行。有 COM1 时可保存 `K64-USB-HOST`、`K64-USB-PORTS` 和 `K64-USB-DEVICE`。主控记录的阶段为 `00` 未发现 PCI xHCI、`01` BAR0、`02` 寄存器、`03` 固件交接、`04` 就绪/复位、`05` DMA/启动、`06` 命令环、`07` 枚举、`08` 就绪。端口记录的 `total`、`pp`、`conn`、`oc` 分别为根端口总数、PORTSC 报告已供电、已连接、过流的数量（十六进制），`ppc` 表示主控是否支持独立控制根端口电源。`pp` 是寄存器读数，不是实测 USB 口的 5 V 电压。
 
-诊断版发现两块控制器时，前六行每三行为一组，随后是各自的 HID 端口诊断行。首行开头的 `USB 0018` 等标识对应串口 `K64-USB-HOST` 的 PCI BDF。两组各自统计端口和 HID，没有第二块时保留原来的 `USB-DIAG`。两块型号相同也可识别。运行 `python3 tests/stage2-desktop/check-xhci.py build/test-xhci/dual-diag --bin-dir build/nec8 --dual-diagnostic-only` 可单独验证。
+启用 `K64_USB_DIAG=1` 的开发内核发现两块控制器时，前六行每三行为一组，随后是各自的 HID 端口诊断行。首行开头的 `USB 0018` 等标识对应串口 `K64-USB-HOST` 的 PCI BDF。两组各自统计端口和 HID，没有第二块时保留原来的 `USB-DIAG`。两块型号相同也可识别。运行 `python3 tests/stage2-desktop/check-xhci.py build/test-xhci/dual-diag --bin-dir build/usb-diag --dual-diagnostic-only` 可单独验证。
 
-诊断镜像在启动时显示 USB 主控信息。S 表示主控阶段，PP 表示已供电端口数和总端口数，C 表示连接数，OC 表示过流数。HID 是本主控已匹配的输入位掩码，USB 是所有控制器的合并值。01 表示键盘，02 表示指针，03 表示两者都有。RX=1 表示鼠标端点收到过非空报告。
+启用该选项后，内核在启动时显示 USB 主控信息。S 表示主控阶段，PP 表示已供电端口数和总端口数，C 表示连接数，OC 表示过流数。HID 是本主控已匹配的输入位掩码，USB 是所有控制器的合并值。01 表示键盘，02 表示指针，03 表示两者都有。RX=1 表示鼠标端点收到过非空报告。
 
 [NEC 小主机诊断步骤](NEC8.md)包含 4K 显示与 USB 键鼠实机检查表。
 
@@ -1647,15 +1647,27 @@ python3 tests/stage2-desktop/check-input-fallback.py build/test-usb/input \
 
 [DP 唤醒测试](../tests/stage2-desktop/intel-dp-wake-fixture.inc)让显示器保持 HPD 高电平并暂停扫描，检查重新探测的间隔、画面恢复、同端口速率变化时的音频时钟、模拟镜像、纯 DP 的首个样本和手动关闭。
 
+### 在标准桌面按需查看硬件报告
+
+真机使用标准 `KolibriOS64.img`。进入桌面后按 Win+R，输入 `term --exec /programs/hwprobe.bin --audio` 并回车。报告只在执行命令时打开，启动项保持不变。
+
 ```sh
-K64_GOP_4K=1 K64_USB_DIAG=1 OUTDIR=build/nec8 ./build_fasm2.sh --no-image
-python3 tools/build-nec8-image.py
-python3 -B tests/stage2-desktop/check-nec8-image.py build/nec-report4k
-python3 tests/stage2-desktop/check-xhci.py build/test-xhci/usb-only \
-    --bin-dir build/nec8 --diagnostic-only
+python3 -B tests/stage2-desktop/check-nec8-image.py build/check-hwprobe
+python3 -B tests/stage2-desktop/check-nec8-image.py build/check-hwprobe-dev \
+    --ramdisk build/fs-v1/disk-desktop.img
 ```
 
-真机测试使用 `build/nec8/KolibriOS64.img`。如果桌面仍无法使用鼠标，请拍下顶部所有 USB 诊断行，包括 `HID1` 和出现的 `HID2`、`HUB1`、`HUB2`，尤其是 `S`、`HID` 和移动鼠标后的 `RX`。
+第一条命令通过 QEMU 快照启动已有的 `build/fasm2/KolibriOS64.img`。第二条使用现有 RAM 盘和 `build/fasm2` 下的 EFI 与内核，可用 `--bin-dir` 改目录。两者都通过 USB 键盘调用运行窗口，核对四核在线、GOP 分辨率和行距、xHCI 端口与键鼠、HDA 输出和 PCI 列表标题。QEMU 请求 3840×2160，固件选择的模式可能不同。测试按实际画面尺寸核对报告，支持点阵和灰度字形。
+
+### USB 主控调试信息
+
+USB 诊断行仅供开发者用独立内核回归，无需生成或分发额外镜像。
+
+```sh
+K64_USB_DIAG=1 OUTDIR=build/usb-diag ./build_fasm2.sh --no-image
+python3 tests/stage2-desktop/check-xhci.py build/test-xhci/usb-only \
+    --bin-dir build/usb-diag --diagnostic-only
+```
 
 `USB-DIAG` 的 `F` 是请求固件交接前的 PORTSC.PP 端口数，`P` 是主控复位前和复位后尚未补电时的端口数。数值使用十六进制，`100` 表示该阶段尚未采样。`PP` 显示最近一次采样。有串口时，`K64-USB-RESET-POWER` 的 `fw` 和 `pp` 对应 `F` 和 `P`。如果进桌面时鼠标灯熄灭，请保持鼠标插在原端口拍下全部诊断行，再分别在拔下鼠标和插回原口后拍照，记录灯是否恢复。端口位只能反映主控报告的状态，判断 USB 供电电压需要测量 VBUS。
 
@@ -1668,12 +1680,6 @@ python3 tests/stage2-desktop/check-xhci.py build/test-xhci/usb-only \
 外接 USB 2.0 Hub 进入轮询后，`HUB1` 和 `HUB2` 分别对应第一、第二块 xHCI。每项从右向左每四个十六进制数字对应一个 Hub 槽，槽号按分配顺序确定。每组的位 0 保留，位 1 到 15 对应下游端口 1 到 15。例如 `C=0000000000000006` 表示首个 Hub 的 1、2 号口有连接。`PP` 和 `C` 是最近采样的供电与连接，`OC` 记录过流或过流变化，`W` 记录额外供电请求的尝试。后两项在 Hub 移除或停止轮询时清除。判断恢复结果还需对照 `PP`、`HID` 和 `RX`。这些掩码不能测量物理电压。
 
 `LINK32` 使用相同的端口编号。`RESET-C` 是主控复位前和刚复位后的连接掩码，复位后设备可能稍晚才重新连接。`EN` 是当前已连接且已启用的端口，`U3` 是当前已连接且处在挂起状态的端口。`WAKE` 标出本次启动尝试唤醒过的根端口，`OK` 标出随后观察到 U0 的根端口。`D` 标出已绑定设备的端口持续禁用后，驱动安排过重新枚举的根端口。它不表示重新枚举成功。三个累计掩码在拔插后仍会保留。它们不表示集线器下游的端口状态，也不能证明鼠标已有数据。对鼠标所在位，若 `PP` 仍为 1，先对照 `C` 后半、`EN` 和 `U3` 判断是否保持连接、启用或挂起。端口已启用也不能证明 HID 已绑定，还需查看 `HID` 和移动后的 `RX`。
-
-```sh
-K64_USB_DIAG=1 OUTDIR=build/usb-diag ./build_fasm2.sh
-python3 tests/stage2-desktop/check-xhci.py build/test-xhci/diag \
-    --bin-dir build/usb-diag --diagnostic-only
-```
 
 诊断行的 `R=根端口/阶段.路由` 显示最近一次 USB 2.0 枚举重试，启动串口的 `retry` 保留启动时的读数。字段使用十六进制，路由 `00000` 表示直连，集线器下游端口从右到左排列。以 `05/2.00012` 为例，设备接在根端口 5 下第一级集线器的 2 号口、第二级的 1 号口，识别失败后触发重试。`00/0.00000` 表示未触发，`1` 表示分配地址失败，`2` 表示识别设备失败，`3` 表示 USB 2.0 根端口复位超时、启用位或速度异常，`4` 表示 HID 控制传输失败。第二次仍失败时，阶段码加 `8`，分别显示 `9`、`A`、`B`、`C`。该字段保留历史记录，需结合 `HID` 与 `RX` 判断鼠标当前是否工作。
 
@@ -1856,7 +1862,7 @@ python3 tests/stage2-desktop/check-xhci.py build/test-xhci/session \
 
 ### USB 2.0 Hub
 
-运行 `python3 tests/stage2-desktop/check-xhci.py /tmp/k64-hub-power --bin-dir build/fasm2 --hub-power-only`。夹具模拟独立端口开关。启动时四个端口分别已供电、未供电、有过流变化、正在过流，只有第二个端口应收到上电请求。随后注入鼠标持续掉电、键盘单次采样抖动和排队重连期间的过流，检查启动期过流锁定仍然生效，且过流端口不再占用重连队列。核对实际供电请求、等待时间、设备槽释放次数和诊断行，再通过鼠标打开 Tinypad 并用同一 Hub 上的键盘输入。使用 `--bin-dir build/nec8 --dual-diagnostic-only` 验证双主控诊断行及第二块控制器的 Hub 热插拔。
+运行 `python3 tests/stage2-desktop/check-xhci.py /tmp/k64-hub-power --bin-dir build/fasm2 --hub-power-only`。夹具模拟独立端口开关。启动时四个端口分别已供电、未供电、有过流变化、正在过流，只有第二个端口应收到上电请求。随后注入鼠标持续掉电、键盘单次采样抖动和排队重连期间的过流，检查启动期过流锁定仍然生效，且过流端口不再占用重连队列。核对实际供电请求、等待时间、设备槽释放次数和诊断行，再通过鼠标打开 Tinypad 并用同一 Hub 上的键盘输入。使用 `--bin-dir build/usb-diag --dual-diagnostic-only` 验证双主控诊断行及第二块控制器的 Hub 热插拔。
 
 `python3 tests/stage2-desktop/check-xhci.py /tmp/k64-hub-tt --bin-dir build/fasm2 --multi-tt-only` 给 QEMU 的全速 Hub 加入高速 Multi‑TT 描述符夹具，检查发出的接口请求与 xHCI Slot Context。两个会话分别覆盖接受切换和产生真实 STALL 后退回共享 TT，两级 Hub 用例在启动和热插拔时分别注入首次识别失败，检查重试路由、上游 TT 和鼠标双击。共享 TT 用例在启动及前两次运行时采样注入过流标志，提前复位会让用例失败。标志清除后，鼠标应能双击打开 Tinypad。
 
@@ -3400,10 +3406,9 @@ python3 -B tests/stage2-desktop/check-packaged-desktop.py build/test-tls --bin-d
 
 ```sh
 python3 -B tests/stage2-desktop/check-xhci.py build/usb-input-only --bin-dir build/fasm2 --input-only
-python3 -B tests/stage2-desktop/check-xhci.py build/usb-input-diag --bin-dir build/nec8 --input-only
 ```
 
-`--input-only` 直接使用指定目录的内核，测试 USB 2 和 USB 3 枚举、键鼠操作、拔插及运行中接入的集线器。该用例使用标准 VGA 显示和桌面内存盘。4K 分辨率由 `check-nec8-image.py` 用诊断成品盘单独检查。双控制器和首控制器失败用例可用 `--dual-hosts-only` 单独执行。省略模式参数运行完整故障注入套件，需为多个内核、磁盘和帧缓冲快照预留空间。
+`--input-only` 直接使用指定目录的内核，测试 USB 2 和 USB 3 枚举、键鼠操作、拔插及运行中接入的集线器。该用例使用标准 VGA 显示和桌面内存盘。`check-nec8-image.py` 在标准桌面核对 GOP 模式，`check-intel-cfl.py` 单独验证 4K 场景。双控制器和首控制器失败用例可用 `--dual-hosts-only` 单独执行。省略模式参数运行完整故障注入套件，需为多个内核、磁盘和帧缓冲快照预留空间。
 
 ### ar 成员路径与 objcopy 节名前缀
 
@@ -3456,12 +3461,12 @@ KTCC 启动测试检查 ELF64 符号、参数和引号、启动与退出、部�
 
 ## 高地址物理内存与原生编译器
 
-使用已构建的标准盘目录和 NEC8 诊断盘目录。常规 CI 运行高地址内存基本用例和 Oberon-07 自举。完整堆用例会实际写入 1 GiB，运行前应为 QEMU 预留足够内存。
+使用已构建的标准桌面目录。常规 CI 运行高地址内存基本用例和 Oberon-07 自举。完整堆用例会实际写入 1 GiB，运行前应为 QEMU 预留足够内存。
 
 ```sh
 python3 -B tests/stage2-desktop/check-highmem.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-highmem.py --bin-dir build/fasm2 --full-heap
-python3 -B tests/stage2-desktop/check-nec8-image.py build/check-nec8-high --bin-dir build/nec8 --highmem
+python3 -B tests/stage2-desktop/check-nec8-image.py build/check-nec8-high --ramdisk build/fs-v1/disk-desktop.img --highmem
 python3 -B tests/stage2-desktop/check-ob07.py --bin-dir build/fasm2
 ```
 
@@ -3482,7 +3487,7 @@ python3 -B tests/stage2-desktop/check-ob07.py --bin-dir build/fasm2
 
 在 `check-native.py` 中同时使用 `--boot-bin-dir build/fasm2 --cpus 4 --memory-mib 5121 --library-sharing`。宿主从两个进程的 CR3 逐级读取页表，核对代码、数据、用户栈、同步页和三个库地址的物理页号及权限。同步页与内容相同的只读库页必须共享，私有数据与重定位后内容不同的库页必须分开。
 
-诊断盘用例从 8192 MiB 客机的 4K 桌面读取 HWPROBE 报告。
+`--highmem` 用例在 8192 MiB 客机的标准桌面调用 HWPROBE，检查 CPU 行中显示的内存位数和 MiB 单位。
 
 Oberon-07 用例在客机中从随盘源码自举两次，逐字节比较种子和两次产物，并执行示例、错误定位、文件与堆复用检查。手工运行方法见[编译器说明](../user/ob07/README.md)。
 
@@ -3642,7 +3647,7 @@ python3 -B tests/stage2-desktop/check-blitter.py --bin-dir build/fasm2
 
 ## 中英文固定宽度文字
 
-`python3 -B tests/stage2-desktop/check-terminal-cjk.py --bin-dir build/fasm2` 启动两次。点阵盘检查 512 字节边界的 UTF-8、双格覆盖、换行、退格和颜色。灰度盘按字形覆盖率和前后景色逐像素比对。NEC8 启动报告另查 4K 输出中的灰度文字。
+`python3 -B tests/stage2-desktop/check-terminal-cjk.py --bin-dir build/fasm2` 启动两次。点阵盘检查 512 字节边界的 UTF-8、双格覆盖、换行、退格和颜色。灰度盘按字形覆盖率和前后景色逐像素比对。HWPROBE 的按需启动测试能同时识别两种渲染方式。
 
 ## 直接编译原版 PasswordGen 和 Graph
 
