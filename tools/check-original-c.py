@@ -32,6 +32,7 @@ ORIGINALS = (
     ('games/foxhunt', SDK+'foxhunt/', 'foxhunt.c globals.h'),
     ('games/flpybird', SDK+'flpybird/', 'flpybird.c images.h'),
     ('develop/tinybasic', SDK, 'TinyBasic.c'),
+    ('develop/clink/epep', SDK+'CLINK/EPEP/', 'example.c'),
     ('develop/clink', SDK+'CLINK/', 'main.c cdict/cdict.h cvec/cvec.h epep/epep.h'),
     ('develop/obj2def', SDK+'OBJ2DEF/', 'main.c epep/epep.h'),
     ('demos/SDL', SDK+'SDLTEST/', 'SDLTest.c SDLTest_old.c'),
