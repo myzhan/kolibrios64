@@ -1,7 +1,47 @@
 /* Compile the same modules as libtcc.c's ONE_SOURCE build. Keep the
  * codegen hook private to the original parser. */
 #include "tcc.h"
+/* In the upstream lexer the only call uses a cast, while the definition
+ * starts with "const". Redirect that call and keep the original parser
+ * available for integers, decimal constants and binary extensions. */
+static void native_number(const char *);
+#define K64_CAST(...) , native_number,
+#define K64_NUMBER_PICK(first, parser, ...) parser
+#define K64_NUMBER_EXPAND(...) K64_NUMBER_PICK(__VA_ARGS__)
+#define parse_number(p) K64_NUMBER_EXPAND(K64_CAST p, parse_number, unused)(p)
 #include "tccpp.c"
+#undef parse_number
+#undef K64_NUMBER_EXPAND
+#undef K64_NUMBER_PICK
+#undef K64_CAST
+
+/* TinyCC 0.9.26 accumulates at most 64 bits and scales via double,
+ * losing low digits and the x87 exponent range. The guest libc rounds
+ * hexadecimal mantissas directly to the requested precision. */
+static void native_number(const char *p)
+{
+    if (p[0]!='0' || (p[1]!='x' && p[1]!='X') || !strpbrk(p+2,"pP")) {
+        parse_number(p);
+        return;
+    }
+    size_t len = strlen(p);
+    if (len > STRING_MAX_SIZE) tcc_error("number too long");
+    char *end;
+    int suffix = p[len-1];
+    if (suffix=='F' || suffix=='f') {
+        tok = TOK_CFLOAT;
+        tokc.f = strtof(p,&end);
+        --len;
+    } else if (suffix=='L' || suffix=='l') {
+        tok = TOK_CLDOUBLE;
+        tokc.ld = strtold(p,&end);
+        --len;
+    } else {
+        tok = TOK_CDOUBLE;
+        tokc.d = strtod(p,&end);
+    }
+    if (end!=p+len) tcc_error("invalid hexadecimal floating constant");
+}
 
 /* C99 5.1.2.2.3: falling off the end of main returns zero. TinyCC
  * resolves the explicit returns (rsym) immediately before the epilogue.

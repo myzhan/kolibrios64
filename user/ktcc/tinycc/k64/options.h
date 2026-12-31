@@ -104,6 +104,13 @@ static TCCState *native_compiler(void)
     tcc_undefine_symbol(s,"linux");
     tcc_define_symbol(s,"__KOLIBRIOS64__","1");
     tcc_define_symbol(s,"__STDC_NO_ATOMICS__","1");
+    /* Use TinyCC's built-in constant token, including in static storage. */
+    tcc_define_symbol(s,"__builtin_huge_val()",  "__inf__");
+    tcc_define_symbol(s,"__builtin_huge_valf()", "((float)__inf__)");
+    tcc_define_symbol(s,"__builtin_huge_vall()", "((long double)__inf__)");
+    tcc_define_symbol(s,"__builtin_inf()",  "__inf__");
+    tcc_define_symbol(s,"__builtin_inff()", "((float)__inf__)");
+    tcc_define_symbol(s,"__builtin_infl()", "((long double)__inf__)");
     /* Evaluate the operand exactly once, even when it contains a call.
      * This vintage of the frontend supports GNU statement expressions. */
     tcc_define_symbol(s,"__builtin_bswap32(x)",

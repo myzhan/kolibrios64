@@ -57,6 +57,30 @@ int main(void) {
     return 0;
 }
 ''',
+        'badhex.c': 'double value = 0x1p+;\n',
+        'infinity.c': r'''#include <stdio.h>
+#include <math.h>
+#include <float.h>
+static const float f = INFINITY;
+static const double d = HUGE_VAL;
+static const long double l = HUGE_VALL;
+int main(void) {
+    if (!(f>FLT_MAX && d>DBL_MAX && l>LDBL_MAX && HUGE_VALF==f)) return 1;
+    if (sizeof(HUGE_VALF)!=4 || sizeof(HUGE_VAL)!=8 || sizeof(HUGE_VALL)!=16) return 2;
+    union { float x; unsigned bits; } a;
+    union { double x; unsigned long bits; } b;
+    union { long double x; struct {unsigned long mant; unsigned short se;} raw; } c;
+    a.x = 0X1.000001000000000001P+0f;
+    b.x = 0x1.000000000000080001p0;
+    c.x = LDBL_MAX;
+    if (a.bits!=0x3f800001 || b.bits!=0x3ff0000000000001UL) return 3;
+    if (c.raw.mant!=~0UL || c.raw.se!=0x7ffe) return 4;
+    c.x = LDBL_TRUE_MIN;
+    if (c.raw.mant!=1 || c.raw.se!=0) return 5;
+    puts("positive infinity OK");
+    return 0;
+}
+''',
         'legacy.c': r'''#include <stdio.h>
 int explicit(void) { return 1; }
 int main(void) {
@@ -191,6 +215,8 @@ int main(void) {
     add('!/cc64 -c /fail.c -o /fail.o', b'', 1)
     for compiler in ('','!/cc64 '):
         add(compiler+'-run /abi.c', b'ABI 8 8 2026-01-01')
+    add('!/cc64 -c /badhex.c -o /badhex.o', b'invalid hexadecimal floating constant', 1)
+    add('!/cc64 -Werror -run /infinity.c', b'positive infinity OK')
     add('!/cc64 -w -fimplicit-long -run /legacy.c', b'width 8 4')
     add('!/cc64 -w -fimplicit-long -fno-implicit-long -run /legacy.c', b'width 4 4')
     add('!/cc64 -w -fimplicit-long -run /oldcall.c', b'K&R 4294967338')
