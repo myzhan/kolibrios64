@@ -1,0 +1,8 @@
+-Werror
+-Dmain=vorbis_example
+-DBINARY_OUTPUT
+/kolibrios/develop/tcc/libvorbis/examples/decoder_example.c
+/kolibrios/develop/tcc/libvorbis/cli/main.c
+-lvorbis
+-logg
+-lm

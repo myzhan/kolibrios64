@@ -45,6 +45,12 @@ def check(work, bin_dir, tinycc=False):
                     'LOPCODES LPARSER LSTATE LSTRING LTABLE LTM LUNDUMP LVM LZIO LUAC')
             projects['LUAC'] = [folder+n+'.C' for n in core.split()]
             assert set(inputs) == set(projects[name]+projects['LUAC'])
+        elif name == 'LIBVORBIS':
+            samples = {'VDECODE':'DECODER', 'VENCODE':'ENCODER', 'VCHAIN':'CHAINING',
+                       'VSEEK':'SEEKING', 'VFILE':'VORBISFILE'}
+            for tool, sample in samples.items():
+                projects[tool] = [folder+'EXAMPLES/'+sample+'_EXAMPLE.C']
+            assert set(inputs) == {projects[tool][0] for tool in samples}
         elif name == 'EXPAT':
             # xmltok.c also includes xmltok_impl.c and xmltok_ns.c.
             shared = [p for p in inputs if p.startswith(folder+'LIB/')]
@@ -69,7 +75,8 @@ def check(work, bin_dir, tinycc=False):
     assert len(projects['TINYBAS']) == 12
     assert set(p for p in files if p.startswith(BUILD)) == {BUILD+n+'.RSP' for n in projects}
     # No installed copies of the apps, generated objects or native wrappers.
-    libs = {SDK+'LIB/LIB'+lib+'.A' for lib in ('BOX_LIB', 'CONSOLE', 'CRYPTAL', 'HTTP', 'IMG', 'JPEG', 'M', 'SDL', 'Z')}
+    libs = {SDK+'LIB/LIB'+lib+'.A' for lib in ('BOX_LIB', 'CONSOLE', 'CRYPTAL', 'HTTP', 'IMG', 'JPEG', 'M',
+             'OGG', 'SDL', 'VORBIS', 'VORBISENC', 'VORBISFILE', 'Z')}
     libs.add(SDK+'LIB/TINYGL.DEF')
     sources = {unit for units in projects.values() for unit in units}
     # Shared source directories need not match any of their tool names.

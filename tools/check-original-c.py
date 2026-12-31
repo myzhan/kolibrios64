@@ -62,6 +62,9 @@ ORIGINALS = (
     ('develop/ktcc/source/win32/tools', SDK+'IMPDEF/', 'tiny_impdef.c'),
     ('fs/unimg', SDK+'UNIMG/', 'fat12.c'),
     ('develop/scc', SDK+'SCC/', 'cc1.c cc2.c cc3.c cc4.c GETARG.C cc.h NOTICE.H'),
+    ('contrib/sdk/sources/libvorbis-1.3.7', SDK+'LIBVORBIS/',
+        'examples/chaining_example.c examples/decoder_example.c examples/encoder_example.c '
+        'examples/seeking_example.c examples/vorbisfile_example.c'),
     ('contrib/sdk/sources/expat', SDK+'EXPAT/',
         'examples/elements.c examples/outline.c expat_config.h lib/xmlparse.c lib/xmlrole.c '
         'lib/xmltok.c lib/xmltok_impl.c lib/xmltok_ns.c lib/ascii.h lib/asciitab.h lib/expat.h '

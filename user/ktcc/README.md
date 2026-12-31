@@ -124,6 +124,30 @@ Use `@/kolibrios/develop/tcc/libvorbis/build.rsp`, `file.rsp` and `enc.rsp`
 in that directory to rebuild the three libraries as relocatable ELF64
 objects. Supply a separate `-o` path for each.
 
+The five original Xiph examples take filenames through a shared C entry
+point. Supply a plain stereo 44100 Hz, 16-bit PCM WAV file with a 44-byte
+header. Choose unused output names. Both decoders produce interleaved
+signed 16-bit little-endian PCM without a WAV header.
+
+```text
+tcc @/kolibrios/develop/tcc/build/vencode.rsp -o /tmp0/1/vencode
+tcc @/kolibrios/develop/tcc/build/vdecode.rsp -o /tmp0/1/vdecode
+tcc @/kolibrios/develop/tcc/build/vchain.rsp -o /tmp0/1/vchain
+tcc @/kolibrios/develop/tcc/build/vfile.rsp -o /tmp0/1/vfile
+tcc @/kolibrios/develop/tcc/build/vseek.rsp -o /tmp0/1/vseek
+/tmp0/1/vencode /tmp0/1/input.wav /tmp0/1/test1.ogg
+/tmp0/1/vchain /tmp0/1/test1.ogg
+/tmp0/1/vdecode /tmp0/1/test1.ogg /tmp0/1/direct.pcm
+/tmp0/1/vfile /tmp0/1/test1.ogg /tmp0/1/file.pcm
+/tmp0/1/vseek /tmp0/1/test1.ogg /tmp0/1/seek.log
+```
+
+`vchain` reports the logical streams and their lengths. `vseek` checks
+5000 positions against an in-memory reference. Use a short stereo file
+for this test. Omit the last argument to print its progress in the terminal.
+For chained files, `vfile` and `vseek` return to sample zero when the initial
+libvorbisfile scan has advanced past a short first stream.
+
 ## Build the original TinyCC 0.9.26 driver
 
 The SDK carries the KolibriOS TinyCC C sources in `TINYCC/`. Both drivers
@@ -145,7 +169,7 @@ An SDK response file contains one argument per line. Blank lines and
 lines starting with a semicolon are ignored. Up to 16 levels of nested
 files are supported. Each `-include` applies to every C input in order.
 
-The x86-64 compiler can build all 48 SDK programs. Try these with the
+The x86-64 compiler can build all 53 SDK programs. Try these with the
 same response files used by the installed compiler.
 
 ```text

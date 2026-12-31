@@ -1,0 +1,13 @@
+-Werror
+-Dmain=vorbis_example
+-Dov_open_callbacks=open_from_start
+-DSEEK_TEST
+-Dfopen=seek_trace
+-include
+sys/types.h
+/kolibrios/develop/tcc/libvorbis/examples/seeking_example.c
+/kolibrios/develop/tcc/libvorbis/cli/main.c
+-lvorbisfile
+-lvorbis
+-logg
+-lm

@@ -3685,7 +3685,7 @@ tcc -I/kolibrios/develop/tcc/2048 /kolibrios/develop/tcc/2048/k64.c -o /tmp0/1/t
 - 2048 的 8 个 C 文件和 7 个头文件保持原样。k64.c 将它们合并编译，适配 Menuet、32 位内联中断及指针宽度。原来的 72 字节存档可在两版间互读。单格数值超过 99999 时显示为 2 的幂。额外用例检查无可移动方块、错误存档和只读介质。
 - 2048 和 FoxHunt 的预装版用 Clang 18 从同一份 C 生成汇编，再由 fasm2 组装。原版 32 位启动文件和旧系统库不参与链接。
 
-完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 38 个项目的 245 个 C 文件和 143 个头文件，并和原版、清单中的本地文件比对。387 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
+完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 39 个项目的 250 个 C 文件和 143 个头文件，并和原版、清单中的本地文件比对。392 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
 
 ```sh
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
@@ -3731,13 +3731,13 @@ tcc @/kolibrios/develop/tcc/build/miniunz.rsp -o /tmp0/1/miniunz.bin
 | --- | --- |
 | 工具链 | `tinycc`、`i386`、`avra`、`epep`、`clink`、`obj2def`、`tinybas`（1.0.4）、`tinybasic`（IL）、`tinypy`、`libmaker`、`impdef`、`scc`、`lua`、`luac`、`fontconv` |
 | 系统与文件工具 | `shell`、`backy`、`minizip`、`miniunz`、`unzip60`、`funzip`、`unimg`、`unrtf`、`tte`、`kpack`、`kobra`、`elements`、`outline` |
-| 图像和音频 | `qrtool`、`beat`、`cjpeg`、`djpeg`、`jpegtran`、`rdjpgcom`、`wrjpgcom` |
+| 图像和音频 | `qrtool`、`beat`、`cjpeg`、`djpeg`、`jpegtran`、`rdjpgcom`、`wrjpgcom`、`vencode`、`vdecode`、`vchain`、`vfile`、`vseek` |
 | 应用及演示 | `graph`、`kmatrix`、`man2html`、`passwordgen`、`thashview`、`weather`、`gears`、`sdltest`、`sdlold`、`e80` |
 | 游戏 | `2048`、`flpybird`、`foxhunt` |
 
-`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 38 个项目。检查 48 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 245 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 39 个项目。检查 53 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 250 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
 
-用 `python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2 --tinycc` 验证另一条编译路径。预装 KTCC 只负责生成第一代编译器，自举版编译同一组 48 个程序。测试核查依赖，用新生成的 KPack 解包、重压和还原字体，再把这批输出中的 Clink、SCC、Kobra、Gears 和 E80 分别放入独立客机运行。SCC 的五个样例由主机和客机 fasm2 分别汇编并逐字节比对。Gears 检查 25 个 TinyGL 导入函数、旋转、帧率显示和全屏切换。
+用 `python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2 --tinycc` 验证另一条编译路径。预装 KTCC 只负责生成第一代编译器，自举版编译同一组 53 个程序。测试核查依赖，用新生成的 KPack 解包、重压和还原字体，再把这批输出中的 Clink、SCC、Kobra、Gears 和 E80 分别放入独立客机运行。SCC 的五个样例由主机和客机 fasm2 分别汇编并逐字节比对。Gears 检查 25 个 TinyGL 导入函数、旋转、帧率显示和全屏切换。
 
 `epep.rsp` 用原版 Clink 所附的 EPEP 报告程序读取常规 i386、AMD64 COFF 和 PE32、PE32+。独立适配层保留超过 4 GiB 的地址和栈、堆大小。直接编译 `clink/epep/example.c` 供普通 COFF 使用。测试包括 fasm2 生成的 PE64 和 Clink 合并输出。BigObj 和 KPCK 未纳入此命令行程序。
 
@@ -3764,6 +3764,12 @@ python3 -B tests/stage2-desktop/check-ktcc-libvorbis.py --bin-dir build/fasm2
 ```
 
 第一项核对 `libvorbis.a`、`libvorbisfile.a` 和 `libvorbisenc.a`。第二项在客机内用 KTCC 和自举 TinyCC 重编原版库、核对 78 个公开入口，交叉链接并验证单声道 5033 帧合成样本、注释、流结束、精确定位和无效数据。宿主机用 Clang 独立编译同版 C 源码，双向验证编码结果。可通过 `CLANG` 指定编译器。
+
+### 在系统内运行五个 Vorbis 示例
+
+运行 `python3 -B tests/stage2-desktop/check-ktcc-vorbis-tools.py --bin-dir build/fasm2`。两套编译器使用盘内参数文件编译原版示例。输入为两份自行合成的双声道正弦测试信号。核对每页 CRC、帧数、声道波形、已有文件保护和错误返回。再将两段编码结果合并为含 22008 帧的逻辑链，要求两种解码路径完整读回两段数据。两份 `vseek` 各执行原版 5000 次字节、采样和时间定位。
+
+[终端命令](../user/ktcc/README.md#build-and-test-vorbis)使用 44 字节文件头、双声道、44100 Hz、16 位 PCM 的 WAV 输入。`vdecode` 和 `vfile` 输出小端有符号 16 位交错 PCM，无 WAV 文件头。`vseek` 把完整测试数据读入内存，请选用较短的双声道输入。
 
 ### 在系统内读写 Ogg 封装
 

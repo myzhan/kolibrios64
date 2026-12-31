@@ -676,6 +676,7 @@ run_qemu_desktop() {
     run_check ktcc-expat python3 -B tests/stage2-desktop/check-ktcc-expat.py --bin-dir "$bin"
     run_check ktcc-libogg python3 -B tests/stage2-desktop/check-ktcc-libogg.py --bin-dir "$bin"
     run_check ktcc-libvorbis python3 -B tests/stage2-desktop/check-ktcc-libvorbis.py --bin-dir "$bin"
+    run_check ktcc-vorbis-tools python3 -B tests/stage2-desktop/check-ktcc-vorbis-tools.py --bin-dir "$bin"
     run_check ktcc-recipes python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir "$bin"
     run_check ktcc-tinycc-recipes python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir "$bin" --tinycc
     run_check ktcc-weather python3 -B tests/stage2-desktop/check-ktcc-weather.py --bin-dir "$bin"
