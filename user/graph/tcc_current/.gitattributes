@@ -1,0 +1,3 @@
+# Preserve the original CP1251 bytes, line endings and indentation.
+*.c -text whitespace=-blank-at-eol,-space-before-tab,cr-at-eol
+*.h -text whitespace=-blank-at-eol,-space-before-tab,cr-at-eol
