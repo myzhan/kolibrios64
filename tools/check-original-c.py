@@ -86,12 +86,27 @@ def check_zlib(upstream, manifest, disk):
     print('PASS zlib, 15 original C files, 11 headers, README, build list and exports')
 
 
+def check_libpng(upstream, manifest, disk):
+    directory = upstream/'contrib/sdk/sources/libpng'
+    inputs = sorted(p.name for p in directory.glob('*.[ch]'))
+    if sum(name.endswith('.c') for name in inputs) != 15 or len(inputs) != 24:
+        raise ValueError('Unexpected KolibriOS libpng source tree')
+    for name in inputs+['README','LICENSE','Makefile','libpng16.def']:
+        folder = 'INCLUDE/' if name in ('png.h','pnglibconf.h','pngconf.h') else 'LIBPNG/'
+        path = SDK+folder+name.upper()
+        original = (directory/name).read_bytes()
+        if (ROOT/manifest[path]).read_bytes() != original or disk.read(path) != original:
+            raise ValueError(f'Local or packaged libpng file differs at {path}')
+    print('PASS libpng, 15 original C files, 9 headers, license, README, Makefile and exports')
+
+
 def check(upstream, ramdisk):
     manifest = json.loads((ROOT/'user/desktop-manifest.json').read_text())
     manifest = {k.upper(): v for k, v in manifest.items()}
     read = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))['Fat32']
     disk = read(ramdisk.read_bytes(), long_names=True)
     check_zlib(upstream, manifest, disk)
+    check_libpng(upstream, manifest, disk)
     totals = Counter()
     redacted = 0
     projects = (*ORIGINALS, tinybas_project(upstream, disk))

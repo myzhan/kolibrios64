@@ -9,7 +9,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 suite = runpy.run_path(str(HERE/'check-ktcc-upstream.py'))
 ROOT, SDK = suite['ROOT'], suite['SDK']
-gen = runpy.run_path(str(ROOT/'tools/gen-ktcc-zlib.py'))
+gen = runpy.run_path(str(ROOT/'tools/ktcc_archive.py'))['ZLIB']
 INPUT = r'''
 #include <string.h>
 #include <zlib.h>
@@ -51,9 +51,9 @@ def check(work, bin_dir):
     recipe = SDK+'ZLIB/BUILD.RSP'
     commands = [f'-Werror {test} -lz -o /sdk.bin','!/sdk.bin /sdk.gz',
                 f'{maker} -o /maker.bin']
-    units = gen['units']()
+    units = gen.units()
     for name in units:
-        flags = gen['flags'](name)
+        flags = gen.flags(name)
         commands.append(f'-Werror {flags} -c zlib/{name}.c -o /{name}.o')
     commands += ['!/maker.bin rcs /local.a '+' '.join('/'+n+'.o' for n in units),
                  f'-Werror {test} /local.a -o /test.bin','!/test.bin /rebuilt.gz',
@@ -72,7 +72,7 @@ def check(work, bin_dir):
     for unit in units:
         assert (SDK+'ZLIB/'+unit.upper()+'.C').encode() in deps, unit
     archive = fs.read('/LOCAL.A')
-    gen['check_exports'](archive)
+    gen.check_exports(archive)
     assert archive == fs.read(lib), 'installed and rebuilt archives differ'
     expected = b'K64 64\n'+bytes((i*13+(i>>8))&255 for i in range(131073))+b'end'
     for path in ('/SDK.GZ','/REBUILT.GZ','/ALL.GZ'):
