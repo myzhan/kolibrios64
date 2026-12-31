@@ -3680,7 +3680,7 @@ tcc -I/kolibrios/develop/tcc/2048 /kolibrios/develop/tcc/2048/k64.c -o /tmp0/1/t
 - 2048 的 8 个 C 文件和 7 个头文件保持原样。k64.c 将它们合并编译，适配 Menuet、32 位内联中断及指针宽度。原来的 72 字节存档可在两版间互读。单格数值超过 99999 时显示为 2 的幂。额外用例检查无可移动方块、错误存档和只读介质。
 - 2048 和 FoxHunt 的预装版用 Clang 18 从同一份 C 生成汇编，再由 fasm2 组装。原版 32 位启动文件和旧系统库不参与链接。
 
-完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 9 个项目的 32 个 C 文件和 23 个头文件，并和原版、清单中的本地文件分别逐字节比对。
+完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 11 个项目的 34 个 C 文件和 27 个头文件，并和原版、清单中的本地文件分别逐字节比对。
 
 ```sh
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
@@ -3710,3 +3710,17 @@ python3 -B tests/stage2-desktop/check-ktcc-kmatrix.py --bin-dir build/fasm2 --or
 前两条命令复验生成的 fasm2 输入，使用本轮 macOS 的系统 Clang。客机 1.0.4 测试盘不含预装解释器。测试检查交互输入、解析失败、列表输出和 C 生成。对同一段 BASIC，手工调用 KTCC 编译 C 与原版 `-Oexe` 异步调用 KTCC 的产物须逐字节一致，均须打印 `PRODUCT 42`。另用 3 MiB 静态数组检查 `-nobss`，包括文件大小、每页初值和写入。IL 版执行脚本后再键入表达式验算。
 
 `tools-c` 同时运行 [Man2HTML](../user/man2html/PORTING.md) 和 KMatrix。Man2HTML 比较两版转换后的正文和索引，跳过格式不同的页尾时间。KMatrix 两版使用同一份原版 main.c，兼容接口独立放在项目头文件中。可选的 `--uhd` 通过 QEMU 模拟 3840×2160 的 GOP 输出，切换到原生桌面后检查预装版的右侧字形和底行覆盖。该项不测真机帧率。
+
+## 用原版 C 链接器和导出工具生成 64 位程序的接口
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-union-init.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-clink.py --bin-dir build/fasm2 --require-upstream
+python3 -B tests/stage2-desktop/check-ktcc-obj2def.py --bin-dir build/fasm2 --require-upstream
+python3 -B tests/stage2-desktop/check-ktcc-coff-pipeline.py --bin-dir build/fasm2
+```
+
+- KTCC 通过 `<assert.h>` 提供 `static_assert`。原版 Clink 的 `Symbol` 包含一个 18 字节的联合体、两个指针和两个索引。测试检查整项复制、嵌套初始化、推断数组长度和函数调用次数，拒绝把不兼容的结构体作为首个标量字段。
+- 客机编译[原版 Clink](../user/clink/README.md)，使用原版三个 COFF 样本和 fasm2 生成的两个对象，核对重定位、符号名、顺序、对齐和错误时的输出。原版链接失败可能留下不完整文件，预装版测试另验旧输出保持不变。
+- 客机编译[原版 Obj2Def](../user/obj2def/README.md)。原版在内联地址为零时提前停止。预装版能从重定位恢复合法的零偏移，支持原版宏的单 DWORD 终止符，检查截断、损坏的指针和错误时的输出保护。
+- 联合测试用 fasm2 生成两份 i386 输入，客机里的原版工具合并后提取 `wide.def`。同一客机用 KTCC、Objconv 和预装的两个工具把两个 C 文件编译成 ELF64，转成 AMD64 COFF 合并，提取 `joined.def`，再转回 ELF64 构建 `/LIB/WIDE.K64`。两个 DEF 均能链接同一份 C 客户端，统一导入路径大小写后两个程序须逐字节一致。两种动态链接和直接静态链接都须把 4294967303 加上 4294967296 得到 8589934599。旧对象仅提供接口描述，运行的代码全部为 x86-64。

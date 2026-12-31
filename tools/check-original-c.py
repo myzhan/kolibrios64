@@ -21,6 +21,8 @@ ORIGINALS = (
     ('games/foxhunt', SDK+'foxhunt/', 'foxhunt.c globals.h'),
     ('games/flpybird', SDK+'flpybird/', 'flpybird.c images.h'),
     ('develop/tinybasic', SDK, 'TinyBasic.c'),
+    ('develop/clink', SDK+'CLINK/', 'main.c cdict/cdict.h cvec/cvec.h epep/epep.h'),
+    ('develop/obj2def', SDK+'OBJ2DEF/', 'main.c epep/epep.h'),
     ('demos/kmatrix', SDK+'KMATRIX/', 'main.c'),
     ('other/man2html', SDK+'MAN2HTML/', 'man2html.c abbrev.c cgibase.c strdefs.c defs.h'),
 )
@@ -57,6 +59,14 @@ def check(upstream, ramdisk):
                 raise ValueError(f'Packaged source differs at {path}')
             totals[Path(name).suffix] += 1
         print('PASS', directory, len(names.split()), 'original files')
+    # Clink's three libraries ship an identical notice. Obj2Def uses
+    # a different EPEP revision and ships its own adjacent license.
+    for tool, libs in [('clink', ('cdict','cvec','epep')), ('obj2def', ('epep',))]:
+        path = SDK+tool.upper()+('/LICENSE' if tool=='clink' else '/EPEP/LICENSE')
+        for lib in libs:
+            notice = (upstream/'programs/develop'/tool/lib/'LICENSE').read_bytes()
+            if disk.read(path) != notice or (ROOT/manifest[path]).read_bytes() != notice:
+                raise ValueError(f'License differs for {tool}/{lib}')
     print(f"PASS {sum(totals.values())} unchanged files in {len(projects)} SDK projects "
           f"({totals['.c']} C sources and {totals['.h']} headers)")
 

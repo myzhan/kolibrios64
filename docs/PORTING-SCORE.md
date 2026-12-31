@@ -38,12 +38,13 @@
 | [02d0e5d](https://github.com/myzhan/kolibrios64/actions/runs/52836404952) | 849/852 | 36/50 | 72 | shell-console、cmm64、heart |
 | [25a8a9f](https://github.com/myzhan/kolibrios64/actions/runs/52865499093) | 853/855 | 36/50 | 72 | cmm64、heart |
 | [7479fd0](https://github.com/myzhan/kolibrios64/actions/runs/52879821397) | 858/859 | 36/50 | 72 | ktcc-sqlite |
+| [d039f98](https://github.com/myzhan/kolibrios64/actions/runs/52919241528) | 867/867 | 36/50 | 72 | 无 |
 
-最新一次 [8c3fc94](https://github.com/myzhan/kolibrios64/actions/runs/52900211348) 的 15/15 个分组全部成功。`ktcc-sqlite` 已恢复通过，三个 C 游戏和原版源码比对均通过。上表保留最近一次已下载完整日志并逐项复算的 `7479fd0`。
+按 `d039f98` 完整日志复算，宿主 99/99、桌面 573/573、存储 111/111、平台 30/30、网络 54/54，15/15 个分组成功。计分表引用的 91 个检查全部通过。与 `7479fd0` 相比，新增 8 项通过，`ktcc-sqlite` 恢复通过。两轮之间的 [8c3fc94](https://github.com/myzhan/kolibrios64/actions/runs/52900211348) 也有 15/15 个分组成功。
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1404 轮复验固定路径和快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1405 轮复验固定路径和快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -58,6 +59,12 @@
 在本地 QEMU 测试用 FAT32 盘上，按原版路径读回的 241 个文件均与对应的 64 位产物逐字节一致，原生程序头和入口范围检查通过。其余两个路径缺少映射。此项不验证进程启动、动态导入、交互操作或行为一致性。CI 的 `original-paths` 检查固定映射和当次构建产物。可用 `python3 tools/compare-program-paths.py --check-map docs/PROGRAM-PATHS.csv --ramdisk build/fs-v1/disk-desktop.img` 复核。更新原版或安装路径时，用 `--reference-map docs/PROGRAM-PATHS.csv` 导出后审查差异。
 
 清单含 506 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 39 份直接引用这些入口的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。出现调用语法无法证明分支执行或结果正确。
+
+### 原版 C 源码直接编译
+
+在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1405 轮覆盖 11 个项目、34 个 C 文件和 27 个头文件，共 61 个文件逐字节相同。Clink 和 Obj2Def 的许可另行比对。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
+
+本轮新增的 [Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
 
 ### 固定路径操作验收
 
@@ -87,7 +94,7 @@
 | `25a8a9f6` | 42 | 87/243 | 154 | 2 | 6 |
 | `7479fd05` | 46 | 94/243 | 147 | 2 | 7 |
 | `8c3fc94e` | 48 | 96/243 | 145 | 2 | 2 |
-| 第 1404 轮 | 50 | 98/243 | 143 | 2 | 2 |
+| `d039f984` | 50 | 98/243 | 143 | 2 | 2 |
 
 上表按已通过的专项累计。第 1404 轮复验 Man2HTML 和 KMatrix，两个 Tiny BASIC 的客机重编测试不重复计入路径。新增 2 项、移除 0 项，覆盖率提高 0.8 个百分点。
 

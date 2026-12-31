@@ -149,8 +149,12 @@ jobs:
             /contrib/sdk/samples/freetype/txview/pxdraw/context.c
             /contrib/sdk/sources/Mesa/mesa-10.6.0/src/glsl/glcpp/glcpp-parse.c
             /contrib/sdk/sources/pixlib-3/pxgl.c
-            /programs/develop/clink/epep/example.c
-            /programs/develop/clink/epep/epep.h
+            /programs/develop/clink/main.c
+            /programs/develop/clink/cdict/
+            /programs/develop/clink/cvec/
+            /programs/develop/clink/epep/
+            /programs/develop/obj2def/main.c
+            /programs/develop/obj2def/epep/
             /programs/system/kobra/kobra_st.s
             /programs/system/kobra/kolibri.ld
             /programs/develop/ktcc/libc.obj/include/clayer/buf2d.h
