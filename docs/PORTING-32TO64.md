@@ -11753,3 +11753,9 @@ UEFI、内存管理和块驱动对超过 92 MiB 的启动盘使用 36 MiB 首段
 [EPEP](../tests/stage2-desktop/check-ktcc-epep.py) 保留原版报告程序和解析头文件。LP64 适配层补齐大于 4 GiB 的 PE32+ 字段。六份 COFF 报告及一份 fasm2 生成的 PE64 报告与预装版逐字节相同。[E80](../tests/stage2-desktop/check-ktcc-e80.py) 保留原版前端、按键表、ROM 和 Z80 核心，地址读取按 16 位回绕。两种编译器生成的 E80 均验证 48K 快照、6912 字节屏幕、按键和复位。预装版保留，重编版没有预装增强版的 F1 文件选择器。
 
 自举版新增参数文件嵌套、按顺序强制包含头文件及 syscall 汇编支持。两个编译器的 IPC 队列头都占 8 字节并按 8 字节对齐。[原版输入校验](../tools/check-original-c.py) 覆盖 35 个项目，202 个 C 文件和 106 个头文件中 307 个与原版逐字节一致，Weather 仅脱敏一处注释。[批量编译](../tests/stage2-desktop/check-ktcc-recipes.py) 在预装 KTCC 下通过 42/42，在原版 TinyCC 自举版下通过 38/42。Clink、SCC、Kobra 和 Gears 仍需预装 KTCC。上述数字衡量编译覆盖，未新增 NEC8 实机验收项。
+
+## 1415. 自举 TinyCC 编译全部 42 个 SDK 程序
+
+[批量测试](../tests/stage2-desktop/check-ktcc-recipes.py) 取消四个例外，在预装 KTCC 和自举 TinyCC 下分别编译同一组 42 个程序。Clink 支持嵌套初始化中的同类型结构体变量。SCC 通过 `-fimplicit-long` 保留旧式调用返回的 64 位地址。编译器缺少 C11 原子操作时，Kobra 的传输层用带锁的 64 位递增指令发布消息。
+
+Gears 复用 KTCC 的模块定义解析和绘图适配代码。在设置 ELF 符号可见性之前生成 K64 导入桩，避免首次调用 TinyGL 时跳入 ELF 过程链接表。测试从编译输出启动 Gears，验证旋转、帧率显示、全屏切换和退出。另测模块别名、序号、5 MiB BSS 和错误恢复。两代自举编译器产物逐字节相同，均为 406872 字节。原版 C 文件和头文件计数不变。

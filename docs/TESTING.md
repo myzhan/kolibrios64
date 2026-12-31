@@ -3732,7 +3732,7 @@ tcc @/kolibrios/develop/tcc/build/miniunz.rsp -o /tmp0/1/miniunz.bin
 
 `python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 35 个项目。检查 42 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 202 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
 
-用 `python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2 --tinycc` 验证另一条编译路径。预装 KTCC 只负责生成第一代编译器，后续使用它编译 38 个程序，核查依赖并用新生成的 KPack 解包字体、重压和还原。剩下 4 个参数文件仍需要预装 KTCC，分别涉及 Clink 的结构体初始化、SCC 的隐式 long、Kobra 的 C11 原子操作和 Gears 的动态库导入。
+用 `python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2 --tinycc` 验证另一条编译路径。预装 KTCC 只负责生成第一代编译器，自举版编译同一组 42 个程序。测试核查依赖，用新生成的 KPack 解包、重压和还原字体，再把这批输出中的 Clink、SCC、Kobra、Gears 和 E80 分别放入独立客机运行。SCC 的五个样例由主机和客机 fasm2 分别汇编并逐字节比对。Gears 检查 25 个 TinyGL 导入函数、旋转、帧率显示和全屏切换。
 
 `epep.rsp` 用原版 Clink 所附的 EPEP 报告程序读取常规 i386、AMD64 COFF 和 PE32、PE32+。独立适配层保留超过 4 GiB 的地址和栈、堆大小。直接编译 `clink/epep/example.c` 供普通 COFF 使用。测试包括 fasm2 生成的 PE64 和 Clink 合并输出。BigObj 和 KPCK 未纳入此命令行程序。
 

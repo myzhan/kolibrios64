@@ -111,6 +111,26 @@ An SDK response file contains one argument per line. Blank lines and
 lines starting with a semicolon are ignored. Up to 16 levels of nested
 files are supported. Each `-include` applies to every C input in order.
 
+The x86-64 compiler can build all 42 SDK programs. Try these with the
+same response files used by the installed compiler.
+
+```text
+/tmp0/1/cc64 @/kolibrios/develop/tcc/build/clink.rsp -o /tmp0/1/clink
+/tmp0/1/cc64 @/kolibrios/develop/tcc/build/scc.rsp -o /tmp0/1/scc
+/tmp0/1/cc64 @/kolibrios/develop/tcc/build/kobra.rsp -o /tmp0/1/kobra
+/tmp0/1/cc64 @/kolibrios/develop/tcc/build/gears.rsp -o /tmp0/1/gears
+```
+
+Clink uses a same-type variable in a nested aggregate initializer. SCC
+opts into `-fimplicit-long` so implicit calls can return 64-bit addresses.
+Explicit `int` results keep their usual width. Kobra's transport uses
+a locked 64-bit increment when the compiler lacks C11 atomics.
+
+Pass a module's `.def` file with the C inputs for native links or `-run`.
+Gears imports 25 TinyGL functions this way. The drawing adapter recognizes
+the original input-only `int $0x40` register forms for pixel, text,
+rectangle and line drawing. Other services in this form produce an error.
+
 Build the i386 cross compiler with
 `tcc @/kolibrios/develop/tcc/build/i386.rsp -o /tmp0/1/cc32`.
 Supply matching headers and libraries for that target. K64 cannot run

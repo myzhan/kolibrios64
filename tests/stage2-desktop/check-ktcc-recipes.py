@@ -63,12 +63,6 @@ def check(work, bin_dir, tinycc=False):
     extra = {p: f for p, f in files.items() if p in libs or p in sources or p.startswith(BUILD) or
              (p.startswith((SDK, basic)) and p.endswith(('.H','.DEF')) and not p.startswith(SDK+'INCLUDE/'))}
     total = len(projects)
-    if tinycc:
-        # The original frontend still needs aggregate initialization fixes
-        # (Clink), implicit long (SCC), C11 atomics (Kobra) and native
-        # library imports (Gears). Keep testing all four with installed KTCC.
-        for name in ('CLINK', 'SCC', 'KOBRA', 'GEARS'):
-            del projects[name]
     commands = [f'@{BUILD.lower()}{name.lower()}.rsp -MD -o /{name.lower()}.bin' for name in projects]
     compiler = 'KTCC'
     if tinycc:
@@ -107,11 +101,18 @@ def check(work, bin_dir, tinycc=False):
         print('PASS', name, len(projects[name]), 'original C units', len(image), 'bytes')
     print('PASS guest', compiler, 'response files', len(images), 'of', total, 'distinct native programs')
     if tinycc:
-        app = work/'emulator.bin'
-        app.write_bytes(fs.read('/E80.BIN'))
-        # Keep the monitor socket short even under a long macOS TMPDIR.
-        with tempfile.TemporaryDirectory(prefix='k64-e80-run.', dir='/tmp') as tmp:
-            runpy.run_path(str(HERE/'check-ktcc-e80.py'))['check'](Path(tmp), bin_dir, app)
+        # Run the actual outputs in independent guests. Compiling a valid
+        # K64 header does not prove that callbacks and module calls work.
+        for name in ('clink','scc','kobra','gears','e80'):
+            app = work/(name+'.bin')
+            app.write_bytes(fs.read('/'+name.upper()+'.BIN'))
+            test = runpy.run_path(str(HERE/('check-ktcc-'+name+'.py')))
+            # Keep the monitor socket short on macOS.
+            with tempfile.TemporaryDirectory(prefix='k64-'+name+'.', dir='/tmp') as tmp:
+                args = {'service' if name == 'kobra' else 'app':app}
+                if name == 'e80':
+                    args = {'executable':app}
+                test['check'](Path(tmp),bin_dir,**args)
 
 
 if __name__ == '__main__':
