@@ -1219,6 +1219,58 @@ static void k64_atomic_assign(int op, int post);
                 continue;
             }
 ''')
+                # C aggregate initialization without inner braces. A single
+                # assignment expression may initialize an entire subobject.
+                # Carry the already parsed value down the first-member chain
+                # when the expression instead starts a brace-elided list.
+                assert s.count('int first, int size_only)') == 2
+                s=s.replace('int first, int size_only)', 'int first, int size_only, int pending)')
+                for init_args in ('sec, c, 0, size_only', 'sec, c, first, size_only',
+                             'NULL, 0, 1, 1', 'sec, addr, 1, 0'):
+                    call='decl_initializer(type, '+init_args+')'
+                    assert s.count(call)==1
+                    s=s.replace(call,call[:-1]+', 0)')
+                s=insert_gen('#define EXPR_ANY   2', after='\n#define EXPR_STACK 3')
+                s=insert_gen('    case EXPR_ANY:\n        expr_eq();\n        break;',after='''
+    case EXPR_STACK:
+        break;''')
+                s=insert_gen('    int size1, align1, expr_type;\n    Sym *s, *f;\n    CType *t1;\n',after='''
+    /* Compatible structures and unions are copied as one value, including
+       in an array of inferred length. The sizing pass emits no code. */
+    if (!pending && !first && !sec && (!size_only || local_stack) &&
+        (type->t & VT_BTYPE) == VT_STRUCT &&
+        tok != '{' && tok != TOK_STR && tok != TOK_LSTR) {
+        int saved = nocode_wanted;
+        if (size_only)
+            nocode_wanted = K64_DISCARDED;
+        expr_eq();
+        nocode_wanted = saved;
+        pending = 1;
+    }
+    if (pending && !(type->t & VT_ARRAY) &&
+        ((type->t & VT_BTYPE) != VT_STRUCT ||
+         is_compatible_parameter_types(type, &vtop->type))) {
+        if ((vtop->type.t & VT_BTYPE) == VT_STRUCT &&
+            (type->t & VT_BTYPE) != VT_STRUCT)
+            tcc_error("incompatible aggregate initializer");
+        if (size_only)
+            --vtop; /* type only, no code or register to release */
+        else
+            init_putv(type, sec, c, 0, EXPR_STACK);
+        return;
+    }
+''')
+                for dest, pos, start in [('t1', '&index, NULL', 'c'), ('&f->type', 'NULL, &f', 'c + f->c')]:
+                    indent=' '*(12 if dest=='t1' else 8)
+                    call=f'decl_designator(type, sec, c, {pos}, size_only);'
+                    marker=indent+"while (tok != '}') {\n"+indent+'    '+call
+                    assert s.count(marker)==1
+                    block=["while (pending || tok != '}') {", "    if (pending) {"]
+                    if dest!='t1':
+                        block.append('        if (!f) tcc_error("too many field init");')
+                    block.extend([f'        decl_initializer({dest}, sec, {start}, 0, size_only, 1);',
+                                  '        pending = 0;', '    } else {', '        '+call, '    }'])
+                    s=s.replace(marker,'\n'.join(indent+line for line in block))
                 # The original N_FUN and N_SLINE sites have both the active
                 # source location and the section-relative instruction offset.
                 # Keep the latter in ELF64 local labels, not 32-bit STABS.

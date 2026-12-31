@@ -79,7 +79,7 @@ static int is_compatible_types(CType *type1, CType *type2);
 static int parse_btype(CType *type, AttributeDef *ad);
 static void type_decl(CType *type, AttributeDef *ad, int *v, int td);
 static void parse_expr_type(CType *type);
-static void decl_initializer(CType *type, Section *sec, unsigned long c, int first, int size_only);
+static void decl_initializer(CType *type, Section *sec, unsigned long c, int first, int size_only, int pending);
 static void block(int *bsym, int *csym, int *case_sym, int *def_sym, int case_reg, int is_expr);
 static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r, int has_init, int v, int scope);
 static int decl0(int l, int is_for_loop_init);
@@ -8048,7 +8048,7 @@ static void decl_designator(CType *type, Section *sec, unsigned long c,
             c += f->c;
         }
     }
-    decl_initializer(type, sec, c, 0, size_only);
+    decl_initializer(type, sec, c, 0, size_only, 0);
 
     /* XXX: make it more general */
     if (!size_only && nb_elems > 1) {
@@ -8073,6 +8073,7 @@ static void decl_designator(CType *type, Section *sec, unsigned long c,
 #define EXPR_VAL   0
 #define EXPR_CONST 1
 #define EXPR_ANY   2
+#define EXPR_STACK 3
 
 /* store a value or an expression directly in global data or in local array */
 static void init_putv(CType *type, Section *sec, unsigned long c,
@@ -8099,6 +8100,8 @@ static void init_putv(CType *type, Section *sec, unsigned long c,
         break;
     case EXPR_ANY:
         expr_eq();
+        break;
+    case EXPR_STACK:
         break;
     }
 
@@ -8221,12 +8224,37 @@ static void init_putz(CType *t, Section *sec, unsigned long c, int size)
    dimension implicit array init handling). 'size_only' is true if
    size only evaluation is wanted (only for arrays). */
 static void decl_initializer(CType *type, Section *sec, unsigned long c,
-                             int first, int size_only)
+                             int first, int size_only, int pending)
 {
     int index, array_length, n, no_oblock, nb, parlevel, parlevel1, i;
     int size1, align1, expr_type;
     Sym *s, *f;
     CType *t1;
+
+    /* Compatible structures and unions are copied as one value, including
+       in an array of inferred length. The sizing pass emits no code. */
+    if (!pending && !first && !sec && (!size_only || local_stack) &&
+        (type->t & VT_BTYPE) == VT_STRUCT &&
+        tok != '{' && tok != TOK_STR && tok != TOK_LSTR) {
+        int saved = nocode_wanted;
+        if (size_only)
+            nocode_wanted = K64_DISCARDED;
+        expr_eq();
+        nocode_wanted = saved;
+        pending = 1;
+    }
+    if (pending && !(type->t & VT_ARRAY) &&
+        ((type->t & VT_BTYPE) != VT_STRUCT ||
+         is_compatible_parameter_types(type, &vtop->type))) {
+        if ((vtop->type.t & VT_BTYPE) == VT_STRUCT &&
+            (type->t & VT_BTYPE) != VT_STRUCT)
+            tcc_error("incompatible aggregate initializer");
+        if (size_only)
+            --vtop; /* type only, no code or register to release */
+        else
+            init_putv(type, sec, c, 0, EXPR_STACK);
+        return;
+    }
 
     if (type->t & VT_VLA) {
         int a;
@@ -8314,8 +8342,13 @@ static void decl_initializer(CType *type, Section *sec, unsigned long c,
             }
         } else {
             index = 0;
-            while (tok != '}') {
-                decl_designator(type, sec, c, &index, NULL, size_only);
+            while (pending || tok != '}') {
+                if (pending) {
+                    decl_initializer(t1, sec, c, 0, size_only, 1);
+                    pending = 0;
+                } else {
+                    decl_designator(type, sec, c, &index, NULL, size_only);
+                }
                 if (n >= 0 && index >= n)
                     tcc_error("index too large");
                 /* must put zero in holes (note that doing it that way
@@ -8403,8 +8436,14 @@ static void decl_initializer(CType *type, Section *sec, unsigned long c,
         array_length = 0;
         index = 0;
         n = s->c;
-        while (tok != '}') {
-            decl_designator(type, sec, c, NULL, &f, size_only);
+        while (pending || tok != '}') {
+            if (pending) {
+                if (!f) tcc_error("too many field init");
+                decl_initializer(&f->type, sec, c + f->c, 0, size_only, 1);
+                pending = 0;
+            } else {
+                decl_designator(type, sec, c, NULL, &f, size_only);
+            }
             index = f->c;
             if (!size_only && array_length < index) {
                 init_putz(type, sec, c + array_length,
@@ -8437,7 +8476,7 @@ static void decl_initializer(CType *type, Section *sec, unsigned long c,
         }
     } else if (tok == '{') {
         next();
-        decl_initializer(type, sec, c, first, size_only);
+        decl_initializer(type, sec, c, first, size_only, 0);
         skip('}');
     } else if (size_only) {
         /* just skip expression */
@@ -8542,7 +8581,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
 
         begin_macro(&init_str, 0);
         next();
-        decl_initializer(type, NULL, 0, 1, 1);
+        decl_initializer(type, NULL, 0, 1, 1, 0);
         /* prepare second initializer parsing */
         macro_ptr = init_str.str;
         next();
@@ -8701,7 +8740,7 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
         int old_base = k64_init_base, old_align = k64_init_align;
         k64_init_base = addr;
         k64_init_align = align;
-        decl_initializer(type, sec, addr, 1, 0);
+        decl_initializer(type, sec, addr, 1, 0, 0);
         k64_init_base = old_base;
         k64_init_align = old_align;
         /* restore parse state if needed */

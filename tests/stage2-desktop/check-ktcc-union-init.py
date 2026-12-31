@@ -17,6 +17,45 @@ LIB = '/KOLIBRIOS/DEVELOP/TCC/LIB/'
 SOURCE = r'''
 #include <stdio.h>
 #include <string.h>
+#include <assert.h>
+#define NDEBUG
+#include <assert.h>
+typedef union {
+    unsigned char bytes[18];
+    struct { unsigned char name[8], value[4], metadata[6]; } symbol;
+} Entry;
+static_assert(sizeof(Entry)==18, "packed object symbol");
+typedef struct { Entry object; const Entry *aux; const char *name; long id; } Record;
+typedef struct { long first, second; } Pair;
+static int calls;
+static Pair make(long n) {
+    ++calls;
+    Pair p={n, n+1};
+    return p;
+}
+static int copy_values(void) {
+    const Entry item={{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18}};
+    Record r={item, &item, "object", 0x100000037L};
+    if (memcmp(&r.object,&item,sizeof item) || r.aux!=&item ||
+        strcmp(r.name,"object") || r.id!=0x100000037L) return 9;
+    Record a[2]={{.object=(*r.aux), .id=13},r};
+    if (a[0].object.bytes[17]!=18 || a[0].aux || a[0].name ||
+        a[0].id!=13 || a[1].id!=r.id || a[1].aux!=r.aux) return 10;
+    Pair p={41,42};
+    Pair arr[]={p, make(43), *(const Pair *)&p, (Pair){45,46}};
+    static_assert(sizeof(arr)==4*sizeof(Pair),"inferred length");
+    if (calls!=1 || arr[0].second!=42 || arr[1].second!=44 ||
+        arr[2].second!=42 || arr[3].first!=45) return 11;
+    /* Brace elision descends into the first member only when needed. */
+    struct { struct { Pair pair; long key; } sub; int tail; } nested={make(47),49,50};
+    struct { struct { long x[2]; int z; } sub; int tail; } flat={(++calls),52,53,54};
+    struct { struct { char name[5]; int i; } sub; int tail; } text={"abc",55,56};
+    if (calls!=3 || nested.sub.pair.second!=48 || nested.sub.key!=49 ||
+        nested.tail!=50 || flat.sub.x[0]!=3 || flat.sub.x[1]!=52 ||
+        flat.sub.z!=53 || flat.tail!=54 || strcmp(text.sub.name,"abc") ||
+        text.sub.i!=55 || text.tail!=56) return 12;
+    return 0;
+}
 struct pair {
     int prefix;
     union {
@@ -67,6 +106,8 @@ int main(void) {
     if (other.x!=24 || other.y!=25 || other.middle!=26 || other.first!=27 ||
         other.second!=28 || other.end!=29) return 7;
     if (ordinary.named.a!=31 || ordinary.tail!=32) return 8;
+    int rc=copy_values();
+    if (rc) return rc;
     puts("union layout OK");
     return 0;
 }
@@ -74,12 +115,21 @@ int main(void) {
 EXCESS = 'struct { union { int x; struct { int a,b; }; }; int tail; } bad={1,2,3};\n'
 
 
+MISMATCH = '''struct A {int x;}; struct B {int x;};
+int main(void) {
+    struct A a={1};
+    struct {struct B b;} wrong={a};
+    return wrong.b.x;
+}
+'''
+
+
 def check(work, bin_dir):
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     paths = ('/PROGRAMS/RUN.BIN','/PROGRAMS/TERM.BIN','/PROGRAMS/TCC.BIN',LIB+'LIBC.A')
     manifest = {p: f for p, f in files.items() if '/TCC/INCLUDE/' in p or p in paths}
     manifest['/CRT.O'] = files[LIB+'CRT0.O']
-    for name, source in (('U.C',SOURCE), ('BAD.C',EXCESS)):
+    for name, source in (('U.C',SOURCE), ('BAD.C',EXCESS), ('OTHER.C',MISMATCH)):
         (work/name).write_text(source)
         manifest['/'+name] = work/name
     disk = work/'disk.img'
@@ -96,11 +146,15 @@ def check(work, bin_dir):
             line('union layout OK')
             line('[Program exited] Status 0')
             ui.key('esc')
-            print('PASS', flags, 'static and automatic aggregates, designators, bitfields and nested unions')
+            print('PASS', flags, 'static and automatic aggregates, designators, bitfields, nested unions and whole-object copies')
         run('tcc -c /bad.c')
         line('/bad.c:1: error: too many field init')
         line('[Program exited] Status 1')
-        print('PASS excess union initializer rejected')
+        ui.key('esc')
+        run('tcc -c /other.c')
+        line('/other.c:4: error: incompatible aggregate initializer')
+        line('[Program exited] Status 1')
+        print('PASS excess union initializer and incompatible record rejected')
 
 
 if __name__ == '__main__':

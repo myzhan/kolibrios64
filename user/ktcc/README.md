@@ -178,7 +178,15 @@ ISO C constraint.
 
 KTCC also accepts the C11 type queries `_Generic` and `_Alignof(type)`,
 and `_Static_assert(condition, "message")` at file scope, in blocks and
-inside structs or unions. This leaves the advertised C standard unchanged.
+inside structs or unions. The `static_assert` macro in `<assert.h>` is
+available even when `NDEBUG` disables runtime assertions. This leaves the
+advertised C standard unchanged.
+
+An expression of compatible struct or union type initializes an entire
+member of an automatic object. KTCC preserves the next positional field,
+including when the record occurs inside an array of inferred length.
+When braces are elided and a nested member matches instead, KTCC passes
+the parsed value down to that member. Calls in these expressions run once.
 
 `<stdalign.h>` provides `alignas`, `alignof` and both C11 feature macros.
 Use `_Alignas(type)` or a constant power of two up to 4096 bytes on

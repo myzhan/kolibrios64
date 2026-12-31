@@ -1,3 +1,7 @@
+#ifndef static_assert
+#define static_assert _Static_assert
+#endif
+
 /* C permits changing NDEBUG between inclusions. */
 #undef assert
 #ifdef NDEBUG
