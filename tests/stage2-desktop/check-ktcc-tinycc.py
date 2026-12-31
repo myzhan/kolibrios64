@@ -110,6 +110,7 @@ int main(void) {
         'missing.c': 'extern int missing(void); int main(void) {return missing();}\n',
         'width.c': 'int width(void) {return sizeof(long)+sizeof(void *);}\n',
         'bad.c': 'int broken(void) { return unknown_name; }\n',
+        'native.s': '.text\n.globl _start\n_start:\n syscall\n ret\n',
         'start.s': '.text\n.globl _start\n_start:\n mov $42,%eax\n ret\n',
     }.items():
         source = work/name
@@ -126,6 +127,7 @@ int main(void) {
         add(f'!/{driver} -c /width.c -o /{driver}.o')
         add(f'!/{driver} -c /start.s -o /{driver}asm.o')
         add(f'!/{driver} -nostdlib -static /{driver}asm.o -o /{driver}.elf')
+    add('!/cc64 -c /native.s -o /native.o')
     add('!/cc64 -E /answer.c -o /answer.i')
     add('!/cc64 -c -MD -bench /answer.c -o /answer.o', b'lines/s')
     add('!/cc64 -c /main.c -o /main.o')
@@ -192,6 +194,7 @@ int main(void) {
         for suffix,kind in [('asm.o',1),('.elf',2)]:
             assert elf_text(fs.read(stem+suffix),bits,kind) == bytes.fromhex('b82a000000c3')
     print('PASS both original TinyCC generators, ELF32/64 objects and static ELF entry points')
+    assert elf_text(fs.read('/native.o'),64,1) == bytes.fromhex('0f05c3')
     assert b'return 40 + add;' in fs.read('/answer.i')
     assert b'38 + 4' in fs.read('/forced.i')
     deps = fs.read('/forced.d')

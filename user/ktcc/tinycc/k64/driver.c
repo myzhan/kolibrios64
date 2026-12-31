@@ -22,7 +22,21 @@ static void resolve_jump_list(int chain, int returning)
 
 #include "tccelf.c"
 #include "x86_64-gen.c"
+/* The SDK's thread trampolines issue SYSCALL in inline assembly. This
+ * opcode is absent from the upstream fixed instruction table. The parser
+ * checks for the end of the instruction after this hook returns. */
+static void native_opcode(TCCState *s, int opcode)
+{
+    if (!strcmp(get_tok_str(opcode, NULL), "syscall")) {
+        g(0x0f);
+        g(0x05);
+    } else {
+        asm_opcode(s, opcode);
+    }
+}
+#define asm_opcode native_opcode
 #include "tccasm.c"
+#undef asm_opcode
 #include "i386-asm.c"
 #undef ONE_SOURCE
 #include "libtcc.c"
