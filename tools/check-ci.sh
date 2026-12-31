@@ -662,6 +662,7 @@ run_qemu_desktop() {
     run_check ktcc-coff-pipeline python3 -B tests/stage2-desktop/check-ktcc-coff-pipeline.py --bin-dir "$bin"
     run_check ktcc-tinycc-suite python3 -B tests/stage2-desktop/check-ktcc-tinycc-suite.py --bin-dir "$bin"
     run_check ktcc-tinycc python3 -B tests/stage2-desktop/check-ktcc-tinycc.py --bin-dir "$bin"
+    run_check ktcc-tinycc-shared python3 -B tests/stage2-desktop/check-ktcc-tinycc-shared.py --bin-dir "$bin"
     run_check ktcc-beat python3 -B tests/stage2-desktop/check-ktcc-beat.py --bin-dir "$bin"
     run_check ktcc-tte python3 -B tests/stage2-desktop/check-ktcc-tte.py --bin-dir "$bin"
     run_check ktcc-kpack python3 -B tests/stage2-desktop/check-ktcc-kpack.py --bin-dir "$bin"

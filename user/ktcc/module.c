@@ -13,7 +13,6 @@ static const char *native_symbol_name(const Elf64_Sym *sym) {
     return (const char *)symtab_section->link->data+sym->st_name;
 }
 
-#ifndef K64_IMPORTS_ONLY
 /* Adapt tcc_add_linker_symbols to K64's final links. Resolve references in
  * place so GOT entries, direct relocations and weak references all agree.
  * Never export synthetic names or override a definition from the inputs. */
@@ -153,7 +152,6 @@ static int native_boundaries(TCCState *s,NativeArrays *arrays) {
     return any;
 }
 
-#endif
 
 static unsigned native_slot(TCCState *s,NativeImports *m,DefImport *d,int shared) {
     unsigned dep=0;
@@ -277,7 +275,6 @@ static void native_write_imports(NativeImports *m,unsigned char *image,unsigned 
     }
 }
 
-#ifndef K64_IMPORTS_ONLY
 /* Short references and RIP-relative instructions already survive a change
  * of base. Absolute pointers, including the compiler's own GOT, need one
  * sorted fixup per aligned qword. Reject layouts the loader cannot express. */
@@ -301,7 +298,10 @@ static unsigned module_fixups(TCCState *s,unsigned char *image,unsigned at,unsig
             case R_X86_64_64: case R_X86_64_GLOB_DAT:
                 if(!local) continue;
                 break;
-            default: tcc_error("unsupported shared relocation in '%s'",sec->name);
+            default:
+                if(sym->st_shndx==SHN_UNDEF)
+                    tcc_error("undefined symbol '%s'",native_symbol_name(sym));
+                tcc_error("unsupported shared relocation in '%s'",sec->name);
             }
             if(++count>MODULE_BYTES/8) tcc_error("too many module relocations");
             if(image) {
@@ -434,4 +434,3 @@ static unsigned char *emit_module(TCCState *s,DefTable *defs,CString *definition
     else cstr_free(&def);
     return buf;
 }
-#endif

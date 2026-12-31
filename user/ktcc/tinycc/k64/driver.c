@@ -159,7 +159,10 @@ static int align_table(const char *name)
 
 static int output_object(TCCState *s, const char *name)
 {
-    if (native_target(s)) return link_program(s, name, NULL);
+    if (native_target(s)) {
+        if (s->output_type == TCC_OUTPUT_DLL) return link_module(s,name);
+        return link_program(s,name,NULL);
+    }
     if (s->output_type != TCC_OUTPUT_OBJ || s->output_format != TCC_OUTPUT_FORMAT_ELF)
         return tcc_output_file(s, name);
     for (int i = 1; i < s->nb_sections; i++) {
@@ -207,6 +210,7 @@ static int output_object(TCCState *s, const char *name)
 #define main upstream_main
 #define tcc_new native_compiler
 #define tcc_add_file add_input
+#define tcc_add_library add_native_library
 #define TCC_IS_NATIVE
 #define tcc_run run_program
 #define tcc_set_output_type configure_output

@@ -12,9 +12,8 @@ static void trace_link_file(const char *path, int found)
         printf("%s %s\n",found ? "->" : "nf",path);
 }
 #include "def.h"
-#define K64_IMPORTS_ONLY
+#include "arrays.h"
 #include "imports.h"
-#undef K64_IMPORTS_ONLY
 static DefTable definitions;
 
 typedef struct { long status, value; } NativeResult;
@@ -22,10 +21,13 @@ extern NativeResult k64_call(long,long,long,long,long);
 #define native_call k64_call
 #define call(n,a,b,c,d) native_call(n,(long)(a),(long)(b),(long)(c),(long)(d)).status
 #include "run.h"
+#include "publish.h"
+#include "outputs.h"
 
 static int native_target(TCCState *s)
 {
-    return s->output_type == TCC_OUTPUT_EXE && !s->nostdlib &&
+    return (s->output_type == TCC_OUTPUT_EXE || s->output_type == TCC_OUTPUT_DLL) &&
+           !s->nostdlib &&
            s->output_format == TCC_OUTPUT_FORMAT_ELF;
 }
 
@@ -42,6 +44,17 @@ static int configure_output(TCCState *s, int type)
      * search paths. Use the same static archives as a K64 C client. */
     if (type == TCC_OUTPUT_MEMORY && s->output_type == TCC_OUTPUT_MEMORY && s->outfile)
         tcc_error("-run cannot be combined with -o");
+    if (type == TCC_OUTPUT_DLL) {
+        if (s->static_link) tcc_error("cannot combine -static and -shared");
+        if (!s->outfile) {
+            for (int i = 0; i < s->nb_files; ++i) {
+                const char *src = s->files[i]+1;
+                if (!strncmp(src,"-l",2)) continue;
+                s->outfile = with_suffix(!strcmp(src,"-") ? "a" : tcc_basename(src),".k64");
+                break;
+            }
+        }
+    } else if (s->soname) tcc_error("-soname requires -shared");
     s->static_link = 1;
     int rc = tcc_set_output_type(s, TCC_OUTPUT_OBJ);
     s->output_type = type;
@@ -76,27 +89,65 @@ static void link_crt(TCCState *s, const char *entry)
     }
 }
 
-/* Keep output atomic even if an existing application occupies the target.
- * Reject alternate FAT spellings of an input file before opening the output. */
+/* Resolve FAT aliases before opening any output, including .def and
+ * .d files. The normal tcc.c dependency writer runs after publication
+ * and cannot roll back the module if a sidecar fails. */
 extern int __k64_absolute_path(char *, const char *);
-static void publish_program(TCCState *s, const char *name, unsigned char *data, size_t size)
+static char *output_path(TCCState *s, const char *name)
 {
-    char dest[4096], src[4096];
-    if (__k64_absolute_path(dest, name) < 0) tcc_error("invalid output path");
+    char *dest = tcc_malloc(4096), src[4096];
+    if (!name || !*name || __k64_absolute_path(dest,name) < 0)
+        tcc_error("invalid output path");
     for (int i = 0; i < s->nb_target_deps; i++) {
-        if (__k64_absolute_path(src, s->target_deps[i]) >= 0 && !strcasecmp(src, dest))
-            tcc_error("output would replace input '%s'", s->target_deps[i]);
+        if (__k64_absolute_path(src,s->target_deps[i]) >= 0 && !strcasecmp(src,dest))
+            tcc_error("output would replace input '%s'",s->target_deps[i]);
     }
-    if (call(11,6,dest,0,0)) tcc_error("cannot create '%s'", name);
-    while (size) {
-        size_t n = size > 16384 ? 16384 : size;
-        if (call(11,7,data,n,0)) break;
-        data += n;
-        size -= n;
+    return dest;
+}
+
+static void publish_native(TCCState *s, const char *name, unsigned char *data,
+                           unsigned bytes, CString *definition)
+{
+    char *dest = output_path(s,name);
+    char *def = definition ? with_suffix(name,".def") : NULL;
+    char *side = def ? output_path(s,def) : NULL;
+    if (side && !strcasecmp(side,dest))
+        tcc_error("definition file would replace the module");
+    if (s->gen_deps) {
+        if (!s->deps_outfile) s->deps_outfile = with_suffix(name,".d");
+        char *dep = output_path(s,s->deps_outfile);
+        if (!strcasecmp(dep,dest) || (side && !strcasecmp(dep,side)))
+            tcc_error("dependency file would replace output");
+        tcc_free(s->deps_outfile);
+        s->deps_outfile = dep;
     }
-    if (!size && !call(11,8,0,0,0)) return;
-    call(11,9,0,0,0);
-    tcc_error("cannot write '%s'", name);
+    publish_link(s,dest,data,bytes,side,definition ? definition->data : NULL,
+                 definition ? definition->size : 0);
+    s->gen_deps = 0;
+    tcc_free(side);
+    tcc_free(def);
+    tcc_free(dest);
+}
+
+static int link_module(TCCState *s, const char *name)
+{
+    char path[4096];
+    if (s->has_text_addr) tcc_error("fixed text address is not supported for modules");
+    if (!name || __k64_absolute_path(path,name) < 0)
+        tcc_error("invalid module path");
+    char *module = s->soname ? s->soname : path;
+    char *valid = strchr(module,'"') ? NULL : def_module(module);
+    if (!valid) tcc_error("invalid module name");
+    tcc_free(valid);
+    /* K64LIB03 records its own runtime fixups. Resolve all local references
+     * like a static final link, without the Unix dynamic symbol table. */
+    s->output_type = TCC_OUTPUT_EXE;
+    CString definition;
+    unsigned char *image = emit_module(s,&definitions,&definition,module);
+    publish_native(s,name,image,read32le(image+8),&definition);
+    cstr_free(&definition);
+    tcc_free(image);
+    return 0;
 }
 
 static int link_program(TCCState *s, const char *name, char *args)
@@ -211,7 +262,7 @@ static int link_program(TCCState *s, const char *name, char *args)
     int rc = 1;
     if (!s->nb_errors) {
         if (args) rc = run_native(image,rx+copy,args);
-        else { publish_program(s,name,image,rx+copy); rc = 0; }
+        else { publish_native(s,name,image,rx+copy,NULL); rc = 0; }
     }
     tcc_free(image);
     return rc;

@@ -89,6 +89,26 @@ static int add_input(TCCState *s, const char *name, int type)
     return rc;
 }
 
+/* Keep archive selection in the original driver. K64 also supplies
+ * import definitions in the SDK and in user -L directories. */
+static int add_native_library(TCCState *s, const char *name)
+{
+    int rc = tcc_add_library(s,name);
+    if (rc >= 0 || (!native_target(s) && s->output_type != TCC_OUTPUT_MEMORY))
+        return rc;
+    for (int i = 0; i < s->nb_library_paths; ++i) {
+        for (int prefix = 0; prefix <= 1; ++prefix) {
+            char path[4096];
+            int n = snprintf(path,sizeof(path),"%s/%s%s.def",s->library_paths[i],
+                             prefix ? "lib" : "",name);
+            if (n < 0 || n >= sizeof(path)) continue;
+            struct stat st;
+            if (!stat(path,&st)) return add_input(s,path,TCC_FILETYPE_BINARY);
+        }
+    }
+    return rc;
+}
+
 /* Match the native compiler's target before processing user -D and -U.
  * A Unix target would select the wrong port in cross-platform sources. */
 static TCCState *native_compiler(void)

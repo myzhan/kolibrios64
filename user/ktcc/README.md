@@ -165,6 +165,22 @@ Both runs print `fib(12) = 144`. The first build uses the installed KTCC.
 The resulting compiler can rebuild itself, produce K64APP01 executables
 using the static SDK archives, and run a C source with arguments. Use
 `-c` for ELF64 objects and `-nostdlib -static` for freestanding ELF.
+The self-built x86-64 compiler also links native K64LIB03 modules.
+The following commands build a counter and import its function and writable
+data. The last command checks unloading and reloading the same module.
+
+```text
+/tmp0/1/cc2 -shared -MD -o /counter.k64 /kolibrios/develop/tcc/module/counter.c -lunicode
+/tmp0/1/cc2 /kolibrios/develop/tcc/module/client.c /counter.def -o /client
+/client
+/tmp0/1/cc2 -run /kolibrios/develop/tcc/module/dynamic.c
+```
+
+A native shared link writes the module and its sibling `.def` together.
+Use `-soname` to specify a different loader path. The driver searches
+static archives first, then `name.def` and `libname.def` on the library
+paths. Use `-nostdlib -shared` for a freestanding ELF shared object.
+
 An SDK response file contains one argument per line. Blank lines and
 lines starting with a semicolon are ignored. Up to 16 levels of nested
 files are supported. Each `-include` applies to every C input in order.

@@ -3831,13 +3831,14 @@ python3 -B tests/stage2-desktop/check-ktcc-libjpeg.py --bin-dir build/fasm2
 ```
 
 - `check-ktcc-tinycc.py` 在 QEMU 内分别验证 ELF32 和 ELF64 机器号、地址宽度和静态链接入口。64 位适配层修正 RELA 加数、节表对齐和 `main` 末尾的隐式返回。十六进制浮点字面量直接按目标精度舍入，测试核对三种正无穷常量、x87 最大有限值和最小正次正规数。第一代由预装 KTCC 编译，后两代由上一代直接编译并链接。还验证嵌套参数文件、多文件强制包含、IPC 对齐、时间格式化和独立的汇编输入。后两代的目标文件和最终程序分别逐字节相同，第三代还编译运行了原版 ex1、ex3 和 ex5。
+- `check-ktcc-tinycc-shared.py` 在客机中重建 x86-64 TinyCC，交叉链接安装版 KTCC 与自编版的共享模块和客户端。检查 K64LIB03 导出表、64 位指针修正、进程私有 BSS、运行时加载、纯数据模块和失败时旧产物的保留。使用 `-nostdlib -shared` 时单独核对 ELF64 的 ET_DYN 类型。
 - `check-ktcc-tinycc-suite.py` 与预装编译器的 `check-ktcc-upstream.py` 共用 79 个 C 用例和 13 个预处理用例。C 用例分别走自编版的原生 `-run` 和 `-c` 加预装 KTCC 链接两条路径。检查原版预期输出、编译错误和程序返回值。
 - 自编版保留 ELF 目标的 Linux 版本字样，缺少外部 strip、环境变量和跨架构自动切换。32 位目标需要另供匹配的头和库。i386 ELF 仅检查生成结果，未在 K64 上执行。
 - `check-ktcc-tte.py` 验证原版 TTE 和预装版的同键编辑结果、查找、剪贴板、退出保护、长行、新建文件和版本通知。自编版使用 74×17 的 Terminal，按字节索引，Ctrl+V 经终端输入单行。
 - `check-ktcc-beat.py` 用客机编译的 Beat 调整速度和拍号，通过 QEMU AC97 录音核对重音、普通拍交替。采样优先取自程序所在目录，缺少时读取 SDK 中的两份原始 RAW 文件。
 
 ```sh
-for test in ktcc-tinycc ktcc-tinycc-suite ktcc-recipes ktcc-tte ktcc-beat ktcc-kpack ktcc-kobra ktcc-sdltest ktcc-gears ktcc-epep ktcc-e80 develop-paths
+for test in ktcc-tinycc ktcc-tinycc-shared ktcc-tinycc-suite ktcc-recipes ktcc-tte ktcc-beat ktcc-kpack ktcc-kobra ktcc-sdltest ktcc-gears ktcc-epep ktcc-e80 develop-paths
 do
     python3 -B tests/stage2-desktop/check-$test.py --bin-dir build/fasm2 || exit 1
 done
