@@ -3680,7 +3680,7 @@ tcc -I/kolibrios/develop/tcc/2048 /kolibrios/develop/tcc/2048/k64.c -o /tmp0/1/t
 - 2048 的 8 个 C 文件和 7 个头文件保持原样。k64.c 将它们合并编译，适配 Menuet、32 位内联中断及指针宽度。原来的 72 字节存档可在两版间互读。单格数值超过 99999 时显示为 2 的幂。额外用例检查无可移动方块、错误存档和只读介质。
 - 2048 和 FoxHunt 的预装版用 Clang 18 从同一份 C 生成汇编，再由 fasm2 组装。原版 32 位启动文件和旧系统库不参与链接。
 
-完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 16 个项目的 92 个 C 文件和 39 个头文件，并和原版、清单中的本地文件比对。130 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
+完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 18 个项目的 98 个 C 文件和 44 个头文件，并和原版、清单中的本地文件比对。141 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
 
 ```sh
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
@@ -3706,18 +3706,43 @@ tcc @/kolibrios/develop/tcc/build/weather.rsp -o /tmp0/1/weather.bin
 tcc @/kolibrios/develop/tcc/build/tinypy.rsp -o /tmp0/1/tp.bin
 tcc @/kolibrios/develop/tcc/build/shell.rsp -o /tmp0/1/shell.bin
 tcc @/kolibrios/develop/tcc/build/backy.rsp -o /tmp0/1/backy.bin
+tcc @/kolibrios/develop/tcc/build/libmaker.rsp -o /tmp0/1/maker.bin
+tcc @/kolibrios/develop/tcc/build/minizip.rsp -o /tmp0/1/minizip.bin
+tcc @/kolibrios/develop/tcc/build/miniunz.rsp -o /tmp0/1/miniunz.bin
 ```
 
 把文件名换成下表中的项目名，保留 `.rsp`。参数文件使用绝对路径，包含所需的编译选项、源码顺序和链接库，输出路径由调用者选择。
 
 | 类别 | 参数文件名，不含扩展名 |
 | --- | --- |
-| 工具链 | `clink`、`obj2def`、`tinybas`（1.0.4）、`tinybasic`（IL）、`tinypy` |
-| 系统与文件工具 | `shell`、`backy` |
+| 工具链 | `clink`、`obj2def`、`tinybas`（1.0.4）、`tinybasic`（IL）、`tinypy`、`libmaker` |
+| 系统与文件工具 | `shell`、`backy`、`minizip`、`miniunz` |
 | 应用及演示 | `graph`、`kmatrix`、`man2html`、`passwordgen`、`thashview`、`weather` |
 | 游戏 | `2048`、`flpybird`、`foxhunt` |
 
-`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译全部 16 个项目。检查 16 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 92 个原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 18 个项目。检查 19 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 98 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+
+### 原版归档工具与 zlib
+
+`libmaker.rsp` 直接编译原版 `tiny_libmaker.c`，归档成员名限 15 字节。SDK 中的增强版 `TINY_LIBMAKER.C` 仍可用于长文件名。MiniZip 和 MiniUnz 共用原版源码目录，两个参数文件均链接 `-lz`，在外部 C 文件中处理 64 位文件接口和 ZIP32 字段。当前仅验证 ZIP32，成员名应短于 256 字节，未支持 ZIP64 或 AES。
+
+开发盘带有 `libz.a`。以下第一条命令从原版 zlib 1.2.8 的 15 个 C 文件生成一个 ELF64 可重定位对象。第二条使用预装静态库，也可以将 `-lz` 换成刚生成的 `/tmp0/1/zlib.o`。
+
+```sh
+tcc @/kolibrios/develop/tcc/zlib/build.rsp -o /tmp0/1/zlib.o
+tcc /kolibrios/develop/tcc/zlib/selftest.c -lz -o /tmp0/1/ztest.bin
+/tmp0/1/ztest.bin /tmp0/1/test.gz
+```
+
+在宿主机运行以下检查，分别验证静态库生成、时间戳、原版归档工具、库重建及 ZIP 文件互通。
+
+```sh
+python3 -B tools/gen-ktcc-zlib.py --check
+python3 -B tests/stage2-desktop/check-ktcc-utime.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-original-libmaker.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-zlib.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-minizip.py --bin-dir build/fasm2
+```
 
 ### 原版入口与 64 位适配
 

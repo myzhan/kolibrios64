@@ -45,7 +45,7 @@
 
 ## 源码与清单覆盖
 
-以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1407 轮复验固定路径和快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
+以下数据按 64 位版 `7e0cc30e` 和原版 `8d5545ae7` 统计。第 1408 轮复验固定路径和快捷方式，数量不变。各行有重叠，单独跟踪，不计入验收分数。
 
 | 检查范围 | 匹配数 | 比例 | 缺口 |
 | --- | ---: | ---: | --- |
@@ -63,15 +63,17 @@
 
 ### 原版 C 源码直接编译
 
-在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1407 轮覆盖 16 个项目、92 个 C 文件和 39 个头文件。其中 130 个文件逐字节相同，Weather 只替换了注释中的示例密钥。另行比对 Clink、Obj2Def、TinyPy 和 Weather 所用 JSON 库的许可。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
+在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1408 轮覆盖 18 个应用与工具源码项目、98 个 C 文件和 44 个头文件。其中 141 个文件逐字节相同，Weather 只替换了注释中的示例密钥。另行比对 Clink、Obj2Def、TinyPy 和 Weather 所用 JSON 库的许可。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
 
-[批量编译测试](../tests/stage2-desktop/check-ktcc-recipes.py)用盘内参数文件编译 16 个项目，检查每个 C 输入都出现在依赖清单中。[Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
+[批量编译测试](../tests/stage2-desktop/check-ktcc-recipes.py)用盘内参数文件从 18 个项目编译 19 个独立程序，逐一检查原版 C 依赖。MiniZip 和 MiniUnz 共享一个源码目录。[Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
 
-本轮增加 [Backy](../tests/stage2-desktop/check-ktcc-backy.py)、[TinyPy](../tests/stage2-desktop/check-ktcc-tinypy.py) 和 [Shell](../tests/stage2-desktop/check-ktcc-shell.py)。新增 55 个原版 C 文件和 11 个头文件，全部与原版逐字节一致。64 位系统调用及数据宽度适配单独维护。三者均在 QEMU 中运行新编译的程序，保留原预装版本。Shell 的原安装路径已有操作记录，Backy 和 TinyPy 不在固定清单内。
+第 1407 轮增加 [Backy](../tests/stage2-desktop/check-ktcc-backy.py)、[TinyPy](../tests/stage2-desktop/check-ktcc-tinypy.py) 和 [Shell](../tests/stage2-desktop/check-ktcc-shell.py)。新增 55 个原版 C 文件和 11 个头文件，全部与原版逐字节一致。64 位系统调用及数据宽度适配单独维护。三者均在 QEMU 中运行新编译的程序，保留原预装版本。Shell 的原安装路径已有操作记录，Backy 和 TinyPy 不在固定清单内。
+
+第 1408 轮新增[原版 TinyCC 归档工具](../tests/stage2-desktop/check-ktcc-original-libmaker.py)和 [MiniZip 与 MiniUnz](../tests/stage2-desktop/check-ktcc-minizip.py)。这三个程序使用的 6 个 C 文件和 5 个头文件与原版逐字节相同。共享库 [zlib](../tests/stage2-desktop/check-ktcc-zlib.py) 单独统计，15 个 C 文件和 11 个头文件均与原版一致。客机重建的静态库与预装库逐字节一致，共 168,014 字节。
 
 ### 固定路径操作验收
 
-固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 98 项增加至 **100 项**，从 40.3% 升至 **41.2%**。未记录的 143 项中，141 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
+固定分母为 [PROGRAM-PATHS.csv](PROGRAM-PATHS.csv) 中的 243 个原版路径。在 QEMU 中从原路径启动并完成指定操作的记录由 100 项增加至 **103 项**，从 41.2% 升至 **42.4%**。未记录的 140 项中，138 项已映射，2 项缺安装产物。未记录表示下表没有按此口径验收的证据。已有的其他回归测试仍然有效。
 
 | 原版源码目录 | 已核对操作 | 覆盖率 | 未记录 |
 | --- | ---: | ---: | ---: |
@@ -79,7 +81,7 @@
 | fs | 8/8 | 100.0% | 0 |
 | emulator | 3/3 | 100.0% | 0 |
 | system | 35/35 | 100.0% | 0 |
-| network | 0/17 | 0.0% | 17 |
+| network | 3/17 | 17.6% | 14 |
 | media | 5/14 | 35.7% | 9 |
 | demos | 1/29 | 3.4% | 28 |
 | games | 2/52 | 3.8% | 50 |
@@ -87,7 +89,7 @@
 | testing | 0/8 | 0.0% | 8 |
 | other | 5/23 | 21.7% | 18 |
 | hd_load | 0/2 | 0.0% | 2 |
-| 合计 | 100/243 | 41.2% | 143 |
+| 合计 | 103/243 | 42.4% | 140 |
 
 | 记录版本 | 通过的本地专项 | 指定操作有记录 | 已映射待核对 | 未映射 | 本批新增记录 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -99,10 +101,11 @@
 | `8c3fc94e` | 48 | 96/243 | 145 | 2 | 2 |
 | `d039f984` | 50 | 98/243 | 143 | 2 | 2 |
 | `6d30b7f9` | 52 | 100/243 | 141 | 2 | 2 |
+| `a5e176a3` | 53 | 103/243 | 138 | 2 | 3 |
 
-上表按已通过的专项累计。第 1406 轮复验 Man2HTML、KMatrix、[TinyHashView](../tests/stage2-desktop/check-ktcc-thashview.py) 和 [Weather](../tests/stage2-desktop/check-ktcc-weather.py)。新增 2 项、移除 0 项，覆盖率提高 0.8 个百分点。
+上表按已通过的专项累计。第 1408 轮在有线网络专项中新增 3 项、移除 0 项，覆盖率提高 1.2 个百分点。
 
-运行 `python3 tools/porting-score.py --remaining --export-paths build/porting-paths.csv` 可导出全部 243 行记录。安装映射取自 CSV，操作记录取自以下五张明细表。
+运行 `python3 tools/porting-score.py --remaining --export-paths build/porting-paths.csv` 可导出全部 243 行记录。安装映射取自 CSV，操作记录取自以下六张明细表。
 
 每个路径只计一次。分类取原版源码目录，例如安装在 EMUL 下的 DGEN_OPEN 属于 `programs/fs/wrap_open`。同一程序需要多个专项时，须全部通过。每项只说明列出的行为，完整行为对照仍待验。
 
@@ -249,11 +252,21 @@
 
 FoxHunt 也通过了客机编译、胜负、重开和退出测试。原版固定路径表未收录该程序，因此分母和分子均不计它。[源码核查与复验方法](TESTING.md#原版-c-游戏在-64-位系统内编译)列出五个应用的适配范围。
 
+### 有线网络程序的原路径操作
+
+[有线网络测试](../tests/stage2-desktop/check-network-paths.py)在 QEMU e1000e 上加载 NEC8 配置，在启动网络程序前检查 DHCP 租约。测试盘不提供这三个程序的备用路径。真机自动获取地址仍需单独确认。
+
+| 路径 | 验证行为 | 结果 |
+| --- | --- | --- |
+| `/SYS/NETWORK/NETSTAT` | 核对 MAC、IP、掩码、网关、DNS 和 MTU，从配置按钮进入 NETCFG | 通过 |
+| `/SYS/NETWORK/NETCFG` | 按 F4 重新获取 DHCP 租约，确认后返回 | 通过 |
+| `/SYS/NETWORK/@ZEROCONF` | 检查连接通知和 reload 后的新 DHCP 交换，stop 后断网不再发出通知 | 通过 |
+
 ### 在同一版内核上复验原路径
 
 完成开发构建后，可运行 `python3 tools/check-develop-workflows.py --group all --bin-dir build/fasm2 --jobs 2`。默认从同级 `kolibrios` 仓库读取原版参考文件。指定其他目录时，将 `K64_KTCC_REFERENCE` 指向相同目录结构中的 `programs/develop/ktcc`，保留 `data/common` 下的对象和原版 libunicode 源码。测试不需要制作真机镜像。
 
-脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 17 个专项，`--group preferences` 跑 1 个联合专项，`--group extras` 跑 2 个专项，`--group utilities` 跑 3 个专项，`--group media-c` 跑 4 个专项，`--group games-c` 跑 2 个专项，`--group tools-c` 跑 4 个专项，`--group all` 跑全部 52 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
+脚本核对 CSV 中选定的源码目录，分别保存日志。默认只跑开发工具的 15 个专项。`--group files-emulators` 跑 4 个专项，`--group system` 跑 17 个专项，`--group preferences` 跑 1 个联合专项，`--group extras` 跑 2 个专项，`--group utilities` 跑 3 个专项，`--group media-c` 跑 4 个专项，`--group games-c` 跑 2 个专项，`--group tools-c` 跑 4 个专项，`--group network` 跑 1 个专项，`--group all` 跑全部 53 个专项。一个专项涉及多个路径时，只在整个专项通过后才计入。KolDbg 的两个专项都必须通过。任一专项失败即返回非零状态并列出该轮无法确认的路径。运行结果不会自动改写文档或给 v1 的应用组加分。
 
 ## 逐项验收记录
 
@@ -296,7 +309,7 @@ FoxHunt 也通过了客机编译、胜负、重开和退出测试。原版固定
 | 应用 | 网页与 FTP 服务 | 通过 | webview ftpd |
 | 应用 | 桌面外观、图标和快捷键 | 通过 | appearance icon-drag classic-hotkeys |
 | 应用 | 成组游戏交互抽验 | 通过 | tanks-rforces-fara lasertank-bomber stock-games |
-| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，100/243 有指定操作记录 |
+| 应用 | 原版固定路径逐项启动及主要操作 | 待验 | 手工，241/243 路径匹配，103/243 有指定操作记录 |
 | 应用 | 原版非固定安装目标逐项核对 | 待验 | 手工，简单 FASM 规则还有 10 个名称未匹配 |
 | 应用 | 原版配置、文件格式与跨程序调用逐项比对 | 待验 | 手工，缺完整行为矩阵 |
 | NEC8 | 真机经 Ventoy 进入桌面 | 通过 | 手工，用户反馈已启动并提供桌面照片 |

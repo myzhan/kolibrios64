@@ -87,7 +87,11 @@ TOOLS_C = {
     'ktcc-weather': ['WEATHER'],
     'ktcc-thashview': ['THASHVIEW'],
 }
+NETWORK = {
+    'network-paths': ['NETSTAT', 'NETCFG', '@ZEROCONF'],
+}
 GROUPS = {
+    'network': (('network',), NETWORK),
     'tools-c': (('other', 'demos'), TOOLS_C),
     'games-c': (('games',), GAMES_C),
     'media-c': (('cmm', 'media', 'other'), MEDIA_C),
@@ -97,8 +101,8 @@ GROUPS = {
     'files-emulators': (('fs', 'emulator'), FILES),
     'system': (('system',), SYSTEM),
     'preferences': (('cmm', 'media'), PREFERENCES),
-    'all': (('develop', 'fs', 'emulator', 'system', 'cmm', 'media', 'other', 'games', 'demos'),
-            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES, **EXTRAS, **UTILITIES, **MEDIA_C, **GAMES_C, **TOOLS_C}),
+    'all': (('develop', 'fs', 'emulator', 'system', 'cmm', 'media', 'other', 'games', 'demos', 'network'),
+            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES, **EXTRAS, **UTILITIES, **MEDIA_C, **GAMES_C, **TOOLS_C, **NETWORK}),
 }
 
 
