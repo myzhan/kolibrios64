@@ -89,6 +89,14 @@ int main(void) {
     add('!/third -c /main.c -o /thirdmain.o')
     add('/thirdmain.o /third.o -o /final.bin')
     add('!/final.bin', b'ELF64 result 42, long 8, pointer 8')
+    for name, arg, message in [('ex1','',b'Hello World'),('ex3',' 12',b'fib(12) = 144'),
+                               ('ex5','',b'Hello World')]:
+        path = SDK+'EXAMPLES/'+name.upper()+'.C'
+        extra[path] = files[path]
+        assert Path(files[path]).read_bytes() == (suite['REFERENCE']/'source/examples'/(name+'.c')).read_bytes()
+        add(f'!/third -c {path.lower()} -o /{name}.o')
+        add(f'/{name}.o -o /{name}.bin')
+        add(f'!/{name}.bin{arg}',message)
     results = suite['run_batch'](work, bin_dir, extra, [cmd for cmd,_,_ in cmds],memory=384)
     for (cmd, marker, status), (code, log) in zip(cmds,results,strict=True):
         assert code == status and marker in log, (cmd,code,log[-500:])
@@ -108,6 +116,7 @@ int main(void) {
     assert b'/input.h' in fs.read('/answer.d')
     assert fs.read('/test.bin') == fs.read('/merged.bin')
     print('PASS preprocess, -MD, direct and partial linking, native 64-bit execution and diagnostics')
+    print('PASS original ex1, ex3 and ex5 built by the third compiler and linked for K64')
     assert fs.read('/answer.o') == fs.read('/second.o') == fs.read('/third.o')
     assert fs.read('/self.o') == fs.read('/again.o')
     assert fs.read('/second') == fs.read('/third')

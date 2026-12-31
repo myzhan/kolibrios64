@@ -1,7 +1,31 @@
-/* Keep the original CLI, preprocessor, compiler and ELF writer together.
- * Adapt the x86-64 relocatable object boundary only. */
-#include "libtcc.c"
+/* Compile the same modules as libtcc.c's ONE_SOURCE build. Keep the
+ * codegen hook private to the original parser. */
+#include "tcc.h"
+#include "tccpp.c"
+
+/* C99 5.1.2.2.3: falling off the end of main returns zero. TinyCC
+ * resolves the explicit returns (rsym) immediately before the epilogue.
+ * Emit the zero first so all explicit returns jump over it. Compare
+ * the list itself, as many unrelated empty chains also have value 0. */
+static void resolve_jump_list(int chain, int returning)
+{
+    if (returning && (func_vt.t & VT_BTYPE) == VT_INT && !strcmp(funcname, "main")) {
+        vpushi(0);
+        gv(RC_IRET);
+        vpop();
+    }
+    gsym(chain);
+}
+#define gsym(chain) resolve_jump_list((chain), (void *)&(chain) == &rsym)
+#include "tccgen.c"
+#undef gsym
+
+#include "tccelf.c"
+#include "x86_64-gen.c"
+#include "tccasm.c"
+#include "i386-asm.c"
 #undef ONE_SOURCE
+#include "libtcc.c"
 
 /* TinyCC 0.9.26 aligns e_shoff to four bytes even for ELF64. Move just
  * the final section table, leaving all section offsets intact. */

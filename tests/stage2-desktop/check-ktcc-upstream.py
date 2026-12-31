@@ -82,7 +82,7 @@ def normalize(data, pp):
             if not pp or (line.strip() and not line.startswith(b'#'))]
 
 
-def check(work,bin_dir):
+def original_cases(work):
     sources = {'/18_include.h': UPSTREAM/'tests2/18_include.h'}
     cases = []
     for folder in ('tests2','pp'):
@@ -121,6 +121,11 @@ def check(work,bin_dir):
             status=int(b': error:' in expected or path.name=='63_local_enumerator_redefinition.c')
             cases.append((cmd,expected,status,pp))
     assert len(cases)==92
+    return sources, cases
+
+
+def check(work,bin_dir):
+    sources,cases=original_cases(work)
     sources['/vla_test.c']=UPSTREAM/'vla_test.c'
     cases.append(('-run vla_test.c',b'test1... success\ntest2... success\ntest3... success\n',0,False))
     extra=work/'fall.c'
