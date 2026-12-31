@@ -26,3 +26,7 @@ user/xdpk/units/*.pas -text -whitespace
 
 # Preserve original TCC inputs including CRLF and trailing whitespace.
 user/passwordgen/passwordgen.c -text -whitespace
+
+# Keep the supplied game sources in their original encoding and line endings.
+user/foxhunt/foxhunt.c -text -whitespace
+user/foxhunt/globals.h -text -whitespace
