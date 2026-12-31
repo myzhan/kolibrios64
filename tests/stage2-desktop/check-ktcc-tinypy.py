@@ -114,11 +114,13 @@ def graphics(work, bin_dir, files, binary, cache):
                 ui.wait('button down', lambda f: f[pos:pos+3] == bytes(c^255 for c in edge))
             finally:
                 monitor(art, 'mouse_button 0')
-        original['check_clicker'](ui, run, '/tp.bin /clicker.py', click)
+        # The guest-built interpreter compiles both scripts from source
+        # before drawing. Keep the normal event deadlines after first paint.
+        original['check_clicker'](ui, run, '/tp.bin /clicker.py', click, startup_timeout=90)
         print('PASS guest-built TinyPy, original Clicker, ksys window, two clicks and exit')
         run('/tp.bin /draw.py')
         pos = ((248+9)*1024+192+9)*3
-        ui.wait('cached import and SDL flip', lambda f: f[pos:pos+3] == bytes([199,43,72]))
+        ui.wait('cached import and SDL flip', lambda f: f[pos:pos+3] == bytes([199,43,72]), timeout=90)
         ui.key('a')
         ui.wait('pygame update', lambda f: f[pos:pos+3] == bytes([38,71,212]))
         ui.click(500,236)
