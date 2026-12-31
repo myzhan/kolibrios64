@@ -49,6 +49,29 @@ video_prepare_shuffle:
         cmova   r10d,eax
         lea     eax,[rsi+r10*8]
         mov     [video_shuffle_offset+r8],eax
+        ; For a reduction of at most 2:1 each quartet spans at most
+        ; seven pixels. Clamp the full VPERMD read even at the right edge.
+        ; Keep the SSSE3 table intact for workers without AVX2.
+        mov     eax,[video_logical_width]
+        cmp     eax,[video_gop_fit_width]
+        jbe     .masks
+        sub     eax,8
+        mov     edx,[video_gop_columns+r8*4]
+        cmp     eax,edx
+        cmova   eax,edx
+        lea     edx,[rax*4]
+        mov     [video_reduce_base+r8],edx
+        mov     ecx,r8d
+.index:
+        mov     edx,[video_gop_columns+rcx*4]
+        sub     edx,eax
+        cmp     edx,7
+        ja      .out
+        mov     [video_reduce_lane+rcx],dl
+        inc     ecx
+        test    cl,3
+        jnz     .index
+.masks:
         mov     ecx,r8d
 .lane:
         mov     eax,[video_gop_columns+rcx*4]
@@ -76,18 +99,17 @@ video_prepare_shuffle:
 .skip:
         ret
 
-; EAX permits AVX2 for horizontal enlargement or equal width. Each four
-; consecutive samples then span at most four source pixels. The plan
-; already clamps both windows, including the last group of an odd row.
+; EAX selects SSSE3 (0), AVX2 single-window shuffles (1), or AVX2
+; reduction (2). Plans clamp every load to the visible source row.
 ; Return R8D = 1 if a full eight-pixel AVX2 group ran, zero otherwise.
 ; R8D = first physical column, R9D = number of columns. R12 points at
-; the logical row. RDI advances through this worker's private row. Only
+; the logical row. RDI advances through the output row. Only
 ; the requested pixels are written, including when both edges are odd.
 video_shuffle_row:
         add     r9d,r8d
         mov     ecx,r8d
         lea     esi,[r8+3]
-        lea     r8d,[rax+rax]           ; 2 = eligible, 1 = wide group completed
+        lea     r8d,[rax+rax]           ; 2/4 = mode, 1 = wide group completed
         and     esi,not 3
         cmp     ecx,esi
         jne     .edge
@@ -103,6 +125,8 @@ video_shuffle_row:
         sub     esi,4
         cmp     ecx,esi
         jae     .quad
+        cmp     r8d,4
+        je      .reduce
         mov     r8d,1
 .pairs:
         mov     edx,[video_shuffle_offset+rcx]
@@ -118,11 +142,38 @@ video_shuffle_row:
         cmp     ecx,esi
         jb      .pairs
         ja      .tail
+        jmp     .quad
+.reduce:
+        ; One packed selector per column, two bounded windows. Each
+        ; permutation contributes one half and discards the other.
+        mov     r8d,1
+.reduce_pairs:
+        mov     edx,[video_reduce_base+rcx]
+        mov     eax,[video_reduce_base+rcx+4]
+        vpmovzxbd ymm10,qword [video_reduce_lane+rcx]
+        vpermd  ymm9,ymm10,[r12+rdx]
+        vpermd  ymm10,ymm10,[r12+rax]
+        vpblendd ymm9,ymm9,ymm10,0xf0
+        cmp     dword [video_gop_format],VIDEO_FMT_RGBX
+        jne     .reduced
+        vpshufb ymm9,ymm9,[video_avx2_shuffle]
+.reduced:
+        vmovdqu [rdi],ymm9
+        add     rdi,32
+        add     ecx,8
+        cmp     ecx,esi
+        jb      .reduce_pairs
+        ja      .tail
 .quad:
         mov     edx,[video_shuffle_offset+rcx]
         shr     edx,1
         vmovdqu xmm9,[r12+rdx]
         vpshufb xmm9,xmm9,dqword [video_shuffle_low+rcx*4]
+        jnc     .store_quad
+        vmovdqu xmm10,[r12+rdx+16]
+        vpshufb xmm10,xmm10,dqword [video_shuffle_high+rcx*4]
+        vpor    xmm9,xmm9,xmm10
+.store_quad:
         vmovdqu [rdi],xmm9
         add     rdi,16
         add     ecx,4

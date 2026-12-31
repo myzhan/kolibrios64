@@ -212,6 +212,9 @@ assert VIDEO_SCANOUT_COLUMNS mod 4 = 0
 video_shuffle_offset    rd VIDEO_SCANOUT_COLUMNS/4
 video_shuffle_low       rd VIDEO_SCANOUT_COLUMNS
 video_shuffle_high      rd VIDEO_SCANOUT_COLUMNS
+; Shrinking never needs more output columns than the logical desktop.
+video_reduce_base       rd DISPLAY_MAX_WIDTH/4
+video_reduce_lane       rb DISPLAY_MAX_WIDTH
 ; Inverse projection of logical pixel boundaries, including the far edge.
 video_gop_edge_x:       rd DISPLAY_MAX_WIDTH+1
 video_gop_edge_y:       rd DISPLAY_MAX_HEIGHT+1

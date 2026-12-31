@@ -125,8 +125,8 @@ video_scan_range:
         video_enter
         ; This path also runs before OSXSAVE and without a shuffle plan.
         ; Keep the full YMM register private to the stripe, including APs.
-        sub     rsp,48
-        mov     dword [rsp+32],0         ; available, used, single-window groups
+        sub     rsp,80
+        mov     dword [rsp+32],0         ; available, used, AVX2 sampling mode
         mov     qword [rsp+40],0         ; optional exact 2x shuffle mask
         cmp     byte [app_tasks_ready],0
         je      .narrow
@@ -134,9 +134,11 @@ video_scan_range:
         je      .narrow
         mov     byte [rsp+32],1
         vmovdqu [rsp+48],ymm9
+        vmovdqu [rsp+80],ymm10
         mov     eax,[video_logical_width]
         cmp     eax,[video_gop_fit_width]
-        setbe   byte [rsp+34]
+        seta    byte [rsp+34]
+        inc     byte [rsp+34]            ; 1 = expand/equal, 2 = reduce
         add     eax,eax
         cmp     eax,[video_gop_fit_width]
         jne     .narrow
@@ -278,6 +280,10 @@ video_scan_range:
         mov     rdi,[rsp+24]
         cmp     byte [video_scan_task],VIDEO_SCAN_SHUFFLE
         jne     .scalar
+        ; A projected row with a single consumer needs no staging.
+        ; Keep scratch for repeated rows: never read back from MMIO.
+        cmp     eax,1
+        cmove   rdi,r11
         mov     rsi,[rsp+40]
         test    rsi,rsi
         jz      .shuffle
@@ -301,6 +307,8 @@ video_scan_range:
         call    video_shuffle_row
         or      [rsp+33],r8b
 .shuffled:
+        cmp     dword [rsp+4],1
+        je      .resume
         mov     r8,[rsp+24]
         jmp     .copy
 .scalar:
@@ -381,12 +389,13 @@ video_scan_range:
         cmp     byte [rsp+32],0
         je      .restore
         vmovdqu ymm9,[rsp+48]
+        vmovdqu ymm10,[rsp+80]
         cmp     byte [rsp+33],0
         je      .restore
         mov     byte [video_frame_avx2_used],1
 .restore:
         mov     eax,[rsp+16]
-        add     rsp,48
+        add     rsp,80
         video_leave
         mov     r14d,eax
         ret

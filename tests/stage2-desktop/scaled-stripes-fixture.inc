@@ -78,10 +78,9 @@ fixture_scaled:
         jnz     .bad
 .passes:
         mov     r15d,4
-        mov     eax,[video_gop_width]
-        cmp     eax,[video_logical_width]
-        jbe     .again
-        inc     r15d                     ; second dense enlargement with AVX2
+        cmp     byte [rsp+33],0
+        je      .again
+        inc     r15d                     ; dense AVX2 pass for every shuffle plan
 .again:
         mov     byte [video_avx2],0
         cmp     r15d,5
@@ -150,11 +149,18 @@ fixture_scaled:
         mov     dword [fixture_shuffle_pixels],0
         mov     dword [fixture_double_columns],0
         mov     dword [fixture_wide_columns],0
+        mov     dword [fixture_reduce_columns],0
+        mov     dword [fixture_direct_pixels],0
+        vpcmpeqd ymm10,ymm10,ymm10
+        vpslld  ymm10,ymm10,24
         vpcmpeqd ymm9,ymm9,ymm9
         pcmpeqd xmm0,xmm0
         pxor    xmm1,xmm1
         call    video_gop_update
         sfence
+        vpmovmskb eax,ymm10
+        cmp     eax,0x88888888
+        jne     .bad
         vpmovmskb eax,ymm9
         cmp     eax,-1
         jne     .bad
@@ -172,6 +178,25 @@ fixture_scaled:
         jne     .bad
         cmp     dword [fixture_double_columns],0
         jne     .bad
+        mov     eax,[video_logical_width]
+        cmp     eax,[video_gop_width]
+        jbe     .expand
+        cmp     dword [fixture_wide_columns],0
+        jne     .bad
+        cmp     dword [fixture_reduce_columns],0
+        je      .bad
+        cmp     dword [fixture_direct_pixels],0
+        je      .bad
+        cmp     dword [video_gop_width],512
+        jne     .count_bytes
+        cmp     dword [fixture_reduce_columns],80*3*384
+        jne     .bad
+        cmp     dword [fixture_direct_pixels],80*3*384
+        jne     .bad
+        jmp     .count_bytes
+.expand:
+        cmp     dword [fixture_reduce_columns],0
+        jne     .bad
         mov     eax,[fixture_wide_columns]
         test    eax,eax
         jz      .bad
@@ -187,6 +212,8 @@ fixture_scaled:
         jne     .bad
         jmp     .count_bytes
 .double:
+        cmp     dword [fixture_direct_pixels],0
+        jne     .bad
         cmp     dword [fixture_wide_columns],0
         jne     .bad
         cmp     dword [fixture_double_columns],160*3*2*768
@@ -288,9 +315,8 @@ fixture_scaled:
         jnz     .again
         ; Three dense XOR passes leave one pattern in the live VMODE
         ; canvas. Undo it before the next seed without submitting damage.
-        mov     eax,[video_gop_width]
-        cmp     eax,[video_logical_width]
-        ja      .dense
+        cmp     byte [rsp+33],0
+        jne     .dense
 .next_mode:
         lea     rax,[.scaled_modes-20]
         cmp     rbx,rax
@@ -345,12 +371,20 @@ fixture_scaled:
 ; sparsely damaged frame). A masked-out byte must not cause a load
 ; outside the visible row even if allocation padding would hide it.
 .check_loads:
-        mov     ecx,[video_gop_width]
+        mov     ecx,[video_gop_fit_width]
         and     ecx,not 3
         mov     edi,[video_logical_width]
         shl     edi,2
 .group:
         sub     ecx,4
+        mov     edx,[video_logical_width]
+        cmp     edx,[video_gop_fit_width]
+        jbe     .check_quad
+        mov     edx,[video_reduce_base+rcx]
+        add     edx,32
+        cmp     edx,edi
+        ja      .invalid
+.check_quad:
         mov     edx,[video_shuffle_offset+rcx]
         shr     edx,1
         sbb     eax,eax
@@ -553,8 +587,114 @@ fixture_scaled:
         dd 2048,1536,2064,VIDEO_FMT_BGRX,1024
         dd 2048,1536,2064,VIDEO_FMT_RGBX,1024
         dd 997,743,1013,VIDEO_FMT_BGRX,1024
+        dd 512,384,525,VIDEO_FMT_RGBX,1024
         dd 511,311,520,VIDEO_FMT_RGBX,1024
         dd 1023,768,1041,VIDEO_FMT_RGBX,1023
 .starts dd 864,0,416
 .ok db 'FRACTIONAL-AVX2-OK',13,10,'SCALED-AVX2-OK',13,10,'SCALED-STRIPES-OK',13,10,'SHUFFLE-ROWS-OK',13,10,0
 .fail db 'SCALED-STRIPES-FAIL',13,10,0
+
+; Use the first 4K seed before the regular renderer installs the requested
+; viewport. The scratch shadow is disposable. Leave the live desktop intact.
+fixture_reduce_4k:
+        cmp     byte [fixture_scale_checked],1
+        jne     .skip
+        cmp     byte [.checked],0
+        jne     .skip
+        cmp     dword [video_logical_width],3840
+        jne     .skip
+        cmp     dword [video_logical_height],2160
+        jne     .skip
+        cmp     dword [video_gop_pitch],3840
+        jne     .skip
+        cmp     byte [video_avx2],1
+        jne     .skip
+        mov     byte [.checked],1
+        video_enter
+        sub     rsp,64
+        mov     al,[video_gop_viewport]
+        mov     [rsp+48],al
+        mov     al,[video_gop_present_kind]
+        mov     [rsp+49],al
+        mov     al,[video_frame_avx2_used]
+        mov     [rsp+50],al
+        mov     eax,[video_frame_helpers]
+        mov     [rsp+52],eax
+        mov     rax,[video_frame_bytes]
+        mov     [rsp+56],rax
+        mov     byte [video_gop_viewport],GOP_VIEW_SAFE
+        mov     byte [video_gop_present_kind],1
+        mov     dword [video_frame_helpers],0
+        mov     r12,[video_gop_va]
+        mov     r13,[video_shadow_ptr]
+        mov     r8,r13
+        call    fixture_scaled.reference
+        call    video_gop_seed
+        cmp     dword [video_gop_fit_width],3456
+        jne     .bad
+        cmp     dword [video_gop_fit_height],1944
+        jne     .bad
+        call    fixture_scaled.check_loads
+        jc      .bad
+        ; Make every source pair dirty, but start from black margins.
+        cld
+        mov     rdi,r12
+        mov     ecx,3840*2160/2
+        xor     eax,eax
+        rep     stosq
+        mov     rdi,r13
+        mov     ecx,3840*2160/2
+.invert:
+        not     qword [rdi]
+        add     rdi,8
+        dec     ecx
+        jnz     .invert
+        mov     dword [fixture_scaled_pixels],0
+        mov     dword [fixture_direct_pixels],0
+        mov     dword [fixture_reduce_columns],0
+        call    video_gop_update
+        mfence
+        cmp     dword [fixture_direct_pixels],3456*1944
+        jne     .bad
+        cmp     dword [fixture_scaled_pixels],3456*1944
+        jne     .bad
+        cmp     dword [fixture_reduce_columns],3456*1944
+        jne     .bad
+        cmp     dword [video_frame_helpers],0
+        je      .bad
+        mov     rsi,[video_canvas_ptr]
+        mov     rdi,r13
+        mov     ecx,3840*2160/2
+        repe    cmpsq
+        jne     .bad
+        mov     r8,r13
+        call    fixture_scaled.reference
+        mov     rdi,r12
+        mov     rsi,r13
+        mov     ecx,3840*2160/2
+        repe    cmpsq
+        jne     .bad
+        lea     rsi,[.ok]
+        jmp     .report
+.bad:
+        lea     rsi,[.fail]
+.report:
+        call    com1_puts
+        mov     al,[rsp+48]
+        mov     [video_gop_viewport],al
+        mov     al,[rsp+49]
+        mov     [video_gop_present_kind],al
+        mov     al,[rsp+50]
+        mov     [video_frame_avx2_used],al
+        mov     eax,[rsp+52]
+        mov     [video_frame_helpers],eax
+        mov     rax,[rsp+56]
+        mov     [video_frame_bytes],rax
+        mov     byte [video_gop_seeded],0
+        add     rsp,64
+        video_leave
+.skip:
+        ret
+.checked db 0
+.ok db 'REDUCE-4K-OK',13,10,0
+.fail db 'REDUCE-4K-FAIL',13,10,0

@@ -227,7 +227,7 @@ def check(work, bin_dir):
 .ready:
         mov     eax,ebx'''),
         ('drivers/video/gop-framebuffer.inc', '.seed:',
-         '.seed:\n        sub     rsp,40\n        mov     byte [fixture_check_parallel],1\n        call    fixture_compose\n        call    fixture_scale_4k\n        call    fixture_scaled\n        mov     byte [fixture_check_parallel],0\n        add     rsp,40'),
+         '.seed:\n        sub     rsp,40\n        mov     byte [fixture_check_parallel],1\n        call    fixture_compose\n        call    fixture_scale_4k\n        call    fixture_reduce_4k\n        call    fixture_scaled\n        mov     byte [fixture_check_parallel],0\n        add     rsp,40'),
         (ggtt, 'call    pci_cfg_read', 'mov     eax,0x80'),
         (ggtt, 'mov     r14,CFL_GTT_VA', '''lea     r14,[fixture_gtt]
         cmp     qword [rsp+112],0x898000
@@ -274,6 +274,22 @@ def check(work, bin_dir):
         # Count stores at the physical copy, separately from logical damage.
         ('video/gop-update.inc', '        mov     ecx, [rsp]\n        rep     movsd',
          '        mov     ecx, [rsp]\n        lock add [fixture_scaled_pixels],ecx\n        rep     movsd'),
+        # The other destination is the final row itself. Count actual
+        # bytes advanced, including the unaligned leading and trailing pixels.
+        ('video/gop-update.inc', '.shuffled:', '''.shuffled:
+        cmp     dword [rsp+4],1
+        jne     @f
+        mov     rax,rdi
+        sub     rax,r11
+        shr     rax,2
+        lock add [fixture_direct_pixels],eax
+        lock add [fixture_scaled_pixels],eax
+@@:'''),
+        ('video/gop-shuffle.inc', '.reduce_pairs:', '''        lea     eax,[rsi+4]
+        sub     eax,ecx
+        and     eax,-8
+        lock add [fixture_reduce_columns],eax
+.reduce_pairs:'''),
         # Fold per-stripe comparison counts only after each worker completes.
         ('video/gop-update.inc', '.narrow:', '.narrow:\n        mov     dword [rsp+36],0'),
         ('video/gop-update.inc', '.wide_find:', '.wide_find:\n        inc     dword [rsp+36]'),
@@ -526,6 +542,8 @@ fixture_upload_root dq 0
 fixture_upload_leaves dd 0
 align 4
 fixture_scaled_pixels dd 0
+fixture_reduce_columns dd 0
+fixture_direct_pixels dd 0
 fixture_double_columns dd 0
 fixture_wide_columns dd 0
 fixture_scaled_vectors dd 0
@@ -886,10 +904,12 @@ fixture_regs rb 0xc5000'''),
             raise AssertionError(trace.split(b'SCALED-STRIPES-FAIL')[0][-200:])
         assert b'SCALED-STRIPES-OK' in trace, trace[-700:]
         assert b'SHUFFLE-ROWS-OK' in trace, trace[-700:]
+        assert b'REDUCE-4K-OK' in trace and b'REDUCE-4K-FAIL' not in trace, trace[-1000:]
+        print('PASS 3840x2160 Safe Area, 6718464 direct AVX2 pixels, zero staged copies, full output and shadow parity')
         assert b'FRACTIONAL-AVX2-OK' in trace, trace[-700:]
         print('PASS 3840 BGRX and 2880 RGBX column maps, 1382400 and 1032192 AVX2 columns')
         assert b'SCALED-AVX2-OK' in trace, trace[-700:]
-        print('PASS scaled AVX2 and fallback, 98304 clean comparisons, 737280 duplicated columns per format and YMM9')
+        print('PASS scaled AVX2 and fallback, 98304 clean comparisons, 737280 duplicated columns per format, 2:1 and fractional reduction, YMM9/YMM10')
         print('PASS SSSE3 and scalar parity, edge clamps, padded pitch, XMM preservation and 737280 vector pixels per 2x pass')
         assert b'NATIVE-MASKS-OK' in trace, trace[-700:]
         assert b'RGBX-MASKS-OK' in trace, trace[-700:]
