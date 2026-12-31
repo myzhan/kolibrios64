@@ -134,6 +134,7 @@ jobs:
             /programs/demos/plasma/plasma.asm
             /programs/develop/examples/template/template.asm
             /contrib/sdk/sources/libpng/
+            /programs/media/unrtf/
             /contrib/sdk/sources/zlib/
             /programs/fs/minizip/
             /programs/develop/ktcc/source/win32/tools/tiny_libmaker.c

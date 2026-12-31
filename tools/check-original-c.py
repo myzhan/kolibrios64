@@ -44,6 +44,9 @@ ORIGINALS = (
     ('develop/scc', SDK+'SCC/', 'cc1.c cc2.c cc3.c cc4.c GETARG.C cc.h NOTICE.H'),
     ('contrib/toolchain/avra/src', SDK+'AVRA/', 'avra.c device.c parser.c expr.c mnemonic.c directiv.c macro.c '
                                             'file.c map.c coff.c args.c stdextra.c args.h avra.h coff.h device.h misc.h'),
+    ('media/unrtf', SDK+'UNRTF/', 'attr.c attr.h convert.c convert.h defs.h error.c error.h hash.c hash.h html.c html.h '
+                                   'latex.c latex.h main.c main.h malloc.c malloc.h output.c output.h parse.c parse.h '
+                                   'ps.c ps.h text.c text.h util.c util.h vt.c vt.h word.c word.h wpml.c wpml.h'),
     ('fs/minizip', SDK+'MINIZIP/', 'minizip.c miniunz.c zip.c unzip.c ioapi.c zip.h unzip.h ioapi.h crypt.h'),
     ('develop/backy', SDK+'BACKY/', 'Backy.c Backy_lang.h Backy_lib.h'),
     ('develop/tinypy', SDK+'TINYPY/', 'std_modules/bitwise/bitwise.c std_modules/bitwise/init.c '
