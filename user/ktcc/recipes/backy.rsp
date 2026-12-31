@@ -1,0 +1,4 @@
+-Werror
+-include
+/kolibrios/develop/tcc/backy/k64.h
+/kolibrios/develop/tcc/backy/backy.c

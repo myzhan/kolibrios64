@@ -27,6 +27,7 @@ ORIGINALS = (
     ('other/man2html', SDK+'MAN2HTML/', 'man2html.c abbrev.c cgibase.c strdefs.c defs.h'),
     ('other/Weather', SDK+'WEATHER/', 'weather.c json/json.c json/json.h'),
     ('other/TinyHashView', SDK+'THASHVIEW/', 'thashview.c'),
+    ('develop/backy', SDK+'BACKY/', 'Backy.c Backy_lang.h Backy_lib.h'),
 )
 
 

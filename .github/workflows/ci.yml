@@ -179,6 +179,9 @@ jobs:
             /programs/other/Weather/weather.c
             /programs/other/Weather/json/
             /programs/other/TinyHashView/thashview.c
+            /programs/develop/backy/Backy.c
+            /programs/develop/backy/Backy_lang.h
+            /programs/develop/backy/Backy_lib.h
             /programs/media/qr_tool/qr_tool.c
             /programs/develop/ktcc/libc.obj/samples/clayer/msgbox.c
             /programs/develop/ktcc/libc.obj/samples/clayer/boxlib.c

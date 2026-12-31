@@ -43,3 +43,4 @@ user/clink/upstream/** -text -whitespace
 user/obj2def/upstream/** -text -whitespace
 user/weather/upstream/** -text -whitespace
 user/thashview/upstream/** -text -whitespace
+user/backy/upstream/** -text -whitespace
