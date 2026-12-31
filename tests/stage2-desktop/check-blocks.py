@@ -1,19 +1,39 @@
 #!/usr/bin/env python3
-"""Follow the stock Blocks panel link through Files to the native BJS renderer."""
+"""Follow the stock Blocks panel link through Eolite to the native BJS renderer."""
 import argparse
 from pathlib import Path
 import runpy
 from zlib import crc32
 
 h = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
+matches = runpy.run_path(str(Path(__file__).with_name('check-mp3info.py')))['matches']
 
 
 def check(art):
     d = h['Desktop'](art)
     h['open_additional_panel'](d)
     h['launch_additional_app'](d, 'Blocks')
-    files = lambda f: h['pixels'](f,[(322,347),(322,393)])==((24,37,50),(48,75,101))
-    d.wait('Files at Blocks/models', files)
+
+    def model_list(frame, row):
+        if not h['runtime']['caption_at'](frame, 'Eolite File Manager 5.34', 108, 34):
+            return False
+        start = 3*((112+19*row)*1024+310)
+        return frame[start:start+800].count(bytes.fromhex('92b1d9')) > 190
+
+    # Eolite lists the parent directory first. Verify the full path from
+    # the selected row's property sheet before following its association.
+    d.wait('Eolite parent row', lambda f:model_list(f,0))
+    d.key('down')
+    d.wait('first BJS row', lambda f:model_list(f,1))
+    d.key('f1')
+    model = '/kolibrios/3D/blocks/models/model_8911_bird.bjs'
+
+    def properties(f):
+        return matches(f,119,255,model,bytes.fromhex('e9edf2'),bytes.fromhex('263b4c'))
+
+    d.wait('Bird model properties',properties)
+    d.key('esc')
+    d.wait('model selection restored',lambda f:model_list(f,1) and not properties(f))
     d.key('ret')
     d.move(900,690)
 
@@ -54,8 +74,8 @@ def check(art):
     d.move(900,690)
     observe('restore view after resize',lambda s:s==initial)
     d.key('esc')
-    d.wait('return to models', files)
-    print('PASS Blocks APP+, BJS association, rotation, assembly steps and level control')
+    d.wait('return to models', lambda f:model_list(f,1))
+    print('PASS Blocks APP+, Eolite bird model selection, BJS association, rotation, assembly steps and level control')
 
 
 if __name__=='__main__':
