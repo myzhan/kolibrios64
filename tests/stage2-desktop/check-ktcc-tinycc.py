@@ -39,7 +39,8 @@ def elf_text(data, bits, kind):
 
 def check(work, bin_dir):
     files = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
-    extra = {p: v for p,v in files.items() if p.startswith(BASE) or p in (BUILD+'TINYCC.RSP',BUILD+'I386.RSP')}
+    extra = {p: v for p,v in files.items() if p.startswith((BASE,SDK+'LIBMAKER/')) or p in
+             (BUILD+'TINYCC.RSP',BUILD+'I386.RSP',BUILD+'LIBMAKER.RSP',SDK+'LIB/LIBC.A')}
     for name, body in {
         'input.h': '#define BASE 40\n',
         'answer.c': '#include "input.h"\nlong answer(long add) { return BASE + add; }\n',
@@ -52,6 +53,23 @@ int main(void) {
     return n == 42 && sizeof(long) == 8 ? 0 : 1;
 }
 ''',
+        'large.c': r'''#include <stdio.h>
+static char data[5*1024*1024];
+static const char *label = "large";
+int main(void) {
+    data[sizeof(data)-1] = 37;
+    printf("%s %d %d\n",label,data[0],data[sizeof(data)-1]);
+    return 0;
+}
+''',
+        'args.c': r'''#include <stdio.h>
+int main(int n, char **v) {
+    if(n!=3 || v[n]) return 1;
+    printf("%s <%s> <%s>\n",v[0],v[1],v[2]);
+    return 23;
+}
+''',
+        'missing.c': 'extern int missing(void); int main(void) {return missing();}\n',
         'width.c': 'int width(void) {return sizeof(long)+sizeof(void *);}\n',
         'bad.c': 'int broken(void) { return unknown_name; }\n',
         'start.s': '.text\n.globl _start\n_start:\n mov $42,%eax\n ret\n',
@@ -79,15 +97,28 @@ int main(void) {
     add('/both.o -o /merged.bin')
     add('!/merged.bin', b'ELF64 result 42, long 8, pointer 8')
     add('!/cc64 -c /bad.c -o /bad.o', b'unknown_name', 1)
+    add('!/cc64 /main.c /answer.c -MD -o /direct.bin')
+    add('!/direct.bin', b'ELF64 result 42, long 8, pointer 8')
+    add('!/cc64 /missing.c -o /direct.bin', b"undefined symbol 'missing'", 1)
+    add('!/direct.bin', b'ELF64 result 42, long 8, pointer 8')
+    add('!/cc64 /main.c /answer.c -o /./MAIN.C', b'output would replace input', 1)
+    add('!/cc64 /large.c -o /large.bin')
+    add('!/large.bin', b'large 0 37')
+    add('!/cc64 -run /args.c "hi you" ""', b'/args.c <hi you> <>', 23)
+    add('!/cc64 -o /direct.bin -run /args.c', b'-run cannot be combined', 1)
+    add('!/cc64 -run /bad.c', b'unknown_name', 1)
     root = BASE.lower()
     build = f'-DONE_SOURCE -I{root}k64 -I{root} -c {root}k64/driver.c'
     for driver, obj, binary in [('cc64','self','second'),('second','again','third')]:
         add(f'!/{driver} {build} -o /{obj}.o')
-        add(f'/{obj}.o -lm -o /{binary}')
+        # No installed KTCC command between the first build and generation 3.
+        add(f'!/{driver} @{BUILD.lower()}tinycc.rsp -o /{binary}')
         add(f'!/{binary} -v', b'0.9.26 (x86-64')
         add(f'!/{binary} -c /answer.c -o /{binary}.o')
     add('!/third -c /main.c -o /thirdmain.o')
-    add('/thirdmain.o /third.o -o /final.bin')
+    add(f'!/third @{BUILD.lower()}libmaker.rsp -o /maker')
+    add('!/maker rcs /libanswer.a /third.o')
+    add('!/third /thirdmain.o -L/ -lanswer -o /final.bin')
     add('!/final.bin', b'ELF64 result 42, long 8, pointer 8')
     for name, arg, message in [('ex1','',b'Hello World'),('ex3',' 12',b'fib(12) = 144'),
                                ('ex5','',b'Hello World')]:
@@ -95,7 +126,7 @@ int main(void) {
         extra[path] = files[path]
         assert Path(files[path]).read_bytes() == (suite['REFERENCE']/'source/examples'/(name+'.c')).read_bytes()
         add(f'!/third -c {path.lower()} -o /{name}.o')
-        add(f'/{name}.o -o /{name}.bin')
+        add(f'!/third /{name}.o -o /{name}.bin')
         add(f'!/{name}.bin{arg}',message)
     results = suite['run_batch'](work, bin_dir, extra, [cmd for cmd,_,_ in cmds],memory=384)
     for (cmd, marker, status), (code, log) in zip(cmds,results,strict=True):
@@ -117,6 +148,15 @@ int main(void) {
     assert fs.read('/test.bin') == fs.read('/merged.bin')
     print('PASS preprocess, -MD, direct and partial linking, native 64-bit execution and diagnostics')
     print('PASS original ex1, ex3 and ex5 built by the third compiler and linked for K64')
+    assert fs.read('/direct.bin').startswith(b'K64APP01')
+    assert fs.read('/main.c') == (work/'main.c').read_bytes()
+    assert b'/input.h' in fs.read('/direct.d')
+    assert not any(e.name.upper().endswith('.TMP') for e in fs.readdir('/'))
+    large = fs.read('/large.bin')
+    assert large.startswith(b'K64APP01') and len(large) < 2**21
+    assert struct.unpack_from('<I',large,8)[0] == 48
+    assert struct.unpack_from('<I',large,44)[0] >= 5*1024*1024
+    print('PASS direct executable link, native -run, large BSS, error recovery and rebuilt LibMaker')
     assert fs.read('/answer.o') == fs.read('/second.o') == fs.read('/third.o')
     assert fs.read('/self.o') == fs.read('/again.o')
     assert fs.read('/second') == fs.read('/third')

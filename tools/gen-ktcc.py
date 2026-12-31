@@ -1347,7 +1347,7 @@ static void k64_atomic_assign(int op, int post);
 #endif
 #define PUB_FUNC static
 ''')
-    for f in ('platform.h','platform.c','main.c','object.c','def.c','module.c','host.h','strntold.c'):
+    for f in ('platform.h','platform.c','main.c','image.h','run.h','object.c','def.c','module.c','host.h','strntold.c'):
         shutil.copyfile(app/f,d/f)
     frontend = root/'user/cmm_compiler'
     shutil.copyfile(frontend/'frontend.c',d/'frontend.c')
@@ -1803,7 +1803,7 @@ include 'startup.inc'
                    env=dict(os.environ,INCLUDE=str(fork/'include')),cwd=d,check=True)
     sdk_library('tcc1',{'conversions':conversions},['alloca.o'])
     shutil.copytree(app/'source',d/'compiler')
-    for name in ('platform.h','platform.c','main.c','object.c','def.c','module.c','embed.c'):
+    for name in ('platform.h','platform.c','main.c','image.h','run.h','object.c','def.c','module.c','embed.c'):
         shutil.copyfile(app/name,d/'compiler'/name)
     shutil.copyfile(app/'source/libtcc.h',d/'include/libtcc.h')
     sdk_library('tcc',{'embed':'#include "compiler/embed.c"\n'})

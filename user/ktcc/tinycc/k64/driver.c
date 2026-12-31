@@ -27,6 +27,8 @@ static void resolve_jump_list(int chain, int returning)
 #undef ONE_SOURCE
 #include "libtcc.c"
 
+#include "link.h"
+
 /* TinyCC 0.9.26 aligns e_shoff to four bytes even for ELF64. Move just
  * the final section table, leaving all section offsets intact. */
 static int align_table(const char *name)
@@ -55,6 +57,7 @@ static int align_table(const char *name)
 
 static int output_object(TCCState *s, const char *name)
 {
+    if (native_target(s)) return link_program(s, name, NULL);
     if (s->output_type != TCC_OUTPUT_OBJ || s->output_format != TCC_OUTPUT_FORMAT_ELF)
         return tcc_output_file(s, name);
     for (int i = 1; i < s->nb_sections; i++) {
@@ -96,5 +99,10 @@ static int output_object(TCCState *s, const char *name)
     return 0;
 }
 
+/* Enable only the CLI's run dispatch. Upstream tccrun.c targets a
+ * different process ABI, so native execution is handled in link.h. */
+#define TCC_IS_NATIVE
+#define tcc_run run_program
+#define tcc_set_output_type configure_output
 #define tcc_output_file output_object
 #include "tcc.c"

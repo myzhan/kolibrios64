@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the original tests via the original compiler's ELF64 objects and the K64 linker."""
+"""Run the original tests through both native -run and the separate ELF64 object link."""
 import argparse
 from pathlib import Path
 import runpy
@@ -14,7 +14,7 @@ def check(work, bin_dir):
     sources, cases = suite['original_cases'](work)
     files = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
     recipe = SDK+'BUILD/TINYCC.RSP'
-    sources.update((p,v) for p,v in files.items() if p.startswith(SDK+'TINYCC/') or p == recipe)
+    sources.update((p,v) for p,v in files.items() if p.startswith(SDK+'TINYCC/') or p == recipe or p == SDK+'LIB/LIBC.A')
     commands = ['@'+recipe.lower()+' -o /tinycc']
     spans = []
     for i,(cmd,expected,status,pp) in enumerate(cases):
@@ -30,6 +30,14 @@ def check(work, bin_dir):
             if b': error:' not in expected:
                 commands += [f'/case{i}.o -o /case{i}.bin', f'!/case{i}.bin {args}'.rstrip()]
         spans.append((start,len(commands)))
+    # Keep the original cross-link checks. The second path compiles,
+    # links and runs directly through the unmodified upstream command line.
+    for i,(cmd,_,_,pp) in enumerate(cases):
+        if not pp:
+            start = len(commands)
+            commands.append('!/tinycc '+cmd)
+            spans.append((start,len(commands)))
+    cases = cases + [case for case in cases if not case[-1]]
     results = suite['run_batch'](work,bin_dir,sources,commands,memory=256)
     assert results[0][0]==0, results[0]
     errors=[]
@@ -45,7 +53,7 @@ def check(work, bin_dir):
             errors.append(cmd)
             break
     assert not errors,errors
-    print('PASS original TinyCC x86-64 code generation, 79 tests2 and 13 pp, K64 final link')
+    print('PASS original TinyCC x86-64 code generation, 79 tests2 via both native -run and KTCC ELF link, 13 pp')
 
 
 if __name__ == '__main__':
