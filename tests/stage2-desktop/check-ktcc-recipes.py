@@ -45,6 +45,8 @@ def check(work, bin_dir, tinycc=False):
                     'LOPCODES LPARSER LSTATE LSTRING LTABLE LTM LUNDUMP LVM LZIO LUAC')
             projects['LUAC'] = [folder+n+'.C' for n in core.split()]
             assert set(inputs) == set(projects[name]+projects['LUAC'])
+        elif name == 'LIBOPENJPEG':
+            projects['OPJLUTS'] = inputs
         elif name == 'LIBVORBIS':
             samples = {'VDECODE':'DECODER', 'VENCODE':'ENCODER', 'VCHAIN':'CHAINING',
                        'VSEEK':'SEEKING', 'VFILE':'VORBISFILE'}

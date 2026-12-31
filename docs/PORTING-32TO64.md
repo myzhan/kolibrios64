@@ -11801,3 +11801,7 @@ x86-64 TinyCC 的 `-shared` 复用安装版 KTCC 的 K64LIB03 写入器、重定
 ## 1421. 在客机重建 OpenJPEG 1.4.0
 
 [OpenJPEG 专项](../tests/stage2-desktop/check-ktcc-openjpeg.py) 在 KTCC 和自举 TinyCC 中重建 JPEG 2000 库，核对 21 个入口。原版 46 份文件按字节保留。原 `j2k_lib.c` 中取得时间的调用已被注释，`lrintf.c` 中没有有效实现。客机静态库使用 17 个原版 C 单元、独立时钟适配及数学库舍入函数。四种客机链接组合与宿主参考编译互读 12 份 J2K 和 JP2 数据。
+
+[OPJLUTS](../tests/stage2-desktop/check-ktcc-opjluts.py) 从原版 C 生成 7 张 Tier-1 表，共 2048 项。控制台与文件输出均和原版 9977 字节的头文件相同。两个编译器交换生成的头文件后重编 `t1.c`，所得 ELF64 对象与各自使用原版头文件的结果逐字节相同。
+
+预装 KTCC 和自举 TinyCC 各编译 54 个程序。40 个源码项目共包含 251 个 C 文件和 143 个头文件，其中 393 个与原版一致，Weather 仍只处理一处注释。私有开发盘为 104 MiB。此轮工具验收使用 QEMU。

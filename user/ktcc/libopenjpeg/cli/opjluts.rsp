@@ -1,0 +1,6 @@
+-Werror
+-D__amd64__
+-Dmain=opj_make_luts
+/kolibrios/develop/tcc/libopenjpeg/t1_generate_luts.c
+/kolibrios/develop/tcc/libopenjpeg/cli/main.c
+-lm

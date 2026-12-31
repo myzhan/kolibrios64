@@ -126,6 +126,15 @@ The last command builds a relocatable object that can replace
 samples and `lossy` for the irreversible 9/7 transform, both in J2K
 codestreams. The port uses the native C clock and rounds with libm.
 
+To regenerate the seven Tier-1 tables, build OPJLUTS from the original
+`t1_generate_luts.c`. Choose a fresh filename. Omit it or pass `-` for
+standard output.
+
+```text
+tcc @/kolibrios/develop/tcc/build/opjluts.rsp -o /tmp0/1/opjluts
+/tmp0/1/opjluts /tmp0/1/t1_luts.h
+```
+
 ## Build and test Vorbis
 
 Use `-lvorbisfile` for file decoding or `-lvorbisenc` for encoding, followed
@@ -208,7 +217,7 @@ When four kernel file handles are in use, the compiler buffers deeper
 inputs and releases their handles before processing child includes.
 The Vorbis encoder can include `<vorbis/vorbisenc.h>` directly.
 
-The x86-64 compiler can build all 53 SDK programs. Try these with the
+The x86-64 compiler can build all 54 SDK programs. Try these with the
 same response files used by the installed compiler.
 
 ```text

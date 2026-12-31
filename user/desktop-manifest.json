@@ -824,6 +824,8 @@
     "/KOLIBRIOS/DEVELOP/TCC/LIBOPENJPEG/TCD.H": "user/ktcc/libopenjpeg/upstream/tcd.h",
     "/KOLIBRIOS/DEVELOP/TCC/LIBOPENJPEG/TGT.C": "user/ktcc/libopenjpeg/upstream/tgt.c",
     "/KOLIBRIOS/DEVELOP/TCC/LIBOPENJPEG/TGT.H": "user/ktcc/libopenjpeg/upstream/tgt.h",
+    "/KOLIBRIOS/DEVELOP/TCC/BUILD/OPJLUTS.RSP": "user/ktcc/libopenjpeg/cli/opjluts.rsp",
+    "/KOLIBRIOS/DEVELOP/TCC/LIBOPENJPEG/CLI/MAIN.C": "user/ktcc/libopenjpeg/cli/main.c",
     "/KOLIBRIOS/DEVELOP/TCC/BUILD/AVRA.RSP": "user/avra/avra.rsp",
     "/KOLIBRIOS/DEVELOP/TCC/UNRTF/ATTR.C": "user/unrtf/upstream/attr.c",
     "/KOLIBRIOS/DEVELOP/TCC/UNRTF/ATTR.H": "user/unrtf/upstream/attr.h",
