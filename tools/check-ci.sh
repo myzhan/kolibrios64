@@ -642,6 +642,10 @@ run_qemu_desktop() {
     if [[ -n ${K64_KTCC_REFERENCE:-} || -f "$original/../../../data/Tupfile.lua" ]]; then
         run_check original-c python3 -B tools/check-original-c.py --upstream "$original/../../.."
     fi
+    run_check ktcc-tinybas python3 -B tests/stage2-desktop/check-ktcc-tinybas.py --bin-dir "$bin"
+    run_check ktcc-basic python3 -B tests/stage2-desktop/check-ktcc-basic.py --bin-dir "$bin"
+    run_check ktcc-man2html python3 -B tests/stage2-desktop/check-ktcc-man2html.py --bin-dir "$bin"
+    run_check ktcc-kmatrix python3 -B tests/stage2-desktop/check-ktcc-kmatrix.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

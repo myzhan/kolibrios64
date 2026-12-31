@@ -1,40 +1,64 @@
 #!/usr/bin/env python3
 """Compare the shipped SDK inputs with the reference source tree, byte for byte."""
 import argparse
+from collections import Counter
 import json
 from pathlib import Path
+import re
 import runpy
 
 ROOT = Path(__file__).resolve().parents[1]
-SDK = '/KOLIBRIOS/DEVELOP/TCC/'
+DEVELOP = '/KOLIBRIOS/DEVELOP/'
+SDK = DEVELOP+'TCC/'
+TINYBAS = DEVELOP+'TinyBasic/'
 # Only original inputs belong here. Bindings for Menuet, direct syscalls and
 # old runtime headers live beside these files and are tested by compilation.
 ORIGINALS = (
-    ('other/PasswordGen', '', 'passwordgen.c'),
-    ('other/graph/branches/tcc_current', 'graph/', 'main.c func.c parser.c func.h parser.h'),
-    ('games/2048', '2048/', 'board.c board.h cell.c cell.h config.c config.h defines.c defines.h '
+    ('other/PasswordGen', SDK, 'passwordgen.c'),
+    ('other/graph/branches/tcc_current', SDK+'graph/', 'main.c func.c parser.c func.h parser.h'),
+    ('games/2048', SDK+'2048/', 'board.c board.h cell.c cell.h config.c config.h defines.c defines.h '
                             'game.c game.h main.c paint.c paint.h rect.c rect.h'),
-    ('games/foxhunt', 'foxhunt/', 'foxhunt.c globals.h'),
-    ('games/flpybird', 'flpybird/', 'flpybird.c images.h'),
+    ('games/foxhunt', SDK+'foxhunt/', 'foxhunt.c globals.h'),
+    ('games/flpybird', SDK+'flpybird/', 'flpybird.c images.h'),
+    ('develop/tinybasic', SDK, 'TinyBasic.c'),
+    ('demos/kmatrix', SDK+'KMATRIX/', 'main.c'),
+    ('other/man2html', SDK+'MAN2HTML/', 'man2html.c abbrev.c cgibase.c strdefs.c defs.h'),
 )
+
+
+def tinybas_project(upstream, disk):
+    directory = 'develop/tinybasic-1.0.4'
+    project = upstream/'programs'/directory
+    units = re.findall(r'"(src/[^"]+\.c)"', (project/'Tupfile.lua').read_text())
+    headers = sorted('inc/'+p.name for p in (project/'inc').glob('*.h'))
+    if len(units) != 12 or len(headers) != 11:
+        raise ValueError('Incomplete Tiny BASIC reference tree')
+    expected = ['-D_KOLIBRI', '-Werror', '-I'+TINYBAS.lower()+'inc']
+    expected.extend(TINYBAS.lower()+unit for unit in units)
+    if disk.read(TINYBAS+'build.txt').decode().splitlines() != expected:
+        raise ValueError('Tiny BASIC response file differs from the original project order')
+    return directory, TINYBAS, ' '.join(units+headers)
 
 
 def check(upstream, ramdisk):
     manifest = json.loads((ROOT/'user/desktop-manifest.json').read_text())
+    manifest = {k.upper(): v for k, v in manifest.items()}
     read = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))['Fat32']
     disk = read(ramdisk.read_bytes(), long_names=True)
-    total = 0
-    for directory, folder, names in ORIGINALS:
+    totals = Counter()
+    projects = (*ORIGINALS, tinybas_project(upstream, disk))
+    for directory, folder, names in projects:
         for name in names.split():
-            path = SDK+(folder+name).upper()
+            path = (folder+name).upper()
             original = (upstream/'programs'/directory/name).read_bytes()
             if (ROOT/manifest[path]).read_bytes() != original:
                 raise ValueError(f'Local source differs from {directory}/{name}')
             if disk.read(path) != original:
                 raise ValueError(f'Packaged source differs at {path}')
-            total += 1
+            totals[Path(name).suffix] += 1
         print('PASS', directory, len(names.split()), 'original files')
-    print('PASS', total, 'unchanged C and header files in the desktop SDK')
+    print(f"PASS {sum(totals.values())} unchanged files in {len(projects)} SDK projects "
+          f"({totals['.c']} C sources and {totals['.h']} headers)")
 
 
 if __name__ == '__main__':

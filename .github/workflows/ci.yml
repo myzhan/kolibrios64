@@ -159,6 +159,12 @@ jobs:
             /programs/develop/ktcc/libc.obj/source/ctype/is.c
             /programs/develop/ktcc/libc.obj/samples/clayer/libimg.c
             /programs/develop/ktcc/libc.obj/samples/clayer/logo.png
+            /programs/develop/tinybasic-1.0.4/inc/
+            /programs/develop/tinybasic-1.0.4/src/
+            /programs/develop/tinybasic-1.0.4/Tupfile.lua
+            /programs/develop/tinybasic/TinyBasic.c
+            /programs/demos/kmatrix/main.c
+            /programs/other/man2html/
             /programs/games/2048/
             /programs/games/foxhunt/foxhunt.c
             /programs/games/foxhunt/globals.h

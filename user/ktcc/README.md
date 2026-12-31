@@ -22,6 +22,29 @@ equivalents encode Unicode scalars as UTF-8. A string precision counts bytes
 and stops before a partial character. GNU `%Ld`, `%Lu` and `%Lx` read
 64-bit integer arguments.
 
+## Compile original KolibriOS projects
+
+Use a writable volume such as `/tmp0/1` for output. These commands read the
+unmodified C files installed on the desktop volume.
+
+```text
+tcc @/kolibrios/develop/tinybasic/build.txt -o /tmp0/1/tb.bin
+tcc /kolibrios/develop/tcc/tinybasic.c -o /tmp0/1/il.bin
+tcc -I/kolibrios/develop/tcc/kmatrix /kolibrios/develop/tcc/kmatrix/main.c -o /tmp0/1/k.bin
+```
+
+The first command compiles all twelve Tiny BASIC 1.0.4 source files in
+the original build order. Its `-Oexe` mode writes C beside the BASIC input
+and starts KTCC asynchronously. Use short, simple paths on a writable
+volume because the original code has fixed 256-byte filename buffers.
+KTCC accepts the original `-nobss` flag. Native K64 executables already
+reserve zero-initialized storage without writing those bytes to disk.
+
+The second command builds the separate interactive IL interpreter.
+KMatrix uses its project headers for console and fullscreen graphics.
+See [man2html](../man2html/PORTING.md) for a four-file build and its
+output file precautions.
+
 ## Embedding TinyCC
 
 The SDK ships `libtcc.h`, `libtcc.a` and the original C example.

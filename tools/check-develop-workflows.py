@@ -14,7 +14,8 @@ TESTS = ROOT / 'tests/stage2-desktop'
 # A path is credited only if every suite listed against it succeeds.
 DEVELOP = {
     'koldbg': ['KOLDBG'],
-    'develop-3d': ['TEST_GLU1', 'TEST_GLU2', 'TEXTURES1', 'GEARS', 'INFO3DS', 'INFO3DS_U'],
+    # /KOLIBRIOS/3D/GEARS is a different executable in programs/demos.
+    'develop-3d': ['TEST_GLU1', 'TEST_GLU2', 'TEXTURES1', '/SYS/3D/GEARS', 'INFO3DS', 'INFO3DS_U'],
     'tinybas': ['TINYBASIC'],
     'develop-paths': ['FASM', 'OBJCONV', 'TCC', 'C--'],
     'cobj-coff': ['COBJ'],
@@ -80,7 +81,12 @@ GAMES_C = {
     'ktcc-2048': ['2048'],
     'ktcc-flpybird': ['FLPYBIRD'],
 }
+TOOLS_C = {
+    'ktcc-man2html': ['MAN2HTML'],
+    'ktcc-kmatrix': ['KMATRIX'],
+}
 GROUPS = {
+    'tools-c': (('other', 'demos'), TOOLS_C),
     'games-c': (('games',), GAMES_C),
     'media-c': (('cmm', 'media', 'other'), MEDIA_C),
     'utilities': (('cmm', 'media'), UTILITIES),
@@ -89,8 +95,8 @@ GROUPS = {
     'files-emulators': (('fs', 'emulator'), FILES),
     'system': (('system',), SYSTEM),
     'preferences': (('cmm', 'media'), PREFERENCES),
-    'all': (('develop', 'fs', 'emulator', 'system', 'cmm', 'media', 'other', 'games'),
-            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES, **EXTRAS, **UTILITIES, **MEDIA_C, **GAMES_C}),
+    'all': (('develop', 'fs', 'emulator', 'system', 'cmm', 'media', 'other', 'games', 'demos'),
+            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES, **EXTRAS, **UTILITIES, **MEDIA_C, **GAMES_C, **TOOLS_C}),
 }
 
 

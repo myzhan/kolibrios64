@@ -3680,7 +3680,7 @@ tcc -I/kolibrios/develop/tcc/2048 /kolibrios/develop/tcc/2048/k64.c -o /tmp0/1/t
 - 2048 的 8 个 C 文件和 7 个头文件保持原样。k64.c 将它们合并编译，适配 Menuet、32 位内联中断及指针宽度。原来的 72 字节存档可在两版间互读。单格数值超过 99999 时显示为 2 的幂。额外用例检查无可移动方块、错误存档和只读介质。
 - 2048 和 FoxHunt 的预装版用 Clang 18 从同一份 C 生成汇编，再由 fasm2 组装。原版 32 位启动文件和旧系统库不参与链接。
 
-完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 5 个应用的 14 个 C 文件和 11 个头文件，并和原版、清单中的本地文件分别逐字节比对。
+完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 9 个项目的 32 个 C 文件和 23 个头文件，并和原版、清单中的本地文件分别逐字节比对。
 
 ```sh
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
@@ -3693,3 +3693,20 @@ python3 -B tools/gen-ktcc.py --check --clang /usr/bin/clang
 ```
 
 KTCC 生成器的检查还会重编 SQLite CLI，比较内嵌运行库和 fasm2 启动段。运行库变更后，使用 `python3 -B user/ktcc/sqlite/build.py --refresh` 更新快照，再运行生成器检查和 `check-ktcc-sqlite.py` 的客机回归。
+
+## 在客机中编译原版 Tiny BASIC、Man2HTML 和 KMatrix
+
+开发盘保留两个独立的 Tiny BASIC 项目。1.0.4 的 `build.txt` 按原版 Tupfile 的顺序列出 12 个 C 文件，另一个 IL 解释器只有一个 C 文件。两者的预装版都从仓库内的原版文件生成，构建时在临时目录应用 64 位适配。客机 KTCC 直接使用盘上的原版代码。
+
+```sh
+python3 -B user/tinybas/generate.py --check --upstream ../kolibrios --clang /usr/bin/clang
+python3 -B tools/gen-tinybasic.py --check --clang /usr/bin/clang
+python3 -B tests/stage2-desktop/check-ktcc-tinybas.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-basic.py --bin-dir build/fasm2 --original ../kolibrios/programs/develop/tinybasic/TinyBasic.c
+python3 -B tools/check-develop-workflows.py --group tools-c --bin-dir build/fasm2 --jobs 2
+python3 -B tests/stage2-desktop/check-ktcc-kmatrix.py --bin-dir build/fasm2 --original ../kolibrios/programs/demos/kmatrix --uhd
+```
+
+前两条命令复验生成的 fasm2 输入，使用本轮 macOS 的系统 Clang。客机 1.0.4 测试盘不含预装解释器。测试检查交互输入、解析失败、列表输出和 C 生成。对同一段 BASIC，手工调用 KTCC 编译 C 与原版 `-Oexe` 异步调用 KTCC 的产物须逐字节一致，均须打印 `PRODUCT 42`。另用 3 MiB 静态数组检查 `-nobss`，包括文件大小、每页初值和写入。IL 版执行脚本后再键入表达式验算。
+
+`tools-c` 同时运行 [Man2HTML](../user/man2html/PORTING.md) 和 KMatrix。Man2HTML 比较两版转换后的正文和索引，跳过格式不同的页尾时间。KMatrix 两版使用同一份原版 main.c，兼容接口独立放在项目头文件中。可选的 `--uhd` 通过 QEMU 模拟 3840×2160 的 GOP 输出，切换到原生桌面后检查预装版的右侧字形和底行覆盖。该项不测真机帧率。
