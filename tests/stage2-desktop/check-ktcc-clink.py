@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build upstream Clink in guest KTCC, then inspect its i386 partial links."""
+"""Build upstream Clink with KTCC or guest-built TinyCC, then inspect its i386 partial links."""
 import argparse
 import os
 from pathlib import Path
@@ -18,6 +18,8 @@ UPSTREAM = suite['REFERENCE'].resolve().parent/'clink/test'
 LEGACY = ('a.obj', 'b.obj', 'rel.obj')
 SOURCE = '/KOLIBRIOS/DEVELOP/TCC/CLINK/'
 MAIN = SOURCE.lower()+'main.c'
+SDK = suite['SDK']
+BUILD = SDK+'BUILD/'
 APP = '/SYS/DEVELOP/CLINK'
 STRICT = '!'+APP.lower()+' --no-undefined '
 # A caller and a provider with matching section order. Both offsets in
@@ -142,7 +144,38 @@ def verify_pair(data, provider, caller, stock):
     assert refs['.data'] == [(4, 6, '_provider_function')]       # DIR32
 
 
-def check(work, bin_dir, require):
+# Clink's Symbol contains an EpepCoffSymbol union as its first member.
+# Include a const struct, an inferred array, a designated initializer,
+# brace elision starting with member access and a trailing union copy.
+AGGREGATES = r"""
+#include <stdio.h>
+typedef struct { int x, y; } Pair;
+typedef union { Pair pair; unsigned char bytes[8]; } Choice;
+typedef struct { Pair p; int tag; Choice c; } Row;
+int main(void)
+{
+    const Pair a = {17, 23};
+    Choice c = {{41, 47}};
+    Row rows[] = {{a, 5, c}, {.p=a, .tag=9, .c=c}};
+    Row flat = {a.y, a.x, 3, c};
+    c.pair.x = 0;
+    if (sizeof(rows)!=2*sizeof(Row) || rows[0].tag!=5 || rows[1].tag!=9) return 1;
+    for (int i=0; i<2; i++)
+        if (rows[i].p.x!=17 || rows[i].p.y!=23 ||
+            rows[i].c.pair.x!=41 || rows[i].c.pair.y!=47) return 2;
+    if (flat.p.x!=23 || flat.p.y!=17 || flat.tag!=3 || flat.c.pair.x!=41) return 3;
+    puts("aggregate copies OK");
+    return 0;
+}
+"""
+NON_CONSTANT = r"""
+typedef struct { int x; } S;
+S src = {1};
+struct { S s; } global = {src};
+"""
+
+
+def check(work, bin_dir, require=False, app=None, tinycc=False):
     manifest = fixture_manifest(suite['builder'], ROOT/'user/desktop-manifest.json')
     extra = {APP: manifest[APP]}
     for name in ('main.c', 'cdict/cdict.h', 'cvec/cvec.h', 'epep/epep.h', 'LICENSE'):
@@ -159,9 +192,35 @@ def check(work, bin_dir, require):
 
     # Match the original test.bat -run path and its default a.out.obj, then
     # exercise the separately linked image. No CLINK.BIN alias is present.
-    cases = [
-        (f'-Werror {MAIN} -o /stock', b'TCC: /stock'),
-        (f'-Werror -run {MAIN} /a.obj /b.obj', b''),
+    if app is not None:
+        # The recipe suite has already compiled this binary and checked
+        # its dependencies. Use the fresh image directly for every link.
+        if isinstance(app, bytes):
+            (work/'stock.bin').write_bytes(app)
+            app = work/'stock.bin'
+        extra['/STOCK'] = app
+        compiler = 'batch-built TinyCC'
+        cases = [('!/stock /a.obj /b.obj', b'')]
+    elif tinycc:
+        compiler = 'guest TinyCC'
+        extra.update((p,f) for p,f in manifest.items() if p.startswith(SDK+'TINYCC/') or
+                     p in (SDK+'LIB/LIBC.A', BUILD+'TINYCC.RSP', BUILD+'CLINK.RSP'))
+        for name, src in [('agg.c', AGGREGATES), ('bad.c', NON_CONSTANT)]:
+            (work/name).write_text(src)
+            extra['/'+name] = work/name
+        cases = [
+            ('@'+BUILD.lower()+'tinycc.rsp -o /cc', b'TCC: /cc'),
+            ('!/cc -Werror -run /agg.c', b'aggregate copies OK'),
+            ('!/cc @'+BUILD.lower()+'clink.rsp -o /stock', b''),
+            (f'!/cc -Werror -run {MAIN} /a.obj /b.obj', b''),
+        ]
+    else:
+        compiler = 'guest KTCC'
+        cases = [
+            (f'-Werror {MAIN} -o /stock', b'TCC: /stock'),
+            (f'-Werror -run {MAIN} /a.obj /b.obj', b''),
+        ]
+    cases += [
         ('!/stock --help', b'Link multiple COFF files into one'),
         ('!/stock --verbose /b.obj /a.obj -o /rev.obj', b'New relocation of _f'),
         ('!/stock /rel.obj -o /solo.obj', b''),
@@ -175,6 +234,8 @@ def check(work, bin_dir, require):
         ('!/stock /a.obj /rel.obj -o /dup.obj', b'Redefinition of "_f"'),
         (STRICT+'/b.obj -o /ready.obj', b'Undefined:'),
     ]
+    if tinycc and app is None:
+        errors.append(('!/cc -Werror -c /bad.c -o /bad.o', b'error:'))
     results = suite['run_batch'](work, bin_dir, extra, [cmd for cmd, _ in cases+errors], memory=256)
     for i, ((cmd, marker), (status, log)) in enumerate(zip(cases+errors, results, strict=True)):
         assert (status != 0) == (i >= len(cases)) and marker in log, (cmd, status, log[-500:])
@@ -187,7 +248,9 @@ def check(work, bin_dir, require):
     verify_call(read('/a.out.obj'), a, b)
     verify_call(read('/rev.obj'), b, a, reverse=True)
     verify_call(read('/both.obj'), a, b, aligned=True)
-    print('PASS guest KTCC -Werror, original Clink -run and executable, forward/backward calls')
+    print('PASS', compiler, 'original Clink executable, forward/backward calls')
+    if tinycc and app is None:
+        print('PASS -Werror aggregate copy and brace elision, static rejection and original Clink -run')
 
     original, _, old, _ = decode(files['rel.obj'])
     for path in ('/solo.obj', '/single.obj'):
@@ -210,6 +273,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT/'build/fasm2')
     parser.add_argument('--require-upstream', action='store_true')
+    parser.add_argument('--tinycc', action='store_true', help='build TinyCC and use it to compile Clink')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-ktcc-clink.', dir='/tmp') as tmp:
-        check(Path(tmp), args.bin_dir.resolve(), args.require_upstream)
+        check(Path(tmp), args.bin_dir.resolve(), args.require_upstream, tinycc=args.tinycc)

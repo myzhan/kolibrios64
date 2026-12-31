@@ -231,6 +231,7 @@
     "/KOLIBRIOS/DEVELOP/TCC/TINYCC/X86_64-ASM.H": "user/ktcc/tinycc/upstream/x86_64-asm.h",
     "/KOLIBRIOS/DEVELOP/TCC/TINYCC/X86_64-GEN.C": "user/ktcc/tinycc/upstream/x86_64-gen.c",
     "/KOLIBRIOS/DEVELOP/TCC/TINYCC/K64/CONFIG.H": "user/ktcc/tinycc/k64/config.h",
+    "/KOLIBRIOS/DEVELOP/TCC/TINYCC/K64/AGGREGATE.H": "user/ktcc/tinycc/k64/aggregate.h",
     "/KOLIBRIOS/DEVELOP/TCC/TINYCC/K64/DRIVER.C": "user/ktcc/tinycc/k64/driver.c",
     "/KOLIBRIOS/DEVELOP/TCC/TINYCC/K64/SIGNAL.H": "user/ktcc/tinycc/k64/signal.h",
     "/KOLIBRIOS/DEVELOP/TCC/TINYCC/K64/SYS/MMAN.H": "user/ktcc/tinycc/k64/sys/mman.h",

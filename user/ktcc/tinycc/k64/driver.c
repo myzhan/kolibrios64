@@ -17,7 +17,7 @@ static void resolve_jump_list(int chain, int returning)
     gsym(chain);
 }
 #define gsym(chain) resolve_jump_list((chain), (void *)&(chain) == &rsym)
-#include "tccgen.c"
+#include "aggregate.h"
 #undef gsym
 
 #include "tccelf.c"
