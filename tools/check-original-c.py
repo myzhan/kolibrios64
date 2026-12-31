@@ -11,6 +11,17 @@ ROOT = Path(__file__).resolve().parents[1]
 DEVELOP = '/KOLIBRIOS/DEVELOP/'
 SDK = DEVELOP+'TCC/'
 TINYBAS = DEVELOP+'TinyBasic/'
+
+
+def shell_inputs():
+    # The shell includes its commands and script engine as C source.
+    header = (ROOT/'user/shell/upstream/all.h').read_bytes()
+    names = re.findall(rb'^#include "((?:cmd|modules)/[^"]+\.c)"', header, re.M)
+    if len(names) != 38 or len(set(names)) != len(names):
+        raise ValueError('Unexpected shell command or module list')
+    return b' '.join(names).decode()
+
+
 # Only original inputs belong here. Bindings for Menuet, direct syscalls and
 # old runtime headers live beside these files and are tested by compilation.
 ORIGINALS = (
@@ -34,6 +45,8 @@ ORIGINALS = (
                               'std_modules/random/init.c std_modules/random/random.c std_modules/re/init.c '
                               'std_modules/re/regexpr.c std_modules/re/regexpr.h tinypy/bc.c tinypy/tinypy.c '
                               'tinypy/tinypy.h tinypy/tpmain.c'),
+    ('system/shell', SDK+'SHELL/', 'shell.c all.h globals.h prototypes.h system/boolean.h system/kolibri.h '
+                              'locale/eng/globals.h locale/rus/globals.h '+shell_inputs()),
 )
 
 
