@@ -3680,7 +3680,7 @@ tcc -I/kolibrios/develop/tcc/2048 /kolibrios/develop/tcc/2048/k64.c -o /tmp0/1/t
 - 2048 的 8 个 C 文件和 7 个头文件保持原样。k64.c 将它们合并编译，适配 Menuet、32 位内联中断及指针宽度。原来的 72 字节存档可在两版间互读。单格数值超过 99999 时显示为 2 的幂。额外用例检查无可移动方块、错误存档和只读介质。
 - 2048 和 FoxHunt 的预装版用 Clang 18 从同一份 C 生成汇编，再由 fasm2 组装。原版 32 位启动文件和旧系统库不参与链接。
 
-完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 18 个项目的 98 个 C 文件和 44 个头文件，并和原版、清单中的本地文件比对。141 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
+完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 21 个项目的 105 个 C 文件和 46 个头文件，并和原版、清单中的本地文件比对。150 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
 
 ```sh
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
@@ -3707,6 +3707,9 @@ tcc @/kolibrios/develop/tcc/build/tinypy.rsp -o /tmp0/1/tp.bin
 tcc @/kolibrios/develop/tcc/build/shell.rsp -o /tmp0/1/shell.bin
 tcc @/kolibrios/develop/tcc/build/backy.rsp -o /tmp0/1/backy.bin
 tcc @/kolibrios/develop/tcc/build/libmaker.rsp -o /tmp0/1/maker.bin
+tcc @/kolibrios/develop/tcc/build/impdef.rsp -o /tmp0/1/impdef.bin
+tcc @/kolibrios/develop/tcc/build/scc.rsp -o /tmp0/1/scc.bin
+tcc @/kolibrios/develop/tcc/build/unimg.rsp -o /tmp0/1/unimg.bin
 tcc @/kolibrios/develop/tcc/build/minizip.rsp -o /tmp0/1/minizip.bin
 tcc @/kolibrios/develop/tcc/build/miniunz.rsp -o /tmp0/1/miniunz.bin
 ```
@@ -3715,12 +3718,39 @@ tcc @/kolibrios/develop/tcc/build/miniunz.rsp -o /tmp0/1/miniunz.bin
 
 | 类别 | 参数文件名，不含扩展名 |
 | --- | --- |
-| 工具链 | `clink`、`obj2def`、`tinybas`（1.0.4）、`tinybasic`（IL）、`tinypy`、`libmaker` |
-| 系统与文件工具 | `shell`、`backy`、`minizip`、`miniunz` |
+| 工具链 | `clink`、`obj2def`、`tinybas`（1.0.4）、`tinybasic`（IL）、`tinypy`、`libmaker`、`impdef`、`scc` |
+| 系统与文件工具 | `shell`、`backy`、`minizip`、`miniunz`、`unimg` |
 | 应用及演示 | `graph`、`kmatrix`、`man2html`、`passwordgen`、`thashview`、`weather` |
 | 游戏 | `2048`、`flpybird`、`foxhunt` |
 
-`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 18 个项目。检查 19 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 98 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 21 个项目。检查 22 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 105 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+
+### 从原版 Small-C 源码到 fasm2
+
+在开发盘终端中，先按上表生成 `/tmp0/1/scc.bin`。下列命令用该编译器读取原版示例和相邻的 `klib.h`，再让系统内的 fasm2 从同一目录加载 `INTRINS.ASM`。
+
+```sh
+/tmp0/1/scc.bin /kolibrios/develop/tcc/scc/example/example.c -o /tmp0/1/sample.asm
+/sys/develop/fasm --include /kolibrios/develop/tcc/scc/example/ /tmp0/1/sample.asm /tmp0/1/sample.bin
+```
+
+重建的编译器本身是 64 位 K64APP01，目标是原版 i386。示例生成的 2,014 字节 MENUET01 文件仅核对头部和组装结果，未在 64 位系统中执行。要生成 64 位程序，可使用预装 SCC 的原生编译流程。
+
+- `scc.rsp` 编译原版 `cc1.c` 至 `cc4.c`，由单独的 C 入口包含 `GETARG.C`。`-fimplicit-long` 将未指定类型的旧式全局声明和隐式函数返回值设为 64 位。普通 `int` 仍为 32 位，`-fno-implicit-long` 恢复默认行为。Small-C 私有头将编译器内部的工作字扩至 64 位，保留 `cc.h` 描述的 32 位输出布局。原版仍限制标识符为 8 字符。
+- 适配层按各输入文件的目录解析包含文件，支持多文件和 `-o`，用文件事务避免出错后覆盖原输出。测试将常量、宏与变量、K&R 函数调用、多文件调用和原版示例交给客机和宿主机的 fasm2，逐字节对比 5 份输出。
+
+### 原版 Tiny Impdef 和 UnImg
+
+`impdef.rsp` 默认生成读取 PE32+ 的版本，在参数文件之后追加 `-UTCC_TARGET_X86_64` 可生成读取 PE32 的版本。原版假定导出表和名称能用同一个节换算地址。交叉验证包括原版 `libpng16.dll` 的 241 个名称。预装工具保留跨节解析和 K64 模块支持。
+
+`unimg.rsp` 通过独立的 C 入口包含 `fat12.c` 并链接 `-lconsole`。测试从 1.44 MiB FAT12 镜像解出分散簇文件、整簇文件和空文件，与 `/SYS/UNIMG` 对比，并运行解出的 C 文件。原版未单独创建空目录，非 ASCII 或跨不相邻位置的长文件名会回退到短别名。
+
+```sh
+python3 -B tests/stage2-desktop/check-ktcc-kr.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-scc.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-impdef.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ktcc-unimg.py --bin-dir build/fasm2
+```
 
 ### 原版归档工具与 zlib
 

@@ -63,13 +63,15 @@
 
 ### 原版 C 源码直接编译
 
-在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1408 轮覆盖 18 个应用与工具源码项目、98 个 C 文件和 44 个头文件。其中 141 个文件逐字节相同，Weather 只替换了注释中的示例密钥。另行比对 Clink、Obj2Def、TinyPy 和 Weather 所用 JSON 库的许可。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
+在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1409 轮覆盖 21 个应用与工具源码项目、105 个 C 文件和 46 个头文件。其中 150 个文件逐字节相同，Weather 只替换了注释中的示例密钥。另行比对 Clink、Obj2Def、TinyPy 和 Weather 所用 JSON 库的许可。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
 
-[批量编译测试](../tests/stage2-desktop/check-ktcc-recipes.py)用盘内参数文件从 18 个项目编译 19 个独立程序，逐一检查原版 C 依赖。MiniZip 和 MiniUnz 共享一个源码目录。[Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
+[批量编译测试](../tests/stage2-desktop/check-ktcc-recipes.py)用盘内参数文件从 21 个项目编译 22 个独立程序，逐一检查原版 C 依赖。MiniZip 和 MiniUnz 共享一个源码目录。[Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
 
 第 1407 轮增加 [Backy](../tests/stage2-desktop/check-ktcc-backy.py)、[TinyPy](../tests/stage2-desktop/check-ktcc-tinypy.py) 和 [Shell](../tests/stage2-desktop/check-ktcc-shell.py)。新增 55 个原版 C 文件和 11 个头文件，全部与原版逐字节一致。64 位系统调用及数据宽度适配单独维护。三者均在 QEMU 中运行新编译的程序，保留原预装版本。Shell 的原安装路径已有操作记录，Backy 和 TinyPy 不在固定清单内。
 
 第 1408 轮新增[原版 TinyCC 归档工具](../tests/stage2-desktop/check-ktcc-original-libmaker.py)和 [MiniZip 与 MiniUnz](../tests/stage2-desktop/check-ktcc-minizip.py)。这三个程序使用的 6 个 C 文件和 5 个头文件与原版逐字节相同。共享库 [zlib](../tests/stage2-desktop/check-ktcc-zlib.py) 单独统计，15 个 C 文件和 11 个头文件均与原版一致。客机重建的静态库与预装库逐字节一致，共 168,014 字节。
+
+第 1409 轮新增 [Small-C](../tests/stage2-desktop/check-ktcc-scc.py)、[Tiny Impdef](../tests/stage2-desktop/check-ktcc-impdef.py) 和 [UnImg](../tests/stage2-desktop/check-ktcc-unimg.py)，新增 7 个 C 文件和 2 个头文件，均与原版相同。Small-C 的示例、示例头和汇编运行库另验，不计入编译器源码数量。客机和宿主机 fasm2 的 5 组组装结果完全一致。原版示例的 i386 输出尚未运行。
 
 ### 固定路径操作验收
 
