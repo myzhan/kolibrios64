@@ -1,0 +1,6 @@
+-Dtp_inline=inline
+-I/kolibrios/develop/tcc/tinypy/tinypy
+/kolibrios/develop/tcc/tinypy/vm.c
+/kolibrios/develop/tcc/tinypy/std_modules/modules.c
+-lSDL
+-lm

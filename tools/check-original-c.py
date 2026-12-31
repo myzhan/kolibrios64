@@ -28,6 +28,12 @@ ORIGINALS = (
     ('other/Weather', SDK+'WEATHER/', 'weather.c json/json.c json/json.h'),
     ('other/TinyHashView', SDK+'THASHVIEW/', 'thashview.c'),
     ('develop/backy', SDK+'BACKY/', 'Backy.c Backy_lang.h Backy_lib.h'),
+    ('develop/tinypy', SDK+'TINYPY/', 'std_modules/bitwise/bitwise.c std_modules/bitwise/init.c '
+                              'std_modules/file/init.c std_modules/ksys/init.c std_modules/math/init.c '
+                              'std_modules/math/math.c std_modules/modules.c std_modules/pygame/init.c '
+                              'std_modules/random/init.c std_modules/random/random.c std_modules/re/init.c '
+                              'std_modules/re/regexpr.c std_modules/re/regexpr.h tinypy/bc.c tinypy/tinypy.c '
+                              'tinypy/tinypy.h tinypy/tpmain.c'),
 )
 
 
@@ -83,10 +89,12 @@ def check(upstream, ramdisk):
             notice = (upstream/'programs/develop'/tool/lib/'LICENSE').read_bytes()
             if disk.read(path) != notice or (ROOT/manifest[path]).read_bytes() != notice:
                 raise ValueError(f'License differs for {tool}/{lib}')
-    notice = (upstream/'programs/other/Weather/json/LICENSE').read_bytes()
-    path = SDK+'WEATHER/JSON/LICENSE'
-    if disk.read(path) != notice or (ROOT/manifest[path]).read_bytes() != notice:
-        raise ValueError('License differs for Weather/json')
+    for source, target in (('other/Weather/json/LICENSE', 'WEATHER/JSON/LICENSE'),
+                           ('develop/tinypy/LICENSE.txt', 'TINYPY/LICENSE.TXT')):
+        notice = (upstream/'programs'/source).read_bytes()
+        path = SDK+target
+        if disk.read(path) != notice or (ROOT/manifest[path]).read_bytes() != notice:
+            raise ValueError(f'License differs for {source}')
     print(f"PASS {sum(totals.values())-redacted} unchanged files and {redacted} redacted "
           f"in {len(projects)} SDK projects "
           f"({totals['.c']} C sources and {totals['.h']} headers)")

@@ -654,6 +654,7 @@ run_qemu_desktop() {
     run_check ktcc-thashview python3 -B tests/stage2-desktop/check-ktcc-thashview.py --bin-dir "$bin"
     run_check ktcc-include python3 -B tests/stage2-desktop/check-ktcc-include.py --bin-dir "$bin"
     run_check ktcc-backy python3 -B tests/stage2-desktop/check-ktcc-backy.py --bin-dir "$bin"
+    run_check ktcc-tinypy python3 -B tests/stage2-desktop/check-ktcc-tinypy.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

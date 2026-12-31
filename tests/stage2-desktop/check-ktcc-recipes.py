@@ -27,9 +27,10 @@ def check(work, bin_dir):
     assert len(projects['TINYBAS']) == 12
     assert set(p for p in files if p.startswith(BUILD)) == {BUILD+n+'.RSP' for n in projects}
     # No installed copies of the apps, generated objects or native wrappers.
-    libs = {SDK+'LIB/LIB'+lib+'.A' for lib in ('CRYPTAL', 'HTTP', 'IMG')}
+    libs = {SDK+'LIB/LIB'+lib+'.A' for lib in ('CRYPTAL', 'HTTP', 'IMG', 'SDL')}
     sources = {unit for units in projects.values() for unit in units}
-    sources.update((SDK+'2048/K64.C', SDK+'WEATHER/K64.C'))
+    roots = tuple(SDK+name+'/' for name in projects)
+    sources.update(p for p in files if p.startswith(roots) and p.endswith('.C'))
     extra = {p: f for p, f in files.items() if p in libs or p in sources or p.startswith(BUILD) or
              (p.startswith((SDK, basic)) and p.endswith('.H'))}
     commands = [f'@{BUILD.lower()}{name.lower()}.rsp -MD -o /{name.lower()}.bin' for name in projects]

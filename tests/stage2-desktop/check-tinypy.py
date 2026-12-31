@@ -136,7 +136,8 @@ def check_vines(ui, run):
     ui.wait('Vines exit', lambda f: not painted(f))
 
 
-def check_clicker(ui, run):
+def check_clicker(ui, run, command='/programs/tinypy.bin --gui /kolibrios/develop/tinypy/clicker.py',
+                  click=None):
     # Stock script draws a triple-size counter at client (15,100).
     # A set bit fills a 3x3 cell. Diagonal smoothing fills partial cells.
     def counter(digit):
@@ -154,10 +155,10 @@ def check_clicker(ui, run):
             return True
         return visible
 
-    run('/programs/tinypy.bin --gui /kolibrios/develop/tinypy/clicker.py')
+    run(command)
     ui.wait('TinyPy counter 0', counter('0'))
     for digit, x in [('1', 235), ('2', 215)]:
-        ui.click(x, 183)
+        (click or ui.click)(x, 183)
         ui.wait('TinyPy counter ' + digit, counter(digit))
     ui.click(400, 52)
     two = counter('2')

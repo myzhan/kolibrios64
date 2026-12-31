@@ -182,6 +182,9 @@ jobs:
             /programs/develop/backy/Backy.c
             /programs/develop/backy/Backy_lang.h
             /programs/develop/backy/Backy_lib.h
+            /programs/develop/tinypy/LICENSE.txt
+            /programs/develop/tinypy/tinypy/
+            /programs/develop/tinypy/std_modules/
             /programs/media/qr_tool/qr_tool.c
             /programs/develop/ktcc/libc.obj/samples/clayer/msgbox.c
             /programs/develop/ktcc/libc.obj/samples/clayer/boxlib.c
