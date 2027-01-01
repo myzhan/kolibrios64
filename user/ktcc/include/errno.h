@@ -46,4 +46,5 @@ extern int __errno;
 #define EBADF 86
 #define ESPIPE 87
 #define EPIPE 88
+#define ENAMETOOLONG 89
 #endif

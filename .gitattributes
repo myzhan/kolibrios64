@@ -82,3 +82,6 @@ user/ktcc/libjbig2dec/COPYING -text -whitespace
 tests/stage2-desktop/ktcc-http.def -text -whitespace
 user/ktcc/mbedtls/upstream/* -text -whitespace
 user/ktcc/mbedtls/gen_random_ctr_drbg.c -text -whitespace
+user/ktcc/menuetlibc/ftw.c -text -whitespace
+user/ktcc/menuetlibc/COPYING -text -whitespace
+user/ktcc/include/ftw.h -text -whitespace

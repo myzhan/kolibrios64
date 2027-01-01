@@ -1217,6 +1217,7 @@ static int link_runtime(TCCState *s,const char *entry) {
     static const char *const fd_symbols[]={"open","creat","close","dup","read","write","lseek",
         "unlink","truncate","ftruncate","__k64_socket_io",0};
     if(link_optional(s,loader_symbols,loader_source) ||
+       (unresolved("ftw") && link_source(s,ftw_source)) ||
        link_optional(s,dir_symbols,directory_source) ||
        link_optional(s,date_symbols,timefmt_source) ||
        link_optional(s,pipe_symbols,pipe_source) ||

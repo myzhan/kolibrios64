@@ -108,6 +108,75 @@ for name, op in (('greater', 'GT'), ('greaterequal', 'GE'), ('less', 'LT'),
 for suffix, bt in (('f', 'FLOAT'), ('', 'DOUBLE'), ('l', 'LDOUBLE')):
     for name in ('huge_val', 'inf', 'nan'):
         fp_builtins[name+suffix] = f'k64_fp_special(VT_{bt}, {int(name == "nan")})'
+def menuet_ftw():
+    """Compile the original MenuetLibC walk with K64 stat and UTF-8 names."""
+    original = app/'menuetlibc/ftw.c'
+    menuet = args.source/'programs/develop/libraries/menuetlibc'
+    for path, source in ((original, 'src/libc/dos/dir/ftw.c'), (app/'include/ftw.h', 'include/ftw.h')):
+        if (menuet/source).exists():
+            assert path.read_bytes() == (menuet/source).read_bytes(), path
+    text = original.read_text().split('#ifdef  TEST')[0]
+    # No include path is needed when KTCC loads a built-in runtime unit.
+    headers = ['errno.h','time.h','sys/types.h','sys/dir.h','sys/dirent.h','sys/stat.h','ftw.h']
+    prelude = 'typedef unsigned long size_t;\n' + '\n'.join(
+        (app/'include'/h).read_text() for h in headers)
+    prelude += """
+#define FILENAME_MAX PATH_MAX
+size_t strlen(const char *);
+char *strcpy(char *,const char *);
+int strcmp(const char *,const char *);
+"""
+    text = re.sub(r'^#include [^\n]*', '', prelude+text, flags=re.M)
+    # K64 stores the UTF-8 name, without DJGPP's one-byte d_namlen.
+    start = text.index('      char lastc')
+    end = text.index('      /* Append found name', start)
+    text = text[:start]+"""      size_t name_len = strlen(de->d_name);
+      if (!strcmp(de->d_name, ".") || !strcmp(de->d_name, ".."))
+        continue;
+
+"""+text[end:]
+    text = text.replace('int pathlen = strlen(path);', 'size_t pathlen = strlen(path);')
+    start = text.index('      if (path[pathlen-1]')
+    end = text.index("      path[pathlen] = '/'", start)
+    text = text[:start]+text[end:]
+    # Normalize the join once. For "/" the prefix becomes empty, and
+    # every entry still gets exactly one leading slash.
+    loop = text.index('  for (errno = 0;')
+    text = text[:loop]+r'''  while (pathlen && (path[pathlen-1] == '/' || path[pathlen-1] == '\\'))
+    --pathlen;
+
+'''+text[loop:]
+    text = text.replace('pathlen + de->d_namlen + 1 > FILENAME_MAX',
+                        'pathlen + name_len + 1 >= FILENAME_MAX')
+    # K64 directory descriptors do not enumerate DOS volume labels.
+    text = text.replace('      else if (S_ISLABEL(stbuf.st_mode))\n        flag = FTW_VL;\n','')
+    text = text.replace('  struct stat stbuf;', '  struct stat stbuf = {0};')
+    text = text.replace('  int flag;\n  unsigned char pathbuf[FILENAME_MAX];\n  int dirattr;\n  int len;',
+                        '  char pathbuf[FILENAME_MAX];\n  struct stat root;')
+    start = text.index('  strcpy(pathbuf, dir);')
+    end = text.index('      errno = e;', start)
+    text = text[:start]+"""  if (strlen(dir) >= sizeof(pathbuf))
+    {
+      errno = ENAMETOOLONG;
+      return -1;
+    }
+  strcpy(pathbuf, dir);
+  if (stat(pathbuf, &root) < 0)
+    return -1;
+  if (!S_ISDIR(root.st_mode))
+    {
+      errno = ENOTDIR;
+      return -1;
+    }
+  else
+    {
+      int func_result;
+"""+text[end:]
+    text = text.replace('(*func)(pathbuf, &stbuf, flag)', '(*func)(pathbuf, &root, FTW_D)')
+    assert '_chmod(' not in text and 'de->d_namlen' not in text
+    return text
+
+
 def generate_core(d):
     # On QEMU TCG we observed a split x87 store writing past the
     # physical page in the Pascal frontend. Give these long doubles
@@ -1543,6 +1612,7 @@ size_t strlen(const char *);
 int sprintf(char *,const char *,...);
 """ + calendar[calendar.index('typedef long time_t'):calendar.index('#endif')]
            + fmt + (app/'timefmt.c').read_text())
+    ftw = menuet_ftw()
     # Keep directory snapshots and the original libc error table out of
     # executables that need neither. Host and guest use identical headers.
     directory = '#define NULL ((void *)0)\ntypedef unsigned long size_t;\n'
@@ -1632,6 +1702,7 @@ int sprintf(char *,const char *,...);
     (d/'runtime.inc').write_text('static const char runtime_source[] = '+json.dumps(runtime)+';\n'
                                  'static const char crtmain_source[] = '+json.dumps(crtmain)+';\n'
                                  'static const char timefmt_source[] = '+json.dumps(fmt)+';\n'
+                                 'static const char ftw_source[] = '+json.dumps(ftw)+';\n'
                                  'static const char directory_source[] = '+json.dumps(directory)+';\n'
                                  'static const char descriptor_source[] = '+json.dumps(descriptors)+';\n'
                                  'static const char conversion_source[] = '+json.dumps(conversions)+';\n'
@@ -1916,7 +1987,7 @@ include 'startup.inc'
         libc_runtime = runtime + '\nextern int __errno __attribute__((weak,alias("errno")));\n'
         sdk_library('c',{'crt':libc_runtime,'crtmain':crtmain,'dlfcn':loader,'gui':gui,
                          'directory':directory,'descriptors':descriptors,'pipe':pipe_source,'timefmt':fmt,
-                         'console':(app/'console.c').read_text(), 'socket':(app/'socket.c').read_text(),
+                         'ftw':ftw, 'console':(app/'console.c').read_text(), 'socket':(app/'socket.c').read_text(),
                          'math':math_source}, ['setjmp.o'])
     sdk_library('m',{'math':math_source})
     for name in ('box_lib','img','console','http'):
