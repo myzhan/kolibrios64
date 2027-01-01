@@ -75,7 +75,7 @@ KTCC can pick native x86-64 definitions from such a library. It cannot
 link i386 machine code into a native application. ELF class conversion
 is unsupported.
 
-## Linked i386 ELF images
+## Linked i386 and x86-64 ELF images
 
 The original Kobra build uses an i386 linker script to place its
 `MENUET01` header at address zero. Use the following commands after
@@ -98,8 +98,9 @@ the virtual addresses. Overlapping or out-of-range mappings fail before
 writing. Shared images can be flattened without resolving dynamic
 references.
 
-Standalone i386 ELF32 executables and shared objects support plain copies,
-debug stripping and full stripping. The entry address, program headers and
+Standalone i386 ELF32 and x86-64 ELF64 executables, position-independent
+executables and shared objects support plain copies, debug stripping and
+full stripping. The entry address, program headers and
 allocated section contents stay at their original locations. Only the ELF
 header fields that locate and count the rebuilt section headers change
 inside the preserved file prefix. Debug stripping keeps static relocations
@@ -107,6 +108,22 @@ from a link with `--emit-relocs`, remapping the symbol indices while
 preserving their absolute addresses. Full stripping drops static symbols
 and relocations. Both modes retain the mapped dynamic symbol, string, hash,
 version and relocation tables.
+
+For an AMD64 executable and its library, use the same ELF64 target for
+both. The first command keeps static link information. The second
+retains the library's dynamic exports while dropping its static table.
+
+```text
+strip -F elf64-x86-64 -g -o /lean /program
+objcopy -S /library.so /release.so
+```
+
+AMD64 accepts RELA and packed RELR dynamic relocations. The tools check
+64-bit relocation sites against loadable segments, including BSS.
+For a dynamic COPY relocation the symbol size determines the extent.
+RELR address and bitmap records stay packed, and the original dynamic
+symbol indices are preserved. Unsupported dynamic relocation widths and
+AMD64 REL records stop the operation before a destination is replaced.
 
 The program headers and segment data must precede the non-allocated file
 contents and section header table. Load ranges must be ordered and
@@ -923,6 +940,7 @@ python3 -B tools/gen-objcopy.py --clang clang-18
 python3 -B tests/stage2-desktop/check-objcopy.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-elf32.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-kobra.py --bin-dir build/fasm2 --require-llvm --require-upstream
+python3 -B tests/stage2-desktop/check-objcopy-elf64-image.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-sound.py --bin-dir build/fasm2 --require-llvm --require-upstream
 python3 -B tests/stage2-desktop/check-objcopy-dates.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-symbols.py --bin-dir build/fasm2
