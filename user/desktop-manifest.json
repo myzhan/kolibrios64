@@ -392,6 +392,7 @@
     "/KOLIBRIOS/DEVELOP/TCC/SOURCE/IMAGE.H": "user/ktcc/image.h",
     "/KOLIBRIOS/DEVELOP/TCC/SOURCE/RUN.H": "user/ktcc/run.h",
     "/KOLIBRIOS/DEVELOP/TCC/TINYCC/K64/DEF.H": "user/ktcc/def.c",
+    "/KOLIBRIOS/DEVELOP/TCC/TINYCC/K64/CALLBACKS.H": "user/ktcc/callbacks.c",
     "/KOLIBRIOS/DEVELOP/TCC/TINYCC/K64/ARRAYS.H": "user/ktcc/arrays.h",
     "/KOLIBRIOS/DEVELOP/TCC/TINYCC/K64/OUTPUTS.H": "user/ktcc/outputs.h",
     "/KOLIBRIOS/DEVELOP/TCC/TINYCC/K64/PUBLISH.H": "user/ktcc/publish.h",

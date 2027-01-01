@@ -11825,3 +11825,7 @@ x86-64 TinyCC 的 `-shared` 复用安装版 KTCC 的 K64LIB03 写入器、重定
 原版发行脚本中 243 条固定安装路径全部映射，含 241 条原生应用路径和 2 条 BIOS 引导路径。[引导文件](../boot/legacy/README.md)以 fasm2 装配原版六个源文件，安装 MTLDR、MTLD_F32 和配套 BOOT_F32.BIN。原生应用头检查仍覆盖原有 241 条路径。
 
 [引导专项](../tests/stage2-desktop/check-legacy-loaders.py)从开发盘原路径读取两个加载器。QEMU 分别从 MTLDR 的固定入口和 FAT32 扇区启动，核对跨非连续簇的 KERNEL.MNT 内容、KL 标识和加载参数。该专项使用小型测试内核，未验证 NTFS、原版完整系统或真机 BIOS。KolibriOS64 的启动仍使用 UEFI。
+
+## 1425. 自举 TinyCC 的构造与析构函数
+
+客机 64 位 TinyCC 复用 KTCC 的 [C 属性处理](../user/ktcc/callbacks.c)，保留上游源码文件。支持按优先级排序的构造、析构属性和双下划线拼写。[工具链专项](../tests/stage2-desktop/check-ktcc-tinycc-shared.py)覆盖声明继承、ELF64 节和重定位、两代编译器交叉链接及退出流程。
