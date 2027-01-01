@@ -258,6 +258,7 @@ run_qemu_desktop() {
     run_check ktcc-memory64 python3 -B tests/stage2-desktop/check-ktcc-memory64.py --bin-dir "$bin"
     run_check ktcc-impdef python3 -B tests/stage2-desktop/check-ktcc-impdef.py --bin-dir "$bin"
     run_check objcopy-patterns python3 -B tests/stage2-desktop/check-objcopy-patterns.py --bin-dir "$bin"
+    run_check ktcc-binutils python3 -B tests/stage2-desktop/check-ktcc-binutils.py --bin-dir "$bin"
     run_check ktcc-bootstrap python3 tests/stage2-desktop/check-ktcc-bootstrap.py --bin-dir "$bin"
     run_check obj2def python3 tests/stage2-desktop/check-obj2def.py --bin-dir "$bin"
     run_check clink python3 -B tests/stage2-desktop/check-clink.py --bin-dir "$bin"

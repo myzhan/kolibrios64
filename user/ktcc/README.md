@@ -2164,3 +2164,29 @@ integer loses part of the address. The bridge preserves the registers
 around a native system call. Unsupported functions and operand layouts
 for this template are compile errors. The compiler does not translate
 arbitrary code sequences or provide a 32-bit binary loader.
+
+## Standalone assembler and linker
+
+`/SYS/DEVELOP/AS` and `/SYS/DEVELOP/LD` use KTCC's x86-64 assembler,
+ELF reader and native linker. LD-NEW names the same linker. This is
+a subset of the GNU command lines, implemented in the KTCC C driver.
+It does not build upstream GNU binutils or target i386.
+
+```text
+as --64 /value.s -o /value.o
+tcc -c /main.c -o /main.o
+ld /main.o /value.o -o /app
+ld -r /main.o /value.o -o /combined.o
+tcc -DAS_FRONTEND @/kolibrios/develop/tcc/boot.txt -o /as
+tcc -DLD_FRONTEND @/kolibrios/develop/tcc/boot.txt -o /ld
+```
+
+AS combines AT&T sources into one ELF64 relocatable object. Use
+`-I`, `-D` or `-U` for preprocessing, `--MD file` for dependencies
+and `--defsym name=value` for an absolute symbol. With no source name
+or a single `-`, use Ctrl+D to end input. Both commands default to
+`a.out`. LD understands archive groups and INPUT/GROUP scripts, including
+`-T file`. Normal output uses the K64 startup and runtime. Use
+`-nostdlib -e symbol` for a custom entry. `--shared` creates K64LIB03
+and its export definition. Full GNU linker scripts and arbitrary
+ELF executable output are outside this implementation.

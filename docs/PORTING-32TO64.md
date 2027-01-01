@@ -11833,3 +11833,11 @@ x86-64 TinyCC 的 `-shared` 复用安装版 KTCC 的 K64LIB03 写入器、重定
 ## 1426. 从原版 C++ 构建 PE2KOS
 
 [PE2KOS](../user/pe2kos/README.md) 保留 `contrib/sdk/sources/pe2kos/pe2kos.cpp`，用 C++ 适配 64 位环境。原版双参数和路径预留格式支持零基址 PE32。新增的 PE32+ 模式处理使用 K64 ABI、固定基址 0x100400000 的静态输入。安装到 `/SYS/DEVELOP/PE2KOS` 和 `/PROGRAMS/PE2KOS.BIN`。[客机专项](../tests/stage2-desktop/check-pe2kos.py)通过 32 条命令，含两个转换产物的实际运行。
+
+## 1427. 客机原生 AS 与 LD
+
+在 [KTCC 的 C 驱动](../user/ktcc/main.c)中提供独立的 AS 和 LD 模式，安装到
+`/SYS/DEVELOP/AS`、`/SYS/DEVELOP/LD` 和 `/SYS/DEVELOP/LD-NEW`。
+复用 KTCC 的 x86-64 汇编器和链接器，兼容部分 GNU 参数，GNU binutils 本体仍未移植。
+[客机专项](../tests/stage2-desktop/check-ktcc-binutils.py)覆盖 36 条命令，包括 ELF64
+目标文件、归档与分组、链接脚本子集、K64 动态库、失败保护和从 C 重编两个工具后生成并执行程序。

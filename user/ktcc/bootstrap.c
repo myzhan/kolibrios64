@@ -14,6 +14,10 @@ int _start(char *command) {
     return compiler_main(command, DRIVER_XDPK);
 #elif defined(CMM_FRONTEND)
     return compiler_main(command, DRIVER_CMM);
+#elif defined(AS_FRONTEND)
+    return compiler_main(command, DRIVER_AS);
+#elif defined(LD_FRONTEND)
+    return compiler_main(command, DRIVER_LD);
 #else
     return compiler_main(command, DRIVER_TCC);
 #endif

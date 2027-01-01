@@ -63,7 +63,7 @@ typedef struct {
 #define SHN_COMMON (SHN_LORESERVE+FILE_COMMON)
 #include "libtcc.c"
 #include "runtime.inc"
-enum { DRIVER_TCC, DRIVER_CMM, DRIVER_XDPK };
+enum { DRIVER_TCC, DRIVER_CMM, DRIVER_XDPK, DRIVER_AS, DRIVER_LD };
 #ifdef K64_EMBEDDED
 static const unsigned char *startup_template(void) {
     static const unsigned char bytes[]={
@@ -464,7 +464,7 @@ layout:
 #ifndef K64_EMBEDDED
 static int emit_native(TCCState *s,const char *path,int mode,DefTable *defs,char **run_argv,
                        DebugMap *map,const char *custom,unsigned stack_bytes) {
-    const char *tool=mode==DRIVER_XDPK?"XDPK":mode==DRIVER_CMM?"C--":"TCC";
+    const char *tool=mode==DRIVER_XDPK?"XDPK":mode==DRIVER_CMM?"C--":mode==DRIVER_LD?"LD":"TCC";
     char *args=run_argv?run_arguments(s,run_argv):NULL;
     unsigned size;
     unsigned char *image=native_image(s,mode,defs,args!=NULL,custom,stack_bytes,&size);
@@ -717,7 +717,7 @@ typedef struct {
 enum { LIST_DEPTH=8, LIST_BYTES=256*1024, LIST_COUNT=128 };
 typedef struct {
     int argc,nlists;
-    int run,operand,program_args;
+    int run,operand,program_args,binutils;
     unsigned bytes;
     char **argv,**lists;
     DriverInput *inputs;
@@ -743,6 +743,10 @@ static void expand_argument(Arguments *args,char *value,int depth) {
         if(depth>=0 && !args->program_args) {
             if(args->operand) args->operand=0;
             else if(value[0]!='-' || !value[1]) args->program_args=args->run;
+            else if(args->binutils && !strcmp(value,"--")) args->program_args=1;
+            else if(args->binutils && (!strcmp(value,"--output") || !strcmp(value,"--MD") ||
+                    !strcmp(value,"-m") || !strcmp(value,"-T") || !strcmp(value,"-Ttext") ||
+                    !strcmp(value,"--script"))) args->operand=1;
             else if(!strcmp(value,"-run")) args->run=1;
             else args->operand=(value[1]&&!value[2]&&strchr("oIDUBLlxue",value[1])) ||
                                !strcmp(value,"-soname") || !strcmp(value,"--soname") ||
@@ -1257,18 +1261,78 @@ static void compiler_target(TCCState *s) {
 }
 
 #ifndef K64_EMBEDDED
-static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
+static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
                        unsigned *jobs,DependencyFile *rules) {
     compiler_target(s);
+    int cmm=mode==DRIVER_CMM,as_mode=mode==DRIVER_AS,ld_mode=mode==DRIVER_LD;
     char **argv=args->argv,*p,*dest=NULL,**run_argv=NULL;
     DriverInput *files=args->inputs;
     LinkOptions link={0};
-    int forced=0,stdin_seen=0;
+    int forced=as_mode?TCC_FILETYPE_ASM:0,stdin_seen=0,operands=0;
     int compile_only=0,preprocess=0,shared=0,merge=0,run=0,debug=0;
     DefTable defs={0};
     unsigned count=0,run_position=0;
+    /* AS combines all its sources in one ELF64 object. LD always reads
+       binary/linker inputs, including names without conventional suffixes.
+       Keep argument expansion, output transactions and archive selection
+       in the compiler driver, so neither frontend needs a subprocess. */
+    if(as_mode) merge=1;
     while((p=*argv++)) {
-        if(!cmm && !strncmp(p,"-Wl,",4)) {
+        if((as_mode || ld_mode) && !operands && p[0]=='-' && p[1]) {
+            if(!strcmp(p,"--")) { operands=1; continue; }
+            if(!strcmp(p,"--version") || !strcmp(p,"-V")) {
+                printf("%s (KolibriOS64 KTCC " TCC_VERSION ") x86-64 ELF\r\n",as_mode?"as":"ld");
+                return 0;
+            }
+            if(!strcmp(p,"--help") || !strcmp(p,"-h")) {
+                printf(as_mode?"as [--64] [--defsym name=value] [-I dir] [-o object] file...\r\n":
+                        "ld [-r|-shared] [-e symbol] [-L dir] [-l name] [-o output] object...\r\n");
+                return 0;
+            }
+            if(!strcmp(p,"--output")) p="-o";
+            else if(!strncmp(p,"--output=",9)) {
+                dest=p+9;
+                if(!*dest) tcc_error("missing output path");
+                continue;
+            } else if(as_mode) {
+                if(!strcmp(p,"--64")) continue;
+                if(!strcmp(p,"--MD")) {
+                    s->gen_deps=1;
+                    compiler_option(s,"-MF",&argv);
+                    continue;
+                }
+                if(!strcmp(p,"--fatal-warnings")) p="-Werror";
+                else if(!strcmp(p,"--no-warn")) p="-w";
+                else if(!strcmp(p,"--defsym") || !strncmp(p,"--defsym=",9)) {
+                    linker_token(s,&link,tcc_strdup(p));
+                    if(link.pending) linker_value(s,&link,*argv++);
+                    continue;
+                } else if(p[1]=='I' || p[1]=='D' || p[1]=='U') {
+                    forced=TCC_FILETYPE_ASM_PP;
+                } else if(p[1]!='o' && strcmp(p,"-w") && strcmp(p,"-v") &&
+                          strcmp(p,"-g") && strcmp(p,"-MD") && strncmp(p,"-MF",3))
+                    tcc_error("unsupported as option '%s'",p);
+            } else if(!strcmp(p,"-m") || !strncmp(p,"-melf",5)) {
+                char *emulation=p[2]?p+2:*argv++;
+                if(!emulation || strcmp(emulation,"elf_x86_64")) tcc_error("ld expects elf_x86_64");
+                continue;
+            } else if(!strcmp(p,"--relocatable") || !strcmp(p,"-i")) p="-r";
+            else if(!strcmp(p,"--shared")) p="-shared";
+            else if(!strcmp(p,"--strip-all") || !strcmp(p,"-s")) { debug=0; continue; }
+            else if(!strcmp(p,"-T") || !strcmp(p,"--script")) {
+                p=*argv++;
+                if(!p || !*p || *p=='-') tcc_error("missing linker script");
+            } else if(!strcmp(p,"-Ttext") || !strncmp(p,"-Ttext=",7)) {
+                linker_token(s,&link,tcc_strdup(p));
+                if(link.pending) linker_value(s,&link,*argv++);
+                continue;
+            } else if(p[1]!='-' && !strchr("oLl",p[1]) && strcmp(p,"-r") &&
+                       strcmp(p,"-e") && strcmp(p,"-u") && strcmp(p,"-g") &&
+                       strcmp(p,"-v") && strcmp(p,"-static") && strcmp(p,"-nostdlib") &&
+                       strcmp(p,"-shared") && strcmp(p,"-soname"))
+                tcc_error("unsupported ld option '%s'",p);
+        }
+        if(!operands && !cmm && !strncmp(p,"-Wl,",4)) {
             linker_list(s,&link,p+4);
             continue;
         }
@@ -1276,8 +1340,8 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
         if (cmm && (!strncmp(p,"/OPATH=",7) || !strncmp(p,"-OPATH=",7))) {
             dest=p+7;
             if (!*dest) tcc_error("missing /OPATH destination");
-        } else if (*p!='-' || (!cmm && !p[1])) {
-            if(*p=='-' && stdin_seen++) tcc_error("standard input specified twice");
+        } else if (operands || *p!='-' || (!cmm && !p[1])) {
+            if(*p=='-' && !p[1] && stdin_seen++) tcc_error("standard input specified twice");
             /* A -run script cannot name its libraries after the source:
              * those words belong to main(). Put it ahead of the -l
              * requests in its option tail so archive selection can see
@@ -1331,6 +1395,16 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
         else if(cmm&&!strcmp(p,"-v")) s->verbose++;
         else if(!strcmp(p,"-h")||!strcmp(p,"--help")) {count=0;break;}
         else tcc_error("unsupported option '%s'",p);
+    }
+    if(as_mode || ld_mode) {
+        if(!count) {
+            if(ld_mode) tcc_error("ld: no input files");
+            files[count++]=(DriverInput){.name="-",.language=forced};
+        }
+        if(!dest) dest="a.out";
+        if(as_mode) {
+            for(unsigned i=0;i<count;i++) files[i].language=forced;
+        }
     }
     if(unit) {
         files+=unit;
@@ -1434,7 +1508,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
             continue;
         }
         const char *ext=files[i].language?NULL:strrchr(files[i].name,'.');
-        if(link_extension(ext)) {
+        if(ld_mode || link_extension(ext)) {
             if(compile_only||preprocess) tcc_error("expected a C source file");
             s->alacarte_link=!files[i].whole;
             load_link_file(s,&defs,merge,files[i].name,files[i].group?&group:NULL);
@@ -1500,7 +1574,7 @@ static int compile_job(TCCState *s,Arguments *args,int cmm,unsigned unit,
     if(!s->nostdlib && link_runtime(s,link.entry)) return 1;
     check_outputs(s,dest);
     if(debug_path) check_outputs(s,debug_path);
-    int status=emit_native(s,dest,cmm,&defs,run_argv,map,link.entry,link.stack_bytes);
+    int status=emit_native(s,dest,mode,&defs,run_argv,map,link.entry,link.stack_bytes);
     return status;
 }
 
@@ -1580,9 +1654,9 @@ static int compile_xdpk(TCCState *s,char **argv) {
 
 int compiler_main(const char *cmd,int mode) {
     TCCState *s=tcc_new();
-    Arguments args={0};
+    Arguments args={.binutils=mode==DRIVER_AS || mode==DRIVER_LD};
     char *cursor=tcc_strdup(cmd?cmd:""),*value;
-    while((value=argument(&cursor))) expand_argument(&args,value,mode==DRIVER_TCC?0:-1);
+    while((value=argument(&cursor))) expand_argument(&args,value,mode==DRIVER_CMM || mode==DRIVER_XDPK?-1:0);
     dynarray_add((void ***)&args.argv,&args.argc,NULL);
     if(mode==DRIVER_XDPK) return compile_xdpk(s,args.argv);
     /* argc includes the terminator. Every input consumes at least one
@@ -1598,7 +1672,7 @@ int compiler_main(const char *cmd,int mode) {
             tcc_delete(s);
             s=tcc_new();
         }
-        int result=compile_job(s,&args,mode==DRIVER_CMM,unit,&jobs,&rules);
+        int result=compile_job(s,&args,mode,unit,&jobs,&rules);
         if(s->do_bench && unit+1==jobs) print_bench(start);
         if(result) return result;
     }

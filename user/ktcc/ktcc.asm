@@ -3,6 +3,10 @@ if defined XDPK_FRONTEND
         define tool_file 'XDPK'
 else if defined CMM_FRONTEND
         define tool_file 'CMM'
+else if defined AS_FRONTEND
+        define tool_file 'AS'
+else if defined LD_FRONTEND
+        define tool_file 'LD'
 else
         define tool_file 'TCC'
 end if
@@ -23,6 +27,10 @@ if defined XDPK_FRONTEND
         mov esi,2
 else if defined CMM_FRONTEND
         mov esi,1
+else if defined AS_FRONTEND
+        mov esi,3
+else if defined LD_FRONTEND
+        mov esi,4
 else
         xor esi,esi
 end if
