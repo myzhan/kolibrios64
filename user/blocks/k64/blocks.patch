@@ -1,0 +1,191 @@
+--- blocks.cpp
++++ blocks.cpp
+@@ -39,37 +39,36 @@
+ 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT); //очистим буфер цвета и глубины
+ 	glPushMatrix();
+ 
+-	if(b_list){
++	if(nblocks){
++		const Piece *model_list = count ? scene[active] : nullptr;
++		const U m_count = count;
+ 		SetLight();
+ 		glTranslatef(0.0,0.0,0.5);
+-		glScalef(scale_o*rat_h,-scale_o,scale_o/4.0); // z/2.0
+-		glTranslatef(0.0, trans_z, 0.0);
++		glScalef(scale*(H-TOP)/W,-scale,scale*.25f); // z/2.0
++		glTranslatef(0.0, shift, 0.0);
+ 		glRotatef(angle_x,1.0,0.0,0.0);
+-		glRotatef(angle_y,0.0,1.0,0.0);
+-		glRotatef(angle_z,0.0,0.0,1.0);
++		glRotatef(az,0.0,0.0,1.0);
+ 
+-		long i;
++		U i;
+ 		if(model_list){
+-			unsigned long pu_cou=0, pu_lvl=0;
++			U pu_cou=0;
+ 			for(i=0;i<m_count;i++){
+-				while(model_list[i].level<=pu_lvl && pu_cou){
++				while(pu_cou>model_list[i].level){
+ 					pu_cou--;
+-					pu_lvl--;
+ 					glPopMatrix();
+ 				};
+-				pu_lvl=model_list[i].level;
+ 				pu_cou++;
+ 				glPushMatrix();
+-				glTranslatef(model_list[i].x, model_list[i].y, model_list[i].z);
+-				glRotatef(model_list[i].r_x, 1.0,0.0,0.0);
+-				glRotatef(model_list[i].r_y, 0.0,1.0,0.0);
+-				glRotatef(model_list[i].r_z, 0.0,0.0,1.0);
+-				if((check1.flags&ch_flag_en && model_list[i].t_cr==sb_tcr.position)||
+-				(!(check1.flags&ch_flag_en) && model_list[i].t_cr<=sb_tcr.position)){
++				glTranslatef(model_list[i].xyz[0], model_list[i].xyz[1], model_list[i].xyz[2]);
++				if (model_list[i].xyz[3]) glRotatef(model_list[i].xyz[3], 1.0,0.0,0.0);
++				if (model_list[i].xyz[4]) glRotatef(model_list[i].xyz[4], 0.0,1.0,0.0);
++				if (model_list[i].xyz[5]) glRotatef(model_list[i].xyz[5], 0.0,0.0,1.0);
++				if((single && model_list[i].step==step)||
++				(!(single) && model_list[i].step<=step)){
+ 				glColor3ub((model_list[i].color>>16)&255,
+ 					(model_list[i].color>> 8)&255,
+ 					model_list[i].color&255);
+-				glCallList(model_list[i].id_l);
++				draw_list(model_list[i].block);
+ 				}
+ 			}
+ 			while(pu_cou){
+@@ -79,7 +78,7 @@
+ 		}
+ 		else{
+ 			glColor3f(1.0, 1.0, 0.0);
+-			glCallList(b_list[0].id_l);
++			draw_list(blocks);
+ 		}
+ 	}
+ 
+@@ -102,94 +101,56 @@
+ 
+ void KolibriOnPaint(void)
+ {
+-	kosglSwapBuffers();
+-
+-	// If button have ID 1, this is close button
+-	DrawButton(2,0xf0f0f0, 10,4,50,19);
+-	DrawText(20,10,0,"Open");
+-	DrawRect(70,7, 24,18, 0x333333);
+-	DrawText(70,7,(1<<24)|0xffffff,DoubleToStr(sb_tcr.position,0,true));
+-	sb_tcr.all_redraw=1;
+-	scrollbar_h_draw(&sb_tcr);
+-	check_box_draw(&check1);
++	rect(0,0,W,TOP,0x333333);
++	rect(10,4,50,19,0xf0f0f0);
++	label_text(21,10,0,"Open");
++	label_text(70,9,0xffffff,step_text());
++	scrollbar_h_draw();
++	check_box_draw(str1);
++	if(error) label_text(462,10,0xff9988,error);
+ }
+ 
+-void KolibriOnKeyPress(TThreadData /*th*/)
++bool KolibriOnKeyPress(int key)
+ {
+-	long key = GetKey();
+ 	switch(key){
+-	case 178: //Up
++	case 72: //Up
+ 		angle_x+=delt_size;
+-		draw_3d();
+-		kosglSwapBuffers();
+ 		break;
+-	case 177: //Down
++	case 80: //Down
+ 		angle_x-=delt_size;
+-		draw_3d();
+-		kosglSwapBuffers();
+ 		break;
+-	case 176: //Left
+-		angle_z+=delt_size;
+-		draw_3d();
+-		kosglSwapBuffers();
++	case 75: //Left
++		az+=delt_size;
+ 		break;
+-	case 179: //Right
+-		angle_z-=delt_size;
+-		draw_3d();
+-		kosglSwapBuffers();
+-		//break;
+-	};
++	case 77: //Right
++		az-=delt_size;
++		break;
++	default:
++		return false;
++	}
++	return true;
+ }
+ 
+-void KolibriOnMouse(TThreadData /*th*/)
++void KolibriOnMouse(int mouse_x, int mouse_y, int wheel, bool mouse_drag)
+ {
+-	short m_x_old, m_y_old;
+-
+-	long f, m = sb_tcr.position;
+-	f = check1.flags;
+-	scrollbar_h_mouse(&sb_tcr);
+-	check_box_mouse(&check1);
+-	if(sb_tcr.position!=m || check1.flags!=f){		
+-		draw_3d();
+-		Invalidate();
+-		return;
+-	}
+-
+-	m = GetMouseButton();
+-	if(m&1 && mouse_drag){
+-		//mouse l. but. move
+-		m_x_old = mouse_x;
+-		m_y_old = mouse_y;
+-		GetMousePosPicture(mouse_x, mouse_y);
++	if(mouse_drag){
++		int m_x_old = old_x, m_y_old = old_y;
++		float angle_dwm = W / 180.f;
++		float angle_dhm = (H-TOP) / 180.f;
+ 
+ 		//если курсор движется по оси y (вверх или вниз) то поворот делаем вокруг оси x
+ 		angle_x -= (m_y_old - mouse_y) / angle_dwm;
+ 
+ 		//если курсор движется по оси x (влево или вправо) то поворот делаем вокруг оси z
+-		angle_z -= (m_x_old - mouse_x) / angle_dhm;
++		az -= (m_x_old - mouse_x) / angle_dhm;
+ 
+-		draw_3d();
+-		kosglSwapBuffers();
+ 	}
+-	if(m&0x10000){
+-		//mouse l. but. up
+-		mouse_drag=false;
++	old_x = mouse_x;
++	old_y = mouse_y;
++	if(wheel<0 && scale<0.5f){
++		scale *= 1.414213562f;
+ 	}
+-	if(m&0x100){
+-		//mouse l. but. press
+-		GetMousePosPicture(mouse_x, mouse_y);
+-		if(mouse_x>0 && mouse_y>TOOLBAR_H) mouse_drag=true;
+-	}
+-
+-	GetMouseScrollData(m_x_old, m_y_old);
+-	if(m_y_old<0 && scale_o<0.5){
+-		scale_o *= 1.414213562;
+-		draw_3d();
+-		kosglSwapBuffers();
+-	}
+-	else if(m_y_old>0 && scale_o>0.005){
+-		scale_o /= 1.414213562;
+-		draw_3d();
+-		kosglSwapBuffers();
++	else if(wheel>0 && scale>0.005f){
++		scale /= 1.414213562f;
+ 	}
+ }
