@@ -11841,3 +11841,7 @@ x86-64 TinyCC 的 `-shared` 复用安装版 KTCC 的 K64LIB03 写入器、重定
 复用 KTCC 的 x86-64 汇编器和链接器，兼容部分 GNU 参数，GNU binutils 本体仍未移植。
 [客机专项](../tests/stage2-desktop/check-ktcc-binutils.py)覆盖 36 条命令，包括 ELF64
 目标文件、归档与分组、链接脚本子集、K64 动态库、失败保护和从 C 重编两个工具后生成并执行程序。
+
+## 1428. 按安装入口核对源语言
+
+[语言核查](PORT-LANGUAGES.md)分别记录固定目标、额外安装项和 41 个原版 C 源码项目。FONTCONV 的参数转换恢复直接编译原版 C。MINIUNZ 的列表与提取调度从原 C 编译，保留共享 UNZ 归档引擎。CI 增加静态输入和入口检查。

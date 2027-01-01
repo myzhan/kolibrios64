@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""Trace installed code, checking reviewed source-language evidence without executing apps."""
+import argparse
+from collections import Counter, defaultdict
+import csv
+from io import StringIO
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+
+ROOT = Path(__file__).resolve().parents[1]
+REPORT = ROOT/'docs/PORT-LANGUAGES.csv'
+SDK = ROOT/'docs/SDK-ENTRYPOINTS.csv'
+
+# These are reviewed build targets, not guesses from extensions. The original
+# C-- tree also uses .c, and GRAPH and GEARS each have two distinct builds.
+C = set('''gcc kmatrix ktcc tinybas e80 2048 donkey fridge heliothryx marble nsider tcc
+man2html miniunz minizip passwordgen thashview weather dino flpybird reversi whois shell'''.split())
+CPP = set('objconv 21days checkers fara lasertank kosilka rforces xonix graph table'.split())
+CMM = set('''cmm_pigex the_bus appearance notes osupdate quark appplus barscfg bbench clipview
+diff lmenu easyshot eolite kfm2 clicks flood-it mblocks mine numbers iconedit pixie mousecfg
+dl webview search sysmon syspanel tmpdisk unimg'''.split())
+# Main code includes for reviewed targets. Do not count arbitrary generated
+# assets, import tables or a C helper in another module as C program bodies.
+BODY = dict(c_drv='c_drv.inc', gcc='gcc.inc', kmatrix='native.inc', shell='native.inc', tcc='tcc.inc',
+            impdef='tiny_impdef.inc', qrtool='ui.inc', kpack='encode.inc',
+            kpackl='encode.inc', dgen='core.dat', cedit='blocks.inc')
+BODY.update({'2048': 'game.inc', 'bomber': 'platform.inc', 'binary': 'binary.inc',
+             'hang': 'hang.inc', 'puzzle': 'puzzle.inc', 'classic': 'classic-core.inc',
+             'kiv': 'tiff.inc', 'fasm': 'ui.inc', 't_edit': 'syntax.inc', 'zsea': 'bmp.inc',
+             **{n: 'native.inc' for n in ('koldbg', 'menu', 'mos3de', 'mtdbg')}})
+# Some ASM targets use an entirely different implementation, others (FASM,
+# KIV, etc.) only have C components. Keep these separate from original C apps.
+ASM_WITH_C = set('''3dsheart animage bomber c4 cnc_editor binary hang puzzle colrdial docky
+dungeons fasm files freecell fspeed ftpc ftpd glu1 glu2 gmon ha haconfig img_transform
+info3ds info3ds_u invaders ircc kfar kfm kiv klavisha koldbg kpack life3 lines menu mgb
+midamp mos3de mp3info mtdbg ping soko solitare synergyc t_edit textures1 vncc voxel zsea'''.split())
+MIXED = set('gcc miniunz shell weather mblocks dl syspanel webview'.split())
+# Reviewed non-default implementations and variants, including extra tools.
+SPECIAL = {
+    'drv_test': ('C', 'C'), 'ob07': ('Oberon-07', 'Oberon-07'),
+    'x64': ('Pascal', 'Pascal'), 'sqlite': ('C', 'C'),
+    'graph': ('C++/ASM', 'ASM'), 'fb2read': ('Oberon-07', 'ASM'),
+    'cedit': ('Oberon-07', 'Oberon-07+ASM'), 'table': ('C++', 'C'),
+    'cmm_compiler': ('C++ (historical)', 'C'), 'kterm': ('?', 'C'),
+    'dgen': ('C/C++', 'C/C++'), 'pe2kos': ('C++', 'C++'),
+    'xdpk': ('Pascal', 'C'), 'spedump': ('Pascal', 'C'),
+    'lrl': ('Pascal', 'C--'), 'solitaire': ('C++', 'C--'),
+    'jumpbump': ('?', 'C--'), 'marblematch3': ('C (alternate)', 'C--'),
+    'fontconv': ('C/ASM', 'C'), 'k10temp': ('C', 'ASM'),
+    'test_drv': ('Oberon-07', 'ASM'), 'c_drv': ('C', 'C'),
+    'as': ('C (GNU)', 'C (KTCC)'), 'ld': ('C (GNU)', 'C (KTCC)'),
+    **{n: ('C++', 'C') for n in 'blocks t2fasm cubeline cubetext life2 imgview'.split()},
+}
+INCLUDE = re.compile(r"""^\s*(?:include|file)\s+(?:["']([^"']+)["']|(\w+))""", re.I)
+DEFINE = re.compile(r"""^\s*(?:define\s+)?(\w+)\s+(?:equ\s+|=\s*)?(['"])([^"']+)\2""", re.I)
+MARKER = re.compile(rb'generated|compiled by|do not edit|translated by', re.I)
+
+
+def entry_for(payload, direct):
+    if payload in direct:
+        return direct[payload]
+    name = Path(payload)
+    if payload.startswith('build/legacy/'):
+        return Path('boot/legacy', name.stem.lower()+'.asm')
+    if name.suffix == '.a':
+        return Path('user/ktcc/lib', name.stem+'.inc')
+    if name.stem in ('tlsloop', 'gen_entropy'):
+        return Path('user/ktcc/mbedtls', name.stem+'.inc')
+    folder = name.parent.name.removeprefix('user-')
+    for directory in (folder, folder.replace('-', '_')):
+        for stem in (name.stem, 'library'):
+            candidate = Path('user', directory, stem+'.asm')
+            if candidate.is_file():
+                return candidate
+    raise ValueError(f'unmapped build entry: {payload}')
+
+
+def trace(entry):
+    """Conservative include graph. Conditional branches can both be present."""
+    definitions, seen, generated = {}, set(), set()
+
+    def visit(path):
+        if path in seen or not path.is_file():
+            return
+        seen.add(path)
+        with path.open('rb') as stream:
+            if MARKER.search(stream.read(300)):
+                generated.add(path)
+            if path.suffix == '.dat' or path.stat().st_size > 600000:
+                return
+            stream.seek(0)
+            lines = stream.read().decode('latin1').splitlines()
+        for line in lines:
+            define = DEFINE.match(line)
+            if define:
+                definitions[define[1]] = define[3]
+            directive = INCLUDE.match(line)
+            if directive:
+                target = directive[1] or definitions.get(directive[2])
+                if target and target.endswith(('.inc', '.asm', '.s', 'core.dat')):
+                    nested = Path(os.path.normpath(path.parent/target))
+                    if nested.parts[0] != 'build':
+                        visit(nested)
+
+    visit(entry)
+    return seen, generated
+
+
+def sdk_inputs():
+    checker = runpy.run_path('tools/check-original-c.py')
+    originals = [*checker['ORIGINALS'], ('develop/tinybasic-1.0.4', checker['TINYBAS'])]
+    with SDK.open(encoding='utf-8') as stream:
+        rows = list(csv.DictReader(stream))
+    if any(r['status'] not in ('SDK', 'C', 'C--') or
+           bool(r['payloads']) != (r['status'] != 'SDK') for r in rows):
+        raise ValueError('Inconsistent SDK status or payloads')
+    if [(row['source'], row['sdk_path']) for row in rows] != [(r[0], r[1]) for r in originals]:
+        raise ValueError('SDK source projects changed, review docs/SDK-ENTRYPOINTS.csv')
+    return {p for row in rows if row['status'] == 'C' for p in row['payloads'].split()}
+
+
+def classify(payload, fixed, sdk):
+    name = Path(payload).stem
+    if name in SPECIAL:
+        return SPECIAL[name]
+    if payload in fixed:
+        if name in ('taskbar', 'reshare'):
+            return 'ASM', 'C--'
+        if name in C | CPP | CMM:
+            language = 'C' if name in C else 'C++' if name in CPP else 'C--'
+            return language, language+('+ASM' if name in MIXED else '')
+        if name in ASM_WITH_C or payload == 'build/user-freecell/classic.bin':
+            return 'ASM', 'includes C'
+        return 'ASM', ''
+    if payload in sdk:
+        return 'C', 'C'
+    if payload.startswith('build/legacy/'):
+        return 'ASM', 'ASM'
+    return '', ''
+
+
+# Check both sides of the startup transfer for restored programs. This is
+# deliberately narrow: arbitrary fasm2 macros require actual assembly.
+CALLS = {
+    '2048': ('2048.asm', 'game.inc', 'main'),
+    'passwordgen': ('passwordgen.asm', 'core.inc', 'main'),
+    'tcc': ('tcc.asm', 'tcc.inc', 'graph_start'),
+    'fontconv': ('fontconv.asm', 'core.inc', 'fontconv_start'),
+    'miniunz': ('main.inc', 'driver.inc', 'miniunz_start'),
+    'ktcc': ('ktcc.asm', 'core.inc', 'compiler_main'),
+    'as': ('ktcc.asm', 'core.inc', 'compiler_main'),
+    'ld': ('ktcc.asm', 'core.inc', 'compiler_main'),
+}
+
+
+def check_code(name, entry, seen, generated):
+    if name == 'sqlite':
+        if 'sqlite/cli.img' not in entry.read_text() or not entry.with_name('cli.img.xz').is_file():
+            raise ValueError('SQLite compiled C image missing')
+        return
+    if name == 'ob07':
+        if 'tools/gen-ob07.py' not in entry.read_text()[:150]:
+            raise ValueError('Review Oberon compiler seed')
+        return
+    required = BODY.get(name, 'core.inc')
+    if name == 'x64':
+        required = 'x64.asm'
+    inputs = seen if required == 'core.dat' else generated
+    if not any(f.name == required for f in inputs):
+        raise ValueError(f'{entry}: lost compiled input {required}')
+    if name in ('foxhunt', 'flpybird'):
+        startup = Path('user/ktcc/startup.inc')
+        if startup not in seen or not re.search(r'(?m)^\s*call\s+kt_entry\b', startup.read_text()):
+            raise ValueError(f'{entry}: KTCC startup missing')
+        body = entry.with_name('core.inc').read_text()
+        if name == 'foxhunt' and ('kt_entry = main' not in entry.read_text() or '\nmain:' not in body):
+            raise ValueError('Lost FoxHunt main')
+        if name == 'flpybird' and 'kt_entry = ' not in body:
+            raise ValueError('Lost FlpyBird entry')
+    if name in CALLS:
+        caller, body, symbol = CALLS[name]
+        caller, body = entry.with_name(caller), entry.with_name(body)
+        if caller not in seen or body not in generated or not re.search(
+                rf'(?m)^\s*(?:call|jmp)\s+{symbol}\b', caller.read_text()):
+            raise ValueError(f'{caller}: missing transfer to {body} {symbol}')
+        symbols = [symbol]
+        if name == 'miniunz':
+            symbols.extend(['do_list', 'do_extract', 'do_extract_onefile'])
+        if name == 'fontconv':
+            symbols.append('fontconv_main')
+        labels = set(re.findall(r'(?m)^(\w+):', body.read_text()))
+        if set(symbols) - labels:
+            raise ValueError(f'{body}: missing compiled functions {set(symbols) - labels}')
+
+
+def generated_native(path):
+    with path.open('rb') as stream:
+        return b'Generated native x86-64 assembly.' in stream.read(400)
+
+
+def report(upstream):
+    manifest = json.loads(Path('user/desktop-manifest.json').read_text())
+    aliases = defaultdict(list)
+    for path, payload in manifest.items():
+        if payload.startswith('build/legacy/') or (payload.startswith(('build/user-', 'build/drivers/'))
+                and payload.lower().endswith(('.bin', '.k64', '.sys', '.dll', '.a', '.o'))):
+            aliases[payload].append(path)
+    with Path('docs/PROGRAM-PATHS.csv').open() as stream:
+        fixed = {r['native_payload']: r['original_target'] for r in csv.DictReader(stream)}
+    sdk = sdk_inputs()
+    missing = (fixed.keys() | sdk) - aliases.keys()
+    if missing:
+        raise ValueError(f'missing reviewed payloads: {sorted(missing)}')
+    build = Path('build_fasm2.sh').read_text()
+    direct = {dst: Path(src) for src, dst in re.findall(
+        r'^ +assemble "?([^" $]+)"? "\$root/([^"$]+)"', build, re.M)}
+    output = StringIO()
+    writer = csv.writer(output, lineterminator='\n')
+    writer.writerow(['payload', 'original_target', 'upstream_language', 'reviewed_code',
+                     'build_entry', 'generated_inputs', 'install_paths'])
+    counts = Counter()
+    for payload, paths in sorted(aliases.items()):
+        entry = entry_for(payload, direct)
+        if not entry.is_file():
+            raise ValueError(f'missing entry {entry}')
+        seen, generated = trace(entry)
+        name = Path(payload).stem
+        original, current = classify(payload, fixed, sdk)
+        target = fixed.get(payload, '')
+        if target and upstream and original == 'ASM':
+            rules = (upstream/target).parent/'Tupfile.lua'
+            text = rules.read_text(errors='replace').lower()
+            if not re.search(r'fasm|\.asm\b', text) or re.search(r'use_(gcc|tcc|msvc|ob07|cmm)\.lua', text):
+                raise ValueError(f'review upstream build rules for {target}')
+        if current and current != 'ASM':
+            check_code(name, entry, seen, generated)
+        elif not current and any(f.parent == entry.parent and generated_native(f) for f in generated):
+            current = 'compiler output'
+        if payload in sdk and 'C' not in current:
+            raise ValueError(f'{payload}: SDK project lost C implementation')
+        counts[Path(payload).suffix.lower() or 'legacy'] += 1
+        writer.writerow([payload, target, original, current, entry,
+                         ' '.join(str(f) for f in sorted(generated) if not str(f).startswith('user/common/')),
+                         ' '.join(sorted(paths))])
+    print(f'{len(aliases)} payloads, {sum(map(len, aliases.values()))} install paths, '
+          f'{len(fixed)} original targets, {len(sdk)} SDK-related C payloads', dict(counts))
+    return output.getvalue()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--upstream', type=Path, help='also check original assembly build rules')
+    parser.add_argument('--write', action='store_true', help='update inventory for review')
+    args = parser.parse_args()
+    upstream = args.upstream.resolve() if args.upstream else None
+    os.chdir(ROOT)
+    result = report(upstream)
+    if args.write:
+        REPORT.write_text(result)
+    elif result != REPORT.read_text():
+        raise SystemExit('Port inputs changed. Review languages and rerun with --write.')

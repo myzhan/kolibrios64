@@ -1,0 +1,55 @@
+# 移植语言核查
+
+对照 KolibriOS `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`，按安装入口和构建目标核查。
+后续移植沿用对应版本的源语言。先引入原版源码，用该语言的编译器和工具链构建 x86-64 代码，ABI、系统调用和平台差异单独适配。需要 fasm2 封装时保留生成脚本和高级语言源文件。尚不能编译的目标记为缺口，不能用其他语言的简化版结项。
+
+## 统计边界
+
+[安装产物清单](PORT-LANGUAGES.csv)有 1,057 条安装路径，按构建产物合并为 593 项，含 509 个应用、46 个动态模块、24 个静态库、4 个目标文件、7 个独立驱动和 3 个 BIOS 文件。
+[原版固定路径表](PROGRAM-PATHS.csv)占其中 243 项，含 241 个应用和两个加载器。其余项目含额外工具、示例、同名实现和 K64 新增程序。清单不含未打包源码树和编入内核的所有驱动。
+
+|原版固定目标|数量|K64 代码核查|
+|---|---:|---|
+|C|23|19 项查到 C 主体，另 4 项有较多手写汇编参与应用功能。未找到整项仅用手写汇编的案例|
+|C++ 主体|10|8 项调用编译代码，GRAPH 改写成汇编，TABLE 改为 C|
+|C 和 C++ 混合|1|DGen 用混合编译产物 core.dat|
+|C--|30|均引入生成代码。WEBVIEW、DL、MBLOCKS、SYSPANEL 有手写汇编参与|
+|Oberon-07|2|FB2READ 改写成汇编，CEDIT 部分改写|
+|汇编构建|175|51 项引入 C 代码，另 2 项使用 C--。其余 122 项未标注 K64 主体语言|
+|子模块|2|C-- 编译器历史版本使用 C++，现用 C。KTERM 在 K64 用 C，未从当前上游子模块确认原版语言|
+
+表中的 C 主体允许有平台适配，不能据此推断与原版逐字节相同。C-- 工程也用 `.c` 后缀，按构建规则区分。
+编译器输出的 `.inc`、启动入口和手写的应用逻辑分别检查。
+`reviewed_code` 的 `includes C` 表示原汇编目标含 C 实现，范围从局部功能到主程序。
+`compiler output` 只表示找到本目录的编译生成标记。
+空白和问号均表示没有确认该字段。静态追踪可能包含未启用的条件分支，生成的数据表和共享代码也可能出现于 `generated_inputs`。这些字段不能证明功能等价或运行时覆盖。
+
+## C 源码与实际入口
+
+[SDK 逐项记录](SDK-ENTRYPOINTS.csv)对照 41 个原版 C 源码项目。33 个项目能找到调用 C 的预装入口，共涉及 36 个不同产物，含多工具项目和混合实现。7 个项目的相关命令行工具仅见于 SDK，包括 UnZip60、Tiny Libmaker、JBIG2DEC、OPJLUTS、Vorbis、Expat 和 JPEG 工具。另一个 UNIMG 的原版安装入口对应 C--，SDK 中的 fat12.c 单列。此表与固定路径表有交集，不能相加。
+
+* [FONTCONV](../user/fontconv/README.md) 的参数模式曾用手写汇编复现 `contrib/other/font_conv/convert.c`。已恢复直接编译原 C，保留 `programs/other/font_conv/fontconv.asm` 对应的无参数双表用法。两次文件写入独立，第二次写失败不会回滚第一份。
+* [MINIUNZ](../user/miniunz/README.md) 原先只编译了参数解析。现从原 C 提取并编译 do_list、do_extract 和 do_extract_onefile，接入 C 适配层。底层 ZIP 读取、解压、CRC 与安全落盘仍使用共享 UNZ 汇编后端。SDK 的独立原版构建配方保留。
+* [Weather](../user/weather/weather.asm) 的事件和下载循环，[GCC Gears](../user/gears/render.inc) 的渲染，以及 [Shell](../user/shell/shell.asm) 的命令和脚本处理仍含手写汇编。各自有 C 主体。另一个 `/SYS/3D/GEARS` 原版即 TinyGL 的 asm_fork。
+* PasswordGen、FoxHunt、2048、FlpyBird 和 `/KOLIBRIOS/UTILS/GRAPH` 的 C 编译入口已恢复。最后一个对应 `programs/other/graph/branches/tcc_current`，和下面的系统 GRAPH 分属两个构建目标。
+
+## 仍需按原语言恢复的项目
+
+|范围|上游和当前实现|
+|---|---|
+|完整汇编改写|原 `programs/other/graph` 的 C++ 主体加少量汇编，在 [系统 GRAPH](../user/graph/graph.asm) 中用手写汇编解析、求值和绘图。原 `programs/other/fb2reader/SRC/FB2READ.ob07` 在 [FB2READ](../user/fb2read) 中用汇编实现解析、排版、链接和历史记录|
+|部分改写|[CEDIT](../user/cedit) 从 Blocks.ob07 生成 blocks.inc，文档、编辑和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
+|编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 历史源码为 C++。XDPK 的预装入口与 SPEDUMP 从 Pascal 改为 C，另有 Pascal 构建的 X64.KEX。T2FASM 把原 C++ 转为 C 子集。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
+|其他改语言实现|TABLE、BLOCKS、CUBETEXT、CUBELINE、LIFE2、IMGVIEW 从 C++ 转为 C。LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
+|驱动|原 `drivers/sensors/k10temp` 和 `drivers/sensors/coretmp/coretemp.c` 的对应功能在 [K10TEMP](../kernel/drivers/sensors/k10temp.inc) 和 [CoreTemp](../kernel/drivers/sensors/coretemp.inc) 中用汇编实现。后者编入内核。示例 test_drv 从 Oberon 改为汇编。ACPINFO 是快照诊断程序，与原 acpi.dll 驱动分开统计|
+
+原版 MARBLEMATCH3 的正式路径调用 [C 构建](../tools/gen-marble.py)，额外的 `/PROGRAMS/MARBLEMATCH3.BIN` 是 C-- 简化版。JUMPBUMP 的上游安装规则复制二进制，版本和 SDL 字串与 C 项目吻合，当前为 C-- 简化版，未能确认原件的精确源码。Knight、KosChess 也只有预编译包证据。PIG 的 C-- 简化版未安装，清单里的 PIGEX 是启动器。此类结果不能计为已完成同语言移植。
+
+## 复核
+
+```sh
+python3 -B tools/audit-port-languages.py --upstream ../kolibrios
+python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
+```
+
+CI 不依赖完整上游目录，检查清单、已登记的编译输入和已恢复程序的入口调用。第一条命令还对原汇编目标复核 Tup 规则。第二条检查 SDK 源码，当前 253 个 C 文件和 143 个头文件中 395 份与上游完全一致，Weather 一处注释脱敏。更新安装映射时，在审核源语言和生成器后用 `--write` 刷新安装清单，并检查差异。此检查不运行应用，不能自动判定任意新实现的原语言。

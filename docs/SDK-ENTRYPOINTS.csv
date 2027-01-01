@@ -1,0 +1,42 @@
+source,sdk_path,status,payloads,evidence
+other/PasswordGen,/KOLIBRIOS/DEVELOP/TCC/,C,build/user-passwordgen/passwordgen.bin,main → core.inc
+other/graph/branches/tcc_current,/KOLIBRIOS/DEVELOP/TCC/graph/,C,build/user-graph/tcc.bin,"graph_start → tcc.inc ← compat.c:6,9,11 包含原版 func.c parser.c main.c。另 /SYS/GRAPH 是 C++ 和 ASM 版本改成手写 ASM"
+games/2048,/KOLIBRIOS/DEVELOP/TCC/2048/,C,build/user-2048/2048.bin,main → game.inc ← tools/gen-2048.py
+games/foxhunt,/KOLIBRIOS/DEVELOP/TCC/foxhunt/,C,build/user-foxhunt/foxhunt.bin,kt_entry=main → core.inc
+games/flpybird,/KOLIBRIOS/DEVELOP/TCC/flpybird/,C,build/user-flpybird/flpybird.bin,kt_entry → core.inc ← tools/gen-ktcc.py flpybird.c
+develop/tinybasic,/KOLIBRIOS/DEVELOP/TCC/,C,build/user-tinybasic/tinybasic.bin,tiny_main → core.inc
+develop/clink/epep,/KOLIBRIOS/DEVELOP/TCC/CLINK/EPEP/,C,build/user-epep/epep.bin,common/coff-entry.inc:52 tool_main → core.inc
+emulator/e80,/KOLIBRIOS/DEVELOP/TCC/E80/,C,build/user-e80/e80.bin,e80_main → core.inc
+develop/clink,/KOLIBRIOS/DEVELOP/TCC/CLINK/,C,build/user-clink/clink.bin,common/coff-entry.inc:52 tool_main → core.inc
+develop/obj2def,/KOLIBRIOS/DEVELOP/TCC/OBJ2DEF/,C,build/user-obj2def/obj2def.bin,common/coff-entry.inc:52 tool_main → core.inc
+demos/SDL,/KOLIBRIOS/DEVELOP/TCC/SDLTEST/,C,build/user-sdltest/sdltest.bin,demo_main → core.inc。单一预装程序，SDK 有两个版本
+demos/gears,/KOLIBRIOS/DEVELOP/TCC/GEARS/,C,build/user-gears/gcc.bin,gears_main → gcc.inc ← gcc.c:145，raster → 手写 render.inc。另 /SYS/3D/GEARS 原为 TinyGL asm_fork
+demos/kmatrix,/KOLIBRIOS/DEVELOP/TCC/KMATRIX/,C,build/user-kmatrix/kmatrix.bin,kt_entry=__k64_start → native.inc:2950/3041 → main
+other/man2html,/KOLIBRIOS/DEVELOP/TCC/MAN2HTML/,C,build/user-man2html/man2html.bin,run_man2html → core.inc
+other/Weather,/KOLIBRIOS/DEVELOP/TCC/WEATHER/,C,build/user-weather/weather.bin,weather.asm:35–140 为手写事件和下载主循环，51/74/110 调 C 的 refresh_weather/paint_weather/received → core.inc ← weather.c:122/311/251
+other/TinyHashView,/KOLIBRIOS/DEVELOP/TCC/THASHVIEW/,C,build/user-thashview/thashview.bin,checksum_main → core.inc
+media/Beat,/KOLIBRIOS/DEVELOP/TCC/BEAT/,C,build/user-beat/beat.bin,beat_main → core.inc
+other/tte,/KOLIBRIOS/DEVELOP/TCC/TTE/,C,build/user-tte/tte.bin,tte_main → core.inc ← generate.py
+other/kpack/kerpack_linux/lzma_c,/KOLIBRIOS/DEVELOP/TCC/KPACK/,C,build/user-kpack/kpack.bin build/user-kpackl/kpackl.bin,kpack_main/kpackl_main → client.inc/cli.inc，均用 encode.inc。SDK 项目是其中的 LZMA C 编码器
+system/kobra,/KOLIBRIOS/DEVELOP/TCC/KOBRA/,C,build/user-kobra/kobra.bin,broker → core.inc
+fs/unzip60,/KOLIBRIOS/DEVELOP/TCC/UNZIP60/,SDK,,Unzip60 在 SDK。/SYS/UNZ 来自 programs/fs/unz/unz.asm
+media/qr_tool,/KOLIBRIOS/DEVELOP/TCC/QRTOOL/,C,build/user-qrtool/qrtool.bin,qr_main → ui.inc，decode.inc 由 tools/gen-qrtool.py 从 quirc 的 C 代码生成
+develop/ktcc/source,/KOLIBRIOS/DEVELOP/TCC/TINYCC/,C,build/user-ktcc/ktcc.bin,compiler_main → core.inc ← tools/gen-ktcc.py。预装 KTCC 与客机重建的 TinyCC 源码分支不同
+develop/ktcc/source,/KOLIBRIOS/DEVELOP/TCC/LIBMAKER/,SDK,,Tiny Libmaker 只见源文件和参数文件，另有独立 AR/RANLIB
+develop/ktcc/source/win32/tools,/KOLIBRIOS/DEVELOP/TCC/IMPDEF/,C,build/user-ktcc/impdef.bin,kt_entry → tiny_impdef.inc ← tools/gen-ktcc.py
+fs/unimg,/KOLIBRIOS/DEVELOP/TCC/UNIMG/,C--,build/user-unimg/unimg.bin,cmm_entry → core.inc ← unimg.cmm。原 data/Tupfile.lua:715 映射 cmm/misc/unimg.com，fat12.c 另在 SDK
+develop/scc,/KOLIBRIOS/DEVELOP/TCC/SCC/,C,build/user-scc/scc.bin,scc_main → core.inc ← build-native.py
+contrib/sdk/sources/libjbig2dec,/KOLIBRIOS/DEVELOP/TCC/LIBJBIG2DEC/,SDK,,JBIG2DEC
+contrib/sdk/sources/libopenjpeg,/KOLIBRIOS/DEVELOP/TCC/LIBOPENJPEG/,SDK,,OPJLUTS
+contrib/sdk/sources/libvorbis-1.3.7,/KOLIBRIOS/DEVELOP/TCC/LIBVORBIS/,SDK,,Vorbis 示例命令行工具
+contrib/sdk/sources/expat,/KOLIBRIOS/DEVELOP/TCC/EXPAT/,SDK,,Expat 示例命令行工具
+contrib/sdk/sources/libjpeg,/KOLIBRIOS/DEVELOP/TCC/JPEG/,SDK,,JPEG 命令行工具
+contrib/other/font_conv,/KOLIBRIOS/DEVELOP/TCC/FONTCONV/,C,build/user-fontconv/fontconv.bin,fontconv_start → fontconv_main → core.inc，包含原版 convert.c。批量入口与原版 ASM 的无参数模式兼容
+contrib/other/lua-5.2.0,/KOLIBRIOS/DEVELOP/TCC/LUA/,C,build/user-lua/lua.bin build/user-lua/luac.bin,startup.inc:20 lua_tool → core.inc
+contrib/toolchain/avra/src,/KOLIBRIOS/DEVELOP/TCC/AVRA/,C,build/user-avra/avra.bin,common/coff-entry.inc:52 tool_main → core.inc
+media/unrtf,/KOLIBRIOS/DEVELOP/TCC/UNRTF/,C,build/user-unrtf/unrtf.bin,run_unrtf → core.inc
+fs/minizip,/KOLIBRIOS/DEVELOP/TCC/MINIZIP/,C,build/user-minizip/minizip.bin build/user-miniunz/miniunz.bin,minizip_main → minizip/core.inc。miniunz_start → miniunz/driver.inc，原 C do_list、do_extract、do_extract_onefile 调用共享 UNZ 汇编后端
+develop/backy,/KOLIBRIOS/DEVELOP/TCC/BACKY/,C,build/user-backy/backy.bin,kt_entry → core.inc ← tools/gen-ktcc.py
+develop/tinypy,/KOLIBRIOS/DEVELOP/TCC/TINYPY/,C,build/user-tinypy/tinypy.bin,tinypy_main → core.inc
+system/shell,/KOLIBRIOS/DEVELOP/TCC/SHELL/,C,build/user-shell/shell.bin,shell.asm:87/138 shell_main/shell_execute → native.inc ← build-native.py 从九份 C 文件合并编译
+develop/tinybasic-1.0.4,/KOLIBRIOS/DEVELOP/TinyBasic/,C,build/user-tinybas/tinybas.bin,tb_main → core.inc ← generate.py。-Oexe 运行时前缀来自手写 executable.inc
