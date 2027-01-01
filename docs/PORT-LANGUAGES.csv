@@ -589,8 +589,8 @@ build/user-wrap_open/wrap_open.bin,programs/fs/wrap_open/wrap_open,ASM,,user/wra
 build/user-wword/doc2txt.bin,,,compiler output,user/wword/doc2txt.asm,user/wword/core.inc,/PROGRAMS/DOC2TXT.BIN /SYS/DOC2TXT
 build/user-wword/wword.k64,,,compiler output,user/wword/library.asm,user/wword/library.inc,/LIB/WWORD.K64
 build/user-xdpk/libimg.k64,,,compiler output,user/xdpk/img/module.asm,user/xdpk/img/core.inc,/LIB/LIBIMG.K64
-build/user-xdpk/x64.bin,,Pascal,Pascal,user/xdpk/amd64/x64.asm,user/xdpk/amd64/x64.asm,/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/X64.KEX
-build/user-xdpk/xdpk.bin,,Pascal,C,user/xdpk/xdpk.asm,user/ktcc/core.inc,/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX /PROGRAMS/XDPK.BIN /SYS/DEVELOP/XDPK
+build/user-xdpk/x64.bin,,Pascal,Pascal,user/xdpk/amd64/x64.asm,user/xdpk/amd64/x64.asm,/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/X64.KEX /KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX /SYS/DEVELOP/XDPK
+build/user-xdpk/xdpk.bin,,Pascal,C,user/xdpk/xdpk.asm,user/ktcc/core.inc,/PROGRAMS/XDPK.BIN
 build/user-xonix/xonix.bin,programs/games/xonix/xonix,C++,C++,user/xonix/xonix.asm,user/xonix/core.inc,/PROGRAMS/XONIX.BIN /SYS/GAMES/XONIX
 build/user-zeroconf/zeroconf.bin,programs/network/zeroconf/zeroconf,ASM,,user/zeroconf/zeroconf.asm,user/zeroconf/messages.inc,/PROGRAMS/ZEROCONF.BIN /SYS/NETWORK/@ZEROCONF /SYS/NETWORK/ZEROCONF
 build/user-zeroline/zeroline.bin,programs/demos/zeroline/zeroline,ASM,,user/zeroline/zeroline.asm,,/DEMOS/ZEROLINE /PROGRAMS/ZEROLINE.BIN /SYS/DEMOS/ZEROLINE

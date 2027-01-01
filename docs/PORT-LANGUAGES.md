@@ -35,6 +35,7 @@
 
 ## 本轮恢复的编译器和工具
 
+* [XD Pascal](../user/xdpk/README.md) 的 `/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX` 和 `/SYS/DEVELOP/XDPK` 均由 Pascal 编译器自举产生，使用原生 x86-64 后端。原版 i386 编译器源码和对应单元单独保留。
 * [C--](../user/cmm_compiler/README.md) 原版路径内置 20 个上游 C++ 编译单元构建的 x86-64 编译器。`/B32`、`/MEOS`、`/COFF` 选择原版后端。默认 K64 输出沿用 C 前端和 KTCC。
 * [TABLE](../user/table) 用 C++17 编译原版 parser.cpp 的适配副本。表格、窗口、文件读写和扩展公式仍有 K64 专用实现。这里只核查构建。
 * [T2FASM](../user/t2fasm/README.md) 用 C++17 编译原版 t2fasm.cpp 的临时副本，语法与边界修正单独维护。C 运行库和 fasm2 入口负责平台适配。
@@ -47,7 +48,7 @@
 |---|---|
 |完整汇编改写|原 `programs/other/graph` 的 C++ 主体加少量汇编，在 [系统 GRAPH](../user/graph/graph.asm) 中用手写汇编解析、求值和绘图。原 `programs/other/fb2reader/SRC/FB2READ.ob07` 在 [FB2READ](../user/fb2read) 中用汇编实现解析、排版、链接和历史记录|
 |部分改写|[CEDIT](../user/cedit) 从 Blocks.ob07 生成 blocks.inc，文档、编辑和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
-|编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 的原版 C++ 后端只生成旧目标格式，K64 原生模式仍用 C。XDPK 的预装入口从 Pascal 改为 C，另有 Pascal 构建的 X64.KEX。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
+|编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 的原版 C++ 后端只生成旧目标格式，K64 原生模式仍用 C。额外的 `/PROGRAMS/XDPK.BIN` 仍是 C 兼容前端。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
 |其他改语言实现|BLOCKS、CUBETEXT、CUBELINE、LIFE2、IMGVIEW 从 C++ 转为 C。LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
 |驱动|原 `drivers/sensors/k10temp` 和 `drivers/sensors/coretmp/coretemp.c` 的对应功能在 [K10TEMP](../kernel/drivers/sensors/k10temp.inc) 和 [CoreTemp](../kernel/drivers/sensors/coretemp.inc) 中用汇编实现。后者编入内核。示例 test_drv 从 Oberon 改为汇编。ACPINFO 是快照诊断程序，与原 acpi.dll 驱动分开统计|
 

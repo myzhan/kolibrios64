@@ -78,6 +78,10 @@ end.
 def check(work, bin_dir):
     files = fixture_manifest(suite['builder'], ROOT / 'user/desktop-manifest.json')
     manifest = {p[len(NATIVE)-1:]: src for p, src in files.items() if p.startswith(NATIVE)}
+    # The two installed paths sit outside NATIVE/. Keep the original i386
+    # unit in place so accidentally using it fails the executable comparison.
+    manifest.update({p: src for p, src in files.items() if p.startswith(NATIVE+'UNITS/')
+                     or p in (XP+'XDPK.KEX', XP+'UNITS/SYSTEM.PAS', '/SYS/DEVELOP/XDPK')})
     # Build the unmodified 32-bit-target compiler inside the native guest.
     # Keep its own runtime alongside it and separate from the 64-bit units.
     for unit in ('XDPK', 'SCANNER', 'PARSER', 'COMMON', 'CODEGEN', 'LINKER'):
@@ -113,16 +117,21 @@ def check(work, bin_dir):
         ('/ptr.kex', 0, b'byte offsets OK'),
         ('/third.kex /orig/xdpk.pas -o /i386/cross.kex', 0, b'Complete. Code size:'),
         ('/i386/cross.kex /i386/hello.pas', 0, b'Complete. Code size:'),
+        ('/kolibrios/develop/xdpascal/xdpk.kex /g.pas -g -o /orig.kex', 0, b'XDPK: /orig.dbg'),
+        ('/SYS/DEVELOP/XDPK /g.pas -nosmart /sys.kex', 0, b'XDPK: /sys.kex'),
     ]
     # Only the Pascal compiler and its children are invoked. Each command
     # includes an explicit executable to bypass the harness's default driver.
     commands = ['!' + c[0] for c in cases]
     results = suite['run_batch'](work, bin_dir, manifest, commands)
-    for (command, status, expected), (code, output) in zip(cases, results):
+    for (command, status, expected), (code, output) in zip(cases, results, strict=True):
         assert status == code and expected in output, (command, code, output[-1000:])
     fs = suite['fat']['Fat32']((work / 'disk.img').read_bytes(), long_names=True)
     smart = fs.read('/SMART.KEX')
     full = fs.read('/FULL.KEX')
+    assert smart == fs.read('/ORIG.KEX') and full == fs.read('/SYS.KEX')
+    assert fs.read('/SMART.DBG') == fs.read('/ORIG.DBG')
+    print('PASS both installed XD Pascal paths and', len(commands), 'commands')
     assert fs.read('/G.PAS') == PROGRAM.encode()
     assert fs.read('/I386/CROSS.KEX')[:8] == b'K64APP01'
     hello = fs.read('/I386/HELLO.KEX')

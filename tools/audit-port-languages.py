@@ -235,6 +235,9 @@ def report(upstream):
         if payload.startswith('build/legacy/') or (payload.startswith(('build/user-', 'build/drivers/'))
                 and payload.lower().endswith(('.bin', '.k64', '.sys', '.dll', '.a', '.o'))):
             aliases[payload].append(path)
+    for path in ('/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX', '/SYS/DEVELOP/XDPK'):
+        if manifest.get(path) != 'build/user-xdpk/x64.bin':
+            raise ValueError(f'{path} lost the Pascal compiler')
     with Path('docs/PROGRAM-PATHS.csv').open() as stream:
         fixed = {r['native_payload']: r['original_target'] for r in csv.DictReader(stream)}
     sdk = sdk_inputs()

@@ -1,12 +1,16 @@
 # XD Pascal on KolibriOS64
 
-Use Run to compile a Pascal source file and then launch the result. For a console
-program use TERM so its output stays visible.
+The original `/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX` and `/SYS/DEVELOP/XDPK`
+entries use the self-hosted [Pascal compiler](native). They load
+`NATIVE/UNITS/` so the original i386 `UNITS/SYSTEM.PAS` stays available
+for cross builds. The explicit `/PROGRAMS/XDPK.BIN` path still selects
+the separate C compatibility frontend. Use TERM to see
+compiler output.
 
 ```text
-xdpk /kolibrios/develop/xdpascal/projects2025/hello.pas -o /hello.kex
+term --exec /sys/develop/xdpk /kolibrios/develop/xdpascal/projects2025/hello.pas -o /hello.kex
 term --exec /hello.kex
-xdpk /kolibrios/develop/xdpascal/projects2025/mouse_test.pas -g -o /mouse.kex
+term --exec /sys/develop/xdpk /kolibrios/develop/xdpascal/projects2025/mouse_test.pas -g -o /mouse.kex
 /mouse.kex
 ```
 
@@ -17,7 +21,7 @@ addresses from the main program and global initializers. Use `-nosmart` to
 keep unreferenced Pascal routines. A syntax error leaves the previous program
 and map in place.
 
-## Implementation
+## Compatibility frontend
 
 The [examples](examples) are byte-for-byte copies of all 18 programs from
 `programs/develop/XDPascal/xdpk/projects2025` in the 32-bit source tree.
