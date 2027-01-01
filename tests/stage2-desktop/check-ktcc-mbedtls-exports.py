@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Compare kos_mbedtls C declarations, ELF references and actual SDK calls."""
 import argparse
+import csv
+from io import StringIO
 from pathlib import Path
 import re
 import runpy
@@ -43,10 +45,28 @@ int main(void)
 #define DATA(sym) (puts("\nDATA " #sym), &(sym))
 ''')
     return {'decl':work/'decl.c', 'self':work/'self.c',
-            **{s:HERE/f'sdk-{s}.c' for s in ('platform','asn1','cert','tls')}}
+            **{s:HERE/f'sdk-{s}.c' for s in ('platform','asn1','cert','tls','digest','cipher','stream','files')}}
 
 
-def check(work,bin_dir):
+def report(expected,objects,provider,clients,write_map):
+    # Record successful, directly referenced calls only. In particular, a
+    # built-in self test is not evidence for a client's use of its callees.
+    out = StringIO()
+    rows = csv.writer(out,lineterminator='\n')
+    rows.writerow(['original export','archive member','kind','guest evidence','direct clients'])
+    for name in sorted(expected):
+        covered = clients[name]
+        kind = 'data' if name in objects else 'function'
+        result = ('read' if name in objects else 'called') if covered else 'address only'
+        rows.writerow([name,provider[name],kind,result,' '.join(sorted(covered))])
+    path = ROOT/'docs/KTCC-MBEDTLS-EXPORTS.csv'
+    if write_map:
+        path.write_text(out.getvalue())
+    elif out.getvalue()!=path.read_text():
+        raise AssertionError('Review differences in the guest export map and rerun with --write-map')
+
+
+def check(work,bin_dir,write_map=False):
     files = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
     expected = set(sdk['names'](sdk['ORIGINAL']/'mbedtls.def'))
     archive = LIB+'LIBMBEDTLS.A'
@@ -69,6 +89,7 @@ def check(work,bin_dir):
     assert not failures, failures
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
     observed = set()
+    evidence = {name:[] for name in expected}
     objects = {'mbedtls_test_cas_pem','mbedtls_test_cas_pem_len'}
     for (name,src),(_,out) in zip(clients.items(),results[2::3],strict=True):
         imports = {n for n,(_,sec,_,_) in symbols(fs.read('/'+name.upper()+'.O')).items() if not sec}
@@ -85,13 +106,18 @@ def check(work,bin_dir):
         assert targets <= imports, (name,targets-imports)
         print('PASS',name,len(calls),'calls,',len(data),'data')
         observed.update(targets)
-    assert objects <= observed and len(observed) == 220, len(observed)
+        for target in targets:
+            evidence[target].append(src.name)
+    assert objects <= observed and len(observed) == 435, len(observed)
+    report(expected,objects,provider,evidence,write_map)
     print('PASS kos_mbedtls',len(observed),'observed,',len(expected-observed),'remaining')
 
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir',type=Path,default=ROOT/'build/fasm2')
+    parser.add_argument('--write-map',action='store_true',
+                        help='refresh docs/KTCC-MBEDTLS-EXPORTS.csv after successful guest checks')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-mbed-sdk.',dir='/tmp') as tmp:
-        check(Path(tmp),args.bin_dir.resolve())
+        check(Path(tmp),args.bin_dir.resolve(),args.write_map)
