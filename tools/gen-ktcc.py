@@ -54,6 +54,8 @@ parser.add_argument('--clang', default='clang')
 mode = parser.add_mutually_exclusive_group()
 mode.add_argument('--tool-clients-only', action='store_true',
                   help='regenerate the installed SDK compilers and command-line tools')
+mode.add_argument('--sdk-library', choices=('c','m','network','console','box_lib','img','http','sound'),
+                  help='regenerate a single installed static archive')
 mode.add_argument('--core-only', action='store_true', help='regenerate only the shared KTCC driver for fasm2')
 mode.add_argument('--check', action='store_true')
 mode.add_argument('--host-only', type=Path, metavar='PATH',
@@ -1681,7 +1683,7 @@ include 'startup.inc'
     # Install the patched upstream x86-64 source and embedded runtime
     # sources. The manifest maps our handwritten driver and frontends
     # directly so edits cannot leave behind a second, stale implementation.
-    if not (args.host_only or args.xdpk or args.tool_clients_only):
+    if not (args.host_only or args.xdpk or args.tool_clients_only or args.sdk_library):
         mem=runtime[runtime.index('void *memset('):runtime.index('void *memmove(')]
         va=varargs[:varargs.index('//This should')] + varargs[varargs.index('#undef __va_start'):]
         va=va.replace('enum __va_arg_type arg_type','int arg_type').replace('enum __va_arg_type {','enum {')
@@ -1805,8 +1807,9 @@ include 'startup.inc'
         else:
             target.write_text(output)
 
-    for client in ('tiny_impdef', 'tiny_libmaker'):
-        compile_client(client, 'ktcc', client+'.inc')
+    if not args.sdk_library:
+        for client in ('tiny_impdef', 'tiny_libmaker'):
+            compile_client(client, 'ktcc', client+'.inc')
     def compile_sdk_tools():
         # Mirror installed names, including C adaptation files exposed as
         # private headers. Run the very same response files as the guest.
@@ -1848,6 +1851,8 @@ include 'startup.inc'
     subprocess.run([args.clang,'-DK64_HOST','-std=c11','-O2',app/'tiny_libmaker.c',
                     '-o','libmaker'],cwd=d,check=True)
     def sdk_library(name,units,extra=()):
+        if args.sdk_library and name!=args.sdk_library:
+            return
         objects=[]
         for unit,source in units.items():
             (d/(unit+'.c')).write_text(source)
@@ -1863,16 +1868,18 @@ include 'startup.inc'
             exported=set(blob[72+4*count:68+int(blob[56:66])].rstrip(b'\0').split(b'\0'))
             api=set(re.findall(rb'\b(tcc_[a-z_]+)\(',(app/'source/libtcc.h').read_bytes()))
             assert len(api)==19 and api==exported, api^exported
-        if name in ('sound','img','network','console','box_lib','http'):
+        if name in ('c','sound','img','network','console','box_lib','http'):
             if name=='sound':
                 symbols=args.source/'contrib/sdk/sources/sound/symbols'
                 names={line.split()[-1] for line in symbols.read_bytes().splitlines() if line.strip()}
             else:
-                symbols=src.parent/'bin/lib'/(name+'.def')
+                symbols=src.parent/'bin/lib'/('libc.def' if name=='c' else name+'.def')
                 rows=symbols.read_bytes().split(b'EXPORTS',1)[1].splitlines()
                 names={row.split(b';',1)[0].strip() for row in rows}-{b''}
                 if name=='http':
                     names.remove(b'prefix')
+                if name=='c':
+                    assert len(names)==175, sorted(names)
                 if name=='box_lib':
                     assert len(names)==95, sorted(names)
             count=struct.unpack_from('>I',blob,68)[0]
@@ -1891,17 +1898,26 @@ include 'startup.inc'
         else:
             target.parent.mkdir(exist_ok=True)
             target.write_text(output)
+        if args.sdk_library:
+            raise SystemExit(0)
 
     sdk_library('gb',{'gb':(app/'gb.c').read_text()})
     sdk_library('network',{'network':network_source,'socket':(app/'socket.c').read_text()})
     sdk_library('SDL',{'sdl':sdl_source})
     sdk_library('sound',{'sound':(app/'sound.c').read_text()})
-    # Original libc.def includes the console interfaces. Keep this as its
-    # own member so programs already using -lconsole do not load it twice.
-    # A freestanding TINY.O entry can call libc without supplying main.
-    sdk_library('c',{'crt':runtime,'crtmain':crtmain,'dlfcn':loader,'gui':gui,
-                     'directory':directory,'descriptors':descriptors,'pipe':pipe_source,'timefmt':fmt,
-                     'console':(app/'console.c').read_text()})
+    # libc.def also covers sockets, the console, math and context switching.
+    # Keep each optional unit separate for clients also using the split archives.
+    # Export the legacy data alias at the actual errno offset in crt.o, so
+    # external ELF linkers need no knowledge of the KTCC startup aliases.
+    if args.sdk_library in (None, 'c'):
+        subprocess.run([fasmg,"-iInclude 'fasm2.inc'",'-iK64_ARCHIVE_CONTEXT = 1',
+                        app/'fasm/setjmp.asm',d/'setjmp.o'],
+                       env=dict(os.environ,INCLUDE=str(fork/'include')),cwd=d,check=True)
+        libc_runtime = runtime + '\nextern int __errno __attribute__((weak,alias("errno")));\n'
+        sdk_library('c',{'crt':libc_runtime,'crtmain':crtmain,'dlfcn':loader,'gui':gui,
+                         'directory':directory,'descriptors':descriptors,'pipe':pipe_source,'timefmt':fmt,
+                         'console':(app/'console.c').read_text(), 'socket':(app/'socket.c').read_text(),
+                         'math':math_source}, ['setjmp.o'])
     sdk_library('m',{'math':math_source})
     for name in ('box_lib','img','console','http'):
         units={name:(app/(name+'.c')).read_text()}
@@ -2070,7 +2086,9 @@ include 'startup.inc'
             shutil.copyfile(app/(sample+'.c'),d/'sample.c')
             subprocess.run([d/'host','-Werror -Iinclude sample.c -o sample.bin'],cwd=d,check=True)
             image=verify('sample.bin')
-            assert (b'File exists' in image)==(sample in ('stdio_test','dir_example','defgen')),sample
+            # stat() is also used by Tiny Libmaker to reject output/input aliases.
+            needs_directory = sample in ('stdio_test','dir_example','defgen','tiny_libmaker')
+            assert (b'File exists' in image)==needs_directory,sample
             if sample=='thread_work': assert b'Create thread!' in image
             if sample=='basic_gui': assert b'POP pressed' in image
         print('PASS all',len(samples),'upstream KTCC C samples and desktop paths')
