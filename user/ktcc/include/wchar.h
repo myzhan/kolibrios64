@@ -16,6 +16,8 @@ typedef struct {
 #define K64_FILE_DECLARED
 typedef struct K64File FILE;
 #endif
+struct tm;
+size_t wcsftime(wchar_t *,size_t,const wchar_t *,const struct tm *);
 int fwide(FILE *,int);
 wint_t fgetwc(FILE *);
 wint_t getwc(FILE *);

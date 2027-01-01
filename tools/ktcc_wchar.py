@@ -20,13 +20,15 @@ STREAMS = 'fwide fgetwc getwc getwchar fputwc putwc putwchar ungetwc fgetws fput
 PRINT = 'vfwprintf vswprintf swprintf fwprintf vwprintf wprintf'.split()
 SCAN = 'vfwscanf vswscanf swscanf fwscanf vwscanf wscanf'.split()
 SOURCES = {
+    'time': ['strftime', 'timelocal'],
     'stdio': STREAMS + PRINT + SCAN,
     'string': STRINGS + CASE + WIDTH,
     'stdlib': CONVERSIONS + INTEGERS + FLOATS,
     'ctype': CTYPE,
 }
-HEADERS = ['ctype/local.h', 'ctype/utf8alpha.h', 'ctype/utf8print.h', 'include/wctype.h']
+HEADERS = ['time/local.h', 'time/timelocal.h', 'ctype/local.h', 'ctype/utf8alpha.h', 'ctype/utf8print.h', 'include/wctype.h']
 EXPORTS = {
+    'widetime': ['wcsftime'],
     'widescan': SCAN,
     'wideprint': PRINT,
     'widestdio': STREAMS,
@@ -101,6 +103,68 @@ def change(text, old, new):
     if text.count(old) != 1:
         raise ValueError('Unexpected newlib or TinyCC source at '+repr(old))
     return text.replace(old, new)
+
+
+def time_unit(raw):
+    """Select newlib's MAKE_WCSFTIME path with its original wide C locale."""
+    constants = raw('time/local.h').split('int         _EXFUN')[0]
+    header = raw('time/timelocal.h')
+    header = header[header.index('struct lc_time_T {'):header.index('};')+2]
+    table = raw('time/timelocal.c')
+    table = table[table.index('static const struct lc_time_T'):table.index('\n};')+3]
+    text = raw('time/strftime.c').split('/* The remainder of this file')[0]
+    # Drop the unused locale-specific era loader and the associated
+    # recursive wrapper. %E and %O use ordinary C-locale conversions.
+    text = (text[:text.index('#ifdef _WANT_C99_TIME_FORMATS')] +
+            text[text.index('# define __strftime(s,m,f,t,e,a)'):])
+    text = change(text, '#endif /* !_WANT_C99_TIME_FORMATS */', '')
+    text = change(text, 'int tzset_called = 0;', '')
+    text = change(text, 'struct lc_time_T *_CurrentTimeLocale = __get_current_time_locale ();',
+                  '''const struct lc_time_T *_CurrentTimeLocale = &_C_time_locale;
+  if (!s || !format || !tim_p || !maxsize) return 0;''')
+    # Only check the fields actually indexed by this conversion.
+    for name in ('wday', 'weekday', 'mon', 'month'):
+        field, limit = ('tm_wday', 7) if name.startswith('w') else ('tm_mon', 12)
+        lookup = f'_ctloc ({name}[tim_p->{field}]);'
+        text = change(text, lookup, f'if ((unsigned)tim_p->{field} >= {limit}) return 0;\n  '+lookup)
+    # swprintf expects an int for .* even though wcstoul returns an LP64
+    # value. Avoid wrapping very large widths into an unrelated precision.
+    text = change(text, 'width = STRTOUL (format, &fp, 10);',
+                  'width = STRTOUL (format, &fp, 10);\n  if (width > INT_MAX) return 0;')
+    text = change(text, 'width - neg, century', '(int)width - neg, century')
+    text = change(text, 'unsigned p_year = century * 100 + year;',
+                  'unsigned p_year = (unsigned)century * 100 + year;')
+    text, count = re.subn(r'fmtbuf, width,\s+(p_year|year)\);',
+                          r'fmtbuf, (int)(width ? width : 1), \1);', text)
+    if count != 2:
+        raise ValueError('Missing newlib year format')
+    # K64 calendar.c treats the RTC as UTC. Use the same signed 64-bit
+    # conversion for pre-epoch and post-2038 dates, preserving the input.
+    start = text.index("case CQ('s'):")
+    text = text[:start] + """case CQ('s'):
+          {
+            struct tm copy = *tim_p;
+            len = snprintf (&s[count], maxsize - count, CQ("%ld"), mktime(&copy));
+            CHECK_LENGTH ();
+          }
+          break;
+        """ + text[text.index("case CQ('S'):", start):]
+    start = text.index("case CQ('z'):")
+    text = text[:start] + """case CQ('z'):
+        case CQ('Z'):
+          if (tim_p->tm_isdst >= 0)
+            {
+              const CHAR *zone = *format == CQ('z') ? CQ("+0000") : CQ("UTC");
+              while (*zone)
+                {
+                  if (count >= maxsize - 1) return 0;
+                  s[count++] = *zone++;
+                }
+            }
+          break;
+        """ + text[text.index("case CQ('%'):", start):]
+    return ('#define MAKE_WCSFTIME\n#define __HAVE_LOCALE_INFO_EXTENDED__\n'
+            'int abs(int);\n' + constants + header + '\n' + table + '\n' + text)
 
 
 def scan_unit(name, text, adapter):
@@ -420,6 +484,8 @@ def build(app, source):
     variadic = compact((app/'include/stdarg.h').read_text())
     fp_input = (app/'strntold.c').read_text().split('static int fp_peek(')[0]
     return {
+        'widetime': (variadic + classified + limits + compact((app/'include/time.h').read_text())
+                     + compact(time_unit(raw))),
         'widescan': (variadic + classified + limits + file_type + flags + compact(fp_input)
                      + body('stdio', SCAN)),
         'wideprint': (variadic + common + limits +

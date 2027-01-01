@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Exercise K64 UTF-8 literals and the newlib units in both link modes."""
 import argparse
+from datetime import date, timedelta
 from pathlib import Path
 import runpy
+import struct
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -19,6 +21,7 @@ mbsrtowcs wcsrtombs mblen mbtowc wctomb mbstowcs wcstombs'''.split())
 
 
 UNITS = {
+    'widetime.o': {'wcsftime'},
     'widescan.o': set('fwscanf wscanf swscanf vfwscanf vwscanf vswscanf'.split()),
     'wideprint.o': set('fwprintf wprintf swprintf vfwprintf vwprintf vswprintf'.split()),
     'widestdio.o': set('fwide fgetwc getwc getwchar fputwc putwc putwchar ungetwc fgetws fputws'.split()),
@@ -82,6 +85,48 @@ int main(void) {
 }
 ''')
     extra['/SCAN.C'] = onlyscan
+    # Independent reference for the ISO week boundaries and March 1 of
+    # each year in one full Gregorian cycle. Avoid platform strftime.
+    reference = work/'calendar.bin'
+    epoch = date(1970,1,1)
+    with reference.open('wb') as stream:
+        for year in range(1800,2200):
+            first = date(year,1,1)
+            for day in [first+timedelta(days=delta) for delta in range(-4,4)]+[date(year,3,1)]:
+                y,w,d = day.isocalendar()
+                stamp = (day-epoch).days*86400
+                ordinal = (day-date(day.year,1,1)).days+1
+                expected = f'{day} {y}-W{w:02}-{d} {ordinal:03} {stamp}'
+                assert len(expected)<48
+                stream.write(struct.pack('<q48s',stamp,expected.encode('ascii')))
+    extra['/CALENDAR.BIN'] = reference
+    onlydate = work/'date.c'
+    onlydate.write_text('''#include <time.h>
+#include <wchar.h>
+#include <stdio.h>
+int main(void) {
+    struct tm t={0,0,0,29,1,124,4,59,0};
+    wchar_t buf[48];
+    if (wcsftime(buf,16,L"%F %a",&t)!=14 || buf[9]!='9' || buf[11]!='T' || buf[14]) return 1;
+    FILE *fp=fopen("/calendar.bin","rb");
+    if (!fp) return 2;
+    for (int i=0;i<3600;++i) {
+        time_t stamp;
+        char expected[48];
+        if (fread(&stamp,8,1,fp)!=1 || fread(expected,48,1,fp)!=1 || !gmtime_r(&stamp,&t)) return 3;
+        size_t n=wcsftime(buf,48,L"%F %G-W%V-%u %j %s",&t);
+        if (!n || n>=48 || buf[n] || expected[n]) return 4;
+        for (size_t j=0;j<n;++j) {
+            if (buf[j]!=expected[j]) {
+                printf("calendar row %d expected %s got %ls",i,expected,buf);
+                return 5;
+            }
+        }
+    }
+    return fgetc(fp)==EOF && feof(fp) && !fclose(fp) ? 42 : 6;
+}
+''')
+    extra['/DATE.C'] = onlydate
     _, index = inspect(Path(files[LIB+'LIBC.A']).read_bytes())
     providers = dict(index)
     for unit, exports in UNITS.items():
@@ -113,6 +158,11 @@ int main(void) {
         '!/scanner',
         '-nostdlib /crt.o /scan.o -lc -o /scanlib',
         '!/scanlib',
+        '-Werror -c /date.c -o /date.o',
+        '/date.o -o /dates',
+        '!/dates',
+        '-nostdlib /crt.o /date.o -lc -o /datelib',
+        '!/datelib',
     ]
     errors = {}
     for i, value in enumerate((br'\u123', br'\U00110000', br'\ud800',
@@ -126,7 +176,7 @@ int main(void) {
     results = suite['run_batch'](work, bin_dir, extra, commands, memory=384)
     for i, (cmd,(rc,out)) in enumerate(zip(commands,results,strict=True)):
         marker = b'wide UTF-8 OK' if cmd in ('!/direct','!/archive','!/again','!/embedded') else errors.get(i,b'')
-        status = 42 if cmd in ('!/number','!/numlib','!/single','!/onlylib','!/scanner','!/scanlib') else int(i in errors)
+        status = 42 if cmd in ('!/number','!/numlib','!/single','!/onlylib','!/scanner','!/scanlib','!/dates','!/datelib') else int(i in errors)
         assert rc == status and marker in out, (cmd,rc,out[-480:])
     disk = suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
     assert disk.read('/WORDS') == "Aé中🚀\0尾\n末".encode()
@@ -138,12 +188,13 @@ int main(void) {
     table = symbols(obj)
     used = {n for n,(_,section,_,_) in table.items() if not section}
     expected = set.union(*UNITS.values())
-    assert len(expected)==91 and expected <= used, expected-used
+    assert len(expected)==92 and expected <= used, expected-used
     for wrapper in ('wcstoimax', 'wcstoumax'):
         bind,section,_,_ = table[wrapper]
         assert bind==0 and section, (wrapper,table[wrapper])
-    print('PASS 91 runtime symbols, 2 local intmax helpers and standalone wcstod, swprintf and swscanf dependencies')
-    print('PASS all 93 wide and UTF-8 calls, automatic CRT, libc.a, guest-built KTCC and libtcc')
+    print('PASS 3600 Gregorian cycle samples, ISO weeks, ordinal days and signed UTC timestamps in both link modes')
+    print('PASS 92 runtime symbols, 2 local intmax helpers and standalone wcstod, swprintf, swscanf and wcsftime dependencies')
+    print('PASS all 94 wide and UTF-8 calls, automatic CRT, libc.a, guest-built KTCC and libtcc')
     print('PASS byte-identical AMD64 objects, invalid literal diagnostics and output preservation')
 
 

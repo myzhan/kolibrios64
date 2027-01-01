@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
+#include <time.h>
 
 #define CHECK(x) do { if (!(x)) { printf("wide failure %d\n",__LINE__); return 1; } } while (0)
 static const wchar_t text[] = L"Aé中🚀";
@@ -350,8 +351,55 @@ static int scanned(void) {
     return 0;
 }
 
+static int dates(void) {
+    wchar_t buf[128], small[16];
+    struct tm t;
+    time_t stamp=1609502706L;
+    CHECK(gmtime_r(&stamp,&t)==&t);
+    const wchar_t *expected=L"2021年01月01日 🚀 Fri Friday Jan January Jan 20 21 001";
+    CHECK(wcsftime(buf,128,L"%Y年%m月%d日 🚀 %a %A %b %B %h %C %y %j",&t)==wcslen(expected));
+    CHECK(!wcscmp(buf,expected));
+    expected=L"2020-W53-5 20 00 00 5 %\n\t";
+    CHECK(wcsftime(buf,128,L"%G-W%V-%u %g %U %W %w %%%n%t",&t)==wcslen(expected));
+    CHECK(!wcscmp(buf,expected));
+    expected=L"Fri Jan  1 12:05:06 2021|01/01/21|01/01/21|12:05:06|12:05:06 PM|pm|12:05";
+    CHECK(wcsftime(buf,128,L"%c|%x|%D|%X|%r|%P|%R",&t)==wcslen(expected));
+    CHECK(!wcscmp(buf,expected));
+    CHECK(wcsftime(buf,128,L"%EC %Ey %Od %Om %Ou %OY",&t)==18 && !wcscmp(buf,L"20 21 01 01 5 2021"));
+    CHECK(wcsftime(buf,128,L"%06Y %+6G %F",&t)==24 && !wcscmp(buf,L"002021 002020 2021-01-01"));
+    CHECK(wcsftime(buf,128,L"%z %Z %s",&t)==20 && !wcscmp(buf,L"+0000 UTC 1609502706"));
+    t.tm_isdst=-1;
+    CHECK(wcsftime(buf,128,L"[%z%Z]",&t)==2 && !wcscmp(buf,L"[]"));
+    CHECK(t.tm_isdst==-1);
+    for (int n=0;n<=12;++n) {
+        wmemset(small,L'尾',16);
+        size_t r=wcsftime(small,n,L"🚀%F",&t);
+        CHECK(small[n]==L'尾' && r==(n==12 ? 11 : 0));
+        if (!n) CHECK(small[0]==L'尾');
+        if (r) CHECK(!wcscmp(small,L"🚀2021-01-01"));
+    }
+    CHECK(!wcsftime(buf,1,L"",&t) && !buf[0]);
+    CHECK(!wcsftime(buf,128,L"%999999999999999999999999Y",&t));
+    t.tm_mon=12;
+    CHECK(!wcsftime(buf,128,L"%B",&t));
+    t.tm_wday=-1;
+    CHECK(!wcsftime(buf,128,L"%a",&t));
+    stamp=-1;
+    CHECK(gmtime_r(&stamp,&t)==&t && wcsftime(buf,128,L"%F %T %s",&t)==22);
+    CHECK(!wcscmp(buf,L"1969-12-31 23:59:59 -1"));
+    stamp=4107542400L;
+    CHECK(gmtime_r(&stamp,&t)==&t && wcsftime(buf,128,L"%F %j %s",&t)==25);
+    CHECK(!wcscmp(buf,L"2100-03-01 060 4107542400"));
+    stamp=1546214400L;
+    CHECK(gmtime_r(&stamp,&t)==&t && wcsftime(buf,128,L"%F %G-W%V",&t)==19);
+    CHECK(!wcscmp(buf,L"2018-12-31 2019-W01"));
+    t.tm_year=INT_MAX;
+    CHECK(wcsftime(buf,128,L"%Y %G",&t)==21 && !wcscmp(buf,L"2147485547 2147485548"));
+    return 0;
+}
+
 int main(void) {
-    if (strings() || convert() || errors() || classes() || numbers() || streams() || formatted() || scanned()) return 1;
+    if (dates() || strings() || convert() || errors() || classes() || numbers() || streams() || formatted() || scanned()) return 1;
     puts("wide UTF-8 OK");
     if (freopen("/oututf","w",stdout)!=stdout || putwchar(L'🚀')!=L'🚀' ||
         wprintf(L"%ls%d",L"结果",42)!=4 || format_file(NULL,L" %s","中")!=2 ||

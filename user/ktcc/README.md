@@ -1797,9 +1797,9 @@ int main(void) {
 }
 ```
 
-The SDK installs 96 original newlib C sources and four headers under
-`/kolibrios/develop/tcc/newlib`. KTCC and libtcc compile nine runtime
-units on demand. The same units in `libc.a` export 91 functions.
+The SDK installs 98 original newlib C sources and six headers under
+`/kolibrios/develop/tcc/newlib`. KTCC and libtcc compile ten runtime
+units on demand. The same units in `libc.a` export 92 functions.
 
 | Member | Functions | Header and purpose |
 | --- | ---: | --- |
@@ -1812,6 +1812,32 @@ units on demand. The same units in `libc.a` export 91 functions.
 | `widestdio.o` | 10 | `<wchar.h>` stream orientation, scalar and line I/O |
 | `wideprint.o` | 6 | `<wchar.h>` formatted stream and string output, including `va_list` forms |
 | `widescan.o` | 6 | `<wchar.h>` formatted stream and string input, including `va_list` forms |
+| `widetime.o` | 1 | `<wchar.h>` calendar formatting with `wcsftime` |
+
+Use `wcsftime` with a `struct tm` from `<time.h>` to combine wide text
+with dates and times. The buffer capacity counts wide characters including
+the terminator. The result excludes the terminator and is zero if the
+result does not fit. The newlib C locale uses English day and month names.
+
+```c
+#include <time.h>
+#include <wchar.h>
+
+int main(void) {
+    time_t stamp = 4107542400L;
+    struct tm t;
+    wchar_t buf[40];
+    if (!gmtime_r(&stamp, &t)) return 1;
+    if (!wcsftime(buf, 40, L"%Y年%m月%d日 %Z", &t)) return 1;
+    return wprintf(L"%ls\n", buf) < 0;
+}
+```
+
+The wide formatter supports ISO week dates (`%G-W%V-%u`) and signed
+64-bit epoch seconds (`%s`). K64 treats the RTC as UTC. For a known
+zone, `%z` and `%Z` produce `+0000` and `UTC`. A negative `tm_isdst`
+leaves both fields empty. The separate libc.obj `strftime` retains
+its original literal handling of these three directives.
 
 The classification tables follow the upstream Unicode 5.2 data. Case
 mapping operates on single scalars. For terminal layout, `wcwidth` and
