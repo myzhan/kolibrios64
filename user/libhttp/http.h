@@ -14,8 +14,14 @@ int prepare(struct K64HttpState *,const char *);
 // prepare_ex accepts bit 8 (KEEPALIVE) for direct HTTP/1.1. After a
 // successful receive, bit 5 (CONNECTED) means the same state may be
 // prepared again on the retained socket. A final request can pass 0.
-// Only change the method, append fields/body and update length as above.
+// For a larger POST, request K64_HTTP_EXTERNAL_REQUEST and verify the
+// same bit in flags after prepare_ex. Older modules leave it clear.
+// The caller can then replace request with the complete wire request
+// and set length = capacity to its size before start. Keep it alive
+// until receive reports CONNECTED (done sending), completion or stop.
+// Without this opt-in only append within the default capacity as above.
 // Always stop the last transfer, including after a failed start.
+#define K64_HTTP_EXTERNAL_REQUEST (1u << 24)
 int prepare_ex(struct K64HttpState *,const char *,unsigned);
 int start(struct K64HttpState *);
 int receive(struct K64HttpState *);

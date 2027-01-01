@@ -2,6 +2,69 @@
 #include <clayer/http.h>
 #include <assert.h>
 
+/* KTCC's original clayer/http.h covers the first six functions. The
+ * remaining four follow http.asm (disconnect has no result). Use typed
+ * pointers so -Werror checks the prototypes, not just the symbol names. */
+static const struct {
+    http_msg *(*get)(const char *, http_msg *, unsigned, const char *);
+    http_msg *(*head)(const char *, http_msg *, unsigned, const char *);
+    http_msg *(*post)(const char *, http_msg *, unsigned, const char *, const char *, unsigned);
+    int (*receive)(http_msg *);
+    int (*send)(http_msg *, void *, unsigned);
+    int (*free_msg)(http_msg *);
+    void (*disconnect)(http_msg *);
+    char *(*find_header_field)(const http_msg *, const char *);
+    char *(*escape)(const char *, unsigned);
+    char *(*unescape)(const char *, unsigned);
+} api = {
+    http_get, http_head, http_post, http_receive, http_send, http_free,
+    http_disconnect, http_find_header_field, http_escape, http_unescape
+};
+
+static const char *events[10];
+static unsigned calls[10], used;
+static void mark(const char *event)
+{
+    unsigned i;
+    for (i = 0; i < used; ++i) if (!strcmp(events[i], event)) break;
+    if (i == used) {
+        assert(used < 10);
+        events[used++] = event;
+    }
+    ++calls[i];
+}
+
+#define CALL(name, ...) (mark("http_" #name), api.name(__VA_ARGS__))
+#define http_get(...) CALL(get, __VA_ARGS__)
+#define http_head(...) CALL(head, __VA_ARGS__)
+#define http_post(...) CALL(post, __VA_ARGS__)
+#define http_receive(...) CALL(receive, __VA_ARGS__)
+#define http_send(...) CALL(send, __VA_ARGS__)
+#define http_free(...) (mark("http_free"), api.free_msg(__VA_ARGS__))
+#define http_disconnect(...) CALL(disconnect, __VA_ARGS__)
+#define http_find_header_field(...) CALL(find_header_field, __VA_ARGS__)
+#define http_escape(...) CALL(escape, __VA_ARGS__)
+#define http_unescape(...) CALL(unescape, __VA_ARGS__)
+
+static void report(void)
+{
+#ifdef HTTP_HOST_TEST
+    FILE *log = stdout;
+#else
+#ifdef K64_HTTP_EXTERNAL
+    FILE *log = fopen("/archive.log", "wb");
+#else
+    FILE *log = fopen("/inline.log", "wb");
+#endif
+#endif
+    assert(log);
+    for (unsigned i = 0; i < used; ++i)
+        assert(fprintf(log, "CALL %s %u\n", events[i], calls[i]) >= 0);
+#ifndef HTTP_HOST_TEST
+    assert(!fclose(log));
+#endif
+}
+
 static char url[128];
 static int port;
 
@@ -73,6 +136,62 @@ static void completed(http_msg *m, unsigned status, int connected)
     assert(!!(m->flags & HTTP_FLAG_CONNECTED) == connected);
     assert(m->http_header && strlen(m->http_header) == m->header_length);
     assert(!http_receive(m) && (m->flags & HTTP_FLAG_GOT_ALL_DATA));
+}
+
+/* Larger than both the module's scratch space and the kernel TX ring.
+ * Make the POST in pieces from a single mutable source buffer. */
+static void upload(void)
+{
+    const unsigned total = 196619;
+    unsigned char data[4093];
+    const char *type = "application/octet-stream";
+#ifdef HTTP_HOST_TEST
+    extern void http_host_legacy(int);
+    http_host_legacy(1);
+    assert(!http_post(at("old"), NULL, 0, NULL, type, total));
+    http_msg *old = http_post(at("old"), NULL, 0, NULL, type, 7);
+    assert(old && !http_free(old));
+    http_host_legacy(0);
+#endif
+    http_msg *m = http_post(at("cancel"), NULL, 0, NULL, type, total);
+    assert(m && http_send(m, "x", 1) == 1);
+    assert(!http_receive(m) && (m->flags & HTTP_FLAG_TRANSFER_FAILED));
+    assert(http_send(m, "z", 1) == -1);
+    assert(http_post(at("cancel"), m, 0, NULL, type, total) == m);
+    http_disconnect(m);
+    assert(!http_receive(m));
+#ifdef HTTP_HOST_TEST
+    extern void http_host_drop(void);
+    http_host_drop();
+    assert(http_post(at("drop"), m, 0, NULL, type, 65536) == m);
+    for (int j = 0; j < 32; ++j) {
+        memset(data, j, 2048);
+        assert(http_send(m, data, 2048) == 2048);
+    }
+    http_long_receive(m);
+    assert(m->flags & HTTP_FLAG_SOCKET_ERROR);
+    assert(m->flags & HTTP_FLAG_TRANSFER_FAILED);
+    assert(!(m->flags & (HTTP_FLAG_CONNECTED | HTTP_FLAG_GOT_ALL_DATA)));
+#endif
+    assert(http_post(at("upload")+7, m, HTTP_FLAG_KEEPALIVE, "X-Test: bulk\r\n",
+                     type, total) == m);
+    for (unsigned i = 0; i < total;) {
+        unsigned n = total-i < sizeof(data) ? total-i : sizeof(data);
+        for (unsigned j = 0; j < n; ++j) data[j] = (i+j)*17+9;
+        assert(http_send(m, data, n) == n);
+        i += n;
+    }
+    memset(data, 0, sizeof(data));
+    completed(m, 201, 1);
+    assert(m->content_received == 4 && !memcmp(m->content_ptr, "bulk", 4));
+    assert(http_head(at("probe")+5, m, 0, NULL) == m);
+    completed(m, 200, 0);
+    assert(m->content_length == total && !m->content_received);
+    assert(http_post(at("empty"), m, 0, NULL, type, 0) == m);
+    assert(http_send(m, data, 1) == -1);
+    completed(m, 204, 0);
+    assert(http_post(at("cancel"), m, 0, NULL, type, total) == m);
+    assert(!http_free(m));
 }
 
 static void persistent(int other)
@@ -164,13 +283,18 @@ int main(int argc, char **argv)
     assert(argc == 3);
     port = atoi(argv[1]);
     uri_helpers();
+    http_disconnect(NULL);
+    assert(http_free(NULL) == -1 && !http_receive(NULL));
+    assert(http_send(NULL, "x", 1) == -1 && !http_find_header_field(NULL, "x"));
     assert(!http_get(NULL, NULL, 0, NULL));
     assert(!http_get("bad-url", NULL, 0, NULL));
+    assert(!http_head("ftp://10.0.2.2/", NULL, 0, NULL));
+    assert(!http_get("//10.0.2.2:65536/file", NULL, 0, NULL));
     assert(!http_get(at("bad"), NULL, 0, "A: test\n"));
     assert(!http_get(at("bad"), NULL, 0, "X: ok\r\n\r\n"));
     assert(!http_get(at("bad"), NULL, 0, "ContEnt-LenGth: 2\r\n"));
     assert(!http_post(at("bad"), NULL, 0, NULL, "text/plain\r\nX: bad", 1));
-    assert(!http_post(at("bad"), NULL, 0, NULL, "text/plain", 65536));
+    assert(!http_post(at("bad"), NULL, 0, NULL, "text/plain", 0xffffffffu));
     /* Cancelling an unfinished POST must discard the staged request.
        The same record remains usable for a completely new transfer. */
     http_msg *m = http_post(at("bad"), NULL, 0, NULL, "text/plain", 3);
@@ -219,7 +343,9 @@ int main(int argc, char **argv)
     assert((m->flags & HTTP_FLAG_INVALID_HEADER) && (m->flags & HTTP_FLAG_TRANSFER_FAILED));
     assert(!(m->flags & HTTP_FLAG_GOT_ALL_DATA));
     assert(!http_free(m));
+    upload();
     persistent(atoi(argv[2]));
+    report();
     puts("KTCC HTTP OK");
     return 0;
 }

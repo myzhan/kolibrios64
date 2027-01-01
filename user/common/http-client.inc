@@ -87,7 +87,11 @@ end if
         cmp     dword [phase], RECEIVING
         je      .receive
         mov     edi, SYSTEM_NET_TCP_SEND
+if defined HTTP_RAW_RESPONSE
+        mov     rsi, [outbound]        ; HTTP.K64 may borrow a large POST
+else
         lea     rsi, [request]
+end if
         mov     eax, [req_sent]
         add     rsi, rax
         mov     edx, [req_len]

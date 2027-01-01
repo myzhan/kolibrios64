@@ -6,12 +6,25 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <kolibri.h>
+#include <clayer/k64_http.h>
 
 static unsigned char *image;
 static unsigned char input[65536];
+static unsigned char request[256*1024];
+static unsigned sent;
 static unsigned pending, pos, limit;
-static int connected, eof;
+static int connected, eof, legacy, drop;
 struct result { long value, ticks; };
+
+/* Simulate an older HTTP.K64 which only accepts KEEPALIVE. */
+void http_host_legacy(int enabled) { legacy = enabled; }
+void http_host_drop(void) { drop = 1; }
+static int prepare_old(struct K64HttpState *s, const char *url, unsigned flags)
+{
+    int (*prepare_fn)(struct K64HttpState *, const char *, unsigned) =
+        (void *)(image + ((unsigned *)image)[8 + 2*6]);
+    return prepare_fn(s, url, flags & (1 << 8));
+}
 
 /* Inject input between a completed response and the next send. */
 void http_host_idle(int fin)
@@ -34,8 +47,26 @@ static struct result kernel(long op, void *buf, long n, long service)
             break;
         case 46:
             assert(connected && !pending && !eof);
-            printf("S %ld\n", n);
-            assert(fwrite(buf, 1, n, stdout) == (size_t)n);
+            if (drop && sent) {
+                /* The first short send succeeded. Retry once, then fail. */
+                if (drop == 1) {
+                    rc = -12;
+                    drop = 2;
+                } else {
+                    rc = -1;
+                    drop = 0;
+                }
+                break;
+            }
+            /* Exercise short writes even if the real kernel has a large ring. */
+            rc = n > 32749 ? 32749 : n;
+            assert(sent + rc <= sizeof(request));
+            memcpy(request+sent, buf, rc);
+            sent += rc;
+            if (rc < n) break;
+            printf("S %u\n", sent);
+            assert(fwrite(request, 1, sent, stdout) == sent);
+            sent = 0;
             fflush(stdout);
             assert(scanf("%u %d", &pending, &eof) == 2 && getchar() == '\n');
             assert(pending <= sizeof(input) && fread(input, 1, pending, stdin) == pending);
@@ -54,7 +85,7 @@ static struct result kernel(long op, void *buf, long n, long service)
             break;
         case 48:
             assert(connected);
-            connected = pending = eof = 0;
+            connected = pending = eof = sent = 0;
             puts("D");
             break;
         case 192:
@@ -89,6 +120,7 @@ long k64_call(long service, long op, long arg, long index, long unused)
         return 1;
     }
     assert(op == 24 && arg == 1);
+    if (legacy && index == 6) return (long)prepare_old;
     return (long)(image + ((unsigned *)image)[8 + 2*index]);
 }
 

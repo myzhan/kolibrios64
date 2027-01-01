@@ -42,6 +42,7 @@ DELIVERED = 32
 FIELDS = 36
 SPAN = 40
 LINES = SPAN+4096
+EXTERNAL_REQUEST = 1 shl 24
 
 code_start:
 macro preserve
@@ -99,6 +100,8 @@ prepare_ex:
         mov     dword [phase],IDLE
         mov     dword [status_code],0
         mov     qword [rdi+FLAGS],0
+        and     edx,EXTERNAL_REQUEST
+        mov     [rdi+FLAGS],edx          ; acknowledge optional caller storage
         mov     qword [rdi+DELIVERED],0
         mov     qword [rdi+EXPECTED],0
         lea     rdi,[url]
@@ -180,11 +183,24 @@ start_transfer:
         cmp     dword [phase],IDLE
         jne     busy
         mov     eax,[rdi+LENGTH]
+        lea     rcx,[request]
         cmp     eax,incoming-request
-        ja      busy
+        jbe     .start
+        test    dword [rdi+FLAGS],EXTERNAL_REQUEST
+        jz      busy
+        cmp     eax,[rdi+CAPACITY]
+        jne     busy
+        cmp     rcx,[rdi+REQUEST]
+        je      busy
+        mov     rcx,[rdi+REQUEST]
+        test    rcx,rcx
+        jz      busy
+.start:
+        and     dword [rdi+FLAGS],not EXTERNAL_REQUEST
+        mov     [outbound],rcx
         mov     [req_len],eax
         preserve
-        cmp     dword [request],'HEAD'
+        cmp     dword [rcx],'HEAD'
         sete    [no_body]
         cmp     byte [tcp_open],0
         je      .new
@@ -253,6 +269,7 @@ receive:
         je      .done
         cmp     dword [phase],RECEIVING
         jne     .pending
+        mov     qword [outbound],0
         or      dword [rdi+FLAGS],32
 .pending:
         mov     eax,1
@@ -271,6 +288,7 @@ stop_transfer:
         jne     busy
         preserve
         call    relay_close
+        mov     qword [outbound],0
         mov     qword [handoff_info],0
         call    release_download
         mov     rdi,[owner]
@@ -462,6 +480,7 @@ times ((-($-base)) and 4095) db 0
 image_end:
 virtual at image_end
 owner rq 1
+outbound rq 1
 handoff_info rq 1
 status_ptr rq 1
 saved_port rd 1

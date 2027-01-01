@@ -8,6 +8,7 @@ from pathlib import Path
 import platform
 import runpy
 import shutil
+import struct
 import subprocess
 import tempfile
 import threading
@@ -21,6 +22,28 @@ builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
 ktcc = runpy.run_path(str(HERE / 'check-ktcc.py'))
 hw = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
 ARCHIVE = '/KOLIBRIOS/DEVELOP/TCC/LIB/LIBHTTP.A'
+UPLOAD = bytes((17*i+9) & 255 for i in range(196619))
+
+
+def check_calls(trace, archive=None):
+    # The guest HTTP.DEF describes the *transport*. KTCC's original
+    # http.def describes the ten C functions in the static archive.
+    rows = (HERE/'ktcc-http.def').read_text(encoding='ascii').splitlines()
+    expected = set(rows[3:])
+    assert rows[:3] == ['LIBRARY http.obj', '', 'EXPORTS prefix'] and len(expected) == 10
+    if archive is not None:
+        assert archive.startswith(b'!<arch>\n/ ')
+        count = struct.unpack_from('>I', archive, 68)[0]
+        symbols = archive[72+4*count:68+int(archive[56:66])].rstrip(b'\0').decode('ascii')
+        assert set(symbols.split('\0')) == expected, symbols
+    counts = {}
+    for line in trace.decode('ascii').splitlines():
+        tag, name, hits = line.split()
+        assert tag == 'CALL' and name not in counts, line
+        counts[name] = int(hits)
+    assert counts.keys() == expected and min(counts.values()) >= 2, counts
+    assert counts['http_send'] > 48 and counts['http_receive'] >= 20, counts
+    print('PASS http.def 10/10 calls', counts)
 
 
 class Peer(BaseHTTPRequestHandler):
@@ -38,6 +61,11 @@ class Peer(BaseHTTPRequestHandler):
         if self.path.startswith('/ka/'):
             self.persistent(body)
             return
+        if self.path == '/upload':
+            assert body == UPLOAD and self.headers.get_all('Content-Length') == [str(len(UPLOAD))]
+            body = b'bulk verified'
+        if self.path == '/empty':
+            assert self.headers.get_all('Content-Length') == ['0']
         self.server.seen.append((self.command, self.path, self.headers.get('X-KTCC'),
                                  self.headers.get('X-Test'), self.headers.get('Content-Type'),
                                  body))
@@ -50,6 +78,12 @@ class Peer(BaseHTTPRequestHandler):
             data = b'HTTP/1.1 200 OK\r\nContent-Length: 128\r\n\r\n'
         elif self.path == '/post':
             data = b'HTTP/1.1 201 Created\r\nContent-Length: 6\r\n\r\nposted'
+        elif self.path == '/upload':
+            data = b'HTTP/1.1 201 Created\r\nContent-Length: 4\r\n\r\nbulk'
+        elif self.path == '/probe':
+            data = f'HTTP/1.1 200 OK\r\nContent-Length: {len(UPLOAD)}\r\n\r\n'.encode()
+        elif self.path == '/empty':
+            data = b'HTTP/1.1 204 No Content\r\n\r\n'
         elif self.path == '/stream':
             data = (b'HTTP/1.1 200 OK\r\nContent-Length: 7000\r\n\r\n' +
                     bytes((i*13) & 255 for i in range(7000)))
@@ -158,6 +192,9 @@ def check(work, bin_dir, local_http=None):
                 peer.shutdown()
                 thread.join()
         verify(server, other)
+    volume = ktcc['Fat32'](disk.read_bytes(), long_names=True)
+    check_calls(volume.read('/INLINE.LOG'))
+    check_calls(volume.read('/ARCHIVE.LOG'), volume.read(archive.decode()))
     print('PASS KTCC inline and -lhttp status lines, TCP reuse, framing, streams and URI helpers')
 
 
@@ -170,12 +207,18 @@ def verify(server, other, offline=False):
         ('GET', '/stream', None, None, None, b''),
         ('GET', '/stream', None, None, None, b''),
         ('GET', '/broken', None, None, None, b''),
+        ('POST', '/upload', None, 'bulk', 'application/octet-stream', b'bulk verified'),
+        ('HEAD', '/probe', None, None, None, b''),
+        ('POST', '/empty', None, None, 'application/octet-stream', b''),
     ]
     assert server.seen == expected * 2, server.seen
 
     def keep(*paths):
         return [('/ka/' + path, ['keep-alive']) for path in paths]
-    sessions = [[(row[1], ['close'])] for row in expected]
+    sessions = [[(row[1], ['close'])] for row in expected if row[1] not in ('/upload', '/probe')]
+    if offline:
+        sessions.insert(-1, [])  # partial send aborted before a complete request
+    sessions.insert(-1, [('/upload', ['keep-alive']), ('/probe', ['close'])])
     sessions += [keep('chunks', 'head', 'post', 'empty', 'cached', 'stream', 'close'),
                  keep('old'), keep('eof'), keep('short'), keep('conflict'), keep('extra'),
                  keep('large'), keep('empty'), keep('empty') + [('/ka/empty', ['close'])]]
@@ -202,6 +245,7 @@ def offline(work):
         with subprocess.Popen(['./client', '8080', '8081'], cwd=work, stdin=subprocess.PIPE,
                               stdout=subprocess.PIPE, env=dict(os.environ, HTTP_READ_LIMIT=str(limit))) as proc:
             peer = None
+            trace = bytearray()
             for line in proc.stdout:
                 if line.startswith(b'C '):
                     assert peer is None
@@ -220,9 +264,12 @@ def offline(work):
                 elif line == b'D\n':
                     assert peer is not None
                     peer = None
+                elif line.startswith(b'CALL '):
+                    trace.extend(line)
                 else:
                     assert line == b'KTCC HTTP OK\n' and peer is None, line
             assert proc.wait() == 0
+            check_calls(trace)
     verify(*servers.values(), offline=True)
     print('PASS offline x86-64 HTTP module and C clients, 1-byte and 4096-byte reads')
 

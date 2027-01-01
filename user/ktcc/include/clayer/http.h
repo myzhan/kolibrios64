@@ -2,8 +2,8 @@
  * The native HTTP.K64 module owns one default TCP connection at a time.
  * Set KEEPALIVE to retain a reusable HTTP/1.1 connection. Pass the
  * completed record to the next request, or disconnect/free it. Without
- * KEEPALIVE the request closes the connection at completion. A POST body
- * must fit in the prepared request buffer. */
+ * KEEPALIVE the request closes the connection at completion. Large POSTs
+ * use heap storage when the transport advertises that capability. */
 #ifndef KOLIBRI_HTTP_H
 #define KOLIBRI_HTTP_H
 
@@ -51,7 +51,7 @@ typedef struct http_msg_s {
 http_msg *http_get(const char *, http_msg *, unsigned, const char *);
 http_msg *http_head(const char *, http_msg *, unsigned, const char *);
 http_msg *http_post(const char *, http_msg *, unsigned, const char *, const char *, unsigned);
-int http_send(http_msg *, const void *, unsigned);
+int http_send(http_msg *, void *, unsigned);
 int http_receive(http_msg *);
 void http_disconnect(http_msg *);
 int http_free(http_msg *);
@@ -77,9 +77,17 @@ typedef struct {
     struct K64HttpState state;
     ksys_dll_t *module;
     k64_http_op start_fn, receive_fn, stop_fn;
-    unsigned remaining, head, offset, last;
+    unsigned remaining, external, offset, last;
     k64_http_buffer *buffers;
 } k64_http_transfer;
+
+static inline void k64_http_release_request(k64_http_transfer *t)
+{
+    if (!t->external) return;
+    free(t->state.request);
+    t->state.request = NULL;
+    t->external = 0;
+}
 
 static inline void k64_http_stop(k64_http_transfer *t)
 {
@@ -88,6 +96,7 @@ static inline void k64_http_stop(k64_http_transfer *t)
         _ksys_dlclose(t->module);
         t->module = NULL;
     }
+    k64_http_release_request(t);
     t->msg.flags &= ~HTTP_FLAG_CONNECTED;
 }
 
@@ -242,6 +251,26 @@ static inline int k64_http_extra(const char *s)
     return 1;
 }
 
+/* http.obj accepts host[:port]/path and //host/path. Never strip an
+ * explicit protocol, especially https, or bypass the module URL parser. */
+static inline int k64_http_prepare_url(k64_http_prepare prep, struct K64HttpState *s,
+                                       const char *url, unsigned flags)
+{
+    if (!strncasecmp(url, "http://", 7) || !strncasecmp(url, "https://", 8))
+        return prep(s, url, flags);
+    if (url[0] == '/' && url[1] == '/') url += 2;
+    else if (!strpbrk(url, ":./")) return -1;
+    size_t n = strnlen(url, 4096);
+    if (!n || n+7 >= 4096) return -1;
+    char *absolute = malloc(n+8);
+    if (!absolute) return -1;
+    memcpy(absolute, "http://", 7);
+    memcpy(absolute+7, url, n+1);
+    int result = prep(s, absolute, flags);
+    free(absolute);
+    return result;
+}
+
 static inline http_msg *k64_http_open(const char *url, http_msg *id, unsigned flags,
     const char *extra, int head, const char *type, unsigned length)
 {
@@ -271,7 +300,9 @@ static inline http_msg *k64_http_open(const char *url, http_msg *id, unsigned fl
         t->module = lib;
     }
     k64_http_prepare prep = (k64_http_prepare)_ksys_dlsym(t->module, "prepare_ex");
-    if (!prep || prep(s, url, flags & HTTP_FLAG_KEEPALIVE)) goto fail;
+    unsigned options = flags & HTTP_FLAG_KEEPALIVE;
+    if (length) options |= K64_HTTP_EXTERNAL_REQUEST;
+    if (!prep || k64_http_prepare_url(prep, s, url, options)) goto fail;
     char *r = s->request;
     unsigned n = s->length;
     if (!r || n < 8 || n > s->capacity || memcmp(r, "GET ", 4) ||
@@ -292,16 +323,25 @@ static inline http_msg *k64_http_open(const char *url, http_msg *id, unsigned fl
         if (used < 0 || (unsigned)used >= s->capacity-n) goto fail;
         n += used;
     }
-    if (s->capacity-n < 2 || length > s->capacity-n-2) goto fail;
+    if (s->capacity-n < 2) goto fail;
     memcpy(r+n, "\r\n", 2);
     s->length = n+2;
+    if (length > s->capacity-s->length) {
+        if (!(s->flags & K64_HTTP_EXTERNAL_REQUEST) || length > 0xffffffffu-s->length)
+            goto fail;
+        char *request = malloc(s->length+length);
+        if (!request) goto fail;
+        memcpy(request, r, s->length);
+        s->request = request;
+        s->capacity = s->length+length;
+        t->external = 1;
+    }
     if (!length && t->start_fn(s)) goto fail;
     k64_http_clear(t);
     t->msg.flags = flags & (HTTP_FLAG_KEEPALIVE | HTTP_FLAG_BLOCK |
                             HTTP_FLAG_STREAM | HTTP_FLAG_REUSE_BUFFER);
     t->msg.timestamp = clock();
     t->remaining = length;
-    t->head = head;
     t->offset = t->last = 0;
     return &t->msg;
 fail:
@@ -326,10 +366,11 @@ K64_HTTP_API http_msg *http_post(const char *url, http_msg *id, unsigned flags,
     return type ? k64_http_open(url, id, flags, extra, 0, type, length) : NULL;
 }
 
-K64_HTTP_API int http_send(http_msg *id, const void *data, unsigned length)
+K64_HTTP_API int http_send(http_msg *id, void *data, unsigned length)
 {
     k64_http_transfer *t = (k64_http_transfer *)id;
-    if (!t || !t->module || !t->remaining || !data || length > t->remaining) return -1;
+    if (!t || !t->module || !t->remaining || !data || length > t->remaining ||
+        length > 0x7fffffff) return -1;
     memcpy(t->state.request+t->state.length, data, length);
     t->state.length += length;
     t->remaining -= length;
@@ -431,6 +472,7 @@ K64_HTTP_API int http_receive(http_msg *m)
         if (t->offset == s->delivered) {
             t->offset = 0;
             int result = t->receive_fn(s);
+            if (s->flags & HTTP_FLAG_CONNECTED) k64_http_release_request(t);
             m->status = s->status;
             m->flags = (m->flags & 0xf00) | (s->flags & ~HTTP_FLAG_GOT_ALL_DATA);
             if (m->flags & HTTP_FLAG_GOT_HEADER) {
