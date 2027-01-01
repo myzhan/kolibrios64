@@ -2360,6 +2360,37 @@ file. The assembler checks the given path first, then `-I` directories
 for relative paths. It records the resolved input in dependency files
 and checks for output collisions.
 
+Use `.include "file.inc"` to insert assembly source. The search order
+matches `.incbin`. The assembler tracks nested inputs for dependency and
+output checks. A raw `.s` file can include assembly without running CPP.
+Token replay inside `.rept` cannot open another file.
+
+Assembly expressions and absolute symbol values are 64 bits. `.set`,
+`.equ` and `=` assign constants or alias labels whose sections are already
+known. Constants may be reassigned. `.equiv` rejects duplicate definitions.
+`.quad` accepts expressions, including symbols with 64-bit addends and
+the current location. These references survive an ELF64 partial link.
+
+```asm
+.text
+.globl read_value
+read_value:
+    movq $0x10000002a, %rax
+    ret
+.globl get_value
+.set get_value, read_value
+.data
+.globl table
+table:
+    .quad read_value, get_value, table + 8, . - table
+```
+
+The assembler supports `.if`, `.ifeq`, `.ifne`, `.iflt`, `.ifle`,
+`.ifgt`, `.ifge`, `.ifdef`, `.ifndef`, `.elseif`, `.else`, `.endif`
+and `.error`. Symbol tests see assembler definitions and AS `--defsym`
+values. Inactive statements skip expression evaluation and file reads.
+Conditions nest up to 64 levels. Comparisons use signed 64-bit operands.
+
 AS combines AT&T sources into one ELF64 relocatable object. Use
 `-I`, `-D` or `-U` for preprocessing, `--MD file` for dependencies
 and `--defsym name=value` for an absolute symbol. With no source name

@@ -2,6 +2,7 @@
 """Translate the KolibriOS TinyCC 0.9.26 C sources to native fasm2."""
 import argparse
 import ktcc_simd
+import ktcc_asm
 import json
 import os
 from pathlib import Path
@@ -372,6 +373,7 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
             s = f.read_text(encoding='latin1')
             s = re.sub(r'^\s*#\s*include\s*<[^>]+>', '', s, flags=re.M)
             s = s.replace('sscanf(TCC_VERSION, "%d.%d.%d", &a, &b, &c);','a = 0; b = 9; c = 26;')
+            s=ktcc_asm.patch(f.name,s)
             if f.name=='i386-tok.h':
                 s=ktcc_simd.tokens(s)
             if f.name=='x86_64-asm.h':
@@ -974,6 +976,14 @@ static int k64_has_builtin(int id)
                 def insert_gen(marker, before='', after=''):
                     assert s.count(marker)==1, marker
                     return s.replace(marker,before+marker+after)
+                s=insert_gen('            /* symbol + constant case */',after='''
+            /* Addressing modes and LEA only accept signed disp32. Keep
+               full ELF64 addends for static initializers, but compute a
+               larger runtime sum in registers before load/store. */
+            uint64_t displacement = vtop[-1].c.i + (op == '-' ? -l2 : l2);
+            if (!const_wanted && !nocode_wanted &&
+                displacement != (uint64_t)(int64_t)(int)displacement)
+                goto general_case;''')
                 s=insert_gen('ST_FUNC void unary(void)\n{',before='''
 static void k64_mixed_result(CType *type, int returning);
 static void k64_mixed_va(CType *type, int gp_offset, int align);

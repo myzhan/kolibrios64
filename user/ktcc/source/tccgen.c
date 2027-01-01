@@ -1518,6 +1518,13 @@ static void gen_opic(int op)
                    (((vtop[-1].r & (VT_VALMASK | VT_LVAL | VT_SYM)) == (VT_CONST | VT_SYM))
                     || (vtop[-1].r & (VT_VALMASK | VT_LVAL)) == VT_LOCAL)) {
             /* symbol + constant case */
+            /* Addressing modes and LEA only accept signed disp32. Keep
+               full ELF64 addends for static initializers, but compute a
+               larger runtime sum in registers before load/store. */
+            uint64_t displacement = vtop[-1].c.i + (op == '-' ? -l2 : l2);
+            if (!const_wanted && !nocode_wanted &&
+                displacement != (uint64_t)(int64_t)(int)displacement)
+                goto general_case;
             if (op == '-')
                 l2 = -l2;
             vtop--;

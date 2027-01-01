@@ -27,6 +27,76 @@ def check(work, bin_dir):
         'amount.h': '#define SUM (BASE+2)\n',
         'obj.ld': 'INPUT(/main.o /libanswer.a)\n',
         'link.rsp': '-m\nelf_x86_64\n--entry=entry\n-nostdlib\n/entry.o\n-L/\n-lanswer\n',
+        'expr.s': '''.text
+.include "defs.inc"
+.globl answer,alias
+answer:
+.ifndef low
+.error "missing low"
+.elseif low == 42
+ mov $low,%eax
+.else
+.error "unexpected value"
+.endif
+ ret
+.set alias,answer
+.globl wide_calc
+wide_calc:
+ movq $wide,%rax
+ addq $-1,%rax
+ addq $-256,%rax
+ ret
+.data
+.globl refs,wide
+refs:
+.quad answer,alias,.,refs+24,wide, -1
+.quad target+8, target+0x100000000
+.quad .-refs
+''',
+        'defs.inc': '''.include "high.inc"
+.set low, 40
+.rept 2
+.set low,low+1
+.endr
+.if 0
+.include "must-not-open.inc"
+.if 1/0
+.invalid
+.endif
+.elseif wide == 0x10000002a
+.iflt -1
+.byte 0x90
+.endif
+.else
+.error "wrong width"
+.endif
+''',
+        'high.inc': '.equiv base,(1<<32)\n.equ wide,base+42',
+        'ptr.c': '''extern int answer(void),alias(void);
+extern unsigned long refs[], wide_calc(void);
+static unsigned long anchor;
+unsigned long target[2]={9,12};
+int main(void) {
+    if ((unsigned long)refs<=0xffffffffUL || answer()!=42 || alias()!=42) return 1;
+    if (refs[0]!=(unsigned long)answer || refs[1]!=(unsigned long)alias) return 2;
+    if (refs[2]!=(unsigned long)(refs+2) || refs[3]!=(unsigned long)(refs+3)) return 3;
+    if (refs[4]!=0x10000002aUL || refs[5]!=~0UL) return 4;
+    if (refs[6]!=(unsigned long)(target+1) || refs[7]!=(unsigned long)target+0x100000000UL) return 5;
+    if (refs[8]!=64) return 6;
+    if (wide_calc()!=0xffffff29UL) return 7;
+    unsigned long volatile base=(unsigned long)&anchor;
+    if ((unsigned long)&anchor-0x100000001UL != base-0x100000001UL) return 8;
+    if ((unsigned long)&anchor+0x80000000UL != base+0x80000000UL) return 9;
+    return 42;
+}
+''',
+        'raw.s': '.include "/raw.inc"\n.globl raw\nraw:\n.quad limit-1\n',
+        'raw.inc': '.ifdef limit\n.data\n.else\n.error "limit is missing"\n.endif',
+        'cycle.s': '.include "/cycle.s"\n',
+        'twice.s': '.equiv same,4\n.equiv same,9\n',
+        'cond.s': '.if 1\n.byte 1\n',
+        'extra.s': '.if 0\n.else\n.else\n.endif\n',
+        'stop.s': '.error "this branch failed"\n',
         'bad.s': 'this_is_not_an_instruction\n',
         'asset.c': '''
 extern unsigned char _binary__font_dat_start[], _binary__font_dat_end[], slice[];
@@ -45,9 +115,11 @@ int main(void) {
         'none.s': '.data\n.incbin "/absent.dat"\n',
         'embed.c': '__asm__(".data\\n.incbin \\"/font.dat\\"\\n.text");\n',
     }
+    def location(name):
+        return ('/inc/' if name in ('defs.inc','high.inc') else '/')+name
     for name, src in inputs.items():
         (work/name).write_text(src)
-        extra['/'+name] = work/name
+        extra[location(name)] = work/name
     asset = bytes(range(256))*32
     (work/'font.dat').write_bytes(asset)
     extra['/FONT.DAT'] = extra['/BLOB/PIECE.DAT'] = work/'font.dat'
@@ -103,6 +175,18 @@ int main(void) {
     add(asm+'/slice.s -I/blob -o /BLOB/PIECE.DAT', 1, b'would replace')
     add(asm+'/badbin.s -o /slice.o', 1, b'invalid binary range')
     add(asm+'/none.s -o /slice.o', 1, b'cannot open')
+    add(asm+'-I/inc --MD /expr.d /expr.s -o /expr.o')
+    add('-c /ptr.c -o /ptr.o')
+    add(ld+'-r /expr.o /ptr.o -o /ptrall.o')
+    add(ld+'/ptrall.o -o /ptr')
+    add('!/ptr', 42)
+    add(asm+'--defsym limit=0x123456789 /raw.s -o /raw.o')
+    add(asm+'-I/inc /expr.s -o /inc/DEFS.INC', 1, b'would replace')
+    add(asm+'/cycle.s -o /expr.o', 1, b'recursive assembly include')
+    add(asm+'/twice.s -o /expr.o', 1, b'already defined')
+    add(asm+'/cond.s -o /expr.o', 1, b'missing .endif')
+    add(asm+'/extra.s -o /expr.o', 1, b'branch after .else')
+    add(asm+'/stop.s -o /expr.o', 1, b'this branch failed')
     for tool in ('as', 'ld'):
         add(f'-D{tool.upper()}_FRONTEND @{SDK.lower()}boot.txt -o /{tool}')
     add('!/as /answer.s -o /guest.o')
@@ -111,13 +195,16 @@ int main(void) {
     add('!/as -I/blob /slice.s -o /part.o')
     add('!/ld /asset.o /part.o --format binary /font.dat -o /packed')
     add('!/packed', 42)
+    add('!/as -I/inc /expr.s -o /again.o')
+    add('!/ld /ptr.o /again.o -o /again')
+    add('!/again', 42)
     results = suite['run_batch'](work, bin_dir, extra, [c[0] for c in commands],
                                  stdin=[c[-1] for c in commands], memory=384)
     for (cmd, expected, marker, _), (rc, log) in zip(commands, results, strict=True):
         assert rc == expected and marker in log, (cmd, rc, log[-480:])
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
     for name, source in inputs.items():
-        assert fs.read('/'+name.upper()) == source.encode()
+        assert fs.read(location(name).upper()) == source.encode()
     for name in ('/GUEST.O', '/ANSWER.OBJ', '/STDIN.O', '/BOTH.O', '/ALL'):
         assert symbols(fs.read(name))['answer'][1] != 0
     assert symbols(fs.read('/IMPLICIT.O'))['answer'] == symbols(fs.read('/ANSWER.OBJ'))['answer']
@@ -138,6 +225,14 @@ int main(void) {
     assert asset in fs.read('/EMBED.O')
     assert asset[-4:] in fs.read('/TAIL.O')
     assert b'\x63'+asset[4093:4099]+b'\x2a' in fs.read('/SLICE.O')
+    for name in ('/EXPR.O', '/AGAIN.O'):
+        table = symbols(fs.read(name))
+        assert table['wide'][:3] == (1, 0xfff1, 0x10000002a)
+        assert table['answer'] == table['alias']
+    assert (0x123456788).to_bytes(8, 'little') in fs.read('/RAW.O')
+    deps = fs.read('/EXPR.D').lower()
+    assert b'/inc/defs.inc' in deps and b'/inc/high.inc' in deps and b'must-not-open' not in deps
+    print('PASS nested .include, assembler conditionals, aliases and ELF64 .quad relocations')
     print('PASS LD binary assets, AS .incbin with include paths and dependencies, C inline assembly')
     print('PASS standalone and guest-built AS/LD, ELF64, archive groups, scripts, stdin,')
     print('     source and output protection,', len(commands), 'commands')

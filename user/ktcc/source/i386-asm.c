@@ -366,7 +366,7 @@ static void parse_operand(TCCState *s1, Operand *op)
             if (op->e.v == (uint16_t)op->e.v)
                 op->type |= OP_IM16;
 #ifdef TCC_TARGET_X86_64
-            if (op->e.v == (uint32_t)op->e.v)
+            if (op->e.v == (uint32_t)op->e.v || op->e.v == (uint64_t)(int64_t)(int)op->e.v)
                 op->type |= OP_IM32;
 #endif
         }
@@ -657,6 +657,8 @@ ST_FUNC void asm_opcode(TCCState *s1, int opcode)
             if (!(opcode >= pa->sym && opcode < pa->sym + 8*NBWLX))
                 continue;
             s = (opcode - pa->sym) % NBWLX;
+            if (!(pa->instr_type & OPC_B) && ++s == NBWLX)
+                continue;
         } else if (pa->instr_type & OPC_SHIFT) {
             if (!(opcode >= pa->sym && opcode < pa->sym + 7*NBWLX))
                 continue;

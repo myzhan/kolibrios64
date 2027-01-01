@@ -41,7 +41,8 @@ static Sym sym_dot;
 static void asm_expr_unary(TCCState *s1, ExprValue *pe)
 {
     Sym *sym;
-    int op, n, label;
+    int op, label;
+    unsigned long n;
     const char *p;
 
     switch(tok) {
@@ -57,7 +58,7 @@ static void asm_expr_unary(TCCState *s1, ExprValue *pe)
                 if (sym && sym->r == 0)
                     sym = sym->prev_tok;
                 if (!sym)
-                    tcc_error("local label '%d' not found backward", n);
+                    tcc_error("local label '%d' not found backward", (int)n);
             } else {
                 /* forward */
                 if (!sym || sym->r) {
@@ -113,6 +114,17 @@ static void asm_expr_unary(TCCState *s1, ExprValue *pe)
         break;
     default:
         if (tok >= TOK_IDENT) {
+
+            if (!label_find(tok)) {
+                int id = find_elf_sym(symtab_section, get_tok_str(tok, NULL));
+                Elf64_Sym *symbols = (Elf64_Sym *)symtab_section->data;
+                if (id && symbols[id].st_shndx == SHN_ABS) {
+                    pe->v = symbols[id].st_value;
+                    pe->sym = NULL;
+                    next();
+                    break;
+                }
+            }
             /* label case : if the label was not found, add one */
             sym = label_find(tok);
             if (!sym) {
@@ -168,11 +180,11 @@ static void asm_expr_prod(TCCState *s1, ExprValue *pe)
             pe->v %= e2.v;
             break;
         case TOK_SHL:
-            pe->v <<= e2.v;
+            pe->v = e2.v < 64 ? pe->v << e2.v : 0;
             break;
         default:
         case TOK_SAR:
-            pe->v >>= e2.v;
+            pe->v = e2.v < 64 ? pe->v >> e2.v : 0;
             break;
         }
     }
@@ -254,6 +266,20 @@ static inline void asm_expr_sum(TCCState *s1, ExprValue *pe)
 ST_FUNC void asm_expr(TCCState *s1, ExprValue *pe)
 {
     asm_expr_sum(s1, pe);
+    while (tok == TOK_EQ || tok == TOK_NE || tok == TOK_LT ||
+           tok == TOK_LE || tok == TOK_GT || tok == TOK_GE) {
+        ExprValue rhs;
+        int op = tok;
+        next();
+        asm_expr_sum(s1, &rhs);
+        if (pe->sym || rhs.sym)
+            tcc_error("expected absolute operands for comparison");
+        int64_t a = pe->v, b = rhs.v;
+        /* GNU as produces all bits set for true. */
+        pe->v = -(op == TOK_EQ ? a == b : op == TOK_NE ? a != b :
+                  op == TOK_LT ? a < b : op == TOK_GT ? a > b :
+                  op == TOK_LE ? a <= b : a >= b);
+    }
 }
 
 ST_FUNC int asm_int_expr(TCCState *s1)
@@ -268,7 +294,7 @@ ST_FUNC int asm_int_expr(TCCState *s1)
 /* NOTE: the same name space as C labels is used to avoid using too
    much memory when storing labels in TokenStrings */
 static void asm_new_label1(TCCState *s1, int label, int is_local,
-                           int sh_num, int value)
+                           int sh_num, long value)
 {
     Sym *sym;
 
@@ -334,6 +360,86 @@ static void use_section(TCCState *s1, const char *name)
     use_section1(s1, sec);
 }
 
+/* .set and .equ can reassign constants but cannot replace a code label.
+   A section-relative alias must have a known section at definition time. */
+static void asm_assign(TCCState *s, int name, int once)
+{
+    ExprValue e;
+    Sym *old = label_find(name);
+    asm_expr(s, &e);
+    if (e.sym && !e.sym->r)
+        tcc_error("undefined alias target");
+    if (old && old->r == SHN_ABS && !once && !e.sym) {
+        old->jnext = e.v;
+        return;
+    }
+    asm_new_label1(s, name, 0, e.sym ? e.sym->r : SHN_ABS,
+                   e.v + (e.sym ? e.sym->jnext : 0));
+}
+
+typedef struct {
+    int active, taken, otherwise;
+} AsmBranch;
+
+static void asm_skip_statement(void)
+{
+    while (tok != TOK_LINEFEED && tok != ';' && tok != TOK_EOF)
+        next();
+}
+
+static void asm_branch(TCCState *s, AsmBranch *stack, int *depth)
+{
+    int command = tok, enabled;
+    AsmBranch *b;
+    if (command < TOK_ASMDIR_elseif) {
+        if (*depth >= 64)
+            tcc_error("assembler conditional nesting too deep");
+        b = &stack[(*depth)++];
+        b->taken = b->otherwise = 0;
+    } else {
+        if (!*depth)
+            tcc_error("unmatched assembler conditional");
+        b = &stack[*depth-1];
+        if (command == TOK_ASMDIR_endif) {
+            --*depth;
+            next();
+            return;
+        }
+        if (b->otherwise)
+            tcc_error("branch after .else");
+    }
+    next();
+    enabled = (*depth == 1 || b[-1].active) && !b->taken;
+    if (command == TOK_ASMDIR_else) {
+        b->otherwise = 1;
+    } else if (!enabled) {
+        asm_skip_statement();
+    } else if (command == TOK_ASMDIR_ifdef || command == TOK_ASMDIR_ifndef) {
+        if (tok < TOK_IDENT)
+            expect("symbol");
+        Sym *local = label_find(tok);
+        int id = find_elf_sym(symtab_section, get_tok_str(tok, NULL));
+        Elf64_Sym *tab = (Elf64_Sym *)symtab_section->data;
+        enabled = (local && local->r) || (id && tab[id].st_shndx != SHN_UNDEF);
+        if (command == TOK_ASMDIR_ifndef)
+            enabled = !enabled;
+        next();
+    } else {
+        ExprValue expr;
+        asm_expr(s, &expr);
+        if (expr.sym)
+            expect("absolute condition");
+        int64_t value = expr.v;
+        enabled = command == TOK_ASMDIR_ifeq ? value == 0 :
+                  command == TOK_ASMDIR_iflt ? value < 0 :
+                  command == TOK_ASMDIR_ifle ? value <= 0 :
+                  command == TOK_ASMDIR_ifgt ? value > 0 :
+                  command == TOK_ASMDIR_ifge ? value >= 0 : value != 0;
+    }
+    b->active = enabled;
+    b->taken |= enabled;
+}
+
 static void asm_parse_directive(TCCState *s1)
 {
     int n, offset, v, size, tok1;
@@ -343,6 +449,37 @@ static void asm_parse_directive(TCCState *s1)
     /* assembler directive */
     sec = cur_text_section;
     switch(tok) {
+    case TOK_ASMDIR_set:
+    case TOK_ASMDIR_equ:
+    case TOK_ASMDIR_equiv:
+        tok1 = tok;
+        next();
+        if (tok < TOK_IDENT)
+            expect("symbol");
+        n = tok;
+        next();
+        skip(',');
+        asm_assign(s1, n, tok1 == TOK_ASMDIR_equiv);
+        break;
+    case TOK_ASMDIR_error:
+        next();
+        tcc_error("%s", tok == TOK_STR ? (char *)tokc.str.data : ".error");
+        break;
+    case TOK_ASMDIR_include:
+        {
+            char *path;
+            next();
+            if (tok != TOK_STR || tokc.str.size < 2 ||
+                strlen(tokc.str.data) != tokc.str.size - 1)
+                expect("assembly file name");
+            path = tcc_strdup(tokc.str.data);
+            next();
+            if (tok != ';' && tok != TOK_LINEFEED)
+                expect("end of line");
+            k64_asm_include(path);
+            tcc_free(path);
+        }
+        break;
     case TOK_ASMDIR_align:
     case TOK_ASMDIR_p2align:
     case TOK_ASMDIR_skip:
@@ -382,32 +519,8 @@ static void asm_parse_directive(TCCState *s1)
         ind += size;
         break;
     case TOK_ASMDIR_quad:
-        next();
-        for(;;) {
-            uint64_t vl;
-            const char *p;
-
-            p = tokc.str.data;
-            if (tok != TOK_PPNUM) {
-            error_constant:
-                tcc_error("64 bit constant");
-            }
-            vl = strtoll(p, (char **)&p, 0);
-            if (*p != '\0')
-                goto error_constant;
-            next();
-            if (sec->sh_type != SHT_NOBITS) {
-                /* XXX: endianness */
-                gen_le32(vl);
-                gen_le32(vl >> 32);
-            } else {
-                ind += 8;
-            }
-            if (tok != ',')
-                break;
-            next();
-        }
-        break;
+        size = 8;
+        goto asm_data;
     case TOK_ASMDIR_byte:
         size = 1;
         goto asm_data;
@@ -424,7 +537,16 @@ static void asm_parse_directive(TCCState *s1)
             ExprValue e;
             asm_expr(s1, &e);
             if (sec->sh_type != SHT_NOBITS) {
-                if (size == 4) {
+                if (size == 8) {
+                    if (e.sym == &sym_dot) {
+                        int id = put_elf_sym(symtab_section, 0, 0,
+                            ELF64_ST_INFO(STB_LOCAL, STT_SECTION), 0, sec->sh_num, NULL);
+                        put_elf_reloca(symtab_section, sec, ind, R_X86_64_64, id, ind + e.v);
+                        gen_le64(0);
+                    } else {
+                        gen_addr64(e.sym ? VT_SYM : 0, e.sym, e.v);
+                    }
+                } else if (size == 4) {
                     gen_expr32(&e);
                 } else {
                     if (e.sym)
@@ -779,6 +901,8 @@ static void asm_parse_directive(TCCState *s1)
 static int tcc_assemble_internal(TCCState *s1, int do_preprocess)
 {
     int opcode;
+    AsmBranch branches[64];
+    int depth = 0;
 
 #if 0
     /* print stats about opcodes */
@@ -825,7 +949,11 @@ static int tcc_assemble_internal(TCCState *s1, int do_preprocess)
             break;
         parse_flags |= PARSE_FLAG_LINEFEED; /* XXX: suppress that hack */
     redo:
-        if (tok == '#') {
+        if (tok >= TOK_ASMDIR_if && tok <= TOK_ASMDIR_endif) {
+            asm_branch(s1, branches, &depth);
+        } else if (depth && !branches[depth-1].active) {
+            asm_skip_statement();
+        } else if (tok == '#') {
             /* horrible gas comment */
             while (tok != TOK_LINEFEED)
                 next();
@@ -853,11 +981,8 @@ static int tcc_assemble_internal(TCCState *s1, int do_preprocess)
                 next();
                 goto redo;
             } else if (tok == '=') {
-                int n;
                 next();
-                n = asm_int_expr(s1);
-                asm_new_label1(s1, opcode, 0, SHN_ABS, n);
-                goto redo;
+                asm_assign(s1, opcode, 0);
             } else {
                 asm_opcode(s1, opcode);
             }
@@ -870,7 +995,8 @@ static int tcc_assemble_internal(TCCState *s1, int do_preprocess)
         next();
     }
 
-    asm_free_labels(s1);
+    if (depth)
+        tcc_error("missing .endif");
 
     return 0;
 }
@@ -898,6 +1024,7 @@ ST_FUNC int tcc_assemble(TCCState *s1, int do_preprocess)
     if (do_preprocess) k64_preinclude();
     ret = tcc_assemble_internal(s1, do_preprocess);
 
+    asm_free_labels(s1);
     cur_text_section->data_offset = ind;
 
     free_defines(define_start);
@@ -924,6 +1051,7 @@ static void tcc_assemble_inline(TCCState *s1, char *str, int len)
 
     macro_ptr = NULL;
     tcc_assemble_internal(s1, 0);
+    asm_free_labels(s1);
     tcc_close();
 
     parse_flags = saved_parse_flags;

@@ -41,6 +41,7 @@ static int k64_debug_lines;
 static void k64_debug_line(void);
 static void k64_preinclude(void);
 static void k64_incbin(const char *path,int offset,int count);
+static void k64_asm_include(const char *path);
 struct TCCState;
 static void k64_record_header(struct TCCState *s,int system);
 /* TinyCC stores working symbols in the same type as disk symbols. Keep
@@ -590,10 +591,9 @@ static size_t append_binary(Section *sec,const char *path,int skip,int count) {
     return count;
 }
 
-static void k64_incbin(const char *path,int offset,int count) {
-    TCCState *s=tcc_state;
-    Section *sec=cur_text_section;
-    if(sec->sh_type==SHT_NOBITS) tcc_error(".incbin requires initialized data");
+/* GAS searches the named path and then the -I directories in order.
+ * Return an owned path for both .include and .incbin. */
+static char *asm_input_name(TCCState *s,const char *path) {
     char *resolved=NULL;
     if(!link_candidate(path) && *path!='/') {
         for(int i=0;i<s->nb_include_paths;i++) {
@@ -607,6 +607,34 @@ static void k64_incbin(const char *path,int offset,int count) {
             resolved=NULL;
         }
     }
+    return resolved?resolved:tcc_strdup(path);
+}
+
+static void k64_asm_include(const char *path) {
+    TCCState *s=tcc_state;
+    if(macro_ptr) tcc_error(".include inside a token replay");
+    if(s->include_stack_ptr>=s->include_stack+INCLUDE_STACK_SIZE)
+        tcc_error("assembly include nesting too deep");
+    char *name=asm_input_name(s,path);
+    if(strlen(name)>=sizeof(file->filename)) tcc_error("assembly include name too long");
+    for(BufferedFile *parent=file;parent;parent=parent->prev)
+        if(!strcmp(parent->filename,name)) tcc_error("recursive assembly include '%s'",name);
+    if(!strcmp(name,"-") || tcc_open(s,name)<0) tcc_error("cannot open '%s'",name);
+    *s->include_stack_ptr++=file->prev;
+    file->k64_asm_include=1;
+    k64_record_header(s,0);
+    add_input(s,name);
+    tcc_free(name);
+    tok_flags=TOK_FLAG_BOL|TOK_FLAG_BOF;
+    ch=file->buf_ptr[0];
+}
+
+static void k64_incbin(const char *path,int offset,int count) {
+    TCCState *s=tcc_state;
+    Section *sec=cur_text_section;
+    if(sec->sh_type==SHT_NOBITS) tcc_error(".incbin requires initialized data");
+    char *resolved=asm_input_name(s,path);
+    path=resolved;
     add_input(s,path);
     sec->data_offset=ind;
     ind+=append_binary(sec,path,offset,count);
