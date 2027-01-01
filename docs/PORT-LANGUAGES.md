@@ -8,13 +8,13 @@
 [安装产物清单](PORT-LANGUAGES.csv)有 1,073 条安装路径，按构建产物合并为 599 项，含 515 个应用、46 个动态模块、24 个静态库、4 个目标文件、7 个独立驱动和 3 个 BIOS 文件。
 [原版固定路径表](PROGRAM-PATHS.csv)占其中 243 项，含 241 个应用和两个加载器。其余项目含额外工具、示例、同名实现和 K64 新增程序。清单不含未打包源码树和编入内核的所有驱动。
 
-515 个应用中，481 个有上游语言记录（93.4%）。34 个没有结论，含 K64 新工具、只取得预编译包的程序和暂时无法确定来源的客户端。来源明确的项目中，71 个原语言栏为纯 C，70 个保留 C 主体，MINIUNZ 为 C 与汇编混合。没有发现这 71 个应用中有整项改为手写汇编的情况。该口径单列纯 C 来源，未包含 C/ASM、GNU 工具变体和其他混合项目。
+515 个应用中，481 个有上游语言记录（93.4%）。34 个没有结论，含 K64 新工具、只取得预编译包的程序和暂时无法确定来源的客户端。来源明确的项目中，71 个原语言栏为纯 C，71 个均有 C 主体。未发现整项改为手写汇编的情况。该口径单列纯 C 来源，未包含 C/ASM、GNU 工具变体和其他混合项目。
 
 本轮补充了 [76 个汇编目标](../tools/port_asm_origins.py)、[90 个编译目标](../tools/port_compiled_origins.py)、UDCLI 和 KTERM 的来源。编译目标核对原版路径、K64 源文件、编译输出和实际包含关系，另对特定入口检查调用指令。原版目录里有库源码时，仍需找到对应的应用入口才能判定应用语言。
 
 |原版固定目标|数量|K64 代码核查|
 |---|---:|---|
-|C|23|22 项查到 C 主体，MINIUNZ 仍有较多手写汇编参与应用功能。未找到整项仅用手写汇编的案例|
+|C|23|23 项均查到 C 主体。部分应用仍有汇编的窗口或底层解码接口|
 |C++ 主体|10|10 项均调用 C++ 编译代码。系统 GRAPH 的窗口与绘图仍用汇编|
 |C 和 C++ 混合|1|DGen 用混合编译产物 core.dat|
 |C--|30|均引入生成代码。WEBVIEW、DL、MBLOCKS、SYSPANEL 有手写汇编参与|
@@ -36,7 +36,7 @@
 * [Piton](../user/piton/upstream/c_code.c) 从原版 C 编译启动、键盘和定时循环。平台适配留在补丁中。
 * [PlayNote](../user/playnote/upstream/PlayNote.c) 从原版 C 主函数编译参数处理、帮助、错误显示和退出等待。K64 的 PCM 流式写入、排空和 KPCK 解压单独适配。
 * [FONTCONV](../user/fontconv/README.md) 的参数模式曾用手写汇编复现 `contrib/other/font_conv/convert.c`。已恢复直接编译原 C，保留 `programs/other/font_conv/fontconv.asm` 对应的无参数双表用法。两次文件写入独立，第二次写失败不会回滚第一份。
-* [MINIUNZ](../user/miniunz/README.md) 原先只编译了参数解析。现直接编译原版 miniunz.c 的列表、批量与单项解压流程和 unzip.c 的中央目录读取、遍历、DOS 时间转换与名称比较。K64 的 C 代码处理 ZIP64 目录边界。名称解码、局部头、解压、CRC 与暂存写入仍使用共享 UNZ 汇编后端。SDK 的独立原版构建配方保留。
+* [MINIUNZ](../user/miniunz/README.md) 原先只编译了参数解析。现直接编译原版 miniunz.c 的列表、批量与单项解压流程和 unzip.c 的中央目录读取、遍历、DOS 时间转换与名称比较。原版 `do_extract_currentfile`、`makedir` 和本地文件头校验也已接回 C。K64 的 C 适配层检查 ZIP64、数据描述符、路径与 CRC，控制暂存写入和提交。底层读盘、解码和 UTF-8 校验仍用汇编。CLI 解析器沿用 Apple Clang 21 生成物，驱动部分由 LLVM 18 编译。SDK 的独立原版构建配方保留。
 * [Weather](../user/weather/README.md) 现从上游 C 取出按钮枚举与事件循环，[events.c](../user/weather/events.c) 调度下载、定时和刷新。窗口、系统调用和共用 HTTP、DNS、PNG 仍使用汇编。客机 SDK 保留独立的原版 C 构建配方。
 * [GCC Gears](../user/gears/README.md) 的原版 main.c 和 fps.c 与 K64 的 kosgl.c 用 KTCC 编译，导入 TinyGL 的 25 个入口。安装在 `/KOLIBRIOS/3D/GEARS`。另一个 `/SYS/3D/GEARS` 保留原版 asm_fork。
 * [Shell](../user/shell/shell.c) 的命令表、分派、脚本与进程等待均已转回 C。36 个可见命令覆盖原版 31 个命令名。直接引入原版 iswhite、trim 和 kfetch 图表，其余命令主体为 K64 的 C 适配。汇编负责入口和系统调用，CMD 的独立汇编语法仅由 CMD 选择。
@@ -56,7 +56,7 @@
 * 开发示例补查 16 项，覆盖九个 BCC32 C++ 示例、三个 C 库示例、SDK 的两个 Hello 程序，以及 TinyGL 的 Spin 与 TexObj。按完整产物路径区分同名程序。两个 [SDK 示例](../user/sdkhello) 的 C 和 C++ 主文件与上游逐字节一致，控制台使用共享的 C-- 适配。BCC 示例有 K64 平台改动。TinyGL 生成器直接读取上游示例。
 * [BINCLOCK](../user/bcc_lib/binclock.c) 对应上游 `programs/develop/libraries/newlib_example/main.c`，使用 KTCC 的图形程序入口。[RECLEVEL](../user/reclevel/reclevel.c) 是 K64 新增的 C 录音电平工具，使用 KTCC 的命令行入口。两者的 fasm2 启动段均进入 C 编译生成的 `kt_entry`。
 * [AR 和 RANLIB](../user/ar/README.md) 共用 ar.c 的 `tool_main`。[OBJCOPY 和 STRIP](../user/objcopy/README.md) 共用 objcopy.c 的 `object_main`。清单中的 `C (GNU)` 指上游 GNU binutils 参考源码。K64 使用适配自身文件格式的 C 实现，原发行版另附 binutils-kex 的二进制。
-* [CMD](../user/cmd/cmd.asm) 复用 Shell 的 C 解释器和汇编后端。[LISTPLAY](../user/listplay/listplay.asm) 调用 AC97SND 的 C 播放引擎。SKINCFG 和 SKINSEL 的界面用汇编实现，读取压缩皮肤时调用 [KPack 的 C 解码器](../user/kpack/decoder.c)。UNZ 的条件分支中也能追踪到 MINIUNZ 的 C 输入，但独立 UNZ 未启用该入口。
+* [CMD](../user/cmd/cmd.asm) 复用 Shell 的 C 解释器和汇编后端。[LISTPLAY](../user/listplay/listplay.asm) 调用 AC97SND 的 C 播放引擎。SKINCFG 和 SKINSEL 的界面用汇编实现，读取压缩皮肤时调用 [KPack 的 C 解码器](../user/kpack/decoder.c)。MINIUNZ 有独立入口，与图形 UNZ 共用读取和解码例程。
 * [Go 示例](../user/goexample/README.md) 从汇编入口调用 Go 的 Main。FP 目录内的 [EXAMPLE 和 RAY](../user/fp/examples/README.md) 及 [EXE2KOS](../user/fp/exe2kos/EXE2KOS.pas) 由 XD Pascal 编译。审计按安装产物区分同名的汇编例程。
 
 ## 本轮恢复的编译器和工具

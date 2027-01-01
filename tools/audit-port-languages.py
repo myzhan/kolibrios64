@@ -42,7 +42,7 @@ ASM_WITH_C = set('''3dsheart animage bomber c4 cnc_editor binary hang puzzle col
 dungeons fasm files freecell fspeed ftpc ftpd glu1 glu2 gmon ha haconfig img_transform
 info3ds info3ds_u invaders ircc kfar kfm kiv klavisha koldbg kpack life3 lines listplay menu mgb skincfg
 midamp mos3de mp3info mtdbg ping soko solitare synergyc t_edit textures1 vncc voxel zsea'''.split())
-MIXED = set('miniunz mblocks dl syspanel webview'.split())
+MIXED = set('mblocks dl syspanel webview'.split())
 # Reviewed non-default implementations and variants, including extra tools.
 SPECIAL = {
     'udcli': ('C', 'C'),
@@ -490,8 +490,16 @@ def check_code(payload, entry, seen, generated):
                 if not (entry.parent/'upstream'/unit).is_file() or f'#include "{unit}"' not in source:
                     raise ValueError(f'GRAPH missing original C++ source {unit}')
         if name == 'miniunz':
-            symbols.extend(['do_list', 'do_extract', 'do_extract_onefile', 'mini_open',
-                            'unzlocal_DosDateToTmuDate', 'strcmpcasenosensitive_internal'])
+            calls = ('do_list', 'do_extract', 'do_extract_onefile', 'mini_open',
+                     'extract_checked', 'do_extract_currentfile', 'makedir',
+                     'unzlocal_CheckCurrentFileCoherencyHeader', 'find_extra', 'descriptor_matches')
+            symbols.extend((*calls, 'unzlocal_DosDateToTmuDate', 'strcmpcasenosensitive_internal'))
+            driver = body.read_text()
+            for fn in calls:
+                if not re.search(rf'(?m)^\s*(?:call|jmp)\s+{fn}\b', driver):
+                    raise ValueError(f'{body}: missing MiniUnz C call to {fn}')
+            if Path('user/unz/unz.asm') in seen or Path('user/unz/extract.inc') in seen:
+                raise ValueError('Review MiniUnz extraction dispatch and shared codecs')
         if name in ('shell', 'cmd'):
             symbols.extend(['commands', 'shell_execute', 'shell_builtin', 'shell_script'])
             if '#include "commands.c"' not in Path('user/shell/shell.c').read_text():
@@ -513,6 +521,10 @@ def report(upstream, cmm_source=None):
         cmm_source = upstream/'programs/cmm'
     cmm_skipped = 0
     if upstream:
+        for name in ('miniunz.c', 'unzip.c', 'unzip.h'):
+            original = upstream/'programs/fs/minizip'/name
+            if original.read_bytes() != Path('user/minizip/upstream', name).read_bytes():
+                raise ValueError(f'MiniUnz source differs from {original}')
         origins = {name: Path(EXTRA_ORIGINS[name]).parent for name in (*CPP_INPUTS, 'imgview', 'udcli')}
         origins['graph'] = Path('programs/other/graph')
         for name, origin in origins.items():

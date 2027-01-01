@@ -378,7 +378,7 @@ build/user-min/min.bin,,ASM,ASM,user/min/min.asm,,/PROGRAMS/MIN.BIN /SYS/MIN
 build/user-mine/mine.bin,programs/games/mine/mine,C--,C--,user/mine/mine.asm,user/mine/core.inc,/PROGRAMS/MINE.BIN /SYS/GAMES/MINE
 build/user-minimp3/minimp3.bin,,,compiler output,user/minimp3/minimp3.asm,user/dr_flac/player.inc user/minimp3/player.inc user/stb_vorbis/player.inc,/PROGRAMS/MINIMP3.BIN /SYS/MEDIA/MINIMP3
 build/user-minimp3/minimp3.k64,,,compiler output,user/minimp3/library.asm,user/minimp3/library.inc,/LIB/MINIMP3.K64
-build/user-miniunz/miniunz.bin,programs/fs/minizip/miniunz,C,C+ASM,user/miniunz/miniunz.asm,user/miniunz/core.inc user/miniunz/driver.inc,/KOLIBRIOS/UTILS/MINIZIP/MINIUNZ /PROGRAMS/MINIUNZ.BIN /SYS/MINIUNZ
+build/user-miniunz/miniunz.bin,programs/fs/minizip/miniunz,C,C,user/miniunz/miniunz.asm,user/miniunz/core.inc user/miniunz/driver.inc,/KOLIBRIOS/UTILS/MINIZIP/MINIUNZ /PROGRAMS/MINIUNZ.BIN /SYS/MINIUNZ
 build/user-minizip/minizip.bin,programs/fs/minizip/minizip,C,C,user/minizip/minizip.asm,user/minizip/core.inc,/KOLIBRIOS/UTILS/MINIZIP/MINIZIP /PROGRAMS/MINIZIP.BIN
 build/user-mixer/mixer.bin,,ASM,ASM,user/mixer/mixer.asm,,/PROGRAMS/MIXER.BIN /SYS/MEDIA/MIXER
 build/user-mos3de/mos3de.bin,programs/demos/mos3de/mos3de,ASM,includes C,user/mos3de/mos3de.asm,user/mos3de/native.inc,/KOLIBRIOS/3D/MOS3DE /PROGRAMS/MOS3DE.BIN
