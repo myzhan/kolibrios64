@@ -375,7 +375,7 @@ static unsigned char *native_image(TCCState *s,int mode,DefTable *defs,int run,
     for_each_elem(symtab_section,1,sym,ElfW(Sym))
         if (sym->st_shndx!=SHN_UNDEF) sym->st_other=STV_HIDDEN;
     build_got_entries(s);
-    if(defs->layout && s->has_text_addr) tcc_error("-Ttext conflicts with SECTIONS");
+    if(defs->layout && defs->layout->sections && s->has_text_addr) tcc_error("-Ttext conflicts with SECTIONS");
     unsigned places=0;
     LayoutStep *steps=defs->layout?layout_plan(s,defs->layout,&places):NULL;
     size_t rx,rw,copy;
@@ -384,6 +384,7 @@ static unsigned char *native_image(TCCState *s,int mode,DefTable *defs,int run,
     /* The final GOT size is known. Try the compact ABI first. Only
      * relayout unrelocated sections if the program actually outgrows it. */
 layout:
+    layout_begin(s,defs->layout);
     rx=prefix+STARTUP_BYTES;
     rw=copy=0;
     for (int part=0;part<3;part++) {
@@ -395,17 +396,7 @@ layout:
                 if(step->part!=part) continue;
                 sec=step->section;
                 if(!sec) {
-                    LayoutOp *op=step->op;
-                    if(op->width) {
-                        op->offset=*pos;
-                        *pos+=op->width;
-                    } else if(op->align) {
-                        size_t a=op->align;
-                        *pos=(*pos+a-1)&-a;
-                    } else if(op->symbol) {
-                        ElfW(Sym) *tab=(ElfW(Sym)*)symtab_section->data;
-                        tab[op->symbol].st_value=(part?rw_base:rx_base)+*pos;
-                    }
+                    layout_place(s,defs->layout,step->op,part?rw_base:rx_base,pos);
                     if(rx>KT_OBJECT_LIMIT||rw>SEGMENT_RW_LIMIT) tcc_error("image too large for K64APP01");
                     continue;
                 }
@@ -449,6 +440,7 @@ layout:
     if(header==SEGMENT_HEADER) rx=(rx+4095)&~4095UL;
     if(rx+copy>KT_OBJECT_LIMIT) tcc_error("initialized data exceeds file image");
     tcc_free(steps);
+    layout_finish(s,defs->layout);
     relocate_syms(s,0);
     if (s->nb_errors) tcc_error(NULL);
     ElfW(Sym) *symbols=(ElfW(Sym)*)symtab_section->data;
@@ -1249,6 +1241,7 @@ static int input_language(const char *name) {
  * following '=' or ','. Keep whole-archive state at each input position. */
 typedef struct {
     char *pending,*entry;
+    DefTable *defs;
     int whole,used,group,serial;
     unsigned stack_bytes;
 } LinkOptions;
@@ -1289,9 +1282,9 @@ static void linker_value(TCCState *s,LinkOptions *options,char *val) {
         linker_symbol(val,SHN_UNDEF,0);
     } else if(!strcmp(key,"defsym")) {
         char *eq=strchr(val,'=');
-        if(!eq) tcc_error("--defsym expects name=number");
+        if(!eq) tcc_error("--defsym expects name=expression");
         *eq++=0;
-        linker_symbol(val,SHN_ABS,linker_number(eq,10));
+        layout_defsym(options->defs,val,eq);
     } else if(!strcmp(key,"soname")) {
         if(s->soname) tcc_error("multiple module names");
         if(strchr(val,'"') || !def_module(val)) tcc_error("invalid module name '%s'",val);
@@ -1491,6 +1484,7 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
     int forced=as_mode?TCC_FILETYPE_ASM:0,stdin_seen=0,operands=0;
     int compile_only=0,preprocess=0,shared=0,merge=0,run=0,debug=0;
     DefTable defs={0};
+    link.defs=&defs;
     unsigned count=0,run_position=0;
     /* AS combines all its sources in one ELF64 object. LD always reads
        binary/linker inputs, including names without conventional suffixes.

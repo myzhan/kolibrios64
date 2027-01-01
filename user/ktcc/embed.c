@@ -19,6 +19,7 @@ TCCState *tcc_new(void) {
     compiler_target(s);
     memset(&definitions,0,sizeof(definitions));
     memset(&link_options,0,sizeof(link_options));
+    link_options.defs=&definitions;
     library_count=debug=k64_debug_lines=output_kind=finished=0;
     return s;
 }

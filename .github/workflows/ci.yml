@@ -153,6 +153,7 @@ jobs:
             /programs/demos/SDL/
             /programs/demos/gears/
             /programs/emulator/e80/
+            /programs/emulator/uxn/src/linker.ld
             /contrib/other/font_conv/
             /programs/other/font_conv/
             /contrib/other/lua-5.2.0/

@@ -835,10 +835,12 @@ The native linker also provides these ELF64 controls.
   among the listed archives. Each group closes before the following input.
   Nested command-line groups are rejected. In libtcc, put the whole group
   of deferred `-l` requests in one call to `tcc_set_options`.
-- `--defsym=NAME=NUMBER` defines an absolute ELF symbol. Use unsigned
-  decimal or `0x` hexadecimal integers up to 64 bits. Expressions are
-  unsupported. In C, declare `extern char NAME[]` and use its address
-  as the value. This definition does not allocate storage.
+- `--defsym=NAME=EXPRESSION` defines an absolute symbol without allocating
+  storage. In C, declare `extern char NAME[]` and use its address as the
+  value. The assembler and partial links accept constant arithmetic.
+  Native executable links can also refer to input symbols, script
+  definitions and output blocks, for example `--defsym=second=table+8`.
+  Use `-u` or `EXTERN` to pull a referenced symbol from an archive.
 
 ```text
 tcc -r -u init -Wl,--defsym,limit=0x10000002a /libcalc.a -o /part.o
@@ -906,20 +908,51 @@ overrides `ENTRY`. The linker rejects `-Ttext` together with `SECTIONS`.
   `COMMON` uses merged BSS. `KEEP` preserves the existing selection since
   this linker retains all sections. `/DISCARD/` accepts non-loaded metadata.
   The runtime places callback arrays separately.
-- A symbol assignment accepts a decimal or hexadecimal value or the
-  current address `.`. Locations are 64-bit virtual addresses. A second
-  placement pass recomputes them if a large image requires the segmented
-  ABI. Use `. = ALIGN(256);` or `.data : ALIGN(256) { ... }`. The minimum
-  alignment of each input section is 16 bytes.
-- `BYTE`, `SHORT`, `LONG` and `QUAD` emit unsigned numeric literals in
-  little-endian order in initialized blocks. The linker rejects overflow,
-  nonnumeric arguments, data in BSS, incompatible permissions, more
-  than 4,096 layout operations and repeated `SECTIONS` blocks.
+- Symbol assignments and `BYTE`, `SHORT`, `LONG` and `QUAD` fields accept
+  unsigned 64-bit expressions. Decimal and hexadecimal numbers may have
+  a K or M suffix (1024 or 1048576). Arithmetic wraps modulo 2^64.
+  Use parentheses, unary `+`, `-`, `~`, arithmetic `+ - * / %`, shifts
+  `<< >>` and bitwise `& ^ |`. Division by zero and shifts outside 0..63
+  fail. Stored fields are little-endian and must fit their width.
+- The location counter `.` is the virtual address at the statement.
+  `ADDR(.data)` and `SIZEOF(.data)` refer to the named output block,
+  excluding unselected input sections placed after it. A symbol or
+  field can reference a later definition. The linker resolves these
+  references after the final compact or segmented placement, before
+  applying ELF relocations. Cycles and unknown symbols are errors.
+- `ALIGN(256)` rounds the location counter up to a power-of-two boundary.
+  `ALIGN(value, 256)` rounds the given expression. To move the counter
+  use `. = ALIGN(256);` or `. = . + 4K;`. The new position must be
+  computable at that point and cannot move backwards. The reserved
+  bytes are zero-filled. BSS reservations consume virtual space only.
+  Each selected input section retains at least 16-byte alignment.
+  The linker rejects repeated `SECTIONS` blocks and more than 4096
+  layout operations.
 
-The script tests run AMD64 clients with the 13 original `kolibri.ld`
-files and both MenuetLibC layouts. The DLL script tests placement in a
-K64 executable. COFF DLL output, arbitrary expressions and scripts
-embedding a 32-bit MENUET01 header (such as UXN) remain unsupported.
+For example, a native startup can read a table of pointers defined before
+the objects it describes. Use `QUAD` for addresses above 4 GiB.
+
+```text
+ENTRY(start)
+SECTIONS {
+    .text 0 : {
+        table = .;
+        QUAD(start);
+        QUAD(top - ADDR(.bss));
+        *(.text .text.*)
+    }
+    .data : { *(.data) }
+    .bss : { *(.bss COMMON) . = . + 4K; top = .; }
+}
+```
+
+The script tests run AMD64 clients with 13 original `kolibri.ld` files
+and both MenuetLibC layouts. The DLL script tests placement in a K64
+executable. The UXN probe keeps its original section selections and 4K
+reservation, replacing the MENUET01 header with a 64-bit pointer table
+inside the native image. Direct use of the old header fails on address
+overflow. COFF DLL output and the full GNU ld expression language remain
+outside this subset.
 
 ## Source breakpoints in KolDbg
 

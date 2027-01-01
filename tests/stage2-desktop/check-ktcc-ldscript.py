@@ -12,6 +12,7 @@ ROOT,SDK=suite['ROOT'],suite['SDK']
 # Run the upstream E80 script verbatim when the reference tree is available.
 PROGRAMS=suite['REFERENCE'].resolve().parents[1]
 E80=PROGRAMS/'emulator/e80/kolibri.ld'
+UXN=PROGRAMS/'emulator/uxn/src/linker.ld'
 MENUET=PROGRAMS/'develop/libraries/menuetlibc/include/scripts'
 MENU_C=r'''
 extern char code[],ecode[],edata[],end[],__EH_FRAME_END__[];
@@ -39,6 +40,71 @@ int Start(char *args) {
 }
 int alternate(void){return 35;}
 '''
+# Exercise forward references in both K64 address spaces. In particular,
+# no compact address from the first placement pass may survive relayout.
+EXPR_C=r'''
+typedef unsigned long word;
+extern word table[], alias[], ram_size[], same[], mask[];
+word value=35;
+char area[PAD];
+int start(void) {
+    if (table[0]!=(word)start || table[1]!=(word)&value) return 1;
+    if (table[2]!=(word)area || table[3]!=PAD+4096 || table[4]!=(word)ram_size) return 2;
+    if ((word)alias!=(word)table+8 || table[5]!=(word)(table+5)) return 3;
+    if (table[6]!=(word)(area+PAD+4096) || table[7]!=(word)table) return 4;
+    if ((word)mask!=0x10000002aUL || table[8]!=0x10000002aUL || (word)same!=(word)area) return 5;
+    if (table[9]!=4096 || table[10]!=(word)table+96 || table[11]!=10) return 6;
+    if ((word)table < (PAD>2097152 ? 0x400000000UL : 0x100400000UL)) return 7;
+    if ((word)area < (PAD>2097152 ? 0x408000000UL : 0x100600000UL)) return 8;
+    if (area[PAD-1] || *(char *)(table[6]-1)) return 9;
+    return value+7;
+}
+'''
+EXPR_LD=r'''
+ENTRY(start)
+SECTIONS {
+    . = 0;
+    ram_size = top - ADDR(.bss);
+    .text 0 : {
+        table = .;
+        QUAD(start); QUAD(value); QUAD(ADDR(.bss)); QUAD(SIZEOF(.bss));
+        QUAD(ram_size); QUAD(.); QUAD(top); QUAD(ADDR(.text));
+        QUAD(mask); QUAD(ALIGN(4095, 4K)); QUAD(ALIGN(.+1, 16));
+        QUAD((~0 & 3) * 6 / 2 + (11 % 5) ^ 0);
+        *(.text .text.*)
+    }
+    .data : ALIGN(1 << 6) { *(.data) }
+    .bss : { *(.bss COMMON) . = . + room; top = .; }
+    room = 1M >> 8;
+    same = top - SIZEOF(.bss);
+}
+'''
+EXPR_OPTIONS='--defsym=alias=table+8 --defsym=mask=(1<<32)|2+5*8'
+UXN_C=r'''
+extern unsigned long header[], _stack_top[], _memory_end[], _image_end[];
+long value=40;
+char _cmdline[128];
+int _start(void) {
+    if (header[0]!=(unsigned long)_start || header[1]!=(unsigned long)_image_end) return 1;
+    if (header[2]!=(unsigned long)_memory_end || header[3]!=(unsigned long)_stack_top) return 2;
+    if (header[4]!=(unsigned long)_cmdline || _cmdline[127]) return 3;
+    if ((char *)_stack_top-_cmdline!=128+4096 || (void*)_image_end!=(void*)(&value+1)) return 4;
+    return value+2;
+}
+'''
+
+
+def native_uxn():
+    # K64 supplies the program header. Retain the upstream output blocks,
+    # widen its five pointers and expose the table as data to the probe.
+    source=UXN.read_text()
+    start=source.index('/* MENUET01 header */')
+    end=source.index('*(.text)',start)
+    words=[line.strip() for line in source[start:end].splitlines() if 'LONG(' in line]
+    assert len(words)==9 and words[3]=='LONG(_start);' and words[-2]=='LONG(_cmdline);'
+    return source[:start]+'header = .;\n'+'\n'.join(w.replace('LONG(', 'QUAD(') for w in words[3:8])+'\n'+source[end:]
+
+
 ORDER=r'''
 .section .text.late,"ax"
 .globl later
@@ -77,6 +143,12 @@ int main(void) {
        tcc_add_file(s,"/e80.ld",0) || tcc_add_file(s,"/layout.o",0) ||
        tcc_output_file(s,"/embed.bin")) return 6;
     tcc_delete(s);
+    s=tcc_new();
+    if(!s || tcc_set_options(s,"-nostdlib --defsym=alias=table+8 --defsym=mask=(1<<32)|2+5*8") ||
+       tcc_set_output_type(s,TCC_OUTPUT_EXE) ||
+       tcc_add_file(s,"/expr.ld",0) || tcc_add_file(s,"/large.o",0) ||
+       tcc_output_file(s,"/via.bin")) return 7;
+    tcc_delete(s);
     return 42;
 }
 '''
@@ -87,6 +159,9 @@ def check(work,bin_dir):
     extra={p:files[p] for p in ('/PROGRAMS/AR.BIN','/SYS/DEVELOP/LD',SDK+'LIB/LIBTCC.A')}
     inputs={
         '/layout.c':LAYOUT,
+        '/expr.ld':EXPR_LD,
+        '/expr.c':EXPR_C,
+        '/uxn.c':UXN_C,
         '/menu.c':MENU_C,
         '/literal.c':'extern unsigned char buf[],last[]; int start(void){'
                      'return last-buf==15 && !((long)buf&511) && buf[0]==3 && buf[1]==5 && buf[2]==4 && '
@@ -134,6 +209,27 @@ def check(work,bin_dir):
         '/mod.ld':'INPUT(/module.def)',
         '/module.def':'LIBRARY /lib/absent.k64\nEXPORTS\nunused\n',
     }
+    errors=[
+        ('a=b+1; b=a+1;', 'cyclic linker expression'),
+        ('a=unknown+8;', 'undefined linker symbol'),
+        ('a=SIZEOF(.missing);', 'unknown output section'),
+        ('a=17/(1-1);', 'division by zero'),
+        ('a=99<<64;', 'invalid linker shift'),
+        ('a=0x40000000000000K;', 'number overflow'),
+        ('a=(1+2;', 'expected'),
+        ('.text:{. = . - 1;}', 'moves backwards'),
+        ('.bss:{. = . + 257M;}', 'image too large'),
+        ('.text:{. = . + future;} future=.;', 'not yet known'),
+        ('.data:{LONG(Start);}', 'literal overflow'),
+        ('.bss:{. = . + SIZEOF(.bss);}', 'incomplete output section'),
+    ]
+    for i,(body,_) in enumerate(errors):
+        inputs[f'/err{i}.ld']='ENTRY(Start) SECTIONS {'+body+'}'
+    if UXN.is_file():
+        inputs['/uxn.ld']=native_uxn()
+        extra['/orig.ld']=UXN
+    elif os.environ.get('GITHUB_ACTIONS'):
+        raise AssertionError('missing UXN linker script')
     for i,(name,text) in enumerate(inputs.items()):
         path=work/f'input{i}'
         path.write_text(text)
@@ -193,6 +289,19 @@ def check(work,bin_dir):
             opts='-e start ' if name=='/dll.ld' else ''
             run(ld+opts+'-T '+name+' /menu.o -o /menu.bin')
             run('!/menu.bin',42)
+    for size,stem in [(32,'small'),(4194304,'large')]:
+        run(f'-DPAD={size} -c /expr.c -o /{stem}.o')
+        run(f'{ld}{EXPR_OPTIONS} -T /expr.ld /{stem}.o -o /{stem}.bin')
+        run(f'!/{stem}.bin',42)
+    run('-nostdlib -Wl,--defsym=alias=table+8,--defsym=mask=(1<<32)|2+5*8 /large.o -T /expr.ld -o /cc.bin')
+    run('!/cc.bin',42)
+    if UXN.is_file():
+        run('-c /uxn.c')
+        run(ld+'-e _start -T /uxn.ld /uxn.o -o /uxn.bin')
+        run(ld+'-e _start -T /orig.ld /uxn.o -o /uxn.bin',1,b'literal overflow')
+        run('!/uxn.bin',42)
+    for i,(_,message) in enumerate(errors):
+        run(ld+f'-T /err{i}.ld /layout.o -o /e80.bin',1,message.encode())
     run(ld+'-T /literal.ld /literal.o -o /literal.bin')
     run('!/literal.bin',42)
     run(ld+'-Ttext 100401000 -T /e80.ld /layout.o -o /e80.bin',1,b'conflicts with SECTIONS')
@@ -205,6 +314,7 @@ def check(work,bin_dir):
     run('-r /scripts/libs.ld -l:liba.a -o /members.o')
     run('-Wl,--whole-archive -ltcc -run /client.c',42)
     run('!/embed.bin',42)
+    run('!/via.bin',42)
     for script,msg in [('overflow','literal overflow'),('nobits','requires file data'),
                        ('discard','incompatible placement'),('rw','incompatible placement'),
                        ('back','section order'),('align','invalid script alignment'),
@@ -236,6 +346,13 @@ def check(work,bin_dir):
     fs=suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
     app=fs.read('/e80.bin')
     assert app[:8]==b'K64APP01' and int.from_bytes(app[8:12],'little')==48 and app==fs.read('/direct.bin')==fs.read('/embed.bin')
+    assert int.from_bytes(fs.read('/small.bin')[8:12],'little')==24
+    large=fs.read('/large.bin')
+    assert int.from_bytes(large[8:12],'little')==48
+    assert large==fs.read('/cc.bin')==fs.read('/via.bin')
+    print('PASS 64-bit script expressions, compact and segmented layout, LD, KTCC and libtcc')
+    if UXN.is_file():
+        print('PASS UXN section layout with native pointer table and original 4K reservation')
     members=fs.read('/members.o')
     assert b'unused\0' in members and b'tail\0' in members and b'\0a\0' not in members
     assert b'rules.ld' in fs.read('/order.mk').lower()
