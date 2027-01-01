@@ -114,19 +114,19 @@ mbedtls_cipher_setup,cipher.o,function,called,sdk-cipher.c
 mbedtls_cipher_update,cipher.o,function,called,sdk-cipher.c
 mbedtls_cipher_update_ad,cipher.o,function,called,sdk-cipher.c
 mbedtls_cipher_write_tag,cipher.o,function,called,sdk-cipher.c
-mbedtls_ctr_drbg_free,ctr_drbg.o,function,address only,
-mbedtls_ctr_drbg_init,ctr_drbg.o,function,address only,
-mbedtls_ctr_drbg_random,ctr_drbg.o,function,address only,
-mbedtls_ctr_drbg_random_with_add,ctr_drbg.o,function,address only,
-mbedtls_ctr_drbg_reseed,ctr_drbg.o,function,address only,
-mbedtls_ctr_drbg_seed,ctr_drbg.o,function,address only,
-mbedtls_ctr_drbg_seed_entropy_len,ctr_drbg.o,function,address only,
+mbedtls_ctr_drbg_free,ctr_drbg.o,function,called,sdk-random.c
+mbedtls_ctr_drbg_init,ctr_drbg.o,function,called,sdk-random.c
+mbedtls_ctr_drbg_random,ctr_drbg.o,function,called,sdk-random.c
+mbedtls_ctr_drbg_random_with_add,ctr_drbg.o,function,called,sdk-random.c
+mbedtls_ctr_drbg_reseed,ctr_drbg.o,function,called,sdk-random.c
+mbedtls_ctr_drbg_seed,ctr_drbg.o,function,called,sdk-random.c
+mbedtls_ctr_drbg_seed_entropy_len,ctr_drbg.o,function,called,sdk-random.c
 mbedtls_ctr_drbg_self_test,ctr_drbg.o,function,called,self.c
-mbedtls_ctr_drbg_set_entropy_len,ctr_drbg.o,function,address only,
-mbedtls_ctr_drbg_set_prediction_resistance,ctr_drbg.o,function,address only,
-mbedtls_ctr_drbg_set_reseed_interval,ctr_drbg.o,function,address only,
-mbedtls_ctr_drbg_update,ctr_drbg.o,function,address only,
-mbedtls_ctr_drbg_update_ret,ctr_drbg.o,function,address only,
+mbedtls_ctr_drbg_set_entropy_len,ctr_drbg.o,function,called,sdk-random.c
+mbedtls_ctr_drbg_set_prediction_resistance,ctr_drbg.o,function,called,sdk-random.c
+mbedtls_ctr_drbg_set_reseed_interval,ctr_drbg.o,function,called,sdk-random.c
+mbedtls_ctr_drbg_update,ctr_drbg.o,function,called,sdk-random.c
+mbedtls_ctr_drbg_update_ret,ctr_drbg.o,function,called,sdk-random.c
 mbedtls_debug_print_buf,debug.o,function,address only,
 mbedtls_debug_print_crt,debug.o,function,address only,
 mbedtls_debug_print_ecp,debug.o,function,address only,
@@ -244,19 +244,19 @@ mbedtls_gcm_update,gcm.o,function,called,sdk-stream.c
 mbedtls_hkdf,hkdf.o,function,address only,
 mbedtls_hkdf_expand,hkdf.o,function,address only,
 mbedtls_hkdf_extract,hkdf.o,function,address only,
-mbedtls_hmac_drbg_free,hmac_drbg.o,function,address only,
-mbedtls_hmac_drbg_init,hmac_drbg.o,function,address only,
-mbedtls_hmac_drbg_random,hmac_drbg.o,function,address only,
-mbedtls_hmac_drbg_random_with_add,hmac_drbg.o,function,address only,
-mbedtls_hmac_drbg_reseed,hmac_drbg.o,function,address only,
-mbedtls_hmac_drbg_seed,hmac_drbg.o,function,address only,
-mbedtls_hmac_drbg_seed_buf,hmac_drbg.o,function,address only,
+mbedtls_hmac_drbg_free,hmac_drbg.o,function,called,sdk-random.c
+mbedtls_hmac_drbg_init,hmac_drbg.o,function,called,sdk-random.c
+mbedtls_hmac_drbg_random,hmac_drbg.o,function,called,sdk-random.c
+mbedtls_hmac_drbg_random_with_add,hmac_drbg.o,function,called,sdk-random.c
+mbedtls_hmac_drbg_reseed,hmac_drbg.o,function,called,sdk-random.c
+mbedtls_hmac_drbg_seed,hmac_drbg.o,function,called,sdk-random.c
+mbedtls_hmac_drbg_seed_buf,hmac_drbg.o,function,called,sdk-random.c
 mbedtls_hmac_drbg_self_test,hmac_drbg.o,function,called,self.c
-mbedtls_hmac_drbg_set_entropy_len,hmac_drbg.o,function,address only,
-mbedtls_hmac_drbg_set_prediction_resistance,hmac_drbg.o,function,address only,
-mbedtls_hmac_drbg_set_reseed_interval,hmac_drbg.o,function,address only,
-mbedtls_hmac_drbg_update,hmac_drbg.o,function,address only,
-mbedtls_hmac_drbg_update_ret,hmac_drbg.o,function,address only,
+mbedtls_hmac_drbg_set_entropy_len,hmac_drbg.o,function,called,sdk-random.c
+mbedtls_hmac_drbg_set_prediction_resistance,hmac_drbg.o,function,called,sdk-random.c
+mbedtls_hmac_drbg_set_reseed_interval,hmac_drbg.o,function,called,sdk-random.c
+mbedtls_hmac_drbg_update,hmac_drbg.o,function,called,sdk-random.c
+mbedtls_hmac_drbg_update_ret,hmac_drbg.o,function,called,sdk-random.c
 mbedtls_init,kolibri.o,function,called,sdk-platform.c
 mbedtls_internal_aes_decrypt,aes.o,function,called,sdk-cipher.c
 mbedtls_internal_aes_encrypt,aes.o,function,called,sdk-cipher.c
@@ -299,50 +299,50 @@ mbedtls_md_process,md.o,function,called,sdk-digest.c
 mbedtls_md_setup,md.o,function,called,sdk-digest.c
 mbedtls_md_starts,md.o,function,called,sdk-digest.c
 mbedtls_md_update,md.o,function,called,sdk-digest.c
-mbedtls_mpi_add_abs,bignum.o,function,address only,
-mbedtls_mpi_add_int,bignum.o,function,address only,
-mbedtls_mpi_add_mpi,bignum.o,function,address only,
-mbedtls_mpi_bitlen,bignum.o,function,address only,
-mbedtls_mpi_cmp_abs,bignum.o,function,address only,
-mbedtls_mpi_cmp_int,bignum.o,function,address only,
-mbedtls_mpi_cmp_mpi,bignum.o,function,address only,
-mbedtls_mpi_copy,bignum.o,function,address only,
-mbedtls_mpi_div_int,bignum.o,function,address only,
-mbedtls_mpi_div_mpi,bignum.o,function,address only,
-mbedtls_mpi_exp_mod,bignum.o,function,address only,
-mbedtls_mpi_fill_random,bignum.o,function,address only,
-mbedtls_mpi_free,bignum.o,function,address only,
-mbedtls_mpi_gcd,bignum.o,function,address only,
-mbedtls_mpi_gen_prime,bignum.o,function,address only,
-mbedtls_mpi_get_bit,bignum.o,function,address only,
-mbedtls_mpi_grow,bignum.o,function,address only,
-mbedtls_mpi_init,bignum.o,function,address only,
-mbedtls_mpi_inv_mod,bignum.o,function,address only,
-mbedtls_mpi_is_prime,bignum.o,function,address only,
-mbedtls_mpi_is_prime_ext,bignum.o,function,address only,
-mbedtls_mpi_lsb,bignum.o,function,address only,
-mbedtls_mpi_lset,bignum.o,function,address only,
-mbedtls_mpi_lt_mpi_ct,bignum.o,function,address only,
-mbedtls_mpi_mod_int,bignum.o,function,address only,
-mbedtls_mpi_mod_mpi,bignum.o,function,address only,
-mbedtls_mpi_mul_int,bignum.o,function,address only,
-mbedtls_mpi_mul_mpi,bignum.o,function,address only,
-mbedtls_mpi_read_binary,bignum.o,function,address only,
-mbedtls_mpi_read_string,bignum.o,function,address only,
-mbedtls_mpi_safe_cond_assign,bignum.o,function,address only,
-mbedtls_mpi_safe_cond_swap,bignum.o,function,address only,
+mbedtls_mpi_add_abs,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_add_int,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_add_mpi,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_bitlen,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_cmp_abs,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_cmp_int,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_cmp_mpi,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_copy,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_div_int,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_div_mpi,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_exp_mod,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_fill_random,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_free,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_gcd,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_gen_prime,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_get_bit,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_grow,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_init,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_inv_mod,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_is_prime,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_is_prime_ext,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_lsb,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_lset,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_lt_mpi_ct,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_mod_int,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_mod_mpi,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_mul_int,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_mul_mpi,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_read_binary,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_read_string,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_safe_cond_assign,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_safe_cond_swap,bignum.o,function,called,sdk-numbers.c
 mbedtls_mpi_self_test,bignum.o,function,called,self.c
-mbedtls_mpi_set_bit,bignum.o,function,address only,
-mbedtls_mpi_shift_l,bignum.o,function,address only,
-mbedtls_mpi_shift_r,bignum.o,function,address only,
-mbedtls_mpi_shrink,bignum.o,function,address only,
-mbedtls_mpi_size,bignum.o,function,address only,
-mbedtls_mpi_sub_abs,bignum.o,function,address only,
-mbedtls_mpi_sub_int,bignum.o,function,address only,
-mbedtls_mpi_sub_mpi,bignum.o,function,address only,
-mbedtls_mpi_swap,bignum.o,function,address only,
-mbedtls_mpi_write_binary,bignum.o,function,address only,
-mbedtls_mpi_write_string,bignum.o,function,address only,
+mbedtls_mpi_set_bit,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_shift_l,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_shift_r,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_shrink,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_size,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_sub_abs,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_sub_int,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_sub_mpi,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_swap,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_write_binary,bignum.o,function,called,sdk-numbers.c
+mbedtls_mpi_write_string,bignum.o,function,called,sdk-numbers.c
 mbedtls_net_connect,net_sockets.o,function,address only,
 mbedtls_net_free,net_sockets.o,function,address only,
 mbedtls_net_init,net_sockets.o,function,address only,

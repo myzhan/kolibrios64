@@ -45,7 +45,8 @@ int main(void)
 #define DATA(sym) (puts("\nDATA " #sym), &(sym))
 ''')
     return {'decl':work/'decl.c', 'self':work/'self.c',
-            **{s:HERE/f'sdk-{s}.c' for s in ('platform','asn1','cert','tls','digest','cipher','stream','files')}}
+            **{s:HERE/f'sdk-{s}.c' for s in ('platform','asn1','cert','tls','digest','cipher','stream','files',
+                                                'numbers','random')}}
 
 
 def report(expected,objects,provider,clients,write_map):
@@ -108,7 +109,7 @@ def check(work,bin_dir,write_map=False):
         observed.update(targets)
         for target in targets:
             evidence[target].append(src.name)
-    assert objects <= observed and len(observed) == 435, len(observed)
+    assert objects <= observed and len(observed) == 502, len(observed)
     report(expected,objects,provider,evidence,write_map)
     print('PASS kos_mbedtls',len(observed),'observed,',len(expected-observed),'remaining')
 
