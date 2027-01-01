@@ -23,7 +23,7 @@ builder = runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
 fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
 
 
-def run_batch(work, bin_dir, extra, commands, *, cpu='qemu64,+popcnt', memory=128, disk_mib=None, stdin=None):
+def run_batch(work, bin_dir, extra, commands, *, cpu='qemu64,+popcnt', memory=128, disk_mib=None, stdin=None, network=False):
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     apps = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TCC.BIN', SDK+'LIB/LIBM.A',
             SDK+'LIB/LIBTCC1.A', SDK+'LIB/SETJMP.O')
@@ -46,7 +46,7 @@ def run_batch(work, bin_dir, extra, commands, *, cpu='qemu64,+popcnt', memory=12
     art = work/'vm'
     results = []
     offset = 0
-    with setup['machine'](art, bin_dir, disk, pcie=True, cpu=cpu, memory=memory):
+    with setup['machine'](art, bin_dir, disk, pcie=True, cpu=cpu, memory=memory, network=network):
         _, run, _, _ = ktcc['compiler_session'](art, disk)
         run('/b.bin')
         deadline = time.monotonic()+180

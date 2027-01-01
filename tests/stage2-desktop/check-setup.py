@@ -26,11 +26,11 @@ FAT = runpy.run_path(str(ROOT / 'tests/stage2-fs/fat32_model.py'))['Fat32']
 
 @contextmanager
 def machine(art, bin_dir, disk, capture=None, *, pcie=False, cpu='qemu64,+popcnt', memory=128,
-            pause_shutdown=False):
+            pause_shutdown=False, network=False):
     art.mkdir()
     esp = RUNNER['make_esp'](str(art), str(bin_dir))
     opts = SimpleNamespace(qemu='qemu-system-x86_64', mem=memory, cpu=cpu,
-                           disk=str(disk), desktop=True, display='none',
+                           disk=str(disk), desktop=True, network=network, display='none',
                            smp=2 if pcie else 1,
                            speaker_audio=f'wav,path={capture}' if capture else None)
     argv = RUNNER['qemu_argv'](opts, str(art), esp, machine='q35' if pcie else 'pc')

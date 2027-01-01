@@ -29,6 +29,10 @@ def check_compiler(art, commands):
 
 
 KTCC_MBEDTLS = (
+    ('tcc /kolibrios/develop/tcc/mbedtls/gen_random_ctr_drbg.c -lmbedtls -o /r.bin',
+     'TCC: /r.bin'),
+    ('tcc /kolibrios/develop/tcc/mbedtls/ssl_client1.c -lmbedtls -lnetwork -o /s.bin',
+     'TCC: /s.bin'),
     ('term --exec /kolibrios/develop/tcc/mbedtls/tlsloop.bin', 'Hello from client'),
     ('tcc /kolibrios/develop/tcc/mbedtls/tlsloop.c -lmbedtls -o /tls.bin', 'TCC: /tls.bin'),
     ('term --exec /tls.bin', 'Hello from server'))

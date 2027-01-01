@@ -710,6 +710,7 @@ run_qemu_desktop() {
     run_check ktcc-libc-exports python3 -B tests/stage2-desktop/check-ktcc-libc-exports.py --bin-dir "$bin"
     run_check ktcc-dialog-imports python3 -B tests/stage2-desktop/check-ktcc-dialog-imports.py --bin-dir "$bin"
     run_check ktcc-box-exports python3 -B tests/stage2-desktop/check-ktcc-box-exports.py --bin-dir "$bin"
+    run_check ktcc-mbedtls-exports python3 -B tests/stage2-desktop/check-ktcc-mbedtls-exports.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {
@@ -941,6 +942,7 @@ run_qemu_network() {
     run_check intel-i219 python3 tests/stage2-desktop/check-intel-i218.py --bin-dir "$bin" --i219
     run_check ping python3 tests/stage2-desktop/check-ping.py --bin-dir "$bin"
     run_check pppoe python3 tests/stage2-desktop/check-pppoe.py --bin-dir "$bin"
+    run_check ktcc-tls-client python3 -B tests/stage2-desktop/check-ktcc-tls-client.py --bin-dir "$bin"
 }
 
 case ${1:-} in
