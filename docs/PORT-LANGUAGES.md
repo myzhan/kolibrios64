@@ -15,7 +15,7 @@
 |C 和 C++ 混合|1|DGen 用混合编译产物 core.dat|
 |C--|30|均引入生成代码。WEBVIEW、DL、MBLOCKS、SYSPANEL 有手写汇编参与|
 |Oberon-07|2|FB2READ 改写成汇编，CEDIT 部分改写|
-|汇编构建|175|51 项引入 C 代码，另 2 项使用 C--。其余 122 项未标注 K64 主体语言|
+|汇编构建|175|53 项引入 C 代码，另 2 项使用 C--。其余 120 项未标注 K64 主体语言|
 |子模块|2|C-- 编译器已接入子模块原版 C++，K64 原生后端仍用 C。KTERM 在 K64 用 C，未从当前上游子模块确认原版语言|
 
 表中的 C 主体允许有平台适配，不能据此推断与原版逐字节相同。C-- 工程也用 `.c` 后缀，按构建规则区分。
@@ -32,6 +32,13 @@
 * [MINIUNZ](../user/miniunz/README.md) 原先只编译了参数解析。现从原 C 提取并编译 do_list、do_extract 和 do_extract_onefile，接入 C 适配层。底层 ZIP 读取、解压、CRC 与安全落盘仍使用共享 UNZ 汇编后端。SDK 的独立原版构建配方保留。
 * [Weather](../user/weather/weather.asm) 的事件和下载循环，[GCC Gears](../user/gears/render.inc) 的渲染，以及 [Shell](../user/shell/shell.asm) 的命令和脚本处理仍含手写汇编。各自有 C 主体。另一个 `/SYS/3D/GEARS` 原版即 TinyGL 的 asm_fork。
 * PasswordGen、FoxHunt、2048、FlpyBird 和 `/KOLIBRIOS/UTILS/GRAPH` 的 C 编译入口已恢复。最后一个对应 `programs/other/graph/branches/tcc_current`，和下面的系统 GRAPH 分属两个构建目标。
+
+## 额外工具与共享入口
+
+* [BINCLOCK](../user/bcc_lib/binclock.c) 对应上游 `programs/develop/libraries/newlib_example/main.c`，使用 KTCC 的图形程序入口。[RECLEVEL](../user/reclevel/reclevel.c) 是 K64 新增的 C 录音电平工具，使用 KTCC 的命令行入口。两者的 fasm2 启动段均进入 C 编译生成的 `kt_entry`。
+* [AR 和 RANLIB](../user/ar/README.md) 共用 ar.c 的 `tool_main`。[OBJCOPY 和 STRIP](../user/objcopy/README.md) 共用 objcopy.c 的 `object_main`。清单中的 `C (GNU)` 指上游 GNU binutils 参考源码。K64 使用适配自身文件格式的 C 实现，原发行版另附 binutils-kex 的二进制。
+* [CMD](../user/cmd/cmd.asm) 复用 Shell 的 C 解释器和汇编后端。[LISTPLAY](../user/listplay/listplay.asm) 调用 AC97SND 的 C 播放引擎。SKINCFG 和 SKINSEL 的界面用汇编实现，读取压缩皮肤时调用 [KPack 的 C 解码器](../user/kpack/decoder.c)。UNZ 的条件分支中也能追踪到 MINIUNZ 的 C 输入，但独立 UNZ 未启用该入口。
+* [Go 示例](../user/goexample/README.md) 从汇编入口调用 Go 的 Main。FP 目录内的 [EXAMPLE 和 RAY](../user/fp/examples/README.md) 及 [EXE2KOS](../user/fp/exe2kos/EXE2KOS.pas) 由 XD Pascal 编译。审计按安装产物区分同名的汇编例程。
 
 ## 本轮恢复的编译器和工具
 
@@ -65,4 +72,4 @@ python3 -B tools/audit-port-languages.py --upstream ../kolibrios
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
 ```
 
-CI 不依赖完整上游目录，检查清单、已登记的编译输入和已恢复程序的入口调用。第一条命令还对原汇编目标复核 Tup 规则，并对照 kos_mbedtls 的三个原版 C 示例文件。第二条检查 SDK 源码，当前 253 个 C 文件和 143 个头文件中 395 份与上游完全一致，Weather 一处注释脱敏。更新安装映射时，在审核源语言和生成器后用 `--write` 刷新安装清单，并检查差异。此检查不运行应用，不能自动判定任意新实现的原语言。
+CI 不依赖完整上游目录，检查清单、已登记的编译输入和已恢复程序的入口调用。第一条命令还对原汇编目标复核 Tup 规则，检查额外工具对应的上游源码路径，并对照 kos_mbedtls 的三个原版 C 示例文件。第二条检查 SDK 源码，当前 253 个 C 文件和 143 个头文件中 395 份与上游完全一致，Weather 一处注释脱敏。更新安装映射时，在审核源语言和生成器后用 `--write` 刷新安装清单，并检查差异。此检查不运行应用，不能自动判定任意新实现的原语言。

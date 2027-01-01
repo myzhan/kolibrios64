@@ -27,7 +27,8 @@ dl webview search sysmon syspanel tmpdisk unimg'''.split())
 BODY = dict(tinycc='tinycc.inc', i386='i386.inc', opjluts='opjluts.inc',
             libmaker='tiny_libmaker.inc', c_drv='c_drv.inc', gcc='gcc.inc', kmatrix='native.inc', shell='native.inc', tcc='tcc.inc',
             impdef='tiny_impdef.inc', qrtool='ui.inc', kpack='encode.inc',
-            kpackl='encode.inc', dgen='core.dat', cedit='blocks.inc')
+            kpackl='encode.inc', dgen='core.dat', cedit='blocks.inc',
+            cmd='native.inc', skincfg='decode.inc', skinsel='decode.inc')
 BODY.update({'2048': 'game.inc', 'bomber': 'platform.inc', 'binary': 'binary.inc',
              'hang': 'hang.inc', 'puzzle': 'puzzle.inc', 'classic': 'classic-core.inc',
              'kiv': 'tiff.inc', 'fasm': 'ui.inc', 't_edit': 'syntax.inc', 'zsea': 'bmp.inc',
@@ -36,7 +37,7 @@ BODY.update({'2048': 'game.inc', 'bomber': 'platform.inc', 'binary': 'binary.inc
 # KIV, etc.) only have C components. Keep these separate from original C apps.
 ASM_WITH_C = set('''3dsheart animage bomber c4 cnc_editor binary hang puzzle colrdial docky
 dungeons fasm files freecell fspeed ftpc ftpd glu1 glu2 gmon ha haconfig img_transform
-info3ds info3ds_u invaders ircc kfar kfm kiv klavisha koldbg kpack life3 lines menu mgb
+info3ds info3ds_u invaders ircc kfar kfm kiv klavisha koldbg kpack life3 lines listplay menu mgb skincfg
 midamp mos3de mp3info mtdbg ping soko solitare synergyc t_edit textures1 vncc voxel zsea'''.split())
 MIXED = set('gcc miniunz shell weather mblocks dl syspanel webview'.split())
 # Reviewed non-default implementations and variants, including extra tools.
@@ -52,8 +53,26 @@ SPECIAL = {
     'jumpbump': ('?', 'C--'), 'marblematch3': ('C (alternate)', 'C--'),
     'fontconv': ('C/ASM', 'C'), 'k10temp': ('C', 'ASM'),
     'test_drv': ('Oberon-07', 'ASM'), 'c_drv': ('C', 'C'),
+    'binclock': ('C', 'C'), 'reclevel': ('', 'C'), 'goexample': ('Go', 'Go'),
+    'ac97snd': ('C/ASM', 'C'), 'cmd': ('ASM', 'includes C'), 'skinsel': ('ASM', 'includes C'),
+    **{n: ('C (GNU)', 'C') for n in ('ar', 'ranlib', 'objcopy', 'strip')},
     'as': ('C (GNU)', 'C (KTCC)'), 'ld': ('C (GNU)', 'C (KTCC)'),
     **{n: ('C++', 'C') for n in 'blocks cubeline cubetext life2 imgview'.split()},
+}
+# The Pascal example and ray names also occur in unrelated applications.
+FP_SOURCES = {
+    'build/user-fp/example.bin': ('examples/example.pas', 'examples/src/example.pp'),
+    'build/user-fp/ray.bin': ('examples/ray.pas', 'examples/src/ray.pp'),
+    'build/user-fp/exe2kos.bin': ('exe2kos/EXE2KOS.pas', 'utils/exe2kos/exe2kos.pp'),
+}
+EXTRA_ORIGINS = {
+    'binclock': 'programs/develop/libraries/newlib_example/main.c',
+    'cmd': 'programs/other/outdated/cmd/cmd.asm',
+    'goexample': 'programs/develop/golang/example/example.go',
+    'ac97snd': 'programs/media/ac97snd/ac97snd/ac97wav.c',
+    'skinsel': 'programs/other/outdated/skinsel/skinsel.asm',
+    **{n: 'contrib/toolchain/binutils/binutils/ar.c' for n in ('ar', 'ranlib')},
+    **{n: 'contrib/toolchain/binutils/binutils/objcopy.c' for n in ('objcopy', 'strip')},
 }
 INCLUDE = re.compile(r"""^\s*(?:include|file)\s+(?:["']([^"']+)["']|(\w+))""", re.I)
 DEFINE = re.compile(r"""^\s*(?:define\s+)?(\w+)\s+(?:equ\s+|=\s*)?(['"])([^"']+)\2""", re.I)
@@ -128,6 +147,8 @@ def sdk_inputs():
 
 def classify(payload, fixed, sdk):
     name = Path(payload).stem
+    if payload in FP_SOURCES:
+        return 'Pascal', 'Pascal'
     if name in MBED_SAMPLES:
         return ('' if name == 'tlsloop' else 'C'), 'C'
     if name in SPECIAL:
@@ -159,10 +180,60 @@ CALLS = {
     'ktcc': ('ktcc.asm', 'core.inc', 'compiler_main'),
     'as': ('ktcc.asm', 'core.inc', 'compiler_main'),
     'ld': ('ktcc.asm', 'core.inc', 'compiler_main'),
+    'goexample': ('goexample.asm', 'core.inc', 'go_Main'),
+    'cmd': ('../shell/shell.asm', '../shell/native.inc', 'shell_main'),
+    'ac97snd': ('ac97snd.asm', 'core.inc', 'ac97snd_main'),
+    'listplay': ('../ac97snd/ac97snd.asm', '../ac97snd/core.inc', 'ac97snd_main'),
+    'objcopy': ('objcopy.asm', 'core.inc', 'object_main'),
+    'strip': ('strip.asm', '../objcopy/core.inc', 'object_main'),
+    **{n: ('../common/coff-entry.inc', 'core.inc', 'tool_main') for n in ('ar', 'ranlib')},
+    **{n: ('../common/packed-file.inc', '../kpack/decode.inc', 'decode_kp')
+       for n in ('skincfg', 'skinsel')},
+}
+SHARED_SOURCES = {
+    'go_Main': 'user/goexample/example.go',
+    'shell_main': 'user/shell/shell.c',
+    'ac97snd_main': 'user/ac97snd/ac97snd.c',
+    'tool_main': 'user/ar/ar.c',
+    'object_main': 'user/objcopy/objcopy.c',
+    'decode_kp': 'user/kpack/decoder.c',
+}
+ALIAS_MODES = {
+    'cmd': r'CLASSIC_CMD\s*=\s*1',
+    'listplay': r'LISTPLAY_APP\s*=\s*1',
+    'ranlib': r'TOOL_RANLIB\s*=\s*1',
+    'strip': r'mov\s+esi,\s*1',
 }
 
 
-def check_code(name, entry, seen, generated):
+def check_code(payload, entry, seen, generated):
+    name = Path(payload).stem
+    if payload in FP_SOURCES:
+        source = Path('user/fp') / FP_SOURCES[payload][0]
+        runtime = Path('user/xdpk/amd64/runtime.asm')
+        header = entry.read_bytes()[:256].decode('ascii')
+        if (entry not in generated or not source.is_file()
+                or not header.startswith(f'; Generated by tools/gen-ktcc.py from {source}\n')
+                or not re.search(r'(?m)^xp_main = [1-9]\d*$', header)
+                or runtime not in seen or 'start_offset dd xp_main' not in runtime.read_text()):
+            raise ValueError(f'{entry}: missing Pascal source, generated entry or runtime')
+        return
+    if name in ('binclock', 'reclevel'):
+        source = entry.with_suffix('.c')
+        body = entry.with_name('binclock.inc' if name == 'binclock' else 'core.inc')
+        startup = Path('user/ktcc/startup.inc')
+        header = body.read_bytes()[:256].decode('ascii')
+        if (body not in generated or startup not in seen
+                or not re.search(r'(?m)^int\s+main\s*\(', source.read_text())
+                or not header.startswith(f'; Generated by tools/gen-ktcc.py from {source.name}\n')
+                or not re.search(r'(?m)^kt_entry = 0x[1-9a-f][0-9a-f]*$', header)):
+            raise ValueError(f'{entry}: missing KTCC source or compiled entry')
+        mode = 'GUI' if name == 'binclock' else 'CMD'
+        code = startup.read_text()
+        dispatch = ('.entry dq kt_entry', 'call qword [.entry]') if mode == 'GUI' else ('call kt_entry',)
+        if f'KTCC_{mode}_CLIENT = 1' not in entry.read_text() or not all(s in code for s in dispatch):
+            raise ValueError(f'{entry}: missing KTCC {mode} startup')
+        return
     if name in MBED_SAMPLES:
         if entry not in generated or not entry.with_suffix('.c').is_file():
             raise ValueError(f'{entry}: missing KTCC sample source or generated image')
@@ -222,7 +293,19 @@ def check_code(name, entry, seen, generated):
             raise ValueError('Lost FlpyBird entry')
     if name in CALLS:
         caller, body, symbol = CALLS[name]
-        caller, body = entry.with_name(caller), entry.with_name(body)
+        caller, body = (Path(os.path.normpath(entry.parent / f)) for f in (caller, body))
+        if name in ALIAS_MODES and not re.search(rf'(?m)^\s*{ALIAS_MODES[name]}\b', entry.read_text()):
+            raise ValueError(f'{entry}: missing mode selection for {name}')
+        if symbol in SHARED_SOURCES:
+            source = Path(SHARED_SOURCES[symbol])
+            function = 'Main' if symbol == 'go_Main' else symbol
+            if not re.search(rf'(?m)^\w+\s+{function}\s*\(', source.read_text()):
+                raise ValueError(f'{source}: missing source of {symbol}')
+        if symbol == 'decode_kp':
+            skin = Path('user/common/skin-file.inc')
+            if (skin not in seen or 'load_skin_bytes = load_packed_file' not in skin.read_text()
+                    or not re.search(r'(?m)^\s*call\s+load_skin_bytes\b', entry.read_text())):
+                raise ValueError(f'{entry}: missing skin loader call')
         if caller not in seen or body not in generated or not re.search(
                 rf'(?m)^\s*(?:call|jmp)\s+{symbol}\b', caller.read_text()):
             raise ValueError(f'{caller}: missing transfer to {body} {symbol}')
@@ -273,6 +356,11 @@ def report(upstream):
         name = Path(payload).stem
         original, current = classify(payload, fixed, sdk)
         target = fixed.get(payload, '')
+        if upstream and (payload in FP_SOURCES or name in EXTRA_ORIGINS):
+            origin = (Path('programs/develop/fp') / FP_SOURCES[payload][1]
+                      if payload in FP_SOURCES else Path(EXTRA_ORIGINS[name]))
+            if not (upstream / origin).is_file():
+                raise ValueError(f'{entry}: missing upstream source {origin}')
         if upstream and name in MBED_SAMPLES and original == 'C':
             path = Path('user/ktcc/mbedtls')
             folder = 'ssl' if name == 'ssl_client1' else 'random'
@@ -287,7 +375,7 @@ def report(upstream):
             if not re.search(r'fasm|\.asm\b', text) or re.search(r'use_(gcc|tcc|msvc|ob07|cmm)\.lua', text):
                 raise ValueError(f'review upstream build rules for {target}')
         if current and current != 'ASM':
-            check_code(name, entry, seen, generated)
+            check_code(payload, entry, seen, generated)
         elif not current and any(f.parent == entry.parent and generated_native(f) for f in generated):
             current = 'compiler output'
         if payload in sdk and 'C' not in current:

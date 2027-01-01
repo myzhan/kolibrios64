@@ -18,7 +18,7 @@ build/user-3dsheart/3dsheart.bin,programs/demos/3dsheart/3dsheart,ASM,includes C
 build/user-3dspiral/3dspiral.bin,,,,user/3dspiral/3dspiral.asm,,/3D/3DSPIRAL /PROGRAMS/3DSPIRAL.BIN
 build/user-3dtcub10/3dtcub10.bin,,,,user/3dtcub10/3dtcub10.asm,,/KOLIBRIOS/3D/3DTCUB10 /PROGRAMS/3DTCUB10.BIN
 build/user-3dwav/3dwav.bin,programs/demos/3dwav/3dwav,ASM,,user/3dwav/3dwav.asm,,/PROGRAMS/3DWAV.BIN /SYS/3D/3DWAV
-build/user-ac97snd/ac97snd.bin,,,compiler output,user/ac97snd/ac97snd.asm,user/ac97snd/core.inc,/PROGRAMS/AC97SND.BIN /SYS/MEDIA/AC97SND
+build/user-ac97snd/ac97snd.bin,,C/ASM,C,user/ac97snd/ac97snd.asm,user/ac97snd/core.inc,/PROGRAMS/AC97SND.BIN /SYS/MEDIA/AC97SND
 build/user-aclock/aclock.bin,programs/demos/aclock/aclock,ASM,,user/aclock/aclock.asm,,/PROGRAMS/ACLOCK.BIN /SYS/ACLOCK
 build/user-acpi_install/acpi_install.bin,,,compiler output,user/acpi_install/acpi_install.asm,user/acpi_install/core.inc,/KOLIBRIOS/DRIVERS/ACPI/INSTALL.KEX /PROGRAMS/ACPIINST.BIN
 build/user-acpinfo/acpinfo.bin,,,,user/acpinfo/acpinfo.asm,,/PROGRAMS/ACPINFO.BIN
@@ -29,8 +29,8 @@ build/user-animage/animage.bin,programs/media/animage/animage,ASM,includes C,use
 build/user-apm/apm.bin,programs/system/apm/apm,ASM,,user/apm/apm.asm,,/PROGRAMS/APM.BIN /SYS/APM
 build/user-appearance/appearance.bin,programs/cmm/appearance/appearance.com,C--,C--,user/appearance/appearance.asm,user/appearance/core.inc user/kpack/decode.inc,/KOLIBRIOS/UTILS/APPEARANCE /PROGRAMS/APPEAR.BIN
 build/user-appplus/appplus.bin,programs/cmm/app_plus/app_plus.com,C--,C--,user/appplus/appplus.asm,user/appplus/core.inc,/PROGRAMS/APPPLUS.BIN /SYS/APP_PLUS
-build/user-ar/ar.bin,,,compiler output,user/ar/ar.asm,user/ar/core.inc,/PROGRAMS/AR.BIN /SYS/DEVELOP/AR
-build/user-ar/ranlib.bin,,,compiler output,user/ar/ranlib.asm,user/ar/core.inc,/PROGRAMS/RANLIB.BIN /SYS/DEVELOP/RANLIB
+build/user-ar/ar.bin,,C (GNU),C,user/ar/ar.asm,user/ar/core.inc,/PROGRAMS/AR.BIN /SYS/DEVELOP/AR
+build/user-ar/ranlib.bin,,C (GNU),C,user/ar/ranlib.asm,user/ar/core.inc,/PROGRAMS/RANLIB.BIN /SYS/DEVELOP/RANLIB
 build/user-arcanii/arcanii.bin,programs/games/arcanii/arcanii,ASM,,user/arcanii/arcanii.asm,user/arcanii/game.inc,/KOLIBRIOS/GAMES/ARCANII /PROGRAMS/ARCANII.BIN
 build/user-arcanoid/arcanoid.bin,,,compiler output,user/arcanoid/arcanoid.asm,user/arcanoid/core.inc,/KOLIBRIOS/GAMES/ARCANOID_MINI /PROGRAMS/ARCANOID_MINI.BIN
 build/user-archer/archer.bin,,,compiler output,user/archer/archer.asm,user/archer/archer.inc,/PROGRAMS/ARCHER.BIN /SYS/@RCHER
@@ -55,7 +55,7 @@ build/user-bcc_examples/template.bin,,,compiler output,user/bcc_examples/templat
 build/user-bcc_examples/tinygl_1.bin,,,compiler output,user/bcc_examples/tinygl_1.asm,user/bcc_examples/tinygl_1.inc,/PROGRAMS/TINYGL_1.BIN /SYS/BCC32/TINYGL_1/TINYGL_1
 build/user-bcc_examples/window.bin,,,compiler output,user/bcc_examples/window.asm,user/bcc_examples/window.inc,/PROGRAMS/BCC_WIN.BIN /SYS/BCC32/WINDOW/WINDOW
 build/user-bcc_lib/bcc_hello.bin,,,compiler output,user/bcc_lib/bcc_hello.asm,user/bcc_lib/bcc_hello.inc,/PROGRAMS/BCC_HELLO.BIN /SYS/BCC32/BCC_HELLO/BCC_HELLO
-build/user-bcc_lib/binclock.bin,,,,user/bcc_lib/binclock.asm,user/bcc_lib/binclock.asm user/bcc_lib/binclock.inc,/PROGRAMS/BINCLOCK.BIN /SYS/DEMOS/BINCLOCK
+build/user-bcc_lib/binclock.bin,,C,C,user/bcc_lib/binclock.asm,user/bcc_lib/binclock.asm user/bcc_lib/binclock.inc,/PROGRAMS/BINCLOCK.BIN /SYS/DEMOS/BINCLOCK
 build/user-bcc_lib/kolibrios_lib.bin,,,compiler output,user/bcc_lib/kolibrios_lib.asm,user/bcc_lib/kolibrios_lib.inc,/PROGRAMS/KOLIBRIOS_LIB.BIN /SYS/BCC32/KOLIBRIOS_LIB/KOLIBRIOS_LIB
 build/user-bcc_lib/menuet_clock.bin,,,compiler output,user/bcc_lib/menuet_clock.asm,user/bcc_lib/menuet_clock.inc,/PROGRAMS/MENUET_CLOCK.BIN /SYS/DEMOS/MENUET_CLOCK
 build/user-bcdclk/bcdclk.bin,programs/demos/bcdclk/bcdclk,ASM,,user/bcdclk/bcdclk.asm,,/PROGRAMS/BCDCLK.BIN /SYS/DEMOS/BCDCLK
@@ -95,7 +95,7 @@ build/user-clip/test2.bin,,,compiler output,user/clip/test2.asm,user/clip/client
 build/user-clipboard/clip_get.bin,,,,user/clipboard/clip_get.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/CLIPBOARD/CLIP_GET /PROGRAMS/CLIP_GET.BIN
 build/user-clipboard/clip_put.bin,,,,user/clipboard/clip_put.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/CLIPBOARD/CLIP_PUT /PROGRAMS/CLIP_PUT.BIN
 build/user-clipview/clipview.bin,programs/cmm/clipview/clipview.com,C--,C--,user/clipview/clipview.asm,user/clipview/core.inc,/PROGRAMS/CLIPVIEW.BIN /SYS/DEVELOP/CLIPVIEW
-build/user-cmd/cmd.bin,,,,user/cmd/cmd.asm,user/shell/native.inc,/PROGRAMS/CMD.BIN
+build/user-cmd/cmd.bin,,ASM,includes C,user/cmd/cmd.asm,user/shell/native.inc,/PROGRAMS/CMD.BIN
 build/user-cmm_array/cmm_array.bin,,,compiler output,user/cmm_array/cmm_array.asm,user/cmm_array/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/ARRAY /PROGRAMS/ARRAY.BIN
 build/user-cmm_collections/cmm_collections.bin,,,compiler output,user/cmm_collections/cmm_collections.asm,user/cmm_collections/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/COLLECTIONS /PROGRAMS/COLLECTIONS.BIN
 build/user-cmm_compiler/cmm_compiler.bin,programs/develop/cmm/cmm,C++,C++/C,user/cmm_compiler/cmm_compiler.asm,user/cmm_compiler/sphinx.inc user/cmm_compiler/target.inc user/ktcc/core.inc,/KOLIBRIOS/DEVELOP/C--/C-- /PROGRAMS/CMM.BIN
@@ -197,9 +197,9 @@ build/user-forward/forward.bin,,,,user/forward/forward.asm,,/KOLIBRIOS/DEVELOP/E
 build/user-forward/forwarded.k64,,,,user/forward/forwarded.asm,,/PROGRAMS/FORWARDED.K64
 build/user-forward/forwarder.k64,,,,user/forward/forwarder.asm,,/PROGRAMS/FORWARDER.K64
 build/user-foxhunt/foxhunt.bin,,C,C,user/foxhunt/foxhunt.asm,user/foxhunt/core.inc,/PROGRAMS/FOXHUNT.BIN
-build/user-fp/example.bin,,,,user/fp/examples/example.asm,user/fp/examples/example.asm,/KOLIBRIOS/DEVELOP/FP/EXAMPLES/EXAMPLE.KEX
-build/user-fp/exe2kos.bin,,,,user/fp/exe2kos/exe2kos.asm,user/fp/exe2kos/exe2kos.asm,/KOLIBRIOS/DEVELOP/FP/BIN/EXE2KOS.KEX /PROGRAMS/EXE2KOS.BIN /SYS/DEVELOP/EXE2KOS
-build/user-fp/ray.bin,,,,user/fp/examples/ray.asm,user/fp/examples/ray.asm,/KOLIBRIOS/DEVELOP/FP/EXAMPLES/RAY.KEX
+build/user-fp/example.bin,,Pascal,Pascal,user/fp/examples/example.asm,user/fp/examples/example.asm,/KOLIBRIOS/DEVELOP/FP/EXAMPLES/EXAMPLE.KEX
+build/user-fp/exe2kos.bin,,Pascal,Pascal,user/fp/exe2kos/exe2kos.asm,user/fp/exe2kos/exe2kos.asm,/KOLIBRIOS/DEVELOP/FP/BIN/EXE2KOS.KEX /PROGRAMS/EXE2KOS.BIN /SYS/DEVELOP/EXE2KOS
+build/user-fp/ray.bin,,Pascal,Pascal,user/fp/examples/ray.asm,user/fp/examples/ray.asm,/KOLIBRIOS/DEVELOP/FP/EXAMPLES/RAY.KEX
 build/user-fplay/fplay.bin,,,compiler output,user/fplay/fplay.asm,user/fplay/aac.inc user/fplay/core.inc user/fplay/h264.inc,/PROGRAMS/FPLAY.BIN
 build/user-free3d/free3d.bin,,,,user/free3d/free3d.asm,,/PROGRAMS/FREE3D.BIN /SYS/3D/FREE3D
 build/user-free3d04/free3d04.bin,programs/demos/free3d04/free3d04,ASM,,user/free3d04/free3d04.asm,,/PROGRAMS/FREE3D04.BIN /SYS/3D/FREE3D04
@@ -220,7 +220,7 @@ build/user-glu0/glu0.bin,,,compiler output,user/glu0/glu0.asm,user/glu0/core.inc
 build/user-glu1/glu1.bin,programs/develop/libraries/TinyGL/asm_fork/examples/test_glu1,ASM,includes C,user/glu1/glu1.asm,user/glu1/core.inc user/glu1/imports.inc,/KOLIBRIOS/3D/TEST_GLU1 /PROGRAMS/GLU1.BIN
 build/user-glu2/glu2.bin,programs/develop/libraries/TinyGL/asm_fork/examples/test_glu2,ASM,includes C,user/glu2/glu2.asm,user/glu2/core.inc user/glu2/imports.inc,/KOLIBRIOS/3D/TEST_GLU2 /PROGRAMS/GLU2.BIN
 build/user-gmon/gmon.bin,programs/system/gmon/gmon,ASM,includes C,user/gmon/gmon.asm,user/gmon/core.inc,/PROGRAMS/GMON.BIN /SYS/GMON
-build/user-goexample/goexample.bin,,,,user/goexample/goexample.asm,user/goexample/core.inc,/KOLIBRIOS/DEVELOP/GOLANG/EXAMPLE/EXAMPLE.KEX /PROGRAMS/GOEXAMPLE.BIN
+build/user-goexample/goexample.bin,,Go,Go,user/goexample/goexample.asm,user/goexample/core.inc,/KOLIBRIOS/DEVELOP/GOLANG/EXAMPLE/EXAMPLE.KEX /PROGRAMS/GOEXAMPLE.BIN
 build/user-gomoku/gomoku.bin,programs/games/gomoku/gomoku,ASM,,user/gomoku/gomoku.asm,,/PROGRAMS/GOMOKU.BIN /SYS/GAMES/GOMOKU
 build/user-graph/graph.bin,programs/other/graph/graph,C++/ASM,ASM,user/graph/graph.asm,,/PROGRAMS/GRAPH.BIN /SYS/GRAPH
 build/user-graph/tcc.bin,programs/other/graph/branches/tcc_current/graph,C,C,user/graph/tcc.asm,user/graph/tcc.asm user/graph/tcc.inc,/KOLIBRIOS/UTILS/GRAPH
@@ -347,7 +347,7 @@ build/user-life3/life3.bin,programs/games/life3/life3,ASM,includes C,user/life3/
 build/user-lights/lights.bin,,,,user/lights/lights.asm,,/PROGRAMS/LIGHTS.BIN
 build/user-lines/lines.bin,programs/games/lines/lines,ASM,includes C,user/lines/lines.asm,user/lines/core.inc,/PROGRAMS/LINES.BIN /SYS/GAMES/LINES
 build/user-lisp/lisp.bin,,,compiler output,user/lisp/lisp.asm,user/lisp/core.inc,/PROGRAMS/LISP.BIN
-build/user-listplay/listplay.bin,programs/media/listplay/listplay,ASM,,user/listplay/listplay.asm,user/ac97snd/core.inc,/PROGRAMS/LISTPLAY.BIN /SYS/MEDIA/LISTPLAY
+build/user-listplay/listplay.bin,programs/media/listplay/listplay,ASM,includes C,user/listplay/listplay.asm,user/ac97snd/core.inc,/PROGRAMS/LISTPLAY.BIN /SYS/MEDIA/LISTPLAY
 build/user-liza/liza.bin,,,compiler output,user/liza/liza.asm,user/liza/core.inc,/PROGRAMS/LIZA.BIN /SYS/NETWORK/LIZA
 build/user-lmenu/lmenu.bin,programs/cmm/menu/menu.com,C--,C--,user/lmenu/lmenu.asm,user/lmenu/core.inc,/SYS/DEVELOP/MENU
 build/user-loaddrv/loaddrv.bin,programs/system/loaddrv/loaddrv,ASM,,user/loaddrv/loaddrv.asm,,/PROGRAMS/LOADDRV.BIN /SYS/LOADDRV
@@ -415,7 +415,7 @@ build/user-nupogodi/nupogodi.bin,,,compiler output,user/nupogodi/nupogodi.asm,us
 build/user-ob07/ob07.bin,,Oberon-07,Oberon-07,user/ob07/ob07.asm,,/KOLIBRIOS/DEVELOP/OBERON07/COMPILER.KEX /PROGRAMS/OB07.BIN
 build/user-obj2def/obj2def.bin,,C,C,user/obj2def/obj2def.asm,user/obj2def/core.inc,/PROGRAMS/OBJ2DEF.BIN /SYS/DEVELOP/OBJ2DEF
 build/user-objconv/objconv.bin,programs/develop/objconv/objconv,C++,C++,user/objconv/objconv.asm,user/objconv/core.inc,/KOLIBRIOS/DEVELOP/UTILS/OBJCONV /PROGRAMS/OBJCONV.BIN
-build/user-objcopy/objcopy.bin,,,compiler output,user/objcopy/objcopy.asm,user/objcopy/core.inc,/PROGRAMS/OBJCOPY.BIN /SYS/DEVELOP/OBJCOPY
+build/user-objcopy/objcopy.bin,,C (GNU),C,user/objcopy/objcopy.asm,user/objcopy/core.inc,/PROGRAMS/OBJCOPY.BIN /SYS/DEVELOP/OBJCOPY
 build/user-open/open.bin,programs/system/open/open,ASM,,user/open/open.asm,,/PROGRAMS/OPEN.BIN /SYS/@OPEN
 build/user-optionbox/optionbox.bin,,,,user/optionbox/optionbox.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/OPTIONBOX /PROGRAMS/OPTIONBOX.BIN
 build/user-osupdate/osupdate.bin,programs/cmm/misc/osupdate.com,C--,C--,user/osupdate/osupdate.asm,user/osupdate/core.inc user/osupdate/sha.inc,/KOLIBRIOS/UTILS/OSUPDATE /PROGRAMS/OSUPDATE.BIN
@@ -465,7 +465,7 @@ build/user-ray/ray.bin,programs/demos/ray/ray,ASM,,user/ray/ray.asm,,/PROGRAMS/R
 build/user-rb/rb.bin,,,compiler output,user/rb/rb.asm,user/rb/core.inc,/PROGRAMS/RB.BIN /SYS/RB
 build/user-rdinfo/rdinfo.bin,,,,user/rdinfo/rdinfo.asm,,/PROGRAMS/RDINFO.BIN
 build/user-rdsave/rdsave.bin,programs/system/rdsave/rdsave,ASM,,user/rdsave/rdsave.asm,,/PROGRAMS/RDSAVE.BIN /SYS/RDSAVE
-build/user-reclevel/reclevel.bin,,,,user/reclevel/reclevel.asm,user/reclevel/core.inc user/reclevel/reclevel.asm,/PROGRAMS/RECLEVEL.BIN
+build/user-reclevel/reclevel.bin,,,C,user/reclevel/reclevel.asm,user/reclevel/core.inc user/reclevel/reclevel.asm,/PROGRAMS/RECLEVEL.BIN
 build/user-refrscrn/refrscrn.bin,,,,user/refrscrn/refrscrn.asm,,/PROGRAMS/REFRSCRN.BIN
 build/user-reshare/reshare.bin,programs/system/reshare/reshare,ASM,C--,user/reshare/reshare.asm,user/reshare/core.inc,/PROGRAMS/RESHARE.BIN /SYS/@RESHARE
 build/user-reversi/reversi.bin,programs/games/reversi/reversi,C,C,user/reversi/reversi.asm,user/reversi/core.inc,/PROGRAMS/REVERSI.BIN /SYS/GAMES/REVERSI
@@ -493,8 +493,8 @@ build/user-services/services.bin,,,,user/services/services.asm,,/PROGRAMS/DRV_VI
 build/user-setup/setup.bin,programs/system/setup/setup,ASM,,user/setup/setup.asm,,/PROGRAMS/SETUP.BIN /SYS/SETUP
 build/user-shell/shell.bin,programs/system/shell/shell,C,C+ASM,user/shell/shell.asm,user/shell/native.inc,/PROGRAMS/SHELL.BIN /SYS/SHELL
 build/user-skin/skin.bin,,,,user/skin/skin.asm,,/PROGRAMS/SKIN.BIN
-build/user-skincfg/skincfg.bin,programs/system/skincfg/skincfg,ASM,,user/skincfg/skincfg.asm,user/kpack/decode.inc,/PROGRAMS/SKINCFG.BIN /SYS/SKINCFG
-build/user-skinsel/skinsel.bin,,,,user/skinsel/skinsel.asm,user/kpack/decode.inc,/PROGRAMS/SKINSEL.BIN /SYS/SKINSEL
+build/user-skincfg/skincfg.bin,programs/system/skincfg/skincfg,ASM,includes C,user/skincfg/skincfg.asm,user/kpack/decode.inc,/PROGRAMS/SKINCFG.BIN /SYS/SKINCFG
+build/user-skinsel/skinsel.bin,,ASM,includes C,user/skinsel/skinsel.asm,user/kpack/decode.inc,/PROGRAMS/SKINSEL.BIN /SYS/SKINSEL
 build/user-slovarik/slovarik.bin,,,,user/slovarik/slovarik.asm,user/slovarik/strings.inc,/PROGRAMS/SLOVARIK.BIN
 build/user-snake/snake.bin,programs/games/snake/snake,ASM,,user/snake/snake.asm,user/snake/levels.inc,/PROGRAMS/SNAKE.BIN /SYS/GAMES/SNAKE
 build/user-sntp/sntp.bin,programs/network/sntp/sntp,ASM,,user/sntp/sntp.asm,,/PROGRAMS/SNTP.BIN /SYS/NETWORK/SNTP
@@ -514,7 +514,7 @@ build/user-startmus/startmus.bin,programs/media/startmus/STARTMUS,ASM,,user/star
 build/user-stb_vorbis/stb_vorbis.k64,,,compiler output,user/stb_vorbis/library.asm,user/stb_vorbis/library.inc,/LIB/STB_VORBIS.K64
 build/user-stb_vorbis/vorbis.bin,,,compiler output,user/stb_vorbis/vorbis.asm,user/dr_flac/player.inc user/minimp3/player.inc user/stb_vorbis/player.inc,/PROGRAMS/VORBIS.BIN /SYS/MEDIA/VORBIS
 build/user-str_double/str_double.bin,,,,user/str_double/str_double.asm,,/PROGRAMS/STR_DOUBLE.BIN /SYS/DEVELOP/STR_DOUBLE
-build/user-strip/strip.bin,,,,user/strip/strip.asm,user/objcopy/core.inc,/PROGRAMS/STRIP.BIN /SYS/DEVELOP/STRIP
+build/user-strip/strip.bin,,C (GNU),C,user/strip/strip.asm,user/objcopy/core.inc,/PROGRAMS/STRIP.BIN /SYS/DEVELOP/STRIP
 build/user-sudoku/sudoku.bin,programs/games/sudoku/sudoku,ASM,,user/sudoku/sudoku.asm,,/PROGRAMS/SUDOKU.BIN /SYS/GAMES/SUDOKU
 build/user-sw/sw.bin,programs/games/sw/sw,ASM,,user/sw/sw.asm,,/PROGRAMS/SW.BIN /SYS/GAMES/SW
 build/user-synergyc/synergyc.bin,programs/network/synergyc/synergyc,ASM,includes C,user/synergyc/synergyc.asm,user/synergyc/core.inc,/PROGRAMS/SYNERGYC.BIN /SYS/NETWORK/SYNERGYC
