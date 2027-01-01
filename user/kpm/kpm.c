@@ -2,8 +2,15 @@
  * Preserve name-version-group output and the upstream collection format. */
 #include "../common/net-console.h"
 
-enum { LIST_PACKAGES=1, LIST_INSTALLED, VERIFY, INSTALL_ALL,
-       MAX_PACKAGES=4096, MAX_XML=2*1024*1024, MAX_PATH=4096 };
+#include "catalog.h"
+#include "package.h"
+#include "getopt.h"
+#include "options.h"
+
+enum { LIST_PACKAGES=OPTION_LIST_PACKAGES, LIST_INSTALLED=OPTION_LIST_INSTALLED,
+       INSTALL_ALL=OPTION_INSTALL_ALL, VERIFY=OPTION_INSTALL_ALL+1,
+       MAX_PACKAGES=4096, MAX_XML=2*1024*1024, MAX_PATH=4096,
+       MAX_HEAP=32*1024*1024 };
 static const char default_path[]="/KOLIBRIOS/KPM/PACKAGES.XML";
 static char args[4096],fallback[MAX_PATH];
 static unsigned char block[16384];
@@ -47,10 +54,30 @@ static int parse_number(const char *s,int base,unsigned *result) {
 
 // Parse the attribute-based subset used by packages.xml in place. No DTD,
 // external entities or unbounded recursion. Validate before emitting results.
-typedef struct { char *name,*version,*group,*title,*file,*path,*size,*crc; } Package;
-typedef struct { char *ptr; int n; } Word;
-static Package *items;
-static int count;
+static const char *catalog_error;
+static unsigned char *arena;
+static size_t used, capacity;
+
+// SYSTEM_HEAP_RESIZE keeps the base fixed. Grow on demand so a small
+// catalog needs only a few pages and all borrowed XML values remain valid.
+void *catalog_alloc(size_t bytes) {
+    if (bytes>MAX_HEAP-used) goto fail;
+    size_t end=used+((bytes+7)&~(size_t)7);
+    if (end>capacity) {
+        size_t target=(end+65535)&~(size_t)65535;
+        long base=OS(SYS_SYSTEM,57,target,0,0);
+        if (base<=0 || (arena && arena!=(unsigned char *)base)) goto fail;
+        arena=(unsigned char *)base;
+        capacity=target;
+    }
+    void *p=arena+used;
+    used=end;
+    return p;
+fail:
+    catalog_error="Out of memory";
+    return NULL;
+}
+
 static Word xml_word(char **p) {
     char *s=*p;
     for (;;) {
@@ -111,25 +138,29 @@ static int valid_path(const char *s) {
     }
     return 1;
 }
-static int valid(Package *p) {
+static int valid(package_t *p) {
     if (!p->name || !*p->name || !p->version || !*p->version ||
-        !p->group || !*p->group || !p->file || !*p->file ||
-        !p->title || length(p->name)>255 || length(p->version)>127 ||
-        length(p->group)>255 || length(p->title)>1024) return 0;
+        !p->group || !*p->group || !p->filename || !*p->filename ||
+        !p->description || length(p->name)>255 || length(p->version)>127 ||
+        length(p->group)>255 || length(p->description)>1024) return 0;
     for (char *n=p->name;*n;n++) if (*n=='/' || *n=='\\' || *n==':') return 0;
     unsigned n;
     return (!p->path || valid_path(p->path)) && (!p->size || parse_number(p->size,10,&n)) &&
            (!p->crc || (length(p->crc)==8 && parse_number(p->crc,16,&n)));
 }
 
-static int collection(char *p) {
-    Word stack[16],attributes[32];
-    int depth=0,root=0;
-    count=0;
+// build_server_list from upstream utils.c validates the entire result
+// before any output or payload access.
+#include "server.h"
+
+static XmlElement *collection(char *p) {
+    XmlElement *stack[16], **tail[16], *root=NULL;
+    XmlAttr attributes[32];
+    int depth=0,count=0;
     if (prefix(p,"\xef\xbb\xbf")) p+=3;
     for (;;) {
         p=skip(p);
-        if (!*p) return root && !depth;
+        if (!*p) return depth ? NULL : root;
         if (*p!='<') {
             if (!depth) return 0;
             while (*p && *p!='<') p++;
@@ -147,25 +178,15 @@ static int collection(char *p) {
         if (*p=='/') {
             p++;
             Word end=xml_word(&p);
-            if (!depth || !same(stack[--depth],end)) return 0;
+            if (!depth || !same(stack[--depth]->name,end)) return 0;
             p=skip(p);
             if (*p++!='>') return 0;
-            if (depth==1 && is(end,"package") && !valid(&items[count-1])) return 0;
             continue;
         }
         Word tag=xml_word(&p);
         if (!tag.n || depth==16) return 0;
-        if (!depth) {
-            if (root || !is(tag,"collection")) return 0;
-            root=1;
-        }
-        int pkg=depth==1 && is(tag,"package");
-        if (pkg && count==MAX_PACKAGES) return 0;
-        if (pkg) items[count++]=(Package){0};
-        Package *x=count?&items[count-1]:0;
-        int child=depth==2 && is(stack[1],"package");
-        int desc=child && is(tag,"description"),rel=child && is(tag,"release");
-        if ((desc && x->title) || (rel && x->file)) return 0;
+        if (!depth && (root || !is(tag,"collection"))) return 0;
+        if (depth==1 && is(tag,"package") && ++count>MAX_PACKAGES) return 0;
         int n=0;
         for (;;) {
             char *prev=p;
@@ -174,30 +195,28 @@ static int collection(char *p) {
             if (prev==p || n==32) return 0;
             Word attr=xml_word(&p);
             if (!attr.n) return 0;
-            for (int i=0;i<n;i++) if (same(attributes[i],attr)) return 0;
-            attributes[n++]=attr;
+            for (int i=0;i<n;i++) if (same(attributes[i].name,attr)) return 0;
             p=skip(p);
             if (*p++!='=') return 0;
             p=skip(p);
             char *v=value(&p);
             if (!v) return 0;
-            if (pkg) {
-                if (is(attr,"name")) x->name=v;
-                if (is(attr,"group")) x->group=v;
-                if (is(attr,"version")) x->version=v;
-            } else if (desc && is(attr,"title")) x->title=v;
-            else if (rel) {
-                if (is(attr,"file")) x->file=v;
-                if (is(attr,"path")) x->path=v;
-                if (is(attr,"size")) x->size=v;
-                if (is(attr,"crc32")) x->crc=v;
-            }
+            attributes[n++]=(XmlAttr){attr,v};
         }
-        if ((desc && !x->title) || (rel && !x->file)) return 0;
-        if (*p=='/') {
-            if (pkg) return 0;
-            p++;
-        } else stack[depth++]=tag;
+        XmlElement *node=catalog_alloc(sizeof(*node)+n*sizeof(XmlAttr));
+        if (!node) return NULL;
+        XmlAttr *fields=(XmlAttr *)(node+1);
+        __builtin_memcpy(fields,attributes,n*sizeof(*fields));
+        *node=(XmlElement){.name=tag,.attrs=fields,.n=n};
+        if (depth) {
+            *tail[depth-1]=node;
+            tail[depth-1]=&node->next;
+        } else root=node;
+        if (*p=='/') ++p;
+        else {
+            stack[depth]=node;
+            tail[depth++]=&node->first;
+        }
         if (*p++!='>') return 0;
     }
 }
@@ -215,40 +234,55 @@ static long file_length(long fd) {
     long size=OS(7,fd,0,2,0);
     return OS(7,fd,0,0,0)==0?size:-1;
 }
-static const char *load(const char *path) {
+XmlElement *kpm_read_catalog(const char *path) {
     long fd=OS(4,path,0,0,0);
-    if (fd<0) return "Collection missing";
+    if (fd<0) { catalog_error="Collection missing"; return NULL; }
     long n=file_length(fd);
-    const char *error="Invalid collection";
-    if (n>MAX_XML) error="Collection too large";
-    else if (n>0) {
-        long mem=OS(13,57,MAX_PACKAGES*sizeof(Package)+n+1,0,0);
-        if (mem<=0) error="Out of memory";
-        else {
-            items=(void*)mem;
-            unsigned char *buf=(void*)(items+MAX_PACKAGES);
-            buf[n]=0;
-            if (!read_bytes(fd,buf,n)) error="Read failed";
-            else if (length((char*)buf)==n && collection((char*)buf)) error=0;
+    catalog_error="Invalid collection";
+    unsigned char *buf=NULL;
+    if (n>MAX_XML) catalog_error="Collection too large";
+    else if (n>0 && (buf=catalog_alloc(n+1))) {
+        buf[n]=0;
+        if (!read_bytes(fd,buf,n)) {
+            catalog_error="Read failed";
+            buf=NULL;
         }
     }
     OS(6,fd,0,0,0);
-    return error;
+    if (!buf || length((char*)buf)!=n) return NULL;
+    return collection((char*)buf);
 }
 
 enum { INSTALLED, MISSING, WRONG_ABI, BAD_SIZE, BAD_CRC, IO_ERROR };
 static unsigned little32(unsigned i) {
     return block[i]|(unsigned)block[i+1]<<8|(unsigned)block[i+2]<<16|(unsigned)block[i+3]<<24;
 }
-static int check(long fd,Package *pkg) {
+static int check(long fd,package_t *pkg) {
     long size=file_length(fd);
     if (size<0) return IO_ERROR;
     if (size<24) return WRONG_ABI;
     if (!read_bytes(fd,block,24)) return IO_ERROR;
-    unsigned header=little32(8),entry=little32(12);
-    if (!prefix((char*)block,"K64APP01") || header!=((little32(16)&2)?40:24)
-        || (little32(16)&~3u) || little32(20) || entry<header || entry>=size)
-        return WRONG_ABI;
+    // Keep extended layouts in sync with user/common/process.inc. The
+    // loader alone resolves and checks individual dependency records.
+    enum { LONG_ARGS=1, IMPORTS=2, SEGMENTS=4, STACK=8 };
+    unsigned header=little32(8),entry=little32(12),flags=little32(16);
+    unsigned required=(flags&SEGMENTS)?48:(flags&(IMPORTS|STACK))?40:24;
+    if (!prefix((char*)block,"K64APP01") || header!=required ||
+        (flags&~(LONG_ARGS|IMPORTS|SEGMENTS|STACK)) || little32(20) ||
+        entry<header || entry>=size) return WRONG_ABI;
+    if (header>24) {
+        if (!read_bytes(fd,block+24,header-24)) return IO_ERROR;
+        if (!(flags&IMPORTS) && (little32(24)|little32(28)|little32(32)))
+            return WRONG_ABI;
+        unsigned stack=little32(36);
+        if ((flags&STACK) ? (!stack || (stack&4095) || stack>(128u<<20)) : stack!=0)
+            return WRONG_ABI;
+    }
+    if (flags&SEGMENTS) {
+        unsigned rx=little32(40),rw=little32(44);
+        if ((rx&4095) || entry>=rx || rx>size || size-rx>rw || rw>(256u<<20))
+            return WRONG_ABI;
+    }
     unsigned expected=0;
     if (pkg->size) {
         parse_number(pkg->size,10,&expected);
@@ -271,7 +305,7 @@ static int check(long fd,Package *pkg) {
     }
     return INSTALLED;
 }
-static int verify(Package *pkg) {
+static int verify(package_t *pkg) {
     const char *path=pkg->path;
     if (!path) {
         text(text(text(fallback,"/PROGRAMS/"),pkg->name),".BIN");
@@ -285,15 +319,18 @@ static int verify(Package *pkg) {
 }
 
 static int report(int action,const char *path,const char *query) {
-    const char *err=load(path);
-    if (err) { write(err); write("\n"); return 1; }
+    LIST_HEAD(server_list);
+    if (build_server_list(&server_list,path)<0) {
+        write(catalog_error); write("\n"); return 1;
+    }
     write(action==LIST_PACKAGES?"available packages:\n\n":
           action==LIST_INSTALLED?"installed packages:\n\n":"package verification:\n\n");
     unsigned shown=0,failed=0;
-    for (int i=0;i<count;i++) {
-        Package *pkg=&items[i];
+    list_t *pos;
+    list_for_each(pos,&server_list) {
+        package_t *pkg=list_entry(pos,package_t,list);
         if (!matches(pkg->name,query) && !matches(pkg->group,query) &&
-            !matches(pkg->title,query)) continue;
+            !matches(pkg->description,query)) continue;
         int status=action==LIST_PACKAGES?INSTALLED:verify(pkg);
         if (action==LIST_INSTALLED && status!=INSTALLED) continue;
         if (status!=INSTALLED) failed++;
@@ -308,7 +345,7 @@ static int report(int action,const char *path,const char *query) {
         out=text(out,pkg->version);
         *out++='-';
         out=text(out,pkg->group);
-        if (query) out=text(text(out,"  "),pkg->title);
+        if (query) out=text(text(out,"  "),pkg->description);
         text(out,"\n");
         if (!write(launch)) return 1;
     }
@@ -359,16 +396,21 @@ int kpm_main(const char *cmd) {
         if (equal(token,"help")) return usage(0);
         if (equal(token,"filter") && !query) { filter=1; continue; }
         if (action) return usage(1);
-        if (equal(token,"list-packages")) action=LIST_PACKAGES;
-        else if (equal(token,"list-installed")) action=LIST_INSTALLED;
-        else if (equal(token,"verify")) action=VERIFY;
-        else if (equal(token,"install-all") || equal(token,"install")) action=INSTALL_ALL;
-        else return usage(1);
+        if (equal(token,"verify")) action=VERIFY;
+        else if (equal(token,"install")) action=INSTALL_ALL;
+        else {
+            const struct option *opt=longopts;
+            while (opt->name && !equal(token,opt->name)) ++opt;
+            if (!opt->name) return usage(1);
+            action=opt->val;
+        }
     }
     if (filter || !action) return usage(filter!=0 || path || query);
     if (action==INSTALL_ALL) {
         write("Read-only mode. No packages installed.\n");
         return 1;
     }
-    return report(action,path?path:default_path,query);
+    int result=report(action,path?path:default_path,query);
+    if (arena) OS(SYS_SYSTEM,57,0,0,0);
+    return result;
 }

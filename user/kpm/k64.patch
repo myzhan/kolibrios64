@@ -1,0 +1,140 @@
+--- package.h
++++ package.h
+@@ -1,4 +1,5 @@
+ #ifndef __PACKAGE_H__
++#define __PACKAGE_H__
+ 
+ #ifdef __cplusplus
+ extern "C" {
+@@ -22,18 +23,8 @@
+     char   *group;
+     char   *filename;
+     char   *description;
++    char   *path, *size, *crc;
+ }package_t;
+-
+-static inline void list_del_pkg(package_t *pkg)
+-{
+-    list_del(&pkg->list);
+-    free(pkg->description);
+-    free(pkg->filename);
+-    free(pkg->group);
+-    free(pkg->version);
+-    free(pkg->name);
+-    free(pkg);
+-};
+ 
+ collection_t* load_collection_file(const char *name);
+ collection_t* load_collection_buffer(const char *buffer);
+--- collection.cpp
++++ collection.cpp
+@@ -1,4 +1,4 @@
+-#include "tinyxml/tinyxml.h"
++#include "catalog.h"
+ #include "package.h"
+ 
+ // *INDENT-OFF*
+@@ -18,18 +18,21 @@
+ collection_t *
+ load_collection_file(const char *name)
+ {
+-	TiXmlDocument doc;
+-	TiXmlElement *col;
++	XmlDocument doc;
++	XmlElement *col;
+ 	collection_t *collection = NULL;
+ 
+ 	doc.LoadFile(name);
+ 	col = doc.FirstChildElement(key_collection);
+ 	if (col)
+ 	{
+-		TiXmlElement *xmlpkg;
+-		TiXmlElement *xmle;
++		XmlElement *xmlpkg;
++		XmlElement *xmle;
+ 
+-		collection = (collection_t *) malloc(sizeof(collection_t));
++		collection = (collection_t *) catalog_alloc(sizeof(collection_t));
++		if (!collection) return NULL;
++		collection->issue = NULL;
++		package_id = 0;
+ 		INIT_LIST_HEAD(&collection->packages);
+ 
+ 		xmlpkg = col->FirstChildElement(key_package);
+@@ -38,23 +41,29 @@
+ 		{
+ 			package_t *pkg;
+ 
+-			pkg = (package_t *) malloc(sizeof(package_t));
++			pkg = (package_t *) catalog_alloc(sizeof(package_t));
+ 
++			if (!pkg) return NULL;
+ 			INIT_LIST_HEAD(&pkg->file_list);
+ 
+ 			pkg->id = package_id++;
+-			pkg->name = strdup(xmlpkg->Attribute(key_name));
+-			pkg->version = strdup(xmlpkg->Attribute(key_version));
+-			pkg->group = strdup(xmlpkg->Attribute(key_group));
++			pkg->name = xmlpkg->Attribute(key_name);
++			pkg->version = xmlpkg->Attribute(key_version);
++			pkg->group = xmlpkg->Attribute(key_group);
+ 
+ 			xmle = xmlpkg->FirstChildElement(key_description);
+-			pkg->description = strdup(xmle->Attribute(key_title));
++			if (!xmle || xmle->NextSiblingElement(key_description)) return NULL;
++			pkg->description = xmle->Attribute(key_title);
+ 
+ 			xmle = xmlpkg->FirstChildElement(key_release);
+-			pkg->filename = strdup(xmle->Attribute(key_file));
++			if (!xmle || xmle->NextSiblingElement(key_release)) return NULL;
++			pkg->filename = xmle->Attribute(key_file);
++			pkg->path = xmle->Attribute("path");
++			pkg->size = xmle->Attribute("size");
++			pkg->crc = xmle->Attribute("crc32");
+ 
+ 			list_add_tail(&pkg->list, &collection->packages);
+-			xmlpkg = xmlpkg->NextSiblingElement();
++			xmlpkg = xmlpkg->NextSiblingElement(key_package);
+ 		};
+     };
+ 
+--- server.h
++++ server.h
+@@ -1,29 +1,20 @@
+ int build_server_list(list_t *slist, const char *path)
+ {
+     collection_t *collection;
+-    package_t    *pkg;
+-    LIST_HEAD(install_list);
+-    LIST_HEAD(download_list);
+     int count = 0;
+ 
+     collection = load_collection_file(path);
+ 
+-    if(collection)
++    if(!collection) return -1;
+     {
+-        package_t   *pkg, *tmp;
+-
+-        list_for_each_entry(tmp, &collection->packages, list)
++        /* This read-only client has a single consumer. Transport the
++           checked nodes instead of cloning all the borrowed strings. */
++        list_t *pos, *next;
++        list_for_each_safe(pos, next, &collection->packages)
+         {
+-            pkg = (package_t*)malloc(sizeof(package_t));
+-
+-            INIT_LIST_HEAD(&pkg->file_list);
+-            pkg->id       = tmp->id;
+-            pkg->name     = strdup(tmp->name);
+-            pkg->version  = strdup(tmp->version);
+-            pkg->group    = strdup(tmp->group);
+-            pkg->filename = strdup(tmp->filename);
+-            pkg->description = strdup(tmp->description);
+-            list_add_tail(&pkg->list, slist);
++            package_t *pkg = list_entry(pos, package_t, list);
++            if (!valid(pkg)) return -1;
++            list_move_tail(pos, slist);
+             count++;
+         };
+     };

@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import zlib
@@ -46,18 +47,62 @@ def catalog(manifest):
     return ET.tostring(collection,encoding='utf-8',xml_declaration=True)+b'\n'
 
 
+UPSTREAM=('collection.cpp','package.h','list.h','kpm.c','utils.c','getopt.h')
+
+
+def fragment(source, start, stop):
+    text=(here/'upstream'/source).read_text()
+    begin=text.index(start)
+    return text[begin:text.index(stop,begin)]
+
+
+def prepare(work,source):
+    # Keep imported files byte-exact. Adapt normalized copies in the private
+    # build directory only. No HTTP or install functions enter the binary.
+    for name in UPSTREAM:
+        path=here/'upstream'/name
+        if source and path.read_bytes()!=(source/'contrib/other/kpm'/name).read_bytes():
+            raise ValueError(f'KPM snapshot differs from upstream: {name}')
+        if name.endswith(('.cpp','.h')):
+            (work/name).write_text(path.read_text())
+    shutil.copy(here/'kpm.c',work)
+    (work/'options.h').write_text(fragment('kpm.c','#define OPTION_STD_BASE','static void show_usage'))
+    (work/'server.h').write_text(fragment('utils.c','int build_server_list(','void print_pkg_list('))
+    subprocess.run(['patch','-s','-f','-F','0','-p0'],input=(here/'k64.patch').read_bytes(),
+                   check=True,cwd=work)
+
+
+def generate(clang,source):
+    with tempfile.TemporaryDirectory() as tmp:
+        work=Path(tmp)
+        prepare(work,source)
+        flags=('-I',str(here),'-Wall','-Werror','-Wno-unused-function')
+        code=fasm_source(compile_c(work/'kpm.c',clang,extra_flags=flags),
+                         'kpm','kpm_bss',read_only_tables=True)
+        cpp=fasm_source(compile_c(work/'collection.cpp',clang,extra_flags=flags),
+                        'kpm_cpp','kpm_cpp_bss',read_only_tables=True)
+    return {
+        'kpm.inc':code.replace('end virtual','kpm_cpp_bss = $\nend virtual'),
+        'collection.inc':cpp.replace('end virtual','assert $-kpm_bss <= 262144\nend virtual'),
+    }
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--catalog-only',type=Path,metavar='OUTPUT_PATH')
-    parser.add_argument('clang',nargs='?',default='clang')
+    parser.add_argument('compiler',nargs='?',default='clang')
+    parser.add_argument('--clang')
+    parser.add_argument('--check',action='store_true')
+    parser.add_argument('--source',type=Path,help="compare imported files to a KolibriOS tree")
     args=parser.parse_args()
     if args.catalog_only:
         args.catalog_only.parent.mkdir(parents=True,exist_ok=True)
         args.catalog_only.write_bytes(catalog(json.loads((here.parent/'desktop-manifest.json').read_text())))
         sys.exit(0)
-    with tempfile.TemporaryDirectory() as tmp:
-        src=Path(shutil.copy(here/'kpm.c',tmp))
-        assembly=compile_c(src,args.clang,
-                           extra_flags=('-I',str(here),'-Wall','-Wno-unused-function'))
-        code=fasm_source(assembly,'kpm','kpm_bss',read_only_tables=True)
-        (here/'kpm.inc').write_text(code.replace('end virtual','assert $-kpm_bss <= 262144\nend virtual'))
+    for name,code in generate(args.clang or args.compiler,args.source).items():
+        dest=here/name
+        if args.check:
+            if dest.read_bytes()!=code.encode():
+                sys.exit(f'KPM regenerated output differs: {name}')
+        else:
+            dest.write_text(code)

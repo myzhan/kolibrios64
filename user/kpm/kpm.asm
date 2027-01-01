@@ -28,3 +28,4 @@ memset:
         ret
 kpm_bss = 0x100600000
 include 'kpm.inc'
+include 'collection.inc'
