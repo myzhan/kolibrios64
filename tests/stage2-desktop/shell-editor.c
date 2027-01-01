@@ -1,11 +1,10 @@
-/* Compile like shell-files.c with dead code removal for unrelated commands. */
+/* Run with shell_host.py editor. */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "../../user/shell/shell.c"
+#include "shell-host.h"
 
 char command[COMMAND_BYTES];
-const char long_command_error[] = "Command exceeds the input limit.\n";
 static const unsigned char *input;
 static unsigned used;
 static char output[COMMAND_BYTES * 12];
@@ -17,12 +16,13 @@ long shell_read(unsigned char *c)
     return 1;
 }
 
-void shell_write(const char *src, unsigned size)
+long shell_write_part(const char *src, unsigned size)
 {
     assert(used + size < sizeof output);
     memcpy(output + used, src, size);
     used += size;
     output[used] = 0;
+    return size;
 }
 
 static void check_input(const char *keys, const char *line)

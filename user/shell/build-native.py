@@ -46,7 +46,7 @@ def stock_sources(work):
     # syntax and help, for example run -c and the echo redirections.
     original = (stock/'locale/eng/globals.h').read_text().split('};', 1)[0]
     names = set(re.findall(r'\{"(\w+)"', original))
-    native = re.findall(r'\{"([@a-z]+)", shell_', (work/'commands.c').read_text())
+    native = re.findall(r'\{"([@a-z]+)", shell_', (HERE/'commands.c').read_text())
     if len(names) != 31 or names - set(native) or len(set(native)) != len(native):
         raise ValueError('Review Shell command coverage against upstream')
 

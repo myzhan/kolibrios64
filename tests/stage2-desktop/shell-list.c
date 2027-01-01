@@ -1,10 +1,9 @@
-/* Compile with -O2 -ffunction-sections -fdata-sections and -Wl,-dead_strip
- * (Darwin) or -Wl,--gc-sections (ELF) to omit unrelated Shell entry points. */
+/* Run with shell_host.py list. */
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "../../user/shell/shell.c"
+#include "shell-host.h"
 
 char current_path[4096] = "/parent/sub", first_path[4096];
 static char output[600000], opened[4096];
@@ -35,8 +34,6 @@ long shell_open(const char *path)
 }
 
 void shell_close(long fd) { assert(fd == 42); ++closes; }
-void shell_usage(void) { ++bad_args; }
-void shell_error(void) { ++errors; }
 
 long shell_list_resize(void *base, unsigned long size)
 {
@@ -53,12 +50,15 @@ long shell_list_resize(void *base, unsigned long size)
     return (long)block;
 }
 
-void shell_write(const char *text, unsigned count)
+long shell_write_part(const char *text, unsigned count)
 {
+    if (diagnostic(text, count, usage)) { ++bad_args; return count; }
+    if (diagnostic(text, count, "Operation failed.\n")) { ++errors; return count; }
     assert(count && count <= 1024 && bytes_out + count < sizeof(output));
     memcpy(output + bytes_out, text, count);
     bytes_out += count;
     output[bytes_out] = 0;
+    return count;
 }
 
 long shell_readdir(long fd, void *out, unsigned long size)

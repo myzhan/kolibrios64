@@ -1,9 +1,8 @@
-/* Link like shell-list.c. The real Shell parser and path resolver call
- * simulated filesystem services, including short reads and mkdir races. */
+/* Run with shell_host.py files. */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "../../user/shell/shell.c"
+#include "shell-host.h"
 
 char current_path[4096] = "/cwd", first_path[4096], second_path[4096];
 unsigned char file_info[64];
@@ -12,8 +11,6 @@ static char source[4096], target[4096], output[8192], inherited[4096];
 static unsigned bytes, timestamp;
 static long date = 2107L << 16 | 12 << 8 | 31;
 
-void shell_usage(void) { ++bad_args; }
-void shell_error(void) { ++errors; }
 long shell_stat(const char *path, void *info)
 {
     unsigned char *result = info;
@@ -61,11 +58,14 @@ long shell_file_clock(long operation)
     return operation == 0 ? date : 23 << 16 | 59 << 8 | 57;
 }
 
-void shell_write(const char *text, unsigned n)
+long shell_write_part(const char *text, unsigned n)
 {
+    if (diagnostic(text, n, usage)) { ++bad_args; return n; }
+    if (diagnostic(text, n, "Operation failed.\n")) { ++errors; return n; }
     assert(bytes + n < sizeof(output));
     memcpy(output + bytes, text, n);
     bytes += n;
+    return n;
 }
 
 long shell_open(const char *path)

@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
 """Edit Shell commands through Terminal, including a soft-wrapped line."""
 import argparse
-import os
 from pathlib import Path
 import runpy
-import subprocess
-import sys
 import tempfile
 import time
 
 from fixture_manifest import fixture_manifest
+from shell_host import check_model
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -19,12 +17,7 @@ FG, BG = bytes.fromhex('e9edf2'), bytes.fromhex('10171f')
 
 
 def check(work, binary):
-    linker = '-Wl,-dead_strip' if sys.platform == 'darwin' else '-Wl,--gc-sections'
-    model = work / 'editor'
-    subprocess.run([os.getenv('CC', 'cc'), '-std=c11', '-Wall', '-Wextra', '-Werror',
-                    '-O2', '-ffunction-sections', '-fdata-sections', linker,
-                    HERE / 'shell-editor.c', '-o', model], check=True)
-    subprocess.run([model], check=True)
+    check_model('editor')
 
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
