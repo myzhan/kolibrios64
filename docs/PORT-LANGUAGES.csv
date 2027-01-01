@@ -13,16 +13,16 @@ build/user-15/15.bin,programs/games/15/15,ASM,,user/15/15.asm,,/PROGRAMS/15.BIN 
 build/user-2048/2048.bin,programs/games/2048/2048,C,C,user/2048/2048.asm,user/2048/game.inc,/KOLIBRIOS/GAMES/2048 /PROGRAMS/2048.BIN
 build/user-21days/21days.bin,programs/games/21days/21days,C++,C++,user/21days/21days.asm,user/21days/core.inc,/KOLIBRIOS/GAMES/21DAYS /PROGRAMS/21DAYS.BIN
 build/user-3dcube2/3dcube2.bin,programs/demos/3dcube2/3DCUBE2,ASM,,user/3dcube2/3dcube2.asm,,/PROGRAMS/3DCUBE2.BIN /SYS/3D/3DCUBE2
-build/user-3detx60b/3detx60b.bin,,,compiler output,user/3detx60b/3detx60b.asm,user/3detx60b/core.inc,/KOLIBRIOS/DEMOS/3DETX60B /PROGRAMS/3DETX60B.BIN
+build/user-3detx60b/3detx60b.bin,,ASM,C,user/3detx60b/3detx60b.asm,user/3detx60b/core.inc,/KOLIBRIOS/DEMOS/3DETX60B /PROGRAMS/3DETX60B.BIN
 build/user-3dsheart/3dsheart.bin,programs/demos/3dsheart/3dsheart,ASM,includes C,user/3dsheart/3dsheart.asm,user/3dsheart/core.inc,/KOLIBRIOS/3D/3DSHEART /PROGRAMS/3DSHEART.BIN
-build/user-3dspiral/3dspiral.bin,,,,user/3dspiral/3dspiral.asm,,/3D/3DSPIRAL /PROGRAMS/3DSPIRAL.BIN
-build/user-3dtcub10/3dtcub10.bin,,,,user/3dtcub10/3dtcub10.asm,,/KOLIBRIOS/3D/3DTCUB10 /PROGRAMS/3DTCUB10.BIN
+build/user-3dspiral/3dspiral.bin,,ASM,ASM,user/3dspiral/3dspiral.asm,,/3D/3DSPIRAL /PROGRAMS/3DSPIRAL.BIN
+build/user-3dtcub10/3dtcub10.bin,,ASM,ASM,user/3dtcub10/3dtcub10.asm,,/KOLIBRIOS/3D/3DTCUB10 /PROGRAMS/3DTCUB10.BIN
 build/user-3dwav/3dwav.bin,programs/demos/3dwav/3dwav,ASM,,user/3dwav/3dwav.asm,,/PROGRAMS/3DWAV.BIN /SYS/3D/3DWAV
 build/user-ac97snd/ac97snd.bin,,C/ASM,C,user/ac97snd/ac97snd.asm,user/ac97snd/core.inc,/PROGRAMS/AC97SND.BIN /SYS/MEDIA/AC97SND
 build/user-aclock/aclock.bin,programs/demos/aclock/aclock,ASM,,user/aclock/aclock.asm,,/PROGRAMS/ACLOCK.BIN /SYS/ACLOCK
-build/user-acpi_install/acpi_install.bin,,,compiler output,user/acpi_install/acpi_install.asm,user/acpi_install/core.inc,/KOLIBRIOS/DRIVERS/ACPI/INSTALL.KEX /PROGRAMS/ACPIINST.BIN
+build/user-acpi_install/acpi_install.bin,,C--,C--,user/acpi_install/acpi_install.asm,user/acpi_install/core.inc,/KOLIBRIOS/DRIVERS/ACPI/INSTALL.KEX /PROGRAMS/ACPIINST.BIN
 build/user-acpinfo/acpinfo.bin,,,,user/acpinfo/acpinfo.asm,,/PROGRAMS/ACPINFO.BIN
-build/user-allocdemo/allocdemo.bin,,,compiler output,user/allocdemo/allocdemo.asm,user/allocdemo/core.inc,/PROGRAMS/ALLOCDEMO.BIN
+build/user-allocdemo/allocdemo.bin,,C--,C--,user/allocdemo/allocdemo.asm,user/allocdemo/core.inc,/PROGRAMS/ALLOCDEMO.BIN
 build/user-almaz/almaz.bin,programs/games/almaz/almaz,ASM,,user/almaz/almaz.asm,user/almaz/game.inc,/KOLIBRIOS/GAMES/ALMAZ /PROGRAMS/ALMAZ.BIN
 build/user-amdtemp/amdtemp.bin,programs/system/amd_temp_view/AMDtemp,ASM,,user/amdtemp/amdtemp.asm,,/KOLIBRIOS/UTILS/AMDTEMP /PROGRAMS/AMDTEMP.BIN
 build/user-animage/animage.bin,programs/media/animage/animage,ASM,includes C,user/animage/animage.asm,user/animage/core.inc user/kiv/tiff.inc user/kiv/xbm.inc user/kiv/xcf.inc,/PROGRAMS/ANIMAGE.BIN /SYS/MEDIA/ANIMAGE
@@ -32,13 +32,13 @@ build/user-appplus/appplus.bin,programs/cmm/app_plus/app_plus.com,C--,C--,user/a
 build/user-ar/ar.bin,,C (GNU),C,user/ar/ar.asm,user/ar/core.inc,/PROGRAMS/AR.BIN /SYS/DEVELOP/AR
 build/user-ar/ranlib.bin,,C (GNU),C,user/ar/ranlib.asm,user/ar/core.inc,/PROGRAMS/RANLIB.BIN /SYS/DEVELOP/RANLIB
 build/user-arcanii/arcanii.bin,programs/games/arcanii/arcanii,ASM,,user/arcanii/arcanii.asm,user/arcanii/game.inc,/KOLIBRIOS/GAMES/ARCANII /PROGRAMS/ARCANII.BIN
-build/user-arcanoid/arcanoid.bin,,,compiler output,user/arcanoid/arcanoid.asm,user/arcanoid/core.inc,/KOLIBRIOS/GAMES/ARCANOID_MINI /PROGRAMS/ARCANOID_MINI.BIN
-build/user-archer/archer.bin,,,compiler output,user/archer/archer.asm,user/archer/archer.inc,/PROGRAMS/ARCHER.BIN /SYS/@RCHER
+build/user-arcanoid/arcanoid.bin,,ASM,C--,user/arcanoid/arcanoid.asm,user/arcanoid/core.inc,/KOLIBRIOS/GAMES/ARCANOID_MINI /PROGRAMS/ARCANOID_MINI.BIN
+build/user-archer/archer.bin,,ASM,C,user/archer/archer.asm,user/archer/archer.inc,/PROGRAMS/ARCHER.BIN /SYS/@RCHER
 build/user-arkanoid/arkanoid.bin,programs/games/arkanoid/arkanoid,ASM,,user/arkanoid/arkanoid.asm,user/arkanoid/game.inc,/KOLIBRIOS/GAMES/ARKANOID /PROGRAMS/ARKANOID.BIN
-build/user-armdemo/armdemo.bin,,,compiler output,user/armdemo/armdemo.asm,user/armdemo/core.inc,/PROGRAMS/ARMDEMO.BIN
-build/user-array0/array0.bin,,,compiler output,user/array0/array0.asm,user/array0/core.inc user/array0/imports.inc,/KOLIBRIOS/3D/TEST_ARRAY0 /PROGRAMS/ARRAY0.BIN
-build/user-asciivju/asciivju.bin,,,,user/asciivju/asciivju.asm,,/PROGRAMS/ASCIIVJU.BIN
-build/user-ataka/ataka.bin,,,compiler output,user/ataka/ataka.asm,user/ataka/core.inc,/PROGRAMS/ATAKA.BIN /PROGRAMS/ATTACK.BIN /SYS/ATTACK
+build/user-armdemo/armdemo.bin,,C--,C--,user/armdemo/armdemo.asm,user/armdemo/core.inc,/PROGRAMS/ARMDEMO.BIN
+build/user-array0/array0.bin,,ASM,C,user/array0/array0.asm,user/array0/core.inc user/array0/imports.inc,/KOLIBRIOS/3D/TEST_ARRAY0 /PROGRAMS/ARRAY0.BIN
+build/user-asciivju/asciivju.bin,,ASM,ASM,user/asciivju/asciivju.asm,,/PROGRAMS/ASCIIVJU.BIN
+build/user-ataka/ataka.bin,,ASM,C,user/ataka/ataka.asm,user/ataka/core.inc,/PROGRAMS/ATAKA.BIN /PROGRAMS/ATTACK.BIN /SYS/ATTACK
 build/user-avra/avra.bin,,C,C,user/avra/avra.asm,user/avra/core.inc,/PROGRAMS/AVRA.BIN /SYS/DEVELOP/AVRA
 build/user-backy/backy.bin,,C,C,user/backy/backy.asm,user/backy/backy.asm user/backy/core.inc,/PROGRAMS/BACKY.BIN /SYS/DEVELOP/BACKY
 build/user-barscfg/barscfg.bin,programs/cmm/barscfg/barscfg.com,C--,C--,user/barscfg/barscfg.asm,user/barscfg/core.inc,/PROGRAMS/BARSCFG.BIN /SYS/BARSCFG
@@ -60,56 +60,56 @@ build/user-bcc_lib/kolibrios_lib.bin,,C,C,user/bcc_lib/kolibrios_lib.asm,user/bc
 build/user-bcc_lib/menuet_clock.bin,,C,C,user/bcc_lib/menuet_clock.asm,user/bcc_lib/menuet_clock.inc,/PROGRAMS/MENUET_CLOCK.BIN /SYS/DEMOS/MENUET_CLOCK
 build/user-bcdclk/bcdclk.bin,programs/demos/bcdclk/bcdclk,ASM,,user/bcdclk/bcdclk.asm,,/PROGRAMS/BCDCLK.BIN /SYS/DEMOS/BCDCLK
 build/user-beat/beat.bin,,C,C,user/beat/beat.asm,user/beat/core.inc user/kpack/decode.inc user/playnote/client.inc,/PROGRAMS/BEAT.BIN
-build/user-beep/beep.bin,,,,user/beep/beep.asm,,/PROGRAMS/BEEP.BIN
-build/user-bgitest/bgitest.bin,,,compiler output,user/bgitest/bgitest.asm,user/bgitest/bgitest.inc,/PROGRAMS/BGITEST.BIN /SYS/BGITEST
-build/user-bi/bi.bin,,,,user/bi/bi.asm,,/PROGRAMS/BI.BIN /SYS/BI
+build/user-beep/beep.bin,,ASM,ASM,user/beep/beep.asm,,/PROGRAMS/BEEP.BIN
+build/user-bgitest/bgitest.bin,,ASM,C,user/bgitest/bgitest.asm,user/bgitest/bgitest.inc,/PROGRAMS/BGITEST.BIN /SYS/BGITEST
+build/user-bi/bi.bin,,ASM,ASM,user/bi/bi.asm,,/PROGRAMS/BI.BIN /SYS/BI
 build/user-blocks/blocks.bin,,C++,C++/C,user/blocks/blocks.asm,user/blocks/core.inc user/blocks/imports.inc,/KOLIBRIOS/3D/BLOCKS/BLOCKS.KEX /PROGRAMS/BLOCKS.BIN
-build/user-bnc/bnc.bin,,,,user/bnc/bnc.asm,,/KOLIBRIOS/GAMES/BNC /PROGRAMS/BNC.BIN
+build/user-bnc/bnc.bin,,ASM,ASM,user/bnc/bnc.asm,,/KOLIBRIOS/GAMES/BNC /PROGRAMS/BNC.BIN
 build/user-board/board.bin,programs/system/board/board,ASM,,user/board/board.asm,,/PROGRAMS/BOARD.BIN /SYS/DEVELOP/BOARD
 build/user-bomber/bomber.bin,programs/games/bomber/bomber,ASM,includes C,user/bomber/bomber.asm,user/bomber/game.inc user/bomber/platform.inc,/KOLIBRIOS/GAMES/BOMBER/BOMBER /PROGRAMS/BOMBER.BIN
 build/user-boxlib/boxlib.k64,,,compiler output,user/boxlib/library.asm,user/boxlib/library.inc,/LIB/BOXLIB.K64
-build/user-brainfuck/brainfuck.bin,,,compiler output,user/brainfuck/brainfuck.asm,user/brainfuck/core.inc,/PROGRAMS/BRAINFUCK.BIN
+build/user-brainfuck/brainfuck.bin,,C--,C--,user/brainfuck/brainfuck.asm,user/brainfuck/core.inc,/PROGRAMS/BRAINFUCK.BIN
 build/user-budhbrot/budhbrot.bin,programs/demos/buddhabrot/buddhabrot,ASM,,user/budhbrot/budhbrot.asm,,/PROGRAMS/BUDDHABROT.BIN /PROGRAMS/BUDHBROT.BIN /SYS/DEMOS/BUDHBROT
-build/user-buf2d/buf2d.bin,,,compiler output,user/buf2d/buf2d.asm,user/buf2d/examples.inc,/KOLIBRIOS/DEVELOP/BUF2D/BUF2D /PROGRAMS/BUF2D.BIN
+build/user-buf2d/buf2d.bin,,ASM,C,user/buf2d/buf2d.asm,user/buf2d/examples.inc,/KOLIBRIOS/DEVELOP/BUF2D/BUF2D /PROGRAMS/BUF2D.BIN
 build/user-buf2d/buf2d.k64,,,compiler output,user/buf2d/library.asm,user/buf2d/library.inc,/LIB/BUF2D.K64
 build/user-c4/c4.bin,programs/games/c4/c4,ASM,includes C,user/c4/c4.asm,user/c4/core.inc,/PROGRAMS/C4.BIN /SYS/GAMES/C4
 build/user-calc/calc.bin,programs/other/calc/calc,ASM,,user/calc/calc.asm,,/PROGRAMS/CALC.BIN /SYS/CALC
 build/user-calcplus/calcplus.bin,programs/other/calcplus/calcplus,ASM,,user/calcplus/calcplus.asm,,/PROGRAMS/CALCPLUS.BIN /SYS/CALCPLUS
 build/user-calendar/calendar.bin,programs/system/calendar/calendar,ASM,,user/calendar/calendar.asm,,/PROGRAMS/CALENDAR.BIN /SYS/CALENDAR
-build/user-cd_tray/cd_tray.bin,,,,user/cd_tray/cd_tray.asm,,/PROGRAMS/CD_TRAY.BIN
-build/user-cdp/cdp.bin,,,,user/cdp/cdp.asm,,/PROGRAMS/CDP.BIN /SYS/CDP
+build/user-cd_tray/cd_tray.bin,,ASM,ASM,user/cd_tray/cd_tray.asm,,/PROGRAMS/CD_TRAY.BIN
+build/user-cdp/cdp.bin,,ASM,ASM,user/cdp/cdp.asm,,/PROGRAMS/CDP.BIN /SYS/CDP
 build/user-cedit/cedit.bin,programs/develop/cedit/cedit,Oberon-07,Oberon-07+ASM,user/cedit/cedit.asm,user/cedit/blocks.inc user/t_edit/syntax.inc,/PROGRAMS/CEDIT.BIN /SYS/DEVELOP/CEDIT
 build/user-charset/charset.bin,,,compiler output,user/charset/charset.asm,user/charset/charset.inc,/PROGRAMS/CHARSET.BIN /SYS/CHARSET
 build/user-charset/charset.k64,,,,user/charset/library.asm,,/LIB/CHARSET.K64
 build/user-charsets/charsets.bin,programs/develop/charsets/charsets,ASM,,user/charsets/charsets.asm,,/PROGRAMS/CHARSETS.BIN /SYS/DEVELOP/CHARSETS
-build/user-checkbox/checkbox.bin,,,,user/checkbox/checkbox.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/CHECKBOX /PROGRAMS/CHECKBOX.BIN
+build/user-checkbox/checkbox.bin,,ASM,ASM,user/checkbox/checkbox.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/CHECKBOX /PROGRAMS/CHECKBOX.BIN
 build/user-checkers/checkers.bin,programs/games/checkers/checkers,C++,C++,user/checkers/checkers.asm,user/checkers/core.inc,/KOLIBRIOS/GAMES/CHECKERS /PROGRAMS/CHECKERS.BIN
 build/user-chess/chess.bin,,,compiler output,user/chess/chess.asm,user/chess/core.inc,/KOLIBRIOS/GAMES/KOSCHESS/KOSCHESS /PROGRAMS/CHESS.BIN
 build/user-chip8/player.bin,programs/emulator/chip8/chip8,ASM,,user/chip8/player.asm,,/KOLIBRIOS/EMUL/CHIP8/CHIP8 /PROGRAMS/CHIP8.BIN
 build/user-circle/circle.bin,programs/develop/examples/circle/circle,ASM,,user/circle/circle.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/CIRCLE /PROGRAMS/CIRCLE.BIN
 build/user-clicks/clicks.bin,programs/games/clicks/clicks.com,C--,C--,user/clicks/clicks.asm,user/clicks/core.inc,/PROGRAMS/CLICKS.BIN /SYS/GAMES/CLICKS
 build/user-clink/clink.bin,,C,C,user/clink/clink.asm,user/clink/core.inc,/PROGRAMS/CLINK.BIN /SYS/DEVELOP/CLINK
-build/user-clip/clip.bin,,,compiler output,user/clip/clip.asm,user/clip/daemon.inc,/PROGRAMS/@CLIP.BIN /SYS/@CLIP
-build/user-clip/cliptest.bin,,,compiler output,user/clip/cliptest.asm,user/clip/client.inc user/clip/cliptest.inc,/PROGRAMS/CLIPTEST.BIN /SYS/CLIPTEST
-build/user-clip/test2.bin,,,compiler output,user/clip/test2.asm,user/clip/client.inc user/clip/test2.inc,/PROGRAMS/TEST2.BIN /SYS/TEST2
-build/user-clipboard/clip_get.bin,,,,user/clipboard/clip_get.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/CLIPBOARD/CLIP_GET /PROGRAMS/CLIP_GET.BIN
-build/user-clipboard/clip_put.bin,,,,user/clipboard/clip_put.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/CLIPBOARD/CLIP_PUT /PROGRAMS/CLIP_PUT.BIN
+build/user-clip/clip.bin,,ASM,C,user/clip/clip.asm,user/clip/daemon.inc,/PROGRAMS/@CLIP.BIN /SYS/@CLIP
+build/user-clip/cliptest.bin,,ASM,C,user/clip/cliptest.asm,user/clip/client.inc user/clip/cliptest.inc,/PROGRAMS/CLIPTEST.BIN /SYS/CLIPTEST
+build/user-clip/test2.bin,,ASM,C,user/clip/test2.asm,user/clip/client.inc user/clip/test2.inc,/PROGRAMS/TEST2.BIN /SYS/TEST2
+build/user-clipboard/clip_get.bin,,ASM,ASM,user/clipboard/clip_get.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/CLIPBOARD/CLIP_GET /PROGRAMS/CLIP_GET.BIN
+build/user-clipboard/clip_put.bin,,ASM,ASM,user/clipboard/clip_put.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/CLIPBOARD/CLIP_PUT /PROGRAMS/CLIP_PUT.BIN
 build/user-clipview/clipview.bin,programs/cmm/clipview/clipview.com,C--,C--,user/clipview/clipview.asm,user/clipview/core.inc,/PROGRAMS/CLIPVIEW.BIN /SYS/DEVELOP/CLIPVIEW
 build/user-cmd/cmd.bin,,ASM,includes C,user/cmd/cmd.asm,user/shell/native.inc,/PROGRAMS/CMD.BIN
-build/user-cmm_array/cmm_array.bin,,,compiler output,user/cmm_array/cmm_array.asm,user/cmm_array/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/ARRAY /PROGRAMS/ARRAY.BIN
-build/user-cmm_collections/cmm_collections.bin,,,compiler output,user/cmm_collections/cmm_collections.asm,user/cmm_collections/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/COLLECTIONS /PROGRAMS/COLLECTIONS.BIN
+build/user-cmm_array/cmm_array.bin,,C--,C--,user/cmm_array/cmm_array.asm,user/cmm_array/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/ARRAY /PROGRAMS/ARRAY.BIN
+build/user-cmm_collections/cmm_collections.bin,,C--,C--,user/cmm_collections/cmm_collections.asm,user/cmm_collections/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/COLLECTIONS /PROGRAMS/COLLECTIONS.BIN
 build/user-cmm_compiler/cmm_compiler.bin,programs/develop/cmm/cmm,C++,C++/C,user/cmm_compiler/cmm_compiler.asm,user/cmm_compiler/sphinx.inc user/cmm_compiler/target.inc user/ktcc/core.inc,/KOLIBRIOS/DEVELOP/C--/C-- /PROGRAMS/CMM.BIN
-build/user-cmm_console/cmm_console.bin,,,compiler output,user/cmm_console/cmm_console.asm,user/cmm_console/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/CONSOLE /PROGRAMS/CONSOLE.BIN
-build/user-cmm_info/cmm_info.bin,,,compiler output,user/cmm_info/cmm_info.asm,user/cmm_info/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/INFO /PROGRAMS/INFO.BIN
-build/user-cmm_math/cmm_math.bin,,,compiler output,user/cmm_math/cmm_math.asm,user/cmm_math/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/MATH /PROGRAMS/MATH.BIN
-build/user-cmm_menu/cmm_menu.bin,,,compiler output,user/cmm_menu/cmm_menu.asm,user/cmm_menu/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/MENU /PROGRAMS/MENUTEST.BIN
-build/user-cmm_notify/cmm_notify.bin,,,compiler output,user/cmm_notify/cmm_notify.asm,user/cmm_notify/core.inc,/PROGRAMS/NOTIFY.BIN
+build/user-cmm_console/cmm_console.bin,,C--,C--,user/cmm_console/cmm_console.asm,user/cmm_console/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/CONSOLE /PROGRAMS/CONSOLE.BIN
+build/user-cmm_info/cmm_info.bin,,C--,C--,user/cmm_info/cmm_info.asm,user/cmm_info/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/INFO /PROGRAMS/INFO.BIN
+build/user-cmm_math/cmm_math.bin,,C--,C--,user/cmm_math/cmm_math.asm,user/cmm_math/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/MATH /PROGRAMS/MATH.BIN
+build/user-cmm_menu/cmm_menu.bin,,C--,C--,user/cmm_menu/cmm_menu.asm,user/cmm_menu/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/MENU /PROGRAMS/MENUTEST.BIN
+build/user-cmm_notify/cmm_notify.bin,,C--,C--,user/cmm_notify/cmm_notify.asm,user/cmm_notify/core.inc,/PROGRAMS/NOTIFY.BIN
 build/user-cmm_pigex/cmm_pigex.bin,programs/cmm/examples/pigex.com,C--,C--,user/cmm_pigex/cmm_pigex.asm,user/cmm_pigex/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/PIGEX /KOLIBRIOS/GAMES/PIG/PIGEX /PROGRAMS/PIGEX.BIN
-build/user-cmm_rgb/cmm_rgb.bin,,,compiler output,user/cmm_rgb/cmm_rgb.asm,user/cmm_rgb/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/RGB /PROGRAMS/RGB.BIN
-build/user-cmm_template/cmm_template.bin,,,compiler output,user/cmm_template/cmm_template.asm,user/cmm_template/core.inc,/KOLIBRIOS/DEVELOP/C--/TEMPLATE/T /PROGRAMS/CMMT.BIN
-build/user-cmm_timers/cmm_timers.bin,,,compiler output,user/cmm_timers/cmm_timers.asm,user/cmm_timers/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/TIMERS /PROGRAMS/TIMERS.BIN
-build/user-cmm_window/cmm_window.bin,,,compiler output,user/cmm_window/cmm_window.asm,user/cmm_window/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/WINDOW /PROGRAMS/WINDOW.BIN
-build/user-cnc-control/cnc_control.bin,,,compiler output,user/cnc_control/cnc_control.asm,user/cnc_control/core.inc,/KOLIBRIOS/UTILS/CNC_CONTROL/CNC_CONTROL /PROGRAMS/CNC_CONTROL.BIN
+build/user-cmm_rgb/cmm_rgb.bin,,C--,C--,user/cmm_rgb/cmm_rgb.asm,user/cmm_rgb/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/RGB /PROGRAMS/RGB.BIN
+build/user-cmm_template/cmm_template.bin,,C--,C--,user/cmm_template/cmm_template.asm,user/cmm_template/core.inc,/KOLIBRIOS/DEVELOP/C--/TEMPLATE/T /PROGRAMS/CMMT.BIN
+build/user-cmm_timers/cmm_timers.bin,,C--,C--,user/cmm_timers/cmm_timers.asm,user/cmm_timers/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/TIMERS /PROGRAMS/TIMERS.BIN
+build/user-cmm_window/cmm_window.bin,,C--,C--,user/cmm_window/cmm_window.asm,user/cmm_window/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/WINDOW /PROGRAMS/WINDOW.BIN
+build/user-cnc-control/cnc_control.bin,,ASM,C,user/cnc_control/cnc_control.asm,user/cnc_control/core.inc,/KOLIBRIOS/UTILS/CNC_CONTROL/CNC_CONTROL /PROGRAMS/CNC_CONTROL.BIN
 build/user-cnc_editor/cnc_editor.bin,programs/other/cnc_editor/cnc_editor,ASM,includes C,user/cnc_editor/cnc_editor.asm,user/cnc_editor/core.inc,/KOLIBRIOS/UTILS/CNC_EDITOR/CNC_EDITOR /PROGRAMS/CNC_EDITOR.BIN
 build/user-cnv-bmp/bmp2raw.bin,,,compiler output,user/cnv_bmp/bmp2raw.asm,user/cnv_bmp/bmp2raw.inc,/PROGRAMS/BMP2RAW.BIN
 build/user-cnv-bmp/cnv_bmp.k64,,,compiler output,user/cnv_bmp/cnv_bmp.asm,user/cnv_bmp/cnv_bmp.inc,/KOLIBRIOS/MEDIA/ZSEA/PLUGINS/CNV_BMP.K64 /LIB/CNV_BMP.K64
@@ -126,27 +126,27 @@ build/user-codemaster/puzzle.bin,programs/games/codemaster/kolibri_puzzle,ASM,in
 build/user-colorref/colorref.bin,programs/demos/colorref/colorref,ASM,,user/colorref/colorref.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/COLORREF /PROGRAMS/COLORREF.BIN
 build/user-colrdial/colrdial.bin,programs/system/colrdial/color_dialog,ASM,includes C,user/colrdial/colrdial.asm,user/colrdial/core.inc,/PROGRAMS/COLOR_DIALOG.BIN /PROGRAMS/COLRDIAL.BIN /SYS/COLRDIAL
 build/user-conget/conget.bin,programs/develop/libraries/console_coff/examples/test_gets,ASM,,user/conget/conget.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/CONGET /PROGRAMS/CONGET.BIN
-build/user-console15/console15.bin,,,compiler output,user/console15/console15.asm,user/console15/core.inc,/KOLIBRIOS/GAMES/CONSOLE15 /PROGRAMS/CONSOLE15.BIN
-build/user-copy2/copy2.bin,,,,user/copy2/copy2.asm,,/KOLIBRIOS/UTILS/COPY2 /PROGRAMS/COPY2.BIN
-build/user-copyr/copyr.bin,,,compiler output,user/copyr/copyr.asm,user/copyr/core.inc,/PROGRAMS/COPYR.BIN /SYS/COPYR
+build/user-console15/console15.bin,,C,C,user/console15/console15.asm,user/console15/core.inc,/KOLIBRIOS/GAMES/CONSOLE15 /PROGRAMS/CONSOLE15.BIN
+build/user-copy2/copy2.bin,,ASM,ASM,user/copy2/copy2.asm,,/KOLIBRIOS/UTILS/COPY2 /PROGRAMS/COPY2.BIN
+build/user-copyr/copyr.bin,,ASM,C,user/copyr/copyr.asm,user/copyr/core.inc,/PROGRAMS/COPYR.BIN /SYS/COPYR
 build/user-cpu/cpu.bin,programs/system/cpu/cpu,ASM,,user/cpu/cpu.asm,,/PROGRAMS/CPU.BIN /SYS/CPU
 build/user-cpuid/cpuid.bin,programs/testing/cpuid/CPUID,ASM,,user/cpuid/cpuid.asm,,/PROGRAMS/CPUID.BIN /SYS/CPUID
-build/user-cpuspeed/cpuspeed.bin,,,,user/cpuspeed/cpuspeed.asm,,/PROGRAMS/CPUSPEED.BIN
+build/user-cpuspeed/cpuspeed.bin,,ASM,ASM,user/cpuspeed/cpuspeed.asm,,/PROGRAMS/CPUSPEED.BIN
 build/user-cropflat/cropflat.bin,programs/system/cropflat/cropflat,ASM,,user/cropflat/cropflat.asm,,/PROGRAMS/CROPFLAT.BIN /SYS/CROPFLAT
 build/user-crownscr/crownscr.bin,programs/demos/crownscr/crownscr,ASM,,user/crownscr/crownscr.asm,,/PROGRAMS/CROWNSCR.BIN /SYS/3D/CROWNSCR
 build/user-cslide/cslide.bin,programs/demos/cslide/cslide,ASM,,user/cslide/cslide.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/CSLIDE /PROGRAMS/CSLIDE.BIN
 build/user-cubeline/cubeline.bin,,C++,C++,user/cubeline/cubeline.asm,user/cubeline/core.inc,/PROGRAMS/CUBELINE.BIN
 build/user-cubetext/cubetext.bin,,C++,C++,user/cubetext/cubetext.asm,user/cubetext/core.inc user/cubetext/imports.inc,/PROGRAMS/CUBETEXT.BIN /SYS/DEMOS/CUBETEXT
 build/user-dbgboard/dbgboard.bin,programs/system/dbgboard/dbgboard,ASM,,user/dbgboard/dbgboard.asm,,/PROGRAMS/DBGBOARD.BIN /SYS/DEVELOP/DBGBOARD
-build/user-deskcfg/deskcfg.bin,,,,user/deskcfg/deskcfg.asm,,/DESKCFG /PROGRAMS/DESKCFG.BIN
+build/user-deskcfg/deskcfg.bin,,ASM,ASM,user/deskcfg/deskcfg.asm,,/DESKCFG /PROGRAMS/DESKCFG.BIN
 build/user-dgen/dgen.bin,programs/emulator/dgen-sdl-1.33/dgen,C/C++,C/C++,user/dgen/dgen.asm,,/KOLIBRIOS/EMUL/DGEN/DGEN /PROGRAMS/DGEN.BIN
-build/user-dictionary/dictionary.bin,,,,user/dictionary/dictionary.asm,,/PROGRAMS/DICTIONARY.BIN /SYS/DICTIONARY
-build/user-dicty/dicty.bin,,,compiler output,user/dicty/dicty.asm,user/dicty/core.inc,/KOLIBRIOS/UTILS/DICTY.KEX /PROGRAMS/DICTY.BIN
+build/user-dictionary/dictionary.bin,,ASM,ASM,user/dictionary/dictionary.asm,,/PROGRAMS/DICTIONARY.BIN /SYS/DICTIONARY
+build/user-dicty/dicty.bin,,C--,C--,user/dicty/dicty.asm,user/dicty/core.inc,/KOLIBRIOS/UTILS/DICTY.KEX /PROGRAMS/DICTY.BIN
 build/user-diff/diff.bin,programs/cmm/diff/diff.com,C--,C--,user/diff/diff.asm,user/diff/core.inc,/PROGRAMS/DIFF.BIN /SYS/DEVELOP/DIFF
 build/user-dino/dino.bin,programs/games/dino/dino,C,C,user/dino/dino.asm,user/dino/core.inc,/PROGRAMS/DINO.BIN /SYS/GAMES/DINO
 build/user-disptest/disptest.bin,programs/testing/disptest/disptest,ASM,,user/disptest/disptest.asm,,/PROGRAMS/DISPTEST.BIN /SYS/DISPTEST
 build/user-dl/dl.bin,programs/cmm/downloader/dl.com,C--,C--+ASM,user/dl/dl.asm,user/dl/core.inc,/PROGRAMS/DL.BIN /SYS/NETWORK/DL
-build/user-dl/dlcmm.bin,,,compiler output,user/dl/dlcmm.asm,user/dl/dlcmm.inc,/PROGRAMS/DLCMM.BIN
+build/user-dl/dlcmm.bin,,C--,C--,user/dl/dlcmm.asm,user/dl/dlcmm.inc,/PROGRAMS/DLCMM.BIN
 build/user-dll/dll.k64,,,,user/dll/dll.asm,,/LIB/DLL.K64
 build/user-dll/dllinfo.bin,,,compiler output,user/dll/dllinfo.asm,user/dll/dllinfo.inc,/PROGRAMS/DLLINFO.BIN /SYS/DLLINFO
 build/user-docky/docky.bin,programs/system/docky/docky,ASM,includes C,user/docky/docky.asm,user/docky/core.inc,/PROGRAMS/DOCKY.BIN /SYS/@DOCKY
@@ -155,68 +155,68 @@ build/user-donkey/donkey.bin,programs/games/donkey/donkey,C,C,user/donkey/donkey
 build/user-dr_flac/dr_flac.k64,,,compiler output,user/dr_flac/library.asm,user/dr_flac/library.inc,/LIB/DR_FLAC.K64
 build/user-dr_flac/flac.bin,,,compiler output,user/dr_flac/flac.asm,user/dr_flac/player.inc user/minimp3/player.inc user/stb_vorbis/player.inc,/PROGRAMS/FLAC.BIN /SYS/MEDIA/FLAC
 build/user-drv_test/drv_test.bin,,C,C,user/drv_test/drv_test.asm,user/drv_test/core.inc user/drv_test/drv_test.asm,/PROGRAMS/DRV_TEST.BIN
-build/user-drvinst/drvinst.bin,,,compiler output,user/drvinst/drvinst.asm,user/drvinst/core.inc,/KOLIBRIOS/DRIVERS/DRVINST.KEX /PROGRAMS/DRVINST.BIN
+build/user-drvinst/drvinst.bin,,C--,C--,user/drvinst/drvinst.asm,user/drvinst/core.inc,/KOLIBRIOS/DRIVERS/DRVINST.KEX /PROGRAMS/DRVINST.BIN
 build/user-dungeons/dungeons.bin,programs/games/Dungeons/Dungeons,ASM,includes C,user/dungeons/dungeons.asm,user/dungeons/core.inc user/kpack/decode.inc,/KOLIBRIOS/GAMES/DUNGEONS/DUNGEONS /PROGRAMS/DUNGEONS.BIN
 build/user-e80/e80.bin,programs/emulator/e80/e80,C,C,user/e80/e80.asm,user/e80/core.inc,/KOLIBRIOS/EMUL/E80/E80 /PROGRAMS/E80.BIN
 build/user-easyshot/easyshot.bin,programs/cmm/misc/easyshot.com,C--,C--,user/easyshot/easyshot.asm,user/easyshot/core.inc,/PROGRAMS/EASYSHOT.BIN /SYS/EASYSHOT
-build/user-editbox/editbox.bin,,,,user/editbox/editbox.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/EDITBOX /PROGRAMS/EDITBOX.BIN
-build/user-eliza/eliza.bin,,,compiler output,user/eliza/eliza.asm,user/eliza/core.inc,/PROGRAMS/ELIZA.BIN /SYS/ELIZA
+build/user-editbox/editbox.bin,,ASM,ASM,user/editbox/editbox.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/EDITBOX /PROGRAMS/EDITBOX.BIN
+build/user-eliza/eliza.bin,,ASM,C,user/eliza/eliza.asm,user/eliza/core.inc,/PROGRAMS/ELIZA.BIN /SYS/ELIZA
 build/user-end/end.bin,programs/system/end/light/end,ASM,,user/end/end.asm,,/PROGRAMS/END.BIN /SYS/END
 build/user-entropyview/entropyview.bin,programs/develop/entropyview/entropyview,ASM,,user/entropyview/entropyview.asm,,/PROGRAMS/ENTROPYV.BIN /PROGRAMS/ENTROPYVIEW.BIN /SYS/DEVELOP/ENTROPYV
 build/user-eolite/eolite.bin,programs/cmm/eolite/Eolite.com,C--,C--,user/eolite/eolite.asm,user/eolite/core.inc user/kfm2/large.inc,/PROGRAMS/EOLITE.BIN /SYS/File Managers/Eolite
 build/user-epep/epep.bin,,C,C,user/epep/epep.asm,user/epep/core.inc,/PROGRAMS/EPEP.BIN /SYS/DEVELOP/EPEP
 build/user-eskin/eskin.bin,programs/system/eskin/eskin,ASM,,user/eskin/eskin.asm,,/PROGRAMS/ESKIN.BIN /SYS/ESKIN
-build/user-example/example.bin,,,,user/example/example.asm,,/PROGRAMS/EXAMPLE.BIN
-build/user-example2/example2.bin,,,,user/example2/example2.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/EXAMPLE2 /PROGRAMS/EXAMPLE2.BIN
-build/user-example3/example3.bin,,,,user/example3/example3.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/EXAMPLE3 /PROGRAMS/EXAMPLE3.BIN
-build/user-exif/exif.bin,,,compiler output,user/exif/exif.asm,user/exif/core.inc,/KOLIBRIOS/UTILS/VIEV_EXIF /PROGRAMS/EXIF.BIN
+build/user-example/example.bin,,ASM,ASM,user/example/example.asm,,/PROGRAMS/EXAMPLE.BIN
+build/user-example2/example2.bin,,ASM,ASM,user/example2/example2.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/EXAMPLE2 /PROGRAMS/EXAMPLE2.BIN
+build/user-example3/example3.bin,,ASM,ASM,user/example3/example3.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/EXAMPLE3 /PROGRAMS/EXAMPLE3.BIN
+build/user-exif/exif.bin,,ASM,C,user/exif/exif.asm,user/exif/core.inc,/KOLIBRIOS/UTILS/VIEV_EXIF /PROGRAMS/EXIF.BIN
 build/user-exif/exif.k64,,,compiler output,user/exif/library.asm,user/exif/library.inc,/LIB/EXIF.K64
 build/user-eyes/eyes.bin,programs/demos/eyes/eyes,ASM,,user/eyes/eyes.asm,,/PROGRAMS/EYES.BIN /SYS/DEMOS/EYES
 build/user-fara/fara.bin,programs/games/fara/fara,C++,C++,user/fara/fara.asm,user/fara/core.inc user/kpack/decode.inc,/KOLIBRIOS/GAMES/FARA/FARA /PROGRAMS/FARA.BIN
 build/user-fasm/fasm.bin,programs/develop/fasm/1.73/fasm,ASM,includes C,user/fasm/fasm.asm,user/boxlib/library.inc user/fasm/ui.inc,/PROGRAMS/FASM.BIN /SYS/DEVELOP/FASM
-build/user-fastcall/fastcall.bin,,,,user/fastcall/fastcall.asm,,/KOLIBRIOS/DEVELOP/FAST_CALL_TEST/TEST /PROGRAMS/FASTCALL.BIN
+build/user-fastcall/fastcall.bin,,ASM,ASM,user/fastcall/fastcall.asm,,/KOLIBRIOS/DEVELOP/FAST_CALL_TEST/TEST /PROGRAMS/FASTCALL.BIN
 build/user-fb2read/fb2read.bin,programs/other/fb2reader/fb2read,Oberon-07,ASM,user/fb2read/fb2read.asm,,/PROGRAMS/FB2READ.BIN /SYS/FB2READ
-build/user-fht4a/fht4a.bin,,,compiler output,user/fht4a/fht4a.asm,user/fht4a/core.inc,/PROGRAMS/FHT4A.BIN
+build/user-fht4a/fht4a.bin,,ASM,ASM/C,user/fht4a/fht4a.asm,user/fht4a/core.inc,/PROGRAMS/FHT4A.BIN
 build/user-files/files.bin,programs/fs/opendial/opendial,ASM,includes C,user/files/files.asm,user/files/core.inc,/PROGRAMS/FILES.BIN /SYS/File Managers/OPENDIAL
 build/user-fillscr/fillscr.bin,programs/media/FillScr/fillscr,ASM,,user/fillscr/fillscr.asm,,/PROGRAMS/FILLSCR.BIN /SYS/MEDIA/FILLSCR
-build/user-findnumbers/findnumbers.bin,,,compiler output,user/findnumbers/findnumbers.asm,user/findnumbers/core.inc,/KOLIBRIOS/GAMES/FINDNUMBERS /PROGRAMS/FINDNUMBERS.BIN
-build/user-fire/fire.bin,,,,user/fire/fire.asm,,/DEMOS/FIRE /PROGRAMS/FIRE.BIN
-build/user-fire2/fire2.bin,,,,user/fire2/fire2.asm,,/DEMOS/FIRE2 /PROGRAMS/FIRE2.BIN
+build/user-findnumbers/findnumbers.bin,,C--,C--,user/findnumbers/findnumbers.asm,user/findnumbers/core.inc,/KOLIBRIOS/GAMES/FINDNUMBERS /PROGRAMS/FINDNUMBERS.BIN
+build/user-fire/fire.bin,,ASM,ASM,user/fire/fire.asm,,/DEMOS/FIRE /PROGRAMS/FIRE.BIN
+build/user-fire2/fire2.bin,,ASM,ASM,user/fire2/fire2.asm,,/DEMOS/FIRE2 /PROGRAMS/FIRE2.BIN
 build/user-firework/firework.bin,programs/demos/firework/firework,ASM,,user/firework/firework.asm,,/PROGRAMS/FIREWORK.BIN /SYS/DEMOS/FIREWORK
 build/user-flag/flag.bin,programs/demos/flag/flag,ASM,,user/flag/flag.asm,,/KOLIBRIOS/DEMOS/FLAG /PROGRAMS/FLAG.BIN
 build/user-flatwav/flatwav.bin,programs/demos/flatwav/flatwav,ASM,,user/flatwav/flatwav.asm,,/3D/FLATWAV /KOLIBRIOS/3D/FLATWAV /PROGRAMS/FLATWAV.BIN
-build/user-fliplayer/fliplayer.bin,,,compiler output,user/fliplayer/fliplayer.asm,user/fliplayer/core.inc,/PROGRAMS/FLIPLAYER.BIN
+build/user-fliplayer/fliplayer.bin,,ASM,C,user/fliplayer/fliplayer.asm,user/fliplayer/core.inc,/PROGRAMS/FLIPLAYER.BIN
 build/user-flood-it/flood-it.bin,programs/games/flood-it/flood-it.com,C--,C--,user/flood-it/flood-it.asm,user/flood-it/core.inc,/PROGRAMS/FLOOD-IT.BIN /SYS/GAMES/FLOOD-IT
 build/user-flpybird/flpybird.bin,programs/games/flpybird/flpybird,C,C,user/flpybird/flpybird.asm,user/flpybird/core.inc,/PROGRAMS/FLPYBIRD.BIN /SYS/GAMES/FLPYBIRD
 build/user-fnav/fnav.bin,,,compiler output,user/fnav/fnav.asm,user/fnav/core.inc,/KOLIBRIOS/UTILS/FNAV/FNAV /PROGRAMS/FNAV.BIN
 build/user-fontconv/fontconv.bin,,C/ASM,C,user/fontconv/fontconv.asm,user/fontconv/core.inc,/PROGRAMS/FONTCONV.BIN
-build/user-fontslib/font_ex.bin,,,compiler output,user/fontslib/font_ex.asm,user/fontslib/font_ex.inc,/KOLIBRIOS/DEVELOP/EXAMPLES/FONT_EX /PROGRAMS/FONT_EX.BIN
+build/user-fontslib/font_ex.bin,,ASM,C++,user/fontslib/font_ex.asm,user/fontslib/font_ex.inc,/KOLIBRIOS/DEVELOP/EXAMPLES/FONT_EX /PROGRAMS/FONT_EX.BIN
 build/user-fontslib/fonts_lib.k64,,,compiler output,user/fontslib/library.asm,user/fontslib/library.inc,/LIB/FONTS_LIB.K64
-build/user-format/format.bin,,,compiler output,user/format/format.asm,user/format/core.inc,/PROGRAMS/FORMAT.BIN /SYS/FORMAT
-build/user-forward/forward.bin,,,,user/forward/forward.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/PE_FORWARDED_EXPORT/MAIN /PROGRAMS/FORWARD.BIN
+build/user-format/format.bin,,ASM,C--,user/format/format.asm,user/format/core.inc,/PROGRAMS/FORMAT.BIN /SYS/FORMAT
+build/user-forward/forward.bin,,ASM,ASM,user/forward/forward.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/PE_FORWARDED_EXPORT/MAIN /PROGRAMS/FORWARD.BIN
 build/user-forward/forwarded.k64,,,,user/forward/forwarded.asm,,/PROGRAMS/FORWARDED.K64
 build/user-forward/forwarder.k64,,,,user/forward/forwarder.asm,,/PROGRAMS/FORWARDER.K64
 build/user-foxhunt/foxhunt.bin,,C,C,user/foxhunt/foxhunt.asm,user/foxhunt/core.inc,/PROGRAMS/FOXHUNT.BIN
 build/user-fp/example.bin,,Pascal,Pascal,user/fp/examples/example.asm,user/fp/examples/example.asm,/KOLIBRIOS/DEVELOP/FP/EXAMPLES/EXAMPLE.KEX
 build/user-fp/exe2kos.bin,,Pascal,Pascal,user/fp/exe2kos/exe2kos.asm,user/fp/exe2kos/exe2kos.asm,/KOLIBRIOS/DEVELOP/FP/BIN/EXE2KOS.KEX /PROGRAMS/EXE2KOS.BIN /SYS/DEVELOP/EXE2KOS
 build/user-fp/ray.bin,,Pascal,Pascal,user/fp/examples/ray.asm,user/fp/examples/ray.asm,/KOLIBRIOS/DEVELOP/FP/EXAMPLES/RAY.KEX
-build/user-fplay/fplay.bin,,,compiler output,user/fplay/fplay.asm,user/fplay/aac.inc user/fplay/core.inc user/fplay/h264.inc,/PROGRAMS/FPLAY.BIN
-build/user-free3d/free3d.bin,,,,user/free3d/free3d.asm,,/PROGRAMS/FREE3D.BIN /SYS/3D/FREE3D
+build/user-fplay/fplay.bin,,C,C,user/fplay/fplay.asm,user/fplay/aac.inc user/fplay/core.inc user/fplay/h264.inc,/PROGRAMS/FPLAY.BIN
+build/user-free3d/free3d.bin,,ASM,ASM,user/free3d/free3d.asm,,/PROGRAMS/FREE3D.BIN /SYS/3D/FREE3D
 build/user-free3d04/free3d04.bin,programs/demos/free3d04/free3d04,ASM,,user/free3d04/free3d04.asm,,/PROGRAMS/FREE3D04.BIN /SYS/3D/FREE3D04
 build/user-freecell/classic.bin,programs/games/freecell/freecell,ASM,includes C,user/freecell/classic.asm,user/freecell/classic-core.inc,/KOLIBRIOS/GAMES/FREECELL
 build/user-freecell/freecell.bin,programs/games/max-freecell/freecell,ASM,includes C,user/freecell/freecell.asm,user/freecell/core.inc,/PROGRAMS/FREECELL.BIN /SYS/GAMES/FREECELL
 build/user-fridge/fridge.bin,programs/games/fridge/fridge,C,C,user/fridge/fridge.asm,user/fridge/core.inc,/KOLIBRIOS/GAMES/FRIDGE/FRIDGE /PROGRAMS/FRIDGE.BIN
 build/user-fspeed/fspeed.bin,programs/testing/fspeed/fspeed,ASM,includes C,user/fspeed/fspeed.asm,user/fspeed/core.inc,/KOLIBRIOS/UTILS/FSPEED /PROGRAMS/FSPEED.BIN
-build/user-ft232cc/ft232cc.bin,,,,user/ft232cc/ft232cc.asm,,/PROGRAMS/FT232CC.BIN
+build/user-ft232cc/ft232cc.bin,,ASM,ASM,user/ft232cc/ft232cc.asm,,/PROGRAMS/FT232CC.BIN
 build/user-ftpc/ftpc.bin,programs/network/ftpc/ftpc,ASM,includes C,user/ftpc/ftpc.asm,user/ftpc/core.inc,/PROGRAMS/FTPC.BIN /SYS/NETWORK/FTPC
 build/user-ftpd/ftpd.bin,programs/network/ftpd/ftpd,ASM,includes C,user/ftpd/ftpd.asm,user/ftpd/core.inc,/PROGRAMS/FTPD.BIN /SYS/NETWORK/FTPD
-build/user-gblib/gblib.bin,,,compiler output,user/gblib/gblib.asm,user/gblib/client.inc,/PROGRAMS/GBLIB.BIN /SYS/GBLIB
+build/user-gblib/gblib.bin,,C,C,user/gblib/gblib.asm,user/gblib/client.inc,/PROGRAMS/GBLIB.BIN /SYS/GBLIB
 build/user-gblib/gblib.k64,,,compiler output,user/gblib/library.asm,user/gblib/library.inc,/LIB/GBLIB.K64
 build/user-gears/gcc.bin,programs/demos/gears/gears,C,C,user/gears/gcc.asm,user/gears/gcc.inc,/KOLIBRIOS/3D/GEARS
 build/user-gears/gears.bin,programs/develop/libraries/TinyGL/asm_fork/examples/gears,ASM,,user/gears/gears.asm,,/PROGRAMS/GEARS.BIN /SYS/3D/GEARS
 build/user-genfiles/genfiles.bin,programs/testing/genfiles/GenFiles,ASM,,user/genfiles/genfiles.asm,,/PROGRAMS/GENFILES.BIN /SYS/DEVELOP/GENFILES
-build/user-gifview/gifview.bin,,,,user/gifview/gifview.asm,,/PROGRAMS/GIFVIEW.BIN /SYS/GIFVIEW
-build/user-glu0/glu0.bin,,,compiler output,user/glu0/glu0.asm,user/glu0/core.inc user/glu0/imports.inc,/KOLIBRIOS/3D/TEST_GLU0 /PROGRAMS/GLU0.BIN
+build/user-gifview/gifview.bin,,ASM,ASM,user/gifview/gifview.asm,,/PROGRAMS/GIFVIEW.BIN /SYS/GIFVIEW
+build/user-glu0/glu0.bin,,ASM,C,user/glu0/glu0.asm,user/glu0/core.inc user/glu0/imports.inc,/KOLIBRIOS/3D/TEST_GLU0 /PROGRAMS/GLU0.BIN
 build/user-glu1/glu1.bin,programs/develop/libraries/TinyGL/asm_fork/examples/test_glu1,ASM,includes C,user/glu1/glu1.asm,user/glu1/core.inc user/glu1/imports.inc,/KOLIBRIOS/3D/TEST_GLU1 /PROGRAMS/GLU1.BIN
 build/user-glu2/glu2.bin,programs/develop/libraries/TinyGL/asm_fork/examples/test_glu2,ASM,includes C,user/glu2/glu2.asm,user/glu2/core.inc user/glu2/imports.inc,/KOLIBRIOS/3D/TEST_GLU2 /PROGRAMS/GLU2.BIN
 build/user-gmon/gmon.bin,programs/system/gmon/gmon,ASM,includes C,user/gmon/gmon.asm,user/gmon/core.inc,/PROGRAMS/GMON.BIN /SYS/GMON
@@ -230,38 +230,38 @@ build/user-haconfig/haconfig.bin,programs/other/ha/HACONFIG,ASM,includes C,user/
 build/user-hddinfo/hddinfo.bin,programs/system/hdd_info/hdd_info,ASM,,user/hddinfo/hddinfo.asm,,/PROGRAMS/HDDINFO.BIN /SYS/HDD_INFO
 build/user-heed/heed.bin,programs/develop/heed/heed,ASM,,user/heed/heed.asm,,/PROGRAMS/HEED.BIN /SYS/DEVELOP/HEED
 build/user-heliothryx/heliothryx.bin,programs/games/heliothryx/heliothryx,C,C,user/heliothryx/heliothryx.asm,user/heliothryx/core.inc,/KOLIBRIOS/GAMES/HELIOTHRYX /PROGRAMS/HELIOTHRYX.BIN
-build/user-hello/hello.bin,,,,user/hello/hello.asm,,/PROGRAMS/HELLO.BIN /SYS/HELLO
-build/user-httpdeflate/httpdeflate.bin,,,compiler output,user/httpdeflate/httpdeflate.asm,user/httpdeflate/core.inc,/KOLIBRIOS/DEVELOP/LIBRARIES/HTTP/EXAMPLES/DEFLATE /PROGRAMS/HTTPDEFLATE.BIN
-build/user-httpdeflate/httpdl.bin,,,compiler output,user/httpdeflate/get.asm,user/httpdeflate/core.inc,/KOLIBRIOS/DEVELOP/LIBRARIES/HTTP/EXAMPLES/GET /PROGRAMS/HTTPDL.BIN
+build/user-hello/hello.bin,,ASM,ASM,user/hello/hello.asm,,/PROGRAMS/HELLO.BIN /SYS/HELLO
+build/user-httpdeflate/httpdeflate.bin,,ASM,C,user/httpdeflate/httpdeflate.asm,user/httpdeflate/core.inc,/KOLIBRIOS/DEVELOP/LIBRARIES/HTTP/EXAMPLES/DEFLATE /PROGRAMS/HTTPDEFLATE.BIN
+build/user-httpdeflate/httpdl.bin,,ASM,C,user/httpdeflate/get.asm,user/httpdeflate/core.inc,/KOLIBRIOS/DEVELOP/LIBRARIES/HTTP/EXAMPLES/GET /PROGRAMS/HTTPDL.BIN
 build/user-httpget/httpget.bin,programs/network/httpget/httpget,ASM,,user/httpget/httpget.asm,,/PROGRAMS/HTTPGET.BIN /SYS/NETWORK/HTTPGET
-build/user-httppost/httppost.bin,,,compiler output,user/httppost/httppost.asm,user/httppost/core.inc,/KOLIBRIOS/DEVELOP/LIBRARIES/HTTP/EXAMPLES/POST /PROGRAMS/HTTPPOST.BIN
-build/user-hunter/hunter.bin,,,compiler output,user/hunter/hunter.asm,user/hunter/core.inc,/KOLIBRIOS/GAMES/HUNTER /PROGRAMS/HUNTER.BIN
+build/user-httppost/httppost.bin,,ASM,C,user/httppost/httppost.asm,user/httppost/core.inc,/KOLIBRIOS/DEVELOP/LIBRARIES/HTTP/EXAMPLES/POST /PROGRAMS/HTTPPOST.BIN
+build/user-hunter/hunter.bin,,ASM,C,user/hunter/hunter.asm,user/hunter/core.inc,/KOLIBRIOS/GAMES/HUNTER /PROGRAMS/HUNTER.BIN
 build/user-hwprobe/hwprobe.bin,,,,user/hwprobe/hwprobe.asm,,/PROGRAMS/HWPROBE.BIN
-build/user-icon/icon.bin,,,,user/icon/icon.asm,,/PROGRAMS/ICON.BIN /SYS/ICON
+build/user-icon/icon.bin,,ASM,ASM,user/icon/icon.asm,,/PROGRAMS/ICON.BIN /SYS/ICON
 build/user-icon_new/icon_new.bin,programs/system/icon_new/icon,ASM,,user/icon_new/icon_new.asm,,/PROGRAMS/ICON_NEW.BIN /SYS/@ICON
 build/user-iconedit/iconedit.bin,programs/cmm/iconedit/iconedit.com,C--,C--,user/iconedit/iconedit.asm,user/iconedit/core.inc,/PROGRAMS/ICONEDIT.BIN /SYS/MEDIA/ICONEDIT
 build/user-iconv/iconv.bin,,,compiler output,user/iconv/iconv.asm,user/iconv/core.inc,/PROGRAMS/ICONV.BIN /SYS/ICONV
 build/user-iconv/iconv.k64,,,compiler output,user/iconv/library.asm,user/iconv/library.inc,/LIB/ICONV.K64
 build/user-img_transform/img_transform.bin,programs/media/img_transform/img_transform,ASM,includes C,user/img_transform/img_transform.asm,user/img_transform/core.inc user/kiv/tiff.inc user/kiv/xbm.inc user/kiv/xcf.inc,/KOLIBRIOS/MEDIA/IMG_TRANSFORM /PROGRAMS/IMG_TRANSFORM.BIN
-build/user-imgedit/imgedit.bin,,,compiler output,user/imgedit/imgedit.asm,user/imgedit/core.inc,/KOLIBRIOS/MEDIA/IMGEDIT /PROGRAMS/IMGEDIT.BIN /SYS/MEDIA/IMGEDIT
+build/user-imgedit/imgedit.bin,,C--,C--,user/imgedit/imgedit.asm,user/imgedit/core.inc,/KOLIBRIOS/MEDIA/IMGEDIT /PROGRAMS/IMGEDIT.BIN /SYS/MEDIA/IMGEDIT
 build/user-imgf/imgf.bin,,,compiler output,user/imgf/imgf.asm,user/imgf/core.inc,/PROGRAMS/IMGF.BIN
 build/user-imgview/imgview.bin,,C++,C++,user/imgview/imgview.asm,user/imgview/core.inc,/PROGRAMS/IMGVIEW.BIN /SYS/IMGVIEW
-build/user-infinity_mixer/infinity_mixer.bin,,,,user/infinity_mixer/infinity_mixer.asm,,/PROGRAMS/INFINITY_MIXER.BIN
+build/user-infinity_mixer/infinity_mixer.bin,,ASM,ASM,user/infinity_mixer/infinity_mixer.asm,,/PROGRAMS/INFINITY_MIXER.BIN
 build/user-info3ds/info3ds.bin,programs/develop/info3ds/info3ds,ASM,includes C,user/info3ds/info3ds.asm,user/info3ds/core.inc user/info3ds/imports.inc,/KOLIBRIOS/3D/INFO3DS/INFO3DS /PROGRAMS/INFO3DS.BIN
 build/user-info3ds_u/info3ds_u.bin,programs/develop/info3ds/info3ds_u,ASM,includes C,user/info3ds_u/info3ds_u.asm,user/info3ds/core.inc user/info3ds/imports.inc,/KOLIBRIOS/3D/INFO3DS/INFO3DS_U /PROGRAMS/INFO3DS_U.BIN
-build/user-inputbox/inputbox.bin,,,compiler output,user/inputbox/inputbox.asm,user/inputbox/client.inc,/PROGRAMS/INPUTBOX.BIN /SYS/INPUTBOX
+build/user-inputbox/inputbox.bin,,C,C,user/inputbox/inputbox.asm,user/inputbox/client.inc,/PROGRAMS/INPUTBOX.BIN /SYS/INPUTBOX
 build/user-inputbox/inputbox.k64,,,compiler output,user/inputbox/library.asm,user/inputbox/library.inc,/LIB/INPUTBOX.K64
 build/user-invaders/invaders.bin,programs/games/invaders/invaders,ASM,includes C,user/invaders/invaders.asm,user/invaders/core.inc,/KOLIBRIOS/GAMES/INVADERS /PROGRAMS/INVADERS.BIN
-build/user-ipc/ipc.bin,,,,user/ipc/ipc.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/IPC /PROGRAMS/IPC.BIN
-build/user-ir/ir.bin,,,,user/ir/ir.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/IR /PROGRAMS/IR.BIN
+build/user-ipc/ipc.bin,,ASM,ASM,user/ipc/ipc.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/IPC /PROGRAMS/IPC.BIN
+build/user-ir/ir.bin,,ASM,ASM,user/ir/ir.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/IR /PROGRAMS/IR.BIN
 build/user-ircc/ircc.bin,programs/network/ircc/ircc,ASM,includes C,user/ircc/ircc.asm,user/ircc/core.inc,/PROGRAMS/IRCC.BIN /SYS/NETWORK/IRCC
-build/user-jpegview/jpegview.bin,,,,user/jpegview/jpegview.asm,,/PROGRAMS/JPEGVIEW.BIN /SYS/JPEGVIEW
+build/user-jpegview/jpegview.bin,,ASM,ASM,user/jpegview/jpegview.asm,,/PROGRAMS/JPEGVIEW.BIN /SYS/JPEGVIEW
 build/user-jumpbump/jumpbump.bin,,?,C--,user/jumpbump/jumpbump.asm,user/jumpbump/core.inc,/KOLIBRIOS/GAMES/JUMPBUMP/JUMPBUMP.KEX /PROGRAMS/JUMPBUMP.BIN
 build/user-kbd/kbd.bin,programs/testing/kbd/kbd,ASM,,user/kbd/kbd.asm,,/PROGRAMS/KBD.BIN /SYS/KBD
-build/user-kernprobe/kernprobe.bin,,,compiler output,user/kernprobe/kernprobe.asm,user/kernprobe/core.inc,/PROGRAMS/KERNPROBE.BIN
-build/user-keyascii/keyascii.bin,,,,user/keyascii/keyascii.asm,,/PROGRAMS/KEYASCII.BIN
-build/user-keybi/keybi.bin,,,,user/keybi/keybi.asm,,/PROGRAMS/KEYBI.BIN
-build/user-keyzxtst/keyzxtst.bin,,,,user/keyzxtst/keyzxtst.asm,,/KOLIBRIOS/EMUL/E80/UTILS/KEYZXTST /PROGRAMS/KEYZXTST.BIN
+build/user-kernprobe/kernprobe.bin,,C--,C--,user/kernprobe/kernprobe.asm,user/kernprobe/core.inc,/PROGRAMS/KERNPROBE.BIN
+build/user-keyascii/keyascii.bin,,ASM,ASM,user/keyascii/keyascii.asm,,/PROGRAMS/KEYASCII.BIN
+build/user-keybi/keybi.bin,,ASM,ASM,user/keybi/keybi.asm,,/PROGRAMS/KEYBI.BIN
+build/user-keyzxtst/keyzxtst.bin,,ASM,ASM,user/keyzxtst/keyzxtst.asm,,/KOLIBRIOS/EMUL/E80/UTILS/KEYZXTST /PROGRAMS/KEYZXTST.BIN
 build/user-kfar/kfar.bin,programs/fs/kfar/kfar,ASM,includes C,user/kfar/kfar.asm,user/kfar/core.inc,/PROGRAMS/KFAR.BIN /SYS/File Managers/KFAR
 build/user-kfm/kfm.bin,programs/fs/kfm/kfm,ASM,includes C,user/kfm/kfm.asm,user/kfm/core.inc,/KOLIBRIOS/UTILS/KFM/KFM /PROGRAMS/KFM.BIN
 build/user-kfm2/kfm2.bin,programs/cmm/misc/kfm2.com,C--,C--,user/kfm2/kfm2.asm,user/kfm2/core.inc user/kfm2/large.inc,/PROGRAMS/KFM2.BIN /SYS/File Managers/KFM2
@@ -270,13 +270,13 @@ build/user-klavisha/klavisha.bin,programs/games/klavisha/klavisha,ASM,includes C
 build/user-kmatrix/kmatrix.bin,programs/demos/kmatrix/kmatrix,C,C,user/kmatrix/kmatrix.asm,user/kmatrix/native.inc,/KOLIBRIOS/DEMOS/KMATRIX /PROGRAMS/KMATRIX.BIN
 build/user-knight/knight.bin,,,compiler output,user/knight/knight.asm,user/knight/core.inc,/KOLIBRIOS/GAMES/KNIGHT /PROGRAMS/KNIGHT.BIN
 build/user-kobra/kobra.bin,,C,C,user/kobra/kobra.asm,user/kobra/core.inc,/KOBRA/KOBRA.KEX /PROGRAMS/KOBRA.BIN
-build/user-kol_f_edit/kol_f_edit.bin,,,compiler output,user/kol_f_edit/kol_f_edit.asm,user/kol_f_edit/core.inc,/KOLIBRIOS/DEVELOP/KOL_F_EDIT/KOL_F_EDIT /PROGRAMS/KOL_F_EDIT.BIN
+build/user-kol_f_edit/kol_f_edit.bin,,ASM,C--,user/kol_f_edit/kol_f_edit.asm,user/kol_f_edit/core.inc,/KOLIBRIOS/DEVELOP/KOL_F_EDIT/KOL_F_EDIT /PROGRAMS/KOL_F_EDIT.BIN
 build/user-koldbg/koldbg.bin,programs/develop/koldbg/koldbg,ASM,includes C,user/koldbg/koldbg.asm,user/koldbg/native.inc,/KOLIBRIOS/DEVELOP/KOLDBG /PROGRAMS/KOLDBG.BIN
 build/user-kosilka/kosilka.bin,programs/games/kosilka/kosilka,C++,C++,user/kosilka/kosilka.asm,user/kosilka/core.inc,/PROGRAMS/KOSILKA.BIN /SYS/GAMES/KOSILKA
-build/user-kox/kox.bin,,,,user/kox/kox.asm,,/KOLIBRIOS/GAMES/KOX /PROGRAMS/KOX.BIN
+build/user-kox/kox.bin,,ASM,ASM,user/kox/kox.asm,,/KOLIBRIOS/GAMES/KOX /PROGRAMS/KOX.BIN
 build/user-kpack/kpack.bin,programs/other/kpack/kpack,ASM,includes C,user/kpack/kpack.asm,user/kpack/client.inc user/kpack/decode.inc user/kpack/encode.inc,/PROGRAMS/KPACK.BIN /SYS/KPACK
 build/user-kpackl/kpackl.bin,,C,C,user/kpackl/kpackl.asm,user/kpack/encode.inc user/kpackl/cli.inc user/kpackl/loader.inc,/PROGRAMS/KPACKL.BIN /SYS/DEVELOP/KPACKL
-build/user-kpm/kpm.bin,,,compiler output,user/kpm/kpm.asm,user/kpm/kpm.inc,/PROGRAMS/KPM.BIN /SYS/KPM
+build/user-kpm/kpm.bin,,C/C++,C,user/kpm/kpm.asm,user/kpm/kpm.inc,/PROGRAMS/KPM.BIN /SYS/KPM
 build/user-kruler/kruler.bin,programs/other/kruler/kruler,ASM,,user/kruler/kruler.asm,,/KOLIBRIOS/UTILS/KRULER /PROGRAMS/KRULER.BIN
 build/user-ktcc/as.bin,,C (GNU),C (KTCC),user/ktcc/ktcc.asm,user/ktcc/core.inc,/PROGRAMS/AS.BIN /SYS/DEVELOP/AS
 build/user-ktcc/crt0.o,,,,user/ktcc/fasm/crt0.asm,,/KOLIBRIOS/DEVELOP/TCC/LIB/CRT0.O
@@ -319,10 +319,10 @@ build/user-ktcc/ssl_client1.bin,,C,C,user/ktcc/mbedtls/ssl_client1.inc,user/ktcc
 build/user-ktcc/tiny.o,,,,user/ktcc/fasm/tiny.asm,,/KOLIBRIOS/DEVELOP/TCC/LIB/TINY.O
 build/user-ktcc/tinycc.bin,,C,C,user/ktcc/tinycc.asm,user/ktcc/tinycc.asm user/ktcc/tinycc.inc,/KOLIBRIOS/DEVELOP/TCC/TINYCC.BIN /PROGRAMS/TINYCC.BIN /SYS/DEVELOP/TINYCC
 build/user-ktcc/tlsloop.bin,,,C,user/ktcc/mbedtls/tlsloop.inc,user/ktcc/mbedtls/tlsloop.inc,/KOLIBRIOS/DEVELOP/TCC/MBEDTLS/TLSLOOP.BIN
-build/user-kterm/kterm.bin,programs/other/kterm/kterm,?,C,user/kterm/kterm.asm,user/kterm/core.inc,/KOLIBRIOS/UTILS/KTERM/KTERM /PROGRAMS/KTERM.BIN
+build/user-kterm/kterm.bin,programs/other/kterm/kterm,ASM,C,user/kterm/kterm.asm,user/kterm/core.inc,/KOLIBRIOS/UTILS/KTERM/KTERM /PROGRAMS/KTERM.BIN
 build/user-lasertank/lasertank.bin,programs/games/LaserTank/LaserTank,C++,C++,user/lasertank/lasertank.asm,user/lasertank/core.inc,/KOLIBRIOS/GAMES/LASERTANK/LASERTANK /PROGRAMS/LASERTANK.BIN
-build/user-latency/latency.bin,,,,user/latency/latency.asm,,/DEVELOP/LATENCY /PROGRAMS/LATENCY.BIN
-build/user-launch/launch.bin,,,compiler output,user/launch/launch.asm,user/launch/core.inc,/PROGRAMS/LAUNCH.BIN /SYS/LAUNCH
+build/user-latency/latency.bin,,ASM,ASM,user/latency/latency.asm,,/DEVELOP/LATENCY /PROGRAMS/LATENCY.BIN
+build/user-launch/launch.bin,,ASM,C,user/launch/launch.asm,user/launch/core.inc,/PROGRAMS/LAUNCH.BIN /SYS/LAUNCH
 build/user-launcher/launcher.bin,programs/system/launcher/launcher,ASM,,user/launcher/launcher.asm,,/PROGRAMS/LAUNCHER.BIN /SYS/LAUNCHER
 build/user-libcrash/libcrash.k64,,,compiler output,user/libcrash/library.asm,user/libcrash/library.inc,/LIB/LIBCRASH.K64
 build/user-libgfx/libgfx.k64,,,compiler output,user/libgfx/libgfx.asm,user/libgfx/libgfx.inc,/LIB/LIBGFX.K64
@@ -339,48 +339,48 @@ build/user-libs-v2/du.bin,,,compiler output,user/libs-v2/du.asm,user/libs-v2/du.
 build/user-libs-v2/fs.k64,,,compiler output,user/libs-v2/fs.asm,user/libs-v2/fs.inc,/LIB/FS.K64
 build/user-libs-v2/library.k64,,,compiler output,user/libs-v2/library.asm,user/libs-v2/library.inc,/LIB/LIBRARY.K64
 build/user-libs-v2/uniq.bin,,,compiler output,user/libs-v2/uniq.asm,user/libs-v2/uniq.inc,/PROGRAMS/UNIQ.BIN /SYS/UNIQ
-build/user-libunicode/unicode.bin,,,,user/libunicode/unicode.asm,,/PROGRAMS/UNICODE.BIN /SYS/UNICODE
+build/user-libunicode/unicode.bin,,ASM,ASM,user/libunicode/unicode.asm,,/PROGRAMS/UNICODE.BIN /SYS/UNICODE
 build/user-libunicode/unicode.k64,,,,user/libunicode/libunicode.asm,,/LIB/UNICODE.K64
-build/user-life/life.bin,,,,user/life/life.asm,,/DEMOS/LIFE /PROGRAMS/LIFE.BIN
+build/user-life/life.bin,,ASM,ASM,user/life/life.asm,,/DEMOS/LIFE /PROGRAMS/LIFE.BIN
 build/user-life2/life2.bin,,C++/ASM,C++/ASM,user/life2/life2.asm,user/life2/core.inc user/life2/sse2.inc,/KOLIBRIOS/DEMOS/LIFE2 /PROGRAMS/LIFE2.BIN
 build/user-life3/life3.bin,programs/games/life3/life3,ASM,includes C,user/life3/life3.asm,user/life3/core.inc,/KOLIBRIOS/DEMOS/LIFE3 /PROGRAMS/LIFE3.BIN
-build/user-lights/lights.bin,,,,user/lights/lights.asm,,/PROGRAMS/LIGHTS.BIN
+build/user-lights/lights.bin,,ASM,ASM,user/lights/lights.asm,,/PROGRAMS/LIGHTS.BIN
 build/user-lines/lines.bin,programs/games/lines/lines,ASM,includes C,user/lines/lines.asm,user/lines/core.inc,/PROGRAMS/LINES.BIN /SYS/GAMES/LINES
-build/user-lisp/lisp.bin,,,compiler output,user/lisp/lisp.asm,user/lisp/core.inc,/PROGRAMS/LISP.BIN
+build/user-lisp/lisp.bin,,C--,C--,user/lisp/lisp.asm,user/lisp/core.inc,/PROGRAMS/LISP.BIN
 build/user-listplay/listplay.bin,programs/media/listplay/listplay,ASM,includes C,user/listplay/listplay.asm,user/ac97snd/core.inc,/PROGRAMS/LISTPLAY.BIN /SYS/MEDIA/LISTPLAY
-build/user-liza/liza.bin,,,compiler output,user/liza/liza.asm,user/liza/core.inc,/PROGRAMS/LIZA.BIN /SYS/NETWORK/LIZA
+build/user-liza/liza.bin,,C--,C--,user/liza/liza.asm,user/liza/core.inc,/PROGRAMS/LIZA.BIN /SYS/NETWORK/LIZA
 build/user-lmenu/lmenu.bin,programs/cmm/menu/menu.com,C--,C--,user/lmenu/lmenu.asm,user/lmenu/core.inc,/SYS/DEVELOP/MENU
 build/user-loaddrv/loaddrv.bin,programs/system/loaddrv/loaddrv,ASM,,user/loaddrv/loaddrv.asm,,/PROGRAMS/LOADDRV.BIN /SYS/LOADDRV
 build/user-lod/lod.bin,programs/fs/lod/lod,ASM,,user/lod/lod.asm,,/PROGRAMS/LOD.BIN /SYS/LOD
-build/user-log_el/log_el.bin,,,compiler output,user/log_el/log_el.asm,user/log_el/core.inc,/KOLIBRIOS/MEDIA/LOG_EL/LOG_EL /PROGRAMS/LOG_EL.BIN
-build/user-loggroups/loggroups.bin,,,,user/loggroups/loggroups.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/LOGGROUPS /PROGRAMS/LOGGROUPS.BIN
+build/user-log_el/log_el.bin,,ASM,C,user/log_el/log_el.asm,user/log_el/core.inc,/KOLIBRIOS/MEDIA/LOG_EL/LOG_EL /PROGRAMS/LOG_EL.BIN
+build/user-loggroups/loggroups.bin,,ASM,ASM,user/loggroups/loggroups.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/LOGGROUPS /PROGRAMS/LOGGROUPS.BIN
 build/user-lrl/lrl.bin,,Pascal,C--,user/lrl/lrl.asm,user/lrl/core.inc,/KOLIBRIOS/GAMES/LRL/LRL /PROGRAMS/LRL.BIN
 build/user-lua/lua.bin,,C,C,user/lua/lua.asm,user/lua/core.inc,/KOLIBRIOS/DEVELOP/LUA/LUA /PROGRAMS/LUA.BIN
 build/user-lua/luac.bin,,C,C,user/lua/luac.asm,user/lua/core.inc,/KOLIBRIOS/DEVELOP/LUA/LUAC /PROGRAMS/LUAC.BIN
-build/user-luhna/luhna.bin,,,,user/luhna/luhna.asm,,/KOLIBRIOS/OTHER/LUHNA /PROGRAMS/LUHNA.BIN
+build/user-luhna/luhna.bin,,ASM,ASM,user/luhna/luhna.asm,,/KOLIBRIOS/OTHER/LUHNA /PROGRAMS/LUHNA.BIN
 build/user-madmouse/madmouse.bin,programs/other/madmouse/madmouse,ASM,,user/madmouse/madmouse.asm,,/PROGRAMS/MADMOUSE.BIN /SYS/MADMOUSE
 build/user-magnify/magnify.bin,programs/system/magnify/magnify,ASM,,user/magnify/magnify.asm,,/PROGRAMS/MAGNIFY.BIN /SYS/MAGNIFY
 build/user-man2html/man2html.bin,programs/other/man2html/man2html,C,C,user/man2html/man2html.asm,user/man2html/core.inc,/KOLIBRIOS/UTILS/MAN2HTML /PROGRAMS/MAN2HTML.BIN
 build/user-marble/marble.bin,programs/games/marblematch3/marblematch3,C,C,user/marble/marble.asm,user/marble/core.inc,/KOLIBRIOS/GAMES/MARBLEMATCH3 /PROGRAMS/MARBLE.BIN
 build/user-marblematch3/marblematch3.bin,,C (alternate),C--,user/marblematch3/marblematch3.asm,user/marblematch3/core.inc,/PROGRAMS/MARBLEMATCH3.BIN
 build/user-mblocks/mblocks.bin,programs/cmm/misc/mblocks.com,C--,C--+ASM,user/mblocks/mblocks.asm,user/mblocks/core.inc,/PROGRAMS/MBLOCKS.BIN /SYS/GAMES/MBLOCKS
-build/user-mcities/mcities.bin,,,compiler output,user/mcities/mcities.asm,user/mcities/core.inc,/KOLIBRIOS/GAMES/MCITIES /PROGRAMS/MCITIES.BIN
+build/user-mcities/mcities.bin,,C,C,user/mcities/mcities.asm,user/mcities/core.inc,/KOLIBRIOS/GAMES/MCITIES /PROGRAMS/MCITIES.BIN
 build/user-md2view/md2view.bin,,,compiler output,user/md2view/md2view.asm,user/md2view/core.inc user/md2view/imports.inc,/KOLIBRIOS/3D/MD2VIEW/MD2VIEW /PROGRAMS/MD2VIEW.BIN
-build/user-meforth/meforth.bin,,,compiler output,user/meforth/meforth.asm,user/meforth/core.inc,/KOLIBRIOS/DEVELOP/MEFORTH/MEFORTH /PROGRAMS/MEFORTH.BIN
+build/user-meforth/meforth.bin,,ASM,C--,user/meforth/meforth.asm,user/meforth/core.inc,/KOLIBRIOS/DEVELOP/MEFORTH/MEFORTH /PROGRAMS/MEFORTH.BIN
 build/user-megamaze/megamaze.bin,programs/games/megamaze/megamaze,ASM,,user/megamaze/megamaze.asm,user/megamaze/game.inc,/KOLIBRIOS/GAMES/MEGAMAZE /PROGRAMS/MEGAMAZE.BIN
 build/user-menu/menu.bin,programs/system/menu/menu,ASM,includes C,user/menu/menu.asm,user/menu/native.inc,/PROGRAMS/MENU.BIN /SYS/@MENU
-build/user-mfar/mfar.bin,,,compiler output,user/mfar/mfar.asm,user/mfar/core.inc,/PROGRAMS/MFAR.BIN /SYS/MFAR
+build/user-mfar/mfar.bin,,ASM,C--,user/mfar/mfar.asm,user/mfar/core.inc,/PROGRAMS/MFAR.BIN /SYS/MFAR
 build/user-mgb/mgb.bin,programs/testing/mgb/mgb,ASM,includes C,user/mgb/mgb.asm,user/mgb/core.inc,/KOLIBRIOS/UTILS/MGB /PROGRAMS/MGB.BIN /SYS/MGB
-build/user-mhc/mhc.bin,,,,user/mhc/mhc.asm,user/mhc/loops.inc,/PROGRAMS/MHC.BIN /SYS/MHC
+build/user-mhc/mhc.bin,,ASM,ASM,user/mhc/mhc.asm,user/mhc/loops.inc,/PROGRAMS/MHC.BIN /SYS/MHC
 build/user-midamp/midamp.bin,programs/media/midamp/midamp,ASM,includes C,user/midamp/midamp.asm,user/midamp/core.inc,/PROGRAMS/MIDAMP.BIN /SYS/MEDIA/MIDAMP
-build/user-midiplay/midiplay.bin,,,,user/midiplay/midiplay.asm,,/PROGRAMS/MIDIPLAY.BIN
-build/user-min/min.bin,,,,user/min/min.asm,,/PROGRAMS/MIN.BIN /SYS/MIN
+build/user-midiplay/midiplay.bin,,ASM,ASM,user/midiplay/midiplay.asm,,/PROGRAMS/MIDIPLAY.BIN
+build/user-min/min.bin,,ASM,ASM,user/min/min.asm,,/PROGRAMS/MIN.BIN /SYS/MIN
 build/user-mine/mine.bin,programs/games/mine/mine,C--,C--,user/mine/mine.asm,user/mine/core.inc,/PROGRAMS/MINE.BIN /SYS/GAMES/MINE
 build/user-minimp3/minimp3.bin,,,compiler output,user/minimp3/minimp3.asm,user/dr_flac/player.inc user/minimp3/player.inc user/stb_vorbis/player.inc,/PROGRAMS/MINIMP3.BIN /SYS/MEDIA/MINIMP3
 build/user-minimp3/minimp3.k64,,,compiler output,user/minimp3/library.asm,user/minimp3/library.inc,/LIB/MINIMP3.K64
 build/user-miniunz/miniunz.bin,programs/fs/minizip/miniunz,C,C+ASM,user/miniunz/miniunz.asm,user/miniunz/core.inc user/miniunz/driver.inc,/KOLIBRIOS/UTILS/MINIZIP/MINIUNZ /PROGRAMS/MINIUNZ.BIN /SYS/MINIUNZ
 build/user-minizip/minizip.bin,programs/fs/minizip/minizip,C,C,user/minizip/minizip.asm,user/minizip/core.inc,/KOLIBRIOS/UTILS/MINIZIP/MINIZIP /PROGRAMS/MINIZIP.BIN
-build/user-mixer/mixer.bin,,,,user/mixer/mixer.asm,,/PROGRAMS/MIXER.BIN /SYS/MEDIA/MIXER
+build/user-mixer/mixer.bin,,ASM,ASM,user/mixer/mixer.asm,,/PROGRAMS/MIXER.BIN /SYS/MEDIA/MIXER
 build/user-mos3de/mos3de.bin,programs/demos/mos3de/mos3de,ASM,includes C,user/mos3de/mos3de.asm,user/mos3de/native.inc,/KOLIBRIOS/3D/MOS3DE /PROGRAMS/MOS3DE.BIN
 build/user-mousecfg/mousecfg.bin,programs/cmm/mousecfg/mousecfg.com,C--,C--,user/mousecfg/mousecfg.asm,user/mousecfg/core.inc,/PROGRAMS/MOUSECFG.BIN /SYS/MOUSECFG
 build/user-mousemul/mousemul.bin,programs/system/mousemul/mousemul,ASM,,user/mousemul/mousemul.asm,,/PROGRAMS/MOUSEMUL.BIN /SYS/MOUSEMUL
@@ -388,117 +388,117 @@ build/user-mousepos/mousepos.bin,programs/other/mousepos/mousepos,ASM,,user/mous
 build/user-movback/movback.bin,programs/demos/movback/movback,ASM,,user/movback/movback.asm,,/PROGRAMS/MOVBACK.BIN /SYS/DEMOS/MOVBACK
 build/user-mp3info/mp3info.bin,programs/media/mp3info/mp3info,ASM,includes C,user/mp3info/mp3info.asm,user/mp3info/core.inc,/PROGRAMS/MP3INFO.BIN /SYS/MEDIA/MP3INFO
 build/user-msgbox/msgbox.k64,,,compiler output,user/msgbox/library.asm,user/msgbox/library.inc,/LIB/MSGBOX.K64
-build/user-msgbox/use_mb.bin,,,compiler output,user/msgbox/use_mb.asm,user/msgbox/client.inc,/PROGRAMS/USE_MB.BIN /SYS/USE_MB
+build/user-msgbox/use_mb.bin,,ASM,C,user/msgbox/use_mb.asm,user/msgbox/client.inc,/PROGRAMS/USE_MB.BIN /SYS/USE_MB
 build/user-msquare/msquare.bin,programs/games/MSquare/MSquare,ASM,,user/msquare/msquare.asm,,/PROGRAMS/MSQUARE.BIN /SYS/GAMES/MSQUARE
 build/user-mstate/mstate.bin,programs/develop/mstate/mstate,ASM,,user/mstate/mstate.asm,,/PROGRAMS/MSTATE.BIN /SYS/DEVELOP/MSTATE
 build/user-mtdbg/mtdbg.bin,programs/develop/mtdbg/mtdbg,ASM,includes C,user/mtdbg/mtdbg.asm,user/mtdbg/native.inc,/PROGRAMS/MTDBG.BIN /SYS/DEVELOP/MTDBG
-build/user-mv/mv.bin,,,,user/mv/mv.asm,,/PROGRAMS/MV.BIN
+build/user-mv/mv.bin,,ASM,ASM,user/mv/mv.asm,,/PROGRAMS/MV.BIN
 build/user-mykey/mykey.bin,programs/system/MyKey/MyKey,ASM,,user/mykey/mykey.asm,,/PROGRAMS/MYKEY.BIN /SYS/MYKEY
 build/user-netcfg/netcfg.bin,programs/network/netcfg/netcfg,ASM,,user/netcfg/netcfg.asm,,/PROGRAMS/NETCFG.BIN /SYS/NETWORK/NETCFG
 build/user-netstat/netstat.bin,programs/network/netstat/netstat,ASM,,user/netstat/netstat.asm,,/PROGRAMS/NETSTAT.BIN /SYS/NETWORK/NETSTAT
 build/user-netsurf/netsurf.bin,programs/network/netsurf/netsurf,ASM,,user/netsurf/netsurf.asm,,/PROGRAMS/NETSURF.BIN /SYS/NETWORK/NETSURF
-build/user-network/lookup.bin,,,compiler output,user/network/lookup.asm,user/network/lookup.inc,/KOLIBRIOS/DEVELOP/EXAMPLES/NSLOOKUP /PROGRAMS/LOOKUP.BIN
+build/user-network/lookup.bin,,ASM,C,user/network/lookup.asm,user/network/lookup.inc,/KOLIBRIOS/DEVELOP/EXAMPLES/NSLOOKUP /PROGRAMS/LOOKUP.BIN
 build/user-network/network.k64,,,compiler output,user/network/network.asm,user/network/network.inc,/LIB/NETWORK.K64
-build/user-newfract/newfract.bin,,,,user/newfract/newfract.asm,,/DEMOS/NEWFRACT /PROGRAMS/NEWFRACT.BIN /SYS/DEMOS/NEWFRACT
-build/user-nextinst/nextinst.bin,,,compiler output,user/nextinst/nextinst.asm,user/nextinst/core.inc,/KOLIBRIOS/KOLIBRINEXT/INSTALL.KEX /PROGRAMS/NEXTINST.BIN
+build/user-newfract/newfract.bin,,ASM,ASM,user/newfract/newfract.asm,,/DEMOS/NEWFRACT /PROGRAMS/NEWFRACT.BIN /SYS/DEMOS/NEWFRACT
+build/user-nextinst/nextinst.bin,,C--,C--,user/nextinst/nextinst.asm,user/nextinst/core.inc,/KOLIBRIOS/KOLIBRINEXT/INSTALL.KEX /PROGRAMS/NEXTINST.BIN
 build/user-nnp/nnp.k64,,,compiler output,user/nnp/library.asm,user/nnp/library.inc,/LIB/NNP.K64
-build/user-nnp/nnp_points.bin,,,compiler output,user/nnp/nnp_points.asm,user/nnp/core.inc,/KOLIBRIOS/DEVELOP/LIBRARIES/NNP/EXAMPLES/NNP_POINTS /PROGRAMS/NNP_POINTS.BIN
+build/user-nnp/nnp_points.bin,,ASM,C,user/nnp/nnp_points.asm,user/nnp/core.inc,/KOLIBRIOS/DEVELOP/LIBRARIES/NNP/EXAMPLES/NNP_POINTS /PROGRAMS/NNP_POINTS.BIN
 build/user-notes/notes.bin,programs/cmm/notes/notes.com,C--,C--,user/notes/notes.asm,user/notes/core.inc,/KOLIBRIOS/UTILS/NOTES /PROGRAMS/NOTES.BIN
 build/user-notify/notify.bin,programs/system/notify3/notify,ASM,,user/notify/notify.asm,,/PROGRAMS/@NOTIFY.BIN /SYS/@NOTIFY
-build/user-notify/test_ctrl.bin,,,,user/notify/test_ctrl.asm,,/KOLIBRIOS/SYSTEM/NOTIFY3/TEST_CTRL /PROGRAMS/TEST_CTRL.BIN
+build/user-notify/test_ctrl.bin,,ASM,ASM,user/notify/test_ctrl.asm,,/KOLIBRIOS/SYSTEM/NOTIFY3/TEST_CTRL /PROGRAMS/TEST_CTRL.BIN
 build/user-nsider/nsider.bin,programs/games/nsider/nsider,C,C,user/nsider/nsider.asm,user/nsider/core.inc,/KOLIBRIOS/GAMES/NSIDER /PROGRAMS/NSIDER.BIN
-build/user-nsinstall/nsinstall.bin,,,,user/nsinstall/nsinstall.asm,,/PROGRAMS/NSINSTALL.BIN /SYS/NETWORK/NSINSTALL
+build/user-nsinstall/nsinstall.bin,,ASM,ASM,user/nsinstall/nsinstall.asm,,/PROGRAMS/NSINSTALL.BIN /SYS/NETWORK/NSINSTALL
 build/user-nslookup/nslookup.bin,programs/network/nslookup/nslookup,ASM,,user/nslookup/nslookup.asm,,/PROGRAMS/NSLOOKUP.BIN /SYS/NETWORK/NSLOOKUP
 build/user-numbers/numbers.bin,programs/games/FindNumbers/FindNumbers,C--,C--,user/numbers/numbers.asm,user/numbers/core.inc,/PROGRAMS/NUMBERS.BIN /SYS/GAMES/NUMBERS
-build/user-numcalc/numcalc.bin,,,,user/numcalc/numcalc.asm,,/PROGRAMS/NUMCALC.BIN /SYS/@NUMCALC
-build/user-nupogodi/nupogodi.bin,,,compiler output,user/nupogodi/nupogodi.asm,user/nupogodi/core.inc,/KOLIBRIOS/GAMES/NUPOGODI /PROGRAMS/NUPOGODI.BIN
+build/user-numcalc/numcalc.bin,,ASM,ASM,user/numcalc/numcalc.asm,,/PROGRAMS/NUMCALC.BIN /SYS/@NUMCALC
+build/user-nupogodi/nupogodi.bin,,ASM,C--,user/nupogodi/nupogodi.asm,user/nupogodi/core.inc,/KOLIBRIOS/GAMES/NUPOGODI /PROGRAMS/NUPOGODI.BIN
 build/user-ob07/ob07.bin,,Oberon-07,Oberon-07,user/ob07/ob07.asm,,/KOLIBRIOS/DEVELOP/OBERON07/COMPILER.KEX /PROGRAMS/OB07.BIN
 build/user-obj2def/obj2def.bin,,C,C,user/obj2def/obj2def.asm,user/obj2def/core.inc,/PROGRAMS/OBJ2DEF.BIN /SYS/DEVELOP/OBJ2DEF
 build/user-objconv/objconv.bin,programs/develop/objconv/objconv,C++,C++,user/objconv/objconv.asm,user/objconv/core.inc,/KOLIBRIOS/DEVELOP/UTILS/OBJCONV /PROGRAMS/OBJCONV.BIN
 build/user-objcopy/objcopy.bin,,C (GNU),C,user/objcopy/objcopy.asm,user/objcopy/core.inc,/PROGRAMS/OBJCOPY.BIN /SYS/DEVELOP/OBJCOPY
 build/user-open/open.bin,programs/system/open/open,ASM,,user/open/open.asm,,/PROGRAMS/OPEN.BIN /SYS/@OPEN
-build/user-optionbox/optionbox.bin,,,,user/optionbox/optionbox.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/OPTIONBOX /PROGRAMS/OPTIONBOX.BIN
+build/user-optionbox/optionbox.bin,,ASM,ASM,user/optionbox/optionbox.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/OPTIONBOX /PROGRAMS/OPTIONBOX.BIN
 build/user-osupdate/osupdate.bin,programs/cmm/misc/osupdate.com,C--,C--,user/osupdate/osupdate.asm,user/osupdate/core.inc user/osupdate/sha.inc,/KOLIBRIOS/UTILS/OSUPDATE /PROGRAMS/OSUPDATE.BIN
-build/user-paint/paint.bin,,,compiler output,user/paint/paint.asm,user/paint/core.inc,/KOLIBRIOS/MEDIA/PAINT /PROGRAMS/PAINT.BIN
+build/user-paint/paint.bin,,ASM,C,user/paint/paint.asm,user/paint/core.inc,/KOLIBRIOS/MEDIA/PAINT /PROGRAMS/PAINT.BIN
 build/user-palitra/palitra.bin,programs/media/palitra/palitra,ASM,,user/palitra/palitra.asm,,/PROGRAMS/PALITRA.BIN /SYS/MEDIA/PALITRA
-build/user-param/param.bin,,,,user/param/param.asm,,/PROGRAMS/PARAM.BIN /SYS/PARAM
+build/user-param/param.bin,,ASM,ASM,user/param/param.asm,,/PROGRAMS/PARAM.BIN /SYS/PARAM
 build/user-passwordgen/passwordgen.bin,programs/other/PasswordGen/passwordgen,C,C,user/passwordgen/passwordgen.asm,user/passwordgen/core.inc,/KOLIBRIOS/UTILS/PASSWORDGEN /PROGRAMS/PASSWORDGEN.BIN
 build/user-pasta/pasta.bin,programs/network/pasta/pasta,ASM,,user/pasta/pasta.asm,,/PROGRAMS/PASTA.BIN /SYS/NETWORK/PASTA /SYS/PASTA
 build/user-pcidev/pcidev.bin,programs/testing/pcidev/PCIDEV,ASM,,user/pcidev/pcidev.asm,,/PROGRAMS/PCIDEV.BIN /SYS/PCIDEV
 build/user-pe2kos/pe2kos.bin,,C++,C++,user/pe2kos/pe2kos.asm,user/pe2kos/core.inc,/PROGRAMS/PE2KOS.BIN /SYS/DEVELOP/PE2KOS
 build/user-period/period.bin,programs/other/period/period,ASM,,user/period/period.asm,,/KOLIBRIOS/UTILS/PERIOD /PROGRAMS/PERIOD.BIN
-build/user-personal/personal.bin,,,,user/personal/personal.asm,user/personal/table.inc,/KOLIBRIOS/UTILS/PERSONAL /PROGRAMS/PERSONAL.BIN
+build/user-personal/personal.bin,,ASM,ASM,user/personal/personal.asm,user/personal/table.inc,/KOLIBRIOS/UTILS/PERSONAL /PROGRAMS/PERSONAL.BIN
 build/user-phenix/phenix.bin,programs/games/phenix/phenix,ASM,,user/phenix/phenix.asm,user/phenix/game.inc,/KOLIBRIOS/GAMES/PHENIX /PROGRAMS/PHENIX.BIN
 build/user-piano/piano.bin,programs/media/piano/piano,ASM,,user/piano/piano.asm,,/PROGRAMS/PIANO.BIN /SYS/MEDIA/PIANO
-build/user-pic4/pic4.bin,,,compiler output,user/pic4/pic4.asm,user/pic4/core.inc,/KOLIBRIOS/MEDIA/PIC4 /PROGRAMS/PIC4.BIN
+build/user-pic4/pic4.bin,,ASM,C,user/pic4/pic4.asm,user/pic4/core.inc,/KOLIBRIOS/MEDIA/PIC4 /PROGRAMS/PIC4.BIN
 build/user-ping/ping.bin,programs/network/ping/ping,ASM,includes C,user/ping/ping.asm,user/ping/core.inc,/PROGRAMS/PING.BIN /SYS/NETWORK/PING
 build/user-pipes/pipes.bin,programs/games/pipes/pipes,ASM,,user/pipes/pipes.asm,,/PROGRAMS/PIPES.BIN /SYS/GAMES/PIPES
 build/user-pipet/classic.bin,programs/other/pipet/pipet,ASM,,user/pipet/classic.asm,,/SYS/DEVELOP/PIPET
-build/user-pipet/pipet.bin,,,compiler output,user/pipet/pipet.asm,user/pipet/core.inc,/PROGRAMS/PIPET.BIN
-build/user-piton/piton.bin,,,compiler output,user/piton/piton.asm,user/piton/core.inc,/PROGRAMS/PITON.BIN /SYS/PITON
+build/user-pipet/pipet.bin,,C--,C--,user/pipet/pipet.asm,user/pipet/core.inc,/PROGRAMS/PIPET.BIN
+build/user-piton/piton.bin,,C,C,user/piton/piton.asm,user/piton/core.inc,/PROGRAMS/PITON.BIN /SYS/PITON
 build/user-pixie/pixie.bin,programs/cmm/pixie2/pixie.com,C--,C--,user/pixie/pixie.asm,user/pixie/core.inc,/PROGRAMS/PIXIE.BIN /SYS/MEDIA/PIXIE
-build/user-pixlib/demo1.bin,,,compiler output,user/pixlib/demo1.asm,user/pixlib/demo.inc,/KOLIBRIOS/DEVELOP/SDK/PIXLIB/DEMO1 /PROGRAMS/PXDEMO1.BIN
-build/user-pixlib/demo2.bin,,,compiler output,user/pixlib/demo2.asm,user/pixlib/demo.inc,/KOLIBRIOS/DEVELOP/SDK/PIXLIB/DEMO2 /PROGRAMS/PXDEMO2.BIN
-build/user-pixlib/demo3.bin,,,compiler output,user/pixlib/demo3.asm,user/pixlib/demo.inc,/KOLIBRIOS/DEVELOP/SDK/PIXLIB/DEMO3 /PROGRAMS/PXDEMO3.BIN
+build/user-pixlib/demo1.bin,,ASM,C,user/pixlib/demo1.asm,user/pixlib/demo.inc,/KOLIBRIOS/DEVELOP/SDK/PIXLIB/DEMO1 /PROGRAMS/PXDEMO1.BIN
+build/user-pixlib/demo2.bin,,ASM,C,user/pixlib/demo2.asm,user/pixlib/demo.inc,/KOLIBRIOS/DEVELOP/SDK/PIXLIB/DEMO2 /PROGRAMS/PXDEMO2.BIN
+build/user-pixlib/demo3.bin,,ASM,C,user/pixlib/demo3.asm,user/pixlib/demo.inc,/KOLIBRIOS/DEVELOP/SDK/PIXLIB/DEMO3 /PROGRAMS/PXDEMO3.BIN
 build/user-pixlib/pixlib.k64,,,compiler output,user/pixlib/library.asm,user/pixlib/library.inc,/LIB/PIXLIB.K64
-build/user-planet_v/planet_v.bin,,,compiler output,user/planet_v/planet_v.asm,user/planet_v/core.inc,/PROGRAMS/PLANET_V.BIN
-build/user-plasma/effect.bin,,,,user/plasma/effect.asm,,/KOLIBRIOS/DEMOS/PLASMAEFFECT /PROGRAMS/PLASMAEFFECT.BIN
+build/user-planet_v/planet_v.bin,,ASM,C,user/planet_v/planet_v.asm,user/planet_v/core.inc,/PROGRAMS/PLANET_V.BIN
+build/user-plasma/effect.bin,,ASM,ASM,user/plasma/effect.asm,,/KOLIBRIOS/DEMOS/PLASMAEFFECT /PROGRAMS/PLASMAEFFECT.BIN
 build/user-plasma/plasma.bin,programs/demos/plasma/plasma,ASM,,user/plasma/plasma.asm,,/PROGRAMS/PLASMA.BIN /SYS/DEMOS/PLASMA
-build/user-playnote/playnote.bin,,,compiler output,user/playnote/playnote.asm,user/kpack/decode.inc user/playnote/client.inc,/PROGRAMS/PLAYNOTE.BIN
+build/user-playnote/playnote.bin,,C,C,user/playnote/playnote.asm,user/kpack/decode.inc user/playnote/client.inc,/PROGRAMS/PLAYNOTE.BIN
 build/user-pong/pong.bin,programs/games/pong/pong,ASM,,user/pong/pong.asm,,/PROGRAMS/PONG.BIN /SYS/GAMES/PONG
 build/user-pong3/pong3.bin,programs/games/pong3/pong3,ASM,,user/pong3/pong3.asm,,/PROGRAMS/PONG3.BIN /SYS/GAMES/PONG3
-build/user-pppoe/pppoe.bin,,,,user/pppoe/pppoe.asm,,/PROGRAMS/PPPOE.BIN
-build/user-prmk/prmk.bin,,,compiler output,user/prmk/prmk.asm,user/prmk/core.inc,/PROGRAMS/PRMK.BIN /SYS/PRMK
-build/user-proc-lib/dialog.bin,,,compiler output,user/proc_lib/dialog.asm,user/proc_lib/dialog.inc,/KOLIBRIOS/DEVELOP/EXAMPLES/DIALOG /PROGRAMS/DIALOG.BIN
+build/user-pppoe/pppoe.bin,,ASM,ASM,user/pppoe/pppoe.asm,,/PROGRAMS/PPPOE.BIN
+build/user-prmk/prmk.bin,,ASM,C,user/prmk/prmk.asm,user/prmk/core.inc,/PROGRAMS/PRMK.BIN /SYS/PRMK
+build/user-proc-lib/dialog.bin,,C,C,user/proc_lib/dialog.asm,user/proc_lib/dialog.inc,/KOLIBRIOS/DEVELOP/EXAMPLES/DIALOG /PROGRAMS/DIALOG.BIN
 build/user-proc-lib/proc_lib.k64,,,compiler output,user/proc_lib/library.asm,user/proc_lib/library.inc,/LIB/PROC_LIB.K64
 build/user-protection/protection.bin,programs/testing/protection/test,ASM,,user/protection/protection.asm,,/PROGRAMS/TEST.BIN /SYS/TEST
-build/user-pyexample/pyexample.bin,,,compiler output,user/pyexample/pyexample.asm,user/pyexample/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/PYEXAMPLE /PROGRAMS/PYEXAMPLE.BIN
+build/user-pyexample/pyexample.bin,,Python/C--,Python/C--,user/pyexample/pyexample.asm,user/pyexample/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/PYEXAMPLE /PROGRAMS/PYEXAMPLE.BIN
 build/user-qjulia/qjulia.bin,programs/demos/qjulia/qjulia,ASM,,user/qjulia/qjulia.asm,,/KOLIBRIOS/DEMOS/QJULIA /PROGRAMS/QJULIA.BIN
 build/user-qrtool/qrtool.bin,,C,C,user/qrtool/qrtool.asm,user/kiv/tiff.inc user/kiv/xbm.inc user/kiv/xcf.inc user/qrtool/image-core.inc user/qrtool/ui.inc,/KOLIBRIOS/MEDIA/QR_TOOL /PROGRAMS/QRTOOL.BIN
-build/user-qs/qs.bin,,,compiler output,user/qs/qs.asm,user/qs/core.inc,/PROGRAMS/QS.BIN /SYS/QS
+build/user-qs/qs.bin,,C,C,user/qs/qs.asm,user/qs/core.inc,/PROGRAMS/QS.BIN /SYS/QS
 build/user-qs/qs.k64,,,compiler output,user/qs/library.asm,user/qs/library.inc,/LIB/QS.K64
 build/user-quark/quark.bin,programs/cmm/quark/quark.com,C--,C--,user/quark/quark.asm,user/quark/core.inc,/KOLIBRIOS/UTILS/QUARK /PROGRAMS/QUARK.BIN
-build/user-rainbow/rainbow.bin,,,,user/rainbow/rainbow.asm,,/PROGRAMS/RAINBOW.BIN
-build/user-rasterworks/rasterworks.bin,,,compiler output,user/rasterworks/rasterworks.asm,user/rasterworks/rasterworks.inc,/KOLIBRIOS/DEVELOP/EXAMPLES/RASTERWORKS /PROGRAMS/RASTERWORKS.BIN
+build/user-rainbow/rainbow.bin,,ASM,ASM,user/rainbow/rainbow.asm,,/PROGRAMS/RAINBOW.BIN
+build/user-rasterworks/rasterworks.bin,,C,C,user/rasterworks/rasterworks.asm,user/rasterworks/rasterworks.inc,/KOLIBRIOS/DEVELOP/EXAMPLES/RASTERWORKS /PROGRAMS/RASTERWORKS.BIN
 build/user-rasterworks/rasterworks.k64,,,compiler output,user/rasterworks/library.asm,user/rasterworks/library.inc,/LIB/RASTERWORKS.K64
 build/user-ray/ray.bin,programs/demos/ray/ray,ASM,,user/ray/ray.asm,,/PROGRAMS/RAY.BIN /SYS/3D/RAY
-build/user-rb/rb.bin,,,compiler output,user/rb/rb.asm,user/rb/core.inc,/PROGRAMS/RB.BIN /SYS/RB
-build/user-rdinfo/rdinfo.bin,,,,user/rdinfo/rdinfo.asm,,/PROGRAMS/RDINFO.BIN
+build/user-rb/rb.bin,,ASM,C--,user/rb/rb.asm,user/rb/core.inc,/PROGRAMS/RB.BIN /SYS/RB
+build/user-rdinfo/rdinfo.bin,,ASM,ASM,user/rdinfo/rdinfo.asm,,/PROGRAMS/RDINFO.BIN
 build/user-rdsave/rdsave.bin,programs/system/rdsave/rdsave,ASM,,user/rdsave/rdsave.asm,,/PROGRAMS/RDSAVE.BIN /SYS/RDSAVE
 build/user-reclevel/reclevel.bin,,,C,user/reclevel/reclevel.asm,user/reclevel/core.inc user/reclevel/reclevel.asm,/PROGRAMS/RECLEVEL.BIN
-build/user-refrscrn/refrscrn.bin,,,,user/refrscrn/refrscrn.asm,,/PROGRAMS/REFRSCRN.BIN
+build/user-refrscrn/refrscrn.bin,,ASM,ASM,user/refrscrn/refrscrn.asm,,/PROGRAMS/REFRSCRN.BIN
 build/user-reshare/reshare.bin,programs/system/reshare/reshare,ASM,C--,user/reshare/reshare.asm,user/reshare/core.inc,/PROGRAMS/RESHARE.BIN /SYS/@RESHARE
 build/user-reversi/reversi.bin,programs/games/reversi/reversi,C,C,user/reversi/reversi.asm,user/reversi/core.inc,/PROGRAMS/REVERSI.BIN /SYS/GAMES/REVERSI
 build/user-rforces/rforces.bin,programs/games/rforces/rforces,C++,C++,user/rforces/rforces.asm,user/rforces/core.inc,/PROGRAMS/RFORCES.BIN /SYS/GAMES/RFORCES
 build/user-rotate/rawrot.bin,,,compiler output,user/rotate/rawrot.asm,user/rotate/rawrot.inc,/PROGRAMS/RAWROT.BIN
 build/user-rotate/rotate.k64,,,compiler output,user/rotate/rotate.asm,user/rotate/rotate.inc,/KOLIBRIOS/MEDIA/ZSEA/PLUGINS/ROTATE.K64 /LIB/ROTATE.K64
 build/user-rsquare/rsquare.bin,programs/games/rsquare/rsquare,ASM,,user/rsquare/rsquare.asm,,/PROGRAMS/RSQUARE.BIN /SYS/GAMES/RSQUARE
-build/user-rtdata/rtdata.bin,,,,user/rtdata/rtdata.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/RTDATA /PROGRAMS/RTDATA.BIN
+build/user-rtdata/rtdata.bin,,ASM,ASM,user/rtdata/rtdata.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/RTDATA /PROGRAMS/RTDATA.BIN
 build/user-rtfread/rtfread.bin,programs/other/rtfread/rtfread,ASM,,user/rtfread/rtfread.asm,,/PROGRAMS/RTFREAD.BIN /SYS/RTFREAD
-build/user-run/run.bin,,,,user/run/run.asm,,/PROGRAMS/RUN.BIN
+build/user-run/run.bin,,ASM,ASM,user/run/run.asm,,/PROGRAMS/RUN.BIN
 build/user-runod/runod.bin,programs/system/RunOD/1/RUN,ASM,,user/runod/runod.asm,,/PROGRAMS/RUNOD.BIN /SYS/RUN
-build/user-sb/sb.bin,,,compiler output,user/sb/sb.asm,user/sb/player.inc,/PROGRAMS/SB.BIN /SYS/MEDIA/SB
+build/user-sb/sb.bin,,ASM,C,user/sb/sb.asm,user/sb/player.inc,/PROGRAMS/SB.BIN /SYS/MEDIA/SB
 build/user-scancode/scancode.bin,programs/develop/scancode/scancode,ASM,,user/scancode/scancode.asm,,/PROGRAMS/SCANCODE.BIN /SYS/DEVELOP/SCANCODE
 build/user-scc/scc.bin,,C,C,user/scc/scc.asm,user/scc/core.inc,/KOLIBRIOS/DEVELOP/SCC/SCC /PROGRAMS/SCC.BIN
-build/user-screenruler/screenruler.bin,,,,user/screenruler/screenruler.asm,,/PROGRAMS/SCREENRULER.BIN
+build/user-screenruler/screenruler.bin,,ASM,ASM,user/screenruler/screenruler.asm,,/PROGRAMS/SCREENRULER.BIN
 build/user-scrsaver/scrsaver.bin,programs/system/scrsaver/scrsaver,ASM,,user/scrsaver/scrsaver.asm,,/PROGRAMS/SCRSAVER.BIN /SYS/@SS /SYS/SCRSAVER
 build/user-scrshoot/scrshoot.bin,programs/media/scrshoot/scrshoot,ASM,,user/scrshoot/scrshoot.asm,,/PROGRAMS/SCRSHOOT.BIN /SYS/SCRSHOOT
-build/user-scrv/scrv.bin,,,,user/scrv/scrv.asm,,/PROGRAMS/SCRV.BIN
+build/user-scrv/scrv.bin,,ASM,ASM,user/scrv/scrv.asm,,/PROGRAMS/SCRV.BIN
 build/user-sdkhello/cpphello.bin,,C++,C++,user/sdkhello/cpphello.asm,user/sdkhello/console.inc user/sdkhello/hello_cpp.inc,/KOLIBRIOS/DEVELOP/SDK/CPP_HELLO /PROGRAMS/CPPHELLO.BIN
 build/user-sdkhello/sdkhello.bin,,C,C,user/sdkhello/sdkhello.asm,user/sdkhello/console.inc user/sdkhello/hello_c.inc,/KOLIBRIOS/DEVELOP/SDK/HELLO /PROGRAMS/SDKHELLO.BIN
 build/user-sdltest/sdltest.bin,,C,C,user/sdltest/sdltest.asm,user/sdltest/core.inc,/PROGRAMS/SDLTEST.BIN /SYS/DEMOS/SDLTEST
 build/user-search/search.bin,programs/cmm/misc/search.com,C--,C--,user/search/search.asm,user/search/core.inc,/PROGRAMS/SEARCH.BIN /SYS/SEARCH
 build/user-searchap/searchap.bin,programs/system/searchap/searchap,ASM,,user/searchap/searchap.asm,,/PROGRAMS/SEARCHAP.BIN /SYS/SEARCHAP
-build/user-services/services.bin,,,,user/services/services.asm,,/PROGRAMS/DRV_VIEW.BIN /PROGRAMS/SERVICES.BIN
+build/user-services/services.bin,,ASM,ASM,user/services/services.asm,,/PROGRAMS/DRV_VIEW.BIN /PROGRAMS/SERVICES.BIN
 build/user-setup/setup.bin,programs/system/setup/setup,ASM,,user/setup/setup.asm,,/PROGRAMS/SETUP.BIN /SYS/SETUP
 build/user-shell/shell.bin,programs/system/shell/shell,C,C,user/shell/shell.asm,user/shell/native.inc,/PROGRAMS/SHELL.BIN /SYS/SHELL
 build/user-skin/skin.bin,,,,user/skin/skin.asm,,/PROGRAMS/SKIN.BIN
 build/user-skincfg/skincfg.bin,programs/system/skincfg/skincfg,ASM,includes C,user/skincfg/skincfg.asm,user/kpack/decode.inc,/PROGRAMS/SKINCFG.BIN /SYS/SKINCFG
 build/user-skinsel/skinsel.bin,,ASM,includes C,user/skinsel/skinsel.asm,user/kpack/decode.inc,/PROGRAMS/SKINSEL.BIN /SYS/SKINSEL
-build/user-slovarik/slovarik.bin,,,,user/slovarik/slovarik.asm,user/slovarik/strings.inc,/PROGRAMS/SLOVARIK.BIN
+build/user-slovarik/slovarik.bin,,ASM,ASM,user/slovarik/slovarik.asm,user/slovarik/strings.inc,/PROGRAMS/SLOVARIK.BIN
 build/user-snake/snake.bin,programs/games/snake/snake,ASM,,user/snake/snake.asm,user/snake/levels.inc,/PROGRAMS/SNAKE.BIN /SYS/GAMES/SNAKE
 build/user-sntp/sntp.bin,programs/network/sntp/sntp,ASM,,user/sntp/sntp.asm,,/PROGRAMS/SNTP.BIN /SYS/NETWORK/SNTP
-build/user-socketdbg/socketdbg.bin,,,,user/socketdbg/socketdbg.asm,,/PROGRAMS/SOCKETDBG.BIN /SYS/NETWORK/SOCKETDBG
+build/user-socketdbg/socketdbg.bin,,ASM,ASM,user/socketdbg/socketdbg.asm,,/PROGRAMS/SOCKETDBG.BIN /SYS/NETWORK/SOCKETDBG
 build/user-soko/soko.bin,programs/games/soko/SOKO,ASM,includes C,user/soko/soko.asm,user/soko/core.inc,/KOLIBRIOS/GAMES/SOKO/SOKO /PROGRAMS/SOKO.BIN
 build/user-solitaire/solitaire.bin,,C++,C--,user/solitaire/solitaire.asm,user/solitaire/core.inc,/KOLIBRIOS/GAMES/SOLITAIRE /PROGRAMS/SOLITAIRE.BIN
 build/user-solitare/solitare.bin,programs/games/solitare/solitare,ASM,includes C,user/solitare/solitare.asm,user/solitare/core.inc,/KOLIBRIOS/GAMES/SOLITARE /PROGRAMS/SOLITARE.BIN
@@ -509,29 +509,29 @@ build/user-speech/speech.bin,,,compiler output,user/speech/speech.asm,user/speec
 build/user-spin/spin.bin,,C,C,user/spin/spin.asm,user/spin/core.inc user/spin/imports.inc,/KOLIBRIOS/3D/SPIN /PROGRAMS/SPIN.BIN
 build/user-spiral/spiral.bin,programs/demos/spiral/spiral,ASM,,user/spiral/spiral.asm,,/PROGRAMS/SPIRAL.BIN /SYS/DEMOS/SPIRAL
 build/user-sq_game/sq_game.bin,programs/games/sq_game/SQ_GAME,ASM,,user/sq_game/sq_game.asm,,/PROGRAMS/SQ_GAME.BIN /SYS/GAMES/LIGHTS
-build/user-sstartrek/sstartrek.bin,,,compiler output,user/sstartrek/sstartrek.asm,user/sstartrek/core.inc,/KOLIBRIOS/GAMES/SSTARTREK/SSTARTREK /PROGRAMS/SSTARTREK.BIN
+build/user-sstartrek/sstartrek.bin,,C,C,user/sstartrek/sstartrek.asm,user/sstartrek/core.inc,/KOLIBRIOS/GAMES/SSTARTREK/SSTARTREK /PROGRAMS/SSTARTREK.BIN
 build/user-startmus/startmus.bin,programs/media/startmus/STARTMUS,ASM,,user/startmus/startmus.asm,,/PROGRAMS/STARTMUS.BIN /SYS/MEDIA/STARTMUS
 build/user-stb_vorbis/stb_vorbis.k64,,,compiler output,user/stb_vorbis/library.asm,user/stb_vorbis/library.inc,/LIB/STB_VORBIS.K64
 build/user-stb_vorbis/vorbis.bin,,,compiler output,user/stb_vorbis/vorbis.asm,user/dr_flac/player.inc user/minimp3/player.inc user/stb_vorbis/player.inc,/PROGRAMS/VORBIS.BIN /SYS/MEDIA/VORBIS
-build/user-str_double/str_double.bin,,,,user/str_double/str_double.asm,,/PROGRAMS/STR_DOUBLE.BIN /SYS/DEVELOP/STR_DOUBLE
+build/user-str_double/str_double.bin,,ASM,ASM,user/str_double/str_double.asm,,/PROGRAMS/STR_DOUBLE.BIN /SYS/DEVELOP/STR_DOUBLE
 build/user-strip/strip.bin,,C (GNU),C,user/strip/strip.asm,user/objcopy/core.inc,/PROGRAMS/STRIP.BIN /SYS/DEVELOP/STRIP
 build/user-sudoku/sudoku.bin,programs/games/sudoku/sudoku,ASM,,user/sudoku/sudoku.asm,,/PROGRAMS/SUDOKU.BIN /SYS/GAMES/SUDOKU
 build/user-sw/sw.bin,programs/games/sw/sw,ASM,,user/sw/sw.asm,,/PROGRAMS/SW.BIN /SYS/GAMES/SW
 build/user-synergyc/synergyc.bin,programs/network/synergyc/synergyc,ASM,includes C,user/synergyc/synergyc.asm,user/synergyc/core.inc,/PROGRAMS/SYNERGYC.BIN /SYS/NETWORK/SYNERGYC
 build/user-sysmon/sysmon.bin,programs/cmm/sysmon/sysmon.com,C--,C--,user/sysmon/sysmon.asm,user/sysmon/core.inc,/PROGRAMS/SYSMON.BIN /SYS/SYSMON
 build/user-syspanel/syspanel.bin,programs/cmm/misc/software_widget.com,C--,C--+ASM,user/syspanel/syspanel.asm,user/syspanel/catalog.inc user/syspanel/core.inc user/syspanel/games.inc,/PROGRAMS/SYSPANEL.BIN /SYS/SYSPANEL
-build/user-sysxtree/sysxtree.bin,,,compiler output,user/sysxtree/sysxtree.asm,user/sysxtree/sysxtree.inc,/PROGRAMS/SYSXTREE.BIN /SYS/SYSXTREE
+build/user-sysxtree/sysxtree.bin,,ASM,C,user/sysxtree/sysxtree.asm,user/sysxtree/sysxtree.inc,/PROGRAMS/SYSXTREE.BIN /SYS/SYSXTREE
 build/user-t2fasm/t2fasm.bin,,C++,C++,user/t2fasm/t2fasm.asm,user/t2fasm/core.inc,/PROGRAMS/T2FASM.BIN /SYS/DEVELOP/T2FASM /SYS/T2FASM
 build/user-t_edit/t_edit.bin,programs/other/t_edit/t_edit,ASM,includes C,user/t_edit/t_edit.asm,user/cedit/blocks.inc user/t_edit/syntax.inc,/KOLIBRIOS/UTILS/TEDIT/T_EDIT /PROGRAMS/T_EDIT.BIN
 build/user-table/table.bin,programs/other/table/table,C++,C++,user/table/table.asm,user/table/core.inc,/PROGRAMS/TABLE.BIN /SYS/TABLE
 build/user-tanks/tanks.bin,programs/games/tanks/tanks,ASM,,user/tanks/tanks.asm,user/tanks/game.inc,/PROGRAMS/TANKS.BIN /SYS/GAMES/TANKS
 build/user-taskbar/taskbar.bin,programs/system/taskbar/TASKBAR,ASM,C--,user/taskbar/taskbar.asm,user/taskbar/core.inc,/PROGRAMS/TASKBAR.BIN /SYS/@TASKBAR
-build/user-tcpserv/tcpserv.bin,,,,user/tcpserv/tcpserv.asm,,/PROGRAMS/TCPSERV.BIN
-build/user-te_syntax/te_syntax.bin,,,compiler output,user/te_syntax/te_syntax.asm,user/kpack/decode.inc user/te_syntax/core.inc,/KOLIBRIOS/UTILS/TEDIT/TE_SYNTAX /PROGRAMS/TE_SYNTAX.BIN /SYS/TE_SYNTAX
+build/user-tcpserv/tcpserv.bin,,ASM,ASM,user/tcpserv/tcpserv.asm,,/PROGRAMS/TCPSERV.BIN
+build/user-te_syntax/te_syntax.bin,,ASM,C,user/te_syntax/te_syntax.asm,user/kpack/decode.inc user/te_syntax/core.inc,/KOLIBRIOS/UTILS/TEDIT/TE_SYNTAX /PROGRAMS/TE_SYNTAX.BIN /SYS/TE_SYNTAX
 build/user-telnet/telnet.bin,programs/network/telnet/telnet,ASM,,user/telnet/telnet.asm,,/PROGRAMS/TELNET.BIN /SYS/NETWORK/TELNET
-build/user-template/template.bin,,,,user/template/template.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/TEMPLATE /PROGRAMS/TEMPLATE.BIN
+build/user-template/template.bin,,ASM,ASM,user/template/template.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/TEMPLATE /PROGRAMS/TEMPLATE.BIN
 build/user-terminal/term.bin,programs/system/terminal/terminal,ASM,,user/terminal/terminal.asm,,/PROGRAMS/TERM.BIN /SYS/TERMINAL
-build/user-testbitmap/testbitmap.bin,,,compiler output,user/testbitmap/testbitmap.asm,user/testbitmap/core.inc,/PROGRAMS/TESTBITMAP.BIN /SYS/DEMOS/TESTBITMAP
+build/user-testbitmap/testbitmap.bin,,C,C,user/testbitmap/testbitmap.asm,user/testbitmap/core.inc,/PROGRAMS/TESTBITMAP.BIN /SYS/DEMOS/TESTBITMAP
 build/user-testcon2/testcon2.bin,programs/develop/libraries/console_coff/examples/testcon2_eng,ASM,,user/testcon2/testcon2.asm,,/KOLIBRIOS/DEVELOP/EXAMPLES/TESTCON2 /PROGRAMS/TESTCON2.BIN
 build/user-tetris/tetris.bin,programs/games/tetris/tetris,ASM,,user/tetris/tetris.asm,,/PROGRAMS/TETRIS.BIN /SYS/GAMES/TETRIS
 build/user-texobj/texobj.bin,,C,C,user/texobj/texobj.asm,user/texobj/core.inc user/texobj/imports.inc,/KOLIBRIOS/3D/TEXOBJ /PROGRAMS/TEXOBJ.BIN
@@ -543,7 +543,7 @@ build/user-thread/thread.bin,programs/develop/examples/thread/thread,ASM,,user/t
 build/user-timer/timer.bin,programs/other/Timer/Timer,ASM,,user/timer/timer.asm,,/PROGRAMS/TIMER.BIN /SYS/TIMER
 build/user-timer/uptime.bin,,,,user/timer/uptime.asm,,/PROGRAMS/UPTIME.BIN
 build/user-tinfo/classic.bin,programs/system/tinfo/tinfo,ASM,,user/tinfo/classic.asm,,/SYS/TINFO
-build/user-tinfo/tinfo.bin,,,,user/tinfo/tinfo.asm,,/PROGRAMS/TINFO.BIN
+build/user-tinfo/tinfo.bin,,ASM,ASM,user/tinfo/tinfo.asm,,/PROGRAMS/TINFO.BIN
 build/user-tinybas/tinybas.bin,programs/develop/tinybasic-1.0.4/tinybasic,C,C,user/tinybas/tinybas.asm,user/tinybas/core.inc,/KOLIBRIOS/DEVELOP/TinyBasic/TinyBasic /PROGRAMS/TINYBAS.BIN /SYS/DEVELOP/TINYBAS
 build/user-tinybasic/tinybasic.bin,,C,C,user/tinybasic/tinybasic.asm,user/tinybasic/core.inc,/PROGRAMS/TINYBASIC.BIN
 build/user-tinyfrac/tinyfrac.bin,programs/demos/tinyfrac/tinyfrac,ASM,,user/tinyfrac/tinyfrac.asm,,/PROGRAMS/TINYFRAC.BIN /SYS/DEMOS/TINYFRAC
@@ -551,42 +551,42 @@ build/user-tinygl/tinygl.k64,,,compiler output,user/tinygl/module.asm,user/tinyg
 build/user-tinypad/tinypad.bin,programs/develop/tinypad/tinypad,ASM,,user/tinypad/tinypad.asm,,/PROGRAMS/TINYPAD.BIN /SYS/TINYPAD
 build/user-tinypy/tinypy.bin,,C,C,user/tinypy/tinypy.asm,user/tinypy/core.inc,/KOLIBRIOS/DEVELOP/TINYPY/TINYPY /PROGRAMS/TINYPY.BIN
 build/user-tmpdisk/tmpdisk.bin,programs/cmm/tmpdisk/tmpdisk.com,C--,C--,user/tmpdisk/tmpdisk.asm,user/tmpdisk/core.inc,/PROGRAMS/TMPDISK.BIN /SYS/TMPDISK
-build/user-tpreload/tpreload.bin,,,,user/tpreload/tpreload.asm,,/PROGRAMS/TPRELOAD.BIN
-build/user-tracert/tracert.bin,,,compiler output,user/tracert/tracert.asm,user/tracert/core.inc,/PROGRAMS/TRACERT.BIN
-build/user-transp/transp.bin,,,,user/transp/transp.asm,,/DEMOS/TRANSP /PROGRAMS/TRANSP.BIN
+build/user-tpreload/tpreload.bin,,ASM,ASM,user/tpreload/tpreload.asm,,/PROGRAMS/TPRELOAD.BIN
+build/user-tracert/tracert.bin,,ASM,C,user/tracert/tracert.asm,user/tracert/core.inc,/PROGRAMS/TRACERT.BIN
+build/user-transp/transp.bin,,ASM,ASM,user/transp/transp.asm,,/DEMOS/TRANSP /PROGRAMS/TRANSP.BIN
 build/user-trantest/trantest.bin,programs/demos/trantest/trantest,ASM,,user/trantest/trantest.asm,,/PROGRAMS/TRANTEST.BIN /SYS/DEMOS/TRANTEST
 build/user-truetype/truetype.k64,,,compiler output,user/truetype/library.asm,user/truetype/library.inc,/LIB/TRUETYPE.K64
 build/user-truetype/ttfview.bin,,,compiler output,user/truetype/ttfview.asm,user/truetype/core.inc,/PROGRAMS/TTFVIEW.BIN /SYS/DEVELOP/TTFVIEW
 build/user-tte/tte.bin,,C,C,user/tte/tte.asm,user/tte/core.inc,/PROGRAMS/TTE.BIN /SYS/TTE
 build/user-tube/tube.bin,programs/demos/tube/tube,ASM,,user/tube/tube.asm,,/PROGRAMS/TUBE.BIN /SYS/DEMOS/TUBE
-build/user-udcli/udcli.bin,,,compiler output,user/udcli/udcli.asm,user/udcli/udcli.inc,/KOLIBRIOS/DEVELOP/UDCLI /PROGRAMS/UDCLI.BIN
-build/user-udpserv/udpserv.bin,,,,user/udpserv/udpserv.asm,,/PROGRAMS/UDPSERV.BIN
-build/user-ufmod/ufmini.bin,,,compiler output,user/ufmod/ufmini.asm,user/ufmod/examples.inc,/KOLIBRIOS/DEVELOP/UFMOD/MINI /PROGRAMS/UFMINI.BIN
-build/user-ufmod/ufmod.bin,,,compiler output,user/ufmod/ufmod.asm,user/ufmod/examples.inc,/KOLIBRIOS/DEVELOP/UFMOD/JMP2PAT /PROGRAMS/UFMOD.BIN
+build/user-udcli/udcli.bin,,C,C,user/udcli/udcli.asm,user/udcli/udcli.inc,/KOLIBRIOS/DEVELOP/UDCLI /PROGRAMS/UDCLI.BIN
+build/user-udpserv/udpserv.bin,,ASM,ASM,user/udpserv/udpserv.asm,,/PROGRAMS/UDPSERV.BIN
+build/user-ufmod/ufmini.bin,,ASM,C,user/ufmod/ufmini.asm,user/ufmod/examples.inc,/KOLIBRIOS/DEVELOP/UFMOD/MINI /PROGRAMS/UFMINI.BIN
+build/user-ufmod/ufmod.bin,,ASM,C,user/ufmod/ufmod.asm,user/ufmod/examples.inc,/KOLIBRIOS/DEVELOP/UFMOD/JMP2PAT /PROGRAMS/UFMOD.BIN
 build/user-ufmod/ufmod.k64,,,compiler output,user/ufmod/library.asm,user/ufmod/library.inc,/LIB/UFMOD.K64
 build/user-unimg/unimg.bin,programs/cmm/misc/unimg.com,C--,C--,user/unimg/unimg.asm,user/unimg/core.inc,/KOLIBRIOS/UNIMG.KEX /PROGRAMS/UNIMG.BIN /SYS/UNIMG
 build/user-unrtf/unrtf.bin,,C,C,user/unrtf/unrtf.asm,user/unrtf/core.inc,/KOLIBRIOS/MEDIA/UNRTF /PROGRAMS/UNRTF.BIN
 build/user-unvwater/unvwater.bin,programs/demos/unvwater/unvwater,ASM,,user/unvwater/unvwater.asm,,/PROGRAMS/UNVWATER.BIN /SYS/DEMOS/UNVWATER
 build/user-unz/unz.bin,programs/fs/unz/unz,ASM,,user/unz/unz.asm,user/miniunz/core.inc user/miniunz/driver.inc,/PROGRAMS/UNZ.BIN /SYS/UNZ
-build/user-utils/utils.bin,,,,user/utils/utils.asm,,/PROGRAMS/UTILS.BIN /SYS/UTILS
+build/user-utils/utils.bin,,ASM,ASM,user/utils/utils.asm,,/PROGRAMS/UTILS.BIN /SYS/UTILS
 build/user-utils/utils.k64,,,,user/utils/library.asm,,/LIB/UTILS.K64
-build/user-uxn/uxn.bin,,,compiler output,user/uxn/uxn.asm,user/uxn/core.inc,/PROGRAMS/UXN.BIN
-build/user-vectors/vectors.bin,,,,user/vectors/vectors.asm,,/PROGRAMS/VECTORS.BIN /SYS/VECTORS
+build/user-uxn/uxn.bin,,Zig,C,user/uxn/uxn.asm,user/uxn/core.inc,/PROGRAMS/UXN.BIN
+build/user-vectors/vectors.bin,,ASM,ASM,user/vectors/vectors.asm,,/PROGRAMS/VECTORS.BIN /SYS/VECTORS
 build/user-vectors/vectors.k64,,,compiler output,user/vectors/library.asm,user/vectors/library.inc,/LIB/VECTORS.K64
 build/user-view3ds/view3ds.bin,programs/demos/view3ds/view3ds,ASM,,user/view3ds/view3ds.asm,,/PROGRAMS/VIEW3DS.BIN /SYS/3D/VIEW3DS
-build/user-virtdisk/virtdisk.bin,,,,user/virtdisk/virtdisk.asm,,/PROGRAMS/VIRTDISK.BIN
+build/user-virtdisk/virtdisk.bin,,ASM,ASM,user/virtdisk/virtdisk.asm,,/PROGRAMS/VIRTDISK.BIN
 build/user-vmode/vmode.bin,,,compiler output,user/vmode/vmode.asm,user/vmode/core.inc,/PROGRAMS/VMODE.BIN
 build/user-vncc/vncc.bin,programs/network/vncc/vncc,ASM,includes C,user/vncc/vncc.asm,user/vncc/core.inc,/PROGRAMS/VNCC.BIN /SYS/NETWORK/VNCC
 build/user-volume/volume.bin,programs/media/volume/volume,ASM,,user/volume/volume.asm,,/PROGRAMS/VOLUME.BIN /SYS/@VOLUME
-build/user-vox_creator/vox_creator.bin,,,compiler output,user/vox_creator/vox_creator.asm,user/kiv/tiff.inc user/kiv/xbm.inc user/kiv/xcf.inc user/vox_creator/core.inc,/KOLIBRIOS/3D/VOXEL_EDITOR/UTILITES/VOX_CREATOR /PROGRAMS/VOX_CREATOR.BIN
-build/user-vox_mover/vox_mover.bin,,,compiler output,user/vox_mover/vox_mover.asm,user/vox_mover/core.inc,/KOLIBRIOS/3D/VOXEL_EDITOR/UTILITES/VOX_MOVER /PROGRAMS/VOX_MOVER.BIN
-build/user-vox_tgl/vox_tgl.bin,,,compiler output,user/vox_tgl/vox_tgl.asm,user/vox_tgl/core.inc user/vox_tgl/imports.inc,/KOLIBRIOS/3D/VOXEL_EDITOR/UTILITES/VOX_TGL /PROGRAMS/VOX_TGL.BIN
+build/user-vox_creator/vox_creator.bin,,ASM,C,user/vox_creator/vox_creator.asm,user/kiv/tiff.inc user/kiv/xbm.inc user/kiv/xcf.inc user/vox_creator/core.inc,/KOLIBRIOS/3D/VOXEL_EDITOR/UTILITES/VOX_CREATOR /PROGRAMS/VOX_CREATOR.BIN
+build/user-vox_mover/vox_mover.bin,,ASM,C,user/vox_mover/vox_mover.asm,user/vox_mover/core.inc,/KOLIBRIOS/3D/VOXEL_EDITOR/UTILITES/VOX_MOVER /PROGRAMS/VOX_MOVER.BIN
+build/user-vox_tgl/vox_tgl.bin,,ASM,C,user/vox_tgl/vox_tgl.asm,user/vox_tgl/core.inc user/vox_tgl/imports.inc,/KOLIBRIOS/3D/VOXEL_EDITOR/UTILITES/VOX_TGL /PROGRAMS/VOX_TGL.BIN
 build/user-voxel/voxel.bin,programs/media/voxel_editor/voxel_editor,ASM,includes C,user/voxel/voxel.asm,user/voxel/core.inc,/KOLIBRIOS/3D/VOXEL_EDITOR/VOXEL_EDITOR /PROGRAMS/VOXEL.BIN
 build/user-weather/weather.bin,programs/other/Weather/weather,C,C,user/weather/weather.asm,user/weather/core.inc,/KOLIBRIOS/OTHER/WEATHER /KOLIBRIOS/UTILS/WEATHER /PROGRAMS/WEATHER.BIN
 build/user-web/web.bin,programs/demos/web/web,ASM,,user/web/web.asm,,/PROGRAMS/WEB.BIN /SYS/DEMOS/WEB
 build/user-webview/webview.bin,programs/cmm/browser/WebView.com,C--,C--+ASM,user/webview/webview.asm,user/webview/asset-cache.inc user/webview/core.inc user/webview/css-background.inc user/webview/css-flex.inc user/webview/css-selectors.inc user/webview/css-values.inc user/webview/disk-cache.inc user/webview/find-run.inc user/webview/history.inc user/webview/special.inc,/PROGRAMS/WEBVIEW.BIN /SYS/NETWORK/WEBVIEW
 build/user-whois/whois.bin,programs/network/whois/whois,C,C,user/whois/whois.asm,user/whois/core.inc,/PROGRAMS/WHOIS.BIN /SYS/NETWORK/WHOIS
-build/user-whowtbam/whowtbam.bin,,,compiler output,user/whowtbam/whowtbam.asm,user/whowtbam/core.inc,/KOLIBRIOS/GAMES/WHOWTBAM/WHOWTBAM /PROGRAMS/WHOWTBAM.BIN
+build/user-whowtbam/whowtbam.bin,,C++,C++,user/whowtbam/whowtbam.asm,user/whowtbam/core.inc,/KOLIBRIOS/GAMES/WHOWTBAM/WHOWTBAM /PROGRAMS/WHOWTBAM.BIN
 build/user-wrap_open/wrap_open.bin,programs/fs/wrap_open/wrap_open,ASM,,user/wrap_open/wrap_open.asm,,/KOLIBRIOS/EMUL/DGEN/DGEN_OPEN /PROGRAMS/DGEN_OPEN.BIN /PROGRAMS/WRAP_OPEN.BIN
 build/user-wword/doc2txt.bin,,,compiler output,user/wword/doc2txt.asm,user/wword/core.inc,/PROGRAMS/DOC2TXT.BIN /SYS/DOC2TXT
 build/user-wword/wword.k64,,,compiler output,user/wword/library.asm,user/wword/library.inc,/LIB/WWORD.K64

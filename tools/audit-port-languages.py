@@ -10,6 +10,9 @@ from pathlib import Path
 import re
 import runpy
 
+from port_asm_origins import ASM_ORIGINS
+from port_compiled_origins import COMPILED_ORIGINS
+
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT/'docs/PORT-LANGUAGES.csv'
 SDK = ROOT/'docs/SDK-ENTRYPOINTS.csv'
@@ -24,7 +27,7 @@ diff lmenu easyshot eolite kfm2 clicks flood-it mblocks mine numbers iconedit pi
 dl webview search sysmon syspanel tmpdisk unimg'''.split())
 # Main code includes for reviewed targets. Do not count arbitrary generated
 # assets, import tables or a C helper in another module as C program bodies.
-BODY = dict(tinycc='tinycc.inc', i386='i386.inc', opjluts='opjluts.inc',
+BODY = dict(udcli='udcli.inc', tinycc='tinycc.inc', i386='i386.inc', opjluts='opjluts.inc',
             libmaker='tiny_libmaker.inc', c_drv='c_drv.inc', gcc='gcc.inc', kmatrix='native.inc', shell='native.inc', tcc='tcc.inc',
             impdef='tiny_impdef.inc', qrtool='ui.inc', kpack='encode.inc',
             kpackl='encode.inc', dgen='core.dat', cedit='blocks.inc',
@@ -42,11 +45,12 @@ midamp mos3de mp3info mtdbg ping soko solitare synergyc t_edit textures1 vncc vo
 MIXED = set('miniunz mblocks dl syspanel webview'.split())
 # Reviewed non-default implementations and variants, including extra tools.
 SPECIAL = {
+    'udcli': ('C', 'C'),
     'drv_test': ('C', 'C'), 'ob07': ('Oberon-07', 'Oberon-07'),
     'x64': ('Pascal', 'Pascal'), 'sqlite': ('C', 'C'),
     'graph': ('C++/ASM', 'C++/ASM'), 'fb2read': ('Oberon-07', 'ASM'),
     'cedit': ('Oberon-07', 'Oberon-07+ASM'), 'table': ('C++', 'C++'),
-    'cmm_compiler': ('C++', 'C++/C'), 'kterm': ('?', 'C'),
+    'cmm_compiler': ('C++', 'C++/C'), 'kterm': ('ASM', 'C'),
     'dgen': ('C/C++', 'C/C++'), 'pe2kos': ('C++', 'C++'),
     'xdpk': ('Pascal', 'C'), 'spedump': ('Pascal', 'Pascal'), 't2fasm': ('C++', 'C++'),
     'lrl': ('Pascal', 'C--'), 'solitaire': ('C++', 'C--'),
@@ -72,6 +76,7 @@ EXTRA_ORIGINS = {
     'binclock': 'programs/develop/libraries/newlib_example/main.c',
     'cmd': 'programs/other/outdated/cmd/cmd.asm',
     'imgview': 'programs/other/outdated/imgview/main.cpp',
+    'udcli': 'contrib/other/udcli/udcli.c',
     'blocks': 'programs/bcc32/games/blocks/blocks.cpp',
     'cubeline': 'programs/demos/cubeline/main.cpp',
     'cubetext': 'programs/demos/cubetext/main.cpp',
@@ -186,6 +191,10 @@ def classify(payload, fixed, sdk):
         return 'Pascal', 'Pascal'
     if name in MBED_SAMPLES:
         return ('' if name == 'tlsloop' else 'C'), 'C'
+    if payload in COMPILED_ORIGINS:
+        return COMPILED_ORIGINS[payload][1:3]
+    if payload in ASM_ORIGINS:
+        return 'ASM', 'ASM'
     if payload in EXAMPLES:
         origin, unit = EXAMPLES[payload][:2]
         lang = {'.c': 'C', '.cpp': 'C++'}
@@ -211,10 +220,12 @@ def classify(payload, fixed, sdk):
 # Check both sides of the startup transfer for restored programs. This is
 # deliberately narrow: arbitrary fasm2 macros require actual assembly.
 CALLS = {
+    'kterm': ('kterm.asm', 'core.inc', 'kterm_main'),
     'weather': ('weather.asm', 'core.inc', 'weather_main'),
     '2048': ('2048.asm', 'game.inc', 'main'),
     'passwordgen': ('passwordgen.asm', 'core.inc', 'main'),
     'imgview': ('imgview.asm', 'core.inc', 'imgview_main'),
+    'udcli': ('udcli.asm', 'udcli.inc', 'udcli_main'),
     'blocks': ('blocks.asm', 'core.inc', 'blocks_main'),
     'cubeline': ('cubeline.asm', 'core.inc', 'cubeline_main'),
     'cubetext': ('cubetext.asm', 'core.inc', 'cube_main'),
@@ -269,7 +280,40 @@ CPP_INPUTS = {
 }
 
 
+C_LOOPS = {
+    'build/user-rasterworks/rasterworks.bin':
+        ('rasterworks.c', 'demo_main', ('_ksys_get_event', '_ksys_create_window', 'drawText', 'put_image24')),
+    'build/user-piton/piton.bin':
+        ('upstream/c_code.c', 'kol_main', ('piton_init', 'piton_tick', 'wait_events')),
+    'build/user-playnote/playnote.bin':
+        ('upstream/PlayNote.c', 'playnote_entry', ('playnote_main', 'play_sample', 'decode_kp')),
+}
+
+
+def check_compiled(payload, entry, seen, generated):
+    _, _, current, unit, body = COMPILED_ORIGINS[payload]
+    if not Path(unit).is_file() or Path(body) not in generated:
+        raise ValueError(f'{entry}: missing source {unit} or compiled include {body}')
+    code = Path(body).read_text(encoding='latin1')
+    labels = set(re.findall(r'(?m)^(\w+):', code))
+    asm = '\n'.join(f.read_text(encoding='latin1') for f in seen - generated)
+    calls = set(re.findall(r'(?m)^\s*(?:call|jmp)\s+(\w+)', asm))
+    hits = labels & calls
+    if not hits or (current.endswith('C--') and 'cmm_entry' not in hits):
+        raise ValueError(f'{entry}: no calls to {body}')
+    if payload in C_LOOPS:
+        original, start, required = C_LOOPS[payload]
+        if not (entry.parent/original).is_file() or start not in hits:
+            raise ValueError(f'{entry}: missing original C source or {start}')
+        for target in required:
+            if not re.search(rf'(?m)^\s*(?:call|jmp)\s+{target}\b', code):
+                raise ValueError(f'{entry}: missing compiled call to {target}')
+
+
 def check_code(payload, entry, seen, generated):
+    if payload in COMPILED_ORIGINS:
+        check_compiled(payload, entry, seen, generated)
+        return
     name = Path(payload).stem
     if payload in FP_SOURCES:
         source = Path('user/fp') / FP_SOURCES[payload][0]
@@ -404,6 +448,18 @@ def check_code(payload, entry, seen, generated):
             if ("stock.index('while(1)'" not in generator or '#include "events.c"' not in generator
                     or 'weather_event(' not in (entry.parent/'events.c').read_text()):
                 raise ValueError('Weather lost the original C event loop or K64 dispatch')
+        if name == 'kterm':
+            source = (entry.parent/'kterm.c').read_text()
+            if ('3490117a33fe7950090ca4efe070bf3e6d2e1333' not in source
+                    or 'void kterm_main(void)' not in source):
+                raise ValueError('Review KTERM submodule revision and K64 entry')
+        if name == 'udcli':
+            symbols.extend(['udcli_original_main', 'ud_disassemble', 'input_hook_file', 'input_hook_x'])
+            unit = (entry.parent/'k64/app.c').read_text()
+            if ('#include "upstream/udcli.c"' not in unit or
+                    any(f'call {dst}' not in body.read_text()
+                        for dst in ('udcli_original_main', 'ud_disassemble'))):
+                raise ValueError('UDCLI lost the original command line or decoder')
         if name in CPP_INPUTS:
             client, units, compiled = CPP_INPUTS[name]
             source = (entry.parent/'k64'/client).read_text()
@@ -452,9 +508,12 @@ def generated_native(path):
         return b'Generated native x86-64 assembly.' in stream.read(400)
 
 
-def report(upstream):
+def report(upstream, cmm_source=None):
+    if cmm_source is None and upstream and (upstream/'programs/cmm/examples').is_dir():
+        cmm_source = upstream/'programs/cmm'
+    cmm_skipped = 0
     if upstream:
-        origins = {name: Path(EXTRA_ORIGINS[name]).parent for name in (*CPP_INPUTS, 'imgview')}
+        origins = {name: Path(EXTRA_ORIGINS[name]).parent for name in (*CPP_INPUTS, 'imgview', 'udcli')}
         origins['graph'] = Path('programs/other/graph')
         for name, origin in origins.items():
             snapshot = Path('user',name,'upstream')
@@ -486,6 +545,10 @@ def report(upstream):
     writer.writerow(['payload', 'original_target', 'upstream_language', 'reviewed_code',
                      'build_entry', 'generated_inputs', 'install_paths'])
     counts = Counter()
+    extra = set(ASM_ORIGINS) | set(COMPILED_ORIGINS)
+    if (extra - aliases.keys() or extra & fixed.keys() or extra & EXAMPLES.keys()
+            or ASM_ORIGINS.keys() & COMPILED_ORIGINS.keys() or C_LOOPS.keys() - extra):
+        raise ValueError('Review missing or overlapping application origins')
     for payload, paths in sorted(aliases.items()):
         entry = entry_for(payload, direct)
         if not entry.is_file():
@@ -494,6 +557,23 @@ def report(upstream):
         name = Path(payload).stem
         original, current = classify(payload, fixed, sdk)
         target = fixed.get(payload, '')
+        if upstream and payload in COMPILED_ORIGINS:
+            relative = COMPILED_ORIGINS[payload][0]
+            if relative.startswith('programs/cmm/') and not cmm_source:
+                cmm_skipped += 1
+            else:
+                src = (cmm_source/relative.removeprefix('programs/cmm/')
+                       if relative.startswith('programs/cmm/') else upstream/relative)
+                if not src.is_file():
+                    raise ValueError(f'{entry}: missing source {src}')
+                if payload in C_LOOPS and src.read_bytes() != (entry.parent/C_LOOPS[payload][0]).read_bytes():
+                    raise ValueError(f'{entry}: original source differs from {src}')
+        if payload in ASM_ORIGINS:
+            source = Path(ASM_ORIGINS[payload])
+            if (entry.suffix != '.asm' or source.suffix.lower() != '.asm'
+                    or (upstream and not (upstream/source).is_file())
+                    or any(generated_native(f) for f in generated if f.parent == entry.parent)):
+                raise ValueError(f'Review assembly pairing {source} -> {entry}')
         if upstream and (payload in FP_SOURCES or name in EXTRA_ORIGINS):
             origin = (Path('programs/develop/fp') / FP_SOURCES[payload][1]
                       if payload in FP_SOURCES else Path(EXTRA_ORIGINS[name]))
@@ -516,6 +596,13 @@ def report(upstream):
                 raise ValueError(f'{name}: upstream C source mismatch')
         if target and upstream and original == 'ASM':
             rules = (upstream/target).parent/'Tupfile.lua'
+            # The parent repository tracks KTERM as a gitlink. Its pinned
+            # Tup rule is also kept locally for non-recursive checkouts.
+            if name == 'kterm':
+                pinned = entry.parent/'upstream/Tupfile.lua'
+                if rules.is_file() and rules.read_bytes() != pinned.read_bytes():
+                    raise ValueError('Review updated upstream KTERM build rule')
+                rules = pinned
             text = rules.read_text(errors='replace').lower()
             if not re.search(r'fasm|\.asm\b', text) or re.search(r'use_(gcc|tcc|msvc|ob07|cmm)\.lua', text):
                 raise ValueError(f'review upstream build rules for {target}')
@@ -531,17 +618,20 @@ def report(upstream):
                          ' '.join(sorted(paths))])
     print(f'{len(aliases)} payloads, {sum(map(len, aliases.values()))} install paths, '
           f'{len(fixed)} original targets, {len(sdk)} SDK-related C payloads', dict(counts))
+    if cmm_skipped:
+        print(f'{cmm_skipped} C-- submodule sources unavailable. Supply --cmm-source to check them.')
     return output.getvalue()
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--upstream', type=Path, help='also check original assembly build rules')
+    parser.add_argument('--cmm-source', type=Path, help='separate checkout of the programs/cmm submodule')
     parser.add_argument('--write', action='store_true', help='update inventory for review')
     args = parser.parse_args()
     upstream = args.upstream.resolve() if args.upstream else None
     os.chdir(ROOT)
-    result = report(upstream)
+    result = report(upstream, args.cmm_source.resolve() if args.cmm_source else None)
     if args.write:
         REPORT.write_text(result)
     elif result != REPORT.read_text():

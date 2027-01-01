@@ -146,15 +146,16 @@ COMPILED_ORIGINS = {
     'build/user-kpm/kpm.bin': (
         'contrib/other/kpm/kpm.c', 'C/C++', 'C',
         'user/kpm/kpm.c', 'user/kpm/kpm.inc'),
-    # generate.py takes C gameplay and key handling from c_code.c into game.h.
-    # piton.asm dispatches input and ticks from the original kol_main loop.
+    # The entry and event loops are compiled C. Check the source snapshots
+    # and startup transfers separately from the BCC example of RasterWorks.
+    'build/user-rasterworks/rasterworks.bin': (
+        'programs/develop/ktcc/libc.obj/samples/clayer/rasterworks.c', 'C', 'C',
+        'user/rasterworks/rasterworks.c', 'user/rasterworks/rasterworks.inc'),
     'build/user-piton/piton.bin': (
-        'programs/games/piton/c_code.c', 'C', 'C/ASM',
+        'programs/games/piton/c_code.c', 'C', 'C',
         'user/piton/piton.c', 'user/piton/core.inc'),
-    # playnote.c reads and submits samples. playnote.asm handles queue drain,
-    # usage and the error window.
     'build/user-playnote/playnote.bin': (
-        'programs/media/Beat/PlayNote/PlayNote.c', 'C', 'C/ASM',
+        'programs/media/Beat/PlayNote/PlayNote.c', 'C', 'C',
         'user/playnote/playnote.c', 'user/playnote/client.inc'),
 
     # Zig and assembly applications with native C--, C or C++ implementations

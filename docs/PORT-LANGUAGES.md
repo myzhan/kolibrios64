@@ -8,7 +8,9 @@
 [安装产物清单](PORT-LANGUAGES.csv)有 1,073 条安装路径，按构建产物合并为 599 项，含 515 个应用、46 个动态模块、24 个静态库、4 个目标文件、7 个独立驱动和 3 个 BIOS 文件。
 [原版固定路径表](PROGRAM-PATHS.csv)占其中 243 项，含 241 个应用和两个加载器。其余项目含额外工具、示例、同名实现和 K64 新增程序。清单不含未打包源码树和编入内核的所有驱动。
 
-按全部 515 个应用统计，原语言栏明确标为 C 的有 58 个，57 个保留 C 主体，MINIUNZ 为 C 与汇编混合。这个口径单列纯 C 来源，未包含 C/ASM、GNU 工具变体和其他混合项目。还有 202 个应用的原语言栏为空或待确认，包含 K64 新增程序，不能据此推断全部程序都已逐项对照原版。
+515 个应用中，481 个有上游语言记录（93.4%）。34 个没有结论，含 K64 新工具、只取得预编译包的程序和暂时无法确定来源的客户端。来源明确的项目中，71 个原语言栏为纯 C，70 个保留 C 主体，MINIUNZ 为 C 与汇编混合。没有发现这 71 个应用中有整项改为手写汇编的情况。该口径单列纯 C 来源，未包含 C/ASM、GNU 工具变体和其他混合项目。
+
+本轮补充了 [76 个汇编目标](../tools/port_asm_origins.py)、[90 个编译目标](../tools/port_compiled_origins.py)、UDCLI 和 KTERM 的来源。编译目标核对原版路径、K64 源文件、编译输出和实际包含关系，另对特定入口检查调用指令。原版目录里有库源码时，仍需找到对应的应用入口才能判定应用语言。
 
 |原版固定目标|数量|K64 代码核查|
 |---|---:|---|
@@ -17,8 +19,8 @@
 |C 和 C++ 混合|1|DGen 用混合编译产物 core.dat|
 |C--|30|均引入生成代码。WEBVIEW、DL、MBLOCKS、SYSPANEL 有手写汇编参与|
 |Oberon-07|2|FB2READ 改写成汇编，CEDIT 部分改写|
-|汇编构建|175|53 项引入 C 代码，另 2 项使用 C--。其余 120 项未标注 K64 主体语言|
-|子模块|2|C-- 编译器已接入子模块原版 C++，K64 原生后端仍用 C。KTERM 在 K64 用 C，未从当前上游子模块确认原版语言|
+|汇编构建|175|53 项引入 C 代码，另 2 项使用 C--。其余 120 项含两个 BIOS 文件及 118 个未标注 K64 主体语言的应用|
+|子模块|2|C-- 编译器已接入子模块原版 C++，K64 原生后端仍用 C。[KTERM 原版构建规则](../user/kterm/upstream/Tupfile.lua)用 FASM 汇编 kterm.asm，K64 入口调用 C 函数 kterm_main|
 
 表中的 C 主体允许有平台适配，不能据此推断与原版逐字节相同。C-- 工程也用 `.c` 后缀，按构建规则区分。
 编译器输出的 `.inc`、启动入口和手写的应用逻辑分别检查。
@@ -30,6 +32,9 @@
 
 [SDK 逐项记录](SDK-ENTRYPOINTS.csv)对照 41 个原版 C 源码项目。35 个项目能找到调用 C 的预装入口，共涉及 40 个不同产物，含多工具项目和混合实现。5 个项目的相关命令行工具仅见于 SDK，包括 UnZip60、JBIG2DEC、Vorbis、Expat 和 JPEG 工具。另一个 UNIMG 的原版安装入口对应 C--，SDK 中的 fat12.c 单列。此表与固定路径表有交集，不能相加。
 
+* [RasterWorks](../user/rasterworks/rasterworks.c) 恢复原版 clayer 示例和 C 事件循环。此处与 BCC 示例、RasterWorks 库分开统计。
+* [Piton](../user/piton/upstream/c_code.c) 从原版 C 编译启动、键盘和定时循环。平台适配留在补丁中。
+* [PlayNote](../user/playnote/upstream/PlayNote.c) 从原版 C 主函数编译参数处理、帮助、错误显示和退出等待。K64 的 PCM 流式写入、排空和 KPCK 解压单独适配。
 * [FONTCONV](../user/fontconv/README.md) 的参数模式曾用手写汇编复现 `contrib/other/font_conv/convert.c`。已恢复直接编译原 C，保留 `programs/other/font_conv/fontconv.asm` 对应的无参数双表用法。两次文件写入独立，第二次写失败不会回滚第一份。
 * [MINIUNZ](../user/miniunz/README.md) 原先只编译了参数解析。现直接编译原版 miniunz.c 的列表、批量与单项解压流程和 unzip.c 的中央目录读取、遍历、DOS 时间转换与名称比较。K64 的 C 代码处理 ZIP64 目录边界。名称解码、局部头、解压、CRC 与暂存写入仍使用共享 UNZ 汇编后端。SDK 的独立原版构建配方保留。
 * [Weather](../user/weather/README.md) 现从上游 C 取出按钮枚举与事件循环，[events.c](../user/weather/events.c) 调度下载、定时和刷新。窗口、系统调用和共用 HTTP、DNS、PNG 仍使用汇编。客机 SDK 保留独立的原版 C 构建配方。
@@ -56,6 +61,7 @@
 
 ## 本轮恢复的编译器和工具
 
+* [UDCLI](../user/udcli/README.md) 直接编译原版 C 前端和反汇编库。上游 16 份文件逐一比对，调用检查覆盖主函数、反汇编函数、文件和十六进制输入。
 * [MenuetLibC ftw](../user/ktcc/menuetlibc/ftw.c) 保留上游 C 源码和头文件。[生成器](../tools/gen-ktcc.py)在构建时适配目录属性、路径长度和文件名，KTCC 自带运行库、libc.a 和 libtcc.a 共享同一份实现。
 
 * [KTCC Mbed TLS](../user/ktcc/README.md#mbed-tls-compatibility-library) 的 gen_entropy 和 gen_random_ctr_drbg 直接编译原版 C，ssl_client1 保留原件并用 C 适配静态链接、输入和证书校验。tlsloop 是 K64 新增的 C 示例。四项经 KTCC 生成 x86-64 程序，再用 fasm2 装配。双端重建验证覆盖新装的两个程序。
@@ -74,8 +80,10 @@
 |完整汇编改写|原 `programs/other/fb2reader/SRC/FB2READ.ob07` 在 [FB2READ](../user/fb2read) 中用汇编实现解析、排版、链接和历史记录。原版 XML、Encoding、LISTS、tables 及适配的 ReadFile、Strings、Search 已用 OB07 在客机独立编译，尚未接入桌面入口|
 |部分改写|[系统 GRAPH](../user/graph/k64/app.cpp) 用 C++ 编译原版解析器、数字转换和插值，窗口、文件读取和绘图仍用汇编。[CEDIT](../user/cedit) 从 Blocks.ob07 生成 blocks.inc，文档、编辑和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
 |编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 的原版 C++ 后端只生成旧目标格式，K64 原生模式仍用 C。额外的 `/PROGRAMS/XDPK.BIN` 仍是 C 兼容前端。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
-|其他改语言实现|LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
+|其他改语言实现|LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。UXN 从 Zig 转为 C，KPM 的 C/C++ 项目仅保留 C 实现。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
 |驱动|原 `drivers/sensors/k10temp` 和 `drivers/sensors/coretmp/coretemp.c` 的对应功能在 [K10TEMP](../kernel/drivers/sensors/k10temp.inc) 和 [CoreTemp](../kernel/drivers/sensors/coretemp.inc) 中用汇编实现。后者编入内核。示例 test_drv 从 Oberon 改为汇编。ACPINFO 是快照诊断程序，与原 acpi.dll 驱动分开统计|
+
+在 515 个应用中，原版汇编、K64 主体为 C 的有 41 项，改用 C-- 的有 9 项，改用 C++ 的有 1 项。另有 55 项引入 C，范围可能只有一个功能。KTERM 已对照[原版仓库锁定的版本](https://git.kolibrios.org/b00bl1k/kterm/src/commit/3490117a33fe7950090ca4efe070bf3e6d2e1333)，原始 kterm.asm 和 Tupfile.lua 的 Git 对象编号均与子模块目录树一致。
 
 原版 MARBLEMATCH3 的正式路径调用 [C 构建](../tools/gen-marble.py)，额外的 `/PROGRAMS/MARBLEMATCH3.BIN` 是 C-- 简化版。JUMPBUMP 的上游安装规则复制二进制，版本和 SDL 字串与 C 项目吻合，当前为 C-- 简化版，未能确认原件的精确源码。Knight、KosChess 也只有预编译包证据。PIG 的 C-- 简化版未安装，清单里的 PIGEX 是启动器。此类结果不能计为已完成同语言移植。
 
@@ -85,5 +93,7 @@
 python3 -B tools/audit-port-languages.py --upstream ../kolibrios
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
 ```
+
+原版目录未展开 `programs/cmm` 时，可以为第一条命令追加 `--cmm-source` 并指定版本 `86b0211da77c99ebba3a104d6df2085241bcca3e` 的独立子模块目录。未提供该目录时会报告跳过的 25 项。
 
 CI 不依赖完整上游目录，检查清单、已登记的编译输入和已恢复程序的入口调用。第一条命令还对原汇编目标复核 Tup 规则，检查额外工具对应的上游源码路径，并对照 kos_mbedtls 的三个原版 C 示例文件。第二条检查 SDK 源码，当前 253 个 C 文件和 143 个头文件中 395 份与上游完全一致，Weather 一处注释脱敏。更新安装映射时，在审核源语言和生成器后用 `--write` 刷新安装清单，并检查差异。此检查不运行应用，不能自动判定任意新实现的原语言。
