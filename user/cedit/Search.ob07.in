@@ -1,0 +1,200 @@
+(* CEdit search, derived from Search.ob07 and Text.ob07.
+   Copyright 2021-2023 Anton Krotov
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   The search dialog stores UTF-8 strings, even when switching tabs.
+   Keep the original WCHAR comparisons, with byte offsets for commits.
+   A single first-character bucket replaces the global 65536-entry index.
+   Its packed offsets are reused in place for the non-overlapping results. *)
+PROCEDURE StringLen(p: INTEGER): INTEGER;
+VAR n: INTEGER;
+BEGIN
+    n := 0;
+    WHILE (n < 128) & (Byte(p+n) # 0) DO INC(n) END
+    RETURN n
+END StringLen;
+
+(* Input has passed the loader, keyboard or clipboard UTF-8 validator. *)
+PROCEDURE Scalar(VAR line: tLine; VAR pos: INTEGER; cp866: INTEGER): INTEGER;
+VAR c, n: INTEGER; ch: WCHAR;
+BEGIN
+    c := Byte(line.data+pos);
+    INC(pos);
+    IF c >= 128 THEN
+        IF ~line.utf8 THEN
+            SYSTEM.GET(cp866+(c-128)*SYSTEM.SIZE(WCHAR),ch);
+            c := ORD(ch)
+        ELSE
+            IF c < 224 THEN n := 1; c := c MOD 32
+            ELSIF c < 240 THEN n := 2; c := c MOD 16
+            ELSE n := 3; c := c MOD 8 END;
+            WHILE (n > 0) & (pos < line.length) DO
+                c := c*64+Byte(line.data+pos) MOD 64;
+                INC(pos); DEC(n)
+            END
+        END
+    END
+    RETURN c
+END Scalar;
+
+PROCEDURE Needle(p, length: INTEGER; cs: BOOLEAN; VAR s: tString): INTEGER;
+VAR line: tLine; pos, c, n: INTEGER;
+BEGIN
+    line.data := p; line.length := length; line.utf8 := TRUE;
+    pos := 0; n := 0;
+    WHILE pos < length DO
+        c := Scalar(line,pos,0);
+        IF c > 0FFFFH THEN
+            DEC(c,10000H);
+            s[n] := WCHR(0D800H+c DIV 1024); INC(n);
+            c := 0DC00H + c MOD 1024
+        END;
+        s[n] := WCHR(c);
+        IF ~cs & lower(s[n]) THEN END;
+        INC(n)
+    END;
+    s[n] := 0X
+    RETURN n
+END Needle;
+
+PROCEDURE add(VAR list: tList; pos: INTEGER);
+BEGIN
+    SYSTEM.PUT32(list.data+4*list.cnt,pos);
+    INC(list.cnt)
+END add;
+
+PROCEDURE next(VAR list: tList; VAR i: INTEGER): INTEGER;
+VAR pos: INTEGER;
+BEGIN
+    pos := -1;
+    IF i < list.cnt THEN
+        pos := Get(list.data+4*i);
+        INC(i)
+    END
+    RETURN pos
+END next;
+
+PROCEDURE Index(VAR line: tLine; VAR text: tBuffer; VAR list: tList;
+                cp866, work: INTEGER; first: WCHAR; cs: BOOLEAN);
+VAR pos, start, count, c: INTEGER; ch: WCHAR;
+BEGIN
+    (* At most one UTF-16 unit per input byte. Include the end offset
+       and a WCHAR zero for the right-hand whole-word boundary. *)
+    text.map := work;
+    list.data := text.map+4*(line.length+1);
+    text.dataPtr := list.data+4*line.length;
+    pos := 0; count := 0; list.cnt := 0;
+    WHILE pos < line.length DO
+        start := pos;
+        c := Scalar(line,pos,cp866);
+        IF c > 0FFFFH THEN
+            DEC(c,10000H);
+            ch := WCHR(0D800H+c DIV 1024);
+            SYSTEM.PUT(text.dataPtr+count*SYSTEM.SIZE(WCHAR),ch);
+            SYSTEM.PUT32(text.map+4*count,start);
+            IF ch = first THEN add(list,count) END;
+            INC(count);
+            c := 0DC00H + c MOD 1024
+        END;
+        ch := WCHR(c);
+        IF ~cs & lower(ch) THEN END;
+        SYSTEM.PUT(text.dataPtr+count*SYSTEM.SIZE(WCHAR),ch);
+        SYSTEM.PUT32(text.map+4*count,start);
+        IF ch = first THEN add(list,count) END;
+        INC(count)
+    END;
+    ch := 0X;
+    SYSTEM.PUT(text.dataPtr+count*SYSTEM.SIZE(WCHAR),ch);
+    SYSTEM.PUT32(text.map+4*count,line.length);
+    text.length := count
+END Index;
+
+(* Search.find *)
+
+(* Text.findNext *)
+
+(* As in Text.replaceAll, advance through the original positions, never
+   visiting inserted text. Build the affected range in scratch so a
+   full-document edit can fail without changing the tab or undo log. *)
+PROCEDURE ReplaceAll(tab: INTEGER; VAR line: tLine; VAR text: tBuffer; VAR list: tList;
+                     n, value, size, scratch: INTEGER): INTEGER;
+VAR pos, i, count, first, start, stop, last, used, mark, mapped, log, p: INTEGER;
+BEGIN
+    i := 0; count := 0; used := 0;
+    pos := next(list,i);
+    first := Get(text.map+4*pos);
+    last := first;
+    mark := Get(tab+Mark); mapped := mark;
+    WHILE (pos # -1) & (count >= 0) DO
+        start := Get(text.map+4*pos);
+        stop := Get(text.map+4*(pos+n));
+        IF used+start-last+size > Capacity THEN count := -1
+        ELSE
+            Transfer(line.data+last,scratch+used,start-last);
+            INC(used,start-last);
+            Transfer(value,scratch+used,size); INC(used,size);
+            IF mark >= start THEN mapped := first+used+MAX(0,mark-stop) END;
+            last := stop;
+            INC(count);
+            pos := next(list,i)
+        END
+    END;
+    IF count > 0 THEN
+        IF Replace(tab,first,last,scratch,used) = 1 THEN
+            SYSTEM.PUT32(tab+Mark,mapped);
+            SYSTEM.GET(tab+History,log);
+            p := log+Get(tab+Undo);
+            SYSTEM.PUT32(p-Get(p-Footer)+36,mapped)
+        ELSE count := -1 END
+    END
+    RETURN count
+END ReplaceAll;
+
+(* cmd 0 find, 1 replace current or next, 2 replace all.
+   params begins with a UTF-8 query and the replacement in the current
+   tab encoding at offset 128. flags hold backwards, case, whole word. *)
+PROCEDURE [systemv] SearchDocument* (tab, cmd, flags, params, scratch, cp866: INTEGER): INTEGER;
+VAR line: tLine; text: tBuffer; list: tList; s: tString;
+    length, size, n, pos, first, last, a, b, num, result: INTEGER;
+    cs, prev, whole: BOOLEAN;
+BEGIN
+    SYSTEM.GET(tab+Buffer,line.data);
+    line.length := Get(tab+Size);
+    line.utf8 := Byte(tab+Utf8) # 0;
+    prev := ODD(flags); cs := ODD(flags DIV 2); whole := ODD(flags DIV 4);
+    length := StringLen(params);
+    size := StringLen(params+128);
+    result := 0;
+    IF (length > 0) & (length < 128) & (size < 128) THEN
+        n := Needle(params,length,cs,s);
+        Index(line,text,list,cp866,scratch+Capacity,s[0],cs);
+        find(text,s,n,whole,list,0);
+        IF list.cnt > 0 THEN
+            IF cmd = 2 THEN
+                result := ReplaceAll(tab,line,text,list,n,params+128,size,scratch)
+            ELSE
+                a := Get(tab+Anchor); b := Get(tab+Caret);
+                IF prev THEN pos := MIN(a,b)-1 ELSE pos := MAX(a,b)-1 END;
+                IF (cmd = 1) & (a # b) THEN
+                    (* Prefer the selected match. Otherwise retain the
+                       same direction and wrapping as the Find command. *)
+                    first := findNext(list,text,MIN(a,b)-1,FALSE,num);
+                    IF (Get(text.map+4*first) = MIN(a,b)) &
+                       (Get(text.map+4*(first+n)) = MAX(a,b)) THEN
+                        prev := FALSE; pos := MIN(a,b)-1
+                    END
+                END;
+                pos := findNext(list,text,pos,prev,num);
+                first := Get(text.map+4*pos);
+                last := Get(text.map+4*(pos+n));
+                IF cmd = 1 THEN result := Replace(tab,first,last,params+128,size)
+                ELSE
+                    SYSTEM.PUT32(tab+Anchor,first);
+                    SYSTEM.PUT32(tab+Caret,last);
+                    result := num+LSL(list.cnt,32)
+                END
+            END
+        END
+    END
+    RETURN result
+END SearchDocument;

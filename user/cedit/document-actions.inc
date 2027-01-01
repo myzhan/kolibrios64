@@ -140,3 +140,195 @@ edit_document_key:
 select_all:
         mov     esi,17
         jmp     document_action
+
+; The query and dialog value stay UTF-8 across tabs. SearchDocument
+; receives one contiguous pair with a native replacement at +128.
+assert search_value = search_text + 128
+find_command:
+        xor     ebx,ebx
+        jmp     search_command
+replace_command:
+        mov     ebx,1
+        test    byte [mods],12       ; Ctrl+Enter in Replace with
+        jz      search_command
+        inc     ebx
+search_command:
+        cmp     byte [search_text],0
+        je      find_prompt
+        mov     byte [search_value],0
+        test    ebx,ebx
+        jz      .workspace
+        lea     rsi,[replace_text]
+        lea     rdi,[search_value]
+        mov     ecx,127
+        call    copy_bounded_text
+        cmp     byte [rbp+t_utf8],0
+        jne     .workspace
+        lea     rsi,[search_value]
+        mov     rdi,[scratch]
+        mov     r10d,127
+        mov     r8d,CLIP_CP866
+        mov     r9d,CLIP_UTF8
+        call    clipboard_convert
+        jc      .encoding
+        lea     rdi,[search_value]
+        mov     byte [rdi+rax],0
+.workspace:
+        ; Allocate on demand. One WCHAR and two dwords per input byte,
+        ; plus a terminator and a final offset. No retained heap pointers.
+        imul    esi,[rbp+t_len],10
+        add     esi,STORE_BYTES+8
+        mov     edi,SYSTEM_HEAP_RESIZE
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        js      .memory
+        mov     rdi,rbp
+        mov     esi,ebx
+        movzx   edx,byte [search_flags]
+        test    byte [mods],3
+        jz      .forward
+        or      edx,1
+.forward:
+        lea     rcx,[search_text]
+        mov     r8,[scratch]
+        lea     r9,[clip_cp866_map]
+        document_call cedit_search
+        test    rax,rax
+        js      replace_range.full
+        jz      .missing
+        mov     dword [goal_col],-1
+        mov     qword [status],0
+        test    ebx,ebx
+        jnz     .changed
+        ; Text.findNext returns the match number and total in RAX.
+        mov     rbx,rax
+        shr     rbx,32
+        mov     eax,eax
+        lea     rdi,[search_message]
+        call    format_decimal
+        mov     byte [rdi-1],'/'
+        mov     rax,rbx
+        call    format_decimal
+        lea     rax,[search_message]
+        mov     [status],rax
+        ret
+.changed:
+        cmp     ebx,2
+        jne     index_document
+        lea     rdi,[search_message]
+        mov     rdx,'Replaced'
+        mov     [rdi],rdx
+        mov     word [rdi+8],': '
+        add     rdi,10
+        call    format_decimal
+        lea     rax,[search_message]
+        mov     [status],rax
+        jmp     index_document
+.missing:
+        lea     rax,[not_found]
+        jmp     .message
+.encoding:
+        lea     rax,[replace_encoding_error]
+        jmp     .message
+.memory:
+        lea     rax,[search_memory_error]
+.message:
+        mov     [status],rax
+.out:
+        ret
+
+; Copy a selected, tab-free line into the prompt without changing the
+; previous query if the user cancels. Let the platform convert CP866.
+search_prompt:
+        mov     ebx,eax
+        lea     rdx,[clipboard]
+        mov     esi,18
+        call    document_action
+        test    eax,eax
+        jz      .previous
+        lea     rsi,[clipboard]
+        mov     rdi,[scratch]
+        mov     r10d,127
+        xor     r9d,r9d
+        cmp     byte [rbp+t_utf8],0
+        sete    r9b
+        mov     r8d,CLIP_UTF8
+        call    clipboard_convert
+        jc      .previous
+        lea     rsi,[clipboard]
+        mov     byte [rsi+rax],0
+        jmp     .show
+.previous:
+        lea     rsi,[search_text]
+.show:
+        mov     eax,ebx
+        jmp     start_prompt
+
+; Ctrl+V for both fields. Accept a complete single line only, never
+; truncate a UTF-8 sequence or insert a partial oversized paste.
+search_paste:
+        mov     edi,SYSTEM_CLIP_COUNT
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        jle     .invalid
+        lea     rsi,[rax-1]
+        mov     r8,rdx
+        lea     rdx,[clipboard]
+        mov     r10d,128
+        call    clipboard_read_snapshot
+        test    rax,rax
+        jle     .invalid
+        cmp     edx,CLIPBOARD_TEXT
+        jne     .invalid
+        lea     rsi,[clipboard]
+        cmp     byte [rsi+rax-1],0
+        jne     .convert
+        dec     eax
+.convert:
+        mov     rdi,[scratch]
+        mov     r10d,127
+        mov     r8d,CLIP_UTF8
+        call    clipboard_convert
+        jc      .invalid
+        mov     ebx,eax
+        mov     ecx,eax
+        lea     rsi,[clipboard]
+        call    utf8_validate
+        test    eax,eax
+        jnz     .invalid
+        lea     rsi,[clipboard]
+        xor     ecx,ecx
+.check:
+        cmp     ecx,ebx
+        jae     .append
+        cmp     byte [rsi+rcx],32
+        jb      .invalid
+        inc     ecx
+        jmp     .check
+.append:
+        xor     eax,eax
+        cmp     byte [input_select],0
+        jne     .size
+        mov     eax,[input_len]
+.size:
+        add     ebx,eax
+        cmp     ebx,127
+        ja      .invalid
+        lea     rdi,[input_text]
+        add     rdi,rax
+        rep     movsb
+        mov     byte [rdi],0
+        mov     [input_len],ebx
+        mov     byte [input_select],0
+        mov     qword [status],0
+        ret
+.invalid:
+        lea     rax,[paste_search_error]
+        mov     [status],rax
+        ret
+
+replace_encoding_error db 'Replacement not available in CP866.',0
+search_memory_error db 'Not enough memory for search.',0
+paste_search_error db 'Paste one line of up to 127 UTF-8 bytes.',0

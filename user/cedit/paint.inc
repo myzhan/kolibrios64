@@ -430,6 +430,35 @@ end if
         mov     esi, EDIT_BOTTOM-51
         xor     edx, edx
         call    draw_text
+if ~ defined TEXTEDIT
+        cmp     dword [mode],M_FIND
+        je      .options
+        cmp     dword [mode],M_REPLACE
+        je      .options
+        cmp     dword [mode],M_REPLACE+5
+        jne     .input
+        canvas_text 144,EDIT_BOTTOM-51,0,replace_all_hint
+.options:
+        lea     rcx,[search_case_off]
+        test    byte [search_flags],2
+        jz      .case
+        lea     rcx,[search_case_on]
+.case:
+        mov     edi,337
+        mov     esi,EDIT_BOTTOM-51
+        xor     edx,edx
+        call    draw_text
+        lea     rcx,[search_whole_off]
+        test    byte [search_flags],4
+        jz      .whole
+        lea     rcx,[search_whole_on]
+.whole:
+        mov     edi,476
+        mov     esi,EDIT_BOTTOM-51
+        xor     edx,edx
+        call    draw_text
+.input:
+end if
         cmp     dword [mode], M_DISCARD
         je      .show
         canvas_box 9,EDIT_BOTTOM-29,CLIENT_W-46,22,0xffffff
@@ -449,6 +478,13 @@ col_label db 'Column',0
 upper_text db 'AB',0
 lower_text db 'ab',0
 prompt_save db 'Save as',0
+if ~ defined TEXTEDIT
+replace_all_hint db 'Ctrl+Enter: all',0
+search_case_off db 'F4 [ ] Case',0
+search_case_on db 'F4 [x] Case',0
+search_whole_off db 'F5 [ ] Whole word',0
+search_whole_on db 'F5 [x] Whole word',0
+end if
 prompt_find db 'Find',0
 prompt_replace db 'Find text to replace',0
 prompt_with db 'Replace with',0

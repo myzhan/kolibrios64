@@ -16,14 +16,34 @@ and Cyrillic case pairs in UTF-8 and CP866 documents. Enter copies the
 indentation of the preceding nonblank line. Backspace in leading
 whitespace restores the closest earlier line's smaller indentation.
 
-The original `programs/develop/cedit/SRC/Text.ob07` and `Utils.ob07` are
+Ctrl+F and Ctrl+H take a single-line selection without tabs as the
+initial search. F3 and Shift+F3 wrap forward and backward. The status
+bar shows the selected occurrence and the total. In either prompt,
+F4 toggles match case and F5 toggles whole word. Both start off as in
+the original editor. The whole-word check only applies when every
+query character belongs to the original word class. Ctrl+V accepts a
+single line of up to 127 UTF-8 bytes, including non-ASCII text. The
+keyboard input path accepts printable ASCII. In the replacement prompt,
+Enter changes the selected match or the next occurrence. Ctrl+Enter
+replaces all non-overlapping matches as one undoable edit. Replacement
+text that cannot be encoded in a CP866 tab is rejected before editing.
+
+The original `programs/develop/cedit/SRC` modules `Text.ob07`,
+`Search.ob07` and `Utils.ob07` are
 preserved in `upstream/`. The generator uses the original classification
 and case procedures and adapts `leadingSpaces` and `getWordPos` to UTF-8
 and CP866 byte offsets. `Document.ob07.in` supplies the K64 implementation
-of the other operations. It uses the existing packed change log and
+of the other editing operations. `Search.ob07.in` integrates
+`Search.find`, `Utils.streq` and the match selection loop from
+`Text.findNext`. A temporary WCHAR index decodes UTF-8 including surrogate
+pairs and CP866. Only the requested first-character bucket is built.
+The position map preserves exact byte spans for grouped replacement
+and bookmark mapping. The search workspace grows on demand with the
+active document and requires at most 10 bytes per input byte plus 8.
+The native implementation uses the existing packed change log and
 sparse line index instead of rebuilding a linked list of WCHAR rows.
 The assembly UI still manages files, tabs, the line index, viewport,
-vertical movement, search dialogs and matching, rendering, key bindings,
+vertical movement, search dialogs, rendering, key bindings,
 clipboard access and application launch. The separate T_EDIT target uses
 its own assembly path for document editing.
 
@@ -36,9 +56,9 @@ python3 -B user/cedit/generate.py --bin-dir build/fasm2 --verify --image build/u
 
 Run the first command with a built kernel and OB07 compiler. It runs only
 the compiler in a private guest. Use `--verify` to compare assembled bytes
-and both function offsets without ndisasm. Use `--check` to regenerate and
+and all three function offsets without ndisasm. Use `--check` to regenerate and
 compare the assembly text with ndisasm. Both checks leave the include intact. The optional `--source ../kolibrios`
-compares both imported modules byte-for-byte. To use a host compiler,
+compares all three imported modules byte-for-byte. To use a host compiler,
 pass `--compiler /path/to/compiler` and optionally `--runner /path/to/runner`.
 The compiler needs its Linux target library directory. Use
 `generate-blocks.py --compiler /path/to/compiler --check` to check the
@@ -50,5 +70,5 @@ boundaries. The extractor takes the code from `SelectSpan` up to
 branches, nonlocal memory references and relocations. It uses ndisasm
 (tested with 3.02) to generate `document-core.inc` and requires fasm2
 to reproduce every byte. After assembling CEdit, `--image` verifies
-the core and both calls from the desktop. The ordinary application build
+the core and all three calls from the desktop. The ordinary application build
 uses the checked-in includes without a guest or disassembler.

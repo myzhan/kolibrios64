@@ -21,12 +21,20 @@ save_as:
         jmp     start_prompt
 find_prompt:
         mov     eax, M_FIND
+if defined TEXTEDIT
         lea     rsi, [search_text]
         jmp     start_prompt
+else
+        jmp     search_prompt
+end if
 replace_prompt:
         mov     eax, M_REPLACE
+if defined TEXTEDIT
         lea     rsi, [search_text]
         jmp     start_prompt
+else
+        jmp     search_prompt
+end if
 goto_prompt:
         mov     eax, M_GOTO
         lea     rsi, [empty]
@@ -80,6 +88,30 @@ end if
         mov     dword [mode], 0
         jmp     close_tab
 .input:
+if ~ defined TEXTEDIT
+        cmp     dword [mode], M_FIND
+        je      .search_options
+        cmp     dword [mode], M_REPLACE
+        je      .search_options
+        cmp     dword [mode], M_REPLACE+5
+        jne     .key
+.search_options:
+        cmp     dl, 0x3e
+        jne     .whole
+        xor     byte [search_flags],2
+        ret
+.whole:
+        cmp     dl, 0x3f
+        jne     .paste
+        xor     byte [search_flags],4
+        ret
+.paste:
+        cmp     dl, 0x2f
+        jne     .key
+        test    byte [mods],12
+        jnz     search_paste
+.key:
+end if
         cmp     dl, 0x1c
         je      .submit
         cmp     dl, 0x0e
@@ -100,7 +132,15 @@ end if
         jne     .append
         test    ecx, ecx
         jz      .store
+.back:
         dec     ecx
+if ~ defined TEXTEDIT
+        jz      .store
+        mov     al,[rdi+rcx]
+        and     al,0xc0
+        cmp     al,0x80
+        je      .back
+end if
         jmp     .store
 .append:
         cmp     dword [mode], M_SAVE
@@ -146,11 +186,15 @@ end if
         lea     rdi, [replace_text]
         mov     ecx, 127
         call    copy_bounded_text
+if defined TEXTEDIT
         call    find_command
         jc      .out
         mov     ecx, [input_len]
         lea     rsi, [replace_text]
         jmp     insert_text
+else
+        jmp     replace_command
+end if
 .program:
         lea     rdi, [program_path]
         mov     ecx, PROCESS_PATH_BYTES - 1
@@ -195,6 +239,7 @@ end if
         call    line_start
         jmp     move_to
 
+if defined TEXTEDIT
 ; Start each search just beyond the previous match, wrapping once.
 find_command:
         lea     rdi, [search_text]
@@ -261,6 +306,7 @@ find_command:
         stc
         ret
 
+end if
 open_menu:
         mov     dword [menu], 1
         ret

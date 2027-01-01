@@ -94,6 +94,11 @@ lex_quote db 1
 lex_comment db 1
 program_path rb PROCESS_PATH_BYTES
 search_text rb 128
+if ~ defined TEXTEDIT
+search_value rb 128
+search_flags db 0
+search_message rb 34
+end if
 replace_text rb 128
 input_text rb PROCESS_PATH_BYTES
 input_len rd 1

@@ -18,6 +18,9 @@ CONST
     Capacity=320*1024; LogCapacity=2*Capacity+Header+Footer;
 
 TYPE
+    tString = ARRAY 128 OF WCHAR;
+    tList = RECORD data, cnt: INTEGER END;
+    tBuffer = RECORD dataPtr, length, map: INTEGER END;
     tLine = RECORD data, length: INTEGER; utf8: BOOLEAN END;
 
 (* A packed span preserves both offsets across the SysV interface. *)
@@ -394,6 +397,27 @@ BEGIN
     RETURN status
 END LineEdit;
 
+(* Search.ob07.in *)
+
+(* CEdit.ShowSearchPanel uses a single-line, tab-free selection. *)
+PROCEDURE SelectedText(tab: INTEGER; VAR line: tLine; out: INTEGER): INTEGER;
+VAR a, b, first, last, pos, n: INTEGER;
+BEGIN
+    a := Get(tab+Caret); b := Get(tab+Anchor);
+    first := MIN(a,b); last := MAX(a,b);
+    pos := first; n := 0;
+    IF last-first < 128 THEN
+        WHILE (pos < last) & (Byte(line.data+pos) # 9) & (Byte(line.data+pos) # 10) DO
+            INC(pos)
+        END;
+        IF pos = last THEN
+            n := last-first;
+            Transfer(line.data+first,out,n)
+        END
+    END
+    RETURN n
+END SelectedText;
+
 PROCEDURE [systemv] EditDocument* (tab, cmd, a, b, c, d: INTEGER): INTEGER;
 VAR line: tLine; pos, result: INTEGER;
 BEGIN
@@ -428,6 +452,7 @@ BEGIN
         result := LineEdit(tab,line,pos,a,cmd = 15)
     ELSIF cmd = 17 THEN
         SYSTEM.PUT32(tab+Anchor,0); SYSTEM.PUT32(tab+Caret,line.length)
+    ELSIF cmd = 18 THEN result := SelectedText(tab,line,a)
     END
     RETURN result
 END EditDocument;
