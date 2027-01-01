@@ -76,7 +76,7 @@
 
 原版发布脚本另有 51 条开发目录的显式文件路径，开发盘 51/51 逐字节读回成功。其中 28 条与 243 项清单重复。此项不展开目录通配符，不计入功能通过数。
 
-[SDK 专项](../tests/stage2-desktop/check-ktcc-sdk-exports.py)在客机解析 11 份原版定义文件的全部 1,095 个引用。同一名称在不同库分别计数。10 个库的导出已有逐项执行记录。加上 mbedTLS 的 591 项，共 938/1,095 项（85.7%），其中函数 921 项，数据 17 项。余下 157 项均来自 mbedTLS。记录一次成功调用不代表参数组合和错误路径已全部覆盖。
+[SDK 专项](../tests/stage2-desktop/check-ktcc-sdk-exports.py)在客机解析 11 份原版定义文件的全部 1,095 个引用。同一名称在不同库分别计数。10 个库的导出已有逐项执行记录。加上 mbedTLS 的 616 项，共 963/1,095 项（87.9%），其中函数 946 项，数据 17 项。余下 132 项均来自 mbedTLS。记录一次成功调用不代表参数组合和错误路径已全部覆盖。
 
 | 原版定义文件 | 已核对 | 专项证据 |
 | --- | ---: | --- |
@@ -86,7 +86,7 @@
 | dialog、msgbox | 8/8、3/3 | [对话框、回调、取消与版本](../tests/stage2-desktop/check-ktcc-dialog-imports.py) |
 | http | 10/10 | [两种链接方式及本地收发](../tests/stage2-desktop/check-ktcc-http.py) |
 | network、ini、rasterworks、img | 4/4、10/10、4/4、18/18 | [导出表与调用日志](../tests/stage2-desktop/check-ktcc-sdk-exports.py) |
-| mbedTLS | 591/748 | [逐项记录](KTCC-MBEDTLS-EXPORTS.csv)与[客机编译、链接和执行检查](../tests/stage2-desktop/check-ktcc-mbedtls-exports.py) |
+| mbedTLS | 616/748 | [逐项记录](KTCC-MBEDTLS-EXPORTS.csv)与[客机编译、链接和执行检查](../tests/stage2-desktop/check-ktcc-mbedtls-exports.py) |
 
 
 ### 原版 C 源码直接编译
