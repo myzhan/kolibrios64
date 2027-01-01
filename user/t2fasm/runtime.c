@@ -1,11 +1,9 @@
 // Native console/file adapters for the original Borland TASM source filter.
 #include "document-runtime.h"
 #define stdin (&input_file)
-#define fputs(s,f) write_string(f,s)
-#define fputc(c,f) write_char(f,c)
 
 static int isspace(int c) { return c==' ' || (c>=9 && c<=13); }
-static void *memmove(void *dest,const void *src,size_t n) {
+void *memmove(void *dest,const void *src,size_t n) {
     char *d=dest;
     const char *s=src;
     if(d<s) return memcpy(dest,src,n);
@@ -13,15 +11,15 @@ static void *memmove(void *dest,const void *src,size_t n) {
     return dest;
 }
 
-// Buffer each segment separately. Uninitialized data is emitted after
-// I_END even when BSS and code were interleaved in the source.
-static void emit_segment(FILE *segment) {
-    for(Chunk *p=segment->first;p;) {
-        for(int i=0;i<p->n;i++) write_char(stdout,p->data[i]);
-        Chunk *next=p->next;
-        free(p);
-        p=next;
-    }
+// C ABI used by the freestanding C++ string and stdio adapters.
+_Noreturn void t2_fail(const char *message) { fail(message); }
+void t2_puts(const char *text) { write_string(stdout,text); }
+void t2_putc(int ch) { write_char(stdout,ch); }
+char *t2_resize(char *data,size_t capacity) {
+    // PROCESS_BLOCK_RESIZE accepts a null base for the first allocation.
+    long result=OS(10,50,data,capacity,0);
+    if(result<=0) fail("T2FASM: cannot grow segment\n");
+    return (char *)result;
 }
 
 static unsigned char buffer[4096];
@@ -94,7 +92,15 @@ static void normalize(char *line) {
     *out=0;
 }
 
-static int convert(void);
+char *t2_read_line(char *out,int cap) {
+    while(fgets(out,cap,stdin)) {
+        normalize(out);
+        if(*out) return out;
+    }
+    return NULL;
+}
+
+extern int t2_convert(void);
 static char args[4096];
 int run_t2fasm(const char *raw) {
     const char *paths[2]={0};
@@ -132,7 +138,7 @@ int run_t2fasm(const char *raw) {
         }
         stdout->path=paths[1];
     }
-    int rc=convert();
+    int rc=t2_convert();
     if(stdin->path) fclose(stdin);
     if(stdout->path && !rc) {
         fclose(stdout);
@@ -143,8 +149,3 @@ int run_t2fasm(const char *raw) {
     flush_console();
     return rc;
 }
-
-// FASM instruction names and size specifiers are not available as symbols.
-#define word t2_word
-#define str t2_str
-#define segment t2_segment

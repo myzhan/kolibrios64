@@ -1,0 +1,46 @@
+#pragma once
+#include "stdio.h"
+#include "string.h"
+
+extern "C" char *t2_resize(char *data,size_t capacity);
+
+// This private, freestanding subset is used only by CSegment::text.
+// Segment objects have static storage. The process owns their buffers
+// until exit, including failures during parsing or writing.
+namespace std {
+class string {
+    char *data;
+    size_t used, capacity;
+public:
+    constexpr string() : data(nullptr),used(0),capacity(0) {}
+    string(const string &) = delete;
+    string &operator=(const string &) = delete;
+
+    string &operator=(const char *s) {
+        used=0;
+        return *this+=s;
+    }
+    string &operator+=(const char *s) {
+        const size_t n=strlen(s);
+        if(!n) {
+            if(data) data[used]=0;
+            return *this;
+        }
+        if(n>=static_cast<size_t>(-1)-used) t2_fail("T2FASM: segment too large\n");
+        const size_t need=used+n+1;
+        if(need>capacity) {
+            size_t next=capacity ? capacity : 4096;
+            while(next<need) {
+                if(next>static_cast<size_t>(-1)/2) t2_fail("T2FASM: segment too large\n");
+                next*=2;
+            }
+            data=t2_resize(data,next);
+            capacity=next;
+        }
+        memcpy(data+used,s,n+1);
+        used+=n;
+        return *this;
+    }
+    const char *c_str() const { return data ? data : ""; }
+};
+}

@@ -1,0 +1,131 @@
+--- t2fasm.cpp
++++ t2fasm.cpp
+@@ -94,7 +94,13 @@
+ 		s = first_not_space(s + i);
+ 		word[k] = s;
+ 		i = 0;
+-		while (s[i] && !isspace(s[i]) && s[i] != ';' && s[i] != ',' && s[i] != ':')
++		if (s[0] == 39 || s[0] == 34)
++		{
++			++i;
++			while (s[i] && s[i] != s[0]) ++i;
++			if (s[i]) ++i;
++		}
++		else while (s[i] && !isspace(s[i]) && s[i] != ';' && s[i] != ',' && s[i] != ':')
+ 		{
+ 			i++;
+ 		}
+@@ -105,7 +111,9 @@
+ 		}
+ 		wordlen[k] = i;
+ 	}
+-	for (; k < sizeof(word) / sizeof(word[0]); k++)
++	if (k == sizeof(word) / sizeof(word[0]))
++		t2_fail("T2FASM: too many words on a line\n");
++	for (; k < sizeof(word) / sizeof(word[0]); k++)
+ 	{
+ 		word[k] = s; wordlen[k] = 0;
+ 	}
+@@ -159,7 +167,7 @@
+ 	if (strcmp1(s, n, words_ign_sort[i], -1) != 0)
+ 	{
+ 		if (s[0] && strlen1(s, n) < sizeof(words_ignore[0]) &&
+-			words_ignore[nwords_ignore+1] < words_ignore[0] + sizeof(words_ignore))
++			nwords_ignore + 1 < sizeof(words_ignore) / sizeof(words_ignore[0]))
+ 		{
+ 			strcpy1(words_ignore[nwords_ignore], s, n);
+ 			words_ignore[nwords_ignore+1][0] = 0;
+@@ -168,7 +176,7 @@
+ 			nwords_ignore++;
+ 			words_ign_sort[nwords_ignore] = words_ignore[nwords_ignore];
+ 		}
+-		else return 0;
++		else t2_fail("T2FASM: macro or segment limit exceeded\n");
+ 	}
+ 	return words_ign_sort[i];
+ }
+@@ -189,7 +197,8 @@
+ 	{
+ 		stack_segment[nstack_segment] = cursegment;
+ 	}
+-	nstack_segment++;
++	else t2_fail("T2FASM: segment nesting too deep\n");
++	nstack_segment++;
+ }
+ 
+ void pop_stack_segment()
+@@ -222,7 +231,7 @@
+ 			return;
+ 		}
+ 	}
+-	if (nsegment >= sizeof(segment) / sizeof(segment[0])) return;
++	if (nsegment >= sizeof(segment) / sizeof(segment[0])) t2_fail("T2FASM: too many segments\n");
+ 	newsegment();
+ 	strcpy1(segment[cursegment].name, name, nameL);
+ }
+@@ -273,28 +282,17 @@
+ 	newsegment();
+ 	for (;;)
+ 	{
+-		i = sizeof(str) - 200;
+-		if (!fgets(str, i, stdin)) break;
+-		if ((s = strchr(str, '\n')) == NULL)
+-		{
+-			if (strlen(str) < i-1) strcat(str, "\n");
+-			else
+-			{
+-				while (fgets(str, sizeof(str), stdin))
+-				{
+-					if (strchr(str, '\n')) break;
+-				}
+-				continue;
+-			}
+-		}
+-		char* p;
+-		while (p=strstr(str,"st("))
+-		{
+-			p[2]=p[3];
+-			memmove(p+3,p+5,strlen(p+5)+1);
+-		}
+-		get_word(str);
+-		if (word[1][0] == ':') transform_label(in_define, false);
++		// The K64 line reader handles comments and x87 operands outside quotes.
++		if (!fgets(str, sizeof(str) - 200, stdin)) break;
++		get_word(str);
++		if (in_macro)
++		{
++			if (!strcmp1(word[0], wordlen[0], WI_endm, -1)) --in_macro;
++			else if (!strcmp1(word[0], wordlen[0], WI_macro, -1) ||
++					 !strcmp1(word[1], wordlen[1], WI_macro, -1)) ++in_macro;
++			continue;
++		}
++		if (word[1][0] == ':') transform_label(in_define, false);
+ 		else
+ 		{
+ 			if (word[0][0] == '.') continue;
+@@ -384,25 +382,12 @@
+ 							wordlen[i] += 2;
+ 							word_shift += 2;
+ 						}
+-						else if (wordlen[i] >= 5 && word[i][wordlen[i]-1] == ')' &&
+-									 strcmp1(word[i], wordlen[i], "st(", -1))
+-						{
+-							memmove(word[i] + 2, word[i] + 3, wordlen[i] - 4);
+-							memmove(word[i] + wordlen[i] - 2, word[i] + wordlen[i],
+-									strlen(word[i] + wordlen[i]) + 1);
+-							word_shift -= 2;
+-						}
+ 					}
+ 					segment[cursegment].state |= 1;
+ 				}
+ 			}
+ 		}
+ 		if (in_macro) continue;
+-		if ((s = strchr(str, ';')) != NULL)
+-		{
+-			s[0] = '\n'; s[1] = 0;
+-			if (!first_not_space(str)[0]) continue;
+-		}
+ 		segment[cursegment].text += str;
+ 	}
+ 	for (cursegment = 0; cursegment < nsegment; cursegment++)

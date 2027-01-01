@@ -18,7 +18,9 @@ def check(work, bin_dir):
     builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
     disk, serial = work / 'desktop.img', work / 'serial.log'
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
-    manifest = {p: files[p] for p in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/T2FASM.BIN', '/PROGRAMS/TERM.BIN')}
+    manifest = {p: files[p] for p in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/T2FASM.BIN',
+                                      '/SYS/DEVELOP/T2FASM', '/PROGRAMS/TERM.BIN')}
+    assert Path(files['/SYS/DEVELOP/T2FASM']).read_bytes() == Path(files['/PROGRAMS/T2FASM.BIN']).read_bytes()
     source = (b'.386\r\nlocalm macro\r\nignore this line\r\nendm\r\n'
               b'BSS segment\r\nspace DB 8 DUP (?)\r\nBSS ends\r\n'
               b'CODE segment\r\nlocalm\r\nthing proc near\r\n'
@@ -30,7 +32,31 @@ def check(work, bin_dir):
                 b'nextdef next\nfadd st0,st2\nret\nenddef\nmov eax,HIGH(value)\nendseg  CODE\n'
                 b'\nsegment DATA\nlabel1:\ndb "a;st(1)"\nendseg  DATA\n'
                 b'\nI_END:\n\nsegment BSS\nspace RB 8\nendseg  BSS\n\nalign 0x10\nU_END:\n')
-    for name, data in (('A.ASM', source), ('B.ASM', b'mov ' + b'x'*20000), ('Z.ASM', b'keep')):
+    # Revisit both C++ strings after independent reallocations, including
+    # short and long lines, a quoted pseudo operand and nested macro text.
+    many = bytearray(b'outer macro\rinner macro\rWRONG segment\rendm\rendm\r')
+    alpha = bytearray()
+    beta = bytearray()
+    for i in range(50):
+        a = b'db "ptr [a]; ST(4) '+bytes([65+i%26])*687+b'"\n'
+        b = b"db 'comment ; "+bytes([97+i%26])*293+b"'\n"
+        many.extend(b'ALPHA segment\n'+a+b'ALPHA ends\nBETA segment\n'+b+b'BETA ends\n')
+        alpha.extend(a)
+        beta.extend(b)
+    many.extend(b'alpha segment\nfxch ST(7)\ndd HIGH(expr)\nalpha ends')
+    joined = (b'\nsegment ALPHA\n'+alpha+b'fxch ST7\ndd HIGH(expr)\nendseg  ALPHA\n'
+              b'\nsegment BETA\n'+beta+b'endseg  BETA\n\nI_END:\n\nalign 0x10\nU_END:\n')
+    rejected = {
+        'b': (b'mov '+b'x'*20000, 'line too long'),
+        'c': (b'foo '*100+b'\n', 'too many words on a line'),
+        'd': (b'CODE segment\n'*51, 'segment nesting too deep'),
+        'e': (b''.join(f'm{i} macro\nendm\n'.encode() for i in range(90)),
+              'macro or segment limit exceeded'),
+        'f': (b'mov eax,\0ecx\n', 'NUL in input'),
+    }
+    inputs = {'A.ASM': source, 'Z.ASM': b'keep', 'MANY LINES.ASM': many}
+    inputs.update({name+'.asm': data for name, (data, _) in rejected.items()})
+    for name, data in inputs.items():
         path = work / name
         path.write_bytes(data)
         manifest['/' + name] = path
@@ -41,11 +67,11 @@ def check(work, bin_dir):
         ui = Desktop(work)
         ui.wait('boot', lambda _: serial.is_file() and b'K64-FOUNDATION-OK' in serial.read_bytes())
 
-        def run(args):
-            ui.click(32, 754)
-            ui.click(100, 699)
-            for ch in 't2fasm ' + args:
-                ui.key({' ': 'spc', '/': 'slash', '.': 'dot', '-': 'minus', 'O': 'shift-o'}.get(ch, ch))
+        def run(args, exe='t2fasm'):
+            ui.open_run()
+            for ch in exe+' '+args:
+                ui.key({' ': 'spc', '/': 'slash', '.': 'dot', '-': 'minus',
+                        '"': 'shift-apostrophe'}.get(ch, ch))
             ui.key('ret')
 
         def line(text):
@@ -66,8 +92,17 @@ def check(work, bin_dir):
         line('Saved /o.asm')
         line('[Program exited] Status 0')
         ui.key('esc')
-        run('/b.asm /z.asm')
-        line('T2FASM: line too long')
+        run('"/many lines.asm" /joined.asm', '/sys/develop/t2fasm')
+        line('Saved /joined.asm')
+        line('[Program exited] Status 0')
+        ui.key('esc')
+        for name, (_, message) in rejected.items():
+            run(f'/{name}.asm /z.asm')
+            line('T2FASM: '+message)
+            line('[Program exited] Status 1')
+            ui.key('esc')
+        run('/a.asm /a.asm')
+        line('T2FASM: choose another output path')
         line('[Program exited] Status 1')
         ui.key('esc')
         run('/a.asm')
@@ -84,9 +119,10 @@ def check(work, bin_dir):
     fs = Fat32(disk.read_bytes(), long_names=True)
     assert fs.read('/A.ASM') == source
     assert fs.read('/O.ASM') == expected, fs.read('/O.ASM')
+    assert fs.read('/JOINED.ASM') == joined
     assert b'segment\nnop\nendseg' in fs.read('/S.ASM'), fs.read('/S.ASM')
     assert fs.read('/Z.ASM') == b'keep'
-    print('PASS T2FASM segments, procedures, macro filtering, operands, literals, BSS and errors')
+    print('PASS T2FASM C++ segment growth, procedures, nested macros, operands, BSS, console and limits')
 
 
 if __name__ == '__main__':
