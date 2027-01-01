@@ -429,6 +429,8 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         assemble user/plasma/effect.asm "$root/build/user-plasma/effect.bin"
         assemble user/xdpk/amd64/runtime.asm "$root/build/user-xdpk/startup.dat"
         assemble user/xdpk/amd64/x64.asm "$root/build/user-xdpk/x64.bin"
+        mkdir -p "$root/build/user-pe2kos"
+        assemble user/pe2kos/pe2kos.asm "$root/build/user-pe2kos/pe2kos.bin"
         mkdir -p "$root/build/user-fp"
         assemble user/fp/exe2kos/start64.asm "$root/build/user-fp/start64.dat"
         assemble user/fp/exe2kos/exe2kos.asm "$root/build/user-fp/exe2kos.bin"

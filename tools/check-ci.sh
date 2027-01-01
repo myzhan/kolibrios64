@@ -331,6 +331,7 @@ run_qemu_desktop() {
     run_check runod python3 tests/stage2-desktop/check-runod.py --bin-dir "$bin"
     run_check files-nav python3 tests/stage2-desktop/check-files-navigation.py --bin-dir "$bin"
     run_check cpuspeed python3 tests/stage2-desktop/check-cpuspeed.py --bin-dir "$bin"
+    run_check pe2kos python3 -B tests/stage2-desktop/check-pe2kos.py --bin-dir "$bin"
     run_check exe2kos python3 tests/stage2-desktop/check-exe2kos.py --bin-dir "$bin"
     run_check fp-examples python3 tests/stage2-desktop/check-fp-examples.py --bin-dir "$bin"
     run_check spedump python3 tests/stage2-desktop/check-spedump.py --bin-dir "$bin"

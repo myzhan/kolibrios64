@@ -114,6 +114,8 @@
     "/SYS/DEVELOP/AR": "build/user-ar/ar.bin",
     "/PROGRAMS/RANLIB.BIN": "build/user-ar/ranlib.bin",
     "/SYS/DEVELOP/RANLIB": "build/user-ar/ranlib.bin",
+    "/PROGRAMS/PE2KOS.BIN": "build/user-pe2kos/pe2kos.bin",
+    "/SYS/DEVELOP/PE2KOS": "build/user-pe2kos/pe2kos.bin",
     "/PROGRAMS/OBJCOPY.BIN": "build/user-objcopy/objcopy.bin",
     "/SYS/DEVELOP/OBJCOPY": "build/user-objcopy/objcopy.bin",
     "/PROGRAMS/STRIP.BIN": "build/user-strip/strip.bin",

@@ -11829,3 +11829,7 @@ x86-64 TinyCC 的 `-shared` 复用安装版 KTCC 的 K64LIB03 写入器、重定
 ## 1425. 自举 TinyCC 的构造与析构函数
 
 客机 64 位 TinyCC 复用 KTCC 的 [C 属性处理](../user/ktcc/callbacks.c)，保留上游源码文件。支持按优先级排序的构造、析构属性和双下划线拼写。[工具链专项](../tests/stage2-desktop/check-ktcc-tinycc-shared.py)覆盖声明继承、ELF64 节和重定位、两代编译器交叉链接及退出流程。
+
+## 1426. 从原版 C++ 构建 PE2KOS
+
+[PE2KOS](../user/pe2kos/README.md) 保留 `contrib/sdk/sources/pe2kos/pe2kos.cpp`，用 C++ 适配 64 位环境。原版双参数和路径预留格式支持零基址 PE32。新增的 PE32+ 模式处理使用 K64 ABI、固定基址 0x100400000 的静态输入。安装到 `/SYS/DEVELOP/PE2KOS` 和 `/PROGRAMS/PE2KOS.BIN`。[客机专项](../tests/stage2-desktop/check-pe2kos.py)通过 32 条命令，含两个转换产物的实际运行。
