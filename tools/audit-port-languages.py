@@ -485,7 +485,14 @@ def check_code(payload, entry, seen, generated):
         if not all(marker in search for marker in
                    ('(* Search.find *)', '(* Text.findNext *)', 'SearchDocument* (')):
             raise ValueError(f'{entry}: missing CEdit search implementation')
-        for symbol in ('cedit_span', 'cedit_document', 'cedit_search'):
+        navigation = entry.with_name('Navigation.ob07.in').read_text()
+        vector = entry.with_name('Vector.ob07.in').read_text()
+        if (not all(marker in navigation for marker in
+                    ('(* Text.UpDown *)', '(* Text.key *)', '(* Text.goto *)',
+                     '(* Text.searchScroll *)', '(* Text.mouse *)', 'NavigateDocument* ('))
+                or '(* Lines.ob07 *)' not in vector or 'PROCEDURE SpliceRows(' not in vector):
+            raise ValueError(f'{entry}: missing CEdit line index or navigation')
+        for symbol in ('cedit_span', 'cedit_document', 'cedit_search', 'cedit_navigate'):
             if (not re.search(rf'(?m)^{symbol}(?:\s*=|:)', core.read_text())
                     or not re.search(rf'(?m)^\s*document_call\s+{symbol}\b', actions.read_text())):
                 raise ValueError(f'{entry}: missing Oberon callback {symbol}')
