@@ -1,4 +1,4 @@
-; K64 entry and SysV bridges to the shared Unz reader and extractor.
+; K64 entry and SysV bridges to the shared Unz name decoder and extractor.
 include '../common/console.inc'
 
 start:
@@ -21,12 +21,24 @@ native_call:
 
 ; The shared routines use the GUI's register conventions. Preserve the
 ; caller's nonvolatile registers and pass a member in RBP to zip_extract.
-mini_open:
-        lea     rax,[zip_open]
+mini_decode:
+        lea     rax,[zip_decode_name]
         jmp     mini_invoke
-mini_filter:
-        lea     rax,[zip_filter_members]
-        jmp     mini_invoke
+; The existing extra-field scanner is also used for Unicode paths and
+; ZIP64 local sizes. Return the bounded ZIP64 payload and its length.
+mini_zip64_extra:
+        push    rdi
+        mov     eax,1
+        call    zip_find_extra
+        pop     rdx
+        test    eax,eax
+        jnz     .none
+        mov     [rdx],ecx
+        mov     rax,rdi
+        ret
+.none:
+        xor     eax,eax
+        ret
 mini_destination:
         lea     rax,[zip_check_output]
         jmp     mini_invoke
@@ -63,10 +75,16 @@ mini_prepare:
 
 ; Match driver.c to the record shared with Unz and KFar.
 assert PATH_BYTES = 4096
-assert member_packed = 4 & member_size = 8 & member_crc = 12
+assert member_offset = 0 & member_packed = 4 & member_size = 8 & member_crc = 12
 assert member_flags = 16 & member_method = 18
+assert member_length = 20 & member_path_length = 22 & member_mode = 24
 assert member_dir = 26 & member_selected = 27 & member_dos = 29
+assert member_zip64 = 28 & member_name = 33
 assert member_path = 33 + PATH_BYTES & MEMBER_BYTES = 8232
+
+assert MEMBER_LIMIT = 2048 & TAIL_BYTES = 65557
+assert SYS_OPEN = 4 & SYS_CLOSE = 6 & SYS_SEEK = 7
+assert SYS_SYSTEM = 13 & SYSTEM_HEAP_RESIZE = 57
 
 include 'core.inc'
 include 'driver.inc'

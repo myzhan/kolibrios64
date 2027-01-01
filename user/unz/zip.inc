@@ -3,6 +3,7 @@ ZIP_LOCAL = 0x04034b50
 ZIP_CENTRAL = 0x02014b50
 ZIP_END = 0x06054b50
 
+if ~ defined MINIUNZ
 zip_open:
         call    zip_close
         mov     dword [entry_count], 0
@@ -172,6 +173,8 @@ zip_close:
 .done:
         ret
 
+end if
+
 ; ESI absolute byte offset, EDX length, RDI destination. Read exactly
 ; that span, preserving the callee-saved registers.
 zip_read_at:
@@ -195,11 +198,14 @@ zip_read_at:
         xor     eax, eax
         ret
 
+if ~ defined MINIUNZ
 member_at:
         imul    eax, MEMBER_BYTES
         mov     rbp, [members]
         add     rbp, rax
         ret
+
+end if
 
 zip_error:
         mov     eax, -1

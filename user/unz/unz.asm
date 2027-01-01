@@ -526,17 +526,15 @@ usage_text     db 'unz [-h] [-o directory] [-f member ...] [-m bytes] archive.zi
 missing_member db 'A requested member was not found in this ZIP.', 0
 filter_mark    db '*', 0
 
-end if
 include 'arguments.inc'
+end if
 include 'zip.inc'
 include 'zip64.inc'
 include 'names.inc'
 include 'extract.inc'
 include '../miniunz/crypt.inc'
+if ~ defined MINIUNZ
 include '../common/fileio.inc'
-if defined MINIUNZ
-include '../common/decimal.inc'
-else
 TEXT_UNICODE_UTF8 = 1
 include '../common/path-display.inc'
 include '../common/canvas.inc'

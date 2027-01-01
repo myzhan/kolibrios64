@@ -1,5 +1,4 @@
-; The original MiniUnz C dispatch and its K64 adapter are in driver.inc.
-; Share the bounded ZIP/ZIP64 reader, name conversion, DEFLATE and staged
-; extraction with Unz. Interactive options are private to this executable.
+; driver.inc contains the original MiniUnz dispatch and central reader
+; with the K64 C adapter. Reuse Unz's name decoder and member extraction.
 MINIUNZ = 1
 include '../unz/unz.asm'

@@ -1,7 +1,7 @@
 /* Native MiniUnz adapter for Gilles Vollant's MiniUnz 1.01e.
  * gen-miniunz.py includes the original listing and extraction dispatch
- * from programs/fs/minizip/miniunz.c. The shared K64 archive engine owns
- * decoding, path validation and transactional extraction of each member. */
+ * from programs/fs/minizip/miniunz.c and the directory parser from unzip.c.
+ * Reuse K64 name decoding, path checks and staged member extraction. */
 #include <stddef.h>
 #include <stdint.h>
 #include "zip-cli.h"
@@ -24,21 +24,24 @@ typedef struct __attribute__((packed,aligned(8))) {
 } Member;
 _Static_assert(offsetof(Member,packed)==4 && offsetof(Member,size)==8 &&
                offsetof(Member,crc)==12 && offsetof(Member,flags)==16 &&
-               offsetof(Member,method)==18 && offsetof(Member,dir)==26 &&
+               offsetof(Member,method)==18 && offsetof(Member,length)==20 &&
+               offsetof(Member,path_length)==22 && offsetof(Member,mode)==24 &&
+               offsetof(Member,dir)==26 && offsetof(Member,zip64)==28 &&
                offsetof(Member,selected)==27 && offsetof(Member,dos)==29 &&
-               offsetof(Member,path)==33+PATH_BYTES && sizeof(Member)==8232,
+               offsetof(Member,name)==33 && offsetof(Member,path)==33+PATH_BYTES &&
+               sizeof(Member)==8232,
                "shared Unz member layout");
 
-extern const Member *members;
+extern Member *members;
 extern unsigned entry_count,filter_count;
 extern int archive_fd;
 extern char archive_path[PATH_BYTES],target[PATH_BYTES],local_name[PATH_BYTES];
 extern char *cli_filters[],*password;
 extern unsigned char list_only,flatten,overwrite,replace_this,output_explicit;
 extern int miniunz_options(const char *);
-extern int mini_open(void),mini_filter(void),mini_destination(void);
+extern int mini_destination(void);
 extern int mini_extract(const Member *);
-extern int zip_name_equal(const char *,const char *);
+#include "directory.h"
 
 const char bad_archive[]="MiniUnz: cannot open ZIP archive.\n";
 static const char missing[]="MiniUnz: member not found.\n";
@@ -81,7 +84,7 @@ int mini_prepare_target(const Member *m,char *name,char *end) {
             while(start<=end) *name++=*start++;
     }
     if(m->dir) return 0;
-    if(!zip_name_equal(target,archive_path)) return -1;
+    if(!strcmpcasenosensitive_internal(target,archive_path)) return -1;
     uint64_t info[8];
     if(OS(SYS_STAT,target,info,0,0)<0) return 0;
     if(info[1]&16) return -1;
@@ -133,11 +136,7 @@ static int unzGetCurrentFileInfo(unzFile file,unz_file_info *out,char *name,
     out->flag=m->flags;
     out->compression_method=m->method;
     out->crc=m->crc;
-    out->tmu_date.tm_mon=((m->dos>>21)&15)-1;
-    out->tmu_date.tm_mday=(m->dos>>16)&31;
-    out->tmu_date.tm_year=1980+(m->dos>>25);
-    out->tmu_date.tm_hour=(m->dos>>11)&31;
-    out->tmu_date.tm_min=(m->dos>>5)&63;
+    unzlocal_DosDateToTmuDate(m->dos,&out->tmu_date);
     for(unsigned i=0;i<capacity && i<PATH_BYTES;i++) {
         name[i]=m->path[i];
         if(!name[i]) return UNZ_OK;
@@ -150,9 +149,9 @@ fail:
 static int unzLocateFile(unzFile file,const char *name,int sensitivity) {
     // The K64 CLI takes one filter. Use the same decoded-name matching
     // as Unz, before checking or creating anything in the destination.
-    if(filter_count!=1 || name!=cli_filters[0] || mini_filter()) return UNZ_END_OF_LIST_OF_FILE;
+    if(filter_count!=1 || name!=cli_filters[0]) return UNZ_END_OF_LIST_OF_FILE;
     for(unsigned i=0;i<entry_count;i++) {
-        if(members[i].selected) {
+        if(members[i].path_length && !strcmpcasenosensitive_internal(members[i].path,name)) {
             file->index=i;
             return UNZ_OK;
         }
@@ -226,7 +225,6 @@ int miniunz_start(const char *command) {
     int options=miniunz_options(command?command:"");
     if(options<0) { send_text(help); return 1; }
     if(options!=2) return options;
-    archive_fd=-1;
     output_explicit=1;
     if(mini_open()) {
         unsigned len=length(archive_path);
