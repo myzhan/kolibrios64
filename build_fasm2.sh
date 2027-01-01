@@ -451,7 +451,7 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         assemble user/ktcc/fasm/crt0.asm "$root/build/user-ktcc/crt0.o"
         assemble user/ktcc/fasm/tiny.asm "$root/build/user-ktcc/tiny.o"
         assemble user/ktcc/fasm/setjmp.asm "$root/build/user-ktcc/setjmp.o"
-        for sample in gen_entropy tlsloop; do
+        for sample in gen_entropy gen_random_ctr_drbg tlsloop ssl_client1; do
                 assemble "user/ktcc/mbedtls/$sample.inc" "$root/build/user-ktcc/$sample.bin"
         done
         for lib in gb network sdl shell tcc1 tcc sound box_lib img c m console http mbedtls cryptal z png16 jpeg ogg vorbis vorbisenc vorbisfile openjpeg jbig2dec; do

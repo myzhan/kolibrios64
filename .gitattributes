@@ -80,3 +80,5 @@ user/ktcc/libjbig2dec/upstream/** -text -whitespace
 user/ktcc/libjbig2dec/LICENSE -text -whitespace
 user/ktcc/libjbig2dec/COPYING -text -whitespace
 tests/stage2-desktop/ktcc-http.def -text -whitespace
+user/ktcc/mbedtls/upstream/* -text -whitespace
+user/ktcc/mbedtls/gen_random_ctr_drbg.c -text -whitespace

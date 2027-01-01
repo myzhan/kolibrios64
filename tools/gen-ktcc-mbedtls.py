@@ -139,11 +139,19 @@ def build(args,stage):
                 publish(PORT/folder/file.name,file.read_bytes(),args.check)
     publish(PORT/'COPYING',(stage/'COPYING').read_bytes(),args.check)
     generate_inc(APP/'lib/libmbedtls.inc',data,args.check)
-    original=upstream/'programs/random/gen_entropy.c'
-    publish(PORT/'gen_entropy.c',original.read_bytes(),args.check)
-    for filename in ('gen_entropy','tlsloop'):
+    for name in ('gen_entropy.c','gen_random_ctr_drbg.c'):
+        publish(PORT/name,(upstream/'programs/random'/name).read_bytes(),args.check)
+    # Keep the original 32-bit loader client for source comparison. The
+    # adapted C client links both native archives and reads a PEM trust file.
+    publish(PORT/'upstream/ssl_client1.c',(upstream/'programs/ssl/ssl_client1.c').read_bytes(),args.check)
+    for name in ('network','socket'):
+        shutil.copyfile(APP/(name+'.c'),stage/(name+'.c'))
+        subprocess.run([host,f'-Isdk -c {name}.c -o {name}.o'],cwd=stage,check=True)
+    subprocess.run([stage/'libmaker','rcs','libnetwork.a','network.o','socket.o'],cwd=stage,check=True)
+    for filename in ('gen_entropy','gen_random_ctr_drbg','tlsloop','ssl_client1'):
         shutil.copyfile(PORT/(filename+'.c'),stage/(filename+'.c'))
-        command=f'-Iinclude -Isdk {filename}.c libmbedtls.a -o {filename}.bin'
+        libs='libmbedtls.a'+(' libnetwork.a' if filename=='ssl_client1' else '')
+        command=f'-Werror -Iinclude -Isdk {filename}.c {libs} -o {filename}.bin'
         subprocess.run([host,command],cwd=stage,check=True)
         binary=(stage/(filename+'.bin')).read_bytes()
         assert binary.startswith(b'K64APP01')
