@@ -545,7 +545,7 @@ mbedtls_ssl_conf_legacy_renegotiation,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_max_frag_len,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_max_version,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_min_version,ssl_tls.o,function,called,sdk-tls.c
-mbedtls_ssl_conf_own_cert,ssl_tls.o,function,address only,
+mbedtls_ssl_conf_own_cert,ssl_tls.o,function,called,sdk-writer.c
 mbedtls_ssl_conf_psk,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_psk_cb,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_read_timeout,ssl_tls.o,function,called,sdk-tls.c
@@ -560,7 +560,7 @@ mbedtls_ssl_conf_sig_hashes,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_sni,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_transport,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_truncated_hmac,ssl_tls.o,function,called,sdk-tls.c
-mbedtls_ssl_conf_verify,ssl_tls.o,function,address only,
+mbedtls_ssl_conf_verify,ssl_tls.o,function,called,sdk-cert.c
 mbedtls_ssl_config_defaults,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_config_free,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_config_init,ssl_tls.o,function,called,sdk-tls.c
@@ -573,9 +573,9 @@ mbedtls_ssl_cookie_write,ssl_cookie.o,function,called,sdk-tls.c
 mbedtls_ssl_derive_keys,ssl_tls.o,function,address only,
 mbedtls_ssl_dtls_replay_check,ssl_tls.o,function,address only,
 mbedtls_ssl_dtls_replay_update,ssl_tls.o,function,address only,
-mbedtls_ssl_fetch_input,ssl_tls.o,function,address only,
+mbedtls_ssl_fetch_input,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_flight_transmit,ssl_tls.o,function,address only,
-mbedtls_ssl_flush_output,ssl_tls.o,function,address only,
+mbedtls_ssl_flush_output,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_free,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_get_alpn_protocol,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_get_bytes_avail,ssl_tls.o,function,called,sdk-tls.c
@@ -595,9 +595,9 @@ mbedtls_ssl_get_verify_result,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_get_version,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_handle_message_type,ssl_tls.o,function,address only,
 mbedtls_ssl_handshake,ssl_tls.o,function,called,sdk-tls.c
-mbedtls_ssl_handshake_client_step,ssl_cli.o,function,address only,
+mbedtls_ssl_handshake_client_step,ssl_cli.o,function,called,sdk-tls.c
 mbedtls_ssl_handshake_free,ssl_tls.o,function,address only,
-mbedtls_ssl_handshake_server_step,ssl_srv.o,function,address only,
+mbedtls_ssl_handshake_server_step,ssl_srv.o,function,called,sdk-tls.c
 mbedtls_ssl_handshake_step,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_handshake_wrapup,ssl_tls.o,function,address only,
 mbedtls_ssl_hash_from_md_alg,ssl_tls.o,function,called,sdk-tls.c

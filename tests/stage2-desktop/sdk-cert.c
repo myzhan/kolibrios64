@@ -2,6 +2,7 @@
 /* Read the public CA bundle shipped in the SDK. No files or external peers. */
 #include <string.h>
 #include <mbedtls/certs.h>
+#include <mbedtls/ssl.h>
 #include <mbedtls/oid.h>
 #include <mbedtls/x509_crl.h>
 #include <mbedtls/x509_crt.h>
@@ -53,6 +54,15 @@ static int describe(const mbedtls_x509_crt *crt,int index)
     return 0;
 }
 
+/* Observe the SDK verdict without changing any verification flags. */
+static int observe(void *context,mbedtls_x509_crt *crt,int depth,uint32_t *flags)
+{
+    unsigned *seen=context;
+    if (!crt || depth<0 || !flags) return -1;
+    ++*seen;
+    return 0;
+}
+
 static int check_anchor(mbedtls_x509_crt *copy,mbedtls_x509_crt *bundle)
 {
     /* The first SDK certificate is also a local trust anchor. Account for
@@ -66,7 +76,13 @@ static int check_anchor(mbedtls_x509_crt *copy,mbedtls_x509_crt *bundle)
     int status=expected ? MBEDTLS_ERR_X509_CERT_VERIFY_FAILED : 0;
     const mbedtls_x509_crt_profile *profile=&mbedtls_x509_crt_profile_default;
     const char *cn="PolarSSL Test CA";
-    EXPECT(CALL(mbedtls_x509_crt_verify)(copy,bundle,NULL,cn,&flags,NULL,NULL)==status);
+    mbedtls_ssl_config config;
+    unsigned seen=0;
+    mbedtls_ssl_config_init(&config);
+    CALL(mbedtls_ssl_conf_verify)(&config,observe,&seen);
+    EXPECT(CALL(mbedtls_x509_crt_verify)(copy,bundle,NULL,cn,&flags,config.f_vrfy,config.p_vrfy)==status);
+    mbedtls_ssl_config_free(&config);
+    EXPECT(seen>0);
     EXPECT(flags==expected);
     EXPECT(CALL(mbedtls_x509_crt_verify_with_profile)(copy,bundle,NULL,profile,cn,
                                                       &flags,NULL,NULL)==status);

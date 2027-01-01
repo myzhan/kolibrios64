@@ -26,7 +26,7 @@ typedef struct endpoint {
     unsigned size, packets, lengths[16];
     clock_t started;
     uint32_t intermediate, final;
-    int datagram;
+    int datagram, defer_write;
 } endpoint;
 
 static endpoint side[2];
@@ -49,7 +49,11 @@ static unsigned cache_stores, cache_hits, issued, accepted, challenges, verified
 /* Preserve datagram boundaries. TLS stream reads may consume only a prefix. */
 static int send_bytes(void *ctx,const unsigned char *buf,size_t n)
 {
-    endpoint *dest=((endpoint *)ctx)->peer;
+    endpoint *sender=ctx, *dest=sender->peer;
+    if (sender->defer_write) {
+        sender->defer_write=0;
+        return MBEDTLS_ERR_SSL_WANT_WRITE;
+    }
     if (n>sizeof(dest->bytes)-dest->size) return MBEDTLS_ERR_SSL_WANT_WRITE;
     if (dest->datagram) {
         if (dest->packets==16) return MBEDTLS_ERR_SSL_WANT_WRITE;
@@ -300,6 +304,22 @@ static int handshake(void)
 {
     int done[2]={0}, retries=0;
     OK(CALL(mbedtls_ssl_handshake_step)(&side[0].ssl));
+    if (!side[0].datagram) {
+        /* Drive the first stream record with the independent client and
+           server entry points. Defer one write, then buffer only the header.
+           The regular handshake must continue with that same buffered input. */
+        mbedtls_ssl_context *client=&side[0].ssl,*server=&side[1].ssl;
+        OK(CALL(mbedtls_ssl_handshake_server_step)(server));
+        EXPECT(server->state==MBEDTLS_SSL_CLIENT_HELLO && !side[1].size);
+        side[0].defer_write=1;
+        EXPECT(CALL(mbedtls_ssl_handshake_client_step)(client)==MBEDTLS_ERR_SSL_WANT_WRITE);
+        size_t pending=client->out_left;
+        EXPECT(pending>5 && !side[1].size);
+        OK(CALL(mbedtls_ssl_flush_output)(client));
+        EXPECT(!client->out_left && side[1].size==pending);
+        OK(CALL(mbedtls_ssl_fetch_input)(server,5));
+        EXPECT(server->in_left==5 && side[1].size==pending-5);
+    }
     /* Trace the public handshake entry once per connection. Subsequent
        calls drive the nonblocking endpoints until both have completed. */
     int (*advance)(mbedtls_ssl_context *)=CALL(mbedtls_ssl_handshake);

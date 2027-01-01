@@ -5,6 +5,8 @@
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/entropy.h>
 #include <mbedtls/oid.h>
+#include <mbedtls/ssl.h>
+#include <mbedtls/ssl_internal.h>
 #include <mbedtls/x509_crt.h>
 #include <mbedtls/x509_csr.h>
 
@@ -230,7 +232,20 @@ static int run(void)
     OK(generate(&client));
     OK(generate(&writer));
     OK(write_request());
-    return write_certificate();
+    OK(write_certificate());
+    /* Both encodings must register the same newly generated local identity. */
+    mbedtls_ssl_config conf;
+    mbedtls_ssl_config_init(&conf);
+    for (int i=0;i<2;i++)
+        OK(CALL(mbedtls_ssl_conf_own_cert)(&conf,&crt[i],&client));
+    mbedtls_ssl_key_cert *pair=conf.key_cert;
+    for (int i=0;i<2;i++) {
+        EXPECT(pair && pair->cert==&crt[i] && pair->key==&client);
+        pair=pair->next;
+    }
+    EXPECT(!pair);
+    mbedtls_ssl_config_free(&conf);
+    return 0;
 }
 
 int main(void)
