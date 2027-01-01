@@ -82,6 +82,7 @@ jobs:
             /data/common/settings/assoc.ini
             /data/Tupfile.lua
             /drivers/sensors/k10temp/k10temp.c
+            /drivers/examples/oberon_drv/drv.ob07
             /data/common/media/ImgF/dither.obj
             /data/common/lib/iconv.obj
             /data/common/lib/kmenu.obj

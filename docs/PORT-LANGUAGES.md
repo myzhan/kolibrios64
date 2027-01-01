@@ -105,7 +105,7 @@
 |部分改写|[系统 GRAPH](../user/graph/k64/app.cpp) 用 C++ 编译原版解析器、数字转换和插值，窗口、文件读取和绘图仍用汇编。[CEDIT](../user/cedit) 用 OB07 编译块操作、文档编辑、撤销与重做、单词移动和大小写转换。复用原版 Text.ob07 与 Utils.ob07 的过程。文件、界面、查找和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
 |编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 的原版 C++ 后端只生成旧目标格式，K64 原生模式仍用 C。XD Pascal 的三个命令入口均使用 Pascal 自举版，C 兼容前端单列为 `/PROGRAMS/XDPKC.BIN`。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
 |其他改语言实现|LRL 从 Pascal 转为 C--。UXN 从 Zig 转为 C。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
-|驱动|原 `drivers/sensors/k10temp` 和 `drivers/sensors/coretmp/coretemp.c` 的对应功能在 [K10TEMP](../kernel/drivers/sensors/k10temp.inc) 和 [CoreTemp](../kernel/drivers/sensors/coretemp.inc) 中用汇编实现。后者编入内核。示例 test_drv 从 Oberon 改为汇编。ACPINFO 是快照诊断程序，与原 acpi.dll 驱动分开统计|
+|驱动|[K10TEMP 服务](../drivers/sensors/k10temp.c)已恢复 C 的通道逻辑，[test_drv](../drivers/examples/upstream/drv.ob07) 已恢复 Oberon-07 回调。[AMD 温度寄存器](../kernel/drivers/sensors/k10temp.inc)和 [Intel CoreTemp](../kernel/drivers/sensors/coretemp.inc) 的访问与校准仍由内核汇编实现。ACPINFO 是快照诊断程序，与原 acpi.dll 驱动分开统计。|
 
 在 515 个应用中，原版汇编、K64 主体为 C 的有 41 项，改用 C-- 的有 9 项，改用 C++ 的有 1 项。另有 55 项引入 C，范围可能只有一个功能。KTERM 已对照[原版仓库锁定的版本](https://git.kolibrios.org/b00bl1k/kterm/src/commit/3490117a33fe7950090ca4efe070bf3e6d2e1333)，原始 kterm.asm 和 Tupfile.lua 的 Git 对象编号均与子模块目录树一致。
 

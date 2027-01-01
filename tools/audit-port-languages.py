@@ -56,7 +56,7 @@ SPECIAL = {
     'lrl': ('Pascal', 'C--'), 'solitaire': ('C++', 'C++'),
     'jumpbump': ('?', 'C--'), 'marblematch3': ('C (alternate)', 'C--'),
     'fontconv': ('C/ASM', 'C'), 'k10temp': ('C', 'C'),
-    'test_drv': ('Oberon-07', 'ASM'), 'c_drv': ('C', 'C'),
+    'test_drv': ('Oberon-07', 'Oberon-07'), 'c_drv': ('C', 'C'),
     'binclock': ('C', 'C'), 'reclevel': ('', 'C'), 'goexample': ('Go', 'Go'),
     'ac97snd': ('C/ASM', 'C'), 'cmd': ('ASM', 'includes C'), 'skinsel': ('ASM', 'includes C'),
     **{n: ('C (GNU)', 'C') for n in ('ar', 'ranlib', 'objcopy', 'strip')},
@@ -429,6 +429,14 @@ def check_compiled(payload, entry, seen, generated):
 
 
 def check_code(payload, entry, seen, generated):
+    if payload == 'build/drivers/test_drv.sys':
+        body = entry.with_suffix('.inc')
+        original = entry.parent/'upstream/drv.ob07'
+        if (body not in generated or 'PROCEDURE [stdcall] service_proc' not in original.read_text()
+                or 'service_proc' not in called_labels(body, seen, generated)
+                or entry.with_name('add.inc') in seen):
+            raise ValueError('Missing compiled Oberon-07 example service')
+        return
     if payload == 'build/drivers/k10temp.sys':
         body = entry.with_suffix('.inc')
         original = entry.parent/'upstream/k10temp.c'

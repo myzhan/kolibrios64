@@ -719,6 +719,8 @@ run_qemu_desktop() {
     run_check ob07-cedit python3 -B user/cedit/generate.py --verify --bin-dir "$bin" \
         --image build/user-cedit/cedit.bin ${K64_KTCC_REFERENCE:+--source "$K64_KTCC_REFERENCE/../../.."}
     run_check cedit-core python3 -B tests/stage2-desktop/check-cedit-core.py
+    run_check ob07-driver python3 -B drivers/examples/generate-oberon.py --verify --bin-dir "$bin" \
+        --image build/drivers/test_drv.sys ${K64_KTCC_REFERENCE:+--source "$K64_KTCC_REFERENCE/../../.."}
 }
 
 run_qemu_storage() {

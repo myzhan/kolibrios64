@@ -6,7 +6,7 @@
 
 在运行框输入 `loaddrv asm_drv`。打开 Services 或在 Shell 运行 `lsmod`，可看到 `asm_drv`。输入 `loaddrv -u asm_drv` 可卸载它。LoadDrv 的结果显示在调试板。
 
-在 CMD 输入 `drv_test`，按 1 选择汇编示例，按 2 选择 C 示例。两个选项分别通过名称和完整路径加载服务，将 43 和 532 作为两个 32 位整数传入。程序会显示返回值并检查它是否为 575。退出测试程序后服务仍然驻留。另可用 `loaddrv test_drv` 加载 Oberon 示例的汇编移植版，它与 asm_drv 共用加法过程。
+在 CMD 输入 `drv_test`，按 1 选择汇编示例，按 2 选择 C 示例。两个选项分别通过名称和完整路径加载服务，将 43 和 532 作为两个 32 位整数传入。程序会显示返回值并检查它是否为 575。退出测试程序后服务仍然驻留。另可用 `loaddrv test_drv` 加载 [Oberon-07 示例](examples/upstream/drv.ob07)。三个示例都保留两个 32 位整数相加的协议。原版 Oberon 过程由 OB07 编译为 AMD64 代码，使用 64 位地址和长度字段，结果写入四个字节。
 
 ## 编写服务
 
@@ -19,6 +19,8 @@
 - 每个服务同一时间接受一个请求，忙时返回 -12。请求等待上限为 500 个系统时钟节拍。驱动退出后旧句柄失效。内核最多登记 8 个服务，并受系统剩余进程槽限制。
 
 支持正值错误码的服务可在包含入口前指定 `define DRIVER_SEPARATE_STATUS 1`，此时 EAX 返回有符号状态，EDX 返回有效输出字节数。
+
+用 `python3 -B drivers/examples/generate-oberon.py --verify --image build/drivers/test_drv.sys` 在客机重编译 Oberon 示例，核对驱动入口和 fasm2 生成的代码。独立测试比较 C 和 Oberon 两个回调的返回值及输出范围。
 
 ## 临时盘
 
