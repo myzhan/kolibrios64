@@ -26,18 +26,18 @@ _ksys_debug_putc,user/ktcc/include/sys/ksys.h,ktcc-memory64.c
 _ksys_debug_puts,user/ktcc/include/sys/gui.h,ktcc-tmpdisk.c
 _ksys_define_button,user/ktcc/include/sys/gui.h,ktcc-drawing.c
 _ksys_del_sys_hotkey,user/ktcc/include/sys/keyboard.h,ktcc-keyboard.c
-_ksys_delay,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-box-archive.c ktcc-clip-capture.c ktcc-drawing.c ktcc-keyboard.c ktcc-mouse.c ktcc-terminate.c ktcc-window.c
+_ksys_delay,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-box-archive.c ktcc-clip-capture.c ktcc-drawing.c ktcc-keyboard.c ktcc-mouse.c ktcc-terminate.c ktcc-window.c sdk-controls.c sdk-ted.c sdk-tree.c
 _ksys_delete_button,user/ktcc/include/sys/gui.h,ktcc-drawing.c
 _ksys_delete_cursor,user/ktcc/include/sys/mouse.h,ktcc-mouse.c
 _ksys_dlopen,user/ktcc/include/sys/dll.h,ktcc-dll.c
 _ksys_dlsym,user/ktcc/include/sys/dll.h,ktcc-dll.c
-_ksys_draw_bar,user/ktcc/include/sys/gui.h,ktcc-box-archive.c ktcc-inputbox.c ktcc-ramdisk.c
+_ksys_draw_bar,user/ktcc/include/sys/gui.h,ktcc-box-archive.c ktcc-inputbox.c ktcc-ramdisk.c sdk-controls.c sdk-ted.c sdk-tree.c
 _ksys_draw_bitmap,user/ktcc/include/sys/ksys.h,ktcc-drawing.c
 _ksys_draw_line,user/ktcc/include/sys/gui.h,ktcc-drawing.c
-_ksys_draw_number,user/ktcc/include/sys/gui.h,ktcc-drawing.c
+_ksys_draw_number,user/ktcc/include/sys/gui.h,ktcc-drawing.c sdk-ted.c
 _ksys_draw_number_bg,user/ktcc/include/sys/gui.h,ktcc-drawing.c
 _ksys_draw_pixel,user/ktcc/include/sys/gui.h,ktcc-drawing.c
-_ksys_draw_text,user/ktcc/include/sys/gui.h,ktcc-box-archive.c ktcc-drawing.c
+_ksys_draw_text,user/ktcc/include/sys/gui.h,ktcc-box-archive.c ktcc-drawing.c sdk-controls.c sdk-ted.c sdk-tree.c
 _ksys_driver_control,user/ktcc/include/sys/ksys.h,ktcc-tmpdisk.c
 _ksys_end_draw,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-blitter.c ktcc-buf2d.c ktcc-drawing.c ktcc-drawlimits.c ktcc-inputbox.c ktcc-mouse.c ktcc-msgbox.c ktcc-ramdisk.c ktcc-window.c
 _ksys_exec,user/ktcc/include/sys/file.h,ktcc-clip-capture.c ktcc-file.c ktcc-sqlite.c ktcc-terminate.c
@@ -65,18 +65,18 @@ _ksys_get_date,user/ktcc/include/sys/ksys.h,ktcc-rtc.c ktcc-streams.c
 _ksys_get_full_ram,user/ktcc/include/sys/ksys.h,ktcc-memory64.c ktcc-shm.c
 _ksys_get_idle,user/ktcc/include/sys/ksys.h,ktcc-shm.c
 _ksys_get_kernel_version,user/ktcc/include/sys/ksys.h,ktcc-memory64.c
-_ksys_get_key,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-blitter.c ktcc-buf2d.c ktcc-draw40.c ktcc-drawing.c ktcc-drawlimits.c ktcc-keyboard.c ktcc-mouse.c ktcc-power.c ktcc-window.c
+_ksys_get_key,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-blitter.c ktcc-buf2d.c ktcc-draw40.c ktcc-drawing.c ktcc-drawlimits.c ktcc-keyboard.c ktcc-mouse.c ktcc-power.c ktcc-window.c sdk-controls.c
 _ksys_get_keyboard_lang,user/ktcc/include/sys/keyboard.h,ktcc-keyboard.c
 _ksys_get_lang,user/ktcc/include/sys/keyboard.h,ktcc-keyboard.c
 _ksys_get_memory_info,user/ktcc/include/sys/ksys.h,ktcc-memory64.c ktcc-stack.c
-_ksys_get_mouse_buttons,user/ktcc/include/sys/gui.h,ktcc-mouse.c
-_ksys_get_mouse_eventstate,user/ktcc/include/sys/gui.h,ktcc-box-archive.c
-_ksys_get_mouse_pos,user/ktcc/include/sys/gui.h,ktcc-box-archive.c ktcc-drawlimits.c ktcc-mouse.c
-_ksys_get_mouse_wheels,user/ktcc/include/sys/gui.h,ktcc-mouse.c
+_ksys_get_mouse_buttons,user/ktcc/include/sys/gui.h,ktcc-mouse.c sdk-controls.c
+_ksys_get_mouse_eventstate,user/ktcc/include/sys/gui.h,ktcc-box-archive.c sdk-controls.c sdk-ted.c sdk-tree.c
+_ksys_get_mouse_pos,user/ktcc/include/sys/gui.h,ktcc-box-archive.c ktcc-drawlimits.c ktcc-mouse.c sdk-controls.c sdk-ted.c sdk-tree.c
+_ksys_get_mouse_wheels,user/ktcc/include/sys/gui.h,ktcc-mouse.c sdk-controls.c sdk-ted.c sdk-tree.c
 _ksys_get_ns_count,user/ktcc/include/sys/ksys.h,ktcc-streams.c
 _ksys_get_ram_size,user/ktcc/include/sys/ksys.h,ktcc-clip-capture.c ktcc-memory64.c ktcc-shm.c
 _ksys_get_skin_height,user/ktcc/include/sys/gui.h,ktcc-drawing.c
-_ksys_get_system_colors,user/ktcc/include/sys/gui.h,ktcc-drawing.c
+_ksys_get_system_colors,user/ktcc/include/sys/gui.h,ktcc-drawing.c sdk-controls.c
 _ksys_get_thread_slot,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-events.c ktcc-terminate.c ktcc-thread-stack.c ktcc-window.c
 _ksys_get_tick_count,user/ktcc/include/sys/ksys.h,ktcc-events.c ktcc-streams.c
 _ksys_get_time,user/ktcc/include/sys/ksys.h,ktcc-rtc.c ktcc-streams.c
@@ -104,7 +104,7 @@ _ksys_screen_size,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-drawing.c k
 _ksys_set_cursor,user/ktcc/include/sys/mouse.h,ktcc-mouse.c
 _ksys_set_date,user/ktcc/include/sys/rtc.h,ktcc-rtc.c
 _ksys_set_draw_limits,user/ktcc/include/sys/drawlimits.h,ktcc-drawlimits.c
-_ksys_set_event_mask,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-drawing.c ktcc-drawlimits.c ktcc-events.c ktcc-keyboard.c ktcc-mouse.c ktcc-power.c
+_ksys_set_event_mask,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-drawing.c ktcc-drawlimits.c ktcc-events.c ktcc-keyboard.c ktcc-mouse.c ktcc-power.c sdk-controls.c
 _ksys_set_kernel_dir,user/ktcc/include/sys/dirkey.h,ktcc-dirkey.c
 _ksys_set_key_input_mode,user/ktcc/include/sys/gui.h,ktcc-drawlimits.c ktcc-keyboard.c ktcc-mouse.c ktcc-power.c
 _ksys_set_keyboard_lang,user/ktcc/include/sys/keyboard.h,ktcc-keyboard.c
@@ -121,11 +121,11 @@ _ksys_shm_close,user/ktcc/include/sys/ksys.h,ktcc-shm.c thread-shm-probe.c
 _ksys_shm_open,user/ktcc/include/sys/ksys.h,ktcc-shm.c thread-shm-probe.c
 _ksys_shutdown,user/ktcc/include/sys/power.h,ktcc-power.c
 _ksys_start_draw,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-blitter.c ktcc-buf2d.c ktcc-drawing.c ktcc-drawlimits.c ktcc-inputbox.c ktcc-mouse.c ktcc-msgbox.c ktcc-ramdisk.c ktcc-window.c
-_ksys_thread_info,user/ktcc/include/sys/gui.h,ktcc-events.c ktcc-keyboard.c ktcc-stack.c ktcc-terminate.c ktcc-thread-stack.c ktcc-window.c
+_ksys_thread_info,user/ktcc/include/sys/gui.h,ktcc-events.c ktcc-keyboard.c ktcc-stack.c ktcc-terminate.c ktcc-thread-stack.c ktcc-window.c sdk-controls.c
 _ksys_thread_yield,user/ktcc/include/sys/gui.h,ktcc-events.c ktcc-tcclib.c ktcc-thread-stack.c
 _ksys_unfocus_window,user/ktcc/include/sys/window.h,ktcc-window.c
 _ksys_unmap,user/ktcc/include/sys/ksys.h,ktcc-shm.c
-_ksys_wait_event,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-blitter.c ktcc-draw40.c ktcc-drawing.c ktcc-events.c ktcc-ramdisk.c ktcc-window.c
+_ksys_wait_event,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-blitter.c ktcc-draw40.c ktcc-drawing.c ktcc-events.c ktcc-ramdisk.c ktcc-window.c sdk-controls.c
 _ksys_wait_event_timeout,user/ktcc/include/sys/gui.h,ktcc-background.c ktcc-drawlimits.c ktcc-events.c ktcc-keyboard.c ktcc-mouse.c ktcc-power.c ktcc-window.c
 _ksys_wait_signal,user/ktcc/include/sys/ksys.h,ktcc-sound.c
 _ksys_window_remote_control,user/ktcc/include/sys/window.h,ktcc-window.c

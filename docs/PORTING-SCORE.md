@@ -2,16 +2,16 @@
 
 以原版 `8d5545ae7` 为参照。为避免几百项编译器回归掩盖一个未解决的实机故障，暂定系统、驱动、工具链、应用和 NEC8 各占 20 分。每组 10 项，每项 2 分。通过得满分，失败或缺少证据得零分。总分表示这 50 项的验收进度，无法推算所有原版行为的实现比例或剩余工时。扩充清单时另开版本，保留旧分母。
 
-**截至 `9169c909` 的完整验收得分 70/100，通过 35/50，失败 4 项，待验 11 项。** 自动项通过 32/33，手工项通过 3/17。系统重绘检查失败，另有三项 NEC8 真机故障待复测。
+**按 `740b115f` 的完整回归复算，验收得分 72/100，通过 36/50，失败 3 项，待验 11 项。** 自动项通过 33/33，手工项通过 3/17。三项失败沿用最近的 NEC8 实测结果。
 
 | 验收组 | 通过 | 失败 | 待验 | 距离全通过还差 |
 | --- | ---: | ---: | ---: | ---: |
-| 系统 | 8/10 | 1 | 1 | 2 |
+| 系统 | 9/10 | 0 | 1 | 1 |
 | 驱动 | 8/10 | 0 | 2 | 2 |
 | 工具链 | 9/10 | 0 | 1 | 1 |
 | 应用 | 7/10 | 0 | 3 | 3 |
 | NEC8 | 3/10 | 3 | 4 | 7 |
-| 合计 | 35/50 | 4 | 11 | 15 |
+| 合计 | 36/50 | 3 | 11 | 14 |
 
 自动项取同一轮完整回归，同一行的检查必须全部通过。手工项按最近一次可见的真机反馈或对照记录更新。仿真结果只计入前四组。按相同手工记录回算，分数沿用 v1 清单。
 
@@ -50,8 +50,9 @@
 | [42812955](https://github.com/myzhan/kolibrios64/actions/runs/52988885260) | 905/909 | 36/50 | 72 | 3c59x、mtd80x、sis900、native-desktop |
 | [0ba09fad](https://github.com/myzhan/kolibrios64/actions/runs/52992564836) | 906/911 | 35/50 | 70 | 3c59x、mtd80x、sis900、native-desktop、refresh-screen |
 | [9169c909](https://github.com/myzhan/kolibrios64/actions/runs/52994998996) | 909/914 | 35/50 | 70 | 3c59x、mtd80x、sis900、native-desktop、refresh-screen |
+| [740b115f](https://github.com/myzhan/kolibrios64/actions/runs/53104787271) | 920/920 | 36/50 | 72 | 无 |
 
-按 `9169c909` 完整日志复算，宿主 99/99、桌面 618/619、存储 111/111、平台 29/30、网络 52/55，11/15 个分组成功。验收表引用的 91 项独立检查通过 90 项，缺口为 `refresh-screen`。该版已改为边缘反射完整指针，回归仍按裁剪后的旧尺寸判定。单项本地复验不计入整轮分数。更新后的自动 DHCP、底边指针和 DP 播放未取得真机复测记录，沿用用户最近的实测结果。
+按 `740b115f` 完整日志复算，宿主 99/99、桌面 625/625、存储 111/111、平台 30/30、网络 55/55，15/15 个分组成功。验收表引用的 91 项独立检查全部通过，含此前失败的 `refresh-screen`。更新后的自动 DHCP、底边指针和 DP 播放未取得真机复测记录，沿用用户最近的实测结果。
 
 ## 源码与清单覆盖
 
@@ -69,11 +70,21 @@
 
 在本地 QEMU 测试用 FAT32 盘上，按原版路径读回的 243 个文件均与构建产物逐字节一致。241 个应用路径检查原生程序头和入口范围，两个 BIOS 引导文件检查实模式交接代码。此项不验证进程启动、动态导入、交互操作或行为一致性。CI 的 `original-paths` 检查固定映射和当次构建产物。可用 `python3 tools/compare-program-paths.py --check-map docs/PROGRAM-PATHS.csv --ramdisk build/fs-v1/disk-desktop.img` 复核。更新原版或安装路径时，用 `--reference-map docs/PROGRAM-PATHS.csv` 导出后审查差异。
 
-清单含 513 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 39 份直接引用这些入口的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。出现调用语法无法证明分支执行或结果正确。
+清单含 513 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 42 份出现这些入口名称的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。测试中的函数定义也可能被匹配。出现调用语法无法证明分支执行或结果正确。
 
 原版发布脚本另有 51 条开发目录的显式文件路径，开发盘 51/51 逐字节读回成功。其中 28 条与 243 项清单重复。此项不展开目录通配符，不计入功能通过数。
 
-[SDK 专项](../tests/stage2-desktop/check-ktcc-sdk-exports.py)在客机解析 11 份原版定义文件中的 1,095 个按库计的引用。其中 56 个导出有运行时调用记录和客户程序断言，覆盖 network 4 个、ini 10 个、rasterworks 4 个、img 18 个和 [console 20 个](../tests/stage2-desktop/check-ktcc-clayer-libs.py)。其他专项的抽样检查未计入此数，仍待全量语义核对。
+[SDK 专项](../tests/stage2-desktop/check-ktcc-sdk-exports.py)在客机解析 11 份原版定义文件的全部 1,095 个引用。同一名称在不同库分别计数。10 个库已有逐项调用或读取记录和断言，共 347/1,095 项（31.7%），其中函数 332 项，数据 15 项。余下 748 项来自 mbedTLS，已有自检和 TLS 通信样例，待逐项核对。记录一次成功调用不代表参数组合和错误路径已全部覆盖。
+
+| 原版定义文件 | 已核对 | 专项证据 |
+| --- | ---: | --- |
+| libc | 175/175 | [无自动运行库链接](../tests/stage2-desktop/check-ktcc-libc-exports.py)和[交互控制台](../tests/stage2-desktop/check-ktcc-clayer-libs.py) |
+| box_lib | 95/95 | [四个独立客户程序](../tests/stage2-desktop/check-ktcc-box-exports.py) |
+| console | 20/20 | [键盘、光标、属性与行输入](../tests/stage2-desktop/check-ktcc-clayer-libs.py) |
+| dialog、msgbox | 8/8、3/3 | [对话框、回调、取消与版本](../tests/stage2-desktop/check-ktcc-dialog-imports.py) |
+| http | 10/10 | [两种链接方式及本地收发](../tests/stage2-desktop/check-ktcc-http.py) |
+| network、ini、rasterworks、img | 4/4、10/10、4/4、18/18 | [导出表与调用日志](../tests/stage2-desktop/check-ktcc-sdk-exports.py) |
+
 
 ### 原版 C 源码直接编译
 
@@ -338,7 +349,7 @@ FoxHunt 也通过了客机编译、胜负、重开和退出测试。原版固定
 | 系统 | FAT32、长路径、目录复制 | 通过 | stage2-fs fat32_model long-paths native-directory-copy |
 | 系统 | NTFS 文件复制、改名和删除 | 通过 | ntfs-copy ntfs-rename ntfs-delete |
 | 系统 | DHCP 续租和 TCP 双向连接 | 通过 | dhcp-boot dhcp-renew tcp-active tcp-listen |
-| 系统 | 窗口层次、重绘和任务栏 | 失败 | window-control window-shape refresh-screen taskbar-tray |
+| 系统 | 窗口层次、重绘和任务栏 | 通过 | window-control window-shape refresh-screen taskbar-tray |
 | 系统 | 130 个 ksys 入口逐项对照正常与错误返回 | 待验 | 手工，130/130 同名且有 C 测试引用，缺逐项行为对照表 |
 | 系统 | 中断分发和定时器 | 通过 | stage2-irq irq-pending pit-latency |
 | 驱动 | USB 2.0 存储及热插拔 | 通过 | ehci-storage ehci-hotplug |

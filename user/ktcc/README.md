@@ -1429,8 +1429,12 @@ See [the guest client](../../tests/stage2-desktop/ktcc-sound.c) for examples.
 
 The higher-level `<clayer/http.h>` wrapper uses HTTP.K64 for GET, HEAD
 and POST. Supply extra fields as CRLF-terminated lines. For POST, finish
-the declared body with `http_send` before receiving. Headers and body
-must fit the module's request buffer. Call `http_receive` until it returns
+the declared body with `http_send` before receiving. The request headers
+must fit the module's initial buffer. For larger bodies, the wrapper
+negotiates heap storage with HTTP.K64 and buffers the complete request.
+Older modules retain the fixed limit. Both `http://host/path` and
+`host[:port]/path` are accepted. Define `K64_HTTP_EXTERNAL` before the
+include to use `-lhttp`. Call `http_receive` until it returns
 zero and check the flags for completion or failure. In streaming mode a
 full 4096-byte buffer also returns zero. Consume it before continuing.
 Use `http_free` to release the message. The module supports one active
@@ -1735,12 +1739,30 @@ read-only attribute for file writes. As in the original newlib port,
 original SQLite KolibriOS VFS journal, size and permission callbacks
 against these interfaces.
 
-The guest linker resolves all 175 distinct names from the original
-`libc.def` with `-lc` and the automatic runtime units. Console routines
-occupy a separate archive member so `-lconsole -lm -lc` also works.
-`__errno` shares storage with `errno` in native executables. String
-collation uses C locale byte order. This check covers external symbol
-resolution. The 64-bit calling convention and pointer sizes apply.
+All 175 distinct names from the original `libc.def` are indexed in
+`libc.a`. To link without the automatic runtime, pass the installed
+`CRT0.O` explicitly, e.g. `tcc -nostdlib /crt.o /client.o -lc -o /client.bin`
+after copying the startup object to `/crt.o`. Socket, math, console and
+context functions live in separate members. An explicit `SETJMP.O`
+overrides the weak `setjmp` and `longjmp` definitions even after `-lc`.
+`__errno` is a weak alias for the same storage as `errno`. String
+collation uses C locale byte order. The native 64-bit calling convention
+and pointer sizes apply.
+
+For direct linkage, define the indicated macro before including the header.
+The default inline adapters remain available without these definitions.
+
+| Header | Macro | Link option |
+| --- | --- | --- |
+| `<clayer/boxlib.h>` | `K64_BOXLIB_DIRECT` | `-lbox_lib` |
+| `<clayer/dialog.h>` | `K64_DIALOG_DIRECT` | `-ldialog` |
+| `<clayer/msgbox.h>` | `K64_MSGBOX_DIRECT` | `-lmsgbox` |
+
+The direct BoxLib entry points own their canvas and module lifetime.
+Include `boxlib.h` before the tree-list header when selecting direct mode.
+For a single SDK archive, run e.g. `python3 tools/gen-ktcc.py --sdk-library box_lib`
+on the host, then assemble the generated `user/ktcc/lib/libbox_lib.inc`
+with fasm2. The full generator check still covers all archives.
 
 `<ctype.h>` exposes the original 257-entry `unsigned short __is` table
 and the masks from `__ALNUM` through `__XDIGIT`. Index it with
