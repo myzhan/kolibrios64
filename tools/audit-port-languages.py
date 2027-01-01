@@ -514,7 +514,11 @@ def check_code(payload, entry, seen, generated):
         search = entry.with_name('Search.ob07.in').read_text()
         if (not all(marker in search for marker in
                     ('(* Search.find *)', '(* Text.findNext *)', 'SearchDocument* (',
-                     '(* Text.wordSel *)', 'PROCEDURE MarkMatches('))
+                     '(* Text.wordSel *)', 'PROCEDURE MarkMatches(',
+                     '(* CEdit.KeyDown FindEdit *)', '(* CEdit.KeyDown ReplaceEdit *)',
+                     '(* CEdit.KeyDown GotoEdit *)', '(* CEdit.KeyDown F3 *)',
+                     'PROCEDURE PanelKey(', 'PROCEDURE Backwards('))
+                or 'panel_event:' not in entry.with_name('document-actions.inc').read_text()
                 or 'preview_matches:' not in entry.with_name('document-actions.inc').read_text()
                 or 'call    preview_matches' not in entry.with_name('paint.inc').read_text()):
             raise ValueError(f'{entry}: missing CEdit search implementation')
