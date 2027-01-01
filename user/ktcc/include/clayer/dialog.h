@@ -26,6 +26,13 @@ static inline color_dialog *kolibri_new_color_dialog(unsigned type,
     return d;
 }
 
+#ifdef K64_DIALOG_DIRECT
+/* Define before including this header and link with -ldialog. proc_lib.h
+   declares the six native functions. The two version exports are DWORDs
+   in the module's read-only mapping, not pointers or callable stubs. */
+extern const unsigned Version_OpenDialog;
+extern const unsigned Version_ColorDialog;
+#else
 /* All calls are synchronous. Hold the module until the picker and any
    redraw callbacks have returned, including when the user cancels. */
 static inline ksys_dll_t *k64_dialog_module(void)
@@ -85,4 +92,5 @@ static inline int k64_dialog_set(open_dialog *d, const char *value, const char *
 #define ColorDialog_start k64_ColorDialog_start
 #define OpenDialog_set_file_name(d, name) k64_dialog_set(d, name, "OpenDialog_set_file_name")
 #define OpenDialog_set_file_ext(d, ext) k64_dialog_set(d, ext, "OpenDialog_set_file_ext")
+#endif /* K64_DIALOG_DIRECT */
 #endif

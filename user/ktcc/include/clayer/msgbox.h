@@ -58,6 +58,25 @@ static void k64_msgbox_entry(void *state)
                      "mov $10, %%eax; syscall; ud2" : : "D"(state) : "memory");
 }
 
+static int k64_msgbox_join(long tid)
+{
+    if (tid<=0 || tid==k64_call(10,33,0,0,0)) return -1;
+    long owner;
+    while ((owner=k64_call(10,36,tid,0,0))>=0) k64_call(10,4,1,0,0);
+    return owner==-3 ? 0 : -1;
+}
+
+#ifdef K64_MSGBOX_DIRECT
+/* Define before including this header and link with -lmsgbox. Pass a
+   writable record (two status bytes followed by NUL-separated strings
+   and a final empty string), its byte length and k64_msgbox_entry.
+   Keep both records live through k64_msgbox_join(tid) after reinit.
+   Launch the client as a GUI process. Workers in console-attached
+   processes cannot attach an independent window. */
+extern long mb_create(unsigned char *record, void (*entry)(void *), unsigned bytes);
+extern int mb_reinit(unsigned char *record, unsigned bytes);
+extern int mb_setfunctions(const msgbox_callback *actions, unsigned count);
+#else
 /* MSGBOX.K64 owns one dialog. Keep one binding across all translation
    units, including calls to mb_setfunctions which has no handle argument. */
 typedef struct {
@@ -66,14 +85,6 @@ typedef struct {
     int registered;
 } k64_msgbox_state;
 __attribute__((weak)) k64_msgbox_state __k64_msgbox;
-
-static int k64_msgbox_join(long tid)
-{
-    if (tid<=0 || tid==k64_call(10,33,0,0,0)) return -1;
-    long owner;
-    while ((owner=k64_call(10,36,tid,0,0))>=0) k64_call(10,4,1,0,0);
-    return owner==-3 ? 0 : -1;
-}
 
 /* The upstream sample returns from main immediately. Its heap record
    remains live, but the normal process exit would kill the worker. */
@@ -178,4 +189,5 @@ static inline void mb_reinit(msgbox *box)
     reinit_fn reinit=(reinit_fn)_ksys_dlsym(owner->module,"mb_reinit");
     if (reinit && !reinit(box,2+sizeof(box->texts))) __k64_msgbox.record=box;
 }
+#endif /* K64_MSGBOX_DIRECT */
 #endif
