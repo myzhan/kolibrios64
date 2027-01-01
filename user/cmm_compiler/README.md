@@ -21,6 +21,26 @@ before either runtime initializes its private writable data.
   Use `/IP=/path` for additional header directories. Legacy options and
   filenames are limited to 240 bytes per argument in this port.
 
+## Native typed memory access
+
+The native frontend uses the DS and ES rows of `upstream/toka.cpp`'s
+`id2` table. Both prefixes take a flat 64-bit byte address. The suffix
+selects the access width defined by `typesize` in `upstream/tokc.cpp`.
+
+| Bytes | Signed | Unsigned | Floating point |
+| --- | --- | --- | --- |
+| 1 | CHAR | BYTE | |
+| 2 | INT | WORD | |
+| 4 | LONG | DWORD | FLOAT |
+| 8 | | QWORD | DOUBLE |
+
+For example, `DSINT[p+1]` reads a signed 16-bit value and
+`ESDOUBLE[p+3]` accesses eight bytes. These widths apply to typed
+memory operands. Ordinary C declarations retain the native ABI.
+Use `addr` for explicit cursors. The translator also widens standalone
+`dword` cursors and parameters used directly as DS/ES addresses.
+The CS, SS, FS and GS variants are outside this flat-memory subset.
+
 ## Build inputs
 
 [upstream](upstream) preserves 20 C++ units, 14 headers, the original
@@ -45,3 +65,9 @@ LLD combines them, and the development build of KTCC links the runtime.
 The normal fasm2 build assembles the checked-in includes without rebuilding
 the C++ compiler. The combined image retains the console loader and
 demand-paged compiler stack.
+
+After editing the native frontend, regenerate the shared compiler with
+`python3 -B tools/gen-ktcc.py --clang clang-18 --core-only` and reassemble
+`cmm_compiler.asm` with fasm2. Run `tests/stage2-desktop/check-cmm-language.py`
+with `--bin-dir` pointing to the kernel build to verify both the original
+RGB class and the typed memory operations.

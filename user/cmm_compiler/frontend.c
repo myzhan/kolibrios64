@@ -147,7 +147,8 @@ static const char *cmm_object_type(CmmClass *types,const char *p) {
 }
 
 static int cmm_scalar(const char *p) {
-    static const char *const types[]={"void","bool","byte","word","dword","qword","int","char","addr","_rgb",NULL};
+    static const char *const types[]={"void","bool","byte","word","dword","qword","int","char",
+                                      "float","double","addr","_rgb",NULL};
     for(int i=0;types[i];i++) if(cmm_word(p,types[i])) return 1;
     return 0;
 }
@@ -191,10 +192,18 @@ static const char *cmm_group(const char *,char);
 
 static const char *cmm_memory(const char *p) {
     if((*p!='D' && *p!='E') || p[1]!='S') return NULL;
-    if(cmm_word(p+2,"BYTE")) return "byte";
-    if(cmm_word(p+2,"WORD")) return "word";
-    if(cmm_word(p+2,"DWORD")) return "dword";
-    if(cmm_word(p+2,"QWORD")) return "qword";
+    // ES and DS rows of id2 in upstream/toka.cpp. Both address the
+    // same flat memory on K64. Preserve the SPHINX access widths from
+    // tokc.cpp:typesize even though native int and long are wider.
+    static const char id2[2][9][9]={
+        {"ESCHAR","ESBYTE","ESINT","ESWORD","ESLONG","ESDWORD","ESFLOAT","ESQWORD","ESDOUBLE"},
+        {"DSCHAR","DSBYTE","DSINT","DSWORD","DSLONG","DSDWORD","DSFLOAT","DSQWORD","DSDOUBLE"}
+    };
+    static const char *const types[]={
+        "signed char","byte","short","word","int","dword","float","qword","double"
+    };
+    for(int i=0;i<9;i++)
+        if(cmm_word(p,id2[*p=='D'][i])) return types[i];
     return NULL;
 }
 
@@ -228,7 +237,7 @@ static void cmm_addresses(CmmParam **functions,const char *name,const char *open
             p=cmm_skip(cmm_name_end(p));
         }
         count++;
-        if(kind && cmm_word(kind,"dword") && cmm_letter(*p) &&
+        if(functions && kind && cmm_word(kind,"dword") && cmm_letter(*p) &&
            cmm_skip(cmm_name_end(p))==comma) cmm_track(&vars,kind,p,count);
         if(comma==close) break;
         p=cmm_skip(comma+1);
@@ -246,9 +255,12 @@ static void cmm_addresses(CmmParam **functions,const char *name,const char *open
         p=cmm_name_end(p);
         if(depth<=1 && cmm_word(word,"dword")) {
             const char *var=cmm_skip(p), *tail=cmm_skip(cmm_name_end(var));
-            if(cmm_letter(*var) && (*tail==';' ||
-               (*tail=='=' && *cmm_skip(cmm_name_end(cmm_skip(tail+1)))==';')))
-                cmm_track(&vars,word,var,0);
+            if(*tail=='=') {
+                const char *value=cmm_skip(tail+1);
+                if(*value=='#' && cmm_letter(value[1])) value++;
+                tail=cmm_skip(cmm_name_end(value));
+            }
+            if(cmm_letter(*var) && *tail==';') cmm_track(&vars,word,var,0);
         }
         if(cmm_memory(word) && *cmm_skip(p)=='[') {
             const char *base=cmm_skip(cmm_skip(p)+1);
@@ -402,6 +414,9 @@ static int cmm_declarations(CmmOutput *out,char *src,CmmClass *classes,CmmParam 
             // SPHINX programs can receive the entire command tail as char *.
             const char *arg=cmm_skip(open+1);
             pass_param=arg!=end && !cmm_word(arg,"void");
+            // Widen local DS/ES cursors in main, too. Its command tail
+            // signature is fixed and must not acquire a call-site macro.
+            cmm_addresses(NULL,name,open,end,body);
         }
         if(body!=cmm_skip(end+1)) {
             char *first=src+(end+1-src);
@@ -897,7 +912,8 @@ static char *cmm_translate(char *src) {
                 cmm_put(&dst,"(");
             } else if(!memory_type) p=cmm_token(&dst,p,&objects,scope,&depth,classes,&implicit,functions);
             else {
-                p=cmm_space(cmm_name_end(p));
+                const char *end=cmm_name_end(p);
+                p=cmm_skip(end);
                 if(*p!='[') tcc_error("C--: expected '[' after memory type");
                 if(brackets==128) tcc_error("C--: subscript nesting too deep");
                 memory[brackets++]=1;
@@ -905,6 +921,7 @@ static char *cmm_translate(char *src) {
                 cmm_put(&dst,"(*((volatile ");
                 cmm_put(&dst,memory_type);
                 cmm_put(&dst," *)(addr)(");
+                cmm_copy(&dst,end,p-end);
                 p++;
             }
         }

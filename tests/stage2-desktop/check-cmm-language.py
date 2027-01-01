@@ -2,6 +2,7 @@
 """Build the original RGB class and exercise SPHINX methods and exchange in the guest."""
 import argparse
 from pathlib import Path
+import re
 import runpy
 import struct
 import tempfile
@@ -13,6 +14,7 @@ ROOT = HERE.parents[1]
 setup = runpy.run_path(str(HERE / 'check-setup.py'))
 ktcc = runpy.run_path(str(HERE / 'check-ktcc.py'))
 builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
+CMM = '/KOLIBRIOS/DEVELOP/C--/C--'
 
 
 CLIENT = r'''
@@ -108,6 +110,92 @@ void main()
 '''
 
 
+def memory_probe():
+    """Derive all DS/ES spellings and access widths from the SPHINX compiler."""
+    original = ROOT/'user/cmm_compiler/upstream'
+    tokens = (original/'toka.cpp').read_text(encoding='latin1').split('char id2[ID2S][9]={')[1].split('};')[0]
+    names = re.findall(r'"((?:DS|ES)[A-Z]+)"', tokens)
+    sizes = (original/'tokc.cpp').read_text(encoding='latin1').split('int typesize(int vartype)')[1].split('}')[0]
+    widths = {}
+    for labels, width in re.findall(r'((?:case tk_\w+:\s*)+)return\s*\(?([1248])', sizes):
+        for label in re.findall(r'tk_(\w+)', labels):
+            widths[label.upper()] = int(width)
+    assert len(set(names)) == len(names) == 18 and len(widths) == 9
+    values = {
+        'CHAR': ('b', -99), 'BYTE': ('B', 255), 'INT': ('h', -24011), 'WORD': ('H', 65432),
+        'LONG': ('i', -7654321), 'DWORD': ('I', 3300000000), 'FLOAT': ('f', 1.25),
+        'QWORD': ('Q', 0xfedcba9876543210), 'DOUBLE': ('d', -9.625),
+    }
+    checks = []
+    expected = bytearray(b'\x55')
+    for i, name in enumerate(names):
+        suffix = name[2:]
+        fmt, value = values[suffix]
+        assert struct.calcsize('<'+fmt) == widths[suffix]
+        offset = len(expected)
+        literal = str(value) + ('ULL' if fmt == 'Q' else 'u' if fmt == 'I' else '')
+        checks.append(f'{name}[cursor+{offset}]={literal};')
+        checks.append(f'IF (sizeof({name}[cursor])!={widths[suffix]}) exit({10+i});')
+        other = ('ES' if name.startswith('DS') else 'DS')+suffix
+        checks.append(f'IF ({other}[cursor+{offset}]!={literal}) exit({30+i});')
+        expected.extend(struct.pack('<'+fmt, value)+b'\x55')
+    source = r'''
+void main() {
+    byte bytes[128];
+    dword cursor=#bytes;
+    IF (sizeof(cursor)!=8) || (cursor<=0xffffffffu) exit(1);
+    memset(bytes,85,128);
+    @CHECKS@
+    IF (CreateFile(@SIZE@,cursor,"/typed.dat")) exit(2);
+    DSFLOAT[cursor+1]=sum(1.5,-3.75);
+    ESDOUBLE
+        [cursor+7]=12.5;
+    IF (read_at(cursor,7)!=12.5) exit(3);
+    IF (ESFLOAT[cursor+1]!=-2.25) exit(4);
+    ESBYTE[cursor]=7;
+    int steps=0;
+    DSDOUBLE[cursor+DSBYTE[cursor]+steps++] >< ESQWORD[cursor+24];
+    IF (steps!=1) || (ESDOUBLE[cursor+24]!=12.5) exit(5);
+    dword DSINT_suffix=73;
+    IF (DSINT_suffix!=73) || (strlen("ESFLOAT[0]")!=10) exit(6);
+}
+float sum(float a,b)
+float result;
+{
+    result=a+b;
+    RETURN result;
+}
+double read_at(dword p,offset) {
+    IF (sizeof(p)!=8) || (sizeof(offset)!=4) exit(7);
+    RETURN DSDOUBLE[p+offset];
+}
+'''
+    return source.replace('@CHECKS@', '\n'.join(checks)).replace('@SIZE@', str(len(expected))), expected
+
+
+def check_memory(work, bin_dir):
+    suite = runpy.run_path(str(HERE/'check-ktcc-upstream.py'))
+    files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
+    source, expected = memory_probe()
+    inputs = {'typed.c': source, 'bad.c': 'void main(){ DSINT=0; }',
+              'mixed.c': 'void main(){ byte a[16]; DSFLOAT[#a] >< ESDOUBLE[#a+8]; }'}
+    extra = {CMM: files[CMM]}
+    for name, text in inputs.items():
+        (work/name).write_text(text)
+        extra['/'+name] = work/name
+    compile_cmd = '!'+CMM+' -Werror -o /probe.bin /'
+    commands = [compile_cmd+'typed.c', '!/probe.bin', compile_cmd+'bad.c', compile_cmd+'mixed.c', '!/probe.bin']
+    results = suite['run_batch'](work, bin_dir, extra, commands)
+    for cmd, (status, log), rc in zip(commands, results, (0, 0, 1, 1, 0), strict=True):
+        assert status == rc, (cmd, status, log[:600])
+    assert b"expected '[' after memory type" in results[2][1]
+    fat = ktcc['Fat32']((work/'disk.img').read_bytes(), long_names=True)
+    image = fat.read('/probe.bin')
+    assert image.startswith(b'K64APP01') and struct.unpack_from('<Q', image, 24)[0] > 0xffffffff
+    assert fat.read('/typed.dat') == expected
+    print('PASS all 18 SPHINX DS/ES names, signed widths, float and double, native pointers and exchange')
+
+
 def check(work, bin_dir):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     apps = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/CMM.BIN')
@@ -150,3 +238,5 @@ if __name__ == '__main__':
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-cmm-language.', dir='/tmp') as tmp:
         check(Path(tmp), args.bin_dir.resolve())
+    with tempfile.TemporaryDirectory(prefix='k64-cmm-memory.', dir='/tmp') as tmp:
+        check_memory(Path(tmp), args.bin_dir.resolve())
