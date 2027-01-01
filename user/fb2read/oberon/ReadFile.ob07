@@ -122,7 +122,7 @@ END SeekBeg;
 PROCEDURE Int*(): INTEGER;
 VAR i: INTEGER;
 BEGIN
-  sys.GET32(Mem + Pos, i)
+  i := 0; sys.GET32(Mem + Pos, i)
   RETURN i
 END Int;
 

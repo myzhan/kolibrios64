@@ -1,6 +1,33 @@
 MODULE TextCodec;
 IMPORT SYSTEM;
 
+TYPE
+  Map = PROCEDURE (code: INTEGER): INTEGER;
+
+(* The reader's cap function maps ASCII and Cyrillic without changing
+   the number of UTF-8 bytes. Preserve all other bytes at the same
+   offsets, including four-byte characters and incomplete sequences. *)
+PROCEDURE mapUTF8*(src, dst, size: INTEGER; map: Map);
+VAR a, b: BYTE; code: INTEGER;
+BEGIN
+  WHILE size > 0 DO
+    SYSTEM.GET(src, a);
+    IF a < 128 THEN
+      a := map(a)
+    ELSIF (a >= 0C2H) & (a <= 0DFH) & (size > 1) THEN
+      SYSTEM.GET(src + 1, b);
+      IF (b >= 80H) & (b < 0C0H) THEN
+        code := map((a - 0C0H) * 64 + b - 80H);
+        SYSTEM.PUT8(dst, 0C0H + code DIV 64);
+        a := 80H + code MOD 64;
+        INC(src); INC(dst); DEC(size)
+      END
+    END;
+    SYSTEM.PUT(dst, a);
+    INC(src); INC(dst); DEC(size)
+  END
+END mapUTF8;
+
 (* Count UTF-8 code points in a byte span, stopping at the first zero. *)
 PROCEDURE countUTF8Z*(ptr, size: INTEGER): INTEGER;
 VAR c: BYTE; n: INTEGER;

@@ -1,18 +1,75 @@
 MODULE Book;
-IMPORT API, Args, Out, S := Strings, XML, ReadFile;
-VAR path: S.STRING; book: XML.TAG;
+IMPORT API, Args, Out, S := Strings, XML, ReadFile, Search;
+VAR
+  path: S.STRING;
+  arg: ARRAY 4096 OF CHAR;
+  term: Search.STRING;
+  book: XML.TAG;
+  exact: BOOLEAN;
+
+PROCEDURE Usage;
 BEGIN
-  IF Args.argc # 2 THEN
-    Out.String("Usage: book /path/to/file.fb2");
-    Out.Ln;
-    API.exit(1)
+  Out.String("Usage: book /path/to/file.fb2 [--case] [text]");
+  Out.Ln;
+  API.exit(1)
+END Usage;
+
+PROCEDURE Find;
+VAR
+  cur: XML.ELEMENT;
+  body: XML.TAG;
+  n, count, total, i, offset: INTEGER;
+BEGIN
+  n := 0;
+  total := 0;
+  cur := book.child.first;
+  WHILE cur # NIL DO
+    IF (cur IS XML.TAG) & (cur(XML.TAG).value = XML.tag_body) THEN
+      body := cur(XML.TAG);
+      INC(n);
+      count := Search.query(body, exact, term);
+      INC(total, count);
+      Out.String("Body "); Out.Int(n, 0);
+      Out.String(": "); Out.Int(count, 0); Out.String(" matches"); Out.Ln;
+      IF Search.found(body) THEN
+        Out.String("Offsets:");
+        FOR i := 0 TO MIN(count, 8) - 1 DO
+          Search.fnext(body, offset, ORD(i > 0));
+          Out.Char(" "); Out.Int(offset, 0)
+        END;
+        IF count > 8 THEN Out.String(" ...") END;
+        Out.Ln
+      END;
+      Search.close(body)
+    END;
+    cur := cur.next
   END;
-  Args.GetArg(1, path);
+  Out.String("Matches: "); Out.Int(total, 0); Out.Ln
+END Find;
+
+BEGIN
+  IF (Args.argc < 2) OR (Args.argc > 4) THEN Usage END;
+  Args.GetArg(1, arg);
+  IF LENGTH(arg) >= LEN(path) THEN Usage END;
+  COPY(arg, path);
+  IF Args.argc > 2 THEN
+    Args.GetArg(2, arg);
+    exact := arg = "--case";
+    IF exact THEN
+      IF Args.argc # 4 THEN Usage END;
+      Args.GetArg(3, arg)
+    ELSIF Args.argc # 3 THEN
+      Usage
+    END;
+    IF (arg = "") OR (LENGTH(arg) >= LEN(term)) THEN Usage END;
+    COPY(arg, term)
+  END;
   XML.Open(path);
   IF XML.FB = NIL THEN API.exit(2) END;
   book := XML.FB(XML.TAG);
   Out.String("FictionBook children: ");
   Out.Int(XML.ListCount(book.child), 0);
   Out.Ln;
+  IF Args.argc > 2 THEN Find END;
   ReadFile.Free
 END Book.
