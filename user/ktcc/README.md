@@ -1775,8 +1775,7 @@ returns status 13 and preserves the existing file.
 `<string.h>` provides byte comparisons, bounded copies, substring searches
 and tokenization. `<ctype.h>` classifies ASCII bytes. Use `strtol` or
 `strtoul` from `<stdlib.h>` to parse 64-bit numbers. Set `errno` to zero
-before parsing and check for `ERANGE` on overflow. Only integer conversions
-currently set `errno`.
+before parsing and check for `ERANGE` on overflow.
 
 ### Wide strings and UTF-8
 
@@ -1798,11 +1797,32 @@ int main(void) {
 }
 ```
 
-The SDK supplies 25 wide string and memory functions, plus 15 conversion
-functions. The original newlib inputs are installed under
-`/kolibrios/develop/tcc/newlib`. KTCC and libtcc compile the two runtime
-units on demand. The same units are available as `widestr.o` and
-`multibyte.o` in `libc.a`.
+The SDK installs 74 original newlib C sources and four headers under
+`/kolibrios/develop/tcc/newlib`. KTCC and libtcc compile six runtime
+units on demand. The same units in `libc.a` export 69 functions.
+
+| Member | Functions | Header and purpose |
+| --- | ---: | --- |
+| `widestr.o` | 25 | `<wchar.h>` string and memory operations |
+| `multibyte.o` | 15 | `<wchar.h>` and `<stdlib.h>` byte and scalar conversion |
+| `widectype.o` | 20 | `<wctype.h>` classification and case mapping, plus `wcscasecmp` and `wcsncasecmp` in `<wchar.h>` |
+| `widewidth.o` | 2 | `<wchar.h>` terminal column counts |
+| `wideint.o` | 4 | `<wchar.h>` signed and unsigned long and long long parsing |
+| `widefloat.o` | 3 | `<wchar.h>` float, double and long double parsing |
+
+The classification tables follow the upstream Unicode 5.2 data. Case
+mapping operates on single scalars. For terminal layout, `wcwidth` and
+`wcswidth` use the original newlib intervals. Ambiguous characters occupy
+one column, Chinese ideographs normally occupy two, and combining accents
+normally occupy zero. Terminal columns do not measure pixel widths or
+joined emoji clusters.
+
+`wcstol` and the other integer parsers handle 64-bit values, skip wide
+whitespace and accept bases 2 through 36 or zero for autodetection.
+`<inttypes.h>` provides `wcstoimax` and `wcstoumax` as inline LP64
+wrappers. The floating conversions use a period as the radix point.
+The end pointer stays at the original input when no conversion succeeds.
+`wcstof` parses directly to binary32 and `wcstold` preserves x87 precision.
 
 For streaming input, start with `mbstate_t state = {0}` per stream. Keep
 the state when `mbrtowc` returns `(size_t)-2` and pass only the new bytes
@@ -1811,7 +1831,7 @@ on the next call. An invalid sequence returns `(size_t)-1` and sets
 character that would not fit. The default states used with a null pointer
 are shared across threads. Pass independent states when converting
 concurrently. Conversion uses UTF-8 with C-locale collation. The header
-does not yet provide wide stream I/O or wide numeric parsers.
+does not yet provide wide stream I/O.
 
 ## Sorting and searching
 

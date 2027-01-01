@@ -1,5 +1,7 @@
 /* The file itself is UTF-8. Test raw source, escaped scalars and exact bytes. */
+#include <wctype.h>
 #include <wchar.h>
+#include <inttypes.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -90,8 +92,76 @@ static int errors(void) {
     return 0;
 }
 
+static int classes(void) {
+    const char *classes[]={"alpha","alnum","blank","cntrl","digit","graph",
+        "lower","print","punct","space","upper","xdigit"};
+    const wint_t samples[]={L'汉',L'Я',L'\t',L'\n',L'3',L'漢',L'ω',L'中',L'!',0x3000,L'Ё',L'd'};
+    for (int i=0;i<12;++i) {
+        wctype_t tag=wctype(classes[i]);
+        CHECK(tag && iswctype(samples[i],tag) && !iswctype(WEOF,tag));
+    }
+    CHECK(iswalpha(0x20000) && iswalnum('1') && !iswalpha('3'));
+    CHECK(iswspace(0x3000) && iswblank(0x3000) && !iswblank('\n'));
+    CHECK(iswcntrl(0x7f) && iswdigit('9') && !iswdigit('a'));
+    CHECK(iswgraph(L'中') && iswprint(L'中') && !iswprint(0x7f));
+    CHECK(iswpunct('!') && iswxdigit('F') && !iswxdigit('G'));
+    CHECK(iswlower(L'я') && iswupper(L'Я') && !iswupper(L'中'));
+    CHECK(towlower(L'É')==L'é' && towupper(L'ё')==L'Ё');
+    CHECK(towlower(0x10400)==0x10428 && towupper(0x10428)==0x10400);
+    CHECK(towupper(WEOF)==WEOF && towlower(WEOF)==WEOF);
+    CHECK(towctrans(L'Ä', wctrans("tolower"))==L'ä');
+    CHECK(towctrans(L'ω', wctrans("toupper"))==L'Ω');
+    errno=0;
+    CHECK(!wctype("invalid") && errno==EINVAL);
+    errno=0;
+    CHECK(!wctrans("invalid") && errno==EINVAL);
+    errno=0;
+    CHECK(towctrans('x',0)=='x' && errno==EINVAL && !iswctype('x',0));
+    CHECK(!wcscasecmp(L"КНИГА中文",L"книга中文") && wcscasecmp(L"a",L"B")<0);
+    CHECK(!wcsncasecmp(L"ΩX",L"ωY",1) && wcsncasecmp(L"ΩX",L"ωY",2)<0);
+    CHECK(wcwidth(0)==0 && wcwidth('\t')==-1 && wcwidth('A')==1 && wcwidth(L'中')==2);
+    CHECK(wcwidth(0x0301)==0 && wcwidth(0x20000)==2 && wcwidth(0x110000)==-1);
+    CHECK(wcwidth(-1)==-1 && wcwidth(0xd800)==-1 && wcwidth(0x00a1)==1);
+    CHECK(wcswidth(L"A中e\u0301",10)==4 && wcswidth(L"A中e\u0301",2)==3);
+    CHECK(wcswidth(L"A\n",2)==-1 && !wcswidth(L"abc",0));
+    return 0;
+}
+
+static int numbers(void) {
+    wchar_t *end;
+    const wchar_t *bad=L"　-x", *prefix=L"0x!", *invalid=L"99";
+    errno=0;
+    CHECK(wcstol(L"　-9223372036854775808中",&end,10)==LONG_MIN && *end==L'中' && !errno);
+    CHECK(wcstoll(L"+0x100000001尾",&end,0)==4294967297LL && *end==L'尾');
+    CHECK(wcstoul(L"01777777777777777777777Z",&end,0)==ULONG_MAX && *end=='Z');
+    CHECK(wcstoull(L"18446744073709551615",&end,10)==ULLONG_MAX && !*end && !errno);
+    CHECK(wcstoimax(L"-100000000",NULL,16)==-4294967296L);
+    CHECK(wcstoumax(L"-1",NULL,10)==UINTMAX_MAX);
+    CHECK(wcstoul(L"zZ中",&end,36)==1295 && *end==L'中');
+    CHECK(wcstol(bad,&end,10)==0 && end==bad);
+    CHECK(wcstoul(prefix,&end,0)==0 && end==prefix+1);
+    CHECK(wcstoll(invalid,&end,1)==0 && end==invalid && errno==EINVAL);
+    errno=0;
+    CHECK(wcstoull(invalid,&end,37)==0 && end==invalid && errno==EINVAL);
+    errno=0;
+    CHECK(wcstol(L"9223372036854775808999!",&end,10)==LONG_MAX && *end=='!' && errno==ERANGE);
+    errno=0;
+    CHECK(wcstoll(L"-9223372036854775809",&end,10)==LLONG_MIN && errno==ERANGE);
+    errno=0;
+    CHECK(wcstoul(L"18446744073709551616?", &end,10)==ULONG_MAX && *end=='?' && errno==ERANGE);
+    errno=0;
+    CHECK(wcstoull(L"-18446744073709551616",&end,0)==ULLONG_MAX && errno==ERANGE);
+    errno=0;
+    CHECK(wcstod(L"　-1.25e2元",&end)==-125 && *end==L'元');
+    CHECK(wcstof(L"+0x1.8p2K",&end)==6.0f && *end=='K');
+    CHECK(wcstold(L"0x1.0000000000000002p0!",&end)>1.0L && *end=='!');
+    CHECK(wcstod(bad,&end)==0 && end==bad && !errno);
+    CHECK(wcstold(L"1e99999",NULL)>1e100L && errno==ERANGE);
+    return 0;
+}
+
 int main(void) {
-    if (strings() || convert() || errors()) return 1;
+    if (strings() || convert() || errors() || classes() || numbers()) return 1;
     puts("wide UTF-8 OK");
     return 0;
 }

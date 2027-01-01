@@ -225,4 +225,16 @@ static inline uintmax_t strtoumax(const char *s, char **end, int base)
     return strtoul(s, end, base);
 }
 
+static inline intmax_t wcstoimax(const wchar_t *s, wchar_t **end, int base)
+{
+    extern long wcstol(const wchar_t *, wchar_t **, int);
+    return wcstol(s, end, base);
+}
+
+static inline uintmax_t wcstoumax(const wchar_t *s, wchar_t **end, int base)
+{
+    extern unsigned long wcstoul(const wchar_t *, wchar_t **, int);
+    return wcstoul(s, end, base);
+}
+
 #endif /* _INTTYPES_H_ */

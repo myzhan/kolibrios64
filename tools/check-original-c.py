@@ -246,16 +246,16 @@ def check_newlib(upstream, manifest, disk):
     wide = runpy.run_path(str(ROOT/'tools/ktcc_wchar.py'))
     local = ROOT/manifest[SDK+'NEWLIB']
     runtime = disk.read(SDK+'SOURCE/RUNTIME.INC').decode()
-    for kind, names in [('string', wide['STRINGS']), ('stdlib', wide['CONVERSIONS'])]:
-        for name in names:
-            relative = kind+'/'+name+'.c'
-            original = (upstream/'contrib/sdk/sources/newlib/libc'/relative).read_bytes()
-            if (local/relative).read_bytes() != original or disk.read(SDK+'NEWLIB/'+relative.upper()) != original:
-                raise ValueError(f'Changed newlib source {relative}')
+    inputs = [kind+'/'+name+'.c' for kind, names in wide['SOURCES'].items() for name in names]
+    for relative in inputs + wide['HEADERS']:
+        original = (upstream/'contrib/sdk/sources/newlib/libc'/relative).read_bytes()
+        if (local/relative).read_bytes() != original or disk.read(SDK+'NEWLIB/'+relative.upper()) != original:
+            raise ValueError(f'Changed newlib source {relative}')
     for unit, text in wide['build'](ROOT/'user/ktcc', upstream).items():
         if 'static const char '+unit+'_source[] = '+json.dumps(text)+';' not in runtime:
             raise ValueError(f'Stale embedded newlib unit {unit}')
-    print('PASS newlib, 25 wide string and 19 conversion sources, both embedded units')
+    print('PASS newlib,', len(inputs), 'original C sources,', len(wide['HEADERS']),
+          'headers and', len(wide['EXPORTS']), 'embedded units')
 
 
 def check(upstream, ramdisk):

@@ -1928,8 +1928,7 @@ int sprintf(char *,const char *,...);
     wide = ktcc_wchar.build(app,args.source)
     for unit, code in wide.items():
         command_sources += 'static const char '+unit+'_source[] = '+json.dumps(code)+';\n'
-        exports = ktcc_wchar.STRINGS if unit=='widestr' else [
-            name for name in ktcc_wchar.CONVERSIONS if not name.endswith('_r')]
+        exports = ktcc_wchar.EXPORTS[unit]
         command_sources += ('static const char *const '+unit+'_symbols[] = {'+
                             ','.join(map(json.dumps,exports))+',0};\n')
     (d/'runtime.inc').write_text(command_sources+'static const char runtime_source[] = '+json.dumps(runtime)+';\n'

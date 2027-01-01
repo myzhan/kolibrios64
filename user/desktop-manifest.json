@@ -1340,6 +1340,7 @@
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/ALLOCA.H": "user/ktcc/include/alloca.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/STDLIB.H": "user/ktcc/include/stdlib.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/TIME.H": "user/ktcc/include/time.h",
+    "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/WCTYPE.H": "user/ktcc/include/wctype.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/WCHAR.H": "user/ktcc/include/wchar.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/STRING.H": "user/ktcc/include/string.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/STRINGS.H": "user/ktcc/include/strings.h",

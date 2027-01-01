@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise K64 UTF-8 literals and the two newlib units in both link modes."""
+"""Exercise K64 UTF-8 literals and the newlib units in both link modes."""
 import argparse
 from pathlib import Path
 import runpy
@@ -16,6 +16,18 @@ wcslen wcsncat wcsncmp wcsncpy wcsnlen wcspbrk wcsrchr wcsspn wcsstr wcstok
 wcsxfrm wmemchr wmemcmp wmemcpy wmemmove wmemset'''.split())
 MB = set('''mbrtowc mbrlen mbsinit wcrtomb btowc wctob mbsnrtowcs wcsnrtombs
 mbsrtowcs wcsrtombs mblen mbtowc wctomb mbstowcs wcstombs'''.split())
+
+
+UNITS = {
+    'widestr.o': WIDE,
+    'multibyte.o': MB,
+    'widectype.o': set('''iswalnum iswalpha iswblank iswcntrl iswctype iswdigit iswgraph
+        iswlower iswprint iswpunct iswspace iswupper iswxdigit towctrans towlower towupper
+        wctrans wctype wcscasecmp wcsncasecmp'''.split()),
+    'widewidth.o': {'wcwidth', 'wcswidth'},
+    'wideint.o': {'wcstol', 'wcstoul', 'wcstoll', 'wcstoull'},
+    'widefloat.o': {'wcstof', 'wcstod', 'wcstold'},
+}
 
 
 def check(work, bin_dir):
@@ -38,9 +50,19 @@ int main(void) {
 }
 ''')
     extra['/CLIENT.C'] = client
+    # Pull in only the floating conversions at first. The linker must go
+    # back for their UTF-8 conversion and wide whitespace dependencies.
+    number = work/'number.c'
+    number.write_text('''#include <wchar.h>
+int main(void) {
+    wchar_t *tail;
+    return wcstod(L"　42.0元",&tail)==42 && *tail==L'元' ? 42 : 1;
+}
+''')
+    extra['/NUMBER.C'] = number
     _, index = inspect(Path(files[LIB+'LIBC.A']).read_bytes())
     providers = dict(index)
-    for unit, exports in [('widestr.o', WIDE), ('multibyte.o', MB)]:
+    for unit, exports in UNITS.items():
         assert all(providers[n] == unit for n in exports), unit
     commands = [
         '-Werror -c /wide.c -o /wide.o',
@@ -54,6 +76,11 @@ int main(void) {
         '!/again',
         '-Wl,--whole-archive -ltcc -run /client.c',
         '!/embedded',
+        '-Werror -c /number.c -o /number.o',
+        '/number.o -o /number',
+        '!/number',
+        '-nostdlib /crt.o /number.o -lc -o /numlib',
+        '!/numlib',
     ]
     errors = {}
     for i, value in enumerate((br'\u123', br'\U00110000', br'\ud800',
@@ -67,13 +94,20 @@ int main(void) {
     results = suite['run_batch'](work, bin_dir, extra, commands, memory=384)
     for i, (cmd,(rc,out)) in enumerate(zip(commands,results,strict=True)):
         marker = b'wide UTF-8 OK' if cmd in ('!/direct','!/archive','!/again','!/embedded') else errors.get(i,b'')
-        assert rc == int(i in errors) and marker in out, (cmd,rc,out[-480:])
+        status = 42 if cmd in ('!/number','!/numlib') else int(i in errors)
+        assert rc == status and marker in out, (cmd,rc,out[-480:])
     disk = suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
     obj = disk.read('/WIDE.O')
     assert obj == disk.read('/AGAIN.O')
-    used = {n for n,(_,section,_,_) in symbols(obj).items() if not section}
-    assert WIDE|MB <= used, (WIDE|MB)-used
-    print('PASS all 40 wide and UTF-8 calls, automatic CRT, libc.a, guest-built KTCC and libtcc')
+    table = symbols(obj)
+    used = {n for n,(_,section,_,_) in table.items() if not section}
+    expected = set.union(*UNITS.values())
+    assert len(expected)==69 and expected <= used, expected-used
+    for wrapper in ('wcstoimax', 'wcstoumax'):
+        bind,section,_,_ = table[wrapper]
+        assert bind==0 and section, (wrapper,table[wrapper])
+    print('PASS 69 runtime symbols, 2 local intmax helpers and standalone wcstod dependencies')
+    print('PASS all 71 wide and UTF-8 calls, automatic CRT, libc.a, guest-built KTCC and libtcc')
     print('PASS byte-identical AMD64 objects, invalid literal diagnostics and output preservation')
 
 

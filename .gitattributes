@@ -104,3 +104,5 @@ user/fb2read/oberon/LISTS.ob07 -text -whitespace
 user/fb2read/oberon/tables.ob07 -text -whitespace
 user/ktcc/newlib/string/*.c -text -whitespace
 user/ktcc/newlib/stdlib/*.c -text -whitespace
+user/ktcc/newlib/ctype/* -text -whitespace
+user/ktcc/newlib/include/* -text -whitespace

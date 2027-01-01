@@ -22,6 +22,18 @@ size_t wcslcat(wchar_t *,const wchar_t *,size_t);
 wchar_t *wcsdup(const wchar_t *);
 int wcscmp(const wchar_t *,const wchar_t *);
 int wcsncmp(const wchar_t *,const wchar_t *,size_t);
+int wcscasecmp(const wchar_t *,const wchar_t *);
+int wcsncasecmp(const wchar_t *,const wchar_t *,size_t);
+int wcwidth(wchar_t);
+int wcswidth(const wchar_t *,size_t);
+long wcstol(const wchar_t *,wchar_t **,int);
+unsigned long wcstoul(const wchar_t *,wchar_t **,int);
+long long wcstoll(const wchar_t *,wchar_t **,int);
+unsigned long long wcstoull(const wchar_t *,wchar_t **,int);
+float wcstof(const wchar_t *,wchar_t **);
+double wcstod(const wchar_t *,wchar_t **);
+long double wcstold(const wchar_t *,wchar_t **);
+
 int wcscoll(const wchar_t *,const wchar_t *);
 size_t wcsxfrm(wchar_t *,const wchar_t *,size_t);
 wchar_t *wcschr(const wchar_t *,wchar_t);
