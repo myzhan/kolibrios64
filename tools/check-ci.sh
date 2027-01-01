@@ -709,6 +709,7 @@ run_qemu_desktop() {
     run_check xdpk-native-link python3 -B tests/stage2-desktop/check-xdpk-native-link.py --bin-dir "$bin"
     run_check ktcc-libc-exports python3 -B tests/stage2-desktop/check-ktcc-libc-exports.py --bin-dir "$bin"
     run_check ktcc-dialog-imports python3 -B tests/stage2-desktop/check-ktcc-dialog-imports.py --bin-dir "$bin"
+    run_check ktcc-box-exports python3 -B tests/stage2-desktop/check-ktcc-box-exports.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {
