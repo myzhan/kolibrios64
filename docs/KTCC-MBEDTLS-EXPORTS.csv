@@ -164,17 +164,17 @@ mbedtls_dhm_read_params,dhm.o,function,address only,
 mbedtls_dhm_read_public,dhm.o,function,address only,
 mbedtls_dhm_self_test,dhm.o,function,called,self.c
 mbedtls_dhm_set_group,dhm.o,function,address only,
-mbedtls_ecdh_calc_secret,ecdh.o,function,address only,
-mbedtls_ecdh_compute_shared,ecdh.o,function,address only,
+mbedtls_ecdh_calc_secret,ecdh.o,function,called,sdk-agreement.c
+mbedtls_ecdh_compute_shared,ecdh.o,function,called,sdk-agreement.c
 mbedtls_ecdh_free,ecdh.o,function,called,sdk-debug.c
-mbedtls_ecdh_gen_public,ecdh.o,function,address only,
-mbedtls_ecdh_get_params,ecdh.o,function,address only,
+mbedtls_ecdh_gen_public,ecdh.o,function,called,sdk-agreement.c
+mbedtls_ecdh_get_params,ecdh.o,function,called,sdk-agreement.c
 mbedtls_ecdh_init,ecdh.o,function,called,sdk-debug.c
-mbedtls_ecdh_make_params,ecdh.o,function,address only,
-mbedtls_ecdh_make_public,ecdh.o,function,address only,
-mbedtls_ecdh_read_params,ecdh.o,function,address only,
-mbedtls_ecdh_read_public,ecdh.o,function,address only,
-mbedtls_ecdh_setup,ecdh.o,function,address only,
+mbedtls_ecdh_make_params,ecdh.o,function,called,sdk-agreement.c
+mbedtls_ecdh_make_public,ecdh.o,function,called,sdk-agreement.c
+mbedtls_ecdh_read_params,ecdh.o,function,called,sdk-agreement.c
+mbedtls_ecdh_read_public,ecdh.o,function,called,sdk-agreement.c
+mbedtls_ecdh_setup,ecdh.o,function,called,sdk-agreement.c
 mbedtls_ecdsa_free,ecdsa.o,function,called,sdk-signature.c
 mbedtls_ecdsa_from_keypair,ecdsa.o,function,called,sdk-signature.c
 mbedtls_ecdsa_genkey,ecdsa.o,function,called,sdk-signature.c
@@ -197,7 +197,7 @@ mbedtls_ecp_curve_info_from_name,ecp.o,function,called,sdk-public.c
 mbedtls_ecp_curve_info_from_tls_id,ecp.o,function,called,sdk-public.c
 mbedtls_ecp_curve_list,ecp.o,function,called,sdk-public.c
 mbedtls_ecp_gen_key,ecp.o,function,called,sdk-writer.c
-mbedtls_ecp_gen_keypair,ecp.o,function,address only,
+mbedtls_ecp_gen_keypair,ecp.o,function,called,sdk-agreement.c
 mbedtls_ecp_gen_keypair_base,ecp.o,function,address only,
 mbedtls_ecp_gen_privkey,ecp.o,function,address only,
 mbedtls_ecp_group_copy,ecp.o,function,called,sdk-public.c
@@ -241,9 +241,9 @@ mbedtls_gcm_self_test,gcm.o,function,called,self.c
 mbedtls_gcm_setkey,gcm.o,function,called,sdk-stream.c
 mbedtls_gcm_starts,gcm.o,function,called,sdk-stream.c
 mbedtls_gcm_update,gcm.o,function,called,sdk-stream.c
-mbedtls_hkdf,hkdf.o,function,address only,
-mbedtls_hkdf_expand,hkdf.o,function,address only,
-mbedtls_hkdf_extract,hkdf.o,function,address only,
+mbedtls_hkdf,hkdf.o,function,called,sdk-agreement.c
+mbedtls_hkdf_expand,hkdf.o,function,called,sdk-agreement.c
+mbedtls_hkdf_extract,hkdf.o,function,called,sdk-agreement.c
 mbedtls_hmac_drbg_free,hmac_drbg.o,function,called,sdk-random.c
 mbedtls_hmac_drbg_init,hmac_drbg.o,function,called,sdk-random.c
 mbedtls_hmac_drbg_random,hmac_drbg.o,function,called,sdk-random.c

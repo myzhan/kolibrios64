@@ -93,15 +93,15 @@ def check(work,bin_dir,write_map=False):
     clients = generate(work, expected)
     evidence = {name:[] for name in expected}
     objects = {'mbedtls_test_cas_pem','mbedtls_test_cas_pem_len'}
-    # Keep the local certificate round trips in a separate offline boot.
+    # Keep the local certificate and key agreement round trips in a separate offline boot.
     # Each batch has its own guest time budget and independently read ELF files.
     check_clients(work,bin_dir,files,clients,expected,objects,evidence,work/'trace.h')
     offline = work/'offline'
     offline.mkdir()
-    certificates = {s:HERE/f'sdk-{s}.c' for s in ('public','writer','signature')}
-    check_clients(offline,bin_dir,files,certificates,expected,objects,evidence,work/'trace.h')
+    fixtures = {s:HERE/f'sdk-{s}.c' for s in ('public','writer','signature','agreement')}
+    check_clients(offline,bin_dir,files,fixtures,expected,objects,evidence,work/'trace.h')
     observed = {name for name,owners in evidence.items() if owners}
-    assert objects <= observed and len(observed) == 636, len(observed)
+    assert objects <= observed and len(observed) == 649, len(observed)
     report(expected,objects,provider,evidence,write_map)
     print('PASS kos_mbedtls',len(observed),'observed,',len(expected-observed),'remaining')
 

@@ -2172,7 +2172,9 @@ The portable build uses 32-bit MPI limbs and software AES.
 of a CA bundle, certificate directory traversal, and public-key round
 trips through PEM and DER files. The [export map](../../docs/KTCC-MBEDTLS-EXPORTS.csv)
 records the archive member and successful direct guest calls or data
-reads for each upstream name. The test generates `self.c` from the
+reads for each upstream name. The [offline agreement test](../../tests/stage2-desktop/sdk-agreement.c)
+checks the one-shot and split HKDF APIs against RFC 5869 A.1 and uses
+two local SDK contexts for ECDH interoperability. The test generates `self.c` from the
 original self-test entry names. Run `python3 -B tests/stage2-desktop/check-ktcc-mbedtls-exports.py --write-map`
 to refresh the map after changing client coverage.
 `<mbedtls/platform.h>` declares `mbedtls_init`. The legacy PadLock entry
