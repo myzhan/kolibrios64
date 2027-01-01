@@ -451,8 +451,9 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
 #ifdef I386_ASM_16
     a32 = o32 = 0;""")
                 s=ktcc_gpr.encoder(ktcc_simd.encoder(s))
+                s=ktcc_simd.constraints(s, (app/'asm-xmm.c').read_text())
             if f.name=='x86_64-gen.c':
-                s=ktcc_simd.replace_once(s, '#define NB_ASM_REGS     8', '#define NB_ASM_REGS     16')
+                s=ktcc_simd.replace_once(s, '#define NB_ASM_REGS     8', '#define NB_ASM_REGS     32')
                 s=s.replace('ft &= ~(VT_VOLATILE | VT_CONSTANT);',
                             'ft &= ~(VT_VOLATILE | VT_CONSTANT | VT_ATOMIC);')
                 # Capture the actual end of the named arguments, including
@@ -681,6 +682,7 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 tcc_error("absolute relocation exceeds 32 bits");
 """+s[pos:]
             if f.name=='tccasm.c':
+                s=ktcc_simd.inline_operands(s)
                 marker='    case TOK_ASMDIR_ascii:'
                 assert s.count(marker)==1 and '    case TOK_ASMDIR_string:\n'+marker in s
                 s=s.replace('    case TOK_ASMDIR_string:','''    case TOK_ASMDIR_incbin:

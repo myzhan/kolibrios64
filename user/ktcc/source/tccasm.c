@@ -1948,7 +1948,7 @@ static void subst_asm_operands(ASMOperand *operands, int nb_operands,
             }
             modifier = 0;
             if (*str == 'c' || *str == 'n' ||
-                *str == 'b' || *str == 'w' || *str == 'h')
+                *str == 'b' || *str == 'w' || *str == 'h' || *str == 'x' || *str == 'q')
                 modifier = *str++;
             index = find_constraint(operands, nb_operands, str, &str);
             if (index < 0)
@@ -2009,8 +2009,9 @@ static void parse_asm_operands(ASMOperand *operands, int *nb_operands_ptr,
                 if ((vtop->r & VT_LVAL) &&
                     ((vtop->r & VT_VALMASK) == VT_LLOCAL ||
                      (vtop->r & VT_VALMASK) < VT_CONST) &&
-                    !strchr(op->constraint, 'm')) {
-                    gv(RC_INT);
+                    !strchr(op->constraint, 'm') && !strchr(op->constraint, 'x') &&
+                    (vtop->type.t & VT_BTYPE) != VT_STRUCT) {
+                    gv(is_float(vtop->type.t) ? RC_FLOAT : RC_INT);
                 }
             }
             op->vt = vtop;

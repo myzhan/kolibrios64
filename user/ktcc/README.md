@@ -652,9 +652,9 @@ displacement. AH, BH, CH and DH cannot share an instruction with a REX
 prefix. SPL, BPL, SIL and DIL require one.
 
 Explicit inline clobbers of R12 through R15 preserve the caller's
-registers. Ordinary constraints still allocate from the original eight
-registers. The extended names are available directly in the template.
-The encoding test compares 414 instructions with fasm2, exercises
+registers. General-purpose constraints still allocate from the original
+eight registers. The extended names are available directly in the template.
+The encoding test compares 462 instructions with fasm2, exercises
 clobbers and indexed loads above 4 GiB and checks 23 invalid forms.
 
 The AT&T inline assembler accepts explicit `%xmm0` through `%xmm15`
@@ -662,9 +662,19 @@ and their clobber names. Use `%%` for literal register names in
 extended asm. SSE2 packed operations, aligned and unaligned moves,
 streaming stores, byte masks and shuffles are available. Check CPU
 support before using the SSSE3 or SSE4.1 forms or issuing AVX
-instructions. Use GPR or memory constraints to pass buffers.
-Automatic XMM operand allocation and general AVX assembly remain
-outside this implementation.
+instructions. General AVX assembly remains unsupported.
+
+Use the GNU `"x"` constraint to allocate an XMM register for a 32-bit
+or 64-bit scalar or a 4-, 8- or 16-byte structure or union in memory.
+For example, `asm("mulsd %1,%0" : "+x"(value) : "x"(scale))` multiplies
+two doubles. XMM0 through XMM15 are available. The allocator honors
+explicit clobbers, named and numeric matching constraints, early
+clobbers and read/write outputs. An `"xm"` input can use memory when no
+register is free. Scalar moves preserve the raw bits. A 16-byte operand
+uses unaligned MOVDQU, so a packed field needs no alignment padding.
+This supports Mesa's original `_mm_shuffle_epi8` body with a 16-byte
+structure as `__m128i`. It does not add GCC vector types, SIMD arithmetic
+on C structures or an external vector calling convention.
 
 `tests/stage2-desktop/check-ktcc-simd.py` compares the guest compiler's
 instruction bytes with fasm2. It also checks the original FFmpeg 2.8

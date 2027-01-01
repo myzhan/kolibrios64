@@ -1106,6 +1106,77 @@ ST_FUNC void asm_opcode(TCCState *s1, int opcode)
 #endif
 }
 
+/* Inline-asm slots 16..31 are hardware XMM numbers. The expression
+   allocator has a smaller register set (including ST0 at slot 24).
+   Never pass the asm slot number to the expression allocator. */
+static int k64_xmm_size(SValue *sv)
+{
+    int align, size, bt = sv->type.t & VT_BTYPE;
+    if ((sv->type.t & (VT_BITFIELD | VT_ARRAY | VT_VLA)) ||
+        bt == VT_LDOUBLE || bt == VT_FUNC ||
+        (bt == VT_STRUCT && !(sv->r & VT_LVAL)))
+        return 0;
+    size = type_size(&sv->type, &align);
+    return size == 4 || size == 8 || size == 16 ? size : 0;
+}
+
+/* save_regs has already spilled live C expressions. Do these moves
+   before loading GPR inputs and after writing GPR outputs, so RAX is
+   free even when the template binds it to an operand. */
+static void k64_xmm_move(ASMOperand *op, int output)
+{
+    SValue sv = *op->vt;
+    int reg = op->reg - TREG_XMM0, size = k64_xmm_size(&sv);
+    int local = 0, immediate = !(sv.r & VT_LVAL), offset = sv.c.i;
+    int location = sv.r & VT_VALMASK;
+    int rex = reg >= 8 ? 4 : 0;
+
+    if (!size || (output && immediate))
+        tcc_error("invalid XMM operand");
+    if (immediate) {
+        /* Keep the representation of floating constants, including -0. */
+        sv.type.t = size == 4 ? VT_INT : VT_LLONG;
+        load(TREG_RAX, &sv);
+        if (size == 8)
+            rex |= 8;
+    } else if (location == VT_LOCAL) {
+        local = 1;
+    } else {
+        sv.type.t = VT_PTR;
+        if (location == VT_LLOCAL) {
+            sv.r = VT_LOCAL | VT_LVAL;
+        } else if (location == VT_CONST) {
+            sv.r &= ~VT_LVAL;
+        } else {
+            tcc_error("invalid XMM address");
+        }
+        load(TREG_RAX, &sv);
+    }
+
+    /* MOVD / MOVQ / MOVDQU. Memory transfers use exactly the C width
+       and never require alignment, even for a packed vector field. */
+    g(size == 16 || (size == 8 && !output && !immediate) ? 0xf3 : 0x66);
+    if (rex)
+        g(0x40 | rex);
+    g(0x0f);
+    if (size == 16)
+        g(output ? 0x7f : 0x6f);
+    else if (size == 8 && !immediate)
+        g(output ? 0xd6 : 0x7e);
+    else
+        g(output ? 0x7e : 0x6e);
+    reg = (reg & 7) << 3;
+    if (!local) {
+        g(reg | (immediate ? 0xc0 : 0)); /* RAX or [RAX] */
+    } else if (offset == (signed char)offset) {
+        g(reg | 0x45);
+        g(offset);
+    } else {
+        g(reg | 0x85);
+        gen_le32(offset);
+    }
+}
+
 /* return the constraint priority (we allocate first the lowest
    numbered constraints) */
 static inline int constraint_priority(const char *str)
@@ -1134,6 +1205,7 @@ static inline int constraint_priority(const char *str)
         case 'q':
             pr = 2;
             break;
+        case 'x':
         case 'r':
             pr = 3;
             break;
@@ -1196,7 +1268,7 @@ ST_FUNC void asm_compute_constraints(ASMOperand *operands,
         if (isnum(*str) || *str == '[') {
             /* this is a reference to another constraint */
             k = find_constraint(operands, nb_operands, str, NULL);
-            if ((unsigned)k >= i || i < nb_outputs)
+            if ((unsigned)k >= nb_outputs || i < nb_outputs)
                 tcc_error("invalid reference in constraint %d ('%s')",
                       i, str);
             op->ref_index = k;
@@ -1295,6 +1367,13 @@ ST_FUNC void asm_compute_constraints(ASMOperand *operands,
             if (is_reg_allocated(reg))
                 goto try_next;
             goto reg_found;
+        case 'x':
+            if (k64_xmm_size(op->vt)) {
+                for (reg = TREG_XMM0; reg < NB_ASM_REGS; ++reg)
+                    if (!is_reg_allocated(reg))
+                        goto reg_found;
+            }
+            goto try_next;
         case 'q':
             /* eax, ebx, ecx or edx */
             for(reg = 0; reg < 4; reg++) {
@@ -1327,6 +1406,22 @@ ST_FUNC void asm_compute_constraints(ASMOperand *operands,
             break;
         case 'm':
         case 'g':
+            /* An xm input can fall back to memory when every XMM
+               register is live. Materialize a non-addressable value
+               once, before any of the template's input moves. */
+            if (c == 'm' && strchr(op->constraint, 'x')) {
+                if (op->vt->type.t & VT_BITFIELD)
+                    goto try_next;
+                if (!(op->vt->r & VT_LVAL)) {
+                    if (!k64_xmm_size(op->vt))
+                        goto try_next;
+                    vpushv(op->vt);
+                    gv(is_float(vtop->type.t) ? RC_FLOAT : RC_INT);
+                    save_regs(0);
+                    *op->vt = *vtop;
+                    vpop();
+                }
+            }
             /* nothing special to do because the operand is already in
                memory, except if the pointer itself is stored in a
                memory variable (VT_LLOCAL case) */
@@ -1358,6 +1453,9 @@ ST_FUNC void asm_compute_constraints(ASMOperand *operands,
         }
         /* if a reference is present for that operand, we assign it too */
         if (op->input_index >= 0) {
+            if (op->reg >= TREG_XMM0 &&
+                (op->is_rw || k64_xmm_size(op->vt) != k64_xmm_size(operands[op->input_index].vt)))
+                tcc_error("incompatible matching XMM constraint");
             operands[op->input_index].reg = op->reg;
             operands[op->input_index].is_llong = op->is_llong;
         }
@@ -1366,9 +1464,9 @@ ST_FUNC void asm_compute_constraints(ASMOperand *operands,
     /* compute out_reg. It is used to store outputs registers to memory
        locations references by pointers (VT_LLOCAL case) */
     *pout_reg = -1;
-    for(i=0;i<nb_operands;i++) {
+    for(i=0;i<nb_outputs;i++) {
         op = &operands[i];
-        if (op->reg >= 0 &&
+        if (op->reg >= 0 && op->reg < TREG_XMM0 &&
             (op->vt->r & VT_VALMASK) == VT_LLOCAL  &&
             !op->is_memory) {
             for(reg = 0; reg < 8; reg++) {
@@ -1438,6 +1536,15 @@ ST_FUNC void subst_asm_operand(CString *add_str,
         if (reg >= VT_CONST)
             tcc_error("internal compiler error");
 
+        if (reg >= TREG_XMM0) {
+            if (modifier && modifier != 'x')
+                tcc_error("invalid XMM operand modifier");
+            snprintf(buf, sizeof(buf), "%%xmm%d", reg - TREG_XMM0);
+            cstr_cat(add_str, buf, -1);
+            return;
+        }
+        if (modifier == 'x')
+            tcc_error("expected XMM register");
         /* choose register operand size */
         if ((sv->type.t & VT_BTYPE) == VT_BYTE)
             size = 1;
@@ -1522,10 +1629,15 @@ ST_FUNC void asm_gen_code(ASMOperand *operands, int nb_operands,
             }
         }
 
+        for (i = 0; i < nb_operands; ++i) {
+            op = &operands[i];
+            if (op->reg >= TREG_XMM0 && (i >= nb_outputs || op->is_rw))
+                k64_xmm_move(op, 0);
+        }
         /* generate load code */
         for(i = 0; i < nb_operands; i++) {
             op = &operands[i];
-            if (op->reg >= 0) {
+            if (op->reg >= 0 && op->reg < TREG_XMM0) {
                 if ((op->vt->r & VT_VALMASK) == VT_LLOCAL &&
                     op->is_memory) {
                     /* memory reference case (for both input and
@@ -1551,7 +1663,7 @@ ST_FUNC void asm_gen_code(ASMOperand *operands, int nb_operands,
         /* generate save code */
         for(i = 0 ; i < nb_outputs; i++) {
             op = &operands[i];
-            if (op->reg >= 0) {
+            if (op->reg >= 0 && op->reg < TREG_XMM0) {
                 if ((op->vt->r & VT_VALMASK) == VT_LLOCAL) {
                     if (!op->is_memory) {
                         SValue sv;
@@ -1575,6 +1687,9 @@ ST_FUNC void asm_gen_code(ASMOperand *operands, int nb_operands,
                 }
             }
         }
+        for (i = 0; i < nb_outputs; ++i)
+            if (operands[i].reg >= TREG_XMM0)
+                k64_xmm_move(operands + i, 1);
         /* generate reg restore code */
         for(i = NB_SAVED_REGS - 1; i >= 0; i--) {
             reg = reg_saved[i];
@@ -1601,9 +1716,14 @@ ST_FUNC void asm_clobber(uint8_t *clobber_regs, const char *str)
         return;
     ts = tok_alloc(str, strlen(str));
     reg = ts->tok;
-    if ((reg >= TOK_ASM_xmm0 && reg <= TOK_ASM_xmm7) ||
-        (reg >= TOK_ASM_xmm8 && reg <= TOK_ASM_xmm15))
+    if (reg >= TOK_ASM_xmm0 && reg <= TOK_ASM_xmm7) {
+        clobber_regs[TREG_XMM0 + reg - TOK_ASM_xmm0] = 1;
         return;
+    }
+    if (reg >= TOK_ASM_xmm8 && reg <= TOK_ASM_xmm15) {
+        clobber_regs[TREG_XMM0 + 8 + reg - TOK_ASM_xmm8] = 1;
+        return;
+    }
     if (reg >= TOK_ASM_eax && reg <= TOK_ASM_edi) {
         reg -= TOK_ASM_eax;
     } else if (reg >= TOK_ASM_ax && reg <= TOK_ASM_di) {

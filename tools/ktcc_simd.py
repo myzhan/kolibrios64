@@ -68,6 +68,14 @@ def instructions(s):
                        ('andps', 0x0f54), ('andnps', 0x0f55), ('orps', 0x0f56), ('xorps', 0x0f57)]:
         add(name, code, rm, xmm)
     s = replace_once(s, 'DEF_ASM_OP2(rcpss, 0x0f53', 'DEF_ASM_OP2(rcpss, 0xf30f53')
+    for suffix, prefix in [('ss', 0xf30000), ('sd', 0xf20000), ('pd', 0x660000)]:
+        for op, opcode in [('add', 0x58), ('sub', 0x5c), ('mul', 0x59), ('div', 0x5e),
+                           ('min', 0x5d), ('max', 0x5f), ('sqrt', 0x51)]:
+            add(op + suffix, prefix | 0x0f00 | opcode, rm, xmm)
+    for op, opcode in [('andpd', 0x54), ('andnpd', 0x55), ('orpd', 0x56), ('xorpd', 0x57)]:
+        add(op, 0x660f00 | opcode, rm, xmm)
+    add('cvtss2sd', 0xf30f5a, rm, xmm)
+    add('cvtsd2ss', 0xf20f5a, rm, xmm)
     for group, name in enumerate(('prefetchnta', 'prefetcht0', 'prefetcht1', 'prefetcht2')):
         add(name, 0x0f18, mem, group=group)
     return replace_once(s, '#undef ALT', '\n'.join(tail) + '\n\n#undef ALT')
@@ -88,12 +96,15 @@ def encoder(s):
             op->type = OP_SSE;
             op->reg = tok - TOK_ASM_xmm8 + 8;
         } else if (tok >= TOK_ASM_dr0''')
-    # save_regs(0) spills C values before asm. The constraint allocator
-    # uses only GPRs, so an explicit XMM clobber consumes no GPR slot.
     patch('    reg = ts->tok;', '''    reg = ts->tok;
-    if ((reg >= TOK_ASM_xmm0 && reg <= TOK_ASM_xmm7) ||
-        (reg >= TOK_ASM_xmm8 && reg <= TOK_ASM_xmm15))
-        return;''')
+    if (reg >= TOK_ASM_xmm0 && reg <= TOK_ASM_xmm7) {
+        clobber_regs[TREG_XMM0 + reg - TOK_ASM_xmm0] = 1;
+        return;
+    }
+    if (reg >= TOK_ASM_xmm8 && reg <= TOK_ASM_xmm15) {
+        clobber_regs[TREG_XMM0 + 8 + reg - TOK_ASM_xmm8] = 1;
+        return;
+    }''')
     patch('''    op1 = v >> 8;
     if (op1)
         g(op1);
@@ -148,3 +159,83 @@ def encoder(s):
         asm_modrm(reg & 7, rm, &rip_end);
     }''')
     return s
+
+
+def constraints(s, helpers):
+    """Add XMM allocation to the upstream two-mask inline asm allocator."""
+    def patch(old, new):
+        nonlocal s
+        s = replace_once(s, old, new)
+
+    patch('/* return the constraint priority', helpers + '\n/* return the constraint priority')
+    patch("        case 'r':\n            pr = 3;", "        case 'x':\n        case 'r':\n            pr = 3;")
+    patch('if ((unsigned)k >= i || i < nb_outputs)', 'if ((unsigned)k >= nb_outputs || i < nb_outputs)')
+    patch("        case 'q':\n            /* eax", """        case 'x':
+            if (k64_xmm_size(op->vt)) {
+                for (reg = TREG_XMM0; reg < NB_ASM_REGS; ++reg)
+                    if (!is_reg_allocated(reg))
+                        goto reg_found;
+            }
+            goto try_next;
+        case 'q':
+            /* eax""")
+    patch("        case 'm':\n        case 'g':\n            /* nothing", """        case 'm':
+        case 'g':
+            /* An xm input can fall back to memory when every XMM
+               register is live. Materialize a non-addressable value
+               once, before any of the template's input moves. */
+            if (c == 'm' && strchr(op->constraint, 'x')) {
+                if (op->vt->type.t & VT_BITFIELD)
+                    goto try_next;
+                if (!(op->vt->r & VT_LVAL)) {
+                    if (!k64_xmm_size(op->vt))
+                        goto try_next;
+                    vpushv(op->vt);
+                    gv(is_float(vtop->type.t) ? RC_FLOAT : RC_INT);
+                    save_regs(0);
+                    *op->vt = *vtop;
+                    vpop();
+                }
+            }
+            /* nothing""")
+    patch('            operands[op->input_index].reg = op->reg;', '''            if (op->reg >= TREG_XMM0 &&
+                (op->is_rw || k64_xmm_size(op->vt) != k64_xmm_size(operands[op->input_index].vt)))
+                tcc_error("incompatible matching XMM constraint");
+            operands[op->input_index].reg = op->reg;''')
+    patch('    for(i=0;i<nb_operands;i++) {\n        op = &operands[i];\n        if (op->reg >= 0 &&',
+          '    for(i=0;i<nb_outputs;i++) {\n        op = &operands[i];\n        if (op->reg >= 0 && op->reg < TREG_XMM0 &&')
+    patch('        /* choose register operand size */', '''        if (reg >= TREG_XMM0) {
+            if (modifier && modifier != 'x')
+                tcc_error("invalid XMM operand modifier");
+            snprintf(buf, sizeof(buf), "%%xmm%d", reg - TREG_XMM0);
+            cstr_cat(add_str, buf, -1);
+            return;
+        }
+        if (modifier == 'x')
+            tcc_error("expected XMM register");
+        /* choose register operand size */''')
+    patch('        /* generate load code */', '''        for (i = 0; i < nb_operands; ++i) {
+            op = &operands[i];
+            if (op->reg >= TREG_XMM0 && (i >= nb_outputs || op->is_rw))
+                k64_xmm_move(op, 0);
+        }
+        /* generate load code */''')
+    assert s.count('            if (op->reg >= 0) {') == 2
+    s = s.replace('            if (op->reg >= 0) {',
+                  '            if (op->reg >= 0 && op->reg < TREG_XMM0) {')
+    patch('        /* generate reg restore code */', '''        for (i = 0; i < nb_outputs; ++i)
+            if (operands[i].reg >= TREG_XMM0)
+                k64_xmm_move(operands + i, 1);
+        /* generate reg restore code */''')
+    return s
+
+
+def inline_operands(s):
+    s = replace_once(s, "*str == 'b' || *str == 'w' || *str == 'h'",
+                     "*str == 'b' || *str == 'w' || *str == 'h' || *str == 'x' || *str == 'q'")
+    # A saved indirect operand may name a complete 16-byte object. Do
+    # not materialize it through an integer register before allocation.
+    return replace_once(s, """                    !strchr(op->constraint, 'm')) {
+                    gv(RC_INT);""", """                    !strchr(op->constraint, 'm') && !strchr(op->constraint, 'x') &&
+                    (vtop->type.t & VT_BTYPE) != VT_STRUCT) {
+                    gv(is_float(vtop->type.t) ? RC_FLOAT : RC_INT);""")
