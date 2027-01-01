@@ -1,0 +1,2 @@
+# Preserve upstream line endings and original help text encoding.
+upstream/** -text -whitespace
