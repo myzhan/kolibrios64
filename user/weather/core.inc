@@ -10,6 +10,8 @@ weather_LCPI0_2:
         dq 0x4024000000000000
 weather_LCPI0_3:
         dq 0xbff0000000000000
+weather_LCPI0_4:
+        dq 0x0000000000000000
 json_parse_ex:
         push rbp
         mov rbp, rsp
@@ -74,7 +76,7 @@ weather_LBB0_5:
 weather_LBB0_6:
         mov dword[rbp - 136], ecx
         test ecx, ecx
-        js weather_LBB0_228
+        js weather_LBB0_230
         and qword[rbp - 104], 0
         and qword[rbp - 64], 0
         mov dword[rbp - 120], 1
@@ -91,10 +93,10 @@ weather_LBB0_8:
         test bl, 32
         je weather_LBB0_17
         test r14b, r14b
-        je weather_LBB0_227
+        je weather_LBB0_229
         mov eax, 0
         cmp r8d, dword[rbp - 200]
-        ja weather_LBB0_228
+        ja weather_LBB0_230
         movzx eax, r14b
         mov ecx, r8d
         test bl, 16
@@ -108,7 +110,7 @@ weather_LBB0_8:
 weather_LBB0_16:
         xor r14d, r14d
         test bl, 32
-        jne weather_LBB0_227
+        jne weather_LBB0_229
 weather_LBB0_17:
         test byte[rbp - 176], 1
         movzx eax, r14b
@@ -153,7 +155,7 @@ weather_LBB0_26:
 weather_LBB0_30:
         test eax, eax
         jne weather_LBB0_136
-        jmp weather_LBB0_227
+        jmp weather_LBB0_229
 weather_LBB0_31:
         cmp r14b, 9
         je weather_LBB0_136
@@ -163,7 +165,7 @@ weather_LBB0_31:
         je weather_LBB0_136
         cmp eax, 32
         je weather_LBB0_136
-        jmp weather_LBB0_225
+        jmp weather_LBB0_227
 weather_LBB0_35:
         and rbx, -17
         cmp eax, 117
@@ -189,18 +191,18 @@ weather_LBB0_43:
         jne weather_LBB0_46
         mov rax, qword[rbp - 64]
         cmp dword[rax + 8], 1
-        jne weather_LBB0_227
+        jne weather_LBB0_229
 weather_LBB0_46:
         mov rax, qword[rbp - 128]
         inc rax
         mov qword[rbp - 128], rax
         cmp rax, r10
-        je weather_LBB0_227
+        je weather_LBB0_229
         movzx eax, byte[rax]
         cmp eax, 42
         je weather_LBB0_75
         cmp eax, 47
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         or rbx, 8192
         jmp weather_LBB0_136
 weather_LBB0_50:
@@ -247,8 +249,8 @@ weather_LBB0_61:
         cmp eax, 44
         je weather_LBB0_151
         cmp eax, 10
-        jne weather_LBB0_227
-        jmp weather_LBB0_55
+        je weather_LBB0_55
+        jmp weather_LBB0_229
 weather_LBB0_69:
         cmp dword[rbp - 136], 0
         jne weather_LBB0_71
@@ -324,7 +326,7 @@ weather_LBB0_92:
         mov rax, r10
         sub rax, r13
         cmp rax, 5
-        jl weather_LBB0_227
+        jl weather_LBB0_229
         mov qword[rbp - 216], rcx
         mov qword[rbp - 88], rdi
         mov qword[rbp - 232], r8
@@ -335,7 +337,7 @@ weather_LBB0_92:
         movsx edi, byte[r13 + 1]
         call hex_value
         cmp al, -1
-        je weather_LBB0_227
+        je weather_LBB0_229
         mov r15d, eax
         lea rax, [r13 + 2]
         mov qword[rbp - 128], rax
@@ -343,20 +345,20 @@ weather_LBB0_92:
         call hex_value
         mov byte[rbp - 41], al
         cmp al, -1
-        je weather_LBB0_227
+        je weather_LBB0_229
         lea rax, [r13 + 3]
         mov qword[rbp - 128], rax
         movsx edi, byte[r13 + 3]
         call hex_value
         cmp al, -1
-        je weather_LBB0_227
+        je weather_LBB0_229
         mov r14d, eax
         lea r12, [r13 + 4]
         mov qword[rbp - 128], r12
         movsx edi, byte[r13 + 4]
         call hex_value
         cmp al, -1
-        je weather_LBB0_227
+        je weather_LBB0_229
         mov edx, eax
         shl r15b, 4
         or r15b, byte[rbp - 41]
@@ -373,28 +375,28 @@ weather_LBB0_92:
         mov rax, qword[rbp - 224]
         sub rax, r12
         cmp rax, 7
-        jl weather_LBB0_227
+        jl weather_LBB0_229
         lea rax, [r13 + 5]
         mov qword[rbp - 128], rax
         cmp byte[r13 + 5], 92
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         lea rax, [r13 + 6]
         mov qword[rbp - 128], rax
         cmp byte[r13 + 6], 117
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         mov byte[rbp - 65], dl
         lea rax, [r13 + 7]
         mov qword[rbp - 128], rax
         movsx edi, byte[r13 + 7]
         call hex_value
         cmp al, -1
-        je weather_LBB0_227
+        je weather_LBB0_229
         lea rax, [r13 + 8]
         mov qword[rbp - 128], rax
         movsx edi, byte[r13 + 8]
         call hex_value
         cmp al, -1
-        je weather_LBB0_227
+        je weather_LBB0_229
         mov r15d, eax
         mov r12d, r14d
         lea rax, [r13 + 9]
@@ -402,14 +404,14 @@ weather_LBB0_92:
         movsx edi, byte[r13 + 9]
         call hex_value
         cmp al, -1
-        je weather_LBB0_227
+        je weather_LBB0_229
         mov r14d, eax
         lea rax, [r13 + 10]
         mov qword[rbp - 128], rax
         movsx edi, byte[r13 + 10]
         call hex_value
         cmp al, -1
-        je weather_LBB0_227
+        je weather_LBB0_229
         cmp dword[rbp - 136], 0
         je weather_LBB0_167
         mov r8, qword[rbp - 232]
@@ -423,12 +425,12 @@ weather_LBB0_92:
 weather_LBB0_107:
         mov rax, qword[rbp - 64]
         test rax, rax
-        je weather_LBB0_227
+        je weather_LBB0_229
         cmp dword[rax + 8], 2
-        jne weather_LBB0_227
+        jne weather_LBB0_229
 weather_LBB0_109:
         and rbx, -142
-        inc rbx
+        or rbx, 1
         jmp weather_LBB0_172
 weather_LBB0_110:
         test bl, 4
@@ -439,9 +441,9 @@ weather_LBB0_110:
         and r15, -205
         cmp r14b, 34
         movq qword[rbp - 56], xmm2
-        je weather_LBB0_214
+        je weather_LBB0_215
         cmp eax, 91
-        je weather_LBB0_213
+        je weather_LBB0_214
         cmp eax, 102
         je weather_LBB0_188
         cmp eax, 110
@@ -471,14 +473,13 @@ weather_LBB0_110:
 weather_LBB0_119:
         cmp dword[rbp - 136], 0
         je weather_LBB0_142
-        lea ecx, [r8 + 1]
-        add qword[rax + 24], rcx
+        add rax, 24
         jmp weather_LBB0_143
 weather_LBB0_121:
         bt ebx, 10
         jb weather_LBB0_140
         bt ebx, 9
-        jb weather_LBB0_227
+        jb weather_LBB0_229
         mov r12, rdi
         mov r9, r8
         mov rax, rbx
@@ -492,10 +493,10 @@ weather_LBB0_121:
         movsx rdx, r14b
         mov rax, -9223372036854775761
         sub rax, rdx
-        xor edx, edx
+        cqo
         push 10
         pop r8
-        div r8
+        idiv r8
         cmp rax, rdi
         jge weather_LBB0_165
         addsd xmm2, qword[weather_LCPI0_3]
@@ -520,7 +521,7 @@ weather_LBB0_125:
         jmp weather_LBB0_156
 weather_LBB0_130:
         cmp r14b, 44
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         and rbx, -133
         jmp weather_LBB0_136
 weather_LBB0_132:
@@ -545,10 +546,9 @@ weather_LBB0_136:
 weather_LBB0_137:
         cmp r12d, 3
         jne weather_LBB0_153
-        pxor xmm0, xmm0
-        ucomisd xmm2, xmm0
+        ucomisd xmm2, qword[weather_LCPI0_4]
         jne weather_LBB0_139
-        jnp weather_LBB0_227
+        jnp weather_LBB0_229
 weather_LBB0_139:
         mov dword[r15 + 8], 4
         cvtsi2sd xmm0, qword[r15 + 16]
@@ -576,22 +576,23 @@ weather_LBB0_142:
         mov qword[rdx + rdi], rcx
         mov rcx, qword[rax + 24]
         mov edx, dword[rax + 16]
+        add rax, 32
         imul rdx, rdx, 24
         mov dword[rcx + rdx + 8], r8d
-        lea ecx, [r8 + 1]
-        add qword[rax + 32], rcx
 weather_LBB0_143:
+        lea ecx, [r8 + 1]
+        add qword[rax], rcx
         or rbx, 72
         xor edi, edi
         jmp weather_LBB0_136
 weather_LBB0_144:
         cmp r14b, 58
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         and rbx, -197
         jmp weather_LBB0_136
 weather_LBB0_146:
         mov eax, dword[rbp - 136]
-        cmp r15b, 7
+        cmp r14d, 2047
         ja weather_LBB0_184
         test eax, eax
         je weather_LBB0_186
@@ -599,24 +600,23 @@ weather_LBB0_146:
         jmp weather_LBB0_136
 weather_LBB0_149:
         test bl, 4
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         or rbx, 32
         mov rdi, qword[r15 + 32]
         xor r8d, r8d
         jmp weather_LBB0_172
 weather_LBB0_151:
         test bl, 4
-        je weather_LBB0_227
+        je weather_LBB0_229
         and rbx, -141
         jmp weather_LBB0_172
 weather_LBB0_153:
         bt ebx, 10
         jb weather_LBB0_158
 weather_LBB0_154:
-        pxor xmm0, xmm0
-        ucomisd xmm2, xmm0
+        ucomisd xmm2, qword[weather_LCPI0_4]
         jne weather_LBB0_155
-        jnp weather_LBB0_227
+        jnp weather_LBB0_229
 weather_LBB0_155:
         movsd qword[rbp - 56], xmm2
         movapd xmm0, xmm2
@@ -643,10 +643,9 @@ weather_LBB0_157:
         pxor xmm2, xmm2
         jmp weather_LBB0_136
 weather_LBB0_158:
-        pxor xmm0, xmm0
-        ucomisd xmm2, xmm0
+        ucomisd xmm2, qword[weather_LCPI0_4]
         jne weather_LBB0_159
-        jnp weather_LBB0_227
+        jnp weather_LBB0_229
 weather_LBB0_159:
         mov qword[rbp - 88], rdi
         mov r13, r8
@@ -726,7 +725,9 @@ weather_LBB0_169:
         movsd xmm2, qword[rbp - 56]
         jae weather_LBB0_171
 weather_LBB0_170:
-        xor byte[r15 + 23], -128
+        movq xmm0, qword[r15 + 16]
+        pxor xmm0, dqword[weather_LCPI0_0]
+        movq qword[r15 + 16], xmm0
 weather_LBB0_171:
         or rbx, 3
 weather_LBB0_172:
@@ -754,7 +755,7 @@ weather_LBB0_177:
         inc edi
         mov dword[r9 + 16], edi
         cmp edi, dword[rbp - 200]
-        ja weather_LBB0_227
+        ja weather_LBB0_229
         mov cl, dl
         shl ecx, 3
         or rcx, rbx
@@ -824,17 +825,17 @@ weather_LBB0_188:
         mov rcx, r10
         sub rcx, rax
         cmp rcx, 4
-        jl weather_LBB0_227
+        jl weather_LBB0_229
         cmp byte[rax + 1], 97
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         cmp byte[rax + 2], 108
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         cmp byte[rax + 3], 115
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         lea rcx, [rax + 4]
         mov qword[rbp - 128], rcx
         cmp byte[rax + 4], 101
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         mov r13, rdi
         mov r12, r8
         mov r14, r10
@@ -849,15 +850,15 @@ weather_LBB0_194:
         mov rcx, r10
         sub rcx, rax
         cmp rcx, 3
-        jl weather_LBB0_227
+        jl weather_LBB0_229
         cmp byte[rax + 1], 114
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         cmp byte[rax + 2], 117
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         lea rcx, [rax + 3]
         mov qword[rbp - 128], rcx
         cmp byte[rax + 3], 101
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         mov r13, rdi
         mov r12, r8
         mov r14, r10
@@ -869,7 +870,7 @@ weather_LBB0_194:
         pop r8
         call new_value
         test eax, eax
-        je weather_LBB0_227
+        je weather_LBB0_229
         mov rax, qword[rbp - 64]
         mov dword[rax + 16], 1
         jmp weather_LBB0_207
@@ -878,15 +879,15 @@ weather_LBB0_200:
         mov rcx, r10
         sub rcx, rax
         cmp rcx, 3
-        jl weather_LBB0_227
+        jl weather_LBB0_229
         cmp byte[rax + 1], 117
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         cmp byte[rax + 2], 108
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         lea rcx, [rax + 3]
         mov qword[rbp - 128], rcx
         cmp byte[rax + 3], 108
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         mov r13, rdi
         mov r12, r8
         mov r14, r10
@@ -899,7 +900,7 @@ weather_LBB0_205:
         pop r8
         call new_value
         test eax, eax
-        je weather_LBB0_227
+        je weather_LBB0_229
 weather_LBB0_207:
         or r15, 1
         mov rbx, r15
@@ -913,12 +914,10 @@ weather_LBB0_207:
 weather_LBB0_208:
         add ecx, -48
         cmp ecx, 10
-        setb al
+        jb weather_LBB0_210
         cmp r14b, 45
-        sete cl
-        or cl, al
-        cmp cl, 1
-        jne weather_LBB0_227
+        jne weather_LBB0_229
+weather_LBB0_210:
         mov qword[rbp - 88], rdi
         mov r13, r8
         mov r12, r10
@@ -930,24 +929,24 @@ weather_LBB0_208:
         pop r8
         call new_value
         test eax, eax
-        je weather_LBB0_227
+        je weather_LBB0_229
         cmp dword[rbp - 136], 0
-        je weather_LBB0_216
+        mov r10, r12
+        je weather_LBB0_217
         and rbx, -8141
         cmp r14b, 45
         mov rsi, qword[rbp - 80]
-        mov r10, r12
         mov r11d, 9217
         mov r8, r13
         mov rdi, qword[rbp - 88]
-        jne weather_LBB0_222
+        jne weather_LBB0_225
         or rbx, 256
         pxor xmm2, xmm2
         pxor xmm0, xmm0
         movdqa dqword[rbp - 256], xmm0
         movq qword[rbp - 112], xmm0
         jmp weather_LBB0_136
-weather_LBB0_213:
+weather_LBB0_214:
         mov r12, rdi
         lea rdi, [rbp - 208]
         lea rsi, [rbp - 64]
@@ -965,7 +964,7 @@ weather_LBB0_213:
         mov r10, r14
         mov rsi, qword[rbp - 80]
         jmp weather_LBB0_30
-weather_LBB0_214:
+weather_LBB0_215:
         mov r14, r10
         lea rdi, [rbp - 208]
         lea rsi, [rbp - 64]
@@ -975,7 +974,7 @@ weather_LBB0_214:
         pop r8
         call new_value
         test eax, eax
-        je weather_LBB0_227
+        je weather_LBB0_229
         or r15, 32
         mov rax, qword[rbp - 64]
         mov rdi, qword[rax + 24]
@@ -984,58 +983,60 @@ weather_LBB0_214:
         mov rsi, qword[rbp - 80]
         mov r10, r14
         jmp weather_LBB0_168
-weather_LBB0_216:
+weather_LBB0_217:
         mov rax, qword[rbp - 128]
         inc rax
         mov rsi, qword[rbp - 80]
-        mov r10, r12
         mov rdx, 288230376218820621
         mov r11d, 9217
         movsd xmm2, qword[rbp - 56]
         mov r8, r13
         mov rdi, qword[rbp - 88]
-weather_LBB0_217:
+weather_LBB0_218:
         movsx ecx, r14b
         add ecx, -48
         cmp ecx, 10
-        jb weather_LBB0_220
+        jb weather_LBB0_221
         movzx ecx, r14b
         add ecx, -43
         cmp ecx, 58
-        ja weather_LBB0_223
+        ja weather_LBB0_226
         bt rdx, rcx
-        jae weather_LBB0_223
-weather_LBB0_220:
+        jae weather_LBB0_226
+weather_LBB0_221:
         cmp rax, r10
-        je weather_LBB0_224
+        je weather_LBB0_223
         mov r14b, byte[rax]
         inc rax
-        jmp weather_LBB0_217
-weather_LBB0_222:
-        or rbx, 2
-        pxor xmm2, xmm2
-        pxor xmm0, xmm0
-        movdqa dqword[rbp - 256], xmm0
-        movq qword[rbp - 112], xmm0
-        jmp weather_LBB0_172
+        jmp weather_LBB0_218
 weather_LBB0_223:
-        dec rax
+        mov rax, r10
 weather_LBB0_224:
         mov qword[rbp - 128], rax
         or r15, 3
         mov rbx, r15
         jmp weather_LBB0_172
 weather_LBB0_225:
+        or rbx, 2
+        pxor xmm2, xmm2
+        pxor xmm0, xmm0
+        movdqa dqword[rbp - 256], xmm0
+        movq qword[rbp - 112], xmm0
+        jmp weather_LBB0_172
+weather_LBB0_226:
+        dec rax
+        jmp weather_LBB0_224
+weather_LBB0_227:
         test eax, eax
-        jne weather_LBB0_227
+        jne weather_LBB0_229
         mov rax, qword[rbp - 104]
         mov qword[rbp - 96], rax
         mov ecx, dword[rbp - 136]
         dec ecx
         jmp weather_LBB0_6
-weather_LBB0_227:
+weather_LBB0_229:
         xor eax, eax
-weather_LBB0_228:
+weather_LBB0_230:
         add rsp, 232
         pop rbx
         pop r12
@@ -1243,17 +1244,20 @@ weather_LBB5_3:
         mov ecx, eax
         neg ecx
         cmovs ecx, eax
-        movsd xmm0, qword[weather_LCPI5_3]
-        movsd xmm1, qword[weather_LCPI5_4]
+        movsd xmm1, qword[weather_LCPI5_3]
+        movsd xmm2, qword[weather_LCPI5_4]
+        movapd xmm0, xmm1
 weather_LBB5_5:
         test ecx, ecx
         je weather_LBB5_6
+        movapd xmm3, xmm1
         test cl, 1
         je weather_LBB5_10
-        mulsd xmm0, xmm1
+        movapd xmm3, xmm2
 weather_LBB5_10:
+        mulsd xmm0, xmm3
         shr ecx, 1
-        mulsd xmm1, xmm1
+        mulsd xmm2, xmm2
         jmp weather_LBB5_5
 weather_LBB5_6:
         test eax, eax
@@ -1279,7 +1283,7 @@ refresh_weather:
         push rax
         push -3
         pop rax
-        lea r14, [refresh_weather.paths.rel]
+        lea r14, [reltable.refresh_weather]
         xor r15d, r15d
         lea rbx, [wire]
         mov r12, r14
@@ -1383,15 +1387,18 @@ weather_LBB6_20:
         test eax, eax
         je weather_LBB6_22
         push 1
-        pop rax
+        pop rcx
         jmp weather_LBB6_23
 weather_LBB6_22:
         lea rdi, [lang]
         lea rsi, [weather_L_str_11]
         call equal
-        add eax, eax
+        xor ecx, ecx
+        test eax, eax
+        setne cl
+        add ecx, ecx
 weather_LBB6_23:
-        mov dword[locale], eax
+        mov dword[locale], ecx
         mov rcx, qword[rbp - 48]
         test rcx, rcx
         je weather_LBB6_27
@@ -1715,15 +1722,15 @@ weather_LBB14_1:
         mov dl, byte[rsi]
         test dl, dl
         je weather_LBB14_10
-        lea edi, [rdx - 48]
-        cmp dil, 10
-        jb weather_LBB14_7
         mov edi, edx
         and dil, -33
         add dil, -65
         cmp dil, 26
         jb weather_LBB14_7
         movzx edi, dl
+        lea r8d, [rdi - 48]
+        cmp r8d, 10
+        jb weather_LBB14_7
         lea r8d, [rdi - 45]
         cmp r8d, 2
         jb weather_LBB14_7
@@ -1759,14 +1766,14 @@ weather_LCPI15_1:
         dq 0x407f400000000000
 weather_LCPI15_2:
         dq 0x4071126666666666
+weather_LCPI15_3:
+        dq 0xc056800000000000
 weather_LCPI15_4:
         dq 0x4056800000000000
 weather_LCPI15_5:
+        dq 0xc066800000000000
+weather_LCPI15_6:
         dq 0x4066800000000000
-        align 16
-weather_LCPI15_3:
-        dq 0x7fffffffffffffff
-        dq 0x7fffffffffffffff
 received:
         push rbp
         mov rbp, rsp
@@ -1775,7 +1782,7 @@ received:
         push r13
         push r12
         push rbx
-        sub rsp, 296
+        sub rsp, 264
         cmp dword[stage], 3
         jne weather_LBB15_5
         xor ebx, ebx
@@ -1791,17 +1798,17 @@ weather_LBB15_3:
         mov dword[icon_height], eax
 weather_LBB15_4:
         and qword[notice], 0
-        jmp weather_LBB15_54
+        jmp weather_LBB15_56
 weather_LBB15_5:
         test edi, edi
-        je weather_LBB15_13
+        je weather_LBB15_15
         mov edi, dword[wire_size]
         call document
         test rax, rax
-        je weather_LBB15_16
+        je weather_LBB15_18
         mov rbx, rax
         cmp dword[stage], 1
-        jne weather_LBB15_17
+        jne weather_LBB15_19
         lea rsi, [weather_L_str_54]
         mov rdi, rbx
         call field
@@ -1813,25 +1820,26 @@ weather_LBB15_5:
         call field
         mov rdi, rax
         call numeric
-        movapd dqword[rbp - 64], xmm0
+        movsd qword[rbp - 48], xmm0
         lea rsi, [weather_L_str_56]
         mov rdi, rbx
         call field
         mov rdi, rax
         call numeric
-        movapd xmm3, dqword[weather_LCPI15_3]
-        movapd xmm1, dqword[rbp - 64]
-        andpd xmm1, xmm3
-        movsd xmm2, qword[weather_LCPI15_4]
-        ucomisd xmm2, xmm1
-        jb weather_LBB15_19
-        andpd xmm3, xmm0
-        movsd xmm1, qword[weather_LCPI15_5]
-        ucomisd xmm1, xmm3
-        jb weather_LBB15_19
+        movsd xmm1, qword[rbp - 48]
+        ucomisd xmm1, qword[weather_LCPI15_3]
+        jb weather_LBB15_21
+        movsd xmm1, qword[weather_LCPI15_4]
+        ucomisd xmm1, qword[rbp - 48]
+        jb weather_LBB15_21
+        ucomisd xmm0, qword[weather_LCPI15_5]
+        jb weather_LBB15_21
+        movsd xmm1, qword[weather_LCPI15_6]
+        ucomisd xmm1, xmm0
+        jb weather_LBB15_21
         lea rsi, [weather_L_str_57]
         mov rdi, rbx
-        movapd dqword[rbp - 96], xmm0
+        movsd qword[rbp - 64], xmm0
         call field
         lea rdi, [selected]
         push 100
@@ -1839,19 +1847,19 @@ weather_LBB15_5:
         mov rdx, rax
         call read_string
         test eax, eax
-        je weather_LBB15_19
+        je weather_LBB15_21
         cmp byte[selected], 0
-        je weather_LBB15_19
+        je weather_LBB15_21
         lea rdi, [weather_L_str_58]
         call endpoint
         mov rdi, rax
-        movaps xmm0, dqword[rbp - 64]
+        movsd xmm0, qword[rbp - 48]
         call coord
         lea rsi, [weather_L_str_59]
         mov rdi, rax
         call append
         mov rdi, rax
-        movapd xmm0, dqword[rbp - 96]
+        movsd xmm0, qword[rbp - 64]
         call coord
         lea rsi, [weather_L_str_60]
         mov rdi, rax
@@ -1865,28 +1873,28 @@ weather_LBB15_5:
         mov dword[stage], 2
         push 1
         pop rbx
-        jmp weather_LBB15_54
-weather_LBB15_13:
+        jmp weather_LBB15_56
+weather_LBB15_15:
         cmp esi, 401
-        je weather_LBB15_20
+        je weather_LBB15_22
         cmp esi, 404
-        jne weather_LBB15_21
+        jne weather_LBB15_23
         lea rax, [weather_L_str_28]
-        jmp weather_LBB15_22
-weather_LBB15_16:
+        jmp weather_LBB15_24
+weather_LBB15_18:
         and dword[stage], 0
         lea rax, [weather_L_str_31]
-        jmp weather_LBB15_52
-weather_LBB15_17:
-        lea rdx, [rbp - 336]
-        mov ecx, 236
-        xor eax, eax
-        mov rdi, rdx
-        rep stosb
+        jmp weather_LBB15_54
+weather_LBB15_19:
+        lea r14, [rbp - 304]
+        mov edx, 236
+        mov rdi, r14
+        xor esi, esi
+        call memset
         mov eax, dword[meteo]
-        mov dword[rdx + 236], eax
+        mov dword[r14 + 236], eax
         mov cl, byte[unit]
-        mov byte[rdx + 232], cl
+        mov byte[r14 + 232], cl
         test eax, eax
         lea rax, [weather_L_str_64]
         lea rsi, [weather_L_str_63]
@@ -1895,26 +1903,26 @@ weather_LBB15_17:
         call field
         mov r14, rax
         cmp dword[meteo], 0
-        je weather_LBB15_23
+        je weather_LBB15_25
         lea rsi, [weather_L_str_66]
         mov r15, r14
-        jmp weather_LBB15_24
-weather_LBB15_19:
+        jmp weather_LBB15_26
+weather_LBB15_21:
         and dword[stage], 0
         lea rax, [weather_L_str_28]
-        jmp weather_LBB15_52
-weather_LBB15_20:
+        jmp weather_LBB15_54
+weather_LBB15_22:
         lea rax, [weather_L_str_27]
-        jmp weather_LBB15_22
-weather_LBB15_21:
+        jmp weather_LBB15_24
+weather_LBB15_23:
         cmp esi, 429
         lea rcx, [weather_L_str_29]
         lea rax, [weather_L_str_30]
         cmove rax, rcx
-weather_LBB15_22:
+weather_LBB15_24:
         and dword[stage], 0
-        jmp weather_LBB15_52
-weather_LBB15_23:
+        jmp weather_LBB15_54
+weather_LBB15_25:
         lea rsi, [weather_L_str_65]
         mov rdi, rbx
         call field
@@ -1923,75 +1931,75 @@ weather_LBB15_23:
         lea rax, [weather_L_str_67]
         lea rsi, [weather_L_str_66]
         cmove rsi, rax
-weather_LBB15_24:
+weather_LBB15_26:
         mov rdi, r14
         call field
         mov rdi, rax
         call numeric
-        movsd qword[rbp - 64], xmm0
+        movsd qword[rbp - 48], xmm0
         ucomisd xmm0, qword[weather_LCPI15_0]
-        jb weather_LBB15_51
+        jb weather_LBB15_53
         movsd xmm0, qword[weather_LCPI15_1]
-        ucomisd xmm0, qword[rbp - 64]
-        jb weather_LBB15_51
+        ucomisd xmm0, qword[rbp - 48]
+        jb weather_LBB15_53
         cmp dword[meteo], 0
         lea rax, [weather_L_str_69]
         lea rsi, [weather_L_str_68]
         cmove rsi, rax
         mov rdi, r14
         call field
-        lea rcx, [rbp - 228]
+        lea rcx, [rbp - 196]
         mov rdi, rax
         xor esi, esi
         mov edx, 2000
         call measure
         test eax, eax
-        je weather_LBB15_51
+        je weather_LBB15_53
         cmp dword[meteo], 0
         lea rax, [weather_L_str_71]
         lea rsi, [weather_L_str_70]
         cmove rsi, rax
         mov rdi, r14
         call field
-        lea rcx, [rbp - 224]
+        lea rcx, [rbp - 192]
         push 100
         pop rdx
         mov rdi, rax
         xor esi, esi
         call measure
         test eax, eax
-        je weather_LBB15_51
+        je weather_LBB15_53
         cmp dword[meteo], 0
         lea rax, [weather_L_str_73]
         lea rsi, [weather_L_str_72]
         cmove rsi, rax
         mov rdi, rbx
         call field
-        lea rcx, [rbp - 116]
+        lea rcx, [rbp - 84]
         mov rdi, rax
         mov esi, -86400
         mov edx, 86400
         call measure
         test eax, eax
-        je weather_LBB15_51
+        je weather_LBB15_53
         cmp byte[unit], 75
-        je weather_LBB15_31
-        movsd xmm0, qword[rbp - 64]
-        jmp weather_LBB15_32
-weather_LBB15_31:
-        movsd xmm0, qword[rbp - 64]
+        je weather_LBB15_33
+        movsd xmm0, qword[rbp - 48]
+        jmp weather_LBB15_34
+weather_LBB15_33:
+        movsd xmm0, qword[rbp - 48]
         addsd xmm0, qword[weather_LCPI15_2]
-weather_LBB15_32:
-        or qword[rbp - 236], -1
-        or dword[rbp - 120], -1
-        cmp dword[meteo], 0
-        jne weather_LBB15_34
-        movsd xmm0, qword[rbp - 64]
 weather_LBB15_34:
+        or qword[rbp - 204], -1
+        or dword[rbp - 88], -1
+        cmp dword[meteo], 0
+        jne weather_LBB15_36
+        movsd xmm0, qword[rbp - 48]
+weather_LBB15_36:
         cvttsd2si eax, xmm0
-        lea r12, [rbp - 232]
+        lea r12, [rbp - 200]
         mov dword[r12 + 124], eax
-        lea r13, [rbp - 120]
+        lea r13, [rbp - 88]
         mov rdi, r14
         cmove rdi, rbx
         lea rsi, [weather_L_str_74]
@@ -2010,7 +2018,7 @@ weather_LBB15_34:
         mov rdi, rax
         xor esi, esi
         mov edx, 1000
-        lea rcx, [rbp - 236]
+        lea rcx, [rbp - 204]
         call measure
         cmp dword[meteo], 0
         lea rax, [weather_L_str_78]
@@ -2024,44 +2032,44 @@ weather_LBB15_34:
         mov rcx, r12
         call measure
         cmp dword[meteo], 0
-        je weather_LBB15_42
+        je weather_LBB15_44
         lea rsi, [weather_L_str_79]
         mov rdi, r14
         call field
         push 99
         pop rdx
-        lea rcx, [rbp - 72]
+        lea rcx, [rbp - 56]
         mov rdi, rax
         xor esi, esi
         call measure
         test eax, eax
-        je weather_LBB15_51
+        je weather_LBB15_53
         lea rsi, [weather_L_str_80]
         mov rdi, r14
         call field
         push 1
         pop rdx
-        lea rcx, [rbp - 68]
+        lea rcx, [rbp - 52]
         mov rdi, rax
         xor esi, esi
         call measure
         test eax, eax
-        je weather_LBB15_51
-        mov eax, dword[rbp - 72]
-        mov ebx, dword[rbp - 68]
+        je weather_LBB15_53
+        mov eax, dword[rbp - 56]
+        mov ebx, dword[rbp - 52]
         xor r14d, r14d
         lea r15, [condition.map]
-weather_LBB15_38:
+weather_LBB15_40:
         cmp r14, 440
-        je weather_LBB15_51
-        cmp eax, dword[r14 + r15]
-        jl weather_LBB15_41
-        cmp eax, dword[r14 + r15 + 4]
-        jle weather_LBB15_55
-weather_LBB15_41:
+        je weather_LBB15_53
+        cmp dword[r14 + r15], eax
+        jg weather_LBB15_43
+        cmp dword[r14 + r15 + 4], eax
+        jge weather_LBB15_57
+weather_LBB15_43:
         add r14, 40
-        jmp weather_LBB15_38
-weather_LBB15_42:
+        jmp weather_LBB15_40
+weather_LBB15_44:
         lea rsi, [weather_L_str_81]
         mov rdi, rbx
         call field
@@ -2071,16 +2079,16 @@ weather_LBB15_42:
         lea rsi, [weather_L_str_57]
         mov rdi, rbx
         call field
-        lea rdi, [rbp - 336]
+        lea rdi, [rbp - 304]
         push 100
         pop rsi
         mov rdx, rax
         call read_string
         test eax, eax
-        je weather_LBB15_51
-        cmp byte[rbp - 336], 0
-        je weather_LBB15_51
-        lea rbx, [rbp - 220]
+        je weather_LBB15_53
+        cmp byte[rbp - 304], 0
+        je weather_LBB15_53
+        lea rbx, [rbp - 188]
         lea rsi, [weather_L_str_82]
         mov rdi, r14
         call field
@@ -2090,8 +2098,8 @@ weather_LBB15_42:
         mov rdx, rax
         call read_string
         test eax, eax
-        je weather_LBB15_51
-        lea rbx, [rbp - 112]
+        je weather_LBB15_53
+        lea rbx, [rbp - 80]
         lea rsi, [weather_L_str_83]
         mov rdi, r14
         call field
@@ -2101,33 +2109,33 @@ weather_LBB15_42:
         mov rdx, rax
         call read_string
         test eax, eax
-        je weather_LBB15_50
-        movsx eax, byte[rbp - 112]
+        je weather_LBB15_52
+        movsx eax, byte[rbp - 80]
         add eax, -48
         cmp eax, 9
-        ja weather_LBB15_50
-        movsx eax, byte[rbp - 111]
+        ja weather_LBB15_52
+        movsx eax, byte[rbp - 79]
         add eax, -48
         cmp eax, 9
-        ja weather_LBB15_50
-        movzx eax, byte[rbp - 110]
+        ja weather_LBB15_52
+        movzx eax, byte[rbp - 78]
         cmp eax, 100
-        je weather_LBB15_56
+        je weather_LBB15_58
         cmp eax, 110
-        je weather_LBB15_56
-weather_LBB15_50:
-        mov byte[rbp - 112], 0
-        jmp weather_LBB15_56
-weather_LBB15_51:
+        je weather_LBB15_58
+weather_LBB15_52:
+        mov byte[rbp - 80], 0
+        jmp weather_LBB15_58
+weather_LBB15_53:
         and dword[stage], 0
         lea rax, [weather_L_str_32]
-weather_LBB15_52:
-        mov qword[notice], rax
-weather_LBB15_53:
-        xor ebx, ebx
 weather_LBB15_54:
+        mov qword[notice], rax
+weather_LBB15_55:
+        xor ebx, ebx
+weather_LBB15_56:
         mov eax, ebx
-        add rsp, 296
+        add rsp, 264
         pop rbx
         pop r12
         pop r13
@@ -2135,13 +2143,13 @@ weather_LBB15_54:
         pop r15
         pop rbp
         ret
-weather_LBB15_55:
-        lea rdi, [rbp - 220]
+weather_LBB15_57:
+        lea rdi, [rbp - 188]
         mov eax, dword[locale]
         lea rcx, [r15 + r14]
         mov rsi, qword[rcx + 8*rax + 16]
         call append
-        lea rdi, [rbp - 112]
+        lea rdi, [rbp - 80]
         mov rsi, qword[r14 + r15 + 8]
         call append
         test ebx, ebx
@@ -2151,16 +2159,16 @@ weather_LBB15_55:
         mov rdi, rax
         call append
         lea rsi, [selected]
-        lea rdi, [rbp - 336]
+        lea rdi, [rbp - 304]
         call append
-weather_LBB15_56:
+weather_LBB15_58:
         lea rdi, [myw]
-        lea rsi, [rbp - 336]
-        mov ecx, 240
-        rep movsb
+        lea rsi, [rbp - 304]
+        mov edx, 240
+        call memcpy
         and dword[icon_width], 0
         cmp byte[myw+224], 0
-        je weather_LBB15_58
+        je weather_LBB15_60
         push 1
         pop rbx
         lea rdi, [weather_L_str_33]
@@ -2173,10 +2181,10 @@ weather_LBB15_56:
         call append
         mov dword[stage], 3
         jmp weather_LBB15_4
-weather_LBB15_58:
+weather_LBB15_60:
         and dword[stage], 0
         and qword[notice], 0
-        jmp weather_LBB15_53
+        jmp weather_LBB15_55
 paint_weather:
         push rbp
         mov rbp, rsp
@@ -2247,7 +2255,7 @@ weather_LBB16_5:
         cmovge ebx, r14d
         mov eax, 888
         cmp ebx, eax
-        cmovge ebx, eax
+        cmovae ebx, eax
         add ebx, 32
         mov eax, dword[frame_w]
         test eax, eax
@@ -2299,27 +2307,27 @@ weather_LBB16_13:
         test eax, eax
         je weather_LBB16_21
         mov ecx, dword[icon_height]
+        mov edx, dword[rbp - 44]
+        shl edx, 8
+        mov eax, -256
+        add edx, eax
+        mov dword[rbp - 72], edx
+        mov edx, dword[frame_w]
         mov dword[rbp - 64], ecx
         shl ecx, 8
-        mov eax, -256
         add ecx, eax
         mov dword[rbp - 60], ecx
-        mov ecx, dword[rbp - 44]
-        shl ecx, 8
-        add ecx, eax
-        mov dword[rbp - 72], ecx
-        mov eax, dword[frame_w]
-        mov qword[rbp - 88], rax
-        imul eax, eax, 37
+        mov qword[rbp - 88], rdx
+        imul eax, edx, 37
         add eax, 10
         mov qword[rbp - 56], rax
         xor ecx, ecx
 weather_LBB16_16:
         cmp ecx, 64
         je weather_LBB16_21
+        mov eax, dword[rbp - 60]
         mov dword[rbp - 68], ecx
-        mov eax, ecx
-        imul eax, dword[rbp - 60]
+        imul eax, ecx
         cdq
         push 63
         pop rcx
@@ -2556,9 +2564,10 @@ weather_LBB17_1:
         mov cl, byte[rdi]
         test cl, cl
         je weather_LBB17_3
+        and cl, -64
         lea edx, [rax + 8]
-        cmp cl, -64
-        cmovl edx, eax
+        cmp cl, -128
+        cmove edx, eax
         inc rdi
         mov eax, edx
         jmp weather_LBB17_1
@@ -2623,17 +2632,163 @@ bold:
         pop r15
         pop rbp
         jmp draw_text
+weather_write:
+        push rbp
+        mov rbp, rsp
+        push r14
+        push rbx
+        mov r14d, dword[wire_size]
+        mov ecx, 65536
+        push -10
+        pop rax
+        sub ecx, r14d
+        jb weather_LBB20_3
+        mov rbx, rsi
+        cmp rcx, rsi
+        jb weather_LBB20_3
+        mov rsi, rdi
+        lea rdi, [wire]
+        add rdi, r14
+        mov rdx, rbx
+        call memcpy
+        add ebx, r14d
+        mov dword[wire_size], ebx
+        xor eax, eax
+weather_LBB20_3:
+        pop rbx
+        pop r14
+        pop rbp
+        ret
+weather_main:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        call update
+        lea r14, [phase]
+        mov r15, -9223372036854775792
+        lea r12, [status_code]
+weather_LBB21_1:
+        mov r13d, dword[interval_ticks]
+weather_LBB21_2:
+        cmp byte[dirty], 0
+        jne weather_LBB21_20
+        mov eax, dword[r14]
+        cmp eax, 1
+        mov edi, 0
+        sbb rdi, rdi
+        or rdi, 1
+        test r13d, r13d
+        je weather_LBB21_6
+        test eax, eax
+        jne weather_LBB21_6
+        call clock_ticks
+        mov rdi, qword[wake_at]
+        sub rdi, rax
+        jbe weather_LBB21_18
+weather_LBB21_6:
+        call weather_wait
+        test rax, r15
+        jne weather_LBB21_21
+        mov rbx, rax
+        test bl, 1
+        jne weather_LBB21_8
+        test bl, 2
+        je weather_LBB21_15
+        call click_event
+        movzx ecx, ax
+        sub ecx, dword[refresh_left]
+        cmp ecx, 119
+        ja weather_LBB21_15
+        shr eax, 16
+        add eax, -192
+        cmp eax, 30
+        jae weather_LBB21_15
+        jmp weather_LBB21_11
+weather_LBB21_8:
+        call key_event
+        cmp al, 13
+        je weather_LBB21_11
+        movzx ecx, al
+        cmp ecx, 27
+        je weather_LBB21_21
+        and eax, 65280
+        cmp eax, 16128
+        je weather_LBB21_11
+weather_LBB21_15:
+        cmp dword[r14], 0
+        je weather_LBB21_19
+        call weather_advance
+        cmp dword[r14], 5
+        jae weather_LBB21_17
+weather_LBB21_19:
+        bt ebx, 11
+        jae weather_LBB21_2
+        jmp weather_LBB21_20
+weather_LBB21_11:
+        call update
+        jmp weather_LBB21_20
+weather_LBB21_17:
+        sete al
+        movzx edi, al
+        mov esi, dword[r12]
+        call received
+        mov edi, eax
+        call request_next
+weather_LBB21_20:
+        call redraw_gui
+        jmp weather_LBB21_1
+weather_LBB21_18:
+        call update
+        jmp weather_LBB21_1
+weather_LBB21_21:
+        call weather_release
+        xor eax, eax
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+update:
+        push rbp
+        mov rbp, rsp
+        call weather_release
+        call weather_proxy
+        call weather_colors
+        call refresh_weather
+        mov edi, eax
+        call request_next
+        mov byte[dirty], 1
+        pop rbp
+        ret
+redraw_gui:
+        push rbp
+        mov rbp, rsp
+        call paint_weather
+        mov edi, dword[frame_w]
+        mov esi, 248
+        call present
+        mov byte[dirty], 0
+        pop rbp
+        ret
 allocate:
         push rbp
         mov rbp, rsp
         mov rcx, qword[arena_used]
         mov eax, 163840
         sub rax, rcx
-        cmp rdi, rax
-        jbe weather_LBB20_3
+        cmp rax, rdi
+        jae weather_LBB24_3
         xor eax, eax
-        jmp weather_LBB20_2
-weather_LBB20_3:
+        jmp weather_LBB24_2
+weather_LBB24_3:
         lea rax, [arena]
         add rax, rcx
         lea rdx, [rdi + 15]
@@ -2641,15 +2796,15 @@ weather_LBB20_3:
         add rdx, rcx
         mov qword[arena_used], rdx
         test esi, esi
-        je weather_LBB20_2
+        je weather_LBB24_2
         xor ecx, ecx
-weather_LBB20_5:
+weather_LBB24_5:
         cmp rdi, rcx
-        je weather_LBB20_2
+        je weather_LBB24_2
         mov byte[rax + rcx], 0
         inc rcx
-        jmp weather_LBB20_5
-weather_LBB20_2:
+        jmp weather_LBB24_5
+weather_LBB24_2:
         pop rbp
         ret
 discard:
@@ -2664,19 +2819,19 @@ json_alloc:
         mov rcx, qword[rdi + 16]
         sub rcx, rax
         cmp rcx, rsi
-        jb weather_LBB22_3
+        jb weather_LBB26_3
         mov rcx, qword[rdi + 24]
         test rcx, rcx
-        je weather_LBB22_4
+        je weather_LBB26_4
         add rax, rsi
         mov qword[rdi], rax
         cmp rax, rcx
-        jbe weather_LBB22_4
-weather_LBB22_3:
+        jbe weather_LBB26_4
+weather_LBB26_3:
         xor eax, eax
         pop rbp
         ret
-weather_LBB22_4:
+weather_LBB26_4:
         mov rcx, qword[rdi + 40]
         mov rax, qword[rdi + 56]
         mov rdi, rsi
@@ -2686,64 +2841,64 @@ weather_LBB22_4:
         jmp rcx
 first:
         test rdi, rdi
-        je weather_LBB23_1
+        je weather_LBB27_1
         cmp dword[rdi + 8], 2
-        jne weather_LBB23_1
+        jne weather_LBB27_1
         cmp dword[rdi + 16], 0
-        je weather_LBB23_1
+        je weather_LBB27_1
         push rbp
         mov rbp, rsp
         mov rax, qword[rdi + 24]
         mov rax, qword[rax]
         pop rbp
         ret
-weather_LBB23_1:
+weather_LBB27_1:
         xor eax, eax
         ret
         align 8
-weather_LCPI24_0:
+weather_LCPI28_0:
         dq 0x4415af1d78b58c40
 numeric:
         push rbp
         mov rbp, rsp
-        movsd xmm0, qword[weather_LCPI24_0]
+        movsd xmm0, qword[weather_LCPI28_0]
         test rdi, rdi
-        je weather_LBB24_5
+        je weather_LBB28_5
         mov eax, dword[rdi + 8]
         cmp eax, 4
-        je weather_LBB24_4
+        je weather_LBB28_4
         cmp eax, 3
-        jne weather_LBB24_5
+        jne weather_LBB28_5
         cvtsi2sd xmm0, qword[rdi + 16]
-        jmp weather_LBB24_5
-weather_LBB24_4:
+        jmp weather_LBB28_5
+weather_LBB28_4:
         movsd xmm0, qword[rdi + 16]
-weather_LBB24_5:
+weather_LBB28_5:
         pop rbp
         ret
         align 16
-weather_LCPI25_0:
+weather_LCPI29_0:
         dq 0x8000000000000000
         dq 0x8000000000000000
         align 8
-weather_LCPI25_1:
+weather_LCPI29_1:
         dq 0x40f86a0000000000
-weather_LCPI25_2:
+weather_LCPI29_2:
         dq 0x3fe0000000000000
 coord:
         xorpd xmm1, xmm1
         ucomisd xmm1, xmm0
-        jbe weather_LBB25_2
+        jbe weather_LBB29_2
         mov byte[rdi], 45
         inc rdi
-        xorpd xmm0, dqword[weather_LCPI25_0]
-weather_LBB25_2:
+        xorpd xmm0, dqword[weather_LCPI29_0]
+weather_LBB29_2:
         push rbp
         mov rbp, rsp
         push rbx
         push rax
-        mulsd xmm0, qword[weather_LCPI25_1]
-        addsd xmm0, qword[weather_LCPI25_2]
+        mulsd xmm0, qword[weather_LCPI29_1]
+        addsd xmm0, qword[weather_LCPI29_2]
         cvttsd2si ebx, xmm0
         mov ecx, 100000
         mov eax, ebx
@@ -2757,9 +2912,9 @@ weather_LBB25_2:
         mov esi, 10000
         push 10
         pop rdi
-weather_LBB25_3:
+weather_LBB29_3:
         test esi, esi
-        je weather_LBB25_4
+        je weather_LBB29_4
         mov eax, ebx
         cdq
         idiv esi
@@ -2772,8 +2927,8 @@ weather_LBB25_3:
         idiv edi
         inc rcx
         mov esi, eax
-        jmp weather_LBB25_3
-weather_LBB25_4:
+        jmp weather_LBB29_3
+weather_LBB29_4:
         mov byte[rcx], 0
         mov rax, rcx
         add rsp, 8
@@ -2794,15 +2949,15 @@ measure:
         cvtsi2sd xmm1, r15d
         xor eax, eax
         ucomisd xmm0, xmm1
-        jb weather_LBB26_3
+        jb weather_LBB30_3
         cvtsi2sd xmm1, r14d
         ucomisd xmm1, xmm0
-        jb weather_LBB26_3
+        jb weather_LBB30_3
         cvttsd2si eax, xmm0
         mov dword[rbx], eax
         push 1
         pop rax
-weather_LBB26_3:
+weather_LBB30_3:
         add rsp, 8
         pop rbx
         pop r14
@@ -2835,11 +2990,58 @@ blend:
         or eax, r9d
         pop rbp
         ret
+request_next:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r12
+        push rbx
+        mov eax, edi
+        lea rbx, [url]
+        lea r14, [weather_url]
+        lea r12, [status_code]
+        lea r15, [phase]
+weather_LBB32_1:
+        test eax, eax
+        je weather_LBB32_6
+        mov rdi, rbx
+        mov rsi, r14
+        call append
+        and dword[r12], 0
+        mov dword[r15], 6
+        call weather_parse_url
+        test eax, eax
+        je weather_LBB32_4
+        call weather_begin
+weather_LBB32_4:
+        cmp dword[r15], 5
+        jb weather_LBB32_8
+        sete al
+        movzx edi, al
+        mov esi, dword[r12]
+        call received
+        jmp weather_LBB32_1
+weather_LBB32_6:
+        and dword[r15], 0
+        cmp dword[interval_ticks], 0
+        je weather_LBB32_8
+        call clock_ticks
+        mov ecx, dword[interval_ticks]
+        add rcx, rax
+        mov qword[wake_at], rcx
+weather_LBB32_8:
+        pop rbx
+        pop r12
+        pop r14
+        pop r15
+        pop rbp
+        ret
         align 4
-refresh_weather.paths.rel:
-        dd weather_L_str-refresh_weather.paths.rel
-        dd weather_L_str_1-refresh_weather.paths.rel
-        dd weather_L_str_2-refresh_weather.paths.rel
+reltable.refresh_weather:
+        dd weather_L_str-reltable.refresh_weather
+        dd weather_L_str_1-reltable.refresh_weather
+        dd weather_L_str_2-reltable.refresh_weather
 weather_L_str:
         db 47,83,69,84,84,73,78,71,83,47,87,69,65,84,72,69,82,46,74,83,79,78,0
 weather_L_str_1:
@@ -3299,5 +3501,11 @@ arena:
         align 16
 selected:
         rb 100
+        align 4
+dirty:
+        rb 1
+        align 8
+wake_at:
+        rb 8
 assert $ <= 0x1007ef000
 end virtual

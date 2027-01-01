@@ -17,10 +17,12 @@ enum { IDLE_STAGE, CITY, REPORT, ICON };
 // The city and description allow 99 bytes each. Reserve another 12
 // cells for the UTC suffix, including fractional-hour offsets.
 enum { W = 304, MAX_W = 32 + (99 + 12)*8, H = 248 };
+enum { REFRESH_WIDTH = 120, REFRESH_TOP = 192, REFRESH_HEIGHT = 30 };
 unsigned frame[H*MAX_W], colors[10], pixels[128*128];
 int frame_w, refresh_left;
 extern int resize_weather(int width);
-char weather_url[4096], wire[65536 + 16];
+enum { WIRE_LIMIT = 65536, JSON_GUARD = 16 };
+char weather_url[4096], wire[WIRE_LIMIT + JSON_GUARD];
 unsigned wire_size, interval_ticks;
 static char city[100], token[128], lang[3], selected[100], unit;
 static int meteo, proxy, stage, locale, icon_width, icon_height;
@@ -61,9 +63,9 @@ static char *encode(char *p, const unsigned char *s) {
 }
 
 static json_value *document(unsigned n) {
-    if (!n || n > 65536) return 0;
+    if (!n || n > WIRE_LIMIT) return 0;
     for (unsigned i = 0; i < n; i++) if (!wire[i]) return 0;
-    memset(wire+n, 0, 16);
+    memset(wire+n, 0, JSON_GUARD);
     arena_used = 0;
     json_settings settings = {0};
     settings.mem_alloc = allocate;
@@ -347,9 +349,9 @@ void paint_weather(void) {
         }
     } else if (*city) bold(16,8,city);
 
-    refresh_left = (frame_w-120)/2;
-    for (int y=192; y<222; y++)
-        for (int x=refresh_left; x<refresh_left+120; x++) frame[y*frame_w+x] = colors[6];
+    refresh_left = (frame_w-REFRESH_WIDTH)/2;
+    for (int y=REFRESH_TOP; y<REFRESH_TOP+REFRESH_HEIGHT; y++)
+        for (int x=refresh_left; x<refresh_left+REFRESH_WIDTH; x++) frame[y*frame_w+x] = colors[6];
     const char *label = labels[locale][5];
     draw_text((frame_w-text_width(label))/2,199,colors[7],label);
     draw_text(12,227,colors[8],notice ? notice :

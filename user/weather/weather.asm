@@ -1,4 +1,4 @@
-; Weather 1.6e. Native entry, asynchronous transport and icon decoder.
+; Weather 1.6e. Native window, SysV adapters and icon decoder.
 use64
 APP_BASE = 0x100400000
 org APP_BASE
@@ -22,7 +22,6 @@ PNG_MEMORY_SOURCE = 1
 INFLATE_ZLIB = 1
 virtual at 0x100600000
 http_client_storage
-wake_at rq 1
 icon_record rb IMAGE_RECORD_BYTES
 scanline rb MAX_DIMENSION*8+1
 cache_y rd 1
@@ -41,102 +40,65 @@ start:
         mov     edx,64 or (96 shl 16)
         xor     r10d,r10d
         call    system_call
-.refresh:
-        call    release_download
-        call    load_http_proxy
+        mov     edi,SYSTEM_WINDOW_CLOSE_EVENTS
+        mov     esi,1
+        call    system_call
+        call    weather_main
+        mov     edi,eax
+        mov     eax,SYS_EXIT
+        syscall
+        ud2
+
+; Keep the raw event and HTTP constants used in events.c in sync.
+assert EVENT_KEY = 1 & EVENT_POINTER = 2 & EVENT_WINDOW_CLOSE = 16 & EVENT_REDRAW = 2048
+assert IDLE = 0 & COMPLETE = 5 & FAILED = 6 & URL_MAX+1 = 4096
+assert EVENT_TICKS_PER_SECOND = 100 & SC_BASE_SIZE = 40
+
+weather_wait:
+        mov     rsi,rdi
+        mov     edi,EVENT_MASK or EVENT_REDRAW or EVENT_WINDOW_CLOSE
+        mov     eax,SYS_WAIT_EVENT
+        syscall
+        ret
+
+weather_colors:
         mov     edi,SYSTEM_GET_COLORS
         lea     rsi,[colors]
         mov     edx,SC_BASE_SIZE
-        call    system_call
-        call    refresh_weather
-.request:
-        test    eax,eax
-        jz      .idle
-        lea     rsi,[weather_url]
-        lea     rdi,[url]
-        mov     ecx,URL_MAX
-        call    copy_bounded_text
-        mov     dword [status_code],0
-        call    parse_url
-        jc      .failed
-        call    begin_download
-        jmp     .draw
-.failed:
-        mov     dword [phase],FAILED
-        jmp     .result
-.idle:
-        mov     dword [phase],IDLE
-        call    ticks
-        mov     eax,[interval_ticks]
-        add     rax,rdx
-        mov     [wake_at],rax
-.draw:
-        call    paint_weather
-        call    present_canvas
-.wait:
-        mov     esi,1
-        cmp     dword [phase],IDLE
-        jne     .sleep
-        mov     rsi,EVENT_FOREVER
-        cmp     dword [interval_ticks],0
-        je      .sleep
-        call    ticks
-        mov     rsi,[wake_at]
-        sub     rsi,rdx
-        jbe     .refresh
-.sleep:
-        mov     edi,EVENT_MASK or EVENT_REDRAW
-        mov     eax,SYS_WAIT_EVENT
-        syscall
-        test    eax,EVENT_KEY
-        jnz     .key
-        test    eax,EVENT_POINTER
-        jnz     .click
-        test    eax,EVENT_REDRAW
-        jnz     .draw
-.advance:
-        cmp     dword [phase],IDLE
-        je      .wait
-        cmp     dword [phase],COMPLETE
-        jae     .result
-        call    advance_download
-        cmp     dword [phase],COMPLETE
-        jb      .wait
-.result:
-        xor     edi,edi
-        cmp     dword [phase],COMPLETE
-        sete    dil
-        mov     esi,[status_code]
-        call    received
-        jmp     .request
-.click:
-        mov     eax,SYS_POLL
-        mov     edi,POLL_CLIENT
-        syscall
-        test    edx,POLL_PRESS
-        jz      .advance
-        movzx   ecx,ax
-        sub     ecx,[refresh_left]
-        cmp     ecx,120
-        jae     .advance
-        shr     eax,16
-        sub     eax,192
-        cmp     eax,30
-        jb      .refresh
-        jmp     .advance
-.key:
-        mov     eax,SYS_READ_KEY
-        syscall
-        cmp     dl,0x3f                 ; F5
-        je      .refresh
-        cmp     al,13
-        je      .refresh
-        cmp     al,27
-        jne     .advance
-        call    release_download
-        xor     edi,edi
-        mov     eax,SYS_EXIT
-        syscall
+        jmp     system_call
+
+; The shared HTTP routines use the native assembly calling convention.
+; Preserve the SysV nonvolatile registers and expose carry as a C bool.
+macro weather_http wrapper*, target*
+        wrapper:
+        push    rbp
+        push    rbx
+        push    r12
+        push    r13
+        push    r14
+        push    r15
+        sub     rsp,8
+        call    target
+        if target eq parse_url
+                setnc   al
+                movzx   eax,al
+        end if
+        add     rsp,8
+        pop     r15
+        pop     r14
+        pop     r13
+        pop     r12
+        pop     rbx
+        pop     rbp
+        ret
+end macro
+
+weather_http weather_parse_url,parse_url
+weather_http weather_begin,begin_download
+weather_http weather_advance,advance_download
+weather_http weather_release,release_download
+weather_http weather_proxy,load_http_proxy
+
 ; Keep a user-moved window in place unless widening would move the
 ; right edge off screen. WINDOW_CHANGE preserves layer and focus. Defer
 ; resizing a minimized or maximized window until the next redraw.
@@ -184,23 +146,6 @@ resize_weather:
         pop     rbx
         ret
 
-present_canvas:
-        lea     rdi,[frame]
-        mov     esi,CLIENT_X
-        mov     edx,CLIENT_Y
-        mov     r10d,[frame_w]
-        mov     r8d,CLIENT_H
-        mov     eax,SYS_BLIT
-        syscall
-        ret
-
-ticks:
-        xor     edi,edi
-        xor     esi,esi
-        mov     eax,SYS_WAIT_EVENT
-        syscall
-        ret
-
 http_output_begin:
         mov     dword [wire_size],0
 http_output_abort:
@@ -209,19 +154,13 @@ http_url_changed:
         xor     eax,eax
         ret
 http_output_write:
-        mov     eax,[wire_size]
-        lea     rcx,[rax+rdx]
-        cmp     rcx,65536
-        ja      .full
-        mov     [wire_size],ecx
-        lea     rdi,[wire]
-        add     rdi,rax
-        mov     rcx,rdx
-        rep movsb
-        xor     eax,eax
-        ret
-.full:
-        mov     rax,-10
+        push    rbp
+        mov     rbp,rsp
+        and     rsp,-16
+        mov     rdi,rsi
+        mov     rsi,rdx
+        call    weather_write
+        leave
         ret
 
 decode_icon:
@@ -302,6 +241,8 @@ file_error:
 dns_error:
 http_error db 0
 
+font = video_font
+include '../common/native-calls.inc'
 include 'core.inc'
 include '../kiv/png.inc'
 include '../common/inflate.inc'
@@ -314,4 +255,4 @@ include '../common/ini.inc'
 include '../common/decimal.inc'
 include '../common/text.inc'
 include '../common/utf8.inc'
-file 'json-LICENSE'
+file 'upstream/json/LICENSE'
