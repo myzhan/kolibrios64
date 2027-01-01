@@ -191,6 +191,156 @@ def check(work, bin_dir, tools):
         print('PASS LLVM reads rewritten symbols, COMDAT records and relocations')
 
 
+def verify_debug(data, offsets, *, stripped=False, extracted=False, remove_locals=False):
+    big = data[:4] == b'\0\0\xff\xff'
+    rec = coff['BIG_SYMBOL'] if big else coff['SYMBOL']
+    head = 56 if big else 20
+    table, count = struct.unpack_from('<II', data, 48 if big else 8)
+    text = SECTION.unpack_from(data, head)
+    assert text[0].rstrip(b'\0') == b'.text'
+    pos, n = text[6], text[8]
+    if stripped or extracted:
+        assert (pos, n) == (0, 0)
+    else:
+        assert n == 3*len(offsets) and pos+6*n <= table
+    if extracted:
+        assert text[3:9] == (0,)*6
+    lines = list(struct.iter_unpack('<IH', data[pos:pos+6*n]))
+    starts, blocks = [], []
+    i = 0
+    while i < count:
+        at = table+rec.size*i
+        name, value, section, kind, storage, aux = rec.unpack_from(data, at)
+        name = name.rstrip(b'\0')
+        at += rec.size
+        if storage in (2, 3) and kind == 32:
+            if stripped or extracted:
+                assert aux == 0
+            if aux:
+                assert section == 1 and aux == 1
+                starts.append((i, value, *struct.unpack_from('<IIII', data, at)))
+        if storage == 101:
+            assert not (stripped or extracted or remove_locals)
+            assert section == 1 and name in (b'.bf', b'.lf', b'.ef')
+            if name == b'.bf':
+                blocks.append((i, value, *struct.unpack_from('<IIII', data, at)))
+            elif name == b'.lf':
+                assert value == 3 and aux == 0
+            else:
+                assert value in (2, 6) and aux == 1
+        if storage == 3 and kind == 0 and aux:
+            assert struct.unpack_from('<IHH',data,at) == (text[3], text[7], n)
+        i += 1+aux
+    assert i == count
+    if stripped or extracted:
+        return
+    assert [s[1] for s in starts] == list(offsets)
+    assert len(blocks) == (0 if remove_locals else len(offsets))
+    for j, (idx, value, tag, size, ptr, nxt) in enumerate(starts):
+        assert ptr == pos+18*j and size in (2, 6)
+        assert lines[3*j:3*j+3] == [(idx, 0), (value, 1), (value+size-1, 65535)]
+        assert nxt == (starts[j+1][0] if j+1<len(starts) and starts[j+1][3]==2 else 0)
+        if remove_locals:
+            assert tag == 0
+        else:
+            successor = blocks[j+1][0] if j+1<len(blocks) else 0
+            assert blocks[j] == (tag, value, 0, 407 if size==2 else 401, 0, successor)
+
+
+def check_lines(work, bin_dir, tools):
+    # Use Clink's input corpus, but read output tables independently:
+    # --add-symbol can now separate a function and its .bf marker.
+    link = runpy.run_path(str(HERE/'check-clink.py'))
+    sources = {}
+    link['line_cases'](sources, [])
+    sources['/pad.obj'] = link['standard'](bytes(4), [coff['SYMBOL'].pack(b'pad', 0, 1, 0, 2, 0)])
+    tools_used = ('/SYS/DEVELOP/OBJCOPY', '/SYS/DEVELOP/STRIP', '/SYS/DEVELOP/CLINK', '/SYS/DEVELOP/AR')
+    manifest = suite['fixture_manifest'](suite['builder'], suite['ROOT']/'user/desktop-manifest.json')
+    extra = {p: manifest[p] for p in tools_used}
+    for i, (name, data) in enumerate(sources.items()):
+        path = work/f'src{i}'
+        path.write_bytes(data)
+        extra[name] = path
+    copy, strip, clink, archive = ('!'+p+' ' for p in tools_used)
+    clink += '--no-undefined '
+    add = ('--add-symbol newtag=1,before=.bf --add-symbol alias=.text:6,global,function,before=need '
+           '--redefine-sym leaf=renamed_target ')
+    cases = [
+        (clink+'/line0.obj /line1.obj /line2.obj -o /merged.obj', 0),
+        (clink+'/pad.obj /line0.obj /line1.obj /lineB.obj -o /big.obj', 0),
+        (copy+add+'/merged.obj /named.obj', 0),
+        (copy+'-R .data '+add+'/big.obj /large.obj', 0),
+        (copy+'--prefix-symbols demo_ /line2.obj /prefix.obj', 0),
+        (copy+'-N tail /line2.obj /single.obj', 0),
+        (copy+'-x /merged.obj /nolocal.obj', 0),
+        (copy+'--extract-symbol /large.obj /symbols.obj', 0),
+        (strip+'-S -o /lean.obj /named.obj', 0),
+        (copy+'-g /large.obj /leanbig.obj', 0),
+        (strip+'--strip-unneeded /large.obj -o /needed.obj', 0),
+        (strip+'-s /named.obj -o /raw.obj', 0),
+        (copy+'--add-symbol extra=1,before=limit /limit.obj /max.obj', 0),
+        (copy+'-N limit /limit.obj /none.obj', 0),
+        (archive+'rcsTP /lines.a lineB.obj line1.obj', 0),
+        (copy+'--redefine-sym leaf=renamed_target /lines.a /renamed.a', 0),
+        (strip+'-S /renamed.a -o /clean.a', 0),
+        (clink+'/line0.obj /renamed.a -o /fromlib.obj', 0),
+        (clink+'/line0.obj /clean.a -o /fromlean.obj', 0),
+        (clink+'/large.obj -o /relinked.obj', 0),
+        (clink+'/lean.obj -o /nodebug.obj', 0),
+        (copy+'--reverse-bytes=2 /line2.obj /named.obj', 1),
+        (copy+'--redefine-sym .bf=oops /line2.obj /named.obj', 1),
+        (copy+'-N need /merged.obj /named.obj', 1),
+    ]
+    for path in sources:
+        if path.startswith('/lnerr'):
+            cases.extend([(copy+path+' /named.obj', 1), (strip+'-S -o /large.obj '+path, 1)])
+    logs = suite['run_batch'](work, bin_dir, extra, [cmd for cmd,_ in cases])
+    for (cmd, expected), (status, output) in zip(cases, logs, strict=True):
+        assert status == expected, (cmd, expected, status, output[:300])
+    read = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True).read
+    for name, data in sources.items():
+        assert read(name) == data, name
+    for name in ('named', 'large', 'fromlib', 'relinked'):
+        data = read('/'+name+'.obj')
+        assert b'renamed_target\0' in data
+        verify_debug(data, (0, 6, 12, 18))
+    verify_debug(read('/single.obj'), (0,))
+    verify_debug(read('/prefix.obj'), (0, 6))
+    verify_debug(read('/nolocal.obj'), (0, 6, 12), remove_locals=True)
+    for name in ('lean', 'leanbig', 'needed', 'raw', 'nodebug'):
+        verify_debug(read('/'+name+'.obj'), (), stripped=True)
+    # The ordinary COFF flag belongs to STRIP output. A subsequent
+    # partial link emits a new file header, while BigObj has no such bit.
+    for name in ('lean', 'raw'):
+        assert HEADER.unpack_from(read('/'+name+'.obj'))[6] & 0x204 == 0x204
+    verify_debug(read('/symbols.obj'), (), extracted=True)
+    assert HEADER.unpack_from(read('/raw.obj'))[4] == 0
+    maximum = read('/max.obj')
+    sec = SECTION.unpack_from(maximum, 20)
+    assert sec[8] == 65535 and struct.unpack_from('<IH', maximum, sec[6]) == (1, 0)
+    assert maximum[sec[6]+6:sec[6]+6*65535] == sources['/limit.obj'][67:61+6*65535]
+    assert SECTION.unpack_from(read('/none.obj'), 20)[6:9] == (0, 0, 0)
+    assert read('/lines.a').startswith(b'!<thin>\n')
+    for lib in ('renamed.a','clean.a'):
+        members, exports = ar['inspect'](read('/'+lib))
+        assert [sym for sym,_ in exports] == ['renamed_target','need']
+        for (_, objdata), offsets in zip(members, ((0,6),(0,)), strict=True):
+            verify_debug(objdata, offsets, stripped=lib=='clean.a')
+    print(f'PASS {len(cases)} AMD64 line commands, mixed BigObj, edits, stripping, archives and rollback')
+    if tools:
+        for name in ('named', 'large', 'lean', 'leanbig'):
+            path = work/(name+'.obj')
+            path.write_bytes(read('/'+path.name))
+            output = subprocess.check_output([tools/'llvm-readobj','--sections','--symbols',path],text=True)
+            assert 'renamed_target' in output
+            assert ('LineNumberCount: 12' in output) == (not name.startswith('lean'))
+            assert ('PointerToLineNumber:' in output) == (not name.startswith('lean'))
+        if (tools/'lld-link').is_file():
+            link['compare_text'](work, read, ('named','large','lean','leanbig','needed','fromlib',
+                                             'fromlean','relinked','nodebug','nolocal'),
+                                 tools/'lld-link', ('/line0.obj','/line1.obj','/line2.obj'))
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=suite['ROOT']/'build/fasm2')
@@ -205,3 +355,5 @@ if __name__ == '__main__':
         parser.error('Set LLVM_BIN to the directory containing llvm-readobj')
     with tempfile.TemporaryDirectory(prefix='k64-objcopy-coff.', dir='/tmp') as tmp:
         check(Path(tmp), args.bin_dir.resolve(), tools)
+    with tempfile.TemporaryDirectory(prefix='k64-objcopy-lines.', dir='/tmp') as tmp:
+        check_lines(Path(tmp), args.bin_dir.resolve(), tools)

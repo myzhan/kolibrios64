@@ -3211,6 +3211,158 @@ static int coff_additions(unsigned pos,unsigned base) {
     return 1;
 }
 
+// PE/COFF legacy line records. Follow BFD coff_write_native_symbol:
+// the zero-line marker is a symbol index, while the auxiliary pointer
+// names the marker's file position. Neither is a section address.
+typedef struct { unsigned line,owner,next; } CoffDebug;
+static int coff_function(const byte *s) {
+    unsigned kind=s[coff_width-2];
+    return hdr.machine==COFF_AMD64 && (kind==2 || kind==3) &&
+           (u16(s+coff_width-4)&0x30)==0x20;
+}
+static int coff_mark(const byte *s) {
+    if(hdr.machine!=COFF_AMD64 || s[coff_width-2]!=101 ||
+       s[0]!='.' || s[2]!='f' || s[3]) return 0;
+    return s[1]=='b' || s[1]=='e' || s[1]=='l'?s[1]:0;
+}
+static int coff_claim(byte *seen,unsigned off,unsigned n) {
+    if(!n) return 1;
+    if(!fits(off,n)) return 0;
+    while(n) {
+        unsigned bits=8-(off&7);
+        if(bits>n) bits=n;
+        byte mask=((1u<<bits)-1)<<(off&7);
+        if(seen[off/8]&mask) return 0;
+        seen[off/8]|=mask;
+        off+=bits;
+        n-=bits;
+    }
+    return 1;
+}
+static int coff_scan_lines(CoffDebug *d,const byte *table,unsigned count,unsigned len) {
+    unsigned w=coff_width,head=coff_header+40*(original_count-1);
+    // The ELF symbol workspace is free during COFF output. It holds
+    // one entry per symbol plus one bit per input byte, including when
+    // an entire archive is processed member by member.
+    byte *seen=(byte *)(d+count);
+    _Static_assert((LIMIT/18)*sizeof(CoffDebug)+LIMIT/8<=LIMIT,"COFF line workspace");
+    memset(seen,0,(input_size+7)/8);
+    if(!coff_claim(seen,0,head) ||
+       !coff_claim(seen,table-source_bytes,count*w+len)) return 0;
+    for(unsigned i=1;i<original_count;i++) {
+        const byte *h=source_bytes+coff_header+40*(i-1);
+        unsigned size=u32(h+16),raw=u32(h+20),pos=u32(h+28),n=u16(h+34);
+        unsigned rel,nr,flags=u32(h+36);
+        if((raw && !coff_claim(seen,raw,size)) ||
+           !relocation_table(source_bytes,input_size,h,head,&rel,&nr) ||
+           !coff_claim(seen,u32(h+24),10*(nr+!!(flags&RELOC_OVERFLOW)))) return 0;
+        if(!n) continue;
+        if(!raw || !size || (flags&SCN_BSS) || ends(coff_original[i],".llvm_addrsig") ||
+           !coff_claim(seen,pos,6*n)) return 0;
+        unsigned first=0,limit=0;
+        for(unsigned j=0;j<n;j++) {
+            const byte *r=source_bytes+pos+6*j;
+            unsigned x=u32(r);
+            if(u16(r+4)) {
+                if(x<first || x>=limit) return 0;
+                continue;
+            }
+            if(x>=count || sym_index[x]==~1u || d[x].line) return 0;
+            const byte *s=table+w*x;
+            if(!coff_function(s) || coff_sec(s,w)!=i) return 0;
+            first=u32(s+8);
+            limit=size;
+            if(first>=size) return 0;
+            d[x].line=pos+6*j;
+            if(s[w-1]) {
+                unsigned total=u32(s+w+4),ptr=u32(s+w+8);
+                // GAS may use a table-relative pointer or leave it zero.
+                if(total>size-first || (ptr && ptr!=d[x].line && ptr!=6*j)) return 0;
+                if(total) limit=first+total;
+            }
+        }
+    }
+    return 1;
+}
+static int coff_scan_debug(CoffDebug *d,const byte *table,unsigned count,unsigned len,int lines) {
+    unsigned w=coff_width,owner=0;
+    memset(d,0,count*sizeof(*d));
+    if(lines && !coff_scan_lines(d,table,count,len)) return 0;
+    for(unsigned i=0;i<count;) {
+        const byte *s=table+i*w,*a=s+w;
+        unsigned aux=s[w-1],sec=coff_sec(s,w);
+        int mark=coff_mark(s),fn=coff_function(s);
+        if(mark || (fn && aux)) {
+            if(!sec || sec>=original_count || aux>1 || (mark=='l' && aux)) return 0;
+            if(fn) {
+                unsigned tag=u32(a);
+                if(u32(a+8) && !d[i].line) return 0;
+                if(tag) {
+                    if(tag<=i || tag>=count || sym_index[tag]==~1u || d[tag].owner ||
+                       coff_mark(table+w*tag)!='b' || coff_sec(table+w*tag,w)!=sec) return 0;
+                    d[tag].owner=i+1;
+                }
+            } else {
+                if(mark=='b') owner=d[i].owner;
+                else if(owner) {
+                    if(coff_sec(table+w*(owner-1),w)!=sec) return 0;
+                    d[i].owner=owner;
+                    if(mark=='e') owner=0;
+                }
+            }
+            if(aux && (fn || mark=='b')) {
+                unsigned k=u32(a+12);
+                if(k && (k<=i || k>=count || sym_index[k]==~1u ||
+                   (fn?!coff_function(table+w*k):coff_mark(table+w*k)!='b'))) return 0;
+                d[i].next=k;
+            }
+        }
+        i+=1+aux;
+    }
+    return 1;
+}
+static int coff_write_lines(CoffDebug *d,unsigned count,unsigned kept) {
+    // Forward links can cross removed functions. Walk backward once to
+    // find the next surviving symbol without repeatedly scanning chains.
+    for(unsigned i=count;i--;) {
+        unsigned next=d[i].next;
+        if(next) d[i].next=sym_index[next]<kept?sym_index[next]:d[next].next;
+    }
+    unsigned total=0;
+    if(!debug && !extract_symbol) for(unsigned i=1;i<original_count;i++) {
+        if(!coff_index[i]) continue;
+        const byte *h=source_bytes+coff_header+40*(i-1);
+        unsigned n=u16(h+34),written=0;
+        if(!n) continue;
+        const byte *lines=source_bytes+u32(h+28);
+        byte *out=coff_section(i);
+        for(unsigned j=0;j<n;) {
+            unsigned first=j++,key=u32(lines+6*first);
+            while(j<n && u16(lines+6*j+4)) j++;
+            if(sym_index[key]>=kept) continue;
+            if(transform()) {
+                transform_error="cannot transform bytes with retained COFF line records";
+                return 0;
+            }
+            unsigned size=6*(j-first);
+            int p=reserve(size,2);
+            if(p<0) return 0;
+            if(!written) put32(out+28,p);
+            d[key].line=p;
+            put32(result_bytes+p,sym_index[key]);
+            memcpy(result_bytes+p+4,lines+6*first+4,size-4);
+            written+=j-first;
+        }
+        put16(out+34,written);
+        total+=written;
+    }
+    if(coff_width==18) {
+        unsigned flags=u16(result_bytes+18);
+        put16(result_bytes+18,total?flags&~0x204u:flags|4u|(debug?0x200u:0));
+    }
+    return 1;
+}
+
 static int emit_coff(void) {
     unsigned width=coff_width;
     int big=width==20;
@@ -3228,7 +3380,9 @@ static int emit_coff(void) {
     memset(required,0,count);
     memset(sym_index,255,4*count);
     unsigned selected_count=0;
+    int has_lines=0,has_functions=0;
     for(unsigned i=1;i<original_count;i++) {
+        if(!i386 && u16(source_bytes+coff_header+40*(i-1)+34)) has_lines=1;
         if(!selected(names[i])) continue;
         coff_index[i]=++selected_count;
     }
@@ -3240,7 +3394,7 @@ static int emit_coff(void) {
         if(!coff_index[i]) continue;
         const byte *s=source_bytes+coff_header+40*(i-1);
         unsigned flags=u32(s+36),nr,rel;
-        if(u16(s+34) || !relocation_table(source_bytes,input_size,s,head,&rel,&nr)) return 0;
+        if((i386 && u16(s+34)) || !relocation_table(source_bytes,input_size,s,head,&rel,&nr)) return 0;
         if(ends(names[i],".llvm_addrsig") && (nr || (flags&SCN_BSS) || transform())) return 0;
         const Rule *rename=find_rule(RENAME,names[i]);
         const Rule *attr=find_rule(FLAGS,names[i]);
@@ -3320,6 +3474,7 @@ static int emit_coff(void) {
         const byte *s=table+width*i;
         unsigned sec=coff_sec(s,width),aux=s[width-1];
         if(aux>=count-i || (sec>=original_count && sec<dbg)) return 0;
+        if((aux && coff_function(s)) || coff_mark(s)) has_functions=1;
         if(required[i]==2) required[i]=0;
         for(unsigned j=1;j<=aux;j++) {
             if(required[i+j]) return 0;
@@ -3332,6 +3487,8 @@ static int emit_coff(void) {
         }
         i+=1+aux;
     }
+    CoffDebug *records=has_lines || has_functions?(CoffDebug *)new_symbols:0;
+    if(records && !coff_scan_debug(records,table,count,len,has_lines)) return 0;
     // Each archive member has a different table and different anchors.
     for(unsigned j=0;j<add_count;j++) {
         Addition *a=additions+j;
@@ -3351,7 +3508,8 @@ static int emit_coff(void) {
         char buf[9];
         const char *original=coff_symbol(s,strings,len,buf);
         if(!original) return 0;
-        const char *name=output_name(original);
+        int mark=coff_mark(s),function=coff_function(s);
+        const char *name=mark?original:output_name(original);
         if(!name) return 0;
         for(unsigned j=0;j<add_count;j++) {
             Addition *a=additions+j;
@@ -3371,14 +3529,16 @@ static int emit_coff(void) {
             discard=1;
         }
         if((keep_files && storage==103) || find_rule(KEEP,name)) discard=0;
+        if(mark && (debug || extract_symbol ||
+           (records[i].owner && sym_index[records[i].owner-1]==~0u))) discard=1;
         if(sec && sec<original_count && !coff_index[sec]) discard=1;
         if(discard && required[i]) return 0;
         if(!discard) {
-            if(!reserve_name(original)) return 0;
+            if((mark && find_rule(REDEFINE,original)) || !reserve_name(original)) return 0;
             if(aux && storage!=103 && !(storage==3 && aux==1 && sec && sec<original_count) &&
-               !(storage==105 && !sec && !u32(s+8))) return 0;
+               !mark && !function && !(storage==105 && !sec && !u32(s+8))) return 0;
             sym_index[i]=kept;
-            kept+=1+aux;
+            kept+=1+(function && (debug || extract_symbol)?0:aux);
         }
         i+=1+aux;
     }
@@ -3400,6 +3560,7 @@ static int emit_coff(void) {
         if(coff_index[i] && ends(coff_original[i],".llvm_addrsig") &&
            !coff_addrsig(i,coff_section(i),count)) return 0;
     }
+    if(records && !coff_write_lines(records,count,kept)) return 0;
     int pos=reserve(width*kept+4,4);
     if(pos<0) return 0;
     put32(result_bytes+directory,pos);
@@ -3425,14 +3586,17 @@ static int emit_coff(void) {
         unsigned sec=coff_sec(s,width),aux=s[width-1],storage=s[width-2];
         if(sym_index[i]<kept) {
             byte *out=result_bytes+pos+width*sym_index[i];
-            memcpy(out,s,width*(1+aux));
+            int function=coff_function(s),mark=coff_mark(s);
+            unsigned keep_aux=function && (debug || extract_symbol)?0:aux;
+            memcpy(out,s,width*(1+keep_aux));
+            out[width-1]=keep_aux;
             char buf[9];
             const char *original=coff_symbol(s,strings,len,buf);
-            const char *name=output_name(original),*prefix=0;
+            const char *name=mark?original:output_name(original),*prefix=0;
             // Keep the static section definition with its header. External
             // symbols with the same spelling stay independent. Explicit
             // symbol name rules override the implicit section spelling.
-            int section_def=aux && storage==3 && !symbol_prefix && !find_rule(REDEFINE,original) &&
+            int section_def=aux && storage==3 && !function && !symbol_prefix && !find_rule(REDEFINE,original) &&
                             same(original,coff_original[sec]);
             if(section_def) {
                 name=names[sec];
@@ -3453,12 +3617,20 @@ static int emit_coff(void) {
             if(sec && sec<original_count) {
                 if(big) put32(out+12,coff_index[sec]);
                 else put16(out+12,coff_index[sec]);
-                if(aux && storage==3) {
+                if(keep_aux && function) {
+                    unsigned tag=u32(a);
+                    put32(a,tag && sym_index[tag]<kept?sym_index[tag]:0);
+                    put32(a+8,records[i].line);
+                    put32(a+12,records[i].next);
+                } else if(keep_aux && mark=='b') {
+                    put32(a+12,records[i].next);
+                } else if(aux && storage==3 && !function) {
                     // Reset length, relocations, lines and checksum. Keep
                     // the COMDAT parent and selection immediately following.
                     if(extract_symbol) memset(a,0,12);
                     else {
                         put16(a+4,u16(coff_section(sec)+32));
+                        if(!i386) put16(a+6,u16(coff_section(sec)+34));
                         if(ends(coff_original[sec],".llvm_addrsig")) {
                             put32(a,u32(coff_section(sec)+16));
                             put32(a+8,0);  // old checksum covered different symbol numbers

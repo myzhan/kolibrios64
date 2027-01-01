@@ -284,6 +284,31 @@ apply only to standalone PE images with objcopy. Run header edits and
 stripping as separate commands. Arbitrary section and symbol edits,
 image rebasing and alignment changes are unsupported for linked PE output.
 
+## AMD64 COFF line numbers
+
+Ordinary AMD64 objects and BigObj can carry six-byte line records.
+The zero-line records point into the symbol table, while the associated
+function auxiliary contains a file offset back to the line table.
+Following `bfd/coffgen.c`, both commands recalculate those references,
+the section line count and the auxiliary indices after filtering or
+inserting symbols. This also applies to members of static libraries.
+
+```text
+clink /caller.obj /functions.obj -o /joined.obj
+objcopy --add-symbol alias=.text:6,global,function,before=need /joined.obj /named.obj
+strip --strip-debug /named.obj -o /lean.obj
+clink --no-undefined /lean.obj -o /ready.obj
+```
+
+Removing a function drops its own group of lines. The special `.bf`,
+`.lf` and `.ef` records retain their names under `--prefix-symbols`.
+Explicitly renaming these markers or transforming bytes with retained
+line records is unsupported. `--strip-debug`, `--strip-unneeded`,
+`--strip-all` and `--extract-symbol` remove the line records, function
+debug auxiliaries and markers. The remaining relocations follow the new
+symbol indices. Malformed references and overlapping line tables are
+rejected before the output file is replaced, including when stripping.
+
 ## Stripping linked PE images
 
 The original SDL tests use `strip -s` before extracting a flat program.
@@ -1018,7 +1043,8 @@ An I/O error on a later output leaves earlier completed dumps in place.
   within the file and memory limits. Rewrites preserve the input format,
   including in mixed archives. Section definitions, associative COMDAT
   parents, weak external fallbacks and relocations follow the new indices.
-  Section, file and weak external auxiliaries are supported. Anonymous
+  Section, file and weak external auxiliaries are supported, as are
+  AMD64 function definitions and their line markers. Anonymous
   metadata and short import objects cannot be rewritten. ELF group records
   support flag words zero and GRP_COMDAT. Use Objconv
   for conversions between ELF64 and COFF64.
@@ -1071,6 +1097,11 @@ python3 -B tests/stage2-desktop/check-objcopy-coff.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-i386.py --bin-dir build/fasm2 --require-upstream --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-xindex.py --bin-dir build/fasm2
 ```
+
+The COFF test also runs CLINK before and after rewriting AMD64 function
+records, checks the 65,535-line boundary and exercises stripping and
+symbol insertion. When available, LLVM reads the symbols and LLD checks
+the final machine code against a direct link of the original objects.
 
 The archive test builds a thin library with native AR, compares member
 bytes with standalone transformations and links a cross-member KTCC
