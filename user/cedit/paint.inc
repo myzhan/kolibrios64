@@ -70,20 +70,10 @@ end if
 if defined TEXTEDIT
         lea     r12, [tabs]
         mov     r13d, TABS
-else
-        mov     r13d,[tab_count]
-end if
         mov     r14d, 2
 .tab:
-if defined TEXTEDIT
         cmp     byte [r12+t_used], 0
         je      .next_tab
-else
-        mov     eax,[tab_count]
-        sub     eax,r13d
-        lea     r12,[tab_order]
-        mov     r12,[r12+rax*8]
-end if
         mov     ecx, 0xc8c8c8
         mov     eax, 0xffffff
         cmp     r12, rbp
@@ -118,32 +108,65 @@ end if
         stosb
 .copy:
         mov     ecx, 16
-if ~ defined TEXTEDIT
-        cmp     byte [r12+t_dirty],0
-        je      .name_width
-        dec     ecx
-.name_width:
-end if
         call    copy_bounded_text
         lea     edi, [r14+6]
         mov     esi, 62
         xor     edx, edx
         lea     rcx, [tab_caption]
         call    draw_text
-if ~ defined TEXTEDIT
-        lea     edi,[r14+140]
+        add     r14d, 152
+.next_tab:
+        add     r12, TAB_BYTES
+        dec     r13d
+        jnz     .tab
+else
+        ; Oberon-07 produced these same half-open tab ranges for clicks.
+        cmp     dword [tab_arrows],0
+        je      .strip
+        canvas_box 2,59,14,22,0xc8c8c8
+        canvas_box 17,59,14,22,0xc8c8c8
+        canvas_text 5,62,0,strip_left
+        canvas_text 20,62,0,strip_right
+.strip:
+        mov     r13d,[tab_first]
+.tab:
+        cmp     r13d,[tab_limit]
+        jae     .strip_done
+        lea     r12,[tab_order]
+        mov     r12,[r12+r13*8]
+        mov     edi,[r12+t_tab_x]
+        mov     esi,59
+        mov     edx,[r12+t_tab_pixels]
+        sub     edx,2
+        mov     r8d,22
+        mov     ecx,0xc8c8c8
+        cmp     r12,rbp
+        jne     .tab_box
+        mov     esi,55
+        mov     r8d,26
+        mov     ecx,0xffffff
+.tab_box:
+        call    fill_box
+        mov     edi,[r12+t_tab_x]
+        add     edi,6
+        mov     esi,62
+        xor     edx,edx
+        lea     rcx,[r12+t_caption]
+        cmp     byte [r12+t_dirty],0
+        je      .caption
+        dec     rcx
+.caption:
+        call    draw_text
+        mov     edi,[r12+t_close_x]
+        add     edi,3
         mov     esi,62
         mov     edx,0x9a3030
         lea     rcx,[close_glyph]
         call    draw_text
+        inc     r13d
+        jmp     .tab
+.strip_done:
 end if
-        add     r14d, 152
-if defined TEXTEDIT
-.next_tab:
-        add     r12, TAB_BYTES
-end if
-        dec     r13d
-        jnz     .tab
 if defined TEXTEDIT
         canvas_box 0,EDIT_TOP,CLIENT_W-16,EDIT_BOTTOM-EDIT_TOP,dword [te_table+16]
         canvas_box 0,EDIT_TOP,GUTTER-3,EDIT_BOTTOM-EDIT_TOP,dword [te_table+12]
@@ -656,6 +679,8 @@ item_encoding_6 db 'Save: CP1251',0
 item_encoding_7 db 'Read as CP1251',0
 item_encoding_8 db 'Read as CP866',0
 item_encoding_9 db 'Read as UTF-8',0
+strip_left db '<',0
+strip_right db '>',0
 close_glyph db 'x',0
 encoding_arrow db '->',0
 encoding_win db 'CP1251',0

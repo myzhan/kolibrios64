@@ -5,9 +5,7 @@
    Keep the original ordered array of text pointers. Slots remain stable
    when another document closes, including their undo and redo storage. *)
 
-PROCEDURE TabStripWidth(VAR t: tTabs; pos, n: INTEGER): INTEGER;
-    RETURN (n-pos+1)*TabWidth
-END TabStripWidth;
+(* TabLayout.ob07.in *)
 
 (* Tabs.switch *)
 
@@ -45,8 +43,8 @@ BEGIN
     IF slot < MaxTexts THEN
         txt := base+slot*TabBytes;
         FOR i := 0 TO TabBytes-8 BY 8 DO SYSTEM.PUT(txt+i,0) END;
-        SYSTEM.PUT(txt+Buffer,store+slot*Capacity);
-        SYSTEM.PUT(txt+History,store+MaxTexts*Capacity+slot*LogCapacity);
+        SYSTEM.PUT(txt+Buffer,store+slot*SlotBytes);
+        SYSTEM.PUT(txt+History,store+slot*SlotBytes+Capacity);
         SYSTEM.PUT(txt+Pages,pages);
         SYSTEM.PUT8(txt+Used,1);
         ApplyFormat(txt,Source,UTF8+UTF8*256);
@@ -66,43 +64,57 @@ PROCEDURE Pristine(txt: INTEGER): BOOLEAN;
 END Pristine;
 
 (* cmd 0 New, 1 attach decoded file, 2 find an already open path,
-   3 Ctrl+Tab, 4 strip click, 5 confirmed discard, 6 close current.
-   Results are a descriptor, zero for no match, or a UI request.
-   Do not switch away from dirty text until its user confirms. *)
+   3 Ctrl+Tab, 4 left click, 5 confirmed discard, 6 close current,
+   7 refresh a title after opening or renaming, 8 middle click.
+   Results are a descriptor, zero for no change to the active document,
+   or a UI request. Ask before discarding any dirty text. *)
 PROCEDURE [systemv] TabDocument* (state, cmd, arg, base, pages, store: INTEGER): INTEGER;
-VAR tabs: tTabs; i, n, txt, result: INTEGER; close, changed: BOOLEAN;
+VAR tabs: tTabs; i, n, txt, result, untitled, released: INTEGER;
+    close, changed, pending, click: BOOLEAN;
 BEGIN
     tabs.count := Get(state+8);
     tabs.current := Get(state+12);
-    tabs.first := 0;
-    tabs.width := TabWidth*MaxTexts;
+    tabs.first := Get(state+FirstTab);
+    setArea(tabs,2,59,652,tabHeight);
     FOR i := 0 TO tabs.count-1 DO SYSTEM.GET(state+16+i*8,tabs.texts[i]) END;
-    result := 0; changed := FALSE; close := FALSE;
+    SYSTEM.GET(state+Untitled,untitled);
+    pending := Get(state+Pending) # 0;
+    SYSTEM.PUT32(state+Pending,0);
+    released := 0; result := 0; changed := FALSE; close := FALSE;
+    click := (cmd = 4) OR (cmd = 8);
+    n := tabs.current;
+    IF click THEN
+        draw(tabs);
+        n := HitTab(tabs,state,arg,cmd = 8,pending,close);
+        IF n = -2 THEN cmd := 0 END
+    END;
     IF (cmd = 0) OR (cmd = 1) THEN
         IF (cmd = 1) & (tabs.count = 1) & Pristine(tabs.texts[0]) THEN
             changed := TRUE
         ELSIF tabs.count < MaxTexts THEN
             txt := NewText(base,pages,store);
             IF txt = 0 THEN result := -1
-            ELSE insert(tabs,tabs.count,txt); changed := TRUE END
+            ELSE
+                setText(txt,untitled);
+                insert(tabs,tabs.count,txt); changed := TRUE
+            END
         ELSE result := -1 END
     ELSIF tabs.count > 0 THEN
-        n := tabs.current;
         IF cmd = 2 THEN
             n := getFileNum(tabs,arg)
         ELSIF cmd = 3 THEN
             INC(n);
             IF n = tabs.count THEN n := 0 END
-        ELSIF cmd = 4 THEN
-            n := GridOffset(arg,TabWidth);
-            close := arg-n*TabWidth >= TabWidth-14
-        ELSE close := (cmd = 5) OR (cmd = 6) END;
+        ELSIF cmd = 7 THEN
+            setText(tabs.texts[n],untitled)
+        ELSIF ~click THEN close := (cmd = 5) OR (cmd = 6) END;
         IF (n >= 0) & (n < tabs.count) THEN
             IF close THEN
                 IF (cmd # 5) & (Byte(tabs.texts[n]+Dirty) # 0) THEN
                     switch(tabs,n);
                     result := -2
                 ELSE
+                    SYSTEM.GET(tabs.texts[n]+Buffer,released);
                     closeFile(tabs,n);
                     IF tabs.count = 0 THEN result := -3 END
                 END
@@ -110,6 +122,7 @@ BEGIN
             changed := TRUE
         END
     END;
+    SYSTEM.PUT(state+Released,released);
     IF changed THEN
         SYSTEM.PUT32(state+8,tabs.count);
         SYSTEM.PUT32(state+12,tabs.current);
@@ -119,6 +132,12 @@ BEGIN
             IF result = 0 THEN result := txt END
         ELSE txt := 0 END;
         SYSTEM.PUT(state,txt)
+    END;
+    IF (tabs.count > 0) & (changed OR click) THEN
+        draw(tabs);
+        SYSTEM.PUT32(state+FirstTab,tabs.first);
+        SYSTEM.PUT32(state+TabLimit,tabs.limit);
+        SYSTEM.PUT32(state+Arrows,ORD(tabs.arrows))
     END
     RETURN result
 END TabDocument;

@@ -331,6 +331,19 @@ handle_click:
 if defined TEXTEDIT
         cmp     dword [mode],TE_KEYWORDS
         je      te_click
+else
+        cmp     esi,55
+        jb      .outside_strip
+        cmp     esi,EDIT_TOP
+        jae     .outside_strip
+        cmp     dword [mode],0
+        jne     .outside_strip
+        cmp     dword [menu],0
+        je      click_tab
+.outside_strip:
+        mov     dword [tab_pending],0
+        test    edx,POLL_MIDDLE_PRESS
+        jnz     .out
 end if
         cmp     dword [mode], 0
         jne     .out
@@ -341,7 +354,11 @@ end if
         cmp     esi, 55
         jb      .tool
         cmp     esi, EDIT_TOP
+if defined TEXTEDIT
         jb      .tab
+else
+        jb      .out
+end if
         cmp     esi, EDIT_BOTTOM
         jae     .out
         sub     esi, EDIT_TOP
@@ -416,12 +433,10 @@ end if
         ret
 .action:
         jmp     qword [rsi+8]
+if defined TEXTEDIT
 .tab:
         sub     edi, 2
         jb      .out
-if ~ defined TEXTEDIT
-        jmp     click_tab
-else
         mov     eax, edi
         xor     edx, edx
         mov     ecx, 152

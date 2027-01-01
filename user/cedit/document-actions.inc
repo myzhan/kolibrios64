@@ -556,17 +556,35 @@ invalid_key db 'Character unavailable in this encoding.',0
 ; TabDocument owns the ordered text descriptors and the active pointer.
 ; Save a reference to stable slots in display order. No text is copied
 ; when closing a tab or appending into a recycled workspace slice.
-assert TABS = 4 & TAB_BYTES = 4328 & t_name = 80 & PROCESS_PATH_BYTES = 4096
+assert TABS = 32 & TAB_BYTES = 4464 & t_name = 80 & PROCESS_PATH_BYTES = 4096
+assert SLOT_BYTES = 241*4096 & CLIENT_W = 656
+assert t_tab_x = 4328 & t_tab_pixels = 4332 & t_close_x = 4336 & t_caption = 4341
 assert t_used = 52 & tab_count = active+8 & tab_current = active+12 & tab_order = active+16
+assert tab_first = active+272 & tab_limit = active+276 & tab_arrows = active+280
+assert tab_pending = active+284 & tab_last_xy = active+288 & tab_last_tick = active+296
+assert tab_tick = active+304 & tab_delay = active+312
+assert tab_release = active+320 & tab_untitled = active+328
 new_tab:
         xor     esi,esi
         jmp     tab_action
 next_tab:
         mov     esi,3
         jmp     tab_action
+refresh_tab:
+        mov     esi,7
+        jmp     run_tabs
 click_tab:
-        mov     edx,edi
+        mov     edi,SYSTEM_POINTER_CONFIG
+        mov     esi,POINTER_DOUBLE_CLICK
+        mov     rdx,-1
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     [tab_delay],rax
+        mov     edx,[tab_xy]
         mov     esi,4
+        test    dword [tab_button],POLL_MIDDLE_PRESS
+        jz      tab_action
+        mov     esi,8
         jmp     tab_action
 close_tab:
         mov     esi,5
@@ -602,4 +620,18 @@ run_tabs:
         lea     r8,[clip_cp866_map]
         mov     r9,[doc_store]
         document_call cedit_tabs
+        mov     rdx,[tab_release]
+        test    rdx,rdx
+        jz      .out
+        ; Release just the closed slot's physical pages. A failure to
+        ; reclaim memory is harmless, NewText resets all metadata.
+        push    rax
+        mov     rsi,[doc_store]
+        sub     rdx,rsi
+        mov     r10d,SLOT_BYTES
+        mov     edi,PROCESS_BLOCK_DECOMMIT
+        mov     eax,10
+        syscall
+        pop     rax
+.out:
         ret

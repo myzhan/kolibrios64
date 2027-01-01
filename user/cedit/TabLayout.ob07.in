@@ -1,0 +1,131 @@
+(* Original Tabs.ob07 captions, variable-width strip, and mouse targets.
+   Copyright 2021-2023 Anton Krotov
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   One cached display name and one rectangle per slot. Draw and mouse
+   handling consult the same records. K64 uses UTF-8 path strings and
+   draws one 8-pixel cell per complete scalar. Never truncate a path. *)
+
+(* Utils.between *)
+(* Tabs.setArea *)
+(* Tabs.DblClicked *)
+(* Tabs.scroll *)
+(* Tabs.tabWidth *)
+(* Tabs.Width *)
+
+(* Advance like the platform's draw_text. A malformed lead byte is a
+   single fallback glyph. A truncated sequence never crosses the NUL. *)
+PROCEDURE NextGlyph(p: INTEGER): INTEGER;
+VAR c, n, i: INTEGER;
+BEGIN
+    c := Byte(p);
+    n := 1;
+    IF (c >= 0C2H) & (c <= 0F4H) THEN
+        IF c < 0E0H THEN n := 2 ELSIF c < 0F0H THEN n := 3 ELSE n := 4 END;
+        i := 1;
+        WHILE (i < n) & (Byte(p+i) DIV 64 = 2) DO INC(i) END;
+        IF i # n THEN n := 1 END
+    END
+    RETURN p+n
+END NextGlyph;
+
+(* Tabs.setText keeps strLen-3 characters and appends an ellipsis.
+   Width excludes the modified indicator so typing cannot shift tabs. *)
+PROCEDURE setText(tab, untitled: INTEGER);
+VAR start, p, end, clip, i, dest, cells: INTEGER;
+BEGIN
+    start := tab+Name;
+    IF Byte(start) = 0 THEN start := tab+Name+PathBytes END;
+    IF Byte(start) = 0 THEN start := untitled END;
+    p := start;
+    WHILE Byte(p) # 0 DO
+        IF Byte(p) = 47 THEN start := p+1 END;
+        INC(p)
+    END;
+    end := p; p := start; cells := 0; clip := p;
+    WHILE (p < end) & (cells < strLen) DO
+        p := NextGlyph(p);
+        INC(cells);
+        IF cells = strLen-3 THEN clip := p END
+    END;
+    dest := tab+Caption;
+    SYSTEM.PUT8(dest-1,42);
+    IF p < end THEN
+        Transfer(start,dest,clip-start);
+        INC(dest,clip-start);
+        FOR i := 0 TO 2 DO SYSTEM.PUT8(dest+i,46) END;
+        INC(dest,3)
+    ELSE
+        Transfer(start,dest,p-start);
+        INC(dest,p-start)
+    END;
+    SYSTEM.PUT8(dest,0);
+    SYSTEM.PUT32(tab+TabPixels,tabWidth(cells))
+END setText;
+
+(* The original draws four lines for each x. Export its top left corner
+   to the K64 painter instead of creating a kernel button per tab. *)
+PROCEDURE drawTab(tab, x, width: INTEGER);
+BEGIN
+    SYSTEM.PUT32(tab+TabX,x);
+    SYSTEM.PUT32(tab+CloseX,x+width-btnCloseSize-6)
+END drawTab;
+
+(* Tabs.draw *)
+
+(* First press must be inside the free part too. Consume the pair once
+   and apply CEdit.MouseEvent's four-pixel tolerance in both directions.
+   The pointer ABI supplies the press time in 100 Hz ticks. *)
+PROCEDURE NewByClick(VAR t: tTabs; state, x, y: INTEGER; pending: BOOLEAN): BOOLEAN;
+VAR last, now, delay, firstClickX, firstClickY, point: INTEGER; result: BOOLEAN;
+BEGIN
+    result := FALSE;
+    IF DblClicked(t,x,y) THEN
+        SYSTEM.GET(state+ClickTick,now);
+        SYSTEM.GET(state+ClickDelay,delay);
+        SYSTEM.GET(state+LastTick,last);
+        point := Get(state+LastPoint);
+        firstClickX := point MOD 65536;
+        firstClickY := point DIV 65536;
+        IF pending & ((now-last) MOD 100000000H <= delay) &
+           (* CEdit.MouseEvent *) THEN
+            result := TRUE
+        ELSE
+            SYSTEM.PUT32(state+Pending,1);
+            SYSTEM.PUT32(state+LastPoint,x+65536*y);
+            SYSTEM.PUT(state+LastTick,now)
+        END
+    END
+    RETURN result
+END NewByClick;
+
+(* Hit codes are indices, -1 for empty and -2 for a double click.
+   A scroll arrow adjusts the strip without changing the document. *)
+PROCEDURE HitTab(VAR t: tTabs; state, xy: INTEGER; middle, pending: BOOLEAN;
+                 VAR close: BOOLEAN): INTEGER;
+VAR i, x, y, left, top, tab, result: INTEGER;
+BEGIN
+    result := -1; close := FALSE;
+    x := xy MOD 65536; y := xy DIV 65536;
+    IF t.arrows & between(t.x,x,t.x+2*scrWidth-1) THEN
+        IF ~middle & between(t.y,y,t.y+t.height-1) THEN
+            IF x < t.x+scrWidth THEN scroll(t,btnLeft) ELSE scroll(t,btnRight) END
+        END
+    ELSE
+        i := t.first;
+        WHILE (i < t.limit) & (result < 0) DO
+            tab := t.texts[i]; left := Get(tab+TabX);
+            top := t.y;
+            IF i = t.current THEN DEC(top,curTabHeight-tabHeight) END;
+            IF between(left,x,left+Get(tab+TabPixels)-1) & between(top,y,t.y+t.height-1) THEN
+                result := i;
+                left := Get(tab+CloseX);
+                close := middle OR (between(left,x,left+btnCloseSize-1) &
+                         between(t.y+4,y,t.y+3+btnCloseSize))
+            END;
+            INC(i)
+        END;
+        IF (result < 0) & ~middle & NewByClick(t,state,x,y,pending) THEN result := -2 END
+    END
+    RETURN result
+END HitTab;

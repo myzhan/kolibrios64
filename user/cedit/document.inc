@@ -182,6 +182,7 @@ else
         mov     rdx,[scratch]
         mov     rcx,r14
         call    codec_action
+        call    refresh_tab
 end if
         jmp     activate_tab
 .io:
@@ -303,6 +304,7 @@ if defined TEXTEDIT
 else
         mov     esi,3
         call    codec_action
+        call    refresh_tab
 end if
         lea     rax, [saved_text]
         mov     [status], rax

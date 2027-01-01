@@ -15,12 +15,18 @@ CONST
     Buffer=0; History=8; Undo=16; Redo=20; Saved=24; Size=28;
     Caret=32; Anchor=36; Slots=48; Dirty=53; Utf8=55;
     Top=40; Left=44; Eol=54; Output=56; Source=58; View=64; Pages=72;
-    Used=52; Name=80; PathBytes=4096; Marks=4200; MaxMarks=32; TabBytes=Marks+MaxMarks*4;
-    MaxTexts=4; TabWidth=152;
+    Used=52; Name=80; PathBytes=4096; Marks=4200; MaxMarks=32;
+    TabX=Marks+MaxMarks*4; TabPixels=TabX+4; CloseX=TabX+8;
+    Caption=TabX+13; TabBytes=4464;
+    (* Tabs.constants *)
+    FirstTab=16+MaxTexts*8; TabLimit=FirstTab+4; Arrows=FirstTab+8; Pending=FirstTab+12;
+    LastPoint=FirstTab+16; LastTick=FirstTab+24; ClickTick=FirstTab+32; ClickDelay=FirstTab+40;
+    Released=FirstTab+48; Untitled=FirstTab+56;
     (* Encodings.constants *)
     Count=8; Row=12; Column=16; Goal=20;
     Header=36; Footer=4;
     Capacity=320*1024; LogCapacity=2*Capacity+Header+Footer+MaxMarks*8;
+    SlotBytes=((Capacity+LogCapacity+4095) DIV 4096)*4096;
     RawCapacity=2*Capacity+3; ReverseSize=2600H;
 
 TYPE
@@ -37,7 +43,8 @@ TYPE
     tVectorItem = INTEGER;
     tTabs = RECORD
         texts: ARRAY MaxTexts OF INTEGER;
-        count, first, current, width: INTEGER
+        count, first, current, width, height, x, y, limit, freeX: INTEGER;
+        arrows: BOOLEAN
     END;
     tText = RECORD
         tab, count, CurX: INTEGER;

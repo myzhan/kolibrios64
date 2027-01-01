@@ -75,9 +75,48 @@ def prepare_codec(proc):
     return constants, codec
 
 
+def prepare_layout(proc):
+    """Use the upstream tab layout to create clickable K64 rectangles."""
+    layout=(HERE/'TabLayout.ob07.in').read_text()
+    layout=layout.replace('(* Utils.between *)',proc('Utils','between').replace('between*','between'))
+    for name in ('setArea','DblClicked','scroll'):
+        source=proc('Tabs',name).replace('* (t:', ' (VAR t:').replace('U.between','between')
+        layout=layout.replace('(* Tabs.'+name+' *)',source.replace('t.strings.count','t.count'))
+    # K64 counts UTF-8 glyph cells instead of measuring the raw bytes.
+    pixels=proc('Tabs','tabWidth').replace('tab: tItem','cells: INTEGER')
+    pixels=pixels.replace('LENGTH(tab.val)','cells').replace('K.fontWidth','8')
+    layout=layout.replace('(* Tabs.tabWidth *)',pixels)
+    width=proc('Tabs','Width').replace('Width','TabStripWidth',1).replace('END Width;', 'END TabStripWidth;')
+    width=width.replace('(t: tTabs;', '(VAR t: tTabs;').replace('item: List.tItem;', '')
+    width=width.replace('item := List.getItem(t.strings, i);','').replace('(item # NIL)','(i < t.count)')
+    width=width.replace('tabWidth(item(tItem))','Get(t.texts[i]+TabPixels)').replace('item := item.next;', '')
+    layout=layout.replace('(* Tabs.Width *)',width)
+    # Tabs.draw computes the latest first tab, then places only whole
+    # titles. Replace the platform draw calls with cached coordinates.
+    draw=proc('Tabs','draw')
+    draw=draw[draw.index('PROCEDURE draw* '):]
+    draw=draw.replace('draw* (t:', 'draw (VAR t:').replace('t.strings.count','t.count')
+    draw=draw.replace('Width(t,','TabStripWidth(t,').replace('scroll :=','t.arrows :=')
+    draw=draw.replace('item: List.tItem;','').replace('scroll: BOOLEAN;','')
+    draw=draw.replace('x, y, xmax, n, width, i:', 'x, xmax, n, width:').replace('y := t.y;', '')
+    draw=draw[:draw.index('FOR i := 0 TO n DO')]+draw[draw.index('WHILE (n >= 0)'):]
+    draw=draw.replace('WHILE (item # NIL)', 'WHILE (n < t.count)')
+    draw=draw.replace('tabWidth(item(tItem))','Get(t.texts[n]+TabPixels)')
+    draw=draw.replace('item := item.next','').replace('item := NIL','xmax := -1')
+    draw=draw.replace('t.freeX := x','t.freeX := x; t.limit := n')
+    draw='\n'.join('            drawTab(t.texts[n],x,width);' if s.strip().startswith('drawTab(') else s
+                   for s in draw.splitlines() if not s.strip().startswith(('K.','item := List.')))
+    layout=layout.replace('(* Tabs.draw *)',draw)
+    mouse=proc('CEdit','MouseEvent')
+    tolerance=next(line for line in mouse.splitlines() if 'x - firstClickX' in line)
+    tolerance=tolerance.strip().removeprefix('IF ').removesuffix(' THEN').replace('U.between','between')
+    return layout.replace('(* CEdit.MouseEvent *)',tolerance)
+
+
 def prepare_tabs(proc):
-    """Bind the original text array to the four K64 workspace slices."""
+    """Bind the original text array to demand-backed K64 workspace slices."""
     tabs=(HERE/'Tabs.ob07.in').read_text()
+    tabs=tabs.replace('(* TabLayout.ob07.in *)',prepare_layout(proc))
     switch=proc('Tabs','switch').replace('switch* (t:', 'switch (VAR t:')
     switch=switch.replace('t.strings.count','t.count').replace('Width(t,','TabStripWidth(t,')
     tabs=tabs.replace('(* Tabs.switch *)',switch)
@@ -240,6 +279,12 @@ END key;'''
     text=text.replace('(* Vector.ob07.in *)',vector).replace('(* Navigation.ob07.in *)',navigation)
     constants,codec=prepare_codec(proc)
     text=text.replace('(* Encodings.constants *)',constants).replace('(* Codec.ob07.in *)',codec)
+    orig=(HERE/'upstream/Tabs.ob07').read_text()
+    constants=orig[orig.index('btnID*'):orig.index('TYPE')].replace('* =',' =')
+    constants+=next(s.strip() for s in orig.splitlines() if s.strip().startswith('btnCloseSize ='))+'\n'
+    max_texts=next(s.strip() for s in (HERE/'upstream/CEdit.ob07').read_text().splitlines()
+                   if s.strip().startswith('maxTexts ='))
+    text=text.replace('(* Tabs.constants *)',constants+max_texts.replace('maxTexts','MaxTexts'))
     text=text.replace('(* Tabs.ob07.in *)',prepare_tabs(proc))
     text=text.replace('(* BlockCommit.ob07.in *)',(HERE/'BlockCommit.ob07.in').read_text())
     path.write_text(text.replace('(* Utils.ob07 *)',utils).replace('(* Text.getWordPos *)',word))

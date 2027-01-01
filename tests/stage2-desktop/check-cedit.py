@@ -5,6 +5,7 @@ from fixture_manifest import fixture_manifest
 from pathlib import Path
 import runpy
 import tempfile
+import time
 
 h = runpy.run_path(str(Path(__file__).with_name('demo-session.py')))
 Fat32 = runpy.run_path(str(h['ROOT']/'tests/stage2-fs/fat32_model.py'))['Fat32']
@@ -59,8 +60,18 @@ def check(art,disk):
                (col is None or text(f,325,648,str(col))))
     def prompt(value):
         d.wait(value,lambda f:text(f,159,88+545-51,value))
-    def tab(name,idx=0):
-        d.wait('tab '+name,lambda f:text(f,158+idx*152,150,name,'000000','ffffff'))
+    def tab_x(*previous,arrows=False):
+        return 158+30*arrows+sum((min(len(s),30)+5)*8 for s in previous)
+    def tab(name,*previous,arrows=False):
+        x=tab_x(*previous,arrows=arrows)
+        d.wait('tab '+name,lambda f:text(f,x,150,name,'000000','ffffff'))
+    def press(button):
+        h['runtime']['monitor'](art,f'mouse_button {button}')
+        try:
+            time.sleep(.075)
+        finally:
+            h['runtime']['monitor'](art,'mouse_button 0')
+        time.sleep(.075)
     def open_picker(filename):
         d.key('ctrl-o')
         d.wait('Open file picker',lambda f:any(h['runtime']['caption_at'](f,'Open file',x,y)
@@ -135,7 +146,7 @@ def check(art,disk):
     status(first)
     d.key('f3')
     d.key('ctrl-n')
-    tab('Untitled',1)
+    tab('Untitled','SYSFUNCS.TXT')
     typed('alpha')
     for _ in range(3):
         d.key('ctrl-z')
@@ -157,7 +168,7 @@ def check(art,disk):
     prompt('Save as')
     typed('/edited.txt')
     d.key('ret')
-    tab('edited.txt',1)
+    tab('edited.txt','SYSFUNCS.TXT')
     expected=b'ALPHA\nBETA\nalpha\nbeta'
     assert Fat32(disk.read_bytes()).read('/EDITED.TXT')==expected
     d.key('ctrl-tab')
@@ -239,16 +250,18 @@ def check(art,disk):
     d.key('ctrl-a')
     d.key('ctrl-c')
     d.key('ctrl-n')
-    tab('Untitled',1)
+    tab('Untitled','oem.txt')
     d.key('ctrl-v')
     d.key('ctrl-s')
     prompt('Save as')
     typed('/utf.txt')
     d.key('ret')
-    tab('utf.txt',1)
+    tab('utf.txt','oem.txt')
     assert Fat32(disk.read_bytes()).read('/UTF.TXT')==oem.replace('\r\n','\n').encode('utf-8')
     open_picker(LONG_DOC)
-    tab('longdocumentname',2)
+    tab('longdocumentname','oem.txt','utf.txt')
+    d.wait('Unicode title ellipsis after 27 cells',lambda f:
+           text(f,tab_x('oem.txt','utf.txt')+27*8,150,'...','000000','ffffff'))
     d.key('ctrl-home')
     d.key('end')
     typed('!')
@@ -297,31 +310,69 @@ def check(art,disk):
     print('PASS: Windows-1251 byte preservation, explicit reader, case, search and transcoding')
     d.key('ctrl-end')
     typed('!')
-    d.key('ctrl-n')
-    tab('Untitled',3)
-    d.key('ctrl-n')
-    d.wait('four tabs',lambda f:text(f,374,648,'Close a tab before opening another document.'))
-    # Reopen at capacity. Select the dirty buffer instead of overwriting it.
-    open_picker('AMB.TXT')
+    # Only a pair of nearby presses on the unused strip creates a document.
+    initial=('oem.txt','utf.txt','amb.txt')
+    d.move(685,156)
+    press(1)
+    d.move(700,156)
+    press(1)
     status(1,6)
-    d.key('ctrl-tab')
-    tab('Untitled',3)
-    d.click(294+152*2,156)   # Close button on the inactive dirty tab.
+    d.key('ctrl-end')
+    press(1)
+    d.move(702,157)
+    press(1)
+    tab('Untitled',*initial)
+    # Middle-close an inactive dirty tab and cancel the confirmation.
+    d.move(tab_x(*initial[:2])+20,156)
+    press(4)
     prompt('Discard changes')
     d.key('n')
     status(1,6)
     save_exact('/AMB.TXT','МАМА!'.encode('cp1251'))
     d.key('ctrl-tab')
-    tab('Untitled',3)
-    d.click(294+152,156)     # Closing utf.txt keeps the same tab active.
-    tab('Untitled',2)
+    tab('Untitled',*initial)
+    d.click(tab_x(*initial[:2])-19,156)   # Close the preceding utf.txt.
+    shorter=('oem.txt','amb.txt')
+    tab('Untitled',*shorter)
     typed('x')
     d.key('ctrl-n')
-    tab('Untitled',3)
+    tab('Untitled',*shorter,'Untitled')
     d.key('ctrl-w')
-    tab('*Untitled',2)
+    tab('*Untitled',*shorter)
     status(1,2)
-    print('PASS: tab order, duplicate open, close confirmation, slot reuse and right-edge close')
+    # Seven titles need 712 pixels. The 622-pixel viewport fits the
+    # final six. Scroll without changing the dirty tab or the active tab.
+    for _ in range(4):
+        d.key('ctrl-n')
+    tab('Untitled','amb.txt',*(['Untitled']*4),arrows=True)
+    def dirty_after(*titles):
+        x=tab_x(*titles,arrows=True)
+        d.wait('scrolled dirty label',lambda f:text(f,x,150,'*Untitled','000000','c8c8c8'))
+    dirty_after('amb.txt')
+    d.click(161,156)
+    dirty_after(*shorter)
+    d.click(175,156)
+    dirty_after('amb.txt')
+    d.click(203,156)
+    status(1,6)
+    d.key('ctrl-tab')
+    tab('*Untitled','amb.txt',arrows=True)
+    status(1,2)
+    # Select the rightmost document and append through the upstream limit.
+    for _ in range(4):
+        d.key('ctrl-tab')
+    for _ in range(25):
+        d.key('ctrl-n')
+    d.key('ctrl-n')
+    d.wait('32 tabs',lambda f:text(f,374,648,'Close a tab before opening another document.'))
+    open_picker('AMB.TXT')
+    status(1,6)
+    typed('!')
+    d.key('ctrl-tab')
+    open_picker('AMB.TXT')
+    status(1,7)
+    save_exact('/AMB.TXT','МАМА!!'.encode('cp1251'))
+    print('PASS: tab widths, arrows, double-click, middle close, duplicate open, 32 tabs and slot reuse')
     print('PASS: CEdit codec selection, EOL history, non-BMP, 4 KiB split and failed conversion')
     print('PASS: CP866 and UTF-8 clipboard transfers between native editors')
     print('PASS: DocPack menu and full stock syscall manual, source toolbar and glyphs, navigation, search and replace, multiple tabs, clipboard, undo/redo and exact FAT32 edits')

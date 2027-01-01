@@ -6,16 +6,19 @@ document component accepts the active tab and edits its normalized LF
 buffer directly. It owns span ordering, replacement, undo and redo,
 bookmark shifts, character and word movement, selection, Home, line
 duplication and deletion, autoindented Enter and Backspace, and case
-conversion. The four tabs retain independent 320 KiB buffers and
+conversion. Up to 32 tabs retain independent 320 KiB buffers and
 change logs. A rejected oversized edit leaves the log and document intact.
 
 Ctrl+N appends a tab, Ctrl+Tab cycles through them in order and Ctrl+W
-closes the current tab. Click a tab's right-hand x to close it directly.
+closes the current tab. Double-click unused space on the tab strip
+to create a new document. Middle-click a tab or click its right-hand x
+to close it. The arrows at the left scroll the strip one title at a time
+without selecting a different document.
 Closing an inactive clean tab preserves the active document. A dirty
 tab is selected for discard confirmation. Closing the last tab in the
 strip selects its left neighbor or exits when no document remains.
 Opening the same path again selects the existing buffer, even when all
-four slots are in use. Path matching folds ASCII case like the original
+32 slots are in use. Path matching folds ASCII case like the original
 editor. It does not resolve different aliases for the same file.
 
 Ctrl+F2 toggles a bookmark on the current line. F2 and Shift+F2 cycle
@@ -82,10 +85,23 @@ The position map preserves exact byte spans for grouped replacement
 and bookmark mapping. The search workspace grows on demand with the
 active document and requires at most 10 bytes per input byte plus 8.
 
-`Tabs.ob07.in` uses `Tabs.switch` with a fixed-width strip and the
+`Tabs.ob07.in` uses `Tabs.switch` with a variable-width strip and the
 ordered text pointers from `CEdit.insert`, `closeFile` and `getFileNum`.
 The slot holding each text and history buffer remains stable when the
-order changes. `Labels.ob07.in` adapts `Text.toggleLabel` and
+order changes. The native block allocator reserves 241 pages of virtual
+space per slot. The kernel supplies physical pages on first access.
+Closing a slot returns its pages. The shared line vector and temporary
+buffers live on the resizable heap.
+
+`TabLayout.ob07.in` adapts `Tabs.setArea`, `tabWidth`, `Width`, `draw`,
+`scroll` and `DblClicked`. UTF-8 titles use up to 30 cells, including
+an ellipsis for longer names. The painter and pointer handler share the
+visible range and exact positions of the tabs and close buttons. A pair
+of left presses on empty space must meet the system double-click delay
+and the four-pixel tolerance in `CEdit.MouseEvent`. Keyboard input,
+focus loss and other clicks cancel the pending pair.
+
+`Labels.ob07.in` adapts `Text.toggleLabel` and
 `Text.gotoLabel` to a sparse table of byte positions. Each edit stores
 the before and after positions of the slots in use. `BlockCommit.ob07.in`
 maps positions and commits the block leaf's edit as a single change.

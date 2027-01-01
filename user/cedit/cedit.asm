@@ -14,10 +14,15 @@ include '../common/events.inc'
 include '../common/system.inc'
 include '../common/screen.inc'
 include '../common/clipboard.inc'
-if ~ defined TEXTEDIT
-include '../common/keyboard-layout.inc'
-end if
+if defined TEXTEDIT
 TABS = 4
+CEDI_EVENTS = EVENT_MASK
+else
+include '../common/keyboard-layout.inc'
+include '../common/pointer-config.inc'
+TABS = 32
+CEDI_EVENTS = EVENT_MASK or EVENT_AUX_POINTER or EVENT_FOCUS_LOST
+end if
 include '../common/editor-limits.inc'
 DOC_CAP = CEDIT_CAPACITY
 if defined TEXTEDIT
@@ -31,13 +36,14 @@ HISTORY_CAP = 2*DOC_CAP + HISTORY_HEADER + 4
 if ~ defined TEXTEDIT
         HISTORY_CAP = HISTORY_CAP + MAX_MARKS*8
 end if
-STORE_BYTES = (TABS+1)*DOC_CAP + TABS*HISTORY_CAP
 if defined TEXTEDIT
-        STORE_BYTES = STORE_BYTES + DOC_CAP
+        STORE_BYTES = (TABS+2)*DOC_CAP + TABS*HISTORY_CAP
 else
-        ; One active 32-bit offset per line, plus the final empty line.
+        ; Only the line vector and scratch area use the resizable heap.
+        ; Tab storage uses a separate, page-aligned demand-backed arena.
         ROW_BYTES = 4*(DOC_CAP+1)
-        STORE_BYTES = STORE_BYTES + ROW_BYTES
+        STORE_BYTES = ROW_BYTES + DOC_CAP
+        SLOT_BYTES = (DOC_CAP+HISTORY_CAP+4095) and -4096
 end if
 EDIT_TOP = 83
 EDIT_BOTTOM = CLIENT_H-35
@@ -92,6 +98,11 @@ t_label rb 20
 align 8
 if ~ defined TEXTEDIT
 t_marks rd MAX_MARKS
+t_tab_x rd 1
+t_tab_pixels rd 1
+t_close_x rd 1
+t_star db ?
+t_caption rb 123
 end if
 TAB_BYTES = $
 end virtual
@@ -106,6 +117,18 @@ tab_count rd 1
 if ~ defined TEXTEDIT
 tab_current rd 1
 tab_order rq TABS
+tab_first rd 1
+tab_limit rd 1
+tab_arrows rd 1
+tab_pending rd 1
+tab_last_xy rd 1
+tab_xy rd 1
+tab_last_tick rq 1
+tab_tick rq 1
+tab_delay rq 1
+tab_release rq 1
+tab_untitled rq 1
+tab_button rd 1
 end if
 if defined TEXTEDIT
 sparse rd DOC_CAP/64+2
@@ -143,7 +166,9 @@ input_len rd 1
 input_select db 1
 status rq 1
 status_number rb 24
+if defined TEXTEDIT
 tab_caption rb 20
+end if
 key_input rb 128
 clipboard rb DOC_CAP
 dialog_pid rq 1
@@ -197,19 +222,28 @@ start:
         syscall
         test    rax, rax
         js      exit_app
+if defined TEXTEDIT
         mov     [doc_store], rax
         lea     rdx, [rax+TABS*DOC_CAP]
         mov     [undo_buf], rdx
         add     rdx, TABS*HISTORY_CAP
-if ~ defined TEXTEDIT
-        mov     [line_vector],rdx
-        add     rdx,ROW_BYTES
-end if
         mov     [scratch], rdx
-if defined TEXTEDIT
         add     rdx,DOC_CAP
         mov     [te_ink],rdx
         call    te_read_config
+else
+        mov     [line_vector],rax
+        add     rax,ROW_BYTES
+        mov     [scratch],rax
+        mov     edi,PROCESS_BLOCK_RESERVE
+        mov     esi,TABS*SLOT_BYTES
+        mov     eax,10
+        syscall
+        test    rax,rax
+        jle     exit_app
+        mov     [doc_store],rax
+        lea     rax,[untitled]
+        mov     [tab_untitled],rax
 end if
         set_native_caption caption
         mov     edi, SYSTEM_WINDOW_PLACE
@@ -297,6 +331,9 @@ end if
         lea     rdi,[rbp+t_label]
         mov     ecx,19
         call    copy_bounded_text
+if ~ defined TEXTEDIT
+        call    refresh_tab
+end if
         jmp     run.draw
 .ipc_error:
         lea     rax,[load_error]
@@ -309,27 +346,48 @@ run:
         call    locate_cursor
         call    paint
 .wait:
-        mov     edi, EVENT_MASK
+        mov     edi, CEDI_EVENTS
         mov     rsi, EVENT_FOREVER
         cmp     qword [dialog_pid], 0
         je      .sleep
         call    poll_file_dialog
         test    eax, eax
         jnz     .chosen
-        mov     edi, EVENT_MASK
+        mov     edi, CEDI_EVENTS
         mov     esi, 4
 .sleep:
         mov     eax, SYS_WAIT_EVENT
         syscall
+if ~ defined TEXTEDIT
+        test    eax, EVENT_KEY or EVENT_FOCUS_LOST
+        jz      .focused
+        mov     dword [tab_pending],0
+.focused:
+end if
         test    eax, EVENT_KEY
         jnz     .key
+if defined TEXTEDIT
         test    eax, EVENT_POINTER
+else
+        test    eax, EVENT_POINTER or EVENT_AUX_POINTER
+end if
         jz      .wait
         mov     edi, POLL_CLIENT
         mov     eax, SYS_POLL
         syscall
+if defined TEXTEDIT
         test    edx, POLL_PRESS
         jz      .wait
+else
+        test    edx,POLL_PRESS or POLL_MIDDLE_PRESS
+        jnz     .pressed
+        mov     dword [tab_pending],0
+        jmp     .wait
+.pressed:
+        mov     [tab_xy],eax
+        mov     [tab_tick],r8
+        mov     [tab_button],edx
+end if
         movzx   edi, ax
         shr     eax, 16
         mov     esi, eax
