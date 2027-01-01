@@ -2,16 +2,16 @@
 
 以原版 `8d5545ae7` 为参照。为避免几百项编译器回归掩盖一个未解决的实机故障，暂定系统、驱动、工具链、应用和 NEC8 各占 20 分。每组 10 项，每项 2 分。通过得满分，失败或缺少证据得零分。总分表示这 50 项的验收进度，无法推算所有原版行为的实现比例或剩余工时。扩充清单时另开版本，保留旧分母。
 
-**按 `76619caf` 的完整回归复算，验收得分 72/100，通过 36/50，失败 3 项，待验 11 项。** 自动项通过 33/33，手工项通过 3/17。三项失败沿用最近的 NEC8 实测结果。
+**按 `9c092589` 的完整回归复算，验收得分 70/100，通过 35/50，失败 4 项，待验 11 项。** 自动项通过 32/33，手工项通过 3/17。三项手工失败沿用最近的 NEC8 实测结果。
 
 | 验收组 | 通过 | 失败 | 待验 | 距离全通过还差 |
 | --- | ---: | ---: | ---: | ---: |
-| 系统 | 9/10 | 0 | 1 | 1 |
+| 系统 | 8/10 | 1 | 1 | 2 |
 | 驱动 | 8/10 | 0 | 2 | 2 |
 | 工具链 | 9/10 | 0 | 1 | 1 |
 | 应用 | 7/10 | 0 | 3 | 3 |
 | NEC8 | 3/10 | 3 | 4 | 7 |
-| 合计 | 36/50 | 3 | 11 | 14 |
+| 合计 | 35/50 | 4 | 11 | 15 |
 
 自动项取同一轮完整回归，同一行的检查必须全部通过。手工项按最近一次可见的真机反馈或对照记录更新。仿真结果只计入前四组。按相同手工记录回算，分数沿用 v1 清单。
 
@@ -63,8 +63,9 @@
 | [f38eb040](https://github.com/myzhan/kolibrios64/actions/runs/53144913978) | 928/932 | 36/50 | 72 | cubetext、compiler-stacks、open-paths、cedit-path |
 | [ddf1b35a](https://github.com/myzhan/kolibrios64/actions/runs/53146694245) | 929/932 | 36/50 | 72 | compiler-stacks、open-paths、cedit-path |
 | [76619caf](https://github.com/myzhan/kolibrios64/actions/runs/53148333271) | 930/933 | 36/50 | 72 | compiler-stacks、open-paths、cedit-path |
+| [9c092589](https://github.com/myzhan/kolibrios64/actions/runs/53149746281) | 929/933 | 35/50 | 70 | taskbar-tray、compiler-stacks、cedit-path、open-paths |
 
-按 `76619caf` 完整日志复算，宿主 99/99、桌面 633/636、存储 112/112、平台 30/30、网络 56/56，12/15 个分组成功。验收表引用的 91 项独立检查全部通过。三项失败都在桌面组。Pascal 编译器切换后沿用了旧入口检查栈大小，cedit-path 保存后的文件尾部出现 NUL，open-paths 等待 demo source.c 保存超时。后续提交 `90de4a57` 分别检查两版 Pascal 编译器，`249ae03a` 增加 open-paths 保存诊断，`db667a42` 修复 CEdit 复制不足八字节的尾部时覆盖相邻内容的问题。后续远端结果按对应提交单独记录。自动 DHCP、底边指针和 DP 播放沿用最近一次真机记录。
+按 `9c092589` 完整日志复算，宿主 99/99、桌面 632/636、存储 112/112、平台 30/30、网络 56/56，11/15 个分组成功。验收表引用的 91 项独立检查通过 90 项。taskbar-tray 在切换俄语键盘后等待 CEdit 保存 layout.txt 超时，截图显示编码错误。另三项失败涉及 Pascal 编译器入口的栈大小、CEdit 保存后的文件尾部出现 NUL 和 open-paths 等待 demo source.c 保存超时。后续提交 `90de4a57` 分别检查两版 Pascal 编译器，`249ae03a` 增加 open-paths 保存诊断，`db667a42` 修复 CEdit 复制不足八字节的尾部时覆盖相邻内容的问题。后续远端结果按对应提交单独记录。自动 DHCP、底边指针和 DP 播放沿用最近一次真机记录。
 
 ## 源码与清单覆盖
 
@@ -362,7 +363,7 @@ FoxHunt 也通过了客机编译、胜负、重开和退出测试。原版固定
 | 系统 | FAT32、长路径、目录复制 | 通过 | stage2-fs fat32_model long-paths native-directory-copy |
 | 系统 | NTFS 文件复制、改名和删除 | 通过 | ntfs-copy ntfs-rename ntfs-delete |
 | 系统 | DHCP 续租和 TCP 双向连接 | 通过 | dhcp-boot dhcp-renew tcp-active tcp-listen |
-| 系统 | 窗口层次、重绘和任务栏 | 通过 | window-control window-shape refresh-screen taskbar-tray |
+| 系统 | 窗口层次、重绘和任务栏 | 失败 | window-control window-shape refresh-screen taskbar-tray |
 | 系统 | 130 个 ksys 入口逐项对照正常与错误返回 | 待验 | 手工，130/130 同名且有 C 测试引用，缺逐项行为对照表 |
 | 系统 | 中断分发和定时器 | 通过 | stage2-irq irq-pending pit-latency |
 | 驱动 | USB 2.0 存储及热插拔 | 通过 | ehci-storage ehci-hotplug |
