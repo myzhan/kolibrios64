@@ -92,7 +92,7 @@ def check(art, bin_dir, files, *, optical):
 
         def run(command):
             ui.keys('meta_l-r')
-            ui.text('Run dialog', 214, 252, 'Open a program', 'ade8f4')
+            ui.text('Run dialog', 214, 252, 'Open a program', 'ade8f4', alternate=((342, 372),))
             ui.type_line(command)
             ui.keys('ret')
 
