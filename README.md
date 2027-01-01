@@ -2,6 +2,11 @@
 
 An x86-64 port of KolibriOS, built with fasm2.
 
+Applications and driver services run as native x86-64 `K64APP01` images.
+The SDK uses ELF64 objects and archives as linker inputs. The kernel
+does not run Linux ELF executables or original 32-bit `MENUET01` binaries.
+Cross-compilers such as TCC-I386 are themselves native x86-64 programs.
+
 ![KolibriOS 64 desktop after boot](docs/desktop-current.png)
 
 ## Run on macOS
