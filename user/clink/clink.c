@@ -404,7 +404,8 @@ static int add_symbols(Module *m,unsigned section_count,unsigned pass) {
                 if(!section_number(dest,out_stride) && value>u32(dest+8)) put32(dest+8,value);
                 continue;
             }
-            print("clink: duplicate external definition: "); print_name(name,len); print("\n");
+            print("clink: duplicate external definition: "); print_name(name,len);
+            print(" in "); print(m->path); print("\n");
             return 0;
         }
         if(dropped) aux=0;
@@ -609,6 +610,7 @@ static int link_objects(unsigned count) {
         }
     }
     if(!resolve_aliases(count) || !merge_addrsig(header)) return 0;
+    unsigned owner=0;
     for(unsigned i=0;i<nparts;i++) {
         Part *part=parts+i;
         if(part->discarded) {
@@ -653,7 +655,8 @@ static int link_objects(unsigned count) {
                 if(!missing) print("Undefined symbols found, aborting\nUndefined:\n");
                 unsigned len;
                 const char *name=sym_name(symtab+idx*out_stride,&len);
-                print_name(name,len); print("\n");
+                while(owner+1<count && mods[owner+1].first<=i) owner++;
+                print_name(name,len); print(" referenced by "); print(mods[owner].path); print("\n");
                 weak_state[idx]=5;
                 missing=1;
             }
@@ -853,10 +856,17 @@ static int provide(const char *name,unsigned len,unsigned owner) {
     if(!e->value) e->value=owner;
     return 1;
 }
+static int archive_error(const char *reason,const char *path,const Member *m,const Entry *need) {
+    print("clink: "); print(reason); print(": "); print(path);
+    if(m) { print("("); print_name(m->name,m->len); print(")"); }
+    if(need) { print(" for "); print_name(need->name,need->len); }
+    print("\n");
+    return 0;
+}
 // Build a transient directory without importing sections or counting
 // dormant members against the link limits. Ignore non-object payloads
 // and other architectures, but reject broken matching symbol tables.
-static int scan_directory(unsigned count,unsigned size) {
+static int scan_directory(const char *path,unsigned count,unsigned size) {
     // Each possible provider has at least one 18-byte COFF record.
     start_directory(size/18>MAX_SYMS?MAX_SYMS:size/18);
     for(unsigned j=0;j<count;j++) {
@@ -868,15 +878,16 @@ static int scan_directory(unsigned count,unsigned size) {
         if((cpu!=COFF_AMD64 && cpu!=COFF_I386) || (machine && cpu!=machine)) continue;
         Module m;
         unsigned n=module_header(&m,p,a->size);
-        if(!n) return 0;
+        if(!n) return archive_error("invalid archive member",path,a,0);
         for(unsigned i=0;i<m.count;) {
             const byte *s=m.raw+i*m.stride;
             unsigned aux=s[m.stride-1],sec=section_number(s,m.stride);
-            if(aux>=m.count-i || (sec>n && sec<0xfffffffeu)) return 0;
+            if(aux>=m.count-i || (sec>n && sec<0xfffffffeu))
+                return archive_error("invalid archive member",path,a,0);
             if(s[m.stride-2]==2 && sec!=0xfffffffeu && (sec || u32(s+8))) {
                 unsigned len=0;
                 const char *name=input_name(&m,s,&len);
-                if(!provide(name,len,j+1)) return 0;
+                if(!provide(name,len,j+1)) return archive_error("invalid archive member",path,a,0);
             }
             i+=1+aux;
         }
@@ -942,8 +953,43 @@ static unsigned bsd_width(const char *name,unsigned n) {
     if(n==12 && equal_bytes(name,"__.SYMDEF_64",12)) return 8;
     return 0;
 }
+// Match objcopy's archive path policy. These are labels only: do not
+// resolve them against the filesystem or drop a directory or "./".
+static int member_name(const byte *s,unsigned n) {
+    if(!n || n>255 || s[n-1]=='/') return 0;
+    for(unsigned i=0;i<n;) {
+        unsigned begin=i;
+        while(i<n && s[i]!='/') {
+            if(s[i]<32 || s[i]==127 || s[i]=='\\' || s[i]==':') return 0;
+            i++;
+        }
+        if(i==begin || s[i-1]==' ') return 0;
+        if(s[i-1]=='.' && !(i<n && i==begin+1)) return 0;
+        i++;
+    }
+    return 1;
+}
+// Validate the entire // table, including unused entries. GNU records
+// end in "/\n", Windows records in NUL. An alignment byte is never a
+// valid record, even if the producer counted it in the section size.
+static int long_names(const byte *data,unsigned *bytes,byte *end) {
+    unsigned n=*bytes;
+    *end='\n';
+    for(unsigned i=0;i<n && data[i]!='\n';i++)
+        if(!data[i]) { *end=0; break; }
+    for(unsigned i=0;i<n;) {
+        if(i+1==n && (data[i]==*end || data[i]=='\n')) { *bytes=i; break; }
+        unsigned start=i;
+        while(i<n && data[i]!=*end) i++;
+        if(i==n || i==start || (*end && data[i-1]!='/') ||
+           !member_name(data+start,i-start-(*end!=0))) return 0;
+        i++;
+    }
+    return 1;
+}
 static int read_archive(const char *path,const byte *file,unsigned size) {
     const byte *map=0,*second=0,*longs=0;
+    byte end=0;
     unsigned count=0,map_size=0,second_size=0,long_size=0,width=4,bsd=0;
     if(!init_archives() || !track_modules()) return 0;
     for(unsigned pos=8;pos<size;) {
@@ -967,6 +1013,8 @@ static int read_archive(const char *path,const byte *file,unsigned size) {
         } else if(len==2 && h[0]=='/' && h[1]=='/') {
             if(longs || bsd || count) return 0;
             longs=data; long_size=bytes;
+            if(!long_names(longs,&long_size,&end))
+                return archive_error("invalid archive name table",path,0,0);
         } else {
             if(count==AR_MEMBERS) return 0;
             const char *name=(const char *)h;
@@ -980,19 +1028,16 @@ static int read_archive(const char *path,const byte *file,unsigned size) {
             } else if(h[0]=='/') {
                 unsigned start;
                 if(!decimal(h+1,len-1,&start) || start>=long_size ||
-                   (start && longs[start-1] && longs[start-1]!='\n')) return 0;
+                   (start && longs[start-1]!=end))
+                    return archive_error("invalid archive name offset",path,0,0);
                 name=(const char *)longs+start;
                 unsigned left=long_size-start;
-                for(len=0;len<left && name[len] && name[len]!='\n' && len<=256;len++) {}
-                if(len==left || len>256) return 0;
-                if(name[len]=='\n') {
-                    if(!len || name[len-1]!='/') return 0;
-                    len--;
-                }
+                for(len=0;len<left && longs[start+len]!=end;len++) {}
+                if(!len || len==left) return archive_error("invalid archive name offset",path,0,0);
+                if(end) len--;
             } else if(h[len-1]=='/') len--;
-            if(!len || len>255) return 0;
-            for(unsigned j=0;j<len;j++)
-                if((byte)name[j]<32 || name[j]=='/' || name[j]=='\\' || name[j]==':') return 0;
+            if(!member_name((const byte *)name,len))
+                return archive_error("invalid archive member name",path,0,0);
             unsigned word=h[0]=='/'?0:bsd_width(name,len);
             if(word) {
                 if(pos!=8) return 0;
@@ -1005,11 +1050,13 @@ static int read_archive(const char *path,const byte *file,unsigned size) {
         pos+=AR_HEADER+bytes+(bytes&1);
     }
     if(!map) {
-        if(!scan_directory(count,size)) return 0;
+        if(!scan_directory(path,count,size)) return 0;
     } else if(bsd) {
         if(!bsd_directory(map,map_size,width,count,1) &&
-           !bsd_directory(map,map_size,width,count,0)) return 0;
-    } else if(!read_directory(map,map_size,width,count,second,second_size)) return 0;
+           !bsd_directory(map,map_size,width,count,0))
+            return archive_error("invalid archive index",path,0,0);
+    } else if(!read_directory(map,map_size,width,count,second,second_size))
+        return archive_error("invalid archive index",path,0,0);
     for(unsigned i=0;i<symbols.count;i++) {
         Entry *need=symbols.items+i;
         if(need->value) continue;
@@ -1017,7 +1064,8 @@ static int read_archive(const char *path,const byte *file,unsigned size) {
         if(!key) continue;
         Member *m=members+key->value-1;
         unsigned n=length(path);
-        if(m->selected || module_count==MAX_MODULES || n+m->len+3>4096) return 0;
+        if(m->selected) return archive_error("stale archive index",path,m,need);
+        if(module_count==MAX_MODULES || n+m->len+3>4096) return 0;
         m->selected=1;
         char *label=labels[module_count];
         copy_bytes((byte *)label,(const byte *)path,n);
@@ -1025,9 +1073,11 @@ static int read_archive(const char *path,const byte *file,unsigned size) {
         copy_bytes((byte *)label+n,(const byte *)m->name,m->len);
         label[n+m->len]=')';
         label[n+m->len+1]=0;
-        if(!read_module(mods+module_count,label,m->data,m->size)) return 0;
+        if(!read_module(mods+module_count,label,m->data,m->size))
+            return archive_error("invalid archive member",path,m,need);
         module_count++;
-        if(!track_modules() || !need->value) return 0; // stale directory entry
+        if(!track_modules()) return archive_error("invalid archive member",path,m,need);
+        if(!need->value) return archive_error("stale archive index",path,m,need);
         if(verbose) { print("Extract "); print(label); print("\n"); }
     }
     return 1;

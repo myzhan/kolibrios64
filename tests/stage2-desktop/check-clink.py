@@ -94,9 +94,165 @@ def verify_big(obj):
     assert obj[text[4]] == 0xc3 and text[9] & 0x1000
 
 
+def path_cases(sources):
+    # Use the same parser-independent archive writers as the other Clink
+    # tests. Physical order deliberately opposes the order of extraction.
+    archives = runpy.run_path(str(HERE/'check-clink-archive.py'))
+    member, magic, bsd = (archives[k] for k in ('member', 'MAGIC', 'bsd_archive'))
+
+    def function(name, target=None, answer=42):
+        records = [SYM.pack(name, 0, 1, 32, 2, 0), SYM.pack(b'tmp', 0, 1, 0, 3, 0)]
+        if target:
+            records.append(SYM.pack(target, 0, 0, 32, 2, 0))
+            return standard(b'\xe8'+bytes(4)+b'\xc3', records, [(1, 2, 4)], b'.text', CODE)
+        return standard(b'\xb8'+struct.pack('<I', answer)+b'\xc3', records, section=b'.text', flags=CODE)
+
+    a, b, c = 'a/unit.obj', './b/sub dir/unit.obj', 'unused/unit.obj'
+    leaf, need, shadow = function(b'leaf'), function(b'need', b'leaf'), function(b'need', answer=0)
+    entries = [(a, leaf), (b, need), (c, shadow)]
+    maximum = 'p/'+'x'*253
+    indexed = bsd(entries, '__.SYMDEF_64 SORTED', '>')
+    names = member('//', (a+'/\n'+b+'/\n').encode())
+    first = member('/0', leaf)
+    second = member('/'+str(len(a)+2), need)
+    exports = b'leaf\0need\0'
+    start = len(magic)+len(member('/SYM64/', bytes(24)+exports))+len(names)
+    wide = member('/SYM64/', struct.pack('>QQQ', 2, start, start+len(first))+exports)
+    sources.update({
+        '/root.obj': function(b'start', b'need'), '/'+a: leaf, '/'+b[2:]: need, '/'+c: shadow,
+        '/bsd.a': indexed, '/scan.a': bsd(entries, None),
+        '/gnu64.a': magic+wide+names+first+second,
+        '/ms.lib': archives['win']([(a, leaf, ['leaf']), (b, need, ['need'])]),
+        '/inline.a': magic+member(a+'/', leaf)+member('b/unit.obj/', need),
+        '/limit.a': magic+member('//', maximum.encode()+b'/\n\n')+member('/0', need)+member(a+'/', leaf),
+        # Identical full names must not collapse different member offsets.
+        '/repeat.a': bsd([(a, leaf), (a, need)]),
+    })
+    link = '!/SYS/DEVELOP/CLINK -v --no-undefined /root.obj '
+    ar = '!/SYS/DEVELOP/AR '
+    cases = []
+    outputs = {}
+
+    def success(cmd):
+        cases.append((cmd, None))
+
+    def join(name, library, selected=(b, a), search=None, target='leaf'):
+        outputs[name] = (len(cases), library, selected, target)
+        success(link+(search or library)+' -o /'+name+'.obj')
+
+    success(ar+f'rPcS /libchain.a {a} "{b}" {c}')
+    join('plain', '/libchain.a')
+    success('!/SYS/DEVELOP/RANLIB -D /libchain.a')
+    join('indexed', '/libchain.a', search='-L/ -lchain')
+    success('!/SYS/DEVELOP/OBJCOPY --redefine-sym leaf=next /libchain.a /edit.a')
+    success('!/SYS/DEVELOP/STRIP -S -o /release.a /edit.a')
+    join('renamed', '/release.a', search='-L/ -l:release.a', target='next')
+    join('gnu64', '/gnu64.a')
+    join('darwin', '/bsd.a')
+    success('!/SYS/DEVELOP/OBJCOPY --redefine-sym leaf=next /bsd.a /changed.a')
+    join('changed', '/changed.a', target='next')
+    join('unmapped', '/scan.a')
+    join('windows', '/ms.lib')
+    join('short', '/inline.a', ('b/unit.obj', a))
+    join('maximum', '/limit.a', (maximum, a))
+    join('repeat', '/repeat.a', (a, a))
+
+    def reject(data, message):
+        path = f'/fail{len(cases)}.a'
+        sources[path] = data
+        # Repeat a valid output path to catch any publication on failure.
+        cases.append((link+path+' -o /indexed.obj', message.replace('{}', path).encode()))
+
+    # A stale index points at the correct header but the member no
+    # longer provides its claimed symbol. Never try the shadow definition.
+    reject(indexed.replace(need, function(b'lost', b'leaf')), 'stale archive index: {}('+b+') for need')
+    reject(indexed.replace(need, bytes(len(need))), 'invalid archive member: {}('+b+') for need')
+    bad = bytearray(indexed)
+    # The first 64-bit ranlib record must point to a member header, not the index.
+    struct.pack_into('>Q', bad, 68+int(indexed[11:24])+16, 8)
+    reject(bad, 'invalid archive index: {}')
+    bad = bytearray(sources['/gnu64.a'])
+    struct.pack_into('>Q', bad, 68+16, start+len(first)+(1 << 32))
+    reject(bad, 'invalid archive index: {}')
+    reject(bsd([(b, need)], None), 'leaf referenced by {}('+b+')')
+    reject(magic+member(a+'/', b'\x64\x86'), 'invalid archive member: {}('+a+')')
+    duplicate = standard(b'\xc3', [SYM.pack(n, 0, 1, 32, 2, 0) for n in (b'start', b'need')],
+                         section=b'.text', flags=CODE)
+    reject(bsd([(b, duplicate)]), 'duplicate external definition: start in {}('+b+')')
+    for label in (b'/absolute', b'a/../file', b'./..', b'a//b', b'bad/', b'a/.', b'x./z',
+                  b'a /z', b'a/1:/b', b'a\\b', b'a/\x1b', b'a/\x7f', b'x'*256):
+        # Unsafe names must fail even for unreferenced long-name entries.
+        reject(magic+member('//', b'good/x/\n'+label+b'/\n')+member('/0', shadow),
+               'invalid archive name table: {}')
+    for label in (b'../bad', b'x/\0y', b'/bad'):
+        reject(magic+member('#1/'+str(len(label)), label+shadow), 'invalid archive member name: {}')
+    for offset in (2, 10):
+        reject(magic+member('//', b'good/abc/\n\n')+member('/'+str(offset), shadow),
+               'invalid archive name offset: {}')
+    return cases, outputs
+
+
+def verify_paths(read, cases, outputs, results):
+    for (cmd, error), (status, log) in zip(cases, results, strict=True):
+        assert status == int(error is not None) and (not error or error in log), (cmd, status, log, error)
+    for name, (i, library, members, target) in outputs.items():
+        labels = [(library+'('+member+')').encode() for member in members]
+        extracts = [line[8:] for line in results[i][1].splitlines() if line.startswith(b'Extract ')]
+        assert extracts == labels, (name, extracts, labels)
+        data = read('/'+name+'.obj')
+        assert coff['definitions'](data) == ['start', 'need', target]
+        for label in set(labels):
+            assert data.count(b'tmp@'+label+b'\0') == labels.count(label), (name, label)
+        cpu, sections, _, table, _, _, _ = HEADER.unpack_from(data)
+        sec = SECTION.unpack_from(data, 20)
+        assert (cpu, sections, sec[3], sec[7]) == (0x8664, 1, 18, 2)
+        assert data[sec[4]:sec[4]+18] == (b'\xe8'+bytes(4)+b'\xc3')*2+b'\xb8\x2a\0\0\0\xc3'
+        for j, symbol in enumerate((b'need', target.encode())):
+            off, idx, kind = struct.unpack_from('<IIH', data, sec[5]+j*10)
+            sym, address, section = SYM.unpack_from(data, table+idx*18)[:3]
+            assert (off, kind, sym.rstrip(b'\0'), address, section) == (1+6*j, 4, symbol, 6+6*j, 1)
+    for lib, target in (('/libchain.a', 'leaf'), ('/release.a', 'next')):
+        entries, index = coff['inspect'](read(lib))
+        assert [n for n, _ in entries] == ['a/unit.obj', './b/sub dir/unit.obj', 'unused/unit.obj']
+        assert index == [(target, entries[0][0]), ('need', entries[1][0]), ('need', entries[2][0])]
+    print('PASS AMD64 AR P, RANLIB, OBJCOPY, STRIP and CLINK with relative paths and duplicate names')
+    print('PASS GNU, BSD, Windows indexes, private labels, member diagnostics and protected output')
+
+
+def compare_text(work, read, outputs, linker):
+    def link(inputs):
+        exe = work/'linked.exe'
+        subprocess.run([linker, '/machine:x64', '/nodefaultlib', '/entry:start', '/subsystem:console',
+                        '/out:'+str(exe), *inputs], check=True)
+        data = exe.read_bytes()
+        pe, = struct.unpack_from('<I', data, 60)
+        cpu, count, _, _, _, size, _ = HEADER.unpack_from(data, pe+4)
+        assert cpu == 0x8664 and data[pe:pe+4] == b'PE\0\0'
+        for i in range(count):
+            section = SECTION.unpack_from(data, pe+24+size+40*i)
+            if section[0].rstrip(b'\0') == b'.text':
+                return data[section[4]:section[4]+section[1]]
+        raise AssertionError('AMD64 link has no .text')
+
+    inputs = []
+    for i, source in enumerate(('/root.obj', '/b/sub dir/unit.obj', '/a/unit.obj')):
+        obj = work/f'direct-{i}.obj'
+        obj.write_bytes(read(source))
+        inputs.append(obj)
+    expected = link(inputs)
+    for name in outputs:
+        obj = work/(name+'.obj')
+        obj.write_bytes(read('/'+obj.name))
+        assert link([obj]) == expected, name
+    print('PASS LLD links all AMD64 archive outputs to the same .text as the three original objects')
+
+
 def check(work, bin_dir):
     files = fixture_manifest(suite['builder'], ROOT/'user/desktop-manifest.json')
     extra = {p: files[p] for p in ('/PROGRAMS/CLINK.BIN', '/PROGRAMS/AR.BIN')}
+    for app in ('CLINK', 'AR', 'RANLIB', 'OBJCOPY', 'STRIP'):
+        path = '/SYS/DEVELOP/'+app
+        extra[path] = files[path]
     fork = Path(os.environ.get('FASM2_DIR', ROOT.parent/'fasm2')).resolve()
     asm = os.environ.get('FASMG', fork/'build/fasm2-bootstrap/fasmg-macos-x64')
     for name, flags in [('refs', []), ('defs', ['-iPROVIDER = 1'])]:
@@ -124,6 +280,7 @@ def check(work, bin_dir):
                '/pad.obj': standard(bytes(16), [SYM.pack(b'cin', 0, 1, 0, 2, 0)],
                                     [(0, 0, 0), (4, 0, 14), (0, 43, 15), (8, 0, 16)]),
                '/pair.obj': standard(bytes(8), [SYM.pack(b'x', 0, 1, 0, 2, 0)], [(0, 7, 15)])}
+    cases, outputs = path_cases(sources)
     for i, (name, raw) in enumerate(sources.items()):
         path = work/f'source-{i}'
         path.write_bytes(raw)
@@ -142,13 +299,14 @@ def check(work, bin_dir):
         LINK+'/bad.obj -o /ok.obj',
         LINK+'-o /./STEP.OBJ /step.obj',
     ]
-    results = suite['run_batch'](work, bin_dir, extra, commands, memory=512)
-    for cmd, (status, out) in zip(commands, results, strict=True):
+    results = suite['run_batch'](work, bin_dir, extra, commands+[cmd for cmd, _ in cases], memory=512)
+    for cmd, (status, out) in zip(commands, results[:len(commands)], strict=True):
         expected = int(cmd.endswith('/ok.obj') and '/step.obj' not in cmd or '/./STEP.OBJ' in cmd)
         assert status == expected, (cmd, status, out[:240])
     assert b'65538 symbol records' in results[0][1] and b'65537 sections' in results[1][1]
     assert b'external_function' in results[5][1] and b'external_name' in results[5][1]
     read = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True).read
+    verify_paths(read, cases, outputs, results[len(commands):])
     verify_large(read('/large.obj'), huge)
     print('PASS >9 MiB AMD64 COFF, 65538 symbols, private labels and 32-bit relocation targets')
     mix = read('/mix.obj')
@@ -177,6 +335,8 @@ def check(work, bin_dir):
                 output = subprocess.check_output([folder/'llvm-readobj', '--file-headers', path])
                 assert b'COFF-x86-64' in output
             print('PASS LLVM reads the wide and standard COFF outputs')
+            if (folder/'lld-link').is_file():
+                compare_text(work, read, outputs, folder/'lld-link')
             break
 
 

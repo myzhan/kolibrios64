@@ -85,7 +85,14 @@ are required for different names, the normal duplicate-definition and
 COMDAT rules apply. A malformed index, a selected member missing its
 advertised definition or a broken candidate symbol table fails the link.
 
-Thin archives and member paths containing directories are unsupported.
+Clink preserves relative directory names from `ar P`, including spaces,
+leading `./` and repeated basenames. It identifies members by header
+offset and uses the full `archive(member)` spelling for private symbols,
+verbose selection and link diagnostics. Paths are labels only. Absolute
+names, empty or parent components, trailing spaces or dots (except
+intermediate `.`), backslashes, colons and control bytes are rejected.
+GNU and Windows long-name references must start at a record boundary.
+Thin archives remain unsupported.
 Each archive may contain up to 4,096 members with names up to 255 bytes
 and 1,048,576 index entries. The input byte budget includes the complete
 archives. Only selected members count toward the module limit.
@@ -155,10 +162,13 @@ objects with code and data relocations, long names and `_EXPORTS`.
 It also checks duplicate and unresolved symbols. Omit `--require-upstream`
 to allow Clang to build equivalent C fixtures without a reference checkout.
 
-The dedicated test runs Clink and ar in a private QEMU guest. It checks a
+The dedicated test runs Clink and archive tools in a private QEMU guest. It checks a
 data section over 9 MiB, high symbol and section indices, mixed COFF
-formats, cross-object references and failure protection. Set `LLVM_BIN`
-to run an additional host check with `llvm-readobj`.
+formats, cross-object references and failure protection. It also follows
+AMD64 objects through `ar rPcS`, ranlib, objcopy symbol renaming and
+strip, checking path preservation, duplicate providers and relocations.
+Set `LLVM_BIN` to run additional host checks with `llvm-readobj` and
+compare the final AMD64 code with a direct link using `lld-link`.
 
 The i386 test links the original `programs/develop/clink/test` objects,
 indexes a library in the guest, and compares the final x86 code produced
