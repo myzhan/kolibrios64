@@ -94,7 +94,34 @@ def verify_big(obj):
     assert obj[text[4]] == 0xc3 and text[9] & 0x1000
 
 
-def path_cases(sources):
+def llvm_tool(name):
+    paths = [Path(os.environ['LLVM_BIN'])] if 'LLVM_BIN' in os.environ else []
+    if shutil.which(name):
+        paths.append(Path(shutil.which(name)).parent)
+    paths.extend(Path('/opt/homebrew/opt').glob('llvm*/bin'))
+    return next((p/name for p in paths if (p/name).is_file()), None)
+
+
+def thin_fixture(refs, exports=(), wide=False):
+    """Construct proxy headers with deliberately outdated odd file sizes."""
+    member = coff['member']
+    table = body = b''
+    for name, suffix in refs:
+        body += member('/'+str(len(table))+suffix, b'x')[:60]
+        table += name.encode()+b'/\n'
+    names = member('//', table)
+    directory = b''
+    if exports:
+        word = struct.Struct('>Q' if wide else '>I')
+        label = '/SYM64/' if wide else '/'
+        symbols = b''.join(name.encode()+b'\0' for name, _ in exports)
+        start = 8+len(names)+len(member(label, bytes((len(exports)+1)*word.size)+symbols))
+        positions = b''.join(word.pack(start+i*60) for _, i in exports)
+        directory = member(label, word.pack(len(exports))+positions+symbols)
+    return b'!<thin>\n'+directory+names+body
+
+
+def path_cases(sources, work):
     # Use the same parser-independent archive writers as the other Clink
     # tests. Physical order deliberately opposes the order of extraction.
     archives = runpy.run_path(str(HERE/'check-clink-archive.py'))
@@ -163,6 +190,66 @@ def path_cases(sources):
         # Repeat a valid output path to catch any publication on failure.
         cases.append((link+path+' -o /indexed.obj', message.replace('{}', path).encode()))
 
+    sources['/libs/keep'] = b'x'
+    relative = ('../'+b[2:], '../'+a)
+    success(ar+f'rcsTP /libs/libthin.a {a} "{b}" {c}')
+    join('thin', '/libs/libthin.a', relative, search='-L/libs -lthin')
+    # More external definitions than the proxy header bytes could fit.
+    sources['/many.obj'] = standard(bytes(4), [SYM.pack(f's{i}'.encode(), 0, 1, 0, 2, 0)
+                                             for i in range(257)])
+    success(ar+f'rcSTP /libs/raw.a {a} "{b}" many.obj')
+    join('rawthin', '/libs/raw.a', relative)
+    success('!/SYS/DEVELOP/RANLIB -D /libs/raw.a')
+    join('reindex', '/libs/raw.a', relative)
+    success(ar+f'rcTP /absolute.a /{a} "/{b[2:]}"')
+    join('absolute', '/absolute.a', ('/'+b[2:], '/'+a))
+    success(ar+'rcTP /nested.a /libchain.a')
+    join('nested', '/nested.a', (f'/libchain.a({b})', f'/libchain.a({a})'))
+    success(ar+'rcTP /nestedbsd.a /bsd.a')
+    join('nestedbsd', '/nestedbsd.a', (f'/bsd.a({b})', f'/bsd.a({a})'))
+    success(ar+'rcsT /bigthin.a /wide.obj')
+    success('!/SYS/DEVELOP/CLINK --no-undefined /base.obj /bigthin.a -o /bigthin.obj')
+    # A valid map makes the third file unnecessary. A different on-disk
+    # size for the first two files must not change the proxy boundaries.
+    refs = [(a, ''), (b, ''), ('absent.obj', '')]
+    index = [('leaf', 0), ('need', 1), ('absent', 2)]
+    sources['/thin64.a'] = thin_fixture(refs, index, wide=True)
+    join('external', '/thin64.a')
+    llvm_ar = llvm_tool('llvm-ar')
+    if llvm_ar:
+        (work/'libs').mkdir()
+        for name, data in ((a, leaf), (b, need), ('absent.obj', function(b'absent'))):
+            file = work/name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(data)
+        subprocess.run([llvm_ar, '--format=gnu', 'rcsT', 'libs/host.a', a, b[2:], 'absent.obj'],
+                       cwd=work, check=True)
+        host = (work/'libs/host.a').read_bytes()
+        assert host.startswith(b'!<thin>\n') and b'../absent.obj/\n' in host
+        sources['/libs/host.a'] = host
+        join('llvmthin', '/libs/host.a', relative)
+
+    # Reject aliasing even of dormant inputs and nested containers.
+    for library, destination in (('/libs/libthin.a', '/libs/../UNUSED/UNIT.OBJ'),
+                                 ('/libs/libthin.a', '/a/./UNIT.OBJ'),
+                                 ('/nested.a', '/./LIBCHAIN.A'), ('/thin64.a', '/ABSENT.OBJ')):
+        cases.append((link+library+' -o '+destination, b'would overwrite thin member'))
+    reject(thin_fixture(refs), 'cannot read thin member: {}(absent.obj)')
+    reject(thin_fixture(refs, [('need', 2)]), 'cannot read thin member: {}(absent.obj) for need')
+    reject(thin_fixture(refs, [('need', 0)]), 'stale archive index: {}('+a+') for need')
+    reject(thin_fixture(refs, [('need', 1), ('absent', 4)]), 'invalid archive index: {}')
+    reject(thin_fixture([(f'./FAIL{len(cases)}.A', '')]), 'invalid thin reference: {}')
+    reject(thin_fixture([('../above.obj', '')]), 'invalid thin reference: {}')
+    reject(thin_fixture([('nested.a', ':8')]), 'invalid thin container: {}')
+    reject(thin_fixture([('libchain.a', '')]), 'expected thin object: {}')
+    for offset in (8, 10, 68):
+        reject(thin_fixture([('libchain.a', ':'+str(offset))]), 'invalid thin member offset: {}')
+    for suffix in (':', ':0', ':9', ':bad'):
+        reject(thin_fixture([(a, suffix)]), 'invalid archive member offset: {}')
+    reject(thin_fixture([(a, '')]).replace(b'/0 ', b'/1 '), 'invalid archive name offset: {}')
+    reject(b'!<thin>\n'+member('inline.obj/', b''), 'invalid thin header: {}')
+    reject(b'!<thin>\n'+member('//', b'a/unit.obj\0')+member('/0', b''), 'invalid archive name table: {}')
+
     # A stale index points at the correct header but the member no
     # longer provides its claimed symbol. Never try the shadow definition.
     reject(indexed.replace(need, function(b'lost', b'leaf')), 'stale archive index: {}('+b+') for need')
@@ -192,7 +279,7 @@ def path_cases(sources):
     return cases, outputs
 
 
-def verify_paths(read, cases, outputs, results):
+def verify_paths(read, cases, outputs, results, sources):
     for (cmd, error), (status, log) in zip(cases, results, strict=True):
         assert status == int(error is not None) and (not error or error in log), (cmd, status, log, error)
     for name, (i, library, members, target) in outputs.items():
@@ -215,6 +302,14 @@ def verify_paths(read, cases, outputs, results):
         entries, index = coff['inspect'](read(lib))
         assert [n for n, _ in entries] == ['a/unit.obj', './b/sub dir/unit.obj', 'unused/unit.obj']
         assert index == [(target, entries[0][0]), ('need', entries[1][0]), ('need', entries[2][0])]
+    for name in ('/a/unit.obj', '/unused/unit.obj', '/b/sub dir/unit.obj', '/thin64.a', '/bsd.a'):
+        assert read(name) == sources[name]
+    assert read('/bigthin.obj') == read('/mix.obj')
+    assert read('/libs/libthin.a').startswith(b'!<thin>\n')
+    assert b'../unused/unit.obj/\n' in read('/libs/libthin.a')
+    print('PASS AR thin references, lazy AMD64/BigObj loading, nested offsets, output conflicts')
+    if 'llvmthin' in outputs:
+        print('PASS llvm-ar thin archive with relative paths and an absent unselected object')
     print('PASS AMD64 AR P, RANLIB, OBJCOPY, STRIP and CLINK with relative paths and duplicate names')
     print('PASS GNU, BSD, Windows indexes, private labels, member diagnostics and protected output')
 
@@ -280,7 +375,7 @@ def check(work, bin_dir):
                '/pad.obj': standard(bytes(16), [SYM.pack(b'cin', 0, 1, 0, 2, 0)],
                                     [(0, 0, 0), (4, 0, 14), (0, 43, 15), (8, 0, 16)]),
                '/pair.obj': standard(bytes(8), [SYM.pack(b'x', 0, 1, 0, 2, 0)], [(0, 7, 15)])}
-    cases, outputs = path_cases(sources)
+    cases, outputs = path_cases(sources, work)
     for i, (name, raw) in enumerate(sources.items()):
         path = work/f'source-{i}'
         path.write_bytes(raw)
@@ -299,14 +394,16 @@ def check(work, bin_dir):
         LINK+'/bad.obj -o /ok.obj',
         LINK+'-o /./STEP.OBJ /step.obj',
     ]
-    results = suite['run_batch'](work, bin_dir, extra, commands+[cmd for cmd, _ in cases], memory=512)
+    # Keep both full BigObj outputs for byte comparison after shutdown.
+    results = suite['run_batch'](work, bin_dir, extra, commands+[cmd for cmd, _ in cases],
+                                 memory=512, disk_mib=42)
     for cmd, (status, out) in zip(commands, results[:len(commands)], strict=True):
         expected = int(cmd.endswith('/ok.obj') and '/step.obj' not in cmd or '/./STEP.OBJ' in cmd)
         assert status == expected, (cmd, status, out[:240])
     assert b'65538 symbol records' in results[0][1] and b'65537 sections' in results[1][1]
     assert b'external_function' in results[5][1] and b'external_name' in results[5][1]
     read = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True).read
-    verify_paths(read, cases, outputs, results[len(commands):])
+    verify_paths(read, cases, outputs, results[len(commands):], sources)
     verify_large(read('/large.obj'), huge)
     print('PASS >9 MiB AMD64 COFF, 65538 symbols, private labels and 32-bit relocation targets')
     mix = read('/mix.obj')
@@ -323,21 +420,17 @@ def check(work, bin_dir):
     assert padded[76:116] == sources['/pad.obj'][76:116]
     assert read('/huge.obj') == huge and read('/wide.obj') == tower
     print('PASS deferred and strict resolution, function auxiliaries, PAIR, invalid input rollback')
-    paths = [Path(os.environ['LLVM_BIN'])] if 'LLVM_BIN' in os.environ else []
-    if shutil.which('llvm-readobj'):
-        paths.append(Path(shutil.which('llvm-readobj')).parent)
-    paths.extend(Path('/opt/homebrew/opt').glob('llvm*/bin'))
-    for folder in paths:
-        if (folder/'llvm-readobj').is_file():
-            for name in ('mix.obj', 'large.obj'):
-                path = work/name
-                path.write_bytes(read('/'+name))
-                output = subprocess.check_output([folder/'llvm-readobj', '--file-headers', path])
-                assert b'COFF-x86-64' in output
-            print('PASS LLVM reads the wide and standard COFF outputs')
-            if (folder/'lld-link').is_file():
-                compare_text(work, read, outputs, folder/'lld-link')
-            break
+    reader = llvm_tool('llvm-readobj')
+    if reader:
+        for name in ('mix.obj', 'large.obj'):
+            path = work/name
+            path.write_bytes(read('/'+name))
+            output = subprocess.check_output([reader, '--file-headers', path])
+            assert b'COFF-x86-64' in output
+        print('PASS LLVM reads the wide and standard COFF outputs')
+    linker = llvm_tool('lld-link')
+    if linker:
+        compare_text(work, read, outputs, linker)
 
 
 if __name__ == '__main__':

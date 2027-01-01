@@ -88,14 +88,43 @@ advertised definition or a broken candidate symbol table fails the link.
 Clink preserves relative directory names from `ar P`, including spaces,
 leading `./` and repeated basenames. It identifies members by header
 offset and uses the full `archive(member)` spelling for private symbols,
-verbose selection and link diagnostics. Paths are labels only. Absolute
+verbose selection and link diagnostics. In regular archives these paths
+are labels only. Absolute
 names, empty or parent components, trailing spaces or dots (except
 intermediate `.`), backslashes, colons and control bytes are rejected.
 GNU and Windows long-name references must start at a record boundary.
-Thin archives remain unsupported.
 Each archive may contain up to 4,096 members with names up to 255 bytes
 and 1,048,576 index entries. The input byte budget includes the complete
 archives. Only selected members count toward the module limit.
+
+### GNU thin archives on AMD64
+
+```text
+ar rcsTP libs/libthin.a a/unit.obj b/unit.obj
+clink -v --no-undefined root.obj -Llibs -lthin -o merged.obj
+ar rcsT libs/wrapped.a normal.a
+clink --no-undefined root.obj libs/wrapped.a -o merged.obj
+```
+
+Clink resolves external references relative to the directory containing
+the thin archive. Absolute paths remain absolute. Intermediate `..`
+components can reach a sibling directory within the volume. All proxy
+paths are checked for conflicts with the output before opening any
+external file, including unused references. Self references are rejected.
+
+With a GNU `/` or `/SYM64/` index, Clink opens only the files required
+to resolve relocations. Without an index, it reads all referenced files
+to build a transient symbol table. The current external file size takes
+precedence over the size recorded by ar. External data counts toward the
+64 MiB input limit. Within each thin archive, multiple references to a
+file share a snapshot.
+
+A `/nameOffset:headerOffset` proxy selects an object from an ordinary
+external archive. Clink checks the header boundary and uses
+`thin.a(normal.a(member.obj))` in diagnostics and private labels.
+Recursive thin containers are unsupported. Refresh the index with ranlib
+when symbols change. Rebuild the thin archive if the containing library
+moves any referenced member header.
 
 ## Object handling
 
@@ -167,6 +196,9 @@ data section over 9 MiB, high symbol and section indices, mixed COFF
 formats, cross-object references and failure protection. It also follows
 AMD64 objects through `ar rPcS`, ranlib, objcopy symbol renaming and
 strip, checking path preservation, duplicate providers and relocations.
+The same test links thin archives made by the guest ar and, if available,
+by `llvm-ar`. It covers absent dormant objects, changed file sizes,
+nested ordinary archives and output protection.
 Set `LLVM_BIN` to run additional host checks with `llvm-readobj` and
 compare the final AMD64 code with a direct link using `lld-link`.
 

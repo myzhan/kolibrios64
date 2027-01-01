@@ -715,6 +715,18 @@ static int same_path(const char *a,const char *b) {
     static char src[4096],dst[4096];
     return !normalize(a,src) || !normalize(b,dst) || same(src,dst);
 }
+// Keep snapshots at stable addresses through the final relocation pass.
+// A thin archive's size field can predate a rebuild of the object.
+static const byte *snapshot(const char *path,unsigned *size) {
+    uint64_t info[5];
+    if(clink_mutate(34,path,(long)info,sizeof info) || (info[0]&16) ||
+       info[4]>INPUT-in_used) return 0;
+    *size=info[4];
+    byte *p=inputs+in_used;
+    if(load_bounded(path,p,*size)!=*size) return 0;
+    in_used+=*size;
+    return p;
+}
 static int publish(const char *path) {
     if(clink_mutate(6,path,0,0)) return 0;
     for(unsigned pos=0;pos<out_used;) {
@@ -741,11 +753,26 @@ typedef struct {
     Entry *items;
     unsigned *slots,mask,count;
 } Index;
+typedef struct Member Member;
 typedef struct {
+    char path[4096];
+    const byte *data;
+    unsigned size,parsed;
+    Member *proxies;
+} ThinFile;
+struct Member {
     const char *name;
     const byte *data;
     unsigned len,offset,size,selected;
-} Member;
+    ThinFile *file;
+    Member *next;
+    const char *inner;
+    unsigned inner_len,origin;
+};
+typedef struct {
+    const byte *map,*second;
+    unsigned count,map_size,second_size,width,bsd;
+} Directory;
 static Member *members;
 static Index symbols,library;
 static char (*labels)[4096];
@@ -835,14 +862,14 @@ static unsigned directory_word(const byte *p,unsigned width,int little) {
     if(width==8 && be32(p)) return ~0u;
     return be32(p+width-4);
 }
-static unsigned member_number(unsigned pos,unsigned count) {
+static unsigned member_number(const Member *list,unsigned pos,unsigned count) {
     unsigned lo=0,hi=count;
     while(lo<hi) {
         unsigned mid=(lo+hi)/2;
-        if(members[mid].offset<pos) lo=mid+1;
+        if(list[mid].offset<pos) lo=mid+1;
         else hi=mid;
     }
-    return lo<count && members[lo].offset==pos?lo+1:0;
+    return lo<count && list[lo].offset==pos?lo+1:0;
 }
 static void start_directory(unsigned n) {
     library.mask=table_mask(n);
@@ -858,7 +885,12 @@ static int provide(const char *name,unsigned len,unsigned owner) {
 }
 static int archive_error(const char *reason,const char *path,const Member *m,const Entry *need) {
     print("clink: "); print(reason); print(": "); print(path);
-    if(m) { print("("); print_name(m->name,m->len); print(")"); }
+    if(m) {
+        print("("); print_name(m->name,m->len);
+        if(m->inner) { print("("); print_name(m->inner,m->inner_len); print(")"); }
+        else if(m->origin) { print(":"); print_num(m->origin); }
+        print(")");
+    }
     if(need) { print(" for "); print_name(need->name,need->len); }
     print("\n");
     return 0;
@@ -875,7 +907,7 @@ static int scan_directory(const char *path,unsigned count,unsigned size) {
         if(a->size<2) continue;
         unsigned cpu=u16(p);
         if(!cpu && a->size>=8 && u16(p+2)==65535 && u16(p+4)==2) cpu=u16(p+6);
-        if((cpu!=COFF_AMD64 && cpu!=COFF_I386) || (machine && cpu!=machine)) continue;
+        if((cpu!=COFF_AMD64 && (a->file || cpu!=COFF_I386)) || (machine && cpu!=machine)) continue;
         Module m;
         unsigned n=module_header(&m,p,a->size);
         if(!n) return archive_error("invalid archive member",path,a,0);
@@ -907,7 +939,7 @@ static int bsd_directory(const byte *p,unsigned size,unsigned w,unsigned count,i
     start_directory(bytes/(2*w));
     for(unsigned i=0;i<bytes;i+=2*w) {
         unsigned at=directory_word(p+w+i,w,little);
-        unsigned owner=member_number(directory_word(p+2*w+i,w,little),count);
+        unsigned owner=member_number(members,directory_word(p+2*w+i,w,little),count);
         if(at>=len || (at && strings[at-1])) return 0;
         unsigned left=len-at;
         if(!provide(strings+at,bounded(strings+at,left>4096?4096:left),owner)) return 0;
@@ -922,7 +954,7 @@ static int read_directory(const byte *p,unsigned size,unsigned width,unsigned co
     start_directory(n);
     unsigned at=width*(n+1);
     for(unsigned i=0;i<n;i++) {
-        unsigned owner=member_number(directory_word(p+width*(i+1),width,0),count);
+        unsigned owner=member_number(members,directory_word(p+width*(i+1),width,0),count);
         const char *name=(const char *)p+at;
         unsigned len=bounded(name,size-at);
         if(len==size-at || !provide(name,len,owner)) return 0;
@@ -953,18 +985,19 @@ static unsigned bsd_width(const char *name,unsigned n) {
     if(n==12 && equal_bytes(name,"__.SYMDEF_64",12)) return 8;
     return 0;
 }
-// Match objcopy's archive path policy. These are labels only: do not
-// resolve them against the filesystem or drop a directory or "./".
-static int member_name(const byte *s,unsigned n) {
+// Regular members are labels only. GNU thin references may be absolute
+// or climb to a sibling directory, subject to the volume root check.
+static int member_name(const byte *s,unsigned n,int thin) {
     if(!n || n>255 || s[n-1]=='/') return 0;
-    for(unsigned i=0;i<n;) {
+    for(unsigned i=thin && s[0]=='/';i<n;) {
         unsigned begin=i;
         while(i<n && s[i]!='/') {
             if(s[i]<32 || s[i]==127 || s[i]=='\\' || s[i]==':') return 0;
             i++;
         }
         if(i==begin || s[i-1]==' ') return 0;
-        if(s[i-1]=='.' && !(i<n && i==begin+1)) return 0;
+        if(s[i-1]=='.' && !(i<n && (i==begin+1 ||
+           (thin && i==begin+2 && s[begin]=='.')))) return 0;
         i++;
     }
     return 1;
@@ -972,31 +1005,42 @@ static int member_name(const byte *s,unsigned n) {
 // Validate the entire // table, including unused entries. GNU records
 // end in "/\n", Windows records in NUL. An alignment byte is never a
 // valid record, even if the producer counted it in the section size.
-static int long_names(const byte *data,unsigned *bytes,byte *end) {
+static int long_names(const byte *data,unsigned *bytes,byte *end,int thin) {
     unsigned n=*bytes;
     *end='\n';
     for(unsigned i=0;i<n && data[i]!='\n';i++)
         if(!data[i]) { *end=0; break; }
+    if(thin && !*end) return 0;
     for(unsigned i=0;i<n;) {
         if(i+1==n && (data[i]==*end || data[i]=='\n')) { *bytes=i; break; }
         unsigned start=i;
         while(i<n && data[i]!=*end) i++;
         if(i==n || i==start || (*end && data[i-1]!='/') ||
-           !member_name(data+start,i-start-(*end!=0))) return 0;
+           !member_name(data+start,i-start-(*end!=0),thin)) return 0;
         i++;
     }
     return 1;
 }
-static int read_archive(const char *path,const byte *file,unsigned size) {
+// One pass over the container, without opening external files or
+// changing either symbol index. This also locates the true member
+// boundaries for /nameOffset:headerOffset in an ordinary archive.
+static int parse_archive(const char *path,const byte *file,unsigned size,int thin,
+                         Member *list,Directory *dir) {
     const byte *map=0,*second=0,*longs=0;
     byte end=0;
     unsigned count=0,map_size=0,second_size=0,long_size=0,width=4,bsd=0;
-    if(!init_archives() || !track_modules()) return 0;
     for(unsigned pos=8;pos<size;) {
         const byte *h=file+pos;
-        unsigned bytes;
-        if(size-pos<AR_HEADER || h[58]!=96 || h[59]!='\n' ||
-           !decimal(h+48,10,&bytes) || bytes+(bytes&1)>size-pos-AR_HEADER) return 0;
+        unsigned bytes=0;
+        if(size-pos<AR_HEADER || h[58]!=96 || h[59]!='\n') return 0;
+        int proxy=thin && h[0]=='/' && h[1]>='0' && h[1]<='9';
+        if(proxy) {
+            // Only a header is present, with no data or padding.
+            unsigned i=48;
+            while(i<58 && h[i]>='0' && h[i]<='9') i++;
+            if(i==48) return 0;
+            while(i<58) if(h[i++]!=' ') return 0;
+        } else if(!decimal(h+48,10,&bytes) || bytes+(bytes&1)>size-pos-AR_HEADER) return 0;
         const byte *data=h+AR_HEADER;
         if((bytes&1) && data[bytes]!='\n') return 0;
         unsigned len=16;
@@ -1007,18 +1051,19 @@ static int read_archive(const char *path,const byte *file,unsigned size) {
                 map=data; map_size=bytes;
                 if(len==7) width=8;
             } else {
-                if(!map || bsd || width!=4 || second || longs || count || len!=1) return 0;
+                if(thin || !map || bsd || width!=4 || second || longs || count || len!=1) return 0;
                 second=data; second_size=bytes;
             }
         } else if(len==2 && h[0]=='/' && h[1]=='/') {
             if(longs || bsd || count) return 0;
             longs=data; long_size=bytes;
-            if(!long_names(longs,&long_size,&end))
+            if(!long_names(longs,&long_size,&end,thin))
                 return archive_error("invalid archive name table",path,0,0);
         } else {
             if(count==AR_MEMBERS) return 0;
+            if(thin && !proxy) return archive_error("invalid thin header",path,0,0);
             const char *name=(const char *)h;
-            unsigned extra=0;
+            unsigned extra=0,origin=0;
             if(len>=3 && equal_bytes(name,"#1/",3)) {
                 if(longs || (map && !bsd) || !decimal(h+3,len-3,&extra) ||
                    !extra || extra>bytes || extra>272) return 0;
@@ -1026,8 +1071,12 @@ static int read_archive(const char *path,const byte *file,unsigned size) {
                 len=extra;
                 while(len && !name[len-1]) len--;
             } else if(h[0]=='/') {
-                unsigned start;
-                if(!decimal(h+1,len-1,&start) || start>=long_size ||
+                unsigned start,sep=1;
+                while(sep<len && h[sep]>='0' && h[sep]<='9') sep++;
+                if(sep<len && (!proxy || h[sep]!=':' ||
+                   !decimal(h+sep+1,len-sep-1,&origin) || origin<8 || (origin&1)))
+                    return archive_error("invalid archive member offset",path,0,0);
+                if(!decimal(h+1,sep-1,&start) || start>=long_size ||
                    (start && longs[start-1]!=end))
                     return archive_error("invalid archive name offset",path,0,0);
                 name=(const char *)longs+start;
@@ -1036,7 +1085,7 @@ static int read_archive(const char *path,const byte *file,unsigned size) {
                 if(!len || len==left) return archive_error("invalid archive name offset",path,0,0);
                 if(end) len--;
             } else if(h[len-1]=='/') len--;
-            if(!member_name((const byte *)name,len))
+            if(!member_name((const byte *)name,len,thin))
                 return archive_error("invalid archive member name",path,0,0);
             unsigned word=h[0]=='/'?0:bsd_width(name,len);
             if(word) {
@@ -1045,17 +1094,110 @@ static int read_archive(const char *path,const byte *file,unsigned size) {
                 width=word;
                 map=data+extra;
                 map_size=bytes-extra;
-            } else members[count++]=(Member){name,data+extra,len,pos,bytes-extra,0};
+            } else list[count++]=(Member){.name=name,.data=proxy?0:data+extra,
+                .len=len,.offset=pos,.size=bytes-extra,.origin=origin};
         }
         pos+=AR_HEADER+bytes+(bytes&1);
     }
-    if(!map) {
-        if(!scan_directory(path,count,size)) return 0;
-    } else if(bsd) {
-        if(!bsd_directory(map,map_size,width,count,1) &&
-           !bsd_directory(map,map_size,width,count,0))
+    *dir=(Directory){map,second,count,map_size,second_size,width,bsd};
+    return 1;
+}
+
+// Resolve and protect every external input, including dormant members.
+// Intern paths per archive so repeated proxies share a single snapshot.
+static ThinFile *thin_files;
+static unsigned thin_slots[2*AR_MEMBERS];
+static int bind_thin(const char *path,const char *out,unsigned count) {
+    static char base[4096],dest[4096],ref[4096],key[4096];
+    if(!normalize(path,base) || !normalize(out,dest)) return 0;
+    if(!thin_files) thin_files=workspace(AR_MEMBERS*sizeof *thin_files);
+    if(!thin_files) return 0;
+    unsigned prefix=length(base),files=0;
+    while(prefix && base[prefix-1]!='/') prefix--;
+    for(unsigned i=0;i<2*AR_MEMBERS;i++) thin_slots[i]=0;
+    for(unsigned i=0;i<count;i++) {
+        Member *m=members+i;
+        unsigned n=m->name[0]=='/'?0:prefix;
+        if(n+m->len>=sizeof ref) return archive_error("thin member path too long",path,m,0);
+        copy_bytes((byte *)ref,(const byte *)base,n);
+        copy_bytes((byte *)ref+n,(const byte *)m->name,m->len);
+        ref[n+m->len]=0;
+        if(!normalize(ref,key) || same(key,base))
+            return archive_error("invalid thin reference",path,m,0);
+        if(same(key,dest)) return archive_error("would overwrite thin member",path,m,0);
+        unsigned len=length(key);
+        for(unsigned h=name_hash(key,len);;h++) {
+            unsigned *slot=thin_slots+(h&(2*AR_MEMBERS-1));
+            if(!*slot) {
+                ThinFile *f=thin_files+files;
+                *slot=++files;
+                copy_bytes((byte *)f->path,(const byte *)key,len+1);
+                f->data=0;
+                f->parsed=0;
+                f->proxies=0;
+            }
+            ThinFile *f=thin_files+*slot-1;
+            if(!same(key,f->path)) continue;
+            m->file=f;
+            if(m->origin) { m->next=f->proxies; f->proxies=m; }
+            break;
+        }
+    }
+    return 1;
+}
+
+static int load_thin(const char *path,Member *m,const Entry *need) {
+    static Member *inner;
+    ThinFile *f=m->file;
+    if(!f->data) f->data=snapshot(f->path,&f->size);
+    if(!f->data) return archive_error("cannot read thin member",path,m,need);
+    if(!m->origin) {
+        m->data=f->data;
+        m->size=f->size;
+        if(m->size>=8 && (equal_bytes((const char *)m->data,"!<arch>\n",8) ||
+                          equal_bytes((const char *)m->data,"!<thin>\n",8)))
+            return archive_error("expected thin object",path,m,need);
+        return 1;
+    }
+    if(!f->parsed) {
+        Directory dir;
+        if(!inner) inner=workspace(AR_MEMBERS*sizeof *inner);
+        if(!inner || f->size<8 || !equal_bytes((const char *)f->data,"!<arch>\n",8) ||
+           !parse_archive(f->path,f->data,f->size,0,inner,&dir))
+            return archive_error("invalid thin container",path,m,need);
+        // Only pointers into the immutable snapshot survive this pass.
+        for(Member *p=f->proxies;p;p=p->next) {
+            unsigned owner=member_number(inner,p->origin,dir.count);
+            if(!owner) continue;
+            Member *a=inner+owner-1;
+            p->data=a->data; p->size=a->size;
+            p->inner=a->name; p->inner_len=a->len;
+        }
+        f->parsed=1;
+    }
+    if(!m->data) return archive_error("invalid thin member offset",path,m,need);
+    return 1;
+}
+
+static int read_archive(const char *path,const byte *file,unsigned size,int thin,const char *out) {
+    Directory d;
+    if(!init_archives() || !track_modules() ||
+       !parse_archive(path,file,size,thin,members,&d)) return 0;
+    if(thin && ((machine && machine!=COFF_AMD64) || !bind_thin(path,out,d.count))) return 0;
+    if(!d.map) {
+        if(thin) {
+            unsigned before=in_used;
+            for(unsigned i=0;i<d.count;i++) if(!load_thin(path,members+i,0)) return 0;
+            // Bound the transient index by actual object bytes, not by
+            // the much smaller table of proxy headers.
+            size=in_used-before;
+        }
+        if(!scan_directory(path,d.count,size)) return 0;
+    } else if(d.bsd) {
+        if(!bsd_directory(d.map,d.map_size,d.width,d.count,1) &&
+           !bsd_directory(d.map,d.map_size,d.width,d.count,0))
             return archive_error("invalid archive index",path,0,0);
-    } else if(!read_directory(map,map_size,width,count,second,second_size))
+    } else if(!read_directory(d.map,d.map_size,d.width,d.count,d.second,d.second_size))
         return archive_error("invalid archive index",path,0,0);
     for(unsigned i=0;i<symbols.count;i++) {
         Entry *need=symbols.items+i;
@@ -1065,14 +1207,22 @@ static int read_archive(const char *path,const byte *file,unsigned size) {
         Member *m=members+key->value-1;
         unsigned n=length(path);
         if(m->selected) return archive_error("stale archive index",path,m,need);
-        if(module_count==MAX_MODULES || n+m->len+3>4096) return 0;
+        if(thin && !load_thin(path,m,need)) return 0;
+        if(module_count==MAX_MODULES || n+m->len+3+(m->inner?m->inner_len+2:0)>4096) return 0;
         m->selected=1;
         char *label=labels[module_count];
         copy_bytes((byte *)label,(const byte *)path,n);
         label[n++]='(';
         copy_bytes((byte *)label+n,(const byte *)m->name,m->len);
-        label[n+m->len]=')';
-        label[n+m->len+1]=0;
+        n+=m->len;
+        if(m->inner) {
+            label[n++]='(';
+            copy_bytes((byte *)label+n,(const byte *)m->inner,m->inner_len);
+            n+=m->inner_len;
+            label[n++]=')';
+        }
+        label[n++]=')';
+        label[n]=0;
         if(!read_module(mods+module_count,label,m->data,m->size))
             return archive_error("invalid archive member",path,m,need);
         module_count++;
@@ -1106,15 +1256,12 @@ static const char *find_library(const char *arg) {
     }
     return 0;
 }
-static int read_input(const char *path,int archive_only) {
-    uint64_t info[5];
-    if(clink_mutate(34,path,(long)info,sizeof info) || (info[0]&16) ||
-       info[4]<8 || info[4]>INPUT-in_used) return 0;
-    unsigned size=info[4];
-    byte *p=inputs+in_used;
-    if(load_bounded(path,p,size)!=size) return 0;
-    in_used+=size;
-    if(equal_bytes((const char *)p,"!<arch>\n",8)) return read_archive(path,p,size);
+static int read_input(const char *path,int archive_only,const char *out) {
+    unsigned size;
+    const byte *p=snapshot(path,&size);
+    if(!p || size<8) return 0;
+    if(equal_bytes((const char *)p,"!<arch>\n",8)) return read_archive(path,p,size,0,out);
+    if(equal_bytes((const char *)p,"!<thin>\n",8)) return read_archive(path,p,size,1,out);
     if(archive_only || module_count==MAX_MODULES ||
        !read_module(mods+module_count,path,p,size)) return 0;
     module_count++;
@@ -1126,6 +1273,7 @@ static int usage(void) {
     print("Usage: clink [-o output.obj] [-v|--verbose] [--no-undefined] file.obj ...\n"
           "Link i386 or AMD64 COFF and BigObj inputs for one machine.\n"
           "Search GNU, BSD and Windows archives in command order.\n"
+          "GNU thin archives can refer to external AMD64 objects.\n"
           "-L dir  -lname (libname.a)  -l:filename (exact library name)\n"
           "--no-undefined diagnoses unresolved relocations before writing.\n"
           "Default output: a.out.obj\n");
@@ -1168,7 +1316,7 @@ int tool_main(const char *args) {
     if(!inputs || !result || !regions || !parts) { print("clink: out of memory\n"); return 1; }
     for(unsigned i=0;i<count;i++) {
         const char *path=library_arg[i]?find_library(paths[i]):paths[i];
-        if(!path || same_path(out,path) || !read_input(path,library_arg[i])) {
+        if(!path || same_path(out,path) || !read_input(path,library_arg[i],out)) {
             print("clink: invalid input or output conflict: "); print(paths[i]); print("\n");
             return 1;
         }
