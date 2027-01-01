@@ -55,8 +55,8 @@ def replace_once(text, old, new):
 def library(text):
     before_dump = '    if (cmd.DumpOptions && !(cmd.LibraryOptions & CMDL_LIBRARY_EXTRACTMEM))'
     text = replace_once(text, before_dump, '''
-    if (FileType==FILETYPE_LIBRARY && !ObjArchive(*this).valid()) {
-        err.submit(2500);
+    if (FileType==FILETYPE_LIBRARY && !ObjArchive(*this).prepare(*this)) {
+        if (!err.Number()) err.submit(2500);
         return;
     }
 ''' + before_dump)
@@ -167,6 +167,9 @@ def patch_unit(name, text):
         return replace_once(text, '   {2600, 2,', '''   {2508, 2, "Cannot preserve COFF import or reference while renaming %s"},
    {2509, 2, "COFF import name conflicts with another definition: %s"},
    {2510, 2, "Invalid or overlong archive member name: %s"},
+   {2511, 2, "Cannot read valid x86-64 thin archive member: %s"},
+   {2512, 2, "Conflicting thin archive output: %s"},
+   {2513, 2, "Invalid thin archive member offset %u in %s"},
    {2600, 2,''')
     if name == 'cmdline.cpp':
         # -lib defaults to basenames of disk files. An explicit
@@ -226,6 +229,8 @@ def patch_unit(name, text):
             }
             COF2COF();''')
     if name == 'containers.cpp':
+        text = replace_once(text, 'if (strncmp(Buf(),"!<arch>",7) == 0)',
+                            'if (strncmp(Buf(),"!<arch>",7) == 0 || strncmp(Buf(),"!<thin>",7) == 0)')
         text = replace_once(text, 'static char name[MAXFILENAMELENGTH+8];',
                             '''static char paths[2][MAXFILENAMELENGTH+8];
     char *name=paths[!!(FileType & (FILETYPE_LIBRARY|FILETYPE_OMFLIBRARY))];''')

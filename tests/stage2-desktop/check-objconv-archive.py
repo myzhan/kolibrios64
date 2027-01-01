@@ -176,9 +176,102 @@ def verify_paths(work, read, llvm, logs):
     for path, names in (('/rep.a', ['dup/x.o']*2), ('/dotted.a', ['v1.2/x.y.o', 'v1.2/query.o'])):
         files, _ = archive['inspect'](read(path))
         assert [n for n, _ in files] == names
-    if llvm and (llvm/'lld-link').is_file():
-        clink['compare_text'](work, read, ('merged', 'twice'), llvm/'lld-link')
     print('PASS AR P, OBJCOPY, ELF64/COFF archive round trips, KTCC and CLINK, exact member editing')
+
+
+def thin_cases(work, inputs, cases, llvm):
+    proxy = clink['thin_fixture']
+    a, b, c = (n.removeprefix('./') for n in PATHS)
+    refs = [('../'+n, '') for n in (a, b, c)]
+    # Ignore the stale file sizes and index spellings. Check offsets
+    # against the thin headers, then index the current object bytes.
+    inputs['libs/wide.a'] = proxy(refs, [('old', 1)], wide=True)
+    inputs['self.a'] = proxy([('./sELf.a', '')])
+    inputs['malformed.obj'] = bytes(80)
+    link = '!/SYS/DEVELOP/CLINK --no-undefined /root.obj '
+    ar = '!/SYS/DEVELOP/AR '
+    cases.extend([
+        (ar+f'rcsTP /libs/coff.a {a} "{b}" {c}', 0),
+        (NATIVE+'-dh /libs/coff.a', 0),
+        (NATIVE+'-felf64 -nr:leaf:base /libs/coff.a /fromthin.a', 0),
+        ('/caller.c /fromthin.a -o /stand.bin', 0),
+        (NATIVE+'-fcoff64 /fromthin.a /fromthin.lib', 0),
+        (link+'/fromthin.lib -o /fromthin.obj', 0),
+        (NATIVE+'-felf64 /libs/wide.a /oldmap.a', 0),
+        (NATIVE+f'-felf64 /{a} /a/unit.o', 0),
+        (NATIVE+f'-felf64 "/{b}" "/b/sub dir/unit.o"', 0),
+        (ar+'rcSTP /libs/elf.a /a/unit.o "b/sub dir/unit.o"', 0),
+        (NATIVE+'-fcoff64 /libs/elf.a /converted.lib', 0),
+        (link+'/converted.lib -o /thinelf.obj', 0),
+        (ar+'rcTP /libs/nested.a /path.a', 0),
+        (NATIVE+'-fcoff64 /libs/nested.a /inner.lib', 0),
+        (link+'/inner.lib -o /nested.obj', 0),
+        (ar+'qcTP /libs/dup.a /repeat.lib', 0),
+        (NATIVE+'-felf64 /libs/dup.a /thindup.a', 0),
+        (ar+'rcTP /libs/wrapped.a /direct.lib', 0),
+        (NATIVE+'-felf64 -nr:linkptr:exposed /libs/wrapped.a /thinhigh.a', 0),
+        (NATIVE+'-lx:a/unit.obj:/direct.obj /libs/coff.a', 0),
+        (NATIVE+'-lx /libs/coff.a', None),
+        (NATIVE+'-lx:a/unit.obj:/guard.a -lx:shadow/unit.obj:/a/./UNIT.OBJ /libs/coff.a', None),
+        (NATIVE+'-felf64 /libs/coff.a /libs/../SHADOW/unit.obj', None),
+        (NATIVE+'-felf64 /libs/coff.a /libs/./COFF.A', None),
+        (NATIVE+'-fcoff64 /libs/nested.a /./PATH.A', None),
+        (NATIVE+'-felf64 /self.a /guard.a', None),
+    ])
+    if llvm:
+        (work/'libs').mkdir()
+        for name in (a, b, c):
+            source = work/name
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_bytes(inputs[name])
+        subprocess.run([llvm/'llvm-ar', '--format=gnu', 'rcsT', 'libs/host.a', a, b, c],
+                       cwd=work, check=True)
+        host = (work/'libs/host.a').read_bytes()
+        assert host.startswith(b'!<thin>\n') and b'../a/unit.obj/\n' in host
+        inputs['libs/host.a'] = host
+        cases.append((NATIVE+'-felf64 /libs/host.a /host.a', 0))
+    invalid = [
+        proxy([(a, ''), ('absent.obj', '')]), proxy([('malformed.obj', '')]),
+        proxy([('a/unit.obj', ':8')]), proxy([('path.a', ':8')]),
+        proxy([('path.a', ':70')]), proxy([('libs/nested.a', ':8')]),
+        proxy([('path.a', ':9')]), proxy([('path.a', ':')]),
+        proxy([(a, '')], [('leaf', 2)]), proxy([('../above.obj', '')]),
+        proxy([(a, '')]).replace(b'/0 ', b'/1 '), proxy([(a, '')])[:-1],
+        b'!<thin>\n'+member('inline.obj/', inputs[a]),
+    ]
+    for i, raw in enumerate(invalid):
+        inputs[f'proxy{i}.a'] = raw
+        cases.append((NATIVE+f'-felf64 /proxy{i}.a /guard.a', None))
+
+
+def verify_thin(work, inputs, read, llvm, logs):
+    labels = [n.removeprefix('./') for n in PATHS]
+    dump = logs[NATIVE+'-dh /libs/coff.a']
+    assert b'GNU thin archive: /libs/coff.a' in dump and b'Symbol index 1, "/"' in dump
+    for name in labels:
+        assert read('/'+name) == inputs[name]
+        assert ('Member '+name).encode() in dump
+    assert read('/direct.obj') == inputs[labels[0]]
+    assert read('/libs/coff.a').startswith(b'!<thin>\n')
+    assert read('/stand.bin').startswith(b'K64APP01')
+    for path, base in (('/fromthin.a', 'base'), ('/oldmap.a', 'leaf'), ('/host.a', 'leaf')):
+        if path=='/host.a' and not llvm:
+            continue
+        files, symbols = archive['inspect'](read(path))
+        names = [n[:-2] for n in labels]
+        assert [n for n, _ in files] == names
+        assert symbols == list(zip([base, 'need', 'need'], names)), symbols
+    for path, names, keys in (('/fromthin.lib', labels, ['base','need','need']),
+                              ('/converted.lib', labels[:2], ['leaf','need']),
+                              ('/inner.lib', PATHS, ['base','need','need'])):
+        files, pairs = windows(read(path))
+        assert [n for n, _ in files] == names and pairs == list(zip(keys, names))
+    assert archive['inspect'](read('/thinhigh.a')) == archive['inspect'](read('/lib/libone.a'))
+    assert archive['inspect'](read('/thindup.a')) == archive['inspect'](read('/rep.a'))
+    if llvm and (llvm/'lld-link').is_file():
+        clink['compare_text'](work, read, ('merged', 'twice', 'fromthin', 'thinelf', 'nested'),
+                              llvm/'lld-link')
+    print('PASS thin AMD64/ELF64 materialization, nested archives, changed sizes and protected external files')
 
 
 def broken():
@@ -279,6 +372,7 @@ def check(work, bin_dir, require):
         (CONV+'-felf64 /bsd.lib /bsd.a', 0),
     ]
     paths(inputs, cases)
+    thin_cases(work, inputs, cases, llvm)
     for i, bad in enumerate(broken()):
         inputs[f'bad{i}.lib'] = bad
         cases.append((CONV+f'-felf64 /bad{i}.lib /guard.a', None))
@@ -293,7 +387,9 @@ def check(work, bin_dir, require):
         assert ok, (cmd, status, log[:400])
     read = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True).read
     assert read('/guard.a')==b'original' and read('/'+LONG+'.obj')==source
-    verify_paths(work, read, llvm, {cmd: log for (cmd, _), (_, log) in zip(cases, results, strict=True)})
+    logs = {cmd: log for (cmd, _), (_, log) in zip(cases, results, strict=True)}
+    verify_paths(work, read, llvm, logs)
+    verify_thin(work, inputs, read, llvm, logs)
     print('PASS Objconv LIB to GNU ar to LIB to GNU ar, KTCC lazy cross-member links and execution')
     print(f'PASS {sum(expected is None for _, expected in cases)} invalid archives and operations rejected without replacing output')
     verify(work, read, llvm, source)

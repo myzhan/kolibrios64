@@ -438,6 +438,11 @@ class ObjWideElf : private ObjWideInput {
     }
 
 public:
+    bool validate(const char *p,uint32 bytes) {
+        file=p;
+        size=bytes;
+        return read();
+    }
     // Mixed import libraries can contain callers of the short members.
     // Change only symbol spellings, keeping the original section, auxiliary
     // and relocation indices. Old string offsets may be shared by sections.

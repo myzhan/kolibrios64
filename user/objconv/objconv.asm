@@ -9,6 +9,10 @@ obj_call:
         mov     rsi,rdx
         mov     rdx,rcx
         mov     r10,r8
+        ; The C wrapper supplies four arguments. GET_BDFE reads R9
+        ; as its name encoding even for a header-only query.
+        xor     r8d,r8d
+        xor     r9d,r9d
         syscall
         ret
 

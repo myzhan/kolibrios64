@@ -41,7 +41,7 @@ class ObjWideCoff : private ObjWideInput {
         return s.sh_type==SHT_STRTAB && s.sh_size && !file[s.sh_offset] &&
                !file[s.sh_offset+s.sh_size-1];
     }
-    bool read() {
+    bool read(bool archiveMember=false) {
         if (size<64 || size>limit) return false;
         Elf64_Ehdr eh;
         memcpy(&eh,file,64);
@@ -51,7 +51,12 @@ class ObjWideCoff : private ObjWideInput {
             eh.e_shnum>=reserved) return false;
         start=uint32(eh.e_shoff);
         Elf64_Shdr zero=section(0);
-        if (zero.sh_type || zero.sh_name || zero.sh_flags || zero.sh_offset ||
+        // The original Objconv COF2ELF writer leaves the offset of its
+        // empty SHT_NULL at the end of the ELF header. The ordinary
+        // converter ignores it. Keep extended index validation strict.
+        bool legacy=archiveMember && eh.e_shnum && eh.e_shnum<=32767 &&
+                    eh.e_shstrndx!=uint16(SHN_XINDEX) && zero.sh_offset==64;
+        if (zero.sh_type || zero.sh_name || zero.sh_flags || (zero.sh_offset && !legacy) ||
             zero.sh_addr || zero.sh_info || zero.sh_entsize || zero.sh_addralign) return false;
         n=eh.e_shnum;
         if (n?zero.sh_size!=0:zero.sh_size<reserved || zero.sh_size>(size-start)/64) return false;
@@ -367,6 +372,11 @@ class ObjWideCoff : private ObjWideInput {
     }
 
 public:
+    bool validate(const char *p,uint32 bytes) {
+        file=p;
+        size=bytes;
+        return read(true);
+    }
     bool publicNames(CFileBuffer &input,ObjArchiveIndex &out) {
         file=input.Buf();
         size=input.GetDataSize();

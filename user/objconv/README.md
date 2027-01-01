@@ -78,7 +78,7 @@ Windows libraries also get the sorted little-endian directory. The
 reader understands GNU 32- and 64-bit directories, Windows linker members,
 GNU and Windows long names, and BSD inline names. Directory offsets and
 member boundaries are checked before conversion, including either byte
-order of BSD ranlib maps. Thin and nested archives are unsupported.
+order of BSD ranlib maps.
 
 ELF64 and AMD64 COFF conversion preserves relative member paths from
 `ar P`, including spaces, leading `./` and repeated basenames. Only the
@@ -108,6 +108,41 @@ The archive test checks long names, both Windows indices and a KTCC
 client whose reference requires loading an earlier archive member.
 It also passes converted libraries to Clink and compares the resulting
 AMD64 code with a direct link using LLVM's `lld-link` when available.
+
+### GNU thin archives
+
+```
+ar rcsTP libs/objects.a a/unit.obj b/unit.obj
+objconv -dh libs/objects.a
+objconv -felf64 libs/objects.a objects.a
+objconv -lx:a/unit.obj:chosen.obj libs/objects.a
+ar rcST libs/refs.a a/unit.o b/unit.o
+objconv -fcoff64 libs/refs.a objects.lib
+```
+
+Objconv reads external AMD64 COFF, BigObj and x86-64 ELF relocatable
+objects and writes an ordinary self-contained library. It checks GNU
+`/` and `/SYM64/` offsets against the proxy headers and rebuilds the
+output indices from the current definitions. An input index is optional.
+A `/nameOffset:headerOffset` proxy can select a member of an ordinary
+library. Recursive thin references are unsupported.
+
+External paths resolve relative to the containing archive, with
+absolute paths and intermediate `..` components allowed within the
+volume. Safe relative names retain their spelling. For other references
+Objconv collapses dot components and drops leading root and parent
+components. For example, `../a/unit.obj` becomes `a/unit.obj`. A nested
+member retains its name inside the ordinary library. Use the labels shown
+by `-dh` for member selection.
+
+All external inputs must be present, including during selective
+extraction. Each distinct file is read once using its current size.
+Archive and extraction outputs that alias the input archive or any
+referenced file are rejected. The thin library and each referenced
+archive can have up to 4,096 members. The combined thin file and external
+snapshots are limited to 64 MiB, as is the materialized input archive.
+
+### Windows imports
 
 Windows libraries can contain short COFF imports alongside ordinary
 objects and BigObj v2. Use `-dh` to list member exports and the DLL,
