@@ -2379,7 +2379,23 @@ and checks for output collisions.
 Use `.include "file.inc"` to insert assembly source. The search order
 matches `.incbin`. The assembler tracks nested inputs for dependency and
 output checks. A raw `.s` file can include assembly without running CPP.
-Token replay inside `.rept` cannot open another file.
+Nested .rept, .irp and .irpc blocks may themselves use .include.
+
+AS and both forms of KTCC assembly support .macro/.endm with positional
+and named arguments, defaults, :req, a trailing :vararg, and .purgem.
+Use \@ for a unique invocation number, \+ for the invocation count of
+this macro and \() between a parameter and an identifier suffix.
+.exitm also leaves a nested repeat. String conditions include .ifb,
+.ifnb, .ifc and .ifnc. Definitions last for the translation unit.
+Expansion depth is limited to 32 and each macro has up to 64 parameters.
+The GNU alternate macro syntax is still unsupported.
+
+    .macro accumulate source:req, times=1
+        .rept \times
+            addl \source, %eax
+        .endr
+    .endm
+    accumulate 8(%r12,%r13,4), times=2
 
 Assembly expressions and absolute symbol values are 64 bits. `.set`,
 `.equ` and `=` assign constants or alias labels whose sections are already

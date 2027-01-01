@@ -1067,6 +1067,7 @@ static int tcc_compile(TCCState *s1)
     free_defines(define_start);
 
     gen_inline_functions();
+    asm_macro_clear(s1);
 
     sym_pop(&global_stack, NULL);
     sym_pop(&local_stack, NULL);
@@ -1354,6 +1355,7 @@ LIBTCCAPI void tcc_delete(TCCState *s1)
 {
     int i;
     int bench = s1->do_bench;
+    asm_macro_clear(s1);
 
     tcc_cleanup();
 

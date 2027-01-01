@@ -20,6 +20,132 @@ def check(work, bin_dir):
         SDK+'BOOT.TXT', SDK+'LIB/LIBC.A', '/PROGRAMS/AR.BIN', '/PROGRAMS/AS.BIN',
         '/PROGRAMS/LD.BIN', '/SYS/DEVELOP/AS', '/SYS/DEVELOP/LD', '/SYS/DEVELOP/LD-NEW')}
     inputs = {
+        'macros.s': r'''.include "macros.inc"
+.text
+.globl total
+total:
+    pushq %r12
+    movl $0,%eax
+    leaq array(%rip),%r12
+    movl $1,%r13d
+    accumulate (%r12)
+    accumulate 0(%r12,%r13,4), times=2
+    .irp n,3,4
+        .rept 2
+            .rept 2
+                addl $\n,%eax
+            .endr
+        .endr
+    .endr
+    skip
+    optional
+    optional 42,word
+    bundle
+    inside
+    .purgem inside
+    popq %r12
+    ret
+.data
+array: .long 4,5
+.globl bytes
+bytes:
+.irpc digit,"123"
+    .byte \digit
+.endr
+extras 4,5,6
+named test,hello
+named test,bye
+.purgem extras
+.macro extras a
+.byte \a
+.endm
+extras 9
+.if 0
+.macro omitted x
+    .error "not expanded: \x"
+.endm
+.endif
+''',
+        'macros.inc': r'''.macro accumulate source:req, times=1
+.Lstart\@:
+.rept \times
+    addl \source,%eax
+.endr
+.endm
+.macro extras args:vararg
+.byte \args
+.endm
+.macro named prefix, text
+\prefix\()_\@:
+.byte \+
+.asciz "\text"
+.endm
+.macro optional value,kind
+.ifb \value
+    .exitm
+.endif
+.ifnb \kind
+    .ifnc "\kind","word"
+        .error "unexpected operand"
+    .endif
+    .ifc \kind,word
+        cmpl $\value,%eax
+        je 1f
+        movl $0,%eax
+1:
+    .else
+        .error "comparison failed"
+    .endif
+.endif
+.endm
+.macro bundle
+    .macro inside
+        .include "noop.inc"
+    .endm
+.endm
+.macro skip
+    .rept 2
+        .if 1
+            .exitm
+        .endif
+    .endr
+    .error "exitm did not leave the macro"
+.endm
+''',
+        'macmain.c': r'''extern int total(void);
+extern unsigned char bytes[];
+static const unsigned char expected[]={1,2,3,4,5,6,0,'h','e','l','l','o',0,1,'b','y','e',0,9};
+__asm__(".macro inline_add n:req\n addl $\\n,%eax\n.endm\n");
+int main(void) {
+    int n=total();
+    if(n!=42) return 1;
+    for(unsigned i=0;i<sizeof(expected);i++) if(bytes[i]!=expected[i]) return 2;
+    __asm__("inline_add 3":"+a"(n));
+    return n==45 ? 42 : 3;
+}
+''',
+        'macro.S': r'''#define INC(v) addl $v,%eax
+.macro add_value amt:req
+ INC(\amt)
+.endm
+.globl answer
+answer:
+ movl $0,%eax
+ add_value AMOUNT
+ ret
+''',
+        'arity.s': '.macro need x:req\n.byte \\x\n.endm\nneed\n',
+        'recurse.s': '.macro recursive\nrecursive\n.endm\nrecursive\n',
+        'purged.s': '.macro item\n.endm\n.purgem item\nitem\n',
+        'double.s': '.macro item\n.endm\n.macro item\n.endm\n',
+        'unused.s': '.macro bad\n.byte 1\n',
+        'exiting.s': '.exitm\n',
+        'nested.s': '.rept 2\n.rept 3\n.byte 1\n.endr\n',
+        'noop.inc': 'addl $0,%eax\n',
+        'badkey.s': '.macro m x\n.endm\nm typo=42\n',
+        'again.s': '.macro m x\n.endm\nm x=1,x=2\n',
+        'arg.s': '.macro m x\n.endm\nm (1,2\n',
+        'outer.s': '.macro m x\n.endm\nm 1,2\n',
         'entry': '.text\n.globl entry\nentry:\n call answer\n ret\n',
         'answer.s': '.text\n.globl answer\nanswer:\n mov $42,%eax\n ret\n',
         'main.c': 'extern int answer(void); int main(void){return answer();}\n',
@@ -122,7 +248,7 @@ int main(void) {
         'embed.c': '__asm__(".data\\n.incbin \\"/font.dat\\"\\n.text");\n',
     }
     def location(name):
-        return ('/inc/' if name in ('defs.inc','high.inc') else '/')+name
+        return ('/inc/' if name in ('defs.inc','high.inc','macros.inc','noop.inc') else '/')+name
     for name, src in inputs.items():
         (work/name).write_text(src)
         extra[location(name)] = work/name
@@ -193,6 +319,22 @@ int main(void) {
     add(asm+'/cond.s -o /expr.o', 1, b'missing .endif')
     add(asm+'/extra.s -o /expr.o', 1, b'branch after .else')
     add(asm+'/stop.s -o /expr.o', 1, b'this branch failed')
+    add(asm+'-I/inc --MD /macros.d /macros.s -o /macros.o')
+    add('-Werror -c /macmain.c -o /macmain.o')
+    add(ld+'/macmain.o /macros.o -o /macrun')
+    add('!/macrun', 42)
+    add(asm+'-DAMOUNT=42 /macro.S -o /ppm.o')
+    add(ld+'/main.o /ppm.o -o /ppm')
+    add('!/ppm', 42)
+    for src, error in [('arity', 'missing required macro argument'),
+                       ('recurse', 'expansion nesting too deep'), ('purged', 'unknown opcode'),
+                       ('double', 'duplicate assembler macro'), ('unused', 'missing .endm'),
+                       ('exiting', '.exitm outside'), ('nested', 'missing .endr'),
+                       ('badkey', 'unknown macro parameter'), ('again', 'repeated macro arguments'),
+                       ('arg', 'unbalanced assembler argument'), ('outer', 'too many')]:
+        add(asm+f'/{src}.s -o /macros.o', 1, error.encode())
+    add(ld+'/macmain.o /macros.o -o /intact')
+    add('!/intact', 42)
     for tool in ('as', 'ld'):
         add(f'-D{tool.upper()}_FRONTEND @{SDK.lower()}boot.txt -o /{tool}')
     add('!/as /answer.s -o /guest.o')
@@ -204,6 +346,9 @@ int main(void) {
     add('!/as -I/inc /expr.s -o /again.o')
     add('!/ld /ptr.o /again.o -o /again')
     add('!/again', 42)
+    add('!/as -I/inc /macros.s -o /replay.o')
+    add('!/ld /macmain.o /replay.o -o /replay')
+    add('!/replay', 42)
     results = suite['run_batch'](work, bin_dir, extra, [c[0] for c in commands],
                                  stdin=[c[-1] for c in commands], memory=384)
     for (cmd, expected, marker, _), (rc, log) in zip(commands, results, strict=True):
@@ -238,6 +383,10 @@ int main(void) {
     assert (0x123456788).to_bytes(8, 'little') in fs.read('/RAW.O')
     deps = fs.read('/EXPR.D').lower()
     assert b'/inc/defs.inc' in deps and b'/inc/high.inc' in deps and b'must-not-open' not in deps
+    deps = fs.read('/MACROS.D').lower()
+    assert b'/inc/macros.inc' in deps and b'/inc/noop.inc' in deps
+    assert fs.read('/MACROS.O') == fs.read('/REPLAY.O')
+    print('PASS .macro arguments, scoped labels, inline asm, CPP, nested iteration and diagnostics')
     print('PASS nested .include, assembler conditionals, aliases and ELF64 .quad relocations')
     print('PASS LD binary assets, AS .incbin with include paths and dependencies, C inline assembly')
     print('PASS standalone and guest-built AS/LD, ELF64, archive groups, scripts, stdin,')

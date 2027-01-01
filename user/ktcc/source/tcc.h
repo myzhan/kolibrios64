@@ -853,6 +853,8 @@ struct TCCState {
     Section *symtab;
     /* tiny assembler state */
     Sym *asm_labels;
+    struct AsmMacro *asm_macros;
+    unsigned asm_serial, asm_depth, asm_calls, asm_leaving;
 
 #if defined (TCC_TARGET_PE) || defined (TCC_TARGET_MEOS)
     /* PE info */

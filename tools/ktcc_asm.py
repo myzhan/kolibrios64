@@ -1,7 +1,10 @@
 """K64 changes to the original TinyCC assembler, shared by all three drivers."""
 
+from pathlib import Path
+
 DIRECTIVES = ('include', 'set', 'equ', 'equiv', 'if', 'ifeq', 'ifne', 'iflt', 'ifle',
-              'ifgt', 'ifge', 'ifdef', 'ifndef', 'elseif', 'else', 'endif', 'error')
+              'ifgt', 'ifge', 'ifdef', 'ifndef', 'ifb', 'ifnb', 'ifc', 'ifnc', 'elseif', 'else', 'endif', 'error',
+              'macro', 'endm', 'exitm', 'purgem', 'irp', 'irpc')
 
 
 def patch(name, source):
@@ -11,7 +14,13 @@ def patch(name, source):
             raise ValueError(f'Unexpected {name} at {old!r}')
         source = source.replace(old, new)
 
+    if name == 'libtcc.c':
+        replace('    gen_inline_functions();', '    gen_inline_functions();\n    asm_macro_clear(s1);')
+        replace('    int bench = s1->do_bench;', '    int bench = s1->do_bench;\n    asm_macro_clear(s1);')
     if name == 'tcc.h':
+        replace('    Sym *asm_labels;', '''    Sym *asm_labels;
+    struct AsmMacro *asm_macros;
+    unsigned asm_serial, asm_depth, asm_calls, asm_leaving;''')
         replace('typedef struct ExprValue {\n    uint32_t v;', 'typedef struct ExprValue {\n    uint64_t v;')
         replace('    int include_next_index; /* next search path */',
                 '    int k64_asm_include;\n    int include_next_index; /* next search path */')
@@ -72,7 +81,41 @@ def patch(name, source):
                     }
                 } else if (size == 4) {
                     gen_expr32(&e);''')
-    replace('static void asm_parse_directive(TCCState *s1)', HELPERS + '\nstatic void asm_parse_directive(TCCState *s1)')
+    macros = Path(__file__).with_name('ktcc_macros.c').read_text()
+    marker = 'static void asm_parse_directive(TCCState *s1)'
+    replace(marker, HELPERS + '\n' + macros + '\n' + marker)
+    first = source.index('    case TOK_ASMDIR_rept:')
+    last = source.index('    case TOK_ASMDIR_org:', first)
+    replace(source[first:last], '''    case TOK_ASMDIR_rept:
+    case TOK_ASMDIR_irp:
+    case TOK_ASMDIR_irpc:
+        asm_repeat(s1);
+        break;
+    case TOK_ASMDIR_macro:
+        asm_define(s1);
+        break;
+    case TOK_ASMDIR_purgem:
+        {
+            AsmMacro **link, *old;
+            next();
+            link = asm_lookup(s1, tok);
+            if (!(old = *link))
+                tcc_error("undefined assembler macro");
+            *link = old->next;
+            asm_macro_free(old);
+            next();
+            break;
+        }
+    case TOK_ASMDIR_exitm:
+        if (!s1->asm_calls)
+            tcc_error(".exitm outside a macro");
+        s1->asm_leaving = 1;
+        break;
+    case TOK_ASMDIR_endm:
+    case TOK_ASMDIR_endr:
+        tcc_error("unexpected macro or repeat terminator");
+        break;
+''')
     replace('    case TOK_ASMDIR_align:', DIRECTIVE_CASES + '    case TOK_ASMDIR_align:')
     replace('    int opcode;\n\n#if 0', '''    int opcode;
     AsmBranch branches[64];
@@ -83,7 +126,12 @@ def patch(name, source):
         if (tok >= TOK_ASMDIR_if && tok <= TOK_ASMDIR_endif) {
             asm_branch(s1, branches, &depth);
         } else if (depth && !branches[depth-1].active) {
-            asm_skip_statement();
+            if (tok == TOK_ASMDIR_macro)
+                tcc_free(asm_collect(TOK_ASMDIR_endm));
+            else if (tok == TOK_ASMDIR_irp || tok == TOK_ASMDIR_irpc || tok == TOK_ASMDIR_rept)
+                tcc_free(asm_collect(TOK_ASMDIR_endr));
+            else
+                asm_skip_statement();
         } else if (tok == '#') {""")
     replace('''                int n;
                 next();
@@ -91,12 +139,26 @@ def patch(name, source):
                 asm_new_label1(s1, opcode, 0, SHN_ABS, n);
                 goto redo;''', '''                next();
                 asm_assign(s1, opcode, 0);''')
+    replace('''            /* instruction or label */
+            opcode = tok;''', '''            AsmMacro *m = *asm_lookup(s1, tok);
+            if (m) {
+                asm_invoke(s1, m);
+                goto statement_done;
+            }
+            /* instruction or label */
+            opcode = tok;''')
+    replace('''        /* end of line */
+        if (tok != ';' && tok != TOK_LINEFEED)''', '''    statement_done:
+        if (s1->asm_leaving)
+            return 0;
+        /* end of line */
+        if (tok != ';' && tok != TOK_LINEFEED)''')
     replace('    asm_free_labels(s1);', '''    if (depth)
         tcc_error("missing .endif");''')
     # .rept recursively uses the same parser. Keep all labels in scope
     # until the containing assembly unit is finished.
     replace('    cur_text_section->data_offset = ind;\n\n    free_defines(define_start);',
-            '    asm_free_labels(s1);\n    cur_text_section->data_offset = ind;\n\n    free_defines(define_start);')
+            '    asm_free_labels(s1);\n    asm_macro_clear(s1);\n    cur_text_section->data_offset = ind;\n\n    free_defines(define_start);')
     replace('    tcc_assemble_internal(s1, 0);\n    tcc_close();',
             '    tcc_assemble_internal(s1, 0);\n    asm_free_labels(s1);\n    tcc_close();')
     return source
@@ -147,6 +209,8 @@ static void asm_skip_statement(void)
         next();
 }
 
+static int asm_text_condition(int command);
+
 static void asm_branch(TCCState *s, AsmBranch *stack, int *depth)
 {
     int command = tok, enabled;
@@ -168,8 +232,13 @@ static void asm_branch(TCCState *s, AsmBranch *stack, int *depth)
         if (b->otherwise)
             tcc_error("branch after .else");
     }
-    next();
     enabled = (*depth == 1 || b[-1].active) && !b->taken;
+    if (command < TOK_ASMDIR_ifb || command > TOK_ASMDIR_ifnc) {
+        next();
+    } else if (enabled) {
+        enabled = asm_text_condition(command);
+        goto result;
+    }
     if (command == TOK_ASMDIR_else) {
         b->otherwise = 1;
     } else if (!enabled) {
@@ -196,6 +265,7 @@ static void asm_branch(TCCState *s, AsmBranch *stack, int *depth)
                   command == TOK_ASMDIR_ifgt ? value > 0 :
                   command == TOK_ASMDIR_ifge ? value >= 0 : value != 0;
     }
+result:
     b->active = enabled;
     b->taken |= enabled;
 }
