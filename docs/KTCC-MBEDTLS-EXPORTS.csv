@@ -671,10 +671,10 @@ mbedtls_version_get_number,version.o,function,called,sdk-platform.c
 mbedtls_version_get_string,version.o,function,called,sdk-platform.c
 mbedtls_version_get_string_full,version.o,function,called,sdk-platform.c
 mbedtls_x509_crl_free,x509_crl.o,function,called,sdk-cert.c
-mbedtls_x509_crl_info,x509_crl.o,function,address only,
+mbedtls_x509_crl_info,x509_crl.o,function,called,sdk-x509.c
 mbedtls_x509_crl_init,x509_crl.o,function,called,sdk-cert.c
-mbedtls_x509_crl_parse,x509_crl.o,function,address only,
-mbedtls_x509_crl_parse_der,x509_crl.o,function,address only,
+mbedtls_x509_crl_parse,x509_crl.o,function,called,sdk-x509.c
+mbedtls_x509_crl_parse_der,x509_crl.o,function,called,sdk-x509.c
 mbedtls_x509_crt_check_extended_key_usage,x509_crt.o,function,called,sdk-cert.c
 mbedtls_x509_crt_check_key_usage,x509_crt.o,function,called,sdk-cert.c
 mbedtls_x509_crt_free,x509_crt.o,function,called,sdk-cert.c
@@ -687,32 +687,32 @@ mbedtls_x509_crt_verify,x509_crt.o,function,called,sdk-cert.c
 mbedtls_x509_crt_verify_info,x509_crt.o,function,called,sdk-cert.c
 mbedtls_x509_crt_verify_restartable,x509_crt.o,function,called,sdk-cert.c
 mbedtls_x509_crt_verify_with_profile,x509_crt.o,function,called,sdk-cert.c
-mbedtls_x509_csr_free,x509_csr.o,function,address only,
-mbedtls_x509_csr_info,x509_csr.o,function,address only,
-mbedtls_x509_csr_init,x509_csr.o,function,address only,
-mbedtls_x509_csr_parse,x509_csr.o,function,address only,
-mbedtls_x509_csr_parse_der,x509_csr.o,function,address only,
+mbedtls_x509_csr_free,x509_csr.o,function,called,sdk-x509.c
+mbedtls_x509_csr_info,x509_csr.o,function,called,sdk-x509.c
+mbedtls_x509_csr_init,x509_csr.o,function,called,sdk-x509.c
+mbedtls_x509_csr_parse,x509_csr.o,function,called,sdk-x509.c
+mbedtls_x509_csr_parse_der,x509_csr.o,function,called,sdk-x509.c
 mbedtls_x509_dn_gets,x509.o,function,called,sdk-cert.c
-mbedtls_x509_get_alg,x509.o,function,address only,
-mbedtls_x509_get_alg_null,x509.o,function,address only,
-mbedtls_x509_get_ext,x509.o,function,address only,
-mbedtls_x509_get_name,x509.o,function,address only,
-mbedtls_x509_get_rsassa_pss_params,x509.o,function,address only,
-mbedtls_x509_get_serial,x509.o,function,address only,
-mbedtls_x509_get_sig,x509.o,function,address only,
-mbedtls_x509_get_sig_alg,x509.o,function,address only,
-mbedtls_x509_get_time,x509.o,function,address only,
-mbedtls_x509_key_size_helper,x509.o,function,address only,
+mbedtls_x509_get_alg,x509.o,function,called,sdk-x509.c
+mbedtls_x509_get_alg_null,x509.o,function,called,sdk-x509.c
+mbedtls_x509_get_ext,x509.o,function,called,sdk-x509.c
+mbedtls_x509_get_name,x509.o,function,called,sdk-x509.c
+mbedtls_x509_get_rsassa_pss_params,x509.o,function,called,sdk-x509.c
+mbedtls_x509_get_serial,x509.o,function,called,sdk-x509.c
+mbedtls_x509_get_sig,x509.o,function,called,sdk-x509.c
+mbedtls_x509_get_sig_alg,x509.o,function,called,sdk-x509.c
+mbedtls_x509_get_time,x509.o,function,called,sdk-x509.c
+mbedtls_x509_key_size_helper,x509.o,function,called,sdk-x509.c
 mbedtls_x509_self_test,x509.o,function,called,self.c
 mbedtls_x509_serial_gets,x509.o,function,called,sdk-cert.c
-mbedtls_x509_set_extension,x509_create.o,function,address only,
-mbedtls_x509_sig_alg_gets,x509.o,function,address only,
-mbedtls_x509_string_to_names,x509_create.o,function,address only,
+mbedtls_x509_set_extension,x509_create.o,function,called,sdk-x509.c
+mbedtls_x509_sig_alg_gets,x509.o,function,called,sdk-x509.c
+mbedtls_x509_string_to_names,x509_create.o,function,called,sdk-x509.c
 mbedtls_x509_time_is_future,x509.o,function,called,sdk-cert.c
 mbedtls_x509_time_is_past,x509.o,function,called,sdk-cert.c
-mbedtls_x509_write_extensions,x509_create.o,function,address only,
-mbedtls_x509_write_names,x509_create.o,function,address only,
-mbedtls_x509_write_sig,x509_create.o,function,address only,
+mbedtls_x509_write_extensions,x509_create.o,function,called,sdk-x509.c
+mbedtls_x509_write_names,x509_create.o,function,called,sdk-x509.c
+mbedtls_x509_write_sig,x509_create.o,function,called,sdk-x509.c
 mbedtls_x509write_crt_der,x509write_crt.o,function,address only,
 mbedtls_x509write_crt_free,x509write_crt.o,function,address only,
 mbedtls_x509write_crt_init,x509write_crt.o,function,address only,
