@@ -37,13 +37,15 @@ static int complete(int ch, char **line, int *capacity, int *cursor)
 int main(void)
 {
     char text[8];
-    int key[4];
     volatile double x = 25;
     if (CALL(con_init)() || sqrt(x) != 5 || CALL(con_kbhit)()) return 1;
     if (ungetc('\t', stdin) != '\t' || !CALL(con_kbhit)()) return 2;
     char *result = CALL(con_gets2)(complete, text, sizeof text);
     if (!result || strcmp(result, "replaced") || CALL(con_kbhit)()) return 3;
     if (CALL(con_get_font_height)()!=16) return 8;
+#ifdef LIBC_ONLY
+    if (CALL(con_init_opt)(80,25,80,25,"KTCC runtime")) return 14;
+#endif
     CALL(con_set_title)("KTCC console archive");
     CALL(con_printf)("KTCC archives %d ready\n", (int)sqrt(x));
     for (int i = 0; i < 1500 && !CALL(con_kbhit)(); ++i) k64_call(10, 4, 1, 0, 0);
@@ -63,7 +65,10 @@ int main(void)
     CALL(con_set_cursor_pos)(0,1);
     CALL(con_write_asciiz)("KTCC poll OK\n");
     if (CALL(con_getch)()!='a') return 9;
+#ifndef LIBC_ONLY
+    int key[4];
     if (CALL(con_get_input)(key, sizeof key)!=3 || memcmp(key,"\033[D",3)) return 10;
+#endif
     if (CALL(con_gets)(text,sizeof text)!=text || strcmp(text,"ok\n")) return 11;
     CALL(con_exit)(0);
     return save_trace();

@@ -104,6 +104,7 @@ def check(work, bin_dir):
     manifest['/D.C'] = work / 'd.c'
     manifest['/X.INI'] = work / 'x.ini'
     manifest['/T.C'] = HERE / 'ktcc-console-archive.c'
+    manifest['/CRT.O'] = files[LIB+'CRT0.O']
     disk = work / 'disk.img'
     disk.write_bytes(builder['build_image'](manifest=manifest, include_roms=False)[0])
     with setup['machine'](work / 'vm', bin_dir, disk, pcie=True):
@@ -141,22 +142,31 @@ def check(work, bin_dir):
         execute('term --exec /d.bin', 'KTCC clayer imports OK')
         print('PASS guest KTCC dialog, INI, RasterWorks and MsgBox native imports')
 
-        execute('tcc -Werror -MD -o /t.bin /t.c -lconsole -lm -lc', 'TCC: /t.bin')
-        dependencies('t', runtime)
-        run('term --exec /t.bin')
-        line('KTCC archives 5 ready')
-        ui.key('q')
-        line('KTCC cursor OK')
-        line('KTCC poll OK')
-        for key in ('a', 'left', 'o', 'k', 'ret'):
-            ui.key(key)
-        line('[Program exited] Status 0')
-        fs = ktcc['Fat32'](disk.read_bytes(), long_names=True)
-        called = set(fs.read('/CONSOLE.LOG').decode().splitlines())
         sdk = runpy.run_path(str(HERE/'check-ktcc-sdk-exports.py'))
-        expected = set(sdk['names'](sdk['ORIGINAL']/'console.def'))
-        assert len(expected) == 20 and expected == called, (expected-called, called-expected)
-        print('PASS all', len(called), 'original console exports called from the linked archive')
+        for library, options, inputs in (
+                ('console', '/t.c -lconsole -lm -lc', runtime),
+                ('libc', '-nostdlib -DLIBC_ONLY /crt.o /t.c -lc', ('LIBC.A',))):
+            # libc.def includes con_init_opt where console.def has con_get_input.
+            execute('tcc -Werror -MD -o /t.bin '+options, 'TCC: /t.bin')
+            dependencies('t', inputs)
+            run('term --exec /t.bin')
+            line('KTCC archives 5 ready')
+            ui.key('q')
+            line('KTCC cursor OK')
+            line('KTCC poll OK')
+            ui.key('a')
+            if library=='console':
+                ui.key('left')
+            for key in ('o', 'k', 'ret'):
+                ui.key(key)
+            line('[Program exited] Status 0')
+            fs = ktcc['Fat32'](disk.read_bytes(), long_names=True)
+            called = set(fs.read('/CONSOLE.LOG').decode().splitlines())
+            expected = {name for name in sdk['names'](sdk['ORIGINAL']/(library+'.def'))
+                        if name.startswith('con_')}
+            assert len(expected)==20 and expected==called, (expected-called, called-expected)
+            print('PASS', library, len(called), 'console exports called from the linked archive')
+            ui.key('esc')
     print('PASS guest KTCC console, math, CRT archives and non-consuming key poll')
 
 
