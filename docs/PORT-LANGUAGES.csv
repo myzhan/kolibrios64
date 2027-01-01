@@ -245,7 +245,7 @@ build/user-iconv/iconv.k64,,,compiler output,user/iconv/library.asm,user/iconv/l
 build/user-img_transform/img_transform.bin,programs/media/img_transform/img_transform,ASM,includes C,user/img_transform/img_transform.asm,user/img_transform/core.inc user/kiv/tiff.inc user/kiv/xbm.inc user/kiv/xcf.inc,/KOLIBRIOS/MEDIA/IMG_TRANSFORM /PROGRAMS/IMG_TRANSFORM.BIN
 build/user-imgedit/imgedit.bin,,,compiler output,user/imgedit/imgedit.asm,user/imgedit/core.inc,/KOLIBRIOS/MEDIA/IMGEDIT /PROGRAMS/IMGEDIT.BIN /SYS/MEDIA/IMGEDIT
 build/user-imgf/imgf.bin,,,compiler output,user/imgf/imgf.asm,user/imgf/core.inc,/PROGRAMS/IMGF.BIN
-build/user-imgview/imgview.bin,,C++,C,user/imgview/imgview.asm,user/imgview/core.inc,/PROGRAMS/IMGVIEW.BIN /SYS/IMGVIEW
+build/user-imgview/imgview.bin,,C++,C++,user/imgview/imgview.asm,user/imgview/core.inc,/PROGRAMS/IMGVIEW.BIN /SYS/IMGVIEW
 build/user-infinity_mixer/infinity_mixer.bin,,,,user/infinity_mixer/infinity_mixer.asm,,/PROGRAMS/INFINITY_MIXER.BIN
 build/user-info3ds/info3ds.bin,programs/develop/info3ds/info3ds,ASM,includes C,user/info3ds/info3ds.asm,user/info3ds/core.inc user/info3ds/imports.inc,/KOLIBRIOS/3D/INFO3DS/INFO3DS /PROGRAMS/INFO3DS.BIN
 build/user-info3ds_u/info3ds_u.bin,programs/develop/info3ds/info3ds_u,ASM,includes C,user/info3ds_u/info3ds_u.asm,user/info3ds/core.inc user/info3ds/imports.inc,/KOLIBRIOS/3D/INFO3DS/INFO3DS_U /PROGRAMS/INFO3DS_U.BIN

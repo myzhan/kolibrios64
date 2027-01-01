@@ -57,7 +57,8 @@ SPECIAL = {
     'ac97snd': ('C/ASM', 'C'), 'cmd': ('ASM', 'includes C'), 'skinsel': ('ASM', 'includes C'),
     **{n: ('C (GNU)', 'C') for n in ('ar', 'ranlib', 'objcopy', 'strip')},
     'as': ('C (GNU)', 'C (KTCC)'), 'ld': ('C (GNU)', 'C (KTCC)'),
-    **{n: ('C++', 'C') for n in 'blocks cubeline cubetext life2 imgview'.split()},
+    'imgview': ('C++', 'C++'),
+    **{n: ('C++', 'C') for n in 'blocks cubeline cubetext life2'.split()},
 }
 # The Pascal example and ray names also occur in unrelated applications.
 FP_SOURCES = {
@@ -68,6 +69,7 @@ FP_SOURCES = {
 EXTRA_ORIGINS = {
     'binclock': 'programs/develop/libraries/newlib_example/main.c',
     'cmd': 'programs/other/outdated/cmd/cmd.asm',
+    'imgview': 'programs/other/outdated/imgview/main.cpp',
     'goexample': 'programs/develop/golang/example/example.go',
     'ac97snd': 'programs/media/ac97snd/ac97snd/ac97wav.c',
     'skinsel': 'programs/other/outdated/skinsel/skinsel.asm',
@@ -175,6 +177,7 @@ CALLS = {
     'weather': ('weather.asm', 'core.inc', 'weather_main'),
     '2048': ('2048.asm', 'game.inc', 'main'),
     'passwordgen': ('passwordgen.asm', 'core.inc', 'main'),
+    'imgview': ('imgview.asm', 'core.inc', 'imgview_main'),
     'graph': ('graph.asm', 'graph-cpp.inc', 'graph_load'),
     'tcc': ('tcc.asm', 'tcc.inc', 'graph_start'),
     'fontconv': ('fontconv.asm', 'core.inc', 'fontconv_start'),
@@ -333,6 +336,12 @@ def check_code(payload, entry, seen, generated):
             if ("stock.index('while(1)'" not in generator or '#include "events.c"' not in generator
                     or 'weather_event(' not in (entry.parent/'events.c').read_text()):
                 raise ValueError('Weather lost the original C event loop or K64 dispatch')
+        if name == 'imgview':
+            source = (entry.parent/'k64/app.cpp').read_text()
+            for unit in ('main.cpp', 'formats/bmp.cpp', 'formats/pcx.cpp', 'formats/tga.cpp'):
+                if not (entry.parent/'upstream'/unit).is_file() or f'#include "{unit}"' not in source:
+                    raise ValueError(f'IMGVIEW missing original C++ source {unit}')
+            symbols.extend(['_Z10draw_imagev', '_Z7LoadBMPPhj', '_Z7LoadPCXPhj', '_Z7LoadTGAPhj'])
         if name == 'graph':
             symbols.append('graph_evaluate')
             source = (entry.parent/'k64/app.cpp').read_text()
@@ -363,10 +372,13 @@ def generated_native(path):
 
 def report(upstream):
     if upstream:
-        for source in Path('user/graph/upstream').glob('*'):
-            original = upstream/'programs/other/graph'/source.name
-            if original.read_bytes()!=source.read_bytes():
-                raise ValueError(f'GRAPH source differs from {original}')
+        for name, origin in (('graph','programs/other/graph'),('imgview','programs/other/outdated/imgview')):
+            snapshot = Path('user',name,'upstream')
+            for source in snapshot.rglob('*'):
+                if source.is_file():
+                    original = upstream/origin/source.relative_to(snapshot)
+                    if original.read_bytes()!=source.read_bytes():
+                        raise ValueError(f'{name} source differs from {original}')
     manifest = json.loads(Path('user/desktop-manifest.json').read_text())
     aliases = defaultdict(list)
     for path, payload in manifest.items():
