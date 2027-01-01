@@ -10,7 +10,7 @@
 
 |原版固定目标|数量|K64 代码核查|
 |---|---:|---|
-|C|23|19 项查到 C 主体，另 4 项有较多手写汇编参与应用功能。未找到整项仅用手写汇编的案例|
+|C|23|20 项查到 C 主体，另 3 项有较多手写汇编参与应用功能。未找到整项仅用手写汇编的案例|
 |C++ 主体|10|9 项调用 C++ 编译代码，GRAPH 改写成汇编|
 |C 和 C++ 混合|1|DGen 用混合编译产物 core.dat|
 |C--|30|均引入生成代码。WEBVIEW、DL、MBLOCKS、SYSPANEL 有手写汇编参与|
@@ -30,7 +30,8 @@
 
 * [FONTCONV](../user/fontconv/README.md) 的参数模式曾用手写汇编复现 `contrib/other/font_conv/convert.c`。已恢复直接编译原 C，保留 `programs/other/font_conv/fontconv.asm` 对应的无参数双表用法。两次文件写入独立，第二次写失败不会回滚第一份。
 * [MINIUNZ](../user/miniunz/README.md) 原先只编译了参数解析。现从原 C 提取并编译 do_list、do_extract 和 do_extract_onefile，接入 C 适配层。底层 ZIP 读取、解压、CRC 与安全落盘仍使用共享 UNZ 汇编后端。SDK 的独立原版构建配方保留。
-* [Weather](../user/weather/weather.asm) 的事件和下载循环，[GCC Gears](../user/gears/render.inc) 的渲染，以及 [Shell](../user/shell/shell.asm) 的命令和脚本处理仍含手写汇编。各自有 C 主体。另一个 `/SYS/3D/GEARS` 原版即 TinyGL 的 asm_fork。
+* [Weather](../user/weather/README.md) 现从上游 C 取出按钮枚举与事件循环，[events.c](../user/weather/events.c) 调度下载、定时和刷新。窗口、系统调用和共用 HTTP、DNS、PNG 仍使用汇编。客机 SDK 保留独立的原版 C 构建配方。
+* [GCC Gears](../user/gears/render.inc) 的渲染，以及 [Shell](../user/shell/shell.asm) 的命令和脚本处理仍含手写汇编。各自有 C 主体。另一个 `/SYS/3D/GEARS` 原版即 TinyGL 的 asm_fork。
 * PasswordGen、FoxHunt、2048、FlpyBird 和 `/KOLIBRIOS/UTILS/GRAPH` 的 C 编译入口已恢复。最后一个对应 `programs/other/graph/branches/tcc_current`，和下面的系统 GRAPH 分属两个构建目标。
 
 ## 额外工具与共享入口

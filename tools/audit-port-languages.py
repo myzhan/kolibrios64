@@ -39,7 +39,7 @@ ASM_WITH_C = set('''3dsheart animage bomber c4 cnc_editor binary hang puzzle col
 dungeons fasm files freecell fspeed ftpc ftpd glu1 glu2 gmon ha haconfig img_transform
 info3ds info3ds_u invaders ircc kfar kfm kiv klavisha koldbg kpack life3 lines listplay menu mgb skincfg
 midamp mos3de mp3info mtdbg ping soko solitare synergyc t_edit textures1 vncc voxel zsea'''.split())
-MIXED = set('gcc miniunz shell weather mblocks dl syspanel webview'.split())
+MIXED = set('gcc miniunz shell mblocks dl syspanel webview'.split())
 # Reviewed non-default implementations and variants, including extra tools.
 SPECIAL = {
     'drv_test': ('C', 'C'), 'ob07': ('Oberon-07', 'Oberon-07'),
@@ -172,6 +172,7 @@ def classify(payload, fixed, sdk):
 # Check both sides of the startup transfer for restored programs. This is
 # deliberately narrow: arbitrary fasm2 macros require actual assembly.
 CALLS = {
+    'weather': ('weather.asm', 'core.inc', 'weather_main'),
     '2048': ('2048.asm', 'game.inc', 'main'),
     'passwordgen': ('passwordgen.asm', 'core.inc', 'main'),
     'tcc': ('tcc.asm', 'tcc.inc', 'graph_start'),
@@ -310,6 +311,12 @@ def check_code(payload, entry, seen, generated):
                 rf'(?m)^\s*(?:call|jmp)\s+{symbol}\b', caller.read_text()):
             raise ValueError(f'{caller}: missing transfer to {body} {symbol}')
         symbols = [symbol]
+        if name == 'weather':
+            symbols.extend(['weather_write', 'refresh_weather', 'received', 'paint_weather'])
+            generator = (entry.parent/'generate.py').read_text()
+            if ("stock.index('while(1)'" not in generator or '#include "events.c"' not in generator
+                    or 'weather_event(' not in (entry.parent/'events.c').read_text()):
+                raise ValueError('Weather lost the original C event loop or K64 dispatch')
         if name == 'miniunz':
             symbols.extend(['do_list', 'do_extract', 'do_extract_onefile'])
         if name == 'fontconv':

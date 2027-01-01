@@ -582,7 +582,7 @@ build/user-vox_creator/vox_creator.bin,,,compiler output,user/vox_creator/vox_cr
 build/user-vox_mover/vox_mover.bin,,,compiler output,user/vox_mover/vox_mover.asm,user/vox_mover/core.inc,/KOLIBRIOS/3D/VOXEL_EDITOR/UTILITES/VOX_MOVER /PROGRAMS/VOX_MOVER.BIN
 build/user-vox_tgl/vox_tgl.bin,,,compiler output,user/vox_tgl/vox_tgl.asm,user/vox_tgl/core.inc user/vox_tgl/imports.inc,/KOLIBRIOS/3D/VOXEL_EDITOR/UTILITES/VOX_TGL /PROGRAMS/VOX_TGL.BIN
 build/user-voxel/voxel.bin,programs/media/voxel_editor/voxel_editor,ASM,includes C,user/voxel/voxel.asm,user/voxel/core.inc,/KOLIBRIOS/3D/VOXEL_EDITOR/VOXEL_EDITOR /PROGRAMS/VOXEL.BIN
-build/user-weather/weather.bin,programs/other/Weather/weather,C,C+ASM,user/weather/weather.asm,user/weather/core.inc,/KOLIBRIOS/OTHER/WEATHER /KOLIBRIOS/UTILS/WEATHER /PROGRAMS/WEATHER.BIN
+build/user-weather/weather.bin,programs/other/Weather/weather,C,C,user/weather/weather.asm,user/weather/core.inc,/KOLIBRIOS/OTHER/WEATHER /KOLIBRIOS/UTILS/WEATHER /PROGRAMS/WEATHER.BIN
 build/user-web/web.bin,programs/demos/web/web,ASM,,user/web/web.asm,,/PROGRAMS/WEB.BIN /SYS/DEMOS/WEB
 build/user-webview/webview.bin,programs/cmm/browser/WebView.com,C--,C--+ASM,user/webview/webview.asm,user/webview/asset-cache.inc user/webview/core.inc user/webview/css-background.inc user/webview/css-flex.inc user/webview/css-selectors.inc user/webview/css-values.inc user/webview/disk-cache.inc user/webview/find-run.inc user/webview/history.inc user/webview/special.inc,/PROGRAMS/WEBVIEW.BIN /SYS/NETWORK/WEBVIEW
 build/user-whois/whois.bin,programs/network/whois/whois,C,C,user/whois/whois.asm,user/whois/core.inc,/PROGRAMS/WHOIS.BIN /SYS/NETWORK/WHOIS

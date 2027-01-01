@@ -13,7 +13,7 @@ demos/SDL,/KOLIBRIOS/DEVELOP/TCC/SDLTEST/,C,build/user-sdltest/sdltest.bin,demo_
 demos/gears,/KOLIBRIOS/DEVELOP/TCC/GEARS/,C,build/user-gears/gcc.bin,gears_main → gcc.inc ← gcc.c:145，raster → 手写 render.inc。另 /SYS/3D/GEARS 原为 TinyGL asm_fork
 demos/kmatrix,/KOLIBRIOS/DEVELOP/TCC/KMATRIX/,C,build/user-kmatrix/kmatrix.bin,kt_entry=__k64_start → native.inc:2950/3041 → main
 other/man2html,/KOLIBRIOS/DEVELOP/TCC/MAN2HTML/,C,build/user-man2html/man2html.bin,run_man2html → core.inc
-other/Weather,/KOLIBRIOS/DEVELOP/TCC/WEATHER/,C,build/user-weather/weather.bin,weather.asm:35–140 为手写事件和下载主循环，51/74/110 调 C 的 refresh_weather/paint_weather/received → core.inc ← weather.c:122/311/251
+other/Weather,/KOLIBRIOS/DEVELOP/TCC/WEATHER/,C,build/user-weather/weather.bin,weather.asm → weather_main → core.inc ← generate.py 从 upstream/weather.c 提取按钮枚举和事件循环，events.c 调度请求与刷新，weather.c 解析并绘制
 other/TinyHashView,/KOLIBRIOS/DEVELOP/TCC/THASHVIEW/,C,build/user-thashview/thashview.bin,checksum_main → core.inc
 media/Beat,/KOLIBRIOS/DEVELOP/TCC/BEAT/,C,build/user-beat/beat.bin,beat_main → core.inc
 other/tte,/KOLIBRIOS/DEVELOP/TCC/TTE/,C,build/user-tte/tte.bin,tte_main → core.inc ← generate.py
