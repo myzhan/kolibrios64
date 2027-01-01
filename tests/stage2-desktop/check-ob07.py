@@ -6,6 +6,7 @@ from pathlib import Path
 import runpy
 import struct
 import subprocess
+import sys
 import tempfile
 
 from fixture_manifest import fixture_manifest
@@ -40,11 +41,14 @@ JOBS = (
     (SECOND, compile_args(MEMORY, '/mem.bin'), 0),
     (SECOND, compile_args(SDK+'samples/Units.ob07', '/units.bin'), 0),
     (SECOND, compile_args(SDK+'samples/More.ob07', '/more.bin'), 0),
+    (SECOND, compile_args(SDK+'FB2/Book.ob07', '/book.bin')+' -upper', 0),
+    (SECOND, compile_args('/ObFile.ob07', '/obfile.bin'), 0),
     (SECOND, compile_args('/Broken.ob07', '/stage2/a.bin'), 1),
     ('/stage2/a.bin', '"two words" "" tail', 0),
     ('/mem.bin', '', 0),
     ('/units.bin', '', 0),
     ('/more.bin', '', 0),
+    ('/obfile.bin', '', 0),
 )
 
 
@@ -126,15 +130,17 @@ def wait_result(ui):
 
 
 def check(work, bin_dir):
+    subprocess.run([sys.executable, '-B', ROOT/'tools/gen-fb2-sdk.py', '--check'], check=True)
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     manifest = {p: files[p] for p in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', SEED,
                                       SDK+'COMPILER.KEX')}
     manifest.update((p, f) for p, f in files.items() if p.upper().startswith(
-        (SDK+'SOURCE', SDK+'LIB', SDK+'SAMPLES')))
+        (SDK+'SOURCE', SDK+'LIB', SDK+'SAMPLES', SDK+'FB2')))
     manifest['/BATCH.BIN'] = assemble(work)
     damaged = work/'Broken.ob07'
     damaged.write_text('MODULE Broken;\nBEGIN Unknown := 1\nEND Broken.\n')
     manifest['/BROKEN.OB07'] = damaged
+    manifest['/OBFILE.OB07'] = HERE/'ob07-file.ob07'
     for stage in ('STAGE1', 'STAGE2'):
         manifest['/'+stage+'/KEEP'] = damaged
     disk = work/'disk.img'
@@ -154,6 +160,7 @@ def check(work, bin_dir):
         line('Oberon heap sum = 8390656')
         line('123 2.00')
         line('Calendar and vector OK')
+        line('File i386 records OK')
     fs = ktcc['Fat32'](disk.read_bytes(), long_names=True)
 
     def image(name):
@@ -168,7 +175,12 @@ def check(work, bin_dir):
     print('PASS two byte-identical guest builds of the Oberon-07 compiler', len(first))
     assert image('/A.BIN') == image('/STAGE2/A.BIN')
     assert fs.read('/BROKEN.OB07') == damaged.read_bytes()
-    for name in ('/MEM.BIN', '/UNITS.BIN', '/MORE.BIN'):
+    expected = struct.pack('<iBBiBBiBBiiB', 27,0,1,-129,128,0,-2147483648,255,1,2147483647,-1,165)
+    assert fs.read('/OBFILE.DAT') == expected
+    print('PASS Oberon-07 32-bit integer, byte and boolean file compatibility')
+    image('/BOOK.BIN')
+    print('PASS guest compiler builds the FB2 XML modules and Book client')
+    for name in ('/MEM.BIN', '/UNITS.BIN', '/MORE.BIN', '/OBFILE.BIN'):
         image(name)
     assert all(e.name.upper() != 'OB07UNIT' for e in fs.root())
     print('PASS typed files, math, calendar and vector modules')

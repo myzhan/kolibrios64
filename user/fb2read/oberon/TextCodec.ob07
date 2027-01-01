@@ -1,0 +1,64 @@
+MODULE TextCodec;
+IMPORT SYSTEM;
+
+(* Count UTF-8 code points in a byte span, stopping at the first zero. *)
+PROCEDURE countUTF8Z*(ptr, size: INTEGER): INTEGER;
+VAR c: BYTE; n: INTEGER;
+BEGIN
+  n := 0;
+  c := 1;
+  WHILE (size > 0) & (c # 0) DO
+    SYSTEM.GET(ptr, c);
+    IF (c > 0) & ((c < 128) OR (c >= 192)) THEN INC(n) END;
+    INC(ptr);
+    DEC(size)
+  END
+  RETURN n
+END countUTF8Z;
+
+PROCEDURE Digit(c: CHAR): INTEGER;
+VAR d: INTEGER;
+BEGIN
+  IF ("A" <= c) & (c <= "Z") THEN d := ORD(c) - ORD("A")
+  ELSIF ("a" <= c) & (c <= "z") THEN d := ORD(c) - ORD("a") + 26
+  ELSIF ("0" <= c) & (c <= "9") THEN d := ORD(c) - ORD("0") + 52
+  ELSIF c = "+" THEN d := 62
+  ELSIF c = "/" THEN d := 63
+  ELSE d := -1
+  END
+  RETURN d
+END Digit;
+
+(* The FB2 parser decodes wrapped binary elements in place. Never
+   advance the write cursor beyond bytes already consumed. *)
+PROCEDURE base64_decode*(src, dst, size: INTEGER): INTEGER;
+VAR c: CHAR; d, bits, v, n, pads: INTEGER; valid: BOOLEAN;
+BEGIN
+  n := 0; bits := 0; v := 0; pads := 0; valid := TRUE;
+  WHILE valid & (size > 0) DO
+    SYSTEM.GET(src, c);
+    INC(src);
+    DEC(size);
+    IF c = "=" THEN
+      INC(pads);
+      valid := pads <= 2
+    ELSIF (c # " ") & (c # 9X) & (c # 0AX) & (c # 0DX) THEN
+      d := Digit(c);
+      valid := (d >= 0) & (pads = 0);
+      IF valid THEN
+        v := v * 64 + d;
+        INC(bits, 6);
+        IF bits >= 8 THEN
+          DEC(bits, 8);
+          SYSTEM.PUT8(dst+n, LSR(v, bits));
+          INC(n);
+          v := v MOD LSL(1, bits)
+        END
+      END
+    END
+  END;
+  IF ~valid OR (bits = 6) OR (v # 0) OR ((pads > 0) & (bits # 2 * pads)) THEN n := 0 END
+  RETURN n
+END base64_decode;
+
+END TextCodec.

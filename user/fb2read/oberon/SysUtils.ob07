@@ -1,0 +1,19 @@
+MODULE SysUtils;
+IMPORT API, Out;
+
+PROCEDURE ErrorIf*(condition: BOOLEAN; code: INTEGER);
+BEGIN
+  IF condition THEN
+    Out.String("FB2 error ");
+    Out.Int(code, 0);
+    Out.Ln;
+    API.exit(code)
+  END
+END ErrorIf;
+
+PROCEDURE MemError*(condition: BOOLEAN);
+BEGIN
+  ErrorIf(condition, 20)
+END MemError;
+
+END SysUtils.

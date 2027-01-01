@@ -97,3 +97,8 @@ user/ktcc/menuetlibc/globfree.c -text -whitespace
 user/ktcc/menuetlibc/regex/* -text -whitespace
 user/graph/upstream/** -text -whitespace
 user/graph/k64/*.patch -whitespace
+user/fb2read/upstream/*.ob07 -text -whitespace
+user/fb2read/oberon/XML.ob07 -text -whitespace
+user/fb2read/oberon/Encoding.ob07 -text -whitespace
+user/fb2read/oberon/LISTS.ob07 -text -whitespace
+user/fb2read/oberon/tables.ob07 -text -whitespace

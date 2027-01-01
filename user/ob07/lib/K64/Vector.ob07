@@ -26,7 +26,7 @@ TYPE
   DESC_VECTOR = RECORD
 
     data   : INTEGER;
-    count  : INTEGER;
+    count* : INTEGER;  (* FB2 tables access the original exported field. *)
     size   : INTEGER
 
   END;

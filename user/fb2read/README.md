@@ -19,3 +19,27 @@ The reader remembers visited destinations with the reading position.
 Run `python3 -B tests/stage2-desktop/check-fb2-links.py --bin-dir build/fasm2`
 to check browser handoff, navigation, wheel scrolling, zoom and history
 in QEMU. The test browser records its argument on a temporary disk.
+
+## Original Oberon-07 XML modules
+
+The graphical `/SYS/FB2READ` still uses the assembly implementation.
+The native compiler can build the XML reader independently from
+`/KOLIBRIOS/DEVELOP/OBERON07/FB2`. To compile the console client in K64
+use the original compiler's uppercase keyword mode.
+
+```text
+term --exec /programs/ob07.bin /kolibrios/develop/oberon07/fb2/Book.ob07 kos64exe -out /book.bin -upper -stk 4
+```
+
+`Book.ob07` accepts one FB2 path and reports the number of immediate
+children of the FictionBook element. Six source modules come from
+`programs/other/fb2reader/SRC`. Encoding, LISTS, tables and XML are
+unchanged. The generator adapts ReadFile and Strings from the byte-exact
+copies in `upstream`. Run `python3 -B tools/gen-fb2-sdk.py --check --upstream ../kolibrios`
+to check all six. Omit `--check` to regenerate the two adapted modules.
+
+The K64 implementation uses the native heap and pointer-sized Vector
+entries, reads four bytes for the XML comment marker, and provides
+Oberon replacements for the two i386 text imports. SysUtils reports
+errors to the console. The GUI, layout, searching and history still
+need their original Oberon modules connected to K64.

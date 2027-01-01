@@ -30,3 +30,16 @@ compiler first builds the extended Linux compiler. That compiler then
 builds the K64 seed. The standard build uses fasm2 to assemble this seed.
 The guest test compiles the same sources twice and compares all three
 executables.
+
+## Original record layouts
+
+`File.ReadInt` and `File.WriteInt` use four little-endian bytes for i386
+files. Reads sign-extend the stored value. Writes store the low 32 bits.
+`File.ReadChar`, `File.WriteChar`, `File.ReadBool` and `File.WriteBool` use
+one byte each. These six functions report success as a BOOLEAN. Readers
+leave the destination unchanged after a short read. The native `Read.Int`
+and `Write.Int` continue to use eight bytes.
+
+The SDK's `FB2/Book.ob07` example imports the original FB2 XML parser.
+Use `-upper` for its case-sensitive keywords. The [FB2 source notes](../fb2read/README.md)
+describe the port and the outstanding graphical work.

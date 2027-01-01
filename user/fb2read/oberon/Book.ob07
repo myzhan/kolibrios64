@@ -1,0 +1,18 @@
+MODULE Book;
+IMPORT API, Args, Out, S := Strings, XML, ReadFile;
+VAR path: S.STRING; book: XML.TAG;
+BEGIN
+  IF Args.argc # 2 THEN
+    Out.String("Usage: book /path/to/file.fb2");
+    Out.Ln;
+    API.exit(1)
+  END;
+  Args.GetArg(1, path);
+  XML.Open(path);
+  IF XML.FB = NIL THEN API.exit(2) END;
+  book := XML.FB(XML.TAG);
+  Out.String("FictionBook children: ");
+  Out.Int(XML.ListCount(book.child), 0);
+  Out.Ln;
+  ReadFile.Free
+END Book.
