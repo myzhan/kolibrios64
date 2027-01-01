@@ -31,8 +31,46 @@ def check(work, bin_dir):
         path.write_text(body)
         extra['/'+name] = path
     boundaries = runpy.run_path(str(HERE/'check-ktcc-boundaries.py'))
+    attrs = runpy.run_path(str(HERE/'check-ktcc-attributes.py'))
     clang = boundaries['clang']
+    invalid = [
+        b'void f(void) __attribute__((constructor(-1))) {}',
+        b'void f(void) __attribute__((destructor(65536))) {}',
+        b'void f(void) __attribute__((constructor(1ULL<<32))) {}',
+        b'void f(void) __attribute__((constructor(3.5))) {}',
+        b'void f(void) __attribute__((destructor(1,2))) {}',
+        b'extern int n; void f(void) __attribute__((constructor(n))) {}',
+        b'static int x __attribute__((constructor));',
+        b'int f(void) __attribute__((destructor)) {return 1;}',
+        b'void f(int n) __attribute__((constructor)) {}',
+        b'int main(void) {int x __attribute__((destructor)); return 0;}',
+        b'void f(void) __attribute__((constructor(1),constructor(2)));',
+        b'void f(void) __attribute__((destructor(20)));'
+        b'void f(void) __attribute__((__destructor__(21))) {}',
+    ]
     for name, data in {
+        **{f'attr{i}.c':source for i,source in enumerate(invalid)},
+        'common.h': attrs['HEADER'], 'proto.c': attrs['HEADER'],
+        'left.c': attrs['LEFT'], 'right.c': attrs['RIGHT'], 'plain.c': attrs['PLAIN'],
+        'hooks.c': attrs['MODULE'], 'caller.c': boundaries['ENTRY'],
+        'tail.c': b'''
+            void mark(char);
+            static void tagged(void) __asm__("renamed") __attribute__((__constructor__(101)));
+            static void tagged(void) {mark('R');}
+            static void a(void) __attribute__((constructor(120))), plain(void);
+            __attribute__((constructor(120))) static void b(void), c(void);
+            static void c(void) {mark('3');}
+            static void a(void) {mark('1');}
+            static void plain(void) {mark('?');}
+            static void b(void) {mark('2');}
+            static void z(void) __attribute__((constructor(65535))) {mark('Z');}
+            static void last(void) __attribute__((constructor())) {mark('T');}
+        ''',
+        'other.o': clang(b'''
+            void mark(char);
+            static void __attribute__((constructor(110))) op(void) {mark('X');}
+            static void __attribute__((destructor(120))) cl(void) {mark('Z');}
+        '''),
         'trace.o': clang(boundaries['TRACE']),
         'cb.o': clang(boundaries['CALLBACKS']),
         'arrays.c': boundaries['ARRAYS'],
@@ -98,12 +136,44 @@ def check(work, bin_dir):
     add('!/cc2 -run /huge.c', status=42)
     add('!/cc2 /badarray.c /auto.c -o /auto', b'invalid callback array', 1)
     add('!/auto', b'ABMRLC', 42)
+    add('!/cc -run /plain.c', status=42)
+    add('!/cc -c /proto.c -o /proto.o')
+    add('!/cc -Wunsupported -Werror -c /left.c -o /left.o')
+    add('!/cc2 -c /right.c -o /right.o')
+    add('!/cc2 -c /tail.c -o /tail.o')
+    add('!/cc2 /tail.o -run /auto.c', b'R312ZTMRL', 42)
+    add('!/cc /left.c /right.c -run /auto.c', b'ABFCGMRLEHDC', 42)
+    add('!/cc2 -r /left.o /other.o -o /mid.o')
+    add('!/cc -r /mid.o /right.o -o /all.o')
+    add('!/cc2 /all.o /auto.c -o /attrs')
+    add('!/attrs', b'AXBFCGMRLEHZDC', 42)
+    add('!/attrs E', b'AXBFCGMLEHZDC', 37)
+    add('!/attrs X', b'AXBFCGM', 39)
+    add('!/cc /all.o -run /mix.c', b'MAXBFCGRLEHZDC', 42)
+    for i in range(len(invalid)):
+        add(f'!/cc2 -c /attr{i}.c -o /all.o', b'callback', 1)
+    add('/all.o /auto.c -o /cross')
+    add('!/cross', b'AXBFCGMRLEHZDC', 42)
+    add('!/cc2 -shared /hooks.c -o /hooks.k64')
+    add('!/cc /caller.c /hooks.def -o /callhooks')
+    add('!/callhooks', status=42)
     results = suite['run_batch'](work, bin_dir, extra, [c[0] for c in cases], memory=256)
     for (cmd, marker, expected), (status, log) in zip(cases, results, strict=True):
         assert status == expected and marker in log, (cmd, status, log)
         if expected in (37, 39, 42):
             assert log == marker, (cmd, log)  # no duplicate callbacks or cleanup after _Exit
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
+    inspect = attrs['inspect']
+    inspect(fs.read('/proto.o'), {})
+    inspect(fs.read('/left.o'), {
+        '.init_array.0':['first'], '.init_array.120':['reg'], '.init_array.500':['both'],
+        '.fini_array.30':['both'], '.fini_array.120':['closeleft'], '.fini_array':['after'],
+    })
+    inspect(fs.read('/right.o'), {'.init_array.120':['another'], '.init_array':['unnumbered'],
+                                  '.fini_array.120':['both']})
+    inspect(fs.read('/tail.o'), {'.init_array.101':['renamed'], '.init_array.120':['c','a','b'],
+                                 '.init_array.65535':['z'],
+                                 '.init_array':['last']})
     shared['check_library'](fs.read('/math.k64'), fs.read('/math.def'))
     deps = fs.read('/math.d').lower()
     assert b'/x.c' in deps and b'unicode.def' in deps, deps
@@ -117,6 +187,8 @@ def check(work, bin_dir):
     assert not any(f.name.upper() in ('BLOCK.DEF', 'KEEP.K64') for f in fs.readdir('/'))
     print('PASS native shared output, imports, .def lookup, exported data, pointers and isolated BSS')
     print('PASS section boundaries, ordered ELF64 callback arrays, explicit iteration, exit and _Exit')
+    print('PASS TinyCC constructors and destructors, priority inheritance, Clang and KTCC links,',
+          len(invalid),'rejected declarations')
     print('PASS freestanding ELF64 shared output, dependency paths, input protection and rollback')
 
 

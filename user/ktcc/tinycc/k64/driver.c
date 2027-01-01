@@ -1,6 +1,15 @@
 /* Compile the same modules as libtcc.c's ONE_SOURCE build. Keep the
  * codegen hook private to the original parser. */
+/* In this snapshot alias_target belongs only to AttributeDef and jnext
+ * sits in Sym's next/jump union. A function identifier stores its formal
+ * parameters in type.ref->next, leaving its own next slot free. sym_push2
+ * clears the entire eight-byte union on allocation. */
+typedef struct { unsigned init, fini; } CallbackAttributes;
+#define alias_target alias_target; CallbackAttributes callbacks
+#define jnext jnext; CallbackAttributes callbacks
 #include "tcc.h"
+#undef jnext
+#undef alias_target
 /* In the upstream lexer the only call uses a cast, while the definition
  * starts with "const". Redirect that call and keep the original parser
  * available for integers, decimal constants and binary extensions. */
@@ -73,14 +82,86 @@ static int legacy_btype(CType *type, AttributeDef *ad, const char *caller)
     type->ref = NULL;
     return 1;
 }
+
+/* Share the installed compiler's priority expression parser, checks and
+ * ELF64 emitter. Only the attachment points differ in 0.9.26. */
+#include "callbacks.h"
+static int asm_label_instr(void);
+static void parse_attribute(AttributeDef *);
+static void type_decl(CType *, AttributeDef *, int *, int);
+static void callback_declarator(CType *type, AttributeDef *ad, int *id, int td,
+                                const char *caller)
+{
+    /* A leading attribute applies to the whole declaration list. One
+     * after a declarator only applies to the current identifier. */
+    CallbackAttributes common = ad->callbacks;
+    type_decl(type, ad, id, td);
+    if ((td & TYPE_ABSTRACT) || local_stack || strcmp(caller, "decl0")) {
+        if (k64_has_callbacks(ad->callbacks))
+            tcc_error("callback attribute requires a file-scope function declaration");
+        return;
+    }
+    /* decl0 accepts one final attribute list after an asm label. Consume
+     * it with the original parser before saving or restoring callbacks. */
+    if (gnu_ext && (tok == TOK_ASM1 || tok == TOK_ASM2 || tok == TOK_ASM3)) {
+        ad->asm_label = asm_label_instr();
+        parse_attribute(ad);
+        if (tok == '{') expect(";");
+    }
+    if (!k64_has_callbacks(ad->callbacks) && (type->t & VT_BTYPE) != VT_FUNC)
+        return;
+    Sym *sym = sym_find(*id);
+    if (!k64_has_callbacks(ad->callbacks) &&
+        (!sym || (sym->type.t & VT_BTYPE) != VT_FUNC || !k64_has_callbacks(sym->callbacks)))
+        return;
+    k64_check_callback(type, VT_CONST, ad);
+    if (!sym) {
+        /* Install a forward declaration. decl0 completes the definition
+         * using this same symbol, even if it replaces the function type. */
+        sym = external_global_sym(*id, type, 0);
+        type->ref->a.func_proto = 1;
+    } else if ((sym->type.t & VT_BTYPE) != VT_FUNC) {
+        tcc_error("conflicting callback declaration");
+    }
+    k64_merge_callbacks(sym, ad);
+    ad->callbacks = common;
+    /* The callback slot takes the address even without a source-level
+     * reference. Do not defer a static inline body to the unused list. */
+    type->t &= ~VT_INLINE;
+}
+
+static void emit_callbacks(Sym *sym)
+{
+    k64_emit_callback(sym, sym->callbacks.init, SHT_INIT_ARRAY);
+    k64_emit_callback(sym, sym->callbacks.fini, SHT_FINI_ARRAY);
+}
+
 #define k64_base(t,a) legacy_btype(t,a,__func__)
 #define btype_K64_SELECT , k64_base
 #define K64_PICK_BASE(arg,fn,...) fn
 #define K64_EXPAND_BASE(...) K64_PICK_BASE(__VA_ARGS__)
 #define parse_btype(t,a) K64_EXPAND_BASE(t##_K64_SELECT,parse_btype)(t,a)
+/* In tccgen.c the sole warn_unsupported test occurs in parse_attribute's
+ * default arm. Bitwise & evaluates the parser with warnings disabled too.
+ * Recognized callbacks consume their arguments before the fallback skip. */
+#define warn_unsupported warn_unsupported & !k64_callback_attribute(ad, t)
+/* Wrap outer declarators only. Parenthesized recursion passes 'td'. */
+#define k64_decl(t,a,v,d) callback_declarator(t,a,v,d,__func__)
+#define TYPE_DIRECT_K64_DECL , k64_decl
+#define TYPE_ABSTRACT_K64_DECL , k64_decl
+#define type_decl(t,a,v,d) K64_EXPAND_BASE(d##_K64_DECL,type_decl)(t,a,v,d)
+/* gen_function has assigned the ELF symbol by the time it emits the
+ * prologue. A prototype alone never reaches this point. */
+#define gfunc_prolog(t) do { emit_callbacks(sym); gfunc_prolog(t); } while (0)
 #define gsym(chain) resolve_jump_list((chain), (void *)&(chain) == &rsym)
 #include "aggregate.h"
 #undef gsym
+#undef gfunc_prolog
+#undef type_decl
+#undef TYPE_ABSTRACT_K64_DECL
+#undef TYPE_DIRECT_K64_DECL
+#undef k64_decl
+#undef warn_unsupported
 #undef parse_btype
 #undef K64_EXPAND_BASE
 #undef K64_PICK_BASE
