@@ -6,6 +6,8 @@ from io import StringIO
 from pathlib import Path
 import re
 import runpy
+import socketserver
+import threading
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -44,9 +46,19 @@ int main(void)
 #define CALL(fn) (puts("\nCALL " #fn), fn)
 #define DATA(sym) (puts("\nDATA " #sym), &(sym))
 ''')
+    samples = ('platform','asn1','cert','tls','digest','cipher','stream','files',
+               'numbers','random','debug')
     return {'decl':work/'decl.c', 'self':work/'self.c',
-            **{s:HERE/f'sdk-{s}.c' for s in ('platform','asn1','cert','tls','digest','cipher','stream','files',
-                                                'numbers','random')}}
+            **{s:HERE/f'sdk-{s}.c' for s in samples},
+            'net':HERE/'ktcc-mbedtls-net.c'}
+
+
+class Peer(socketserver.StreamRequestHandler):
+    def handle(self):
+        self.connection.settimeout(10)
+        if self.rfile.read(7) == b'request':
+            self.wfile.write(b'split ')
+            self.wfile.write(b'answer')
 
 
 def report(expected,objects,provider,clients,write_map):
@@ -80,12 +92,25 @@ def check(work,bin_dir,write_map=False):
         assert binding in (1,2) and section, name
     clients = generate(work, expected)
     extra = {archive:files[archive], '/TRACE.H':work/'trace.h'}
+    netlib = LIB+'LIBNETWORK.A'
+    extra.update({netlib:files[netlib],'/LIB/NETWORK.K64':files['/LIB/NETWORK.K64']})
     commands = []
-    for name,source in clients.items():
-        extra['/'+name.upper()+'.C'] = source
-        commands += [f'-Werror -c /{name}.c -o /{name}.o',
-                     f'/{name}.o -lmbedtls -o /{name}.bin', f'!/{name}.bin']
-    results = suite['run_batch'](work,bin_dir,extra,commands,memory=256,cpu='qemu64,+popcnt,+rdrand')
+    with socketserver.ThreadingTCPServer(('127.0.0.1',0), Peer) as peer:
+        for name,source in clients.items():
+            extra['/'+name.upper()+'.C'] = source
+            flags, libs, args = ('', '', '')
+            if name == 'net':
+                flags, libs, args = ' -DTRACE_PEER', ' -lnetwork', f' {peer.server_address[1]}'
+            commands += [f'-Werror{flags} -c /{name}.c -o /{name}.o',
+                         f'/{name}.o -lmbedtls{libs} -o /{name}.bin', f'!/{name}.bin{args}']
+        thread = threading.Thread(target=peer.serve_forever,daemon=True)
+        thread.start()
+        try:
+            results = suite['run_batch'](work,bin_dir,extra,commands,memory=256,
+                                         cpu='qemu64,+popcnt,+rdrand',network=True)
+        finally:
+            peer.shutdown()
+            thread.join()
     failures = [(cmd,rc,out[-430:]) for cmd,(rc,out) in zip(commands,results,strict=True) if rc]
     assert not failures, failures
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
@@ -109,7 +134,7 @@ def check(work,bin_dir,write_map=False):
         observed.update(targets)
         for target in targets:
             evidence[target].append(src.name)
-    assert objects <= observed and len(observed) == 502, len(observed)
+    assert objects <= observed and len(observed) == 519, len(observed)
     report(expected,objects,provider,evidence,write_map)
     print('PASS kos_mbedtls',len(observed),'observed,',len(expected-observed),'remaining')
 

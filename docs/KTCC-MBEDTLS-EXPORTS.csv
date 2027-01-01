@@ -127,13 +127,13 @@ mbedtls_ctr_drbg_set_prediction_resistance,ctr_drbg.o,function,called,sdk-random
 mbedtls_ctr_drbg_set_reseed_interval,ctr_drbg.o,function,called,sdk-random.c
 mbedtls_ctr_drbg_update,ctr_drbg.o,function,called,sdk-random.c
 mbedtls_ctr_drbg_update_ret,ctr_drbg.o,function,called,sdk-random.c
-mbedtls_debug_print_buf,debug.o,function,address only,
-mbedtls_debug_print_crt,debug.o,function,address only,
-mbedtls_debug_print_ecp,debug.o,function,address only,
-mbedtls_debug_print_mpi,debug.o,function,address only,
-mbedtls_debug_print_msg,debug.o,function,address only,
-mbedtls_debug_print_ret,debug.o,function,address only,
-mbedtls_debug_printf_ecdh,debug.o,function,address only,
+mbedtls_debug_print_buf,debug.o,function,called,sdk-debug.c
+mbedtls_debug_print_crt,debug.o,function,called,sdk-debug.c
+mbedtls_debug_print_ecp,debug.o,function,called,sdk-debug.c
+mbedtls_debug_print_mpi,debug.o,function,called,sdk-debug.c
+mbedtls_debug_print_msg,debug.o,function,called,sdk-debug.c
+mbedtls_debug_print_ret,debug.o,function,called,sdk-debug.c
+mbedtls_debug_printf_ecdh,debug.o,function,called,sdk-debug.c
 mbedtls_debug_set_threshold,debug.o,function,called,sdk-platform.c
 mbedtls_des3_crypt_cbc,des.o,function,called,sdk-cipher.c
 mbedtls_des3_crypt_ecb,des.o,function,called,sdk-cipher.c
@@ -166,10 +166,10 @@ mbedtls_dhm_self_test,dhm.o,function,called,self.c
 mbedtls_dhm_set_group,dhm.o,function,address only,
 mbedtls_ecdh_calc_secret,ecdh.o,function,address only,
 mbedtls_ecdh_compute_shared,ecdh.o,function,address only,
-mbedtls_ecdh_free,ecdh.o,function,address only,
+mbedtls_ecdh_free,ecdh.o,function,called,sdk-debug.c
 mbedtls_ecdh_gen_public,ecdh.o,function,address only,
 mbedtls_ecdh_get_params,ecdh.o,function,address only,
-mbedtls_ecdh_init,ecdh.o,function,address only,
+mbedtls_ecdh_init,ecdh.o,function,called,sdk-debug.c
 mbedtls_ecdh_make_params,ecdh.o,function,address only,
 mbedtls_ecdh_make_public,ecdh.o,function,address only,
 mbedtls_ecdh_read_params,ecdh.o,function,address only,
@@ -219,7 +219,7 @@ mbedtls_ecp_point_read_binary,ecp.o,function,address only,
 mbedtls_ecp_point_read_string,ecp.o,function,address only,
 mbedtls_ecp_point_write_binary,ecp.o,function,address only,
 mbedtls_ecp_self_test,ecp.o,function,called,self.c
-mbedtls_ecp_set_zero,ecp.o,function,address only,
+mbedtls_ecp_set_zero,ecp.o,function,called,sdk-debug.c
 mbedtls_ecp_tls_read_group,ecp.o,function,address only,
 mbedtls_ecp_tls_read_group_id,ecp.o,function,address only,
 mbedtls_ecp_tls_read_point,ecp.o,function,address only,
@@ -343,11 +343,11 @@ mbedtls_mpi_sub_mpi,bignum.o,function,called,sdk-numbers.c
 mbedtls_mpi_swap,bignum.o,function,called,sdk-numbers.c
 mbedtls_mpi_write_binary,bignum.o,function,called,sdk-numbers.c
 mbedtls_mpi_write_string,bignum.o,function,called,sdk-numbers.c
-mbedtls_net_connect,net_sockets.o,function,address only,
-mbedtls_net_free,net_sockets.o,function,address only,
-mbedtls_net_init,net_sockets.o,function,address only,
-mbedtls_net_recv,net_sockets.o,function,address only,
-mbedtls_net_send,net_sockets.o,function,address only,
+mbedtls_net_connect,net_sockets.o,function,called,ktcc-mbedtls-net.c
+mbedtls_net_free,net_sockets.o,function,called,ktcc-mbedtls-net.c
+mbedtls_net_init,net_sockets.o,function,called,ktcc-mbedtls-net.c
+mbedtls_net_recv,net_sockets.o,function,called,ktcc-mbedtls-net.c
+mbedtls_net_send,net_sockets.o,function,called,ktcc-mbedtls-net.c
 mbedtls_oid_get_attr_short_name,oid.o,function,called,sdk-asn1.c
 mbedtls_oid_get_cipher_alg,oid.o,function,called,sdk-asn1.c
 mbedtls_oid_get_ec_grp,oid.o,function,called,sdk-asn1.c
@@ -373,7 +373,7 @@ mbedtls_pem_read_buffer,pem.o,function,called,sdk-asn1.c
 mbedtls_pem_write_buffer,pem.o,function,called,sdk-asn1.c
 mbedtls_pk_can_do,pk.o,function,called,sdk-files.c
 mbedtls_pk_check_pair,pk.o,function,address only,
-mbedtls_pk_debug,pk.o,function,address only,
+mbedtls_pk_debug,pk.o,function,called,sdk-debug.c
 mbedtls_pk_decrypt,pk.o,function,address only,
 mbedtls_pk_encrypt,pk.o,function,address only,
 mbedtls_pk_free,pk.o,function,called,sdk-files.c
@@ -527,7 +527,7 @@ mbedtls_ssl_conf_cert_req_ca_list,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_ciphersuites,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_ciphersuites_for_version,ssl_tls.o,function,called,sdk-tls.c
 mbedtls_ssl_conf_curves,ssl_tls.o,function,called,sdk-tls.c
-mbedtls_ssl_conf_dbg,ssl_tls.o,function,address only,
+mbedtls_ssl_conf_dbg,ssl_tls.o,function,called,sdk-debug.c
 mbedtls_ssl_conf_dh_param,ssl_tls.o,function,address only,
 mbedtls_ssl_conf_dh_param_bin,ssl_tls.o,function,address only,
 mbedtls_ssl_conf_dh_param_ctx,ssl_tls.o,function,address only,
