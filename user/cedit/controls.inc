@@ -358,6 +358,10 @@ if defined TEXTEDIT
         jb      .tab
 else
         jb      .out
+        cmp     esi,EDIT_BOTTOM-1
+        jae     scroll_press
+        cmp     edi,CLIENT_W-16
+        jae     scroll_press
 end if
         cmp     esi, EDIT_BOTTOM
         jae     .out

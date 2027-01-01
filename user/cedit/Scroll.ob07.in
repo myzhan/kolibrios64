@@ -1,0 +1,132 @@
+(* CEdit scrollbar arithmetic, capture and independent viewport.
+   From Scroll.ob07, CEdit.ob07 and Text.ob07, Copyright 2021-2023 Anton Krotov
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   The native text component has no relocations or runtime dependencies.
+   All variable divisors are positive and all coordinates are bounded.
+   Exact integer ratios replace the original FLT / FLOOR conversions. *)
+PROCEDURE Quotient(p,q: INTEGER): INTEGER;
+VAR step, result: INTEGER;
+BEGIN
+    step := 1; result := 0;
+    WHILE q <= p DO q := q*2; step := step*2 END;
+    WHILE step > 1 DO
+        step := step DIV 2; q := q DIV 2;
+        IF p >= q THEN DEC(p,q); INC(result,step) END
+    END
+    RETURN result
+END Quotient;
+
+(* Scroll.MouseUp *)
+(* Scroll.setValue *)
+(* Scroll.ceil *)
+(* Scroll.setPos *)
+(* Scroll.MouseMove *)
+(* Scroll.MouseDown *)
+(* CEdit.DrawScroll *)
+(* Text.getScroll *)
+(* Text.scroll *)
+
+(* The original button loop uses K.Pause. Schedule the same repeats
+   on K64 event ticks, without blocking paint or keyboard dispatch. *)
+PROCEDURE button(VAR scroll: tScroll; tick: INTEGER; down: BOOLEAN);
+BEGIN
+    IF (scroll.btn # 0) & (down OR ((tick-scroll.started) MOD 100000000H >= scroll.delay)) THEN
+        (* Scroll.button *)
+        scroll.started := tick;
+        IF down THEN scroll.delay := DELAY ELSE scroll.delay := 3 END
+    END
+END button;
+
+(* Save the drag origin separately from the current thumb. A long text
+   can map several rows to one pixel. Do not round-trip an unmoved thumb
+   through a different row when the pointer has not moved. *)
+PROCEDURE Capture(VAR scroll: tScroll; state, cmd, x, y, tick: INTEGER): BOOLEAN;
+VAR slider, old, btn, c: INTEGER;
+BEGIN
+    old := scroll.value; btn := scroll.btn;
+    IF cmd = 3 THEN
+        MouseDown(scroll,x,y)
+    ELSIF cmd = 4 THEN
+        scroll.mouse := TRUE;
+        scroll.Slider := Get(state+4);
+        scroll.pos0 := Get(state+8);
+        scroll.btn := Get(state+12);
+        scroll.delay := Get(state+16);
+        SYSTEM.GET(state+24,scroll.started);
+        btn := scroll.btn;
+        IF scroll.Slider >= 0 THEN
+            IF scroll.vertical THEN c := y-scroll.top ELSE c := x-scroll.left END;
+            slider := Get(state+20);
+            scroll.pos := slider;
+            IF c # Get(state+48) THEN MouseMove(scroll,x,y) END
+        END
+    ELSE MouseUp(scroll) END;
+    button(scroll,tick,cmd = 3);
+    SYSTEM.PUT32(state+4,scroll.Slider);
+    SYSTEM.PUT32(state+8,scroll.pos0);
+    SYSTEM.PUT32(state+12,scroll.btn);
+    SYSTEM.PUT32(state+16,scroll.delay);
+    SYSTEM.PUT32(state+20,scroll.pos);
+    SYSTEM.PUT(state+24,scroll.started);
+    IF scroll.vertical THEN SYSTEM.PUT32(state+48,y-scroll.top)
+    ELSE SYSTEM.PUT32(state+48,x-scroll.left) END
+    RETURN (cmd = 3) OR (cmd = 5) OR (btn # scroll.btn) OR (old # scroll.value)
+END Capture;
+
+(* cmd 0 sync paint geometry, 1 vertical wheel, 2 horizontal wheel,
+   3 client press, 4 held button / drag, 5 release or cancel.
+   Returned boolean requests a repaint. Only a successful press captures
+   subsequent samples. Keep the selection and the caret in document space. *)
+PROCEDURE [systemv] ScrollDocument* (tab, cmd, state, arg, tick, modifiers: INTEGER): INTEGER;
+VAR text: tText; hScroll, vScroll: tScroll;
+    view, axis, x, y, scrollX, scrollY, wheel: INTEGER;
+    shift, changed: BOOLEAN;
+BEGIN
+    SYSTEM.GET(tab+View,view);
+    text.count := Get(view+Count);
+    text.maxLength := Get(tab+Widest);
+    text.scroll.X := Get(tab+Left); text.scroll.Y := Get(tab+Top);
+    getScroll(text,scrollX,scrollY);
+    MouseUp(hScroll); MouseUp(vScroll);
+    hScroll.width := BarX; hScroll.height := BarSize;
+    vScroll.width := BarSize; vScroll.height := BarY-BarTop;
+    hScroll.vertical := FALSE; vScroll.vertical := TRUE;
+    hScroll.btnSize := BarSize; vScroll.btnSize := BarSize;
+    hScroll.sliderSize := Thumb; vScroll.sliderSize := Thumb;
+    DrawScroll(vScroll,BarX,BarTop,scrollY,text.count-1);
+    DrawScroll(hScroll,0,BarY,scrollX,text.maxLength);
+    axis := Get(state); changed := FALSE;
+    IF (cmd = 1) OR (cmd = 2) THEN
+        axis := 0;
+        wheel := arg;
+        shift := (cmd = 2) OR (modifiers MOD 4 # 0);
+        (* CEdit.MouseEvent wheel *)
+        changed := (text.scroll.X # scrollX) OR (text.scroll.Y # scrollY);
+        setValue(vScroll,text.scroll.Y); setValue(hScroll,text.scroll.X)
+    ELSIF cmd >= 3 THEN
+        x := arg MOD 65536; y := arg DIV 65536;
+        IF cmd = 3 THEN
+            axis := 0;
+            IF between(BarY,y,BarY+BarSize-1) & between(0,x,BarX-1) THEN axis := 1
+            ELSIF between(BarX,x,BarX+BarSize-1) & between(BarTop,y,BarY-1) THEN axis := 2
+            END
+        END;
+        IF axis = 1 THEN changed := Capture(hScroll,state,cmd,x,y,tick)
+        ELSIF axis = 2 THEN changed := Capture(vScroll,state,cmd,x,y,tick) END;
+        IF cmd = 5 THEN axis := 0 END;
+        (* CEdit.MouseEvent sync *)
+    ELSE axis := 0
+    END;
+    IF changed THEN
+        SYSTEM.PUT32(tab+Left,text.scroll.X);
+        SYSTEM.PUT32(tab+Top,text.scroll.Y);
+        IF (scrollX # text.scroll.X) OR (scrollY # text.scroll.Y) THEN SYSTEM.PUT8(tab+Detached,1) END
+    END;
+    SYSTEM.PUT32(state,axis);
+    SYSTEM.PUT32(state+32,hScroll.pos);
+    SYSTEM.PUT32(state+36,vScroll.pos);
+    SYSTEM.PUT32(state+40,hScroll.btn);
+    SYSTEM.PUT32(state+44,vScroll.btn)
+    RETURN ORD(changed)
+END ScrollDocument;

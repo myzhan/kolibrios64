@@ -302,11 +302,22 @@ end if
         inc     r15d
         jmp     .row
 .status:
+if ~ defined TEXTEDIT
+        call    paint_scrollbars
+end if
         mov     edi, [column]
         sub     edi, [rbp+t_left]
+if ~ defined TEXTEDIT
+        cmp     edi,VISIBLE_COLS
+        jae     .no_caret
+end if
         lea     edi, [rdi*8+GUTTER]
         mov     esi, [row]
         sub     esi, [rbp+t_top]
+if ~ defined TEXTEDIT
+        cmp     esi,VISIBLE_ROWS
+        jae     .no_caret
+end if
         imul    esi, 18
         add     esi, EDIT_TOP
         mov     edx, 1
@@ -317,6 +328,7 @@ else
         mov     ecx, 0xffffff
 end if
         call    fill_box
+.no_caret:
         canvas_text 8,CLIENT_H-20,0,line_label
         mov     eax, [row]
         inc     eax

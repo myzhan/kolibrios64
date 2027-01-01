@@ -21,7 +21,7 @@ else
 include '../common/keyboard-layout.inc'
 include '../common/pointer-config.inc'
 TABS = 32
-CEDI_EVENTS = EVENT_MASK or EVENT_AUX_POINTER or EVENT_FOCUS_LOST
+CEDI_EVENTS = EVENT_MASK or EVENT_AUX_POINTER or EVENT_FOCUS_LOST or EVENT_SCROLL or EVENT_HSCROLL
 end if
 include '../common/editor-limits.inc'
 DOC_CAP = CEDIT_CAPACITY
@@ -89,6 +89,8 @@ end if
 t_lang db ?
 if ~ defined TEXTEDIT
 t_source db ?                    ; interpretation of native tab bytes
+t_detached db ?                  ; manual scrolling leaves the caret stationary
+t_widest rd 1
 align 8
 t_view rq 1
 t_pages rq 1                     ; address of CP866 and CP1251 tables
@@ -187,6 +189,13 @@ block_split     rq 1
 block_first     rq 1
 block_end       rq 1
 block_mode      rq 1
+scroll_axis     rd 1
+scroll_gesture  rb 28
+scroll_h        rd 1
+scroll_v        rd 1
+scroll_hbtn     rd 1
+scroll_vbtn     rd 1
+scroll_last     rd 1
 end if
 if defined TEXTEDIT
 align 8
@@ -344,6 +353,13 @@ end if
 run:
 .draw:
         call    locate_cursor
+if ~ defined TEXTEDIT
+        cmp     dword [scroll_axis],0
+        jne     .paint
+        xor     esi,esi
+        call    scroll_document
+.paint:
+end if
         call    paint
 .wait:
         mov     edi, CEDI_EVENTS
@@ -356,22 +372,39 @@ run:
         mov     edi, CEDI_EVENTS
         mov     esi, 4
 .sleep:
+if ~ defined TEXTEDIT
+        cmp     dword [scroll_axis],0
+        je      .idle
+        mov     esi,1
+.idle:
+end if
         mov     eax, SYS_WAIT_EVENT
         syscall
 if ~ defined TEXTEDIT
         test    eax, EVENT_KEY or EVENT_FOCUS_LOST
         jz      .focused
         mov     dword [tab_pending],0
+        cmp     dword [scroll_axis],0
+        je      .focused
+        mov     esi,5
+        xor     ecx,ecx
+        call    scroll_document
+        jmp     .paint
 .focused:
+        test    eax,EVENT_SCROLL or EVENT_HSCROLL
+        jnz     .wheel
 end if
         test    eax, EVENT_KEY
         jnz     .key
 if defined TEXTEDIT
         test    eax, EVENT_POINTER
 else
+        cmp     dword [scroll_axis],0
+        jne     .sample
         test    eax, EVENT_POINTER or EVENT_AUX_POINTER
 end if
         jz      .wait
+.sample:
         mov     edi, POLL_CLIENT
         mov     eax, SYS_POLL
         syscall
@@ -381,9 +414,12 @@ if defined TEXTEDIT
 else
         test    edx,POLL_PRESS or POLL_MIDDLE_PRESS
         jnz     .pressed
+        cmp     dword [scroll_axis],0
+        jne     .held
         mov     dword [tab_pending],0
         jmp     .wait
 .pressed:
+        mov     dword [scroll_axis],0
         mov     [tab_xy],eax
         mov     [tab_tick],r8
         mov     [tab_button],edx
@@ -393,6 +429,42 @@ end if
         mov     esi, eax
         call    handle_click
         jmp     .draw
+if ~ defined TEXTEDIT
+.held:
+        mov     esi,5                 ; release also covers leaving the client
+        mov     ecx,eax
+        test    edx,1
+        jz      .drag
+        test    rax,rax
+        js      .drag
+        mov     esi,4
+.drag:
+        call    scroll_document       ; r8 carries the sampled tick
+        test    eax,eax
+        jnz     .paint
+        jmp     .wait
+.wheel:
+        mov     edi,SYSTEM_POINTER_SCROLL
+        mov     ebx,1
+        test    eax,EVENT_SCROLL
+        jnz     .drain
+        mov     edi,SYSTEM_POINTER_HSCROLL
+        inc     ebx
+.drain:
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     dword [tab_pending],0
+        cmp     dword [mode],0
+        jne     .wait
+        cmp     dword [menu],0
+        jne     .wait
+        movsxd  rcx,eax
+        mov     esi,ebx
+        call    scroll_document
+        test    eax,eax
+        jz      .wait
+        jmp     .paint
+end if
 .chosen:
         lea     rsi, [dialog_path]
         lea     rdi, [name_path]
@@ -454,6 +526,7 @@ include '../common/docpack-ipc.inc'
 if ~ defined TEXTEDIT
 include 'document-core.inc'
 include 'document-actions.inc'
+include 'scroll-actions.inc'
 end if
 include 'document.inc'
 include 'editing.inc'

@@ -14,6 +14,27 @@ BEGIN
     RETURN lo
 END RowAt;
 
+(* Text.New and Lines.malloc keep a high-water width starting at 64.
+   K64 measures scalar cells with expanded tabs, not UTF-8 storage bytes.
+   Activation measures the entire file. Splices supply just the touched
+   rows. Ignore a span too short even if every byte were a tab. *)
+PROCEDURE MeasureRows(tab, buffer, start, stop: INTEGER);
+VAR i, c, widest, col: INTEGER; utf8: BOOLEAN;
+BEGIN
+    widest := MAX(64,Get(tab+Widest));
+    IF (stop-start)*4 > widest THEN
+        col := 0; utf8 := Byte(tab+Utf8) # 0;
+        FOR i := start TO stop-1 DO
+            c := Byte(buffer+i);
+            IF c = 10 THEN widest := MAX(widest,col); col := 0
+            ELSIF c = 9 THEN col := (col DIV 4+1)*4
+            ELSIF ~utf8 OR (c DIV 64 # 2) THEN INC(col) END
+        END;
+        widest := MAX(widest,col)
+    END;
+    SYSTEM.PUT32(tab+Widest,widest)
+END MeasureRows;
+
 PROCEDURE BuildRows(VAR line: tLine; VAR vector: tVector);
 VAR i: INTEGER;
 BEGIN
@@ -31,7 +52,7 @@ END BuildRows;
    a previously accepted undo/redo record. Both boundaries are positions
    in the old text. Preserve the leading row, splice in the new LF
    offsets and shift just the suffix that begins beyond the old range. *)
-PROCEDURE SpliceRows(tab, first, last, data, n: INTEGER);
+PROCEDURE SpliceRows(tab, first, last, data, n: INTEGER; VAR start, stop: INTEGER);
 VAR view, lo, hi, added, delta, tail, i, offset: INTEGER;
     vector: tVector;
 BEGIN
@@ -40,6 +61,10 @@ BEGIN
     vector.size := Get(view+Count);
     lo := RowAt(vector,first);
     hi := RowAt(vector,last);
+    start := getVectorItem(vector,lo);
+    IF hi+1 < vector.size THEN stop := getVectorItem(vector,hi+1)-1
+    ELSE stop := Get(tab+Size) END;
+    INC(stop,n-(last-first));
     added := 0;
     FOR i := 0 TO n-1 DO
         IF Byte(data+i) = 10 THEN INC(added) END

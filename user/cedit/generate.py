@@ -152,9 +152,44 @@ BEGIN
     '''+adapt(lookup))
 
 
+def prepare_scroll(proc,editor):
+    """Bind Scroll.ob07 to the event loop instead of a synchronous polling loop."""
+    template=(HERE/'Scroll.ob07.in').read_text()
+    original=(HERE/'upstream/Scroll.ob07').read_text()
+    fields=original[original.index('tScroll* = RECORD'):original.index('END;',original.index('tScroll* = RECORD'))+4]
+    fields=fields.replace('tScroll*','tScroll').replace('*,',',').replace('*:',':')
+    fields=fields.replace('canvas: G.tCanvas;', 'started: INTEGER;').replace('change: tProcedure;', '')
+    delay=next(s.strip() for s in original.splitlines() if s.strip().startswith('DELAY ='))
+    for name in ('MouseUp','setValue','ceil','setPos','MouseMove','MouseDown'):
+        body=proc('Scroll',name).replace(name+'* (',name+' (',1).replace('U.between','between')
+        body=body.replace('draw(scroll)','')
+        body=body.replace('(maxPos + 1) DIV maxVal','Quotient(maxPos + 1,maxVal)')
+        body=body.replace('(maxPos + 1) MOD maxVal','maxPos + 1 - n*maxVal')
+        body=body.replace('p DIV q + ORD(p MOD q # 0)','Quotient(p+q-1,q)')
+        body=body.replace('FLOOR(FLT(value)*FLT(maxPos + 1)/FLT(maxVal))',
+                          'Quotient(value*(maxPos+1),maxVal)')
+        body=body.replace('FLOOR(FLT(maxVal)*FLT(pos)/FLT(maxPos + 1))',
+                          'Quotient(maxVal*pos,maxPos+1)')
+        template=template.replace('(* Scroll.'+name+' *)',body)
+    button=proc('Scroll','button')
+    step=next(s.strip() for s in button.splitlines() if 'setValue(scroll,' in s)
+    template=template.replace('(* Scroll.button *)',step.replace('+ btn','+ scroll.btn'))
+    draw=proc('CEdit','DrawScroll').replace('Scroll.tScroll','tScroll')
+    draw=draw.replace('Scroll.setValue','setValue').replace('Scroll.draw(scroll)','')
+    template=template.replace('(* CEdit.DrawScroll *)',draw)
+    template=template.replace('(* Text.getScroll *)',editor('getScroll'))
+    template=template.replace('(* Text.scroll *)',editor('scroll').replace('scroll (','scrollText (').replace('END scroll;', 'END scrollText;'))
+    mouse=proc('CEdit','MouseEvent')
+    wheel=mouse[mouse.index('IF shift THEN',mouse.index('scroll := K.Scroll();')):mouse.index('repaint',mouse.index('scroll := K.Scroll();'))]
+    sync=mouse[mouse.index('IF (hScroll.value # scrollX)'):mouse.index('repaint',mouse.index('IF (hScroll.value # scrollX)'))]
+    template=template.replace('(* CEdit.MouseEvent wheel *)',wheel.strip().replace('T.scroll','scrollText').replace('scroll*3','wheel*3'))
+    template=template.replace('(* CEdit.MouseEvent sync *)',sync.strip().replace('T.scroll','scrollText')+' END')
+    return template,fields,delay
+
+
 def prepare(path,reference):
     for source in ('Utils.ob07','Text.ob07','Search.ob07','Lines.ob07','RW.ob07','Encodings.ob07',
-                   'Tabs.ob07','CEdit.ob07'):
+                   'Tabs.ob07','CEdit.ob07','Scroll.ob07'):
         local=HERE/'upstream'/source
         if reference and local.read_bytes()!=(reference/'programs/develop/cedit/SRC'/source).read_bytes():
             raise ValueError(f'Source differs from KolibriOS: {source}')
@@ -286,6 +321,9 @@ END key;'''
                    if s.strip().startswith('maxTexts ='))
     text=text.replace('(* Tabs.constants *)',constants+max_texts.replace('maxTexts','MaxTexts'))
     text=text.replace('(* Tabs.ob07.in *)',prepare_tabs(proc))
+    scrollbar,fields,delay=prepare_scroll(proc,editor)
+    text=text.replace('(* Scroll.ob07.in *)',scrollbar)
+    text=text.replace('(* Scroll.tScroll *)',fields).replace('(* Scroll.delay *)',delay)
     text=text.replace('(* BlockCommit.ob07.in *)',(HERE/'BlockCommit.ob07.in').read_text())
     path.write_text(text.replace('(* Utils.ob07 *)',utils).replace('(* Text.getWordPos *)',word))
 
@@ -325,7 +363,7 @@ def generate(work,args):
     block_code=leaf['extract'](blocks)
     exports={b'EditDocument':'cedit_document', b'SearchDocument':'cedit_search',
              b'NavigateDocument':'cedit_navigate',b'CodecDocument':'cedit_codec',
-             b'TabDocument':'cedit_tabs'}
+             b'TabDocument':'cedit_tabs',b'ScrollDocument':'cedit_scroll'}
     entries=dict.fromkeys(exports)
     code=leaf['extract'](data,b'SelectSpan',b'EndDocument',entries)
     # CI can verify a checked-in include by assembling it directly. The

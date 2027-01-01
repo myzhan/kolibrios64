@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import runpy
 import tempfile
+import time
 
 from fixture_manifest import fixture_manifest
 
@@ -24,7 +25,9 @@ def check(work, bin_dir):
     manifest = {p: files[p] for p in (CEDIT, '/PROGRAMS/RUN.BIN')}
     lines = ['one', 'строка', '  three', '\tfour', 'last']
     full = b'a\n' * (160*1024)
+    scroll = '\n'.join(f'line {i:02d} '+('abcdef0123456789'*8)[:120] for i in range(1,66)).encode()
     fixtures = {'/DEMO.TXT': BOM + '\r\n'.join(lines).encode(), '/FULL.TXT': full,
+                '/SCROLL.TXT': scroll,
                 '/OEM.TXT': '  \tЯ\r\nб\r'.encode('cp866').replace(b'\r\n', b'\r')}
     for path, data in fixtures.items():
         source = work / path[1:]
@@ -132,6 +135,65 @@ def check(work, bin_dir):
         position(2, 1)
         save('/OEM.TXT', 'Я\r\rб'.encode('cp866'))
         keys('ctrl-w')
+
+        def top(number):
+            ui.wait(f'first visible line {number}', lambda f:
+                    matches(f,151,171,str(number)+' ',bytes.fromhex('4b4d51'),bytes.fromhex('e6e6e6')))
+
+        def thumb(offset):
+            x=150+15+offset
+            ui.wait(f'horizontal slider at {offset}', lambda f:
+                    desktop['pixels'](f,[(x-1,634),(x,634),(x+24,634)])==
+                    ((216,216,216) if offset else (190,190,190),(144,144,144),(144,144,144)))
+
+        open_file('scroll')
+        monitor=desktop['runtime']['monitor']
+        ui.move(400,300)
+        monitor(ui.art,'mouse_move 0 0 -1')
+        top(4)
+        position(1,1)
+        keys('ctrl-n','ctrl-w')         # Per-tab viewport survives a switch.
+        top(4)
+        monitor(ui.art,'mouse_move 0 0 1')
+        top(1)
+        ui.click(798,624)
+        top(2)
+        ui.click(798,178)
+        top(1)
+        ui.click(798,401)              # Vertical track, nearest of 64 intervals.
+        top(31)
+        position(1,1)
+        keys('ctrl-home')
+        top(1)
+        ui.drag((798,198),(798,610))
+        top(65)
+        position(1,1)
+        ui.click(199,175)
+        position(65,1)
+        keys('ctrl-home')
+        ui.move(400,300)
+        monitor(ui.art,'sendkey shift 500')
+        time.sleep(.1)
+        monitor(ui.art,'mouse_move 0 0 -1')
+        thumb(15)
+        top(1)
+        time.sleep(.5)
+        ui.click(470,640)
+        thumb(290)
+        ui.click(199,175)
+        position(1,59)
+        keys('ctrl-home')
+        thumb(0)
+        ui.drag((177,640),(766,640))
+        ui.move(400,300)
+        thumb(585)
+        position(1,1)
+        keys('right')
+        position(1,2)
+        save('/SCROLL.TXT',scroll)
+        keys('ctrl-w')
+        print('PASS CEdit wheel, Shift-wheel, arrow, track, thumb drag, off-screen caret and unchanged bytes')
+
         open_file('full')
         keys('shift-down', 'tab')
         ui.wait('full', lambda f: matches(f, 374, 648, 'Document is full.', ink, back))

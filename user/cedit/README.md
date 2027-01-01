@@ -41,6 +41,14 @@ accepts a one-based line number and leaves the caret in place when the
 number is outside the document. A click in a tab cell snaps to its
 nearest edge, choosing the right side at the midpoint.
 
+Use the wheel to browse three lines per step, Shift+wheel to move
+three columns, or a native horizontal wheel for the same horizontal
+motion. Both scrollbars support thumb dragging, track clicks and
+single-step arrows. Hold an arrow for 40 ticks to start repeating
+every three ticks. Scrolling preserves the selection and caret even
+when they leave the viewport. Each tab retains its own viewport.
+Navigation and editing bring the caret back into view.
+
 Ctrl+F and Ctrl+H take a single-line selection without tabs as the
 initial search. F3 and Shift+F3 wrap forward and backward. The status
 bar shows the selected occurrence and the total. In either prompt,
@@ -71,8 +79,8 @@ Characters outside the bitmap font can display as `?` while retaining
 their original values.
 
 The original `programs/develop/cedit/SRC` modules `Text.ob07`, `Lines.ob07`,
-`Search.ob07`, `Utils.ob07`, `RW.ob07`, `Encodings.ob07`, `CEdit.ob07` and
-`Tabs.ob07` are preserved
+`Search.ob07`, `Utils.ob07`, `RW.ob07`, `Encodings.ob07`, `CEdit.ob07`,
+`Tabs.ob07` and `Scroll.ob07` are preserved
 in `upstream/`.
 The generator uses the original classification
 and case procedures and adapts `leadingSpaces` and `getWordPos` to UTF-8
@@ -141,6 +149,17 @@ clipboard access and application launch. It steps through visible glyphs
 for painting. The separate T_EDIT target retains its assembly editor,
 sparse line index and original navigation.
 
+`Scroll.ob07.in` uses the original `Scroll.setPos`, `setValue`,
+`MouseDown`, `MouseMove`, `MouseUp`, `Text.scroll` and the wheel
+branch of `CEdit.MouseEvent`. Positive integer ratios avoid the OB07
+floating-point runtime. A nonblocking timer replaces the original
+button polling loop. The scroll limits match the original last row
+and maximum line width, starting at 64 columns. The width counts
+display cells including tab expansion and only grows over the tab's
+lifetime. Scrollbar sampling stops on release, focus loss or leaving
+the client. Only the platform event and drawing layer uses assembly
+for these controls.
+
 ## Regeneration
 
 ```sh
@@ -150,9 +169,9 @@ python3 -B user/cedit/generate.py --bin-dir build/fasm2 --verify --image build/u
 
 Run the first command with a built kernel and OB07 compiler. It runs only
 the compiler in a private guest. Use `--verify` to compare both components'
-assembled bytes and all six document offsets without ndisasm. Use `--check` to regenerate and
+assembled bytes and all seven document offsets without ndisasm. Use `--check` to regenerate and
 compare the assembly text with ndisasm. Both checks leave the include intact. The optional `--source ../kolibrios`
-compares all eight imported modules byte-for-byte. To use a host compiler,
+compares all nine imported modules byte-for-byte. To use a host compiler,
 pass `--compiler /path/to/compiler` and optionally `--runner /path/to/runner`.
 The compiler needs its Linux target library directory. Use
 `generate-blocks.py --compiler /path/to/compiler --check` to check the
@@ -165,6 +184,6 @@ boundaries. The extractor takes the code from `SelectSpan` up to
 branches, nonlocal memory references and relocations. It uses ndisasm
 (tested with 3.02) to generate `document-core.inc` and requires fasm2
 to reproduce every byte. After assembling CEdit, `--image` verifies
-both components, the two contiguous Unicode lookup tables and all seven calls
+both components, the two contiguous Unicode lookup tables and all eight calls
 from the desktop. The ordinary application build
 uses the checked-in includes without a guest or disassembler.

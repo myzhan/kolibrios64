@@ -15,6 +15,9 @@ CONST
     Buffer=0; History=8; Undo=16; Redo=20; Saved=24; Size=28;
     Caret=32; Anchor=36; Slots=48; Dirty=53; Utf8=55;
     Top=40; Left=44; Eol=54; Output=56; Source=58; View=64; Pages=72;
+    Detached=59; Widest=60;
+    BarSize=16; BarTop=83; BarX=640; BarY=544; Thumb=24;
+    (* Scroll.delay *)
     Used=52; Name=80; PathBytes=4096; Marks=4200; MaxMarks=32;
     TabX=Marks+MaxMarks*4; TabPixels=TabX+4; CloseX=TabX+8;
     Caption=TabX+13; TabBytes=4464;
@@ -46,8 +49,9 @@ TYPE
         count, first, current, width, height, x, y, limit, freeX: INTEGER;
         arrows: BOOLEAN
     END;
+    (* Scroll.tScroll *)
     tText = RECORD
-        tab, count, CurX: INTEGER;
+        tab, count, CurX, maxLength: INTEGER;
         cursor, scroll, textsize: tPoint;
         LinesVector: tVector;
         line: tLine;
@@ -110,15 +114,17 @@ END Transfer;
 (* One replacement is the CEdit change-log guard. Undo and redo share
    a record with both text spans, both selections and the mapped bookmark. *)
 PROCEDURE Apply(tab, first, last, data, n: INTEGER);
-VAR buf, tail, cursor: INTEGER;
+VAR buf, tail, cursor, start, stop: INTEGER;
 BEGIN
     SYSTEM.GET(tab+Buffer,buf);
-    SpliceRows(tab,first,last,data,n);
+    SpliceRows(tab,first,last,data,n,start,stop);
     tail := Get(tab+Size)-last;
     cursor := first+n;
     Transfer(buf+last,buf+cursor,tail);
     Transfer(data,buf+first,n);
     SYSTEM.PUT32(tab+Size,cursor+tail);
+    MeasureRows(tab,buf,start,stop);
+    SYSTEM.PUT8(tab+Detached,0);
     SYSTEM.PUT32(tab+Caret,cursor);
     SYSTEM.PUT32(tab+Anchor,cursor);
     SYSTEM.PUT8(tab+Dirty,1)
@@ -244,11 +250,16 @@ BEGIN
 END PageMap;
 
 PROCEDURE ApplyFormat(tab, field, value: INTEGER);
+VAR doc: INTEGER;
 BEGIN
     IF field = Source THEN
         SYSTEM.PUT8(tab+Output,value DIV 256);
         value := value MOD 256;
-        SYSTEM.PUT8(tab+Utf8,ORD(value >= UTF8))
+        IF Byte(tab+Utf8) # ORD(value >= UTF8) THEN
+            SYSTEM.PUT8(tab+Utf8,ORD(value >= UTF8));
+            SYSTEM.GET(tab+Buffer,doc);
+            MeasureRows(tab,doc,0,Get(tab+Size))
+        END
     END;
     SYSTEM.PUT8(tab+field,value)
 END ApplyFormat;
@@ -584,7 +595,8 @@ BEGIN
         SYSTEM.PUT32(tab+Anchor,0); SYSTEM.PUT32(tab+Caret,line.length)
     ELSIF cmd = 18 THEN result := SelectedText(tab,line,a)
     ELSIF cmd = 19 THEN result := CommitBlock(tab,a,b,c)
-    END
+    END;
+    IF (cmd = 7) OR (cmd = 10) OR (cmd = 17) OR (cmd = 19) THEN SYSTEM.PUT8(tab+Detached,0) END
     RETURN result
 END EditDocument;
 
@@ -593,6 +605,8 @@ END EditDocument;
 (* Codec.ob07.in *)
 
 (* Tabs.ob07.in *)
+
+(* Scroll.ob07.in *)
 
 PROCEDURE [systemv] EndDocument* (): INTEGER;
     RETURN 0

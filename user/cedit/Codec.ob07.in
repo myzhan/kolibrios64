@@ -80,6 +80,7 @@ BEGIN
     SYSTEM.PUT32(tab+Saved,0); SYSTEM.PUT8(tab+Dirty,0);
     SYSTEM.PUT32(tab+Caret,0); SYSTEM.PUT32(tab+Anchor,0);
     SYSTEM.PUT32(tab+Left,0); SYSTEM.PUT32(tab+Top,0);
+    SYSTEM.PUT8(tab+Detached,0);
     SYSTEM.PUT32(tab+Slots,0)
 END Install;
 
