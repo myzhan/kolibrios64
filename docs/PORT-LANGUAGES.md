@@ -5,7 +5,7 @@
 
 ## 统计边界
 
-[安装产物清单](PORT-LANGUAGES.csv)有 1,073 条安装路径，按构建产物合并为 599 项，含 515 个应用、46 个动态模块、24 个静态库、4 个目标文件、7 个独立驱动和 3 个 BIOS 文件。
+[安装产物清单](PORT-LANGUAGES.csv)有 1,074 条安装路径，按构建产物合并为 599 项，含 515 个应用、46 个动态模块、24 个静态库、4 个目标文件、7 个独立驱动和 3 个 BIOS 文件。
 [原版固定路径表](PROGRAM-PATHS.csv)占其中 243 项，含 241 个应用和两个加载器。其余项目含额外工具、示例、同名实现和 K64 新增程序。清单不含未打包源码树和编入内核的所有驱动。
 
 515 个应用中，481 个有上游语言记录（93.4%）。34 个没有结论，含 K64 新工具、只取得预编译包的程序和暂时无法确定来源的客户端。来源明确的项目中，71 个原语言栏为纯 C，71 个均有 C 主体。未发现整项改为手写汇编的情况。该口径单列纯 C 来源，未包含 C/ASM、GNU 工具变体和其他混合项目。
@@ -61,13 +61,14 @@
 
 ## 额外工具与共享入口
 
-以下四项在固定目标表之外。原件保存在各项目的 `upstream/`，LLVM 18 编译 C++，fasm2 组装入口与编译产物。审计会查找原版输入、启动调用与生成函数，带 `--upstream` 时还逐文件核对原件。
+以下六项在固定目标表之外。原件保存在各项目的 `upstream/`，LLVM 18 编译 C++，fasm2 组装入口与编译产物。审计会查找原版输入、启动调用与生成函数，带 `--upstream` 时还逐文件核对原件。
 
 * [CUBELINE](../user/cubeline/k64/cubeline.cpp) 编译原版主循环和 FPS 计算。K64 使用专门的 GL_LINES 软件绘制后端。
 * [CUBETEXT](../user/cubetext/k64/cubetext.cpp) 编译原版主循环、BMP 解码与 FPS 计算，使用 TinyGL 模块。文件接口限于内嵌的 logio.bmp。
 * [LIFE2](../user/life2/k64/app.cpp) 使用原版 C++ 位图、编辑、菜单和键盘代码，复用原版 SSE2 宏。K64 负责窗口、文件和 64 位寻址。客户区固定为 500×400。
 * [BLOCKS](../user/blocks/README.md) 恢复原版 C++ 的灯光、显示列表、层级变换与相机控制。BJS 校验、几何读取与窗口调整仍保留 C 实现。未执行 BJS 脚本或动画。
 
+* [SOLITAIRE](../user/solitaire/README.md) 直接编译原版 C++ 的建表、发牌和移牌代码，使用 K64 的 C++ 窗口适配。另一个 SOLITARE 的来源和实现单独统计。
 * [IMGVIEW](../user/imgview/README.md) 已恢复原版 C++ 的图像绘制、裁剪、缩放与 BMP、PCX、TGA 类。目录、文件访问、窗口管理和内存使用 K64 的 C++ 适配层。八个上游文件逐字节保留。
 
 * 开发示例补查 16 项，覆盖九个 BCC32 C++ 示例、三个 C 库示例、SDK 的两个 Hello 程序，以及 TinyGL 的 Spin 与 TexObj。按完整产物路径区分同名程序。两个 [SDK 示例](../user/sdkhello) 的 C 和 C++ 主文件与上游逐字节一致，控制台使用共享的 C-- 适配。BCC 示例有 K64 平台改动。TinyGL 生成器直接读取上游示例。
@@ -96,8 +97,8 @@
 |---|---|
 |完整汇编改写|原 `programs/other/fb2reader/SRC/FB2READ.ob07` 在 [FB2READ](../user/fb2read) 中用汇编实现解析、排版、链接和历史记录。原版 XML、Encoding、LISTS、tables 及适配的 ReadFile、Strings、Search 已用 OB07 在客机独立编译，尚未接入桌面入口|
 |部分改写|[系统 GRAPH](../user/graph/k64/app.cpp) 用 C++ 编译原版解析器、数字转换和插值，窗口、文件读取和绘图仍用汇编。[CEDIT](../user/cedit) 从 Blocks.ob07 生成 blocks.inc，文档、编辑和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
-|编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 的原版 C++ 后端只生成旧目标格式，K64 原生模式仍用 C。额外的 `/PROGRAMS/XDPK.BIN` 仍是 C 兼容前端。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
-|其他改语言实现|LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。UXN 从 Zig 转为 C。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
+|编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 的原版 C++ 后端只生成旧目标格式，K64 原生模式仍用 C。XD Pascal 的三个命令入口均使用 Pascal 自举版，C 兼容前端单列为 `/PROGRAMS/XDPKC.BIN`。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
+|其他改语言实现|LRL 从 Pascal 转为 C--。UXN 从 Zig 转为 C。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
 |驱动|原 `drivers/sensors/k10temp` 和 `drivers/sensors/coretmp/coretemp.c` 的对应功能在 [K10TEMP](../kernel/drivers/sensors/k10temp.inc) 和 [CoreTemp](../kernel/drivers/sensors/coretemp.inc) 中用汇编实现。后者编入内核。示例 test_drv 从 Oberon 改为汇编。ACPINFO 是快照诊断程序，与原 acpi.dll 驱动分开统计|
 
 在 515 个应用中，原版汇编、K64 主体为 C 的有 41 项，改用 C-- 的有 9 项，改用 C++ 的有 1 项。另有 55 项引入 C，范围可能只有一个功能。KTERM 已对照[原版仓库锁定的版本](https://git.kolibrios.org/b00bl1k/kterm/src/commit/3490117a33fe7950090ca4efe070bf3e6d2e1333)，原始 kterm.asm 和 Tupfile.lua 的 Git 对象编号均与子模块目录树一致。

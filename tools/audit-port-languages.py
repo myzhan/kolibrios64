@@ -53,7 +53,7 @@ SPECIAL = {
     'cmm_compiler': ('C++', 'C++/C'), 'kterm': ('ASM', 'C'),
     'dgen': ('C/C++', 'C/C++'), 'pe2kos': ('C++', 'C++'),
     'xdpk': ('Pascal', 'C'), 'spedump': ('Pascal', 'Pascal'), 't2fasm': ('C++', 'C++'),
-    'lrl': ('Pascal', 'C--'), 'solitaire': ('C++', 'C--'),
+    'lrl': ('Pascal', 'C--'), 'solitaire': ('C++', 'C++'),
     'jumpbump': ('?', 'C--'), 'marblematch3': ('C (alternate)', 'C--'),
     'fontconv': ('C/ASM', 'C'), 'k10temp': ('C', 'ASM'),
     'test_drv': ('Oberon-07', 'ASM'), 'c_drv': ('C', 'C'),
@@ -73,6 +73,7 @@ FP_SOURCES = {
     'build/user-fp/exe2kos.bin': ('exe2kos/EXE2KOS.pas', 'utils/exe2kos/exe2kos.pp'),
 }
 EXTRA_ORIGINS = {
+    'solitaire': 'programs/games/solitaire/solitaire.cpp',
     'binclock': 'programs/develop/libraries/newlib_example/main.c',
     'cmd': 'programs/other/outdated/cmd/cmd.asm',
     'imgview': 'programs/other/outdated/imgview/main.cpp',
@@ -220,6 +221,7 @@ def classify(payload, fixed, sdk):
 # Check both sides of the startup transfer for restored programs. This is
 # deliberately narrow: arbitrary fasm2 macros require actual assembly.
 CALLS = {
+    'solitaire': ('solitaire.asm', 'core.inc', 'solitaire_main'),
     'kterm': ('kterm.asm', 'core.inc', 'kterm_main'),
     'weather': ('weather.asm', 'core.inc', 'weather_main'),
     '2048': ('2048.asm', 'game.inc', 'main'),
@@ -490,6 +492,12 @@ def check_code(payload, entry, seen, generated):
     inputs = seen if required == 'core.dat' else generated
     if not any(f.name == required for f in inputs):
         raise ValueError(f'{entry}: lost compiled input {required}')
+    if name == 'beat':
+        pcm = Path('user/playnote/sample.inc')
+        if (pcm not in generated or 'play_sample:' not in pcm.read_text()
+                or 'draw_text' in pcm.read_text() or Path('user/playnote/client.inc') in seen
+                or not re.search(r'(?m)^\s*call\s+play_sample\b', entry.with_name('core.inc').read_text())):
+            raise ValueError('Beat must link the PCM backend without the PlayNote window')
     if name == 'gcc':
         gear = entry.parent
         core = (gear/required).read_text()
@@ -576,6 +584,20 @@ def check_code(payload, entry, seen, generated):
                     any(f'call {dst}' not in body.read_text()
                         for dst in ('udcli_original_main', 'ud_disassemble'))):
                 raise ValueError('UDCLI lost the original command line or decoder')
+        if name == 'solitaire':
+            for unit in ('solitaire.cpp', 'solitaire.txt'):
+                if not (entry.parent/'upstream'/unit).is_file():
+                    raise ValueError(f'Solitaire missing original {unit}')
+            if '#include "rules.h"' not in (entry.parent/'window.cpp').read_text():
+                raise ValueError('Solitaire lost the C++ game rules')
+            code = body.read_text()
+            for method in ('create', 'create_toplist', 'create_boardlists', 'create_foundlists',
+                           'addcardtolist', 'TopToFoundation', 'TopToBoard', 'BoardToBoard', 'BoardToFoundation'):
+                label = f'_ZN4List{len(method)}{method}E'
+                call = re.search(rf'(?m)^\s*(?:call|jmp)\s+({label}\w+)\b', code)
+                if not call:
+                    raise ValueError(f'Solitaire missing compiled call to {method}')
+                symbols.append(call[1])
         if name in CPP_INPUTS:
             client, units, compiled = CPP_INPUTS[name]
             source = (entry.parent/'k64'/client).read_text()
@@ -642,6 +664,7 @@ def report(upstream, cmm_source=None):
             if original.read_bytes() != Path('user/minizip/upstream', name).read_bytes():
                 raise ValueError(f'MiniUnz source differs from {original}')
         origins = {name: Path(EXTRA_ORIGINS[name]).parent for name in (*CPP_INPUTS, 'imgview', 'udcli')}
+        origins['solitaire'] = Path('programs/games/solitaire')
         origins['graph'] = Path('programs/other/graph')
         origins['kpm'] = Path('contrib/other/kpm')
         for name, origin in origins.items():
@@ -657,7 +680,7 @@ def report(upstream, cmm_source=None):
         if payload.startswith('build/legacy/') or (payload.startswith(('build/user-', 'build/drivers/'))
                 and payload.lower().endswith(('.bin', '.k64', '.sys', '.dll', '.a', '.o'))):
             aliases[payload].append(path)
-    for path in ('/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX', '/SYS/DEVELOP/XDPK'):
+    for path in ('/PROGRAMS/XDPK.BIN', '/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX', '/SYS/DEVELOP/XDPK'):
         if manifest.get(path) != 'build/user-xdpk/x64.bin':
             raise ValueError(f'{path} lost the Pascal compiler')
     with Path('docs/PROGRAM-PATHS.csv').open() as stream:

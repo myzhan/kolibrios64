@@ -59,7 +59,7 @@ build/user-bcc_lib/binclock.bin,,C,C,user/bcc_lib/binclock.asm,user/bcc_lib/binc
 build/user-bcc_lib/kolibrios_lib.bin,,C,C,user/bcc_lib/kolibrios_lib.asm,user/bcc_lib/kolibrios_lib.inc,/PROGRAMS/KOLIBRIOS_LIB.BIN /SYS/BCC32/KOLIBRIOS_LIB/KOLIBRIOS_LIB
 build/user-bcc_lib/menuet_clock.bin,,C,C,user/bcc_lib/menuet_clock.asm,user/bcc_lib/menuet_clock.inc,/PROGRAMS/MENUET_CLOCK.BIN /SYS/DEMOS/MENUET_CLOCK
 build/user-bcdclk/bcdclk.bin,programs/demos/bcdclk/bcdclk,ASM,ASM,user/bcdclk/bcdclk.asm,,/PROGRAMS/BCDCLK.BIN /SYS/DEMOS/BCDCLK
-build/user-beat/beat.bin,,C,C,user/beat/beat.asm,user/beat/core.inc user/kpack/decode.inc user/playnote/client.inc,/PROGRAMS/BEAT.BIN
+build/user-beat/beat.bin,,C,C,user/beat/beat.asm,user/beat/core.inc user/kpack/decode.inc user/playnote/sample.inc,/PROGRAMS/BEAT.BIN
 build/user-beep/beep.bin,,ASM,ASM,user/beep/beep.asm,,/PROGRAMS/BEEP.BIN
 build/user-bgitest/bgitest.bin,,ASM,C,user/bgitest/bgitest.asm,user/bgitest/bgitest.inc,/PROGRAMS/BGITEST.BIN /SYS/BGITEST
 build/user-bi/bi.bin,,ASM,ASM,user/bi/bi.asm,,/PROGRAMS/BI.BIN /SYS/BI
@@ -500,7 +500,7 @@ build/user-snake/snake.bin,programs/games/snake/snake,ASM,ASM,user/snake/snake.a
 build/user-sntp/sntp.bin,programs/network/sntp/sntp,ASM,ASM,user/sntp/sntp.asm,,/PROGRAMS/SNTP.BIN /SYS/NETWORK/SNTP
 build/user-socketdbg/socketdbg.bin,,ASM,ASM,user/socketdbg/socketdbg.asm,,/PROGRAMS/SOCKETDBG.BIN /SYS/NETWORK/SOCKETDBG
 build/user-soko/soko.bin,programs/games/soko/SOKO,ASM,includes C,user/soko/soko.asm,user/soko/core.inc,/KOLIBRIOS/GAMES/SOKO/SOKO /PROGRAMS/SOKO.BIN
-build/user-solitaire/solitaire.bin,,C++,C--,user/solitaire/solitaire.asm,user/solitaire/core.inc,/KOLIBRIOS/GAMES/SOLITAIRE /PROGRAMS/SOLITAIRE.BIN
+build/user-solitaire/solitaire.bin,,C++,C++,user/solitaire/solitaire.asm,user/solitaire/core.inc,/KOLIBRIOS/GAMES/SOLITAIRE /PROGRAMS/SOLITAIRE.BIN
 build/user-solitare/solitare.bin,programs/games/solitare/solitare,ASM,includes C,user/solitare/solitare.asm,user/solitare/core.inc,/KOLIBRIOS/GAMES/SOLITARE /PROGRAMS/SOLITARE.BIN
 build/user-sortdir/sort.k64,,,compiler output,user/sortdir/library.asm,user/sortdir/utf8.inc,/LIB/SORT.K64
 build/user-sortdir/sortdir.bin,,,C,user/sortdir/sortdir.asm,user/sortdir/core.inc,/PROGRAMS/SORTDIR.BIN /SYS/SORTDIR
@@ -591,8 +591,8 @@ build/user-wrap_open/wrap_open.bin,programs/fs/wrap_open/wrap_open,ASM,ASM,user/
 build/user-wword/doc2txt.bin,,,C,user/wword/doc2txt.asm,user/wword/core.inc,/PROGRAMS/DOC2TXT.BIN /SYS/DOC2TXT
 build/user-wword/wword.k64,,,compiler output,user/wword/library.asm,user/wword/library.inc,/LIB/WWORD.K64
 build/user-xdpk/libimg.k64,,,compiler output,user/xdpk/img/module.asm,user/xdpk/img/core.inc,/LIB/LIBIMG.K64
-build/user-xdpk/x64.bin,,Pascal,Pascal,user/xdpk/amd64/x64.asm,user/xdpk/amd64/x64.asm,/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/X64.KEX /KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX /SYS/DEVELOP/XDPK
-build/user-xdpk/xdpk.bin,,Pascal,C,user/xdpk/xdpk.asm,user/ktcc/core.inc,/PROGRAMS/XDPK.BIN
+build/user-xdpk/x64.bin,,Pascal,Pascal,user/xdpk/amd64/x64.asm,user/xdpk/amd64/x64.asm,/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/X64.KEX /KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX /PROGRAMS/XDPK.BIN /SYS/DEVELOP/XDPK
+build/user-xdpk/xdpk.bin,,Pascal,C,user/xdpk/xdpk.asm,user/ktcc/core.inc,/PROGRAMS/XDPKC.BIN
 build/user-xonix/xonix.bin,programs/games/xonix/xonix,C++,C++,user/xonix/xonix.asm,user/xonix/core.inc,/PROGRAMS/XONIX.BIN /SYS/GAMES/XONIX
 build/user-zeroconf/zeroconf.bin,programs/network/zeroconf/zeroconf,ASM,ASM,user/zeroconf/zeroconf.asm,user/zeroconf/messages.inc,/PROGRAMS/ZEROCONF.BIN /SYS/NETWORK/@ZEROCONF /SYS/NETWORK/ZEROCONF
 build/user-zeroline/zeroline.bin,programs/demos/zeroline/zeroline,ASM,ASM,user/zeroline/zeroline.asm,,/DEMOS/ZEROLINE /PROGRAMS/ZEROLINE.BIN /SYS/DEMOS/ZEROLINE
