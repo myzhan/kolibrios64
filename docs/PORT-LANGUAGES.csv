@@ -78,7 +78,7 @@ build/user-calcplus/calcplus.bin,programs/other/calcplus/calcplus,ASM,ASM,user/c
 build/user-calendar/calendar.bin,programs/system/calendar/calendar,ASM,ASM,user/calendar/calendar.asm,,/PROGRAMS/CALENDAR.BIN /SYS/CALENDAR
 build/user-cd_tray/cd_tray.bin,,ASM,ASM,user/cd_tray/cd_tray.asm,,/PROGRAMS/CD_TRAY.BIN
 build/user-cdp/cdp.bin,,ASM,ASM,user/cdp/cdp.asm,,/PROGRAMS/CDP.BIN /SYS/CDP
-build/user-cedit/cedit.bin,programs/develop/cedit/cedit,Oberon-07,Oberon-07+ASM,user/cedit/cedit.asm,user/cedit/blocks.inc user/t_edit/syntax.inc,/PROGRAMS/CEDIT.BIN /SYS/DEVELOP/CEDIT
+build/user-cedit/cedit.bin,programs/develop/cedit/cedit,Oberon-07,Oberon-07+ASM,user/cedit/cedit.asm,user/cedit/blocks.inc user/cedit/document-core.inc user/t_edit/syntax.inc,/PROGRAMS/CEDIT.BIN /SYS/DEVELOP/CEDIT
 build/user-charset/charset.bin,,,C,user/charset/charset.asm,user/charset/charset.inc,/PROGRAMS/CHARSET.BIN /SYS/CHARSET
 build/user-charset/charset.k64,,,,user/charset/library.asm,,/LIB/CHARSET.K64
 build/user-charsets/charsets.bin,programs/develop/charsets/charsets,ASM,ASM,user/charsets/charsets.asm,,/PROGRAMS/CHARSETS.BIN /SYS/DEVELOP/CHARSETS
@@ -522,7 +522,7 @@ build/user-sysmon/sysmon.bin,programs/cmm/sysmon/sysmon.com,C--,C--,user/sysmon/
 build/user-syspanel/syspanel.bin,programs/cmm/misc/software_widget.com,C--,C--+ASM,user/syspanel/syspanel.asm,user/syspanel/catalog.inc user/syspanel/core.inc user/syspanel/games.inc,/PROGRAMS/SYSPANEL.BIN /SYS/SYSPANEL
 build/user-sysxtree/sysxtree.bin,,ASM,C,user/sysxtree/sysxtree.asm,user/sysxtree/sysxtree.inc,/PROGRAMS/SYSXTREE.BIN /SYS/SYSXTREE
 build/user-t2fasm/t2fasm.bin,,C++,C++,user/t2fasm/t2fasm.asm,user/t2fasm/core.inc,/PROGRAMS/T2FASM.BIN /SYS/DEVELOP/T2FASM /SYS/T2FASM
-build/user-t_edit/t_edit.bin,programs/other/t_edit/t_edit,ASM,includes C,user/t_edit/t_edit.asm,user/cedit/blocks.inc user/t_edit/syntax.inc,/KOLIBRIOS/UTILS/TEDIT/T_EDIT /PROGRAMS/T_EDIT.BIN
+build/user-t_edit/t_edit.bin,programs/other/t_edit/t_edit,ASM,includes C,user/t_edit/t_edit.asm,user/cedit/blocks.inc user/cedit/document-core.inc user/t_edit/syntax.inc,/KOLIBRIOS/UTILS/TEDIT/T_EDIT /PROGRAMS/T_EDIT.BIN
 build/user-table/table.bin,programs/other/table/table,C++,C++,user/table/table.asm,user/table/core.inc,/PROGRAMS/TABLE.BIN /SYS/TABLE
 build/user-tanks/tanks.bin,programs/games/tanks/tanks,ASM,ASM,user/tanks/tanks.asm,user/tanks/game.inc,/PROGRAMS/TANKS.BIN /SYS/GAMES/TANKS
 build/user-taskbar/taskbar.bin,programs/system/taskbar/TASKBAR,ASM,C--,user/taskbar/taskbar.asm,user/taskbar/core.inc,/PROGRAMS/TASKBAR.BIN /SYS/@TASKBAR

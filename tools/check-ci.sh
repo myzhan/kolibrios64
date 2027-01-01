@@ -714,6 +714,7 @@ run_qemu_desktop() {
     run_check ktcc-mbedtls-exports python3 -B tests/stage2-desktop/check-ktcc-mbedtls-exports.py --bin-dir "$bin"
     run_check ktcc-ftw python3 -B tests/stage2-desktop/check-ktcc-ftw.py --bin-dir "$bin"
     run_check ob07-reader python3 -B user/fb2read/generate.py --check --bin-dir "$bin" --image build/user-fb2read/fb2read.bin
+    run_check ob07-cedit python3 -B user/cedit/generate.py --verify --bin-dir "$bin" --image build/user-cedit/cedit.bin
 }
 
 run_qemu_storage() {

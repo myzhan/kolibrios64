@@ -102,7 +102,7 @@
 |范围|上游和当前实现|
 |---|---|
 |部分改写|[FB2READ](../user/fb2read) 用原生 OB07 编译程序入口、字符映射、搜索、换行与位置查找。复用原版 Encoding 和 Search 中的过程，索引分配按 64 位布局适配。XML 解析、界面、字体、链接与历史记录仍有手写汇编。|
-|部分改写|[系统 GRAPH](../user/graph/k64/app.cpp) 用 C++ 编译原版解析器、数字转换和插值，窗口、文件读取和绘图仍用汇编。[CEDIT](../user/cedit) 从 Blocks.ob07 生成 blocks.inc，文档、编辑和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
+|部分改写|[系统 GRAPH](../user/graph/k64/app.cpp) 用 C++ 编译原版解析器、数字转换和插值，窗口、文件读取和绘图仍用汇编。[CEDIT](../user/cedit) 用 OB07 编译块操作、文档编辑、撤销与重做、单词移动和大小写转换。复用原版 Text.ob07 与 Utils.ob07 的过程。文件、界面、查找和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
 |编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 的原版 C++ 后端只生成旧目标格式，K64 原生模式仍用 C。XD Pascal 的三个命令入口均使用 Pascal 自举版，C 兼容前端单列为 `/PROGRAMS/XDPKC.BIN`。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
 |其他改语言实现|LRL 从 Pascal 转为 C--。UXN 从 Zig 转为 C。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
 |驱动|原 `drivers/sensors/k10temp` 和 `drivers/sensors/coretmp/coretemp.c` 的对应功能在 [K10TEMP](../kernel/drivers/sensors/k10temp.inc) 和 [CoreTemp](../kernel/drivers/sensors/coretemp.inc) 中用汇编实现。后者编入内核。示例 test_drv 从 Oberon 改为汇编。ACPINFO 是快照诊断程序，与原 acpi.dll 驱动分开统计|
@@ -117,6 +117,7 @@
 python3 -B tools/audit-port-languages.py --upstream ../kolibrios
 python3 -B tests/stage2-desktop/check-ventoy-image.py --ramdisk build/fs-v1/disk-desktop.img
 python3 -B user/fb2read/generate.py --check --image build/user-fb2read/fb2read.bin
+python3 -B user/cedit/generate.py --verify --source ../kolibrios --image build/user-cedit/cedit.bin
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
 ```
 

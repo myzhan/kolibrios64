@@ -471,6 +471,20 @@ def check_code(payload, entry, seen, generated):
         if 'sqlite/cli.img' not in entry.read_text() or not entry.with_name('cli.img.xz').is_file():
             raise ValueError('SQLite compiled C image missing')
         return
+    if name == 'cedit':
+        core = entry.with_name('document-core.inc')
+        actions = entry.with_name('document-actions.inc')
+        source = (entry.parent/'Document.ob07.in').read_text()
+        if (core not in generated or actions not in seen
+                or not (entry.parent/'Blocks.ob07').is_file()
+                or not all(marker in source for marker in
+                           ('(* Utils.ob07 *)', '(* Text.getWordPos *)', '(* Text.leadingSpaces *)',
+                            'PROCEDURE Replace(', 'PROCEDURE Replay(', 'EditDocument* ('))):
+            raise ValueError(f'{entry}: missing CEdit document core or input procedures')
+        for symbol in ('cedit_span', 'cedit_document'):
+            if (not re.search(rf'(?m)^{symbol}(?:\s*=|:)', core.read_text())
+                    or not re.search(rf'(?m)^\s*document_call\s+{symbol}\b', actions.read_text())):
+                raise ValueError(f'{entry}: missing Oberon callback {symbol}')
     if name == 'fb2read':
         reader = entry.with_name('reader.inc')
         flow = entry.with_name('text-flow.inc')
@@ -681,6 +695,7 @@ def report(upstream, cmm_source=None):
         origins['solitaire'] = Path('programs/games/solitaire')
         origins['graph'] = Path('programs/other/graph')
         origins['fb2read'] = Path('programs/other/fb2reader/SRC')
+        origins['cedit'] = Path('programs/develop/cedit/SRC')
         encoding = Path('Encoding.ob07')
         if (upstream/origins['fb2read']/encoding).read_bytes() != (
                 Path('user/fb2read/oberon')/encoding).read_bytes():
