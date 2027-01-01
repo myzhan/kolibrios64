@@ -1,4 +1,4 @@
-; Shared by the assembly and Oberon example ports.
+; Addition service for the original assembly example.
 service_proc:
         cmp     qword [rdi+DRIVER_REQUEST_CODE],0
         jne     .fail
