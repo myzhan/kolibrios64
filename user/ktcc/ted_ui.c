@@ -268,6 +268,24 @@ static unsigned td_line_length(tedit *t, unsigned row)
     return end-i;
 }
 
+/* The original cursor keys move one cell at a time. The five-cell left
+ * margin of ted_go_to_pos only applies to explicit jumps and searches.
+ * Horizontal cur_area is a last column, vertical cur_area a row count. */
+static void td_move_cursor(tedit *t, unsigned row, unsigned col, int document_end)
+{
+    scrollbar *h = t->scr_h, *v = t->scr_w;
+    unsigned right = h->cur_area, bottom = td_sat(v->cur_area, 1);
+    if (col < h->position) h->position = col;
+    else if (col-h->position > right) h->position = col-right;
+    if (document_end) v->position = td_sat(row, bottom);
+    else if (row < v->position) v->position = row;
+    else if (row-v->position > bottom) v->position = row-bottom;
+    h->max_area = td_max(h->max_area, h->position + right);
+    t->cur_x = col - h->position;
+    t->cur_y = row - v->position;
+    h->redraw = v->redraw = 1;
+}
+
 /* Page movement changes the viewport and keeps the same screen row. */
 static int td_move(tedit *t, unsigned scan, int ctrl, int shift)
 {
@@ -301,7 +319,7 @@ static int td_move(tedit *t, unsigned scan, int ctrl, int shift)
         long delta = scan == 73 ? -(long)page : (long)page;
         td_scroll(t->scr_w, td_first(t->scr_w) + delta);
     } else {
-        ted_position(t, row, col);
+        td_move_cursor(t, row, col, ctrl && scan == 79);
     }
     if (shift) {
         t->drag_k = 1;
@@ -386,12 +404,12 @@ void ted_key(tedit *t, const unsigned char *table, unsigned control, unsigned ke
     if (key.state) return;
     /* In native events the scan code is in ctrl_key. The original scan
      * input mode places it in AH and supplies a translation table. */
+    int ctrl = !!(control & (TED_CTRL | KSYS_CONTROL_LCTRL | KSYS_CONTROL_RCTRL));
     unsigned scan = key.ctrl_key;
-    if (!scan && table) scan = key.code;
+    if (!scan && (table || ctrl)) scan = key.code;
     if (scan == 199 || scan == 207) scan -= 128; /* legacy Ctrl+Home/End */
     if (scan >= 128 || scan == 42 || scan == 54 || scan == 58 || scan == 69 ||
         scan == 120) return;
-    int ctrl = !!(control & (TED_CTRL | KSYS_CONTROL_LCTRL | KSYS_CONTROL_RCTRL));
     int shift = !!(control & (TED_SHIFT | KSYS_CONTROL_LSHIFT | KSYS_CONTROL_RSHIFT));
     if (scan == 59) {
         ted_show_help_f1(t);
