@@ -1150,14 +1150,16 @@ static Reloc elf_reloc(unsigned i,unsigned j) {
     return (Reloc){u32(p),((U64)(info>>8)<<32)|(info&255),0};
 }
 
-// Linked images keep their complete runtime layout. Only the ordinary
-// symbol table, its relocations and unmapped debug data may be stripped.
+// Runtime images keep their complete load layout. The sole addition
+// allowed here is the unallocated debuglink on a separate AMD64 release.
 static int strip_image_options(void) {
     if(section_edits() || entry_edits() || transform() || padding || only ||
-       editing || debug_mode || debug_only || dwo==EXTRACT_DWO || add_count ||
+       debug_mode || (debug_only && elf32) || dwo==EXTRACT_DWO || add_count ||
        symbol_prefix || section_prefix || alloc_prefix || elf_rules) return 0;
-    for(int i=0;i<rule_count;i++)
+    for(int i=0;i<rule_count;i++) {
+        if(!elf32 && !debug_only && rules[i].debuglink) continue;
         if(rules[i].action!=DUMP && rules[i].action!=KEEP && rules[i].action!=DROP) return 0;
+    }
     return 1;
 }
 
@@ -2621,13 +2623,85 @@ static int write_elf32(unsigned count) {
     return 1;
 }
 
+// BFD setup_section turns every allocated non-note section into a
+// placeholder for --only-keep-debug. Keep the virtual layout for address
+// lookups but build a fresh prefix: copying the original prefix would
+// leave all the code and data present even after changing sh_type.
+static int debug_image(void) {
+    enum { LOAD=1, PHDR=6, PT_NOTE=4, GNU_PROPERTY=0x6474e553 };
+    unsigned count=hdr.program_count==XINDEX?sections[0].info:hdr.program_count;
+    unsigned bytes=count*sizeof(Segment),headers=hdr.programs+bytes,end=headers;
+    if(elf32 || (hdr.programs&7)) return 0;
+    for(unsigned i=1;i<sec_count;i++) {
+        const Section *s=sections+i;
+        if(!(s->flags&ALLOC) || s->type!=NOTE || !s->size) continue;
+        if(s->offset<headers && s->offset+s->size>hdr.programs) return 0;
+        if(s->offset+s->size>end) end=s->offset+s->size;
+    }
+    if(end>mapped_end || reserve(end,1)<0) return 0;
+    memset(result_bytes,0,end);
+    Segment *programs=(Segment *)(result_bytes+hdr.programs);
+    memcpy(programs,source_bytes+hdr.programs,bytes);
+    // Reuse the idle symbol buffer as a sorted index of nonempty LOADs.
+    // Only the scratch records use flags as a program-header index.
+    Segment *load=(Segment *)new_symbols;
+    unsigned n=0;
+    for(unsigned j=0;j<count;j++) {
+        Segment *p=programs+j;
+        if(p->type==LOAD) {
+            if(p->memsz) {
+                if(n>=LIMIT/sizeof *load) return 0;
+                load[n]=*p;
+                load[n++].flags=j;
+            }
+            if(p->offset>=headers) p->filesz=0;
+            else if(p->filesz>headers-p->offset) p->filesz=headers-p->offset;
+        } else if(p->type==PHDR) {
+            if(p->offset<hdr.programs || p->offset>headers || p->filesz>headers-p->offset) return 0;
+        } else if(p->type==PT_NOTE || p->type==GNU_PROPERTY) {
+            if(p->filesz && (p->offset>end || p->filesz>end-p->offset)) return 0;
+        } else p->filesz=0;
+    }
+    for(unsigned i=1;i<sec_count;i++) {
+        if(!(sections[i].flags&ALLOC)) continue;
+        Section *out=new_sections+new_index[i];
+        if(out->type!=NOTE) {
+            out->type=NOBITS;
+            out->offset=out->alignment?end&-out->alignment:end;
+        } else if(out->size) {
+            const Segment *owner=mapped_span(load,n,out->address,out->size);
+            if(!owner) return 0;
+            Segment *p=programs+owner->flags;
+            U64 span=out->offset-p->offset+out->size;
+            if(span>p->filesz) p->filesz=span;
+            memcpy(result_bytes+out->offset,payload[i],out->size);
+        }
+    }
+    // Empty segments retain their address and alignment, without forcing
+    // large holes for the input file offsets of discarded code or data.
+    for(unsigned j=0;j<count;j++) {
+        Segment *p=programs+j;
+        if(p->filesz) continue;
+        p->offset=p->type==LOAD && p->align>1?p->vaddr&(p->align-1):0;
+        if(p->offset>used) {
+            unsigned start=used;
+            if(reserve(p->offset-start,1)<0) return 0;
+            memset(result_bytes+start,0,used-start);
+        }
+    }
+    return 1;
+}
+
 static int emit_elf(void) {
     unsigned n=layout();
-    if(!n || reserve(linked_image?mapped_end:hdr.header_size,1)<0) return 0;
-    if(linked_image) {
-        memcpy(result_bytes,source_bytes,mapped_end);
-        if(hdr.program_count==XINDEX) new_sections[0].info=sections[0].info;
+    if(!n) return 0;
+    if(linked_image && debug_only) {
+        if(!debug_image()) return 0;
+    } else {
+        if(reserve(linked_image?mapped_end:hdr.header_size,1)<0) return 0;
+        if(linked_image) memcpy(result_bytes,source_bytes,mapped_end);
     }
+    if(linked_image && hdr.program_count==XINDEX) new_sections[0].info=sections[0].info;
     if(!assign_symbols(&n)) return 0;
     if(debug_mode>=DEBUG_GABI && !pack_debug_sections()) return 0;
     // Interleaving changes offsets, unlike a fixed-size byte reversal.
@@ -3915,7 +3989,7 @@ static const char *rewrite_object(const char *src) {
     }
     if(dump_only() && input_format!=RAW) {
         used=input_size;
-    } else if(linked_image && !debug && !locals && !temporary && !dwo && !rule_count) {
+    } else if(linked_image && !debug_only && !debug && !locals && !temporary && !dwo && !rule_count) {
         memcpy(result_bytes,source_bytes,input_size);
         used=input_size;
     } else if(output_format==RAW) {

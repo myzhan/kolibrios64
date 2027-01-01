@@ -125,14 +125,39 @@ RELR address and bitmap records stay packed, and the original dynamic
 symbol indices are preserved. Unsupported dynamic relocation widths and
 AMD64 REL records stop the operation before a destination is replaced.
 
+To distribute a linked AMD64 executable separately from its DWARF, save
+the debug file first. Use the same steps for a PIE or a shared object.
+
+```text
+objcopy --only-keep-debug /program /program.dbg
+objcopy -S --add-gnu-debuglink=/program.dbg /program /release
+```
+
+`strip --only-keep-debug -o /program.dbg /program` writes the same debug
+file. Its program headers retain virtual addresses and memory sizes.
+Allocated notes such as the build ID keep their contents. Other mapped
+sections become NOBITS placeholders. The file stores symbols, DWARF and
+static relocations for source lookups and is not an executable release.
+The debug writer starts from a cleared buffer so discarded bytes do not
+survive in segment padding. A note near the end of an image can still
+leave a large zero-filled gap.
+
+The release keeps its loaded contents and gains a non-allocated
+`.gnu_debuglink` section. Use `--strip-debug` instead of `-S` to retain
+ordinary symbols, or add the link to an already stripped image. Keep the
+debug file beside the release under its original basename for lookups
+with `llvm-addr2line`. A missing debug file, duplicate link or output
+path colliding with the debug file stops the operation before writing.
+
 The program headers and segment data must precede the non-allocated file
 contents and section header table. Load ranges must be ordered and
 non-overlapping in both address spaces, except for the all-zero physical
 address convention. Each allocated section must fit its load segment.
-The tools reject changes to mapped symbol indices, address or section
-edits, separate debug output, byte transforms and archive-member rewrites
-of linked images. Use `--dump-section` to save individual debug sections
-before stripping.
+The tools reject changes to mapped symbol indices, address edits, arbitrary
+section edits, byte transforms and archive-member rewrites of linked
+images. Separate debug output and adding debug links to linked images
+require AMD64 ELF64. Use `--dump-section` to save individual debug
+sections before stripping.
 
 The Kobra check assembles the original startup with fasm2 after translating
 the data directives, then links a C probe using the original linker script.
