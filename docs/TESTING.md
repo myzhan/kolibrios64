@@ -3276,7 +3276,7 @@ UTILS 验证原版示例、科学计数法、极小值和错误输入。Files �
 
 ### KTCC 字节串和内存操作
 
-运行 `python3 -B tests/stage2-desktop/check-ktcc-bytes.py --bin-dir build/fasm2`。在客机分别使用默认运行库、显式链接 `libc.a`、以 `bytes.rsp` 直接编译原版 C 源码和嵌入式 libtcc。每条路径将 2,048 组 `memmem` 和 `strcasestr` 的结果与 Python 逐项对照，覆盖 31、32、33 字节分支、重复模式、嵌入零及高位字节。缓冲区的终止符紧靠分配末端。另测 128 种长度和八种地址偏移，核对探针中的 21 个未定义引用及原版合并对象、归档索引中的对应定义。
+运行 `python3 -B tests/stage2-desktop/check-ktcc-bytes.py --bin-dir build/fasm2`。在客机分别使用默认运行库、显式链接 `libc.a`、以 `bytes.rsp` 直接编译原版 C 源码和嵌入式 libtcc。每条路径将 2,048 组 `memmem` 和 `strcasestr` 的结果与 Python 逐项对照，覆盖 31、32、33 字节分支、重复模式、嵌入零及高位字节。缓冲区的终止符紧靠分配末端。在稀疏区的第 56 字节偏移和其后 4 GiB 处写入相同标记，反向搜索必须返回较高地址。复制和子串搜索另测跨 4 GiB 边界。再测 128 种长度和八种地址偏移，核对探针中的 21 个未定义引用及原版合并对象、归档索引中的对应定义。
 
 ### KTCC 浮点、UTF-8 和宽字符流
 

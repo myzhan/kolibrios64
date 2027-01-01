@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <strings.h>
 #include <unistd.h>
+#include <kolibri.h>
 
 #define CHECK(test) do { if (!(test)) { printf("bytes line %d sample %d\n",__LINE__,sample); return 1; } } while (0)
 
@@ -24,6 +25,19 @@ int main(void) {
         CHECK(strcasestr(s,a)==(row[3]<0 ? NULL : s+row[3]));
     }
     CHECK(fgetc(f)==EOF && !fclose(f));
+    /* Search from both ends without committing the intervening 4 GiB.
+       An implementation truncating n to 32 bits sees a different match. */
+    size_t hinge=1UL<<32, n=hinge+64;
+    unsigned char *span=k64_reserve(n);
+    CHECK(span);
+    span[56]=span[n-8]=0xf7;
+    CHECK(memrchr(span,0xf7,n)==span+n-8);
+    CHECK(memrchr(span,0xf7,n-1)==span+n-8);
+    CHECK(memmem(span,n,"\0\0",2)==span);
+    CHECK(!memmem(span,64,span,n));
+    CHECK(mempcpy(span+hinge-2,"ABCD",4)==span+hinge+2);
+    CHECK(memmem(span+hinge-32,64,"ABCD",4)==span+hinge-2);
+    free(span);
     for (sample=0;sample<128;sample++) {
         size_t n=sample;
         for (int off=0;off<8;off++) {
@@ -68,6 +82,9 @@ int main(void) {
     CHECK(!strcmp(strsep(&cursor,":,"),"b"));
     CHECK(!strcmp(strsep(&cursor,":,"),"c"));
     CHECK(!cursor && !strsep(&cursor,":,"));
+    cursor=b;
+    b[0]=0;
+    CHECK(!strsep(&cursor,":,") && !cursor);
     free(s);
     free(q);
     free(p);
