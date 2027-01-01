@@ -43,9 +43,9 @@ memcpy:
         ret
 include '../common/native-calls.inc'
 include '../kpack/decode.inc'
-playnote_bss = kp_decode_rw+(kp_decode_initial_end-kp_decode_initial)
-include '../playnote/client.inc'
-beat_bss = playnote_bss_end
+sample_bss = kp_decode_rw+(kp_decode_initial_end-kp_decode_initial)
+include '../playnote/sample.inc'
+beat_bss = sample_bss_end
 include 'core.inc'
 caption db 'Beat 2020.05.17'
 .end:

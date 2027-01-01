@@ -27,11 +27,19 @@ def generate(clang, source):
         (work / 'main.inc').write_text((upstream / 'PlayNote.c').read_text())
         subprocess.run(['patch', '-s', '-f', '-F', '0', 'main.inc'], cwd=work,
                        input=(APP / 'main.patch').read_bytes(), check=True)
+        sample = Path(shutil.copy(APP / 'sample.c', work))
         unit = Path(shutil.copy(APP / 'playnote.c', work))
+        backend = compile_c(sample, clang, extra_flags=('-Wall', '-Werror'))
         asm = compile_c(unit, clang, extra_flags=('-Wall', '-Werror', '-Dmain=playnote_main'))
-    code = fasm_source(asm, 'playnote', 'playnote_bss')
-    return ('; PlayNote by JohnXenox, generated with tools/gen-playnote.py\n' +
-            code.replace('\nend virtual\n', '\nplaynote_bss_end = $\nend virtual\n'))
+    def fragment(text, name):
+        code = fasm_source(text, name, name+'_bss')
+        return code.replace('\nend virtual\n', f'\n{name}_bss_end = $\nend virtual\n')
+
+    return {
+        'sample.inc': fragment(backend, 'sample'),
+        'client.inc': ('; PlayNote by JohnXenox, generated with tools/gen-playnote.py\n'
+                       + fragment(asm, 'playnote')),
+    }
 
 
 def main():
@@ -40,13 +48,13 @@ def main():
     parser.add_argument('--source', type=Path, help='also compare snapshots with a KolibriOS tree')
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
-    code = generate(args.clang, args.source)
-    target = APP / 'client.inc'
-    if args.check:
-        if code != target.read_text():
-            raise SystemExit('Regenerate user/playnote/client.inc')
-    else:
-        target.write_text(code)
+    for name, code in generate(args.clang, args.source).items():
+        target = APP / name
+        if args.check:
+            if code != target.read_text():
+                raise SystemExit(f'Regenerate user/playnote/{name}')
+        else:
+            target.write_text(code)
 
 
 if __name__ == '__main__':
