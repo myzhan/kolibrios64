@@ -1919,6 +1919,11 @@ ST_FUNC void preprocess(int is_bof)
                 continue;
 
             file->include_next_index = i + 1;
+            /* Search slots 0 and 1 are absolute and relative includes.
+               A quoted include within a system header inherits its status. */
+            file->k64_system = i >= 2 + s1->nb_include_paths ||
+                               file->prev->k64_system;
+            k64_record_header(s1, file->k64_system);
 #ifdef INC_DEBUG
             printf("%s: including %s\n", file->prev->filename, file->filename);
 #endif

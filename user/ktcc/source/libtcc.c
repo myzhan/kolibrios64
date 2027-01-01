@@ -1400,6 +1400,8 @@ LIBTCCAPI void tcc_delete(TCCState *s1)
     tcc_free(s1->fini_symbol);
     tcc_free(s1->outfile);
     tcc_free(s1->k64_headers);
+    tcc_free(s1->k64_dep_kind);
+    dynarray_reset(&s1->k64_targets, &s1->k64_target_count);
     tcc_free(s1->deps_outfile);
     dynarray_reset(&s1->files, &s1->nb_files);
     dynarray_reset(&s1->target_deps, &s1->nb_target_deps);

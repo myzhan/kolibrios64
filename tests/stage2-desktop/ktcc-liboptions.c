@@ -25,6 +25,17 @@ static int compile_entry(void) {
     return 0;
 }
 
+static int dependencies(void) {
+    TCCState *s=context();
+    if(tcc_set_options(s,"-MMD -MP -MF /library.mk -MT raw -MQ \"x $y#z\"") ||
+       tcc_set_options(s,"-I \"/with spaces\" -isystem /headers") ||
+       tcc_set_output_type(s,TCC_OUTPUT_OBJ) ||
+       tcc_add_file(s,"/src/item.c",TCC_FILETYPE_C) ||
+       tcc_output_file(s,"/library.o") || errors) return 31;
+    tcc_delete(s);
+    return 0;
+}
+
 static int memory(void) {
     TCCState *s=context();
     if(tcc_set_options(s,"-nostdinc -B /kolibrios/develop/tcc -iwithprefix include "
@@ -92,6 +103,7 @@ static int invalid(void) {
 
 int main(void) {
     int r=compile_entry();
+    if(!r) r=dependencies();
     if(!r) r=memory();
     if(!r) r=output(1,0);
     if(!r) r=output(1,1);

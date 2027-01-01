@@ -22,17 +22,59 @@ typedef struct { unsigned char *data; size_t size; } DependencyFile;
 static void append_dependencies(TCCState *s,const char *dest,DependencyFile *all) {
     CString rule;
     cstr_new(&rule);
-    make_name(&rule,dest);
-    cstr_ccat(&rule,':');
-    for(int i=0;i<s->nb_target_deps;i++) {
-        cstr_cat(&rule," \\\n ",-1);
-        make_name(&rule,s->target_deps[i]);
+    /* The separately built upstream TinyCC driver shares this writer,
+       but its original TCCState only has -MD and -MF. */
+#ifdef K64_DEP_OPTIONS
+    if(!s->k64_target_count) make_name(&rule,dest);
+    for(int i=0;i<s->k64_target_count;i++) {
+        const char *target=s->k64_targets[i];
+        if(i) cstr_ccat(&rule,' ');
+        if(*target=='Q') make_name(&rule,target+1);
+        else cstr_cat(&rule,target+1,-1);
     }
+#else
+    make_name(&rule,dest);
+#endif
+    cstr_ccat(&rule,':');
+    /* Preserve discovery order and emit each prerequisite once. Filtering
+       before lookup lets a later user include of the same file survive. */
+    unsigned capacity=8;
+    while(capacity<2U*s->nb_target_deps) capacity*=2;
+    const char **seen=tcc_mallocz(capacity*sizeof(*seen));
+    CString phony;
+    cstr_new(&phony);
+    for(int i=0;i<s->nb_target_deps;i++) {
+#ifdef K64_DEP_OPTIONS
+        int kind=i<s->k64_dep_capacity?s->k64_dep_kind[i]:DEP_INPUT;
+        if(s->k64_user_deps && kind==DEP_SYSTEM) continue;
+        int add_phony=s->k64_phony && kind!=DEP_INPUT;
+#else
+        int add_phony=0;
+#endif
+        const char *path=s->target_deps[i];
+        unsigned hash=0;
+        for(const unsigned char *p=(const unsigned char *)path;*p;p++) hash=hash*31+*p;
+        unsigned slot=hash&(capacity-1);
+        while(seen[slot] && strcmp(seen[slot],path)) slot=(slot+1)&(capacity-1);
+        if(seen[slot]) continue;
+        seen[slot]=path;
+        cstr_cat(&rule," \\\n ",-1);
+        make_name(&rule,path);
+        if(add_phony) {
+            make_name(&phony,path);
+            cstr_cat(&phony,":\n",-1);
+        }
+        if(rule.size+phony.size>=OBJECT_LIMIT) tcc_error("dependency file too large");
+    }
+    tcc_free(seen);
     cstr_ccat(&rule,'\n');
+    if(phony.size) cstr_cat(&rule,phony.data,phony.size);
+    cstr_free(&phony);
     if(rule.size>OBJECT_LIMIT-all->size) tcc_error("dependency file too large");
-    all->data=tcc_realloc(all->data,all->size+rule.size);
+    all->data=tcc_realloc(all->data,all->size+rule.size+1);
     memcpy(all->data+all->size,rule.data,rule.size);
     all->size+=rule.size;
+    all->data[all->size]=0;
     cstr_free(&rule);
 }
 

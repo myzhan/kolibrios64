@@ -439,7 +439,10 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 s=s.replace(marker,'        k64_preinclude();\n        ch = file->buf_ptr[0];')
                 marker='    tcc_free(s1->deps_outfile);'
                 assert s.count(marker)==1
-                s=s.replace(marker,'    tcc_free(s1->k64_headers);\n    tcc_free(s1->deps_outfile);')
+                s=s.replace(marker,'''    tcc_free(s1->k64_headers);
+    tcc_free(s1->k64_dep_kind);
+    dynarray_reset(&s1->k64_targets, &s1->k64_target_count);
+'''+marker)
                 marker='    func_old_type.ref = sym_push(SYM_FIELD, &int_type, FUNC_CDECL, FUNC_OLD);'
                 assert s.count(marker)==1
                 s=s.replace(marker,marker+'''
@@ -617,6 +620,14 @@ static void native_drawing(ASMOperand *operands, int nb_operands, int nb_outputs
                 else:
                     draw.write_text(body)
             if f.name=='tccpp.c':
+                marker='            file->include_next_index = i + 1;'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker+'''
+            /* Search slots 0 and 1 are absolute and relative includes.
+               A quoted include within a system header inherits its status. */
+            file->k64_system = i >= 2 + s1->nb_include_paths ||
+                               file->prev->k64_system;
+            k64_record_header(s1, file->k64_system);''')
                 marker='    preprocess_init(s1);\n    ch = file->buf_ptr[0];'
                 assert s.count(marker)==1
                 s=s.replace(marker,'    preprocess_init(s1);\n    k64_preinclude();\n    ch = file->buf_ptr[0];')
@@ -715,7 +726,17 @@ static int k64_has_builtin(int id)
                 s=s.replace(marker,'    int implicit_long; /* legacy untyped declarations */\n'+marker)
                 marker='    char *deps_outfile; /* option -MF */'
                 assert s.count(marker)==1
-                s=s.replace(marker,'    char *deps_outfile; /* option -MF */\n    char *k64_headers; /* ordered -include directives */\n    int k64_headers_len, k64_headers_cap, k64_use_headers;')
+                s=s.replace(marker,marker+'''
+    char *k64_headers; /* ordered -include directives */
+    int k64_headers_len, k64_headers_cap, k64_use_headers;
+    int k64_user_deps, k64_phony;
+    unsigned char *k64_dep_kind;
+    int k64_dep_capacity;
+    char **k64_targets;
+    int k64_target_count;''')
+                marker='    int include_next_index; /* next search path */'
+                assert s.count(marker)==1
+                s=s.replace(marker,marker+'\n    int k64_system; /* inherited system include */')
                 # This frontend has no TLS backend. Dedicate its unused
                 # qualifier bit below the bit-field position instead.
                 s=s.replace('#define VT_TLS     0x00040000  /* thread-local storage */',

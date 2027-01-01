@@ -915,6 +915,28 @@ with `-MF path`. In a batch, `-MD` writes one rule per object in separate
 `.d` files. Adding `-MF path` collects all rules in a single file and
 writes it after the last successful compilation.
 
+The KTCC driver also supports dependency scans and GNU Make options.
+
+```text
+tcc -M /src/a.c /src/b.c -MF /all.mk
+tcc -MM -MP -I/project/include -isystem /vendor /src/a.c
+tcc -c -MMD -MP -MF /a.d -MQ "build dir/a.o" /src/a.c -o /a.o
+```
+
+`-M` and `-MM` run only the preprocessor. They write one rule per
+translation unit to standard output or to the combined file selected by
+`-MF` or `-o`. The default target is the source basename with an
+`.o` suffix. No objects are emitted. `-MMD` writes dependencies alongside
+a normal compile or link, like `-MD`. Both `-MM` and `-MMD` omit system
+headers and files included from them, even for nested quoted includes.
+All inputs still participate in output collision checks.
+
+`-MP` adds an empty rule for each included header. `-MT` sets a raw Make
+target and `-MQ` quotes a literal target name. Repeated targets appear
+on the same rule. The embedded libtcc API accepts these three switches
+with `-MD` or `-MMD` for file outputs. The separately built original
+TinyCC driver retains its own `-MD` and `-MF` switches.
+
 Use `-P1` for standard `#line` directives. Both `-P` and `-P0` suppress
 line markers. The original KTCC macro reports are available with `-E`
 and with libtcc's `TCC_OUTPUT_PREPROCESS`. They list the active initial

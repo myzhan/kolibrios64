@@ -585,6 +585,7 @@ typedef struct BufferedFile {
     int ifndef_macro_saved; /* saved ifndef_macro */
     int *ifdef_stack_ptr; /* ifdef_stack value at the start of the file */
     int include_next_index; /* next search path */
+    int k64_system; /* inherited system include */
     char filename[1024];    /* filename */
     unsigned char unget[4];
     unsigned char buffer[1]; /* extra size for CH_EOB char */
@@ -888,6 +889,11 @@ struct TCCState {
     char *deps_outfile; /* option -MF */
     char *k64_headers; /* ordered -include directives */
     int k64_headers_len, k64_headers_cap, k64_use_headers;
+    int k64_user_deps, k64_phony;
+    unsigned char *k64_dep_kind;
+    int k64_dep_capacity;
+    char **k64_targets;
+    int k64_target_count;
 #if defined(TCC_TARGET_MEOS) && !defined (TCC_TARGET_KX)
     int nobss; /* option -nobss, omit BSS section (KolibriOS-only) */
 #endif

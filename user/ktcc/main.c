@@ -41,6 +41,8 @@ static int k64_debug_lines;
 static void k64_debug_line(void);
 static void k64_preinclude(void);
 static void k64_incbin(const char *path,int offset,int count);
+struct TCCState;
+static void k64_record_header(struct TCCState *s,int system);
 /* TinyCC stores working symbols in the same type as disk symbols. Keep
  * the 24-byte ELF format at the file boundary, but allow every section
  * number in memory, including 0xfff1 and 0xfff2. Reserve special values
@@ -530,19 +532,36 @@ static const char *canonical(const char *src,char *dst) {
 static void check_outputs(TCCState *s,const char *dest) {
     static char out[4100],input[4100],dep[4100];
     if(dest) canonical(dest,out);
-    if(s->gen_deps) {
+    int has_dep=s->gen_deps && s->deps_outfile;
+    if(has_dep) {
         canonical(s->deps_outfile,dep);
         if(dest&&!strcmp(out,dep)) tcc_error("dependency file would replace the output");
     }
     for(int i=0;i<s->nb_target_deps;i++) {
         canonical(s->target_deps[i],input);
-        if((dest&&!strcmp(out,input)) || (s->gen_deps&&!strcmp(dep,input)))
+        if((dest&&!strcmp(out,input)) || (has_dep&&!strcmp(dep,input)))
             tcc_error("output would replace the input");
     }
 }
 
 static void add_input(TCCState *s,const char *path) {
     dynarray_add((void ***)&s->target_deps,&s->nb_target_deps,tcc_strdup(path));
+}
+
+/* Tag the next dependency before tccpp appends it. Keep every input in
+ * target_deps for collision checks, even if Make will not see its name. */
+enum { DEP_INPUT, DEP_HEADER, DEP_SYSTEM };
+static void k64_record_header(TCCState *s,int system) {
+    if(!s->gen_deps) return;
+    int index=s->nb_target_deps;
+    if(index>=s->k64_dep_capacity) {
+        int old=s->k64_dep_capacity,cap=old?old:16;
+        while(cap<=index) cap*=2;
+        s->k64_dep_kind=tcc_realloc(s->k64_dep_kind,cap);
+        memset(s->k64_dep_kind+old,DEP_INPUT,cap-old);
+        s->k64_dep_capacity=cap;
+    }
+    s->k64_dep_kind[index]=system?DEP_SYSTEM:DEP_HEADER;
 }
 
 /* The guest file interface is sequential. Skip in bounded chunks, then
@@ -805,7 +824,8 @@ static void expand_argument(Arguments *args,char *value,int depth) {
                                !strcmp(value,"--defsym") || !strcmp(value,"--Ttext") ||
                                !strcmp(value,"--section-alignment") || !strcmp(value,"--stack") ||
                                !strcmp(value,"-isystem") || !strcmp(value,"-iwithprefix") ||
-                               !strcmp(value,"-MF") || !strcmp(value,"-include");
+                               !strcmp(value,"-MF") || !strcmp(value,"-MT") ||
+                               !strcmp(value,"-MQ") || !strcmp(value,"-include");
         }
         dynarray_add((void ***)&args->argv,&args->argc,value);
         return;
@@ -853,6 +873,7 @@ static void expand_argument(Arguments *args,char *value,int depth) {
 
 #endif
 
+#define K64_DEP_OPTIONS
 #include "outputs.h"
 
 static char *debug_output_path(TCCState *s,const char *dest) {
@@ -940,7 +961,7 @@ static BatchName *batch_name(BatchName *names,unsigned mask,const char *path) {
 
 /* Validate all destinations before the first write. Compact argv in
  * place so later translation units only replay compiler options. */
-static void check_batch(TCCState *s,Arguments *args,unsigned count) {
+static void check_batch(TCCState *s,Arguments *args,unsigned count,int scan) {
     unsigned capacity=8;
     while(capacity<2*(3*count+args->nlists)) capacity*=2;
     BatchName *names=tcc_mallocz(capacity*sizeof(*names));
@@ -953,7 +974,9 @@ static void check_batch(TCCState *s,Arguments *args,unsigned count) {
         if(strcmp(input->name,"-")) batch_name(names,mask,input->name)->kind=BATCH_SOURCE;
         args->argv[input->position]=NULL;
     }
-    for(unsigned i=0;i<count;i++) {
+    /* A dependency-only batch publishes one combined file after every
+       input and all its headers have passed check_outputs(). */
+    for(unsigned i=0;!scan && i<count;i++) {
         char *out=default_output(args->inputs[i].name,".o");
         BatchName *slot=batch_name(names,mask,out);
         if(slot->kind==BATCH_SOURCE) tcc_error("output would replace the input");
@@ -1030,7 +1053,19 @@ static int compiler_option(TCCState *s,char *arg,char ***cursor) {
         if(!path || !*path) tcc_error("missing argument for '-include'");
         force_header(s,path);
     }
-    else if(!strcmp(arg,"-MD")) s->gen_deps=1;
+    else if(!strcmp(arg,"-MD") || !strcmp(arg,"-MMD")) {
+        s->gen_deps=1;
+        s->k64_user_deps=arg[2]=='M';
+    } else if(!strcmp(arg,"-MP")) s->k64_phony=1;
+    else if(!strncmp(arg,"-MT",3) || !strncmp(arg,"-MQ",3)) {
+        char *value=arg[3]?arg+3:*(*cursor)++;
+        if(!value || !*value || strchr(value,'\n') || strchr(value,'\r'))
+            tcc_error("invalid target for '%s'",arg);
+        char *target=tcc_malloc(strlen(value)+2);
+        target[0]=arg[2];
+        strcpy(target+1,value);
+        dynarray_add((void ***)&s->k64_targets,&s->k64_target_count,target);
+    }
     else if(!strcmp(arg,"-fPIC") || !strcmp(arg,"-fpic")) return 1;
     else if(!strncmp(arg,"-std=",5)) set_dialect(s,arg+5);
     else if(arg[1]=='f') {
@@ -1340,7 +1375,7 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
     char **argv=args->argv,*p,*dest=NULL,**run_argv=NULL;
     DriverInput *files=args->inputs;
     LinkOptions link={0};
-    int binary=0,noexecstack=0;
+    int binary=0,noexecstack=0,scan=0;
     int forced=as_mode?TCC_FILETYPE_ASM:0,stdin_seen=0,operands=0;
     int compile_only=0,preprocess=0,shared=0,merge=0,run=0,debug=0;
     DefTable defs={0};
@@ -1471,6 +1506,9 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
             if(run) tcc_error("duplicate -run");
             run=1;
             run_position=count;
+        } else if(!cmm && (!strcmp(p,"-M") || !strcmp(p,"-MM"))) {
+            scan=preprocess=s->gen_deps=1;
+            s->k64_user_deps=p[2]=='M';
         } else if(!cmm&&!strcmp(p,"-bench")) s->do_bench=1;
         else if(!cmm&&!strcmp(p,"-g")) debug=1;
         else if(!cmm&&!strcmp(p,"-c")) compile_only=1;
@@ -1496,6 +1534,12 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
     if(unit) {
         files+=unit;
         count=1;
+    }
+    if(scan) {
+        if(s->dflag || s->option_C) tcc_error("dependency scan conflicts with macro or comment output");
+        if(dest && !s->deps_outfile) s->deps_outfile=tcc_strdup(dest);
+        dest=NULL;
+        compile_only=debug=0;
     }
     if(link.pending) tcc_error("missing linker argument for '%s'",link.pending);
     if(link.group) tcc_error("missing --end-group");
@@ -1547,7 +1591,8 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
                "tcc main.o [module.def] -L dir -l name -o output\r\n"
                "tcc [-static] [-stack=bytes] [-Wl,options] [-u symbol] [-e entry] files...\r\n"
                "tcc -shared -o module.k64 file.c|file.o ...\r\n"
-               "tcc -c [-MD [-MF file.d]] file.c ... (one -o for one file)\r\n"
+               "tcc -c [-MD|-MMD] [-MF file.d] file.c ... (one -o for one file)\r\n"
+               "tcc -M|-MM [-MP] [-MT target] [-MQ name] [-MF file.d] file.c ...\r\n"
                "tcc -r -o combined.o file.c|file.o|file.a ...\r\n"
                "tcc @args.txt (one argument per line)\r\n"
                "tcc -v (inputs), -vv (opened files), -vvv (also missing candidates)\r\n"
@@ -1561,27 +1606,28 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
         tcc_error("-fleading-underscore is incompatible with the native executable ABI");
     if(merge && (compile_only||shared||preprocess)) tcc_error("-r conflicts with -c, -shared or -E");
     if(shared && (compile_only||preprocess)) tcc_error("-shared conflicts with -c or -E");
-    if(preprocess && (count!=1||compile_only||s->gen_deps))
+    if(preprocess && !scan && (count!=1||compile_only||s->gen_deps))
         tcc_error("-E expects one source without -c or -MD");
     if(!preprocess && s->dflag) tcc_error("-dM and -dD require -E");
     if(!preprocess && (s->option_C||s->Pflag)) tcc_error("-C and -P require -E");
-    if(s->deps_outfile&&!s->gen_deps) tcc_error("-MF requires -MD");
+    if(!s->gen_deps && (s->deps_outfile || s->k64_phony || s->k64_target_count))
+        tcc_error("dependency options require -M, -MM, -MD or -MMD");
     if(cmm && count!=1) tcc_error("expected one C-- source file");
     for(unsigned i=0;i<count;i++) {
         if(files[i].library) {
-            if(compile_only) tcc_error("cannot specify libraries with -c");
+            if(compile_only || scan) tcc_error("cannot specify libraries with -c or -M");
             files[i].name=find_library_file(s,files[i].name);
         }
     }
-    if(compile_only&&count>1) {
-        check_batch(s,args,count);
+    if((compile_only || scan) && count>1) {
+        check_batch(s,args,count,scan);
         *jobs=count;
         count=1;
     }
     int combined=*jobs>1 && s->deps_outfile;
     if(!dest && !preprocess && !run)
         dest=merge?"a.out":default_output(files[0].name,compile_only?".o":shared?".k64":".bin");
-    if(s->gen_deps&&!s->deps_outfile) s->deps_outfile=with_suffix(dest,".d");
+    if(s->gen_deps&&!scan&&!s->deps_outfile) s->deps_outfile=with_suffix(dest,".d");
     for(unsigned i=0;i<count;i++) if(strcmp(files[i].name,"-")) add_input(s,files[i].name);
     for(int i=0;i<args->nlists;i++) add_input(s,args->lists[i]);
     check_outputs(s,dest);
@@ -1620,7 +1666,10 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
         char *buf=NULL;
         size_t length=0;
         FILE *stream=NULL;
-        if(preprocess) {
+        if(scan) {
+            /* Walk the normal preprocessor without retaining its text. */
+            preprocess_output(s,NULL);
+        } else if(preprocess) {
             stream=dest?open_memstream(&buf,&length):stdout;
             if(!stream) tcc_error("cannot open preprocessor stream");
             preprocess_output(s,stream);
@@ -1632,6 +1681,18 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
             s->ppfp=s->dffp=NULL;
             if(dest && fclose(stream)) tcc_error("cannot finish preprocessor stream");
             if(result || s->nb_errors) return 1;
+            if(scan) {
+                check_outputs(s,NULL);
+                char *target=default_output(tcc_basename(files[i].name),".o");
+                append_dependencies(s,target,rules);
+                tcc_free(target);
+                if(unit+1==*jobs) {
+                    const char *path=s->deps_outfile;
+                    if(!path || !strcmp(path,"-")) fputs((char *)rules->data,stdout);
+                    else if(publish(path,rules->data,rules->size)) tcc_error("cannot save '%s'",path);
+                }
+                return 0;
+            }
             if(dest) {
                 check_outputs(s,dest);
                 if(length>OBJECT_LIMIT||publish(dest,(unsigned char *)buf,length))

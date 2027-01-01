@@ -57,7 +57,8 @@ static void check_kind(TCCState *s,int kind) {
         tcc_error("-dM and -dD require preprocessing");
     if(kind!=TCC_OUTPUT_PREPROCESS && (s->option_C || s->Pflag))
         tcc_error("-C and -P require preprocessing");
-    if((kind==TCC_OUTPUT_MEMORY || kind==TCC_OUTPUT_PREPROCESS) && (s->gen_deps || s->deps_outfile))
+    if((kind==TCC_OUTPUT_MEMORY || kind==TCC_OUTPUT_PREPROCESS) &&
+       (s->gen_deps || s->deps_outfile || s->k64_target_count || s->k64_phony))
         tcc_error("dependency output requires a file");
     if(debug && kind!=TCC_OUTPUT_EXE && kind!=TCC_OUTPUT_OBJ)
         tcc_error("-g requires object or executable output");
@@ -225,7 +226,8 @@ int tcc_output_file(TCCState *s,const char *path) {
     BEGIN_JOB(s);
     finished=1;
     if(s->nb_errors) { s->error_set_jmp_enabled=0; return -1; }
-    if(s->deps_outfile && !s->gen_deps) tcc_error("-MF requires -MD");
+    if(!s->gen_deps && (s->deps_outfile || s->k64_target_count || s->k64_phony))
+        tcc_error("dependency options require -MD or -MMD");
     if(s->gen_deps && !s->deps_outfile) s->deps_outfile=with_suffix(path,".d");
     link_libraries(s);
     check_outputs(s,path);
