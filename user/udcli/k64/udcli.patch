@@ -1,0 +1,207 @@
+--- udcli.c
++++ udcli.c
+@@ -36,7 +36,8 @@
+ /* help string */
+ static char help[] = 
+ {
+-  "Usage: %s [-option[s]] file\n"
++  "Usage: %s [-option[s]] [file]\n"
++  "With no file, read from the console until Ctrl+D.\n"
+   "Options:\n"
+   "    -16      : Set the disassembly mode to 16 bits. \n"
+   "    -32      : Set the disassembly mode to 32 bits. (default)\n"
+@@ -62,8 +63,8 @@
+ uint64_t o_skip = 0;
+ uint64_t o_count = 0;
+ unsigned char o_do_count= 0;
+-unsigned char o_do_off = 1;
+-unsigned char o_do_hex = 1;
++unsigned char o_do_off;
++unsigned char o_do_hex;
+ unsigned char o_do_x = 0;
+ unsigned o_vendor = UD_VENDOR_AMD;
+ 
+@@ -80,7 +81,7 @@
+   char *prog_path = *argv;
+   char *s;
+   ud_t ud_obj;
+-  int mode = 0;
++  o_do_off = o_do_hex = 1;
+ 
+   /* initialize */
+   ud_init(&ud_obj);
+@@ -102,13 +103,10 @@
+   while(--argc > 0) {
+ 	if (strcmp(*argv,"-16") == 0) {
+ 		ud_set_mode(&ud_obj, 16);
+-		mode = 16;
+ 	} else if (strcmp(*argv,"-32") == 0) {
+ 		ud_set_mode(&ud_obj, 32);
+-		mode = 32;
+ 	} else if (strcmp(*argv,"-64") == 0) {
+ 		ud_set_mode(&ud_obj, 64);
+-		mode = 64;
+ 	} else if (strcmp(*argv,"-intel") == 0)
+ 		ud_set_syntax(&ud_obj, UD_SYN_INTEL);
+ 	else if (strcmp(*argv,"-att") == 0)
+@@ -123,78 +121,93 @@
+ 		if (--argc) {
+ 			s = *(++argv);
+ 			if (sscanf(s, "%"  FMT "d", &o_skip) == 0)
+-				printf( "Invalid value given for -s.\n");
++				return invalid_option("-s");
+ 		} else { 
+ 			printf( "No value given for -s.\n");
+ 			printf(help, prog_path);
+-			exit(EXIT_FAILURE);
++			return EXIT_FAILURE;
+ 		}
+ 	else if (strcmp(*argv,"-c") == 0)
+ 		if (--argc) {
+ 			o_do_count= 1;
+ 			s = *(++argv);
+ 			if (sscanf(s, "%" FMT "d", &o_count) == 0)
+-				printf( "Invalid value given for -c.\n");
++				return invalid_option("-c");
+ 		} else { 
+ 			printf( "No value given for -c.\n");
+ 			printf(help, prog_path);
+-			exit(EXIT_FAILURE);
++			return EXIT_FAILURE;
+ 		}
+ 	else if (strcmp(*argv,"-v") == 0)
+ 		if (--argc) {
+ 			s = *(++argv);
+-			if (*s == 'i')
+-				ud_set_vendor(&ud_obj, UD_VENDOR_INTEL);
++			if (!strcmp(s, "intel")) ud_set_vendor(&ud_obj, UD_VENDOR_INTEL);
++			else if (!strcmp(s, "amd")) ud_set_vendor(&ud_obj, UD_VENDOR_AMD);
++			else return invalid_option("-v");
+ 		} else { 
+ 			printf( "No value given for -v.\n");
+ 			printf(help, prog_path);
+-			exit(EXIT_FAILURE);
++			return EXIT_FAILURE;
+ 		}
+ 	else if (strcmp(*argv,"-o") == 0) {
+ 		if (--argc) {
+ 			uint64_t pc = 0;
+ 			s = *(++argv);
+ 			if (sscanf(s, "%" FMT "x", &pc) == 0)
+-				printf( "Invalid value given for -o.\n");
++				return invalid_option("-o");
+ 			ud_set_pc(&ud_obj, pc);
+ 		} else { 
+ 			printf( "No value given for -o.\n");
+ 			printf(help, prog_path);
+-			exit(EXIT_FAILURE);
+-		}
++			return EXIT_FAILURE;
++		}
++	} else if (strcmp(*argv, "-h") == 0) {
++		printf(help, prog_path);
++		return EXIT_SUCCESS;
+ 	} else if ( strcmp( *argv, "--version" ) == 0 ) {
+ 		printf( "%s\n", PACKAGE_STRING );
+-		exit(0);
++		return EXIT_SUCCESS;
+ 	} else if((*argv)[0] == '-') {
+ 		printf( "Invalid option %s.\n", *argv);
+ 		printf(help, prog_path);
+-		exit(EXIT_FAILURE);
++		return EXIT_FAILURE;
+ 	} else {
+-		static int i = 0;
+ 		s = *argv;
+-		if (i) {
++		if (fptr != stdin) {
+ 			printf( "Multiple files specified.\n");
+-			exit(EXIT_FAILURE);
+-		} else i = 1;
++			return EXIT_FAILURE;
++		}
+ 		if ((fptr = fopen(s, "rb")) == NULL) {
+-			printf( "Failed to open file: %s.\n", s);
+-				exit(EXIT_FAILURE);
++			printf("Cannot read input (limit 768 KiB): %s.\n", s);
++			return 2;
+ 		}
+ 	}
+ 	argv++;
+   }
+ 
++  if (fptr == stdin && !console_attached()) {
++	printf(help, prog_path);
++	return EXIT_FAILURE;
++  }
++  if (o_do_x && fptr != stdin && !validate_hex(fptr))
++	return EXIT_FAILURE;
+   if (o_do_x)
+ 	ud_set_input_hook(&ud_obj, input_hook_x);
+   else	ud_set_input_hook(&ud_obj, input_hook_file);	
+ 
+   if (o_skip) {
+-	o_count += o_skip;
+-	ud_input_skip(&ud_obj, o_skip);
++	/* Skip decoded bytes without overflowing count or spinning past EOF. */
++	unsigned char count_enabled = o_do_count;
++	o_do_count = 0;
++	while (o_skip) {
++		if (ud_obj.inp_hook(&ud_obj) == UD_EOI) return invalid_option("-s");
++		--o_skip;
++	}
++	o_do_count = count_enabled;
+   }
+ 
+   /* disassembly loop */
+-  while (ud_disassemble(&ud_obj)) {
++  while (!output_error && ud_disassemble(&ud_obj)) {
+ 	if (o_do_off)
+ 		{printf("%016" FMT "x ", ud_insn_off(&ud_obj));
+ 		fprintf(stream,"%016" FMT "x ", ud_insn_off(&ud_obj));}
+@@ -206,8 +219,9 @@
+ 		c = hex1[16];
+ 		hex1[16] = 0;
+ 		printf("%-16s %-24s", hex1, ud_insn_asm(&ud_obj));
+-		fprintf(stream,"%-16s %-24s", hex1, ud_insn_asm(&ud_obj));
+ 		hex1[16] = c;
++		/* Keep complete bytes on one line in the machine-readable file. */
++		fprintf(stream,"%-16s %s", hex1, ud_insn_asm(&ud_obj));
+ 		if (strlen(hex1) > 16) {
+ 			printf("\n");
+ 			if (o_do_off)
+@@ -216,17 +230,14 @@
+ 		}
+ 	} 
+ 	else {printf(" %-24s", ud_insn_asm(&ud_obj));
+-	      fprintf(stream," %-24s", ud_insn_asm(&ud_obj));
++	      fprintf(stream," %s", ud_insn_asm(&ud_obj));
+ }
+ 
+ 	printf("\n");
+ 	fprintf(stream,"\n");
+   }
+   
+-  exit(EXIT_SUCCESS);
+-fclose( stream );
+-
+-  return 0;
++  return commit_listing(stream);
+ }
+ 
+ int input_hook_x(ud_t* u)
+@@ -243,12 +254,11 @@
+ 
+   if (i == EOF)
+ 	return UD_EOI;
+-  if (i == 0) {
++  if (i == 0 || c > 0xFF) {
++	input_error = 1;
+ 	printf( "Error: Invalid input, should be in hexadecimal form (8-bit).\n");
+ 	return UD_EOI;
+   }
+-  if (c > 0xFF)
+-	printf( "Warning: Casting non-8-bit input (%x), to %x.\n", c, c & 0xFF);
+   return (int) (c & 0xFF);
+ }	
+ 

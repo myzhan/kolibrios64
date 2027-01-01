@@ -1,4 +1,4 @@
-; libudis86, Copyright (c) 2002-2007 Vivek Mohan. See udcli.c.
+; Generated from KolibriOS udcli and libudis86, Copyright (c) 2002-2007 Vivek Mohan.
 ; Generated native x86-64 assembly.
 memset:
         push rbp
@@ -94,7 +94,29 @@ inp_next:
         cmp al, byte[rdi + 9]
         jne udis_LBB6_1
         cmp byte[rbx + 48], 0
-        jne udis_LBB6_4
+        je udis_LBB6_3
+udis_LBB6_4:
+        mov al, 1
+        mov byte[rbx + 536], al
+        mov byte[rbx + 48], al
+        xor eax, eax
+        jmp udis_LBB6_7
+udis_LBB6_1:
+        inc al
+        mov byte[rbx + 8], al
+        movzx eax, al
+        mov al, byte[rbx + rax + 555]
+udis_LBB6_6:
+        movzx ecx, byte[rbx + 24]
+        lea edx, [rcx + 1]
+        mov byte[rbx + 24], dl
+        mov byte[rbx + rcx + 811], al
+udis_LBB6_7:
+        add rsp, 8
+        pop rbx
+        pop rbp
+        ret
+udis_LBB6_3:
         mov rdi, rbx
         call qword[rbx]
         cmp eax, -1
@@ -106,27 +128,6 @@ inp_next:
         movzx ecx, cl
         mov byte[rbx + rcx + 555], al
         jmp udis_LBB6_6
-udis_LBB6_1:
-        inc al
-        mov byte[rbx + 8], al
-        movzx eax, al
-        mov al, byte[rbx + rax + 555]
-udis_LBB6_6:
-        movzx ecx, byte[rbx + 24]
-        lea edx, [rcx + 1]
-        mov byte[rbx + 24], dl
-        mov byte[rbx + rcx + 811], al
-        jmp udis_LBB6_7
-udis_LBB6_4:
-        mov al, 1
-        mov byte[rbx + 536], al
-        mov byte[rbx + 48], al
-        xor eax, eax
-udis_LBB6_7:
-        add rsp, 8
-        pop rbx
-        pop rbp
-        ret
 inp_back:
         push rbp
         mov rbp, rsp
@@ -516,7 +517,7 @@ udis_LBB15_56:
         je udis_LBB15_64
         mov byte[rbx + 542], 0
         lea r12, [ie_pause]
-        jmp udis_LBB15_96
+        jmp udis_LBB15_98
 udis_LBB15_58:
         mov rdi, rbx
         call inp_next
@@ -540,7 +541,7 @@ udis_LBB15_58:
         jmp udis_LBB15_69
 udis_LBB15_64:
         lea r12, [ie_nop]
-        jmp udis_LBB15_96
+        jmp udis_LBB15_98
 udis_LBB15_65:
         mov rdx, qword[ud_itab_list+920]
         shl ecx, 5
@@ -562,31 +563,34 @@ udis_LBB15_70:
         xor ecx, ecx
         lea r15, [ud_itab_list]
 udis_LBB15_71:
-        mov edx, r14d
-        mov rdx, qword[r15 + 8*rdx]
-        movzx esi, al
-        mov edi, esi
+        mov edx, eax
+        mov eax, r14d
+        mov rax, qword[r15 + 8*rax]
+        movzx edi, dl
+        mov esi, edi
+        shl esi, 5
+        lea r12, [rax + rsi]
+        mov esi, dword[rax + rsi]
+        cmp esi, 548
+        jbe udis_LBB15_95
         shl edi, 5
-        lea r12, [rdx + rdi]
-        mov edx, dword[rdx + rdi]
-        cmp edx, 548
-        jbe udis_LBB15_94
-        mov r14d, dword[r12 + 28]
-        cmp edx, 558
-        je udis_LBB15_93
-        cmp edx, 552
-        je udis_LBB15_88
-        cmp edx, 553
-        je udis_LBB15_92
-        cmp edx, 554
-        je udis_LBB15_90
-        cmp edx, 555
+        mov r14d, dword[rax + rdi + 28]
+        cmp esi, 558
+        je udis_LBB15_94
+        cmp esi, 552
+        je udis_LBB15_87
+        cmp esi, 553
+        je udis_LBB15_91
+        cmp esi, 554
+        je udis_LBB15_89
+        cmp esi, 555
         je udis_LBB15_81
-        cmp edx, 556
+        cmp esi, 556
         je udis_LBB15_83
-        cmp edx, 557
+        cmp esi, 557
         je udis_LBB15_82
-        cmp edx, 551
+        mov eax, edx
+        cmp esi, 551
         jne udis_LBB15_71
         mov rdi, rbx
         call inp_peek
@@ -607,13 +611,10 @@ udis_LBB15_84:
         cmp edx, 64
         je udis_LBB15_71
         cmp edx, 32
-        jne udis_LBB15_87
+        jne udis_LBB15_93
         mov al, 1
         jmp udis_LBB15_71
 udis_LBB15_87:
-        xor eax, eax
-        jmp udis_LBB15_71
-udis_LBB15_88:
         mov rdi, rbx
         call inp_next
         cmp byte[rbx + 536], 0
@@ -621,7 +622,7 @@ udis_LBB15_88:
         and al, 7
         xor ecx, ecx
         jmp udis_LBB15_71
-udis_LBB15_90:
+udis_LBB15_89:
         mov rdi, rbx
         call inp_next
         cmp byte[rbx + 536], 0
@@ -629,48 +630,49 @@ udis_LBB15_90:
         add al, 64
         xor ecx, ecx
         jmp udis_LBB15_71
-udis_LBB15_92:
-        mov eax, dword[rbx + 416]
-        cmp al, 2
-        cmovb esi, eax
-        mov eax, esi
-        jmp udis_LBB15_71
+udis_LBB15_91:
+        movzx eax, byte[rbx + 416]
+        cmp eax, 1
+        je udis_LBB15_71
+        test eax, eax
+        mov eax, edx
+        jne udis_LBB15_71
 udis_LBB15_93:
+        xor eax, eax
+        jmp udis_LBB15_71
+udis_LBB15_94:
         mov rdi, rbx
         call inp_peek
         cmp al, -64
         setae al
         mov cl, 1
         jmp udis_LBB15_71
-udis_LBB15_94:
-        setne al
+udis_LBB15_95:
+        jne udis_LBB15_99
         test cl, cl
-        sete cl
-        or cl, al
-        jne udis_LBB15_97
+        je udis_LBB15_99
         mov rdi, rbx
         call inp_next
         cmp byte[rbx + 536], 0
         jne udis_LBB15_1
-udis_LBB15_96:
-        mov qword[rbx + 880], r12
-        mov eax, dword[r12]
-        mov dword[rbx + 432], eax
-        jmp udis_LBB15_98
-udis_LBB15_97:
-        cmp byte[rbx + 536], 0
-        mov qword[rbx + 880], r12
-        mov eax, dword[r12]
-        mov dword[rbx + 432], eax
-        jne udis_LBB15_215
 udis_LBB15_98:
+        xor eax, eax
+        jmp udis_LBB15_100
+udis_LBB15_99:
+        mov al, byte[rbx + 536]
+udis_LBB15_100:
+        mov qword[rbx + 880], r12
+        mov ecx, dword[r12]
+        mov dword[rbx + 432], ecx
+        test al, al
+        jne udis_LBB15_219
         movzx eax, byte[rbx + 400]
         cmp eax, 16
-        je udis_LBB15_107
+        je udis_LBB15_110
         cmp eax, 32
-        je udis_LBB15_106
+        je udis_LBB15_109
         cmp eax, 64
-        jne udis_LBB15_110
+        jne udis_LBB15_113
         mov ecx, dword[r12 + 28]
         test cl, 16
         jne udis_LBB15_39
@@ -697,44 +699,44 @@ udis_LBB15_98:
         mov byte[rbx + 546], sil
         mov sil, 64
         test cl, 8
-        jne udis_LBB15_105
+        jne udis_LBB15_108
         mov sil, 16
         cmp byte[rbx + 539], 0
-        jne udis_LBB15_105
+        jne udis_LBB15_108
         shr dl, 2
         and dl, 32
         add dl, 32
         mov esi, edx
-udis_LBB15_105:
+udis_LBB15_108:
         mov byte[rbx + 547], sil
         cmp byte[rbx + 540], 0
         sete cl
         shl cl, 5
         add cl, 32
-        jmp udis_LBB15_109
-udis_LBB15_106:
-        cmp byte[rbx + 539], 0
-        sete cl
-        shl cl, 4
-        add cl, 16
-        mov byte[rbx + 547], cl
-        cmp byte[rbx + 540], 0
-        sete cl
-        jmp udis_LBB15_108
-udis_LBB15_107:
-        cmp byte[rbx + 539], 0
-        setne cl
-        shl cl, 4
-        add cl, 16
-        mov byte[rbx + 547], cl
-        cmp byte[rbx + 540], 0
-        setne cl
-udis_LBB15_108:
-        shl cl, 4
-        add cl, 16
+        jmp udis_LBB15_112
 udis_LBB15_109:
-        mov byte[rbx + 548], cl
+        cmp byte[rbx + 539], 0
+        sete cl
+        shl cl, 4
+        add cl, 16
+        mov byte[rbx + 547], cl
+        cmp byte[rbx + 540], 0
+        sete cl
+        jmp udis_LBB15_111
 udis_LBB15_110:
+        cmp byte[rbx + 539], 0
+        setne cl
+        shl cl, 4
+        add cl, 16
+        mov byte[rbx + 547], cl
+        cmp byte[rbx + 540], 0
+        setne cl
+udis_LBB15_111:
+        shl cl, 4
+        add cl, 16
+udis_LBB15_112:
+        mov byte[rbx + 548], cl
+udis_LBB15_113:
         mov cl, byte[r12 + 28]
         and cl, 1
         mov byte[rbx + 552], cl
@@ -755,106 +757,106 @@ udis_LBB15_110:
         mov r14d, dword[r12 + 16]
         lea ecx, [rsi - 30]
         cmp ecx, 16
-        jb udis_LBB15_138
+        jb udis_LBB15_141
         lea ecx, [rsi - 6]
         cmp ecx, 8
-        jb udis_LBB15_147
+        jb udis_LBB15_150
         lea ecx, [rsi - 14]
         cmp ecx, 8
-        jb udis_LBB15_144
+        jb udis_LBB15_147
         lea ecx, [rsi - 46]
         cmp ecx, 8
-        jb udis_LBB15_145
+        jb udis_LBB15_148
         lea ecx, [rsi - 60]
         cmp ecx, 8
-        jb udis_LBB15_142
+        jb udis_LBB15_145
         lea ecx, [rsi - 54]
         cmp ecx, 6
-        jb udis_LBB15_151
+        jb udis_LBB15_154
         mov edx, dword[r12 + 8]
         lea rax, [rbx + 440]
         cmp esi, 81
-        je udis_LBB15_195
+        je udis_LBB15_199
         mov edi, dword[r12 + 20]
         mov ecx, dword[r12 + 24]
         cmp esi, 2
-        je udis_LBB15_228
+        je udis_LBB15_232
         cmp esi, 3
-        je udis_LBB15_226
+        je udis_LBB15_230
         cmp esi, 4
-        je udis_LBB15_187
+        je udis_LBB15_191
         cmp esi, 5
-        je udis_LBB15_157
+        je udis_LBB15_161
         cmp esi, 22
-        je udis_LBB15_181
-        cmp esi, 24
-        je udis_LBB15_160
-        cmp esi, 68
-        je udis_LBB15_220
-        cmp esi, 69
-        je udis_LBB15_168
-        cmp esi, 70
-        je udis_LBB15_163
-        cmp esi, 72
-        je udis_LBB15_235
-        cmp esi, 73
-        je udis_LBB15_169
-        cmp esi, 74
-        je udis_LBB15_236
-        cmp esi, 75
         je udis_LBB15_185
-        cmp esi, 76
-        je udis_LBB15_221
-        cmp esi, 77
-        je udis_LBB15_217
-        cmp esi, 78
+        cmp esi, 24
+        je udis_LBB15_164
+        cmp esi, 68
+        je udis_LBB15_224
+        cmp esi, 69
+        je udis_LBB15_172
+        cmp esi, 70
         je udis_LBB15_167
+        cmp esi, 72
+        je udis_LBB15_239
+        cmp esi, 73
+        je udis_LBB15_173
+        cmp esi, 74
+        je udis_LBB15_240
+        cmp esi, 75
+        je udis_LBB15_189
+        cmp esi, 76
+        je udis_LBB15_225
+        cmp esi, 77
+        je udis_LBB15_221
+        cmp esi, 78
+        je udis_LBB15_171
         cmp esi, 79
-        je udis_LBB15_183
+        je udis_LBB15_187
         cmp esi, 80
-        je udis_LBB15_178
+        je udis_LBB15_182
         cmp esi, 1
-        jne udis_LBB15_186
+        jne udis_LBB15_190
         cmp byte[rbx + 547], 16
         mov dword[rbx + 440], 142
-        jne udis_LBB15_239
+        jne udis_LBB15_243
         mov byte[rbx + 444], 32
         mov rdi, rbx
         call inp_uint16
         movzx eax, ax
-        jmp udis_LBB15_240
-udis_LBB15_138:
+        jmp udis_LBB15_244
+udis_LBB15_141:
         mov dword[rbx + 440], 140
         mov rdi, rbx
         call resolve_gpr64
         mov dword[rbx + 456], eax
         cmp r13d, 5
-        je udis_LBB15_201
+        je udis_LBB15_205
         lea eax, [r13 - 30]
         cmp eax, 7
-        ja udis_LBB15_154
+        ja udis_LBB15_158
         mov dword[rbx + 472], 140
         mov rdi, rbx
         mov esi, r13d
-udis_LBB15_141:
+udis_LBB15_144:
         call resolve_gpr64
-udis_LBB15_238:
+udis_LBB15_242:
         mov dword[rbx + 488], eax
-        jmp udis_LBB15_203
-udis_LBB15_142:
+        jmp udis_LBB15_207
+udis_LBB15_145:
         mov dword[rbx + 440], 140
         add esi, 55
         mov dword[rbx + 456], esi
         mov byte[rbx + 444], 0
         lea eax, [r13 - 60]
         cmp eax, 7
-        ja udis_LBB15_203
+        ja udis_LBB15_207
         mov dword[rbx + 472], 140
         add r13d, 55
         mov dword[rbx + 488], r13d
         mov byte[rbx + 476], 0
-        jmp udis_LBB15_203
-udis_LBB15_144:
+        jmp udis_LBB15_207
+udis_LBB15_147:
         movzx eax, byte[rbx + 537]
         mov ecx, eax
         and ecx, 1
@@ -867,8 +869,8 @@ udis_LBB15_144:
         cmove ecx, edx
         mov dword[rbx + 440], 140
         mov dword[rbx + 456], ecx
-        jmp udis_LBB15_200
-udis_LBB15_145:
+        jmp udis_LBB15_204
+udis_LBB15_148:
         mov dword[rbx + 440], 140
         xor eax, eax
         cmp byte[rbx + 547], 16
@@ -878,43 +880,41 @@ udis_LBB15_145:
         add eax, esi
         mov dword[rbx + 456], eax
         cmp r13d, 5
-        je udis_LBB15_201
+        je udis_LBB15_205
         cmp r13d, 24
-        je udis_LBB15_149
-        jmp udis_LBB15_203
-udis_LBB15_147:
+        je udis_LBB15_152
+        jmp udis_LBB15_207
+udis_LBB15_150:
         mov dword[rbx + 440], 140
         add esi, -5
         mov dword[rbx + 456], esi
         mov byte[rbx + 444], 8
         cmp r13d, 70
-        je udis_LBB15_156
+        je udis_LBB15_160
         cmp r13d, 24
-        jne udis_LBB15_200
-udis_LBB15_149:
+        jne udis_LBB15_204
+udis_LBB15_152:
         mov dword[rbx + 472], 140
         mov dword[rbx + 488], 23
-udis_LBB15_150:
-        mov byte[rbx + 476], 16
-        jmp udis_LBB15_203
-udis_LBB15_151:
-        cmp al, 64
-        setne al
-        cmp esi, 58
-        setae cl
-        or cl, al
-        jne udis_LBB15_153
-        mov byte[rbx + 536], 1
 udis_LBB15_153:
+        mov byte[rbx + 476], 16
+        jmp udis_LBB15_207
+udis_LBB15_154:
+        cmp esi, 57
+        ja udis_LBB15_157
+        cmp al, 64
+        jne udis_LBB15_157
+        mov byte[rbx + 536], 1
+udis_LBB15_157:
         mov dword[rbx + 440], 140
         add esi, 15
         mov dword[rbx + 456], esi
-udis_LBB15_182:
+udis_LBB15_186:
         mov byte[rbx + 444], 16
-        jmp udis_LBB15_203
-udis_LBB15_154:
+        jmp udis_LBB15_207
+udis_LBB15_158:
         cmp r13d, 70
-        jne udis_LBB15_203
+        jne udis_LBB15_207
         lea rdx, [rbx + 472]
         mov rdi, rbx
         mov esi, r14d
@@ -923,37 +923,37 @@ udis_LBB15_154:
         mov esi, r14d
         call resolve_operand_size
         mov byte[rbx + 444], al
-        jmp udis_LBB15_203
-udis_LBB15_156:
+        jmp udis_LBB15_207
+udis_LBB15_160:
         lea rdx, [rbx + 472]
         mov rdi, rbx
         mov esi, r14d
         call decode_o
-        jmp udis_LBB15_203
-udis_LBB15_157:
+        jmp udis_LBB15_207
+udis_LBB15_161:
         mov rdi, rbx
         mov esi, edx
         mov rdx, rax
         call decode_imm
         cmp r13d, 46
-        je udis_LBB15_162
+        je udis_LBB15_166
         cmp r13d, 6
-        jne udis_LBB15_200
+        jne udis_LBB15_204
         mov dword[rbx + 472], 140
         mov dword[rbx + 488], 1
-        jmp udis_LBB15_150
-udis_LBB15_160:
+        jmp udis_LBB15_153
+udis_LBB15_164:
         mov dword[rbx + 440], 140
         mov dword[rbx + 456], 23
         mov byte[rbx + 444], 16
         cmp r13d, 6
-        je udis_LBB15_249
+        je udis_LBB15_253
         cmp r13d, 46
-        jne udis_LBB15_203
-udis_LBB15_162:
+        jne udis_LBB15_207
+udis_LBB15_166:
         mov dword[rbx + 472], 140
-        jmp udis_LBB15_237
-udis_LBB15_163:
+        jmp udis_LBB15_241
+udis_LBB15_167:
         mov rdi, rbx
         mov esi, edx
         mov r14d, edx
@@ -965,121 +965,121 @@ udis_LBB15_163:
         call resolve_operand_size
         mov byte[rbx + 476], al
         cmp r13d, 46
-        je udis_LBB15_237
+        je udis_LBB15_241
         cmp r13d, 30
-        je udis_LBB15_256
+        je udis_LBB15_260
         cmp r13d, 6
-        jne udis_LBB15_203
+        jne udis_LBB15_207
         mov dword[rbx + 488], 1
-        jmp udis_LBB15_203
-udis_LBB15_167:
+        jmp udis_LBB15_207
+udis_LBB15_171:
         lea rsi, [rbx + 472]
         mov dword[rsp], 3
-        jmp udis_LBB15_184
-udis_LBB15_168:
+        jmp udis_LBB15_188
+udis_LBB15_172:
         lea rsi, [rbx + 472]
         mov dword[rsp], 5
-        jmp udis_LBB15_184
-udis_LBB15_169:
+        jmp udis_LBB15_188
+udis_LBB15_173:
         mov dword[rbp - 44], ecx
         mov r12d, edx
         mov qword[rbp - 56], rax
         cmp r13d, 2
-        je udis_LBB15_263
+        je udis_LBB15_267
         cmp r13d, 3
-        je udis_LBB15_261
+        je udis_LBB15_265
         cmp r13d, 81
-        je udis_LBB15_250
+        je udis_LBB15_254
         cmp r13d, 75
-        je udis_LBB15_250
+        je udis_LBB15_254
         cmp r13d, 74
-        jne udis_LBB15_203
+        jne udis_LBB15_207
         mov r15d, edi
         mov rdi, rbx
         call inp_peek
         cmp al, -64
-        jb udis_LBB15_279
+        jb udis_LBB15_283
         mov eax, dword[rbx + 432]
         cmp eax, 292
-        je udis_LBB15_277
+        je udis_LBB15_281
         cmp eax, 289
-        jne udis_LBB15_279
+        jne udis_LBB15_283
         mov eax, 290
-        jmp udis_LBB15_278
-udis_LBB15_178:
+        jmp udis_LBB15_282
+udis_LBB15_182:
         mov r12d, edx
         mov r15, rax
         mov rdi, rbx
         call inp_peek
         cmp al, -65
-        ja udis_LBB15_180
+        ja udis_LBB15_184
         mov byte[rbx + 536], 1
-udis_LBB15_180:
+udis_LBB15_184:
         and dword[rsp], 0
         push 6
-        jmp udis_LBB15_198
-udis_LBB15_181:
+        jmp udis_LBB15_202
+udis_LBB15_185:
         mov dword[rbx + 440], 140
         mov dword[rbx + 456], 21
-        jmp udis_LBB15_182
-udis_LBB15_183:
+        jmp udis_LBB15_186
+udis_LBB15_187:
         lea rsi, [rbx + 472]
         mov dword[rsp], 4
-udis_LBB15_184:
+udis_LBB15_188:
         movzx r9d, dl
         push 1
         pop rcx
         mov rdi, rbx
         mov edx, r14d
         mov r8, rax
-        jmp udis_LBB15_255
-udis_LBB15_185:
+        jmp udis_LBB15_259
+udis_LBB15_189:
         lea r8, [rbx + 472]
         mov dword[rsp], 2
         movzx r9d, r14b
         push 2
-        jmp udis_LBB15_253
-udis_LBB15_186:
+        jmp udis_LBB15_257
+udis_LBB15_190:
         and dword[rbx + 504], 0
         and dword[rbx + 472], 0
         and dword[rbx + 440], 0
-        jmp udis_LBB15_203
-udis_LBB15_187:
+        jmp udis_LBB15_207
+udis_LBB15_191:
         mov r15d, edi
         mov dword[rbp - 44], ecx
         mov r12d, edx
         mov qword[rbp - 56], rax
         cmp r13d, 2
-        je udis_LBB15_273
+        je udis_LBB15_277
         cmp r13d, 81
-        je udis_LBB15_265
-        cmp r13d, 74
         je udis_LBB15_269
+        cmp r13d, 74
+        je udis_LBB15_273
         cmp r13d, 80
-        je udis_LBB15_267
+        je udis_LBB15_271
         cmp r13d, 3
-        jne udis_LBB15_203
+        jne udis_LBB15_207
         mov rdi, rbx
         call inp_peek
         cmp al, -64
-        jb udis_LBB15_194
+        jb udis_LBB15_198
         mov byte[rbx + 536], 1
-udis_LBB15_194:
+udis_LBB15_198:
         lea rsi, [rbx + 472]
         mov dword[rsp], 1
-        jmp udis_LBB15_264
-udis_LBB15_195:
+        jmp udis_LBB15_268
+udis_LBB15_199:
         mov r12d, edx
         mov r15, rax
         mov rdi, rbx
         call inp_peek
         cmp al, -65
-        ja udis_LBB15_197
+        ja udis_LBB15_201
         mov byte[rbx + 536], 1
-udis_LBB15_197:
+udis_LBB15_201:
         and dword[rsp], 0
         push 2
-udis_LBB15_198:
+udis_LBB15_202:
         pop rcx
         mov rdi, rbx
         mov rsi, r15
@@ -1087,48 +1087,48 @@ udis_LBB15_198:
         xor r8d, r8d
         xor r9d, r9d
         call decode_modrm
-udis_LBB15_200:
+udis_LBB15_204:
         cmp r13d, 5
-        jne udis_LBB15_203
-udis_LBB15_201:
+        jne udis_LBB15_207
+udis_LBB15_205:
         lea rdx, [rbx + 472]
         mov rdi, rbx
         mov esi, r14d
-udis_LBB15_202:
+udis_LBB15_206:
         call decode_imm
-        jmp udis_LBB15_203
-udis_LBB15_217:
+        jmp udis_LBB15_207
+udis_LBB15_221:
         cmp r13d, 79
-        je udis_LBB15_251
+        je udis_LBB15_255
         cmp r13d, 78
-        jne udis_LBB15_203
+        jne udis_LBB15_207
         lea r8, [rbx + 472]
         mov dword[rsp], 3
-        jmp udis_LBB15_252
-udis_LBB15_220:
+        jmp udis_LBB15_256
+udis_LBB15_224:
         mov rdi, rbx
         mov esi, edx
         mov rdx, rax
         call decode_imm
         mov dword[rbx + 440], 144
-        jmp udis_LBB15_203
-udis_LBB15_221:
+        jmp udis_LBB15_207
+udis_LBB15_225:
         mov r15d, edi
         mov dword[rbp - 44], ecx
         mov r12d, edx
         mov qword[rbp - 56], rax
         cmp r13d, 2
-        je udis_LBB15_260
+        je udis_LBB15_264
         cmp r13d, 74
-        je udis_LBB15_259
+        je udis_LBB15_263
         cmp r13d, 80
-        je udis_LBB15_257
+        je udis_LBB15_261
         cmp r13d, 75
-        jne udis_LBB15_203
+        jne udis_LBB15_207
         lea rsi, [rbx + 472]
         mov dword[rsp], 2
-        jmp udis_LBB15_266
-udis_LBB15_226:
+        jmp udis_LBB15_270
+udis_LBB15_230:
         mov dword[rbp - 44], edi
         mov rdi, rbx
         mov qword[rbp - 56], rax
@@ -1140,17 +1140,17 @@ udis_LBB15_226:
         mov edx, r12d
         cmp al, -64
         mov rax, qword[rbp - 56]
-        jb udis_LBB15_228
+        jb udis_LBB15_232
         mov byte[rbx + 536], 1
-udis_LBB15_228:
+udis_LBB15_232:
         cmp r13d, 76
-        je udis_LBB15_243
+        je udis_LBB15_247
         cmp r13d, 69
-        je udis_LBB15_241
+        je udis_LBB15_245
         cmp r13d, 73
-        je udis_LBB15_242
+        je udis_LBB15_246
         cmp r13d, 4
-        jne udis_LBB15_244
+        jne udis_LBB15_248
         mov r15d, edi
         mov r12d, ecx
         lea r8, [rbx + 472]
@@ -1162,53 +1162,53 @@ udis_LBB15_228:
         mov rsi, rax
         call decode_modrm
         cmp r15d, 7
-        je udis_LBB15_275
+        je udis_LBB15_279
         cmp r15d, 5
-        jne udis_LBB15_203
+        jne udis_LBB15_207
         lea rdx, [rbx + 504]
         mov rdi, rbx
         mov esi, r12d
-        jmp udis_LBB15_202
-udis_LBB15_235:
+        jmp udis_LBB15_206
+udis_LBB15_239:
         mov dword[rbx + 440], 145
         mov byte[rbx + 448], 3
-        jmp udis_LBB15_203
-udis_LBB15_236:
+        jmp udis_LBB15_207
+udis_LBB15_240:
         lea r8, [rbx + 472]
         mov dword[rsp], 6
         movzx r9d, r14b
         push 6
-        jmp udis_LBB15_253
-udis_LBB15_237:
+        jmp udis_LBB15_257
+udis_LBB15_241:
         xor eax, eax
         cmp byte[rbx + 547], 16
         setne al
         shl eax, 4
         add eax, 21
-        jmp udis_LBB15_238
-udis_LBB15_239:
+        jmp udis_LBB15_242
+udis_LBB15_243:
         mov byte[rbx + 444], 48
         mov rdi, rbx
         call inp_uint32
-udis_LBB15_240:
+udis_LBB15_244:
         mov dword[rbx + 452], eax
         mov rdi, rbx
         call inp_uint16
         mov word[rbx + 448], ax
-        jmp udis_LBB15_203
-udis_LBB15_241:
+        jmp udis_LBB15_207
+udis_LBB15_245:
         lea r8, [rbx + 472]
         mov dword[rsp], 5
-        jmp udis_LBB15_252
-udis_LBB15_242:
+        jmp udis_LBB15_256
+udis_LBB15_246:
         lea r8, [rbx + 472]
         mov dword[rsp], 6
-        jmp udis_LBB15_252
-udis_LBB15_243:
+        jmp udis_LBB15_256
+udis_LBB15_247:
         lea r8, [rbx + 472]
         mov dword[rsp], 2
-        jmp udis_LBB15_252
-udis_LBB15_244:
+        jmp udis_LBB15_256
+udis_LBB15_248:
         and dword[rsp], 0
         push 1
         pop rcx
@@ -1218,176 +1218,176 @@ udis_LBB15_244:
         xor r9d, r9d
         call decode_modrm
         cmp r13d, 5
-        je udis_LBB15_201
+        je udis_LBB15_205
         cmp r13d, 71
-        je udis_LBB15_276
+        je udis_LBB15_280
         cmp r13d, 7
-        jne udis_LBB15_203
+        jne udis_LBB15_207
         mov dword[rbx + 472], 140
         mov dword[rbx + 488], 2
-        jmp udis_LBB15_248
-udis_LBB15_249:
+        jmp udis_LBB15_252
+udis_LBB15_253:
         mov dword[rbx + 472], 140
         mov dword[rbx + 488], 1
-udis_LBB15_248:
+udis_LBB15_252:
         mov byte[rbx + 476], 8
-        jmp udis_LBB15_203
-udis_LBB15_250:
+        jmp udis_LBB15_207
+udis_LBB15_254:
         lea rsi, [rbx + 472]
         mov dword[rsp], 6
         movzx r9d, r12b
         push 2
-        jmp udis_LBB15_271
-udis_LBB15_251:
+        jmp udis_LBB15_275
+udis_LBB15_255:
         lea r8, [rbx + 472]
         mov dword[rsp], 4
-udis_LBB15_252:
+udis_LBB15_256:
         movzx r9d, r14b
         push 1
-udis_LBB15_253:
+udis_LBB15_257:
         pop rcx
         mov rdi, rbx
         mov rsi, rax
-        jmp udis_LBB15_255
-udis_LBB15_256:
+        jmp udis_LBB15_259
+udis_LBB15_260:
         push 30
         pop rsi
         mov rdi, rbx
-        jmp udis_LBB15_141
-udis_LBB15_257:
-        mov rdi, rbx
-        call inp_peek
-        cmp al, -65
-        ja udis_LBB15_259
-        mov byte[rbx + 536], 1
-udis_LBB15_259:
-        lea rsi, [rbx + 472]
-        mov dword[rsp], 2
-        jmp udis_LBB15_270
-udis_LBB15_260:
-        lea rsi, [rbx + 472]
-        mov dword[rsp], 2
-        jmp udis_LBB15_274
+        jmp udis_LBB15_144
 udis_LBB15_261:
         mov rdi, rbx
         call inp_peek
-        cmp al, -64
-        jb udis_LBB15_263
+        cmp al, -65
+        ja udis_LBB15_263
         mov byte[rbx + 536], 1
 udis_LBB15_263:
         lea rsi, [rbx + 472]
-        mov dword[rsp], 6
+        mov dword[rsp], 2
+        jmp udis_LBB15_274
 udis_LBB15_264:
-        movzx r9d, r12b
-        push 1
-        jmp udis_LBB15_271
-udis_LBB15_265:
         lea rsi, [rbx + 472]
-        mov dword[rsp], 1
-udis_LBB15_266:
-        movzx r9d, r12b
-        push 2
-        jmp udis_LBB15_280
-udis_LBB15_267:
+        mov dword[rsp], 2
+        jmp udis_LBB15_278
+udis_LBB15_265:
         mov rdi, rbx
         call inp_peek
-        cmp al, -65
-        ja udis_LBB15_269
+        cmp al, -64
+        jb udis_LBB15_267
         mov byte[rbx + 536], 1
+udis_LBB15_267:
+        lea rsi, [rbx + 472]
+        mov dword[rsp], 6
+udis_LBB15_268:
+        movzx r9d, r12b
+        push 1
+        jmp udis_LBB15_275
 udis_LBB15_269:
         lea rsi, [rbx + 472]
         mov dword[rsp], 1
 udis_LBB15_270:
         movzx r9d, r12b
-        push 6
+        push 2
+        jmp udis_LBB15_284
 udis_LBB15_271:
+        mov rdi, rbx
+        call inp_peek
+        cmp al, -65
+        ja udis_LBB15_273
+        mov byte[rbx + 536], 1
+udis_LBB15_273:
+        lea rsi, [rbx + 472]
+        mov dword[rsp], 1
+udis_LBB15_274:
+        movzx r9d, r12b
+        push 6
+udis_LBB15_275:
         pop rcx
         mov rdi, rbx
         mov edx, r14d
         mov r8, qword[rbp - 56]
-udis_LBB15_255:
+udis_LBB15_259:
         call decode_modrm
-udis_LBB15_203:
+udis_LBB15_207:
         and word[rbx + 549], 0
         mov eax, dword[rbx + 432]
         test eax, eax
-        je udis_LBB15_209
+        je udis_LBB15_213
         cmp eax, 242
-        je udis_LBB15_206
+        je udis_LBB15_210
         cmp eax, 28
-        jne udis_LBB15_210
-udis_LBB15_206:
+        jne udis_LBB15_214
+udis_LBB15_210:
         movzx ecx, byte[rbx + 444]
         cmp ecx, 4
-        je udis_LBB15_212
+        je udis_LBB15_216
         mov al, 1
         cmp ecx, 5
-        jne udis_LBB15_214
+        jne udis_LBB15_218
         mov al, 32
-        jmp udis_LBB15_213
-udis_LBB15_209:
+        jmp udis_LBB15_217
+udis_LBB15_213:
         mov rax, qword[ud_itab_list+864]
         movzx ecx, byte[rbx + 8]
         movzx ecx, byte[rbx + rcx + 555]
         shl ecx, 5
         mov eax, dword[rax + rcx]
         mov dword[rbx + 432], eax
-udis_LBB15_210:
+udis_LBB15_214:
         cmp eax, 512
-        jne udis_LBB15_215
+        jne udis_LBB15_219
         cmp byte[rbx + 400], 64
         jne udis_LBB15_39
-        jmp udis_LBB15_215
-udis_LBB15_212:
+        jmp udis_LBB15_219
+udis_LBB15_216:
         mov al, 16
-udis_LBB15_213:
+udis_LBB15_217:
         mov byte[rbx + 444], al
         mov byte[rbx + 549], 1
         xor eax, eax
-udis_LBB15_214:
+udis_LBB15_218:
         mov byte[rbx + 550], al
-udis_LBB15_215:
+udis_LBB15_219:
         cmp byte[rbx + 536], 0
         jne udis_LBB15_1
         mov cl, 1
         jmp udis_LBB15_2
-udis_LBB15_273:
+udis_LBB15_277:
         lea rsi, [rbx + 472]
         mov dword[rsp], 1
-udis_LBB15_274:
+udis_LBB15_278:
         movzx r9d, r12b
         push 1
-        jmp udis_LBB15_280
-udis_LBB15_275:
+        jmp udis_LBB15_284
+udis_LBB15_279:
         mov dword[rbx + 504], 140
         mov dword[rbx + 520], 2
         mov byte[rbx + 508], 8
-        jmp udis_LBB15_203
-udis_LBB15_276:
+        jmp udis_LBB15_207
+udis_LBB15_280:
         mov dword[rbx + 472], 145
         mov dword[rbx + 480], 1
-        jmp udis_LBB15_203
-udis_LBB15_277:
+        jmp udis_LBB15_207
+udis_LBB15_281:
         mov eax, 293
-udis_LBB15_278:
+udis_LBB15_282:
         mov dword[rbx + 432], eax
-udis_LBB15_279:
+udis_LBB15_283:
         lea rsi, [rbx + 472]
         mov dword[rsp], 6
         movzx r9d, r12b
         push 6
-udis_LBB15_280:
+udis_LBB15_284:
         pop rcx
         mov rdi, rbx
         mov edx, r14d
         mov r8, qword[rbp - 56]
         call decode_modrm
         cmp r15d, 5
-        jne udis_LBB15_203
+        jne udis_LBB15_207
         lea rdx, [rbx + 504]
         mov rdi, rbx
         mov esi, dword[rbp - 44]
-        jmp udis_LBB15_202
+        jmp udis_LBB15_206
 clear_insn:
         push rbp
         mov rbp, rsp
@@ -1669,179 +1669,42 @@ udis_LBB28_32:
 mkasm:
         push rbp
         mov rbp, rsp
-        push r15
-        push r14
-        push r13
-        push r12
         push rbx
-        sub rsp, 232
-        lea r10, [rbp - 272]
-        mov qword[r10 + 16], rdx
-        mov qword[r10 + 24], rcx
-        mov qword[r10 + 32], r8
-        mov qword[r10 + 40], r9
+        sub rsp, 200
+        mov r10, rsi
+        mov rbx, rdi
+        lea rsi, [rbp - 208]
+        mov qword[rsi + 16], rdx
+        mov qword[rsi + 24], rcx
+        mov qword[rsi + 32], r8
+        mov qword[rsi + 40], r9
         test al, al
-        je udis_LBB29_36
-        movaps dqword[rbp - 224], xmm0
-        movaps dqword[rbp - 208], xmm1
-        movaps dqword[rbp - 192], xmm2
-        movaps dqword[rbp - 176], xmm3
-        movaps dqword[rbp - 160], xmm4
-        movaps dqword[rbp - 144], xmm5
-        movaps dqword[rbp - 128], xmm6
-        movaps dqword[rbp - 112], xmm7
-udis_LBB29_36:
-        mov qword[rbp - 48], r10
-        lea r13, [rbp + 16]
-        mov qword[rbp - 56], r13
+        je udis_LBB29_2
+        movaps dqword[rbp - 160], xmm0
+        movaps dqword[rbp - 144], xmm1
+        movaps dqword[rbp - 128], xmm2
+        movaps dqword[rbp - 112], xmm3
+        movaps dqword[rbp - 96], xmm4
+        movaps dqword[rbp - 80], xmm5
+        movaps dqword[rbp - 64], xmm6
+        movaps dqword[rbp - 48], xmm7
+udis_LBB29_2:
+        lea rcx, [rbp - 32]
+        mov qword[rcx + 16], rsi
+        lea rax, [rbp + 16]
+        mov qword[rcx + 8], rax
         mov rax, 206158430224
-        mov qword[rbp - 64], rax
+        mov qword[rcx], rax
         mov eax, dword[rdi + 396]
-        mov r8d, 192
-        sub r8, rax
-        lea r9, [rdi + rax]
-        add r9, 201
-        push 16
-        pop r11
-        xor r12d, r12d
-        lea r15, [digits]
-udis_LBB29_1:
-        mov al, byte[rsi]
-        mov ecx, r12d
-        test al, al
-        je udis_LBB29_32
-        lea edx, [r12 + 1]
-        cmp r8, rdx
-        jbe udis_LBB29_32
-        inc rsi
-        cmp al, 37
-        jne udis_LBB29_33
-        mov r14b, 1
-udis_LBB29_5:
-        mov ebx, r14d
-        movzx eax, byte[rsi]
-        inc rsi
-        xor r14d, r14d
-        cmp eax, 108
-        je udis_LBB29_5
-        cmp eax, 37
-        jne udis_LBB29_7
-        mov byte[r9 + rcx], 37
-        mov r12d, edx
-        jmp udis_LBB29_1
-udis_LBB29_33:
-        mov byte[r9 + rcx], al
-        mov r12d, edx
-        jmp udis_LBB29_1
-udis_LBB29_7:
-        mov ecx, r11d
-        cmp eax, 115
-        jne udis_LBB29_16
-        cmp r11d, 40
-        ja udis_LBB29_10
-        add rcx, r10
-        add r11d, 8
-        mov dword[rbp - 64], r11d
-        mov rax, r13
-        mov r13, rcx
-        jmp udis_LBB29_11
-udis_LBB29_16:
-        test bl, 1
-        je udis_LBB29_17
-        cmp r11d, 40
-        ja udis_LBB29_23
-        add rcx, r10
-        add r11d, 8
-        mov dword[rbp - 64], r11d
-        mov rdx, r13
-        mov r13, rcx
-        jmp udis_LBB29_24
-udis_LBB29_10:
-        lea rax, [r13 + 8]
-        mov qword[rbp - 56], rax
-udis_LBB29_11:
-        mov rcx, qword[r13]
-udis_LBB29_12:
-        mov dl, byte[rcx]
-        lea ebx, [r12 + 1]
-        test dl, dl
-        je udis_LBB29_13
-        cmp r8, rbx
-        jbe udis_LBB29_13
-        inc rcx
-        mov r14d, r12d
-        mov byte[r9 + r14], dl
-        mov r12d, ebx
-        jmp udis_LBB29_12
-udis_LBB29_13:
-        mov r13, rax
-        jmp udis_LBB29_1
-udis_LBB29_17:
-        cmp r11d, 40
-        ja udis_LBB29_19
-        add rcx, r10
-        add r11d, 8
-        mov dword[rbp - 64], r11d
-        mov rdx, r13
-        mov r13, rcx
-        jmp udis_LBB29_20
-udis_LBB29_23:
-        lea rdx, [r13 + 8]
-        mov qword[rbp - 56], rdx
-udis_LBB29_24:
-        mov ecx, dword[r13]
-        jmp udis_LBB29_25
-udis_LBB29_19:
-        lea rdx, [r13 + 8]
-        mov qword[rbp - 56], rdx
-udis_LBB29_20:
-        mov rcx, qword[r13]
-udis_LBB29_25:
-        mov r13, rdx
-        cmp eax, 120
-        push 10
-        pop r14
-        push 16
-        pop rax
-        cmove r14, rax
-        xor ebx, ebx
-udis_LBB29_26:
-        mov rax, rcx
-        xor edx, edx
-        div r14
-        mov dl, byte[rdx + r15]
-        mov r10d, ebx
-        inc ebx
-        mov byte[rbp + r10 - 96], dl
-        cmp r14, rcx
-        mov rcx, rax
-        jbe udis_LBB29_26
-        mov ecx, ebx
-        mov rax, rcx
-udis_LBB29_28:
-        add rax, -1
-        jae udis_LBB29_31
-        lea edx, [r12 + 1]
-        cmp r8, rdx
-        jbe udis_LBB29_31
-        mov cl, byte[rbp + rcx - 97]
-        mov r10d, r12d
-        mov byte[r9 + r10], cl
-        mov rcx, rax
-        mov r12d, edx
-        jmp udis_LBB29_28
-udis_LBB29_31:
-        lea r10, [rbp - 272]
-        jmp udis_LBB29_1
-udis_LBB29_32:
-        mov byte[r9 + rcx], 0
-        add dword[rdi + 396], r12d
-        add rsp, 232
+        mov edi, 192
+        sub rdi, rax
+        lea rsi, [rbx + rax]
+        add rsi, 201
+        mov rdx, r10
+        call render
+        add dword[rbx + 396], eax
+        add rsp, 200
         pop rbx
-        pop r12
-        pop r13
-        pop r14
-        pop r15
         pop rbp
         ret
 gen_operand:
@@ -1855,69 +1718,69 @@ gen_operand:
         mov rbx, rdi
         mov eax, dword[rsi]
         cmp eax, 145
-        je udis_LBB30_62
+        je udis_LBB30_60
         cmp eax, 141
         je udis_LBB30_7
         cmp eax, 142
-        je udis_LBB30_57
+        je udis_LBB30_55
         cmp eax, 143
-        je udis_LBB30_35
+        je udis_LBB30_33
         cmp eax, 144
-        je udis_LBB30_48
+        je udis_LBB30_46
         cmp eax, 140
-        jne udis_LBB30_65
+        jne udis_LBB30_63
         mov eax, dword[r14 + 16]
         dec eax
         lea rcx, [ud_reg_tab]
         mov rsi, qword[rcx + 8*rax]
-        jmp udis_LBB30_34
-udis_LBB30_57:
+        jmp udis_LBB30_32
+udis_LBB30_55:
         movzx eax, byte[r14 + 4]
         cmp eax, 48
-        je udis_LBB30_61
+        je udis_LBB30_59
         cmp eax, 32
-        jne udis_LBB30_65
+        jne udis_LBB30_63
         movzx edx, word[r14 + 8]
         movzx ecx, word[r14 + 12]
-        lea rsi, [udis_L_str_742]
-        jmp udis_LBB30_60
-udis_LBB30_48:
+        lea rsi, [udis_L_str_759]
+        jmp udis_LBB30_58
+udis_LBB30_46:
         test edx, edx
-        je udis_LBB30_50
+        je udis_LBB30_48
         mov rdi, rbx
         mov rsi, r14
         call opr_cast
-udis_LBB30_50:
+udis_LBB30_48:
         movzx eax, byte[r14 + 4]
         cmp eax, 32
-        je udis_LBB30_56
+        je udis_LBB30_54
         cmp eax, 16
-        je udis_LBB30_55
+        je udis_LBB30_53
         cmp eax, 8
-        jne udis_LBB30_65
+        jne udis_LBB30_63
         movsx rdx, byte[r14 + 8]
-        jmp udis_LBB30_54
-udis_LBB30_35:
+        jmp udis_LBB30_52
+udis_LBB30_33:
         test edx, edx
-        je udis_LBB30_37
+        je udis_LBB30_35
         mov rdi, rbx
         mov rsi, r14
         call opr_cast
-udis_LBB30_37:
+udis_LBB30_35:
         movzx eax, byte[r14 + 4]
         add eax, -8
         rol eax, 29
         cmp eax, 7
-        je udis_LBB30_46
-        cmp eax, 1
         je udis_LBB30_44
+        cmp eax, 1
+        je udis_LBB30_42
         cmp eax, 3
-        je udis_LBB30_45
+        je udis_LBB30_43
         test eax, eax
-        jne udis_LBB30_65
+        jne udis_LBB30_63
         movzx edx, byte[r14 + 8]
-        jmp udis_LBB30_42
-udis_LBB30_65:
+        jmp udis_LBB30_40
+udis_LBB30_63:
         add rsp, 8
         pop rbx
         pop r14
@@ -1931,7 +1794,7 @@ udis_LBB30_7:
         mov rsi, r14
         call opr_cast
 udis_LBB30_9:
-        lea rsi, [udis_L_str_729]
+        lea rsi, [udis_L_str_749]
         mov rdi, rbx
         xor eax, eax
         call mkasm
@@ -1941,7 +1804,7 @@ udis_LBB30_9:
         dec eax
         lea rcx, [ud_reg_tab]
         mov rdx, qword[rcx + 8*rax]
-        lea rsi, [udis_L_str_730]
+        lea rsi, [udis_L_str_750]
         mov rdi, rbx
         xor eax, eax
         call mkasm
@@ -1958,22 +1821,22 @@ udis_LBB30_11:
         call mkasm
         cmp dword[r14 + 20], 0
         je udis_LBB30_17
-        lea rsi, [udis_L_str_731]
+        lea rsi, [udis_L_str_751]
         mov rdi, rbx
         xor eax, eax
         call mkasm
         mov eax, dword[r14 + 20]
         jmp udis_LBB30_16
-udis_LBB30_62:
+udis_LBB30_60:
         test edx, edx
-        je udis_LBB30_64
+        je udis_LBB30_62
         mov rdi, rbx
         mov rsi, r14
         call opr_cast
-udis_LBB30_64:
+udis_LBB30_62:
         mov edx, dword[r14 + 8]
-        lea rsi, [udis_L_str_744]
-        jmp udis_LBB30_43
+        lea rsi, [udis_L_str_761]
+        jmp udis_LBB30_41
 udis_LBB30_12:
         mov eax, dword[r14 + 20]
         test eax, eax
@@ -1987,12 +1850,12 @@ udis_LBB30_16:
         xor eax, eax
         call mkasm
 udis_LBB30_17:
-        lea r15, [udis_L_str_731]
+        lea r15, [udis_L_str_751]
 udis_LBB30_18:
         movzx edx, byte[r14 + 25]
         test edx, edx
         je udis_LBB30_20
-        lea rsi, [udis_L_str_732]
+        lea rsi, [udis_L_str_752]
         mov rdi, rbx
         xor eax, eax
         call mkasm
@@ -2001,21 +1864,21 @@ udis_LBB30_20:
         add al, -8
         rol al, 5
         cmp al, 7
-        je udis_LBB30_32
+        je udis_LBB30_30
         movzx eax, al
         cmp eax, 1
-        je udis_LBB30_27
+        je udis_LBB30_28
         cmp eax, 3
-        je udis_LBB30_30
+        je udis_LBB30_27
         test eax, eax
-        jne udis_LBB30_33
+        jne udis_LBB30_31
         movsx ecx, byte[r14 + 8]
         jmp udis_LBB30_25
-udis_LBB30_61:
+udis_LBB30_59:
         movzx edx, word[r14 + 8]
         mov ecx, dword[r14 + 12]
-        lea rsi, [udis_L_str_743]
-udis_LBB30_60:
+        lea rsi, [udis_L_str_760]
+udis_LBB30_58:
         mov rdi, rbx
         xor eax, eax
         add rsp, 8
@@ -2024,23 +1887,22 @@ udis_LBB30_60:
         pop r15
         pop rbp
         jmp mkasm
-udis_LBB30_55:
+udis_LBB30_53:
         movsx rdx, word[r14 + 8]
-        jmp udis_LBB30_54
-udis_LBB30_56:
-        movsxd rdx, dword[r14 + 8]
+        jmp udis_LBB30_52
 udis_LBB30_54:
+        movsxd rdx, dword[r14 + 8]
+udis_LBB30_52:
         add rdx, qword[rbx + 408]
-        jmp udis_LBB30_47
-udis_LBB30_44:
-        movzx edx, word[r14 + 8]
+        jmp udis_LBB30_45
 udis_LBB30_42:
-        lea rsi, [udis_L_str_739]
-        jmp udis_LBB30_43
-udis_LBB30_45:
-        mov edx, dword[r14 + 8]
-        lea rsi, [udis_L_str_740]
+        movzx edx, word[r14 + 8]
+        jmp udis_LBB30_40
 udis_LBB30_43:
+        mov edx, dword[r14 + 8]
+udis_LBB30_40:
+        lea rsi, [udis_L_str_757]
+udis_LBB30_41:
         mov rdi, rbx
         xor eax, eax
         add rsp, 8
@@ -2049,10 +1911,10 @@ udis_LBB30_43:
         pop r15
         pop rbp
         jmp mkasm
-udis_LBB30_46:
+udis_LBB30_44:
         mov rdx, qword[r14 + 8]
-udis_LBB30_47:
-        lea rsi, [udis_L_str_741]
+udis_LBB30_45:
+        lea rsi, [udis_L_str_758]
         mov rdi, rbx
         xor eax, eax
         add rsp, 8
@@ -2061,48 +1923,44 @@ udis_LBB30_47:
         pop r15
         pop rbp
         jmp mkasm
-udis_LBB30_27:
+udis_LBB30_28:
         movzx ecx, word[r14 + 8]
-        jmp udis_LBB30_28
-udis_LBB30_30:
+        jmp udis_LBB30_29
+udis_LBB30_27:
         cmp byte[rbx + 548], 64
         mov ecx, dword[r14 + 8]
-        jne udis_LBB30_31
+        jne udis_LBB30_29
 udis_LBB30_25:
         test ecx, ecx
         js udis_LBB30_26
-udis_LBB30_28:
-        lea rsi, [udis_L_str_734]
-        jmp udis_LBB30_29
-udis_LBB30_32:
-        mov rcx, qword[r14 + 8]
-        lea rsi, [udis_L_str_737]
+udis_LBB30_29:
+        lea rsi, [udis_L_str_754]
         mov rdi, rbx
         mov rdx, r15
         xor eax, eax
         call mkasm
-        jmp udis_LBB30_33
+        jmp udis_LBB30_31
+udis_LBB30_30:
+        mov rcx, qword[r14 + 8]
+        lea rsi, [udis_L_str_755]
+        mov rdi, rbx
+        mov rdx, r15
+        xor eax, eax
+        call mkasm
+        jmp udis_LBB30_31
 udis_LBB30_13:
-        lea r15, [udis_L_str_735]
+        lea r15, [udis_L_str_741]
         jmp udis_LBB30_18
 udis_LBB30_26:
         neg ecx
-        lea rsi, [udis_L_str_733]
+        lea rsi, [udis_L_str_753]
         mov rdi, rbx
         mov edx, ecx
         xor eax, eax
         call mkasm
-        jmp udis_LBB30_33
 udis_LBB30_31:
-        lea rsi, [udis_L_str_736]
-udis_LBB30_29:
-        mov rdi, rbx
-        mov rdx, r15
-        xor eax, eax
-        call mkasm
-udis_LBB30_33:
-        lea rsi, [udis_L_str_738]
-udis_LBB30_34:
+        lea rsi, [udis_L_str_756]
+udis_LBB30_32:
         mov rdi, rbx
         xor eax, eax
         add rsp, 8
@@ -2205,7 +2063,7 @@ udis_LBB31_33:
         call att_operand
 udis_LBB31_35:
         cmp dword[rbx + 472], 0
-        je udis_LBB31_58
+        je udis_LBB31_61
         lea r14, [rbx + 472]
         lea rsi, [udis_L_str_701]
         mov rdi, rbx
@@ -2256,41 +2114,45 @@ udis_LBB31_42:
         xor eax, eax
         call mkasm
 udis_LBB31_43:
-        mov eax, 444
         cmp byte[rbx + 552], 0
-        jne udis_LBB31_46
-        mov eax, 476
+        je udis_LBB31_45
+        lea rax, [rbx + 444]
+        jmp udis_LBB31_49
+udis_LBB31_45:
         cmp byte[rbx + 553], 0
-        jne udis_LBB31_46
-        mov eax, 508
-        cmp byte[rbx + 554], 0
-        je udis_LBB31_53
-udis_LBB31_46:
-        movzx eax, byte[rbx + rax]
-        cmp eax, 8
         je udis_LBB31_47
-        cmp eax, 64
-        je udis_LBB31_51
-        cmp eax, 16
-        jne udis_LBB31_53
-        lea rsi, [udis_L_str_703]
-        jmp udis_LBB31_52
-udis_LBB31_51:
-        lea rsi, [udis_L_str_704]
-        jmp udis_LBB31_52
+        lea rax, [rbx + 476]
+        jmp udis_LBB31_49
 udis_LBB31_47:
+        cmp byte[rbx + 554], 0
+        je udis_LBB31_56
+        lea rax, [rbx + 508]
+udis_LBB31_49:
+        movzx eax, byte[rax]
+        cmp eax, 8
+        je udis_LBB31_50
+        cmp eax, 64
+        je udis_LBB31_54
+        cmp eax, 16
+        jne udis_LBB31_56
+        lea rsi, [udis_L_str_703]
+        jmp udis_LBB31_55
+udis_LBB31_54:
+        lea rsi, [udis_L_str_704]
+        jmp udis_LBB31_55
+udis_LBB31_50:
         lea rsi, [udis_L_str_702]
-udis_LBB31_52:
+udis_LBB31_55:
         mov rdi, rbx
         xor eax, eax
         call mkasm
-udis_LBB31_53:
+udis_LBB31_56:
         lea rsi, [udis_L_str_705]
         mov rdi, rbx
         xor eax, eax
         call mkasm
         cmp dword[rbx + 504], 0
-        je udis_LBB31_55
+        je udis_LBB31_58
         lea rsi, [rbx + 504]
         mov rdi, rbx
         call att_operand
@@ -2298,10 +2160,10 @@ udis_LBB31_53:
         mov rdi, rbx
         xor eax, eax
         call mkasm
-udis_LBB31_55:
+udis_LBB31_58:
         lea r14, [rbx + 440]
         cmp dword[rbx + 472], 0
-        je udis_LBB31_57
+        je udis_LBB31_60
         lea rsi, [rbx + 472]
         mov rdi, rbx
         call att_operand
@@ -2309,9 +2171,9 @@ udis_LBB31_55:
         mov rdi, rbx
         xor eax, eax
         call mkasm
-udis_LBB31_57:
+udis_LBB31_60:
         cmp dword[r14], 0
-        je udis_LBB31_58
+        je udis_LBB31_61
 udis_LBB31_37:
         mov rdi, rbx
         mov rsi, r14
@@ -2319,7 +2181,7 @@ udis_LBB31_37:
         pop r14
         pop rbp
         jmp att_operand
-udis_LBB31_58:
+udis_LBB31_61:
         pop rbx
         pop r14
         pop rbp
@@ -2333,21 +2195,21 @@ att_operand:
         mov rbx, rdi
         mov eax, dword[rsi]
         cmp eax, 144
-        je udis_LBB32_43
+        je udis_LBB32_42
         cmp eax, 141
         je udis_LBB32_6
         cmp eax, 142
-        je udis_LBB32_50
+        je udis_LBB32_49
         cmp eax, 143
         je udis_LBB32_32
         cmp eax, 140
-        jne udis_LBB32_55
+        jne udis_LBB32_54
         mov eax, dword[r14 + 16]
         dec eax
         lea rcx, [ud_reg_tab]
         mov rdx, qword[rcx + 8*rax]
-        lea rsi, [udis_L_str_752]
-        jmp udis_LBB32_42
+        lea rsi, [udis_L_str_769]
+        jmp udis_LBB32_41
 udis_LBB32_6:
         cmp byte[rbx + 549], 0
         je udis_LBB32_10
@@ -2357,7 +2219,7 @@ udis_LBB32_6:
         cmp eax, 16
         jne udis_LBB32_10
 udis_LBB32_9:
-        lea rsi, [udis_L_str_763]
+        lea rsi, [udis_L_str_778]
         mov rdi, rbx
         xor eax, eax
         call mkasm
@@ -2368,7 +2230,7 @@ udis_LBB32_10:
         dec eax
         lea rcx, [ud_reg_tab]
         mov rdx, qword[rcx + 8*rax]
-        lea rsi, [udis_L_str_753]
+        lea rsi, [udis_L_str_770]
         mov rdi, rbx
         xor eax, eax
         call mkasm
@@ -2389,70 +2251,68 @@ udis_LBB32_12:
         test edx, edx
         jns udis_LBB32_19
         neg edx
-        lea rsi, [udis_L_str_733]
+        lea rsi, [udis_L_str_753]
         jmp udis_LBB32_20
 udis_LBB32_32:
         movzx eax, byte[r14 + 4]
         add eax, -8
         rol eax, 29
         cmp eax, 7
-        je udis_LBB32_41
-        cmp eax, 1
-        je udis_LBB32_39
-        cmp eax, 3
         je udis_LBB32_40
+        cmp eax, 1
+        je udis_LBB32_38
+        cmp eax, 3
+        je udis_LBB32_39
         test eax, eax
-        jne udis_LBB32_55
+        jne udis_LBB32_54
         movzx edx, byte[r14 + 8]
         jmp udis_LBB32_37
-udis_LBB32_50:
+udis_LBB32_49:
         movzx eax, byte[r14 + 4]
         cmp eax, 48
-        je udis_LBB32_54
+        je udis_LBB32_53
         cmp eax, 32
-        jne udis_LBB32_55
+        jne udis_LBB32_54
         movzx edx, word[r14 + 8]
         movzx ecx, word[r14 + 12]
-        lea rsi, [udis_L_str_761]
-        jmp udis_LBB32_53
-udis_LBB32_43:
+        jmp udis_LBB32_52
+udis_LBB32_42:
         movzx eax, byte[r14 + 4]
         cmp eax, 32
-        je udis_LBB32_49
-        cmp eax, 16
         je udis_LBB32_48
+        cmp eax, 16
+        je udis_LBB32_47
         cmp eax, 8
-        jne udis_LBB32_55
+        jne udis_LBB32_54
         movsx rdx, byte[r14 + 8]
-        jmp udis_LBB32_47
-udis_LBB32_54:
+        jmp udis_LBB32_46
+udis_LBB32_53:
         movzx edx, word[r14 + 8]
         mov ecx, dword[r14 + 12]
-        lea rsi, [udis_L_str_762]
-udis_LBB32_53:
+udis_LBB32_52:
+        lea rsi, [udis_L_str_777]
         mov rdi, rbx
         xor eax, eax
         pop rbx
         pop r14
         pop rbp
         jmp mkasm
-udis_LBB32_48:
-        movsx rdx, word[r14 + 8]
-        jmp udis_LBB32_47
-udis_LBB32_49:
-        movsxd rdx, dword[r14 + 8]
 udis_LBB32_47:
+        movsx rdx, word[r14 + 8]
+        jmp udis_LBB32_46
+udis_LBB32_48:
+        movsxd rdx, dword[r14 + 8]
+udis_LBB32_46:
         add rdx, qword[rbx + 408]
-        lea rsi, [udis_L_str_741]
-        jmp udis_LBB32_42
+        lea rsi, [udis_L_str_758]
+        jmp udis_LBB32_41
 udis_LBB32_18:
         movzx edx, word[r14 + 8]
-udis_LBB32_19:
-        lea rsi, [udis_L_str_739]
-        jmp udis_LBB32_20
+        jmp udis_LBB32_19
 udis_LBB32_21:
         mov edx, dword[r14 + 8]
-        lea rsi, [udis_L_str_740]
+udis_LBB32_19:
+        lea rsi, [udis_L_str_757]
 udis_LBB32_20:
         mov rdi, rbx
         xor eax, eax
@@ -2460,7 +2320,7 @@ udis_LBB32_20:
         jmp udis_LBB32_23
 udis_LBB32_22:
         mov rdx, qword[r14 + 8]
-        lea rsi, [udis_L_str_741]
+        lea rsi, [udis_L_str_758]
         mov rdi, rbx
         xor eax, eax
         call mkasm
@@ -2471,7 +2331,7 @@ udis_LBB32_23:
         dec eax
         lea rcx, [ud_reg_tab]
         mov rdx, qword[rcx + 8*rax]
-        lea rsi, [udis_L_str_754]
+        lea rsi, [udis_L_str_771]
         mov rdi, rbx
         xor eax, eax
         call mkasm
@@ -2479,7 +2339,7 @@ udis_LBB32_25:
         cmp dword[r14 + 20], 0
         je udis_LBB32_27
         cmp dword[r14 + 16], 0
-        lea rax, [udis_L_str_755]
+        lea rax, [udis_L_str_772]
         lea rsi, [udis_L_str_701]
         cmove rsi, rax
         mov rdi, rbx
@@ -2489,7 +2349,7 @@ udis_LBB32_25:
         dec eax
         lea rcx, [ud_reg_tab]
         mov rdx, qword[rcx + 8*rax]
-        lea rsi, [udis_L_str_752]
+        lea rsi, [udis_L_str_769]
         mov rdi, rbx
         xor eax, eax
         call mkasm
@@ -2497,7 +2357,7 @@ udis_LBB32_27:
         movzx edx, byte[r14 + 25]
         test edx, edx
         je udis_LBB32_29
-        lea rsi, [udis_L_str_756]
+        lea rsi, [udis_L_str_773]
         mov rdi, rbx
         xor eax, eax
         call mkasm
@@ -2505,46 +2365,44 @@ udis_LBB32_29:
         cmp dword[r14 + 16], 0
         jne udis_LBB32_31
         cmp dword[r14 + 20], 0
-        je udis_LBB32_55
+        je udis_LBB32_54
 udis_LBB32_31:
-        lea rsi, [udis_L_str_757]
+        lea rsi, [udis_L_str_774]
         mov rdi, rbx
         xor eax, eax
         pop rbx
         pop r14
         pop rbp
         jmp mkasm
-udis_LBB32_55:
+udis_LBB32_54:
         pop rbx
         pop r14
         pop rbp
         ret
-udis_LBB32_39:
-        movzx edx, word[r14 + 8]
-udis_LBB32_37:
-        lea rsi, [udis_L_str_758]
-        jmp udis_LBB32_38
-udis_LBB32_40:
-        mov edx, dword[r14 + 8]
-        lea rsi, [udis_L_str_759]
 udis_LBB32_38:
+        movzx edx, word[r14 + 8]
+        jmp udis_LBB32_37
+udis_LBB32_39:
+        mov edx, dword[r14 + 8]
+udis_LBB32_37:
+        lea rsi, [udis_L_str_775]
         mov rdi, rbx
         xor eax, eax
         pop rbx
         pop r14
         pop rbp
         jmp mkasm
-udis_LBB32_41:
+udis_LBB32_40:
         mov rdx, qword[r14 + 8]
-        lea rsi, [udis_L_str_760]
-udis_LBB32_42:
+        lea rsi, [udis_L_str_776]
+udis_LBB32_41:
         mov rdi, rbx
         xor eax, eax
         pop rbx
         pop r14
         pop rbp
         jmp mkasm
-udcli_main:
+udcli_original_main:
         push rbp
         mov rbp, rsp
         push r15
@@ -2552,303 +2410,450 @@ udcli_main:
         push r13
         push r12
         push rbx
-        sub rsp, 952
-        and qword[rbp - 96], 0
-        and qword[rbp - 88], 0
-        or qword[rbp - 80], -1
-        lea rax, [args]
-        mov qword[rbp - 56], rax
-        test rdi, rdi
-        je udis_LBB33_5
-        xor ecx, ecx
+        sub rsp, 920
+        mov r15, rsi
+        mov r13d, edi
+        call console_attached
+        test eax, eax
+        jne udis_LBB33_2
+        lea rbx, [udis_L_str_706]
+        mov rdi, rbx
+        call strlen
+        mov rdi, rbx
+        mov rsi, rax
+        call set_title
 udis_LBB33_2:
-        mov dl, byte[rdi + rcx]
-        test dl, dl
-        je udis_LBB33_5
-        cmp rcx, 4094
-        ja udis_LBB33_5
-        mov byte[rcx + rax], dl
-        inc rcx
-        jmp udis_LBB33_2
-udis_LBB33_5:
-        mov dil, 32
-        push 1
-        pop rsi
-        mov qword[rbp - 72], 0
-        xor ecx, ecx
-        mov edx, esi
-        xor r8d, r8d
-        mov qword[rbp - 64], 0
-udis_LBB33_6:
-        mov byte[rbp - 41], dil
-        mov ebx, r8d
-        mov r12d, esi
-        mov r15d, edx
-        mov r14d, ecx
-        lea rdi, [rbp - 56]
-        call next_arg
-        test rax, rax
-        je udis_LBB33_31
-        mov r13, rax
-        mov rdi, rax
-        lea rsi, [udis_L_str_706]
-        call same
-        mov dil, 16
-        mov ecx, r14d
-        mov edx, r15d
-        mov esi, r12d
-        mov r8d, ebx
-        test eax, eax
-        jne udis_LBB33_6
-        mov rdi, r13
-        lea rsi, [udis_L_str_707]
-        call same
-        mov ecx, r14d
-        mov edx, r15d
-        mov esi, r12d
-        mov r8d, ebx
-        mov dil, 32
-        test eax, eax
-        jne udis_LBB33_6
-        mov rdi, r13
+        lea rdi, [udis_L_str_707]
+        lea rsi, [udis_L_str_703]
+        call fopen
+        mov r12, rax
+        mov rax, qword[r15]
+        mov qword[rbp - 56], rax
+        mov al, 1
+        mov byte[o_do_hex], al
+        mov byte[o_do_off], al
+        lea rbx, [rbp - 960]
+        mov rdi, rbx
+        call ud_init
+        mov byte[rbx + 400], 32
+        lea rax, [ud_translate_intel]
+        mov qword[rbx + 56], rax
+        lea rax, [console_input]
+        mov qword[fptr], rax
+        mov qword[rbp - 64], rax
+        mov qword[rbp - 48], r12
+udis_LBB33_3:
+        cmp r13d, 2
+        jl udis_LBB33_43
+        lea r14, [r15 + 8]
+        lea r12d, [r13 - 1]
+        mov rbx, qword[r14]
+        mov rdi, rbx
         lea rsi, [udis_L_str_708]
-        call same
-        mov dil, 64
-        mov ecx, r14d
-        mov edx, r15d
-        mov esi, r12d
-        mov r8d, ebx
+        call strcmp
         test eax, eax
-        jne udis_LBB33_6
-        mov rdi, r13
+        je udis_LBB33_21
+        mov rdi, rbx
         lea rsi, [udis_L_str_709]
-        call same
-        push 1
-        pop rcx
-        mov edx, r15d
-        mov esi, r12d
-        mov r8d, ebx
-        mov dil, byte[rbp - 41]
+        call strcmp
         test eax, eax
-        jne udis_LBB33_6
-        mov rdi, r13
+        je udis_LBB33_22
+        mov rdi, rbx
         lea rsi, [udis_L_str_710]
-        call same
-        mov ecx, 0
-        mov edx, r15d
-        mov esi, r12d
-        mov r8d, ebx
-        mov dil, byte[rbp - 41]
-        test eax, eax
-        jne udis_LBB33_6
-        mov rdi, r13
-        lea rsi, [udis_L_str_711]
-        call same
-        xor edx, edx
-        mov ecx, r14d
-        mov esi, r12d
-        mov r8d, ebx
-        mov dil, byte[rbp - 41]
-        test eax, eax
-        jne udis_LBB33_6
-        mov rdi, r13
-        lea rsi, [udis_L_str_712]
-        call same
-        xor esi, esi
-        mov ecx, r14d
-        mov edx, r15d
-        mov r8d, ebx
-        mov dil, byte[rbp - 41]
-        test eax, eax
-        jne udis_LBB33_6
-        mov rdi, r13
-        lea rsi, [udis_L_str_713]
-        call same
-        mov ecx, r14d
-        mov edx, r15d
-        mov esi, r12d
-        push 1
-        pop r8
-        mov dil, byte[rbp - 41]
-        test eax, eax
-        jne udis_LBB33_6
-        mov rdi, r13
-        lea rsi, [udis_L_str_714]
-        call same
-        test eax, eax
-        je udis_LBB33_17
-        lea rdi, [rbp - 56]
-        call next_arg
-        mov rdi, rax
-        push 16
-        pop rsi
-        lea rdx, [rbp - 96]
-        jmp udis_LBB33_21
-udis_LBB33_17:
-        mov rdi, r13
-        lea rsi, [udis_L_str_715]
-        call same
-        test eax, eax
-        je udis_LBB33_19
-        lea rdi, [rbp - 56]
-        call next_arg
-        mov rdi, rax
-        push 10
-        pop rsi
-        lea rdx, [rbp - 88]
-        jmp udis_LBB33_21
-udis_LBB33_19:
-        mov rdi, r13
-        lea rsi, [udis_L_str_716]
-        call same
+        call strcmp
         test eax, eax
         je udis_LBB33_23
-        lea rdi, [rbp - 56]
-        call next_arg
-        mov rdi, rax
-        push 10
-        pop rsi
-        lea rdx, [rbp - 80]
-udis_LBB33_21:
-        call number
-udis_LBB33_22:
-        mov ecx, r14d
-        mov edx, r15d
-        mov esi, r12d
-        mov r8d, ebx
-        mov dil, byte[rbp - 41]
-        test eax, eax
-        jne udis_LBB33_6
-        jmp udis_LBB33_51
-udis_LBB33_23:
-        mov rdi, r13
-        lea rsi, [udis_L_str_717]
-        call same
-        test eax, eax
-        je udis_LBB33_27
-        lea rdi, [rbp - 56]
-        call next_arg
-        test rax, rax
-        je udis_LBB33_51
-        mov r13, rax
-        mov rdi, rax
-        lea rsi, [udis_L_str_718]
-        call same
-        push 1
-        pop rcx
-        mov qword[rbp - 72], rcx
-        mov ecx, r14d
-        mov edx, r15d
-        mov esi, r12d
-        mov r8d, ebx
-        mov dil, byte[rbp - 41]
-        test eax, eax
-        jne udis_LBB33_6
-        mov rdi, r13
-        lea rsi, [udis_L_str_719]
-        call same
-        mov qword[rbp - 72], 0
-        jmp udis_LBB33_22
-udis_LBB33_27:
-        mov rdi, r13
-        lea rsi, [udis_L_str_720]
-        call same
-        test eax, eax
-        jne udis_LBB33_81
-        mov rdi, r13
-        lea rsi, [udis_L_str_722]
-        call same
-        test eax, eax
-        jne udis_LBB33_82
-        cmp byte[r13], 45
-        je udis_LBB33_51
-        mov ecx, r14d
-        mov edx, r15d
-        mov esi, r12d
-        mov r8d, ebx
-        mov dil, byte[rbp - 41]
-        cmp qword[rbp - 64], 0
-        mov qword[rbp - 64], r13
-        je udis_LBB33_6
-        jmp udis_LBB33_51
-udis_LBB33_31:
-        cmp qword[rbp - 64], 0
-        je udis_LBB33_51
-        lea rsi, [input_bytes]
-        mov edx, 786431
-        mov rdi, qword[rbp - 64]
-        call load_bounded
-        test rax, rax
-        js udis_LBB33_42
-        mov r13, rax
-        test ebx, ebx
-        je udis_LBB33_50
-        xor eax, eax
-        lea rdx, [input_bytes]
-udis_LBB33_35:
-        cmp r13, rax
-        je udis_LBB33_45
-        movzx ecx, byte[rax + rdx]
-        cmp ecx, 10
-        je udis_LBB33_40
-        cmp ecx, 13
-        je udis_LBB33_40
-        test ecx, ecx
-        je udis_LBB33_51
-        cmp ecx, 34
-        je udis_LBB33_51
-        jmp udis_LBB33_41
-udis_LBB33_40:
-        mov byte[rax + rdx], 32
-udis_LBB33_41:
-        inc rax
-        jmp udis_LBB33_35
-udis_LBB33_42:
-        lea rdi, [udis_L_str_723]
-        push 35
-udis_LBB33_43:
-        pop rsi
-        call print_output
-        push 2
-        jmp udis_LBB33_52
-udis_LBB33_45:
-        lea rbx, [rbp - 56]
-        mov qword[rbx], rdx
-        xor r13d, r13d
-udis_LBB33_46:
         mov rdi, rbx
-        call next_arg
-        test rax, rax
-        je udis_LBB33_50
-        mov rdi, rax
-        push 16
-        pop rsi
-        lea rdx, [rbp - 104]
-        call number
+        lea rsi, [udis_L_str_711]
+        call strcmp
         test eax, eax
-        je udis_LBB33_51
-        mov rax, qword[rbp - 104]
-        cmp rax, 256
-        jae udis_LBB33_51
-        lea rcx, [input_bytes]
-        mov byte[r13 + rcx], al
-        inc r13
-        jmp udis_LBB33_46
-udis_LBB33_50:
-        mov rbx, qword[rbp - 88]
-        sub r13, rbx
-        jae udis_LBB33_54
-udis_LBB33_51:
-        lea rdi, [udis_L_str_727]
-        push 28
-        pop rsi
-        call print_output
-        push 1
+        je udis_LBB33_24
+        mov rdi, rbx
+        lea rsi, [udis_L_str_712]
+        call strcmp
+        test eax, eax
+        je udis_LBB33_25
+        mov rdi, rbx
+        lea rsi, [udis_L_str_713]
+        call strcmp
+        test eax, eax
+        je udis_LBB33_28
+        mov rdi, rbx
+        lea rsi, [udis_L_str_714]
+        call strcmp
+        test eax, eax
+        je udis_LBB33_29
+        mov rdi, rbx
+        lea rsi, [udis_L_str_715]
+        call strcmp
+        test eax, eax
+        je udis_LBB33_30
+        mov rdi, rbx
+        lea rsi, [udis_L_str_716]
+        call strcmp
+        test eax, eax
+        je udis_LBB33_31
+        mov rdi, rbx
+        lea rsi, [udis_L_str_719]
+        call strcmp
+        test eax, eax
+        je udis_LBB33_33
+        mov rdi, rbx
+        lea rsi, [udis_L_str_721]
+        call strcmp
+        test eax, eax
+        je udis_LBB33_35
+        mov rdi, rbx
+        lea rsi, [udis_L_str_725]
+        call strcmp
+        test eax, eax
+        je udis_LBB33_39
+        mov rdi, rbx
+        lea rsi, [udis_L_str_728]
+        call strcmp
+        test eax, eax
+        je udis_LBB33_83
+        mov rdi, rbx
+        lea rsi, [udis_L_str_729]
+        call strcmp
+        test eax, eax
+        je udis_LBB33_84
+        cmp byte[rbx], 45
+        je udis_LBB33_87
+        lea rax, [console_input]
+        cmp qword[rbp - 64], rax
+        jne udis_LBB33_88
+        mov rdi, rbx
+        lea rsi, [udis_L_str_734]
+        call fopen
+        mov qword[fptr], rax
+        mov r15, r14
+        mov r13d, r12d
+        mov qword[rbp - 64], rax
+        test rax, rax
+        mov r12, qword[rbp - 48]
+        jne udis_LBB33_3
+        jmp udis_LBB33_89
+udis_LBB33_21:
+        mov byte[rbp - 560], 16
+        jmp udis_LBB33_27
+udis_LBB33_22:
+        mov byte[rbp - 560], 32
+        jmp udis_LBB33_27
+udis_LBB33_23:
+        mov byte[rbp - 560], 64
+        jmp udis_LBB33_27
+udis_LBB33_24:
+        lea rax, [ud_translate_intel]
+        jmp udis_LBB33_26
+udis_LBB33_25:
+        lea rax, [ud_translate_att]
+udis_LBB33_26:
+        mov qword[rbp - 904], rax
+udis_LBB33_27:
+        mov r15, r14
+        mov r13d, r12d
+        mov r12, qword[rbp - 48]
+        jmp udis_LBB33_3
+udis_LBB33_28:
+        mov byte[o_do_off], 0
+        jmp udis_LBB33_27
+udis_LBB33_29:
+        mov byte[o_do_hex], 0
+        jmp udis_LBB33_27
+udis_LBB33_30:
+        mov byte[o_do_x], 1
+        jmp udis_LBB33_27
+udis_LBB33_31:
+        add r13d, -2
+        je udis_LBB33_80
+        mov rdi, qword[r15 + 16]
+        add r15, 16
+        lea rsi, [udis_L_str_717]
+        lea rdx, [o_skip]
+        call sscanf
+        test eax, eax
+        mov r12, qword[rbp - 48]
+        jne udis_LBB33_3
+        jmp udis_LBB33_59
+udis_LBB33_33:
+        add r13d, -2
+        je udis_LBB33_81
+        mov byte[o_do_count], 1
+        mov rdi, qword[r15 + 16]
+        add r15, 16
+        lea rsi, [udis_L_str_717]
+        lea rdx, [o_count]
+        call sscanf
+        test eax, eax
+        mov r12, qword[rbp - 48]
+        jne udis_LBB33_3
+        jmp udis_LBB33_82
+udis_LBB33_35:
+        add r13d, -2
+        mov r12, qword[rbp - 48]
+        je udis_LBB33_86
+        mov rbx, qword[r15 + 16]
+        add r15, 16
+        mov rdi, rbx
+        lea rsi, [udis_L_str_722]
+        call strcmp
+        test eax, eax
+        je udis_LBB33_42
+        mov rdi, rbx
+        lea rsi, [udis_L_str_723]
+        call strcmp
+        test eax, eax
+        jne udis_LBB33_97
+        mov byte[rbp - 544], 0
+        jmp udis_LBB33_3
+udis_LBB33_39:
+        add r13d, -2
+        je udis_LBB33_90
+        and qword[rbp - 72], 0
+        mov rdi, qword[r15 + 16]
+        lea rsi, [udis_L_str_726]
+        lea rdx, [rbp - 72]
+        call sscanf
+        test eax, eax
+        je udis_LBB33_96
+        add r15, 16
+        mov rax, qword[rbp - 72]
+        mov qword[rbp - 552], rax
+        mov r12, qword[rbp - 48]
+        jmp udis_LBB33_3
+udis_LBB33_42:
+        mov byte[rbp - 544], 1
+        jmp udis_LBB33_3
+udis_LBB33_43:
+        lea rbx, [console_input]
+        mov r14, qword[rbp - 64]
+        cmp r14, rbx
+        jne udis_LBB33_46
+        call console_attached
+        test eax, eax
+        je udis_LBB33_92
+        mov r14, qword[fptr]
+udis_LBB33_46:
+        mov al, byte[o_do_x]
+        test al, al
+        je udis_LBB33_54
+        cmp r14, rbx
+        je udis_LBB33_54
+        lea rbx, [rbp - 72]
+udis_LBB33_49:
+        mov rdi, r14
+        mov rsi, rbx
+        call fscanf
+        cmp eax, 1
+        je udis_LBB33_49
+        and qword[r14], 0
+        cmp eax, -1
+        je udis_LBB33_53
+        lea rdi, [udis_L_str_746]
 udis_LBB33_52:
-        pop rbx
+        xor eax, eax
+        call printf
+        jmp udis_LBB33_93
 udis_LBB33_53:
+        mov al, byte[o_do_x]
+udis_LBB33_54:
+        test al, al
+        lea rax, [input_hook_file]
+        lea rcx, [input_hook_x]
+        cmove rcx, rax
+        mov qword[rbp - 960], rcx
+        and word[rbp - 952], 0
+        xor eax, eax
+        mov byte[rbp - 936], al
+        mov byte[rbp - 912], al
+        cmp qword[o_skip], 0
+        je udis_LBB33_62
+        mov r14b, byte[o_do_count]
+        mov byte[o_do_count], 0
+        push 1
+        pop rax
+        lea rbx, [rbp - 960]
+udis_LBB33_56:
+        test rax, rax
+        je udis_LBB33_61
+        mov rdi, rbx
+        call qword[rbp - 960]
+        cmp eax, -1
+        je udis_LBB33_59
+        mov rax, qword[o_skip]
+        dec rax
+        mov qword[o_skip], rax
+        jmp udis_LBB33_56
+udis_LBB33_59:
+        lea rdi, [udis_L_str_716]
+udis_LBB33_60:
+        call invalid_option
+        jmp udis_LBB33_93
+udis_LBB33_61:
+        mov byte[o_do_count], r14b
+udis_LBB33_62:
+        lea rbx, [rbp - 888]
+        lea r15, [rbp - 759]
+        lea r13, [udis_L_str_739]
+        lea r14, [udis_L_str_736]
+udis_LBB33_63:
+        cmp byte[output_error], 0
+        jne udis_LBB33_74
+        lea rdi, [rbp - 960]
+        call ud_disassemble
+        test eax, eax
+        je udis_LBB33_74
+        cmp byte[o_do_off], 0
+        je udis_LBB33_67
+        mov rsi, qword[rbp - 896]
+        mov rdi, r14
+        xor eax, eax
+        call printf
+        mov rdx, qword[rbp - 896]
+        mov rdi, r12
+        mov rsi, r14
+        xor eax, eax
+        call fprintf
+udis_LBB33_67:
+        cmp byte[o_do_hex], 0
+        je udis_LBB33_72
+        mov r12b, byte[rbp - 872]
+        mov byte[rbp - 872], 0
+        lea rdi, [udis_L_str_737]
+        mov rsi, rbx
+        mov rdx, r15
+        xor eax, eax
+        call printf
+        mov byte[rbp - 872], r12b
+        mov r12, qword[rbp - 48]
+        mov rdi, r12
+        lea rsi, [udis_L_str_738]
+        mov rdx, rbx
+        mov rcx, r15
+        xor eax, eax
+        call fprintf
+        mov rdi, rbx
+        call strlen
+        cmp rax, 17
+        jb udis_LBB33_73
+        mov rdi, r13
+        xor eax, eax
+        call printf
+        cmp byte[o_do_off], 0
+        je udis_LBB33_71
+        lea rdi, [udis_L_str_740]
+        lea rsi, [udis_L_str_741]
+        xor eax, eax
+        call printf
+udis_LBB33_71:
+        lea rdi, [udis_L_str_742]
+        lea rsi, [rbp - 872]
+        xor eax, eax
+        call printf
+        jmp udis_LBB33_73
+udis_LBB33_72:
+        lea rdi, [udis_L_str_743]
+        mov rsi, r15
+        xor eax, eax
+        call printf
+        mov rdi, r12
+        lea rsi, [udis_L_str_744]
+        mov rdx, r15
+        xor eax, eax
+        call fprintf
+udis_LBB33_73:
+        mov rdi, r13
+        xor eax, eax
+        call printf
+        mov rdi, r12
+        mov rsi, r13
+        xor eax, eax
+        call fprintf
+        jmp udis_LBB33_63
+udis_LBB33_74:
+        mov ebx, dword[input_error]
+        test ebx, ebx
+        jne udis_LBB33_95
+        cmp byte[output_error], 0
+        je udis_LBB33_77
+        push 3
+        pop rbx
+        lea rdi, [udis_L_str_780]
+        jmp udis_LBB33_79
+udis_LBB33_77:
+        mov rdx, qword[r12]
+        lea rdi, [udis_L_str_707]
+        lea rsi, [listing]
+        call save_output
+        xor ebx, ebx
+        test rax, rax
+        jns udis_LBB33_95
+        push 2
+        pop rbx
+        lea rdi, [udis_L_str_781]
+udis_LBB33_79:
+        xor eax, eax
+        call printf
+        jmp udis_LBB33_95
+udis_LBB33_80:
+        lea rdi, [udis_L_str_718]
+        jmp udis_LBB33_91
+udis_LBB33_81:
+        lea rdi, [udis_L_str_720]
+        jmp udis_LBB33_91
+udis_LBB33_82:
+        lea rdi, [udis_L_str_719]
+        jmp udis_LBB33_60
+udis_LBB33_83:
+        lea rdi, [help]
+        xor ebx, ebx
+        mov rsi, qword[rbp - 56]
+        jmp udis_LBB33_85
+udis_LBB33_84:
+        lea rdi, [udis_L_str_730]
+        lea rsi, [udis_L_str_731]
+        xor ebx, ebx
+udis_LBB33_85:
+        xor eax, eax
+        call printf
+        jmp udis_LBB33_95
+udis_LBB33_86:
+        lea rdi, [udis_L_str_724]
+        jmp udis_LBB33_91
+udis_LBB33_87:
+        lea rdi, [udis_L_str_732]
+        mov rsi, rbx
+        xor eax, eax
+        call printf
+        jmp udis_LBB33_92
+udis_LBB33_88:
+        lea rdi, [udis_L_str_733]
+        jmp udis_LBB33_52
+udis_LBB33_89:
+        lea rdi, [udis_L_str_735]
+        mov rsi, rbx
+        xor eax, eax
+        call printf
+        push 2
+        jmp udis_LBB33_94
+udis_LBB33_90:
+        lea rdi, [udis_L_str_727]
+udis_LBB33_91:
+        xor eax, eax
+        call printf
+udis_LBB33_92:
+        lea rdi, [help]
+        mov rsi, qword[rbp - 56]
+        xor eax, eax
+        call printf
+udis_LBB33_93:
+        push 1
+udis_LBB33_94:
+        pop rbx
+udis_LBB33_95:
         mov eax, ebx
-        add rsp, 952
+        add rsp, 920
         pop rbx
         pop r12
         pop r13
@@ -2856,301 +2861,559 @@ udis_LBB33_53:
         pop r15
         pop rbp
         ret
-udis_LBB33_54:
-        mov rax, qword[rbp - 80]
-        cmp rax, r13
-        cmovb r13, rax
-        lea rdi, [rbp - 992]
-        call ud_init
-        movzx eax, byte[rbp - 41]
-        add eax, -16
-        cmp eax, 48
-        ja udis_LBB33_56
-        mov rcx, 281474976776193
-        bt rcx, rax
-        jb udis_LBB33_57
-udis_LBB33_56:
-        mov byte[rbp - 41], 16
-udis_LBB33_57:
-        lea rdx, [rbp - 920]
-        mov al, byte[rbp - 41]
-        mov byte[rdx + 328], al
-        mov rax, qword[rbp - 72]
-        mov byte[rdx + 344], al
-        mov rax, qword[rbp - 96]
-        mov qword[rdx + 336], rax
-        test r14d, r14d
-        lea rax, [ud_translate_intel]
-        lea rcx, [ud_translate_att]
-        cmove rcx, rax
-        mov qword[rdx - 16], rcx
-        lea rcx, [input_bytes]
-        add rcx, rbx
-        lea rax, [inp_buff_hook]
-        mov qword[rdx - 72], rax
-        mov qword[rdx - 40], rcx
-        add rcx, r13
-        mov qword[rdx - 32], rcx
-        and word[rdx - 64], 0
-        xor r13d, r13d
-        mov byte[rdx - 48], r13b
-        mov byte[rdx - 24], r13b
-        lea r14, [listing]
-        lea rbx, [digits]
-udis_LBB33_58:
-        lea rdi, [rbp - 992]
-        call ud_disassemble
-        test eax, eax
-        je udis_LBB33_76
-        lea eax, [r13 - 1048193]
-        cmp eax, 383
-        jbe udis_LBB33_79
-        test r15d, r15d
-        je udis_LBB33_65
-        mov rax, qword[rbp - 928]
-        push 60
-        pop rcx
-udis_LBB33_62:
-        mov edx, r13d
-        test ecx, ecx
-        js udis_LBB33_64
-        mov rsi, rax
-        shr rsi, cl
-        and esi, 15
-        mov sil, byte[rsi + rbx]
-        inc r13d
-        mov byte[rdx + r14], sil
-        add ecx, -4
-        jmp udis_LBB33_62
-udis_LBB33_64:
-        inc r13d
-        mov byte[rdx + r14], 32
-udis_LBB33_65:
-        test r12d, r12d
-        je udis_LBB33_71
-        xor eax, eax
-        lea rcx, [rbp - 920]
-        mov edx, r13d
-udis_LBB33_67:
-        mov sil, byte[rcx]
-        test sil, sil
-        je udis_LBB33_70
-        mov edi, edx
-        inc edx
-        mov byte[rdi + r14], sil
-        inc rcx
-        inc eax
-        jmp udis_LBB33_67
-udis_LBB33_69:
-        mov ecx, ecx
-        mov byte[rcx + r14], 32
-        inc eax
-udis_LBB33_70:
-        lea ecx, [rax + r13]
-        cmp eax, 15
-        ja udis_LBB33_72
-        jmp udis_LBB33_69
-udis_LBB33_71:
-        mov ecx, r13d
-udis_LBB33_72:
-        mov eax, ecx
-        mov byte[rax + r14], 32
-        add ecx, 2
-        mov r13d, ecx
-        lea rax, [rbp - 791]
-udis_LBB33_73:
-        lea ecx, [r13 - 1]
-        mov dl, byte[rax]
-        test dl, dl
-        je udis_LBB33_75
-        mov ecx, ecx
-        mov byte[rcx + r14], dl
-        inc rax
-        inc r13d
-        jmp udis_LBB33_73
-udis_LBB33_75:
-        mov byte[rcx + r14], 10
-        jmp udis_LBB33_58
-udis_LBB33_76:
-        mov r14d, r13d
+udis_LBB33_96:
         lea rdi, [udis_L_str_725]
-        lea rsi, [listing]
-        mov rdx, r14
-        call save_output
-        test rax, rax
-        js udis_LBB33_80
-        xor ebx, ebx
-        test r13d, r13d
-        je udis_LBB33_53
-        lea rdi, [listing]
-        mov rsi, r14
-        call print_output
-        jmp udis_LBB33_53
-udis_LBB33_79:
-        lea rdi, [udis_L_str_724]
-        push 31
-        pop rsi
-        call print_output
-        push 3
-        jmp udis_LBB33_52
-udis_LBB33_80:
-        lea rdi, [udis_L_str_726]
-        push 23
-        jmp udis_LBB33_43
-udis_LBB33_81:
+        jmp udis_LBB33_60
+udis_LBB33_97:
         lea rdi, [udis_L_str_721]
-        push 11
-        jmp udis_LBB33_83
-udis_LBB33_82:
-        lea rdi, [udis_L_str_728]
-        push 114
-udis_LBB33_83:
-        pop rsi
-        call print_output
-        xor ebx, ebx
-        jmp udis_LBB33_53
-next_arg:
-        push rbp
-        mov rbp, rsp
-        mov rdx, qword[rdi]
-udis_LBB34_1:
-        movzx ecx, byte[rdx]
-        cmp ecx, 9
-        je udis_LBB34_16
-        cmp ecx, 32
-        jne udis_LBB34_3
-udis_LBB34_16:
-        inc rdx
-        jmp udis_LBB34_1
-udis_LBB34_3:
-        test ecx, ecx
-        jne udis_LBB34_4
-        xor eax, eax
-        jmp udis_LBB34_15
-udis_LBB34_4:
-        xor esi, esi
-        cmp cl, 34
-        sete sil
-        lea rax, [rdx + rsi]
-        add rdx, rsi
-        inc rdx
-        mov rsi, rax
-udis_LBB34_5:
-        movzx r8d, byte[rsi]
-        test r8d, r8d
-        je udis_LBB34_6
-        cmp cl, 34
-        jne udis_LBB34_11
-        cmp r8d, 34
-        je udis_LBB34_9
-        jmp udis_LBB34_13
-udis_LBB34_11:
-        cmp r8d, 9
-        je udis_LBB34_9
-        cmp r8d, 32
-        je udis_LBB34_9
-udis_LBB34_13:
-        inc rsi
-        inc rdx
-        jmp udis_LBB34_5
-udis_LBB34_9:
-        mov byte[rsi], 0
-        jmp udis_LBB34_10
-udis_LBB34_6:
-        mov rdx, rsi
-udis_LBB34_10:
-        mov qword[rdi], rdx
-udis_LBB34_15:
-        pop rbp
+        jmp udis_LBB33_60
+fopen:
+        cmp byte[rsi], 119
+        jne udis_LBB34_2
+        lea rax, [output]
         ret
-same:
+udis_LBB34_2:
         push rbp
         mov rbp, rsp
+        lea rsi, [input_bytes]
+        mov edx, 786431
+        call load_bounded
+        test rax, rax
+        pop rbp
+        js udis_LBB34_3
+        mov qword[file_input+8], rax
+        lea rax, [file_input]
+        ret
+udis_LBB34_3:
         xor eax, eax
+        ret
+strcmp:
+        push rbp
+        mov rbp, rsp
+        xor ecx, ecx
 udis_LBB35_1:
-        mov cl, byte[rdi + rax]
-        mov dl, byte[rsi + rax]
-        test cl, cl
+        movzx eax, byte[rdi + rcx]
+        mov dl, byte[rsi + rcx]
+        test eax, eax
         je udis_LBB35_4
-        cmp cl, dl
+        cmp al, dl
         jne udis_LBB35_4
-        inc rax
+        inc rcx
         jmp udis_LBB35_1
 udis_LBB35_4:
-        xor eax, eax
-        cmp cl, dl
-        sete al
+        movzx ecx, dl
+        sub eax, ecx
         pop rbp
         ret
-number:
-        xor r8d, r8d
-        test rdi, rdi
-        je udis_LBB36_14
-        mov rcx, rdx
-        mov al, byte[rdi]
+sscanf:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        mov rbx, rdx
+        mov r15, rsi
+        mov r14, rdi
+        mov rdi, rsi
+        call strlen
+        cmp byte[r15 + rax - 1], 120
         push 16
-        pop r9
-        cmp al, 48
-        jne udis_LBB36_4
-        movzx eax, byte[rdi + 1]
-        or eax, 32
-        cmp eax, 120
-        jne udis_LBB36_5
-        mov al, byte[rdi + 2]
-        add rdi, 2
-        mov esi, r9d
+        pop rax
+        push 10
+        pop r15
+        cmove r15d, eax
+        mov cl, byte[r14]
+        cmp cl, 48
+        jne udis_LBB36_2
+        mov cl, byte[r14 + 1]
+        and cl, -33
+        xor edx, edx
+        cmp cl, 88
+        sete dl
+        lea r14, [r14 + 2*rdx]
+        cmove r15d, eax
+        mov cl, byte[r14]
+udis_LBB36_2:
+        test cl, cl
+        je udis_LBB36_3
+        mov r12d, r15d
+        xor r13d, r13d
+udis_LBB36_6:
+        mov qword[rbx], r13
+        movsx edi, byte[r14]
+        test edi, edi
+        je udis_LBB36_7
+        call digit
+        cmp eax, r15d
+        jae udis_LBB36_3
+        mov esi, eax
+        mov rax, rsi
+        not rax
+        xor ecx, ecx
+        xor edx, edx
+        div r12
+        cmp r13, rax
+        ja udis_LBB36_4
+        inc r14
+        imul r13, r12
+        add r13, rsi
+        jmp udis_LBB36_6
+udis_LBB36_3:
+        xor ecx, ecx
+        jmp udis_LBB36_4
+udis_LBB36_7:
+        push 1
+        pop rax
+        mov ecx, eax
 udis_LBB36_4:
+        mov eax, ecx
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+invalid_option:
+        push rbp
+        mov rbp, rsp
+        mov rsi, rdi
+        lea rdi, [udis_L_str_779]
+        xor eax, eax
+        pop rbp
+        jmp printf
+printf:
+        push rbp
+        mov rbp, rsp
+        push r14
+        push rbx
+        sub rsp, 208
+        mov r10, rdi
+        lea rdi, [rbp - 224]
+        mov qword[rdi + 8], rsi
+        mov qword[rdi + 16], rdx
+        mov qword[rdi + 24], rcx
+        mov qword[rdi + 32], r8
+        mov qword[rdi + 40], r9
         test al, al
-        je udis_LBB36_14
-udis_LBB36_5:
+        je udis_LBB38_7
+        movaps dqword[rbp - 176], xmm0
+        movaps dqword[rbp - 160], xmm1
+        movaps dqword[rbp - 144], xmm2
+        movaps dqword[rbp - 128], xmm3
+        movaps dqword[rbp - 112], xmm4
+        movaps dqword[rbp - 96], xmm5
+        movaps dqword[rbp - 80], xmm6
+        movaps dqword[rbp - 64], xmm7
+udis_LBB38_7:
+        lea rcx, [rbp - 48]
+        mov qword[rcx + 16], rdi
+        lea rax, [rbp + 16]
+        mov qword[rcx + 8], rax
+        mov rax, 206158430216
+        mov qword[rcx], rax
+        lea rbx, [scratch]
+        mov edi, 8192
+        mov rsi, rbx
+        mov rdx, r10
+        call render
+        mov rcx, qword[pending]
+        mov r14d, eax
+        lea rax, [rcx + r14]
+        cmp rax, 8193
+        jb udis_LBB38_2
+        call flush_terminal
+        mov rcx, qword[pending]
+udis_LBB38_2:
+        lea rax, [rcx + 1]
+        xor edx, edx
+        lea rsi, [terminal]
+udis_LBB38_3:
+        cmp r14, rdx
+        je udis_LBB38_4
+        mov dil, byte[rdx + rbx]
+        lea r8, [rax + rdx]
+        mov qword[pending], r8
+        lea r8, [rcx + rdx]
+        mov byte[rsi + r8], dil
+        inc rdx
+        jmp udis_LBB38_3
+udis_LBB38_4:
+        add rsp, 208
+        pop rbx
+        pop r14
+        pop rbp
+        ret
+input_hook_x:
         push rbp
         mov rbp, rsp
         push rbx
-        mov esi, esi
-        xor r10d, r10d
-        push 1
-        pop r11
-udis_LBB36_6:
-        mov qword[rcx], r10
-        movsx eax, byte[rdi]
+        push rax
+        cmp byte[o_do_count], 0
+        push -1
+        pop rbx
+        je udis_LBB39_3
+        mov rax, qword[o_count]
+        test rax, rax
+        je udis_LBB39_7
+        dec rax
+        mov qword[o_count], rax
+udis_LBB39_3:
+        mov rdi, qword[fptr]
+        lea rsi, [rbp - 12]
+        call fscanf
+        cmp eax, -1
+        je udis_LBB39_7
         test eax, eax
-        je udis_LBB36_7
-        lea edx, [rax - 48]
-        cmp dl, 9
-        ja udis_LBB36_10
-        add eax, -48
-        jmp udis_LBB36_11
-udis_LBB36_10:
-        or eax, 32
-        lea edx, [rax - 97]
-        add eax, -87
-        cmp edx, 6
-        cmovae eax, r9d
-udis_LBB36_11:
-        cmp eax, esi
-        jae udis_LBB36_12
-        mov ebx, eax
-        mov rax, rbx
-        not rax
-        xor r8d, r8d
-        xor edx, edx
-        div rsi
-        cmp r10, rax
-        ja udis_LBB36_13
-        inc rdi
-        imul r10, rsi
-        add r10, rbx
-        jmp udis_LBB36_6
-udis_LBB36_7:
-        mov r8d, r11d
-        jmp udis_LBB36_13
-udis_LBB36_12:
-        xor r8d, r8d
-udis_LBB36_13:
+        je udis_LBB39_6
+        mov eax, dword[rbp - 12]
+        cmp eax, 256
+        jb udis_LBB39_8
+udis_LBB39_6:
+        mov dword[input_error], 1
+        lea rdi, [udis_L_str_746]
+        xor eax, eax
+        call printf
+udis_LBB39_7:
+        mov eax, ebx
+udis_LBB39_8:
+        add rsp, 8
         pop rbx
         pop rbp
-udis_LBB36_14:
-        mov eax, r8d
+        ret
+input_hook_file:
+        push rbp
+        mov rbp, rsp
+        cmp byte[o_do_count], 0
+        je udis_LBB40_3
+        mov rax, qword[o_count]
+        test rax, rax
+        je udis_LBB40_4
+        dec rax
+        mov qword[o_count], rax
+udis_LBB40_3:
+        mov rdi, qword[fptr]
+        pop rbp
+        jmp fgetc
+udis_LBB40_4:
+        push -1
+        pop rax
+        pop rbp
+        ret
+fprintf:
+        push rbp
+        mov rbp, rsp
+        push r14
+        push rbx
+        sub rsp, 208
+        mov r10, rsi
+        mov rbx, rdi
+        lea rsi, [rbp - 224]
+        mov qword[rsi + 16], rdx
+        mov qword[rsi + 24], rcx
+        mov qword[rsi + 32], r8
+        mov qword[rsi + 40], r9
+        test al, al
+        je udis_LBB41_7
+        movaps dqword[rbp - 176], xmm0
+        movaps dqword[rbp - 160], xmm1
+        movaps dqword[rbp - 144], xmm2
+        movaps dqword[rbp - 128], xmm3
+        movaps dqword[rbp - 112], xmm4
+        movaps dqword[rbp - 96], xmm5
+        movaps dqword[rbp - 80], xmm6
+        movaps dqword[rbp - 64], xmm7
+udis_LBB41_7:
+        lea rcx, [rbp - 48]
+        mov qword[rcx + 16], rsi
+        lea rax, [rbp + 16]
+        mov qword[rcx + 8], rax
+        mov rax, 206158430224
+        mov qword[rcx], rax
+        lea r14, [scratch]
+        mov edi, 8192
+        mov rsi, r14
+        mov rdx, r10
+        call render
+        mov eax, eax
+        mov ecx, 1048576
+        sub rcx, qword[rbx]
+        cmp rcx, rax
+        jae udis_LBB41_1
+        mov byte[output_error], 1
+udis_LBB41_5:
+        add rsp, 208
+        pop rbx
+        pop r14
+        pop rbp
+        ret
+udis_LBB41_1:
+        xor ecx, ecx
+        lea rdx, [listing]
+udis_LBB41_2:
+        cmp rax, rcx
+        je udis_LBB41_5
+        mov sil, byte[rcx + r14]
+        mov rdi, qword[rbx]
+        lea r8, [rdi + 1]
+        mov qword[rbx], r8
+        mov byte[rdi + rdx], sil
+        inc rcx
+        jmp udis_LBB41_2
+strlen:
+        push rbp
+        mov rbp, rsp
+        push -1
+        pop rax
+udis_LBB42_1:
+        cmp byte[rdi + rax + 1], 0
+        lea rax, [rax + 1]
+        jne udis_LBB42_1
+        pop rbp
+        ret
+fscanf:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        mov rbx, rsi
+        mov r14, rdi
+udis_LBB43_1:
+        mov rdi, r14
+        call fgetc
+        lea ecx, [rax - 9]
+        cmp ecx, 5
+        jb udis_LBB43_1
+        cmp eax, 32
+        je udis_LBB43_1
+        cmp eax, -1
+        je udis_LBB43_15
+        push 1
+        pop r12
+        cmp eax, 48
+        jne udis_LBB43_8
+        mov rdi, r14
+        call fgetc
+        mov ecx, eax
+        and ecx, -33
+        xor r13d, r13d
+        cmp ecx, 88
+        jne udis_LBB43_17
+        xor r15d, r15d
+        jmp udis_LBB43_7
+udis_LBB43_15:
+        mov r15d, eax
+        jmp udis_LBB43_16
+udis_LBB43_8:
+        xor r13d, r13d
+        xor r15d, r15d
+        jmp udis_LBB43_9
+udis_LBB43_17:
+        push 1
+        pop r15
+        jmp udis_LBB43_9
+udis_LBB43_7:
+        mov rdi, r14
+        call fgetc
+udis_LBB43_9:
+        lea ecx, [rax + 1]
+        cmp ecx, 33
+        ja udis_LBB43_11
+        mov rdx, 8589966337
+        bt rdx, rcx
+        jb udis_LBB43_14
+udis_LBB43_11:
+        mov edi, eax
+        call digit
+        xor r15d, r15d
+        cmp eax, 15
+        ja udis_LBB43_16
+        cmp r13d, 15
+        ja udis_LBB43_16
+        shl r13d, 4
+        add r13d, eax
+        mov r15d, r12d
+        jmp udis_LBB43_7
+udis_LBB43_14:
+        mov dword[rbx], r13d
+udis_LBB43_16:
+        mov eax, r15d
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        ret
+fgetc:
+        push rbp
+        mov rbp, rsp
+        push r14
+        push rbx
+        mov r14, rdi
+        mov rax, qword[rdi]
+        cmp rax, qword[rdi + 8]
+        jne udis_LBB44_8
+        lea rax, [console_input]
+        push -1
+        pop rbx
+        cmp r14, rax
+        jne udis_LBB44_9
+        cmp dword[console_input+16], 0
+        jne udis_LBB44_9
+        call flush_terminal
+        lea rdi, [input_bytes]
+        mov esi, 1024
+        call read_console
+        test rax, rax
+        jle udis_LBB44_4
+        and qword[console_input], 0
+        mov qword[r14 + 8], rax
+        xor eax, eax
+udis_LBB44_8:
+        lea rcx, [rax + 1]
+        mov qword[r14], rcx
+        lea rcx, [input_bytes]
+        movzx ebx, byte[rax + rcx]
+udis_LBB44_9:
+        mov eax, ebx
+        pop rbx
+        pop r14
+        pop rbp
+        ret
+udis_LBB44_4:
+        jns udis_LBB44_6
+        lea rdi, [udis_L_str_782]
+        xor eax, eax
+        call printf
+        mov dword[input_error], 2
+udis_LBB44_6:
+        mov dword[console_input+16], 1
+        jmp udis_LBB44_9
+udcli_main:
+        push rbp
+        mov rbp, rsp
+        push rbx
+        push rax
+        mov rbx, rdi
+        test rdi, rdi
+        je udis_LBB45_1
+        mov rdi, rbx
+        call strlen
+        cmp rax, 4095
+        jbe udis_LBB45_2
+        push 1
+        pop rbx
+        jmp udis_LBB45_24
+udis_LBB45_1:
+        xor eax, eax
+udis_LBB45_2:
+        xor edx, edx
+        lea rcx, [args]
+udis_LBB45_3:
+        cmp rax, rdx
+        je udis_LBB45_4
+        mov sil, byte[rbx + rdx]
+        mov byte[rdx + rcx], sil
+        inc rdx
+        jmp udis_LBB45_3
+udis_LBB45_4:
+        mov byte[rax + rcx], 0
+        lea rax, [udis_L_str_747]
+        mov qword[argv], rax
+        push 1
+        pop rdi
+        lea rsi, [argv]
+udis_LBB45_5:
+        lea rax, [rcx - 1]
+        inc rcx
+udis_LBB45_6:
+        mov r8, rcx
+        movsx edx, byte[rax + 1]
+        inc rax
+        inc rcx
+        cmp edx, 32
+        je udis_LBB45_6
+        lea r9d, [rdx - 14]
+        cmp r9d, -6
+        ja udis_LBB45_6
+        test dl, dl
+        je udis_LBB45_22
+        xor ecx, ecx
+        cmp dl, 34
+        sete cl
+        add rax, rcx
+        mov qword[rsi + 8*rdi], rax
+        inc rdi
+        add r8, rcx
+        mov rcx, r8
+udis_LBB45_10:
+        movsx r8d, byte[rax]
+        test r8d, r8d
+        je udis_LBB45_20
+        cmp dl, 34
+        jne udis_LBB45_17
+        cmp r8b, 34
+        jne udis_LBB45_19
+        jmp udis_LBB45_13
+udis_LBB45_17:
+        cmp r8b, 32
+        je udis_LBB45_13
+        add r8d, -9
+        cmp r8d, 5
+        jb udis_LBB45_13
+udis_LBB45_19:
+        inc rax
+        inc rcx
+        jmp udis_LBB45_10
+udis_LBB45_20:
+        mov rcx, rax
+        cmp dl, 34
+        jne udis_LBB45_5
+        jmp udis_LBB45_21
+udis_LBB45_13:
+        mov byte[rax], 0
+        jmp udis_LBB45_5
+udis_LBB45_22:
+        mov eax, edi
+        and qword[rsi + 8*rax], 0
+        call udcli_original_main
+        mov ebx, eax
+        jmp udis_LBB45_23
+udis_LBB45_21:
+        lea rdi, [udis_L_str_748]
+        xor eax, eax
+        call printf
+        push 1
+        pop rbx
+udis_LBB45_23:
+        call flush_terminal
+udis_LBB45_24:
+        mov eax, ebx
+        add rsp, 8
+        pop rbx
+        pop rbp
+        ret
+flush_terminal:
+        mov rsi, qword[pending]
+        test rsi, rsi
+        je udis_LBB46_2
+        push rbp
+        mov rbp, rsp
+        lea rdi, [terminal]
+        call print_output
+        pop rbp
+udis_LBB46_2:
+        and qword[pending], 0
         ret
 decode_modrm:
         push rbp
@@ -3185,49 +3448,49 @@ decode_modrm:
         call resolve_operand_size
         mov byte[r14 + 4], al
         cmp r15d, 3
-        jne udis_LBB37_5
+        jne udis_LBB47_5
         mov dword[r14], 140
         mov ecx, dword[rbp - 60]
         cmp cl, 1
-        jne udis_LBB37_4
+        jne udis_LBB47_4
         movzx esi, al
         movzx edx, bl
         mov rdi, r13
         call decode_gpr
-        jmp udis_LBB37_3
-udis_LBB37_5:
+        jmp udis_LBB47_3
+udis_LBB47_5:
         mov esi, r15d
         mov dword[r14], 141
         movzx eax, byte[r13 + 548]
         cmp eax, 32
-        je udis_LBB37_20
+        je udis_LBB47_20
         cmp eax, 64
         mov r15, qword[rbp - 56]
-        jne udis_LBB37_30
+        jne udis_LBB47_30
         movzx eax, bl
         lea ecx, [rax + 53]
         mov dword[r14 + 16], ecx
         mov cl, 8
         cmp sil, 1
         mov r12d, dword[rbp - 44]
-        je udis_LBB37_12
+        je udis_LBB47_12
         mov cl, 32
         cmp sil, 2
-        je udis_LBB37_12
+        je udis_LBB47_12
         xor ecx, ecx
         cmp r12b, 63
-        ja udis_LBB37_12
+        ja udis_LBB47_12
         mov edx, eax
         and edx, 7
         cmp edx, 5
-        jne udis_LBB37_12
+        jne udis_LBB47_12
         mov dword[r14 + 16], 139
         mov cl, 32
-udis_LBB37_12:
+udis_LBB47_12:
         mov byte[r14 + 24], cl
         and eax, 7
         cmp eax, 4
-        jne udis_LBB37_51
+        jne udis_LBB47_51
         mov ebx, esi
         mov rdi, r13
         call inp_next
@@ -3257,16 +3520,16 @@ udis_LBB37_12:
         add edx, 53
         mov dword[r14 + 16], edx
         cmp ecx, 57
-        jne udis_LBB37_15
+        jne udis_LBB47_15
         and dword[r14 + 20], 0
         mov byte[r14 + 25], 0
-udis_LBB37_15:
+udis_LBB47_15:
         movzx eax, al
         or eax, 8
         cmp eax, 13
-        jne udis_LBB37_51
-        jmp udis_LBB37_16
-udis_LBB37_4:
+        je udis_LBB47_16
+        jmp udis_LBB47_51
+udis_LBB47_4:
         movzx edi, cl
         mov al, byte[r13 + 537]
         shl al, 3
@@ -3274,43 +3537,43 @@ udis_LBB37_4:
         or al, r12b
         movzx esi, al
         call resolve_reg
-udis_LBB37_3:
+udis_LBB47_3:
         mov dword[r14 + 16], eax
         mov r15, qword[rbp - 56]
         mov r12d, dword[rbp - 44]
-udis_LBB37_51:
+udis_LBB47_51:
         movzx eax, byte[r14 + 24]
         add eax, -8
         rol eax, 29
         cmp eax, 7
-        je udis_LBB37_58
+        je udis_LBB47_58
         cmp eax, 1
-        je udis_LBB37_56
+        je udis_LBB47_56
         cmp eax, 3
-        je udis_LBB37_57
+        je udis_LBB47_57
         test eax, eax
-        jne udis_LBB37_59
+        jne udis_LBB47_59
         mov rdi, r13
         call inp_next
         mov byte[r14 + 8], al
-        jmp udis_LBB37_59
-udis_LBB37_56:
+        jmp udis_LBB47_59
+udis_LBB47_56:
         mov rdi, r13
         call inp_uint16
         mov word[r14 + 8], ax
-        jmp udis_LBB37_59
-udis_LBB37_57:
+        jmp udis_LBB47_59
+udis_LBB47_57:
         mov rdi, r13
         call inp_uint32
         mov dword[r14 + 8], eax
-        jmp udis_LBB37_59
-udis_LBB37_58:
+        jmp udis_LBB47_59
+udis_LBB47_58:
         mov rdi, r13
         call inp_uint64
         mov qword[r14 + 8], rax
-udis_LBB37_59:
+udis_LBB47_59:
         test r15, r15
-        je udis_LBB37_64
+        je udis_LBB47_64
         mov rax, qword[rbp - 80]
         add al, al
         shr r12b, 3
@@ -3324,19 +3587,19 @@ udis_LBB37_59:
         call resolve_operand_size
         mov byte[r15 + 4], al
         cmp bl, 1
-        jne udis_LBB37_62
+        jne udis_LBB47_62
         movzx esi, al
         movzx edx, r12b
         mov rdi, r13
         call decode_gpr
-        jmp udis_LBB37_63
-udis_LBB37_62:
+        jmp udis_LBB47_63
+udis_LBB47_62:
         movzx edi, bl
         movzx esi, r12b
         call resolve_reg
-udis_LBB37_63:
+udis_LBB47_63:
         mov dword[r15 + 16], eax
-udis_LBB37_64:
+udis_LBB47_64:
         add rsp, 40
         pop rbx
         pop r12
@@ -3345,7 +3608,7 @@ udis_LBB37_64:
         pop r15
         pop rbp
         ret
-udis_LBB37_20:
+udis_LBB47_20:
         movzx eax, bl
         lea ecx, [rax + 37]
         mov dword[r14 + 16], ecx
@@ -3353,15 +3616,15 @@ udis_LBB37_20:
         cmp sil, 1
         mov r15, qword[rbp - 56]
         mov r12d, dword[rbp - 44]
-        je udis_LBB37_26
+        je udis_LBB47_26
         mov cl, 32
         cmp sil, 2
-        jne udis_LBB37_22
-udis_LBB37_26:
+        jne udis_LBB47_22
+udis_LBB47_26:
         mov byte[r14 + 24], cl
         and eax, 7
         cmp eax, 4
-        jne udis_LBB37_51
+        jne udis_LBB47_51
         mov ebx, esi
         mov rdi, r13
         call inp_next
@@ -3390,88 +3653,88 @@ udis_LBB37_26:
         add eax, 37
         mov dword[r14 + 16], eax
         cmp ecx, 41
-        jne udis_LBB37_29
+        jne udis_LBB47_29
         and dword[r14 + 20], 0
         mov byte[r14 + 25], 0
-udis_LBB37_29:
+udis_LBB47_29:
         cmp al, 42
-        jne udis_LBB37_51
-udis_LBB37_16:
+        jne udis_LBB47_51
+udis_LBB47_16:
         cmp r12b, 63
-        ja udis_LBB37_18
+        ja udis_LBB47_18
         and dword[r14 + 16], 0
-udis_LBB37_18:
+udis_LBB47_18:
         cmp bl, 1
-        jne udis_LBB37_25
-        jmp udis_LBB37_19
-udis_LBB37_30:
+        jne udis_LBB47_25
+        jmp udis_LBB47_19
+udis_LBB47_30:
         cmp bl, 7
         mov r12d, dword[rbp - 44]
-        je udis_LBB37_43
+        je udis_LBB47_43
         movzx eax, bl
         cmp eax, 1
-        je udis_LBB37_46
+        je udis_LBB47_46
         cmp eax, 2
-        je udis_LBB37_39
+        je udis_LBB47_39
         cmp eax, 3
-        je udis_LBB37_40
+        je udis_LBB47_40
         cmp eax, 4
-        je udis_LBB37_41
+        je udis_LBB47_41
         cmp eax, 5
-        je udis_LBB37_42
+        je udis_LBB47_42
         cmp eax, 6
-        je udis_LBB37_44
+        je udis_LBB47_44
         test eax, eax
-        jne udis_LBB37_48
+        jne udis_LBB47_48
         mov rax, 115964117016
-        jmp udis_LBB37_47
-udis_LBB37_22:
+        jmp udis_LBB47_47
+udis_LBB47_22:
         xor ecx, ecx
         cmp r12b, 63
-        ja udis_LBB37_26
+        ja udis_LBB47_26
         cmp bl, 5
-        jne udis_LBB37_26
+        jne udis_LBB47_26
         and dword[r14 + 16], 0
-udis_LBB37_25:
+udis_LBB47_25:
         mov byte[r14 + 24], 32
-        jmp udis_LBB37_51
-udis_LBB37_41:
+        jmp udis_LBB47_51
+udis_LBB47_41:
         mov dword[r14 + 16], 27
-        jmp udis_LBB37_48
-udis_LBB37_44:
+        jmp udis_LBB47_48
+udis_LBB47_44:
         mov dword[r14 + 16], 26
         cmp r12b, 63
-        ja udis_LBB37_48
+        ja udis_LBB47_48
         mov byte[r14 + 24], 16
         and dword[r14 + 16], 0
-        jmp udis_LBB37_51
-udis_LBB37_42:
+        jmp udis_LBB47_51
+udis_LBB47_42:
         mov dword[r14 + 16], 28
-        jmp udis_LBB37_48
-udis_LBB37_46:
+        jmp udis_LBB47_48
+udis_LBB47_46:
         mov rax, 120259084312
-        jmp udis_LBB37_47
-udis_LBB37_40:
+        jmp udis_LBB47_47
+udis_LBB47_40:
         mov rax, 120259084314
-        jmp udis_LBB37_47
-udis_LBB37_39:
+        jmp udis_LBB47_47
+udis_LBB47_39:
         mov rax, 115964117018
-udis_LBB37_47:
+udis_LBB47_47:
         mov qword[r14 + 16], rax
-udis_LBB37_48:
+udis_LBB47_48:
         cmp esi, 2
-        je udis_LBB37_50
+        je udis_LBB47_50
         cmp esi, 1
-        jne udis_LBB37_51
-udis_LBB37_19:
+        jne udis_LBB47_51
+udis_LBB47_19:
         mov byte[r14 + 24], 8
-        jmp udis_LBB37_51
-udis_LBB37_50:
+        jmp udis_LBB47_51
+udis_LBB47_50:
         mov byte[r14 + 24], 16
-        jmp udis_LBB37_51
-udis_LBB37_43:
+        jmp udis_LBB47_51
+udis_LBB47_43:
         mov dword[r14 + 16], 24
-        jmp udis_LBB37_48
+        jmp udis_LBB47_48
 decode_imm:
         push rbp
         mov rbp, rsp
@@ -3486,32 +3749,32 @@ decode_imm:
         add eax, -8
         rol eax, 29
         cmp eax, 7
-        je udis_LBB38_7
+        je udis_LBB48_7
         cmp eax, 1
-        je udis_LBB38_5
+        je udis_LBB48_5
         cmp eax, 3
-        je udis_LBB38_6
+        je udis_LBB48_6
         test eax, eax
-        jne udis_LBB38_8
+        jne udis_LBB48_8
         mov rdi, r14
         call inp_next
         mov byte[rbx + 8], al
-        jmp udis_LBB38_8
-udis_LBB38_5:
+        jmp udis_LBB48_8
+udis_LBB48_5:
         mov rdi, r14
         call inp_uint16
         mov word[rbx + 8], ax
-        jmp udis_LBB38_8
-udis_LBB38_6:
+        jmp udis_LBB48_8
+udis_LBB48_6:
         mov rdi, r14
         call inp_uint32
         mov dword[rbx + 8], eax
-        jmp udis_LBB38_8
-udis_LBB38_7:
+        jmp udis_LBB48_8
+udis_LBB48_7:
         mov rdi, r14
         call inp_uint64
         mov qword[rbx + 8], rax
-udis_LBB38_8:
+udis_LBB48_8:
         pop rbx
         pop r14
         pop rbp
@@ -3528,34 +3791,34 @@ decode_o:
         mov r15, rdi
         movzx eax, byte[rdi + 548]
         cmp eax, 16
-        je udis_LBB39_5
+        je udis_LBB49_5
         cmp eax, 32
-        je udis_LBB39_4
+        je udis_LBB49_4
         cmp eax, 64
-        jne udis_LBB39_7
+        jne udis_LBB49_7
         mov byte[rbx + 24], 64
         mov rdi, r15
         call inp_uint64
         mov qword[rbx + 8], rax
-        jmp udis_LBB39_6
-udis_LBB39_4:
+        jmp udis_LBB49_6
+udis_LBB49_4:
         mov byte[rbx + 24], 32
         mov rdi, r15
         call inp_uint32
         mov dword[rbx + 8], eax
-        jmp udis_LBB39_6
-udis_LBB39_5:
+        jmp udis_LBB49_6
+udis_LBB49_5:
         mov byte[rbx + 24], 16
         mov rdi, r15
         call inp_uint16
         mov word[rbx + 8], ax
-udis_LBB39_6:
+udis_LBB49_6:
         mov dword[rbx], 141
         mov rdi, r15
         mov esi, r14d
         call resolve_operand_size
         mov byte[rbx + 4], al
-udis_LBB39_7:
+udis_LBB49_7:
         add rsp, 8
         pop rbx
         pop r14
@@ -3567,37 +3830,37 @@ resolve_gpr64:
         mov rbp, rsp
         lea eax, [rsi - 38]
         cmp eax, 7
-        ja udis_LBB40_2
+        ja udis_LBB50_2
         movzx ecx, byte[rdi + 537]
         shl ecx, 3
         and ecx, 8
         or eax, ecx
-        jmp udis_LBB40_3
-udis_LBB40_2:
+        jmp udis_LBB50_3
+udis_LBB50_2:
         add esi, -30
         mov eax, esi
-udis_LBB40_3:
+udis_LBB50_3:
         mov dl, byte[rdi + 547]
         cmp dl, 16
-        jne udis_LBB40_5
+        jne udis_LBB50_5
         push 21
-        jmp udis_LBB40_10
-udis_LBB40_5:
+        jmp udis_LBB50_10
+udis_LBB50_5:
         push 37
         pop rcx
         cmp byte[rdi + 400], 32
-        je udis_LBB40_11
+        je udis_LBB50_11
         cmp dl, 32
-        jne udis_LBB40_9
+        jne udis_LBB50_9
         test byte[rdi + 537], 8
-        jne udis_LBB40_9
+        jne udis_LBB50_9
         cmp byte[rdi + 546], 0
-        je udis_LBB40_11
-udis_LBB40_9:
+        je udis_LBB50_11
+udis_LBB50_9:
         push 53
-udis_LBB40_10:
+udis_LBB50_10:
         pop rcx
-udis_LBB40_11:
+udis_LBB50_11:
         add eax, ecx
         pop rbp
         ret
@@ -3605,46 +3868,46 @@ resolve_operand_size:
         push rbp
         mov rbp, rsp
         cmp esi, 1
-        je udis_LBB41_6
+        je udis_LBB51_6
         mov eax, esi
         cmp esi, 7
-        je udis_LBB41_9
+        je udis_LBB51_9
         cmp eax, 3
-        je udis_LBB41_7
+        je udis_LBB51_7
         cmp eax, 6
-        je udis_LBB41_8
+        je udis_LBB51_8
         cmp eax, 2
-        jne udis_LBB41_10
+        jne udis_LBB51_10
         movzx eax, byte[rdi + 547]
-        jmp udis_LBB41_10
-udis_LBB41_9:
+        jmp udis_LBB51_10
+udis_LBB51_9:
         xor eax, eax
         cmp byte[rdi + 400], 64
         sete al
         shl eax, 5
         add eax, 32
-        jmp udis_LBB41_10
-udis_LBB41_8:
+        jmp udis_LBB51_10
+udis_LBB51_8:
         movzx eax, byte[rdi + 547]
         cmp al, 16
         push 32
         pop rcx
         cmovne ecx, eax
         movzx eax, cl
-        jmp udis_LBB41_10
-udis_LBB41_7:
+        jmp udis_LBB51_10
+udis_LBB51_7:
         xor eax, eax
         cmp byte[rdi + 547], 16
         sete al
         xor eax, 5
-        jmp udis_LBB41_10
-udis_LBB41_6:
+        jmp udis_LBB51_10
+udis_LBB51_6:
         xor eax, eax
         cmp byte[rdi + 547], 16
         setne al
         shl eax, 4
         add eax, 16
-udis_LBB41_10:
+udis_LBB51_10:
         pop rbp
         ret
 decode_gpr:
@@ -3656,82 +3919,309 @@ decode_gpr:
         mov r14, rdi
         call resolve_operand_size
         cmp eax, 4
-        je udis_LBB42_8
+        je udis_LBB52_8
         mov ecx, eax
         cmp eax, 5
-        je udis_LBB42_7
+        je udis_LBB52_7
         cmp ecx, 8
-        je udis_LBB42_9
+        je udis_LBB52_9
         cmp ecx, 16
-        je udis_LBB42_8
+        je udis_LBB52_8
         cmp ecx, 32
-        je udis_LBB42_7
+        je udis_LBB52_7
         xor eax, eax
         cmp ecx, 64
-        jne udis_LBB42_16
-        add bl, 53
-        jmp udis_LBB42_15
-udis_LBB42_7:
-        add bl, 37
-        jmp udis_LBB42_15
-udis_LBB42_8:
-        add bl, 21
-        jmp udis_LBB42_15
-udis_LBB42_9:
+        jne udis_LBB52_15
+        movzx eax, bl
+        add eax, 53
+        jmp udis_LBB52_15
+udis_LBB52_7:
+        movzx eax, bl
+        add eax, 37
+        jmp udis_LBB52_15
+udis_LBB52_8:
+        movzx eax, bl
+        add eax, 21
+        jmp udis_LBB52_15
+udis_LBB52_9:
         cmp byte[r14 + 400], 64
-        jne udis_LBB42_14
+        jne udis_LBB52_13
         cmp byte[r14 + 537], 0
-        je udis_LBB42_14
+        je udis_LBB52_13
         movzx eax, bl
         cmp al, 4
-        jb udis_LBB42_13
+        jb udis_LBB52_14
         add eax, 5
-        jmp udis_LBB42_16
-udis_LBB42_14:
-        inc bl
-udis_LBB42_15:
+        jmp udis_LBB52_15
+udis_LBB52_13:
         movzx eax, bl
-udis_LBB42_16:
+udis_LBB52_14:
+        inc eax
+udis_LBB52_15:
         pop rbx
         pop r14
         pop rbp
         ret
-udis_LBB42_13:
-        inc eax
-        jmp udis_LBB42_16
 resolve_reg:
         push rbp
         mov rbp, rsp
         cmp edi, 6
-        je udis_LBB43_7
+        je udis_LBB53_6
         cmp edi, 3
-        je udis_LBB43_8
+        je udis_LBB53_7
         cmp edi, 4
-        je udis_LBB43_9
+        je udis_LBB53_8
         cmp edi, 5
-        je udis_LBB43_10
+        je udis_LBB53_9
+        xor eax, eax
         cmp edi, 2
-        jne udis_LBB43_5
+        jne udis_LBB53_11
         and sil, 7
         add sil, 107
-        jmp udis_LBB43_11
-udis_LBB43_8:
-        add sil, 75
-        jmp udis_LBB43_11
-udis_LBB43_10:
+        jmp udis_LBB53_10
+udis_LBB53_7:
+        movzx eax, sil
+        add eax, 75
+        jmp udis_LBB53_11
+udis_LBB53_9:
         and sil, 7
         add sil, 69
-        jmp udis_LBB43_11
-udis_LBB43_9:
-        add sil, 91
-        jmp udis_LBB43_11
-udis_LBB43_5:
-        xor esi, esi
-        jmp udis_LBB43_11
-udis_LBB43_7:
-        add sil, 123
-udis_LBB43_11:
+udis_LBB53_10:
         movzx eax, sil
+        jmp udis_LBB53_11
+udis_LBB53_8:
+        movzx eax, sil
+        add eax, 91
+        jmp udis_LBB53_11
+udis_LBB53_6:
+        movzx eax, sil
+        add eax, 123
+udis_LBB53_11:
+        pop rbp
+        ret
+render:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        sub rsp, 56
+        test rdi, rdi
+        je udis_LBB54_1
+        mov r10, rcx
+        mov r12, rdx
+        mov r15, rdi
+        lea r14, [digits]
+        xor r13d, r13d
+        mov qword[rbp - 64], rsi
+        mov qword[rbp - 56], rcx
+udis_LBB54_3:
+        mov dil, byte[r12]
+        mov eax, r13d
+        test dil, dil
+        je udis_LBB54_46
+        lea ecx, [r13 + 1]
+        cmp rcx, r15
+        jae udis_LBB54_46
+        lea rdx, [r12 + 1]
+        cmp dil, 37
+        jne udis_LBB54_6
+        mov r8b, byte[rdx]
+        cmp r8b, 37
+        jne udis_LBB54_9
+        add r12, 2
+        mov byte[rsi + rax], 37
+        mov r13d, ecx
+        jmp udis_LBB54_3
+udis_LBB54_6:
+        mov byte[rsi + rax], dil
+        mov r13d, ecx
+        mov r12, rdx
+        jmp udis_LBB54_3
+udis_LBB54_9:
+        lea rax, [r12 + 2]
+        xor ecx, ecx
+        cmp r8b, 45
+        sete cl
+        cmove rdx, rax
+        mov cl, byte[rcx + r12 + 1]
+        lea r12, [rdx + 1]
+        xor ebx, ebx
+        mov eax, ecx
+udis_LBB54_10:
+        lea edi, [rax - 48]
+        cmp dil, 10
+        jae udis_LBB54_11
+        movzx eax, al
+        imul edi, ebx, 10
+        lea ebx, [rdi + rax]
+        add ebx, -48
+        mov al, byte[rdx + 1]
+        inc rdx
+        inc r12
+        jmp udis_LBB54_10
+udis_LBB54_11:
+        mov dl, 1
+udis_LBB54_12:
+        cmp al, 108
+        jne udis_LBB54_14
+        mov al, byte[r12]
+        inc r12
+        xor edx, edx
+        jmp udis_LBB54_12
+udis_LBB54_14:
+        cmp cl, 48
+        sete byte[rbp - 41]
+        mov ecx, dword[r10]
+        cmp al, 115
+        mov byte[rbp - 42], r8b
+        jne udis_LBB54_19
+        cmp ecx, 40
+        ja udis_LBB54_17
+        mov rax, rcx
+        add rax, qword[r10 + 16]
+        add ecx, 8
+        mov dword[r10], ecx
+        jmp udis_LBB54_18
+udis_LBB54_19:
+        test dl, 1
+        je udis_LBB54_20
+        cmp ecx, 40
+        ja udis_LBB54_26
+        mov rdx, rcx
+        add rdx, qword[r10 + 16]
+        add ecx, 8
+        mov dword[r10], ecx
+        jmp udis_LBB54_27
+udis_LBB54_17:
+        mov rax, qword[r10 + 8]
+        lea rcx, [rax + 8]
+        mov qword[r10 + 8], rcx
+udis_LBB54_18:
+        mov r14, qword[rax]
+        mov rdi, r14
+        call strlen
+        mov rcx, rax
+        mov rsi, qword[rbp - 64]
+        mov r10, qword[rbp - 56]
+        jmp udis_LBB54_31
+udis_LBB54_20:
+        cmp ecx, 40
+        ja udis_LBB54_22
+        mov rdx, rcx
+        add rdx, qword[r10 + 16]
+        add ecx, 8
+        mov dword[r10], ecx
+        jmp udis_LBB54_23
+udis_LBB54_26:
+        mov rdx, qword[r10 + 8]
+        lea rcx, [rdx + 8]
+        mov qword[r10 + 8], rcx
+udis_LBB54_27:
+        mov r9d, dword[rdx]
+        jmp udis_LBB54_28
+udis_LBB54_22:
+        mov rdx, qword[r10 + 8]
+        lea rcx, [rdx + 8]
+        mov qword[r10 + 8], rcx
+udis_LBB54_23:
+        mov r9, qword[rdx]
+udis_LBB54_28:
+        cmp al, 120
+        push 10
+        pop rdi
+        push 16
+        pop rax
+        cmove rdi, rax
+        xor ecx, ecx
+        lea r11, [rbp - 96]
+udis_LBB54_29:
+        mov rax, r9
+        xor edx, edx
+        div rdi
+        mov dl, byte[rdx + r14]
+        inc ecx
+        mov r8, r11
+        sub r8, rcx
+        mov byte[r8 + 24], dl
+        cmp rdi, r9
+        mov r9, rax
+        jbe udis_LBB54_29
+        lea r14, [rbp - 72]
+        sub r14, rcx
+udis_LBB54_31:
+        xor eax, eax
+        sub ebx, ecx
+        cmovb ebx, eax
+        mov r9b, byte[rbp - 42]
+        cmp r9b, 45
+        mov r8b, byte[rbp - 41]
+        jne udis_LBB54_32
+udis_LBB54_36:
+        mov eax, ecx
+        mov ecx, r13d
+        xor edx, edx
+udis_LBB54_37:
+        lea r13, [rcx + rdx]
+        cmp rdx, rax
+        jae udis_LBB54_39
+        lea edi, [r13 + 1]
+        cmp rdi, r15
+        jae udis_LBB54_39
+        mov r8b, byte[r14 + rdx]
+        mov edi, r13d
+        mov byte[rsi + rdi], r8b
+        inc rdx
+        jmp udis_LBB54_37
+udis_LBB54_39:
+        cmp r9b, 45
+        jne udis_LBB54_40
+        xor eax, eax
+        lea r14, [digits]
+udis_LBB54_43:
+        cmp eax, ebx
+        jae udis_LBB54_3
+        lea ecx, [r13 + 1]
+        cmp rcx, r15
+        jae udis_LBB54_3
+        mov edx, r13d
+        mov byte[rsi + rdx], 32
+        inc eax
+        mov r13d, ecx
+        jmp udis_LBB54_43
+udis_LBB54_32:
+        shl r8b, 4
+        or r8b, 32
+        xor eax, eax
+udis_LBB54_33:
+        cmp eax, ebx
+        jae udis_LBB54_36
+        lea edx, [r13 + 1]
+        cmp rdx, r15
+        jae udis_LBB54_36
+        mov edi, r13d
+        mov byte[rsi + rdi], r8b
+        inc eax
+        mov r13d, edx
+        jmp udis_LBB54_33
+udis_LBB54_40:
+        lea r14, [digits]
+        jmp udis_LBB54_3
+udis_LBB54_46:
+        mov byte[rsi + rax], 0
+        jmp udis_LBB54_47
+udis_LBB54_1:
+        xor r13d, r13d
+udis_LBB54_47:
+        mov eax, r13d
+        add rsp, 56
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
         pop rbp
         ret
 opr_cast:
@@ -3742,52 +4232,68 @@ opr_cast:
         mov rbx, rdi
         movzx eax, byte[rsi + 4]
         add eax, -8
-        je udis_LBB44_1
+        je udis_LBB55_1
         rol eax, 29
         cmp eax, 9
-        je udis_LBB44_9
+        je udis_LBB55_9
         cmp eax, 3
-        je udis_LBB44_7
+        je udis_LBB55_7
         cmp eax, 7
-        je udis_LBB44_8
+        je udis_LBB55_8
         cmp eax, 1
-        jne udis_LBB44_11
-        lea rsi, [udis_L_str_746]
-        jmp udis_LBB44_10
-udis_LBB44_9:
-        lea rsi, [udis_L_str_749]
-        jmp udis_LBB44_10
-udis_LBB44_8:
-        lea rsi, [udis_L_str_748]
-        jmp udis_LBB44_10
-udis_LBB44_7:
-        lea rsi, [udis_L_str_747]
-        jmp udis_LBB44_10
-udis_LBB44_1:
-        lea rsi, [udis_L_str_745]
-udis_LBB44_10:
+        jne udis_LBB55_11
+        lea rsi, [udis_L_str_763]
+        jmp udis_LBB55_10
+udis_LBB55_9:
+        lea rsi, [udis_L_str_766]
+        jmp udis_LBB55_10
+udis_LBB55_8:
+        lea rsi, [udis_L_str_765]
+        jmp udis_LBB55_10
+udis_LBB55_7:
+        lea rsi, [udis_L_str_764]
+        jmp udis_LBB55_10
+udis_LBB55_1:
+        lea rsi, [udis_L_str_762]
+udis_LBB55_10:
         mov rdi, rbx
         xor eax, eax
         call mkasm
-udis_LBB44_11:
+udis_LBB55_11:
         cmp byte[rbx + 549], 0
-        je udis_LBB44_13
-        lea rsi, [udis_L_str_750]
-        jmp udis_LBB44_15
-udis_LBB44_13:
+        je udis_LBB55_13
+        lea rsi, [udis_L_str_767]
+        jmp udis_LBB55_15
+udis_LBB55_13:
         cmp byte[rbx + 550], 0
-        je udis_LBB44_16
-        lea rsi, [udis_L_str_751]
-udis_LBB44_15:
+        je udis_LBB55_16
+        lea rsi, [udis_L_str_768]
+udis_LBB55_15:
         mov rdi, rbx
         xor eax, eax
         add rsp, 8
         pop rbx
         pop rbp
         jmp mkasm
-udis_LBB44_16:
+udis_LBB55_16:
         add rsp, 8
         pop rbx
+        pop rbp
+        ret
+digit:
+        push rbp
+        mov rbp, rsp
+        lea eax, [rdi - 48]
+        cmp eax, 10
+        jb udis_LBB56_2
+        or edi, 32
+        lea eax, [rdi - 97]
+        add edi, -87
+        cmp eax, 6
+        push 16
+        pop rax
+        cmovb eax, edi
+udis_LBB56_2:
         pop rbp
         ret
 udis_L_str:
@@ -21345,54 +21851,92 @@ udis_L_str_704:
 udis_L_str_705:
         db 32,0
 udis_L_str_706:
-        db 45,49,54,0
+        db 117,100,105,32,100,105,115,97,115,115,101,109,98,108,101,114,0
 udis_L_str_707:
-        db 45,51,50,0
-udis_L_str_708:
-        db 45,54,52,0
-udis_L_str_709:
-        db 45,97,116,116,0
-udis_L_str_710:
-        db 45,105,110,116,101,108,0
-udis_L_str_711:
-        db 45,110,111,102,102,0
-udis_L_str_712:
-        db 45,110,111,104,101,120,0
-udis_L_str_713:
-        db 45,120,0
-udis_L_str_714:
-        db 45,111,0
-udis_L_str_715:
-        db 45,115,0
-udis_L_str_716:
-        db 45,99,0
-udis_L_str_717:
-        db 45,118,0
-udis_L_str_718:
-        db 105,110,116,101,108,0
-udis_L_str_719:
-        db 97,109,100,0
-udis_L_str_720:
-        db 45,45,118,101,114,115,105,111,110,0
-udis_L_str_721:
-        db 117,100,105,115,56,54,32,49,46,55,10,0
-udis_L_str_722:
-        db 45,104,0
-udis_L_str_723:
-        db 67,97,110,110,111,116,32,114,101,97,100,32,105,110,112,117,116,32,40,108,105,109,105,116,32,55,54,56,32,75,105,66,41,46,10,0
-udis_L_str_724:
-        db 76,105,115,116,105,110,103,32,101,120,99,101,101,100,115,32,49,32,77,105,66,46,32,85,115,101,32,45,99,46,10,0
-        align 16
-digits:
-        db 48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102,0
-udis_L_str_725:
         db 100,105,115,97,115,109,46,111,117,116,0
+udis_L_str_708:
+        db 45,49,54,0
+udis_L_str_709:
+        db 45,51,50,0
+udis_L_str_710:
+        db 45,54,52,0
+udis_L_str_711:
+        db 45,105,110,116,101,108,0
+udis_L_str_712:
+        db 45,97,116,116,0
+udis_L_str_713:
+        db 45,110,111,102,102,0
+udis_L_str_714:
+        db 45,110,111,104,101,120,0
+udis_L_str_715:
+        db 45,120,0
+udis_L_str_716:
+        db 45,115,0
+udis_L_str_717:
+        db 37,108,100,0
+udis_L_str_718:
+        db 78,111,32,118,97,108,117,101,32,103,105,118,101,110,32,102,111,114,32,45,115,46,10,0
+        align 16
+help:
+        db 85,115,97,103,101,58,32,37,115,32,91,45,111,112,116,105,111,110,91,115,93,93,32,91,102,105,108,101,93,10,87,105,116,104,32,110,111,32,102,105,108,101,44,32,114,101,97,100,32,102,114,111,109,32,116,104,101,32,99,111,110,115,111,108,101,32,117,110,116,105,108,32,67,116,114,108,43,68,46,10,79,112,116,105,111,110,115,58,10,32,32,32,32,45,49,54,32,32,32,32,32,32,58,32,83,101,116,32,116,104,101,32,100,105,115,97,115,115,101,109,98,108,121,32,109,111,100,101,32,116,111,32,49,54,32,98,105,116,115,46,32,10,32,32,32,32,45,51,50,32,32,32,32,32,32,58,32,83,101,116,32,116,104,101,32,100,105,115,97,115,115,101,109,98,108,121,32,109,111,100,101,32,116,111,32,51,50,32,98,105,116,115,46,32,40,100,101,102,97,117,108,116,41,10,32,32,32,32,45,54,52,32,32,32,32,32,32,58,32,83,101,116,32,116,104,101,32,100,105,115,97,115,115,101,109,98,108,121,32,109,111,100,101,32,116,111,32,54,52,32,98,105,116,115,46,10,32,32,32,32,45,105,110,116,101,108,32,32,32,58,32,83,101,116,32,116,104,101,32,111,117,116,112,117,116,32,116,111,32,73,78,84,69,76,32,40,78,65,83,77,32,108,105,107,101,41,32,115,121,110,116,97,120,46,32,40,100,101,102,97,117,108,116,41,10,32,32,32,32,45,97,116,116,32,32,32,32,32,58,32,83,101,116,32,116,104,101,32,111,117,116,112,117,116,32,116,111,32,65,84,38,84,32,40,71,65,83,32,108,105,107,101,41,32,115,121,110,116,97,120,46,10,32,32,32,32,45,118,32,60,118,62,32,32,32,58,32,83,101,116,32,118,101,110,100,111,114,46,32,60,118,62,32,61,32,123,105,110,116,101,108,44,32,97,109,100,125,46,10,32,32,32,32,45,111,32,60,112,99,62,32,32,58,32,83,101,116,32,116,104,101,32,118,97,108,117,101,32,111,102,32,112,114,111,103,114,97,109,32,99,111,117,110,116,101,114,32,116,111,32,60,112,99,62,46,32,40,100,101,102,97,117,108,116,32,61,32,48,41,10,32,32,32,32,45,115,32,60,110,62,32,32,32,58,32,83,101,116,32,116,104,101,32,110,117,109,98,101,114,32,111,102,32,98,121,116,101,115,32,116,111,32,115,107,105,112,32,98,101,102,111,114,101,32,100,105,115,97,115,115,101,109,98,108,121,32,116,111,32,60,110,62,46,10,32,32,32,32,45,99,32,60,110,62,32,32,32,58,32,83,101,116,32,116,104,101,32,110,117,109,98,101,114,32,111,102,32,98,121,116,101,115,32,116,111,32,100,105,115,97,115,115,101,109,98,108,101,32,116,111,32,60,110,62,46,10,32,32,32,32,45,120,32,32,32,32,32,32,32,58,32,83,101,116,32,116,104,101,32,105,110,112,117,116,32,109,111,100,101,32,116,111,32,119,104,105,116,101,115,112,97,99,101,32,115,101,112,101,114,97,116,101,100,32,56,45,98,105,116,32,110,117,109,98,101,114,115,32,105,110,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,104,101,120,97,100,101,99,105,109,97,108,32,114,101,112,114,101,115,101,110,116,97,116,105,111,110,46,32,69,120,97,109,112,108,101,58,32,48,102,32,48,49,32,97,101,32,48,48,10,32,32,32,32,45,110,111,102,102,32,32,32,32,58,32,68,111,32,110,111,116,32,100,105,115,112,108,97,121,32,116,104,101,32,111,102,102,115,101,116,32,111,102,32,105,110,115,116,114,117,99,116,105,111,110,115,46,10,32,32,32,32,45,110,111,104,101,120,32,32,32,58,32,68,111,32,110,111,116,32,100,105,115,112,108,97,121,32,116,104,101,32,104,101,120,97,100,101,99,105,109,97,108,32,99,111,100,101,32,111,102,32,105,110,115,116,114,117,99,116,105,111,110,115,46,10,32,32,32,32,45,104,32,32,32,32,32,32,32,58,32,68,105,115,112,108,97,121,32,116,104,105,115,32,104,101,108,112,32,109,101,115,115,97,103,101,46,10,32,32,32,32,45,45,118,101,114,115,105,111,110,58,32,83,104,111,119,32,118,101,114,115,105,111,110,46,10,10,85,100,99,108,105,32,105,115,32,97,32,102,114,111,110,116,45,101,110,100,32,116,111,32,116,104,101,32,85,100,105,115,56,54,32,68,105,115,97,115,115,101,109,98,108,101,114,32,76,105,98,114,97,114,121,46,10,104,116,116,112,58,47,47,117,100,105,115,56,54,46,115,111,117,114,99,101,102,111,114,103,101,46,110,101,116,47,10,0
+udis_L_str_719:
+        db 45,99,0
+udis_L_str_720:
+        db 78,111,32,118,97,108,117,101,32,103,105,118,101,110,32,102,111,114,32,45,99,46,10,0
+udis_L_str_721:
+        db 45,118,0
+udis_L_str_722:
+        db 105,110,116,101,108,0
+udis_L_str_723:
+        db 97,109,100,0
+udis_L_str_724:
+        db 78,111,32,118,97,108,117,101,32,103,105,118,101,110,32,102,111,114,32,45,118,46,10,0
+udis_L_str_725:
+        db 45,111,0
 udis_L_str_726:
-        db 67,97,110,110,111,116,32,115,97,118,101,32,100,105,115,97,115,109,46,111,117,116,10,0
+        db 37,108,120,0
 udis_L_str_727:
-        db 73,110,118,97,108,105,100,32,97,114,103,117,109,101,110,116,115,32,111,114,32,105,110,112,117,116,46,10,0
+        db 78,111,32,118,97,108,117,101,32,103,105,118,101,110,32,102,111,114,32,45,111,46,10,0
 udis_L_str_728:
-        db 117,100,99,108,105,32,91,45,49,54,124,45,51,50,124,45,54,52,93,32,91,45,105,110,116,101,108,124,45,97,116,116,93,32,91,45,118,32,105,110,116,101,108,124,97,109,100,93,32,91,45,120,93,10,32,32,32,32,32,32,91,45,111,32,104,101,120,112,99,93,32,91,45,115,32,115,107,105,112,93,32,91,45,99,32,99,111,117,110,116,93,32,91,45,110,111,102,102,93,32,91,45,110,111,104,101,120,93,32,70,73,76,69,10,0
+        db 45,104,0
+udis_L_str_729:
+        db 45,45,118,101,114,115,105,111,110,0
+udis_L_str_730:
+        db 37,115,10,0
+udis_L_str_731:
+        db 117,100,105,115,56,54,32,49,46,55,0
+udis_L_str_732:
+        db 73,110,118,97,108,105,100,32,111,112,116,105,111,110,32,37,115,46,10,0
+udis_L_str_733:
+        db 77,117,108,116,105,112,108,101,32,102,105,108,101,115,32,115,112,101,99,105,102,105,101,100,46,10,0
+udis_L_str_734:
+        db 114,98,0
+udis_L_str_735:
+        db 67,97,110,110,111,116,32,114,101,97,100,32,105,110,112,117,116,32,40,108,105,109,105,116,32,55,54,56,32,75,105,66,41,58,32,37,115,46,10,0
+udis_L_str_736:
+        db 37,48,49,54,108,120,32,0
+udis_L_str_737:
+        db 37,45,49,54,115,32,37,45,50,52,115,0
+udis_L_str_738:
+        db 37,45,49,54,115,32,37,115,0
+udis_L_str_739:
+        db 10,0
+udis_L_str_740:
+        db 37,49,53,115,32,45,0
+udis_L_str_741:
+        db 1 dup 0
+udis_L_str_742:
+        db 37,45,49,54,115,0
+udis_L_str_743:
+        db 32,37,45,50,52,115,0
+udis_L_str_744:
+        db 32,37,115,0
+udis_L_str_746:
+        db 69,114,114,111,114,58,32,73,110,118,97,108,105,100,32,105,110,112,117,116,44,32,115,104,111,117,108,100,32,98,101,32,105,110,32,104,101,120,97,100,101,99,105,109,97,108,32,102,111,114,109,32,40,56,45,98,105,116,41,46,10,0
+udis_L_str_747:
+        db 117,100,99,108,105,0
+udis_L_str_748:
+        db 85,110,99,108,111,115,101,100,32,113,117,111,116,101,46,10,0
         align 4
 ie_pause:
         dd 344
@@ -21407,84 +21951,133 @@ ie_nop:
         db 8 dup 0
         db 8 dup 0
         dd 0
-udis_L_str_729:
-        db 91,0
-udis_L_str_730:
-        db 37,115,58,0
-udis_L_str_731:
-        db 43,0
-udis_L_str_732:
-        db 42,37,100,0
-udis_L_str_733:
-        db 45,48,120,37,120,0
-udis_L_str_734:
-        db 37,115,48,120,37,120,0
-udis_L_str_735:
-        db 1 dup 0
-udis_L_str_736:
-        db 37,115,48,120,37,108,120,0
-udis_L_str_737:
-        db 37,115,48,120,37,108,108,120,0
-udis_L_str_738:
-        db 93,0
-udis_L_str_739:
-        db 48,120,37,120,0
-udis_L_str_740:
-        db 48,120,37,108,120,0
-udis_L_str_741:
-        db 48,120,37,108,108,120,0
-udis_L_str_742:
-        db 119,111,114,100,32,48,120,37,120,58,48,120,37,120,0
-udis_L_str_743:
-        db 100,119,111,114,100,32,48,120,37,120,58,48,120,37,108,120,0
-udis_L_str_744:
-        db 37,100,0
-udis_L_str_745:
-        db 98,121,116,101,32,0
-udis_L_str_746:
-        db 119,111,114,100,32,0
-udis_L_str_747:
-        db 100,119,111,114,100,32,0
-udis_L_str_748:
-        db 113,119,111,114,100,32,0
+        align 16
+digits:
+        db 48,49,50,51,52,53,54,55,56,57,97,98,99,100,101,102,0
 udis_L_str_749:
-        db 116,119,111,114,100,32,0
+        db 91,0
 udis_L_str_750:
-        db 102,97,114,32,0
+        db 37,115,58,0
 udis_L_str_751:
-        db 110,101,97,114,32,0
+        db 43,0
 udis_L_str_752:
-        db 37,37,37,115,0
+        db 42,37,100,0
 udis_L_str_753:
-        db 37,37,37,115,58,0
+        db 45,48,120,37,120,0
 udis_L_str_754:
-        db 40,37,37,37,115,0
+        db 37,115,48,120,37,120,0
 udis_L_str_755:
-        db 40,0
+        db 37,115,48,120,37,108,108,120,0
 udis_L_str_756:
-        db 44,37,100,0
+        db 93,0
 udis_L_str_757:
-        db 41,0
+        db 48,120,37,120,0
 udis_L_str_758:
-        db 36,48,120,37,120,0
+        db 48,120,37,108,108,120,0
 udis_L_str_759:
-        db 36,48,120,37,108,120,0
+        db 119,111,114,100,32,48,120,37,120,58,48,120,37,120,0
 udis_L_str_760:
-        db 36,48,120,37,108,108,120,0
+        db 100,119,111,114,100,32,48,120,37,120,58,48,120,37,120,0
 udis_L_str_761:
-        db 36,48,120,37,120,44,32,36,48,120,37,120,0
+        db 37,100,0
 udis_L_str_762:
-        db 36,48,120,37,120,44,32,36,48,120,37,108,120,0
+        db 98,121,116,101,32,0
 udis_L_str_763:
+        db 119,111,114,100,32,0
+udis_L_str_764:
+        db 100,119,111,114,100,32,0
+udis_L_str_765:
+        db 113,119,111,114,100,32,0
+udis_L_str_766:
+        db 116,119,111,114,100,32,0
+udis_L_str_767:
+        db 102,97,114,32,0
+udis_L_str_768:
+        db 110,101,97,114,32,0
+udis_L_str_769:
+        db 37,37,37,115,0
+udis_L_str_770:
+        db 37,37,37,115,58,0
+udis_L_str_771:
+        db 40,37,37,37,115,0
+udis_L_str_772:
+        db 40,0
+udis_L_str_773:
+        db 44,37,100,0
+udis_L_str_774:
+        db 41,0
+udis_L_str_775:
+        db 36,48,120,37,120,0
+udis_L_str_776:
+        db 36,48,120,37,108,108,120,0
+udis_L_str_777:
+        db 36,48,120,37,120,44,32,36,48,120,37,120,0
+udis_L_str_778:
         db 42,0
+udis_L_str_779:
+        db 73,110,118,97,108,105,100,32,118,97,108,117,101,32,103,105,118,101,110,32,102,111,114,32,37,115,46,10,0
+udis_L_str_780:
+        db 76,105,115,116,105,110,103,32,101,120,99,101,101,100,115,32,49,32,77,105,66,46,32,85,115,101,32,45,99,46,10,0
+udis_L_str_781:
+        db 67,97,110,110,111,116,32,115,97,118,101,32,100,105,115,97,115,109,46,111,117,116,10,0
+udis_L_str_782:
+        db 67,97,110,110,111,116,32,114,101,97,100,32,115,116,100,105,110,46,10,0
 virtual at 0x100600000
+        align 8
+fptr:
+        dq 0
+        align 8
+o_skip:
+        dq 0
+        align 8
+o_count:
+        dq 0
+o_do_count:
+        db 0
+o_do_x:
+        db 0
+        align 4
+o_vendor:
+        dd 0
+o_do_hex:
+        db 0
+o_do_off:
+        db 0
+        align 8
+console_input:
+        rb 24
+        align 4
+output_error:
+        rb 1
+        align 4
+input_error:
+        rb 4
         align 16
 args:
         rb 4096
         align 16
+argv:
+        rb 16400
+        align 8
+output:
+        rb 24
+        align 16
 input_bytes:
         rb 786432
+        align 8
+file_input:
+        rb 24
+        align 16
+scratch:
+        rb 8192
+        align 8
+pending:
+        rb 8
+        align 16
+terminal:
+        rb 8192
         align 16
 listing:
         rb 1048576
+assert $ <= 0x1007fc000
 end virtual
