@@ -1,0 +1,82 @@
+(* Keyboard, paste and selection adapters for Text.ob07.
+   Copyright 2021-2023 Anton Krotov
+   SPDX-License-Identifier: GPL-3.0-or-later *)
+
+(* Preserve both ends of the selection when replaying a single change. *)
+PROCEDURE CommitSpan(tab, caret, anchor: INTEGER);
+VAR p: INTEGER;
+BEGIN
+    p := Latest(tab);
+    SYSTEM.PUT32(tab+Caret,caret); SYSTEM.PUT32(tab+Anchor,anchor);
+    SYSTEM.PUT32(p+24,caret); SYSTEM.PUT32(p+28,anchor)
+END CommitSpan;
+
+(* Text.toggleIndents *)
+(* Text.toggleBrackets *)
+
+(* KeyBytes or PasteBytes validates and converts the entire input first.
+   Only a single typed opening bracket may expand the replacement.
+   Stage both bytes locally so a capacity failure leaves text, selection
+   and history intact. The cursor for the paired case is between them. *)
+PROCEDURE input(tab, buffer, size: INTEGER; autoBrackets: BOOLEAN): INTEGER;
+VAR a,b,first,last,n,code,result: INTEGER; pair: ARRAY 2 OF BYTE;
+BEGIN
+    a := Get(tab+Anchor); b := Get(tab+Caret);
+    first := MIN(a,b); last := MAX(a,b);
+    n := size;
+    IF size = 1 THEN
+        code := Byte(buffer);
+        (* Text.input *)
+    END;
+    result := Replace(tab,first,last,buffer,n);
+    IF (result > 0) & (n > size) THEN CommitSpan(tab,first+1,first+1) END
+    RETURN result
+END input;
+
+(* Text.changeCase only looks at the run of letters before the caret. *)
+PROCEDURE LetterStart(VAR line: tLine; cursor: INTEGER): INTEGER;
+VAR i: INTEGER;
+BEGIN
+    (* Text.changeCase *)
+    RETURN i
+END LetterStart;
+
+(* Text.getSelCnt omits the TAB1 continuation cells, absent in the flat
+   byte stream, and adds two clipboard characters per line break. *)
+PROCEDURE charCnt(VAR line: tLine; first, last: INTEGER): INTEGER;
+VAR i, res: INTEGER;
+BEGIN
+    (* Text.getSelCnt charCnt *)
+    RETURN res
+END charCnt;
+
+(* The active view retains a signed scalar count from the anchor. Dragging
+   across a few cells only measures the new or removed part. A content
+   splice or activation invalidates the cache. Legacy bytes are 1:1. *)
+PROCEDURE getSelCnt(tab: INTEGER; VAR line: tLine): INTEGER;
+VAR anchor, cursor, chars, lines, prev, view: INTEGER; vector: tVector;
+BEGIN
+    anchor := Get(tab+Anchor); cursor := Get(tab+Caret);
+    chars := 0; lines := 0;
+    IF cursor # anchor THEN
+        SYSTEM.GET(tab+View,view);
+        SYSTEM.GET(view,vector.data);
+        vector.size := Get(view+Count);
+        lines := RowAt(vector,MAX(anchor,cursor))-RowAt(vector,MIN(anchor,cursor))+1;
+        IF line.utf8 THEN
+            prev := anchor;
+            IF Get(view+CountAnchor) = anchor THEN
+                prev := Get(view+CountCaret);
+                chars := Get(view+CountChars)
+            END;
+            IF cursor > prev THEN INC(chars,charCnt(line,prev,cursor-1))
+            ELSIF cursor < prev THEN DEC(chars,charCnt(line,cursor,prev-1)) END;
+            SYSTEM.PUT32(view+CountAnchor,anchor);
+            SYSTEM.PUT32(view+CountCaret,cursor);
+            SYSTEM.PUT32(view+CountChars,chars)
+        ELSE chars := cursor-anchor END;
+        IF chars < 0 THEN chars := -chars END;
+        INC(chars,lines-1)
+    END
+    RETURN chars+LSL(lines,32)
+END getSelCnt;

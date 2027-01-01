@@ -11,6 +11,7 @@ static int32_t lines[CAP + 1];
 static struct {
     int32_t *lines;
     int32_t count, row, column, goal;
+    int32_t count_anchor, count_caret, count_chars;
 } view = { .lines = lines };
 static struct Tab {
     unsigned char *doc, *log;
@@ -125,11 +126,100 @@ static void transfers(void) {
     puts("PASS CEdit 384 insertion/deletion sizes, left/right overlap and untouched guard bytes");
 }
 
+static void stats(unsigned chars, unsigned rows) {
+    uint64_t counts = edit(&tab, 21, 0, 0, 0, 0);
+    assert((uint32_t)counts == chars && (counts >> 32) == rows);
+}
+
+static void typed(const char *text, int brackets) {
+    assert(edit(&tab, 20, (intptr_t)text, strlen(text), brackets, 0) == 1);
+}
+
+static void selections(void) {
+    const char *file = BOM "ab🙂cd\r\nёлка лес!\r\nZ";
+    struct {
+        int32_t active, pending;
+        int64_t tick, start, interval;
+        int32_t first[2], last[2], x, y, repeat;
+    } pointer = { .tick = 10, .interval = 40, .x = 16, .y = 6 };
+    load(file);
+    assert(edit(&tab, 17, 0, 0, 0, 0) == 0);
+    stats(19, 3);
+    /* CEdit.click reanchors inside an existing span even with Ctrl.
+       A subsequent drag selects text, leaving the undo log untouched. */
+    assert(navigate(&tab, 3, (intptr_t)&pointer, 0, 4, GRID) == 1);
+    assert(tab.anchor == 2 && tab.caret == 2 && pointer.active);
+    stats(0, 0);
+    pointer.y = 24;
+    pointer.tick = 19;
+    assert(navigate(&tab, 3, (intptr_t)&pointer, 1, 4, GRID) == 0);
+    pointer.tick = 20;
+    assert(navigate(&tab, 3, (intptr_t)&pointer, 1, 4, GRID) == 1);
+    assert(tab.caret == 13 && tab.anchor == 2);
+    stats(7, 2);
+    pointer.x = 0;
+    pointer.y = 6;
+    assert(navigate(&tab, 3, (intptr_t)&pointer, 2, 4, GRID) == 1);
+    assert(tab.caret == 0 && tab.anchor == 2 && !pointer.active && tab.undo == 0);
+    stats(2, 1);
+    save_as(file);
+    tab.anchor = 13;
+    tab.caret = 6;
+    stats(6, 2);
+    assert(edit(&tab, 22, 1, 0, 0, 0) == 1);
+    assert(edit(&tab, 22, 1, 1, 0, 0) == 0);
+    assert(edit(&tab, 22, 0, 1, 0, 0) == 0);
+    typed("(", 1);
+    assert(tab.anchor == 7 && tab.caret == 7);
+    save_as(BOM "ab🙂()ка лес!\r\nZ");
+    assert(edit(&tab, 1, 0, 0, 0, 0) == 1);
+    assert(tab.caret == 6 && tab.anchor == 13);
+    stats(6, 2);
+    save_as(file);
+    assert(edit(&tab, 2, 0, 0, 0, 0) == 1);
+    assert(tab.anchor == 7 && tab.caret == 7);
+    typed("[", 1);
+    typed("{", 1);
+    typed("(", 0); /* paste or automatic brackets off */
+    typed("Ж", 1);
+    typed(")", 1);
+    save_as(BOM "ab🙂([{(Ж)}])ка лес!\r\nZ");
+    load(BOM "abc_7ёлка\tZ");
+    tab.caret = tab.anchor = 13;
+    assert(edit(&tab, 8, (intptr_t)scratch, 0, 0, 0) == 1);
+    assert(tab.caret == 13 && tab.anchor == 13);
+    save_as(BOM "abc_7ЁЛКА\tZ");
+    assert(edit(&tab, 9, (intptr_t)scratch, 0, 0, 0) == 1);
+    tab.anchor = tab.size;
+    tab.caret = 5;
+    stats(6, 1);
+    assert(edit(&tab, 8, (intptr_t)scratch, 0, 0, 0) == 1);
+    assert(tab.anchor == tab.size && tab.caret == 5);
+    assert(edit(&tab, 1, 0, 0, 0, 0) == 1);
+    assert(edit(&tab, 2, 0, 0, 0, 0) == 1);
+    assert(tab.anchor == tab.size && tab.caret == 5);
+    save_as(BOM "abc_7ЁЛКА\tZ");
+    tab.anchor = tab.caret = 14;
+    assert(edit(&tab, 9, (intptr_t)scratch, 0, 0, 0) == 0);
+    puts("PASS CEdit drag reanchor, counts, nested brackets, literal paste, word case and reverse selection replay");
+}
+
 static void capacity(void) {
     static char full[CAP + 1];
     memset(full, 'a', CAP - 1);
     memset(doc + CAP, 0x6b, 16);
     load(full);
+    tab.anchor = tab.caret = CAP - 1;
+    assert(edit(&tab, 20, (intptr_t)"(", 1, 1, 0) == -1);
+    assert(!tab.undo && !tab.dirty && tab.anchor == tab.size && tab.caret == tab.size);
+    assert(!memcmp(doc, full, CAP - 1));
+    tab.anchor = CAP - 2;
+    typed("(", 1);
+    assert(tab.size == CAP && tab.caret == CAP - 1 && tab.anchor == tab.caret);
+    assert(!memcmp(doc + CAP - 2, "()", 2));
+    assert(edit(&tab, 1, 0, 0, 0, 0) == 1);
+    assert(tab.caret == CAP - 1 && tab.anchor == CAP - 2);
+    assert(!memcmp(doc, full, CAP - 1));
     int pos = tab.size - 15;
     assert(edit(&tab, 0, pos, pos, (intptr_t)"b", 1) == 1);
     full[pos] = 'b';
@@ -238,6 +328,7 @@ int main(void) {
     context = (__typeof__(context))(base + cedit_core[4]);
     demo();
     menu_commands();
+    selections();
     transfers();
     capacity();
     return 0;

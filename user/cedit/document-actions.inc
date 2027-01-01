@@ -82,6 +82,12 @@ upper_selection:
 lower_selection:
         mov     esi,9
 case_selection:
+        test    byte [mods],12
+        jnz     .convert
+        mov     eax,[rbp+t_pos]
+        cmp     eax,[rbp+t_anchor]
+        je      ignore_key              ; toolbar and menu require a selection
+.convert:
         mov     rdx,[scratch]
         jmp     replace_range.commit
 
@@ -99,6 +105,7 @@ word_right:
         mov     esi,6
         jmp     document_move
 select_word:
+        mov     qword [status],0
         mov     dword [goal_col],-1
         mov     esi,7
         jmp     document_action
@@ -106,6 +113,7 @@ document_move:
         call    document_action
         jmp     move_to
 set_position:
+        mov     qword [status],0
         mov     edx,eax
         mov     ecx,[mods]
         and     ecx,3
@@ -134,6 +142,7 @@ edit_document_key:
         movzx   ecx,byte [autoindent]
         jmp     replace_range.commit
 select_all:
+        mov     qword [status],0
         mov     esi,17
         jmp     document_action
 
@@ -342,6 +351,7 @@ paste_search_error db 'Paste one line of up to 127 UTF-8 bytes.',0
 assert t_top = 40 & t_left = 44 & t_view = 64
 assert line_count = line_vector+8 & row = line_vector+12
 assert column = line_vector+16 & goal_col = line_vector+20
+assert count_anchor = line_vector+24 & count_caret = line_vector+28 & count_chars = line_vector+32
 assert VISIBLE_COLS > 0 & VISIBLE_ROWS > 0
 index_document:
         xor     esi,esi
@@ -361,6 +371,7 @@ assert selection_first = selection_active+32 & selection_last = selection_active
 assert selection_x = selection_active+48 & selection_y = selection_active+52
 assert selection_repeat = selection_active+56
 mouse_document:
+        mov     qword [status],0
         mov     [selection_x],edi
         mov     [selection_y],esi
         mov     eax,[selection_match]
@@ -480,6 +491,10 @@ move_up:
 move_down:
         mov     esi,40
 navigate_document:
+        cmp     esi,33
+        jb      .keep
+        mov     qword [status],0
+.keep:
         mov     rdi,rbp
         mov     r8d,[mods]
 navigate_flags:

@@ -169,6 +169,31 @@ def prepare_layout(proc):
     return layout.replace('(* CEdit.MouseEvent *)',click_tolerance(proc))
 
 
+def prepare_input(proc):
+    code=(HERE/'Input.ob07.in').read_text()
+    for name,flag in (('toggleIndents','autoIndents'),('toggleBrackets','autoBrackets')):
+        body=proc('Text',name).replace(name+'*;',name+'(VAR '+flag+': BOOLEAN);')
+        code=code.replace('(* Text.'+name+' *)',body)
+    typed=proc('Text','input')
+    pair=typed[typed.index('IF autoBrackets THEN'):typed.index('Lines.modify(curLine);',typed.index('IF autoBrackets THEN'))]
+    pair=pair.replace('Lines.insert(curLine, text.cursor.X + 1, WCHR(code))',
+                      '''pair[0] := Byte(buffer); pair[1] := code;
+                buffer := SYSTEM.ADR(pair); n := 2''')
+    code=code.replace('(* Text.input *)',pair.strip())
+    # Use a byte boundary following the previous scalar instead of the
+    # original index of that scalar in a WCHAR row.
+    case=proc('Text','changeCase')
+    letters=case[case.index('i := text.cursor.X - 1;'):case.index('IF upper THEN')]
+    letters=letters.replace('text.cursor.X - 1','cursor').replace('i >= 0','i > 0')
+    letters=letters.replace('U.isLetter(Lines.getChar(line, i))','isLetter(getChar(line,Previous(line,i)))')
+    letters=letters.replace('DEC(i)','i := Previous(line,i)')
+    code=code.replace('(* Text.changeCase *)',letters.strip())
+    count=proc('Text','getSelCnt')
+    scalars=count[count.index('res := 0;'):count.index('RETURN res')]
+    scalars=scalars.replace('Lines.getChar(line, i) # TAB1','Byte(line.data+i) DIV 64 # 2')
+    return code.replace('(* Text.getSelCnt charCnt *)',scalars.strip())
+
+
 def prepare_mouse(proc):
     event=proc('CEdit','MouseEvent')
     delay=next(line.strip() for line in event.splitlines() if line.strip().startswith('DELAY ='))
@@ -400,6 +425,7 @@ END key;'''
     navigation=navigation.replace('(* Labels.ob07.in *)',labels)
     text=(HERE/'Document.ob07.in').read_text().replace('(* Text.leadingSpaces *)',spaces)
     text=text.replace('(* Text.selectWord *)',prepare_select_word(proc))
+    text=text.replace('(* Input.ob07.in *)',prepare_input(proc))
     text=text.replace('(* Search.ob07.in *)',search)
     text=text.replace('(* Vector.ob07.in *)',vector).replace('(* Navigation.ob07.in *)',navigation)
     constants,codec=prepare_codec(proc)

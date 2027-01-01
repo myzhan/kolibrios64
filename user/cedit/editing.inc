@@ -131,11 +131,26 @@ end if
 insert_char:
         mov     [key_input], al
         mov     ecx, 1
+if defined TEXTEDIT
 insert_input:
         lea     rsi, [key_input]
 insert_text:
         call    select_span
         jmp     replace_range
+else
+; Only typed characters can close a bracket. Paste supplies the entire
+; validated span unchanged, even if it contains one opening character.
+insert_input:
+        movzx   r8d,byte [auto_brackets]
+        lea     rdx,[key_input]
+        jmp     document_input
+insert_text:
+        xor     r8d,r8d
+        mov     rdx,rsi
+document_input:
+        mov     esi,20
+        jmp     replace_range.commit
+end if
 ignore_key:
         ret
 if defined TEXTEDIT

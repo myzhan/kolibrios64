@@ -344,6 +344,11 @@ end if
 if ~ defined TEXTEDIT
         cmp     qword [status],0
         jne     .message
+        mov     eax,[sel_start]
+        cmp     eax,[sel_end]
+        je      .format
+        call    paint_count
+.format:
         movzx   eax,byte [rbp+t_source]
         cmp     al,[rbp+t_output]
         je      .output
@@ -514,6 +519,36 @@ end if
         jnz     .row
         ret
 
+if ~ defined TEXTEDIT
+; Original StatusBar.setSel displays characters and rows. Leave room for
+; both encoding labels if the save format differs from the source.
+paint_count:
+        mov     esi,21
+        call    document_action
+        mov     r14,rax
+        lea     rdi,[status_number]
+        mov     r13b,[rbp+t_source]
+        cmp     r13b,[rbp+t_output]
+        jne     .compact
+        mov     dword [rdi],'sel:'
+        mov     byte [rdi+4],' '
+        add     rdi,5
+.compact:
+        mov     eax,r14d
+        call    format_decimal
+        mov     byte [rdi-1],'|'
+        cmp     r13b,[rbp+t_output]
+        jne     .rows
+        mov     dword [rdi-1],' | '
+        add     rdi,2
+.rows:
+        mov     rax,r14
+        shr     rax,32
+        call    format_decimal
+        canvas_text 224,CLIENT_H-20,0,status_number
+        ret
+end if
+
 paint_menu:
         mov     eax, [menu]
         dec     eax
@@ -536,6 +571,24 @@ paint_menu:
         xor     edx, edx
         mov     rcx, [r14]
         call    draw_text
+if ~ defined TEXTEDIT
+        cmp     dword [menu],MENU_COUNT
+        jne     .plain
+        mov     al,[autoindent]
+        cmp     r13d,2
+        je      .checked
+        mov     al,[auto_brackets]
+.checked:
+        test    al,al
+        jz      .plain
+        mov     edi,[r12]
+        add     edi,13
+        mov     esi,r15d
+        xor     edx,edx
+        lea     rcx,[option_check]
+        call    draw_text
+.plain:
+end if
         add     r14, 16
         add     r15d, 20
         dec     r13d
@@ -728,7 +781,13 @@ item_tools_5 db 'Indent    Tab',0
 item_tools_6 db 'Unindent Shft+Tab',0
 end if
 menu_options db 'options',0
+if defined TEXTEDIT
 item_options_0 db 'Auto-indent',0
+else
+option_check db 'x',0
+item_options_0 db '[ ] Auto-indent',0
+item_options_1 db '[ ] Auto brackets',0
+end if
 align 8
 menu_names dq menu_file, menu_edit, menu_search, menu_encoding, menu_view, menu_language, menu_program, menu_tools, menu_options
 menus:
@@ -760,7 +819,11 @@ else
         dd 393, 7
 end if
         dq actions_tools
+if defined TEXTEDIT
         dd 442, 1
+else
+        dd 442, 2
+end if
         dq actions_options
 MENU_COUNT = ($-menus)/16
 actions_file:
@@ -819,3 +882,6 @@ if ~ defined TEXTEDIT
 end if
 actions_options:
         dq item_options_0, toggle_indent
+if ~ defined TEXTEDIT
+        dq item_options_1, toggle_brackets
+end if

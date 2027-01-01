@@ -462,8 +462,23 @@ toggle_numbers:
         xor     byte [line_numbers], 1
         ret
 toggle_indent:
+if defined TEXTEDIT
         xor     byte [autoindent], 1
         ret
+else
+        xor     edx,edx
+        lea     rbx,[autoindent]
+        jmp     toggle_input
+toggle_brackets:
+        mov     edx,1
+        lea     rbx,[auto_brackets]
+toggle_input:
+        movzx   ecx,byte [rbx]
+        mov     esi,22
+        call    document_action
+        mov     [rbx],al
+        ret
+end if
 if defined TEXTEDIT
 set_lf:
         xor     eax, eax

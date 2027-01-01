@@ -29,6 +29,7 @@ CONST
     Released=FirstTab+48; Untitled=FirstTab+56;
     (* Encodings.constants *)
     Count=8; Row=12; Column=16; Goal=20;
+    CountAnchor=24; CountCaret=28; CountChars=32;
     Header=36; Footer=4;
     Capacity=320*1024; LogCapacity=2*Capacity+Header+Footer+MaxMarks*8;
     SlotBytes=((Capacity+LogCapacity+4095) DIV 4096)*4096;
@@ -394,6 +395,7 @@ BEGIN
 END WordLeft;
 
 (* Text.selectWord *)
+(* Input.ob07.in *)
 
 PROCEDURE Convert(tab: INTEGER; VAR line: tLine; scratch: INTEGER; up: BOOLEAN): INTEGER;
 VAR a,b,first,last,pos,c,p,i,status: INTEGER; mapped: tMarks;
@@ -403,6 +405,7 @@ VAR a,b,first,last,pos,c,p,i,status: INTEGER; mapped: tMarks;
 BEGIN
     a := Get(tab+Caret); b := Get(tab+Anchor);
     first := MIN(a,b); last := MAX(a,b);
+    IF first = last THEN first := LetterStart(line,last) END;
     changed := FALSE; status := 0;
     IF ~line.utf8 THEN
         FOR c := 128 TO 255 DO
@@ -432,10 +435,8 @@ BEGIN
     IF changed THEN
         FOR i := 0 TO Get(tab+Slots)-1 DO mapped[i] := Get(tab+Marks+4*i) END;
         status := Replace(tab,first,last,scratch,last-first);
-        SYSTEM.PUT32(tab+Anchor,first);
-        p := Latest(tab);
-        CommitMarks(tab,p,mapped);
-        SYSTEM.PUT32(p+28,first)
+        CommitSpan(tab,a,b);
+        CommitMarks(tab,Latest(tab),mapped)
     END
     RETURN status
 END Convert;
@@ -560,7 +561,7 @@ BEGIN
 END SelectAll;
 
 PROCEDURE [systemv] EditDocument* (tab, cmd, a, b, c, d: INTEGER): INTEGER;
-VAR line: tLine; pos, result: INTEGER;
+VAR line: tLine; pos, result: INTEGER; option: BOOLEAN;
 BEGIN
     SYSTEM.GET(tab+Buffer,line.data);
     line.length := Get(tab+Size);
@@ -589,6 +590,12 @@ BEGIN
     ELSIF cmd = 17 THEN SelectAll(tab)
     ELSIF cmd = 18 THEN result := SelectedText(tab,line,a)
     ELSIF cmd = 19 THEN result := CommitBlock(tab,a,b,c)
+    ELSIF cmd = 20 THEN result := input(tab,a,b,c # 0)
+    ELSIF cmd = 21 THEN result := getSelCnt(tab,line)
+    ELSIF cmd = 22 THEN
+        option := b # 0;
+        IF a = 0 THEN toggleIndents(option) ELSE toggleBrackets(option) END;
+        result := ORD(option)
     END;
     IF (cmd = 7) OR (cmd = 10) OR (cmd = 19) THEN SYSTEM.PUT8(tab+Detached,0) END
     RETURN result

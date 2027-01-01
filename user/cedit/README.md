@@ -27,10 +27,18 @@ The gutter marks up to 32 labeled rows per tab. Markers follow text
 changes, block moves, indentation, replacement and undo or redo. A
 bookmark toggle itself leaves the saved state and edit history intact.
 
+Options → Auto brackets enables the original automatic closing of
+`(`, `[` and `{`. It starts off and applies to typed characters across
+all tabs in this session. An opening bracket replaces selected text
+with a pair and places the caret between the two characters. Undo and
+redo keep that edit together. Pasting a bracket inserts it literally.
+
 Ctrl+Left and Ctrl+Right stop at runs of word characters, punctuation and
 whitespace. Ctrl+E selects a word. Home goes to the first nonspace,
 then the start of the line. Ctrl+U and Ctrl+L handle the original Latin
-and Cyrillic case pairs in UTF-8, CP866 and CP1251 documents. Enter copies the
+and Cyrillic case pairs in UTF-8, CP866 and CP1251 documents. With no
+selection they convert the run of letters immediately before the
+caret. A number, underscore or space stops the conversion. Enter copies the
 indentation of the preceding nonblank line. Backspace in leading
 whitespace restores the closest earlier line's smaller indentation.
 
@@ -45,7 +53,14 @@ Drag with the left button to select in either direction, or Shift+click to
 extend the current selection. Hold beyond the text area to scroll toward
 the pointer, including outside the window. Double-click selects a word
 using the same rule as Ctrl+E. On punctuation or whitespace this selects
-the preceding word on the same line, when present.
+the preceding word on the same line, when present. As in the original
+`CEdit.click`, clicking within a selection starts a new one unless
+Shift is down. Ctrl+drag also selects text without moving or duplicating it.
+
+The status bar shows the character and row counts for a selection when
+no message or search result takes precedence. A tab counts once and a
+line break counts twice, following the original clipboard convention.
+A four-byte UTF-8 character counts as one display cell.
 
 Right-click the document area, press Shift+F10 or use the Menu key
 with the pointer over the document. The menu preserves the current
@@ -152,6 +167,12 @@ rebuilds the vector. Each later edit, undo or redo replaces only the
 changed line starts and shifts the surviving suffix by the byte delta.
 Looking up a line start uses one indexed load. Locating the caret uses
 binary search and counts the cells preceding it on that line.
+
+`Input.ob07.in` adapts the original `Text.input` bracket logic, the
+`changeCase` backward scan and the `getSelCnt` character counter.
+A tab activation or document splice invalidates the count cache.
+During a drag with a fixed anchor the UTF-8 counter scans just the
+interval between the previous and new endpoints.
 
 `Navigation.ob07.in` adapts the original `Text.UpDown`, `getLine2`,
 `goto`, `mouse`, `searchScroll`, viewport adjustment from `SetPos` and

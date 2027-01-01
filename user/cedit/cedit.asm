@@ -144,11 +144,19 @@ end if
 row rd 1
 column rd 1
 goal_col rd 1
+if ~ defined TEXTEDIT
+count_anchor rd 1
+count_caret rd 1
+count_chars rd 1
+end if
 mode rd 1
 mods rd 1
 menu rd 1
 line_numbers db 1
 autoindent db 1
+if ~ defined TEXTEDIT
+auto_brackets db 1
+end if
 sel_start rd 1
 sel_end rd 1
 paint_y rd 1
@@ -284,6 +292,9 @@ end if
         syscall
         mov     byte [line_numbers], 1
         mov     byte [autoindent], 1
+if ~ defined TEXTEDIT
+        mov     byte [auto_brackets],0  ; CEDIT.INI auto_brackets=0
+end if
         call    new_tab
         cmp     byte [name_path], 0
         je      run.draw
