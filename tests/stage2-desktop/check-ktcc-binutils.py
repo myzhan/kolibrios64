@@ -13,7 +13,10 @@ ROOT, SDK = suite['ROOT'], suite['SDK']
 
 def check(work, bin_dir):
     files = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
-    extra = {p: f for p, f in files.items() if p.startswith(SDK+'SOURCE/') or p in (
+    # The checkout maps the whole SOURCE directory plus driver files.
+    # A captured FAT manifest instead lists individual files under SOURCE/.
+    source = SDK+'SOURCE'
+    extra = {p: f for p, f in files.items() if p.upper()==source or p.upper().startswith(source+'/') or p in (
         SDK+'BOOT.TXT', SDK+'LIB/LIBC.A', '/PROGRAMS/AR.BIN', '/PROGRAMS/AS.BIN',
         '/PROGRAMS/LD.BIN', '/SYS/DEVELOP/AS', '/SYS/DEVELOP/LD', '/SYS/DEVELOP/LD-NEW')}
     inputs = {
