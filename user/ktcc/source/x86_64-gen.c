@@ -1036,7 +1036,8 @@ typedef enum X86_64_Mode {
   x86_64_mode_sse,
   x86_64_mode_x87,
   x86_64_mode_int_sse,
-  x86_64_mode_sse_int
+  x86_64_mode_sse_int,
+  x86_64_mode_sseup
 } X86_64_Mode;
 
 static X86_64_Mode classify_x86_64_merge(X86_64_Mode a, X86_64_Mode b)
@@ -1131,6 +1132,11 @@ static void k64_classify_fields(CType *ty, int offset, X86_64_Mode *lanes)
                 k64_classify_fields(&ty->ref->type, offset, lanes);
         return;
     }
+    if (k64_vector(ty)) {
+        lanes[0] = classify_x86_64_merge(lanes[0], x86_64_mode_sse);
+        lanes[1] = classify_x86_64_merge(lanes[1], x86_64_mode_sseup);
+        return;
+    }
     if ((ty->t & VT_BTYPE) == VT_STRUCT) {
         for (field = ty->ref->next; field; field = field->next)
             k64_classify_fields(&field->type, offset + field->c, lanes);
@@ -1146,6 +1152,11 @@ static X86_64_Mode k64_record_mode(CType *ty)
 {
     X86_64_Mode lanes[2] = {x86_64_mode_none, x86_64_mode_none};
     k64_classify_fields(ty, 0, lanes);
+    if (lanes[1] == x86_64_mode_sseup) {
+        if (lanes[0] == x86_64_mode_sse)
+            return x86_64_mode_sseup;
+        lanes[1] = x86_64_mode_sse;
+    }
     if (lanes[0] == x86_64_mode_integer && lanes[1] == x86_64_mode_sse)
         return x86_64_mode_int_sse;
     if (lanes[0] == x86_64_mode_sse && lanes[1] == x86_64_mode_integer)
@@ -1189,17 +1200,29 @@ static void k64_store_mixed(X86_64_Mode mode, int addr, int gp, int xmm)
     gen_modrm(xmm, VT_LOCAL, NULL, addr + 8 - off);
 }
 
+static void k64_store_vector(int addr, int xmm)
+{
+    o(0x7f0ff3);
+    gen_modrm(xmm, VT_LOCAL, NULL, addr);
+}
+
 /* Called with the return expression on vtop for a return statement.
    A caller instead receives a normal addressable temporary. */
 static void k64_mixed_result(CType *type, int returning)
 {
     X86_64_Mode mode = k64_record_mode(type);
     if (returning) {
-        k64_load_mixed(mode, REG_IRET, 0);
+        if (mode == x86_64_mode_sseup)
+            k64_load_vector(0);
+        else
+            k64_load_mixed(mode, REG_IRET, 0);
     } else {
         if (!nocode_wanted) {
             loc = (loc - 16) & -16;
-            k64_store_mixed(mode, loc, REG_IRET, 0);
+            if (mode == x86_64_mode_sseup)
+                k64_store_vector(loc, 0);
+            else
+                k64_store_mixed(mode, loc, REG_IRET, 0);
         }
         vset(type, VT_LOCAL | VT_LVAL, loc);
     }
@@ -1218,21 +1241,31 @@ static void k64_mixed_va(CType *type, int gp_offset, int align)
     }
     save_regs(1);
     gv(RC_RAX);
-    loc = (loc - 16) & -16;
-    o(0x303883);                  /* cmp dword [rax],48 */
-    spill = oad(0x830f, 0);       /* jae stack */
-    oad(0x047881, 176);           /* cmp dword [rax+4],176 */
-    spill = oad(0x830f, spill);
-    o(0x10508b48);                /* mov rdx,[rax+16] */
-    o(0x088b);                    /* mov ecx,[rax] */
-    o(0x0a0c8b48);                /* mov rcx,[rdx+rcx] */
-    gen_modrm64(0x89, TREG_RCX, VT_LOCAL, NULL, loc + gp_offset);
-    o(0x04488b);                  /* mov ecx,[rax+4] */
-    o(0x0a0c8b48);
-    gen_modrm64(0x89, TREG_RCX, VT_LOCAL, NULL, loc + 8 - gp_offset);
-    o(0x080083);                  /* add dword [rax],8 */
-    o(0x10044083);                /* add dword [rax+4],16 */
-    gen_modrm64(0x8d, TREG_RAX, VT_LOCAL, NULL, loc);
+    if (gp_offset < 0) {
+        /* SSEUP occupies the upper half of the same XMM save slot. */
+        oad(0x047881, 176);
+        spill = oad(0x830f, 0);
+        o(0x10508b48);
+        o(0x04488b);
+        o(0x10044083);
+        o(0x0a048d48);            /* lea rax,[rdx+rcx] */
+    } else {
+        loc = (loc - 16) & -16;
+        o(0x303883);                  /* cmp dword [rax],48 */
+        spill = oad(0x830f, 0);       /* jae stack */
+        oad(0x047881, 176);           /* cmp dword [rax+4],176 */
+        spill = oad(0x830f, spill);
+        o(0x10508b48);                /* mov rdx,[rax+16] */
+        o(0x088b);                    /* mov ecx,[rax] */
+        o(0x0a0c8b48);                /* mov rcx,[rdx+rcx] */
+        gen_modrm64(0x89, TREG_RCX, VT_LOCAL, NULL, loc + gp_offset);
+        o(0x04488b);                  /* mov ecx,[rax+4] */
+        o(0x0a0c8b48);
+        gen_modrm64(0x89, TREG_RCX, VT_LOCAL, NULL, loc + 8 - gp_offset);
+        o(0x080083);                  /* add dword [rax],8 */
+        o(0x10044083);                /* add dword [rax+4],16 */
+        gen_modrm64(0x8d, TREG_RAX, VT_LOCAL, NULL, loc);
+    }
     done = gjmp(0);
     gsym(spill);
     o(0x08488b48);                /* mov rcx,[rax+8] */
@@ -1270,6 +1303,10 @@ static X86_64_Mode classify_x86_64_arg(CType *ty, CType *ret, int *psize, int *p
             mode = (ty->t & VT_BTYPE) == VT_STRUCT ?
                    k64_record_mode(ty) : classify_x86_64_inner(ty);
             switch (mode) {
+            case x86_64_mode_sseup:
+                *reg_count = 1;
+                ret_t = VT_STRUCT;
+                break;
             case x86_64_mode_sse_int:
             case x86_64_mode_int_sse:
                 *reg_count = 2;
@@ -1327,6 +1364,7 @@ ST_FUNC int classify_x86_64_va_arg(CType *ty)
     case x86_64_mode_sse: return __va_float_reg;
     case x86_64_mode_int_sse: return 3;
     case x86_64_mode_sse_int: return 4;
+    case x86_64_mode_sseup: return 5;
     }
 }
 
@@ -1369,7 +1407,7 @@ static int k64_place_arguments(int *count, int *gp, int *fp, int *saved_sp)
             ngp = nfp = 1;
         else if (mode == x86_64_mode_integer)
             ngp = n;
-        else if (mode == x86_64_mode_sse)
+        else if (mode == x86_64_mode_sse || mode == x86_64_mode_sseup)
             nfp = n;
         if ((ngp || nfp) && *gp + ngp <= REGN && *fp + nfp <= 8) {
             *gp += ngp;
@@ -1475,6 +1513,11 @@ void gfunc_call(int nb_args)
     assert(sse_reg <= 8);
     for(i = 0; i < nb_args; i++) {
         mode = classify_x86_64_arg(&vtop->type, &type, &size, &align, &reg_count);
+        if (mode == x86_64_mode_sseup) {
+            k64_load_vector(--sse_reg);
+            vtop--;
+            continue;
+        }
         if (k64_mixed(mode)) {
             k64_load_mixed(mode, arg_prepare_reg(--gen_reg), --sse_reg);
             vtop--;
@@ -1586,12 +1629,7 @@ void gfunc_prolog(CType *func_type)
         /* save all register passing arguments */
         for (i = 0; i < 8; i++) {
             loc -= 16;
-            o(0xd60f66); /* movq */
-            gen_modrm(7 - i, VT_LOCAL, NULL, loc);
-            /* movq $0, loc+8(%rbp) */
-            o(0x85c748);
-            gen_le32(loc + 8);
-            gen_le32(0);
+            k64_store_vector(loc, 7 - i);
         }
         for (i = 0; i < REGN; i++) {
             push_arg_reg(REGN-1-i);
@@ -1616,6 +1654,18 @@ void gfunc_prolog(CType *func_type)
         type = &sym->type;
         mode = classify_x86_64_arg(type, NULL, &size, &align, &reg_count);
         switch (mode) {
+        case x86_64_mode_sseup:
+            if (sse_param_index < 8) {
+                loc = (loc - 16) & -16;
+                param_addr = loc;
+                k64_store_vector(loc, sse_param_index++);
+            } else {
+                addr = 16 + ((addr - 16 + align - 1) & -align);
+                param_addr = addr;
+                addr += size;
+            }
+            break;
+
         case x86_64_mode_int_sse:
         case x86_64_mode_sse_int:
             if (reg_param_index < REGN && sse_param_index < 8) {

@@ -499,7 +499,7 @@ typedef struct Sym {
         CallbackAttributes callbacks; /* function identifier */
     };
     union {
-        struct { unsigned object_align:13, strict_align:1, initialized:1; };
+        struct { unsigned object_align:13, strict_align:1, initialized:1, is_vector:1; };
         unsigned long asm_size; /* assembly labels only */
     };
     struct Sym *prev; /* prev symbol in stack */

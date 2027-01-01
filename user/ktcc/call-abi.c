@@ -14,7 +14,7 @@ static int k64_place_arguments(int *count, int *gp, int *fp, int *saved_sp)
             ngp = nfp = 1;
         else if (mode == x86_64_mode_integer)
             ngp = n;
-        else if (mode == x86_64_mode_sse)
+        else if (mode == x86_64_mode_sse || mode == x86_64_mode_sseup)
             nfp = n;
         if ((ngp || nfp) && *gp + ngp <= REGN && *fp + nfp <= 8) {
             *gp += ngp;

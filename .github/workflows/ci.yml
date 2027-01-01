@@ -123,6 +123,7 @@ jobs:
             /contrib/sdk/sources/Mesa/mesa-10.6.0/src/mesa/main/streaming-load-memcpy.h
             /contrib/sdk/sources/Mesa/mesa-10.6.0/src/mesa/main/streaming-load-memcpy.c
             /contrib/sdk/sources/Mesa/mesa-10.6.0/src/gallium/drivers/llvmpipe/lp_rast_tri.c
+            /contrib/sdk/sources/Mesa/mesa-10.6.0/include/CL/cl_platform.h
             /contrib/sdk/sources/Mesa/mesa-10.6.0/src/gallium/auxiliary/util/u_sse.h
             /contrib/sdk/sources/newlib/libc/include/tgmath.h
             /contrib/sdk/sources/ffmpeg/ffmpeg-2.8/libavcodec/snow.h

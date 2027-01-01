@@ -38,11 +38,48 @@ static void k64_parse_mode(AttributeDef *ad)
     skip(')');
 }
 
+/* Mode zero is unset. Scalar modes use VT_BTYPE + 1. */
+#define K64_VECTOR_MODE 15
+static void k64_parse_vector(AttributeDef *ad)
+{
+    skip('(');
+    if (expr_const() != 16)
+        tcc_error("only 16-byte vectors are supported");
+    skip(')');
+    if (ad->a.mode && ad->a.mode != K64_VECTOR_MODE)
+        tcc_error("conflicting machine modes");
+    ad->a.mode = K64_VECTOR_MODE;
+}
+
 static void k64_apply_mode(CType *type, unsigned mode)
 {
     int src = type->t & VT_BTYPE, dst;
     if (!mode)
         return;
+    if (mode == K64_VECTOR_MODE) {
+        CType tag, lanes = *type;
+        Sym *record;
+        int align, size;
+        if (k64_vector(type))
+            return;
+        if ((type->t & (VT_ARRAY | VT_ATOMIC)) ||
+            (src != VT_BYTE && src != VT_SHORT && src != VT_INT &&
+             src != VT_LLONG && src != VT_FLOAT && src != VT_DOUBLE))
+            tcc_error("invalid vector element type");
+        tag.t = TOK_STRUCT;
+        tag.ref = NULL;
+        record = sym_push(anon_sym++ | SYM_STRUCT, &tag, 16, 16);
+        record->is_vector = 1;
+        lanes.t &= ~(VT_STORAGE | VT_CONSTANT | VT_VOLATILE);
+        size = type_size(&lanes, &align);
+        mk_pointer(&lanes);
+        lanes.t |= VT_ARRAY;
+        lanes.ref->c = 16 / size;
+        record->next = sym_push(SYM_FIELD, &lanes, 0, 0);
+        type->t = (type->t & (VT_STORAGE | VT_CONSTANT | VT_VOLATILE)) | VT_STRUCT;
+        type->ref = record;
+        return;
+    }
     dst = mode - 1;
     if (is_integer_btype(src) && is_integer_btype(dst)) {
         /* DI, pointer and word use LP64 long rank. QI keeps the original

@@ -1,9 +1,7 @@
 #ifndef K64_XMMINTRIN_H
 #define K64_XMMINTRIN_H
 
-/* KTCC keeps 128-bit values in aligned C records between asm expressions.
-   Use pointer or scalar interfaces across compiler boundaries. */
-typedef struct __attribute__((aligned(16))) { float __lane[4]; } __m128;
+typedef float __m128 __attribute__((__vector_size__(16)));
 
 #define _MM_SHUFFLE(z,y,x,w) (((z)<<6)|((y)<<4)|((x)<<2)|(w))
 #define __K64_XLOAD(type,ins,p) \

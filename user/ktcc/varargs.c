@@ -104,8 +104,8 @@ static void k64_va_builtin(int op)
         if (bt == VT_BOOL || bt == VT_SHORT || bt == VT_BYTE || bt == VT_FLOAT)
             tcc_error("request the promoted type in __builtin_va_arg");
         kind = classify_x86_64_va_arg(&type);
-        if (kind == 3 || kind == 4) {
-            k64_mixed_va(&type, kind == 3 ? 0 : 8, align);
+        if (kind == 3 || kind == 4 || kind == 5) {
+            k64_mixed_va(&type, kind == 5 ? -1 : kind == 3 ? 0 : 8, align);
             return;
         }
         vpushi(kind);

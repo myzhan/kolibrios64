@@ -400,7 +400,36 @@ def check(work, bin_dir, required):
     cases.extend([('-Werror -c intrin.c -o /intrin.o',0),
                   ('intrin.o ref.o -o /intrin.bin',0), ('!/intrin.bin',42),
                   ('!/self.bin -Werror -c intrin.c -o /intrin2.o',0)])
+    vectors = (HERE/'ktcc-vector.c').read_bytes()
+    inputs['vec.c'] = vectors
+    clang = [os.environ.get('CLANG','clang'), '-target','x86_64-unknown-linux-gnu',
+             '-ffreestanding','-O1','-fPIC','-x','c','-c','-','-o','-']
+    for name, flags in [('caller',['-DCALLER']), ('callee',[])]:
+        inputs[name+'.o'] = subprocess.check_output(clang+flags, input=vectors)
+    cases.extend([('-Werror -DCALLER -c vec.c -o /vcall.o',0),
+                  ('-Werror -c vec.c -o /vimpl.o',0),
+                  ('vcall.o callee.o -o /vk.bin',0), ('!/vk.bin',42),
+                  ('caller.o vimpl.o -o /vc.bin',0), ('!/vc.bin',42),
+                  ('!/self.bin -Werror -c vec.c -o /vself.o',0),
+                  ('vcall.o vself.o -o /vs.bin',0), ('!/vs.bin',42)])
     if 'mesa.c' in inputs:
+        header = suite['REFERENCE'].resolve().parents[2]/'contrib/sdk/sources/Mesa/mesa-10.6.0/include/CL/cl_platform.h'
+        typedefs = re.findall(r'^ +typedef .*vector_size\(16\).*;', header.read_text(), re.M)
+        assert len(typedefs)==10
+        inputs['cl.c'] = b'''typedef unsigned char cl_uchar;
+typedef signed char cl_char;
+typedef unsigned short cl_ushort;
+typedef short cl_short;
+typedef unsigned cl_uint;
+typedef int cl_int;
+typedef unsigned long cl_ulong;
+typedef long cl_long;
+typedef double cl_double;
+''' + ('\n'.join(typedefs)+'\n').encode() + b'''
+__cl_int4 add(__cl_int4 a, __cl_int4 b) { return a+b; }
+__cl_float4 mul(__cl_float4 a, __cl_float4 b) { return a*b; }
+'''
+        cases.append(('-Werror -c cl.c -o /cl.o',0))
         cases.extend([('-Werror -I/ -c minmax.c -o /minmax.o',0),
                       ('-Werror -I/ -c stream.c -o /stream.o',0),
                       ('-Werror -I/ mesa.c minmax.o stream.o -o /mesa.bin',0), ('!/mesa.bin',42),
@@ -420,7 +449,11 @@ def check(work, bin_dir, required):
         inputs[name] = f'void bad(void){{__asm__("{op}");}}'.encode()
         cases.append((f'-c {name} -o /xmm.o',1))
     clobbers = ','.join(f'"xmm{i}"' for i in range(16))
-    errors = ['long double a; asm("" : "=x"(a));',
+    errors = ['typedef int A __attribute__((vector_size(32)));',
+              'typedef void *A __attribute__((vector_size(16)));',
+              'typedef int A __attribute__((mode(QI),vector_size(16)));',
+              'typedef int A __attribute__((vector_size(16))); A x; (void)(x + 1);',
+              'long double a; asm("" : "=x"(a));',
               'struct { long a[3]; } a; asm("" : "+x"(a));',
               'short a; asm("" : "=x"(a));',
               'double a; asm("" : "=x"(a) : "0"(1));',
@@ -442,6 +475,8 @@ def check(work, bin_dir, required):
     for (cmd, status), (rc, log) in zip(cases, results, strict=True):
         assert rc == status and (rc != 1 or b'error:' in log), (cmd,rc,log[:500])
     disk = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
+    assert disk.read('/vimpl.o') == disk.read('/vself.o')
+    print('PASS vector_size(16) KTCC/Clang in both directions, callbacks, SSEUP, stack, varargs and self-host')
     obj = disk.read('/intrin.o')
     assert obj == disk.read('/intrin2.o')
     assert bytes.fromhex('f3440f6f38') in obj and bytes.fromhex('f3440f7f38') in obj

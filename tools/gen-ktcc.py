@@ -480,6 +480,13 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
         gen_le32(0);
 
 '''+s[last:]
+                # Save both halves for va_arg(vector), including unnamed arguments.
+                pos=s.index('            loc -= 16;',s.index('/* save all register passing arguments */',first))
+                end=s.index('        for (i = 0; i < REGN; i++)',pos)
+                s=s[:pos]+'''            loc -= 16;
+            k64_store_vector(loc, 7 - i);
+        }
+'''+s[end:]
                 pos=s.index('#ifdef CONFIG_TCC_BCHECK',first)
                 s=s[:pos]+'''    if (func_var) {
         write32le(cur_text_section->data + va_gp, reg_param_index * 8);
@@ -501,7 +508,8 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 assert s.count(marker)==1
                 s=s.replace(marker,'''  x86_64_mode_x87,
   x86_64_mode_int_sse,
-  x86_64_mode_sse_int
+  x86_64_mode_sse_int,
+  x86_64_mode_sseup
 } X86_64_Mode;''')
                 first=s.index('static X86_64_Mode classify_x86_64_inner(')
                 last=s.index('static X86_64_Mode classify_x86_64_arg(',first)
@@ -515,6 +523,10 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 s=s.replace(marker,'''            mode = (ty->t & VT_BTYPE) == VT_STRUCT ?
                    k64_record_mode(ty) : classify_x86_64_inner(ty);
             switch (mode) {
+            case x86_64_mode_sseup:
+                *reg_count = 1;
+                ret_t = VT_STRUCT;
+                break;
             case x86_64_mode_sse_int:
             case x86_64_mode_int_sse:
                 *reg_count = 2;
@@ -525,7 +537,8 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 assert s.count(marker)==1
                 s=s.replace(marker,marker+'''
     case x86_64_mode_int_sse: return 3;
-    case x86_64_mode_sse_int: return 4;''')
+    case x86_64_mode_sse_int: return 4;
+    case x86_64_mode_sseup: return 5;''')
                 first=s.rindex('void gfunc_call(int nb_args)')
                 pos=s.rindex('/* Generate function call.',0,first)
                 s=s[:pos]+(app/'call-abi.c').read_text()+'\n'+s[pos:]
@@ -541,7 +554,12 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
 
 '''+s[last:]
                 pos=s.index('        /* Alter stack entry type', first)
-                s=s[:pos]+'''        if (k64_mixed(mode)) {
+                s=s[:pos]+'''        if (mode == x86_64_mode_sseup) {
+            k64_load_vector(--sse_reg);
+            vtop--;
+            continue;
+        }
+        if (k64_mixed(mode)) {
             k64_load_mixed(mode, arg_prepare_reg(--gen_reg), --sse_reg);
             vtop--;
             continue;
@@ -553,7 +571,19 @@ with tempfile.TemporaryDirectory(prefix='ktcc64-') as tmp:
                 end=s.index('                }',mid)
                 s=s[:move]+s[mid:end]+s[move:mid]+s[end:]
                 pos=s.index('        case x86_64_mode_sse:',s.rindex('    /* define parameters */'))
-                s=s[:pos]+'''        case x86_64_mode_int_sse:
+                s=s[:pos]+'''        case x86_64_mode_sseup:
+            if (sse_param_index < 8) {
+                loc = (loc - 16) & -16;
+                param_addr = loc;
+                k64_store_vector(loc, sse_param_index++);
+            } else {
+                addr = (addr + align - 1) & -align;
+                param_addr = addr;
+                addr += size;
+            }
+            break;
+
+        case x86_64_mode_int_sse:
         case x86_64_mode_sse_int:
             if (reg_param_index < REGN && sse_param_index < 8) {
                 loc = (loc - 16) & -align;
@@ -925,7 +955,7 @@ static int k64_has_builtin(int id)
                             '    int alias_target;    /* token */')
                 s=s.replace('    struct Sym *prev; /* prev symbol in stack */',
                             '    union {\n'
-                            '        struct { unsigned object_align:13, strict_align:1, initialized:1; };\n'
+                            '        struct { unsigned object_align:13, strict_align:1, initialized:1, is_vector:1; };\n'
                             '        unsigned long asm_size; /* assembly labels only */\n'
                             '    };\n'
                             '    struct Sym *prev; /* prev symbol in stack */')
@@ -1001,6 +1031,31 @@ static int k64_has_builtin(int id)
             if (!const_wanted && !nocode_wanted &&
                 displacement != (uint64_t)(int64_t)(int)displacement)
                 goto general_case;''')
+                s=insert_gen('ST_FUNC void gen_op(int op)\n{',
+                             before=(app/'vector.c').read_text()+'\n',after='''
+    if (k64_vector(&vtop[-1].type) || k64_vector(&vtop->type)) {
+        k64_vector_binary(op);
+        return;
+    }''')
+                s=insert_gen('static void gen_cast(CType *type)\n{',after='''
+    if ((type->t & VT_BTYPE) != VT_VOID && k64_vector(type) != k64_vector(&vtop->type))
+        tcc_error("invalid vector cast");''')
+                s=insert_gen('        return (type1->ref == type2->ref);',before='''
+        if (k64_vector(type1) && k64_vector(type2)) {
+            CType *a = k64_element(type1), *b = k64_element(type2);
+            return !((a->t ^ b->t) & VT_LP64_LONG) && is_compatible_types(a, b);
+        }
+''')
+                marker="        } else if (tok == '[') {\n            next();\n            gexpr();"
+                assert s.count(marker)==1
+                s=s.replace(marker,marker.replace('            next();','''            if (k64_vector(&vtop->type)) {
+                CType element = *k64_element(&vtop->type);
+                element.t |= vtop->type.t & (VT_CONSTANT | VT_VOLATILE);
+                gaddrof();
+                mk_pointer(&element);
+                vtop->type = element;
+            }
+            next();'''))
                 s=insert_gen('ST_FUNC void unary(void)\n{',before='''
 static void k64_mixed_result(CType *type, int returning);
 static void k64_mixed_va(CType *type, int gp_offset, int align);
@@ -1253,7 +1308,12 @@ static void k64_mixed_va(CType *type, int gp_offset, int align);
                 k64_apply_mode(&type, ad.a.mode);
                 ad.a.mode = inherited_mode;''')
                 s=insert_gen('            if (tcc_state->warn_unsupported)',
-                             before='''            if (!strcmp(get_tok_str(t, NULL), "mode")) {
+                             before='''            if (!strcmp(get_tok_str(t, NULL), "vector_size") ||
+                !strcmp(get_tok_str(t, NULL), "__vector_size__")) {
+                k64_parse_vector(ad);
+                break;
+            }
+            if (!strcmp(get_tok_str(t, NULL), "mode")) {
                 k64_parse_mode(ad);
                 break;
             }
@@ -1539,7 +1599,7 @@ static void k64_atomic_assign(int op, int post);
                             ad1.a.aligned = align;
                     }''')
                 s=insert_gen('    s->asm_label = 0;',
-                             after='\n    s->object_align = s->strict_align = s->initialized = 0;')
+                             after='\n    s->object_align = s->strict_align = s->initialized = s->is_vector = 0;')
                 s=s.replace('                    if (!has_init)\n                        goto no_alloc;',
                             '                    if (!has_init && !ad->realign)\n                        goto no_alloc;')
                 s=s.replace('                    if ((btype.t & VT_EXTERN) || ((type.t & VT_BTYPE) == VT_FUNC) ||',

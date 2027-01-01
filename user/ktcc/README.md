@@ -684,16 +684,24 @@ packed integers, shuffles, streaming transfers and fences. Use
 before calling the optional instructions. Use the unaligned load and
 store forms for buffers without 16-byte alignment.
 
-These headers use 16-byte aligned C records for `__m128`, `__m128i` and
-`__m128d`. Assignment of a 16-byte record aligned to at least 16 bytes
-uses one MOVDQU load and store, including for fields of packed records.
-Keep vector values inside KTCC code. Pass buffers by pointer across
-compiler boundaries. GCC vector arithmetic and the vector calling
-convention of GCC or Clang remain unsupported.
+The headers declare `__m128`, `__m128i` and `__m128d` as 16-byte vectors
+using `__attribute__((vector_size(16)))`. A vector uses one XMM register
+for both halves under the SysV AMD64 ABI, including for callbacks and
+variadic arguments. A record holding two ordinary doubles still uses two
+registers. Unaligned loads and stores keep packed fields usable.
+
+Use scalar indexing, casts between vector types or binary operations
+on matching vectors. Floating point lanes support +, -, * and /.
+Integer lanes support +, -, &, | and ^, with multiplication for 16-bit
+lanes. Other widths of vector, implicit broadcasts and the full GCC
+vector expression language are outside this subset.
 
 `tests/stage2-desktop/check-ktcc-simd.py` compares the guest compiler's
 instruction bytes with fasm2 and all 114 operations with Clang's own
-headers. It compiles Mesa 10.6.0's original `sse_minmax.c`,
+headers. It links KTCC and Clang callers and callees in both directions
+and compares object files produced before and after self-hosting. It
+checks ten vector typedefs from Mesa's OpenCL header and compiles
+Mesa 10.6.0's original `sse_minmax.c`,
 `streaming-load-memcpy.c`, `u_sse.h` and llvmpipe triangle mask helpers
 with small platform headers. It also checks the original FFmpeg 2.8
 Snow SSE2 horizontal transform against the same function compiled

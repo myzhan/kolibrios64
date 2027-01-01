@@ -2,8 +2,8 @@
 #define K64_EMMINTRIN_H
 #include <xmmintrin.h>
 
-typedef struct __attribute__((aligned(16))) { int __lane[4]; } __m128i;
-typedef struct __attribute__((aligned(16))) { double __lane[2]; } __m128d;
+typedef long long __m128i __attribute__((__vector_size__(16)));
+typedef double __m128d __attribute__((__vector_size__(16)));
 
 #define _mm_load_si128(p)     __K64_XLOAD(__m128i,"movdqa",p)
 #define _mm_loadu_si128(p)    __K64_XLOAD(__m128i,"movdqu",p)
@@ -18,8 +18,8 @@ typedef struct __attribute__((aligned(16))) { double __lane[2]; } __m128d;
 
 static __inline__ __m128i _mm_setr_epi32(int a, int b, int c, int d)
 {
-    __m128i v = {{a,b,c,d}};
-    return v;
+    int lanes[4] = {a,b,c,d};
+    return _mm_loadu_si128(lanes);
 }
 #define _mm_set_epi32(d,c,b,a) _mm_setr_epi32(a,b,c,d)
 #define _mm_set1_epi32(a) \

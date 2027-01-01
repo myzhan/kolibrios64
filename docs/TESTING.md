@@ -1166,7 +1166,7 @@ done
 | --- | --- |
 | alignas | 用 Clang 与 KTCC 双向传递高对齐结构体，对照 ELF64 节和对象地址，并用自举编译器验证局部变量、变长数组、重复声明及错误处理。 |
 | atomic | GNU 通用原子操作用指针传入值和输出位置。核对 1、2、4、8 字节传送、结构体、联合体、比较失败回写、邻接保护值和参数单次求值。 |
-| simd | 对照 fasm2 的 485 条指令，核对 XMM 绑定、读写共享、寄存器不足时的内存操作数和失败输出保护。用 Clang 独立编译 114 个 SIMD 接口，比较 128 组输入。加 `--require-upstream` 后必须提供 Mesa 10.6.0 和 FFmpeg 2.8，覆盖字节重排、光栅化掩码、无符号极值、流式复制和水平变换。 |
+| simd | 对照 fasm2 的 485 条指令，核对 XMM 绑定、读写共享、寄存器不足时的内存操作数和失败输出保护。用 Clang 独立编译 114 个 SIMD 接口，比较 128 组输入。KTCC 与 Clang 双向传递 16 字节向量，核对回调、结构体和联合体、寄存器耗尽、可变参数和自举前后对象。加 `--require-upstream` 后必须提供 Mesa 10.6.0 和 FFmpeg 2.8，覆盖原版 OpenCL 头中的 10 个向量类型、字节重排、光栅化掩码、无符号极值、流式复制和水平变换。 |
 | stdatomic | 用 Clang 和 KTCC 编译同一组 C11 调用。检查浮点正负零、NaN 位模式、混合精度运算、比较交换与失败回写。两线程各更新单精度和双精度计数器 10,000 次，并核对整数、指针和锁。另在 KTCC 单测中用完整表达式验证整数原子对象与小数作加减法时的截断顺序。 |
 | mixed | 混合整数和浮点字段、寄存器不足时的整对象栈传递、返回值及变参副本。 |
 | varargs | 对照 Clang 与原版 MenuetLibC，验证寄存器保存区、栈参数和变参访问。 |
@@ -3776,7 +3776,7 @@ python3 -B tools/gen-ktcc-jbig2dec.py --check
 python3 -B tests/stage2-desktop/check-ktcc-libjbig2dec.py --bin-dir build/fasm2
 ```
 
-生成器核对 167108 字节的 `libjbig2dec.a` 和 24 个公开入口。两套客机编译器重建原版库、交叉链接、运行原版算术编码和 Huffman 自测。专项构造 37×29 黑白 MMR 页面，分片输入顺序文件、随机访问文件和分开的全局及页面流，逐页比对 28 页 PBM。测试只用合成数据，见 [终端示例和许可来源](../user/ktcc/README.md#build-and-test-jbig2dec-011)。
+生成器核对 167020 字节的 `libjbig2dec.a` 和 24 个公开入口。两套客机编译器重建原版库、交叉链接、运行原版算术编码和 Huffman 自测。专项构造 37×29 黑白 MMR 页面，分片输入顺序文件、随机访问文件和分开的全局及页面流，逐页比对 28 页 PBM。测试只用合成数据，见 [终端示例和许可来源](../user/ktcc/README.md#build-and-test-jbig2dec-011)。
 
 用 `python3 -B tests/stage2-desktop/check-ktcc-jbig2dec.py --bin-dir build/fasm2` 验证命令行。KTCC 与自举 TinyCC 各自从 `BUILD/JBIG2DEC.RSP` 编译并执行，核对标准输出、文档摘要、单页 PNG 的黑白像素、三页 PBM 的完整字节和分离输入。脚本还验证错误退出、保留已有文件和多页 PNG 失败后的清理。
 
@@ -3795,7 +3795,7 @@ python3 -B tools/gen-ktcc-openjpeg.py --check
 python3 -B tests/stage2-desktop/check-ktcc-openjpeg.py --bin-dir build/fasm2
 ```
 
-第一条命令核对 308734 字节的 `libopenjpeg.a`。第二条用 KTCC 和自举 TinyCC 分别编译并交叉链接，核对 21 个公开入口。宿主 Clang 独立编译原版 C 与时钟适配，交叉验证 79×53 的有符号 12 位灰度 J2K、分为四块的 RGB JP2 和不可逆 9/7 变换的 J2K。原版 `dwt.c` 的两个指针转整数警告来自低四位对齐检查。检查安装库和客机 KTCC 编译产物中的两处 SSE 小波变换入口，以及客机头文件依赖。另一个 TinyCC 前端编译同一份源码的标量路径。示例见 [终端命令](../user/ktcc/README.md#build-and-test-openjpeg-140)。
+第一条命令核对 308606 字节的 `libopenjpeg.a`。第二条用 KTCC 和自举 TinyCC 分别编译并交叉链接，核对 21 个公开入口。宿主 Clang 独立编译原版 C 与时钟适配，交叉验证 79×53 的有符号 12 位灰度 J2K、分为四块的 RGB JP2 和不可逆 9/7 变换的 J2K。原版 `dwt.c` 的两个指针转整数警告来自低四位对齐检查。检查安装库和客机 KTCC 编译产物中的两处 SSE 小波变换入口，以及客机头文件依赖。另一个 TinyCC 前端编译同一份源码的标量路径。示例见 [终端命令](../user/ktcc/README.md#build-and-test-openjpeg-140)。
 
 运行 `python3 -B tests/stage2-desktop/check-ktcc-opjluts.py --bin-dir build/fasm2`，使用两套编译器分别直接编译原版 `t1_generate_luts.c`，再用 `BUILD/OPJLUTS.RSP` 加入可选输出路径。核对标准输出、独占创建、目录缺失和参数错误。两个生成的头文件均与上游 9977 字节的 `t1_luts.h` 完全相同。测试从 `t1.c` 所在目录移除预存表格，交换两个编译器生成的头文件，检查依赖及 ELF64 对象与参考构建的一致性。
 

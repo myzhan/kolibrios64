@@ -173,7 +173,7 @@ ST_FUNC Sym *sym_push2(Sym **ps, int v, int t, long c)
     }
     s = sym_malloc();
     s->asm_label = 0;
-    s->object_align = s->strict_align = s->initialized = 0;
+    s->object_align = s->strict_align = s->initialized = s->is_vector = 0;
     s->v = v;
     s->type.t = t;
     s->type.ref = NULL;
@@ -1695,9 +1695,84 @@ static void check_comparison_pointer_types(SValue *p1, SValue *p2, int op)
 }
 
 /* generic gen_op: handles types problems */
+/* A private aggregate gives vectors the existing address, initialization
+   and copy machinery. Only this tag has AMD64 SSE + SSEUP classification. */
+static int k64_vector(CType *type)
+{
+    return (type->t & VT_BTYPE) == VT_STRUCT && type->ref && type->ref->is_vector;
+}
+
+static CType *k64_element(CType *type)
+{
+    return &type->ref->next->type.ref->type;
+}
+
+static void k64_load_vector(int xmm)
+{
+    vtop->type = char_pointer_type;
+    gaddrof();
+    gv(RC_RAX);
+    o(0x6f0ff3);                  /* movdqu xmm, [rax] */
+    g(xmm << 3);
+}
+
+static void k64_vector_binary(int op)
+{
+    CType result = vtop[-1].type;
+    int prefix, bt, code = 0;
+    if (!k64_vector(&result) || !k64_vector(&vtop->type) ||
+        !is_compatible_types(k64_element(&result), k64_element(&vtop->type)))
+        tcc_error("incompatible vector operands");
+    bt = k64_element(&result)->t & VT_BTYPE;
+    prefix = bt != VT_FLOAT;
+    if (bt == VT_FLOAT || bt == VT_DOUBLE) {
+        switch (op) {
+        case '+': code = 0x58; break;
+        case '-': code = 0x5c; break;
+        case '*': code = 0x59; break;
+        case '/': code = 0x5e; break;
+        }
+    } else {
+        int lane = bt == VT_BYTE ? 0 : bt == VT_SHORT ? 1 : bt == VT_INT ? 2 : 3;
+        switch (op) {
+        case '+': code = lane == 3 ? 0xd4 : 0xfc + lane; break;
+        case '-': code = 0xf8 + lane; break;
+        case '&': code = 0xdb; break;
+        case '|': code = 0xeb; break;
+        case '^': code = 0xef; break;
+        case '*': if (lane == 1) code = 0xd5; break;
+        }
+    }
+    if (!code)
+        tcc_error("unsupported vector operation");
+    result.t &= ~(VT_CONSTANT | VT_VOLATILE | VT_STORAGE);
+    if (!nocode_wanted) {
+        save_regs(0);
+        k64_load_vector(1);
+        vpop();
+        k64_load_vector(0);
+        if (prefix)
+            g(0x66);
+        g(0x0f);
+        g(code);
+        g(0xc1);
+        loc = (loc - 16) & -16;
+        o(0x857f0ff3);            /* movdqu [rbp+loc], xmm0 */
+        gen_le32(loc);
+    } else {
+        vpop();
+    }
+    vpop();
+    vset(&result, VT_LOCAL | VT_LVAL, loc);
+}
+
 ST_FUNC void gen_op(int op)
 {
     vtop[-1].object_align = vtop->object_align = 0;
+    if (k64_vector(&vtop[-1].type) || k64_vector(&vtop->type)) {
+        k64_vector_binary(op);
+        return;
+    }
     int u, t1, t2, bt1, bt2, t;
     CType type1;
 
@@ -1974,6 +2049,8 @@ static void force_charshort_cast(int t)
 static void gen_cast(CType *type)
 {
     vtop->object_align = 0;
+    if ((type->t & VT_BTYPE) != VT_VOID && k64_vector(type) != k64_vector(&vtop->type))
+        tcc_error("invalid vector cast");
     int sbt, dbt, sf, df, c, p;
 
     /* special delayed cast for char/short */
@@ -2329,6 +2406,11 @@ static int compare_types(CType *type1, CType *type2, int unqualified)
         type2 = pointed_type(type2);
         return is_compatible_types(type1, type2);
     } else if (bt1 == VT_STRUCT) {
+
+        if (k64_vector(type1) && k64_vector(type2)) {
+            CType *a = k64_element(type1), *b = k64_element(type2);
+            return !((a->t ^ b->t) & VT_LP64_LONG) && is_compatible_types(a, b);
+        }
         return (type1->ref == type2->ref);
     } else if (bt1 == VT_FUNC) {
         return is_compatible_func(type1, type2);
@@ -2917,11 +2999,48 @@ static void k64_parse_mode(AttributeDef *ad)
     skip(')');
 }
 
+/* Mode zero is unset. Scalar modes use VT_BTYPE + 1. */
+#define K64_VECTOR_MODE 15
+static void k64_parse_vector(AttributeDef *ad)
+{
+    skip('(');
+    if (expr_const() != 16)
+        tcc_error("only 16-byte vectors are supported");
+    skip(')');
+    if (ad->a.mode && ad->a.mode != K64_VECTOR_MODE)
+        tcc_error("conflicting machine modes");
+    ad->a.mode = K64_VECTOR_MODE;
+}
+
 static void k64_apply_mode(CType *type, unsigned mode)
 {
     int src = type->t & VT_BTYPE, dst;
     if (!mode)
         return;
+    if (mode == K64_VECTOR_MODE) {
+        CType tag, lanes = *type;
+        Sym *record;
+        int align, size;
+        if (k64_vector(type))
+            return;
+        if ((type->t & (VT_ARRAY | VT_ATOMIC)) ||
+            (src != VT_BYTE && src != VT_SHORT && src != VT_INT &&
+             src != VT_LLONG && src != VT_FLOAT && src != VT_DOUBLE))
+            tcc_error("invalid vector element type");
+        tag.t = TOK_STRUCT;
+        tag.ref = NULL;
+        record = sym_push(anon_sym++ | SYM_STRUCT, &tag, 16, 16);
+        record->is_vector = 1;
+        lanes.t &= ~(VT_STORAGE | VT_CONSTANT | VT_VOLATILE);
+        size = type_size(&lanes, &align);
+        mk_pointer(&lanes);
+        lanes.t |= VT_ARRAY;
+        lanes.ref->c = 16 / size;
+        record->next = sym_push(SYM_FIELD, &lanes, 0, 0);
+        type->t = (type->t & (VT_STORAGE | VT_CONSTANT | VT_VOLATILE)) | VT_STRUCT;
+        type->ref = record;
+        return;
+    }
     dst = mode - 1;
     if (is_integer_btype(src) && is_integer_btype(dst)) {
         /* DI, pointer and word use LP64 long rank. QI keeps the original
@@ -3087,6 +3206,11 @@ static void parse_attribute(AttributeDef *ad)
             ad->a.func_import = 1;
             break;
         default:
+            if (!strcmp(get_tok_str(t, NULL), "vector_size") ||
+                !strcmp(get_tok_str(t, NULL), "__vector_size__")) {
+                k64_parse_vector(ad);
+                break;
+            }
             if (!strcmp(get_tok_str(t, NULL), "mode")) {
                 k64_parse_mode(ad);
                 break;
@@ -6340,8 +6464,8 @@ static void k64_va_builtin(int op)
         if (bt == VT_BOOL || bt == VT_SHORT || bt == VT_BYTE || bt == VT_FLOAT)
             tcc_error("request the promoted type in __builtin_va_arg");
         kind = classify_x86_64_va_arg(&type);
-        if (kind == 3 || kind == 4) {
-            k64_mixed_va(&type, kind == 3 ? 0 : 8, align);
+        if (kind == 3 || kind == 4 || kind == 5) {
+            k64_mixed_va(&type, kind == 5 ? -1 : kind == 3 ? 0 : 8, align);
             return;
         }
         vpushi(kind);
@@ -7022,6 +7146,13 @@ ST_FUNC void unary(void)
             }
             next();
         } else if (tok == '[') {
+            if (k64_vector(&vtop->type)) {
+                CType element = *k64_element(&vtop->type);
+                element.t |= vtop->type.t & (VT_CONSTANT | VT_VOLATILE);
+                gaddrof();
+                mk_pointer(&element);
+                vtop->type = element;
+            }
             next();
             gexpr();
             gen_op('+');
