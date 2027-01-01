@@ -1,4 +1,14 @@
+; K64 entry and SysV bridges to the shared Unz reader and extractor.
 include '../common/console.inc'
+
+start:
+        cld
+        and     rsp,-16
+        call    miniunz_start
+        mov     edi,eax
+        mov     eax,SYS_EXIT
+        syscall
+        ud2
 
 native_call:
         mov     rax,rdi
@@ -9,211 +19,54 @@ native_call:
         syscall
         ret
 
-start:
-        cld
-        and     rsp,-16
-        call    miniunz_options
-        test    eax,eax
-        js      usage
-        cmp     eax,2
-        je      .parsed
-        mov     edi,eax
-        jmp     terminate
-.parsed:
-        mov     dword [archive_fd],-1
-        mov     byte [output_explicit],1
-        call    zip_open
-        test    eax,eax
-        jz      .open
-        ; As in MiniUnz, try the exact name first, then append .zip.
-        lea     rdi,[archive_path]
-        mov     ecx,PATH_BYTES-4
-        xor     eax,eax
-        repne scasb
-        jne     .invalid
-        mov     dword [rdi-1],'.zip'
-        mov     byte [rdi+3],0
-        call    zip_open
-        test    eax,eax
-        jz      .open
-.invalid:
-        lea     rsi,[bad_archive]
-        jmp     fail
-.open:
-        cmp     byte [list_only],0
-        jne     list_archive
-        call    zip_filter_members
-        test    eax,eax
-        jnz     .missing
-        call    zip_check_output
-        test    eax,eax
-        jnz     .failed
-        call    zip_extract_batch
-        test    eax,eax
-        jnz     .failed
-        jmp     success
-.missing:
-        lea     rsi,[not_found]
-        jmp     fail
-.failed:
-        lea     rsi,[failed]
-        jmp     fail
-
-usage:
-        lea     rsi,[help]
-fail:
-        call    print
-error:
-        mov     edi,1
-        jmp     terminate
-success:
-        xor     edi,edi
-terminate:
-        mov     eax,SYS_EXIT
-        syscall
-        ud2
-
-; Do not send archive control characters to the terminal.
-print_path:
-        lea     rdi,[local_name]
-.copy:
-        lodsb
-        test    al,al
-        jz      .done
-        cmp     al,32
-        jb      .replace
-        cmp     al,127
-        jne     .store
-.replace:
-        mov     al,'?'
-.store:
-        stosb
-        jmp     .copy
-.done:
-        stosb
-        lea     rsi,[local_name]
-print:
-        xor     edx,edx
-.count:
-        cmp     byte [rsi+rdx],0
-        je      .send
-        inc     edx
-        jmp     .count
-.send:
-        test    edx,edx
-        jz      .done
-        mov     edi,CONSOLE_WRITE
-        xor     r10d,r10d
-        mov     eax,SYS_CONSOLE
-        syscall
-        test    rax,rax
-        jle     error
-        add     rsi,rax
-        sub     rdx,rax
-        jmp     .send
-.done:
+; The shared routines use the GUI's register conventions. Preserve the
+; caller's nonvolatile registers and pass a member in RBP to zip_extract.
+mini_open:
+        lea     rax,[zip_open]
+        jmp     mini_invoke
+mini_filter:
+        lea     rax,[zip_filter_members]
+        jmp     mini_invoke
+mini_destination:
+        lea     rax,[zip_check_output]
+        jmp     mini_invoke
+mini_extract:
+        lea     rax,[zip_extract]
+mini_invoke:
+        push    rbp
+        push    rbx
+        push    r12
+        push    r13
+        push    r14
+        push    r15
+        sub     rsp,8
+        mov     rbp,rdi
+        call    rax
+        add     rsp,8
+        pop     r15
+        pop     r14
+        pop     r13
+        pop     r12
+        pop     rbx
+        pop     rbp
         ret
 
-; Called after zip_target has checked the entire decoded name, even in
-; -e mode. Return zero to extract, one to skip, or -1 on failure.
+; zip_extract calls here after zip_target validated every component.
+; R15 points past the destination prefix. RDI points to the final NUL.
+; At this nested call RSP is aligned for the SysV CALL below.
 mini_prepare:
-        mov     byte [replace_this],0
-        cmp     byte [flatten],0
-        je      .keep
-        cmp     byte [rbp+member_dir],0
-        jne     .skip
-        mov     rsi,rdi
-.basename:
-        cmp     rsi,r15
-        jbe     .keep
-        cmp     byte [rsi-1],'/'
-        je      .move
-        dec     rsi
-        jmp     .basename
-.move:
-        mov     rcx,rdi
-        sub     rcx,rsi
-        inc     ecx
-        mov     rdi,r15
-        rep     movsb
-.keep:
-        cmp     byte [rbp+member_dir],0
-        jne     .ok
-        lea     rsi,[target]
-        lea     rdi,[archive_path]
-        call    zip_name_equal
-        test    eax,eax
-        jz      zip_error
-        lea     rdi,[target]
-        lea     rsi,[stat_buffer]
-        mov     eax,SYS_STAT
-        syscall
-        test    rax,rax
-        js      .ok
-        test    byte [stat_buffer+8],0x10
-        jnz     zip_error
-        cmp     byte [overwrite],0
-        jne     .replace
-        lea     rsi,[replace_prompt]
-        call    print
-        lea     rsi,[target]
-        call    print_path
-        lea     rsi,[choices]
-        call    print
-.read:
-        mov     edi,CONSOLE_READ
-        lea     rsi,[answer]
-        mov     edx,1
-        xor     r10d,r10d
-        mov     eax,SYS_CONSOLE
-        syscall
-        cmp     eax,1
-        jne     zip_error
-        mov     al,[answer]
-        cmp     al,27
-        je      zip_error
-        or      al,32
-        cmp     al,'y'
-        je      .yes
-        cmp     al,'n'
-        je      .no
-        cmp     al,'a'
-        jne     .read
-        mov     byte [overwrite],1
-.yes:
-        lea     rsi,[newline]
-        call    print
-.replace:
-        mov     byte [replace_this],1
-.ok:
-        xor     eax,eax
-        ret
-.no:
-        lea     rsi,[newline]
-        call    print
-.skip:
-        mov     eax,1
+        mov     rdx,rdi
+        mov     rsi,r15
+        mov     rdi,rbp
+        call    mini_prepare_target
         ret
 
-mini_committed:
-        lea     rsi,[extracting]
-        call    print
-        lea     rsi,[target]
-        call    print_path
-        lea     rsi,[newline]
-        call    print
-        xor     eax,eax
-        ret
+; Match driver.c to the record shared with Unz and KFar.
+assert PATH_BYTES = 4096
+assert member_packed = 4 & member_size = 8 & member_crc = 12
+assert member_flags = 16 & member_method = 18
+assert member_dir = 26 & member_selected = 27 & member_dos = 29
+assert member_path = 33 + PATH_BYTES & MEMBER_BYTES = 8232
 
-help db 'Usage: miniunz [-exvlo] [-p password] file.zip [member] [-d directory]',10
-     db '-e flatten paths, -x retain paths, -v/-l list, -o overwrite',10,0
-bad_archive db 'MiniUnz: cannot open ZIP archive.',10,0
-failed db 'MiniUnz: extraction failed. Check member, password and destination.',10,0
-not_found db 'MiniUnz: member not found.',10,0
-replace_prompt db 'Replace ',0
-choices db '? [y]es, [n]o, [a]ll: ',0
-extracting db 'Extracting ',0
-newline db 10,0
-
-include 'list.inc'
 include 'core.inc'
+include 'driver.inc'
