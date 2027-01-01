@@ -492,7 +492,11 @@ def check_code(payload, entry, seen, generated):
                      '(* Text.searchScroll *)', '(* Text.mouse *)', 'NavigateDocument* ('))
                 or '(* Lines.ob07 *)' not in vector or 'PROCEDURE SpliceRows(' not in vector):
             raise ValueError(f'{entry}: missing CEdit line index or navigation')
-        for symbol in ('cedit_span', 'cedit_document', 'cedit_search', 'cedit_navigate'):
+        codec = entry.with_name('Codec.ob07.in').read_text()
+        if not all(marker in codec for marker in
+                   ('(* Encodings.InitCP866 *)', '(* RW.input *)', '(* RW.output *)', 'CodecDocument* (')):
+            raise ValueError(f'{entry}: missing CEdit document codec')
+        for symbol in ('cedit_span', 'cedit_document', 'cedit_search', 'cedit_navigate', 'cedit_codec'):
             if (not re.search(rf'(?m)^{symbol}(?:\s*=|:)', core.read_text())
                     or not re.search(rf'(?m)^\s*document_call\s+{symbol}\b', actions.read_text())):
                 raise ValueError(f'{entry}: missing Oberon callback {symbol}')
