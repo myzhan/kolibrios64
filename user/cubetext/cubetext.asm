@@ -11,7 +11,6 @@ TEXT_DYNAMIC_STRIDE = 1
 virtual at 0x100600000
 frame rq 1
 frame_w rd 1
-fps_value rb 24
 align 16
 demo_bss = $
 end virtual
@@ -21,14 +20,6 @@ entry:
         fninit
         and     rsp,-16
         mov     rbx,rdi
-        mov     edi,SYSTEM_WINDOW_PLACE
-        mov     esi,400 or (400 shl 16)
-        mov     edx,100 or (100 shl 16)
-        xor     r10d,r10d
-        mov     eax,SYS_SYSTEM
-        syscall
-        test    rax,rax
-        js      .exit
         set_native_caption caption
         lea     rsi,[demo_initial]
         lea     rdi,[demo_rw]
@@ -38,7 +29,6 @@ entry:
         lea     rsi,[logo]
         mov     edx,logo_end-logo
         call    cube_main
-.exit:
         mov     edi,eax
         mov     eax,SYS_EXIT
         syscall
@@ -68,33 +58,17 @@ show_full:
         syscall
 .end:
         ret
-header_text:
-        mov     [frame],rdi
-        mov     [frame_w],esi
-        mov     eax,edx
-        lea     rdi,[fps_value]
-        call    format_decimal
-        canvas_text 8,2,0xffffff,caption
-        canvas_text 180,2,0xffffff,toggle
-        canvas_text 300,2,0xffffff,fps
-        canvas_text 334,2,0xffffff,fps_value
-        cmp     dword [frame_w],688
-        jb      .end
-        canvas_text 600,2,0xffffff,escape_text
-.end:
-        ret
 caption db 'TinyGL in KolibriOS'
 .end:
         db 0
-toggle db 'F full screen',0
-escape_text db 'ESC - exit',0
-fps db 'FPS:',0
 font = APP_BASE
 include '../common/native-calls.inc'
 include '../common/text.inc'
-include '../common/decimal.inc'
 include 'core.inc'
 logo:
         file 'logio.bmp'
 logo_end:
 assert demo_end <= 0x1007fc000
+assert demo_constructors = demo_constructors_end
+assert logo_end - logo = 39774
+assert $ <= 0x100600000
