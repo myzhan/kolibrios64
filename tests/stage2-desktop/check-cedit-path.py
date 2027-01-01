@@ -25,9 +25,10 @@ def check(work, bin_dir):
     manifest = {p: files[p] for p in (CEDIT, '/PROGRAMS/RUN.BIN')}
     lines = ['one', 'строка', '  three', '\tfour', 'last']
     full = b'a\n' * (160*1024)
+    mouse = 'ab🙂cd\r\nёлка лес!\r\nZ'
     scroll = '\n'.join(f'line {i:02d} '+('abcdef0123456789'*8)[:120] for i in range(1,66)).encode()
     fixtures = {'/DEMO.TXT': BOM + '\r\n'.join(lines).encode(), '/FULL.TXT': full,
-                '/SCROLL.TXT': scroll,
+                '/SCROLL.TXT': scroll, '/DRAG.TXT': scroll, '/MOUSE.TXT': BOM + mouse.encode(),
                 '/OEM.TXT': '  \tЯ\r\nб\r'.encode('cp866').replace(b'\r\n', b'\r')}
     for path, data in fixtures.items():
         source = work / path[1:]
@@ -146,8 +147,65 @@ def check(work, bin_dir):
                     desktop['pixels'](f,[(x-1,634),(x,634),(x+24,634)])==
                     ((216,216,216) if offset else (190,190,190),(144,144,144),(144,144,144)))
 
-        open_file('scroll')
         monitor=desktop['runtime']['monitor']
+
+        def point(row, col):
+            return 199 + 8*(col-1), 177 + 18*(row-1)
+
+        def replace_selection(key, expected):
+            keys(key)
+            save('/MOUSE.TXT', BOM + expected.encode())
+            keys('ctrl-z')
+
+        open_file('mouse')
+        ui.drag(point(2,3),point(1,4))  # Immediately after a four-byte scalar.
+        position(1,4)
+        replace_selection('x',mouse.replace('cd\r\nёл','x'))
+        ui.move(*point(2,2))
+        for state in (1,0,1,0):
+            monitor(ui.art,f'mouse_button {state}')
+            time.sleep(.075)
+        position(2,5)
+        replace_selection('y',mouse.replace('ёлка','y'))
+        ui.click(*point(2,6))
+        position(2,6)
+        monitor(ui.art,'sendkey shift 600')
+        time.sleep(.1)
+        ui.click(*point(2,9))
+        position(2,9)
+        time.sleep(.3)
+        replace_selection('z',mouse.replace('лес','z'))
+        save('/MOUSE.TXT',BOM + mouse.encode())
+        keys('ctrl-w')
+        print('PASS CEdit reverse multiline drag, UTF-8 boundaries, double-click, Shift-click and undo')
+
+        def hold_outside(x, y, row, col):
+            ui.move(*point(1,1))
+            monitor(ui.art,'mouse_button 1')
+            try:
+                time.sleep(.15)
+                ui.move(x,y)
+                position(row,col)
+            finally:
+                monitor(ui.art,'mouse_button 0')
+            time.sleep(.15)
+
+        # The first replacement temporarily increases the widest row.
+        # Use its own tab to preserve the next test's original thumb range.
+        open_file('drag')
+        hold_outside(199,702,65,1)
+        keys('x')
+        save('/DRAG.TXT',b'x'+scroll.splitlines()[-1])
+        keys('ctrl-z','ctrl-home')
+        hold_outside(876,177,1,129)
+        keys('y')
+        save('/DRAG.TXT',b'y'+scroll[scroll.index(b'\n'):])
+        keys('ctrl-z','ctrl-home')
+        save('/DRAG.TXT',scroll)
+        print('PASS CEdit held outside the window scrolls to the last line and last column')
+        keys('ctrl-w')
+
+        open_file('scroll')
         ui.move(400,300)
         monitor(ui.art,'mouse_move 0 0 -1')
         top(4)

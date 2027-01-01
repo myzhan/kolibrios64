@@ -75,10 +75,15 @@ def prepare_codec(proc):
     return constants, codec
 
 
+def click_tolerance(proc):
+    mouse=proc('CEdit','MouseEvent')
+    tolerance=next(line for line in mouse.splitlines() if 'x - firstClickX' in line)
+    return tolerance.strip().removeprefix('IF ').removesuffix(' THEN').replace('U.between','between')
+
+
 def prepare_layout(proc):
     """Use the upstream tab layout to create clickable K64 rectangles."""
     layout=(HERE/'TabLayout.ob07.in').read_text()
-    layout=layout.replace('(* Utils.between *)',proc('Utils','between').replace('between*','between'))
     for name in ('setArea','DblClicked','scroll'):
         source=proc('Tabs',name).replace('* (t:', ' (VAR t:').replace('U.between','between')
         layout=layout.replace('(* Tabs.'+name+' *)',source.replace('t.strings.count','t.count'))
@@ -107,10 +112,39 @@ def prepare_layout(proc):
     draw='\n'.join('            drawTab(t.texts[n],x,width);' if s.strip().startswith('drawTab(') else s
                    for s in draw.splitlines() if not s.strip().startswith(('K.','item := List.')))
     layout=layout.replace('(* Tabs.draw *)',draw)
-    mouse=proc('CEdit','MouseEvent')
-    tolerance=next(line for line in mouse.splitlines() if 'x - firstClickX' in line)
-    tolerance=tolerance.strip().removeprefix('IF ').removesuffix(' THEN').replace('U.between','between')
-    return layout.replace('(* CEdit.MouseEvent *)',tolerance)
+    return layout.replace('(* CEdit.MouseEvent *)',click_tolerance(proc))
+
+
+def prepare_mouse(proc):
+    event=proc('CEdit','MouseEvent')
+    delay=next(line.strip() for line in event.splitlines() if line.strip().startswith('DELAY ='))
+    code=(HERE/'Mouse.ob07.in').read_text()
+    code=code.replace('(* CEdit.MouseEvent delay *)',delay)
+    code=code.replace('(* CEdit.MouseEvent tolerance *)',click_tolerance(proc))
+    click=proc('CEdit','click')
+    click=click[click.index('IF ~shift THEN'):click.index('T.mouse(text, x, y)')+len('T.mouse(text, x, y)')]
+    click=click.replace('T.resetSelect(text)','text.extend := FALSE').replace('T.mouse','mouse')
+    return code.replace('(* CEdit.click *)',click.replace('\n','\n    '))
+
+
+def prepare_select_word(proc):
+    # The left iterator is the boundary just after the preceding scalar.
+    # It can coincide with the start of the row, even on a blank line.
+    word=proc('Text','selectWord')
+    body=word[word.index('    x1 := cursorX'):word.index('    IF x1 < x2 THEN')]
+    body=body.replace('cursorX - 1','cursorX').replace('x1 + 1','x1').replace('    INC(x1);','')
+    body=body.replace('(x1 >= 0)','(x1 > 0) & (Byte(line.data+x1-1) # 10)')
+    body=body.replace('U.isWordChar','isWordChar').replace('Lines.getChar','getChar')
+    body=body.replace('getChar(line, x1)','getChar(line, Previous(line,x1))')
+    body=body.replace('DEC(x1)','x1 := Previous(line,x1)').replace('INC(x2)','x2 := Advance(line,x2)')
+    return '''PROCEDURE selectWord(tab: INTEGER; VAR line: tLine; cursorX: INTEGER);
+VAR x1,x2: INTEGER;
+BEGIN
+    SYSTEM.PUT32(tab+Anchor,cursorX);
+'''+body+'''    IF x1 < x2 THEN
+        SYSTEM.PUT32(tab+Anchor,x1); SYSTEM.PUT32(tab+Caret,x2)
+    END
+END selectWord;'''
 
 
 def prepare_tabs(proc):
@@ -199,7 +233,7 @@ def prepare(path,reference):
         end='END '+name+';'
         return text[begin:text.index(end,begin)+len(end)]
     utils='\n\n'.join(proc('Utils',name).replace(name+'*',name,1)
-                      for name in ('isDigit','isLetter','upper','lower','isWordChar','streq'))
+                      for name in ('isDigit','isLetter','upper','lower','isWordChar','streq','between'))
     # The K64 line uses byte offsets. Stop at LF and advance by whole
     # scalars when an original line operation requests the next WCHAR.
     word=proc('Text','getWordPos').replace('line: tLine','VAR line: tLine')
@@ -289,6 +323,7 @@ END key;'''
     for name,body in [('getLine2',get_line),('visible',visible),('UpDown',editor('UpDown')),
                       ('searchScroll',scroll),('goto',goto),('mouse',mouse),('key',key)]:
         navigation=navigation.replace('(* Text.'+name+' *)',body)
+    navigation=navigation.replace('(* Mouse.ob07.in *)',prepare_mouse(proc))
     labels=(HERE/'Labels.ob07.in').read_text()
     toggle=proc('Text','toggleLabel')
     invert=toggle[toggle.index('text.curLine.label'):toggle.index('END toggleLabel;')].strip()
@@ -310,6 +345,7 @@ END key;'''
     labels=labels.replace('(* Text.gotoLabel *)',jump)
     navigation=navigation.replace('(* Labels.ob07.in *)',labels)
     text=(HERE/'Document.ob07.in').read_text().replace('(* Text.leadingSpaces *)',spaces)
+    text=text.replace('(* Text.selectWord *)',prepare_select_word(proc))
     text=text.replace('(* Search.ob07.in *)',search)
     text=text.replace('(* Vector.ob07.in *)',vector).replace('(* Navigation.ob07.in *)',navigation)
     constants,codec=prepare_codec(proc)

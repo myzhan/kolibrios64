@@ -355,11 +355,75 @@ line_start:
         mov     edx,eax
         mov     esi,2
         jmp     navigate_document
+assert selection_pending = selection_active+4 & selection_tick = selection_active+8
+assert selection_start = selection_active+16 & selection_delay = selection_active+24
+assert selection_first = selection_active+32 & selection_last = selection_active+40
+assert selection_x = selection_active+48 & selection_y = selection_active+52
+assert selection_repeat = selection_active+56
 mouse_document:
-        mov     edx,edi
-        mov     ecx,esi
+        mov     [selection_x],edi
+        mov     [selection_y],esi
+        mov     eax,[selection_match]
+        mov     [selection_pending],eax
+        mov     rax,[tab_tick]
+        mov     [selection_tick],rax
+        mov     edi,SYSTEM_POINTER_CONFIG
+        mov     esi,POINTER_DOUBLE_CLICK
+        mov     rdx,-1
+        mov     eax,SYS_SYSTEM
+        syscall
+        mov     [selection_delay],rax
+        xor     ecx,ecx                 ; first or second press
+        jmp     mouse_sample
+track_document:
+        mov     [selection_tick],r8
+        test    rax,rax
+        js      .outside
+        movzx   edi,ax
+        shr     eax,16
+        mov     esi,eax
+        jmp     .point
+.outside:
+        ; POLL_CLIENT reports -1 outside the window. 37.1 supplies signed
+        ; displayed coordinates without consuming a new click. Convert
+        ; back to the same native canvas grid in a maximized window too.
+        mov     edi,SYSTEM_POINTER_CLIENT
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        js      .cancel
+        mov     r9d,edx
+        movsx   esi,ax
+        sar     eax,16
+        imul    eax,CLIENT_W
+        movzx   ecx,r8w
+        cdq
+        idiv    ecx
+        mov     edi,eax
+        imul    eax,esi,CLIENT_H
+        shr     r8d,16
+        cdq
+        idiv    r8d
+        mov     esi,eax
+        mov     edx,r9d
+.point:
+        sub     edi,GUTTER
+        sub     esi,EDIT_TOP
+        mov     [selection_x],edi
+        mov     [selection_y],esi
+        mov     ecx,2                   ; release
+        test    edx,1
+        jz      mouse_sample
+        dec     ecx                     ; held
+mouse_sample:
+        mov     rbp,[active]
+        lea     rdx,[selection_active]
         mov     esi,3
         jmp     navigate_document
+track_document.cancel:
+        mov     qword [selection_active],0
+        xor     eax,eax
+        ret
 goto_document:
         mov     rdx,rsi
         mov     esi,4

@@ -196,6 +196,18 @@ scroll_v        rd 1
 scroll_hbtn     rd 1
 scroll_vbtn     rd 1
 scroll_last     rd 1
+align 8
+selection_active rd 1
+selection_pending rd 1
+selection_tick   rq 1
+selection_start  rq 1
+selection_delay  rq 1
+selection_first  rd 2
+selection_last   rd 2
+selection_x      rd 1
+selection_y      rd 1
+selection_repeat rd 1
+selection_match  rd 1
 end if
 if defined TEXTEDIT
 align 8
@@ -373,8 +385,9 @@ end if
         mov     esi, 4
 .sleep:
 if ~ defined TEXTEDIT
-        cmp     dword [scroll_axis],0
-        je      .idle
+        mov     eax,[scroll_axis]
+        or      eax,[selection_active]
+        jz      .idle
         mov     esi,1
 .idle:
 end if
@@ -384,6 +397,7 @@ if ~ defined TEXTEDIT
         test    eax, EVENT_KEY or EVENT_FOCUS_LOST
         jz      .focused
         mov     dword [tab_pending],0
+        mov     qword [selection_active],0
         cmp     dword [scroll_axis],0
         je      .focused
         mov     esi,5
@@ -399,6 +413,8 @@ end if
 if defined TEXTEDIT
         test    eax, EVENT_POINTER
 else
+        cmp     dword [selection_active],0
+        jne     .sample
         cmp     dword [scroll_axis],0
         jne     .sample
         test    eax, EVENT_POINTER or EVENT_AUX_POINTER
@@ -414,11 +430,18 @@ if defined TEXTEDIT
 else
         test    edx,POLL_PRESS or POLL_MIDDLE_PRESS
         jnz     .pressed
+        cmp     dword [selection_active],0
+        jne     .selecting
         cmp     dword [scroll_axis],0
         jne     .held
         mov     dword [tab_pending],0
+        mov     dword [selection_pending],0
         jmp     .wait
 .pressed:
+        ; Only a second press routed to the text canvas may reuse this click.
+        mov     ecx,[selection_pending]
+        mov     [selection_match],ecx
+        mov     qword [selection_active],0
         mov     dword [scroll_axis],0
         mov     [tab_xy],eax
         mov     [tab_tick],r8
@@ -430,6 +453,11 @@ end if
         call    handle_click
         jmp     .draw
 if ~ defined TEXTEDIT
+.selecting:
+        call    track_document
+        test    eax,eax
+        jnz     .draw
+        jmp     .wait
 .held:
         mov     esi,5                 ; release also covers leaving the client
         mov     ecx,eax
@@ -454,6 +482,7 @@ if ~ defined TEXTEDIT
         mov     eax,SYS_SYSTEM
         syscall
         mov     dword [tab_pending],0
+        mov     qword [selection_active],0
         cmp     dword [mode],0
         jne     .wait
         cmp     dword [menu],0
@@ -466,6 +495,9 @@ if ~ defined TEXTEDIT
         jmp     .paint
 end if
 .chosen:
+if ~ defined TEXTEDIT
+        mov     qword [selection_active],0
+end if
         lea     rsi, [dialog_path]
         lea     rdi, [name_path]
         mov     ecx, PROCESS_PATH_BYTES - 1

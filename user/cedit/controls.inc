@@ -383,8 +383,6 @@ if defined TEXTEDIT
         jmp     move_to
 else
         sub     edi,GUTTER
-        jns     mouse_document
-        xor     edi,edi
         jmp     mouse_document
 end if
 .menu:

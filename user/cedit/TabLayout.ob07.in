@@ -6,7 +6,6 @@
    handling consult the same records. K64 uses UTF-8 path strings and
    draws one 8-pixel cell per complete scalar. Never truncate a path. *)
 
-(* Utils.between *)
 (* Tabs.setArea *)
 (* Tabs.DblClicked *)
 (* Tabs.scroll *)

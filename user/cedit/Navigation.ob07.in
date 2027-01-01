@@ -85,12 +85,15 @@ BEGIN
 END Indentation;
 
 (* DIV by 3 and 18 normally link an external OB07 runtime helper.
-   Here the dividend never exceeds the height of the client canvas. *)
+   Round toward minus infinity above the first visible row. *)
 PROCEDURE GridOffset(distance, step: INTEGER): INTEGER;
-VAR n: INTEGER;
+VAR n: INTEGER; negative: BOOLEAN;
 BEGIN
+    negative := distance < 0;
+    IF negative THEN distance := step-1-distance END;
     n := 0;
-    WHILE distance >= step DO DEC(distance,step); INC(n) END
+    WHILE distance >= step DO DEC(distance,step); INC(n) END;
+    IF negative THEN n := -n END
     RETURN n
 END GridOffset;
 
@@ -98,6 +101,7 @@ END GridOffset;
 (* Text.searchScroll *)
 (* Text.goto *)
 (* Text.mouse *)
+(* Mouse.ob07.in *)
 (* Text.key *)
 (* Labels.ob07.in *)
 
@@ -115,8 +119,8 @@ BEGIN
 END GoToInput;
 
 (* Commands 33..40 are original CEdit key codes. The rest are private
-   UI requests. x and y are client offsets from the text origin for
-   mouse input, and x is a pointer for activation and Go to line. *)
+   UI requests. For mouse input x points to the capture state and y
+   identifies a press, held button or release. *)
 PROCEDURE [systemv] NavigateDocument* (tab, cmd, x, y, flags, dimensions: INTEGER): INTEGER;
 VAR text: tText; view, result: INTEGER;
 BEGIN
@@ -155,7 +159,7 @@ BEGIN
             ELSE
                 text.cursor.X := Get(view+Column);
                 text.cursor.Y := Get(view+Row);
-                IF cmd = 3 THEN mouse(text,x,y)
+                IF cmd = 3 THEN result := MouseEvent(text,x,y)
                 ELSIF cmd = 4 THEN result := ORD(GoToInput(text,x))
                 ELSIF cmd = 6 THEN result := toggleLabel(text)
                 ELSIF cmd = 7 THEN gotoLabel(text,flags MOD 4 = 0)

@@ -41,6 +41,12 @@ accepts a one-based line number and leaves the caret in place when the
 number is outside the document. A click in a tab cell snaps to its
 nearest edge, choosing the right side at the midpoint.
 
+Drag with the left button to select in either direction, or Shift+click to
+extend the current selection. Hold beyond the text area to scroll toward
+the pointer, including outside the window. Double-click selects a word
+using the same rule as Ctrl+E. On punctuation or whitespace this selects
+the preceding word on the same line, when present.
+
 Use the wheel to browse three lines per step, Shift+wheel to move
 three columns, or a native horizontal wheel for the same horizontal
 motion. Both scrollbars support thumb dragging, track clicks and
@@ -142,10 +148,21 @@ binary search and counts the cells preceding it on that line.
 `Navigation.ob07.in` adapts the original `Text.UpDown`, `getLine2`,
 `goto`, `mouse`, `searchScroll`, viewport adjustment from `SetPos` and
 the page, Home and End branches of `key`. The UI passes the visible grid
-and mouse coordinates to `NavigateDocument`. The assembly layer manages
-path handling and file system calls, tab drawing, search dialogs,
-rendering, key bindings,
-clipboard access and application launch. It steps through visible glyphs
+and mouse samples to `NavigateDocument`. `Mouse.ob07.in` binds the original
+`CEdit.click` branch and `CEdit.MouseEvent` timing and four-pixel
+tolerance to the native press, hold and release phases. The OS supplies
+the double-click interval. The original ten-tick hold delay applies to
+continuous selection. A final movement on release can also complete a
+short drag. Each sample outside the viewport moves at most three rows
+or four columns beyond its nearest edge. The native pointer adapter
+uses signed client coordinates and scales them back to the canvas in
+a maximized window. Focus loss, keyboard input and wheel scrolling
+cancel capture. The adapted `Text.selectWord` uses whole characters
+at both ends of the selection and stops at LF.
+
+The assembly layer manages path handling and file system calls, tab
+drawing, search dialogs, rendering, key bindings, clipboard access and
+application launch. It steps through visible glyphs
 for painting. The separate T_EDIT target retains its assembly editor,
 sparse line index and original navigation.
 

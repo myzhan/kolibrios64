@@ -1,0 +1,68 @@
+(* CEdit.click and MouseEvent, adapted from CEdit.ob07.
+   Copyright 2021-2023 Anton Krotov
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   Capture is private to the active canvas. Positions are signed pixels
+   relative to the text origin, including the area outside the window.
+   The platform supplies the OS double-click interval and 100 Hz ticks. *)
+PROCEDURE MouseEvent(VAR text: tText; state, phase: INTEGER): INTEGER;
+CONST
+    (* CEdit.MouseEvent delay *)
+    Active=0; PendingClick=4; Tick=8; StartTick=16; Interval=24;
+    FirstX=32; FirstY=36; LastX=40; LastY=44; X=48; Y=52; Repeat=56;
+VAR now, time, interval, x, y, firstClickX, firstClickY, age, old: INTEGER;
+    shift, near, moved, outside, repaint: BOOLEAN;
+BEGIN
+    SYSTEM.GET(state+Tick,now);
+    SYSTEM.GET(state+StartTick,time);
+    SYSTEM.GET(state+Interval,interval);
+    x := Get(state+X); y := Get(state+Y);
+    firstClickX := Get(state+FirstX); firstClickY := Get(state+FirstY);
+    near := (* CEdit.MouseEvent tolerance *);
+    age := (now-time) MOD 100000000H;
+    repaint := FALSE;
+    IF phase = 0 THEN
+        shift := text.extend;
+        IF (Get(state+PendingClick) # 0) & near & (age <= interval) THEN
+            SYSTEM.PUT32(state+Active,0);
+            SYSTEM.PUT32(state+PendingClick,0);
+            selectWord(text.tab,text.line,Get(text.tab+Caret));
+            Locate(text);
+            Visible(text)
+        ELSE
+            SYSTEM.PUT32(state+Active,1);
+            SYSTEM.PUT32(state+Repeat,0);
+            SYSTEM.PUT32(state+PendingClick,1);
+            SYSTEM.PUT(state+StartTick,now);
+            SYSTEM.PUT32(state+FirstX,x); SYSTEM.PUT32(state+FirstY,y);
+            SYSTEM.PUT32(state+LastX,x); SYSTEM.PUT32(state+LastY,y);
+            text.extend := TRUE; (* CEdit.click resets the anchor unless Shift is down. *)
+            x := MAX(x,0);
+            (* CEdit.click *)
+        END;
+        repaint := TRUE
+    ELSE
+        moved := (x # Get(state+LastX)) OR (y # Get(state+LastY));
+        outside := (x < 0) OR (x >= text.textsize.X*8) OR
+                   (y < 0) OR (y >= text.textsize.Y*18);
+        IF phase = 2 THEN SYSTEM.PUT32(state+Active,0) END;
+        IF ~near THEN SYSTEM.PUT32(state+PendingClick,0) END;
+        (* Repeat at the edges while held. Accept the final movement
+           even on a short drag, but never repeat a step on release. *)
+        IF ((phase = 1) & (age >= DELAY) & (moved OR (Get(state+Repeat) # 0))) OR
+           ((phase = 2) & moved & (~near OR (Get(state+PendingClick) = 0))) THEN
+            SYSTEM.PUT32(state+LastX,x); SYSTEM.PUT32(state+LastY,y);
+            old := Get(text.tab+Caret);
+            text.extend := TRUE;
+            (* Bound each step even if the pointer is on a second display. *)
+            mouse(text,MAX(-32,MIN(x,text.textsize.X*8+24)),
+                       MAX(-54,MIN(y,text.textsize.Y*18+36)));
+            repaint := old # Get(text.tab+Caret);
+            (* Once the end of the document is reached, stop rescanning
+               long lines until another pointer movement arrives. *)
+            SYSTEM.PUT32(state+Repeat,ORD(outside & repaint));
+            IF repaint THEN SYSTEM.PUT32(state+PendingClick,0) END
+        END
+    END
+    RETURN ORD(repaint)
+END MouseEvent;

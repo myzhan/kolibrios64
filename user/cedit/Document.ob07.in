@@ -388,23 +388,7 @@ BEGIN
     RETURN first
 END WordLeft;
 
-PROCEDURE WordSelect(tab: INTEGER; VAR line: tLine; pos: INTEGER);
-VAR x1,x2: INTEGER;
-BEGIN
-    x1 := pos; x2 := pos;
-    IF (pos < line.length) & isWordChar(getChar(line,pos)) THEN
-        x2 := getWordPos(line,pos)
-    ELSE
-        WHILE (x1 > 0) & (Byte(line.data+x1-1) # 10) &
-              ~isWordChar(getChar(line,Previous(line,x1))) DO x1 := Previous(line,x1) END;
-        x2 := x1
-    END;
-    WHILE (x1 > 0) & isWordChar(getChar(line,Previous(line,x1))) DO x1 := Previous(line,x1) END;
-    IF x1 < x2 THEN
-        SYSTEM.PUT32(tab+Anchor,x1); SYSTEM.PUT32(tab+Caret,x2)
-    ELSE SYSTEM.PUT32(tab+Anchor,pos)
-    END
-END WordSelect;
+(* Text.selectWord *)
 
 PROCEDURE Convert(tab: INTEGER; VAR line: tLine; scratch: INTEGER; up: BOOLEAN): INTEGER;
 VAR a,b,first,last,pos,c,p,i,status: INTEGER; mapped: tMarks;
@@ -581,7 +565,7 @@ BEGIN
     ELSIF cmd = 6 THEN
         IF (pos < line.length) & (Byte(line.data+pos) = 10) THEN result := pos+1
         ELSE result := getWordPos(line,pos) END
-    ELSIF cmd = 7 THEN WordSelect(tab,line,pos)
+    ELSIF cmd = 7 THEN selectWord(tab,line,pos)
     ELSIF cmd = 8 THEN result := Convert(tab,line,a,TRUE)
     ELSIF cmd = 9 THEN result := Convert(tab,line,a,FALSE)
     ELSIF cmd = 10 THEN
