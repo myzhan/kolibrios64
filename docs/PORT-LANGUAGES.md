@@ -11,7 +11,7 @@
 |原版固定目标|数量|K64 代码核查|
 |---|---:|---|
 |C|23|22 项查到 C 主体，MINIUNZ 仍有较多手写汇编参与应用功能。未找到整项仅用手写汇编的案例|
-|C++ 主体|10|9 项调用 C++ 编译代码，GRAPH 改写成汇编|
+|C++ 主体|10|10 项均调用 C++ 编译代码。系统 GRAPH 的窗口与绘图仍用汇编|
 |C 和 C++ 混合|1|DGen 用混合编译产物 core.dat|
 |C--|30|均引入生成代码。WEBVIEW、DL、MBLOCKS、SYSPANEL 有手写汇编参与|
 |Oberon-07|2|FB2READ 改写成汇编，CEDIT 部分改写|
@@ -59,8 +59,8 @@
 
 |范围|上游和当前实现|
 |---|---|
-|完整汇编改写|原 `programs/other/graph` 的 C++ 主体加少量汇编，在 [系统 GRAPH](../user/graph/graph.asm) 中用手写汇编解析、求值和绘图。原 `programs/other/fb2reader/SRC/FB2READ.ob07` 在 [FB2READ](../user/fb2read) 中用汇编实现解析、排版、链接和历史记录|
-|部分改写|[CEDIT](../user/cedit) 从 Blocks.ob07 生成 blocks.inc，文档、编辑和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
+|完整汇编改写|原 `programs/other/fb2reader/SRC/FB2READ.ob07` 在 [FB2READ](../user/fb2read) 中用汇编实现解析、排版、链接和历史记录|
+|部分改写|[系统 GRAPH](../user/graph/k64/app.cpp) 用 C++ 编译原版解析器、数字转换和插值，窗口、文件读取和绘图仍用汇编。[CEDIT](../user/cedit) 从 Blocks.ob07 生成 blocks.inc，文档、编辑和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
 |编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 的原版 C++ 后端只生成旧目标格式，K64 原生模式仍用 C。额外的 `/PROGRAMS/XDPK.BIN` 仍是 C 兼容前端。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
 |其他改语言实现|BLOCKS、CUBETEXT、CUBELINE、LIFE2、IMGVIEW 从 C++ 转为 C。LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
 |驱动|原 `drivers/sensors/k10temp` 和 `drivers/sensors/coretmp/coretemp.c` 的对应功能在 [K10TEMP](../kernel/drivers/sensors/k10temp.inc) 和 [CoreTemp](../kernel/drivers/sensors/coretemp.inc) 中用汇编实现。后者编入内核。示例 test_drv 从 Oberon 改为汇编。ACPINFO 是快照诊断程序，与原 acpi.dll 驱动分开统计|

@@ -222,7 +222,7 @@ build/user-glu2/glu2.bin,programs/develop/libraries/TinyGL/asm_fork/examples/tes
 build/user-gmon/gmon.bin,programs/system/gmon/gmon,ASM,includes C,user/gmon/gmon.asm,user/gmon/core.inc,/PROGRAMS/GMON.BIN /SYS/GMON
 build/user-goexample/goexample.bin,,Go,Go,user/goexample/goexample.asm,user/goexample/core.inc,/KOLIBRIOS/DEVELOP/GOLANG/EXAMPLE/EXAMPLE.KEX /PROGRAMS/GOEXAMPLE.BIN
 build/user-gomoku/gomoku.bin,programs/games/gomoku/gomoku,ASM,,user/gomoku/gomoku.asm,,/PROGRAMS/GOMOKU.BIN /SYS/GAMES/GOMOKU
-build/user-graph/graph.bin,programs/other/graph/graph,C++/ASM,ASM,user/graph/graph.asm,,/PROGRAMS/GRAPH.BIN /SYS/GRAPH
+build/user-graph/graph.bin,programs/other/graph/graph,C++/ASM,C++/ASM,user/graph/graph.asm,user/graph/graph-cpp.inc,/PROGRAMS/GRAPH.BIN /SYS/GRAPH
 build/user-graph/tcc.bin,programs/other/graph/branches/tcc_current/graph,C,C,user/graph/tcc.asm,user/graph/tcc.asm user/graph/tcc.inc,/KOLIBRIOS/UTILS/GRAPH
 build/user-h2d2b/h2d2b.bin,programs/develop/h2d2b/h2d2b,ASM,,user/h2d2b/h2d2b.asm,,/PROGRAMS/H2D2B.BIN /SYS/DEVELOP/H2D2B
 build/user-ha/ha.bin,programs/other/ha/HA,ASM,includes C,user/ha/ha.asm,user/ha/core.inc,/PROGRAMS/HA.BIN /SYS/@HA

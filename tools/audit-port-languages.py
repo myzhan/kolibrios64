@@ -28,7 +28,7 @@ BODY = dict(tinycc='tinycc.inc', i386='i386.inc', opjluts='opjluts.inc',
             libmaker='tiny_libmaker.inc', c_drv='c_drv.inc', gcc='gcc.inc', kmatrix='native.inc', shell='native.inc', tcc='tcc.inc',
             impdef='tiny_impdef.inc', qrtool='ui.inc', kpack='encode.inc',
             kpackl='encode.inc', dgen='core.dat', cedit='blocks.inc',
-            cmd='native.inc', skincfg='decode.inc', skinsel='decode.inc')
+            cmd='native.inc', graph='graph-cpp.inc', skincfg='decode.inc', skinsel='decode.inc')
 BODY.update({'2048': 'game.inc', 'bomber': 'platform.inc', 'binary': 'binary.inc',
              'hang': 'hang.inc', 'puzzle': 'puzzle.inc', 'classic': 'classic-core.inc',
              'kiv': 'tiff.inc', 'fasm': 'ui.inc', 't_edit': 'syntax.inc', 'zsea': 'bmp.inc',
@@ -44,7 +44,7 @@ MIXED = set('miniunz mblocks dl syspanel webview'.split())
 SPECIAL = {
     'drv_test': ('C', 'C'), 'ob07': ('Oberon-07', 'Oberon-07'),
     'x64': ('Pascal', 'Pascal'), 'sqlite': ('C', 'C'),
-    'graph': ('C++/ASM', 'ASM'), 'fb2read': ('Oberon-07', 'ASM'),
+    'graph': ('C++/ASM', 'C++/ASM'), 'fb2read': ('Oberon-07', 'ASM'),
     'cedit': ('Oberon-07', 'Oberon-07+ASM'), 'table': ('C++', 'C++'),
     'cmm_compiler': ('C++', 'C++/C'), 'kterm': ('?', 'C'),
     'dgen': ('C/C++', 'C/C++'), 'pe2kos': ('C++', 'C++'),
@@ -175,6 +175,7 @@ CALLS = {
     'weather': ('weather.asm', 'core.inc', 'weather_main'),
     '2048': ('2048.asm', 'game.inc', 'main'),
     'passwordgen': ('passwordgen.asm', 'core.inc', 'main'),
+    'graph': ('graph.asm', 'graph-cpp.inc', 'graph_load'),
     'tcc': ('tcc.asm', 'tcc.inc', 'graph_start'),
     'fontconv': ('fontconv.asm', 'core.inc', 'fontconv_start'),
     'miniunz': ('main.inc', 'driver.inc', 'miniunz_start'),
@@ -332,6 +333,15 @@ def check_code(payload, entry, seen, generated):
             if ("stock.index('while(1)'" not in generator or '#include "events.c"' not in generator
                     or 'weather_event(' not in (entry.parent/'events.c').read_text()):
                 raise ValueError('Weather lost the original C event loop or K64 dispatch')
+        if name == 'graph':
+            symbols.append('graph_evaluate')
+            source = (entry.parent/'k64/app.cpp').read_text()
+            plot = entry.with_name('plot.inc')
+            if plot not in seen or not re.search(r'(?m)^\s*call\s+graph_evaluate\b', plot.read_text()):
+                raise ValueError('GRAPH sampling loop lost the C++ evaluator')
+            for unit in ('parser.cpp','func.cpp','hello.cpp'):
+                if not (entry.parent/'upstream'/unit).is_file() or f'#include "{unit}"' not in source:
+                    raise ValueError(f'GRAPH missing original C++ source {unit}')
         if name == 'miniunz':
             symbols.extend(['do_list', 'do_extract', 'do_extract_onefile', 'mini_open',
                             'unzlocal_DosDateToTmuDate', 'strcmpcasenosensitive_internal'])
@@ -352,6 +362,11 @@ def generated_native(path):
 
 
 def report(upstream):
+    if upstream:
+        for source in Path('user/graph/upstream').glob('*'):
+            original = upstream/'programs/other/graph'/source.name
+            if original.read_bytes()!=source.read_bytes():
+                raise ValueError(f'GRAPH source differs from {original}')
     manifest = json.loads(Path('user/desktop-manifest.json').read_text())
     aliases = defaultdict(list)
     for path, payload in manifest.items():
