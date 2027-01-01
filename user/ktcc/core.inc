@@ -56476,8 +56476,8 @@ ktcc_LBB429_12:
 ktcc_LBB429_15:
         sub rbx, rax
         jl ktcc_LBB429_68
-        cmp rbx, 1048576
-        jge ktcc_LBB429_68
+        cmp rbx, 67108864
+        jae ktcc_LBB429_68
         mov rdi, r13
         call xp_take
         inc r15

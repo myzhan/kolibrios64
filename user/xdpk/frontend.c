@@ -453,7 +453,7 @@ static XPType *xp_read_type(void) {
                     if(!low.known || !high.known) xp_error("constant bounds expected");
                     lo[dims]=low.value; hi[dims]=high.value;
                 }
-                if(hi[dims]<lo[dims] || hi[dims]-lo[dims]>=1048576) xp_error("invalid array bounds");
+                if(hi[dims]<lo[dims] || (unsigned long)hi[dims]-(unsigned long)lo[dims]>=KT_OBJECT_LIMIT) xp_error("invalid array bounds");
                 dims++;
             } while(xp_take(","));
             xp_need("]");
