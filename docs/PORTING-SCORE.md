@@ -70,11 +70,11 @@
 
 在本地 QEMU 测试用 FAT32 盘上，按原版路径读回的 243 个文件均与构建产物逐字节一致。241 个应用路径检查原生程序头和入口范围，两个 BIOS 引导文件检查实模式交接代码。此项不验证进程启动、动态导入、交互操作或行为一致性。CI 的 `original-paths` 检查固定映射和当次构建产物。可用 `python3 tools/compare-program-paths.py --check-map docs/PROGRAM-PATHS.csv --ramdisk build/fs-v1/disk-desktop.img` 复核。更新原版或安装路径时，用 `--reference-map docs/PROGRAM-PATHS.csv` 导出后审查差异。
 
-清单含 513 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 42 份出现这些入口名称的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。测试中的函数定义也可能被匹配。出现调用语法无法证明分支执行或结果正确。
+清单含 515 份不同的应用程序产物，36/36 个桌面快捷方式找到目标。运行 `python3 tools/compare-program-paths.py --fasm-targets --unmatched` 查看路径与名称差异。[KTCC 入口对照表](KTCC-API-REFERENCES.csv)列出 130 个入口、18 个安装头文件和 42 份出现这些入口名称的 C 测试源码。与 `50772df` 相比，直接引用从 109 项增至 130 项。运行 `python3 tools/compare-ktcc-api.py --reference-map docs/KTCC-API-REFERENCES.csv --unmatched` 可刷新表格并列出未匹配的入口。脚本扫描 `tests/stage2-desktop/*.c`，跳过注释和字符串，未统计 Python 生成的 C 代码、汇编调用和间接调用。测试中的函数定义也可能被匹配。出现调用语法无法证明分支执行或结果正确。
 
 原版发布脚本另有 51 条开发目录的显式文件路径，开发盘 51/51 逐字节读回成功。其中 28 条与 243 项清单重复。此项不展开目录通配符，不计入功能通过数。
 
-[SDK 专项](../tests/stage2-desktop/check-ktcc-sdk-exports.py)在客机解析 11 份原版定义文件的全部 1,095 个引用。同一名称在不同库分别计数。10 个库已有逐项调用或读取记录和断言，共 347/1,095 项（31.7%），其中函数 332 项，数据 15 项。余下 748 项来自 mbedTLS，已有自检和 TLS 通信样例，待逐项核对。记录一次成功调用不代表参数组合和错误路径已全部覆盖。
+[SDK 专项](../tests/stage2-desktop/check-ktcc-sdk-exports.py)在客机解析 11 份原版定义文件的全部 1,095 个引用。同一名称在不同库分别计数。10 个库的导出已有逐项执行记录。加上 mbedTLS 的 220 项，共 567/1,095 项（51.8%），其中函数 550 项，数据 17 项。余下 528 项均来自 mbedTLS。记录一次成功调用不代表参数组合和错误路径已全部覆盖。
 
 | 原版定义文件 | 已核对 | 专项证据 |
 | --- | ---: | --- |
@@ -84,6 +84,7 @@
 | dialog、msgbox | 8/8、3/3 | [对话框、回调、取消与版本](../tests/stage2-desktop/check-ktcc-dialog-imports.py) |
 | http | 10/10 | [两种链接方式及本地收发](../tests/stage2-desktop/check-ktcc-http.py) |
 | network、ini、rasterworks、img | 4/4、10/10、4/4、18/18 | [导出表与调用日志](../tests/stage2-desktop/check-ktcc-sdk-exports.py) |
+| mbedTLS | 220/748 | [安装头文件、库自检、平台、ASN.1、X.509、TLS 和 DTLS](../tests/stage2-desktop/check-ktcc-mbedtls-exports.py) |
 
 
 ### 原版 C 源码直接编译

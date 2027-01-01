@@ -5,7 +5,7 @@
 
 ## 统计边界
 
-[安装产物清单](PORT-LANGUAGES.csv)有 1,071 条安装路径，按构建产物合并为 597 项，含 513 个应用、46 个动态模块、24 个静态库、4 个目标文件、7 个独立驱动和 3 个 BIOS 文件。
+[安装产物清单](PORT-LANGUAGES.csv)有 1,073 条安装路径，按构建产物合并为 599 项，含 515 个应用、46 个动态模块、24 个静态库、4 个目标文件、7 个独立驱动和 3 个 BIOS 文件。
 [原版固定路径表](PROGRAM-PATHS.csv)占其中 243 项，含 241 个应用和两个加载器。其余项目含额外工具、示例、同名实现和 K64 新增程序。清单不含未打包源码树和编入内核的所有驱动。
 
 |原版固定目标|数量|K64 代码核查|
@@ -35,6 +35,8 @@
 
 ## 本轮恢复的编译器和工具
 
+* [KTCC Mbed TLS](../user/ktcc/README.md#mbed-tls-compatibility-library) 的 gen_entropy 和 gen_random_ctr_drbg 直接编译原版 C，ssl_client1 保留原件并用 C 适配静态链接、输入和证书校验。tlsloop 是 K64 新增的 C 示例。四项经 KTCC 生成 x86-64 程序，再用 fasm2 装配。双端重建验证覆盖新装的两个程序。
+
 * [XD Pascal](../user/xdpk/README.md) 的 `/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX` 和 `/SYS/DEVELOP/XDPK` 均由 Pascal 编译器自举产生，使用原生 x86-64 后端。原版 i386 编译器源码和对应单元单独保留。
 * [C--](../user/cmm_compiler/README.md) 原版路径内置 20 个上游 C++ 编译单元构建的 x86-64 编译器。`/B32`、`/MEOS`、`/COFF` 选择原版后端。默认 K64 输出沿用 C 前端和 KTCC。
 * [TABLE](../user/table) 用 C++17 编译原版 parser.cpp 的适配副本。表格、窗口、文件读写和扩展公式仍有 K64 专用实现。这里只核查构建。
@@ -61,4 +63,4 @@ python3 -B tools/audit-port-languages.py --upstream ../kolibrios
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
 ```
 
-CI 不依赖完整上游目录，检查清单、已登记的编译输入和已恢复程序的入口调用。第一条命令还对原汇编目标复核 Tup 规则。第二条检查 SDK 源码，当前 253 个 C 文件和 143 个头文件中 395 份与上游完全一致，Weather 一处注释脱敏。更新安装映射时，在审核源语言和生成器后用 `--write` 刷新安装清单，并检查差异。此检查不运行应用，不能自动判定任意新实现的原语言。
+CI 不依赖完整上游目录，检查清单、已登记的编译输入和已恢复程序的入口调用。第一条命令还对原汇编目标复核 Tup 规则，并对照 kos_mbedtls 的三个原版 C 示例文件。第二条检查 SDK 源码，当前 253 个 C 文件和 143 个头文件中 395 份与上游完全一致，Weather 一处注释脱敏。更新安装映射时，在审核源语言和生成器后用 `--write` 刷新安装清单，并检查差异。此检查不运行应用，不能自动判定任意新实现的原语言。

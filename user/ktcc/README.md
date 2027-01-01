@@ -2054,15 +2054,39 @@ not been assessed for production network use.
 tcc /kolibrios/develop/tcc/mbedtls/tlsloop.c -lmbedtls -o /tls.bin
 term --exec /tls.bin
 term --exec /kolibrios/develop/tcc/mbedtls/gen_entropy.bin /sample.dat
+term --exec /kolibrios/develop/tcc/mbedtls/gen_random_ctr_drbg.bin /random.dat
+tcc /kolibrios/develop/tcc/mbedtls/ssl_client1.c -lmbedtls -lnetwork -o /s.bin
+term --exec /s.bin /ca.pem
 ```
 
 The first example performs a local TLS 1.2 handshake and exchanges
-messages in memory. The second writes 48 KiB to the specified file.
-Choose a new file because the program truncates an existing file.
-Both require RDRAND. In QEMU use `-cpu qemu64,+popcnt,+rdrand`.
+messages in memory. The two original generator examples write 48 KiB
+and 768 KiB respectively. Choose new output names as both programs
+truncate existing files. These examples require RDRAND. In QEMU use
+`-cpu qemu64,+popcnt,+rdrand`.
+
+The original `ssl_client1.c` is in [upstream](mbedtls/upstream/ssl_client1.c).
+The [native C adaptation](mbedtls/ssl_client1.c) links the SDK statically
+and requires peer certificate and hostname verification. Supply the PEM
+trust file as the first argument (default `/ca.pem`, limit 4 MiB). Enter
+host, request path beginning with /, and port at the prompts. Alternatively
+supply all four arguments together. There is no bundled public trust store.
+The [guest check](../../tests/stage2-desktop/check-ktcc-tls-client.py)
+generates a temporary local test certificate and also checks rejection of
+an unrelated trust file. It uses the host's OpenSSL command and Python TLS
+library, with a loopback listener.
+
 For socket clients, link with `-lmbedtls -lnetwork` after the C inputs.
 Use the installed configuration headers with this static library.
 The portable build uses 32-bit MPI limbs and software AES.
+`<mbedtls/platform.h>` declares `mbedtls_init`. The legacy PadLock entry
+points use portable code. The K64 ASN.1 integer writer emits the minimal
+signed DER representation of a C int. The 2.16.6 integer reader accepts
+only nonnegative values.
+
+Run `python3 tools/gen-ktcc-mbedtls.py --check` to compare the adapted
+sources, 79 compiled units in the archive and all four example programs
+against the checked-in inputs for fasm2.
 
 ## Startup objects
 
