@@ -12019,3 +12019,15 @@ LLVM 18 和 fasm2 独立构建的三个应用与 UDCLI 均逐字节相符。普�
 [KPM](../user/kpm/README.md) 重新使用原版 C 参数表、列表逻辑和 C++ 包集合读取函数。六个上游文件逐字节一致，语言审计检查 C 和 C++ 之间的调用。XML 读取经平台适配，仍为离线只读。未运行普通应用。515 个应用中 481 个有原版语言证据，已确认纯 C 来源的 71 个均含 C 主体。原版语言未确认的 34 个继续单列。
 
 [验收表](PORTING-SCORE.md) 更新至完整通过的 `68aebb26`，928/928 项。当前工具链 9/10，SDK 导出接口调用证据仍为 1,027/1,095。总计 36/50，缺少新真机证据的项目沿用上次记录。
+
+## 1443. XD Pascal 大程序、i386 调试文件、SOLITAIRE 与 BEAT 构建
+
+[XD Pascal](../user/xdpk/README.md) 的原版入口和 `/PROGRAMS/XDPK.BIN` 现在都使用 Pascal 自举编译器。C 兼容前端单列为 `xdpkc`。显式声明 `{$APPTYPE CONSOLE}` 的程序从桌面启动时自动连接 TERM。编译器按需增长代码、初始化数据和重定位表，种子声明的全局数据由 10,644,754 字节降至 5,817,790 字节。该数值不含按需分配的堆内存。
+
+超过 2 MiB 的输出自动采用内核的分段格式，也可指定 `-segments`。完整文件上限为 64 MiB。代码从 0x400000800 开始，初始化数据由加载器映射到不可执行的可写段。全局数据与路径缓冲区合计超过 256 MiB 时使用堆。客机 [32 条链接命令](../tests/stage2-desktop/check-xdpk-native-link.py) 通过，覆盖代码及初始化数据分别超过 2 MiB 的两个程序、257 MiB 数组首尾读写、64 位调试地址、智能链接、自举与 i386 目标。另验证桌面自动打开终端、两轮 Pascal 自举产物一致、两种布局下的双向 SysV 调用和回调、C 兼容前端及原版交叉编译。未测试 64 MiB 文件上限处的所有组合。
+
+[OBJCOPY 和 STRIP](../user/objcopy/README.md) 补齐 i386 ELF32 链接镜像分离调试。Kobra 完整源码与默认样本各通过 119 条命令，AMD64 回归 77 条。LLVM 18 经 GNU 调试链接查回文件和行号。完整 Kobra 的 ELF 从 33,820 字节缩至 8,988 字节，转换成 MENUET01 后 4,416 字节与原件相同，未运行 i386 程序。
+
+[SOLITAIRE](../user/solitaire/README.md) 从原版 C++ 提取建表、发牌及移牌实现，使用 C++ 窗口和 fasm2 入口，移除先前 C-- 版本。四份上游文件和生成代码调用链通过静态检查。原控制台交互适配为图形窗口，额外牌局文件只接受原布局。SOLITARE 是另一个程序。普通应用未在客机中运行。
+
+[60950bbc 的 Actions](https://github.com/myzhan/kolibrios64/actions/runs/53134913348) 在构建 BEAT 时找不到 PlayNote 的 draw_text。现将[PCM 代码](../user/playnote/sample.c)单独编译给 BEAT，PlayNote 保留完整 C 入口。两者分别通过 fasm2。Shell 的 list、files 和 editor 三个宿主模型也已通过。完整 `K64_NATIVE_TEST=1 ./build_fasm2.sh --no-image` 通过，开发盘读回 3,096 个文件、860 个导入、243/243 固定路径、51/51 显式开发文件和 36/36 快捷方式。语言审计覆盖 599 个产物、1,074 个安装路径。本轮未制作真机镜像。工具链验收维持 9/10，整体 36/50。
