@@ -98,7 +98,7 @@ build/user-clipview/clipview.bin,programs/cmm/clipview/clipview.com,C--,C--,user
 build/user-cmd/cmd.bin,,,,user/cmd/cmd.asm,user/shell/native.inc,/PROGRAMS/CMD.BIN
 build/user-cmm_array/cmm_array.bin,,,compiler output,user/cmm_array/cmm_array.asm,user/cmm_array/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/ARRAY /PROGRAMS/ARRAY.BIN
 build/user-cmm_collections/cmm_collections.bin,,,compiler output,user/cmm_collections/cmm_collections.asm,user/cmm_collections/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/COLLECTIONS /PROGRAMS/COLLECTIONS.BIN
-build/user-cmm_compiler/cmm_compiler.bin,programs/develop/cmm/cmm,C++,C,user/cmm_compiler/cmm_compiler.asm,user/ktcc/core.inc,/KOLIBRIOS/DEVELOP/C--/C-- /PROGRAMS/CMM.BIN
+build/user-cmm_compiler/cmm_compiler.bin,programs/develop/cmm/cmm,C++,C++/C,user/cmm_compiler/cmm_compiler.asm,user/cmm_compiler/sphinx.inc user/cmm_compiler/target.inc user/ktcc/core.inc,/KOLIBRIOS/DEVELOP/C--/C-- /PROGRAMS/CMM.BIN
 build/user-cmm_console/cmm_console.bin,,,compiler output,user/cmm_console/cmm_console.asm,user/cmm_console/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/CONSOLE /PROGRAMS/CONSOLE.BIN
 build/user-cmm_info/cmm_info.bin,,,compiler output,user/cmm_info/cmm_info.asm,user/cmm_info/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/INFO /PROGRAMS/INFO.BIN
 build/user-cmm_math/cmm_math.bin,,,compiler output,user/cmm_math/cmm_math.asm,user/cmm_math/core.inc,/KOLIBRIOS/DEVELOP/C--/EXAMPLES/MATH /PROGRAMS/MATH.BIN
@@ -521,7 +521,7 @@ build/user-syspanel/syspanel.bin,programs/cmm/misc/software_widget.com,C--,C--+A
 build/user-sysxtree/sysxtree.bin,,,compiler output,user/sysxtree/sysxtree.asm,user/sysxtree/sysxtree.inc,/PROGRAMS/SYSXTREE.BIN /SYS/SYSXTREE
 build/user-t2fasm/t2fasm.bin,,C++,C++,user/t2fasm/t2fasm.asm,user/t2fasm/core.inc,/PROGRAMS/T2FASM.BIN /SYS/DEVELOP/T2FASM /SYS/T2FASM
 build/user-t_edit/t_edit.bin,programs/other/t_edit/t_edit,ASM,includes C,user/t_edit/t_edit.asm,user/cedit/blocks.inc user/t_edit/syntax.inc,/KOLIBRIOS/UTILS/TEDIT/T_EDIT /PROGRAMS/T_EDIT.BIN
-build/user-table/table.bin,programs/other/table/table,C++,C,user/table/table.asm,user/table/core.inc,/PROGRAMS/TABLE.BIN /SYS/TABLE
+build/user-table/table.bin,programs/other/table/table,C++,C++,user/table/table.asm,user/table/core.inc,/PROGRAMS/TABLE.BIN /SYS/TABLE
 build/user-tanks/tanks.bin,programs/games/tanks/tanks,ASM,,user/tanks/tanks.asm,user/tanks/game.inc,/PROGRAMS/TANKS.BIN /SYS/GAMES/TANKS
 build/user-taskbar/taskbar.bin,programs/system/taskbar/TASKBAR,ASM,C--,user/taskbar/taskbar.asm,user/taskbar/core.inc,/PROGRAMS/TASKBAR.BIN /SYS/@TASKBAR
 build/user-tcpserv/tcpserv.bin,,,,user/tcpserv/tcpserv.asm,,/PROGRAMS/TCPSERV.BIN

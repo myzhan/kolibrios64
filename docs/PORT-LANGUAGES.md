@@ -11,12 +11,12 @@
 |原版固定目标|数量|K64 代码核查|
 |---|---:|---|
 |C|23|19 项查到 C 主体，另 4 项有较多手写汇编参与应用功能。未找到整项仅用手写汇编的案例|
-|C++ 主体|10|8 项调用编译代码，GRAPH 改写成汇编，TABLE 改为 C|
+|C++ 主体|10|9 项调用 C++ 编译代码，GRAPH 改写成汇编|
 |C 和 C++ 混合|1|DGen 用混合编译产物 core.dat|
 |C--|30|均引入生成代码。WEBVIEW、DL、MBLOCKS、SYSPANEL 有手写汇编参与|
 |Oberon-07|2|FB2READ 改写成汇编，CEDIT 部分改写|
 |汇编构建|175|51 项引入 C 代码，另 2 项使用 C--。其余 122 项未标注 K64 主体语言|
-|子模块|2|C-- 编译器固定的子模块版本使用 C++，现用 C。KTERM 在 K64 用 C，未从当前上游子模块确认原版语言|
+|子模块|2|C-- 编译器已接入子模块原版 C++，K64 原生后端仍用 C。KTERM 在 K64 用 C，未从当前上游子模块确认原版语言|
 
 表中的 C 主体允许有平台适配，不能据此推断与原版逐字节相同。C-- 工程也用 `.c` 后缀，按构建规则区分。
 编译器输出的 `.inc`、启动入口和手写的应用逻辑分别检查。
@@ -35,6 +35,8 @@
 
 ## 本轮恢复的编译器和工具
 
+* [C--](../user/cmm_compiler/README.md) 原版路径内置 20 个上游 C++ 编译单元构建的 x86-64 编译器。`/B32`、`/MEOS`、`/COFF` 选择原版后端。默认 K64 输出沿用 C 前端和 KTCC。
+* [TABLE](../user/table) 用 C++17 编译原版 parser.cpp 的适配副本。表格、窗口、文件读写和扩展公式仍有 K64 专用实现。这里只核查构建。
 * [T2FASM](../user/t2fasm/README.md) 用 C++17 编译原版 t2fasm.cpp 的临时副本，语法与边界修正单独维护。C 运行库和 fasm2 入口负责平台适配。
 * [SPEDUMP](../user/spedump) 保留 Delphi 原件及文件结构定义，解析和调用逻辑用 XD Pascal 适配 64 位环境。客机重建的 Pascal 载荷与安装版仅入口偏移字段不同，另有 fasm2 终端启动段。
 * [TinyCC](../user/ktcc/README.md) 的 x86-64 编译器和 i386 交叉编译器均由原 C 源码配合 K64 适配层生成。OPJLUTS 从原版 t1_generate_luts.c 编译。预装 Tiny Libmaker 使用适配过的 C 版本，原版仍可通过 SDK 配方单独编译。
@@ -45,8 +47,8 @@
 |---|---|
 |完整汇编改写|原 `programs/other/graph` 的 C++ 主体加少量汇编，在 [系统 GRAPH](../user/graph/graph.asm) 中用手写汇编解析、求值和绘图。原 `programs/other/fb2reader/SRC/FB2READ.ob07` 在 [FB2READ](../user/fb2read) 中用汇编实现解析、排版、链接和历史记录|
 |部分改写|[CEDIT](../user/cedit) 从 Blocks.ob07 生成 blocks.inc，文档、编辑和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
-|编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 原版为 C++。XDPK 的预装入口从 Pascal 改为 C，另有 Pascal 构建的 X64.KEX。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
-|其他改语言实现|TABLE、BLOCKS、CUBETEXT、CUBELINE、LIFE2、IMGVIEW 从 C++ 转为 C。LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
+|编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 的原版 C++ 后端只生成旧目标格式，K64 原生模式仍用 C。XDPK 的预装入口从 Pascal 改为 C，另有 Pascal 构建的 X64.KEX。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
+|其他改语言实现|BLOCKS、CUBETEXT、CUBELINE、LIFE2、IMGVIEW 从 C++ 转为 C。LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
 |驱动|原 `drivers/sensors/k10temp` 和 `drivers/sensors/coretmp/coretemp.c` 的对应功能在 [K10TEMP](../kernel/drivers/sensors/k10temp.inc) 和 [CoreTemp](../kernel/drivers/sensors/coretemp.inc) 中用汇编实现。后者编入内核。示例 test_drv 从 Oberon 改为汇编。ACPINFO 是快照诊断程序，与原 acpi.dll 驱动分开统计|
 
 原版 MARBLEMATCH3 的正式路径调用 [C 构建](../tools/gen-marble.py)，额外的 `/PROGRAMS/MARBLEMATCH3.BIN` 是 C-- 简化版。JUMPBUMP 的上游安装规则复制二进制，版本和 SDL 字串与 C 项目吻合，当前为 C-- 简化版，未能确认原件的精确源码。Knight、KosChess 也只有预编译包证据。PIG 的 C-- 简化版未安装，清单里的 PIGEX 是启动器。此类结果不能计为已完成同语言移植。

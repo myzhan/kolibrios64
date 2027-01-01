@@ -44,8 +44,8 @@ SPECIAL = {
     'drv_test': ('C', 'C'), 'ob07': ('Oberon-07', 'Oberon-07'),
     'x64': ('Pascal', 'Pascal'), 'sqlite': ('C', 'C'),
     'graph': ('C++/ASM', 'ASM'), 'fb2read': ('Oberon-07', 'ASM'),
-    'cedit': ('Oberon-07', 'Oberon-07+ASM'), 'table': ('C++', 'C'),
-    'cmm_compiler': ('C++', 'C'), 'kterm': ('?', 'C'),
+    'cedit': ('Oberon-07', 'Oberon-07+ASM'), 'table': ('C++', 'C++'),
+    'cmm_compiler': ('C++', 'C++/C'), 'kterm': ('?', 'C'),
     'dgen': ('C/C++', 'C/C++'), 'pe2kos': ('C++', 'C++'),
     'xdpk': ('Pascal', 'C'), 'spedump': ('Pascal', 'Pascal'), 't2fasm': ('C++', 'C++'),
     'lrl': ('Pascal', 'C--'), 'solitaire': ('C++', 'C--'),
@@ -172,6 +172,20 @@ def check_code(name, entry, seen, generated):
     inputs = seen if required == 'core.dat' else generated
     if not any(f.name == required for f in inputs):
         raise ValueError(f'{entry}: lost compiled input {required}')
+    if name == 'cmm_compiler':
+        app = entry.parent
+        if not {app/'target.inc', app/'sphinx.inc', Path('user/ktcc/core.inc')} <= generated:
+            raise ValueError('C-- needs both the original C++ compiler and the native KTCC driver')
+        if (len(list((app/'upstream').glob('*.cpp'))) != 20 or
+                'jmp sphinx.kt_entry' not in (app/'sphinx-start.inc').read_text() or
+                'call sphinx_target' not in Path('user/ktcc/ktcc.asm').read_text()):
+            raise ValueError('Missing SPHINX C++ units or target dispatch')
+    if name == 'table':
+        app = entry.parent
+        if (not (app/'upstream/parser.cpp').is_file() or
+                'user/table/app.cpp' not in (app/'core.inc').read_text().splitlines()[0] or
+                'parser.cpp' not in (app/'formula.cpp').read_text()):
+            raise ValueError('Missing TABLE C++ parser or compiled body')
     if name in ('t2fasm', 'spedump'):
         body = entry.with_name('core.inc')
         origin = 't2fasm.cpp' if name == 't2fasm' else 'SPEDump.pas'
