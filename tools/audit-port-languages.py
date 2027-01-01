@@ -403,6 +403,19 @@ def check_compiled(payload, entry, seen, generated):
     hits = called_labels(Path(body), seen, generated)
     if not hits or (current.endswith('C--') and 'cmm_entry' not in hits):
         raise ValueError(f'{entry}: no calls to {body}')
+    if payload == 'build/user-kpm/kpm.bin':
+        collection = entry.with_name('collection.inc')
+        if 'kpm_main' not in hits or collection not in generated:
+            raise ValueError(f'{entry}: missing C frontend or C++ collection reader')
+        for source in ('kpm.c','utils.c','collection.cpp','list.h','package.h','getopt.h'):
+            if not (entry.parent/'upstream'/source).is_file():
+                raise ValueError(f'{entry}: missing upstream {source}')
+        c, cpp = Path(body).read_text(), collection.read_text()
+        for code, target, callee in ((c,'build_server_list',c), (c,'load_collection_file',cpp),
+                                     (cpp,'kpm_read_catalog',c), (cpp,'catalog_alloc',c)):
+            if not (re.search(rf'(?m)^\s*(?:call|jmp)\s+{target}\b', code)
+                    and re.search(rf'(?m)^{target}:', callee)):
+                raise ValueError(f'{entry}: missing compiled call or definition for {target}')
     if payload in C_LOOPS:
         code = Path(body).read_text(encoding='latin1')
         original, start, required = C_LOOPS[payload]
@@ -630,6 +643,7 @@ def report(upstream, cmm_source=None):
                 raise ValueError(f'MiniUnz source differs from {original}')
         origins = {name: Path(EXTRA_ORIGINS[name]).parent for name in (*CPP_INPUTS, 'imgview', 'udcli')}
         origins['graph'] = Path('programs/other/graph')
+        origins['kpm'] = Path('contrib/other/kpm')
         for name, origin in origins.items():
             snapshot = Path('user',name,'upstream')
             for source in snapshot.rglob('*'):

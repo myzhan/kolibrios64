@@ -25,6 +25,8 @@
 
 [检查脚本](../tools/audit-port-languages.py)核对这些程序的当前源文件与调用入口。ACPINFO 对应的参考资料是驱动工程，原版 `drivers/devman/acpinfo/Makefile` 从两个 C 文件和一个汇编文件生成 `acpi.dll`。UPTIME 的独立窗口与原版 Shell 的 `cmd_uptime.c` 分开统计。目前四个汇编程序均缺少同一安装目标的原版独立程序证据。
 
+[KPM](../user/kpm/README.md) 保留 C 和 C++。审计核对六份原版文件，并检查 C 入口经 `build_server_list` 调用 C++ 的 `load_collection_file`，以及 C++ 回调 C 的目录读取和内存分配函数。XML 读取经过平台适配，目前仅支持离线只读操作。
+
 ### 固定安装目标
 
 |原版固定目标|数量|K64 代码核查|
@@ -95,7 +97,7 @@
 |完整汇编改写|原 `programs/other/fb2reader/SRC/FB2READ.ob07` 在 [FB2READ](../user/fb2read) 中用汇编实现解析、排版、链接和历史记录。原版 XML、Encoding、LISTS、tables 及适配的 ReadFile、Strings、Search 已用 OB07 在客机独立编译，尚未接入桌面入口|
 |部分改写|[系统 GRAPH](../user/graph/k64/app.cpp) 用 C++ 编译原版解析器、数字转换和插值，窗口、文件读取和绘图仍用汇编。[CEDIT](../user/cedit) 从 Blocks.ob07 生成 blocks.inc，文档、编辑和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
 |编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 的原版 C++ 后端只生成旧目标格式，K64 原生模式仍用 C。额外的 `/PROGRAMS/XDPK.BIN` 仍是 C 兼容前端。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
-|其他改语言实现|LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。UXN 从 Zig 转为 C，KPM 的 C/C++ 项目仅保留 C 实现。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
+|其他改语言实现|LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。UXN 从 Zig 转为 C。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
 |驱动|原 `drivers/sensors/k10temp` 和 `drivers/sensors/coretmp/coretemp.c` 的对应功能在 [K10TEMP](../kernel/drivers/sensors/k10temp.inc) 和 [CoreTemp](../kernel/drivers/sensors/coretemp.inc) 中用汇编实现。后者编入内核。示例 test_drv 从 Oberon 改为汇编。ACPINFO 是快照诊断程序，与原 acpi.dll 驱动分开统计|
 
 在 515 个应用中，原版汇编、K64 主体为 C 的有 41 项，改用 C-- 的有 9 项，改用 C++ 的有 1 项。另有 55 项引入 C，范围可能只有一个功能。KTERM 已对照[原版仓库锁定的版本](https://git.kolibrios.org/b00bl1k/kterm/src/commit/3490117a33fe7950090ca4efe070bf3e6d2e1333)，原始 kterm.asm 和 Tupfile.lua 的 Git 对象编号均与子模块目录树一致。

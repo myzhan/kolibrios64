@@ -141,10 +141,9 @@ COMPILED_ORIGINS = {
     'build/user-fplay/fplay.bin': (
         'contrib/media/fplay/fplay.c', 'C', 'C',
         'user/fplay/fplay.c', 'user/fplay/core.inc'),
-    # The KPM Makefile also builds collection.cpp and TinyXML. The K64
-    # frontend implements the package operations in kpm.c.
+    # The C frontend calls the C++ collection reader with a native XML adapter.
     'build/user-kpm/kpm.bin': (
-        'contrib/other/kpm/kpm.c', 'C/C++', 'C',
+        'contrib/other/kpm/kpm.c', 'C/C++', 'C/C++',
         'user/kpm/kpm.c', 'user/kpm/kpm.inc'),
     # The entry and event loops are compiled C. Check the source snapshots
     # and startup transfers separately from the BCC example of RasterWorks.

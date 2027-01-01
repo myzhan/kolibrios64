@@ -276,7 +276,7 @@ build/user-kosilka/kosilka.bin,programs/games/kosilka/kosilka,C++,C++,user/kosil
 build/user-kox/kox.bin,,ASM,ASM,user/kox/kox.asm,,/KOLIBRIOS/GAMES/KOX /PROGRAMS/KOX.BIN
 build/user-kpack/kpack.bin,programs/other/kpack/kpack,ASM,includes C,user/kpack/kpack.asm,user/kpack/client.inc user/kpack/decode.inc user/kpack/encode.inc,/PROGRAMS/KPACK.BIN /SYS/KPACK
 build/user-kpackl/kpackl.bin,,C,C,user/kpackl/kpackl.asm,user/kpack/encode.inc user/kpackl/cli.inc user/kpackl/loader.inc,/PROGRAMS/KPACKL.BIN /SYS/DEVELOP/KPACKL
-build/user-kpm/kpm.bin,,C/C++,C,user/kpm/kpm.asm,user/kpm/kpm.inc,/PROGRAMS/KPM.BIN /SYS/KPM
+build/user-kpm/kpm.bin,,C/C++,C/C++,user/kpm/kpm.asm,user/kpm/collection.inc user/kpm/kpm.inc,/PROGRAMS/KPM.BIN /SYS/KPM
 build/user-kruler/kruler.bin,programs/other/kruler/kruler,ASM,ASM,user/kruler/kruler.asm,,/KOLIBRIOS/UTILS/KRULER /PROGRAMS/KRULER.BIN
 build/user-ktcc/as.bin,,C (GNU),C (KTCC),user/ktcc/ktcc.asm,user/ktcc/core.inc,/PROGRAMS/AS.BIN /SYS/DEVELOP/AS
 build/user-ktcc/crt0.o,,,,user/ktcc/fasm/crt0.asm,,/KOLIBRIOS/DEVELOP/TCC/LIB/CRT0.O
