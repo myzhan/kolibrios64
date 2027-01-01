@@ -912,7 +912,10 @@ static int k64_has_builtin(int id)
                             '    unsigned c_alignment:13, alignas_seen:1, register_object:1, realign:1;\n'
                             '    int alias_target;    /* token */')
                 s=s.replace('    struct Sym *prev; /* prev symbol in stack */',
-                            '    unsigned object_align:13, strict_align:1, initialized:1;\n'
+                            '    union {\n'
+                            '        struct { unsigned object_align:13, strict_align:1, initialized:1; };\n'
+                            '        unsigned long asm_size; /* assembly labels only */\n'
+                            '    };\n'
                             '    struct Sym *prev; /* prev symbol in stack */')
                 marker='typedef struct Sym {\n    int v;    /* symbol token */\n    int asm_label;    /* associated asm label */'
                 assert s.count(marker)==1

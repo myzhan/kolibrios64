@@ -332,12 +332,20 @@ static void asm_free_labels(TCCState *st)
     for(s = st->asm_labels; s != NULL; s = s1) {
         s1 = s->prev;
         /* define symbol value in object file */
-        if (s->r) {
+        if (s->r == SHN_COMMON) {
+            k64_put_common(s, s->jnext, s->asm_size);
+        } else if (s->r) {
             if (s->r == SHN_ABS)
                 sec = SECTION_ABS;
             else
                 sec = st->sections[s->r];
-            put_extern_sym2(s, sec, s->jnext, 0, 0);
+            put_extern_sym2(s, sec, s->jnext, s->asm_size, 0);
+            Elf64_Sym *es = (Elf64_Sym *)symtab_section->data + s->c;
+            int type = s->type.t & VT_BTYPE;
+            es->st_info = ELF64_ST_INFO((s->type.t & VT_STATIC) ? STB_LOCAL :
+                       (s->type.t & VT_WEAK) ? STB_WEAK : STB_GLOBAL,
+                       type == VT_FUNC ? STT_FUNC : type == VT_VOID ? STT_NOTYPE : STT_OBJECT);
+            es->st_other = (s->type.t & VT_VIS_MASK) >> VT_VIS_SHIFT;
         }
         /* remove label */
         table_ident[s->v - TOK_IDENT]->sym_label = NULL;
@@ -358,6 +366,64 @@ static void use_section(TCCState *s1, const char *name)
     Section *sec;
     sec = find_section(s1, name);
     use_section1(s1, sec);
+}
+
+/* Common data is coalesced by the normal ELF linker. Local declarations
+   reserve zero-filled bytes immediately, without changing the active section. */
+static void asm_common(TCCState *s, int local)
+{
+    int name;
+    Sym *sym;
+    ExprValue size, align;
+    next();
+    if (tok < TOK_IDENT)
+        expect("common symbol");
+    name = tok;
+    sym = label_find(name);
+    if (!sym) {
+        sym = label_push(&s->asm_labels, name, 0);
+        sym->type.t = VT_VOID;
+    }
+    local |= !!(sym->type.t & VT_STATIC);
+    if (sym->r && (local || sym->r != SHN_COMMON))
+        tcc_error("common symbol already defined");
+    next();
+    skip(',');
+    asm_expr(s, &size);
+    if (size.sym || size.v > KT_OBJECT_LIMIT)
+        tcc_error("invalid assembly common size");
+    if (tok == ',') {
+        next();
+        asm_expr(s, &align);
+        if (align.sym || !align.v || align.v > KT_OBJECT_LIMIT || (align.v & (align.v-1)))
+            tcc_error("invalid assembly common alignment");
+    } else {
+        align.v = 1;
+        while (align.v < (local ? 8 : 16) && align.v * 2 <= size.v)
+            align.v *= 2;
+    }
+    sym->type.t = (sym->type.t & ~VT_BTYPE) | VT_INT;
+    if (local) {
+        unsigned long start = cur_text_section == bss_section ? ind : bss_section->data_offset;
+        start = (start + align.v - 1) & -align.v;
+        if (start + size.v > KT_OBJECT_LIMIT)
+            tcc_error("assembly BSS too large");
+        sym->type.t |= VT_STATIC;
+        sym->r = bss_section->sh_num;
+        sym->jnext = start;
+        sym->asm_size = size.v;
+        bss_section->data_offset = start + size.v;
+        if (cur_text_section == bss_section)
+            ind = bss_section->data_offset;
+        if (bss_section->sh_addralign < align.v)
+            bss_section->sh_addralign = align.v;
+    } else {
+        if (sym->r != SHN_COMMON || sym->jnext < align.v)
+            sym->jnext = align.v;
+        sym->r = SHN_COMMON;
+        if (size.v > sym->asm_size)
+            sym->asm_size = size.v;
+    }
 }
 
 /* .set and .equ can reassign constants but cannot replace a code label.
@@ -1030,6 +1096,11 @@ static void asm_parse_directive(TCCState *s1)
             goto zero_pad;
         }
         break;
+    case TOK_ASMDIR_comm:
+    case TOK_ASMDIR_lcomm:
+        asm_common(s1, tok == TOK_ASMDIR_lcomm);
+        break;
+    case TOK_ASMDIR_local:
     case TOK_ASMDIR_globl:
     case TOK_ASMDIR_global:
     case TOK_ASMDIR_weak:
@@ -1039,12 +1110,16 @@ static void asm_parse_directive(TCCState *s1)
             Sym *sym;
 
             next();
+            if (tok < TOK_IDENT)
+                expect("symbol");
             sym = label_find(tok);
             if (!sym) {
                 sym = label_push(&s1->asm_labels, tok, 0);
                 sym->type.t = VT_VOID;
             }
-	    if (tok1 != TOK_ASMDIR_hidden)
+	    if (tok1 == TOK_ASMDIR_local)
+                sym->type.t = (sym->type.t & ~VT_WEAK) | VT_STATIC;
+            else if (tok1 != TOK_ASMDIR_hidden)
                 sym->type.t &= ~VT_STATIC;
             if (tok1 == TOK_ASMDIR_weak)
                 sym->type.t |= VT_WEAK;
@@ -1162,22 +1237,21 @@ static void asm_parse_directive(TCCState *s1)
     case TOK_ASMDIR_size:
         {
             Sym *sym;
-
+            ExprValue bytes;
             next();
+            if (tok < TOK_IDENT)
+                expect("symbol");
             sym = label_find(tok);
             if (!sym) {
-                tcc_error("label not found: %s", get_tok_str(tok, NULL));
+                sym = label_push(&s1->asm_labels, tok, 0);
+                sym->type.t = VT_VOID;
             }
-
-            /* XXX .size name,label2-label1 */
-            if (s1->warn_unsupported)
-                tcc_warning("ignoring .size %s,*", get_tok_str(tok, NULL));
-
             next();
             skip(',');
-            while (tok != '\n' && tok != CH_EOF) {
-                next();
-            }
+            asm_expr(s1, &bytes);
+            if (bytes.sym || (int64_t)bytes.v < 0 || sym->r == SHN_COMMON)
+                tcc_error("invalid assembly symbol size");
+            sym->asm_size = bytes.v;
         }
         break;
     case TOK_ASMDIR_type:
@@ -1186,6 +1260,8 @@ static void asm_parse_directive(TCCState *s1)
             const char *newtype;
 
             next();
+            if (tok < TOK_IDENT)
+                expect("symbol");
             sym = label_find(tok);
             if (!sym) {
                 sym = label_push(&s1->asm_labels, tok, 0);
@@ -1204,6 +1280,10 @@ static void asm_parse_directive(TCCState *s1)
 
             if (!strcmp(newtype, "function") || !strcmp(newtype, "STT_FUNC")) {
                 sym->type.t = (sym->type.t & ~VT_BTYPE) | VT_FUNC;
+            } else if (!strcmp(newtype, "object") || !strcmp(newtype, "STT_OBJECT")) {
+                sym->type.t = (sym->type.t & ~VT_BTYPE) | VT_INT;
+            } else if (!strcmp(newtype, "notype") || !strcmp(newtype, "STT_NOTYPE")) {
+                sym->type.t = (sym->type.t & ~VT_BTYPE) | VT_VOID;
             }
             else if (s1->warn_unsupported)
                 tcc_warning("change type of '%s' from 0x%x to '%s' ignored",

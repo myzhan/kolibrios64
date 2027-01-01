@@ -498,7 +498,10 @@ typedef struct Sym {
         long jnext; /* next jump label */
         CallbackAttributes callbacks; /* function identifier */
     };
-    unsigned object_align:13, strict_align:1, initialized:1;
+    union {
+        struct { unsigned object_align:13, strict_align:1, initialized:1; };
+        unsigned long asm_size; /* assembly labels only */
+    };
     struct Sym *prev; /* prev symbol in stack */
     struct Sym *prev_tok; /* previous symbol for this token */
 } Sym;

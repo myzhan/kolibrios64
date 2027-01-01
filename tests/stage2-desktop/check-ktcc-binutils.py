@@ -20,6 +20,46 @@ def check(work, bin_dir):
         SDK+'BOOT.TXT', SDK+'LIB/LIBC.A', '/PROGRAMS/AR.BIN', '/PROGRAMS/AS.BIN',
         '/PROGRAMS/LD.BIN', '/SYS/DEVELOP/AS', '/SYS/DEVELOP/LD', '/SYS/DEVELOP/LD-NEW')}
     inputs = {
+        'layout.s': '''.text
+.globl read_data
+.type read_data, @function
+read_data:
+    movq cache(%rip),%rax
+    addq local_scratch(%rip),%rax
+    addq private(%rip),%rax
+    addq value(%rip),%rax
+    ret
+.size read_data,.-read_data
+.comm cache,16,32
+.comm cache,24,8
+.local local_scratch
+.comm local_scratch,8,16
+.lcomm private,16,32
+.data
+.globl value
+.type value, %object
+value: .quad 42
+.size value,.-value
+.bss
+.lcomm first,3
+.lcomm second,4
+last:
+.size last,0
+''',
+        'layout.c': '''extern long read_data(void);
+long cache[5];
+int main(void) {
+    if (((unsigned long)cache&31) || read_data()!=42 || cache[4]!=0) return 1;
+    cache[0]=12;
+    cache[4]=30;
+    if (read_data()!=54) return 2;
+    return cache[0]+cache[4];
+}
+''',
+        'badsize.s': '.text\nf: ret\n.size f,-1\n',
+        'badcomm.s': '.comm data,12,3\n',
+        'badbss.s': '.lcomm a,16\n.lcomm a,16\n',
+        'badrel.s': 'f: ret\n.data\n.size f,.-f\n',
         'macros.s': r'''.include "macros.inc"
 .text
 .globl total
@@ -319,6 +359,16 @@ int main(void) {
     add(asm+'/cond.s -o /expr.o', 1, b'missing .endif')
     add(asm+'/extra.s -o /expr.o', 1, b'branch after .else')
     add(asm+'/stop.s -o /expr.o', 1, b'this branch failed')
+    add(asm+'/layout.s -o /layout.o')
+    add('-fcommon -c /layout.c -o /common.o')
+    add(ld+'-r /layout.o /common.o -o /merged.o')
+    add(ld+'/merged.o -o /layout')
+    add('!/layout', 42)
+    for src, error in [('badsize', 'invalid assembly symbol size'),
+                       ('badcomm', 'invalid assembly common alignment'),
+                       ('badbss', 'common symbol already defined'),
+                       ('badrel', 'invalid operation with label')]:
+        add(asm+f'/{src}.s -o /layout.o', 1, error.encode())
     add(asm+'-I/inc --MD /macros.d /macros.s -o /macros.o')
     add('-Werror -c /macmain.c -o /macmain.o')
     add(ld+'/macmain.o /macros.o -o /macrun')
@@ -346,6 +396,9 @@ int main(void) {
     add('!/as -I/inc /expr.s -o /again.o')
     add('!/ld /ptr.o /again.o -o /again')
     add('!/again', 42)
+    add('!/as /layout.s -o /layout2.o')
+    add('!/ld /common.o /layout2.o -o /layout2')
+    add('!/layout2', 42)
     add('!/as -I/inc /macros.s -o /replay.o')
     add('!/ld /macmain.o /replay.o -o /replay')
     add('!/replay', 42)
@@ -383,6 +436,18 @@ int main(void) {
     assert (0x123456788).to_bytes(8, 'little') in fs.read('/RAW.O')
     deps = fs.read('/EXPR.D').lower()
     assert b'/inc/defs.inc' in deps and b'/inc/high.inc' in deps and b'must-not-open' not in deps
+    assert fs.read('/LAYOUT.O') == fs.read('/LAYOUT2.O')
+    for obj, common_size in (('/LAYOUT.O', 24), ('/MERGED.O', 40)):
+        info = symbols(fs.read(obj), types=True)
+        # Full st_info checks distinguish STT_FUNC, STT_OBJECT and STT_NOTYPE.
+        assert info['cache'] == (0x11, 0xfff2, 32, common_size), info['cache']
+        assert info['read_data'][::3] == (0x12, 29), info['read_data']
+        assert info['value'][::3] == (0x11, 8), info['value']
+        section = info['private'][1]
+        assert info['local_scratch'] == (1,section,0,8)
+        assert info['private'] == (1,section,32,16)
+        assert info['last'] == (0,section,56,0)
+    print('PASS ELF64 types, sizes, aligned local BSS and merged assembly/C common symbols')
     deps = fs.read('/MACROS.D').lower()
     assert b'/inc/macros.inc' in deps and b'/inc/noop.inc' in deps
     assert fs.read('/MACROS.O') == fs.read('/REPLAY.O')

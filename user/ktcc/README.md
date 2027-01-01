@@ -2397,6 +2397,15 @@ The GNU alternate macro syntax is still unsupported.
     .endm
     accumulate 8(%r12,%r13,4), times=2
 
+Use `.type` with `@function`, `@object` or `@notype` and `.size name, .-name`
+to record ELF64 symbol metadata. The size must resolve to a nonnegative
+absolute value. Label differences must be known when the directive runs.
+Use `.comm name, bytes, alignment` for common storage. The linker merges
+assembly and C common definitions using the largest size and strictest
+alignment, including across a partial link. The optional alignment is a
+power of two in bytes. A preceding `.local name` or the `.lcomm` directive
+reserves local zero-filled storage in `.bss`.
+
 Assembly expressions and absolute symbol values are 64 bits. `.set`,
 `.equ` and `=` assign constants or alias labels whose sections are already
 known. Constants may be reassigned. `.equiv` rejects duplicate definitions.

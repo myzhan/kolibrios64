@@ -15,7 +15,7 @@ ktcc = runpy.run_path(str(HERE / 'check-ktcc.py'))
 builder = runpy.run_path(str(ROOT / 'tools/build-fat32-image.py'))
 
 
-def symbols(data):
+def symbols(data, *, types=False):
     assert data[:7] == b'\x7fELF\x02\x01\x01'
     offset, = struct.unpack_from('<Q', data, 40)
     sections = list(struct.iter_unpack('<IIQQQQIIQQ', data[offset:]))
@@ -27,7 +27,7 @@ def symbols(data):
         if idx:
             start = strings+idx
             name = data[start:data.index(b'\0', start)].decode()
-            result[name] = info >> 4, part, value, size
+            result[name] = (info if types else info >> 4), part, value, size
     return result
 
 

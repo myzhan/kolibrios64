@@ -4,7 +4,7 @@ from pathlib import Path
 
 DIRECTIVES = ('include', 'set', 'equ', 'equiv', 'if', 'ifeq', 'ifne', 'iflt', 'ifle',
               'ifgt', 'ifge', 'ifdef', 'ifndef', 'ifb', 'ifnb', 'ifc', 'ifnc', 'elseif', 'else', 'endif', 'error',
-              'macro', 'endm', 'exitm', 'purgem', 'irp', 'irpc')
+              'macro', 'endm', 'exitm', 'purgem', 'irp', 'irpc', 'local', 'comm', 'lcomm')
 
 
 def patch(name, source):
@@ -28,6 +28,7 @@ def patch(name, source):
         replace(' DEF_ASMDIR(ascii)', ' DEF_ASMDIR(ascii)\n' +
                 '\n'.join(f' DEF_ASMDIR({d})' for d in DIRECTIVES))
     if name == 'tccpp.c':
+        replace('    s->r = flags;', '    s->r = flags;\n    s->asm_size = 0;')
         # Raw .s and inline asm use the ordinary include stack without CPP.
         # Only unwind the frames that the assembler itself has pushed.
         replace('} else if (!(parse_flags & PARSE_FLAG_PREPROCESS)) {\n                tok = TOK_EOF;',
@@ -81,6 +82,85 @@ def patch(name, source):
                     }
                 } else if (size == 4) {
                     gen_expr32(&e);''')
+    # Record the final attributes even if an early reference has already
+    # allocated the ELF entry. C and assembler symbols share the same table.
+    replace('''        if (s->r) {
+            if (s->r == SHN_ABS)''','''        if (s->r == SHN_COMMON) {
+            k64_put_common(s, s->jnext, s->asm_size);
+        } else if (s->r) {
+            if (s->r == SHN_ABS)''')
+    replace('            put_extern_sym2(s, sec, s->jnext, 0, 0);', '''            put_extern_sym2(s, sec, s->jnext, s->asm_size, 0);
+            Elf64_Sym *es = (Elf64_Sym *)symtab_section->data + s->c;
+            int type = s->type.t & VT_BTYPE;
+            es->st_info = ELF64_ST_INFO((s->type.t & VT_STATIC) ? STB_LOCAL :
+                       (s->type.t & VT_WEAK) ? STB_WEAK : STB_GLOBAL,
+                       type == VT_FUNC ? STT_FUNC : type == VT_VOID ? STT_NOTYPE : STT_OBJECT);
+            es->st_other = (s->type.t & VT_VIS_MASK) >> VT_VIS_SHIFT;''')
+    first = source.index('    case TOK_ASMDIR_size:')
+    last = source.index('    case TOK_ASMDIR_type:', first)
+    replace(source[first:last], '''    case TOK_ASMDIR_size:
+        {
+            Sym *sym;
+            ExprValue bytes;
+            next();
+            if (tok < TOK_IDENT)
+                expect("symbol");
+            sym = label_find(tok);
+            if (!sym) {
+                sym = label_push(&s1->asm_labels, tok, 0);
+                sym->type.t = VT_VOID;
+            }
+            next();
+            skip(',');
+            asm_expr(s1, &bytes);
+            if (bytes.sym || (int64_t)bytes.v < 0 || sym->r == SHN_COMMON)
+                tcc_error("invalid assembly symbol size");
+            sym->asm_size = bytes.v;
+        }
+        break;
+''')
+    replace('''                sym->type.t = (sym->type.t & ~VT_BTYPE) | VT_FUNC;
+            }''', '''                sym->type.t = (sym->type.t & ~VT_BTYPE) | VT_FUNC;
+            } else if (!strcmp(newtype, "object") || !strcmp(newtype, "STT_OBJECT")) {
+                sym->type.t = (sym->type.t & ~VT_BTYPE) | VT_INT;
+            } else if (!strcmp(newtype, "notype") || !strcmp(newtype, "STT_NOTYPE")) {
+                sym->type.t = (sym->type.t & ~VT_BTYPE) | VT_VOID;
+            }''')
+    replace('    case TOK_ASMDIR_globl:', '''    case TOK_ASMDIR_comm:
+    case TOK_ASMDIR_lcomm:
+        asm_common(s1, tok == TOK_ASMDIR_lcomm);
+        break;
+    case TOK_ASMDIR_local:
+    case TOK_ASMDIR_globl:''')
+    replace('if (tok1 != TOK_ASMDIR_hidden)\n                sym->type.t &= ~VT_STATIC;',
+            '''if (tok1 == TOK_ASMDIR_local)
+                sym->type.t = (sym->type.t & ~VT_WEAK) | VT_STATIC;
+            else if (tok1 != TOK_ASMDIR_hidden)
+                sym->type.t &= ~VT_STATIC;''')
+    replace('''            next();
+            sym = label_find(tok);
+            if (!sym) {
+                sym = label_push(&s1->asm_labels, tok, 0);
+                sym->type.t = VT_VOID;
+            }
+\t    if (tok1''', '''            next();
+            if (tok < TOK_IDENT)
+                expect("symbol");
+            sym = label_find(tok);
+            if (!sym) {
+                sym = label_push(&s1->asm_labels, tok, 0);
+                sym->type.t = VT_VOID;
+            }
+\t    if (tok1''')
+    replace('''            const char *newtype;
+
+            next();
+            sym = label_find(tok);''','''            const char *newtype;
+
+            next();
+            if (tok < TOK_IDENT)
+                expect("symbol");
+            sym = label_find(tok);''')
     macros = Path(__file__).with_name('ktcc_macros.c').read_text()
     marker = 'static void asm_parse_directive(TCCState *s1)'
     replace(marker, HELPERS + '\n' + macros + '\n' + marker)
@@ -182,7 +262,65 @@ COMPARISON = '''    asm_expr_sum(s1, pe);
 }'''
 
 
-HELPERS = '''/* .set and .equ can reassign constants but cannot replace a code label.
+HELPERS = '''/* Common data is coalesced by the normal ELF linker. Local declarations
+   reserve zero-filled bytes immediately, without changing the active section. */
+static void asm_common(TCCState *s, int local)
+{
+    int name;
+    Sym *sym;
+    ExprValue size, align;
+    next();
+    if (tok < TOK_IDENT)
+        expect("common symbol");
+    name = tok;
+    sym = label_find(name);
+    if (!sym) {
+        sym = label_push(&s->asm_labels, name, 0);
+        sym->type.t = VT_VOID;
+    }
+    local |= !!(sym->type.t & VT_STATIC);
+    if (sym->r && (local || sym->r != SHN_COMMON))
+        tcc_error("common symbol already defined");
+    next();
+    skip(',');
+    asm_expr(s, &size);
+    if (size.sym || size.v > KT_OBJECT_LIMIT)
+        tcc_error("invalid assembly common size");
+    if (tok == ',') {
+        next();
+        asm_expr(s, &align);
+        if (align.sym || !align.v || align.v > KT_OBJECT_LIMIT || (align.v & (align.v-1)))
+            tcc_error("invalid assembly common alignment");
+    } else {
+        align.v = 1;
+        while (align.v < (local ? 8 : 16) && align.v * 2 <= size.v)
+            align.v *= 2;
+    }
+    sym->type.t = (sym->type.t & ~VT_BTYPE) | VT_INT;
+    if (local) {
+        unsigned long start = cur_text_section == bss_section ? ind : bss_section->data_offset;
+        start = (start + align.v - 1) & -align.v;
+        if (start + size.v > KT_OBJECT_LIMIT)
+            tcc_error("assembly BSS too large");
+        sym->type.t |= VT_STATIC;
+        sym->r = bss_section->sh_num;
+        sym->jnext = start;
+        sym->asm_size = size.v;
+        bss_section->data_offset = start + size.v;
+        if (cur_text_section == bss_section)
+            ind = bss_section->data_offset;
+        if (bss_section->sh_addralign < align.v)
+            bss_section->sh_addralign = align.v;
+    } else {
+        if (sym->r != SHN_COMMON || sym->jnext < align.v)
+            sym->jnext = align.v;
+        sym->r = SHN_COMMON;
+        if (size.v > sym->asm_size)
+            sym->asm_size = size.v;
+    }
+}
+
+/* .set and .equ can reassign constants but cannot replace a code label.
    A section-relative alias must have a known section at definition time. */
 static void asm_assign(TCCState *s, int name, int once)
 {
