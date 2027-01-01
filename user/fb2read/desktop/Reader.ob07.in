@@ -54,7 +54,7 @@ VAR c: BYTE;
 BEGIN
     WHILE n > 0 DO
         SYSTEM.GET(src, c);
-        SYSTEM.PUT(dst, fold[c]);
+        SYSTEM.PUT8(dst, fold[c]);
         INC(src); INC(dst); DEC(n)
     END
 END Fold;
