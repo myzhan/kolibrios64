@@ -1,0 +1,28 @@
+--- lifegen.h
++++ lifegen.h
+@@ -7,13 +7,14 @@
+ // void __stdcall OneGeneration(int w, int h, void *dest, const void *src, int flag);
+ //
+ 
+-inline int GetDataWidth(int w) {return (w + 63) & ~63;}
+-inline int GetDataHeight(int h) {return (h + 7) & ~7;}
++// Include a halo so the visible edge cells survive generation and wrap.
++inline int GetDataWidth(int w) {return (w + 2 + 63) & ~63;}
++inline int GetDataHeight(int h) {return (h + 2 + 7) & ~7;}
+ inline int GetDataNBlock(int w) {return GetDataWidth(w) / 64;}
+ inline int GetDataPeriod(int h) {return GetDataHeight(h) * 8;}
+ inline int GetDataSize(int w, int h) {return GetDataNBlock(w) * GetDataPeriod(h);}
+ const int DataMemAdd = 16;  // using: new char[GetDataSize(w, h) + DataMemAdd];
+-inline void *GetDataAddress(void *data) {return (void*)(((unsigned int)data + 15) & ~15);}
++inline void *GetDataAddress(void *data) {return (void*)(((unsigned long)data + 15) & ~15UL);}
+ 
+ inline bool GetDataBit(unsigned int w0, unsigned int h0, const void *data0, unsigned int x, unsigned int y)
+ {			// w0 = GetDataWidth(w); h0 = GetDataHeight(h); data0 = GetDataAddress(data);
+@@ -69,6 +70,7 @@
+ 	void SetTo(int x, int y)
+ 	{
+ 		unsigned int x2, y2;
++		++x; ++y; // APosPixel uses logical coordinates, raw bit helpers use storage coordinates.
+ 		x1 = x % nblk; x2 = x / nblk;
+ 		y1 = y % sblk; y2 = y / sblk;
+ 		item = ((unsigned int*)data) + ((x1*sblk + y1) << 2) + (y2 << 1) + (x2 >> 5);

@@ -1,0 +1,217 @@
+--- life2.cpp
++++ life2.cpp
+@@ -72,16 +72,17 @@
+ bool SetPoleSize(int w = -1, int h = -1)
+ {
+ 	int s;
+-	if (w > 32767) w = 32767;
+-	if (h > 32767) h = 32767;
++	if (w > MAX_SIDE) w = MAX_SIDE;
++	if (h > MAX_SIDE) h = MAX_SIDE;
+ 	if (w > 0) xpar.p = (unsigned short)w;
+ 	if (h > 0) ypar.p = (unsigned short)h;
+ 	if (xpar.p < 4) xpar.p = 4;
+ 	if (ypar.p < 4) ypar.p = 4;
+-	if (life_data) {Free(life_data); life_data = 0;}
++	pan_x = pan_y = mpar.hit_type = 0;
+ 	if (w == 0 || h == 0) return true;
+ 	s = GetDataSize(xpar.p, ypar.p);
+-	life_data = (unsigned char*)Alloc(2*s + DataMemAdd);
++	life_data = heap;
++	next_board = heap + s;
+ 	if (!life_data) return false;
+ 	MemSet(GetDataAddress(life_data), 0, s);
+ 	return true;
+@@ -200,7 +201,7 @@
+ 		NBusy = 0;
+ 		for (int k = 0; k < NTest; k++)
+ 		{
+-			if (GetDataBit(GetDataWidth(xpar.p), GetDataHeight(ypar.p), data0, random(xpar.p), random(ypar.p))) NBusy++;
++			if (GetDataBit(GetDataWidth(xpar.p), GetDataHeight(ypar.p), data0, 1 + random(xpar.p), 1 + random(ypar.p))) NBusy++;
+ 		}
+ 		if (NBusy * 100 < NTest)
+ 		{
+@@ -227,7 +228,7 @@
+ 
+ void LineInScreen(int ax, int ay, int bx, int by, bool c, unsigned char *data0 = life_data)
+ {
+-	int mul = 1, sbeg, send, t0, t1;
++	long mul = 1, sbeg, send, t0, t1;
+ 	if (ax != bx) mul *= abs(ax - bx);
+ 	if (ay != by) mul *= abs(ay - by);
+ 	sbeg = 0; send = mul;
+@@ -262,7 +263,7 @@
+ 			if (send > t0) send = t0;
+ 		}
+ 	}
+-	else if (ay < 0 || ay > ypar.p) return;
++	else if (ay < 0 || ay >= ypar.p) return;
+ 	if (send < sbeg) return;
+ 	DrawLine(ax + (bx - ax) * sbeg / mul, ay + (by - ay) * sbeg / mul,
+ 			ax + (bx - ax) * send / mul, ay + (by - ay) * send / mul, c, data0);
+@@ -270,7 +271,7 @@
+ 
+ int GetRadius(int ax, int ay, int bx, int by)
+ {
+-	int s, t0, t1, t, tt;
++	long s, t0, t1, t, tt;
+ 	bx -= ax; by -= ay;
+ 	s = bx*bx + by*by;
+ 	t0 = 0; t1 = s;
+@@ -362,7 +363,6 @@
+ void InitMenuButton()
+ {
+ 	int i;
+-	const unsigned char *p = menu_picture, *p_end = menu_picture + sizeof(menu_picture);
+ 	const unsigned int separator = 5;
+ 	for (i = 0; i < MenuParam::NButton; i++)
+ 	{
+@@ -370,34 +370,7 @@
+ 		menu.button[i].size = MenuParam::Size - 2;
+ 		menu.button[i].border = 2;
+ 		menu.button[i].check = false;
+-		menu.button[i].bitmap = p;
+-		if (p && !p[0])
+-		{
+-			menu.button[i].bitmap = 0;
+-			if (p[1]) p = 0;
+-		}
+-		if (p)
+-		{
+-			p += 2 + 3 * (int)p[0] * (int)p[1];
+-			if (p > p_end) menu.button[i].bitmap = 0;
+-			if (p >= p_end) p = 0;
+-		}
+-	}
+-	p = digits_picture; p_end = digits_picture + sizeof(digits_picture);
+-	for (i = 0; i < MenuDig; i++)
+-	{
+-		menu.digit[i] = p;
+-		if (p && !p[0])
+-		{
+-			menu.digit[i] = 0;
+-			if (p[1]) p = 0;
+-		}
+-		if (p)
+-		{
+-			p += 2 + ((int)p[0] * (int)p[1] + 7) / 8;
+-			if (p > p_end) menu.digit[i] = 0;
+-			if (p >= p_end) p = 0;
+-		}
++		menu.button[i].bitmap = (const unsigned char*)(toolbar_icons() + i*14*14);
+ 	}
+ 	menu.draw = false;
+ 	menu.pressed = -1;
+@@ -470,9 +443,10 @@
+ 		else if (k == MenuISpeed) menu.edit_num[0] = generate.gps;
+ 	}
+ 	else if (menu.edit_index == i) return;
+-	if (k == MenuISize) menu.edit_num_max = 32767;
+-	else if (k == MenuISpeed) menu.edit_num_max = 9999999;
++	if (k == MenuISize) menu.edit_num_max = MAX_SIDE;
++	else if (k == MenuISpeed) menu.edit_num_max = 999;
+ 	menu.edit = k; menu.edit_index = i;
++	replace_number = true;
+ 	Paint(PaintWMenu | PaintWFast, th);
+ }
+ 
+@@ -493,7 +467,7 @@
+ 	}
+ 	else if (menu.edit == MenuISpeed)
+ 	{
+-		generate.gps = menu.edit_num[0];
++		generate.gps = max(1, menu.edit_num[0]);
+ 	}
+ 	SetMenuEdit(-1, -1, th);
+ }
+@@ -508,7 +482,7 @@
+ {
+ 	int w = xpar.win, h = ypar.win - GetMenuHeight();
+ 	ResetGenerate();
+-	if (w > 0 && h > 0 && (xpar.p != w || ypar.p != h))
++	if (w > 0 && h > 0)
+ 	{
+ 		SetPoleSize(w, h);
+ 		Paint(PaintWPole | PaintWMenu | PaintWFast, th);
+@@ -526,7 +500,7 @@
+ void MenuClearClick(TThreadData th)
+ {
+ 	ResetGenerate();
+-	if (life_data) MemSet(GetDataAddress(life_data), 0, GetDataSize(xpar.p, ypar.p));
++	SetPoleSize(xpar.p, ypar.p);
+ 	Paint(PaintWPole | PaintWFast, th);
+ }
+ 
+@@ -535,7 +509,10 @@
+ 	generate.stop = false;
+ 	menu.button[MenuIGenerate].check = true;
+ 	generate.paint |= PaintWSpeed;
+-	LifeScreenPutPicture(about_picture, sizeof(about_picture), th);
++	unsigned long size;
++	const Byte *picture = about_data(&size);
++	import_pattern(picture, size);
++	Paint(PaintWAll, th);
+ }
+ 
+ void MenuMouseClick(int x, int y, int m, TThreadData th)
+@@ -590,9 +567,7 @@
+ 			MenuClearClick(th);
+ 			break;
+ 		case MenuIOpen:
+-			ofd.type = 0; // 0 - open
+-			OpenDialog_Start(&ofd);
+-			if(ofd.status==1) open_file_str = true;
++			choose_pattern();
+ 			break;
+ 		case MenuIAbout:
+ 			MenuAboutClick(th);
+@@ -613,8 +588,9 @@
+ 		if (x < menu.button[j].Left()) i = j;
+ 		else k = j;
+ 	}
++	if (k < 0) return;
+ 	i = menu.button[k].Right();
+-	if (k < 0 || x >= i || i >= xpar.win) return;
++	if (x >= i || i >= (int)xpar.win) return;
+ 	switch (k)
+ 	{
+ 	case MenuIHide:
+@@ -661,7 +637,7 @@
+ 		}
+ 		break;
+ 	case MenuIScroll:
+-		if (m == 1) mpar.hit_type = MouseParam::HitScroll;
++		mpar.hit_type = MouseParam::HitScroll;
+ 		break;
+ 	}
+ 	if (mpar.hit_type) Paint(PaintWPole | PaintWFast, th);
+@@ -674,9 +650,11 @@
+ 	int &num = menu.edit_num[menu.edit_index];
+ 	if (ch == 27) SetMenuEdit(-1, -1, th);
+ 	else if (ch == '\r') ApplyMenuEdit(th);
+-	else if (ch == 8) {num /= 10; Paint(PaintWMenu | PaintWFast, th);}
++	else if (ch == 8) {replace_number = false; num /= 10; Paint(PaintWMenu | PaintWFast, th);}
+ 	else if (ch >= '0' && ch <= '9')
+ 	{
++		if (replace_number) num = 0;
++		replace_number = false;
+ 		num = 10 * num + (ch - '0');
+ 		if (num >= menu.edit_num_max) num = menu.edit_num_max;
+ 		Paint(PaintWMenu | PaintWFast, th);
+@@ -717,14 +695,13 @@
+ 				break;
+ 			case 'o':
+ 			case 'O':
+-				ofd.type = 0; // 0 - open
+-				OpenDialog_Start(&ofd);
+-				if(ofd.status==1) open_file_str=true;
++				choose_pattern();
+ 				break;
+ 			case 'a':
+ 			case 'A':
+ 				MenuAboutClick(th);
+ 				break;
++			case 27:
+ 			case 'q':
+ 			case 'Q':
+ 				CloseWindow(th);

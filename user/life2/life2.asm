@@ -93,6 +93,8 @@ memset:
 include '../common/native-calls.inc'
 include '../common/open-dialog.inc'
 include '../common/decimal.inc'
+include 'sse2.inc'
+include 'k64/generation.inc'
 include 'core.inc'
 
 caption db 'Black and white Life'

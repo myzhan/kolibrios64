@@ -14,13 +14,6 @@ static unsigned little32(const Byte *p)
     return little16(p) | little16(p + 2) << 16;
 }
 
-static int prefix(const Byte *p, const Byte *end, const char *str)
-{
-    for (; *str; ++str, ++p)
-        if (p == end || *p != (Byte)*str) return 0;
-    return 1;
-}
-
 static int coordinate(const Byte **cursor, const Byte *end, int *out)
 {
     const Byte *p = *cursor;
@@ -120,13 +113,13 @@ static int bitmap_pattern(const Byte *p, unsigned long length, LifeCell put, voi
 
 static int life_pattern(const Byte *data, unsigned long size, LifeCell put, void *ctx)
 {
-    const Byte *end = data + size, *p = data;
-    if (prefix(p, end, "#Life 1.05")) p += 10;
-    else if (prefix(p, end, "#LifeBin 2.0")) p += 12;
-    else return bitmap_pattern(data, size, put, ctx);
-    while (p < end && (*p == ' ' || *p == '\t' || *p == '\r')) ++p;
-    if (p == end || *p++ != '\n') return 0;
-    if (data[5] == 'B') return binary_pattern(p, end, put, ctx);
-    return text_pattern(p, end, put, ctx);
+    const Byte *end = data + size;
+    // Use the original whitespace-aware Life header reader. Retain the
+    // bounded K64 decoders for signed origins, packed runs and BMP rows.
+    const Byte *p = StringPrefSpace(data, size, (const Byte *)"#Life 1.05\n");
+    if (p) return text_pattern(p, end, put, ctx);
+    p = StringPrefSpace(data, size, (const Byte *)"#LifeBin 2.0\n");
+    if (p) return binary_pattern(p, end, put, ctx);
+    return bitmap_pattern(data, size, put, ctx);
 }
 #endif
