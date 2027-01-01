@@ -80,7 +80,7 @@ BEGIN
     SYSTEM.PUT32(tab+Saved,0); SYSTEM.PUT8(tab+Dirty,0);
     SYSTEM.PUT32(tab+Caret,0); SYSTEM.PUT32(tab+Anchor,0);
     SYSTEM.PUT32(tab+Left,0); SYSTEM.PUT32(tab+Top,0);
-    SYSTEM.PUT32(tab+Mark,-1)
+    SYSTEM.PUT32(tab+Slots,0)
 END Install;
 
 PROCEDURE putByte(VAR file: tOutput; b: BYTE);
@@ -154,7 +154,7 @@ END Encode;
 (* As for Text.setEnc and setEol, a format change is an edit. Use
    negative change-log offsets to distinguish format from byte ranges. *)
 PROCEDURE ChangeFormat(tab, field, value: INTEGER);
-VAR old, p: INTEGER;
+VAR old, p, i, pairs: INTEGER;
 BEGIN
     old := Byte(tab+field);
     IF field = Source THEN INC(old,256*Byte(tab+Output)) END;
@@ -164,8 +164,11 @@ BEGIN
         IF field = Source THEN
             AlignPosition(tab,Caret);
             AlignPosition(tab,Anchor);
-            AlignPosition(tab,Mark);
-            SYSTEM.PUT32(p+36,Get(tab+Mark))
+            pairs := Pairs(p);
+            FOR i := 0 TO Get(tab+Slots)-1 DO
+                AlignPosition(tab,Marks+i*4);
+                SYSTEM.PUT32(pairs+i*8+4,Get(tab+Marks+i*4))
+            END
         END;
         SYSTEM.PUT32(p+24,Get(tab+Caret));
         SYSTEM.PUT32(p+28,Get(tab+Anchor));

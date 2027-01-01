@@ -23,10 +23,14 @@ DOC_CAP = CEDIT_CAPACITY
 if defined TEXTEDIT
 HISTORY_HEADER = 32
 else
-HISTORY_HEADER = 40               ; also track bookmarks inside block edits
+MAX_MARKS = 32
+HISTORY_HEADER = 36               ; followed by text and optional label pairs
 end if
 ; Retain even a full-document replacement and its trailing size field.
 HISTORY_CAP = 2*DOC_CAP + HISTORY_HEADER + 4
+if ~ defined TEXTEDIT
+        HISTORY_CAP = HISTORY_CAP + MAX_MARKS*8
+end if
 STORE_BYTES = (TABS+1)*DOC_CAP + TABS*HISTORY_CAP
 if defined TEXTEDIT
         STORE_BYTES = STORE_BYTES + DOC_CAP
@@ -62,7 +66,11 @@ t_pos rd 1
 t_anchor rd 1
 t_top rd 1
 t_left rd 1
+if defined TEXTEDIT
 t_bookmark rd 1
+else
+t_slots rd 1
+end if
 t_used db ?
 t_dirty db ?
 t_eol db ?                       ; CEdit: 0 CRLF, 1 LF, 2 CR. T_EDIT: 0 LF, 1 CRLF, 2 CR.
@@ -82,6 +90,9 @@ end if
 t_name rb PROCESS_PATH_BYTES
 t_label rb 20
 align 8
+if ~ defined TEXTEDIT
+t_marks rd MAX_MARKS
+end if
 TAB_BYTES = $
 end virtual
 virtual at 0x100600000
@@ -92,6 +103,10 @@ scratch rq 1
 undo_buf rq 1
 active rq 1
 tab_count rd 1
+if ~ defined TEXTEDIT
+tab_current rd 1
+tab_order rq TABS
+end if
 if defined TEXTEDIT
 sparse rd DOC_CAP/64+2
 line_count rd 1
@@ -143,9 +158,10 @@ if ~ defined TEXTEDIT
 align 8
 block_cursor    rq 1
 block_anchor    rq 1
-block_mark      rq 1
+block_split     rq 1
 block_first     rq 1
 block_end       rq 1
+block_mode      rq 1
 end if
 if defined TEXTEDIT
 align 8

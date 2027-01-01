@@ -9,6 +9,21 @@ duplication and deletion, autoindented Enter and Backspace, and case
 conversion. The four tabs retain independent 320 KiB buffers and
 change logs. A rejected oversized edit leaves the log and document intact.
 
+Ctrl+N appends a tab, Ctrl+Tab cycles through them in order and Ctrl+W
+closes the current tab. Click a tab's right-hand x to close it directly.
+Closing an inactive clean tab preserves the active document. A dirty
+tab is selected for discard confirmation. Closing the last tab in the
+strip selects its left neighbor or exits when no document remains.
+Opening the same path again selects the existing buffer, even when all
+four slots are in use. Path matching folds ASCII case like the original
+editor. It does not resolve different aliases for the same file.
+
+Ctrl+F2 toggles a bookmark on the current line. F2 and Shift+F2 cycle
+forward and backward with wraparound, restoring the stored column.
+The gutter marks up to 32 labeled rows per tab. Markers follow text
+changes, block moves, indentation, replacement and undo or redo. A
+bookmark toggle itself leaves the saved state and edit history intact.
+
 Ctrl+Left and Ctrl+Right stop at runs of word characters, punctuation and
 whitespace. Ctrl+E selects a word. Home goes to the first nonspace,
 then the start of the line. Ctrl+U and Ctrl+L handle the original Latin
@@ -53,7 +68,8 @@ Characters outside the bitmap font can display as `?` while retaining
 their original values.
 
 The original `programs/develop/cedit/SRC` modules `Text.ob07`, `Lines.ob07`,
-`Search.ob07`, `Utils.ob07`, `RW.ob07` and `Encodings.ob07` are preserved
+`Search.ob07`, `Utils.ob07`, `RW.ob07`, `Encodings.ob07`, `CEdit.ob07` and
+`Tabs.ob07` are preserved
 in `upstream/`.
 The generator uses the original classification
 and case procedures and adapts `leadingSpaces` and `getWordPos` to UTF-8
@@ -65,6 +81,14 @@ pairs, CP866 and CP1251. Only the requested first-character bucket is built.
 The position map preserves exact byte spans for grouped replacement
 and bookmark mapping. The search workspace grows on demand with the
 active document and requires at most 10 bytes per input byte plus 8.
+
+`Tabs.ob07.in` uses `Tabs.switch` with a fixed-width strip and the
+ordered text pointers from `CEdit.insert`, `closeFile` and `getFileNum`.
+The slot holding each text and history buffer remains stable when the
+order changes. `Labels.ob07.in` adapts `Text.toggleLabel` and
+`Text.gotoLabel` to a sparse table of byte positions. Each edit stores
+the before and after positions of the slots in use. `BlockCommit.ob07.in`
+maps positions and commits the block leaf's edit as a single change.
 
 `Codec.ob07.in` uses the original CP866 and CP1251 table initialization, buffered
 byte and scalar readers, encoding and line-ending detection, UTF-8
@@ -95,7 +119,7 @@ binary search and counts the cells preceding it on that line.
 `goto`, `mouse`, `searchScroll`, viewport adjustment from `SetPos` and
 the page, Home and End branches of `key`. The UI passes the visible grid
 and mouse coordinates to `NavigateDocument`. The assembly layer manages
-path handling and file system calls, tabs, bookmark toggles, search dialogs,
+path handling and file system calls, tab drawing, search dialogs,
 rendering, key bindings,
 clipboard access and application launch. It steps through visible glyphs
 for painting. The separate T_EDIT target retains its assembly editor,
@@ -109,14 +133,15 @@ python3 -B user/cedit/generate.py --bin-dir build/fasm2 --verify --image build/u
 ```
 
 Run the first command with a built kernel and OB07 compiler. It runs only
-the compiler in a private guest. Use `--verify` to compare assembled bytes
-and all five function offsets without ndisasm. Use `--check` to regenerate and
+the compiler in a private guest. Use `--verify` to compare both components'
+assembled bytes and all six document offsets without ndisasm. Use `--check` to regenerate and
 compare the assembly text with ndisasm. Both checks leave the include intact. The optional `--source ../kolibrios`
-compares all six imported modules byte-for-byte. To use a host compiler,
+compares all eight imported modules byte-for-byte. To use a host compiler,
 pass `--compiler /path/to/compiler` and optionally `--runner /path/to/runner`.
 The compiler needs its Linux target library directory. Use
 `generate-blocks.py --compiler /path/to/compiler --check` to check the
-existing standalone block editor.
+standalone block editor. If `Blocks.ob07` changes, regenerate `blocks.inc`
+first by omitting `--check` from the block generator command.
 
 The compiler's `linux64so` output provides named System V AMD64 procedure
 boundaries. The extractor takes the code from `SelectSpan` up to
@@ -124,6 +149,6 @@ boundaries. The extractor takes the code from `SelectSpan` up to
 branches, nonlocal memory references and relocations. It uses ndisasm
 (tested with 3.02) to generate `document-core.inc` and requires fasm2
 to reproduce every byte. After assembling CEdit, `--image` verifies
-the core, the two contiguous Unicode lookup tables and all five calls
+both components, the two contiguous Unicode lookup tables and all seven calls
 from the desktop. The ordinary application build
 uses the checked-in includes without a guest or disassembler.

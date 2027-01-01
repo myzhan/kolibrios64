@@ -1,4 +1,5 @@
 ; Tab documents use disjoint fixed slices of the process's private workspace.
+if defined TEXTEDIT
 new_tab:
         lea     rbp, [tabs]
         xor     eax, eax
@@ -28,17 +29,13 @@ new_tab:
         mov     [rbp+t_history], r8
         mov     byte [rbp+t_used], 1
         mov     byte [rbp+t_utf8], 1
-if ~ defined TEXTEDIT
-        lea     rax,[clip_cp866_map]
-        mov     [rbp+t_pages],rax
-        mov     byte [rbp+t_source],2
-        mov     byte [rbp+t_output],2 ; UTF8
-        mov     byte [rbp+t_eol],1    ; EOL_LF
-end if
         mov     dword [rbp+t_bookmark], -1
         inc     dword [tab_count]
+end if
 activate_tab:
+if defined TEXTEDIT
         mov     [active], rbp
+end if
         mov     dword [goal_col], -1
         mov     qword [status], 0
         call    index_document
@@ -48,6 +45,14 @@ activate_tab:
 ; Load before allocating/replacing a tab so a failed read preserves the session.
 load_document:
 if ~ defined TEXTEDIT
+        ; Reopening the same path must preserve edits, even when the
+        ; backing file changed or the last free slot is already in use.
+        mov     esi,2
+        lea     rdx,[name_path]
+        call    run_tabs
+        mov     rbp,[active]
+        test    rax,rax
+        jnz     activate_tab
         call    codec_space
         js      .io
 end if
@@ -86,6 +91,7 @@ else
         mov     r14,rax
 end if
 .text:
+if defined TEXTEDIT
         mov     rbp, [active]
         cmp     dword [rbp+t_len], 0
         jne     .new
@@ -99,6 +105,16 @@ end if
         pop     r14
         jc      .out
 .load:
+else
+        mov     esi,1
+        call    run_tabs
+        test    rax,rax
+        jns     .attach
+        lea     rax,[tabs_full]
+        jmp     .status
+.attach:
+        mov     rbp,rax
+end if
         lea     rsi, [name_path]
         lea     rdi, [rbp+t_name]
         mov     ecx, PROCESS_PATH_BYTES - 1

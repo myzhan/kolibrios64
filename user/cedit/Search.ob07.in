@@ -118,13 +118,13 @@ END Index;
    full-document edit can fail without changing the tab or undo log. *)
 PROCEDURE ReplaceAll(tab: INTEGER; VAR line: tLine; VAR text: tBuffer; VAR list: tList;
                      n, value, size, scratch: INTEGER): INTEGER;
-VAR pos, i, count, first, start, stop, last, used, mark, mapped, log, p: INTEGER;
+VAR pos, i, count, first, start, stop, last, used, j, mark: INTEGER; mapped: tMarks;
 BEGIN
     i := 0; count := 0; used := 0;
     pos := next(list,i);
     first := Get(text.map+4*pos);
     last := first;
-    mark := Get(tab+Mark); mapped := mark;
+    FOR j := 0 TO Get(tab+Slots)-1 DO mapped[j] := Get(tab+Marks+4*j) END;
     WHILE (pos # -1) & (count >= 0) DO
         start := Get(text.map+4*pos);
         stop := Get(text.map+4*(pos+n));
@@ -133,7 +133,10 @@ BEGIN
             Transfer(line.data+last,scratch+used,start-last);
             INC(used,start-last);
             Transfer(value,scratch+used,size); INC(used,size);
-            IF mark >= start THEN mapped := first+used+MAX(0,mark-stop) END;
+            FOR j := 0 TO Get(tab+Slots)-1 DO
+                mark := Get(tab+Marks+4*j);
+                IF mark >= start THEN mapped[j] := first+used+MAX(0,mark-stop) END
+            END;
             last := stop;
             INC(count);
             pos := next(list,i)
@@ -141,10 +144,7 @@ BEGIN
     END;
     IF count > 0 THEN
         IF Replace(tab,first,last,scratch,used) = 1 THEN
-            SYSTEM.PUT32(tab+Mark,mapped);
-            SYSTEM.GET(tab+History,log);
-            p := log+Get(tab+Undo);
-            SYSTEM.PUT32(p-Get(p-Footer)+36,mapped)
+            CommitMarks(tab,Latest(tab),mapped)
         ELSE count := -1 END
     END
     RETURN count

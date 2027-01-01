@@ -84,6 +84,23 @@ def check(work, bin_dir):
         position(1, 2)
         keys('ctrl-y', 'f2')
         position(2, 2)
+        # Add a second label to a different line. Both directions wrap
+        # and retain each stored column, including after a moved block.
+        keys('ctrl-end', 'ctrl-f2', 'f2')
+        position(2, 2)
+        keys('shift-f2')
+        position(5, 5)
+        keys('ctrl-up', 'f2')
+        position(2, 2)
+        keys('f2')
+        position(4, 5)
+        keys('ctrl-z', 'ctrl-home', 'shift-f2')
+        position(5, 5)
+        # Toggling another column on a marked line removes its label.
+        keys('home', 'ctrl-f2', 'f2')
+        position(2, 2)
+        keys('f2')
+        position(2, 2)
         print('PASS /SYS/DEVELOP/CEDIT inclusive move, grouped indent, undo/redo, UTF-8 and bookmark')
 
         keys('ctrl-end', 'ctrl-down')

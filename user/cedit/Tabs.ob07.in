@@ -1,0 +1,124 @@
+(* CEdit 1.1 tab strip and document lifetime.
+   Derived from Tabs.ob07 and CEdit.ob07, Copyright 2021-2023 Anton Krotov
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   Keep the original ordered array of text pointers. Slots remain stable
+   when another document closes, including their undo and redo storage. *)
+
+PROCEDURE TabStripWidth(VAR t: tTabs; pos, n: INTEGER): INTEGER;
+    RETURN (n-pos+1)*TabWidth
+END TabStripWidth;
+
+(* Tabs.switch *)
+
+(* CEdit.insert *)
+
+(* CEdit.closeFile *)
+
+(* Utils.lowcase8 folds ASCII A..Z only. Compare the filename buffers
+   directly, without copying two maximum-length paths on the stack. *)
+PROCEDURE LowerByte(c: INTEGER): INTEGER;
+BEGIN
+    IF (c >= 65) & (c <= 90) THEN INC(c,32) END
+    RETURN c
+END LowerByte;
+
+PROCEDURE nameEq(a, b: INTEGER): BOOLEAN;
+VAR i, x, y: INTEGER;
+BEGIN
+    i := 0;
+    REPEAT
+        x := LowerByte(Byte(a+i)); y := LowerByte(Byte(b+i));
+        INC(i)
+    UNTIL (x = 0) OR (x # y) OR (i = PathBytes)
+    RETURN (x = 0) & (y = 0)
+END nameEq;
+
+(* CEdit.getFileNum *)
+
+PROCEDURE NewText(base, pages, store: INTEGER): INTEGER;
+VAR i, slot, txt: INTEGER;
+BEGIN
+    slot := 0;
+    WHILE (slot < MaxTexts) & (Byte(base+slot*TabBytes+Used) # 0) DO INC(slot) END;
+    txt := 0;
+    IF slot < MaxTexts THEN
+        txt := base+slot*TabBytes;
+        FOR i := 0 TO TabBytes-8 BY 8 DO SYSTEM.PUT(txt+i,0) END;
+        SYSTEM.PUT(txt+Buffer,store+slot*Capacity);
+        SYSTEM.PUT(txt+History,store+MaxTexts*Capacity+slot*LogCapacity);
+        SYSTEM.PUT(txt+Pages,pages);
+        SYSTEM.PUT8(txt+Used,1);
+        ApplyFormat(txt,Source,UTF8+UTF8*256);
+        SYSTEM.PUT8(txt+Eol,EOL_LF);
+        SYSTEM.PUT32(txt+Slots,0)
+    END
+    RETURN txt
+END NewText;
+
+(* CEdit.open may reuse the initial document only when both change-log
+   guards are still at their initial position. Keep a tab with redo data,
+   a named empty file or a DocPack title even if the text is empty. *)
+PROCEDURE Pristine(txt: INTEGER): BOOLEAN;
+    RETURN (Byte(txt+Name) = 0) & (Byte(txt+Name+PathBytes) = 0) &
+           (Get(txt+Size) = 0) & (Byte(txt+Dirty) = 0) &
+           (Get(txt+Undo) = 0) & (Get(txt+Redo) = 0)
+END Pristine;
+
+(* cmd 0 New, 1 attach decoded file, 2 find an already open path,
+   3 Ctrl+Tab, 4 strip click, 5 confirmed discard, 6 close current.
+   Results are a descriptor, zero for no match, or a UI request.
+   Do not switch away from dirty text until its user confirms. *)
+PROCEDURE [systemv] TabDocument* (state, cmd, arg, base, pages, store: INTEGER): INTEGER;
+VAR tabs: tTabs; i, n, txt, result: INTEGER; close, changed: BOOLEAN;
+BEGIN
+    tabs.count := Get(state+8);
+    tabs.current := Get(state+12);
+    tabs.first := 0;
+    tabs.width := TabWidth*MaxTexts;
+    FOR i := 0 TO tabs.count-1 DO SYSTEM.GET(state+16+i*8,tabs.texts[i]) END;
+    result := 0; changed := FALSE; close := FALSE;
+    IF (cmd = 0) OR (cmd = 1) THEN
+        IF (cmd = 1) & (tabs.count = 1) & Pristine(tabs.texts[0]) THEN
+            changed := TRUE
+        ELSIF tabs.count < MaxTexts THEN
+            txt := NewText(base,pages,store);
+            IF txt = 0 THEN result := -1
+            ELSE insert(tabs,tabs.count,txt); changed := TRUE END
+        ELSE result := -1 END
+    ELSIF tabs.count > 0 THEN
+        n := tabs.current;
+        IF cmd = 2 THEN
+            n := getFileNum(tabs,arg)
+        ELSIF cmd = 3 THEN
+            INC(n);
+            IF n = tabs.count THEN n := 0 END
+        ELSIF cmd = 4 THEN
+            n := GridOffset(arg,TabWidth);
+            close := arg-n*TabWidth >= TabWidth-14
+        ELSE close := (cmd = 5) OR (cmd = 6) END;
+        IF (n >= 0) & (n < tabs.count) THEN
+            IF close THEN
+                IF (cmd # 5) & (Byte(tabs.texts[n]+Dirty) # 0) THEN
+                    switch(tabs,n);
+                    result := -2
+                ELSE
+                    closeFile(tabs,n);
+                    IF tabs.count = 0 THEN result := -3 END
+                END
+            ELSE switch(tabs,n) END;
+            changed := TRUE
+        END
+    END;
+    IF changed THEN
+        SYSTEM.PUT32(state+8,tabs.count);
+        SYSTEM.PUT32(state+12,tabs.current);
+        FOR i := 0 TO tabs.count-1 DO SYSTEM.PUT(state+16+i*8,tabs.texts[i]) END;
+        IF tabs.count > 0 THEN
+            txt := tabs.texts[tabs.current];
+            IF result = 0 THEN result := txt END
+        ELSE txt := 0 END;
+        SYSTEM.PUT(state,txt)
+    END
+    RETURN result
+END TabDocument;

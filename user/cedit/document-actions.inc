@@ -1,9 +1,9 @@
 ; Native CEdit only. Match Document.ob07.in's pointer-sized tab header.
 assert t_buf = 0 & t_history = 8 & t_undo = 16 & t_redo_end = 20
 assert t_saved = 24 & t_len = 28 & t_pos = 32 & t_anchor = 36
-assert t_bookmark = 48 & t_dirty = 53 & t_utf8 = 55
+assert t_marks = 4200 & t_slots = 48 & t_dirty = 53 & t_utf8 = 55
 assert t_source = 58 & t_pages = 72 & CLIP_CP1251 = 2
-assert DOC_CAP = 320*1024 & HISTORY_HEADER = 40 & HISTORY_CAP = 2*DOC_CAP+44
+assert DOC_CAP = 320*1024 & HISTORY_HEADER = 36 & HISTORY_CAP = 2*DOC_CAP+40+32*8
 
 ; The OB07 compiler's SysV entry expects a 16-byte aligned caller.
 macro document_call target
@@ -373,6 +373,26 @@ goto_document:
         mov     [status],rax
         ret
 row_error db 'Line outside document.',0
+toggle_bookmark:
+        mov     esi,6
+        call    navigate_document
+        test    rax,rax
+        mov     eax,0
+        lea     rdx,[labels_full]
+        cmovs   rax,rdx
+        mov     [status],rax
+        ret
+goto_bookmark:
+        mov     r8d,[mods]
+        jmp     jump_bookmark
+previous_bookmark:
+        mov     r8d,1
+jump_bookmark:
+        mov     esi,7
+        mov     qword [status],0
+        mov     rdi,rbp
+        jmp     navigate_flags
+labels_full db '32 bookmarks per tab. Remove one first.',0
 show_match:
         mov     esi,5
         jmp     navigate_document
@@ -398,6 +418,7 @@ move_down:
 navigate_document:
         mov     rdi,rbp
         mov     r8d,[mods]
+navigate_flags:
         mov     r9d,(VISIBLE_ROWS shl 16) or VISIBLE_COLS
         document_call cedit_navigate
         ret
@@ -531,3 +552,54 @@ encode_key:
 invalid_page db 'Invalid bytes for the selected encoding.',0
 bom_page db 'BOM detected. Select the output encoding instead.',0
 invalid_key db 'Character unavailable in this encoding.',0
+
+; TabDocument owns the ordered text descriptors and the active pointer.
+; Save a reference to stable slots in display order. No text is copied
+; when closing a tab or appending into a recycled workspace slice.
+assert TABS = 4 & TAB_BYTES = 4328 & t_name = 80 & PROCESS_PATH_BYTES = 4096
+assert t_used = 52 & tab_count = active+8 & tab_current = active+12 & tab_order = active+16
+new_tab:
+        xor     esi,esi
+        jmp     tab_action
+next_tab:
+        mov     esi,3
+        jmp     tab_action
+click_tab:
+        mov     edx,edi
+        mov     esi,4
+        jmp     tab_action
+close_tab:
+        mov     esi,5
+        jmp     tab_action
+close_current:
+        mov     esi,6
+tab_action:
+        call    run_tabs
+        test    rax,rax
+        jz      .noop
+        cmp     rax,-3
+        je      exit_app
+        cmp     rax,-1
+        je      .limit
+        mov     rbp,[active]
+        cmp     rax,-2
+        jne     activate_tab
+        call    activate_tab
+        mov     eax,M_DISCARD
+        lea     rsi,[empty]
+        jmp     start_prompt
+.limit:
+        lea     rax,[tabs_full]
+        mov     [status],rax
+        stc
+        ret
+.noop:
+        clc
+        ret
+run_tabs:
+        lea     rdi,[active]
+        lea     rcx,[tabs]
+        lea     r8,[clip_cp866_map]
+        mov     r9,[doc_store]
+        document_call cedit_tabs
+        ret

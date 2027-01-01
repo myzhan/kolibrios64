@@ -4,7 +4,7 @@
     Copyright 2021-2023 Anton Krotov
     SPDX-License-Identifier: GPL-3.0-or-later
 
-    Byte offsets refer to normalized LF text (UTF-8 or CP866). Only LF,
+    Byte offsets refer to normalized LF text (UTF-8, CP866 or CP1251). Only LF,
     space and tab are interpreted. Non-ASCII scalars pass through intact.
     The caller records a single undo transaction for the changed span.
 *)
@@ -16,20 +16,19 @@ CONST
     tabWidth = 4;
     atEdge = -1; full = -2; selectionOnly = -3;
 
-(* state is an array of five 64-bit integers:
-   in/out caret, selection anchor, bookmark (-1 if absent);
-   out first byte and exclusive end of the range to replace.
+(* state is an array of six 64-bit integers:
+   in/out caret and selection anchor, out split point, first byte,
+   exclusive end of the range and operation for CommitBlock.
    Result is the length in dst, or a negative status. *)
 PROCEDURE [systemv] EditBlock* (src, dst, len, capacity, mode, state: INTEGER): INTEGER;
 VAR
-    cursor, anchor, mark, oldMark, first, last, mid, step, i, j, n, top, limit: INTEGER;
+    cursor, anchor, first, last, mid, step, i, j, n, top, limit: INTEGER;
     c: CHAR;
     many, beginLine: BOOLEAN;
 BEGIN
     SYSTEM.GET(state, cursor);
     SYSTEM.GET(state + 8, anchor);
-    SYSTEM.GET(state + 16, mark);
-    oldMark := mark;
+    mid := -1;
 
     (* Both cursor rows participate even if the endpoint is in column 0. *)
     first := MIN(cursor, anchor);
@@ -69,14 +68,10 @@ BEGIN
                         IF (c = " ") OR (c = 9X) THEN INC(i) END
                     END
                 END;
-                IF (oldMark >= top) & (oldMark <= i) THEN
-                    mark := first + n
-                END;
                 beginLine := FALSE
             END;
             IF (i < last) & (n >= 0) THEN
                 IF n < limit THEN
-                    IF (i > top) & (oldMark = i) THEN mark := first + n END;
                     SYSTEM.GET(src + i, c);
                     SYSTEM.PUT(dst + n, c);
                     INC(i);
@@ -88,8 +83,6 @@ BEGIN
             END
         END;
         IF n >= 0 THEN
-            IF oldMark > last THEN INC(mark, n - (last - first)) END;
-            IF oldMark = last THEN mark := first + n END;
             anchor := first;
             cursor := first + n;
             IF n = last - first THEN n := selectionOnly END
@@ -137,11 +130,6 @@ BEGIN
             SYSTEM.PUT(dst + n, c);
             INC(n)
         END;
-        IF (mark >= first) & (mark <= last) THEN
-            IF mark <= mid THEN INC(mark, last - mid)
-            ELSE DEC(mark, mid + 1 - first)
-            END
-        END;
         IF many THEN
             IF mode = moveUp THEN
                 cursor := anchor + step;
@@ -158,9 +146,10 @@ BEGIN
     END;
     SYSTEM.PUT(state, cursor);
     SYSTEM.PUT(state + 8, anchor);
-    SYSTEM.PUT(state + 16, mark);
+    SYSTEM.PUT(state + 16, mid);
     SYSTEM.PUT(state + 24, first);
-    SYSTEM.PUT(state + 32, last)
+    SYSTEM.PUT(state + 32, last);
+    SYSTEM.PUT(state + 40, mode)
     RETURN n
 END EditBlock;
 

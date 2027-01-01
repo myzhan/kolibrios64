@@ -75,8 +75,47 @@ def prepare_codec(proc):
     return constants, codec
 
 
+def prepare_tabs(proc):
+    """Bind the original text array to the four K64 workspace slices."""
+    tabs=(HERE/'Tabs.ob07.in').read_text()
+    switch=proc('Tabs','switch').replace('switch* (t:', 'switch (VAR t:')
+    switch=switch.replace('t.strings.count','t.count').replace('Width(t,','TabStripWidth(t,')
+    tabs=tabs.replace('(* Tabs.switch *)',switch)
+
+    def adapt(body):
+        return (body.replace('texts[','tabs.texts[').replace('textsCount','tabs.count')
+                    .replace('curText','tabs.current'))
+
+    # The title is derived directly from the current name by the painter.
+    insert=proc('CEdit','insert')
+    insert=insert[insert.index('FOR i :='):insert.index('curText := pos;')]
+    tabs=tabs.replace('(* CEdit.insert *)','''PROCEDURE insert(VAR tabs: tTabs; pos, txt: INTEGER);
+VAR i: INTEGER;
+BEGIN
+    '''+adapt(insert)+'''switch(tabs,pos)
+END insert;''')
+    # The original close policy keeps the active text when closing a
+    # background tab and selects its left neighbor at the right edge.
+    close=proc('CEdit','closeFile')
+    close=close[close.index('FOR i :='):close.index('IF curText >= 0')]
+    tabs=tabs.replace('(* CEdit.closeFile *)','''PROCEDURE closeFile(VAR tabs: tTabs; n: INTEGER);
+VAR i: INTEGER;
+BEGIN
+        SYSTEM.PUT8(tabs.texts[n]+Used,0);
+        '''+adapt(close)+'''IF tabs.current >= 0 THEN switch(tabs,tabs.current) END
+END closeFile;''')
+    lookup=proc('CEdit','getFileNum')
+    lookup=lookup[lookup.index('i := 0;',lookup.index('END nameEq;')):]
+    lookup=lookup.replace('texts[i].fileName','texts[i]+Name')
+    return tabs.replace('(* CEdit.getFileNum *)','''PROCEDURE getFileNum(VAR tabs: tTabs; fileName: INTEGER): INTEGER;
+VAR i: INTEGER;
+BEGIN
+    '''+adapt(lookup))
+
+
 def prepare(path,reference):
-    for source in ('Utils.ob07','Text.ob07','Search.ob07','Lines.ob07','RW.ob07','Encodings.ob07'):
+    for source in ('Utils.ob07','Text.ob07','Search.ob07','Lines.ob07','RW.ob07','Encodings.ob07',
+                   'Tabs.ob07','CEdit.ob07'):
         local=HERE/'upstream'/source
         if reference and local.read_bytes()!=(reference/'programs/develop/cedit/SRC'/source).read_bytes():
             raise ValueError(f'Source differs from KolibriOS: {source}')
@@ -176,11 +215,33 @@ END key;'''
     for name,body in [('getLine2',get_line),('visible',visible),('UpDown',editor('UpDown')),
                       ('searchScroll',scroll),('goto',goto),('mouse',mouse),('key',key)]:
         navigation=navigation.replace('(* Text.'+name+' *)',body)
+    labels=(HERE/'Labels.ob07.in').read_text()
+    toggle=proc('Text','toggleLabel')
+    invert=toggle[toggle.index('text.curLine.label'):toggle.index('END toggleLabel;')].strip()
+    labels=labels.replace('(* Text.toggleLabel *)',invert.replace('text.curLine.label','label')+';')
+    # Preserve Text.gotoLabel's initial step and wrap in both directions.
+    # The sparse lookup uses -1 for NIL and returns the stored byte offset.
+    jump=editor('gotoLabel')
+    jump=jump[:jump.index('line: tLine;')]+'line, n: INTEGER;\nBEGIN\n    '+jump[jump.index('n := text.cursor.Y;'):]
+    for item in ('line := text.curLine;', 'NextLine(line);', 'PrevLine(line);',
+                 'line := text.first(tLine)', 'line := text.last(tLine)'):
+        jump=jump.replace(item,'')
+    jump=jump.replace('search(line,','searchLabel(text,line,').replace('NIL','-1')
+    jump=jump.replace('IF goto(text, n + 1) THEN END','''IF goto(text, n + 1) THEN
+            SYSTEM.PUT32(text.tab+Caret,line);
+            SYSTEM.PUT32(text.tab+Anchor,line);
+            Locate(text);
+            Visible(text)
+        END''')
+    labels=labels.replace('(* Text.gotoLabel *)',jump)
+    navigation=navigation.replace('(* Labels.ob07.in *)',labels)
     text=(HERE/'Document.ob07.in').read_text().replace('(* Text.leadingSpaces *)',spaces)
     text=text.replace('(* Search.ob07.in *)',search)
     text=text.replace('(* Vector.ob07.in *)',vector).replace('(* Navigation.ob07.in *)',navigation)
     constants,codec=prepare_codec(proc)
     text=text.replace('(* Encodings.constants *)',constants).replace('(* Codec.ob07.in *)',codec)
+    text=text.replace('(* Tabs.ob07.in *)',prepare_tabs(proc))
+    text=text.replace('(* BlockCommit.ob07.in *)',(HERE/'BlockCommit.ob07.in').read_text())
     path.write_text(text.replace('(* Utils.ob07 *)',utils).replace('(* Text.getWordPos *)',word))
 
 
@@ -192,28 +253,34 @@ def guest(work,source,bin_dir):
     inputs={p:f for p,f in files.items()
             if p in (compiler,SDK+'LIB') or p.upper().startswith(SDK+'LIB/LINUX/')}
     inputs['/DOCUMENT.OB07']=source
-    cmd=f'!{compiler} /Document.ob07 linux64so -out /Document.so -upper -nochk a'
-    result,=batch['run_batch'](work,bin_dir.resolve(),inputs,[cmd])
-    print(result[1].decode(errors='replace'))
-    if result[0]:
-        raise SystemExit(f'OB07 exited with {result[0]}')
+    inputs['/BLOCKS.OB07']=HERE/'Blocks.ob07'
+    commands=[f'!{compiler} /{unit}.ob07 linux64so -out /{unit}.so -upper -nochk a'
+              for unit in ('Document','Blocks')]
+    for status,log in batch['run_batch'](work,bin_dir.resolve(),inputs,commands):
+        print(log.decode(errors='replace'))
+        if status:
+            raise SystemExit(f'OB07 exited with {status}')
     fs=batch['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
-    return fs.read('/DOCUMENT.SO')
+    return fs.read('/DOCUMENT.SO'),fs.read('/BLOCKS.SO')
 
 
 def generate(work,args):
     source=work/'Document.ob07'
     prepare(source,args.source)
     if args.compiler:
-        output=work/'Document.so'
         runner=[args.runner.resolve()] if args.runner else []
-        subprocess.run([*runner,args.compiler.resolve(),source,'linux64so','-out',output,
-                        '-upper','-nochk','a'],check=True)
-        data=output.read_bytes()
+        def compile_unit(path):
+            output=work/path.with_suffix('.so').name
+            subprocess.run([*runner,args.compiler.resolve(),path,'linux64so','-out',output,
+                            '-upper','-nochk','a'],check=True)
+            return output.read_bytes()
+        data,blocks=compile_unit(source),compile_unit(HERE/'Blocks.ob07')
     else:
-        data=guest(work,source,args.bin_dir)
+        data,blocks=guest(work,source,args.bin_dir)
+    block_code=leaf['extract'](blocks)
     exports={b'EditDocument':'cedit_document', b'SearchDocument':'cedit_search',
-             b'NavigateDocument':'cedit_navigate',b'CodecDocument':'cedit_codec'}
+             b'NavigateDocument':'cedit_navigate',b'CodecDocument':'cedit_codec',
+             b'TabDocument':'cedit_tabs'}
     entries=dict.fromkeys(exports)
     code=leaf['extract'](data,b'SelectSpan',b'EndDocument',entries)
     # CI can verify a checked-in include by assembling it directly. The
@@ -223,21 +290,21 @@ def generate(work,args):
     binary=work/'core.bin'
     labels=['cedit_span',*exports.values()]
     markers=struct.Struct('<'+'I'*len(labels))
-    asm.write_text('use64\norg 0\n'+text+'\ndd '+','.join(labels)+'\n')
+    asm.write_text('use64\norg 0\n'+text+'\n'+(HERE/'blocks.inc').read_text()+'\ndd '+','.join(labels)+'\n')
     fork=Path(os.environ.get('FASM2_DIR',ROOT.parent/'fasm2')).resolve()
     fasm=os.environ.get('FASMG',fork/'build/fasm2-bootstrap/fasmg-macos-x64')
     subprocess.run([fasm,"-iInclude 'fasm2.inc'",asm,binary],
                    env=dict(os.environ,INCLUDE=str(fork/'include')),check=True)
     assembled=binary.read_bytes()
-    if assembled[:-markers.size]!=code:
-        raise ValueError('fasm2 did not reproduce the complete OB07 document core')
+    if assembled[:-markers.size]!=code+block_code:
+        raise ValueError('fasm2 did not reproduce both OB07 components. Check blocks.inc with generate-blocks.py')
     offsets=markers.unpack_from(assembled,-markers.size)
     if offsets!=(0,*entries.values()):
         raise ValueError('fasm2 and OB07 disagree on the document entry offsets')
     if args.image:
         image=args.image.read_bytes()
-        if image[:8]!=b'K64APP01' or image.count(code)!=1:
-            raise ValueError('The assembled CEdit image does not contain this document core')
+        if image[:8]!=b'K64APP01' or image.count(code)!=1 or image.count(block_code)!=1:
+            raise ValueError('The assembled CEdit image does not contain both OB07 components')
         # PageMap indexes the two consecutive 128-entry WCHAR tables.
         # CP1251 byte 98h is unassigned and must keep its zero sentinel.
         pages=b''.join(struct.pack('<H',ord(bytes([b]).decode(page,'ignore') or '\0'))
@@ -245,12 +312,12 @@ def generate(work,args):
         if image.count(pages)!=1:
             raise ValueError('CEdit requires adjacent CP866 and CP1251 Unicode tables')
         start=image.index(code)
-        for offset in offsets:
-            entry=start+offset
+        for entry in [start+offset for offset in offsets]+[image.index(block_code)]:
             if not any(image[pos]==0xe8 and pos+5+struct.unpack_from('<i',image,pos+1)[0]==entry
                        for pos in range(start+len(code),len(image)-4)):
                 raise ValueError(f'No desktop call to OB07 entry {entry:#x}')
     print('PASS CEdit OB07 document core:',len(code),'bytes, entry offsets',offsets)
+    print('PASS CEdit OB07 EditBlock:',len(block_code),'bytes')
     return text
 
 

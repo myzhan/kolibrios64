@@ -19,14 +19,12 @@ block_down:
         mov     r8d, 4
 
 ; System V leaf writes the replacement to scratch and the resulting
-; positions to block_cursor..block_end. Commit nothing on overflow.
+; positions to block_cursor..block_mode. Commit nothing on overflow.
 change_lines:
         mov     eax, [rbp+t_pos]
         mov     [block_cursor], rax
         mov     eax, [rbp+t_anchor]
         mov     [block_anchor], rax
-        movsxd  rax, dword [rbp+t_bookmark]
-        mov     [block_mark], rax
         mov     rdi, [rbp+t_buf]
         mov     rsi, [scratch]
         mov     edx, [rbp+t_len]
@@ -42,29 +40,8 @@ change_lines:
         je      ignore_key
         cmp     eax, -2
         je      replace_range.full
-        cmp     eax, -3
-        je      .selection
-        mov     ecx, eax
-        mov     eax, dword [block_first]
-        mov     edx, dword [block_end]
-        mov     rsi, [scratch]
-        call    replace_range
-        ; Record the adjusted selection and bookmark for Ctrl+Y.
-        mov     eax, [rbp+t_undo]
-        add     rax, [rbp+t_history]
-        mov     edx, [rax-4]
-        sub     rax, rdx
-        mov     edx, dword [block_cursor]
-        mov     [rax+24], edx
-        mov     edx, dword [block_anchor]
-        mov     [rax+28], edx
-        mov     edx, dword [block_mark]
-        mov     [rax+36], edx
-        mov     [rbp+t_bookmark], edx
-.selection:
-        mov     eax, dword [block_cursor]
-        mov     [rbp+t_pos], eax
-        mov     eax, dword [block_anchor]
-        mov     [rbp+t_anchor], eax
-        mov     dword [goal_col], -1
-        ret
+        mov     r8,rax
+        mov     rcx,[scratch]
+        lea     rdx,[block_cursor]
+        mov     esi,19
+        jmp     replace_range.commit

@@ -98,6 +98,7 @@ END GridOffset;
 (* Text.goto *)
 (* Text.mouse *)
 (* Text.key *)
+(* Labels.ob07.in *)
 
 PROCEDURE GoToInput(VAR text: tText; p: INTEGER): BOOLEAN;
 VAR c, n: INTEGER; valid: BOOLEAN;
@@ -134,6 +135,7 @@ BEGIN
         text.count := Get(view+Count);
         text.LinesVector.size := text.count;
         IF cmd = 2 THEN result := RowStart(text,x)
+        ELSIF cmd = 8 THEN result := ORD(AtRow(text,x) >= 0)
         ELSE
             text.scroll.X := Get(tab+Left);
             text.scroll.Y := Get(tab+Top);
@@ -150,6 +152,8 @@ BEGIN
                 text.cursor.Y := Get(view+Row);
                 IF cmd = 3 THEN mouse(text,x,y)
                 ELSIF cmd = 4 THEN result := ORD(GoToInput(text,x))
+                ELSIF cmd = 6 THEN result := toggleLabel(text)
+                ELSIF cmd = 7 THEN gotoLabel(text,flags MOD 4 = 0)
                 ELSE key(text,cmd,flags DIV 4 MOD 4 # 0)
                 END
             END;

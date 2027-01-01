@@ -1,0 +1,54 @@
+(* The block leaf writes the pending replacement to scratch. Map each
+   label before touching the document, then commit selection and labels
+   to the same history record as the text. A failed edit has no effects. *)
+PROCEDURE CommitBlock(tab, state, scratch, n: INTEGER): INTEGER;
+VAR cursor, anchor, first, last, split, mode, doc, pos, dst, i, src, oldEnd, newEnd, p, status: INTEGER;
+    mapped: tMarks;
+BEGIN
+    SYSTEM.GET(state,cursor);
+    SYSTEM.GET(state+8,anchor);
+    SYSTEM.GET(state+16,split);
+    SYSTEM.GET(state+24,first);
+    SYSTEM.GET(state+32,last);
+    SYSTEM.GET(state+40,mode);
+    SYSTEM.GET(tab+Buffer,doc);
+    status := 0;
+    IF n >= 0 THEN
+        FOR i := 0 TO Get(tab+Slots)-1 DO
+            pos := Get(tab+Marks+4*i);
+            IF pos > last THEN INC(pos,n-(last-first))
+            ELSIF pos >= first THEN
+                IF mode >= 3 THEN
+                    IF pos <= split THEN INC(pos,last-split)
+                    ELSE DEC(pos,split+1-first) END
+                ELSE
+                    (* Indent and outdent modify only leading bytes.
+                       Use the distance to the old row end, clamped at
+                       the start when outdent removed the marked byte. *)
+                    src := first; dst := 0;
+                    REPEAT
+                        oldEnd := src; newEnd := dst;
+                        WHILE (oldEnd < last) & (Byte(doc+oldEnd) # 10) DO INC(oldEnd) END;
+                        WHILE (newEnd < n) & (Byte(scratch+newEnd) # 10) DO INC(newEnd) END;
+                        IF pos > oldEnd THEN src := oldEnd+1; dst := newEnd+1 END
+                    UNTIL pos <= oldEnd;
+                    pos := first+MAX(dst,newEnd-(oldEnd-pos))
+                END
+            END;
+            mapped[i] := pos
+        END;
+        status := Replace(tab,first,last,scratch,n);
+        IF status > 0 THEN
+            p := Latest(tab);
+            SYSTEM.PUT32(p+24,cursor);
+            SYSTEM.PUT32(p+28,anchor);
+            CommitMarks(tab,p,mapped)
+        END
+    END;
+    IF status >= 0 THEN
+        SYSTEM.PUT32(tab+Caret,cursor);
+        SYSTEM.PUT32(tab+Anchor,anchor);
+        status := 1
+    END
+    RETURN status
+END CommitBlock;

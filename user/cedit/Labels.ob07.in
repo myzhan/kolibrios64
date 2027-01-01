@@ -1,0 +1,67 @@
+(* Line labels from Text.toggleLabel and Text.gotoLabel.
+   Copyright 2021-2023 Anton Krotov
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   K64 keeps a byte position for every marked line so a jump also
+   restores its column. Look up the row via the shared line vector. *)
+
+PROCEDURE AtRow(VAR text: tText; n: INTEGER): INTEGER;
+VAR i, pos, result, first, last: INTEGER;
+BEGIN
+    first := RowStart(text,n); last := RowEnd(text,n);
+    result := -1;
+    FOR i := 0 TO Get(text.tab+Slots)-1 DO
+        pos := Get(text.tab+Marks+i*4);
+        IF (first <= pos) & (pos <= last) THEN result := i END
+    END
+    RETURN result
+END AtRow;
+
+PROCEDURE toggleLabel(VAR text: tText): INTEGER;
+VAR i, pos, n, start, stop, result: INTEGER; label: BOOLEAN;
+BEGIN
+    result := 0;
+    n := Get(text.tab+Slots);
+    label := AtRow(text,text.cursor.Y) >= 0;
+    (* Text.toggleLabel *)
+    IF label THEN
+        i := 0;
+        WHILE (i < n) & (Get(text.tab+Marks+i*4) >= 0) DO INC(i) END;
+        IF i < MaxMarks THEN
+            SYSTEM.PUT32(text.tab+Marks+i*4,Get(text.tab+Caret));
+            IF i = n THEN SYSTEM.PUT32(text.tab+Slots,n+1) END
+        ELSE result := -1 END
+    ELSE
+        (* After joining rows several offsets can be on this line.
+           A single toggle removes the entire label. *)
+        start := RowStart(text,text.cursor.Y); stop := RowEnd(text,text.cursor.Y);
+        FOR i := 0 TO n-1 DO
+            pos := Get(text.tab+Marks+i*4);
+            IF (start <= pos) & (pos <= stop) THEN SYSTEM.PUT32(text.tab+Marks+i*4,-1) END
+        END;
+        WHILE (n > 0) & (Get(text.tab+Marks+(n-1)*4) < 0) DO DEC(n) END;
+        SYSTEM.PUT32(text.tab+Slots,n)
+    END
+    RETURN result
+END toggleLabel;
+
+(* The original walks a linked list. Find the nearest qualifying row
+   among the stored labels so a sparse 320 KiB document stays cheap. *)
+PROCEDURE searchLabel(VAR text: tText; VAR line, n: INTEGER; frw: BOOLEAN);
+VAR i, pos, y, best: INTEGER;
+BEGIN
+    line := -1; best := -1;
+    FOR i := 0 TO Get(text.tab+Slots)-1 DO
+        pos := Get(text.tab+Marks+4*i);
+        IF pos >= 0 THEN
+            y := RowAt(text.LinesVector,pos);
+            IF (frw & (y >= n) & ((best = -1) OR (y < best))) OR
+               (~frw & (y <= n) & (y > best)) THEN
+                best := y; line := pos
+            END
+        END
+    END;
+    IF line >= 0 THEN n := best END
+END searchLabel;
+
+(* Text.gotoLabel *)

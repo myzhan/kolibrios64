@@ -465,6 +465,7 @@ undo_edit:
 redo_edit:
         mov     al, 2
         jmp     swap_history
+if defined TEXTEDIT
 toggle_bookmark:
         mov     eax, [rbp+t_pos]
         cmp     eax, [rbp+t_bookmark]
@@ -478,7 +479,6 @@ goto_bookmark:
         test    eax, eax
         jns     move_to
         ret
-if defined TEXTEDIT
 word_left:
         call    left_word_position
         jmp     move_to

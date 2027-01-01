@@ -67,12 +67,23 @@ end if
         add     r12, 16
         dec     r13d
         jnz     .tool
+if defined TEXTEDIT
         lea     r12, [tabs]
         mov     r13d, TABS
+else
+        mov     r13d,[tab_count]
+end if
         mov     r14d, 2
 .tab:
+if defined TEXTEDIT
         cmp     byte [r12+t_used], 0
         je      .next_tab
+else
+        mov     eax,[tab_count]
+        sub     eax,r13d
+        lea     r12,[tab_order]
+        mov     r12,[r12+rax*8]
+end if
         mov     ecx, 0xc8c8c8
         mov     eax, 0xffffff
         cmp     r12, rbp
@@ -107,15 +118,30 @@ end if
         stosb
 .copy:
         mov     ecx, 16
+if ~ defined TEXTEDIT
+        cmp     byte [r12+t_dirty],0
+        je      .name_width
+        dec     ecx
+.name_width:
+end if
         call    copy_bounded_text
         lea     edi, [r14+6]
         mov     esi, 62
         xor     edx, edx
         lea     rcx, [tab_caption]
         call    draw_text
+if ~ defined TEXTEDIT
+        lea     edi,[r14+140]
+        mov     esi,62
+        mov     edx,0x9a3030
+        lea     rcx,[close_glyph]
+        call    draw_text
+end if
         add     r14d, 152
+if defined TEXTEDIT
 .next_tab:
         add     r12, TAB_BYTES
+end if
         dec     r13d
         jnz     .tab
 if defined TEXTEDIT
@@ -145,6 +171,20 @@ if ~ defined TEXTEDIT
         mov     ecx, LINE_BACK
         call    fill_box
 .number:
+        cmp     dword [rbp+t_slots],0
+        je      .unmarked
+        mov     edx,r15d
+        mov     esi,8
+        call    navigate_document
+        test    eax,eax
+        jz      .unmarked
+        mov     edi,GUTTER-5
+        mov     esi,[paint_y]
+        mov     edx,3
+        mov     r8d,18
+        mov     ecx,0xd45630
+        call    fill_box
+.unmarked:
 end if
         cmp     byte [line_numbers], 0
         je      .line
@@ -596,8 +636,14 @@ item_search_0 db 'Find',0
 item_search_1 db 'Find next',0
 item_search_2 db 'Replace',0
 item_search_3 db 'Go to line',0
+if defined TEXTEDIT
 item_search_4 db 'Set bookmark',0
 item_search_5 db 'Go to bookmark',0
+else
+item_search_4 db 'Toggle    Ctrl+F2',0
+item_search_5 db 'Next           F2',0
+item_search_6 db 'Previous Shift+F2',0
+end if
 menu_encoding db 'encoding',0
 item_encoding_0 db 'Line endings: LF',0
 item_encoding_1 db 'Line endings: CRLF',0
@@ -610,6 +656,7 @@ item_encoding_6 db 'Save: CP1251',0
 item_encoding_7 db 'Read as CP1251',0
 item_encoding_8 db 'Read as CP866',0
 item_encoding_9 db 'Read as UTF-8',0
+close_glyph db 'x',0
 encoding_arrow db '->',0
 encoding_win db 'CP1251',0
 encoding_utf8 db 'UTF-8',0
@@ -648,7 +695,11 @@ menus:
         dq actions_file
         dd 43, 6
         dq actions_edit
+if defined TEXTEDIT
         dd 84, 6
+else
+        dd 84, 7
+end if
         dq actions_search
 if defined TEXTEDIT
         dd 141, 3
@@ -691,6 +742,9 @@ actions_search:
         dq item_search_3, goto_prompt
         dq item_search_4, toggle_bookmark
         dq item_search_5, goto_bookmark
+if ~ defined TEXTEDIT
+        dq item_search_6, previous_bookmark
+end if
 actions_encoding:
         dq item_encoding_0, set_lf
         dq item_encoding_1, set_crlf

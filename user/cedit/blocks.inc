@@ -12,7 +12,7 @@ cedit_edit_block:
         mov [rbp+0x28],rcx
         mov [rbp+0x30],r8
         mov [rbp+0x38],r9
-        mov rcx,0x10
+        mov rcx,0xe
 .L002b:
         push qword 0x0
         loop .L002b
@@ -25,526 +25,450 @@ cedit_edit_block:
         lea rcx,[rbp-0x10]
         mov rax,[rax]
         mov [rcx],rax
-        mov rax,[rbp+0x38]
-        add rax,0x10
-        lea rcx,[rbp-0x18]
-        mov rax,[rax]
-        mov [rcx],rax
-        mov rax,[rbp-0x18]
+        mov qword [rbp-0x18],0xffffffffffffffff
+        mov rax,[rbp-0x8]
+        mov rcx,[rbp-0x10]
+        cmp rax,rcx
+        jng .L0067
+        mov rax,rcx
+.L0067:
         mov [rbp-0x20],rax
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jng .L0079
+        jnl .L007b
         mov rax,rcx
-.L0079:
+.L007b:
         mov [rbp-0x28],rax
-        mov rax,[rbp-0x8]
-        mov rcx,[rbp-0x10]
-        cmp rax,rcx
-        jnl .L008d
-        mov rax,rcx
-.L008d:
-        mov [rbp-0x30],rax
-        lea rax,[rbp-0x38]
+        lea rax,[rbp-0x30]
         mov byte [rax],0x0
-.L0098:
-        mov rax,[rbp-0x28]
+.L0086:
+        mov rax,[rbp-0x20]
         test rax,rax
-        jng .L00d3
-        movzx rax,byte [rbp-0x38]
+        jng .L00c1
+        movzx rax,byte [rbp-0x30]
         cmp rax,0xa
-        jz .L00d3
+        jz .L00c1
+        mov rax,[rbp+0x10]
+        mov rcx,[rbp-0x20]
+        add rax,rcx
+        dec rax
+        lea rcx,[rbp-0x30]
+        mov al,[rax]
+        mov [rcx],al
+        movzx rax,byte [rbp-0x30]
+        cmp rax,0xa
+        jz .L00bf
+        dec qword [rbp-0x20]
+.L00bf:
+        jmp .L0086
+.L00c1:
+        lea rax,[rbp-0x30]
+        mov byte [rax],0x0
+.L00c8:
+        mov rax,[rbp-0x28]
+        mov rcx,[rbp+0x20]
+        cmp rax,rcx
+        jnl .L0104
+        movzx rax,byte [rbp-0x30]
+        cmp rax,0xa
+        jz .L0104
         mov rax,[rbp+0x10]
         mov rcx,[rbp-0x28]
         add rax,rcx
-        dec rax
-        lea rcx,[rbp-0x38]
+        lea rcx,[rbp-0x30]
         mov al,[rax]
         mov [rcx],al
-        movzx rax,byte [rbp-0x38]
+        movzx rax,byte [rbp-0x30]
         cmp rax,0xa
-        jz .L00d1
-        dec qword [rbp-0x28]
-.L00d1:
-        jmp .L0098
-.L00d3:
-        lea rax,[rbp-0x38]
-        mov byte [rax],0x0
-.L00da:
-        mov rax,[rbp-0x30]
-        mov rcx,[rbp+0x20]
-        cmp rax,rcx
-        jnl .L0116
-        movzx rax,byte [rbp-0x38]
-        cmp rax,0xa
-        jz .L0116
-        mov rax,[rbp+0x10]
-        mov rcx,[rbp-0x30]
-        add rax,rcx
-        lea rcx,[rbp-0x38]
-        mov al,[rax]
-        mov [rcx],al
-        movzx rax,byte [rbp-0x38]
-        cmp rax,0xa
-        jz .L0114
-        inc qword [rbp-0x30]
-.L0114:
-        jmp .L00da
-.L0116:
-        mov qword [rbp-0x40],0xffffffffffffffff
+        jz .L0102
+        inc qword [rbp-0x28]
+.L0102:
+        jmp .L00c8
+.L0104:
+        mov qword [rbp-0x38],0xffffffffffffffff
         mov rax,[rbp+0x30]
         cmp rax,0x1
-        jz .L0136
+        jz .L0124
         mov rax,[rbp+0x30]
         cmp rax,0x2
-        jnz .L03ad
-.L0136:
-        mov qword [rbp-0x40],0x0
+        jnz .L0302
+.L0124:
+        mov qword [rbp-0x38],0x0
         mov rax,[rbp+0x28]
         mov rcx,[rbp+0x20]
         sub rax,rcx
-        mov rcx,[rbp-0x30]
-        add rax,rcx
         mov rcx,[rbp-0x28]
+        add rax,rcx
+        mov rcx,[rbp-0x20]
         sub rax,rcx
+        mov [rbp-0x40],rax
+        mov rax,[rbp-0x20]
         mov [rbp-0x48],rax
-        mov rax,[rbp-0x28]
-        mov [rbp-0x50],rax
-        lea rax,[rbp-0x58]
+        lea rax,[rbp-0x50]
         mov byte [rax],0x1
-.L016a:
-        mov rax,[rbp-0x50]
-        mov rcx,[rbp-0x30]
+.L0158:
+        mov rax,[rbp-0x48]
+        mov rcx,[rbp-0x28]
         cmp rax,rcx
-        jl .L0181
-        movzx rax,byte [rbp-0x58]
+        jl .L016f
+        movzx rax,byte [rbp-0x50]
         test rax,rax
-        jz .L018a
-.L0181:
+        jz .L0178
+.L016f:
         mov rax,0x1
-        jmp .L018d
-.L018a:
+        jmp .L017b
+.L0178:
         xor rax,rax
-.L018d:
+.L017b:
         test rax,rax
-        jz .L032d
-        mov rax,[rbp-0x40]
+        jz .L02c1
+        mov rax,[rbp-0x38]
         test rax,rax
-        jl .L032d
-        movzx rax,byte [rbp-0x58]
+        jl .L02c1
+        movzx rax,byte [rbp-0x50]
         test rax,rax
-        jz .L0283
-        mov rax,[rbp-0x50]
-        mov [rbp-0x60],rax
+        jz .L0248
+        mov rax,[rbp-0x48]
+        mov [rbp-0x58],rax
         mov rax,[rbp+0x30]
         cmp rax,0x1
-        jnz .L01f4
-        mov rax,[rbp-0x40]
-        mov rcx,[rbp-0x48]
+        jnz .L01e2
+        mov rax,[rbp-0x38]
+        mov rcx,[rbp-0x40]
         cmp rax,rcx
-        jnl .L01ea
+        jnl .L01d8
         mov rax,0x9
         mov rcx,[rbp+0x18]
-        mov rdx,[rbp-0x40]
+        mov rdx,[rbp-0x38]
         add rcx,rdx
         mov [rcx],al
-        inc qword [rbp-0x40]
-        jmp .L01f2
-.L01ea:
-        mov qword [rbp-0x40],0xfffffffffffffffe
-.L01f2:
-        jmp .L0253
-.L01f4:
-        lea rax,[rbp-0x38]
+        inc qword [rbp-0x38]
+        jmp .L01e0
+.L01d8:
+        mov qword [rbp-0x38],0xfffffffffffffffe
+.L01e0:
+        jmp .L0241
+.L01e2:
+        lea rax,[rbp-0x30]
         mov byte [rax],0x20
-.L01fb:
-        mov rax,[rbp-0x50]
-        mov rcx,[rbp-0x30]
+.L01e9:
+        mov rax,[rbp-0x48]
+        mov rcx,[rbp-0x28]
         cmp rax,rcx
-        jnl .L0253
-        mov rax,[rbp-0x50]
-        mov rcx,[rbp-0x60]
+        jnl .L0241
+        mov rax,[rbp-0x48]
+        mov rcx,[rbp-0x58]
         sub rax,rcx
         cmp rax,0x4
-        jnl .L0253
-        movzx rax,byte [rbp-0x38]
+        jnl .L0241
+        movzx rax,byte [rbp-0x30]
         cmp rax,0x20
-        jnz .L0253
+        jnz .L0241
         mov rax,[rbp+0x10]
-        mov rcx,[rbp-0x50]
-        add rax,rcx
-        lea rcx,[rbp-0x38]
-        mov al,[rax]
-        mov [rcx],al
-        movzx rax,byte [rbp-0x38]
-        cmp rax,0x20
-        jz .L024d
-        movzx rax,byte [rbp-0x38]
-        cmp rax,0x9
-        jnz .L0251
-.L024d:
-        inc qword [rbp-0x50]
-.L0251:
-        jmp .L01fb
-.L0253:
-        mov rax,[rbp-0x20]
-        mov rcx,[rbp-0x60]
-        cmp rax,rcx
-        jl .L027c
-        mov rax,[rbp-0x20]
-        mov rcx,[rbp-0x50]
-        cmp rax,rcx
-        jg .L027c
-        mov rax,[rbp-0x28]
-        mov rcx,[rbp-0x40]
-        add rax,rcx
-        mov [rbp-0x18],rax
-.L027c:
-        lea rax,[rbp-0x58]
-        mov byte [rax],0x0
-.L0283:
-        mov rax,[rbp-0x50]
-        mov rcx,[rbp-0x30]
-        cmp rax,rcx
-        jnl .L0328
-        mov rax,[rbp-0x40]
-        test rax,rax
-        jl .L0328
-        mov rax,[rbp-0x40]
         mov rcx,[rbp-0x48]
-        cmp rax,rcx
-        jnl .L0320
-        mov rax,[rbp-0x50]
-        mov rcx,[rbp-0x60]
-        cmp rax,rcx
-        jng .L02d7
-        mov rax,[rbp-0x20]
-        mov rcx,[rbp-0x50]
-        cmp rax,rcx
-        jnz .L02d7
-        mov rax,[rbp-0x28]
-        mov rcx,[rbp-0x40]
         add rax,rcx
-        mov [rbp-0x18],rax
-.L02d7:
-        mov rax,[rbp+0x10]
-        mov rcx,[rbp-0x50]
-        add rax,rcx
-        lea rcx,[rbp-0x38]
+        lea rcx,[rbp-0x30]
         mov al,[rax]
         mov [rcx],al
-        movzx rax,byte [rbp-0x38]
+        movzx rax,byte [rbp-0x30]
+        cmp rax,0x20
+        jz .L023b
+        movzx rax,byte [rbp-0x30]
+        cmp rax,0x9
+        jnz .L023f
+.L023b:
+        inc qword [rbp-0x48]
+.L023f:
+        jmp .L01e9
+.L0241:
+        lea rax,[rbp-0x50]
+        mov byte [rax],0x0
+.L0248:
+        mov rax,[rbp-0x48]
+        mov rcx,[rbp-0x28]
+        cmp rax,rcx
+        jnl .L02bc
+        mov rax,[rbp-0x38]
+        test rax,rax
+        jl .L02bc
+        mov rax,[rbp-0x38]
+        mov rcx,[rbp-0x40]
+        cmp rax,rcx
+        jnl .L02b4
+        mov rax,[rbp+0x10]
+        mov rcx,[rbp-0x48]
+        add rax,rcx
+        lea rcx,[rbp-0x30]
+        mov al,[rax]
+        mov [rcx],al
+        movzx rax,byte [rbp-0x30]
         mov rcx,[rbp+0x18]
-        mov rdx,[rbp-0x40]
+        mov rdx,[rbp-0x38]
         add rcx,rdx
         mov [rcx],al
-        inc qword [rbp-0x50]
-        inc qword [rbp-0x40]
-        movzx rax,byte [rbp-0x38]
+        inc qword [rbp-0x48]
+        inc qword [rbp-0x38]
+        movzx rax,byte [rbp-0x30]
         cmp rax,0xa
         setz al
         and rax,0x1
-        lea rcx,[rbp-0x58]
+        lea rcx,[rbp-0x50]
         test rax,rax
         setnz byte [rcx]
-        jmp .L0328
-.L0320:
-        mov qword [rbp-0x40],0xfffffffffffffffe
-.L0328:
-        jmp .L016a
-.L032d:
-        mov rax,[rbp-0x40]
+        jmp .L02bc
+.L02b4:
+        mov qword [rbp-0x38],0xfffffffffffffffe
+.L02bc:
+        jmp .L0158
+.L02c1:
+        mov rax,[rbp-0x38]
         test rax,rax
-        jl .L03a8
+        jl .L02fd
         mov rax,[rbp-0x20]
-        mov rcx,[rbp-0x30]
-        cmp rax,rcx
-        jng .L0359
-        mov rax,[rbp-0x40]
-        mov rcx,[rbp-0x30]
-        mov rdx,[rbp-0x28]
-        sub rcx,rdx
-        sub rax,rcx
-        add [rbp-0x18],rax
-.L0359:
-        mov rax,[rbp-0x20]
-        mov rcx,[rbp-0x30]
-        cmp rax,rcx
-        jnz .L0375
-        mov rax,[rbp-0x28]
-        mov rcx,[rbp-0x40]
-        add rax,rcx
-        mov [rbp-0x18],rax
-.L0375:
-        mov rax,[rbp-0x28]
         mov [rbp-0x10],rax
-        mov rax,[rbp-0x28]
-        mov rcx,[rbp-0x40]
+        mov rax,[rbp-0x20]
+        mov rcx,[rbp-0x38]
         add rax,rcx
         mov [rbp-0x8],rax
-        mov rax,[rbp-0x40]
-        mov rcx,[rbp-0x30]
-        mov rdx,[rbp-0x28]
+        mov rax,[rbp-0x38]
+        mov rcx,[rbp-0x28]
+        mov rdx,[rbp-0x20]
         sub rcx,rdx
         cmp rax,rcx
-        jnz .L03a8
-        mov qword [rbp-0x40],0xfffffffffffffffd
-.L03a8:
-        jmp .L06b2
-.L03ad:
+        jnz .L02fd
+        mov qword [rbp-0x38],0xfffffffffffffffd
+.L02fd:
+        jmp .L05bd
+.L0302:
         mov rax,[rbp+0x30]
         cmp rax,0x3
-        jnz .L03c0
-        mov rax,[rbp-0x28]
+        jnz .L0315
+        mov rax,[rbp-0x20]
         test rax,rax
-        jg .L03c5
-.L03c0:
+        jg .L031a
+.L0315:
         xor rax,rax
-        jmp .L03cc
-.L03c5:
+        jmp .L0321
+.L031a:
         mov rax,0x1
-.L03cc:
+.L0321:
         test rax,rax
-        jnz .L03fd
+        jnz .L0352
         mov rax,[rbp+0x30]
         cmp rax,0x4
-        jnz .L03e8
-        mov rax,[rbp-0x30]
+        jnz .L033d
+        mov rax,[rbp-0x28]
         mov rcx,[rbp+0x20]
         cmp rax,rcx
-        jl .L03ed
-.L03e8:
+        jl .L0342
+.L033d:
         xor rax,rax
-        jmp .L03f4
-.L03ed:
+        jmp .L0349
+.L0342:
         mov rax,0x1
-.L03f4:
+.L0349:
         test rax,rax
-        jz .L06b2
-.L03fd:
-        lea rax,[rbp-0x68]
+        jz .L05bd
+.L0352:
+        lea rax,[rbp-0x60]
         mov byte [rax],0x0
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jng .L0414
+        jng .L0369
         mov rax,rcx
-.L0414:
-        mov [rbp-0x50],rax
-.L0418:
-        mov rax,[rbp-0x50]
+.L0369:
+        mov [rbp-0x48],rax
+.L036d:
+        mov rax,[rbp-0x48]
         mov rcx,[rbp-0x8]
         mov rdx,[rbp-0x10]
         cmp rcx,rdx
-        jnl .L042c
+        jnl .L0381
         mov rcx,rdx
-.L042c:
+.L0381:
         cmp rax,rcx
-        jnl .L046e
-        movzx rax,byte [rbp-0x68]
+        jnl .L03c3
+        movzx rax,byte [rbp-0x60]
         test rax,rax
-        jnz .L046e
+        jnz .L03c3
         mov rax,[rbp+0x10]
-        mov rcx,[rbp-0x50]
+        mov rcx,[rbp-0x48]
         add rax,rcx
-        lea rcx,[rbp-0x38]
+        lea rcx,[rbp-0x30]
         mov al,[rax]
         mov [rcx],al
-        movzx rax,byte [rbp-0x38]
+        movzx rax,byte [rbp-0x30]
         cmp rax,0xa
         setz al
         and rax,0x1
-        lea rcx,[rbp-0x68]
+        lea rcx,[rbp-0x60]
         test rax,rax
         setnz byte [rcx]
-        inc qword [rbp-0x50]
-        jmp .L0418
-.L046e:
-        mov rax,[rbp-0x28]
+        inc qword [rbp-0x48]
+        jmp .L036d
+.L03c3:
+        mov rax,[rbp-0x20]
         mov [rbp-0x10],rax
-        mov rax,[rbp-0x30]
-        mov [rbp-0x60],rax
-        lea rax,[rbp-0x38]
+        mov rax,[rbp-0x28]
+        mov [rbp-0x58],rax
+        lea rax,[rbp-0x30]
         mov byte [rax],0x0
         mov rax,[rbp+0x30]
         cmp rax,0x3
-        jnz .L04f1
-        mov rax,[rbp-0x28]
+        jnz .L0446
+        mov rax,[rbp-0x20]
         dec rax
-        mov [rbp-0x70],rax
-        mov rax,[rbp-0x70]
-        mov [rbp-0x28],rax
-.L04a2:
-        mov rax,[rbp-0x28]
+        mov [rbp-0x18],rax
+        mov rax,[rbp-0x18]
+        mov [rbp-0x20],rax
+.L03f7:
+        mov rax,[rbp-0x20]
         test rax,rax
-        jng .L04dd
-        movzx rax,byte [rbp-0x38]
+        jng .L0432
+        movzx rax,byte [rbp-0x30]
         cmp rax,0xa
-        jz .L04dd
+        jz .L0432
         mov rax,[rbp+0x10]
-        mov rcx,[rbp-0x28]
+        mov rcx,[rbp-0x20]
         add rax,rcx
         dec rax
-        lea rcx,[rbp-0x38]
+        lea rcx,[rbp-0x30]
         mov al,[rax]
         mov [rcx],al
-        movzx rax,byte [rbp-0x38]
+        movzx rax,byte [rbp-0x30]
         cmp rax,0xa
-        jz .L04db
-        dec qword [rbp-0x28]
-.L04db:
-        jmp .L04a2
-.L04dd:
-        mov rax,[rbp-0x28]
-        mov rcx,[rbp-0x70]
+        jz .L0430
+        dec qword [rbp-0x20]
+.L0430:
+        jmp .L03f7
+.L0432:
+        mov rax,[rbp-0x20]
+        mov rcx,[rbp-0x18]
         sub rax,rcx
         dec rax
-        mov [rbp-0x78],rax
-        jmp .L0548
-.L04f1:
-        mov rax,[rbp-0x30]
-        mov [rbp-0x70],rax
-        inc qword [rbp-0x30]
-.L04fd:
-        mov rax,[rbp-0x30]
+        mov [rbp-0x68],rax
+        jmp .L049d
+.L0446:
+        mov rax,[rbp-0x28]
+        mov [rbp-0x18],rax
+        inc qword [rbp-0x28]
+.L0452:
+        mov rax,[rbp-0x28]
         mov rcx,[rbp+0x20]
         cmp rax,rcx
-        jnl .L0539
-        movzx rax,byte [rbp-0x38]
+        jnl .L048e
+        movzx rax,byte [rbp-0x30]
         cmp rax,0xa
-        jz .L0539
+        jz .L048e
         mov rax,[rbp+0x10]
-        mov rcx,[rbp-0x30]
+        mov rcx,[rbp-0x28]
         add rax,rcx
-        lea rcx,[rbp-0x38]
+        lea rcx,[rbp-0x30]
         mov al,[rax]
         mov [rcx],al
-        movzx rax,byte [rbp-0x38]
+        movzx rax,byte [rbp-0x30]
         cmp rax,0xa
-        jz .L0537
-        inc qword [rbp-0x30]
-.L0537:
-        jmp .L04fd
-.L0539:
-        mov rax,[rbp-0x30]
-        mov rcx,[rbp-0x70]
+        jz .L048c
+        inc qword [rbp-0x28]
+.L048c:
+        jmp .L0452
+.L048e:
+        mov rax,[rbp-0x28]
+        mov rcx,[rbp-0x18]
         sub rax,rcx
-        mov [rbp-0x78],rax
-.L0548:
-        mov qword [rbp-0x40],0x0
-        mov rax,[rbp-0x70]
+        mov [rbp-0x68],rax
+.L049d:
+        mov qword [rbp-0x38],0x0
+        mov rax,[rbp-0x18]
         inc rax
-        mov [rbp-0x50],rax
-.L055b:
-        mov rax,[rbp-0x50]
-        mov rcx,[rbp-0x30]
+        mov [rbp-0x48],rax
+.L04b0:
+        mov rax,[rbp-0x48]
+        mov rcx,[rbp-0x28]
         dec rcx
         cmp rax,rcx
-        jg .L059a
+        jg .L04ef
         mov rax,[rbp+0x10]
-        mov rcx,[rbp-0x50]
+        mov rcx,[rbp-0x48]
         add rax,rcx
-        lea rcx,[rbp-0x38]
+        lea rcx,[rbp-0x30]
         mov al,[rax]
         mov [rcx],al
-        movzx rax,byte [rbp-0x38]
+        movzx rax,byte [rbp-0x30]
         mov rcx,[rbp+0x18]
-        mov rdx,[rbp-0x40]
+        mov rdx,[rbp-0x38]
         add rcx,rdx
         mov [rcx],al
-        inc qword [rbp-0x40]
-        inc qword [rbp-0x50]
-        jmp .L055b
-.L059a:
+        inc qword [rbp-0x38]
+        inc qword [rbp-0x48]
+        jmp .L04b0
+.L04ef:
         mov rax,0xa
         mov rcx,[rbp+0x18]
-        mov rdx,[rbp-0x40]
+        mov rdx,[rbp-0x38]
         add rcx,rdx
         mov [rcx],al
-        inc qword [rbp-0x40]
-        mov rax,[rbp-0x28]
-        mov [rbp-0x80],rax
-.L05ba:
-        mov rax,[rbp-0x80]
-        mov rcx,[rbp-0x70]
+        inc qword [rbp-0x38]
+        mov rax,[rbp-0x20]
+        mov [rbp-0x70],rax
+.L050f:
+        mov rax,[rbp-0x70]
+        mov rcx,[rbp-0x18]
         dec rcx
         cmp rax,rcx
-        jg .L05f9
+        jg .L054e
         mov rax,[rbp+0x10]
-        mov rcx,[rbp-0x80]
+        mov rcx,[rbp-0x70]
         add rax,rcx
-        lea rcx,[rbp-0x38]
+        lea rcx,[rbp-0x30]
         mov al,[rax]
         mov [rcx],al
-        movzx rax,byte [rbp-0x38]
+        movzx rax,byte [rbp-0x30]
         mov rcx,[rbp+0x18]
-        mov rdx,[rbp-0x40]
+        mov rdx,[rbp-0x38]
         add rcx,rdx
         mov [rcx],al
-        inc qword [rbp-0x40]
-        inc qword [rbp-0x80]
-        jmp .L05ba
-.L05f9:
-        mov rax,[rbp-0x18]
-        mov rcx,[rbp-0x28]
-        cmp rax,rcx
-        jl .L0643
-        mov rax,[rbp-0x18]
-        mov rcx,[rbp-0x30]
-        cmp rax,rcx
-        jg .L0643
-        mov rax,[rbp-0x18]
-        mov rcx,[rbp-0x70]
-        cmp rax,rcx
-        jg .L0631
-        mov rax,[rbp-0x30]
-        mov rcx,[rbp-0x70]
-        sub rax,rcx
-        add [rbp-0x18],rax
-        jmp .L0643
-.L0631:
-        mov rax,[rbp-0x70]
-        inc rax
-        mov rcx,[rbp-0x28]
-        sub rax,rcx
-        sub [rbp-0x18],rax
-.L0643:
-        movzx rax,byte [rbp-0x68]
+        inc qword [rbp-0x38]
+        inc qword [rbp-0x70]
+        jmp .L050f
+.L054e:
+        movzx rax,byte [rbp-0x60]
         test rax,rax
-        jz .L0690
+        jz .L059b
         mov rax,[rbp+0x30]
         cmp rax,0x3
-        jnz .L0677
+        jnz .L0582
         mov rax,[rbp-0x10]
-        mov rcx,[rbp-0x78]
+        mov rcx,[rbp-0x68]
         add rax,rcx
         mov [rbp-0x8],rax
-        mov rax,[rbp-0x60]
-        mov rcx,[rbp-0x78]
+        mov rax,[rbp-0x58]
+        mov rcx,[rbp-0x68]
         add rax,rcx
         mov [rbp-0x10],rax
-        jmp .L068e
-.L0677:
-        mov rax,[rbp-0x78]
+        jmp .L0599
+.L0582:
+        mov rax,[rbp-0x68]
         add [rbp-0x10],rax
-        mov rax,[rbp-0x60]
-        mov rcx,[rbp-0x78]
+        mov rax,[rbp-0x58]
+        mov rcx,[rbp-0x68]
         add rax,rcx
         mov [rbp-0x8],rax
-.L068e:
-        jmp .L06b2
-.L0690:
-        mov rax,[rbp-0x78]
+.L0599:
+        jmp .L05bd
+.L059b:
+        mov rax,[rbp-0x68]
         add [rbp-0x8],rax
         mov rax,[rbp+0x38]
         add rax,0x8
         lea rcx,[rbp-0x10]
         mov rax,[rax]
         mov [rcx],rax
-        mov rax,[rbp-0x78]
+        mov rax,[rbp-0x68]
         add [rbp-0x10],rax
-.L06b2:
+.L05bd:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x38]
         mov [rcx],rax
@@ -556,15 +480,19 @@ cedit_edit_block:
         mov rcx,[rbp+0x38]
         add rcx,0x10
         mov [rcx],rax
-        mov rax,[rbp-0x28]
+        mov rax,[rbp-0x20]
         mov rcx,[rbp+0x38]
         add rcx,0x18
         mov [rcx],rax
-        mov rax,[rbp-0x30]
+        mov rax,[rbp-0x28]
         mov rcx,[rbp+0x38]
         add rcx,0x20
         mov [rcx],rax
-        mov rax,[rbp-0x40]
+        mov rax,[rbp+0x30]
+        mov rcx,[rbp+0x38]
+        add rcx,0x28
+        mov [rcx],rax
+        mov rax,[rbp-0x38]
         mov rsp,rbp
         pop rbp
         ret 0x30

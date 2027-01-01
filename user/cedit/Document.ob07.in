@@ -13,15 +13,18 @@ IMPORT SYSTEM;
 
 CONST
     Buffer=0; History=8; Undo=16; Redo=20; Saved=24; Size=28;
-    Caret=32; Anchor=36; Mark=48; Dirty=53; Utf8=55;
+    Caret=32; Anchor=36; Slots=48; Dirty=53; Utf8=55;
     Top=40; Left=44; Eol=54; Output=56; Source=58; View=64; Pages=72;
+    Used=52; Name=80; PathBytes=4096; Marks=4200; MaxMarks=32; TabBytes=Marks+MaxMarks*4;
+    MaxTexts=4; TabWidth=152;
     (* Encodings.constants *)
     Count=8; Row=12; Column=16; Goal=20;
-    Header=40; Footer=4; NoMapping=-2;
-    Capacity=320*1024; LogCapacity=2*Capacity+Header+Footer;
+    Header=36; Footer=4;
+    Capacity=320*1024; LogCapacity=2*Capacity+Header+Footer+MaxMarks*8;
     RawCapacity=2*Capacity+3; ReverseSize=2600H;
 
 TYPE
+    tMarks = ARRAY MaxMarks OF INTEGER;
     CP = ARRAY 256 OF INTEGER;
     tInput = RECORD buffer, pos, cnt: INTEGER END;
     tOutput = RECORD buffer, pos, error: INTEGER; eol: ARRAY 3 OF WCHAR END;
@@ -32,6 +35,10 @@ TYPE
     tPoint = RECORD X,Y: INTEGER END;
     tVector = RECORD size, data: INTEGER END;
     tVectorItem = INTEGER;
+    tTabs = RECORD
+        texts: ARRAY MaxTexts OF INTEGER;
+        count, first, current, width: INTEGER
+    END;
     tText = RECORD
         tab, count, CurX: INTEGER;
         cursor, scroll, textsize: tPoint;
@@ -96,7 +103,7 @@ END Transfer;
 (* One replacement is the CEdit change-log guard. Undo and redo share
    a record with both text spans, both selections and the mapped bookmark. *)
 PROCEDURE Apply(tab, first, last, data, n: INTEGER);
-VAR buf, tail, cursor, bookmark: INTEGER;
+VAR buf, tail, cursor: INTEGER;
 BEGIN
     SYSTEM.GET(tab+Buffer,buf);
     SpliceRows(tab,first,last,data,n);
@@ -107,16 +114,27 @@ BEGIN
     SYSTEM.PUT32(tab+Size,cursor+tail);
     SYSTEM.PUT32(tab+Caret,cursor);
     SYSTEM.PUT32(tab+Anchor,cursor);
-    bookmark := Get(tab+Mark);
-    IF bookmark >= first THEN
-        SYSTEM.PUT32(tab+Mark,cursor + MAX(0,bookmark-last))
-    END;
     SYSTEM.PUT8(tab+Dirty,1)
 END Apply;
 
-PROCEDURE Reserve(tab, first, removed, n, total: INTEGER): INTEGER;
-VAR log, saved, used, evicted, p: INTEGER;
+PROCEDURE Latest(tab: INTEGER): INTEGER;
+VAR p: INTEGER;
 BEGIN
+    SYSTEM.GET(tab+History,p); INC(p,Get(tab+Undo))
+    RETURN p-Get(p-Footer)
+END Latest;
+
+(* Keep the text payload contiguous, followed by pairs of 32-bit
+   label offsets. An empty label table adds no per-edit payload. *)
+PROCEDURE Pairs(p: INTEGER): INTEGER;
+    RETURN p+Get(p)-Footer-8*Get(p+32)
+END Pairs;
+
+PROCEDURE Reserve(tab, first, removed, n, total: INTEGER): INTEGER;
+VAR log, saved, used, evicted, p, i, pairs, slots: INTEGER;
+BEGIN
+    slots := Get(tab+Slots);
+    INC(total,slots*8);
     SYSTEM.GET(tab+History,log);
     saved := Get(tab+Saved);
     used := Get(tab+Undo);
@@ -139,14 +157,49 @@ BEGIN
     SYSTEM.PUT32(p+20,Get(tab+Anchor));
     SYSTEM.PUT32(p+24,first+n);
     SYSTEM.PUT32(p+28,first+n);
-    SYSTEM.PUT32(p+32,Get(tab+Mark));
-    SYSTEM.PUT32(p+36,NoMapping);
+    SYSTEM.PUT32(p+32,slots);
+    pairs := Pairs(p);
+    FOR i := 0 TO slots-1 DO
+        SYSTEM.PUT32(pairs+8*i,Get(tab+Marks+4*i));
+        SYSTEM.PUT32(pairs+8*i+4,Get(tab+Marks+4*i))
+    END;
     SYSTEM.PUT32(p+total-Footer,total);
     SYSTEM.PUT32(tab+Undo,used+total);
     SYSTEM.PUT32(tab+Redo,used+total);
     SYSTEM.PUT32(tab+Saved,saved);
     RETURN p
 END Reserve;
+
+PROCEDURE CommitMarks(tab, p: INTEGER; VAR mapped: tMarks);
+VAR i, pairs: INTEGER;
+BEGIN
+    pairs := Pairs(p);
+    FOR i := 0 TO Get(tab+Slots)-1 DO
+        SYSTEM.PUT32(tab+Marks+4*i,mapped[i]);
+        SYSTEM.PUT32(pairs+8*i+4,mapped[i])
+    END
+END CommitMarks;
+
+(* Restore exact offsets when the user kept a label at the mapped
+   position. Labels added or moved after the edit follow its span. *)
+PROCEDURE MapMarks(tab, p, first, last, n: INTEGER; replay, redo: BOOLEAN);
+VAR i, pos, pairs, old, new: INTEGER;
+BEGIN
+    pairs := Pairs(p);
+    old := 0; new := 4;
+    IF ~redo THEN old := 4; new := 0 END;
+    FOR i := 0 TO Get(tab+Slots)-1 DO
+        pos := Get(tab+Marks+4*i);
+        IF pos >= 0 THEN
+            IF replay & (i < Get(p+32)) & (Get(pairs+8*i+old) = pos) THEN
+                pos := Get(pairs+8*i+new)
+            ELSIF (first >= 0) & (pos >= first) THEN pos := first+n+MAX(0,pos-last)
+            END;
+            SYSTEM.PUT32(tab+Marks+4*i,pos);
+            IF ~replay THEN SYSTEM.PUT32(pairs+8*i+4,pos) END
+        END
+    END
+END MapMarks;
 
 PROCEDURE Replace(tab, first, last, data, n: INTEGER): INTEGER;
 VAR length, doc, removed, p, status: INTEGER;
@@ -163,6 +216,7 @@ BEGIN
         Transfer(doc+first,p+Header,removed);
         Transfer(data,p+Header+removed,n);
         Apply(tab,first,last,data,n);
+        MapMarks(tab,p,first,last,n,FALSE,TRUE);
         status := 1
     END
     RETURN status
@@ -206,7 +260,7 @@ BEGIN
 END AlignPosition;
 
 PROCEDURE Replay(tab: INTEGER; redo: BOOLEAN): INTEGER;
-VAR log, used, p, first, before, after, pair, old, new, bookmark, status: INTEGER;
+VAR log, used, p, first, before, after, pair, i, status: INTEGER;
 BEGIN
     used := Get(tab+Undo);
     status := 0;
@@ -216,21 +270,23 @@ BEGIN
         p := log+used;
         first := Get(p+4);
         before := Get(p+8); after := Get(p+12);
-        bookmark := Get(tab+Mark);
         IF redo THEN
+            MapMarks(tab,p,first,first+before,after,TRUE,TRUE);
             IF first < 0 THEN ApplyFormat(tab,-first,after)
             ELSE Apply(tab,first,first+before,p+Header+before,after) END;
             INC(used,Get(p));
-            pair := p+24; old := Get(p+32); new := Get(p+36)
+            pair := p+24
         ELSE
+            MapMarks(tab,p,first,first+after,before,TRUE,FALSE);
             IF first < 0 THEN ApplyFormat(tab,-first,before)
             ELSE Apply(tab,first,first+after,p+Header,before) END;
-            pair := p+16; old := Get(p+36); new := Get(p+32)
+            pair := p+16
         END;
-        IF (old = bookmark) & (new # NoMapping) THEN SYSTEM.PUT32(tab+Mark,new) END;
         SYSTEM.PUT32(tab+Caret,Get(pair));
         SYSTEM.PUT32(tab+Anchor,Get(pair+4));
-        IF first = -Source THEN AlignPosition(tab,Mark) END;
+        IF first = -Source THEN
+            FOR i := 0 TO Get(tab+Slots)-1 DO AlignPosition(tab,Marks+4*i) END
+        END;
         SYSTEM.PUT32(tab+Undo,used);
         SYSTEM.PUT8(tab+Dirty,ORD(used # Get(tab+Saved)));
         status := 1
@@ -333,7 +389,7 @@ BEGIN
 END WordSelect;
 
 PROCEDURE Convert(tab: INTEGER; VAR line: tLine; scratch: INTEGER; up: BOOLEAN): INTEGER;
-VAR a,b,first,last,pos,c,p,log,status: INTEGER;
+VAR a,b,first,last,pos,c,p,i,status: INTEGER; mapped: tMarks;
     ch: WCHAR; changed,modify: BOOLEAN;
     (* Only code points through U+0491 can result from Utils.upper/lower. *)
     reverse: ARRAY 500H OF BYTE;
@@ -367,11 +423,12 @@ BEGIN
         pos := Advance(line,pos)
     END;
     IF changed THEN
+        FOR i := 0 TO Get(tab+Slots)-1 DO mapped[i] := Get(tab+Marks+4*i) END;
         status := Replace(tab,first,last,scratch,last-first);
         SYSTEM.PUT32(tab+Anchor,first);
-        SYSTEM.GET(tab+History,log);
-        p := log+Get(tab+Undo);
-        SYSTEM.PUT32(p-Get(p-Footer)+28,first)
+        p := Latest(tab);
+        CommitMarks(tab,p,mapped);
+        SYSTEM.PUT32(p+28,first)
     END
     RETURN status
 END Convert;
@@ -468,6 +525,8 @@ END LineEdit;
 
 (* Search.ob07.in *)
 
+(* BlockCommit.ob07.in *)
+
 (* CEdit.ShowSearchPanel uses a single-line, tab-free selection. *)
 PROCEDURE SelectedText(tab: INTEGER; VAR line: tLine; out: INTEGER): INTEGER;
 VAR a, b, first, last, pos, n: INTEGER;
@@ -517,6 +576,7 @@ BEGIN
     ELSIF cmd = 17 THEN
         SYSTEM.PUT32(tab+Anchor,0); SYSTEM.PUT32(tab+Caret,line.length)
     ELSIF cmd = 18 THEN result := SelectedText(tab,line,a)
+    ELSIF cmd = 19 THEN result := CommitBlock(tab,a,b,c)
     END
     RETURN result
 END EditDocument;
@@ -524,6 +584,8 @@ END EditDocument;
 (* Navigation.ob07.in *)
 
 (* Codec.ob07.in *)
+
+(* Tabs.ob07.in *)
 
 PROCEDURE [systemv] EndDocument* (): INTEGER;
     RETURN 0

@@ -39,11 +39,13 @@ goto_prompt:
         mov     eax, M_GOTO
         lea     rsi, [empty]
         jmp     start_prompt
+if defined TEXTEDIT
 close_current:
         cmp     byte [rbp+t_dirty], 0
         je      close_tab
         mov     eax, M_DISCARD
         lea     rsi, [empty]
+end if
 start_prompt:
         mov     [mode], eax
         mov     dword [menu], 0
@@ -53,6 +55,7 @@ start_prompt:
         mov     [input_len], eax
         mov     byte [input_select], 1
         ret
+if defined TEXTEDIT
 close_tab:
         mov     byte [rbp+t_used], 0
         dec     dword [tab_count]
@@ -68,6 +71,7 @@ next_tab:
         cmp     byte [rbp+t_used], 0
         je      .next
         jmp     activate_tab
+end if
 
 prompt_key:
 if defined TEXTEDIT
@@ -415,6 +419,9 @@ end if
 .tab:
         sub     edi, 2
         jb      .out
+if ~ defined TEXTEDIT
+        jmp     click_tab
+else
         mov     eax, edi
         xor     edx, edx
         mov     ecx, 152
@@ -430,6 +437,7 @@ end if
 .next:
         add     rbp, TAB_BYTES
         loop    .slot
+end if
 .out:
         ret
 
