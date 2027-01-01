@@ -11933,3 +11933,13 @@ KTCC 和 Mbed TLS 生成器复核通过。fasm2 重建涉及的编译器及静�
 [X.509 客户程序](../tests/stage2-desktop/sdk-x509.c) 用公开请求和撤销列表示例核对 24 项格式接口。15 个客机 C 客户程序经 45 条命令编译、链接和运行。mbedTLS 逐项记录为 541 个函数和 2 个数据对象，剩余 205 项仅验证地址。11 库合计 890/1,095（81.3%）。开发盘核对 3,080 个文件、243/243 条固定路径和 51/51 条显式开发路径，未生成真机镜像。
 
 [前一轮完整回归](https://github.com/myzhan/kolibrios64/actions/runs/53110746403)对应 e976a4b3，922/922 项通过。按该轮日志复算，计分表引用的 91 项全部通过，整体 36/50，得分 72/100。本轮本地专项单独记录。
+
+## 1436. 原版命令行解析器、文件名展开与 GCC Gears
+
+[KTCC SDK](../user/ktcc/README.md) 新增 getopt.h、fnmatch.h、glob.h。Mesa 10.6.0 的 getopt_long.c 保留上游原件，在构建中适配无进程环境的 K64 命令行。支持组合短选项、带值的长选项、可选参数和参数重排。getsubopt 使用新增 C 实现。MenuetLibC 的 fnmatch、glob、globfree 保留原件，构建时适配文件名匹配、目录枚举、排序和释放，支持 UTF-8 长文件名、原版 ... 递归目录、追加和前置空槽。单条路径上限 4,095 字节，目录递归最多 256 层。
+
+[原版 jbig2dec 工具](../user/ktcc/libjbig2dec/cli/main.c) 已改用 SDK 参数解析器。保留针对输出短名称的 PBM 默认格式和非法选项退出状态。预装 KTCC 与自举 TinyCC 的 29 条命令通过。libc.a 的原版 175 项导出全部可解析。[SDK 客户程序](../tests/stage2-desktop/ktcc-commands.c)通过预装、显式 -lc、自举、libtcc 四种构建的运行检查，后两者生成的可执行文件字节相同。
+
+[原版 Gears](../user/gears/README.md) 的 main.c 和 fps.c 经 KTCC 编译并从 TinyGL 导入 25 个入口。/KOLIBRIOS/3D/GEARS 的 KTCC 输出与 fasm2 装配的 128,408 字节逐字节一致。/SYS/3D/GEARS 保留独立的原汇编版本。未运行普通应用，窗口、全屏和内存不足时的缩放回退待实测。固定 23 个原版 C 目标中，仍含较多手写汇编逻辑的有 MINIUNZ 和 Shell。
+
+[证书与请求写出专项](../tests/stage2-desktop/sdk-writer.c) 在单独的离线客机内完成 DER、PEM 写出与回读，新增 28 个写出接口与 5 个配套接口。mbedTLS 已有 574 个函数和 2 个数据对象的直接运行记录。11 库共 923/1,095（84.3%），172 项仅验证地址。开发盘核对 3,083 个文件、860 项静态导入、243/243 条固定路径和 51/51 条显式开发路径。未制作真机镜像。
