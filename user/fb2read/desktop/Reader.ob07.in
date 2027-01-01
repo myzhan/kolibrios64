@@ -1,0 +1,182 @@
+(* FB2 Reader desktop core. Adapted from Anton Krotov's Encoding.ob07
+   and Search.ob07, GPLv3 or later. Source sections are inserted by
+   generate.py before compiling with OB07. *)
+MODULE Reader;
+IMPORT SYSTEM, API;
+
+TYPE
+    Handler = PROCEDURE (op, a, b, c, d, e, f: INTEGER): INTEGER;
+    (* Encoding.types *)
+    (* Search.TextIdx *)
+
+VAR
+    cp1251, cp866: tCodePage;
+    fold: ARRAY 256 OF BYTE;
+    query: ARRAY 64 OF BYTE;
+    idx: TextIdx;
+    mapped, charset, guard: INTEGER;
+
+(* Encoding.utf8 *)
+(* Encoding.initCP *)
+(* Encoding.init8 *)
+(* Encoding.init1251 *)
+(* Encoding.init866 *)
+(* Search.cap *)
+(* Search.streq *)
+(* Search.index *)
+
+(* The book and its layout share CP1251 offsets. Build the reverse
+   mapping once instead of walking the code page for each character.
+   The input field uses the desktop's CP866 glyphs. *)
+PROCEDURE Init;
+VAR i, j: INTEGER; c: BYTE;
+BEGIN
+    init1251(cp1251);
+    init866(cp866);
+    charset := API._NEW(65536 + 256);
+    IF charset = 0 THEN API.exit(20) END;
+    FOR i := 0 TO 65535 DO SYSTEM.PUT8(charset+i, ORD("?")) END;
+    FOR i := 255 TO 0 BY -1 DO SYSTEM.PUT8(charset+cp1251[i].code, i) END;
+    FOR i := 0 TO 255 DO
+        SYSTEM.GET(charset+cap(cp1251[i].code), c);
+        fold[i] := c;
+        j := 255;
+        WHILE (j >= 0) & (cp866[j].code # cp1251[i].code) DO DEC(j) END;
+        IF j < 0 THEN j := ORD("?") END;
+        SYSTEM.PUT8(charset+65536+i, j)
+    END;
+    idx := NIL;
+    mapped := 0
+END Init;
+
+PROCEDURE Fold(src, dst, n: INTEGER);
+VAR c: BYTE;
+BEGIN
+    WHILE n > 0 DO
+        SYSTEM.GET(src, c);
+        SYSTEM.PUT(dst, fold[c]);
+        INC(src); INC(dst); DEC(n)
+    END
+END Fold;
+
+(* Index the displayed bytes on the first search, not on every scroll or
+   zoom. Search.index stores ascending 32-bit offsets in each byte bucket.
+   Reuse the same bounded allocation across books. *)
+PROCEDURE Find(text, size, word, n, start, step: INTEGER): INTEGER;
+VAR c: BYTE; lo, hi, mid, pos, base, result: INTEGER;
+BEGIN
+    result := -1;
+    IF (n > 0) & (n < LEN(query)) & (start >= 0) & (start <= size - n) &
+       (size <= 384 * 1024) & ((step = 1) OR (step = -1)) THEN
+        IF idx = NIL THEN NEW(idx) END;
+        IF mapped = 0 THEN mapped := API._NEW(5 * 384 * 1024) END;
+        IF (mapped # 0) & (idx # NIL) THEN
+            IF idx.size # size THEN
+                Fold(text, mapped, size);
+                index(idx, mapped, size)
+            END;
+            Fold(word, SYSTEM.ADR(query[0]), n);
+            c := query[0];
+            base := idx.table + idx.offs[c];
+            lo := 0;
+            hi := idx.cnt[c];
+            pos := 0;
+            WHILE lo < hi DO
+                mid := (lo + hi) DIV 2;
+                SYSTEM.GET32(base + mid * 4, pos);
+                IF (pos < start) OR ((step < 0) & (pos = start)) THEN lo := mid+1
+                ELSE hi := mid END
+            END;
+            IF step < 0 THEN DEC(lo) END;
+            WHILE (lo >= 0) & (lo < idx.cnt[c]) & (result < 0) DO
+                SYSTEM.GET32(base + lo * 4, pos);
+                IF (pos + n <= size) & streq(SYSTEM.ADR(query[0]), idx.data + pos, n) THEN
+                    result := pos
+                END;
+                INC(lo, step)
+            END
+        END
+    END
+    RETURN result
+END Find;
+
+(* Widths are measured in pixels by the KF rasterizer. Keep the compact
+   line starts shared with the drawing, history and anchor code. *)
+PROCEDURE Reflow(text, style, widths, lines, size, limit: INTEGER): INTEGER;
+VAR
+    n, pos, first, space, width: INTEGER;
+    ch, previous, attr, advance: BYTE;
+    done: BOOLEAN;
+BEGIN
+    n := 0; pos := 0;
+    WHILE (pos < size) & (n < 65536) DO
+        SYSTEM.PUT32(lines + n * 4, pos);
+        INC(n);
+        first := pos;
+        space := -1;
+        width := 0;
+        previous := 10;
+        IF pos > 0 THEN SYSTEM.GET(text + pos - 1, previous) END;
+        SYSTEM.GET(style + pos, attr);
+        IF (previous = 10) & (attr DIV 16 MOD 2 = 0) THEN width := 30 END;
+        done := FALSE;
+        WHILE (pos < size) & ~done DO
+            SYSTEM.GET(text + pos, ch);
+            IF ch = 10 THEN
+                INC(pos);
+                done := TRUE
+            ELSE
+                SYSTEM.GET(style + pos, attr);
+                SYSTEM.GET(widths + ch, advance);
+                INC(width, advance + attr MOD 2);
+                IF (width > limit) & (pos > first) THEN
+                    IF space > first THEN pos := space END;
+                    done := TRUE
+                ELSE
+                    INC(pos);
+                    IF ch = 32 THEN space := pos END
+                END
+            END
+        END
+    END;
+    IF pos < size THEN n := -1 END
+    RETURN n
+END Reflow;
+
+PROCEDURE Locate(lines, count, visible, offset: INTEGER): INTEGER;
+VAR lo, hi, mid, at: INTEGER;
+BEGIN
+    lo := 0; hi := count; at := 0;
+    WHILE lo+1 < hi DO
+        mid := (lo+hi) DIV 2;
+        SYSTEM.GET32(lines+mid*4, at);
+        IF at > offset THEN hi := mid ELSE lo := mid END
+    END
+    RETURN MIN(lo, MAX(0, count-visible))
+END Locate;
+
+PROCEDURE Dispatch(op, a, b, c, d, e, f: INTEGER): INTEGER;
+VAR result: INTEGER;
+BEGIN
+    CASE op OF
+    |0: result := Reflow(a, b, c, d, e, f)
+    |1: result := Locate(a, b, c, d)
+    |2: result := Find(a, b, c, d, e, f)
+    |3:
+        IF idx # NIL THEN idx.size := -1 END;
+        result := 0
+    ELSE result := -1
+    END
+    RETURN result
+END Dispatch;
+
+PROCEDURE [oberon-] Open(param: INTEGER; run: Handler; table: INTEGER);
+BEGIN
+    (* bridge.asm *)
+END Open;
+
+BEGIN
+    IF SYSTEM.ADR(guard) >= 100610000H THEN API.exit(20) END;
+    Init;
+    Open(API.MainParam, Dispatch, charset)
+END Reader.

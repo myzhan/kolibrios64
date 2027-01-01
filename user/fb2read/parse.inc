@@ -617,27 +617,13 @@ to_cp1251:
         lea     edx, [rax-0xd800]
         cmp     edx, 0x800
         jb      decode.bad
-        lea     edx, [rax-0x410]
-        cmp     edx, 64
-        jae     .other
-        lea     eax, [rdx+0xc0]
+        cmp     eax, 65536
+        jae     .missing
+        mov     rdi, [reader_charset]   ; Encoding.init1251 reverse mapping
+        movzx   eax, byte [rdi+rax]
         jmp     decode.ok
-.other:
-        lea     rdi, [unicode_map]
-        lea     r8, [unicode_end]
-.next:
-        movzx   edx, word [rdi]
-        cmp     edx, eax
-        je      .found
-        ja      .missing
-        add     rdi, 3
-        cmp     rdi, r8
-        jb      .next
 .missing:
         mov     eax, '?'
-        jmp     decode.ok
-.found:
-        movzx   eax, byte [rdi+2]
         jmp     decode.ok
 
 tag_table:

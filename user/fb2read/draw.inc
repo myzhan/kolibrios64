@@ -275,7 +275,7 @@ paint:
         canvas_box 14,TOP_Y,540,46,0xdedede
         canvas_text 20,TOP_Y+2,0,find_prompt
         canvas_box 20,TOP_Y+22,520,19,0xffffff
-        canvas_text 22,TOP_Y+23,0,search_word
+        canvas_text 22,TOP_Y+23,0,search_display
         jmp     present_canvas
 
 ; R12..R13 character offsets, R14/R15 client X/Y. Return the first undrawn

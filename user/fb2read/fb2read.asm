@@ -4,13 +4,15 @@ APP_BASE = 0x100400000
 include '../common/process.inc'
 FILE_DIALOG_LONG = 1
 org APP_BASE
-        db 'K64APP01'
-        dd 24,start-APP_BASE
-        dq PROCESS_IMAGE_LONG_ARGUMENTS
+; The compiled Oberon image owns the entry, initial data and runtime.
+; Its launch bridge tail-jumps to start with the command line and API.
+include 'reader.inc'
 WINDOW_CLIENT_WIDTH = 640
 WINDOW_CLIENT_HEIGHT = 680
 include '../common/window.inc'
 include '../common/events.inc'
+include '../common/keyboard-layout.inc'
+TEXT_CP866 = 1
 include '../common/system.inc'
 include '../common/screen.inc'
 include '../common/fileio.inc'
@@ -38,7 +40,10 @@ PAGE_SETTINGS = 3
 PAGE_SEARCH = 4
 HISTORY_RECORD = 32+2*64*4+MAX_LINKS/8
 HISTORY_CAPACITY = HISTORY_RECORD*96
-virtual at 0x100600000
+; The OB07 API, code pages and index variables occupy the first 64 KiB.
+virtual at 0x100610000
+reader_proc rq 1
+reader_charset rq 1
 frame rd CLIENT_W*CLIENT_H
 raw_ptr rq 1
 raw_end rq 1
@@ -105,6 +110,7 @@ render_text rq 1
 render_style rq 1
 search_len rd 1
 search_word rb 64
+search_display rb 64
 match_pos rd 1
 query_active rd 1
 back_stack rd 64
@@ -128,6 +134,8 @@ end if
 
 start:
         cld
+        mov     [reader_proc],rsi
+        mov     [reader_charset],rdx
         mov     rsi, rdi
         lea     rdi, [filename]
         mov     ecx, PROCESS_PATH_BYTES - 1
@@ -200,6 +208,8 @@ start:
         call    parse_book
         test    eax, eax
         jz      .invalid
+        mov     edi,3                   ; invalidate the last book's search index
+        call    reader_call
         call    history_restore
         call    reflow
         test    eax, eax
@@ -339,7 +349,8 @@ start:
         div     ecx
         jmp     .set_line
 .key:
-        mov     eax, SYS_READ_KEY
+        mov     edi, SYSTEM_READ_KEY_TEXT
+        mov     eax, SYS_SYSTEM
         syscall
         test    dl, 0x80
         jnz     .wait
@@ -347,6 +358,8 @@ start:
         je      .escape
         cmp     dword [page], PAGE_SEARCH
         je      .edit
+        cmp     eax,128
+        jae     .wait
         cmp     al, 'o'
         je      .open
         cmp     al, 't'
@@ -530,8 +543,18 @@ start:
         mov     dword [page], PAGE_SEARCH
         mov     dword [search_len], 0
         mov     byte [search_word], 0
+        mov     byte [search_display], 0
         jmp     .draw
 .edit:
+        cmp     eax,128
+        jb      .ascii
+        cmp     eax,65536
+        jae     .wait
+        mov     rsi,[reader_charset]
+        movzx   eax,byte [rsi+rax]
+        cmp     al,'?'                  ; unrepresentable in Windows-1251
+        je      .wait
+.ascii:
         cmp     al, 13
         je      .find_first
         mov     ecx, [search_len]
@@ -545,13 +568,19 @@ start:
         cmp     al, 32
         jb      .wait
         cmp     al, 127
-        jae     .wait
+        je      .wait
         cmp     ecx, 63
         jae     .wait
         lea     rdi, [search_word]
         mov     [rdi+rcx], al
+        mov     rsi,[reader_charset]
+        mov     al,[rsi+65536+rax]
+        lea     rdi,[search_display]
+        mov     [rdi+rcx],al
         inc     ecx
 .edited:
+        lea     rdi,[search_display]
+        mov     byte [rdi+rcx],0
         lea     rdi, [search_word]
         mov     byte [rdi+rcx], 0
         mov     [search_len], ecx
@@ -600,5 +629,3 @@ file_error db 'Cannot read file (640 KiB maximum)',0
 invalid_error db 'Invalid book or reader limit exceeded',0
 font_error db 'Cannot open the Tahoma KF font',0
 icons file 'toolbar.bgra'
-unicode_map file 'unicode.tbl'
-unicode_end:
