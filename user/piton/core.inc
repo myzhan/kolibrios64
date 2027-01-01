@@ -32,34 +32,34 @@ piton_LBB0_3:
 az_putc:
         push rbp
         mov rbp, rsp
-        mov edi, edi
-        movsxd rax, edx
-        movsxd rcx, esi
-        shl rax, 10
-        lea rcx, [rax + 4*rcx]
-        lea rax, [frame]
-        add rax, rcx
-        xor ecx, ecx
-        imul rsi, rdi, 14
-        lea rdx, [glyphs]
-        add rdx, rsi
+        mov ecx, edi
+        shl edx, 8
+        add edx, esi
+        xor eax, eax
+        imul rsi, rcx, 14
+        lea rcx, [glyphs]
+        add rcx, rsi
+        lea rsi, [frame]
 piton_LBB1_1:
-        cmp rcx, 14
+        cmp rax, 14
         je piton_LBB1_8
-        movzx esi, byte[rcx + rdx]
-        xor edi, edi
+        movsxd rdi, edx
+        shl rdi, 2
+        movzx r8d, byte[rax + rcx]
+        xor r9d, r9d
 piton_LBB1_3:
-        cmp rdi, 8
+        cmp r9, 8
         je piton_LBB1_4
-        bt esi, edi
+        bt r8d, r9d
         jae piton_LBB1_7
-        mov dword[rax + 4*rdi], 16777215
+        lea r10, [rdi + 4*r9]
+        mov dword[rsi + r10], 16777215
 piton_LBB1_7:
-        inc rdi
+        inc r9
         jmp piton_LBB1_3
 piton_LBB1_4:
-        inc rcx
-        add rax, 1024
+        inc rax
+        add edx, 256
         jmp piton_LBB1_1
 piton_LBB1_8:
         pop rbp
@@ -137,13 +137,15 @@ piton_LBB3_9:
 put_z:
         push rbp
         mov rbp, rsp
-        movsxd rax, dword[len]
+        mov eax, dword[len]
         xor ecx, ecx
+        test eax, eax
+        cmovle eax, ecx
         lea rdx, [z]
         lea rsi, [M]
 piton_LBB4_1:
-        cmp rcx, rax
-        jge piton_LBB4_3
+        cmp rax, rcx
+        je piton_LBB4_3
         movsx rdi, byte[rdx + 2*rcx]
         movsx r8, byte[rdx + 2*rcx + 1]
         shl rdi, 5
@@ -157,8 +159,8 @@ piton_LBB4_3:
 put_r:
         push rbp
         mov rbp, rsp
-        movsx rax, byte[r.0]
-        movsx rcx, byte[r.1]
+        movsx rax, byte[r]
+        movsx rcx, byte[r+1]
         shl rax, 5
         lea rdx, [M]
         add rdx, rax
@@ -166,43 +168,43 @@ put_r:
         pop rbp
         ret
 rabbit_new:
-        mov edi, 1025
-        mov esi, dword[seed]
-        mov r8w, 29
-        lea r9, [M]
+        mov esi, 1025
+        mov r9d, dword[seed]
+        mov di, 29
+        lea r8, [M]
 piton_LBB6_1:
-        dec edi
+        dec esi
         je piton_LBB6_2
-        imul eax, esi, 22695477
+        imul eax, r9d, 22695477
         inc eax
+        imul r9d, eax, 22695477
         shr eax, 16
         xor edx, edx
-        div r8w
+        div di
         mov ecx, edx
         inc cl
-        imul esi, esi, 2133350137
-        add esi, 22695478
-        mov eax, esi
+        inc r9d
+        mov eax, r9d
         shr eax, 16
         xor edx, edx
-        div r8w
+        div di
         lea eax, [rdx + 1]
         movzx edx, dx
         movzx r10d, cl
         shl r10d, 5
-        add r10, r9
+        add r10, r8
         cmp byte[rdx + r10 + 1], 0
         jne piton_LBB6_1
-        mov dword[seed], esi
-        mov byte[r.0], cl
-        mov byte[r.1], al
+        mov dword[seed], r9d
+        mov byte[r], cl
+        mov byte[r+1], al
         ret
 piton_LBB6_2:
         push rbp
         mov rbp, rsp
-        mov dword[seed], esi
-        mov byte[r.0], cl
-        mov byte[r.1], al
+        mov dword[seed], r9d
+        mov byte[r], cl
+        mov byte[r+1], al
         push 1
         pop rax
         lea rcx, [M+33]
@@ -224,9 +226,9 @@ piton_LBB6_8:
         add rcx, 32
         jmp piton_LBB6_3
 piton_LBB6_13:
-        mov byte[r.0], al
+        mov byte[r], al
         add sil, 31
-        mov byte[r.1], sil
+        mov byte[r+1], sil
 piton_LBB6_14:
         pop rbp
         ret
@@ -237,14 +239,13 @@ game_start:
         push rbp
         mov rbp, rsp
         call clear
-        mov byte[v.0], 1
-        mov byte[v.1], 0
+        mov word[v], 1
         mov dword[len], 2
         mov dword[z], 269422608
         call put_z
         call rabbit_new
-        movsx rax, byte[r.0]
-        movsx rcx, byte[r.1]
+        movsx rax, byte[r]
+        movsx rcx, byte[r+1]
         shl rax, 5
         lea rdx, [M]
         add rdx, rax
@@ -280,24 +281,36 @@ screen_draw:
         push rax
         mov eax, dword[mode]
         cmp eax, 3
-        je piton_LBB9_12
+        je piton_LBB9_13
         cmp eax, 1
-        je piton_LBB9_4
+        je piton_LBB9_5
+        cmp eax, 2
+        je piton_LBB9_11
+        test eax, eax
+        jne piton_LBB9_14
         xor edi, edi
         xor esi, esi
         mov edx, 256
         mov ecx, 272
-        cmp eax, 2
-        jne piton_LBB9_3
-        mov r8d, 12255232
+        mov r8d, 187
         call bar
-        lea rdi, [piton_L_str_6]
+        lea rdi, [piton_L_str_2]
         push 10
-        pop rsi
+        pop rbx
         push 60
         pop rdx
-        jmp piton_LBB9_11
-piton_LBB9_4:
+        mov esi, ebx
+        call az_puts
+        lea rdi, [piton_L_str_3]
+        push 120
+        pop rdx
+        mov esi, ebx
+        call az_puts
+        lea rdi, [piton_L_str_4]
+        mov esi, ebx
+        mov edx, 135
+        jmp piton_LBB9_12
+piton_LBB9_5:
         xor r14d, r14d
         push 16
         pop rcx
@@ -321,15 +334,15 @@ piton_LBB9_4:
         lea r12, [color]
         push 8
         pop rbx
-piton_LBB9_5:
+piton_LBB9_6:
         cmp r14, 32
-        je piton_LBB9_13
+        je piton_LBB9_14
         mov qword[rbp - 48], r14
         lea r14d, [8*r14 + 16]
         xor r15d, r15d
-piton_LBB9_7:
+piton_LBB9_8:
         cmp r15, 256
-        je piton_LBB9_9
+        je piton_LBB9_10
         movzx eax, byte[r13 + 4*r15]
         mov r8d, dword[r12 + 4*rax]
         mov edi, r15d
@@ -338,13 +351,13 @@ piton_LBB9_7:
         mov ecx, ebx
         call bar
         add r15, 8
-        jmp piton_LBB9_7
-piton_LBB9_9:
+        jmp piton_LBB9_8
+piton_LBB9_10:
         mov r14, qword[rbp - 48]
         inc r14
         inc r13
-        jmp piton_LBB9_5
-piton_LBB9_13:
+        jmp piton_LBB9_6
+piton_LBB9_14:
         add rsp, 8
         pop rbx
         pop r12
@@ -353,7 +366,29 @@ piton_LBB9_13:
         pop r15
         pop rbp
         ret
+piton_LBB9_11:
+        xor edi, edi
+        xor esi, esi
+        mov edx, 256
+        mov ecx, 272
+        mov r8d, 12255232
+        call bar
+        lea rdi, [piton_L_str_6]
+        push 10
+        pop rsi
+        push 60
+        pop rdx
 piton_LBB9_12:
+        call az_puts
+        add rsp, 8
+        pop rbx
+        pop r12
+        pop r13
+        pop r14
+        pop r15
+        pop rbp
+        jmp press_space
+piton_LBB9_13:
         xor edi, edi
         xor esi, esi
         mov edx, 256
@@ -373,59 +408,33 @@ piton_LBB9_12:
         pop r15
         pop rbp
         jmp az_puts
-piton_LBB9_3:
-        mov r8d, 187
-        call bar
-        lea rdi, [piton_L_str_2]
-        push 10
-        pop rbx
-        push 60
-        pop rdx
-        mov esi, ebx
-        call az_puts
-        lea rdi, [piton_L_str_3]
-        push 120
-        pop rdx
-        mov esi, ebx
-        call az_puts
-        lea rdi, [piton_L_str_4]
-        mov esi, ebx
-        mov edx, 135
-piton_LBB9_11:
-        call az_puts
-        add rsp, 8
-        pop rbx
-        pop r12
-        pop r13
-        pop r14
-        pop r15
-        pop rbp
-        jmp press_space
 bar:
         push rbp
         mov rbp, rsp
-        movsxd rsi, esi
-        movsxd rdi, edi
-        mov eax, ecx
-        mov ecx, edx
-        shl rsi, 10
-        lea rsi, [rsi + 4*rdi]
-        lea rdx, [frame]
-        add rdx, rsi
-        xor esi, esi
+        xor eax, eax
+        test edx, edx
+        cmovle edx, eax
+        test ecx, ecx
+        cmovle ecx, eax
+        shl esi, 8
+        add esi, edi
+        lea rdi, [frame]
 piton_LBB10_1:
-        cmp rsi, rax
+        cmp rax, rcx
         je piton_LBB10_6
-        xor edi, edi
+        movsxd r9, esi
+        shl r9, 2
+        xor r10d, r10d
 piton_LBB10_3:
-        cmp rcx, rdi
+        cmp rdx, r10
         je piton_LBB10_4
-        mov dword[rdx + 4*rdi], r8d
-        inc rdi
+        lea r11, [r9 + 4*r10]
+        mov dword[rdi + r11], r8d
+        inc r10
         jmp piton_LBB10_3
 piton_LBB10_4:
-        inc rsi
-        add rdx, 1024
+        inc rax
+        add esi, 256
         jmp piton_LBB10_1
 piton_LBB10_6:
         pop rbp
@@ -449,10 +458,10 @@ piton_LBB11_3:
         push rbx
         push rax
         mov dil, byte[z]
-        add dil, byte[v.0]
+        add dil, byte[v]
         mov byte[z], dil
         mov r8b, byte[z+1]
-        add r8b, byte[v.1]
+        add r8b, byte[v+1]
         mov byte[z+1], r8b
         movsx rdi, dil
         movsx r8, r8b
@@ -479,16 +488,16 @@ piton_LBB11_5:
         pop rax
         cmp dword[mode], 1
         jne piton_LBB11_9
-        movsx rcx, byte[r.0]
-        movsx rdx, byte[r.1]
+        movsx rcx, byte[r]
+        movsx rdx, byte[r+1]
         shl rcx, 5
         add rbx, rcx
         mov byte[rdx + rbx], 3
         jmp piton_LBB11_9
 piton_LBB11_8:
         call clear
-        movsx rax, byte[r.0]
-        movsx rcx, byte[r.1]
+        movsx rax, byte[r]
+        movsx rcx, byte[r+1]
         shl rax, 5
         add rbx, rax
         mov byte[rcx + rbx], 3
@@ -497,70 +506,6 @@ piton_LBB11_8:
 piton_LBB11_9:
         add rsp, 8
         pop rbx
-        pop rbp
-        ret
-key_event:
-        push rbp
-        mov rbp, rsp
-        mov eax, dword[mode]
-        cmp eax, 2
-        je piton_LBB12_12
-        cmp eax, 1
-        je piton_LBB12_5
-        test eax, eax
-        jne piton_LBB12_24
-        cmp edi, 32
-        jne piton_LBB12_24
-        mov dword[mode], 1
-        pop rbp
-        jmp game_start
-piton_LBB12_5:
-        cmp edi, 179
-        je piton_LBB12_21
-        cmp edi, 32
-        je piton_LBB12_20
-        cmp edi, 176
-        je piton_LBB12_14
-        cmp edi, 177
-        je piton_LBB12_18
-        cmp edi, 178
-        je piton_LBB12_16
-        cmp edi, 27
-        jne piton_LBB12_24
-        and dword[mode], 0
-        jmp piton_LBB12_24
-piton_LBB12_12:
-        cmp edi, 32
-        jne piton_LBB12_24
-        mov dword[mode], 1
-        jmp piton_LBB12_24
-piton_LBB12_14:
-        cmp byte[v.0], 0
-        jne piton_LBB12_24
-        mov byte[v.0], -1
-        jmp piton_LBB12_23
-piton_LBB12_16:
-        cmp byte[v.1], 0
-        jne piton_LBB12_24
-        mov byte[v.0], 0
-        mov byte[v.1], -1
-        jmp piton_LBB12_24
-piton_LBB12_18:
-        cmp byte[v.1], 0
-        jne piton_LBB12_24
-        mov byte[v.0], 0
-        mov byte[v.1], 1
-        jmp piton_LBB12_24
-piton_LBB12_20:
-        mov dword[mode], 2
-        jmp piton_LBB12_24
-piton_LBB12_21:
-        cmp byte[v.0], 0
-        jne piton_LBB12_24
-        mov byte[v.0], 1
-piton_LBB12_23:
-        mov byte[v.1], 0
-piton_LBB12_24:
         pop rbp
         ret
 piton_init:
@@ -574,57 +519,181 @@ piton_init:
 piton_tick:
         push rbp
         mov rbp, rsp
-        push r15
         push r14
         push rbx
-        push rax
         mov ebx, edi
         mov r14d, dword[mode]
         cmp r14d, 1
-        je piton_LBB14_3
+        je piton_LBB13_3
         cmp r14d, 3
-        jne piton_LBB14_6
+        jne piton_LBB13_6
         and dword[mode], 0
         xor r14d, r14d
-        jmp piton_LBB14_6
-piton_LBB14_3:
+        jmp piton_LBB13_6
+piton_LBB13_3:
         call piton_move
-        test eax, eax
-        js piton_LBB14_5
+        cmp eax, -1
+        je piton_LBB13_4
         mov r14d, dword[mode]
-        jmp piton_LBB14_6
-piton_LBB14_5:
+        jmp piton_LBB13_6
+piton_LBB13_4:
         mov dword[mode], 3
         push 3
         pop r14
-piton_LBB14_6:
-        mov r15d, r14d
+piton_LBB13_6:
         test ebx, ebx
-        je piton_LBB14_8
-        mov edi, ebx
-        call key_event
-        mov r15d, dword[mode]
-piton_LBB14_8:
+        je piton_LBB13_30
+        cmp r14d, 2
+        je piton_LBB13_28
+        cmp r14d, 1
+        je piton_LBB13_12
+        test r14d, r14d
+        jne piton_LBB13_30
+        cmp ebx, 32
+        jne piton_LBB13_30
+        mov dword[mode], 1
+        call game_start
+        jmp piton_LBB13_30
+piton_LBB13_12:
+        cmp ebx, 179
+        je piton_LBB13_26
+        cmp ebx, 32
+        je piton_LBB13_19
+        cmp ebx, 176
+        je piton_LBB13_24
+        cmp ebx, 177
+        je piton_LBB13_22
+        cmp ebx, 178
+        je piton_LBB13_20
+        cmp ebx, 27
+        jne piton_LBB13_30
+        and dword[mode], 0
+        jmp piton_LBB13_30
+piton_LBB13_28:
+        cmp ebx, 32
+        jne piton_LBB13_30
+        mov dword[mode], 1
+        jmp piton_LBB13_30
+piton_LBB13_24:
+        cmp byte[v], 0
+        jne piton_LBB13_30
+        mov word[v], 255
+        jmp piton_LBB13_30
+piton_LBB13_20:
+        cmp byte[v+1], 0
+        jne piton_LBB13_30
+        mov word[v], -256
+        jmp piton_LBB13_30
+piton_LBB13_22:
+        cmp byte[v+1], 0
+        jne piton_LBB13_30
+        mov word[v], 256
+        jmp piton_LBB13_30
+piton_LBB13_19:
+        mov dword[mode], 2
+        jmp piton_LBB13_30
+piton_LBB13_26:
+        cmp byte[v], 0
+        jne piton_LBB13_30
+        mov word[v], 1
+piton_LBB13_30:
         call screen_draw
+        mov eax, dword[mode]
         test r14d, r14d
         push 37
-        pop rax
-        push 7
         pop rcx
-        cmove ecx, eax
-        cmp r15d, 1
-        push -1
+        push 7
         pop rdx
         cmove edx, ecx
-        cmp r15d, 3
+        cmp eax, 1
+        push -1
+        pop rcx
+        cmove ecx, edx
+        cmp eax, 3
         mov eax, 170
-        cmovne eax, edx
-        add rsp, 8
+        cmovne eax, ecx
         pop rbx
         pop r14
-        pop r15
         pop rbp
         ret
+kol_main:
+        push rbp
+        mov rbp, rsp
+        push r15
+        push r14
+        push r13
+        push r12
+        push rbx
+        push rax
+        lea rdi, [STR_TITLE]
+        push 11
+        pop rsi
+        call kol_set_title
+        call kol_system_time_get
+        mov edi, eax
+        call piton_init
+        push -1
+        pop r14
+        push 16
+        pop rbx
+        mov r13, -9223372036854775792
+        lea r12, [kol_event_check.keys]
+piton_LBB14_1:
+        call present_canvas
+        test r14d, r14d
+        js piton_LBB14_3
+        mov esi, r14d
+        mov edi, ebx
+        call wait_events
+        xor ecx, ecx
+        test rax, rax
+        setne cl
+        mov dword[closing], ecx
+        jmp piton_LBB14_4
+piton_LBB14_3:
+        mov ecx, dword[closing]
+piton_LBB14_4:
+        test ecx, ecx
+        jne piton_LBB14_13
+        mov eax, r14d
+        sar eax, 31
+        movsxd r15, eax
+piton_LBB14_6:
+        mov edi, 2065
+        mov rsi, r15
+        call wait_events
+        test rax, r13
+        jne piton_LBB14_13
+        test al, 1
+        je piton_LBB14_10
+        call read_scan
+        test al, al
+        js piton_LBB14_6
+        and eax, 127
+        movzx edi, byte[rax + r12]
+        jmp piton_LBB14_12
+piton_LBB14_10:
+        xor edi, edi
+        test r14d, r14d
+        jns piton_LBB14_12
+        push -1
+        pop r14
+        and eax, 2048
+        jne piton_LBB14_1
+piton_LBB14_12:
+        call piton_tick
+        mov r14d, eax
+        jmp piton_LBB14_1
+piton_LBB14_13:
+        call kol_exit
+STR_TITLE:
+        db 80,105,116,111,110,32,48,46,51,46,49,0
+        align 16
+color:
+        dd 13421772
+        dd 11149858
+        dd 17595
+        dd 7833770
 piton_L_str:
         db 237,224,230,236,232,242,229,32,207,240,238,225,229,235,0
 piton_L_str_1:
@@ -637,12 +706,6 @@ piton_L_str_4:
         db 224,226,242,238,240,58,32,192,46,32,193,238,227,238,236,224,231,0
 piton_L_str_5:
         db 206,215,202,200,58,0
-        align 16
-color:
-        dd 13421772
-        dd 11149858
-        dd 17595
-        dd 7833770
 piton_L_str_6:
         db 207,32,192,32,211,32,199,32,192,0
 piton_L_str_7:
@@ -921,32 +984,32 @@ glyphs:
         db 0,0,0,0,60,102,96,120,96,102,60,0,0,0
         db 0,0,0,0,118,214,222,222,222,214,118,0,0,0
         db 0,0,0,0,124,102,102,124,120,108,102,0,0,0
+        align 16
+kol_event_check.keys:
+        db 0,27,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,32,0,0,0,0,0,0,0,0,0,0,0,0,0,0,178,0,0,176,0,179,0,0,177
+        db 47 dup 0
 virtual at RGB_DATA_END
         align 16
 M:
         rb 1024
         align 4
 len:
-        rb 4
+        dd 0
         align 16
 z:
         rb 2048
-        align 1
-r.0:
-        rb 1
-        align 1
-r.1:
-        rb 1
+r:
+        rb 2
         align 4
 mode:
-        rb 4
-        align 1
-v.0:
-        rb 1
-        align 1
-v.1:
-        rb 1
+        dd 0
+v:
+        rb 2
         align 4
 seed:
         rb 4
+        align 4
+closing:
+        rb 4
+assert $ <= 0x1007fc000
 end virtual
