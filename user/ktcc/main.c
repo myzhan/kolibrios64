@@ -1402,6 +1402,8 @@ static int link_runtime(TCCState *s,const char *entry) {
         "optarg","optind","opterr","optopt","optreset","suboptarg",0};
     if(link_optional(s,loader_symbols,loader_source) ||
        link_optional(s,option_symbols,getopt_source) ||
+       link_optional(s,widestr_symbols,widestr_source) ||
+       link_optional(s,multibyte_symbols,multibyte_source) ||
        ((unresolved("glob") || unresolved("globfree")) && link_source(s,glob_source)) ||
        (unresolved("fnmatch") && link_source(s,fnmatch_source)) ||
        (unresolved("ftw") && link_source(s,ftw_source)) ||

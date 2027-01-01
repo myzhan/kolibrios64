@@ -102,3 +102,5 @@ user/fb2read/oberon/XML.ob07 -text -whitespace
 user/fb2read/oberon/Encoding.ob07 -text -whitespace
 user/fb2read/oberon/LISTS.ob07 -text -whitespace
 user/fb2read/oberon/tables.ob07 -text -whitespace
+user/ktcc/newlib/string/*.c -text -whitespace
+user/ktcc/newlib/stdlib/*.c -text -whitespace

@@ -1778,6 +1778,41 @@ and tokenization. `<ctype.h>` classifies ASCII bytes. Use `strtol` or
 before parsing and check for `ERANGE` on overflow. Only integer conversions
 currently set `errno`.
 
+### Wide strings and UTF-8
+
+Use UTF-8 in C source files. In wide literals, each Unicode scalar
+occupies one 4-byte `wchar_t`. A universal character name uses exactly
+four hex digits after `\u` or eight after `\U`. In a narrow string KTCC
+encodes that scalar as UTF-8. Octal and hexadecimal byte escapes keep
+their numeric values.
+
+```c
+#include <wchar.h>
+#include <stdlib.h>
+
+int main(void) {
+    wchar_t text[4];
+    const char *s = "中文🚀";
+    if (mbstowcs(text, s, 4) != 3) return 1;
+    return wcscmp(text, L"中文\U0001f680") != 0;
+}
+```
+
+The SDK supplies 25 wide string and memory functions, plus 15 conversion
+functions. The original newlib inputs are installed under
+`/kolibrios/develop/tcc/newlib`. KTCC and libtcc compile the two runtime
+units on demand. The same units are available as `widestr.o` and
+`multibyte.o` in `libc.a`.
+
+For streaming input, start with `mbstate_t state = {0}` per stream. Keep
+the state when `mbrtowc` returns `(size_t)-2` and pass only the new bytes
+on the next call. An invalid sequence returns `(size_t)-1` and sets
+`errno` to `EILSEQ`. Conversion to a bounded byte buffer stops before a
+character that would not fit. The default states used with a null pointer
+are shared across threads. Pass independent states when converting
+concurrently. Conversion uses UTF-8 with C-locale collation. The header
+does not yet provide wide stream I/O or wide numeric parsers.
+
 ## Sorting and searching
 
 Use `qsort` and `bsearch` from `<stdlib.h>` with a comparator taking two

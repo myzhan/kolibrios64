@@ -240,6 +240,24 @@ def check_libjpeg(upstream, manifest, disk):
     print('PASS libjpeg, 46 original C files, 11 headers, README and Makefile')
 
 
+def check_newlib(upstream, manifest, disk):
+    # These are optional CRT units, shared by KTCC, libtcc and libc.a.
+    # Validate the installed raw inputs and the in-memory source strings.
+    wide = runpy.run_path(str(ROOT/'tools/ktcc_wchar.py'))
+    local = ROOT/manifest[SDK+'NEWLIB']
+    runtime = disk.read(SDK+'SOURCE/RUNTIME.INC').decode()
+    for kind, names in [('string', wide['STRINGS']), ('stdlib', wide['CONVERSIONS'])]:
+        for name in names:
+            relative = kind+'/'+name+'.c'
+            original = (upstream/'contrib/sdk/sources/newlib/libc'/relative).read_bytes()
+            if (local/relative).read_bytes() != original or disk.read(SDK+'NEWLIB/'+relative.upper()) != original:
+                raise ValueError(f'Changed newlib source {relative}')
+    for unit, text in wide['build'](ROOT/'user/ktcc', upstream).items():
+        if 'static const char '+unit+'_source[] = '+json.dumps(text)+';' not in runtime:
+            raise ValueError(f'Stale embedded newlib unit {unit}')
+    print('PASS newlib, 25 wide string and 19 conversion sources, both embedded units')
+
+
 def check(upstream, ramdisk):
     manifest = json.loads((ROOT/'user/desktop-manifest.json').read_text())
     manifest = {k.upper(): v for k, v in manifest.items()}
@@ -252,6 +270,7 @@ def check(upstream, ramdisk):
     check_libvorbis(upstream, manifest, disk)
     check_libogg(upstream, manifest, disk)
     check_libjpeg(upstream, manifest, disk)
+    check_newlib(upstream, manifest, disk)
     totals = Counter()
     redacted = 0
     projects = (*ORIGINALS, tinybas_project(upstream, disk))

@@ -4,6 +4,7 @@ import argparse
 import ktcc_simd
 import ktcc_gpr
 import ktcc_asm
+import ktcc_wchar
 import json
 import os
 from pathlib import Path
@@ -778,6 +779,7 @@ static void native_drawing(ASMOperand *operands, int nb_operands, int nb_outputs
                 else:
                     draw.write_text(body)
             if f.name=='tccpp.c':
+                s=ktcc_wchar.literals(s)
                 marker='            file->include_next_index = i + 1;'
                 assert s.count(marker)==1
                 s=s.replace(marker,marker+'''
@@ -1923,6 +1925,13 @@ int sprintf(char *,const char *,...);
     names.extend(re.findall(r'\b(_ksys_bg_\w+)\(', background_header))
     background = background_header + '\n' + (app/'background.c').read_text()
     gui += '\n' + re.sub(r'^#include .*$', '', background, flags=re.M)
+    wide = ktcc_wchar.build(app,args.source)
+    for unit, code in wide.items():
+        command_sources += 'static const char '+unit+'_source[] = '+json.dumps(code)+';\n'
+        exports = ktcc_wchar.STRINGS if unit=='widestr' else [
+            name for name in ktcc_wchar.CONVERSIONS if not name.endswith('_r')]
+        command_sources += ('static const char *const '+unit+'_symbols[] = {'+
+                            ','.join(map(json.dumps,exports))+',0};\n')
     (d/'runtime.inc').write_text(command_sources+'static const char runtime_source[] = '+json.dumps(runtime)+';\n'
                                  'static const char crtmain_source[] = '+json.dumps(crtmain)+';\n'
                                  'static const char timefmt_source[] = '+json.dumps(fmt)+';\n'
@@ -2211,7 +2220,7 @@ include 'startup.inc'
         libc_runtime = runtime + '\nextern int __errno __attribute__((weak,alias("errno")));\n'
         sdk_library('c',{'crt':libc_runtime,'crtmain':crtmain,'dlfcn':loader,'gui':gui,
                          'directory':directory,'descriptors':descriptors,'pipe':pipe_source,'timefmt':fmt,
-                         'ftw':ftw, **commands, 'console':(app/'console.c').read_text(), 'socket':(app/'socket.c').read_text(),
+                         'ftw':ftw, **wide, **commands, 'console':(app/'console.c').read_text(), 'socket':(app/'socket.c').read_text(),
                          'math':math_source}, ['setjmp.o'])
     sdk_library('m',{'math':math_source})
     for name in ('box_lib','img','console','http'):

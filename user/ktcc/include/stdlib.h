@@ -1,6 +1,12 @@
 #ifndef K64_STDLIB_H
 #define K64_STDLIB_H
 #include <stddef.h>
+#define MB_CUR_MAX 4
+int mblen(const char *,size_t);
+int mbtowc(wchar_t *,const char *,size_t);
+int wctomb(char *,wchar_t);
+size_t mbstowcs(wchar_t *,const char *,size_t);
+size_t wcstombs(char *,const wchar_t *,size_t);
 #define EXIT_SUCCESS 0
 #define EXIT_FAILURE 1
 #define min(a, b) ((a) < (b) ? (a) : (b))
