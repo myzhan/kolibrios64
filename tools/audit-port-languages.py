@@ -481,7 +481,11 @@ def check_code(payload, entry, seen, generated):
                            ('(* Utils.ob07 *)', '(* Text.getWordPos *)', '(* Text.leadingSpaces *)',
                             'PROCEDURE Replace(', 'PROCEDURE Replay(', 'EditDocument* ('))):
             raise ValueError(f'{entry}: missing CEdit document core or input procedures')
-        for symbol in ('cedit_span', 'cedit_document'):
+        search = entry.with_name('Search.ob07.in').read_text()
+        if not all(marker in search for marker in
+                   ('(* Search.find *)', '(* Text.findNext *)', 'SearchDocument* (')):
+            raise ValueError(f'{entry}: missing CEdit search implementation')
+        for symbol in ('cedit_span', 'cedit_document', 'cedit_search'):
             if (not re.search(rf'(?m)^{symbol}(?:\s*=|:)', core.read_text())
                     or not re.search(rf'(?m)^\s*document_call\s+{symbol}\b', actions.read_text())):
                 raise ValueError(f'{entry}: missing Oberon callback {symbol}')
