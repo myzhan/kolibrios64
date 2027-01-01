@@ -172,6 +172,10 @@ The last command builds a relocatable object that can replace
 `-lopenjpeg`. The test client also accepts `gray` for signed 12-bit
 samples and `lossy` for the irreversible 9/7 transform, both in J2K
 codestreams. The port uses the native C clock and rounds with libm.
+KTCC and the installed archive use the original SSE inverse color and
+9/7 wavelet transforms. The separate TinyCC frontend builds the scalar
+paths from the same sources. The guest regression checks both selections
+and cross-decodes the results against an independent scalar build.
 
 To regenerate the seven Tier-1 tables, build OPJLUTS from the original
 `t1_generate_luts.c`. Choose a fresh filename. Omit it or pass `-` for

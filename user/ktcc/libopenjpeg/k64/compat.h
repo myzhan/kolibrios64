@@ -6,8 +6,8 @@
 #define __amd64__ 1
 #endif
 
-/* KTCC and the self-hosted TinyCC use the portable 9/7 transform. */
-#undef __SSE__
+/* KTCC selects the upstream SSE kernels. The separate TinyCC frontend
+   does not define __SSE__ and keeps the scalar reference path. */
 #include <math.h>
 /* Upstream lrintf.c contains only a commented-out implementation. */
 #define lrintf(x) ((long)rint((float)(x)))

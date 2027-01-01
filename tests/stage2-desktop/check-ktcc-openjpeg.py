@@ -66,7 +66,10 @@ def check(work,bin_dir):
     for original in LIB.upstream.iterdir():
         name = PUBLIC if original.name=='openjpeg.h' else PROJECT+original.name.upper()
         assert Path(files[name]).read_bytes()==original.read_bytes(), name
-    LIB.check_exports(Path(files[ARCHIVE]).read_bytes())
+    installed = Path(files[ARCHIVE]).read_bytes()
+    LIB.check_exports(installed)
+    kernels = (b'v4dwt_decode_step1_sse', b'v4dwt_decode_step2_sse')
+    assert all(kernel in installed for kernel in kernels)
     host = reference(work)
     for mode,ext in CASES:
         extra[f'/{mode}.{ext}'] = work/f'{mode}.{ext}'
@@ -98,12 +101,15 @@ def check(work,bin_dir):
         assert status==expected and marker in log,(cmd,status,log[-500:])
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
     for tag,_ in compilers:
-        LIB.check_exports(fs.read('/'+tag+'.a'))
+        archive = fs.read('/'+tag+'.a')
+        LIB.check_exports(archive)
+        assert all((kernel in archive) == (tag == 'k') for kernel in kernels), tag
         deps = set(fs.read('/'+tag+'.d').upper().split())
+        assert any(path.endswith(b'/XMMINTRIN.H') for path in deps) == (tag == 'k'), (tag,deps)
         names = [PROJECT+n.upper()+'.C' for n in LIB.units() if n!='clock']
         for name in names+[PUBLIC,PROJECT+'T1_LUTS.H',PROJECT+'K64/CLOCK.C',PROJECT+'K64/COMPAT.H']:
             assert name.encode() in deps,(tag,name,deps)
-    print('PASS KTCC and TinyCC OpenJPEG 1.4 archives and 21 public exports')
+    print('PASS KTCC SSE and TinyCC scalar OpenJPEG 1.4 archives and 21 public exports')
     for mode,ext in CASES:
         name = f'{mode}.{ext}'
         assert fs.read('/'+name)==(work/name).read_bytes()

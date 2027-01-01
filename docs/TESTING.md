@@ -3795,7 +3795,7 @@ python3 -B tools/gen-ktcc-openjpeg.py --check
 python3 -B tests/stage2-desktop/check-ktcc-openjpeg.py --bin-dir build/fasm2
 ```
 
-第一条命令核对 306966 字节的 `libopenjpeg.a`。第二条用 KTCC 和自举 TinyCC 分别编译并交叉链接，核对 21 个公开入口。宿主 Clang 独立编译原版 C 与时钟适配，交叉验证 79×53 的有符号 12 位灰度 J2K、分为四块的 RGB JP2 和不可逆 9/7 变换的 J2K。原版 `dwt.c` 的两个指针转整数警告来自低四位对齐检查。客机采用标量变换。示例见 [终端命令](../user/ktcc/README.md#build-and-test-openjpeg-140)。
+第一条命令核对 308734 字节的 `libopenjpeg.a`。第二条用 KTCC 和自举 TinyCC 分别编译并交叉链接，核对 21 个公开入口。宿主 Clang 独立编译原版 C 与时钟适配，交叉验证 79×53 的有符号 12 位灰度 J2K、分为四块的 RGB JP2 和不可逆 9/7 变换的 J2K。原版 `dwt.c` 的两个指针转整数警告来自低四位对齐检查。检查安装库和客机 KTCC 编译产物中的两处 SSE 小波变换入口，以及客机头文件依赖。另一个 TinyCC 前端编译同一份源码的标量路径。示例见 [终端命令](../user/ktcc/README.md#build-and-test-openjpeg-140)。
 
 运行 `python3 -B tests/stage2-desktop/check-ktcc-opjluts.py --bin-dir build/fasm2`，使用两套编译器分别直接编译原版 `t1_generate_luts.c`，再用 `BUILD/OPJLUTS.RSP` 加入可选输出路径。核对标准输出、独占创建、目录缺失和参数错误。两个生成的头文件均与上游 9977 字节的 `t1_luts.h` 完全相同。测试从 `t1.c` 所在目录移除预存表格，交换两个编译器生成的头文件，检查依赖及 ELF64 对象与参考构建的一致性。
 
