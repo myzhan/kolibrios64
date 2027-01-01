@@ -1,6 +1,7 @@
 -Werror
 -DHAVE_CONFIG_H
 -DSHA1HANDSOFF
+-Dgetopt_long=jbig2_option
 -Dmain=jbig2dec_main
 -Djbig2_image_write_pbm_file=save_pbm
 -Djbig2_image_write_pbm=write_pbm

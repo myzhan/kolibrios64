@@ -1,6 +1,7 @@
 /* K64 command-line and PNG support for Artifex jbig2dec 0.11.
  * Distributed under the terms of the accompanying LICENSE. */
 #undef main
+#undef getopt_long
 #undef jbig2_image_write_pbm_file
 #undef jbig2_image_write_pbm
 #undef jbig2_data_in
@@ -17,77 +18,26 @@
 
 extern int jbig2dec_main(int, char **);
 static int failed, pages;
-static char **args;
-char *optarg;
-int optind = 1;
-
-/* The SDK provides getopt.h but no getopt_long implementation. Move each
- * consumed option and argument before the filenames, preserving their order. */
-static char *consume(int at) {
-    char *s=args[at];
-    memmove(args+optind+1,args+optind,(at-optind)*sizeof(*args));
-    args[optind++]=s;
-    return s;
-}
-
-static void bad_option(const char *arg) {
-    fprintf(stderr,"jbig2dec: invalid or incomplete option %s\n",arg);
-    exit(2);
-}
-
-int getopt_long(int argc,char *const *argv,const char *shorts,
-                const struct option *options,int *index) {
-    static char *group, *word;
-    static int at, end, short_name, format;
-    int code, needs;
-    optarg=NULL;
-    if (!group || !*group) {
-        at=optind;
-        while (at<argc && (argv[at][0]!='-' || !argv[at][1])) at++;
-        if (!end && at<argc && !strcmp(argv[at],"--")) {
-            consume(at);
-            end=1;
-        }
-        if (end || at==argc) {
-            /* The original extension inference ignores '-' and short names. */
-            if (short_name && !format) {
-                format=1;
-                optarg="pbm";
-                return 't';
-            }
-            return -1;
-        }
-        word=consume(at++);
-        group=word+1;
+/* Leave option parsing and argv permutation to the SDK. Keep the
+ * decoder's exit status and PBM fallback for short output names. */
+int jbig2_option(int argc,char *const *argv,const char *shorts,
+                 const struct option *options,int *index) {
+    static int short_name,format;
+    optopt=-1;
+    opterr=0;
+    int code=getopt_long(argc,argv,shorts,options,index);
+    if(code=='?' && optopt!=-1) {
+        fprintf(stderr,"jbig2dec: invalid or incomplete option %s\n",
+                optind>0 && optind<=argc ? argv[optind-1] : "");
+        exit(2);
     }
-    if (*group=='-' && group==word+1) {
-        char *name=group+1, *eq=strchr(name,'=');
-        size_t len=eq ? (size_t)(eq-name) : strlen(name);
-        int i;
-        for (i=0; options[i].name; ++i)
-            if (strlen(options[i].name)==len && !strncmp(name,options[i].name,len)) break;
-        if (!options[i].name || (eq && !options[i].has_arg)) bad_option(word);
-        if (index) *index=i;
-        code=options[i].val;
-        needs=options[i].has_arg;
-        if (eq) optarg=eq+1;
-        group=NULL;
-    } else {
-        code=*group++;
-        const char *p=strchr(shorts,code);
-        if (!p || code==':') bad_option(word);
-        needs=p[1]==':';
-        if (needs && *group) {
-            optarg=group;
-            group=NULL;
-        }
+    if(code=='o') short_name=strlen(optarg)<3;
+    if(code=='t') format=1;
+    if(code==-1 && short_name && !format) {
+        format=1;
+        optarg="pbm";
+        return 't';
     }
-    if (needs==1 && !optarg) {
-        if (at>=argc) bad_option(word);
-        optarg=consume(at);
-    }
-    if (code=='o') short_name=strlen(optarg)<3;
-    if (code=='t') format=1;
     return code;
 }
 
@@ -167,7 +117,6 @@ int save_pbm(Jbig2Image *image,char *name) { return save(image,name,0); }
 int jbig2_image_write_png_file(Jbig2Image *image,char *name) { return save(image,name,1); }
 
 int main(int argc,char **argv) {
-    args=argv;
     int rc=jbig2dec_main(argc,argv);
     if (output) {
         if (fclose(output)) failed=1;
