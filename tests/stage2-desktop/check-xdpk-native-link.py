@@ -75,6 +75,18 @@ end.
 """
 
 
+# Force a writable image larger than the 256 MiB native global segment.
+LARGE_BSS = """program LargeBss;
+const seed: Integer = 39;
+var arr: array[0..269484031] of Byte;
+begin
+  if (arr[0] <> 0) or (arr[269484031] <> 0) then Halt(2);
+  arr[269484031] := seed + 3;
+  WriteLn('BSS=', arr[269484031])
+end.
+"""
+
+
 def large_data():
     return """{$APPTYPE CONSOLE}
 program LargeData;
@@ -100,13 +112,17 @@ begin
 end.
 """
 
-def check_segments(fs, name):
+def check_segments(fs, name, heap=False):
     image = fs.read('/' + name + '.KEX')
     magic, header, entry, flags = struct.unpack_from('<8sIIQ', image)
     assert (magic, header, entry, flags) == (b'K64APP01', 48, 119, 5)
     assert not any(image[24:40])
     rx, rw, main, init, total, code = struct.unpack_from('<6I', image, 40)
-    assert main < code and init <= total and rw == total + 4096
+    assert main < code and init <= total
+    if heap:
+        assert rw == init and total > 256 * 1024 * 1024
+    else:
+        assert rw == total + 4096
     assert rx == (code + 2048 + 4095) & ~4095 and len(image) == rx + init
     assert not any(image[2048 + code:rx])
     symbols = parse_map(fs.read('/' + name + '.DBG'))
@@ -131,7 +147,7 @@ def check(work, bin_dir):
     manifest['/I386/UNITS/SYSTEM.PAS'] = files[XP + 'UNITS/SYSTEM.PAS']
     manifest['/I386/HELLO.PAS'] = files[XP + 'PROJECTS2025/HELLO.PAS']
     for name, source in [('BIG', large_data()), ('CODE', large_code()),
-                         ('G', PROGRAM), ('CALLBACKS', UNIT), ('PTR', POINTER),
+                         ('BSS', LARGE_BSS), ('G', PROGRAM), ('CALLBACKS', UNIT), ('PTR', POINTER),
                          ('BAD', 'program Bad; begin z := 0 end.')]:
         path = work / (name + '.pas')
         path.write_text(source)
@@ -167,11 +183,13 @@ def check(work, bin_dir):
         ('/big.kex', 0, b'large data 42'),
         ('/third.kex -g /code.pas', 0, b'XDPK: /code.dbg'),
         ('/code.kex', 0, b'large code 76800'),
+        ('/third.kex -segments -g /bss.pas', 0, b'XDPK: /bss.dbg'),
+        ('/bss.kex', 0, b'BSS=42'),
     ]
     # Only the Pascal compiler and its children are invoked. Each command
     # includes an explicit executable to bypass the harness's default driver.
     commands = ['!' + c[0] for c in cases]
-    results = suite['run_batch'](work, bin_dir, manifest, commands, memory=256)
+    results = suite['run_batch'](work, bin_dir, manifest, commands, memory=768)
     for (command, status, expected), (code, output) in zip(cases, results, strict=True):
         assert status == code and expected in output, (command, code, output[-1000:])
     fs = suite['fat']['Fat32']((work / 'disk.img').read_bytes(), long_names=True)
@@ -179,6 +197,7 @@ def check(work, bin_dir):
     full = fs.read('/FULL.KEX')
     assert smart == fs.read('/ORIG.KEX') and full == fs.read('/SYS.KEX')
     assert fs.read('/SMART.DBG') == fs.read('/ORIG.DBG')
+    check_segments(fs, 'BSS', heap=True)
     assert check_segments(fs, 'BIG')[1] > 2**21
     assert check_segments(fs, 'CODE')[0] > 2**21
     _, init, _, code = struct.unpack_from('<4I', smart, 24)
