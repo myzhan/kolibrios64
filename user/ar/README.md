@@ -143,6 +143,9 @@ Darwin updates use extended names. Replacing a path member without `P`
 stores the new input's basename. Ordinary archives can store absolute
 paths for listing, printing and linking. Volume prefixes, backslashes,
 empty components and parent references are rejected.
+Use relative paths when the entire archive must pass through objcopy
+or strip. Both tools keep relative paths and rebuild the symbol map
+after rewriting the members.
 
 Both `x` and MRI `EXTRACT` use the stored name even when selected by
 basename. Parent directories must already exist. Before writing any

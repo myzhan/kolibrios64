@@ -845,6 +845,25 @@ the final definitions and member offsets. An unindexed library stays
 unindexed. Use `ar s` to add a directory. Stripping all symbols normally
 removes the directory and prevents subsequent linking.
 
+Relative member paths from `ar P` survive the rewrite. For example, a
+library can contain two files named `unit.o` with different definitions.
+The symbol map still identifies each member by its new header offset.
+
+```text
+ar rcP /units.a frontend/unit.o backend/unit.o
+objcopy --prefix-symbols packaged_ /units.a /renamed.a
+strip --strip-unneeded -o /release.a /renamed.a
+ar tP /release.a backend/unit.o
+```
+
+The tools keep the original spelling, including embedded spaces and
+`./` components. These names stay inside the archive. No member is
+extracted to disk. GNU headers with an inline path move the name to
+the `//` table so readers that stop at the first slash see the full
+path. Absolute paths, parent references, empty components, volume
+prefixes, backslashes and components ending in a space or a dot are
+rejected, except for single-dot directory components.
+
 Windows libraries may mix ordinary i386 and AMD64 COFF objects, BigObj v2 and
 short imports. Both tools validate the big-endian symbol directory and
 the optional sorted little-endian directory against member boundaries
@@ -960,9 +979,9 @@ An I/O error on a later output leaves earlier completed dumps in place.
   excluded. Separate debug objects and debug links require ELF output.
   Target-specific BFD extensions are outside this implementation.
 - An archive may have up to 4096 ordinary members with names up to 255
-  bytes. The 64 MiB limit applies to the complete archive. Thin archives,
-  path components and editing Mach-O objects
-  are unsupported. Extract individual members before using
+  bytes including directory components. The 64 MiB limit applies to the
+  complete archive. Thin archives and editing Mach-O objects are
+  unsupported. Extract individual members before using
   `--dump-section` or `-O binary`.
 - Rewriting supports i386 and x86-64 ELF relocatable files with ordinary or
   extended section indices, one optional symbol table and RELA relocations.
@@ -1002,6 +1021,7 @@ python3 -B tests/stage2-desktop/check-objcopy-add-symbol.py --bin-dir build/fasm
 python3 -B tests/stage2-desktop/check-objcopy-coff-symbol.py --bin-dir build/fasm2 --require-upstream --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-patterns.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-objcopy-archive.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-ar-paths.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-imports.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-interleave.py --bin-dir build/fasm2 --require-llvm
 python3 -B tests/stage2-desktop/check-objcopy-padding.py --bin-dir build/fasm2 --require-llvm

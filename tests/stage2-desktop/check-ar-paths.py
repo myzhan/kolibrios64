@@ -17,6 +17,8 @@ ROOT, MAGIC, member, inspect = (bsd[k] for k in ('ROOT', 'MAGIC', 'member', 'ins
 AR = '!/programs/ar.bin '
 NATIVE = '!/SYS/DEVELOP/AR '
 RANLIB = '!/SYS/DEVELOP/RANLIB '
+COPY = '!/SYS/DEVELOP/OBJCOPY '
+STRIP = '!/SYS/DEVELOP/STRIP '
 FIRST, SECOND = 'native_dispatch_first.o', 'native_dispatch_second.o'
 SHORT = 'native_dispatch'
 
@@ -31,7 +33,8 @@ def regular(entries):
 
 def check(work, bin_dir, tools):
     manifest = fixture_manifest(suite['builder'], ROOT/'user/desktop-manifest.json')
-    extra = {path: manifest[path] for path in ('/PROGRAMS/AR.BIN', '/SYS/DEVELOP/AR', '/SYS/DEVELOP/RANLIB')}
+    extra = {path: manifest[path] for path in ('/PROGRAMS/AR.BIN', '/SYS/DEVELOP/AR', '/SYS/DEVELOP/RANLIB',
+                                             '/SYS/DEVELOP/OBJCOPY', '/SYS/DEVELOP/STRIP')}
     # The seed archive gives the guest writable copies, so a refusal cannot
     # merely be a consequence of the read-only fixture attribute.
     seed = b''.join(member(name+'/', content) for name, content in (
@@ -50,6 +53,14 @@ def check(work, bin_dir, tools):
         '/second.c': b'int native_dispatch_two(void) { return 25; }\n',
         '/fixed.c': b'int native_dispatch_one(void),native_dispatch_two(void);\n'
                     b'int main(void){return native_dispatch_one()+native_dispatch_two()!=42;}\n',
+        '/pair.c': b'int one(void); int both(void) { return one()+25; }\n',
+        '/client.c': b'int packaged_both(void); int main(void){return packaged_both();}\n',
+        '/b/sub dir/keep': b'x',
+        # An old short path sits in the 16-byte header. LLVM stops at
+        # its first slash. Rewrites must use // and honor earlier offsets.
+        '/inline-path.a': MAGIC+member('a/note/', b'inline'),
+        '/padded.a': (MAGIC+member('//', b'notes/a/\n\n')+member('/0', b'first')
+                      +member('a/leaf/', b'left')+member('b/leaf/', b'right')),
         '/a/in': b'left', '/b/in': b'right', '/a/long input name': b'long',
         '/a/args.rsp': b'xP /rsp.a',
         '/a/job.mri': b'OPEN /script.a\nEXTRACT job.mri\nEND\n',
@@ -75,6 +86,8 @@ def check(work, bin_dir, tools):
         path = work/f'input-{i}'
         path.write_bytes(data)
         extra[name] = path
+    # KTCC needs a loadable section for the extra bytes at final link.
+    edit = '--prefix-symbols packaged_ --add-section .stamp=/a/in --set-section-flags .stamp=alloc '
     cases = [
         ('-c /one.c -o /a/unit.o', 0), ('-c /two.c -o /b/unit.o', 0),
         (AR+'x /seed.a', 0),
@@ -142,6 +155,25 @@ def check(work, bin_dir, tools):
         (NATIVE+'qTf /fixed.a /a/unit.o', 1),
         (NATIVE+'--target=elf64-x86-64 --target=pe-x86-64 s /fixed.a', 1),
         (NATIVE+'--target=elf64-x86-64 s /bsd.a', 1),
+        ('-c /pair.c -o "/b/sub dir/unit.o"', 0),
+        (NATIVE+'qcP /pathlib.a a/unit.o a/in "./b/sub dir/unit.o" b/in a/in', 0),
+        (COPY+edit+'/pathlib.a /renamed.a', 0),
+        (COPY+edit+'/a/unit.o /one.o', 0),
+        (COPY+edit+'"/b/sub dir/unit.o" /pair.o', 0),
+        (STRIP+'--strip-unneeded -o /release.a /renamed.a', 0),
+        (STRIP+'--strip-unneeded -o /left.o /one.o', 0),
+        (STRIP+'--strip-unneeded -o /right.o /pair.o', 0),
+        (NATIVE+'tP /release.a "./b/sub dir/unit.o"', 0),
+        ('/client.c /release.a -o /client.bin', 0), ('!/client.bin', 42),
+        (STRIP+'-s -o /stripped.a /renamed.a', 0),
+        (COPY+edit+'/bsd.a /bsdedit.a', 0), (STRIP+'-S /bsdedit.a', 0),
+        (COPY+edit+'/b/unit.o /two.o', 0), (STRIP+'-S /two.o', 0),
+        (STRIP+'-S -o /one.s /one.o', 0),
+        (COPY+'/inline-path.a /plain-path.a', 0),
+        (STRIP+'-S -o /newtable.a /padded.a', 0),
+        (COPY+'/conflict.a /retained.a', 0),
+        (COPY+'/mixed.a /victim', 1),
+        *((STRIP+f'-S -o /victim /bad{i}.a', 1) for i in range(len(unsafe))),
         *((AR+f'xP /bad{i}.a', 1) for i in range(len(unsafe+protected))),
     ]
     results = suite['run_batch'](work, bin_dir, extra, [cmd for cmd, _ in cases])
@@ -196,8 +228,37 @@ def check(work, bin_dir, tools):
         assert fixed[offset:offset+16] == SHORT.encode()+b'/'
         assert fixed[offset+60:offset+60+len(obj)] == obj
     print('PASS traditional System V names, duplicate offsets, ranlib and KTCC link')
+    pair = './b/sub dir/unit.o'
+    assert output[NATIVE+'tP /release.a "'+pair+'"'].splitlines() == [pair.encode()]
+    assert read('/client.bin').startswith(b'K64APP01')
+    assert read('/one.o') != a and read('/pair.o') != read('/b/sub dir/unit.o')
+    for lib, left, right in [('renamed.a', 'one.o', 'pair.o'), ('release.a', 'left.o', 'right.o')]:
+        # Every rewritten member must exactly match its standalone
+        # counterpart, even after the symbol table and offset changes.
+        obj, exports = inspect(read('/'+lib))
+        assert obj == [('a/unit.o', read('/'+left)), ('a/in', b'left'), (pair, read('/'+right)),
+                       ('b/in', b'right'), ('a/in', b'left')]
+        assert exports == [('packaged_one', 'a/unit.o'), ('packaged_both', pair)]
+    stripped, symbols = inspect(read('/stripped.a'))
+    assert symbols is None and [p for p, _ in stripped] == [p for p, _ in obj]
+    assert bsd['parse_big'](read('/bsdedit.a'), '__.SYMDEF_64 SORTED') == (
+        [('a/unit.o', read('/one.s')), ('b/unit.o', read('/two.o'))],
+        '__.SYMDEF_64 SORTED', [('packaged_one', 0), ('packaged_two', 1)])
+    assert inspect(read('/plain-path.a')) == ([('a/note', b'inline')], None)
+    assert inspect(read('/newtable.a')) == (
+        [('notes/a', b'first'), ('a/leaf', b'left'), ('b/leaf', b'right')], None)
+    assert read('/retained.a') == read('/conflict.a')
+    assert b'invalid System V or BSD archive' in output[COPY+'/mixed.a /victim']
+    print('PASS objcopy and strip on GNU/BSD member paths, rebuilt maps and a cross-member KTCC link')
     print(f'PASS {len(cases)} guest commands, GNU/BSD/thin paths, KTCC link and safe extraction')
     if tools:
+        for lib, labels in [('newtable.a', ['notes/a', 'a/leaf', 'b/leaf']),
+                            ('release.a', [p for p, _ in obj])]:
+            (work/lib).write_bytes(read('/'+lib))
+            names = subprocess.check_output([tools/'llvm-ar', 't', lib], cwd=work, text=True)
+            assert names.splitlines() == labels, names
+        table = subprocess.check_output([tools/'llvm-nm', '--print-armap', 'release.a'], cwd=work, text=True)
+        assert 'packaged_one in a/unit.o' in table and 'packaged_both in '+pair in table, table
         (work/'fixed.a').write_bytes(fixed)
         listing = subprocess.check_output([tools/'llvm-ar', 't', 'fixed.a'], cwd=work, text=True)
         assert listing.splitlines() == [SHORT, SHORT], listing

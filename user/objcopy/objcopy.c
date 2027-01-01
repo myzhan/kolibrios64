@@ -4051,13 +4051,13 @@ static const char *rewrite_object(const char *src) {
 // physical order, including duplicate names. Never extract to the filesystem.
 enum { AR_HEADER=60, AR_MEMBERS=4096 };
 typedef struct {
-    unsigned input,size,output,extra,name_len;
+    unsigned input,size,output,extra,name_len,path_ref;
     unsigned symbols,count,strings;
     byte coff_stride,indexed,import,small;
 } ArMember;
 typedef struct {
     const byte *directory,*second,*longs;
-    unsigned directory_size,second_size,long_bytes,count;
+    unsigned directory_size,second_size,long_bytes,long_end,count;
     unsigned word,map_extra,gnu_word;
     int sorted,bsd,darwin,little,windows_names,imports;
     ArMember members[AR_MEMBERS];
@@ -4120,9 +4120,20 @@ static void ar_header(byte *h,const byte *original,unsigned n) {
     ar_decimal(h+48,n);
 }
 static int ar_name(const byte *s,unsigned n) {
-    if(!n || n>255 || s[n-1]=='.' || s[n-1]==' ') return 0;
-    for(unsigned i=0;i<n;i++)
-        if(s[i]<32 || s[i]==127 || s[i]=='/' || s[i]=='\\' || s[i]==':') return 0;
+    // Like binutils copy_archive/is_valid_archive_path, accept relative
+    // paths but never an absolute name or a parent component. These are
+    // archive labels only. Keep the exact spelling, including "./".
+    if(!n || n>255 || s[n-1]=='/') return 0;
+    for(unsigned i=0;i<n;) {
+        unsigned begin=i;
+        while(i<n && s[i]!='/') {
+            if(s[i]<32 || s[i]==127 || s[i]=='\\' || s[i]==':') return 0;
+            i++;
+        }
+        if(i==begin || s[i-1]==' ') return 0;
+        if(s[i-1]=='.' && !(i<n && i==begin+1)) return 0;
+        i++;
+    }
     return 1;
 }
 
@@ -4261,7 +4272,7 @@ static int ar_member(Archive *a,const byte *h,unsigned pos,unsigned len,unsigned
 
 static int ar_parse(Archive *a,const byte *file,unsigned size) {
     a->directory=a->second=a->longs=0;
-    a->count=a->long_bytes=0;
+    a->count=a->long_bytes=a->long_end=0;
     a->word=a->map_extra=a->sorted=0;
     a->gnu_word=4;
     a->bsd=a->little=a->windows_names=a->imports=0;
@@ -4292,14 +4303,14 @@ static int ar_parse(Archive *a,const byte *file,unsigned size) {
         } else if(len==2 && h[0]=='/' && h[1]=='/') {
             if(a->longs || a->count || a->word) return 0;
             a->longs=data;
-            a->long_bytes=n;
+            a->long_bytes=a->long_end=n;
             // Windows uses NUL-terminated entries and GNU uses "/\n".
             for(unsigned i=0;i<n && data[i]!='\n';i++)
                 if(!data[i]) { a->windows_names=1; break; }
             byte end=a->windows_names?0:'\n';
             for(unsigned i=0;i<n;) {
                 // llvm-lib counts the final LF after a Windows NUL.
-                if(i+1==n && (data[i]==end || data[i]=='\n')) break;
+                if(i+1==n && (data[i]==end || data[i]=='\n')) { a->long_end=i; break; }
                 unsigned start=i;
                 while(i<n && data[i]!=end) i++;
                 if(i==n || i==start || (!a->windows_names && data[i-1]!='/') ||
@@ -4520,6 +4531,36 @@ static int ar_finish(Archive *a,unsigned body,byte *scratch) {
     return 1;
 }
 
+// A GNU inline name terminates at its first slash in readers such as
+// LLVM. Move old inline paths into // without changing any existing
+// offsets. Reuse a final table padding byte only when appending a name.
+static unsigned ar_names(Archive *a,const byte *file) {
+    if(a->bsd) return 0;
+    unsigned n=a->long_bytes;
+    int windows=a->windows_names || (a->second && !a->longs);
+    if(a->longs) memcpy(ar_stage+AR_HEADER,a->longs,n);
+    for(unsigned i=0;i<a->count;i++) {
+        ArMember *m=a->members+i;
+        const byte *name=file+m->input;
+        if(name[0]=='/') continue;
+        unsigned k=0;
+        while(k<m->name_len && name[k]!='/') k++;
+        if(k==m->name_len) continue;
+        if(n==a->long_bytes) n=a->long_end;
+        unsigned need=m->name_len+(windows?1:2);
+        if(need>LIMIT-AR_HEADER-n) return LIMIT+1;
+        m->path_ref=n+1; // zero means keep the original name field
+        memcpy(ar_stage+AR_HEADER+n,name,m->name_len);
+        n+=m->name_len;
+        if(!windows) ar_stage[AR_HEADER+n++]='/';
+        ar_stage[AR_HEADER+n++]=windows?0:'\n';
+    }
+    if(!n && !a->longs) return 0;
+    ar_header(ar_stage,a->longs?a->longs-AR_HEADER:0,n);
+    ar_stage[1]='/';
+    return AR_HEADER+ar_even(n);
+}
+
 static const char *rewrite_archive(byte *file,unsigned size) {
     if(dumps) return "cannot dump a section from an archive";
     if(output_format==RAW) return "cannot flatten an archive";
@@ -4527,12 +4568,8 @@ static const char *rewrite_archive(byte *file,unsigned size) {
     if(!ar_parse(a,file,size)) return "invalid System V or BSD archive";
     if(!ar_stage) ar_stage=workspace(LIMIT);
     if(!ar_stage) return "not enough memory for archive";
-    unsigned body=0;
-    if(a->longs) {
-        ar_header(ar_stage,a->longs-AR_HEADER,a->long_bytes);
-        memcpy(ar_stage+AR_HEADER,a->longs,a->long_bytes);
-        body=AR_HEADER+ar_even(a->long_bytes);
-    }
+    unsigned body=ar_names(a,file);
+    if(body>LIMIT-8) return "archive name table too large";
     for(unsigned i=0;i<a->count;i++) {
         ArMember *m=a->members+i;
         const byte *h=file+m->input;
@@ -4579,7 +4616,11 @@ static const char *rewrite_archive(byte *file,unsigned size) {
         m->output=body;
         byte *out=ar_stage+body;
         ar_header(out,h,size);
-        if(m->extra) {
+        if(m->path_ref) {
+            memset(out,' ',16);
+            out[0]='/';
+            ar_decimal(out+1,m->path_ref-1);
+        } else if(m->extra) {
             memcpy(out,"#1/",3);
             memset(out+3,' ',13);
             ar_decimal(out+3,m->extra);
