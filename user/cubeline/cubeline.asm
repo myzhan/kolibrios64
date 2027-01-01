@@ -17,19 +17,15 @@ cubeline_bss = $
 end virtual
 entry:
         cld
+        fninit
         and rsp,-16
         set_native_caption caption
-        mov edi,SYSTEM_WINDOW_PLACE
-        mov esi,400 or (400 shl 16)
-        mov edx,100 or (100 shl 16)
-        xor r10d,r10d
-        mov eax,SYS_SYSTEM
-        syscall
-        test rax,rax
-        js .exit
+        lea rsi,[cubeline_initial]
+        lea rdi,[cubeline_rw]
+        mov ecx,cubeline_initial_end-cubeline_initial
+        rep movsb
         call cubeline_main
-.exit:
-        xor edi,edi
+        mov edi,eax
         mov eax,SYS_EXIT
         syscall
 ; SysV takes the angle in XMM0 and the two output addresses in RDI/RSI.
@@ -59,7 +55,9 @@ upload_band:
         ret
 include '../common/native-calls.inc'
 include 'core.inc'
+assert cubeline_constructors_end = cubeline_constructors
 caption db 'TinyGL in KolibriOS'
 .end:
 font file '../charsets/fonts/cp866-8x16.raw'
 small_font file '../charsets/fonts/cp866-6x9.raw'
+assert $ <= 0x100600000
