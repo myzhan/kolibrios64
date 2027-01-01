@@ -739,6 +739,24 @@ The rebuilt ELF symbol table places all locals before nonlocals, retaining
 the input order within each group. Its `sh_info` points to the first
 nonlocal entry. Each retained RELA reference follows its target symbol.
 
+For AMD64 COFF and BigObj, objcopy can change a definition between
+`C_EXT` and `C_STAT` with `-L`, `-G` and `--globalize-symbol`. It keeps
+the symbol order and function auxiliaries and rebuilds existing library
+indexes. Rules match final symbol names and accept the list and wildcard
+forms above.
+
+```text
+objcopy -G start --globalize-symbol private_value /unit.obj /public.obj
+objcopy --strip-unneeded-symbols /names /public.obj /small.obj
+```
+
+Undefined symbols, COMMON, weak aliases and section records retain their
+binding. `--strip-unneeded-symbol` preserves relocation targets, weak
+fallbacks, section definitions and COMDAT members. Binding changes inside
+COMDAT sections and duplicate external definitions after promotion fail
+before publication. Short imports, PE images and i386 COFF do not support
+these binding edits. Weakening and hidden visibility still require ELF.
+
 ## Split DWARF
 
 For an ELF64 object built with Clang `-g -gsplit-dwarf=single`, extract
@@ -991,12 +1009,12 @@ archive is written only after every member has been processed.
 | `--add-symbol name=[section:]value[,flags]` | Add an absolute or section-relative ELF or COFF definition. |
 | `--redefine-syms file` | Read pairs of old and new names from a file. |
 | `--prefix-symbols prefix` | Prepend the prefix to all named symbols after renaming. |
-| `-L name`, `--localize-symbol name` | Make a global or weak ELF definition local. |
-| `--globalize-symbol name` | Export a local ELF definition. |
-| `-G name`, `--keep-global-symbol name` | Localize global and weak ELF definitions outside the listed names. Repeat for multiple exports. |
+| `-L name`, `--localize-symbol name` | Make a global ELF or AMD64 COFF definition local. Also supports weak ELF definitions. |
+| `--globalize-symbol name` | Export a local ELF or AMD64 COFF definition. |
+| `-G name`, `--keep-global-symbol name` | Localize unlisted ELF or AMD64 COFF definitions. Repeat for multiple exports. |
 | `--localize-hidden` | Localize ELF definitions with hidden or internal visibility. |
 | `-W name`, `--weaken-symbol name`, `--weaken` | Mark named or all global ELF definitions weak. |
-| `--strip-unneeded-symbol name` | Remove the named ELF symbol only if no retained relocation uses it. |
+| `--strip-unneeded-symbol name` | Remove an unneeded ELF or AMD64 COFF symbol. |
 | `--keep-file-symbols` | Retain file records during stripping. Available with both objcopy and strip. |
 | `-w`, `--wildcard` | Enable patterns for symbol selection in both tools. |
 | `-N name`, `-K name` | Remove or retain a symbol. Removal fails if a retained relocation requires it. |

@@ -147,7 +147,7 @@ static int file_count,editing,dumps,deterministic,debug_only,dwo,extract_symbol;
 static int short_coff_sections,coff_names_set;
 enum { KEEP_DEBUG, DEBUG_UNPACK, DEBUG_GABI, DEBUG_GNU };
 static int preserve_dates,debug_mode;
-static int elf_rules,keep_global,weaken_all,localize_hidden,keep_files,wildcard;
+static int binding_rules,keep_global,weaken_all,localize_hidden,keep_files,wildcard;
 static char map_text[MAP_BYTES+MAXOPT],*map_files[MAXOPT];
 static unsigned map_count,map_size,prefix_len;
 static const char *symbol_prefix,*section_prefix,*alloc_prefix,*option_error;
@@ -354,7 +354,7 @@ static int add_symbol(char *name) {
 
 // BFD coffcode.h maps the same option list differently for PE objects.
 // In particular, read-only initialized data still has CNT_INITIALIZED_DATA.
-enum { SCN_CODE=0x20, SCN_DATA=0x40, SCN_BSS=0x80, SCN_REMOVE=0x800,
+enum { SCN_CODE=0x20, SCN_DATA=0x40, SCN_BSS=0x80, SCN_REMOVE=0x800, SCN_COMDAT=0x1000,
        SCN_DISCARD=0x02000000, SCN_SHARE=0x10000000, SCN_EXEC=0x20000000,
        SCN_READ=0x40000000, SCN_WRITE=0x80000000u,
        SCN_COFF_ONLY=SCN_REMOVE|SCN_DISCARD|SCN_SHARE };
@@ -446,7 +446,7 @@ static int rule(int action,char *s) {
     if(action==ONLY) only=1;
     if(action==KEEP) keep=1;
     if(action==KEEP_GLOBAL) keep_global=1;
-    if(action>=LOCALIZE && action<=DROP_UNUSED) elf_rules=1;
+    if(action>=LOCALIZE && action<=DROP_UNUSED) binding_rules=1;
     return 1;
 }
 static int symbol_file(int action,char *path) {
@@ -640,8 +640,8 @@ static int options(int count,int strip) {
         if(same(p,"--strip-debug")) { debug=1; dwo=debug_only=0; continue; }
         if(same(p,"--strip-unneeded")) { unused=1; dwo=debug_only=0; continue; }
         if(same(p,"--keep-file-symbols")) { keep_files=keep=1; continue; }
-        if(!strip && same(p,"--weaken")) { weaken_all=elf_rules=1; continue; }
-        if(!strip && same(p,"--localize-hidden")) { localize_hidden=elf_rules=1; continue; }
+        if(!strip && same(p,"--weaken")) { weaken_all=binding_rules=1; continue; }
+        if(!strip && same(p,"--localize-hidden")) { localize_hidden=binding_rules=1; continue; }
         if(same(p,"--discard-all")) { locals=1; continue; }
         if(same(p,"--discard-locals")) { temporary=1; continue; }
         int op=0;
@@ -857,7 +857,7 @@ static int options(int count,int strip) {
         return 0;
     }
     if(hex_input && ((!hex_output && output_format!=RAW) || rule_count || address_count ||
-                     transform() || add_count || elf_rules || debug_only || dwo)) {
+                     transform() || add_count || binding_rules || debug_only || dwo)) {
         option_error="firmware input requires binary, ihex or srec output without section edits";
         return 0;
     }
@@ -985,7 +985,7 @@ static int section_tables(void) {
 }
 
 static int dump_only(void) {
-    return dumps && dumps==rule_count && !extract_symbol && !add_count && !elf_rules && !symbol_prefix && !section_prefix && !alloc_prefix &&
+    return dumps && dumps==rule_count && !extract_symbol && !add_count && !binding_rules && !symbol_prefix && !section_prefix && !alloc_prefix &&
            !all && !debug && !unused && !locals &&
            !temporary && !dwo && !debug_only && !debug_mode && !transform() && !padding && !section_edits() && !entry_edits() &&
            output_format!=RAW && !coff_format(output_format);
@@ -1156,7 +1156,7 @@ static Reloc elf_reloc(unsigned i,unsigned j) {
 static int strip_image_options(void) {
     if(section_edits() || entry_edits() || transform() || padding || only ||
        dwo==EXTRACT_DWO || add_count ||
-       symbol_prefix || section_prefix || alloc_prefix || elf_rules) return 0;
+       symbol_prefix || section_prefix || alloc_prefix || binding_rules) return 0;
     for(int i=0;i<rule_count;i++) {
         if(!debug_only && rules[i].debuglink) continue;
         if(rules[i].action!=DUMP && rules[i].action!=KEEP && rules[i].action!=DROP) return 0;
@@ -3384,6 +3384,51 @@ static int coff_write_lines(CoffDebug *d,unsigned count,unsigned kept) {
     return 1;
 }
 
+// BFD coffgen.c writes C_STAT for a localized symbol and C_EXT for a
+// globalized definition. Keep the existing table order and auxiliary slots.
+// A section definition can have no auxiliary when emitted by fasm2.
+static int coff_section_symbol(const byte *s,unsigned sec,const char *name) {
+    return s[coff_width-2]==3 && sec && sec<original_count && !coff_function(s) &&
+           (s[coff_width-1] || (!u32(s+8) && same(name,coff_original[sec])));
+}
+static int coff_comdat(unsigned sec) {
+    return sec && sec<original_count && (u32(source_bytes+coff_header+40*(sec-1)+36)&SCN_COMDAT);
+}
+
+// Local names can repeat. Before publishing a promoted definition, check
+// external definitions in this member only. The line workspace is free
+// once both the auxiliary slots and --add-symbol records have been written.
+static int coff_unique_exports(const byte *table,unsigned count,unsigned len) {
+    unsigned w=coff_width,slots=16;
+    while(slots<2*count) slots*=2;
+    if(slots>LIMIT/sizeof(U32)) return 0;
+    U32 *index=(U32 *)new_symbols;
+    memset(index,0,slots*sizeof(U32));
+    const byte *strings=table+w*count;
+    for(unsigned i=0;i<count;) {
+        const byte *s=table+w*i;
+        if(s[w-2]==2 && coff_sec(s,w)) {
+            char first[9],other[9];
+            const char *name=coff_symbol(s,strings,len,first);
+            if(!name) return 0;
+            unsigned h=0;
+            for(const char *p=name;*p;p++) h=h*33+(byte)*p;
+            h&=slots-1;
+            while(index[h]) {
+                const byte *prior=table+w*(index[h]-1);
+                if(same(name,coff_symbol(prior,strings,len,other))) {
+                    transform_error="duplicate COFF definition after globalization";
+                    return 0;
+                }
+                h=(h+1)&(slots-1);
+            }
+            index[h]=i+1;
+        }
+        i+=1+s[w-1];
+    }
+    return 1;
+}
+
 static int emit_coff(void) {
     unsigned width=coff_width;
     int big=width==20;
@@ -3401,7 +3446,7 @@ static int emit_coff(void) {
     memset(required,0,count);
     memset(sym_index,255,4*count);
     unsigned selected_count=0;
-    int has_lines=0,has_functions=0;
+    int has_lines=0,has_functions=0,promoted=0;
     for(unsigned i=1;i<original_count;i++) {
         if(!i386 && u16(source_bytes+coff_header+40*(i-1)+34)) has_lines=1;
         if(!selected(names[i])) continue;
@@ -3504,7 +3549,9 @@ static int emit_coff(void) {
         if(s[width-2]==105 && !sec && !u32(s+8)) {
             const byte *a=s+width;
             if(aux!=1 || u32(a)>=count || u32(a)==i || !u32(a+4) || u32(a+4)>4) return 0;
-            if(!all) required[u32(a)]=1;
+            // A static fallback must stay private even after another
+            // tool has renamed its conventional .weak.* spelling.
+            if(!all) required[u32(a)]=4;
         }
         i+=1+aux;
     }
@@ -3546,6 +3593,8 @@ static int emit_coff(void) {
         int discard=all || (debug && (storage==103 || sec==dbg)) ||
                     (local && (locals || unused || (temporary && starts(name,".L")))) ||
                     (unused && !sec && !u32(s+8));
+        if(binding_rules && find_rule(DROP_UNUSED,name) && !coff_section_symbol(s,sec,original) &&
+           !coff_comdat(sec)) discard=1;
         if(required[i]) discard=0;
         if(find_rule(DROP,name)) {
             if(required[i]) return 0;
@@ -3625,6 +3674,25 @@ static int emit_coff(void) {
                 name=names[sec];
                 prefix=prefix_for(sec);
             }
+            if(binding_rules && sec && sec!=dbg) {
+                // Undefined symbols, COMMON and weak aliases are references.
+                // File, section, function markers and compiler metadata do
+                // not become exports under a wildcard.
+                unsigned target=storage;
+                if(storage==2 && (find_rule(LOCALIZE,name) ||
+                   (keep_global && !find_rule(KEEP_GLOBAL,name)))) target=3;
+                if(storage==3 && required[i]!=4 && !coff_section_symbol(s,sec,original) &&
+                   !starts(original,".weak.") && !starts(original,"@feat.") &&
+                   !starts(original,"@comp.") && find_rule(GLOBALIZE,name)) target=2;
+                if(target!=storage) {
+                    if(coff_comdat(sec)) {
+                        transform_error="cannot change binding in a COFF COMDAT";
+                        return 0;
+                    }
+                    if(target==2) promoted=1;
+                    out[width-2]=target;
+                }
+            }
             if(section_def && short_coff_sections) memcpy(out,coff_section(sec),8);
             else if(!name || !coff_put_name(out,prefix,name,base,0)) return 0;
             if(add_count) {
@@ -3676,7 +3744,7 @@ static int emit_coff(void) {
     }
     if(!coff_additions(pos,base)) return 0;
     put32(result_bytes+base,used-base);
-    return 1;
+    return !promoted || coff_unique_exports(result_bytes+pos,kept,used-base);
 }
 
 // Intel HEX, following bfd/ihex.c. Keep sparse sections independent:
@@ -4115,7 +4183,7 @@ static int strip_pe(unsigned field,unsigned dirs) {
 // PE32/PE32+ is a linked image, so never repack its sections as an
 // unlinked COFF object. Preserve the DOS stub, directories and overlay.
 static const char *rewrite_pe(void) {
-    if(rule_count || extract_symbol || add_count || elf_rules || symbol_prefix || section_prefix || alloc_prefix ||
+    if(rule_count || extract_symbol || add_count || binding_rules || symbol_prefix || section_prefix || alloc_prefix ||
        (debug && pe_edits()) || temporary || locals || keep || dwo || debug_only || debug_mode ||
        transform() || padding || coff_names_set || section_edits() || entry_edits())
         return "use a plain PE copy, header edits or stripping separately";
@@ -4199,8 +4267,13 @@ static const char *rewrite_object(const char *src) {
         } else coff=1;
     }
     if(add_count && output_format==RAW) return "adding symbols requires object output";
-    if(elf_rules && (coff || output_format==RAW || coff_format(output_format)))
-        return "symbol binding requires ELF output";
+    if(binding_rules && (coff || output_format==RAW || coff_format(output_format))) {
+        if(!coff || hdr.machine!=COFF_AMD64 || hdr.type!=1 || output_format==RAW)
+            return "symbol binding requires ELF or AMD64 COFF object output";
+        if(localize_hidden || weaken_all) return "visibility and weakening require ELF output";
+        for(int i=0;i<rule_count;i++)
+            if(rules[i].action==WEAKEN) return "weakening requires ELF output";
+    }
     if(dwo && (coff || input_format==RAW || output_format==RAW || coff_format(output_format)))
         return "split DWARF requires ELF input and output";
     if(debug_only && (coff || output_format==RAW || coff_format(output_format)))
@@ -4745,8 +4818,8 @@ static const char *ar_import(Archive *a,ArMember *m) {
     if(extract_symbol) return "cannot extract sections from a COFF import";
     if(transform()) return "cannot transform bytes in a COFF import";
     if(add_count) return "cannot add symbols to a COFF import";
-    if(elf_format(input_format) || elf_format(output_format) || elf_rules || debug_only || dwo || editing || debug_mode)
-        return "ELF operation on a COFF import";
+    if(elf_format(input_format) || elf_format(output_format) || binding_rules || debug_only || dwo || editing || debug_mode)
+        return "symbol binding or ELF operation on a COFF import";
     // Neither the public thunk nor its IAT slot can be independently
     // removed or renamed without changing the meaning of the record.
     const char *name=(const char *)p+20;

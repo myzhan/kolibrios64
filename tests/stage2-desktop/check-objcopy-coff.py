@@ -287,6 +287,22 @@ def check_lines(work, bin_dir, tools):
     struct.pack_into('<I', broken, table+4*18+4, len(broken)-(table+count*18)-2)
     sources['/lnerrname.obj'] = broken
     sources['/pad.obj'] = link['standard'](bytes(4), [coff['SYMBOL'].pack(b'pad', 0, 1, 0, 2, 0)])
+    sources['/dup.obj'] = link['standard'](bytes(4), [
+        coff['SYMBOL'].pack(b'local', offset, 1, 0, 3, 0) for offset in (0, 2)])
+    sources['/weak.obj'] = link['standard'](b'\xc3', [
+        coff['SYMBOL'].pack(b'common', 8, 0, 0, 2, 0),
+        coff['SYMBOL'].pack(b'hidden', 0, 1, 32, 3, 0),
+        coff['SYMBOL'].pack(b'weak', 0, 0, 0, 105, 1),
+        struct.pack('<II10x', 1, 3)])
+    sources['/use.obj'] = link['line_object'](b'start', b'tail')
+    sources['/hide'] = b'public_*\n'
+    sources['/expose'] = b'private_*\n'
+    sources['/unused'] = b'public_*\nspare\n.text\n'
+    sources['/unit.obj'] = subprocess.check_output([
+        os.environ.get('CLANG', 'clang'), '-target', 'x86_64-pc-windows-msvc', '-ffreestanding',
+        '-O1', '-fno-addrsig', '-fno-asynchronous-unwind-tables', '-c', '-x', 'c', '-', '-o', '-'],
+        input=b'volatile int public_value=42, spare; static volatile int private_value=11;\n'
+              b'int start(void) {return public_value+private_value;}\n')
     tools_used = ('/SYS/DEVELOP/OBJCOPY', '/SYS/DEVELOP/STRIP', '/SYS/DEVELOP/CLINK', '/SYS/DEVELOP/AR')
     manifest = suite['fixture_manifest'](suite['builder'], suite['ROOT']/'user/desktop-manifest.json')
     extra = {p: manifest[p] for p in tools_used}
@@ -329,6 +345,25 @@ def check_lines(work, bin_dir, tools):
         (clink+'/line0.obj /clean.a -o /fromlean.obj', 0),
         (clink+'/large.obj -o /relinked.obj', 0),
         (clink+'/lean.obj -o /nodebug.obj', 0),
+        (copy+'-w --localize-symbols /hide --globalize-symbols /expose '
+              '--strip-unneeded-symbols /unused /unit.obj /scope.obj', 0),
+        (copy+'-G start --strip-unneeded-symbol need /line0.obj /ref.obj', 0),
+        (copy+'-G api --globalize-symbol hidden --strip-unneeded-symbol hidden '
+              '--add-symbol api=0,global,before=hidden /weak.obj /fallback.obj', 0),
+        (copy+'--redefine-sym public_value=detail -G start --globalize-symbol private_value '
+              '--strip-unneeded-symbol spare /unit.obj /select.obj', 0),
+        (strip+'-S /scope.obj -o /release.obj', 0),
+        (clink+'/scope.obj -o /partial.obj', 0),
+        (archive+'rcs /scope.a /lineB.obj', 0),
+        (copy+'-L leaf --globalize-symbol tail /scope.a /changed.a', 0),
+        (clink+'/use.obj /changed.a -o /promote.obj', 0),
+        (copy+'--strip-unneeded-symbol pick /choice.obj /keepkey.obj', 0),
+        (copy+'-L pick /choice.obj /scope.obj', 1),
+        (copy+'--globalize-symbol local /dup.obj /scope.obj', 1),
+        (copy+'--localize-hidden /unit.obj /scope.obj', 1),
+        (copy+'-W start /unit.obj /scope.obj', 1),
+        (copy+'-N public_value /unit.obj /scope.obj', 1),
+        (copy+'--globalize-symbols /expose /unit.obj /expose', 1),
         (copy+'--reverse-bytes=2 /line2.obj /named.obj', 1),
         (copy+'--redefine-sym .bf=oops /line2.obj /named.obj', 1),
         (copy+'--redefine-sym .ef=oops /byname.obj /named.obj', 1),
@@ -343,6 +378,26 @@ def check_lines(work, bin_dir, tools):
     read = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True).read
     for name, data in sources.items():
         assert read(name) == data, name
+    records = runpy.run_path(str(HERE/'check-objcopy-coff-symbol.py'))['records']
+    for path, private in (('/scope.obj','public_value'), ('/select.obj','detail'),
+                          ('/release.obj','public_value')):
+        symbols = records(read(path))
+        assert symbols[private][4] == 3 and symbols['private_value'][4] == 2
+        assert symbols['start'][4] == 2 and 'spare' not in symbols
+        assert symbols['.text'][4] == 3 and symbols['.text'][5]
+    assert records(read('/ref.obj'))['need'][2:5] == (0, 32, 2)
+    fallback = records(read('/fallback.obj'))
+    assert fallback['common'][1:5] == (8, 0, 0, 2) and fallback['hidden'][4] == 3
+    assert fallback['weak'][4] == 105 and fallback['hidden'][0] == 2
+    assert struct.unpack_from('<II', fallback['weak'][5]) == (2, 3)
+    assert records(read('/keepkey.obj'))['pick'][4] == 2
+    members, exports = ar['inspect'](read('/changed.a'))
+    assert [name for name,_ in exports] == ['tail']
+    symbols = records(members[0][1])
+    assert symbols['leaf'][4] == 3 and symbols['tail'][4] == 2
+    verify_debug(members[0][1], (0,6))
+    verify_debug(read('/promote.obj'), (0,6,12))
+    print('PASS AMD64 Clang symbol scopes, relocation protection, BigObj export index and CLINK extraction')
     for name in ('named', 'large', 'fromlib', 'relinked'):
         data = read('/'+name+'.obj')
         assert b'renamed_target\0' in data
@@ -386,6 +441,8 @@ def check_lines(work, bin_dir, tools):
             assert ('LineNumberCount: 12' in output) == (not name.startswith('lean'))
             assert ('PointerToLineNumber:' in output) == (not name.startswith('lean'))
         if (tools/'lld-link').is_file():
+            link['compare_text'](work, read, ('scope','select','release','partial'),
+                                 tools/'lld-link', ('/unit.obj',))
             link['compare_text'](work, read, ('named','large','lean','leanbig','needed','fromlib',
                                              'fromlean','relinked','nodebug','nolocal','nobegin','linkedgap'),
                                  tools/'lld-link', ('/line0.obj','/line1.obj','/line2.obj'))
