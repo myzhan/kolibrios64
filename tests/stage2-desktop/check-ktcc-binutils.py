@@ -363,6 +363,76 @@ int main(void) {
     return 42;
 }
 ''',
+        'number.s': r'''.text 4
+.globl number
+number:
+    jmp body
+.size number,.-number
+.text
+    nop
+.subsection 2
+body:
+    movl $42,%eax
+    ret
+.data 7
+.balign 8
+.globl pointers
+pointers:
+    .quad number
+    .quad .
+.data 3
+.byte 3
+.pushsection .slot,5,"aw",@progbits
+.byte 5
+.pushsection .slot,5
+.balign 4,9
+.byte 6
+.popsection
+.byte 7
+.subsection 0
+.globl slot
+slot: .byte 1
+.previous
+.byte 8
+.popsection
+.byte 4
+.data 1
+.byte 2
+.previous
+.byte 5
+.data
+.globl ordered
+ordered: .byte 1
+.data 3
+.balign 16,0,1
+.byte 6
+.bss 8
+.balign 8
+.globl later
+later: .zero 8
+.bss
+.globl earlier
+earlier: .zero 3
+.subsection 1
+.zero 4
+''',
+        'nmain.c': r'''__asm__(".pushsection .inline,3,\"aw\",@progbits\n.byte 3\n.popsection");
+__asm__(".pushsection .inline,1\n.globl seq\nseq: .byte 1\n.popsection");
+__asm__(".pushsection .inline,2\n.byte 2\n.popsection");
+extern unsigned char ordered[], earlier[], later[], seq[], slot[];
+extern int number(void);
+extern void *pointers[];
+int main(void) {
+    int i;
+    for (i=0;i<6;++i) if (ordered[i]!=i+1) return 1;
+    for (i=0;i<3;++i) if (seq[i]!=i+1) return 2;
+    if (slot[0]!=1 || slot[1]!=5 || slot[2]!=9 || slot[3]!=9 ||
+        slot[4]!=6 || slot[5]!=7 || slot[6]!=8) return 3;
+    if (later-earlier!=8 || later[7]) return 4;
+    if (pointers[0]!=(void *)number || pointers[1]!=&pointers[1]) return 5;
+    return number();
+}
+''',
         'slice.s': '.data\n.globl slice\nslice:\n.byte 99\n.incbin "piece.dat",4096-3,6\n.byte 42\n',
         'tail.s': '.data\n.incbin "/font.dat",8188\n',
         'badbin.s': '.data\n.incbin "/font.dat",8191,2\n',
@@ -370,6 +440,10 @@ int main(void) {
         'embed.c': '__asm__(".data\\n.incbin \\"/font.dat\\"\\n.text");\n',
     }
     invalid_sections = [
+        ('negative', '.text -1', 'invalid subsection number'),
+        ('bigsub', '.data 0x100000001', 'invalid subsection number'),
+        ('subsize', '.bss 1\n.zero 67108864\n.bss\n.zero 1', 'combined assembly section too large'),
+        ('suborg', '.text 2\n.org 5', '.org in numbered subsection'),
         ('nopop', '.pushsection .data', 'missing .popsection'),
         ('pop', '.popsection', 'empty assembly section stack'),
         ('prev', '.previous', 'no previous section'),
@@ -465,6 +539,11 @@ int main(void) {
     add('!/sect', 42)
     for name, _, error in invalid_sections:
         add(asm+f'/{name}.s -o /sect.o', 1, error.encode())
+    add(asm+'/number.s -o /number.o')
+    add('-c /nmain.c -o /nmain.o')
+    add(ld+'-r /number.o /nmain.o -o /nlink.o')
+    add(ld+'/nlink.o -o /nr')
+    add('!/nr', 42)
     add(asm+'/layout.s -o /layout.o')
     add('-fcommon -c /layout.c -o /common.o')
     add(ld+'-r /layout.o /common.o -o /merged.o')
@@ -505,6 +584,9 @@ int main(void) {
     add('!/as /sect.s -o /sect2.o')
     add('!/ld /sectc.o /sect2.o -o /sect2')
     add('!/sect2', 42)
+    add('!/as /number.s -o /number2.o')
+    add('!/ld /number2.o /nmain.o -o /nr2')
+    add('!/nr2', 42)
     add('!/as /layout.s -o /layout2.o')
     add('!/ld /common.o /layout2.o -o /layout2')
     add('!/layout2', 42)
@@ -548,6 +630,15 @@ int main(void) {
     assert fs.read('/SECT.O') == fs.read('/SECT2.O')
     check_sections(fs.read('/SECT.O'))
     print('PASS ELF64 section attributes, stack, callbacks, aligned storage and 64-bit LEB128')
+    obj = fs.read('/NUMBER.O')
+    assert obj == fs.read('/NUMBER2.O')
+    # One .text, .data, .bss, .slot, two RELA sections and ELF metadata.
+    assert struct.unpack_from('<H', obj, 60)[0] == 10
+    info = symbols(obj)
+    assert info['number'][1:] == (info['body'][1], 7, 5)
+    assert info['pointers'][1:3] == (info['ordered'][1], 8)
+    assert info['later'][1:3] == (info['earlier'][1], 8)
+    print('PASS numbered subsections, deferred alignment, ELF64 fixups and inline assembly')
     assert fs.read('/LAYOUT.O') == fs.read('/LAYOUT2.O')
     for obj, common_size in (('/LAYOUT.O', 24), ('/MERGED.O', 40)):
         info = symbols(fs.read(obj), types=True)

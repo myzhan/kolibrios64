@@ -5,7 +5,7 @@ from pathlib import Path
 DIRECTIVES = ('include', 'set', 'equ', 'equiv', 'if', 'ifeq', 'ifne', 'iflt', 'ifle',
               'ifgt', 'ifge', 'ifdef', 'ifndef', 'ifb', 'ifnb', 'ifc', 'ifnc', 'elseif', 'else', 'endif', 'error',
               'macro', 'endm', 'exitm', 'purgem', 'irp', 'irpc', 'local', 'comm', 'lcomm',
-              'pushsection', 'popsection', 'zero', 'balign', 'uleb128', 'sleb128')
+              'pushsection', 'popsection', 'zero', 'balign', 'uleb128', 'sleb128', 'subsection')
 
 
 def patch(name, source):
@@ -16,11 +16,13 @@ def patch(name, source):
         source = source.replace(old, new)
 
     if name == 'libtcc.c':
-        replace('    gen_inline_functions();', '    gen_inline_functions();\n    asm_macro_clear(s1);')
-        replace('    int bench = s1->do_bench;', '    int bench = s1->do_bench;\n    asm_macro_clear(s1);')
+        replace('    gen_inline_functions();', '    gen_inline_functions();\n    if (!s1->nb_errors) asm_finish_parts(s1);\n    asm_macro_clear(s1);')
+        replace('    int bench = s1->do_bench;', '    int bench = s1->do_bench;\n    asm_clear_parts(s1);\n    asm_macro_clear(s1);')
     if name == 'tcc.h':
         replace('    Sym *asm_labels;', '''    Sym *asm_labels;
     struct AsmMacro *asm_macros;
+    struct AsmPart **asm_parts, *asm_order;
+    int asm_part_count;
     Section *asm_previous;
     struct { Section *current, *previous; } asm_sections[64];
     unsigned asm_section_depth;
@@ -86,6 +88,9 @@ def patch(name, source):
                     }
                 } else if (size == 4) {
                     gen_expr32(&e);''')
+    labels = 'static void asm_free_labels(TCCState *st)'
+    replace(labels, Path(__file__).with_name('ktcc_subsections.c').read_text() + '\n' + labels)
+    replace('sec = st->sections[s->r];', 'sec = asm_label_section(st, s->r);')
     # Record the final attributes even if an early reference has already
     # allocated the ELF entry. C and assembler symbols share the same table.
     replace('''        if (s->r) {
@@ -229,12 +234,14 @@ def patch(name, source):
     replace(source[first:last], '''    case TOK_ASMDIR_text:
     case TOK_ASMDIR_data:
     case TOK_ASMDIR_bss:
+    case TOK_ASMDIR_subsection:
         tok1 = tok;
         next();
-        if (tok != ';' && tok != TOK_LINEFEED && asm_constant(s1))
-            tcc_error("unsupported nonzero subsection");
-        asm_switch(s1, tok1 == TOK_ASMDIR_text ? text_section :
-                   tok1 == TOK_ASMDIR_data ? data_section : bss_section);
+        if (tok1 == TOK_ASMDIR_text) sec = text_section;
+        if (tok1 == TOK_ASMDIR_data) sec = data_section;
+        if (tok1 == TOK_ASMDIR_bss) sec = bss_section;
+        asm_switch(s1, asm_numbered(s1, sec,
+            tok == ';' || tok == TOK_LINEFEED || tok == TOK_EOF ? 0 : asm_constant(s1)));
         break;
 ''')
     first = source.index('    case TOK_ASMDIR_section:')
@@ -248,7 +255,7 @@ def patch(name, source):
         if (!s1->asm_section_depth)
             tcc_error("empty assembly section stack");
         n = --s1->asm_section_depth;
-        use_section1(s1, s1->asm_sections[n].current);
+        use_section1(s1, asm_resume(s1, s1->asm_sections[n].current));
         s1->asm_previous = s1->asm_sections[n].previous;
         break;
     case TOK_ASMDIR_previous:
@@ -332,9 +339,10 @@ def patch(name, source):
     # .rept recursively uses the same parser. Keep all labels in scope
     # until the containing assembly unit is finished.
     replace('    cur_text_section->data_offset = ind;\n\n    free_defines(define_start);',
-            '    asm_free_labels(s1);\n    asm_macro_clear(s1);\n    cur_text_section->data_offset = ind;\n\n    free_defines(define_start);')
+            '    asm_free_labels(s1);\n    asm_macro_clear(s1);\n    cur_text_section->data_offset = ind;\n    if (asm_finish_parts(s1)) ret = -1;\n\n    free_defines(define_start);')
+    replace('    int saved_parse_flags;', '    Section *saved_section = cur_text_section;\n    int saved_parse_flags;')
     replace('    tcc_close();\n\n    parse_flags = saved_parse_flags;',
-            '    asm_free_labels(s1);\n    tcc_close();\n\n    parse_flags = saved_parse_flags;')
+            '    asm_free_labels(s1);\n    if (asm_part(s1, cur_text_section->sh_num))\n        use_section1(s1, saved_section);\n    tcc_close();\n\n    parse_flags = saved_parse_flags;')
     return source
 
 

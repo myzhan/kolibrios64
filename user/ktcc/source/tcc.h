@@ -857,6 +857,8 @@ struct TCCState {
     /* tiny assembler state */
     Sym *asm_labels;
     struct AsmMacro *asm_macros;
+    struct AsmPart **asm_parts, *asm_order;
+    int asm_part_count;
     Section *asm_previous;
     struct { Section *current, *previous; } asm_sections[64];
     unsigned asm_section_depth;

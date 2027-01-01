@@ -7,6 +7,20 @@ tcc -DLIMIT=20 -o /test.bin /kolibrios/develop/tcc/hello.c
 /test.bin guest
 ```
 
+To inspect the two stages separately, compile to an AMD64 ELF64
+relocatable object (`ET_REL`) and link it into a native program.
+
+```text
+tcc -DLIMIT=20 -c /kolibrios/develop/tcc/hello.c -o /hello.o
+tcc /hello.o -o /hello.bin
+/hello.bin guest
+```
+
+Only the linked `K64APP01` file is ready to launch. Linux x86-64
+executables use a different loader and system call ABI. When porting a
+Linux program, build its sources against the K64 SDK and adapt any
+Linux-specific calls.
+
 The compiler accepts C sources, ELF64 objects, include paths (`-I`), macro definitions
 (`-D` and `-U`) and an output name (`-o`). By default it links the sources
 into a native x86-64 K64APP01 executable. The target uses 64-bit pointers
@@ -2483,7 +2497,17 @@ Use `.pushsection` and `.popsection` for up to 64 nested sections.
 Each level saves the current and previous sections. `.previous` swaps
 them, including after `.text`, `.data` and `.bss`. A macro may open and
 close a section in its caller. Balance all pushes in each assembly file
-or C inline assembly string. Numbered subsections are unsupported.
+or C inline assembly string.
+
+Use `.text N`, `.data N`, `.bss N` or `.subsection N` to select a
+subsection from 0 to 8192. Omitting N selects zero. For example,
+`.pushsection .tables,3,"aw",@progbits` saves the current position
+and selects subsection 3 of `.tables`. Repeated contributions append in
+source order. AS merges them by increasing number within each input
+file, including across inline assembly strings in one C unit. Alignment,
+symbol offsets and ELF64 relocations use the merged layout. Use `.org`
+only in subsection zero. Keep both ends of a label difference in one
+subsection without an intervening deferred alignment.
 
 `.section` and `.pushsection` accept ELF flags `a`, `w`, `x`, `M`, `S`, `R`
 and types `@progbits`, `@nobits`, `@preinit_array`, `@init_array` and

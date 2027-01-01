@@ -3,7 +3,7 @@
 static void asm_switch(TCCState *s, Section *target)
 {
     s->asm_previous = cur_text_section;
-    use_section1(s, target);
+    use_section1(s, asm_resume(s, target));
 }
 
 static uint64_t asm_constant(TCCState *s)
@@ -46,6 +46,7 @@ static void asm_section(TCCState *s, int push)
     int i, type = SHT_PROGBITS, flags = SHF_ALLOC, entsize = 0;
     char name[241];
     size_t used = 0;
+    uint64_t number = 0;
     next();
     while (tok != TOK_LINEFEED && tok != ';' && tok != TOK_EOF && tok != ',') {
         const char *part = tok == TOK_STR ? tokc.str.data : get_tok_str(tok, NULL);
@@ -91,6 +92,12 @@ static void asm_section(TCCState *s, int push)
     }
     if (tok == ',') {
         next();
+        if (push && tok != TOK_STR) {
+            number = asm_constant(s);
+            if (tok != ',')
+                goto attributes_done;
+            next();
+        }
         if (tok != TOK_STR || strlen(tokc.str.data)+1 != tokc.str.size)
             expect("ELF section flags");
         flags = asm_section_flags(tokc.str.data);
@@ -118,6 +125,7 @@ static void asm_section(TCCState *s, int push)
             entsize = width;
         }
     }
+attributes_done:
     if (type == SHT_NOBITS && (!(flags & SHF_WRITE) || (flags & SHF_EXECINSTR)))
         tcc_error("invalid NOBITS section flags");
     if (type == SHT_INIT_ARRAY || type == SHT_FINI_ARRAY || type == SHT_PREINIT_ARRAY) {
@@ -141,12 +149,13 @@ static void asm_section(TCCState *s, int push)
         s->asm_sections[depth].previous = s->asm_previous;
         s->asm_section_depth++;
     }
-    asm_switch(s, sec);
+    asm_switch(s, asm_numbered(s, sec, number));
 }
 
 static void asm_pad(TCCState *s, int mode)
 {
     Section *sec = cur_text_section;
+    AsmPart *part = asm_part(s, sec->sh_num);
     uint64_t n, size, limit = 0;
     int value = 0;
     int align = mode == TOK_ASMDIR_align || mode == TOK_ASMDIR_p2align || mode == TOK_ASMDIR_balign;
@@ -166,6 +175,8 @@ static void asm_pad(TCCState *s, int mode)
             tcc_error("alignment must be a positive power of two");
         size = (-((uint64_t)ind)) & (n-1);
     } else if (mode == TOK_ASMDIR_org) {
+        if (part)
+            tcc_error(".org in numbered subsection");
         if (n < ind)
             tcc_error("attempt to .org backwards");
         size = n-ind;
@@ -182,6 +193,21 @@ static void asm_pad(TCCState *s, int mode)
             if ((int64_t)limit < 0)
                 tcc_error("negative alignment limit");
         }
+    }
+    if (align && part && n > 1) {
+        /* The final cursor includes all lower numbered subsections, even
+           those that appear later in the input. Defer this alignment. */
+        AsmPart *tail;
+        if (sec->sh_type == SHT_NOBITS && value)
+            tcc_error("nonzero fill in NOBITS section");
+        tail = asm_insert_part(s, &part->next, part->parent, part->number);
+        tail->first = part->first;
+        part->first->last = tail;
+        tail->align = n;
+        tail->limit = limit;
+        tail->fill = value;
+        use_section1(s, &tail->code);
+        return;
     }
     if (align && sec->sh_addralign < n)
         sec->sh_addralign = n;
@@ -225,6 +251,7 @@ static void asm_leb128(TCCState *s, int sign)
 static void asm_fill(TCCState *s)
 {
     Section *sec = cur_text_section;
+    AsmPart *part = asm_part(s, sec->sh_num);
     uint64_t count, width = 1;
     uint32_t value = 0;
     unsigned i, bytes;

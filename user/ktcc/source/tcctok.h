@@ -495,6 +495,7 @@
  DEF_ASMDIR(balign)
  DEF_ASMDIR(uleb128)
  DEF_ASMDIR(sleb128)
+ DEF_ASMDIR(subsection)
  DEF_ASMDIR(file)
  DEF_ASMDIR(globl)
  DEF_ASMDIR(global)

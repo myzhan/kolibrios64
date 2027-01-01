@@ -324,6 +324,149 @@ static void asm_new_label(TCCState *s1, int label, int is_local)
     asm_new_label1(s1, label, is_local, cur_text_section->sh_num, ind);
 }
 
+/* Subsection zero stays in the real output section. Keep the other
+   contributions private until all fragments of the unit have been seen.
+   Use the gap between the largest possible ELF index and SHN_LORESERVE
+   in the in-memory LinkSymbol. No temporary section gets an ELF header. */
+#define ASM_PART_BASE 0x40000000U
+typedef struct AsmPart {
+    struct AsmPart *next, *first, *last;
+    Section *parent;
+    unsigned number, align, fill;
+    unsigned long limit, base;
+    Section rel, code;
+} AsmPart;
+
+static AsmPart *asm_part(TCCState *s, unsigned index)
+{
+    unsigned i = index - ASM_PART_BASE;
+    return i < (unsigned)s->asm_part_count ? s->asm_parts[i] : NULL;
+}
+
+static Section *asm_label_section(TCCState *s, unsigned index)
+{
+    AsmPart *p = asm_part(s, index);
+    return p ? &p->code : s->sections[index];
+}
+
+static Section *asm_resume(TCCState *s, Section *sec)
+{
+    AsmPart *p = asm_part(s, sec->sh_num);
+    return p ? &p->first->last->code : sec;
+}
+
+static AsmPart *asm_insert_part(TCCState *s, AsmPart **slot, Section *sec, unsigned number)
+{
+    AsmPart *p;
+    if (s->asm_part_count >= KT_OBJECT_LIMIT / sizeof(AsmPart))
+        tcc_error("too many assembly fragments");
+    p = tcc_mallocz(sizeof(*p) + strlen(sec->name));
+    p->code.sh_num = ASM_PART_BASE + s->asm_part_count;
+    dynarray_add((void ***)&s->asm_parts, &s->asm_part_count, p);
+    p->next = *slot;
+    *slot = p;
+    p->parent = sec;
+    p->first = p->last = p;
+    p->number = number;
+    p->align = p->code.sh_addralign = 1;
+    p->code.sh_flags = sec->sh_flags;
+    p->code.sh_type = sec->sh_type;
+    p->code.sh_entsize = sec->sh_entsize;
+    p->code.reloc = &p->rel;
+    strcpy(p->code.name, sec->name);
+    return p;
+}
+
+static Section *asm_numbered(TCCState *s, Section *sec, uint64_t number)
+{
+    AsmPart *p = asm_part(s, sec->sh_num);
+    AsmPart **slot = &s->asm_order;
+    if (number > 8192)
+        tcc_error("invalid subsection number");
+    if (p)
+        sec = p->parent;
+    if (!number)
+        return sec;
+    while ((p = *slot) != NULL && p->number <= number) {
+        if (p->parent == sec && p->number == number)
+            return &p->last->code;
+        slot = &p->last->next;
+    }
+    return &asm_insert_part(s, slot, sec, number)->code;
+}
+
+static void asm_clear_parts(TCCState *s)
+{
+    int i;
+    for (i = 0; i < s->asm_part_count; ++i) {
+        AsmPart *p = s->asm_parts[i];
+        tcc_free(p->code.data);
+        tcc_free(p->rel.data);
+    }
+    dynarray_reset(&s->asm_parts, &s->asm_part_count);
+    s->asm_order = NULL;
+    s->asm_previous = NULL;
+}
+
+static int asm_finish_parts(TCCState *s)
+{
+    AsmPart *p;
+    Elf64_Sym *symbols, *sym;
+    unsigned i;
+    if (!s->asm_order)
+        return 0;
+    symbols = (Elf64_Sym *)symtab_section->data;
+    for (p = s->asm_order; p; p = p->next) {
+        Section *dst = p->parent;
+        unsigned long size = p->code.data_offset;
+        unsigned long pad = -dst->data_offset & (p->align - 1);
+        Elf64_Rela *rel = (Elf64_Rela *)p->rel.data;
+        if (p->limit && pad > p->limit)
+            pad = 0;
+        if (dst->data_offset > KT_OBJECT_LIMIT || pad > KT_OBJECT_LIMIT - dst->data_offset ||
+            size > KT_OBJECT_LIMIT - dst->data_offset - pad) {
+            tcc_error_noabort("combined assembly section too large");
+            return -1;
+        }
+        if (dst->sh_addralign < p->align)
+            dst->sh_addralign = p->align;
+        p->base = dst->data_offset + pad;
+        if (dst->sh_type == SHT_NOBITS) {
+            dst->data_offset += pad + size;
+        } else {
+            if (pad)
+                memset(section_ptr_add(dst, pad), p->fill, pad);
+            if (size)
+                memcpy(section_ptr_add(dst, size), p->code.data, size);
+        }
+        for (i = 0; i < p->rel.data_offset / sizeof(*rel); ++i, ++rel) {
+            unsigned id = ELF64_R_SYM(rel->r_info);
+            long add = rel->r_addend;
+            /* A .quad . relocation uses a zero-valued section symbol. */
+            if (ELF64_ST_TYPE(symbols[id].st_info) == STT_SECTION &&
+                symbols[id].st_shndx == p->code.sh_num)
+                add += p->base;
+            put_elf_reloca(symtab_section, dst, p->base + rel->r_offset,
+                           ELF64_R_TYPE(rel->r_info), id, add);
+        }
+    }
+    for (i = 1; i < symtab_section->data_offset / sizeof(*symbols); ++i) {
+        sym = symbols + i;
+        p = asm_part(s, sym->st_shndx);
+        if (p) {
+            sym->st_shndx = p->parent->sh_num;
+            if (ELF64_ST_TYPE(sym->st_info) != STT_SECTION)
+                sym->st_value += p->base;
+        }
+    }
+    if (cur_text_section && (p = asm_part(s, cur_text_section->sh_num)) != NULL) {
+        cur_text_section = p->parent;
+        ind = cur_text_section->data_offset;
+    }
+    asm_clear_parts(s);
+    return 0;
+}
+
 static void asm_free_labels(TCCState *st)
 {
     Sym *s, *s1;
@@ -338,7 +481,7 @@ static void asm_free_labels(TCCState *st)
             if (s->r == SHN_ABS)
                 sec = SECTION_ABS;
             else
-                sec = st->sections[s->r];
+                sec = asm_label_section(st, s->r);
             put_extern_sym2(s, sec, s->jnext, s->asm_size, 0);
             Elf64_Sym *es = (Elf64_Sym *)symtab_section->data + s->c;
             int type = s->type.t & VT_BTYPE;
@@ -366,7 +509,7 @@ static void use_section1(TCCState *s1, Section *sec)
 static void asm_switch(TCCState *s, Section *target)
 {
     s->asm_previous = cur_text_section;
-    use_section1(s, target);
+    use_section1(s, asm_resume(s, target));
 }
 
 static uint64_t asm_constant(TCCState *s)
@@ -409,6 +552,7 @@ static void asm_section(TCCState *s, int push)
     int i, type = SHT_PROGBITS, flags = SHF_ALLOC, entsize = 0;
     char name[241];
     size_t used = 0;
+    uint64_t number = 0;
     next();
     while (tok != TOK_LINEFEED && tok != ';' && tok != TOK_EOF && tok != ',') {
         const char *part = tok == TOK_STR ? tokc.str.data : get_tok_str(tok, NULL);
@@ -454,6 +598,12 @@ static void asm_section(TCCState *s, int push)
     }
     if (tok == ',') {
         next();
+        if (push && tok != TOK_STR) {
+            number = asm_constant(s);
+            if (tok != ',')
+                goto attributes_done;
+            next();
+        }
         if (tok != TOK_STR || strlen(tokc.str.data)+1 != tokc.str.size)
             expect("ELF section flags");
         flags = asm_section_flags(tokc.str.data);
@@ -481,6 +631,7 @@ static void asm_section(TCCState *s, int push)
             entsize = width;
         }
     }
+attributes_done:
     if (type == SHT_NOBITS && (!(flags & SHF_WRITE) || (flags & SHF_EXECINSTR)))
         tcc_error("invalid NOBITS section flags");
     if (type == SHT_INIT_ARRAY || type == SHT_FINI_ARRAY || type == SHT_PREINIT_ARRAY) {
@@ -504,12 +655,13 @@ static void asm_section(TCCState *s, int push)
         s->asm_sections[depth].previous = s->asm_previous;
         s->asm_section_depth++;
     }
-    asm_switch(s, sec);
+    asm_switch(s, asm_numbered(s, sec, number));
 }
 
 static void asm_pad(TCCState *s, int mode)
 {
     Section *sec = cur_text_section;
+    AsmPart *part = asm_part(s, sec->sh_num);
     uint64_t n, size, limit = 0;
     int value = 0;
     int align = mode == TOK_ASMDIR_align || mode == TOK_ASMDIR_p2align || mode == TOK_ASMDIR_balign;
@@ -529,6 +681,8 @@ static void asm_pad(TCCState *s, int mode)
             tcc_error("alignment must be a positive power of two");
         size = (-((uint64_t)ind)) & (n-1);
     } else if (mode == TOK_ASMDIR_org) {
+        if (part)
+            tcc_error(".org in numbered subsection");
         if (n < ind)
             tcc_error("attempt to .org backwards");
         size = n-ind;
@@ -545,6 +699,21 @@ static void asm_pad(TCCState *s, int mode)
             if ((int64_t)limit < 0)
                 tcc_error("negative alignment limit");
         }
+    }
+    if (align && part && n > 1) {
+        /* The final cursor includes all lower numbered subsections, even
+           those that appear later in the input. Defer this alignment. */
+        AsmPart *tail;
+        if (sec->sh_type == SHT_NOBITS && value)
+            tcc_error("nonzero fill in NOBITS section");
+        tail = asm_insert_part(s, &part->next, part->parent, part->number);
+        tail->first = part->first;
+        part->first->last = tail;
+        tail->align = n;
+        tail->limit = limit;
+        tail->fill = value;
+        use_section1(s, &tail->code);
+        return;
     }
     if (align && sec->sh_addralign < n)
         sec->sh_addralign = n;
@@ -588,6 +757,7 @@ static void asm_leb128(TCCState *s, int sign)
 static void asm_fill(TCCState *s)
 {
     Section *sec = cur_text_section;
+    AsmPart *part = asm_part(s, sec->sh_num);
     uint64_t count, width = 1;
     uint32_t value = 0;
     unsigned i, bytes;
@@ -1380,12 +1550,14 @@ static void asm_parse_directive(TCCState *s1)
     case TOK_ASMDIR_text:
     case TOK_ASMDIR_data:
     case TOK_ASMDIR_bss:
+    case TOK_ASMDIR_subsection:
         tok1 = tok;
         next();
-        if (tok != ';' && tok != TOK_LINEFEED && asm_constant(s1))
-            tcc_error("unsupported nonzero subsection");
-        asm_switch(s1, tok1 == TOK_ASMDIR_text ? text_section :
-                   tok1 == TOK_ASMDIR_data ? data_section : bss_section);
+        if (tok1 == TOK_ASMDIR_text) sec = text_section;
+        if (tok1 == TOK_ASMDIR_data) sec = data_section;
+        if (tok1 == TOK_ASMDIR_bss) sec = bss_section;
+        asm_switch(s1, asm_numbered(s1, sec,
+            tok == ';' || tok == TOK_LINEFEED || tok == TOK_EOF ? 0 : asm_constant(s1)));
         break;
     case TOK_ASMDIR_file:
         {
@@ -1490,7 +1662,7 @@ static void asm_parse_directive(TCCState *s1)
         if (!s1->asm_section_depth)
             tcc_error("empty assembly section stack");
         n = --s1->asm_section_depth;
-        use_section1(s1, s1->asm_sections[n].current);
+        use_section1(s1, asm_resume(s1, s1->asm_sections[n].current));
         s1->asm_previous = s1->asm_sections[n].previous;
         break;
     case TOK_ASMDIR_previous:
@@ -1675,6 +1847,7 @@ ST_FUNC int tcc_assemble(TCCState *s1, int do_preprocess)
     asm_free_labels(s1);
     asm_macro_clear(s1);
     cur_text_section->data_offset = ind;
+    if (asm_finish_parts(s1)) ret = -1;
 
     free_defines(define_start);
 
@@ -1689,6 +1862,7 @@ ST_FUNC int tcc_assemble(TCCState *s1, int do_preprocess)
    end */
 static void tcc_assemble_inline(TCCState *s1, char *str, int len)
 {
+    Section *saved_section = cur_text_section;
     int saved_parse_flags;
     const int *saved_macro_ptr;
 
@@ -1705,6 +1879,8 @@ static void tcc_assemble_inline(TCCState *s1, char *str, int len)
     if (s1->asm_section_depth)
         tcc_error("missing .popsection");
     asm_free_labels(s1);
+    if (asm_part(s1, cur_text_section->sh_num))
+        use_section1(s1, saved_section);
     tcc_close();
 
     parse_flags = saved_parse_flags;
