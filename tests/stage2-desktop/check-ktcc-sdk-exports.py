@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Link references to original KTCC exports and resolve their addresses in a guest."""
+"""Link references to original KTCC exports and check addresses and selected calls in a guest."""
 import argparse
 from pathlib import Path
 import runpy
@@ -51,6 +51,11 @@ def check(work,bin_dir):
         sources['/'+source.name]=source
         options='-lc' if name=='libc' else '-l'+name
         commands.extend([f'/p{i}.c {options} -o /p{i}.bin',f'!/p{i}.bin'])
+    runtime = ('network', 'ini', 'rasterworks', 'img')
+    sources['/calls.c'] = HERE/'ktcc-sdk-calls.c'
+    (work/'locked.ini').write_text('[test]\n')
+    sources['/locked.ini'] = work/'locked.ini'
+    commands.extend(['/calls.c '+' '.join('-l'+lib for lib in runtime)+' -o /calls', '!/calls'])
     results=suite['run_batch'](work,bin_dir,sources,commands)
     failures=[]
     for i,(name,count) in enumerate(LIBRARIES.items()):
@@ -60,6 +65,13 @@ def check(work,bin_dir):
             failures.append(name)
         else:
             print('PASS',name,count,'resolved addresses')
+    link, run = results[-2:]
+    assert not link[0] and not run[0], (link, run)
+    called = {line[5:] for line in run[1].decode().splitlines() if line.startswith('CALL ')}
+    for lib in runtime:
+        expected = {n.replace('-', '_') for n in names(ORIGINAL/(lib+'.def'))}
+        assert expected <= called, (lib, expected-called)
+        print('PASS', lib, len(expected), 'exports called and client results checked')
     remaining={p.stem:len(names(p)) for p in ORIGINAL.glob('*.def') if p.stem not in LIBRARIES}
     print('Not exercised:',remaining)
     assert not failures,failures
