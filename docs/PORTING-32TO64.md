@@ -11815,3 +11815,7 @@ x86-64 TinyCC 的 `-shared` 复用安装版 KTCC 的 K64LIB03 写入器、重定
 ## 1423. 原版 jbig2dec 0.11 图像解码器
 
 [库专项](../tests/stage2-desktop/check-ktcc-libjbig2dec.py) 在 KTCC 和自举 TinyCC 中分别编译原版 16 个 C 单元并交叉链接，核对 24 个公开入口。40 份原始文件按字节保留，独立头文件选择适用于 64 位的类型。同版原发行包的 LICENSE 和 COPYING 随源码提供，见 [来源和校验值](../user/ktcc/README.md#build-and-test-jbig2dec-011)。测试使用合成的 MMR 数据，28 页全部与参考位图一致。
+
+[命令行专项](../tests/stage2-desktop/check-ktcc-jbig2dec.py) 用两套编译器构建并执行原版 `jbig2dec.c` 和 `sha1.c`。独立 C 适配提供选项解析、PNG 黑白转换与文件写入检查。多页 PBM 按顺序写入同一个文件。多页 PNG 返回失败并删除本次新建的输出。原版 `--dump` 尚无实现。
+
+预装 KTCC 和自举 TinyCC 各编译 55 个程序。41 个源码项目共包含 253 个 C 文件和 143 个头文件，其中 395 个与原版一致，Weather 仍只处理一处注释。验证在 QEMU 私有开发盘完成。

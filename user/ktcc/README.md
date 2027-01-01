@@ -130,6 +130,17 @@ Its `jbig2dec.c` matches the KolibriOS file byte for byte. See LICENSE
 for the GPL version 2 or later terms and exceptions for separately
 marked portability files.
 
+To run the original command line decoder, choose a new output path.
+PNG stores one page. PBM can hold a sequence of pages. Use `-q -o -`
+for binary PBM on standard output, or give separate global and page
+streams as the two input arguments. The original `--dump` is a stub.
+
+```text
+tcc @/kolibrios/develop/tcc/build/jbig2dec.rsp -o /tmp0/1/jb
+/tmp0/1/jb -o /tmp0/1/page.png /tmp0/1/in.jb2
+/tmp0/1/jb --hash -o /tmp0/1/pages.pbm /tmp0/1/multi.jb2
+```
+
 ## Build and test OpenJPEG 1.4.0
 
 Include `<openjpeg.h>` and link with `-lopenjpeg -lm`. The SDK contains
@@ -239,7 +250,7 @@ When four kernel file handles are in use, the compiler buffers deeper
 inputs and releases their handles before processing child includes.
 The Vorbis encoder can include `<vorbis/vorbisenc.h>` directly.
 
-The x86-64 compiler can build all 54 SDK programs. Try these with the
+The x86-64 compiler can build all 55 SDK programs. Try these with the
 same response files used by the installed compiler.
 
 ```text

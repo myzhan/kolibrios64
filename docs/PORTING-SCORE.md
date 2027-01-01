@@ -68,9 +68,9 @@
 
 ### 原版 C 源码直接编译
 
-在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1421 轮覆盖 40 个应用与工具源码项目、251 个 C 文件和 143 个头文件。其中 393 个文件逐字节相同，Weather 只替换了注释中的示例密钥。另行比对 Clink、Obj2Def、TinyPy 和 Weather 所用 JSON 库的许可。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
+在本地 FAT32 测试盘上，按 [源码清单](../tools/check-original-c.py) 同时比对原版、本地文件和盘内文件。第 1423 轮覆盖 41 个应用与工具源码项目、253 个 C 文件和 143 个头文件。其中 395 个文件逐字节相同，Weather 只替换了注释中的示例密钥。另行比对 Clink、Obj2Def、TinyPy 和 Weather 所用 JSON 库的许可。此处只统计纳入清单并能在客机编译的源码，尚无全仓库原版 C 项目总数。
 
-[批量编译测试](../tests/stage2-desktop/check-ktcc-recipes.py)用盘内参数文件从 40 个项目编译 54 个独立程序，逐一检查原版 C 依赖。Expat 的两个示例共享一份解析器，MiniZip 和 MiniUnz 共享一个源码目录，TinyCC 的两个目标和 IJG 的五个工具各自共享源码目录。[Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
+[批量编译测试](../tests/stage2-desktop/check-ktcc-recipes.py)用盘内参数文件从 41 个项目编译 55 个独立程序，逐一检查原版 C 依赖。Expat 的两个示例共享一份解析器，MiniZip 和 MiniUnz 共享一个源码目录，TinyCC 的两个目标和 IJG 的五个工具各自共享源码目录。[Clink](../tests/stage2-desktop/check-ktcc-clink.py) 和 [Obj2Def](../tests/stage2-desktop/check-ktcc-obj2def.py) 均从原版 C 在客机重编。[联合测试](../tests/stage2-desktop/check-ktcc-coff-pipeline.py)验证原版工具生成的导出定义可链接原生 64 位模块。两个工具的安装路径均不在原版 243 项固定路径清单中，未增加该项计数。
 
 第 1407 轮增加 [Backy](../tests/stage2-desktop/check-ktcc-backy.py)、[TinyPy](../tests/stage2-desktop/check-ktcc-tinypy.py) 和 [Shell](../tests/stage2-desktop/check-ktcc-shell.py)。新增 55 个原版 C 文件和 11 个头文件，全部与原版逐字节一致。64 位系统调用及数据宽度适配单独维护。三者均在 QEMU 中运行新编译的程序，保留原预装版本。Shell 的原安装路径已有操作记录，Backy 和 TinyPy 不在固定清单内。
 
@@ -103,6 +103,8 @@
 [OPJLUTS](../tests/stage2-desktop/check-ktcc-opjluts.py) 单独计入工具项目。两套编译器各完成 54/54 份参数文件，并用对方生成的头文件重编 Tier-1 模块。固定路径验收数不变。
 
 第 1423 轮加入 [jbig2dec 0.11](../tests/stage2-desktop/check-ktcc-libjbig2dec.py)，原版库编译 16 个 C 文件，核对 19 个头文件，原版 `memcmp.c` 仅存档。单独计数的库累计编译 133 个原版 C 文件，核对 125 个头文件。
+
+[jbig2dec 命令行](../tests/stage2-desktop/check-ktcc-jbig2dec.py) 使用两个原版 C 文件，计入工具项目。两套编译器各完成 55/55 份参数文件，固定路径验收数不变。
 
 ### 固定路径操作验收
 

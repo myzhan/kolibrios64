@@ -62,6 +62,7 @@ ORIGINALS = (
     ('develop/ktcc/source/win32/tools', SDK+'IMPDEF/', 'tiny_impdef.c'),
     ('fs/unimg', SDK+'UNIMG/', 'fat12.c'),
     ('develop/scc', SDK+'SCC/', 'cc1.c cc2.c cc3.c cc4.c GETARG.C cc.h NOTICE.H'),
+    ('contrib/sdk/sources/libjbig2dec', SDK+'LIBJBIG2DEC/', 'jbig2dec.c sha1.c'),
     ('contrib/sdk/sources/libopenjpeg', SDK+'LIBOPENJPEG/', 't1_generate_luts.c'),
     ('contrib/sdk/sources/libvorbis-1.3.7', SDK+'LIBVORBIS/',
         'examples/chaining_example.c examples/decoder_example.c examples/encoder_example.c '

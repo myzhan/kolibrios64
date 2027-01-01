@@ -1,0 +1,16 @@
+-Werror
+-DHAVE_CONFIG_H
+-DSHA1HANDSOFF
+-Dmain=jbig2dec_main
+-Djbig2_image_write_pbm_file=save_pbm
+-Djbig2_image_write_pbm=write_pbm
+-Djbig2_data_in=feed
+-Djbig2_ctx_new=new_decoder
+-I/kolibrios/develop/tcc/libjbig2dec
+/kolibrios/develop/tcc/libjbig2dec/jbig2dec.c
+/kolibrios/develop/tcc/libjbig2dec/sha1.c
+/kolibrios/develop/tcc/libjbig2dec/cli/main.c
+-ljbig2dec
+-lpng16
+-lz
+-lm

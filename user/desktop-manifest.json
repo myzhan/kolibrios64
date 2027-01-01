@@ -872,6 +872,8 @@
     "/KOLIBRIOS/DEVELOP/TCC/LIBJBIG2DEC/SELFTEST.C": "user/ktcc/libjbig2dec/selftest.c",
     "/KOLIBRIOS/DEVELOP/TCC/LIBJBIG2DEC/SHA1.C": "user/ktcc/libjbig2dec/upstream/sha1.c",
     "/KOLIBRIOS/DEVELOP/TCC/LIBJBIG2DEC/SHA1.H": "user/ktcc/libjbig2dec/upstream/sha1.h",
+    "/KOLIBRIOS/DEVELOP/TCC/BUILD/JBIG2DEC.RSP": "user/ktcc/libjbig2dec/cli/jbig2dec.rsp",
+    "/KOLIBRIOS/DEVELOP/TCC/LIBJBIG2DEC/CLI/MAIN.C": "user/ktcc/libjbig2dec/cli/main.c",
     "/KOLIBRIOS/DEVELOP/TCC/BUILD/AVRA.RSP": "user/avra/avra.rsp",
     "/KOLIBRIOS/DEVELOP/TCC/UNRTF/ATTR.C": "user/unrtf/upstream/attr.c",
     "/KOLIBRIOS/DEVELOP/TCC/UNRTF/ATTR.H": "user/unrtf/upstream/attr.h",

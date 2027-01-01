@@ -3685,7 +3685,7 @@ tcc -I/kolibrios/develop/tcc/2048 /kolibrios/develop/tcc/2048/k64.c -o /tmp0/1/t
 - 2048 的 8 个 C 文件和 7 个头文件保持原样。k64.c 将它们合并编译，适配 Menuet、32 位内联中断及指针宽度。原来的 72 字节存档可在两版间互读。单格数值超过 99999 时显示为 2 的幂。额外用例检查无可移动方块、错误存档和只读介质。
 - 2048 和 FoxHunt 的预装版用 Clang 18 从同一份 C 生成汇编，再由 fasm2 组装。原版 32 位启动文件和旧系统库不参与链接。
 
-完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 40 个项目的 251 个 C 文件和 143 个头文件，并和原版、清单中的本地文件比对。393 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
+完成开发构建后，用以下命令复验。原版参考目录固定在 `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`。第一项从 FAT32 盘读回 41 个项目的 253 个 C 文件和 143 个头文件，并和原版、清单中的本地文件比对。395 个文件逐字节一致。Weather 仅将第二段注释内的示例密钥替换为固定占位符，检查仍覆盖该文件其余全部字节。
 
 ```sh
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
@@ -3731,13 +3731,13 @@ tcc @/kolibrios/develop/tcc/build/miniunz.rsp -o /tmp0/1/miniunz.bin
 | --- | --- |
 | 工具链 | `tinycc`、`i386`、`avra`、`epep`、`clink`、`obj2def`、`tinybas`（1.0.4）、`tinybasic`（IL）、`tinypy`、`libmaker`、`impdef`、`scc`、`lua`、`luac`、`fontconv` |
 | 系统与文件工具 | `shell`、`backy`、`minizip`、`miniunz`、`unzip60`、`funzip`、`unimg`、`unrtf`、`tte`、`kpack`、`kobra`、`elements`、`outline` |
-| 图像和音频 | `qrtool`、`beat`、`cjpeg`、`djpeg`、`jpegtran`、`rdjpgcom`、`wrjpgcom`、`vencode`、`vdecode`、`vchain`、`vfile`、`vseek`、`opjluts` |
+| 图像和音频 | `qrtool`、`beat`、`cjpeg`、`djpeg`、`jpegtran`、`rdjpgcom`、`wrjpgcom`、`vencode`、`vdecode`、`vchain`、`vfile`、`vseek`、`opjluts`、`jbig2dec` |
 | 应用及演示 | `graph`、`kmatrix`、`man2html`、`passwordgen`、`thashview`、`weather`、`gears`、`sdltest`、`sdlold`、`e80` |
 | 游戏 | `2048`、`flpybird`、`foxhunt` |
 
-`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 40 个项目。检查 54 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 251 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
+`python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2` 使用没有这些应用预装产物的测试盘，在同一次启动中编译 41 个项目。检查 55 份不同的 K64APP01 文件，并逐个核对 `-MD` 依赖记录中出现的 253 个不同的原版 C 输入。2048 使用外部兼容入口包含原版文件，Weather 额外链接地址适配代码。程序行为另由各专项检查。
 
-用 `python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2 --tinycc` 验证另一条编译路径。预装 KTCC 只负责生成第一代编译器，自举版编译同一组 54 个程序。测试核查依赖，用新生成的 KPack 解包、重压和还原字体，再把这批输出中的 Clink、SCC、Kobra、Gears 和 E80 分别放入独立客机运行。SCC 的五个样例由主机和客机 fasm2 分别汇编并逐字节比对。Gears 检查 25 个 TinyGL 导入函数、旋转、帧率显示和全屏切换。
+用 `python3 -B tests/stage2-desktop/check-ktcc-recipes.py --bin-dir build/fasm2 --tinycc` 验证另一条编译路径。预装 KTCC 只负责生成第一代编译器，自举版编译同一组 55 个程序。测试核查依赖，用新生成的 KPack 解包、重压和还原字体，再把这批输出中的 Clink、SCC、Kobra、Gears 和 E80 分别放入独立客机运行。SCC 的五个样例由主机和客机 fasm2 分别汇编并逐字节比对。Gears 检查 25 个 TinyGL 导入函数、旋转、帧率显示和全屏切换。
 
 `epep.rsp` 用原版 Clink 所附的 EPEP 报告程序读取常规 i386、AMD64 COFF 和 PE32、PE32+。独立适配层保留超过 4 GiB 的地址和栈、堆大小。直接编译 `clink/epep/example.c` 供普通 COFF 使用。测试包括 fasm2 生成的 PE64 和 Clink 合并输出。BigObj 和 KPCK 未纳入此命令行程序。
 
@@ -3764,6 +3764,8 @@ python3 -B tests/stage2-desktop/check-ktcc-libjbig2dec.py --bin-dir build/fasm2
 ```
 
 生成器核对 167108 字节的 `libjbig2dec.a` 和 24 个公开入口。两套客机编译器重建原版库、交叉链接、运行原版算术编码和 Huffman 自测。专项构造 37×29 黑白 MMR 页面，分片输入顺序文件、随机访问文件和分开的全局及页面流，逐页比对 28 页 PBM。测试只用合成数据，见 [终端示例和许可来源](../user/ktcc/README.md#build-and-test-jbig2dec-011)。
+
+用 `python3 -B tests/stage2-desktop/check-ktcc-jbig2dec.py --bin-dir build/fasm2` 验证命令行。KTCC 与自举 TinyCC 各自从 `BUILD/JBIG2DEC.RSP` 编译并执行，核对标准输出、文档摘要、单页 PNG 的黑白像素、三页 PBM 的完整字节和分离输入。脚本还验证错误退出、保留已有文件和多页 PNG 失败后的清理。
 
 ### 在系统内重建 OpenJPEG 1.4.0
 
