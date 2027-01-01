@@ -85,3 +85,12 @@ user/ktcc/mbedtls/gen_random_ctr_drbg.c -text -whitespace
 user/ktcc/menuetlibc/ftw.c -text -whitespace
 user/ktcc/menuetlibc/COPYING -text -whitespace
 user/ktcc/include/ftw.h -text -whitespace
+# Preserve imported Mesa and MenuetLibC code and notices verbatim.
+user/ktcc/getopt/getopt_long.c -text -whitespace
+user/ktcc/include/getopt.h -text -whitespace
+user/ktcc/include/fnmatch.h -text -whitespace
+user/ktcc/menuetlibc/COPYING.DJ -text -whitespace
+user/ktcc/menuetlibc/fnmatch.c -text -whitespace
+user/ktcc/menuetlibc/glob.c -text -whitespace
+user/ktcc/menuetlibc/glob.h -text -whitespace
+user/ktcc/menuetlibc/globfree.c -text -whitespace

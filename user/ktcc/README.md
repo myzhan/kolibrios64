@@ -1966,6 +1966,31 @@ Reopen to see changes. The original layout costs about 4 KiB per entry.
 The error variable errno is shared across threads. The top-level header
 maps DT_DIR and DT_REG to the existing KTCC IS_FOLDER and IS_FILE values.
 
+The SDK provides `getopt`, `getopt_long`, `getopt_long_only` and
+`getsubopt` in `<getopt.h>`. Short options are also declared in
+`<unistd.h>`. The [Mesa parser](getopt/getopt_long.c) comes from
+`contrib/sdk/sources/Mesa/mesa-10.6.0/src/getopt`. Long options can
+permute the argument vector, so pass writable pointer slots. Use a
+leading `+` in the short option list to stop at the first operand.
+K64 has no process environment block for `POSIXLY_CORRECT`. Set
+`optind=0` before parsing a new vector. The K64 suboption routine
+splits a writable comma-delimited string in place.
+
+Use `<fnmatch.h>` for MenuetLibC pattern matching and `<glob.h>`
+for filename expansion. Matching operates on bytes. The K64 directory
+walker keeps full UTF-8 names in their stored case, matches ASCII
+case-insensitively, and supports the original recursive directory
+component `...`. For example, `/src/.../*.c` matches C sources in
+`/src` and its subdirectories. Use slash-separated paths. The walker
+bounds each path to 4,095 bytes and descent to 256 calls. `gl_pathc`
+counts matches, excluding the leading null pointers for `GLOB_DOOFFS`.
+Release the result with `globfree`.
+
+KTCC and libtcc link these units on demand. The same code is available
+in `libc.a`. [The generator](../../tools/gen-ktcc.py) checks the original
+source snapshots when the reference tree is present. It adapts DOS
+directory enumeration and pointer-sized result lists for K64.
+
 Include `<ftw.h>` for the MenuetLibC directory walker. Its original
 [header](include/ftw.h) and [C source](menuetlibc/ftw.c) are kept in
 the tree. The generator adapts the root directory test, DOS label handling

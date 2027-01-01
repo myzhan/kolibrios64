@@ -14,6 +14,9 @@
 #define X_OK 1
 #define W_OK 2
 #define R_OK 4
+extern char *optarg;
+extern int optind,opterr,optopt,optreset;
+int getopt(int,char *const *,const char *);
 int access(const char *path,int mode);
 int isatty(int fd);
 

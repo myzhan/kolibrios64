@@ -1302,7 +1302,12 @@ static int link_runtime(TCCState *s,const char *entry) {
     static const char *const loader_symbols[]={"dlopen","dlclose","dlsym","dlerror",0};
     static const char *const fd_symbols[]={"open","creat","close","dup","read","write","lseek",
         "unlink","truncate","ftruncate","__k64_socket_io",0};
+    static const char *const option_symbols[]={"getopt","getopt_long","getopt_long_only","getsubopt",
+        "optarg","optind","opterr","optopt","optreset","suboptarg",0};
     if(link_optional(s,loader_symbols,loader_source) ||
+       link_optional(s,option_symbols,getopt_source) ||
+       ((unresolved("glob") || unresolved("globfree")) && link_source(s,glob_source)) ||
+       (unresolved("fnmatch") && link_source(s,fnmatch_source)) ||
        (unresolved("ftw") && link_source(s,ftw_source)) ||
        link_optional(s,dir_symbols,directory_source) ||
        link_optional(s,date_symbols,timefmt_source) ||

@@ -108,6 +108,102 @@ for name, op in (('greater', 'GT'), ('greaterequal', 'GE'), ('less', 'LT'),
 for suffix, bt in (('f', 'FLOAT'), ('', 'DOUBLE'), ('l', 'LDOUBLE')):
     for name in ('huge_val', 'inf', 'nan'):
         fp_builtins[name+suffix] = f'k64_fp_special(VT_{bt}, {int(name == "nan")})'
+def command_library():
+    """Build the in-tree Mesa and MenuetLibC sources in temporary strings."""
+    mesa = 'contrib/sdk/sources/Mesa/mesa-10.6.0/src/getopt/'
+    menuet = 'programs/develop/libraries/menuetlibc/'
+    posix = menuet+'src/libc/posix/'
+    for local, upstream in (
+        ('include/getopt.h', mesa+'getopt.h'),
+        ('getopt/getopt_long.c', mesa+'getopt_long.c'),
+        ('include/fnmatch.h', menuet+'include/fnmatch.h'),
+        ('menuetlibc/fnmatch.c', posix+'fnmatch/fnmatch.c'),
+        ('menuetlibc/glob.c', posix+'glob/glob.c'),
+        ('menuetlibc/globfree.c', posix+'glob/globfree.c'),
+        ('menuetlibc/glob.h', menuet+'include/glob.h'),
+        ('menuetlibc/COPYING.DJ', menuet+'src/libc/copying.dj')):
+        if (args.source/upstream).exists():
+            assert (app/local).read_bytes()==(args.source/upstream).read_bytes(), local
+
+    # Injected runtime units do not depend on the user's -I or -nostdinc.
+    def unit(*files):
+        return re.sub(r'^#include [^\n]*', '', '\n'.join(
+            (app/path).read_text() for path in files), flags=re.M)+'\n'
+
+    types = '''typedef unsigned long size_t;
+#define NULL ((void *)0)
+size_t strlen(const char *);
+int strcmp(const char *,const char *);
+int strncmp(const char *,const char *,size_t);
+char *strchr(const char *,int);
+'''
+    getopt = types + '''typedef struct K64File FILE;
+extern FILE *stderr;
+int fprintf(FILE *,const char *,...);
+''' + unit('include/getopt.h', 'getopt/getopt_long.c', 'getopt/subopt.c')
+    # K64 receives a command tail, without a process environment block.
+    # The upstream '+' prefix still selects POSIX argument ordering.
+    getopt = getopt.replace('(getenv("POSIXLY_CORRECT") != NULL)', '0')
+
+    fn = types + 'int toupper(int);\n' + unit('include/fnmatch.h','menuetlibc/fnmatch.c')
+    fn = fn.replace('/* Copyright (C) 1995 DJ Delorie, see COPYING.DJ for details */',
+                    '/* Copyright (C) 1995 DJ Delorie. K64 adaptation for periods and escapes. See COPYING.DJ. */')
+    # A star cannot match the empty prefix before a protected leading
+    # period. Test at component boundaries, not again after every '*'.
+    fn = fn.replace('fnmatch(const char *pattern, const char *string, int flags)',
+                    'match_path(const char *pattern, const char *string, int flags, const char *start)').replace(
+        'int\nmatch_path(', 'static int\nmatch_path(')
+    fn = fn.replace('  for (;;)\n    switch',r'''  for (;;)
+  {
+    if ((flags & FNM_PERIOD) && *string == '.' &&
+        (string == start || ((flags & FNM_PATHNAME) && isslash(string[-1]))) &&
+        *pattern != '.' && !(*pattern == '\\' && !(flags & FNM_NOESCAPE) && pattern[1] == '.'))
+      return FNM_NOMATCH;
+    switch''').rstrip()[:-1]+'  }\n}\n'
+    fn = fn.replace('if (fnmatch(pattern, string, flags) == 0)',
+                    'if (match_path(pattern, string, flags, start) == 0)')
+    fn += '''int fnmatch(const char *pattern,const char *string,int flags) {
+  return match_path(pattern,string,flags,string);
+}
+'''
+    fn = fn.replace('pattern[1] && strchr("*?[\\\\", pattern[1])',
+                    '*pattern && strchr("*?[.\\\\", *pattern)')
+    fn = fn.replace('toupper(', 'toupper((unsigned char)').replace(
+        'int toupper((unsigned char)int);', 'int toupper(int);')
+    # Preserve the upstream result list and comparator. Make the search
+    # state local so an error callback may invoke glob() independently.
+    original = unit('menuetlibc/glob.c')
+    listing = original[:original.index('static Save *save_list;')]
+    listing += '''/* K64 adaptation of the DJ Delorie result list. */
+typedef struct {
+  Save *head;
+  size_t count;
+  int flags;
+  int (*error)(const char *,int);
+  char path[PATH_MAX];
+} GlobSearch;
+'''
+    collect = original[original.index('static int\nadd('):original.index('static int\nglob_dirs(')]
+    listing += collect.replace('add(const char *path)', 'add(GlobSearch *s,const char *path)').replace(
+        'save_list','s->head').replace('save_count','s->count')
+    listing += original[original.index('static int\nstr_compare('):original.index('int\nglob(')]
+    glob = types + '''void *malloc(size_t);
+void *realloc(void *,size_t);
+void free(void *);
+void *memcpy(void *,const void *,size_t);
+void *memset(void *,int,size_t);
+char *strcpy(char *,const char *);
+void qsort(void *,size_t,size_t,int (*)(const void *,const void *));
+''' + unit(*('include/'+name for name in ('errno.h','time.h','sys/types.h','sys/dir.h',
+          'sys/dirent.h','sys/stat.h','fnmatch.h','glob.h'))) + listing + unit('menuetlibc/walk.c')
+    release = unit('menuetlibc/globfree.c').replace('  int i;', '''  /* K64: gl_pathc excludes gl_offs, and both are size_t. */
+  size_t i;''').replace('gl_pathv[i]', 'gl_pathv[_pglob->gl_offs+i]')
+    glob += release.replace('  free(_pglob->gl_pathv);', '''  free(_pglob->gl_pathv);
+  _pglob->gl_pathv = NULL;
+  _pglob->gl_pathc = 0;''')
+    return {'getopt':getopt,'fnmatch':fn,'glob':glob}
+
+
 def menuet_ftw():
     """Compile the original MenuetLibC walk with K64 stat and UTF-8 names."""
     original = app/'menuetlibc/ftw.c'
@@ -1664,6 +1760,9 @@ int sprintf(char *,const char *,...);
 """ + calendar[calendar.index('typedef long time_t'):calendar.index('#endif')]
            + fmt + (app/'timefmt.c').read_text())
     ftw = menuet_ftw()
+    commands = command_library()
+    command_sources = ''.join('static const char '+name+'_source[] = '+json.dumps(source)+';\n'
+                              for name,source in commands.items())
     # Keep directory snapshots and the original libc error table out of
     # executables that need neither. Host and guest use identical headers.
     directory = '#define NULL ((void *)0)\ntypedef unsigned long size_t;\n'
@@ -1750,7 +1849,7 @@ int sprintf(char *,const char *,...);
     names.extend(re.findall(r'\b(_ksys_bg_\w+)\(', background_header))
     background = background_header + '\n' + (app/'background.c').read_text()
     gui += '\n' + re.sub(r'^#include .*$', '', background, flags=re.M)
-    (d/'runtime.inc').write_text('static const char runtime_source[] = '+json.dumps(runtime)+';\n'
+    (d/'runtime.inc').write_text(command_sources+'static const char runtime_source[] = '+json.dumps(runtime)+';\n'
                                  'static const char crtmain_source[] = '+json.dumps(crtmain)+';\n'
                                  'static const char timefmt_source[] = '+json.dumps(fmt)+';\n'
                                  'static const char ftw_source[] = '+json.dumps(ftw)+';\n'
@@ -2038,7 +2137,7 @@ include 'startup.inc'
         libc_runtime = runtime + '\nextern int __errno __attribute__((weak,alias("errno")));\n'
         sdk_library('c',{'crt':libc_runtime,'crtmain':crtmain,'dlfcn':loader,'gui':gui,
                          'directory':directory,'descriptors':descriptors,'pipe':pipe_source,'timefmt':fmt,
-                         'ftw':ftw, 'console':(app/'console.c').read_text(), 'socket':(app/'socket.c').read_text(),
+                         'ftw':ftw, **commands, 'console':(app/'console.c').read_text(), 'socket':(app/'socket.c').read_text(),
                          'math':math_source}, ['setjmp.o'])
     sdk_library('m',{'math':math_source})
     for name in ('box_lib','img','console','http'):

@@ -15,12 +15,16 @@ def check(work,bin_dir):
     files = suite['fixture_manifest'](suite['builder'],ROOT/'user/desktop-manifest.json')
     archive = LIB+'LIBC.A'
     _,index = inspect(Path(files[archive]).read_bytes())
-    assert dict(index)['ftw']=='ftw.o'
+    for member,names in (('ftw','ftw'), ('fnmatch','fnmatch'), ('glob','glob globfree'),
+                         ('getopt','getopt getopt_long getopt_long_only getsubopt optarg optind '
+                                   'optopt opterr optreset suboptarg')):
+        for name in names.split():
+            assert dict(index)[name]==member+'.o',name
     (work/'outer').write_bytes(b'first')
     (work/'inner').write_bytes(b'abc')
     extra = {archive:files[archive], '/CRT.O':files[LIB+'CRT0.O'],
              '/TREE/ROOT.TXT':work/'outer', '/TREE/SUB/Long 文件 name.txt':work/'inner',
-             '/FTW.C':HERE/'ktcc-ftw.c'}
+             '/FTW.C':HERE/'ktcc-ftw.c','/ARGS.C':HERE/'ktcc-commands.c'}
     sdk = suite['SDK']
     extra.update({p:f for p,f in files.items() if p.upper().startswith(sdk+'SOURCE') or p==sdk+'BOOT.TXT'})
     boot = '@'+sdk.lower()+'boot.txt'
@@ -28,17 +32,23 @@ def check(work,bin_dir):
                 '-nostdlib /crt.o /ftw.o -lc -o /archive.bin','!/archive.bin',
                 boot+' -o /tc1.bin','!/tc1.bin '+boot+' -o /tc2.bin',
                 '!/tc2.bin -Werror -c /ftw.c -o /again.o','!/tc2.bin /again.o -o /again.bin',
-                '!/again.bin']
+                '!/again.bin',
+                '-Werror -c /args.c -o /args.o','/args.o -o /cmd.bin','!/cmd.bin',
+                '-nostdlib /crt.o /args.o -lc -o /lib.bin','!/lib.bin',
+                '!/tc2.bin -Werror /args.c -o /new.bin','!/new.bin']
     results = suite['run_batch'](work,bin_dir,extra,commands,memory=256)
     for cmd,(status,out) in zip(commands,results,strict=True):
         print(cmd,status,out[:300],flush=True)
         assert status==0
         if cmd in ('!/walk.bin','!/archive.bin','!/again.bin'):
             assert out.strip()==b'MenuetLibC ftw OK'
+        if cmd in ('!/cmd.bin','!/lib.bin','!/new.bin'):
+            assert out.strip()==b'KTCC command SDK OK'
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
     assert fs.read('/TC1.BIN')==fs.read('/TC2.BIN')
     assert fs.read('/FTW.O')==fs.read('/AGAIN.O')
     assert fs.read('/WALK.BIN')==fs.read('/AGAIN.BIN')
+    print('PASS Mesa getopt, long options, suboptions and MenuetLibC glob/fnmatch in all three builds')
     print('PASS guest-built KTCC reproduces the compiler, client ELF and native ftw program')
     print('PASS MenuetLibC ftw callbacks, depth, exit propagation and cleanup in both C runtimes')
 
