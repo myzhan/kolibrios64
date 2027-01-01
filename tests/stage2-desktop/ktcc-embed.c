@@ -60,6 +60,14 @@ int main(void) {
     unsigned char *area=tcc_get_symbol(s,"area");
     if(!large || !area || large()!=42 || large()!=43 || area[2099999]!=2) return 12;
     tcc_delete(s);
+    s=tcc_new();
+    if(!s || tcc_set_output_type(s,TCC_OUTPUT_MEMORY) ||
+       tcc_add_include_path(s,"/assets") ||
+       tcc_add_file(s,"/asset.s",TCC_FILETYPE_ASM) ||
+       tcc_relocate(s,TCC_RELOCATE_AUTO)) return 13;
+    unsigned char *asset=tcc_get_symbol(s,"asset");
+    if(!asset || memcmp(asset,"\x00\xff\n\x80",4)) return 14;
+    tcc_delete(s);
     puts("embedded KTCC OK");
     return 0;
 }

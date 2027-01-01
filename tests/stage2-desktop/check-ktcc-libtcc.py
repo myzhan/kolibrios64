@@ -18,11 +18,16 @@ def check(work,bin_dir):
     files = fixture_manifest(suite['builder'], ROOT/'user/desktop-manifest.json')
     part = work/'part.c'
     part.write_text('int part(void) {return 40;}\n')
+    data = work/'blob.dat'
+    data.write_bytes(b'head\x00\xff\n\x80tail')
+    asm = work/'asset.s'
+    asm.write_text('.data\n.globl asset\nasset:\n.incbin "blob.dat",4,4\n')
     example = files[SDK+'LIBTCC_TEST.C']
     assert Path(example).read_bytes()==(suite['UPSTREAM']/'libtcc_test.c').read_bytes()
     abi = suite['UPSTREAM']/'abitest.c'
     sources = {'/outputs.c': HERE/'ktcc-outputs.c', '/libtest.c': example, '/abi.c': abi,
                '/client.c': HERE/'ktcc-embed.c', '/part.c': part,
+               '/assets/blob.dat': data, '/asset.s': asm,
                SDK+'LIB/LIBTCC.A': files[SDK+'LIB/LIBTCC.A']}
     for path,macro in (('/local/input.h','LOCAL 3'),('/headers/system.h','SYSTEM 2')):
         fixture=work/Path(path).name
@@ -50,6 +55,7 @@ def check(work,bin_dir):
     assert results[8:]==[(37,b'answer=42\n'),(91,b'')],results[8:]
     disk=suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
     assert disk.read('/PART.C')==part.read_bytes()
+    assert disk.read('/ASSETS/BLOB.DAT')==data.read_bytes()
     assert not any(e.name.upper()=='SECOND.BIN' for e in disk.readdir('/'))
     print('PASS 19 libtcc entry points including DLL output and selective / whole archive linking')
     print('PASS executable, freestanding startup, failure protection, preprocessing and external data')
