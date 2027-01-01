@@ -1737,7 +1737,7 @@ static int load_sections(void) {
 
 // Names for updates and dumps refer to the input. Keep dumped views in
 // the immutable snapshot even when the same section is also replaced.
-static const char *section_files(void) {
+static const char *section_files(int coff) {
     for(int k=0;k<rule_count;k++) {
         Rule *r=rules+k;
         if(r->action<ADD) continue;
@@ -1748,6 +1748,25 @@ static const char *section_files(void) {
                 idx=i;
             }
             if(!idx) return "section not found";
+            if(coff) {
+                const byte *h=source_bytes+coff_header+40*(idx-1);
+                unsigned flags=u32(h+36);
+                if(flags&SCN_BSS) return "COFF section has no file contents";
+                if(r->action==DUMP) {
+                    r->size=u32(h+16);
+                    if(!r->size) return "cannot dump an empty section";
+                    r->dump=source_bytes+u32(h+20);
+                    continue;
+                }
+                if(!selected(r->name)) return "cannot update an excluded section";
+                if((flags&SCN_COMDAT) || ends(r->name,".llvm_addrsig"))
+                    return "cannot replace a COMDAT or address-significance table";
+                if(r->size!=u32(h+16) && ((flags&(SCN_CODE|SCN_EXEC)) || u16(h+34)))
+                    return "cannot resize COFF code or a section with line numbers";
+                sections[idx].size=r->size;
+                payload[idx]=r->dump;
+                continue;
+            }
             if(sections[idx].type!=PROGBITS && sections[idx].type!=NOTE &&
                sections[idx].type!=X86_64_UNWIND)
                 return "section has no editable contents";
@@ -1763,6 +1782,13 @@ static const char *section_files(void) {
             updated[idx]=1;
             prior_size[idx]=sections[idx].size;
         } else {
+            // COFF input indices always identify real section headers.
+            // Append new sections directly to the output header table.
+            if(coff) {
+                if(r->debuglink) return "debug links require ELF output";
+                if(ends(r->name,".llvm_addrsig")) return "cannot add an address-significance table";
+                continue;
+            }
             if(sec_count==MAXSEC) return "too many sections";
             idx=sec_count++;
             names[idx]=r->name;
@@ -3174,7 +3200,7 @@ static void coff_write_alias(byte *out,unsigned index,unsigned type) {
 static unsigned coff_slots(const Addition *a) {
     return (a->info>>4)==STB_WEAK?3:1;
 }
-static int coff_additions(unsigned pos,unsigned base) {
+static int coff_additions(unsigned pos,unsigned base,unsigned nsections) {
     unsigned width=coff_width;
     for(unsigned j=0;j<add_count;j++) {
         const Addition *a=additions+j;
@@ -3183,16 +3209,15 @@ static int coff_additions(unsigned pos,unsigned base) {
         unsigned sec=~0u;
         if(a->section) {
             sec=0;
-            for(unsigned i=1;i<original_count;i++) {
-                if(!coff_index[i]) continue;
-                byte *s=coff_section(i);
+            for(unsigned i=1;i<=nsections;i++) {
+                byte *s=result_bytes+coff_header+40*(i-1);
                 char buf[9];
                 if(!same(a->section,coff_final_section(s,base,buf))) continue;
                 if(sec || a->value>u32(s+16)) {
                     add_error="ambiguous or invalid added symbol section or offset";
                     return 0;
                 }
-                sec=coff_index[i];
+                sec=i;
             }
             if(!sec) { add_error="added symbol section not found"; return 0; }
         } else if(a->value>0xffffffffu && (!a->negative || a->value<(U64)-2147483648ll)) {
@@ -3444,6 +3469,55 @@ static int coff_unique_exports(const byte *table,unsigned count,unsigned len,int
     return 1;
 }
 
+static int coff_replaced(unsigned sec) {
+    return editing && sec && sec<original_count &&
+           payload[sec]!=source_bytes+u32(source_bytes+coff_header+40*(sec-1)+20);
+}
+
+// Resource sections have no input section number, relocations or symbols.
+// Their final names can still be referenced by --add-symbol. Resolve name
+// collisions after rename, prefixing and eight-byte truncation.
+static int coff_append(unsigned first) {
+    for(int k=0;k<rule_count;k++) {
+        const Rule *r=rules+k;
+        if(r->action!=ADD) continue;
+        const Rule *attr=find_rule(FLAGS,r->name);
+        unsigned flags=attr?attr->coff_flags:SCN_READ;
+        if(flags&SCN_BSS) {
+            transform_error="cannot attach COFF file contents as BSS";
+            return 0;
+        }
+        if(!(flags&SCN_CODE)) flags|=SCN_DATA;
+        byte *s=result_bytes+coff_header+40*first++;
+        memset(s,0,40);
+        put32(s+36,flags|0x00100000); // IMAGE_SCN_ALIGN_1BYTES
+        if(r->size) {
+            int p=reserve(r->size,4);
+            if(p<0) return 0;
+            put32(s+16,r->size);
+            put32(s+20,p);
+            memcpy(result_bytes+p,r->dump,r->size);
+        }
+    }
+    return 1;
+}
+static int coff_append_names(unsigned first,unsigned base) {
+    for(int k=0;k<rule_count;k++) {
+        const Rule *r=rules+k;
+        if(r->action!=ADD) continue;
+        byte *s=result_bytes+coff_header+40*first++;
+        if(!coff_put_name(s,0,r->name,base,1)) return 0;
+        char buf[9],other[9];
+        const char *name=coff_final_section(s,base,buf);
+        for(const byte *p=result_bytes+coff_header;p<s;p+=40) {
+            if(!same(name,coff_final_section(p,base,other))) continue;
+            transform_error="duplicate COFF section name";
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static int emit_coff(void) {
     unsigned width=coff_width;
     int big=width==20;
@@ -3469,7 +3543,10 @@ static int emit_coff(void) {
         if(!selected(names[i])) continue;
         coff_index[i]=++selected_count;
     }
-    if(!selected_count || reserve(coff_header+40*selected_count,1)<0) return 0;
+    unsigned retained=selected_count;
+    for(int k=0;k<rule_count;k++) if(rules[k].action==ADD) selected_count++;
+    if(!selected_count || (!big && selected_count>COFF_MAXSEC) ||
+       reserve(coff_header+40*selected_count,1)<0) return 0;
     memcpy(result_bytes,source_bytes,coff_header);
     if(big) put32(result_bytes+44,selected_count);
     else put16(result_bytes+2,selected_count);
@@ -3486,6 +3563,7 @@ static int emit_coff(void) {
         byte *out=coff_section(i);
         memcpy(out,s,40);
         memset(out+20,0,16);
+        if(coff_replaced(i)) put32(out+16,sections[i].size);
         if(attr) {
             U32 bits=attr->coff_flags;
             // Do not discard raw bytes or invent storage for a BSS symbol.
@@ -3505,7 +3583,8 @@ static int emit_coff(void) {
             put32(out+16,0);
             put32(out+36,flags&~RELOC_OVERFLOW);
         } else if(!(flags&128) && sections[i].size) {
-            if(u32(s+20)<head) return 0;
+            // An empty initialized section can have a null file offset.
+            if(u32(s+16) && u32(s+20)<head) return 0;
             // Address-significance sections have no relocations and are
             // emitted after assigning indices to all newly added symbols.
             if(grow && ends(coff_original[i],".llvm_addrsig")) continue;
@@ -3541,7 +3620,8 @@ static int emit_coff(void) {
                 continue;
             }
             unsigned bytes=i386?i386_width(type):type>16?0:type==1?8:type==10?2:type==12?1:4;
-            if(!bytes || (U64)u32(r)+bytes>sections[i].size) return 0;
+            if(!bytes || (U64)u32(r)+bytes>sections[i].size ||
+               (U64)u32(r)+bytes>u32(s+16)) return 0;
             // Absolute i386 R_PCRLONG has no symbol table reference.
             if(i386 && type==20 && k==~0u) continue;
             if(k>=count) return 0;
@@ -3550,6 +3630,7 @@ static int emit_coff(void) {
             required[k]=drop?2:1;
         }
     }
+    if(selected_count!=retained && !coff_append(retained)) return 0;
     unsigned dbg=big?0xfffffffeu:0xfffe;
     // Weak undefined symbols may refer to an earlier fallback. Mark it
     // before filtering and apply the final symbol map in the copy pass.
@@ -3623,6 +3704,12 @@ static int emit_coff(void) {
         if(sec && sec<original_count && !coff_index[sec]) discard=1;
         if(discard && required[i]) return 0;
         if(!discard) {
+            if(!mark && coff_replaced(sec) &&
+               (u32(s+8)>sections[sec].size ||
+                (function && aux && (U64)u32(s+8)+u32(s+width+4)>sections[sec].size))) {
+                transform_error="replacement does not cover retained COFF symbol";
+                return 0;
+            }
             if((mark && find_rule(REDEFINE,original)) || !reserve_name(original)) return 0;
             if(aux && storage!=103 && !(storage==3 && aux==1 && sec && sec<original_count) &&
                !mark && !function && !(storage==105 && !sec && !u32(s+8))) return 0;
@@ -3759,9 +3846,9 @@ static int emit_coff(void) {
                     else {
                         put16(a+4,u16(coff_section(sec)+32));
                         if(!i386) put16(a+6,u16(coff_section(sec)+34));
-                        if(ends(coff_original[sec],".llvm_addrsig")) {
+                        if(coff_replaced(sec) || ends(coff_original[sec],".llvm_addrsig")) {
                             put32(a,u32(coff_section(sec)+16));
-                            put32(a+8,0);  // old checksum covered different symbol numbers
+                            put32(a+8,0);  // checksum covered the original bytes
                         }
                     }
                     unsigned parent=u16(a+12);
@@ -3779,7 +3866,8 @@ static int emit_coff(void) {
         }
         i+=1+aux;
     }
-    if(!coff_additions(pos,base)) return 0;
+    if(selected_count!=retained && !coff_append_names(retained,base)) return 0;
+    if(!coff_additions(pos,base,selected_count)) return 0;
     put32(result_bytes+base,used-base);
     return (!promoted && !weakened) || coff_unique_exports(result_bytes+pos,kept,used-base,weakened);
 }
@@ -4321,9 +4409,10 @@ static const char *rewrite_object(const char *src) {
                 return "section matches both remove and copy options";
     }
     if(editing || dumps) {
-        if(coff || coff_format(output_format) || (editing && output_format==RAW))
-            return "section files require ELF objects";
-        const char *error=section_files();
+        if((coff && (hdr.machine!=COFF_AMD64 || hdr.type!=1 || elf_format(output_format))) ||
+           (!coff && coff_format(output_format)) || (editing && output_format==RAW))
+            return "section files require ELF or AMD64 COFF objects";
+        const char *error=section_files(coff);
         if(error) return error;
     }
     if(dump_only() && input_format!=RAW) {

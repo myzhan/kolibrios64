@@ -563,11 +563,31 @@ command updates or removes that section. With only dumps and no object
 destination the input is left untouched. An explicit destination gets
 a byte-for-byte copy in this case. Multiple dumps may use distinct paths.
 
-New sections default to non-allocated, read-only PROGBITS with byte
+New ELF sections default to non-allocated, read-only PROGBITS with byte
 alignment. Use `alloc` for sections you plan to link with KTCC. Updates
 preserve section identity, alignment, symbols and retained relocations.
 They do not recalculate symbol sizes, offsets or addends. A replacement
 must still cover each retained relocation field.
+
+For AMD64 COFF and BigObj, new sections default to byte-aligned,
+read-only initialized data. For example, attach bytes and publish a
+section-relative symbol that other objects can reference.
+
+```text
+objcopy --add-section .resource.bytes=/asset --add-symbol asset=.resource.bytes:0,global /unit.obj /packed.obj
+objcopy --update-section .resource.bytes=/patch --dump-section .resource.bytes=/old /packed.obj
+```
+
+Use `alloc,load,readonly,data` to request initialized read-only data
+explicitly. `alloc` without `load` requests BSS and cannot carry a file.
+Added names must be unique after prefixing or renaming existing sections
+and applying any eight-byte truncation. The replacement must cover
+retained symbol offsets, function ranges and relocation fields. Section
+definitions get the new size and their stale checksum is cleared. Keep
+the same length when replacing code or sections with line numbers.
+BSS has no file contents. COMDAT and LLVM address-significance sections
+can be dumped but cannot be replaced. Extract individual archive members
+before dumping. Adds and updates apply to each supported member.
 
 ## Section name prefixes
 
@@ -1004,7 +1024,7 @@ archive is written only after every member has been processed.
 | `--change-addresses delta` | Shift section addresses and the entry point together. |
 | `--gap-fill byte`, `--pad-to address` | Fill gaps and extend the last selected range. |
 | `-j name`, `-R name` | Select or remove sections by pattern. Repeat for additional patterns. |
-| `--add-section name=file` | Append the file as a new ELF section. The final name must be unused. |
+| `--add-section name=file` | Append a section to an ELF or AMD64 COFF object. The final name must be unused. |
 | `--update-section name=file` | Replace one retained input section, including growing or shrinking it. |
 | `--dump-section name=file` | Write a nonempty input section verbatim, without applying relocations. |
 | `--extract-dwo` | Copy only split DWARF sections with objcopy. |
@@ -1063,8 +1083,8 @@ An I/O error on a later output leaves earlier completed dumps in place.
   allow RAM for the active section table, source, rebuilt object,
   archive staging and enough disk space for atomic replacement.
   Added and updated payloads share a separate 64 MiB limit. Use these
-  options with ELF relocatables, including binary imports. Dumps also
-  accept linked ELF32 and ELF64 inputs. Section edits and dumps target PROGBITS,
+  options with AMD64 COFF or ELF relocatables, including ELF binary imports. Dumps also
+  accept linked ELF32 and ELF64 inputs. ELF section edits and dumps target PROGBITS,
   NOTE and x86-64 unwind contents. NOBITS and ELF bookkeeping tables are
   excluded. Separate debug objects and debug links require ELF output.
   Target-specific BFD extensions are outside this implementation.

@@ -147,6 +147,8 @@ def check(work, bin_dir, tools):
         (COPY+'--redefine-sym f549=renamed_function /unit.obj /clang.obj', 0),
         (STRIP+'-S -o /lean.obj /clang.obj', 0),
         (COPY+'-O binary -j .data /max.obj /guard', 0),
+        (COPY+'--add-section .asset=/guard /max.obj /name.obj', 1),
+        (COPY+'--add-section .asset=/guard --add-symbol resource=.asset:0,global /big.obj /added.obj', 0),
         (COPY+'-O binary /wide.exe /wide.raw', 0),
         (COPY+'-O binary -j .lo /x86.exe /x86.raw', 0),
         (COPY+'-O binary /short.exe /guard', 1),
@@ -165,6 +167,10 @@ def check(work, bin_dir, tools):
     assert read('/guard') == read('/data') == DATA
     assert read('/wide.raw') == b'beg'+bytes(13)+b'end' and read('/x86.raw') == b'beg'
     assert read('/max.obj') == plain and read('/big.obj') == big
+    added = read('/added.obj')
+    records = runpy.run_path(str(HERE/'check-objcopy-coff-symbol.py'))['records']
+    index, _, payload = coff_section(added, b'.asset')
+    assert index == BIG+1 == records(added)['resource'][2] and payload == DATA
     verify(read('/name.obj'), MAX-1, False, NAME)
     verify(read('/wide.obj'), BIG-1, True, b'.data')
     verify(read('/tiny.obj'), 2, True, b'.data')
@@ -286,6 +292,25 @@ def verify_debug(data, offsets, *, stripped=False, extracted=False, markers=b'bl
             assert blocks[j] == (tag, value, 0, 407 if size==2 else 401, 0, successor)
 
 
+def coff_section(data, name):
+    big = data[:4] == b'\0\0\xff\xff'
+    total = struct.unpack_from('<I',data,44)[0] if big else HEADER.unpack_from(data)[1]
+    table, count = struct.unpack_from('<II', data, 48 if big else 8)
+    strings = data[table+count*(20 if big else 18):]
+    found = []
+    for i in range(total):
+        h = SECTION.unpack_from(data, (56 if big else 20)+40*i)
+        key = h[0].rstrip(b'\0')
+        if key.startswith(b'/'):
+            start = int(key[1:])
+            assert 4 <= start < len(strings)
+            key = strings[start:strings.index(0, start)]
+        if key == name:
+            found.append((i+1, h, data[h[4]:h[4]+h[3]]))
+    assert len(found) == 1, (name, found)
+    return found[0]
+
+
 def check_lines(work, bin_dir, tools):
     # Use Clink's input corpus, but read output tables independently:
     # --add-symbol can now separate a function and its .bf marker.
@@ -318,11 +343,21 @@ def check_lines(work, bin_dir, tools):
     sources['/hide'] = b'public_*\n'
     sources['/expose'] = b'private_*\n'
     sources['/unused'] = b'public_*\nspare\n.text\n'
+    sources['/empty'] = b''
+    sources['/asset'] = b'K64\x00\xff'
+    sources['/patch'] = struct.pack('<III', 19, 23, 0xff00ff00)
+    sources['/tiny'] = b'x'
+    sources['/ptr.obj'] = link['standard'](bytes(8), [
+        coff['SYMBOL'].pack(b'ptr', 0, 1, 0, 2, 0)], [(0, 0, 1)])
     sources['/unit.obj'] = subprocess.check_output([
         os.environ.get('CLANG', 'clang'), '-target', 'x86_64-pc-windows-msvc', '-ffreestanding',
         '-O1', '-fno-addrsig', '-fno-asynchronous-unwind-tables', '-c', '-x', 'c', '-', '-o', '-'],
         input=b'volatile int public_value=42, spare; static volatile int private_value=11;\n'
               b'int start(void) {return public_value+private_value;}\n')
+    sources['/consumer.obj'] = link['standard'](b'\x0f\xb6\x05'+bytes(4)+b'\xc3', [
+        coff['SYMBOL'].pack(b'start', 0, 1, 32, 2, 0),
+        coff['SYMBOL'].pack(b'asset', 0, 0, 0, 2, 0)], [(3, 1, 4)], section=b'.text', flags=link['CODE'])
+    sources['/code'] = coff_section(sources['/unit.obj'], b'.text')[2]
     tools_used = ('/SYS/DEVELOP/OBJCOPY', '/SYS/DEVELOP/STRIP', '/SYS/DEVELOP/CLINK', '/SYS/DEVELOP/AR')
     manifest = suite['fixture_manifest'](suite['builder'], suite['ROOT']/'user/desktop-manifest.json')
     extra = {p: manifest[p] for p in tools_used}
@@ -376,6 +411,41 @@ def check_lines(work, bin_dir, tools):
         (clink+'/scope.obj -o /partial.obj', 0),
         (archive+'rcs /scope.a /lineB.obj', 0),
         (copy+'-L leaf --globalize-symbol tail /scope.a /changed.a', 0),
+        (copy+'--add-section .resource.bytes=/asset --set-section-flags .resource.bytes=alloc,load,readonly,data '
+              '--add-symbol asset=.resource.bytes:0,global /unit.obj /packed.obj', 0),
+        (copy+'--update-section .resource.bytes=/patch --dump-section .resource.bytes=/old '
+              '--rename-section .resource.bytes=.stored /packed.obj /patch.obj', 0),
+        (copy+'--dump-section .stored=/after /patch.obj /ident.obj', 0),
+        (copy+'--dump-section .data=/init --update-section .data=/patch '
+              '--update-section .text=/code /unit.obj /newdata.obj', 0),
+        (copy+'--update-section .data=/patch /ptr.obj /longptr.obj', 0),
+        (copy+'--update-section .stored=/asset /patch.obj /small.obj', 0),
+        (copy+'--dump-section .stored=/saved -R .stored /small.obj /restored.obj', 0),
+        (clink+'/patch.obj -o /reslink.obj', 0),
+        (strip+'-S /packed.obj -o /reslean.obj', 0),
+        (copy+'--add-section .resource.bytes=/asset --add-symbol asset=.resource.bytes:0,global '
+              '/scope.a /assets.a', 0),
+        (copy+'--update-section .resource.bytes=/patch /assets.a /patched.a', 0),
+        (clink+'/consumer.obj /patched.a -o /useres.obj', 0),
+        (copy+'--add-section .meta=/asset --add-section .vendor=/patch /lineB.obj /metadata.obj', 0),
+        (copy+'--add-section .extra=/empty /unit.obj /empty.obj', 0),
+        (copy+'--update-section .extra=/asset /empty.obj /grown.obj', 0),
+        (copy+'--update-section .extra=/empty /grown.obj /cleared.obj', 0),
+        (copy+'--dump-section .meta=/meta --dump-section .vendor=/vendor /metadata.obj', 0),
+        (copy+'--update-section .data=/tiny --dump-section .text=/old /unit.obj /scope.obj', 1),
+        (copy+'--update-section .data=/asset /ptr.obj /scope.obj', 1),
+        (copy+'--update-section .text=/asset /unit.obj /scope.obj', 1),
+        (copy+'--update-section .text=/code /choice.obj /scope.obj', 1),
+        (copy+'--update-section .llvm_addrsig=/asset /sig.obj /scope.obj', 1),
+        (copy+'--update-section .data=/patch -R .data /unit.obj /scope.obj', 1),
+        (copy+'--dump-section .bss=/old /unit.obj /scope.obj', 1),
+        (copy+'--dump-section .missing=/old /unit.obj /scope.obj', 1),
+        (copy+'--dump-section .data=/patch --add-section .meta=/patch /unit.obj /scope.obj', 1),
+        (copy+'--add-section .data=/asset /unit.obj /scope.obj', 1),
+        (copy+'--add-section .new=/asset --rename-section .data=.new /unit.obj /scope.obj', 1),
+        (copy+'--long-section-names disable --add-section .metadata=/asset '
+              '--add-section .metadata2=/patch /unit.obj /scope.obj', 1),
+        (copy+'--add-section .meta=/asset --set-section-flags .meta=alloc /unit.obj /scope.obj', 1),
         (clink+'/use.obj /changed.a -o /promote.obj', 0),
         (copy+'--strip-unneeded-symbol pick /choice.obj /keepkey.obj', 0),
         (copy+'-L pick /choice.obj /scope.obj', 1),
@@ -432,6 +502,44 @@ def check_lines(work, bin_dir, tools):
     verify_debug(members[0][1], (0,6))
     verify_debug(read('/promote.obj'), (0,6,12))
     print('PASS AMD64 Clang symbol scopes, relocation protection, BigObj export index and CLINK extraction')
+
+    assert read('/old') == read('/saved') == read('/meta') == sources['/asset']
+    assert read('/after') == read('/vendor') == sources['/patch']
+    assert read('/ident.obj') == read('/patch.obj')
+    assert read('/init') == coff_section(read('/unit.obj'), b'.data')[2]
+    assert 'asset' not in records(read('/restored.obj'))
+    for path in ('packed', 'reslean', 'patch', 'reslink', 'small'):
+        data = read('/'+path+'.obj')
+        old = path in ('packed', 'reslean')
+        idx, header, raw = coff_section(data, b'.resource.bytes' if old else b'.stored')
+        assert raw == sources['/asset' if old or path=='small' else '/patch']
+        assert records(data)['asset'][1:5] == (0, idx, 0, 2)
+        if path != 'reslink':
+            assert header[9] == 0x40100040
+    updated = read('/newdata.obj')
+    assert coff_section(updated, b'.data')[2] == sources['/patch']
+    assert coff_section(updated, b'.text')[2] == sources['/code']
+    assert struct.unpack_from('<IHHI', records(updated)['.data'][5]) == (12, 0, 0, 0)
+    ptr = read('/longptr.obj')
+    _, h, raw = coff_section(ptr, b'.data')
+    assert raw == sources['/patch'] and h[7] == 1
+    assert struct.unpack_from('<IIH', ptr, h[5]) == (0, records(ptr)['ptr'][0], 1)
+    for path, expected in (('/assets.a','/asset'), ('/patched.a','/patch')):
+        members, exports = ar['inspect'](read(path))
+        assert [name for name,_ in exports] == ['leaf','asset']
+        data = members[0][1]
+        idx, _, raw = coff_section(data, b'.resource.bytes')
+        assert idx == records(data)['asset'][2] and raw == sources[expected]
+        verify_debug(data, (0,6))
+    for name in ('empty', 'grown', 'cleared'):
+        _, h, raw = coff_section(read('/'+name+'.obj'), b'.extra')
+        assert raw == (sources['/asset'] if name=='grown' else b'')
+        assert bool(h[4]) == bool(raw)
+    linked = read('/useres.obj')
+    idx, _, raw = coff_section(linked, b'.resource.bytes')
+    assert raw == sources['/patch'] and records(linked)['asset'][2] == idx
+    verify_debug(read('/metadata.obj'), (0,6))
+    print('PASS AMD64 Clang and BigObj section files, auxiliary sizes, relocations, archive exports and rollback')
 
     def weak_alias(data, name):
         names = records(data)
@@ -509,9 +617,17 @@ def check_lines(work, bin_dir, tools):
             assert 'renamed_target' in output
             assert ('LineNumberCount: 12' in output) == (not name.startswith('lean'))
             assert ('PointerToLineNumber:' in output) == (not name.startswith('lean'))
+        for name in ('packed', 'newdata', 'metadata'):
+            path = work/(name+'.obj')
+            path.write_bytes(read('/'+path.name))
+            output = subprocess.check_output([tools/'llvm-readobj','--sections','--symbols','--relocations',path],
+                                             text=True)
+            assert {'packed': '.resource.bytes', 'newdata': 'private_value', 'metadata': '.vendor'}[name] in output
         if (tools/'lld-link').is_file():
-            link['compare_text'](work, read, ('scope','select','release','partial','weakdata'),
+            link['compare_text'](work, read, ('scope','select','release','partial','weakdata',
+                                              'newdata','restored','packed','reslean','reslink'),
                                  tools/'lld-link', ('/unit.obj',))
+            link['compare_text'](work, read, ('useres',), tools/'lld-link', ('/consumer.obj','/patched.a'))
             link['compare_text'](work, read, ('override',), tools/'lld-link', ('/weakfn.obj','/strong.obj'))
             link['compare_text'](work, read, ('named','large','lean','leanbig','needed','fromlib',
                                              'fromlean','relinked','nodebug','nolocal','nobegin','linkedgap',
