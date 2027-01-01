@@ -31,20 +31,11 @@ CLI_TOKENS = PROCESS_ARGUMENT_BYTES / 2
 include 'member.inc'
 
 virtual at 0x100600000
-if defined MINIUNZ
-list_only    db ?
-flatten      db ?
-overwrite    db ?
-replace_this db ?
-answer       db ?
-list_line    rb 128
-else
 frame        rd CLIENT_W * CLIENT_H
 FILE_DIALOG_FILTERED = 1
 include '../common/dialog-storage.inc'
 browse_mode  db ?
 extract_all  db ?
-end if
 password     rq 1
 key0         rd 1
 key1         rd 1
@@ -91,13 +82,9 @@ batch_hidden db 1
 filter_failed db 1
 output_explicit db 1
 inflate_storage
-ZIP_CLI_BSS = $
 assert $ <= 0x1007ef000
 end virtual
 
-if defined MINIUNZ
-include '../miniunz/main.inc'
-else
 UNZ_RELATIVE_OUTPUT = 1
 start:
         cld
@@ -527,18 +514,15 @@ missing_member db 'A requested member was not found in this ZIP.', 0
 filter_mark    db '*', 0
 
 include 'arguments.inc'
-end if
 include 'zip.inc'
 include 'zip64.inc'
 include 'names.inc'
 include 'extract.inc'
 include '../miniunz/crypt.inc'
-if ~ defined MINIUNZ
 include '../common/fileio.inc'
 TEXT_UNICODE_UTF8 = 1
 include '../common/path-display.inc'
 include '../common/canvas.inc'
-end if
 INFLATE_ZLIB = 0
 include '../common/inflate.inc'
 include '../common/crc32-table.inc'

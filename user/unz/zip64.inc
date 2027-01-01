@@ -3,7 +3,6 @@
 ZIP64_END = 0x06064b50
 ZIP64_LOCATOR = 0x07064b50
 
-if ~ defined MINIUNZ
 ; R8 classic EOCD, R13 its absolute offset. Return EAX count, ECX
 ; central start and ESI central end, or -1 for an invalid candidate.
 zip_directory_end:
@@ -168,7 +167,6 @@ zip_central_fields:
         xor     eax, eax
         ret
 
-end if
 
 ; ESI/EDX extra fields, which already fit their enclosing header.
 zip_read_extra:

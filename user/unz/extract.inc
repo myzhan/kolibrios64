@@ -55,15 +55,6 @@ end if
         call    zip_target
         test    eax, eax
         jnz     zip_error
-if defined MINIUNZ
-        call    mini_prepare
-        test    eax,eax
-        js      zip_error
-        jz      .proceed
-        xor     eax,eax                ; user skipped an existing file
-        ret
-.proceed:
-end if
         call    zip_check_output
         test    eax, eax
         jnz     zip_error
@@ -75,10 +66,6 @@ end if
         mov     edi, 6                  ; begin, create only
         lea     rsi, [target]
         mov     edx, 1
-if defined MINIUNZ
-        movzx   edx,byte [replace_this]
-        xor     edx,1
-end if
         call    zip_mutate
         test    eax, eax
         jnz     zip_error
@@ -170,9 +157,6 @@ if defined ZIP_PASSWORD
         lea     rdx,[stat_buffer]
         mov     r10d,FILE_INFO_SET_MODIFIED
         call    zip_mutate
-if defined MINIUNZ
-        jmp     mini_committed
-end if
         xor     eax,eax
 end if
         ret
