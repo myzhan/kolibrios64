@@ -24,6 +24,11 @@ def build(app: Path, source: Path):
         wrappers += '\n'.join(line.rstrip() for line in text.splitlines() if line.strip())+'\n'
     errors = (app/'include/errno.h').read_text()
     adapter = (local/'heap.h').read_text()
-    crt = errors + 'void *malloc(size_t);\n' + adapter.replace('/* NEWLIB_HEAP_WRAPPERS */', wrappers)
+    adapter = adapter.replace('#include "k64/_ansi.h"\n', (local/'k64/_ansi.h').read_text())
+    # The standalone guest build uses separate translation units. Only
+    # the embedded CRT must clean up macros before the remaining C code.
+    macros = re.findall(r'^#define (\w+)', adapter, re.M)
+    cleanup = ''.join('#undef '+name+'\n' for name in reversed(macros))
+    crt = errors + 'void *malloc(size_t);\n' + adapter + wrappers + '\n' + cleanup
     extra = 'typedef unsigned long size_t;\n' + errors + (app/'alloc.c').read_text()
     return crt, extra

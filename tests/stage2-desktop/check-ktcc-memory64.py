@@ -20,7 +20,12 @@ def check(work, bin_dir):
     sdk = suite['SDK']+'LIB/'
     files = {'/align.c': HERE/'ktcc-alignment.c', '/crt.o': installed[sdk+'CRT0.O'],
              sdk+'LIBC.A': installed[sdk+'LIBC.A'], '/mem.c': HERE/'ktcc-memory64.c', '/large.c': large, '/input.dat': data}
-    commands = ['-Werror -c /align.c -o /align.o', '/align.o -o /aligned', '!/aligned',
+    newlib = suite['SDK']+'NEWLIB'
+    # The source manifest names a directory, CI snapshots name individual files.
+    files.update((name, path) for name,path in installed.items()
+                 if name.upper() == newlib or name.upper().startswith(newlib+'/'))
+    commands = [f'-Werror @{newlib.lower()}/heap.rsp -o /heap.o',
+                '-Werror -c /align.c -o /align.o', '/align.o -o /aligned', '!/aligned',
                 '-nostdlib /crt.o /align.o -lc -o /archived', '!/archived',
                 '-o /mem.bin /mem.c', '!/mem.bin', '!/mem.bin',
                 '-c /large.c -o /large.o', '-r /large.o -o /copy.o']
@@ -38,6 +43,13 @@ def check(work, bin_dir):
     print('PASS 64 split leaves reclaimed after discard, prefix growth and mapped suffixes')
     print('PASS two runs with a 4 GiB + 12 KiB sparse range and 272 MiB committed malloc')
     disk = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
+    heap = disk.read('/heap.o')
+    assert heap[16:20] == b'\x01\x00\x3e\x00'
+    symbols = runpy.run_path(str(HERE/'check-ktcc-options.py'))['symbols'](heap)
+    for name in ('malloc','free','calloc','realloc'):
+        binding, section, _, _ = symbols[name]
+        assert binding == 1 and section, (name, symbols[name])
+    print('PASS original newlib allocation sources compiled directly into one x86-64 object')
     for path in ('/large.o', '/copy.o'):
         obj = disk.read(path)
         assert obj.startswith(b'\x7fELF\x02')

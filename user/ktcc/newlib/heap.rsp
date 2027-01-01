@@ -1,0 +1,7 @@
+-I/kolibrios/develop/tcc/newlib/k64
+-include
+reent.h
+-r
+/kolibrios/develop/tcc/newlib/stdlib/malloc.c
+/kolibrios/develop/tcc/newlib/stdlib/calloc.c
+/kolibrios/develop/tcc/newlib/stdlib/realloc.c

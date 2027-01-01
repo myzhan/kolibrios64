@@ -1143,6 +1143,12 @@ except for `pvalloc(0)`, which allocates a page. A moved allocation may
 lose alignment above 4 KiB. On failure for nonzero sizes, `reallocf`
 frees the old block while `realloc` and `reallocarray` leave it intact.
 
+To compile the three unmodified newlib allocation sources on K64, run
+`tcc @/kolibrios/develop/tcc/newlib/heap.rsp -o /heap.o`. The private
+headers in `newlib/k64` map the reentrant calls to the K64 block ABI.
+The resulting relocatable object defines `malloc`, `free`, `calloc` and
+`realloc`. The default CRT already provides all four symbols.
+
 ## Export definitions
 
 Run `term --exec /programs/impdef.bin /example.dll -o /example.def -v`
