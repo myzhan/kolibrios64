@@ -10,7 +10,7 @@ emulator/e80,/KOLIBRIOS/DEVELOP/TCC/E80/,C,build/user-e80/e80.bin,e80_main → c
 develop/clink,/KOLIBRIOS/DEVELOP/TCC/CLINK/,C,build/user-clink/clink.bin,common/coff-entry.inc:52 tool_main → core.inc
 develop/obj2def,/KOLIBRIOS/DEVELOP/TCC/OBJ2DEF/,C,build/user-obj2def/obj2def.bin,common/coff-entry.inc:52 tool_main → core.inc
 demos/SDL,/KOLIBRIOS/DEVELOP/TCC/SDLTEST/,C,build/user-sdltest/sdltest.bin,demo_main → core.inc。单一预装程序，SDK 有两个版本
-demos/gears,/KOLIBRIOS/DEVELOP/TCC/GEARS/,C,build/user-gears/gcc.bin,gears_main → gcc.inc ← gcc.c:145，raster → 手写 render.inc。另 /SYS/3D/GEARS 原为 TinyGL asm_fork
+demos/gears,/KOLIBRIOS/DEVELOP/TCC/GEARS/,C,build/user-gears/gcc.bin,KTCC_GUI_CLIENT → kt_entry → gcc.inc ← gears.rsp 原版 main.c 和 fps.c 及 k64/kosgl.c，导入 TinyGL 25 项。另 /SYS/3D/GEARS 保留原 asm_fork
 demos/kmatrix,/KOLIBRIOS/DEVELOP/TCC/KMATRIX/,C,build/user-kmatrix/kmatrix.bin,kt_entry=__k64_start → native.inc:2950/3041 → main
 other/man2html,/KOLIBRIOS/DEVELOP/TCC/MAN2HTML/,C,build/user-man2html/man2html.bin,run_man2html → core.inc
 other/Weather,/KOLIBRIOS/DEVELOP/TCC/WEATHER/,C,build/user-weather/weather.bin,weather.asm → weather_main → core.inc ← generate.py 从 upstream/weather.c 提取按钮枚举和事件循环，events.c 调度请求与刷新，weather.c 解析并绘制

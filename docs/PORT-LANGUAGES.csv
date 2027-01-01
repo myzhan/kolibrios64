@@ -212,7 +212,7 @@ build/user-ftpc/ftpc.bin,programs/network/ftpc/ftpc,ASM,includes C,user/ftpc/ftp
 build/user-ftpd/ftpd.bin,programs/network/ftpd/ftpd,ASM,includes C,user/ftpd/ftpd.asm,user/ftpd/core.inc,/PROGRAMS/FTPD.BIN /SYS/NETWORK/FTPD
 build/user-gblib/gblib.bin,,,compiler output,user/gblib/gblib.asm,user/gblib/client.inc,/PROGRAMS/GBLIB.BIN /SYS/GBLIB
 build/user-gblib/gblib.k64,,,compiler output,user/gblib/library.asm,user/gblib/library.inc,/LIB/GBLIB.K64
-build/user-gears/gcc.bin,programs/demos/gears/gears,C,C+ASM,user/gears/gcc.asm,user/gears/gcc.inc,/KOLIBRIOS/3D/GEARS
+build/user-gears/gcc.bin,programs/demos/gears/gears,C,C,user/gears/gcc.asm,user/gears/gcc.inc,/KOLIBRIOS/3D/GEARS
 build/user-gears/gears.bin,programs/develop/libraries/TinyGL/asm_fork/examples/gears,ASM,,user/gears/gears.asm,,/PROGRAMS/GEARS.BIN /SYS/3D/GEARS
 build/user-genfiles/genfiles.bin,programs/testing/genfiles/GenFiles,ASM,,user/genfiles/genfiles.asm,,/PROGRAMS/GENFILES.BIN /SYS/DEVELOP/GENFILES
 build/user-gifview/gifview.bin,,,,user/gifview/gifview.asm,,/PROGRAMS/GIFVIEW.BIN /SYS/GIFVIEW

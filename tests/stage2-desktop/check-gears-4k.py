@@ -10,6 +10,8 @@ import struct
 import subprocess
 import tempfile
 
+from fixture_manifest import fixture_manifest
+
 HERE = Path(__file__).resolve().parent
 hw = runpy.run_path(str(HERE/'check-hardware-boot.py'))
 ROOT = hw['REPO']
@@ -122,7 +124,9 @@ def check(work, bin_dir, binary, memory, cpu):
                     ROOT/'kernel/boot/bootx64.asm', work/'BOOTX64.EFI'],
                    env=dict(os.environ, INCLUDE=str(fork/'include')), check=True)
     disk = work/'disk.img'
-    files = {'/PROGRAMS/RUN.BIN': probe, '/KOLIBRIOS/3D/GEARS': binary}
+    installed = fixture_manifest(builder,ROOT/'user/desktop-manifest.json')
+    app, module = '/KOLIBRIOS/3D/GEARS', '/LIB/TINYGL.K64'
+    files = {'/PROGRAMS/RUN.BIN': probe, app:binary or installed[app], module:installed[module]}
     disk.write_bytes(builder['build_image'](manifest=files, include_roms=False)[0])
     art = work/'vm'
     serial = art/'serial.log'
@@ -164,10 +168,10 @@ def check(work, bin_dir, binary, memory, cpu):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bin-dir', type=Path, default=ROOT/'build/fasm2')
-    parser.add_argument('--binary', type=Path, default=ROOT/'build/user-gears/gcc.bin')
+    parser.add_argument('--binary', type=lambda path: Path(path).resolve())
     parser.add_argument('--memory', type=int, choices=(512, 1088, 5121), default=512,
                         help='MiB of guest RAM for low, mixed or high physical backing')
     parser.add_argument('--cpu', default='qemu64,+popcnt', help='QEMU processor model')
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix='k64-gears4k.', dir='/tmp') as tmp:
-        check(Path(tmp), args.bin_dir.resolve(), args.binary.resolve(), args.memory, args.cpu)
+        check(Path(tmp), args.bin_dir.resolve(), args.binary, args.memory, args.cpu)

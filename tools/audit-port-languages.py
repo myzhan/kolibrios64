@@ -39,7 +39,7 @@ ASM_WITH_C = set('''3dsheart animage bomber c4 cnc_editor binary hang puzzle col
 dungeons fasm files freecell fspeed ftpc ftpd glu1 glu2 gmon ha haconfig img_transform
 info3ds info3ds_u invaders ircc kfar kfm kiv klavisha koldbg kpack life3 lines listplay menu mgb skincfg
 midamp mos3de mp3info mtdbg ping soko solitare synergyc t_edit textures1 vncc voxel zsea'''.split())
-MIXED = set('gcc miniunz shell mblocks dl syspanel webview'.split())
+MIXED = set('miniunz shell mblocks dl syspanel webview'.split())
 # Reviewed non-default implementations and variants, including extra tools.
 SPECIAL = {
     'drv_test': ('C', 'C'), 'ob07': ('Oberon-07', 'Oberon-07'),
@@ -257,6 +257,20 @@ def check_code(payload, entry, seen, generated):
     inputs = seen if required == 'core.dat' else generated
     if not any(f.name == required for f in inputs):
         raise ValueError(f'{entry}: lost compiled input {required}')
+    if name == 'gcc':
+        gear = entry.parent
+        core = (gear/required).read_text()
+        recipe = (gear/'gears.rsp').read_text().lower().splitlines()
+        if ('KTCC_GUI_CLIENT = 1' not in entry.read_text() or
+                Path('user/ktcc/startup.inc') not in seen or 'kt_entry = ' not in core or
+                "gears_library db '/LIB/TINYGL.K64'" not in core or
+                'gears_import_count = 25' not in core or
+                Path('user/gears/render.inc') in seen):
+            raise ValueError('GCC Gears lost the compiled C startup or TinyGL imports')
+        for origin in ('upstream/main.c','upstream/fps.c','k64/kosgl.c'):
+            if (not (gear/origin).is_file() or origin not in core[:200] or
+                    '/kolibrios/develop/tcc/gears/'+Path(origin).name not in recipe):
+                raise ValueError(f'GCC Gears missing C input {origin}')
     if name == 'cmm_compiler':
         app = entry.parent
         if not {app/'target.inc', app/'sphinx.inc', Path('user/ktcc/core.inc')} <= generated:
