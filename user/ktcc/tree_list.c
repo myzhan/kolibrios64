@@ -591,8 +591,13 @@ void tl_key(treelist *t, unsigned value)
     ksys_oskey_t k;
     k.val = value;
     if (!t || !t->data_nodes || k.state || !tl_focused(t)) return;
+    /* As in tree_list.asm, AH holds a scan byte in raw input mode and
+       a character otherwise. K64 ASCII events can also supply a separate
+       scan byte. Keep the E0 prefix and release bytes out of ASCII lookup. */
     unsigned scan = k.ctrl_key;
-    if (!scan) {
+    if (!scan && _ksys_get_key_input_mode() == KSYS_KEY_INPUT_MODE_SCANC) {
+        scan = k.code;
+    } else if (!scan) {
         switch (k.code) {
         case 13: scan = 28; break;
         case 32: scan = 57; break;
