@@ -290,18 +290,121 @@ C_LOOPS = {
 }
 
 
+def called_labels(body, seen, generated):
+    if body not in generated:
+        raise ValueError(f'Missing generated input {body}')
+    code = body.read_text(encoding='latin1')
+    labels = set(re.findall(r'(?m)^(\w+):', code))
+    asm = '\n'.join(f.read_text(encoding='latin1') for f in seen - generated)
+    calls = set(re.findall(r'(?m)^\s*(?:call|jmp)\s+(\w+)', asm))
+    return labels & calls
+
+
+# Fixed installation targets reviewed as native assembly. Retain the path for
+# variants with the same basename. An unregistered target needs its own review.
+FIXED_ASM = {Path('user', item if '/' in item else f'{item}/{item}').with_suffix('.asm')
+             for item in '''15 3dcube2 3dwav aclock almaz amdtemp apm arcanii arkanoid bcdclk board budhbrot calc
+calcplus calendar charsets chip8/player circle cobj colorref conget cpu cpuid cropflat
+crownscr cslide dbgboard disptest docpack end entropyview eskin eyes fillscr firework flag
+flatwav free3d04 gears genfiles gomoku h2d2b hddinfo heed httpget icon_new kbd kruler
+launcher loaddrv lod madmouse magnify megamaze mousemul mousepos movback msquare mstate
+mykey netcfg netstat netsurf notify nslookup open palitra pasta pcidev period phenix piano
+pipes pipet/classic plasma pong pong3 protection qjulia ray rdsave rsquare rtfread runod
+scancode scrsaver scrshoot searchap setup snake sntp spiral sq_game startmus sudoku sw
+tanks telnet terminal testcon2 tetris tftpc thread timer tinfo/classic tinyfrac tinypad
+trantest tube unvwater unz view3ds volume web wrap_open zeroconf zeroline zkey'''.split()}
+
+
+def check_fixed_asm(entry, seen, generated):
+    # These generators translate upstream assembly or extract tables. None
+    # compile C or C--. Flag any additional generated input for review.
+    allowed = {'almaz/game.inc', 'arcanii/game.inc', 'arkanoid/game.inc', 'megamaze/game.inc',
+               'phenix/game.inc', 'tanks/game.inc', 'snake/levels.inc', 'zeroconf/messages.inc'}
+    code = '\n'.join(f.read_text(encoding='latin1') for f in seen
+                     if f.suffix in ('.asm', '.inc') and f.stat().st_size < 600000)
+    if (entry not in FIXED_ASM or 'K64APP01' not in code or not re.search(r'(?im)^\s*use64\b', code)
+            or any(f.relative_to('user').as_posix() not in allowed or generated_native(f)
+                   for f in generated)):
+        raise ValueError(f'Review assembly inputs for {entry}')
+
+
+# Additional clients with no verified upstream application source. Library
+# language and executable filenames alone cannot establish that provenance.
+# Use entry paths to distinguish clients sharing a directory or common stub.
+LOCAL_ASM = {
+    'acpinfo/acpinfo': 'scan_devices',
+    'hwprobe/hwprobe': 'tool_main',
+    'skin/skin': 'start',
+    'timer/uptime': 'start',
+}
+
+# C or C-- translation unit, generated include, called symbol.
+LOCAL_COMPILED = {
+    'base64/base64': ('base64.c', 'core.inc', 'tool_main'),
+    'charset/charset': ('charset.c', 'charset.inc', 'tool_main'),
+    'chess/chess': ('chess.cmm', 'core.inc', 'cmm_entry'),
+    'cnv_bmp/bmp2raw': ('bmp2raw.c', 'bmp2raw.inc', 'tool_main'),
+    'cnv_gif/gif2raw': ('gif2raw.c', 'gif2raw.inc', 'tool_main'),
+    'cnv_jpeg/jpeg2raw': ('jpeg2raw.c', 'jpeg2raw.inc', 'tool_main'),
+    'cnv_png/png2raw': ('png2raw.c', 'png2raw.inc', 'tool_main'),
+    'dll/dllinfo': ('dllinfo.c', 'dllinfo.inc', 'tool_main'),
+    'dr_flac/flac': ('player.c', 'player.inc', 'player_main'),
+    'fnav/fnav': ('fnav.c', 'core.inc', 'nav_main'),
+    'iconv/iconv': ('iconv.c', 'core.inc', 'tool_main'),
+    'imgf/imgf': ('imgf.c', 'core.inc', 'imgf_main'),
+    'jumpbump/jumpbump': ('jumpbump.cmm', 'core.inc', 'cmm_entry'),
+    'knight/knight': ('knight.cmm', 'core.inc', 'cmm_entry'),
+    'libgui/demo': ('demo.c', 'demo.inc', 'bcc_main'),
+    'libini/ini': ('ini.c', 'core.inc', 'tool_main'),
+    'libio/fileio': ('fileio.c', 'core.inc', 'tool_main'),
+    'libs-v2/du': ('du.c', 'du.inc', 'tool_main'),
+    'libs-v2/uniq': ('uniq.c', 'uniq.inc', 'tool_main'),
+    'md2view/md2view': ('md2view.c', 'core.inc', 'md2_main'),
+    'minimp3/minimp3': ('player.c', 'player.inc', 'player_main'),
+    'rotate/rawrot': ('rawrot.c', 'rawrot.inc', 'tool_main'),
+    'sortdir/sortdir': ('sortdir.c', 'core.inc', 'tool_main'),
+    'speech/speech': ('speech.c', 'core.inc', 'speak_file'),
+    'stb_vorbis/vorbis': ('player.c', 'player.inc', 'player_main'),
+    'truetype/ttfview': ('viewer.c', 'core.inc', 'viewer_main'),
+    'vmode/vmode': ('vmode.c', 'core.inc', 'vmode_main'),
+    'wword/doc2txt': ('doc2txt.c', 'core.inc', 'tool_main'),
+}
+
+
+def local_language(entry, seen, generated):
+    key = entry.relative_to('user').with_suffix('').as_posix()
+    if key in LOCAL_ASM:
+        label = LOCAL_ASM[key]
+        if (entry.suffix != '.asm' or not re.search(rf'(?m)^{label}:', entry.read_text())
+                or any(f.parent == entry.parent for f in generated)):
+            raise ValueError(f'Review assembly client {entry}')
+        return 'ASM'
+    if key not in LOCAL_COMPILED:
+        raise ValueError(f'Review new application with no upstream attribution: {entry}')
+    source, body, label = LOCAL_COMPILED[key]
+    code = entry.with_name(source).read_text()
+    if '#include "zsea-client.h"' in code:
+        code = Path('user/common/zsea-client.h').read_text()
+    if '#include "../dr_flac/player.c"' in code:
+        code = Path('user/dr_flac/player.c').read_text()
+    name = 'main' if label == 'cmm_entry' else label
+    if (not re.search(rf'(?m)^\w+\s+{name}\s*\(', code) or
+            label not in called_labels(entry.with_name(body), seen, generated)):
+        raise ValueError(f'{entry}: missing source or generated call to {label}')
+    if label == 'speak_file':
+        return 'C+ASM'  # PCM drain and the error window are in speech.asm.
+    return 'C--' if label == 'cmm_entry' else 'C'
+
+
 def check_compiled(payload, entry, seen, generated):
     _, _, current, unit, body = COMPILED_ORIGINS[payload]
     if not Path(unit).is_file() or Path(body) not in generated:
         raise ValueError(f'{entry}: missing source {unit} or compiled include {body}')
-    code = Path(body).read_text(encoding='latin1')
-    labels = set(re.findall(r'(?m)^(\w+):', code))
-    asm = '\n'.join(f.read_text(encoding='latin1') for f in seen - generated)
-    calls = set(re.findall(r'(?m)^\s*(?:call|jmp)\s+(\w+)', asm))
-    hits = labels & calls
+    hits = called_labels(Path(body), seen, generated)
     if not hits or (current.endswith('C--') and 'cmm_entry' not in hits):
         raise ValueError(f'{entry}: no calls to {body}')
     if payload in C_LOOPS:
+        code = Path(body).read_text(encoding='latin1')
         original, start, required = C_LOOPS[payload]
         if not (entry.parent/original).is_file() or start not in hits:
             raise ValueError(f'{entry}: missing original C source or {start}')
@@ -618,7 +721,13 @@ def report(upstream, cmm_source=None):
             text = rules.read_text(errors='replace').lower()
             if not re.search(r'fasm|\.asm\b', text) or re.search(r'use_(gcc|tcc|msvc|ob07|cmm)\.lua', text):
                 raise ValueError(f'review upstream build rules for {target}')
-        if current and current != 'ASM':
+        if (payload.endswith('.bin') and original in ('', '?')
+                and name not in ('reclevel', 'tlsloop')):
+            current = local_language(entry, seen, generated)
+        elif payload.endswith('.bin') and target and original == 'ASM' and not current:
+            check_fixed_asm(entry, seen, generated)
+            current = 'ASM'
+        elif current and current != 'ASM':
             check_code(payload, entry, seen, generated)
         elif not current and any(f.parent == entry.parent and generated_native(f) for f in generated):
             current = 'compiler output'

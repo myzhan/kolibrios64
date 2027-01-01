@@ -10,7 +10,22 @@
 
 515 个应用中，481 个有上游语言记录（93.4%）。34 个没有结论，含 K64 新工具、只取得预编译包的程序和暂时无法确定来源的客户端。来源明确的项目中，71 个原语言栏为纯 C，71 个均有 C 主体。未发现整项改为手写汇编的情况。该口径单列纯 C 来源，未包含 C/ASM、GNU 工具变体和其他混合项目。
 
-本轮补充了 [76 个汇编目标](../tools/port_asm_origins.py)、[90 个编译目标](../tools/port_compiled_origins.py)、UDCLI 和 KTERM 的来源。编译目标核对原版路径、K64 源文件、编译输出和实际包含关系，另对特定入口检查调用指令。原版目录里有库源码时，仍需找到对应的应用入口才能判定应用语言。
+额外来源包括 [76 个汇编目标](../tools/port_asm_origins.py)、[90 个编译目标](../tools/port_compiled_origins.py)、UDCLI 和 KTERM 的来源。编译目标核对原版路径、K64 源文件、编译输出和实际包含关系，另对特定入口检查调用指令。原版目录里有库源码时，仍需找到对应的应用入口才能判定应用语言。
+
+515 个应用均有当前实现记录，其中 55 项只确定了原版汇编目标包含 C 代码，未细分各语言的功能占比。固定路径中的 118 个汇编应用根据逐项入口、`use64`、`K64APP01` 和生成输入复核。6 个从原汇编生成的游戏文件、Snake 关卡和 ZeroConf 消息表单独登记。
+
+### 34 个原版来源待确认的应用
+
+|K64 当前实现|数量|入口或工具|
+|---|---:|---|
+|C|26|BASE64、CHARSET、BMP2RAW、GIF2RAW、JPEG2RAW、PNG2RAW、DLLINFO、FLAC、FNAV、ICONV、IMGF、TLSLOOP、LIBGUI_DEMO、INI、FILEIO、DU、UNIQ、MD2VIEW、MINIMP3、RECLEVEL、RAWROT、SORTDIR、VORBIS、TTFVIEW、VMODE、DOC2TXT|
+|C 和汇编|1|SPEECH 的文件处理和语音生成用 C，PCM 等待和报错窗口仍用汇编|
+|C--|3|KosChess、JumpBump、Knight|
+|汇编|4|ACPINFO、HWPROBE、SKIN、UPTIME|
+
+[检查脚本](../tools/audit-port-languages.py)核对这些程序的当前源文件与调用入口。ACPINFO 对应的参考资料是驱动工程，原版 `drivers/devman/acpinfo/Makefile` 从两个 C 文件和一个汇编文件生成 `acpi.dll`。UPTIME 的独立窗口与原版 Shell 的 `cmd_uptime.c` 分开统计。目前四个汇编程序均缺少同一安装目标的原版独立程序证据。
+
+### 固定安装目标
 
 |原版固定目标|数量|K64 代码核查|
 |---|---:|---|
@@ -19,7 +34,7 @@
 |C 和 C++ 混合|1|DGen 用混合编译产物 core.dat|
 |C--|30|均引入生成代码。WEBVIEW、DL、MBLOCKS、SYSPANEL 有手写汇编参与|
 |Oberon-07|2|FB2READ 改写成汇编，CEDIT 部分改写|
-|汇编构建|175|53 项引入 C 代码，另 2 项使用 C--。其余 120 项含两个 BIOS 文件及 118 个未标注 K64 主体语言的应用|
+|汇编构建|175|53 项引入 C 代码，另 2 项使用 C--。118 个应用确认由汇编构建，另有两个 BIOS 文件|
 |子模块|2|C-- 编译器已接入子模块原版 C++，K64 原生后端仍用 C。[KTERM 原版构建规则](../user/kterm/upstream/Tupfile.lua)用 FASM 汇编 kterm.asm，K64 入口调用 C 函数 kterm_main|
 
 表中的 C 主体允许有平台适配，不能据此推断与原版逐字节相同。C-- 工程也用 `.c` 后缀，按构建规则区分。
