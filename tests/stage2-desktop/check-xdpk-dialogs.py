@@ -53,11 +53,11 @@ end.
 
 def check(work, bin_dir, native=False):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
-    required = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPK.BIN',
+    required = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPKC.BIN',
                 '/SYS/File Managers/OPENDIAL', '/SYS/COLRDIAL', '/LIB/PROC_LIB.K64', '/LIB/SORT.K64')
     manifest = {p: f for p, f in files.items() if p in required}
     if native:
-        manifest.pop('/PROGRAMS/XDPK.BIN', None)
+        manifest.pop('/PROGRAMS/XDPKC.BIN', None)
         manifest['/X.KEX'] = files[NATIVE+'X64.KEX']
         for unit in ('STARTUP.BIN', 'SYSTEM.PAS', 'KOLIBRIOS.PAS', 'LIBS.PAS',
                      'PROCLIB.PAS', 'OPENDLG.PAS', 'COLORDLG.PAS'):
@@ -80,7 +80,7 @@ def check(work, bin_dir, native=False):
                 run('term --exec /x.kex /'+name+'.pas')
                 line('Complete. Code size:')
             else:
-                run('xdpk /'+name+'.pas')
+                run('xdpkc /'+name+'.pas')
             line('[Program exited] Status 0')
             ui.key('esc')
             volume = ktcc['Fat32'](disk.read_bytes(), long_names=True)

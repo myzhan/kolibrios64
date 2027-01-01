@@ -163,8 +163,7 @@ case IdentKind of
         end;
 
       IdentTypeSize := TypeSize(IdentDataType);
-      if IdentTypeSize > MAXINITIALIZEDDATASIZE - InitializedGlobalDataSize then
-         Error('Not enough memory for initialized global variable');
+      ReserveInitialized(IdentTypeSize);
 
       Ident[NumIdent].Address := InitializedGlobalDataSize;               // Typed constant address (relocatable)
       InitializedGlobalDataSize := InitializedGlobalDataSize + IdentTypeSize;
@@ -2245,13 +2244,13 @@ Handler := 0;
 if N = SizeOf(Notes) then
   begin
   for i := 0 to N - 1 do
-    if InitializedGlobalData[Addr + i] <> Notes[i] then Error('Unknown i386 procedure');
+    if InitializedGlobalData^[Addr + i] <> Notes[i] then Error('Unknown i386 procedure');
   Handler := GetIdent('K64PLAYNOTES');
   end
 else if N = SizeOf(Mode) then
   begin
   for i := 0 to N - 1 do
-    if InitializedGlobalData[Addr + i] <> Mode[i] then Error('Unknown i386 procedure');
+    if InitializedGlobalData^[Addr + i] <> Mode[i] then Error('Unknown i386 procedure');
   Handler := GetIdent('K64KEYBOARDMODE');
   end
 else Error('Unknown i386 procedure');
@@ -3689,13 +3688,13 @@ procedure CompileBlock(BlockIdentIndex: Integer);
     GetCompatibleType(ConstType, ConstValType);
 
     if Types[ConstType].Kind = REALTYPE then
-      Move(ConstVal.RealValue, InitializedGlobalData[InitializedDataOffset], TypeSize(ConstType))
+      Move(ConstVal.RealValue, InitializedGlobalData^[InitializedDataOffset], TypeSize(ConstType))
     else if Types[ConstType].Kind = SINGLETYPE then
-      Move(ConstVal.SingleValue, InitializedGlobalData[InitializedDataOffset], TypeSize(ConstType))
+      Move(ConstVal.SingleValue, InitializedGlobalData^[InitializedDataOffset], TypeSize(ConstType))
     else if TypeSize(ConstType) = 8 then
-      FillChar(InitializedGlobalData[InitializedDataOffset], 8, #0)
+      FillChar(InitializedGlobalData^[InitializedDataOffset], 8, #0)
     else
-      Move(ConstVal.OrdValue, InitializedGlobalData[InitializedDataOffset], TypeSize(ConstType));
+      Move(ConstVal.OrdValue, InitializedGlobalData^[InitializedDataOffset], TypeSize(ConstType));
     end
 
   // Arrays
@@ -4287,6 +4286,7 @@ else
     BeginRoutine('main', ParserState.UnitStatus.Index);
     SetProgramEntryPoint;
     RecordLine(Tok.SourceLine);
+    if IsConsoleProgram then GenerateCall(1280 - 2048, 1, 1);
     end;
 
   if (BlockIdentIndex <> 0) and (Ident[BlockIdentIndex].Signature.CallConv <> DEFAULTCONV) then

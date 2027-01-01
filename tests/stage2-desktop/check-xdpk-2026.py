@@ -133,10 +133,10 @@ def check_beep(capture):
 
 def check(work, bin_dir, group, native=False):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
-    paths = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPK.BIN', TINYGL)
+    paths = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPKC.BIN', TINYGL)
     manifest = {p: files[p] for p in paths}
     if native:
-        del manifest['/PROGRAMS/XDPK.BIN']
+        del manifest['/PROGRAMS/XDPKC.BIN']
         home = '/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/'
         manifest['/X.KEX'] = files[home+'X64.KEX']
         for name in ('SYSTEM.PAS', 'KOLIBRIOS.PAS', 'TINYGL.PAS', 'STARTUP.BIN'):
@@ -162,7 +162,7 @@ def check(work, bin_dir, group, native=False):
                 run(f'term --exec /x.kex /{letter}.pas')
                 line('Complete. Code size:')
             else:
-                run(f'xdpk /{letter}.pas')
+                run(f'xdpkc /{letter}.pas')
                 line(f'XDPK: /{letter}.kex')
             line('[Program exited] Status 0')
             ui.key('esc')

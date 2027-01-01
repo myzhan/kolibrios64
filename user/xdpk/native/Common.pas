@@ -24,7 +24,8 @@ const
   MAXFIELDS                 = 100;
   MAXWITHNESTING            = 20;
 
-  MAXINITIALIZEDDATASIZE    =    1 * 1024 * 1024;
+  MAXIMAGEBYTES             =   64 * 1024 * 1024;
+  MAXINITIALIZEDDATASIZE    = MAXIMAGEBYTES - 4096;
   MAXUNINITIALIZEDDATASIZE  = 1024 * 1024 * 1024;
   MAXSTACKSIZE              =   16 * 1024 * 1024;
 
@@ -332,10 +333,15 @@ const
   StructuredTypes  = [ARRAYTYPE, RECORDTYPE, INTERFACETYPE, SETTYPE, FILETYPE];
   CastableTypes    = OrdinalTypes + [POINTERTYPE, PROCEDURALTYPE];
 
+type
+  TImageBuffer = array[0..MAXIMAGEBYTES - 1] of Byte;
+  PImageBuffer = ^TImageBuffer;
+
 var
   Ident: array [1..MAXIDENTS] of TIdentifier;
   Types: array [1..MAXTYPES] of TType;
-  InitializedGlobalData: array [0..MAXINITIALIZEDDATASIZE - 1] of Byte;
+  InitializedGlobalData: PImageBuffer;
+  InitializedCapacity: Integer;
   Units: array [1..MAXUNITS] of TUnit;
   Folders: array [1..MAXFOLDERS] of TString;
   BlockStack: array [1..MAXBLOCKNESTING] of TBlock;
@@ -346,6 +352,8 @@ var
 
   IsConsoleProgram: Boolean;
 
+function GrowBuffer(Old: Pointer; Used, Needed: Integer; var Capacity: Integer): Pointer;
+procedure ReserveInitialized(Bytes: Integer);
 procedure InitializeCommon;
 procedure FinalizeCommon;
 procedure CopyParams(var LeftSignature, RightSignature: TSignature);
@@ -439,12 +447,43 @@ var
   WriteProcsClassInstance: Pointer;
   UnitStatus: TUnitStatus;
 
+{ Keep offsets across growth. Only the backing allocations move. Capacities
+  are byte counts, also for packed code and the relocation vector. }
+function GrowBuffer(Old: Pointer; Used, Needed: Integer; var Capacity: Integer): Pointer;
+var
+  NewSize: Integer;
+  Buf: Pointer;
+begin
+if (Used < 0) or (Used > Capacity) or (Needed < Used) or (Needed > MAXIMAGEBYTES) then
+  Error('Compiler buffer too large');
+if Needed <= Capacity then begin Result := Old; Exit end;
+NewSize := Capacity;
+if NewSize = 0 then NewSize := 16384;
+while NewSize < Needed do NewSize := NewSize * 2;
+GetMem(Buf, NewSize);
+if Buf = nil then Error('Cannot grow compiler buffer');
+if Used > 0 then Move(PImageBuffer(Old)^[0], PImageBuffer(Buf)^[0], Used);
+if Old <> nil then FreeMem(Old);
+Capacity := NewSize;
+Result := Buf;
+end;
+
+procedure ReserveInitialized(Bytes: Integer);
+begin
+if (Bytes < 0) or (Bytes > MAXINITIALIZEDDATASIZE - InitializedGlobalDataSize) then
+  Error('Not enough memory for initialized global variable');
+InitializedGlobalData := PImageBuffer(GrowBuffer(InitializedGlobalData, InitializedGlobalDataSize,
+    InitializedGlobalDataSize + Bytes, InitializedCapacity));
+if Bytes > 0 then FillChar(InitializedGlobalData^[InitializedGlobalDataSize], Bytes, #0);
+end;
+
 procedure InitializeCommon;
 begin
 FillChar(Ident, SizeOf(Ident), #0);
 FillChar(Types, SizeOf(Types), #0);
 FillChar(Units, SizeOf(Units), #0);
-FillChar(InitializedGlobalData, SizeOf(InitializedGlobalData), #0);
+InitializedGlobalData := nil;
+InitializedCapacity := 0;
 
 NumIdent                    := 0;
 NumTypes                    := 0;
@@ -457,7 +496,7 @@ WithNesting                 := 0;
 InitializedGlobalDataSize   := 0;
 UninitializedGlobalDataSize := 0;
 
-IsConsoleProgram            := TRUE;  // Console program by default
+IsConsoleProgram            := FALSE; // Only explicit APPTYPE CONSOLE opens TERM
 end;
 
 procedure FinalizeCommon;
@@ -465,6 +504,7 @@ var
   i: Integer;
 
 begin
+if InitializedGlobalData <> nil then FreeMem(InitializedGlobalData);
 // Dispose of dynamically allocated parameter data
 for i := 1 to NumIdent do
   if (Ident[i].Kind = PROC) or (Ident[i].Kind = FUNC) then
@@ -621,12 +661,13 @@ else
   if Len + 1 > MAXINITIALIZEDDATASIZE - InitializedGlobalDataSize then
     Error('Not enough memory for static string');
 
+  ReserveInitialized(Len + 1);
   Addr := InitializedGlobalDataSize;  // Relocatable
   InitializedGlobalDataSize := InitializedGlobalDataSize + Len + 1;
   end;
 
-Move(StrValue[1], InitializedGlobalData[Addr], Len);
-InitializedGlobalData[Addr + Len] := 0;      // Add string termination character
+Move(StrValue[1], InitializedGlobalData^[Addr], Len);
+InitializedGlobalData^[Addr + Len] := 0;      // Add string termination character
 end;
 
 procedure DefineStaticSet(const SetValue: TByteSet; var Addr: LongInt; FixedAddr: LongInt = -1);
@@ -641,6 +682,7 @@ else
   if MAXSETELEMENTS div 8 > MAXINITIALIZEDDATASIZE - InitializedGlobalDataSize then
     Error('Not enough memory for static set');
 
+  ReserveInitialized(MAXSETELEMENTS div 8);
   Addr := InitializedGlobalDataSize;
   InitializedGlobalDataSize := InitializedGlobalDataSize + MAXSETELEMENTS div 8;
   end;
@@ -648,7 +690,7 @@ else
 for i := 0 to MAXSETELEMENTS - 1 do
   if i in SetValue then
     begin
-    ElementPtr := @InitializedGlobalData[Addr + i shr 3];
+    ElementPtr := @InitializedGlobalData^[Addr + i shr 3];
     ElementPtr^ := ElementPtr^ or (1 shl (i and 7));
     end;
 end;

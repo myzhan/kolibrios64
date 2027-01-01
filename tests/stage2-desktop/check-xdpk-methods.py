@@ -78,7 +78,7 @@ def check(work, bin_dir, native=False):
         for name in ('SYSTEM.PAS', 'STARTUP.BIN'):
             manifest['/UNITS/'+name] = files[NATIVE+'UNITS/'+name]
     else:
-        manifest['/PROGRAMS/XDPK.BIN'] = files['/PROGRAMS/XDPK.BIN']
+        manifest['/PROGRAMS/XDPKC.BIN'] = files['/PROGRAMS/XDPKC.BIN']
     manifest['/R.PAS'] = files[EXAMPLES+'RAYTRACER.PAS']
     for name, src in [('m', PROBE), ('bad', PROBE.replace('Get: function: Integer;',
                                                         'Get: function: Boolean;'))]:
@@ -100,7 +100,7 @@ def check(work, bin_dir, native=False):
                 if not status:
                     line('Complete. Code size:')
             else:
-                run(f'xdpk /{name}.pas')
+                run(f'xdpkc /{name}.pas')
             finish(status)
             volume = ktcc['Fat32'](disk.read_bytes(), long_names=True)
             src = f'/{name.upper()}.PAS'

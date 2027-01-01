@@ -127,11 +127,11 @@ end.
 
 def check(art, bin_dir, native=False):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
-    apps = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPK.BIN',
+    apps = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPKC.BIN',
             '/LIB/LIBINI.K64', '/LIB/NETWORK.K64')
     manifest = {p: files[p] for p in apps}
     if native:
-        del manifest['/PROGRAMS/XDPK.BIN']
+        del manifest['/PROGRAMS/XDPKC.BIN']
         home = '/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/'
         manifest['/X.KEX'] = files[home+'X64.KEX']
         for unit in ('SYSTEM.PAS', 'STARTUP.BIN', 'KOLIBRIOS.PAS', 'LIBS.PAS',
@@ -162,7 +162,7 @@ def check(art, bin_dir, native=False):
                 run(f'term --exec /x.kex /{name}.pas')
                 line('Complete. Code size:')
             else:
-                run(f'xdpk /{name}.pas')
+                run(f'xdpkc /{name}.pas')
                 line(f'XDPK: /{name}.kex')
             finish()
             run(f'term --exec /{name}.kex')

@@ -168,7 +168,7 @@ end.
 def check(work, bin_dir):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     manifest = {p: files[p] for p in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN',
-                                      '/PROGRAMS/XDPK.BIN', SYSUTILS)}
+                                      '/PROGRAMS/XDPKC.BIN', SYSUTILS)}
     for name, source in SOURCES.items():
         file = work / (name + '.pas')
         file.write_text(source)
@@ -185,7 +185,7 @@ def check(work, bin_dir):
             line(f'[Program exited] Status {status}')
             ui.key('esc')
 
-        execute('xdpk -g /src/p.pas -o /p.kex', 0, 'XDPK: /p.kex')
+        execute('xdpkc -g /src/p.pas -o /p.kex', 0, 'XDPK: /p.kex')
         execute('term --exec /p.kex', 0, 'Units OK 3.125')
         disk_before = ktcc['Fat32'](disk.read_bytes(), long_names=True)
         debug = disk_before.read('/P.DBG').lower()
@@ -193,13 +193,13 @@ def check(work, bin_dir):
             assert (name + '.pas:').encode() in debug, name
         print('PASS unit initialization, original SysUtils, pointers, records, NUL strings and source lines')
         for name, text in (('io', 'File OK'), ('variants', 'Variants and sets OK'), ('nested', 'Static links OK')):
-            execute(f'xdpk /src/{name}.pas -o /t.kex', 0, 'XDPK: /t.kex')
+            execute(f'xdpkc /src/{name}.pas -o /t.kex', 0, 'XDPK: /t.kex')
             execute('term --exec /t.kex', 0, text)
         assert ktcc['Fat32'](disk.read_bytes(), long_names=True).read('/PAS.DAT') == bytes([11, 0, 255, 15, 32])
         print('PASS binary files, packed variants, sets, and recursive captures of open arrays and var parameters')
         for name in ('bad', 'private'):
-            execute(f'xdpk /src/{name}.pas -o /p.kex', 1)
-        execute('xdpk /src/p.pas -o /src/base.pas', 1)
+            execute(f'xdpkc /src/{name}.pas -o /p.kex', 1)
+        execute('xdpkc /src/p.pas -o /src/base.pas', 1)
         after = ktcc['Fat32'](disk.read_bytes(), long_names=True)
         for path in ('/SRC/BASE.PAS', SYSUTILS, '/P.KEX', '/P.DBG'):
             assert after.read(path) == disk_before.read(path), path

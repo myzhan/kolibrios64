@@ -6,7 +6,7 @@ uses SysUtils, Common, CodeGen;
 procedure InitializeLinker;
 procedure SetProgramEntryPoint;
 function AddImportFunc(const ImportLibName, ImportFuncName: TString): LongInt;
-procedure LinkAndWriteProgram(const ExeName, MapName: TString; Smart: Boolean);
+procedure LinkAndWriteProgram(const ExeName, MapName: TString; Smart, Segments: Boolean);
 
 implementation
 type
@@ -14,8 +14,9 @@ type
     Magic: array [0..7] of Char;
     Header, Start, FlagsLo, FlagsHi: Integer;
     Main, InitSize, DataSize, CodeLength: Integer;
-    CallbackABI: Integer;
-    Runtime: array[44..2047] of Byte;
+    CallbackABI, SegmentABI: Integer;
+    LargeMain, LargeInit, LargeData, LargeCode: Integer;
+    Runtime: array[64..2047] of Byte;
   end;
 
 var
@@ -52,7 +53,7 @@ end;
 
 { KolDbg text symbols use full virtual addresses. The native code starts
   after the 2 KiB runtime, independent of the position of initialized data. }
-procedure WriteDebugMap(const MapName: TString);
+procedure WriteDebugMap(const MapName: TString; Segments: Boolean);
 const
   Digits = '0123456789ABCDEF';
 var
@@ -85,8 +86,16 @@ var
     Address: TString;
   begin
   if (Pos < 0) or (Pos >= GetCodeSize) then Error('Invalid debug location');
-  Value := $00400800 + Pos;
-  Address := '0x0000000100000000 ';
+  if Segments then
+    begin
+    Value := $800 + Pos;
+    Address := '0x0000000400000000 ';
+    end
+  else
+    begin
+    Value := $00400800 + Pos;
+    Address := '0x0000000100000000 ';
+    end;
   for k := 18 downto 11 do
     begin
     Address[k] := Digits[(Value and 15) + 1];
@@ -152,11 +161,12 @@ FlushMap;
 Close(F);
 end;
 
-procedure LinkAndWriteProgram(const ExeName, MapName: TString; Smart: Boolean);
+procedure LinkAndWriteProgram(const ExeName, MapName: TString; Smart, Segments: Boolean);
 var
   Stub: TStartup;
   F: file;
-  Count: Integer;
+  Count, Padding, RXBytes, RWBytes: Integer;
+  Pad: array[0..4095] of Byte;
 begin
 if EntryOffset < 0 then Error('Program entry point missing');
 Assign(F, Folders[2] + 'startup.bin');
@@ -175,15 +185,39 @@ Stub.Main := EntryOffset;
 Stub.CodeLength := GetCodeSize;
 Stub.InitSize := InitializedGlobalDataSize;
 Stub.DataSize := Stub.InitSize + UninitializedGlobalDataSize;
-if Stub.CodeLength + Stub.InitSize + 2048 > 2097152 then Error('Image too large');
+Padding := 0;
+if Stub.CodeLength + Stub.InitSize + 2048 > 2097152 then Segments := True;
+if (Segments or IsConsoleProgram) and (Stub.SegmentABI <> 2) then
+  Error('Output requires updated startup.bin');
+if Segments then
+  begin
+  RXBytes := Align(2048 + Stub.CodeLength, 4096);
+  if Stub.InitSize > MAXIMAGEBYTES - RXBytes then Error('Image too large');
+  Padding := RXBytes - 2048 - Stub.CodeLength;
+  FillChar(Pad, SizeOf(Pad), #0);
+  RWBytes := Stub.DataSize + 4096;
+  // A larger BSS uses the heap. Only the initialized part needs mapping.
+  if RWBytes > 256 * 1024 * 1024 then RWBytes := Stub.InitSize;
+  Stub.LargeMain := Stub.Main;
+  Stub.LargeInit := Stub.InitSize;
+  Stub.LargeData := Stub.DataSize;
+  Stub.LargeCode := Stub.CodeLength;
+  // K64APP01 segmented header. No imports, native startup at byte 119.
+  Stub.Header := 48;
+  Stub.FlagsLo := 5;
+  Stub.Main := 0; Stub.InitSize := 0; Stub.DataSize := 0; Stub.CodeLength := 0;
+  Stub.CallbackABI := RXBytes;
+  Stub.SegmentABI := RWBytes;
+  end;
 Assign(F, ExeName);
 Rewrite(F, 1);
 if IOResult <> 0 then Error('Cannot create ' + ExeName);
 BlockWrite(F, Stub, SizeOf(Stub));
-BlockWrite(F, Code, Stub.CodeLength);
-if Stub.InitSize > 0 then BlockWrite(F, InitializedGlobalData, Stub.InitSize);
+BlockWrite(F, Code^[0], GetCodeSize);
+if Padding > 0 then BlockWrite(F, Pad, Padding);
+if InitializedGlobalDataSize > 0 then BlockWrite(F, InitializedGlobalData^[0], InitializedGlobalDataSize);
 Close(F);
 if IOResult <> 0 then Error('Output failed');
-if MapName <> '' then WriteDebugMap(MapName);
+if MapName <> '' then WriteDebugMap(MapName, Segments);
 end;
 end.

@@ -126,7 +126,7 @@ def check_programs(desktop):
     for path in ('/SYS/CPU', '/SYS/DEVELOP/MENU', '/SYS/MEDIA/PIANO',
                  '/SYS/DEMOS/EYES', '/SYS/SHELL', '/KOLIBRIOS/UTILS/FSPEED'):
         assert path in installed, path
-    for alias in ('/SYS/DEVELOP/XDPK', '/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX'):
+    for alias in ('/PROGRAMS/XDPK.BIN', '/SYS/DEVELOP/XDPK', '/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX'):
         assert installed[alias] == installed['/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/X64.KEX']
     native = '/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/'
     assert native+'X64.KEX' in installed

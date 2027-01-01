@@ -18,7 +18,7 @@ NATIVE = XP+'NATIVE/'
 
 def check(work, bin_dir):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
-    manifest = {p: files[p] for p in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN')}
+    manifest = {p: files[p] for p in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPK.BIN')}
     manifest.update({p: src for p, src in files.items() if p.startswith(NATIVE)})
     manifest['/HELLO.PAS'] = files[XP+'PROJECTS2025/HELLO.PAS']
     manifest['/N.PAS'] = files[XP+'PROJECTS2025/ENTERNUMBER.PAS']
@@ -93,6 +93,18 @@ end. (* trailing comment *)
         execute(seed+' /hello.pas', complete)
         hello = read('/HELLO.KEX')
         assert hello[:8] == b'K64APP01'
+        # No TERM prefix. Both explicit APPTYPE CONSOLE programs must
+        # relaunch with the supplied arguments when run from the desktop.
+        run('xdpk /hello.pas -o /direct.kex')
+        line(complete)
+        line('[Program exited] Status 0')
+        ui.key('esc')
+        assert read('/DIRECT.KEX') == hello
+        run('/direct.kex')
+        line('Hello, World!')
+        line('[Program exited] Status 0')
+        ui.key('esc')
+        print('PASS desktop Pascal compiler and automatic console attachment', flush=True)
         execute('/hello.kex', 'Hello, World!')
         execute(seed+' '+NATIVE+'XDPK.PAS /next.kex', complete)
         assert read('/NEXT.KEX') == read(seed)

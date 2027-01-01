@@ -121,7 +121,7 @@ def check(work, bin_dir, native=False):
         for name in ('SYSTEM.PAS', 'STARTUP.BIN'):
             manifest['/UNITS/'+name] = files[NATIVE+'UNITS/'+name]
     else:
-        manifest['/PROGRAMS/XDPK.BIN'] = files['/PROGRAMS/XDPK.BIN']
+        manifest['/PROGRAMS/XDPKC.BIN'] = files['/PROGRAMS/XDPKC.BIN']
     for name in ('SPIRALMAT', 'SIERPINSKI', 'SORT', 'FACTOR'):
         manifest['/' + name + '.PAS'] = files[EXAMPLES + name + '.PAS']
     bounds = work / 'bounds.pas'
@@ -145,7 +145,7 @@ def check(work, bin_dir, native=False):
                 run(f'term --exec /x.kex /{name}.pas')
                 line('Complete. Code size:')
             else:
-                run(f'xdpk /{name}.pas')
+                run(f'xdpkc /{name}.pas')
                 line(f'XDPK: /{name}.kex')
             done()
             if native:

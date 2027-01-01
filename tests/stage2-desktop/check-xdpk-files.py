@@ -183,7 +183,7 @@ def check(work, bin_dir, native=False):
         for name in ('X64.KEX', 'UNITS/SYSTEM.PAS', 'UNITS/STARTUP.BIN'):
             manifest['/' + name] = files[source + name]
     else:
-        manifest['/PROGRAMS/XDPK.BIN'] = files['/PROGRAMS/XDPK.BIN']
+        manifest['/PROGRAMS/XDPKC.BIN'] = files['/PROGRAMS/XDPKC.BIN']
         probes.append(('d', DIRECTORY, 'Directories OK'))
     fixtures = [(stem.upper() + '.PAS', data) for stem, data, _ in probes]
     fixtures += [('LOCKED.TXT', b'unchanged'), ('MIXED.TXT', b'first\rsecond\n123\r\ninvalid\n')]
@@ -197,7 +197,7 @@ def check(work, bin_dir, native=False):
     with setup['machine'](art, bin_dir, disk, pcie=True):
         ui, run, line, _ = ktcc['compiler_session'](art, disk)
         for stem, _, expected in probes:
-            run(f'term --exec /x64.kex /{stem}.pas' if native else f'xdpk /{stem}.pas')
+            run(f'term --exec /x64.kex /{stem}.pas' if native else f'xdpkc /{stem}.pas')
             line('Complete. Code size:' if native else f'XDPK: /{stem}.kex')
             line('[Program exited] Status 0')
             ui.key('esc')

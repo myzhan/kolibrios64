@@ -19,7 +19,7 @@ EXAMPLES = XP+'PROJECTS2025/'
 
 def check(work, bin_dir):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
-    paths = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPK.BIN',
+    paths = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPKC.BIN',
              XP+'UNITS/SYSUTILS.PAS', XP+'UNITS/SYSTEM.PAS', EXAMPLES+'HELLO.PAS')
     manifest = {p: files[p] for p in paths}
     for unit in ('XDPK', 'SCANNER', 'PARSER', 'COMMON', 'CODEGEN', 'LINKER'):
@@ -39,7 +39,7 @@ def check(work, bin_dir):
         def read(path):
             return ktcc['Fat32'](disk.read_bytes(), long_names=True).read(path)
 
-        run(f'xdpk {EXAMPLES}compiler/xdpk.pas -o {cross}'.lower())
+        run(f'xdpkc {EXAMPLES}compiler/xdpk.pas -o {cross}'.lower())
         line('XDPK: '+cross.lower())
         finish(0)
         assert read(cross)[:8] == b'K64APP01'

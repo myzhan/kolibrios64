@@ -23,11 +23,11 @@ BACKGROUND = bytes.fromhex('d5e3f1')
 
 def check(work, bin_dir, native=False):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
-    paths = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPK.BIN',
+    paths = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPKC.BIN',
              EXAMPLES+'JUST_WINDOW.PAS', EXAMPLES+'MOUSE_TEST.PAS')
     manifest = {p: files[p] for p in paths}
     if native:
-        del manifest['/PROGRAMS/XDPK.BIN']
+        del manifest['/PROGRAMS/XDPKC.BIN']
         for name in ('X64.KEX', 'UNITS/SYSTEM.PAS', 'UNITS/KOLIBRIOS.PAS', 'UNITS/STARTUP.BIN'):
             manifest[NATIVE+name] = files[NATIVE+name]
     disk = work / 'disk.img'
@@ -49,7 +49,7 @@ def check(work, bin_dir, native=False):
                 run('term --exec '+NATIVE.lower()+'x64.kex '+source.lower()+' '+dest)
                 line('Complete. Code size:')
             else:
-                run(' '.join(('xdpk', source.lower(), *flags, '-o', dest)))
+                run(' '.join(('xdpkc', source.lower(), *flags, '-o', dest)))
                 line('XDPK: '+dest)
             line('[Program exited] Status 0')
             ui.key('esc')

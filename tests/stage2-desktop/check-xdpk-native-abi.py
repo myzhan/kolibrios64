@@ -209,21 +209,25 @@ def check(work, bin_dir):
     art = work / 'vm'
     with setup['machine'](art, bin_dir, disk, pcie=True):
         ui, run, line, _ = ktcc['compiler_session'](art, disk)
-        run('term --exec /x.kex /a.pas')
-        line('Complete. Code size:')
-        line('[Program exited] Status 0')
-        ui.key('esc')
-        volume = ktcc['Fat32'](disk.read_bytes(), long_names=True)
-        code = volume.read('/A.KEX')
-        stub = volume.read('/UNITS/STARTUP.BIN')
-        assert code[:24] == stub[:24] and code[40:2048] == stub[40:]
-        run('term --exec /a.kex')
-        for stage in ('Module pointer and var', 'Mixed GP SSE spills', 'Pascal scalar calls',
-                      'Pascal stack calls', 'Module callback'):
-            line(stage+' OK')
-            print('PASS', stage, flush=True)
-        line('[Program exited] Status 0')
-        ui.key('esc')
+        for options in ('', '-segments '):
+            run('term --exec /x.kex '+options+'/a.pas')
+            line('Complete. Code size:')
+            line('[Program exited] Status 0')
+            ui.key('esc')
+            volume = ktcc['Fat32'](disk.read_bytes(), long_names=True)
+            code = volume.read('/A.KEX')
+            stub = volume.read('/UNITS/STARTUP.BIN')
+            if options:
+                assert code[8]==48 and code[64:2048]==stub[64:]
+            else:
+                assert code[:24] == stub[:24] and code[40:2048] == stub[40:]
+            run('term --exec /a.kex')
+            for stage in ('Module pointer and var', 'Mixed GP SSE spills', 'Pascal scalar calls',
+                          'Pascal stack calls', 'Module callback'):
+                line(stage+' OK')
+                print('PASS', stage, flush=True)
+            line('[Program exited] Status 0')
+            ui.key('esc')
 
 
 if __name__ == '__main__':

@@ -204,7 +204,7 @@ def check(work, bin_dir, native=False):
                      'UNITS/KOLIBRIOS.PAS', 'UNITS/TINYGL.PAS'):
             manifest['/' + name] = files[source_dir + name]
     else:
-        manifest['/PROGRAMS/XDPK.BIN'] = files['/PROGRAMS/XDPK.BIN']
+        manifest['/PROGRAMS/XDPKC.BIN'] = files['/PROGRAMS/XDPKC.BIN']
     manifest['/P.PAS'] = files[SOURCE]
     probe = work / 'check.pas'
     probe.write_bytes(PROBE)
@@ -219,7 +219,7 @@ def check(work, bin_dir, native=False):
         ui, run, line, _ = ktcc['compiler_session'](art, disk)
 
         def launch(stem):
-            run(f'term --exec /x64.kex /{stem}.pas' if native else f'xdpk /{stem}.pas')
+            run(f'term --exec /x64.kex /{stem}.pas' if native else f'xdpkc /{stem}.pas')
             line('Complete. Code size:' if native else f'XDPK: /{stem}.kex')
             line('[Program exited] Status 0')
             ui.key('esc')

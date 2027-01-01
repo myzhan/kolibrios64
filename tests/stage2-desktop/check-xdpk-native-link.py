@@ -75,13 +75,54 @@ end.
 """
 
 
+def large_data():
+    return """{$APPTYPE CONSOLE}
+program LargeData;
+const data: array [0..8192] of string = (
+""" + ("'abc',"*64+"\n")*128 + """'tail');
+var buf: array[0..1048577] of Byte;
+begin
+  if (data[0] <> 'abc') or (data[8192] <> 'tail') then Halt(2);
+  if (buf[0] <> 0) or (buf[1048577] <> 0) then Halt(3);
+  buf[1048577] := 42;
+  WriteLn('large data ', buf[1048577])
+end.
+"""
+
+
+def large_code():
+    return """program LargeCode;
+var n: Integer;
+begin
+  n := 0;
+""" + ("n:=n+1;"*64+"\n")*1200 + """  if n <> 76800 then Halt(2);
+  WriteLn('large code ',n)
+end.
+"""
+
+def check_segments(fs, name):
+    image = fs.read('/' + name + '.KEX')
+    magic, header, entry, flags = struct.unpack_from('<8sIIQ', image)
+    assert (magic, header, entry, flags) == (b'K64APP01', 48, 119, 5)
+    assert not any(image[24:40])
+    rx, rw, main, init, total, code = struct.unpack_from('<6I', image, 40)
+    assert main < code and init <= total and rw == total + 4096
+    assert rx == (code + 2048 + 4095) & ~4095 and len(image) == rx + init
+    assert not any(image[2048 + code:rx])
+    symbols = parse_map(fs.read('/' + name + '.DBG'))
+    base = 0x400000800
+    assert symbols['main'] == base + main
+    assert all(base <= pc < base + code for pc in symbols.values())
+    return code, init
+
+
 def check(work, bin_dir):
     files = fixture_manifest(suite['builder'], ROOT / 'user/desktop-manifest.json')
     manifest = {p[len(NATIVE)-1:]: src for p, src in files.items() if p.startswith(NATIVE)}
-    # The two installed paths sit outside NATIVE/. Keep the original i386
+    # The installed paths sit outside NATIVE/. Keep the original i386
     # unit in place so accidentally using it fails the executable comparison.
     manifest.update({p: src for p, src in files.items() if p.startswith(NATIVE+'UNITS/')
-                     or p in (XP+'XDPK.KEX', XP+'UNITS/SYSTEM.PAS', '/SYS/DEVELOP/XDPK')})
+                     or p in ('/PROGRAMS/XDPK.BIN', XP+'XDPK.KEX', XP+'UNITS/SYSTEM.PAS', '/SYS/DEVELOP/XDPK')})
     # Build the unmodified 32-bit-target compiler inside the native guest.
     # Keep its own runtime alongside it and separate from the 64-bit units.
     for unit in ('XDPK', 'SCANNER', 'PARSER', 'COMMON', 'CODEGEN', 'LINKER'):
@@ -89,7 +130,8 @@ def check(work, bin_dir):
         manifest['/ORIG/' + unit + '.PAS'] = files[path]
     manifest['/I386/UNITS/SYSTEM.PAS'] = files[XP + 'UNITS/SYSTEM.PAS']
     manifest['/I386/HELLO.PAS'] = files[XP + 'PROJECTS2025/HELLO.PAS']
-    for name, source in [('G', PROGRAM), ('CALLBACKS', UNIT), ('PTR', POINTER),
+    for name, source in [('BIG', large_data()), ('CODE', large_code()),
+                         ('G', PROGRAM), ('CALLBACKS', UNIT), ('PTR', POINTER),
                          ('BAD', 'program Bad; begin z := 0 end.')]:
         path = work / (name + '.pas')
         path.write_text(source)
@@ -119,11 +161,17 @@ def check(work, bin_dir):
         ('/i386/cross.kex /i386/hello.pas', 0, b'Complete. Code size:'),
         ('/kolibrios/develop/xdpascal/xdpk.kex /g.pas -g -o /orig.kex', 0, b'XDPK: /orig.dbg'),
         ('/SYS/DEVELOP/XDPK /g.pas -nosmart /sys.kex', 0, b'XDPK: /sys.kex'),
+        ('/programs/xdpk.bin -segments -g /g.pas -o /small.kex', 0, b'XDPK: /small.dbg'),
+        ('/small.kex', 0, b'linked 42'),
+        ('/third.kex -g /big.pas', 0, b'XDPK: /big.dbg'),
+        ('/big.kex', 0, b'large data 42'),
+        ('/third.kex -g /code.pas', 0, b'XDPK: /code.dbg'),
+        ('/code.kex', 0, b'large code 76800'),
     ]
     # Only the Pascal compiler and its children are invoked. Each command
     # includes an explicit executable to bypass the harness's default driver.
     commands = ['!' + c[0] for c in cases]
-    results = suite['run_batch'](work, bin_dir, manifest, commands)
+    results = suite['run_batch'](work, bin_dir, manifest, commands, memory=256)
     for (command, status, expected), (code, output) in zip(cases, results, strict=True):
         assert status == code and expected in output, (command, code, output[-1000:])
     fs = suite['fat']['Fat32']((work / 'disk.img').read_bytes(), long_names=True)
@@ -131,7 +179,12 @@ def check(work, bin_dir):
     full = fs.read('/FULL.KEX')
     assert smart == fs.read('/ORIG.KEX') and full == fs.read('/SYS.KEX')
     assert fs.read('/SMART.DBG') == fs.read('/ORIG.DBG')
-    print('PASS both installed XD Pascal paths and', len(commands), 'commands')
+    assert check_segments(fs, 'BIG')[1] > 2**21
+    assert check_segments(fs, 'CODE')[0] > 2**21
+    _, init, _, code = struct.unpack_from('<4I', smart, 24)
+    assert check_segments(fs, 'SMALL') == (code, init)
+    print('PASS segmented Pascal code, initialized data, BSS and high-address debug maps')
+    print('PASS installed XD Pascal paths and', len(commands), 'commands')
     assert fs.read('/G.PAS') == PROGRAM.encode()
     assert fs.read('/I386/CROSS.KEX')[:8] == b'K64APP01'
     hello = fs.read('/I386/HELLO.KEX')

@@ -1,6 +1,6 @@
 ; Native TinyCC 0.9.26, hosted by the KolibriOS64 console.
 if defined XDPK_FRONTEND
-        define tool_file 'XDPK'
+        define tool_file 'XDPKC'
 else if defined CMM_FRONTEND
         define tool_file 'CMM'
 else if defined AS_FRONTEND

@@ -4,6 +4,8 @@
 use64
 org 0x100400000
 include '../../common/volumes.inc'
+include '../../common/console.inc'
+include '../../common/process.inc'
 image:
         db 'K64APP01'
         dd 24,entry-image
@@ -19,6 +21,7 @@ initial_size dd xp_init
 global_size dd xp_total
 code_size dd xp_code
         dd 1                     ; callback context ABI, checked by Linker.pas
+        dd 2                     ; segmented header with metadata at 48
         db 64-($-image) dup 0
 ; Stable five-byte jump table, see Linker.pas.
         jmp near terminate
@@ -36,7 +39,18 @@ entry:
         cld
         mov r12,rdi
         lea r14,[image+2048]
-        mov esi,[global_size]
+        lea rbp,[start_offset]
+        cmp dword [image+8],48
+        jne .heap
+        add rbp,24               ; Pascal metadata follows the segment header
+        mov r15,0x408000000      ; loader populated writable, NX globals
+        mov edi,[rbp+8]
+        cmp edi,(256 shl 20)-4096
+        ja .heap
+        add rdi,r15
+        jmp .context
+.heap:
+        mov esi,[rbp+8]
         add esi,4096
         mov edi,48
         mov eax,10
@@ -45,14 +59,19 @@ entry:
         jle out_of_memory
         mov r15,rax
         mov rdi,rax
-        mov esi,[code_size]
+        mov esi,[rbp+12]
         add rsi,r14
-        mov ecx,[initial_size]
+        cmp dword [image+8],48
+        jne .copy
+        mov rsi,0x408000000
+.copy:
+        mov ecx,[rbp+4]
         rep movsb
-        mov ecx,[global_size]
-        sub ecx,[initial_size]
+        mov ecx,[rbp+8]
+        sub ecx,[rbp+4]
         xor eax,eax
         rep stosb
+.context:
         mov r13,rdi              ; scratch space for the program path
         ; The private RW segment begins at APP_USER_DATA_BASE. Pascal
         ; globals are heap-backed, leaving this first cache line available.
@@ -62,7 +81,8 @@ entry:
         mov [rax+8],r13
         mov [rax+16],r14
         mov [rax+24],r15
-        mov eax,[start_offset]
+        mov eax,[rbp]
+        xor ebp,ebp
         add rax,r14
         jmp rax
 out_of_memory:
@@ -264,4 +284,67 @@ simple_call:
         xor r9d,r9d
         syscall
         ret 40
+; Executed only for an explicit APPTYPE CONSOLE, before Arguments splits
+; the original command line in place. R13 points to a private scratch page.
+db 1280-($-image) dup 0
+attach_console:
+        mov edi,CONSOLE_INFO
+        mov eax,SYS_CONSOLE
+        syscall
+        cmp eax,CONSOLE_ATTACHED
+        je .attached
+        mov rdi,r13
+        lea rsi,[.prefix]
+        mov ecx,.end_prefix-.prefix
+        rep movsb
+        mov rsi,rdi
+        mov edi,PROCESS_EXEC_PATH
+        mov edx,PROCESS_ARGUMENT_BYTES-(.end_prefix-.prefix)-2
+        mov eax,10
+        syscall
+        test rax,rax
+        jle .bad
+        lea rdi,[r13+rax+(.end_prefix-.prefix)]
+        mov word [rdi],'" '
+        add rdi,2
+        mov ecx,PROCESS_ARGUMENT_BYTES-(.end_prefix-.prefix)-2
+        sub ecx,eax
+        jbe .bad
+        mov rsi,r12
+        test rsi,rsi
+        jnz .copy
+        lea rsi,[.empty]
+.copy:
+        lodsb
+        stosb
+        test al,al
+        jz .run
+        loop .copy
+.bad:
+        mov edi,1
+        jmp exit
+.run:
+        lea rsi,[.terminal]
+        call .spawn
+        cmp rax,-3
+        jne .status
+        lea rsi,[.alias]
+        call .spawn
+.status:
+        test rax,rax
+        js .bad
+        xor edi,edi
+        jmp exit
+.spawn:
+        mov edi,PROCESS_SPAWN_CHECKED
+        mov rdx,r13
+        mov eax,10
+        syscall
+.attached:
+        ret
+.terminal db '/SYS/TERMINAL',0
+.alias db '/PROGRAMS/TERM.BIN',0
+.prefix db '--exec "'
+.end_prefix:
+.empty db 0
 db 2048-($-image) dup 0

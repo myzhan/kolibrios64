@@ -1,11 +1,15 @@
 # XD Pascal on KolibriOS64
 
-The original `/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX` and `/SYS/DEVELOP/XDPK`
-entries use the self-hosted [Pascal compiler](native). They load
-`NATIVE/UNITS/` so the original i386 `UNITS/SYSTEM.PAS` stays available
-for cross builds. The explicit `/PROGRAMS/XDPK.BIN` path still selects
-the separate C compatibility frontend. Use TERM to see
-compiler output.
+The `xdpk` command (`/PROGRAMS/XDPK.BIN`), `/SYS/DEVELOP/XDPK` and
+`/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX` run the same self-hosted
+[Pascal compiler](native). Each loads `NATIVE/UNITS/` so the original
+i386 `UNITS/SYSTEM.PAS` stays available for cross builds. Use `xdpkc`
+(`/PROGRAMS/XDPKC.BIN`) for the C bootstrap frontend.
+
+The Pascal compiler and programs with an explicit `{$APPTYPE CONSOLE}`
+open TERM automatically when started from the desktop. An attached
+console keeps its existing input and output streams. Programs without
+an explicit directive retain the original startup behavior.
 
 ```text
 term --exec /sys/develop/xdpk /kolibrios/develop/xdpascal/projects2025/hello.pas -o /hello.kex
@@ -26,7 +30,7 @@ and map in place.
 The [examples](examples) are byte-for-byte copies of all 18 programs from
 `programs/develop/XDPascal/xdpk/projects2025` in the 32-bit source tree.
 The [2026 examples](projects2026) preserve all 11 additional programs from
-`projects2026`. Run `xdpk /kolibrios/develop/xdpascal/projects2026/xdrush.pas -o /rush.kex`
+`projects2026`. Run `xdpkc /kolibrios/develop/xdpascal/projects2026/xdrush.pas -o /rush.kex`
 and then `/rush.kex`. The frontend recognizes the two specific original
 i386 keyboard and speaker wrappers by their signatures and complete byte
 sequences. It emits calls to [native bindings](kolibri.h).
@@ -49,7 +53,7 @@ generates native code and links the runtime. Each source file can be up to
 * The [KolibriOS bindings](kolibri.h) support the drawing, events, buttons
   and mouse operations used by Just_Window and Mouse_Test. The desktop
   supplies its own frame style and caption dragging behavior.
-* For a source unit, XDPK searches beside the importing file, then its
+* For a source unit, XDPKC searches beside the importing file, then its
   `units/` directory, then `/KOLIBRIOS/DEVELOP/XDPASCAL/UNITS/`. It checks
   interface visibility and import cycles and runs unit initialization code.
   [SysUtils.pas](units/SysUtils.pas) comes from the original tree.
@@ -82,7 +86,7 @@ generates native code and links the runtime. Each source file can be up to
 ## Running the ray tracer
 
 ```text
-xdpk /kolibrios/develop/xdpascal/projects2025/raytracer.pas -o /ray.kex
+xdpkc /kolibrios/develop/xdpascal/projects2025/raytracer.pas -o /ray.kex
 term --exec /ray.kex
 ```
 
@@ -96,11 +100,11 @@ Run these commands from the desktop. Place the new compiler beside the
 installed `units/` directory so it finds [System.pas](units/System.pas).
 
 ```text
-xdpk /kolibrios/develop/xdpascal/projects2025/compiler/xdpk.pas -o /kolibrios/develop/xdpascal/cross.kex
+xdpkc /kolibrios/develop/xdpascal/projects2025/compiler/xdpk.pas -o /kolibrios/develop/xdpascal/cross.kex
 term --exec /kolibrios/develop/xdpascal/cross.kex /kolibrios/develop/xdpascal/projects2025/hello.pas
 ```
 
-XDPK builds the six [compiler sources](examples/Compiler) into a native
+XDPKC builds the six [compiler sources](examples/Compiler) into a native
 x86-64 `cross.kex`. Common and Parser specify i386 target widths and
 Parser guards the outermost stack frame. The other four files match
 upstream. The resulting compiler emits a 32-bit `MENUET01` file next to
@@ -115,6 +119,25 @@ Quadric orientation and texture coordinates are per object.
 To build the native frontend from C inside the guest, follow the
 [KTCC instructions](../ktcc/README.md#rebuilding-the-compilers-inside-kolibrios64).
 This produces a separate x86-64 compiler from the Pascal i386 compiler above.
+
+## Native executable sizes
+
+The Pascal generator grows its code, initialized data and relocation
+buffers on demand. Offsets survive reallocation and smart linking.
+The final file, including the startup and alignment padding, must fit
+the kernel's 64 MiB image limit. The relocation table accepts up to
+4,194,304 entries.
+
+Files up to 2 MiB use the compact ABI by default. Larger files and
+`-segments` builds use K64APP01 with a 48-byte header. The four Pascal
+fields (main offset, initialized length, total global storage and code
+length) follow at offsets 48 through 63. Code begins at 0x400000800.
+The page-aligned suffix initializes writable, non-executable globals at
+0x408000000. If globals plus the 4 KiB path buffer exceed the 256 MiB
+writable segment, the runtime copies the initialized suffix to a larger
+heap allocation. Debug addresses use the final layout in both modes.
+Update `NATIVE/UNITS/STARTUP.BIN` together with the compiler for
+segmented output and automatic terminal startup.
 
 ## Self-hosting XD Pascal on x86-64
 
@@ -236,7 +259,7 @@ has no bounds metadata. For a `cdecl` or `stdcall` module, pass an array by
 reference with a separate length argument to match the native C signature.
 
 To regenerate the seed, [the bootstrap script](../../tools/xdpk_native.py)
-uses the existing XDPK frontend and Clang to run the Pascal compiler on
+uses the XDPKC bootstrap frontend and Clang to run the Pascal compiler on
 the build host. That compiler generates the native image. The script
 writes [x64.asm](amd64/x64.asm) and checks that fasm2 reconstructs the
 image exactly. Edit the Pascal sources and runtime, then regenerate with
@@ -246,7 +269,7 @@ Pascal alone and compares both executables with the installed seed.
 ## Build and test
 
 The regular fasm2 build uses the checked-in generated code shared by TCC,
-C-- and XDPK. After changes to the compiler or its embedded headers,
+C-- and XDPKC. After changes to the compiler or its embedded headers,
 regenerate the code from the repository root with the 32-bit checkout
 available at `../kolibrios`. The LibImg generator uses Clang 18 for
 reproducible fasm2 input. It looks for `clang-18` on PATH and in Homebrew's

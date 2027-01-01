@@ -72,7 +72,7 @@ def samples(work):
 def check(work, bin_dir):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     manifest = {name: files[name] for name in ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN',
-                '/PROGRAMS/XDPK.BIN', FP+'BIN/START64.BIN', '/PROGRAMS/EXE2KOS.BIN')}
+                '/PROGRAMS/XDPKC.BIN', FP+'BIN/START64.BIN', '/PROGRAMS/EXE2KOS.BIN')}
     manifest['/E.PAS'] = files[FP+'UTILS/EXE2KOS/EXE2KOS.PAS']
     manifest['/X.KEX'] = files[NATIVE+'X64.KEX']
     for unit in ('SYSTEM.PAS', 'STARTUP.BIN'):
@@ -97,7 +97,7 @@ def check(work, bin_dir):
             ui.key('esc')
 
         execute('term --exec /x.kex /e.pas /p.kex', 'Complete. Code size:')
-        execute('xdpk -o /c.kex /e.pas', 'XDPK: /c.kex')
+        execute('xdpkc -o /c.kex /e.pas', 'XDPK: /c.kex')
         execute('term --exec /programs/exe2kos.bin', 'exe2kos <exe input file> [kos output file]')
         execute('term --exec /programs/exe2kos.bin /32.exe', 'Converting')
         for name in ('p', 'c'):

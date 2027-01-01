@@ -21,7 +21,7 @@ builder = suite['builder']
 def check(work, bin_dir):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
     manifest = {name: files[name] for name in
-                ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPK.BIN', SOURCE)}
+                ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPKC.BIN', SOURCE)}
     # Compile the installed entry with the same guest backend as the portable
     # example and compare the whole native image before its launch trampoline.
     sys.path.insert(0, str(ROOT / 'tools'))
@@ -56,7 +56,7 @@ def check(work, bin_dir):
         path.write_bytes(blob)
         manifest['/' + name] = path
     commands = ['!/x.kex ' + SOURCE.lower() + ' /p.kex',
-                '!/programs/xdpk.bin -o /c.kex ' + SOURCE.lower(),
+                '!/programs/xdpkc.bin -o /c.kex ' + SOURCE.lower(),
                 '!/x.kex /n.pas /n.kex']
     programs = ('/p.kex', '/c.kex', '/programs/spedump.bin')
     cases = [('/good sample.spe', 0, b'    write_object'),

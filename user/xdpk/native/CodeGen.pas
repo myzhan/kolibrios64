@@ -11,7 +11,7 @@ interface
 uses Common;
 
 const
-  MAXCODESIZE =  1 * 1024 * 1024;
+  MAXCODESIZE = MAXIMAGEBYTES - 2048;
 
   MAXROUTINES = 2 * MAXIDENTS + 1;
   MAXLINES = 65536;
@@ -32,9 +32,10 @@ var
   Lines: array[1..MAXLINES] of TSourceLine;
   NumRoutines, NumLines: Integer;
   DebugInfo: Boolean;
-  Code: array [0..MAXCODESIZE - 1] of Byte;
+  Code: PImageBuffer;
 
 procedure InitializeCodeGen;
+procedure FinalizeCodeGen;
 function GetCodeSize: LongInt;
 procedure PushConst(Value: LongInt);
 procedure PushRealConst(Value: Double);
@@ -122,7 +123,7 @@ procedure GenerateExitEpilog;
 implementation
 
 const
-  MAXRELOCS         = 210000;   // at most one fixup per five bytes of code
+  MAXRELOCS         = 4 * 1024 * 1024;
   MAXGOTOS          = 100;
   MAXLOOPNESTING    = 20;
   MAXBREAKCALLS     = 100;
@@ -133,6 +134,9 @@ type
     Pos: LongInt;
     Value, Next: LongInt;
   end;
+
+  TRelocVector = array [1..MAXRELOCS] of TRelocatable;
+  PRelocVector = ^TRelocVector;
 
   TGoto = record
     Pos: LongInt;
@@ -152,7 +156,8 @@ var
   CodeSize, CodePosStackTop: Integer;
 
 
-  Reloc: array [1..MAXRELOCS] of TRelocatable;
+  CodeCapacity, RelocCapacity: Integer;
+  Reloc: PRelocVector;
   NumRelocs: Integer;
 
   Gotos: array [1..MAXGOTOS] of TGoto;
@@ -161,8 +166,18 @@ var
   BreakCall, ContinueCall: array [1..MAXLOOPNESTING] of TBreakContinueExitCallList;
   ExitCall: TBreakContinueExitCallList;
 
+procedure FinalizeCodeGen;
+begin
+if Code <> nil then FreeMem(Code);
+if Reloc <> nil then FreeMem(Reloc);
+end;
+
 procedure InitializeCodeGen;
 begin
+Code := nil;
+Reloc := nil;
+CodeCapacity := 0;
+RelocCapacity := 0;
 CodeSize         := 0;
 CodePosStackTop  := 0;
 NumRelocs        := 0;
@@ -179,7 +194,9 @@ end;
 procedure Gen(b: Byte);
 begin
 if CodeSize >= MAXCODESIZE then Error('Maximum code size exceeded');
-Code[CodeSize] := b;
+if CodeSize >= CodeCapacity then
+  Code := PImageBuffer(GrowBuffer(Code, CodeSize, CodeSize + 1, CodeCapacity));
+Code^[CodeSize] := b;
 Inc(CodeSize);
 end;
 
@@ -190,7 +207,7 @@ end;
 
 procedure GenAt(Pos: LongInt; b: Byte);
 begin
-Code[Pos] := b;
+Code^[Pos] := b;
 end;
 
 procedure GenWord(w: Integer);
@@ -242,9 +259,12 @@ begin
 Inc(NumRelocs);
 if NumRelocs > MAXRELOCS then
   Error('Maximum number of relocations exceeded');
-Reloc[NumRelocs].RelocType := RelocType;
-Reloc[NumRelocs].Pos := Pos;
-Reloc[NumRelocs].Value := dw;
+if NumRelocs * SizeOf(TRelocatable) > RelocCapacity then
+  Reloc := PRelocVector(GrowBuffer(Reloc, (NumRelocs - 1) * SizeOf(TRelocatable),
+    NumRelocs * SizeOf(TRelocatable), RelocCapacity));
+Reloc^[NumRelocs].RelocType := RelocType;
+Reloc^[NumRelocs].Pos := Pos;
+Reloc^[NumRelocs].Value := dw;
 end;
 
 procedure GenRelocDWord(dw: LongInt; RelocType: TRelocType);
@@ -296,7 +316,7 @@ end;
 
 procedure PushRelocConst(Value: LongInt; RelocType: TRelocType);
 begin
-// R14 points to Code[0], R15 to the data segment. Use RSI as scratch
+// R14 points to Code^[0], R15 to the data segment. Use RSI as scratch
 // so a pending structured argument in RAX survives address generation.
 Gen($49); Gen($8D);
 if RelocType = CODERELOC then Gen($B6) else Gen($B7);
@@ -363,8 +383,8 @@ var
 begin
 for i := 1 to NumRelocs do
   begin
-  Owner := CodeOwner(Reloc[i].Pos);
-  Reloc[i].Next := Routine[Owner].FirstRef;
+  Owner := CodeOwner(Reloc^[i].Pos);
+  Reloc^[i].Next := Routine[Owner].FirstRef;
   Routine[Owner].FirstRef := i;
   end;
 if not Smart then
@@ -382,9 +402,9 @@ while Head <= Tail do
   Inc(Head);
   while i <> 0 do
     begin
-    if (Reloc[i].RelocType in [CODERELOC, RELATIVERELOC]) and (Reloc[i].Value >= 0) then
+    if (Reloc^[i].RelocType in [CODERELOC, RELATIVERELOC]) and (Reloc^[i].Value >= 0) then
       begin
-      Target := CodeOwner(Reloc[i].Value);
+      Target := CodeOwner(Reloc^[i].Value);
       if not Routine[Target].Live then
         begin
         Routine[Target].Live := TRUE;
@@ -392,7 +412,7 @@ while Head <= Tail do
         Queue[Tail] := Target;
         end;
       end;
-    i := Reloc[i].Next;
+    i := Reloc^[i].Next;
     end;
   end;
 end;
@@ -441,20 +461,20 @@ for i := 1 to NumRoutines do
     begin
     Start := Routine[i].CodeStart;
     Len := Routine[i].CodeEnd - Start;
-    if Len > 0 then Move(Code[Start], Code[CodeSize], Len);
+    if Len > 0 then Move(Code^[Start], Code^[CodeSize], Len);
     Inc(CodeSize, Len);
     end
   else
     begin
     Len := Routine[i].DataStart - Cursor;
-    if Len > 0 then Move(InitializedGlobalData[Cursor], InitializedGlobalData[Cursor - Removed], Len);
+    if Len > 0 then Move(InitializedGlobalData^[Cursor], InitializedGlobalData^[Cursor - Removed], Len);
     Cursor := Routine[i].DataEnd;
     Inc(Removed, Cursor - Routine[i].DataStart);
     end;
   Routine[i].RemovedData := Removed;
   end;
 Len := InitializedGlobalDataSize - Cursor;
-if Len > 0 then Move(InitializedGlobalData[Cursor], InitializedGlobalData[Cursor - Removed], Len);
+if Len > 0 then Move(InitializedGlobalData^[Cursor], InitializedGlobalData^[Cursor - Removed], Len);
 Dec(InitializedGlobalDataSize, Removed);
 
 Entry := NewCodeAddress(Entry);
@@ -464,9 +484,9 @@ for i := 1 to NumRoutines do
     Ref := Routine[i].FirstRef;
     while Ref <> 0 do
       begin
-      Pos := Routine[i].NewCode + Reloc[Ref].Pos - Routine[i].CodeStart;
-      Value := Reloc[Ref].Value;
-      case Reloc[Ref].RelocType of
+      Pos := Routine[i].NewCode + Reloc^[Ref].Pos - Routine[i].CodeStart;
+      Value := Reloc^[Ref].Value;
+      case Reloc^[Ref].RelocType of
         CODERELOC:     Value := NewCodeAddress(Value);
         RELATIVERELOC: Value := NewCodeAddress(Value) - (Pos + 4);
         INITDATARELOC: Value := NewDataAddress(Value);
@@ -475,7 +495,7 @@ for i := 1 to NumRoutines do
         Error('Internal fault: Illegal relocation type');
       end;
       GenDWordAt(Pos, Value);
-      Ref := Reloc[Ref].Next;
+      Ref := Reloc^[Ref].Next;
       end;
     end;
 end;

@@ -266,7 +266,7 @@ def check(work, bin_dir, native=False):
         for path in (MODULE, '/LIB/CNV_BMP.K64'):
             manifest[path] = files[path]
     else:
-        manifest['/PROGRAMS/XDPK.BIN'] = files['/PROGRAMS/XDPK.BIN']
+        manifest['/PROGRAMS/XDPKC.BIN'] = files['/PROGRAMS/XDPKC.BIN']
     # The stock program loads ./Background.png from its working directory.
     manifest['/BACKGROUND.PNG'] = files[EXAMPLES+'BACKGROUND.PNG']
     manifest['/I.PAS'] = files[EXAMPLES+'DRAW_SCALED_PNG_IMAGE.PAS']
@@ -291,7 +291,7 @@ def check(work, bin_dir, native=False):
         ui, run, line, _ = ktcc['compiler_session'](art, disk)
 
         def compile_sample(stem):
-            run(f'term --exec /x64.kex /{stem}.pas' if native else f'xdpk /{stem}.pas')
+            run(f'term --exec /x64.kex /{stem}.pas' if native else f'xdpkc /{stem}.pas')
             line('Complete. Code size:' if native else f'XDPK: /{stem}.kex')
             line('[Program exited] Status 0')
             ui.key('esc')

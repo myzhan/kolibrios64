@@ -19,7 +19,7 @@ EXAMPLES = '/KOLIBRIOS/DEVELOP/XDPASCAL/PROJECTS2025/'
 
 def check(work, bin_dir):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
-    apps = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPK.BIN')
+    apps = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPKC.BIN')
     manifest = {p: files[p] for p in apps}
     # Keep Run commands short while using the actual unedited image payloads.
     for letter, name in [('H', 'HELLO'), ('A', 'CMDLINEARGS'), ('N', 'ENTERNUMBER')]:
@@ -60,15 +60,15 @@ end.
                 line(message)
             done(status)
 
-        execute('xdpk /h.pas', 'XDPK: /h.kex')
+        execute('xdpkc /h.pas', 'XDPK: /h.kex')
         assert volume().read('/H.KEX')[:8] == b'K64APP01'
         execute('term --exec /h.kex', 'Hello, World!')
-        execute('xdpk /a.pas', 'XDPK: /a.kex')
+        execute('xdpkc /a.pas', 'XDPK: /a.kex')
         execute('term --exec /a.kex x "two words"', 'ParamCount = 2',
                 'ParamStr(0) = /', 'ParamStr(1) = x', 'ParamStr(2) = two words')
         print('PASS original Hello and CmdLineArgs, native default output and quoted parameters')
 
-        execute('xdpk /n.pas', 'XDPK: /n.kex')
+        execute('xdpkc /n.pas', 'XDPK: /n.kex')
         run('term --exec /n.kex')
         line('Enter Number please:')
         for k in ('minus', '4', '1', 'backspace', '2', 'ret'):
@@ -77,10 +77,10 @@ end.
         done()
         print('PASS original EnterNumber console input, editing, signed conversion and output')
 
-        execute('xdpk /g.pas', 'XDPK: /g.kex')
+        execute('xdpkc /g.pas', 'XDPK: /g.kex')
         smart = volume().read('/G.KEX')
         assert b'main routine marker' in smart and b'unused routine marker' not in smart
-        execute('xdpk -g -nosmart /g.pas', 'XDPK: /g.dbg', 'XDPK: /g.kex')
+        execute('xdpkc -g -nosmart /g.pas', 'XDPK: /g.dbg', 'XDPK: /g.kex')
         compiled = volume()
         executable = compiled.read('/G.KEX')
         symbols = compiled.read('/G.DBG')
@@ -90,7 +90,7 @@ end.
         labels = debug['parse'](symbols)
         for name in ('main', 'g.pas:4', 'g.pas:7'):
             assert 0x100400000 <= labels[name] < 0x100400000 + rx
-        execute('xdpk -g /e.pas -o /g.kex', 'tcc: error: /e.pas(3):', status=1)
+        execute('xdpkc -g /e.pas -o /g.kex', 'tcc: error: /e.pas(3):', status=1)
         failed = volume()
         assert failed.read('/G.KEX') == executable and failed.read('/G.DBG') == symbols
         assert failed.read('/E.PAS') == invalid.read_bytes()

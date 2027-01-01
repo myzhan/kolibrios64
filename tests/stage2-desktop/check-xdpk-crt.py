@@ -72,7 +72,7 @@ def cells(row, col, text, fg='e9edf2', bg='10171f', rows=16):
 
 def check(work, bin_dir):
     files = fixture_manifest(builder, ROOT / 'user/desktop-manifest.json')
-    apps = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPK.BIN')
+    apps = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TERM.BIN', '/PROGRAMS/XDPKC.BIN')
     manifest = {p: files[p] for p in apps}
     manifest['/C.PAS'] = files[EXAMPLES + 'CLREOL_CRT.PAS']
     manifest['/G.PAS'] = files[EXAMPLES + 'EXPSINGRAPH_CRT.PAS']
@@ -90,7 +90,7 @@ def check(work, bin_dir):
                                               for x, y in ORIGINS))
 
         def start(stem):
-            run(f'xdpk /{stem}.pas')
+            run(f'xdpkc /{stem}.pas')
             line(f'XDPK: /{stem}.kex')
             line('[Program exited] Status 0')
             ui.key('esc')

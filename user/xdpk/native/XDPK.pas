@@ -61,6 +61,7 @@ else
   Notice('Error: ' + Msg);
 
 repeat FinalizeScanner until not RestoreScanner;
+FinalizeCodeGen;
 FinalizeCommon;
 Halt(1);
 end;
@@ -70,11 +71,11 @@ var
   PasPath, PasFolder, PasName, PasExt, Arg, MapPath,
   ExePath, OutputExt, OutputName, OutputFolder: TString;
   j: Integer;
-  Smart: Boolean;
+  Smart, Segments: Boolean;
 
 procedure Usage(Status: Integer);
 begin
-Notice('Usage: x64 [-g] [-nosmart] [-o output.kex] <file.pas> [output.kex]');
+Notice('Usage: x64 [-g] [-nosmart] [-segments] [-o output.kex] <file.pas> [output.kex]');
 Halt(Status);
 end;
 
@@ -104,7 +105,8 @@ if (i > 1) and (i < Length(Path)) and (Path[i] = ':') and (Path[i + 1] = '/') th
   end;
 
 // The original XDPASCAL/UNITS belongs to the i386 cross-compiler.
-if (Name = '/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX') or (Name = '/SYS/DEVELOP/XDPK') then
+if (Name = '/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX') or (Name = '/SYS/DEVELOP/XDPK') or
+   (Name = '/PROGRAMS/XDPK.BIN') then
   Result := Volume + '/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/UNITS/'
 else
   Result := Folder + 'units/';
@@ -117,6 +119,7 @@ Notice('XD Pascal x86-64 ' + VERSION);
 Notice('Copyright (c) 2009-2010, 2019-2020, Vasiliy Tereshkov');
 
 Smart := TRUE;
+Segments := FALSE;
 DebugInfo := FALSE;
 ExePath := '';
 PasPath := '';
@@ -127,6 +130,7 @@ while j <= ParamCount do
   Arg := ParamStr(j);
   if (Arg = '-h') or (Arg = '--help') then Usage(0)
   else if Arg = '-g' then DebugInfo := TRUE
+  else if Arg = '-segments' then Segments := TRUE
   else if Arg = '-nosmart' then Smart := FALSE
   else if Arg = '-o' then
     begin
@@ -173,12 +177,13 @@ if DebugInfo then
   if (Upper(MapPath) = Upper(ExePath)) or (Upper(MapPath) = Upper(PasPath)) then
     Error('Debug output would replace another file');
   end;
-LinkAndWriteProgram(ExePath, MapPath, Smart);
+LinkAndWriteProgram(ExePath, MapPath, Smart, Segments);
 
 if DebugInfo then Notice('XDPK: ' + MapPath);
 Notice('XDPK: ' + ExePath);
 Notice('Complete. Code size: ' + IntToStr(GetCodeSize) + ' bytes. Data size: ' + IntToStr(InitializedGlobalDataSize + UninitializedGlobalDataSize) + ' bytes');
 
 repeat FinalizeScanner until not RestoreScanner;
+FinalizeCodeGen;
 FinalizeCommon;
 end.
