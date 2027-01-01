@@ -215,6 +215,7 @@ end if
         call    copy_bounded_text
         jmp     save_document
 .go:
+if defined TEXTEDIT
         xor     eax, eax
 .digit:
         movzx   edx, byte [rsi]
@@ -238,6 +239,9 @@ end if
         cmova   eax, ecx
         call    line_start
         jmp     move_to
+else
+        jmp     goto_document
+end if
 
 if defined TEXTEDIT
 ; Start each search just beyond the previous match, wrapping once.
@@ -329,6 +333,7 @@ end if
         cmp     esi, EDIT_BOTTOM
         jae     .out
         sub     esi, EDIT_TOP
+if defined TEXTEDIT
         mov     eax, esi
         xor     edx, edx
         mov     ecx, 18
@@ -343,6 +348,12 @@ end if
         add     edi, [rbp+t_left]
         call    at_column
         jmp     move_to
+else
+        sub     edi,GUTTER
+        jns     mouse_document
+        xor     edi,edi
+        jmp     mouse_document
+end if
 .menu:
         lea     rsi, [menus]
         xor     ecx, ecx

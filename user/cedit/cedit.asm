@@ -27,6 +27,10 @@ HISTORY_CAP = 2*DOC_CAP + HISTORY_HEADER + 4
 STORE_BYTES = (TABS+1)*DOC_CAP + TABS*HISTORY_CAP
 if defined TEXTEDIT
         STORE_BYTES = STORE_BYTES + DOC_CAP
+else
+        ; One active 32-bit offset per line, plus the final empty line.
+        ROW_BYTES = 4*(DOC_CAP+1)
+        STORE_BYTES = STORE_BYTES + ROW_BYTES
 end if
 EDIT_TOP = 83
 EDIT_BOTTOM = CLIENT_H-35
@@ -62,6 +66,10 @@ t_eol db ?                       ; 0 LF, 1 CRLF, 2 CR
 t_utf8 db ?
 t_bom db ?
 t_lang db ?
+if ~ defined TEXTEDIT
+align 8
+t_view rq 1
+end if
 t_name rb PROCESS_PATH_BYTES
 t_label rb 20
 align 8
@@ -75,9 +83,15 @@ scratch rq 1
 undo_buf rq 1
 active rq 1
 tab_count rd 1
+if defined TEXTEDIT
 sparse rd DOC_CAP/64+2
 line_count rd 1
 block_count rd 1
+else
+align 8
+line_vector rq 1
+line_count rd 1
+end if
 row rd 1
 column rd 1
 goal_col rd 1
@@ -160,6 +174,10 @@ start:
         lea     rdx, [rax+TABS*DOC_CAP]
         mov     [undo_buf], rdx
         add     rdx, TABS*HISTORY_CAP
+if ~ defined TEXTEDIT
+        mov     [line_vector],rdx
+        add     rdx,ROW_BYTES
+end if
         mov     [scratch], rdx
 if defined TEXTEDIT
         add     rdx,DOC_CAP

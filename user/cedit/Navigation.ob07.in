@@ -1,0 +1,164 @@
+(* CEdit navigation, derived from Text.ob07 and Lines.ob07.
+   Copyright 2021-2023 Anton Krotov
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   Document offsets remain byte positions. Cursor and scroll positions
+   count rendered cells, with one cell per scalar and four-cell tabs. *)
+(* Text.getLine2 *)
+
+PROCEDURE RowStart(VAR text: tText; y: INTEGER): INTEGER;
+VAR pos: INTEGER;
+BEGIN
+    pos := getLine2(text,y);
+    IF pos < 0 THEN pos := text.line.length END
+    RETURN pos
+END RowStart;
+
+PROCEDURE RowEnd(VAR text: tText; y: INTEGER): INTEGER;
+VAR pos: INTEGER;
+BEGIN
+    pos := text.line.length;
+    IF y+1 < text.count THEN pos := RowStart(text,y+1)-1 END
+    RETURN pos
+END RowEnd;
+
+PROCEDURE NextColumn(VAR line: tLine; pos, col: INTEGER): INTEGER;
+BEGIN
+    IF Byte(line.data+pos) = 9 THEN col := (col DIV 4+1)*4 ELSE INC(col) END
+    RETURN col
+END NextColumn;
+
+PROCEDURE Locate(VAR text: tText);
+VAR i, pos, col, c: INTEGER;
+BEGIN
+    pos := Get(text.tab+Caret);
+    text.cursor.Y := RowAt(text.LinesVector,pos);
+    i := RowStart(text,text.cursor.Y);
+    col := 0;
+    WHILE i < pos DO
+        c := Byte(text.line.data+i);
+        IF c = 9 THEN col := (col DIV 4+1)*4
+        ELSIF ~text.line.utf8 OR (c DIV 64 # 2) THEN INC(col)
+        END;
+        INC(i)
+    END;
+    text.cursor.X := col
+END Locate;
+
+(* Text.visible *)
+
+PROCEDURE SetPos(VAR text: tText; x, y: INTEGER);
+VAR pos, stop, col, to, L, R: INTEGER;
+BEGIN
+    y := MIN(MAX(y, 0), text.count - 1);
+    pos := RowStart(text,y);
+    stop := RowEnd(text,y);
+    col := 0;
+    WHILE (col < x) & (pos < stop) DO
+        to := NextColumn(text.line,pos,col);
+        IF to > x THEN
+            (* Text.SetPos snaps a point in a TAB1 run to the closer
+               side. In a flat byte buffer the run occupies just one TAB. *)
+            L := x-col; R := to-x;
+            IF L < R THEN x := col ELSE x := to END
+        END;
+        IF col < x THEN
+            pos := Advance(text.line,pos);
+            col := to
+        END
+    END;
+    SYSTEM.PUT32(text.tab+Caret,pos);
+    IF ~text.extend THEN SYSTEM.PUT32(text.tab+Anchor,pos) END;
+    text.cursor.X := col; text.cursor.Y := y;
+    text.CurX := -1;
+    Visible(text)
+END SetPos;
+
+PROCEDURE Indentation(VAR text: tText): INTEGER;
+VAR row: tLine;
+BEGIN
+    row.data := text.line.data+RowStart(text,text.cursor.Y);
+    row.length := RowEnd(text,text.cursor.Y)+text.line.data-row.data;
+    row.utf8 := text.line.utf8
+    RETURN Width(row.data,leadingSpaces(row))
+END Indentation;
+
+(* DIV by 3 and 18 normally link an external OB07 runtime helper.
+   Here the dividend never exceeds the height of the client canvas. *)
+PROCEDURE GridOffset(distance, step: INTEGER): INTEGER;
+VAR n: INTEGER;
+BEGIN
+    n := 0;
+    WHILE distance >= step DO DEC(distance,step); INC(n) END
+    RETURN n
+END GridOffset;
+
+(* Text.UpDown *)
+(* Text.searchScroll *)
+(* Text.goto *)
+(* Text.mouse *)
+(* Text.key *)
+
+PROCEDURE GoToInput(VAR text: tText; p: INTEGER): BOOLEAN;
+VAR c, n: INTEGER; valid: BOOLEAN;
+BEGIN
+    n := 0; valid := TRUE;
+    c := Byte(p);
+    WHILE valid & (c # 0) DO
+        valid := (c >= 48) & (c <= 57) & (n <= Capacity);
+        IF valid THEN n := n*10+c-48 END;
+        INC(p); c := Byte(p)
+    END
+    RETURN valid & goto(text,n)
+END GoToInput;
+
+(* Commands 33..40 are original CEdit key codes. The rest are private
+   UI requests. x and y are client offsets from the text origin for
+   mouse input, and x is a pointer for activation and Go to line. *)
+PROCEDURE [systemv] NavigateDocument* (tab, cmd, x, y, flags, dimensions: INTEGER): INTEGER;
+VAR text: tText; view, result: INTEGER;
+BEGIN
+    result := 0;
+    text.tab := tab;
+    SYSTEM.GET(tab+Buffer,text.line.data);
+    text.line.length := Get(tab+Size);
+    text.line.utf8 := Byte(tab+Utf8) # 0;
+    IF cmd = 0 THEN SYSTEM.PUT(tab+View,x) END;
+    SYSTEM.GET(tab+View,view);
+    SYSTEM.GET(view,text.LinesVector.data);
+    IF cmd = 0 THEN
+        BuildRows(text.line,text.LinesVector);
+        SYSTEM.PUT32(view+Count,text.LinesVector.size);
+        SYSTEM.PUT32(view+Goal,-1)
+    ELSE
+        text.count := Get(view+Count);
+        text.LinesVector.size := text.count;
+        IF cmd = 2 THEN result := RowStart(text,x)
+        ELSE
+            text.scroll.X := Get(tab+Left);
+            text.scroll.Y := Get(tab+Top);
+            text.textsize.X := dimensions MOD 65536;
+            text.textsize.Y := dimensions DIV 65536;
+            text.CurX := Get(view+Goal);
+            text.extend := flags MOD 4 # 0;
+            IF (cmd = 1) OR (cmd = 5) THEN
+                Locate(text);
+                IF cmd = 5 THEN searchScroll(text,text.cursor.Y) END;
+                Visible(text)
+            ELSE
+                text.cursor.X := Get(view+Column);
+                text.cursor.Y := Get(view+Row);
+                IF cmd = 3 THEN mouse(text,x,y)
+                ELSIF cmd = 4 THEN result := ORD(GoToInput(text,x))
+                ELSE key(text,cmd,flags DIV 4 MOD 4 # 0)
+                END
+            END;
+            SYSTEM.PUT32(view+Row,text.cursor.Y);
+            SYSTEM.PUT32(view+Column,text.cursor.X);
+            SYSTEM.PUT32(view+Goal,text.CurX);
+            SYSTEM.PUT32(tab+Left,text.scroll.X);
+            SYSTEM.PUT32(tab+Top,text.scroll.Y)
+        END
+    END
+    RETURN result
+END NavigateDocument;

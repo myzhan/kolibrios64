@@ -16,6 +16,13 @@ and Cyrillic case pairs in UTF-8 and CP866 documents. Enter copies the
 indentation of the preceding nonblank line. Backspace in leading
 whitespace restores the closest earlier line's smaller indentation.
 
+Up and Down keep the preferred display column when crossing short
+lines. Page Up and Page Down move a full viewport. Add Ctrl to reach the
+first or last visible row. Shift extends the current selection. Ctrl+G
+accepts a one-based line number and leaves the caret in place when the
+number is outside the document. A click in a tab cell snaps to its
+nearest edge, choosing the right side at the midpoint.
+
 Ctrl+F and Ctrl+H take a single-line selection without tabs as the
 initial search. F3 and Shift+F3 wrap forward and backward. The status
 bar shows the selected occurrence and the total. In either prompt,
@@ -29,8 +36,8 @@ replaces all non-overlapping matches as one undoable edit. Replacement
 text that cannot be encoded in a CP866 tab is rejected before editing.
 
 The original `programs/develop/cedit/SRC` modules `Text.ob07`,
-`Search.ob07` and `Utils.ob07` are
-preserved in `upstream/`. The generator uses the original classification
+`Lines.ob07`, `Search.ob07` and `Utils.ob07` are preserved in `upstream/`.
+The generator uses the original classification
 and case procedures and adapts `leadingSpaces` and `getWordPos` to UTF-8
 and CP866 byte offsets. `Document.ob07.in` supplies the K64 implementation
 of the other editing operations. `Search.ob07.in` integrates
@@ -40,12 +47,24 @@ pairs and CP866. Only the requested first-character bucket is built.
 The position map preserves exact byte spans for grouped replacement
 and bookmark mapping. The search workspace grows on demand with the
 active document and requires at most 10 bytes per input byte plus 8.
-The native implementation uses the existing packed change log and
-sparse line index instead of rebuilding a linked list of WCHAR rows.
-The assembly UI still manages files, tabs, the line index, viewport,
-vertical movement, search dialogs, rendering, key bindings,
-clipboard access and application launch. The separate T_EDIT target uses
-its own assembly path for document editing.
+
+`Vector.ob07.in` adapts the original Lines vector accessors to packed
+32-bit offsets on a 64-bit heap. One 1,310,724-byte array serves the
+active tab. It covers the worst case of a 320 KiB document filled with
+newlines, including the final empty line. Opening or switching a tab
+rebuilds the vector. Each later edit, undo or redo replaces only the
+changed line starts and shifts the surviving suffix by the byte delta.
+Looking up a line start uses one indexed load. Locating the caret uses
+binary search and counts the cells preceding it on that line.
+
+`Navigation.ob07.in` adapts the original `Text.UpDown`, `getLine2`,
+`goto`, `mouse`, `searchScroll`, viewport adjustment from `SetPos` and
+the page, Home and End branches of `key`. The UI passes the visible grid
+and mouse coordinates to `NavigateDocument`. The assembly layer manages
+files, tabs, bookmark toggles, search dialogs, rendering, key bindings,
+clipboard access and application launch. It steps through visible glyphs
+for painting. The separate T_EDIT target retains its assembly editor,
+sparse line index and original navigation.
 
 ## Regeneration
 
@@ -56,9 +75,9 @@ python3 -B user/cedit/generate.py --bin-dir build/fasm2 --verify --image build/u
 
 Run the first command with a built kernel and OB07 compiler. It runs only
 the compiler in a private guest. Use `--verify` to compare assembled bytes
-and all three function offsets without ndisasm. Use `--check` to regenerate and
+and all four function offsets without ndisasm. Use `--check` to regenerate and
 compare the assembly text with ndisasm. Both checks leave the include intact. The optional `--source ../kolibrios`
-compares all three imported modules byte-for-byte. To use a host compiler,
+compares all four imported modules byte-for-byte. To use a host compiler,
 pass `--compiler /path/to/compiler` and optionally `--runner /path/to/runner`.
 The compiler needs its Linux target library directory. Use
 `generate-blocks.py --compiler /path/to/compiler --check` to check the
@@ -70,5 +89,5 @@ boundaries. The extractor takes the code from `SelectSpan` up to
 branches, nonlocal memory references and relocations. It uses ndisasm
 (tested with 3.02) to generate `document-core.inc` and requires fasm2
 to reproduce every byte. After assembling CEdit, `--image` verifies
-the core and all three calls from the desktop. The ordinary application build
+the core and all four calls from the desktop. The ordinary application build
 uses the checked-in includes without a guest or disassembler.

@@ -165,6 +165,10 @@ enter_newline:
 end if
 control_key:
 if ~ defined TEXTEDIT
+        cmp     dl, 0x49
+        je      page_up
+        cmp     dl, 0x51
+        je      page_down
         cmp     dl, 0x48
         je      block_up
         cmp     dl, 0x50
@@ -227,7 +231,6 @@ move_home:
         mov     eax, [row]
         call    line_start
         jmp     move_to
-end if
 move_end:
         mov     eax, [row]
         inc     eax
@@ -244,6 +247,7 @@ doc_home:
 doc_end:
         mov     eax, [rbp+t_len]
         jmp     move_to
+end if
 move_left:
         mov     eax, [rbp+t_pos]
         call    previous_char
@@ -281,6 +285,7 @@ previous_char:
 else
         jmp     set_position
 end if
+if defined TEXTEDIT
 move_up:
         mov     ecx, -1
         jmp     vertical
@@ -307,7 +312,6 @@ vertical:
         mov     [goal_col], edi
         call    at_column
         jmp     set_position
-if defined TEXTEDIT
 erase_back:
         call    select_span
         cmp     eax, edx

@@ -1,0 +1,68 @@
+(* Native CEdit row vector. The active tab owns this view until the next
+   activation. Store a 32-bit byte offset per line, including the empty
+   line after a final LF. The vector pointer itself is 64 bits. *)
+(* Lines.ob07 *)
+
+PROCEDURE RowAt(VAR vector: tVector; pos: INTEGER): INTEGER;
+VAR lo, hi, mid: INTEGER;
+BEGIN
+    lo := 0; hi := vector.size;
+    WHILE lo+1 < hi DO
+        mid := (lo+hi) DIV 2;
+        IF getVectorItem(vector,mid) <= pos THEN lo := mid ELSE hi := mid END
+    END
+    RETURN lo
+END RowAt;
+
+PROCEDURE BuildRows(VAR line: tLine; VAR vector: tVector);
+VAR i: INTEGER;
+BEGIN
+    vector.size := 1;
+    setVectorItem(vector,0,0);
+    FOR i := 0 TO line.length-1 DO
+        IF Byte(line.data+i) = 10 THEN
+            INC(vector.size);
+            setVectorItem(vector,vector.size-1,i+1)
+        END
+    END
+END BuildRows;
+
+(* Runs only after Replace has checked the post-edit capacity, or for
+   a previously accepted undo/redo record. Both boundaries are positions
+   in the old text. Preserve the leading row, splice in the new LF
+   offsets and shift just the suffix that begins beyond the old range. *)
+PROCEDURE SpliceRows(tab, first, last, data, n: INTEGER);
+VAR view, lo, hi, added, delta, tail, i, offset: INTEGER;
+    vector: tVector;
+BEGIN
+    SYSTEM.GET(tab+View,view);
+    SYSTEM.GET(view,vector.data);
+    vector.size := Get(view+Count);
+    lo := RowAt(vector,first);
+    hi := RowAt(vector,last);
+    added := 0;
+    FOR i := 0 TO n-1 DO
+        IF Byte(data+i) = 10 THEN INC(added) END
+    END;
+    tail := vector.size-hi-1;
+    delta := n-(last-first);
+    IF hi # lo+added THEN
+        Transfer(vector.data+4*(hi+1),vector.data+4*(lo+added+1),tail*4);
+        vector.size := lo+added+1+tail;
+        SYSTEM.PUT32(view+Count,vector.size)
+    END;
+    IF delta # 0 THEN
+        FOR i := lo+added+1 TO vector.size-1 DO
+            offset := getVectorItem(vector,i);
+            setVectorItem(vector,i,offset+delta)
+        END
+    END;
+    IF added > 0 THEN
+        FOR i := 0 TO n-1 DO
+            IF Byte(data+i) = 10 THEN
+                INC(lo);
+                setVectorItem(vector,lo,first+i+1)
+            END
+        END
+    END
+END SpliceRows;

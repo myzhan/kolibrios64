@@ -14,6 +14,8 @@ IMPORT SYSTEM;
 CONST
     Buffer=0; History=8; Undo=16; Redo=20; Saved=24; Size=28;
     Caret=32; Anchor=36; Mark=48; Dirty=53; Utf8=55;
+    Top=40; Left=44; View=64;
+    Count=8; Row=12; Column=16; Goal=20;
     Header=40; Footer=4; NoMapping=-2;
     Capacity=320*1024; LogCapacity=2*Capacity+Header+Footer;
 
@@ -22,6 +24,16 @@ TYPE
     tList = RECORD data, cnt: INTEGER END;
     tBuffer = RECORD dataPtr, length, map: INTEGER END;
     tLine = RECORD data, length: INTEGER; utf8: BOOLEAN END;
+    tPoint = RECORD X,Y: INTEGER END;
+    tVector = RECORD size, data: INTEGER END;
+    tVectorItem = INTEGER;
+    tText = RECORD
+        tab, count, CurX: INTEGER;
+        cursor, scroll, textsize: tPoint;
+        LinesVector: tVector;
+        line: tLine;
+        extend: BOOLEAN
+    END;
 
 (* A packed span preserves both offsets across the SysV interface. *)
 PROCEDURE [systemv] SelectSpan* (tab: INTEGER): INTEGER;
@@ -74,12 +86,15 @@ BEGIN
     END
 END Transfer;
 
+(* Vector.ob07.in *)
+
 (* One replacement is the CEdit change-log guard. Undo and redo share
    a record with both text spans, both selections and the mapped bookmark. *)
 PROCEDURE Apply(tab, first, last, data, n: INTEGER);
 VAR buf, tail, cursor, bookmark: INTEGER;
 BEGIN
     SYSTEM.GET(tab+Buffer,buf);
+    SpliceRows(tab,first,last,data,n);
     tail := Get(tab+Size)-last;
     cursor := first+n;
     Transfer(buf+last,buf+cursor,tail);
@@ -441,11 +456,6 @@ BEGIN
     ELSIF cmd = 10 THEN
         SYSTEM.PUT32(tab+Caret,a);
         IF b = 0 THEN SYSTEM.PUT32(tab+Anchor,a) END
-    ELSIF cmd = 11 THEN
-        result := a;
-        WHILE (result < pos) & (result < line.length) &
-              isSpace(getChar(line,result)) DO INC(result) END;
-        IF result = pos THEN result := a END
     ELSIF (cmd >= 12) & (cmd <= 14) THEN
         result := EditKey(tab,line,cmd,a,b # 0)
     ELSIF (cmd = 15) OR (cmd = 16) THEN
@@ -456,6 +466,8 @@ BEGIN
     END
     RETURN result
 END EditDocument;
+
+(* Navigation.ob07.in *)
 
 PROCEDURE [systemv] EndDocument* (): INTEGER;
     RETURN 0

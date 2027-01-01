@@ -17,7 +17,7 @@ leaf=runpy.run_path(str(HERE/'generate-blocks.py'))
 
 
 def prepare(path,reference):
-    for source in ('Utils.ob07','Text.ob07','Search.ob07'):
+    for source in ('Utils.ob07','Text.ob07','Search.ob07','Lines.ob07'):
         local=HERE/'upstream'/source
         if reference and local.read_bytes()!=(reference/'programs/develop/cedit/SRC'/source).read_bytes():
             raise ValueError(f'Source differs from KolibriOS: {source}')
@@ -68,8 +68,58 @@ BEGIN
 END findNext;'''
     search=(HERE/'Search.ob07.in').read_text()
     search=search.replace('(* Search.find *)',find).replace('(* Text.findNext *)',choose)
+    # The original vector stores a tLine pointer. K64 stores a bounded
+    # byte offset in a 32-bit field, with a 64-bit pointer to the vector.
+    line_ops=[]
+    for name in ('setVectorItem','getVectorItem'):
+        op=proc('Lines',name).replace(name+'* (vector:',name+' (VAR vector:')
+        op=op.replace('ASSERT(vector # NIL);','').replace('SYSTEM.SIZE(tVectorItem)','4')
+        op=op.replace('SYSTEM.PUT(','SYSTEM.PUT32(').replace('SYSTEM.GET(','res := 0; SYSTEM.GET32(')
+        # ASSERT calls the OB07 runtime. Keep bounds checks inside the
+        # freestanding component, with no access outside the vector.
+        op=op.replace('ASSERT((0 <= idx) & (idx < vector.size));','IF (0 <= idx) & (idx < vector.size) THEN')
+        op=op.replace('4, item)', '4, item) END').replace('4, res)', '4, res) ELSE res := -1 END')
+        line_ops.append(op)
+    vector=(HERE/'Vector.ob07.in').read_text().replace('(* Lines.ob07 *)','\n\n'.join(line_ops))
+    # Reuse navigation policy verbatim where possible. Bind the global
+    # text size to the current canvas, and use a local tText descriptor.
+    def editor(name):
+        body=proc('Text',name).replace(name+'* (',name+' (',1)
+        return body.replace('(text: tText;', '(VAR text: tText;').replace('textsize.', 'text.textsize.')
+    get_line=editor('getLine2').replace(': tLine;',': tVectorItem;').replace('Lines.','')
+    get_line=get_line.replace('item := NIL','item := -1')
+    set_pos=editor('SetPos')
+    visible=set_pos[set_pos.index('IF text.scroll.Y'):set_pos.index('IF (text.select.Y')]
+    visible='PROCEDURE Visible(VAR text: tText);\nBEGIN\n    '+visible.replace('cursor.', 'text.cursor.')+'END Visible;'
+    goto=editor('goto').replace('resetSelect(text);','text.extend := FALSE;')
+    # The caller subtracts the client gutter and the top toolbar. The
+    # 8x18 grid comes from the same UI that renders these rows.
+    mouse=editor('mouse').replace('DEC(x, padding.left);','').replace('DEC(y, padding.top);','')
+    mouse=mouse.replace('charWidth','8').replace('y DIV charHeight','GridOffset(y,18)')
+    scroll=editor('searchScroll').replace('2 * text.textsize.Y DIV 3','GridOffset(2*text.textsize.Y,3)')
+    scroll=scroll.replace('text.textsize.Y DIV 3','GridOffset(text.textsize.Y,3)')
+    keys=editor('key')
+    home=keys[keys.index('|33:'):keys.index('|37:')]
+    home=home.replace('text.last(tLine).length','4*Capacity').replace('text.curLine.length','4*Capacity')
+    home=home.replace('leadingSpaces(text.curLine)','Indentation(text)')
+    key='''PROCEDURE key(VAR text: tText; code: INTEGER; ctrl: BOOLEAN);
+VAR n: INTEGER;
+BEGIN
+    IF code = 38 THEN UpDown(text,-1)
+    ELSIF code = 40 THEN UpDown(text,1)
+    ELSE
+        CASE code OF
+        '''+home+'''    ELSE
+        END
+    END
+END key;'''
+    navigation=(HERE/'Navigation.ob07.in').read_text()
+    for name,body in [('getLine2',get_line),('visible',visible),('UpDown',editor('UpDown')),
+                      ('searchScroll',scroll),('goto',goto),('mouse',mouse),('key',key)]:
+        navigation=navigation.replace('(* Text.'+name+' *)',body)
     text=(HERE/'Document.ob07.in').read_text().replace('(* Text.leadingSpaces *)',spaces)
     text=text.replace('(* Search.ob07.in *)',search)
+    text=text.replace('(* Vector.ob07.in *)',vector).replace('(* Navigation.ob07.in *)',navigation)
     path.write_text(text.replace('(* Utils.ob07 *)',utils).replace('(* Text.getWordPos *)',word))
 
 
@@ -101,23 +151,27 @@ def generate(work,args):
         data=output.read_bytes()
     else:
         data=guest(work,source,args.bin_dir)
-    entries={b'EditDocument':None,b'SearchDocument':None}
+    exports={b'EditDocument':'cedit_document', b'SearchDocument':'cedit_search',
+             b'NavigateDocument':'cedit_navigate'}
+    entries=dict.fromkeys(exports)
     code=leaf['extract'](data,b'SelectSpan',b'EndDocument',entries)
     # CI can verify a checked-in include by assembling it directly. The
-    # three trailing dwords are private to this check, outside the app.
-    text=(HERE/'document-core.inc').read_text() if args.verify else leaf['render'](code,entries[b'EditDocument'],entries[b'SearchDocument'])
+    # trailing dwords are private to this check, outside the app.
+    text=(HERE/'document-core.inc').read_text() if args.verify else leaf['render'](code,entries,exports)
     asm=work/'core.asm'
     binary=work/'core.bin'
-    asm.write_text('use64\norg 0\n'+text+'\ndd cedit_span,cedit_document,cedit_search\n')
+    labels=['cedit_span',*exports.values()]
+    markers=struct.Struct('<'+'I'*len(labels))
+    asm.write_text('use64\norg 0\n'+text+'\ndd '+','.join(labels)+'\n')
     fork=Path(os.environ.get('FASM2_DIR',ROOT.parent/'fasm2')).resolve()
     fasm=os.environ.get('FASMG',fork/'build/fasm2-bootstrap/fasmg-macos-x64')
     subprocess.run([fasm,"-iInclude 'fasm2.inc'",asm,binary],
                    env=dict(os.environ,INCLUDE=str(fork/'include')),check=True)
     assembled=binary.read_bytes()
-    if assembled[:-12]!=code:
+    if assembled[:-markers.size]!=code:
         raise ValueError('fasm2 did not reproduce the complete OB07 document core')
-    offsets=struct.unpack_from('<III',assembled,-12)
-    if offsets!=(0,entries[b'EditDocument'],entries[b'SearchDocument']):
+    offsets=markers.unpack_from(assembled,-markers.size)
+    if offsets!=(0,*entries.values()):
         raise ValueError('fasm2 and OB07 disagree on the document entry offsets')
     if args.image:
         image=args.image.read_bytes()

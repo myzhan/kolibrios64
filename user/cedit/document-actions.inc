@@ -51,7 +51,7 @@ select_span:
         ret
 
 ; EAX..EDX is replaced by ECX bytes at RSI. Undo/redo, case changes and
-; ordinary edits only refresh the sparse line index on a successful commit.
+; ordinary edits splice the line vector inside the same OB07 commit.
 replace_range:
         mov     r8,rsi
         mov     r9d,ecx
@@ -65,7 +65,7 @@ replace_range:
         js      .full
         mov     dword [goal_col],-1
         mov     qword [status],0
-        jmp     index_document
+        ret
 .full:
         lea     rax,[full_text]
         mov     [status],rax
@@ -101,11 +101,6 @@ select_word:
         mov     dword [goal_col],-1
         mov     esi,7
         jmp     document_action
-move_home:
-        mov     eax,[row]
-        call    line_start
-        mov     edx,eax
-        mov     esi,11
 document_move:
         call    document_action
         jmp     move_to
@@ -212,10 +207,10 @@ search_command:
         call    format_decimal
         lea     rax,[search_message]
         mov     [status],rax
-        ret
+        jmp     show_match
 .changed:
         cmp     ebx,2
-        jne     index_document
+        jne     .out
         lea     rdi,[search_message]
         mov     rdx,'Replaced'
         mov     [rdi],rdx
@@ -224,7 +219,7 @@ search_command:
         call    format_decimal
         lea     rax,[search_message]
         mov     [status],rax
-        jmp     index_document
+        ret
 .missing:
         lea     rax,[not_found]
         jmp     .message
@@ -332,3 +327,68 @@ search_paste:
 replace_encoding_error db 'Replacement not available in CP866.',0
 search_memory_error db 'Not enough memory for search.',0
 paste_search_error db 'Paste one line of up to 127 UTF-8 bytes.',0
+
+; One active, dense vector of line start offsets. Navigation and edits
+; share the same descriptor, so only activation needs a complete scan.
+assert t_top = 40 & t_left = 44 & t_view = 64
+assert line_count = line_vector+8 & row = line_vector+12
+assert column = line_vector+16 & goal_col = line_vector+20
+assert VISIBLE_COLS > 0 & VISIBLE_ROWS > 0
+index_document:
+        xor     esi,esi
+        lea     rdx,[line_vector]
+        jmp     navigate_document
+locate_cursor:
+        mov     rbp,[active]
+        mov     esi,1
+        jmp     navigate_document
+line_start:
+        mov     edx,eax
+        mov     esi,2
+        jmp     navigate_document
+mouse_document:
+        mov     edx,edi
+        mov     ecx,esi
+        mov     esi,3
+        jmp     navigate_document
+goto_document:
+        mov     rdx,rsi
+        mov     esi,4
+        call    navigate_document
+        test    eax,eax
+        jz      .invalid
+        mov     qword [status],0
+        ret
+.invalid:
+        lea     rax,[row_error]
+        mov     [status],rax
+        ret
+row_error db 'Line outside document.',0
+show_match:
+        mov     esi,5
+        jmp     navigate_document
+page_up:
+        mov     esi,33
+        jmp     navigate_document
+page_down:
+        mov     esi,34
+        jmp     navigate_document
+doc_end:
+move_end:
+        mov     esi,35
+        jmp     navigate_document
+doc_home:
+move_home:
+        mov     esi,36
+        jmp     navigate_document
+move_up:
+        mov     esi,38
+        jmp     navigate_document
+move_down:
+        mov     esi,40
+navigate_document:
+        mov     rdi,rbp
+        mov     r8d,[mods]
+        mov     r9d,(VISIBLE_ROWS shl 16) or VISIBLE_COLS
+        document_call cedit_navigate
+        ret

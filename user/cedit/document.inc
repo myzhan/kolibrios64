@@ -239,11 +239,10 @@ end if
         mov     [status], rax
         ret
 
-; Index every 64th logical line, including empty final lines.
-index_document:
 if defined TEXTEDIT
+; T_EDIT indexes every 64th logical line, including empty final lines.
+index_document:
         mov     byte [te_dirty],1
-end if
         mov     rsi, [rbp+t_buf]
         mov     rdi, rsi
         mov     ecx, [rbp+t_len]
@@ -298,6 +297,8 @@ line_start:
         mov     eax, [rbp+t_len]
         ret
 
+end if
+; Renderer step. Document navigation has its own OB07 scalar walker.
 ; EAX byte offset -> next scalar and next tab-expanded column in EDX.
 step_char:
         mov     r8, [rbp+t_buf]
@@ -321,6 +322,7 @@ step_char:
 .out:
         ret
 
+if defined TEXTEDIT
 ; Current byte offset to logical line and display column, then scroll into view.
 locate_cursor:
         mov     rbp, [active]
@@ -404,7 +406,6 @@ at_column:
         ret
 
 ; T_EDIT retains its original 32-byte change log and edit routines.
-if defined TEXTEDIT
 select_span:
         mov     eax, [rbp+t_pos]
         mov     edx, [rbp+t_anchor]
