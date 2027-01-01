@@ -43,7 +43,8 @@ def stop_qemu(proc):
         return
     proc.terminate()
     try:
-        proc.wait(timeout=10)
+        # Allow time for the block backend to flush under shared CI load.
+        proc.wait(timeout=30)
     except subprocess.TimeoutExpired:
         proc.kill()
         proc.wait(timeout=5)
