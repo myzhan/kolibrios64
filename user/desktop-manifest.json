@@ -1152,6 +1152,7 @@
     "/KOLIBRIOS/DEVELOP/TCC/SAMPLES/FILE_IO.C": "user/ktcc/file_io.c",
     "/KOLIBRIOS/DEVELOP/TCC/SAMPLES/CONSOLEIO.C": "user/ktcc/consoleio.c",
     "/KOLIBRIOS/DEVELOP/TCC/SAMPLES/MATH_TEST.C": "user/ktcc/math_test.c",
+    "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/LOCALE.H": "user/ktcc/include/locale.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/LIMITS.H": "user/ktcc/include/limits.h",
     "/KOLIBRIOS/DEVELOP/TCC/SAMPLES/LIBC_TEST.C": "user/ktcc/libc_test.c",
     "/KOLIBRIOS/DEVELOP/TCC/SAMPLES/STDIO_TEST.C": "user/ktcc/stdio_test.c",

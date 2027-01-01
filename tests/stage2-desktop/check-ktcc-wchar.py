@@ -21,6 +21,7 @@ mbsrtowcs wcsrtombs mblen mbtowc wctomb mbstowcs wcstombs'''.split())
 
 
 UNITS = {
+    'locale.o': {'setlocale','localeconv'},
     'widetime.o': {'wcsftime'},
     'widescan.o': set('fwscanf wscanf swscanf vfwscanf vwscanf vswscanf'.split()),
     'wideprint.o': set('fwprintf wprintf swprintf vfwprintf vwprintf vswprintf'.split()),
@@ -188,13 +189,13 @@ int main(void) {
     table = symbols(obj)
     used = {n for n,(_,section,_,_) in table.items() if not section}
     expected = set.union(*UNITS.values())
-    assert len(expected)==92 and expected <= used, expected-used
+    assert len(expected)==94 and expected <= used, expected-used
     for wrapper in ('wcstoimax', 'wcstoumax'):
         bind,section,_,_ = table[wrapper]
         assert bind==0 and section, (wrapper,table[wrapper])
     print('PASS 3600 Gregorian cycle samples, ISO weeks, ordinal days and signed UTC timestamps in both link modes')
-    print('PASS 92 runtime symbols, 2 local intmax helpers and standalone wcstod, swprintf, swscanf and wcsftime dependencies')
-    print('PASS all 94 wide and UTF-8 calls, automatic CRT, libc.a, guest-built KTCC and libtcc')
+    print('PASS 94 runtime symbols, 2 local intmax helpers and standalone wcstod, swprintf, swscanf and wcsftime dependencies')
+    print('PASS all 96 locale, wide and UTF-8 calls, automatic CRT, libc.a, guest-built KTCC and libtcc')
     print('PASS byte-identical AMD64 objects, invalid literal diagnostics and output preservation')
 
 

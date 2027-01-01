@@ -1797,9 +1797,9 @@ int main(void) {
 }
 ```
 
-The SDK installs 98 original newlib C sources and six headers under
-`/kolibrios/develop/tcc/newlib`. KTCC and libtcc compile ten runtime
-units on demand. The same units in `libc.a` export 92 functions.
+The SDK installs 99 original newlib C sources and seven headers under
+`/kolibrios/develop/tcc/newlib`. KTCC and libtcc compile eleven runtime
+units on demand. The same units in `libc.a` export 94 functions.
 
 | Member | Functions | Header and purpose |
 | --- | ---: | --- |
@@ -1812,7 +1812,24 @@ units on demand. The same units in `libc.a` export 92 functions.
 | `widestdio.o` | 10 | `<wchar.h>` stream orientation, scalar and line I/O |
 | `wideprint.o` | 6 | `<wchar.h>` formatted stream and string output, including `va_list` forms |
 | `widescan.o` | 6 | `<wchar.h>` formatted stream and string input, including `va_list` forms |
+| `locale.o` | 2 | `<locale.h>` category selection and numeric conventions |
 | `widetime.o` | 1 | `<wchar.h>` calendar formatting with `wcsftime` |
+
+Use `setlocale(LC_ALL, NULL)` to query the current categories. They start
+in `C`. The empty name selects `C.UTF-8`, the fixed K64 default in the
+absence of environment variables. `POSIX` maps to `C` and `C.utf8` maps
+to `C.UTF-8`. Both use UTF-8 at the byte interface and C conventions for
+sorting, numeric fields, monetary fields and calendar names. K64 has no
+regional locale files. `localeconv()` returns a period for the decimal
+point, empty grouping and currency strings, and `CHAR_MAX` for unspecified
+monetary parameters.
+
+The six categories can be changed independently. Copy the string from
+`setlocale(LC_ALL, NULL)` before changing settings to restore it later
+with `setlocale(LC_ALL, saved)`. When categories differ the string uses
+newlib's slash-separated form. An unsupported selection returns NULL
+and leaves every category unchanged. Locale state and the query buffer
+are process-wide. Synchronize concurrent queries and updates.
 
 Use `wcsftime` with a `struct tm` from `<time.h>` to combine wide text
 with dates and times. The buffer capacity counts wide characters including

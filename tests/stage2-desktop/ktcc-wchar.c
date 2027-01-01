@@ -7,6 +7,7 @@
 #include <string.h>
 #include <errno.h>
 #include <time.h>
+#include <locale.h>
 
 #define CHECK(x) do { if (!(x)) { printf("wide failure %d\n",__LINE__); return 1; } } while (0)
 static const wchar_t text[] = L"Aé中🚀";
@@ -351,6 +352,42 @@ static int scanned(void) {
     return 0;
 }
 
+static int locales(void) {
+    struct lconv *l=localeconv();
+    CHECK(l && sizeof(*l)==96 && !strcmp(l->decimal_point,"."));
+    CHECK(!*l->thousands_sep && !*l->grouping && !*l->int_curr_symbol && !*l->currency_symbol);
+    CHECK(!*l->mon_decimal_point && !*l->mon_thousands_sep && !*l->mon_grouping);
+    CHECK(!*l->positive_sign && !*l->negative_sign);
+    CHECK(l->int_frac_digits==CHAR_MAX && l->frac_digits==CHAR_MAX);
+    CHECK(l->p_cs_precedes==CHAR_MAX && l->p_sep_by_space==CHAR_MAX && l->p_sign_posn==CHAR_MAX);
+    CHECK(l->n_cs_precedes==CHAR_MAX && l->n_sep_by_space==CHAR_MAX && l->n_sign_posn==CHAR_MAX);
+    CHECK(l->int_p_cs_precedes==CHAR_MAX && l->int_p_sep_by_space==CHAR_MAX && l->int_p_sign_posn==CHAR_MAX);
+    CHECK(l->int_n_cs_precedes==CHAR_MAX && l->int_n_sep_by_space==CHAR_MAX && l->int_n_sign_posn==CHAR_MAX);
+    CHECK(!strcmp(setlocale(LC_ALL,NULL),"C"));
+    CHECK(!strcmp(setlocale(LC_CTYPE,"C.utf8"),"C.UTF-8"));
+    CHECK(!strcmp(setlocale(LC_TIME,""),"C.UTF-8"));
+    char saved[128];
+    strcpy(saved,setlocale(LC_ALL,NULL));
+    CHECK(!strcmp(saved,"C/C.UTF-8/C/C/C.UTF-8/C"));
+    CHECK(!strcmp(setlocale(LC_ALL,"POSIX"),"C"));
+    CHECK(!strcmp(setlocale(LC_ALL,saved),saved));
+    CHECK(!strcmp(setlocale(LC_NUMERIC,NULL),"C"));
+    strcpy(saved,setlocale(LC_ALL,NULL));
+    const char *invalid[]={"C.UTF-8/C/C/unsupported/C/C","/C","C//C","C/C/","C/C/C/C/C/C/C",
+                           "C/0123456789012345678901234567890123"};
+    for (int i=0;i<6;++i) {
+        errno=0;
+        CHECK(!setlocale(LC_ALL,invalid[i]) && errno==EINVAL);
+        CHECK(!strcmp(setlocale(LC_ALL,NULL),saved));
+    }
+    CHECK(!setlocale(-1,"C") && !setlocale(LC_MESSAGES+1,NULL));
+    CHECK(!strcmp(setlocale(LC_ALL,""),"C.UTF-8"));
+    CHECK(!strcmp(setlocale(LC_MESSAGES,NULL),"C.UTF-8"));
+    CHECK(!strcmp(setlocale(LC_ALL,"C"),"C"));
+    CHECK(MB_CUR_MAX==4 && mblen("中",3)==3 && localeconv()==l);
+    return 0;
+}
+
 static int dates(void) {
     wchar_t buf[128], small[16];
     struct tm t;
@@ -399,7 +436,7 @@ static int dates(void) {
 }
 
 int main(void) {
-    if (dates() || strings() || convert() || errors() || classes() || numbers() || streams() || formatted() || scanned()) return 1;
+    if (locales() || dates() || strings() || convert() || errors() || classes() || numbers() || streams() || formatted() || scanned()) return 1;
     puts("wide UTF-8 OK");
     if (freopen("/oututf","w",stdout)!=stdout || putwchar(L'🚀')!=L'🚀' ||
         wprintf(L"%ls%d",L"结果",42)!=4 || format_file(NULL,L" %s","中")!=2 ||

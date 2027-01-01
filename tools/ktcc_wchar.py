@@ -1,4 +1,4 @@
-"""Build K64 wide-character units from the KolibriOS newlib C sources."""
+"""Build K64 locale and wide-character units from the KolibriOS newlib C sources."""
 from pathlib import Path
 import re
 
@@ -20,14 +20,17 @@ STREAMS = 'fwide fgetwc getwc getwchar fputwc putwc putwchar ungetwc fgetws fput
 PRINT = 'vfwprintf vswprintf swprintf fwprintf vwprintf wprintf'.split()
 SCAN = 'vfwscanf vswscanf swscanf fwscanf vwscanf wscanf'.split()
 SOURCES = {
+    'locale': ['locale'],
     'time': ['strftime', 'timelocal'],
     'stdio': STREAMS + PRINT + SCAN,
     'string': STRINGS + CASE + WIDTH,
     'stdlib': CONVERSIONS + INTEGERS + FLOATS,
     'ctype': CTYPE,
 }
-HEADERS = ['time/local.h', 'time/timelocal.h', 'ctype/local.h', 'ctype/utf8alpha.h', 'ctype/utf8print.h', 'include/wctype.h']
+HEADERS = ['time/local.h', 'time/timelocal.h', 'ctype/local.h', 'ctype/utf8alpha.h',
+           'ctype/utf8print.h', 'include/wctype.h', 'include/locale.h']
 EXPORTS = {
+    'locale': ['setlocale', 'localeconv'],
     'widetime': ['wcsftime'],
     'widescan': SCAN,
     'wideprint': PRINT,
@@ -103,6 +106,53 @@ def change(text, old, new):
     if text.count(old) != 1:
         raise ValueError('Unexpected newlib or TinyCC source at '+repr(old))
     return text.replace(old, new)
+
+
+def locale_header(text):
+    """Use the original category numbers and lconv field order."""
+    return ('''/* Derived from newlib/include/locale.h for the K64 C runtime. */
+#ifndef K64_LOCALE_H
+#define K64_LOCALE_H
+#include <stddef.h>
+
+''' + text[text.index('#define LC_ALL'):text.index('_BEGIN_STD_C')]
+            + text[text.index('struct lconv'):text.index('#ifndef _REENT_ONLY')]
+            + '''char *setlocale(int, const char *);
+struct lconv *localeconv(void);
+#endif
+''')
+
+
+def locale_unit(raw, app):
+    """Reuse newlib's category selection, composite names and rollback."""
+    header = locale_header(raw('include/locale.h'))
+    if header != (app/'include/locale.h').read_text():
+        raise ValueError('Stale K64 locale.h')
+    text = raw('locale/locale.c')
+    start = text.index('#define _LC_LAST')
+    table = text.index('static\nstruct lconv lconv')
+    # RTC, numeric formatting and collation have a fixed C policy. The
+    # byte interface always accepts UTF-8 and there is no environment.
+    body = (text[start:text.index('#ifdef __CYGWIN__',start)]
+            + text[table:text.index('#ifdef _MB_CAPABLE',table)]
+            + text[text.index('static char current_categories'):text.index('#endif /* _MB_CAPABLE */')])
+    start = text.index('char *\n_DEFUN(_setlocale_r')
+    end = text.index('#endif /* _MB_CAPABLE */', text.index('static char *\ncurrentlocale()',start))
+    body += text[start:end] + '#endif\n'
+    body = body.replace('p->_errno', 'errno')
+    body = change(body, 'strlcpy (new_categories[i], locale, len + 1);',
+                  'memcpy(new_categories[i], locale, len); new_categories[i][len]=0;')
+    body = change(body, 'if (i == _LC_LAST)\n\t\tbreak;', 'if (i == _LC_LAST) { errno=EINVAL; return NULL; }')
+    # A saved composite name has one nonempty field per category.
+    body = change(body, "for (i = 1; r[1] == '/'; ++r)\n\t    ;", "i = 1;")
+    body = change(body, "while (*r == '/')\n\t\tr++;",
+                  "if (*r && (!r[1] || r[1]=='/')) { errno=EINVAL; return NULL; }\n              if (*r) r++;")
+    body += (app/'newlib/locale-k64.h').read_text()
+    body += text[text.index('struct lconv *\n_DEFUN(_localeconv_r'):]
+    body = body.replace('_DEFUN_VOID(localeconv)', 'localeconv(void)')
+    body = body.replace('char *\n_DEFUN(_setlocale_r', 'static char *\n_DEFUN(_setlocale_r')
+    body = body.replace('struct lconv *\n_DEFUN(_localeconv_r', 'static struct lconv *\n_DEFUN(_localeconv_r')
+    return header + body
 
 
 def time_unit(raw):
@@ -484,6 +534,9 @@ def build(app, source):
     variadic = compact((app/'include/stdarg.h').read_text())
     fp_input = (app/'strntold.c').read_text().split('static int fp_peek(')[0]
     return {
+        'locale': (common + compact((app/'include/string.h').read_text())
+                   + compact((app/'include/limits.h').read_text().split('#define INT_MAX')[0]+'#endif')
+                   + compact(locale_unit(raw,app))),
         'widetime': (variadic + classified + limits + compact((app/'include/time.h').read_text())
                      + compact(time_unit(raw))),
         'widescan': (variadic + classified + limits + file_type + flags + compact(fp_input)

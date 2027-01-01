@@ -102,6 +102,8 @@ jobs:
             /programs/develop/libraries/menuetlibc/src/libc/ansi/stdlib/malloc.c
             /contrib/sdk/sources/newlib/libc/ctype/
             /contrib/sdk/sources/newlib/libc/include/wctype.h
+            /contrib/sdk/sources/newlib/libc/include/locale.h
+            /contrib/sdk/sources/newlib/libc/locale/locale.c
             /contrib/sdk/sources/newlib/libc/time/
             /contrib/sdk/sources/newlib/libc/stdio/
             /contrib/sdk/sources/newlib/libc/string/
