@@ -531,9 +531,21 @@ def check_code(payload, entry, seen, generated):
                             '(* Scroll.setValue *)', '(* Scroll.setPos *)', '(* Text.scroll *)',
                             '(* CEdit.MouseEvent wheel *)', 'ScrollDocument* ('))):
             raise ValueError(f'{entry}: missing CEdit scrollbar or viewport handling')
+        context = entry.with_name('Context.ob07.in').read_text()
+        context_actions = entry.with_name('context-actions.inc')
+        if (context_actions not in seen or '(* Context.ob07.in *)' not in source
+                or not (entry.parent/'upstream/Menu.ob07').is_file()
+                or not all(marker in context for marker in
+                           ('(* CEdit.CreateContextMenu *)', '(* CEdit.ShowMenu enabled *)',
+                            '(* CEdit.ShowMenu position *)', '(* CEdit.ClickMenu *)',
+                            '(* Menu.create *)', '(* Menu.window keys *)', 'ContextDocument* ('))
+                or not all(marker in context_actions.read_text() for marker in
+                           ('paint_context:', "include 'context-items.inc'"))):
+            raise ValueError(f'{entry}: missing CEdit context menu or commands')
+        callers = {'cedit_scroll': scroll_actions, 'cedit_context': context_actions}
         for symbol in ('cedit_span', 'cedit_document', 'cedit_search', 'cedit_navigate',
-                       'cedit_codec', 'cedit_tabs', 'cedit_scroll'):
-            caller = scroll_actions if symbol == 'cedit_scroll' else actions
+                       'cedit_codec', 'cedit_tabs', *callers):
+            caller = callers.get(symbol, actions)
             if (not re.search(rf'(?m)^{symbol}(?:\s*=|:)', core.read_text())
                     or not re.search(rf'(?m)^\s*document_call\s+{symbol}\b', caller.read_text())):
                 raise ValueError(f'{entry}: missing Oberon callback {symbol}')
