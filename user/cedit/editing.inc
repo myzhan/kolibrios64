@@ -1,5 +1,6 @@
 ; RBP active tab, EAX..EDX replacement extent, RSI input and ECX byte length.
 ; Callers pass stable input outside the edited document.
+if defined TEXTEDIT
 replace_range:
         mov     r12d, eax
         mov     r13d, edx
@@ -60,6 +61,7 @@ replace_range:
 .out:
         ret
 
+end if
 edit_key:
 if defined TEXTEDIT
         cmp     dl,0x3b
@@ -132,6 +134,7 @@ insert_text:
         jmp     replace_range
 ignore_key:
         ret
+if defined TEXTEDIT
 enter_newline:
         mov     byte [key_input], 10
         mov     ecx, 1
@@ -159,6 +162,7 @@ enter_newline:
         inc     ecx
         jmp     .next
 
+end if
 control_key:
 if ~ defined TEXTEDIT
         cmp     dl, 0x48
@@ -218,10 +222,12 @@ end if
         je      doc_end
         ret
 
+if defined TEXTEDIT
 move_home:
         mov     eax, [row]
         call    line_start
         jmp     move_to
+end if
 move_end:
         mov     eax, [row]
         inc     eax
@@ -242,13 +248,16 @@ move_left:
         mov     eax, [rbp+t_pos]
         call    previous_char
         jmp     move_to
+if defined TEXTEDIT
 move_right:
         mov     eax, [rbp+t_pos]
         cmp     eax, [rbp+t_len]
         jae     move_to
         call    step_char
+end if
 move_to:
         mov     dword [goal_col], -1
+if defined TEXTEDIT
 set_position:
         mov     [rbp+t_pos], eax
         test    byte [mods], 3
@@ -269,6 +278,9 @@ previous_char:
         je      previous_char
 .out:
         ret
+else
+        jmp     set_position
+end if
 move_up:
         mov     ecx, -1
         jmp     vertical
@@ -295,6 +307,7 @@ vertical:
         mov     [goal_col], edi
         call    at_column
         jmp     set_position
+if defined TEXTEDIT
 erase_back:
         call    select_span
         cmp     eax, edx
@@ -311,15 +324,18 @@ erase_forward:
         call    step_char
         mov     edx, eax
         mov     eax, [rbp+t_pos]
+end if
 delete_range:
         xor     ecx, ecx
         jmp     replace_range
 
+if defined TEXTEDIT
 select_all:
         mov     dword [rbp+t_anchor], 0
         mov     eax, [rbp+t_len]
         mov     [rbp+t_pos], eax
         ret
+end if
 copy_selection:
         call    select_span
         sub     edx, eax
@@ -434,6 +450,7 @@ goto_bookmark:
         test    eax, eax
         jns     move_to
         ret
+if defined TEXTEDIT
 word_left:
         call    left_word_position
         jmp     move_to
@@ -565,3 +582,4 @@ duplicate_line:
 delete_line:
         call    line_range
         jmp     delete_range
+end if

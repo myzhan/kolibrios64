@@ -403,6 +403,8 @@ at_column:
 .out:
         ret
 
+; T_EDIT retains its original 32-byte change log and edit routines.
+if defined TEXTEDIT
 select_span:
         mov     eax, [rbp+t_pos]
         mov     edx, [rbp+t_anchor]
@@ -469,13 +471,6 @@ record_edit:
         lea     eax, [r12+r15]
         mov     [rdi+24], eax
         mov     [rdi+28], eax
-if ~ defined TEXTEDIT
-        ; Only block operations have a bookmark mapping for the replaced
-        ; span. Ordinary edits continue to use replace_range.raw's shift.
-        mov     eax, [rbp+t_bookmark]
-        mov     [rdi+32], eax
-        mov     dword [rdi+36], -2
-end if
         add     rdi, HISTORY_HEADER
         mov     ecx, r8d
         mov     rsi, [rbp+t_buf]
@@ -503,10 +498,6 @@ swap_history:
         mov     r15d, [rdi+8]
         lea     r14, [rdi+HISTORY_HEADER]
         mov     r10, [rdi+16]
-if ~ defined TEXTEDIT
-        mov     r11d, [rdi+36]
-        mov     edx, [rdi+32]
-end if
         jmp     .apply
 .redo:
         cmp     ecx, [rbp+t_redo_end]
@@ -518,34 +509,17 @@ end if
         mov     r15d, [rdi+12]
         lea     r14, [rdi+r13+HISTORY_HEADER]
         mov     r10, [rdi+24]
-if ~ defined TEXTEDIT
-        mov     r11d, [rdi+32]
-        mov     edx, [rdi+36]
-end if
 .apply:
         add     r13d, r12d
         mov     ebx, [rbp+t_len]
         sub     ebx, r13d
-if ~ defined TEXTEDIT
-        ; A bookmark set manually since the edit takes precedence.
-        cmp     r11d, [rbp+t_bookmark]
-        mov     r11d, -2
-        cmove   r11d, edx
-        push    r11
-end if
         push    r10
         call    replace_range.raw
         pop     r10
-if ~ defined TEXTEDIT
-        pop     r11
-        cmp     r11d, -2
-        je      .position
-        mov     [rbp+t_bookmark], r11d
-.position:
-end if
         mov     qword [rbp+t_pos], r10
         mov     eax, [rbp+t_undo]
         cmp     eax, [rbp+t_saved]
         setne   byte [rbp+t_dirty]
 .out:
         ret
+end if

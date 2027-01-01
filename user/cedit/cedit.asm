@@ -327,6 +327,10 @@ exit_app:
         syscall
 
 include '../common/docpack-ipc.inc'
+if ~ defined TEXTEDIT
+include 'document-core.inc'
+include 'document-actions.inc'
+end if
 include 'document.inc'
 include 'editing.inc'
 if ~ defined TEXTEDIT

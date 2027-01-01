@@ -1,0 +1,438 @@
+(*
+    CEdit 1.1 native document operations, derived from Text.ob07 and Utils.ob07.
+    Copyright 2021-2023 Anton Krotov
+    SPDX-License-Identifier: GPL-3.0-or-later
+
+    K64 keeps a normalized LF stream per tab, rather than the original
+    list of mutable WCHAR rows. Positions are offsets in this stream.
+    Tab descriptors contain two 64-bit pointers and fixed-width offsets.
+    No storage is allocated by the module. The UI supplies a scratch buffer.
+*)
+MODULE Document;
+IMPORT SYSTEM;
+
+CONST
+    Buffer=0; History=8; Undo=16; Redo=20; Saved=24; Size=28;
+    Caret=32; Anchor=36; Mark=48; Dirty=53; Utf8=55;
+    Header=40; Footer=4; NoMapping=-2;
+    Capacity=320*1024; LogCapacity=2*Capacity+Header+Footer;
+
+TYPE
+    tLine = RECORD data, length: INTEGER; utf8: BOOLEAN END;
+
+(* A packed span preserves both offsets across the SysV interface. *)
+PROCEDURE [systemv] SelectSpan* (tab: INTEGER): INTEGER;
+VAR a,b: INTEGER;
+BEGIN
+    a := 0; b := 0;
+    SYSTEM.GET32(tab+Caret, a);
+    SYSTEM.GET32(tab+Anchor, b)
+    RETURN MIN(a,b) + LSL(MAX(a,b),32)
+END SelectSpan;
+
+PROCEDURE Get(p: INTEGER): INTEGER;
+VAR x: INTEGER;
+BEGIN
+    x := 0;
+    SYSTEM.GET32(p,x);
+    IF x >= 80000000H THEN DEC(x,100000000H) END
+    RETURN x
+END Get;
+
+PROCEDURE Byte(p: INTEGER): BYTE;
+VAR c: BYTE;
+BEGIN
+    SYSTEM.GET(p,c)
+    RETURN c
+END Byte;
+
+(* memmove with explicit direction. Both ends may have arbitrary alignment. *)
+PROCEDURE Transfer(src, dst, n: INTEGER);
+VAR q: INTEGER; c: BYTE;
+BEGIN
+    IF (dst > src) & (dst < src+n) THEN
+        WHILE n >= 8 DO
+            DEC(n,8);
+            SYSTEM.GET(src+n,q); SYSTEM.PUT(dst+n,q)
+        END;
+        WHILE n > 0 DO
+            DEC(n);
+            SYSTEM.GET(src+n,c); SYSTEM.PUT(dst+n,c)
+        END
+    ELSIF dst # src THEN
+        WHILE n >= 8 DO
+            SYSTEM.GET(src,q); SYSTEM.PUT(dst,q);
+            INC(src,8); INC(dst,8); DEC(n,8)
+        END;
+        WHILE n > 0 DO
+            SYSTEM.GET(src,c); SYSTEM.PUT(dst,c);
+            INC(src); INC(dst); DEC(n)
+        END
+    END
+END Transfer;
+
+(* One replacement is the CEdit change-log guard. Undo and redo share
+   a record with both text spans, both selections and the mapped bookmark. *)
+PROCEDURE Apply(tab, first, last, data, n: INTEGER);
+VAR buf, tail, cursor, bookmark: INTEGER;
+BEGIN
+    SYSTEM.GET(tab+Buffer,buf);
+    tail := Get(tab+Size)-last;
+    cursor := first+n;
+    Transfer(buf+last,buf+cursor,tail);
+    Transfer(data,buf+first,n);
+    SYSTEM.PUT32(tab+Size,cursor+tail);
+    SYSTEM.PUT32(tab+Caret,cursor);
+    SYSTEM.PUT32(tab+Anchor,cursor);
+    bookmark := Get(tab+Mark);
+    IF bookmark >= first THEN
+        SYSTEM.PUT32(tab+Mark,cursor + MAX(0,bookmark-last))
+    END;
+    SYSTEM.PUT8(tab+Dirty,1)
+END Apply;
+
+PROCEDURE Replace(tab, first, last, data, n: INTEGER): INTEGER;
+VAR length, log, doc, saved, used, removed, total, evicted, p, status: INTEGER;
+BEGIN
+    length := Get(tab+Size);
+    removed := last-first;
+    status := 0;
+    IF (first < 0) OR (removed < 0) OR (last > length) OR
+       (n < 0) OR (n > Capacity-length+removed) THEN
+        status := -1
+    ELSIF (n > 0) OR (removed > 0) THEN
+        SYSTEM.GET(tab+Buffer,doc);
+        SYSTEM.GET(tab+History,log);
+        saved := Get(tab+Saved);
+        used := Get(tab+Undo);
+        IF saved > used THEN saved := -1 END;
+        total := Header+removed+n+Footer;
+        evicted := 0;
+        WHILE used-evicted+total > LogCapacity DO
+            INC(evicted,Get(log+evicted))
+        END;
+        DEC(used,evicted);
+        IF evicted > 0 THEN
+            Transfer(log+evicted,log,used);
+            saved := MAX(-1,saved-evicted)
+        END;
+        p := log+used;
+        SYSTEM.PUT32(p,total);
+        SYSTEM.PUT32(p+4,first);
+        SYSTEM.PUT32(p+8,removed);
+        SYSTEM.PUT32(p+12,n);
+        SYSTEM.PUT32(p+16,Get(tab+Caret));
+        SYSTEM.PUT32(p+20,Get(tab+Anchor));
+        SYSTEM.PUT32(p+24,first+n);
+        SYSTEM.PUT32(p+28,first+n);
+        SYSTEM.PUT32(p+32,Get(tab+Mark));
+        SYSTEM.PUT32(p+36,NoMapping);
+        Transfer(doc+first,p+Header,removed);
+        Transfer(data,p+Header+removed,n);
+        SYSTEM.PUT32(p+total-Footer,total);
+        SYSTEM.PUT32(tab+Undo,used+total);
+        SYSTEM.PUT32(tab+Redo,used+total);
+        SYSTEM.PUT32(tab+Saved,saved);
+        Apply(tab,first,last,data,n);
+        status := 1
+    END
+    RETURN status
+END Replace;
+
+PROCEDURE Replay(tab: INTEGER; redo: BOOLEAN): INTEGER;
+VAR log, used, p, first, before, after, pair, old, new, bookmark, status: INTEGER;
+BEGIN
+    used := Get(tab+Undo);
+    status := 0;
+    IF (redo & (used < Get(tab+Redo))) OR (~redo & (used > 0)) THEN
+        SYSTEM.GET(tab+History,log);
+        IF ~redo THEN DEC(used,Get(log+used-Footer)) END;
+        p := log+used;
+        first := Get(p+4);
+        before := Get(p+8); after := Get(p+12);
+        bookmark := Get(tab+Mark);
+        IF redo THEN
+            Apply(tab,first,first+before,p+Header+before,after);
+            INC(used,Get(p));
+            pair := p+24; old := Get(p+32); new := Get(p+36)
+        ELSE
+            Apply(tab,first,first+after,p+Header,before);
+            pair := p+16; old := Get(p+36); new := Get(p+32)
+        END;
+        IF (old = bookmark) & (new # NoMapping) THEN SYSTEM.PUT32(tab+Mark,new) END;
+        SYSTEM.PUT32(tab+Caret,Get(pair));
+        SYSTEM.PUT32(tab+Anchor,Get(pair+4));
+        SYSTEM.PUT32(tab+Undo,used);
+        SYSTEM.PUT8(tab+Dirty,ORD(used # Get(tab+Saved)));
+        status := 1
+    END
+    RETURN status
+END Replay;
+
+(* Utils.ob07 *)
+
+PROCEDURE Advance(VAR line: tLine; pos: INTEGER): INTEGER;
+BEGIN
+    IF pos < line.length THEN
+        INC(pos);
+        IF line.utf8 THEN
+            WHILE (pos < line.length) & (Byte(line.data+pos) DIV 64 = 2) DO INC(pos) END
+        END
+    END
+    RETURN pos
+END Advance;
+
+PROCEDURE Previous(VAR line: tLine; pos: INTEGER): INTEGER;
+BEGIN
+    IF pos > 0 THEN
+        DEC(pos);
+        IF line.utf8 THEN
+            WHILE (pos > 0) & (Byte(line.data+pos) DIV 64 = 2) DO DEC(pos) END
+        END
+    END
+    RETURN pos
+END Previous;
+
+(* Only characters recognized by Utils.isLetter or isDigit can change.
+   Map the supported Cyrillic range to WCHAR. Keep all other bytes intact. *)
+PROCEDURE getChar(VAR line: tLine; pos: INTEGER): WCHAR;
+VAR c: INTEGER;
+BEGIN
+    c := 0;
+    IF (pos >= 0) & (pos < line.length) THEN
+        c := Byte(line.data+pos);
+        IF c >= 128 THEN
+            IF line.utf8 THEN
+                IF (c >= 0D0H) & (c <= 0D2H) & (pos+1 < line.length) &
+                   (Byte(line.data+pos+1) DIV 64 = 2) THEN
+                    c := (c-0C0H)*64+Byte(line.data+pos+1)-128
+                ELSE c := 0FFFDH END
+            ELSIF c < 0B0H THEN INC(c,390H)
+            ELSIF (c >= 0E0H) & (c < 0F0H) THEN INC(c,360H)
+            ELSIF c < 0F0H THEN c := 0FFFDH
+            ELSIF c <= 0F7H THEN
+                CASE c DIV 2 OF
+                |120: c := 401H + (c MOD 2)*80
+                |121: c := 404H + (c MOD 2)*80
+                |122: c := 407H + (c MOD 2)*80
+                ELSE c := 40EH + (c MOD 2)*80
+                END
+            ELSE c := 0FFFDH
+            END
+        END
+    END
+    RETURN WCHR(c)
+END getChar;
+
+PROCEDURE isSpace(c: WCHAR): BOOLEAN;
+    RETURN (c = 20X) OR (c = 9X)
+END isSpace;
+
+(* Text.leadingSpaces *)
+(* Text.getWordPos *)
+
+PROCEDURE WordLeft(VAR line: tLine; pos: INTEGER): INTEGER;
+VAR i, first: INTEGER;
+BEGIN
+    first := 0;
+    IF pos > 0 THEN
+        first := pos-1;
+        IF Byte(line.data+first) # 10 THEN
+            WHILE (first > 0) & (Byte(line.data+first-1) # 10) DO DEC(first) END;
+            i := first;
+            REPEAT
+                first := i;
+                i := getWordPos(line,i)
+            UNTIL i >= pos
+        END
+    END
+    RETURN first
+END WordLeft;
+
+PROCEDURE WordSelect(tab: INTEGER; VAR line: tLine; pos: INTEGER);
+VAR x1,x2: INTEGER;
+BEGIN
+    x1 := pos; x2 := pos;
+    IF (pos < line.length) & isWordChar(getChar(line,pos)) THEN
+        x2 := getWordPos(line,pos)
+    ELSE
+        WHILE (x1 > 0) & (Byte(line.data+x1-1) # 10) &
+              ~isWordChar(getChar(line,Previous(line,x1))) DO x1 := Previous(line,x1) END;
+        x2 := x1
+    END;
+    WHILE (x1 > 0) & isWordChar(getChar(line,Previous(line,x1))) DO x1 := Previous(line,x1) END;
+    IF x1 < x2 THEN
+        SYSTEM.PUT32(tab+Anchor,x1); SYSTEM.PUT32(tab+Caret,x2)
+    ELSE SYSTEM.PUT32(tab+Anchor,pos)
+    END
+END WordSelect;
+
+PROCEDURE Convert(tab: INTEGER; VAR line: tLine; scratch: INTEGER; up: BOOLEAN): INTEGER;
+VAR a,b,first,last,pos,c,p,log,status: INTEGER;
+    ch: WCHAR; changed,modify: BOOLEAN;
+BEGIN
+    a := Get(tab+Caret); b := Get(tab+Anchor);
+    first := MIN(a,b); last := MAX(a,b);
+    changed := FALSE; status := 0;
+    Transfer(line.data+first,scratch,last-first);
+    pos := first;
+    WHILE pos < last DO
+        ch := getChar(line,pos);
+        IF up THEN modify := upper(ch) ELSE modify := lower(ch) END;
+        IF modify THEN
+            changed := TRUE;
+            p := scratch+pos-first;
+            c := ORD(ch);
+            IF c < 128 THEN SYSTEM.PUT8(p,c)
+            ELSIF line.utf8 THEN
+                SYSTEM.PUT8(p,0C0H + c DIV 64);
+                SYSTEM.PUT8(p+1,80H + c MOD 64)
+            ELSIF (c >= 410H) & (c < 440H) THEN SYSTEM.PUT8(p,c-390H)
+            ELSIF (c >= 440H) & (c < 450H) THEN SYSTEM.PUT8(p,c-360H)
+            ELSE SYSTEM.PUT8(p,Byte(line.data+pos) + 1 - 2*ORD(up))
+            END
+        END;
+        pos := Advance(line,pos)
+    END;
+    IF changed THEN
+        status := Replace(tab,first,last,scratch,last-first);
+        SYSTEM.PUT32(tab+Anchor,first);
+        SYSTEM.GET(tab+History,log);
+        p := log+Get(tab+Undo);
+        SYSTEM.PUT32(p-Get(p-Footer)+28,first)
+    END
+    RETURN status
+END Convert;
+
+PROCEDURE LineStart(VAR line: tLine; pos: INTEGER): INTEGER;
+BEGIN
+    WHILE (pos > 0) & (Byte(line.data+pos-1) # 10) DO DEC(pos) END
+    RETURN pos
+END LineStart;
+
+PROCEDURE Width(p,n: INTEGER): INTEGER;
+VAR column: INTEGER;
+BEGIN
+    column := 0;
+    WHILE n > 0 DO
+        IF Byte(p) = 9 THEN column := (column DIV 4 + 1)*4 ELSE INC(column) END;
+        INC(p); DEC(n)
+    END
+    RETURN column
+END Width;
+
+(* Text.enter and Text.BkSpace skip blank lines. Preserve the exact
+   whitespace bytes of the previous indentation level, including tabs. *)
+PROCEDURE Indent(VAR line: tLine; end, width: INTEGER; VAR start: INTEGER): INTEGER;
+VAR row: tLine; n: INTEGER; found: BOOLEAN;
+BEGIN
+    found := FALSE; n := 0;
+    row.utf8 := line.utf8;
+    WHILE (end >= 0) & ~found DO
+        start := LineStart(line,end);
+        row.data := line.data+start;
+        row.length := end-start;
+        n := leadingSpaces(row);
+        found := (n < row.length) & (Width(row.data,n) < width);
+        end := start-1
+    END;
+    IF ~found THEN n := 0 END
+    RETURN n
+END Indent;
+
+PROCEDURE EditKey(tab: INTEGER; VAR line: tLine; cmd, scratch: INTEGER; auto: BOOLEAN): INTEGER;
+VAR a,b,first,last,start,n,source,status: INTEGER;
+BEGIN
+    a := Get(tab+Caret); b := Get(tab+Anchor);
+    first := MIN(a,b); last := MAX(a,b);
+    source := 0; n := 0;
+    IF cmd = 12 THEN
+        IF auto THEN n := Indent(line,first,4*Capacity+1,source) END;
+        IF n < Capacity THEN
+            SYSTEM.PUT8(scratch,10);
+            Transfer(line.data+source,scratch+1,n)
+        END;
+        INC(n)
+    ELSIF first = last THEN
+        IF cmd = 13 THEN
+            start := LineStart(line,first);
+            IF auto & (first > start) THEN
+                a := start;
+                WHILE (a < first) & isSpace(getChar(line,a)) DO INC(a) END;
+                IF a = first THEN
+                    n := Indent(line,start-1,Width(line.data+start,first-start),source);
+                    Transfer(line.data+source,scratch,n);
+                    first := start
+                ELSE first := Previous(line,first) END
+            ELSE first := Previous(line,first) END
+        ELSE last := Advance(line,last) END
+    END;
+    status := Replace(tab,first,last,scratch,n)
+    RETURN status
+END EditKey;
+
+PROCEDURE LineEdit(tab: INTEGER; VAR line: tLine; pos, scratch: INTEGER; duplicate: BOOLEAN): INTEGER;
+VAR first,last,n,status: INTEGER;
+BEGIN
+    first := LineStart(line,pos);
+    last := pos;
+    WHILE (last < line.length) & (Byte(line.data+last) # 10) DO INC(last) END;
+    IF duplicate THEN
+        n := last-first;
+        (* The prefix LF preserves the missing final newline at EOF. *)
+        IF n >= Capacity THEN status := -1
+        ELSE
+            Transfer(line.data+first,scratch+1,n);
+            SYSTEM.PUT8(scratch,10);
+            status := Replace(tab,last,last,scratch,n+1)
+        END
+    ELSE
+        IF last < line.length THEN INC(last)
+        ELSIF first > 0 THEN DEC(first) END;
+        status := Replace(tab,first,last,0,0)
+    END
+    RETURN status
+END LineEdit;
+
+PROCEDURE [systemv] EditDocument* (tab, cmd, a, b, c, d: INTEGER): INTEGER;
+VAR line: tLine; pos, result: INTEGER;
+BEGIN
+    SYSTEM.GET(tab+Buffer,line.data);
+    line.length := Get(tab+Size);
+    line.utf8 := Byte(tab+Utf8) # 0;
+    pos := Get(tab+Caret);
+    result := 0;
+    IF cmd = 0 THEN result := Replace(tab,a,b,c,d)
+    ELSIF cmd = 1 THEN result := Replay(tab,FALSE)
+    ELSIF cmd = 2 THEN result := Replay(tab,TRUE)
+    ELSIF cmd = 3 THEN result := Previous(line,a)
+    ELSIF cmd = 4 THEN result := Advance(line,pos)
+    ELSIF cmd = 5 THEN result := WordLeft(line,pos)
+    ELSIF cmd = 6 THEN
+        IF (pos < line.length) & (Byte(line.data+pos) = 10) THEN result := pos+1
+        ELSE result := getWordPos(line,pos) END
+    ELSIF cmd = 7 THEN WordSelect(tab,line,pos)
+    ELSIF cmd = 8 THEN result := Convert(tab,line,a,TRUE)
+    ELSIF cmd = 9 THEN result := Convert(tab,line,a,FALSE)
+    ELSIF cmd = 10 THEN
+        SYSTEM.PUT32(tab+Caret,a);
+        IF b = 0 THEN SYSTEM.PUT32(tab+Anchor,a) END
+    ELSIF cmd = 11 THEN
+        result := a;
+        WHILE (result < pos) & (result < line.length) &
+              isSpace(getChar(line,result)) DO INC(result) END;
+        IF result = pos THEN result := a END
+    ELSIF (cmd >= 12) & (cmd <= 14) THEN
+        result := EditKey(tab,line,cmd,a,b # 0)
+    ELSIF (cmd = 15) OR (cmd = 16) THEN
+        result := LineEdit(tab,line,pos,a,cmd = 15)
+    ELSIF cmd = 17 THEN
+        SYSTEM.PUT32(tab+Anchor,0); SYSTEM.PUT32(tab+Caret,line.length)
+    END
+    RETURN result
+END EditDocument;
+
+PROCEDURE [systemv] EndDocument* (): INTEGER;
+    RETURN 0
+END EndDocument;
+END Document.
