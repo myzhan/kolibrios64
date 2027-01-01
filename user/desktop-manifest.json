@@ -1133,6 +1133,8 @@
     "/KOLIBRIOS/DEVELOP/TCC/ABORT_TEST.C": "user/ktcc/abort_test.c",
     "/KOLIBRIOS/DEVELOP/TCC/STRING_TEST.C": "user/ktcc/string_test.c",
     "/KOLIBRIOS/DEVELOP/TCC/STRFTIME_TEST.C": "user/ktcc/strftime_test.c",
+    "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/MALLOC.H": "user/ktcc/include/malloc.h",
+    "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/MEMORY.H": "user/ktcc/include/memory.h",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/MATH.H": "user/ktcc/include/math.h",
     "/KOLIBRIOS/DEVELOP/TCC/SAMPLES/PIPE.C": "user/ktcc/pipe.c",
     "/KOLIBRIOS/DEVELOP/TCC/INCLUDE/LIBGEN.H": "user/ktcc/include/libgen.h",

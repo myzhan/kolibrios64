@@ -3,18 +3,10 @@ typedef unsigned long size_t;
 long k64_call(long,long,long,long,long);
 void _Exit(int status) { k64_call(0,(unsigned)status,0,0,0); for (;;) {} }
 void _exit(int status) { _Exit(status); }
-void *malloc(size_t n) {
-    long p=k64_call(10,48,n,0,0);
-    return p>0?(void *)p:0;
-}
-void free(void *p) { if (p) k64_call(10,49,(long)p,0,0); }
+/* K64_HEAP */
 /* K64_ATEXIT */
 void __k64_close_streams(void);
 void exit(int status) { __run_atexit(); __k64_close_streams(); _Exit(status); }
-void *realloc(void *p,size_t n) {
-    long v=k64_call(10,50,(long)p,n,0);
-    return v>0?(void *)v:0;
-}
 void *memset(void *dst,int c,size_t n) {
     char *d=dst;
     while(n--) *d++=c;

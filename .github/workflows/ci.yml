@@ -108,6 +108,8 @@ jobs:
             /contrib/sdk/sources/newlib/libc/stdio/
             /contrib/sdk/sources/newlib/libc/string/
             /contrib/sdk/sources/newlib/libc/stdlib/
+            /contrib/sdk/sources/newlib/libc/include/malloc.h
+            /contrib/sdk/sources/newlib/libc/include/memory.h
             /contrib/sdk/sources/newlib/libc/include/math.h
             /contrib/sdk/sources/newlib/libc/include/stdatomic.h
             /contrib/sdk/sources/newlib/libc/include/string.h

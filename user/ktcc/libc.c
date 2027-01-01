@@ -28,11 +28,6 @@ static int libc_alpha(int c) {return class_of(c)&2;}
 static int libc_space(int c) {return class_of(c)&256;}
 static int libc_hex(int c) {return class_of(c)&1024;}
 
-void *calloc(size_t count,size_t size) {
-    if(size && count>(size_t)-1/size) return 0;
-    void *p=malloc(count*size);
-    return p?memset(p,0,count*size):0;
-}
 int memcmp(const void *a,const void *b,size_t n) {
     const unsigned char *x=a,*y=b;
     while(n--) {

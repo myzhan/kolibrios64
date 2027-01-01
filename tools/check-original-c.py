@@ -244,18 +244,30 @@ def check_newlib(upstream, manifest, disk):
     # These are optional CRT units, shared by KTCC, libtcc and libc.a.
     # Validate the installed raw inputs and the in-memory source strings.
     wide = runpy.run_path(str(ROOT/'tools/ktcc_wchar.py'))
+    heap = runpy.run_path(str(ROOT/'tools/ktcc_heap.py'))
     local = ROOT/manifest[SDK+'NEWLIB']
     runtime = disk.read(SDK+'SOURCE/RUNTIME.INC').decode()
     inputs = [kind+'/'+name+'.c' for kind, names in wide['SOURCES'].items() for name in names]
-    for relative in inputs + wide['HEADERS']:
+    inputs.extend(heap['SOURCES'])
+    headers = wide['HEADERS'] + list(heap['HEADERS'])
+    for relative in inputs + headers:
         original = (upstream/'contrib/sdk/sources/newlib/libc'/relative).read_bytes()
         if (local/relative).read_bytes() != original or disk.read(SDK+'NEWLIB/'+relative.upper()) != original:
             raise ValueError(f'Changed newlib source {relative}')
-    for unit, text in wide['build'](ROOT/'user/ktcc', upstream).items():
+    memory = (upstream/'contrib/sdk/sources/newlib/libc/include/memory.h').read_bytes()
+    if memory != disk.read(SDK+'INCLUDE/MEMORY.H'):
+        raise ValueError('Changed SDK memory.h')
+    crt, alloc = heap['build'](ROOT/'user/ktcc', upstream)
+    marker = 'static const char runtime_source[] = '
+    if crt not in json.JSONDecoder().raw_decode(runtime.split(marker,1)[1])[0]:
+        raise ValueError('Stale newlib allocation wrappers in CRT')
+    units = wide['build'](ROOT/'user/ktcc', upstream)
+    units['alloc'] = alloc
+    for unit, text in units.items():
         if 'static const char '+unit+'_source[] = '+json.dumps(text)+';' not in runtime:
             raise ValueError(f'Stale embedded newlib unit {unit}')
-    print('PASS newlib,', len(inputs), 'original C sources,', len(wide['HEADERS']),
-          'headers and', len(wide['EXPORTS']), 'embedded units')
+    print('PASS newlib,', len(inputs), 'original C sources,', len(headers)+1,
+          'headers, CRT wrappers and', len(units), 'optional units')
 
 
 def check(upstream, ramdisk):

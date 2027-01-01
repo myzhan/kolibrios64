@@ -1125,6 +1125,24 @@ exhausted. Discard rounds the offset down and the length up separately to
 4 KiB. Use page-aligned ranges. Both free and realloc take the original
 base. Growth commits the new tail. Existing holes survive relocation.
 
+Use `k64_reserve_aligned(alignment, bytes)` for a first-touch reservation.
+The alignment must be a power of two from 1 through 8 GiB. The allocator
+rounds the absolute virtual address and leaves the preceding gap available
+to other requests. A suitable range still has to fit in the arena.
+`k64_block_size(base)` returns the virtual span rounded to 4 KiB, including
+discarded pages. Interior addresses and released bases return zero.
+
+The optional `alloc.o` provides nine functions. Include `<malloc.h>` for
+`memalign`, `valloc`, `pvalloc`, `malloc_usable_size` and `cfree`. The size
+query follows the same rules as `k64_block_size`. Include `<stdlib.h>`
+for `aligned_alloc`, `posix_memalign`, `reallocarray` and `reallocf`.
+`aligned_alloc` requires a size divisible by the alignment.
+`posix_memalign` requires at least pointer alignment and leaves the output
+unchanged on error. Zero-byte aligned requests produce a null pointer
+except for `pvalloc(0)`, which allocates a page. A moved allocation may
+lose alignment above 4 KiB. On failure for nonzero sizes, `reallocf`
+frees the old block while `realloc` and `reallocarray` leave it intact.
+
 ## Export definitions
 
 Run `term --exec /programs/impdef.bin /example.dll -o /example.def -v`
@@ -1797,9 +1815,12 @@ int main(void) {
 }
 ```
 
-The SDK installs 99 original newlib C sources and seven headers under
-`/kolibrios/develop/tcc/newlib`. KTCC and libtcc compile eleven runtime
-units on demand. The same units in `libc.a` export 94 functions.
+The SDK installs 102 original newlib C sources and eight headers under
+`/kolibrios/develop/tcc/newlib`, plus the original public `include/memory.h`.
+Three C files supply the core allocation wrappers for the K64 heap.
+KTCC and libtcc compile the eleven wide-character and locale units below
+on demand. The same units in `libc.a` export 94 functions. The separate
+[`alloc.o` unit](#large-private-allocations) adds nine allocation functions.
 
 | Member | Functions | Header and purpose |
 | --- | ---: | --- |

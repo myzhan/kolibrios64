@@ -1402,6 +1402,7 @@ static int link_runtime(TCCState *s,const char *entry) {
         "optarg","optind","opterr","optopt","optreset","suboptarg",0};
     if(link_optional(s,loader_symbols,loader_source) ||
        link_optional(s,option_symbols,getopt_source) ||
+       link_optional(s,alloc_symbols,alloc_source) ||
        link_optional(s,locale_symbols,locale_source) ||
        link_optional(s,widetime_symbols,widetime_source) ||
        link_optional(s,wideint_symbols,wideint_source) ||

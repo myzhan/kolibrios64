@@ -5,6 +5,7 @@ import ktcc_simd
 import ktcc_gpr
 import ktcc_asm
 import ktcc_wchar
+import ktcc_heap
 import json
 import os
 from pathlib import Path
@@ -1748,6 +1749,8 @@ static void k64_atomic_assign(int op, int post);
 '''+varargs[last:]
     crtmain = (app/'crtmain.c').read_text()
     runtime = (app/'runtime.c').read_text().replace('/* TCC_VARARGS */',varargs)
+    heap, alloc = ktcc_heap.build(app,args.source)
+    runtime = ktcc_wchar.change(runtime, '/* K64_HEAP */', heap)
     streams, perror_source = (app/'streams.c').read_text().split('/* K64_PERROR */')
     # User-supplied FILE storage must match the embedded and archive runtimes.
     stdio = (app/'include/stdio.h').read_text()
@@ -1929,6 +1932,9 @@ int sprintf(char *,const char *,...);
     names.extend(re.findall(r'\b(_ksys_bg_\w+)\(', background_header))
     background = background_header + '\n' + (app/'background.c').read_text()
     gui += '\n' + re.sub(r'^#include .*$', '', background, flags=re.M)
+    command_sources += 'static const char alloc_source[] = '+json.dumps(alloc)+';\n'
+    command_sources += ('static const char *const alloc_symbols[] = {'+
+                        ','.join(map(json.dumps,ktcc_heap.EXPORTS))+',0};\n')
     wide = ktcc_wchar.build(app,args.source)
     for unit, code in wide.items():
         command_sources += 'static const char '+unit+'_source[] = '+json.dumps(code)+';\n'
@@ -2223,7 +2229,7 @@ include 'startup.inc'
         libc_runtime = runtime + '\nextern int __errno __attribute__((weak,alias("errno")));\n'
         sdk_library('c',{'crt':libc_runtime,'crtmain':crtmain,'dlfcn':loader,'gui':gui,
                          'directory':directory,'descriptors':descriptors,'pipe':pipe_source,'timefmt':fmt,
-                         'ftw':ftw, **wide, **commands, 'console':(app/'console.c').read_text(), 'socket':(app/'socket.c').read_text(),
+                         'ftw':ftw, 'alloc':alloc, **wide, **commands, 'console':(app/'console.c').read_text(), 'socket':(app/'socket.c').read_text(),
                          'math':math_source}, ['setjmp.o'])
     sdk_library('m',{'math':math_source})
     for name in ('box_lib','img','console','http'):
