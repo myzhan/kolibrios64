@@ -1151,13 +1151,13 @@ static Reloc elf_reloc(unsigned i,unsigned j) {
 }
 
 // Runtime images keep their complete load layout. The sole addition
-// allowed here is the unallocated debuglink on a separate AMD64 release.
+// allowed here is the unallocated debuglink on a separate release.
 static int strip_image_options(void) {
     if(section_edits() || entry_edits() || transform() || padding || only ||
-       debug_mode || (debug_only && elf32) || dwo==EXTRACT_DWO || add_count ||
+       debug_mode || dwo==EXTRACT_DWO || add_count ||
        symbol_prefix || section_prefix || alloc_prefix || elf_rules) return 0;
     for(int i=0;i<rule_count;i++) {
-        if(!elf32 && !debug_only && rules[i].debuglink) continue;
+        if(!debug_only && rules[i].debuglink) continue;
         if(rules[i].action!=DUMP && rules[i].action!=KEEP && rules[i].action!=DROP) return 0;
     }
     return 1;
@@ -1790,7 +1790,18 @@ typedef struct __attribute__((packed)) {
 _Static_assert(sizeof(Segment)==56,"ELF64 program header");
 _Static_assert(sizeof(Segment32)==32,"ELF32 program header");
 
-static const Segment *mapped_span(const Segment *load,unsigned count,U64 address,U64 size) {
+static Segment read_segment(unsigned index) {
+    const byte *record=source_bytes+hdr.programs+index*hdr.program_size;
+    if(elf32) {
+        const Segment32 *s=(const Segment32 *)record;
+        return (Segment){s->type,s->flags,s->offset,s->vaddr,s->paddr,s->filesz,s->memsz,s->align};
+    }
+    Segment p;
+    memcpy(&p,record,sizeof p);
+    return p;
+}
+
+static Segment *mapped_span(Segment *load,unsigned count,U64 address,U64 size) {
     unsigned low=0,high=count;
     while(low<high) {
         unsigned mid=(low+high)/2;
@@ -1798,7 +1809,7 @@ static const Segment *mapped_span(const Segment *load,unsigned count,U64 address
         else low=mid+1;
     }
     if(!low) return 0;
-    const Segment *p=load+low-1;
+    Segment *p=load+low-1;
     if(size>p->memsz || address-p->vaddr>p->memsz-size) return 0;
     return p;
 }
@@ -1806,7 +1817,7 @@ static const Segment *mapped_span(const Segment *load,unsigned count,U64 address
 // RELR is a stream of explicit addresses and bitmaps of the following
 // word-sized slots. The stream stays in the mapped prefix. Validate sites
 // without expanding it into another relocation table.
-static int relr_sites(unsigned i,const Segment *load,unsigned count) {
+static int relr_sites(unsigned i,Segment *load,unsigned count) {
     unsigned word=elf_word(),span=(8*word-1)*word;
     U64 next=0,limit=elf32?1ull<<32:~(U64)0;
     for(unsigned j=0;j<sections[i].size;j+=word) {
@@ -1843,12 +1854,7 @@ static int load_addresses(void) {
     unsigned n=0;
     int physical=0;
     for(unsigned i=0;i<count;i++) {
-        Segment p;
-        const byte *record=source_bytes+hdr.programs+i*stride;
-        if(elf32) {
-            const Segment32 *s=(const Segment32 *)record;
-            p=(Segment){s->type,s->flags,s->offset,s->vaddr,s->paddr,s->filesz,s->memsz,s->align};
-        } else memcpy(&p,record,sizeof p);
+        Segment p=read_segment(i);
         if(extract_symbol && (p.type==2 || p.type==3)) return 0; // PT_DYNAMIC or PT_INTERP
         if(linked_image && p.type && p.filesz) {
             if(!fits(p.offset,p.filesz)) return 0;
@@ -2623,6 +2629,34 @@ static int write_elf32(unsigned count) {
     return 1;
 }
 
+// Only p_offset and p_filesz change. In particular, the i386 p_flags is
+// near the end of the record, in a different position than in ELF64.
+static int debug_extent(unsigned index,const Segment *p) {
+    byte *record=result_bytes+hdr.programs+index*hdr.program_size;
+    U64 offset=p->offset;
+    if(!p->filesz) {
+        // Keep load alignment without duplicating the holes between the
+        // original code and data segments.
+        offset=p->type==1 && p->align>1?p->vaddr&(p->align-1):0;
+        if(offset>used) {
+            unsigned start=used;
+            if(reserve(offset-start,1)<0) return 0;
+            memset(result_bytes+start,0,used-start);
+        }
+    }
+    if(elf32) {
+        if((offset|p->filesz)>>32) return 0;
+        Segment32 *s=(Segment32 *)record;
+        s->offset=offset;
+        s->filesz=p->filesz;
+    } else {
+        Segment *s=(Segment *)record;
+        s->offset=offset;
+        s->filesz=p->filesz;
+    }
+    return 1;
+}
+
 // BFD setup_section turns every allocated non-note section into a
 // placeholder for --only-keep-debug. Keep the virtual layout for address
 // lookups but build a fresh prefix: copying the original prefix would
@@ -2630,8 +2664,10 @@ static int write_elf32(unsigned count) {
 static int debug_image(void) {
     enum { LOAD=1, PHDR=6, PT_NOTE=4, GNU_PROPERTY=0x6474e553 };
     unsigned count=hdr.program_count==XINDEX?sections[0].info:hdr.program_count;
-    unsigned bytes=count*sizeof(Segment),headers=hdr.programs+bytes,end=headers;
-    if(elf32 || (hdr.programs&7)) return 0;
+    // The class-specific stride and the complete input range have already
+    // been checked by load_addresses, including an extended e_phnum.
+    unsigned bytes=count*hdr.program_size,headers=hdr.programs+bytes,end=headers;
+    if(hdr.programs&(elf_word()-1)) return 0;
     for(unsigned i=1;i<sec_count;i++) {
         const Section *s=sections+i;
         if(!(s->flags&ALLOC) || s->type!=NOTE || !s->size) continue;
@@ -2640,27 +2676,28 @@ static int debug_image(void) {
     }
     if(end>mapped_end || reserve(end,1)<0) return 0;
     memset(result_bytes,0,end);
-    Segment *programs=(Segment *)(result_bytes+hdr.programs);
-    memcpy(programs,source_bytes+hdr.programs,bytes);
+    memcpy(result_bytes+hdr.programs,source_bytes+hdr.programs,bytes);
     // Reuse the idle symbol buffer as a sorted index of nonempty LOADs.
     // Only the scratch records use flags as a program-header index.
     Segment *load=(Segment *)new_symbols;
     unsigned n=0;
     for(unsigned j=0;j<count;j++) {
-        Segment *p=programs+j;
-        if(p->type==LOAD) {
-            if(p->memsz) {
+        Segment p=read_segment(j);
+        if(p.type==LOAD) {
+            if(p.offset>=headers) p.filesz=0;
+            else if(p.filesz>headers-p.offset) p.filesz=headers-p.offset;
+            if(p.memsz) {
                 if(n>=LIMIT/sizeof *load) return 0;
-                load[n]=*p;
+                load[n]=p;
                 load[n++].flags=j;
+                continue; // include any allocated notes before writing
             }
-            if(p->offset>=headers) p->filesz=0;
-            else if(p->filesz>headers-p->offset) p->filesz=headers-p->offset;
-        } else if(p->type==PHDR) {
-            if(p->offset<hdr.programs || p->offset>headers || p->filesz>headers-p->offset) return 0;
-        } else if(p->type==PT_NOTE || p->type==GNU_PROPERTY) {
-            if(p->filesz && (p->offset>end || p->filesz>end-p->offset)) return 0;
-        } else p->filesz=0;
+        } else if(p.type==PHDR) {
+            if(p.offset<hdr.programs || p.offset>headers || p.filesz>headers-p.offset) return 0;
+        } else if(p.type==PT_NOTE || p.type==GNU_PROPERTY) {
+            if(p.filesz && (p.offset>end || p.filesz>end-p.offset)) return 0;
+        } else p.filesz=0;
+        if(!debug_extent(j,&p)) return 0;
     }
     for(unsigned i=1;i<sec_count;i++) {
         if(!(sections[i].flags&ALLOC)) continue;
@@ -2669,26 +2706,14 @@ static int debug_image(void) {
             out->type=NOBITS;
             out->offset=out->alignment?end&-out->alignment:end;
         } else if(out->size) {
-            const Segment *owner=mapped_span(load,n,out->address,out->size);
+            Segment *owner=mapped_span(load,n,out->address,out->size);
             if(!owner) return 0;
-            Segment *p=programs+owner->flags;
-            U64 span=out->offset-p->offset+out->size;
-            if(span>p->filesz) p->filesz=span;
+            U64 span=out->offset-owner->offset+out->size;
+            if(span>owner->filesz) owner->filesz=span;
             memcpy(result_bytes+out->offset,payload[i],out->size);
         }
     }
-    // Empty segments retain their address and alignment, without forcing
-    // large holes for the input file offsets of discarded code or data.
-    for(unsigned j=0;j<count;j++) {
-        Segment *p=programs+j;
-        if(p->filesz) continue;
-        p->offset=p->type==LOAD && p->align>1?p->vaddr&(p->align-1):0;
-        if(p->offset>used) {
-            unsigned start=used;
-            if(reserve(p->offset-start,1)<0) return 0;
-            memset(result_bytes+start,0,used-start);
-        }
-    }
+    for(unsigned j=0;j<n;j++) if(!debug_extent(load[j].flags,load+j)) return 0;
     return 1;
 }
 

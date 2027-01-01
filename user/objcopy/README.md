@@ -125,8 +125,8 @@ RELR address and bitmap records stay packed, and the original dynamic
 symbol indices are preserved. Unsupported dynamic relocation widths and
 AMD64 REL records stop the operation before a destination is replaced.
 
-To distribute a linked AMD64 executable separately from its DWARF, save
-the debug file first. Use the same steps for a PIE or a shared object.
+To distribute a linked i386 or AMD64 executable separately from its DWARF,
+save the debug file first. Use the same steps for a PIE or a shared object.
 
 ```text
 objcopy --only-keep-debug /program /program.dbg
@@ -149,15 +149,24 @@ debug file beside the release under its original basename for lookups
 with `llvm-addr2line`. A missing debug file, duplicate link or output
 path colliding with the debug file stops the operation before writing.
 
+For Kobra, keep the release ELF with its debug file for address lookups.
+The flat `MENUET01` output contains only the loaded bytes, so it excludes
+the debug link and the ELF metadata.
+
+```text
+strip --only-keep-debug -o /kobra.dbg /kobra.elf
+objcopy -S --add-gnu-debuglink=/kobra.dbg /kobra.elf /release.elf
+objcopy -O binary /release.elf /kobra.kex
+```
+
 The program headers and segment data must precede the non-allocated file
 contents and section header table. Load ranges must be ordered and
 non-overlapping in both address spaces, except for the all-zero physical
 address convention. Each allocated section must fit its load segment.
 The tools reject changes to mapped symbol indices, address edits, arbitrary
 section edits, byte transforms and archive-member rewrites of linked
-images. Separate debug output and adding debug links to linked images
-require AMD64 ELF64. Use `--dump-section` to save individual debug
-sections before stripping.
+images. Use `--dump-section` to save individual debug sections before
+stripping.
 
 The Kobra check assembles the original startup with fasm2 after translating
 the data directives, then links a C probe using the original linker script.
@@ -166,6 +175,8 @@ instead. That fixture places read-only data after the startup text in a
 temporary LLD script. Both links bind `end` to the script's `hEnd`.
 The guest checks both stripping modes, static and dynamic relocations,
 section contents and the flat image against LLVM without running i386 code.
+The test also checks ELF32 program-header flags, DWARF verification and
+source locations resolved by LLVM through the GNU debug link.
 
 ## Original i386 COFF objects
 

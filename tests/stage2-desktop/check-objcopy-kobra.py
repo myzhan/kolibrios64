@@ -7,6 +7,7 @@ import runpy
 import struct
 import subprocess
 import tempfile
+import zlib
 
 HERE = Path(__file__).resolve().parent
 elf = runpy.run_path(str(HERE/'check-objcopy-elf32.py'))
@@ -77,7 +78,7 @@ def dynamic(work, llvm):
                     '-ffreestanding', '-fPIC', '-g', '-x', 'c', '-c', '-', '-o', 'dyn.o'],
                    cwd=work, input=b'extern int external(void); int (*ptr)(void)=external;\n'
                    b'int lookup(void) {return external()+ptr();}\n', check=True)
-    subprocess.run([llvm/'ld.lld', '-melf_i386', '-shared', '--hash-style=both', '--emit-relocs',
+    subprocess.run([llvm/'ld.lld', '-melf_i386', '-shared', '--hash-style=both', '--emit-relocs', '--build-id',
                     'dyn.o', '-o', 'dyn.so'], cwd=work, check=True)
     return (work/'dyn.so').read_bytes()
 
@@ -151,6 +152,79 @@ def preserved(src, dst, strip_all):
                 assert a.relocs(name)==b.relocs(name)
 
 
+def separate(src, debug):
+    h, out = HEADER.unpack_from(src), HEADER.unpack_from(debug)
+    assert h[:6] == out[:6] and h[7:] == out[7:]
+    a, b = tables(src), tables(debug)
+    assert a.names == b.names and a.symbols == b.symbols
+    count = h[10] if h[10] != 65535 else a.table[0][7]
+    if h[10] == 65535:
+        assert b.table[0][7] == count
+    end = h[5]+count*32
+    before = list(struct.iter_unpack('<8I', src[h[5]:end]))
+    after = list(struct.iter_unpack('<8I', debug[h[5]:end]))
+    for p, q in zip(before, after, strict=True):
+        # p_flags is the seventh word in i386 headers. Only p_offset and
+        # p_filesz may differ, including for PHDR, NOTE and empty LOADs.
+        assert p[0] == q[0] and p[2:4] == q[2:4] and p[5:] == q[5:]
+        assert q[4] <= p[4] and q[1]+q[4] <= len(debug)
+        if q[0] == 1 and q[7] > 1:
+            assert (q[1]-q[2]) % q[7] == 0
+    for i, (s, t) in enumerate(zip(a.table, b.table, strict=True)):
+        name = a.names[i]
+        if s[2] & 2:
+            assert s[2:4] == t[2:4] and s[5:] == t[5:], name
+            if s[1] == 7:
+                assert t[1] == 7 and a.payload(i) == b.payload(i)
+                assert any(p[0] == 1 and p[1] <= t[4] and t[4]+t[5] <= p[1]+p[4] for p in after)
+            else:
+                assert t[1] == 8, name
+        elif name.startswith(('.debug', '.zdebug')):
+            # This also verifies the implicit addends in i386 DWARF.
+            assert s[1:4] == t[1:4] and a.payload(i) == b.payload(i), name
+        elif s[1] in (4, 9):
+            assert a.relocs(name) == b.relocs(name)
+
+
+def debuglink(release, filename, debug):
+    image = tables(release)
+    s = image.table[image.names.index('.gnu_debuglink')]
+    assert s[1:4] == (1, 0, 0) and s[4] % 4 == 0 and s[8] == 4
+    label = filename.encode()+b'\0'
+    expected = label+bytes(-len(label) % 4)+struct.pack('<I', zlib.crc32(debug))
+    assert image.section('.gnu_debuglink') == expected
+    return expected
+
+
+def verify_llvm(work, llvm, original, stem, debug, release):
+    source = (work/original).read_bytes()
+    separate(source, debug)
+    preserved(source, release, True)
+    filename = stem+'.dbg'
+    expected = debuglink(release, filename, debug)
+    (work/filename).write_bytes(debug)
+    (work/(stem+'.release')).write_bytes(release)
+    subprocess.run([llvm/'llvm-dwarfdump', '--verify', filename], cwd=work, check=True,
+                   stdout=subprocess.DEVNULL)
+    subprocess.run([llvm/'llvm-objcopy', '--only-keep-debug', original, 'ref.dbg'],
+                   cwd=work, check=True)
+    ref = tables((work/'ref.dbg').read_bytes())
+    guest = tables(debug)
+    for i, s in enumerate(ref.table):
+        if s[2] & 2:
+            t = guest.table[guest.names.index(ref.names[i])]
+            assert s[1:4] == t[1:4] and s[5] == t[5]
+    subprocess.run([llvm/'llvm-objcopy', '--strip-all', '--add-gnu-debuglink='+filename,
+                    original, 'ref.release'], cwd=work, check=True)
+    assert tables((work/'ref.release').read_bytes()).section('.gnu_debuglink') == expected
+    name = 'lookup' if original == 'dyn.so' else 'main'
+    address = next(v for label, v, *_ in guest.symbols if label == name)
+    locations = [subprocess.check_output([llvm/'llvm-addr2line', '-f', '-e', path, hex(address)],
+                                        cwd=work) for path in (original, filename, stem+'.release')]
+    assert locations[0] == locations[1] == locations[2] and b'??' not in locations[0], locations
+    assert not locations[0].endswith(b':0\n'), locations
+
+
 def check(work, kernel, llvm, upstream, full=False):
     manifest = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
     extra = {k: manifest[k] for k in ('/PROGRAMS/OBJCOPY.BIN', '/PROGRAMS/STRIP.BIN')}
@@ -162,6 +236,7 @@ def check(work, kernel, llvm, upstream, full=False):
         (84+16, 'I', 3), (84+20, 'I', 2), (84+28, 'I', 3), (84+28, 'I', 4096),
         (192+40+12, 'I', 0xfffffffe), (192+80+12, 'I', 0x10000)]]
     files = {'rom': rom, 'extra': linked(high=True), 'vma': linked(0, 0, 0x10010),
+             'top': linked(vma=0xffffffec, high=True), 'dbg/seed': b'keep',
              'shared': changed(rom, 16, 'H', 3), 'seed': b'unchanged',
              **{f'bad{i}': data for i, data in enumerate(broken)}}
     cases = [
@@ -176,9 +251,16 @@ def check(work, kernel, llvm, upstream, full=False):
         (COPY+'--extract-symbol /shared /guard', 1), (COPY+'/rom /plain', 0),
         (STRIP+'-g -o /lean /rom', 0), (BIN+'/lean /lean.bin', 0),
         (STRIP+'-s -o /high /extra', 0), (BIN+'/high /high.bin', 0),
+        (STRIP+'-Felf32-i386 --only-keep-debug -o /dbg/top.dbg /top', 0),
+        (COPY+'--add-gnu-debuglink=/dbg/top.dbg /top /tagged', 0),
+        (COPY+'--dump-section .gnu_debuglink=/link /tagged', 0),
+        (COPY+'--add-gnu-debuglink=/dbg/top.dbg /tagged /guard', 1),
+        (COPY+'--add-gnu-debuglink=/dbg/missing.dbg /rom /guard', 1),
+        (COPY+'--add-gnu-debuglink=/GUARD /rom /guard', 1),
+        (COPY+'--add-section .gnu_debuglink=/seed /rom /guard', 1),
         (BIN+'-Ielf64-x86-64 /rom /guard', 1),
         *((COPY+opt+' /rom /guard', 1) for opt in
-          ('-R .boot','--set-start=0x10002','--change-addresses=8','--only-keep-debug',
+          ('-R .boot','--set-start=0x10002','--change-addresses=8','--only-keep-debug --add-gnu-debuglink=/seed',
            '--update-section .run=/seed','--rename-section .boot=.text','--reverse-bytes=2')),
         *((BIN+f'/bad{i} /guard', 1) for i in range(len(broken))),
         *((STRIP+f'-g -o /guard /bad{i}', 1) for i in range(len(broken))),
@@ -198,6 +280,10 @@ def check(work, kernel, llvm, upstream, full=False):
         assert '.rel.text' in rel.names and any(r[2]=='main' for r in rel.relocs('.rel.text'))
         assert all(n in dyn.names for n in ('.dynsym','.dynstr','.dynamic','.rel.plt','.rel.dyn','.rel.text'))
         assert dyn.table[dyn.names.index('.text')][3]>0
+        # The note now aliases the first program header. Reject the split
+        # before publishing an image with a damaged program directory.
+        note = dyn.pos+40*dyn.names.index('.note.gnu.build-id')
+        files['badnote'] = changed(changed(files['dyn.so'], note+12, 'I', 52), note+16, 'I', 52)
         files['badrel'] = changed(files['korrel.elf'],rel.table[rel.names.index('.rel.text')][4],
                                   'I',0xffffffff)
         files['baddyn'] = changed(files['dyn.so'],dyn.table[dyn.names.index('.rel.dyn')][4]+4,
@@ -224,9 +310,24 @@ def check(work, kernel, llvm, upstream, full=False):
             (STRIP+'-g -o /guard /badrel', 1), (STRIP+'-s -o /guard /baddyn', 1),
             (STRIP+'-g -o /guard /badidx', 1),
             (STRIP+'-s -o /guard /badsite', 1), (STRIP+'-g -o /guard /badva', 1),
+            (STRIP+'--only-keep-debug -o /guard /badnote', 1),
+            (COPY+'--only-keep-debug /badrel /guard', 1),
+            (COPY+'--only-keep-debug /badidx /guard', 1),
         ])
+        for name, stem, tiny in [('kobra.elf', 'kobra', 'final'), ('korrel.elf', 'rel', 'tiny'),
+                                 ('dyn.so', 'lib', 'dstrip')]:
+            cases.extend([
+                (COPY+f'--only-keep-debug /{name} /dbg/{stem}.dbg', 0),
+                (STRIP+f'--only-keep-debug -o /{stem}.str /{name}', 0),
+                (COPY+f'-S --add-gnu-debuglink=/dbg/{stem}.dbg /{name} /{stem}.one', 0),
+                (COPY+f'--add-gnu-debuglink /dbg/{stem}.dbg /{tiny} /{stem}.rel', 0),
+                (BIN+f'/{stem}.rel /{stem}.raw', 0),
+            ])
+        cases += [(COPY+'--dump-section .debug_info=/dbginfo /dbg/kobra.dbg', 0),
+                  (COPY+'--strip-debug --add-gnu-debuglink=/dbg/rel.dbg /korrel.elf /named', 0)]
     for name, data in files.items():
         path = work/name
+        path.parent.mkdir(exist_ok=True)
         path.write_bytes(data)
         extra['/'+name] = path
     result = suite['run_batch'](work, kernel, extra, [cmd for cmd, _ in cases])
@@ -241,6 +342,10 @@ def check(work, kernel, llvm, upstream, full=False):
     assert read('/plain')==rom
     preserved(rom,read('/lean'),False)
     preserved(files['extra'],read('/high'),True)
+    separate(files['top'], read('/dbg/top.dbg'))
+    assert b'!ROM' not in read('/dbg/top.dbg') and b'RAM!' not in read('/dbg/top.dbg')
+    preserved(files['top'], read('/tagged'), False)
+    assert debuglink(read('/tagged'), 'top.dbg', read('/dbg/top.dbg')) == read('/link')
     assert read('/fill') == b'ROM'+b'Z'*12+b'RAM!ZZZZ'
     assert read('/data') == b'RAM!' and read('/boot') == b'ROM'
     assert read('/guard') == files['seed'] and read('/rom') == rom
@@ -267,6 +372,17 @@ def check(work, kernel, llvm, upstream, full=False):
                              for path in (original,name)]
                     assert reports[0]==reports[1] and b'external' in reports[0]
         assert read('/dflat')==binary('dyn.so') and read('/indyn')==read('/dstrip')
+        for original, stem in [('kobra.elf', 'kobra'), ('korrel.elf', 'rel'), ('dyn.so', 'lib')]:
+            debug, release = read('/dbg/'+stem+'.dbg'), read('/'+stem+'.rel')
+            assert debug == read('/'+stem+'.str') and release == read('/'+stem+'.one')
+            assert read('/'+stem+'.raw') == binary(original)
+            if original != 'dyn.so':
+                assert image[:36] not in debug and image == read('/'+stem+'.raw')
+            verify_llvm(work, llvm, original, stem, debug, release)
+        assert read('/dbginfo') == read('/dwarf')
+        preserved(files['korrel.elf'], read('/named'), False)
+        debuglink(read('/named'), 'rel.dbg', read('/dbg/rel.dbg'))
+        print('PASS ELF32 split debug, GNU debuglink CRC, LLVM DWARF and release source lookups')
         print('PASS ELF32 stripping preserves program headers, mapped bytes, static REL and dynamic symbols/relocations')
         assert struct.unpack_from('<8s7I', image) == (b'MENUET01', 1, 36, len(image),
                                                       len(image)+0x4000, len(image)+0x4000, 0, 0)
@@ -300,9 +416,10 @@ if __name__ == '__main__':
     parser.add_argument('--require-llvm', action='store_true')
     args = parser.parse_args()
     tools = bsd['llvm_tools']()
-    if tools and not all((tools/name).is_file() for name in ('llvm-objcopy', 'llvm-nm', 'ld.lld')):
+    required = ('llvm-objcopy', 'llvm-nm', 'ld.lld', 'llvm-dwarfdump', 'llvm-addr2line')
+    if tools and not all((tools/name).is_file() for name in required):
         tools = None
     if not tools and (args.require_llvm or args.require_upstream or args.full_upstream):
-        parser.error('set LLVM_BIN to a directory with llvm-objcopy, llvm-nm and ld.lld')
+        parser.error('set LLVM_BIN to a directory with '+', '.join(required))
     with tempfile.TemporaryDirectory(prefix='k64-objcopy-kobra.', dir='/tmp') as temp:
         check(Path(temp), args.bin_dir.resolve(), tools, args.require_upstream, args.full_upstream)
