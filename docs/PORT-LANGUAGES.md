@@ -35,6 +35,8 @@
 
 ## 本轮恢复的编译器和工具
 
+* [MenuetLibC ftw](../user/ktcc/menuetlibc/ftw.c) 保留上游 C 源码和头文件。[生成器](../tools/gen-ktcc.py)在构建时适配目录属性、路径长度和文件名，KTCC 自带运行库、libc.a 和 libtcc.a 共享同一份实现。
+
 * [KTCC Mbed TLS](../user/ktcc/README.md#mbed-tls-compatibility-library) 的 gen_entropy 和 gen_random_ctr_drbg 直接编译原版 C，ssl_client1 保留原件并用 C 适配静态链接、输入和证书校验。tlsloop 是 K64 新增的 C 示例。四项经 KTCC 生成 x86-64 程序，再用 fasm2 装配。双端重建验证覆盖新装的两个程序。
 
 * [XD Pascal](../user/xdpk/README.md) 的 `/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX` 和 `/SYS/DEVELOP/XDPK` 均由 Pascal 编译器自举产生，使用原生 x86-64 后端。原版 i386 编译器源码和对应单元单独保留。

@@ -1938,10 +1938,25 @@ tcc -o /dir.bin /kolibrios/develop/tcc/dir_example.c
 
 It creates a test folder, lists the current directory and switches to
 /sys/develop. Include <sys/dir.h> for getcwd, setcwd, chdir, mkdir and
-rmdir. Include <sys/dirent.h> for opendir, readdir, telldir, seekdir,
+rmdir. Include `<dirent.h>` or `<sys/dirent.h>` for opendir, readdir, telldir, seekdir,
 rewinddir and closedir. Each open snapshots the visible entries in memory.
 Reopen to see changes. The original layout costs about 4 KiB per entry.
-The error variable errno is shared across threads.
+The error variable errno is shared across threads. The top-level header
+maps DT_DIR and DT_REG to the existing KTCC IS_FOLDER and IS_FILE values.
+
+Include `<ftw.h>` for the MenuetLibC directory walker. Its original
+[header](include/ftw.h) and [C source](menuetlibc/ftw.c) are kept in
+the tree. The generator adapts the root directory test, DOS label handling
+and filename lengths for K64. KTCC adds the implementation on demand.
+For an explicit runtime use CRT0.O and `-lc` after the client object.
+
+The callback receives a path, a pointer to a native `struct stat` and the
+FTW_D, FTW_F or FTW_NS flag. The root must be a directory. The callback
+runs on the root before its contents. A nonzero callback result stops the
+walk and propagates to the caller. Paths use up to 4095 UTF-8 bytes plus
+the terminator. The original depth argument is ignored. Each active
+directory has its own in-memory snapshot, so traversal of large trees
+can require significant heap space.
 
 The same folder includes strftime_test.c, string_test.c and abort_test.c.
 The last example deliberately terminates with status 1.
@@ -2067,9 +2082,12 @@ truncate existing files. These examples require RDRAND. In QEMU use
 
 The original `ssl_client1.c` is in [upstream](mbedtls/upstream/ssl_client1.c).
 The [native C adaptation](mbedtls/ssl_client1.c) links the SDK statically
-and requires peer certificate and hostname verification. Supply the PEM
-trust file as the first argument (default `/ca.pem`, limit 4 MiB). Enter
-host, request path beginning with /, and port at the prompts. Alternatively
+and requires peer certificate and hostname verification. Supply a CA file
+(default `/ca.pem`, limit 4 MiB) or a directory of CA certificates as the
+first argument. The directory reader visits regular files one level deep
+using the library's own file loader. The client rejects empty trust sets
+and partial parses. Enter host, request path beginning with /, and port
+at the prompts. Alternatively
 supply all four arguments together. There is no bundled public trust store.
 The [guest check](../../tests/stage2-desktop/check-ktcc-tls-client.py)
 generates a temporary local test certificate and also checks rejection of
@@ -2079,6 +2097,14 @@ library, with a loopback listener.
 For socket clients, link with `-lmbedtls -lnetwork` after the C inputs.
 Use the installed configuration headers with this static library.
 The portable build uses 32-bit MPI limbs and software AES.
+`MBEDTLS_FS_IO` enables the upstream file APIs. The
+[file test](../../tests/stage2-desktop/sdk-files.c) checks the digest
+of a CA bundle, certificate directory traversal, and public-key round
+trips through PEM and DER files. The [export map](../../docs/KTCC-MBEDTLS-EXPORTS.csv)
+records the archive member and successful direct guest calls or data
+reads for each upstream name. The test generates `self.c` from the
+original self-test entry names. Run `python3 -B tests/stage2-desktop/check-ktcc-mbedtls-exports.py --write-map`
+to refresh the map after changing client coverage.
 `<mbedtls/platform.h>` declares `mbedtls_init`. The legacy PadLock entry
 points use portable code. The K64 ASN.1 integer writer emits the minimal
 signed DER representation of a C int. The 2.16.6 integer reader accepts
