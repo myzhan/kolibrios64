@@ -157,7 +157,33 @@ def check(work, bin_dir):
             save('/MOUSE.TXT', BOM + expected.encode())
             keys('ctrl-z')
 
+        def popup(row, keyboard=False):
+            ui.move(440,310)
+            if keyboard:
+                keys('shift-f10')
+            else:
+                monitor(ui.art,'mouse_button 2')
+                time.sleep(.1)
+                monitor(ui.art,'mouse_button 0')
+            ui.wait('context menu', lambda f:
+                    matches(f,456,444,'select all   ctrl-A',ink,bytes.fromhex('f0f0f0')))
+            ui.click(465,320+row*22)
+
         open_file('mouse')
+        popup(6,keyboard=True)
+        position(3,2)
+        popup(3)                         # Copy preserves the span.
+        popup(5)                         # Delete the same span.
+        position(1,1)
+        popup(4)                         # Use the real clipboard.
+        position(3,2)
+        save('/MOUSE.TXT',BOM + mouse.encode())
+        popup(0)
+        position(1,1)
+        popup(1)
+        position(3,2)
+        save('/MOUSE.TXT',BOM + mouse.encode())
+        print('PASS CEdit Shift+F10 and pointer context commands with clipboard and history')
         ui.drag(point(2,3),point(1,4))  # Immediately after a four-byte scalar.
         position(1,4)
         replace_selection('x',mouse.replace('cd\r\nёл','x'))

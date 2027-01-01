@@ -208,6 +208,15 @@ selection_x      rd 1
 selection_y      rd 1
 selection_repeat rd 1
 selection_match  rd 1
+context_open     rd 1
+context_x        rd 1
+context_y        rd 1
+context_width    rd 1
+context_height   rd 1
+context_hover    rd 1
+context_pressed  rd 1
+context_capture  rd 1
+context_rows     rd 7
 end if
 if defined TEXTEDIT
 align 8
@@ -385,9 +394,17 @@ end if
         mov     esi, 4
 .sleep:
 if ~ defined TEXTEDIT
+        cmp     dword [context_open],0
+        je      .normal_wait
+        or      edi,EVENT_POINTER_MOVE
+        cmp     dword [context_capture],0
+        jne     .timed
+        jmp     .idle
+.normal_wait:
         mov     eax,[scroll_axis]
         or      eax,[selection_active]
         jz      .idle
+.timed:
         mov     esi,1
 .idle:
 end if
@@ -398,6 +415,11 @@ if ~ defined TEXTEDIT
         jz      .focused
         mov     dword [tab_pending],0
         mov     qword [selection_active],0
+        test    eax,EVENT_FOCUS_LOST
+        jz      .keep_popup
+        cmp     dword [context_open],0
+        jne     .dismiss
+.keep_popup:
         cmp     dword [scroll_axis],0
         je      .focused
         mov     esi,5
@@ -413,6 +435,8 @@ end if
 if defined TEXTEDIT
         test    eax, EVENT_POINTER
 else
+        cmp     dword [context_open],0
+        jne     .sample
         cmp     dword [selection_active],0
         jne     .sample
         cmp     dword [scroll_axis],0
@@ -428,6 +452,10 @@ if defined TEXTEDIT
         test    edx, POLL_PRESS
         jz      .wait
 else
+        cmp     dword [context_open],0
+        jne     .popup
+        test    edx,POLL_RIGHT_PRESS
+        jnz     .context
         test    edx,POLL_PRESS or POLL_MIDDLE_PRESS
         jnz     .pressed
         cmp     dword [selection_active],0
@@ -453,6 +481,21 @@ end if
         call    handle_click
         jmp     .draw
 if ~ defined TEXTEDIT
+.context:
+        cmp     dword [mode],0
+        jne     .wait
+        call    context_open_at
+        jmp     .draw
+.popup:
+        call    context_pointer
+        test    eax,eax
+        jz      .wait
+        cmp     eax,1
+        je      .paint
+        jmp     .draw
+.dismiss:
+        call    context_dismiss
+        jmp     .paint
 .selecting:
         call    track_document
         test    eax,eax
@@ -483,6 +526,8 @@ if ~ defined TEXTEDIT
         syscall
         mov     dword [tab_pending],0
         mov     qword [selection_active],0
+        cmp     dword [context_open],0
+        jne     .dismiss
         cmp     dword [mode],0
         jne     .wait
         cmp     dword [menu],0
@@ -496,6 +541,7 @@ if ~ defined TEXTEDIT
 end if
 .chosen:
 if ~ defined TEXTEDIT
+        mov     dword [context_open],0
         mov     qword [selection_active],0
 end if
         lea     rsi, [dialog_path]
@@ -538,6 +584,28 @@ end if
         mov     rbp, [active]
         cmp     dword [mode], 0
         jne     .prompt
+if ~ defined TEXTEDIT
+        cmp     dword [context_open],0
+        je      .menu_key
+        test    byte [mods],12           ; original Ctrl shortcuts
+        jz      .popup_key
+        mov     dword [context_open],0
+        jmp     .commands
+.popup_key:
+        call    context_key
+        jmp     .draw
+.menu_key:
+        cmp     dl,0x5d
+        je      .open_context
+        cmp     dl,0x44
+        jne     .normal_key
+        test    byte [mods],3
+        jz      .normal_key
+.open_context:
+        call    context_keyboard
+        jmp     .draw
+.normal_key:
+end if
         cmp     dword [menu], 0
         je      .commands
         cmp     dl, 1
@@ -559,6 +627,7 @@ if ~ defined TEXTEDIT
 include 'document-core.inc'
 include 'document-actions.inc'
 include 'scroll-actions.inc'
+include 'context-actions.inc'
 end if
 include 'document.inc'
 include 'editing.inc'

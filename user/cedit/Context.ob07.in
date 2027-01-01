@@ -1,0 +1,151 @@
+(* Context menu from CEdit.ob07 and Menu.ob07.
+   Copyright 2021-2023 Anton Krotov
+   SPDX-License-Identifier: GPL-3.0-or-later
+
+   A packed seven-row list and a client overlay replace the original
+   child thread. The editor owns the capture, tab and clipboard snapshot.
+   Row bytes contain the menu ID, enabled and delimiter flags, and padding. *)
+PROCEDURE AddMenuItem(VAR m: tContext; id, length: INTEGER);
+BEGIN
+    SYSTEM.PUT32(m.items+m.count*4,id+256);
+    m.maxLength := MAX(m.maxLength,length);
+    INC(m.count)
+END AddMenuItem;
+
+PROCEDURE delimiter(VAR m: tContext);
+BEGIN
+    SYSTEM.PUT8(m.items+(m.count-1)*4+2,1)
+END delimiter;
+
+PROCEDURE setEnabled(VAR m: tContext; id: INTEGER; value: BOOLEAN);
+VAR i: INTEGER;
+BEGIN
+    FOR i := 0 TO m.count-1 DO
+        IF Byte(m.items+i*4) = id THEN SYSTEM.PUT8(m.items+i*4+1,ORD(value)) END
+    END
+END setEnabled;
+
+PROCEDURE CreateContextMenu(VAR menu: tContext);
+CONST (* Menu.dimensions *)
+BEGIN
+    menu.count := 0;
+    menu.maxLength := 0;
+    (* CEdit.CreateContextMenu *)
+    (* Menu.create *)
+END CreateContextMenu;
+
+PROCEDURE ShowMenu(tab, state, x, y: INTEGER; available: BOOLEAN);
+VAR menu: tContext; selected: BOOLEAN;
+BEGIN
+    menu.items := state+32;
+    CreateContextMenu(menu);
+    selected := Get(tab+Caret) # Get(tab+Anchor);
+    (* CEdit.ShowMenu enabled *)
+    (* CEdit.ShowMenu position *)
+    SYSTEM.PUT32(state,1);
+    SYSTEM.PUT32(state+4,x); SYSTEM.PUT32(state+8,y);
+    SYSTEM.PUT32(state+12,menu.width); SYSTEM.PUT32(state+16,menu.height);
+    SYSTEM.PUT32(state+20,-1); SYSTEM.PUT32(state+24,-1);
+    SYSTEM.PUT32(state+28,0)
+END ShowMenu;
+
+(* Clipboard commands leave the current span in place. Platform glue
+   must finish copying successfully before a cut may delete the span. *)
+PROCEDURE ContextKey(tab, code: INTEGER; shift, ctrl: BOOLEAN): INTEGER;
+VAR a, b, result: INTEGER;
+BEGIN
+    result := 0;
+    IF ctrl & (code = ORD("A")) THEN
+        SelectAll(tab); result := 2
+    ELSIF ctrl & ((code = ORD("X")) OR (code = ORD("C")) OR (code = ORD("V"))) THEN
+        result := code
+    ELSIF ~ctrl & ~shift & (code = 46) THEN
+        a := Get(tab+Caret); b := Get(tab+Anchor);
+        IF (a # b) & (Replace(tab,MIN(a,b),MAX(a,b),0,0) > 0) THEN result := 2 END
+    END
+    RETURN result
+END ContextKey;
+
+PROCEDURE ClickMenu(tab, id: INTEGER): INTEGER;
+VAR result: INTEGER;
+BEGIN
+    result := 1;
+    CASE id OF
+    (* CEdit.ClickMenu *)
+    ELSE
+    END
+    RETURN result
+END ClickMenu;
+
+(* Menu.window wraps even from its initial -1 highlight. Avoid linking
+   a runtime integer division helper for seven choices. *)
+PROCEDURE WrapItem(i: INTEGER): INTEGER;
+BEGIN
+    IF i < 0 THEN INC(i,MenuRows) ELSIF i >= MenuRows THEN DEC(i,MenuRows) END
+    RETURN i
+END WrapItem;
+
+(* Commands 0..5 open, hover, press, release, key and dismiss.
+   Return 0 for no repaint, 1 for repaint, 2 for a document change
+   or the original clipboard shortcut for the native clipboard adapter. *)
+PROCEDURE [systemv] ContextDocument* (tab, state, cmd, arg, available: INTEGER): INTEGER;
+CONST (* Menu.dimensions *)
+VAR x, y, sel, press, old, result, id: INTEGER;
+    close, activate: BOOLEAN;
+BEGIN
+    result := 0;
+    x := arg MOD 65536; y := arg DIV 65536;
+    IF cmd = 0 THEN
+        SYSTEM.PUT32(state,0);
+        IF between(0,x,BarX-1) & between(BarTop,y,BarY-1) THEN
+            ShowMenu(tab,state,x,y,available # 0)
+        END;
+        result := 1
+    ELSIF Get(state) # 0 THEN
+        sel := Get(state+20); old := sel;
+        press := Get(state+24);
+        close := cmd = 5;
+        activate := FALSE;
+        IF cmd # 1 THEN SYSTEM.PUT32(state+28,ORD(cmd = 2)) END;
+        IF cmd = 4 THEN
+            CASE arg OF
+            (* Menu.window keys *)
+            |28: activate := sel >= 0
+            |83: (* CEdit.AddShortcut for Delete *)
+                sel := 0;
+                WHILE (sel < MenuRows) & (Byte(state+32+sel*4) # menuDelete) DO INC(sel) END;
+                activate := sel < MenuRows
+            |1: close := TRUE
+            ELSE
+            END;
+            press := -1
+        ELSIF cmd < 4 THEN
+            DEC(x,Get(state+4)); DEC(y,Get(state+8));
+            IF (0 <= x) & (x < Get(state+12)) & (0 <= y) & (y < Get(state+16)) THEN
+                sel := GridOffset(y-TOP,itemHeight);
+                IF cmd = 2 THEN press := sel
+                ELSIF cmd = 3 THEN
+                    activate := press = sel;
+                    press := -1
+                END
+            ELSE
+                sel := -1; press := -1;
+                close := (cmd = 2) OR (cmd = 3)
+            END
+        END;
+        IF activate & (sel >= 0) & (sel < MenuRows) & (Byte(state+32+sel*4+1) # 0) THEN
+            id := Byte(state+32+sel*4);
+            result := ClickMenu(tab,id);
+            close := TRUE
+        END;
+        IF close THEN
+            SYSTEM.PUT32(state,0);
+            SYSTEM.PUT32(state+28,0);
+            press := -1
+        END;
+        SYSTEM.PUT32(state+20,sel);
+        SYSTEM.PUT32(state+24,press);
+        IF close OR (sel # old) THEN result := MAX(1,result) END
+    END
+    RETURN result
+END ContextDocument;

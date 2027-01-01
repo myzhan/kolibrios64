@@ -3,6 +3,7 @@
 import argparse
 import os
 from pathlib import Path
+import re
 import runpy
 import struct
 import subprocess
@@ -79,6 +80,59 @@ def click_tolerance(proc):
     mouse=proc('CEdit','MouseEvent')
     tolerance=next(line for line in mouse.splitlines() if 'x - firstClickX' in line)
     return tolerance.strip().removeprefix('IF ').removesuffix(' THEN').replace('U.between','between')
+
+
+def context_rows():
+    source=(HERE/'upstream/CEdit.ob07').read_text()
+    body=source[source.index('PROCEDURE CreateContextMenu'):source.index('END CreateContextMenu;')]
+    rows=re.findall(r'Menu.AddMenuItem\(menu, (\w+),\s*"([^"]+)"\);',body)
+    if len(rows)!=7 or any(not s.isascii() or len(s)>=24 or "'" in s for _,s in rows):
+        raise ValueError('unexpected CEdit context menu layout')
+    return rows
+
+
+def context_items():
+    rows=context_rows()
+    return ('; Generated from CEdit.CreateContextMenu by generate.py.\n'
+            '; SPDX-License-Identifier: GPL-3.0-or-later\n'
+            'context_items:\n'+''.join(f"        db '{s}',{24-len(s)} dup (0)\n" for _,s in rows))
+
+
+def prepare_context(proc):
+    menu=(HERE/'upstream/Menu.ob07').read_text()
+    editor=(HERE/'upstream/CEdit.ob07').read_text()
+    constants=editor[editor.index('menuCut ='):editor.index('menuCurLine =')].strip()
+    code=(HERE/'Context.ob07.in').read_text()
+    sizes=' '.join(next(line.strip() for line in menu.splitlines() if line.strip().startswith(k+' ='))
+                   for k in ('itemHeight','fontWidth','LEFT','RIGHT','TOP'))
+    code=code.replace('(* Menu.dimensions *)',sizes)
+    create=proc('CEdit','CreateContextMenu')
+    create=create[create.index('Menu.AddMenuItem'):create.index('RETURN Menu.create')]
+    for _,caption in context_rows():
+        create=create.replace('"'+caption+'"',str(len(caption)))
+    code=code.replace('(* CEdit.CreateContextMenu *)',create.strip().replace('Menu.',''))
+    dims='\n    '.join(s.strip() for s in menu.splitlines() if s.strip().startswith(('m.width  :=','m.height :=')))
+    dims=dims.replace('m.','menu.').replace('maxLength','menu.maxLength').replace('items.count','menu.count')
+    code=code.replace('(* Menu.create *)',dims)
+    show=proc('CEdit','ShowMenu')
+    enabled=show[show.index('Menu.setEnabled(menu, menuUndo'):show.index('IF menu = context THEN',show.index('menuUndo'))]
+    enabled=enabled.replace('Menu.','').replace('~ChangeLog.isFirstGuard(text.edition)','Get(tab+Undo) > 0')
+    enabled=enabled.replace('~ChangeLog.isLastGuard(text.edition)','Get(tab+Undo) < Get(tab+Redo)')
+    enabled=enabled.replace('CB.available()','available')
+    code=code.replace('(* CEdit.ShowMenu enabled *)',enabled.strip())
+    pos=show[show.index('IF y + menu.height'):show.index('CanvasToScreen(x, y)')]
+    pos=pos.replace('canvas.height','BarY').replace('canvas.width','BarX')
+    code=code.replace('(* CEdit.ShowMenu position *)',pos.strip())
+    click=proc('CEdit','ClickMenu')
+    edit=click[click.index('|menuCut:'):click.index('|menuNew:')].strip()
+    edit=edit.replace('T.key(text,','result := ContextKey(tab,')
+    history=click[click.index('|menuUndo:'):click.index('|menuFind:')].strip()
+    history=history.replace('T.undo(text);','result := 1+Replay(tab,FALSE)').replace('T.redo(text);','result := 1+Replay(tab,TRUE)')
+    code=code.replace('(* CEdit.ClickMenu *)',edit+'\n    '+history.replace('\n        repaint',''))
+    window=menu[menu.index('PROCEDURE [stdcall] window'):menu.index('END window;')]
+    keys=window[window.index('|72:'):window.index('|28:')].strip()
+    keys=keys.replace('m.selItem','sel').replace(':= (sel',':= WrapItem(sel').replace(' MOD m.items.count','')
+    return constants,code.replace('(* Menu.window keys *)',keys)
 
 
 def prepare_layout(proc):
@@ -223,7 +277,7 @@ def prepare_scroll(proc,editor):
 
 def prepare(path,reference):
     for source in ('Utils.ob07','Text.ob07','Search.ob07','Lines.ob07','RW.ob07','Encodings.ob07',
-                   'Tabs.ob07','CEdit.ob07','Scroll.ob07'):
+                   'Tabs.ob07','CEdit.ob07','Scroll.ob07','Menu.ob07'):
         local=HERE/'upstream'/source
         if reference and local.read_bytes()!=(reference/'programs/develop/cedit/SRC'/source).read_bytes():
             raise ValueError(f'Source differs from KolibriOS: {source}')
@@ -357,6 +411,8 @@ END key;'''
                    if s.strip().startswith('maxTexts ='))
     text=text.replace('(* Tabs.constants *)',constants+max_texts.replace('maxTexts','MaxTexts'))
     text=text.replace('(* Tabs.ob07.in *)',prepare_tabs(proc))
+    ids,context=prepare_context(proc)
+    text=text.replace('(* CEdit.context IDs *)',ids).replace('(* Context.ob07.in *)',context)
     scrollbar,fields,delay=prepare_scroll(proc,editor)
     text=text.replace('(* Scroll.ob07.in *)',scrollbar)
     text=text.replace('(* Scroll.tScroll *)',fields).replace('(* Scroll.delay *)',delay)
@@ -399,7 +455,8 @@ def generate(work,args):
     block_code=leaf['extract'](blocks)
     exports={b'EditDocument':'cedit_document', b'SearchDocument':'cedit_search',
              b'NavigateDocument':'cedit_navigate',b'CodecDocument':'cedit_codec',
-             b'TabDocument':'cedit_tabs',b'ScrollDocument':'cedit_scroll'}
+             b'TabDocument':'cedit_tabs',b'ScrollDocument':'cedit_scroll',
+             b'ContextDocument':'cedit_context'}
     entries=dict.fromkeys(exports)
     code=leaf['extract'](data,b'SelectSpan',b'EndDocument',entries)
     # CI can verify a checked-in include by assembling it directly. The
@@ -430,6 +487,9 @@ def generate(work,args):
                        for page in ('cp866','cp1251') for b in range(128,256))
         if image.count(pages)!=1:
             raise ValueError('CEdit requires adjacent CP866 and CP1251 Unicode tables')
+        captions=b''.join(s.encode().ljust(24,b'\0') for _,s in context_rows())
+        if image.count(captions)!=1:
+            raise ValueError('Missing original context menu captions')
         start=image.index(code)
         for entry in [start+offset for offset in offsets]+[image.index(block_code)]:
             if not any(image[pos]==0xe8 and pos+5+struct.unpack_from('<i',image,pos+1)[0]==entry
@@ -459,3 +519,9 @@ if __name__=='__main__':
             sys.exit('stale document-core.inc')
     elif not args.verify:
         target.write_text(text)
+    captions=HERE/'context-items.inc'
+    if args.check or args.verify:
+        if captions.read_text()!=context_items():
+            sys.exit('stale context-items.inc')
+    else:
+        captions.write_text(context_items())

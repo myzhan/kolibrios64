@@ -382,6 +382,10 @@ end if
 .popup:
         cmp     dword [mode], 0
         jne     paint_prompt
+if ~ defined TEXTEDIT
+        cmp     dword [context_open],0
+        jne     paint_context
+end if
         cmp     dword [menu], 0
         jne     paint_menu
         jmp     present_canvas

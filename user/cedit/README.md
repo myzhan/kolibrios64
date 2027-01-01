@@ -47,6 +47,14 @@ the pointer, including outside the window. Double-click selects a word
 using the same rule as Ctrl+E. On punctuation or whitespace this selects
 the preceding word on the same line, when present.
 
+Right-click the document area, press Shift+F10 or use the Menu key
+with the pointer over the document. The menu preserves the current
+selection. Undo and Redo follow the change log. Cut, Copy and Delete
+require a selection, Paste requires text on the clipboard, and Select
+All stays available. Press Up or Down to cycle through the seven rows,
+Enter to activate the highlighted command or Escape to dismiss it.
+A pointer command requires a press and release on the same row.
+
 Use the wheel to browse three lines per step, Shift+wheel to move
 three columns, or a native horizontal wheel for the same horizontal
 motion. Both scrollbars support thumb dragging, track clicks and
@@ -177,12 +185,23 @@ lifetime. Scrollbar sampling stops on release, focus loss or leaving
 the client. Only the platform event and drawing layer uses assembly
 for these controls.
 
+`Context.ob07.in` binds the original `CEdit.CreateContextMenu`,
+`ShowMenu`, `ClickMenu` and the sizing and selection rules of
+`Menu.ob07` to `ContextDocument`. The generator extracts the captions
+into `context-items.inc`. The native renderer paints a client overlay
+instead of creating a separate thread and window. Its coordinates
+flip left and up at the document edges. The platform checks the latest
+clipboard item’s type and size without copying its contents. Actual Paste
+reads and validates a fresh snapshot, and Cut only deletes the span
+after Copy succeeds.
+
 ## Document tests
 
 `python3 -B tests/stage2-desktop/check-cedit-core.py` assembles the two
 checked-in components with fasm2 and links them into an AMD64 C test on
 the host. The test exercises the document functions directly without
-starting the editor. It checks the BOM and CRLF bytes after a block move,
+starting the editor. It checks context menu placement and command dispatch, the BOM
+and CRLF bytes after a block move,
 undo, redo and indent, then covers overlapping transfers with each byte
 remainder and verifies the bytes after the document and undo record.
 The partial-word loops in `Transfer` use `SYSTEM.PUT8` because the
@@ -197,9 +216,9 @@ python3 -B user/cedit/generate.py --bin-dir build/fasm2 --verify --image build/u
 
 Run the first command with a built kernel and OB07 compiler. It runs only
 the compiler in a private guest. Use `--verify` to compare both components'
-assembled bytes and all seven document offsets without ndisasm. Use `--check` to regenerate and
+assembled bytes and all eight document offsets without ndisasm. Use `--check` to regenerate and
 compare the assembly text with ndisasm. Both checks leave the include intact. The optional `--source ../kolibrios`
-compares all nine imported modules byte-for-byte. To use a host compiler,
+compares all ten imported modules byte-for-byte. To use a host compiler,
 pass `--compiler /path/to/compiler` and optionally `--runner /path/to/runner`.
 The compiler needs its Linux target library directory. Use
 `generate-blocks.py --compiler /path/to/compiler --check` to check the
@@ -212,6 +231,6 @@ boundaries. The extractor takes the code from `SelectSpan` up to
 branches, nonlocal memory references and relocations. It uses ndisasm
 (tested with 3.02) to generate `document-core.inc` and requires fasm2
 to reproduce every byte. After assembling CEdit, `--image` verifies
-both components, the two contiguous Unicode lookup tables and all eight calls
+both components, the original menu captions, Unicode lookup tables and all nine calls
 from the desktop. The ordinary application build
 uses the checked-in includes without a guest or disassembler.

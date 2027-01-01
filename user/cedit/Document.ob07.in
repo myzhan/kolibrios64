@@ -22,6 +22,8 @@ CONST
     TabX=Marks+MaxMarks*4; TabPixels=TabX+4; CloseX=TabX+8;
     Caption=TabX+13; TabBytes=4464;
     (* Tabs.constants *)
+    MenuRows=7;
+    (* CEdit.context IDs *)
     FirstTab=16+MaxTexts*8; TabLimit=FirstTab+4; Arrows=FirstTab+8; Pending=FirstTab+12;
     LastPoint=FirstTab+16; LastTick=FirstTab+24; ClickTick=FirstTab+32; ClickDelay=FirstTab+40;
     Released=FirstTab+48; Untitled=FirstTab+56;
@@ -44,6 +46,7 @@ TYPE
     tPoint = RECORD X,Y: INTEGER END;
     tVector = RECORD size, data: INTEGER END;
     tVectorItem = INTEGER;
+    tContext = RECORD items, count, maxLength, width, height: INTEGER END;
     tTabs = RECORD
         texts: ARRAY MaxTexts OF INTEGER;
         count, first, current, width, height, x, y, limit, freeX: INTEGER;
@@ -550,6 +553,12 @@ BEGIN
     RETURN n
 END SelectedText;
 
+PROCEDURE SelectAll(tab: INTEGER);
+BEGIN
+    SYSTEM.PUT32(tab+Anchor,0); SYSTEM.PUT32(tab+Caret,Get(tab+Size));
+    SYSTEM.PUT8(tab+Detached,0)
+END SelectAll;
+
 PROCEDURE [systemv] EditDocument* (tab, cmd, a, b, c, d: INTEGER): INTEGER;
 VAR line: tLine; pos, result: INTEGER;
 BEGIN
@@ -577,12 +586,11 @@ BEGIN
         result := EditKey(tab,line,cmd,a,b # 0)
     ELSIF (cmd = 15) OR (cmd = 16) THEN
         result := LineEdit(tab,line,pos,a,cmd = 15)
-    ELSIF cmd = 17 THEN
-        SYSTEM.PUT32(tab+Anchor,0); SYSTEM.PUT32(tab+Caret,line.length)
+    ELSIF cmd = 17 THEN SelectAll(tab)
     ELSIF cmd = 18 THEN result := SelectedText(tab,line,a)
     ELSIF cmd = 19 THEN result := CommitBlock(tab,a,b,c)
     END;
-    IF (cmd = 7) OR (cmd = 10) OR (cmd = 17) OR (cmd = 19) THEN SYSTEM.PUT8(tab+Detached,0) END
+    IF (cmd = 7) OR (cmd = 10) OR (cmd = 19) THEN SYSTEM.PUT8(tab+Detached,0) END
     RETURN result
 END EditDocument;
 
@@ -593,6 +601,8 @@ END EditDocument;
 (* Tabs.ob07.in *)
 
 (* Scroll.ob07.in *)
+
+(* Context.ob07.in *)
 
 PROCEDURE [systemv] EndDocument* (): INTEGER;
     RETURN 0

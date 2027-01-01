@@ -28,6 +28,7 @@ extern const uint32_t cedit_core[];
 static intptr_t (*edit)(void *, intptr_t, intptr_t, intptr_t, intptr_t, intptr_t);
 static intptr_t (*navigate)(void *, intptr_t, intptr_t, intptr_t, intptr_t, intptr_t);
 static intptr_t (*codec)(void *, intptr_t, void *, intptr_t, intptr_t);
+static intptr_t (*context)(void *, void *, intptr_t, intptr_t, intptr_t);
 static intptr_t (*block)(void *, void *, intptr_t, intptr_t, intptr_t, intptr_t *);
 
 static void load(const char *file) {
@@ -144,13 +145,99 @@ static void capacity(void) {
     puts("PASS CEdit 320 KiB exact fill, overflow rejection and undo without overwriting adjacent history");
 }
 
+struct Menu {
+    int32_t open, x, y, width, height, sel, pressed, capture;
+    struct { uint8_t id, enabled, delimiter, padding; } rows[7];
+};
+static struct Menu menu;
+
+static int point(int x, int y) { return x + (y << 16); }
+static int item(int i) { return point(menu.x + 11, menu.y + i * 22 + 6); }
+
+static void show(int available) {
+    assert(context(&tab, &menu, 0, point(637, 542), available) == 1);
+    assert(menu.open && menu.width == 184 && menu.height == 152);
+    assert(menu.x == 637 - menu.width && menu.y == 542 - menu.height);
+    assert(menu.sel == -1 && menu.pressed == -1 && !menu.capture);
+    const int ids[] = { 6, 7, 1, 2, 3, 4, 5 };
+    for (int i = 0; i < 7; i++) {
+        assert(menu.rows[i].id == ids[i]);
+        assert(menu.rows[i].delimiter == (i == 1 || i == 5));
+    }
+}
+
+static int choose(int i) {
+    context(&tab, &menu, 1, item(i), 0);
+    assert(menu.sel == i);
+    context(&tab, &menu, 2, item(i), 0);
+    assert(menu.pressed == i && menu.capture);
+    int command = context(&tab, &menu, 3, item(i), 0);
+    assert(!menu.capture && menu.pressed == -1);
+    return command;
+}
+
+static void menu_commands(void) {
+    const char *file = BOM "first\r\nстрока\r\nlast";
+    load(file);
+    context(&tab, &menu, 0, point(100, 82), 0);
+    assert(!menu.open);
+    context(&tab, &menu, 0, point(640, 100), 0);
+    assert(!menu.open);
+    show(0);
+    for (int i = 0; i < 6; ++i) {
+        assert(!menu.rows[i].enabled && choose(i) == 0 && menu.open);
+        assert(tab.caret == 0 && tab.anchor == 0 && tab.undo == 0);
+    }
+    assert(context(&tab, &menu, 4, 83, 0) == 0 && menu.open && !tab.undo);
+    assert(menu.rows[6].enabled);
+    assert(context(&tab, &menu, 4, 80, 0) == 1 && menu.sel == 6);
+    assert(context(&tab, &menu, 4, 80, 0) == 1 && menu.sel == 0);
+    assert(context(&tab, &menu, 4, 72, 0) == 1 && menu.sel == 6);
+    assert(context(&tab, &menu, 4, 28, 0) == 2 && !menu.open);
+    assert(tab.anchor == 0 && tab.caret == tab.size);
+    tab.anchor = lines[2] - 1;
+    tab.caret = lines[1];
+    for (int i = 2; i <= 4; ++i) {
+        show(1);
+        assert(menu.rows[i].enabled && choose(i) == "XCV"[i - 2] && !menu.open);
+        assert(tab.caret == lines[1] && tab.anchor == lines[2] - 1);
+        save_as(file);
+    }
+    show(1);
+    context(&tab, &menu, 2, item(5), 0);
+    context(&tab, &menu, 3, item(3), 0);
+    assert(menu.open && !menu.capture && !tab.undo);
+    assert(choose(5) == 2 && !menu.open);
+    save_as(BOM "first\r\n\r\nlast");
+    show(1);
+    assert(!menu.rows[5].enabled && menu.rows[0].enabled && choose(0) == 2);
+    save_as(file);
+    show(0);
+    assert(!menu.rows[0].enabled && menu.rows[1].enabled && choose(1) == 2);
+    save_as(BOM "first\r\n\r\nlast");
+    show(0);
+    assert(choose(0) == 2);
+    show(0);
+    assert(context(&tab, &menu, 4, 83, 0) == 2 && !menu.open);
+    save_as(BOM "first\r\n\r\nlast");
+    show(0);
+    assert(context(&tab, &menu, 4, 1, 0) == 1 && !menu.open);
+    show(0);
+    assert(context(&tab, &menu, 2, point(0, 0), 0) == 1 && !menu.open);
+    show(0);
+    assert(context(&tab, &menu, 5, 0, 0) == 1 && !menu.open);
+    puts("PASS CEdit context menu placement, seven commands, enabled states, release hit tests and keyboard");
+}
+
 int main(void) {
     uintptr_t base = (uintptr_t)cedit_core;
     edit = (__typeof__(edit))(base + cedit_core[0]);
     navigate = (__typeof__(navigate))(base + cedit_core[1]);
     codec = (__typeof__(codec))(base + cedit_core[2]);
     block = (__typeof__(block))(base + cedit_core[3]);
+    context = (__typeof__(context))(base + cedit_core[4]);
     demo();
+    menu_commands();
     transfers();
     capacity();
     return 0;
