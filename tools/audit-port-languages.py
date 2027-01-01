@@ -498,7 +498,17 @@ def check_code(payload, entry, seen, generated):
                     '(* RW.output *)', 'PROCEDURE ReadAs(', 'PROCEDURE KeyBytes(',
                     'getCharCP1251(src,fromPage)', 'CodecDocument* (')):
             raise ValueError(f'{entry}: missing CEdit document codec')
-        for symbol in ('cedit_span', 'cedit_document', 'cedit_search', 'cedit_navigate', 'cedit_codec'):
+        tabs = entry.with_name('Tabs.ob07.in').read_text()
+        labels = entry.with_name('Labels.ob07.in').read_text()
+        block = entry.with_name('BlockCommit.ob07.in').read_text()
+        if (not all(marker in tabs for marker in
+                    ('(* Tabs.switch *)', '(* CEdit.insert *)', '(* CEdit.closeFile *)',
+                     '(* CEdit.getFileNum *)', 'TabDocument* ('))
+                or not all(marker in labels for marker in ('(* Text.toggleLabel *)', '(* Text.gotoLabel *)'))
+                or 'PROCEDURE CommitBlock(' not in block):
+            raise ValueError(f'{entry}: missing CEdit tab management or bookmark handling')
+        for symbol in ('cedit_span', 'cedit_document', 'cedit_search', 'cedit_navigate',
+                       'cedit_codec', 'cedit_tabs'):
             if (not re.search(rf'(?m)^{symbol}(?:\s*=|:)', core.read_text())
                     or not re.search(rf'(?m)^\s*document_call\s+{symbol}\b', actions.read_text())):
                 raise ValueError(f'{entry}: missing Oberon callback {symbol}')
