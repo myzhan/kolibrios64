@@ -767,6 +767,7 @@ run_qemu_storage() {
     run_check kpm python3 tests/stage2-desktop/check-kpm.py --bin-dir "$bin"
     run_check lua python3 tests/stage2-desktop/check-lua.py --bin-dir "$bin"
     run_check udcli python3 tests/stage2-desktop/check-udcli.py --bin-dir "$bin"
+    run_check udcli-console python3 -B user/udcli/check-console.py --bin-dir "$bin"
     run_check pixlib python3 tests/stage2-desktop/check-pixlib.py --bin-dir "$bin"
     run_check truetype python3 tests/stage2-desktop/check-truetype.py --bin-dir "$bin"
     run_check ufmod python3 tests/stage2-desktop/check-ufmod.py --bin-dir "$bin"
