@@ -238,20 +238,21 @@ int mbedtls_asn1_write_int( unsigned char **p, unsigned char *start, int val )
     int ret;
     size_t len = 0;
 
-    if( *p - start < 1 )
-        return( MBEDTLS_ERR_ASN1_BUF_TOO_SMALL );
-
-    len += 1;
-    *--(*p) = val;
-
-    if( val > 0 && **p & 0x80 )
+    unsigned int bits = (unsigned int) val;
+    unsigned int rest = val < 0 ? ~bits : bits;
+    do
     {
         if( *p - start < 1 )
             return( MBEDTLS_ERR_ASN1_BUF_TOO_SMALL );
 
-        *--(*p) = 0x00;
-        len += 1;
+        *--(*p) = (unsigned char) bits;
+        len++;
+        if( rest < 0x80 )
+            break;
+        bits >>= 8;
+        rest >>= 8;
     }
+    while( 1 );
 
     MBEDTLS_ASN1_CHK_ADD( len, mbedtls_asn1_write_len( p, start, len ) );
     MBEDTLS_ASN1_CHK_ADD( len, mbedtls_asn1_write_tag( p, start, MBEDTLS_ASN1_INTEGER ) );

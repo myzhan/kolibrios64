@@ -46,14 +46,7 @@
 #endif
 #endif
 
-/* Some versions of ASan result in errors about not enough registers */
-#if defined(MBEDTLS_HAVE_ASM) && defined(__GNUC__) && defined(__i386__) && \
-    !defined(MBEDTLS_HAVE_ASAN)
-
-#ifndef MBEDTLS_HAVE_X86
-#define MBEDTLS_HAVE_X86
-#endif
-
+/* K64 declares the portable entry points without enabling i386 assembly. */
 #include <stdint.h>
 
 #define MBEDTLS_PADLOCK_RNG 0x000C
@@ -61,7 +54,7 @@
 #define MBEDTLS_PADLOCK_PHE 0x0C00
 #define MBEDTLS_PADLOCK_PMM 0x3000
 
-#define MBEDTLS_PADLOCK_ALIGN16(x) (uint32_t *) (16 + ((int32_t) (x) & ~15))
+#define MBEDTLS_PADLOCK_ALIGN16(x) (uint32_t *) (16 + ((uintptr_t) (x) & ~15))
 
 #ifdef __cplusplus
 extern "C" {
@@ -123,6 +116,5 @@ int mbedtls_padlock_xcryptcbc( mbedtls_aes_context *ctx,
 }
 #endif
 
-#endif /* HAVE_X86  */
 
 #endif /* padlock.h */

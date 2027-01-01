@@ -346,6 +346,7 @@ mbedtls_platform_context;
  * \return  \c 0 on success.
  */
 int mbedtls_platform_setup( mbedtls_platform_context *ctx );
+int mbedtls_init( void );
 /**
  * \brief   This function performs any platform teardown operations.
  *

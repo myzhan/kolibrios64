@@ -9,7 +9,7 @@
 #include <mbedtls/certs.h>
 #include <mbedtls/x509_crt.h>
 #include <mbedtls/version.h>
-extern int mbedtls_init(void);
+#include <mbedtls/platform.h>
 #define VERIFY(expr) do { if(!(expr)) { printf("Failed line %d, %s\n",__LINE__,#expr); return 1; } } while(0)
 
 static mbedtls_entropy_context e;

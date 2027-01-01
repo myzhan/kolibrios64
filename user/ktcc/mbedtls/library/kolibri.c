@@ -60,7 +60,7 @@ LEGACY_POLL(68_0,k64_call(13,143,0,0,0))
 
 /* The upstream PadLock accelerator uses 32-bit VIA assembly. Advertise
  * no hardware support and serve direct legacy calls via portable AES. */
-#include <mbedtls/aes.h>
+#include <mbedtls/padlock.h>
 int mbedtls_padlock_has_support(int feature) {
     (void)feature;
     return 0;

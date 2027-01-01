@@ -31,6 +31,20 @@ def adapt(upstream,stage):
 ''')
     assert '#define MBEDTLS_ENTROPY_HARDWARE_ALT\n' in text
     config.write_text(text)
+    # The loader exports mbedtls_init. K64 supplies the same entry in
+    # kolibri.c and keeps the three legacy PadLock names on portable builds.
+    platform=headers/'platform.h'
+    setup='int mbedtls_platform_setup( mbedtls_platform_context *ctx );'
+    assert platform.read_text().count(setup)==1
+    platform.write_text(platform.read_text().replace(setup, setup+'\nint mbedtls_init( void );'))
+    padlock=headers/'padlock.h'
+    text=padlock.read_text()
+    first=text.index('/* Some versions of ASan')
+    last=text.index('#include <stdint.h>', first)
+    text=text[:first]+"""/* K64 declares the portable entry points without enabling i386 assembly. */
+"""+text[last:]
+    text=text.replace('#endif /* HAVE_X86  */\n','').replace('((int32_t) (x)', '((uintptr_t) (x)')
+    padlock.write_text(text)
     source=stage/'library'
     source.mkdir()
     files=re.findall(r'^\s*"([a-z0-9_]+\.c)",?\s*$',(upstream/'library/Tupfile.lua').read_text(),re.M)
@@ -42,6 +56,30 @@ def adapt(upstream,stage):
             first=data.index(b'    /* add KolibriOS entropy sources */')
             last=data.index(b'#if defined(MBEDTLS_TEST_NULL_ENTROPY)',first)
             data=data[:first]+b'    /* K64 uses the hardware callback below. */\n'+data[last:]
+        if name=='asn1write.c':
+            # Upstream 2.16.6 stores only the low byte of a C int. Emit
+            # the minimal signed big-endian representation backwards.
+            function=data.index(b'int mbedtls_asn1_write_int(')
+            first=data.index(b'    if( *p - start < 1 )',function)
+            last=data.index(b'    MBEDTLS_ASN1_CHK_ADD',first)
+            assert b'*--(*p) = val;' in data[first:last]
+            data=data[:first]+b'''    unsigned int bits = (unsigned int) val;
+    unsigned int rest = val < 0 ? ~bits : bits;
+    do
+    {
+        if( *p - start < 1 )
+            return( MBEDTLS_ERR_ASN1_BUF_TOO_SMALL );
+
+        *--(*p) = (unsigned char) bits;
+        len++;
+        if( rest < 0x80 )
+            break;
+        bits >>= 8;
+        rest >>= 8;
+    }
+    while( 1 );
+
+'''+data[last:]
         if name=='net_sockets.c':
             data=data.replace(b'        close( ctx->fd );\n        ret =',b'        close( ctx->fd );\n        ctx->fd = -1;\n        ret =')
         (source/name).write_bytes(data)
