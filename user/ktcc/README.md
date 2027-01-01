@@ -210,7 +210,26 @@ libvorbisfile scan has advanced past a short first stream.
 
 ## Build the original TinyCC 0.9.26 driver
 
-The SDK carries the KolibriOS TinyCC C sources in `TINYCC/`. Both drivers
+The SDK ships two installed compilers built from the KolibriOS TinyCC
+C sources in `TINYCC/`. Use `/sys/develop/tinycc` for native K64 and
+ELF64 output or `/sys/develop/tcc-i386` for ELF32 cross compilation.
+The `tcc` command still selects KTCC. The i386 output requires a
+separate target environment.
+
+```text
+/sys/develop/tinycc -run /kolibrios/develop/tcc/examples/ex3.c 12
+/sys/develop/tcc-i386 -c /width.c -o /width32.o
+```
+
+The installed `/sys/develop/opjluts` uses the original OpenJPEG generator.
+It prints the Tier-1 lookup tables by default or creates a new C header
+when given an output path. Existing files are protected.
+
+Run `python3 -B tools/gen-ktcc.py --tool-clients-only` on the host to
+regenerate the fasm2 inputs for these three commands, Tiny Libmaker
+and Tiny Impdef. The compiler and lookup table builds use the same
+response files as the guest with the SDK prefix mapped to a staging
+directory. For an in-guest bootstrap, use the commands below. Both compilers
 run in 64-bit processes. Use a writable volume such as `/tmp0/1` for output.
 
 ```text

@@ -34,6 +34,7 @@ def check(work,bin_dir):
                          SDK+'BUILD/TINYCC.RSP',SDK+'LIB/LIBC.A')
              or name.startswith(SDK+'TINYCC/')
              or (name.startswith(PROJECT) and name.endswith('.H') and name!=TABLES)}
+    extra['/SYS/DEVELOP/OPJLUTS'] = files['/SYS/DEVELOP/OPJLUTS']
     expected = Path(files[TABLES]).read_bytes()
     extra['/ref/t1_luts.h'] = files[TABLES]
     for tag in ('k','t'):
@@ -41,6 +42,9 @@ def check(work,bin_dir):
         # /k alone is the short form of /KOLIBRIOS.
         extra['/'+tag+'out/t1_generate_luts.c'] = files[SOURCE]
     tasks = [('@'+SDK.lower()+'build/tinycc.rsp -o /cc',0,b'TCC: /cc')]
+    tasks += [('!/sys/develop/opjluts',0,expected),
+              ('!/sys/develop/opjluts /t1_luts.h',0,b''),
+              ('!/sys/develop/opjluts /t1_luts.h',2,b'Cannot create')]
     compilers = [('k',''),('t','!/cc ')]
     for tag,prefix in compilers:
         app = '/'+tag+'gen'
@@ -77,7 +81,7 @@ def check(work,bin_dir):
             assert {n for n in names if n.endswith(b'/T1_LUTS.H')}=={f'/{origin}/T1_LUTS.H'.encode()}, names
         reference = fs.read('/'+tag+'REF.O')
         assert reference.startswith(b'\x7fELF\x02\x01') and fs.read('/'+tag+other+'OUT.O')==reference
-    assert fs.read('/ref/t1_luts.h')==expected
+    assert fs.read('/ref/t1_luts.h')==fs.read('/t1_luts.h')==expected
     print('PASS KTCC and TinyCC OPJLUTS, seven tables, 2048 entries,',len(expected),'bytes, stdout and file errors')
     print('PASS original OpenJPEG t1.c with cross-generated headers, both ELF64 objects match reference builds')
 

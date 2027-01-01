@@ -41,6 +41,9 @@ def check(work, bin_dir):
     files = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
     extra = {p: v for p,v in files.items() if p.startswith((BASE,SDK+'LIBMAKER/')) or p in
              (BUILD+'TINYCC.RSP',BUILD+'I386.RSP',BUILD+'LIBMAKER.RSP',SDK+'LIB/LIBC.A')}
+    installed = {64: '/SYS/DEVELOP/TINYCC', 32: '/SYS/DEVELOP/TCC-I386'}
+    for path in installed.values():
+        extra[path] = files[path]
     imports = runpy.run_path(str(HERE/'check-ktcc-import.py'))
     extra['/import.c'] = HERE/'ktcc-import.c'
     for path in ('/LIB/BASE64.K64','/LIB/UNICODE.K64',imports['UNICODE_DEF']):
@@ -179,11 +182,16 @@ int main(void) {
         cmds.append((command,marker,status))
 
     for name,driver,arch in [('tinycc','cc64','x86-64'),('i386','cc32','i386')]:
+        tool = installed[int(driver[-2:])].lower()
+        add('!'+tool+' -v', b'0.9.26 ('+arch.encode())
+        add(f'!{tool} -c /width.c -o /pre{driver}.o')
         add(f'@{BUILD.lower()}{name}.rsp -MD -o /{driver}')
         add(f'!/{driver} -v', b'0.9.26 ('+arch.encode())
         add(f'!/{driver} -c /width.c -o /{driver}.o')
         add(f'!/{driver} -c /start.s -o /{driver}asm.o')
         add(f'!/{driver} -nostdlib -static /{driver}asm.o -o /{driver}.elf')
+    add('!/sys/develop/tinycc /main.c /answer.c -o /fromsdk')
+    add('!/fromsdk', b'ELF64 result 42, long 8, pointer 8')
     add('!/cc64 -c /native.s -o /native.o')
     add('!/cc64 -E /answer.c -o /answer.i')
     add('!/cc64 -c -MD -bench /answer.c -o /answer.o', b'lines/s')
@@ -262,6 +270,8 @@ int main(void) {
     for bits in (64,32):
         stem = f'/cc{bits}'
         assert fs.read(stem).startswith(b'K64APP01')
+        assert fs.read('/precc'+str(bits)+'.o') == fs.read(stem+'.o')
+        print('PASS installed and rebuilt TinyCC produce identical ELF'+str(bits)+' objects')
         deps = fs.read(stem+'.d').upper().split()
         for name in ('TCC.C','LIBTCC.C','TCCGEN.C','TCCPP.C','TCCELF.C','TCCASM.C','I386-ASM.C',
                      'X86_64-GEN.C' if bits==64 else 'I386-GEN.C'):
