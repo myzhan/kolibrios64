@@ -91,7 +91,11 @@ TOOLS_C = {
 NETWORK = {
     'network-paths': ['NETSTAT', 'NETCFG', '@ZEROCONF'],
 }
+HD_LOAD = {
+    'legacy-loaders': ['MTLDR', 'MTLD_F32'],
+}
 GROUPS = {
+    'hd_load': (('hd_load',), HD_LOAD),
     'network': (('network',), NETWORK),
     'tools-c': (('other', 'demos'), TOOLS_C),
     'games-c': (('games',), GAMES_C),
@@ -102,8 +106,8 @@ GROUPS = {
     'files-emulators': (('fs', 'emulator'), FILES),
     'system': (('system',), SYSTEM),
     'preferences': (('cmm', 'media'), PREFERENCES),
-    'all': (('develop', 'fs', 'emulator', 'system', 'cmm', 'media', 'other', 'games', 'demos', 'network'),
-            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES, **EXTRAS, **UTILITIES, **MEDIA_C, **GAMES_C, **TOOLS_C, **NETWORK}),
+    'all': (('develop', 'fs', 'emulator', 'system', 'cmm', 'media', 'other', 'games', 'demos', 'network', 'hd_load'),
+            {**DEVELOP, **FILES, **SYSTEM, **PREFERENCES, **EXTRAS, **UTILITIES, **MEDIA_C, **GAMES_C, **TOOLS_C, **NETWORK, **HD_LOAD}),
 }
 
 

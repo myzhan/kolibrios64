@@ -11819,3 +11819,9 @@ x86-64 TinyCC 的 `-shared` 复用安装版 KTCC 的 K64LIB03 写入器、重定
 [命令行专项](../tests/stage2-desktop/check-ktcc-jbig2dec.py) 用两套编译器构建并执行原版 `jbig2dec.c` 和 `sha1.c`。独立 C 适配提供选项解析、PNG 黑白转换与文件写入检查。多页 PBM 按顺序写入同一个文件。多页 PNG 返回失败并删除本次新建的输出。原版 `--dump` 尚无实现。
 
 预装 KTCC 和自举 TinyCC 各编译 55 个程序。41 个源码项目共包含 253 个 C 文件和 143 个头文件，其中 395 个与原版一致，Weather 仍只处理一处注释。验证在 QEMU 私有开发盘完成。
+
+## 1424. 补齐原版 BIOS 引导文件的安装路径
+
+原版发行脚本中 243 条固定安装路径全部映射，含 241 条原生应用路径和 2 条 BIOS 引导路径。[引导文件](../boot/legacy/README.md)以 fasm2 装配原版六个源文件，安装 MTLDR、MTLD_F32 和配套 BOOT_F32.BIN。原生应用头检查仍覆盖原有 241 条路径。
+
+[引导专项](../tests/stage2-desktop/check-legacy-loaders.py)从开发盘原路径读取两个加载器。QEMU 分别从 MTLDR 的固定入口和 FAT32 扇区启动，核对跨非连续簇的 KERNEL.MNT 内容、KL 标识和加载参数。该专项使用小型测试内核，未验证 NTFS、原版完整系统或真机 BIOS。KolibriOS64 的启动仍使用 UEFI。

@@ -1,4 +1,4 @@
-"""Compare literal upstream installation targets with native package paths.
+"""Compare literal upstream installation targets with package paths.
 
 This is a packaging inventory, not a feature or binary compatibility test.
 Tup conditions are not evaluated. Exclude libraries, wildcard installs,
@@ -16,6 +16,11 @@ import runpy
 import struct
 
 ROOT = Path(__file__).resolve().parents[1]
+# These two upstream targets are boot stages, never K64APP01 applications.
+BIOS = {
+    '/SYS/HD_LOAD/MTLDR/MTLDR': 'build/legacy/MTLDR',
+    '/SYS/HD_LOAD/USB_BOOT/MTLD_F32': 'build/legacy/MTLD_F32',
+}
 
 
 def upstream_targets(tup):
@@ -107,9 +112,15 @@ def check_disk(image, targets, paths):
         data = disk.read(dest)
         if data != (ROOT/paths[dest]).read_bytes():
             raise ValueError(f'{dest} does not match {paths[dest]}')
-        if not check_header(data):
+        if dest in BIOS:
+            if (paths[dest] != BIOS[dest] or b'kernel.mnt\0kolibri.img\0' not in data
+                    or b'\xea\x00\x00\x00\x10' not in data or data.startswith(b'K64APP01')):
+                raise ValueError(f'{dest} has an invalid BIOS handoff')
+        elif not check_header(data):
             raise ValueError(f'{dest} has an invalid native header or entry offset')
-    print(f'FAT32 payload and native header: {len(matched)}/{len(targets)} original paths, '
+    stages = len(BIOS.keys() & paths.keys() & targets.keys())
+    print(f'FAT32 payloads: {len(matched)}/{len(targets)} original paths, '
+          f'{len(matched)-stages} native headers, {stages} BIOS stages, '
           f'{len(targets)-len(matched)} absent from manifest')
 
 
@@ -135,6 +146,11 @@ def main():
     binaries = {v for v in manifest.values()
                 if v.startswith('build/user-') and v.endswith('.bin')}
     paths = {k.upper(): v for k, v in manifest.items() if v in binaries}
+    for dest in BIOS:
+        if dest in manifest:
+            if manifest[dest] != BIOS[dest]:
+                raise ValueError(f'Unexpected BIOS payload at {dest}')
+            paths[dest] = manifest[dest]
     if args.reference_map:
         args.reference_map.write_text(path_map(targets, paths), encoding='utf-8')
     if args.check_map and args.check_map.read_text(encoding='utf-8') != path_map(targets, paths):

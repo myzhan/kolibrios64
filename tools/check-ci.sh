@@ -601,6 +601,7 @@ run_qemu_desktop() {
             --upstream "$original/../../.." --check-map docs/PROGRAM-PATHS.csv \
             --ramdisk build/fs-v1/disk-desktop.img
     fi
+    run_check legacy-loaders python3 -B tests/stage2-desktop/check-legacy-loaders.py
     run_check develop-paths python3 -B tests/stage2-desktop/check-develop-paths.py --bin-dir "$bin"
     run_check fasm-globals python3 -B tests/stage2-desktop/check-fasm-globals.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}
     run_check cobj-coff python3 -B tests/stage2-desktop/check-cobj-coff.py --bin-dir "$bin" ${K64_KTCC_REFERENCE:+--require-upstream}

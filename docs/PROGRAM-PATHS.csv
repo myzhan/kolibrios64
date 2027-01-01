@@ -177,8 +177,8 @@ programs/system/gmon/gmon,/SYS/GMON,build/user-gmon/gmon.bin
 programs/other/graph/graph,/SYS/GRAPH,build/user-graph/graph.bin
 programs/other/ha/HACONFIG,/SYS/HACONFIG,build/user-haconfig/haconfig.bin
 programs/system/hdd_info/hdd_info,/SYS/HDD_INFO,build/user-hddinfo/hddinfo.bin
-programs/hd_load/mtldr/mtldr,/SYS/HD_LOAD/MTLDR/MTLDR,
-programs/hd_load/usb_boot/MTLD_F32,/SYS/HD_LOAD/USB_BOOT/MTLD_F32,
+programs/hd_load/mtldr/mtldr,/SYS/HD_LOAD/MTLDR/MTLDR,build/legacy/MTLDR
+programs/hd_load/usb_boot/MTLD_F32,/SYS/HD_LOAD/USB_BOOT/MTLD_F32,build/legacy/MTLD_F32
 programs/testing/kbd/kbd,/SYS/KBD,build/user-kbd/kbd.bin
 programs/other/kpack/kpack,/SYS/KPACK,build/user-kpack/kpack.bin
 programs/system/launcher/launcher,/SYS/LAUNCHER,build/user-launcher/launcher.bin

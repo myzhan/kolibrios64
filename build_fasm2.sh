@@ -220,6 +220,7 @@ python3 "$root/tools/build-fat32-image.py" \
         --out "$root/build/fs-v1/disk-app.img"
 
 if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
+        FASMG="$host" FASM2_DIR="$fasm2_dir" "$root/boot/legacy/build.sh"
         assemble user/chip8/player.asm "$root/build/user-chip8/player.bin"
         mkdir -p "$root/build/user-files"
         assemble user/files/files.asm "$root/build/user-files/files.bin"
