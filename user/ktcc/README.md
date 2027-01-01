@@ -872,6 +872,55 @@ target and `AS_NEEDED` entries are skipped. Each top-level script allows
 16 nested files, 4,096 input references and 1 MiB of script text in total.
 Referenced files participate in dependency tracking and output protection.
 
+### Native layout scripts
+
+KTCC and LD accept `-T file`, `-Tfile`, `--script file` and `--script=file`.
+With libtcc, select `TCC_OUTPUT_EXE` and pass the script to
+`tcc_add_file`. A minimal script matching the original E80 layout is
+
+```text
+ENTRY(Start)
+SECTIONS {
+  .text 0 : { *(.text) }
+  .data : { *(.data) hEnd = .; }
+  .bss  : { *(.bss) }
+  Memory = .;
+  /DISCARD/ : { *(.comment) *(.drectve) }
+}
+```
+
+For a raw C entry `int Start(char *args)`, link with
+`ld -nostdlib -T kolibri.ld program.o -o program`. The input objects
+must be AMD64 ELF objects. The native loader supplies the image header
+and startup. A zero text origin places code after these bytes. `-e`
+overrides `ENTRY`. The linker rejects `-Ttext` together with `SECTIONS`.
+
+- `INCLUDE` reads another input relative to this script. `SEARCH_DIR`
+  adds a directory relative to this script for subsequent library
+  requests. `-l:filename` looks for that exact name. `EXTERN(a,b)`
+  requests the symbols before archive selection.
+- Output blocks follow the loader order of executable and read-only
+  data (`.text`, `.rodata`, `.rdata`), writable data (`.data`) and zeroed
+  storage (`.bss`). Select sections by exact name or trailing wildcard.
+  The first match wins. Unmatched sections follow in their own segment.
+  `COMMON` uses merged BSS. `KEEP` preserves the existing selection since
+  this linker retains all sections. `/DISCARD/` accepts non-loaded metadata.
+  The runtime places callback arrays separately.
+- A symbol assignment accepts a decimal or hexadecimal value or the
+  current address `.`. Locations are 64-bit virtual addresses. A second
+  placement pass recomputes them if a large image requires the segmented
+  ABI. Use `. = ALIGN(256);` or `.data : ALIGN(256) { ... }`. The minimum
+  alignment of each input section is 16 bytes.
+- `BYTE`, `SHORT`, `LONG` and `QUAD` emit unsigned numeric literals in
+  little-endian order in initialized blocks. The linker rejects overflow,
+  nonnumeric arguments, data in BSS, incompatible permissions, more
+  than 4,096 layout operations and repeated `SECTIONS` blocks.
+
+The script tests run AMD64 clients with the 13 original `kolibri.ld`
+files and both MenuetLibC layouts. The DLL script tests placement in a
+K64 executable. COFF DLL output, arbitrary expressions and scripts
+embedding a 32-bit MENUET01 header (such as UXN) remain unsupported.
+
 ## Source breakpoints in KolDbg
 
 Use `tcc -g -o /demo.bin /main.c`. Open `/demo.bin` in KolDbg, which
@@ -2461,8 +2510,9 @@ AS combines AT&T sources into one ELF64 relocatable object. Use
 `-I`, `-D` or `-U` for preprocessing, `--MD file` for dependencies
 and `--defsym name=value` for an absolute symbol. With no source name
 or a single `-`, use Ctrl+D to end input. Both commands default to
-`a.out`. LD understands archive groups and INPUT/GROUP scripts, including
-`-T file`. Normal output uses the K64 startup and runtime. Use
+`a.out`. LD understands archive groups, INPUT/GROUP scripts and the
+[native layout directives](#native-layout-scripts) with `-T file`.
+Normal output uses the K64 startup and runtime. Use
 `-nostdlib -e symbol` for a custom entry. `--shared` creates K64LIB03
 and its export definition. Full GNU linker scripts and arbitrary
 ELF executable output are outside this implementation.

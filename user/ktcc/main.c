@@ -136,6 +136,7 @@ static void force_header(TCCState *s,const char *path) {
 #include "object.c"
 #include "def.c"
 #include "module.c"
+#include "ldscript.h"
 /* Keep the command token short enough for the debugger. The file
  * limit includes full addresses and line endings, independent of how
  * many labels fit. Entries and their hash slots grow together. */
@@ -374,6 +375,9 @@ static unsigned char *native_image(TCCState *s,int mode,DefTable *defs,int run,
     for_each_elem(symtab_section,1,sym,ElfW(Sym))
         if (sym->st_shndx!=SHN_UNDEF) sym->st_other=STV_HIDDEN;
     build_got_entries(s);
+    if(defs->layout && s->has_text_addr) tcc_error("-Ttext conflicts with SECTIONS");
+    unsigned places=0;
+    LayoutStep *steps=defs->layout?layout_plan(s,defs->layout,&places):NULL;
     size_t rx,rw,copy;
     unsigned header=40;
     unsigned long rx_base=RX_BASE,rw_base=RW_BASE;
@@ -383,14 +387,36 @@ layout:
     rx=prefix+STARTUP_BYTES;
     rw=copy=0;
     for (int part=0;part<3;part++) {
-        for(int i=1;i<s->nb_sections;i++) {
-            Section *sec=s->sections[i];
-            if (!(sec->sh_flags&SHF_ALLOC) || array_section_name(sec->sh_type)) continue;
-            int kind=sec->sh_type==SHT_NOBITS?2:(sec->sh_flags&SHF_WRITE)?1:0;
-            if(kind!=part) continue;
+        size_t *pos=part?&rw:&rx;
+        for(unsigned i=steps?0:1;i<(steps?places:s->nb_sections);i++) {
+            Section *sec;
+            if(steps) {
+                LayoutStep *step=steps+i;
+                if(step->part!=part) continue;
+                sec=step->section;
+                if(!sec) {
+                    LayoutOp *op=step->op;
+                    if(op->width) {
+                        op->offset=*pos;
+                        *pos+=op->width;
+                    } else if(op->align) {
+                        size_t a=op->align;
+                        *pos=(*pos+a-1)&-a;
+                    } else if(op->symbol) {
+                        ElfW(Sym) *tab=(ElfW(Sym)*)symtab_section->data;
+                        tab[op->symbol].st_value=(part?rw_base:rx_base)+*pos;
+                    }
+                    if(rx>KT_OBJECT_LIMIT||rw>SEGMENT_RW_LIMIT) tcc_error("image too large for K64APP01");
+                    continue;
+                }
+            } else {
+                sec=s->sections[i];
+                if(!(sec->sh_flags&SHF_ALLOC) || array_section_name(sec->sh_type) || layout_part(sec)!=part)
+                    continue;
+            }
             if ((sec->sh_flags&(SHF_WRITE|SHF_EXECINSTR))==(SHF_WRITE|SHF_EXECINSTR))
                 tcc_error("writable executable section '%s'",sec->name);
-            size_t *pos=part?&rw:&rx,align=sec->sh_addralign;
+            size_t align=sec->sh_addralign;
             if (align<16) align=16;
             if (align<s->section_align) align=s->section_align;
             if (align>RX_LIMIT||(align&(align-1))) tcc_error("bad section alignment");
@@ -422,12 +448,14 @@ layout:
     }
     if(header==SEGMENT_HEADER) rx=(rx+4095)&~4095UL;
     if(rx+copy>KT_OBJECT_LIMIT) tcc_error("initialized data exceeds file image");
+    tcc_free(steps);
     relocate_syms(s,0);
     if (s->nb_errors) tcc_error(NULL);
     ElfW(Sym) *symbols=(ElfW(Sym)*)symtab_section->data;
     if(!entry||symbols[entry].st_value<rx_base||symbols[entry].st_value>=rx_base+rx)
         tcc_error("bad entry point");
     unsigned char *image=tcc_mallocz(rx+copy);
+    layout_emit(defs->layout,image,rx);
     if(prefix) {
         memcpy(image,"K64APP01",8);
         write32le(image+8,header);
@@ -704,7 +732,7 @@ static char *script_word(char **cursor) {
         while(*p && *p!=quote) p++;
         if(!*p) tcc_error("unterminated linker script string");
     } else {
-        while((unsigned char)*p>' ' && !strchr("(),;",*p) && !(p[0]=='/' && p[1]=='*')) p++;
+        while((unsigned char)*p>' ' && !strchr("(),;{}",*p) && !(p[0]=='/' && p[1]=='*')) p++;
     }
     size_t n=p-start;
     if(!n || n>4095) tcc_error("invalid linker script token");
@@ -713,6 +741,31 @@ static char *script_word(char **cursor) {
     word[n]=0;
     *cursor=script_space(p+!!quote);
     return word;
+}
+
+static void script_input(TCCState *s,LinkInputs *in,const char *path,const char *name,ArchiveGroup *group) {
+    if(++in->files>LD_FILES) tcc_error("too many linker script inputs");
+    char *child=script_path(s,path,name);
+    /* The dependency list owns the path through the last group pass. */
+    dynarray_add((void ***)&s->target_deps,&s->nb_target_deps,child);
+    read_link_file(s,in,child,group);
+}
+
+static void script_search(TCCState *s,const char *path,const char *dir) {
+    if(s->nb_library_paths>=LD_FILES) tcc_error("too many linker search paths");
+    const char *slash=strrchr(path,'/');
+    size_t n=slash && dir[0]!='/' && dir[1]!=':'?(size_t)(slash-path+1):0;
+    char *full=tcc_malloc(n+strlen(dir)+1);
+    memcpy(full,path,n);
+    strcpy(full+n,dir);
+#ifndef K64_HOST
+    char *clean=tcc_malloc(4100);
+    canonical(full,clean);
+    tcc_free(full);
+    full=tcc_strdup(*clean?clean:"/");
+    tcc_free(clean);
+#endif
+    dynarray_add((void ***)&s->library_paths,&s->nb_library_paths,full);
 }
 
 static char *script_list(TCCState *s,LinkInputs *in,const char *path,char *p,
@@ -726,11 +779,7 @@ static char *script_list(TCCState *s,LinkInputs *in,const char *path,char *p,
             /* Upstream KTCC parses optional shared libraries but skips loading them. */
             p=script_list(s,in,path,p,group,1,level+1);
         } else if(!skip) {
-            if(++in->files>LD_FILES) tcc_error("too many linker script inputs");
-            char *child=script_path(s,path,name);
-            /* The dependency list owns the path through the last group pass. */
-            dynarray_add((void ***)&s->target_deps,&s->nb_target_deps,child);
-            read_link_file(s,in,child,group);
+            script_input(s,in,path,name,group);
         }
         tcc_free(name);
         if(*p==',') p=script_space(p+1);
@@ -749,15 +798,40 @@ static void read_script(TCCState *s,LinkInputs *in,const char *path,char *p,Arch
     if(!*p) tcc_error("empty linker script '%s'",path);
     while(*p) {
         char *cmd=script_word(&p);
-        int grouped=!strcmp(cmd,"GROUP");
-        int skip=!strcmp(cmd,"OUTPUT_FORMAT") || !strcmp(cmd,"TARGET");
-        if(!grouped && !skip && strcmp(cmd,"INPUT"))
-            tcc_error("unsupported linker script command '%s'",cmd);
+        if(!strcmp(cmd,"SECTIONS")) p=script_sections(in->defs,p);
+        else if(!strcmp(cmd,"INCLUDE")) {
+            char *file=script_word(&p);
+            script_input(s,in,path,file,outer);
+            tcc_free(file);
+        } else if(!strcmp(cmd,"ENTRY") || !strcmp(cmd,"EXTERN") || !strcmp(cmd,"SEARCH_DIR")) {
+            if(*p!='(') tcc_error("expected '(' after %s",cmd);
+            p=script_space(p+1);
+            do {
+                char *arg=script_word(&p);
+                if(!strcmp(cmd,"SEARCH_DIR")) script_search(s,path,arg);
+                else if(!strcmp(cmd,"EXTERN")) linker_symbol(arg,SHN_UNDEF,0);
+                else if(!in->defs->command_entry) {
+                    if(in->defs->entry) tcc_error("multiple entry points");
+                    linker_symbol(arg,SHN_UNDEF,0);
+                    in->defs->entry=tcc_strdup(arg);
+                }
+                tcc_free(arg);
+                if(strcmp(cmd,"EXTERN")) break;
+                if(*p==',') p=script_space(p+1);
+            } while(*p!=')');
+            if(*p!=')') tcc_error("expected ')' after %s argument",cmd);
+            p=script_space(p+1);
+        } else {
+            int grouped=!strcmp(cmd,"GROUP");
+            int skip=!strcmp(cmd,"OUTPUT_FORMAT") || !strcmp(cmd,"TARGET");
+            if(!grouped && !skip && strcmp(cmd,"INPUT"))
+                tcc_error("unsupported linker script command '%s'",cmd);
+            ArchiveGroup local={0};
+            int own=grouped && !outer;
+            p=script_list(s,in,path,p,own?&local:outer,skip,0);
+            if(own) finish_group(s,&local);
+        }
         tcc_free(cmd);
-        ArchiveGroup local={0};
-        int own=grouped && !outer;
-        p=script_list(s,in,path,p,own?&local:outer,skip,0);
-        if(own) finish_group(s,&local);
         if(*p==';') p=script_space(p+1);
     }
     --in->depth;
@@ -848,6 +922,7 @@ static void expand_argument(Arguments *args,char *value,int depth) {
             else if(!strcmp(value,"-run")) args->run=1;
             else args->operand=(value[1]&&!value[2]&&strchr("oIDUBLlxue",value[1])) ||
                                !strcmp(value,"-soname") || !strcmp(value,"--soname") ||
+                               !strcmp(value,"-T") || !strcmp(value,"--script") ||
                                !strcmp(value,"--entry") || !strcmp(value,"--undefined") ||
                                !strcmp(value,"--defsym") || !strcmp(value,"--Ttext") ||
                                !strcmp(value,"--section-alignment") || !strcmp(value,"--stack") ||
@@ -1423,6 +1498,16 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
        in the compiler driver, so neither frontend needs a subprocess. */
     if(as_mode) merge=1;
     while((p=*argv++)) {
+        if(!operands && !as_mode && !cmm &&
+           ((!strncmp(p,"-T",2) && strcmp(p,"-Ttext") && strncmp(p,"-Ttext=",7)) ||
+             !strcmp(p,"--script") || !strncmp(p,"--script=",9))) {
+            char *path=p[1]=='T'?(p[2]?p+2:*argv++):p[8]?p+9:*argv++;
+            if(!path || !*path || *path=='-') tcc_error("missing linker script");
+            files[count++]=(DriverInput){.name=path,.language=TCC_FILETYPE_BINARY,
+                                         .whole=link.whole,.group=link.group};
+            link.used=1;
+            continue;
+        }
         if((as_mode || ld_mode) && !operands && p[0]=='-' && p[1]) {
             if(!strcmp(p,"--")) { operands=1; continue; }
             if(!strcmp(p,"--version") || !strcmp(p,"-V")) {
@@ -1431,7 +1516,7 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
             }
             if(!strcmp(p,"--help") || !strcmp(p,"-h")) {
                 printf(as_mode?"as [--64] [--defsym name=value] [-I dir] [-o object] file...\r\n":
-                        "ld [-r|-shared] [-b binary|elf64-x86-64] [-e symbol] [-L dir] [-l name] [-o output] object...\r\n");
+                        "ld [-r|-shared] [-T script] [-b binary|elf64-x86-64] [-e symbol] [-L dir] [-l name] [-o output] object...\r\n");
                 return 0;
             }
             if(!strcmp(p,"--output")) p="-o";
@@ -1478,10 +1563,7 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
             } else if(!strcmp(p,"--relocatable") || !strcmp(p,"-i")) p="-r";
             else if(!strcmp(p,"--shared")) p="-shared";
             else if(!strcmp(p,"--strip-all") || !strcmp(p,"-s")) { debug=0; continue; }
-            else if(!strcmp(p,"-T") || !strcmp(p,"--script")) {
-                p=*argv++;
-                if(!p || !*p || *p=='-') tcc_error("missing linker script");
-            } else if(!strcmp(p,"-Ttext") || !strncmp(p,"-Ttext=",7)) {
+            else if(!strcmp(p,"-Ttext") || !strncmp(p,"-Ttext=",7)) {
                 linker_token(s,&link,tcc_strdup(p));
                 if(link.pending) linker_value(s,&link,*argv++);
                 continue;
@@ -1653,7 +1735,7 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
     for(unsigned i=0;i<count;i++) {
         if(files[i].library) {
             if(compile_only || scan) tcc_error("cannot specify libraries with -c or -M");
-            files[i].name=find_library_file(s,files[i].name);
+            if(!i) files[i].name=find_library_file(s,files[i].name);
         }
     }
     if((compile_only || scan) && count>1) {
@@ -1665,13 +1747,21 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
     if(!dest && !preprocess && !run)
         dest=merge?"a.out":default_output(files[0].name,compile_only?".o":shared?".k64":".bin");
     if(s->gen_deps&&!scan&&!s->deps_outfile) s->deps_outfile=with_suffix(dest,".d");
-    for(unsigned i=0;i<count;i++) if(strcmp(files[i].name,"-")) add_input(s,files[i].name);
+    defs.entry=link.entry;
+    defs.command_entry=link.entry!=NULL;
+    for(unsigned i=0;i<count;i++)
+        if((!i || !files[i].library) && strcmp(files[i].name,"-")) add_input(s,files[i].name);
     for(int i=0;i<args->nlists;i++) add_input(s,args->lists[i]);
     check_outputs(s,dest);
     char *debug_path=debug && !compile_only && !merge?debug_output_path(s,dest):NULL;
     ArchiveGroup group={0};
     for(unsigned i=0;i<count;i++) {
         if(i && files[i-1].group && files[i].group!=files[i-1].group) finish_group(s,&group);
+        /* Earlier scripts can extend the library search path. */
+        if(i && files[i].library) {
+            files[i].name=find_library_file(s,files[i].name);
+            add_input(s,files[i].name);
+        }
         if(!cmm&&s->verbose==1) printf("-> %s\r\n",files[i].name);
         if(cmm) {
             if(cmm_compile(s,files[i].name)) return 1;
@@ -1682,7 +1772,7 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
             link_binary(files[i].name);
             continue;
         }
-        if(ld_mode || link_extension(ext)) {
+        if(ld_mode || files[i].library || files[i].language==TCC_FILETYPE_BINARY || link_extension(ext)) {
             if(compile_only||preprocess) tcc_error("expected a C source file");
             s->alacarte_link=!files[i].whole;
             load_link_file(s,&defs,merge,files[i].name,files[i].group?&group:NULL);
@@ -1749,6 +1839,8 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
         if(result || s->nb_errors) return 1;
     }
     finish_group(s,&group);
+    if((defs.entry || defs.layout) && (run || shared || merge))
+        tcc_error("linker script layout requires executable output");
     check_outputs(s,dest);
     if(compile_only||merge) {
         if(noexecstack) new_section(s,".note.GNU-stack",SHT_PROGBITS,0)->sh_addralign=1;
@@ -1761,10 +1853,10 @@ static int compile_job(TCCState *s,Arguments *args,int mode,unsigned unit,
         return 0;
     }
     DebugMap *map=debug_path?collect_debug(s,debug_path):NULL;
-    if(!s->nostdlib && link_runtime(s,link.entry)) return 1;
+    if(!s->nostdlib && link_runtime(s,defs.entry)) return 1;
     check_outputs(s,dest);
     if(debug_path) check_outputs(s,debug_path);
-    int status=emit_native(s,dest,mode,&defs,run_argv,map,link.entry,link.stack_bytes);
+    int status=emit_native(s,dest,mode,&defs,run_argv,map,defs.entry,link.stack_bytes);
     return status;
 }
 

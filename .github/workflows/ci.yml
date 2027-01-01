@@ -87,6 +87,8 @@ jobs:
             /data/common/lib/pixlib.obj
             /data/common/lib/string.obj
             /programs/develop/libraries/menuetlibc/include/sys/djtypes.h
+            /programs/develop/libraries/menuetlibc/include/scripts/*.ld
+            /programs/**/kolibri.ld
             /contrib/sdk/sources/Intel-2D/sna/sna.h
             /contrib/sdk/sources/Intel-2D/sna/sna_cpuid.h
             /contrib/sdk/sources/Intel-2D/sna/sna_cpu.c

@@ -959,6 +959,8 @@ static void load_object(TCCState *s,const char *path,int archive) {
 }
 
 static char *find_library_file(TCCState *s,const char *name) {
+    int exact=*name==':';
+    if(exact && !*++name) tcc_error("missing library filename");
     for(int i=0;i<s->nb_library_paths;i++) {
         const char *dir=s->library_paths[i];
         size_t len=strlen(dir);
@@ -966,7 +968,10 @@ static char *find_library_file(TCCState *s,const char *name) {
         strcpy(path,dir);
         if(len && dir[len-1]!='/') strcat(path,"/");
         len=strlen(path);
-        for(int k=0;k<(s->static_link?1:4);k++) {
+        if(exact) {
+            strcpy(path+len,name);
+            if(link_candidate(path)) return path;
+        } else for(int k=0;k<(s->static_link?1:4);k++) {
             strcpy(path+len,k==1?"":"lib");
             strcat(strcat(path,name),k==3?".so":k?".def":".a");
             if(link_candidate(path)) return path;

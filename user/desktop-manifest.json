@@ -513,6 +513,7 @@
     "/KOLIBRIOS/DEVELOP/TCC/SOURCE/DEF.C": "user/ktcc/def.c",
     "/KOLIBRIOS/DEVELOP/TCC/SOURCE/MODULE.C": "user/ktcc/module.c",
     "/KOLIBRIOS/DEVELOP/TCC/SOURCE/ARRAYS.H": "user/ktcc/arrays.h",
+    "/KOLIBRIOS/DEVELOP/TCC/SOURCE/LDSCRIPT.H": "user/ktcc/ldscript.h",
     "/KOLIBRIOS/DEVELOP/TCC/SOURCE/OUTPUTS.H": "user/ktcc/outputs.h",
     "/KOLIBRIOS/DEVELOP/TCC/SOURCE/PUBLISH.H": "user/ktcc/publish.h",
     "/KOLIBRIOS/DEVELOP/TCC/SOURCE/OBJECT.C": "user/ktcc/object.c",

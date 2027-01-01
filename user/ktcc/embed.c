@@ -47,7 +47,7 @@ void tcc_delete(TCCState *s) {
 static void check_kind(TCCState *s,int kind) {
     if(!kind) return;
     if(link_options.stack_bytes && kind!=TCC_OUTPUT_EXE) tcc_error("-stack requires executable output");
-    if((link_options.entry || s->section_align || s->has_text_addr) && kind!=TCC_OUTPUT_EXE)
+    if((definitions.entry || definitions.layout || s->section_align || s->has_text_addr) && kind!=TCC_OUTPUT_EXE)
         tcc_error("entry and section layout require executable output");
     if(s->soname && kind!=TCC_OUTPUT_DLL) tcc_error("-soname requires DLL output");
     if(s->static_link && kind==TCC_OUTPUT_DLL) tcc_error("-static conflicts with DLL output");
@@ -129,6 +129,10 @@ int tcc_set_options(TCCState *s,const char *options) {
     }
     if(link_options.pending) tcc_error("missing linker argument for '%s'",link_options.pending);
     if(link_options.group) tcc_error("missing --end-group");
+    if(link_options.entry) {
+        definitions.entry=link_options.entry;
+        definitions.command_entry=1;
+    }
     s->alacarte_link=!link_options.whole;
     check_kind(s,output_kind);
     tcc_free(args);
@@ -149,6 +153,7 @@ static void link_libraries(TCCState *s) {
         load_link_file(s,&definitions,output_kind==TCC_OUTPUT_OBJ,path,libraries[i].group?&group:NULL);
     }
     finish_group(s,&group);
+    check_kind(s,output_kind);
     s->alacarte_link=1;
     if(s->nb_errors) tcc_error(NULL);
 }
@@ -190,6 +195,7 @@ int tcc_add_file(TCCState *s,const char *path,int type) {
         if(from_stdin) tcc_error("standard input requires a source language");
         if(output_kind==TCC_OUTPUT_PREPROCESS) tcc_error("expected a source file");
         load_link_file(s,&definitions,output_kind==TCC_OUTPUT_OBJ,path,NULL);
+        check_kind(s,output_kind);
     } else {
         Sym *before=define_stack;
         parse_flags=0;
@@ -235,7 +241,7 @@ int tcc_output_file(TCCState *s,const char *path) {
     if(output_kind==TCC_OUTPUT_OBJ) publish_object(s,path,NULL,1);
     else if(output_kind==TCC_OUTPUT_EXE) {
         unsigned size;
-        const char *entry=link_options.entry;
+        const char *entry=definitions.entry;
         if(debug) map=collect_debug(s,debug_output_path(s,path));
         if(!s->nostdlib && link_runtime(s,entry)) tcc_error(NULL);
         check_outputs(s,path);

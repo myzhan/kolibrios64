@@ -12,7 +12,12 @@ typedef struct DefEntry {
 } DefEntry;
 
 enum { DEF_BUCKETS = 1024 };
-typedef struct { DefEntry **buckets; } DefTable;
+typedef struct {
+    DefEntry **buckets;
+    struct NativeLayout *layout;
+    const char *entry;
+    int command_entry;
+} DefTable;
 
 static DefEntry *def_lookup(DefTable *defs, const char *name) {
     if (!defs->buckets) return NULL;
