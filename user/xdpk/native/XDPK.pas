@@ -128,7 +128,14 @@ InitializeLinker;
 InitializeCodeGen;
 
 Folders[1] := PasFolder;
-Folders[2] := CompilerFolder + 'units/';
+// The original XDPASCAL/UNITS still belongs to the i386 target.
+// Only the two installed aliases use the shared native runtime. A
+// relocated or self-built compiler keeps its own adjacent units.
+if (Upper(CompilerPath) = '/KOLIBRIOS/DEVELOP/XDPASCAL/XDPK.KEX') or
+   (Upper(CompilerPath) = '/SYS/DEVELOP/XDPK') then
+  Folders[2] := '/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/UNITS/'
+else
+  Folders[2] := CompilerFolder + 'units/';
 NumFolders := 2;
 
 CompileProgramOrUnit('system.pas');
