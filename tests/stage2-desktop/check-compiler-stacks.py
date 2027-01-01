@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run all three shipped frontends on their independent demand-paged main stacks."""
+"""Check the three KTCC frontend stacks and the separate Pascal bootstrap paths."""
 from argparse import ArgumentParser
 from pathlib import Path
 import runpy
@@ -15,10 +15,19 @@ ROOT=suite['ROOT']
 def check(work,bin_dir):
     files=suite['fixture_manifest'](suite['builder'],ROOT/'user/desktop-manifest.json')
     extra={}
-    for name in ('TCC','XDPK','CMM'):
+    for name in ('TCC','XDPKC','CMM'):
         path='/PROGRAMS/'+name+'.BIN'
         image=(ROOT/files[path]).read_bytes()
         assert struct.unpack_from('<8sI4xQ12xI',image)==(b'K64APP01',40,9,16<<20),name
+        extra[path]=files[path]
+    # XDPK now names the Pascal-built driver. It uses a Pascal startup
+    # template, with compiler metadata where KTCC puts its stack size.
+    native='/KOLIBRIOS/DEVELOP/XDPASCAL/NATIVE/'
+    driver='/PROGRAMS/XDPK.BIN'
+    assert files[driver]==files[native+'X64.KEX'] and files[driver]!=files['/PROGRAMS/XDPKC.BIN']
+    extra[driver]=files[driver]
+    for unit in ('SYSTEM.PAS','SYSUTILS.PAS','STARTUP.BIN'):
+        path=native+'UNITS/'+unit
         extra[path]=files[path]
     extra['/hello.pas']=files[boot['PASCAL']]
     extra['/encode.c']=files[boot['CMM']+'ENCODE.C']
@@ -32,14 +41,16 @@ def check(work,bin_dir):
         extra['/'+src.name]=src
     cases=[('/deep.c -o /deep.bin',0,b''),('!/deep.bin',42,b''),
            ('/bad.c -o /deep.bin',1,b'error:'),('!/deep.bin',42,b''),
-           ('!/programs/xdpk.bin /hello.pas -o /pas.bin',0,b'XDPK:'),
+           ('!/programs/xdpkc.bin /hello.pas -o /seed.bin',0,b'XDPK:'),
+           ('!/seed.bin',0,b'Hello, World!'),
+           ('!/programs/xdpk.bin /hello.pas -o /pas.bin',0,b'XD Pascal x86-64'),
            ('!/pas.bin',0,b'Hello, World!'),
            ('!/programs/cmm.bin -o /enc.bin /encode.c',0,b'C--:'),
            ('!/enc.bin',0,b'S2V2aW4gdmFuIFpvbm5ldmVsZA==')]
     results=suite['run_batch'](work,bin_dir,extra,[x[0] for x in cases])
     for (cmd,expected,msg),(rc,out) in zip(cases,results,strict=True):
         assert rc==expected and msg in out,(cmd,expected,rc,out[:300],results)
-    print('PASS demand-paged compiler stacks, 2048 nested expressions, rollback, Pascal and C--')
+    print('PASS demand-paged compiler stacks, 2048 nested expressions, rollback, XDPKC, self-hosted XDPK and C--')
 
 
 if __name__=='__main__':
