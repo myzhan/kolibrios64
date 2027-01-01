@@ -148,7 +148,15 @@ def check(work, bin_dir):
         ui.key('q')
         line('KTCC cursor OK')
         line('KTCC poll OK')
+        for key in ('a', 'left', 'o', 'k', 'ret'):
+            ui.key(key)
         line('[Program exited] Status 0')
+        fs = ktcc['Fat32'](disk.read_bytes(), long_names=True)
+        called = set(fs.read('/CONSOLE.LOG').decode().splitlines())
+        sdk = runpy.run_path(str(HERE/'check-ktcc-sdk-exports.py'))
+        expected = set(sdk['names'](sdk['ORIGINAL']/'console.def'))
+        assert len(expected) == 20 and expected == called, (expected-called, called-expected)
+        print('PASS all', len(called), 'original console exports called from the linked archive')
     print('PASS guest KTCC console, math, CRT archives and non-consuming key poll')
 
 
