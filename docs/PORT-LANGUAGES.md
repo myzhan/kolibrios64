@@ -10,7 +10,7 @@
 
 |原版固定目标|数量|K64 代码核查|
 |---|---:|---|
-|C|23|21 项查到 C 主体，另 2 项有较多手写汇编参与应用功能。未找到整项仅用手写汇编的案例|
+|C|23|22 项查到 C 主体，MINIUNZ 仍有较多手写汇编参与应用功能。未找到整项仅用手写汇编的案例|
 |C++ 主体|10|9 项调用 C++ 编译代码，GRAPH 改写成汇编|
 |C 和 C++ 混合|1|DGen 用混合编译产物 core.dat|
 |C--|30|均引入生成代码。WEBVIEW、DL、MBLOCKS、SYSPANEL 有手写汇编参与|
@@ -29,10 +29,10 @@
 [SDK 逐项记录](SDK-ENTRYPOINTS.csv)对照 41 个原版 C 源码项目。35 个项目能找到调用 C 的预装入口，共涉及 40 个不同产物，含多工具项目和混合实现。5 个项目的相关命令行工具仅见于 SDK，包括 UnZip60、JBIG2DEC、Vorbis、Expat 和 JPEG 工具。另一个 UNIMG 的原版安装入口对应 C--，SDK 中的 fat12.c 单列。此表与固定路径表有交集，不能相加。
 
 * [FONTCONV](../user/fontconv/README.md) 的参数模式曾用手写汇编复现 `contrib/other/font_conv/convert.c`。已恢复直接编译原 C，保留 `programs/other/font_conv/fontconv.asm` 对应的无参数双表用法。两次文件写入独立，第二次写失败不会回滚第一份。
-* [MINIUNZ](../user/miniunz/README.md) 原先只编译了参数解析。现从原 C 提取并编译 do_list、do_extract 和 do_extract_onefile，接入 C 适配层。底层 ZIP 读取、解压、CRC 与安全落盘仍使用共享 UNZ 汇编后端。SDK 的独立原版构建配方保留。
+* [MINIUNZ](../user/miniunz/README.md) 原先只编译了参数解析。现直接编译原版 miniunz.c 的列表、批量与单项解压流程和 unzip.c 的中央目录读取、遍历、DOS 时间转换与名称比较。K64 的 C 代码处理 ZIP64 目录边界。名称解码、局部头、解压、CRC 与暂存写入仍使用共享 UNZ 汇编后端。SDK 的独立原版构建配方保留。
 * [Weather](../user/weather/README.md) 现从上游 C 取出按钮枚举与事件循环，[events.c](../user/weather/events.c) 调度下载、定时和刷新。窗口、系统调用和共用 HTTP、DNS、PNG 仍使用汇编。客机 SDK 保留独立的原版 C 构建配方。
 * [GCC Gears](../user/gears/README.md) 的原版 main.c 和 fps.c 与 K64 的 kosgl.c 用 KTCC 编译，导入 TinyGL 的 25 个入口。安装在 `/KOLIBRIOS/3D/GEARS`。另一个 `/SYS/3D/GEARS` 保留原版 asm_fork。
-* [Shell](../user/shell/shell.asm) 仍有部分命令和脚本处理用手写汇编。
+* [Shell](../user/shell/shell.c) 的命令表、分派、脚本与进程等待均已转回 C。36 个可见命令覆盖原版 31 个命令名。直接引入原版 iswhite、trim 和 kfetch 图表，其余命令主体为 K64 的 C 适配。汇编负责入口和系统调用，CMD 的独立汇编语法仅由 CMD 选择。
 * PasswordGen、FoxHunt、2048、FlpyBird 和 `/KOLIBRIOS/UTILS/GRAPH` 的 C 编译入口已恢复。最后一个对应 `programs/other/graph/branches/tcc_current`，和下面的系统 GRAPH 分属两个构建目标。
 
 ## 额外工具与共享入口

@@ -39,7 +39,7 @@ ASM_WITH_C = set('''3dsheart animage bomber c4 cnc_editor binary hang puzzle col
 dungeons fasm files freecell fspeed ftpc ftpd glu1 glu2 gmon ha haconfig img_transform
 info3ds info3ds_u invaders ircc kfar kfm kiv klavisha koldbg kpack life3 lines listplay menu mgb skincfg
 midamp mos3de mp3info mtdbg ping soko solitare synergyc t_edit textures1 vncc voxel zsea'''.split())
-MIXED = set('miniunz shell mblocks dl syspanel webview'.split())
+MIXED = set('miniunz mblocks dl syspanel webview'.split())
 # Reviewed non-default implementations and variants, including extra tools.
 SPECIAL = {
     'drv_test': ('C', 'C'), 'ob07': ('Oberon-07', 'Oberon-07'),
@@ -182,6 +182,7 @@ CALLS = {
     'as': ('ktcc.asm', 'core.inc', 'compiler_main'),
     'ld': ('ktcc.asm', 'core.inc', 'compiler_main'),
     'goexample': ('goexample.asm', 'core.inc', 'go_Main'),
+    'shell': ('shell.asm', 'native.inc', 'shell_main'),
     'cmd': ('../shell/shell.asm', '../shell/native.inc', 'shell_main'),
     'ac97snd': ('ac97snd.asm', 'core.inc', 'ac97snd_main'),
     'listplay': ('../ac97snd/ac97snd.asm', '../ac97snd/core.inc', 'ac97snd_main'),
@@ -332,7 +333,12 @@ def check_code(payload, entry, seen, generated):
                     or 'weather_event(' not in (entry.parent/'events.c').read_text()):
                 raise ValueError('Weather lost the original C event loop or K64 dispatch')
         if name == 'miniunz':
-            symbols.extend(['do_list', 'do_extract', 'do_extract_onefile'])
+            symbols.extend(['do_list', 'do_extract', 'do_extract_onefile', 'mini_open',
+                            'unzlocal_DosDateToTmuDate', 'strcmpcasenosensitive_internal'])
+        if name in ('shell', 'cmd'):
+            symbols.extend(['commands', 'shell_execute', 'shell_builtin', 'shell_script'])
+            if '#include "commands.c"' not in Path('user/shell/shell.c').read_text():
+                raise ValueError('Shell command table missing from C compiler input')
         if name == 'fontconv':
             symbols.append('fontconv_main')
         labels = set(re.findall(r'(?m)^(\w+):', body.read_text()))

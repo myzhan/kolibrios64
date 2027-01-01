@@ -491,7 +491,7 @@ build/user-search/search.bin,programs/cmm/misc/search.com,C--,C--,user/search/se
 build/user-searchap/searchap.bin,programs/system/searchap/searchap,ASM,,user/searchap/searchap.asm,,/PROGRAMS/SEARCHAP.BIN /SYS/SEARCHAP
 build/user-services/services.bin,,,,user/services/services.asm,,/PROGRAMS/DRV_VIEW.BIN /PROGRAMS/SERVICES.BIN
 build/user-setup/setup.bin,programs/system/setup/setup,ASM,,user/setup/setup.asm,,/PROGRAMS/SETUP.BIN /SYS/SETUP
-build/user-shell/shell.bin,programs/system/shell/shell,C,C+ASM,user/shell/shell.asm,user/shell/native.inc,/PROGRAMS/SHELL.BIN /SYS/SHELL
+build/user-shell/shell.bin,programs/system/shell/shell,C,C,user/shell/shell.asm,user/shell/native.inc,/PROGRAMS/SHELL.BIN /SYS/SHELL
 build/user-skin/skin.bin,,,,user/skin/skin.asm,,/PROGRAMS/SKIN.BIN
 build/user-skincfg/skincfg.bin,programs/system/skincfg/skincfg,ASM,includes C,user/skincfg/skincfg.asm,user/kpack/decode.inc,/PROGRAMS/SKINCFG.BIN /SYS/SKINCFG
 build/user-skinsel/skinsel.bin,,ASM,includes C,user/skinsel/skinsel.asm,user/kpack/decode.inc,/PROGRAMS/SKINSEL.BIN /SYS/SKINSEL

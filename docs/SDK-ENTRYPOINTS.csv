@@ -35,8 +35,8 @@ contrib/other/font_conv,/KOLIBRIOS/DEVELOP/TCC/FONTCONV/,C,build/user-fontconv/f
 contrib/other/lua-5.2.0,/KOLIBRIOS/DEVELOP/TCC/LUA/,C,build/user-lua/lua.bin build/user-lua/luac.bin,startup.inc:20 lua_tool → core.inc
 contrib/toolchain/avra/src,/KOLIBRIOS/DEVELOP/TCC/AVRA/,C,build/user-avra/avra.bin,common/coff-entry.inc:52 tool_main → core.inc
 media/unrtf,/KOLIBRIOS/DEVELOP/TCC/UNRTF/,C,build/user-unrtf/unrtf.bin,run_unrtf → core.inc
-fs/minizip,/KOLIBRIOS/DEVELOP/TCC/MINIZIP/,C,build/user-minizip/minizip.bin build/user-miniunz/miniunz.bin,minizip_main → minizip/core.inc。miniunz_start → miniunz/driver.inc，原 C do_list、do_extract、do_extract_onefile 调用共享 UNZ 汇编后端
+fs/minizip,/KOLIBRIOS/DEVELOP/TCC/MINIZIP/,C,build/user-minizip/minizip.bin build/user-miniunz/miniunz.bin,minizip_main → minizip/core.inc。miniunz_start → miniunz/driver.inc，原 C 列表与解压调度、中央目录读取遍历和名称比较，解压仍用共享 UNZ 汇编后端
 develop/backy,/KOLIBRIOS/DEVELOP/TCC/BACKY/,C,build/user-backy/backy.bin,kt_entry → core.inc ← tools/gen-ktcc.py
 develop/tinypy,/KOLIBRIOS/DEVELOP/TCC/TINYPY/,C,build/user-tinypy/tinypy.bin,tinypy_main → core.inc
-system/shell,/KOLIBRIOS/DEVELOP/TCC/SHELL/,C,build/user-shell/shell.bin,shell.asm:87/138 shell_main/shell_execute → native.inc ← build-native.py 从九份 C 文件合并编译
+system/shell,/KOLIBRIOS/DEVELOP/TCC/SHELL/,C,build/user-shell/shell.bin,shell.asm → shell_main → native.inc ← build-native.py 编译 Shell 的 C 命令表、分派和脚本模块
 develop/tinybasic-1.0.4,/KOLIBRIOS/DEVELOP/TinyBasic/,C,build/user-tinybas/tinybas.bin,tb_main → core.inc ← generate.py。-Oexe 运行时前缀来自手写 executable.inc
