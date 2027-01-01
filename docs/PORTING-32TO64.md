@@ -11845,3 +11845,21 @@ x86-64 TinyCC 的 `-shared` 复用安装版 KTCC 的 K64LIB03 写入器、重定
 ## 1428. 按安装入口核对源语言
 
 [语言核查](PORT-LANGUAGES.md)分别记录固定目标、额外安装项和 41 个原版 C 源码项目。FONTCONV 的参数转换恢复直接编译原版 C。MINIUNZ 的列表与提取调度从原 C 编译，保留共享 UNZ 归档引擎。CI 增加静态输入和入口检查。
+
+## 1429. 恢复工具原语言并预装原版编译器
+
+[T2FASM](../user/t2fasm/README.md) 直接编译 C++ 源码的临时修订版。
+[SPEDUMP](../tools/gen-spedump.py) 以原版文件结构为基础用 XD Pascal 编译。
+[SPEDUMP 客机专项](../tests/stage2-desktop/check-spedump-pascal.py)核对预装载荷和两种 Pascal 编译路径。
+[KTCC 生成器](../tools/gen-ktcc.py) 的 `--tool-clients-only` 可单独更新 TinyCC、i386 交叉编译器、OPJLUTS、Tiny Libmaker 和 Tiny Impdef。
+
+|新增路径|本轮检查|
+|---|---|
+|`/SYS/DEVELOP/TINYCC`、`/SYS/DEVELOP/TCC-I386`|82 条命令。预装和客机重编的编译器分别产生一致的 ELF64、ELF32 样本。第二、三代 x86-64 编译器逐字节一致|
+|`/SYS/DEVELOP/TINY_LIBMAKER`|24 条命令。验证 GNU 长文件名、扩展节索引、链接、错误回滚及输入别名保护|
+|`/SYS/DEVELOP/OPJLUTS`|26 条命令。生成 7 张表的 2,048 个值，用产物编译原版 OpenJPEG 消费代码|
+|`/KOLIBRIOS/DEVELOP/UTILS/SPEDUMP`、`/KOLIBRIOS/DEVELOP/SQLITE3/SQLITE3`|原版发布脚本中两项显式路径已补齐，客机按原路径启动。SQLite 使用现有的精简 C 控制台|
+
+[开发目录文件核对](../tools/compare-program-paths.py)包含原版 C-- 子模块 `4aeaee3386dac12fc4ef57ad531b632890df5425` 的 c--.ini 和 manual_c--.htm，以及 Oberon-07 子模块 `07f0da001b2c509928456de5dca4bfc601aa16d0` 的 CC.txt、KOSLib.txt、x86.txt 和 Oberon07.Report_2016_05_03.pdf。原样保留 32 位参考资料，K64 的目标参数见各自 SDK 说明。此处未给现有 C-- 编译器增加读取 INI 的功能。
+
+[SDK 运行核对](../tests/stage2-desktop/ktcc-sdk-calls.c)按原版定义逐项记录 4 个库的 36 个导出调用。只有客户程序整体通过断言才计入调用记录。检查涉及解析本地地址、可写与只读配置、字形与像素缓冲、图片编解码和变换。drawText 检查缓冲内容和边界，img_draw 检查函数返回后源数据不变，未做屏幕截取对照。

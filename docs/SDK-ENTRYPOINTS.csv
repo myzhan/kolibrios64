@@ -21,13 +21,13 @@ other/kpack/kerpack_linux/lzma_c,/KOLIBRIOS/DEVELOP/TCC/KPACK/,C,build/user-kpac
 system/kobra,/KOLIBRIOS/DEVELOP/TCC/KOBRA/,C,build/user-kobra/kobra.bin,broker → core.inc
 fs/unzip60,/KOLIBRIOS/DEVELOP/TCC/UNZIP60/,SDK,,Unzip60 在 SDK。/SYS/UNZ 来自 programs/fs/unz/unz.asm
 media/qr_tool,/KOLIBRIOS/DEVELOP/TCC/QRTOOL/,C,build/user-qrtool/qrtool.bin,qr_main → ui.inc，decode.inc 由 tools/gen-qrtool.py 从 quirc 的 C 代码生成
-develop/ktcc/source,/KOLIBRIOS/DEVELOP/TCC/TINYCC/,C,build/user-ktcc/ktcc.bin,compiler_main → core.inc ← tools/gen-ktcc.py。预装 KTCC 与客机重建的 TinyCC 源码分支不同
-develop/ktcc/source,/KOLIBRIOS/DEVELOP/TCC/LIBMAKER/,SDK,,Tiny Libmaker 只见源文件和参数文件，另有独立 AR/RANLIB
+develop/ktcc/source,/KOLIBRIOS/DEVELOP/TCC/TINYCC/,C,build/user-ktcc/ktcc.bin build/user-ktcc/tinycc.bin build/user-ktcc/i386.bin,KTCC 的 compiler_main 由 core.inc 提供。另由原版 C 和适配层按 TINYCC.RSP、I386.RSP 分别构建两套原生编译器
+develop/ktcc/source,/KOLIBRIOS/DEVELOP/TCC/LIBMAKER/,C,build/user-ktcc/libmaker.bin,预装 tiny_libmaker.inc 由 K64 适配版 tiny_libmaker.c 编译。SDK 另保留原版源码和 LIBMAKER.RSP
 develop/ktcc/source/win32/tools,/KOLIBRIOS/DEVELOP/TCC/IMPDEF/,C,build/user-ktcc/impdef.bin,kt_entry → tiny_impdef.inc ← tools/gen-ktcc.py
 fs/unimg,/KOLIBRIOS/DEVELOP/TCC/UNIMG/,C--,build/user-unimg/unimg.bin,cmm_entry → core.inc ← unimg.cmm。原 data/Tupfile.lua:715 映射 cmm/misc/unimg.com，fat12.c 另在 SDK
 develop/scc,/KOLIBRIOS/DEVELOP/TCC/SCC/,C,build/user-scc/scc.bin,scc_main → core.inc ← build-native.py
 contrib/sdk/sources/libjbig2dec,/KOLIBRIOS/DEVELOP/TCC/LIBJBIG2DEC/,SDK,,JBIG2DEC
-contrib/sdk/sources/libopenjpeg,/KOLIBRIOS/DEVELOP/TCC/LIBOPENJPEG/,SDK,,OPJLUTS
+contrib/sdk/sources/libopenjpeg,/KOLIBRIOS/DEVELOP/TCC/LIBOPENJPEG/,C,build/user-ktcc/opjluts.bin,OPJLUTS.RSP → 原版 t1_generate_luts.c 和 CLI 适配层 → opjluts.inc
 contrib/sdk/sources/libvorbis-1.3.7,/KOLIBRIOS/DEVELOP/TCC/LIBVORBIS/,SDK,,Vorbis 示例命令行工具
 contrib/sdk/sources/expat,/KOLIBRIOS/DEVELOP/TCC/EXPAT/,SDK,,Expat 示例命令行工具
 contrib/sdk/sources/libjpeg,/KOLIBRIOS/DEVELOP/TCC/JPEG/,SDK,,JPEG 命令行工具

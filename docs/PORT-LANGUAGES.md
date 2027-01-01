@@ -5,7 +5,7 @@
 
 ## 统计边界
 
-[安装产物清单](PORT-LANGUAGES.csv)有 1,057 条安装路径，按构建产物合并为 593 项，含 509 个应用、46 个动态模块、24 个静态库、4 个目标文件、7 个独立驱动和 3 个 BIOS 文件。
+[安装产物清单](PORT-LANGUAGES.csv)有 1,071 条安装路径，按构建产物合并为 597 项，含 513 个应用、46 个动态模块、24 个静态库、4 个目标文件、7 个独立驱动和 3 个 BIOS 文件。
 [原版固定路径表](PROGRAM-PATHS.csv)占其中 243 项，含 241 个应用和两个加载器。其余项目含额外工具、示例、同名实现和 K64 新增程序。清单不含未打包源码树和编入内核的所有驱动。
 
 |原版固定目标|数量|K64 代码核查|
@@ -16,7 +16,7 @@
 |C--|30|均引入生成代码。WEBVIEW、DL、MBLOCKS、SYSPANEL 有手写汇编参与|
 |Oberon-07|2|FB2READ 改写成汇编，CEDIT 部分改写|
 |汇编构建|175|51 项引入 C 代码，另 2 项使用 C--。其余 122 项未标注 K64 主体语言|
-|子模块|2|C-- 编译器历史版本使用 C++，现用 C。KTERM 在 K64 用 C，未从当前上游子模块确认原版语言|
+|子模块|2|C-- 编译器固定的子模块版本使用 C++，现用 C。KTERM 在 K64 用 C，未从当前上游子模块确认原版语言|
 
 表中的 C 主体允许有平台适配，不能据此推断与原版逐字节相同。C-- 工程也用 `.c` 后缀，按构建规则区分。
 编译器输出的 `.inc`、启动入口和手写的应用逻辑分别检查。
@@ -26,12 +26,18 @@
 
 ## C 源码与实际入口
 
-[SDK 逐项记录](SDK-ENTRYPOINTS.csv)对照 41 个原版 C 源码项目。33 个项目能找到调用 C 的预装入口，共涉及 36 个不同产物，含多工具项目和混合实现。7 个项目的相关命令行工具仅见于 SDK，包括 UnZip60、Tiny Libmaker、JBIG2DEC、OPJLUTS、Vorbis、Expat 和 JPEG 工具。另一个 UNIMG 的原版安装入口对应 C--，SDK 中的 fat12.c 单列。此表与固定路径表有交集，不能相加。
+[SDK 逐项记录](SDK-ENTRYPOINTS.csv)对照 41 个原版 C 源码项目。35 个项目能找到调用 C 的预装入口，共涉及 40 个不同产物，含多工具项目和混合实现。5 个项目的相关命令行工具仅见于 SDK，包括 UnZip60、JBIG2DEC、Vorbis、Expat 和 JPEG 工具。另一个 UNIMG 的原版安装入口对应 C--，SDK 中的 fat12.c 单列。此表与固定路径表有交集，不能相加。
 
 * [FONTCONV](../user/fontconv/README.md) 的参数模式曾用手写汇编复现 `contrib/other/font_conv/convert.c`。已恢复直接编译原 C，保留 `programs/other/font_conv/fontconv.asm` 对应的无参数双表用法。两次文件写入独立，第二次写失败不会回滚第一份。
 * [MINIUNZ](../user/miniunz/README.md) 原先只编译了参数解析。现从原 C 提取并编译 do_list、do_extract 和 do_extract_onefile，接入 C 适配层。底层 ZIP 读取、解压、CRC 与安全落盘仍使用共享 UNZ 汇编后端。SDK 的独立原版构建配方保留。
 * [Weather](../user/weather/weather.asm) 的事件和下载循环，[GCC Gears](../user/gears/render.inc) 的渲染，以及 [Shell](../user/shell/shell.asm) 的命令和脚本处理仍含手写汇编。各自有 C 主体。另一个 `/SYS/3D/GEARS` 原版即 TinyGL 的 asm_fork。
 * PasswordGen、FoxHunt、2048、FlpyBird 和 `/KOLIBRIOS/UTILS/GRAPH` 的 C 编译入口已恢复。最后一个对应 `programs/other/graph/branches/tcc_current`，和下面的系统 GRAPH 分属两个构建目标。
+
+## 本轮恢复的编译器和工具
+
+* [T2FASM](../user/t2fasm/README.md) 用 C++17 编译原版 t2fasm.cpp 的临时副本，语法与边界修正单独维护。C 运行库和 fasm2 入口负责平台适配。
+* [SPEDUMP](../user/spedump) 保留 Delphi 原件及文件结构定义，解析和调用逻辑用 XD Pascal 适配 64 位环境。客机重建的 Pascal 载荷与安装版仅入口偏移字段不同，另有 fasm2 终端启动段。
+* [TinyCC](../user/ktcc/README.md) 的 x86-64 编译器和 i386 交叉编译器均由原 C 源码配合 K64 适配层生成。OPJLUTS 从原版 t1_generate_luts.c 编译。预装 Tiny Libmaker 使用适配过的 C 版本，原版仍可通过 SDK 配方单独编译。
 
 ## 仍需按原语言恢复的项目
 
@@ -39,7 +45,7 @@
 |---|---|
 |完整汇编改写|原 `programs/other/graph` 的 C++ 主体加少量汇编，在 [系统 GRAPH](../user/graph/graph.asm) 中用手写汇编解析、求值和绘图。原 `programs/other/fb2reader/SRC/FB2READ.ob07` 在 [FB2READ](../user/fb2read) 中用汇编实现解析、排版、链接和历史记录|
 |部分改写|[CEDIT](../user/cedit) 从 Blocks.ob07 生成 blocks.inc，文档、编辑和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
-|编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 历史源码为 C++。XDPK 的预装入口与 SPEDUMP 从 Pascal 改为 C，另有 Pascal 构建的 X64.KEX。T2FASM 把原 C++ 转为 C 子集。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
+|编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 原版为 C++。XDPK 的预装入口从 Pascal 改为 C，另有 Pascal 构建的 X64.KEX。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
 |其他改语言实现|TABLE、BLOCKS、CUBETEXT、CUBELINE、LIFE2、IMGVIEW 从 C++ 转为 C。LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
 |驱动|原 `drivers/sensors/k10temp` 和 `drivers/sensors/coretmp/coretemp.c` 的对应功能在 [K10TEMP](../kernel/drivers/sensors/k10temp.inc) 和 [CoreTemp](../kernel/drivers/sensors/coretemp.inc) 中用汇编实现。后者编入内核。示例 test_drv 从 Oberon 改为汇编。ACPINFO 是快照诊断程序，与原 acpi.dll 驱动分开统计|
 

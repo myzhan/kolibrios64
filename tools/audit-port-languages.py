@@ -24,7 +24,8 @@ diff lmenu easyshot eolite kfm2 clicks flood-it mblocks mine numbers iconedit pi
 dl webview search sysmon syspanel tmpdisk unimg'''.split())
 # Main code includes for reviewed targets. Do not count arbitrary generated
 # assets, import tables or a C helper in another module as C program bodies.
-BODY = dict(c_drv='c_drv.inc', gcc='gcc.inc', kmatrix='native.inc', shell='native.inc', tcc='tcc.inc',
+BODY = dict(tinycc='tinycc.inc', i386='i386.inc', opjluts='opjluts.inc',
+            libmaker='tiny_libmaker.inc', c_drv='c_drv.inc', gcc='gcc.inc', kmatrix='native.inc', shell='native.inc', tcc='tcc.inc',
             impdef='tiny_impdef.inc', qrtool='ui.inc', kpack='encode.inc',
             kpackl='encode.inc', dgen='core.dat', cedit='blocks.inc')
 BODY.update({'2048': 'game.inc', 'bomber': 'platform.inc', 'binary': 'binary.inc',
@@ -44,15 +45,15 @@ SPECIAL = {
     'x64': ('Pascal', 'Pascal'), 'sqlite': ('C', 'C'),
     'graph': ('C++/ASM', 'ASM'), 'fb2read': ('Oberon-07', 'ASM'),
     'cedit': ('Oberon-07', 'Oberon-07+ASM'), 'table': ('C++', 'C'),
-    'cmm_compiler': ('C++ (historical)', 'C'), 'kterm': ('?', 'C'),
+    'cmm_compiler': ('C++', 'C'), 'kterm': ('?', 'C'),
     'dgen': ('C/C++', 'C/C++'), 'pe2kos': ('C++', 'C++'),
-    'xdpk': ('Pascal', 'C'), 'spedump': ('Pascal', 'C'),
+    'xdpk': ('Pascal', 'C'), 'spedump': ('Pascal', 'Pascal'), 't2fasm': ('C++', 'C++'),
     'lrl': ('Pascal', 'C--'), 'solitaire': ('C++', 'C--'),
     'jumpbump': ('?', 'C--'), 'marblematch3': ('C (alternate)', 'C--'),
     'fontconv': ('C/ASM', 'C'), 'k10temp': ('C', 'ASM'),
     'test_drv': ('Oberon-07', 'ASM'), 'c_drv': ('C', 'C'),
     'as': ('C (GNU)', 'C (KTCC)'), 'ld': ('C (GNU)', 'C (KTCC)'),
-    **{n: ('C++', 'C') for n in 'blocks t2fasm cubeline cubetext life2 imgview'.split()},
+    **{n: ('C++', 'C') for n in 'blocks cubeline cubetext life2 imgview'.split()},
 }
 INCLUDE = re.compile(r"""^\s*(?:include|file)\s+(?:["']([^"']+)["']|(\w+))""", re.I)
 DEFINE = re.compile(r"""^\s*(?:define\s+)?(\w+)\s+(?:equ\s+|=\s*)?(['"])([^"']+)\2""", re.I)
@@ -171,6 +172,18 @@ def check_code(name, entry, seen, generated):
     inputs = seen if required == 'core.dat' else generated
     if not any(f.name == required for f in inputs):
         raise ValueError(f'{entry}: lost compiled input {required}')
+    if name in ('t2fasm', 'spedump'):
+        body = entry.with_name('core.inc')
+        origin = 't2fasm.cpp' if name == 't2fasm' else 'SPEDump.pas'
+        if (not (entry.parent/'upstream'/origin).is_file()
+                or origin not in body.read_text().splitlines()[0]):
+            raise ValueError(f'{entry}: missing original {origin} or compiler provenance')
+    if name in ('tinycc', 'i386', 'opjluts', 'libmaker'):
+        body = entry.with_name(required)
+        if body not in generated or 'kt_entry = ' not in body.read_text()[:256]:
+            raise ValueError(f'{entry}: missing KTCC program entry')
+        if Path('user/ktcc/startup.inc') not in seen:
+            raise ValueError(f'{entry}: missing common startup')
     if name in ('foxhunt', 'flpybird'):
         startup = Path('user/ktcc/startup.inc')
         if startup not in seen or not re.search(r'(?m)^\s*call\s+kt_entry\b', startup.read_text()):
