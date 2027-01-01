@@ -6,6 +6,7 @@ import ktcc_gpr
 import ktcc_asm
 import ktcc_wchar
 import ktcc_heap
+import ktcc_string
 import json
 import os
 from pathlib import Path
@@ -1935,10 +1936,11 @@ int sprintf(char *,const char *,...);
     command_sources += 'static const char alloc_source[] = '+json.dumps(alloc)+';\n'
     command_sources += ('static const char *const alloc_symbols[] = {'+
                         ','.join(map(json.dumps,ktcc_heap.EXPORTS))+',0};\n')
-    wide = ktcc_wchar.build(app,args.source)
-    for unit, code in wide.items():
+    text_units = {**ktcc_wchar.build(app,args.source), **ktcc_string.build(app,args.source)}
+    text_exports = {**ktcc_wchar.EXPORTS, **ktcc_string.EXPORTS}
+    for unit, code in text_units.items():
         command_sources += 'static const char '+unit+'_source[] = '+json.dumps(code)+';\n'
-        exports = ktcc_wchar.EXPORTS[unit]
+        exports = text_exports[unit]
         command_sources += ('static const char *const '+unit+'_symbols[] = {'+
                             ','.join(map(json.dumps,exports))+',0};\n')
     (d/'runtime.inc').write_text(command_sources+'static const char runtime_source[] = '+json.dumps(runtime)+';\n'
@@ -2229,7 +2231,7 @@ include 'startup.inc'
         libc_runtime = runtime + '\nextern int __errno __attribute__((weak,alias("errno")));\n'
         sdk_library('c',{'crt':libc_runtime,'crtmain':crtmain,'dlfcn':loader,'gui':gui,
                          'directory':directory,'descriptors':descriptors,'pipe':pipe_source,'timefmt':fmt,
-                         'ftw':ftw, 'alloc':alloc, **wide, **commands, 'console':(app/'console.c').read_text(), 'socket':(app/'socket.c').read_text(),
+                         'ftw':ftw, 'alloc':alloc, **text_units, **commands, 'console':(app/'console.c').read_text(), 'socket':(app/'socket.c').read_text(),
                          'math':math_source}, ['setjmp.o'])
     sdk_library('m',{'math':math_source})
     for name in ('box_lib','img','console','http'):

@@ -1403,6 +1403,13 @@ static int link_runtime(TCCState *s,const char *entry) {
     if(link_optional(s,loader_symbols,loader_source) ||
        link_optional(s,option_symbols,getopt_source) ||
        link_optional(s,alloc_symbols,alloc_source) ||
+       link_optional(s,memmem_symbols,memmem_source) ||
+       link_optional(s,strcasestr_symbols,strcasestr_source) ||
+       link_optional(s,memscan_symbols,memscan_source) ||
+       link_optional(s,bsdmem_symbols,bsdmem_source) ||
+       link_optional(s,strcopy_symbols,strcopy_source) ||
+       link_optional(s,strcase_symbols,strcase_source) ||
+       link_optional(s,strsplit_symbols,strsplit_source) ||
        link_optional(s,locale_symbols,locale_source) ||
        link_optional(s,widetime_symbols,widetime_source) ||
        link_optional(s,wideint_symbols,wideint_source) ||

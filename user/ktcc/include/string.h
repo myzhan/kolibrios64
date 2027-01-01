@@ -2,6 +2,22 @@
 #define K64_STRING_H
 #include <stddef.h>
 void *memccpy(void *,const void *,int,size_t);
+void *memmem(const void *,size_t,const void *,size_t);
+void *mempcpy(void *,const void *,size_t);
+void *memrchr(const void *,int,size_t);
+void *rawmemchr(const void *,int);
+void bzero(void *,size_t);
+void explicit_bzero(void *,size_t);
+char *stpcpy(char *,const char *);
+char *stpncpy(char *,const char *,size_t);
+size_t strlcpy(char *,const char *,size_t);
+size_t strlcat(char *,const char *,size_t);
+char *strchrnul(const char *,int);
+char *strcasestr(const char *,const char *);
+char *strndup(const char *,size_t);
+char *strsep(char **,const char *);
+char *strlwr(char *);
+char *strupr(char *);
 char *strrev(char *);
 int strcoll(const char *,const char *);
 size_t strxfrm(char *,const char *,size_t);

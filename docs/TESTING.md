@@ -3272,6 +3272,10 @@ UTILS 验证原版示例、科学计数法、极小值和错误输入。Files �
 
 运行 `python3 -B tests/stage2-desktop/check-ktcc-format.py --bin-dir build/fasm2`。宿主使用 clang（可通过 CLANG 指定）将固定种子生成的 12,000 个十进制格式和 4,096 个十六进制格式的 binary64 样本与系统 snprintf 逐字节对比。客机另测 `%a`、`%A` 和 x87 `long double` 的精度、舍入及极值。随后用已组装的内核、RUN、TERM 和 KTCC 在双核 QEMU 临时盘内编译十个程序。ktcc-dll.c 循环装载 Unicode 库、查符号、调用计数函数并卸载，defgen.c 生成的定义文件按字节核对四个导出名和顺序。shell_test.c 查询终端 PID，输入 ab、退格、c 和回车后核对 ac，再检查单键读取。file_io.c 检查追加、分块写入、定位回读和退出清理，默认写入 131585 字节。ktcc-math.c 另测无符号 64 位整数与三种浮点类型互转。math_test.c 和 ktcc-math.c 覆盖 31 个数学函数、x87 控制字恢复、次正规数、带符号零、无穷和 NaN。libc_test.c 和 ktcc-scan.c 覆盖十进制浮点输入、字段宽度、指数、x87 常量、整数极值与 LP64 除法。ktcc-format.c 检查参数传递、舍入、截断及含零字节的文件输出，stdio_test.c 自动输入四行。该项已加入 qemu-desktop。
 
+### KTCC 字节串和内存操作
+
+运行 `python3 -B tests/stage2-desktop/check-ktcc-bytes.py --bin-dir build/fasm2`。在客机分别使用默认运行库、显式链接 `libc.a`、以 `bytes.rsp` 直接编译原版 C 源码和嵌入式 libtcc。每条路径将 2,048 组 `memmem` 和 `strcasestr` 的结果与 Python 逐项对照，覆盖 31、32、33 字节分支、重复模式、嵌入零及高位字节。缓冲区的终止符紧靠分配末端。另测 128 种长度和八种地址偏移，核对探针中的 21 个未定义引用及原版合并对象、归档索引中的对应定义。
+
 ### KTCC 浮点、UTF-8 和宽字符流
 
 ```sh

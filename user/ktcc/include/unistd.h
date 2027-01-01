@@ -22,6 +22,7 @@ int isatty(int fd);
 
 ssize_t read(int fd,void *buf,size_t count);
 ssize_t write(int fd,const void *buf,size_t count);
+void swab(const void *,void *,ssize_t);
 off_t lseek(int fd,off_t offset,int whence);
 int close(int fd);
 /* Files and the process console. Native endpoints cannot be duplicated. */

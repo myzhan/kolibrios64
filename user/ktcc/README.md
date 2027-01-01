@@ -1801,6 +1801,31 @@ and tokenization. `<ctype.h>` classifies ASCII bytes. Use `strtol` or
 `strtoul` from `<stdlib.h>` to parse 64-bit numbers. Set `errno` to zero
 before parsing and check for `ERANGE` on overflow.
 
+### Byte string extensions
+
+The following seven units are available on demand and in `libc.a`.
+Use `<string.h>` for the string and memory functions, `<strings.h>` for
+the BSD functions and `<unistd.h>` for `swab`.
+
+| Member | Functions |
+| --- | --- |
+| `memmem.o` | `memmem` |
+| `strcasestr.o` | `strcasestr` |
+| `memscan.o` | `memrchr`, `rawmemchr`, `mempcpy` |
+| `bsdmem.o` | `bcmp`, `bcopy`, `bzero`, `explicit_bzero`, `index`, `rindex`, `swab` |
+| `strcopy.o` | `stpcpy`, `stpncpy`, `strlcpy`, `strlcat` |
+| `strcase.o` | `strchrnul`, `strlwr`, `strupr` |
+| `strsplit.o` | `strndup`, `strsep` |
+
+Run `tcc @/kolibrios/develop/tcc/newlib/bytes.rsp -o /bytes.o` to
+compile all 23 original C files directly. The two substring searches
+use newlib's Two-Way algorithm, with a shift table for needles of 32
+bytes or more. `memmem` accepts embedded zeros. Case conversion and
+`strcasestr` fold ASCII bytes only. `rawmemchr` requires a matching byte
+somewhere in the readable range. As in the original newlib, `swab`
+zeroes the last output byte for an odd length, and `strsep` returns
+null when called on an empty remainder.
+
 ### Wide strings and UTF-8
 
 Use UTF-8 in C source files. In wide literals, each Unicode scalar
@@ -1821,7 +1846,7 @@ int main(void) {
 }
 ```
 
-The SDK installs 102 original newlib C sources and eight headers under
+The SDK installs 125 original newlib C sources and nine headers under
 `/kolibrios/develop/tcc/newlib`, plus the original public `include/memory.h`.
 Three C files supply the core allocation wrappers for the K64 heap.
 KTCC and libtcc compile the eleven wide-character and locale units below

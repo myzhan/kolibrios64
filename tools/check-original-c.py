@@ -245,11 +245,13 @@ def check_newlib(upstream, manifest, disk):
     # Validate the installed raw inputs and the in-memory source strings.
     wide = runpy.run_path(str(ROOT/'tools/ktcc_wchar.py'))
     heap = runpy.run_path(str(ROOT/'tools/ktcc_heap.py'))
+    strings = runpy.run_path(str(ROOT/'tools/ktcc_string.py'))
     local = ROOT/manifest[SDK+'NEWLIB']
     runtime = disk.read(SDK+'SOURCE/RUNTIME.INC').decode()
     inputs = [kind+'/'+name+'.c' for kind, names in wide['SOURCES'].items() for name in names]
     inputs.extend(heap['SOURCES'])
-    headers = wide['HEADERS'] + list(heap['HEADERS'])
+    inputs.extend(strings['SOURCES'])
+    headers = wide['HEADERS'] + list(heap['HEADERS']) + strings['HEADERS']
     for relative in inputs + headers:
         original = (upstream/'contrib/sdk/sources/newlib/libc'/relative).read_bytes()
         if (local/relative).read_bytes() != original or disk.read(SDK+'NEWLIB/'+relative.upper()) != original:
@@ -262,6 +264,9 @@ def check_newlib(upstream, manifest, disk):
     if crt not in json.JSONDecoder().raw_decode(runtime.split(marker,1)[1])[0]:
         raise ValueError('Stale newlib allocation wrappers in CRT')
     units = wide['build'](ROOT/'user/ktcc', upstream)
+    units.update(strings['build'](ROOT/'user/ktcc', upstream))
+    if disk.read(SDK+'NEWLIB/BYTES.RSP') != strings['recipe']().encode():
+        raise ValueError('Stale installed newlib byte-string response file')
     units['alloc'] = alloc
     for unit, text in units.items():
         if 'static const char '+unit+'_source[] = '+json.dumps(text)+';' not in runtime:
