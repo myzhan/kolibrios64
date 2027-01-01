@@ -175,21 +175,21 @@ mbedtls_ecdh_make_public,ecdh.o,function,address only,
 mbedtls_ecdh_read_params,ecdh.o,function,address only,
 mbedtls_ecdh_read_public,ecdh.o,function,address only,
 mbedtls_ecdh_setup,ecdh.o,function,address only,
-mbedtls_ecdsa_free,ecdsa.o,function,address only,
-mbedtls_ecdsa_from_keypair,ecdsa.o,function,address only,
-mbedtls_ecdsa_genkey,ecdsa.o,function,address only,
-mbedtls_ecdsa_init,ecdsa.o,function,address only,
-mbedtls_ecdsa_read_signature,ecdsa.o,function,address only,
-mbedtls_ecdsa_read_signature_restartable,ecdsa.o,function,address only,
-mbedtls_ecdsa_sign,ecdsa.o,function,address only,
-mbedtls_ecdsa_sign_det,ecdsa.o,function,address only,
-mbedtls_ecdsa_sign_det_ext,ecdsa.o,function,address only,
-mbedtls_ecdsa_verify,ecdsa.o,function,address only,
-mbedtls_ecdsa_write_signature,ecdsa.o,function,address only,
-mbedtls_ecdsa_write_signature_det,ecdsa.o,function,address only,
-mbedtls_ecdsa_write_signature_restartable,ecdsa.o,function,address only,
-mbedtls_ecp_check_privkey,ecp.o,function,address only,
-mbedtls_ecp_check_pub_priv,ecp.o,function,address only,
+mbedtls_ecdsa_free,ecdsa.o,function,called,sdk-signature.c
+mbedtls_ecdsa_from_keypair,ecdsa.o,function,called,sdk-signature.c
+mbedtls_ecdsa_genkey,ecdsa.o,function,called,sdk-signature.c
+mbedtls_ecdsa_init,ecdsa.o,function,called,sdk-signature.c
+mbedtls_ecdsa_read_signature,ecdsa.o,function,called,sdk-signature.c
+mbedtls_ecdsa_read_signature_restartable,ecdsa.o,function,called,sdk-signature.c
+mbedtls_ecdsa_sign,ecdsa.o,function,called,sdk-signature.c
+mbedtls_ecdsa_sign_det,ecdsa.o,function,called,sdk-signature.c
+mbedtls_ecdsa_sign_det_ext,ecdsa.o,function,called,sdk-signature.c
+mbedtls_ecdsa_verify,ecdsa.o,function,called,sdk-signature.c
+mbedtls_ecdsa_write_signature,ecdsa.o,function,called,sdk-signature.c
+mbedtls_ecdsa_write_signature_det,ecdsa.o,function,called,sdk-signature.c
+mbedtls_ecdsa_write_signature_restartable,ecdsa.o,function,called,sdk-signature.c
+mbedtls_ecp_check_privkey,ecp.o,function,called,sdk-signature.c
+mbedtls_ecp_check_pub_priv,ecp.o,function,called,sdk-signature.c
 mbedtls_ecp_check_pubkey,ecp.o,function,called,sdk-public.c
 mbedtls_ecp_copy,ecp.o,function,called,sdk-public.c
 mbedtls_ecp_curve_info_from_grp_id,ecp.o,function,called,sdk-public.c
@@ -382,18 +382,18 @@ mbedtls_pk_get_name,pk.o,function,called,sdk-files.c
 mbedtls_pk_get_type,pk.o,function,called,sdk-files.c
 mbedtls_pk_info_from_type,pk.o,function,called,sdk-files.c
 mbedtls_pk_init,pk.o,function,called,sdk-files.c
-mbedtls_pk_parse_key,pkparse.o,function,address only,
+mbedtls_pk_parse_key,pkparse.o,function,called,sdk-signature.c
 mbedtls_pk_parse_public_key,pkparse.o,function,called,sdk-files.c
 mbedtls_pk_parse_subpubkey,pkparse.o,function,called,sdk-files.c
 mbedtls_pk_setup,pk.o,function,called,sdk-files.c
 mbedtls_pk_setup_rsa_alt,pk.o,function,address only,
-mbedtls_pk_sign,pk.o,function,address only,
-mbedtls_pk_sign_restartable,pk.o,function,address only,
+mbedtls_pk_sign,pk.o,function,called,sdk-signature.c
+mbedtls_pk_sign_restartable,pk.o,function,called,sdk-signature.c
 mbedtls_pk_verify,pk.o,function,called,sdk-writer.c
 mbedtls_pk_verify_ext,pk.o,function,called,sdk-writer.c
 mbedtls_pk_verify_restartable,pk.o,function,called,sdk-writer.c
-mbedtls_pk_write_key_der,pkwrite.o,function,address only,
-mbedtls_pk_write_key_pem,pkwrite.o,function,address only,
+mbedtls_pk_write_key_der,pkwrite.o,function,called,sdk-signature.c
+mbedtls_pk_write_key_pem,pkwrite.o,function,called,sdk-signature.c
 mbedtls_pk_write_pubkey,pkwrite.o,function,called,sdk-files.c
 mbedtls_pk_write_pubkey_der,pkwrite.o,function,called,sdk-files.c
 mbedtls_pk_write_pubkey_pem,pkwrite.o,function,called,sdk-files.c
