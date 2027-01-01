@@ -2,16 +2,16 @@
 
 以原版 `8d5545ae7` 为参照。为避免几百项编译器回归掩盖一个未解决的实机故障，暂定系统、驱动、工具链、应用和 NEC8 各占 20 分。每组 10 项，每项 2 分。通过得满分，失败或缺少证据得零分。总分表示这 50 项的验收进度，无法推算所有原版行为的实现比例或剩余工时。扩充清单时另开版本，保留旧分母。
 
-**最近完整验收得分 72/100，通过 36/50，失败 3 项，待验 11 项。** 自动项通过 33/33，手工项通过 3/17。三项失败均来自最近的 NEC8 真机反馈。
+**截至 `9169c909` 的完整验收得分 70/100，通过 35/50，失败 4 项，待验 11 项。** 自动项通过 32/33，手工项通过 3/17。系统重绘检查失败，另有三项 NEC8 真机故障待复测。
 
 | 验收组 | 通过 | 失败 | 待验 | 距离全通过还差 |
 | --- | ---: | ---: | ---: | ---: |
-| 系统 | 9/10 | 0 | 1 | 1 |
+| 系统 | 8/10 | 1 | 1 | 2 |
 | 驱动 | 8/10 | 0 | 2 | 2 |
 | 工具链 | 9/10 | 0 | 1 | 1 |
 | 应用 | 7/10 | 0 | 3 | 3 |
 | NEC8 | 3/10 | 3 | 4 | 7 |
-| 合计 | 36/50 | 3 | 11 | 14 |
+| 合计 | 35/50 | 4 | 11 | 15 |
 
 自动项取同一轮完整回归，同一行的检查必须全部通过。手工项按最近一次可见的真机反馈或对照记录更新。仿真结果只计入前四组。按相同手工记录回算，分数沿用 v1 清单。
 
@@ -45,8 +45,13 @@
 | [dad61a1](https://github.com/myzhan/kolibrios64/actions/runs/52958996261) | 882/882 | 36/50 | 72 | 无 |
 | [40515623](https://github.com/myzhan/kolibrios64/actions/runs/52974395249) | 901/901 | 36/50 | 72 | 无 |
 | [9ac9dd3a](https://github.com/myzhan/kolibrios64/actions/runs/52978006455) | 904/904 | 36/50 | 72 | 无 |
+| [6bc0ba98](https://github.com/myzhan/kolibrios64/actions/runs/52981560941) | 904/904 | 36/50 | 72 | 无 |
+| [b154fa63](https://github.com/myzhan/kolibrios64/actions/runs/52984852181) | 906/907 | 36/50 | 72 | rb |
+| [42812955](https://github.com/myzhan/kolibrios64/actions/runs/52988885260) | 905/909 | 36/50 | 72 | 3c59x、mtd80x、sis900、native-desktop |
+| [0ba09fad](https://github.com/myzhan/kolibrios64/actions/runs/52992564836) | 906/911 | 35/50 | 70 | 3c59x、mtd80x、sis900、native-desktop、refresh-screen |
+| [9169c909](https://github.com/myzhan/kolibrios64/actions/runs/52994998996) | 909/914 | 35/50 | 70 | 3c59x、mtd80x、sis900、native-desktop、refresh-screen |
 
-按 `9ac9dd3a` 完整日志复算，宿主 99/99、桌面 609/609、存储 111/111、平台 30/30、网络 55/55，15/15 个分组成功。验收表引用的 91 项独立检查全部通过。此轮结果仅覆盖该提交。更新后的自动 DHCP、底边指针和 DP 播放未取得真机复测记录，沿用用户最近的实测结果。
+按 `9169c909` 完整日志复算，宿主 99/99、桌面 618/619、存储 111/111、平台 29/30、网络 52/55，11/15 个分组成功。验收表引用的 91 项独立检查通过 90 项，缺口为 `refresh-screen`。该版已改为边缘反射完整指针，回归仍按裁剪后的旧尺寸判定。单项本地复验不计入整轮分数。更新后的自动 DHCP、底边指针和 DP 播放未取得真机复测记录，沿用用户最近的实测结果。
 
 ## 源码与清单覆盖
 
@@ -317,7 +322,7 @@ FoxHunt 也通过了客机编译、胜负、重开和退出测试。原版固定
 | 系统 | FAT32、长路径、目录复制 | 通过 | stage2-fs fat32_model long-paths native-directory-copy |
 | 系统 | NTFS 文件复制、改名和删除 | 通过 | ntfs-copy ntfs-rename ntfs-delete |
 | 系统 | DHCP 续租和 TCP 双向连接 | 通过 | dhcp-boot dhcp-renew tcp-active tcp-listen |
-| 系统 | 窗口层次、重绘和任务栏 | 通过 | window-control window-shape refresh-screen taskbar-tray |
+| 系统 | 窗口层次、重绘和任务栏 | 失败 | window-control window-shape refresh-screen taskbar-tray |
 | 系统 | 130 个 ksys 入口逐项对照正常与错误返回 | 待验 | 手工，130/130 同名且有 C 测试引用，缺逐项行为对照表 |
 | 系统 | 中断分发和定时器 | 通过 | stage2-irq irq-pending pit-latency |
 | 驱动 | USB 2.0 存储及热插拔 | 通过 | ehci-storage ehci-hotplug |
