@@ -502,7 +502,134 @@ static void panel_keys(void) {
     puts("PASS CEdit three search fields, draft limits, hide/cancel, backward F3 and UTF-8 replace/undo");
 }
 
-int main(void) {
+/* Encoding is the preflight step. A successful filesystem commit is
+   the only event that marks the undo position as saved. */
+static void encoded(int trim, const char *expected) {
+    struct Tab before = tab;
+    intptr_t n = codec(&tab, 2, scratch, trim, 0);
+    assert(n == (intptr_t)strlen(expected) && !memcmp(scratch, expected, n));
+    assert(!memcmp(&tab, &before, sizeof tab));
+}
+
+static void trimming(void) {
+    const char *file = BOM "\tПривет \tмир \t\r\n \t\r\n🙂\xc2\xa0  \r\nlast\t ";
+    const char *clean = BOM "\tПривет \tмир\r\n\r\n🙂\xc2\xa0\r\nlast";
+    load(file);
+    tab.anchor = tab.size;
+    tab.caret = lines[1] + 2;
+    tab.slots = 1;
+    tab.marks[0] = tab.caret;
+    assert(edit(&tab, 22, 2, 1, 0, 0) == 0);
+    assert(edit(&tab, 22, 2, 0, 0, 0) == 1);
+    assert(edit(&tab, 22, 3, 1, 0, 0) == 0);
+    assert(edit(&tab, 22, 3, 0, 0, 0) == 1);
+    assert(!tab.dirty && !tab.undo);
+    encoded(1, clean);
+    encoded(0, file);
+    int pos = tab.size;
+    assert(edit(&tab, 0, pos, pos, (intptr_t)" ", 1) == 1);
+    assert(tab.dirty);
+    encoded(1, clean);
+    codec(&tab, 3, NULL, 0, 0);
+    assert(!tab.dirty && tab.saved == tab.undo && tab.size == pos + 1);
+    assert(edit(&tab, 1, 0, 0, 0, 0) == 1);
+    assert(tab.dirty && tab.anchor == pos && tab.caret == tab.marks[0]);
+    encoded(0, file);
+    assert(edit(&tab, 2, 0, 0, 0, 0) == 1);
+    assert(!tab.dirty && tab.size == pos + 1 && doc[pos] == ' ');
+    codec(&tab, 5, NULL, 0, 0); /* the emoji cannot be saved as CP866 */
+    struct Tab before = tab;
+    assert(codec(&tab, 2, scratch, 1, 0) == -3);
+    assert(!memcmp(&before, &tab, sizeof tab) && tab.dirty);
+
+    load(" \t  ");
+    encoded(1, "");
+    encoded(0, " \t  ");
+    load(BOM " \t  ");
+    encoded(1, BOM);
+    load("\t \r \t\r\r");
+    encoded(1, "\r\r\r");
+    load("  x\ty\t\n\n\ty \t\n");
+    encoded(1, "  x\ty\n\n\ty\n");
+
+    const char *legacy[] = {"\t\x9f\xff \t\r\x91\t", "\t\xdf\xa0 \t\r\xd1\t"};
+    const char *stripped[] = {"\t\x9f\xff\r\x91", "\t\xdf\xa0\r\xd1"};
+    for (int enc = 0; enc < 2; ++enc) {
+        strcpy((char *)scratch, legacy[enc]);
+        intptr_t desc = codec(&tab, 0, scratch, strlen(legacy[enc]), enc ? 3 : 1);
+        assert(desc >= 0);
+        codec(&tab, 1, scratch, desc, 0);
+        navigate(&tab, 0, (intptr_t)&view, 0, 0, GRID);
+        encoded(1, stripped[enc]);
+        encoded(0, legacy[enc]);
+        codec(&tab, 5, NULL, 3, 0);
+        codec(&tab, 4, NULL, 0, 0);
+        encoded(1, BOM "\tЯ\xc2\xa0\r\nС");
+    }
+
+    /* A full document of newlines reaches the literal raw limit when
+       converted to CRLF plus BOM. No trimming can remove a separator. */
+    static char full[CAP + 1];
+    memset(full, '\n', CAP);
+    load(full);
+    codec(&tab, 5, NULL, 3, 0);
+    codec(&tab, 4, NULL, 0, 0);
+    scratch[2 * CAP + 3] = 0xad;
+    assert(codec(&tab, 2, scratch, 1, 0) == 2 * CAP + 3);
+    assert(!memcmp(scratch, BOM, 3) && scratch[2 * CAP + 3] == 0xad);
+    for (int i = 0; i < CAP; ++i) assert(!memcmp(scratch + 3 + i * 2, "\r\n", 2));
+    /* Validate the normalized 320 KiB limit after trimming. One CP866
+       Cyrillic byte grows to two UTF-8 bytes, replacing the last space. */
+    memset(scratch, 'x', CAP);
+    scratch[0] = 0x9f;
+    scratch[CAP - 1] = ' ';
+    intptr_t desc = codec(&tab, 0, scratch, CAP, 1);
+    assert(desc >= 0);
+    codec(&tab, 1, scratch, desc, 0);
+    navigate(&tab, 0, (intptr_t)&view, 0, 0, GRID);
+    codec(&tab, 5, NULL, 2, 0);
+    assert(codec(&tab, 2, scratch, 0, 0) == -1);
+    assert(codec(&tab, 2, scratch, 1, 0) == CAP);
+    assert(!memcmp(scratch, "Я", 2) && !memcmp(scratch + 2, doc + 1, CAP - 2));
+    assert(doc[CAP - 1] == ' ');
+    puts("PASS CEdit trim on save, exact UTF-8/legacy bytes, EOL, BOM, undo and capacity limits");
+}
+
+static void fixture(const char *path, char *data) {
+    FILE *in = fopen(path, "rb");
+    assert(in);
+    size_t n = fread(data, 1, CAP + 1, in);
+    assert(feof(in) && !ferror(in) && n <= CAP && !memchr(data, 0, n));
+    data[n] = 0;
+    assert(!fclose(in));
+}
+
+static void documents(int argc, char **argv) {
+    static char input[CAP + 1], trimmed[CAP + 1];
+    assert(argc % 2 == 1);
+    for (int i = 1; i < argc; i += 2) {
+        fixture(argv[i], input);
+        fixture(argv[i + 1], trimmed);
+        size_t bytes = strlen(input);
+        load(input);
+        encoded(1, trimmed);
+        encoded(0, input);
+        const char *ext = strrchr(argv[i], '.');
+        if (ext && (!strcmp(ext, ".c") || !strcmp(ext, ".asm"))) {
+            /* check-open-paths.py inserts x before the first LF. */
+            assert(view.count > 1 && tab.size < CAP && strlen(input) == (size_t)tab.size);
+            int pos = lines[1] - 1;
+            assert(edit(&tab, 0, pos, pos, (intptr_t)"x", 1) == 1);
+            memmove(input + pos + 1, input + pos, strlen(input + pos) + 1);
+            input[pos] = 'x';
+            encoded(1, input);
+        }
+        printf("PASS CEdit save fixture %s (%zu bytes untrimmed, %zu trimmed)\n",
+               argv[i], bytes, strlen(trimmed));
+    }
+}
+
+int main(int argc, char **argv) {
     uintptr_t base = (uintptr_t)cedit_core;
     edit = (__typeof__(edit))(base + cedit_core[0]);
     navigate = (__typeof__(navigate))(base + cedit_core[1]);
@@ -517,5 +644,7 @@ int main(void) {
     selections();
     transfers();
     capacity();
+    trimming();
+    documents(argc, argv);
     return 0;
 }

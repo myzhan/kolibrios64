@@ -27,7 +27,8 @@ def check(work, bin_dir):
     full = b'a\n' * (160*1024)
     mouse = 'ab🙂cd\r\nёлка лес!\r\nZ'
     scroll = '\n'.join(f'line {i:02d} '+('abcdef0123456789'*8)[:120] for i in range(1,66)).encode()
-    fixtures = {'/DEMO.TXT': BOM + '\r\n'.join(lines).encode(), '/FULL.TXT': full,
+    untrimmed = BOM + '\tПример \tстроки\t \r\n \t\r\n🙂\u00a0 \t'.encode()
+    fixtures = {'/TRIM.TXT': untrimmed, '/DEMO.TXT': BOM + '\r\n'.join(lines).encode(), '/FULL.TXT': full,
                 '/SCROLL.TXT': scroll, '/DRAG.TXT': scroll, '/MOUSE.TXT': BOM + mouse.encode(),
                 '/OEM.TXT': '  \tЯ\r\nб\r'.encode('cp866').replace(b'\r\n', b'\r')}
     for path, data in fixtures.items():
@@ -136,6 +137,24 @@ def check(work, bin_dir):
         position(2, 1)
         save('/OEM.TXT', 'Я\r\rб'.encode('cp866'))
         keys('ctrl-w')
+
+        open_file('trim')
+        keys('ctrl-end')
+        position(3,5)
+        save('/TRIM.TXT', BOM + '\tПример \tстроки\r\n\r\n🙂\u00a0'.encode())
+        # Saving must leave the in-memory trailing tab, selection and
+        # cursor alone. Disable the option and save the same bytes again.
+        position(3,5)
+        ui.click(616,98)
+        ui.wait('trim enabled', lambda f: matches(f,597,153,'[x] Trim at save',ink,back))
+        ui.click(620,158)
+        ui.click(616,98)
+        ui.wait('trim disabled', lambda f: matches(f,597,153,'[ ] Trim at save',ink,back))
+        keys('esc','left')
+        position(3,4)
+        save('/TRIM.TXT',untrimmed)
+        keys('ctrl-w')
+        print('PASS CEdit stock trim setting and exact Save after disabling it')
 
         def top(number):
             ui.wait(f'first visible line {number}', lambda f:

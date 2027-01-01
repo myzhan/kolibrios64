@@ -163,6 +163,7 @@ line_numbers db 1
 autoindent db 1
 if ~ defined TEXTEDIT
 auto_brackets db 1
+trim_space db 1
 end if
 sel_start rd 1
 sel_end rd 1
@@ -310,6 +311,7 @@ end if
         mov     byte [autoindent], 1
 if ~ defined TEXTEDIT
         mov     byte [auto_brackets],0  ; CEDIT.INI auto_brackets=0
+        mov     byte [trim_space],1     ; CEDIT.INI trim_space=1
 end if
         call    new_tab
         cmp     byte [name_path], 0

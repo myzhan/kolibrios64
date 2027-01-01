@@ -110,6 +110,16 @@ Enter changes the selected match or the next occurrence. Ctrl+Enter
 replaces all non-overlapping matches as one undoable edit. Replacement
 text that cannot be encoded in a CP866 or CP1251 tab is rejected before editing.
 
+Options → Trim at save follows the original CEDIT.INI default and starts
+enabled. Saving strips ASCII spaces and tabs from each line end, including
+the last line. It preserves line breaks, leading and internal whitespace
+on nonempty lines, and nonbreaking spaces. This changes only the saved
+bytes. The document, selection, bookmarks and undo history stay intact.
+To export a file with its original trailing whitespace, turn this option
+off before saving. This also works after a trimmed save if the document
+is still open. Options → Line numbers and View → Line numbers control
+the same gutter labels. Option changes last for the editor session.
+
 The encoding menu changes the next save to CP866, CP1251, UTF-8 or UTF-8
 with a BOM. It also selects LF, CRLF or CR. These changes use the
 same undo and redo history as text edits. The status bar shows the
@@ -172,7 +182,9 @@ focus loss and other clicks cancel the pending pair.
 the before and after positions of the slots in use. `BlockCommit.ob07.in`
 maps positions and commits the block leaf's edit as a single change.
 
-`Codec.ob07.in` uses the original CP866 and CP1251 table initialization, buffered
+`Codec.ob07.in` applies the original `Lines.trimLength` and the length
+choice from `Text.save` to each staged output row before its separator.
+It uses the original CP866 and CP1251 table initialization, buffered
 byte and scalar readers, encoding and line-ending detection, UTF-8
 writer and newline routine. K64 also accepts four-byte UTF-8, rejects
 overlong sequences and surrogate code points in that encoding, and
@@ -254,7 +266,10 @@ starting the editor. It checks context menu placement and command dispatch, the 
 and CRLF bytes after a block move,
 undo, redo and indent, then covers overlapping transfers with each byte
 remainder and verifies the bytes after the document and undo record.
-The partial-word loops in `Transfer` use `SYSTEM.PUT8` because the
+The tests also save the complete DocPack system functions and FASM
+manuals and the source files used by the Open path regression with both
+trim settings. They check the exact BOM and CRLF expansion at the 320 KiB
+limit. The partial-word loops in `Transfer` use `SYSTEM.PUT8` because the
 Oberon compiler widens BYTE variables to INTEGER for `SYSTEM.PUT`.
 
 ## Regeneration

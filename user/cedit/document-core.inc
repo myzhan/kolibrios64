@@ -2528,10 +2528,36 @@ cedit_span:
 .L1e71:
         push rbp
         mov rbp,rsp
+        mov rax,[rbp+0x10]
+        movzx rax,byte [rax]
+        test rax,rax
+        setz al
+        and rax,0x1
+        mov rcx,[rbp+0x10]
+        test rax,rax
+        setnz byte [rcx]
+        pop rbp
+        ret 0x8
+.L1e95:
+        push rbp
+        mov rbp,rsp
+        mov rax,[rbp+0x10]
+        movzx rax,byte [rax]
+        test rax,rax
+        setz al
+        and rax,0x1
+        mov rcx,[rbp+0x10]
+        test rax,rax
+        setnz byte [rcx]
+        pop rbp
+        ret 0x8
+.L1eb9:
+        push rbp
+        mov rbp,rsp
         mov rcx,0x8
-.L1e7c:
+.L1ec4:
         push qword 0x0
-        loop .L1e7c
+        loop .L1ec4
         mov rax,[rbp+0x10]
         add rax,0x24
         push rax
@@ -2545,51 +2571,51 @@ cedit_span:
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jng .L1eb4
+        jng .L1efc
         mov rax,rcx
-.L1eb4:
+.L1efc:
         mov [rbp-0x18],rax
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jnl .L1ec8
+        jnl .L1f10
         mov rax,rcx
-.L1ec8:
+.L1f10:
         mov [rbp-0x20],rax
         mov rax,[rbp+0x20]
         mov [rbp-0x28],rax
         mov rax,[rbp+0x20]
         cmp rax,0x1
-        jnz .L1f6e
+        jnz .L1fb6
         push qword [rbp+0x18]
         call .L00b8
         mov [rbp-0x30],rax
         movzx rax,byte [rbp+0x28]
         test rax,rax
-        jz .L1f6e
+        jz .L1fb6
         mov rax,[rbp-0x30]
         cmp rax,0x28
-        jnz .L1f0c
+        jnz .L1f54
         mov qword [rbp-0x30],0x29
-        jmp .L1f3c
-.L1f0c:
+        jmp .L1f84
+.L1f54:
         mov rax,[rbp-0x30]
         cmp rax,0x5b
-        jnz .L1f20
+        jnz .L1f68
         mov qword [rbp-0x30],0x5d
-        jmp .L1f3c
-.L1f20:
+        jmp .L1f84
+.L1f68:
         mov rax,[rbp-0x30]
         cmp rax,0x7b
-        jnz .L1f34
+        jnz .L1f7c
         mov qword [rbp-0x30],0x7d
-        jmp .L1f3c
-.L1f34:
+        jmp .L1f84
+.L1f7c:
         mov qword [rbp-0x30],0xffffffffffffffff
-.L1f3c:
+.L1f84:
         mov rax,[rbp-0x30]
         cmp rax,0xffffffffffffffff
-        jz .L1f6e
+        jz .L1fb6
         push qword [rbp+0x18]
         call .L00b8
         lea rcx,[rbp-0x38]
@@ -2600,7 +2626,7 @@ cedit_span:
         lea rax,[rbp-0x38]
         mov [rbp+0x18],rax
         mov qword [rbp-0x28],0x2
-.L1f6e:
+.L1fb6:
         push qword [rbp-0x28]
         push qword [rbp+0x18]
         push qword [rbp-0x20]
@@ -2610,11 +2636,11 @@ cedit_span:
         mov [rbp-0x40],rax
         mov rax,[rbp-0x40]
         test rax,rax
-        jng .L1fb4
+        jng .L1ffc
         mov rax,[rbp-0x28]
         mov rcx,[rbp+0x20]
         cmp rax,rcx
-        jng .L1fb4
+        jng .L1ffc
         mov rax,[rbp-0x18]
         inc rax
         push rax
@@ -2623,21 +2649,21 @@ cedit_span:
         push rax
         push qword [rbp+0x10]
         call .L1dd8
-.L1fb4:
+.L1ffc:
         mov rax,[rbp-0x40]
         mov rsp,rbp
         pop rbp
         ret 0x20
-.L1fbf:
+.L2007:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov rax,[rbp+0x20]
         mov [rbp-0x8],rax
-.L1fcd:
+.L2015:
         mov rax,[rbp-0x8]
         test rax,rax
-        jng .L201b
+        jng .L2063
         push qword [rbp-0x8]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
@@ -2653,7 +2679,7 @@ cedit_span:
         push rax
         call .L1377
         test rax,rax
-        jz .L201b
+        jz .L2063
         push qword [rbp-0x8]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
@@ -2661,13 +2687,13 @@ cedit_span:
         push rcx
         call .L17f0
         mov [rbp-0x8],rax
-        jmp .L1fcd
-.L201b:
+        jmp .L2015
+.L2063:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L2026:
+.L206e:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -2675,11 +2701,11 @@ cedit_span:
         mov qword [rbp-0x8],0x0
         mov rax,[rbp+0x20]
         mov [rbp-0x10],rax
-.L203e:
+.L2086:
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x28]
         cmp rax,rcx
-        jg .L2073
+        jg .L20bb
         mov rax,[rbp+0x18]
         mov rax,[rax]
         mov rcx,[rbp-0x10]
@@ -2688,23 +2714,23 @@ cedit_span:
         call .L00b8
         sar rax,byte 0x6
         cmp rax,0x2
-        jz .L206d
+        jz .L20b5
         inc qword [rbp-0x8]
-.L206d:
+.L20b5:
         inc qword [rbp-0x10]
-        jmp .L203e
-.L2073:
+        jmp .L2086
+.L20bb:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x20
-.L207e:
+.L20c6:
         push rbp
         mov rbp,rsp
         mov rcx,0x8
-.L2089:
+.L20d1:
         push qword 0x0
-        loop .L2089
+        loop .L20d1
         mov rax,[rbp+0x10]
         add rax,0x24
         push rax
@@ -2720,7 +2746,7 @@ cedit_span:
         mov rax,[rbp-0x10]
         mov rcx,[rbp-0x8]
         cmp rax,rcx
-        jz .L225d
+        jz .L22a5
         mov rax,[rbp+0x10]
         add rax,0x40
         lea rcx,[rbp-0x28]
@@ -2738,9 +2764,9 @@ cedit_span:
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jnl .L2114
+        jnl .L215c
         mov rax,rcx
-.L2114:
+.L215c:
         push rax
         lea rax,[rbp-0x38]
         mov rcx,0x7
@@ -2751,9 +2777,9 @@ cedit_span:
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jng .L2138
+        jng .L2180
         mov rax,rcx
-.L2138:
+.L2180:
         push rax
         lea rax,[rbp-0x38]
         mov rcx,0x7
@@ -2767,7 +2793,7 @@ cedit_span:
         mov rax,[rbp+0x20]
         movzx rax,byte [rax+0x18]
         test rax,rax
-        jz .L222f
+        jz .L2277
         mov rax,[rbp-0x8]
         mov [rbp-0x40],rax
         mov rax,[rbp-0x28]
@@ -2776,7 +2802,7 @@ cedit_span:
         call .L0072
         mov rcx,[rbp-0x8]
         cmp rax,rcx
-        jnz .L21ab
+        jnz .L21f3
         mov rax,[rbp-0x28]
         add rax,0x1c
         push rax
@@ -2787,11 +2813,11 @@ cedit_span:
         push rax
         call .L0072
         mov [rbp-0x18],rax
-.L21ab:
+.L21f3:
         mov rax,[rbp-0x10]
         mov rcx,[rbp-0x40]
         cmp rax,rcx
-        jng .L21d8
+        jng .L2220
         mov rax,[rbp-0x10]
         dec rax
         push rax
@@ -2800,14 +2826,14 @@ cedit_span:
         mov rcx,[rbp+0x18]
         push rax
         push rcx
-        call .L2026
+        call .L206e
         add [rbp-0x18],rax
-        jmp .L2203
-.L21d8:
+        jmp .L224b
+.L2220:
         mov rax,[rbp-0x10]
         mov rcx,[rbp-0x40]
         cmp rax,rcx
-        jnl .L2203
+        jnl .L224b
         mov rax,[rbp-0x40]
         dec rax
         push rax
@@ -2816,9 +2842,9 @@ cedit_span:
         mov rcx,[rbp+0x18]
         push rax
         push rcx
-        call .L2026
+        call .L206e
         sub [rbp-0x18],rax
-.L2203:
+.L224b:
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x28]
         add rcx,0x18
@@ -2831,24 +2857,24 @@ cedit_span:
         mov rcx,[rbp-0x28]
         add rcx,0x20
         mov [rcx],eax
-        jmp .L223e
-.L222f:
+        jmp .L2286
+.L2277:
         mov rax,[rbp-0x10]
         mov rcx,[rbp-0x8]
         sub rax,rcx
         mov [rbp-0x18],rax
-.L223e:
+.L2286:
         mov rax,[rbp-0x18]
         test rax,rax
-        jnl .L2252
+        jnl .L229a
         mov rax,[rbp-0x18]
         neg rax
         mov [rbp-0x18],rax
-.L2252:
+.L229a:
         mov rax,[rbp-0x20]
         dec rax
         add [rbp-0x18],rax
-.L225d:
+.L22a5:
         mov rax,[rbp-0x18]
         mov rcx,[rbp-0x20]
         shl rcx,byte 0x20
@@ -2856,13 +2882,13 @@ cedit_span:
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L2273:
+.L22bb:
         push rbp
         mov rbp,rsp
         mov rcx,0xcc
-.L227e:
+.L22c6:
         push qword 0x0
-        loop .L227e
+        loop .L22c6
         mov rax,[rbp+0x10]
         add rax,0x20
         push rax
@@ -2876,41 +2902,41 @@ cedit_span:
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jng .L22b6
+        jng .L22fe
         mov rax,rcx
-.L22b6:
+.L22fe:
         mov [rbp-0x18],rax
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jnl .L22ca
+        jnl .L2312
         mov rax,rcx
-.L22ca:
+.L2312:
         mov [rbp-0x20],rax
         mov rax,[rbp-0x18]
         mov rcx,[rbp-0x20]
         cmp rax,rcx
-        jnz .L22f1
+        jnz .L2339
         push qword [rbp-0x20]
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
         push rax
         push rcx
-        call .L1fbf
+        call .L2007
         mov [rbp-0x18],rax
-.L22f1:
+.L2339:
         lea rax,[rbp-0x28]
         mov byte [rax],0x0
         mov qword [rbp-0x30],0x0
         mov rax,[rbp+0x20]
         movzx rax,byte [rax+0x18]
         test rax,rax
-        jnz .L2360
+        jnz .L23a8
         mov qword [rbp-0x38],0x80
-.L2316:
+.L235e:
         mov rax,[rbp-0x38]
         cmp rax,0xff
-        jg .L2360
+        jg .L23a8
         push qword [rbp-0x38]
         mov rax,[rbp+0x20]
         push qword [rax+0x10]
@@ -2919,16 +2945,16 @@ cedit_span:
         mov [rcx],ax
         movzx rax,word [rbp-0x40]
         cmp rax,0x500
-        jnl .L235a
+        jnl .L23a2
         mov rax,[rbp-0x38]
         lea rcx,[rbp-0x540]
         movzx rdx,word [rbp-0x40]
         add rcx,rdx
         mov [rcx],al
-.L235a:
+.L23a2:
         inc qword [rbp-0x38]
-        jmp .L2316
-.L2360:
+        jmp .L235e
+.L23a8:
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x18]
         sub rax,rcx
@@ -2942,11 +2968,11 @@ cedit_span:
         call .L00d6
         mov rax,[rbp-0x18]
         mov [rbp-0x548],rax
-.L238e:
+.L23d6:
         mov rax,[rbp-0x548]
         mov rcx,[rbp-0x20]
         cmp rax,rcx
-        jnl .L24f6
+        jnl .L253e
         push qword [rbp-0x548]
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
@@ -2957,25 +2983,25 @@ cedit_span:
         mov [rcx],ax
         movzx rax,byte [rbp+0x30]
         test rax,rax
-        jz .L23e1
+        jz .L2429
         lea rax,[rbp-0x40]
         push rax
         call .L14ab
         lea rcx,[rbp-0x550]
         test rax,rax
         setnz byte [rcx]
-        jmp .L23f8
-.L23e1:
+        jmp .L2440
+.L2429:
         lea rax,[rbp-0x40]
         push rax
         call .L15a8
         lea rcx,[rbp-0x550]
         test rax,rax
         setnz byte [rcx]
-.L23f8:
+.L2440:
         movzx rax,byte [rbp-0x550]
         test rax,rax
-        jz .L24d5
+        jz .L251d
         lea rax,[rbp-0x28]
         mov byte [rax],0x1
         mov rax,[rbp+0x28]
@@ -2988,16 +3014,16 @@ cedit_span:
         mov [rbp-0x38],rax
         mov rax,[rbp-0x38]
         cmp rax,0x80
-        jnl .L2453
+        jnl .L249b
         mov rax,[rbp-0x38]
         mov rcx,[rbp-0x558]
         mov [rcx],al
-        jmp .L24d5
-.L2453:
+        jmp .L251d
+.L249b:
         mov rax,[rbp+0x20]
         movzx rax,byte [rax+0x18]
         test rax,rax
-        jz .L2494
+        jz .L24dc
         mov rax,[rbp-0x38]
         sar rax,byte 0x6
         add rax,0xc0
@@ -3009,24 +3035,24 @@ cedit_span:
         mov rcx,[rbp-0x558]
         inc rcx
         mov [rcx],al
-        jmp .L24d5
-.L2494:
+        jmp .L251d
+.L24dc:
         mov rax,[rbp-0x38]
         cmp rax,0x500
-        jnl .L24d5
+        jnl .L251d
         lea rax,[rbp-0x540]
         mov rcx,[rbp-0x38]
         add rax,rcx
         movzx rax,byte [rax]
         cmp rax,0x80
-        jl .L24d5
+        jl .L251d
         lea rax,[rbp-0x540]
         mov rcx,[rbp-0x38]
         add rax,rcx
         movzx rax,byte [rax]
         mov rcx,[rbp-0x558]
         mov [rcx],al
-.L24d5:
+.L251d:
         push qword [rbp-0x548]
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
@@ -3034,13 +3060,13 @@ cedit_span:
         push rcx
         call .L178c
         mov [rbp-0x548],rax
-        jmp .L238e
-.L24f6:
+        jmp .L23d6
+.L253e:
         movzx rax,byte [rbp-0x28]
         test rax,rax
-        jz .L25af
+        jz .L25f7
         mov qword [rbp-0x560],0x0
-.L250f:
+.L2557:
         mov rax,[rbp-0x560]
         push rax
         mov rax,[rbp+0x10]
@@ -3050,7 +3076,7 @@ cedit_span:
         dec rax
         pop rcx
         cmp rcx,rax
-        jg .L2567
+        jg .L25af
         mov rax,[rbp+0x10]
         add rax,0x1068
         mov rcx,[rbp-0x560]
@@ -3062,8 +3088,8 @@ cedit_span:
         lea rcx,[rcx+rdx*8]
         mov [rcx],rax
         inc qword [rbp-0x560]
-        jmp .L250f
-.L2567:
+        jmp .L2557
+.L25af:
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x18]
         sub rax,rcx
@@ -3085,18 +3111,18 @@ cedit_span:
         push rax
         push qword [rbp+0x10]
         call .L0b72
-.L25af:
+.L25f7:
         mov rax,[rbp-0x30]
         mov rsp,rbp
         pop rbp
         ret 0x28
-.L25ba:
+.L2602:
         push rbp
         mov rbp,rsp
-.L25be:
+.L2606:
         mov rax,[rbp+0x20]
         test rax,rax
-        jng .L25ea
+        jng .L2632
         mov rax,[rbp+0x18]
         mov rax,[rax]
         mov rcx,[rbp+0x20]
@@ -3105,50 +3131,50 @@ cedit_span:
         push rax
         call .L00b8
         cmp rax,0xa
-        jz .L25ea
+        jz .L2632
         dec qword [rbp+0x20]
-        jmp .L25be
-.L25ea:
+        jmp .L2606
+.L2632:
         mov rax,[rbp+0x20]
         pop rbp
         ret 0x18
-.L25f2:
+.L263a:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov qword [rbp-0x8],0x0
-.L2600:
+.L2648:
         mov rax,[rbp+0x18]
         test rax,rax
-        jng .L263a
+        jng .L2682
         push qword [rbp+0x10]
         call .L00b8
         cmp rax,0x9
-        jnz .L262c
+        jnz .L2674
         mov rax,[rbp-0x8]
         sar rax,byte 0x2
         inc rax
         shl rax,byte 0x2
         mov [rbp-0x8],rax
-        jmp .L2630
-.L262c:
+        jmp .L2678
+.L2674:
         inc qword [rbp-0x8]
-.L2630:
+.L2678:
         inc qword [rbp+0x10]
         dec qword [rbp+0x18]
-        jmp .L2600
-.L263a:
+        jmp .L2648
+.L2682:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L2645:
+.L268d:
         push rbp
         mov rbp,rsp
         mov rcx,0x6
-.L2650:
+.L2698:
         push qword 0x0
-        loop .L2650
+        loop .L2698
         lea rax,[rbp-0x8]
         mov byte [rax],0x0
         mov qword [rbp-0x10],0x0
@@ -3161,19 +3187,19 @@ cedit_span:
         mov rax,[rax+0x10]
         lea rcx,[rbp-0x20]
         mov [rcx],rax
-.L2685:
+.L26cd:
         mov rax,[rbp+0x20]
         test rax,rax
-        jl .L2746
+        jl .L278e
         movzx rax,byte [rbp-0x8]
         test rax,rax
-        jnz .L2746
+        jnz .L278e
         push qword [rbp+0x20]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L25ba
+        call .L2602
         mov rcx,[rbp+0x30]
         mov [rcx],rax
         mov rax,[rbp+0x18]
@@ -3198,19 +3224,19 @@ cedit_span:
         lea rcx,[rbp-0x28]
         mov rcx,[rcx]
         cmp rax,rcx
-        jnl .L271d
+        jnl .L2765
         push qword [rbp-0x10]
         push qword [rbp-0x30]
-        call .L25f2
+        call .L263a
         mov rcx,[rbp+0x28]
         cmp rax,rcx
-        jl .L2722
-.L271d:
+        jl .L276a
+.L2765:
         xor rax,rax
-        jmp .L2729
-.L2722:
+        jmp .L2771
+.L276a:
         mov rax,0x1
-.L2729:
+.L2771:
         lea rcx,[rbp-0x8]
         test rax,rax
         setnz byte [rcx]
@@ -3218,24 +3244,24 @@ cedit_span:
         mov rax,[rax]
         dec rax
         mov [rbp+0x20],rax
-        jmp .L2685
-.L2746:
+        jmp .L26cd
+.L278e:
         movzx rax,byte [rbp-0x8]
         test rax,rax
-        jnz .L2758
+        jnz .L27a0
         mov qword [rbp-0x10],0x0
-.L2758:
+.L27a0:
         mov rax,[rbp-0x10]
         mov rsp,rbp
         pop rbp
         ret 0x28
-.L2763:
+.L27ab:
         push rbp
         mov rbp,rsp
         mov rcx,0x8
-.L276e:
+.L27b6:
         push qword 0x0
-        loop .L276e
+        loop .L27b6
         mov rax,[rbp+0x10]
         add rax,0x20
         push rax
@@ -3249,25 +3275,25 @@ cedit_span:
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jng .L27a6
+        jng .L27ee
         mov rax,rcx
-.L27a6:
+.L27ee:
         mov [rbp-0x18],rax
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jnl .L27ba
+        jnl .L2802
         mov rax,rcx
-.L27ba:
+.L2802:
         mov [rbp-0x20],rax
         mov qword [rbp-0x28],0x0
         mov qword [rbp-0x30],0x0
         mov rax,[rbp+0x28]
         cmp rax,0xc
-        jnz .L2843
+        jnz .L288b
         movzx rax,byte [rbp+0x38]
         test rax,rax
-        jz .L2802
+        jz .L284a
         lea rax,[rbp-0x28]
         push rax
         push qword 0x140001
@@ -3276,12 +3302,12 @@ cedit_span:
         mov rcx,[rbp+0x18]
         push rax
         push rcx
-        call .L2645
+        call .L268d
         mov [rbp-0x30],rax
-.L2802:
+.L284a:
         mov rax,[rbp-0x30]
         cmp rax,0x50000
-        jnl .L283a
+        jnl .L2882
         mov rax,0xa
         mov rcx,[rbp+0x30]
         mov [rcx],al
@@ -3295,38 +3321,38 @@ cedit_span:
         add rax,rcx
         push rax
         call .L00d6
-.L283a:
+.L2882:
         inc qword [rbp-0x30]
-        jmp .L2987
-.L2843:
+        jmp .L29cf
+.L288b:
         mov rax,[rbp-0x18]
         mov rcx,[rbp-0x20]
         cmp rax,rcx
-        jnz .L2987
+        jnz .L29cf
         mov rax,[rbp+0x28]
         cmp rax,0xd
-        jnz .L2971
+        jnz .L29b9
         push qword [rbp-0x18]
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
         push rax
         push rcx
-        call .L25ba
+        call .L2602
         mov [rbp-0x38],rax
         movzx rax,byte [rbp+0x38]
         test rax,rax
-        jz .L2959
+        jz .L29a1
         mov rax,[rbp-0x18]
         mov rcx,[rbp-0x38]
         cmp rax,rcx
-        jng .L2959
+        jng .L29a1
         mov rax,[rbp-0x38]
         mov [rbp-0x8],rax
-.L289f:
+.L28e7:
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x18]
         cmp rax,rcx
-        jnl .L28cf
+        jnl .L2917
         push qword [rbp-0x8]
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
@@ -3336,14 +3362,14 @@ cedit_span:
         push rax
         call .L198e
         test rax,rax
-        jz .L28cf
+        jz .L2917
         inc qword [rbp-0x8]
-        jmp .L289f
-.L28cf:
+        jmp .L28e7
+.L2917:
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x18]
         cmp rax,rcx
-        jnz .L2941
+        jnz .L2989
         lea rax,[rbp-0x28]
         push rax
         mov rax,[rbp-0x18]
@@ -3355,7 +3381,7 @@ cedit_span:
         mov rcx,[rbp-0x38]
         add rax,rcx
         push rax
-        call .L25f2
+        call .L263a
         push rax
         mov rax,[rbp-0x38]
         dec rax
@@ -3364,7 +3390,7 @@ cedit_span:
         mov rcx,[rbp+0x18]
         push rax
         push rcx
-        call .L2645
+        call .L268d
         mov [rbp-0x30],rax
         push qword [rbp-0x30]
         push qword [rbp+0x30]
@@ -3376,8 +3402,8 @@ cedit_span:
         call .L00d6
         mov rax,[rbp-0x38]
         mov [rbp-0x18],rax
-        jmp .L2957
-.L2941:
+        jmp .L299f
+.L2989:
         push qword [rbp-0x18]
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
@@ -3385,9 +3411,9 @@ cedit_span:
         push rcx
         call .L17f0
         mov [rbp-0x18],rax
-.L2957:
-        jmp .L296f
-.L2959:
+.L299f:
+        jmp .L29b7
+.L29a1:
         push qword [rbp-0x18]
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
@@ -3395,9 +3421,9 @@ cedit_span:
         push rcx
         call .L17f0
         mov [rbp-0x18],rax
-.L296f:
-        jmp .L2987
-.L2971:
+.L29b7:
+        jmp .L29cf
+.L29b9:
         push qword [rbp-0x20]
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
@@ -3405,7 +3431,7 @@ cedit_span:
         push rcx
         call .L178c
         mov [rbp-0x20],rax
-.L2987:
+.L29cf:
         push qword [rbp-0x30]
         push qword [rbp+0x30]
         push qword [rbp-0x20]
@@ -3417,7 +3443,7 @@ cedit_span:
         mov rsp,rbp
         pop rbp
         ret 0x30
-.L29aa:
+.L29f2:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -3429,16 +3455,16 @@ cedit_span:
         mov rcx,[rbp+0x18]
         push rax
         push rcx
-        call .L25ba
+        call .L2602
         mov [rbp-0x8],rax
         mov rax,[rbp+0x28]
         mov [rbp-0x10],rax
-.L29d4:
+.L2a1c:
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x20]
         mov rcx,[rcx+0x8]
         cmp rax,rcx
-        jnl .L2a05
+        jnl .L2a4d
         mov rax,[rbp+0x20]
         mov rax,[rax]
         mov rcx,[rbp-0x10]
@@ -3446,23 +3472,23 @@ cedit_span:
         push rax
         call .L00b8
         cmp rax,0xa
-        jz .L2a05
+        jz .L2a4d
         inc qword [rbp-0x10]
-        jmp .L29d4
-.L2a05:
+        jmp .L2a1c
+.L2a4d:
         movzx rax,byte [rbp+0x38]
         test rax,rax
-        jz .L2a7f
+        jz .L2ac7
         mov rax,[rbp-0x10]
         mov rcx,[rbp-0x8]
         sub rax,rcx
         mov [rbp-0x18],rax
         mov rax,[rbp-0x18]
         cmp rax,0x50000
-        jl .L2a34
+        jl .L2a7c
         mov qword [rbp-0x20],0xffffffffffffffff
-        jmp .L2a7d
-.L2a34:
+        jmp .L2ac5
+.L2a7c:
         push qword [rbp-0x18]
         mov rax,[rbp+0x30]
         inc rax
@@ -3485,22 +3511,22 @@ cedit_span:
         push qword [rbp+0x10]
         call .L0d7a
         mov [rbp-0x20],rax
-.L2a7d:
-        jmp .L2ab9
-.L2a7f:
+.L2ac5:
+        jmp .L2b01
+.L2ac7:
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x20]
         mov rcx,[rcx+0x8]
         cmp rax,rcx
-        jnl .L2a96
+        jnl .L2ade
         inc qword [rbp-0x10]
-        jmp .L2aa3
-.L2a96:
+        jmp .L2aeb
+.L2ade:
         mov rax,[rbp-0x8]
         test rax,rax
-        jng .L2aa3
+        jng .L2aeb
         dec qword [rbp-0x8]
-.L2aa3:
+.L2aeb:
         push qword 0x0
         push qword 0x0
         push qword [rbp-0x10]
@@ -3508,35 +3534,35 @@ cedit_span:
         push qword [rbp+0x10]
         call .L0d7a
         mov [rbp-0x20],rax
-.L2ab9:
+.L2b01:
         mov rax,[rbp-0x20]
         mov rsp,rbp
         pop rbp
         ret 0x30
-.L2ac4:
+.L2b0c:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov qword [rbp-0x8],0x0
-.L2ad2:
+.L2b1a:
         mov rax,[rbp-0x8]
         cmp rax,0x80
-        jnl .L2afa
+        jnl .L2b42
         mov rax,[rbp+0x10]
         mov rcx,[rbp-0x8]
         add rax,rcx
         push rax
         call .L00b8
         test rax,rax
-        jz .L2afa
+        jz .L2b42
         inc qword [rbp-0x8]
-        jmp .L2ad2
-.L2afa:
+        jmp .L2b1a
+.L2b42:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x8
-.L2b05:
+.L2b4d:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -3554,11 +3580,11 @@ cedit_span:
         inc qword [rax]
         mov rax,[rbp-0x8]
         cmp rax,0x80
-        jl .L2c28
+        jl .L2c70
         mov rax,[rbp+0x18]
         movzx rax,byte [rax+0x18]
         test rax,rax
-        jnz .L2b7a
+        jnz .L2bc2
         mov rax,[rbp+0x28]
         mov rcx,[rbp-0x8]
         sub rcx,0x80
@@ -3568,40 +3594,40 @@ cedit_span:
         mov [rcx],ax
         movzx rax,word [rbp-0x10]
         mov [rbp-0x8],rax
-        jmp .L2c28
-.L2b7a:
+        jmp .L2c70
+.L2bc2:
         mov rax,[rbp-0x8]
         cmp rax,0xe0
-        jnl .L2b9c
+        jnl .L2be4
         mov qword [rbp-0x18],0x1
         mov rax,[rbp-0x8]
         and rax,0x1f
         mov [rbp-0x8],rax
-        jmp .L2bd2
-.L2b9c:
+        jmp .L2c1a
+.L2be4:
         mov rax,[rbp-0x8]
         cmp rax,0xf0
-        jnl .L2bbe
+        jnl .L2c06
         mov qword [rbp-0x18],0x2
         mov rax,[rbp-0x8]
         and rax,0xf
         mov [rbp-0x8],rax
-        jmp .L2bd2
-.L2bbe:
+        jmp .L2c1a
+.L2c06:
         mov qword [rbp-0x18],0x3
         mov rax,[rbp-0x8]
         and rax,0x7
         mov [rbp-0x8],rax
-.L2bd2:
+.L2c1a:
         mov rax,[rbp-0x18]
         test rax,rax
-        jng .L2c28
+        jng .L2c70
         mov rax,[rbp+0x20]
         mov rax,[rax]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x8]
         cmp rax,rcx
-        jnl .L2c28
+        jnl .L2c70
         mov rax,[rbp-0x8]
         shl rax,byte 0x6
         push rax
@@ -3619,19 +3645,19 @@ cedit_span:
         mov rax,[rbp+0x20]
         inc qword [rax]
         dec qword [rbp-0x18]
-        jmp .L2bd2
-.L2c28:
+        jmp .L2c1a
+.L2c70:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x20
-.L2c33:
+.L2c7b:
         push rbp
         mov rbp,rsp
         mov rcx,0x7
-.L2c3e:
+.L2c86:
         push qword 0x0
-        loop .L2c3e
+        loop .L2c86
         mov rax,[rbp+0x10]
         mov [rbp-0x20],rax
         mov rax,[rbp+0x18]
@@ -3641,11 +3667,11 @@ cedit_span:
         mov byte [rax],0x1
         mov qword [rbp-0x28],0x0
         mov qword [rbp-0x30],0x0
-.L2c6c:
+.L2cb4:
         mov rax,[rbp-0x28]
         mov rcx,[rbp+0x18]
         cmp rax,rcx
-        jnl .L2d2c
+        jnl .L2d74
         push qword 0x0
         lea rax,[rbp-0x28]
         push rax
@@ -3653,11 +3679,11 @@ cedit_span:
         mov rcx,0x5
         push rax
         push rcx
-        call .L2b05
+        call .L2b4d
         mov [rbp-0x38],rax
         mov rax,[rbp-0x38]
         cmp rax,0xffff
-        jng .L2ce9
+        jng .L2d31
         add qword [rbp-0x38],0xffffffffffff0000
         mov rax,[rbp-0x38]
         sar rax,byte 0xa
@@ -3672,7 +3698,7 @@ cedit_span:
         and rax,0x3ff
         add rax,0xdc00
         mov [rbp-0x38],rax
-.L2ce9:
+.L2d31:
         mov rax,[rbp-0x38]
         and rax,0xffff
         mov rcx,[rbp+0x28]
@@ -3681,18 +3707,18 @@ cedit_span:
         mov [rcx],ax
         movzx rax,byte [rbp+0x20]
         test rax,rax
-        jnz .L2d23
+        jnz .L2d6b
         mov rax,[rbp+0x28]
         mov rcx,[rbp-0x30]
         lea rax,[rax+rcx*2]
         push rax
         call .L15a8
         test rax,rax
-        jz .L2d23
-.L2d23:
+        jz .L2d6b
+.L2d6b:
         inc qword [rbp-0x30]
-        jmp .L2c6c
-.L2d2c:
+        jmp .L2cb4
+.L2d74:
         mov rax,[rbp+0x28]
         mov rcx,[rbp-0x30]
         lea rax,[rax+rcx*2]
@@ -3701,7 +3727,7 @@ cedit_span:
         mov rsp,rbp
         pop rbp
         ret 0x20
-.L2d48:
+.L2d90:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x20]
@@ -3716,7 +3742,7 @@ cedit_span:
         inc qword [rax]
         pop rbp
         ret 0x18
-.L2d74:
+.L2dbc:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -3726,7 +3752,7 @@ cedit_span:
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x8]
         cmp rax,rcx
-        jnl .L2db9
+        jnl .L2e01
         mov rax,[rbp+0x18]
         mov rax,[rax]
         mov rcx,[rbp+0x20]
@@ -3737,18 +3763,18 @@ cedit_span:
         mov [rbp-0x8],rax
         mov rax,[rbp+0x20]
         inc qword [rax]
-.L2db9:
+.L2e01:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L2dc4:
+.L2e0c:
         push rbp
         mov rbp,rsp
         mov rcx,0x5
-.L2dcf:
+.L2e17:
         push qword 0x0
-        loop .L2dcf
+        loop .L2e17
         mov rax,[rbp+0x48]
         mov rcx,[rbp+0x28]
         add rcx,0x10
@@ -3773,12 +3799,12 @@ cedit_span:
         mov rax,[rbp+0x38]
         add rax,0x8
         mov qword [rax],0x0
-.L2e39:
+.L2e81:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x8]
         cmp rax,rcx
-        jnl .L2f8b
+        jnl .L2fd3
         mov rax,[rbp-0x8]
         mov [rbp-0x18],rax
         push qword [rbp+0x40]
@@ -3788,11 +3814,11 @@ cedit_span:
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L2b05
+        call .L2b4d
         mov [rbp-0x20],rax
         mov rax,[rbp-0x20]
         cmp rax,0xffff
-        jng .L2f0a
+        jng .L2f52
         add qword [rbp-0x20],0xffffffffffff0000
         mov rax,[rbp-0x20]
         sar rax,byte 0xa
@@ -3815,33 +3841,33 @@ cedit_span:
         movzx rax,word [rbp-0x28]
         movzx rcx,word [rbp+0x50]
         cmp rax,rcx
-        jnz .L2ef2
+        jnz .L2f3a
         push qword [rbp-0x10]
         mov rax,[rbp+0x38]
         mov rcx,[rbp+0x30]
         push rax
         push rcx
-        call .L2d48
-.L2ef2:
+        call .L2d90
+.L2f3a:
         inc qword [rbp-0x10]
         mov rax,[rbp-0x20]
         and rax,0x3ff
         add rax,0xdc00
         mov [rbp-0x20],rax
-.L2f0a:
+.L2f52:
         mov rax,[rbp-0x20]
         and rax,0xffff
         lea rcx,[rbp-0x28]
         mov [rcx],ax
         movzx rax,byte [rbp+0x58]
         test rax,rax
-        jnz .L2f34
+        jnz .L2f7c
         lea rax,[rbp-0x28]
         push rax
         call .L15a8
         test rax,rax
-        jz .L2f34
-.L2f34:
+        jz .L2f7c
+.L2f7c:
         movzx rax,word [rbp-0x28]
         mov rcx,[rbp+0x28]
         mov rcx,[rcx]
@@ -3857,17 +3883,17 @@ cedit_span:
         movzx rax,word [rbp-0x28]
         movzx rcx,word [rbp+0x50]
         cmp rax,rcx
-        jnz .L2f82
+        jnz .L2fca
         push qword [rbp-0x10]
         mov rax,[rbp+0x38]
         mov rcx,[rbp+0x30]
         push rax
         push rcx
-        call .L2d48
-.L2f82:
+        call .L2d90
+.L2fca:
         inc qword [rbp-0x10]
-        jmp .L2e39
-.L2f8b:
+        jmp .L2e81
+.L2fd3:
         lea rax,[rbp-0x28]
         mov word [rax],0x0
         movzx rax,word [rbp-0x28]
@@ -3890,22 +3916,22 @@ cedit_span:
         mov rsp,rbp
         pop rbp
         ret 0x50
-.L2fdb:
+.L3023:
         push rbp
         mov rbp,rsp
         mov rcx,0x8
-.L2fe6:
+.L302e:
         push qword 0x0
-        loop .L2fe6
+        loop .L302e
         mov qword [rbp-0x8],0x0
-.L2ff2:
+.L303a:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x28]
         cmp rax,rcx
-        jnl .L302f
+        jnl .L3077
         movzx rax,byte [rbp+0x30]
         test rax,rax
-        jz .L302f
+        jz .L3077
         mov rax,[rbp+0x20]
         mov rcx,[rbp-0x8]
         lea rax,[rax+rcx*2]
@@ -3916,8 +3942,8 @@ cedit_span:
         test rax,rax
         setnz byte [rcx]
         inc qword [rbp-0x8]
-        jmp .L2ff2
-.L302f:
+        jmp .L303a
+.L3077:
         mov rax,[rbp+0x40]
         mov rax,[rax+0x8]
         mov [rbp-0x10],rax
@@ -3928,10 +3954,10 @@ cedit_span:
         mov rax,[rax]
         mov [rbp-0x18],rax
         mov qword [rbp-0x20],0x0
-.L305d:
+.L30a5:
         mov rax,[rbp-0x10]
         test rax,rax
-        jng .L31a8
+        jng .L31f0
         push qword [rbp-0x18]
         call .L0072
         mov [rbp-0x28],rax
@@ -3941,7 +3967,7 @@ cedit_span:
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x8]
         cmp rax,rcx
-        jg .L319a
+        jg .L31e2
         push qword [rbp+0x28]
         push qword [rbp+0x20]
         mov rax,[rbp+0x18]
@@ -3951,17 +3977,17 @@ cedit_span:
         push rax
         call .L16e4
         test rax,rax
-        jz .L319a
+        jz .L31e2
         movzx rax,byte [rbp+0x30]
         lea rcx,[rbp-0x30]
         test rax,rax
         setnz byte [rcx]
         movzx rax,byte [rbp-0x30]
         test rax,rax
-        jz .L3159
+        jz .L31a1
         mov rax,[rbp-0x28]
         test rax,rax
-        jng .L30fa
+        jng .L3142
         mov rax,[rbp+0x18]
         mov rax,[rax]
         mov rcx,[rbp-0x28]
@@ -3970,11 +3996,11 @@ cedit_span:
         lea rcx,[rbp-0x38]
         mov ax,[rax]
         mov [rcx],ax
-        jmp .L3103
-.L30fa:
+        jmp .L314b
+.L3142:
         lea rax,[rbp-0x38]
         mov word [rax],0x0
-.L3103:
+.L314b:
         mov rax,[rbp+0x18]
         mov rax,[rax]
         mov rcx,[rbp-0x28]
@@ -3988,29 +4014,29 @@ cedit_span:
         push rax
         call .L16a5
         test rax,rax
-        jnz .L3143
+        jnz .L318b
         movzx rax,word [rbp-0x40]
         push rax
         call .L16a5
         test rax,rax
-        jz .L314c
-.L3143:
+        jz .L3194
+.L318b:
         mov rax,0x1
-        jmp .L314f
-.L314c:
+        jmp .L3197
+.L3194:
         xor rax,rax
-.L314f:
+.L3197:
         lea rcx,[rbp-0x30]
         test rax,rax
         setnz byte [rcx]
-.L3159:
+.L31a1:
         movzx rax,byte [rbp-0x30]
         test rax,rax
-        jnz .L319a
+        jnz .L31e2
         mov rax,[rbp-0x28]
         mov rcx,[rbp-0x20]
         cmp rax,rcx
-        jl .L319a
+        jl .L31e2
         mov rax,[rbp-0x28]
         mov rcx,[rbp+0x28]
         add rax,rcx
@@ -4023,22 +4049,22 @@ cedit_span:
         mov rcx,[rbp+0x38]
         push rax
         push rcx
-        call .L2d48
-.L319a:
+        call .L2d90
+.L31e2:
         add qword [rbp-0x18],0x4
         dec qword [rbp-0x10]
-        jmp .L305d
-.L31a8:
+        jmp .L30a5
+.L31f0:
         mov rsp,rbp
         pop rbp
         ret 0x40
-.L31af:
+.L31f7:
         push rbp
         mov rbp,rsp
         mov rcx,0x6
-.L31ba:
+.L3202:
         push qword 0x0
-        loop .L31ba
+        loop .L3202
         mov rax,[rbp+0x18]
         mov rax,[rax+0x8]
         mov [rbp-0x8],rax
@@ -4065,12 +4091,12 @@ cedit_span:
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L2d74
+        call .L2dbc
         mov [rbp-0x30],rax
-.L322a:
+.L3272:
         mov rax,[rbp-0x30]
         cmp rax,0xffffffffffffffff
-        jz .L327c
+        jz .L32c4
         mov rax,[rbp+0x28]
         mov rax,[rax+0x10]
         mov rcx,[rbp-0x30]
@@ -4079,7 +4105,7 @@ cedit_span:
         call .L0072
         mov rcx,[rbp+0x30]
         cmp rax,rcx
-        jg .L327c
+        jg .L32c4
         mov rax,[rbp-0x30]
         mov [rbp-0x20],rax
         lea rax,[rbp-0x28]
@@ -4088,49 +4114,49 @@ cedit_span:
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L2d74
+        call .L2dbc
         mov [rbp-0x30],rax
         mov rax,[rbp+0x40]
         inc qword [rax]
-        jmp .L322a
-.L327c:
+        jmp .L3272
+.L32c4:
         movzx rax,byte [rbp+0x38]
         test rax,rax
-        jz .L3295
+        jz .L32dd
         mov rax,[rbp-0x20]
         mov [rbp-0x30],rax
         mov rax,[rbp+0x40]
         dec qword [rax]
-.L3295:
+.L32dd:
         mov rax,[rbp-0x30]
         cmp rax,0xffffffffffffffff
-        jnz .L32d1
+        jnz .L3319
         movzx rax,byte [rbp+0x38]
         test rax,rax
-        jz .L32be
+        jz .L3306
         mov rax,[rbp-0x18]
         mov [rbp-0x30],rax
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x40]
         mov [rcx],rax
-        jmp .L32d1
-.L32be:
+        jmp .L3319
+.L3306:
         mov rax,[rbp-0x10]
         mov [rbp-0x30],rax
         mov rax,[rbp+0x40]
         mov qword [rax],0x1
-.L32d1:
+.L3319:
         mov rax,[rbp-0x30]
         mov rsp,rbp
         pop rbp
         ret 0x38
-.L32dc:
+.L3324:
         push rbp
         mov rbp,rsp
         mov rcx,0x2a
-.L32e7:
+.L332f:
         push qword 0x0
-        loop .L32e7
+        loop .L332f
         mov qword [rbp-0x8],0x0
         mov qword [rbp-0x10],0x0
         mov qword [rbp-0x18],0x0
@@ -4140,7 +4166,7 @@ cedit_span:
         mov rcx,[rbp+0x38]
         push rax
         push rcx
-        call .L2d74
+        call .L2dbc
         mov [rbp-0x20],rax
         mov rax,[rbp+0x30]
         mov rax,[rax+0x10]
@@ -4152,7 +4178,7 @@ cedit_span:
         mov rax,[rbp-0x28]
         mov [rbp-0x30],rax
         mov qword [rbp-0x38],0x0
-.L3345:
+.L338d:
         mov rax,[rbp-0x38]
         push rax
         mov rax,[rbp+0x10]
@@ -4162,7 +4188,7 @@ cedit_span:
         dec rax
         pop rcx
         cmp rcx,rax
-        jg .L3391
+        jg .L33d9
         mov rax,[rbp+0x10]
         add rax,0x1068
         mov rcx,[rbp-0x38]
@@ -4174,14 +4200,14 @@ cedit_span:
         lea rcx,[rcx+rdx*8]
         mov [rcx],rax
         inc qword [rbp-0x38]
-        jmp .L3345
-.L3391:
+        jmp .L338d
+.L33d9:
         mov rax,[rbp-0x20]
         cmp rax,0xffffffffffffffff
-        jz .L3542
+        jz .L358a
         mov rax,[rbp-0x10]
         test rax,rax
-        jl .L3542
+        jl .L358a
         mov rax,[rbp+0x30]
         mov rax,[rax+0x10]
         mov rcx,[rbp-0x20]
@@ -4206,10 +4232,10 @@ cedit_span:
         mov rcx,[rbp+0x58]
         add rax,rcx
         cmp rax,0x50000
-        jng .L341e
+        jng .L3466
         mov qword [rbp-0x10],0xffffffffffffffff
-        jmp .L353d
-.L341e:
+        jmp .L3585
+.L3466:
         mov rax,[rbp-0x140]
         mov rcx,[rbp-0x30]
         sub rax,rcx
@@ -4238,7 +4264,7 @@ cedit_span:
         mov rax,[rbp+0x58]
         add [rbp-0x18],rax
         mov qword [rbp-0x38],0x0
-.L3486:
+.L34ce:
         mov rax,[rbp-0x38]
         push rax
         mov rax,[rbp+0x10]
@@ -4248,7 +4274,7 @@ cedit_span:
         dec rax
         pop rcx
         cmp rcx,rax
-        jg .L3516
+        jg .L355e
         mov rax,[rbp+0x10]
         add rax,0x1068
         mov rcx,[rbp-0x38]
@@ -4259,7 +4285,7 @@ cedit_span:
         mov rax,[rbp-0x150]
         mov rcx,[rbp-0x140]
         cmp rax,rcx
-        jl .L350d
+        jl .L3555
         mov rax,[rbp-0x28]
         mov rcx,[rbp-0x18]
         add rax,rcx
@@ -4267,18 +4293,18 @@ cedit_span:
         mov rdx,[rbp-0x148]
         sub rcx,rdx
         test rcx,rcx
-        jnl .L34f8
+        jnl .L3540
         xor rcx,rcx
-.L34f8:
+.L3540:
         add rax,rcx
         lea rcx,[rbp-0x138]
         mov rdx,[rbp-0x38]
         lea rcx,[rcx+rdx*8]
         mov [rcx],rax
-.L350d:
+.L3555:
         inc qword [rbp-0x38]
-        jmp .L3486
-.L3516:
+        jmp .L34ce
+.L355e:
         mov rax,[rbp-0x148]
         mov [rbp-0x30],rax
         inc qword [rbp-0x10]
@@ -4288,14 +4314,14 @@ cedit_span:
         mov rcx,[rbp+0x38]
         push rax
         push rcx
-        call .L2d74
+        call .L2dbc
         mov [rbp-0x20],rax
-.L353d:
-        jmp .L3391
-.L3542:
+.L3585:
+        jmp .L33d9
+.L358a:
         mov rax,[rbp-0x10]
         test rax,rax
-        jng .L3588
+        jng .L35d0
         push qword [rbp-0x18]
         push qword [rbp+0x60]
         push qword [rbp-0x30]
@@ -4303,7 +4329,7 @@ cedit_span:
         push qword [rbp+0x10]
         call .L0d7a
         cmp rax,0x1
-        jnz .L3580
+        jnz .L35c8
         lea rax,[rbp-0x138]
         push rax
         push qword [rbp+0x10]
@@ -4311,15 +4337,15 @@ cedit_span:
         push rax
         push qword [rbp+0x10]
         call .L0b72
-        jmp .L3588
-.L3580:
+        jmp .L35d0
+.L35c8:
         mov qword [rbp-0x10],0xffffffffffffffff
-.L3588:
+.L35d0:
         mov rax,[rbp-0x10]
         mov rsp,rbp
         pop rbp
         ret 0x58
-.L3593:
+.L35db:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -4330,69 +4356,69 @@ cedit_span:
         add rax,0x50
         mov [rbp-0x8],rax
         mov qword [rbp-0x10],0x0
-.L35b3:
+.L35fb:
         mov rax,[rbp-0x10]
         cmp rax,0x1000
-        jnl .L35db
+        jnl .L3623
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         add rax,rcx
         push rax
         call .L00b8
         test rax,rax
-        jz .L35db
+        jz .L3623
         inc qword [rbp-0x10]
-        jmp .L35b3
-.L35db:
+        jmp .L35fb
+.L3623:
         mov qword [rbp-0x18],0x0
         dec qword [rbp-0x10]
-.L35e7:
+.L362f:
         mov rax,[rbp-0x10]
         test rax,rax
-        jl .L3624
+        jl .L366c
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         add rax,rcx
         push rax
         call .L00b8
         cmp rax,0x2e
-        jz .L3624
+        jz .L366c
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         add rax,rcx
         push rax
         call .L00b8
         cmp rax,0x2f
-        jz .L3624
+        jz .L366c
         dec qword [rbp-0x10]
-        jmp .L35e7
-.L3624:
+        jmp .L362f
+.L366c:
         mov rax,[rbp-0x10]
         test rax,rax
-        jl .L36f6
+        jl .L373e
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         add rax,rcx
         push rax
         call .L00b8
         cmp rax,0x2e
-        jnz .L36f6
+        jnz .L373e
         inc qword [rbp-0x10]
-.L3650:
+.L3698:
         mov rax,[rbp-0x10]
         cmp rax,0x1000
-        jnl .L36cc
+        jnl .L3714
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         add rax,rcx
         push rax
         call .L00b8
         test rax,rax
-        jz .L36cc
+        jz .L3714
         mov rax,[rbp-0x18]
         mov rcx,0x100000000
         cmp rax,rcx
-        jnl .L36cc
+        jnl .L3714
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         add rax,rcx
@@ -4401,67 +4427,67 @@ cedit_span:
         mov [rbp-0x20],rax
         mov rax,[rbp-0x20]
         cmp rax,0x41
-        jl .L36b3
+        jl .L36fb
         mov rax,[rbp-0x20]
         cmp rax,0x5a
-        jg .L36b3
+        jg .L36fb
         add qword [rbp-0x20],0x20
-.L36b3:
+.L36fb:
         mov rax,[rbp-0x18]
         shl rax,byte 0x8
         mov rcx,[rbp-0x20]
         add rax,rcx
         mov [rbp-0x18],rax
         inc qword [rbp-0x10]
-        jmp .L3650
-.L36cc:
+        jmp .L3698
+.L3714:
         mov rax,[rbp-0x10]
         cmp rax,0x1000
-        jnl .L36f6
+        jnl .L373e
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         add rax,rcx
         push rax
         call .L00b8
         test rax,rax
-        jz .L36f6
+        jz .L373e
         mov qword [rbp-0x18],0x0
-.L36f6:
+.L373e:
         mov rax,[rbp-0x18]
         cmp rax,0x696e69
-        jz .L3759
+        jz .L37a1
         mov rax,[rbp-0x18]
         cmp rax,0x6a736f6e
-        jz .L3759
+        jz .L37a1
         mov rax,[rbp-0x18]
         cmp rax,0x6f623037
-        jz .L3759
+        jz .L37a1
         mov rax,[rbp-0x18]
         cmp rax,0x63
-        jz .L3759
+        jz .L37a1
         mov rax,[rbp-0x18]
         cmp rax,0x68
-        jz .L3759
+        jz .L37a1
         mov rax,[rbp-0x18]
         cmp rax,0x637070
-        jz .L3759
+        jz .L37a1
         mov rax,[rbp-0x18]
         cmp rax,0x6c7561
-        jz .L3759
+        jz .L37a1
         mov rax,[rbp-0x18]
         mov rcx,0x7a61746f72
         cmp rax,rcx
-        jnz .L3762
-.L3759:
+        jnz .L37aa
+.L37a1:
         mov rax,0x1
-        jmp .L3765
-.L3762:
+        jmp .L37ad
+.L37aa:
         xor rax,rax
-.L3765:
+.L37ad:
         mov rsp,rbp
         pop rbp
         ret 0x8
-.L376c:
+.L37b4:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -4479,9 +4505,9 @@ cedit_span:
         call .L0072
         pop rcx
         cmp rcx,rax
-        jng .L379e
+        jng .L37e6
         mov rcx,rax
-.L379e:
+.L37e6:
         mov [rbp-0x8],rcx
         mov rax,[rbp+0x10]
         add rax,0x24
@@ -4494,21 +4520,21 @@ cedit_span:
         call .L0072
         pop rcx
         cmp rcx,rax
-        jnl .L37c8
+        jnl .L3810
         mov rcx,rax
-.L37c8:
+.L3810:
         mov [rbp-0x10],rcx
         mov qword [rbp-0x18],0x0
         mov rax,[rbp-0x8]
         mov [rbp-0x20],rax
-.L37dc:
+.L3824:
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jnl .L3851
+        jnl .L3899
         mov rax,[rbp-0x18]
         cmp rax,0x7f
-        jnl .L3851
+        jnl .L3899
         push qword [rbp-0x20]
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
@@ -4521,15 +4547,15 @@ cedit_span:
         mov [rcx],ax
         movzx rax,byte [rbp+0x30]
         test rax,rax
-        jnz .L3835
+        jnz .L387d
         mov rax,[rbp+0x28]
         mov rcx,[rbp-0x18]
         lea rax,[rax+rcx*2]
         push rax
         call .L15a8
         test rax,rax
-        jz .L3835
-.L3835:
+        jz .L387d
+.L387d:
         inc qword [rbp-0x18]
         push qword [rbp-0x20]
         mov rax,[rbp+0x20]
@@ -4538,23 +4564,23 @@ cedit_span:
         push rcx
         call .L178c
         mov [rbp-0x20],rax
-        jmp .L37dc
-.L3851:
+        jmp .L3824
+.L3899:
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jz .L3866
+        jz .L38ae
         mov qword [rbp-0x18],0x0
-.L3866:
+.L38ae:
         mov rax,[rbp-0x18]
         test rax,rax
-        jng .L3948
+        jng .L3990
         mov qword [rbp-0x20],0x0
-.L387b:
+.L38c3:
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x18]
         cmp rax,rcx
-        jnl .L38a9
+        jnl .L38f1
         mov rax,[rbp+0x28]
         mov rcx,[rbp-0x20]
         lea rax,[rax+rcx*2]
@@ -4562,17 +4588,17 @@ cedit_span:
         push rax
         call .L16a5
         test rax,rax
-        jz .L38a9
+        jz .L38f1
         inc qword [rbp-0x20]
-        jmp .L387b
-.L38a9:
+        jmp .L38c3
+.L38f1:
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x18]
         cmp rax,rcx
-        jnz .L3940
+        jnz .L3988
         mov rax,[rbp-0x8]
         test rax,rax
-        jng .L38f0
+        jng .L3938
         push qword [rbp-0x8]
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
@@ -4588,20 +4614,20 @@ cedit_span:
         push rax
         call .L16a5
         test rax,rax
-        jnz .L38f5
-.L38f0:
+        jnz .L393d
+.L3938:
         xor rax,rax
-        jmp .L38fc
-.L38f5:
+        jmp .L3944
+.L393d:
         mov rax,0x1
-.L38fc:
+.L3944:
         test rax,rax
-        jnz .L3940
+        jnz .L3988
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x20]
         mov rcx,[rcx+0x8]
         cmp rax,rcx
-        jnl .L392f
+        jnl .L3977
         push qword [rbp-0x10]
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
@@ -4611,18 +4637,18 @@ cedit_span:
         push rax
         call .L16a5
         test rax,rax
-        jnz .L3934
-.L392f:
+        jnz .L397c
+.L3977:
         xor rax,rax
-        jmp .L393b
-.L3934:
+        jmp .L3983
+.L397c:
         mov rax,0x1
-.L393b:
+.L3983:
         test rax,rax
-        jz .L3948
-.L3940:
+        jz .L3990
+.L3988:
         mov qword [rbp-0x18],0x0
-.L3948:
+.L3990:
         mov rax,[rbp+0x28]
         mov rcx,[rbp-0x18]
         lea rax,[rax+rcx*2]
@@ -4631,24 +4657,24 @@ cedit_span:
         mov rsp,rbp
         pop rbp
         ret 0x28
-.L3964:
+.L39ac:
         push rbp
         mov rbp,rsp
         mov rcx,0x6
-.L396f:
+.L39b7:
         push qword 0x0
-        loop .L396f
+        loop .L39b7
         mov rax,[rbp+0x10]
         add rax,0x28
         lea rcx,[rbp-0x8]
         mov rax,[rax]
         mov [rcx],rax
         mov qword [rbp-0x10],0x0
-.L398d:
+.L39d5:
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x18]
         cmp rax,rcx
-        jnl .L39b6
+        jnl .L39fe
         xor rax,rax
         mov rcx,[rbp-0x8]
         mov rdx,[rbp-0x10]
@@ -4656,8 +4682,8 @@ cedit_span:
         add rcx,rdx
         mov [rcx],rax
         add qword [rbp-0x10],0x40
-        jmp .L398d
-.L39b6:
+        jmp .L39d5
+.L39fe:
         mov qword [rbp-0x10],0x0
         lea rax,[rbp-0x10]
         push rax
@@ -4665,12 +4691,12 @@ cedit_span:
         mov rcx,[rbp+0x48]
         push rax
         push rcx
-        call .L2d74
+        call .L2dbc
         mov [rbp-0x18],rax
-.L39d6:
+.L3a1e:
         mov rax,[rbp-0x18]
         cmp rax,0xffffffffffffffff
-        jz .L3a85
+        jz .L3acd
         mov rax,[rbp+0x40]
         mov rax,[rax+0x10]
         mov rcx,[rbp-0x18]
@@ -4687,11 +4713,11 @@ cedit_span:
         push rax
         call .L0072
         mov [rbp-0x28],rax
-.L3a1f:
+.L3a67:
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x28]
         cmp rax,rcx
-        jnl .L3a68
+        jnl .L3ab0
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x20]
         sar rcx,byte 0x3
@@ -4707,18 +4733,18 @@ cedit_span:
         mov rcx,[rbp-0x30]
         mov [rcx],al
         inc qword [rbp-0x20]
-        jmp .L3a1f
-.L3a68:
+        jmp .L3a67
+.L3ab0:
         lea rax,[rbp-0x10]
         push rax
         mov rax,[rbp+0x50]
         mov rcx,[rbp+0x48]
         push rax
         push rcx
-        call .L2d74
+        call .L2dbc
         mov [rbp-0x18],rax
-        jmp .L39d6
-.L3a85:
+        jmp .L3a1e
+.L3acd:
         mov rax,[rbp+0x28]
         shl rax,1
         push rax
@@ -4743,7 +4769,7 @@ cedit_span:
         mov rsp,rbp
         pop rbp
         ret 0x48
-.L3ad3:
+.L3b1b:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -4752,20 +4778,20 @@ cedit_span:
         mov [rbp-0x8],rax
         mov rax,[rbp+0x18]
         cmp rax,0x9
-        jnz .L3afb
+        jnz .L3b43
         add qword [rbp-0x8],0x80
-        jmp .L3b0d
-.L3afb:
+        jmp .L3b55
+.L3b43:
         mov rax,[rbp+0x18]
         cmp rax,0x5
-        jnz .L3b0d
+        jnz .L3b55
         add qword [rbp-0x8],0x100
-.L3b0d:
+.L3b55:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L3b18:
+.L3b60:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -4773,101 +4799,101 @@ cedit_span:
         mov [rbp-0x8],rax
         mov rax,[rbp+0x18]
         cmp rax,0xf
-        jnz .L3bc8
+        jnz .L3c10
         mov rax,[rbp+0x10]
         cmp rax,0x3
-        jz .L3b48
+        jz .L3b90
         mov rax,[rbp+0x10]
         cmp rax,0x4
-        jnz .L3b66
-.L3b48:
+        jnz .L3bae
+.L3b90:
         movzx rax,byte [rbp+0x20]
         test rax,rax
-        jz .L3b5c
+        jz .L3ba4
         mov qword [rbp-0x8],0x5
-        jmp .L3b64
-.L3b5c:
+        jmp .L3bac
+.L3ba4:
         mov qword [rbp-0x8],0x9
-.L3b64:
-        jmp .L3baa
-.L3b66:
+.L3bac:
+        jmp .L3bf2
+.L3bae:
         mov rax,[rbp+0x10]
         cmp rax,0x9
-        jnz .L3b8e
+        jnz .L3bd6
         movzx rax,byte [rbp+0x20]
         test rax,rax
-        jz .L3b84
+        jz .L3bcc
         mov qword [rbp-0x8],0x3
-        jmp .L3b8c
-.L3b84:
+        jmp .L3bd4
+.L3bcc:
         mov qword [rbp-0x8],0x5
-.L3b8c:
-        jmp .L3baa
-.L3b8e:
+.L3bd4:
+        jmp .L3bf2
+.L3bd6:
         movzx rax,byte [rbp+0x20]
         test rax,rax
-        jz .L3ba2
+        jz .L3bea
         mov qword [rbp-0x8],0x9
-        jmp .L3baa
-.L3ba2:
+        jmp .L3bf2
+.L3bea:
         mov qword [rbp-0x8],0x3
-.L3baa:
+.L3bf2:
         mov rax,[rbp-0x8]
         cmp rax,0x3
-        jnz .L3bc6
+        jnz .L3c0e
         movzx rax,byte [rbp+0x30]
         test rax,rax
-        jz .L3bc6
+        jz .L3c0e
         mov qword [rbp-0x8],0x4
-.L3bc6:
-        jmp .L3c3e
-.L3bc8:
+.L3c0e:
+        jmp .L3c86
+.L3c10:
         movzx rax,byte [rbp+0x28]
         test rax,rax
-        jz .L3be6
+        jz .L3c2e
         mov rax,[rbp+0x18]
         cmp rax,0x22
-        jnz .L3be6
+        jnz .L3c2e
         mov qword [rbp-0x8],0x5
-        jmp .L3c3e
-.L3be6:
+        jmp .L3c86
+.L3c2e:
         movzx rax,byte [rbp+0x28]
         test rax,rax
-        jz .L3c04
+        jz .L3c4c
         mov rax,[rbp+0x18]
         cmp rax,0x21
-        jnz .L3c04
+        jnz .L3c4c
         mov qword [rbp-0x8],0x3
-        jmp .L3c3e
-.L3c04:
+        jmp .L3c86
+.L3c4c:
         movzx rax,byte [rbp+0x28]
         test rax,rax
-        jz .L3c22
+        jz .L3c6a
         mov rax,[rbp+0x18]
         cmp rax,0x23
-        jnz .L3c22
+        jnz .L3c6a
         mov qword [rbp-0x8],0x4
-        jmp .L3c3e
-.L3c22:
+        jmp .L3c86
+.L3c6a:
         mov rax,[rbp+0x18]
         cmp rax,0x1c
-        jnz .L3c3e
+        jnz .L3c86
         mov rax,[rbp+0x10]
         cmp rax,0x4
-        jnz .L3c3e
+        jnz .L3c86
         mov qword [rbp-0x8],0x9
-.L3c3e:
+.L3c86:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x28
-.L3c49:
+.L3c91:
         push rbp
         mov rbp,rsp
         mov rcx,0xa
-.L3c54:
+.L3c9c:
         push qword 0x0
-        loop .L3c54
+        loop .L3c9c
         mov rax,[rbp+0x20]
         and rax,0xff
         mov [rbp-0x8],rax
@@ -4895,31 +4921,31 @@ cedit_span:
         test rax,rax
         setnz byte [rcx]
         push qword [rbp+0x18]
-        call .L2ac4
+        call .L2b0c
         mov [rbp-0x30],rax
         mov qword [rbp-0x38],0x0
         mov rax,[rbp-0x10]
         cmp rax,0x3
-        jz .L3cfc
+        jz .L3d44
         mov rax,[rbp-0x10]
         cmp rax,0x4
-        jz .L3cfc
+        jz .L3d44
         mov rax,[rbp-0x10]
         cmp rax,0x5
-        jz .L3cfc
+        jz .L3d44
         mov rax,[rbp-0x10]
         cmp rax,0x9
-        jnz .L4118
-.L3cfc:
+        jnz .L4160
+.L3d44:
         mov rax,[rbp-0x30]
         cmp rax,0x80
-        jnz .L3d15
+        jnz .L3d5d
         mov qword [rbp-0x38],0x1
-        jmp .L4118
-.L3d15:
+        jmp .L4160
+.L3d5d:
         mov rax,[rbp-0x8]
         cmp rax,0xff
-        jnz .L3dcc
+        jnz .L3e14
         push qword 0x80
         mov rax,[rbp+0x10]
         add rax,0x180
@@ -4957,19 +4983,19 @@ cedit_span:
         push rax
         push qword [rbp-0x10]
         push qword [rbp+0x10]
-        call .L3ad3
+        call .L3b1b
         push rax
         push qword [rbp+0x18]
         call .L00d6
         mov qword [rbp-0x38],0x1
-        jmp .L4118
-.L3dcc:
+        jmp .L4160
+.L3e14:
         mov rax,[rbp-0x8]
         cmp rax,0x3e
-        jl .L3eac
+        jl .L3ef4
         mov rax,[rbp-0x8]
         cmp rax,0x40
-        jg .L3eac
+        jg .L3ef4
         mov rax,[rbp+0x10]
         add rax,0x300
         push rax
@@ -4977,7 +5003,7 @@ cedit_span:
         mov [rbp-0x40],rax
         mov rax,[rbp-0x8]
         cmp rax,0x3e
-        jnz .L3e32
+        jnz .L3e7a
         mov rax,[rbp-0x40]
         add rax,0x2
         push rax
@@ -4991,11 +5017,11 @@ cedit_span:
         pop rcx
         sub rcx,rax
         mov [rbp-0x40],rcx
-        jmp .L3e8e
-.L3e32:
+        jmp .L3ed6
+.L3e7a:
         mov rax,[rbp-0x8]
         cmp rax,0x3f
-        jnz .L3e69
+        jnz .L3eb1
         mov rax,[rbp-0x40]
         add rax,0x4
         push rax
@@ -5009,8 +5035,8 @@ cedit_span:
         pop rcx
         sub rcx,rax
         mov [rbp-0x40],rcx
-        jmp .L3e8e
-.L3e69:
+        jmp .L3ed6
+.L3eb1:
         mov rax,[rbp-0x40]
         inc rax
         push rax
@@ -5023,47 +5049,47 @@ cedit_span:
         pop rcx
         sub rcx,rax
         mov [rbp-0x40],rcx
-.L3e8e:
+.L3ed6:
         mov rax,[rbp-0x40]
         mov rcx,[rbp+0x10]
         add rcx,0x300
         mov [rcx],al
         mov qword [rbp-0x38],0x1
-        jmp .L4118
-.L3eac:
+        jmp .L4160
+.L3ef4:
         mov rax,[rbp-0x8]
         cmp rax,0x1
-        jz .L3f07
+        jz .L3f4f
         mov rax,[rbp-0x8]
         cmp rax,0xf
-        jz .L3f07
+        jz .L3f4f
         mov rax,[rbp-0x8]
         cmp rax,0x1c
-        jz .L3f07
+        jz .L3f4f
         mov rax,[rbp-0x8]
         cmp rax,0x3d
-        jz .L3f07
+        jz .L3f4f
         movzx rax,byte [rbp-0x28]
         test rax,rax
-        jz .L3ef2
+        jz .L3f3a
         mov rax,[rbp-0x8]
         cmp rax,0x21
-        jl .L3ef2
+        jl .L3f3a
         mov rax,[rbp-0x8]
         cmp rax,0x23
-        jng .L3ef7
-.L3ef2:
+        jng .L3f3f
+.L3f3a:
         xor rax,rax
-        jmp .L3efe
-.L3ef7:
+        jmp .L3f46
+.L3f3f:
         mov rax,0x1
-.L3efe:
+.L3f46:
         test rax,rax
-        jz .L4118
-.L3f07:
+        jz .L4160
+.L3f4f:
         push qword [rbp-0x10]
         push qword [rbp+0x10]
-        call .L3ad3
+        call .L3b1b
         mov [rbp-0x48],rax
         mov rax,[rbp-0x30]
         inc rax
@@ -5085,19 +5111,19 @@ cedit_span:
         push rax
         push qword [rbp-0x8]
         push qword [rbp-0x10]
-        call .L3b18
+        call .L3b60
         mov [rbp-0x50],rax
         mov rax,[rbp-0x50]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jz .L3fd9
+        jz .L4021
         mov rax,[rbp-0x50]
         cmp rax,0x3
-        jz .L3f80
+        jz .L3fc8
         mov rax,[rbp-0x50]
         cmp rax,0x4
-        jnz .L3fa6
-.L3f80:
+        jnz .L3fee
+.L3fc8:
         mov rax,[rbp-0x50]
         cmp rax,0x4
         setz al
@@ -5108,13 +5134,13 @@ cedit_span:
         mov rcx,[rbp+0x10]
         add rcx,0x302
         mov [rcx],al
-.L3fa6:
+.L3fee:
         push qword [rbp-0x50]
         push qword [rbp+0x10]
-        call .L3ad3
+        call .L3b1b
         mov [rbp-0x48],rax
         push qword [rbp-0x48]
-        call .L2ac4
+        call .L2b0c
         inc rax
         push rax
         push qword [rbp+0x18]
@@ -5122,11 +5148,11 @@ cedit_span:
         call .L00d6
         mov rax,[rbp-0x50]
         mov [rbp-0x38],rax
-        jmp .L4118
-.L3fd9:
+        jmp .L4160
+.L4021:
         mov rax,[rbp-0x8]
         cmp rax,0x1
-        jnz .L404e
+        jnz .L4096
         movzx rax,byte [rbp-0x20]
         test rax,rax
         setnz al
@@ -5136,7 +5162,7 @@ cedit_span:
         mov [rcx],al
         movzx rax,byte [rbp-0x20]
         test rax,rax
-        jz .L4041
+        jz .L4089
         push qword 0x80
         push qword [rbp+0x10]
         mov rax,[rbp+0x10]
@@ -5151,35 +5177,35 @@ cedit_span:
         add rax,0x200
         push rax
         call .L00d6
-.L4041:
+.L4089:
         mov qword [rbp-0x38],0x2
-        jmp .L4118
-.L404e:
+        jmp .L4160
+.L4096:
         mov rax,[rbp-0x8]
         cmp rax,0x1c
-        jnz .L406f
+        jnz .L40b7
         mov rax,[rbp-0x10]
         cmp rax,0x5
-        jnz .L406f
+        jnz .L40b7
         mov qword [rbp-0x38],0xd
-        jmp .L4118
-.L406f:
+        jmp .L4160
+.L40b7:
         mov rax,[rbp-0x8]
         cmp rax,0x3d
-        jz .L4087
+        jz .L40cf
         mov rax,[rbp-0x8]
         cmp rax,0x1c
-        jnz .L4110
-.L4087:
+        jnz .L4158
+.L40cf:
         mov rax,[rbp+0x10]
         add rax,0x180
         push rax
         call .L00b8
         test rax,rax
-        jnz .L40a6
+        jnz .L40ee
         mov qword [rbp-0x38],0x1
-        jmp .L410e
-.L40a6:
+        jmp .L4156
+.L40ee:
         push qword 0x80
         push qword [rbp+0x10]
         mov rax,[rbp+0x10]
@@ -5188,13 +5214,13 @@ cedit_span:
         call .L00d6
         mov rax,[rbp-0x8]
         cmp rax,0x3d
-        jnz .L40d2
+        jnz .L411a
         mov qword [rbp-0x38],0xa
-        jmp .L410e
-.L40d2:
+        jmp .L4156
+.L411a:
         mov rax,[rbp-0x10]
         cmp rax,0x9
-        jnz .L4106
+        jnz .L414e
         push qword 0x80
         mov rax,[rbp+0x10]
         add rax,0x100
@@ -5204,19 +5230,19 @@ cedit_span:
         push rax
         call .L00d6
         mov qword [rbp-0x38],0xc
-        jmp .L410e
-.L4106:
+        jmp .L4156
+.L414e:
         mov qword [rbp-0x38],0xb
-.L410e:
-        jmp .L4118
-.L4110:
+.L4156:
+        jmp .L4160
+.L4158:
         mov qword [rbp-0x38],0x1
-.L4118:
+.L4160:
         mov rax,[rbp-0x38]
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L4123:
+.L416b:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -5235,7 +5261,7 @@ cedit_span:
         setnz byte [rcx]
         movzx rax,byte [rbp-0x8]
         test rax,rax
-        jz .L417a
+        jz .L41c2
         movzx rax,byte [rbp-0x10]
         test rax,rax
         setz al
@@ -5243,24 +5269,24 @@ cedit_span:
         lea rcx,[rbp-0x18]
         test rax,rax
         setnz byte [rcx]
-        jmp .L4189
-.L417a:
+        jmp .L41d1
+.L41c2:
         movzx rax,byte [rbp-0x10]
         lea rcx,[rbp-0x18]
         test rax,rax
         setnz byte [rcx]
-.L4189:
+.L41d1:
         movzx rax,byte [rbp-0x18]
         mov rsp,rbp
         pop rbp
         ret 0x8
-.L4195:
+.L41dd:
         push rbp
         mov rbp,rsp
         mov rcx,0x38
-.L41a0:
+.L41e8:
         push qword 0x0
-        loop .L41a0
+        loop .L41e8
         mov rax,[rbp+0x10]
         lea rcx,[rbp-0x20]
         mov rax,[rax]
@@ -5282,7 +5308,7 @@ cedit_span:
         test rax,rax
         setnz byte [rcx]
         push qword [rbp+0x20]
-        call .L4123
+        call .L416b
         lea rcx,[rbp-0x28]
         test rax,rax
         setnz byte [rcx]
@@ -5312,9 +5338,9 @@ cedit_span:
         mov qword [rbp-0x58],0x0
         mov rax,[rbp+0x18]
         cmp rax,0x4
-        jnz .L42ab
+        jnz .L42f3
         push qword [rbp+0x10]
-        call .L3593
+        call .L35db
         lea rcx,[rbp-0x30]
         test rax,rax
         setnz byte [rcx]
@@ -5329,44 +5355,44 @@ cedit_span:
         push rax
         push rcx
         push qword [rbp+0x10]
-        call .L376c
+        call .L37b4
         mov [rbp-0x50],rax
-        jmp .L4329
-.L42ab:
+        jmp .L4371
+.L42f3:
         push qword [rbp+0x28]
-        call .L2ac4
+        call .L2b0c
         mov [rbp-0x160],rax
         mov rax,[rbp+0x18]
         cmp rax,0x1
-        jz .L42ce
+        jz .L4316
         mov rax,[rbp+0x18]
         cmp rax,0x2
-        jnz .L42e2
-.L42ce:
+        jnz .L432a
+.L4316:
         mov rax,[rbp+0x28]
         add rax,0x80
         push rax
-        call .L2ac4
+        call .L2b0c
         mov [rbp-0x48],rax
-.L42e2:
+.L432a:
         mov rax,[rbp-0x160]
         test rax,rax
-        jng .L4329
+        jng .L4371
         mov rax,[rbp-0x160]
         cmp rax,0x80
-        jnl .L4329
+        jnl .L4371
         mov rax,[rbp-0x48]
         cmp rax,0x80
-        jnl .L4329
+        jnl .L4371
         lea rax,[rbp-0x158]
         push rax
         movzx rax,byte [rbp-0x30]
         push rax
         push qword [rbp-0x160]
         push qword [rbp+0x28]
-        call .L2c33
+        call .L2c7b
         mov [rbp-0x50],rax
-.L4329:
+.L4371:
         mov rax,[rbp+0x10]
         add rax,0x3a
         push rax
@@ -5389,27 +5415,27 @@ cedit_span:
         mov [rbp-0x168],rcx
         mov rax,[rbp-0x50]
         test rax,rax
-        jnz .L4381
+        jnz .L43c9
         mov qword [rbp-0x58],0x0
-        jmp .L47ef
-.L4381:
+        jmp .L4837
+.L43c9:
         mov rax,[rbp+0x18]
         cmp rax,0x3
-        jl .L43f1
+        jl .L4439
         mov rax,[rbp-0x40]
         add rax,0x24
         push rax
         call .L0072
         mov rcx,[rbp-0x50]
         cmp rax,rcx
-        jnz .L43f1
+        jnz .L4439
         mov rax,[rbp-0x40]
         add rax,0x30
         push rax
         call .L0072
         mov rcx,[rbp-0x168]
         cmp rax,rcx
-        jnz .L43f1
+        jnz .L4439
         push qword [rbp-0x50]
         lea rax,[rbp-0x158]
         push rax
@@ -5418,20 +5444,20 @@ cedit_span:
         push rax
         call .L16e4
         test rax,rax
-        jz .L43f1
+        jz .L4439
         mov rax,[rbp-0x40]
         add rax,0x34
         push rax
         call .L0072
         mov [rbp-0x58],rax
-        jmp .L47ef
-.L43f1:
+        jmp .L4837
+.L4439:
         mov rax,[rbp+0x30]
         test rax,rax
-        jnz .L4407
+        jnz .L444f
         mov qword [rbp-0x58],0xfffffffffffffffe
-        jmp .L47ef
-.L4407:
+        jmp .L4837
+.L444f:
         movzx rax,byte [rbp-0x30]
         push rax
         movzx rax,word [rbp-0x158]
@@ -5453,7 +5479,7 @@ cedit_span:
         mov rcx,0x5
         push rax
         push rcx
-        call .L2dc4
+        call .L2e0c
         push qword 0x0
         lea rax,[rbp-0x190]
         mov rcx,0x3
@@ -5468,14 +5494,14 @@ cedit_span:
         mov rcx,0x4
         push rax
         push rcx
-        call .L2fdb
+        call .L3023
         mov rax,[rbp+0x18]
         test rax,rax
-        jz .L44a4
+        jz .L44ec
         mov rax,[rbp+0x18]
         cmp rax,0x3
-        jl .L44e3
-.L44a4:
+        jl .L452b
+.L44ec:
         lea rax,[rbp-0x190]
         mov rcx,0x3
         push rax
@@ -5491,23 +5517,23 @@ cedit_span:
         lea rax,[rbp-0x18]
         push qword [rax]
         push qword [rbp-0x40]
-        call .L3964
-.L44e3:
+        call .L39ac
+.L452b:
         mov rax,[rbp+0x18]
         cmp rax,0x3
-        jl .L4500
+        jl .L4548
         lea rax,[rbp-0x188]
         mov rax,[rax]
         mov [rbp-0x58],rax
-        jmp .L47ef
-.L4500:
+        jmp .L4837
+.L4548:
         lea rax,[rbp-0x188]
         mov rax,[rax]
         test rax,rax
-        jng .L47ef
+        jng .L4837
         mov rax,[rbp+0x18]
         cmp rax,0x2
-        jnz .L456f
+        jnz .L45b7
         push qword [rbp+0x30]
         push qword [rbp-0x48]
         mov rax,[rbp+0x28]
@@ -5527,10 +5553,10 @@ cedit_span:
         push rax
         push rcx
         push qword [rbp+0x10]
-        call .L32dc
+        call .L3324
         mov [rbp-0x58],rax
-        jmp .L47ef
-.L456f:
+        jmp .L4837
+.L45b7:
         mov rax,[rbp+0x10]
         add rax,0x24
         push rax
@@ -5543,42 +5569,42 @@ cedit_span:
         mov [rbp-0x1a0],rax
         movzx rax,byte [rbp-0x28]
         test rax,rax
-        jz .L45c5
+        jz .L460d
         mov rax,[rbp-0x198]
         mov rcx,[rbp-0x1a0]
         cmp rax,rcx
-        jng .L45b9
+        jng .L4601
         mov rax,rcx
-.L45b9:
+.L4601:
         dec rax
         mov [rbp-0x1a8],rax
-        jmp .L45e5
-.L45c5:
+        jmp .L462d
+.L460d:
         mov rax,[rbp-0x198]
         mov rcx,[rbp-0x1a0]
         cmp rax,rcx
-        jnl .L45db
+        jnl .L4623
         mov rax,rcx
-.L45db:
+.L4623:
         dec rax
         mov [rbp-0x1a8],rax
-.L45e5:
+.L462d:
         mov rax,[rbp+0x18]
         cmp rax,0x1
-        jnz .L46f4
+        jnz .L473c
         mov rax,[rbp-0x198]
         mov rcx,[rbp-0x1a0]
         cmp rax,rcx
-        jz .L46f4
+        jz .L473c
         lea rax,[rbp-0x1b8]
         push rax
         push qword 0x0
         mov rax,[rbp-0x198]
         mov rcx,[rbp-0x1a0]
         cmp rax,rcx
-        jng .L462a
+        jng .L4672
         mov rax,rcx
-.L462a:
+.L4672:
         dec rax
         push rax
         lea rax,[rbp-0x180]
@@ -5589,7 +5615,7 @@ cedit_span:
         mov rcx,0x3
         push rax
         push rcx
-        call .L31af
+        call .L31f7
         mov [rbp-0x1b0],rax
         lea rax,[rbp-0x170]
         mov rax,[rax]
@@ -5600,11 +5626,11 @@ cedit_span:
         mov rcx,[rbp-0x198]
         mov rdx,[rbp-0x1a0]
         cmp rcx,rdx
-        jng .L468b
+        jng .L46d3
         mov rcx,rdx
-.L468b:
+.L46d3:
         cmp rax,rcx
-        jnz .L46f4
+        jnz .L473c
         lea rax,[rbp-0x170]
         mov rax,[rax]
         mov rcx,[rbp-0x1b0]
@@ -5616,22 +5642,22 @@ cedit_span:
         mov rcx,[rbp-0x198]
         mov rdx,[rbp-0x1a0]
         cmp rcx,rdx
-        jnl .L46c8
+        jnl .L4710
         mov rcx,rdx
-.L46c8:
+.L4710:
         cmp rax,rcx
-        jnz .L46f4
+        jnz .L473c
         lea rax,[rbp-0x28]
         mov byte [rax],0x0
         mov rax,[rbp-0x198]
         mov rcx,[rbp-0x1a0]
         cmp rax,rcx
-        jng .L46ea
+        jng .L4732
         mov rax,rcx
-.L46ea:
+.L4732:
         dec rax
         mov [rbp-0x1a8],rax
-.L46f4:
+.L473c:
         lea rax,[rbp-0x1b8]
         push rax
         movzx rax,byte [rbp-0x28]
@@ -5645,7 +5671,7 @@ cedit_span:
         mov rcx,0x3
         push rax
         push rcx
-        call .L31af
+        call .L31f7
         mov [rbp-0x1a8],rax
         lea rax,[rbp-0x170]
         mov rax,[rax]
@@ -5665,7 +5691,7 @@ cedit_span:
         mov [rbp-0x1c0],rax
         mov rax,[rbp+0x18]
         cmp rax,0x1
-        jnz .L47b1
+        jnz .L47f9
         push qword [rbp-0x48]
         mov rax,[rbp+0x28]
         add rax,0x80
@@ -5675,8 +5701,8 @@ cedit_span:
         push qword [rbp+0x10]
         call .L0d7a
         mov [rbp-0x58],rax
-        jmp .L47ef
-.L47b1:
+        jmp .L4837
+.L47f9:
         mov rax,[rbp-0x1b0]
         mov rcx,[rbp+0x10]
         add rcx,0x24
@@ -5691,7 +5717,7 @@ cedit_span:
         shl rcx,byte 0x20
         add rax,rcx
         mov [rbp-0x58],rax
-.L47ef:
+.L4837:
         mov rax,[rbp-0x58]
         mov rsp,rbp
         pop rbp
@@ -5710,33 +5736,33 @@ cedit_search = $
         push qword 0x0
         mov rax,[rbp+0x18]
         cmp rax,0x5
-        jnz .L483a
+        jnz .L4882
         push qword [rbp+0x20]
         push qword [rbp+0x30]
         push qword [rbp+0x28]
-        call .L3c49
+        call .L3c91
         mov [rbp-0x8],rax
-        jmp .L4852
-.L483a:
+        jmp .L489a
+.L4882:
         push qword [rbp+0x30]
         push qword [rbp+0x28]
         push qword [rbp+0x20]
         push qword [rbp+0x18]
         push qword [rbp+0x10]
-        call .L4195
+        call .L41dd
         mov [rbp-0x8],rax
-.L4852:
+.L489a:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x28
-.L485d:
+.L48a5:
         push rbp
         mov rbp,rsp
         mov rcx,0x2f
-.L4868:
+.L48b0:
         push qword 0x0
-        loop .L4868
+        loop .L48b0
         mov rax,[rbp+0x18]
         lea rcx,[rbp-0x8]
         mov rax,[rax]
@@ -5773,9 +5799,9 @@ cedit_search = $
         mov qword [rbp-0x40],0x0
         mov rax,[rbp+0x28]
         test rax,rax
-        jl .L4b0b
+        jl .L4b53
         mov qword [rbp-0x48],0x0
-.L48ff:
+.L4947:
         mov rax,[rbp-0x48]
         push rax
         mov rax,[rbp+0x10]
@@ -5785,7 +5811,7 @@ cedit_search = $
         dec rax
         pop rcx
         cmp rcx,rax
-        jg .L4aa3
+        jg .L4aeb
         mov rax,[rbp+0x10]
         add rax,0x1068
         mov rcx,[rbp-0x48]
@@ -5796,92 +5822,92 @@ cedit_search = $
         mov rax,[rbp-0x50]
         mov rcx,[rbp-0x28]
         cmp rax,rcx
-        jng .L4963
+        jng .L49ab
         mov rax,[rbp+0x28]
         mov rcx,[rbp-0x28]
         mov rdx,[rbp-0x20]
         sub rcx,rdx
         sub rax,rcx
         add [rbp-0x50],rax
-        jmp .L4a84
-.L4963:
+        jmp .L4acc
+.L49ab:
         mov rax,[rbp-0x50]
         mov rcx,[rbp-0x20]
         cmp rax,rcx
-        jl .L4a84
+        jl .L4acc
         mov rax,[rbp-0x30]
         cmp rax,0x3
-        jl .L49b3
+        jl .L49fb
         mov rax,[rbp-0x50]
         mov rcx,[rbp-0x18]
         cmp rax,rcx
-        jg .L499c
+        jg .L49e4
         mov rax,[rbp-0x28]
         mov rcx,[rbp-0x18]
         sub rax,rcx
         add [rbp-0x50],rax
-        jmp .L49ae
-.L499c:
+        jmp .L49f6
+.L49e4:
         mov rax,[rbp-0x18]
         inc rax
         mov rcx,[rbp-0x20]
         sub rax,rcx
         sub [rbp-0x50],rax
-.L49ae:
-        jmp .L4a84
-.L49b3:
+.L49f6:
+        jmp .L4acc
+.L49fb:
         mov rax,[rbp-0x20]
         mov [rbp-0x58],rax
         mov qword [rbp-0x60],0x0
-.L49c3:
+.L4a0b:
         mov rax,[rbp-0x58]
         mov [rbp-0x68],rax
         mov rax,[rbp-0x60]
         mov [rbp-0x70],rax
-.L49d3:
+.L4a1b:
         mov rax,[rbp-0x68]
         mov rcx,[rbp-0x28]
         cmp rax,rcx
-        jnl .L49fd
+        jnl .L4a45
         mov rax,[rbp-0x38]
         mov rcx,[rbp-0x68]
         add rax,rcx
         push rax
         call .L00b8
         cmp rax,0xa
-        jz .L49fd
+        jz .L4a45
         inc qword [rbp-0x68]
-        jmp .L49d3
-.L49fd:
+        jmp .L4a1b
+.L4a45:
         mov rax,[rbp-0x70]
         mov rcx,[rbp+0x28]
         cmp rax,rcx
-        jnl .L4a27
+        jnl .L4a6f
         mov rax,[rbp+0x20]
         mov rcx,[rbp-0x70]
         add rax,rcx
         push rax
         call .L00b8
         cmp rax,0xa
-        jz .L4a27
+        jz .L4a6f
         inc qword [rbp-0x70]
-        jmp .L49fd
-.L4a27:
+        jmp .L4a45
+.L4a6f:
         mov rax,[rbp-0x50]
         mov rcx,[rbp-0x68]
         cmp rax,rcx
-        jng .L4a4a
+        jng .L4a92
         mov rax,[rbp-0x68]
         inc rax
         mov [rbp-0x58],rax
         mov rax,[rbp-0x70]
         inc rax
         mov [rbp-0x60],rax
-.L4a4a:
+.L4a92:
         mov rax,[rbp-0x50]
         mov rcx,[rbp-0x68]
         cmp rax,rcx
-        jg .L49c3
+        jg .L4a0b
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x60]
         mov rdx,[rbp-0x70]
@@ -5890,20 +5916,20 @@ cedit_search = $
         sub r8,r9
         sub rdx,r8
         cmp rcx,rdx
-        jnl .L4a7d
+        jnl .L4ac5
         mov rcx,rdx
-.L4a7d:
+.L4ac5:
         add rax,rcx
         mov [rbp-0x50],rax
-.L4a84:
+.L4acc:
         mov rax,[rbp-0x50]
         lea rcx,[rbp-0x170]
         mov rdx,[rbp-0x48]
         lea rcx,[rcx+rdx*8]
         mov [rcx],rax
         inc qword [rbp-0x48]
-        jmp .L48ff
-.L4aa3:
+        jmp .L4947
+.L4aeb:
         push qword [rbp+0x28]
         push qword [rbp+0x20]
         push qword [rbp-0x28]
@@ -5913,7 +5939,7 @@ cedit_search = $
         mov [rbp-0x40],rax
         mov rax,[rbp-0x40]
         test rax,rax
-        jng .L4b0b
+        jng .L4b53
         push qword [rbp+0x10]
         call .L087e
         mov [rbp-0x178],rax
@@ -5930,10 +5956,10 @@ cedit_search = $
         push qword [rbp-0x178]
         push qword [rbp+0x10]
         call .L0b72
-.L4b0b:
+.L4b53:
         mov rax,[rbp-0x40]
         test rax,rax
-        jl .L4b38
+        jl .L4b80
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x10]
         add rcx,0x20
@@ -5943,18 +5969,18 @@ cedit_search = $
         add rcx,0x24
         mov [rcx],eax
         mov qword [rbp-0x40],0x1
-.L4b38:
+.L4b80:
         mov rax,[rbp-0x40]
         mov rsp,rbp
         pop rbp
         ret 0x20
-.L4b43:
+.L4b8b:
         push rbp
         mov rbp,rsp
         mov rcx,0x6
-.L4b4e:
+.L4b96:
         push qword 0x0
-        loop .L4b4e
+        loop .L4b96
         mov rax,[rbp+0x10]
         add rax,0x20
         push rax
@@ -5968,16 +5994,16 @@ cedit_search = $
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jng .L4b86
+        jng .L4bce
         mov rax,rcx
-.L4b86:
+.L4bce:
         mov [rbp-0x18],rax
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jnl .L4b9a
+        jnl .L4be2
         mov rax,rcx
-.L4b9a:
+.L4be2:
         mov [rbp-0x20],rax
         mov rax,[rbp-0x18]
         mov [rbp-0x28],rax
@@ -5986,12 +6012,12 @@ cedit_search = $
         mov rcx,[rbp-0x18]
         sub rax,rcx
         cmp rax,0x80
-        jnl .L4c3e
-.L4bc1:
+        jnl .L4c86
+.L4c09:
         mov rax,[rbp-0x28]
         mov rcx,[rbp-0x20]
         cmp rax,rcx
-        jnl .L4c08
+        jnl .L4c50
         mov rax,[rbp+0x20]
         mov rax,[rax]
         mov rcx,[rbp-0x28]
@@ -5999,7 +6025,7 @@ cedit_search = $
         push rax
         call .L00b8
         cmp rax,0x9
-        jz .L4c08
+        jz .L4c50
         mov rax,[rbp+0x20]
         mov rax,[rax]
         mov rcx,[rbp-0x28]
@@ -6007,14 +6033,14 @@ cedit_search = $
         push rax
         call .L00b8
         cmp rax,0xa
-        jz .L4c08
+        jz .L4c50
         inc qword [rbp-0x28]
-        jmp .L4bc1
-.L4c08:
+        jmp .L4c09
+.L4c50:
         mov rax,[rbp-0x28]
         mov rcx,[rbp-0x20]
         cmp rax,rcx
-        jnz .L4c3e
+        jnz .L4c86
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x18]
         sub rax,rcx
@@ -6027,12 +6053,12 @@ cedit_search = $
         add rax,rcx
         push rax
         call .L00d6
-.L4c3e:
+.L4c86:
         mov rax,[rbp-0x30]
         mov rsp,rbp
         pop rbp
         ret 0x20
-.L4c49:
+.L4c91:
         push rbp
         mov rbp,rsp
         xor rax,rax
@@ -6065,9 +6091,9 @@ cedit_document = $
         mov [rbp+0x30],r8
         mov [rbp+0x38],r9
         mov rcx,0x7
-.L4cae:
+.L4cf6:
         push qword 0x0
-        loop .L4cae
+        loop .L4cf6
         mov rax,[rbp+0x10]
         lea rcx,[rbp-0x20]
         mov rax,[rax]
@@ -6100,7 +6126,7 @@ cedit_document = $
         mov qword [rbp-0x30],0x0
         mov rax,[rbp+0x18]
         test rax,rax
-        jnz .L4d46
+        jnz .L4d8e
         push qword [rbp+0x38]
         push qword [rbp+0x30]
         push qword [rbp+0x28]
@@ -6108,29 +6134,29 @@ cedit_document = $
         push qword [rbp+0x10]
         call .L0d7a
         mov [rbp-0x30],rax
-        jmp .L50a4
-.L4d46:
+        jmp .L512c
+.L4d8e:
         mov rax,[rbp+0x18]
         cmp rax,0x1
-        jnz .L4d63
+        jnz .L4dab
         push qword 0x0
         push qword [rbp+0x10]
         call .L1087
         mov [rbp-0x30],rax
-        jmp .L50a4
-.L4d63:
+        jmp .L512c
+.L4dab:
         mov rax,[rbp+0x18]
         cmp rax,0x2
-        jnz .L4d80
+        jnz .L4dc8
         push qword 0x1
         push qword [rbp+0x10]
         call .L1087
         mov [rbp-0x30],rax
-        jmp .L50a4
-.L4d80:
+        jmp .L512c
+.L4dc8:
         mov rax,[rbp+0x18]
         cmp rax,0x3
-        jnz .L4da8
+        jnz .L4df0
         push qword [rbp+0x20]
         lea rax,[rbp-0x20]
         mov rcx,0x5
@@ -6138,11 +6164,11 @@ cedit_document = $
         push rcx
         call .L17f0
         mov [rbp-0x30],rax
-        jmp .L50a4
-.L4da8:
+        jmp .L512c
+.L4df0:
         mov rax,[rbp+0x18]
         cmp rax,0x4
-        jnz .L4dd0
+        jnz .L4e18
         push qword [rbp-0x28]
         lea rax,[rbp-0x20]
         mov rcx,0x5
@@ -6150,11 +6176,11 @@ cedit_document = $
         push rcx
         call .L178c
         mov [rbp-0x30],rax
-        jmp .L50a4
-.L4dd0:
+        jmp .L512c
+.L4e18:
         mov rax,[rbp+0x18]
         cmp rax,0x5
-        jnz .L4df8
+        jnz .L4e40
         push qword [rbp-0x28]
         lea rax,[rbp-0x20]
         mov rcx,0x5
@@ -6162,28 +6188,28 @@ cedit_document = $
         push rcx
         call .L1b82
         mov [rbp-0x30],rax
-        jmp .L50a4
-.L4df8:
+        jmp .L512c
+.L4e40:
         mov rax,[rbp+0x18]
         cmp rax,0x6
-        jnz .L4e54
+        jnz .L4e9c
         mov rax,[rbp-0x28]
         lea rcx,[rbp-0x18]
         mov rcx,[rcx]
         cmp rax,rcx
-        jnl .L4e36
+        jnl .L4e7e
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x28]
         add rax,rcx
         push rax
         call .L00b8
         cmp rax,0xa
-        jnz .L4e36
+        jnz .L4e7e
         mov rax,[rbp-0x28]
         inc rax
         mov [rbp-0x30],rax
-        jmp .L4e4f
-.L4e36:
+        jmp .L4e97
+.L4e7e:
         push qword [rbp-0x28]
         lea rax,[rbp-0x20]
         mov rcx,0x5
@@ -6191,12 +6217,12 @@ cedit_document = $
         push rcx
         call .L19f4
         mov [rbp-0x30],rax
-.L4e4f:
-        jmp .L50a4
-.L4e54:
+.L4e97:
+        jmp .L512c
+.L4e9c:
         mov rax,[rbp+0x18]
         cmp rax,0x7
-        jnz .L4e7b
+        jnz .L4ec3
         push qword [rbp-0x28]
         lea rax,[rbp-0x20]
         mov rcx,0x5
@@ -6204,11 +6230,11 @@ cedit_document = $
         push rcx
         push qword [rbp+0x10]
         call .L1c2e
-        jmp .L50a4
-.L4e7b:
+        jmp .L512c
+.L4ec3:
         mov rax,[rbp+0x18]
         cmp rax,0x8
-        jnz .L4ea8
+        jnz .L4ef0
         push qword 0x1
         push qword [rbp+0x20]
         lea rax,[rbp-0x20]
@@ -6216,13 +6242,13 @@ cedit_document = $
         push rax
         push rcx
         push qword [rbp+0x10]
-        call .L2273
+        call .L22bb
         mov [rbp-0x30],rax
-        jmp .L50a4
-.L4ea8:
+        jmp .L512c
+.L4ef0:
         mov rax,[rbp+0x18]
         cmp rax,0x9
-        jnz .L4ed5
+        jnz .L4f1d
         push qword 0x0
         push qword [rbp+0x20]
         lea rax,[rbp-0x20]
@@ -6230,33 +6256,33 @@ cedit_document = $
         push rax
         push rcx
         push qword [rbp+0x10]
-        call .L2273
+        call .L22bb
         mov [rbp-0x30],rax
-        jmp .L50a4
-.L4ed5:
+        jmp .L512c
+.L4f1d:
         mov rax,[rbp+0x18]
         cmp rax,0xa
-        jnz .L4f09
+        jnz .L4f51
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x10]
         add rcx,0x20
         mov [rcx],eax
         mov rax,[rbp+0x28]
         test rax,rax
-        jnz .L4f04
+        jnz .L4f4c
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x10]
         add rcx,0x24
         mov [rcx],eax
-.L4f04:
-        jmp .L50a4
-.L4f09:
+.L4f4c:
+        jmp .L512c
+.L4f51:
         mov rax,[rbp+0x18]
         cmp rax,0xc
-        jl .L4f50
+        jl .L4f98
         mov rax,[rbp+0x18]
         cmp rax,0xe
-        jg .L4f50
+        jg .L4f98
         mov rax,[rbp+0x28]
         test rax,rax
         setnz al
@@ -6269,17 +6295,17 @@ cedit_document = $
         push rax
         push rcx
         push qword [rbp+0x10]
-        call .L2763
+        call .L27ab
         mov [rbp-0x30],rax
-        jmp .L50a4
-.L4f50:
+        jmp .L512c
+.L4f98:
         mov rax,[rbp+0x18]
         cmp rax,0xf
-        jz .L4f64
+        jz .L4fac
         mov rax,[rbp+0x18]
         cmp rax,0x10
-        jnz .L4f98
-.L4f64:
+        jnz .L4fe0
+.L4fac:
         mov rax,[rbp+0x18]
         cmp rax,0xf
         setz al
@@ -6292,44 +6318,44 @@ cedit_document = $
         push rax
         push rcx
         push qword [rbp+0x10]
-        call .L29aa
+        call .L29f2
         mov [rbp-0x30],rax
-        jmp .L50a4
-.L4f98:
+        jmp .L512c
+.L4fe0:
         mov rax,[rbp+0x18]
         cmp rax,0x11
-        jnz .L4faf
+        jnz .L4ff7
         push qword [rbp+0x10]
-        call .L4c49
-        jmp .L50a4
-.L4faf:
+        call .L4c91
+        jmp .L512c
+.L4ff7:
         mov rax,[rbp+0x18]
         cmp rax,0x12
-        jnz .L4fda
+        jnz .L5022
         push qword [rbp+0x20]
         lea rax,[rbp-0x20]
         mov rcx,0x5
         push rax
         push rcx
         push qword [rbp+0x10]
-        call .L4b43
+        call .L4b8b
         mov [rbp-0x30],rax
-        jmp .L50a4
-.L4fda:
+        jmp .L512c
+.L5022:
         mov rax,[rbp+0x18]
         cmp rax,0x13
-        jnz .L4ffe
+        jnz .L5046
         push qword [rbp+0x30]
         push qword [rbp+0x28]
         push qword [rbp+0x20]
         push qword [rbp+0x10]
-        call .L485d
+        call .L48a5
         mov [rbp-0x30],rax
-        jmp .L50a4
-.L4ffe:
+        jmp .L512c
+.L5046:
         mov rax,[rbp+0x18]
         cmp rax,0x14
-        jnz .L502b
+        jnz .L5076
         mov rax,[rbp+0x30]
         test rax,rax
         setnz al
@@ -6338,25 +6364,25 @@ cedit_document = $
         push qword [rbp+0x28]
         push qword [rbp+0x20]
         push qword [rbp+0x10]
-        call .L1e71
+        call .L1eb9
         mov [rbp-0x30],rax
-        jmp .L50a4
-.L502b:
+        jmp .L512c
+.L5076:
         mov rax,[rbp+0x18]
         cmp rax,0x15
-        jnz .L5050
+        jnz .L509e
         lea rax,[rbp-0x20]
         mov rcx,0x5
         push rax
         push rcx
         push qword [rbp+0x10]
-        call .L207e
+        call .L20c6
         mov [rbp-0x30],rax
-        jmp .L50a4
-.L5050:
+        jmp .L512c
+.L509e:
         mov rax,[rbp+0x18]
         cmp rax,0x16
-        jnz .L50a4
+        jnz .L512c
         mov rax,[rbp+0x28]
         test rax,rax
         setnz al
@@ -6366,53 +6392,72 @@ cedit_document = $
         setnz byte [rcx]
         mov rax,[rbp+0x20]
         test rax,rax
-        jnz .L5087
+        jnz .L50d9
         lea rax,[rbp-0x38]
         push rax
         call .L1e29
-        jmp .L5091
-.L5087:
+        jmp .L5119
+.L50d9:
+        mov rax,[rbp+0x20]
+        cmp rax,0x1
+        jnz .L50ef
         lea rax,[rbp-0x38]
         push rax
         call .L1e4d
-.L5091:
+        jmp .L5119
+.L50ef:
+        mov rax,[rbp+0x20]
+        cmp rax,0x2
+        jnz .L5105
+        lea rax,[rbp-0x38]
+        push rax
+        call .L1e71
+        jmp .L5119
+.L5105:
+        mov rax,[rbp+0x20]
+        cmp rax,0x3
+        jnz .L5119
+        lea rax,[rbp-0x38]
+        push rax
+        call .L1e95
+.L5119:
         movzx rax,byte [rbp-0x38]
         test rax,rax
         setnz al
         and rax,0x1
         mov [rbp-0x30],rax
-.L50a4:
+.L512c:
         mov rax,[rbp+0x18]
         cmp rax,0x7
-        jz .L50c2
+        jz .L514a
         mov rax,[rbp+0x18]
         cmp rax,0xa
-        jz .L50c2
+        jz .L514a
         mov rax,[rbp+0x18]
         cmp rax,0x13
-        jnz .L50cf
-.L50c2:
+        jnz .L5157
+.L514a:
         xor rax,rax
         mov rcx,[rbp+0x10]
         add rcx,0x3b
         mov [rcx],al
-.L50cf:
+.L5157:
         mov rax,[rbp-0x30]
         mov rsp,rbp
         pop rbp
         ret 0x30
-.L50da:
+.L5162:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov rax,[rbp+0x20]
         test rax,rax
-        jl .L5119
+        jl .L51a1
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x8]
         cmp rax,rcx
-        jnl .L5119
+        jnl .L51a1
         push qword [rbp+0x20]
         mov rax,[rbp+0x18]
         add rax,0x50
@@ -6421,15 +6466,15 @@ cedit_document = $
         push rcx
         call .L021e
         mov [rbp-0x8],rax
-        jmp .L5121
-.L5119:
+        jmp .L51a9
+.L51a1:
         mov qword [rbp-0x8],0xffffffffffffffff
-.L5121:
+.L51a9:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L512c:
+.L51b4:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -6438,20 +6483,20 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L50da
+        call .L5162
         mov [rbp-0x8],rax
         mov rax,[rbp-0x8]
         test rax,rax
-        jnl .L515d
+        jnl .L51e5
         mov rax,[rbp+0x18]
         mov rax,[rax+0x68]
         mov [rbp-0x8],rax
-.L515d:
+.L51e5:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L5168:
+.L51f0:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -6463,7 +6508,7 @@ cedit_document = $
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x8]
         cmp rax,rcx
-        jnl .L51ac
+        jnl .L5234
         mov rax,[rbp+0x20]
         inc rax
         push rax
@@ -6471,15 +6516,15 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L512c
+        call .L51b4
         dec rax
         mov [rbp-0x8],rax
-.L51ac:
+.L5234:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L51b7:
+.L523f:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x18]
@@ -6489,20 +6534,20 @@ cedit_document = $
         push rax
         call .L00b8
         cmp rax,0x9
-        jnz .L51ea
+        jnz .L5272
         mov rax,[rbp+0x28]
         sar rax,byte 0x2
         inc rax
         shl rax,byte 0x2
         mov [rbp+0x28],rax
-        jmp .L51ee
-.L51ea:
+        jmp .L5276
+.L5272:
         inc qword [rbp+0x28]
-.L51ee:
+.L5276:
         mov rax,[rbp+0x28]
         pop rbp
         ret 0x20
-.L51f6:
+.L527e:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -6531,14 +6576,14 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L512c
+        call .L51b4
         mov [rbp-0x10],rax
         mov qword [rbp-0x18],0x0
-.L525d:
+.L52e5:
         mov rax,[rbp-0x10]
         mov rcx,[rbp-0x8]
         cmp rax,rcx
-        jnl .L52c8
+        jnl .L5350
         mov rax,[rbp+0x18]
         mov rax,[rax+0x60]
         mov rcx,[rbp-0x10]
@@ -6548,28 +6593,28 @@ cedit_document = $
         mov [rbp-0x20],rax
         mov rax,[rbp-0x20]
         cmp rax,0x9
-        jnz .L52a2
+        jnz .L532a
         mov rax,[rbp-0x18]
         sar rax,byte 0x2
         inc rax
         shl rax,byte 0x2
         mov [rbp-0x18],rax
-        jmp .L52c2
-.L52a2:
+        jmp .L534a
+.L532a:
         mov rax,[rbp+0x18]
         movzx rax,byte [rax+0x78]
         test rax,rax
-        jz .L52be
+        jz .L5346
         mov rax,[rbp-0x20]
         sar rax,byte 0x6
         cmp rax,0x2
-        jz .L52c2
-.L52be:
+        jz .L534a
+.L5346:
         inc qword [rbp-0x18]
-.L52c2:
+.L534a:
         inc qword [rbp-0x10]
-        jmp .L525d
-.L52c8:
+        jmp .L52e5
+.L5350:
         mov rax,[rbp-0x18]
         mov rcx,[rbp+0x18]
         add rcx,0x20
@@ -6577,7 +6622,7 @@ cedit_document = $
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L52de:
+.L5366:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x18]
@@ -6585,14 +6630,14 @@ cedit_document = $
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x28]
         cmp rax,rcx
-        jng .L530c
+        jng .L5394
         mov rax,[rbp+0x18]
         mov rax,[rax+0x28]
         mov rcx,[rbp+0x18]
         add rcx,0x38
         mov [rcx],rax
-        jmp .L534d
-.L530c:
+        jmp .L53d5
+.L5394:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x38]
         mov rcx,[rbp+0x18]
@@ -6601,7 +6646,7 @@ cedit_document = $
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x28]
         cmp rax,rcx
-        jg .L534d
+        jg .L53d5
         mov rax,[rbp+0x18]
         mov rax,[rax+0x28]
         mov rcx,[rbp+0x18]
@@ -6611,20 +6656,20 @@ cedit_document = $
         mov rcx,[rbp+0x18]
         add rcx,0x38
         mov [rcx],rax
-.L534d:
+.L53d5:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x30]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x20]
         cmp rax,rcx
-        jng .L5377
+        jng .L53ff
         mov rax,[rbp+0x18]
         mov rax,[rax+0x20]
         mov rcx,[rbp+0x18]
         add rcx,0x30
         mov [rcx],rax
-        jmp .L53b8
-.L5377:
+        jmp .L5440
+.L53ff:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x30]
         mov rcx,[rbp+0x18]
@@ -6633,7 +6678,7 @@ cedit_document = $
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x20]
         cmp rax,rcx
-        jg .L53b8
+        jg .L5440
         mov rax,[rbp+0x18]
         mov rax,[rax+0x20]
         mov rcx,[rbp+0x18]
@@ -6643,53 +6688,53 @@ cedit_document = $
         mov rcx,[rbp+0x18]
         add rcx,0x30
         mov [rcx],rax
-.L53b8:
+.L5440:
         pop rbp
         ret 0x10
-.L53bc:
+.L5444:
         push rbp
         mov rbp,rsp
         mov rcx,0x6
-.L53c7:
+.L544f:
         push qword 0x0
-        loop .L53c7
+        loop .L544f
         mov rax,[rbp+0x28]
         test rax,rax
-        jnl .L53d7
+        jnl .L545f
         xor rax,rax
-.L53d7:
+.L545f:
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x8]
         dec rcx
         cmp rax,rcx
-        jng .L53ea
+        jng .L5472
         mov rax,rcx
-.L53ea:
+.L5472:
         mov [rbp+0x28],rax
         push qword [rbp+0x28]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L512c
+        call .L51b4
         mov [rbp-0x8],rax
         push qword [rbp+0x28]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L5168
+        call .L51f0
         mov [rbp-0x10],rax
         mov qword [rbp-0x18],0x0
-.L5422:
+.L54aa:
         mov rax,[rbp-0x18]
         mov rcx,[rbp+0x20]
         cmp rax,rcx
-        jnl .L54e5
+        jnl .L556d
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jnl .L54e5
+        jnl .L556d
         push qword [rbp-0x18]
         push qword [rbp-0x8]
         mov rax,[rbp+0x18]
@@ -6697,12 +6742,12 @@ cedit_document = $
         mov rcx,0x5
         push rax
         push rcx
-        call .L51b7
+        call .L523f
         mov [rbp-0x20],rax
         mov rax,[rbp-0x20]
         mov rcx,[rbp+0x20]
         cmp rax,rcx
-        jng .L54ae
+        jng .L5536
         mov rax,[rbp+0x20]
         mov rcx,[rbp-0x18]
         sub rax,rcx
@@ -6714,18 +6759,18 @@ cedit_document = $
         mov rax,[rbp-0x28]
         mov rcx,[rbp-0x30]
         cmp rax,rcx
-        jnl .L54a6
+        jnl .L552e
         mov rax,[rbp-0x18]
         mov [rbp+0x20],rax
-        jmp .L54ae
-.L54a6:
+        jmp .L5536
+.L552e:
         mov rax,[rbp-0x20]
         mov [rbp+0x20],rax
-.L54ae:
+.L5536:
         mov rax,[rbp-0x18]
         mov rcx,[rbp+0x20]
         cmp rax,rcx
-        jnl .L54e0
+        jnl .L5568
         push qword [rbp-0x8]
         mov rax,[rbp+0x18]
         add rax,0x60
@@ -6736,9 +6781,9 @@ cedit_document = $
         mov [rbp-0x8],rax
         mov rax,[rbp-0x20]
         mov [rbp-0x18],rax
-.L54e0:
-        jmp .L5422
-.L54e5:
+.L5568:
+        jmp .L54aa
+.L556d:
         xor rax,rax
         mov rcx,[rbp+0x18]
         mov rcx,[rcx]
@@ -6752,13 +6797,13 @@ cedit_document = $
         mov rax,[rbp+0x18]
         movzx rax,byte [rax+0x80]
         test rax,rax
-        jnz .L5528
+        jnz .L55b0
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx]
         add rcx,0x24
         mov [rcx],eax
-.L5528:
+.L55b0:
         mov rax,[rbp-0x18]
         mov rcx,[rbp+0x18]
         add rcx,0x20
@@ -6774,11 +6819,11 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L52de
+        call .L5366
         mov rsp,rbp
         pop rbp
         ret 0x20
-.L556b:
+.L55f3:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -6794,7 +6839,7 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L512c
+        call .L51b4
         pop rcx
         add rcx,rax
         mov [rbp-0x20],rcx
@@ -6804,7 +6849,7 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L5168
+        call .L51f0
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x60]
         add rax,rcx
@@ -6828,11 +6873,11 @@ cedit_document = $
         call .L19b8
         push rax
         push qword [rbp-0x20]
-        call .L25f2
+        call .L263a
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L5611:
+.L5699:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -6846,49 +6891,49 @@ cedit_document = $
         setnz byte [rcx]
         movzx rax,byte [rbp-0x8]
         test rax,rax
-        jz .L564d
+        jz .L56d5
         mov rax,[rbp+0x18]
         dec rax
         mov rcx,[rbp+0x10]
         sub rax,rcx
         mov [rbp+0x10],rax
-.L564d:
+.L56d5:
         mov qword [rbp-0x10],0x0
-.L5655:
+.L56dd:
         mov rax,[rbp+0x10]
         mov rcx,[rbp+0x18]
         cmp rax,rcx
-        jl .L5670
+        jl .L56f8
         mov rax,[rbp+0x18]
         sub [rbp+0x10],rax
         inc qword [rbp-0x10]
-        jmp .L5655
-.L5670:
+        jmp .L56dd
+.L56f8:
         movzx rax,byte [rbp-0x8]
         test rax,rax
-        jz .L5685
+        jz .L570d
         mov rax,[rbp-0x10]
         neg rax
         mov [rbp-0x10],rax
-.L5685:
+.L570d:
         mov rax,[rbp-0x10]
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L5690:
+.L5718:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov rax,[rbp+0x18]
         mov rax,[rax+0x10]
         cmp rax,0xffffffffffffffff
-        jnz .L56b7
+        jnz .L573f
         mov rax,[rbp+0x18]
         mov rax,[rax+0x20]
         mov rcx,[rbp+0x18]
         add rcx,0x10
         mov [rcx],rax
-.L56b7:
+.L573f:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x10]
         mov [rbp-0x8],rax
@@ -6902,7 +6947,7 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L53bc
+        call .L5444
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         add rcx,0x10
@@ -6910,7 +6955,7 @@ cedit_document = $
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L56fb:
+.L5783:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x20]
@@ -6921,7 +6966,7 @@ cedit_document = $
         mov rcx,[rcx+0x48]
         dec rcx
         cmp rax,rcx
-        jng .L574f
+        jng .L57d7
         mov rax,[rbp+0x20]
         push rax
         push qword 0x3
@@ -6929,54 +6974,54 @@ cedit_document = $
         mov rax,[rax+0x48]
         shl rax,1
         push rax
-        call .L5611
+        call .L5699
         pop rcx
         sub rcx,rax
         test rcx,rcx
-        jnl .L5742
+        jnl .L57ca
         xor rcx,rcx
-.L5742:
+.L57ca:
         mov rax,[rbp+0x18]
         add rax,0x38
         mov [rax],rcx
-        jmp .L578a
-.L574f:
+        jmp .L5812
+.L57d7:
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x38]
         cmp rax,rcx
-        jnl .L578a
+        jnl .L5812
         mov rax,[rbp+0x20]
         push rax
         push qword 0x3
         mov rax,[rbp+0x18]
         push qword [rax+0x48]
-        call .L5611
+        call .L5699
         pop rcx
         sub rcx,rax
         test rcx,rcx
-        jnl .L577f
+        jnl .L5807
         xor rcx,rcx
-.L577f:
+.L5807:
         mov rax,[rbp+0x18]
         add rax,0x38
         mov [rax],rcx
-.L578a:
+.L5812:
         pop rbp
         ret 0x18
-.L578e:
+.L5816:
         push rbp
         mov rbp,rsp
         push qword 0x0
         dec qword [rbp+0x20]
         mov rax,[rbp+0x20]
         test rax,rax
-        jl .L57ee
+        jl .L5876
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x8]
         cmp rax,rcx
-        jnl .L57ee
+        jnl .L5876
         mov rax,[rbp+0x18]
         add rax,0x80
         mov byte [rax],0x0
@@ -6985,26 +7030,26 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L56fb
+        call .L5783
         push qword [rbp+0x20]
         push qword 0x0
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L53bc
+        call .L5444
         lea rax,[rbp-0x8]
         mov byte [rax],0x1
-        jmp .L57f5
-.L57ee:
+        jmp .L587d
+.L5876:
         lea rax,[rbp-0x8]
         mov byte [rax],0x0
-.L57f5:
+.L587d:
         movzx rax,byte [rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L5801:
+.L5889:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -7014,7 +7059,7 @@ cedit_document = $
         mov [rbp-0x8],rax
         push qword 0x12
         push qword [rbp+0x28]
-        call .L5611
+        call .L5699
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x38]
         add rax,rcx
@@ -7032,17 +7077,17 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L53bc
+        call .L5444
         mov rsp,rbp
         pop rbp
         ret 0x20
-.L5860:
+.L58e8:
         push rbp
         mov rbp,rsp
         mov rcx,0xe
-.L586b:
+.L58f3:
         push qword 0x0
-        loop .L586b
+        loop .L58f3
         mov rax,[rbp+0x20]
         add rax,0x8
         lea rcx,[rbp-0x8]
@@ -7086,7 +7131,7 @@ cedit_document = $
         push qword 0xfffffffffffffffc
         call .L175e
         test rax,rax
-        jz .L5921
+        jz .L59a9
         push qword 0x4
         mov rax,[rbp-0x28]
         mov rcx,[rbp-0x38]
@@ -7095,13 +7140,13 @@ cedit_document = $
         push qword 0xfffffffffffffffc
         call .L175e
         test rax,rax
-        jnz .L5926
-.L5921:
+        jnz .L59ae
+.L59a9:
         xor rax,rax
-        jmp .L592d
-.L5926:
+        jmp .L59b5
+.L59ae:
         mov rax,0x1
-.L592d:
+.L59b5:
         lea rcx,[rbp-0x40]
         test rax,rax
         setnz byte [rcx]
@@ -7115,7 +7160,7 @@ cedit_document = $
         mov byte [rax],0x0
         mov rax,[rbp+0x28]
         test rax,rax
-        jnz .L5adb
+        jnz .L5b63
         mov rax,[rbp+0x18]
         movzx rax,byte [rax+0x80]
         lea rcx,[rbp-0x58]
@@ -7126,14 +7171,14 @@ cedit_document = $
         push rax
         call .L0072
         test rax,rax
-        jz .L5a14
+        jz .L5a9c
         movzx rax,byte [rbp-0x40]
         test rax,rax
-        jz .L5a14
+        jz .L5a9c
         mov rax,[rbp-0x48]
         mov rcx,[rbp-0x18]
         cmp rax,rcx
-        jg .L5a14
+        jg .L5a9c
         xor rax,rax
         mov rcx,[rbp+0x20]
         mov [rcx],eax
@@ -7160,14 +7205,14 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L51f6
+        call .L527e
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L52de
-        jmp .L5acf
-.L5a14:
+        call .L5366
+        jmp .L5b57
+.L5a9c:
         mov rax,0x1
         mov rcx,[rbp+0x20]
         mov [rcx],eax
@@ -7204,29 +7249,29 @@ cedit_document = $
         mov byte [rax],0x1
         mov rax,[rbp-0x20]
         test rax,rax
-        jnl .L5a9f
+        jnl .L5b27
         xor rax,rax
-.L5a9f:
+.L5b27:
         mov [rbp-0x20],rax
         movzx rax,byte [rbp-0x58]
         test rax,rax
-        jnz .L5aba
+        jnz .L5b42
         mov rax,[rbp+0x18]
         add rax,0x80
         mov byte [rax],0x0
-.L5aba:
+.L5b42:
         push qword [rbp-0x28]
         push qword [rbp-0x20]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L5801
-.L5acf:
+        call .L5889
+.L5b57:
         lea rax,[rbp-0x50]
         mov byte [rax],0x1
-        jmp .L5d56
-.L5adb:
+        jmp .L5dde
+.L5b63:
         mov rax,[rbp-0x20]
         push rax
         mov rax,[rbp+0x20]
@@ -7235,7 +7280,7 @@ cedit_document = $
         call .L0072
         pop rcx
         cmp rcx,rax
-        jnz .L5b0d
+        jnz .L5b95
         mov rax,[rbp-0x28]
         push rax
         mov rax,[rbp+0x20]
@@ -7244,121 +7289,121 @@ cedit_document = $
         call .L0072
         pop rcx
         cmp rcx,rax
-        jz .L5b16
-.L5b0d:
+        jz .L5b9e
+.L5b95:
         mov rax,0x1
-        jmp .L5b19
-.L5b16:
+        jmp .L5ba1
+.L5b9e:
         xor rax,rax
-.L5b19:
+.L5ba1:
         lea rcx,[rbp-0x60]
         test rax,rax
         setnz byte [rcx]
         mov rax,[rbp-0x20]
         test rax,rax
-        jl .L5b5f
+        jl .L5be7
         mov rax,[rbp-0x20]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x40]
         shl rcx,byte 0x3
         cmp rax,rcx
-        jnl .L5b5f
+        jnl .L5be7
         mov rax,[rbp-0x28]
         test rax,rax
-        jl .L5b5f
+        jl .L5be7
         mov rax,[rbp-0x28]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x48]
         imul rcx,rcx,0x12
         cmp rax,rcx
-        jl .L5b68
-.L5b5f:
+        jl .L5bf0
+.L5be7:
         mov rax,0x1
-        jmp .L5b6b
-.L5b68:
+        jmp .L5bf3
+.L5bf0:
         xor rax,rax
-.L5b6b:
+.L5bf3:
         lea rcx,[rbp-0x68]
         test rax,rax
         setnz byte [rcx]
         mov rax,[rbp+0x28]
         cmp rax,0x2
-        jnz .L5b88
+        jnz .L5c10
         xor rax,rax
         mov rcx,[rbp+0x20]
         mov [rcx],eax
-.L5b88:
+.L5c10:
         movzx rax,byte [rbp-0x40]
         test rax,rax
-        jnz .L5b9f
+        jnz .L5c27
         xor rax,rax
         mov rcx,[rbp+0x20]
         add rcx,0x4
         mov [rcx],eax
-.L5b9f:
+.L5c27:
         mov rax,[rbp+0x28]
         cmp rax,0x1
-        jnz .L5be1
+        jnz .L5c69
         mov rax,[rbp-0x48]
         cmp rax,0xa
-        jl .L5be1
+        jl .L5c69
         movzx rax,byte [rbp-0x60]
         test rax,rax
-        jnz .L5bd0
+        jnz .L5c58
         mov rax,[rbp+0x20]
         add rax,0x38
         push rax
         call .L0072
         test rax,rax
-        jz .L5bd9
-.L5bd0:
+        jz .L5c61
+.L5c58:
         mov rax,0x1
-        jmp .L5bdc
-.L5bd9:
+        jmp .L5c64
+.L5c61:
         xor rax,rax
-.L5bdc:
+.L5c64:
         test rax,rax
-        jnz .L5be6
-.L5be1:
+        jnz .L5c6e
+.L5c69:
         xor rax,rax
-        jmp .L5bed
-.L5be6:
+        jmp .L5c75
+.L5c6e:
         mov rax,0x1
-.L5bed:
+.L5c75:
         test rax,rax
-        jnz .L5c49
+        jnz .L5cd1
         mov rax,[rbp+0x28]
         cmp rax,0x2
-        jnz .L5c34
+        jnz .L5cbc
         movzx rax,byte [rbp-0x60]
         test rax,rax
-        jz .L5c34
+        jz .L5cbc
         movzx rax,byte [rbp-0x40]
         test rax,rax
-        jz .L5c23
+        jz .L5cab
         mov rax,[rbp+0x20]
         add rax,0x4
         push rax
         call .L0072
         test rax,rax
-        jnz .L5c2c
-.L5c23:
+        jnz .L5cb4
+.L5cab:
         mov rax,0x1
-        jmp .L5c2f
-.L5c2c:
+        jmp .L5cb7
+.L5cb4:
         xor rax,rax
-.L5c2f:
+.L5cb7:
         test rax,rax
-        jnz .L5c39
-.L5c34:
+        jnz .L5cc1
+.L5cbc:
         xor rax,rax
-        jmp .L5c40
-.L5c39:
+        jmp .L5cc8
+.L5cc1:
         mov rax,0x1
-.L5c40:
+.L5cc8:
         test rax,rax
-        jz .L5d56
-.L5c49:
+        jz .L5dde
+.L5cd1:
         mov rax,[rbp-0x20]
         mov rcx,[rbp+0x20]
         add rcx,0x28
@@ -7382,13 +7427,13 @@ cedit_document = $
         imul rcx,rcx,0x12
         add rcx,0x24
         cmp rax,rcx
-        jng .L5ca3
+        jng .L5d2b
         mov rax,rcx
-.L5ca3:
+.L5d2b:
         cmp rax,0xffffffffffffffca
-        jnl .L5cb0
+        jnl .L5d38
         mov rax,0xffffffffffffffca
-.L5cb0:
+.L5d38:
         push rax
         mov rax,[rbp-0x20]
         mov rcx,[rbp+0x18]
@@ -7396,19 +7441,19 @@ cedit_document = $
         shl rcx,byte 0x3
         add rcx,0x18
         cmp rax,rcx
-        jng .L5ccd
+        jng .L5d55
         mov rax,rcx
-.L5ccd:
+.L5d55:
         cmp rax,0xffffffffffffffe0
-        jnl .L5cda
+        jnl .L5d62
         mov rax,0xffffffffffffffe0
-.L5cda:
+.L5d62:
         push rax
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L5801
+        call .L5889
         mov rax,[rbp-0x70]
         push rax
         mov rax,[rbp+0x18]
@@ -7425,27 +7470,27 @@ cedit_document = $
         setnz byte [rcx]
         movzx rax,byte [rbp-0x68]
         test rax,rax
-        jz .L5d29
+        jz .L5db1
         movzx rax,byte [rbp-0x50]
         test rax,rax
-        jnz .L5d2e
-.L5d29:
+        jnz .L5db6
+.L5db1:
         xor rax,rax
-        jmp .L5d35
-.L5d2e:
+        jmp .L5dbd
+.L5db6:
         mov rax,0x1
-.L5d35:
+.L5dbd:
         mov rcx,[rbp+0x20]
         add rcx,0x38
         mov [rcx],eax
         movzx rax,byte [rbp-0x50]
         test rax,rax
-        jz .L5d56
+        jz .L5dde
         xor rax,rax
         mov rcx,[rbp+0x20]
         add rcx,0x4
         mov [rcx],eax
-.L5d56:
+.L5dde:
         movzx rax,byte [rbp-0x50]
         test rax,rax
         setnz al
@@ -7453,40 +7498,40 @@ cedit_document = $
         mov rsp,rbp
         pop rbp
         ret 0x20
-.L5d6c:
+.L5df4:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov rax,[rbp+0x20]
         cmp rax,0x26
-        jnz .L5d92
+        jnz .L5e1a
         push qword 0xffffffffffffffff
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L5690
-        jmp .L5fa6
-.L5d92:
+        call .L5718
+        jmp .L602e
+.L5e1a:
         mov rax,[rbp+0x20]
         cmp rax,0x28
-        jnz .L5db2
+        jnz .L5e3a
         push qword 0x1
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L5690
-        jmp .L5fa6
-.L5db2:
+        call .L5718
+        jmp .L602e
+.L5e3a:
         mov rax,[rbp+0x20]
-        jmp .L5e37
-.L5db8:
+        jmp .L5ebf
+.L5e40:
         cmp rax,0x21
-        jnz .L5fa4
+        jnz .L602c
         movzx rax,byte [rbp+0x28]
         test rax,rax
-        jz .L5df1
+        jz .L5e79
         mov rax,[rbp+0x18]
         mov rax,[rax+0x38]
         mov rcx,[rbp+0x18]
@@ -7497,18 +7542,18 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L5690
-        jmp .L5e32
-.L5df1:
+        call .L5718
+        jmp .L5eba
+.L5e79:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x38]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x48]
         sub rax,rcx
         test rax,rax
-        jnl .L5e0c
+        jnl .L5e94
         xor rax,rax
-.L5e0c:
+.L5e94:
         mov rcx,[rbp+0x18]
         add rcx,0x38
         mov [rcx],rax
@@ -7520,16 +7565,16 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L5690
-.L5e32:
-        jmp .L5fa6
-.L5e37:
+        call .L5718
+.L5eba:
+        jmp .L602e
+.L5ebf:
         cmp rax,0x22
-        jl .L5db8
-        jg .L5ee3
+        jl .L5e40
+        jg .L5f6b
         movzx rax,byte [rbp+0x28]
         test rax,rax
-        jz .L5e97
+        jz .L5f1f
         mov rax,[rbp+0x18]
         mov rax,[rax+0x38]
         mov rcx,[rbp+0x18]
@@ -7540,9 +7585,9 @@ cedit_document = $
         mov rcx,[rcx+0x8]
         dec rcx
         cmp rax,rcx
-        jng .L5e7a
+        jng .L5f02
         mov rax,rcx
-.L5e7a:
+.L5f02:
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x28]
         sub rax,rcx
@@ -7551,9 +7596,9 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L5690
-        jmp .L5ede
-.L5e97:
+        call .L5718
+        jmp .L5f66
+.L5f1f:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x38]
         mov rcx,[rbp+0x18]
@@ -7563,9 +7608,9 @@ cedit_document = $
         mov rcx,[rcx+0x8]
         dec rcx
         cmp rax,rcx
-        jng .L5ebd
+        jng .L5f45
         mov rax,rcx
-.L5ebd:
+.L5f45:
         mov rcx,[rbp+0x18]
         add rcx,0x38
         mov [rcx],rax
@@ -7575,16 +7620,16 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L5690
-.L5ede:
-        jmp .L5fa6
-.L5ee3:
+        call .L5718
+.L5f66:
+        jmp .L602e
+.L5f6b:
         cmp rax,0x23
-        jl .L5fa4
-        jg .L5f38
+        jl .L602c
+        jg .L5fc0
         movzx rax,byte [rbp+0x28]
         test rax,rax
-        jz .L5f1b
+        jz .L5fa3
         mov rax,[rbp+0x18]
         mov rax,[rax+0x8]
         dec rax
@@ -7594,9 +7639,9 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L53bc
-        jmp .L5f36
-.L5f1b:
+        call .L5444
+        jmp .L5fbe
+.L5fa3:
         mov rax,[rbp+0x18]
         push qword [rax+0x28]
         push qword 0x140000
@@ -7604,37 +7649,37 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L53bc
-.L5f36:
-        jmp .L5fa6
-.L5f38:
+        call .L5444
+.L5fbe:
+        jmp .L602e
+.L5fc0:
         cmp rax,0x24
-        jnz .L5fa4
+        jnz .L602c
         movzx rax,byte [rbp+0x28]
         test rax,rax
-        jz .L5f5d
+        jz .L5fe5
         push qword 0x0
         push qword 0x0
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L53bc
-        jmp .L5fa2
-.L5f5d:
+        call .L5444
+        jmp .L602a
+.L5fe5:
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L556b
+        call .L55f3
         mov [rbp-0x8],rax
         mov rax,[rbp+0x18]
         mov rax,[rax+0x20]
         mov rcx,[rbp-0x8]
         cmp rax,rcx
-        jg .L5f89
+        jg .L6011
         mov qword [rbp-0x8],0x0
-.L5f89:
+.L6011:
         mov rax,[rbp+0x18]
         push qword [rax+0x28]
         push qword [rbp-0x8]
@@ -7642,39 +7687,39 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L53bc
-.L5fa2:
-        jmp .L5fa6
-.L5fa4:
-        jmp .L5fa6
-.L5fa6:
+        call .L5444
+.L602a:
+        jmp .L602e
+.L602c:
+        jmp .L602e
+.L602e:
         mov rsp,rbp
         pop rbp
         ret 0x20
-.L5fad:
+.L6035:
         push rbp
         mov rbp,rsp
         mov rcx,0x5
-.L5fb8:
+.L6040:
         push qword 0x0
-        loop .L5fb8
+        loop .L6040
         push qword [rbp+0x20]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L512c
+        call .L51b4
         mov [rbp-0x8],rax
         push qword [rbp+0x20]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L5168
+        call .L51f0
         mov [rbp-0x10],rax
         mov qword [rbp-0x18],0xffffffffffffffff
         mov qword [rbp-0x20],0x0
-.L5ff8:
+.L6080:
         mov rax,[rbp-0x20]
         push rax
         mov rax,[rbp+0x18]
@@ -7685,7 +7730,7 @@ cedit_document = $
         dec rax
         pop rcx
         cmp rcx,rax
-        jg .L605e
+        jg .L60e6
         mov rax,[rbp+0x18]
         mov rax,[rax]
         add rax,0x1068
@@ -7697,28 +7742,28 @@ cedit_document = $
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x28]
         cmp rax,rcx
-        jg .L6058
+        jg .L60e0
         mov rax,[rbp-0x28]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jg .L6058
+        jg .L60e0
         mov rax,[rbp-0x20]
         mov [rbp-0x18],rax
-.L6058:
+.L60e0:
         inc qword [rbp-0x20]
-        jmp .L5ff8
-.L605e:
+        jmp .L6080
+.L60e6:
         mov rax,[rbp-0x18]
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L6069:
+.L60f1:
         push rbp
         mov rbp,rsp
         mov rcx,0x7
-.L6074:
+.L60fc:
         push qword 0x0
-        loop .L6074
+        loop .L60fc
         mov qword [rbp-0x8],0x0
         mov rax,[rbp+0x18]
         mov rax,[rax]
@@ -7732,7 +7777,7 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L5fad
+        call .L6035
         test rax,rax
         setnl al
         and rax,0x1
@@ -7748,13 +7793,13 @@ cedit_document = $
         setnz byte [rcx]
         movzx rax,byte [rbp-0x18]
         test rax,rax
-        jz .L6184
+        jz .L620c
         mov qword [rbp-0x20],0x0
-.L60ee:
+.L6176:
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jnl .L6121
+        jnl .L61a9
         mov rax,[rbp+0x18]
         mov rax,[rax]
         add rax,0x1068
@@ -7763,13 +7808,13 @@ cedit_document = $
         push rax
         call .L0072
         test rax,rax
-        jl .L6121
+        jl .L61a9
         inc qword [rbp-0x20]
-        jmp .L60ee
-.L6121:
+        jmp .L6176
+.L61a9:
         mov rax,[rbp-0x20]
         cmp rax,0x20
-        jnl .L6177
+        jnl .L61ff
         mov rax,[rbp+0x18]
         mov rax,[rax]
         add rax,0x20
@@ -7784,27 +7829,27 @@ cedit_document = $
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jnz .L6175
+        jnz .L61fd
         mov rax,[rbp-0x10]
         inc rax
         mov rcx,[rbp+0x18]
         mov rcx,[rcx]
         add rcx,0x30
         mov [rcx],eax
-.L6175:
-        jmp .L617f
-.L6177:
+.L61fd:
+        jmp .L6207
+.L61ff:
         mov qword [rbp-0x8],0xffffffffffffffff
-.L617f:
-        jmp .L6271
-.L6184:
+.L6207:
+        jmp .L62f9
+.L620c:
         mov rax,[rbp+0x18]
         push qword [rax+0x28]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L512c
+        call .L51b4
         mov [rbp-0x28],rax
         mov rax,[rbp+0x18]
         push qword [rax+0x28]
@@ -7812,15 +7857,15 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L5168
+        call .L51f0
         mov [rbp-0x30],rax
         mov qword [rbp-0x20],0x0
-.L61c0:
+.L6248:
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x10]
         dec rcx
         cmp rax,rcx
-        jg .L622e
+        jg .L62b6
         mov rax,[rbp+0x18]
         mov rax,[rax]
         add rax,0x1068
@@ -7832,11 +7877,11 @@ cedit_document = $
         mov rax,[rbp-0x28]
         mov rcx,[rbp-0x38]
         cmp rax,rcx
-        jg .L6228
+        jg .L62b0
         mov rax,[rbp-0x38]
         mov rcx,[rbp-0x30]
         cmp rax,rcx
-        jg .L6228
+        jg .L62b0
         mov rax,0xffffffffffffffff
         mov rcx,[rbp+0x18]
         mov rcx,[rcx]
@@ -7844,13 +7889,13 @@ cedit_document = $
         mov rdx,[rbp-0x20]
         lea rcx,[rcx+rdx*4]
         mov [rcx],eax
-.L6228:
+.L62b0:
         inc qword [rbp-0x20]
-        jmp .L61c0
-.L622e:
+        jmp .L6248
+.L62b6:
         mov rax,[rbp-0x10]
         test rax,rax
-        jng .L6260
+        jng .L62e8
         mov rax,[rbp+0x18]
         mov rax,[rax]
         add rax,0x1068
@@ -7860,21 +7905,21 @@ cedit_document = $
         push rax
         call .L0072
         test rax,rax
-        jnl .L6260
+        jnl .L62e8
         dec qword [rbp-0x10]
-        jmp .L622e
-.L6260:
+        jmp .L62b6
+.L62e8:
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx]
         add rcx,0x30
         mov [rcx],eax
-.L6271:
+.L62f9:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L627c:
+.L6304:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -7885,7 +7930,7 @@ cedit_document = $
         mov qword [rax],0xffffffffffffffff
         mov qword [rbp-0x8],0xffffffffffffffff
         mov qword [rbp-0x10],0x0
-.L62a3:
+.L632b:
         mov rax,[rbp-0x10]
         push rax
         mov rax,[rbp+0x18]
@@ -7896,7 +7941,7 @@ cedit_document = $
         dec rax
         pop rcx
         cmp rcx,rax
-        jg .L63b6
+        jg .L643e
         mov rax,[rbp+0x18]
         mov rax,[rax]
         add rax,0x1068
@@ -7907,7 +7952,7 @@ cedit_document = $
         mov [rbp-0x18],rax
         mov rax,[rbp-0x18]
         test rax,rax
-        jl .L63ad
+        jl .L6435
         push qword [rbp-0x18]
         mov rax,[rbp+0x18]
         add rax,0x50
@@ -7918,77 +7963,77 @@ cedit_document = $
         mov [rbp-0x20],rax
         movzx rax,byte [rbp+0x30]
         test rax,rax
-        jz .L6351
+        jz .L63d9
         mov rax,[rbp-0x20]
         mov rcx,[rbp+0x28]
         mov rcx,[rcx]
         cmp rax,rcx
-        jl .L6351
+        jl .L63d9
         mov rax,[rbp-0x8]
         cmp rax,0xffffffffffffffff
-        jz .L6340
+        jz .L63c8
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x8]
         cmp rax,rcx
-        jnl .L6349
-.L6340:
+        jnl .L63d1
+.L63c8:
         mov rax,0x1
-        jmp .L634c
-.L6349:
+        jmp .L63d4
+.L63d1:
         xor rax,rax
-.L634c:
+.L63d4:
         test rax,rax
-        jnz .L6356
-.L6351:
+        jnz .L63de
+.L63d9:
         xor rax,rax
-        jmp .L635d
-.L6356:
+        jmp .L63e5
+.L63de:
         mov rax,0x1
-.L635d:
+.L63e5:
         test rax,rax
-        jnz .L639a
+        jnz .L6422
         movzx rax,byte [rbp+0x30]
         test rax,rax
-        jnz .L6389
+        jnz .L6411
         mov rax,[rbp-0x20]
         mov rcx,[rbp+0x28]
         mov rcx,[rcx]
         cmp rax,rcx
-        jg .L6389
+        jg .L6411
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x8]
         cmp rax,rcx
-        jg .L638e
-.L6389:
+        jg .L6416
+.L6411:
         xor rax,rax
-        jmp .L6395
-.L638e:
+        jmp .L641d
+.L6416:
         mov rax,0x1
-.L6395:
+.L641d:
         test rax,rax
-        jz .L63ad
-.L639a:
+        jz .L6435
+.L6422:
         mov rax,[rbp-0x20]
         mov [rbp-0x8],rax
         mov rax,[rbp-0x18]
         mov rcx,[rbp+0x20]
         mov [rcx],rax
-.L63ad:
+.L6435:
         inc qword [rbp-0x10]
-        jmp .L62a3
-.L63b6:
+        jmp .L632b
+.L643e:
         mov rax,[rbp+0x20]
         mov rax,[rax]
         test rax,rax
-        jl .L63cd
+        jl .L6455
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x28]
         mov [rcx],rax
-.L63cd:
+.L6455:
         mov rsp,rbp
         pop rbp
         ret 0x28
-.L63d4:
+.L645c:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -7998,12 +8043,12 @@ cedit_document = $
         mov [rbp-0x8],rax
         movzx rax,byte [rbp+0x20]
         test rax,rax
-        jz .L63f8
+        jz .L6480
         inc qword [rbp-0x8]
-        jmp .L63fc
-.L63f8:
+        jmp .L6484
+.L6480:
         dec qword [rbp-0x8]
-.L63fc:
+.L6484:
         movzx rax,byte [rbp+0x20]
         push rax
         lea rax,[rbp-0x8]
@@ -8014,21 +8059,21 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L627c
+        call .L6304
         mov rax,[rbp-0x10]
         cmp rax,0xffffffffffffffff
-        jnz .L6467
+        jnz .L64ef
         movzx rax,byte [rbp+0x20]
         test rax,rax
-        jz .L6439
+        jz .L64c1
         mov qword [rbp-0x8],0x0
-        jmp .L6448
-.L6439:
+        jmp .L64d0
+.L64c1:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x8]
         dec rax
         mov [rbp-0x8],rax
-.L6448:
+.L64d0:
         movzx rax,byte [rbp+0x20]
         push rax
         lea rax,[rbp-0x8]
@@ -8039,11 +8084,11 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L627c
-.L6467:
+        call .L6304
+.L64ef:
         mov rax,[rbp-0x10]
         cmp rax,0xffffffffffffffff
-        jz .L64cd
+        jz .L6555
         mov rax,[rbp-0x8]
         inc rax
         push rax
@@ -8051,9 +8096,9 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L578e
+        call .L5816
         test rax,rax
-        jz .L64cd
+        jz .L6555
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx]
@@ -8068,17 +8113,17 @@ cedit_document = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L51f6
+        call .L527e
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L52de
-.L64cd:
+        call .L5366
+.L6555:
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L64d4:
+.L655c:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -8090,64 +8135,64 @@ cedit_document = $
         push qword [rbp+0x20]
         call .L00b8
         mov [rbp-0x18],rax
-.L64f9:
+.L6581:
         movzx rax,byte [rbp-0x10]
         test rax,rax
-        jz .L6575
+        jz .L65fd
         mov rax,[rbp-0x18]
         test rax,rax
-        jz .L6575
+        jz .L65fd
         mov rax,[rbp-0x18]
         cmp rax,0x30
-        jl .L652c
+        jl .L65b4
         mov rax,[rbp-0x18]
         cmp rax,0x39
-        jg .L652c
+        jg .L65b4
         mov rax,[rbp-0x8]
         cmp rax,0x50000
-        jng .L6531
-.L652c:
+        jng .L65b9
+.L65b4:
         xor rax,rax
-        jmp .L6538
-.L6531:
+        jmp .L65c0
+.L65b9:
         mov rax,0x1
-.L6538:
+.L65c0:
         lea rcx,[rbp-0x10]
         test rax,rax
         setnz byte [rcx]
         movzx rax,byte [rbp-0x10]
         test rax,rax
-        jz .L6563
+        jz .L65eb
         mov rax,[rbp-0x8]
         imul rax,rax,0xa
         mov rcx,[rbp-0x18]
         add rax,rcx
         sub rax,0x30
         mov [rbp-0x8],rax
-.L6563:
+.L65eb:
         inc qword [rbp+0x20]
         push qword [rbp+0x20]
         call .L00b8
         mov [rbp-0x18],rax
-        jmp .L64f9
-.L6575:
+        jmp .L6581
+.L65fd:
         movzx rax,byte [rbp-0x10]
         test rax,rax
-        jz .L6596
+        jz .L661e
         push qword [rbp-0x8]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L578e
+        call .L5816
         test rax,rax
-        jnz .L659b
-.L6596:
+        jnz .L6623
+.L661e:
         xor rax,rax
-        jmp .L65a2
-.L659b:
+        jmp .L662a
+.L6623:
         mov rax,0x1
-.L65a2:
+.L662a:
         mov rsp,rbp
         pop rbp
         ret 0x18
@@ -8164,9 +8209,9 @@ cedit_navigate = $
         mov [rbp+0x30],r8
         mov [rbp+0x38],r9
         mov rcx,0x13
-.L65d4:
+.L665c:
         push qword 0x0
-        loop .L65d4
+        loop .L665c
         mov qword [rbp-0x8],0x0
         mov rax,[rbp+0x10]
         mov [rbp-0x90],rax
@@ -8196,12 +8241,12 @@ cedit_navigate = $
         mov [rcx],rax
         mov rax,[rbp+0x18]
         test rax,rax
-        jnz .L6657
+        jnz .L66df
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x10]
         add rcx,0x40
         mov [rcx],rax
-.L6657:
+.L66df:
         mov rax,[rbp+0x10]
         add rax,0x40
         lea rcx,[rbp-0x98]
@@ -8213,7 +8258,7 @@ cedit_navigate = $
         mov [rcx],rax
         mov rax,[rbp+0x18]
         test rax,rax
-        jnz .L6710
+        jnz .L6798
         lea rax,[rbp-0x40]
         mov rcx,0x7
         push rax
@@ -8247,8 +8292,8 @@ cedit_navigate = $
         mov rcx,[rbp-0x98]
         add rcx,0x14
         mov [rcx],eax
-        jmp .L6a25
-.L6710:
+        jmp .L6aad
+.L6798:
         mov rax,[rbp-0x98]
         add rax,0x8
         push rax
@@ -8261,25 +8306,25 @@ cedit_navigate = $
         mov [rcx],rax
         mov rax,[rbp+0x18]
         cmp rax,0x2
-        jnz .L6767
+        jnz .L67ef
         push qword [rbp+0x20]
         lea rax,[rbp-0x90]
         mov rcx,0xb
         push rax
         push rcx
-        call .L512c
+        call .L51b4
         mov [rbp-0x8],rax
-        jmp .L6a25
-.L6767:
+        jmp .L6aad
+.L67ef:
         mov rax,[rbp+0x18]
         cmp rax,0x8
-        jnz .L67a6
+        jnz .L682e
         push qword [rbp+0x20]
         lea rax,[rbp-0x90]
         mov rcx,0xb
         push rax
         push rcx
-        call .L5fad
+        call .L6035
         test rax,rax
         setnl al
         and rax,0x1
@@ -8287,8 +8332,8 @@ cedit_navigate = $
         setnz al
         and rax,0x1
         mov [rbp-0x8],rax
-        jmp .L6a25
-.L67a6:
+        jmp .L6aad
+.L682e:
         mov rax,[rbp+0x10]
         add rax,0x2c
         push rax
@@ -8325,19 +8370,19 @@ cedit_navigate = $
         setnz byte [rcx]
         mov rax,[rbp+0x18]
         cmp rax,0x1
-        jz .L6838
+        jz .L68c0
         mov rax,[rbp+0x18]
         cmp rax,0x5
-        jnz .L68ac
-.L6838:
+        jnz .L6934
+.L68c0:
         lea rax,[rbp-0x90]
         mov rcx,0xb
         push rax
         push rcx
-        call .L51f6
+        call .L527e
         mov rax,[rbp+0x18]
         cmp rax,0x5
-        jnz .L687f
+        jnz .L6907
         xor rax,rax
         mov rcx,[rbp+0x10]
         add rcx,0x3b
@@ -8348,22 +8393,22 @@ cedit_navigate = $
         mov rcx,0xb
         push rax
         push rcx
-        call .L56fb
-.L687f:
+        call .L5783
+.L6907:
         mov rax,[rbp+0x10]
         add rax,0x3b
         push rax
         call .L00b8
         test rax,rax
-        jnz .L68a7
+        jnz .L692f
         lea rax,[rbp-0x90]
         mov rcx,0xb
         push rax
         push rcx
-        call .L52de
-.L68a7:
-        jmp .L69c7
-.L68ac:
+        call .L5366
+.L692f:
+        jmp .L6a4f
+.L6934:
         mov rax,[rbp-0x98]
         add rax,0x10
         push rax
@@ -8378,46 +8423,46 @@ cedit_navigate = $
         mov [rcx],rax
         mov rax,[rbp+0x18]
         cmp rax,0x3
-        jnz .L690a
+        jnz .L6992
         push qword [rbp+0x28]
         push qword [rbp+0x20]
         lea rax,[rbp-0x90]
         mov rcx,0xb
         push rax
         push rcx
-        call .L5860
+        call .L58e8
         mov [rbp-0x8],rax
-        jmp .L69c7
-.L690a:
+        jmp .L6a4f
+.L6992:
         mov rax,[rbp+0x18]
         cmp rax,0x4
-        jnz .L693f
+        jnz .L69c7
         push qword [rbp+0x20]
         lea rax,[rbp-0x90]
         mov rcx,0xb
         push rax
         push rcx
-        call .L64d4
+        call .L655c
         test rax,rax
         setnz al
         and rax,0x1
         mov [rbp-0x8],rax
-        jmp .L69c7
-.L693f:
+        jmp .L6a4f
+.L69c7:
         mov rax,[rbp+0x18]
         cmp rax,0x6
-        jnz .L6964
+        jnz .L69ec
         lea rax,[rbp-0x90]
         mov rcx,0xb
         push rax
         push rcx
-        call .L6069
+        call .L60f1
         mov [rbp-0x8],rax
-        jmp .L69c7
-.L6964:
+        jmp .L6a4f
+.L69ec:
         mov rax,[rbp+0x18]
         cmp rax,0x7
-        jnz .L6998
+        jnz .L6a20
         mov rax,[rbp+0x30]
         and rax,0x3
         test rax,rax
@@ -8428,9 +8473,9 @@ cedit_navigate = $
         mov rcx,0xb
         push rax
         push rcx
-        call .L63d4
-        jmp .L69c7
-.L6998:
+        call .L645c
+        jmp .L6a4f
+.L6a20:
         mov rax,[rbp+0x30]
         sar rax,byte 0x2
         and rax,0x3
@@ -8443,8 +8488,8 @@ cedit_navigate = $
         mov rcx,0xb
         push rax
         push rcx
-        call .L5d6c
-.L69c7:
+        call .L5df4
+.L6a4f:
         lea rax,[rbp-0x68]
         mov rax,[rax]
         mov rcx,[rbp-0x98]
@@ -8470,32 +8515,32 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         add rcx,0x28
         mov [rcx],eax
-.L6a25:
+.L6aad:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x30
-.L6a30:
+.L6ab8:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov qword [rbp-0x8],0x0
-.L6a3e:
+.L6ac6:
         mov rax,[rbp-0x8]
         cmp rax,0x7f
-        jg .L6a61
+        jg .L6ae9
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x10]
         mov rdx,[rbp-0x8]
         lea rcx,[rcx+rdx*8]
         mov [rcx],rax
         inc qword [rbp-0x8]
-        jmp .L6a3e
-.L6a61:
+        jmp .L6ac6
+.L6ae9:
         mov rsp,rbp
         pop rbp
         ret 0x8
-.L6a68:
+.L6af0:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x20]
@@ -8564,18 +8609,18 @@ cedit_navigate = $
         inc qword [rax]
         pop rbp
         ret 0x50
-.L6b58:
+.L6be0:
         push rbp
         mov rbp,rsp
         push qword 0x0
         push qword 0x0
         push qword [rbp+0x10]
-        call .L6a30
+        call .L6ab8
         mov qword [rbp-0x8],0x410
-.L6b70:
+.L6bf8:
         mov rax,[rbp-0x8]
         cmp rax,0x43f
-        jg .L6b9c
+        jg .L6c24
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x10]
         mov rdx,[rbp-0x8]
@@ -8583,13 +8628,13 @@ cedit_navigate = $
         lea rcx,[rcx+rdx*8]
         mov [rcx],rax
         inc qword [rbp-0x8]
-        jmp .L6b70
-.L6b9c:
+        jmp .L6bf8
+.L6c24:
         mov qword [rbp-0x8],0x440
-.L6ba4:
+.L6c2c:
         mov rax,[rbp-0x8]
         cmp rax,0x44f
-        jg .L6bd0
+        jg .L6c58
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x10]
         mov rdx,[rbp-0x8]
@@ -8597,8 +8642,8 @@ cedit_navigate = $
         lea rcx,[rcx+rdx*8]
         mov [rcx],rax
         inc qword [rbp-0x8]
-        jmp .L6ba4
-.L6bd0:
+        jmp .L6c2c
+.L6c58:
         mov qword [rbp-0x10],0xb0
         push qword 0x2556
         push qword 0x2562
@@ -8611,7 +8656,7 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         push qword 0x2510
         push qword 0x255b
         push qword 0x255c
@@ -8623,7 +8668,7 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         push qword 0x255f
         push qword 0x255e
         push qword 0x253c
@@ -8635,7 +8680,7 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         push qword 0x2567
         push qword 0x256c
         push qword 0x2550
@@ -8647,7 +8692,7 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         push qword 0x256b
         push qword 0x2553
         push qword 0x2552
@@ -8659,7 +8704,7 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         push qword 0x2580
         push qword 0x2590
         push qword 0x258c
@@ -8671,7 +8716,7 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         mov qword [rbp-0x10],0xf0
         push qword 0x45e
         push qword 0x40e
@@ -8684,7 +8729,7 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         push qword 0xa0
         push qword 0x25a0
         push qword 0xa4
@@ -8696,22 +8741,22 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         mov rsp,rbp
         pop rbp
         ret 0x8
-.L6d8f:
+.L6e17:
         push rbp
         mov rbp,rsp
         push qword 0x0
         push qword 0x0
         push qword [rbp+0x10]
-        call .L6a30
+        call .L6ab8
         mov qword [rbp-0x8],0x410
-.L6da7:
+.L6e2f:
         mov rax,[rbp-0x8]
         cmp rax,0x44f
-        jg .L6dd3
+        jg .L6e5b
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x10]
         mov rdx,[rbp-0x8]
@@ -8719,8 +8764,8 @@ cedit_navigate = $
         lea rcx,[rcx+rdx*8]
         mov [rcx],rax
         inc qword [rbp-0x8]
-        jmp .L6da7
-.L6dd3:
+        jmp .L6e2f
+.L6e5b:
         mov qword [rbp-0x10],0x80
         push qword 0x2021
         push qword 0x2020
@@ -8733,7 +8778,7 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         push qword 0x40f
         push qword 0x40b
         push qword 0x40c
@@ -8745,7 +8790,7 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         push qword 0x2014
         push qword 0x2013
         push qword 0x2022
@@ -8757,7 +8802,7 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         push qword 0x45f
         push qword 0x45b
         push qword 0x45c
@@ -8769,7 +8814,7 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         push qword 0xa7
         push qword 0xa6
         push qword 0x490
@@ -8781,7 +8826,7 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         push qword 0x407
         push qword 0xae
         push qword 0xad
@@ -8793,7 +8838,7 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         push qword 0xb7
         push qword 0xb6
         push qword 0xb5
@@ -8805,7 +8850,7 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         push qword 0x457
         push qword 0x455
         push qword 0x405
@@ -8817,18 +8862,18 @@ cedit_navigate = $
         lea rax,[rbp-0x10]
         push rax
         push qword [rbp+0x10]
-        call .L6a68
+        call .L6af0
         mov rsp,rbp
         pop rbp
         ret 0x8
-.L6f87:
+.L700f:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov rax,[rbp+0x18]
         mov rax,[rax+0x10]
         test rax,rax
-        jng .L6fcc
+        jng .L7054
         mov rax,[rbp+0x18]
         mov rax,[rax]
         mov rcx,[rbp+0x18]
@@ -8843,23 +8888,23 @@ cedit_navigate = $
         mov rax,[rbp+0x18]
         add rax,0x10
         dec qword [rax]
-        jmp .L6fd3
-.L6fcc:
+        jmp .L705b
+.L7054:
         lea rax,[rbp-0x8]
         mov byte [rax],0x0
-.L6fd3:
+.L705b:
         movzx rax,byte [rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L6fdf:
+.L7067:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov rax,[rbp+0x18]
         mov rax,[rax+0x10]
         test rax,rax
-        jng .L700e
+        jng .L7096
         mov rax,[rbp+0x18]
         mov rax,[rax]
         mov rcx,[rbp+0x18]
@@ -8868,16 +8913,16 @@ cedit_navigate = $
         lea rcx,[rbp-0x8]
         mov al,[rax]
         mov [rcx],al
-        jmp .L7015
-.L700e:
+        jmp .L709d
+.L7096:
         lea rax,[rbp-0x8]
         mov byte [rax],0x0
-.L7015:
+.L709d:
         movzx rax,byte [rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L7021:
+.L70a9:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -8888,69 +8933,69 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L6f87
+        call .L700f
         lea rcx,[rbp-0x8]
         mov [rcx],al
         movzx rax,byte [rbp-0x8]
         cmp rax,0x7f
-        jg .L705a
+        jg .L70e2
         mov qword [rbp-0x10],0x0
-        jmp .L70da
-.L705a:
+        jmp .L7162
+.L70e2:
         movzx rax,byte [rbp-0x8]
         cmp rax,0xc0
-        jl .L7082
+        jl .L710a
         movzx rax,byte [rbp-0x8]
         cmp rax,0xdf
-        jg .L7082
+        jg .L710a
         sub byte [rbp-0x8],0xc0
         mov qword [rbp-0x10],0x1
-        jmp .L70da
-.L7082:
+        jmp .L7162
+.L710a:
         movzx rax,byte [rbp-0x8]
         cmp rax,0xe0
-        jl .L70aa
+        jl .L7132
         movzx rax,byte [rbp-0x8]
         cmp rax,0xef
-        jg .L70aa
+        jg .L7132
         sub byte [rbp-0x8],0xe0
         mov qword [rbp-0x10],0x2
-        jmp .L70da
-.L70aa:
+        jmp .L7162
+.L7132:
         movzx rax,byte [rbp-0x8]
         cmp rax,0xf0
-        jl .L70d2
+        jl .L715a
         movzx rax,byte [rbp-0x8]
         cmp rax,0xf4
-        jg .L70d2
+        jg .L715a
         sub byte [rbp-0x8],0xf0
         mov qword [rbp-0x10],0x3
-        jmp .L70da
-.L70d2:
+        jmp .L7162
+.L715a:
         mov qword [rbp-0x10],0xffffffffffffffff
-.L70da:
+.L7162:
         mov rax,[rbp-0x10]
         mov [rbp-0x18],rax
         movzx rax,byte [rbp-0x8]
         mov [rbp-0x20],rax
-.L70eb:
+.L7173:
         mov rax,[rbp-0x10]
         test rax,rax
-        jng .L715a
+        jng .L71e2
         dec qword [rbp-0x10]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L6fdf
+        call .L7067
         lea rcx,[rbp-0x8]
         mov [rcx],al
         movzx rax,byte [rbp-0x8]
         cmp rax,0x80
-        jl .L7150
+        jl .L71d8
         movzx rax,byte [rbp-0x8]
         cmp rax,0xbf
-        jg .L7150
+        jg .L71d8
         mov rax,[rbp-0x20]
         shl rax,byte 0x6
         push rax
@@ -8958,87 +9003,87 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L6f87
+        call .L700f
         pop rcx
         add rcx,rax
         sub rcx,0x80
         mov [rbp-0x20],rcx
-        jmp .L7158
-.L7150:
+        jmp .L71e0
+.L71d8:
         mov qword [rbp-0x10],0xffffffffffffffff
-.L7158:
-        jmp .L70eb
-.L715a:
+.L71e0:
+        jmp .L7173
+.L71e2:
         mov rax,[rbp-0x10]
         cmp rax,0xffffffffffffffff
-        jz .L7216
+        jz .L729e
         mov rax,[rbp-0x18]
         cmp rax,0x1
-        jnz .L717e
+        jnz .L7206
         mov rax,[rbp-0x20]
         cmp rax,0x80
-        jl .L7183
-.L717e:
+        jl .L720b
+.L7206:
         xor rax,rax
-        jmp .L718a
-.L7183:
+        jmp .L7212
+.L720b:
         mov rax,0x1
-.L718a:
+.L7212:
         test rax,rax
-        jnz .L7216
+        jnz .L729e
         mov rax,[rbp-0x18]
         cmp rax,0x2
-        jnz .L71a9
+        jnz .L7231
         mov rax,[rbp-0x20]
         cmp rax,0x800
-        jl .L71ae
-.L71a9:
+        jl .L7236
+.L7231:
         xor rax,rax
-        jmp .L71b5
-.L71ae:
+        jmp .L723d
+.L7236:
         mov rax,0x1
-.L71b5:
+.L723d:
         test rax,rax
-        jnz .L7216
+        jnz .L729e
         mov rax,[rbp-0x18]
         cmp rax,0x3
-        jnz .L71d0
+        jnz .L7258
         mov rax,[rbp-0x20]
         cmp rax,0x10000
-        jl .L71d5
-.L71d0:
+        jl .L725d
+.L7258:
         xor rax,rax
-        jmp .L71dc
-.L71d5:
+        jmp .L7264
+.L725d:
         mov rax,0x1
-.L71dc:
+.L7264:
         test rax,rax
-        jnz .L7216
+        jnz .L729e
         mov rax,[rbp-0x20]
         cmp rax,0xd800
-        jl .L71f9
+        jl .L7281
         mov rax,[rbp-0x20]
         cmp rax,0xdfff
-        jng .L71fe
-.L71f9:
+        jng .L7286
+.L7281:
         xor rax,rax
-        jmp .L7205
-.L71fe:
+        jmp .L728d
+.L7286:
         mov rax,0x1
-.L7205:
+.L728d:
         test rax,rax
-        jnz .L7216
+        jnz .L729e
         mov rax,[rbp-0x20]
         cmp rax,0x10ffff
-        jng .L721e
-.L7216:
+        jng .L72a6
+.L729e:
         mov qword [rbp-0x20],0xffffffffffffffff
-.L721e:
+.L72a6:
         mov rax,[rbp-0x20]
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L7229:
+.L72b1:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x20]
@@ -9047,14 +9092,14 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L6f87
+        call .L700f
         pop rcx
         lea rcx,[rcx+rax*8]
         mov rcx,[rcx]
         mov rax,rcx
         pop rbp
         ret 0x18
-.L7250:
+.L72d8:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x20]
@@ -9063,20 +9108,20 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L6f87
+        call .L700f
         pop rcx
         lea rcx,[rcx+rax*8]
         mov rcx,[rcx]
         mov rax,rcx
         pop rbp
         ret 0x18
-.L7277:
+.L72ff:
         push rbp
         mov rbp,rsp
         mov rcx,0xb
-.L7282:
+.L730a:
         push qword 0x0
-        loop .L7282
+        loop .L730a
         mov rax,[rbp+0x18]
         mov rax,[rax+0x8]
         mov [rbp-0x8],rax
@@ -9085,26 +9130,26 @@ cedit_navigate = $
         mov [rbp-0x10],rax
         lea rax,[rbp-0x18]
         mov byte [rax],0x1
-.L72a5:
+.L732d:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x10]
         test rax,rax
-        jng .L72da
+        jng .L7362
         movzx rax,byte [rbp-0x18]
         test rax,rax
-        jz .L72da
+        jz .L7362
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L6f87
+        call .L700f
         cmp rax,0x7f
-        jng .L72d8
+        jng .L7360
         lea rax,[rbp-0x18]
         mov byte [rax],0x0
-.L72d8:
-        jmp .L72a5
-.L72da:
+.L7360:
+        jmp .L732d
+.L7362:
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x18]
         add rcx,0x10
@@ -9115,15 +9160,15 @@ cedit_navigate = $
         mov [rcx],rax
         movzx rax,byte [rbp-0x18]
         test rax,rax
-        jz .L730f
+        jz .L7397
         mov qword [rbp-0x20],0x2
-        jmp .L750a
-.L730f:
+        jmp .L7592
+.L7397:
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L7021
+        call .L70a9
         cmp rax,0xfeff
         setz al
         and rax,0x1
@@ -9140,39 +9185,39 @@ cedit_navigate = $
         mov rcx,[rbp+0x18]
         add rcx,0x8
         mov [rcx],rax
-.L735a:
+.L73e2:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x10]
         test rax,rax
-        jng .L738f
+        jng .L7417
         movzx rax,byte [rbp-0x18]
         test rax,rax
-        jz .L738f
+        jz .L7417
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L7021
+        call .L70a9
         cmp rax,0xffffffffffffffff
-        jnz .L738d
+        jnz .L7415
         lea rax,[rbp-0x18]
         mov byte [rax],0x0
-.L738d:
-        jmp .L735a
-.L738f:
+.L7415:
+        jmp .L73e2
+.L7417:
         movzx rax,byte [rbp-0x18]
         test rax,rax
-        jz .L73ba
+        jz .L7442
         movzx rax,byte [rbp-0x28]
         test rax,rax
-        jz .L73ad
+        jz .L7435
         mov qword [rbp-0x20],0x3
-        jmp .L73b5
-.L73ad:
+        jmp .L743d
+.L7435:
         mov qword [rbp-0x20],0x2
-.L73b5:
-        jmp .L74ec
-.L73ba:
+.L743d:
+        jmp .L7574
+.L7442:
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x18]
         add rcx,0x10
@@ -9188,81 +9233,81 @@ cedit_navigate = $
         mov byte [rax],0x0
         lea rax,[rbp-0x50]
         mov byte [rax],0x1
-.L73fe:
+.L7486:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x10]
         test rax,rax
-        jng .L74af
+        jng .L7537
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L6f87
+        call .L700f
         lea rcx,[rbp-0x58]
         mov [rcx],al
         movzx rax,byte [rbp-0x58]
         cmp rax,0x98
-        jnz .L7438
+        jnz .L74c0
         lea rax,[rbp-0x50]
         mov byte [rax],0x0
-.L7438:
+.L74c0:
         movzx rax,byte [rbp-0x58]
         cmp rax,0xe0
-        jl .L7449
+        jl .L74d1
         inc qword [rbp-0x40]
-.L7449:
+.L74d1:
         movzx rax,byte [rbp-0x58]
         cmp rax,0xc0
-        jl .L7463
+        jl .L74eb
         movzx rax,byte [rbp-0x58]
         cmp rax,0xe0
-        jl .L7468
-.L7463:
+        jl .L74f0
+.L74eb:
         xor rax,rax
-        jmp .L746f
-.L7468:
+        jmp .L74f7
+.L74f0:
         mov rax,0x1
-.L746f:
+.L74f7:
         test rax,rax
-        jnz .L7481
+        jnz .L7509
         movzx rax,byte [rbp-0x58]
         cmp rax,0xf1
-        jng .L7488
-.L7481:
+        jng .L7510
+.L7509:
         lea rax,[rbp-0x48]
         mov byte [rax],0x1
-.L7488:
+.L7510:
         movzx rax,byte [rbp-0x58]
         cmp rax,0x7f
-        jng .L74aa
+        jng .L7532
         movzx rax,byte [rbp-0x58]
         cmp rax,0xc0
-        jl .L74a6
+        jl .L752e
         inc qword [rbp-0x38]
-        jmp .L74aa
-.L74a6:
+        jmp .L7532
+.L752e:
         inc qword [rbp-0x30]
-.L74aa:
-        jmp .L73fe
-.L74af:
+.L7532:
+        jmp .L7486
+.L7537:
         movzx rax,byte [rbp-0x50]
         test rax,rax
-        jz .L74e4
+        jz .L756c
         movzx rax,byte [rbp-0x48]
         test rax,rax
-        jz .L74e4
+        jz .L756c
         mov rax,[rbp-0x40]
         cmp rax,0x2
-        jl .L74e4
+        jl .L756c
         mov rax,[rbp-0x38]
         mov rcx,[rbp-0x30]
         cmp rax,rcx
-        jng .L74e4
+        jng .L756c
         mov qword [rbp-0x20],0x1
-        jmp .L74ec
-.L74e4:
+        jmp .L7574
+.L756c:
         mov qword [rbp-0x20],0x0
-.L74ec:
+.L7574:
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x18]
         add rcx,0x10
@@ -9271,12 +9316,12 @@ cedit_navigate = $
         mov rcx,[rbp+0x18]
         add rcx,0x8
         mov [rcx],rax
-.L750a:
+.L7592:
         mov rax,[rbp-0x20]
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L7515:
+.L759d:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -9290,43 +9335,43 @@ cedit_navigate = $
         mov rax,[rbp+0x18]
         mov rax,[rax+0x10]
         mov [rbp-0x18],rax
-.L7541:
+.L75c9:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x10]
         test rax,rax
-        jng .L75b2
+        jng .L763a
         mov rax,[rbp-0x8]
         cmp rax,0xffffffffffffffff
-        jnz .L75b2
+        jnz .L763a
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L6f87
+        call .L700f
         mov [rbp-0x20],rax
         mov rax,[rbp-0x20]
         cmp rax,0xa
-        jnz .L757f
+        jnz .L7607
         mov qword [rbp-0x8],0x1
-        jmp .L75b0
-.L757f:
+        jmp .L7638
+.L7607:
         mov rax,[rbp-0x20]
         cmp rax,0xd
-        jnz .L75b0
+        jnz .L7638
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L6f87
+        call .L700f
         cmp rax,0xa
-        jnz .L75a8
+        jnz .L7630
         mov qword [rbp-0x8],0x0
-        jmp .L75b0
-.L75a8:
+        jmp .L7638
+.L7630:
         mov qword [rbp-0x8],0x2
-.L75b0:
-        jmp .L7541
-.L75b2:
+.L7638:
+        jmp .L75c9
+.L763a:
         mov rax,[rbp-0x18]
         mov rcx,[rbp+0x18]
         add rcx,0x10
@@ -9337,27 +9382,27 @@ cedit_navigate = $
         mov [rcx],rax
         mov rax,[rbp-0x8]
         cmp rax,0xffffffffffffffff
-        jnz .L75e2
+        jnz .L766a
         mov qword [rbp-0x8],0x1
-.L75e2:
+.L766a:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L75ed:
+.L7675:
         push rbp
         mov rbp,rsp
         push qword 0x0
         push qword 0x0
         mov qword [rbp-0x8],0x0
-.L75fd:
+.L7685:
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x20]
         cmp rax,rcx
-        jnl .L76b1
+        jnl .L7739
         mov rax,[rbp-0x8]
         test rax,rax
-        jl .L76b1
+        jl .L7739
         mov rax,[rbp+0x10]
         mov rcx,[rbp+0x18]
         add rax,rcx
@@ -9367,67 +9412,67 @@ cedit_navigate = $
         inc qword [rbp+0x18]
         mov rax,[rbp-0x10]
         test rax,rax
-        jnz .L7647
+        jnz .L76cf
         mov qword [rbp-0x8],0xfffffffffffffffe
-        jmp .L76ac
-.L7647:
+        jmp .L7734
+.L76cf:
         mov rax,[rbp-0x8]
         cmp rax,0x50000
-        jnz .L765d
+        jnz .L76e5
         mov qword [rbp-0x8],0xffffffffffffffff
-        jmp .L76ac
-.L765d:
+        jmp .L7734
+.L76e5:
         mov rax,[rbp-0x10]
         cmp rax,0xd
-        jnz .L7697
+        jnz .L771f
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x20]
         cmp rax,rcx
-        jnl .L768f
+        jnl .L7717
         mov rax,[rbp+0x10]
         mov rcx,[rbp+0x18]
         add rax,rcx
         push rax
         call .L00b8
         cmp rax,0xa
-        jnz .L768f
+        jnz .L7717
         inc qword [rbp+0x18]
-.L768f:
+.L7717:
         mov qword [rbp-0x10],0xa
-.L7697:
+.L771f:
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x10]
         mov rdx,[rbp-0x8]
         add rcx,rdx
         mov [rcx],al
         inc qword [rbp-0x8]
-.L76ac:
-        jmp .L75fd
-.L76b1:
+.L7734:
+        jmp .L7685
+.L7739:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L76bc:
+.L7744:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov qword [rbp-0x8],0x0
-.L76ca:
+.L7752:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         cmp rax,rcx
-        jnl .L76f6
+        jnl .L777e
         mov rax,[rbp+0x10]
         mov rcx,[rbp-0x8]
         add rax,rcx
         push rax
         call .L00b8
         cmp rax,0x98
-        jz .L76f6
+        jz .L777e
         inc qword [rbp-0x8]
-        jmp .L76ca
-.L76f6:
+        jmp .L7752
+.L777e:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         cmp rax,rcx
@@ -9436,20 +9481,20 @@ cedit_navigate = $
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L770f:
+.L7797:
         push rbp
         mov rbp,rsp
         mov rcx,0x7
-.L771a:
+.L77a2:
         push qword 0x0
-        loop .L771a
+        loop .L77a2
         mov qword [rbp-0x8],0xffffffffffffffff
         mov rax,[rbp+0x18]
         test rax,rax
-        jl .L7864
+        jl .L78ec
         mov rax,[rbp+0x18]
         cmp rax,0xa0003
-        jg .L7864
+        jg .L78ec
         mov rax,[rbp+0x10]
         mov [rbp-0x20],rax
         lea rax,[rbp-0x18]
@@ -9459,79 +9504,79 @@ cedit_navigate = $
         mov [rcx],rax
         mov rax,[rbp+0x20]
         cmp rax,0x1
-        jnz .L7775
+        jnz .L77fd
         mov qword [rbp-0x28],0x0
-        jmp .L779f
-.L7775:
+        jmp .L7827
+.L77fd:
         mov rax,[rbp+0x20]
         cmp rax,0x3
-        jnz .L7789
+        jnz .L7811
         mov qword [rbp-0x28],0x1
-        jmp .L779f
-.L7789:
+        jmp .L7827
+.L7811:
         lea rax,[rbp-0x20]
         mov rcx,0x1
         push rax
         push rcx
-        call .L7277
+        call .L72ff
         mov [rbp-0x28],rax
-.L779f:
+.L7827:
         mov rax,[rbp+0x20]
         cmp rax,0x2
-        jnz .L77b3
+        jnz .L783b
         mov rax,[rbp-0x28]
         cmp rax,0x2
-        jl .L77b8
-.L77b3:
+        jl .L7840
+.L783b:
         xor rax,rax
-        jmp .L77bf
-.L77b8:
+        jmp .L7847
+.L7840:
         mov rax,0x1
-.L77bf:
+.L7847:
         test rax,rax
-        jnz .L77ef
+        jnz .L7877
         mov rax,[rbp+0x20]
         cmp rax,0x3
-        jnz .L77de
+        jnz .L7866
         push qword [rbp+0x18]
         push qword [rbp+0x10]
-        call .L76bc
+        call .L7744
         test rax,rax
-        jz .L77e3
-.L77de:
+        jz .L786b
+.L7866:
         xor rax,rax
-        jmp .L77ea
-.L77e3:
+        jmp .L7872
+.L786b:
         mov rax,0x1
-.L77ea:
+.L7872:
         test rax,rax
-        jz .L77f9
-.L77ef:
+        jz .L7881
+.L7877:
         mov qword [rbp-0x8],0xfffffffffffffffd
-        jmp .L7864
-.L77f9:
+        jmp .L78ec
+.L7881:
         lea rax,[rbp-0x20]
         mov rcx,0x1
         push rax
         push rcx
-        call .L7515
+        call .L759d
         mov [rbp-0x30],rax
         mov rax,[rbp-0x28]
         cmp rax,0x3
-        jnz .L7823
+        jnz .L78ab
         mov qword [rbp-0x38],0x3
-        jmp .L782b
-.L7823:
+        jmp .L78b3
+.L78ab:
         mov qword [rbp-0x38],0x0
-.L782b:
+.L78b3:
         push qword [rbp+0x18]
         push qword [rbp-0x38]
         push qword [rbp+0x10]
-        call .L75ed
+        call .L7675
         mov [rbp-0x8],rax
         mov rax,[rbp-0x8]
         test rax,rax
-        jl .L7864
+        jl .L78ec
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x28]
         shl rcx,byte 0x20
@@ -9540,12 +9585,12 @@ cedit_navigate = $
         shl rcx,byte 0x28
         add rax,rcx
         mov [rbp-0x8],rax
-.L7864:
+.L78ec:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L786f:
+.L78f7:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -9627,13 +9672,13 @@ cedit_navigate = $
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L797f:
+.L7a07:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x18]
         mov rax,[rax+0x8]
         cmp rax,0xa0003
-        jnl .L79b9
+        jnl .L7a41
         movzx rax,byte [rbp+0x20]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx]
@@ -9644,34 +9689,34 @@ cedit_navigate = $
         mov rax,[rbp+0x18]
         add rax,0x8
         inc qword [rax]
-        jmp .L79c8
-.L79b9:
+        jmp .L7a50
+.L7a41:
         mov rax,[rbp+0x18]
         add rax,0x10
         mov qword [rax],0xffffffffffffffff
-.L79c8:
+.L7a50:
         pop rbp
         ret 0x18
-.L79cc:
+.L7a54:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x20]
         cmp rax,0x7f
-        jg .L79f1
+        jg .L7a79
         push qword [rbp+0x20]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L797f
-        jmp .L7b76
-.L79f1:
+        call .L7a07
+        jmp .L7bfe
+.L7a79:
         mov rax,[rbp+0x20]
         cmp rax,0x80
-        jl .L7a4a
+        jl .L7ad2
         mov rax,[rbp+0x20]
         cmp rax,0x7ff
-        jg .L7a4a
+        jg .L7ad2
         mov rax,[rbp+0x20]
         sar rax,byte 0x6
         add rax,0xc0
@@ -9680,7 +9725,7 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L797f
+        call .L7a07
         mov rax,[rbp+0x20]
         and rax,0x3f
         add rax,0x80
@@ -9689,15 +9734,15 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L797f
-        jmp .L7b76
-.L7a4a:
+        call .L7a07
+        jmp .L7bfe
+.L7ad2:
         mov rax,[rbp+0x20]
         cmp rax,0x800
-        jl .L7ac5
+        jl .L7b4d
         mov rax,[rbp+0x20]
         cmp rax,0xffff
-        jg .L7ac5
+        jg .L7b4d
         mov rax,[rbp+0x20]
         sar rax,byte 0xc
         add rax,0xe0
@@ -9706,7 +9751,7 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L797f
+        call .L7a07
         mov rax,[rbp+0x20]
         sar rax,byte 0x6
         and rax,0x3f
@@ -9716,7 +9761,7 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L797f
+        call .L7a07
         mov rax,[rbp+0x20]
         and rax,0x3f
         add rax,0x80
@@ -9725,15 +9770,15 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L797f
-        jmp .L7b76
-.L7ac5:
+        call .L7a07
+        jmp .L7bfe
+.L7b4d:
         mov rax,[rbp+0x20]
         cmp rax,0x10000
-        jl .L7b67
+        jl .L7bef
         mov rax,[rbp+0x20]
         cmp rax,0x10ffff
-        jg .L7b67
+        jg .L7bef
         mov rax,[rbp+0x20]
         sar rax,byte 0x12
         add rax,0xf0
@@ -9742,7 +9787,7 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L797f
+        call .L7a07
         mov rax,[rbp+0x20]
         sar rax,byte 0xc
         and rax,0x3f
@@ -9752,7 +9797,7 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L797f
+        call .L7a07
         mov rax,[rbp+0x20]
         sar rax,byte 0x6
         and rax,0x3f
@@ -9762,7 +9807,7 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L797f
+        call .L7a07
         mov rax,[rbp+0x20]
         and rax,0x3f
         add rax,0x80
@@ -9771,28 +9816,28 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L797f
-        jmp .L7b76
-.L7b67:
+        call .L7a07
+        jmp .L7bfe
+.L7bef:
         mov rax,[rbp+0x18]
         add rax,0x10
         mov qword [rax],0xfffffffffffffffd
-.L7b76:
+.L7bfe:
         pop rbp
         ret 0x18
-.L7b7a:
+.L7c02:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov qword [rbp-0x8],0x0
-.L7b88:
+.L7c10:
         mov rax,[rbp+0x18]
         add rax,0x18
         mov rcx,[rbp-0x8]
         lea rax,[rax+rcx*2]
         movzx rax,word [rax]
         test rax,rax
-        jz .L7bcb
+        jz .L7c53
         mov rax,[rbp+0x18]
         add rax,0x18
         mov rcx,[rbp-0x8]
@@ -9803,38 +9848,111 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L797f
+        call .L7a07
         inc qword [rbp-0x8]
-        jmp .L7b88
-.L7bcb:
+        jmp .L7c10
+.L7c53:
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L7bd2:
+.L7c5a:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x10]
         cmp rax,0x1
-        jnz .L7bfb
+        jnz .L7c83
         push qword [rbp+0x18]
-        call .L6d8f
+        call .L6e17
         mov rax,[rbp+0x18]
         add rax,0x4c0
         mov qword [rax],0x0
-        jmp .L7c03
-.L7bfb:
+        jmp .L7c8b
+.L7c83:
         push qword [rbp+0x18]
-        call .L6b58
-.L7c03:
+        call .L6be0
+.L7c8b:
         pop rbp
         ret 0x10
-.L7c07:
+.L7c8f:
         push rbp
         mov rbp,rsp
-        mov rcx,0x210
-.L7c12:
         push qword 0x0
-        loop .L7c12
+        mov rax,[rbp+0x18]
+        mov rax,[rax+0x8]
+        dec rax
+        mov [rbp-0x8],rax
+.L7ca4:
+        mov rax,[rbp-0x8]
+        test rax,rax
+        jl .L7cd8
+        mov rax,[rbp+0x18]
+        mov rax,[rax]
+        mov rcx,[rbp-0x8]
+        add rax,rcx
+        push rax
+        call .L00b8
+        and rax,0xffff
+        push rax
+        call .L198e
+        test rax,rax
+        jz .L7cd8
+        dec qword [rbp-0x8]
+        jmp .L7ca4
+.L7cd8:
+        mov rax,[rbp-0x8]
+        inc rax
+        mov rsp,rbp
+        pop rbp
+        ret 0x10
+.L7ce6:
+        push rbp
+        mov rbp,rsp
+        mov rcx,0x5
+.L7cf1:
+        push qword 0x0
+        loop .L7cf1
+        mov rax,[rbp+0x18]
+        mov rax,[rax]
+        mov rcx,[rbp+0x20]
+        add rax,rcx
+        mov [rbp-0x20],rax
+        mov rax,[rbp+0x18]
+        mov rax,[rax+0x8]
+        mov rcx,[rbp+0x20]
+        sub rax,rcx
+        lea rcx,[rbp-0x18]
+        mov [rcx],rax
+        movzx rax,byte [rbp+0x28]
+        test rax,rax
+        jz .L7d3f
+        lea rax,[rbp-0x20]
+        mov rcx,0x5
+        push rax
+        push rcx
+        call .L7c8f
+        mov [rbp-0x28],rax
+        jmp .L7d4a
+.L7d3f:
+        lea rax,[rbp-0x18]
+        mov rax,[rax]
+        mov [rbp-0x28],rax
+.L7d4a:
+        mov rax,[rbp+0x20]
+        mov rcx,[rbp-0x28]
+        add rax,rcx
+        mov rcx,[rbp+0x18]
+        add rcx,0x8
+        mov [rcx],rax
+        mov rsp,rbp
+        pop rbp
+        ret 0x20
+.L7d67:
+        push rbp
+        mov rbp,rsp
+        mov rcx,0x211
+.L7d72:
+        push qword 0x0
+        loop .L7d72
         mov rax,[rbp+0x10]
         lea rcx,[rbp-0x18]
         mov rax,[rax]
@@ -9876,64 +9994,64 @@ cedit_navigate = $
         mov word [rax],0x0
         mov rax,[rbp-0x30]
         cmp rax,0x1
-        jz .L7cc6
+        jz .L7e26
         lea rax,[rbp-0x38]
         mov word [rax],0xd
-.L7cc6:
+.L7e26:
         mov rax,[rbp-0x30]
         test rax,rax
-        jnz .L7cd8
+        jnz .L7e38
         lea rax,[rbp-0x36]
         mov word [rax],0xa
-.L7cd8:
+.L7e38:
         mov rax,[rbp-0x20]
         cmp rax,0x2
-        jnl .L7cef
+        jnl .L7e4f
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x28]
         cmp rax,rcx
-        jz .L7cf4
-.L7cef:
+        jz .L7e54
+.L7e4f:
         xor rax,rax
-        jmp .L7cfb
-.L7cf4:
+        jmp .L7e5b
+.L7e54:
         mov rax,0x1
-.L7cfb:
+.L7e5b:
         lea rcx,[rbp-0x58]
         test rax,rax
         setnz byte [rcx]
         movzx rax,byte [rbp-0x58]
         test rax,rax
-        jnz .L7d29
+        jnz .L7e89
         mov rax,[rbp-0x20]
         cmp rax,0x2
-        jnl .L7d29
+        jnl .L7e89
         lea rax,[rbp-0x858]
         push rax
         push qword [rbp-0x20]
-        call .L7bd2
-.L7d29:
+        call .L7c5a
+.L7e89:
         movzx rax,byte [rbp-0x58]
         test rax,rax
-        jnz .L7dba
+        jnz .L7f1a
         mov rax,[rbp-0x28]
         cmp rax,0x2
-        jnl .L7dba
+        jnl .L7f1a
         lea rax,[rbp-0x1058]
         push rax
         push qword [rbp-0x28]
-        call .L7bd2
+        call .L7c5a
         mov qword [rbp-0x1060],0x80
-.L7d5c:
+.L7ebc:
         mov rax,[rbp-0x1060]
         cmp rax,0xff
-        jg .L7dba
+        jg .L7f1a
         lea rax,[rbp-0x1058]
         mov rcx,[rbp-0x1060]
         lea rax,[rax+rcx*8]
         mov rax,[rax]
         test rax,rax
-        jz .L7db1
+        jz .L7f11
         mov rax,[rbp-0x1060]
         mov rcx,[rbp+0x18]
         add rcx,0xa0003
@@ -9943,181 +10061,204 @@ cedit_navigate = $
         mov rdx,[rdx]
         add rcx,rdx
         mov [rcx],al
-.L7db1:
+.L7f11:
         inc qword [rbp-0x1060]
-        jmp .L7d5c
-.L7dba:
+        jmp .L7ebc
+.L7f1a:
         mov qword [rbp-0x1068],0x0
         mov rax,[rbp-0x28]
         cmp rax,0x3
-        jnz .L7df1
+        jnz .L7f51
         push qword 0xfeff
         lea rax,[rbp-0x50]
         mov rcx,0x2
         push rax
         push rcx
-        call .L79cc
+        call .L7a54
         mov qword [rbp-0x1068],0x3
-.L7df1:
+.L7f51:
+        lea rax,[rbp-0x48]
+        mov rax,[rax]
+        mov [rbp-0x1070],rax
+.L7f5f:
         lea rax,[rbp-0x8]
         mov rax,[rax]
         test rax,rax
-        jng .L7fdd
+        jng .L8177
         lea rax,[rbp-0x40]
         mov rax,[rax]
         test rax,rax
-        jnz .L7fdd
+        jnz .L8177
         movzx rax,byte [rbp-0x58]
         test rax,rax
-        jz .L7e36
+        jz .L7fa4
         lea rax,[rbp-0x18]
         mov rcx,0x1
         push rax
         push rcx
-        call .L6f87
-        mov [rbp-0x1070],rax
-        jmp .L7ea8
-.L7e36:
+        call .L700f
+        mov [rbp-0x1078],rax
+        jmp .L8016
+.L7fa4:
         mov rax,[rbp-0x20]
         cmp rax,0x1
-        jnz .L7e63
+        jnz .L7fd1
         lea rax,[rbp-0x858]
         push rax
         lea rax,[rbp-0x18]
         mov rcx,0x1
         push rax
         push rcx
-        call .L7250
-        mov [rbp-0x1070],rax
-        jmp .L7ea8
-.L7e63:
+        call .L72d8
+        mov [rbp-0x1078],rax
+        jmp .L8016
+.L7fd1:
         mov rax,[rbp-0x20]
         test rax,rax
-        jnz .L7e8f
+        jnz .L7ffd
         lea rax,[rbp-0x858]
         push rax
         lea rax,[rbp-0x18]
         mov rcx,0x1
         push rax
         push rcx
-        call .L7229
-        mov [rbp-0x1070],rax
-        jmp .L7ea8
-.L7e8f:
+        call .L72b1
+        mov [rbp-0x1078],rax
+        jmp .L8016
+.L7ffd:
         lea rax,[rbp-0x18]
         mov rcx,0x1
         push rax
         push rcx
-        call .L7021
-        mov [rbp-0x1070],rax
-.L7ea8:
-        mov rax,[rbp-0x1070]
+        call .L70a9
+        mov [rbp-0x1078],rax
+.L8016:
+        mov rax,[rbp-0x1078]
         test rax,rax
-        jg .L7ec4
+        jg .L8032
         lea rax,[rbp-0x40]
         mov qword [rax],0xfffffffffffffffd
-        jmp .L7fd8
-.L7ec4:
-        mov rax,[rbp-0x1070]
+        jmp .L8172
+.L8032:
+        mov rax,[rbp-0x1078]
         cmp rax,0xa
-        jnz .L7ef8
+        jnz .L8092
+        movzx rax,byte [rbp+0x20]
+        push rax
+        push qword [rbp-0x1070]
         lea rax,[rbp-0x50]
         mov rcx,0x2
         push rax
         push rcx
-        call .L7b7a
+        call .L7ce6
+        lea rax,[rbp-0x50]
+        mov rcx,0x2
+        push rax
+        push rcx
+        call .L7c02
+        lea rax,[rbp-0x48]
+        mov rax,[rax]
+        mov [rbp-0x1070],rax
         mov rax,[rbp-0x30]
         test rax,rax
-        jnz .L7ef3
+        jnz .L808d
         inc qword [rbp-0x1068]
-.L7ef3:
-        jmp .L7fd8
-.L7ef8:
+.L808d:
+        jmp .L8172
+.L8092:
         mov rax,[rbp-0x28]
         cmp rax,0x2
-        jl .L7f1f
-        push qword [rbp-0x1070]
-        lea rax,[rbp-0x50]
-        mov rcx,0x2
-        push rax
-        push rcx
-        call .L79cc
-        jmp .L7fd8
-.L7f1f:
-        movzx rax,byte [rbp-0x58]
-        test rax,rax
-        jnz .L7f38
-        mov rax,[rbp-0x1070]
-        cmp rax,0x80
-        jnl .L7f55
-.L7f38:
-        push qword [rbp-0x1070]
-        lea rax,[rbp-0x50]
-        mov rcx,0x2
-        push rax
-        push rcx
-        call .L797f
-        jmp .L7fd8
-.L7f55:
-        mov rax,[rbp-0x1070]
-        cmp rax,0x2600
-        jnl .L7fcd
-        mov rax,[rbp+0x18]
-        add rax,0xa0003
-        mov rcx,[rbp-0x1070]
-        add rax,rcx
-        push rax
-        call .L00b8
-        mov [rbp-0x1078],rax
-        lea rax,[rbp-0x1058]
-        mov rcx,[rbp-0x1078]
-        lea rax,[rax+rcx*8]
-        mov rax,[rax]
-        mov rcx,[rbp-0x1070]
-        cmp rax,rcx
-        jnz .L7fc0
+        jl .L80b9
         push qword [rbp-0x1078]
         lea rax,[rbp-0x50]
         mov rcx,0x2
         push rax
         push rcx
-        call .L797f
-        jmp .L7fcb
-.L7fc0:
+        call .L7a54
+        jmp .L8172
+.L80b9:
+        movzx rax,byte [rbp-0x58]
+        test rax,rax
+        jnz .L80d2
+        mov rax,[rbp-0x1078]
+        cmp rax,0x80
+        jnl .L80ef
+.L80d2:
+        push qword [rbp-0x1078]
+        lea rax,[rbp-0x50]
+        mov rcx,0x2
+        push rax
+        push rcx
+        call .L7a07
+        jmp .L8172
+.L80ef:
+        mov rax,[rbp-0x1078]
+        cmp rax,0x2600
+        jnl .L8167
+        mov rax,[rbp+0x18]
+        add rax,0xa0003
+        mov rcx,[rbp-0x1078]
+        add rax,rcx
+        push rax
+        call .L00b8
+        mov [rbp-0x1080],rax
+        lea rax,[rbp-0x1058]
+        mov rcx,[rbp-0x1080]
+        lea rax,[rax+rcx*8]
+        mov rax,[rax]
+        mov rcx,[rbp-0x1078]
+        cmp rax,rcx
+        jnz .L815a
+        push qword [rbp-0x1080]
+        lea rax,[rbp-0x50]
+        mov rcx,0x2
+        push rax
+        push rcx
+        call .L7a07
+        jmp .L8165
+.L815a:
         lea rax,[rbp-0x40]
         mov qword [rax],0xfffffffffffffffd
-.L7fcb:
-        jmp .L7fd8
-.L7fcd:
+.L8165:
+        jmp .L8172
+.L8167:
         lea rax,[rbp-0x40]
         mov qword [rax],0xfffffffffffffffd
-.L7fd8:
-        jmp .L7df1
-.L7fdd:
+.L8172:
+        jmp .L7f5f
+.L8177:
         lea rax,[rbp-0x40]
         mov rax,[rax]
-        mov [rbp-0x1080],rax
-        mov rax,[rbp-0x1080]
+        mov [rbp-0x1088],rax
+        mov rax,[rbp-0x1088]
         test rax,rax
-        jnz .L802b
+        jnz .L81e3
+        movzx rax,byte [rbp+0x20]
+        push rax
+        push qword [rbp-0x1070]
+        lea rax,[rbp-0x50]
+        mov rcx,0x2
+        push rax
+        push rcx
+        call .L7ce6
         lea rax,[rbp-0x48]
         mov rax,[rax]
         mov rcx,[rbp-0x1068]
         sub rax,rcx
         cmp rax,0x50000
-        jng .L801d
-        mov qword [rbp-0x1080],0xffffffffffffffff
-        jmp .L802b
-.L801d:
+        jng .L81d5
+        mov qword [rbp-0x1088],0xffffffffffffffff
+        jmp .L81e3
+.L81d5:
         lea rax,[rbp-0x48]
         mov rax,[rax]
-        mov [rbp-0x1080],rax
-.L802b:
-        mov rax,[rbp-0x1080]
+        mov [rbp-0x1088],rax
+.L81e3:
+        mov rax,[rbp-0x1088]
         mov rsp,rbp
         pop rbp
-        ret 0x10
-.L8039:
+        ret 0x18
+.L81f1:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -10132,18 +10273,18 @@ cedit_navigate = $
         mov [rbp-0x8],rax
         mov rax,[rbp+0x18]
         cmp rax,0x3a
-        jnz .L807a
+        jnz .L8232
         mov rax,[rbp+0x10]
         add rax,0x38
         push rax
         call .L00b8
         shl rax,byte 0x8
         add [rbp-0x8],rax
-.L807a:
+.L8232:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x20]
         cmp rax,rcx
-        jz .L818f
+        jz .L8347
         push qword 0x28
         push qword [rbp+0x20]
         push qword [rbp-0x8]
@@ -10159,7 +10300,7 @@ cedit_navigate = $
         call .L0f1e
         mov rax,[rbp+0x18]
         cmp rax,0x3a
-        jnz .L814e
+        jnz .L8306
         push qword 0x20
         push qword [rbp+0x10]
         call .L0fe5
@@ -10170,7 +10311,7 @@ cedit_navigate = $
         call .L08c9
         mov [rbp-0x18],rax
         mov qword [rbp-0x20],0x0
-.L80eb:
+.L82a3:
         mov rax,[rbp-0x20]
         push rax
         mov rax,[rbp+0x10]
@@ -10180,7 +10321,7 @@ cedit_navigate = $
         dec rax
         pop rcx
         cmp rcx,rax
-        jg .L814e
+        jg .L8306
         mov rax,[rbp-0x20]
         shl rax,byte 0x2
         add rax,0x1068
@@ -10199,8 +10340,8 @@ cedit_navigate = $
         add rcx,0x4
         mov [rcx],eax
         inc qword [rbp-0x20]
-        jmp .L80eb
-.L814e:
+        jmp .L82a3
+.L8306:
         mov rax,[rbp+0x10]
         add rax,0x20
         push rax
@@ -10219,11 +10360,11 @@ cedit_navigate = $
         mov rcx,[rbp+0x10]
         add rcx,0x35
         mov [rcx],al
-.L818f:
+.L8347:
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L8196:
+.L834e:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -10248,35 +10389,35 @@ cedit_navigate = $
         push rax
         call .L00b8
         cmp rax,0x3
-        jnz .L81f6
+        jnz .L83ae
         mov qword [rbp-0x20],0xffffffffffffffff
-        jmp .L8263
-.L81f6:
+        jmp .L841b
+.L83ae:
         mov rax,[rbp+0x18]
         cmp rax,0x1
-        jnz .L821d
+        jnz .L83d5
         lea rax,[rbp-0x8]
         push qword [rax]
         push qword [rbp-0x18]
-        call .L76bc
+        call .L7744
         test rax,rax
-        jnz .L821d
+        jnz .L83d5
         mov qword [rbp-0x20],0xfffffffffffffffe
-        jmp .L8263
-.L821d:
+        jmp .L841b
+.L83d5:
         mov rax,[rbp+0x18]
         cmp rax,0x2
-        jnz .L8249
+        jnz .L8401
         lea rax,[rbp-0x18]
         mov rcx,0x1
         push rax
         push rcx
-        call .L7277
+        call .L72ff
         cmp rax,0x2
-        jnl .L8249
+        jnl .L8401
         mov qword [rbp-0x20],0xfffffffffffffffe
-        jmp .L8263
-.L8249:
+        jmp .L841b
+.L8401:
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x18]
         shl rcx,byte 0x8
@@ -10284,50 +10425,50 @@ cedit_navigate = $
         push rax
         push qword 0x3a
         push qword [rbp+0x10]
-        call .L8039
-.L8263:
+        call .L81f1
+.L841b:
         mov rax,[rbp-0x20]
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L826e:
+.L8426:
         push rbp
         mov rbp,rsp
         mov rcx,0x7
-.L8279:
+.L8431:
         push qword 0x0
-        loop .L8279
+        loop .L8431
         mov qword [rbp-0x8],0xfffffffffffffffd
         mov rax,[rbp+0x20]
         cmp rax,0xa0
-        jl .L8371
+        jl .L8529
         mov rax,[rbp+0x20]
         cmp rax,0x10ffff
-        jg .L8371
+        jg .L8529
         mov rax,[rbp+0x20]
         cmp rax,0xd800
-        jl .L82bd
+        jl .L8475
         mov rax,[rbp+0x20]
         cmp rax,0xdfff
-        jng .L82c6
-.L82bd:
+        jng .L847e
+.L8475:
         mov rax,0x1
-        jmp .L82c9
-.L82c6:
+        jmp .L8481
+.L847e:
         xor rax,rax
-.L82c9:
+.L8481:
         test rax,rax
-        jz .L8371
+        jz .L8529
         push qword [rbp+0x10]
         call .L0ec9
         mov [rbp-0x10],rax
         mov rax,[rbp+0x28]
         test rax,rax
-        jnz .L82f0
+        jnz .L84a8
         mov rax,[rbp-0x10]
         test rax,rax
-        jnz .L8325
-.L82f0:
+        jnz .L84dd
+.L84a8:
         mov rax,[rbp+0x18]
         mov [rbp-0x30],rax
         lea rax,[rbp-0x28]
@@ -10337,39 +10478,39 @@ cedit_navigate = $
         mov rcx,0x2
         push rax
         push rcx
-        call .L79cc
+        call .L7a54
         lea rax,[rbp-0x28]
         mov rax,[rax]
         mov [rbp-0x8],rax
-        jmp .L8371
-.L8325:
+        jmp .L8529
+.L84dd:
         mov qword [rbp-0x38],0x80
-.L832d:
+.L84e5:
         mov rax,[rbp-0x38]
         cmp rax,0xff
-        jg .L8353
+        jg .L850b
         push qword [rbp-0x38]
         push qword [rbp-0x10]
         call .L1844
         mov rcx,[rbp+0x20]
         cmp rax,rcx
-        jz .L8353
+        jz .L850b
         inc qword [rbp-0x38]
-        jmp .L832d
-.L8353:
+        jmp .L84e5
+.L850b:
         mov rax,[rbp-0x38]
         cmp rax,0xff
-        jg .L8371
+        jg .L8529
         mov rax,[rbp-0x38]
         mov rcx,[rbp+0x18]
         mov [rcx],al
         mov qword [rbp-0x8],0x1
-.L8371:
+.L8529:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x20
-.L837c:
+.L8534:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -10379,13 +10520,13 @@ cedit_navigate = $
         mov qword [rbp-0x8],0xffffffffffffffff
         mov rax,[rbp+0x20]
         test rax,rax
-        jl .L847d
+        jl .L8635
         mov rax,[rbp+0x20]
         cmp rax,0x50000
-        jg .L847d
+        jg .L8635
         mov rax,[rbp+0x20]
         test rax,rax
-        jng .L83d3
+        jng .L858b
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x20]
         add rax,rcx
@@ -10393,9 +10534,9 @@ cedit_navigate = $
         push rax
         call .L00b8
         test rax,rax
-        jnz .L83d3
+        jnz .L858b
         dec qword [rbp+0x20]
-.L83d3:
+.L858b:
         mov rax,[rbp+0x18]
         mov [rbp-0x20],rax
         lea rax,[rbp-0x18]
@@ -10408,51 +10549,51 @@ cedit_navigate = $
         push rax
         call .L00b8
         test rax,rax
-        jz .L841c
+        jz .L85d4
         lea rax,[rbp-0x20]
         mov rcx,0x1
         push rax
         push rcx
-        call .L7277
+        call .L72ff
         cmp rax,0x2
-        jl .L8421
-.L841c:
+        jl .L85d9
+.L85d4:
         xor rax,rax
-        jmp .L8428
-.L8421:
+        jmp .L85e0
+.L85d9:
         mov rax,0x1
-.L8428:
+.L85e0:
         test rax,rax
-        jnz .L8462
+        jnz .L861a
         mov rax,[rbp+0x10]
         add rax,0x3a
         push rax
         call .L00b8
         cmp rax,0x1
-        jnz .L8451
+        jnz .L8609
         push qword [rbp+0x20]
         push qword [rbp+0x18]
-        call .L76bc
+        call .L7744
         test rax,rax
-        jz .L8456
-.L8451:
+        jz .L860e
+.L8609:
         xor rax,rax
-        jmp .L845d
-.L8456:
+        jmp .L8615
+.L860e:
         mov rax,0x1
-.L845d:
+.L8615:
         test rax,rax
-        jz .L846c
-.L8462:
+        jz .L8624
+.L861a:
         mov qword [rbp-0x8],0xfffffffffffffffd
-        jmp .L847d
-.L846c:
+        jmp .L8635
+.L8624:
         push qword [rbp+0x20]
         push qword 0x0
         push qword [rbp+0x18]
-        call .L75ed
+        call .L7675
         mov [rbp-0x8],rax
-.L847d:
+.L8635:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
@@ -10472,35 +10613,40 @@ cedit_codec = $
         mov qword [rbp-0x8],0x0
         mov rax,[rbp+0x18]
         test rax,rax
-        jnz .L84d2
+        jnz .L868a
         push qword [rbp+0x30]
         push qword [rbp+0x28]
         push qword [rbp+0x20]
-        call .L770f
+        call .L7797
         mov [rbp-0x8],rax
-        jmp .L85cb
-.L84d2:
+        jmp .L8793
+.L868a:
         mov rax,[rbp+0x18]
         cmp rax,0x1
-        jnz .L84ef
+        jnz .L86a7
         push qword [rbp+0x28]
         push qword [rbp+0x20]
         push qword [rbp+0x10]
-        call .L786f
-        jmp .L85cb
-.L84ef:
+        call .L78f7
+        jmp .L8793
+.L86a7:
         mov rax,[rbp+0x18]
         cmp rax,0x2
-        jnz .L850d
+        jnz .L86d5
+        mov rax,[rbp+0x28]
+        cmp rax,0x1
+        setz al
+        and rax,0x1
+        push rax
         push qword [rbp+0x20]
         push qword [rbp+0x10]
-        call .L7c07
+        call .L7d67
         mov [rbp-0x8],rax
-        jmp .L85cb
-.L850d:
+        jmp .L8793
+.L86d5:
         mov rax,[rbp+0x18]
         cmp rax,0x3
-        jnz .L8541
+        jnz .L8709
         xor rax,rax
         mov rcx,[rbp+0x10]
         add rcx,0x35
@@ -10512,60 +10658,60 @@ cedit_codec = $
         mov rcx,[rbp+0x10]
         add rcx,0x18
         mov [rcx],eax
-        jmp .L85cb
-.L8541:
+        jmp .L8793
+.L8709:
         mov rax,[rbp+0x18]
         cmp rax,0x4
-        jnz .L855a
+        jnz .L8722
         push qword [rbp+0x28]
         push qword 0x36
         push qword [rbp+0x10]
-        call .L8039
-        jmp .L85cb
-.L855a:
+        call .L81f1
+        jmp .L8793
+.L8722:
         mov rax,[rbp+0x18]
         cmp rax,0x5
-        jnz .L8573
+        jnz .L873b
         push qword [rbp+0x28]
         push qword 0x38
         push qword [rbp+0x10]
-        call .L8039
-        jmp .L85cb
-.L8573:
+        call .L81f1
+        jmp .L8793
+.L873b:
         mov rax,[rbp+0x18]
         cmp rax,0x6
-        jnz .L8591
+        jnz .L8759
         push qword [rbp+0x28]
         push qword [rbp+0x20]
         push qword [rbp+0x10]
-        call .L837c
+        call .L8534
         mov [rbp-0x8],rax
-        jmp .L85cb
-.L8591:
+        jmp .L8793
+.L8759:
         mov rax,[rbp+0x18]
         cmp rax,0x7
-        jnz .L85ac
+        jnz .L8774
         push qword [rbp+0x28]
         push qword [rbp+0x10]
-        call .L8196
+        call .L834e
         mov [rbp-0x8],rax
-        jmp .L85cb
-.L85ac:
+        jmp .L8793
+.L8774:
         mov rax,[rbp+0x18]
         cmp rax,0x8
-        jnz .L85cb
+        jnz .L8793
         push qword [rbp+0x30]
         push qword [rbp+0x28]
         push qword [rbp+0x20]
         push qword [rbp+0x10]
-        call .L826e
+        call .L8426
         mov [rbp-0x8],rax
-.L85cb:
+.L8793:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x28
-.L85d6:
+.L879e:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x20]
@@ -10587,14 +10733,14 @@ cedit_codec = $
         mov [rcx],rax
         pop rbp
         ret 0x30
-.L862a:
+.L87f2:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x140]
         cmp rax,rcx
-        jng .L8676
+        jng .L883e
         mov rax,[rbp+0x18]
         mov rax,[rax+0x130]
         mov rcx,[rbp+0x18]
@@ -10607,16 +10753,16 @@ cedit_codec = $
         push qword [rax+0x130]
         call .L175e
         test rax,rax
-        jnz .L867b
-.L8676:
+        jnz .L8843
+.L883e:
         xor rax,rax
-        jmp .L8682
-.L867b:
+        jmp .L884a
+.L8843:
         mov rax,0x1
-.L8682:
+.L884a:
         pop rbp
         ret 0x20
-.L8686:
+.L884e:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -10645,20 +10791,20 @@ cedit_codec = $
         mov [rbp-0x8],rcx
         mov rax,[rbp-0x8]
         test rax,rax
-        jnl .L86ea
+        jnl .L88b2
         mov qword [rbp-0x8],0x0
-        jmp .L8710
-.L86ea:
+        jmp .L88d8
+.L88b2:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x100]
         cmp rax,rcx
-        jl .L8710
+        jl .L88d8
         mov rax,[rbp+0x18]
         mov rax,[rax+0x100]
         dec rax
         mov [rbp-0x8],rax
-.L8710:
+.L88d8:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         add rcx,0x108
@@ -10666,7 +10812,7 @@ cedit_codec = $
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L8729:
+.L88f1:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x10]
@@ -10674,7 +10820,7 @@ cedit_codec = $
         shl rax,byte 0x3
         pop rbp
         ret 0x8
-.L873d:
+.L8905:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -10682,16 +10828,16 @@ cedit_codec = $
         mov qword [rbp-0x8],0x0
         mov rax,[rbp+0x20]
         mov [rbp-0x10],rax
-.L8755:
+.L891d:
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x100]
         cmp rax,rcx
-        jnl .L879b
+        jnl .L8963
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x28]
         cmp rax,rcx
-        jg .L879b
+        jg .L8963
         mov rax,[rbp+0x18]
         mov rcx,[rbp-0x10]
         lea rax,[rax+rcx*8]
@@ -10701,13 +10847,13 @@ cedit_codec = $
         call .L0072
         add [rbp-0x8],rax
         inc qword [rbp-0x10]
-        jmp .L8755
-.L879b:
+        jmp .L891d
+.L8963:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x20
-.L87a6:
+.L896e:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -10719,30 +10865,30 @@ cedit_codec = $
         mov qword [rbp-0x10],0x1
         mov rax,[rbp-0x8]
         cmp rax,0xc2
-        jl .L885f
+        jl .L8a27
         mov rax,[rbp-0x8]
         cmp rax,0xf4
-        jg .L885f
+        jg .L8a27
         mov rax,[rbp-0x8]
         cmp rax,0xe0
-        jnl .L87f6
+        jnl .L89be
         mov qword [rbp-0x10],0x2
-        jmp .L8814
-.L87f6:
+        jmp .L89dc
+.L89be:
         mov rax,[rbp-0x8]
         cmp rax,0xf0
-        jnl .L880c
+        jnl .L89d4
         mov qword [rbp-0x10],0x3
-        jmp .L8814
-.L880c:
+        jmp .L89dc
+.L89d4:
         mov qword [rbp-0x10],0x4
-.L8814:
+.L89dc:
         mov qword [rbp-0x18],0x1
-.L881c:
+.L89e4:
         mov rax,[rbp-0x18]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jnl .L884a
+        jnl .L8a12
         mov rax,[rbp+0x10]
         mov rcx,[rbp-0x18]
         add rax,rcx
@@ -10750,65 +10896,65 @@ cedit_codec = $
         call .L00b8
         sar rax,byte 0x6
         cmp rax,0x2
-        jnz .L884a
+        jnz .L8a12
         inc qword [rbp-0x18]
-        jmp .L881c
-.L884a:
+        jmp .L89e4
+.L8a12:
         mov rax,[rbp-0x18]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jz .L885f
+        jz .L8a27
         mov qword [rbp-0x10],0x1
-.L885f:
+.L8a27:
         mov rax,[rbp+0x10]
         mov rcx,[rbp-0x10]
         add rax,rcx
         mov rsp,rbp
         pop rbp
         ret 0x8
-.L8871:
+.L8a39:
         push rbp
         mov rbp,rsp
         mov rcx,0x7
-.L887c:
+.L8a44:
         push qword 0x0
-        loop .L887c
+        loop .L8a44
         mov rax,[rbp+0x10]
         add rax,0x50
         mov [rbp-0x8],rax
         push qword [rbp-0x8]
         call .L00b8
         test rax,rax
-        jnz .L88a7
+        jnz .L8a6f
         mov rax,[rbp+0x10]
         add rax,0x1050
         mov [rbp-0x8],rax
-.L88a7:
+.L8a6f:
         push qword [rbp-0x8]
         call .L00b8
         test rax,rax
-        jnz .L88bc
+        jnz .L8a84
         mov rax,[rbp+0x18]
         mov [rbp-0x8],rax
-.L88bc:
+.L8a84:
         mov rax,[rbp-0x8]
         mov [rbp-0x10],rax
-.L88c4:
+.L8a8c:
         push qword [rbp-0x10]
         call .L00b8
         test rax,rax
-        jz .L88f0
+        jz .L8ab8
         push qword [rbp-0x10]
         call .L00b8
         cmp rax,0x2f
-        jnz .L88ea
+        jnz .L8ab2
         mov rax,[rbp-0x10]
         inc rax
         mov [rbp-0x8],rax
-.L88ea:
+.L8ab2:
         inc qword [rbp-0x10]
-        jmp .L88c4
-.L88f0:
+        jmp .L8a8c
+.L8ab8:
         mov rax,[rbp-0x10]
         mov [rbp-0x18],rax
         mov rax,[rbp-0x8]
@@ -10816,26 +10962,26 @@ cedit_codec = $
         mov qword [rbp-0x20],0x0
         mov rax,[rbp-0x10]
         mov [rbp-0x28],rax
-.L8910:
+.L8ad8:
         mov rax,[rbp-0x10]
         mov rcx,[rbp-0x18]
         cmp rax,rcx
-        jnl .L894b
+        jnl .L8b13
         mov rax,[rbp-0x20]
         cmp rax,0x1e
-        jnl .L894b
+        jnl .L8b13
         push qword [rbp-0x10]
-        call .L87a6
+        call .L896e
         mov [rbp-0x10],rax
         inc qword [rbp-0x20]
         mov rax,[rbp-0x20]
         cmp rax,0x1b
-        jnz .L8949
+        jnz .L8b11
         mov rax,[rbp-0x10]
         mov [rbp-0x28],rax
-.L8949:
-        jmp .L8910
-.L894b:
+.L8b11:
+        jmp .L8ad8
+.L8b13:
         mov rax,[rbp+0x10]
         add rax,0x10f5
         mov [rbp-0x30],rax
@@ -10846,7 +10992,7 @@ cedit_codec = $
         mov rax,[rbp-0x10]
         mov rcx,[rbp-0x18]
         cmp rax,rcx
-        jnl .L89cf
+        jnl .L8b97
         mov rax,[rbp-0x28]
         mov rcx,[rbp-0x8]
         sub rax,rcx
@@ -10859,21 +11005,21 @@ cedit_codec = $
         sub rax,rcx
         add [rbp-0x30],rax
         mov qword [rbp-0x38],0x0
-.L89a4:
+.L8b6c:
         mov rax,[rbp-0x38]
         cmp rax,0x2
-        jg .L89c8
+        jg .L8b90
         mov rax,0x2e
         mov rcx,[rbp-0x30]
         mov rdx,[rbp-0x38]
         add rcx,rdx
         mov [rcx],al
         inc qword [rbp-0x38]
-        jmp .L89a4
-.L89c8:
+        jmp .L8b6c
+.L8b90:
         add qword [rbp-0x30],0x3
-        jmp .L89f5
-.L89cf:
+        jmp .L8bbd
+.L8b97:
         mov rax,[rbp-0x10]
         mov rcx,[rbp-0x8]
         sub rax,rcx
@@ -10885,19 +11031,19 @@ cedit_codec = $
         mov rcx,[rbp-0x8]
         sub rax,rcx
         add [rbp-0x30],rax
-.L89f5:
+.L8bbd:
         xor rax,rax
         mov rcx,[rbp-0x30]
         mov [rcx],al
         push qword [rbp-0x20]
-        call .L8729
+        call .L88f1
         mov rcx,[rbp+0x10]
         add rcx,0x10ec
         mov [rcx],eax
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L8a1a:
+.L8be2:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x18]
@@ -10914,7 +11060,7 @@ cedit_codec = $
         mov [rcx],eax
         pop rbp
         ret 0x18
-.L8a53:
+.L8c1b:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -10933,24 +11079,24 @@ cedit_codec = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L873d
+        call .L8905
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x118]
         cmp rax,rcx
-        jng .L8ab2
+        jng .L8c7a
         add qword [rbp-0x8],0x1e
         mov rax,[rbp+0x18]
         add rax,0x148
         mov byte [rax],0x1
-        jmp .L8ad0
-.L8ab2:
+        jmp .L8c98
+.L8c7a:
         mov rax,[rbp+0x18]
         add rax,0x108
         mov qword [rax],0x0
         mov rax,[rbp+0x18]
         add rax,0x148
         mov byte [rax],0x0
-.L8ad0:
+.L8c98:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x118]
@@ -10961,10 +11107,10 @@ cedit_codec = $
         mov rax,[rax+0x100]
         dec rax
         mov [rbp-0x18],rax
-.L8afb:
+.L8cc3:
         mov rax,[rbp-0x18]
         test rax,rax
-        jl .L8b3b
+        jl .L8d03
         mov rax,[rbp+0x18]
         mov rax,[rax+0x100]
         dec rax
@@ -10974,45 +11120,45 @@ cedit_codec = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L873d
+        call .L8905
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x118]
         cmp rax,rcx
-        jg .L8b3b
+        jg .L8d03
         dec qword [rbp-0x18]
-        jmp .L8afb
-.L8b3b:
+        jmp .L8cc3
+.L8d03:
         mov rax,[rbp-0x18]
         test rax,rax
-        jnl .L8b4e
+        jnl .L8d16
         mov qword [rbp-0x18],0x0
-        jmp .L8b52
-.L8b4e:
+        jmp .L8d1a
+.L8d16:
         inc qword [rbp-0x18]
-.L8b52:
+.L8d1a:
         mov rax,[rbp-0x18]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x108]
         cmp rax,rcx
-        jnl .L8b78
+        jnl .L8d40
         mov rax,[rbp-0x18]
         mov rcx,[rbp+0x18]
         add rcx,0x108
         mov [rcx],rax
-.L8b78:
+.L8d40:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x108]
         mov [rbp-0x18],rax
-.L8b87:
+.L8d4f:
         mov rax,[rbp-0x18]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x100]
         cmp rax,rcx
-        jnl .L8c12
+        jnl .L8dda
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jg .L8c12
+        jg .L8dda
         mov rax,[rbp+0x18]
         mov rcx,[rbp-0x18]
         lea rax,[rax+rcx*8]
@@ -11027,23 +11173,23 @@ cedit_codec = $
         dec rax
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jg .L8c05
+        jg .L8dcd
         push qword [rbp-0x20]
         push qword [rbp-0x8]
         mov rax,[rbp+0x18]
         mov rcx,[rbp-0x18]
         lea rax,[rax+rcx*8]
         push qword [rax]
-        call .L8a1a
+        call .L8be2
         inc qword [rbp-0x18]
         mov rax,[rbp-0x20]
         add [rbp-0x8],rax
-        jmp .L8c0d
-.L8c05:
+        jmp .L8dd5
+.L8dcd:
         mov qword [rbp-0x10],0xffffffffffffffff
-.L8c0d:
-        jmp .L8b87
-.L8c12:
+.L8dd5:
+        jmp .L8d4f
+.L8dda:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         add rcx,0x140
@@ -11055,13 +11201,13 @@ cedit_codec = $
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L8c3d:
+.L8e05:
         push rbp
         mov rbp,rsp
         mov rcx,0x7
-.L8c48:
+.L8e10:
         push qword 0x0
-        loop .L8c48
+        loop .L8e10
         lea rax,[rbp-0x8]
         mov byte [rax],0x0
         push qword [rbp+0x30]
@@ -11070,9 +11216,9 @@ cedit_codec = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L862a
+        call .L87f2
         test rax,rax
-        jz .L8d85
+        jz .L8f4d
         mov rax,[rbp+0x20]
         add rax,0x130
         lea rcx,[rbp-0x10]
@@ -11101,7 +11247,7 @@ cedit_codec = $
         mov [rbp-0x38],rax
         movzx rax,byte [rbp+0x38]
         test rax,rax
-        jz .L8d43
+        jz .L8f0b
         mov rax,[rbp-0x10]
         mov rcx,[rbp-0x20]
         sub rax,rcx
@@ -11109,7 +11255,7 @@ cedit_codec = $
         and rax,rcx
         mov rcx,[rbp-0x18]
         cmp rax,rcx
-        jg .L8d43
+        jg .L8f0b
         push qword 0x4
         mov rax,[rbp+0x28]
         mov rcx,[rbp-0x30]
@@ -11118,7 +11264,7 @@ cedit_codec = $
         push qword 0xfffffffffffffffc
         call .L175e
         test rax,rax
-        jz .L8d43
+        jz .L8f0b
         push qword 0x4
         mov rax,[rbp+0x30]
         mov rcx,[rbp-0x38]
@@ -11127,11 +11273,11 @@ cedit_codec = $
         push qword 0xfffffffffffffffc
         call .L175e
         test rax,rax
-        jz .L8d43
+        jz .L8f0b
         lea rax,[rbp-0x8]
         mov byte [rax],0x1
-        jmp .L8d85
-.L8d43:
+        jmp .L8f4d
+.L8f0b:
         mov rax,0x1
         mov rcx,[rbp+0x20]
         add rcx,0x11c
@@ -11147,18 +11293,18 @@ cedit_codec = $
         mov rcx,[rbp+0x20]
         add rcx,0x128
         mov [rcx],rax
-.L8d85:
+.L8f4d:
         movzx rax,byte [rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x30
-.L8d91:
+.L8f59:
         push rbp
         mov rbp,rsp
         mov rcx,0x7
-.L8d9c:
+.L8f64:
         push qword 0x0
-        loop .L8d9c
+        loop .L8f64
         mov qword [rbp-0x8],0xffffffffffffffff
         mov rax,[rbp+0x40]
         mov byte [rax],0x0
@@ -11171,7 +11317,7 @@ cedit_codec = $
         mov rax,[rbp+0x18]
         movzx rax,byte [rax+0x148]
         test rax,rax
-        jz .L8e87
+        jz .L904f
         mov rax,[rbp+0x18]
         mov rax,[rax+0x128]
         add rax,0x1e
@@ -11182,10 +11328,10 @@ cedit_codec = $
         push qword [rax+0x128]
         call .L175e
         test rax,rax
-        jz .L8e87
+        jz .L904f
         movzx rax,byte [rbp+0x30]
         test rax,rax
-        jnz .L8e82
+        jnz .L904a
         mov rax,[rbp+0x18]
         mov rax,[rax+0x130]
         mov rcx,[rbp+0x18]
@@ -11198,42 +11344,42 @@ cedit_codec = $
         push qword [rax+0x130]
         call .L175e
         test rax,rax
-        jz .L8e82
+        jz .L904a
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x128]
         add rcx,0xf
         cmp rax,rcx
-        jnl .L8e71
+        jnl .L9039
         push qword 0x63
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L8686
-        jmp .L8e82
-.L8e71:
+        call .L884e
+        jmp .L904a
+.L9039:
         push qword 0x62
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L8686
-.L8e82:
-        jmp .L9049
-.L8e87:
+        call .L884e
+.L904a:
+        jmp .L9211
+.L904f:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x108]
         mov [rbp-0x20],rax
-.L8e96:
+.L905e:
         mov rax,[rbp-0x20]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x138]
         cmp rax,rcx
-        jnl .L900b
+        jnl .L91d3
         mov rax,[rbp-0x8]
         test rax,rax
-        jnl .L900b
+        jnl .L91d3
         mov rax,[rbp+0x18]
         mov rcx,[rbp-0x20]
         lea rax,[rax+rcx*8]
@@ -11251,9 +11397,9 @@ cedit_codec = $
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x110]
         cmp rax,rcx
-        jnz .L8f0a
+        jnz .L90d2
         add qword [rbp-0x38],0xfffffffffffffffc
-.L8f0a:
+.L90d2:
         mov rax,[rbp-0x30]
         push rax
         mov rax,[rbp-0x28]
@@ -11268,7 +11414,7 @@ cedit_codec = $
         push qword [rbp-0x30]
         call .L175e
         test rax,rax
-        jz .L9002
+        jz .L91ca
         mov rax,[rbp+0x18]
         mov rax,[rax+0x130]
         mov rcx,[rbp+0x18]
@@ -11280,7 +11426,7 @@ cedit_codec = $
         push qword [rbp-0x38]
         call .L175e
         test rax,rax
-        jz .L9002
+        jz .L91ca
         mov rax,[rbp-0x20]
         mov [rbp-0x8],rax
         mov rax,[rbp-0x28]
@@ -11290,7 +11436,7 @@ cedit_codec = $
         mov [rbp-0x30],rax
         movzx rax,byte [rbp+0x30]
         test rax,rax
-        jnz .L8fec
+        jnz .L91b4
         mov rax,[rbp-0x30]
         add rax,0xe
         dec rax
@@ -11299,7 +11445,7 @@ cedit_codec = $
         push qword [rbp-0x30]
         call .L175e
         test rax,rax
-        jz .L8fdb
+        jz .L91a3
         mov rax,[rbp+0x18]
         mov rax,[rax+0x130]
         add rax,0x11
@@ -11311,34 +11457,34 @@ cedit_codec = $
         push rax
         call .L175e
         test rax,rax
-        jnz .L8fe0
-.L8fdb:
+        jnz .L91a8
+.L91a3:
         xor rax,rax
-        jmp .L8fe7
-.L8fe0:
+        jmp .L91af
+.L91a8:
         mov rax,0x1
-.L8fe7:
+.L91af:
         test rax,rax
-        jz .L8ff5
-.L8fec:
+        jz .L91bd
+.L91b4:
         mov rax,0x1
-        jmp .L8ff8
-.L8ff5:
+        jmp .L91c0
+.L91bd:
         xor rax,rax
-.L8ff8:
+.L91c0:
         mov rcx,[rbp+0x40]
         test rax,rax
         setnz byte [rcx]
-.L9002:
+.L91ca:
         inc qword [rbp-0x20]
-        jmp .L8e96
-.L900b:
+        jmp .L905e
+.L91d3:
         mov rax,[rbp-0x8]
         test rax,rax
-        jnl .L9049
+        jnl .L9211
         movzx rax,byte [rbp+0x30]
         test rax,rax
-        jnz .L9049
+        jnz .L9211
         movzx rax,byte [rbp+0x38]
         push rax
         push qword [rbp-0x18]
@@ -11348,26 +11494,26 @@ cedit_codec = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L8c3d
+        call .L8e05
         test rax,rax
-        jz .L9049
+        jz .L9211
         mov qword [rbp-0x8],0xfffffffffffffffe
-.L9049:
+.L9211:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x38
-.L9054:
+.L921c:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x20]
         test rax,rax
-        jl .L90eb
+        jl .L92b3
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x100]
         cmp rax,rcx
-        jnl .L90eb
+        jnl .L92b3
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
         add rcx,0x110
@@ -11376,11 +11522,11 @@ cedit_codec = $
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x108]
         cmp rax,rcx
-        jnl .L90b0
+        jnl .L9278
         mov rax,[rbp+0x18]
         add rax,0x108
         mov qword [rax],0x0
-.L90b0:
+.L9278:
         push qword [rbp+0x20]
         mov rax,[rbp+0x18]
         push qword [rax+0x108]
@@ -11388,19 +11534,19 @@ cedit_codec = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L873d
+        call .L8905
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x118]
         cmp rax,rcx
-        jng .L90eb
+        jng .L92b3
         mov rax,[rbp+0x18]
         add rax,0x108
         inc qword [rax]
-        jmp .L90b0
-.L90eb:
+        jmp .L9278
+.L92b3:
         pop rbp
         ret 0x18
-.L90ef:
+.L92b7:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -11408,11 +11554,11 @@ cedit_codec = $
         mov rax,[rax+0x100]
         dec rax
         mov [rbp-0x8],rax
-.L9107:
+.L92cf:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x20]
         cmp rax,rcx
-        jl .L913b
+        jl .L9303
         mov rax,[rbp+0x18]
         mov rcx,[rbp-0x8]
         lea rax,[rax+rcx*8]
@@ -11423,8 +11569,8 @@ cedit_codec = $
         lea rcx,[rcx+rdx*8]
         mov [rcx],rax
         dec qword [rbp-0x8]
-        jmp .L9107
-.L913b:
+        jmp .L92cf
+.L9303:
         mov rax,[rbp+0x28]
         mov rcx,[rbp+0x18]
         mov rdx,[rbp+0x20]
@@ -11438,11 +11584,11 @@ cedit_codec = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L9054
+        call .L921c
         mov rsp,rbp
         pop rbp
         ret 0x20
-.L9174:
+.L933c:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -11456,13 +11602,13 @@ cedit_codec = $
         mov rax,[rbp+0x20]
         inc rax
         mov [rbp-0x8],rax
-.L919d:
+.L9365:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x100]
         dec rcx
         cmp rax,rcx
-        jg .L91db
+        jg .L93a3
         mov rax,[rbp+0x18]
         mov rcx,[rbp-0x8]
         lea rax,[rax+rcx*8]
@@ -11473,8 +11619,8 @@ cedit_codec = $
         lea rcx,[rcx+rdx*8]
         mov [rcx],rax
         inc qword [rbp-0x8]
-        jmp .L919d
-.L91db:
+        jmp .L9365
+.L93a3:
         mov rax,[rbp+0x18]
         add rax,0x100
         dec qword [rax]
@@ -11483,61 +11629,61 @@ cedit_codec = $
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x100]
         cmp rax,rcx
-        jz .L9217
+        jz .L93df
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x110]
         cmp rax,rcx
-        jnl .L9224
-.L9217:
+        jnl .L93ec
+.L93df:
         mov rax,[rbp+0x18]
         add rax,0x110
         dec qword [rax]
-.L9224:
+.L93ec:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x110]
         test rax,rax
-        jl .L924d
+        jl .L9415
         mov rax,[rbp+0x18]
         push qword [rax+0x110]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L9054
-.L924d:
+        call .L921c
+.L9415:
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L9254:
+.L941c:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x10]
         cmp rax,0x41
-        jl .L9271
+        jl .L9439
         mov rax,[rbp+0x10]
         cmp rax,0x5a
-        jg .L9271
+        jg .L9439
         add qword [rbp+0x10],0x20
-.L9271:
+.L9439:
         mov rax,[rbp+0x10]
         pop rbp
         ret 0x8
-.L9279:
+.L9441:
         push rbp
         mov rbp,rsp
         push qword 0x0
         push qword 0x0
         push qword 0x0
         mov qword [rbp-0x8],0x0
-.L928b:
+.L9453:
         mov rax,[rbp+0x10]
         mov rcx,[rbp-0x8]
         add rax,rcx
         push rax
         call .L00b8
         push rax
-        call .L9254
+        call .L941c
         mov [rbp-0x10],rax
         mov rax,[rbp+0x18]
         mov rcx,[rbp-0x8]
@@ -11545,46 +11691,46 @@ cedit_codec = $
         push rax
         call .L00b8
         push rax
-        call .L9254
+        call .L941c
         mov [rbp-0x18],rax
         inc qword [rbp-0x8]
         mov rax,[rbp-0x10]
         test rax,rax
-        jz .L92e7
+        jz .L94af
         mov rax,[rbp-0x10]
         mov rcx,[rbp-0x18]
         cmp rax,rcx
-        jnz .L92e7
+        jnz .L94af
         mov rax,[rbp-0x8]
         cmp rax,0x1000
-        jnz .L928b
-.L92e7:
+        jnz .L9453
+.L94af:
         mov rax,[rbp-0x10]
         test rax,rax
-        jnz .L92f9
+        jnz .L94c1
         mov rax,[rbp-0x18]
         test rax,rax
-        jz .L92fe
-.L92f9:
+        jz .L94c6
+.L94c1:
         xor rax,rax
-        jmp .L9305
-.L92fe:
+        jmp .L94cd
+.L94c6:
         mov rax,0x1
-.L9305:
+.L94cd:
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L930c:
+.L94d4:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov qword [rbp-0x8],0x0
-.L931a:
+.L94e2:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x100]
         cmp rax,rcx
-        jnl .L9355
+        jnl .L951d
         push qword [rbp+0x20]
         mov rax,[rbp+0x18]
         mov rcx,[rbp-0x8]
@@ -11592,34 +11738,34 @@ cedit_codec = $
         mov rax,[rax]
         add rax,0x50
         push rax
-        call .L9279
+        call .L9441
         test rax,rax
-        jnz .L9355
+        jnz .L951d
         inc qword [rbp-0x8]
-        jmp .L931a
-.L9355:
+        jmp .L94e2
+.L951d:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x100]
         cmp rax,rcx
-        jnz .L9371
+        jnz .L9539
         mov qword [rbp-0x8],0xffffffffffffffff
-.L9371:
+.L9539:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L937c:
+.L9544:
         push rbp
         mov rbp,rsp
         push qword 0x0
         push qword 0x0
         push qword 0x0
         mov qword [rbp-0x8],0x0
-.L938e:
+.L9556:
         mov rax,[rbp-0x8]
         cmp rax,0x20
-        jnl .L93bf
+        jnl .L9587
         mov rax,[rbp+0x10]
         mov rcx,[rbp-0x8]
         imul rcx,rcx,0x1170
@@ -11628,32 +11774,32 @@ cedit_codec = $
         push rax
         call .L00b8
         test rax,rax
-        jz .L93bf
+        jz .L9587
         inc qword [rbp-0x8]
-        jmp .L938e
-.L93bf:
+        jmp .L9556
+.L9587:
         mov qword [rbp-0x10],0x0
         mov rax,[rbp-0x8]
         cmp rax,0x20
-        jnl .L94a0
+        jnl .L9668
         mov rax,[rbp+0x10]
         mov rcx,[rbp-0x8]
         imul rcx,rcx,0x1170
         add rax,rcx
         mov [rbp-0x10],rax
         mov qword [rbp-0x18],0x0
-.L93f3:
+.L95bb:
         mov rax,[rbp-0x18]
         cmp rax,0x1168
-        jg .L9417
+        jg .L95df
         xor rax,rax
         mov rcx,[rbp-0x10]
         mov rdx,[rbp-0x18]
         add rcx,rdx
         mov [rcx],rax
         add qword [rbp-0x18],0x8
-        jmp .L93f3
-.L9417:
+        jmp .L95bb
+.L95df:
         mov rax,[rbp+0x20]
         mov rcx,[rbp-0x8]
         imul rcx,rcx,0xf1000
@@ -11688,12 +11834,12 @@ cedit_codec = $
         mov rcx,[rbp-0x10]
         add rcx,0x30
         mov [rcx],eax
-.L94a0:
+.L9668:
         mov rax,[rbp-0x10]
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L94ab:
+.L9673:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x10]
@@ -11701,43 +11847,43 @@ cedit_codec = $
         push rax
         call .L00b8
         test rax,rax
-        jnz .L9523
+        jnz .L96eb
         mov rax,[rbp+0x10]
         add rax,0x1050
         push rax
         call .L00b8
         test rax,rax
-        jnz .L9523
+        jnz .L96eb
         mov rax,[rbp+0x10]
         add rax,0x1c
         push rax
         call .L0072
         test rax,rax
-        jnz .L9523
+        jnz .L96eb
         mov rax,[rbp+0x10]
         add rax,0x35
         push rax
         call .L00b8
         test rax,rax
-        jnz .L9523
+        jnz .L96eb
         mov rax,[rbp+0x10]
         add rax,0x10
         push rax
         call .L0072
         test rax,rax
-        jnz .L9523
+        jnz .L96eb
         mov rax,[rbp+0x10]
         add rax,0x14
         push rax
         call .L0072
         test rax,rax
-        jz .L9528
-.L9523:
+        jz .L96f0
+.L96eb:
         xor rax,rax
-        jmp .L952f
-.L9528:
+        jmp .L96f7
+.L96f0:
         mov rax,0x1
-.L952f:
+.L96f7:
         pop rbp
         ret 0x8
 cedit_tabs = $
@@ -11753,9 +11899,9 @@ cedit_tabs = $
         mov [rbp+0x30],r8
         mov [rbp+0x38],r9
         mov rcx,0x34
-.L955e:
+.L9726:
         push qword 0x0
-        loop .L955e
+        loop .L9726
         mov rax,[rbp+0x10]
         add rax,0x8
         push rax
@@ -11782,15 +11928,15 @@ cedit_tabs = $
         mov rcx,0x9
         push rax
         push rcx
-        call .L85d6
+        call .L879e
         mov qword [rbp-0x158],0x0
-.L95ce:
+.L9796:
         mov rax,[rbp-0x158]
         lea rcx,[rbp-0x50]
         mov rcx,[rcx]
         dec rcx
         cmp rax,rcx
-        jg .L9618
+        jg .L97e0
         mov rax,[rbp+0x10]
         add rax,0x10
         mov rcx,[rbp-0x158]
@@ -11801,8 +11947,8 @@ cedit_tabs = $
         mov rax,[rax]
         mov [rcx],rax
         inc qword [rbp-0x158]
-        jmp .L95ce
-.L9618:
+        jmp .L9796
+.L97e0:
         mov rax,[rbp+0x10]
         add rax,0x148
         lea rcx,[rbp-0x160]
@@ -11830,16 +11976,16 @@ cedit_tabs = $
         mov byte [rax],0x0
         mov rax,[rbp+0x18]
         cmp rax,0x4
-        jz .L96a4
+        jz .L986c
         mov rax,[rbp+0x18]
         cmp rax,0x8
-        jnz .L96ad
-.L96a4:
+        jnz .L9875
+.L986c:
         mov rax,0x1
-        jmp .L96b0
-.L96ad:
+        jmp .L9878
+.L9875:
         xor rax,rax
-.L96b0:
+.L9878:
         lea rcx,[rbp-0x190]
         test rax,rax
         setnz byte [rcx]
@@ -11848,12 +11994,12 @@ cedit_tabs = $
         mov [rbp-0x198],rax
         movzx rax,byte [rbp-0x190]
         test rax,rax
-        jz .L9745
+        jz .L990d
         lea rax,[rbp-0x150]
         mov rcx,0x9
         push rax
         push rcx
-        call .L8a53
+        call .L8c1b
         lea rax,[rbp-0x188]
         push rax
         movzx rax,byte [rbp-0x168]
@@ -11869,53 +12015,53 @@ cedit_tabs = $
         mov rcx,0x9
         push rax
         push rcx
-        call .L8d91
+        call .L8f59
         mov [rbp-0x198],rax
         mov rax,[rbp-0x198]
         cmp rax,0xfffffffffffffffe
-        jnz .L9745
+        jnz .L990d
         mov qword [rbp+0x18],0x0
-.L9745:
+.L990d:
         mov rax,[rbp+0x18]
         test rax,rax
-        jz .L975c
+        jz .L9924
         mov rax,[rbp+0x18]
         cmp rax,0x1
-        jnz .L981b
-.L975c:
+        jnz .L99e3
+.L9924:
         mov rax,[rbp+0x18]
         cmp rax,0x1
-        jnz .L9792
+        jnz .L995a
         lea rax,[rbp-0x50]
         mov rax,[rax]
         cmp rax,0x1
-        jnz .L9792
+        jnz .L995a
         push qword [rbp-0x150]
-        call .L94ab
+        call .L9673
         test rax,rax
-        jz .L9792
+        jz .L995a
         lea rax,[rbp-0x180]
         mov byte [rax],0x1
-        jmp .L9816
-.L9792:
+        jmp .L99de
+.L995a:
         lea rax,[rbp-0x50]
         mov rax,[rax]
         cmp rax,0x20
-        jnl .L980b
+        jnl .L99d3
         push qword [rbp+0x38]
         push qword [rbp+0x30]
         push qword [rbp+0x28]
-        call .L937c
+        call .L9544
         mov [rbp-0x1a0],rax
         mov rax,[rbp-0x1a0]
         test rax,rax
-        jnz .L97cd
+        jnz .L9995
         mov qword [rbp-0x178],0xffffffffffffffff
-        jmp .L9809
-.L97cd:
+        jmp .L99d1
+.L9995:
         push qword [rbp-0x160]
         push qword [rbp-0x1a0]
-        call .L8871
+        call .L8a39
         push qword [rbp-0x1a0]
         lea rax,[rbp-0x50]
         push qword [rax]
@@ -11923,89 +12069,89 @@ cedit_tabs = $
         mov rcx,0x9
         push rax
         push rcx
-        call .L90ef
+        call .L92b7
         lea rax,[rbp-0x180]
         mov byte [rax],0x1
-.L9809:
-        jmp .L9816
-.L980b:
+.L99d1:
+        jmp .L99de
+.L99d3:
         mov qword [rbp-0x178],0xffffffffffffffff
-.L9816:
-        jmp .L99f8
-.L981b:
+.L99de:
+        jmp .L9bc0
+.L99e3:
         lea rax,[rbp-0x50]
         mov rax,[rax]
         test rax,rax
-        jng .L99f8
+        jng .L9bc0
         mov rax,[rbp+0x18]
         cmp rax,0x2
-        jnz .L9859
+        jnz .L9a21
         push qword [rbp+0x20]
         lea rax,[rbp-0x150]
         mov rcx,0x9
         push rax
         push rcx
-        call .L930c
+        call .L94d4
         mov [rbp-0x198],rax
-        jmp .L98ef
-.L9859:
+        jmp .L9ab7
+.L9a21:
         mov rax,[rbp+0x18]
         cmp rax,0x3
-        jnz .L988a
+        jnz .L9a52
         inc qword [rbp-0x198]
         mov rax,[rbp-0x198]
         lea rcx,[rbp-0x50]
         mov rcx,[rcx]
         cmp rax,rcx
-        jnz .L9888
+        jnz .L9a50
         mov qword [rbp-0x198],0x0
-.L9888:
-        jmp .L98ef
-.L988a:
+.L9a50:
+        jmp .L9ab7
+.L9a52:
         mov rax,[rbp+0x18]
         cmp rax,0x7
-        jnz .L98b5
+        jnz .L9a7d
         push qword [rbp-0x160]
         lea rax,[rbp-0x150]
         mov rcx,[rbp-0x198]
         lea rax,[rax+rcx*8]
         push qword [rax]
-        call .L8871
-        jmp .L98ef
-.L98b5:
+        call .L8a39
+        jmp .L9ab7
+.L9a7d:
         movzx rax,byte [rbp-0x190]
         test rax,rax
-        jnz .L98ef
+        jnz .L9ab7
         mov rax,[rbp+0x18]
         cmp rax,0x5
-        jz .L98d6
+        jz .L9a9e
         mov rax,[rbp+0x18]
         cmp rax,0x6
-        jnz .L98df
-.L98d6:
+        jnz .L9aa7
+.L9a9e:
         mov rax,0x1
-        jmp .L98e2
-.L98df:
+        jmp .L9aaa
+.L9aa7:
         xor rax,rax
-.L98e2:
+.L9aaa:
         lea rcx,[rbp-0x188]
         test rax,rax
         setnz byte [rcx]
-.L98ef:
+.L9ab7:
         mov rax,[rbp-0x198]
         test rax,rax
-        jl .L99f8
+        jl .L9bc0
         mov rax,[rbp-0x198]
         lea rcx,[rbp-0x50]
         mov rcx,[rcx]
         cmp rax,rcx
-        jnl .L99f8
+        jnl .L9bc0
         movzx rax,byte [rbp-0x188]
         test rax,rax
-        jz .L99d3
+        jz .L9b9b
         mov rax,[rbp+0x18]
         cmp rax,0x5
-        jz .L997d
+        jz .L9b45
         lea rax,[rbp-0x150]
         mov rcx,[rbp-0x198]
         lea rax,[rax+rcx*8]
@@ -12014,16 +12160,16 @@ cedit_tabs = $
         push rax
         call .L00b8
         test rax,rax
-        jz .L997d
+        jz .L9b45
         push qword [rbp-0x198]
         lea rax,[rbp-0x150]
         mov rcx,0x9
         push rax
         push rcx
-        call .L9054
+        call .L921c
         mov qword [rbp-0x178],0xfffffffffffffffe
-        jmp .L99d1
-.L997d:
+        jmp .L9b99
+.L9b45:
         lea rax,[rbp-0x150]
         mov rcx,[rbp-0x198]
         lea rax,[rax+rcx*8]
@@ -12036,32 +12182,32 @@ cedit_tabs = $
         mov rcx,0x9
         push rax
         push rcx
-        call .L9174
+        call .L933c
         lea rax,[rbp-0x50]
         mov rax,[rax]
         test rax,rax
-        jnz .L99d1
+        jnz .L9b99
         mov qword [rbp-0x178],0xfffffffffffffffd
-.L99d1:
-        jmp .L99ee
-.L99d3:
+.L9b99:
+        jmp .L9bb6
+.L9b9b:
         push qword [rbp-0x198]
         lea rax,[rbp-0x150]
         mov rcx,0x9
         push rax
         push rcx
-        call .L9054
-.L99ee:
+        call .L921c
+.L9bb6:
         lea rax,[rbp-0x180]
         mov byte [rax],0x1
-.L99f8:
+.L9bc0:
         mov rax,[rbp-0x170]
         mov rcx,[rbp+0x10]
         add rcx,0x140
         mov [rcx],rax
         movzx rax,byte [rbp-0x180]
         test rax,rax
-        jz .L9af2
+        jz .L9cba
         lea rax,[rbp-0x50]
         mov rax,[rax]
         mov rcx,[rbp+0x10]
@@ -12073,13 +12219,13 @@ cedit_tabs = $
         add rcx,0xc
         mov [rcx],eax
         mov qword [rbp-0x158],0x0
-.L9a4b:
+.L9c13:
         mov rax,[rbp-0x158]
         lea rcx,[rbp-0x50]
         mov rcx,[rcx]
         dec rcx
         cmp rax,rcx
-        jg .L9a95
+        jg .L9c5d
         lea rax,[rbp-0x150]
         mov rcx,[rbp-0x158]
         lea rax,[rax+rcx*8]
@@ -12090,12 +12236,12 @@ cedit_tabs = $
         lea rcx,[rcx+rdx*8]
         mov [rcx],rax
         inc qword [rbp-0x158]
-        jmp .L9a4b
-.L9a95:
+        jmp .L9c13
+.L9c5d:
         lea rax,[rbp-0x50]
         mov rax,[rax]
         test rax,rax
-        jng .L9ad9
+        jng .L9ca1
         lea rax,[rbp-0x150]
         lea rcx,[rbp-0x40]
         mov rcx,[rcx]
@@ -12104,41 +12250,41 @@ cedit_tabs = $
         mov [rbp-0x1a0],rax
         mov rax,[rbp-0x178]
         test rax,rax
-        jnz .L9ad7
+        jnz .L9c9f
         mov rax,[rbp-0x1a0]
         mov [rbp-0x178],rax
-.L9ad7:
-        jmp .L9ae4
-.L9ad9:
+.L9c9f:
+        jmp .L9cac
+.L9ca1:
         mov qword [rbp-0x1a0],0x0
-.L9ae4:
+.L9cac:
         mov rax,[rbp-0x1a0]
         mov rcx,[rbp+0x10]
         mov [rcx],rax
-.L9af2:
+.L9cba:
         lea rax,[rbp-0x50]
         mov rax,[rax]
         test rax,rax
-        jng .L9b89
+        jng .L9d51
         movzx rax,byte [rbp-0x180]
         test rax,rax
-        jnz .L9b1c
+        jnz .L9ce4
         movzx rax,byte [rbp-0x190]
         test rax,rax
-        jz .L9b25
-.L9b1c:
+        jz .L9ced
+.L9ce4:
         mov rax,0x1
-        jmp .L9b28
-.L9b25:
+        jmp .L9cf0
+.L9ced:
         xor rax,rax
-.L9b28:
+.L9cf0:
         test rax,rax
-        jz .L9b89
+        jz .L9d51
         lea rax,[rbp-0x150]
         mov rcx,0x9
         push rax
         push rcx
-        call .L8a53
+        call .L8c1b
         lea rax,[rbp-0x48]
         mov rax,[rax]
         mov rcx,[rbp+0x10]
@@ -12157,34 +12303,34 @@ cedit_tabs = $
         mov rcx,[rbp+0x10]
         add rcx,0x118
         mov [rcx],eax
-.L9b89:
+.L9d51:
         mov rax,[rbp-0x178]
         mov rsp,rbp
         pop rbp
         ret 0x30
-.L9b97:
+.L9d5f:
         push rbp
         mov rbp,rsp
         push qword 0x0
         push qword 0x0
         mov qword [rbp-0x8],0x1
         mov qword [rbp-0x10],0x0
-.L9baf:
+.L9d77:
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         cmp rax,rcx
-        jg .L9bd4
+        jg .L9d9c
         mov rax,[rbp+0x18]
         shl rax,1
         mov [rbp+0x18],rax
         mov rax,[rbp-0x8]
         shl rax,1
         mov [rbp-0x8],rax
-        jmp .L9baf
-.L9bd4:
+        jmp .L9d77
+.L9d9c:
         mov rax,[rbp-0x8]
         cmp rax,0x1
-        jng .L9c13
+        jng .L9ddb
         mov rax,[rbp-0x8]
         sar rax,1
         mov [rbp-0x8],rax
@@ -12194,19 +12340,19 @@ cedit_tabs = $
         mov rax,[rbp+0x10]
         mov rcx,[rbp+0x18]
         cmp rax,rcx
-        jl .L9c11
+        jl .L9dd9
         mov rax,[rbp+0x18]
         sub [rbp+0x10],rax
         mov rax,[rbp-0x8]
         add [rbp-0x10],rax
-.L9c11:
-        jmp .L9bd4
-.L9c13:
+.L9dd9:
+        jmp .L9d9c
+.L9ddb:
         mov rax,[rbp-0x10]
         mov rsp,rbp
         pop rbp
         ret 0x10
-.L9c1e:
+.L9de6:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x18]
@@ -12223,29 +12369,29 @@ cedit_tabs = $
         mov qword [rax],0x28
         pop rbp
         ret 0x10
-.L9c5d:
+.L9e25:
         push rbp
         mov rbp,rsp
         mov rcx,0x5
-.L9c68:
+.L9e30:
         push qword 0x0
-        loop .L9c68
+        loop .L9e30
         mov rax,[rbp+0x18]
         mov rax,[rax+0x50]
         mov [rbp-0x8],rax
         mov rax,[rbp+0x18]
         movzx rax,byte [rax]
         test rax,rax
-        jz .L9c93
+        jz .L9e5b
         mov rax,[rbp+0x18]
         mov rax,[rax+0x20]
         mov [rbp-0x10],rax
-        jmp .L9c9f
-.L9c93:
+        jmp .L9e67
+.L9e5b:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x18]
         mov [rbp-0x10],rax
-.L9c9f:
+.L9e67:
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x28]
@@ -12258,35 +12404,35 @@ cedit_tabs = $
         mov [rbp-0x10],rax
         mov rax,[rbp+0x20]
         test rax,rax
-        jl .L9cd5
+        jl .L9e9d
         mov rax,[rbp-0x8]
         test rax,rax
-        jg .L9cea
-.L9cd5:
+        jg .L9eb2
+.L9e9d:
         mov qword [rbp+0x20],0x0
         mov qword [rbp-0x18],0x0
-        jmp .L9da8
-.L9cea:
+        jmp .L9f70
+.L9eb2:
         mov rax,[rbp+0x20]
         mov rcx,[rbp-0x8]
         cmp rax,rcx
-        jng .L9d0c
+        jng .L9ed4
         mov rax,[rbp-0x8]
         mov [rbp+0x20],rax
         mov rax,[rbp-0x10]
         mov [rbp-0x18],rax
-        jmp .L9da8
-.L9d0c:
+        jmp .L9f70
+.L9ed4:
         mov rax,[rbp-0x10]
         inc rax
         mov rcx,[rbp-0x8]
         cmp rax,rcx
-        jl .L9d6f
+        jl .L9f37
         push qword [rbp-0x8]
         mov rax,[rbp-0x10]
         inc rax
         push rax
-        call .L9b97
+        call .L9d5f
         mov [rbp-0x20],rax
         mov rax,[rbp-0x10]
         inc rax
@@ -12301,31 +12447,31 @@ cedit_tabs = $
         mov rcx,[rbp+0x20]
         mov rdx,[rbp-0x28]
         cmp rcx,rdx
-        jng .L9d66
+        jng .L9f2e
         mov rcx,rdx
-.L9d66:
+.L9f2e:
         add rax,rcx
         mov [rbp-0x18],rax
-        jmp .L9d8b
-.L9d6f:
+        jmp .L9f53
+.L9f37:
         push qword [rbp-0x8]
         mov rax,[rbp+0x20]
         mov rcx,[rbp-0x10]
         inc rcx
         imul rax,rcx
         push rax
-        call .L9b97
+        call .L9d5f
         mov [rbp-0x18],rax
-.L9d8b:
+.L9f53:
         mov rax,[rbp-0x18]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jng .L9da8
+        jng .L9f70
         mov rax,[rbp-0x10]
         mov [rbp-0x18],rax
         mov rax,[rbp-0x8]
         mov [rbp+0x20],rax
-.L9da8:
+.L9f70:
         mov rax,[rbp-0x18]
         mov rcx,[rbp+0x18]
         add rcx,0x38
@@ -12337,7 +12483,7 @@ cedit_tabs = $
         mov rsp,rbp
         pop rbp
         ret 0x18
-.L9dcd:
+.L9f95:
         push rbp
         mov rbp,rsp
         push qword [rbp+0x18]
@@ -12346,35 +12492,35 @@ cedit_tabs = $
         add rax,rcx
         dec rax
         push rax
-        call .L9b97
+        call .L9d5f
         pop rbp
         ret 0x10
-.L9dec:
+.L9fb4:
         push rbp
         mov rbp,rsp
         mov rcx,0x8
-.L9df7:
+.L9fbf:
         push qword 0x0
-        loop .L9df7
+        loop .L9fbf
         mov rax,[rbp+0x18]
         mov rax,[rax+0x50]
         mov [rbp-0x8],rax
         mov rax,[rbp-0x8]
         test rax,rax
-        jng .La002
+        jng .La1ca
         mov rax,[rbp+0x18]
         movzx rax,byte [rax]
         test rax,rax
-        jz .L9e2f
+        jz .L9ff7
         mov rax,[rbp+0x18]
         mov rax,[rax+0x20]
         mov [rbp-0x10],rax
-        jmp .L9e3b
-.L9e2f:
+        jmp .La003
+.L9ff7:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x18]
         mov [rbp-0x10],rax
-.L9e3b:
+.La003:
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x28]
@@ -12387,31 +12533,31 @@ cedit_tabs = $
         mov [rbp-0x10],rax
         mov rax,[rbp+0x20]
         test rax,rax
-        jg .L9e7d
+        jg .La045
         mov qword [rbp+0x20],0x0
         mov qword [rbp-0x18],0x0
-        jmp .La000
-.L9e7d:
+        jmp .La1c8
+.La045:
         mov rax,[rbp+0x20]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jl .L9e9f
+        jl .La067
         mov rax,[rbp-0x10]
         mov [rbp+0x20],rax
         mov rax,[rbp-0x8]
         mov [rbp-0x18],rax
-        jmp .La000
-.L9e9f:
+        jmp .La1c8
+.La067:
         mov rax,[rbp-0x8]
         mov rcx,[rbp-0x10]
         inc rcx
         cmp rax,rcx
-        jg .L9fe2
+        jg .La1aa
         push qword [rbp-0x8]
         mov rax,[rbp-0x10]
         inc rax
         push rax
-        call .L9b97
+        call .L9d5f
         mov [rbp-0x20],rax
         mov rax,[rbp-0x10]
         inc rax
@@ -12428,40 +12574,40 @@ cedit_tabs = $
         mov rax,[rbp-0x30]
         mov rcx,[rbp+0x20]
         cmp rax,rcx
-        jnl .L9f1b
+        jnl .La0e3
         push qword [rbp-0x20]
         mov rax,[rbp+0x20]
         mov rcx,[rbp-0x28]
         sub rax,rcx
         push rax
-        call .L9dcd
+        call .L9f95
         mov [rbp-0x18],rax
-        jmp .L9f46
-.L9f1b:
+        jmp .La10e
+.La0e3:
         mov rax,[rbp-0x30]
         mov rcx,[rbp+0x20]
         cmp rax,rcx
-        jng .L9f3e
+        jng .La106
         mov rax,[rbp-0x20]
         inc rax
         push rax
         push qword [rbp+0x20]
-        call .L9dcd
+        call .L9f95
         mov [rbp-0x18],rax
-        jmp .L9f46
-.L9f3e:
+        jmp .La10e
+.La106:
         mov rax,[rbp-0x28]
         mov [rbp-0x18],rax
-.L9f46:
+.La10e:
         mov rax,[rbp-0x18]
         mov rcx,[rbp-0x20]
         imul rax,rcx
         mov rcx,[rbp-0x18]
         mov rdx,[rbp-0x28]
         cmp rcx,rdx
-        jng .L9f62
+        jng .La12a
         mov rcx,rdx
-.L9f62:
+.La12a:
         add rax,rcx
         mov [rbp-0x38],rax
         mov rax,[rbp-0x18]
@@ -12472,9 +12618,9 @@ cedit_tabs = $
         dec rcx
         mov rdx,[rbp-0x28]
         cmp rcx,rdx
-        jng .L9f8b
+        jng .La153
         mov rcx,rdx
-.L9f8b:
+.La153:
         add rax,rcx
         mov [rbp-0x40],rax
         mov rax,[rbp-0x38]
@@ -12484,25 +12630,25 @@ cedit_tabs = $
         mov rdx,[rbp-0x40]
         sub rcx,rdx
         cmp rax,rcx
-        jng .L9fbb
+        jng .La183
         mov rax,[rbp-0x40]
         mov [rbp+0x20],rax
         dec qword [rbp-0x18]
-        jmp .L9fe0
-.L9fbb:
+        jmp .La1a8
+.La183:
         mov rax,[rbp-0x38]
         mov [rbp+0x20],rax
         mov rax,[rbp+0x20]
         mov rcx,[rbp-0x10]
         cmp rax,rcx
-        jng .L9fe0
+        jng .La1a8
         mov rax,[rbp-0x10]
         mov [rbp+0x20],rax
         mov rax,[rbp-0x8]
         mov [rbp-0x18],rax
-.L9fe0:
-        jmp .La000
-.L9fe2:
+.La1a8:
+        jmp .La1c8
+.La1aa:
         mov rax,[rbp-0x10]
         inc rax
         push rax
@@ -12510,14 +12656,14 @@ cedit_tabs = $
         mov rcx,[rbp+0x20]
         imul rax,rcx
         push rax
-        call .L9b97
+        call .L9d5f
         mov [rbp-0x18],rax
-.La000:
-        jmp .La012
-.La002:
+.La1c8:
+        jmp .La1da
+.La1ca:
         mov qword [rbp+0x20],0x0
         mov qword [rbp-0x18],0x0
-.La012:
+.La1da:
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
         add rcx,0x38
@@ -12529,27 +12675,27 @@ cedit_tabs = $
         mov rsp,rbp
         pop rbp
         ret 0x18
-.La037:
+.La1ff:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov rax,[rbp+0x18]
         movzx rax,byte [rax]
         test rax,rax
-        jz .La05f
+        jz .La227
         mov rax,[rbp+0x28]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x8]
         sub rax,rcx
         mov [rbp-0x8],rax
-        jmp .La072
-.La05f:
+        jmp .La23a
+.La227:
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x10]
         sub rax,rcx
         mov [rbp-0x8],rax
-.La072:
+.La23a:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x48]
         mov rcx,[rbp-0x8]
@@ -12562,11 +12708,11 @@ cedit_tabs = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L9dec
+        call .L9fb4
         mov rsp,rbp
         pop rbp
         ret 0x20
-.La0a3:
+.La26b:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -12588,7 +12734,7 @@ cedit_tabs = $
         push qword 0x1
         call .L175e
         test rax,rax
-        jz .La265
+        jz .La42d
         mov rax,[rbp+0x18]
         mov rax,[rax+0x20]
         sub rax,0x2
@@ -12597,24 +12743,24 @@ cedit_tabs = $
         push qword 0x1
         call .L175e
         test rax,rax
-        jz .La265
+        jz .La42d
         mov rax,[rbp+0x18]
         movzx rax,byte [rax]
         test rax,rax
-        jz .La130
+        jz .La2f8
         mov rax,[rbp+0x28]
         mov [rbp-0x8],rax
         mov rax,[rbp+0x18]
         mov rax,[rax+0x20]
         mov [rbp-0x10],rax
-        jmp .La144
-.La130:
+        jmp .La30c
+.La2f8:
         mov rax,[rbp+0x20]
         mov [rbp-0x8],rax
         mov rax,[rbp+0x18]
         mov rax,[rax+0x18]
         mov [rbp-0x10],rax
-.La144:
+.La30c:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x28]
         mov rcx,[rbp+0x18]
@@ -12635,7 +12781,7 @@ cedit_tabs = $
         push rax
         call .L175e
         test rax,rax
-        jz .La1b1
+        jz .La379
         mov rax,[rbp+0x18]
         mov rax,[rax+0x38]
         mov rcx,[rbp+0x18]
@@ -12645,8 +12791,8 @@ cedit_tabs = $
         mov rcx,[rbp+0x18]
         add rcx,0x40
         mov [rcx],rax
-        jmp .La265
-.La1b1:
+        jmp .La42d
+.La379:
         mov rax,[rbp+0x18]
         mov rax,[rax+0x28]
         dec rax
@@ -12655,12 +12801,12 @@ cedit_tabs = $
         push qword 0x0
         call .L175e
         test rax,rax
-        jz .La1e0
+        jz .La3a8
         mov rax,[rbp+0x18]
         add rax,0x70
         mov qword [rax],0xffffffffffffffff
-        jmp .La265
-.La1e0:
+        jmp .La42d
+.La3a8:
         mov rax,[rbp-0x10]
         dec rax
         push rax
@@ -12672,12 +12818,12 @@ cedit_tabs = $
         push rax
         call .L175e
         test rax,rax
-        jz .La216
+        jz .La3de
         mov rax,[rbp+0x18]
         add rax,0x70
         mov qword [rax],0x1
-        jmp .La265
-.La216:
+        jmp .La42d
+.La3de:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x28]
@@ -12691,7 +12837,7 @@ cedit_tabs = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L9dec
+        call .L9fb4
         mov rax,[rbp+0x18]
         mov rax,[rax+0x38]
         mov rcx,[rbp+0x18]
@@ -12701,11 +12847,11 @@ cedit_tabs = $
         mov rcx,[rbp+0x18]
         add rcx,0x40
         mov [rcx],rax
-.La265:
+.La42d:
         mov rsp,rbp
         pop rbp
         ret 0x20
-.La26c:
+.La434:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x38]
@@ -12725,10 +12871,10 @@ cedit_tabs = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L9c5d
+        call .L9e25
         pop rbp
         ret 0x30
-.La2b3:
+.La47b:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x18]
@@ -12741,7 +12887,7 @@ cedit_tabs = $
         mov [rcx],rax
         pop rbp
         ret 0x20
-.La2d9:
+.La4a1:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x20]
@@ -12755,46 +12901,46 @@ cedit_tabs = $
         mov rax,[rbp+0x18]
         mov rax,[rax+0x30]
         test rax,rax
-        jnl .La30b
+        jnl .La4d3
         xor rax,rax
-.La30b:
+.La4d3:
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x18]
         cmp rax,rcx
-        jng .La31b
+        jng .La4e3
         mov rax,rcx
-.La31b:
+.La4e3:
         mov rcx,[rbp+0x18]
         add rcx,0x30
         mov [rcx],rax
         mov rax,[rbp+0x18]
         mov rax,[rax+0x38]
         test rax,rax
-        jnl .La336
+        jnl .La4fe
         xor rax,rax
-.La336:
+.La4fe:
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x8]
         dec rcx
         cmp rax,rcx
-        jng .La349
+        jng .La511
         mov rax,rcx
-.La349:
+.La511:
         mov rcx,[rbp+0x18]
         add rcx,0x38
         mov [rcx],rax
         pop rbp
         ret 0x20
-.La358:
+.La520:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x18]
         mov rax,[rax+0x70]
         test rax,rax
-        jz .La40d
+        jz .La5d5
         movzx rax,byte [rbp+0x28]
         test rax,rax
-        jnz .La3a0
+        jnz .La568
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x60]
@@ -12804,15 +12950,15 @@ cedit_tabs = $
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x68]
         cmp rax,rcx
-        jl .La3a9
-.La3a0:
+        jl .La571
+.La568:
         mov rax,0x1
-        jmp .La3ac
-.La3a9:
+        jmp .La574
+.La571:
         xor rax,rax
-.La3ac:
+.La574:
         test rax,rax
-        jz .La40d
+        jz .La5d5
         mov rax,[rbp+0x18]
         mov rax,[rax+0x58]
         mov rcx,[rbp+0x18]
@@ -12823,26 +12969,26 @@ cedit_tabs = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L9c5d
+        call .L9e25
         mov rax,[rbp+0x20]
         mov rcx,[rbp+0x18]
         add rcx,0x60
         mov [rcx],rax
         movzx rax,byte [rbp+0x28]
         test rax,rax
-        jz .La3fe
+        jz .La5c6
         mov rax,[rbp+0x18]
         add rax,0x68
         mov qword [rax],0x28
-        jmp .La40d
-.La3fe:
+        jmp .La5d5
+.La5c6:
         mov rax,[rbp+0x18]
         add rax,0x68
         mov qword [rax],0x3
-.La40d:
+.La5d5:
         pop rbp
         ret 0x20
-.La411:
+.La5d9:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -12857,19 +13003,19 @@ cedit_tabs = $
         mov [rbp-0x10],rax
         mov rax,[rbp+0x28]
         cmp rax,0x3
-        jnz .La459
+        jnz .La621
         push qword [rbp+0x38]
         push qword [rbp+0x30]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .La0a3
-        jmp .La59d
-.La459:
+        call .La26b
+        jmp .La765
+.La621:
         mov rax,[rbp+0x28]
         cmp rax,0x4
-        jnz .La58e
+        jnz .La756
         mov rax,[rbp+0x18]
         inc rax
         mov byte [rax],0x1
@@ -12913,24 +13059,24 @@ cedit_tabs = $
         mov rax,[rbp+0x18]
         mov rax,[rax+0x40]
         test rax,rax
-        jl .La58c
+        jl .La754
         mov rax,[rbp+0x18]
         movzx rax,byte [rax]
         test rax,rax
-        jz .La52a
+        jz .La6f2
         mov rax,[rbp+0x38]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x8]
         sub rax,rcx
         mov [rbp-0x18],rax
-        jmp .La53d
-.La52a:
+        jmp .La705
+.La6f2:
         mov rax,[rbp+0x30]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x10]
         sub rax,rcx
         mov [rbp-0x18],rax
-.La53d:
+.La705:
         mov rax,[rbp+0x20]
         add rax,0x14
         push rax
@@ -12948,23 +13094,23 @@ cedit_tabs = $
         call .L0072
         pop rcx
         cmp rcx,rax
-        jz .La58c
+        jz .La754
         push qword [rbp+0x38]
         push qword [rbp+0x30]
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .La037
-.La58c:
-        jmp .La59d
-.La58e:
+        call .La1ff
+.La754:
+        jmp .La765
+.La756:
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .L9c1e
-.La59d:
+        call .L9de6
+.La765:
         mov rax,[rbp+0x28]
         cmp rax,0x3
         setz al
@@ -12975,7 +13121,7 @@ cedit_tabs = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .La358
+        call .La520
         mov rax,[rbp+0x18]
         mov rax,[rax+0x40]
         mov rcx,[rbp+0x20]
@@ -13009,7 +13155,7 @@ cedit_tabs = $
         mov rax,[rbp+0x18]
         movzx rax,byte [rax]
         test rax,rax
-        jz .La654
+        jz .La81c
         mov rax,[rbp+0x38]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x8]
@@ -13017,8 +13163,8 @@ cedit_tabs = $
         mov rcx,[rbp+0x20]
         add rcx,0x30
         mov [rcx],eax
-        jmp .La66d
-.La654:
+        jmp .La835
+.La81c:
         mov rax,[rbp+0x30]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x10]
@@ -13026,29 +13172,29 @@ cedit_tabs = $
         mov rcx,[rbp+0x20]
         add rcx,0x30
         mov [rcx],eax
-.La66d:
+.La835:
         mov rax,[rbp+0x28]
         cmp rax,0x3
-        jz .La6a3
+        jz .La86b
         mov rax,[rbp+0x28]
         cmp rax,0x5
-        jz .La6a3
+        jz .La86b
         mov rax,[rbp-0x10]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x70]
         cmp rax,rcx
-        jnz .La6a3
+        jnz .La86b
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x58]
         cmp rax,rcx
-        jz .La6ac
-.La6a3:
+        jz .La874
+.La86b:
         mov rax,0x1
-        jmp .La6af
-.La6ac:
+        jmp .La877
+.La874:
         xor rax,rax
-.La6af:
+.La877:
         mov rsp,rbp
         pop rbp
         ret 0x38
@@ -13065,9 +13211,9 @@ cedit_scroll = $
         mov [rbp+0x30],r8
         mov [rbp+0x38],r9
         mov rcx,0x38
-.La6e1:
+.La8a9:
         push qword 0x0
-        loop .La6e1
+        loop .La8a9
         mov rax,[rbp+0x10]
         add rax,0x40
         lea rcx,[rbp-0x8]
@@ -13105,17 +13251,17 @@ cedit_scroll = $
         mov rcx,0xb
         push rax
         push rcx
-        call .La2b3
+        call .La47b
         lea rax,[rbp-0x118]
         mov rcx,0xa
         push rax
         push rcx
-        call .L9c1e
+        call .L9de6
         lea rax,[rbp-0x190]
         mov rcx,0xa
         push rax
         push rcx
-        call .L9c1e
+        call .L9de6
         lea rax,[rbp-0x100]
         mov qword [rax],0x280
         lea rax,[rbp-0xf8]
@@ -13147,7 +13293,7 @@ cedit_scroll = $
         mov rcx,0xa
         push rax
         push rcx
-        call .La26c
+        call .La434
         lea rax,[rbp-0x78]
         push qword [rax]
         push qword [rbp-0x98]
@@ -13157,7 +13303,7 @@ cedit_scroll = $
         mov rcx,0xa
         push rax
         push rcx
-        call .La26c
+        call .La434
         push qword [rbp+0x20]
         call .L0072
         mov [rbp-0x198],rax
@@ -13165,33 +13311,33 @@ cedit_scroll = $
         mov byte [rax],0x0
         mov rax,[rbp+0x18]
         cmp rax,0x1
-        jz .La8aa
+        jz .Laa72
         mov rax,[rbp+0x18]
         cmp rax,0x2
-        jnz .La9bf
-.La8aa:
+        jnz .Lab87
+.Laa72:
         mov qword [rbp-0x198],0x0
         mov rax,[rbp+0x28]
         mov [rbp-0x1a8],rax
         mov rax,[rbp+0x18]
         cmp rax,0x2
-        jz .La8d7
+        jz .Laa9f
         mov rax,[rbp+0x38]
         and rax,0x3
         test rax,rax
-        jz .La8e0
-.La8d7:
+        jz .Laaa8
+.Laa9f:
         mov rax,0x1
-        jmp .La8e3
-.La8e0:
+        jmp .Laaab
+.Laaa8:
         xor rax,rax
-.La8e3:
+.Laaab:
         lea rcx,[rbp-0x1b0]
         test rax,rax
         setnz byte [rcx]
         movzx rax,byte [rbp-0x1b0]
         test rax,rax
-        jz .La922
+        jz .Laaea
         push qword 0x0
         mov rax,[rbp-0x1a8]
         imul rax,rax,0x3
@@ -13200,9 +13346,9 @@ cedit_scroll = $
         mov rcx,0xb
         push rax
         push rcx
-        call .La2d9
-        jmp .La945
-.La922:
+        call .La4a1
+        jmp .Lab0d
+.Laaea:
         mov rax,[rbp-0x1a8]
         imul rax,rax,0x3
         push rax
@@ -13211,24 +13357,24 @@ cedit_scroll = $
         mov rcx,0xb
         push rax
         push rcx
-        call .La2d9
-.La945:
+        call .La4a1
+.Lab0d:
         lea rax,[rbp-0x60]
         mov rax,[rax]
         mov rcx,[rbp-0x98]
         cmp rax,rcx
-        jnz .La96b
+        jnz .Lab33
         lea rax,[rbp-0x58]
         mov rax,[rax]
         mov rcx,[rbp-0xa0]
         cmp rax,rcx
-        jz .La974
-.La96b:
+        jz .Lab3c
+.Lab33:
         mov rax,0x1
-        jmp .La977
-.La974:
+        jmp .Lab3f
+.Lab3c:
         xor rax,rax
-.La977:
+.Lab3f:
         lea rcx,[rbp-0x1a0]
         test rax,rax
         setnz byte [rcx]
@@ -13238,19 +13384,19 @@ cedit_scroll = $
         mov rcx,0xa
         push rax
         push rcx
-        call .L9c5d
+        call .L9e25
         lea rax,[rbp-0x60]
         push qword [rax]
         lea rax,[rbp-0x118]
         mov rcx,0xa
         push rax
         push rcx
-        call .L9c5d
-        jmp .Lab97
-.La9bf:
+        call .L9e25
+        jmp .Lad5f
+.Lab87:
         mov rax,[rbp+0x18]
         cmp rax,0x3
-        jl .Lab8c
+        jl .Lad54
         mov rax,[rbp+0x28]
         and rax,0xffff
         mov [rbp-0x1b8],rax
@@ -13259,40 +13405,40 @@ cedit_scroll = $
         mov [rbp-0x1c0],rax
         mov rax,[rbp+0x18]
         cmp rax,0x3
-        jnz .Laa80
+        jnz .Lac48
         mov qword [rbp-0x198],0x0
         push qword 0x22f
         push qword [rbp-0x1c0]
         push qword 0x220
         call .L175e
         test rax,rax
-        jz .Laa44
+        jz .Lac0c
         push qword 0x27f
         push qword [rbp-0x1b8]
         push qword 0x0
         call .L175e
         test rax,rax
-        jz .Laa44
+        jz .Lac0c
         mov qword [rbp-0x198],0x1
-        jmp .Laa80
-.Laa44:
+        jmp .Lac48
+.Lac0c:
         push qword 0x28f
         push qword [rbp-0x1b8]
         push qword 0x280
         call .L175e
         test rax,rax
-        jz .Laa80
+        jz .Lac48
         push qword 0x21f
         push qword [rbp-0x1c0]
         push qword 0x53
         call .L175e
         test rax,rax
-        jz .Laa80
+        jz .Lac48
         mov qword [rbp-0x198],0x2
-.Laa80:
+.Lac48:
         mov rax,[rbp-0x198]
         cmp rax,0x1
-        jnz .Laac6
+        jnz .Lac8e
         push qword [rbp+0x30]
         push qword [rbp-0x1c0]
         push qword [rbp-0x1b8]
@@ -13302,15 +13448,15 @@ cedit_scroll = $
         mov rcx,0xa
         push rax
         push rcx
-        call .La411
+        call .La5d9
         lea rcx,[rbp-0x1a0]
         test rax,rax
         setnz byte [rcx]
-        jmp .Lab0a
-.Laac6:
+        jmp .Lacd2
+.Lac8e:
         mov rax,[rbp-0x198]
         cmp rax,0x2
-        jnz .Lab0a
+        jnz .Lacd2
         push qword [rbp+0x30]
         push qword [rbp-0x1c0]
         push qword [rbp-0x1b8]
@@ -13320,27 +13466,27 @@ cedit_scroll = $
         mov rcx,0xa
         push rax
         push rcx
-        call .La411
+        call .La5d9
         lea rcx,[rbp-0x1a0]
         test rax,rax
         setnz byte [rcx]
-.Lab0a:
+.Lacd2:
         mov rax,[rbp+0x18]
         cmp rax,0x5
-        jnz .Lab1f
+        jnz .Lace7
         mov qword [rbp-0x198],0x0
-.Lab1f:
+.Lace7:
         lea rax,[rbp-0xc0]
         mov rax,[rax]
         mov rcx,[rbp-0x98]
         cmp rax,rcx
-        jnz .Lab4b
+        jnz .Lad13
         lea rax,[rbp-0x138]
         mov rax,[rax]
         mov rcx,[rbp-0xa0]
         cmp rax,rcx
-        jz .Lab8a
-.Lab4b:
+        jz .Lad52
+.Lad13:
         lea rax,[rbp-0x138]
         mov rax,[rax]
         mov rcx,[rbp-0xa0]
@@ -13355,15 +13501,15 @@ cedit_scroll = $
         mov rcx,0xb
         push rax
         push rcx
-        call .La2d9
-.Lab8a:
-        jmp .Lab97
-.Lab8c:
+        call .La4a1
+.Lad52:
+        jmp .Lad5f
+.Lad54:
         mov qword [rbp-0x198],0x0
-.Lab97:
+.Lad5f:
         movzx rax,byte [rbp-0x1a0]
         test rax,rax
-        jz .Labfd
+        jz .Ladc5
         lea rax,[rbp-0x60]
         mov rax,[rax]
         mov rcx,[rbp+0x10]
@@ -13378,18 +13524,18 @@ cedit_scroll = $
         lea rcx,[rbp-0x60]
         mov rcx,[rcx]
         cmp rax,rcx
-        jnz .Labec
+        jnz .Ladb4
         mov rax,[rbp-0xa0]
         lea rcx,[rbp-0x58]
         mov rcx,[rcx]
         cmp rax,rcx
-        jz .Labfd
-.Labec:
+        jz .Ladc5
+.Ladb4:
         mov rax,0x1
         mov rcx,[rbp+0x10]
         add rcx,0x3b
         mov [rcx],al
-.Labfd:
+.Ladc5:
         mov rax,[rbp-0x198]
         mov rcx,[rbp+0x20]
         mov [rcx],eax
@@ -13420,7 +13566,7 @@ cedit_scroll = $
         mov rsp,rbp
         pop rbp
         ret 0x30
-.Lac73:
+.Lae3b:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x20]
@@ -13435,9 +13581,9 @@ cedit_scroll = $
         mov rax,[rax+0x10]
         mov rcx,[rbp+0x28]
         cmp rax,rcx
-        jnl .Lacaa
+        jnl .Lae72
         mov rax,rcx
-.Lacaa:
+.Lae72:
         mov rcx,[rbp+0x18]
         add rcx,0x10
         mov [rcx],rax
@@ -13446,7 +13592,7 @@ cedit_scroll = $
         inc qword [rax]
         pop rbp
         ret 0x20
-.Lacc4:
+.Lae8c:
         push rbp
         mov rbp,rsp
         mov rax,0x1
@@ -13460,18 +13606,18 @@ cedit_scroll = $
         mov [rcx],al
         pop rbp
         ret 0x10
-.Lacef:
+.Laeb7:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov qword [rbp-0x8],0x0
-.Lacfd:
+.Laec5:
         mov rax,[rbp-0x8]
         mov rcx,[rbp+0x18]
         mov rcx,[rcx+0x8]
         dec rcx
         cmp rax,rcx
-        jg .Lad58
+        jg .Laf20
         mov rax,[rbp+0x18]
         mov rax,[rax]
         mov rcx,[rbp-0x8]
@@ -13480,7 +13626,7 @@ cedit_scroll = $
         call .L00b8
         mov rcx,[rbp+0x20]
         cmp rax,rcx
-        jnz .Lad52
+        jnz .Laf1a
         movzx rax,byte [rbp+0x28]
         test rax,rax
         setnz al
@@ -13491,14 +13637,14 @@ cedit_scroll = $
         lea rcx,[rcx+rdx*4]
         inc rcx
         mov [rcx],al
-.Lad52:
+.Laf1a:
         inc qword [rbp-0x8]
-        jmp .Lacfd
-.Lad58:
+        jmp .Laec5
+.Laf20:
         mov rsp,rbp
         pop rbp
         ret 0x20
-.Lad5f:
+.Laf27:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x18]
@@ -13513,59 +13659,59 @@ cedit_scroll = $
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .Lac73
+        call .Lae3b
         push qword 0x13
         push qword 0x7
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .Lac73
+        call .Lae3b
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .Lacc4
+        call .Lae8c
         push qword 0x13
         push qword 0x1
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .Lac73
+        call .Lae3b
         push qword 0x13
         push qword 0x2
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .Lac73
+        call .Lae3b
         push qword 0x13
         push qword 0x3
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .Lac73
+        call .Lae3b
         push qword 0x6
         push qword 0x4
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .Lac73
+        call .Lae3b
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .Lacc4
+        call .Lae8c
         push qword 0x13
         push qword 0x5
         mov rax,[rbp+0x18]
         mov rcx,[rbp+0x10]
         push rax
         push rcx
-        call .Lac73
+        call .Lae3b
         mov rax,[rbp+0x18]
         mov rax,[rax+0x10]
         shl rax,byte 0x3
@@ -13582,13 +13728,13 @@ cedit_scroll = $
         mov [rcx],rax
         pop rbp
         ret 0x10
-.Lae5e:
+.Lb026:
         push rbp
         mov rbp,rsp
         mov rcx,0x6
-.Lae69:
+.Lb031:
         push qword 0x0
-        loop .Lae69
+        loop .Lb031
         mov rax,[rbp+0x18]
         add rax,0x20
         mov [rbp-0x28],rax
@@ -13596,7 +13742,7 @@ cedit_scroll = $
         mov rcx,0x8
         push rax
         push rcx
-        call .Lad5f
+        call .Laf27
         mov rax,[rbp+0x10]
         add rax,0x20
         push rax
@@ -13626,7 +13772,7 @@ cedit_scroll = $
         mov rcx,0x8
         push rax
         push rcx
-        call .Lacef
+        call .Laeb7
         mov rax,[rbp+0x10]
         add rax,0x10
         push rax
@@ -13646,7 +13792,7 @@ cedit_scroll = $
         mov rcx,0x8
         push rax
         push rcx
-        call .Lacef
+        call .Laeb7
         movzx rax,byte [rbp-0x30]
         push rax
         push qword 0x1
@@ -13654,7 +13800,7 @@ cedit_scroll = $
         mov rcx,0x8
         push rax
         push rcx
-        call .Lacef
+        call .Laeb7
         movzx rax,byte [rbp-0x30]
         push rax
         push qword 0x2
@@ -13662,7 +13808,7 @@ cedit_scroll = $
         mov rcx,0x8
         push rax
         push rcx
-        call .Lacef
+        call .Laeb7
         movzx rax,byte [rbp-0x30]
         push rax
         push qword 0x4
@@ -13670,7 +13816,7 @@ cedit_scroll = $
         mov rcx,0x8
         push rax
         push rcx
-        call .Lacef
+        call .Laeb7
         movzx rax,byte [rbp+0x30]
         push rax
         push qword 0x3
@@ -13678,27 +13824,27 @@ cedit_scroll = $
         mov rcx,0x8
         push rax
         push rcx
-        call .Lacef
+        call .Laeb7
         mov rax,[rbp+0x28]
         lea rcx,[rbp-0x8]
         mov rcx,[rcx]
         add rax,rcx
         cmp rax,0x220
-        jl .Lafb0
+        jl .Lb178
         lea rax,[rbp-0x8]
         mov rax,[rax]
         sub [rbp+0x28],rax
-.Lafb0:
+.Lb178:
         mov rax,[rbp+0x20]
         lea rcx,[rbp-0x10]
         mov rcx,[rcx]
         add rax,rcx
         cmp rax,0x280
-        jl .Lafd1
+        jl .Lb199
         lea rax,[rbp-0x10]
         mov rax,[rax]
         sub [rbp+0x20],rax
-.Lafd1:
+.Lb199:
         mov rax,0x1
         mov rcx,[rbp+0x18]
         mov [rcx],eax
@@ -13735,7 +13881,7 @@ cedit_scroll = $
         mov rsp,rbp
         pop rbp
         ret 0x28
-.Lb052:
+.Lb21a:
         push rbp
         mov rbp,rsp
         push qword 0x0
@@ -13744,48 +13890,48 @@ cedit_scroll = $
         mov qword [rbp-0x8],0x0
         movzx rax,byte [rbp+0x28]
         test rax,rax
-        jz .Lb08d
+        jz .Lb255
         mov rax,[rbp+0x18]
         cmp rax,0x41
-        jnz .Lb08d
+        jnz .Lb255
         push qword [rbp+0x10]
-        call .L4c49
+        call .L4c91
         mov qword [rbp-0x8],0x2
-        jmp .Lb161
-.Lb08d:
+        jmp .Lb329
+.Lb255:
         movzx rax,byte [rbp+0x28]
         test rax,rax
-        jz .Lb0d3
+        jz .Lb29b
         mov rax,[rbp+0x18]
         cmp rax,0x58
-        jz .Lb0b5
+        jz .Lb27d
         mov rax,[rbp+0x18]
         cmp rax,0x43
-        jz .Lb0b5
+        jz .Lb27d
         mov rax,[rbp+0x18]
         cmp rax,0x56
-        jnz .Lb0be
-.Lb0b5:
+        jnz .Lb286
+.Lb27d:
         mov rax,0x1
-        jmp .Lb0c1
-.Lb0be:
+        jmp .Lb289
+.Lb286:
         xor rax,rax
-.Lb0c1:
+.Lb289:
         test rax,rax
-        jz .Lb0d3
+        jz .Lb29b
         mov rax,[rbp+0x18]
         mov [rbp-0x8],rax
-        jmp .Lb161
-.Lb0d3:
+        jmp .Lb329
+.Lb29b:
         movzx rax,byte [rbp+0x28]
         test rax,rax
-        jnz .Lb161
+        jnz .Lb329
         movzx rax,byte [rbp+0x20]
         test rax,rax
-        jnz .Lb161
+        jnz .Lb329
         mov rax,[rbp+0x18]
         cmp rax,0x2e
-        jnz .Lb161
+        jnz .Lb329
         mov rax,[rbp+0x10]
         add rax,0x20
         push rax
@@ -13799,132 +13945,132 @@ cedit_scroll = $
         mov rax,[rbp-0x10]
         mov rcx,[rbp-0x18]
         cmp rax,rcx
-        jz .Lb161
+        jz .Lb329
         push qword 0x0
         push qword 0x0
         mov rax,[rbp-0x10]
         mov rcx,[rbp-0x18]
         cmp rax,rcx
-        jnl .Lb13a
+        jnl .Lb302
         mov rax,rcx
-.Lb13a:
+.Lb302:
         push rax
         mov rax,[rbp-0x10]
         mov rcx,[rbp-0x18]
         cmp rax,rcx
-        jng .Lb14b
+        jng .Lb313
         mov rax,rcx
-.Lb14b:
+.Lb313:
         push rax
         push qword [rbp+0x10]
         call .L0d7a
         test rax,rax
-        jng .Lb161
+        jng .Lb329
         mov qword [rbp-0x8],0x2
-.Lb161:
+.Lb329:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x20
-.Lb16c:
+.Lb334:
         push rbp
         mov rbp,rsp
         push qword 0x0
         mov qword [rbp-0x8],0x1
         mov rax,[rbp+0x18]
-        jmp .Lb1da
-.Lb180:
+        jmp .Lb3a2
+.Lb348:
         cmp rax,0x1
-        jnz .Lb244
+        jnz .Lb40c
         push qword 0x1
         push qword 0x0
         push qword 0x58
         push qword [rbp+0x10]
-        call .Lb052
+        call .Lb21a
         mov [rbp-0x8],rax
-        jmp .Lb246
-.Lb1a1:
+        jmp .Lb40e
+.Lb369:
         cmp rax,0x2
-        jl .Lb180
-        jg .Lb1c0
+        jl .Lb348
+        jg .Lb388
         push qword 0x1
         push qword 0x0
         push qword 0x43
         push qword [rbp+0x10]
-        call .Lb052
+        call .Lb21a
         mov [rbp-0x8],rax
-        jmp .Lb246
-.Lb1c0:
+        jmp .Lb40e
+.Lb388:
         cmp rax,0x3
-        jnz .Lb244
+        jnz .Lb40c
         push qword 0x1
         push qword 0x0
         push qword 0x56
         push qword [rbp+0x10]
-        call .Lb052
+        call .Lb21a
         mov [rbp-0x8],rax
-        jmp .Lb246
-.Lb1da:
+        jmp .Lb40e
+.Lb3a2:
         cmp rax,0x4
-        jl .Lb1a1
-        jg .Lb210
+        jl .Lb369
+        jg .Lb3d8
         push qword 0x0
         push qword 0x0
         push qword 0x2e
         push qword [rbp+0x10]
-        call .Lb052
+        call .Lb21a
         mov [rbp-0x8],rax
-        jmp .Lb246
-.Lb1f6:
+        jmp .Lb40e
+.Lb3be:
         cmp rax,0x5
-        jnz .Lb244
+        jnz .Lb40c
         push qword 0x1
         push qword 0x0
         push qword 0x41
         push qword [rbp+0x10]
-        call .Lb052
+        call .Lb21a
         mov [rbp-0x8],rax
-        jmp .Lb246
-.Lb210:
+        jmp .Lb40e
+.Lb3d8:
         cmp rax,0x6
-        jl .Lb1f6
-        jg .Lb22b
+        jl .Lb3be
+        jg .Lb3f3
         push qword 0x0
         push qword [rbp+0x10]
         call .L1087
         inc rax
         mov [rbp-0x8],rax
-        jmp .Lb246
-.Lb22b:
+        jmp .Lb40e
+.Lb3f3:
         cmp rax,0x7
-        jnz .Lb244
+        jnz .Lb40c
         push qword 0x1
         push qword [rbp+0x10]
         call .L1087
         inc rax
         mov [rbp-0x8],rax
-        jmp .Lb246
-.Lb244:
-        jmp .Lb246
-.Lb246:
+        jmp .Lb40e
+.Lb40c:
+        jmp .Lb40e
+.Lb40e:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp
         ret 0x10
-.Lb251:
+.Lb419:
         push rbp
         mov rbp,rsp
         mov rax,[rbp+0x10]
         test rax,rax
-        jnl .Lb265
+        jnl .Lb42d
         add qword [rbp+0x10],0x7
-        jmp .Lb274
-.Lb265:
+        jmp .Lb43c
+.Lb42d:
         mov rax,[rbp+0x10]
         cmp rax,0x7
-        jl .Lb274
+        jl .Lb43c
         add qword [rbp+0x10],0xfffffffffffffff9
-.Lb274:
+.Lb43c:
         mov rax,[rbp+0x10]
         pop rbp
         ret 0x8
@@ -13940,9 +14086,9 @@ cedit_context = $
         mov [rbp+0x28],rcx
         mov [rbp+0x30],r8
         mov rcx,0x9
-.Lb2a3:
+.Lb46b:
         push qword 0x0
-        loop .Lb2a3
+        loop .Lb46b
         mov qword [rbp-0x8],0x0
         mov rax,[rbp+0x28]
         and rax,0xffff
@@ -13952,7 +14098,7 @@ cedit_context = $
         mov [rbp-0x18],rax
         mov rax,[rbp+0x20]
         test rax,rax
-        jnz .Lb330
+        jnz .Lb4f8
         xor rax,rax
         mov rcx,[rbp+0x18]
         mov [rcx],eax
@@ -13961,13 +14107,13 @@ cedit_context = $
         push qword 0x0
         call .L175e
         test rax,rax
-        jz .Lb323
+        jz .Lb4eb
         push qword 0x21f
         push qword [rbp-0x18]
         push qword 0x53
         call .L175e
         test rax,rax
-        jz .Lb323
+        jz .Lb4eb
         mov rax,[rbp+0x30]
         test rax,rax
         setnz al
@@ -13977,15 +14123,15 @@ cedit_context = $
         push qword [rbp-0x10]
         push qword [rbp+0x18]
         push qword [rbp+0x10]
-        call .Lae5e
-.Lb323:
+        call .Lb026
+.Lb4eb:
         mov qword [rbp-0x8],0x1
-        jmp .Lb689
-.Lb330:
+        jmp .Lb851
+.Lb4f8:
         push qword [rbp+0x18]
         call .L0072
         test rax,rax
-        jz .Lb689
+        jz .Lb851
         mov rax,[rbp+0x18]
         add rax,0x14
         push rax
@@ -14009,7 +14155,7 @@ cedit_context = $
         mov byte [rax],0x0
         mov rax,[rbp+0x20]
         cmp rax,0x1
-        jz .Lb3ba
+        jz .Lb582
         mov rax,[rbp+0x20]
         cmp rax,0x2
         setz al
@@ -14020,36 +14166,36 @@ cedit_context = $
         mov rcx,[rbp+0x18]
         add rcx,0x1c
         mov [rcx],eax
-.Lb3ba:
+.Lb582:
         mov rax,[rbp+0x20]
         cmp rax,0x4
-        jnz .Lb4a3
+        jnz .Lb66b
         mov rax,[rbp+0x28]
-        jmp .Lb3ce
-.Lb3ce:
+        jmp .Lb596
+.Lb596:
         cmp rax,0x48
-        jl .Lb40e
-        jg .Lb3ec
+        jl .Lb5d6
+        jg .Lb5b4
         mov rax,[rbp-0x20]
         dec rax
         push rax
-        call .Lb251
+        call .Lb419
         mov [rbp-0x20],rax
-        jmp .Lb496
-.Lb3ec:
+        jmp .Lb65e
+.Lb5b4:
         cmp rax,0x50
-        jl .Lb494
-        jg .Lb430
+        jl .Lb65c
+        jg .Lb5f8
         mov rax,[rbp-0x20]
         inc rax
         push rax
-        call .Lb251
+        call .Lb419
         mov [rbp-0x20],rax
-        jmp .Lb496
-.Lb40e:
+        jmp .Lb65e
+.Lb5d6:
         cmp rax,0x1c
-        jl .Lb485
-        jg .Lb494
+        jl .Lb64d
+        jg .Lb65c
         mov rax,[rbp-0x20]
         test rax,rax
         setnl al
@@ -14057,15 +14203,15 @@ cedit_context = $
         lea rcx,[rbp-0x40]
         test rax,rax
         setnz byte [rcx]
-        jmp .Lb496
-.Lb430:
+        jmp .Lb65e
+.Lb5f8:
         cmp rax,0x53
-        jnz .Lb494
+        jnz .Lb65c
         mov qword [rbp-0x20],0x0
-.Lb43e:
+.Lb606:
         mov rax,[rbp-0x20]
         cmp rax,0x7
-        jnl .Lb46a
+        jnl .Lb632
         mov rax,[rbp+0x18]
         add rax,0x20
         mov rcx,[rbp-0x20]
@@ -14073,10 +14219,10 @@ cedit_context = $
         push rax
         call .L00b8
         cmp rax,0x4
-        jz .Lb46a
+        jz .Lb632
         inc qword [rbp-0x20]
-        jmp .Lb43e
-.Lb46a:
+        jmp .Lb606
+.Lb632:
         mov rax,[rbp-0x20]
         cmp rax,0x7
         setl al
@@ -14084,22 +14230,22 @@ cedit_context = $
         lea rcx,[rbp-0x40]
         test rax,rax
         setnz byte [rcx]
-        jmp .Lb496
-.Lb485:
+        jmp .Lb65e
+.Lb64d:
         cmp rax,0x1
-        jnz .Lb494
+        jnz .Lb65c
         lea rax,[rbp-0x38]
         mov byte [rax],0x1
-        jmp .Lb496
-.Lb494:
-        jmp .Lb496
-.Lb496:
+        jmp .Lb65e
+.Lb65c:
+        jmp .Lb65e
+.Lb65e:
         mov qword [rbp-0x30],0xffffffffffffffff
-        jmp .Lb5ae
-.Lb4a3:
+        jmp .Lb776
+.Lb66b:
         mov rax,[rbp+0x20]
         cmp rax,0x4
-        jnl .Lb5ae
+        jnl .Lb776
         mov rax,[rbp+0x18]
         add rax,0x4
         push rax
@@ -14112,7 +14258,7 @@ cedit_context = $
         sub [rbp-0x18],rax
         mov rax,[rbp-0x10]
         test rax,rax
-        jl .Lb574
+        jl .Lb73c
         mov rax,[rbp-0x10]
         push rax
         mov rax,[rbp+0x18]
@@ -14121,10 +14267,10 @@ cedit_context = $
         call .L0072
         pop rcx
         cmp rcx,rax
-        jnl .Lb574
+        jnl .Lb73c
         mov rax,[rbp-0x18]
         test rax,rax
-        jl .Lb574
+        jl .Lb73c
         mov rax,[rbp-0x18]
         push rax
         mov rax,[rbp+0x18]
@@ -14133,23 +14279,23 @@ cedit_context = $
         call .L0072
         pop rcx
         cmp rcx,rax
-        jnl .Lb574
+        jnl .Lb73c
         push qword 0x16
         mov rax,[rbp-0x18]
         dec rax
         push rax
-        call .L5611
+        call .L5699
         mov [rbp-0x20],rax
         mov rax,[rbp+0x20]
         cmp rax,0x2
-        jnz .Lb544
+        jnz .Lb70c
         mov rax,[rbp-0x20]
         mov [rbp-0x30],rax
-        jmp .Lb572
-.Lb544:
+        jmp .Lb73a
+.Lb70c:
         mov rax,[rbp+0x20]
         cmp rax,0x3
-        jnz .Lb572
+        jnz .Lb73a
         mov rax,[rbp-0x30]
         mov rcx,[rbp-0x20]
         cmp rax,rcx
@@ -14159,36 +14305,36 @@ cedit_context = $
         test rax,rax
         setnz byte [rcx]
         mov qword [rbp-0x30],0xffffffffffffffff
-.Lb572:
-        jmp .Lb5ae
-.Lb574:
+.Lb73a:
+        jmp .Lb776
+.Lb73c:
         mov qword [rbp-0x20],0xffffffffffffffff
         mov qword [rbp-0x30],0xffffffffffffffff
         mov rax,[rbp+0x20]
         cmp rax,0x2
-        jz .Lb598
+        jz .Lb760
         mov rax,[rbp+0x20]
         cmp rax,0x3
-        jnz .Lb5a1
-.Lb598:
+        jnz .Lb769
+.Lb760:
         mov rax,0x1
-        jmp .Lb5a4
-.Lb5a1:
+        jmp .Lb76c
+.Lb769:
         xor rax,rax
-.Lb5a4:
+.Lb76c:
         lea rcx,[rbp-0x38]
         test rax,rax
         setnz byte [rcx]
-.Lb5ae:
+.Lb776:
         movzx rax,byte [rbp-0x40]
         test rax,rax
-        jz .Lb619
+        jz .Lb7e1
         mov rax,[rbp-0x20]
         test rax,rax
-        jl .Lb619
+        jl .Lb7e1
         mov rax,[rbp-0x20]
         cmp rax,0x7
-        jnl .Lb619
+        jnl .Lb7e1
         mov rax,[rbp+0x18]
         add rax,0x20
         mov rcx,[rbp-0x20]
@@ -14197,7 +14343,7 @@ cedit_context = $
         push rax
         call .L00b8
         test rax,rax
-        jz .Lb619
+        jz .Lb7e1
         mov rax,[rbp+0x18]
         add rax,0x20
         mov rcx,[rbp-0x20]
@@ -14207,14 +14353,14 @@ cedit_context = $
         mov [rbp-0x48],rax
         push qword [rbp-0x48]
         push qword [rbp+0x10]
-        call .Lb16c
+        call .Lb334
         mov [rbp-0x8],rax
         lea rax,[rbp-0x38]
         mov byte [rax],0x1
-.Lb619:
+.Lb7e1:
         movzx rax,byte [rbp-0x38]
         test rax,rax
-        jz .Lb641
+        jz .Lb809
         xor rax,rax
         mov rcx,[rbp+0x18]
         mov [rcx],eax
@@ -14223,7 +14369,7 @@ cedit_context = $
         add rcx,0x1c
         mov [rcx],eax
         mov qword [rbp-0x30],0xffffffffffffffff
-.Lb641:
+.Lb809:
         mov rax,[rbp-0x20]
         mov rcx,[rbp+0x18]
         add rcx,0x14
@@ -14234,19 +14380,19 @@ cedit_context = $
         mov [rcx],eax
         movzx rax,byte [rbp-0x38]
         test rax,rax
-        jnz .Lb674
+        jnz .Lb83c
         mov rax,[rbp-0x20]
         mov rcx,[rbp-0x28]
         cmp rax,rcx
-        jz .Lb689
-.Lb674:
+        jz .Lb851
+.Lb83c:
         mov rax,[rbp-0x8]
         cmp rax,0x1
-        jnl .Lb685
+        jnl .Lb84d
         mov rax,0x1
-.Lb685:
+.Lb84d:
         mov [rbp-0x8],rax
-.Lb689:
+.Lb851:
         mov rax,[rbp-0x8]
         mov rsp,rbp
         pop rbp

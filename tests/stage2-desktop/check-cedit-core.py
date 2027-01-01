@@ -2,6 +2,7 @@
 """Check the assembled CEdit document and block procedures without a desktop."""
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -32,7 +33,19 @@ def check(work):
     unit = work / 'cedit-core'
     subprocess.run([os.environ.get('CC', 'cc'), *arch, '-O2', '-std=c11', '-Wall', '-Wextra', '-Werror',
                     HERE / 'cedit-core.c', bridge, '-o', unit], cwd=work, check=True)
-    subprocess.run([unit], check=True)
+    # Exercise the actual files used by check-open-paths.py and
+    # check-doc-tools-paths.py, including the original FASM manual.
+    # Compute expectations without interpreting legacy encodings.
+    fixtures = []
+    for source in ('bcc_lib/binclock.c', 'loggroups/loggroups.asm',
+                   'docpack/sysfuncs.txt', 'webview/guide/fasm.txt'):
+        path = ROOT/'user'/source
+        data = path.read_bytes()
+        expected = re.sub(rb'[ \t]+(?=[\r\n]|\Z)', b'', data)
+        reference = work/(path.name + '.trimmed')
+        reference.write_bytes(expected)
+        fixtures.extend((path, reference))
+    subprocess.run([unit, *fixtures], check=True)
 
 
 if __name__ == '__main__':

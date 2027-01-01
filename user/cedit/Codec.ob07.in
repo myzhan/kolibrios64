@@ -102,12 +102,25 @@ BEGIN
     ELSE InitCP866(cp) END
 END InitPage;
 
-(* When both pages are identical, retain every original byte. For
+(* Lines.trimLength *)
+
+(* Text.save restricts the length sent to RW.putString without modifying
+   the line in the editor. Apply that policy to the encoded row before
+   adding its separator. The first row begins after any output BOM. *)
+PROCEDURE FinishLine(VAR dst: tOutput; start: INTEGER; trimSpace: BOOLEAN);
+VAR line: tLine; Len: INTEGER;
+BEGIN
+    line.data := dst.buffer+start; line.length := dst.pos-start;
+    (* Text.save *)
+    dst.pos := start+Len
+END FinishLine;
+
+(* When both pages are identical, retain the original bytes. For
    transcoding use separate forward and reverse maps and check the
    forward value on every reverse lookup, including unused scratch. *)
-PROCEDURE Encode(tab, buffer: INTEGER): INTEGER;
+PROCEDURE Encode(tab, buffer: INTEGER; trimSpace: BOOLEAN): INTEGER;
 VAR src: tInput; dst: tOutput; fromPage, toPage: CP;
-    i, input, enc, eol, code, b, extra, result: INTEGER; raw: BOOLEAN;
+    i, input, enc, eol, code, b, extra, start, result: INTEGER; raw: BOOLEAN;
 BEGIN
     SYSTEM.GET(tab+Buffer,src.buffer);
     src.pos := 0; src.cnt := Get(tab+Size);
@@ -129,6 +142,7 @@ BEGIN
     IF enc = UTF8BOM THEN
         putCharUTF8(dst,ORD(BOM)); extra := 3
     END;
+    start := dst.pos;
     WHILE (src.cnt > 0) & (dst.error = 0) DO
         IF raw THEN code := getByte(src)
         ELSIF input = CP1251 THEN code := getCharCP1251(src,fromPage)
@@ -136,7 +150,9 @@ BEGIN
         ELSE code := getCharUTF8(src) END;
         IF code <= 0 THEN dst.error := -3
         ELSIF code = ORD(LF) THEN
+            FinishLine(dst,start,trimSpace);
             newLine(dst);
+            start := dst.pos;
             IF eol = EOL_CRLF THEN INC(extra) END
         ELSIF enc >= UTF8 THEN putCharUTF8(dst,code)
         ELSIF raw OR (code < 128) THEN putByte(dst,code)
@@ -147,6 +163,7 @@ BEGIN
     END;
     result := dst.error;
     IF result = 0 THEN
+        FinishLine(dst,start,trimSpace);
         IF dst.pos-extra > Capacity THEN result := -1 ELSE result := dst.pos END
     END
     RETURN result
@@ -239,7 +256,7 @@ BEGIN
     result := 0;
     IF cmd = 0 THEN result := Decode(buffer,arg,hint)
     ELSIF cmd = 1 THEN Install(tab,buffer,arg)
-    ELSIF cmd = 2 THEN result := Encode(tab,buffer)
+    ELSIF cmd = 2 THEN result := Encode(tab,buffer,arg = 1)
     ELSIF cmd = 3 THEN
         SYSTEM.PUT8(tab+Dirty,0);
         SYSTEM.PUT32(tab+Saved,Get(tab+Undo))

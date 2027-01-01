@@ -463,8 +463,14 @@ end if
         ret
 
 toggle_numbers:
+if defined TEXTEDIT
         xor     byte [line_numbers], 1
         ret
+else
+        mov     edx,3
+        lea     rbx,[line_numbers]
+        jmp     toggle_input
+end if
 toggle_indent:
 if defined TEXTEDIT
         xor     byte [autoindent], 1
@@ -476,6 +482,10 @@ else
 toggle_brackets:
         mov     edx,1
         lea     rbx,[auto_brackets]
+        jmp     toggle_input
+toggle_trim:
+        mov     edx,2
+        lea     rbx,[trim_space]
 toggle_input:
         movzx   ecx,byte [rbx]
         mov     esi,22

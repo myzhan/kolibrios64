@@ -13,6 +13,8 @@ END CommitSpan;
 
 (* Text.toggleIndents *)
 (* Text.toggleBrackets *)
+(* Text.toggleTrimSpace *)
+(* Text.toggleNumbers *)
 
 (* KeyBytes or PasteBytes validates and converts the entire input first.
    Only a single typed opening bracket may expand the replacement.

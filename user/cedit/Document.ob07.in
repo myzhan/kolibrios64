@@ -595,7 +595,10 @@ BEGIN
     ELSIF cmd = 21 THEN result := getSelCnt(tab,line)
     ELSIF cmd = 22 THEN
         option := b # 0;
-        IF a = 0 THEN toggleIndents(option) ELSE toggleBrackets(option) END;
+        IF a = 0 THEN toggleIndents(option)
+        ELSIF a = 1 THEN toggleBrackets(option)
+        ELSIF a = 2 THEN toggleTrimSpace(option)
+        ELSIF a = 3 THEN toggleNumbers(option) END;
         result := ORD(option)
     END;
     IF (cmd = 7) OR (cmd = 10) OR (cmd = 19) THEN SYSTEM.PUT8(tab+Detached,0) END

@@ -602,12 +602,12 @@ paint_menu:
 if ~ defined TEXTEDIT
         cmp     dword [menu],MENU_COUNT
         jne     .plain
-        mov     al,[autoindent]
-        cmp     r13d,2
-        je      .checked
-        mov     al,[auto_brackets]
-.checked:
-        test    al,al
+        ; R13 counts down from the number of rows in the menu.
+        lea     rax,[option_flags_end]
+        mov     ecx,r13d
+        neg     rcx
+        mov     rax,[rax+rcx*8]
+        cmp     byte [rax],0
         jz      .plain
         mov     edi,[r12]
         add     edi,13
@@ -827,6 +827,12 @@ else
 option_check db 'x',0
 item_options_0 db '[ ] Auto-indent',0
 item_options_1 db '[ ] Auto brackets',0
+item_options_2 db '[ ] Trim at save',0
+item_options_3 db '[ ] Line numbers',0
+align 8
+option_flags dq autoindent,auto_brackets,trim_space,line_numbers
+option_flags_end:
+OPTION_COUNT = ($-option_flags)/8
 end if
 align 8
 menu_names dq menu_file, menu_edit, menu_search, menu_encoding, menu_view, menu_language, menu_program, menu_tools, menu_options
@@ -862,7 +868,7 @@ end if
 if defined TEXTEDIT
         dd 442, 1
 else
-        dd 442, 2
+        dd 442, OPTION_COUNT
 end if
         dq actions_options
 MENU_COUNT = ($-menus)/16
@@ -925,4 +931,7 @@ actions_options:
         dq item_options_0, toggle_indent
 if ~ defined TEXTEDIT
         dq item_options_1, toggle_brackets
+        dq item_options_2, toggle_trim
+        dq item_options_3, toggle_numbers
+assert $-actions_options = OPTION_COUNT*16
 end if

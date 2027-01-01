@@ -202,6 +202,7 @@ if ~ defined TEXTEDIT
         js      .error
         mov     esi,2
         mov     rdx,[scratch]
+        movzx   ecx,byte [trim_space]
         call    codec_action
         test    rax,rax
         js      .encoding_error

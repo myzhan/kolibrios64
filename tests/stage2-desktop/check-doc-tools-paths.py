@@ -55,13 +55,23 @@ def check(work, bin_dir):
         def text(label, x, y, bg='eaeaea', ink='000000'):
             ui.wait(label, lambda f: matches(f, x, y, label, bytes.fromhex(ink), bytes.fromhex(bg)))
 
-        def document(letter, caption, dest, content):
+        def document(letter, caption, dest, content, *, preserve_spaces=False):
             ui.open_run()
             typed('/sys/docpack '+letter)
             ui.move(935, 706)
             text(caption, 158, 150, 'ffffff')
             ui.key('ctrl-end')
             text(str(content.count(b'\n')+1)+' ', 199, 648)
+            if preserve_spaces:
+                # The stock FASM manual contains significant line-end
+                # whitespace. Export every byte through CEdit's option.
+                ui.click(616, 98)
+                text('[x] Trim at save', 597, 153)
+                ui.click(620, 158)
+                ui.click(616, 98)
+                text('[ ] Trim at save', 597, 153)
+                ui.key('esc')
+                ui.move(935, 706)
             ui.key('ctrl-s')
             text('Save as', 159, 582)
             typed(dest)
@@ -73,7 +83,7 @@ def check(work, bin_dir):
         document('S', 'SYSFUNCS.TXT', '/sys64.txt', manual)
         document('n', 'STACK.TXT', '/max.txt', text_block(320*1024))
         # Without a browser, FASM opens the local SDK manual via IPC.
-        document('f', 'FASM.TXT', '/fasm.txt', fasm)
+        document('f', 'FASM.TXT', '/fasm.txt', fasm, preserve_spaces=True)
         print('PASS /SYS/DOCPACK embedded sysfuncs, exact CEdit capacity and offline FASM manual',
               len(manual), 320*1024, len(fasm), 'bytes saved unchanged')
 

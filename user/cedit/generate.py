@@ -68,6 +68,18 @@ def prepare_codec(proc):
 ''').replace('putByte(file, UNDEF)','file.error := -3')
     newline=rw('newLine').replace('file.putChar(file,', 'putByte(file,')
     codec=(HERE/'Codec.ob07.in').read_text()
+    # K64 stages bytes until the filesystem transaction begins. SPACE
+    # and TAB have the same one-byte codes on all supported pages, and
+    # neither can be a UTF-8 continuation or a synthetic TAB1 cell.
+    trim=proc('Lines','trimLength')
+    trim=trim.replace('trimLength* (line:', 'trimLength (VAR line:')
+    trim=trim.replace('getChar(line, i)', 'WCHR(Byte(line.data+i))')
+    save=proc('Text','save')
+    limit=save[save.index('IF trimSpace THEN'):save.index('RW.putString(')].strip()
+    limit=limit.replace('Lines.trimLength(line)','trimLength(line)')
+    if 'WCHR(Byte(line.data+i))' not in trim or 'Len := trimLength(line)' not in limit:
+        raise ValueError('unexpected original Lines.trimLength or Text.save')
+    codec=codec.replace('(* Lines.trimLength *)',trim).replace('(* Text.save *)',limit)
     cp='\n\n'.join(proc('Encodings',name) for name in ('InitCP','Init8','InitCP866'))
     codec=codec.replace('(* Encodings.InitCP866 *)',cp)
     codec=codec.replace('(* Encodings.InitCP1251 *)',proc('Encodings','InitCP1251'))
@@ -171,7 +183,8 @@ def prepare_layout(proc):
 
 def prepare_input(proc):
     code=(HERE/'Input.ob07.in').read_text()
-    for name,flag in (('toggleIndents','autoIndents'),('toggleBrackets','autoBrackets')):
+    for name,flag in (('toggleIndents','autoIndents'),('toggleBrackets','autoBrackets'),
+                      ('toggleTrimSpace','trimSpace'),('toggleNumbers','lineNumbers')):
         body=proc('Text',name).replace(name+'*;',name+'(VAR '+flag+': BOOLEAN);')
         code=code.replace('(* Text.'+name+' *)',body)
     typed=proc('Text','input')
