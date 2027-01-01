@@ -155,6 +155,29 @@ moves any referenced member header.
   halves of the parent number. Use tools that understand BigObj when
   passing such output to another linker.
 
+### AMD64 COFF line records
+
+Clink preserves legacy COFF line-number tables on AMD64, including
+BigObj. A zero-line record refers to a function's symbol-table index.
+Subsequent six-byte records carry section-relative addresses. The
+linker remaps each index, adds the aligned fragment offset to each
+address and updates section headers and section-definition auxiliaries.
+Discarded COMDAT contributions do not contribute line records.
+
+Function-definition auxiliaries receive new file offsets, including
+when an assembler used a table-relative offset or omitted the pointer.
+The linker also remaps the tag and next-function indices, connects
+`.bf` records across inputs and preserves the values of `.lf` and
+`.ef`. A merged section may contain at most 65,535 line records.
+Invalid markers, addresses outside the function, mismatched pointers
+and overlapping regions fail before publication.
+
+The original Clink writes zeroes for both line fields in `main.c`.
+The native implementation follows the six-byte layout in
+`upstream/epep/epep.h` and the line relocation and PE symbol rules in
+`contrib/toolchain/binutils/bfd/cofflink.c`. This handles the classic
+COFF table separately from modern CodeView or DWARF section contents.
+
 The input files together may total 64 MiB. The output workspace also
 holds 64 MiB, including space for symbols before coalescing. Up to 256
 modules, 262,144 input sections, and 1,048,576 input symbol records
@@ -166,9 +189,9 @@ with ASCII case folding and dot-component removal. Avoid filesystem aliases
 such as a long name and its 8.3 spelling.
 
 Objects and selected library members must be relocatable COFF.
-PE executables, short import records, anonymous metadata, line number tables,
-and auxiliary types other than file, section, function definition and weak
-external remain unsupported.
+PE executables, short import records, anonymous metadata, i386 line tables,
+and auxiliary types other than file, section, function definition,
+AMD64 function markers and weak external remain unsupported.
 
 ## Build and verify
 
@@ -199,6 +222,9 @@ strip, checking path preservation, duplicate providers and relocations.
 The same test links thin archives made by the guest ar and, if available,
 by `llvm-ar`. It covers absent dormant objects, changed file sizes,
 nested ordinary archives and output protection.
+It checks AMD64 line tables after repeated links, mixing ordinary
+objects and BigObj, archive extraction and COMDAT selection. The
+boundary cases include 65,535 records and a rejected merged overflow.
 Set `LLVM_BIN` to run additional host checks with `llvm-readobj` and
 compare the final AMD64 code with a direct link using `lld-link`.
 

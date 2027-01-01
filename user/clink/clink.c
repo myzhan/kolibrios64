@@ -29,15 +29,15 @@ static unsigned name_hash(const char *s,unsigned n) {
     return h^(h>>16);
 }
 typedef struct {
-    unsigned size,flags,data,rel,rel_count;
+    unsigned size,flags,data,rel,rel_count,line,line_count;
     const char *name;
     unsigned name_len;
 } Section;
 typedef struct {
-    const byte *data,*rel;
+    const byte *data,*rel,*lines;
     const char *name,*key;
     unsigned name_len,key_len,flags,selection,parent,discarded,stamp;
-    unsigned size,index,offset,nrel,map_base,sym_count,visit;
+    unsigned size,index,offset,nrel,line_base,nline,map_base,sym_count,visit;
 } Part;
 typedef struct {
     const byte *raw,*strings;
@@ -81,7 +81,7 @@ static void set_section(byte *s,unsigned n) {
     if(out_stride==20) put32(s+12,n);
     else put16(s+12,n);
 }
-// Reject overlapping headers, raw data, relocations and symbol tables.
+// Reject overlapping headers, raw data, relocations, lines and symbol tables.
 static int claim(unsigned size,unsigned off,unsigned n) {
     if(!n) return 1;
     if(off>size || n>size-off) return 0;
@@ -152,7 +152,9 @@ static int read_module(Module *m,const char *path,const byte *p,unsigned size) {
             if(!name) return 0;
         }
         unsigned flags=u32(h+36),a=(flags>>20)&15;
-        if(a==15 || u16(h+34)) return 0;
+        unsigned line=u32(h+28),nl=u16(h+34);
+        if(a==15 || (nl && (machine!=COFF_AMD64 || !u32(h+16) ||
+           (flags&128) || !claim(size,line,6*nl)))) return 0;
         Part *part=parts+nparts++;
         part->name=name;
         part->name_len=len;
@@ -166,6 +168,9 @@ static int read_module(Module *m,const char *path,const byte *p,unsigned size) {
         part->data=bytes && !(flags&128) ? p+data : 0;
         part->rel=nr ? p+rel : 0;
         part->nrel=nr;
+        part->lines=nl?p+line:0;
+        part->line_base=line;
+        part->nline=nl;
         part->map_base=m->map_base;
         part->sym_count=count;
     }
@@ -182,6 +187,17 @@ static const char *external_name(const char *s,unsigned *len) {
     if(*len==8 && equal_bytes(s,"_EXPORTS",8)) { (*len)--; return s+1; }
     return s;
 }
+// Static functions may carry the same function auxiliary as externals.
+// Do not mistake its next-symbol index for a section's COMDAT policy.
+static int function_symbol(const byte *s,unsigned stride) {
+    unsigned kind=s[stride-2];
+    return (kind==2 || (kind==3 && machine==COFF_AMD64)) &&
+           (u16(s+stride-4)&0x30)==0x20;
+}
+static int function_mark(const byte *s,unsigned stride) {
+    if(machine!=COFF_AMD64 || s[stride-2]!=101 || s[0]!='.' || s[2]!='f' || s[3]) return 0;
+    return s[1]=='b' || s[1]=='e' || s[1]=='l'?s[1]:0;
+}
 // Section-definition auxiliaries specify the policy. The first external
 // definition in a non-associative COMDAT supplies its key.
 static int collect_keys(Module *m,unsigned n) {
@@ -194,7 +210,7 @@ static int collect_keys(Module *m,unsigned n) {
         Part *part=parts+m->first+sec-1;
         if(!(part->flags&COMDAT)) continue;
         const byte *a=s+m->stride;
-        if(s[m->stride-2]==3 && aux==1 && a[14]) {
+        if(s[m->stride-2]==3 && aux==1 && !function_symbol(s,m->stride) && a[14]) {
             if(part->selection || a[14]>NEWEST) return 0;
             part->selection=a[14];
             if(part->selection==ASSOCIATIVE) {
@@ -296,7 +312,7 @@ static int layout_parts(void) {
         if(g->name_len==13 && equal_bytes(g->name,".llvm_addrsig",13)) {
             // Merged metadata has no addressable fragments or alignment
             // padding. Its ULEB128 entries are rebuilt after symbol binding.
-            if(part->nrel || (flags&(128|COMDAT))) return 0;
+            if(part->nrel || part->nline || (flags&(128|COMDAT))) return 0;
             addrsig=g;
             g->size+=part->size;
             continue;
@@ -305,6 +321,9 @@ static int layout_parts(void) {
         if(part->offset>0x7fffffffu || part->size>0x7fffffffu-part->offset) return 0;
         g->size=part->offset+part->size;
         g->rel_count+=part->nrel;
+        // Unlike relocation counts, COFF has no line-count overflow marker.
+        if(part->nline>65535-g->line_count) return 0;
+        g->line_count+=part->nline;
     }
     return 1;
 }
@@ -356,12 +375,16 @@ static int add_symbols(Module *m,unsigned section_count,unsigned pass) {
         unsigned aux=s[stride-1],kind=s[stride-2],sec=section_number(s,stride),value=u32(s+8),len;
         if(aux>=m->count-i || (sec>section_count && sec<0xfffffffeu)) return 0;
         int weak=kind==105,external=weak || kind==2;
+        int function=function_symbol(s,stride),mark=function_mark(s,stride);
         if(weak) {
             if(aux!=1 || sec || value || u32(a)>=m->count ||
                !u32(a+4) || u32(a+4)>4) return 0;
-        } else if(aux && kind!=103 && !(aux==1 && sec && sec<=section_count &&
-                   (kind==3 || (kind==2 && (u16(s+stride-4)&0x30)==0x20 && !u32(a+8)))))
-            return 0;
+        } else if(aux && kind!=103) {
+            if(aux!=1 || !sec || sec>section_count) return 0;
+            if(function) {
+                if(u32(a+8) && machine!=COFF_AMD64) return 0;
+            } else if(kind!=3 && mark!='b' && mark!='e') return 0;
+        }
         int dropped=sec && sec<=section_count && parts[m->first+sec-1].discarded;
         if(dropped && !external) { i+=aux+1; continue; }
         if(dropped) sec=value=0;
@@ -372,7 +395,7 @@ static int add_symbols(Module *m,unsigned section_count,unsigned pass) {
         name=external_name(name,&len);
         // The original Clink disambiguates private labels as label@object.
         // Retain section symbols, file records and already qualified names.
-        if((kind==3 || kind==6) && !aux && sec && sec<=section_count) {
+        if((kind==3 || kind==6) && (!aux || function) && sec && sec<=section_count) {
             unsigned k=0;
             while(k<len && name[k]!='@') k++;
             if(k==len) {
@@ -426,14 +449,18 @@ static int add_symbols(Module *m,unsigned section_count,unsigned pass) {
         if(aux) copy_bytes(d,a,stride*aux);
         if(sec && sec<=section_count) {
             Part *part=parts+m->first+sec-1;
-            if(value>part->size) return 0;
+            // PE .lf and .ef hold a count and a size. Only .bf holds
+            // an address. All three acquire the merged section number.
+            int literal=mark=='l' || mark=='e';
+            if(!literal && value>part->size) return 0;
             if(groups+part->index==addrsig && (value || !aux || kind!=3)) return 0;
             set_section(dest,part->index+1);
-            put32(dest+8,value+part->offset);
-            if(aux && kind==3) {
+            if(!literal) put32(dest+8,value+part->offset);
+            if(aux && kind==3 && !function) {
                 Section *g=groups+part->index;
                 put32(d,g->size);
                 put16(d+4,g->rel_count>65535 ? 65535 : g->rel_count);
+                if(machine==COFF_AMD64) put16(d+6,g->line_count);
                 if(!part->selection) put32(d+8,0);
                 unsigned parent=part->selection==ASSOCIATIVE ? parts[part->parent].index : part->index;
                 put16(d+12,parent+1);
@@ -444,28 +471,100 @@ static int add_symbols(Module *m,unsigned section_count,unsigned pass) {
     return 1;
 }
 
+// The original epep reader uses six-byte records. Like BFD cofflink.c,
+// use each zero-line marker to locate its function, then rebuild the
+// absolute auxiliary pointer. GAS may supply a table-relative pointer.
+static int merge_lines(unsigned count) {
+    if(machine!=COFF_AMD64) return 1;
+    // The region overlap bitmap is no longer needed. One byte per
+    // input symbol distinguishes missing markers from symbol index zero.
+    for(unsigned i=0;i<nmap;i++) regions[i]=0;
+    for(unsigned j=0;j<count;j++) {
+        Module *m=mods+j;
+        unsigned end=j+1==count?nparts:mods[j+1].first;
+        for(unsigned i=m->first;i<end;i++) {
+            Part *p=parts+i;
+            if(p->discarded || !p->nline) continue;
+            Section *g=groups+p->index;
+            unsigned first=0,limit=0;
+            for(unsigned k=0;k<p->nline;k++) {
+                const byte *r=p->lines+6*k;
+                unsigned value=u32(r),line=u16(r+4);
+                byte *out=result+g->line;
+                if(!line) {
+                    if(value>=m->count) return 0;
+                    unsigned key=m->map_base+value,idx=mapping[key];
+                    const byte *s=m->raw+m->stride*value;
+                    if(!idx || regions[key] || !function_symbol(s,m->stride) ||
+                       section_number(s,m->stride)!=i-m->first+1) return 0;
+                    regions[key]=1;
+                    put32(out,idx-1);
+                    first=u32(s+8);
+                    limit=p->size;
+                    if(first>=limit) return 0;
+                    if(s[m->stride-1]) {
+                        const byte *a=s+m->stride;
+                        unsigned ptr=u32(a+8),size=u32(a+4);
+                        if(ptr && ptr!=p->line_base+6*k && ptr!=6*k) return 0;
+                        if(size>limit-first) return 0;
+                        if(size) limit=first+size;
+                        put32(symtab+out_stride*idx+8,g->line);
+                    }
+                } else {
+                    if(value<first || value>=limit) return 0;
+                    put32(out,p->offset+value);
+                }
+                put16(out+4,line);
+                g->line+=6;
+            }
+        }
+    }
+    return 1;
+}
+
 // Resolve auxiliary symbol table indices only after all modules are bound.
 static int resolve_aliases(unsigned count) {
+    byte *last_bf=0;
     for(unsigned j=0;j<count;j++) {
         Module *m=mods+j;
         for(unsigned i=0;i<m->count;) {
             const byte *s=m->raw+m->stride*i,*a=s+m->stride;
-            unsigned idx=mapping[m->map_base+i],kind=s[m->stride-2],aux=s[m->stride-1];
+            unsigned src=i,idx=mapping[m->map_base+i],kind=s[m->stride-2],aux=s[m->stride-1];
             i+=1+aux;
-            if(!idx || !aux || (kind!=105 && kind!=2)) continue;
+            if(!idx || !aux) continue;
             byte *dest=symtab+out_stride*(idx-1),*d=dest+out_stride;
-            if(kind==2) {
+            if(function_mark(s,m->stride)=='b') {
+                // Carry the .bf chain across input files. The physical
+                // order of retained definitions is stable across links.
+                unsigned next=u32(a+12);
+                if(next && (next<i || next>=m->count || !mapping[m->map_base+next] ||
+                   function_mark(m->raw+m->stride*next,m->stride)!='b')) return 0;
+                if(last_bf) put32(last_bf+12,idx-1);
+                put32(d+12,0);
+                last_bf=d;
+                continue;
+            }
+            if(function_symbol(s,m->stride)) {
                 // Function-definition TagIndex and PointerToNextFunction.
-                if(dest[out_stride-2]!=2 || !dest[out_stride-1] ||
+                if(dest[out_stride-2]!=kind || !dest[out_stride-1] ||
                    parts[m->first+section_number(s,m->stride)-1].discarded) continue;
+                if(u32(a+8) && !regions[m->map_base+src]) return 0;
                 for(unsigned off=0;off<=12;off+=12) {
                     unsigned k=u32(a+off);
                     if(!k) continue;
                     if(k>=m->count || !mapping[m->map_base+k]) return 0;
+                    if(machine==COFF_AMD64 && regions[m->map_base+src]) {
+                        const byte *target=m->raw+m->stride*k;
+                        if(off==0) {
+                            if(function_mark(target,m->stride)!='b' ||
+                               section_number(target,m->stride)!=section_number(s,m->stride)) return 0;
+                        } else if(k<i || !function_symbol(target,m->stride)) return 0;
+                    }
                     put32(d+off,mapping[m->map_base+k]-1);
                 }
                 continue;
             }
+            if(kind!=105) continue;
             unsigned tag=mapping[m->map_base+u32(a)];
             if(!tag || tag==idx) return 0;
             if(dest[out_stride-2]==105) {
@@ -583,6 +682,15 @@ static int link_objects(unsigned count) {
         if(g->flags&RELOC_OVERFLOW) g->rel+=10;
         put32(h+36,g->flags);
     }
+    for(unsigned i=0;i<nsecs;i++) {
+        Section *g=groups+i;
+        if(!g->line_count) continue;
+        g->line=reserve_bytes(6*g->line_count);
+        if(!g->line) return 0;
+        byte *h=result+header+40*i;
+        put32(h+28,g->line);
+        put16(h+34,g->line_count);
+    }
     // Reserve the upper bound before symbol resolution. Compact the string
     // table once the number of coalesced external references is known.
     put32(result+(big?48:8),out_used);
@@ -609,7 +717,7 @@ static int link_objects(unsigned count) {
             if(!add_symbols(mods+i,end-mods[i].first,pass)) return 0;
         }
     }
-    if(!resolve_aliases(count) || !merge_addrsig(header)) return 0;
+    if(!merge_lines(count) || !resolve_aliases(count) || !merge_addrsig(header)) return 0;
     unsigned owner=0;
     for(unsigned i=0;i<nparts;i++) {
         Part *part=parts+i;

@@ -38,7 +38,7 @@ def large():
     return standard(data, records, [(8, 65536, 1), (24, 0, 1)])
 
 
-def bigobj():
+def bigobj(with_lines=False):
     # A surviving 32-bit associative COMDAT edge and a forward weak alias.
     count = 65536
     first = 56+40*count
@@ -48,12 +48,17 @@ def bigobj():
         BIG.pack(b'.text', 0, count, 0, 3, 1), struct.pack('<I8xHBBH2x', 1, 0, 2, 0, 1),
         BIG.pack(b'high', 0, count, 32, 2, 0), BIG.pack(b'abs', 17, -1, 0, 2, 0),
     ]
-    h = struct.pack('<HHHHI16s16xIII', 0, 65535, 2, 0x8664, 72, UUID, count, first+2, len(records))
+    lines = struct.pack('<IHIH', 6, 0, 0, 42) if with_lines else b''
+    if lines:
+        records[5] = struct.pack('<I2xH4xHBBH2x', 1, 2, 0, 2, 0, 1)
+    h = struct.pack('<HHHHI16s16xIII', 0, 65535, 2, 0x8664, 72, UUID,
+                    count, first+2+len(lines), len(records))
     sections = [SECTION.pack(b'.meta', 0, 0, 1, first, 0, 0, 0, 0, DATA|0x1000)]
     sections.extend(SECTION.pack(f'.p${i:05x}'.encode(), 0, 0, 0, 0, 0, 0, 0, 0, DATA)
                     for i in range(1, count-1))
-    sections.append(SECTION.pack(b'.text', 0, 0, 1, first+1, 0, 0, 0, 0, CODE|0x1000))
-    return h+b''.join(sections)+b'A\xc3'+b''.join(records)+struct.pack('<I', 4)
+    sections.append(SECTION.pack(b'.text', 0, 0, 1, first+1, 0, first+2 if lines else 0,
+                                 0, len(lines)//6, CODE|0x1000))
+    return h+b''.join(sections)+b'A\xc3'+lines+b''.join(records)+struct.pack('<I', 4)
 
 
 def verify_large(obj, original):
@@ -92,6 +97,8 @@ def verify_big(obj):
     assert struct.unpack_from('<II', obj, sym+8*20) == (5, 3)
     text = SECTION.unpack_from(obj, 56+40*65536)
     assert obj[text[4]] == 0xc3 and text[9] & 0x1000
+    assert text[8] == 2 and struct.unpack_from('<IHIH', obj, text[6]) == (5, 0, 0, 42)
+    assert struct.unpack_from('<H', obj, sym+4*20+6)[0] == 2
 
 
 def llvm_tool(name):
@@ -314,7 +321,149 @@ def verify_paths(read, cases, outputs, results, sources):
     print('PASS GNU, BSD, Windows indexes, private labels, member diagnostics and protected output')
 
 
-def compare_text(work, read, outputs, linker):
+def line_object(name, target=None, *, big=False, tail=False, align=False, comdat=False):
+    """Legacy six-byte lines with function, .bf, .lf and .ef symbols."""
+    record = BIG if big else SYM
+    raw = 96 if big else 60
+    code = (b'\xe8'+bytes(4)+b'\xc3') if target else b'\xb8\x2a\0\0\0\xc3'
+    if tail:
+        code += b'\x90\xc3'
+    rel = struct.pack('<IIH', 1, 0, 4) if target else b''
+    base = raw+len(code)+len(rel)
+    flags = (0x60300020 if align else CODE) | (0x1000 if comdat else 0)
+    lines = bytearray()
+
+    def aux(*fields):
+        return struct.pack('<IIII', *fields).ljust(record.size, b'\0')
+
+    # Put declarations first so the output marker, TagIndex and next
+    # function cannot be copied without remapping.
+    records = [record.pack(target, 0, 0, 32, 2, 0)] if target else []
+    records += [record.pack(b'.text', 0, 1, 0, 3, 1),
+                struct.pack('<IHH4xHB', len(code), bool(target), 6 if tail else 3,
+                            1, 2 if comdat else 0).ljust(record.size, b'\0')]
+    for off, size, label in [(0, 6, name)]+([(6, 2, b'tail')] if tail else []):
+        idx = len(records)
+        nxt = idx+7 if tail and not off else 0
+        # GAS sometimes supplies a relative file pointer for a later
+        # function. The first function may omit its pointer entirely.
+        ptr = len(lines) if off else (0 if name == b'start' else base)
+        lines += struct.pack('<IHIHIH', idx, 0, off, 1, off+size-1, 65535)
+        records += [
+            record.pack(label, off, 1, 32, 3 if off else 2, 1), aux(idx+2, size, ptr, nxt),
+            record.pack(b'.bf', off, 1, 0, 101, 1), aux(0, 401+off, 0, nxt+2 if nxt else 0),
+            record.pack(b'.lf', 3, 1, 0, 101, 0),
+            record.pack(b'.ef', size, 1, 0, 101, 1), aux(0, 499+off, 0, 0),
+        ]
+    if big:
+        head = struct.pack('<HHHHI16s16xIII', 0, 65535, 2, 0x8664, 1, UUID,
+                           1, base+len(lines), len(records))
+    else:
+        head = HEADER.pack(0x8664, 1, 1, base+len(lines), len(records), 0, 0)
+    sec = SECTION.pack(b'.text', 0, 0, len(code), raw, raw+len(code) if rel else 0,
+                       base, len(rel)//10, len(lines)//6, flags)
+    return head+sec+code+rel+lines+b''.join(records)+struct.pack('<I', 4)
+
+
+def line_cases(sources, cases):
+    link = '!/SYS/DEVELOP/CLINK --no-undefined '
+    sample = line_object(b'leaf', tail=True)
+    sources.update({
+        '/line0.obj': line_object(b'start', b'need'),
+        '/line1.obj': line_object(b'need', b'leaf'),
+        '/aligned.obj': line_object(b'need', b'leaf', align=True),
+        '/line2.obj': sample, '/lineB.obj': line_object(b'leaf', big=True, tail=True),
+        '/choice.obj': line_object(b'pick', comdat=True),
+    })
+    # Maximum count is representable, but a second contribution must
+    # never wrap the 16-bit output count or cause an overflow relocation.
+    limit = struct.pack('<IH', 0, 0)+struct.pack('<IH', 0, 11)*65534
+    sources['/limit.obj'] = (HEADER.pack(0x8664, 1, 0, 61+len(limit), 1, 0, 0)
+        + SECTION.pack(b'.text', 0, 0, 1, 60, 0, 61, 0, 65535, CODE)
+        + b'\xc3'+limit+SYM.pack(b'limit', 0, 1, 32, 2, 0)+struct.pack('<I', 4))
+    cases.extend((link+args, None) for args in (
+        '/line0.obj /line1.obj /line2.obj -o /lines.obj',
+        '/line0.obj /aligned.obj /lineB.obj -o /linealign.obj',
+        '/line0.obj /line1.obj /lineB.obj -o /lnbig.obj',
+        '/lines.obj -o /reline.obj', '/lnbig.obj -o /relineB.obj',
+        '/choice.obj /choice.obj -o /selected.obj', '/limit.obj -o /lnmax.obj',
+    ))
+    cases += [
+        ('!/SYS/DEVELOP/AR rcsTP /libs/lines.a lineB.obj line1.obj', None),
+        (link+'/line0.obj /libs/lines.a -o /lnthin.obj', None),
+        ('!/SYS/DEVELOP/AR rcs /linelib.a /lines.obj', None),
+    ]
+    clang = llvm_tool('clang')
+    if clang:
+        sources['/caller.obj'] = subprocess.check_output([
+            clang, '-target', 'x86_64-pc-windows-msvc', '-O2', '-ffreestanding',
+            '-fno-asynchronous-unwind-tables', '-fno-addrsig', '-c', '-x', 'c', '-', '-o', '-'],
+            input=b'int need(void); int start(void){return need();}\n')
+        cases.append((link+'/caller.obj /libs/lines.a -o /lnclang.obj', None))
+    cases.append((link+'/limit.obj /line2.obj -o /lines.obj', b'cannot merge objects'))
+    # Every bad input targets the already verified real output.
+    sec = SECTION.unpack_from(sample, 20)
+    pos, sym = sec[6], HEADER.unpack_from(sample)[3]
+    aux = sym+3*18
+    for i, (offset, fmt, value) in enumerate((
+        (48, 'I', 60), (48, 'I', sym), (48, 'I', len(sample)-5), (54, 'H', 0),
+        (pos, 'I', 3), (pos, 'I', 0), (pos, 'I', 99), (pos+4, 'H', 1),
+        (pos+6, 'I', 6), (pos+18, 'I', 2), (pos+24, 'I', 5), (pos+30, 'I', 8),
+        (aux, 'I', 3), (aux, 'I', 7), (aux+4, 'I', 9), (aux+8, 'I', pos+6),
+        (aux+12, 'I', 4), (aux+12, 'I', 2), (aux+2*18+12, 'I', 5),
+    )):
+        bad = bytearray(sample)
+        struct.pack_into('<'+fmt, bad, offset, value)
+        sources[f'/lnerr{i}.obj'] = bad
+        cases.append((link+f'/lnerr{i}.obj -o /lines.obj', b'clink:'))
+
+
+def verify_lines(read, sources):
+    def verify(name, offsets, big=False):
+        data = read('/'+name+'.obj')
+        record = BIG if big else SYM
+        head = 56 if big else 20
+        table, count = struct.unpack_from('<II', data, head-8 if big else 8)
+        sec = SECTION.unpack_from(data, head)
+        assert sec[0].rstrip(b'\0') == b'.text' and sec[8] == len(offsets)*3
+        assert sec[6]+sec[8]*6 == table
+        lines = list(struct.iter_unpack('<IH', data[sec[6]:table]))
+        refs = [lines[3*i][0] for i in range(len(offsets))]
+
+        def symbol(i):
+            assert 0 <= i < count
+            return record.unpack_from(data, table+i*record.size)
+
+        def aux(i):
+            return struct.unpack_from('<IIII', data, table+(i+1)*record.size)
+
+        for i, offset in enumerate(offsets):
+            fn = refs[i]
+            internal = len(offsets)>1 and i==len(offsets)-1
+            size = 2 if internal else 6
+            assert symbol(fn)[1:] == (offset, 1, 32, 3 if internal else 2, 1)
+            assert lines[3*i:3*i+3] == [(fn, 0), (offset, 1), (offset+size-1, 65535)]
+            nxt = refs[i+1] if i+1<len(refs) else 0
+            assert aux(fn) == (fn+2, size, sec[6]+18*i, nxt if i==len(refs)-2 else 0)
+            assert symbol(fn+2)[:3] == (b'.bf'.ljust(8,b'\0'), offset, 1)
+            assert aux(fn+2) == (0, 407 if internal else 401, 0, nxt+2 if nxt else 0)
+            assert symbol(fn+4)[:3] == (b'.lf'.ljust(8,b'\0'), 3, 1)
+            assert symbol(fn+5)[:3] == (b'.ef'.ljust(8,b'\0'), size, 1)
+            assert aux(fn+5)[1] == (505 if internal else 499)
+            if not internal:
+                assert struct.unpack_from('<IHH', data, table+(fn-1)*record.size) == (sec[3], sec[7], sec[8])
+    for name in ('lines', 'reline', 'lnbig', 'relineB', 'lnthin'):
+        verify(name, (0, 6, 12, 18), name not in ('lines', 'reline'))
+    verify('linealign', (0, 8, 14, 20), True)
+    verify('selected', (0,))
+    maximum = read('/lnmax.obj')
+    sec = SECTION.unpack_from(maximum, 20)
+    assert sec[8] == 65535 and maximum[sec[6]:sec[6]+6*65535] == sources['/limit.obj'][61:61+6*65535]
+    assert coff['inspect'](read('/linelib.a'))[1] == [(n, 'lines.obj') for n in ('start','need','leaf')]
+    print('PASS AMD64/BigObj function lines, .bf chain, .ef/.lf, COMDAT, repeated links and 65535 limit')
+
+
+def compare_text(work, read, outputs, linker, originals=('/root.obj', '/b/sub dir/unit.obj', '/a/unit.obj')):
     def link(inputs):
         exe = work/'linked.exe'
         subprocess.run([linker, '/machine:x64', '/nodefaultlib', '/entry:start', '/subsystem:console',
@@ -330,7 +479,7 @@ def compare_text(work, read, outputs, linker):
         raise AssertionError('AMD64 link has no .text')
 
     inputs = []
-    for i, source in enumerate(('/root.obj', '/b/sub dir/unit.obj', '/a/unit.obj')):
+    for i, source in enumerate(originals):
         obj = work/f'direct-{i}.obj'
         obj.write_bytes(read(source))
         inputs.append(obj)
@@ -339,7 +488,7 @@ def compare_text(work, read, outputs, linker):
         obj = work/(name+'.obj')
         obj.write_bytes(read('/'+obj.name))
         assert link([obj]) == expected, name
-    print('PASS LLD links all AMD64 archive outputs to the same .text as the three original objects')
+    print('PASS LLD links AMD64 partial outputs to the same .text as', ', '.join(originals))
 
 
 def check(work, bin_dir):
@@ -355,7 +504,7 @@ def check(work, bin_dir):
         subprocess.run([asm, "-iInclude 'fasm2.inc'", *flags, HERE/'clink-probe.asm', path],
                        env=dict(os.environ, INCLUDE=str(fork/'include')), check=True)
         extra['/'+path.name] = path
-    tower, huge = bigobj(), large()
+    tower, huge = bigobj(with_lines=True), large()
     # The first function refers to the second one's symbol table record.
     funcs = standard(b'\xc3\xc3', [
         SYM.pack(b'fn1', 0, 1, 32, 2, 1), struct.pack('<IIII2x', 0, 1, 0, 2),
@@ -376,6 +525,7 @@ def check(work, bin_dir):
                                     [(0, 0, 0), (4, 0, 14), (0, 43, 15), (8, 0, 16)]),
                '/pair.obj': standard(bytes(8), [SYM.pack(b'x', 0, 1, 0, 2, 0)], [(0, 7, 15)])}
     cases, outputs = path_cases(sources, work)
+    line_cases(sources, cases)
     for i, (name, raw) in enumerate(sources.items()):
         path = work/f'source-{i}'
         path.write_bytes(raw)
@@ -396,7 +546,7 @@ def check(work, bin_dir):
     ]
     # Keep both full BigObj outputs for byte comparison after shutdown.
     results = suite['run_batch'](work, bin_dir, extra, commands+[cmd for cmd, _ in cases],
-                                 memory=512, disk_mib=42)
+                                 memory=512, disk_mib=46)
     for cmd, (status, out) in zip(commands, results[:len(commands)], strict=True):
         expected = int(cmd.endswith('/ok.obj') and '/step.obj' not in cmd or '/./STEP.OBJ' in cmd)
         assert status == expected, (cmd, status, out[:240])
@@ -404,6 +554,7 @@ def check(work, bin_dir):
     assert b'external_function' in results[5][1] and b'external_name' in results[5][1]
     read = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True).read
     verify_paths(read, cases, outputs, results[len(commands):], sources)
+    verify_lines(read, sources)
     verify_large(read('/large.obj'), huge)
     print('PASS >9 MiB AMD64 COFF, 65538 symbols, private labels and 32-bit relocation targets')
     mix = read('/mix.obj')
@@ -422,15 +573,25 @@ def check(work, bin_dir):
     print('PASS deferred and strict resolution, function auxiliaries, PAIR, invalid input rollback')
     reader = llvm_tool('llvm-readobj')
     if reader:
-        for name in ('mix.obj', 'large.obj'):
+        for name in ('mix.obj', 'large.obj', 'lines.obj', 'lnbig.obj'):
             path = work/name
             path.write_bytes(read('/'+name))
             output = subprocess.check_output([reader, '--file-headers', path])
             assert b'COFF-x86-64' in output
+            if name in ('lines.obj', 'lnbig.obj'):
+                offset = SECTION.unpack_from(path.read_bytes(), 56 if name=='lnbig.obj' else 20)[6]
+                detail = subprocess.check_output([reader, '--sections', '--symbols', path], text=True)
+                assert 'LineNumberCount: 12' in detail
+                for j in range(3):
+                    assert f'pointertolinenumber: {offset+18*j:#x}' in detail.lower()
         print('PASS LLVM reads the wide and standard COFF outputs')
     linker = llvm_tool('lld-link')
     if linker:
         compare_text(work, read, outputs, linker)
+        compare_text(work, read, ('lines', 'lnbig', 'relineB', 'lnthin'), linker,
+                     ('/line0.obj', '/line1.obj', '/line2.obj'))
+        if '/caller.obj' in sources:
+            compare_text(work, read, ('lnclang',), linker, ('/caller.obj', '/line1.obj', '/lineB.obj'))
 
 
 if __name__ == '__main__':
