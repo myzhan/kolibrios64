@@ -12197,3 +12197,17 @@ LLVM 18 和 fasm2 独立构建的三个应用与 UDCLI 均逐字节相符。普�
 [OBJCOPY](../user/objcopy/README.md) 对 AMD64 COFF 和 BigObj 支持 `-L`、`-G`、`--globalize-symbol` 和 `--strip-unneeded-symbol` 及其列表形式。保留重定位和弱别名依赖，重建库导出索引，在发布前拒绝重复提升或 COMDAT 绑定修改。未将这些操作扩展到短导入和 PE 映像。90 条 AMD64 命令和 31 条模式匹配命令通过，16 个产物与 LLD 的代码段一致。另通过 23 条大文件及错误恢复命令，覆盖 65,279 节的 COFF 和 104,865 节的 BigObj。
 
 开发 RAM 盘静态核对通过。3,249 个文件中有 515 个内容不同的原生应用及七个独立驱动服务，原版固定路径 243/243。应用语言审计覆盖 481 项有上游语言记录的应用，其中纯 C 来源 71 项均保留 C 主体。34 项原版来源待确认。
+
+## 1458. KTCC 的 SSE 接口、OpenJPEG 原版变换和 COFF 弱定义
+
+[KTCC](../user/ktcc/README.md) 为原生 x86-64 定义 `__SSE__` 和 `__SSE2__`，安装四个头文件，共 114 个 SIMD 接口。16 字节且声明对齐至少 16 字节的结构体赋值用一对 MOVDQU，先读完整对象再写回。向量值在 C 层使用对齐记录，跨编译器用指针传递。尚未支持 GCC 向量表达式及其按值调用约定。SSSE3 和 SSE4.1 仍由调用方判断 CPU 能力。
+
+[客机回归](../tests/stage2-desktop/check-ktcc-simd.py)用 KTCC 和 Clang 各自的头文件编译[同一份 C 源码](../tests/stage2-desktop/ktcc-intrinsics.c)，128 组输入输出一致。485 条汇编指令的 2,391 字节与 fasm2 一致。保留原版 Mesa 10.6.0 的 sse_minmax.c、streaming-load-memcpy.c 和 u_sse.h，适配平台头文件并提取 llvmpipe 三个掩码辅助函数。两种字节重排路径均通过，每轮覆盖 256 组重排、1,024 组边界掩码、364 组极值和 3,584 组流式复制。未构建完整 Mesa。两代自举 KTCC 均为 1,586,032 字节，逐字节相同。55 个 SDK 项目全部编译通过。
+
+[OpenJPEG 1.4](../tests/stage2-desktop/check-ktcc-openjpeg.py) 去掉适配层强制关闭 SSE 的设置。安装库和客机 KTCC 使用原版逆颜色变换和 9/7 小波 SSE 代码，单独的 TinyCC 编译标量路径。18 个编译单元、21 个公开入口和 12 份交叉解码码流通过。开发 RAM 盘静态检查覆盖 3,253 个文件，515 份应用二进制和七个独立驱动服务。
+
+[旧构建 d6fb4bd7](https://github.com/myzhan/kolibrios64/actions/runs/53151397817/job/164591173273) 的 ssl_client1 安装包比该轮客机链接结果少 336 字节。原生成流程只在重建外部库时刷新样例。现将四个样例纳入 KTCC 运行库的完整生成和检查流程。用客机重新编译和链接当前客户端，全部 941,112 字节与安装包相同。未在本地运行网络客户端。
+
+[OBJCOPY](../user/objcopy/README.md) 为 AMD64 COFF 和 BigObj 添加 `-W`、`--weaken`、符号列表及通配符，保留原定义为私有后备。核对重定位、调试行号、归档索引、地址显著性表和 CLINK 强定义覆盖。104 条 AMD64 命令、31 条模式命令和 23 条大文件及错误恢复命令通过，23 份中间结果的代码段与 LLD 一致。没有重定位的直接调用不能改向，弱符号自身不触发归档提取。COMDAT、短导入和 PE 映像暂不支持此操作。
+
+[CEdit](../user/cedit/README.md) 恢复查找、替换和跳转字段的 Tab 与 Shift+Tab 循环、独立 UTF-8 草稿、F3 面板内查找和反向搜索。仍逐个显示字段，保留 Ctrl+H 两步替换。七组文档核心测试通过，宿主和客机编译的文档核心均为 46,740 字节。未启动普通应用，桌面交互待远端验证。
