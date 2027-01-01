@@ -226,6 +226,63 @@ PROCEDURE Write* (F: FS; Buffer, Count: INTEGER): INTEGER;
 END Write;
 
 
+(* KolibriOS i386 files, including FB2READ history, use packed bytes
+   and little-endian signed dwords. Read.Int and Write.Int in the
+   separate native modules continue to use the full K64 INTEGER. *)
+PROCEDURE ReadChar* (F: FS; VAR x: CHAR): BOOLEAN;
+    RETURN Read(F, sys.ADR(x), 1) = 1
+END ReadChar;
+
+
+PROCEDURE ReadInt* (F: FS; VAR x: INTEGER): BOOLEAN;
+VAR
+    value: INTEGER;
+    ok: BOOLEAN;
+
+BEGIN
+    value := 0;
+    ok := Read(F, sys.ADR(value), 4) = 4;
+    IF ok THEN
+        IF value >= 80000000H THEN DEC(value, 100000000H) END;
+        x := value
+    END
+    RETURN ok
+END ReadInt;
+
+
+PROCEDURE ReadBool* (F: FS; VAR x: BOOLEAN): BOOLEAN;
+VAR
+    value: BYTE;
+    ok: BOOLEAN;
+
+BEGIN
+    ok := Read(F, sys.ADR(value), 1) = 1;
+    IF ok THEN x := value # 0 END
+    RETURN ok
+END ReadBool;
+
+
+PROCEDURE WriteChar* (F: FS; x: CHAR): BOOLEAN;
+    RETURN Write(F, sys.ADR(x), 1) = 1
+END WriteChar;
+
+
+PROCEDURE WriteInt* (F: FS; x: INTEGER): BOOLEAN;
+    (* The low dword is first in memory on x86-64. *)
+    RETURN Write(F, sys.ADR(x), 4) = 4
+END WriteInt;
+
+
+PROCEDURE WriteBool* (F: FS; x: BOOLEAN): BOOLEAN;
+VAR
+    value: BYTE;
+
+BEGIN
+    value := ORD(x)
+    RETURN Write(F, sys.ADR(value), 1) = 1
+END WriteBool;
+
+
 PROCEDURE Load* (FName: ARRAY OF CHAR; VAR Size: INTEGER): INTEGER;
 VAR
     F: FS;

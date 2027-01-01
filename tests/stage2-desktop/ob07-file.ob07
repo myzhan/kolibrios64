@@ -1,0 +1,76 @@
+MODULE ObFile;
+IMPORT File, Out, SYSTEM;
+
+CONST
+    name = "/OBFILE.DAT";
+    size = 27;
+
+VAR
+    f: File.FS;
+    x: INTEGER;
+    c: CHAR;
+    b: BOOLEAN;
+    raw: ARRAY size OF BYTE;
+
+BEGIN
+    (* The 32-bit FB2 reader interleaves signed integers, characters
+       and booleans without alignment padding. *)
+    ASSERT(~File.Exists(name));
+    f := File.Create(name);
+    ASSERT(f # NIL);
+    ASSERT(File.WriteInt(f, size));
+    ASSERT(File.WriteChar(f, 0X));
+    ASSERT(File.WriteBool(f, TRUE));
+    ASSERT(File.WriteInt(f, -129));
+    ASSERT(File.WriteChar(f, 80X));
+    ASSERT(File.WriteBool(f, FALSE));
+    ASSERT(File.WriteInt(f, -2147483648));
+    ASSERT(File.WriteChar(f, 0FFX));
+    ASSERT(File.WriteBool(f, TRUE));
+    ASSERT(File.WriteInt(f, 2147483647));
+    ASSERT(File.WriteInt(f, -1));
+    ASSERT(File.WriteChar(f, 0A5X));
+    ASSERT(f.pos = size);
+    File.Close(f);
+
+    f := File.OpenMode(name, File.OPEN_R);
+    ASSERT(f # NIL);
+    ASSERT(~File.WriteChar(f, "x"));
+    ASSERT(~File.WriteInt(f, 1));
+    ASSERT(~File.WriteBool(f, TRUE));
+    ASSERT(f.pos = 0);
+    ASSERT(File.FileSize(name) = size);
+    ASSERT(File.Read(f, SYSTEM.ADR(raw[0]), size) = size);
+    ASSERT((raw[0] = 27) & (raw[1] = 0) & (raw[2] = 0) & (raw[3] = 0));
+    ASSERT((raw[4] = 0) & (raw[5] = 1));
+    ASSERT((raw[6] = 127) & (raw[7] = 255) & (raw[8] = 255) & (raw[9] = 255));
+    ASSERT((raw[10] = 128) & (raw[11] = 0));
+    ASSERT((raw[12] = 0) & (raw[13] = 0) & (raw[14] = 0) & (raw[15] = 128));
+    ASSERT((raw[16] = 255) & (raw[17] = 1));
+    ASSERT((raw[18] = 255) & (raw[19] = 255) & (raw[20] = 255) & (raw[21] = 127));
+    ASSERT((raw[22] = 255) & (raw[23] = 255) & (raw[24] = 255) & (raw[25] = 255));
+    ASSERT(raw[26] = 165);
+
+    ASSERT(File.Seek(f, 0, File.SEEK_BEG) = 0);
+    ASSERT(File.ReadInt(f, x) & (x = size));
+    ASSERT(File.ReadChar(f, c) & (c = 0X));
+    ASSERT(File.ReadBool(f, b) & b);
+    ASSERT(File.ReadInt(f, x) & (x = -129));
+    ASSERT(File.ReadChar(f, c) & (c = 80X));
+    ASSERT(File.ReadBool(f, b) & ~b);
+    ASSERT(File.ReadInt(f, x) & (x = -2147483648));
+    ASSERT(File.ReadChar(f, c) & (c = 0FFX));
+    ASSERT(File.ReadBool(f, b) & b);
+    ASSERT(File.ReadInt(f, x) & (x = 2147483647));
+    ASSERT(File.ReadInt(f, x) & (x = -1));
+    ASSERT(File.ReadChar(f, c) & (c = 0A5X));
+    ASSERT(~File.ReadChar(f, c));
+    ASSERT(~File.ReadBool(f, b));
+    ASSERT(~File.ReadInt(f, x));
+    ASSERT(File.Seek(f, -3, File.SEEK_END) = size - 3);
+    x := 123;
+    ASSERT(~File.ReadInt(f, x) & (x = 123) & (f.pos = size));
+    File.Close(f);
+    Out.String("File i386 records OK");
+    Out.Ln
+END ObFile.
