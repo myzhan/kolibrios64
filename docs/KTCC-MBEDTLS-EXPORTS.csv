@@ -374,8 +374,8 @@ mbedtls_pem_write_buffer,pem.o,function,called,sdk-asn1.c
 mbedtls_pk_can_do,pk.o,function,called,sdk-files.c
 mbedtls_pk_check_pair,pk.o,function,called,sdk-writer.c
 mbedtls_pk_debug,pk.o,function,called,sdk-debug.c
-mbedtls_pk_decrypt,pk.o,function,address only,
-mbedtls_pk_encrypt,pk.o,function,address only,
+mbedtls_pk_decrypt,pk.o,function,called,sdk-rsa.c
+mbedtls_pk_encrypt,pk.o,function,called,sdk-rsa.c
 mbedtls_pk_free,pk.o,function,called,sdk-files.c
 mbedtls_pk_get_bitlen,pk.o,function,called,sdk-files.c
 mbedtls_pk_get_name,pk.o,function,called,sdk-files.c
@@ -427,40 +427,40 @@ mbedtls_ripemd160_starts,ripemd160.o,function,called,sdk-digest.c
 mbedtls_ripemd160_starts_ret,ripemd160.o,function,called,sdk-digest.c
 mbedtls_ripemd160_update,ripemd160.o,function,called,sdk-digest.c
 mbedtls_ripemd160_update_ret,ripemd160.o,function,called,sdk-digest.c
-mbedtls_rsa_check_privkey,rsa.o,function,address only,
-mbedtls_rsa_check_pub_priv,rsa.o,function,address only,
-mbedtls_rsa_check_pubkey,rsa.o,function,address only,
-mbedtls_rsa_complete,rsa.o,function,address only,
-mbedtls_rsa_copy,rsa.o,function,address only,
+mbedtls_rsa_check_privkey,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_check_pub_priv,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_check_pubkey,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_complete,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_copy,rsa.o,function,called,sdk-rsa.c
 mbedtls_rsa_deduce_crt,rsa_internal.o,function,address only,
 mbedtls_rsa_deduce_primes,rsa_internal.o,function,address only,
 mbedtls_rsa_deduce_private_exponent,rsa_internal.o,function,address only,
-mbedtls_rsa_export,rsa.o,function,address only,
+mbedtls_rsa_export,rsa.o,function,called,sdk-rsa.c
 mbedtls_rsa_export_crt,rsa.o,function,address only,
-mbedtls_rsa_export_raw,rsa.o,function,address only,
-mbedtls_rsa_free,rsa.o,function,address only,
-mbedtls_rsa_gen_key,rsa.o,function,address only,
-mbedtls_rsa_get_len,rsa.o,function,address only,
-mbedtls_rsa_import,rsa.o,function,address only,
-mbedtls_rsa_import_raw,rsa.o,function,address only,
-mbedtls_rsa_init,rsa.o,function,address only,
-mbedtls_rsa_pkcs1_decrypt,rsa.o,function,address only,
-mbedtls_rsa_pkcs1_encrypt,rsa.o,function,address only,
-mbedtls_rsa_pkcs1_sign,rsa.o,function,address only,
-mbedtls_rsa_pkcs1_verify,rsa.o,function,address only,
+mbedtls_rsa_export_raw,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_free,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_gen_key,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_get_len,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_import,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_import_raw,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_init,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_pkcs1_decrypt,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_pkcs1_encrypt,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_pkcs1_sign,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_pkcs1_verify,rsa.o,function,called,sdk-rsa.c
 mbedtls_rsa_private,rsa.o,function,address only,
 mbedtls_rsa_public,rsa.o,function,address only,
-mbedtls_rsa_rsaes_oaep_decrypt,rsa.o,function,address only,
-mbedtls_rsa_rsaes_oaep_encrypt,rsa.o,function,address only,
+mbedtls_rsa_rsaes_oaep_decrypt,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_rsaes_oaep_encrypt,rsa.o,function,called,sdk-rsa.c
 mbedtls_rsa_rsaes_pkcs1_v15_decrypt,rsa.o,function,address only,
 mbedtls_rsa_rsaes_pkcs1_v15_encrypt,rsa.o,function,address only,
 mbedtls_rsa_rsassa_pkcs1_v15_sign,rsa.o,function,address only,
 mbedtls_rsa_rsassa_pkcs1_v15_verify,rsa.o,function,address only,
-mbedtls_rsa_rsassa_pss_sign,rsa.o,function,address only,
-mbedtls_rsa_rsassa_pss_verify,rsa.o,function,address only,
-mbedtls_rsa_rsassa_pss_verify_ext,rsa.o,function,address only,
+mbedtls_rsa_rsassa_pss_sign,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_rsassa_pss_verify,rsa.o,function,called,sdk-rsa.c
+mbedtls_rsa_rsassa_pss_verify_ext,rsa.o,function,called,sdk-rsa.c
 mbedtls_rsa_self_test,rsa.o,function,called,self.c
-mbedtls_rsa_set_padding,rsa.o,function,address only,
+mbedtls_rsa_set_padding,rsa.o,function,called,sdk-rsa.c
 mbedtls_rsa_validate_crt,rsa_internal.o,function,address only,
 mbedtls_rsa_validate_params,rsa_internal.o,function,address only,
 mbedtls_sha1,sha1.o,function,called,sdk-digest.c

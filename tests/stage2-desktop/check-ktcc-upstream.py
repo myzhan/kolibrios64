@@ -23,7 +23,8 @@ builder = runpy.run_path(str(ROOT/'tools/build-fat32-image.py'))
 fat = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))
 
 
-def run_batch(work, bin_dir, extra, commands, *, cpu='qemu64,+popcnt', memory=128, disk_mib=None, stdin=None, network=False):
+def run_batch(work, bin_dir, extra, commands, *, cpu='qemu64,+popcnt', memory=128,
+              disk_mib=None, stdin=None, network=False, command_timeout=180):
     files = fixture_manifest(builder, ROOT/'user/desktop-manifest.json')
     apps = ('/PROGRAMS/RUN.BIN', '/PROGRAMS/TCC.BIN', SDK+'LIB/LIBM.A',
             SDK+'LIB/LIBTCC1.A', SDK+'LIB/SETJMP.O')
@@ -49,7 +50,7 @@ def run_batch(work, bin_dir, extra, commands, *, cpu='qemu64,+popcnt', memory=12
     with setup['machine'](art, bin_dir, disk, pcie=True, cpu=cpu, memory=memory, network=network):
         _, run, _, _ = ktcc['compiler_session'](art, disk)
         run('/b.bin')
-        deadline = time.monotonic()+180
+        deadline = time.monotonic()+command_timeout
         while len(results)<len(commands):
             if time.monotonic()>deadline:
                 raise TimeoutError((len(results), commands[len(results)]))
@@ -68,7 +69,7 @@ def run_batch(work, bin_dir, extra, commands, *, cpu='qemu64,+popcnt', memory=12
                     break
                 results.append((status,log[offset+12:offset+12+size]))
                 offset+=12+size
-                deadline = time.monotonic()+180
+                deadline = time.monotonic()+command_timeout
                 if len(results)%10==0:
                     print('Completed',len(results),'of',len(commands),flush=True)
     assert len(results)==len(commands) and offset==len(log)

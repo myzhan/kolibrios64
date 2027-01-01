@@ -98,10 +98,10 @@ def check(work,bin_dir,write_map=False):
     check_clients(work,bin_dir,files,clients,expected,objects,evidence,work/'trace.h')
     offline = work/'offline'
     offline.mkdir()
-    fixtures = {s:HERE/f'sdk-{s}.c' for s in ('public','writer','signature','agreement')}
+    fixtures = {s:HERE/f'sdk-{s}.c' for s in ('public','writer','signature','agreement','rsa')}
     check_clients(offline,bin_dir,files,fixtures,expected,objects,evidence,work/'trace.h')
     observed = {name for name,owners in evidence.items() if owners}
-    assert objects <= observed and len(observed) == 655, len(observed)
+    assert objects <= observed and len(observed) == 680, len(observed)
     report(expected,objects,provider,evidence,write_map)
     print('PASS kos_mbedtls',len(observed),'observed,',len(expected-observed),'remaining')
 
@@ -118,8 +118,10 @@ def check_clients(work,bin_dir,files,clients,expected,objects,evidence,trace):
                 flags, libs, args = ' -DTRACE_PEER', ' -lnetwork', f' {port}'
             commands += [f'-Werror{flags} -c /{name}.c -o /{name}.o',
                          f'/{name}.o -lmbedtls{libs} -o /{name}.bin', f'!/{name}.bin{args}']
+        # Fresh RSA key generation has variable runtime under TCG.
         return commands, suite['run_batch'](work,bin_dir,extra,commands,memory=256,
-                                             cpu='qemu64,+popcnt,+rdrand',network=port is not None)
+                                             cpu='qemu64,+popcnt,+rdrand',network=port is not None,
+                                             command_timeout=300 if 'rsa' in clients else 180)
     if 'net' in clients:
         netlib = LIB+'LIBNETWORK.A'
         extra.update({netlib:files[netlib],'/LIB/NETWORK.K64':files['/LIB/NETWORK.K64']})
