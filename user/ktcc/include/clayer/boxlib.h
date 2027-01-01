@@ -19,6 +19,35 @@ typedef box_frame frame;
 extern const unsigned version_ed, version_ch2, version_op;
 extern const unsigned version_scrollbar, version_dbutton, version_PathShow, version_frame;
 
+/* Define K64_BOXLIB_DIRECT before inclusion to import the original
+ * entry points from -lbox_lib. The archive owns the module and canvas. */
+#ifdef K64_BOXLIB_DIRECT
+void edit_box_draw(edit_box *);
+void edit_box_set_text(edit_box *, const char *);
+void edit_box_key_safe(edit_box *, ksys_oskey_t);
+void edit_box_key(edit_box *, unsigned);
+void edit_box_mouse(edit_box *);
+void progressbar_draw(progressbar *);
+void progressbar_progress(progressbar *);
+void scrollbar_v_draw(scrollbar *);
+void scrollbar_h_draw(scrollbar *);
+void scrollbar_v_mouse(scrollbar *);
+void scrollbar_h_mouse(scrollbar *);
+void PathShow_prepare(pathview *);
+void PathShow_draw(pathview *);
+void path_show_prepare(pathview *);
+void path_show_draw(pathview *);
+void init_checkbox2(check_box *);
+void check_box_draw2(check_box *);
+void check_box_mouse2(check_box *);
+void option_box_draw(option_box **);
+void option_box_mouse(option_box **);
+void dbutton_draw(pict_button *);
+void dbutton_mouse(pict_button *);
+void dynamic_button_draw(pict_button *);
+void dynamic_button_mouse(pict_button *);
+void frame_draw(frame *);
+#else
 static void k64_box_fill(int x, int y, int w, int h, unsigned rgb)
 {
     if (w > 0 && h > 0) _ksys_draw_bar(x, y, w, h, rgb);
@@ -198,5 +227,6 @@ static inline void k64_call_PathShow_prepare(pathview *p)
 #define frame_draw k64_call_frame_draw
 #endif
 #undef K64_BOX_ENSURE
+#endif /* K64_BOXLIB_DIRECT */
 #include <clayer/tree_list.h>
 #endif

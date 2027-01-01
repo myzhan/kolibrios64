@@ -35,13 +35,6 @@ typedef struct edit_box_t {
 typedef struct {
     unsigned value,left,top,width,height,style,min,max,back_color,progress_color,frame_color;
 } progress_bar;
-void edit_box_draw(edit_box *,const BoxCanvas *);
-void edit_box_set_text(edit_box *,const BoxCanvas *,const char *);
-int edit_box_replace(edit_box *,const BoxCanvas *,const char *,unsigned);
-void edit_box_key(edit_box *,const BoxCanvas *,unsigned,unsigned,unsigned);
-void edit_box_mouse(edit_box *,const BoxCanvas *,int,int,unsigned);
-void progressbar_draw(progress_bar *,const BoxCanvas *);
-void progressbar_progress(progress_bar *,const BoxCanvas *);
 
 // lib/obj/box_lib.h. No pointers, so the original 88-byte layout is retained.
 typedef struct {
@@ -59,10 +52,6 @@ typedef struct {
     BOX_MEMBER(unsigned,m_pos_2,m_pos2);
     unsigned m_keys,run_size,position2,work_size,all_redraw,ar_offset;
 } scroll_bar;
-void scrollbar_v_draw(scroll_bar *,const BoxCanvas *);
-void scrollbar_h_draw(scroll_bar *,const BoxCanvas *);
-void scrollbar_v_mouse(scroll_bar *,const BoxCanvas *,int,int,unsigned);
-void scrollbar_h_mouse(scroll_bar *,const BoxCanvas *,int,int,unsigned);
 
 enum { PATHSHOW_UTF8=1 };
 // C-- PathShow_data with native pointers and a checked output capacity.
@@ -73,8 +62,6 @@ typedef struct {
     unsigned long text_pointer,work_area_pointer;
     unsigned temp_text_length,work_capacity;
 } PathShow_data;
-void PathShow_prepare(PathShow_data *);
-void PathShow_draw(PathShow_data *,const BoxCanvas *);
 
 // box_lib/checkbox.asm v2. The text pointer is native-width.
 enum { ch_flag_en=2, ch_flag_top=0, ch_flag_middle=4, ch_flag_bottom=8 };
@@ -93,9 +80,6 @@ typedef struct {
     unsigned flags,size_of_str;
 } check_box;
 #undef BOX_MEMBER
-void init_checkbox2(check_box *);
-void check_box_draw2(check_box *,const BoxCanvas *);
-void check_box_mouse2(check_box *,const BoxCanvas *,int,int,unsigned);
 
 // A null-terminated list may contain several groups. Each group shares
 // a pointer to its selected option, owned by the application.
@@ -106,8 +90,6 @@ typedef struct option_box_t {
     const char *text;
     unsigned text_len,flags;
 } option_box;
-void option_box_draw(option_box **,const BoxCanvas *);
-void option_box_mouse(option_box **,const BoxCanvas *,int,int,unsigned);
 
 // High words hold left/top, low words hold width/height. Raw images use
 // function 65 pixel formats and a signed byte adjustment after each row.
@@ -118,8 +100,6 @@ typedef struct {
     const void *palette_raw;
     unsigned offset_raw,select,click;
 } pict_button;
-void dbutton_draw(pict_button *,const BoxCanvas *);
-void dbutton_mouse(pict_button *,const BoxCanvas *,int,int,unsigned,void (*delay)(unsigned));
 
 enum fr_flags_t {
     FR_CAPTION=1, FR_DOUBLE=0, FR_RAISED=2, FR_SUNKEN=4, FR_ETCHED=6,
@@ -133,4 +113,27 @@ typedef struct {
     const char *text_pointer;
     unsigned text_position,font_number,font_size_y,font_color,font_bg_color;
 } box_frame;
+
+#ifndef K64_BOXLIB_DIRECT
+void edit_box_draw(edit_box *,const BoxCanvas *);
+void edit_box_set_text(edit_box *,const BoxCanvas *,const char *);
+int edit_box_replace(edit_box *,const BoxCanvas *,const char *,unsigned);
+void edit_box_key(edit_box *,const BoxCanvas *,unsigned,unsigned,unsigned);
+void edit_box_mouse(edit_box *,const BoxCanvas *,int,int,unsigned);
+void progressbar_draw(progress_bar *,const BoxCanvas *);
+void progressbar_progress(progress_bar *,const BoxCanvas *);
+void scrollbar_v_draw(scroll_bar *,const BoxCanvas *);
+void scrollbar_h_draw(scroll_bar *,const BoxCanvas *);
+void scrollbar_v_mouse(scroll_bar *,const BoxCanvas *,int,int,unsigned);
+void scrollbar_h_mouse(scroll_bar *,const BoxCanvas *,int,int,unsigned);
+void PathShow_prepare(PathShow_data *);
+void PathShow_draw(PathShow_data *,const BoxCanvas *);
+void init_checkbox2(check_box *);
+void check_box_draw2(check_box *,const BoxCanvas *);
+void check_box_mouse2(check_box *,const BoxCanvas *,int,int,unsigned);
+void option_box_draw(option_box **,const BoxCanvas *);
+void option_box_mouse(option_box **,const BoxCanvas *,int,int,unsigned);
+void dbutton_draw(pict_button *,const BoxCanvas *);
+void dbutton_mouse(pict_button *,const BoxCanvas *,int,int,unsigned,void (*delay)(unsigned));
 void frame_draw(box_frame *,const BoxCanvas *);
+#endif
