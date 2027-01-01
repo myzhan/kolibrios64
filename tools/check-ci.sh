@@ -705,6 +705,7 @@ run_qemu_desktop() {
     run_check ktcc-unimg python3 -B tests/stage2-desktop/check-ktcc-unimg.py --bin-dir "$bin"
     run_check ktcc-scc python3 -B tests/stage2-desktop/check-ktcc-scc.py --bin-dir "$bin"
     run_check ktcc-minizip python3 -B tests/stage2-desktop/check-ktcc-minizip.py --bin-dir "$bin"
+    run_check sphinx python3 -B tests/stage2-desktop/check-sphinx.py --bin-dir "$bin"
 }
 
 run_qemu_storage() {

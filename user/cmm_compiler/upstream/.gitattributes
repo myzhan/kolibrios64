@@ -1,2 +1,7 @@
 c--.ini -text -whitespace
 manual_c--.htm -text -whitespace
+*.cpp -text -whitespace
+*.h -text -whitespace
+Makefile.lin32 -text -whitespace
+README.md -text -whitespace
+Tupfile.lua -text -whitespace

@@ -18,6 +18,13 @@ include '../common/clipboard.inc'
 
 tool_main:
         mov r12,rdi
+if defined CMM_FRONTEND
+        sub rsp,8
+        call sphinx_target
+        add rsp,8
+        test al,al
+        jnz sphinx_main
+end if
         lea rsi,[ktcc_initial]
         lea rdi,[ktcc_rw]
         mov ecx,ktcc_initial_end-ktcc_initial

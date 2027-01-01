@@ -19,6 +19,9 @@ else
         dq PROCESS_IMAGE_LONG_ARGUMENTS
 end if
 include '../common/window.inc'
+if defined TOOL_IMAGE_PREFIX
+        include TOOL_IMAGE_PREFIX
+end if
 
 virtual at 0x100600000
 command rb PROCESS_ARGUMENT_BYTES
