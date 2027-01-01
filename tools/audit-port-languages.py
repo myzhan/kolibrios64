@@ -512,10 +512,19 @@ def check_code(payload, entry, seen, generated):
                 or not all(marker in labels for marker in ('(* Text.toggleLabel *)', '(* Text.gotoLabel *)'))
                 or 'PROCEDURE CommitBlock(' not in block):
             raise ValueError(f'{entry}: missing CEdit tab management or bookmark handling')
+        scroll = entry.with_name('Scroll.ob07.in').read_text()
+        scroll_actions = entry.with_name('scroll-actions.inc')
+        if (scroll_actions not in seen or '(* Scroll.ob07.in *)' not in source
+                or not all(marker in scroll for marker in
+                           ('(* Scroll.MouseDown *)', '(* Scroll.MouseMove *)', '(* Scroll.MouseUp *)',
+                            '(* Scroll.setValue *)', '(* Scroll.setPos *)', '(* Text.scroll *)',
+                            '(* CEdit.MouseEvent wheel *)', 'ScrollDocument* ('))):
+            raise ValueError(f'{entry}: missing CEdit scrollbar or viewport handling')
         for symbol in ('cedit_span', 'cedit_document', 'cedit_search', 'cedit_navigate',
-                       'cedit_codec', 'cedit_tabs'):
+                       'cedit_codec', 'cedit_tabs', 'cedit_scroll'):
+            caller = scroll_actions if symbol == 'cedit_scroll' else actions
             if (not re.search(rf'(?m)^{symbol}(?:\s*=|:)', core.read_text())
-                    or not re.search(rf'(?m)^\s*document_call\s+{symbol}\b', actions.read_text())):
+                    or not re.search(rf'(?m)^\s*document_call\s+{symbol}\b', caller.read_text())):
                 raise ValueError(f'{entry}: missing Oberon callback {symbol}')
     if name == 'fb2read':
         reader = entry.with_name('reader.inc')
