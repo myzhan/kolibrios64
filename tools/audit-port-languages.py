@@ -520,6 +520,15 @@ def check_code(payload, entry, seen, generated):
     inputs = seen if required == 'core.dat' else generated
     if not any(f.name == required for f in inputs):
         raise ValueError(f'{entry}: lost compiled input {required}')
+    if name == 'cubetext':
+        code = entry.with_name('core.inc').read_text()
+        load = '_Z11LoadFileBMPPKcPPhPiS3_b'
+        decode = code.partition(load + ':')[2].partition('_Z3Fpsll:')[0]
+        startup = code.partition('cube_main:')[2].partition('call cube_application')[0]
+        upload = code.partition('_ZL12init_texturev:')[2].partition('call glTexImage2D')[0]
+        if (code.count('call ' + load) != 1 or 'call ' + load not in startup
+                or 'file_usedE]' not in decode or '_ZL11logo_pixels' not in upload):
+            raise ValueError('CubeText must release the BMP file and reuse pixels on context switches')
     if name == 'beat':
         pcm = Path('user/playnote/sample.inc')
         if (pcm not in generated or 'play_sample:' not in pcm.read_text()

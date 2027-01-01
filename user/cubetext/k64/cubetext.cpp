@@ -18,6 +18,10 @@ void tgl_open(unsigned *, int, int, void *, __SIZE_TYPE__);
 #include "resource.hpp"
 #include "bmp.cpp"
 #include "fps.cpp"
+// File and pixel storage live outside the resizable frame and GL arena.
+// Reuse the decoded RGB data while the application changes display modes.
+static unsigned char *logo_pixels;
+static int logo_width, logo_height;
 #define main cube_application
 #include "main.cpp"
 #undef main
@@ -226,5 +230,10 @@ extern "C" int cube_main(const char *args, const unsigned char *logo, unsigned s
     display.saver = args && args[0] == '@' && (args[1] | 32) == 's' &&
                     (args[2] | 32) == 's' && !args[3];
     display.activity = -1;
-    return cube_application();
+    if (LoadFileBMP("./logio.bmp", &logo_pixels, &logo_width, &logo_height, false) != 1 ||
+        logo_width != 256 || logo_height != 256) return 1;
+    to_rgb(logo_pixels);
+    int status = cube_application();
+    delete[] logo_pixels;
+    return status;
 }
