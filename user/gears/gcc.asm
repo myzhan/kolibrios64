@@ -1,82 +1,17 @@
-; K64APP01 entry and SysV bridge for the C port of the Mesa gears demo.
+; /KOLIBRIOS/3D/GEARS. KTCC compiles upstream/main.c, upstream/fps.c
+; and k64/kosgl.c using gears.rsp. The other gears.asm is the asm_fork.
 use64
-APP_BASE = 0x100400000
-org APP_BASE
+org 0x100400000
+include '../common/process.inc'
+include '../common/volumes.inc'
+include '../common/clipboard.inc'
+
+gears_image:
         db 'K64APP01'
-        dd 24, start - APP_BASE
-        dq 0
-
-start:
-        cld
-        fninit
-        and     rsp, -16
-        call    gears_main
-        mov     edi, eax
-        xor     eax, eax
-        syscall
-        ud2
-
-; Result in RAX:RDX, including timestamps and raw scan codes.
-native_call:
-        mov     rax, rdi
-        mov     rdi, rsi
-        mov     rsi, rdx
-        mov     rdx, rcx
-        mov     r10, r8
-        mov     r8, r9
-        syscall
-        ret
-
-native_sincos:
-        sub     rsp, 8
-        movss   [rsp], xmm0
-        fld     dword [rsp]
-        fsincos
-        fstp    dword [rdi]
-        fstp    dword [rsi]
-        add     rsp, 8
-        ret
-
-clear_words:
-        mov     ecx, esi
-        xor     eax, eax
-        rep stosd
-        ret
-
-draw_mesh:
-        push    rbx
-        push    rbp
-        push    r12
-        push    r13
-        push    r14
-        push    r15
-        mov     r12, rdi
-        mov     r13, rsi
-        call    raster.draw_gear
-        pop     r15
-        pop     r14
-        pop     r13
-        pop     r12
-        pop     rbp
-        pop     rbx
-        ret
-
-GCC_GEARS = 1
-MESH_BANDS = 1
-RGB_DATA_END = 0x100600000
-VIEW_W = 400
-VIEW_H = 400
-include 'layout.inc'
-window_depth = depth_buffer
-font6 = raster.font6
-mesh = raster.mesh
-palette = raster.palette
+        dd PROCESS_IMAGE_IMPORT_HEADER, program.start-gears_image
+        dq PROCESS_IMAGE_LONG_ARGUMENTS or PROCESS_IMAGE_IMPORTS
+        dd 1, gears_import_count, gears_names_end-gears_image, 0
+        assert $-gears_image = PROCESS_IMAGE_IMPORT_HEADER
+KTCC_GUI_CLIENT = 1
 include 'gcc.inc'
-
-; The shared rasterizer takes the base of each buffer with LEA. These
-; two preserved registers let it target any dynamically allocated surface.
-namespace raster
-define frame r12
-define depth_buffer r13
-include 'render.inc'
-end namespace
+assert $-program = kt_source+kt_count

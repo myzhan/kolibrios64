@@ -10,7 +10,7 @@ extern void tgl_open(unsigned *,int,int,void *,size_t);
 extern void init(void),reshape(void);
 extern unsigned char FullScreen,skin;
 
-enum { HEADER=20, DISPLAY=28, UPLOAD=1, PRESENT=2, RELEASE=3 };
+enum { HEADER=20, DISPLAY=28, ACQUIRE=0, UPLOAD=1, PRESENT=2, RELEASE=3 };
 struct surface {
     unsigned *pixels;
     unsigned width,height;
@@ -19,6 +19,8 @@ struct surface {
 struct gears_context {
     struct surface window,display;
     struct surface *active;
+    unsigned scan_width,scan_height;
+    int borrowed;
     int x,y;
 };
 static struct gears_context ctx;
@@ -65,8 +67,36 @@ int kosglMakeCurrent(int x,int y,int w,int h,KOSGLContext c)
 static void leave_display(void)
 {
     k64_call(13,DISPLAY,RELEASE,0,0);
-    _ksys_free(ctx.display.pixels);
+    if (!ctx.borrowed) _ksys_free(ctx.display.pixels);
+    ctx.borrowed=0;
     ctx.display.pixels=NULL;
+}
+
+/* If a second color/depth allocation fails, the original window is
+   inactive. Reserve a scanout strip at its front and render with TinyGL
+   in the remaining space. Both surfaces include the same 1 MiB arena
+   overhead. activate() closes the old context before reusing its bytes. */
+static int prepare_display(unsigned w,unsigned h)
+{
+    ctx.scan_width=w;
+    ctx.scan_height=h;
+    if (allocate(&ctx.display,w,h)) return 1;
+    if (w<8 || w>8192 || h<=HEADER || h>8192) return 0;
+    size_t strip=(size_t)w*HEADER;
+    size_t capacity=ctx.window.words*4+ctx.window.arena;
+    struct surface *s=&ctx.display;
+    do {
+        w=(w/2)&~3U;
+        h/=2;
+        if (w<4 || h<=HEADER) return 0;
+        s->width=w;
+        s->height=h;
+        s->words=(size_t)w*h;
+        s->arena=2*s->words+(1UL<<20);
+    } while (4*(strip+s->words)+s->arena>capacity);
+    s->pixels=ctx.window.pixels+strip;
+    ctx.borrowed=1;
+    return 1;
 }
 
 void kosglDestroyContext(KOSGLContext c)
@@ -86,8 +116,12 @@ void gears_resize(int x,int y,int w,int h)
         long status,size;
         __asm__ volatile("mov $13, %%eax; mov $28, %%edi; mov $6, %%esi; syscall"
                          : "=a"(status), "=d"(size) : : "edi","esi","memory");
+        if (status==-2) {
+            status=k64_call(13,DISPLAY,ACQUIRE,0,0);
+            size=1024|(768<<16);
+        }
         if (status) return;
-        if (!allocate(&ctx.display,size&65535,(size>>16)&65535)) {
+        if (!prepare_display(size&65535,(size>>16)&65535)) {
             k64_call(13,DISPLAY,RELEASE,0,0);
             return;
         }
@@ -166,13 +200,39 @@ static void show_rate(struct surface *s)
     }
 }
 
+static int upload_display(struct surface *s)
+{
+    if (!ctx.borrowed) {
+        show_rate(s);
+        return !k64_call6(13,DISPLAY,UPLOAD,(long)s->pixels,0,s->height,0);
+    }
+    /* Keep the 6x9 FPS cells at native resolution. Only the low-memory
+       path expands the 3D viewport to the requested scanout dimensions. */
+    unsigned w=ctx.scan_width,h=ctx.scan_height;
+    struct surface band=ctx.window;
+    band.width=w;
+    for (unsigned i=0;i<w*HEADER;i++) band.pixels[i]=0;
+    show_rate(&band);
+    if (k64_call6(13,DISPLAY,UPLOAD,(long)band.pixels,0,HEADER,0)) return 0;
+    for (unsigned y=HEADER;y<h;y+=HEADER) {
+        unsigned rows=h-y<HEADER ? h-y : HEADER;
+        for (unsigned r=0;r<rows;r++) {
+            unsigned sy=HEADER+(y+r-HEADER)*(s->height-HEADER)/(h-HEADER);
+            unsigned *src=s->pixels+sy*s->width;
+            unsigned *dst=band.pixels+r*w;
+            for (unsigned x=0;x<w;x++) dst[x]=src[x*s->width/w];
+        }
+        if (k64_call6(13,DISPLAY,UPLOAD,(long)band.pixels,y,rows,0)) return 0;
+    }
+    return 1;
+}
+
 void kosglSwapBuffers(void)
 {
     struct surface *s=ctx.active;
     glFlush();
     if (s==&ctx.display) {
-        show_rate(s);
-        if (!k64_call6(13,DISPLAY,UPLOAD,(long)s->pixels,0,s->height,0) &&
+        if (upload_display(s) &&
             !k64_call(13,DISPLAY,PRESENT,1,0)) return;
         /* Recover the original window if the display changed under us. */
         activate(&ctx.window);
