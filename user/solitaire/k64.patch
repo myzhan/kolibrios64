@@ -1,0 +1,325 @@
+--- rules.h
++++ rules.h
+@@ -16,62 +16,47 @@
+ 	Card_Node *top_head;//Top list head
+ 	List_Node *foundation_head;//points first foundation list
+ 	List_Node *board_head;//points first board list
+-	FILE *fptr;
++	// The validated deal has exactly 52 cards and 11 linked piles.
++	Card_Node cards[52];
++	List_Node piles[11];
++	int card_count, pile_count;
+ 
+ 	void create();// Includes create toplist, boardlists and foundlists
+ 	void create_toplist();
+ 	void create_boardlists();
+ 	void create_foundlists();
+-	void printkart(Card_Node *kart);// prints datas of one kart node
+-	void printlists();// Prints all lists
+-	void printmenu();//Prints choice menu
+ 	bool addcardtolist(List_Node *selectedlist, Card_Node *transferedcard, int whichlisttype);//Adds transferedcard to selectedlist, whichlisttype is entered by program
+-	void goster_TopToFoundation();//Gets input and calls related function
+ 	void TopToFoundation(char s_color, char s_suit, int s_value);// Moves a card top list to foundation list
+-	void goster_TopToBoard();//Gets input and calls related function
+ 	void TopToBoard(int listindex, char s_color, char s_suit, int s_value);//Moves a card from top list to board list
+-	void goster_BoardToBoard();//Gets input and calls related function
+ 	void BoardToBoard(int fromwhere, int towhere, char s_color, char s_suit, int s_value);//Moves a card(s) from a fromwhere.list to towhere.list
+-	void goster_BoardToFoundation();//Gets input and calls related function
+ 	void BoardToFoundation(int fromwhere);//Moves a last card in fromwhere.list of boardlist  to foundation list
+-	void islem_yap();//Wants user to select choice from menu, and calls related functions
+ 	bool istopempty, isboardempty;// For controlling end of game
+-	void clear_screen();//Clears screen both windows and linux system
+-	void close();//Deletes all linked lists and linkedlists's all nodes, closes read txt file
+ };
+ 
+ List islem;
+ void List::create(){
+-	fptr = fopen("solitaire.txt", "r+");
+-	if(!fptr){
+-		cout << "The 'solitaire.txt' file cannot be found. Program will be closed."<< endl;
+-		getchar();
+-		return;
+-	}
+-	fseek(fptr, 0, SEEK_SET);
++	card_count = pile_count = 0;
++	istopempty = isboardempty = false;
++	deck.pos = 0;
+ 	create_toplist();
+ 	create_boardlists();
+ 	create_foundlists();
+ }//end create function
+ 
+ void List::create_toplist(){
+-	Card_Node *newnode, *final;
+-	char tempcolor, tempsuit, tempvalue[4], tempisup[4], garbage[10];//temporary values of color,suit,isup. value will be changed to integer and isup(Up or Down) will be changed to boolean variables
++	Card_Node *newnode, *final = NULL;
+ 	top_head = NULL;
+ 
+ 	while(1){//This while creates top_list with linked list
+-		newnode = new Card_Node;
++		const DealCard &item = deck.items[deck.pos++];
++		if(item.color == '*'){
++				break;
++		}
++		newnode = &cards[card_count++];
+ 		newnode->next = NULL;
+-		fscanf(fptr, "%c", &tempcolor);
+-		if(tempcolor == '*'){//first star has read
+-				fscanf(fptr, "%6c", garbage);//passes other five stars and goes new line
+-				break;
+-		}
+-		else
+-			newnode->color = tempcolor;
+-
+-		fscanf(fptr, " %c %s %s ", &tempsuit, tempvalue, tempisup);
+-		newnode->suit = tempsuit;
++		newnode->color = item.color;
++		newnode->suit = item.suit;
++		const char *tempvalue = item.rank;
+ 
+ 		/*Changing type of value char array to integer*/
+ 		if(tempvalue[0] == 'A')	newnode->value = 1;
+@@ -79,13 +64,10 @@
+ 		else if(tempvalue[0] == 'Q')newnode->value = 12;
+ 		else if(tempvalue[0] == 'K')newnode->value = 13;
+ 		else
+-			sscanf(tempvalue, "%d", &newnode->value);
++			newnode->value = numeric_rank(tempvalue);
+ 
+ 		/*Changing type of isup char array to boolean*/
+-		if(strcmp(tempisup, "Up") == 0)
+-			newnode->isup = true;
+-		if(strcmp(tempisup, "Down") == 0)
+-			newnode->isup = false;
++		newnode->isup = item.up;
+ 
+ 		if(top_head == NULL){//add first node to empty top list
+ 			top_head = newnode;
+@@ -99,26 +81,22 @@
+ }
+ 
+ void List::create_boardlists(){
+-	Card_Node *newnode, *final;// final points to last node of card list
++	Card_Node *newnode, *final = NULL;// final points to last node of card list
+ 	List_Node *newboardlist, *boardlist_final;// boardlist_final points to last node of board list
+-	char tempcolor, tempsuit, tempvalue[4], tempisup[8], garbage[10];
+ 
+ 	int index = 1;// This index represents nth board list
+ 
+-	newboardlist = new List_Node;// creating first boardlist node
++	newboardlist = &piles[pile_count++];// creating first boardlist node
+ 	board_head = newboardlist;
+ 	boardlist_final = newboardlist;
+ 	newboardlist->listno = index++;
+ 	newboardlist->next = NULL;
+ 	newboardlist->cards = NULL;
+ 
+-	while(!feof(fptr)){//This while creates board multi linked lists
+-		newnode = new Card_Node;
+-		newnode->next = NULL;
+-		fscanf(fptr, "%c", &tempcolor);
+-		if(tempcolor == '*'){//first star has read
+-				fscanf(fptr, "%6c", garbage);//passes other five stars and goes new line
+-				newboardlist = new List_Node;
++	while(deck.pos < deck.count){//This while creates board multi linked lists
++		const DealCard &item = deck.items[deck.pos++];
++		if(item.color == '*'){
++				newboardlist = &piles[pile_count++];
+ 				newboardlist->listno = index++;
+ 				newboardlist->next = NULL;
+ 				newboardlist->cards = NULL;
+@@ -126,22 +104,19 @@
+ 				boardlist_final = boardlist_final->next;
+ 				continue;
+ 		}
+-		else
+-			newnode->color = tempcolor;
+-
+-		fscanf(fptr, " %c %s %s ", &tempsuit, tempvalue, tempisup);
+-		newnode->suit = tempsuit;
++		newnode = &cards[card_count++];
++		newnode->next = NULL;
++		newnode->color = item.color;
++		newnode->suit = item.suit;
++		const char *tempvalue = item.rank;
+ 		if(tempvalue[0] == 'A')	newnode->value = 1;
+ 		else if(tempvalue[0] == 'J')newnode->value = 11;
+ 		else if(tempvalue[0] == 'Q')newnode->value = 12;
+ 		else if(tempvalue[0] == 'K')newnode->value = 13;
+ 		else
+-			sscanf(tempvalue, "%d", &newnode->value);
+-
+-		if(strcmp(tempisup, "Up") == 0)
+-			newnode->isup = true;
+-		if(strcmp(tempisup, "Down") == 0)
+-			newnode->isup = false;
++			newnode->value = numeric_rank(tempvalue);
++
++		newnode->isup = item.up;
+ 
+ 		if(boardlist_final->cards == NULL){//add first node to empty board list
+ 			boardlist_final->cards = newnode;
+@@ -160,7 +135,7 @@
+ 	int index = 1;// Spades list index = 1, Hearts index = 2, Diamonds = 3, Clubs = 4
+ 
+ 	/*Initializing Spades list*/
+-	newfoundlist = new List_Node;
++	newfoundlist = &piles[pile_count++];
+ 	newfoundlist->cards = NULL;
+ 	newfoundlist->next = NULL;
+ 	newfoundlist->listno = index++;
+@@ -169,7 +144,7 @@
+ 
+ 	/*Initializing other three lists*/
+ 	for(int i = 0 ; i <3; i++)	{
+-		newfoundlist = new List_Node;
++		newfoundlist = &piles[pile_count++];
+ 		newfoundlist->cards = NULL;
+ 		newfoundlist->next = NULL;
+ 		newfoundlist->listno = index++;
+@@ -271,7 +246,7 @@
+ 	Card_Node *willbemoved = NULL, *cardtraverse, *cardtail, *temptop_head = top_head;
+ 
+ 	if(top_head == NULL){
+-		cout << "Top list is empty, you cannot make this move." << endl;
++		status = "Top list is empty, you cannot make this move.";
+ 		return;
+ 	}
+ 
+@@ -288,11 +263,11 @@
+ 	}//end while
+ 
+ 	if(willbemoved == NULL){
+-		cout << "Entered card is not in the top list!" << endl;
+-		return;
+-	}
+-
+-	int number;
++		status = "Entered card is not in the top list!";
++		return;
++	}
++
++	int number = 0;
+ 	listtraverse = foundation_head;
+ 	if(willbemoved->suit == 'S') number = 0;
+ 	if(willbemoved->suit == 'H') number = 1;
+@@ -310,21 +285,22 @@
+ 
+ 	if(addcardtolist(listtraverse, willbemoved, 2)){// if movement successful, top_head points second card node
+ 		top_head = temptop_head;
+-		cout << "Movement is successful!" << endl;
++		status = "Movement is successful!";
+ 	}
+ 	else{// if not successful
+ 		if(!(cardtraverse == cardtail))// if not first node, the connection between cardtail and willbemoved is recovered
+ 			cardtail->next = willbemoved;
+-		cout << "Wrong Movement!" << endl;
++		status = "Wrong Movement!";
+ 	}
+ }
+ 
+ void List::TopToBoard(int listindex, char s_color, char s_suit, int s_value){
++	if (listindex < 1 || listindex > 7) return;
+ 	List_Node *listtraverse;
+ 	Card_Node *willbemoved = NULL, *cardtraverse, *cardtail, *temptop_head = top_head;
+ 
+ 	if(top_head == NULL){
+-		cout << "Top list is empty, you cannot make this move." << endl;
++		status = "Top list is empty, you cannot make this move.";
+ 		return;
+ 	}
+ 
+@@ -341,7 +317,7 @@
+ 	}//end while
+ 
+ 	if(willbemoved == NULL){
+-		cout << "Entered card is not in the top list!" << endl;
++		status = "Entered card is not in the top list!";
+ 		return;
+ 	}
+ 
+@@ -357,16 +333,17 @@
+ 
+ 	if(addcardtolist(listtraverse, willbemoved, 1)){// if movement successful, top_head points second card node
+ 		top_head = temptop_head;
+-		cout << "Movement is successful!" << endl;
++		status = "Movement is successful!";
+ 	}
+ 	else{// if not successful
+ 		if(!(cardtraverse == cardtail))// if not first node, the connection between cardtail and willbemoved is recovered
+ 			cardtail->next = willbemoved;
+-		cout << "Wrong Movement!" << endl;
++		status = "Wrong Movement!";
+ 	}
+ }
+ 
+ void List::BoardToBoard(int fromwhere, int towhere, char s_color, char s_suit, int s_value){
++	if (fromwhere == towhere || fromwhere < 1 || fromwhere > 7 || towhere < 1 || towhere > 7) return;
+ 	List_Node *sourcelisttraverse = board_head, *targetlisttraverse = board_head;
+ 	Card_Node *willbemoved = NULL, *cardtraverse, *cardtail, *temp_head;
+ 
+@@ -388,7 +365,7 @@
+ 	}//end while
+ 
+ 	if(willbemoved == NULL){
+-		cout << "Wrong Movement!" << endl;
++		status = "Wrong Movement!";
+ 		return;
+ 	}
+ 
+@@ -405,17 +382,18 @@
+ 		sourcelisttraverse->cards = temp_head;
+ 		if(!cardtail->isup)// if the card behind of the moved card in source is DOWN, turn it to UP
+ 			cardtail->isup = true;
+-		cout << "Movement is successful!" << endl;
++		status = "Movement is successful!";
+ 		return;
+ 	}
+ 	if(!(cardtraverse == cardtail)){// if not first node, the connection between cardtail and willbemoved is recovered
+ 		cardtail->next = willbemoved;
+-		cout << "Wrong Movement!" << endl;
++		status = "Wrong Movement!";
+ 	}
+ 
+ }
+ 
+ void List::BoardToFoundation(int fromwhere){
++	if (fromwhere < 1 || fromwhere > 7) return;
+ 	List_Node *sourcelisttraverse = board_head, *targetlisttraverse = foundation_head;
+ 	Card_Node *willbemoved = NULL, *cardtraverse, *cardtail, *temp_head;
+ 	for(int i = 1; i < fromwhere; i++)//goes to list user wants
+@@ -424,6 +402,7 @@
+ 	cardtraverse = temp_head;
+ 	cardtail = temp_head;
+ 
++	if (!cardtraverse) return;
+ 	while(cardtraverse->next){// go to last card
+ 		cardtail = cardtraverse;
+ 		cardtraverse = cardtraverse->next;
+@@ -432,7 +411,7 @@
+ 	willbemoved = cardtraverse;// last card in card list
+ 
+ 
+-	int number;
++	int number = 0;
+ 	if(willbemoved->suit == 'S') number = 0;
+ 	if(willbemoved->suit == 'H') number = 1;
+ 	if(willbemoved->suit == 'D') number = 2;
+@@ -451,12 +430,12 @@
+ 		sourcelisttraverse->cards = temp_head;
+ 		if(!cardtail->isup)// if the card behind of the moved card in source is DOWN, turn it to UP
+ 			cardtail->isup = true;
+-		cout << "Movement is successful!" << endl;
++		status = "Movement is successful!";
+ 		return;
+ 	}
+ 	if(!(cardtraverse == cardtail)){// if moving not successful and card is not first node, the connection between cardtail and willbemoved is recovered
+ 		cardtail->next = willbemoved;
+-		cout << "Wrong Movement!" << endl;
+-	}
+-}
+-
++		status = "Wrong Movement!";
++	}
++}
++
