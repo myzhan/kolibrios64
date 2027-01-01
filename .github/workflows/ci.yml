@@ -164,6 +164,7 @@ jobs:
             /contrib/other/lua-5.2.0/
             /programs/fs/unzip60/
             /programs/media/qr_tool/
+            /programs/develop/cedit/SRC/
             /programs/develop/ktcc/source/
             /data/common/lib/libpng16.dll
             /programs/fs/unimg/
