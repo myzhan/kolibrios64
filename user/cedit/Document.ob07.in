@@ -30,6 +30,7 @@ CONST
     (* Encodings.constants *)
     Count=8; Row=12; Column=16; Goal=20;
     CountAnchor=24; CountCaret=28; CountChars=32;
+    HighlightLen=36; HighlightBits=40; HighlightTag=48; HighlightCount=52; HighlightKey=56;
     Header=36; Footer=4;
     Capacity=320*1024; LogCapacity=2*Capacity+Header+Footer+MaxMarks*8;
     SlotBytes=((Capacity+LogCapacity+4095) DIV 4096)*4096;

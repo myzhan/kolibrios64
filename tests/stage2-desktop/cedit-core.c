@@ -8,11 +8,16 @@
 enum { CAP = 320 * 1024, LOG = 2 * CAP + 40 + 32 * 8, GRID = (25 << 16) | 73 };
 static unsigned char doc[CAP + 16], logbuf[LOG + 16], scratch[2 * CAP + 3 + 0x2600];
 static int32_t lines[CAP + 1];
+static unsigned char bits[CAP / 8 + 8], workspace[11 * CAP + 8];
 static struct {
     int32_t *lines;
     int32_t count, row, column, goal;
     int32_t count_anchor, count_caret, count_chars;
-} view = { .lines = lines };
+    int32_t highlight_len;
+    unsigned char *bits;
+    int32_t highlight_tag, highlight_count;
+    uint16_t highlight_key[128];
+} view = { .lines = lines, .bits = bits };
 static struct Tab {
     unsigned char *doc, *log;
     int32_t undo, redo, saved, size, caret, anchor, top, left, slots;
@@ -29,6 +34,7 @@ extern const uint32_t cedit_core[];
 static intptr_t (*edit)(void *, intptr_t, intptr_t, intptr_t, intptr_t, intptr_t);
 static intptr_t (*navigate)(void *, intptr_t, intptr_t, intptr_t, intptr_t, intptr_t);
 static intptr_t (*codec)(void *, intptr_t, void *, intptr_t, intptr_t);
+static intptr_t (*search)(void *, intptr_t, intptr_t, const char *, void *);
 static intptr_t (*context)(void *, void *, intptr_t, intptr_t, intptr_t);
 static intptr_t (*block)(void *, void *, intptr_t, intptr_t, intptr_t, intptr_t *);
 
@@ -319,6 +325,101 @@ static void menu_commands(void) {
     puts("PASS CEdit context menu placement, seven commands, enabled states, release hit tests and keyboard");
 }
 
+static int marked(int pos) {
+    return (bits[pos / 8] >> (pos % 8)) & 1;
+}
+
+static void highlights(void) {
+    /* Preview is a read-only operation. The initial probe requests
+       scratch only on a miss, then the map survives scratch reuse. */
+    const char *text = "bEtA beta_b beta\nBETA beta";
+    load(text);
+    tab.anchor = 4;
+    struct Tab before = tab;
+    assert(search(&tab, 4, 0, NULL, NULL) == -2);
+    assert(search(&tab, 4, 0, NULL, workspace) == 4);
+    assert(memcmp(&before, &tab, sizeof tab) == 0);
+    for (int i = 0; i < tab.size; ++i)
+        assert(marked(i) == (i < 4 || (12 <= i && i < 16) ||
+                             (17 <= i && i < 21) || 22 <= i));
+    memset(workspace, 0xdb, sizeof workspace);
+    assert(search(&tab, 4, 0, NULL, NULL) == 4);
+    tab.anchor = 3; /* partial word */
+    assert(!search(&tab, 4, 0, NULL, NULL));
+    tab.anchor = 9; tab.caret = 5; /* trailing underscore */
+    assert(!search(&tab, 4, 0, NULL, NULL));
+    tab.anchor = 16; tab.caret = 0; /* includes spaces */
+    assert(!search(&tab, 4, 0, NULL, NULL));
+    tab.anchor = 21; tab.caret = 12; /* spans LF */
+    assert(!search(&tab, 4, 0, NULL, NULL));
+    tab.anchor = 4; tab.caret = 0;
+    memcpy(tab.names, "/src/t.CPP", sizeof "/src/t.CPP");
+    assert(search(&tab, 4, 0, NULL, NULL) == -2);
+    assert(search(&tab, 4, 0, NULL, workspace) == 1 && marked(0) && !marked(22));
+    tab.names[0] = 0;
+    /* Explicit case and whole-word settings override word selection.
+       F3 uses the same bytes and counts. A replacement invalidates the
+       map even when it leaves size, encoding and word lengths unchanged. */
+    char prompt[256] = "beta";
+    strcpy(prompt + 128, "next");
+    assert(search(&tab, 3, 0, prompt, workspace) == 5 && marked(5));
+    assert(search(&tab, 3, 2, prompt, workspace) == 3 && !marked(0));
+    assert(search(&tab, 3, 6, prompt, workspace) == 2 && !marked(5));
+    assert(search(&tab, 0, 6, prompt, workspace) == ((INT64_C(2) << 32) | 1));
+    assert(tab.anchor == 12 && tab.caret == 16);
+    assert(search(&tab, 3, 6, prompt, NULL) == 2);
+    assert(search(&tab, 2, 6, prompt, workspace) == 2);
+    assert(search(&tab, 3, 6, prompt, NULL) == -2);
+    assert(!search(&tab, 3, 6, prompt, workspace));
+    assert(!search(&tab, 3, 6, prompt, NULL));
+    for (int i = 0; i < tab.size; ++i) assert(!marked(i));
+    save_as("bEtA beta_b next\nBETA next");
+    assert(edit(&tab, 1, 0, 0, 0, 0) == 1);
+    assert(search(&tab, 3, 6, prompt, NULL) == -2);
+    assert(search(&tab, 3, 6, prompt, workspace) == 2);
+    save_as(text);
+    navigate(&tab, 0, (intptr_t)&view, 0, 0, GRID);
+    assert(search(&tab, 3, 6, prompt, NULL) == -2);
+
+    load(BOM "ёж ЁЖ ёжик🙂ёж");
+    tab.caret = 4;
+    assert(search(&tab, 4, 0, NULL, workspace) == 3);
+    assert(marked(0) && marked(5) && !marked(10) && marked(tab.size - 1));
+    assert(search(&tab, 3, 0, "🙂", workspace) == 1);
+    for (int i = 0; i < tab.size; ++i) assert(marked(i) == (18 <= i && i < 22));
+    /* The two legacy pages encode lower and upper ё at different offsets. */
+    uint16_t pages[256] = { [0xf0-128]=0x401, [0xf1-128]=0x451,
+                            [0xa8]=0x401, [0xb8]=0x451 };
+    tab.pages = pages;
+    for (int enc = 0; enc < 2; ++enc) {
+        unsigned char legacy[4];
+        memcpy(legacy, enc ? "\xa8 \xb8" : "\xf0 \xf1", 4);
+        intptr_t desc = codec(&tab, 0, legacy, 3, enc ? 3 : 1);
+        assert(desc > 0);
+        codec(&tab, 1, legacy, desc, 0);
+        navigate(&tab, 0, (intptr_t)&view, 0, 0, GRID);
+        tab.anchor = 1;
+        assert(search(&tab, 4, 0, NULL, workspace) == 2);
+        assert(marked(0) && !marked(1) && marked(2));
+        assert(search(&tab, 3, 2, "ё", workspace) == 1);
+        assert(!marked(0) && marked(2));
+    }
+    tab.pages = NULL;
+
+    load("aaaaa");
+    assert(search(&tab, 3, 0, "aa", workspace) == 2 && !marked(4));
+    static char full[CAP + 1];
+    memset(full, 'a', CAP);
+    load(full);
+    tab.anchor = CAP;
+    assert(!search(&tab, 4, 0, NULL, NULL)); /* do not truncate a long word */
+    bits[CAP / 8] = 0xab;
+    assert(search(&tab, 3, 0, "a", workspace) == CAP);
+    assert(bits[CAP / 8] == 0xab);
+    for (int i = 0; i < CAP / 8; ++i) assert(bits[i] == 0xff);
+    puts("PASS CEdit word highlighting, live search, F3, replace-all, cache invalidation and full bitmap");
+}
+
 int main(void) {
     uintptr_t base = (uintptr_t)cedit_core;
     edit = (__typeof__(edit))(base + cedit_core[0]);
@@ -326,7 +427,9 @@ int main(void) {
     codec = (__typeof__(codec))(base + cedit_core[2]);
     block = (__typeof__(block))(base + cedit_core[3]);
     context = (__typeof__(context))(base + cedit_core[4]);
+    search = (__typeof__(search))(base + cedit_core[5]);
     demo();
+    highlights();
     menu_commands();
     selections();
     transfers();

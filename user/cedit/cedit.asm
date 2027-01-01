@@ -39,10 +39,11 @@ end if
 if defined TEXTEDIT
         STORE_BYTES = (TABS+2)*DOC_CAP + TABS*HISTORY_CAP
 else
-        ; Only the line vector and scratch area use the resizable heap.
+        ; The row vector, match bitmap and scratch area share the heap.
         ; Tab storage uses a separate, page-aligned demand-backed arena.
         ROW_BYTES = 4*(DOC_CAP+1)
-        STORE_BYTES = ROW_BYTES + DOC_CAP
+        HIGHLIGHT_BYTES = DOC_CAP/8
+        STORE_BYTES = ROW_BYTES + HIGHLIGHT_BYTES + DOC_CAP
         SLOT_BYTES = (DOC_CAP+HISTORY_CAP+4095) and -4096
 end if
 EDIT_TOP = 83
@@ -148,6 +149,12 @@ if ~ defined TEXTEDIT
 count_anchor rd 1
 count_caret rd 1
 count_chars rd 1
+highlight_len rd 1
+highlight_bits rq 1
+highlight_tag rd 1
+highlight_count rd 1
+highlight_key rw 128
+paint_matches rd 1
 end if
 mode rd 1
 mods rd 1
@@ -272,6 +279,8 @@ if defined TEXTEDIT
 else
         mov     [line_vector],rax
         add     rax,ROW_BYTES
+        mov     [highlight_bits],rax
+        add     rax,HIGHLIGHT_BYTES
         mov     [scratch],rax
         mov     edi,PROCESS_BLOCK_RESERVE
         mov     esi,TABS*SLOT_BYTES

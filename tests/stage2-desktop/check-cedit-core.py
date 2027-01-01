@@ -16,7 +16,7 @@ def check(work):
     assembler = os.environ.get('FASMG', fork / 'build/fasm2-bootstrap/fasmg-macos-x64')
     source = work / 'core.asm'
     binary = work / 'core.bin'
-    source.write_text('use64\norg 0\ndd cedit_document,cedit_navigate,cedit_codec,cedit_edit_block,cedit_context\n'
+    source.write_text('use64\norg 0\ndd cedit_document,cedit_navigate,cedit_codec,cedit_edit_block,cedit_context,cedit_search\n'
                       + (EDITOR / 'document-core.inc').read_text() + '\n'
                       + (EDITOR / 'blocks.inc').read_text())
     subprocess.run([assembler, "-iInclude 'fasm2.inc'", source, binary],

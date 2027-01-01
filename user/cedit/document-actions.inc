@@ -157,6 +157,64 @@ macro document_clip_page target
 done:
 end macro
 
+; One WCHAR and two dwords per input byte plus the final offset and
+; terminator. The bitmap is below scratch and survives heap resizes.
+search_space:
+        imul    esi,[rbp+t_len],10
+        add     esi,STORE_BYTES+8
+        mov     edi,SYSTEM_HEAP_RESIZE
+        mov     eax,SYS_SYSTEM
+        syscall
+        test    rax,rax
+        ret
+
+assert highlight_len = line_vector+36 & highlight_bits = line_vector+40
+assert highlight_tag = line_vector+48 & highlight_count = line_vector+52 & highlight_key = line_vector+56
+; CEdit.draw shows the current query while typing. Outside Find, preview
+; whole selected words without overwriting the explicit F3 query.
+preview_matches:
+        mov     dword [paint_matches],0
+        mov     eax,[mode]
+        lea     r12,[input_text]
+        cmp     eax,M_FIND
+        je      .explicit
+        cmp     eax,M_REPLACE
+        je      .explicit
+        lea     r12,[search_text]
+        cmp     eax,M_REPLACE+5
+        je      .explicit
+        lea     rax,[search_message]
+        cmp     [status],rax
+        je      .explicit
+        mov     eax,[sel_start]
+        cmp     eax,[sel_end]
+        je      .out
+        mov     r13d,4
+        jmp     .lookup
+.explicit:
+        mov     r13d,3
+.lookup:
+        xor     r8d,r8d
+        call    .preview
+        cmp     rax,-2
+        jne     .done
+        call    search_space
+        js      .out
+        mov     r8,[scratch]
+        call    .preview
+.done:
+        test    rax,rax
+        setg    byte [paint_matches]
+.out:
+        ret
+.preview:
+        mov     rdi,rbp
+        mov     esi,r13d
+        movzx   edx,byte [search_flags]
+        mov     rcx,r12
+        document_call cedit_search
+        ret
+
 ; The query and dialog value stay UTF-8 across tabs. SearchDocument
 ; receives one contiguous pair with a native replacement at +128.
 assert search_value = search_text + 128
@@ -190,14 +248,7 @@ search_command:
         lea     rdi,[search_value]
         mov     byte [rdi+rax],0
 .workspace:
-        ; Allocate on demand. One WCHAR and two dwords per input byte,
-        ; plus a terminator and a final offset. No retained heap pointers.
-        imul    esi,[rbp+t_len],10
-        add     esi,STORE_BYTES+8
-        mov     edi,SYSTEM_HEAP_RESIZE
-        mov     eax,SYS_SYSTEM
-        syscall
-        test    rax,rax
+        call    search_space
         js      .memory
         mov     rdi,rbp
         mov     esi,ebx

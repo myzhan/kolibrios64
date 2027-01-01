@@ -137,6 +137,7 @@ BEGIN
         MeasureRows(tab,text.line.data,0,text.line.length);
         SYSTEM.PUT32(view+Count,text.LinesVector.size);
         SYSTEM.PUT32(view+CountAnchor,-1);
+        SYSTEM.PUT32(view+HighlightLen,0);
         SYSTEM.PUT32(view+Goal,-1)
     ELSE
         text.count := Get(view+Count);

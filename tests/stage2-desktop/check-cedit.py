@@ -178,8 +178,12 @@ def check(art,disk):
     d.key('ctrl-f')
     prompt('Find')
     typed('beta')
+    d.wait('live folded-case preview', lambda f:
+           doc_text(f,199,171+18,'BETA','302f2e','e0ddd8') and
+           doc_text(f,199,171+54,'beta','302f2e','dad7d2'))
     d.key('ret')
     status(2,5)
+    d.wait('other search result',lambda f:doc_text(f,199,171+54,'beta','302f2e','e0ddd8'))
     d.key('ctrl-h')
     prompt('Find text to replace')
     d.key('f4')

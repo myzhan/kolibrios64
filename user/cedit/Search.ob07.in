@@ -150,26 +150,119 @@ BEGIN
     RETURN count
 END ReplaceAll;
 
+(* Languages.isCS with the original default extension groups. Only the
+   final suffix matters, including after Save As. *)
+PROCEDURE WordCase(tab: INTEGER): BOOLEAN;
+VAR i, p, ext, c: INTEGER;
+BEGIN
+    p := tab+Name; i := 0;
+    WHILE (i < PathBytes) & (Byte(p+i) # 0) DO INC(i) END;
+    ext := 0; DEC(i);
+    WHILE (i >= 0) & (Byte(p+i) # ORD(".")) &
+          (Byte(p+i) # ORD("/")) DO DEC(i) END;
+    IF (i >= 0) & (Byte(p+i) = ORD(".")) THEN
+        INC(i);
+        WHILE (i < PathBytes) & (Byte(p+i) # 0) & (ext < 100000000H) DO
+            c := Byte(p+i);
+            IF (c >= ORD("A")) & (c <= ORD("Z")) THEN INC(c,32) END;
+            ext := ext*256+c; INC(i)
+        END;
+        IF (i < PathBytes) & (Byte(p+i) # 0) THEN ext := 0 END
+    END
+    RETURN (* Languages.isCS *)
+END WordCase;
+
+(* Capture one complete word without changing the shared Find string.
+   LF and tabs are not word characters. Reject truncation of a long word. *)
+PROCEDURE wordSel(tab: INTEGER; VAR curLine: tLine; VAR str: tString; cs: BOOLEAN): INTEGER;
+VAR x1, x2, n, i: INTEGER;
+BEGIN
+    x1 := MIN(Get(tab+Anchor),Get(tab+Caret));
+    x2 := MAX(Get(tab+Anchor),Get(tab+Caret));
+    n := 0; i := x1;
+    WHILE (i < x2) & (n < LEN(str)-1) DO
+        str[n] := getChar(curLine,i);
+        IF ~cs & lower(str[n]) THEN END;
+        INC(n); i := Advance(curLine,i)
+    END;
+    IF i # x2 THEN n := 0 END;
+    IF n > 0 THEN
+        (* Text.wordSel *)
+    END;
+    str[n] := 0X
+    RETURN n
+END wordSel;
+
+(* Text.draw consumes every occurrence, including those that start left
+   of the visible columns. Cache the matched byte ranges as bits so the
+   painter can skip whole rows and tabs without a cursor on the list.
+   The list is sorted and non-overlapping, so no bit is set twice. *)
+PROCEDURE MarkMatches(view, length, tag, n: INTEGER; VAR s: tString;
+                      VAR text: tBuffer; VAR list: tList);
+VAR bits, pos, i, first, last, p: INTEGER;
+BEGIN
+    SYSTEM.GET(view+HighlightBits,bits);
+    i := 0;
+    WHILE i < length DO
+        SYSTEM.PUT(bits+i DIV 8,0); INC(i,64)
+    END;
+    i := 0; pos := next(list,i);
+    WHILE pos # -1 DO
+        first := Get(text.map+4*pos);
+        last := Get(text.map+4*(pos+n));
+        WHILE first < last DO
+            p := bits+first DIV 8;
+            SYSTEM.PUT8(p,Byte(p)+LSL(1,first MOD 8));
+            INC(first)
+        END;
+        pos := next(list,i)
+    END;
+    Transfer(SYSTEM.ADR(s[0]),view+HighlightKey,n*SYSTEM.SIZE(WCHAR));
+    SYSTEM.PUT32(view+HighlightTag,tag);
+    SYSTEM.PUT32(view+HighlightCount,list.cnt);
+    SYSTEM.PUT32(view+HighlightLen,n)
+END MarkMatches;
+
 (* cmd 0 find, 1 replace current or next, 2 replace all.
-   params begins with a UTF-8 query and the replacement in the current
-   tab encoding at offset 128. flags hold backwards, case, whole word. *)
+   3 previews the UTF-8 prompt, 4 highlights the selected word. Neither
+   preview touches selection, history, scroll position or Find settings.
+   A zero scratch pointer asks if a new index is needed. *)
 PROCEDURE [systemv] SearchDocument* (tab, cmd, flags, params, scratch: INTEGER): INTEGER;
 VAR line: tLine; text: tBuffer; list: tList; s: tString;
     length, size, n, pos, first, last, a, b, num, result: INTEGER;
-    cs, prev, whole: BOOLEAN;
+    cs, prev, whole: BOOLEAN; view, tag: INTEGER;
 BEGIN
     SYSTEM.GET(tab+Buffer,line.data);
     line.length := Get(tab+Size);
     line.utf8 := Byte(tab+Utf8) # 0;
     prev := ODD(flags); cs := ODD(flags DIV 2); whole := ODD(flags DIV 4);
-    length := StringLen(params);
-    size := StringLen(params+128);
-    result := 0;
-    IF (length > 0) & (length < 128) & (size < 128) THEN
-        n := Needle(params,length,cs,s);
-        Index(line,text,list,PageMap(tab),scratch+Capacity,s[0],cs);
+    line.page := PageMap(tab);
+    SYSTEM.GET(tab+View,view);
+    size := 0; n := 0; result := 0;
+    IF cmd = 4 THEN
+        cs := WordCase(tab); whole := TRUE;
+        n := wordSel(tab,line,s,cs)
+    ELSE
+        length := StringLen(params);
+        IF (cmd = 1) OR (cmd = 2) THEN size := StringLen(params+128) END;
+        IF (length > 0) & (length < 128) & (size < 128) THEN
+            n := Needle(params,length,cs,s)
+        END
+    END;
+    tag := Byte(tab+Source)*4+ORD(whole)*2+ORD(cs);
+    IF n = 0 THEN result := 0
+    ELSIF (cmd >= 3) & (Get(view+HighlightLen) = n) & (Get(view+HighlightTag) = tag) &
+          streq(view+HighlightKey,SYSTEM.ADR(s[0]),n) THEN
+        result := Get(view+HighlightCount)
+    ELSIF scratch = 0 THEN result := -2
+    ELSE
+        Index(line,text,list,line.page,scratch+Capacity,s[0],cs);
         find(text,s,n,whole,list,0);
-        IF list.cnt > 0 THEN
+        IF (cmd = 0) OR (cmd >= 3) THEN
+            MarkMatches(view,line.length,tag,n,s,text,list)
+        END;
+        IF cmd >= 3 THEN result := list.cnt
+        ELSIF list.cnt > 0 THEN
             IF cmd = 2 THEN
                 result := ReplaceAll(tab,line,text,list,n,params+128,size,scratch)
             ELSE

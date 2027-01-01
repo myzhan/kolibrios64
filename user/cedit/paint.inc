@@ -6,6 +6,8 @@ paint:
         canvas_box 0,0,CLIENT_W,CLIENT_H,0xeaeaea
 if defined TEXTEDIT
         call    te_prepare
+else
+        call    preview_matches
 end if
         lea     r12, [menu_names]
         lea     r13, [menus]
@@ -267,6 +269,7 @@ end if
         cmp     edi, VISIBLE_COLS
         jae     .skip
         lea     edi, [rdi*8+GUTTER]
+if defined TEXTEDIT
         cmp     r12d, [sel_start]
         jb      .ink
         cmp     r12d, [sel_end]
@@ -275,14 +278,39 @@ end if
         mov     esi, [paint_y]
         mov     edx, 8
         mov     r8d, 18
-if defined TEXTEDIT
         mov     ecx,dword [te_table+24]
-else
-        mov     ecx, SELECT_BACK
-end if
         call    fill_box
         pop     rdi
         mov     r13d, 0xffffff
+else
+        cmp     r12d,[sel_start]
+        jb      .highlight
+        cmp     r12d,[sel_end]
+        jae     .highlight
+        mov     ecx,SELECT_BACK
+        mov     r13d,0xffffff
+        jmp     .background
+.highlight:
+        cmp     byte [paint_matches],0
+        je      .ink
+        mov     rax,[highlight_bits]
+        bt      qword [rax],r12
+        jnc     .ink
+        ; Text.draw inverts matching cells. Keep the active selection
+        ; distinct, and preserve the syntax colors under inversion.
+        mov     ecx,DOC_BACK xor 0xffffff
+        mov     eax,LINE_BACK xor 0xffffff
+        cmp     r15d,[row]
+        cmove   ecx,eax
+        xor     r13d,0xffffff
+.background:
+        push    rdi
+        mov     esi,[paint_y]
+        mov     edx,8
+        mov     r8d,18
+        call    fill_box
+        pop     rdi
+end if
 .ink:
         cmp     r14d, 32
         jb      .skip

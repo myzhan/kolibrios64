@@ -353,6 +353,22 @@ BEGIN
 END findNext;'''
     search=(HERE/'Search.ob07.in').read_text()
     search=search.replace('(* Search.find *)',find).replace('(* Text.findNext *)',choose)
+    # Text.wordSel checks the complete selected identifier, not only its
+    # neighbors. The K64 span uses byte offsets in the normalized buffer.
+    wordsel=proc('Text','wordSel')
+    test=wordsel[wordsel.index('i := 0;'):wordsel.index('IF text.searchText')].strip()
+    test=test[:test.rindex('END;')].strip()
+    test=test.replace('U.isWordChar','isWordChar').replace('Lines.getChar','getChar')
+    test=test.replace('curLine, x1 - 1','curLine, Previous(curLine,x1)')
+    test=test.replace('str := ""','n := 0')
+    if 'Previous(curLine,x1)' not in test or 'n := 0' not in test:
+        raise ValueError('unexpected original Text.wordSel')
+    search=search.replace('(* Text.wordSel *)',test)
+    # Languages.isCS uses CEDIT.INI. Pack stock case-sensitive extensions
+    # in the same order as the lowercased bytes in WordCase.
+    sensitive=('ini','json','ob07','c','h','cpp','lua','zator')
+    conditions=['(ext = '+str(int.from_bytes(name.encode(),'big'))+')' for name in sensitive]
+    search=search.replace('(* Languages.isCS *)',' OR '.join(conditions))
     # The original vector stores a tLine pointer. K64 stores a bounded
     # byte offset in a 32-bit field, with a 64-bit pointer to the vector.
     line_ops=[]

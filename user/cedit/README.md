@@ -80,8 +80,18 @@ Navigation and editing bring the caret back into view.
 
 Ctrl+F and Ctrl+H take a single-line selection without tabs as the
 initial search. F3 and Shift+F3 wrap forward and backward. The status
-bar shows the selected occurrence and the total. In either prompt,
-F4 toggles match case and F5 toggles whole word. Both start off as in
+bar shows the selected occurrence and the total. While typing a query
+or a replacement, matches throughout the document appear in inverted
+colors. Changing the search options updates the preview without moving
+the caret. The current selection keeps its selection colors.
+
+Outside a search, selecting one complete identifier highlights other
+whole occurrences without replacing the F3 query. This uses the stock
+case-sensitive extensions from CEDIT.INI (ini, json, ob07, c, h, cpp,
+lua, zator). Other documents fold case. Runtime changes to language
+definitions are not read. The selection limit is 127 word characters.
+
+In either prompt, F4 toggles match case and F5 toggles whole word. Both start off as in
 the original editor. The whole-word check only applies when every
 query character belongs to the original word class. Ctrl+V accepts a
 single line of up to 127 UTF-8 bytes, including non-ASCII text. The
@@ -121,6 +131,12 @@ pairs, CP866 and CP1251. Only the requested first-character bucket is built.
 The position map preserves exact byte spans for grouped replacement
 and bookmark mapping. The search workspace grows on demand with the
 active document and requires at most 10 bytes per input byte plus 8.
+The original `Text.wordSel` validation and `Search.find` feed a 40 KiB
+bitmap shared by the active view. Each bit identifies a matched byte.
+The painter uses one bit test per visible glyph outside the selection.
+Edits and tab changes invalidate the bitmap. The cache key includes
+the source encoding, case and whole-word flags and folded query, so
+repainting and scrolling need no search workspace on a cache hit.
 
 `Tabs.ob07.in` uses `Tabs.switch` with a variable-width strip and the
 ordered text pointers from `CEdit.insert`, `closeFile` and `getFileNum`.

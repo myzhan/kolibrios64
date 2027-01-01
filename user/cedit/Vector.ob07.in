@@ -58,6 +58,7 @@ VAR view, lo, hi, added, delta, tail, i, offset: INTEGER;
 BEGIN
     SYSTEM.GET(tab+View,view);
     SYSTEM.PUT32(view+CountAnchor,-1);
+    SYSTEM.PUT32(view+HighlightLen,0);
     SYSTEM.GET(view,vector.data);
     vector.size := Get(view+Count);
     lo := RowAt(vector,first);
