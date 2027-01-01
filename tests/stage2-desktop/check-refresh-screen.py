@@ -166,7 +166,7 @@ app_window_row:'''),
         hardware['wait_frame'](art, 'gop-damage',
                                lambda frame: pixel(frame) == b'\xff\x00\xff')
         assert b'CURSOR-EDGE-OK' in serial.read_bytes()
-        print('PASS all 216 software cursor edge clips, visible damage and background restoration')
+        print('PASS all 216 software cursor edge positions, reflections, damage and background restoration')
         assert b'MOTION-CACHE-OK' in serial.read_bytes()
         print('PASS 11 cached title moves, ink change, recapture and release')
         print('PASS grab translation reuse, live owner updates, background writes, slot wrap and dock crossings')

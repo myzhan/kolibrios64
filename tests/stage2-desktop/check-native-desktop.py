@@ -11,17 +11,18 @@ import time
 HERE = Path(__file__).resolve().parent
 HW = runpy.run_path(str(HERE / 'check-hardware-boot.py'))
 GOP = runpy.run_path(str(HERE / 'check-gop-scanout.py'))
+coverage_line = runpy.run_path(str(HERE / 'check-nec8-image.py'))['coverage_line']
 Desktop = runpy.run_path(str(HERE / 'demo-session.py'))['Desktop']
 disk = HW['REPO'] / 'build/fs-v1/disk-desktop.img'
 
 
-def label(frame, size, x, y, text, ink, paper):
+def label(frame, size, x, y, text, ink, paper, *, glyphs=HW['glyph_line']):
     w, h, rgb = HW['runtime']['parse_ppm'](frame, qemu_row_padding=True)
     if (w, h) != size:
         return False
-    glyphs = HW['glyph_line'](text, bytes.fromhex(ink), bytes.fromhex(paper))
+    expected = glyphs(text, bytes.fromhex(ink), bytes.fromhex(paper))
     start = (y*w+x)*3
-    return b''.join(rgb[i:i+len(text)*24] for i in range(start, start+16*w*3, w*3)) == glyphs
+    return b''.join(rgb[i:i+len(text)*24] for i in range(start, start+16*w*3, w*3)) == expected
 
 
 def check(guest, bin_dir, virtio, low_memory=False):
@@ -55,9 +56,13 @@ def check(guest, bin_dir, virtio, low_memory=False):
             HW['wait_frame'](guest, name, predicate)
             (guest / (name + '.ppm')).unlink(missing_ok=True)
 
+        # Each process caches its font on first use. The initial VMODE
+        # starts on the small desktop, before switching to native 4K.
+        font = HW['glyph_line']
+
         def native(w, h):
             wait(f'match-{w}-{h}', lambda f: label(
-                f, (w, h), 556, 430, f'F5 Desktop: {w} x {h}', '121212', 'e2e4e8'))
+                f, (w, h), 556, 430, f'F5 Desktop: {w} x {h}', '121212', 'e2e4e8', glyphs=font))
 
         wait('boot', lambda _: serial.exists() and 'K64-FOUNDATION-OK' in serial.read_text())
         ui.key('meta_l-r')
@@ -117,8 +122,10 @@ def check(guest, bin_dir, virtio, low_memory=False):
         ui.move(w-34, 161)
         ui.click(w-34, 161)
         ui.click(w-34, 161)
+        if size == (3840, 2160):
+            font = coverage_line
         wait('right-panel', lambda f: label(f, size, 424, 229, 'KolibriOS System Panel',
-                                            '121212', 'dce0e7'))
+                                            '121212', 'dce0e7', glyphs=font))
         ui.key('esc')
         ui.click(32, h-14)
         wait('bottom-menu', lambda f: label(f, size, 35, h-440, 'Welcome', '101010', 'ddd7cf'))
@@ -131,18 +138,18 @@ def check(guest, bin_dir, virtio, low_memory=False):
         native(*size)
         ui.key('f6')
         wait('reset', lambda f: scaled_text(
-            f, size, 556, 430, 'F5 Desktop: 1024 x 768', '121212', 'e2e4e8'))
+            f, size, 556, 430, 'F5 Desktop: 1024 x 768', '121212', 'e2e4e8', glyphs=font))
     print(f'PASS: {guest.name} native desktop, right shortcut, bottom menu and restore')
 
 
-def scaled_text(frame, size, x0, y0, text, ink, paper, logical=(1024, 768)):
+def scaled_text(frame, size, x0, y0, text, ink, paper, logical=(1024, 768), *, glyphs=HW['glyph_line']):
     w, h, rgb = HW['runtime']['parse_ppm'](frame, qemu_row_padding=True)
     if (w, h) != size:
         return False
     lw, lh = logical
     width, height = min(w, h*lw//lh), min(h, w*lh//lw)
     left, top = (w-width)//2, (h-height)//2
-    expected = HW['glyph_line'](text, bytes.fromhex(ink), bytes.fromhex(paper))
+    expected = glyphs(text, bytes.fromhex(ink), bytes.fromhex(paper))
     return b''.join(rgb[i:i+3] for y in range(y0, y0+16) for x in range(x0, x0+8*len(text))
                     for i in [((top+(y*height+lh-1)//lh)*w+left+(x*width+lw-1)//lw)*3]) == expected
 

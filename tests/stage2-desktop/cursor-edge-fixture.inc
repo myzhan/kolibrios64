@@ -1,5 +1,7 @@
-; Before the first GOP presentation. Compare every visible subset of
-; the software arrow against its original palette and background.
+; Test every hotspot in the bottom-right sprite-sized area. Read the
+; union of all possible reflected rectangles, including untouched pixels.
+EDGE_W = 2*DESKTOP_SPRITE_W-1
+EDGE_H = 2*DESKTOP_SPRITE_H-1
 fixture_cursor_edges:
         app_enter
         push    qword [video_gpu_dirty]
@@ -27,15 +29,28 @@ fixture_cursor_edges:
         mov     byte [app_cursor_dirty],1
         call    app_window_sync_pointer
         mov     eax,[input_mouse_x]
+        cmp     [desktop_cursor_x],eax
+        jne     .fail
+        cmp     r12d,DESKTOP_SPRITE_W
+        je      .left
+        sub     eax,DESKTOP_SPRITE_W-1
+.left:
         cmp     [app_cursor_saved_x],eax
         jne     .fail
+        ; Damage spans round both ends out to eight-pixel boundaries.
+        and     eax,7
+        lea     ebp,[rax+DESKTOP_SPRITE_W+7]
+        and     ebp,-8
+        imul    ebp,DESKTOP_SPRITE_H*4
         mov     eax,[input_mouse_y]
+        cmp     [desktop_cursor_y],eax
+        jne     .fail
+        cmp     r13d,DESKTOP_SPRITE_H
+        je      .top
+        sub     eax,DESKTOP_SPRITE_H-1
+.top:
         cmp     [app_cursor_saved_y],eax
         jne     .fail
-        lea     ebp,[r12+7]
-        and     ebp,-8
-        imul    ebp,r13d
-        shl     ebp,2
         cmp     byte [video_gpu_dirty],VIDEO_DIRTY_BANDS
         jne     .fail
         cmp     ebp,[video_damage_bytes]
@@ -49,12 +64,22 @@ fixture_cursor_edges:
         xor     r9d,r9d
 .pixel:
         lodsd
-        lea     edx,[r13+r8-DESKTOP_SPRITE_H]
-        test    edx,edx
-        js      .compare
-        lea     ecx,[r12+r9-DESKTOP_SPRITE_W]
-        test    ecx,ecx
-        js      .compare
+        ; Recover source coordinates relative to the hotspot, using
+        ; only the original, unreflected palette indices as the oracle.
+        lea     edx,[r13+r8-EDGE_H]
+        cmp     r13d,DESKTOP_SPRITE_H
+        je      .sy
+        neg     edx
+.sy:
+        cmp     edx,DESKTOP_SPRITE_H
+        jae     .compare
+        lea     ecx,[r12+r9-EDGE_W]
+        cmp     r12d,DESKTOP_SPRITE_W
+        je      .sx
+        neg     ecx
+.sx:
+        cmp     ecx,DESKTOP_SPRITE_W
+        jae     .compare
         imul    edx,DESKTOP_SPRITE_W
         add     edx,ecx
         movzx   edx,byte [desktop_cursor_sprite+rdx]
@@ -65,10 +90,10 @@ fixture_cursor_edges:
         scasd
         jne     .fail
         inc     r9d
-        cmp     r9d,DESKTOP_SPRITE_W
+        cmp     r9d,EDGE_W
         jb      .pixel
         inc     r8d
-        cmp     r8d,DESKTOP_SPRITE_H
+        cmp     r8d,EDGE_H
         jb      .row
         mov     byte [video_gpu_dirty],0
         call    app_window_erase_pointer
@@ -80,7 +105,7 @@ fixture_cursor_edges:
         call    .read
         lea     rsi,[fixture_tile_pixels]
         lea     rdi,[fixture_tile_canvas]
-        mov     ecx,DESKTOP_SPRITE_BYTES
+        mov     ecx,EDGE_W*EDGE_H
         repe    cmpsd
         jne     .fail
         dec     r12d
@@ -106,11 +131,11 @@ fixture_cursor_edges:
 .read:
         sub     rsp,40
         mov     edx,[video_logical_width]
-        sub     edx,DESKTOP_SPRITE_W
+        sub     edx,EDGE_W
         mov     r8d,[video_logical_height]
-        sub     r8d,DESKTOP_SPRITE_H
-        mov     r9d,DESKTOP_SPRITE_W
-        mov     dword [rsp+32],DESKTOP_SPRITE_H
+        sub     r8d,EDGE_H
+        mov     r9d,EDGE_W
+        mov     dword [rsp+32],EDGE_H
         call    video_readback_rect
         add     rsp,40
         ret
