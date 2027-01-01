@@ -67,9 +67,24 @@ end;
 
 var
   CompilerPath, CompilerFolder, CompilerName, CompilerExt,
-  PasPath, PasFolder, PasName, PasExt,
+  PasPath, PasFolder, PasName, PasExt, Arg, MapPath,
   ExePath, OutputExt, OutputName, OutputFolder: TString;
   j: Integer;
+  Smart: Boolean;
+
+procedure Usage(Status: Integer);
+begin
+Notice('Usage: x64 [-g] [-nosmart] [-o output.kex] <file.pas> [output.kex]');
+Halt(Status);
+end;
+
+function Upper(const S: TString): TString;
+var
+  i: Integer;
+begin
+Result := S;
+for i := 1 to Length(S) do Result[i] := UpCase(S[i]);
+end;
 
 begin
 SetWriteProcs(nil, @NoticeProc, @WarningProc, @ErrorProc);
@@ -77,16 +92,35 @@ SetWriteProcs(nil, @NoticeProc, @WarningProc, @ErrorProc);
 Notice('XD Pascal x86-64 ' + VERSION);
 Notice('Copyright (c) 2009-2010, 2019-2020, Vasiliy Tereshkov');
 
-if (ParamCount < 1) or (ParamCount > 2) then
+Smart := TRUE;
+DebugInfo := FALSE;
+ExePath := '';
+PasPath := '';
+MapPath := '';
+j := 1;
+while j <= ParamCount do
   begin
-  Notice('Usage: x64 <file.pas> [output.kex]');
-  Halt(1);
+  Arg := ParamStr(j);
+  if (Arg = '-h') or (Arg = '--help') then Usage(0)
+  else if Arg = '-g' then DebugInfo := TRUE
+  else if Arg = '-nosmart' then Smart := FALSE
+  else if Arg = '-o' then
+    begin
+    Inc(j);
+    if (j > ParamCount) or (ExePath <> '') then Usage(1);
+    ExePath := ParamStr(j);
+    if (ExePath = '') or (ExePath[1] = '-') then Usage(1);
+    end
+  else if (Arg = '') or (Arg[1] = '-') then Usage(1)
+  else if PasPath = '' then PasPath := Arg
+  else if ExePath = '' then ExePath := Arg
+  else Usage(1);
+  Inc(j);
   end;
+if PasPath = '' then Usage(1);
 
 CompilerPath := TString(ParamStr(0));
 SplitPath(CompilerPath, CompilerFolder, CompilerName, CompilerExt);
-
-PasPath := TString(ParamStr(1));
 SplitPath(PasPath, PasFolder, PasName, PasExt);
 
 InitializeCommon;
@@ -100,13 +134,25 @@ NumFolders := 2;
 CompileProgramOrUnit('system.pas');
 CompileProgramOrUnit(PasName + PasExt);
 
-ExePath := PasFolder + PasName + '.kex';
-if ParamCount > 1 then ExePath := ParamStr(2);
+if ExePath = '' then
+  begin
+  if Length(PasFolder) + Length(PasName) + 4 > MAXSTRLENGTH then Error('Output path too long');
+  ExePath := PasFolder + PasName + '.kex';
+  end;
 SplitPath(ExePath, OutputFolder, OutputName, OutputExt);
-for j := 1 to Length(OutputExt) do OutputExt[j] := UpCase(OutputExt[j]);
-if (ExePath = PasPath) or (OutputExt = '.PAS') then Error('Output would replace source');
-LinkAndWriteProgram(ExePath);
+if (Upper(ExePath) = Upper(PasPath)) or (Upper(OutputExt) = '.PAS') then
+  Error('Output would replace source');
+if DebugInfo then
+  begin
+  if Length(OutputFolder) + Length(OutputName) + 4 > MAXSTRLENGTH then Error('Debug path too long');
+  MapPath := OutputFolder + OutputName + '.dbg';
+  if (Upper(MapPath) = Upper(ExePath)) or (Upper(MapPath) = Upper(PasPath)) then
+    Error('Debug output would replace another file');
+  end;
+LinkAndWriteProgram(ExePath, MapPath, Smart);
 
+if DebugInfo then Notice('XDPK: ' + MapPath);
+Notice('XDPK: ' + ExePath);
 Notice('Complete. Code size: ' + IntToStr(GetCodeSize) + ' bytes. Data size: ' + IntToStr(InitializedGlobalDataSize + UninitializedGlobalDataSize) + ' bytes');
 
 repeat FinalizeScanner until not RestoreScanner;

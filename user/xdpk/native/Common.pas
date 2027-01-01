@@ -125,6 +125,7 @@ type
     );
 
   TToken = record
+    SourceLine: Integer;
     Name: TString;
   case Kind: TTokenKind of
     IDENTTOK:         (NonUppercaseName: TShortString);
@@ -183,7 +184,7 @@ type
 
   TScope = (EMPTYSCOPE, GLOBAL, LOCAL);
 
-  TRelocType = (EMPTYRELOC, CODERELOC, INITDATARELOC, UNINITDATARELOC, IMPORTRELOC);
+  TRelocType = (EMPTYRELOC, CODERELOC, INITDATARELOC, UNINITDATARELOC, IMPORTRELOC, RELATIVERELOC);
 
   TCallConv = (DEFAULTCONV, STDCALLCONV, CDECLCONV);
 
@@ -296,7 +297,7 @@ type
   end;
 
   TUnit = record
-    Name: TString;
+    Name, SourceFile: TString;
   end;
 
   TUnitStatus = record

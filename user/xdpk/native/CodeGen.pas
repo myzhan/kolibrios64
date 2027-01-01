@@ -13,7 +13,25 @@ uses Common;
 const
   MAXCODESIZE =  1 * 1024 * 1024;
 
+  MAXROUTINES = 2 * MAXIDENTS + 1;
+  MAXLINES = 65536;
+
+type
+  TRoutine = record
+    Name: TString;
+    UnitIndex, CodeStart, CodeEnd, DataStart, DataEnd: Integer;
+    FirstRef, NewCode, RemovedData: Integer;
+    Live: Boolean;
+  end;
+  TSourceLine = record
+    Owner, Offset, Line: Integer;
+  end;
+
 var
+  Routine: array[1..MAXROUTINES] of TRoutine;
+  Lines: array[1..MAXLINES] of TSourceLine;
+  NumRoutines, NumLines: Integer;
+  DebugInfo: Boolean;
   Code: array [0..MAXCODESIZE - 1] of Byte;
 
 procedure InitializeCodeGen;
@@ -21,7 +39,10 @@ function GetCodeSize: LongInt;
 procedure PushConst(Value: LongInt);
 procedure PushRealConst(Value: Double);
 procedure PushRelocConst(Value: LongInt; RelocType: TRelocType);
-procedure Relocate(CodeDeltaAddr, InitDataDeltaAddr, UninitDataDeltaAddr, ImportDeltaAddr: Integer);
+procedure BeginRoutine(const Name: TString; UnitIndex: Integer);
+procedure EndRoutine;
+procedure RecordLine(Line: Integer);
+procedure LinkRoutines(var Entry: Integer; Smart: Boolean);
 procedure PushFunctionResult(ResultType: Integer);
 procedure PushVarPtr(Addr: Integer; Scope: TScope; DeltaNesting: Byte; RelocType: TRelocType);
 procedure DerefPtr(DataType: Integer);
@@ -44,6 +65,7 @@ procedure GenerateDoubleFromSingle;
 procedure GenerateSingleFromDouble;
 procedure GenerateMathFunction(func: TPredefProc; ResultType: Integer);
 procedure GenerateUnaryOperator(op: TTokenKind; ResultType: Integer);
+procedure GenerateByteOffset(Subtract, BaseOnLeft: Boolean);
 procedure GenerateBinaryOperator(op: TTokenKind; ResultType: Integer);
 procedure GenerateRelation(rel: TTokenKind; ValType: Integer);
 procedure GenerateAssignment(DesignatorType: Integer);
@@ -57,7 +79,7 @@ procedure GenerateCall(EntryPoint: LongInt; CallerNesting, CalleeNesting: Intege
 procedure GenerateIndirectCall(CallAddressDepth: Integer);
 procedure GenerateReturn(TotalParamsSize, Nesting: Integer);
 procedure GenerateForwardReference;
-procedure GenerateForwardResolution(CodePos: Integer);
+procedure GenerateForwardResolution(CodePos: Integer; RoutineJump: Boolean = FALSE);
 procedure GenerateIfCondition;
 procedure GenerateIfProlog;
 procedure GenerateElseProlog;
@@ -100,7 +122,7 @@ procedure GenerateExitEpilog;
 implementation
 
 const
-  MAXRELOCS         = 40000;
+  MAXRELOCS         = 210000;   // at most one fixup per five bytes of code
   MAXGOTOS          = 100;
   MAXLOOPNESTING    = 20;
   MAXBREAKCALLS     = 100;
@@ -109,7 +131,7 @@ type
   TRelocatable = record
     RelocType: TRelocType;
     Pos: LongInt;
-    Value: LongInt;
+    Value, Next: LongInt;
   end;
 
   TGoto = record
@@ -144,6 +166,8 @@ begin
 CodeSize         := 0;
 CodePosStackTop  := 0;
 NumRelocs        := 0;
+NumRoutines      := 0;
+NumLines         := 0;
 NumGotos         := 0;
 end;
 
@@ -213,15 +237,19 @@ for i := 0 to 3 do
   end;
 end;
 
-procedure GenRelocDWord(dw: LongInt; RelocType: TRelocType);
+procedure AddReloc(Pos, dw: LongInt; RelocType: TRelocType);
 begin
 Inc(NumRelocs);
 if NumRelocs > MAXRELOCS then
   Error('Maximum number of relocations exceeded');
 Reloc[NumRelocs].RelocType := RelocType;
-Reloc[NumRelocs].Pos := CodeSize;
+Reloc[NumRelocs].Pos := Pos;
 Reloc[NumRelocs].Value := dw;
+end;
 
+procedure GenRelocDWord(dw: LongInt; RelocType: TRelocType);
+begin
+AddReloc(CodeSize, dw, RelocType);
 GenDWord(dw);
 end;
 
@@ -276,25 +304,180 @@ GenRelocDWord(Value, RelocType);
 Gen($56);
 end;
 
-procedure Relocate(CodeDeltaAddr, InitDataDeltaAddr, UninitDataDeltaAddr, ImportDeltaAddr: Integer);
-var
-  i, DeltaAddr: Integer;
+{ Each outer routine owns its nested bodies and local constants. Keep them
+  together, since a nested body can access the enclosing frame by static
+  link. Declarations between routines belong to the unit, not either body. }
+procedure BeginRoutine(const Name: TString; UnitIndex: Integer);
 begin
-DeltaAddr := 0;
+if NumRoutines = MAXROUTINES then Error('Too many routines');
+Inc(NumRoutines);
+Routine[NumRoutines].Name := Name;
+Routine[NumRoutines].UnitIndex := UnitIndex;
+Routine[NumRoutines].CodeStart := CodeSize;
+Routine[NumRoutines].DataStart := InitializedGlobalDataSize;
+Routine[NumRoutines].FirstRef := 0;
+Routine[NumRoutines].Live := FALSE;
+end;
 
+procedure EndRoutine;
+begin
+Routine[NumRoutines].CodeEnd := CodeSize;
+Routine[NumRoutines].DataEnd := InitializedGlobalDataSize;
+end;
+
+procedure RecordLine(Line: Integer);
+begin
+if not DebugInfo then Exit;
+if NumLines > 0 then
+  if (Lines[NumLines].Owner = NumRoutines) and (Lines[NumLines].Line = Line) then Exit;
+if NumLines = MAXLINES then Error('Too many source locations');
+Inc(NumLines);
+Lines[NumLines].Owner := NumRoutines;
+Lines[NumLines].Line := Line;
+Lines[NumLines].Offset := CodeSize - Routine[NumRoutines].CodeStart;
+end;
+
+function CodeOwner(Pos: Integer): Integer;
+var
+  Bottom, Top, Mid: Integer;
+begin
+Bottom := 1;
+Top := NumRoutines;
+while Bottom < Top do
+  begin
+  Mid := (Bottom + Top) div 2;
+  if Routine[Mid].CodeEnd <= Pos then Bottom := Mid + 1 else Top := Mid;
+  end;
+if (Pos < Routine[Bottom].CodeStart) or (Pos >= Routine[Bottom].CodeEnd) then
+  Error('Invalid code reference');
+Result := Bottom;
+end;
+
+{ Mark each routine once, even with a recursive cycle. An address passed
+  as a callback keeps the target alive just like a direct CALL. Negative
+  targets refer to the fixed startup table preceding the code. }
+procedure MarkRoutines(Entry: Integer; Smart: Boolean);
+var
+  Queue: array[1..MAXROUTINES] of Integer;
+  Head, Tail, i, Owner, Target: Integer;
+begin
 for i := 1 to NumRelocs do
   begin
-  case Reloc[i].RelocType of
-    CODERELOC:        DeltaAddr := CodeDeltaAddr;
-    INITDATARELOC:    DeltaAddr := InitDataDeltaAddr;
-    UNINITDATARELOC:  DeltaAddr := UninitDataDeltaAddr;
-    IMPORTRELOC:      DeltaAddr := ImportDeltaAddr
-  else
-    Error('Internal fault: Illegal relocation type');
+  Owner := CodeOwner(Reloc[i].Pos);
+  Reloc[i].Next := Routine[Owner].FirstRef;
+  Routine[Owner].FirstRef := i;
   end;
+if not Smart then
+  begin
+  for i := 1 to NumRoutines do Routine[i].Live := TRUE;
+  Exit;
+  end;
+Head := 1;
+Tail := 1;
+Queue[1] := CodeOwner(Entry);
+Routine[Queue[1]].Live := TRUE;
+while Head <= Tail do
+  begin
+  i := Routine[Queue[Head]].FirstRef;
+  Inc(Head);
+  while i <> 0 do
+    begin
+    if (Reloc[i].RelocType in [CODERELOC, RELATIVERELOC]) and (Reloc[i].Value >= 0) then
+      begin
+      Target := CodeOwner(Reloc[i].Value);
+      if not Routine[Target].Live then
+        begin
+        Routine[Target].Live := TRUE;
+        Inc(Tail);
+        Queue[Tail] := Target;
+        end;
+      end;
+    i := Reloc[i].Next;
+    end;
+  end;
+end;
 
-  GenDWordAt(Reloc[i].Pos, Reloc[i].Value + DeltaAddr);
+function NewCodeAddress(Pos: Integer): Integer;
+var
+  Owner: Integer;
+begin
+if Pos < 0 then Result := Pos
+else
+  begin
+  Owner := CodeOwner(Pos);
+  Result := Routine[Owner].NewCode + Pos - Routine[Owner].CodeStart;
   end;
+end;
+
+function NewDataAddress(Pos: Integer): Integer;
+var
+  Bottom, Top, Mid: Integer;
+begin
+{ Find the last complete block of local data before this byte. The
+  original relative order of all retained initialized data is preserved. }
+Bottom := 0;
+Top := NumRoutines;
+while Bottom < Top do
+  begin
+  Mid := (Bottom + Top + 1) div 2;
+  if Routine[Mid].DataEnd <= Pos then Bottom := Mid else Top := Mid - 1;
+  end;
+Result := Pos;
+if Bottom > 0 then Dec(Result, Routine[Bottom].RemovedData);
+end;
+
+procedure LinkRoutines(var Entry: Integer; Smart: Boolean);
+var
+  i, Ref, Start, Len, Removed, Cursor, Value, Pos: Integer;
+begin
+MarkRoutines(Entry, Smart);
+Removed := 0;
+Cursor := 0;
+CodeSize := 0;
+for i := 1 to NumRoutines do
+  begin
+  Routine[i].NewCode := CodeSize;
+  if Routine[i].Live then
+    begin
+    Start := Routine[i].CodeStart;
+    Len := Routine[i].CodeEnd - Start;
+    if Len > 0 then Move(Code[Start], Code[CodeSize], Len);
+    Inc(CodeSize, Len);
+    end
+  else
+    begin
+    Len := Routine[i].DataStart - Cursor;
+    if Len > 0 then Move(InitializedGlobalData[Cursor], InitializedGlobalData[Cursor - Removed], Len);
+    Cursor := Routine[i].DataEnd;
+    Inc(Removed, Cursor - Routine[i].DataStart);
+    end;
+  Routine[i].RemovedData := Removed;
+  end;
+Len := InitializedGlobalDataSize - Cursor;
+if Len > 0 then Move(InitializedGlobalData[Cursor], InitializedGlobalData[Cursor - Removed], Len);
+Dec(InitializedGlobalDataSize, Removed);
+
+Entry := NewCodeAddress(Entry);
+for i := 1 to NumRoutines do
+  if Routine[i].Live then
+    begin
+    Ref := Routine[i].FirstRef;
+    while Ref <> 0 do
+      begin
+      Pos := Routine[i].NewCode + Reloc[Ref].Pos - Routine[i].CodeStart;
+      Value := Reloc[Ref].Value;
+      case Reloc[Ref].RelocType of
+        CODERELOC:     Value := NewCodeAddress(Value);
+        RELATIVERELOC: Value := NewCodeAddress(Value) - (Pos + 4);
+        INITDATARELOC: Value := NewDataAddress(Value);
+        UNINITDATARELOC: Inc(Value, InitializedGlobalDataSize)
+      else
+        Error('Internal fault: Illegal relocation type');
+      end;
+      GenDWordAt(Pos, Value);
+      Ref := Reloc[Ref].Next;
+      end;
+    end;
 end;
 
 procedure PushFunctionResult(ResultType: Integer);
@@ -692,6 +875,27 @@ else                                              // Ordinal types
 
 end;
 
+procedure GenerateByteOffset(Subtract, BaseOnLeft: Boolean);
+begin
+// Preserve an address held in a native slot while applying a signed
+// 32-bit byte displacement. Pascal Integer variables remain four bytes.
+if BaseOnLeft then
+  begin
+  GenPopReg(ECX);
+  GenPopReg(EAX);
+  end
+else
+  begin
+  GenPopReg(EAX);
+  GenPopReg(ECX);
+  end;
+Gen($48); Gen($63); Gen($C9);               // movsxd rcx, ecx
+Gen($48);
+if Subtract then Gen($2B) else Gen($03);   // sub/add rax, rcx
+Gen($C1);
+GenPushReg(EAX);
+end;
+
 procedure GenerateBinaryOperator(op: TTokenKind; ResultType: Integer);
 begin
 if Types[ResultType].Kind = REALTYPE then     // Real type
@@ -1038,16 +1242,13 @@ Gen($C3);
 end;
 
 procedure GenerateImportFuncStub(EntryPoint: LongInt);
-var Pos: Integer;
 begin
-Pos := GetCodeSize;
-Gen($E9); GenDWord(EntryPoint - 2048 - Pos - 5);
+Gen($E9); GenRelocDWord(EntryPoint - 2048, RELATIVERELOC);
 end;
 procedure GenerateCall(EntryPoint: LongInt; CallerNesting, CalleeNesting: Integer);
 const
   StaticLinkAddr = 2 * 8;
 var
-  CodePos: Integer;
   i: Integer;
 begin
 if (CallerNesting < 0) or (CalleeNesting < 1) or (CallerNesting - CalleeNesting < -1) then
@@ -1069,8 +1270,7 @@ if CalleeNesting > 1 then                        // If a nested routine is calle
     end;
 
 // Call the routine
-CodePos := GetCodeSize;
-GenNew($E8); GenDWord(EntryPoint - (CodePos + 5));                           // call EntryPoint
+GenNew($E8); GenRelocDWord(EntryPoint, RELATIVERELOC);
 end;
 
 procedure GenerateIndirectCall(CallAddressDepth: Integer);
@@ -1097,9 +1297,11 @@ GenNew($90);                                                     // nop
 GenNew($90);                                                     // nop
 end;
 
-procedure GenerateForwardResolution(CodePos: Integer);
+procedure GenerateForwardResolution(CodePos: Integer; RoutineJump: Boolean = FALSE);
 begin
-GenAt(CodePos, $E9); GenDWordAt(CodePos + 1, GetCodeSize - (CodePos + 5));      // jmp GetCodeSize
+GenAt(CodePos, $E9);
+if RoutineJump then AddReloc(CodePos + 1, GetCodeSize, RELATIVERELOC)
+else GenDWordAt(CodePos + 1, GetCodeSize - (CodePos + 5));
 end;
 
 procedure GenerateForwardResolutionToDestination(CodePos, DestPos: Integer);

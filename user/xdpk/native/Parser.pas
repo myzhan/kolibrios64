@@ -22,6 +22,7 @@ type
 
 var
   ParserState: TParserState;
+  AddressInteger: Integer;
 
 procedure CompileConstExpression(var ConstVal: TConst; var ConstValType: Integer); forward;
 function CompileDesignator(var ValType: Integer; AllowConst: Boolean = TRUE): Boolean; forward;
@@ -280,6 +281,10 @@ Types[STRINGTYPEINDEX].BaseType    := CHARTYPEINDEX;
 Types[STRINGTYPEINDEX].IndexType   := NumTypes;
 Types[STRINGTYPEINDEX].IsOpenArray := FALSE;
 Types[STRINGTYPEINDEX].IsStringType := TRUE;
+// Temporary result for Integer(pointer) in the original i386 sources.
+// A normal store to an Integer variable still has the declared width.
+DeclareType(INTEGERTYPE);
+AddressInteger := NumTypes;
 end;// DeclarePredefinedTypes
 
 function AllocateTempStorage(Size: Integer): Integer;
@@ -2359,15 +2364,17 @@ case Tok.Kind of
           then
             Error('Invalid typecast');
 
-          ValType := Ident[IdentIndex].DataType;
+          if (Ident[IdentIndex].DataType = INTEGERTYPEINDEX) and (Types[ValType].Kind = POINTERTYPE) then
+            ValType := AddressInteger
+          else
+            ValType := Ident[IdentIndex].DataType;
 
-          if (Types[ValType].Kind = POINTERTYPE) and (Types[Types[ValType].BaseType].Kind in StructuredTypes) then
+          // Casts yield a pointer value, unlike pointer variables which
+          // first need a load from their storage. This includes ^Char.
+          if DereferencePointerAsDesignator(ValType, FALSE) then
             begin
-            if DereferencePointerAsDesignator(ValType, FALSE) then
-              begin
-              CompileSelectors(ValType);
-              CompileDereferenceOrCall(ValType);
-              end
+            CompileSelectors(ValType);
+            CompileDereferenceOrCall(ValType);
             end
           else
             CompileSelectors(ValType);
@@ -2576,8 +2583,19 @@ while Tok.Kind in AdditiveOperators do
   ConvertCharToString(ValType, RightValType, 0);
   ConvertCharToString(RightValType, ValType, SizeOf(TTargetPointer));
 
+  // Older code uses PChar(Integer(P) + byte_offset)^. The address
+  // stays in its full-width slot until the result is consumed.
+  if (OpTok.Kind in [PLUSTOK, MINUSTOK]) and (ValType = AddressInteger) and
+     (RightValType <> AddressInteger) and (Types[RightValType].Kind in IntegerTypes) then
+    GenerateByteOffset(OpTok.Kind = MINUSTOK, TRUE)
+  else if (OpTok.Kind = PLUSTOK) and (RightValType = AddressInteger) and
+          (ValType <> AddressInteger) and (Types[ValType].Kind in IntegerTypes) then
+    begin
+    GenerateByteOffset(FALSE, FALSE);
+    ValType := AddressInteger;
+    end
   // Special case: string concatenation
-  if (OpTok.Kind = PLUSTOK) and IsString(ValType) and IsString(RightValType) then
+  else if (OpTok.Kind = PLUSTOK) and IsString(ValType) and IsString(RightValType) then
     begin
     LibProcIdentIndex := GetIdent('CONCATSTR');
 
@@ -3090,6 +3108,7 @@ var
 
 begin // CompileStatement
 CompileLabel;
+if not (Tok.Kind in [ENDTOK, SEMICOLONTOK, UNTILTOK, ELSETOK]) then RecordLine(Tok.SourceLine);
 
 case Tok.Kind of
 
@@ -4019,7 +4038,7 @@ procedure CompileBlock(BlockIdentIndex: Integer);
     if (ReceiverType <> 0) and (ReceiverName <> Ident[ForwardIdentIndex].ReceiverName) then
       Error('Incompatible receiver name');
 
-    GenerateForwardResolution(Ident[ForwardIdentIndex].Address);
+    GenerateForwardResolution(Ident[ForwardIdentIndex].Address, TRUE);
 
     CompileBlock(ForwardIdentIndex);
     EatTok(SEMICOLONTOK);
@@ -4134,7 +4153,10 @@ procedure CompileBlock(BlockIdentIndex: Integer);
             GenerateNestedProcsProlog;
             end;
 
+          if BlockStackTop = 1 then
+            BeginRoutine(Tok.NonUppercaseName, ParserState.UnitStatus.Index);
           CompileProcFuncDeclarations(DeclTok.Kind = FUNCTIONTOK);
+          if BlockStackTop = 1 then EndRoutine;
           end;
       end; // case
 
@@ -4261,7 +4283,11 @@ else
   // Main block of a program, or a procedure as part of a program/unit
 
   if BlockStack[BlockStackTop].Index = 1 then
+    begin
+    BeginRoutine('main', ParserState.UnitStatus.Index);
     SetProgramEntryPoint;
+    RecordLine(Tok.SourceLine);
+    end;
 
   if (BlockIdentIndex <> 0) and (Ident[BlockIdentIndex].Signature.CallConv <> DEFAULTCONV) then
     begin
@@ -4328,6 +4354,7 @@ else
     GenerateReturn(TotalParamSize, Ident[BlockIdentIndex].NestingLevel);
     end;
 
+  if BlockIdentIndex = 0 then EndRoutine;
   DeleteDeclarations;
   end; // else
 
@@ -4381,6 +4408,7 @@ Inc(NumUnits);
 if NumUnits > MAXUNITS then
   Error('Maximum number of units exceeded');
 ParserState.UnitStatus.Index := NumUnits;
+Units[NumUnits].SourceFile := Name;
 
 NextTok;
 

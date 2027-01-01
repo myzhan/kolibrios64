@@ -116,14 +116,27 @@ This produces a separate x86-64 compiler from the Pascal i386 compiler above.
 
 The [Pascal sources](native) include the scanner, parser, x86-64 code
 generator and K64APP01 linker. The installed X64.KEX compiles Pascal
-directly to machine code. Use TERM to see its diagnostics. An optional
-second operand specifies the output file.
+directly to machine code. Use TERM to see its diagnostics. Use a second
+operand or `-o` to specify the output file. Use `-h` or `--help` for usage.
 
 ```text
 term --exec /kolibrios/develop/xdpascal/native/x64.kex /kolibrios/develop/xdpascal/projects2025/hello.pas /hello.kex
 term --exec /hello.kex
-term --exec /kolibrios/develop/xdpascal/native/x64.kex /kolibrios/develop/xdpascal/native/xdpk.pas /next.kex
+term --exec /kolibrios/develop/xdpascal/native/x64.kex -g /kolibrios/develop/xdpascal/native/xdpk.pas -o /next.kex
 ```
+
+Smart linking is now on by default in X64.KEX, as in the original XD Pascal
+compiler. The native linker follows calls, forward declarations and procedure
+addresses from the main block. It drops unused top-level routines together
+with their local constants and keeps nested routines with the enclosing
+routine. Use `-nosmart` to retain all generated code and data.
+
+With `-g`, the linker writes a KolDbg text map next to the executable
+(`/next.dbg` above). It maps `main`, live top-level routine names and
+`filename.pas:line` labels to their final virtual addresses after linking.
+Compilation errors leave existing executables and maps unchanged. The
+linker's file writes are separate, so an I/O error while writing the map
+can leave an updated executable without a current map.
 
 Keep a copy of the native `UNITS` directory beside each new compiler.
 It contains the [native units](native/units), SysUtils.pas and the 2 KiB
@@ -136,7 +149,19 @@ The native backend uses 64-bit pointers and eight-byte stack slots,
 32-bit Integer values and one-byte Boolean values. R14 holds the code
 base and R15 addresses a private allocation for initialized and zeroed
 data. `Inc` and `Dec` accept signed steps and scale pointer steps by
-the referenced element size. The scanner accepts `(* ... *)` comments.
+the referenced element size. Expressions such as
+`PChar(Integer(P) + offset)^` keep the intermediate address in a native
+slot and add a signed byte offset. Storing it in an Integer variable
+still truncates to 32 bits. The scanner accepts `(* ... *)` comments.
+
+This supports the original compiler's scanner without editing its Pascal
+sources. To build the i386 cross-compiler with X64.KEX, keep the two sets
+of units separate and place the result beside the original i386 units.
+
+```text
+term --exec /kolibrios/develop/xdpascal/native/x64.kex /kolibrios/develop/xdpascal/projects2025/compiler/xdpk.pas -o /kolibrios/develop/xdpascal/cross.kex
+term --exec /kolibrios/develop/xdpascal/cross.kex /kolibrios/develop/xdpascal/projects2025/hello.pas
+```
 
 ### Native units and library calls
 
@@ -237,6 +262,7 @@ python3 -B tests/stage2-desktop/check-xdpk-gui.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-xdpk-pascal.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-xdpk-cross.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-xdpk-native.py --bin-dir build/fasm2
+python3 -B tests/stage2-desktop/check-xdpk-native-link.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-xdpk-native-abi.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-xdpk-native-crt.py --bin-dir build/fasm2
 python3 -B tests/stage2-desktop/check-xdpk-files.py --native --bin-dir build/fasm2

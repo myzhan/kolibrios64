@@ -536,6 +536,7 @@ with ScannerState do
   Token.Kind := EMPTYTOK;
   SkipTrivia;
 
+  Token.SourceLine := Line;
   // Read token
   case ch of
     '0'..'9', '$':
