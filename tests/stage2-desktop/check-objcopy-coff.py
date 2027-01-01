@@ -213,6 +213,20 @@ def indirect_markers(data, *, implicit):
     return bytes(out)
 
 
+def address_significance():
+    # Weakening index 0 promotes the final target from 127 to 129,
+    # growing both the section size and the encoded ULEB128 by one byte.
+    text = SECTION.pack(b'.text', 0, 0, 8, 100, 108, 0, 1, 0, 0x60500020)
+    sig = SECTION.pack(b'/4', 0, 0, 2, 118, 0, 0, 0, 0, 0x100800)
+    names = b'.llvm_addrsig\0'
+    symbol = coff['SYMBOL'].pack
+    return (HEADER.pack(0x8664, 2, 0, 120, 128, 0, 0)+text+sig+bytes(8)
+            + struct.pack('<IIH', 0, 127, 1)+b'\0\x7f'
+            + symbol(b'first', 0, 1, 0, 2, 0)
+            + symbol(b'local', 0, 1, 0, 3, 0)*126
+            + symbol(b'last', 4, 1, 0, 2, 0)+struct.pack('<I', len(names)+4)+names)
+
+
 def verify_debug(data, offsets, *, stripped=False, extracted=False, markers=b'ble'):
     big = data[:4] == b'\0\0\xff\xff'
     rec = coff['BIG_SYMBOL'] if big else coff['SYMBOL']
@@ -295,6 +309,12 @@ def check_lines(work, bin_dir, tools):
         coff['SYMBOL'].pack(b'weak', 0, 0, 0, 105, 1),
         struct.pack('<II10x', 1, 3)])
     sources['/use.obj'] = link['line_object'](b'start', b'tail')
+    sources['/strong.obj'] = link['standard'](b'\xb8\x63\0\0\0\xc3',
+        [coff['SYMBOL'].pack(b'leaf', 0, 1, 32, 2, 0)], section=b'.text', flags=link['CODE'])
+    sources['/shadow.obj'] = link['standard'](bytes(4), [
+        coff['SYMBOL'].pack(b'.weak.x', 0, 1, 0, 3, 0), coff['SYMBOL'].pack(b'x', 0, 1, 0, 2, 0)])
+    sources['/sig.obj'] = address_significance()
+    sources['/weaks'] = b'lea*\n!leap*\n'
     sources['/hide'] = b'public_*\n'
     sources['/expose'] = b'private_*\n'
     sources['/unused'] = b'public_*\nspare\n.text\n'
@@ -361,7 +381,21 @@ def check_lines(work, bin_dir, tools):
         (copy+'-L pick /choice.obj /scope.obj', 1),
         (copy+'--globalize-symbol local /dup.obj /scope.obj', 1),
         (copy+'--localize-hidden /unit.obj /scope.obj', 1),
-        (copy+'-W start /unit.obj /scope.obj', 1),
+        (copy+'-W public_value /unit.obj /weakdata.obj', 0),
+        (copy+'-w --weaken-symbols /weaks /merged.obj /weakfn.obj', 0),
+        (copy+'--weaken-symbol leaf /lineB.obj /weakbig.obj', 0),
+        (copy+'-W leaf --add-symbol hook=.text:12,weak,function,before=leaf /merged.obj /both.obj', 0),
+        (copy+'--weaken -L need /merged.obj /weakall.obj', 0),
+        (copy+'-W first /sig.obj /grow.obj', 0),
+        (copy+'-W leaf /weakfn.obj /again.obj', 0),
+        (strip+'-S /weakfn.obj -o /leanweak.obj', 0),
+        (clink+'/weakfn.obj -o /weaklink.obj', 0),
+        (clink+'/weakfn.obj /strong.obj -o /override.obj', 0),
+        (archive+'rcs /orig.a /merged.obj', 0),
+        (copy+'-W leaf /orig.a /weak.a', 0),
+        (copy+'-W pick /choice.obj /scope.obj', 1),
+        (copy+'-W x /shadow.obj /scope.obj', 1),
+        (copy+'-W leaf --add-symbol .weak.leaf=0 /lineB.obj /scope.obj', 1),
         (copy+'-N public_value /unit.obj /scope.obj', 1),
         (copy+'--globalize-symbols /expose /unit.obj /expose', 1),
         (copy+'--reverse-bytes=2 /line2.obj /named.obj', 1),
@@ -398,6 +432,41 @@ def check_lines(work, bin_dir, tools):
     verify_debug(members[0][1], (0,6))
     verify_debug(read('/promote.obj'), (0,6,12))
     print('PASS AMD64 Clang symbol scopes, relocation protection, BigObj export index and CLINK extraction')
+
+    def weak_alias(data, name):
+        names = records(data)
+        alias, private = names[name], names['.weak.'+name]
+        assert alias[1:5] == (0, 0, private[3], 105) and private[4] == 3
+        assert struct.unpack_from('<II', alias[5]) == (private[0], 3)
+        return alias[0]
+
+    weak_alias(read('/weakdata.obj'), 'public_value')
+    weak_alias(read('/weakbig.obj'), 'leaf')
+    verify_debug(read('/weakbig.obj'), (0,6))
+    assert weak_alias(read('/both.obj'), 'hook')+3 == weak_alias(read('/both.obj'), 'leaf')
+    for name in ('weakfn', 'weakall', 'again', 'leanweak', 'both'):
+        data = read('/'+name+'.obj')
+        alias = weak_alias(data, 'leaf')
+        rel = SECTION.unpack_from(data, 20)[5]
+        assert struct.unpack_from('<IIH', data, rel+10) == (7, alias, 4)
+        verify_debug(data, (0,6,12,18), stripped=name=='leanweak')
+    weak_alias(read('/weakall.obj'), 'start')
+    assert records(read('/weakall.obj'))['need'][4] == 3
+    verify_debug(read('/weaklink.obj'), (0,6,12,18))
+    override = read('/override.obj')
+    idx, value, sec, kind, storage, _ = records(override)['leaf']
+    assert (value, sec, kind, storage) == (20, 1, 32, 2)
+    assert struct.unpack_from('<IIH', override, SECTION.unpack_from(override, 20)[5]+10) == (7, idx, 4)
+    members, exports = ar['inspect'](read('/weak.a'))
+    assert [name for name,_ in exports] == ['start','need']
+    assert members[0][1] == read('/weakfn.obj')
+    data = read('/grow.obj')
+    assert weak_alias(data, 'first') == 0
+    sig = SECTION.unpack_from(data, 60)
+    assert sig[3] == 3 and data[sig[4]:sig[4]+3] == b'\0\x81\x01'
+    assert records(data)['last'][0] == 129
+    assert struct.unpack_from('<IIH', data, SECTION.unpack_from(data, 20)[5]) == (0, 129, 1)
+    print('PASS AMD64 weak function and data defaults, strong override, ULEB128 growth and archive index')
     for name in ('named', 'large', 'fromlib', 'relinked'):
         data = read('/'+name+'.obj')
         assert b'renamed_target\0' in data
@@ -441,10 +510,12 @@ def check_lines(work, bin_dir, tools):
             assert ('LineNumberCount: 12' in output) == (not name.startswith('lean'))
             assert ('PointerToLineNumber:' in output) == (not name.startswith('lean'))
         if (tools/'lld-link').is_file():
-            link['compare_text'](work, read, ('scope','select','release','partial'),
+            link['compare_text'](work, read, ('scope','select','release','partial','weakdata'),
                                  tools/'lld-link', ('/unit.obj',))
+            link['compare_text'](work, read, ('override',), tools/'lld-link', ('/weakfn.obj','/strong.obj'))
             link['compare_text'](work, read, ('named','large','lean','leanbig','needed','fromlib',
-                                             'fromlean','relinked','nodebug','nolocal','nobegin','linkedgap'),
+                                             'fromlean','relinked','nodebug','nolocal','nobegin','linkedgap',
+                                             'weakfn','weaklink','leanweak','again','both'),
                                  tools/'lld-link', ('/line0.obj','/line1.obj','/line2.obj'))
 
 

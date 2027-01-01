@@ -3109,12 +3109,12 @@ static int normalize_coff32(void) {
 
 // Original Clink objects from Clang carry .llvm_addrsig. Each ULEB128
 // entry indexes the COFF symbol table including its auxiliary slots.
-// Insertion can grow a ULEB128 reference (127 -> 128). When adding
-// symbols, rebuild the section after other payloads, before the string
-// table. Filtering alone can only shrink it, so keep the old raw offset.
-static int coff_addrsig(unsigned i,byte *section,unsigned count) {
+// Adding or weakening definitions can grow a ULEB128 reference (127 ->
+// 128). Rebuild after other payloads in these cases. Filtering alone
+// can only shrink it, so keep the old raw offset.
+static int coff_addrsig(unsigned i,byte *section,unsigned count,int grow) {
     const byte *p=payload[i],*end=p+sections[i].size;
-    int pos=add_count?reserve(0,4):(int)u32(section+20);
+    int pos=grow?reserve(0,4):(int)u32(section+20);
     if(pos<0) return 0;
     byte *out=result_bytes+pos;
     unsigned n=0;
@@ -3124,12 +3124,12 @@ static int coff_addrsig(unsigned i,byte *section,unsigned count) {
         unsigned k=sym_index[index];
         if(k==~0u) continue;
         do {
-            if(add_count && n>=LIMIT-(unsigned)pos) return 0;
+            if(grow && n>=LIMIT-(unsigned)pos) return 0;
             out[n++]=(k&127)|(k>=128?128:0);
             k>>=7;
         } while(k);
     }
-    if(add_count) used+=n;
+    if(grow) used+=n;
     else if(n<sections[i].size) memset(out+n,0,sections[i].size-n);
     put32(section+16,n);
     put32(section+20,n?pos:0);
@@ -3163,6 +3163,14 @@ static int coff_added_name(const char *name) {
 
 // Index positions count auxiliary records. A weak definition is a COFF
 // weak external, SEARCH_ALIAS auxiliary and private static fallback.
+static void coff_write_alias(byte *out,unsigned index,unsigned type) {
+    unsigned w=coff_width;
+    put16(out+w-4,type);
+    out[w-2]=105;
+    out[w-1]=1;
+    put32(out+w,index+2);
+    put32(out+w+4,3);
+}
 static unsigned coff_slots(const Addition *a) {
     return (a->info>>4)==STB_WEAK?3:1;
 }
@@ -3194,11 +3202,7 @@ static int coff_additions(unsigned pos,unsigned base) {
         if(!coff_put_name(out,0,a->name,base,0)) return 0;
         unsigned type=(a->info&15)==2?0x20:0;
         if((a->info>>4)==STB_WEAK) {
-            put16(out+width-4,type);
-            out[width-2]=105;
-            out[width-1]=1;
-            put32(out+width,a->output+2);
-            put32(out+width+4,3);
+            coff_write_alias(out,a->output,type);
             out+=2*width;
             if(!coff_put_name(out,".weak.",a->name,base,0)) return 0;
         }
@@ -3342,12 +3346,18 @@ static int coff_scan_debug(CoffDebug *d,const byte *table,unsigned count,unsigne
     }
     return 1;
 }
+// Relocations and address-significance entries name the public alias.
+// Debug records describe the body in the private definition two slots later.
+enum { COFF_FALLBACK=4, COFF_WEAKENED=8 };
+static unsigned coff_body(unsigned i) {
+    return sym_index[i]+(required[i]==COFF_WEAKENED?2:0);
+}
 static int coff_write_lines(CoffDebug *d,unsigned count,unsigned kept) {
     // Forward links can cross removed functions. Walk backward once to
     // find the next surviving symbol without repeatedly scanning chains.
     for(unsigned i=count;i--;) {
         unsigned next=d[i].next;
-        if(next) d[i].next=sym_index[next]<kept?sym_index[next]:d[next].next;
+        if(next) d[i].next=sym_index[next]<kept?coff_body(next):d[next].next;
     }
     unsigned total=0;
     if(!debug && !extract_symbol) for(unsigned i=1;i<original_count;i++) {
@@ -3370,7 +3380,7 @@ static int coff_write_lines(CoffDebug *d,unsigned count,unsigned kept) {
             if(p<0) return 0;
             if(!written) put32(out+28,p);
             d[key].line=p;
-            put32(result_bytes+p,sym_index[key]);
+            put32(result_bytes+p,coff_body(key));
             memcpy(result_bytes+p+4,lines+6*first+4,size-4);
             written+=j-first;
         }
@@ -3398,7 +3408,7 @@ static int coff_comdat(unsigned sec) {
 // Local names can repeat. Before publishing a promoted definition, check
 // external definitions in this member only. The line workspace is free
 // once both the auxiliary slots and --add-symbol records have been written.
-static int coff_unique_exports(const byte *table,unsigned count,unsigned len) {
+static int coff_unique_exports(const byte *table,unsigned count,unsigned len,int weakened) {
     unsigned w=coff_width,slots=16;
     while(slots<2*count) slots*=2;
     if(slots>LIMIT/sizeof(U32)) return 0;
@@ -3407,17 +3417,22 @@ static int coff_unique_exports(const byte *table,unsigned count,unsigned len) {
     const byte *strings=table+w*count;
     for(unsigned i=0;i<count;) {
         const byte *s=table+w*i;
-        if(s[w-2]==2 && coff_sec(s,w)) {
+        int external=s[w-2]==2 && coff_sec(s,w);
+        if(external || weakened) {
             char first[9],other[9];
             const char *name=coff_symbol(s,strings,len,first);
             if(!name) return 0;
+            if(!external && s[w-2]!=105 && !starts(name,".weak.")) {
+                i+=1+s[w-1];
+                continue;
+            }
             unsigned h=0;
             for(const char *p=name;*p;p++) h=h*33+(byte)*p;
             h&=slots-1;
             while(index[h]) {
                 const byte *prior=table+w*(index[h]-1);
                 if(same(name,coff_symbol(prior,strings,len,other))) {
-                    transform_error="duplicate COFF definition after globalization";
+                    transform_error="duplicate COFF definition after binding changes";
                     return 0;
                 }
                 h=(h+1)&(slots-1);
@@ -3446,7 +3461,9 @@ static int emit_coff(void) {
     memset(required,0,count);
     memset(sym_index,255,4*count);
     unsigned selected_count=0;
-    int has_lines=0,has_functions=0,promoted=0;
+    int has_lines=0,has_functions=0,promoted=0,weakened=0;
+    int grow=add_count || weaken_all;
+    for(int i=0;i<rule_count;i++) if(rules[i].action==WEAKEN) grow=1;
     for(unsigned i=1;i<original_count;i++) {
         if(!i386 && u16(source_bytes+coff_header+40*(i-1)+34)) has_lines=1;
         if(!selected(names[i])) continue;
@@ -3491,7 +3508,7 @@ static int emit_coff(void) {
             if(u32(s+20)<head) return 0;
             // Address-significance sections have no relocations and are
             // emitted after assigning indices to all newly added symbols.
-            if(add_count && ends(coff_original[i],".llvm_addrsig")) continue;
+            if(grow && ends(coff_original[i],".llvm_addrsig")) continue;
             unsigned n=byte_size(sections[i].size);
             int p=reserve(n,4);
             if(p<0) return 0;
@@ -3551,7 +3568,7 @@ static int emit_coff(void) {
             if(aux!=1 || u32(a)>=count || u32(a)==i || !u32(a+4) || u32(a+4)>4) return 0;
             // A static fallback must stay private even after another
             // tool has renamed its conventional .weak.* spelling.
-            if(!all) required[u32(a)]=4;
+            if(!all) required[u32(a)]=COFF_FALLBACK;
         }
         i+=1+aux;
     }
@@ -3610,6 +3627,18 @@ static int emit_coff(void) {
             if(aux && storage!=103 && !(storage==3 && aux==1 && sec && sec<original_count) &&
                !mark && !function && !(storage==105 && !sec && !u32(s+8))) return 0;
             sym_index[i]=kept;
+            if(storage==2 && sec && sec!=dbg && (weaken_all || find_rule(WEAKEN,name)) &&
+               !find_rule(LOCALIZE,name) && (!keep_global || find_rule(KEEP_GLOBAL,name))) {
+                if(coff_comdat(sec)) {
+                    transform_error="cannot weaken a COFF COMDAT definition";
+                    return 0;
+                }
+                // Filtering is complete for this index. Retain its expansion
+                // in the per-symbol workspace for the line and copy passes.
+                required[i]=COFF_WEAKENED;
+                weakened=1;
+                kept+=2;
+            }
             kept+=1+(function && (debug || extract_symbol)?0:aux);
         }
         i+=1+aux;
@@ -3630,7 +3659,7 @@ static int emit_coff(void) {
     }
     if(!extract_symbol) for(unsigned i=1;i<original_count;i++) {
         if(coff_index[i] && ends(coff_original[i],".llvm_addrsig") &&
-           !coff_addrsig(i,coff_section(i),count)) return 0;
+           !coff_addrsig(i,coff_section(i),count,grow)) return 0;
     }
     if(records && !coff_write_lines(records,count,kept)) return 0;
     int pos=reserve(width*kept+4,4);
@@ -3660,11 +3689,18 @@ static int emit_coff(void) {
             byte *out=result_bytes+pos+width*sym_index[i];
             int function=coff_function(s),mark=coff_mark(s,strings,len);
             unsigned keep_aux=function && (debug || extract_symbol)?0:aux;
-            memcpy(out,s,width*(1+keep_aux));
-            out[width-1]=keep_aux;
             char buf[9];
             const char *original=coff_symbol(s,strings,len,buf);
             const char *name=mark?original:output_name(original),*prefix=0;
+            if(required[i]==COFF_WEAKENED) {
+                memset(out,0,2*width);
+                if(coff_added_name(name) || !coff_put_name(out,0,name,base,0)) return 0;
+                coff_write_alias(out,sym_index[i],u16(s+width-4));
+                out+=2*width;
+                prefix=".weak.";
+            }
+            memcpy(out,s,width*(1+keep_aux));
+            out[width-1]=keep_aux;
             // Keep the static section definition with its header. External
             // symbols with the same spelling stay independent. Explicit
             // symbol name rules override the implicit section spelling.
@@ -3674,14 +3710,15 @@ static int emit_coff(void) {
                 name=names[sec];
                 prefix=prefix_for(sec);
             }
-            if(binding_rules && sec && sec!=dbg) {
+            if(required[i]==COFF_WEAKENED) out[width-2]=3;
+            else if(binding_rules && sec && sec!=dbg) {
                 // Undefined symbols, COMMON and weak aliases are references.
                 // File, section, function markers and compiler metadata do
                 // not become exports under a wildcard.
                 unsigned target=storage;
                 if(storage==2 && (find_rule(LOCALIZE,name) ||
                    (keep_global && !find_rule(KEEP_GLOBAL,name)))) target=3;
-                if(storage==3 && required[i]!=4 && !coff_section_symbol(s,sec,original) &&
+                if(storage==3 && required[i]!=COFF_FALLBACK && !coff_section_symbol(s,sec,original) &&
                    !starts(original,".weak.") && !starts(original,"@feat.") &&
                    !starts(original,"@comp.") && find_rule(GLOBALIZE,name)) target=2;
                 if(target!=storage) {
@@ -3744,7 +3781,7 @@ static int emit_coff(void) {
     }
     if(!coff_additions(pos,base)) return 0;
     put32(result_bytes+base,used-base);
-    return !promoted || coff_unique_exports(result_bytes+pos,kept,used-base);
+    return (!promoted && !weakened) || coff_unique_exports(result_bytes+pos,kept,used-base,weakened);
 }
 
 // Intel HEX, following bfd/ihex.c. Keep sparse sections independent:
@@ -4270,9 +4307,7 @@ static const char *rewrite_object(const char *src) {
     if(binding_rules && (coff || output_format==RAW || coff_format(output_format))) {
         if(!coff || hdr.machine!=COFF_AMD64 || hdr.type!=1 || output_format==RAW)
             return "symbol binding requires ELF or AMD64 COFF object output";
-        if(localize_hidden || weaken_all) return "visibility and weakening require ELF output";
-        for(int i=0;i<rule_count;i++)
-            if(rules[i].action==WEAKEN) return "weakening requires ELF output";
+        if(localize_hidden) return "hidden visibility requires ELF output";
     }
     if(dwo && (coff || input_format==RAW || output_format==RAW || coff_format(output_format)))
         return "split DWARF requires ELF input and output";

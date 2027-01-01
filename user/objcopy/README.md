@@ -748,14 +748,25 @@ forms above.
 ```text
 objcopy -G start --globalize-symbol private_value /unit.obj /public.obj
 objcopy --strip-unneeded-symbols /names /public.obj /small.obj
+objcopy -W leaf /merged.obj /default.obj
+clink --no-undefined /default.obj /custom.obj -o /override.obj
 ```
+
+On AMD64 COFF and BigObj, `-W`, `--weaken-symbols` and `--weaken` create a
+weak external with a `SEARCH_ALIAS` auxiliary and a private
+`.weak.<name>` definition. A retained relocation to `leaf` can therefore
+bind to a strong definition in `custom.obj`. References encoded directly
+in machine code without a relocation cannot be redirected. Line numbers
+remain attached to the default body. Localization takes precedence.
+Library indexes list strong definitions. Link the object directly if
+only the weak default would select a member.
 
 Undefined symbols, COMMON, weak aliases and section records retain their
 binding. `--strip-unneeded-symbol` preserves relocation targets, weak
 fallbacks, section definitions and COMDAT members. Binding changes inside
 COMDAT sections and duplicate external definitions after promotion fail
 before publication. Short imports, PE images and i386 COFF do not support
-these binding edits. Weakening and hidden visibility still require ELF.
+these binding edits. Hidden visibility still requires ELF.
 
 ## Split DWARF
 
@@ -1013,7 +1024,7 @@ archive is written only after every member has been processed.
 | `--globalize-symbol name` | Export a local ELF or AMD64 COFF definition. |
 | `-G name`, `--keep-global-symbol name` | Localize unlisted ELF or AMD64 COFF definitions. Repeat for multiple exports. |
 | `--localize-hidden` | Localize ELF definitions with hidden or internal visibility. |
-| `-W name`, `--weaken-symbol name`, `--weaken` | Mark named or all global ELF definitions weak. |
+| `-W name`, `--weaken-symbol name`, `--weaken` | Weaken named or all global ELF or AMD64 COFF definitions. |
 | `--strip-unneeded-symbol name` | Remove an unneeded ELF or AMD64 COFF symbol. |
 | `--keep-file-symbols` | Retain file records during stripping. Available with both objcopy and strip. |
 | `-w`, `--wildcard` | Enable patterns for symbol selection in both tools. |
