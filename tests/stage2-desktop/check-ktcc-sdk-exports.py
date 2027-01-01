@@ -42,6 +42,9 @@ int main(void) {
 def check(work,bin_dir):
     files=suite['fixture_manifest'](suite['builder'],ROOT/'user/desktop-manifest.json')
     sources={p:f for p,f in files.items() if p.startswith((SDK+'LIB/','/LIB/'))}
+    # Network CI runs without the upstream checkout. Its HTTP call audit
+    # uses this exact copy, distinct from the K64 transport module's DEF.
+    assert (HERE/'ktcc-http.def').read_bytes() == (ORIGINAL/'http.def').read_bytes()
     commands=[]
     for i,(name,count) in enumerate(LIBRARIES.items()):
         exports=names(ORIGINAL/(name+'.def'))
