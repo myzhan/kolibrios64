@@ -3,7 +3,7 @@ build/drivers/INFINITY.SYS,,,compiler output,drivers/audio/infinity.asm,drivers/
 build/drivers/SOUND.SYS,,,,drivers/audio/sound.asm,,/SYS/DRIVERS/SOUND.SYS
 build/drivers/asm_drv.sys,,,,drivers/examples/asm_drv.asm,,/SYS/DRIVERS/asm_drv.sys
 build/drivers/c_drv.dll,,C,C,drivers/examples/c_drv.asm,drivers/examples/c_drv.inc,/SYS/DRIVERS/c_drv.dll
-build/drivers/k10temp.sys,,C,ASM,drivers/sensors/k10temp.asm,,/KOLIBRIOS/DRIVERS/SENSORS/k10temp.sys /SYS/DRIVERS/k10temp.sys
+build/drivers/k10temp.sys,,C,C,drivers/sensors/k10temp.asm,drivers/sensors/k10temp.inc,/KOLIBRIOS/DRIVERS/SENSORS/k10temp.sys /SYS/DRIVERS/k10temp.sys
 build/drivers/test_drv.sys,,Oberon-07,ASM,drivers/examples/test_drv.asm,,/SYS/DRIVERS/test_drv.sys
 build/drivers/tmpdisk.sys,,,,drivers/disk/tmpdisk.asm,,/SYS/DRIVERS/tmpdisk.sys
 build/legacy/BOOT_F32,,ASM,ASM,boot/legacy/boot_f32.asm,,/SYS/HD_LOAD/USB_BOOT/BOOT_F32.BIN

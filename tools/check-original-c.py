@@ -276,6 +276,10 @@ def check_newlib(upstream, manifest, disk):
 
 
 def check(upstream, ramdisk):
+    sensor = Path('drivers/sensors/upstream/k10temp.c')
+    if (ROOT/sensor).read_bytes() != (upstream/'drivers/sensors/k10temp/k10temp.c').read_bytes():
+        raise ValueError('Changed original k10temp channel source')
+    print('PASS original k10temp driver source')
     manifest = json.loads((ROOT/'user/desktop-manifest.json').read_text())
     manifest = {k.upper(): v for k, v in manifest.items()}
     read = runpy.run_path(str(ROOT/'tests/stage2-fs/fat32_model.py'))['Fat32']

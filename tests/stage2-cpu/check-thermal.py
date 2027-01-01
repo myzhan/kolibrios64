@@ -28,6 +28,7 @@ def main():
             raise SystemExit(f'Thermal fixture exited with status {result.returncode}')
         print('PASS K10 direct PCI, family 15h indexed access, Zen SMN, range and absent devices; Intel DTS validity, TjMax and missing MSRs')
         print('PASS AMD/Hygon root selection, redundant and incomplete groups, node 1 limits and hysteresis, Ryzen Tdie offset, signed CCD readings and absent CCDs')
+        print('PASS compiled C k10temp service, 13 output fields, default and explicit nodes, invalid 64-bit lengths and missing hardware')
         print('PASS IT87 signed temperature, ADC voltage, 8- and 16-bit tachometers, IT8712F/IT8716F fan4/5 enable masks, revision limits and disabled monitor')
         print('PASS Winbond legacy and extended banks, fractional temperatures, fan mux and vendor checks')
         print('PASS SMBIOS 2/3 validation and uGuru sensor reads, timeout and recovery')

@@ -1469,6 +1469,8 @@ CDC-NCM 用例以 UEFI 夹具驱动原生 xHCI 与 NCM 代码，检查 NTB16 协
 
 使用 `python3 tests/stage2-cpu/check-thermal.py` 可在 QEMU UEFI 中检查 AMD 温度传感器的 PCI 访问及 Intel DTS 读数。AMD 夹具覆盖多节点、Family 15h 间接访问、Zen 与海光的根桥映射、两节点四根桥分组、不完整分组拒绝写入、临界温度、滞回温度、Tdie 偏移、负 CCD 温度和无效 CCD。Intel 夹具覆盖数字传感器有效位、TjMax 和 MSR 不可用。物理温度读数需要真机确认。
 
+同一夹具还加载与 `k10temp.sys` 共用的 C 编译结果，用直接调用内核采样函数代替系统调用。依次检查显式节点 1、默认节点 0 的全部 13 个输出值及后方保护字节，再模拟设备缺失、节点越界和仅高 32 位出错的操作码及输入输出长度。错误请求须保持上一份结果不变。
+
 `python3 tests/stage2-desktop/check-coretemp.py --bin-dir build/fasm2` 在 10 核 QEMU 中用执行采样的 CPU 自身的 APIC ID 生成模拟温度，保留真实核间中断路径。检查 CPUID 的 Sensors 页、定时刷新、第三号处理器缺少读数、跨页及返回。该用例不验证实体处理器的温度精度。
 
 `python3 tests/stage2-desktop/check-amdtemp.py --bin-dir build/fasm2` 为两个旧式 AMD 节点注入 PCI 温度寄存器，从 Run 启动 AMD Temperature，经原版子目录加载 k10temp.sys，检查缺失的 Tdie 和 CCD，以及温度、标称上限、临界值、滞回温度、简洁模式、节点切换和缺失传感器提示。用例缩短测试版采样周期，核对 FAT32 上手动和自动保存的 Graph 文件。查看其他节点时采样仍来自启动录制时的节点。Graph 应能直接打开保存的曲线。

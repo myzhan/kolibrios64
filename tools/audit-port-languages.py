@@ -55,7 +55,7 @@ SPECIAL = {
     'xdpk': ('Pascal', 'C'), 'spedump': ('Pascal', 'Pascal'), 't2fasm': ('C++', 'C++'),
     'lrl': ('Pascal', 'C--'), 'solitaire': ('C++', 'C++'),
     'jumpbump': ('?', 'C--'), 'marblematch3': ('C (alternate)', 'C--'),
-    'fontconv': ('C/ASM', 'C'), 'k10temp': ('C', 'ASM'),
+    'fontconv': ('C/ASM', 'C'), 'k10temp': ('C', 'C'),
     'test_drv': ('Oberon-07', 'ASM'), 'c_drv': ('C', 'C'),
     'binclock': ('C', 'C'), 'reclevel': ('', 'C'), 'goexample': ('Go', 'Go'),
     'ac97snd': ('C/ASM', 'C'), 'cmd': ('ASM', 'includes C'), 'skinsel': ('ASM', 'includes C'),
@@ -429,6 +429,17 @@ def check_compiled(payload, entry, seen, generated):
 
 
 def check_code(payload, entry, seen, generated):
+    if payload == 'build/drivers/k10temp.sys':
+        body = entry.with_suffix('.inc')
+        original = entry.parent/'upstream/k10temp.c'
+        if (body not in generated or not original.is_file()
+                or '#include "channels.h"' not in entry.with_suffix('.c').read_text()
+                or not {'service_proc', 'detect_amd', 'read_all_info', 'read_temp_info'}
+                <= set(re.findall(r'(?m)^(\w+):', body.read_text()))
+                or 'service_proc' not in called_labels(body, seen, generated)
+                or 'define DRIVER_INIT detect_amd' not in entry.read_text()):
+            raise ValueError('Missing native k10temp service or original C channel code')
+        return
     if payload in COMPILED_ORIGINS:
         check_compiled(payload, entry, seen, generated)
         return

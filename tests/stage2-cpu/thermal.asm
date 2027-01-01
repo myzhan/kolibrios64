@@ -123,6 +123,7 @@ start:
         call    k10temp_snapshot
         cmp     eax,-3
         jne     failed
+        call    check_k10_service
         lea     r12, [intel_cases]
 .intel:
         call    coretemp_read_dts
@@ -304,6 +305,7 @@ include '../../kernel/drivers/sensors/uguru.inc'
 include '../../kernel/drivers/sensors/it87.inc'
 include '../../kernel/drivers/sensors/coretemp.inc'
 include '../../kernel/drivers/sensors/k10temp.inc'
+include 'k10temp-service.inc'
 ; Family, expected millidegrees and exactly 48 CPUID brand bytes per case.
 brand_cases:
         dd 0x17,10000
@@ -348,6 +350,12 @@ intel_cases:
         dd 0x80650000,0x00640000,0,-3
 end_intel_cases:
 section '.data' data readable writeable
+sensor_request dq 0,0,0,K10TEMP_SIZE
+        dq 0
+sensor_result rb K10TEMP_SIZE
+        dd 0x12345678
+align 16
+driver_bss rb 256
 writes dd 0
 snapshot_case dd 0
 index dd 0

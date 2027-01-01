@@ -30,6 +30,8 @@
 
 运行 `amdtemp` 会按原版路径加载 [k10temp.sys](sensors/k10temp.asm)。也可用 `loaddrv k10temp` 按名称加载。没有检测到受支持的 AMD 节点时，服务会在注册前退出。
 
+[服务主体](sensors/k10temp.c)使用 C 实现。生成器从[原版驱动](sensors/upstream/k10temp.c)直接提取结果结构、`read_temp_info` 和 `read_all_info`。每次请求由内核读取一次指定节点的快照，C 服务从同一份快照读取温度和阈值。硬件探测、寄存器访问及型号校准仍在内核。执行 `python3 -B drivers/sensors/generate.py --clang clang-18` 更新编译结果，增加 `--check` 可复核，再用 fasm2 组装。
+
 操作 0 不带输入时读取节点 0，也可传入一个 32 位节点号。输出缓冲区必须正好 52 字节。[13 个有符号整数](../user/common/k10temp.inc) 按顺序表示 Tctl、Tdie、8 个 CCD、Tmax、Tcrit 和滞回温度，单位为千分之一摄氏度，缺项为 -1。
 
 ## 主音量和 PCM 混音

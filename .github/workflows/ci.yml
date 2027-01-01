@@ -81,6 +81,7 @@ jobs:
           sparse-checkout: |
             /data/common/settings/assoc.ini
             /data/Tupfile.lua
+            /drivers/sensors/k10temp/k10temp.c
             /data/common/media/ImgF/dither.obj
             /data/common/lib/iconv.obj
             /data/common/lib/kmenu.obj

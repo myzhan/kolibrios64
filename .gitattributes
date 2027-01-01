@@ -110,3 +110,4 @@ user/ktcc/newlib/string/str-two-way.h -text -whitespace
 user/ktcc/newlib/stdlib/*.c -text -whitespace
 user/ktcc/newlib/ctype/* -text -whitespace
 user/ktcc/newlib/include/* -text -whitespace
+drivers/sensors/upstream/k10temp.c -text -whitespace
