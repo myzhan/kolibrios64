@@ -22,8 +22,6 @@ EDIT_WIDTH = CLIENT_W-172
 SERIES_MAX = 1
 PATH_COLUMNS = (EDIT_WIDTH-8)/8
 FILE_MAX = 128*1024
-POINT_MAX = 16384
-OPS_MAX = 2048
 virtual at 0x100600000
 frame rd CLIENT_W*CLIENT_H
 input rb FILE_MAX+1
@@ -35,27 +33,17 @@ path_view rb PATH_COLUMNS+1
 replace_path rd 1
 title_buf rb 64
 note rq 1
+align 8
 bounds rq 4
 xmin = bounds
 xmax = bounds+8
 ymin = bounds+16
 ymax = bounds+24
 xrange rq 1
-yrange rq 1
 xs rq 1
 ys rq 1
-points rq 2*POINT_MAX
-num_points rd 1
-ops rb OPS_MAX*16
-num_ops rd 1
-eval_stack rq OPS_MAX
-expr_ptr rq 1
-file_end rq 1
-line_depth rd 1
 plot_kind rd 1
-sample_x rq 1
 samples rd (PLOT_R-PLOT_L+1)*SERIES_MAX
-point_idx rd 1
 last_x rd 1
 last_y rd 1
 have_last rd 1
@@ -66,10 +54,12 @@ tick_val rq 1
 tick_end rq 1
 major_delta rq 1
 label_buf rb 48
-assert $ <= 0x1007fc000
+align 16
+graph_bss = $
 end virtual
 start:
         cld
+        and     rsp, -16
         mov     rsi, rdi
         lea     rdi, [path]
         mov     ecx, PATH_MAX
@@ -98,12 +88,25 @@ start:
         mov     dword [replace_path], 1
         test    rax, rax
         js      .io
-        lea     rsi, [input]
-        lea     rdi, [rsi+rax]
-        mov     byte [rdi], 0
-        mov     [file_end], rdi
-        call    load_plot
-        jc      .syntax
+        lea     rdi, [input]
+        lea     rsi, [rdi+rax]
+        mov     byte [rsi], 0
+        lea     rdx, [bounds]
+        call    graph_load
+        test    eax, eax
+        jz      .syntax
+        mov     [plot_kind], eax
+        movsd   xmm0, [xmax]
+        subsd   xmm0, [xmin]
+        movsd   [xrange], xmm0
+        movsd   xmm1, [pixels_x]
+        divsd   xmm1, xmm0
+        movsd   [xs], xmm1
+        movsd   xmm0, [ymax]
+        subsd   xmm0, [ymin]
+        movsd   xmm1, [pixels_y]
+        divsd   xmm1, xmm0
+        movsd   [ys], xmm1
         call    sample_plot
         mov     qword [note], 0
         lea     rsi, [title_buf]
@@ -262,169 +265,11 @@ quit:
         xor     eax, eax
         syscall
 
-load_plot:
-        mov     dword [num_ops], 0
-        mov     dword [num_points], 0
-        mov     dword [line_depth], 0
-        lea     r12, [bounds]
-        mov     r13d, 4
-.bounds:
-        call    read_coordinate
-        jc      .bad
-        movsd   [r12], xmm0
-        add     r12, 8
-        dec     r13d
-        jnz     .bounds
-        movsd   xmm0, [xmax]
-        subsd   xmm0, [xmin]
-        call    positive_extent
-        jc      .bad
-        movsd   [xrange], xmm0
-        movsd   xmm1, [pixels_x]
-        divsd   xmm1, xmm0
-        movsd   [xs], xmm1
-        movsd   xmm0, [ymax]
-        subsd   xmm0, [ymin]
-        call    positive_extent
-        jc      .bad
-        movsd   [yrange], xmm0
-        movsd   xmm1, [pixels_y]
-        divsd   xmm1, xmm0
-        movsd   [ys], xmm1
-        call    skip_space
-        cmp     byte [rsi], '='
-        je      .formula
-        lea     r12, [points]
-.pair:
-        cmp     rsi, [file_end]
-        jae     .table
-        cmp     dword [num_points], POINT_MAX
-        jae     .bad
-        call    read_coordinate
-        jc      .bad
-        cmp     dword [num_points], 0
-        je      .x
-        ucomisd xmm0, [r12-16]
-        jbe     .bad
-.x:
-        movsd   [r12], xmm0
-        call    read_coordinate
-        jc      .bad
-        movsd   [r12+8], xmm0
-        add     r12, 16
-        inc     dword [num_points]
-        call    skip_space
-        jmp     .pair
-.table:
-        cmp     dword [num_points], 0
-        je      .bad
-        mov     dword [plot_kind], 1
-        clc
-        ret
-.formula:
-        inc     rsi
-        mov     [expr_ptr], rsi
-        xor     edi, edi
-        call    parse_expr
-        jc      .bad
-        call    skip_space
-        cmp     rsi, [file_end]
-        jne     .bad
-        mov     dword [plot_kind], 2
-        clc
-        ret
-.bad:
-        stc
-        ret
-
-positive_extent:
-        ; Finite positive scale with room for pixel conversion in both directions.
-        ucomisd xmm0, [min_extent]
-        jb      load_plot.bad
-        ucomisd xmm0, [max_extent]
-        ja      load_plot.bad
-        clc
-        ret
-
-read_coordinate:
-        call    skip_space
-        xor     r10d, r10d
-        cmp     byte [rsi], '-'
-        jne     .unsigned
-        inc     rsi
-        inc     r10d
-.unsigned:
-        call    decimal_value
-        jc      .out
-        test    r10d, r10d
-        jz      .end
-        xorpd   xmm1, xmm1
-        subsd   xmm1, xmm0
-        movapd  xmm0, xmm1
-.end:
-        cmp     rsi, [file_end]
-        jae     .ok
-        cmp     byte [rsi], 32
-        ja      load_plot.bad
-.ok:
-        clc
-.out:
-        ret
-
-skip_space:
-        cmp     rsi, [file_end]
-        jae     .done
-        cmp     byte [rsi], 32
-        ja      .done
-        inc     rsi
-        jmp     skip_space
-.done:
-        ret
-
-; Unsigned decimal, dot or comma separator, at least one digit.
-decimal_value:
-        xorpd   xmm0, xmm0
-        movsd   xmm1, [one]
-        xor     ecx, ecx
-.next:
-        movzx   eax, byte [rsi]
-        cmp     al, '.'
-        je      .dot
-        cmp     al, ','
-        je      .dot
-        sub     eax, '0'
-        cmp     eax, 9
-        ja      .end
-        or      ecx, 1
-        cvtsi2sd xmm2, eax
-        test    cl, 2
-        jnz     .fraction
-        mulsd   xmm0, [ten]
-        jmp     .add
-.fraction:
-        mulsd   xmm1, [tenth]
-        mulsd   xmm2, xmm1
-.add:
-        addsd   xmm0, xmm2
-        inc     rsi
-        jmp     .next
-.dot:
-        test    cl, 2
-        jnz     load_plot.bad
-        or      ecx, 2
-        inc     rsi
-        jmp     .next
-.end:
-        test    cl, 1
-        jz      load_plot.bad
-        ucomisd xmm0, [max_extent]
-        ja      load_plot.bad
-        clc
-        ret
-
 include '../common/canvas.inc'
 include '../common/text6.inc'
-include 'expression.inc'
+include 'graph-cpp.inc'
+include '../table/table-math.inc'
+include 'k64/math.inc'
 include 'plot.inc'
 font6 file '../charsets/fonts/cp866-6x9.raw'
 caption db 'Graph'
@@ -439,7 +284,5 @@ align 8
 one dq 1.0
 ten dq 10.0
 tenth dq 0.1
-min_extent dq 1.0e-200
-max_extent dq 1.0e200
 pixels_x dq PLOT_R-PLOT_L+0.0
 pixels_y dq PLOT_B-PLOT_T+0.0

@@ -1,0 +1,38 @@
+--- func.cpp
++++ func.cpp
+@@ -10,7 +10,7 @@
+ 	int i;
+ 
+ 
+-	double sign,res, tail, div;
++	double sign,res, div;
+ 
+ 	res = 0.0;
+ 
+@@ -36,22 +36,20 @@
+ 	if (!s[i] || isalpha(s[i]))
+ 		return sign*res;
+ 	if (s[i] != '.' && s[i] != ',')
+-		return ERROR;
++		return sign*res; // Operator immediately after an expression literal.
+ 	i++;
+ 	if (len) *len=i;
+ 	if (!s[i])
+ 		return sign*res;
+ 	
+ 	div = 1.0;
+-	tail = 0.0;
+ 	while (s[i] && s[i] >= '0' && s[i] <= '9')
+ 	{
+-		tail *= 10.0;
+-		tail += id(s[i] - '0');
+-		div *= 10.0;
++		// Avoid an infinite numerator/denominator for long fractions.
++		div *= 0.1;
++		res += id(s[i] - '0') * div;
+ 		i++;		
+ 	}
+-	res += tail/div;
+ 	if (len) *len=i;
+ 	return sign*res;
+ }

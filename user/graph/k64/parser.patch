@@ -1,0 +1,258 @@
+--- parser.cpp
++++ parser.cpp
+@@ -18,6 +18,7 @@
+ #define ERR_BADVARIABLE -5
+ #define ERR_OVERFLOW -6
+ 
++#if 0 // k64/func.h supplies the x87 calls and replaces the atan/pow stubs.
+ double __cdecl tg(double d)
+ {
+ 	return sin(d) / cos(d);
+@@ -80,6 +81,8 @@
+ }
+ 
+ 
++#endif
++
+ // represents general mathematical function
+ typedef double(__cdecl*matfunc)(double);
+ 
+@@ -91,7 +94,7 @@
+ } func;
+ 
+ // the list of functions
+-const int max_func = 12;
++const int max_func = 14;
+ func functions[max_func] = 
+ {
+ 	"", NULL,
+@@ -105,7 +108,9 @@
+ 	"arcsin", &asin,
+ 	"arccos", &acos,
+ 	"arctg", &atan,
+-	"abs", &fabs
++	"abs", &fabs,
++	"tan", &tg,
++	"arctan", &atan
+ };
+ 
+ // all delimiters
+@@ -141,13 +146,13 @@
+ 
+ int iswhite(char c)
+ {
+-	return (c==' ' || c=='\t');
++	return (unsigned char)c <= 32;
+ }
+ 
+ 
+ void serror(int code)
+ {
+-	::code = code;
++	graph::code = code;
+ //  longjmp(j, code);
+ }
+ 
+@@ -165,13 +170,20 @@
+ 	tok = 0;
+ 	temp = (token);
+ 
+-	if (*(prog) == '\0')
++	while (prog < limit && iswhite(*prog)) ++prog;
++	if (code || prog == limit)
+ 	{
+ 		*(token) = 0;
+ 		tok = FINISHED;
+ 		return ((token_type) = DELIMITER);
+ 	}
+-	while (iswhite(*(prog))) ++(prog);
++	if (isdigit(*prog) || *prog == '.' || *prog == ',')
++	{
++		if (!number(prog, literal)) serror(ERR_BADNUMER);
++		token[0] = '0';
++		token[1] = 0;
++		return (token_type = NUMBER);
++	}
+ 	if (isdelim(*(prog)))
+ 	{
+ 		*temp = *(prog);
+@@ -180,19 +192,13 @@
+ 		*temp = 0;
+ 		return ((token_type) = DELIMITER);
+ 	}
+-	if (isdigit(*(prog)))
+-	{
+-		while (!isdelim(*(prog)))
+-			*temp++=*(prog)++;
+-		*temp = '\0';
+-		return ((token_type) = NUMBER);
+-	}
+ 	if (isalpha2(*(prog)))
+ 	{
+-		while (!isdelim(*(prog)))
+-			*temp++=*(prog)++;
++		while (isalpha2(*prog) && temp < token + sizeof(token) - 1)
++			*temp++ = *prog++;
+ 		(token_type) = VARIABLE;
+ 	}
++	else serror(ERR_GENERAL);
+ 	*temp = '\0';
+ 	if ((token_type) == VARIABLE)
+ 	{
+@@ -232,7 +238,7 @@
+ 		return 0;
+ 	}
+ 	level2( hold);
+-	putback();
++	if (*token) serror(ERR_GENERAL);
+   return 0;
+ }
+ 
+@@ -264,33 +270,31 @@
+ 	}
+ }
+ 
++// Unary signs bind less tightly than powers. Exponentiation is
++// right associative, including signed exponents such as 2^-3.
+ void level4(double *hold)
+ {
+-	double h;
+-	level5( hold);
+-
+-	if (*(token) == '^')
+-	{
+-		get_token();
+-		level5( &h);
+-		arith( '^', hold, &h);
+-	}
+-}
+-
+-void level5(double *hold)
+-{
+-	char op;
+-
+-	op = 0;
+-	if (((token_type) == DELIMITER) && *(token) == '+' || *(token) == '-')
+-	{
+-		op = *(token);
+-		get_token();
+-	}
+-	level6( hold);
+-
+-	if (op)
++	if (code || nesting == 64) {
++		*token = 0;
++		serror(ERR_OVERFLOW);
++		return;
++	}
++	++nesting;
++	if (*token == '+' || *token == '-') {
++		char op = *token;
++		get_token();
++		level4(hold);
+ 		unary(op, hold);
++	} else {
++		double h;
++		level6(hold);
++		if (*token == '^') {
++			get_token();
++			level4(&h);
++			arith('^', hold, &h);
++		}
++	}
++	--nesting;
+ }
+ 
+ void level6(double *hold)
+@@ -309,26 +313,14 @@
+ 
+ void calc_function(double *hold)
+ {
+-  double d;
+-	int i;
+-
+-	i = look_up(token);
+-
+-	if (i == 0)
+-		serror(ERR_BADFUNCTION);	// error
+-
++	int i = look_up(token);
+ 	get_token();
+-	if (*(token) != '(')
+-		serror(ERR_NOBRACKET);	// error
+-	get_token();
+-	level2(hold);
+-	get_token();
+-
+-  d = functions[i].f(*hold);
+-  *hold = (functions[i].f)(*hold);
+-//  else
+-//    serror( ERR_OVERFLOW);
+-
++	if (*token != '(') {
++		serror(ERR_NOBRACKET);
++		return;
++	}
++	level6(hold);
++	emit(i);
+ }
+ 
+ void primitive(double *hold)
+@@ -337,28 +329,26 @@
+ 	{
+ 	case VARIABLE:
+ 		*hold = find_var(token);
++		emit('X');
+ 		get_token();
+ 		return;
+ 	case NUMBER:
+-    //
+-		//*hold = atof((token));
+-    //if (sscanf(token, "%lf", hold) != 1)
+-	*hold = convert(token);
+-	if (*hold == ERROR)
+-      serror( ERR_BADNUMER);
++		*hold = literal;
++		emit('N', literal);
+ 		get_token();
+ 		return;
+ 	case FUNCTION:
+ 		calc_function( hold);
+ 		return;
+ 	default:	// error
++		serror(ERR_GENERAL);
+ 		return;
+ 	}
+ }
+ 
+ void arith(char op, double *r, double *h)
+ {
+-	double t;
++	if (recording) { emit(op); return; }
+ 	switch(op)
+ 	{
+ 	case '-':
+@@ -377,8 +367,8 @@
+ 		  *r = (*r) / (*h);
+ 		break;
+ 	case '%':
+-		t = (*r) / (*h);
+-		*r = *r - (t * (*h));
++		if (!*h) serror(ERR_OVERFLOW);
++		else *r = graph_mod(*r, *h);
+ 		break;
+ 	case '^':
+ 		*r = pow(*r, *h);
+@@ -388,8 +378,10 @@
+ 
+ void unary(char op, double *r)
+ {
+-	if (op == '-')
+-		*r = -(*r);
++	if (op == '-') {
++		if (recording) emit('~');
++		else *r = -(*r);
++	}
+ }
+ 
+ double find_var(char *s)

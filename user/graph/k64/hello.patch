@@ -1,0 +1,37 @@
+--- hello.cpp
++++ hello.cpp
+@@ -1,15 +1,9 @@
+ double fu(double x)
+ {
+ 	int i;
+-	double res;
+ 
+-	
+-	if (funct)
+-	{
+-		set_exp(funct,x); 
+-		get_exp(&res);		// парсить для каждого значения х? да я с ума сошел.
+-		return res;
+-	}
++	if (used)
++		return evaluate(x);
+ 
+ 	if (point_count == 0)
+ 	{
+@@ -21,12 +15,15 @@
+ 	if (x >= points[(point_count-1) * 2])
+ 		return points[(point_count-1) * 2 + 1];
+ 
+-	for (i = 0; i < point_count; i++)
++	// The window samples from left to right. Reuse the last interval.
++	if (x < points[2 * point_index]) point_index = 0;
++	for (i = point_index; i + 1 < point_count; i++)
+ 	{
+ 		if ((x >= points[2 * i]) && (x < points[2 * (i + 1)]))
+ 			break;
+ 	}
+ 
++	point_index = i;
+ 	return (x - points[2 * i]) / (points[2 * (i + 1)] - points[2 * i])
+ 		* (points[2 * (i + 1) + 1] - points[2 * i + 1]) + points[2 * i + 1];
+ 

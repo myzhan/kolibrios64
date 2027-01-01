@@ -1,5 +1,5 @@
 sample_plot:
-        mov     dword [point_idx], 0
+        sub     rsp, 8
         xor     r12d, r12d
         lea     r13, [samples]
 .sample:
@@ -7,15 +7,9 @@ sample_plot:
         divsd   xmm0, [pixels_x]
         mulsd   xmm0, [xrange]
         addsd   xmm0, [xmin]
-        movsd   [sample_x], xmm0
-        cmp     dword [plot_kind], 2
-        jne     .points
-        call    evaluate
-        jc      .gap
-        jmp     .limit
-.points:
-        call    interpolate
-.limit:
+        ; graph_evaluate returns NaN on a domain error. UCOMISD
+        ; sets CF and ZF for unordered operands, making a gap.
+        call    graph_evaluate
         ucomisd xmm0, [ymin]
         jbe     .gap
         ucomisd xmm0, [ymax]
@@ -29,38 +23,7 @@ sample_plot:
         inc     r12d
         cmp     r12d, PLOT_R-PLOT_L+1
         jb      .sample
-        ret
-
-interpolate:
-        mov     ecx, [point_idx]
-        mov     eax, ecx
-        shl     eax, 4
-        lea     rdi, [points]
-        add     rdi, rax
-        ucomisd xmm0, [rdi]
-        jb      .edge
-.next:
-        lea     eax, [rcx+1]
-        cmp     eax, [num_points]
-        jae     .edge
-        ucomisd xmm0, [rdi+16]
-        jb      .between
-        add     rdi, 16
-        inc     ecx
-        mov     [point_idx], ecx
-        jmp     .next
-.edge:
-        movsd   xmm0, [rdi+8]
-        ret
-.between:
-        subsd   xmm0, [rdi]
-        movsd   xmm1, [rdi+16]
-        subsd   xmm1, [rdi]
-        divsd   xmm0, xmm1
-        movsd   xmm1, [rdi+24]
-        subsd   xmm1, [rdi+8]
-        mulsd   xmm0, xmm1
-        addsd   xmm0, [rdi+8]
+        add     rsp, 8
         ret
 
 x_pixel:
