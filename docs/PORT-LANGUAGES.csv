@@ -175,7 +175,7 @@ build/user-eyes/eyes.bin,programs/demos/eyes/eyes,ASM,ASM,user/eyes/eyes.asm,,/P
 build/user-fara/fara.bin,programs/games/fara/fara,C++,C++,user/fara/fara.asm,user/fara/core.inc user/kpack/decode.inc,/KOLIBRIOS/GAMES/FARA/FARA /PROGRAMS/FARA.BIN
 build/user-fasm/fasm.bin,programs/develop/fasm/1.73/fasm,ASM,includes C,user/fasm/fasm.asm,user/boxlib/library.inc user/fasm/ui.inc,/PROGRAMS/FASM.BIN /SYS/DEVELOP/FASM
 build/user-fastcall/fastcall.bin,,ASM,ASM,user/fastcall/fastcall.asm,,/KOLIBRIOS/DEVELOP/FAST_CALL_TEST/TEST /PROGRAMS/FASTCALL.BIN
-build/user-fb2read/fb2read.bin,programs/other/fb2reader/fb2read,Oberon-07,ASM,user/fb2read/fb2read.asm,,/PROGRAMS/FB2READ.BIN /SYS/FB2READ
+build/user-fb2read/fb2read.bin,programs/other/fb2reader/fb2read,Oberon-07,Oberon-07+ASM,user/fb2read/fb2read.asm,user/fb2read/reader.inc,/PROGRAMS/FB2READ.BIN /SYS/FB2READ
 build/user-fht4a/fht4a.bin,,ASM,ASM/C,user/fht4a/fht4a.asm,user/fht4a/core.inc,/PROGRAMS/FHT4A.BIN
 build/user-files/files.bin,programs/fs/opendial/opendial,ASM,includes C,user/files/files.asm,user/files/core.inc,/PROGRAMS/FILES.BIN /SYS/File Managers/OPENDIAL
 build/user-fillscr/fillscr.bin,programs/media/FillScr/fillscr,ASM,ASM,user/fillscr/fillscr.asm,,/PROGRAMS/FILLSCR.BIN /SYS/MEDIA/FILLSCR

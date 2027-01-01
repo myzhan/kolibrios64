@@ -3,6 +3,12 @@
 对照 KolibriOS `8d5545ae78b17a01ba5580f8ea35e7a8e899e357`，按安装入口和构建目标核查。
 后续移植沿用对应版本的源语言。先引入原版源码，用该语言的编译器和工具链构建 x86-64 代码，ABI、系统调用和平台差异单独适配。需要 fasm2 封装时保留生成脚本和高级语言源文件。尚不能编译的目标记为缺口，不能用其他语言的简化版结项。
 
+## 运行目标
+
+所有移植程序、独立驱动服务和运行库都以 KolibriOS64 的 x86-64 ABI 为目标。应用使用 `K64APP01`。ELF64 可重定位文件和静态库用于链接。系统不直接执行 Linux ELF 或原版 `MENUET01`。交叉工具本身编译为 x86-64，其其他目标格式的输出不计入已移植程序。
+
+[整盘检查](../tests/stage2-desktop/check-ventoy-image.py)遍历 FAT32，区分程序、服务、启动模板和链接输入。984 个应用路径对应 515 份不同内容，8 个独立驱动服务路径对应 7 份不同内容。按文件内容去重，额外的 FAT 短文件名不计入安装路径。此检查确认文件格式与入口布局，功能进度见[量化表](PORTING-SCORE.md)。
+
 ## 统计边界
 
 [安装产物清单](PORT-LANGUAGES.csv)有 1,074 条安装路径，按构建产物合并为 599 项，含 515 个应用、46 个动态模块、24 个静态库、4 个目标文件、7 个独立驱动和 3 个 BIOS 文件。
@@ -35,7 +41,7 @@
 |C++ 主体|10|10 项均调用 C++ 编译代码。系统 GRAPH 的窗口与绘图仍用汇编|
 |C 和 C++ 混合|1|DGen 用混合编译产物 core.dat|
 |C--|30|均引入生成代码。WEBVIEW、DL、MBLOCKS、SYSPANEL 有手写汇编参与|
-|Oberon-07|2|FB2READ 改写成汇编，CEDIT 部分改写|
+|Oberon-07|2|FB2READ 与 CEDIT 均使用编译后的 Oberon-07 代码，部分功能仍用汇编|
 |汇编构建|175|53 项引入 C 代码，另 2 项使用 C--。118 个应用确认由汇编构建，另有两个 BIOS 文件|
 |子模块|2|C-- 编译器已接入子模块原版 C++，K64 原生后端仍用 C。[KTERM 原版构建规则](../user/kterm/upstream/Tupfile.lua)用 FASM 汇编 kterm.asm，K64 入口调用 C 函数 kterm_main|
 
@@ -95,7 +101,7 @@
 
 |范围|上游和当前实现|
 |---|---|
-|完整汇编改写|原 `programs/other/fb2reader/SRC/FB2READ.ob07` 在 [FB2READ](../user/fb2read) 中用汇编实现解析、排版、链接和历史记录。原版 XML、Encoding、LISTS、tables 及适配的 ReadFile、Strings、Search 已用 OB07 在客机独立编译，尚未接入桌面入口|
+|部分改写|[FB2READ](../user/fb2read) 用原生 OB07 编译程序入口、字符映射、搜索、换行与位置查找。复用原版 Encoding 和 Search 中的过程，索引分配按 64 位布局适配。XML 解析、界面、字体、链接与历史记录仍有手写汇编。|
 |部分改写|[系统 GRAPH](../user/graph/k64/app.cpp) 用 C++ 编译原版解析器、数字转换和插值，窗口、文件读取和绘图仍用汇编。[CEDIT](../user/cedit) 从 Blocks.ob07 生成 blocks.inc，文档、编辑和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
 |编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 的原版 C++ 后端只生成旧目标格式，K64 原生模式仍用 C。XD Pascal 的三个命令入口均使用 Pascal 自举版，C 兼容前端单列为 `/PROGRAMS/XDPKC.BIN`。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
 |其他改语言实现|LRL 从 Pascal 转为 C--。UXN 从 Zig 转为 C。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
@@ -109,6 +115,8 @@
 
 ```sh
 python3 -B tools/audit-port-languages.py --upstream ../kolibrios
+python3 -B tests/stage2-desktop/check-ventoy-image.py --ramdisk build/fs-v1/disk-desktop.img
+python3 -B user/fb2read/generate.py --check --image build/user-fb2read/fb2read.bin
 python3 -B tools/check-original-c.py --upstream ../kolibrios --ramdisk build/fs-v1/disk-desktop.img
 ```
 
