@@ -32,14 +32,20 @@ term --exec /programs/ob07.bin /kolibrios/develop/oberon07/fb2/Book.ob07 kos64ex
 ```
 
 `Book.ob07` accepts one FB2 path and reports the number of immediate
-children of the FictionBook element. Six source modules come from
+children of the FictionBook element. Seven source modules come from
 `programs/other/fb2reader/SRC`. Encoding, LISTS, tables and XML are
-unchanged. The generator adapts ReadFile and Strings from the byte-exact
+unchanged. The generator adapts ReadFile, Strings and Search from the byte-exact
 copies in `upstream`. Run `python3 -B tools/gen-fb2-sdk.py --check --upstream ../kolibrios`
-to check all six. Omit `--check` to regenerate the two adapted modules.
+to check all seven. Omit `--check` to regenerate the three adapted modules.
 
 The K64 implementation uses the native heap and pointer-sized Vector
 entries, reads four bytes for the XML comment marker, and provides
 Oberon replacements for the two i386 text imports. SysUtils reports
-errors to the console. The GUI, layout, searching and history still
-need their original Oberon modules connected to K64.
+errors to the console. The GUI, layout, search highlighting
+and history still need their original Oberon modules connected to K64.
+
+Use `book /path/to/file.fb2 [--case] "search text"` to build the original
+text index and count matches in each body. The client prints up to eight
+UTF-8 byte offsets per body and a total count. Matches can overlap. The
+default case folding uses the upstream ASCII and Cyrillic tables. Use
+`--case` for an exact match.

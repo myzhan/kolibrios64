@@ -37,6 +37,8 @@
 
 ## 额外工具与共享入口
 
+* [IMGVIEW](../user/imgview/README.md) 已恢复原版 C++ 的图像绘制、裁剪、缩放与 BMP、PCX、TGA 类。目录、文件访问、窗口管理和内存使用 K64 的 C++ 适配层。八个上游文件逐字节保留。
+
 * [BINCLOCK](../user/bcc_lib/binclock.c) 对应上游 `programs/develop/libraries/newlib_example/main.c`，使用 KTCC 的图形程序入口。[RECLEVEL](../user/reclevel/reclevel.c) 是 K64 新增的 C 录音电平工具，使用 KTCC 的命令行入口。两者的 fasm2 启动段均进入 C 编译生成的 `kt_entry`。
 * [AR 和 RANLIB](../user/ar/README.md) 共用 ar.c 的 `tool_main`。[OBJCOPY 和 STRIP](../user/objcopy/README.md) 共用 objcopy.c 的 `object_main`。清单中的 `C (GNU)` 指上游 GNU binutils 参考源码。K64 使用适配自身文件格式的 C 实现，原发行版另附 binutils-kex 的二进制。
 * [CMD](../user/cmd/cmd.asm) 复用 Shell 的 C 解释器和汇编后端。[LISTPLAY](../user/listplay/listplay.asm) 调用 AC97SND 的 C 播放引擎。SKINCFG 和 SKINSEL 的界面用汇编实现，读取压缩皮肤时调用 [KPack 的 C 解码器](../user/kpack/decoder.c)。UNZ 的条件分支中也能追踪到 MINIUNZ 的 C 输入，但独立 UNZ 未启用该入口。
@@ -59,10 +61,10 @@
 
 |范围|上游和当前实现|
 |---|---|
-|完整汇编改写|原 `programs/other/fb2reader/SRC/FB2READ.ob07` 在 [FB2READ](../user/fb2read) 中用汇编实现解析、排版、链接和历史记录。原版 XML、Encoding、LISTS、tables 及两份适配源码已用 OB07 在客机独立编译，尚未接入桌面入口|
+|完整汇编改写|原 `programs/other/fb2reader/SRC/FB2READ.ob07` 在 [FB2READ](../user/fb2read) 中用汇编实现解析、排版、链接和历史记录。原版 XML、Encoding、LISTS、tables 及适配的 ReadFile、Strings、Search 已用 OB07 在客机独立编译，尚未接入桌面入口|
 |部分改写|[系统 GRAPH](../user/graph/k64/app.cpp) 用 C++ 编译原版解析器、数字转换和插值，窗口、文件读取和绘图仍用汇编。[CEDIT](../user/cedit) 从 Blocks.ob07 生成 blocks.inc，文档、编辑和绘制仍有汇编。[WEBVIEW](../user/webview) 的 HTML、样式、表格和绘制包含手写汇编|
 |编译器与工具|[C-- 编译器](../user/cmm_compiler/frontend.c) 的原版 C++ 后端只生成旧目标格式，K64 原生模式仍用 C。额外的 `/PROGRAMS/XDPK.BIN` 仍是 C 兼容前端。AS 和 LD 是 KTCC 的 C 驱动，只支持 GNU 参数子集|
-|其他改语言实现|BLOCKS、CUBETEXT、CUBELINE、LIFE2、IMGVIEW 从 C++ 转为 C。LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
+|其他改语言实现|BLOCKS、CUBETEXT、CUBELINE、LIFE2 从 C++ 转为 C。LRL 从 Pascal、SOLITAIRE 从 C++ 转为 C--。原汇编的 TASKBAR 和 RESHARE 现用 C--。反向引入 C 的目标可在清单筛选 `includes C`，其中 FASM 的前端和 KIV 的部分解码器属于局部改动|
 |驱动|原 `drivers/sensors/k10temp` 和 `drivers/sensors/coretmp/coretemp.c` 的对应功能在 [K10TEMP](../kernel/drivers/sensors/k10temp.inc) 和 [CoreTemp](../kernel/drivers/sensors/coretemp.inc) 中用汇编实现。后者编入内核。示例 test_drv 从 Oberon 改为汇编。ACPINFO 是快照诊断程序，与原 acpi.dll 驱动分开统计|
 
 原版 MARBLEMATCH3 的正式路径调用 [C 构建](../tools/gen-marble.py)，额外的 `/PROGRAMS/MARBLEMATCH3.BIN` 是 C-- 简化版。JUMPBUMP 的上游安装规则复制二进制，版本和 SDL 字串与 C 项目吻合，当前为 C-- 简化版，未能确认原件的精确源码。Knight、KosChess 也只有预编译包证据。PIG 的 C-- 简化版未安装，清单里的 PIGEX 是启动器。此类结果不能计为已完成同语言移植。
