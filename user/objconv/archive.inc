@@ -203,6 +203,53 @@ public:
     }
 };
 
+// Use the same relative member names as ar P, objcopy and Clink. Keep
+// exact spelling for symbol selection, including spaces and "./".
+static bool obj_member_name(const char *name,uint32 n) {
+    if (!n || n>255 || name[n-1]=='/') return false;
+    for (uint32 i=0;i<n;) {
+        uint32 begin=i;
+        while (i<n && name[i]!='/') {
+            if (uint8(name[i])<32 || name[i]==127 || name[i]=='\\' || name[i]==':') return false;
+            i++;
+        }
+        if (i==begin || name[i-1]==' ') return false;
+        if (name[i-1]=='.' && !(i<n && i==begin+1)) return false;
+        i++;
+    }
+    return true;
+}
+static const char *obj_leaf(const char *name) {
+    const char *leaf=name;
+    for (const char *p=name;*p;p++) if (*p=='/') leaf=p+1;
+    return leaf;
+}
+static const char *obj_member_extension(const char *name,int format) {
+    static char result[256];
+    if (!obj_member_name(name,strlen(name))) { err.submit(2510,name); return name; }
+    const char *leaf=obj_leaf(name), *stemEnd=leaf+strlen(leaf);
+    // A leading dot or a dot in a directory does not start a suffix.
+    for (const char *p=leaf+1;*p;p++) {
+        if (*p=='.') stemEnd=p;
+    }
+    const char *ext=format==FILETYPE_COFF?".obj":".o";
+    size_t length=stemEnd-name;
+    if (length+strlen(ext)>=sizeof result) {
+        err.submit(2510,name);
+        return name;
+    }
+    memcpy(result,name,length);
+    strcpy(result+length,ext);
+    return result;
+}
+// Match the complete stored name, but never let a directory supplied
+// by the archive redirect an extraction. Only -lx:name:target chooses
+// a different destination. Use this for both preflight and the write.
+static const char *obj_extract_target(const char *name) {
+    const char *target=cmd.ExtractTarget(name);
+    return target==name ? obj_leaf(name) : target;
+}
+
 // An import library can have dozens of members with the same DLL name.
 // Reject ambiguous extraction before opening even the first output.
 class ObjExtractNames {
@@ -210,15 +257,39 @@ class ObjExtractNames {
     CSList<Node> nodes;
     CMemoryBuffer strings;
     uint32 buckets[256]={};
-    static const char *key(const char *path) {
-        while (*path=='/' || (path[0]=='.' && path[1]=='/'))
-            path+=*path=='/'?1:2;
-        return path;
+    static bool key(const char *path,char *out) {
+        static char cwd[4096];
+        if (path[0]=='0' && path[1]==':') path+=2;
+        uint32 n=0;
+        if (*path!='/') {
+            if (!*cwd && OS(10,75,cwd,sizeof cwd,0)<0) return false;
+            n=strlen(cwd);
+            if (n && cwd[n-1]=='/') n--;
+            memcpy(out,cwd,n);
+        }
+        while (*path) {
+            if (*path=='/') { path++; continue; }
+            const char *p=path;
+            while (*path && *path!='/') path++;
+            uint32 len=path-p;
+            if (len==1 && *p=='.') continue;
+            if (len==2 && p[0]=='.' && p[1]=='.') {
+                if (!n) return false;
+                while (n && out[--n]!='/') {}
+            } else {
+                if (n+1+len>=4096 || !obj_member_name(p,len)) return false;
+                out[n++]='/';
+                memcpy(out+n,p,len);
+                n+=len;
+            }
+        }
+        out[n]=0;
+        return n!=0;
     }
 public:
-    bool accept(const char *name) {
-        name=key(name);
-        if (!*name || !strcasecmp(key(cmd.InputFile),name)) return false;
+    bool accept(const char *target) {
+        static char source[4096],name[4096];
+        if (!key(target,name) || !key(cmd.InputFile,source) || !strcasecmp(source,name)) return false;
         uint32 hash=0;
         for (const char *p=name;*p;p++) hash=hash*33+(uint8(*p)|32);
         uint32 &first=buckets[hash&255];
@@ -232,7 +303,7 @@ public:
 };
 
 class ObjArchive {
-    enum Kind { object, names, linker, linker64, bsd };
+    enum Kind { object, names, linker, linker64, bsd, bsd64 };
     const char *data;
     uint32 size,offset,longStart,longSize;
     struct Entry {
@@ -251,6 +322,23 @@ class ObjArchive {
         }
         if (!i) return false;
         for (;i<len;i++) if (s[i]!=' ') return false;
+        return true;
+    }
+
+    bool nameTable() {
+        const char *p=data+longStart;
+        char end='\n';
+        for (uint32 i=0;i<longSize && p[i]!='\n';i++)
+            if (!p[i]) { end=0; break; }
+        for (uint32 i=0;i<longSize;) {
+            // Some writers include a final alignment byte in //.
+            if (i+1==longSize && (p[i]==end || p[i]=='\n')) { longSize=i; break; }
+            uint32 start=i;
+            while (i<longSize && p[i]!=end) i++;
+            if (i==longSize || i==start || (end && p[i-1]!='/') ||
+                !obj_member_name(p+start,i-start-(end!=0))) return false;
+            i++;
+        }
         return true;
     }
 
@@ -273,7 +361,7 @@ class ObjArchive {
             longStart=e.start;
             longSize=e.bytes;
             e.kind=names;
-            return true;
+            return nameTable();
         }
         if (len==1 && *h=='/') { e.kind=linker; return true; }
         if (len==7 && !strncmp(h,"/SYM64/",7)) { e.kind=linker64; return true; }
@@ -297,22 +385,14 @@ class ObjArchive {
             e.bytes-=len;
             while (len && !p[len-1]) --len;
         } else if (p[len-1]=='/') --len;
-        if (!len || len>MAXFILENAMELENGTH || memchr(p,0,len)) return false;
-        if ((len==9 && !strncmp(p,"__.SYMDEF",9)) ||
+        if (!obj_member_name(p,len)) return false;
+        if (*h!='/' && ((len==9 && !strncmp(p,"__.SYMDEF",9)) ||
             (len==16 && !strncmp(p,"__.SYMDEF SORTED",16)) ||
             (len==12 && !strncmp(p,"__.SYMDEF_64",12)) ||
-            (len==19 && !strncmp(p,"__.SYMDEF_64 SORTED",19))) {
-            e.kind=bsd;
+            (len==19 && !strncmp(p,"__.SYMDEF_64 SORTED",19)))) {
+            e.kind=len==12 || len==19 ? bsd64 : bsd;
             return true;
         }
-        uint32 base=0;
-        for (uint32 i=0;i<len;i++) {
-            if (uint8(p[i])<32) return false;
-            if (p[i]=='/' || p[i]=='\\' || p[i]==':') base=i+1;
-        }
-        p+=base;
-        len-=base;
-        if (!len || (len<=2 && p[0]=='.' && (len==1 || p[1]=='.'))) return false;
         memcpy(e.label,p,len);
         e.label[len]=0;
         e.kind=object;
@@ -331,7 +411,44 @@ class ObjArchive {
         return true;
     }
 
+    static bool owner(CSList<uint32> &members,uint32 at) {
+        uint32 lo=0,hi=members.GetNumEntries();
+        while (lo<hi) {
+            uint32 mid=(lo+hi)/2;
+            if (members[mid]<at) lo=mid+1;
+            else hi=mid;
+        }
+        return lo<members.GetNumEntries() && members[lo]==at;
+    }
+
+    // BSD ranlib pairs hold a string-table position and a member
+    // header offset. Accept either writer byte order, including 64-bit
+    // entries, but never discard a nonzero high half.
+    bool bsdIndex(const Entry &e,CSList<uint32> &members,bool little) {
+        const char *p=data+e.start;
+        uint32 w=e.kind==bsd64?8:4;
+        auto word=[&](const char *q)->uint32 {
+            if (little) return w==8 && obj_dword(q+4)?~0u:obj_dword(q);
+            return w==8 && obj_dword(q)?~0u:EndianChange(obj_dword(q+w-4));
+        };
+        if (e.bytes<2*w) return false;
+        uint32 bytes=word(p);
+        if (bytes>e.bytes-2*w || bytes%(2*w)) return false;
+        uint32 len=word(p+w+bytes),space=e.bytes-2*w-bytes;
+        const char *table=p+2*w+bytes;
+        if (len>space || space-len>7 || (len && table[len-1])) return false;
+        for (uint32 i=len;i<space;i++) if (table[i]) return false;
+        for (uint32 i=0;i<bytes;i+=2*w) {
+            uint32 at=word(p+w+i);
+            if (at>=len || !table[at] || (at && table[at-1]) ||
+                !owner(members,word(p+2*w+i))) return false;
+        }
+        return true;
+    }
+
     bool checkIndex(const Entry &e,CSList<uint32> &members,bool second) {
+        if (e.kind==bsd || e.kind==bsd64)
+            return bsdIndex(e,members,true) || bsdIndex(e,members,false);
         const char *p=data+e.start;
         uint32 width=e.kind==linker64?8:4;
         if (e.bytes<width) return false;
@@ -359,13 +476,7 @@ class ObjArchive {
         for (uint32 i=0;i<count;i++,p+=width) {
             if (width==8 && obj_dword(p)) return false;
             uint32 at=EndianChange(obj_dword(p+width-4));
-            uint32 lo=0,hi=members.GetNumEntries();
-            while (lo<hi) {
-                uint32 mid=(lo+hi)/2;
-                if (members[mid]<at) lo=mid+1;
-                else hi=mid;
-            }
-            if (lo==members.GetNumEntries() || members[lo]!=at) return false;
+            if (!owner(members,at)) return false;
         }
         return strings(p,e.bytes-width*(count+1),count);
     }
@@ -398,7 +509,11 @@ public:
                 if (ObjImport::matches(data+e.start,e.bytes) &&
                     !item.read(data+e.start,e.bytes)) return false;
                 members.Push(at);
-            } else if (e.kind==linker || e.kind==linker64) {
+            } else if (e.kind==names) {
+                if (members.GetNumEntries() || (num && (directories[0].kind==bsd ||
+                    directories[0].kind==bsd64))) return false;
+            } else {
+                if (longStart || members.GetNumEntries()) return false;
                 if (num && (num==2 || e.kind!=linker || directories[0].kind!=linker)) return false;
                 directories[num++]=e;
             }
@@ -436,7 +551,6 @@ public:
                 dest->Push(data+e.start,e.bytes);
             }
             strcpy(name,e.label);
-            if (cmd.MemberType) CLibrary::StripMemberName(name);
             return name;
         }
         at=0;

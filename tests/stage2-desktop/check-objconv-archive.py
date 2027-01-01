@@ -19,6 +19,9 @@ clink = wide['legacy']['clink']
 # dependent so the KTCC link also exercises a backward archive reference.
 LONG = 'a_very_long_defined_data'
 DEFS = {'source', 'absolute', 'common', 'realabs', 'realcom'}
+NATIVE = '!/KOLIBRIOS/DEVELOP/UTILS/OBJCONV '
+PATHS = ['a/unit.obj', './b/sub dir/unit.obj', 'shadow/unit.obj']
+LIMIT = 'p/'+'x'*249+'.obj'
 
 
 def bridge():
@@ -74,8 +77,108 @@ def windows(data):
     assert len(names)==n+1 and names[-1]==b''
     files = list(records.values())
     pairs = [(name.decode(), files[i-1][0]) for name, i in zip(names[:-1], owners, strict=True)]
-    assert pairs==sorted(unsorted)
+    assert pairs==sorted(unsorted, key=lambda pair: pair[0])
     return files, pairs
+
+
+def bsd(owner_delta=0, order='>'):
+    # The ranlib offset points to the member header, before the padded
+    # inline name. Its string table includes alignment bytes.
+    name = b'__.SYMDEF_64 SORTED\0'
+    inline = b'folder/'+LONG.encode()+b'.obj\0\0'
+    pos = 8+60+len(name)+40
+    table = struct.pack(order+'QQQQ8s', 16, 0, pos+owner_delta, 8, b'bridge')
+    return (MAGIC+member('#1/'+str(len(name)), name+table)
+            +member('#1/'+str(len(inline)), inline+bridge()))
+
+
+def paths(inputs, cases):
+    # Aligned, no-argument AMD64 functions are suitable for both ABIs.
+    # The first provider references an earlier member, while the second
+    # definition is dormant. A wrong index changes the final machine code.
+    def obj(name, ref=None, value=42):
+        sym = clink['SYM']
+        symbols = [sym.pack(name, 0, 1, 32, 2, 0)]
+        if ref:
+            symbols.append(sym.pack(ref, 0, 0, 32, 2, 0))
+            code = b'\xe8'+bytes(4)+b'\xc3'
+        else:
+            code = b'\xb8'+struct.pack('<I', value)+b'\xc3'
+        return clink['standard'](code.ljust(16, b'\x90'), symbols, [(1, 1, 4)] if ref else [],
+                                 b'.text', clink['CODE'])
+
+    leaf, need = obj(b'leaf'), obj(b'need', b'leaf')
+    a, b, c = PATHS
+    inputs.update({
+        a: leaf, b[2:]: need, c: obj(b'need', value=0), 'unit.obj': b'untouched',
+        'root.obj': obj(b'start', b'need'),
+        'caller.c': b'extern int need(void); int main(void){return need();}',
+        'repeat.lib': MAGIC+member('dup/x.obj/', leaf)+member('dup/x.obj/', need),
+        'dotted.lib': MAGIC+member('v1.2/x.y.obj/', leaf)+member('v1.2/query/', need),
+        'limit.lib': MAGIC+member('//', LIMIT.encode()+b'/\n\n')+member('/0', leaf),
+        'bsdle.lib': bsd(order='<'),
+    })
+    link = '!/SYS/DEVELOP/CLINK -v --no-undefined /root.obj '
+    cases.extend([
+        (f'!/SYS/DEVELOP/AR rPc /chain.lib {a} "{b}" {c}', 0),
+        ('!/SYS/DEVELOP/OBJCOPY --redefine-sym leaf=base /chain.lib /path.lib', 0),
+        (NATIVE+'-felf64 /path.lib /path.a', 0),
+        (NATIVE+'-fcoff64 /path.a /round.lib', 0),
+        (NATIVE+'-felf64 /round.lib /back.a', 0),
+        ('/caller.c /back.a -o /caller.bin', 0),
+        (link+'/round.lib -o /merged.obj', 0),
+        (NATIVE+'-dh /round.lib', 0),
+        (NATIVE+f'"-lx:{b}:/selected.obj" /round.lib', 0),
+        (NATIVE+f'-ld:{c} /round.lib /less.lib', 0),
+        (NATIVE+'-la:/root.obj:new/root.obj /less.lib /added.lib', 0),
+        (NATIVE+'-lx /round.lib', None),
+        (NATIVE+'-lx:a/unit.obj:/some/../ROUND.LIB /round.lib', None),
+        (NATIVE+'-lx:a/unit.obj:/guard.a -lx:shadow/unit.obj:/./GUARD.A /round.lib', None),
+        (NATIVE+'-felf64 /repeat.lib /rep.a', 0),
+        (NATIVE+'-fcoff64 /rep.a /rep.lib', 0),
+        (link+'/rep.lib -o /twice.obj', 0),
+        (NATIVE+'-felf64 /dotted.lib /dotted.a', 0),
+        (NATIVE+'-lx:v1.2/query /dotted.lib', 0),
+        (NATIVE+'-felf64 /limit.lib /limit.a', 0),
+        (NATIVE+'-fcoff64 /limit.a /long.lib', 0),
+        (NATIVE+'-felf64 /bsdle.lib /bsdle.a', 0),
+        (NATIVE+'-la:/root.obj:../invalid.obj /less.lib /guard.a', None),
+    ])
+
+
+def verify_paths(work, read, llvm, logs):
+    for path in ('/path.a', '/round.lib', '/back.a'):
+        data = read(path)
+        coff = path.endswith('.lib')
+        files, pairs = (windows if coff else archive['inspect'])(data)
+        names = PATHS if coff else [f[:-2] for f in PATHS]
+        assert [f for f, _ in files] == names
+        assert pairs == list(zip(['base', 'need', 'need'], names))
+        if coff:
+            assert read('/selected.obj') == files[1][1]
+            assert all(('Member '+n).encode() in logs[NATIVE+'-dh /round.lib'] for n in names)
+            assert (PATHS[1]+' and '+PATHS[2]).encode() in logs[NATIVE+'-fcoff64 /path.a /round.lib']
+        if llvm:
+            out = work/path[1:]
+            out.write_bytes(data)
+            assert subprocess.check_output([llvm/'llvm-ar', 't', out]).decode().splitlines() == names
+            armap = subprocess.check_output([llvm/'llvm-nm', '--print-armap', out])
+            for sym, name in pairs:
+                assert f'{sym} in {name}'.encode() in armap
+    for path, expected in (('/less.lib', PATHS[:2]), ('/added.lib', PATHS[:2]+['new/root.obj']),
+                           ('/rep.lib', ['dup/x.obj']*2)):
+        files, _ = windows(read(path))
+        assert [name for name, _ in files] == expected
+    assert read('/caller.bin').startswith(b'K64APP01')
+    assert b'member v1.2/query to file query\n' in logs[NATIVE+'-lx:v1.2/query /dotted.lib']
+    assert windows(read('/long.lib'))[1] == [('leaf', LIMIT)]
+    assert read('/unit.obj') == b'untouched' and read('/query') == read('/b/sub dir/unit.obj')
+    for path, names in (('/rep.a', ['dup/x.o']*2), ('/dotted.a', ['v1.2/x.y.o', 'v1.2/query.o'])):
+        files, _ = archive['inspect'](read(path))
+        assert [n for n, _ in files] == names
+    if llvm and (llvm/'lld-link').is_file():
+        clink['compare_text'](work, read, ('merged', 'twice'), llvm/'lld-link')
+    print('PASS AR P, OBJCOPY, ELF64/COFF archive round trips, KTCC and CLINK, exact member editing')
 
 
 def broken():
@@ -92,6 +195,16 @@ def broken():
     yield MAGIC+member('//', b'bad_name.obj')+member('/0', obj)
     yield MAGIC+member('//', b'one.obj/\n')+member('/1', obj)
     yield MAGIC+member('#1/999', obj)
+    yield bsd(owner_delta=1)
+    yield bsd(owner_delta=1 << 32, order='<')
+    for name in (b'/absolute', b'a//b', b'a/../b', b'a/.', b'k:/x', b'a\\b', b'a/\x7f',
+                 b'./hidden./a', b'bad /file', b'a/' + b'x'*254):
+        yield MAGIC+member('#1/'+str(len(name)), name+obj)
+    # Unused names and offsets into padding must also be rejected.
+    yield MAGIC+member('//', b'ok/a/\n../bad/\n')+member('/0', obj)
+    yield MAGIC+member('//', b'ok/a/\n\n')+member('/6', obj)
+    # The input name fits but the .o suffix would exceed the 255 byte limit.
+    yield MAGIC+member('//', b'a/'+b'x'*253+b'/\n')+member('/0', obj)
     yield MAGIC+member('/', struct.pack('>II', 1, 9)+b'code\0')+record
     # The second linker member names a nonexistent member number.
     first = member('/', struct.pack('>I', 0))
@@ -106,9 +219,10 @@ def verify(work, read, llvm, source):
     files, pairs = windows(read('/direct.lib'))
     assert files==[(LONG+'.obj', source), ('bridge.obj', bridge())]
     assert pairs==sorted([(k, LONG+'.obj') for k in DEFS|{'linkptr'}]+[('bridge', 'bridge.obj')])
-    for name in ('map64', 'bsd'):
+    for name in ('map64', 'bsd', 'bsdle'):
         files, pairs = archive['inspect'](read('/'+name+'.a'))
-        assert len(files)==1 and pairs==[('bridge', LONG+'.o')]
+        prefix = '' if name=='map64' else 'folder/'
+        assert len(files)==1 and pairs==[('bridge', prefix+LONG+'.o')]
     for name in ('lib/libone.a', 'two.lib', 'lib/libthree.a'):
         data = read('/'+name)
         coff = name.endswith('lib')
@@ -142,15 +256,17 @@ def check(work, bin_dir, require):
         raise RuntimeError('LLVM tools not found')
     manifest = fixture_manifest(suite['builder'], ROOT/'user/desktop-manifest.json')
     extra = {'/PROGRAMS/OBJCONV.BIN': manifest['/PROGRAMS/OBJCONV.BIN']}
+    for path in ('/KOLIBRIOS/DEVELOP/UTILS/OBJCONV', '/SYS/DEVELOP/AR',
+                 '/SYS/DEVELOP/OBJCOPY', '/SYS/DEVELOP/CLINK'):
+        extra[path] = manifest[path]
     source = wide['synthetic'](65537)
     label = (LONG+'.obj').encode()
     longtable = member('//', label+b'/\n')
     address = 8+60+24+len(longtable)
     directory = member('/SYM64/', struct.pack('>QQ', 1, address)+b'bridge\0\0')
-    inline = b'folder/'+label+b'\0\0'
     inputs = {LONG+'.obj': source, 'bridge.obj': bridge(), 'guard.a': b'original',
               'map64.lib': MAGIC+directory+longtable+member('/0', bridge()),
-              'bsd.lib': MAGIC+member('#1/'+str(len(inline)), inline+bridge()),
+              'bsd.lib': bsd(),
               'main.c': b'extern long long *bridge; int main(void){return *bridge;}'}
     cases = [
         (CONV+f'-fcoff64 -lib /direct.lib /{LONG}.obj /bridge.obj', 0),
@@ -162,22 +278,24 @@ def check(work, bin_dir, require):
         (CONV+'-felf64 /map64.lib /map64.a', 0),
         (CONV+'-felf64 /bsd.lib /bsd.a', 0),
     ]
+    paths(inputs, cases)
     for i, bad in enumerate(broken()):
         inputs[f'bad{i}.lib'] = bad
         cases.append((CONV+f'-felf64 /bad{i}.lib /guard.a', None))
-    for name, data in inputs.items():
-        path = work/name
+    for i, (name, data) in enumerate(inputs.items()):
+        path = work/f'source-{i}'
         path.write_bytes(data)
         extra['/'+name] = path
-    extra['/LIB/KEEP'] = work/'guard.a'
+    extra['/LIB/KEEP'] = extra['/guard.a']
     results = suite['run_batch'](work, bin_dir, extra, [cmd for cmd, _ in cases], memory=512, disk_mib=96)
     for (cmd, expected), (status, log) in zip(cases, results, strict=True):
         ok = status and b'Error ' in log if expected is None else status==expected
         assert ok, (cmd, status, log[:400])
     read = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True).read
     assert read('/guard.a')==b'original' and read('/'+LONG+'.obj')==source
+    verify_paths(work, read, llvm, {cmd: log for (cmd, _), (_, log) in zip(cases, results, strict=True)})
     print('PASS Objconv LIB to GNU ar to LIB to GNU ar, KTCC lazy cross-member links and execution')
-    print(f'PASS {sum(expected is None for _, expected in cases)} bad archives rejected without replacing output')
+    print(f'PASS {sum(expected is None for _, expected in cases)} invalid archives and operations rejected without replacing output')
     verify(work, read, llvm, source)
 
 

@@ -80,6 +80,7 @@ def library(text):
     i = text.index('void CLibrary::StripMemberNamesUNIX()')
     j = text.index('void CLibrary::Dump()', i)
     preflight = replace_once(text[i:j], '    // Loop through input library', '    ObjExtractNames targets;')
+    preflight = replace_once(preflight, '        StripMemberName(MemberName1);', '')
     preflight = replace_once(preflight, 'if (MemberBuffer.Get<uint32>(0) == 0xFFFF0000)', '''
         bool isImport=ObjImport::matches(MemberBuffer);
         bool selected=cmd.LibraryOptions==CMDL_LIBRARY_EXTRACTMEM;
@@ -87,13 +88,35 @@ def library(text):
             (!isImport || (!selected && !cmd.DumpOptions && cmd.OutputType!=FILETYPE_COFF &&
                          cmd.OutputType!=FILETYPE_LIBRARY)))''')
     preflight = replace_once(preflight, '        // Check word size', '''
-        const char *target=cmd.ExtractTarget(MemberName1);
+        const char *target=obj_extract_target(MemberName1);
         if (target && !targets.accept(target)) { err.submit(2017,target); return; }
         if (isImport) MemberBuffer.GetFileType();
         if (isImport && target && cmd.OutputType!=FILETYPE_COFF &&
             cmd.OutputType!=FILETYPE_LIBRARY) { err.submit(2507,cmd.InputFile); return; }
         // Check word size''')
     text = text[:i] + preflight + text[j:]
+    text = replace_once(text, '                    if (MemberBuffer.OutputFileName == 0) {', '''
+                    if (FileType==FILETYPE_LIBRARY) {
+                        MemberBuffer.OutputFileName=obj_extract_target(MemberName1);
+                        if (!MemberBuffer.OutputFileName) { err.submit(2500); return; }
+                    } else if (MemberBuffer.OutputFileName == 0) {''')
+    # The upstream filename helper also sees dots in directory names and
+    # truncates long stems. Use a checked suffix change for ar members.
+    text = replace_once(text, '''if (MemberBuffer.OutputFileName == 0 || FileType1 != FileType0) {
+                    MemberBuffer.OutputFileName = MemberBuffer.SetFileNameExtension(MemberBuffer.FileName);''',
+                        '''if (MemberBuffer.OutputFileName == 0 || FileType1 != FileType0) {
+                    if (cmd.OutputType==FILETYPE_COFF || cmd.OutputType==FILETYPE_ELF)
+                        MemberBuffer.OutputFileName=obj_member_extension(
+                            MemberName2?MemberName2:MemberName1,cmd.OutputType);
+                    else MemberBuffer.OutputFileName=MemberBuffer.SetFileNameExtension(MemberBuffer.FileName);''')
+    text = replace_once(text, 'name = StripMemberName((char*)(member->OutputFileName));', '''
+        name=(char*)member->OutputFileName;
+        if (cmd.OutputType==FILETYPE_COFF || cmd.OutputType==FILETYPE_ELF) {
+            if (!obj_member_name(name,strlen(name))) { err.submit(2510,name); return; }
+        } else name=StripMemberName(name);''')
+    # A slash in a short header is an end marker to GNU and LLVM tools.
+    text = replace_once(text, 'if (NameLength < 16) {',
+                        "if (NameLength < 16 && !strchr(name,'/')) {")
     text = replace_once(text, '    if (GetDataSize()) FixNames();', '''    if (GetDataSize()) FixNames();
     ObjImportPlan imports;
     if (!err.Number() && FileType==FILETYPE_LIBRARY && cmd.OutputType==FILETYPE_COFF &&
@@ -117,8 +140,25 @@ def library(text):
                         '''    if (nlen<0) nlen=len;
     // Remove any spaces or other illegal characters
     for (i = 0; i < nlen;''')
-    text = replace_once(text, 'if (NameIndex < LongNamesSize)',
-                        'if (NameIndex < LongNamesBuffer.GetDataSize())')
+    # Shell sort is unstable. Keep the same provider order in the
+    # Windows sorted index as in the first, unsorted linker member.
+    text = replace_once(text, 'j >= 0 && strcmp(strkey, StringBuffer.Buf() + Table[j].String) < 0; j -= gap) {',
+                        '''j >= 0; j -= gap) {
+                int order=strcmp(strkey,StringBuffer.Buf()+Table[j].String);
+                if (order>0 || (!order && key.Member>=Table[j].Member)) break;''')
+    # A GNU name ends in "/\\n". GetModuleName must return a terminated
+    # copy before the duplicate-symbol warning grows LongNamesBuffer.
+    text = replace_once(text, '''if (NameIndex < LongNamesSize) {
+                    return LongNamesBuffer.Buf() + NameIndex;''', r'''if (NameIndex < LongNamesBuffer.GetDataSize()) {
+                    static char label[256];
+                    const char *p=LongNamesBuffer.Buf()+NameIndex;
+                    uint32 left=LongNamesBuffer.GetDataSize()-NameIndex, n=0;
+                    while (n<left && p[n] && p[n]!='\n') n++;
+                    if (n && n<left && p[n]=='\n' && p[n-1]=='/') n--;
+                    if (n>=sizeof label) return "?";
+                    memcpy(label,p,n);
+                    label[n]=0;
+                    return label;''')
     return text
 
 
@@ -126,8 +166,16 @@ def patch_unit(name, text):
     if name == 'error.cpp':
         return replace_once(text, '   {2600, 2,', '''   {2508, 2, "Cannot preserve COFF import or reference while renaming %s"},
    {2509, 2, "COFF import name conflicts with another definition: %s"},
+   {2510, 2, "Invalid or overlong archive member name: %s"},
    {2600, 2,''')
     if name == 'cmdline.cpp':
+        # -lib defaults to basenames of disk files. An explicit
+        # -la:file:member instead names an entry inside the archive.
+        text = replace_once(text, 'CLibrary::StripMemberName(Sym.Name1);',
+                            '''if (membername==filename) CLibrary::StripMemberName(Sym.Name1);
+    else if (!obj_member_name(Sym.Name1,strlen(Sym.Name1))) {
+        err.submit(2510,Sym.Name1); return;
+    }''')
         # A suffix rule can be longer than an unrelated short member name.
         return replace_once(text, '== SYMA_CHANGE_SUFFIX && strcmp(oldname+onlen-n1len,',
                             '== SYMA_CHANGE_SUFFIX && onlen>=n1len && strcmp(oldname+onlen-n1len,')

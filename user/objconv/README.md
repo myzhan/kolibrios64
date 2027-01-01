@@ -77,12 +77,37 @@ indices after conversion. GNU archives get a big-endian directory.
 Windows libraries also get the sorted little-endian directory. The
 reader understands GNU 32- and 64-bit directories, Windows linker members,
 GNU and Windows long names, and BSD inline names. Directory offsets and
-member boundaries are checked before conversion. BSD symbol maps are
-skipped and rebuilt in the target format. Thin archives and nested
-archives are outside this conversion path. The original
-member-name normalization strips directories and replaces spaces in the
-stem. The archive test checks long names, both Windows indices and a
-KTCC client whose reference requires loading an earlier archive member.
+member boundaries are checked before conversion, including either byte
+order of BSD ranlib maps. Thin and nested archives are unsupported.
+
+ELF64 and AMD64 COFF conversion preserves relative member paths from
+`ar P`, including spaces, leading `./` and repeated basenames. Only the
+last filename suffix changes. Paths use the long-name table even if
+they fit in the header. The first and sorted Windows indices keep
+duplicate definitions in the original member order.
+
+```
+ar rPc /chain.lib a/unit.obj b/unit.obj
+objconv -felf64 /chain.lib /chain.a
+objconv -fcoff64 /chain.a /round.lib
+objconv -lx:b/unit.obj:/selected.obj /round.lib
+objconv -ld:a/unit.obj /round.lib /smaller.lib
+objconv -la:/extra.obj:new/unit.obj /smaller.lib /added.lib
+```
+
+Use the full stored name when selecting a member. Extraction defaults
+to the basename in the current directory. Only an explicit destination
+can select another directory. Conflicting extraction targets, including
+aliases of the input archive, fail before writing. The `-lib` command
+still adds input files by basename. The explicit `-ls` option requests
+short names. Member names are limited to 255 bytes. Absolute paths,
+parent or empty components, trailing dots or spaces (except intermediate
+`.`), backslashes, colons and control bytes are rejected.
+
+The archive test checks long names, both Windows indices and a KTCC
+client whose reference requires loading an earlier archive member.
+It also passes converted libraries to Clink and compares the resulting
+AMD64 code with a direct link using LLVM's `lld-link` when available.
 
 Windows libraries can contain short COFF imports alongside ordinary
 objects and BigObj v2. Use `-dh` to list member exports and the DLL,
