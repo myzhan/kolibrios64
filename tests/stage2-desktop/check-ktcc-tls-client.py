@@ -47,29 +47,30 @@ def run(work, bin_dir, server):
     extra = {p:files[p] for p in (SDK+'LIB/LIBMBEDTLS.A', SDK+'LIB/LIBNETWORK.A',
                                  '/LIB/NETWORK.K64')}
     extra.update({'/CA.PEM':work/'ca.pem','/OTHER.PEM':work/'other/ca.pem', '/TLS.C':files[SDK+'MBEDTLS/SSL_CLIENT1.C'],
-                  '/SSL.BIN':files[SDK+'MBEDTLS/SSL_CLIENT1.BIN']})
+                  '/TRUST/LOCAL CA.PEM':work/'ca.pem', '/SSL.BIN':files[SDK+'MBEDTLS/SSL_CLIENT1.BIN']})
     commands = ['-Werror -c /tls.c -o /tls.o',
                 '/tls.o -lmbedtls -lnetwork -o /client.bin',
                 f'!/ssl.bin /ca.pem 10.0.2.2 /hello%20world {port}',
                 '!/client.bin', f'!/ssl.bin /missing.pem 10.0.2.2 /absent {port}',
                 '!/client.bin /ca.pem 10.0.2.2 /bad 70000',
-                f'!/client.bin /other.pem 10.0.2.2 /untrusted {port}']
-    streams = [b'', b'', b'', f'10.0.2.2\n/input\n{port}\n'.encode(), b'', b'', b'']
+                f'!/client.bin /other.pem 10.0.2.2 /untrusted {port}',
+                f'!/client.bin /trust 10.0.2.2 /directory {port}']
+    streams = [b'', b'', b'', f'10.0.2.2\n/input\n{port}\n'.encode(), b'', b'', b'', b'']
     results = suite['run_batch'](work,bin_dir,extra,commands,cpu='qemu64,+popcnt,+rdrand',
                                  memory=256, network=True, stdin=streams)
-    for cmd,(rc,out),expected in zip(commands,results,[0,0,0,0,1,1,1],strict=True):
+    for cmd,(rc,out),expected in zip(commands,results,[0,0,0,0,1,1,1,0],strict=True):
         print(cmd,rc,out[-160:],flush=True)
         assert rc == expected, (cmd,rc,out[-1100:])
     fs = suite['fat']['Fat32']((work/'disk.img').read_bytes(),long_names=True)
     assert fs.read('/CLIENT.BIN') == fs.read('/SSL.BIN')
-    for rc,out in results[2:4]:
+    for rc,out in results[2:4]+results[7:]:
         assert BODY in out and b'HTTP/1.0 200 OK' in out, out[-512:]
         assert b'Verifying peer X.509 certificate... ok' in out
     assert b'failed to load CA file /missing.pem' in results[4][1]
     assert b'Invalid host, path or port' in results[5][1]
     assert b'mbedtls_ssl_handshake returned' in results[6][1] and b'HTTP/1.0' not in results[6][1]
     assert server.requests == [(path,f'10.0.2.2:{port}','close','TLSv1.2')
-                               for path in ('/hello%20world','/input')], server.requests
+                               for path in ('/hello%20world','/input','/directory')], server.requests
     print('PASS KTCC ssl_client1 native and guest builds, local verified TLS, binary HTTP and prompts')
 
 

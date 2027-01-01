@@ -20,9 +20,10 @@
  *
  *  This file is part of mbed TLS (https://tls.mbed.org)
  */
-/* K64 uses the native static SDK and a caller-supplied PEM trust file.
+/* K64 uses the native static SDK and a caller-supplied CA file or directory.
  * Run ssl_client1 [ca.pem [host /path port]] or enter the three prompts. */
 #include <mbedtls/platform.h>
+#include <sys/stat.h>
 #include "mbedtls/net_sockets.h"
 #include "mbedtls/debug.h"
 #include "mbedtls/ssl.h"
@@ -46,23 +47,13 @@ static char get_request[STDIO_MAX_MEM];
 
 static int load_ca(mbedtls_x509_crt *ca, const char *path)
 {
-    int result = MBEDTLS_ERR_X509_FILE_IO_ERROR;
-    FILE *f = fopen(path, "rb");
-    if (!f) return result;
-    if (fseek(f, 0, SEEK_END) == 0) {
-        long size = ftell(f);
-        if (size > 0 && size <= 4*1024*1024 && fseek(f, 0, SEEK_SET) == 0) {
-            unsigned char *pem = malloc(size + 1);
-            if (!pem) result = MBEDTLS_ERR_X509_ALLOC_FAILED;
-            else if (fread(pem, 1, size, f) == (size_t)size) {
-                pem[size] = 0;
-                result = mbedtls_x509_crt_parse(ca, pem, size + 1);
-            }
-            free(pem);
-        }
-    }
-    fclose(f);
-    return result;
+    struct stat info;
+    if (stat(path, &info) != 0) return MBEDTLS_ERR_X509_FILE_IO_ERROR;
+    if (S_ISDIR(info.st_mode))
+        return mbedtls_x509_crt_parse_path(ca, path);
+    if (!S_ISREG(info.st_mode) || info.st_size <= 0 || info.st_size > 4*1024*1024)
+        return MBEDTLS_ERR_X509_FILE_IO_ERROR;
+    return mbedtls_x509_crt_parse_file(ca, path);
 }
 
 static void my_debug( void *ctx, int level,
@@ -158,7 +149,7 @@ int main( int argc, char **argv )
     //fflush( stdout );
 
     ret = load_ca(&cacert, ca_path);
-    if( ret != 0 )
+    if( ret != 0 || !cacert.raw.p )
     {
         mbedtls_printf(" failed to load CA file %s\n", ca_path);
         goto exit;

@@ -19,6 +19,11 @@ def adapt(upstream,stage):
     shutil.copytree(upstream/'include/mbedtls',headers)
     config=headers/'config.h'
     text=config.read_text()
+    # K64 exposes POSIX directory streams and 64-bit seek, stat and file IO.
+    # Enable the original file APIs and use the SDK path limit in directory scans.
+    assert text.count('//#define MBEDTLS_FS_IO\n')==1
+    text=text.replace('//#define MBEDTLS_FS_IO\n',
+                      '#define MBEDTLS_FS_IO\n#define MBEDTLS_X509_MAX_FILE_PATH_LEN 4096\n')
     # Portable C paths, with the same MPI limb ABI for library and clients.
     for key in ['HAVE_ASM','AESNI_C','PADLOCK_C','NO_DEFAULT_ENTROPY_SOURCES']:
         line='#define MBEDTLS_'+key+'\n'
