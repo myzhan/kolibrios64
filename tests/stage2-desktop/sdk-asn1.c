@@ -1,6 +1,7 @@
 /* KTCC client for the public Mbed TLS encoding and name lookup interfaces. */
 #include <stdio.h>
 #include <string.h>
+#include <limits.h>
 #include <mbedtls/asn1write.h>
 #include <mbedtls/base64.h>
 #include <mbedtls/oid.h>
@@ -12,6 +13,56 @@
 #define CHECK(expr) do { if (!(expr)) { printf("ASN.1 failed line %d: %s\n", __LINE__, #expr); return 1; } } while (0)
 #define SEQ (MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SEQUENCE)
 #define RDN (MBEDTLS_ASN1_CONSTRUCTED | MBEDTLS_ASN1_SET)
+
+static int integers(void)
+{
+    /* Exact DER bytes on each side of a sign or length transition. */
+    static const struct {
+        int value;
+        unsigned char der[6];
+    } cases[] = {
+        {0,       {2, 1, 0x00}},
+        {127,     {2, 1, 0x7f}},
+        {128,     {2, 2, 0x00, 0x80}},
+        {255,     {2, 2, 0x00, 0xff}},
+        {256,     {2, 2, 0x01, 0x00}},
+        {300,     {2, 2, 0x01, 0x2c}},
+        {32767,   {2, 2, 0x7f, 0xff}},
+        {32768,   {2, 3, 0x00, 0x80, 0x00}},
+        {65537,   {2, 3, 0x01, 0x00, 0x01}},
+        {8388608, {2, 4, 0x00, 0x80, 0x00, 0x00}},
+        {INT_MAX, {2, 4, 0x7f, 0xff, 0xff, 0xff}}
+    };
+    unsigned char buf[6], *end = buf+sizeof(buf), *p;
+    for (unsigned i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
+        int n = 2 + cases[i].der[1], value = -1;
+        p = end;
+        CHECK(CALL(mbedtls_asn1_write_int)(&p, end-n, cases[i].value) == n);
+        CHECK(p == end-n && !memcmp(p, cases[i].der, n));
+        CHECK(!CALL(mbedtls_asn1_get_int)(&p, end, &value));
+        CHECK(p == end && value == cases[i].value);
+        CHECK(CALL(mbedtls_asn1_write_int)(&p, end-n+1, value) == MBEDTLS_ERR_ASN1_BUF_TOO_SMALL);
+    }
+
+    /* get_int accepts only nonnegative values in this version. */
+    p = end;
+    CHECK(CALL(mbedtls_asn1_write_int)(&p, buf, -1) == 3);
+    CHECK(p == end-3 && !memcmp(p, "\x02\x01\xff", 3));
+    p = end;
+    CHECK(CALL(mbedtls_asn1_write_int)(&p, buf, -129) == 4);
+    CHECK(p == end-4 && !memcmp(p, "\x02\x02\xff\x7f", 4));
+
+    /* This SDK exposes generic tag I/O for ENUMERATED (universal tag 10). */
+    enum { DRAFT, READY, SENT, ENUMERATED = 0x0a };
+    const char status = SENT;
+    size_t len;
+    p = end;
+    CHECK(CALL(mbedtls_asn1_write_tagged_string)(&p, buf, ENUMERATED, &status, 1) == 3);
+    CHECK(!memcmp(p, "\x0a\x01\x02", 3));
+    CHECK(!CALL(mbedtls_asn1_get_tag)(&p, end, &len, ENUMERATED));
+    CHECK(len == 1 && p+len == end && p[0] == SENT);
+    return 0;
+}
 
 static int primitives(void)
 {
@@ -212,6 +263,7 @@ static int transport(const unsigned char *der, size_t n)
 
 int main(void)
 {
+    CHECK(!integers());
     CHECK(!primitives());
     CHECK(!identifiers());
     unsigned char der[128], *end = der+sizeof(der), *p = end;
