@@ -1192,14 +1192,23 @@ ar rcs /libcalc.a /lean.o
 tcc /main.c -L/ -lcalc -o /app.bin
 ```
 
-Build the original C archive tool in the guest. The following commands
-assume that `main.o` calls a function defined in `util.o`.
+Use the preinstalled `/sys/develop/tiny_libmaker` or rebuild its K64
+C port in the guest. The port supports long names, extended indices
+and transactional writes. It checks input aliases before opening an
+existing destination. The following example uses a main object that
+calls a function in `util.o`.
 
 ```text
+/sys/develop/tiny_libmaker rcs /libdemo.a /util.o
 tcc -o /ar.bin /kolibrios/develop/tcc/tiny_libmaker.c
 term --exec /ar.bin rcs /libdemo.a /util.o
 tcc /main.o -L/ -ldemo -o /demo.bin
 ```
+
+For a separate build of the unchanged upstream archive writer use
+`tcc @/kolibrios/develop/tcc/build/libmaker.rsp -o /original.bin`.
+Use fresh output names with the original tool. It opens its archive
+before checking input objects and uses a sibling .tmp file.
 
 Place the archive after its callers. Use a direct path or pass `-L dir`
 and `-l name` for `dir/libname.a`. The last search directory is

@@ -25,6 +25,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <sys/stat.h>
+#include <errno.h>
 
 typedef struct {
     unsigned char ident[16];
@@ -200,6 +202,15 @@ int main(int argc, char **argv) {
         puts("usage: tiny_libmaker [rcs] [lib.a] file.o ...");
         return 1;
     }
+    /* The destination can alias an input through a relative name, case
+       folding or an explicit volume prefix. Check it before begin(), which
+       also keeps the host builder from truncating one of its own inputs. */
+    struct stat out;
+    int exists=!stat(output,&out);
+    if(!exists && errno!=ENOENT) {
+        fprintf(stderr,"Cannot check %s\n",output);
+        return 2;
+    }
     int total=argc-first, status=2;
     size_t count=0, names=0, bytes=0, longnames=0;
     Member *members=calloc(total,sizeof(Member));
@@ -207,7 +218,13 @@ int main(int argc, char **argv) {
     for(int i=0;i<total;i++) {
         const char *path=argv[first+i];
         Member *m=members+i;
-        if(!strcmp(path,output) || !read_object(m,path,&count,&names)) {
+        struct stat input;
+        if(!strcmp(path,output) || (exists && !stat(path,&input) &&
+           input.st_dev==out.st_dev && input.st_ino==out.st_ino)) {
+            fprintf(stderr,"Output would replace input: %s\n",path);
+            goto done;
+        }
+        if(!read_object(m,path,&count,&names)) {
             fprintf(stderr,"Invalid object: %s\n",path);
             goto done;
         }

@@ -15,7 +15,12 @@ suite, ROOT = wide['suite'], wide['ROOT']
 
 def check(work, binary):
     maker = ROOT/'user/ktcc/tiny_libmaker.c'
-    files = {'/maker.c': maker}
+    manifest = suite['fixture_manifest'](suite['builder'], ROOT/'user/desktop-manifest.json')
+    tools = {name: manifest[name] for name in ('/SYS/DEVELOP/TINY_LIBMAKER',
+             '/PROGRAMS/LIBMAKER.BIN', suite['SDK']+'TINY_LIBMAKER.BIN')}
+    assert len({Path(path).read_bytes() for path in tools.values()}) == 1
+    runtime = suite['SDK']+'LIB/LIBC.A'
+    files = {'/maker.c': maker, runtime: manifest[runtime], **tools}
     bad = {name+'.o': data for name, data in wide['malformed']()}
     for name, data in {
         **bad, 'ext.o': wide['extended_object'](),
@@ -46,12 +51,32 @@ def check(work, binary):
     cases.extend([('main.c /guest.a -o /run.bin', 0), ('!/run.bin', 42)])
     cases.extend([('!/mk.bin rcs /long.a '+' '.join(long_names), 0),
                   ('call.c /long.a -o /call.bin', 0), ('!/call.bin', 42)])
+    installed = '!/sys/develop/tiny_libmaker'
+    files['/alias.a'] = work/long_names[0]
+    cases.extend([
+        (installed, 1),
+        (installed+' rcs /installed.a ext.o', 0),
+        (installed+' rcs /installed.a /missing.o', 2),
+        (installed+' rcs /installed.a '+next(iter(bad)), 2),
+        ('!/programs/libmaker.bin /alias.a /./ALIAS.A', 2),
+        (installed+' /alias.a 0:/ALIAS.A', 2),
+        ('!'+suite['SDK'].lower()+'tiny_libmaker.bin '+' '.join(long_names), 0),
+        ('call.c /ar_test.a -o /pre.bin', 0), ('!/pre.bin', 42),
+        ('main.c /installed.a -o /wide.bin', 0), ('!/wide.bin', 42),
+    ])
     results = suite['run_batch'](work, binary, files, [c for c, _ in cases], memory=256)
-    for (command, expected), (code, log) in zip(cases, results):
+    for (command, expected), (code, log) in zip(cases, results, strict=True):
         assert code == expected, (command, code, log[:250])
         if expected == 2:
-            assert b'Invalid object' in log, log
+            msg = b'would replace input' if '/alias.a' in command else b'Invalid object'
+            assert msg in log, log
+        if expected == 1:
+            assert b'usage: tiny_libmaker' in log, log
     disk = suite['fat']['Fat32']((work/'disk.img').read_bytes(), long_names=True)
+    assert disk.read('/alias.a') == (work/long_names[0]).read_bytes()
+    assert disk.read('/installed.a') == disk.read('/guest.a')
+    assert disk.read('/ar_test.a') == disk.read('/long.a')
+    print('PASS installed, host and guest Tiny Libmaker, alias protection,',len(cases),'commands')
     archive = disk.read('/long.a')
     assert archive == (work/'names.a').read_bytes()
     inspect = runpy.run_path(str(HERE/'check-ar.py'))['inspect']

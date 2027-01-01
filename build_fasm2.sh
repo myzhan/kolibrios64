@@ -443,6 +443,7 @@ if [ "${K64_SMOKE_TEST:-0}" != 1 ]; then
         assemble user/ktcc/ktcc.asm "$root/build/user-ktcc/as.bin" "-iAS_FRONTEND = 1"
         assemble user/ktcc/ktcc.asm "$root/build/user-ktcc/ld.bin" "-iLD_FRONTEND = 1"
         assemble user/ktcc/impdef.asm "$root/build/user-ktcc/impdef.bin"
+        assemble user/ktcc/libmaker.asm "$root/build/user-ktcc/libmaker.bin"
         assemble user/ktcc/fasm/sprintf_test.asm "$root/build/user-ktcc/sprintf_test.o"
         assemble user/ktcc/fasm/crt0.asm "$root/build/user-ktcc/crt0.o"
         assemble user/ktcc/fasm/tiny.asm "$root/build/user-ktcc/tiny.o"
