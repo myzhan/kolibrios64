@@ -9,6 +9,8 @@ import subprocess
 import tempfile
 import zlib
 
+from objcopy_linked_zlib import LinkedZlib
+
 HERE = Path(__file__).resolve().parent
 elf = runpy.run_path(str(HERE/'check-objcopy-elf32.py'))
 suite, bsd, ROOT, COPY, STRIP, HEADER, SECTION = (elf[k] for k in (
@@ -16,6 +18,9 @@ suite, bsd, ROOT, COPY, STRIP, HEADER, SECTION = (elf[k] for k in (
 REFERENCE = Path(os.environ.get('K64_KTCC_REFERENCE', ROOT.parent/'kolibrios/programs/develop/ktcc'))
 KOBRA = REFERENCE.resolve().parents[1]/'system/kobra'
 BIN = COPY+'-O binary '
+# Enough type information for a real size saving after zlib framing,
+# even on a minimal link with no original Kobra C sources.
+RECORD = b'struct record {'+b''.join(b'int field%d;' % i for i in range(48))+b'} records[2];\n'
 
 
 def kobra(work, llvm, require, full):
@@ -64,7 +69,7 @@ def kobra(work, llvm, require, full):
     else:
         objects.append('main.o')
         subprocess.run([*cc, '-x', 'c', '-', '-o', 'main.o'], cwd=work,
-                       input=b'volatile int x=42; int y[512]; int main(void){return x+y[0];}', check=True)
+                       input=RECORD+b'volatile int x=42; int y[512]; int main(void){return x+y[0];}', check=True)
     ld = [llvm/'ld.lld', '-nostdlib', '-T', script, '-melf_i386', '--defsym=end=hEnd']
     subprocess.run([*ld, '-o', 'kobra.elf', *objects], cwd=work, check=True)
     subprocess.run([*ld, '--emit-relocs', '-o', 'korrel.elf', *objects], cwd=work, check=True)
@@ -76,7 +81,7 @@ def dynamic(work, llvm):
     # the PLT. ld.lld places the ELF header itself in the first PT_LOAD.
     subprocess.run([os.environ.get('CLANG','clang'), '-target', 'i386-linux-gnu',
                     '-ffreestanding', '-fPIC', '-g', '-x', 'c', '-c', '-', '-o', 'dyn.o'],
-                   cwd=work, input=b'extern int external(void); int (*ptr)(void)=external;\n'
+                   cwd=work, input=RECORD+b'extern int external(void); int (*ptr)(void)=external;\n'
                    b'int lookup(void) {return external()+ptr();}\n', check=True)
     subprocess.run([llvm/'ld.lld', '-melf_i386', '-shared', '--hash-style=both', '--emit-relocs', '--build-id',
                     'dyn.o', '-o', 'dyn.so'], cwd=work, check=True)
@@ -276,6 +281,9 @@ def check(work, kernel, llvm, upstream, full=False):
         files['kobra.elf'] = kobra(work, llvm, upstream, full)
         files['korrel.elf'] = (work/'korrel.elf').read_bytes()
         files['dyn.so'] = dynamic(work,llvm)
+        compression = LinkedZlib(HEADER, SECTION)
+        for name, stem in [('korrel.elf', 'rel'), ('dyn.so', 'lib')]:
+            compression.cases(work, llvm, files, cases, COPY, STRIP, name, stem)
         rel,dyn = tables(files['korrel.elf']),tables(files['dyn.so'])
         assert '.rel.text' in rel.names and any(r[2]=='main' for r in rel.relocs('.rel.text'))
         assert all(n in dyn.names for n in ('.dynsym','.dynstr','.dynamic','.rel.plt','.rel.dyn','.rel.text'))
@@ -379,6 +387,9 @@ def check(work, kernel, llvm, upstream, full=False):
             if original != 'dyn.so':
                 assert image[:36] not in debug and image == read('/'+stem+'.raw')
             verify_llvm(work, llvm, original, stem, debug, release)
+            if original != 'kobra.elf':
+                symbol = b'main' if original == 'korrel.elf' else b'lookup'
+                compression.verify(work, llvm, read, original, stem, symbol, debuglink)
         assert read('/dbginfo') == read('/dwarf')
         preserved(files['korrel.elf'], read('/named'), False)
         debuglink(read('/named'), 'rel.dbg', read('/dbg/rel.dbg'))

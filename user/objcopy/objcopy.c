@@ -1150,11 +1150,12 @@ static Reloc elf_reloc(unsigned i,unsigned j) {
     return (Reloc){u32(p),((U64)(info>>8)<<32)|(info&255),0};
 }
 
-// Runtime images keep their complete load layout. The sole addition
-// allowed here is the unallocated debuglink on a separate release.
+// Runtime images keep their complete load layout. Debug compression
+// changes only non-allocated sections beyond the mapped prefix. The sole
+// addition allowed here is the debuglink on a separate release.
 static int strip_image_options(void) {
     if(section_edits() || entry_edits() || transform() || padding || only ||
-       debug_mode || dwo==EXTRACT_DWO || add_count ||
+       dwo==EXTRACT_DWO || add_count ||
        symbol_prefix || section_prefix || alloc_prefix || elf_rules) return 0;
     for(int i=0;i<rule_count;i++) {
         if(!debug_only && rules[i].debuglink) continue;
@@ -1891,11 +1892,17 @@ static int load_addresses(void) {
     for(unsigned i=1;i<(linked_image?sec_count:original_count);i++) {
         Section *s=sections+i;
         if(linked_image) {
-            if(!s->size) continue;
             if(!(s->flags&ALLOC)) {
-                if(s->type!=NOBITS && s->offset<mapped_end) return 0;
+                // A zlib stream can expand to zero bytes. Its header
+                // and compressed payload must still lie outside LOADs.
+                if(s->type!=NOBITS && s->offset<mapped_end) {
+                    Section raw;
+                    elf_section(&raw,i);
+                    if(raw.size) return 0;
+                }
                 continue;
             }
+            if(!s->size) continue;
             if(relocation(s->type)) {
                 // Dynamic relocation sites may reside in zero-fill RAM
                 // and .rel.dyn commonly has no single target section.
@@ -4014,7 +4021,8 @@ static const char *rewrite_object(const char *src) {
     }
     if(dump_only() && input_format!=RAW) {
         used=input_size;
-    } else if(linked_image && !debug_only && !debug && !locals && !temporary && !dwo && !rule_count) {
+    } else if(linked_image && !debug_mode && !debug_only && !debug &&
+              !locals && !temporary && !dwo && !rule_count) {
         memcpy(result_bytes,source_bytes,input_size);
         used=input_size;
     } else if(output_format==RAW) {
@@ -4685,7 +4693,7 @@ int object_main(const char *args,int strip) {
               "  --extract-symbol  (keep symbols without section data or relocations)\r\n"
               "  --extract-dwo  (retain split DWARF sections only)\r\n"
               "  --compress-debug-sections[=zlib|zlib-gabi|zlib-gnu|none]\r\n"
-              "  --decompress-debug-sections  (ELF zlib DWARF)\r\n"
+              "  --decompress-debug-sections  (ELF objects and linked images)\r\n"
               "  --add-gnu-debuglink file\r\n"
               "  --dump-section name=file   --set-section-flags name=flags\r\n");
         if(strip) print("  -o, --output-file file   write one object to file\r\n");

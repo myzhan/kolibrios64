@@ -99,11 +99,12 @@ writing. Shared images can be flattened without resolving dynamic
 references.
 
 Standalone i386 ELF32 and x86-64 ELF64 executables, position-independent
-executables and shared objects support plain copies, debug stripping and
-full stripping. The entry address, program headers and
-allocated section contents stay at their original locations. Only the ELF
-header fields that locate and count the rebuilt section headers change
-inside the preserved file prefix. Debug stripping keeps static relocations
+executables and shared objects support plain copies, DWARF compression
+and decompression, debug stripping and full stripping. The entry address,
+program headers and allocated section contents stay at their original
+locations. Only the ELF header fields that locate and count the rebuilt
+section headers change inside the preserved file prefix. Debug stripping
+keeps static relocations
 from a link with `--emit-relocs`, remapping the symbol indices while
 preserving their absolute addresses. Full stripping drops static symbols
 and relocations. Both modes retain the mapped dynamic symbol, string, hash,
@@ -148,6 +149,16 @@ ordinary symbols, or add the link to an already stripped image. Keep the
 debug file beside the release under its original basename for lookups
 with `llvm-addr2line`. A missing debug file, duplicate link or output
 path colliding with the debug file stops the operation before writing.
+
+To combine splitting and compression, compress the debug file before
+computing the release's debug link. Recompressing the separate file
+afterward would invalidate the checksum stored in the release.
+
+```text
+objcopy --only-keep-debug --compress-debug-sections /program /small.dbg
+objcopy -S --add-gnu-debuglink=/small.dbg /program /release
+objcopy --decompress-debug-sections /small.dbg /expanded.dbg
+```
 
 For Kobra, keep the release ELF with its debug file for address lookups.
 The flat `MENUET01` output contains only the loaded bytes, so it excludes
@@ -734,8 +745,11 @@ section updates, debug splitting or compression.
 
 ## Clang and separate debug information
 
-Compress DWARF in a relocatable ELF object or static library, convert
-between GNU and gABI headers, or expand it again.
+Compress DWARF in an ELF object, static library, standalone linked image
+or separate debug file, convert between GNU and gABI headers, or expand
+it again. In a linked image, objcopy transforms only non-allocated
+debug sections outside the loaded file prefix. Static REL and RELA
+offsets refer to the expanded bytes in either format.
 
 ```text
 objcopy --compress-debug-sections /plain.o /compressed.o
@@ -751,6 +765,10 @@ The default, `zlib` and `zlib-gabi` use `SHF_COMPRESSED` with a
 LZ77 window and fixed Huffman codes. It leaves a plain section unchanged
 when the new bytes including the header would not save space. Converting
 headers reuses the validated zlib data whenever it still fits.
+
+Use gABI for direct lookups with LLVM 18. For older GNU files with
+`.zdebug_*` names, run `objcopy --decompress-debug-sections` first or
+convert them to gABI with `--compress-debug-sections=zlib-gabi`.
 
 The reader restores gABI alignment, converts GNU section
 and relocation names and checks each zlib stream against its declared

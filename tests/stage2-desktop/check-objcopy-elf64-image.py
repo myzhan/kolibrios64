@@ -9,6 +9,8 @@ import subprocess
 import tempfile
 import zlib
 
+from objcopy_linked_zlib import LinkedZlib
+
 HERE = Path(__file__).resolve().parent
 suite = runpy.run_path(str(HERE/'check-ktcc-upstream.py'))
 padding = runpy.run_path(str(HERE/'check-objcopy-padding.py'))
@@ -230,6 +232,9 @@ def check(work, kernel, llvm):
         cases.append((COPY+option+' /rom /guard', 1))
     if llvm:
         files.update(fixtures(work, llvm))
+        compression = LinkedZlib(HEADER, SECTION)
+        for name in ('high', 'shared'):
+            compression.cases(work, llvm, files, cases, COPY, STRIP, name, name)
         high, so = Image(files['high']), Image(files['shared'])
         assert min(r[0] for r in high.refs('.rela.text')) > 0xffffffff
         assert all(name in so.names for name in ('.dynsym', '.gnu.version', '.gnu.version_d',
@@ -304,6 +309,8 @@ def check(work, kernel, llvm):
             assert debug == read('/'+name+'.str')
             assert release == read('/'+name+'.one')
             verify_split(work, llvm, name, original, debug, release)
+            if name in ('high', 'shared'):
+                compression.verify(work, llvm, read, name, name, b'entry', debuglink)
             subprocess.run([llvm/'llvm-objcopy', '-O', 'binary', name, 'flat'], cwd=work, check=True)
             expected = (work/'flat').read_bytes()
             assert read('/'+name+'.bin') == expected
